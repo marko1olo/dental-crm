@@ -555,6 +555,176 @@ export const crmCallTool: DentalToolEntry<typeof crmCallSchema> = {
 	handler: handleCrmCall,
 };
 
+export const MAX_CRM_CALL_BATCH_ITEMS = 6;
+export const MAX_CRM_CALL_BATCH_RESPONSE_BYTES = 12_000;
+
+const crmCallBatchItemSchema = z
+	.object({
+		domain: z.enum(CRM_DOMAIN_IDS).describe("Домен CRM из каталога"),
+		action: z.string().trim().min(1).max(80).describe("Read-only операция домена"),
+		args: z.record(z.unknown()).default({}).describe("Параметры read-only операции"),
+	})
+	.strict();
+
+export const crmCallBatchSchema = z
+	.object({
+		calls: z
+			.array(crmCallBatchItemSchema)
+			.min(1, "Передайте хотя бы один запрос")
+			.max(MAX_CRM_CALL_BATCH_ITEMS, `Не более ${MAX_CRM_CALL_BATCH_ITEMS} запросов в одном пакете`),
+	})
+	.strict();
+
+export type CrmCallBatchInput = z.infer<typeof crmCallBatchSchema>;
+
+/**
+ * Пакетное параллельное чтение независимых read-only доменов CRM за 1 ReAct-шаг (`08S_LLM §8.4`).
+ * - Строгий лимит `MAX_CRM_CALL_BATCH_ITEMS = 6`.
+ * - Полный запрет мутаций (`spec.riskLevel !== "read"` → `BATCH_MUTATION_FORBIDDEN`).
+ * - Полный RBAC и `solo_doctor` контроль на КАЖДЫЙ элемент независимо.
+ */
+export async function handleCrmCallBatch(args: CrmCallBatchInput, context: DentalToolContext) {
+	const results = await Promise.all(
+		args.calls.map(async (item, index) => {
+			const spec = DOMAIN_SPEC_BY_KEY.get(`${item.domain}.${item.action}`);
+			if (!spec) {
+				return {
+					index,
+					domain: item.domain,
+					action: item.action,
+					ok: false,
+					code: "INVALID_DOMAIN_ACTION",
+					error: `Операция «${item.domain}.${item.action}» не найдена в каталоге CRM.`,
+				};
+			}
+			if (spec.riskLevel !== "read") {
+				return {
+					index,
+					domain: item.domain,
+					action: item.action,
+					ok: false,
+					code: "BATCH_MUTATION_FORBIDDEN",
+					statusCode: 403,
+					error: `В пакетном чтении запрещена изменяющая операция «${item.domain}.${item.action}» (${spec.riskLevel}). Вызывайте её отдельно.`,
+				};
+			}
+			const domainMeta = CRM_DOMAIN_META_BY_ID[spec.domain];
+			if (isSoloDoctorMode(context) && (!domainMeta.soloDoctorVisible || !spec.soloDoctorVisible)) {
+				const denied = buildSoloHiddenOutcome(domainMeta.titleRu);
+				return {
+					index,
+					domain: item.domain,
+					action: item.action,
+					ok: false,
+					...denied,
+				};
+			}
+			if (spec.permission === "analytics.pnl") {
+				const pnlDenied = checkExecutivePnlPermission(context);
+				if (pnlDenied) {
+					return { index, domain: item.domain, action: item.action, ok: false, ...pnlDenied };
+				}
+			} else if (spec.permission !== null) {
+				const permDenied = checkToolPermission(context, spec.permission, {
+					allowSoloDoctorOverride: isSoloDoctorMode(context),
+				});
+				if (permDenied) {
+					return { index, domain: item.domain, action: item.action, ok: false, ...permDenied };
+				}
+			}
+			try {
+				const outcome = await handleCrmCall(
+					{
+						domain: item.domain,
+						action: item.action,
+						args: item.args,
+					},
+					context,
+				);
+				const rec = isPlainRecord(outcome) ? outcome : undefined;
+				const failed =
+					rec?.success === false ||
+					rec?.ok === false ||
+					rec?.status === "failed" ||
+					typeof rec?.error === "string";
+				return {
+					index,
+					domain: item.domain,
+					action: item.action,
+					ok: !failed,
+					result: outcome,
+				};
+			} catch (err) {
+				return {
+					index,
+					domain: item.domain,
+					action: item.action,
+					ok: false,
+					code: "TOOL_EXECUTION_FAILED",
+					error: err instanceof Error ? err.message : String(err),
+				};
+			}
+		}),
+	);
+
+	const succeededCount = results.filter((r) => r.ok).length;
+	const failedCount = results.length - succeededCount;
+	const payload = {
+		success: succeededCount > 0 || failedCount === 0,
+		ok: failedCount === 0,
+		totalCount: results.length,
+		succeededCount,
+		failedCount,
+		results,
+		summaryRu: `Пакетное чтение: успешно ${succeededCount} из ${results.length}${failedCount > 0 ? `, отклонено или с ошибкой ${failedCount}` : ""}.`,
+	};
+	const rawBytes = Buffer.byteLength(JSON.stringify(payload), "utf8");
+	if (rawBytes <= MAX_CRM_CALL_BATCH_RESPONSE_BYTES) {
+		return payload;
+	}
+	const perItemBudget = Math.max(
+		256,
+		Math.floor((MAX_CRM_CALL_BATCH_RESPONSE_BYTES - 1_200) / Math.max(1, results.length)),
+	);
+	const compactedResults = results.map((entry) => {
+		const serialized = JSON.stringify(entry);
+		if (Buffer.byteLength(serialized, "utf8") <= perItemBudget) {
+			return entry;
+		}
+		return {
+			index: entry.index,
+			domain: entry.domain,
+			action: entry.action,
+			ok: entry.ok,
+			truncated: true,
+			summaryRu: `Ответ сокращён по лимиту ${MAX_CRM_CALL_BATCH_RESPONSE_BYTES} байт. Запросите операцию отдельно с фильтром limit.`,
+		};
+	});
+	return {
+		...payload,
+		truncated: true,
+		originalBytes: rawBytes,
+		results: compactedResults,
+		summaryRu: `${payload.summaryRu} Часть ответов сокращена для экономии контекста.`,
+	};
+}
+
+export const crmCallBatchTool: DentalToolEntry<typeof crmCallBatchSchema> = {
+	name: "crm_call_batch",
+	description:
+		"Параллельное read-only пакетное чтение независимых доменов CRM за один шаг (до 6 запросов, мутации строго запрещены, проверка прав на каждый элемент).",
+	titleRu: "Пакетное чтение разделов CRM",
+	schema: crmCallBatchSchema,
+	destructive: false,
+	supportedModes: ["web_browser", "desktop_native", "android_capacitor"],
+	definition: createOpenAIToolDefinition(
+		"crm_call_batch",
+		"Параллельный вызов до 6 read-only операций CRM за один шаг (запрет мутаций, RBAC на каждый элемент).",
+		crmCallBatchSchema,
+	),
+	handler: handleCrmCallBatch,
+};
+
 export const mcpGatewaySchema = z
 	.object({
 		action: z.enum([
@@ -745,6 +915,7 @@ export const mobileOpsTool: DentalToolEntry<typeof mobileOpsSchema> = {
 export const crmCoreMetaToolsRegistry: readonly DentalToolEntry[] = [
 	crmDiscoverTool,
 	crmCallTool,
+	crmCallBatchTool,
 	mcpGatewayTool,
 	mobileOpsTool,
 ];

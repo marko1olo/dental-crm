@@ -38,7 +38,7 @@ import {
 	containsPersonalDataPattern,
 	buildAnonymizedColumnProfile,
 } from "../../../migration/piiAnonymizer.js";
-import { profileTable } from "../../../migration/columnProfile.js";
+import type { ColumnProfile } from "../../../migration/columnProfile.js";
 import {
 	getActiveAiPrivacyContext,
 	runWithAiPrivacyContext,
@@ -88,6 +88,48 @@ let activeMigrationDepsOverride: MigrationAiToolDeps | null = null;
  */
 export function setMigrationAiToolDeps(deps: MigrationAiToolDeps | null): void {
 	activeMigrationDepsOverride = deps;
+}
+
+function createFallbackColumnProfile(columnName: string): ColumnProfile {
+	return {
+		name: columnName,
+		index: 0,
+		totalRows: 0,
+		nonEmptyCount: 0,
+		distinctCount: 0,
+		minLength: 0,
+		maxLength: 0,
+		averageLength: 0,
+		parseRates: {
+			date: 0,
+			phone: 0,
+			money: 0,
+			email: 0,
+			personName: 0,
+			gender: 0,
+			toothCode: 0,
+			integer: 0,
+			icd10: 0,
+			order804n: 0,
+			formulaRuCompact: 0,
+			snilsRu: 0,
+			innRu: 0,
+			passportRu: 0,
+			signedMoney: 0,
+			rtfOrHtmlBlob: 0,
+		},
+		composition: {
+			digitRatio: 0,
+			cyrillicRatio: 0,
+			latinRatio: 0,
+		},
+		valueShapes: [],
+		looksLikePrimaryKey: false,
+		dateHint: { order: "unknown", rationale: "нет образцов", coverage: 0 },
+		toothNotationHint: "fdi",
+		inferredKind: "text",
+		negativeMoneyCount: 0,
+	};
 }
 
 function getDeps(): Required<MigrationAiToolDeps> {
@@ -176,7 +218,8 @@ export async function handleMigrationDiscoverSources(
 	const safeRoots: string[] = [];
 	for (const rawRoot of args.roots ?? []) {
 		const normalized = path.normalize(rawRoot);
-		if (!(await deps.isPathSafeFn(normalized))) {
+		const isSafe = await (deps.isPathSafeFn?.(normalized) ?? isPathSafeAsync(normalized));
+		if (!isSafe) {
 			return {
 				success: false,
 				code: "PATH_FORBIDDEN",
@@ -187,7 +230,8 @@ export async function handleMigrationDiscoverSources(
 		safeRoots.push(normalized);
 	}
 
-	const result = await deps.discoverSourcesFn({
+	const discoverFn = deps.discoverSourcesFn ?? discoverLocalSources;
+	const result = await discoverFn({
 		...(args.roots && args.roots.length > 0 ? { roots: safeRoots } : {}),
 		maxDepth: args.maxDepth,
 	});
@@ -246,7 +290,8 @@ export async function handleMigrationProbeReadonly(
 	if (rbacDenied) return rbacDenied;
 
 	const deps = getDeps();
-	const detail = await deps.getBundleDetailFn(args.bundleId, context.organizationId);
+	const getBundleDetailFn = deps.getBundleDetailFn ?? getMigrationBundleDetail;
+	const detail = await getBundleDetailFn(args.bundleId, context.organizationId);
 	if (!detail) {
 		return buildNotFoundOutcome("Пакет переноса не найден в этой организации.");
 	}
@@ -285,21 +330,7 @@ export async function handleMigrationProbeReadonly(
 					};
 				}
 				return buildAnonymizedColumnProfile(
-					profileTable([String(Reflect.get(col, "columnName") ?? "")], [])[0] ?? {
-						name: String(Reflect.get(col, "columnName") ?? ""),
-						totalRows: 0,
-						nonEmptyCount: 0,
-						distinctCount: 0,
-						minLength: 0,
-						maxLength: 0,
-						sampleValues: [],
-						valueShapes: [],
-						dateHint: "unknown",
-						toothNotationHint: "unknown",
-						looksLikePrimaryKey: false,
-						inferredKind: null,
-						parseRates: { date: 0, phone: 0, email: 0, money: 0, signedMoney: 0, integer: 0 },
-					},
+					createFallbackColumnProfile(String(Reflect.get(col, "columnName") ?? "")),
 				);
 			}),
 		})),
@@ -345,6 +376,7 @@ export async function handleMigrationPrepareBundlePlan(
 	const privacyMode = resolveMigrationPrivacyMode(context);
 	const effectiveAllowLlm = isLlmAllowedForMigration(args.allowLlm, context);
 	const deps = getDeps();
+	const probeBundleFn = deps.probeBundleFn ?? probeMigrationBundle;
 
 	const probe = await runWithAiPrivacyContext(
 		{
@@ -354,7 +386,7 @@ export async function handleMigrationPrepareBundlePlan(
 			feature: "migration_prepare_bundle_plan",
 		},
 		() =>
-			deps.probeBundleFn({
+			probeBundleFn({
 				bundleId: args.bundleId,
 				organizationId: context.organizationId,
 				allowLlm: effectiveAllowLlm,
@@ -443,7 +475,8 @@ export async function handleMigrationApplyClarification(
 	if (rbacDenied) return rbacDenied;
 
 	const deps = getDeps();
-	const result = await deps.clarifyBundleFn({
+	const clarifyBundleFn = deps.clarifyBundleFn ?? clarifyMigrationBundle;
+	const result = await clarifyBundleFn({
 		bundleId: args.bundleId,
 		organizationId: context.organizationId,
 		answer: args.answer,
@@ -505,6 +538,8 @@ export async function handleMigrationDryRunReconcile(
 	if (rbacDenied) return rbacDenied;
 
 	const deps = getDeps();
+	const executeBundleFn = deps.executeBundleFn ?? executeMigrationBundle;
+	const reconcileBundleFn = deps.reconcileBundleFn ?? reconcileBundle;
 	const privacyMode = resolveMigrationPrivacyMode(context);
 
 	if (args.runDryRun) {
@@ -516,7 +551,7 @@ export async function handleMigrationDryRunReconcile(
 				feature: "migration_dry_run_reconcile",
 			},
 			() =>
-				deps.executeBundleFn({
+				executeBundleFn({
 					bundleId: args.bundleId,
 					organizationId: context.organizationId,
 					dryRun: true,
@@ -524,7 +559,7 @@ export async function handleMigrationDryRunReconcile(
 		);
 	}
 
-	const report = await deps.reconcileBundleFn({
+	const report = await reconcileBundleFn({
 		bundleId: args.bundleId,
 		organizationId: context.organizationId,
 	});
@@ -544,7 +579,7 @@ export async function handleMigrationDryRunReconcile(
 		loadedDebtsKopecks: report.loadedDebtsKopecks,
 		runsCount: report.runReports.length,
 		failedChecks: report.runReports.flatMap((r) =>
-			r.checks.filter((c) => !c.passed).map((c) => ({ runId: r.runId, key: c.key, title: c.title })),
+			r.checks.filter((c) => !c.passed).map((c) => ({ runId: r.runId, code: c.code, title: c.title })),
 		),
 	};
 }
@@ -637,9 +672,11 @@ export async function handleMigrationCommitBundle(
 
 	const idempotencyKey = createMutationIdempotencyKey(args.idempotencyKey);
 	const deps = getDeps();
+	const executeBundleFn = deps.executeBundleFn ?? executeMigrationBundle;
+	const reconcileBundleFn = deps.reconcileBundleFn ?? reconcileBundle;
 	const privacyMode = resolveMigrationPrivacyMode(context);
 
-	const preReconciliation = await deps.reconcileBundleFn({
+	const preReconciliation = await reconcileBundleFn({
 		bundleId: args.bundleId,
 		organizationId: context.organizationId,
 	});
@@ -653,15 +690,15 @@ export async function handleMigrationCommitBundle(
 			feature: "migration_commit_bundle",
 		},
 		() =>
-			deps.executeBundleFn({
+			executeBundleFn({
 				bundleId: args.bundleId,
 				organizationId: context.organizationId,
 				dryRun: false,
-				syncMode: "full",
+				syncMode: "initial",
 			}),
 	);
 
-	const reconciliation = await deps.reconcileBundleFn({
+	const reconciliation = await reconcileBundleFn({
 		bundleId: args.bundleId,
 		organizationId: context.organizationId,
 	});
@@ -728,13 +765,17 @@ export async function handleMigrationDeltaCutover(
 	}
 
 	const deps = getDeps();
-	const detail = await deps.getBundleDetailFn(args.bundleId, context.organizationId);
+	const getBundleDetailFn = deps.getBundleDetailFn ?? getMigrationBundleDetail;
+	const listWatermarksFn = deps.listWatermarksFn ?? listDeltaWatermarks;
+	const executeBundleFn = deps.executeBundleFn ?? executeMigrationBundle;
+	const reconcileBundleFn = deps.reconcileBundleFn ?? reconcileBundle;
+	const detail = await getBundleDetailFn(args.bundleId, context.organizationId);
 	if (!detail) {
 		return buildNotFoundOutcome("Пакет переноса не найден в этой организации.");
 	}
 	const resolvedSourceSystem =
 		args.sourceSystem ?? detail.bundle.detectedVendorCode ?? `bundle:${detail.bundle.id}`;
-	const watermarks = await deps.listWatermarksFn(context.organizationId, resolvedSourceSystem);
+	const watermarks = await listWatermarksFn(context.organizationId, resolvedSourceSystem);
 	if (watermarks.length === 0) {
 		return buildValidationOutcome(
 			"Для этого источника ещё нет первичного среза (watermark). Сначала выполните полный перенос через migration_commit_bundle.",
@@ -752,15 +793,15 @@ export async function handleMigrationDeltaCutover(
 			feature: "migration_delta_cutover",
 		},
 		() =>
-			deps.executeBundleFn({
+			executeBundleFn({
 				bundleId: args.bundleId,
 				organizationId: context.organizationId,
 				dryRun: false,
-				syncMode: "delta",
+				syncMode: "delta_cutover",
 			}),
 	);
 
-	const reconciliation = await deps.reconcileBundleFn({
+	const reconciliation = await reconcileBundleFn({
 		bundleId: args.bundleId,
 		organizationId: context.organizationId,
 	});
@@ -771,7 +812,7 @@ export async function handleMigrationDeltaCutover(
 		idempotencyKey,
 		bundleId: execution.detail.bundle.id,
 		status: execution.detail.bundle.status,
-		syncMode: "delta" as const,
+		syncMode: "delta_cutover" as const,
 		watermarksUsed: watermarks.length,
 		executedRunIds: execution.executedRunIds,
 		balanced: reconciliation.balanced,

@@ -30,6 +30,7 @@ export const TAINT_LOCKED_MUTATION_TOOLS: ReadonlySet<string> = new Set([
 	"migration_apply_clarification",
 	"migration_commit_bundle",
 	"migration_delta_cutover",
+	"apply_visit_bundle",
 	// 08S P0 H-03: All 9 full-CRM domain multiplexers locked under taint (action-level checked too)
 	"manage_patient",
 	"manage_treatment_plans",

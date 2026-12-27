@@ -20,6 +20,7 @@ import {
 	createInvoiceDraftTool,
 	getPatientEmrTool,
 	importClinicDataFileTool,
+	agentExcellenceToolsRegistry,
 	migrationAiToolsRegistry,
 	manageBillingCashboxTool,
 	manageClinicalSpecialtiesTool,
@@ -102,6 +103,7 @@ export const dentalToolsRegistry: readonly AnyDentalToolEntry[] = [
 	manageClinicSettingsCatalogTool,
 	importClinicDataFileTool,
 	...migrationAiToolsRegistry,
+	...agentExcellenceToolsRegistry,
 	// Workstation / Управление ПК врача (desktop_native — SSOT из desktopSystemTools)
 	...desktopSystemTools,
 	...configuratorToolsRegistry,
@@ -175,6 +177,8 @@ const TOOL_DOMAIN_MAP: Record<string, readonly string[]> = {
 	],
 	clinical: [
 		"patient_search",
+		"lookup_patient_360",
+		"apply_visit_bundle",
 		"manage_patient",
 		"get_patient_emr_and_odontogram",
 		"update_tooth_status",
@@ -550,6 +554,7 @@ export const DESTRUCTIVE_TOOL_NAMES: readonly string[] = Object.freeze([
 	"migration_apply_clarification",
 	"migration_commit_bundle",
 	"migration_delta_cutover",
+	"apply_visit_bundle",
 	"write_clinical_file",
 	"replace_file_content",
 	"run_workstation_command",

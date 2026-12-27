@@ -384,6 +384,36 @@ export const CRM_DOMAIN_META_BY_ID: Readonly<Record<CrmDomainId, CrmDomainMeta>>
 	);
 
 const rawActions: readonly DomainActionSpec[] = [
+	{
+		domain: "patients",
+		action: "lookup_patient_360",
+		summaryRu: "Получить полную сводку пациента 360° за 1 запрос (карта, аллергии, формула, 3 визита, планы, слоты, снимки, долг)",
+		whenToUseRu: "Когда нужно быстро изучить всю историю пациента перед приёмом вместо 4–5 отдельных запросов",
+		keywords: ["карта 360", "сводка пациента", "всё о пациенте", "история пациента", "lookup patient 360", "patient 360"],
+		method: "GET",
+		routePrefixes: ["/api/patients/{patientId}"],
+		permission: "patients.read",
+		soloDoctorVisible: true,
+		riskLevel: "read",
+		taintLocked: false,
+		argsHint: "{ patientId?, includeBilling?, includeImaging?, upcomingDays? }",
+		existingToolRef: "lookup_patient_360",
+	},
+	{
+		domain: "emk",
+		action: "apply_visit_bundle",
+		summaryRu: "Атомарно сохранить пакет визита (формула зубов, дневник, позиции плана) в одной транзакции под единым batchUndoId",
+		whenToUseRu: "Когда нужно за один шаг обновить зубы, записать дневник и добавить позиции плана с откатом всей пачки",
+		keywords: ["пакет визита", "сохранить визит пакетом", "оформить приём", "формула дневник план", "apply visit bundle", "batch undo"],
+		method: "POST",
+		routePrefixes: ["/api/diaries", "/api/visits/quick"],
+		permission: "clinical.write",
+		soloDoctorVisible: true,
+		riskLevel: "write",
+		taintLocked: true,
+		argsHint: "{ patientId?, visitId?, planId?, planName?, toothUpdates[]?, diary?, planItems[]?, batchUndoId?, confirmed? }",
+		existingToolRef: "apply_visit_bundle",
+	},
 	// 1. patients
 	{
 		domain: "patients",

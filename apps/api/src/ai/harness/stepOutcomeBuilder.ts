@@ -308,6 +308,278 @@ export interface BuildAgentStepOutcomeParams {
 	readonly isConfirmationRequired?: boolean | undefined;
 }
 
+/**
+ * Детерминированный Grounding Check (`08S_LLM §8.5`):
+ * сверяет упомянутые в финальном ответе утверждения об успехе («записал/сохранил/обновил»),
+ * номера зубов FDI, суммы в рублях/копейках и UUID/ID с реальными результатами инструментов хода.
+ * Если модель нафантазировала успех при ошибке или несуществующем зубе/сумме/ID — возвращает
+ * честную детерминированную поправку, никогда не скрывая сбой.
+ */
+export interface GroundingCheckCallRecord {
+	readonly tool: string;
+	readonly args: Record<string, unknown>;
+	readonly result: unknown;
+}
+
+export interface GroundingCheckResult {
+	readonly grounded: boolean;
+	readonly issues: readonly string[];
+	readonly correctionSuffixRu: string;
+}
+
+const CLAIMED_SUCCESS_VERB_RE =
+	/(?:^|[^\p{L}])(?:записал[аи]?|сохранил[аи]?|обновил[аи]?|создал[аи]?|удалил[аи]?|оформил[аи]?|выставил[аи]?|перен[её]с(?:ла|ли)?|применил[аи]?|добавил[аи]?|готово\s*[:—-]|успешно\s+(?:сохран|запис|обнов|созда|выполн))/iu;
+const MENTIONED_TOOTH_RE = /(?:зуб(?:а|у|е|ом|ы|ов)?\s*(?:№\s*)?|#)([1-8][1-8])(?![\p{L}\d])/giu;
+const MENTIONED_RUB_RE = /(\d[\d\s\u00a0]*(?:[.,]\d{1,2})?)\s*(?:₽|руб(?:\.|лей|ля|ль)?)/gi;
+const MENTIONED_UUID_RE = /\b[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}\b/gi;
+const MENTIONED_TIME_RE = /\b([01]?\d|2[0-3]):([0-5]\d)\b/g;
+
+function collectObservedTimeSlots(
+	value: unknown,
+	out: Set<string>,
+	clinicTimezone: string,
+	depth = 0,
+): void {
+	if (depth > 4 || value === null || value === undefined) return;
+	if (typeof value === "string") {
+		const trimmed = value.trim();
+		const parsed = new Date(trimmed);
+		if (trimmed.includes("T") && !Number.isNaN(parsed.getTime())) {
+			const wall = getClinicWallClockParts(parsed, clinicTimezone);
+			out.add(`${String(wall.hour).padStart(2, "0")}:${String(wall.minute).padStart(2, "0")}`);
+		}
+		for (const m of value.matchAll(MENTIONED_TIME_RE)) {
+			const hh = (m[1] ?? "").padStart(2, "0");
+			const mm = (m[2] ?? "").padStart(2, "0");
+			out.add(`${hh}:${mm}`);
+		}
+		return;
+	}
+	if (typeof value === "object") {
+		if (Array.isArray(value)) {
+			for (let i = 0; i < Math.min(value.length, 40); i += 1) {
+				collectObservedTimeSlots(value[i], out, clinicTimezone, depth + 1);
+			}
+			return;
+		}
+		for (const [k, v] of Object.entries(value)) {
+			if (/(?:time|slot|starts?At|ends?At)$/i.test(k)) {
+				collectObservedTimeSlots(v, out, clinicTimezone, depth + 1);
+			} else if (typeof v === "object") {
+				collectObservedTimeSlots(v, out, clinicTimezone, depth + 1);
+			}
+		}
+	}
+}
+
+function collectObservedKopecksStrings(
+	value: unknown,
+	out: Set<string>,
+	depth = 0,
+): void {
+	if (depth > 4 || value === null || value === undefined) return;
+	if (typeof value === "object") {
+		if (Array.isArray(value)) {
+			for (let i = 0; i < Math.min(value.length, 40); i += 1) {
+				collectObservedKopecksStrings(value[i], out, depth + 1);
+			}
+			return;
+		}
+		for (const [k, v] of Object.entries(value)) {
+			if (/kopecks$/i.test(k)) {
+				if (typeof v === "bigint") {
+					out.add(v.toString());
+				} else if (typeof v === "number" && Number.isFinite(v)) {
+					out.add(String(Math.round(v)));
+				} else if (typeof v === "string" && /^-?\d+$/.test(v.trim())) {
+					out.add(v.trim());
+				}
+			} else {
+				collectObservedKopecksStrings(v, out, depth + 1);
+			}
+		}
+	}
+}
+
+function collectObservedTeeth(
+	value: unknown,
+	out: Set<number>,
+	depth = 0,
+): void {
+	if (depth > 4 || value === null || value === undefined) return;
+	if (typeof value === "object") {
+		if (Array.isArray(value)) {
+			for (let i = 0; i < Math.min(value.length, 40); i += 1) {
+				collectObservedTeeth(value[i], out, depth + 1);
+			}
+			return;
+		}
+		for (const [k, v] of Object.entries(value)) {
+			if (k === "updatedTeeth" || k === "targetTeeth") {
+				if (Array.isArray(v)) {
+					for (const item of v) {
+						const n = typeof item === "number" ? Math.trunc(item) : typeof item === "string" ? Number.parseInt(item, 10) : NaN;
+						if (Number.isInteger(n) && ((n >= 11 && n <= 48) || (n >= 51 && n <= 85))) {
+							out.add(n);
+						}
+					}
+				}
+			} else if (k === "toothNumber" || k === "toothCode" || k === "diagnosisTooth") {
+				const n = typeof v === "number" ? Math.trunc(v) : typeof v === "string" ? Number.parseInt(v.trim(), 10) : NaN;
+				if (Number.isInteger(n) && ((n >= 11 && n <= 48) || (n >= 51 && n <= 85))) {
+					out.add(n);
+				}
+			} else {
+				collectObservedTeeth(v, out, depth + 1);
+			}
+		}
+	}
+}
+
+function parseMentionedRubToKopecks(rawNumber: string): bigint | null {
+	const cleaned = rawNumber.replace(/[\s\u00a0]/g, "").replace(",", ".");
+	if (!/^\d+(?:\.\d{1,2})?$/.test(cleaned)) return null;
+	const [rubPart = "0", kopPart = ""] = cleaned.split(".");
+	const paddedKop = kopPart.padEnd(2, "0");
+	if (!/^\d+$/.test(rubPart) || !/^\d{2}$/.test(paddedKop)) return null;
+	return BigInt(rubPart) * 100n + BigInt(paddedKop);
+}
+
+export function verifyAnswerGrounding(
+	answerText: string,
+	recordedToolCalls: readonly GroundingCheckCallRecord[],
+	clinicTimezone?: string | undefined,
+): GroundingCheckResult {
+	const trimmed = answerText.trim();
+	if (!trimmed || recordedToolCalls.length === 0) {
+		return { grounded: true, issues: [], correctionSuffixRu: "" };
+	}
+	const tz = resolveValidIanaTimeZone(clinicTimezone);
+
+	const observedTeeth = new Set<number>();
+	const observedKopecks = new Set<string>();
+	const observedUuids = new Set<string>();
+	const observedTimes = new Set<string>();
+	const failedTools: string[] = [];
+	const pendingTools: string[] = [];
+	let succeededMutations = 0;
+
+	for (const call of recordedToolCalls) {
+		const resRec = isPlainRecord(call.result) ? call.result : undefined;
+		const isPending =
+			resRec?.status === "confirmation_required" ||
+			resRec?.confirmationRequired === true ||
+			resRec?.requiresConfirmation === true;
+		const isFailed =
+			!isPending &&
+			(resRec?.success === false ||
+				resRec?.ok === false ||
+				resRec?.status === "failed" ||
+				(typeof resRec?.error === "string" && resRec.error.trim().length > 0));
+
+		const desc = sanitizeStepTextRu(getToolDescriptionRu(call.tool), 80) || call.tool;
+		if (isPending) {
+			pendingTools.push(desc);
+		} else if (isFailed) {
+			failedTools.push(desc);
+		} else {
+			succeededMutations += 1;
+		}
+
+		collectObservedTeeth(call.args, observedTeeth);
+		collectObservedTeeth(call.result, observedTeeth);
+		collectObservedKopecksStrings(call.args, observedKopecks);
+		collectObservedKopecksStrings(call.result, observedKopecks);
+		collectObservedTimeSlots(call.args, observedTimes, tz);
+		collectObservedTimeSlots(call.result, observedTimes, tz);
+
+		const serializedAll = `${JSON.stringify(call.args) ?? ""}\n${JSON.stringify(call.result) ?? ""}`;
+		for (const m of serializedAll.matchAll(MENTIONED_UUID_RE)) {
+			observedUuids.add(m[0].toLowerCase());
+		}
+	}
+
+	const issues: string[] = [];
+
+	// 1. Model claims success while ALL tools failed or awaited confirmation
+	const claimsSuccess = CLAIMED_SUCCESS_VERB_RE.test(trimmed);
+	if (claimsSuccess && failedTools.length > 0 && succeededMutations === 0) {
+		issues.push(`Действие не выполнено (ошибка: ${failedTools.slice(0, 3).join(", ")}).`);
+	} else if (claimsSuccess && pendingTools.length > 0 && succeededMutations === 0) {
+		issues.push(`Действие ещё НЕ записано — ждёт подтверждения (${pendingTools.slice(0, 3).join(", ")}).`);
+	} else if (claimsSuccess && failedTools.length > 0) {
+		issues.push(`Часть шагов завершилась ошибкой: ${failedTools.slice(0, 3).join(", ")}.`);
+	}
+
+	// 2. Hallucinated FDI tooth numbers (only when tool results contained explicit teeth OR claim wrote teeth)
+	const missingTeeth: number[] = [];
+	for (const m of trimmed.matchAll(MENTIONED_TOOTH_RE)) {
+		const num = Number.parseInt(m[1] ?? "", 10);
+		if (!Number.isInteger(num)) continue;
+		const isValidFdi = (num >= 11 && num <= 48 && num % 10 >= 1 && num % 10 <= 8) || (num >= 51 && num <= 85 && num % 10 >= 1 && num % 10 <= 5);
+		if (!isValidFdi) continue;
+		if (observedTeeth.size > 0 && !observedTeeth.has(num) && !missingTeeth.includes(num)) {
+			missingTeeth.push(num);
+		}
+	}
+	if (missingTeeth.length > 0) {
+		issues.push(`В ответах инструментов не подтверждены зубы: ${missingTeeth.slice(0, 6).join(", ")}.`);
+	}
+
+	// 3. Hallucinated monetary amounts (checked strictly against exact *Kopecks from tool calls/results)
+	if (observedKopecks.size > 0) {
+		const missingAmounts: string[] = [];
+		for (const m of trimmed.matchAll(MENTIONED_RUB_RE)) {
+			const kop = parseMentionedRubToKopecks(m[1] ?? "");
+			if (kop === null || kop === 0n) continue;
+			if (!observedKopecks.has(kop.toString())) {
+				const formatted = formatKopecksToRub(kop);
+				if (!missingAmounts.includes(formatted)) missingAmounts.push(formatted);
+			}
+		}
+		if (missingAmounts.length > 0) {
+			issues.push(`В ответах инструментов не подтверждены суммы: ${missingAmounts.slice(0, 4).join(", ")}.`);
+		}
+	}
+
+	// 4. Hallucinated UUIDs
+	const missingUuids: string[] = [];
+	for (const m of trimmed.matchAll(MENTIONED_UUID_RE)) {
+		const id = m[0].toLowerCase();
+		if (!observedUuids.has(id) && !missingUuids.includes(id)) {
+			missingUuids.push(id);
+		}
+	}
+	if (missingUuids.length > 0) {
+		issues.push(`Упомянутый идентификатор не найден в результатах этого хода (${missingUuids.length}).`);
+	}
+
+	// 5. Hallucinated appointment time slots (when tool calls carried explicit times)
+	if (observedTimes.size > 0) {
+		const missingTimes: string[] = [];
+		for (const m of trimmed.matchAll(MENTIONED_TIME_RE)) {
+			const slot = `${(m[1] ?? "").padStart(2, "0")}:${(m[2] ?? "").padStart(2, "0")}`;
+			if (!observedTimes.has(slot) && !missingTimes.includes(slot)) {
+				missingTimes.push(slot);
+			}
+		}
+		if (missingTimes.length > 0) {
+			issues.push(`В ответах инструментов не подтверждено время: ${missingTimes.slice(0, 4).join(", ")}.`);
+		}
+	}
+
+	if (issues.length === 0) {
+		return { grounded: true, issues: [], correctionSuffixRu: "" };
+	}
+
+	const correctionSuffixRu = `Проверка фактов: ${issues.join(" ")} Проверьте данные перед продолжением.`;
+	return {
+		grounded: false,
+		issues,
+		correctionSuffixRu,
+	};
+}
+
 export function buildAgentStepOutcome(params: BuildAgentStepOutcomeParams): AgentStepOutcome {
 	const canonical = normalizeToolName(params.toolName);
 	const tz = resolveValidIanaTimeZone(params.clinicTimezone);
@@ -394,7 +666,7 @@ export function buildAgentStepOutcome(params: BuildAgentStepOutcomeParams): Agen
 	}
 
 	// Domain-specific diff, sources, priceBasis, and deepLink
-	if (canonical === "update_tooth_status" || domain === "odontogram") {
+	if (canonical === "update_tooth_status" || canonical === "apply_visit_bundle" || domain === "odontogram") {
 		pushUnique(sources, "Медкарта приёма");
 		pushUnique(sources, "Зубная формула");
 		const prevState = translateToothStateRu(readStr(resRec, "previousState"));

@@ -51,6 +51,7 @@ import {
 } from "./harnessTypes.js";
 import {
 	CRM_DOMAINS,
+	CRM_DOMAIN_ACTIONS,
 	CRM_DOMAIN_IDS,
 	CRM_DOMAIN_META_BY_ID,
 	type CrmDomainId,
@@ -77,7 +78,7 @@ import {
 	sanitizeMessagesForProvider,
 } from "./resilience/index.js";
 import { buildSplitAgentSystemPrompt } from "./systemPromptBuilder.js";
-import { buildAgentStepOutcome, restoreStepOutcomeText } from "./stepOutcomeBuilder.js";
+import { buildAgentStepOutcome, restoreStepOutcomeText, verifyAnswerGrounding } from "./stepOutcomeBuilder.js";
 import {
 	StreamingTurnSummaryFilter,
 	extractCleanInterimStepNote,
@@ -86,7 +87,7 @@ import {
 	restoreTurnSummaryText,
 } from "./turnSummaryExtractor.js";
 import { HARD_LOCK_TOOLS, ToolDispatcher, isHardLockedMultiplexerAction } from "./toolDispatcher.js";
-import { runDeterministicClinicalFallback } from "./reactFallbackRunner.js";
+import { isProviderBudgetExhaustedError, runDeterministicClinicalFallback } from "./reactFallbackRunner.js";
 import { routeClinicalTask } from "../clinicalModelRouter.js";
 import {
 	evaluateTurnDecisionsPreGateAndDomains,
@@ -107,6 +108,7 @@ const logger = createApiLogger("sessionLifecycle");
 const PURE_READ_TOOLS: ReadonlySet<string> = new Set([
 	"patient_search",
 	"get_patient_emr_and_odontogram",
+	"lookup_patient_360",
 	"get_schedule_overview",
 	"get_available_slots",
 	"search_clinic_services_and_prices",
@@ -115,6 +117,7 @@ const PURE_READ_TOOLS: ReadonlySet<string> = new Set([
 	"read_skill",
 	"read_skill_file",
 	"crm_discover",
+	"crm_call_batch",
 	"search_workstation_files",
 	"read_clinical_file",
 	"read_local_clinical_file",
@@ -428,6 +431,9 @@ export function isCloudLlmFailoverError(turnErr: unknown): boolean {
 		errName === "AgentRouterModelOverloadedError" ||
 		errName === "AllKeysExhaustedError"
 	) {
+		return true;
+	}
+	if (isProviderBudgetExhaustedError(turnErr)) {
 		return true;
 	}
 	const statusCode =
@@ -853,6 +859,9 @@ function hasRecordedUndoableMutation(
 			rec?.undoRecorded === true ||
 			(typeof rec?.undoBatchId === "string" && rec.undoBatchId.trim().length > 0)
 		) {
+			return true;
+		}
+		if (canonical === "apply_visit_bundle") {
 			return true;
 		}
 		if (canonical === "manage_clinical_specialties") {
@@ -1411,11 +1420,29 @@ export async function runAgentHarness(
 				const formattedDomains = domainSuggestion.suggestedDomains
 					.map((d) => `${d} (${CRM_DOMAIN_META_BY_ID[d].titleRu})`)
 					.join(", ");
-				// KV-cache lock: domain hint goes strictly into dynamic <turn_context> of the last user message,
+				// 08S_LLM §8.3: Pre-Attach compact domain action schemas into <turn_context> (user tail ONLY),
+				// eliminating an extra crm_discover RTT while keeping system + tools[] 100% byte-identical for KV-cache!
+				const suggestedDomainSet = new Set<CrmDomainId>(domainSuggestion.suggestedDomains);
+				const preAttachedLines = CRM_DOMAIN_ACTIONS.filter(
+					(spec) =>
+						suggestedDomainSet.has(spec.domain) &&
+						Boolean(spec.existingToolRef) &&
+						(effectiveToolContext.clinicMode !== "solo_doctor" || spec.soloDoctorVisible),
+				)
+					.slice(0, 12)
+					.map(
+						(spec) =>
+							`- ${spec.domain}.${spec.action} [${spec.riskLevel}] ${spec.argsHint} -> ${spec.summaryRu}`,
+					);
+				const preAttachBlock =
+					preAttachedLines.length > 0
+						? `\n[Готовые схемы выбранных разделов (можно сразу crm_call / crm_call_batch без crm_discover):\n${preAttachedLines.join("\n")}]`
+						: "";
+				// KV-cache lock: domain hint & pre-attached schemas go strictly into dynamic <turn_context> of the last user message,
 				// keeping history[0] (`compactStaticPrefix`) and `tools[]` byte-identical.
 				history = appendNoteToLastUserTurnContext(
 					history,
-					`[Вероятные разделы для crm_discover: ${formattedDomains}. При необходимости других операций доступен поиск по всем 18 разделам.]`,
+					`[Вероятные разделы для crm_discover: ${formattedDomains}. При необходимости других операций доступен поиск по всем разделам CRM.]${preAttachBlock}`,
 				);
 			}
 			if (promptInjectionSuspectedOnTurn) {
@@ -1791,6 +1818,22 @@ export async function runAgentHarness(
 				}
 
 				finalResponseText = candidateText;
+				if (recordedToolCalls.length > 0 && finalResponseText.trim()) {
+					const grounding = verifyAnswerGrounding(
+						finalResponseText,
+						recordedToolCalls,
+						effectiveClinicTimezone,
+					);
+					if (!grounding.grounded && grounding.correctionSuffixRu) {
+						finalResponseText = `${finalResponseText}\n\n${grounding.correctionSuffixRu}`;
+						if (streamEmittedTokens) {
+							emitHarnessEvent?.({
+								type: "token",
+								text: `\n\n${grounding.correctionSuffixRu}`,
+							});
+						}
+					}
+				}
 				if (finalResponseText && !streamEmittedTokens) {
 					emitHarnessEvent?.({ type: "token", text: finalResponseText });
 				}

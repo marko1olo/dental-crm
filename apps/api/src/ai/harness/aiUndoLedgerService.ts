@@ -809,6 +809,16 @@ async function applySingleLedgerItemUndo(
 	};
 }
 
+const UNDO_ENTITY_REVERSE_ORDER: Readonly<Record<AiUndoEntityType, number>> = {
+	patient_invoices: 10,
+	treatment_items: 20,
+	visits: 30,
+	tooth_states: 40,
+	patient_ct_plannings: 50,
+	cbct_implant_plans: 50,
+	appointments: 60,
+};
+
 export async function executeBatchUndo(
 	tx: TenantDb,
 	organizationId: string,
@@ -816,7 +826,7 @@ export async function executeBatchUndo(
 	undoBatchId: string,
 	mode: AiUndoMode = "batch_safe",
 ): Promise<AiUndoResponse> {
-	const rows = await tx
+	const rawRows = await tx
 		.select()
 		.from(aiActionUndoLedger)
 		.where(
@@ -830,9 +840,17 @@ export async function executeBatchUndo(
 		.limit(200)
 		.for("update");
 
-	if (rows.length === 0) {
+	if (rawRows.length === 0) {
 		throw new UndoNotFoundError("Пакет отмены не найден в журнале действий ассистента.");
 	}
+
+	// Revert child/financial entities strictly BEFORE parent visits/odontogram rows (FK-safe order).
+	const rows = [...rawRows].sort((a, b) => {
+		const rankDiff = (UNDO_ENTITY_REVERSE_ORDER[a.entityType] ?? 99) - (UNDO_ENTITY_REVERSE_ORDER[b.entityType] ?? 99);
+		if (rankDiff !== 0) return rankDiff;
+		const entityCmp = a.entityId.localeCompare(b.entityId);
+		return entityCmp !== 0 ? entityCmp : a.id.localeCompare(b.id);
+	});
 
 	const outcomes: AiUndoItemOutcome[] = [];
 	let revertedCount = 0;

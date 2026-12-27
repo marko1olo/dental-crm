@@ -16,6 +16,7 @@ export * from "./printDocumentTool.js";
 export * from "./configureClinicSetupTool.js";
 export * from "./importClinicDataFileTool.js";
 export * from "./migrationAiTools.js";
+export * from "./agentExcellenceTools.js";
 export * from "./managePatientTool.js";
 export * from "./manageTreatmentPlansTool.js";
 export * from "./manageBillingCashboxTool.js";

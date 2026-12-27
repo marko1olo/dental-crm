@@ -3,7 +3,7 @@
  * Layer 0: Types & DTO contracts.
  */
 
-import type { MigrationBundleEntityKind } from "@dental/shared";
+import type { MigrationBundleEntityKind, MigrationSyncMode } from "@dental/shared";
 import type { db } from "../../db/client.js";
 import type { RowIssue, TransformedRow } from "../rowTransform.js";
 
@@ -95,7 +95,7 @@ export interface LoadEntityInput {
 		| "error_blocking"
 		| undefined;
 	sourceName?: string | undefined;
-	syncMode?: "full" | "delta" | undefined;
+	syncMode?: MigrationSyncMode | undefined;
 	bundleEntityKind?: MigrationBundleEntityKind | undefined;
 	onHeartbeat?: ((processedInPhase: number) => Promise<void>) | undefined;
 }
