@@ -1,5 +1,6 @@
 # 🌐 DENTE CRM — Единая Архитектура Гибридного Хранения, Офлайн/LAN/Cloud Синхронизации, Мастера Сети и Топологии/Веса БД PG18
 
+> **Срез синхронизации `2026-12-27 (HEAD = 7357a2bceb)`:** вершина DDL выросла до **`0359 APPLIED`** (следующий свободный `0360`); `hash ratchet` закрыт **`9 → 2 → 0`** (`306a92a9b3` → `866ea8bee8`), `11 ssrfSafe*Fetch -> 1 SSOT` (`306a92a9b3`), `4` HTTP-семейства клонов `-552L` (`909972f5da`), `Guard-Hardener V18` (`7357a2bceb`). Закрытие `HYB-GAP-1..6` (`syncBidirectional`, `TempIdResolver`, `:4443`, `Warm LAN Standby` демоны) остаётся в очереди.
 > **Статус:** `📐 MASTER ARCHITECTURE BLUEPRINT` | **Дата среза:** `2026-12-07` | **Базовая ветка:** `main`
 > **Автор:** `Architect-HybridOfflineLanCloudAndDbSizing`
 > **Связанные SSOT-чертежи (без коллизий по DDL `0315..0343`):**

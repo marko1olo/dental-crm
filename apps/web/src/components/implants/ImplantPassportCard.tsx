@@ -538,7 +538,7 @@ export const ImplantPassportCard: React.FC<ImplantPassportCardProps> = ({
 			{data.isWarehouseOverdraft && (
 				<div className="p-2.5 rounded-lg bg-[var(--warning-soft)] text-xs text-[var(--ink)] flex items-center gap-2">
 					<TriangleAlert size={15} className="shrink-0 text-[var(--warning)]" />
-					<span>Списание зафиксировано в мягкий овердрафт склада до проведения накладной.</span>
+					<span>Списание прошло в минус — отложили до прихода накладной.</span>
 				</div>
 			)}
 		</div>

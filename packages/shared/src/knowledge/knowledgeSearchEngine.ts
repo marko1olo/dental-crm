@@ -44,6 +44,150 @@ function tokenize(text: string, filterStopWords = true): string[] {
 	return filtered.length > 0 ? filtered : combined;
 }
 
+interface IndexedHotkeyEntry {
+	readonly hk: string;
+	readonly hkLower: string;
+	readonly normHk: string;
+	readonly normDesc: string;
+}
+
+interface IndexedSelectorEntry {
+	readonly selKey: string;
+	readonly selValLower: string;
+}
+
+interface IndexedKeywordEntry {
+	readonly kw: string;
+	readonly normKw: string;
+	readonly stemmedKw: string;
+}
+
+interface IndexedActionEntry {
+	readonly label: string;
+	readonly normLabel: string;
+	readonly normEffect: string;
+	readonly hotkey: string | undefined;
+	readonly normHotkey: string;
+	readonly selector: string;
+	readonly selectorLower: string;
+}
+
+interface IndexedTroubleshootingEntry {
+	readonly symptom: string;
+	readonly normSymptom: string;
+	readonly normSolution: string;
+	readonly normCause: string;
+	readonly recoverySelector: string | undefined;
+	readonly recoverySelectorLower: string;
+}
+
+interface IndexedFaqEntry {
+	readonly question: string;
+	readonly normQuestion: string;
+	readonly normAnswer: string;
+}
+
+interface IndexedComponentEntry {
+	readonly component: CrmComponentKnowledge;
+	readonly roleSet: ReadonlySet<string>;
+	readonly compIdLower: string;
+	readonly compIdClean: string;
+	readonly normName: string;
+	readonly normShortName: string;
+	readonly normDescription: string;
+	readonly hotkeys: readonly IndexedHotkeyEntry[];
+	readonly selectors: readonly IndexedSelectorEntry[];
+	readonly keywords: readonly IndexedKeywordEntry[];
+	readonly actions: readonly IndexedActionEntry[];
+	readonly troubleshooting: readonly IndexedTroubleshootingEntry[];
+	readonly faq: readonly IndexedFaqEntry[];
+}
+
+function buildIndexedComponent(component: CrmComponentKnowledge): IndexedComponentEntry {
+	const compIdLower = component.id.toLowerCase();
+	const hotkeys: IndexedHotkeyEntry[] = component.hotkeys
+		? Object.entries(component.hotkeys).map(([hk, desc]) => ({
+				hk,
+				hkLower: hk.toLowerCase(),
+				normHk: normalizeText(hk),
+				normDesc: normalizeText(desc),
+			}))
+		: [];
+	const selectors: IndexedSelectorEntry[] = Object.entries(component.selectors).map(
+		([selKey, selVal]) => ({
+			selKey,
+			selValLower: selVal.toLowerCase(),
+		}),
+	);
+	const keywords: IndexedKeywordEntry[] = component.keywords.map((kw) => {
+		const normKw = normalizeText(kw);
+		return {
+			kw,
+			normKw,
+			stemmedKw: stemWord(normKw),
+		};
+	});
+	const actions: IndexedActionEntry[] = component.primaryActions.map((act) => ({
+		label: act.label,
+		normLabel: normalizeText(act.label),
+		normEffect: normalizeText(act.effect),
+		hotkey: act.hotkey,
+		normHotkey: act.hotkey ? normalizeText(act.hotkey) : "",
+		selector: act.selector,
+		selectorLower: act.selector.toLowerCase(),
+	}));
+	const troubleshooting: IndexedTroubleshootingEntry[] = component.troubleshooting.map((tr) => ({
+		symptom: tr.symptom,
+		normSymptom: normalizeText(tr.symptom),
+		normSolution: normalizeText(tr.solution),
+		normCause: normalizeText(tr.cause),
+		recoverySelector: tr.recoverySelector,
+		recoverySelectorLower: tr.recoverySelector ? tr.recoverySelector.toLowerCase() : "",
+	}));
+	const faq: IndexedFaqEntry[] = component.faq.map((item) => ({
+		question: item.question,
+		normQuestion: normalizeText(item.question),
+		normAnswer: normalizeText(item.answer),
+	}));
+
+	return {
+		component,
+		roleSet: new Set<string>(component.primaryRole),
+		compIdLower,
+		compIdClean: compIdLower.replace(/[_-]/g, " "),
+		normName: normalizeText(component.name),
+		normShortName: normalizeText(component.shortName),
+		normDescription: normalizeText(component.description),
+		hotkeys,
+		selectors,
+		keywords,
+		actions,
+		troubleshooting,
+		faq,
+	};
+}
+
+// Статический предвычисленный индекс фиксированного реестра CRM_COMPONENT_REGISTRY (0 утечек RAM).
+let cachedRegistryRef: readonly CrmComponentKnowledge[] | null = null;
+let cachedIndex: readonly IndexedComponentEntry[] = [];
+let cachedById: ReadonlyMap<string, CrmComponentKnowledge> = new Map();
+
+function getKnowledgeIndex(): {
+	readonly entries: readonly IndexedComponentEntry[];
+	readonly byId: ReadonlyMap<string, CrmComponentKnowledge>;
+} {
+	if (cachedRegistryRef !== CRM_COMPONENT_REGISTRY || cachedIndex.length !== CRM_COMPONENT_REGISTRY.length) {
+		const entries = CRM_COMPONENT_REGISTRY.map(buildIndexedComponent);
+		const byId = new Map<string, CrmComponentKnowledge>();
+		for (const component of CRM_COMPONENT_REGISTRY) {
+			byId.set(component.id, component);
+		}
+		cachedRegistryRef = CRM_COMPONENT_REGISTRY;
+		cachedIndex = entries;
+		cachedById = byId;
+	}
+	return { entries: cachedIndex, byId: cachedById };
+}
 
 /**
  * Retrieves a component by exact ID
@@ -51,7 +195,7 @@ function tokenize(text: string, filterStopWords = true): string[] {
 export function getComponentKnowledgeById(
 	id: string,
 ): CrmComponentKnowledge | undefined {
-	return CRM_COMPONENT_REGISTRY.find((c) => c.id === id);
+	return getKnowledgeIndex().byId.get(id);
 }
 
 /**
@@ -88,18 +232,38 @@ export function findComponentKnowledge(
 ): KnowledgeSearchResult[] {
 	const { role, category, limit = 5, minRelevance = 10 } = options;
 	const normalizedQuery = normalizeText(query);
-	const queryTokens = tokenize(query);
 	const rawQueryLower = query.toLowerCase().trim();
+	if (!normalizedQuery && !rawQueryLower) {
+		return [];
+	}
+	const queryTokens = tokenize(query);
+	const queryTokenSet = new Set(queryTokens);
+	const tokenEntries = queryTokens.map((token) => {
+		const stemToken = stemWord(token);
+		return {
+			token,
+			stemToken,
+			hasStem: stemToken.length >= 3,
+		};
+	});
+	const queryClean = normalizedQuery.replace(/[_-]/g, " ");
+	const hasNormalizedQuery = normalizedQuery.length > 0;
+	const hasRawQuery = rawQueryLower.length > 0;
+	if (!hasNormalizedQuery && !rawQueryLower.includes("[") && !rawQueryLower.includes(".") && !rawQueryLower.includes("#") && !rawQueryLower.includes("+")) {
+		return [];
+	}
+	const { entries } = getKnowledgeIndex();
 
 	const scoredResults: KnowledgeSearchResult[] = [];
 
-	for (const component of CRM_COMPONENT_REGISTRY) {
+	for (const entry of entries) {
+		const { component } = entry;
 		// Filter by role if specified
 		if (
 			role &&
 			role !== "all" &&
-			!component.primaryRole.includes(role) &&
-			!component.primaryRole.includes("all")
+			!entry.roleSet.has(role) &&
+			!entry.roleSet.has("all")
 		) {
 			continue;
 		}
@@ -113,181 +277,180 @@ export function findComponentKnowledge(
 		const matchedTerms: string[] = [];
 
 		// Exact ID match: highest priority
-		const compIdLower = component.id.toLowerCase();
-		const compIdClean = compIdLower.replace(/[_-]/g, " ");
-		const queryClean = normalizedQuery.replace(/[_-]/g, " ");
-		if (compIdLower === normalizedQuery || compIdClean === queryClean) {
+		if (hasNormalizedQuery && (entry.compIdLower === normalizedQuery || entry.compIdClean === queryClean)) {
 			score += 100;
 			matchedTerms.push(component.id);
 		} else if (
-			compIdLower.includes(normalizedQuery) ||
-			compIdClean.includes(queryClean)
+			hasNormalizedQuery &&
+			(entry.compIdLower.includes(normalizedQuery) ||
+				entry.compIdClean.includes(queryClean))
 		) {
 			score += 50;
 			matchedTerms.push(component.id);
 		}
 
 		// Exact name match
-		const normName = normalizeText(component.name);
-		const normShortName = normalizeText(component.shortName);
-		if (normName === normalizedQuery || normShortName === normalizedQuery) {
+		if (hasNormalizedQuery && (entry.normName === normalizedQuery || entry.normShortName === normalizedQuery)) {
 			score += 80;
 			matchedTerms.push(component.name);
 		} else if (
-			normName.includes(normalizedQuery) ||
-			normShortName.includes(normalizedQuery)
+			hasNormalizedQuery &&
+			(entry.normName.includes(normalizedQuery) ||
+				entry.normShortName.includes(normalizedQuery))
 		) {
 			score += 40;
 			matchedTerms.push(component.shortName);
 		}
 
 		// Check exact hotkeys in component.hotkeys
-		if (component.hotkeys) {
-			for (const [hk, desc] of Object.entries(component.hotkeys)) {
-				const normHk = normalizeText(hk);
-				const isExact =
-					normHk === normalizedQuery ||
-					hk.toLowerCase() === rawQueryLower;
-				const isToken =
-					queryTokens.includes(normHk) ||
-					queryTokens.includes(hk.toLowerCase());
-				const isSubstr =
-					normHk.length > 2 &&
-					(normHk.includes(normalizedQuery) ||
-						(normalizedQuery.length > 2 &&
-							normalizedQuery.includes(normHk)));
-				if (isExact || isToken || isSubstr) {
-					score += 55;
-					matchedTerms.push(hk);
-				}
+		for (const hkEntry of entry.hotkeys) {
+			const isExact =
+				(hasNormalizedQuery && hkEntry.normHk === normalizedQuery) ||
+				(hasRawQuery && hkEntry.hkLower === rawQueryLower);
+			const isToken =
+				queryTokenSet.has(hkEntry.normHk) ||
+				queryTokenSet.has(hkEntry.hkLower);
+			const isSubstr =
+				hasNormalizedQuery &&
+				hkEntry.normHk.length > 2 &&
+				(hkEntry.normHk.includes(normalizedQuery) ||
+					(normalizedQuery.length > 2 &&
+						normalizedQuery.includes(hkEntry.normHk)));
+			if (isExact || isToken || isSubstr) {
+				score += 55;
+				matchedTerms.push(hkEntry.hk);
 			}
 		}
 
 		// Check selectors
-		for (const [selKey, selVal] of Object.entries(component.selectors)) {
-			const selValLower = selVal.toLowerCase();
-			if (selValLower === rawQueryLower) {
-				score += 200;
-				matchedTerms.push(selKey);
-			} else if (selValLower.includes(rawQueryLower)) {
-				score += 150;
-				matchedTerms.push(selKey);
-			} else if (rawQueryLower.length > 5 && rawQueryLower.includes(selValLower)) {
-				score += 60;
-				matchedTerms.push(selKey);
+		if (hasRawQuery) {
+			for (const sel of entry.selectors) {
+				if (sel.selValLower === rawQueryLower) {
+					score += 200;
+					matchedTerms.push(sel.selKey);
+				} else if (sel.selValLower.includes(rawQueryLower)) {
+					score += 150;
+					matchedTerms.push(sel.selKey);
+				} else if (rawQueryLower.length > 5 && rawQueryLower.includes(sel.selValLower)) {
+					score += 60;
+					matchedTerms.push(sel.selKey);
+				}
 			}
-		}
 
-		// Check primaryActions selectors directly
-		for (const act of component.primaryActions) {
-			const actSelLower = act.selector.toLowerCase();
-			if (actSelLower === rawQueryLower) {
-				score += 200;
-				matchedTerms.push(act.selector);
-			} else if (actSelLower.includes(rawQueryLower)) {
-				score += 150;
-				matchedTerms.push(act.selector);
+			// Check primaryActions selectors directly
+			for (const act of entry.actions) {
+				if (act.selectorLower === rawQueryLower) {
+					score += 200;
+					matchedTerms.push(act.selector);
+				} else if (act.selectorLower.includes(rawQueryLower)) {
+					score += 150;
+					matchedTerms.push(act.selector);
+				}
 			}
 		}
 
 		// Keywords matching
-		for (const kw of component.keywords) {
-			const normKw = normalizeText(kw);
-			if (normKw === normalizedQuery) {
+		for (const kwEntry of entry.keywords) {
+			if (hasNormalizedQuery && kwEntry.normKw === normalizedQuery) {
 				score += 60;
-				matchedTerms.push(kw);
+				matchedTerms.push(kwEntry.kw);
 			} else if (
-				normKw.includes(normalizedQuery) ||
-				(normKw.length > 2 && normalizedQuery.includes(normKw)) ||
-				queryTokens.includes(normKw)
+				(hasNormalizedQuery &&
+					(kwEntry.normKw.includes(normalizedQuery) ||
+						(kwEntry.normKw.length > 2 && normalizedQuery.includes(kwEntry.normKw)))) ||
+				queryTokenSet.has(kwEntry.normKw)
 			) {
 				score += 25;
-				matchedTerms.push(kw);
+				matchedTerms.push(kwEntry.kw);
 			}
 		}
 
-		// Token-based matching
-		for (const token of queryTokens) {
-			const stemToken = stemWord(token);
-			const hasStem = stemToken.length >= 3;
-
-			if (component.id.toLowerCase().includes(token) || (hasStem && component.id.toLowerCase().includes(stemToken))) {
+		// Token-based matching against pre-normalized index fields (zero regex/normalize inside loop)
+		for (const { token, stemToken, hasStem } of tokenEntries) {
+			if (
+				entry.compIdLower.includes(token) ||
+				(hasStem && entry.compIdLower.includes(stemToken))
+			) {
 				score += 25;
 				matchedTerms.push(token);
 			}
-			if (normName.includes(token) || (hasStem && normName.includes(stemToken))) {
+			if (
+				entry.normName.includes(token) ||
+				(hasStem && entry.normName.includes(stemToken))
+			) {
 				score += 25;
 				matchedTerms.push(token);
 			}
-			for (const kw of component.keywords) {
-				const normKw = normalizeText(kw);
-				if (normKw.includes(token) || (hasStem && (normKw.includes(stemToken) || stemWord(normKw).includes(stemToken)))) {
+			for (const kwEntry of entry.keywords) {
+				if (
+					kwEntry.normKw.includes(token) ||
+					(hasStem &&
+						(kwEntry.normKw.includes(stemToken) ||
+							kwEntry.stemmedKw.includes(stemToken)))
+				) {
 					score += 25;
-					matchedTerms.push(kw);
+					matchedTerms.push(kwEntry.kw);
 				}
 			}
-			if (normalizeText(component.description).includes(token) || (hasStem && normalizeText(component.description).includes(stemToken))) {
+			if (
+				entry.normDescription.includes(token) ||
+				(hasStem && entry.normDescription.includes(stemToken))
+			) {
 				score += 10;
 				matchedTerms.push(token);
 			}
-			// Search in hotkeys
-			if (component.hotkeys) {
-				for (const [hk, desc] of Object.entries(component.hotkeys)) {
-					if (
-						normalizeText(hk).includes(token) ||
-						normalizeText(desc).includes(token)
-					) {
-						score += 18;
-						matchedTerms.push(hk);
-					}
+			for (const hkEntry of entry.hotkeys) {
+				if (
+					hkEntry.normHk.includes(token) ||
+					hkEntry.normDesc.includes(token)
+				) {
+					score += 18;
+					matchedTerms.push(hkEntry.hk);
 				}
 			}
-			// Search in actions: label, effect, selector, hotkey
-			for (const act of component.primaryActions) {
-				const normLabel = normalizeText(act.label);
-				const normEffect = normalizeText(act.effect);
+			for (const act of entry.actions) {
 				if (
-					normLabel.includes(token) ||
-					normEffect.includes(token) ||
-					(hasStem && (normLabel.includes(stemToken) || normEffect.includes(stemToken)))
+					act.normLabel.includes(token) ||
+					act.normEffect.includes(token) ||
+					(hasStem &&
+						(act.normLabel.includes(stemToken) ||
+							act.normEffect.includes(stemToken)))
 				) {
 					score += 20;
 					matchedTerms.push(act.label);
 				}
-				if (act.hotkey && normalizeText(act.hotkey).includes(token)) {
+				if (act.hotkey && act.normHotkey.includes(token)) {
 					score += 18;
 					matchedTerms.push(act.hotkey);
 				}
-				if (act.selector.toLowerCase().includes(token)) {
+				if (act.selectorLower.includes(token)) {
 					score += 15;
 					matchedTerms.push(act.selector);
 				}
 			}
-			// Search in troubleshooting: symptom, solution, recoverySelector
-			for (const tr of component.troubleshooting) {
-				const normSym = normalizeText(tr.symptom);
-				const normSol = normalizeText(tr.solution);
+			for (const tr of entry.troubleshooting) {
 				if (
-					normSym.includes(token) ||
-					normSol.includes(token) ||
-					(hasStem && (normSym.includes(stemToken) || normSol.includes(stemToken)))
+					tr.normSymptom.includes(token) ||
+					tr.normSolution.includes(token) ||
+					(hasStem &&
+						(tr.normSymptom.includes(stemToken) ||
+							tr.normSolution.includes(stemToken)))
 				) {
 					score += 20;
 					matchedTerms.push(tr.symptom);
 				}
 				if (
 					tr.recoverySelector &&
-					tr.recoverySelector.toLowerCase().includes(token)
+					tr.recoverySelectorLower.includes(token)
 				) {
 					score += 15;
 					matchedTerms.push(tr.recoverySelector);
 				}
 			}
-			// Search in FAQ
-			for (const item of component.faq) {
+			for (const item of entry.faq) {
 				if (
-					normalizeText(item.question).includes(token) ||
-					normalizeText(item.answer).includes(token)
+					item.normQuestion.includes(token) ||
+					item.normAnswer.includes(token)
 				) {
 					score += 10;
 					matchedTerms.push(item.question);

@@ -1,6 +1,11 @@
 import assert from "node:assert";
 import { describe, test } from "node:test";
-import { isValidRussianInn, isValidRussianPhone, splitLine } from "../utils/strings.js";
+import {
+	escapeHtml,
+	isValidRussianInn,
+	isValidRussianPhone,
+	splitLine,
+} from "../utils/strings.js";
 
 describe("isValidRussianInn", () => {
 	test("returns true for null, undefined, or empty string", () => {
@@ -178,5 +183,24 @@ describe("isValidRussianPhone — Mobile & Geographic Urban Codes (DEF / ABC)", 
 		assert.strictEqual(isValidRussianPhone("123"), false);
 		assert.strictEqual(isValidRussianPhone("+7 (123) 456-78-90"), false, "Prefix 1 is not valid in Russia");
 		assert.strictEqual(isValidRussianPhone("+7 (012) 345-67-89"), false, "Prefix 0 is not valid in Russia");
+	});
+});
+
+describe("escapeHtml (SSOT XSS sanitizer)", () => {
+	test("escapes all 5 HTML special characters in XSS payload", () => {
+		const payload = `<img src=x onerror="alert('1')">&`;
+		assert.strictEqual(
+			escapeHtml(payload),
+			"&lt;img src=x onerror=&quot;alert(&#39;1&#39;)&quot;&gt;&amp;",
+		);
+	});
+
+	test("handles null, undefined, numbers, booleans, and strips control chars safely", () => {
+		assert.strictEqual(escapeHtml(null), "");
+		assert.strictEqual(escapeHtml(undefined), "");
+		assert.strictEqual(escapeHtml(0), "0");
+		assert.strictEqual(escapeHtml(42.5), "42.5");
+		assert.strictEqual(escapeHtml(false), "false");
+		assert.strictEqual(escapeHtml("A\x00B\x07C\nD\tE"), "ABC\nD\tE");
 	});
 });

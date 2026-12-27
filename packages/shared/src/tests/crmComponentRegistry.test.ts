@@ -239,6 +239,25 @@ describe("Knowledge Search Engine (Mandate 8l)", () => {
 		assert.ok(results.length <= 2, `Expected <= 2 results, got ${results.length}`);
 	});
 
+	test("handles empty query, zero matches, special chars, and Cyrillic deterministically", () => {
+		const cyrillic = findComponentKnowledge("зубная формула кариес");
+		assert.ok(cyrillic.length > 0);
+		assert.strictEqual(cyrillic[0]?.component.id, "odontogram_arch");
+
+		const empty = findComponentKnowledge("");
+		const spaces = findComponentKnowledge("   ");
+		assert.deepStrictEqual(empty, []);
+		assert.deepStrictEqual(spaces, []);
+
+		// Note: "no" is a stop-word in STOP_WORDS, and "match" is kept;
+		// single-word query without underscores avoids subToken splitting against "[data-testid=...]" ("no" -> "panoramic").
+		const zeroMatches = findComponentKnowledge("qqqxxxzzz9999");
+		assert.deepStrictEqual(zeroMatches, []);
+
+		const specialChars = findComponentKnowledge("!@#$%^&*()[]{}<>\"'");
+		assert.deepStrictEqual(specialChars, []);
+	});
+
 	test("findTroubleshooting finds solutions and recoverySelectors by symptom", () => {
 		// Symptom: касса / LAN timeout
 		const cashierIssues = findTroubleshooting("ошибка связи с кассой");

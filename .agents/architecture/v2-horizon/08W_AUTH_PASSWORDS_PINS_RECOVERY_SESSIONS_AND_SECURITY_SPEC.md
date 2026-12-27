@@ -1,5 +1,8 @@
 # 🔐 DENTE CRM — ТОМ `08W`: Пароли, PIN-коды, «Забыл пароль», Токены, Мульти-сессии и Управление доступом
 
+> **Срез синхронизации `2026-12-27 (HEAD = 7357a2bceb)`:**
+> - **✅ `08W-B` `DDL 0355` (`810c88bd81` APPLIED)** + **`34cd795c56` (`ACCEPT 9.6/10`, 16 ф.)**: закрыт мастер безопасного увольнения — **`memberRoutes.ts`** возвращает 17-польный `offboardingSummary` (`GET /api/settings/staff/:staffId/offboarding-summary` + `POST /api/settings/staff/:staffId/offboarding/reassign`), смонтирован живой **`StaffOffboardingSummaryBanner.tsx`** + `staffOffboardingHelpers.ts` + `StaffSecurityStatusAndSessions.tsx` + `settingsApi.ts` (`0` orphan routes, 4-State PNG `docs/proofs/staff-offboarding/`).
+> - **Открытый UI-хвост:** `StaffProfileCard` формат даты `mm/dd/yyyy` (проверить перевод на `DenteDateInput`).
 > **Статус:** БОЕВОЙ SSOT-ЧЕРТЁЖ (`2026-12-24`, утверждён Создателем).
 > **Назначение:** Полная продуктовая, UX и инженерная архитектура аутентификации, восстановления доступа (в Облаке и на офлайн Мастер-ПК), управления сессиями/токенами, PIN-доступа у кресла и безопасного увольнения персонала для стоматологических клиник РФ (от `solo_doctor` на 1 ПК до сети на 50+ сотрудников).
 > **Связанные тома:** [`08V` (Топология 4 режимов и LAN)](./08V_CLINIC_DEPLOYMENT_TOPOLOGY_UX_MIGRATION_AND_HEALTH_SPEC.md) | [`08G` (152-ФЗ и Безопасность)](./08G_SECURITY_152FZ_CHAOS_SOAK_AND_EXPANSION.md) | [`DATABASE.md`](../../DATABASE.md) | [`GEMINI.md`](../../../GEMINI.md) (`8e`, `8n`, `8bo`, `8zg`).

@@ -1,18 +1,11 @@
+export { escapeHtml } from "@dental/shared";
 import {
 	type ClinicalToothRow,
-	escapeHtml as escapeHtmlCanonical,
+	escapeHtml,
 	kopecksToNumericString,
 	kopecksToRubles,
 	parseKopecks,
 } from "@dental/shared";
-
-/**
- * Переэкспорт канонического escapeHtml из @dental/shared: печатные формы
- * шаблонизатора обязаны использовать один эскейпер для всего документа.
- */
-export function escapeHtml(value: string | null | undefined): string {
-	return escapeHtmlCanonical(value);
-}
 
 /**
  * Целые копейки → рубли числом, для тех мест, где сумма дальше уходит в rub().

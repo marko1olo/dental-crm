@@ -39,7 +39,8 @@ describe("Implant Passport Card Component (Mandates 8e, 8x)", () => {
 		const emojiRegex = /[\u{1F300}-\u{1F9FF}\u{2600}-\u{26FF}\u{2700}-\u{27BF}\u{1F1E6}-\u{1F1FF}]/u;
 		assert.equal(emojiRegex.test(html), false, "Must not contain emojis");
 		assert.ok(html.includes("lucide-triangle-alert") || html.includes("lucide-alert-triangle"));
-		assert.ok(html.includes("мягкий овердрафт склада"));
+		assert.ok(html.includes("Списание прошло в минус — отложили до прихода накладной."));
+		assert.equal(html.includes("овердрафт"), false, "Must not leak warehouse jargon");
 	});
 
 	it("11. ImplantPassportCard renders QR-code verification and min-w-0 truncation", () => {

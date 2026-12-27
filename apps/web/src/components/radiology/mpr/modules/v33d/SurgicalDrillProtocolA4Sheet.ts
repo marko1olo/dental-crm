@@ -1,3 +1,4 @@
+import { escapeHtml } from "@dental/shared";
 import {
 	V3_3D_ADVISORY_DISCLAIMER_RU,
 	type MultiImplantBiomechanicsReport,
@@ -13,14 +14,6 @@ export interface SurgicalDrillSheetParams {
 	readonly implants: readonly MultiImplantFixtureInput[];
 	readonly biomechanics: MultiImplantBiomechanicsReport;
 	readonly passportReferenceId?: string | undefined;
-}
-
-function escapeHtml(text: string): string {
-	return text
-		.replace(/&/g, "&amp;")
-		.replace(/</g, "&lt;")
-		.replace(/>/g, "&gt;")
-		.replace(/"/g, "&quot;");
 }
 
 function resolveAdaptiveDrillSequence(

@@ -1,6 +1,10 @@
 # 🛣️ Fastify API Routes Catalog & Highway Architecture — DENTE Dental CRM
 
-> **Срез `2026-12-27` (`HEAD = 5e86eafbb8`, ветка `main`):** исторические ручные доменные таблицы от `2026-09-04` (`771` маршрут, строки `111–996`, с 28 ссылками на старые монолиты) перенесены 1:1 без потерь в [`_archive/API_ROUTES_CATALOG_ARCHIVE.md`](./_archive/API_ROUTES_CATALOG_ARCHIVE.md). Живой SSOT маршрутов: [`apps/api/openapi.generated.json`](../apps/api/openapi.generated.json) (`1 389` путей / `1 598` HTTP-операций на диске) и `node scripts/check-route-callers.mjs` (срез W9: `1 593` `/api/*` маршрутов, `1 136` файлов сервера, `0` внутренних сирот, `ZERO_UI_CALLER_API_EXPORTS = 0`).
+> **Срез `2026-12-27 (HEAD = 7357a2bceb)` (`main`):**
+> - **Новые живые маршруты увольнения (`34cd795c56`, `ACCEPT 9.6/10`, `memberRoutes.ts`, 17-польный `offboardingSummary`, 0 orphan routes):** `GET /api/settings/staff/:staffId/offboarding-summary`, `POST /api/settings/staff/:staffId/offboarding/reassign`.
+> - **Каноничный read клинических пакетов:** **`GET /api/catalogs/clinical-bundles`** (в `StandaloneClinicalBundlesHost.tsx` `22a31ff50d` переведён на реальные вызовы; `GET /api/clinical-bundles` и `/:id` — конфликт с `clinicalBundles.test.ts:141-156`, ожидающим `404`).
+> - **Окончательный снос `/api/anesthesia/*`:** подтверждён `404` в `0bd2ca989b` (`deepRoutesPrivacyAudit.test.ts`) и `4` тестах `22a31ff50d` (`wave7OnRouteClinicalMigration`, `helium204`, `apiContractsAndErrorHardening`, `wave10PerimeterAndMedicalSecrecyPenetration`).
+> - **Ранее `2026-12-27` (`HEAD = 5e86eafbb8`):** исторические ручные доменные таблицы от `2026-09-04` (`771` маршрут, строки `111–996`, с 28 ссылками на старые монолиты) перенесены 1:1 без потерь в [`_archive/API_ROUTES_CATALOG_ARCHIVE.md`](./_archive/API_ROUTES_CATALOG_ARCHIVE.md). Живой SSOT маршрутов: [`apps/api/openapi.generated.json`](../apps/api/openapi.generated.json) (`1 389` путей / `1 598` HTTP-операций на диске) и `node scripts/check-route-callers.mjs` (срез W9: `1 593` `/api/*` маршрутов, `1 136` файлов сервера, `0` внутренних сирот, `ZERO_UI_CALLER_API_EXPORTS = 0`).
 
 
 > ⚠️ ВЫСШАЯ КОНСТИТУЦИЯ (THE SUPREME LAW): [`.agents/THE_HAMMER_MASTER_PROMPT.md`](file:///C:/Clinic_MVP/dental-crm/.agents/THE_HAMMER_MASTER_PROMPT.md) и [`.agents/AGENTS.md`](file:///C:/Clinic_MVP/dental-crm/.agents/AGENTS.md).
