@@ -7,6 +7,13 @@ import assert from "node:assert/strict";
 import React from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import {
+	ATYPICAL_EXTRACTION_NORM_TEXT as SHARED_ATYPICAL_EXTRACTION_NORM_TEXT,
+	COMPLEX_EXTRACTION_NORM_TEXT as SHARED_COMPLEX_EXTRACTION_NORM_TEXT,
+	PERIO_FLAP_NORM_TEXT as SHARED_PERIO_FLAP_NORM_TEXT,
+	SIMPLE_EXTRACTION_NORM_TEXT as SHARED_SIMPLE_EXTRACTION_NORM_TEXT,
+	buildStandardImplantationProtocolText as buildSharedImplantationProtocolText,
+} from "@dental/shared";
+import {
 	SURGERY_SCENARIOS,
 	SURGERY_ANESTHETICS,
 	evaluateSurgerySoftOverdraft,
@@ -47,7 +54,8 @@ describe("Surgery Studio SSOT & Clinical Sovereignty Suite", () => {
 		);
 		assert.strictEqual(result.canProceed, true);
 		assert.strictEqual(result.hasOverdraft, true);
-		assert.ok(result.detailsRu.includes("Операция не блокируется"));
+		assert.ok(result.warningRu.includes("Недостаточно остатков на складе") && result.warningRu.includes("операцию можно продолжать"));
+		assert.ok(result.detailsRu.includes("операция не заблокирована"));
 	});
 
 	it("4. Protocols and memos have ZERO emojis and clean clinical structure", () => {
@@ -59,6 +67,29 @@ describe("Surgery Studio SSOT & Clinical Sovereignty Suite", () => {
 		const impProtocol = buildStandardImplantationProtocolText({ toothFdi: 46, brand: "Osstem", torqueNcm: 35 });
 		assert.ok(!/[\u{1F300}-\u{1F9FF}]/u.test(impProtocol), "Implant protocol must have zero emojis");
 		assert.ok(impProtocol.includes("35 Н·см"), "Contains torque specification");
+
+		const sharedDefaultProtocol = buildSharedImplantationProtocolText({});
+		assert.equal(sharedDefaultProtocol.includes("Dentium"), false, "Shared default protocol must not hardcode Dentium");
+		assert.equal(sharedDefaultProtocol.includes("  "), false, "Shared default protocol must not leave double spaces when brand is empty");
+		assert.ok(sharedDefaultProtocol.includes("Ø 4 × 10 мм"), "Keeps default dimensions");
+		assert.ok(sharedDefaultProtocol.includes("35 Н·см"), "Keeps default torque");
+		assert.ok(sharedDefaultProtocol.includes("ISQ 72"), "Keeps default ISQ");
+
+		const sharedBrandedProtocol = buildSharedImplantationProtocolText({ toothFdi: 36, brand: "Osstem", model: "TS III" });
+		assert.ok(sharedBrandedProtocol.includes("по хирургическому протоколу Osstem"), "Explicit brand is rendered");
+		assert.ok(sharedBrandedProtocol.includes("дентальный имплантат Osstem TS III Ø 4 × 10 мм"), "Explicit brand and model rendered");
+
+		const sharedNormTexts = [
+			SHARED_SIMPLE_EXTRACTION_NORM_TEXT,
+			SHARED_ATYPICAL_EXTRACTION_NORM_TEXT,
+			SHARED_COMPLEX_EXTRACTION_NORM_TEXT,
+			SHARED_PERIO_FLAP_NORM_TEXT,
+		].join("\n");
+		assert.equal(/Sol\. Articaini|Альвожиль|Lindemann|Gracey/i.test(sharedNormTexts), false, "Shared surgery norms must not contain trade names or Latin brand-style strings");
+		assert.ok(SHARED_SIMPLE_EXTRACTION_NORM_TEXT.includes("артикаин 4% с эпинефрином 1:100 000 — 1.7 мл"));
+		assert.ok(SHARED_ATYPICAL_EXTRACTION_NORM_TEXT.includes("3.4 мл"));
+		assert.ok(SHARED_COMPLEX_EXTRACTION_NORM_TEXT.includes("3.4 мл"));
+		assert.ok(SHARED_PERIO_FLAP_NORM_TEXT.includes("0.05%"));
 
 		const memo = buildPostExtractionMemoText({ patientName: "Иванов И. И.", toothFdi: 36 });
 		assert.ok(!/[\u{1F300}-\u{1F9FF}]/u.test(memo), "Patient memo must have zero emojis");

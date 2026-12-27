@@ -17,7 +17,7 @@ import {
 } from "../../../store/copilotStore";
 import {
 	fetchRemoteMemoryFacts,
-	fetchRemoteMessages,
+	fetchRemoteMessagesWithStatus,
 	fetchRemoteSessions,
 	fetchRemoteSettings,
 } from "../../../store/copilotSessionApi";
@@ -393,8 +393,9 @@ describe("AI Copilot Workstation Settings & History Inquisitor", () => {
 			assert.equal(sessions?.length, 1);
 			assert.equal(sessions?.[0]?.id, uuidA);
 
-			const msgs = await fetchRemoteMessages(uuidA);
-			assert.equal(msgs?.length, 1);
+			const msgsRes = await fetchRemoteMessagesWithStatus(uuidA);
+			assert.equal(msgsRes.status, "ok");
+			assert.equal(msgsRes.messages.length, 1);
 
 			const facts = await fetchRemoteMemoryFacts();
 			assert.equal(facts?.length, 1);

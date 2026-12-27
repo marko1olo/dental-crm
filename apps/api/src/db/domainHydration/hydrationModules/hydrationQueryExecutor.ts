@@ -134,7 +134,7 @@ export async function executeHydrationQueries(
 					priority: "normal",
 					dueAt: dueLater,
 					title: `Плановый контроль ортодонта — ${p2.fullName}`,
-					body: "Напомнить о выдаче следующего комплекта элайнеров Spark (этап 8/24) у ортодонта Д-ра Морозовой Е. И.",
+					body: "Напомнить о выдаче следующего комплекта элайнеров (этап 8/24) у ортодонта Морозовой Е. И.",
 				},
 			]);
 
@@ -234,13 +234,13 @@ export async function executeHydrationQueries(
 					doctorName: doc0?.fullName ?? "Д-р Воронов А. В.",
 					secureToken: `SEC-DEMO-${organizationId.slice(0, 8)}-101`,
 					toothFdi: "16",
-					material: "Керамика IPS e.max Press (Ivoclar)",
+					material: "Пресс-керамика",
 					colorVita: "A2",
 					status: "received",
 					dueDate: new Date(now.getTime() + 2 * 86400_000),
 					priceKopecks: 2800000n,
 					clinicalNotes:
-						"Цельнокерамическая коронка e.MAX на зуб 16. Работа доставлена из ЗТЛ в клинику, готова к примерке и фиксации.",
+						"Цельнокерамическая коронка из пресс-керамики на зуб 16. Работа доставлена из лаборатории в клинику, готова к примерке и фиксации.",
 					sentAt: new Date(now.getTime() - 4 * 86400_000),
 				},
 				{
@@ -250,13 +250,13 @@ export async function executeHydrationQueries(
 					doctorName: doc0?.fullName ?? "Д-р Воронов А. В.",
 					secureToken: `SEC-DEMO-${organizationId.slice(0, 8)}-102`,
 					toothFdi: "21",
-					material: "Диоксид циркония ZrO2 Katana ML",
+					material: "Многослойный диоксид циркония",
 					colorVita: "A1",
 					status: "in_progress",
 					dueDate: new Date(now.getTime() + 4 * 86400_000),
 					priceKopecks: 3200000n,
 					clinicalNotes:
-						"Анатомическая коронка ZrO2 на зуб 21. Этап CAD/CAM фрезеровки и синтеризации.",
+						"Анатомическая коронка из диоксида циркония на зуб 21. Этап цифровой фрезеровки и синтеризации.",
 					sentAt: new Date(now.getTime() - 2 * 86400_000),
 				},
 				{
@@ -266,7 +266,7 @@ export async function executeHydrationQueries(
 					doctorName: doc0?.fullName ?? "Д-р Воронов А. В.",
 					secureToken: `SEC-DEMO-${organizationId.slice(0, 8)}-103`,
 					toothFdi: "46",
-					material: "Диоксид циркония Prettau Anterior",
+					material: "Диоксид циркония",
 					colorVita: "A3",
 					status: "sent",
 					dueDate: new Date(now.getTime() + 5 * 86400_000),
@@ -282,7 +282,7 @@ export async function executeHydrationQueries(
 					doctorName: doc0?.fullName ?? "Д-р Воронов А. В.",
 					secureToken: `SEC-DEMO-${organizationId.slice(0, 8)}-104`,
 					toothFdi: "36",
-					material: "Металлокерамика Co-Cr Noritake",
+					material: "Металлокерамика (керамическая масса)",
 					colorVita: "A2",
 					status: "completed",
 					isLockedInstalled: true,

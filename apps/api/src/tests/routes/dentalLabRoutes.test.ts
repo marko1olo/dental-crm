@@ -145,7 +145,7 @@ after(async () => {
 });
 
 describe("Dental Lab Express Presets & Autonomy Invariants", () => {
-	it("contains standard preset for ZrO2 crown (5 business days, A2, anatomical shape)", () => {
+	it("contains standard preset for zirconia crown (5 business days, A2, anatomical shape)", () => {
 		const stdPreset = CANONICAL_DENTAL_LAB_PRESETS.find((p) => p.id === "zirconia_a2_std");
 		assert.ok(stdPreset, "Expected standard zirconia preset to exist");
 		assert.equal(stdPreset.isDefaultPreset, true);
@@ -153,7 +153,7 @@ describe("Dental Lab Express Presets & Autonomy Invariants", () => {
 		assert.equal(stdPreset.colorVita, "A2");
 		assert.equal(stdPreset.constructionType, "crown_zirconia");
 		assert.ok(
-			stdPreset.nameRu.includes("Коронка ZrO2 (диоксид циркония), цвет А2, анатомическая форма, срок 5 рабочих дней"),
+			stdPreset.nameRu.includes("Коронка из диоксида циркония, цвет А2, анатомическая форма, срок 5 рабочих дней"),
 			"Expected canonical preset nameRu",
 		);
 	});

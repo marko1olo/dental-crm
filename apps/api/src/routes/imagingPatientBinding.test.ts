@@ -792,16 +792,21 @@ test("requireDicomWebSettingsAccess: отклоняет x-dente-admin-secret б�
 	const prevNodeEnv = process.env.NODE_ENV;
 	const prevAuthSecret = process.env.AUTH_TOKEN_SECRET;
 	const prevSettingsSecret = process.env.DENTE_SETTINGS_ADMIN_SECRET;
+	const prevEncryptionKey = process.env.CLINIC_ENCRYPTION_KEY;
 	const adminSecret = "synthetic-dicomweb-settings-secret-0123456789";
 
 	process.env.NODE_ENV = "production";
 	process.env.AUTH_TOKEN_SECRET = "synthetic-auth-token-secret-for-imaging-helpers-0123456789";
 	process.env.DENTE_SETTINGS_ADMIN_SECRET = adminSecret;
+	process.env.CLINIC_ENCRYPTION_KEY = "synthetic-dicomweb-clinic-encryption-key-0123456789";
 	resetAuthSecretCacheForTests();
 	resetAuthCachesForTest();
 
 	const activeSelect = createTableAwareSelect(() => []);
 	t.mock.method(db, "select", activeSelect);
+	t.mock.method(dbRaw, "transaction", async (cb: (tx: unknown) => unknown) =>
+		cb({ select: activeSelect, execute: () => Promise.resolve([]) }),
+	);
 
 	const app = Fastify();
 	app.post("/test-dicomweb-guard", async (request, reply) => {
@@ -853,6 +858,8 @@ test("requireDicomWebSettingsAccess: отклоняет x-dente-admin-secret б�
 		else process.env.AUTH_TOKEN_SECRET = prevAuthSecret;
 		if (prevSettingsSecret === undefined) delete process.env.DENTE_SETTINGS_ADMIN_SECRET;
 		else process.env.DENTE_SETTINGS_ADMIN_SECRET = prevSettingsSecret;
+		if (prevEncryptionKey === undefined) delete process.env.CLINIC_ENCRYPTION_KEY;
+		else process.env.CLINIC_ENCRYPTION_KEY = prevEncryptionKey;
 		resetAuthSecretCacheForTests();
 		resetAuthCachesForTest();
 	}

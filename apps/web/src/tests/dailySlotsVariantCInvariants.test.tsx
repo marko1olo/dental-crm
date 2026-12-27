@@ -140,7 +140,7 @@ describe("Daily Slots Variant C Invariants (001 Shift / 003 Patients / 006 Finan
 			),
 		);
 		assert.equal(closedHeroHtml.includes("Сейчас в кресле"), false, "Closed shift must never display 'Сейчас в кресле'");
-		assert.ok(closedHeroHtml.includes("Смена закрыта"));
+		assert.ok(closedHeroHtml.includes("Подготовка к смене"));
 		assert.ok(closedHeroHtml.includes("btn-shift-hero-open-shift"));
 		assert.ok(closedHeroHtml.includes("+7 (916) 442-18-90"), "Closed hero must format raw phone number");
 
@@ -177,7 +177,7 @@ describe("Daily Slots Variant C Invariants (001 Shift / 003 Patients / 006 Finan
 			),
 		);
 		const heroPos = mobileHtml.indexOf('data-testid="mobile-shift-hero-action-card"');
-		const queuePos = mobileHtml.indexOf("Пациенты смены (1)");
+		const queuePos = mobileHtml.indexOf("Пациенты сегодня (1)");
 		const financePos = mobileHtml.indexOf('data-testid="mobile-shift-finance-summary"');
 		assert.ok(heroPos > 0 && queuePos > heroPos && financePos > queuePos, "Mobile order must be Hero CTA -> Queue -> Finance summary");
 		assert.ok(mobileHtml.includes('data-testid="btn-mobile-hero-primary-cta"'), "Mobile first screen must expose 1 Primary CTA");
@@ -280,7 +280,7 @@ describe("Daily Slots Variant C Invariants (001 Shift / 003 Patients / 006 Finan
 				/>,
 			),
 		);
-		assert.ok(headerDebtHtml.includes("Долг: 13 600,00 ₽"));
+		assert.ok(headerDebtHtml.includes("Долг 13 600 ₽"));
 		assert.ok(headerDebtHtml.includes("dente-money"));
 	});
 
@@ -418,7 +418,8 @@ describe("Daily Slots Variant C Invariants (001 Shift / 003 Patients / 006 Finan
 					paymentMethodLabels={paymentMethodLabels}
 					payments={[
 						{ ...samplePayment, id: "pay-doc", documentId: "doc-1" },
-						{ ...samplePayment, id: "pay-inv", documentId: "inv-unlisted" },
+						{ ...samplePayment, id: "pay-plan", documentId: "inv-unlisted" },
+						{ ...samplePayment, id: "pay-inv", invoiceId: "inv-1" },
 					]}
 					serviceCatalog={[]}
 					treatmentItems={[]}
@@ -427,7 +428,8 @@ describe("Daily Slots Variant C Invariants (001 Shift / 003 Patients / 006 Finan
 			),
 		);
 		assert.ok(linkedDocHtml.includes("Документ: Счёт №1"));
-		assert.ok(linkedDocHtml.includes("Платёж по счёту или плану лечения"));
+		assert.ok(linkedDocHtml.includes("Платёж по плану лечения"));
+		assert.ok(linkedDocHtml.includes("Платёж по счёту"));
 		assert.equal(linkedDocHtml.includes("документ не найден"), false);
 	});
 

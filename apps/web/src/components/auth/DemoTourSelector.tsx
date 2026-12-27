@@ -225,6 +225,7 @@ const DEMO_ROLE_COPY_KEYS: Readonly<Record<string, {
 	readonly titleKey: I18nKey;
 	readonly subtitleKey: I18nKey;
 	readonly badgeKey: I18nKey;
+	readonly doctorNameKey: I18nKey;
 	readonly h1Key: I18nKey;
 	readonly h2Key: I18nKey;
 	readonly h3Key: I18nKey;
@@ -233,6 +234,7 @@ const DEMO_ROLE_COPY_KEYS: Readonly<Record<string, {
 		titleKey: "auth.demoRoleTherapistTitle",
 		subtitleKey: "auth.demoRoleTherapistSubtitle",
 		badgeKey: "auth.demoRoleTherapistBadge",
+		doctorNameKey: "auth.demoRoleTherapistDoctorName",
 		h1Key: "auth.demoRoleTherapistH1",
 		h2Key: "auth.demoRoleTherapistH2",
 		h3Key: "auth.demoRoleTherapistH3",
@@ -241,6 +243,7 @@ const DEMO_ROLE_COPY_KEYS: Readonly<Record<string, {
 		titleKey: "auth.demoRoleOrthopedistTitle",
 		subtitleKey: "auth.demoRoleOrthopedistSubtitle",
 		badgeKey: "auth.demoRoleOrthopedistBadge",
+		doctorNameKey: "auth.demoRoleOrthopedistDoctorName",
 		h1Key: "auth.demoRoleOrthopedistH1",
 		h2Key: "auth.demoRoleOrthopedistH2",
 		h3Key: "auth.demoRoleOrthopedistH3",
@@ -249,6 +252,7 @@ const DEMO_ROLE_COPY_KEYS: Readonly<Record<string, {
 		titleKey: "auth.demoRoleOrthodontistTitle",
 		subtitleKey: "auth.demoRoleOrthodontistSubtitle",
 		badgeKey: "auth.demoRoleOrthodontistBadge",
+		doctorNameKey: "auth.demoRoleOrthodontistDoctorName",
 		h1Key: "auth.demoRoleOrthodontistH1",
 		h2Key: "auth.demoRoleOrthodontistH2",
 		h3Key: "auth.demoRoleOrthodontistH3",
@@ -257,6 +261,7 @@ const DEMO_ROLE_COPY_KEYS: Readonly<Record<string, {
 		titleKey: "auth.demoRoleSurgeonTitle",
 		subtitleKey: "auth.demoRoleSurgeonSubtitle",
 		badgeKey: "auth.demoRoleSurgeonBadge",
+		doctorNameKey: "auth.demoRoleSurgeonDoctorName",
 		h1Key: "auth.demoRoleSurgeonH1",
 		h2Key: "auth.demoRoleSurgeonH2",
 		h3Key: "auth.demoRoleSurgeonH3",
@@ -265,6 +270,7 @@ const DEMO_ROLE_COPY_KEYS: Readonly<Record<string, {
 		titleKey: "auth.demoRoleOwnerTitle",
 		subtitleKey: "auth.demoRoleOwnerSubtitle",
 		badgeKey: "auth.demoRoleOwnerBadge",
+		doctorNameKey: "auth.demoRoleOwnerDoctorName",
 		h1Key: "auth.demoRoleOwnerH1",
 		h2Key: "auth.demoRoleOwnerH2",
 		h3Key: "auth.demoRoleOwnerH3",
@@ -273,6 +279,7 @@ const DEMO_ROLE_COPY_KEYS: Readonly<Record<string, {
 		titleKey: "auth.demoRoleAdminTitle",
 		subtitleKey: "auth.demoRoleAdminSubtitle",
 		badgeKey: "auth.demoRoleAdminBadge",
+		doctorNameKey: "auth.demoRoleAdminDoctorName",
 		h1Key: "auth.demoRoleAdminH1",
 		h2Key: "auth.demoRoleAdminH2",
 		h3Key: "auth.demoRoleAdminH3",
@@ -281,6 +288,7 @@ const DEMO_ROLE_COPY_KEYS: Readonly<Record<string, {
 		titleKey: "auth.demoRoleAccountantTitle",
 		subtitleKey: "auth.demoRoleAccountantSubtitle",
 		badgeKey: "auth.demoRoleAccountantBadge",
+		doctorNameKey: "auth.demoRoleAccountantDoctorName",
 		h1Key: "auth.demoRoleAccountantH1",
 		h2Key: "auth.demoRoleAccountantH2",
 		h3Key: "auth.demoRoleAccountantH3",
@@ -289,6 +297,7 @@ const DEMO_ROLE_COPY_KEYS: Readonly<Record<string, {
 		titleKey: "auth.demoRoleSeniorNurseTitle",
 		subtitleKey: "auth.demoRoleSeniorNurseSubtitle",
 		badgeKey: "auth.demoRoleSeniorNurseBadge",
+		doctorNameKey: "auth.demoRoleSeniorNurseDoctorName",
 		h1Key: "auth.demoRoleSeniorNurseH1",
 		h2Key: "auth.demoRoleSeniorNurseH2",
 		h3Key: "auth.demoRoleSeniorNurseH3",
@@ -297,6 +306,7 @@ const DEMO_ROLE_COPY_KEYS: Readonly<Record<string, {
 		titleKey: "auth.demoRoleCuratorTitle",
 		subtitleKey: "auth.demoRoleCuratorSubtitle",
 		badgeKey: "auth.demoRoleCuratorBadge",
+		doctorNameKey: "auth.demoRoleCuratorDoctorName",
 		h1Key: "auth.demoRoleCuratorH1",
 		h2Key: "auth.demoRoleCuratorH2",
 		h3Key: "auth.demoRoleCuratorH3",
@@ -341,6 +351,7 @@ export function DemoTourSelector({
 			title: t(keys.titleKey),
 			subtitle: t(keys.subtitleKey),
 			badge: t(keys.badgeKey),
+			doctorName: t(keys.doctorNameKey),
 			highlights: [h1, h2, h3],
 		};
 	});

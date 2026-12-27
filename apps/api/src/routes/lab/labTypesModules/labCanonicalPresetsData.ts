@@ -1,10 +1,10 @@
 export const CANONICAL_DENTAL_LAB_PRESETS = [
 	{
 		id: "zirconia_a2_std",
-		nameRu: "Коронка ZrO2 (диоксид циркония), цвет А2, анатомическая форма, срок 5 рабочих дней",
-		shortTitle: "Коронка ZrO2 Multi-Layer",
+		nameRu: "Коронка из диоксида циркония, цвет А2, анатомическая форма, срок 5 рабочих дней",
+		shortTitle: "Коронка из диоксида циркония",
 		constructionType: "crown_zirconia",
-		material: "Диоксид циркония Multi-Layer",
+		material: "Многослойный диоксид циркония",
 		colorVita: "A2",
 		stumpShade: "ND2",
 		turnaroundBusinessDays: 5,
@@ -16,7 +16,7 @@ export const CANONICAL_DENTAL_LAB_PRESETS = [
 	{
 		id: "emax_a1_aesthetic",
 		nameRu: "Коронка из дисиликата лития (прессованная / CAD), цвет А1, высокоэстетичная цельная керамика, срок 5 рабочих дней",
-		shortTitle: "Дисиликат лития (Press)",
+		shortTitle: "Пресс-керамика (дисиликат лития)",
 		constructionType: "crown_emax",
 		material: "Дисиликат лития (прессованная керамика)",
 		colorVita: "A1",
@@ -29,8 +29,8 @@ export const CANONICAL_DENTAL_LAB_PRESETS = [
 	},
 	{
 		id: "metal_ceramic_a3",
-		nameRu: "Металлокерамика Co-Cr, цвет А3, срок 6 рабочих дней",
-		shortTitle: "Металлокерамика Co-Cr",
+		nameRu: "Металлокерамика с керамической массой, цвет А3, срок 6 рабочих дней",
+		shortTitle: "Металлокерамика",
 		constructionType: "metal_ceramic",
 		material: "КХС каркас с послойным нанесением керамики",
 		colorVita: "A3",
@@ -46,7 +46,7 @@ export const CANONICAL_DENTAL_LAB_PRESETS = [
 		nameRu: "Бюгельный протез с замковыми креплениями, срок 8 рабочих дней",
 		shortTitle: "Бюгельный протез",
 		constructionType: "clasp_denture",
-		material: "Литой Co-Cr каркас с прецизионными микрозамками",
+		material: "Литой кобальт-хромовый каркас с прецизионными микрозамками",
 		colorVita: "A2",
 		stumpShade: null,
 		turnaroundBusinessDays: 8,

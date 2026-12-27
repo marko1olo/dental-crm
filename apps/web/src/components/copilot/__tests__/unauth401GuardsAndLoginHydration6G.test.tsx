@@ -10,16 +10,17 @@ import { afterEach, beforeEach, describe, it } from "node:test";
 import {
 	createRemoteSession,
 	deleteRemoteSession,
-	fetchCopilotSessionEvents,
+	fetchCopilotSessionEventsWithStatus,
 	fetchRemoteMemoryFacts,
-	fetchRemoteMessages,
+	fetchRemoteMessagesWithStatus,
+	fetchRemoteSessionByIdWithStatus,
 	fetchRemoteSessions,
 	fetchRemoteSettings,
 	fetchSpeechGatewayHealth,
 	saveRemoteMemoryFacts,
 	saveRemoteSettings,
 	stopRemoteCopilotRun,
-	updateRemoteSession,
+	updateRemoteSessionWithStatus,
 } from "../../../store/copilotSessionApi";
 import { useCopilotStore } from "../../../store/copilotStore";
 import { hydrateCopilotThreadMessages } from "../studio/copilotStudioHelpers";
@@ -104,11 +105,12 @@ describe("Unauth 401 guards for /api/agent/* and /api/speech/*", () => {
 		assert.equal(await fetchRemoteSessions(), null);
 		assert.equal(await fetchRemoteMemoryFacts(), null);
 		assert.equal(await fetchRemoteSettings(), null);
-		assert.equal(await fetchRemoteMessages(SESSION_UUID), null);
+		assert.deepEqual(await fetchRemoteSessionByIdWithStatus(SESSION_UUID), { status: "error", thread: null });
+		assert.deepEqual(await fetchRemoteMessagesWithStatus(SESSION_UUID), { status: "error", messages: null });
 		assert.equal(await createRemoteSession({ id: SESSION_UUID, title: "Тест" }), false);
-		assert.equal(await updateRemoteSession(SESSION_UUID, { summary: "Обновлено" }), false);
+		assert.equal(await updateRemoteSessionWithStatus(SESSION_UUID, { summary: "Обновлено" }), "error");
 		assert.equal(await deleteRemoteSession(SESSION_UUID), false);
-		assert.equal(await fetchCopilotSessionEvents(SESSION_UUID, 0), null);
+		assert.deepEqual(await fetchCopilotSessionEventsWithStatus(SESSION_UUID, 0), { status: "error" });
 		assert.equal(await stopRemoteCopilotRun(SESSION_UUID, SESSION_UUID), false);
 		assert.equal(await saveRemoteMemoryFacts([]), false);
 		assert.equal(await saveRemoteSettings({}), false);

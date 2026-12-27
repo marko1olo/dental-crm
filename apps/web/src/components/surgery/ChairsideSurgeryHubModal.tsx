@@ -148,16 +148,16 @@ export const ChairsideSurgeryHubModal: React.FC<ChairsideSurgeryHubModalProps> =
 						>
 							<AlertTriangle className="w-4 h-4 text-[var(--amber,#f59e0b)] shrink-0" />
 							<div className="flex-1 min-w-0">
-								<strong className="text-[var(--amber,#f59e0b)]">Мягкий овердрафт склада: </strong>
+								<strong className="text-[var(--amber,#f59e0b)]">Недостаточно остатков на складе. </strong>
 								<span>
-									Задержка накладной не блокирует операцию.
+									Списание пройдёт в минус — операцию можно продолжать.
 									{state.materialsOverdraftStatus && state.materialsOverdraftStatus.overdraftItemsCount > 0
-										? ` Позиций с нулевым остатком: ${state.materialsOverdraftStatus.overdraftItemsCount}${
+										? ` Позиций без остатка: ${state.materialsOverdraftStatus.overdraftItemsCount}${
 												state.materialsOverdraftStatus.overdraftItemNames.length > 0
 													? ` (${state.materialsOverdraftStatus.overdraftItemNames.slice(0, 3).join(", ")})`
 													: ""
 											}.`
-										: " Списание расходников зафиксировано."}
+										: " Расходники учтутся при сохранении протокола."}
 								</span>
 							</div>
 							<DenteButton

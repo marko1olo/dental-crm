@@ -16,6 +16,7 @@ import {
 	getImplantSystemById,
 } from "../surgeryCatalogData";
 import { isDemoShowcaseMode, setRuntimeDemoMode } from "../../../lib/demoMode";
+import { HttpResponseError } from "../../../lib/apiResponseHandler";
 import {
 	fetchPatientImplantContext,
 	fetchSurgeryDoctors,
@@ -78,7 +79,9 @@ describe("Chairside Surgery Hub & Implant Passports SSOT (Mandates 8e, 8n, 8x, 8
 		const statusDelayed = evaluateSurgerySoftOverdraft(materials, true);
 		assert.equal(statusDelayed.hasOverdraft, true);
 		assert.equal(statusDelayed.canProceed, true, "Mandate 8e: Doctor is NEVER blocked by warehouse delay!");
-		assert.ok(statusDelayed.detailsRu.includes("не блокируется"));
+		assert.ok(statusDelayed.detailsRu.includes("операция не заблокирована"));
+		assert.ok(statusDelayed.detailsRu.includes("Bio-Oss"));
+		assert.ok(statusDelayed.detailsRu.includes("Bio-Gide"));
 	});
 
 	it("4. computeOsteointegrationExpectedDate computes 3 months for mandible and 5 months for maxilla", () => {
@@ -137,7 +140,9 @@ describe("Chairside Surgery Hub & Implant Passports SSOT (Mandates 8e, 8n, 8x, 8
 			/>,
 		);
 		assert.ok(html.includes("surgery-hub-overdraft-notice"), "Must render soft overdraft notice");
-		assert.ok(html.includes("Мягкий овердрафт склада"), "Must display soft overdraft explanation");
+		assert.ok(html.includes("Недостаточно остатков на складе"), "Must display stock deficit heading");
+		assert.ok(html.includes("Списание пройдёт в минус — операцию можно продолжать"), "Must display non-blocking overdraft explanation");
+		assert.equal(html.includes("Мягкий овердрафт"), false, "Must not leak technical overdraft jargon");
 	});
 
 	it("8. ChairsideSurgeryHubModal renders honest patient/doctor selector without synthetic PAT-BLANK or DOC-SURG placeholders", () => {
@@ -227,7 +232,8 @@ describe("Chairside Surgery Hub & Implant Passports SSOT (Mandates 8e, 8n, 8x, 8
 		assert.ok(html.includes("btn-share-telegram-memo"), "Must render Telegram share button");
 		assert.ok(html.includes("btn-copy-memo"), "Must render copy memo button");
 		assert.ok(html.includes("Кузнецов Петр"), "Must include patient name in memo text");
-		assert.ok(html.includes("ПАМЯТКА ПАЦИЕНТУ"), "Must render clear post-op title");
+		assert.ok(html.includes("памятка по уходу после установки имплантата"), "Must render clear post-op title");
+		assert.equal(html.includes("ПАМЯТКА ПАЦИЕНТУ"), false, "Must not shout in ALL-CAPS");
 	});
 
 	it("12. Mandate 8am & 8x: Exact Primary CTA button text and clean clinical terminology without & or hardcoded brands", () => {
@@ -257,7 +263,13 @@ describe("Chairside Surgery Hub & Implant Passports SSOT (Mandates 8e, 8n, 8x, 8
 		try {
 			globalThis.fetch = (async () => new Response(JSON.stringify({ error: "Access denied" }), { status: 403 })) as typeof fetch;
 			await assert.rejects(() => fetchSurgeryPricelist(), /HTTP 403/);
-			await assert.rejects(() => fetchSurgeryPatients(""), /HTTP 403/);
+			await assert.rejects(
+				() => fetchSurgeryPatients(""),
+				(err: unknown) =>
+					err instanceof HttpResponseError &&
+					err.status === 403 &&
+					/Access denied/i.test(err.message),
+			);
 			await assert.rejects(() => fetchSurgeryDoctors(), /HTTP 403/);
 			await assert.rejects(() => fetchSurgeryImplantStock(), /HTTP 403/);
 			await assert.rejects(

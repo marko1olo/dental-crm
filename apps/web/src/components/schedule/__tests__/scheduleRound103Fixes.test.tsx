@@ -25,7 +25,7 @@ import { WorkspaceTopbar } from "../../../workspaceShellModules/WorkspaceTopBar"
 describe("Round 103 Schedule UI/UX Fixes (SCH-02..SCH-09)", () => {
 	it("SCH-02: OverlayLoadingFallback is a non-blocking pointer-events-none floating badge", () => {
 		const html = renderToStaticMarkup(<OverlayLoadingFallback />);
-		assert.ok(html.includes("Открытие модуля…"), "Must announce module loading");
+		assert.ok(html.includes("Открытие раздела…"), "Must announce section loading");
 		assert.ok(html.includes("pointer-events-none"), "Must never block pointer events on underlying UI");
 		assert.ok(!html.includes("inset-0"), "Must not cover the entire viewport");
 		assert.ok(!html.includes("bg-black/40"), "Must not dim the screen behind a blocking backdrop");
@@ -54,7 +54,13 @@ describe("Round 103 Schedule UI/UX Fixes (SCH-02..SCH-09)", () => {
 		assert.ok(optionsIdx > 0, "Опции button must render");
 		assert.ok(primaryIdx > optionsIdx, "Primary + Запись must sit to the right of Опции");
 
-		const primaryBtnSlice = html.slice(Math.max(0, primaryIdx - 320), primaryIdx + 120);
+		const primaryBtnStart = html.lastIndexOf("<button", primaryIdx);
+		const primaryBtnEnd = html.indexOf(">", primaryIdx);
+		assert.ok(
+			primaryBtnStart >= 0 && primaryBtnEnd > primaryBtnStart,
+			"Primary CTA <button> opening tag must be present",
+		);
+		const primaryBtnSlice = html.slice(primaryBtnStart, primaryBtnEnd + 1);
 		assert.ok(primaryBtnSlice.includes("h-9"), "Primary CTA must be 36px (h-9)");
 		assert.ok(primaryBtnSlice.includes("bg-[var(--primary)]"), "Primary CTA must use var(--primary)");
 		assert.ok(primaryBtnSlice.includes("text-white"), "Primary CTA must use crisp white text");

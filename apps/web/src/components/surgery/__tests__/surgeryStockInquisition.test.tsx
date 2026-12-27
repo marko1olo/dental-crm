@@ -144,7 +144,7 @@ describe("Red Team Surgery & Stock Highway Inquisition (Mandates 8e, 8n, 8v, 8x)
 		const result = evaluateSurgerySoftOverdraft([{ name: "Имплантат титановый", isWarehouseCritical: true }], true);
 		assert.strictEqual(result.canProceed, true);
 		assert.strictEqual(result.hasOverdraft, true);
-		assert.ok(result.warningRu.includes("овердрафт"));
+		assert.ok(result.warningRu.includes("Недостаточно остатков на складе") && result.warningRu.includes("операцию можно продолжать"));
 	});
 
 	it("7. Multi-tooth implant hub renders per-tooth spec cards and clean diary without uppercase or mocks", () => {

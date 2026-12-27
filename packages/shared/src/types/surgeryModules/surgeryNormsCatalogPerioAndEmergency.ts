@@ -25,7 +25,7 @@ export const PERIO_AND_EMERGENCY_SURGICAL_NORMS: readonly SurgicalOperationNorm[
 		service804nTitle: "Вскрытие поднадкостничного очага воспаления (периостотомия)",
 		defaultToothFdi: 36,
 		standardProtocolTextRu: PERIOSTOTOMY_NORM_TEXT,
-		anesthesiaDefaultRu: "Инфильтрационная анестезия Sol. Articaini 4% 1:100 000 — 1.7 мл",
+		anesthesiaDefaultRu: "Инфильтрационная анестезия артикаин 4% с эпинефрином 1:100 000 — 1.7 мл",
 		postOpRecommendationsRu:
 			"Не удаляйте резиновый дренаж самостоятельно. Ротовые ванночки с 0.05% хлоргексидином 4–5 раз в день. Антибиотикотерапия — по назначению врача. Явка завтра на перевязку.",
 		order804nServices: [
@@ -78,7 +78,7 @@ export const PERIO_AND_EMERGENCY_SURGICAL_NORMS: readonly SurgicalOperationNorm[
 		service804nTitle: "Резекция верхушки корня зуба с ретроградным пломбированием",
 		defaultToothFdi: 21,
 		standardProtocolTextRu: APICOECTOMY_NORM_TEXT,
-		anesthesiaDefaultRu: "Инфильтрационная анестезия Sol. Articaini 4% 1:100 000 — 1.7 мл",
+		anesthesiaDefaultRu: "Инфильтрационная анестезия артикаин 4% с эпинефрином 1:100 000 — 1.7 мл",
 		postOpRecommendationsRu:
 			"Холод на верхнюю губу 2 часа с интервалами. Ротовые ванночки с 0.05% хлоргексидином. Исключить откусывание передними зубами твердой пищи 2 недели. Снятие швов через 8 дней.",
 		order804nServices: [
@@ -141,7 +141,7 @@ export const PERIO_AND_EMERGENCY_SURGICAL_NORMS: readonly SurgicalOperationNorm[
 		service804nTitle: "Гингивопластика (пересадка свободного десневого трансплантата)",
 		defaultToothFdi: 41,
 		standardProtocolTextRu: MUCOGINGIVAL_FGG_NORM_TEXT,
-		anesthesiaDefaultRu: "Инфильтрационная анестезия Sol. Articaini 4% 1:100 000 — 1.7 мл",
+		anesthesiaDefaultRu: "Инфильтрационная анестезия артикаин 4% с эпинефрином 1:100 000 — 1.7 мл",
 		postOpRecommendationsRu:
 			"Холод на губу/подбородок 2 часа с интервалами. Не травмировать нёбо грубой пищей, ванночки с 0.05% хлоргексидином. Щадящая чистка зубов. Снятие швов через 12–14 дней.",
 		order804nServices: [
@@ -195,7 +195,7 @@ export const PERIO_AND_EMERGENCY_SURGICAL_NORMS: readonly SurgicalOperationNorm[
 		service804nTitle: "Пластика десны субэпителиальным соединительнотканным трансплантатом",
 		defaultToothFdi: 13,
 		standardProtocolTextRu: MUCOGINGIVAL_CTG_NORM_TEXT,
-		anesthesiaDefaultRu: "Инфильтрационная анестезия Sol. Articaini 4% 1:100 000 — 1.7 мл",
+		anesthesiaDefaultRu: "Инфильтрационная анестезия артикаин 4% с эпинефрином 1:100 000 — 1.7 мл",
 		postOpRecommendationsRu:
 			"Холод 15 минут с перерывами в первый день. Исключить горячее и твердое 7 дней. Ротовые ванночки с хлоргексидином 0.05%. Снятие швов через 14 дней.",
 		order804nServices: [
@@ -249,7 +249,7 @@ export const PERIO_AND_EMERGENCY_SURGICAL_NORMS: readonly SurgicalOperationNorm[
 		service804nTitle: "Устранение рецессии десны коронально смещенным лоскутом (CAF)",
 		defaultToothFdi: 23,
 		standardProtocolTextRu: RECESSION_CAF_NORM_TEXT,
-		anesthesiaDefaultRu: "Инфильтрационная анестезия Sol. Articaini 4% 1:100 000 — 1.7 мл",
+		anesthesiaDefaultRu: "Инфильтрационная анестезия артикаин 4% с эпинефрином 1:100 000 — 1.7 мл",
 		postOpRecommendationsRu:
 			"Не натягивать губу при осмотре! Исключить чистку щеткой в зоне операции 14 дней. Ванночки с 0.05% хлоргексидином. Снятие швов через 14 дней.",
 		order804nServices: [
@@ -302,7 +302,7 @@ export const PERIO_AND_EMERGENCY_SURGICAL_NORMS: readonly SurgicalOperationNorm[
 		service804nTitle: "Туннельное закрытие множественных рецессий десны",
 		defaultToothFdi: 14,
 		standardProtocolTextRu: RECESSION_TUNNEL_NORM_TEXT,
-		anesthesiaDefaultRu: "Инфильтрационная анестезия Sol. Articaini 4% 1:100 000 — 1.7 мл",
+		anesthesiaDefaultRu: "Инфильтрационная анестезия артикаин 4% с эпинефрином 1:100 000 — 1.7 мл",
 		postOpRecommendationsRu:
 			"Абсолютный покой зоны вмешательства. Не травмировать щеткой 14 дней. Антисептические ванночки. Снятие швов через 14 дней.",
 		order804nServices: [
@@ -355,7 +355,7 @@ export const PERIO_AND_EMERGENCY_SURGICAL_NORMS: readonly SurgicalOperationNorm[
 		service804nTitle: "Лоскутная операция в полости рта в области 4-6 зубов",
 		defaultToothFdi: 31,
 		standardProtocolTextRu: PERIO_FLAP_NORM_TEXT,
-		anesthesiaDefaultRu: "Инфильтрационная анестезия Sol. Articaini 4% 1:100 000 — 1.7 мл",
+		anesthesiaDefaultRu: "Инфильтрационная анестезия артикаин 4% с эпинефрином 1:100 000 — 1.7 мл",
 		postOpRecommendationsRu:
 			"Не смещать десневую пародонтальную защитную повязку. Щадящая теплая диета. Прием антибактериальных препаратов по схеме. Снятие повязки и швов через 10–12 дней.",
 		order804nServices: [
@@ -418,7 +418,7 @@ export const PERIO_AND_EMERGENCY_SURGICAL_NORMS: readonly SurgicalOperationNorm[
 		service804nTitle: "Пластика уздечки языка",
 		defaultToothFdi: 11,
 		standardProtocolTextRu: FRENULOPLASTY_NORM_TEXT,
-		anesthesiaDefaultRu: "Инфильтрационная анестезия Sol. Articaini 4% 1:100 000 — 0.8 мл",
+		anesthesiaDefaultRu: "Инфильтрационная анестезия артикаин 4% с эпинефрином 1:100 000 — 0.8 мл",
 		postOpRecommendationsRu:
 			"Гимнастика языка и губы со 2 дня. Ротовые ванночки с 0.05% хлоргексидином. Исключить жесткую пищу. Осмотр через 7 дней.",
 		order804nServices: [
@@ -470,7 +470,7 @@ export const PERIO_AND_EMERGENCY_SURGICAL_NORMS: readonly SurgicalOperationNorm[
 		service804nTitle: "Вестибулопластика",
 		defaultToothFdi: 31,
 		standardProtocolTextRu: VESTIBULOPLASTY_NORM_TEXT,
-		anesthesiaDefaultRu: "Инфильтрационная анестезия Sol. Articaini 4% 1:100 000 — 1.7 мл",
+		anesthesiaDefaultRu: "Инфильтрационная анестезия артикаин 4% с эпинефрином 1:100 000 — 1.7 мл",
 		postOpRecommendationsRu:
 			"Ограничить мимические движения. Холод в первые сутки. Обработка раневой поверхности кератопластиками. Осмотр через 7 дней.",
 		order804nServices: [
@@ -523,7 +523,7 @@ export const PERIO_AND_EMERGENCY_SURGICAL_NORMS: readonly SurgicalOperationNorm[
 		service804nTitle: "Гингивотомия (клиническое удлинение коронки зуба)",
 		defaultToothFdi: 24,
 		standardProtocolTextRu: CROWN_LENGTHENING_NORM_TEXT,
-		anesthesiaDefaultRu: "Инфильтрационная анестезия Sol. Articaini 4% 1:100 000 — 1.7 мл",
+		anesthesiaDefaultRu: "Инфильтрационная анестезия артикаин 4% с эпинефрином 1:100 000 — 1.7 мл",
 		postOpRecommendationsRu:
 			"Ванночки с антисептиком со 2 дня. Щадящая диета. Не накусывать на причинный зуб. Снятие швов через 10 дней.",
 		order804nServices: [
@@ -576,7 +576,7 @@ export const PERIO_AND_EMERGENCY_SURGICAL_NORMS: readonly SurgicalOperationNorm[
 		service804nTitle: "Лечение перикоронита (промывание, рассечение и/или иссечение капюшона)",
 		defaultToothFdi: 48,
 		standardProtocolTextRu: PERICORONITIS_NORM_TEXT,
-		anesthesiaDefaultRu: "Инфильтрационная анестезия Sol. Articaini 4% 1:100 000 — 1.7 мл",
+		anesthesiaDefaultRu: "Инфильтрационная анестезия артикаин 4% с эпинефрином 1:100 000 — 1.7 мл",
 		postOpRecommendationsRu:
 			"Ротовые ванночки с 0.05% хлоргексидином 4–5 раз в день. Не грейте щёку. При болях — обезболивающий препарат по назначению врача. Осмотр через 2 дня.",
 		order804nServices: [

@@ -92,7 +92,7 @@ export const IMPLANT_AND_EXTRACTION_SURGICAL_NORMS: readonly SurgicalOperationNo
 		defaultPriceRub: 3500,
 		priceKopecks: 350000n,
 		standardProtocolTextRu: SIMPLE_EXTRACTION_NORM_TEXT,
-		anesthesiaDefaultRu: "Инфильтрационная анестезия Sol. Articaini 4% 1:100 000 — 1.7 мл",
+		anesthesiaDefaultRu: "Инфильтрационная анестезия артикаин 4% с эпинефрином 1:100 000 — 1.7 мл",
 		postOpRecommendationsRu:
 			"Марлевый тампон сплюнуть через 20 минут. Не полоскать рот 24 часа. Не принимать горячую ванну и острую пищу 3 дня. При болях — обезболивающий препарат по назначению врача.",
 		order804nServices: [
@@ -148,7 +148,7 @@ export const IMPLANT_AND_EXTRACTION_SURGICAL_NORMS: readonly SurgicalOperationNo
 		defaultPriceRub: 4500,
 		priceKopecks: 450000n,
 		standardProtocolTextRu: ATRAUMATIC_EXTRACTION_NORM_TEXT,
-		anesthesiaDefaultRu: "Инфильтрационная анестезия Sol. Articaini 4% 1:100 000 — 1.7 мл",
+		anesthesiaDefaultRu: "Инфильтрационная анестезия артикаин 4% с эпинефрином 1:100 000 — 1.7 мл",
 		postOpRecommendationsRu:
 			"Марлевый тампон сплюнуть через 20 минут. Не полоскать лунку 24 часа. Не принимать горячую пищу и ванну 3 дня. Прием НПВП при болях.",
 		order804nServices: [
@@ -204,7 +204,7 @@ export const IMPLANT_AND_EXTRACTION_SURGICAL_NORMS: readonly SurgicalOperationNo
 		defaultPriceRub: 6000,
 		priceKopecks: 600000n,
 		standardProtocolTextRu: SOCKET_PRESERVATION_NORM_TEXT,
-		anesthesiaDefaultRu: "Инфильтрационная анестезия Sol. Articaini 4% 1:100 000 — 1.7 мл",
+		anesthesiaDefaultRu: "Инфильтрационная анестезия артикаин 4% с эпинефрином 1:100 000 — 1.7 мл",
 		postOpRecommendationsRu:
 			"Не прикасаться языком к конусу и швам! Ванночки с 0.05% хлоргексидином со 2 дня. Исключить грубую и горячую пищу 7 дней. Снятие швов через 10-12 дней.",
 		order804nServices: [
@@ -269,7 +269,7 @@ export const IMPLANT_AND_EXTRACTION_SURGICAL_NORMS: readonly SurgicalOperationNo
 		defaultPriceRub: 2500,
 		priceKopecks: 250000n,
 		standardProtocolTextRu: ALVEOLITIS_CURETTAGE_NORM_TEXT,
-		anesthesiaDefaultRu: "Инфильтрационная / проводниковая анестезия Sol. Articaini 4% 1:100 000 — 1.7 мл",
+		anesthesiaDefaultRu: "Инфильтрационная / проводниковая анестезия артикаин 4% с эпинефрином 1:100 000 — 1.7 мл",
 		postOpRecommendationsRu:
 			"Не выполаскивать лекарственный компресс из лунки! Ванночки с 0.05% хлоргексидином со 2 дня. Прием НПВП по назначению. Осмотр через 2 дня.",
 		order804nServices: [
@@ -312,7 +312,7 @@ export const IMPLANT_AND_EXTRACTION_SURGICAL_NORMS: readonly SurgicalOperationNo
 		service804nTitle: "Операция удаления ретинированного, дистопированного или сверхкомплектного зуба",
 		defaultToothFdi: 48,
 		standardProtocolTextRu: ATYPICAL_EXTRACTION_NORM_TEXT,
-		anesthesiaDefaultRu: "Проводниковая торусальная и инфильтрационная Sol. Articaini 4% 1:100 000 — 3.4 мл",
+		anesthesiaDefaultRu: "Проводниковая торусальная и инфильтрационная артикаин 4% с эпинефрином 1:100 000 — 3.4 мл",
 		postOpRecommendationsRu:
 			"Холод на щеку по 15 минут в первые 3 часа. Ванночки с антисептиком со 2-х суток. Не грейте щёку. Антибиотикотерапия и НПВП — по назначению врача. Явка на осмотр и снятие швов через 7–8 дней.",
 		order804nServices: [
@@ -376,7 +376,7 @@ export const IMPLANT_AND_EXTRACTION_SURGICAL_NORMS: readonly SurgicalOperationNo
 		service804nTitle: "Костная пластика челюстно-лицевой области с применением биодеградируемых материалов (синус-лифтинг)",
 		defaultToothFdi: 16,
 		standardProtocolTextRu: SINUS_LIFT_GBR_NORM_TEXT,
-		anesthesiaDefaultRu: "Инфильтрационная анестезия Sol. Articaini 4% 1:100 000 — 1.7 мл",
+		anesthesiaDefaultRu: "Инфильтрационная анестезия артикаин 4% с эпинефрином 1:100 000 — 1.7 мл",
 		postOpRecommendationsRu:
 			"3 недели не сморкайтесь, чихайте с открытым ртом, воздержитесь от перелётов и ныряния. Сосудосуживающие капли в нос — 5 дней по назначению врача. Антибиотики и НПВП — по схеме врача. Контрольный осмотр через 3 и 10 дней.",
 		order804nServices: [
@@ -442,7 +442,7 @@ export const IMPLANT_AND_EXTRACTION_SURGICAL_NORMS: readonly SurgicalOperationNo
 		service804nTitle: "Костная пластика челюстно-лицевой области (синус-лифтинг закрытый)",
 		defaultToothFdi: 16,
 		standardProtocolTextRu: CLOSED_SINUS_LIFT_NORM_TEXT,
-		anesthesiaDefaultRu: "Инфильтрационная анестезия Sol. Articaini 4% 1:100 000 — 1.7 мл",
+		anesthesiaDefaultRu: "Инфильтрационная анестезия артикаин 4% с эпинефрином 1:100 000 — 1.7 мл",
 		postOpRecommendationsRu:
 			"Сосудосуживающие капли в нос 5 дней. Не сморкаться, не чихать с закрытым ртом 10 дней. Прием НПВП и антибиотикотерапия по назначению. Осмотр через 7 дней.",
 		order804nServices: [
@@ -506,7 +506,7 @@ export const IMPLANT_AND_EXTRACTION_SURGICAL_NORMS: readonly SurgicalOperationNo
 		service804nTitle: "Сложное удаление зуба с разъединением корней",
 		defaultToothFdi: 37,
 		standardProtocolTextRu: COMPLEX_EXTRACTION_NORM_TEXT,
-		anesthesiaDefaultRu: "Инфильтрационная и проводниковая Sol. Articaini 4% 1:100 000 — 3.4 мл",
+		anesthesiaDefaultRu: "Инфильтрационная и проводниковая артикаин 4% с эпинефрином 1:100 000 — 3.4 мл",
 		postOpRecommendationsRu:
 			"Марлевый тампон сплюнуть через 20 минут. Не полоскать, не греть 3 дня. При болях — НПВП по назначению врача. Явка на осмотр и снятие швов через 7–8 дней.",
 		order804nServices: [

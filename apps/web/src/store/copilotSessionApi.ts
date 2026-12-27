@@ -242,14 +242,6 @@ export async function fetchRemoteSessionByIdWithStatus(
 	}
 }
 
-export async function fetchRemoteSessionById(
-	id: string,
-	meta?: CopilotSessionRequestMeta,
-): Promise<CopilotThread | null> {
-	const result = await fetchRemoteSessionByIdWithStatus(id, meta);
-	return result.status === "ok" ? result.thread : null;
-}
-
 export async function createRemoteSession(payload: {
 	id: string;
 	patientId?: string | null;
@@ -337,21 +329,6 @@ export async function updateRemoteSessionWithStatus(id: string, patch: {
 		}
 		return "error";
 	}
-}
-
-export async function updateRemoteSession(id: string, patch: {
-	summary?: string;
-	title?: string;
-	pinned?: boolean;
-	archivedAt?: string | null;
-	pendingDraftJson?: Record<string, unknown> | null;
-	hlcTs?: string;
-	deviceId?: string;
-	runtimeMode?: RuntimeMode;
-	patientId?: string | null;
-	activeView?: string;
-}, meta?: CopilotSessionRequestMeta): Promise<boolean> {
-	return (await updateRemoteSessionWithStatus(id, patch, meta)) === "ok";
 }
 
 export async function deleteRemoteSession(
@@ -449,15 +426,6 @@ export async function fetchCopilotSessionEventsWithStatus(
 	}
 }
 
-export async function fetchCopilotSessionEvents(
-	sessionId: string,
-	afterSeq = 0,
-	options?: { readonly limit?: number | undefined; readonly signal?: AbortSignal | undefined },
-): Promise<DeltaSyncResponse | null> {
-	const result = await fetchCopilotSessionEventsWithStatus(sessionId, afterSeq, options);
-	return result.status === "ok" ? result.data : null;
-}
-
 export async function stopRemoteCopilotRun(
 	sessionId: string,
 	runId: string,
@@ -544,11 +512,6 @@ export async function fetchRemoteMessagesWithStatus(
 		logger.error("[copilotSessionApi] fetchRemoteMessages failed:", err);
 		return { status: "error", messages: null };
 	}
-}
-
-export async function fetchRemoteMessages(sessionId: string): Promise<unknown[] | null> {
-	const result = await fetchRemoteMessagesWithStatus(sessionId);
-	return result.status === "ok" ? result.messages : null;
 }
 
 export async function fetchRemoteMemoryFacts(): Promise<AiMemoryFact[] | null> {
