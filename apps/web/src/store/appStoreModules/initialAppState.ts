@@ -36,10 +36,8 @@ import {
 	type PricelistImageMimeType,
 } from "../../AppHelpers";
 import type { BrowserContinuityStatus } from "../../browserContinuity";
-import {
-	defaultUiPreferences,
-	loadUiPreferences,
-} from "../../utils/preferencesUtils";
+import { safeLocalStorageGetItem } from "../../lib/safeLocalStorage";
+import { defaultUiPreferences, loadUiPreferences } from "../../utils/preferencesUtils";
 import { settingsTabFromHash, viewFromHash } from "../../utils/routeUtils";
 import {
 	createOfflineFallbackDashboard,
@@ -118,10 +116,7 @@ export function getInitialNavigationAndThemeState(): SliceDataFields<NavigationA
 		newRuleWarningText: "",
 		newRulePatientText: "",
 		ohifBaseUrl: prefs.ohifBaseUrl,
-		activeClinicId:
-			typeof window !== "undefined"
-				? window.localStorage.getItem("dente_active_branch_id") || null
-				: null,
+		activeClinicId: safeLocalStorageGetItem("dente_active_branch_id") || null,
 	};
 }
 

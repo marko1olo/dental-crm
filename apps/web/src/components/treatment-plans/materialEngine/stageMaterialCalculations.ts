@@ -4,7 +4,17 @@
  * Расчет потребности и себестоимости материалов для этапа комплексного плана лечения.
  */
 
-import { type Kopecks, multiplyKopecks, parseKopecks, sumKopecks, kopecksToRubles } from "@dental/shared";
+import {
+	type Kopecks,
+	calculateKopecksSharePercent,
+	kopecksSub,
+	kopecksToRubles,
+	multiplyKopecksFractional,
+	parseStrictInteger,
+	parseStrictRublesToKopecks,
+	sumKopecks,
+	toExactKopecks,
+} from "@dental/shared";
 import type {
 	PlanStageMaterialRequirement,
 	StageMaterialCostSummary,
@@ -16,6 +26,49 @@ import {
 	type InventoryItemLookup,
 } from "./inventoryMatching";
 
+function roundQuantity(value: number): number {
+	return Math.round(value * 10000) / 10000;
+}
+
+function resolveProcedureQuantity(rawQuantity: unknown): number {
+	return typeof rawQuantity === "number" && Number.isFinite(rawQuantity) && rawQuantity > 0
+		? rawQuantity
+		: 1;
+}
+
+export function resolveMatchedUnitCostKopecks(
+	matchedInv: InventoryItemLookup | undefined,
+	fallbackNormKopecks: Kopecks,
+): Kopecks {
+	if (!matchedInv) return toExactKopecks(fallbackNormKopecks);
+
+	if (matchedInv.unitCostKopecks !== undefined) {
+		const rawKop = matchedInv.unitCostKopecks;
+		if (typeof rawKop === "bigint" && rawKop >= 0n) {
+			return toExactKopecks(rawKop);
+		}
+		if (typeof rawKop === "number" && Number.isInteger(rawKop) && rawKop >= 0) {
+			return toExactKopecks(rawKop);
+		}
+		if (typeof rawKop === "string") {
+			const parsedInt = parseStrictInteger(rawKop);
+			if (parsedInt !== null && parsedInt >= 0) {
+				return toExactKopecks(parsedInt);
+			}
+		}
+		return toExactKopecks(fallbackNormKopecks);
+	}
+
+	if (matchedInv.unitCostRub !== undefined && matchedInv.unitCostRub !== "") {
+		const parsed = parseStrictRublesToKopecks(matchedInv.unitCostRub);
+		if (parsed !== null && parsed >= 0) {
+			return parsed;
+		}
+	}
+
+	return toExactKopecks(fallbackNormKopecks);
+}
+
 export function calculateStageMaterialRequirements(
 	stage: TreatmentPlanStage,
 	inventoryItems?: readonly InventoryItemLookup[],
@@ -26,38 +79,34 @@ export function calculateStageMaterialRequirements(
 	for (const proc of stage.items) {
 		const code = proc.code804n;
 		const norms = (code ? ORDER_804N_MATERIAL_NORMS_MAP[code] : undefined) ?? [];
-		const qty = Math.max(1, proc.quantity || 1);
+		const qty = resolveProcedureQuantity(proc.quantity);
 		for (const norm of norms) {
-			const reqQty = Number((norm.quantityPerProcedure * qty).toFixed(2));
+			const reqQty = roundQuantity(norm.quantityPerProcedure * qty);
 			const current = stageTotalRequiredByMaterial.get(norm.materialName) ?? 0;
-			stageTotalRequiredByMaterial.set(norm.materialName, current + reqQty);
+			stageTotalRequiredByMaterial.set(norm.materialName, roundQuantity(current + reqQty));
 		}
 	}
 
 	for (const proc of stage.items) {
 		const code = proc.code804n;
 		const norms = (code ? ORDER_804N_MATERIAL_NORMS_MAP[code] : undefined) ?? [];
-		const qty = Math.max(1, proc.quantity || 1);
+		const qty = resolveProcedureQuantity(proc.quantity);
 
 		for (const norm of norms) {
-			const reqQty = Number((norm.quantityPerProcedure * qty).toFixed(2));
+			const reqQty = roundQuantity(norm.quantityPerProcedure * qty);
 			const matchedInv = matchMaterialToInventoryItem(norm.materialName, inventoryItems);
-			const unitCostRub = matchedInv
-				? Number(matchedInv.unitCostRub) || norm.defaultUnitCostRub
-				: norm.defaultUnitCostRub;
-
-			const unitCostKopecks = parseKopecks(unitCostRub);
-			const totalCostKopecks = (
-				Number.isInteger(reqQty) && reqQty >= 0
-					? multiplyKopecks(unitCostKopecks, reqQty)
-					: Math.round(unitCostKopecks * reqQty)
-			) as Kopecks;
+			const unitCostKopecks = resolveMatchedUnitCostKopecks(
+				matchedInv,
+				norm.defaultUnitCostKopecks,
+			);
+			const unitCostRub = kopecksToRubles(unitCostKopecks);
+			const totalCostKopecks = multiplyKopecksFractional(unitCostKopecks, reqQty);
 			const totalCostRub = Math.round(kopecksToRubles(totalCostKopecks));
 
 			const inStockQuantity = matchedInv ? matchedInv.stockQuantity : undefined;
 			const totalRequiredForStage = stageTotalRequiredByMaterial.get(norm.materialName) ?? reqQty;
 			const isDeficit = inStockQuantity !== undefined && inStockQuantity < totalRequiredForStage;
-			const deficitQuantity = isDeficit ? Number((totalRequiredForStage - inStockQuantity).toFixed(2)) : 0;
+			const deficitQuantity = isDeficit ? roundQuantity(totalRequiredForStage - inStockQuantity) : 0;
 
 			const item: PlanStageMaterialRequirement = {
 				id: `${stage.stageNumber}-${proc.id}-${norm.id}`,
@@ -87,11 +136,13 @@ export function calculateStageMaterialRequirements(
 
 	const totalMaterialsCostKopecks = sumKopecks(resultItems.map((i) => i.totalCostKopecks));
 	const totalMaterialsCostRub = Math.round(kopecksToRubles(totalMaterialsCostKopecks));
-	const serviceRevenueKopecks = stage.totalKopecks;
+	const serviceRevenueKopecks = toExactKopecks(stage.totalKopecks);
 	const serviceRevenueRub = stage.totalRub;
-	const grossMarginKopecks = Math.max(0, serviceRevenueKopecks - totalMaterialsCostKopecks) as Kopecks;
+	const grossMarginKopecks = toExactKopecks(
+		Math.max(0, kopecksSub(serviceRevenueKopecks, totalMaterialsCostKopecks)),
+	);
 	const grossMarginRub = Math.round(kopecksToRubles(grossMarginKopecks));
-	const marginPercent = serviceRevenueKopecks > 0 ? Math.round((grossMarginKopecks / serviceRevenueKopecks) * 100) : 0;
+	const marginPercent = calculateKopecksSharePercent(grossMarginKopecks, serviceRevenueKopecks, 0);
 	const deficitCount = resultItems.filter((i) => i.isDeficit).length;
 
 	return {

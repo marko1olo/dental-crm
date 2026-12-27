@@ -78,7 +78,7 @@ test("отказ сервера не разбирается как «настр�
 	assert.equal(parseWhatsappSettingsPayload(200, "null").ok, false);
 });
 
-test("404 — это прочитанная пустота: канал ещё не настроен", () => {
+test("404 и 200 { configured: false } — это прочитанная пустота: канал ещё не настроен", () => {
 	const max = parseMaxSettingsPayload(
 		404,
 		'{"error":"MaxConfigNotFound","message":"MAX-бот не настроен."}',
@@ -86,9 +86,53 @@ test("404 — это прочитанная пустота: канал ещё н
 	assert.equal(max.ok, true);
 	assert.equal(max.ok === true && max.settings, null);
 
+	const maxUnconfigured200 = parseMaxSettingsPayload(
+		200,
+		JSON.stringify({
+			configured: false,
+			id: null,
+			organizationId: "org-1",
+			botId: null,
+			hasToken: false,
+			webhookUrl: null,
+			enabledFeatures: [],
+			staffRouting: { defaultUserId: null, rules: [] },
+			isActive: false,
+			updatedAt: null,
+		}),
+	);
+	assert.equal(maxUnconfigured200.ok, true);
+	assert.equal(maxUnconfigured200.ok === true && maxUnconfigured200.settings, null);
+
 	const whatsapp = parseWhatsappSettingsPayload(404, "");
 	assert.equal(whatsapp.ok, true);
 	assert.equal(whatsapp.ok === true && whatsapp.settings, null);
+
+	const whatsappUnconfigured200 = parseWhatsappSettingsPayload(
+		200,
+		JSON.stringify({
+			configured: false,
+			id: null,
+			organizationId: "org-1",
+			phoneNumberId: null,
+			hasToken: false,
+			webhookVerifyToken: null,
+			enabledFeatures: [],
+			staffRouting: { defaultUserId: null, rules: [] },
+			isActive: false,
+			updatedAt: null,
+		}),
+	);
+	assert.equal(whatsappUnconfigured200.ok, true);
+	assert.equal(whatsappUnconfigured200.ok === true && whatsappUnconfigured200.settings, null);
+
+	// 500 with configured: false must still be treated as failure, not empty state.
+	const whatsapp500 = parseWhatsappSettingsPayload(
+		500,
+		JSON.stringify({ configured: false }),
+	);
+	assert.equal(whatsapp500.ok, false);
+	assert.equal(whatsapp500.ok === false && whatsapp500.status, 500);
 });
 
 /* ------------------------------------------------------------------ */

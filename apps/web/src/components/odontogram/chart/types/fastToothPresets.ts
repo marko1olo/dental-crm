@@ -19,9 +19,9 @@ export const FAST_TOOTH_PRESETS: readonly FastToothPreset[] = [
 	},
 	{
 		id: "pro_hygiene_done",
-		title: "Профгигиена выполнена (Ультразвук + Air-Flow + полировка)",
-		shortTitle: "Профгигиена (УЗ + Air-Flow)",
-		description: "Снятие зубных отложений УЗ + Air-Flow + полировка Detartrine + фторирование Bifluorid",
+		title: "Профгигиена выполнена (ультразвук + воздушно-абразивная чистка + полировка)",
+		shortTitle: "Профгигиена (УЗ + полировка)",
+		description: "Снятие зубных отложений ультразвуком, воздушно-абразивная чистка, полировка пастой и фторирование",
 		badge: "В дневник",
 		icd10: "Z01.2",
 		code804n: "A16.07.051",
@@ -33,7 +33,7 @@ export const FAST_TOOTH_PRESETS: readonly FastToothPreset[] = [
 		description: "Препарирование кариозной полости, медобработка, адгезивный протокол, пломба светового отверждения",
 		badge: "K02.1",
 		icd10: "K02.1",
-		code804n: "A16.07.002.001",
+		code804n: "A16.07.002.010",
 	},
 	{
 		id: "wisdom_missing",

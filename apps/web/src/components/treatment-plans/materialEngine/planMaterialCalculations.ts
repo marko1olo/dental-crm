@@ -5,11 +5,13 @@
  */
 
 import {
-	type Kopecks,
+	calculateKopecksSharePercent,
 	formatDateKeyInTimeZone,
+	kopecksSub,
 	kopecksToRubles,
 	resolveValidIanaTimeZone,
 	sumKopecks,
+	toExactKopecks,
 } from "@dental/shared";
 import type {
 	CompletedWorksActAndWriteOffData,
@@ -28,9 +30,15 @@ export function calculatePlanTotalMaterialCost(
 	const totalMaterialsCostRub = Math.round(kopecksToRubles(totalMaterialsCostKopecks));
 	const totalServiceRevenueKopecks = sumKopecks(summaries.map((s) => s.serviceRevenueKopecks));
 	const totalServiceRevenueRub = Math.round(kopecksToRubles(totalServiceRevenueKopecks));
-	const totalGrossMarginKopecks = Math.max(0, totalServiceRevenueKopecks - totalMaterialsCostKopecks) as Kopecks;
+	const totalGrossMarginKopecks = toExactKopecks(
+		Math.max(0, kopecksSub(totalServiceRevenueKopecks, totalMaterialsCostKopecks)),
+	);
 	const totalGrossMarginRub = Math.round(kopecksToRubles(totalGrossMarginKopecks));
-	const overallMarginPercent = totalServiceRevenueKopecks > 0 ? Math.round((totalGrossMarginKopecks / totalServiceRevenueKopecks) * 100) : 0;
+	const overallMarginPercent = calculateKopecksSharePercent(
+		totalGrossMarginKopecks,
+		totalServiceRevenueKopecks,
+		0,
+	);
 	const totalDeficitItemsCount = summaries.reduce((acc, s) => acc + s.deficitCount, 0);
 
 	return {

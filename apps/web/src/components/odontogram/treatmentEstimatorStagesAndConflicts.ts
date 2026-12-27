@@ -92,12 +92,12 @@ export const STAGE_DEFINITIONS: Record<TreatmentStageId, { titleRu: string; desc
 	},
 	stage_4_orthopedics: {
 		titleRu: "Этап IV: Ортопедическая реабилитация (протезирование)",
-		descriptionRu: "Восстановление анатомии и функции коронками из диоксида циркония и керамики E.max",
+		descriptionRu: "Восстановление анатомии и функции коронками из диоксида циркония и стеклокерамики",
 		phase: 3,
 	},
 	stage_5_hygiene: {
 		titleRu: "Этап V: Профессиональная гигиена и пародонтология",
-		descriptionRu: "Снятие над- и поддесневых зубных отложений ультразвуком и AirFlow, реминерализация",
+		descriptionRu: "Снятие над- и поддесневых зубных отложений ультразвуком и воздушно-абразивной чисткой, реминерализация",
 		phase: 1,
 	},
 };
@@ -232,7 +232,7 @@ export function exportEstimatorToCashier(
 
 		const stageKind: TreatmentPlanStageKind = isSurg ? "stage_2_surgery" : isOrtho ? "stage_3_orthopedics" : "stage_1_therapy";
 		const category = it.category || (isSurg ? "Хирургия" : isOrtho ? "Ортопедия" : "Терапия");
-		const code804n = it.category === "surgery" ? "A16.07.054.001" : it.category === "prosthetics" ? "A16.07.004.001" : "A16.07.002.001";
+		const code804n = it.category === "surgery" ? "A16.07.054.001" : it.category === "prosthetics" ? "A16.07.004.001" : "A16.07.002.010";
 
 		return {
 			id: it.id || `est-item-${idx + 1}`,
@@ -391,7 +391,7 @@ export function detectPlanItemCollisions(
 				toothNumber,
 				items: toothItems,
 				type: "preservation_vs_replacement",
-				messageRu: `Зуб ${toothNumber}: коллизия альтернативных планов (сохранение vs удаление/имплантация). Проверьте сценарий лечения во избежание задвоения сметы.`,
+				messageRu: `Зуб ${toothNumber}: коллизия альтернативных планов (сохранение или удаление с имплантацией). Проверьте сценарий лечения, чтобы не задвоить смету.`,
 			});
 		} else {
 			const keys = toothItems.map((i) => i.suggestion ?? i.priceId ?? i.name);

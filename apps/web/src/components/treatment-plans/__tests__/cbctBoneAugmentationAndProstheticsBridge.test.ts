@@ -83,7 +83,7 @@ describe("cbctAutoPlanIntegrationBridge — Остеопластика и орт
 		const therapyCodes = result.therapyItems.map((i) => i.code804n);
 		assert.ok(therapyCodes.includes("A16.07.030.003"), "Обработка 3 каналов A16.07.030.003");
 		assert.ok(therapyCodes.includes("A16.07.008.003"), "3D-обтурация 3 каналов A16.07.008.003");
-		assert.ok(therapyCodes.includes("A16.07.002.001"), "Культевой билд-ап A16.07.002.001");
+		assert.ok(therapyCodes.includes("A16.07.031"), "Культевой билд-ап со штифтом A16.07.031");
 
 		const orthoCodes = result.orthoItems.map((i) => i.code804n);
 		assert.ok(orthoCodes.includes("A16.07.004.003"), "Коронка из диоксида циркония A16.07.004.003");

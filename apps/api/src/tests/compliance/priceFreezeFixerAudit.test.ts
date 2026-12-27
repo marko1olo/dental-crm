@@ -15,6 +15,7 @@ import Fastify from "fastify";
 import { db } from "../../db/client.js";
 import { organizations, users } from "../../db/schema.js";
 import { idempotencyPlugin } from "../../plugins/idempotencyPlugin.js";
+import { validatePlanToInvoice } from "@dental/shared";
 import { buildPlanItemsForValidation } from "../../routes/invoiceRoutes/helpers/planItemsValidationBuilder.js";
 import type { CatalogRow, TreatmentPlanItemRow } from "../../routes/invoiceRoutes/types.js";
 import {
@@ -220,6 +221,78 @@ describe("RED TEAM FIXER AUDIT [FIXER-PRICEFREEZE-01]", () => {
 		assert.equal(result.length, 1);
 		// Коронка на зубе 36 получает утвержденную цену плана 38 000 ₽
 		assert.equal(result[0]?.planUnitPriceKopecks, 3800000);
+	});
+
+	it("W6 REGRESSION: missing code804n without catalog match stays empty (NEVER fabricated A16.07.001)", () => {
+		const catalogWithExtraction: CatalogRow[] = [
+			{
+				id: "srv-deciduous-extract",
+				organizationId: ORG_ALPHA,
+				code: "A16.07.001",
+				title: "Удаление временного зуба",
+				aliases: [],
+				category: "surgery",
+				specialty: "surgeon",
+				basePriceRub: 1800,
+				durationMinutes: 20,
+				taxDeductible: true,
+				active: true,
+				priceKopecks: 180000,
+			},
+			{
+				id: "srv-empty-code",
+				organizationId: ORG_ALPHA,
+				code: "",
+				title: "Посторонняя услуга с пустым кодом",
+				aliases: [],
+				category: "therapy",
+				specialty: "universal",
+				basePriceRub: 999,
+				durationMinutes: 15,
+				taxDeductible: true,
+				active: true,
+				priceKopecks: 99900,
+			},
+		];
+
+		const built = buildPlanItemsForValidation({
+			items: [
+				{
+					itemId: "item-no-code",
+					nameRu: "Индивидуальная коронка без кода",
+					toothNumber: 11,
+					quantity: 1,
+					unitPriceRub: 25000,
+					surfaces: [] as string[],
+					resolutionPolicy: "LOCK_ORIGINAL_PRICE" as const,
+				},
+			],
+			catalogRows: catalogWithExtraction,
+			freezeToken: null,
+			targetPlanDbItems: [],
+			targetPlan: null,
+			isPriceLockedFinal: false,
+			isAdminOverrideVerified: false,
+		});
+
+		assert.equal(built[0]?.code804n, "", "Missing code804n must NEVER silently become A16.07.001");
+		const report = validatePlanToInvoice({
+			planId: "plan-no-code",
+			patientId: "pat-1",
+			planCreatedAtIso: new Date().toISOString(),
+			items: built,
+			catalog: catalogWithExtraction.map((c) => ({
+				id: c.id,
+				code804n: c.code,
+				title: c.title,
+				category: c.category,
+				basePriceKopecks: c.priceKopecks,
+				active: c.active,
+			})),
+		});
+		assert.equal(report.items[0]?.discrepancyType, "SERVICE_NOT_FOUND");
+		assert.equal(report.items[0]?.isFoundInCatalog, false);
+		assert.equal(report.items[0]?.code804n, "");
 	});
 
 	it("SEV-2 FIXED: CommerceML reconciliationStore multi-tenant isolation by organizationId in PG18", async () => {

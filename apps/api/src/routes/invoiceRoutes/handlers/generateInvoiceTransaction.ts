@@ -84,7 +84,7 @@ export async function executeGenerateInvoiceTransaction(params: {
 			// [SEV-1.3] Вставка строк счёта в invoiceItems для полного соответствия ст. 4.7 54-ФЗ
 			const invoiceItemsToInsert = validationReport.items.map((it) => {
 				const matchingCatalog = catalogRows.find(
-					(c) => c.code === it.code804n || c.id === it.suggested804nAnalogue?.serviceId,
+					(c) => (it.code804n.length > 0 && c.code === it.code804n) || c.id === it.suggested804nAnalogue?.serviceId,
 				);
 				const rawQty = parseStrictFiniteNumber(it.quantity);
 				const qty = rawQty !== null && rawQty > 0 ? rawQty : 1;
@@ -110,7 +110,7 @@ export async function executeGenerateInvoiceTransaction(params: {
 							? Math.max(0, Math.round(Number(it.effectiveLineNetKopecks)))
 							: Math.max(0, safeGrossKop - safeDiscountKop),
 					),
-					serviceCode: it.code804n ?? matchingCatalog?.code ?? null,
+					serviceCode: it.code804n.trim() || matchingCatalog?.code?.trim() || null,
 					toothCode: it.toothNumber ? String(it.toothNumber) : null,
 				};
 			});

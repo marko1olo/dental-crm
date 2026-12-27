@@ -98,15 +98,15 @@ describe("Clinical Modules Decomposition Parity & Runtime Contract Audit", () =>
 			checkedServiceCodes: ["A16.07.002.010", "A16.07.025.001"],
 		});
 		assert.equal(customized.checkedCount, 2);
-		assert.equal(customized.totalKopecks, 450000);
-		assert.equal(customized.totalRub, 4500);
+		assert.equal(customized.totalKopecks, 550000);
+		assert.equal(customized.totalRub, 5500);
 
 		const cashierExport = exportCustomizedBundleToCashier(customized, {
 			toothNumber: 46,
 			patientId: "pat-99",
 			visitId: "vis-1",
 		});
-		assert.equal(cashierExport.totalKopecks, 450000);
+		assert.equal(cashierExport.totalKopecks, 550000);
 		assert.equal(cashierExport.itemsCount, 2);
 		assert.equal(cashierExport.receiptItems[0]?.serviceCode, "A16.07.002.010");
 		assert.ok(cashierExport.receiptItems[0]?.name.includes("зуб 46"));

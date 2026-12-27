@@ -21,12 +21,15 @@ import {
 	type RuntimeMode,
 	type SessionProjection,
 } from "@dental/shared";
+import { buildOrgScopedStorageKey } from "../../lib/orgScope";
 import { hasClinicalAuthToken } from "../../lib/denteRequestHeaders";
 import {
 	DENTE_CLINIC_TOKEN_KEY,
 	DENTE_STAFF_TOKEN_KEY,
 	safeLocalStorageGetItem,
+	safeLocalStorageGetJson,
 	safeLocalStorageSetItem,
+	safeLocalStorageSetJson,
 } from "../../lib/safeLocalStorage";
 import { resolveClinicFallbackWsUrl, resolveClinicWsUrl } from "../../lib/wsUrlResolver";
 import {
@@ -39,7 +42,7 @@ import { resolveActiveOfflineOrgScope } from "../offline/storage/constants";
 import {
 	createRemoteSession,
 	deleteRemoteSession,
-	fetchCopilotSessionEvents,
+	fetchCopilotSessionEventsWithStatus,
 	isSessionUuid,
 	saveRemoteMemoryFacts,
 	saveRemoteSettings,
@@ -49,6 +52,10 @@ import type { AiMemoryFact } from "../../store/copilotStoreTypes";
 import { logger } from "../../utils/logger";
 
 const DEVICE_ID_STORAGE_KEY = "dente_copilot_device_id_v1";
+const TOMBSTONED_SESSIONS_STORAGE_KEY = "dente_copilot_tombstoned_sessions_v1";
+const COPILOT_THREADS_STORAGE_KEY = "dente_copilot_threads";
+const COPILOT_THREAD_MESSAGES_STORAGE_KEY = "dente_copilot_thread_messages";
+const MAX_TOMBSTONED_SESSIONS = 50;
 const COPILOT_OUTBOX_ENTITY_TYPE = "GENERIC" as const;
 const COPILOT_OUTBOX_PREFIX = "copilot_sync:";
 const WS_RECONNECT_BASE_MS = 1_500;
@@ -134,6 +141,51 @@ export function nextCopilotHlcTs(): string {
 	}
 	sharedHlc.tick();
 	return sharedHlc.formatCurrent();
+}
+
+function readPersistedTombstonedSessionIds(): string[] {
+	const raw = safeLocalStorageGetJson<unknown>(TOMBSTONED_SESSIONS_STORAGE_KEY, []);
+	if (!Array.isArray(raw)) return [];
+	return raw
+		.filter((id): id is string => typeof id === "string" && id.trim().length > 0)
+		.map((id) => id.trim().toLowerCase())
+		.slice(-MAX_TOMBSTONED_SESSIONS);
+}
+
+function persistTombstonedSessionIds(ids: Iterable<string>): void {
+	const bounded = Array.from(ids).slice(-MAX_TOMBSTONED_SESSIONS);
+	safeLocalStorageSetJson(TOMBSTONED_SESSIONS_STORAGE_KEY, bounded, true);
+}
+
+function purgeSessionFromLocalStorage(sessionId: string): void {
+	const deadKey = sessionId.toLowerCase();
+	const threadsKey = buildOrgScopedStorageKey(COPILOT_THREADS_STORAGE_KEY);
+	const messagesKey = buildOrgScopedStorageKey(COPILOT_THREAD_MESSAGES_STORAGE_KEY);
+	const storedThreads = safeLocalStorageGetJson<unknown>(threadsKey, null);
+	if (Array.isArray(storedThreads)) {
+		const filtered = storedThreads.filter((item) => {
+			if (!isPlainRecord(item) || typeof item.id !== "string") return true;
+			return item.id.toLowerCase() !== deadKey;
+		});
+		if (filtered.length !== storedThreads.length) {
+			safeLocalStorageSetJson(threadsKey, filtered, true);
+		}
+	}
+	const storedMessages = safeLocalStorageGetJson<unknown>(messagesKey, null);
+	if (isPlainRecord(storedMessages)) {
+		let changed = false;
+		const nextMessages: Record<string, unknown> = {};
+		for (const [k, v] of Object.entries(storedMessages)) {
+			if (k.toLowerCase() === deadKey) {
+				changed = true;
+			} else {
+				nextMessages[k] = v;
+			}
+		}
+		if (changed) {
+			safeLocalStorageSetJson(messagesKey, nextMessages, true);
+		}
+	}
 }
 
 function isPlainRecord(value: unknown): value is Record<string, unknown> {
@@ -334,6 +386,7 @@ export class CopilotCrossDeviceSyncEngine {
 	private readonly callbacks: CopilotSyncCallbacks;
 	private readonly projections = new Map<string, SessionProjection>();
 	private readonly lastSeqBySession = new Map<string, number>();
+	private readonly tombstonedSessionIds = new Set<string>();
 	private activeSessionId: string | null = null;
 	private activeFetchAbort: AbortController | null = null;
 	private ws: WebSocket | null = null;
@@ -362,6 +415,9 @@ export class CopilotCrossDeviceSyncEngine {
 
 	constructor(callbacks: CopilotSyncCallbacks) {
 		this.callbacks = callbacks;
+		for (const deadId of readPersistedTombstonedSessionIds()) {
+			this.tombstonedSessionIds.add(deadId);
+		}
 	}
 
 	public start(): void {
@@ -399,8 +455,40 @@ export class CopilotCrossDeviceSyncEngine {
 		this.lastSeqBySession.clear();
 	}
 
+	private clearTombstonedSession(sessionId: string): void {
+		const key = sessionId.toLowerCase();
+		this.tombstonedSessionIds.delete(key);
+		this.tombstonedSessionIds.add(key);
+		while (this.tombstonedSessionIds.size > MAX_TOMBSTONED_SESSIONS) {
+			const oldest = this.tombstonedSessionIds.values().next().value;
+			if (!oldest) break;
+			this.tombstonedSessionIds.delete(oldest);
+		}
+		persistTombstonedSessionIds(this.tombstonedSessionIds);
+		purgeSessionFromLocalStorage(sessionId);
+		if (this.activeSessionId === key) {
+			if (this.ws && this.wsAuthorized && this.ws.readyState === 1) {
+				this.sendWsJson({
+					type: "COPILOT_UNSUBSCRIBE",
+					payload: { sessionId: key },
+				});
+			}
+			this.activeSessionId = null;
+		}
+		this.projections.delete(key);
+		this.lastSeqBySession.delete(key);
+		this.callbacks.onSessionTombstoned?.(sessionId);
+	}
+
 	public setActiveSession(sessionId: string | null): void {
-		const normalized = sessionId && isSessionUuid(sessionId) ? sessionId.toLowerCase() : null;
+		const normalized =
+			sessionId && isSessionUuid(sessionId) ? sessionId.toLowerCase() : null;
+		if (normalized && this.tombstonedSessionIds.has(normalized)) {
+			if (this.activeSessionId === normalized) {
+				this.activeSessionId = null;
+			}
+			return;
+		}
 		if (this.activeSessionId === normalized) return;
 
 		if (this.activeSessionId && this.ws && this.wsAuthorized && this.ws.readyState === 1) {
@@ -464,6 +552,9 @@ export class CopilotCrossDeviceSyncEngine {
 			return 0;
 		}
 		const key = sessionId.toLowerCase();
+		if (this.tombstonedSessionIds.has(key)) {
+			return 0;
+		}
 		if (this.activeFetchAbort) {
 			this.activeFetchAbort.abort();
 		}
@@ -477,16 +568,20 @@ export class CopilotCrossDeviceSyncEngine {
 		try {
 			while (pages < 10 && !controller.signal.aborted) {
 				pages += 1;
-				const delta = await fetchCopilotSessionEvents(sessionId, afterSeq, {
+				const result = await fetchCopilotSessionEventsWithStatus(sessionId, afterSeq, {
 					limit: 200,
 					signal: controller.signal,
 				});
-				if (!delta || controller.signal.aborted) break;
+				if (controller.signal.aborted) break;
+				if (result.status === "not_found") {
+					this.clearTombstonedSession(sessionId);
+					return appliedCount;
+				}
+				if (result.status !== "ok") break;
+				const delta = result.data;
 
 				if (delta.tombstoned) {
-					this.lastSeqBySession.set(key, Math.max(afterSeq, delta.latestSeq));
-					this.projections.delete(key);
-					this.callbacks.onSessionTombstoned?.(sessionId);
+					this.clearTombstonedSession(sessionId);
 					return appliedCount;
 				}
 

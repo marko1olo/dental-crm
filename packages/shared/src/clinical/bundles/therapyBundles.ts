@@ -19,8 +19,7 @@ export const CARIES_DIAGNOSIS_BUNDLE: CanonicalDiagnosisBundle = {
 	services: [
 		createCanonicalService({ id: "caries_anesth", serviceCode: "B01.003.004.005", title: "Анестезия инфильтрационная", defaultPriceKopecks: 120000, defaultPriceRub: 1200, requiredByDefault: true, category: "Анестезия" }),
 		createCanonicalService({ id: "caries_cofferdam", serviceCode: "A16.07.002", title: "Наложение коффердама", defaultPriceKopecks: 80000, defaultPriceRub: 800, requiredByDefault: true, category: "Терапия" }),
-		createCanonicalService({ id: "caries_prep", serviceCode: "A16.07.002", title: "Препарирование кариозной полости", defaultPriceKopecks: 100000, defaultPriceRub: 1000, requiredByDefault: true, category: "Терапия" }),
-		createCanonicalService({ id: "caries_restoration", serviceCode: "A16.07.002.010", title: "Восстановление зуба пломбой I, V, VI класс по Блэку из фотополимера", defaultPriceKopecks: 400000, defaultPriceRub: 4000, requiredByDefault: true, category: "Терапия" }),
+		createCanonicalService({ id: "caries_restoration", serviceCode: "A16.07.002.010", title: "Препарирование и восстановление зуба пломбой I, V, VI класс по Блэку из фотополимера", defaultPriceKopecks: 500000, defaultPriceRub: 5000, requiredByDefault: true, category: "Терапия" }),
 		createCanonicalService({ id: "caries_polishing", serviceCode: "A16.07.025.001", title: "Избирательное полирование зуба (шлифовка и полировка пломбы)", defaultPriceKopecks: 50000, defaultPriceRub: 500, requiredByDefault: true, category: "Терапия" }),
 	],
 };

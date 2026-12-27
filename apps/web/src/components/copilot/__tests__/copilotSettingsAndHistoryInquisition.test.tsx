@@ -10,7 +10,11 @@ import React from "react";
 import { describe, it, beforeEach } from "node:test";
 import assert from "node:assert/strict";
 import { renderToString } from "react-dom/server";
-import { useCopilotStore, detectRuntimeEnvironment } from "../../../store/copilotStore";
+import {
+	useCopilotStore,
+	detectRuntimeEnvironment,
+	resolveCopilotSettingsStorageKey,
+} from "../../../store/copilotStore";
 import {
 	fetchRemoteMemoryFacts,
 	fetchRemoteMessages,
@@ -475,7 +479,7 @@ describe("AI Copilot Workstation Settings & History Inquisitor", () => {
 				byokApiKey: "AIzaSyLOCAL-EXPLICIT-KEY-5678",
 			});
 			await new Promise((r) => setTimeout(r, 10));
-			const storedAfterByok = storageMap.get("dente_copilot_settings") ?? "";
+			const storedAfterByok = storageMap.get(resolveCopilotSettingsStorageKey()) ?? "";
 			assert.equal(storedAfterByok.includes("AIzaSyLOCAL-EXPLICIT-KEY-5678"), false, "localStorage must NEVER persist plaintext byokApiKey");
 			assert.equal(putPayloads[0]?.byokApiKey, "AIzaSyLOCAL-EXPLICIT-KEY-5678");
 
@@ -498,7 +502,7 @@ describe("AI Copilot Workstation Settings & History Inquisitor", () => {
 			assert.equal(useCopilotStore.getState().settings.byokApiKey, "AIzaSyKEEP-LOCAL-MEM");
 			assert.equal(useCopilotStore.getState().settings.hasByokApiKey, true);
 			assert.equal(useCopilotStore.getState().settings.apiKeyMasked, "AIza...1234");
-			const storedAfterPull = storageMap.get("dente_copilot_settings") ?? "";
+			const storedAfterPull = storageMap.get(resolveCopilotSettingsStorageKey()) ?? "";
 			assert.equal(storedAfterPull.includes("AIzaSyREMOTE-LEAK-SHOULD-BE-IGNORED"), false);
 			assert.equal(storedAfterPull.includes("AIzaSyKEEP-LOCAL-MEM"), false);
 		} finally {

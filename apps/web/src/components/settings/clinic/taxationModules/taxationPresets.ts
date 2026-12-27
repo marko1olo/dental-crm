@@ -10,7 +10,7 @@ export const TAXATION_SYSTEMS: TaxationSystemConfig[] = [
 		id: "usn_income",
 		ffdTagCode: FFD12_TAG_1055_TAXATION_CODES.usn_income,
 		name: "УСН «Доходы» (6%)",
-		shortName: "УСН Доходы (6%)",
+		shortName: "УСН «Доходы» (6%)",
 		rateDescription: "Ставка 6% от выручки клиники",
 		vatRule: "Без НДС (ст. 346.11 НК РФ)",
 		recommendedFor: "Рекомендуется для частных врачей и клиник на 1–3 кресла с умеренной долей расходов",
@@ -18,8 +18,8 @@ export const TAXATION_SYSTEMS: TaxationSystemConfig[] = [
 	{
 		id: "usn_income_expense",
 		ffdTagCode: FFD12_TAG_1055_TAXATION_CODES.usn_income_expense,
-		name: "УСН «Доходы минус расходы» (15%)",
-		shortName: "УСН Доходы–Расходы (15%)",
+		name: "УСН «Доходы − расходы» (15%)",
+		shortName: "УСН «Доходы − расходы» (15%)",
 		rateDescription: "Ставка 15% от операционной прибыли",
 		vatRule: "Без НДС (ст. 346.11 НК РФ)",
 		recommendedFor: "Рекомендуется для хирургии, имплантологии и клиник с зуботехнической лабораторией",
@@ -70,7 +70,7 @@ export const OFD_PROVIDER_OPTIONS = [
 export const FISCAL_AGENT_OPTIONS: AgentSignOption[] = [
 	{
 		value: "none",
-		label: "Прямой расчёт (Клиника — исполнитель услуг)",
+		label: "Прямой расчёт (клиника)",
 		description: "Стандартный режим: клиника оказывает услуги от своего имени",
 	},
 	{

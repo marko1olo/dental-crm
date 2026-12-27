@@ -69,7 +69,7 @@ export const KktConnectionCard: React.FC<KktConnectionCardProps> = ({
 					data-testid="input-kkm-serial"
 					value={kkmSerialNumber}
 					onChange={(e) => onChangeSerialNumber(e.target.value)}
-					placeholder="Номер с корпуса кассы"
+					placeholder="Серийный номер"
 					className="font-mono"
 				/>
 

@@ -666,7 +666,7 @@ export const BranchOfflineLeaseAndStandbyCard: React.FC<
 							) : null}
 
 							<DenteButton
-								variant="primary"
+								variant="secondary"
 								size="sm"
 								loading={busyAction === "refresh_lease"}
 								onClick={() => void handleRefreshLease()}

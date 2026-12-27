@@ -33,11 +33,11 @@ function buildTherapyAndExtractionItems(
 		therapyItems.push(
 			makePlanItem(`cbct-prep-${toothFdi}-${now}`, toothFdi, canals >= 3 ? "A16.07.030.003" : "A16.07.030.001", `${prefix}Машинная обработка ${canals} корневых каналов`, "Эндодонтия", prepPrice, 2, "stage_1_therapy", "Ротационные никель-титановые файлы, гипохлорит натрия 3.25%", `КЛКТ-контроль: обработка ${canals} каналов`),
 			makePlanItem(`cbct-obt-${toothFdi}-${now}`, toothFdi, canals >= 3 ? "A16.07.008.003" : "A16.07.008.001", `${prefix}3D-обтурация ${canals} корневых каналов гуттаперчей`, "Эндодонтия", obtPrice, 2, "stage_1_therapy", "Гуттаперчевые штифты, эпоксидный силер", "Трехмерная герметизация апекса"),
-			makePlanItem(`cbct-bld-${toothFdi}-${now}`, toothFdi, "A16.07.002.001", `${prefix}Восстановление культи зуба (билд-ап со штифтом)`, "Терапия", resolveCatalogPrice("A16.07.002.001", 4800, catalog), 2, "stage_1_therapy", "Стекловолоконный штифт, композит двойного отверждения", "Культевая опора под коронку"),
+			makePlanItem(`cbct-bld-${toothFdi}-${now}`, toothFdi, "A16.07.031", `${prefix}Восстановление культи зуба (билд-ап со штифтом)`, "Терапия", resolveCatalogPrice("A16.07.031", 4800, catalog), 2, "stage_1_therapy", "Стекловолоконный штифт, композит двойного отверждения", "Культевая опора под коронку"),
 		);
 	} else if (finding.destructionLevel === "caries") {
 		therapyItems.push(
-			makePlanItem(`cbct-caries-${toothFdi}-${now}`, toothFdi, "A16.07.002.001", `${prefix}Лечение кариеса и восстановление зуба нанокомпозитом`, "Терапия", resolveCatalogPrice("A16.07.002.001", 4800, catalog), 2, "stage_1_therapy", "Светоотверждаемый нанокомпозит", "Восстановление анатомической формы"),
+			makePlanItem(`cbct-caries-${toothFdi}-${now}`, toothFdi, "A16.07.002.010", `${prefix}Лечение кариеса и восстановление зуба нанокомпозитом`, "Терапия", resolveCatalogPrice("A16.07.002.010", 4800, catalog), 2, "stage_1_therapy", "Светоотверждаемый нанокомпозит", "Восстановление анатомической формы"),
 		);
 	}
 

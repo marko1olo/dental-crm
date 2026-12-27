@@ -4,6 +4,7 @@ import React from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { MaxChannelPanel, resolveMaxPublicWebhookUrl } from "../features/settings-onboarding/sections/integrations/MaxChannelPanel";
+import { MAX_SETTINGS_PANEL_SUBJECT } from "../hooks/useMaxSettings";
 import { WhatsappAntiBanLimitsSection } from "../components/settings/whatsapp/WhatsappAntiBanLimitsSection";
 import { WhatsappTemplatesSection } from "../components/settings/whatsapp/WhatsappTemplatesSection";
 import { WhatsappCloudApiSection } from "../components/settings/whatsapp/WhatsappCloudApiSection";
@@ -40,6 +41,9 @@ describe("B2B DeadForms & Day-1 Honesty Regression (6G)", () => {
 			assert.equal(html.includes("localhost"), false, "Must not render localhost webhook URL");
 			assert.equal(html.includes("127.0.0.1"), false, "Must not render loopback webhook URL");
 			assert.ok(html.includes('data-testid="max-channel-panel"'));
+			assert.equal(MAX_SETTINGS_PANEL_SUBJECT.emptyHint.includes("Bot ID"), false);
+			assert.equal(MAX_SETTINGS_PANEL_SUBJECT.emptyHint.includes("API Token"), false);
+			assert.equal(MAX_SETTINGS_PANEL_SUBJECT.emptyHint.includes("business.max.ru"), false);
 		} finally {
 			if (origWindow === undefined) {
 				delete (globalThis as Record<string, unknown>).window;

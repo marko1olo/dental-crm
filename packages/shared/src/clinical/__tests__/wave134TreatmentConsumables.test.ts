@@ -48,7 +48,7 @@ describe("Wave 134: Treatment Consumables & 804n Inventory Linkage Engine", () =
 	const sampleLinks: ConsumableItemLink[] = [
 		{
 			id: "link-anesth-1",
-			service804nCode: "A16.07.002.001", // Восстановление зуба пломбой (кариес)
+			service804nCode: "A16.07.002.010", // Восстановление зуба пломбой (кариес)
 			serviceTitle: "Восстановление зуба пломбой I, V, VI класс по Блэку",
 			inventoryItemId: "inv-anesth-articaine",
 			itemName: "Артикаин с эпинефрином 1:100 000 (Ультракаин Д-С Форте)",
@@ -61,7 +61,7 @@ describe("Wave 134: Treatment Consumables & 804n Inventory Linkage Engine", () =
 		},
 		{
 			id: "link-dam-1",
-			service804nCode: "A16.07.002.001",
+			service804nCode: "A16.07.002.010",
 			serviceTitle: "Восстановление зуба пломбой I, V, VI класс по Блэку",
 			inventoryItemId: "inv-dam-sanctuary",
 			itemName: "Платок коффердама Sanctuary латексный medium",
@@ -73,7 +73,7 @@ describe("Wave 134: Treatment Consumables & 804n Inventory Linkage Engine", () =
 		},
 		{
 			id: "link-comp-1",
-			service804nCode: "A16.07.002.001",
+			service804nCode: "A16.07.002.010",
 			serviceTitle: "Восстановление зуба пломбой I, V, VI класс по Блэку",
 			inventoryItemId: "inv-comp-estelite",
 			itemName: "Композит светового отверждения Estelite Sigma Quick А2 (шприц)",
@@ -116,7 +116,7 @@ describe("Wave 134: Treatment Consumables & 804n Inventory Linkage Engine", () =
 		it("calculates normative consumables for a single dental filling service", () => {
 			const services: RenderedServiceItem[] = [
 				{
-					serviceCode: "A16.07.002.001",
+					serviceCode: "A16.07.002.010",
 					serviceTitle: "Восстановление зуба пломбой",
 					quantity: 1,
 					toothNumber: 46,
@@ -144,7 +144,7 @@ describe("Wave 134: Treatment Consumables & 804n Inventory Linkage Engine", () =
 		it("multiplies quantity by service multiplier and handles multiple teeth", () => {
 			const services: RenderedServiceItem[] = [
 				{
-					serviceCode: "A16.07.002.001",
+					serviceCode: "A16.07.002.010",
 					quantity: 2, // 2 пломбы на 1 зубе (MOD)
 					toothNumber: 36,
 				},
@@ -195,7 +195,7 @@ describe("Wave 134: Treatment Consumables & 804n Inventory Linkage Engine", () =
 				visitDate: "2026-09-12",
 				renderedServices: [
 					{
-						serviceCode: "A16.07.002.001",
+						serviceCode: "A16.07.002.010",
 						quantity: 1,
 						toothNumber: 15,
 					},
@@ -242,7 +242,7 @@ describe("Wave 134: Treatment Consumables & 804n Inventory Linkage Engine", () =
 				doctorId: "doc-01",
 				renderedServices: [
 					{
-						serviceCode: "A16.07.002.001", // Filling on tooth 24
+						serviceCode: "A16.07.002.010", // Filling on tooth 24
 						quantity: 1,
 						toothNumber: 24,
 					},
@@ -290,7 +290,7 @@ describe("Wave 134: Treatment Consumables & 804n Inventory Linkage Engine", () =
 				doctorId: "doc-02",
 				renderedServices: [
 					{
-						serviceCode: "A16.07.002.001",
+						serviceCode: "A16.07.002.010",
 						quantity: 1,
 						toothNumber: 47,
 					},
@@ -363,7 +363,7 @@ describe("Wave 134: Treatment Consumables & 804n Inventory Linkage Engine", () =
 				visitDate: "2026-09-12",
 				renderedServices: [
 					{
-						serviceCode: "A16.07.002.001",
+						serviceCode: "A16.07.002.010",
 						quantity: 1,
 						toothNumber: 16,
 					},
@@ -394,7 +394,7 @@ describe("Wave 134: Treatment Consumables & 804n Inventory Linkage Engine", () =
 			assert.ok(report.includes("043-У-2026/884"));
 			assert.ok(report.includes("Артикаин с эпинефрином"));
 			assert.ok(report.includes("Зуб 16"));
-			assert.ok(report.includes("A16.07.002.001"));
+			assert.ok(report.includes("A16.07.002.010"));
 			assert.ok(report.includes("Всего списано позиций номенклатуры: 3"));
 			assert.ok(report.includes("[OK] Складской баланс в норме, дефицит материалов отсутствует"));
 
@@ -473,14 +473,14 @@ describe("Wave 134: Treatment Consumables & 804n Inventory Linkage Engine", () =
 
 		it("validates consumableItemLinkSchema", () => {
 			const link = consumableItemLinkSchema.parse(sampleLinks[0]);
-			assert.equal(link.service804nCode, "A16.07.002.001");
+			assert.equal(link.service804nCode, "A16.07.002.010");
 			assert.equal(link.costPriceKopecks, 14500);
 			assert.equal(link.category, "anesthetic");
 		});
 
 		it("provides full functional parity when imported from packages/shared/src/clinical/index.js", () => {
 			const services: RenderedServiceItem[] = [
-				{ serviceCode: "A16.07.002.001", quantity: 1, toothNumber: 16 },
+				{ serviceCode: "A16.07.002.010", quantity: 1, toothNumber: 16 },
 			];
 			const request: ConsumableDeductionRequest = {
 				visitId: "vis-parity-1",
@@ -504,7 +504,7 @@ describe("Wave 134: Treatment Consumables & 804n Inventory Linkage Engine", () =
 
 		it("provides full functional parity when imported from packages/shared/src/index.js root", () => {
 			const services: RenderedServiceItem[] = [
-				{ serviceCode: "A16.07.002.001", quantity: 1, toothNumber: 26 },
+				{ serviceCode: "A16.07.002.010", quantity: 1, toothNumber: 26 },
 			];
 			const request: ConsumableDeductionRequest = {
 				visitId: "vis-parity-2",

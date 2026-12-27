@@ -56,6 +56,8 @@ export {
 } from "./useClinicMutation.js";
 
 export {
+	applyOrganizationSwitchBarrier,
+	attachOrganizationStorageListener,
 	buildBootstrapEndpoint,
 	fetchClinicBootstrap,
 	hasClinicBootstrapCredentials,

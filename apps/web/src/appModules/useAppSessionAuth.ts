@@ -204,7 +204,14 @@ export function useAppSessionAuth(setSelectedWorkspaceRole?: (r: StaffRole) => v
 		const entry = parseDemoEntryParams(window.location.search || "");
 		const savedRole = safeLocalStorageGetItem("dente_demo_active_role");
 		const targetRoleKey = entry?.demoRoleKey ?? savedRole ?? "therapist";
-		const res = switchDemoRole(targetRoleKey, { allowInLiveMode: true });
+		const hasExplicitRouteHash = Boolean(
+			window.location.hash &&
+				window.location.hash.replace(/^#\/?/, "").trim().length > 0,
+		);
+		const res = switchDemoRole(targetRoleKey, {
+			allowInLiveMode: true,
+			preserveCurrentHash: hasExplicitRouteHash,
+		});
 		if (res.success && res.profile) {
 			syncAuthTokensFromStorage();
 			const effectiveRole = entry?.workspaceRole ?? res.profile.role;
@@ -217,7 +224,7 @@ export function useAppSessionAuth(setSelectedWorkspaceRole?: (r: StaffRole) => v
 			if (appState?.setSelectedWorkspaceRole) {
 				appState.setSelectedWorkspaceRole(effectiveRole);
 			}
-			if (entry && appState?.setCurrentView && isAppView(res.profile.targetView)) {
+			if (entry && !hasExplicitRouteHash && appState?.setCurrentView && isAppView(res.profile.targetView)) {
 				appState.setCurrentView(res.profile.targetView);
 			}
 			if (entry && res.profile.targetPatientId) {

@@ -143,6 +143,109 @@ export async function registerSurgeryRoutes(app: FastifyInstance): Promise<void>
 				};
 			}
 
+			// Разрешение услуг и цен ДО любых мутаций БД (никаких фейковых A16.07.001 / 3500 ₽!)
+			const candidateServices: Array<{
+				code: string;
+				nameRu: string;
+				priceKopecks: bigint;
+				quantity: number;
+				toothNumber?: number | undefined;
+				isPrimary?: boolean | undefined;
+			}> = [];
+
+			const incomingServices =
+				input.services && input.services.length > 0
+					? input.services
+					: input.services804n && input.services804n.length > 0
+						? input.services804n
+						: null;
+
+			if (incomingServices && incomingServices.length > 0) {
+				const catalogPrices = await loadCatalogServicePricesByCode(
+					tx,
+					orgId,
+					incomingServices.map((s) => s.code),
+				);
+				for (const s of incomingServices) {
+					const fallbackKopecks =
+						s.priceKopecks != null
+							? BigInt(s.priceKopecks)
+							: BigInt(rublesToKopecks(Number(s.priceRub ?? s.suggestedPriceRub ?? 0)));
+					const unitPriceKopecks = catalogPrices.get(s.code) ?? fallbackKopecks;
+					candidateServices.push({
+						code: s.code,
+						nameRu: s.nameRu ?? s.name ?? norm?.title ?? "Хирургическая манипуляция",
+						priceKopecks: unitPriceKopecks,
+						quantity: s.quantity && s.quantity > 0 ? s.quantity : 1,
+						toothNumber: s.toothNumber ?? undefined,
+						isPrimary: s.isPrimary,
+					});
+				}
+			} else {
+				const fallbackCatalog =
+					norm?.order804nServices && norm.order804nServices.length > 0
+						? norm.order804nServices
+						: norm?.catalogServices && norm.catalogServices.length > 0
+							? norm.catalogServices
+							: [];
+
+				if (fallbackCatalog.length > 0) {
+					const catalogPrices = await loadCatalogServicePricesByCode(
+						tx,
+						orgId,
+						fallbackCatalog.map((s) => s.code),
+					);
+					for (const s of fallbackCatalog) {
+						const fallbackKopecks =
+							s.priceKopecks != null
+								? BigInt(s.priceKopecks)
+								: BigInt(rublesToKopecks(Number(s.priceRub ?? s.suggestedPriceRub ?? 0)));
+						const unitPriceKopecks = catalogPrices.get(s.code) ?? fallbackKopecks;
+						candidateServices.push({
+							code: s.code,
+							nameRu: s.nameRu ?? s.name ?? norm?.title ?? "Хирургическая манипуляция",
+							priceKopecks: unitPriceKopecks,
+							quantity: s.quantity && s.quantity > 0 ? s.quantity : 1,
+							toothNumber: s.toothNumber ?? undefined,
+							isPrimary: s.isPrimary,
+						});
+					}
+				} else {
+					const targetCode = norm?.code804n?.trim();
+					if (!targetCode) {
+						reply.code(422);
+						return {
+							error: "SurgicalServiceNotResolved",
+							message:
+								"Для выбранной операции не найден код услуги и цена в прайс-листе. Передайте услуги вручную или выберите типовой протокол.",
+						};
+					}
+					const catalogPrices = await loadCatalogServicePricesByCode(tx, orgId, [targetCode]);
+					const catalogPriceKopecks = catalogPrices.get(targetCode);
+					const normFallbackKopecks =
+						norm?.priceKopecks != null
+							? BigInt(norm.priceKopecks)
+							: norm?.defaultPriceRub != null
+								? BigInt(rublesToKopecks(norm.defaultPriceRub))
+								: undefined;
+					const resolvedCatalogKopecks = catalogPriceKopecks ?? normFallbackKopecks;
+					if (resolvedCatalogKopecks === undefined) {
+						reply.code(422);
+						return {
+							error: "SurgicalServiceNotResolved",
+							message: `Для услуги ${targetCode} не найдена цена в прайс-листе клиники. Передайте услуги и цену явно.`,
+						};
+					}
+					candidateServices.push({
+						code: targetCode,
+						nameRu: norm?.title ?? "Амбулаторная хирургическая операция",
+						priceKopecks: resolvedCatalogKopecks,
+						quantity: 1,
+						isPrimary: true,
+					});
+				}
+			}
+
 			let visitUpdated = false;
 			let targetVisitId = input.visitId ?? null;
 			let targetVisitObjective: string | null = null;
@@ -279,94 +382,7 @@ export async function registerSurgeryRoutes(app: FastifyInstance): Promise<void>
 				}
 			}
 
-			// Фиксация в счёте пациента — единый пакетный запрос прайса вместо N запросов
-			const candidateServices: Array<{
-				code: string;
-				nameRu: string;
-				priceKopecks: bigint;
-				quantity: number;
-				toothNumber?: number | undefined;
-				isPrimary?: boolean | undefined;
-			}> = [];
-
-			const incomingServices =
-				input.services && input.services.length > 0
-					? input.services
-					: input.services804n && input.services804n.length > 0
-						? input.services804n
-						: null;
-
-			if (incomingServices && incomingServices.length > 0) {
-				const catalogPrices = await loadCatalogServicePricesByCode(
-					tx,
-					orgId,
-					incomingServices.map((s) => s.code),
-				);
-				for (const s of incomingServices) {
-					const fallbackKopecks =
-						s.priceKopecks != null
-							? BigInt(s.priceKopecks)
-							: BigInt(rublesToKopecks(Number(s.priceRub ?? s.suggestedPriceRub ?? 0)));
-					const unitPriceKopecks = catalogPrices.get(s.code) ?? fallbackKopecks;
-					candidateServices.push({
-						code: s.code,
-						nameRu: s.nameRu ?? s.name ?? norm?.title ?? "Хирургическая манипуляция",
-						priceKopecks: unitPriceKopecks,
-						quantity: s.quantity && s.quantity > 0 ? s.quantity : 1,
-						toothNumber: s.toothNumber ?? undefined,
-						isPrimary: s.isPrimary,
-					});
-				}
-			} else {
-				const fallbackCatalog =
-					norm?.order804nServices && norm.order804nServices.length > 0
-						? norm.order804nServices
-						: norm?.catalogServices && norm.catalogServices.length > 0
-							? norm.catalogServices
-							: [];
-
-				if (fallbackCatalog.length > 0) {
-					const catalogPrices = await loadCatalogServicePricesByCode(
-						tx,
-						orgId,
-						fallbackCatalog.map((s) => s.code),
-					);
-					for (const s of fallbackCatalog) {
-						const fallbackKopecks =
-							s.priceKopecks != null
-								? BigInt(s.priceKopecks)
-								: BigInt(rublesToKopecks(Number(s.priceRub ?? s.suggestedPriceRub ?? 0)));
-						const unitPriceKopecks = catalogPrices.get(s.code) ?? fallbackKopecks;
-						candidateServices.push({
-							code: s.code,
-							nameRu: s.nameRu ?? s.name ?? norm?.title ?? "Хирургическая манипуляция",
-							priceKopecks: unitPriceKopecks,
-							quantity: s.quantity && s.quantity > 0 ? s.quantity : 1,
-							toothNumber: s.toothNumber ?? undefined,
-							isPrimary: s.isPrimary,
-						});
-					}
-				} else {
-					const targetCode = norm?.code804n ?? "A16.07.001";
-					const fallbackKopecks = BigInt(
-						rublesToKopecks(
-							norm?.order804nServices?.[0]?.priceRub ??
-								norm?.catalogServices?.[0]?.priceRub ??
-								3500,
-						),
-					);
-					const catalogPrices = await loadCatalogServicePricesByCode(tx, orgId, [targetCode]);
-					const resolvedCatalogKopecks = catalogPrices.get(targetCode) ?? fallbackKopecks;
-					candidateServices.push({
-						code: targetCode,
-						nameRu: norm?.title ?? "Амбулаторная хирургическая операция",
-						priceKopecks: resolvedCatalogKopecks,
-						quantity: 1,
-						isPrimary: true,
-					});
-				}
-			}
-
+			// Фиксация в счёте пациента (candidateServices уже проверены и разрешены ДО мутаций БД)
 			interface SurgeryTreatmentItemToInsert {
 				toothCode: string | null;
 				title: string;
@@ -378,6 +394,7 @@ export async function registerSurgeryRoutes(app: FastifyInstance): Promise<void>
 				notes: string;
 			}
 
+			const icdNote = norm?.icd10 ? ` Диагноз: ${norm.icd10}.` : "";
 			const itemsToInsert: SurgeryTreatmentItemToInsert[] = [];
 			let operationPriceKopecks = 0n;
 
@@ -401,7 +418,7 @@ export async function registerSurgeryRoutes(app: FastifyInstance): Promise<void>
 							priceKopecks: linePriceKopecks,
 							unitPriceKopecks: srvUnitPriceKopecks,
 							quantity: String(qty),
-							notes: `Хирургический протокол зафиксирован у кресла. Диагноз: ${norm?.icd10 ?? "K05"}. Код услуги: ${srv.code}.`,
+							notes: `Хирургический протокол зафиксирован у кресла.${icdNote} Код услуги: ${srv.code}.`,
 						});
 					}
 				} else {
@@ -423,7 +440,7 @@ export async function registerSurgeryRoutes(app: FastifyInstance): Promise<void>
 						priceKopecks: linePriceKopecks,
 						unitPriceKopecks: srvUnitPriceKopecks,
 						quantity: String(qty),
-						notes: `Хирургический протокол зафиксирован у кресла. Диагноз: ${norm?.icd10 ?? "K05"}. Код услуги: ${srv.code}.`,
+						notes: `Хирургический протокол зафиксирован у кресла.${icdNote} Код услуги: ${srv.code}.`,
 					});
 				}
 			}

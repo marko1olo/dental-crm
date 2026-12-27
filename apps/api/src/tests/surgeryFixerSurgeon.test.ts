@@ -8,6 +8,9 @@ import {
 import { linkBillingAndOdontogram } from "../routes/clinicalImplants/installationBillingAndOdontogram.js";
 import { registerPassportRoute } from "../routes/clinicalImplants/passportRoute.js";
 import { registerInstallationRoute } from "../routes/clinicalImplants/installationRoute.js";
+import { registerSurgeryRoutes } from "../routes/surgery/index.js";
+import { patientInvoices, patients, treatmentItems } from "../db/schema.js";
+import { eq } from "drizzle-orm";
 import type { DbExecutor } from "../services/treatmentConsumables/types.js";
 import { organizations, users } from "../db/schema.js";
 import { issueStaffSession } from "../security/staffSessionService.js";
@@ -339,6 +342,84 @@ describe("surgeryFixerSurgeon — Red Team Invariants & DoD Gates", () => {
 			const parsed = createSurgicalProtocolSchema.safeParse(payload);
 			assert.ok(parsed.success, "Multi-service protocol payload must be valid");
 			assert.equal(parsed.data.services.length, 3);
+		});
+
+		test("W6 REGRESSION: POST /api/surgery/protocols rejects unknown normId without services with 422 (no A16.07.001 / 3500 RUB / invoice)", async () => {
+			const testOrgId = fixtureUuid("surgeryUnknownNormW6", 1);
+			const doctorUserId = fixtureUuid("surgeryUnknownNormW6", 2);
+			const patientId = fixtureUuid("surgeryUnknownNormW6", 3);
+			await purgeFixtureOrganizations([testOrgId]);
+
+			const app = createTenantTestApp();
+			await registerSurgeryRoutes(app);
+			await app.ready();
+
+			try {
+				await withFixtureTenant(testOrgId, async (tx) => {
+					await tx.insert(organizations).values({
+						id: testOrgId,
+						name: "Клиника Хирургии W6",
+					});
+					await tx.insert(users).values({
+						id: doctorUserId,
+						organizationId: testOrgId,
+						fullName: "Хирург W6 Тестов",
+						role: "doctor",
+						isActive: true,
+						isMedicalWorker: true,
+						canSignMedicalRecords: true,
+					});
+					await tx.insert(patients).values({
+						id: patientId,
+						organizationId: testOrgId,
+						fullName: "Пациент Неизвестной Операции",
+					});
+				});
+
+				const doctorSession = await issueStaffSession({
+					organizationId: testOrgId,
+					user: {
+						id: doctorUserId,
+						fullName: "Хирург W6 Тестов",
+						role: "doctor",
+						isMedicalWorker: true,
+						canSignMedicalRecords: true,
+					},
+				});
+
+				const { generateUuidV7 } = await import("@dental/shared");
+				const res = await app.inject({
+					method: "POST",
+					url: "/api/surgery/protocols",
+					headers: {
+						"x-dente-clinic-token": signToken({ organizationId: testOrgId }, secret),
+						"x-dente-staff-token": doctorSession.staffToken,
+						"idempotency-key": generateUuidV7(),
+					},
+					payload: {
+						patientId,
+						normId: "nonexistent_custom_operation_xyz",
+						toothNumberFdi: 36,
+						protocolText: "Тест неизвестной операции без услуг и прайса.",
+					},
+				});
+
+				assert.strictEqual(res.statusCode, 422, res.body);
+				const body = res.json();
+				assert.strictEqual(body.error, "SurgicalServiceNotResolved");
+				assert.ok(!res.body.includes("A16.07.001"), "Must NOT fabricate A16.07.001");
+				assert.ok(!res.body.includes("3500"), "Must NOT fabricate 3500 RUB");
+
+				await withFixtureTenant(testOrgId, async (tx) => {
+					const invs = await tx.select({ id: patientInvoices.id }).from(patientInvoices).where(eq(patientInvoices.organizationId, testOrgId));
+					const tItems = await tx.select({ id: treatmentItems.id }).from(treatmentItems).where(eq(treatmentItems.organizationId, testOrgId));
+					assert.strictEqual(invs.length, 0, "Must NOT create invoice on unresolved operation");
+					assert.strictEqual(tItems.length, 0, "Must NOT create treatment item on unresolved operation");
+				});
+			} finally {
+				await app.close();
+				await purgeFixtureOrganizations([testOrgId]);
+			}
 		});
 	});
 });

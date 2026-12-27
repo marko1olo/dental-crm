@@ -15,7 +15,12 @@ import { assistantTtsPlayer } from "../../services/voice/assistantTtsPlayer";
 import { showToast } from "../GlobalToast";
 import { clientLogger } from "../../services/logging/clientLogger";
 import { hasClinicalAuthToken } from "../../lib/denteRequestHeaders";
-import { safeLocalStorageGetItem, safeLocalStorageSetItem } from "../../lib/safeLocalStorage";
+import {
+  safeLocalStorageGetItem,
+  safeLocalStorageRemoveItem,
+  safeLocalStorageSetItem,
+} from "../../lib/safeLocalStorage";
+import { buildOrgScopedStorageKey } from "../../lib/orgScope";
 import { isDemoShowcaseMode } from "../../lib/demoMode";
 import { CRM_FASTIFY_TOOLS_REGISTRY } from "./copilotCatalogData";
 import { SHOWCASE_INITIAL_MESSAGES } from "../../store/copilotShowcaseData";
@@ -224,7 +229,7 @@ export const DentaAssistantDrawer: React.FC<DentaAssistantDrawerProps> = ({
   }, [initialTab]);
 
   const [inputText, setInputText] = useState(
-    () => safeLocalStorageGetItem("dente_copilot_draft_text") || "",
+    () => safeLocalStorageGetItem(buildOrgScopedStorageKey("dente_copilot_draft_text")) || "",
   );
   const baseDraftRef = useRef<string>(inputText);
   const messagesEndRef = useRef<HTMLDivElement>(null);
@@ -233,13 +238,8 @@ export const DentaAssistantDrawer: React.FC<DentaAssistantDrawerProps> = ({
   const resetDraft = useCallback(() => {
     setInputText("");
     baseDraftRef.current = "";
-    if (typeof window !== "undefined") {
-      try {
-        localStorage.removeItem("dente_copilot_draft_text");
-      } catch (err) {
-        clientLogger.debug("[DentaAssistantDrawer] Local draft cleanup skipped:", err);
-      }
-    }
+    safeLocalStorageRemoveItem(buildOrgScopedStorageKey("dente_copilot_draft_text"));
+    safeLocalStorageRemoveItem("dente_copilot_draft_text");
   }, []);
 
   useEffect(() => {
@@ -439,7 +439,7 @@ export const DentaAssistantDrawer: React.FC<DentaAssistantDrawerProps> = ({
     const base = (baseDraftRef.current || "").trim();
     const combined = base ? `${base} ${voice.fullText}` : voice.fullText;
     setInputText(combined);
-    safeLocalStorageSetItem("dente_copilot_draft_text", combined);
+    safeLocalStorageSetItem(buildOrgScopedStorageKey("dente_copilot_draft_text"), combined);
   }, [voice.fullText]);
 
   useEffect(() => {
@@ -457,7 +457,7 @@ export const DentaAssistantDrawer: React.FC<DentaAssistantDrawerProps> = ({
     }
     setInputText(val);
     if (!voice.isListening) baseDraftRef.current = val;
-    safeLocalStorageSetItem("dente_copilot_draft_text", val);
+    safeLocalStorageSetItem(buildOrgScopedStorageKey("dente_copilot_draft_text"), val);
   };
 
   const handleInteractionModeChange = useCallback(
@@ -503,7 +503,7 @@ export const DentaAssistantDrawer: React.FC<DentaAssistantDrawerProps> = ({
     if (!opts?.preserveDraft) {
       setInputText("");
       baseDraftRef.current = "";
-      safeLocalStorageSetItem("dente_copilot_draft_text", "");
+      safeLocalStorageSetItem(buildOrgScopedStorageKey("dente_copilot_draft_text"), "");
       voice.clearTranscript();
     }
     setCurrentThought("");

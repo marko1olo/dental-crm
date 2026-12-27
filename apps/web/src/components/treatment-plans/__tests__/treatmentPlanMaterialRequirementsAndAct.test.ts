@@ -5,6 +5,7 @@
 
 import assert from "node:assert/strict";
 import test, { describe } from "node:test";
+import { toExactKopecks } from "@dental/shared";
 import type { ToothData } from "../../odontogram/ToothChart";
 import {
 	calculatePlanTotalMaterialCost,
@@ -12,6 +13,7 @@ import {
 	generateCompletedWorksActAndWriteOff,
 	type InventoryItemLookup,
 } from "../treatmentPlanMaterialEngine";
+import { resolveMatchedUnitCostKopecks } from "../materialEngine/stageMaterialCalculations";
 import { generateTreatmentPlanStages } from "../treatmentPlanStagesEngine";
 
 describe("treatmentPlanMaterialEngine — Потребности материалов и Акт выполненных работ", () => {
@@ -27,15 +29,15 @@ describe("treatmentPlanMaterialEngine — Потребности материа�
 		const mockInventory: InventoryItemLookup[] = [
 			{
 				id: "inv-comp",
-				name: "Нанокомпозит светоотверждаемый (Estelite Asteria / Filtek)",
+				name: "Нанокомпозит светоотверждаемый",
 				stockQuantity: 10,
-				unitCostRub: 1200,
+				unitCostKopecks: 120000,
 			},
 			{
 				id: "inv-anes",
-				name: "Анестетик артикаиновый 4% с эпинефрином 1:100000 (Убистезин / Септонест)",
+				name: "Анестетик артикаиновый 4% с эпинефрином 1:100 000",
 				stockQuantity: 1,
-				unitCostRub: 200,
+				unitCostKopecks: 20000,
 			},
 		];
 
@@ -89,5 +91,76 @@ describe("treatmentPlanMaterialEngine — Потребности материа�
 		assert.ok(act.completedProcedures.length > 0);
 		assert.ok(act.writtenOffMaterials.length > 0);
 		assert.equal(act.status, "draft");
+	});
+
+	test("точные копейки при дробном quantity (0.5 / 1.5 / 2.5) и честная обработка нуля/NaN/негатива", () => {
+		const fallbackKop = toExactKopecks(125000);
+		assert.equal(resolveMatchedUnitCostKopecks({ id: "i0", name: "x", stockQuantity: 1, unitCostKopecks: 0 }, fallbackKop), 0);
+		assert.equal(resolveMatchedUnitCostKopecks({ id: "i0a", name: "x", stockQuantity: 1, unitCostKopecks: "145000" }, fallbackKop), 145000);
+		assert.equal(resolveMatchedUnitCostKopecks({ id: "i0d", name: "x", stockQuantity: 1, unitCostKopecks: "0" }, fallbackKop), 0);
+		assert.equal(resolveMatchedUnitCostKopecks({ id: "i0e", name: "x", stockQuantity: 1, unitCostKopecks: "12.5" }, fallbackKop), fallbackKop);
+		assert.equal(resolveMatchedUnitCostKopecks({ id: "i0f", name: "x", stockQuantity: 1, unitCostKopecks: 500n }, fallbackKop), 500);
+		assert.equal(resolveMatchedUnitCostKopecks({ id: "i0b", name: "x", stockQuantity: 1, unitCostRub: 0 }, fallbackKop), 0);
+		assert.equal(resolveMatchedUnitCostKopecks({ id: "i0c", name: "x", stockQuantity: 1, unitCostRub: "0" }, fallbackKop), 0);
+		assert.equal(resolveMatchedUnitCostKopecks({ id: "i1", name: "x", stockQuantity: 1, unitCostKopecks: 99999, unitCostRub: 5 }, fallbackKop), 99999);
+		assert.equal(resolveMatchedUnitCostKopecks({ id: "i2", name: "x", stockQuantity: 1, unitCostRub: "abc" }, fallbackKop), fallbackKop);
+		assert.equal(resolveMatchedUnitCostKopecks({ id: "i3", name: "x", stockQuantity: 1, unitCostRub: Number.NaN }, fallbackKop), fallbackKop);
+		assert.equal(resolveMatchedUnitCostKopecks({ id: "i4", name: "x", stockQuantity: 1, unitCostRub: -50 }, fallbackKop), fallbackKop);
+		assert.equal(resolveMatchedUnitCostKopecks({ id: "i5", name: "x", stockQuantity: 1, unitCostRub: "1234,50" }, fallbackKop), 123450);
+
+		const stage = {
+			id: "stage-frac",
+			stageNumber: 1,
+			stageKind: "stage_1_therapy" as const,
+			title: "Дробные количества",
+			subtitle: "Тест",
+			clinicalGoal: "Тест",
+			totalRub: 10000,
+			totalKopecks: toExactKopecks(1000000),
+			estimatedVisits: 1,
+			estimatedWeeks: 1,
+			status: "draft" as const,
+			items: [
+				{ id: "p-05", code804n: "A16.07.002.010", name: "Реставрация 0.5", priceRub: 2000, unitPriceRub: 2000, discountRub: 0, quantity: 0.5, stageKind: "stage_1_therapy" as const, isCompleted: false },
+				{ id: "p-15", code804n: "A16.07.002.010", name: "Реставрация 1.5", priceRub: 6000, unitPriceRub: 6000, discountRub: 0, quantity: 1.5, stageKind: "stage_1_therapy" as const, isCompleted: false },
+				{ id: "p-25", code804n: "A16.07.002.010", name: "Реставрация 2.5", priceRub: 2000, unitPriceRub: 2000, discountRub: 0, quantity: 2.5, stageKind: "stage_1_therapy" as const, isCompleted: false },
+			],
+		};
+
+		const inv: InventoryItemLookup[] = [
+			{ id: "inv-comp-zero", name: "Нанокомпозит светоотверждаемый", stockQuantity: 1, unitCostKopecks: 0 },
+		];
+		const summary = calculateStageMaterialRequirements(stage, inv);
+		const compRows = summary.items.filter((i) => i.materialName === "Нанокомпозит светоотверждаемый");
+		assert.deepEqual(compRows.map((r) => r.quantityRequired), [0.2, 0.6, 1]);
+		assert.equal(compRows[0]?.unitCostKopecks, 0);
+		assert.equal(compRows[0]?.totalCostKopecks, 0);
+		assert.equal(compRows[0]?.isDeficit, true);
+		assert.equal(compRows[0]?.deficitQuantity, 0.8);
+
+		const anesRows = summary.items.filter((i) => i.materialName.includes("Анестетик артикаиновый"));
+		assert.deepEqual(anesRows.map((r) => r.quantityRequired), [0.5, 1.5, 2.5]);
+		assert.deepEqual(anesRows.map((r) => r.totalCostKopecks), [9750, 29250, 48750]);
+
+		// 0.1 + 0.2 !== 0.30000000000000004 (проверка накопления дробного qty: 0.25 -> 0.1 г, 0.5 -> 0.2 г, сумма = 0.3 г)
+		const floatTrapStage = {
+			...stage,
+			items: [
+				{ id: "p-ft1", code804n: "A16.07.002.010", name: "Реставрация 0.25", priceRub: 1000, unitPriceRub: 1000, discountRub: 0, quantity: 0.25, stageKind: "stage_1_therapy" as const, isCompleted: false },
+				{ id: "p-ft2", code804n: "A16.07.002.010", name: "Реставрация 0.5", priceRub: 2000, unitPriceRub: 2000, discountRub: 0, quantity: 0.5, stageKind: "stage_1_therapy" as const, isCompleted: false },
+			],
+		};
+		const ftSummary = calculateStageMaterialRequirements(floatTrapStage, [
+			{ id: "inv-comp-03", name: "Нанокомпозит светоотверждаемый", stockQuantity: 0.3, unitCostKopecks: 10000 },
+		]);
+		const ftComp = ftSummary.items.filter((i) => i.materialName === "Нанокомпозит светоотверждаемый");
+		assert.deepEqual(ftComp.map((r) => r.quantityRequired), [0.1, 0.2]);
+		assert.deepEqual(ftComp.map((r) => r.totalCostKopecks), [1000, 2000]);
+		assert.equal(ftComp[0]?.isDeficit, false, "0.1 + 0.2 must equal 0.3 exactly so stock 0.3 is not a false deficit");
+		assert.equal(ftComp[1]?.isDeficit, false);
+
+		assert.equal(Number.isInteger(summary.totalMaterialsCostKopecks), true);
+		assert.equal(Number.isNaN(summary.totalMaterialsCostKopecks), false);
+		assert.equal(Number.isInteger(summary.grossMarginKopecks), true);
 	});
 });

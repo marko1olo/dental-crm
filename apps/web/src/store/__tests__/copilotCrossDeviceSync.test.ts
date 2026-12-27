@@ -13,7 +13,9 @@ import { describe, it } from "node:test";
 import { generateUuidV7, isUuidV7, type CopilotSyncEvent } from "@dental/shared";
 import { setRuntimeDemoMode } from "../../lib/demoMode";
 import {
+	clearInMemoryStorageCache,
 	DENTE_STAFF_TOKEN_KEY,
+	flushPendingStorageWrites,
 	resetInMemoryAuthTokens,
 	safeLocalStorageSetItem,
 } from "../../lib/safeLocalStorage";
@@ -27,6 +29,11 @@ import {
 	useCopilotStore,
 	capCopilotThreads,
 	pruneCopilotThreadMessagesByThreads,
+	reloadCopilotStateForActiveOrg,
+	resolveCopilotMemoryStorageKey,
+	resolveCopilotSettingsStorageKey,
+	resolveCopilotThreadMessagesStorageKey,
+	resolveCopilotThreadsStorageKey,
 	saveCopilotThreadMessagesCapped,
 	saveCopilotThreadsCapped,
 } from "../copilotStore";
@@ -311,11 +318,11 @@ describe("08S-SYNC Web Cross-Device Copilot Sync & Offline Outbox", () => {
 		try {
 			Reflect.set(globalThis, "localStorage", localStorageMock);
 			storageMap.set(
-				"dente_copilot_threads",
+				resolveCopilotThreadsStorageKey(),
 				JSON.stringify([{ id: staleSessionId, title: "Мёртвый диалог", updatedAt: "10:00", messageCount: 1 }]),
 			);
 			storageMap.set(
-				"dente_copilot_thread_messages",
+				resolveCopilotThreadMessagesStorageKey(),
 				JSON.stringify({ [staleSessionId]: [{ id: "m-1", role: "user", text: "Привет" }] }),
 			);
 			setRuntimeDemoMode(false);
@@ -342,9 +349,9 @@ describe("08S-SYNC Web Cross-Device Copilot Sync & Offline Outbox", () => {
 			assert.deepEqual(tombstoned, [staleSessionId]);
 
 			// Persisted threads and messages must have purged the dead 404 session immediately
-			const remainingThreads = JSON.parse(storageMap.get("dente_copilot_threads") ?? "[]") as Array<{ id: string }>;
-			assert.deepEqual(remainingThreads, [], "Dead 404 session must be purged from dente_copilot_threads");
-			const remainingMessages = JSON.parse(storageMap.get("dente_copilot_thread_messages") ?? "{}") as Record<string, unknown>;
+			const remainingThreads = JSON.parse(storageMap.get(resolveCopilotThreadsStorageKey()) ?? "[]") as Array<{ id: string }>;
+			assert.deepEqual(remainingThreads, [], "Dead 404 session must be purged from org-scoped dente_copilot_threads");
+			const remainingMessages = JSON.parse(storageMap.get(resolveCopilotThreadMessagesStorageKey()) ?? "{}") as Record<string, unknown>;
 			assert.equal(staleSessionId in remainingMessages, false, "Dead 404 session messages must be purged");
 
 			// Subsequent catchUpSession and setActiveSession must NOT re-fetch the dead 404 session
@@ -446,7 +453,7 @@ describe("08S-SYNC Web Cross-Device Copilot Sync & Offline Outbox", () => {
 			assert.equal(savedUnderQuota.some((t) => t.id === "pinned-1"), true, "Pinned thread must survive quota trimming");
 			assert.equal(savedUnderQuota.some((t) => t.id === activeOldId), true, "Active thread must survive quota trimming");
 			assert.ok(savedUnderQuota.length < 52, "Oldest unpinned threads must be trimmed under quota pressure");
-			const persisted = JSON.parse(storageMap.get("dente_copilot_threads") ?? "[]") as Array<{ id: string }>;
+			const persisted = JSON.parse(storageMap.get(resolveCopilotThreadsStorageKey()) ?? "[]") as Array<{ id: string }>;
 			assert.equal(persisted.some((t) => t.id === "pinned-1"), true);
 			assert.equal(persisted.length, savedUnderQuota.length);
 
@@ -521,6 +528,73 @@ describe("08S-SYNC Web Cross-Device Copilot Sync & Offline Outbox", () => {
 			const keptBlocked = saveCopilotThreadsCapped([t2, t1], { immediate: true, preserveThreadIds: ["t-2"] });
 			assert.equal(keptBlocked.length, 2, "Blocked storage (SecurityError) must not drop unpinned threads from RAM");
 		} finally {
+			Reflect.set(globalThis, "localStorage", originalLocalStorage);
+		}
+	});
+
+	it("7. Hot-swap org-a <-> org-b strictly isolates Copilot threads, messages, memory, and settings (152-FZ)", () => {
+		const originalLocalStorage = Reflect.get(globalThis, "localStorage");
+		const storageMap = new Map<string, string>();
+		const localStorageMock = {
+			get length() {
+				return storageMap.size;
+			},
+			key: (i: number) => Array.from(storageMap.keys())[i] ?? null,
+			getItem: (key: string) => storageMap.get(key) ?? null,
+			setItem: (key: string, value: string) => {
+				storageMap.set(key, String(value));
+			},
+			removeItem: (key: string) => {
+				storageMap.delete(key);
+			},
+		};
+		try {
+			Reflect.set(globalThis, "localStorage", localStorageMock);
+			clearInMemoryStorageCache();
+			setRuntimeDemoMode(false);
+
+			// Switch to org-a and persist threads/messages/memory/settings
+			safeLocalStorageSetItem("dente_organization_id", "org-a", true);
+			reloadCopilotStateForActiveOrg("org-a");
+			const threadA = useCopilotStore.getState().createThread("Пациент А", "КТ 16 Клиника А");
+			useCopilotStore.getState().saveThreadMessages(threadA, [
+				{ id: "ma-1", role: "user", text: "Диагноз клиники А" },
+			]);
+			useCopilotStore.getState().addMemoryFact("protocols", "Протокол клиники А");
+			useCopilotStore.getState().updateSettings({ customDoctorInstructions: "Инструкция клиники А" });
+			flushPendingStorageWrites();
+
+			assert.equal(storageMap.get("dente_copilot_threads"), undefined);
+			assert.equal(storageMap.get("dente_copilot_thread_messages"), undefined);
+			assert.equal(storageMap.get("dente_copilot_memory"), undefined);
+			assert.equal(storageMap.get("dente_copilot_settings"), undefined);
+			assert.ok(storageMap.get(resolveCopilotThreadsStorageKey("org-a"))?.includes("КТ 16 Клиника А"));
+			assert.ok(storageMap.get(resolveCopilotThreadMessagesStorageKey("org-a"))?.includes("Диагноз клиники А"));
+			assert.ok(storageMap.get(resolveCopilotMemoryStorageKey("org-a"))?.includes("Протокол клиники А"));
+			assert.ok(storageMap.get(resolveCopilotSettingsStorageKey("org-a"))?.includes("Инструкция клиники А"));
+
+			// Hot-swap to org-b WITHOUT logout: Clinic A state MUST NOT leak into Clinic B
+			safeLocalStorageSetItem("dente_organization_id", "org-b", true);
+			reloadCopilotStateForActiveOrg("org-b");
+			assert.equal(useCopilotStore.getState().threads.length, 0);
+			assert.deepEqual(useCopilotStore.getState().threadMessages, {});
+			assert.equal(useCopilotStore.getState().memoryFacts.length, 0);
+			assert.equal(useCopilotStore.getState().settings.customDoctorInstructions, "");
+
+			const threadB = useCopilotStore.getState().createThread("Пациент Б", "Смета Клиника Б");
+			useCopilotStore.getState().addMemoryFact("materials", "Материал клиники Б");
+			flushPendingStorageWrites();
+
+			// Switch back to org-a: Clinic A threads, messages, memory, and settings MUST restore cleanly
+			safeLocalStorageSetItem("dente_organization_id", "org-a", true);
+			reloadCopilotStateForActiveOrg("org-a");
+			assert.equal(useCopilotStore.getState().threads.some((t) => t.id === threadA), true);
+			assert.equal(useCopilotStore.getState().threads.some((t) => t.id === threadB), false);
+			assert.equal(useCopilotStore.getState().threadMessages[threadA]?.[0]?.text, "Диагноз клиники А");
+			assert.equal(useCopilotStore.getState().memoryFacts[0]?.fact, "Протокол клиники А");
+			assert.equal(useCopilotStore.getState().settings.customDoctorInstructions, "Инструкция клиники А");
+		} finally {
+			clearInMemoryStorageCache();
 			Reflect.set(globalThis, "localStorage", originalLocalStorage);
 		}
 	});

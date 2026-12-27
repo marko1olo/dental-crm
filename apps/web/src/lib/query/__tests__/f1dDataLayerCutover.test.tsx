@@ -17,6 +17,8 @@ import React from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { IcdDiagnosesWidget } from "../../../components/visit/IcdDiagnosesWidget.js";
 import { useWorkspaceProfileStore } from "../../../hooks/useWorkspaceProfile.js";
+import { useAppStore } from "../../../store/appStore.js";
+import { useClinicShellStore } from "../../../store/useClinicShellStore.js";
 import { useSettingsStore } from "../../../store/settingsStore.js";
 import {
 	DENTE_CLINIC_TOKEN_KEY,
@@ -25,6 +27,8 @@ import {
 	safeLocalStorageSetItem,
 } from "../../safeLocalStorage.js";
 import {
+	applyOrganizationSwitchBarrier,
+	attachOrganizationStorageListener,
 	Conflict409Error,
 	clearCatalogEtagCache,
 	clinicQueryKeys,
@@ -75,10 +79,10 @@ function setupBrowserStorageShim(): () => void {
 	const prevWindow = globalThis.window;
 	const prevLocalStorage = globalThis.localStorage;
 	const storage = createMemoryStorage();
-	const fakeWindow = {
+	const fakeWindow = Object.assign(new EventTarget(), {
 		localStorage: storage,
 		location: { origin: "http://127.0.0.1:5173", hash: "", search: "", pathname: "/" },
-	};
+	});
 	Object.defineProperty(globalThis, "localStorage", { value: storage, configurable: true, writable: true });
 	Object.defineProperty(globalThis, "window", { value: fakeWindow, configurable: true, writable: true });
 	return () => {
@@ -223,6 +227,53 @@ describe("F1-D Data Layer Cutover", () => {
 			() => fetchClinicBootstrap({ fetchFn: failingFetch }),
 			/Bootstrap failed \(500\)/,
 		);
+	});
+
+	it("2b. Switching organization in fetchClinicBootstrap resets stale dente_active_branch_id and legacy copilot draft while preserving org-scoped draft", async () => {
+		const orgA = "11111111-1111-4111-8111-111111111111";
+		const orgB = "22222222-2222-4222-8222-222222222222";
+		safeLocalStorageSetItem("dente_organization_id", orgA, true);
+		safeLocalStorageSetItem("dente_active_branch_id", "branch-from-org-a", true);
+		safeLocalStorageSetItem("dente_copilot_draft_text", "legacy-unscoped-draft", true);
+		safeLocalStorageSetItem(`dente_copilot_draft_text:${orgA}`, "org-a-draft", true);
+		useClinicShellStore.getState().setActiveBranchId("branch-from-org-a");
+		useAppStore.getState().setActiveClinicId("branch-from-org-a");
+
+		const mockFetchOrgB: typeof fetch = async () =>
+			new Response(JSON.stringify(makeBootstrapPayload(orgB)), {
+				status: 200,
+				headers: { "content-type": "application/json" },
+			});
+
+		await fetchClinicBootstrap({ fetchFn: mockFetchOrgB });
+		assert.equal(globalThis.localStorage.getItem("dente_organization_id"), orgB);
+		assert.equal(globalThis.localStorage.getItem("dente_active_branch_id"), null);
+		assert.equal(globalThis.localStorage.getItem("dente_copilot_draft_text"), null);
+		assert.equal(globalThis.localStorage.getItem(`dente_copilot_draft_text:${orgA}`), "org-a-draft");
+		assert.equal(useClinicShellStore.getState().activeBranchId, null);
+		assert.equal(useAppStore.getState().activeClinicId, null);
+
+		// Cross-tab storage event switching orgB -> orgA resets branchId again and detaches cleanly on cleanup
+		safeLocalStorageSetItem("dente_active_branch_id", "branch-from-org-b", true);
+		useClinicShellStore.getState().setActiveBranchId("branch-from-org-b");
+		const detach = attachOrganizationStorageListener();
+		try {
+			globalThis.window.dispatchEvent(
+				Object.assign(new Event("storage"), { key: "dente_organization_id", newValue: orgA }),
+			);
+			assert.equal(globalThis.localStorage.getItem("dente_organization_id"), orgA);
+			assert.equal(globalThis.localStorage.getItem("dente_active_branch_id"), null);
+			assert.equal(useClinicShellStore.getState().activeBranchId, null);
+		} finally {
+			detach();
+		}
+		// After detach, storage event MUST NOT mutate branchId
+		safeLocalStorageSetItem("dente_active_branch_id", "branch-keep-after-detach", true);
+		globalThis.window.dispatchEvent(
+			Object.assign(new Event("storage"), { key: "dente_organization_id", newValue: orgB }),
+		);
+		assert.equal(globalThis.localStorage.getItem("dente_active_branch_id"), "branch-keep-after-detach");
+		assert.equal(applyOrganizationSwitchBarrier(orgB, orgB), false);
 	});
 
 	it("3. fetchCatalogWithEtag caches ETag, sends If-None-Match, and serves cached payload on 304", async () => {

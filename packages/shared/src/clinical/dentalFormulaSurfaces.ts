@@ -511,8 +511,8 @@ export function mergeToothSurfaceStates(
 // ============================================================================
 
 export interface BlackRestorationServiceResolution {
-	readonly serviceCode: "A16.07.002.001" | "A16.07.002.002";
-	readonly code804n: "A16.07.002.001" | "A16.07.002.002";
+	readonly serviceCode: "A16.07.002.010" | "A16.07.002.011";
+	readonly code804n: "A16.07.002.010" | "A16.07.002.011";
 	readonly nameRu: string;
 	readonly priceKopecks: number; // 450 000 или 550 000 копеек
 	readonly blackClass: "I" | "II" | "III" | "IV" | "V" | "VI";
@@ -522,8 +522,8 @@ export interface BlackRestorationServiceResolution {
 
 /**
  * Канонический резолвер услуг по Блэку (Номенклатура Минздрава 804н).
- * - A16.07.002.001 (450 000 коп.) — Восстановление зуба пломбой I, V, VI класс по Блэку
- * - A16.07.002.002 (550 000 коп.) — Восстановление зуба пломбой с нарушением контактного пункта зуба (II, III, IV класс по Блэку при поражении M/D граней)
+ * - A16.07.002.010 (450 000 коп.) — Восстановление зуба пломбой I, V, VI класс по Блэку с использованием материалов из фотополимеров
+ * - A16.07.002.011 (550 000 коп.) — Восстановление зуба пломбой с нарушением контактного пункта II, III класс по Блэку с использованием материалов из фотополимеров
  */
 export function resolveBlackRestorationService(
 	surfaces: readonly (ToothSurfaceKey | string)[],
@@ -540,9 +540,9 @@ export function resolveBlackRestorationService(
 	if (hasMesial || hasDistal) {
 		const blackClass = hasOcclusal ? "II" : "III";
 		return {
-			serviceCode: "A16.07.002.002",
-			code804n: "A16.07.002.002",
-			nameRu: "Восстановление зуба пломбой с нарушением контактного пункта зуба (II, III, IV класс по Блэку)",
+			serviceCode: "A16.07.002.011",
+			code804n: "A16.07.002.011",
+			nameRu: "Восстановление зуба пломбой с нарушением контактного пункта II, III класс по Блэку с использованием материалов из фотополимеров",
 			priceKopecks: 550_000,
 			blackClass,
 			involvesContactSurfaces: true,
@@ -559,8 +559,8 @@ export function resolveBlackRestorationService(
 	}
 
 	return {
-		serviceCode: "A16.07.002.001",
-		code804n: "A16.07.002.001",
+		serviceCode: "A16.07.002.010",
+		code804n: "A16.07.002.010",
 		nameRu: "Восстановление зуба пломбой I, V, VI класс по Блэку с использованием материалов из фотополимеров",
 		priceKopecks: 450_000,
 		blackClass,

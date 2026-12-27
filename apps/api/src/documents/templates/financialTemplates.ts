@@ -91,7 +91,7 @@ export function treatmentCostEstimate(
 			.map(
 				(line, index) => `<tr>
           <td class="text-center tabular-nums">${index + 1}</td>
-          <td class="text-center tabular-nums">A16.07.001</td>
+          <td class="text-center tabular-nums">${escapeHtml(present("serviceCode" in line && typeof line.serviceCode === "string" ? line.serviceCode : null) ?? "—")}</td>
           <td>${escapeHtml(line.serviceName)}</td>
           <td class="text-center">${escapeHtml(present(line.toothOrArea) ?? "без отдельной области")}</td>
           <td class="text-center tabular-nums">${line.quantity}</td>

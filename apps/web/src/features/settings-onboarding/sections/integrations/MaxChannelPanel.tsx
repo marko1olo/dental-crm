@@ -6,6 +6,7 @@ import {
 	DenteBadge,
 	DenteButton,
 	DenteCard,
+	DenteCheckbox,
 	DenteInput,
 	DenteStatusBanner,
 	DenteSwitch,
@@ -111,10 +112,10 @@ export const MaxChannelPanel: React.FC<MaxChannelPanelProps> = ({
 	const loadingCopy = panelStateText(MAX_SETTINGS_PANEL_SUBJECT, { phase: "loading" });
 
 	return (
-		<div className="space-y-4" data-testid="max-channel-panel">
-			<DenteCard padding="md" className="space-y-4">
+		<div className="space-y-4 scroll-mt-28 md:scroll-mt-20" data-testid="max-channel-panel">
+			<DenteCard padding="md" className="flex flex-col gap-4">
 				<div className="flex flex-wrap items-center justify-between gap-2">
-					<div className="space-y-1">
+					<div className="flex flex-col gap-1">
 						<div className="flex flex-wrap items-center gap-2">
 							<MessageSquare className="w-4 h-4 text-[var(--primary)] shrink-0" aria-hidden="true" />
 							<h4 className="text-base font-semibold text-[var(--ink)] m-0">
@@ -135,7 +136,7 @@ export const MaxChannelPanel: React.FC<MaxChannelPanelProps> = ({
 						className="max-sm:min-h-[44px]"
 						leftIcon={<RefreshCw className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />}
 					>
-						<span>Проверить статус</span>
+						<span>Проверить статус канала</span>
 					</DenteButton>
 				</div>
 
@@ -150,9 +151,11 @@ export const MaxChannelPanel: React.FC<MaxChannelPanelProps> = ({
 						{loadingCopy.title} {loadingCopy.hint}
 					</p>
 				) : (
-					<div className="space-y-4">
+					<div className="flex flex-col gap-4">
 						{status?.detail ? (
-							<p className="text-xs text-[var(--ink-muted)] m-0">{status.detail}</p>
+							<p className="text-xs leading-relaxed text-[var(--ink-muted)] m-0 pb-1">
+								{status.detail}
+							</p>
 						) : null}
 
 						<DenteInput
@@ -168,7 +171,10 @@ export const MaxChannelPanel: React.FC<MaxChannelPanelProps> = ({
 							secretKey="integrations.max.bot_token"
 							providerGroup="messengers"
 							label="Ключ доступа MAX"
-							placeholder="Введите токен бизнес-бота MAX"
+							placeholder="Ключ бота MAX"
+							saveButtonLabel="Сохранить ключ"
+							updateButtonLabel="Обновить ключ"
+							embedded
 							onSaved={() => void reload()}
 						/>
 
@@ -179,37 +185,19 @@ export const MaxChannelPanel: React.FC<MaxChannelPanelProps> = ({
 							testId="max-channel-active-switch"
 						/>
 
-						<div className="flex flex-wrap gap-2">
-							<DenteButton
-								type="button"
-								variant="secondary"
-								size="sm"
-								aria-pressed={enabledChat}
-								onClick={() => toggleFeature("chat")}
-								className={
-									enabledChat
-										? "border-[var(--primary)] bg-[var(--teal-surface,var(--paper-soft))] max-sm:min-h-[44px]"
-										: "max-sm:min-h-[44px]"
-								}
-								leftIcon={enabledChat ? <Check className="w-3.5 h-3.5 shrink-0" aria-hidden="true" /> : undefined}
-							>
-								<span>Входящие обращения</span>
-							</DenteButton>
-							<DenteButton
-								type="button"
-								variant="secondary"
-								size="sm"
-								aria-pressed={enabledReminders}
-								onClick={() => toggleFeature("reminders")}
-								className={
-									enabledReminders
-										? "border-[var(--primary)] bg-[var(--teal-surface,var(--paper-soft))] max-sm:min-h-[44px]"
-										: "max-sm:min-h-[44px]"
-								}
-								leftIcon={enabledReminders ? <Check className="w-3.5 h-3.5 shrink-0" aria-hidden="true" /> : undefined}
-							>
-								<span>Напоминания о визитах</span>
-							</DenteButton>
+						<div className="flex flex-wrap gap-x-5 gap-y-2">
+							<DenteCheckbox
+								checked={enabledChat}
+								onCheckedChange={() => toggleFeature("chat")}
+								label="Входящие обращения"
+								data-testid="max-feature-chat-checkbox"
+							/>
+							<DenteCheckbox
+								checked={enabledReminders}
+								onCheckedChange={() => toggleFeature("reminders")}
+								label="Напоминания о визитах"
+								data-testid="max-feature-reminders-checkbox"
+							/>
 						</div>
 
 						<div className="p-3 rounded-xl border border-[var(--line)] bg-[var(--paper-soft)] flex flex-col sm:flex-row sm:items-center justify-between gap-2">
@@ -223,7 +211,7 @@ export const MaxChannelPanel: React.FC<MaxChannelPanelProps> = ({
 									</div>
 								) : (
 									<div className="text-xs text-[var(--warn-fg)] mt-0.5" data-testid="max-webhook-missing">
-										Укажите внешний HTTPS-адрес сервера клиники во вкладке Telegram или параметрах интеграций. Локальный адрес не подходит.
+										Укажите внешний защищённый адрес клиники в разделе настроек связи — локальный адрес с этого компьютера не подойдёт.
 									</div>
 								)}
 							</div>
@@ -264,13 +252,13 @@ export const MaxChannelPanel: React.FC<MaxChannelPanelProps> = ({
 							) : null}
 							<DenteButton
 								type="button"
-								variant="secondary"
+								variant="primary"
 								size="sm"
 								onClick={handleSave}
 								loading={saveState === "saving"}
 								disabled={!canSave || saveState === "saving"}
 								data-testid="max-channel-save-btn"
-								className="max-sm:min-h-[44px] border-[var(--primary)]"
+								className="max-sm:min-h-[44px]"
 								leftIcon={
 									saveState === "saved" ? (
 										<Check className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
@@ -297,7 +285,8 @@ export const MaxChannelPanel: React.FC<MaxChannelPanelProps> = ({
 			<ConnectionTesterCard
 				target="messengers"
 				requestTargetOverride="messenger_max"
-				title="Проверка подключения MAX"
+				title="Проверить связь с сервером MAX"
+				description="Сквозная проверка ответа сервера MAX с текущими сохранёнными параметрами."
 				buildRequestBody={() => ({ channel: "max" })}
 				compact
 			/>

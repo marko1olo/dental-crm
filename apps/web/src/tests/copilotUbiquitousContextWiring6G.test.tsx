@@ -5,7 +5,14 @@ import { renderToStaticMarkup } from "react-dom/server";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { formatInClinicTz } from "@dental/shared/time/clinicTime";
 import { onClinicEvent } from "../lib/clinicEventBus";
-import { safeLocalStorageGetItem, safeLocalStorageSetItem } from "../lib/safeLocalStorage";
+import {
+	clearClinicScopedLocalStorage,
+	clearInMemoryStorageCache,
+	flushPendingStorageWrites,
+	safeLocalStorageGetItem,
+	safeLocalStorageSetItem,
+} from "../lib/safeLocalStorage";
+import { buildOrgScopedStorageKey } from "../lib/orgScope";
 import { setRuntimeDemoMode } from "../lib/demoMode";
 import { useAppSessionBridgeStore } from "../store/appSessionBridgeStore";
 import { useAppStore } from "../store/appStore";
@@ -73,7 +80,7 @@ describe("Copilot Ubiquitous Context Wiring (6G): Atomic Bridge, Core Bug Fixes 
 			focusedEntity: null,
 			pendingLaunchPrompt: null,
 		});
-		safeLocalStorageSetItem("dente_copilot_draft_text", "");
+		safeLocalStorageSetItem(buildOrgScopedStorageKey("dente_copilot_draft_text"), "");
 	});
 
 	afterEach(() => {
@@ -116,7 +123,7 @@ describe("Copilot Ubiquitous Context Wiring (6G): Atomic Bridge, Core Bug Fixes 
 				"Проверь активные наряды лаборатории и выдели риски просрочки.",
 			);
 			assert.equal(
-				safeLocalStorageGetItem("dente_copilot_draft_text"),
+				safeLocalStorageGetItem(buildOrgScopedStorageKey("dente_copilot_draft_text")),
 				"Проверь активные наряды лаборатории и выдели риски просрочки.",
 			);
 
@@ -336,7 +343,7 @@ describe("Copilot Ubiquitous Context Wiring (6G): Atomic Bridge, Core Bug Fixes 
 			isCopilotContextButton = true,
 		) => {
 			useCopilotStore.setState({ focusedEntity: null, pendingLaunchPrompt: null });
-			safeLocalStorageSetItem("dente_copilot_draft_text", "");
+			safeLocalStorageSetItem(buildOrgScopedStorageKey("dente_copilot_draft_text"), "");
 
 			// 1) Real SSR render proves the component renders cleanly without hooks crash and uses non-primary styling
 			const qc = new QueryClient({ defaultOptions: { queries: { retry: false } } });
@@ -651,7 +658,6 @@ describe("Copilot Ubiquitous Context Wiring (6G): Atomic Bridge, Core Bug Fixes 
 					onRefreshSummary: noop,
 					onAutofillShift: noop,
 					onOpenRetroactiveBatchModal: noop,
-					onOpenKraftModal: noop,
 				}),
 				"btn-sanpin-ask-copilot",
 				"sanpin",
@@ -712,6 +718,118 @@ describe("Copilot Ubiquitous Context Wiring (6G): Atomic Bridge, Core Bug Fixes 
 			assert.ok(openedPrompts.length >= 4);
 		} finally {
 			unsub();
+		}
+	});
+
+	it("6. Scopes dente_copilot_draft_text per organizationId to prevent cross-tenant draft leakage", () => {
+		const origLocalStorage = (globalThis as { localStorage?: unknown }).localStorage;
+		const origWindow = (globalThis as { window?: unknown }).window;
+		const store = new Map<string, string>();
+		const mockStorage: Storage = {
+			get length() {
+				return store.size;
+			},
+			clear() {
+				store.clear();
+			},
+			getItem(key) {
+				return store.has(key) ? (store.get(key) ?? null) : null;
+			},
+			key(idx) {
+				return Array.from(store.keys())[idx] ?? null;
+			},
+			removeItem(key) {
+				store.delete(key);
+			},
+			setItem(key, value) {
+				store.set(key, String(value));
+			},
+		};
+		Object.defineProperty(globalThis, "localStorage", {
+			configurable: true,
+			writable: true,
+			value: mockStorage,
+		});
+		Object.defineProperty(globalThis, "window", {
+			configurable: true,
+			writable: true,
+			value: Object.assign(new EventTarget(), { localStorage: mockStorage }),
+		});
+		clearInMemoryStorageCache();
+
+		try {
+			// Legacy unscoped draft key must be ignored on read and wiped on logout
+			mockStorage.setItem("dente_copilot_draft_text", "Устаревший общий черновик");
+			safeLocalStorageSetItem("dente_organization_id", "org-a", true);
+			launchCopilotWithContext({ prompt: "Черновик клиники А по пациенту" });
+			flushPendingStorageWrites();
+			assert.equal(
+				mockStorage.getItem("dente_copilot_draft_text"),
+				"Устаревший общий черновик",
+				"Unscoped legacy dente_copilot_draft_text must never be overwritten with clinic A prompt",
+			);
+			assert.equal(
+				safeLocalStorageGetItem(buildOrgScopedStorageKey("dente_copilot_draft_text")),
+				"Черновик клиники А по пациенту",
+			);
+			assert.equal(
+				buildOrgScopedStorageKey("dente_copilot_draft_text"),
+				"dente_copilot_draft_text:org-a",
+			);
+
+			safeLocalStorageSetItem("dente_organization_id", "org-b", true);
+			assert.equal(
+				buildOrgScopedStorageKey("dente_copilot_draft_text"),
+				"dente_copilot_draft_text:org-b",
+			);
+			assert.equal(
+				safeLocalStorageGetItem(buildOrgScopedStorageKey("dente_copilot_draft_text")),
+				null,
+				"org-b must not read org-a or legacy unscoped copilot draft",
+			);
+			assert.equal(
+				mockStorage.getItem("dente_copilot_draft_text:org-b"),
+				null,
+			);
+			assert.equal(
+				mockStorage.getItem("dente_copilot_draft_text:org-a"),
+				"Черновик клиники А по пациенту",
+			);
+
+			// Pending launch queued for org-a MUST NOT leak into org-b on open
+			const filledInOrgB: string[] = [];
+			const consumedInOrgB = consumePendingLaunchOnOpen({
+				isOpen: true,
+				onPromptFill: (p) => filledInOrgB.push(p),
+			});
+			assert.equal(consumedInOrgB, false, "org-a pendingLaunchPrompt must not be applied in org-b");
+			assert.deepEqual(filledInOrgB, []);
+			assert.equal(safeLocalStorageGetItem("dente_copilot_draft_text:org-b"), null);
+
+			// Switching back to org-a restores org-a draft
+			safeLocalStorageSetItem("dente_organization_id", "org-a", true);
+			assert.equal(
+				safeLocalStorageGetItem(buildOrgScopedStorageKey("dente_copilot_draft_text")),
+				"Черновик клиники А по пациенту",
+			);
+
+			// Full logout clears org-scoped draft AND legacy unscoped draft
+			clearClinicScopedLocalStorage();
+			flushPendingStorageWrites();
+			assert.equal(mockStorage.getItem("dente_copilot_draft_text:org-a"), null);
+			assert.equal(mockStorage.getItem("dente_copilot_draft_text"), null);
+		} finally {
+			clearInMemoryStorageCache();
+			Object.defineProperty(globalThis, "window", {
+				configurable: true,
+				writable: true,
+				value: origWindow,
+			});
+			Object.defineProperty(globalThis, "localStorage", {
+				configurable: true,
+				writable: true,
+				value: origLocalStorage,
+			});
 		}
 	});
 });

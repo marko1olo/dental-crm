@@ -21,12 +21,173 @@ import type { PatientGeneralInfo } from "../tabs/PatientGeneralInfoTab";
 import type { PatientModalMode } from "./patientCardModalTypes";
 import { emitClinicEvent } from "../../../lib/clinicEventBus";
 
+export interface PatientCardMoreMenuItemsProps {
+	readonly patientData: PatientGeneralInfo;
+	readonly isChildPatient: boolean;
+	readonly showMobileEmrItem?: boolean | undefined;
+	readonly onCloseMenu: () => void;
+	readonly onOpenMedicalRecordStudio: () => void;
+	readonly onPrintPatientCard: () => void;
+	readonly onOpenPhotoModal: () => void;
+	readonly onOpenTaxDeductionModal: () => void;
+	readonly onOpenDiplomaModal: () => void;
+	readonly onClose: () => void;
+}
+
+export const PatientCardMoreMenuItems: React.FC<PatientCardMoreMenuItemsProps> = ({
+	patientData,
+	isChildPatient,
+	showMobileEmrItem = false,
+	onCloseMenu,
+	onOpenMedicalRecordStudio,
+	onPrintPatientCard,
+	onOpenPhotoModal,
+	onOpenTaxDeductionModal,
+	onOpenDiplomaModal,
+	onClose,
+}) => {
+	const handleOpenTax = () => {
+		if (
+			patientData.fullName?.startsWith("UUID_ANON") ||
+			patientData.fullName?.toLowerCase().includes("аноним")
+		) {
+			showToast(
+				"Формирование справки для налогового вычета на анонимных пациентов запрещено: укажите паспортные данные пациента.",
+				"error",
+				5000,
+			);
+			return;
+		}
+		onOpenTaxDeductionModal();
+	};
+
+	return (
+		<div
+			role="menu"
+			className="absolute right-0 top-full mt-1.5 w-60 rounded-xl border border-[var(--line)] bg-[var(--paper)] shadow-xl z-50 py-1.5 text-sm text-[var(--ink)]"
+		>
+			{showMobileEmrItem && (
+				<DenteButton
+					type="button"
+					variant="ghost"
+					role="menuitem"
+					onClick={() => {
+						onCloseMenu();
+						onOpenMedicalRecordStudio();
+					}}
+					className="sm:hidden w-full min-h-[44px] px-3.5 justify-start text-left gap-2.5 rounded-none"
+					leftIcon={<ClipboardList className="w-4 h-4 shrink-0" />}
+				>
+					<span>Медкарта приёма</span>
+				</DenteButton>
+			)}
+
+			<DenteButton
+				type="button"
+				variant="ghost"
+				role="menuitem"
+				data-testid="btn-print-patient-card"
+				onClick={() => {
+					onCloseMenu();
+					onPrintPatientCard();
+				}}
+				className="w-full min-h-[44px] sm:min-h-[36px] px-3.5 justify-start text-left gap-2.5 rounded-none"
+				leftIcon={<Printer className="w-4 h-4 shrink-0" />}
+			>
+				<span>Печать карты</span>
+			</DenteButton>
+
+			<DenteButton
+				type="button"
+				variant="ghost"
+				role="menuitem"
+				data-testid="btn-patient-recalls-hub"
+				onClick={() => {
+					onCloseMenu();
+					emitClinicEvent("patient:open-recalls-hub", { patientId: patientData.id });
+				}}
+				className="w-full min-h-[44px] sm:min-h-[36px] px-3.5 justify-start text-left gap-2.5 rounded-none"
+				leftIcon={<CalendarCheck className="w-4 h-4 shrink-0" />}
+			>
+				<span>Профосмотры</span>
+			</DenteButton>
+
+			<DenteButton
+				type="button"
+				variant="ghost"
+				role="menuitem"
+				data-testid="btn-patient-photo-protocol"
+				onClick={() => {
+					onCloseMenu();
+					onOpenPhotoModal();
+				}}
+				className="w-full min-h-[44px] sm:min-h-[36px] px-3.5 justify-start text-left gap-2.5 rounded-none"
+				leftIcon={<Camera className="w-4 h-4 shrink-0" />}
+			>
+				<span>Фотопротокол</span>
+			</DenteButton>
+
+			<DenteButton
+				type="button"
+				variant="ghost"
+				role="menuitem"
+				data-testid="btn-patient-tax-deduction"
+				onClick={() => {
+					onCloseMenu();
+					handleOpenTax();
+				}}
+				className="w-full min-h-[44px] sm:min-h-[36px] px-3.5 justify-start text-left gap-2.5 rounded-none"
+				leftIcon={<FileCheck className="w-4 h-4 shrink-0" />}
+			>
+				<span>Справка для вычета (13%)</span>
+			</DenteButton>
+
+			{isChildPatient && (
+				<DenteButton
+					type="button"
+					variant="ghost"
+					role="menuitem"
+					data-testid="btn-patient-card-diploma"
+					onClick={() => {
+						onCloseMenu();
+						onOpenDiplomaModal();
+					}}
+					className="w-full min-h-[44px] sm:min-h-[36px] px-3.5 justify-start text-left gap-2.5 rounded-none"
+					leftIcon={<Award className="w-4 h-4 shrink-0" />}
+				>
+					<span>Диплом за храбрость</span>
+				</DenteButton>
+			)}
+
+			{patientData.id && (
+				<DenteButton
+					type="button"
+					variant="ghost"
+					role="menuitem"
+					data-testid="btn-open-patient-workspace"
+					onClick={() => {
+						onCloseMenu();
+						usePatientStore.getState().setSelectedPatientId(patientData.id ?? null);
+						useAppStore.getState().setCurrentView("patients");
+						onClose();
+					}}
+					className="w-full min-h-[44px] sm:min-h-[36px] px-3.5 justify-start text-left gap-2.5 rounded-none border-t border-[var(--line-subtle)] mt-1 pt-1"
+					leftIcon={<ExternalLink className="w-4 h-4 shrink-0" />}
+				>
+					<span>Открыть в «Пациентах»</span>
+				</DenteButton>
+			)}
+		</div>
+	);
+};
+
 export interface PatientCardModalHeaderActionsProps {
 	readonly isCreateMode: boolean;
 	readonly mode?: PatientModalMode | undefined;
 	readonly patientData: PatientGeneralInfo;
 	readonly isChildPatient: boolean;
 	readonly hideCloseButton?: boolean | undefined;
+	readonly defaultMoreOpen?: boolean | undefined;
 	readonly onSetActiveMode: (mode: PatientModalMode) => void;
 	readonly onOpenDiplomaModal: () => void;
 	readonly onOpenPhotoModal: () => void;
@@ -44,6 +205,7 @@ export const PatientCardModalHeaderActions: React.FC<PatientCardModalHeaderActio
 		patientData,
 		isChildPatient,
 		hideCloseButton = false,
+		defaultMoreOpen = false,
 		onSetActiveMode,
 		onOpenDiplomaModal,
 		onOpenPhotoModal,
@@ -53,7 +215,7 @@ export const PatientCardModalHeaderActions: React.FC<PatientCardModalHeaderActio
 		onPrintPatientCard,
 		onClose,
 	}) {
-		const [isMoreOpen, setIsMoreOpen] = useState(false);
+		const [isMoreOpen, setIsMoreOpen] = useState(Boolean(defaultMoreOpen));
 		const moreRef = useRef<HTMLDivElement | null>(null);
 
 		useEffect(() => {
@@ -78,21 +240,6 @@ export const PatientCardModalHeaderActions: React.FC<PatientCardModalHeaderActio
 			typeof patientData.balanceKopecks === "number" && Number.isFinite(patientData.balanceKopecks)
 				? Math.trunc(patientData.balanceKopecks)
 				: rublesToKopecks(Number(patientData.patientBalanceRub ?? 0));
-
-		const handleOpenTax = () => {
-			if (
-				patientData.fullName?.startsWith("UUID_ANON") ||
-				patientData.fullName?.toLowerCase().includes("аноним")
-			) {
-				showToast(
-					"Формирование справки для налогового вычета на анонимных пациентов запрещено: укажите паспортные данные пациента.",
-					"error",
-					5000,
-				);
-				return;
-			}
-			onOpenTaxDeductionModal();
-		};
 
 		return (
 			<div className="flex items-center gap-2 shrink-0">
@@ -164,120 +311,18 @@ export const PatientCardModalHeaderActions: React.FC<PatientCardModalHeaderActio
 							</DenteButton>
 
 							{isMoreOpen && (
-								<div
-									role="menu"
-									className="absolute right-0 top-full mt-1.5 w-60 rounded-xl border border-[var(--line)] bg-[var(--paper)] shadow-xl z-50 py-1.5 text-sm text-[var(--ink)]"
-								>
-									<DenteButton
-										type="button"
-										variant="ghost"
-										role="menuitem"
-										onClick={() => {
-											setIsMoreOpen(false);
-											onOpenMedicalRecordStudio();
-										}}
-										className="sm:hidden w-full min-h-[44px] px-3.5 justify-start text-left gap-2.5 rounded-none"
-										leftIcon={<ClipboardList className="w-4 h-4 shrink-0" />}
-									>
-										<span>Медкарта приёма</span>
-									</DenteButton>
-
-									<DenteButton
-										type="button"
-										variant="ghost"
-										role="menuitem"
-										data-testid="btn-print-patient-card"
-										onClick={() => {
-											setIsMoreOpen(false);
-											onPrintPatientCard();
-										}}
-										className="w-full min-h-[44px] sm:min-h-[36px] px-3.5 justify-start text-left gap-2.5 rounded-none"
-										leftIcon={<Printer className="w-4 h-4 shrink-0" />}
-									>
-										<span>Печать карты</span>
-									</DenteButton>
-
-									<DenteButton
-										type="button"
-										variant="ghost"
-										role="menuitem"
-										data-testid="btn-patient-recalls-hub"
-										onClick={() => {
-											setIsMoreOpen(false);
-											emitClinicEvent("patient:open-recalls-hub", { patientId: patientData.id });
-										}}
-										className="w-full min-h-[44px] sm:min-h-[36px] px-3.5 justify-start text-left gap-2.5 rounded-none"
-										leftIcon={<CalendarCheck className="w-4 h-4 shrink-0" />}
-									>
-										<span>Профосмотры</span>
-									</DenteButton>
-
-									<DenteButton
-										type="button"
-										variant="ghost"
-										role="menuitem"
-										data-testid="btn-patient-photo-protocol"
-										onClick={() => {
-											setIsMoreOpen(false);
-											onOpenPhotoModal();
-										}}
-										className="w-full min-h-[44px] sm:min-h-[36px] px-3.5 justify-start text-left gap-2.5 rounded-none"
-										leftIcon={<Camera className="w-4 h-4 shrink-0" />}
-									>
-										<span>Фотопротокол</span>
-									</DenteButton>
-
-									<DenteButton
-										type="button"
-										variant="ghost"
-										role="menuitem"
-										data-testid="btn-patient-tax-deduction"
-										onClick={() => {
-											setIsMoreOpen(false);
-											handleOpenTax();
-										}}
-										className="w-full min-h-[44px] sm:min-h-[36px] px-3.5 justify-start text-left gap-2.5 rounded-none"
-										leftIcon={<FileCheck className="w-4 h-4 shrink-0" />}
-									>
-										<span>Справка для вычета (13%)</span>
-									</DenteButton>
-
-									{isChildPatient && (
-										<DenteButton
-											type="button"
-											variant="ghost"
-											role="menuitem"
-											data-testid="btn-patient-card-diploma"
-											onClick={() => {
-												setIsMoreOpen(false);
-												onOpenDiplomaModal();
-											}}
-											className="w-full min-h-[44px] sm:min-h-[36px] px-3.5 justify-start text-left gap-2.5 rounded-none"
-											leftIcon={<Award className="w-4 h-4 shrink-0" />}
-										>
-											<span>Диплом за храбрость</span>
-										</DenteButton>
-									)}
-
-									{patientData.id && (
-										<DenteButton
-											type="button"
-											variant="ghost"
-											role="menuitem"
-											data-testid="btn-open-patient-workspace"
-											onClick={() => {
-												setIsMoreOpen(false);
-												usePatientStore.getState().setSelectedPatientId(patientData.id ?? null);
-												useAppStore.getState().setCurrentView("patients");
-												onClose();
-											}}
-											className="w-full min-h-[44px] sm:min-h-[36px] px-3.5 justify-start text-left gap-2.5 rounded-none border-t border-[var(--line-subtle)] mt-1 pt-1"
-											leftIcon={<ExternalLink className="w-4 h-4 shrink-0" />}
-										>
-											<span>Открыть в «Пациентах»</span>
-										</DenteButton>
-									)}
-								</div>
+								<PatientCardMoreMenuItems
+									patientData={patientData}
+									isChildPatient={isChildPatient}
+									showMobileEmrItem
+									onCloseMenu={() => setIsMoreOpen(false)}
+									onOpenMedicalRecordStudio={onOpenMedicalRecordStudio}
+									onPrintPatientCard={onPrintPatientCard}
+									onOpenPhotoModal={onOpenPhotoModal}
+									onOpenTaxDeductionModal={onOpenTaxDeductionModal}
+									onOpenDiplomaModal={onOpenDiplomaModal}
+									onClose={onClose}
+								/>
 							)}
 						</div>
 					</>
@@ -332,6 +377,7 @@ export interface PatientCardModalHeaderProps {
 	readonly patientData: PatientGeneralInfo;
 	readonly isChildPatient: boolean;
 	readonly isAnySubModalOpen: boolean;
+	readonly defaultMoreOpen?: boolean | undefined;
 	readonly onSetActiveMode: (mode: PatientModalMode) => void;
 	readonly onOpenDiplomaModal: () => void;
 	readonly onOpenPhotoModal: () => void;
@@ -349,6 +395,7 @@ export const PatientCardModalHeader: React.FC<PatientCardModalHeaderProps> = Rea
 		patientData,
 		isChildPatient,
 		isAnySubModalOpen,
+		defaultMoreOpen = false,
 		onSetActiveMode,
 		onOpenDiplomaModal,
 		onOpenPhotoModal,
@@ -358,7 +405,7 @@ export const PatientCardModalHeader: React.FC<PatientCardModalHeaderProps> = Rea
 		onPrintPatientCard,
 		onClose,
 	}) {
-		const [isMoreOpen, setIsMoreOpen] = useState(false);
+		const [isMoreOpen, setIsMoreOpen] = useState(Boolean(defaultMoreOpen));
 		const moreRef = useRef<HTMLDivElement | null>(null);
 
 		useEffect(() => {
@@ -383,21 +430,6 @@ export const PatientCardModalHeader: React.FC<PatientCardModalHeaderProps> = Rea
 			typeof patientData.balanceKopecks === "number" && Number.isFinite(patientData.balanceKopecks)
 				? Math.trunc(patientData.balanceKopecks)
 				: rublesToKopecks(Number(patientData.patientBalanceRub ?? 0));
-
-		const handleOpenTax = () => {
-			if (
-				patientData.fullName?.startsWith("UUID_ANON") ||
-				patientData.fullName?.toLowerCase().includes("аноним")
-			) {
-				showToast(
-					"Формирование справки для налогового вычета на анонимных пациентов запрещено: укажите паспортные данные пациента.",
-					"error",
-					5000,
-				);
-				return;
-			}
-			onOpenTaxDeductionModal();
-		};
 
 		return (
 			<div
@@ -548,106 +580,17 @@ export const PatientCardModalHeader: React.FC<PatientCardModalHeaderProps> = Rea
 								</DenteButton>
 
 								{isMoreOpen && (
-									<div
-										role="menu"
-										className="absolute right-0 top-full mt-1.5 w-60 rounded-xl border border-[var(--line)] bg-[var(--paper)] shadow-xl z-50 py-1.5 text-sm text-[var(--ink)]"
-									>
-										<DenteButton
-											type="button"
-											variant="ghost"
-											role="menuitem"
-											data-testid="btn-print-patient-card"
-											onClick={() => {
-												setIsMoreOpen(false);
-												onPrintPatientCard();
-											}}
-											className="w-full min-h-[44px] sm:min-h-[36px] px-3.5 justify-start text-left gap-2.5 rounded-none"
-											leftIcon={<Printer className="w-4 h-4 shrink-0" />}
-										>
-											<span>Печать карты</span>
-										</DenteButton>
-
-										<DenteButton
-											type="button"
-											variant="ghost"
-											role="menuitem"
-											data-testid="btn-patient-recalls-hub"
-											onClick={() => {
-												setIsMoreOpen(false);
-												emitClinicEvent("patient:open-recalls-hub", { patientId: patientData.id });
-											}}
-											className="w-full min-h-[44px] sm:min-h-[36px] px-3.5 justify-start text-left gap-2.5 rounded-none"
-											leftIcon={<CalendarCheck className="w-4 h-4 shrink-0" />}
-										>
-											<span>Профосмотры</span>
-										</DenteButton>
-
-										<DenteButton
-											type="button"
-											variant="ghost"
-											role="menuitem"
-											data-testid="btn-patient-photo-protocol"
-											onClick={() => {
-												setIsMoreOpen(false);
-												onOpenPhotoModal();
-											}}
-											className="w-full min-h-[44px] sm:min-h-[36px] px-3.5 justify-start text-left gap-2.5 rounded-none"
-											leftIcon={<Camera className="w-4 h-4 shrink-0" />}
-										>
-											<span>Фотопротокол</span>
-										</DenteButton>
-
-										<DenteButton
-											type="button"
-											variant="ghost"
-											role="menuitem"
-											data-testid="btn-patient-tax-deduction"
-											onClick={() => {
-												setIsMoreOpen(false);
-												handleOpenTax();
-											}}
-											className="w-full min-h-[44px] sm:min-h-[36px] px-3.5 justify-start text-left gap-2.5 rounded-none"
-											leftIcon={<FileCheck className="w-4 h-4 shrink-0" />}
-										>
-											<span>Справка для вычета (13%)</span>
-										</DenteButton>
-
-										{isChildPatient && (
-											<DenteButton
-												type="button"
-												variant="ghost"
-												role="menuitem"
-												data-testid="btn-patient-card-diploma"
-												onClick={() => {
-													setIsMoreOpen(false);
-													onOpenDiplomaModal();
-												}}
-												className="w-full min-h-[44px] sm:min-h-[36px] px-3.5 justify-start text-left gap-2.5 rounded-none"
-												leftIcon={<Award className="w-4 h-4 shrink-0" />}
-											>
-												<span>Диплом за храбрость</span>
-											</DenteButton>
-										)}
-
-										{patientData.id && (
-											<DenteButton
-												type="button"
-												variant="ghost"
-												role="menuitem"
-												data-testid="btn-open-patient-workspace"
-												onClick={() => {
-													setIsMoreOpen(false);
-													usePatientStore.getState().setSelectedPatientId(patientData.id ?? null);
-													useAppStore.getState().setCurrentView("patients");
-													onClose();
-												}}
-												className="w-full min-h-[44px] sm:min-h-[36px] px-3.5 justify-start text-left gap-2.5 rounded-none border-t border-[var(--line-subtle)] mt-1 pt-1"
-												leftIcon={<ExternalLink className="w-4 h-4 shrink-0" />}
-											>
-												<span>Открыть в «Пациентах»</span>
-											</DenteButton>
-										)}
-									</div>
+									<PatientCardMoreMenuItems
+										patientData={patientData}
+										isChildPatient={isChildPatient}
+										onCloseMenu={() => setIsMoreOpen(false)}
+										onOpenMedicalRecordStudio={onOpenMedicalRecordStudio}
+										onPrintPatientCard={onPrintPatientCard}
+										onOpenPhotoModal={onOpenPhotoModal}
+										onOpenTaxDeductionModal={onOpenTaxDeductionModal}
+										onOpenDiplomaModal={onOpenDiplomaModal}
+										onClose={onClose}
+									/>
 								)}
 							</div>
 						</>

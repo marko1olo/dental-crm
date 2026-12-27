@@ -6,6 +6,7 @@ import { DenteBadge, DenteButton } from "../../../components/ui/index.js";
 import { useIsMobile } from "../../../hooks/useIsMobile";
 import { emitClinicEvent } from "../../../lib/clinicEventBus";
 import { safeLocalStorageSetItem } from "../../../lib/safeLocalStorage";
+import { buildOrgScopedStorageKey } from "../../../lib/orgScope";
 import { scrollIntoLocalOrWindow } from "../../../utils/scrollIntoLocalOrWindow";
 import { useCopilotStore } from "../../../store/copilotStore";
 import { useSettingsStore } from "../../../store/settingsStore";
@@ -379,7 +380,7 @@ export const SettingsWorkspaceShell: React.FC<SettingsWorkspaceShellProps> = ({
 	const handleOpenAiConfigurator = useCallback(() => {
 		const sectionLabel = activeMeta?.titleRu ?? "текущего раздела клиники";
 		const prompt = `Помоги настроить раздел «${sectionLabel}» для клиники и покажи предпросмотр изменений перед сохранением`;
-		safeLocalStorageSetItem("dente_copilot_draft_text", prompt);
+		safeLocalStorageSetItem(buildOrgScopedStorageKey("dente_copilot_draft_text"), prompt);
 		useCopilotStore.getState().expandToStudio();
 		emitClinicEvent("copilot:open", { tab: "dialog" });
 		emitClinicEvent("copilot:fill-input", { prompt });
@@ -458,8 +459,11 @@ export const SettingsWorkspaceShell: React.FC<SettingsWorkspaceShellProps> = ({
 				className={`dente-settings-shell border-0 w-full min-w-0 max-w-[100vw] overflow-x-clip bg-[var(--paper)] text-[var(--ink)] ${mobileShowDetail ? "pb-8" : "pb-24"}`}
 			>
 				{mobileShowDetail && activeMeta ? (
-					<div className="flex flex-col w-full min-w-0 pt-0 scroll-mt-16" data-settings-mobile-detail="true">
-						<div className="bg-[var(--paper)] border-b border-[var(--line)] px-1.5 py-1.5 min-h-[44px] flex items-center justify-between gap-1">
+					<div className="flex flex-col w-full min-w-0 pt-0 scroll-mt-28" data-settings-mobile-detail="true">
+						<div
+							data-testid="mobile-settings-detail-subheader"
+							className="sticky top-[52px] z-20 bg-[var(--paper)] border-b border-[var(--line)] px-1.5 py-1 min-h-[44px] flex items-center justify-between gap-1"
+						>
 							<DenteButton
 								type="button"
 								variant="ghost"

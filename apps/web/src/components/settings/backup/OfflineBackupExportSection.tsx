@@ -39,6 +39,8 @@ export const OfflineBackupExportSection: React.FC<
 }) => {
 	return (
 		<div
+			className="scroll-mt-28 md:scroll-mt-20"
+			data-testid="offline-backup-export-section"
 			style={{
 				background: "transparent",
 				border: "none",
@@ -92,47 +94,60 @@ export const OfflineBackupExportSection: React.FC<
 				</div>
 			</div>
 
-			<div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-[minmax(0,1fr)_minmax(0,1fr)_auto] gap-3 items-end">
-				<div className="min-w-0">
-					<label className="block text-xs font-semibold mb-1 text-[var(--ink)]">
-						Пароль защиты архива (необязательно)
-					</label>
-					<div className="relative">
+			<div className="space-y-3">
+				<div className="grid grid-cols-1 sm:grid-cols-2 gap-3 items-end">
+					<div className="min-w-0">
+						<label className="block text-xs font-semibold mb-1 text-[var(--ink)]">
+							Пароль защиты архива (необязательно)
+						</label>
+						<div className="relative">
+							<DenteInput
+								type={showExportPassphrase ? "text" : "password"}
+								aria-label="Пароль защиты архива"
+								value={exportPassphrase}
+								onChange={(e) => setExportPassphrase(e.target.value)}
+								placeholder="Придумайте пароль"
+								className="pr-10"
+							/>
+							<DenteButton
+								type="button"
+								variant="ghost"
+								size="sm"
+								onClick={() => setShowExportPassphrase(!showExportPassphrase)}
+								className="absolute right-0.5 top-1/2 -translate-y-1/2 min-h-[34px] min-w-[34px] px-1.5 text-[var(--muted)]"
+								aria-label={
+									showExportPassphrase
+										? "Скрыть пароль защиты"
+										: "Показать пароль защиты"
+								}
+								leftIcon={showExportPassphrase ? <EyeOff size={16} /> : <Eye size={16} />}
+							/>
+						</div>
+					</div>
+
+					<div className="min-w-0">
 						<DenteInput
-							type={showExportPassphrase ? "text" : "password"}
-							aria-label="Пароль защиты архива"
-							value={exportPassphrase}
-							onChange={(e) => setExportPassphrase(e.target.value)}
-							placeholder="Ключ клиники по умолчанию"
-							className="pr-10"
-						/>
-						<DenteButton
-							type="button"
-							variant="ghost"
-							size="sm"
-							onClick={() => setShowExportPassphrase(!showExportPassphrase)}
-							className="absolute right-0.5 top-1/2 -translate-y-1/2 min-h-[34px] min-w-[34px] px-1.5 text-[var(--muted)]"
-							aria-label={
-								showExportPassphrase
-									? "Скрыть пароль защиты"
-									: "Показать пароль защиты"
-							}
-							leftIcon={showExportPassphrase ? <EyeOff size={16} /> : <Eye size={16} />}
+							type="text"
+							label="Заметка для архива"
+							value={exportNotes}
+							onChange={(e) => setExportNotes(e.target.value)}
+							placeholder="Комментарий"
 						/>
 					</div>
 				</div>
 
-				<div className="min-w-0">
-					<DenteInput
-						type="text"
-						label="Заметка для архива"
-						value={exportNotes}
-						onChange={(e) => setExportNotes(e.target.value)}
-						placeholder="Например: перед закрытием смены"
-					/>
-				</div>
+				<div className="flex flex-col sm:flex-row sm:flex-wrap gap-2 items-stretch sm:items-center sm:justify-end">
+					<DenteButton
+						type="button"
+						variant="secondary"
+						onClick={() => handleExport(true)}
+						disabled={isExporting}
+						className="touch-manipulation w-full sm:w-auto max-md:min-h-[44px]"
+						leftIcon={<HardDrive size={14} />}
+					>
+						<span>Сохранить на диск или USB</span>
+					</DenteButton>
 
-				<div className="flex flex-col sm:flex-row sm:flex-wrap gap-2 items-stretch sm:items-center">
 					<DenteButton
 						type="button"
 						variant="primary"
@@ -146,17 +161,6 @@ export const OfflineBackupExportSection: React.FC<
 						<span>
 							{isExporting ? "Создаём архив" : "Создать резервную копию"}
 						</span>
-					</DenteButton>
-
-					<DenteButton
-						type="button"
-						variant="secondary"
-						onClick={() => handleExport(true)}
-						disabled={isExporting}
-						className="touch-manipulation w-full sm:w-auto max-md:min-h-[44px]"
-						leftIcon={<HardDrive size={14} />}
-					>
-						<span>Сохранить на диск или USB</span>
 					</DenteButton>
 				</div>
 			</div>
@@ -202,7 +206,7 @@ export const OfflineBackupExportSection: React.FC<
 						}}
 					>
 						<CheckCircle2 size={18} />
-						Архив успешно создан и защищён
+						Архив создан и защищён
 					</div>
 					<div
 						style={{

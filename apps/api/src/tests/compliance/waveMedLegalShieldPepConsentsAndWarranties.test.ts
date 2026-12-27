@@ -815,6 +815,46 @@ describe("RF MedLegal Shield: PEP SMS, Consents, Recall, Warranty & Statutory Te
 		const estimateHtml = treatmentCostEstimate(contract2026Late, context);
 		assert.ok(estimateHtml.includes("30.05.2026 № 659"));
 
+		// W6 regression: structured treatmentCostEstimate must NOT fabricate A16.07.001
+		const structuredEstimateHtml = treatmentCostEstimate(
+			createTestGeneratedDocument({
+				kind: "treatment_cost_estimate",
+				issuedAt: "2026-09-25T10:00:00.000Z",
+				payload: {
+					treatmentCostEstimate: {
+						estimateNumber: "СМ-2026/09",
+						estimateDate: "2026-09-25",
+						patientOrPayerFullName: "Тестов Иван Иванович",
+						treatmentBasis: "Консультация",
+						estimateValidUntil: "2026-10-25",
+						responsibleDoctorFullName: "Д-р Щитов А.А.",
+						signedAt: "2026-09-25",
+						paymentMilestoneNotes: "По этапам",
+						priceChangeRules: "По доп. соглашению",
+						excludedItems: [],
+						serviceLines: [
+							{
+								serviceName: "Установка имплантата",
+								quantity: 1,
+								unitPriceRub: 35000,
+								discountRub: 0,
+								totalRub: 35000,
+								toothOrArea: "36",
+							},
+						],
+						totalAmountRub: 35000,
+						patientUnderstandsPreliminaryEstimate: true,
+						serviceScopeMatchesTreatmentPlan: true,
+						estimateDoesNotReplaceContractOrFiscalReceipt: true,
+						changesRequireUpdatedEstimate: true,
+					},
+				},
+			}),
+			context,
+		);
+		assert.equal(structuredEstimateHtml.includes("A16.07.001"), false);
+		assert.ok(structuredEstimateHtml.includes(">—</td>"));
+
 		const actHtml = completedWorksAct(
 			createTestGeneratedDocument({
 				kind: "completed_works_act",

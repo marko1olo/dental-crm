@@ -108,7 +108,7 @@ export function buildPlanItemsForValidation(params: {
 			itemId: it.itemId || it.serviceId || `item-${idx + 1}`,
 			toothNumber: resolvedToothNumber,
 			surfaces: it.surfaces || [],
-			code804n: it.code804n || matchingCatalog?.code || "A16.07.001",
+			code804n: it.code804n?.trim() || matchingCatalog?.code?.trim() || "",
 			nameRu: it.nameRu,
 			categoryRu: it.categoryRu || matchingCatalog?.category || "Терапия",
 			quantity: it.quantity,

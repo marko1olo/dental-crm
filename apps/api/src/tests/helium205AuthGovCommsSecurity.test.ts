@@ -872,6 +872,40 @@ describe("Helium-205: Auth, Licensing Ed25519, Audit, Bootstrap, Comms & OpenPla
 		);
 		assert.equal(vkCfg.length, 0);
 
+		// Configured org A -> 200 { configured: true }; unconfigured org B -> 200 { configured: false } (no Day-1 404)
+		const confMaxGet = await app.inject({
+			method: "GET",
+			url: "/api/max/settings",
+			headers: { authorization: `Bearer ${ownerAToken}` },
+		});
+		assert.equal(confMaxGet.statusCode, 200, confMaxGet.body);
+		assert.equal(confMaxGet.json().configured, true);
+
+		const unconfMaxGet = await app.inject({
+			method: "GET",
+			url: "/api/max/settings",
+			headers: { authorization: `Bearer ${ownerBToken}` },
+		});
+		assert.equal(unconfMaxGet.statusCode, 200, unconfMaxGet.body);
+		const unconfMaxJson = unconfMaxGet.json();
+		assert.equal(unconfMaxJson.configured, false);
+		assert.equal(unconfMaxJson.id, null);
+		assert.equal(unconfMaxJson.botId, null);
+		assert.equal(unconfMaxJson.hasToken, false);
+		assert.equal(unconfMaxJson.isActive, false);
+		assert.equal(unconfMaxJson.updatedAt, null);
+
+		const unconfMaxStatus = await app.inject({
+			method: "GET",
+			url: "/api/max/status",
+			headers: { authorization: `Bearer ${ownerBToken}` },
+		});
+		assert.equal(unconfMaxStatus.statusCode, 200, unconfMaxStatus.body);
+		const statusDetail = String(unconfMaxStatus.json().detail ?? "");
+		assert.equal(statusDetail.includes("Bot ID"), false);
+		assert.equal(statusDetail.includes("API Token"), false);
+		assert.equal(statusDetail.includes("business.max.ru"), false);
+
 		// Foreign enc:v1:... ciphertext rejected with 400 on MAX settings
 		const foreignCipher = OmnichannelTokenVault.encrypt("secret-from-beta", ORG_B_ID);
 		const maxCipherRes = await app.inject({

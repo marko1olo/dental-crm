@@ -72,7 +72,7 @@ function extractResultSummary(res: OffsiteBackupPushResponse): string {
 	if (isPlainRecord(res.snapshot)) {
 		const sizeBytes = res.snapshot.sizeBytes;
 		if (typeof sizeBytes === "number" && Number.isFinite(sizeBytes) && sizeBytes > 0) {
-			parts.push(`снимок ${formatByteSizeRu(sizeBytes)}`);
+			parts.push(`копия ${formatByteSizeRu(sizeBytes)}`);
 		}
 		const filename = res.snapshot.filename;
 		if (typeof filename === "string" && filename.trim()) {
@@ -187,7 +187,7 @@ export const OffsiteCloudBackupCard: React.FC<OffsiteCloudBackupCardProps> = ({
 		<DenteCard
 			padding="md"
 			title="Облачный сейф резервных копий"
-			subtitle="Отправьте зашифрованный снимок базы и свежие изменения во внешнее хранилище клиники"
+			subtitle="Отправьте зашифрованную копию базы и свежие изменения во внешнее хранилище клиники"
 			icon={<CloudUpload className="w-4 h-4 shrink-0" />}
 			badge={statusBadge ? <DenteBadge tone={statusBadge.tone}>{statusBadge.label}</DenteBadge> : undefined}
 			data-testid="settings-offsite-cloud-backup-card"
@@ -242,12 +242,12 @@ export const OffsiteCloudBackupCard: React.FC<OffsiteCloudBackupCardProps> = ({
 						options={[
 							{ value: "both", label: "Полная копия и изменения" },
 							{ value: "delta", label: "Только свежие изменения" },
-							{ value: "snapshot", label: "Только полный снимок" },
+							{ value: "snapshot", label: "Только полная копия" },
 						]}
 					/>
 					<DenteSelect
-						label="Период хранения"
-						ariaLabel="Категория хранения копии"
+						label="Частота копирования"
+						ariaLabel="Частота копирования"
 						testId="select-offsite-backup-tier"
 						value={backupType}
 						onChange={(val) => {

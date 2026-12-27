@@ -4,6 +4,7 @@
  * for DENTE AI Copilot Store (Mandate 8b <= 150 lines, Mandate 8wy).
  */
 
+import { buildOrgScopedStorageKey } from "../lib/orgScope";
 import { isDemoShowcaseMode } from "../lib/demoMode";
 import { safeLocalStorageGetJson } from "../lib/safeLocalStorage";
 import {
@@ -135,8 +136,8 @@ export function getInitialCopilotState() {
 	const defaultLogs: ToolExecutionLog[] = isDemo ? SHOWCASE_TOOL_LOGS : [];
 	const defaultTelemetry: ContextTelemetryData = isDemo ? SHOWCASE_TELEMETRY : PRODUCTION_TELEMETRY;
 
-	const threads = safeLocalStorageGetJson("dente_copilot_threads", defaultThreads) || [];
-	const memoryFacts = safeLocalStorageGetJson("dente_copilot_memory", defaultMemory) || [];
+	const threads = safeLocalStorageGetJson(buildOrgScopedStorageKey("dente_copilot_threads"), defaultThreads) || [];
+	const memoryFacts = safeLocalStorageGetJson(buildOrgScopedStorageKey("dente_copilot_memory"), defaultMemory) || [];
 	const activeThreadId = threads.length > 0 ? (threads[0]?.id || "") : "";
 
 	return {

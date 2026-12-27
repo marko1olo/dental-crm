@@ -149,9 +149,7 @@ export function getSimulationStorage(): Storage | null {
 			return globalThis.localStorage;
 		}
 	} catch (err) {
-		if (typeof console !== "undefined" && typeof console.warn === "function") {
-			console.warn("[demoInteractiveSimulation] localStorage unavailable", err);
-		}
+		logger.warn("[demoInteractiveSimulation] localStorage unavailable", err);
 	}
 	return null;
 }
@@ -491,7 +489,7 @@ export function restoreLiveStaffSessionAfterDemo(): boolean {
 
 export function switchDemoRole(
 	roleKey: string,
-	options?: { allowInLiveMode?: boolean },
+	options?: { allowInLiveMode?: boolean; preserveCurrentHash?: boolean },
 ): {
 	success: boolean;
 	profile?: DemoRoleProfile;
@@ -593,7 +591,16 @@ export function switchDemoRole(
 				})();
 			}
 
-			navigateClinicHash(`#${profile.targetView}`);
+			const hasExplicitHash =
+				Boolean(options?.preserveCurrentHash) &&
+				typeof window !== "undefined" &&
+				Boolean(
+					window.location?.hash &&
+						window.location.hash.replace(/^#\/?/, "").trim().length > 0,
+				);
+			if (!hasExplicitHash) {
+				navigateClinicHash(`#${profile.targetView}`);
+			}
 
 			if (typeof window !== "undefined") {
 				emitClinicEvent("desktop:demo-role-switched", {

@@ -7,6 +7,7 @@ import { useEffect } from "react";
 import { clientLogger } from "../../../services/logging/clientLogger";
 import { isDemoShowcaseMode } from "../../../lib/demoMode";
 import { safeLocalStorageSetItem } from "../../../lib/safeLocalStorage";
+import { buildOrgScopedStorageKey, resolveActiveOfflineOrgScope } from "../../../lib/orgScope";
 import {
   detectRuntimeEnvironment,
   useCopilotStore,
@@ -26,8 +27,12 @@ export function consumePendingLaunchOnOpen(params: {
   const consumed = useCopilotStore.getState().consumePendingCopilotLaunch();
   const cleaned = consumed?.prompt?.trim();
   if (!cleaned) return false;
+  const activeOrgId = resolveActiveOfflineOrgScope();
+  if (consumed?.organizationId && consumed.organizationId !== activeOrgId) {
+    return false;
+  }
   params.onPromptFill(cleaned);
-  safeLocalStorageSetItem("dente_copilot_draft_text", cleaned);
+  safeLocalStorageSetItem(buildOrgScopedStorageKey("dente_copilot_draft_text", activeOrgId), cleaned);
   if (consumed?.autoSend && params.onAutoSend) {
     params.onAutoSend(cleaned);
   }
@@ -117,7 +122,7 @@ export function useCopilotStudioLifecycle(params: {
       if (prompt && prompt.trim()) {
         const cleaned = prompt.trim();
         onPromptFill(cleaned);
-        safeLocalStorageSetItem("dente_copilot_draft_text", cleaned);
+        safeLocalStorageSetItem(buildOrgScopedStorageKey("dente_copilot_draft_text"), cleaned);
       }
     });
   }, [onPromptFill]);

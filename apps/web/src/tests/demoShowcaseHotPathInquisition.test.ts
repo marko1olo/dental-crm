@@ -375,11 +375,59 @@ describe("DEMO SHOWCASE & LIVE DOCTOR HOT-PATH INQUISITOR (8c, 8e, 8n, 8y)", () 
 		assert.ok(updatedEstimate.totalGrossRub >= 4500);
 		assert.ok(updatedEstimate.items.some((i) => i.code === "A16.07.051"));
 
-		// 4. Role switching
+		// 4. Role switching (default redirects to targetView, preserveCurrentHash keeps explicit deep link)
 		const switchResult = switchDemoRole("orthopedist");
 		assert.equal(switchResult.success, true);
 		assert.equal(switchResult.profile?.role, "doctor");
 		assert.equal(switchResult.profile?.doctorName, "Д-р Орлов А. В.");
+
+		const origWindow = Object.getOwnPropertyDescriptor(globalThis, "window");
+		const mockLocation = {
+			pathname: "/",
+			search: "?demo=1&role=owner",
+			hash: "#settings/data?tab=backup",
+			href: "http://127.0.0.1:5173/?demo=1&role=owner#settings/data?tab=backup",
+		};
+		const mockStorage = new Map<string, string>();
+		Object.defineProperty(globalThis, "window", {
+			configurable: true,
+			value: {
+				location: mockLocation,
+				localStorage: {
+					getItem: (k: string) => mockStorage.get(k) ?? null,
+					setItem: (k: string, v: string) => void mockStorage.set(k, v),
+					removeItem: (k: string) => void mockStorage.delete(k),
+				},
+				history: {
+					replaceState: (_s: unknown, _t: string, url: string) => {
+						const hIdx = url.indexOf("#");
+						mockLocation.hash = hIdx >= 0 ? url.slice(hIdx) : "";
+					},
+					pushState: (_s: unknown, _t: string, url: string) => {
+						const hIdx = url.indexOf("#");
+						mockLocation.hash = hIdx >= 0 ? url.slice(hIdx) : "";
+					},
+				},
+				dispatchEvent: () => true,
+				addEventListener: () => {},
+				removeEventListener: () => {},
+			},
+		});
+		try {
+			const preservedSwitch = switchDemoRole("owner", { allowInLiveMode: true, preserveCurrentHash: true });
+			assert.equal(preservedSwitch.success, true);
+			assert.equal(mockLocation.hash, "#settings/data?tab=backup");
+
+			const redirectSwitch = switchDemoRole("owner", { allowInLiveMode: true });
+			assert.equal(redirectSwitch.success, true);
+			assert.equal(mockLocation.hash, "#analytics");
+		} finally {
+			if (origWindow) {
+				Object.defineProperty(globalThis, "window", origWindow);
+			} else {
+				Reflect.deleteProperty(globalThis, "window");
+			}
+		}
 
 		// 5. Clinical details retrieval for all roles
 		const roles = ["therapist", "orthopedist", "orthodontist", "surgeon", "owner", "admin"];

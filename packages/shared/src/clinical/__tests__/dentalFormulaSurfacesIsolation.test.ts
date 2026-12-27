@@ -49,50 +49,50 @@ describe("dentalFormulaSurfaces — Surface Isolation & Black 804n Resolution", 
 	});
 
 	it("2. resolves Black Restoration services under Order 804n nomenclature", () => {
-		// Class I: Occlusal only -> A16.07.002.001 (450 000 kopecks)
+		// Class I: Occlusal only -> A16.07.002.010 (photopolymer, 450 000 kopecks)
 		const classI = resolveBlackRestorationService(["O"]);
-		assert.equal(classI.code804n, "A16.07.002.001");
+		assert.equal(classI.code804n, "A16.07.002.010");
 		assert.equal(classI.priceKopecks, 450_000);
 		assert.equal(classI.blackClass, "I");
 		assert.equal(classI.involvesContactSurfaces, false);
 
-		// Class V: Cervical only -> A16.07.002.001 (450 000 kopecks)
+		// Class V: Cervical only -> A16.07.002.010 (photopolymer, 450 000 kopecks)
 		const classV = resolveBlackRestorationService(["C"]);
-		assert.equal(classV.code804n, "A16.07.002.001");
+		assert.equal(classV.code804n, "A16.07.002.010");
 		assert.equal(classV.priceKopecks, 450_000);
 		assert.equal(classV.blackClass, "V");
 		assert.equal(classV.involvesContactSurfaces, false);
 
-		// Class V: Vestibular only -> A16.07.002.001 (450 000 kopecks)
+		// Class V: Vestibular only -> A16.07.002.010 (photopolymer, 450 000 kopecks)
 		const classVvest = resolveBlackRestorationService(["V"]);
-		assert.equal(classVvest.code804n, "A16.07.002.001");
+		assert.equal(classVvest.code804n, "A16.07.002.010");
 		assert.equal(classVvest.priceKopecks, 450_000);
 		assert.equal(classVvest.blackClass, "V");
 
-		// Class II: Mesial + Occlusal -> A16.07.002.002 (550 000 kopecks)
+		// Class II: Mesial + Occlusal -> A16.07.002.011 (photopolymer contact point, 550 000 kopecks)
 		const classIIm = resolveBlackRestorationService(["M", "O"]);
-		assert.equal(classIIm.code804n, "A16.07.002.002");
+		assert.equal(classIIm.code804n, "A16.07.002.011");
 		assert.equal(classIIm.priceKopecks, 550_000);
 		assert.equal(classIIm.blackClass, "II");
 		assert.equal(classIIm.involvesContactSurfaces, true);
 
-		// Class II: Distal + Occlusal -> A16.07.002.002 (550 000 kopecks)
+		// Class II: Distal + Occlusal -> A16.07.002.011 (photopolymer contact point, 550 000 kopecks)
 		const classIId = resolveBlackRestorationService(["D", "O"]);
-		assert.equal(classIId.code804n, "A16.07.002.002");
+		assert.equal(classIId.code804n, "A16.07.002.011");
 		assert.equal(classIId.priceKopecks, 550_000);
 		assert.equal(classIId.blackClass, "II");
 		assert.equal(classIId.involvesContactSurfaces, true);
 
-		// Class II: MOD (Mesial + Occlusal + Distal) -> A16.07.002.002 (550 000 kopecks)
+		// Class II: MOD (Mesial + Occlusal + Distal) -> A16.07.002.011 (photopolymer contact point, 550 000 kopecks)
 		const classIImod = resolveBlackRestorationService(["M", "O", "D"]);
-		assert.equal(classIImod.code804n, "A16.07.002.002");
+		assert.equal(classIImod.code804n, "A16.07.002.011");
 		assert.equal(classIImod.priceKopecks, 550_000);
 		assert.equal(classIImod.blackClass, "II");
 		assert.equal(classIImod.involvesContactSurfaces, true);
 
-		// Class III/IV: Mesial contact only -> A16.07.002.002 (550 000 kopecks)
+		// Class III/IV: Mesial contact only -> A16.07.002.011 (photopolymer contact point, 550 000 kopecks)
 		const classIII = resolveBlackRestorationService(["M"]);
-		assert.equal(classIII.code804n, "A16.07.002.002");
+		assert.equal(classIII.code804n, "A16.07.002.011");
 		assert.equal(classIII.priceKopecks, 550_000);
 		assert.equal(classIII.blackClass, "III");
 		assert.equal(classIII.involvesContactSurfaces, true);

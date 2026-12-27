@@ -151,12 +151,12 @@ describe("Domain 89: Red Team Inquisitions & Clinical Precision", () => {
 	it("[SEV-2.1] Resolves statutory prices in kopecks and generates RFC 9562 UUIDv7", () => {
 		// Резолвер услуг реставрации по Блэку
 		const resolutionClass1 = resolveBlackRestorationService(["O"]);
-		assert.equal(resolutionClass1.serviceCode, "A16.07.002.001");
+		assert.equal(resolutionClass1.serviceCode, "A16.07.002.010");
 		assert.equal(resolutionClass1.priceKopecks, 450_000); // 4500 руб
 		assert.equal(kopecksToRubles(resolutionClass1.priceKopecks), 4500);
 
 		const resolutionClass2 = resolveBlackRestorationService(["M", "O", "D"]);
-		assert.equal(resolutionClass2.serviceCode, "A16.07.002.002");
+		assert.equal(resolutionClass2.serviceCode, "A16.07.002.011");
 		assert.equal(resolutionClass2.priceKopecks, 550_000); // 5500 руб
 		assert.equal(kopecksToRubles(resolutionClass2.priceKopecks), 5500);
 
@@ -171,12 +171,12 @@ describe("Domain 89: Red Team Inquisitions & Clinical Precision", () => {
 		assert.equal(rubberDam.code804n, "A16.07.002");
 		assert.notEqual(rubberDam.code804n, "A16.07.002.009", "A16.07.002.009 is temporary filling in Order 804n");
 
-		const wedgeDefect = THERAPY_STATUTORY_PRESETS.find((p) => p.id === "srv-a16-07-002-005");
+		const wedgeDefect = THERAPY_STATUTORY_PRESETS.find((p) => p.id === "srv-a16-07-002-010-wedge");
 		assert.ok(wedgeDefect, "Wedge defect statutory preset must exist");
-		assert.equal(wedgeDefect.code804n, "A16.07.002.005");
+		assert.equal(wedgeDefect.code804n, "A16.07.002.010");
 
-		const wedgeMatches = THERAPY_STATUTORY_PRESETS.filter((p) => p.code804n === "A16.07.002.005");
-		assert.equal(wedgeMatches.length, 1, "Exactly one wedge defect item with code A16.07.002.005");
+		const wedgeMatches = THERAPY_STATUTORY_PRESETS.filter((p) => p.id === "srv-a16-07-002-010-wedge");
+		assert.equal(wedgeMatches.length, 1, "Exactly one wedge defect item with photopolymer class V code A16.07.002.010");
 	});
 
 	it("[SEV-3.1] Desktop footer actions follow canonical h-9 geometry with >=44px mobile touch", () => {

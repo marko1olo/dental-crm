@@ -245,6 +245,11 @@ describe("ROT-041 Wave 1: localStorage barriers, base64/phantom elimination, TZ 
 		}
 		assert.equal(mockLocal.getItem("dente_visit_draft_queued"), null, "queued debounced PHI write MUST NOT resurrect after clear");
 		assert.equal(mockSession.getItem("dente_chairside_ortho_order_draft"), null, "sessionStorage ortho draft MUST be cleared");
+		assert.equal(
+			mockSession.getItem(buildOrgScopedStorageKey("dente_chairside_ortho_order_draft", "org-a")),
+			null,
+			"org-scoped sessionStorage ortho draft MUST be cleared",
+		);
 
 		for (const [key, val] of SAFE_PREF_FIXTURES) {
 			assert.equal(mockLocal.getItem(key), val, `safe/lifecycle key ${key} MUST survive`);

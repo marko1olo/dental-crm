@@ -204,8 +204,8 @@ export const THERAPY_ENDO_RETREAT_PRESETS: readonly ServicePricelistItem[] = [
 		],
 	},
 	{
-		id: "srv-a16-07-091",
-		code804n: "A16.07.091",
+		id: "srv-a16-07-030-003-caoh2",
+		code804n: "A16.07.030.003",
 		statutoryTitle804n:
 			"Временное пломбирование лекарственным препаратом корневого канала",
 		commercialTitle:
@@ -254,12 +254,12 @@ export const THERAPY_ENDO_RETREAT_PRESETS: readonly ServicePricelistItem[] = [
 		tags: ["коффердам", "раббердам", "изоляция"],
 	},
 	{
-		id: "srv-a16-07-002-005",
-		code804n: "A16.07.002.005",
+		id: "srv-a16-07-002-010-wedge",
+		code804n: "A16.07.002.010",
 		statutoryTitle804n:
-			"Наложение пломбы при клиновидных дефектах и эрозии эмали",
+			"Восстановление зуба пломбой I, V, VI класс по Блэку с использованием материалов из фотополимеров",
 		commercialTitle:
-			"Пломбирование пришеечного клиновидного дефекта / эрозии эмали (V класс по Блэку)",
+			"Пломбирование пришеечного клиновидного дефекта или эрозии эмали (V класс по Блэку)",
 		category: "therapy",
 		specialty: "therapist",
 		basePriceRub: 4200,

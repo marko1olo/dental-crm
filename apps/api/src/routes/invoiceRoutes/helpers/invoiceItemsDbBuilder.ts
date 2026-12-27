@@ -31,7 +31,7 @@ export function buildTreatmentItemsToInsert(params: {
 
 	return validationReportItems.map((it, idx) => {
 		const matchingCatalog = catalogRows.find(
-			(c) => c.code === it.code804n || c.id === it.suggested804nAnalogue?.serviceId,
+			(c) => (it.code804n.length > 0 && c.code === it.code804n) || c.id === it.suggested804nAnalogue?.serviceId,
 		);
 		const reqItem = reqItems[idx];
 		const matchingDbPlanItem = targetPlanDbItems.find((pi) => {

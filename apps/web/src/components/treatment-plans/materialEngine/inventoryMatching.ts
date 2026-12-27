@@ -4,6 +4,7 @@
  * Сопоставление требуемых клинических материалов со складскими остатками клиники.
  */
 
+import type { Kopecks } from "@dental/shared";
 import type { ProcedureMaterialNorm } from "../types";
 import { THERAPY_MATERIAL_NORMS } from "../treatmentPlanTherapyNorms";
 import { SURGICAL_MATERIAL_NORMS } from "../treatmentPlanSurgicalNorms";
@@ -12,12 +13,14 @@ export interface InventoryItemLookup {
 	readonly id: string;
 	readonly name: string;
 	readonly stockQuantity: number;
-	readonly criticalThreshold?: number;
-	readonly unitCostRub: string | number;
-	readonly sku?: string;
-	readonly barcode?: string;
-	readonly lotNumber?: string;
-	readonly expirationDate?: string;
+	readonly criticalThreshold?: number | undefined;
+	readonly unitCostKopecks?: Kopecks | bigint | string | undefined;
+	/** @deprecated Use unitCostKopecks instead (Mandate 8bm). */
+	readonly unitCostRub?: string | number | undefined;
+	readonly sku?: string | undefined;
+	readonly barcode?: string | undefined;
+	readonly lotNumber?: string | undefined;
+	readonly expirationDate?: string | undefined;
 }
 
 export const ORDER_804N_MATERIAL_NORMS_MAP: Record<string, readonly ProcedureMaterialNorm[]> = {

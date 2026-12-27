@@ -62,29 +62,29 @@ export const ORDER_804N_PROCEDURES: Record<
 > = {
 	// Терапия
 	Caries: {
-		code: "A16.07.002.001",
+		code: "A16.07.002.010",
 		title: "Восстановление зуба пломбой (лечение кариеса фотополимером)",
 		price: 4500,
 		amountKopecks: 450000,
 		category: "Терапия",
 	},
 	Caries1Surface: {
-		code: "A16.07.002.001",
-		title: "Восстановление зуба пломбой I, V, VI класс по Блэку (1 поверхность)",
+		code: "A16.07.002.010",
+		title: "Восстановление зуба пломбой I, V, VI класс по Блэку из фотополимеров (1 поверхность)",
 		price: 4500,
 		amountKopecks: 450000,
 		category: "Терапия",
 	},
 	CariesMultiSurfaces: {
-		code: "A16.07.002.002",
-		title: "Восстановление зуба пломбой II, III, IV класс по Блэку (2 и более поверхностей)",
+		code: "A16.07.002.011",
+		title: "Восстановление зуба пломбой II, III класс по Блэку с нарушением контактного пункта из фотополимеров (2 и более поверхностей)",
 		price: 6000,
 		amountKopecks: 600000,
 		category: "Терапия",
 	},
 	Crown: {
 		code: "A16.07.004.001",
-		title: "Восстановление зуба коронкой из диоксида циркония / E.max",
+		title: "Восстановление зуба коронкой из диоксида циркония или стеклокерамики",
 		price: 24000,
 		amountKopecks: 2400000,
 		category: "Ортопедия",
@@ -152,7 +152,7 @@ export const ORDER_804N_PROCEDURES: Record<
 
 	// Дополнительные процедуры эндодонтии
 	EndoMedicationCaOH2: {
-		code: "A16.07.091",
+		code: "A16.07.030.003",
 		title: "Временное пломбирование лекарственным препаратом корневого канала (Ca(OH)2)",
 		price: 2000,
 		amountKopecks: 200000,
@@ -249,8 +249,8 @@ export const ORDER_804N_PROCEDURES: Record<
 		category: "Пародонтология",
 	},
 	PeriodontalHygiene: {
-		code: "A16.07.050",
-		title: "Профессиональная гигиена полости рта (Air-Flow + УЗ-скейлинг)",
+		code: "A16.07.051",
+		title: "Профессиональная гигиена полости рта (порошкоструйная чистка + УЗ-скейлинг)",
 		price: 5500,
 		amountKopecks: 550000,
 		category: "Гигиена",
@@ -264,7 +264,7 @@ export const ORDER_804N_PROCEDURES: Record<
 	},
 	PeriodontalSplinting: {
 		code: "A16.07.019",
-		title: "Временное шинирование подвижных зубов (лента Ribbond)",
+		title: "Временное шинирование подвижных зубов (стекловолоконная лента)",
 		price: 4500,
 		amountKopecks: 450000,
 		category: "Пародонтология",
@@ -301,7 +301,7 @@ export const ORDER_804N_PROCEDURES: Record<
 	},
 	PediatricFissureSeal: {
 		code: "A16.07.057",
-		title: "Запечатывание фиссуры зуба герметиком (Clinpro)",
+		title: "Запечатывание фиссуры зуба герметиком",
 		price: 2200,
 		amountKopecks: 220000,
 		category: "Профилактика",

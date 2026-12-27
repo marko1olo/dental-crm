@@ -30,7 +30,7 @@ export const FiscalAgentSettings: React.FC<FiscalAgentSettingsProps> = ({
 }) => {
 	return (
 		<div className="space-y-3 pt-3 border-t border-[var(--line)]" data-testid="fiscal-agent-settings-section">
-			<div className="grid grid-cols-1 sm:grid-cols-3 gap-3 items-end">
+			<div className="grid grid-cols-1 sm:grid-cols-3 gap-3 items-end min-w-0">
 				<DenteSelect
 					label="Оператор фискальных данных (ОФД)"
 					ariaLabel="Оператор фискальных данных"
@@ -50,8 +50,8 @@ export const FiscalAgentSettings: React.FC<FiscalAgentSettingsProps> = ({
 					value={ffdVersion}
 					onChange={(val) => onChangeFfdVersion(val === "1.05" ? "1.05" : "1.2")}
 					options={[
-						{ value: "1.2", label: "Формат чеков 1.2 (с маркировкой лекарств и имплантов)" },
-						{ value: "1.05", label: "Формат чеков 1.05 (базовый режим медуслуг)" },
+						{ value: "1.2", label: "Маркировка товаров" },
+						{ value: "1.05", label: "Базовый режим медуслуг" },
 					]}
 				/>
 
@@ -97,7 +97,7 @@ export const FiscalAgentSettings: React.FC<FiscalAgentSettingsProps> = ({
 				</span>
 				<span className="inline-flex items-center gap-1 font-mono text-[var(--ink)]">
 					<HardDrive size={12} className="text-[var(--teal)] shrink-0" />
-					<span>Сплит: Наличные · Карта · СБП · ДМС · Депозит</span>
+					<span>Способы оплаты: Наличные · Карта · СБП · ДМС · Депозит</span>
 				</span>
 			</div>
 		</div>

@@ -70,11 +70,10 @@ describe("Canonical Diagnosis Service Bundles & 54-FZ 1-Click Checkout Engine", 
 			[
 				"B01.003.004.005", // Инфильтрационная анестезия
 				"A16.07.002", // Наложение коффердама
-				"A16.07.002.001", // Препарирование кариозной полости
-				"A16.07.002.010", // Восстановление пломбой светового отверждения
-				"A16.07.025.001", // Шлифовка и полировка пломбы
+				"A16.07.002.010", // Препарирование и восстановление пломбой из фотополимера
+				"A16.07.025.001", // Избирательное полирование зуба (шлифовка и полировка пломбы)
 			],
-			"Caries package must match verified 804n codes",
+			"Caries package must match verified unique 804n codes",
 		);
 
 		assert.equal(CARIES_DIAGNOSIS_BUNDLE.toothState, "Caries");
@@ -101,7 +100,7 @@ describe("Canonical Diagnosis Service Bundles & 54-FZ 1-Click Checkout Engine", 
 	});
 
 	test("resolveServicePriceAgainstCatalog resolves against live clinic price list with exact 804n code preference", () => {
-		const service = CARIES_DIAGNOSIS_BUNDLE.services[3]; // A16.07.002.010 Пломба световая
+		const service = CARIES_DIAGNOSIS_BUNDLE.services[2]; // A16.07.002.010 Пломба световая
 		assert.ok(service);
 		assert.equal(service.code804n, "A16.07.002.010");
 
@@ -133,30 +132,30 @@ describe("Canonical Diagnosis Service Bundles & 54-FZ 1-Click Checkout Engine", 
 		const resolvedFallback = resolveServicePriceAgainstCatalog(service, []);
 		assert.equal(resolvedFallback.fromCatalog, false);
 		assert.equal(resolvedFallback.priceId, null);
-		assert.equal(resolvedFallback.priceRub, 4000);
-		assert.equal(resolvedFallback.priceKopecks, 400000);
+		assert.equal(resolvedFallback.priceRub, 5000);
+		assert.equal(resolvedFallback.priceKopecks, 500000);
 	});
 
 	test("createCustomizedBundle supports unchecking services with exact live kopeck calculation", () => {
 		// All checked by default
 		const fullCustom = createCustomizedBundle(CARIES_DIAGNOSIS_BUNDLE, { toothCode: 16 });
-		assert.equal(fullCustom.checkedCount, 5);
+		assert.equal(fullCustom.checkedCount, 4);
 		assert.equal(fullCustom.totalKopecks, 750000);
 		assert.equal(fullCustom.totalRub, 7500);
 
 		// Doctor unchecks cofferdam and polishing
 		const customized = createCustomizedBundle(CARIES_DIAGNOSIS_BUNDLE, {
 			toothCode: "16",
-			checkedServiceCodes: ["B01.003.004.005", "A16.07.002.001", "A16.07.002.010"], // no cofferdam, no polishing
+			checkedServiceCodes: ["B01.003.004.005", "A16.07.002.010"], // no cofferdam, no polishing
 		});
 
-		assert.equal(customized.checkedCount, 3);
-		// Sum = 120000 + 100000 + 400000 = 620000 kopecks (6200 RUB)
+		assert.equal(customized.checkedCount, 2);
+		// Sum = 120000 + 500000 = 620000 kopecks (6200 RUB)
 		assert.equal(customized.totalKopecks, 620000);
 		assert.equal(customized.totalRub, 6200);
 
 		const checkedCodes = customized.items.filter((i) => i.checked).map((i) => i.code804n);
-		assert.deepEqual(checkedCodes, ["B01.003.004.005", "A16.07.002.001", "A16.07.002.010"]);
+		assert.deepEqual(checkedCodes, ["B01.003.004.005", "A16.07.002.010"]);
 	});
 
 	test("exportCustomizedBundleToCashier54Fz produces strict 54-FZ receipt items with integer kopecks and VAT exemption", () => {
@@ -177,9 +176,9 @@ describe("Canonical Diagnosis Service Bundles & 54-FZ 1-Click Checkout Engine", 
 		assert.equal(exported.toothNumber, 16);
 		assert.equal(exported.toothCode, "16");
 		assert.equal(exported.itemsCount, 2);
-		// 120000 + 400000 = 520000
-		assert.equal(exported.totalKopecks, 520000);
-		assert.equal(exported.totalRub, 5200);
+		// 120000 + 500000 = 620000
+		assert.equal(exported.totalKopecks, 620000);
+		assert.equal(exported.totalRub, 6200);
 
 		for (const item of exported.receiptItems) {
 			assert.equal(item.quantity, 1);

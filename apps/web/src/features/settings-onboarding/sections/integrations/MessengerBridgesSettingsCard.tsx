@@ -100,7 +100,7 @@ export const MessengerBridgesSettingsCard: React.FC = () => {
 				<summary className="cursor-pointer select-none flex flex-wrap items-center justify-between gap-2 text-sm font-semibold text-[var(--ink)]">
 					<span className="inline-flex items-center gap-2">
 						<Cable className="w-4 h-4 text-[var(--primary)] shrink-0" aria-hidden="true" />
-						<span>Внешние мессенджер-шлюзы (Wazzup24, Radist, Pact, Green-API)</span>
+						<span>Внешние шлюзы мессенджеров</span>
 					</span>
 					<DenteBadge tone="neutral">Дополнительно</DenteBadge>
 				</summary>
@@ -168,7 +168,7 @@ export const MessengerBridgesSettingsCard: React.FC = () => {
 							/>
 							<DenteInput
 								label="Текст пробного сообщения"
-								placeholder="Напоминаем о визите завтра"
+								placeholder="Напоминание о визите"
 								value={messageDraft}
 								onChange={(e) => setMessageDraft(e.target.value)}
 								data-testid="messenger-bridge-message-input"

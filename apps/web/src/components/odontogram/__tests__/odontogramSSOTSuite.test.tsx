@@ -114,7 +114,7 @@ describe("Odontogram & Dental Formula SSOT Invariants (FDI 11-48 & 51-85)", () =
 	it("6. Verifies 1-click visit estimate price linkage for chairside pathologies", () => {
 		const cariesEstimate = getRecommendedEstimateForStatus("Caries");
 		assert.ok(cariesEstimate);
-		assert.equal(cariesEstimate.code804n, "A16.07.002.001");
+		assert.equal(cariesEstimate.code804n, "A16.07.002.010");
 		assert.ok(cariesEstimate.amountKopecks > 0);
 
 		const pulpitisEstimate = getRecommendedEstimateForStatus("Pulpitis");

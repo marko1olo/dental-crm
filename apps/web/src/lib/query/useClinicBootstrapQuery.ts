@@ -3,8 +3,24 @@ import { bootstrapResponseSchema, type BootstrapResponse } from "@dental/shared"
 import { apiAuthFetch } from "../apiAuthFetch";
 import { resolveClinicMode } from "../clinicCapabilities";
 import { denteClinicalReadHeaders, isDemoRuntimeContext } from "../denteRequestHeaders";
-import { readDenteClinicToken, readDenteStaffToken, safeLocalStorageSetItem } from "../safeLocalStorage";
-import { useWorkspaceProfileStore } from "../../hooks/useWorkspaceProfile";
+import {
+	clearInMemoryStorageCache,
+	readDenteClinicToken,
+	readDenteStaffToken,
+	safeLocalStorageGetItem,
+	safeLocalStorageRemoveItem,
+	safeLocalStorageSetItem,
+} from "../safeLocalStorage";
+import {
+	ensureWorkspaceProfileLoaded,
+	useWorkspaceProfileStore,
+} from "../../hooks/useWorkspaceProfile";
+import { useAppStore } from "../../store/appStore";
+import {
+	clearLegacyUnscopedCopilotStorage,
+	reloadCopilotStateForActiveOrg,
+} from "../../store/copilotStore";
+import { useClinicShellStore } from "../../store/useClinicShellStore";
 import { useSettingsStore } from "../../store/settingsStore";
 import { clinicQueryKeys, resolveActiveClinicQueryOrgId } from "./clinicQueryKeys";
 import { useClinicQuery } from "./useClinicQuery";
@@ -33,9 +49,57 @@ export function hasClinicBootstrapCredentials(): boolean {
 	return isDemoRuntimeContext();
 }
 
+const ORG_IDENTITY_STORAGE_KEYS: ReadonlySet<string> = new Set([
+	"dente_organization_id",
+	"dente_active_organization_id",
+	"dental-crm:organization-id",
+]);
+
+/**
+ * Resets branch-scoped and legacy unscoped client state when active organizationId changes,
+ * and reloads org-scoped Copilot history/memory/settings without leaking Clinic A into Clinic B.
+ */
+export function applyOrganizationSwitchBarrier(nextOrgId: string, prevOrgId?: string | null): boolean {
+	const cleanNext = nextOrgId.trim();
+	const cleanPrev = (prevOrgId ?? safeLocalStorageGetItem("dente_organization_id") ?? "").trim();
+	if (!cleanNext) return false;
+	const changed = Boolean(cleanPrev && cleanPrev !== cleanNext);
+	if (changed) {
+		safeLocalStorageRemoveItem("dente_active_branch_id");
+		clearLegacyUnscopedCopilotStorage();
+		useClinicShellStore.getState().setActiveBranchId(null);
+		useAppStore.getState().setActiveClinicId(null);
+	}
+	safeLocalStorageSetItem("dente_organization_id", cleanNext, true);
+	if (changed) {
+		reloadCopilotStateForActiveOrg(cleanNext);
+	}
+	return changed;
+}
+
+export function attachOrganizationStorageListener(): () => void {
+	if (typeof window === "undefined" || typeof window.addEventListener !== "function") {
+		return () => {};
+	}
+	let lastKnownOrgId = safeLocalStorageGetItem("dente_organization_id")?.trim() ?? "";
+	const handleStorage = (event: StorageEvent) => {
+		if (!event.key || !ORG_IDENTITY_STORAGE_KEYS.has(event.key)) return;
+		clearInMemoryStorageCache();
+		const nextOrgId = (event.newValue ?? "").trim();
+		if (!nextOrgId || nextOrgId === lastKnownOrgId) return;
+		const prevOrgId = lastKnownOrgId;
+		lastKnownOrgId = nextOrgId;
+		applyOrganizationSwitchBarrier(nextOrgId, prevOrgId);
+	};
+	window.addEventListener("storage", handleStorage);
+	return () => {
+		window.removeEventListener("storage", handleStorage);
+	};
+}
+
 export function hydrateStoresFromBootstrap(data: BootstrapResponse): void {
 	if (data.organization?.id) {
-		safeLocalStorageSetItem("dente_organization_id", data.organization.id);
+		applyOrganizationSwitchBarrier(data.organization.id);
 	}
 	const resolvedMode = resolveClinicMode(
 		data.organization?.clinicMode ??
@@ -101,12 +165,15 @@ export function useClinicBootstrapQuery(options: ClinicBootstrapQueryOptions = {
 		...(options.fetchFn ? { fetchFn: options.fetchFn } : {}),
 	});
 
+	useEffect(() => attachOrganizationStorageListener(), []);
+
 	const { onHydrated } = options;
 	useEffect(() => {
 		if (!query.data) {
 			return;
 		}
 		hydrateStoresFromBootstrap(query.data);
+		void ensureWorkspaceProfileLoaded();
 		onHydrated?.(query.data);
 	}, [query.data, onHydrated]);
 

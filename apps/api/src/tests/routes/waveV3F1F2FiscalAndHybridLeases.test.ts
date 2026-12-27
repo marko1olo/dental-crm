@@ -29,7 +29,10 @@ import {
 } from "../../db/schema.js";
 import { clearInMemoryIdempotencyCache } from "../../plugins/idempotencyModules/idempotencyStorageEngine.js";
 import { registerHealthRoutes } from "../../routes/health.js";
-import { registerV3F1F2FiscalAndFleetRoutes } from "../../routes/fiscal/v3F1F2FiscalAndFleetRoutes.js";
+import {
+	createDefaultLanFiscalSagaTransport,
+	registerV3F1F2FiscalAndFleetRoutes,
+} from "../../routes/fiscal/v3F1F2FiscalAndFleetRoutes.js";
 import { resetAuthSecretCacheForTests } from "../../security/authSecret.js";
 import { CLINIC_TOKEN_HEADER, STAFF_TOKEN_HEADER } from "../../security/identity.js";
 import { buildAndPersistMixedPaymentFiscalPayloadInTx } from "../../services/fiscal/invoiceMixedFiscalBuilder.js";
@@ -1367,5 +1370,102 @@ describe("Horizon V3-F1/F2: Mixed VAT 2026, Hamilton-Hare BigInt, PaymentFiscalS
 		const listJson = parseJsonBody(listEvt.body);
 		const events = Reflect.get(listJson, "events");
 		assert.ok(Array.isArray(events) && events.length >= 1);
+	});
+
+	it("W6: LAN correction transport rejects missing VAT snapshot and preserves OSN + vat_20 (no vat_none downgrade)", async () => {
+		const prevModel = process.env.KKT_MODEL;
+		const prevHost = process.env.KKT_LAN_HOST;
+		const prevPort = process.env.KKT_LAN_PORT;
+		const capturedTasks: Array<Record<string, unknown>> = [];
+		const { createServer } = await import("node:http");
+		const server = createServer((req, res) => {
+			if (req.method === "GET") {
+				res.writeHead(404, { "Content-Type": "application/json" });
+				res.end(JSON.stringify({}));
+				return;
+			}
+			const chunks: Buffer[] = [];
+			req.on("data", (chunk: Buffer) => chunks.push(chunk));
+			req.on("end", () => {
+				const parsed = JSON.parse(Buffer.concat(chunks).toString("utf8")) as {
+					request?: Array<Record<string, unknown>>;
+				};
+				if (parsed.request?.[0]) capturedTasks.push(parsed.request[0]);
+				res.writeHead(200, { "Content-Type": "application/json" });
+				res.end(
+					JSON.stringify({
+						results: [
+							{
+								status: "ready",
+								result: {
+									errorCode: 0,
+									fnNumber: "9960440302145896",
+									fiscalDocumentNumber: 777,
+									fiscalDocumentSign: "11223344",
+								},
+							},
+						],
+					}),
+				);
+			});
+		});
+		await new Promise<void>((resolve) => server.listen(0, "127.0.0.1", resolve));
+		const addr = server.address();
+		assert.ok(addr && typeof addr === "object");
+		process.env.KKT_MODEL = "atol_web_server";
+		process.env.KKT_LAN_HOST = "127.0.0.1";
+		process.env.KKT_LAN_PORT = String(addr.port);
+
+		try {
+			const transport = createDefaultLanFiscalSagaTransport();
+			const controller = new AbortController();
+
+			// Negative: missing VAT rate must fail closed instead of fabricating vat_none
+			const rejected = await transport.sendReceipt({
+				externalRequestId: makeUuidV7(),
+				operationType: "sell_correction",
+				totalKopecks: 200_000,
+				payload: {
+					baseReceiptSnapshot: {
+						taxationSystem: "osn",
+						patientId: makeUuidV7(),
+						electronicCardKopecks: 200_000,
+					},
+				},
+				signal: controller.signal,
+			});
+			assert.equal(rejected.status, "rejected_pre_fiscal");
+			assert.equal(rejected.errorCode, "CORRECTION_VAT_UNKNOWN");
+			assert.equal(capturedTasks.length, 0);
+
+			// Positive: explicit OSN + vat_20 snapshot emits ATOL vat20 (never none)
+			const ok = await transport.sendReceipt({
+				externalRequestId: makeUuidV7(),
+				operationType: "sell_correction",
+				totalKopecks: 200_000,
+				payload: {
+					baseReceiptSnapshot: {
+						taxationSystem: "osn",
+						patientId: makeUuidV7(),
+						electronicCardKopecks: 200_000,
+						items: [{ vatRate: "vat_20" }],
+					},
+				},
+				signal: controller.signal,
+			});
+			assert.equal(ok.status, "confirmed");
+			assert.equal(capturedTasks.length, 1);
+			const taskItems = capturedTasks[0]?.items as Array<{ tax?: { type?: string } }> | undefined;
+			assert.equal(capturedTasks[0]?.taxationType, "osn");
+			assert.equal(taskItems?.[0]?.tax?.type, "vat20");
+		} finally {
+			await new Promise<void>((resolve) => server.close(() => resolve()));
+			if (prevModel === undefined) delete process.env.KKT_MODEL;
+			else process.env.KKT_MODEL = prevModel;
+			if (prevHost === undefined) delete process.env.KKT_LAN_HOST;
+			else process.env.KKT_LAN_HOST = prevHost;
+			if (prevPort === undefined) delete process.env.KKT_LAN_PORT;
+			else process.env.KKT_LAN_PORT = prevPort;
+		}
 	});
 });

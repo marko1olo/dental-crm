@@ -10,9 +10,11 @@ import { logger } from "../utils/logger";
 import { showToast } from "../components/GlobalToast";
 import {
 	safeLocalStorageGetJson,
+	safeLocalStorageRemoveItem,
 	safeLocalStorageSetItem,
 	safeLocalStorageSetJson,
 } from "../lib/safeLocalStorage";
+import { buildOrgScopedStorageKey, resolveActiveOfflineOrgScope } from "../lib/orgScope";
 import { emitClinicEvent } from "../lib/clinicEventBus";
 import { useAppStore } from "./appStore";
 import {
@@ -51,7 +53,81 @@ export { DEFAULT_SETTINGS, detectRuntimeEnvironment, getInitialCopilotState, san
 
 const COPILOT_THREADS_STORAGE_KEY = "dente_copilot_threads";
 const COPILOT_THREAD_MESSAGES_STORAGE_KEY = "dente_copilot_thread_messages";
+const COPILOT_MEMORY_STORAGE_KEY = "dente_copilot_memory";
+const COPILOT_SETTINGS_STORAGE_KEY = "dente_copilot_settings";
 const MAX_COPILOT_THREADS_LOCAL = 50;
+
+export function resolveCopilotThreadsStorageKey(explicitOrgId?: string | null): string {
+	return buildOrgScopedStorageKey(COPILOT_THREADS_STORAGE_KEY, explicitOrgId);
+}
+
+export function resolveCopilotThreadMessagesStorageKey(explicitOrgId?: string | null): string {
+	return buildOrgScopedStorageKey(COPILOT_THREAD_MESSAGES_STORAGE_KEY, explicitOrgId);
+}
+
+export function resolveCopilotMemoryStorageKey(explicitOrgId?: string | null): string {
+	return buildOrgScopedStorageKey(COPILOT_MEMORY_STORAGE_KEY, explicitOrgId);
+}
+
+export function resolveCopilotSettingsStorageKey(explicitOrgId?: string | null): string {
+	return buildOrgScopedStorageKey(COPILOT_SETTINGS_STORAGE_KEY, explicitOrgId);
+}
+
+export function clearLegacyUnscopedCopilotStorage(): void {
+	safeLocalStorageRemoveItem(COPILOT_THREADS_STORAGE_KEY);
+	safeLocalStorageRemoveItem(COPILOT_THREAD_MESSAGES_STORAGE_KEY);
+	safeLocalStorageRemoveItem(COPILOT_MEMORY_STORAGE_KEY);
+	safeLocalStorageRemoveItem(COPILOT_SETTINGS_STORAGE_KEY);
+	safeLocalStorageRemoveItem("dente_copilot_draft_text");
+}
+
+function readOrgScopedCopilotSettings(explicitOrgId?: string | null): Partial<CopilotSettings> {
+	return safeLocalStorageGetJson(resolveCopilotSettingsStorageKey(explicitOrgId), DEFAULT_SETTINGS) || {};
+}
+
+function readOrgScopedCopilotThreads(explicitOrgId?: string | null): CopilotThread[] {
+	const fallback = isDemoShowcaseMode() ? getInitialCopilotState().threads : [];
+	return safeLocalStorageGetJson(resolveCopilotThreadsStorageKey(explicitOrgId), fallback) || [];
+}
+
+function readOrgScopedCopilotThreadMessages(explicitOrgId?: string | null): Record<string, CopilotMessage[]> {
+	return safeLocalStorageGetJson(resolveCopilotThreadMessagesStorageKey(explicitOrgId), {}) || {};
+}
+
+function readOrgScopedCopilotMemory(explicitOrgId?: string | null): AiMemoryFact[] {
+	const fallback = isDemoShowcaseMode() ? getInitialCopilotState().memoryFacts : [];
+	return safeLocalStorageGetJson(resolveCopilotMemoryStorageKey(explicitOrgId), fallback) || [];
+}
+
+export function reloadCopilotStateForActiveOrg(explicitOrgId?: string | null): void {
+	copilotAuthEpoch += 1;
+	crossDeviceSyncEngine?.stop();
+	const orgId = resolveActiveOfflineOrgScope(explicitOrgId);
+	const threads = readOrgScopedCopilotThreads(orgId);
+	const threadMessages = readOrgScopedCopilotThreadMessages(orgId);
+	const memoryFacts = readOrgScopedCopilotMemory(orgId);
+	const settings = {
+		...DEFAULT_SETTINGS,
+		...sanitizeSettingsForLocalStorage({
+			...DEFAULT_SETTINGS,
+			...readOrgScopedCopilotSettings(orgId),
+		}),
+		runtimeMode: detectRuntimeEnvironment(),
+	};
+	useCopilotStore.setState({
+		settings,
+		memoryFacts,
+		threads,
+		activeThreadId: threads[0]?.id || "",
+		threadMessages,
+		threadSearchQuery: "",
+		activeDiff: null,
+		undoBatches: [],
+		unconfirmedDraft: null,
+		focusedEntity: null,
+		pendingLaunchPrompt: null,
+	});
+}
 
 export function capCopilotThreads(
 	threads: readonly CopilotThread[],
@@ -104,7 +180,8 @@ export function saveCopilotThreadMessagesCapped(
 	const preserveSet = new Set(preserveThreadIds.filter(Boolean));
 	const pinnedSet = new Set(keptThreads.filter((t) => t.pinned).map((t) => t.id));
 	const pruned = pruneCopilotThreadMessagesByThreads(threadMessages, keptThreads, preserveThreadIds);
-	if (safeLocalStorageSetJson(COPILOT_THREAD_MESSAGES_STORAGE_KEY, pruned, immediate)) {
+	const storageKey = resolveCopilotThreadMessagesStorageKey();
+	if (safeLocalStorageSetJson(storageKey, pruned, immediate)) {
 		return pruned;
 	}
 
@@ -115,7 +192,7 @@ export function saveCopilotThreadMessagesCapped(
 	const working: Record<string, CopilotMessage[]> = { ...pruned };
 	for (const id of dropOrder) {
 		delete working[id];
-		if (safeLocalStorageSetJson(COPILOT_THREAD_MESSAGES_STORAGE_KEY, working, immediate)) {
+		if (safeLocalStorageSetJson(storageKey, working, immediate)) {
 			logger.warn("[copilotStore] Storage quota reached saving copilot thread messages, trimmed oldest unpinned histories");
 			return working;
 		}
@@ -127,7 +204,7 @@ export function saveCopilotThreadMessagesCapped(
 				pinnedOrActive[id] = msgs;
 			}
 		}
-		if (safeLocalStorageSetJson(COPILOT_THREAD_MESSAGES_STORAGE_KEY, pinnedOrActive, immediate)) {
+		if (safeLocalStorageSetJson(storageKey, pinnedOrActive, immediate)) {
 			logger.warn("[copilotStore] Storage quota reached saving copilot thread messages, kept pinned/active histories only", {
 				count: Object.keys(pinnedOrActive).length,
 			});
@@ -153,7 +230,8 @@ export function saveCopilotThreadsCapped(
 	const preserveThreadIds = options?.preserveThreadIds ?? [];
 	const preserveSet = new Set(preserveThreadIds.filter(Boolean));
 	const nextThreads = capCopilotThreads(threads, maxUnpinned, preserveThreadIds);
-	if (safeLocalStorageSetJson(COPILOT_THREADS_STORAGE_KEY, nextThreads, immediate)) {
+	const storageKey = resolveCopilotThreadsStorageKey();
+	if (safeLocalStorageSetJson(storageKey, nextThreads, immediate)) {
 		return nextThreads;
 	}
 
@@ -166,7 +244,7 @@ export function saveCopilotThreadsCapped(
 		unpinned = unpinned.slice(0, Math.floor(unpinned.length / 2));
 		if (unpinned.length === 0) triedProtectedOnly = true;
 		const candidate = [...protectedThreads, ...unpinned];
-		if (safeLocalStorageSetJson(COPILOT_THREADS_STORAGE_KEY, candidate, immediate)) {
+		if (safeLocalStorageSetJson(storageKey, candidate, immediate)) {
 			logger.warn("[copilotStore] Storage quota reached saving copilot threads, trimmed unpinned threads", {
 				before: nextThreads.length,
 				after: candidate.length,
@@ -174,7 +252,7 @@ export function saveCopilotThreadsCapped(
 			return candidate;
 		}
 	}
-	if (!triedProtectedOnly && safeLocalStorageSetJson(COPILOT_THREADS_STORAGE_KEY, protectedThreads, immediate)) {
+	if (!triedProtectedOnly && safeLocalStorageSetJson(storageKey, protectedThreads, immediate)) {
 		logger.warn("[copilotStore] Storage quota reached saving copilot threads, kept protected threads only", {
 			before: nextThreads.length,
 			after: protectedThreads.length,
@@ -481,14 +559,14 @@ export const useCopilotStore = create<CopilotStoreState>((set, get) => ({
 		...DEFAULT_SETTINGS,
 		...sanitizeSettingsForLocalStorage({
 			...DEFAULT_SETTINGS,
-			...(safeLocalStorageGetJson("dente_copilot_settings", DEFAULT_SETTINGS) || {}),
+			...readOrgScopedCopilotSettings(),
 		}),
 		runtimeMode: detectRuntimeEnvironment(),
 	},
 	memoryFacts: initialState.memoryFacts,
 	threads: initialState.threads,
 	activeThreadId: initialState.activeThreadId,
-	threadMessages: safeLocalStorageGetJson("dente_copilot_thread_messages", {}) || {},
+	threadMessages: readOrgScopedCopilotThreadMessages(),
 	threadSearchQuery: "",
 	toolExecutionLogs: initialState.toolExecutionLogs,
 	activeDiff: null,
@@ -522,7 +600,7 @@ export const useCopilotStore = create<CopilotStoreState>((set, get) => ({
 	updateSettings: (patch) => {
 		set((state) => {
 			const next = { ...state.settings, ...patch };
-			safeLocalStorageSetJson("dente_copilot_settings", sanitizeSettingsForLocalStorage(next));
+			safeLocalStorageSetJson(resolveCopilotSettingsStorageKey(), sanitizeSettingsForLocalStorage(next));
 			if (!isDemoShowcaseMode()) {
 				const remotePayload = buildRemoteSettingsPayload(next);
 				const rawByokKey = typeof patch.byokApiKey === "string" ? patch.byokApiKey.trim() : "";
@@ -555,7 +633,7 @@ export const useCopilotStore = create<CopilotStoreState>((set, get) => ({
 		};
 		set((state) => {
 			const next = [newFact, ...state.memoryFacts];
-			safeLocalStorageSetJson("dente_copilot_memory", next);
+			safeLocalStorageSetJson(resolveCopilotMemoryStorageKey(), next);
 			if (!isDemoShowcaseMode()) {
 				void dispatchOrQueueCopilotMutation(
 					{ kind: "save_memory_facts", memoryFacts: next },
@@ -569,7 +647,7 @@ export const useCopilotStore = create<CopilotStoreState>((set, get) => ({
 	updateMemoryFact: (id, fact, category) => {
 		set((state) => {
 			const next = state.memoryFacts.map((f) => (f.id === id ? { ...f, fact: fact.trim(), ...(category ? { category } : {}) } : f));
-			safeLocalStorageSetJson("dente_copilot_memory", next);
+			safeLocalStorageSetJson(resolveCopilotMemoryStorageKey(), next);
 			if (!isDemoShowcaseMode()) {
 				void dispatchOrQueueCopilotMutation(
 					{ kind: "save_memory_facts", memoryFacts: next },
@@ -583,7 +661,7 @@ export const useCopilotStore = create<CopilotStoreState>((set, get) => ({
 	removeMemoryFact: (id) => {
 		set((state) => {
 			const next = state.memoryFacts.filter((f) => f.id !== id);
-			safeLocalStorageSetJson("dente_copilot_memory", next);
+			safeLocalStorageSetJson(resolveCopilotMemoryStorageKey(), next);
 			if (!isDemoShowcaseMode()) {
 				void dispatchOrQueueCopilotMutation(
 					{ kind: "save_memory_facts", memoryFacts: next },
@@ -596,7 +674,7 @@ export const useCopilotStore = create<CopilotStoreState>((set, get) => ({
 
 	clearMemory: () => {
 		set((state) => {
-			safeLocalStorageSetJson("dente_copilot_memory", []);
+			safeLocalStorageSetJson(resolveCopilotMemoryStorageKey(), []);
 			if (!isDemoShowcaseMode()) {
 				void dispatchOrQueueCopilotMutation(
 					{ kind: "save_memory_facts", memoryFacts: [] },
@@ -715,7 +793,7 @@ export const useCopilotStore = create<CopilotStoreState>((set, get) => ({
 			if (pinnedIds.length !== prevPinned.length || pinnedIds.some((pid, i) => pid !== prevPinned[i])) {
 				nextPinnedIds = pinnedIds;
 				const nextSettings = { ...state.settings, pinnedThreadIds: pinnedIds };
-				safeLocalStorageSetJson("dente_copilot_settings", sanitizeSettingsForLocalStorage(nextSettings));
+				safeLocalStorageSetJson(resolveCopilotSettingsStorageKey(), sanitizeSettingsForLocalStorage(nextSettings));
 				return { threads: capped, activeThreadId: activeId, threadMessages: prunedMsgs, settings: nextSettings };
 			}
 			return { threads: capped, activeThreadId: activeId, threadMessages: prunedMsgs };
@@ -741,9 +819,9 @@ export const useCopilotStore = create<CopilotStoreState>((set, get) => ({
 		const runtimeMode = normalizeLegacyRuntimeMode(get().settings.runtimeMode);
 		set((state) => {
 			saveCopilotThreadsCapped([]);
-			safeLocalStorageSetJson("dente_copilot_thread_messages", {});
+			safeLocalStorageSetJson(resolveCopilotThreadMessagesStorageKey(), {});
 			const nextSettings = { ...state.settings, pinnedThreadIds: [] };
-			safeLocalStorageSetJson("dente_copilot_settings", sanitizeSettingsForLocalStorage(nextSettings));
+			safeLocalStorageSetJson(resolveCopilotSettingsStorageKey(), sanitizeSettingsForLocalStorage(nextSettings));
 			return { threads: [], activeThreadId: "", threadMessages: {}, settings: nextSettings };
 		});
 		getCrossDeviceSyncEngine().setActiveSession(null);
@@ -778,7 +856,7 @@ export const useCopilotStore = create<CopilotStoreState>((set, get) => ({
 			});
 			nextPinnedIds = capped.filter((t) => t.pinned).map((t) => t.id);
 			const nextSettings = { ...state.settings, pinnedThreadIds: nextPinnedIds };
-			safeLocalStorageSetJson("dente_copilot_settings", sanitizeSettingsForLocalStorage(nextSettings));
+			safeLocalStorageSetJson(resolveCopilotSettingsStorageKey(), sanitizeSettingsForLocalStorage(nextSettings));
 			return { threads: capped, settings: nextSettings };
 		});
 		if (!isDemoShowcaseMode()) {
@@ -856,7 +934,7 @@ export const useCopilotStore = create<CopilotStoreState>((set, get) => ({
 			if (reqEpoch !== copilotAuthEpoch || !hasClinicalAuthToken()) return;
 			if (remoteFacts && Array.isArray(remoteFacts) && remoteFacts.length > 0) {
 				set({ memoryFacts: remoteFacts });
-				safeLocalStorageSetJson("dente_copilot_memory", remoteFacts);
+				safeLocalStorageSetJson(resolveCopilotMemoryStorageKey(), remoteFacts);
 			}
 		} catch (err) {
 			logger.warn("[copilotStore] Offline fallback for memory facts:", err);
@@ -927,7 +1005,7 @@ export const useCopilotStore = create<CopilotStoreState>((set, get) => ({
 						byokApiKey: state.settings.byokApiKey,
 						runtimeMode: detectRuntimeEnvironment(),
 					};
-					safeLocalStorageSetJson("dente_copilot_settings", sanitizeSettingsForLocalStorage(merged));
+					safeLocalStorageSetJson(resolveCopilotSettingsStorageKey(), sanitizeSettingsForLocalStorage(merged));
 					const rawPinned = Reflect.get(remoteSettings, "pinnedThreadIds");
 					if (Array.isArray(rawPinned)) {
 						const pinnedSet = new Set(rawPinned.filter((x): x is string => typeof x === "string"));
@@ -1196,13 +1274,15 @@ export const useCopilotStore = create<CopilotStoreState>((set, get) => ({
 									? { sourceView: launch.sourceView }
 									: {}),
 						};
+		const activeOrgId = resolveActiveOfflineOrgScope(launch.organizationId);
 		const normalized: CopilotPendingLaunchPrompt = {
 			prompt: cleanedPrompt,
+			organizationId: activeOrgId,
 			...(normalizedEntity !== undefined ? { focusedEntity: normalizedEntity } : {}),
 			...(launch.sourceView !== undefined ? { sourceView: launch.sourceView } : {}),
 			...(launch.autoSend !== undefined ? { autoSend: launch.autoSend } : {}),
 		};
-		safeLocalStorageSetItem("dente_copilot_draft_text", cleanedPrompt);
+		safeLocalStorageSetItem(buildOrgScopedStorageKey("dente_copilot_draft_text", activeOrgId), cleanedPrompt);
 		set((state) => ({
 			pendingLaunchPrompt: normalized,
 			focusedEntity: normalizedEntity !== undefined ? normalizedEntity : state.focusedEntity,
@@ -1217,7 +1297,16 @@ export const useCopilotStore = create<CopilotStoreState>((set, get) => ({
 }));
 
 if (typeof window !== "undefined") {
-	const syncAuthenticatedCopilot = () => {
+	const syncAuthenticatedCopilot = (event?: Event) => {
+		if (
+			event &&
+			"key" in event &&
+			(event.key === "dente_organization_id" ||
+				event.key === "dente_active_organization_id" ||
+				event.key === "dental-crm:organization-id")
+		) {
+			reloadCopilotStateForActiveOrg();
+		}
 		if (!hasClinicalAuthToken()) {
 			if (!isDemoShowcaseMode()) {
 				useCopilotStore.getState().resetSessionState();

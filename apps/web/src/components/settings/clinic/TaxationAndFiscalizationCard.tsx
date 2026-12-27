@@ -53,7 +53,7 @@ export const TaxationAndFiscalizationCard: React.FC = () => {
 
 	return (
 		<article
-			className="rounded-2xl border border-[var(--line)] bg-[var(--paper)] p-3.5 sm:p-5 space-y-4 shadow-xs"
+			className="scroll-mt-28 md:scroll-mt-20 rounded-2xl border border-[var(--line)] bg-[var(--paper)] p-3.5 sm:p-5 space-y-4 shadow-xs"
 			data-testid="taxation-and-fiscalization-card"
 		>
 			{/* Кассовый чек ({ffdVersion}) */}
@@ -93,7 +93,7 @@ export const TaxationAndFiscalizationCard: React.FC = () => {
 				}}
 			/>
 
-			<FiscalTaxProfilesSection />
+			<FiscalTaxProfilesSection activeTaxation={activeTaxation} />
 
 			<KktConnectionCard
 				kkmActive={kkmActive}

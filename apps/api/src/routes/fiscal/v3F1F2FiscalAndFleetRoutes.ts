@@ -5,6 +5,8 @@ import {
 	branchOfflineLeaseRefreshRequestSchema,
 	branchOfflineLeaseRevokeRequestSchema,
 	branchOfflineLeaseSettleRequestSchema,
+	ffd12VatRateSchema,
+	type Ffd12VatRate,
 	fleetUpgradeEventInputSchema,
 	issueCorrectionReceiptRequestSchema,
 	mixedReceiptPreviewRequestSchema,
@@ -81,7 +83,17 @@ const fleetEventsQuerySchema = z.object({
 	limit: z.coerce.number().int().min(1).max(100).default(25),
 }).strict();
 
-function createDefaultLanFiscalSagaTransport(): FiscalSagaTransport {
+function resolveSnapshotVatRate(snap: Record<string, unknown>): Ffd12VatRate | null {
+	const direct = ffd12VatRateSchema.safeParse(snap.vatRate);
+	if (direct.success) return direct.data;
+	if (Array.isArray(snap.items) && snap.items.length > 0 && isPlainRecord(snap.items[0])) {
+		const firstVat = ffd12VatRateSchema.safeParse(snap.items[0].vatRate);
+		if (firstVat.success) return firstVat.data;
+	}
+	return null;
+}
+
+export function createDefaultLanFiscalSagaTransport(): FiscalSagaTransport {
 	return {
 		async sendReceipt({ externalRequestId, operationType, totalKopecks, payload, signal }) {
 			if (signal.aborted) {
@@ -161,6 +173,14 @@ function createDefaultLanFiscalSagaTransport(): FiscalSagaTransport {
 					errorMessage: "Разбивка способа оплаты исходного чека не сходится с суммой — коррекционный чек не выпущен.",
 				};
 			}
+			const snapVatRate = resolveSnapshotVatRate(snap);
+			if (!snapVatRate) {
+				return {
+					status: "rejected_pre_fiscal",
+					errorCode: "CORRECTION_VAT_UNKNOWN",
+					errorMessage: "Ставка НДС исходного чека недоступна — коррекционный чек не выпущен (синтетика vat_none запрещена).",
+				};
+			}
 
 			const receipt = FiscalReceiptFactory.buildFfd12Receipt({
 				patientId: snapPatientId,
@@ -184,7 +204,7 @@ function createDefaultLanFiscalSagaTransport(): FiscalSagaTransport {
 						amountKopecks: totalKopecks,
 						subject: "service",
 						method: "full_payment",
-						vatRate: "vat_none",
+						vatRate: snapVatRate,
 						measure: "piece",
 					},
 				],

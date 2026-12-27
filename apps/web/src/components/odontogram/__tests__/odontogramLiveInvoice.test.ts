@@ -15,7 +15,7 @@ import { isDeciduousTooth } from "../../treatment-plans/treatmentPlanStagesEngin
 describe("OdontogramLiveInvoice — Order 804n Nomenclature & Endodontic Anatomical Math", () => {
 	test("Все клинические диагнозы одонтограммы строго сопоставлены с кодами услуг Приказа 804н", () => {
 		const expectedCodes: Record<string, string> = {
-			Caries: "A16.07.002.001",
+			Caries: "A16.07.002.010",
 			Crown: "A16.07.004.001",
 			EndoPrep1Canal: "A16.07.030.001",
 			EndoPrep2Canals: "A16.07.030.002",
@@ -25,7 +25,7 @@ describe("OdontogramLiveInvoice — Order 804n Nomenclature & Endodontic Anatomi
 			EndoObturation2Canals: "A16.07.008.002",
 			EndoObturation3Canals: "A16.07.008.003",
 			EndoObturation4Canals: "A16.07.008.004",
-			EndoMedicationCaOH2: "A16.07.091",
+			EndoMedicationCaOH2: "A16.07.030.003",
 			EndoUnsealing: "A16.07.082",
 			Implant: "A16.07.054.001",
 			Planned_Implant: "A16.07.054.001",
@@ -213,7 +213,7 @@ describe("OdontogramLiveInvoice — Order 804n Nomenclature & Endodontic Anatomi
 		const excludedKeys = new Set<string>([`14-${obtCode}`]);
 
 		const quantities: Record<string, number> = {
-			[`11-A16.07.002.001`]: 2, // 2 поверхности кариеса
+			[`11-A16.07.002.010`]: 2, // 2 поверхности кариеса
 		};
 
 		const items = calculateLiveInvoiceItems(teeth, {
@@ -281,20 +281,20 @@ describe("OdontogramLiveInvoice — Order 804n Nomenclature & Endodontic Anatomi
 		assert.ok(items.some((i) => i.toothNumber === 16 && i.code === "A16.07.041"));
 		// Проверяем протезирование на имплантате A16.07.006
 		assert.ok(items.some((i) => i.toothNumber === 16 && i.code === "A16.07.006"));
-		// Проверяем кариес
-		assert.ok(items.some((i) => i.toothNumber === 21 && i.code === "A16.07.002.001"));
+		// Проверяем кариес (фотополимер I, V, VI класс — A16.07.002.010)
+		assert.ok(items.some((i) => i.toothNumber === 21 && i.code === "A16.07.002.010"));
 		// Проверяем шинирование
 		assert.ok(items.some((i) => i.toothNumber === 31 && i.code === "A16.07.019"));
 	});
 
-	test("Кариес по стандарту 804н: 1 поверхность A16.07.002.001, 2+ поверхности A16.07.002.002, вторичный кариес под пломбой (DEF 2.5)", () => {
+	test("Кариес по стандарту 804н: 1 поверхность фотополимер A16.07.002.010, 2+ поверхности A16.07.002.011, вторичный кариес под пломбой (DEF 2.5)", () => {
 		// 1 поверхность кариеса
 		const tooth1Surf: ToothData[] = [
 			{ toothNumber: 16, state: "Caries", surfaces: ["occlusal"] },
 		];
 		const items1 = calculateLiveInvoiceItems(tooth1Surf);
 		assert.equal(items1.length, 1);
-		assert.equal(items1[0]?.code, "A16.07.002.001");
+		assert.equal(items1[0]?.code, "A16.07.002.010");
 		assert.equal(items1[0]?.price, 4500);
 		assert.equal(items1[0]?.amountKopecks, 450000);
 
@@ -304,7 +304,7 @@ describe("OdontogramLiveInvoice — Order 804n Nomenclature & Endodontic Anatomi
 		];
 		const items2 = calculateLiveInvoiceItems(tooth2Surfs);
 		assert.equal(items2.length, 1);
-		assert.equal(items2[0]?.code, "A16.07.002.002");
+		assert.equal(items2[0]?.code, "A16.07.002.011");
 		assert.equal(items2[0]?.price, 6000);
 		assert.equal(items2[0]?.amountKopecks, 600000);
 
@@ -319,7 +319,7 @@ describe("OdontogramLiveInvoice — Order 804n Nomenclature & Endodontic Anatomi
 		];
 		const itemsSecondary = calculateLiveInvoiceItems(toothSecondaryCaries);
 		assert.equal(itemsSecondary.length, 1, "Пломбированный зуб с вторичным кариесом обязан включаться в смету");
-		assert.equal(itemsSecondary[0]?.code, "A16.07.002.002");
+		assert.equal(itemsSecondary[0]?.code, "A16.07.002.011");
 		assert.ok(itemsSecondary[0]?.title.includes("Вторичный кариес"));
 	});
 });

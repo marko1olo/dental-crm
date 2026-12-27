@@ -253,13 +253,25 @@ export async function registerMaxRoutes(app: FastifyInstance): Promise<void> {
 				.limit(1);
 
 			if (!config) {
-				return reply.code(404).send({
-					error: "MaxConfigNotFound",
-					message: "MAX-бот не настроен для этой организации.",
-				});
+				return {
+					configured: false,
+					id: null,
+					organizationId,
+					botId: null,
+					hasToken: false,
+					webhookUrl: null,
+					enabledFeatures: [],
+					staffRouting: {
+						defaultUserId: null,
+						rules: [],
+					},
+					isActive: false,
+					updatedAt: null,
+				};
 			}
 
 			return {
+				configured: true,
 				id: config.id,
 				organizationId: config.organizationId,
 				botId: config.botId ?? null,
@@ -414,7 +426,7 @@ export async function registerMaxRoutes(app: FastifyInstance): Promise<void> {
 					channel: "max",
 					connected: false,
 					detail:
-						"MAX не настроен: нужны Bot ID и API Token из панели business.max.ru.",
+						"MAX пока не подключён. Укажите идентификатор и ключ доступа бота из личного кабинета для бизнеса MAX.",
 				};
 			}
 
@@ -720,7 +732,7 @@ export async function registerMaxRoutes(app: FastifyInstance): Promise<void> {
 			if (!rawStoredToken) {
 				return reply.code(400).send({
 					error: "MaxTokenMissing",
-					message: "В конфигурации MAX не указан токен бота.",
+					message: "В конфигурации MAX не указан ключ доступа бота.",
 				});
 			}
 
@@ -728,7 +740,7 @@ export async function registerMaxRoutes(app: FastifyInstance): Promise<void> {
 			if (!botToken) {
 				return reply.code(400).send({
 					error: "MaxTokenInvalid",
-					message: "Не удалось расшифровать токен бота MAX.",
+					message: "Не удалось расшифровать ключ доступа бота MAX.",
 				});
 			}
 

@@ -105,7 +105,7 @@ export const MAX_SETTINGS_PANEL_SUBJECT: PanelSubject = {
 	accusative: "настройки MAX",
 	emptyTitle: "MAX ещё не подключён",
 	emptyHint:
-		"Заведите бота на business.max.ru, впишите Bot ID и API Token и нажмите «Сохранить».",
+		"Заведите бота в личном кабинете для бизнеса MAX, укажите идентификатор и ключ доступа бота и нажмите «Сохранить».",
 	failureConsequence:
 		"Не считайте, что канал не настроен: настройки не прочитаны. Сохранение выключено, чтобы не затереть то, что уже сохранено в клинике.",
 };
@@ -258,6 +258,9 @@ export function parseMaxSettingsPayload(
 	}
 	if (!isPlainObject(payload)) {
 		return { ok: false, status };
+	}
+	if (propOf(payload, "configured") === false) {
+		return { ok: true, settings: null };
 	}
 	// Каждое поле приводится здесь, чтобы в разметке не осталось обращений к
 	// полю, которого может не быть.

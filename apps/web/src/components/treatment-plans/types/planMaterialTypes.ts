@@ -24,7 +24,7 @@ export interface ProcedureMaterialNorm {
 	readonly category: string;
 	readonly quantityPerProcedure: number;
 	readonly unitOfMeasure: MaterialUnitOfMeasure;
-	readonly defaultUnitCostRub: number;
+	readonly defaultUnitCostKopecks: Kopecks;
 	readonly mandatory: boolean;
 	readonly lotTrackingRequired?: boolean | undefined;
 	readonly hideInPatientPresentation?: boolean | undefined;

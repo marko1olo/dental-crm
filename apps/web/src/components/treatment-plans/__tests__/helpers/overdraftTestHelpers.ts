@@ -9,14 +9,14 @@ export const teethSampleOverdraft: ToothData[] = [
 export const zeroStockInventorySample: InventoryItemLookup[] = [
 	{
 		id: "inv-anes-zero",
-		name: "Анестетик артикаиновый 4% с эпинефрином 1:100000 (Убистезин / Септонест)",
+		name: "Анестетик артикаиновый 4% с эпинефрином 1:100 000",
 		stockQuantity: 0,
-		unitCostRub: 220,
+		unitCostKopecks: 22000,
 	},
 	{
 		id: "inv-comp-low",
-		name: "Нанокомпозит светоотверждаемый (Estelite Asteria / Filtek)",
+		name: "Нанокомпозит светоотверждаемый",
 		stockQuantity: 0.1,
-		unitCostRub: 1400,
+		unitCostKopecks: 140000,
 	},
 ];

@@ -49,6 +49,7 @@ export interface CopilotPendingLaunchPrompt {
 	readonly focusedEntity?: CopilotFocusedEntity | null | undefined;
 	readonly sourceView?: string | null | undefined;
 	readonly autoSend?: boolean | undefined;
+	readonly organizationId?: string | null | undefined;
 }
 
 export interface GranularAgentPermissions {

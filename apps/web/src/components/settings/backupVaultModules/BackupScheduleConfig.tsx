@@ -92,7 +92,7 @@ export const BackupScheduleConfig: React.FC<BackupScheduleConfigProps> = ({
 								color: "var(--muted)",
 							}}
 						>
-							Пока эта вкладка открыта, браузер сохраняет локальные снимки очереди с выбранным интервалом.
+							Пока эта вкладка открыта, браузер сохраняет резервные копии с выбранным интервалом.
 						</p>
 					</div>
 				</div>
@@ -101,11 +101,11 @@ export const BackupScheduleConfig: React.FC<BackupScheduleConfigProps> = ({
 				<DenteButton
 					variant={isRunning ? "destructive" : "secondary"}
 					onClick={handleToggleScheduler}
-					className="min-h-[38px] px-4 font-semibold text-xs gap-2 touch-manipulation"
+					className="w-full sm:w-auto min-h-[38px] max-sm:min-h-[44px] px-4 font-semibold text-xs gap-2 touch-manipulation"
 					data-testid="toggle-auto-backup-btn"
 					leftIcon={isRunning ? <Square size={15} className="shrink-0" /> : <Play size={15} className="shrink-0" />}
 				>
-					<span>{isRunning ? "Остановить локальный таймер" : "Запустить локальный таймер"}</span>
+					<span>{isRunning ? "Остановить таймер" : "Запустить таймер"}</span>
 				</DenteButton>
 			</div>
 
@@ -139,7 +139,7 @@ export const BackupScheduleConfig: React.FC<BackupScheduleConfigProps> = ({
 						}}
 					>
 						<Calendar size={14} color="var(--teal)" />
-						<span>Интервал локальных снимков</span>
+						<span>Частота локальных копий</span>
 					</div>
 					<DenteSelect
 						ariaLabel="Интервал резервного копирования"
@@ -150,7 +150,7 @@ export const BackupScheduleConfig: React.FC<BackupScheduleConfigProps> = ({
 						options={[
 							{ value: "15", label: "Каждые 15 минут" },
 							{ value: "30", label: "Каждые 30 минут" },
-							{ value: "60", label: "Каждый 1 час (рекомендуется)" },
+							{ value: "60", label: "Каждый час (рекомендуем)" },
 							{ value: "180", label: "Каждые 3 часа" },
 							{ value: "360", label: "Каждые 6 часов" },
 							{ value: "720", label: "Каждые 12 часов" },
@@ -158,7 +158,7 @@ export const BackupScheduleConfig: React.FC<BackupScheduleConfigProps> = ({
 						]}
 					/>
 					<div className="text-[11.5px] text-[var(--muted)] mt-1.5">
-						Хранится до 12 последних локальных снимков в этом браузере.
+						Хранится до 12 последних локальных копий в этом браузере.
 					</div>
 				</div>
 
@@ -186,7 +186,7 @@ export const BackupScheduleConfig: React.FC<BackupScheduleConfigProps> = ({
 						<span>Серверное расписание клиники</span>
 					</div>
 					<p className="m-0 text-[12px] text-[var(--muted)] leading-relaxed">
-						Ежедневное время запуска, частоту и число хранимых серверных архивов настройте в разделе «Данные и архивы → Параметры».
+						Список готовых серверных архивов и их восстановление доступны во вкладке «Журнал копий» выше.
 					</p>
 				</div>
 			</div>
@@ -226,7 +226,7 @@ export const BackupScheduleConfig: React.FC<BackupScheduleConfigProps> = ({
 				</div>
 				{schedulerStatus.nextScheduledRunAt && (
 					<div style={{ color: "var(--muted)" }}>
-						Следующий снимок:{" "}
+						Следующая копия:{" "}
 						<strong style={{ color: "var(--ink)" }}>
 							{new Date(schedulerStatus.nextScheduledRunAt).toLocaleTimeString("ru-RU", {
 								hour: "2-digit",

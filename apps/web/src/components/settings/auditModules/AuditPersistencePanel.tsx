@@ -166,7 +166,7 @@ export function AuditPersistencePanel({
 							<p>
 								{browserContinuity
 									? `Проверено ${formatTime(browserContinuity.checkedAt)} · ${browserContinuity.warnings.length ? browserContinuity.warnings.join(", ") : "локальный черновик и очередь доступны"}`
-									: "Проверяю черновики, работу без сети и локальные очереди"}
+									: "Черновики, работа без сети и локальные очереди"}
 							</p>
 						</div>
 						<span>
@@ -199,15 +199,31 @@ export function AuditPersistencePanel({
 						</DenteButton>
 						<DenteButton
 							variant="secondary"
-							className="secondary-button"
+							className="secondary-button disabled:opacity-75 disabled:text-[var(--ink-muted)]"
 							onClick={() => void requestBrowserStoragePersistence()}
 							disabled={
 								!browserCanRequestPersistentStorage ||
 								browserContinuity?.storagePersisted === true
 							}
+							title={
+								browserContinuity?.storagePersisted === true
+									? "Постоянное хранилище уже включено"
+									: !browserCanRequestPersistentStorage
+										? "Недоступно в этом браузере или демо"
+										: undefined
+							}
 						>
 							Постоянное хранилище
 						</DenteButton>
+						{browserContinuity?.storagePersisted === true ? (
+							<span className="self-center text-xs text-[var(--ok-fg)]">
+								Уже включено
+							</span>
+						) : !browserCanRequestPersistentStorage ? (
+							<span className="self-center text-xs text-[var(--ink-muted)]">
+								Недоступно в этом браузере или демо
+							</span>
+						) : null}
 					</div>
 					<article
 						className={`ops-row local-bridge-summary safety-${localBridgeStatusState}`}
@@ -218,7 +234,7 @@ export function AuditPersistencePanel({
 							<p>
 								{localBridgeReadiness
 									? `${humanizeMigrationText(localBridgeReadiness.nextAction)} · Проверено ${formatTime(localBridgeReadiness.generatedAt)}`
-									: "Проверяю диктовку, просмотр КЛКТ/КТ, распознавание файлов и внешний просмотр"}
+									: "Диктовка, снимки КЛКТ, распознавание файлов и внешний просмотр"}
 							</p>
 						</div>
 						<span>
@@ -262,11 +278,10 @@ export function AuditPersistencePanel({
 							<article className="bridge-planned">
 								<div>
 									<strong>Предпроверка модулей</strong>
-									<span>проверка</span>
+									<span>Проверка</span>
 								</div>
 								<p>
-									Проверка модулей загрузится по кнопке или при открытии
-									аудита.
+									Проверка запустится по кнопке ниже.
 								</p>
 							</article>
 						) : null}
@@ -458,7 +473,7 @@ export function AuditPersistencePanel({
 						<article className="ops-empty">
 							<Database aria-hidden="true" />
 							<p>
-								После первого импорта здесь будет журнал batch, дублей и
+								После первого импорта здесь будет журнал загруженных строк, дублей и
 								пропусков.
 							</p>
 						</article>

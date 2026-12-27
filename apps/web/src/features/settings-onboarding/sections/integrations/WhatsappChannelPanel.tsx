@@ -99,7 +99,7 @@ export const WhatsappChannelPanel: React.FC<WhatsappChannelPanelProps> = ({
 			if (nextGateway.qrState === "not_configured") {
 				setQrNotice(
 					nextGateway.detail?.trim() ||
-						"Подключение по QR не настроено — используйте Wazzup24, Green-API или официальный WhatsApp Business.",
+						"Подключение по QR не настроено — используйте внешний шлюз или официальный канал WhatsApp Business.",
 				);
 			} else {
 				setQrNotice(null);
@@ -192,7 +192,7 @@ export const WhatsappChannelPanel: React.FC<WhatsappChannelPanelProps> = ({
 			if (err instanceof HttpResponseError && err.status === 503) {
 				const msg =
 					err.message.trim() ||
-					"Подключение по QR не настроено — используйте Wazzup24, Green-API или официальный WhatsApp Business.";
+					"Подключение по QR не настроено — используйте внешний шлюз или официальный канал WhatsApp Business.";
 				setQrNotice(msg);
 				showToast("Подключение по QR не настроено", "info");
 				return;
@@ -219,22 +219,25 @@ export const WhatsappChannelPanel: React.FC<WhatsappChannelPanelProps> = ({
 		}
 	};
 
-	const webhookUrl = buildWhatsappWebhookUrl(publicWebhookBaseUrl);
+	const rawWebhookUrl = buildWhatsappWebhookUrl(publicWebhookBaseUrl);
+	const isLocalWebhookUrl = /^https?:\/\/(localhost|127\.0\.0\.1|\[\:\:1\])(:\d+)?(\/|$)/i.test(rawWebhookUrl);
+	const webhookUrl = isLocalWebhookUrl ? "" : rawWebhookUrl;
 
 	const handleCopyWebhook = () => {
+		if (!webhookUrl) return;
 		void copyToClinicClipboard(webhookUrl).then((copied) => {
 			showToast(
-				copied ? "Адрес для подключения скопирован" : "Не удалось скопировать адрес",
+				copied ? "Адрес приёма сообщений скопирован" : "Не удалось скопировать адрес приёма",
 				copied ? "info" : "warning",
 			);
 		});
 	};
 
 	return (
-		<div className="space-y-4" data-testid="whatsapp-channel-panel">
-			<DenteCard padding="md" className="space-y-4">
+		<div className="space-y-4 scroll-mt-28 md:scroll-mt-20" data-testid="whatsapp-channel-panel">
+			<DenteCard padding="md" className="flex flex-col gap-4">
 				<div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-					<div className="space-y-1">
+					<div className="flex flex-col gap-1">
 						<div className="flex flex-wrap items-center gap-2">
 							<MessageCircle className="w-4 h-4 text-[var(--primary)] shrink-0" aria-hidden="true" />
 							<h4 className="text-base font-semibold text-[var(--ink)] m-0">
@@ -264,7 +267,7 @@ export const WhatsappChannelPanel: React.FC<WhatsappChannelPanelProps> = ({
 						className="max-sm:min-h-[44px]"
 						leftIcon={<RefreshCw className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />}
 					>
-						<span>Проверить статус</span>
+						<span>Проверить статус канала</span>
 					</DenteButton>
 				</div>
 
@@ -331,7 +334,7 @@ export const WhatsappChannelPanel: React.FC<WhatsappChannelPanelProps> = ({
 					) : null}
 				</div>
 
-				<div className="space-y-3 pt-1">
+				<div className="flex flex-col gap-3 pt-1">
 					<div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
 						<label className="block space-y-1">
 							<span className="text-xs font-medium text-[var(--ink-muted)]">
@@ -363,7 +366,7 @@ export const WhatsappChannelPanel: React.FC<WhatsappChannelPanelProps> = ({
 						<DenteInput
 							type="password"
 							label="Постоянный ключ доступа официального канала"
-							placeholder="Вставьте ключ доступа"
+							placeholder="Ключ доступа"
 							value={wabaAccessToken}
 							onChange={(e) => setWabaAccessToken(e.target.value)}
 							autoComplete="off"
@@ -373,7 +376,7 @@ export const WhatsappChannelPanel: React.FC<WhatsappChannelPanelProps> = ({
 						<div className="flex flex-wrap items-center gap-2">
 							<DenteButton
 								type="button"
-								variant="secondary"
+								variant="primary"
 								size="sm"
 								loading={connectingWaba}
 								onClick={() => void handleConnectWaba()}
@@ -395,17 +398,36 @@ export const WhatsappChannelPanel: React.FC<WhatsappChannelPanelProps> = ({
 							>
 								<span>Обновить шаблоны</span>
 							</DenteButton>
-							<DenteButton
-								type="button"
-								variant="ghost"
-								size="sm"
-								onClick={handleCopyWebhook}
-								data-testid="whatsapp-copy-webhook-btn"
-								className="max-sm:min-h-[44px]"
-								leftIcon={<Copy className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />}
-							>
-								<span>Скопировать адрес</span>
-							</DenteButton>
+						</div>
+
+						<div className="p-3 rounded-xl border border-[var(--line)] bg-[var(--paper-soft)] flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+							<div className="min-w-0">
+								<div className="text-xs font-semibold text-[var(--ink)]">
+									Адрес приёма сообщений WhatsApp
+								</div>
+								{webhookUrl ? (
+									<div className="text-xs text-[var(--ink-muted)] truncate mt-0.5" data-testid="whatsapp-webhook-url">
+										{webhookUrl}
+									</div>
+								) : (
+									<div className="text-xs text-[var(--warn-fg)] mt-0.5" data-testid="whatsapp-webhook-missing">
+										Укажите внешний защищённый адрес клиники в разделе настроек связи — локальный адрес с этого компьютера не подойдёт.
+									</div>
+								)}
+							</div>
+							{webhookUrl ? (
+								<DenteButton
+									type="button"
+									variant="ghost"
+									size="sm"
+									onClick={handleCopyWebhook}
+									data-testid="whatsapp-copy-webhook-btn"
+									className="max-sm:min-h-[44px] shrink-0"
+									leftIcon={<Copy className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />}
+								>
+									<span>Скопировать адрес приёма</span>
+								</DenteButton>
+							) : null}
 						</div>
 					</div>
 
@@ -428,9 +450,12 @@ export const WhatsappChannelPanel: React.FC<WhatsappChannelPanelProps> = ({
 					<ClinicSecretVaultInput
 						secretKey="integrations.whatsapp.api_token"
 						providerGroup="messengers"
-						label="Резервный ключ в хранилище клиники"
-						description="После сохранения ключ шифруется на сервере и больше не отображается в открытом виде."
-						placeholder="Вставьте ключ доступа"
+						label="Ключ доступа в защищённом хранилище (резерв)"
+						description="Сработает, если не указан основной ключ выше. После сохранения мы скроем ключ для безопасности."
+						placeholder="Ключ доступа"
+						saveButtonLabel="Сохранить резервный ключ"
+						updateButtonLabel="Обновить резервный ключ"
+						embedded
 						onSaved={() => void loadStatus()}
 					/>
 				</div>
@@ -441,7 +466,8 @@ export const WhatsappChannelPanel: React.FC<WhatsappChannelPanelProps> = ({
 			<ConnectionTesterCard
 				target="messengers"
 				requestTargetOverride="messenger_whatsapp"
-				title="Проверка связи WhatsApp"
+				title="Проверить связь с сервером WhatsApp"
+				description="Сквозная проверка доставки и ответа шлюза WhatsApp."
 				buildRequestBody={() => ({ channel: "whatsapp" })}
 				compact
 			/>

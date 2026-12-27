@@ -19,6 +19,9 @@ export interface ClinicSecretVaultInputProps {
 	readonly testId?: string | undefined;
 	readonly embedded?: boolean | undefined;
 	readonly saveButtonVariant?: "primary" | "secondary" | undefined;
+	readonly saveButtonLabel?: string | undefined;
+	readonly updateButtonLabel?: string | undefined;
+	readonly centerSaveButton?: boolean | undefined;
 }
 
 export function isSafeNewSecretValue(
@@ -37,13 +40,16 @@ export const ClinicSecretVaultInput: React.FC<ClinicSecretVaultInputProps> = ({
 	providerGroup,
 	label,
 	description,
-	placeholder = "Введите ключ доступа",
+	placeholder = "Ключ доступа",
 	scopeType = "org",
 	scopeId = null,
 	onSaved,
 	testId,
 	embedded = false,
 	saveButtonVariant = "secondary",
+	saveButtonLabel = "Сохранить",
+	updateButtonLabel = "Обновить",
+	centerSaveButton = false,
 }) => {
 	const {
 		secrets,
@@ -113,8 +119,8 @@ export const ClinicSecretVaultInput: React.FC<ClinicSecretVaultInputProps> = ({
 		<div
 			className={
 				embedded
-					? "pt-2 space-y-2.5"
-					: "rounded-xl border border-[var(--line)] bg-[var(--paper)] p-3.5 space-y-2.5"
+					? "scroll-mt-28 md:scroll-mt-20 pt-2 flex flex-col gap-2.5"
+					: "scroll-mt-28 md:scroll-mt-20 rounded-xl border border-[var(--line)] bg-[var(--paper)] p-3.5 flex flex-col gap-2.5"
 			}
 			data-testid={testId ?? `secret-vault-field-${secretKey}`}
 		>
@@ -191,10 +197,14 @@ export const ClinicSecretVaultInput: React.FC<ClinicSecretVaultInputProps> = ({
 						onClick={() => void handleSave()}
 						loading={isSaving}
 						data-testid={`secret-vault-save-${secretKey}`}
-						className="max-sm:min-h-[44px] w-full sm:w-auto"
+						className={
+							centerSaveButton
+								? "max-sm:min-h-[44px] w-full sm:w-auto justify-center"
+								: "max-sm:min-h-[44px] w-full sm:w-auto"
+						}
 						leftIcon={<KeyRound className="w-4 h-4 shrink-0" aria-hidden="true" />}
 					>
-						<span>{existingSecret ? "Обновить" : "Сохранить"}</span>
+						<span>{existingSecret ? updateButtonLabel : saveButtonLabel}</span>
 					</DenteButton>
 
 					{existingSecret ? (

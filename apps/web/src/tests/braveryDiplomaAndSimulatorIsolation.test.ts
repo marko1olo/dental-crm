@@ -49,6 +49,10 @@ import {
 
 import { PediatricBraveryDiplomaModal } from "../components/pediatric/PediatricBraveryDiplomaModal.js";
 import { PatientCardModal } from "../components/patients/PatientCardModal.js";
+import {
+	PatientCardModalHeader,
+	PatientCardMoreMenuItems,
+} from "../components/patients/patientCardModalModules/PatientCardModalHeader.js";
 
 const EMOJI_REGEX =
 	/[\u{1F300}-\u{1F6FF}\u{1F900}-\u{1F9FF}\u{2600}-\u{26FF}\u{2700}-\u{27BF}]/u;
@@ -415,29 +419,156 @@ describe("Red Team Inquisition: Live Bravery Diplomas & Interactive Simulator Is
 			);
 		});
 
-		it("PatientCardModal provides 1-tap diploma trigger without hardcoded fake doctor strings", () => {
-			const html = renderToStaticMarkup(
+		it("PatientCardModal keeps diploma action inside 'Ещё' menu for child only and wires onClick", () => {
+			const childPatient = {
+				id: "pat-child-1",
+				fullName: "София Лебедева",
+				birthDate: "2019-03-20", // 7 лет, несовершеннолетний ребенок
+				representativeType: "Мать",
+				representativeFullName: "Лебедева Ольга",
+				representativePhone: "+7 (911) 222-33-44",
+			};
+			const modalHtml = renderToStaticMarkup(
 				createElement(PatientCardModal, {
 					isOpen: true,
 					onClose: () => {},
-					patientData: {
-						fullName: "София Лебедева",
-						birthDate: "2019-03-20", // 7 лет, несовершеннолетний ребенок
-						representativeType: "Мать",
-						representativeFullName: "Лебедева Ольга",
-						representativePhone: "+7 (911) 222-33-44",
-					},
+					patientData: childPatient,
 				}),
 			);
 
-			// Кнопка диплома должна быть доступна в шапке карточки ребенка
+			// Вторичное действие не захламляет шапку в закрытом состоянии меню «Ещё» (мандат 8d)
 			assert.ok(
-				html.includes('data-testid="btn-patient-card-diploma"'),
-				"Must render 1-tap diploma button in child's patient card header",
+				modalHtml.includes('data-testid="btn-patient-header-more"'),
+				"Must render 'Ещё' menu trigger in PatientCardModal header",
+			);
+			assert.equal(
+				modalHtml.includes('data-testid="btn-patient-card-diploma"'),
+				false,
+				"Secondary diploma button must stay hidden inside closed 'Ещё' menu",
 			);
 			assert.ok(
-				!html.includes("Врач-стоматолог детский"),
+				!modalHtml.includes("Врач-стоматолог детский"),
 				"Must not hardcode generic 'Врач-стоматолог детский' placeholder",
+			);
+
+			// Открытое меню «Ещё» в PatientCardModalHeader: ребёнок видит кнопку диплома, взрослый — нет
+			const noop = () => {};
+			const childHeaderHtml = renderToStaticMarkup(
+				createElement(PatientCardModalHeader, {
+					isCreateMode: false,
+					patientData: childPatient,
+					isChildPatient: true,
+					isAnySubModalOpen: false,
+					defaultMoreOpen: true,
+					onSetActiveMode: noop,
+					onOpenDiplomaModal: noop,
+					onOpenPhotoModal: noop,
+					onOpenTaxDeductionModal: noop,
+					onOpenMedicalRecordStudio: noop,
+					onPrintPatientCard: noop,
+					onClose: noop,
+				}),
+			);
+			assert.ok(
+				childHeaderHtml.includes('role="menu"'),
+				"Open 'Ещё' menu must render role='menu'",
+			);
+			assert.ok(
+				childHeaderHtml.includes('data-testid="btn-patient-card-diploma"'),
+				"Child patient card open 'Ещё' menu must render diploma item",
+			);
+			assert.ok(childHeaderHtml.includes("Диплом за храбрость"));
+
+			const adultHeaderHtml = renderToStaticMarkup(
+				createElement(PatientCardModalHeader, {
+					isCreateMode: false,
+					patientData: { ...childPatient, birthDate: "1990-05-10" },
+					isChildPatient: false,
+					isAnySubModalOpen: false,
+					defaultMoreOpen: true,
+					onSetActiveMode: noop,
+					onOpenDiplomaModal: noop,
+					onOpenPhotoModal: noop,
+					onOpenTaxDeductionModal: noop,
+					onOpenMedicalRecordStudio: noop,
+					onPrintPatientCard: noop,
+					onClose: noop,
+				}),
+			);
+			assert.equal(
+				adultHeaderHtml.includes('data-testid="btn-patient-card-diploma"'),
+				false,
+				"Adult patient card open 'Ещё' menu must NOT render diploma item",
+			);
+
+			// Проверка реального onClick-обработчика на PatientCardMoreMenuItems (без source-grep)
+			const findElementByTestId = (
+				node: React.ReactNode,
+				testId: string,
+			): React.ReactElement | null => {
+				if (node === null || node === undefined || typeof node !== "object") return null;
+				if (Array.isArray(node)) {
+					for (const child of node) {
+						const found = findElementByTestId(child, testId);
+						if (found) return found;
+					}
+					return null;
+				}
+				if (!React.isValidElement(node)) return null;
+				const rawProps = node.props;
+				if (typeof rawProps !== "object" || rawProps === null) return null;
+				if (Reflect.get(rawProps, "data-testid") === testId) {
+					return node;
+				}
+				const nested = Reflect.get(rawProps, "children");
+				return findElementByTestId(React.isValidElement(nested) || Array.isArray(nested) ? nested : null, testId);
+			};
+
+			let diplomaOpenedCount = 0;
+			let menuClosedCount = 0;
+			const childMenuTree = PatientCardMoreMenuItems({
+				patientData: childPatient,
+				isChildPatient: true,
+				onCloseMenu: () => {
+					menuClosedCount += 1;
+				},
+				onOpenMedicalRecordStudio: noop,
+				onPrintPatientCard: noop,
+				onOpenPhotoModal: noop,
+				onOpenTaxDeductionModal: noop,
+				onOpenDiplomaModal: () => {
+					diplomaOpenedCount += 1;
+				},
+				onClose: noop,
+			});
+			const diplomaBtn = findElementByTestId(childMenuTree, "btn-patient-card-diploma");
+			assert.ok(diplomaBtn, "Diploma menuitem element must exist for child patient");
+			const onDiplomaClick =
+				typeof diplomaBtn.props === "object" && diplomaBtn.props !== null
+					? Reflect.get(diplomaBtn.props, "onClick")
+					: undefined;
+			assert.equal(typeof onDiplomaClick, "function");
+			if (typeof onDiplomaClick === "function") {
+				Reflect.apply(onDiplomaClick, undefined, []);
+			}
+			assert.equal(menuClosedCount, 1, "Clicking diploma item must close the menu");
+			assert.equal(diplomaOpenedCount, 1, "Clicking diploma item must invoke onOpenDiplomaModal");
+
+			const adultMenuTree = PatientCardMoreMenuItems({
+				patientData: { ...childPatient, birthDate: "1990-05-10" },
+				isChildPatient: false,
+				onCloseMenu: noop,
+				onOpenMedicalRecordStudio: noop,
+				onPrintPatientCard: noop,
+				onOpenPhotoModal: noop,
+				onOpenTaxDeductionModal: noop,
+				onOpenDiplomaModal: noop,
+				onClose: noop,
+			});
+			assert.equal(
+				findElementByTestId(adultMenuTree, "btn-patient-card-diploma"),
+				null,
+				"Diploma menuitem element must NOT exist for adult patient",
 			);
 		});
 	});

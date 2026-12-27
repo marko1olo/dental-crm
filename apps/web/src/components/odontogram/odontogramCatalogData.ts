@@ -72,7 +72,7 @@ export const CLINICAL_STATUSES_SSOT: readonly OdontogramClinicalStatus[] = Objec
 		textToken: "var(--amber-ink, #92400e)",
 		isPathology: true,
 		recommendedEstimate: {
-			code804n: "A16.07.002.001",
+			code804n: "A16.07.002.010",
 			serviceTitle: "Лечение кариеса с постановкой светоотверждаемой пломбы",
 			amountKopecks: 450000,
 			defaultQuantity: 1,
@@ -126,7 +126,7 @@ export const CLINICAL_STATUSES_SSOT: readonly OdontogramClinicalStatus[] = Objec
 		textToken: "var(--sky-ink, #1e40af)",
 		isPathology: false,
 		recommendedEstimate: {
-			code804n: "A16.07.002.002",
+			code804n: "A16.07.025.001",
 			serviceTitle: "Полировка и коррекция реставрации",
 			amountKopecks: 150000,
 			defaultQuantity: 1,
