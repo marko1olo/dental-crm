@@ -19,9 +19,9 @@ import {
 	unwrapApiEnvelope,
 } from "../lib/apiResponseHandler";
 import {
-	denteAdminSecretHeaderName,
 	denteClinicalMutationHeaders,
 	denteClinicalReadHeaders,
+	stripForbiddenAdminSecret,
 } from "../lib/denteRequestHeaders";
 import { resolveApiUrl } from "../lib/resolveApiUrl";
 import { clientLogger } from "./logging/clientLogger";
@@ -394,7 +394,7 @@ export async function saveToothStatesBatchCanonicalRawApi(
 		headers: denteClinicalMutationHeaders({
 			Accept: "application/json",
 			"Content-Type": "application/json",
-			...stripOdontogramAdminSecret(options?.headers),
+			...stripForbiddenAdminSecret(options?.headers),
 			"Idempotency-Key": idempotencyKey,
 		}),
 		credentials: "same-origin",
@@ -572,34 +572,6 @@ export async function analyzeOpgImageDraftApi(
 	};
 }
 
-function stripOdontogramAdminSecret(extra: HeadersInit | undefined): Record<string, string> {
-	const cleaned: Record<string, string> = {};
-	if (!extra) return cleaned;
-	if (typeof Headers !== "undefined" && extra instanceof Headers) {
-		extra.forEach((value, key) => {
-			if (key.toLowerCase() !== denteAdminSecretHeaderName) {
-				cleaned[key] = value;
-			}
-		});
-		return cleaned;
-	}
-	if (Array.isArray(extra)) {
-		for (const [key, value] of extra) {
-			if (key.toLowerCase() !== denteAdminSecretHeaderName) {
-				cleaned[key] = value;
-			}
-		}
-		return cleaned;
-	}
-	for (const [key, value] of Object.entries(extra)) {
-		if (key.toLowerCase() === denteAdminSecretHeaderName) continue;
-		if (typeof value === "string") {
-			cleaned[key] = value;
-		}
-	}
-	return cleaned;
-}
-
 function formatOdontogramHistoryError(
 	status: number,
 	payload: unknown,
@@ -706,7 +678,7 @@ export async function fetchPatientToothStateHistoryApi(
 			method: "GET",
 			headers: denteClinicalReadHeaders({
 				Accept: "application/json",
-				...stripOdontogramAdminSecret(options?.headers),
+				...stripForbiddenAdminSecret(options?.headers),
 			}),
 			credentials: "same-origin",
 			...(options?.signal ? { signal: options.signal } : {}),
@@ -735,7 +707,7 @@ export async function fetchSingleToothStateHistoryApi(
 			method: "GET",
 			headers: denteClinicalReadHeaders({
 				Accept: "application/json",
-				...stripOdontogramAdminSecret(options?.headers),
+				...stripForbiddenAdminSecret(options?.headers),
 			}),
 			credentials: "same-origin",
 			...(options?.signal ? { signal: options.signal } : {}),

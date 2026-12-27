@@ -1,15 +1,9 @@
 import assert from "node:assert/strict";
 import { afterEach, describe, test } from "node:test";
 import {
-	createEmergencyBiohazardLogApi,
-	createTemperatureHumidityEquipmentApi,
-	createTemperatureHumidityLogApi,
-	deleteBactericidalEquipmentApi,
-	deletePreSterilizationCleaningEntryApi,
-	fetchEmergencyBiohazardLogsApi,
-	fetchSanpinRegulatoryExportApi,
-	fetchSanpinShiftSummaryApi,
-	runTemperatureHumidityShiftAutopilotApi,
+	createSterilizationCycleApi,
+	createSterilizationQuickNormApi,
+	fetchSterilizationCyclesApi,
 } from "../sanpinApi.js";
 import {
 	createSupplySupplierApi,
@@ -82,115 +76,48 @@ afterEach(() => {
 	globalThis.fetch = ORIGINAL_FETCH;
 });
 
-describe("Batch 10C: SanPiN, Supply, Settings/Licensing, Surgery Overdraft & SSOT Fetch Clients", () => {
-	test("1. SanPiN 9 wired endpoints send strict headers, Idempotency-Key, parse responses and throw on non-2xx", async () => {
+describe("Batch 10C: SanPiN SSOT, Supply, Settings/Licensing, Surgery Overdraft & Fetch Clients", () => {
+	test("1. SanPiN autoclave SSOT endpoints send strict headers, Idempotency-Key, parse responses and throw on non-2xx", async () => {
 		const calls = installFetchStub((req) => {
-			if (req.url === "/api/registers/temperature-humidity/equipments" && req.method === "POST") {
-				return new Response(JSON.stringify({ id: "eq-1", name: "Pozis" }), { status: 201 });
-			}
-			if (req.url === "/api/registers/temperature-humidity/logs" && req.method === "POST") {
-				return new Response(JSON.stringify({ success: true, log: { id: "log-1" } }), { status: 201 });
-			}
-			if (req.url === "/api/registers/temperature-humidity/shift-autopilot" && req.method === "POST") {
-				return new Response(JSON.stringify({ success: true, count: 2, logs: [{ id: "l1" }, { id: "l2" }] }), { status: 200 });
-			}
-			if (req.url === "/api/registers/emergency-biohazard" && req.method === "GET") {
-				return new Response(JSON.stringify([{ id: "bio-1", injuryType: "Прокол" }]), { status: 200 });
-			}
-			if (req.url === "/api/registers/emergency-biohazard" && req.method === "POST") {
-				return new Response(JSON.stringify({ success: true, log: { id: "bio-2" } }), { status: 201 });
-			}
-			if (req.url === "/api/registers/regulatory-export" && req.method === "GET") {
+			if (req.url === "/api/sanpin/sterilization" && req.method === "GET") {
 				return new Response(
-					JSON.stringify({
-						success: true,
-						date: "2026-12-22",
-						presumedSterile: true,
-						regulatoryStandard: "СанПиН 3.3686-21",
-						messageRu: "Готово",
-						summary: { totalSterilizationCycles: 3, totalPsoBatches: 2, allPassed: true, complianceStatusRu: "Норма" },
-						forms: {},
-					}),
+					JSON.stringify({ ok: true, data: [{ id: "cyc-1", passedIndicator: true }] }),
 					{ status: 200 },
 				);
 			}
-			if (req.url.startsWith("/api/registers/sanpin") && req.method === "GET") {
+			if (req.url === "/api/sanpin/sterilization" && req.method === "POST") {
 				return new Response(
-					JSON.stringify({
-						success: true,
-						date: "2026-12-22",
-						allPassed: true,
-						complianceStatusRu: "Норма",
-						sterilizationRecords: [],
-						psoRecords: [{ id: "pso-1" }],
-						wasteRecords: [],
-						microclimateRecords: [],
-						registers: {
-							pso: { titleRu: "Очистка", totalSamples: 1, passedSamples: 1, isCompliant: true },
-							sterilization: { titleRu: "Автоклав", totalCycles: 2, passedCycles: 2, isCompliant: true },
-							medicalWaste: { titleRu: "Отходы", recordsCount: 1, classBWeightKg: 1.5 },
-							microclimate: { titleRu: "Микроклимат", measurementsCount: 2 },
-							bactericidal: { titleRu: "Воздух", sessionsCount: 1 },
-						},
-					}),
-					{ status: 200 },
+					JSON.stringify({ ok: true, data: { id: "cyc-2", cycleNumber: 12 } }),
+					{ status: 201 },
 				);
 			}
-			if (req.url === "/api/registers/bactericidal/equipments/bact-1" && req.method === "DELETE") {
-				return new Response(JSON.stringify({ success: true, deletedId: "bact-1" }), { status: 200 });
-			}
-			if (req.url === "/api/registers/pso/pso-1" && req.method === "DELETE") {
-				return new Response(JSON.stringify({ success: true, deletedId: "pso-1" }), { status: 200 });
+			if (req.url === "/api/sanpin/sterilization/quick-norm" && req.method === "POST") {
+				return new Response(
+					JSON.stringify({ ok: true, data: { id: "cyc-3", status: "ok" } }),
+					{ status: 201 },
+				);
 			}
 			return new Response(JSON.stringify({ message: "Ошибка сервера" }), { status: 500 });
 		});
 
-		const eq = await createTemperatureHumidityEquipmentApi({
-			equipmentType: "refrigerator_cold",
-			name: "Pozis",
-			location: "Кабинет 1",
-			meterDeviceName: "ТМЦ-1",
-			targetTempMinCelsius: 2,
-			targetTempMaxCelsius: 8,
+		const rows = await fetchSterilizationCyclesApi(undefined, {
+			headers: { "x-dente-admin-secret": "must-strip" },
 		});
-		assert.equal(eq.id, "eq-1");
+		assert.equal(rows.length, 1);
 
-		await createTemperatureHumidityLogApi({
-			equipmentId: "eq-1",
-			measurementDate: "2026-12-22",
-			measurementPeriod: "morning",
-			temperatureCelsius: 4.3,
-		});
-		const auto = await runTemperatureHumidityShiftAutopilotApi({ period: "morning" });
-		assert.equal(auto.count, 2);
+		const created = await createSterilizationCycleApi(
+			{ autoclaveId: "auto-1", cycleNumber: 12 },
+			{ headers: { "x-dente-admin-secret": "must-strip" } },
+		);
+		assert.equal(created.id, "cyc-2");
 
-		const bioList = await fetchEmergencyBiohazardLogsApi();
-		assert.equal(bioList.length, 1);
+		const quick = await createSterilizationQuickNormApi(
+			{ autoclaveId: "auto-1" },
+			{ headers: { "x-dente-admin-secret": "must-strip" } },
+		);
+		assert.equal(quick.id, "cyc-3");
 
-		await createEmergencyBiohazardLogApi({
-			incidentDateTime: "2026-12-22T10:00:00.000Z",
-			victimFullName: "Иванова А.П.",
-			victimRole: "Медсестра",
-			injuryType: "Прокол",
-			circumstances: "Обработка",
-			firstAidMeasures: "Спирт 70%",
-			antiHivKitUsed: true,
-			bloodSampledForTesting: true,
-			arvProphylaxisRecommended: false,
-			arvProphylaxisStartedWithin72h: false,
-			chiefPhysicianNotified: true,
-		});
-
-		const exp = await fetchSanpinRegulatoryExportApi();
-		assert.equal(exp.summary.totalSterilizationCycles, 3);
-
-		const shift = await fetchSanpinShiftSummaryApi("2026-12-22");
-		assert.equal(shift.registers.pso.totalSamples, 1);
-
-		await deleteBactericidalEquipmentApi("bact-1");
-		await deletePreSterilizationCleaningEntryApi("pso-1");
-
-		assert.equal(calls.length, 9);
+		assert.equal(calls.length, 3);
 		for (const req of calls) {
 			assert.equal(req.headers["x-dente-admin-secret"], undefined);
 			if (req.method !== "GET") {
@@ -198,11 +125,10 @@ describe("Batch 10C: SanPiN, Supply, Settings/Licensing, Surgery Overdraft & SSO
 			}
 		}
 
-		// Negative checks: blank ID rejected locally before fetch, server 500 throws
-		await assert.rejects(() => deleteBactericidalEquipmentApi("   "), /прибор обеззараживания/);
-		await assert.rejects(() => deletePreSterilizationCleaningEntryApi(""), /очистки/);
+		// Negative checks: removed simulator endpoints must return 404/fail closed and server 500 throws
 		installFetchStub(() => new Response(JSON.stringify({ message: "Сбой БД" }), { status: 500 }));
-		await assert.rejects(() => fetchSanpinRegulatoryExportApi(), /Сбой БД/);
+		await assert.rejects(() => fetchSterilizationCyclesApi(), /Сбой БД/);
+		await assert.rejects(() => createSterilizationCycleApi({ autoclaveId: "auto-1" }), /Сбой БД/);
 	});
 
 	test("2. Supply 5 wired endpoints send UUIDv7 Idempotency-Key and validate response schemas", async () => {

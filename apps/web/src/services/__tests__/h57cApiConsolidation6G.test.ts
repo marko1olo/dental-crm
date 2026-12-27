@@ -1,7 +1,7 @@
 /**
  * h57cApiConsolidation6G.test.ts — Honest 6G contract tests for H-57C consolidated SSOT API clients:
  * 1. uiPreferencesApi (GET & PUT /api/settings/preferences)
- * 2. sterilizerEquipmentFormApi + sterilizerDecommissionActions (GET/POST/PUT/DELETE /api/sanpin/sterilization/equipments)
+ * 2. sterilizerEquipmentFormApi (GET/POST/PUT/DELETE /api/sanpin/sterilization/equipments)
  * 3. documentsApi (POST /api/documents)
  * 4. scheduleApi.patchAppointment (PATCH /api/appointments/:id)
  *
@@ -45,7 +45,6 @@ import {
 	fetchSterilizerEquipmentsApi,
 	updateSterilizerEquipmentApi,
 } from "../../components/sanpin/sterilizerEquipment/sterilizerEquipmentFormApi";
-import { decommissionSterilizerItem } from "../../components/sanpin/sterilizerDecommissionActions";
 
 function createMemoryStorage(initial: Record<string, string> = {}) {
 	const store = new Map<string, string>(Object.entries(initial));
@@ -279,26 +278,11 @@ describe("H-57C Consolidated SSOT API Clients (6G)", () => {
 		assert.equal(calls[3]?.method, "DELETE");
 		assert.ok(isUuidV7(calls[3]?.headers["idempotency-key"] ?? ""));
 
-		mockFetch(403, JSON.stringify({ message: "Нет прав на ЦСО" }));
+		mockFetch(403, JSON.stringify({ message: "Нет прав на стерилизационную" }));
 		await assert.rejects(
 			() => updateSterilizerEquipmentApi("eq-1", { action: "decommission" }),
 			(err: unknown) => err instanceof HttpResponseError && err.status === 403,
 		);
-
-		let fallbackCalled = false;
-		let successCalled = false;
-		await decommissionSterilizerItem(
-			equipmentSample,
-			"Акт 1",
-			async () => {
-				successCalled = true;
-			},
-			() => {
-				fallbackCalled = true;
-			},
-		);
-		assert.equal(successCalled, false, "Must not invoke onSuccess on HTTP 403");
-		assert.equal(fallbackCalled, false, "Must not fake local fallback success on HTTP 403");
 	});
 
 	it("3. documentsApi: enforces POST /api/documents contract, validates GeneratedDocument, and surfaces !res.ok errors", async () => {

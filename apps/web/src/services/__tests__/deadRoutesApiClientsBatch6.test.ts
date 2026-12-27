@@ -5,9 +5,6 @@
 
 import assert from "node:assert/strict";
 import { afterEach, beforeEach, describe, it } from "node:test";
-import {
-	createSterilizationDailyTestApi,
-} from "../../components/sanpin/sterilizerEquipment/sterilizerEquipmentFormApi";
 import { HttpResponseError } from "../../lib/apiResponseHandler";
 import {
 	DENTE_CLINIC_TOKEN_KEY,
@@ -518,10 +515,6 @@ describe("Batch 6 wired lab mutations and clinic *Api.ts clients (45 routes)", (
 		mockFetch(200, JSON.stringify({ success: true, protocol: { id: "pp-1" } }));
 		await saveVisitPhotoProtocolApi("visit-1", { presetId: "express_6_slots", slots: {} });
 		assert.equal(calls.at(-1)?.url, "http://127.0.0.1:5173/api/visits/visit-1/photo-protocol");
-
-		mockFetch(201, JSON.stringify({ success: true, test: { id: "dt-1" } }));
-		await createSterilizationDailyTestApi({ autoclaveId: "АК-01" });
-		assert.equal(calls.at(-1)?.url, "/api/sanpin/sterilization/daily-tests");
 
 		mockFetch(
 			200,

@@ -23,8 +23,8 @@ import {
 	readApiErrorPayload,
 } from "./apiResponseHandler.js";
 import {
-	denteAdminSecretHeaderName,
 	denteClinicalReadHeaders,
+	stripForbiddenAdminSecret,
 } from "./denteRequestHeaders.js";
 
 // Contract validators: financial API responses are never trusted unchecked (8be/8bi).
@@ -185,18 +185,6 @@ export type CashExpenseReasonsResponse = z.infer<typeof cashExpenseReasonsRespon
 export interface ExpensesRequestOptions {
 	readonly headers?: Readonly<Record<string, string>> | undefined;
 	readonly signal?: AbortSignal | undefined;
-}
-
-function stripForbiddenAdminSecret(
-	headers: Readonly<Record<string, string>> | undefined,
-): Record<string, string> {
-	if (!headers) return {};
-	const clean: Record<string, string> = {};
-	for (const [key, value] of Object.entries(headers)) {
-		if (key.toLowerCase() === denteAdminSecretHeaderName) continue;
-		clean[key] = value;
-	}
-	return clean;
 }
 
 function defaultExpenseReasonsError(status: number): string {

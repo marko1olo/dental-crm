@@ -12,7 +12,6 @@ import {
 	clearInMemoryStorageCache,
 	resetInMemoryAuthTokens,
 } from "../../lib/safeLocalStorage";
-import { deleteAnesthesiaLogApi } from "../anesthesiaApi";
 import { setupInitClinicApi } from "../authApi";
 import {
 	cancelOrReconcileSberbankPaymentApi,
@@ -214,15 +213,7 @@ describe("Batch 7 wired clinic *Api.ts clients (45 routes)", () => {
 		}
 	});
 
-	it("wires clinical, anesthesia, emr, visit, schedule, imaging, auth, and audit routes", async () => {
-		mockFetch(200, JSON.stringify({ success: true, deletedId: "log-1", storno: { carpulesReturned: 2 } }));
-		const delAn = await deleteAnesthesiaLogApi("log/1", {
-			headers: { "X-Dente-Admin-Secret": "strip" },
-		});
-		assert.equal(delAn.deletedId, "log-1");
-		assert.equal(calls.at(-1)?.url, "http://127.0.0.1:5173/api/anesthesia/logs/log%2F1");
-		assertMutationAuth(calls.at(-1), "DELETE");
-
+	it("wires clinical, emr, visit, schedule, imaging, auth, and audit routes", async () => {
 		mockFetch(200, JSON.stringify({ id: "rule-1", title: "Правило" }));
 		await updateClinicalRuleApi("rule-1", { title: "Правило" });
 		assert.equal(calls.at(-1)?.url, "http://127.0.0.1:5173/api/clinical/rules/rule-1");
@@ -272,7 +263,6 @@ describe("Batch 7 wired clinic *Api.ts clients (45 routes)", () => {
 
 		// Fail-closed guards without HTTP calls
 		const before = calls.length;
-		await assert.rejects(() => deleteAnesthesiaLogApi("  "), HttpResponseError);
 		await assert.rejects(() => fetchVisitPerioApi(""), HttpResponseError);
 		await assert.rejects(() => fetchScheduleAppointmentByIdApi(" "), HttpResponseError);
 		assert.equal(calls.length, before);

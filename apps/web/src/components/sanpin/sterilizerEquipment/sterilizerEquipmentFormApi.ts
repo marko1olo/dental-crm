@@ -12,9 +12,9 @@ import {
 	unwrapApiEnvelope,
 } from "../../../lib/apiResponseHandler.js";
 import {
-	denteAdminSecretHeaderName,
 	denteClinicalMutationHeaders,
 	denteClinicalReadHeaders,
+	stripForbiddenAdminSecret,
 } from "../../../lib/denteRequestHeaders.js";
 import { clientLogger } from "../../../services/logging/clientLogger.js";
 import type { SterilizerFormData } from "./types.js";
@@ -23,18 +23,6 @@ export interface SterilizerApiRequestOptions {
 	readonly headers?: Readonly<Record<string, string>> | undefined;
 	readonly idempotencyKey?: string | undefined;
 	readonly signal?: AbortSignal | undefined;
-}
-
-function stripForbiddenAdminSecret(
-	headers: Readonly<Record<string, string>> | undefined,
-): Record<string, string> {
-	if (!headers) return {};
-	const clean: Record<string, string> = {};
-	for (const [key, val] of Object.entries(headers)) {
-		if (key.toLowerCase() === denteAdminSecretHeaderName) continue;
-		clean[key] = val;
-	}
-	return clean;
 }
 
 export function getSterilizerReadHeaders(

@@ -21,9 +21,9 @@ import {
 } from "../lib/apiResponseHandler";
 import { clientLogger } from "./logging/clientLogger";
 import {
-	denteAdminSecretHeaderName,
 	denteClinicalMutationHeaders,
 	denteClinicalReadHeaders,
+	stripForbiddenAdminSecret,
 } from "../lib/denteRequestHeaders";
 import { resolveApiUrl } from "../lib/resolveApiUrl";
 import {
@@ -64,17 +64,7 @@ export class SettingsApiError extends HttpResponseError {
 	}
 }
 
-export function stripForbiddenAdminSecret(
-	headers: Readonly<Record<string, string>> | undefined,
-): Record<string, string> {
-	if (!headers) return {};
-	const clean: Record<string, string> = {};
-	for (const [key, val] of Object.entries(headers)) {
-		if (key.toLowerCase() === denteAdminSecretHeaderName) continue;
-		clean[key] = val;
-	}
-	return clean;
-}
+export { stripForbiddenAdminSecret };
 
 export function buildSettingsReadHeaders(
 	extra?: Readonly<Record<string, string>> | undefined,

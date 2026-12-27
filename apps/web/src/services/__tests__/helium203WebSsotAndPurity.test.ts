@@ -5,9 +5,6 @@ import React from "react";
 import { createPatientRecord, PatientConflictError, searchPatientsList } from "../patientsApi";
 import { saveToothStatesBatchCanonicalApi, saveToothStatesBatchCanonicalRawApi } from "../odontogramApiClient";
 import {
-	createMedicalWasteEntryApi,
-	createMedicalWasteQuickShiftBundleApi,
-	createPsoQuickNormApi,
 	createSterilizationQuickNormApi,
 	fetchSterilizationCyclesApi,
 } from "../sanpinApi";
@@ -170,11 +167,7 @@ describe("Helium-203 web SSOT, auth headers, purity and honest copy", () => {
 		assert.equal(calls.filter((c) => c.url.includes("quick-norm")).length, 1);
 		assert.match(calls[1]?.headers.get("Idempotency-Key") ?? "", UUID_V7_RE);
 		assert.equal(calls[1]?.headers.get("x-dente-admin-secret"), null);
-
-		await assert.rejects(() => createPsoQuickNormApi({ batchItemCount: 50 }));
-		await assert.rejects(() => createMedicalWasteQuickShiftBundleApi({}));
-		await assert.rejects(() => createMedicalWasteEntryApi({ wasteClass: "class_B" }));
-		assert.equal(calls.length, 5);
+		assert.equal(calls.length, 2);
 	});
 
 	test("createStaffMemberApi sends UUIDv7 Idempotency-Key and strips admin secret", async () => {

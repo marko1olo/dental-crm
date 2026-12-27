@@ -1,5 +1,6 @@
 /**
- * deadRoutesApiClientsBatch5.test.ts — Honest 6G contract tests for 14 newly wired GET *Api.ts clients:
+ * deadRoutesApiClientsBatch5.test.ts — Honest 6G contract tests for 12 wired GET *Api.ts clients:
+ * (ROT-059 purged daily-tests & temperature-humidity simulator routes)
  * 1.  fetchFiscalXReportApi                (GET /api/fiscal/x-report)
  * 2.  fetchPatientTicketsApi               (GET /api/patients/:patientId/tickets)
  * 3.  fetchAgentToolsApi                   (GET /api/agent/tools)
@@ -7,8 +8,6 @@
  * 5.  fetchTaskPresetsApi                  (GET /api/tasks/presets)
  * 6.  fetchDocumentTemplateByIdApi         (GET /api/document-templates/:id)
  * 7.  exportPricelistApi                   (GET /api/pricelist/export)
- * 8.  fetchSterilizationDailyTestsApi      (GET /api/sanpin/sterilization/daily-tests)
- * 9.  fetchTemperatureHumidityEquipmentsApi (GET /api/registers/temperature-humidity/equipments)
  * 10. fetchStaffExtendedApi                (GET /api/staff/extended)
  * 11. fetchStaffProfileApi                 (GET /api/staff/:staffId/profile)
  * 12. fetchOutpatientVerifyQueueApi        (GET /api/outpatient/verify)
@@ -22,10 +21,6 @@ import {
 	fetchAgentProactivePendingApi,
 	fetchAgentToolsApi,
 } from "../../components/copilot/client/v2v5AiBrainApi";
-import {
-	fetchSterilizationDailyTestsApi,
-	fetchTemperatureHumidityEquipmentsApi,
-} from "../../components/sanpin/sterilizerEquipment/sterilizerEquipmentFormApi";
 import { HttpResponseError } from "../../lib/apiResponseHandler";
 import {
 	DENTE_CLINIC_TOKEN_KEY,
@@ -130,7 +125,7 @@ function assertReadHeadersClean(
 	assert.equal("x-dente-admin-secret" in req.headers, false);
 }
 
-describe("Wired dead-route GET *Api.ts clients (Batch 5 — 14 routes)", () => {
+describe("Wired dead-route GET *Api.ts clients (Batch 5 — 12 active routes)", () => {
 	const originalFetch = globalThis.fetch;
 	const originalWindow = globalThis.window;
 	const originalLocalStorage = globalThis.localStorage;
@@ -551,85 +546,6 @@ describe("Wired dead-route GET *Api.ts clients (Batch 5 — 14 routes)", () => {
 			JSON.stringify({ success: true, items: "bad" }),
 		);
 		await verifyAbort((signal) => exportPricelistApi({ format: "csv" }, { signal }));
-	});
-
-	it("8. fetchSterilizationDailyTestsApi: happy, empty, errors, abort", async () => {
-		mockFetch(
-			200,
-			JSON.stringify([
-				{
-					id: "01945000-0000-7000-8000-000000000801",
-					organizationId: "org-1",
-					autoclaveId: "auto-1",
-					testType: "bowie_dick",
-					cycleTemperatureCelsius: "134.0",
-					cyclePressureBar: "2.15",
-					vacuumLeakRateMbarPerMin: null,
-					colorChangeVerified: true,
-					testResult: "passed",
-					operatorId: null,
-					operatorName: "Смирнова О. И.",
-					notes: null,
-					timestamp: "2026-12-21T07:30:00.000Z",
-					createdAt: "2026-12-21T07:30:00.000Z",
-				},
-			]),
-		);
-		const tests = await fetchSterilizationDailyTestsApi({
-			headers: { "x-dente-admin-secret": "strip" },
-		});
-		assert.equal(tests.length, 1);
-		assert.equal(tests[0]?.testResult, "passed");
-		assert.equal(calls[0]?.url, "/api/sanpin/sterilization/daily-tests");
-		assertReadHeadersClean(calls[0], "Bearer staff-primary-tok");
-
-		mockFetch(200, JSON.stringify([]));
-		assert.deepEqual(await fetchSterilizationDailyTestsApi(), []);
-
-		await verifyCommonErrorMatrix(
-			() => fetchSterilizationDailyTestsApi(),
-			JSON.stringify([{ id: "bad", colorChangeVerified: "yes" }]),
-		);
-		await verifyAbort((signal) => fetchSterilizationDailyTestsApi({ signal }));
-	});
-
-	it("9. fetchTemperatureHumidityEquipmentsApi: happy, empty, errors, abort", async () => {
-		mockFetch(
-			200,
-			JSON.stringify([
-				{
-					id: "01945000-0000-7000-8000-000000000901",
-					organizationId: "org-1",
-					equipmentType: "fridge",
-					name: "Холодильник препаратов",
-					location: "Кабинет 1",
-					meterDeviceName: "Термометр ТЦ-1",
-					meterSerialNumber: "SN-102",
-					verificationExpiryDate: "2027-06-01",
-					targetTempMinCelsius: 2,
-					targetTempMaxCelsius: 8,
-					targetHumidityMinPercent: null,
-					targetHumidityMaxPercent: null,
-					isActive: true,
-				},
-			]),
-		);
-		const equipments = await fetchTemperatureHumidityEquipmentsApi({
-			headers: { "X-Dente-Admin-Secret": "strip" },
-		});
-		assert.equal(equipments.length, 1);
-		assert.equal(equipments[0]?.targetTempMaxCelsius, 8);
-		assert.equal(calls[0]?.url, "/api/registers/temperature-humidity/equipments");
-		assertReadHeadersClean(calls[0], "Bearer staff-primary-tok");
-
-		mockFetch(200, JSON.stringify([]));
-		assert.deepEqual(await fetchTemperatureHumidityEquipmentsApi(), []);
-
-		await verifyCommonErrorMatrix(
-			() => fetchTemperatureHumidityEquipmentsApi(),
-			JSON.stringify([{ id: "bad", targetTempMinCelsius: "cold" }]),
-		);
-		await verifyAbort((signal) => fetchTemperatureHumidityEquipmentsApi({ signal }));
 	});
 
 	it("10. fetchStaffExtendedApi: bigint string baseSalaryKopecks, empty, errors, abort", async () => {

@@ -13,9 +13,9 @@ import {
 } from "../services/emrApi.js";
 import { HttpResponseError, handleApiResponse, parseJsonEnvelope } from "./apiResponseHandler.js";
 import {
-	denteAdminSecretHeaderName,
 	denteClinicalMutationHeaders,
 	denteClinicalReadHeaders,
+	stripForbiddenAdminSecret,
 } from "./denteRequestHeaders.js";
 
 // Contract validators: report API responses are never trusted unchecked (8be/8bi).
@@ -189,18 +189,6 @@ export interface FinanceIntegrityRequestOptions {
 	readonly signal?: AbortSignal | undefined;
 }
 
-function stripAdminSecret(
-	headers: Readonly<Record<string, string>> | undefined,
-): Record<string, string> {
-	if (!headers) return {};
-	const clean: Record<string, string> = {};
-	for (const [key, value] of Object.entries(headers)) {
-		if (key.toLowerCase() === denteAdminSecretHeaderName) continue;
-		clean[key] = value;
-	}
-	return clean;
-}
-
 export async function fetchFinanceReconciliationIntegrity(
 	options?: FinanceIntegrityRequestOptions,
 ): Promise<LedgerIntegrityReport> {
@@ -208,7 +196,7 @@ export async function fetchFinanceReconciliationIntegrity(
 		method: "GET",
 		headers: denteClinicalReadHeaders({
 			Accept: "application/json",
-			...stripAdminSecret(options?.headers),
+			...stripForbiddenAdminSecret(options?.headers),
 		}),
 		...(options?.signal ? { signal: options.signal } : {}),
 	});
@@ -538,7 +526,7 @@ export interface SupplyMutationOptions {
 function buildSupplyMutationHeaders(
 	options?: SupplyMutationOptions,
 ): Record<string, string> {
-	const cleaned = stripAdminSecret(options?.headers);
+	const cleaned = stripForbiddenAdminSecret(options?.headers);
 	const key =
 		options?.idempotencyKey?.trim() ||
 		cleaned["Idempotency-Key"]?.trim() ||

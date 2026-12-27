@@ -16,8 +16,8 @@ import {
 	readApiErrorMessage,
 } from "../lib/apiResponseHandler";
 import {
-	denteAdminSecretHeaderName,
 	denteClinicalMutationHeaders,
+	stripForbiddenAdminSecret,
 } from "../lib/denteRequestHeaders";
 import {
 	buildCleanReadHeaders,
@@ -38,15 +38,9 @@ function buildPerioMutHeaders(
 	const merged: Record<string, string> = {
 		Accept: "application/json",
 		...(includeJsonContentType ? { "Content-Type": "application/json" } : {}),
+		...stripForbiddenAdminSecret(options?.headers),
 		"Idempotency-Key": options?.idempotencyKey?.trim() || generateUuidV7(),
 	};
-	if (options?.headers) {
-		for (const [k, v] of Object.entries(options.headers)) {
-			if (k.toLowerCase() !== denteAdminSecretHeaderName) {
-				merged[k] = v;
-			}
-		}
-	}
 	return denteClinicalMutationHeaders(merged);
 }
 
