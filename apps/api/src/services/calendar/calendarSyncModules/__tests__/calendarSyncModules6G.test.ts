@@ -9,6 +9,8 @@ import {
 	scheduleTimeReservations,
 	users,
 } from "../../../../db/schema.js";
+import { clinicEncryptedSecrets } from "../../../../db/schema/settingsV2.js";
+import { vaultKeyForDoctor } from "../calendarFeedToken.pure.js";
 import {
 	fixtureUuid,
 	purgeFixtureOrganizations,
@@ -290,5 +292,87 @@ describe("calendarSyncModules 6G: pure tokens/Zero-PHI & PG18 TX-split sync unde
 		const health = await probeDoctorCaldavHealth(txRunner, ORG_ID, DOCTOR_ID, deps);
 		assert.equal(health.ok, true);
 		assert.equal(health.syncToken, "sync-1");
+	});
+
+	test("loadDoctorCaldavContextInTx fails closed with 500 CALDAV_SECRET_DECRYPT_FAILED on corrupted vault secret (no deps.resolveCredential fallback)", async () => {
+		const orgCorrupt = fixtureUuid("calendarVaultFailClosedW4", 1);
+		const docCorrupt = fixtureUuid("calendarVaultFailClosedW4", 2);
+		let fallbackCalled = false;
+
+		await purgeFixtureOrganizations([orgCorrupt]);
+		try {
+			await withFixtureTenant(orgCorrupt, async (tx) => {
+				await tx.insert(organizations).values({
+					id: orgCorrupt,
+					name: "Клиника битого ключа календаря",
+				});
+				await tx.insert(users).values({
+					id: docCorrupt,
+					organizationId: orgCorrupt,
+					fullName: "Врач Календарь Битый Ключ",
+					role: "doctor",
+					isActive: true,
+				});
+				await tx.insert(clinicEncryptedSecrets).values({
+					organizationId: orgCorrupt,
+					scopeType: "org",
+					scopeId: orgCorrupt,
+					secretKey: vaultKeyForDoctor(docCorrupt),
+					providerGroup: "network",
+					encryptedPayload: "corrupted:not-valid-aes-gcm-payload",
+					encryptionKid: "corrupt-kid",
+					maskedHint: "***bad",
+				});
+			});
+
+			await assert.rejects(
+				() =>
+					withTenantReadCtx(orgCorrupt, (tx) =>
+						loadDoctorCaldavContextInTx(tx, orgCorrupt, docCorrupt, {
+							resolveCredential: async () => {
+								fallbackCalled = true;
+								return "injected-fallback-must-not-run";
+							},
+						}),
+					),
+				(err: unknown) => {
+					if (!(err instanceof CaldavGatewayError)) return false;
+					assert.equal(err.code, "CALDAV_SECRET_DECRYPT_FAILED");
+					assert.equal(err.statusCode, 500);
+					assert.equal(err.message.includes("calendar"), false);
+					return true;
+				},
+			);
+			assert.equal(fallbackCalled, false);
+
+			// Missing vault row -> undefined credential + not_configured status (no 500)
+			const orgMissing = fixtureUuid("calendarVaultFailClosedW4", 3);
+			const docMissing = fixtureUuid("calendarVaultFailClosedW4", 4);
+			await purgeFixtureOrganizations([orgMissing]);
+			try {
+				await withFixtureTenant(orgMissing, async (tx) => {
+					await tx.insert(organizations).values({
+						id: orgMissing,
+						name: "Клиника без ключа календаря",
+					});
+					await tx.insert(users).values({
+						id: docMissing,
+						organizationId: orgMissing,
+						fullName: "Врач Без Ключа Календаря",
+						role: "doctor",
+						isActive: true,
+					});
+				});
+				const missingCtx = await withTenantReadCtx(orgMissing, (tx) =>
+					loadDoctorCaldavContextInTx(tx, orgMissing, docMissing),
+				);
+				assert.equal(missingCtx.credential, undefined);
+				assert.equal(missingCtx.config.connectionStatus, "not_configured");
+			} finally {
+				await purgeFixtureOrganizations([orgMissing]);
+			}
+		} finally {
+			await purgeFixtureOrganizations([orgCorrupt]);
+		}
 	});
 });

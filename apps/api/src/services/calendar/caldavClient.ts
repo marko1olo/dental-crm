@@ -51,7 +51,8 @@ export class CaldavGatewayError extends Error {
 		| "CALDAV_AUTH_FAILED"
 		| "CALDAV_TIMEOUT"
 		| "CALDAV_HTTP_ERROR"
-		| "CALDAV_INVALID_RESPONSE";
+		| "CALDAV_INVALID_RESPONSE"
+		| "CALDAV_SECRET_DECRYPT_FAILED";
 	readonly statusCode: number;
 
 	constructor(

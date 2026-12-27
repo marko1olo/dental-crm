@@ -134,6 +134,17 @@ function readTelegramBotToken(
 	return value("DENTE_TELEGRAM_BOT_TOKEN") ?? value("TELEGRAM_BOT_TOKEN");
 }
 
+export class ChannelSecretDecryptError extends Error {
+	readonly code = "CHANNEL_SECRET_DECRYPT_FAILED";
+	readonly statusCode = 500;
+	readonly retryable = false;
+
+	constructor(message: string) {
+		super(message);
+		this.name = "ChannelSecretDecryptError";
+	}
+}
+
 /**
  * Учётные данные всех каналов организации — один раз на пачку сообщений, а не
  * на каждое: иначе на сотне напоминаний будет сотня лишних запросов к базе.
@@ -148,11 +159,13 @@ async function safeVaultSecret(
 		const val = resolved?.plaintext?.trim();
 		return val ? val : null;
 	} catch (err: unknown) {
-		logger.warn(
+		logger.error(
 			{ err: safeLogError(err), organizationId, secretKey },
-			"[channelRouter] Failed to decrypt clinic vault secret",
+			"[channelRouter] Failed to decrypt clinic vault secret; refusing legacy/env fallback",
 		);
-		return null;
+		throw new ChannelSecretDecryptError(
+			"Не удалось расшифровать ключ канала связи из хранилища клиники. Сохраните его заново в настройках.",
+		);
 	}
 }
 

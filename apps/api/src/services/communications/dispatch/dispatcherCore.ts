@@ -14,6 +14,7 @@ import { createApiLogger, safeLogError } from "../../../observability/logger.js"
 import { resolveEffectiveSettings } from "../../settings/clinicSettingsEngine.js";
 import {
 	type ChannelCredentialSet,
+	ChannelSecretDecryptError,
 	type CommunicationChannelCode,
 	type CommunicationConsentScope,
 	isMachineDeliverableChannel,
@@ -719,7 +720,42 @@ export async function dispatchForOrganization(input: {
 
 	for (const [organizationId, rows] of byOrganization) {
 		// Sequential reads: nested withTenantReadCtx reuses the same ALS tx client.
-		const credentials = await resolveChannelCredentials(organizationId);
+		let credentials: ChannelCredentialSet;
+		try {
+			credentials = await resolveChannelCredentials(organizationId);
+		} catch (err: unknown) {
+			if (err instanceof ChannelSecretDecryptError) {
+				logger.error(
+					{ err: safeLogError(err), organizationId, rowCount: rows.length },
+					"[dispatchForOrganization] Vault decrypt failed for organization; failing its batch without blocking healthy clinics",
+				);
+				const rowIds = rows.map((row) => row.id);
+				if (rowIds.length > 0) {
+					await withTenantWriteCtx(organizationId, (tx) =>
+						tx
+							.update(communicationOutbox)
+							.set({
+								status: "failed",
+								attempts: sql`${communicationOutbox.attempts} + 1`,
+								lockedAt: null,
+								lockedBy: null,
+								lastErrorClass: "auth",
+								lastErrorMessage: err.message,
+								updatedAt: now,
+							})
+							.where(
+								and(
+									eq(communicationOutbox.organizationId, organizationId),
+									inArray(communicationOutbox.id, rowIds),
+								),
+							),
+					);
+					report.failed += rowIds.length;
+				}
+				continue;
+			}
+			throw err;
+		}
 		const settings = await resolveCommunicationSettings(organizationId);
 		const autopilotEnabled = await isAutopilotMasterEnabled(organizationId);
 		const smsQuota = await withTenantReadCtx(organizationId, (tx) =>

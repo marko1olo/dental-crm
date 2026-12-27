@@ -23,6 +23,7 @@ import {
 	resolveOperationalVaultSecret,
 	upsertClinicSecret,
 } from "../../settings/clinicSecretVaultService.js";
+import { CaldavGatewayError } from "../caldavClient.js";
 import {
 	createSignedCalendarFeedToken,
 	isPlainRecord,
@@ -175,9 +176,14 @@ export async function loadDoctorCaldavContextInTx(
 		const plain = secret?.plaintext?.trim();
 		if (plain) credential = plain;
 	} catch (err: unknown) {
-		logger.warn(
+		logger.error(
 			{ organizationId, doctorUserId, err: safeLogError(err) },
-			"Failed to resolve CalDAV credential from clinic vault",
+			"Failed to decrypt CalDAV credential from clinic vault; refusing fallback",
+		);
+		throw new CaldavGatewayError(
+			"CALDAV_SECRET_DECRYPT_FAILED",
+			"Не удалось расшифровать ключ внешнего календаря из хранилища клиники. Сохраните его заново в настройках.",
+			500,
 		);
 	}
 	if (!credential && deps?.resolveCredential) {

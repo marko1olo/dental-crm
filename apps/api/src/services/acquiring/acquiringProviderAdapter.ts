@@ -104,24 +104,28 @@ export type AcquiringErrorCode =
 	| "ACQUIRING_WEBHOOK_IP_FORBIDDEN"
 	| "ACQUIRING_WEBHOOK_VERIFICATION_FAILED"
 	| "ACQUIRING_FISCAL_INVARIANT_ERROR"
-	| "ACQUIRING_AMOUNT_MISMATCH";
+	| "ACQUIRING_AMOUNT_MISMATCH"
+	| "ACQUIRING_SECRET_DECRYPT_FAILED";
 
 export class AcquiringGatewayError extends Error {
 	readonly code: AcquiringErrorCode;
 	readonly statusCode: number;
 	readonly providerCode: AcquiringProviderCode;
+	readonly retryable: boolean;
 
 	constructor(
 		providerCode: AcquiringProviderCode,
 		code: AcquiringErrorCode,
 		message: string,
 		statusCode = 502,
+		retryable = false,
 	) {
 		super(message);
 		this.name = "AcquiringGatewayError";
 		this.providerCode = providerCode;
 		this.code = code;
 		this.statusCode = statusCode;
+		this.retryable = retryable;
 	}
 }
 

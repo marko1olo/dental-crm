@@ -22,6 +22,7 @@ import {
 	generateUuidV7,
 	isExpiredInClinicTimeZone,
 } from "@dental/shared";
+import Fastify from "fastify";
 import { and, eq, sql } from "drizzle-orm";
 import { withTenantReadCtx, withTenantWriteCtx } from "../db/rls.js";
 import {
@@ -40,9 +41,20 @@ import {
 	patients,
 	paymentExecutionSagas,
 	payments,
+	publicRouteIndex,
 	sberbankTransactions,
 	users,
 } from "../db/schema.js";
+import { clinicEncryptedSecrets } from "../db/schema/settingsV2.js";
+import {
+	AcquiringWebhookVaultDecryptError,
+	verifyAndResolveAcquiringWebhook,
+} from "../routes/sberbankRoutes/acquiringWebhookSecurity.js";
+import { upsertPublicRouteIndex } from "../security/publicRouteIndex.js";
+import { withCrossTenantInfra } from "../security/publicTokenResolver.js";
+import { loadClinicAcquiringContextInTx } from "../services/acquiring/acquiringAdapterFactory.js";
+import { AcquiringGatewayError } from "../services/acquiring/acquiringProviderAdapter.js";
+import { upsertClinicSecret } from "../services/settings/clinicSecretVaultService.js";
 import { debitAdvanceOp } from "../routes/cashbox/balanceModules/advanceDebitOp.js";
 import { PatientBalanceError } from "../routes/cashbox/balanceModules/types.js";
 import { processCashboxPayment } from "../routes/cashbox/cashboxPaymentProcessor.js";
@@ -1706,5 +1718,246 @@ describe("08X Zones #5 & #6 — Acquiring Webhooks, Monotonicity, Deposit/Cert/B
 				.where(and(eq(bonusTransactions.organizationId, ORG_VLAT), eq(bonusTransactions.type, "expired"))),
 		);
 		assert.ok(vlatExpiredTx);
+	});
+
+	it("Wave 4 fail-closed Vault: corrupted canonical acquiring webhook secret never resurrects revoked legacy/env secret (500) and never DoSes healthy sibling org", async () => {
+		const orgCorrupt = fixtureUuid("acquiringVaultFailClosedW4", 1);
+		const orgHealthy = fixtureUuid("acquiringVaultFailClosedW4", 2);
+		const sharedOrderId = `w4-shared-order-${crypto.randomUUID().slice(0, 8)}`;
+		const revokedLegacySecret = "revoked-legacy-webhook-secret-must-not-verify";
+		const healthySecret = "healthy-sibling-webhook-secret-2026";
+		const envSecret = "global-env-webhook-secret-must-not-verify";
+		const prevSberEnv = process.env.SBERBANK_WEBHOOK_SECRET;
+		const prevTbankEnv = process.env.TBANK_TERMINAL_PASSWORD;
+		process.env.SBERBANK_WEBHOOK_SECRET = envSecret;
+		process.env.TBANK_TERMINAL_PASSWORD = "global-env-tbank-password";
+
+		const computeSberHmac = (payload: Record<string, unknown>, secret: string): string => {
+			const clean: Record<string, string> = {};
+			for (const [k, v] of Object.entries(payload)) {
+				if (k === "checksum" || v === undefined || v === null) continue;
+				clean[k] = String(v);
+			}
+			const str = `${Object.keys(clean).sort().map((k) => `${k};${clean[k]}`).join(";")};`;
+			return crypto.createHmac("sha256", secret).update(str).digest("hex");
+		};
+
+		const app = Fastify({ logger: false });
+		app.post("/webhook", async (request, reply) => {
+			const verified = await verifyAndResolveAcquiringWebhook(request, reply, "sberbank");
+			if (!verified.ok) return;
+			return reply.status(200).send({ ok: true, orderId: verified.orderId });
+		});
+		await app.ready();
+
+		await purgeFixtureOrganizations([orgCorrupt, orgHealthy]);
+		try {
+			await withTenantWriteCtx(orgCorrupt, async (tx) => {
+				await tx.insert(organizations).values({
+					id: orgCorrupt,
+					name: "Клиника битого ключа эквайринга",
+					sberbankWebhookSecret: revokedLegacySecret,
+				});
+				// Valid legacy vault key that MUST NOT be resurrected when canonical key fails decrypt
+				await upsertClinicSecret({
+					organizationId: orgCorrupt,
+					scopeType: "org",
+					scopeId: orgCorrupt,
+					secretKey: "finance.acquiring.sber_webhook_secret",
+					providerGroup: "finance",
+					plaintextValue: revokedLegacySecret,
+					changeSource: "api",
+					tx,
+				});
+				// Corrupted canonical key
+				await tx.insert(clinicEncryptedSecrets).values({
+					organizationId: orgCorrupt,
+					scopeType: "org",
+					scopeId: orgCorrupt,
+					secretKey: "acquiring.sberbank.webhook_secret",
+					providerGroup: "finance",
+					encryptedPayload: "corrupted:not-valid-aes-gcm-payload",
+					encryptionKid: "corrupt-kid",
+					maskedHint: "***bad",
+				});
+				// Corrupted T-Bank password for acquiringAdapterFactory check
+				await tx.insert(clinicEncryptedSecrets).values({
+					organizationId: orgCorrupt,
+					scopeType: "org",
+					scopeId: orgCorrupt,
+					secretKey: "acquiring.tbank.password",
+					providerGroup: "finance",
+					encryptedPayload: "corrupted:not-valid-aes-gcm-payload",
+					encryptionKid: "corrupt-kid",
+					maskedHint: "***bad",
+				});
+			});
+
+			await withTenantWriteCtx(orgHealthy, async (tx) => {
+				await tx.insert(organizations).values({
+					id: orgHealthy,
+					name: "Здоровая клиника эквайринга",
+				});
+				await upsertClinicSecret({
+					organizationId: orgHealthy,
+					scopeType: "org",
+					scopeId: orgHealthy,
+					secretKey: "acquiring.sberbank.webhook_secret",
+					providerGroup: "finance",
+					plaintextValue: healthySecret,
+					changeSource: "api",
+					tx,
+				});
+			});
+
+			// 1. Direct revoked legacy signature against orgCorrupt MUST return 500 (NOT 200 and NOT 401)
+			const basePayload = {
+				orderId: "w4-corrupt-only-order",
+				organizationId: orgCorrupt,
+				status: "deposited",
+			};
+			const legacyRes = await app.inject({
+				method: "POST",
+				url: "/webhook",
+				payload: {
+					...basePayload,
+					checksum: computeSberHmac(basePayload, revokedLegacySecret),
+				},
+			});
+			assert.equal(legacyRes.statusCode, 500, legacyRes.body);
+			assert.equal(legacyRes.json().error, "WebhookSecretDecryptFailed");
+			assert.equal(legacyRes.body.includes(revokedLegacySecret), false);
+			assert.equal(legacyRes.body.includes(envSecret), false);
+			assert.equal(legacyRes.body.includes("acquiring.sberbank.webhook_secret"), false);
+			assert.equal(legacyRes.body.includes("corrupted:"), false);
+
+			// 2. Global env secret MUST NOT bypass corrupted vault key either
+			const envRes = await app.inject({
+				method: "POST",
+				url: "/webhook",
+				payload: {
+					...basePayload,
+					checksum: computeSberHmac(basePayload, envSecret),
+				},
+			});
+			assert.equal(envRes.statusCode, 500, envRes.body);
+			assert.equal(envRes.json().error, "WebhookSecretDecryptFailed");
+
+			// 3. Multi-org ambiguous orderId [orgCorrupt, orgHealthy]:
+			//    healthy sibling webhook succeeds (200), while revoked secret fails closed (500).
+			await upsertPublicRouteIndex({
+				kind: "sber_order",
+				rawToken: sharedOrderId,
+				organizationId: orgCorrupt,
+			});
+			await upsertPublicRouteIndex({
+				kind: "sber_order",
+				rawToken: sharedOrderId,
+				organizationId: orgHealthy,
+			});
+			const sharedPayload = { orderId: sharedOrderId, status: "deposited" };
+			const healthySiblingRes = await app.inject({
+				method: "POST",
+				url: "/webhook",
+				payload: {
+					...sharedPayload,
+					checksum: computeSberHmac(sharedPayload, healthySecret),
+				},
+			});
+			assert.equal(healthySiblingRes.statusCode, 200, healthySiblingRes.body);
+			const revokedOnSharedRes = await app.inject({
+				method: "POST",
+				url: "/webhook",
+				payload: {
+					...sharedPayload,
+					checksum: computeSberHmac(sharedPayload, revokedLegacySecret),
+				},
+			});
+			assert.equal(revokedOnSharedRes.statusCode, 500, revokedOnSharedRes.body);
+			assert.equal(revokedOnSharedRes.json().error, "WebhookSecretDecryptFailed");
+
+			// 4. acquiringAdapterFactory: corrupted T-Bank secret throws 500 ACQUIRING_SECRET_DECRYPT_FAILED (no env fallback)
+			await assert.rejects(
+				() =>
+					withTenantReadCtx(orgCorrupt, (tx) =>
+						loadClinicAcquiringContextInTx(tx, orgCorrupt, "tbank"),
+					),
+				(err: unknown) => {
+					if (!(err instanceof AcquiringGatewayError)) return false;
+					assert.equal(err.code, "ACQUIRING_SECRET_DECRYPT_FAILED");
+					assert.equal(err.statusCode, 500);
+					assert.equal(err.retryable, false);
+					assert.equal(err.message.includes("acquiring.tbank.password"), false);
+					return true;
+				},
+			);
+
+			// 5. Missing Vault row (null) still resolves honestly (no 500):
+			//    webhook on orgMissing with no env -> 503 WebhookSecretNotConfigured;
+			//    acquiringAdapterFactory on orgMissing with no env -> AcquiringConfigError (501).
+			const orgMissing = fixtureUuid("acquiringVaultFailClosedW4", 3);
+			const prevNodeEnvW4 = process.env.NODE_ENV;
+			const prevWebhookGlobal = process.env.DENTE_WEBHOOK_SECRET;
+			const prevSberSecretKey = process.env.SBERBANK_SECRET_KEY;
+			await purgeFixtureOrganizations([orgMissing]);
+			try {
+				await withTenantWriteCtx(orgMissing, async (tx) => {
+					await tx.insert(organizations).values({
+						id: orgMissing,
+						name: "Клиника без ключей эквайринга",
+					});
+				});
+				process.env.NODE_ENV = "production";
+				delete process.env.SBERBANK_WEBHOOK_SECRET;
+				delete process.env.DENTE_WEBHOOK_SECRET;
+				delete process.env.SBERBANK_SECRET_KEY;
+				delete process.env.TBANK_TERMINAL_PASSWORD;
+				const missingPayload = {
+					orderId: "w4-missing-order",
+					organizationId: orgMissing,
+					status: "deposited",
+				};
+				const missingWhRes = await app.inject({
+					method: "POST",
+					url: "/webhook",
+					payload: {
+						...missingPayload,
+						checksum: computeSberHmac(missingPayload, revokedLegacySecret),
+					},
+				});
+				assert.equal(missingWhRes.statusCode, 503, missingWhRes.body);
+				await assert.rejects(
+					() =>
+						withTenantReadCtx(orgMissing, (tx) =>
+							loadClinicAcquiringContextInTx(tx, orgMissing, "tbank"),
+						),
+					(err: unknown) =>
+						err instanceof AcquiringGatewayError && err.code === "ACQUIRING_NOT_CONFIGURED",
+				);
+			} finally {
+				if (prevNodeEnvW4 === undefined) delete process.env.NODE_ENV;
+				else process.env.NODE_ENV = prevNodeEnvW4;
+				if (prevWebhookGlobal === undefined) delete process.env.DENTE_WEBHOOK_SECRET;
+				else process.env.DENTE_WEBHOOK_SECRET = prevWebhookGlobal;
+				if (prevSberSecretKey === undefined) delete process.env.SBERBANK_SECRET_KEY;
+				else process.env.SBERBANK_SECRET_KEY = prevSberSecretKey;
+				await purgeFixtureOrganizations([orgMissing]);
+			}
+			void AcquiringWebhookVaultDecryptError;
+		} finally {
+			await app.close();
+			if (prevSberEnv === undefined) delete process.env.SBERBANK_WEBHOOK_SECRET;
+			else process.env.SBERBANK_WEBHOOK_SECRET = prevSberEnv;
+			if (prevTbankEnv === undefined) delete process.env.TBANK_TERMINAL_PASSWORD;
+			else process.env.TBANK_TERMINAL_PASSWORD = prevTbankEnv;
+			await withCrossTenantInfra(async (tx) => {
+				await tx
+					.delete(publicRouteIndex)
+					.where(
+						sql`${publicRouteIndex.organizationId} IN (${orgCorrupt}::uuid, ${orgHealthy}::uuid)`,
+					);
+			});
+			await purgeFixtureOrganizations([orgCorrupt, orgHealthy]);
+		}
 	});
 });

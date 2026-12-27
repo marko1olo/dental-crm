@@ -10,6 +10,7 @@ import { createApiLogger, safeLogError } from "../../observability/index.js";
 import { resolveOperationalVaultSecret } from "../settings/clinicSecretVaultService.js";
 import {
 	AcquiringConfigError,
+	AcquiringGatewayError,
 	type AcquiringHttpTransportOptions,
 	type AcquiringProviderAdapter,
 	type AcquiringProviderCode,
@@ -93,6 +94,7 @@ function readSettingStr(
 async function readOptionalSecret(
 	tx: TenantDb,
 	organizationId: string,
+	providerCode: AcquiringProviderCode,
 	secretKey: string,
 ): Promise<string | undefined> {
 	try {
@@ -102,11 +104,17 @@ async function readOptionalSecret(
 		const plain = resolved?.plaintext?.trim();
 		return plain && plain.length > 0 ? plain : undefined;
 	} catch (err: unknown) {
-		logger.warn(
-			{ organizationId, secretKey, err: safeLogError(err) },
-			"Failed to resolve acquiring secret from clinic vault",
+		logger.error(
+			{ organizationId, providerCode, secretKey, err: safeLogError(err) },
+			"Failed to decrypt acquiring secret from clinic vault; refusing legacy/env fallback",
 		);
-		return undefined;
+		throw new AcquiringGatewayError(
+			providerCode,
+			"ACQUIRING_SECRET_DECRYPT_FAILED",
+			"Не удалось расшифровать ключ эквайринга из хранилища клиники. Сохраните его заново в настройках.",
+			500,
+			false,
+		);
 	}
 }
 
@@ -186,24 +194,24 @@ async function resolveSberbankConfigInTx(
 	readonly transport?: AcquiringHttpTransportOptions | undefined;
 }> {
 	const token =
-		(await readOptionalSecret(tx, organizationId, "acquiring.sberbank.token")) ??
+		(await readOptionalSecret(tx, organizationId, "sberbank", "acquiring.sberbank.token")) ??
 		process.env.SBERBANK_TERMINAL_TOKEN?.trim();
 	const userName =
 		readSettingStr(settingsMap, "finance.acquiring.sberbank.username") ??
-		(await readOptionalSecret(tx, organizationId, "acquiring.sberbank.user")) ??
+		(await readOptionalSecret(tx, organizationId, "sberbank", "acquiring.sberbank.user")) ??
 		process.env.SBERBANK_TERMINAL_USER?.trim();
 	const password =
-		(await readOptionalSecret(tx, organizationId, "acquiring.sberbank.password")) ??
+		(await readOptionalSecret(tx, organizationId, "sberbank", "acquiring.sberbank.password")) ??
 		process.env.SBERBANK_TERMINAL_PASSWORD?.trim();
 	const bearerToken =
-		(await readOptionalSecret(tx, organizationId, "acquiring.sberbank.bearer_token")) ??
+		(await readOptionalSecret(tx, organizationId, "sberbank", "acquiring.sberbank.bearer_token")) ??
 		process.env.SBERBANK_BEARER_TOKEN?.trim();
 	const ibmClientId =
-		(await readOptionalSecret(tx, organizationId, "acquiring.sberbank.ibm_client_id")) ??
+		(await readOptionalSecret(tx, organizationId, "sberbank", "acquiring.sberbank.ibm_client_id")) ??
 		process.env.SBERBANK_IBM_CLIENT_ID?.trim();
 	const webhookSecret =
-		(await readOptionalSecret(tx, organizationId, "acquiring.sberbank.webhook_secret")) ??
-		(await readOptionalSecret(tx, organizationId, "finance.acquiring.sber_webhook_secret")) ??
+		(await readOptionalSecret(tx, organizationId, "sberbank", "acquiring.sberbank.webhook_secret")) ??
+		(await readOptionalSecret(tx, organizationId, "sberbank", "finance.acquiring.sber_webhook_secret")) ??
 		process.env.SBERBANK_WEBHOOK_SECRET?.trim() ??
 		"";
 	const rawGatewayMode = readSettingStr(
@@ -222,6 +230,7 @@ async function resolveSberbankConfigInTx(
 	const isTestModeVault = await readOptionalSecret(
 		tx,
 		organizationId,
+		"sberbank",
 		"acquiring.sberbank.is_test_mode",
 	);
 	const isTestMode =
@@ -371,11 +380,11 @@ export async function loadClinicAcquiringContextInTx(
 	if (providerCode === "tbank") {
 		const terminalKey =
 			readSettingStr(settingsMap, "finance.acquiring.tbank.terminal_key") ??
-			(await readOptionalSecret(tx, organizationId, "acquiring.tbank.terminal_key")) ??
+			(await readOptionalSecret(tx, organizationId, providerCode, "acquiring.tbank.terminal_key")) ??
 			process.env.TBANK_TERMINAL_KEY?.trim() ??
 			"";
 		const password =
-			(await readOptionalSecret(tx, organizationId, "acquiring.tbank.password")) ??
+			(await readOptionalSecret(tx, organizationId, providerCode, "acquiring.tbank.password")) ??
 			process.env.TBANK_TERMINAL_PASSWORD?.trim() ??
 			"";
 		const baseUrl =
@@ -403,16 +412,17 @@ export async function loadClinicAcquiringContextInTx(
 	if (providerCode === "yookassa") {
 		const shopId =
 			readSettingStr(settingsMap, "finance.acquiring.yookassa.shop_id") ??
-			(await readOptionalSecret(tx, organizationId, "acquiring.yookassa.shop_id")) ??
+			(await readOptionalSecret(tx, organizationId, providerCode, "acquiring.yookassa.shop_id")) ??
 			process.env.YOOKASSA_SHOP_ID?.trim() ??
 			"";
 		const secretKey =
-			(await readOptionalSecret(tx, organizationId, "acquiring.yookassa.secret_key")) ??
+			(await readOptionalSecret(tx, organizationId, providerCode, "acquiring.yookassa.secret_key")) ??
 			process.env.YOOKASSA_SECRET_KEY?.trim() ??
 			"";
 		const webhookHmacSecret = await readOptionalSecret(
 			tx,
 			organizationId,
+			providerCode,
 			"acquiring.yookassa.webhook_secret",
 		);
 		const baseUrl =
@@ -440,17 +450,17 @@ export async function loadClinicAcquiringContextInTx(
 
 	if (providerCode === "alfa") {
 		const token =
-			(await readOptionalSecret(tx, organizationId, "acquiring.alfa.token")) ??
+			(await readOptionalSecret(tx, organizationId, providerCode, "acquiring.alfa.token")) ??
 			process.env.ALFABANK_API_TOKEN?.trim();
 		const userName =
 			readSettingStr(settingsMap, "finance.acquiring.alfa.username") ??
-			(await readOptionalSecret(tx, organizationId, "acquiring.alfa.username")) ??
+			(await readOptionalSecret(tx, organizationId, providerCode, "acquiring.alfa.username")) ??
 			process.env.ALFABANK_USERNAME?.trim();
 		const password =
-			(await readOptionalSecret(tx, organizationId, "acquiring.alfa.password")) ??
+			(await readOptionalSecret(tx, organizationId, providerCode, "acquiring.alfa.password")) ??
 			process.env.ALFABANK_PASSWORD?.trim();
 		const webhookSecret =
-			(await readOptionalSecret(tx, organizationId, "acquiring.alfa.webhook_secret")) ??
+			(await readOptionalSecret(tx, organizationId, providerCode, "acquiring.alfa.webhook_secret")) ??
 			process.env.ALFABANK_WEBHOOK_SECRET?.trim() ??
 			"";
 		const baseUrl =
@@ -496,13 +506,14 @@ export async function loadClinicAcquiringContextInTx(
 
 	if (providerCode === "stripe") {
 		const secretKey =
-			(await readOptionalSecret(tx, organizationId, "acquiring.stripe.secret_key")) ??
+			(await readOptionalSecret(tx, organizationId, providerCode, "acquiring.stripe.secret_key")) ??
 			process.env.STRIPE_SECRET_KEY?.trim() ??
 			"";
 		const webhookSigningSecret =
 			(await readOptionalSecret(
 				tx,
 				organizationId,
+				providerCode,
 				"acquiring.stripe.webhook_secret",
 			)) ??
 			process.env.STRIPE_WEBHOOK_SECRET?.trim() ??
@@ -535,18 +546,19 @@ export async function loadClinicAcquiringContextInTx(
 
 	if (providerCode === "kaspi") {
 		const apiKey =
-			(await readOptionalSecret(tx, organizationId, "acquiring.kaspi.api_key")) ??
+			(await readOptionalSecret(tx, organizationId, providerCode, "acquiring.kaspi.api_key")) ??
 			process.env.KASPI_PAY_API_KEY?.trim() ??
 			"";
 		const merchantId =
 			readSettingStr(settingsMap, "finance.acquiring.kaspi.merchant_id") ??
-			(await readOptionalSecret(tx, organizationId, "acquiring.kaspi.merchant_id")) ??
+			(await readOptionalSecret(tx, organizationId, providerCode, "acquiring.kaspi.merchant_id")) ??
 			process.env.KASPI_PAY_MERCHANT_ID?.trim() ??
 			"";
 		const webhookSecret =
 			(await readOptionalSecret(
 				tx,
 				organizationId,
+				providerCode,
 				"acquiring.kaspi.webhook_secret",
 			)) ??
 			process.env.KASPI_PAY_WEBHOOK_SECRET?.trim() ??
@@ -577,11 +589,11 @@ export async function loadClinicAcquiringContextInTx(
 	if (providerCode === "payme") {
 		const merchantId =
 			readSettingStr(settingsMap, "finance.acquiring.payme.merchant_id") ??
-			(await readOptionalSecret(tx, organizationId, "acquiring.payme.merchant_id")) ??
+			(await readOptionalSecret(tx, organizationId, providerCode, "acquiring.payme.merchant_id")) ??
 			process.env.PAYME_MERCHANT_ID?.trim() ??
 			"";
 		const secretKey =
-			(await readOptionalSecret(tx, organizationId, "acquiring.payme.secret_key")) ??
+			(await readOptionalSecret(tx, organizationId, providerCode, "acquiring.payme.secret_key")) ??
 			process.env.PAYME_SECRET_KEY?.trim() ??
 			"";
 		const defaultPackageCode = readSettingStr(
@@ -614,12 +626,12 @@ export async function loadClinicAcquiringContextInTx(
 	if (providerCode === "click") {
 		const serviceId =
 			readSettingStr(settingsMap, "finance.acquiring.click.service_id") ??
-			(await readOptionalSecret(tx, organizationId, "acquiring.click.service_id")) ??
+			(await readOptionalSecret(tx, organizationId, providerCode, "acquiring.click.service_id")) ??
 			process.env.CLICK_SERVICE_ID?.trim() ??
 			"";
 		const merchantId =
 			readSettingStr(settingsMap, "finance.acquiring.click.merchant_id") ??
-			(await readOptionalSecret(tx, organizationId, "acquiring.click.merchant_id")) ??
+			(await readOptionalSecret(tx, organizationId, providerCode, "acquiring.click.merchant_id")) ??
 			process.env.CLICK_MERCHANT_ID?.trim() ??
 			"";
 		const merchantUserId =
@@ -627,12 +639,13 @@ export async function loadClinicAcquiringContextInTx(
 			(await readOptionalSecret(
 				tx,
 				organizationId,
+				providerCode,
 				"acquiring.click.merchant_user_id",
 			)) ??
 			process.env.CLICK_MERCHANT_USER_ID?.trim() ??
 			"";
 		const secretKey =
-			(await readOptionalSecret(tx, organizationId, "acquiring.click.secret_key")) ??
+			(await readOptionalSecret(tx, organizationId, providerCode, "acquiring.click.secret_key")) ??
 			process.env.CLICK_SECRET_KEY?.trim() ??
 			"";
 		const defaultPackageCode = readSettingStr(
@@ -665,12 +678,12 @@ export async function loadClinicAcquiringContextInTx(
 	}
 
 	const bearerToken =
-		(await readOptionalSecret(tx, organizationId, "acquiring.tochka.bearer_token")) ??
+		(await readOptionalSecret(tx, organizationId, "tochka", "acquiring.tochka.bearer_token")) ??
 		process.env.TOCHKA_API_TOKEN?.trim() ??
 		"";
 	const customerCode =
 		readSettingStr(settingsMap, "finance.acquiring.tochka.customer_code") ??
-		(await readOptionalSecret(tx, organizationId, "acquiring.tochka.customer_code")) ??
+		(await readOptionalSecret(tx, organizationId, "tochka", "acquiring.tochka.customer_code")) ??
 		process.env.TOCHKA_CUSTOMER_CODE?.trim() ??
 		"";
 	const merchantId =
@@ -680,11 +693,12 @@ export async function loadClinicAcquiringContextInTx(
 		readSettingStr(settingsMap, "finance.acquiring.tochka.account_id") ??
 		process.env.TOCHKA_ACCOUNT_ID?.trim();
 	const webhookSecret =
-		(await readOptionalSecret(tx, organizationId, "acquiring.tochka.webhook_secret")) ??
+		(await readOptionalSecret(tx, organizationId, "tochka", "acquiring.tochka.webhook_secret")) ??
 		process.env.TOCHKA_WEBHOOK_SECRET?.trim();
 	const webhookPublicKeyPem = await readOptionalSecret(
 		tx,
 		organizationId,
+		"tochka",
 		"acquiring.tochka.webhook_public_key",
 	);
 	const baseUrl =

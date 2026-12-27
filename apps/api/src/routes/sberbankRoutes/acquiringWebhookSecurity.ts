@@ -33,9 +33,22 @@ export const ACQUIRING_WEBHOOK_SECRET_CANDIDATE_KEYS: Record<
 	],
 };
 
+export class AcquiringWebhookVaultDecryptError extends Error {
+	readonly code = "ACQUIRING_WEBHOOK_SECRET_DECRYPT_FAILED";
+	readonly statusCode = 500;
+	readonly retryable = false;
+
+	constructor(message: string) {
+		super(message);
+		this.name = "AcquiringWebhookVaultDecryptError";
+	}
+}
+
 /**
  * Resolves acquiring webhook HMAC secret(s) with canonical `acquiring.*` priority
  * and read-only fallback to legacy `finance.acquiring.*_webhook_secret` vault keys.
+ * Fails closed on vault decryption errors so a corrupted canonical secret never
+ * silently resurrects a revoked legacy key or global env fallback.
  */
 export async function resolveAcquiringWebhookVaultSecret(
 	orgId: string,
@@ -44,21 +57,25 @@ export async function resolveAcquiringWebhookVaultSecret(
 ): Promise<readonly string[]> {
 	const candidateKeys = ACQUIRING_WEBHOOK_SECRET_CANDIDATE_KEYS[channel];
 	for (const vaultKey of candidateKeys) {
+		let resolved: Awaited<ReturnType<typeof resolveOperationalVaultSecret>>;
 		try {
-			const resolved = await resolveOperationalVaultSecret(orgId, vaultKey, {
+			resolved = await resolveOperationalVaultSecret(orgId, vaultKey, {
 				tx,
 			});
-			const plain = resolved?.plaintext?.trim();
-			if (plain) {
-				// Canonical acquiring.* key strictly overrides legacy finance.acquiring.*_webhook_secret
-				// so rotating the canonical secret immediately revokes any old legacy value.
-				return [plain];
-			}
 		} catch (err) {
-			logger.warn(
-				{ err: safeLogError(err), organizationId: orgId, vaultKey },
-				"Failed to resolve acquiring webhook secret from vault; checking next fallback key",
+			logger.error(
+				{ err: safeLogError(err), organizationId: orgId, vaultKey, channel },
+				"Failed to decrypt acquiring webhook secret from vault; refusing legacy/env fallback",
 			);
+			throw new AcquiringWebhookVaultDecryptError(
+				"Не удалось расшифровать ключ уведомлений эквайринга из хранилища клиники. Сохраните его заново в настройках.",
+			);
+		}
+		const plain = resolved?.plaintext?.trim();
+		if (plain) {
+			// Canonical acquiring.* key strictly overrides legacy finance.acquiring.*_webhook_secret
+			// so rotating the canonical secret immediately revokes any old legacy value.
+			return [plain];
 		}
 	}
 	return [];
@@ -123,43 +140,60 @@ async function resolvePerClinicWebhookSecrets(
 	channel: AcquiringWebhookChannel,
 	orderId: string,
 	payloadOrgId: string | undefined,
-): Promise<readonly string[]> {
+): Promise<{
+	readonly secrets: readonly string[];
+	readonly decryptError: AcquiringWebhookVaultDecryptError | null;
+}> {
 	const candidateOrgIds = await resolveAcquiringWebhookCandidateOrgIds(
 		channel,
 		orderId,
 		payloadOrgId,
 	);
 	if (candidateOrgIds.length === 0) {
-		return [];
+		return { secrets: [], decryptError: null };
 	}
 
 	const collectedSecrets: string[] = [];
+	let decryptError: AcquiringWebhookVaultDecryptError | null = null;
 
 	for (const orgId of candidateOrgIds) {
-		await withTenantReadCtx(orgId, async (tx) => {
-			const vaultSecrets = await resolveAcquiringWebhookVaultSecret(orgId, channel, tx);
-			collectedSecrets.push(...vaultSecrets);
+		try {
+			await withTenantReadCtx(orgId, async (tx) => {
+				const vaultSecrets = await resolveAcquiringWebhookVaultSecret(orgId, channel, tx);
+				collectedSecrets.push(...vaultSecrets);
 
-			const secretColumn =
-				channel === "sber_pos"
-					? organizations.sberPosWebhookSecret
-					: channel === "sberbank"
-						? organizations.sberbankWebhookSecret
-						: organizations.sbpWebhookSecret;
+				const secretColumn =
+					channel === "sber_pos"
+						? organizations.sberPosWebhookSecret
+						: channel === "sberbank"
+							? organizations.sberbankWebhookSecret
+							: organizations.sbpWebhookSecret;
 
-			const [orgRow] = await tx
-				.select({ secret: secretColumn })
-				.from(organizations)
-				.where(eq(organizations.id, orgId))
-				.limit(1);
-			const legacy = orgRow?.secret?.trim() ?? "";
-			if (legacy.length > 0) {
-				collectedSecrets.push(legacy);
+				const [orgRow] = await tx
+					.select({ secret: secretColumn })
+					.from(organizations)
+					.where(eq(organizations.id, orgId))
+					.limit(1);
+				const legacy = orgRow?.secret?.trim() ?? "";
+				if (legacy.length > 0) {
+					collectedSecrets.push(legacy);
+				}
+			});
+		} catch (err: unknown) {
+			if (err instanceof AcquiringWebhookVaultDecryptError) {
+				// Isolate vault failure per tenant so a corrupt sibling org cannot DoS healthy clinics,
+				// while also skipping this org's legacy DB webhook column.
+				decryptError = err;
+				continue;
 			}
-		});
+			throw err;
+		}
 	}
 
-	return Array.from(new Set(collectedSecrets));
+	return {
+		secrets: Array.from(new Set(collectedSecrets)),
+		decryptError,
+	};
 }
 
 function buildValidatedPayload(
@@ -300,17 +334,26 @@ export async function verifyAndResolveAcquiringWebhook(
 	}
 
 	const payloadOrgId = stringField(payload, "organizationId");
-	const perClinicSecrets = await resolvePerClinicWebhookSecrets(
+	const perClinic = await resolvePerClinicWebhookSecrets(
 		channel,
 		orderId,
 		payloadOrgId,
 	);
 
+	// Fail closed when a clinic's vaulted secret cannot be decrypted and no healthy sibling secret exists.
+	if (perClinic.secrets.length === 0 && perClinic.decryptError) {
+		await reply.status(500).send({
+			error: "WebhookSecretDecryptFailed",
+			message: perClinic.decryptError.message,
+		});
+		return { ok: false };
+	}
+
 	// Per-clinic secret exclusively isolates that clinic: never accept global env fallback when org secret is set.
 	const envOrDevSecret = resolveEnvWebhookSecret(channel) || devFallbackSecret(channel);
 	const candidateSecrets =
-		perClinicSecrets.length > 0
-			? perClinicSecrets
+		perClinic.secrets.length > 0
+			? perClinic.secrets
 			: envOrDevSecret
 				? [envOrDevSecret]
 				: [];
@@ -335,6 +378,13 @@ export async function verifyAndResolveAcquiringWebhook(
 	);
 
 	if (!isValidSignature) {
+		if (perClinic.decryptError) {
+			await reply.status(500).send({
+				error: "WebhookSecretDecryptFailed",
+				message: perClinic.decryptError.message,
+			});
+			return { ok: false };
+		}
 		await reply.status(401).send(
 			channel === "sbp"
 				? {

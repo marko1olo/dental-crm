@@ -1,11 +1,23 @@
 import test, { describe } from "node:test";
 import assert from "node:assert/strict";
+import { eq } from "drizzle-orm";
+import { withTenantReadCtx, withTenantWriteCtx } from "../../db/rls.js";
+import { communicationOutbox, organizations } from "../../db/schema.js";
+import { clinicEncryptedSecrets } from "../../db/schema/settingsV2.js";
 import {
+	fixtureUuid,
+	purgeFixtureOrganizations,
+} from "../../tests/support/fixtureOrganizations.js";
+import { upsertClinicSecret } from "../settings/clinicSecretVaultService.js";
+import {
+	ChannelSecretDecryptError,
 	isMachineDeliverableChannel,
 	MACHINE_DELIVERABLE_CHANNELS,
+	resolveChannelCredentials,
 	resolveSmsCredentialsSelection,
 	sendThroughChannel,
 } from "./channelRouter.js";
+import { dispatchDueMessages } from "./dispatch/dispatcherCore.js";
 
 describe("isMachineDeliverableChannel", () => {
   test("Returns true for all machine deliverable channels", () => {
@@ -162,6 +174,131 @@ describe("resolveSmsCredentialsSelection (no silent smsru fallback)", () => {
     if (!sendRes.ok) {
       assert.equal(sendRes.errorClass, "not_configured");
       assert.ok(sendRes.errorMessage.includes("неподдерживаемый"));
+    }
+  });
+});
+
+describe("Wave 4 fail-closed Vault: channelRouter & dispatcherCore multi-org isolation", () => {
+  test("throws ChannelSecretDecryptError on corrupt canonical key (refusing legacy/env fallback) and isolates corrupt org in dispatchDueMessages", async () => {
+    const orgCorrupt = fixtureUuid("channelRouterVaultFailClosedW4", 1);
+    const orgHealthy = fixtureUuid("channelRouterVaultFailClosedW4", 2);
+    const prevEnv = process.env.DENTE_SMS_API_ID;
+    const legacyKey = "legacy-sms-api-id-must-not-fallback";
+    process.env.DENTE_SMS_API_ID = "global-env-sms-must-not-fallback";
+
+    await purgeFixtureOrganizations([orgCorrupt, orgHealthy]);
+    try {
+      await withTenantWriteCtx(orgCorrupt, async (tx) => {
+        await tx.insert(organizations).values({
+          id: orgCorrupt,
+          name: "Клиника битого ключа SMS",
+        });
+        await upsertClinicSecret({
+          organizationId: orgCorrupt,
+          scopeType: "org",
+          scopeId: orgCorrupt,
+          secretKey: "sms.api_id",
+          providerGroup: "messengers",
+          plaintextValue: legacyKey,
+          changeSource: "api",
+          tx,
+        });
+        await tx.insert(clinicEncryptedSecrets).values({
+          organizationId: orgCorrupt,
+          scopeType: "org",
+          scopeId: orgCorrupt,
+          secretKey: "integrations.sms.api_id",
+          providerGroup: "messengers",
+          encryptedPayload: "corrupted:not-valid-aes-gcm-payload",
+          encryptionKid: "corrupt-kid",
+          maskedHint: "***bad",
+        });
+        await tx.insert(communicationOutbox).values({
+          organizationId: orgCorrupt,
+          channel: "sms",
+          intent: "general",
+          scope: "service",
+          recipientAddress: "+79990001122",
+          body: "Проверка изоляции",
+          status: "queued",
+          dedupeKey: `w4-corrupt-${orgCorrupt}`,
+        });
+      });
+
+      await withTenantWriteCtx(orgHealthy, async (tx) => {
+        await tx.insert(organizations).values({
+          id: orgHealthy,
+          name: "Здоровая клиника SMS",
+        });
+        await tx.insert(communicationOutbox).values({
+          organizationId: orgHealthy,
+          channel: "phone",
+          intent: "general",
+          scope: "service",
+          recipientAddress: "+79990003344",
+          body: "Задача сотруднику",
+          status: "queued",
+          dedupeKey: `w4-healthy-${orgHealthy}`,
+        });
+      });
+
+      await assert.rejects(
+        () => resolveChannelCredentials(orgCorrupt, process.env),
+        (err: unknown) => {
+          assert.ok(err instanceof ChannelSecretDecryptError);
+          assert.equal(err.code, "CHANNEL_SECRET_DECRYPT_FAILED");
+          assert.equal(err.statusCode, 500);
+          assert.equal(err.retryable, false);
+          assert.equal(err.message.includes("integrations.sms.api_id"), false);
+          assert.equal(err.message.includes(legacyKey), false);
+          return true;
+        },
+      );
+
+      // Run batch for orgCorrupt: marks failed/auth without throwing
+      const corruptReport = await dispatchDueMessages({
+        organizationId: orgCorrupt,
+        batchSize: 10,
+      });
+      assert.equal(corruptReport.failed, 1);
+
+      const [corruptRow] = await withTenantReadCtx(orgCorrupt, (tx) =>
+        tx
+          .select()
+          .from(communicationOutbox)
+          .where(eq(communicationOutbox.organizationId, orgCorrupt))
+          .limit(1),
+      );
+      assert.equal(corruptRow?.status, "failed");
+      assert.equal(corruptRow?.lastErrorClass, "auth");
+
+      // Healthy org still dispatches cleanly (missing vault secret -> honest not_configured, not 500)
+      const healthyReport = await dispatchDueMessages({
+        organizationId: orgHealthy,
+        batchSize: 10,
+      });
+      assert.equal(healthyReport.failed, 0);
+      assert.equal(healthyReport.claimed, 1);
+
+      // Valid vaulted secret resolves cleanly
+      await withTenantWriteCtx(orgHealthy, async (tx) => {
+        await upsertClinicSecret({
+          organizationId: orgHealthy,
+          scopeType: "org",
+          scopeId: orgHealthy,
+          secretKey: "integrations.sms.api_id",
+          providerGroup: "messengers",
+          plaintextValue: "valid-sms-api-id-2026",
+          changeSource: "api",
+          tx,
+        });
+      });
+      const healthyCreds = await resolveChannelCredentials(orgHealthy, process.env);
+      assert.equal(healthyCreds.sms?.apiId, "valid-sms-api-id-2026");
+    } finally {
+      if (prevEnv === undefined) delete process.env.DENTE_SMS_API_ID;
+      else process.env.DENTE_SMS_API_ID = prevEnv;
+      await purgeFixtureOrganizations([orgCorrupt, orgHealthy]);
     }
   });
 });

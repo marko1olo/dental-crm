@@ -1,15 +1,25 @@
 import assert from "node:assert/strict";
 import { createHash } from "node:crypto";
 import { describe, test } from "node:test";
+import Fastify from "fastify";
+import { withTenantWriteCtx } from "../../db/rls.js";
+import { organizations } from "../../db/schema.js";
+import { clinicEncryptedSecrets } from "../../db/schema/settingsV2.js";
 import {
 	authenticatePbxWebhook,
 	isForbiddenPrivateIp,
 	normalizePhoneNumber,
 	validateSsrfSafeRecordingUrl,
 } from "../../routes/telephony/index.js";
+import {
+	resolveOrgTelephonySecrets,
+	TelephonySecretDecryptError,
+} from "../../services/telephony/telephonySecurity.js";
+import { upsertClinicSecret } from "../../services/settings/clinicSecretVaultService.js";
 import { checkReplayTimestamp } from "../../routes/telephony/telephonyEngine.js";
 import { getAudioCachePath } from "../../routes/telephony/telephonyRecordingStreamHandler.js";
 import { TelephonyGatewayService } from "../../services/telephony/telephonyGatewayService.js";
+import { fixtureUuid, purgeFixtureOrganizations } from "../support/fixtureOrganizations.js";
 
 describe("IP Telephony Phone Normalization & E.164 Standards", () => {
 	test("normalizes standard Russian 11-digit mobile numbers with +7 and 8", () => {
@@ -267,5 +277,112 @@ describe("Telephony Gateway Failover Persistence", () => {
 
 		// Reset back
 		await TelephonyGatewayService.setForcedFailover(orgId, false);
+	});
+});
+
+describe("Wave 4 fail-closed Vault: telephonySecurity", () => {
+	test("returns 500 TELEPHONY_SECRET_DECRYPT_FAILED on corrupted vault secret without falling back to legacy flags or env", async () => {
+		const orgId = fixtureUuid("telephonySecurityVaultW4", 1);
+		const prevEnv = process.env.TELEPHONY_WEBHOOK_SECRET;
+		const prevNodeEnv = process.env.NODE_ENV;
+		const legacySecret = "legacy-flag-megafon-must-not-verify";
+		const envSecret = "global-env-telephony-must-not-verify";
+		process.env.NODE_ENV = "production";
+		process.env.TELEPHONY_WEBHOOK_SECRET = envSecret;
+
+		const app = Fastify({ logger: false });
+		app.post("/pbx-check", async (req, reply) => {
+			const ok = await authenticatePbxWebhook(req, reply, orgId, {
+				crm_token: legacySecret,
+			});
+			if (!ok) return;
+			return reply.status(200).send({ ok: true });
+		});
+		await app.ready();
+
+		await purgeFixtureOrganizations([orgId]);
+		try {
+			await withTenantWriteCtx(orgId, async (tx) => {
+				await tx.insert(organizations).values({
+					id: orgId,
+					name: "Клиника битого ключа телефонии",
+					workspaceFeatureFlags: { megafonCrmToken: legacySecret },
+				});
+				await tx.insert(clinicEncryptedSecrets).values({
+					organizationId: orgId,
+					scopeType: "org",
+					scopeId: orgId,
+					secretKey: "telephony.megafon.crm_token",
+					providerGroup: "telephony",
+					encryptedPayload: "corrupted:not-valid-aes-gcm-payload",
+					encryptionKid: "corrupt-kid",
+					maskedHint: "***bad",
+				});
+			});
+
+			await assert.rejects(
+				() => resolveOrgTelephonySecrets(orgId),
+				(err: unknown) => {
+					assert.ok(err instanceof TelephonySecretDecryptError);
+					assert.equal(err.code, "TELEPHONY_SECRET_DECRYPT_FAILED");
+					assert.equal(err.statusCode, 500);
+					assert.equal(err.message.includes("telephony.megafon.crm_token"), false);
+					return true;
+				},
+			);
+
+			const res = await app.inject({
+				method: "POST",
+				url: "/pbx-check",
+				headers: { "x-dente-webhook-secret": envSecret },
+				payload: {},
+			});
+			assert.equal(res.statusCode, 500, res.body);
+			assert.equal(res.json().error, "TELEPHONY_SECRET_DECRYPT_FAILED");
+			assert.equal(res.body.includes(legacySecret), false);
+			assert.equal(res.body.includes(envSecret), false);
+
+			// Missing vault row -> empty object (no 500), valid vault row -> resolved secret
+			const orgValid = fixtureUuid("telephonySecurityVaultW4", 2);
+			const orgMissing = fixtureUuid("telephonySecurityVaultW4", 3);
+			await purgeFixtureOrganizations([orgValid, orgMissing]);
+			try {
+				await withTenantWriteCtx(orgValid, async (tx) => {
+					await tx.insert(organizations).values({
+						id: orgValid,
+						name: "Клиника валидного ключа телефонии",
+					});
+					await upsertClinicSecret({
+						organizationId: orgValid,
+						scopeType: "org",
+						scopeId: orgValid,
+						secretKey: "telephony.megafon.crm_token",
+						providerGroup: "telephony",
+						plaintextValue: "valid-megafon-token-2026",
+						changeSource: "api",
+						tx,
+					});
+				});
+				await withTenantWriteCtx(orgMissing, async (tx) => {
+					await tx.insert(organizations).values({
+						id: orgMissing,
+						name: "Клиника без ключа телефонии",
+					});
+				});
+				const validSecrets = await resolveOrgTelephonySecrets(orgValid);
+				assert.equal(validSecrets.megafonCrmToken, "valid-megafon-token-2026");
+				const missingSecrets = await resolveOrgTelephonySecrets(orgMissing);
+				assert.equal(missingSecrets.megafonCrmToken, undefined);
+			} finally {
+				await purgeFixtureOrganizations([orgValid, orgMissing]);
+			}
+		} finally {
+			await app.close();
+			if (prevEnv === undefined) delete process.env.TELEPHONY_WEBHOOK_SECRET;
+			else process.env.TELEPHONY_WEBHOOK_SECRET = prevEnv;
+			if (prevNodeEnv === undefined) delete process.env.NODE_ENV;
+			else process.env.NODE_ENV = prevNodeEnv;
+			await purgeFixtureOrganizations([orgId]);
+		}
 	});
 });

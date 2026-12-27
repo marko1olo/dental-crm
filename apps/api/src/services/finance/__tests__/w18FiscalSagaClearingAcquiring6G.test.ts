@@ -10,7 +10,6 @@ import {
 import { eq, sql } from "drizzle-orm";
 import type { FastifyInstance } from "fastify";
 import yazl from "yazl";
-import { dbRaw } from "../../../db/client.js";
 import { withTenantReadCtx, withTenantWriteCtx } from "../../../db/rls.js";
 import {
 	acquiringReconcileBatches,
@@ -174,22 +173,6 @@ describe("Wave W18 (DDL 0344): Финансовая броня 2.0 — Saga, MIN
 		process.env.DENTE_STRICT_TENANT_DB_TRAP = "1";
 		resetAuthSecretCacheForTests();
 		clearInMemoryIdempotencyCache();
-
-		const roleCheck = await dbRaw.execute(
-			sql`SELECT (rolsuper OR rolbypassrls) AS needs_role_switch FROM pg_roles WHERE rolname = current_user`,
-		);
-		if (Boolean(Reflect.get(roleCheck.rows[0] ?? {}, "needs_role_switch"))) {
-			await dbRaw.execute(sql`
-				DO $$ BEGIN
-					IF NOT EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'dente_rls_tester') THEN
-						CREATE ROLE dente_rls_tester NOSUPERUSER NOBYPASSRLS;
-					END IF;
-				END $$;
-				GRANT USAGE ON SCHEMA public TO dente_rls_tester;
-				GRANT SELECT, INSERT, UPDATE, DELETE ON ALL TABLES IN SCHEMA public TO dente_rls_tester;
-				GRANT ALL ON ALL SEQUENCES IN SCHEMA public TO dente_rls_tester;
-			`);
-		}
 
 		await purgeFixtureOrganizations([ORG_A, ORG_B]);
 
@@ -882,7 +865,7 @@ describe("Wave W18 (DDL 0344): Финансовая броня 2.0 — Saga, MIN
 		assert.equal(jsonReplay.batchId, jsonFirst.batchId);
 	});
 
-	it("5. PG18 FORCE RLS (dente_rls_tester) isolates all 5 tables of DDL 0344 across tenants and blocks 401/422 mutations", async () => {
+	it("5. PG18 FORCE RLS (tx-local unprivileged role) isolates all 5 tables of DDL 0344 across tenants and blocks 401/422 mutations", async () => {
 		const unauth = await app.inject({
 			method: "GET",
 			url: "/api/v1/finance/clearing/summary",

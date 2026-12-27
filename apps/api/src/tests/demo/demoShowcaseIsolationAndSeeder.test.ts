@@ -629,7 +629,7 @@ test("Demo Showcase Seeder & Multi-tenant RLS Isolation Suite (Mandates 8c, 8f, 
 				.where(eq(serviceCatalogItems.organizationId, DEMO_SHOWCASE_ORG_ID));
 			const inactiveBefore = demoCatalogRows.filter((r) => !r.isActive).length;
 			const activeCatalogIds = new Set(demoCatalogRows.filter((r) => r.isActive).map((r) => r.id));
-			assert.equal(activeCatalogIds.size, 30, "Demo clinic must keep 30 active baseline services");
+			assert.equal(activeCatalogIds.size, 33, "Demo clinic must keep all 33 active baseline services (BASELINE_804N_PRICELIST_SERVICES)");
 			const implantCrownCodeIds = new Set(
 				demoCatalogRows.filter((r) => r.code === "A16.07.006.004").map((r) => r.id),
 			);
@@ -713,7 +713,11 @@ test("Demo Showcase Seeder & Multi-tenant RLS Isolation Suite (Mandates 8c, 8f, 
 					.select({ isActive: serviceCatalogItems.isActive })
 					.from(serviceCatalogItems)
 					.where(eq(serviceCatalogItems.organizationId, DEMO_SHOWCASE_ORG_ID));
-				assert.equal(afterReplace.filter((r) => r.isActive).length, 30);
+				assert.equal(
+					afterReplace.filter((r) => r.isActive).length,
+					33,
+					"Repeated replace:true must keep all 33 active baseline services",
+				);
 				assert.equal(
 					afterReplace.filter((r) => !r.isActive).length,
 					inactiveBefore,

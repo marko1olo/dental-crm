@@ -695,7 +695,8 @@ describe(
 								reqTimestamp: 1733520000000,
 								inst: "cdn01",
 								ver: "1",
-								codes: [{ cis: "VALID_CODE", valid: true, verified: true, found: true, isBlocked: false }],
+								// Official CRPT True API /codes/check fields (PP RF 1944): realizable & utilised required
+								codes: [{ cis: "VALID_CODE", valid: true, verified: true, found: true, realizable: true, utilised: true, isBlocked: false, sold: false }],
 							}),
 						);
 						return;
@@ -707,7 +708,7 @@ describe(
 							JSON.stringify({
 								reqId: "local-req-2",
 								reqTimestamp: 1733520001000,
-								codes: [{ cis: "BLOCKED_CODE", valid: true, verified: true, found: true, isBlocked: true, errorMessage: "Уже продан" }],
+								codes: [{ cis: "BLOCKED_CODE", valid: true, verified: true, found: true, realizable: true, utilised: true, isBlocked: true, sold: true, errorMessage: "Уже продан" }],
 							}),
 						);
 						return;

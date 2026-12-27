@@ -26,6 +26,17 @@ export interface SbpQrRouteDeps {
 	readonly clock?: SystemClock | undefined;
 }
 
+export class SbpSecretDecryptError extends Error {
+	readonly code = "SBP_SECRET_DECRYPT_FAILED";
+	readonly statusCode = 500;
+	readonly retryable = false;
+
+	constructor(message: string) {
+		super(message);
+		this.name = "SbpSecretDecryptError";
+	}
+}
+
 export async function handleGenerateQr(
 	request: FastifyRequest,
 	reply: FastifyReply,
@@ -76,72 +87,101 @@ export async function handleGenerateQr(
 		});
 	}
 
-	const preflight = await withTenantReadCtx(orgId, async (tx) => {
-		const bodyPatientId =
-			parsed.data.patientId && isValidUuid(parsed.data.patientId)
-				? parsed.data.patientId
-				: null;
-		const validInvoiceId = rawInvoiceId;
+	let preflight:
+		| { readonly status: "invoice_not_found" }
+		| {
+				readonly status: "ok";
+				readonly validInvoiceId: string | null;
+				readonly resolvedPatientId: string | null;
+				readonly resolvedVisitId: string | null;
+				readonly providerConfig: {
+					readonly qrcEndpoint: string | undefined;
+					readonly apiToken: string | undefined;
+					readonly merchantId: string | undefined;
+					readonly hasClinicMerchantConfig: boolean;
+				};
+		  };
+	try {
+		preflight = await withTenantReadCtx(orgId, async (tx) => {
+			const bodyPatientId =
+				parsed.data.patientId && isValidUuid(parsed.data.patientId)
+					? parsed.data.patientId
+					: null;
+			const validInvoiceId = rawInvoiceId;
 
-		let resolvedPatientId = bodyPatientId;
-		let resolvedVisitId: string | null = null;
-		if (validInvoiceId) {
-			const [invoice] = await tx
-				.select({
-					patientId: patientInvoices.patientId,
-					visitId: patientInvoices.visitId,
-				})
-				.from(patientInvoices)
-				.where(
-					and(
-						eq(patientInvoices.id, validInvoiceId),
-						eq(patientInvoices.organizationId, orgId),
-					),
-				)
+			let resolvedPatientId = bodyPatientId;
+			let resolvedVisitId: string | null = null;
+			if (validInvoiceId) {
+				const [invoice] = await tx
+					.select({
+						patientId: patientInvoices.patientId,
+						visitId: patientInvoices.visitId,
+					})
+					.from(patientInvoices)
+					.where(
+						and(
+							eq(patientInvoices.id, validInvoiceId),
+							eq(patientInvoices.organizationId, orgId),
+						),
+					)
+					.limit(1);
+				if (!invoice) {
+					return { status: "invoice_not_found" as const };
+				}
+				resolvedPatientId = resolvedPatientId ?? invoice.patientId;
+				resolvedVisitId = invoice.visitId ?? null;
+			}
+
+			const [orgRow] = await tx
+				.select({ sbpWebhookSecret: organizations.sbpWebhookSecret })
+				.from(organizations)
+				.where(eq(organizations.id, orgId))
 				.limit(1);
-			if (!invoice) {
-				return { status: "invoice_not_found" as const };
-			}
-			resolvedPatientId = resolvedPatientId ?? invoice.patientId;
-			resolvedVisitId = invoice.visitId ?? null;
+
+			const readOptionalSbpSecret = async (secretKey: string) => {
+				try {
+					return await resolveOperationalVaultSecret(orgId, secretKey, { tx });
+				} catch (err: unknown) {
+					request.log.error(
+						{ err: safeLogError(err), organizationId: orgId, secretKey },
+						"Failed to decrypt SBP vault secret; refusing legacy fallback",
+					);
+					throw new SbpSecretDecryptError(
+						"Не удалось расшифровать ключ СБП из хранилища клиники. Сохраните его заново в настройках.",
+					);
+				}
+			};
+			// Sequential awaits keep vault secret lookups serialized on the single PG18 transaction connection (pg v9 safe).
+			const endpointSec = await readOptionalSbpSecret("acquiring.sbp.qrc_endpoint");
+			const tokenSec = await readOptionalSbpSecret("acquiring.sbp.api_token");
+			const merchantSec = await readOptionalSbpSecret("acquiring.sbp.merchant_id");
+
+			return {
+				status: "ok" as const,
+				validInvoiceId,
+				resolvedPatientId,
+				resolvedVisitId,
+				providerConfig: {
+					qrcEndpoint: endpointSec?.plaintext?.trim(),
+					apiToken: tokenSec?.plaintext?.trim(),
+					merchantId: merchantSec?.plaintext?.trim(),
+					hasClinicMerchantConfig: Boolean(
+						endpointSec?.plaintext?.trim() ||
+							merchantSec?.plaintext?.trim() ||
+							orgRow?.sbpWebhookSecret?.trim(),
+					),
+				},
+			};
+		});
+	} catch (err: unknown) {
+		if (err instanceof SbpSecretDecryptError) {
+			return reply.code(err.statusCode).send({
+				error: err.code,
+				message: err.message,
+			});
 		}
-
-		const [orgRow] = await tx
-			.select({ sbpWebhookSecret: organizations.sbpWebhookSecret })
-			.from(organizations)
-			.where(eq(organizations.id, orgId))
-			.limit(1);
-
-		const readOptionalSbpSecret = async (secretKey: string) => {
-			try {
-				return await resolveOperationalVaultSecret(orgId, secretKey, { tx });
-			} catch (err: unknown) {
-				request.log.warn({ err, organizationId: orgId, secretKey }, "SBP vault secret lookup failed");
-				return null;
-			}
-		};
-		// Sequential awaits keep vault secret lookups serialized on the single PG18 transaction connection (pg v9 safe).
-		const endpointSec = await readOptionalSbpSecret("acquiring.sbp.qrc_endpoint");
-		const tokenSec = await readOptionalSbpSecret("acquiring.sbp.api_token");
-		const merchantSec = await readOptionalSbpSecret("acquiring.sbp.merchant_id");
-
-		return {
-			status: "ok" as const,
-			validInvoiceId,
-			resolvedPatientId,
-			resolvedVisitId,
-			providerConfig: {
-				qrcEndpoint: endpointSec?.plaintext?.trim(),
-				apiToken: tokenSec?.plaintext?.trim(),
-				merchantId: merchantSec?.plaintext?.trim(),
-				hasClinicMerchantConfig: Boolean(
-					endpointSec?.plaintext?.trim() ||
-						merchantSec?.plaintext?.trim() ||
-						orgRow?.sbpWebhookSecret?.trim(),
-				),
-			},
-		};
-	});
+		throw err;
+	}
 
 	if (preflight.status === "invoice_not_found") {
 		return reply.code(404).send({

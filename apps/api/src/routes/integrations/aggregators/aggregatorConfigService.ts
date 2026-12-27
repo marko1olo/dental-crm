@@ -23,6 +23,7 @@ import {
 	upsertClinicSecret,
 } from "../../../services/settings/clinicSecretVaultService.js";
 import {
+	AggregatorGatewayError,
 	assertAggregatorSafeUrl,
 	isPlainRecord,
 } from "./aggregatorTransport.js";
@@ -140,6 +141,7 @@ function parseStoredConfig(
 async function readVaultSecretSafe(
 	tx: TenantDb,
 	organizationId: string,
+	channel: AggregatorChannel,
 	secretKey: string,
 ): Promise<string | null> {
 	try {
@@ -147,11 +149,16 @@ async function readVaultSecretSafe(
 		const val = res?.plaintext?.trim();
 		return val && val.length > 0 ? val : null;
 	} catch (err: unknown) {
-		logger.warn(
-			{ organizationId, secretKey, err: safeLogError(err) },
-			"Failed to resolve aggregator secret from clinic vault",
+		logger.error(
+			{ organizationId, channel, secretKey, err: safeLogError(err) },
+			"Failed to decrypt aggregator secret from clinic vault; refusing fallback",
 		);
-		return null;
+		throw new AggregatorGatewayError(
+			channel,
+			"AGGREGATOR_SECRET_DECRYPT_FAILED",
+			"Не удалось расшифровать ключ агрегатора из хранилища клиники. Сохраните его заново в настройках.",
+			500,
+		);
 	}
 }
 
@@ -176,10 +183,10 @@ export async function loadAggregatorConfigInTx(
 
 	const stored = parseStoredConfig(channel, row?.valueJson);
 	const apiToken = includeSecrets
-		? await readVaultSecretSafe(tx, organizationId, aggregatorSecretKey(channel, "api_token"))
+		? await readVaultSecretSafe(tx, organizationId, channel, aggregatorSecretKey(channel, "api_token"))
 		: null;
 	const webhookSecret = includeSecrets
-		? await readVaultSecretSafe(tx, organizationId, aggregatorSecretKey(channel, "webhook_secret"))
+		? await readVaultSecretSafe(tx, organizationId, channel, aggregatorSecretKey(channel, "webhook_secret"))
 		: null;
 
 	return {
@@ -274,11 +281,13 @@ export async function listAggregatorConfigsInTx(
 		const apiToken = await readVaultSecretSafe(
 			tx,
 			organizationId,
+			channel,
 			aggregatorSecretKey(channel, "api_token"),
 		);
 		const webhookSecret = await readVaultSecretSafe(
 			tx,
 			organizationId,
+			channel,
 			aggregatorSecretKey(channel, "webhook_secret"),
 		);
 		const authHealth = evaluateStoredIntegrationHealth({

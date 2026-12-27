@@ -3,7 +3,6 @@ import { after, before, describe, it } from "node:test";
 import { eq, sql } from "drizzle-orm";
 import { generateUuidV7 } from "@dental/shared";
 import type { FastifyInstance } from "fastify";
-import { dbRaw } from "../../db/client.js";
 import { withTenantWriteCtx } from "../../db/rls.js";
 import {
 	aiUsageLedger,
@@ -30,33 +29,36 @@ import {
 import { PORTAL_TOKEN_KIND } from "../../routes/portal/types.js";
 import { authTokenSecret, resetAuthSecretCacheForTests } from "../../security/authSecret.js";
 import { createDenteApiApp } from "../../server.js";
+import { fixtureUuid } from "../support/fixtureOrganizations.js";
 import { withTxLocalRlsTesterRole } from "../support/rlsTesterRole.js";
 import { signToken } from "../../utils/cryptoHelper.js";
 
-const ORG_A = "01950000-0000-7000-8000-00000000a101";
-const ORG_B = "01950000-0000-7000-8000-00000000b202";
-const ORG_SOLO = "01950000-0000-7000-8000-00000000c303";
+const NS = "waveV3AestheticOrthoPerio";
+const ORG_A = fixtureUuid(NS, 1);
+const ORG_B = fixtureUuid(NS, 2);
+const ORG_SOLO = fixtureUuid(NS, 3);
 
-const CLINIC_A = "01950000-0000-7000-8000-00000000a102";
-const CLINIC_B = "01950000-0000-7000-8000-00000000b203";
-const CLINIC_SOLO = "01950000-0000-7000-8000-00000000c304";
+const CLINIC_A = fixtureUuid(NS, 11);
+const CLINIC_B = fixtureUuid(NS, 12);
+const CLINIC_SOLO = fixtureUuid(NS, 13);
 
-const DOC_A = "01950000-0000-7000-8000-00000000a103";
-const DOC_B = "01950000-0000-7000-8000-00000000b204";
-const DOC_SOLO = "01950000-0000-7000-8000-00000000c305";
+const DOC_A = fixtureUuid(NS, 21);
+const DOC_B = fixtureUuid(NS, 22);
+const DOC_SOLO = fixtureUuid(NS, 23);
 
-const SESS_A = "01950000-0000-7000-8000-00000000a104";
-const SESS_B = "01950000-0000-7000-8000-00000000b205";
-const SESS_SOLO = "01950000-0000-7000-8000-00000000c306";
+const SESS_A = fixtureUuid(NS, 31);
+const SESS_B = fixtureUuid(NS, 32);
+const SESS_SOLO = fixtureUuid(NS, 33);
 
-const PAT_A = "01950000-0000-7000-8000-00000000a105";
-const PAT_B = "01950000-0000-7000-8000-00000000b206";
-const PAT_SOLO = "01950000-0000-7000-8000-00000000c307";
+const PAT_A = fixtureUuid(NS, 41);
+const PAT_B = fixtureUuid(NS, 42);
+const PAT_SOLO = fixtureUuid(NS, 43);
 
-const COURSE_A = "01950000-0000-7000-8000-00000000a106";
-const SIG_ACTIVE_A = "01950000-0000-7000-8000-00000000a107";
-const SIG_REVOKED_A = "01950000-0000-7000-8000-00000000a108";
-const DOC_ID_A = "01950000-0000-7000-8000-00000000a109";
+const COURSE_A = fixtureUuid(NS, 51);
+const SIG_ACTIVE_A = fixtureUuid(NS, 52);
+const SIG_REVOKED_A = fixtureUuid(NS, 53);
+const DOC_ID_A = fixtureUuid(NS, 54);
+const PORTAL_JTI_A = fixtureUuid(NS, 55);
 
 function isRecord(val: unknown): val is Record<string, unknown> {
 	return typeof val === "object" && val !== null && !Array.isArray(val);
@@ -113,17 +115,6 @@ describe("Wave V3-A1..A4: PG18 DDL 0340, FORCE RLS, Perio/DSD/Ceph/Ortho/152.1/G
 		process.env.DENTE_CLINICAL_ALLOW_UNGUARDED_READS = "0";
 		process.env.DENTE_CLINICAL_ALLOW_UNGUARDED_MUTATIONS = "0";
 		resetAuthSecretCacheForTests();
-
-		await dbRaw.execute(sql`
-			DO $$ BEGIN
-				IF NOT EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'dente_rls_tester') THEN
-					CREATE ROLE dente_rls_tester NOSUPERUSER NOBYPASSRLS;
-				END IF;
-			END $$;
-			GRANT USAGE ON SCHEMA public TO dente_rls_tester;
-			GRANT ALL ON ALL TABLES IN SCHEMA public TO dente_rls_tester;
-			GRANT ALL ON ALL SEQUENCES IN SCHEMA public TO dente_rls_tester;
-		`);
 
 		for (const orgId of [ORG_A, ORG_B, ORG_SOLO]) {
 			await cleanupFixtureOrg(orgId);
@@ -260,7 +251,7 @@ describe("Wave V3-A1..A4: PG18 DDL 0340, FORCE RLS, Perio/DSD/Ceph/Ortho/152.1/G
 		tokenDocB = signToken({ organizationId: ORG_B, userId: DOC_B, role: "head_doctor", sessionId: SESS_B }, secret, 3600);
 		tokenDocSolo = signToken({ organizationId: ORG_SOLO, userId: DOC_SOLO, role: "head_doctor", sessionId: SESS_SOLO }, secret, 3600);
 		portalTokenA = signToken(
-			{ sub: PAT_A, organizationId: ORG_A, kind: PORTAL_TOKEN_KIND, jti: "01950000-0000-7000-8000-00000000a199" },
+			{ sub: PAT_A, organizationId: ORG_A, kind: PORTAL_TOKEN_KIND, jti: PORTAL_JTI_A },
 			secret,
 			3600,
 		);

@@ -9,7 +9,7 @@ import {
 import { and, eq } from "drizzle-orm";
 import type { FastifyInstance } from "fastify";
 import { tenantAlsStorage, transactionStorage } from "../../../../db/client.js";
-import { withSuperuserBypass, withTenantReadCtx } from "../../../../db/rls.js";
+import { withSuperuserBypass, withTenantReadCtx, withTenantWriteCtx } from "../../../../db/rls.js";
 import {
 	appointments,
 	chairs,
@@ -26,7 +26,11 @@ import {
 	fixtureUuid,
 	purgeFixtureOrganizations,
 } from "../../../../tests/support/fixtureOrganizations.js";
+import { clinicEncryptedSecrets } from "../../../../db/schema/settingsV2.js";
+import { upsertClinicSecret } from "../../../../services/settings/clinicSecretVaultService.js";
 import { createIdempotentTenantTestApp } from "../../../../tests/support/tenantTestApp.js";
+import { loadAggregatorConfigInTx } from "../aggregatorConfigService.js";
+import { AggregatorGatewayError } from "../aggregatorTransport.js";
 import { registerAggregatorsRouteEndpoints } from "../aggregatorsRoutes.js";
 import type { AggregatorChannel } from "../aggregatorTypes.js";
 
@@ -886,6 +890,81 @@ describe("H-24 / W50: Aggregators & Maps Booking Bus 6G Suite", () => {
 			assert.equal(webhookRes.statusCode, 401);
 		} finally {
 			await fullApp.close();
+		}
+	});
+
+	test("6. loadAggregatorConfigInTx fails closed with 500 AGGREGATOR_SECRET_DECRYPT_FAILED on corrupted vault secret", async () => {
+		const orgCorrupt = fixtureUuid("aggrVaultFailClosedW4", 1);
+		await purgeFixtureOrganizations([orgCorrupt]);
+		try {
+			await withSuperuserBypass(async (tx) => {
+				await tx.insert(organizations).values({
+					id: orgCorrupt,
+					name: "Клиника битого ключа агрегатора",
+				});
+			});
+			await withTenantWriteCtx(orgCorrupt, async (tx) => {
+				await tx.insert(clinicEncryptedSecrets).values({
+					organizationId: orgCorrupt,
+					scopeType: "org",
+					scopeId: orgCorrupt,
+					secretKey: "aggregators.yandex_maps.api_token",
+					providerGroup: "network",
+					encryptedPayload: "corrupted:not-valid-aes-gcm-payload",
+					encryptionKid: "corrupt-kid",
+					maskedHint: "***bad",
+				});
+			});
+
+			await assert.rejects(
+				() =>
+					withTenantReadCtx(orgCorrupt, (tx) =>
+						loadAggregatorConfigInTx(tx, orgCorrupt, "yandex_maps", true),
+					),
+				(err: unknown) => {
+					if (!(err instanceof AggregatorGatewayError)) return false;
+					assert.equal(err.code, "AGGREGATOR_SECRET_DECRYPT_FAILED");
+					assert.equal(err.statusCode, 500);
+					assert.equal(err.message.includes("aggregators.yandex_maps.api_token"), false);
+					return true;
+				},
+			);
+
+			// Missing secret -> null (no 500), valid secret -> resolved plaintext
+			const orgClean = fixtureUuid("aggrVaultFailClosedW4", 2);
+			await purgeFixtureOrganizations([orgClean]);
+			try {
+				await withSuperuserBypass(async (tx) => {
+					await tx.insert(organizations).values({
+						id: orgClean,
+						name: "Клиника без битого ключа агрегатора",
+					});
+				});
+				const missingCfg = await withTenantReadCtx(orgClean, (tx) =>
+					loadAggregatorConfigInTx(tx, orgClean, "yandex_maps", true),
+				);
+				assert.equal(missingCfg.apiToken, null);
+				await withTenantWriteCtx(orgClean, async (tx) => {
+					await upsertClinicSecret({
+						organizationId: orgClean,
+						scopeType: "org",
+						scopeId: orgClean,
+						secretKey: "aggregators.yandex_maps.api_token",
+						providerGroup: "network",
+						plaintextValue: "valid-aggr-token-2026",
+						changeSource: "api",
+						tx,
+					});
+				});
+				const validCfg = await withTenantReadCtx(orgClean, (tx) =>
+					loadAggregatorConfigInTx(tx, orgClean, "yandex_maps", true),
+				);
+				assert.equal(validCfg.apiToken, "valid-aggr-token-2026");
+			} finally {
+				await purgeFixtureOrganizations([orgClean]);
+			}
+		} finally {
+			await purgeFixtureOrganizations([orgCorrupt]);
 		}
 	});
 });

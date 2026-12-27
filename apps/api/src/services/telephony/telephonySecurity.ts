@@ -42,6 +42,17 @@ export interface OrgTelephonySecrets {
 	rostelecomSignKey?: string | undefined;
 }
 
+export class TelephonySecretDecryptError extends Error {
+	readonly code = "TELEPHONY_SECRET_DECRYPT_FAILED";
+	readonly statusCode = 500;
+	readonly retryable = false;
+
+	constructor(message: string) {
+		super(message);
+		this.name = "TelephonySecretDecryptError";
+	}
+}
+
 async function resolveVaultStr(
 	tx: TenantDb,
 	organizationId: string,
@@ -52,11 +63,13 @@ async function resolveVaultStr(
 		const val = res?.plaintext?.trim();
 		return val && val.length > 0 ? val : undefined;
 	} catch (err: unknown) {
-		logger.warn(
+		logger.error(
 			{ err: safeLogError(err), organizationId, secretKey },
-			"Failed to resolve telephony vault secret",
+			"Failed to decrypt telephony vault secret; refusing legacy/env fallback",
 		);
-		return undefined;
+		throw new TelephonySecretDecryptError(
+			"Не удалось расшифровать ключ телефонии из хранилища клиники. Сохраните его заново в настройках.",
+		);
 	}
 }
 
@@ -117,6 +130,9 @@ export async function resolveOrgTelephonySecrets(organizationId: string): Promis
 			};
 		});
 	} catch (err: unknown) {
+		if (err instanceof TelephonySecretDecryptError) {
+			throw err;
+		}
 		logger.warn(
 			{ err: safeLogError(err), organizationId },
 			"Failed to resolve org telephony secrets",
@@ -178,7 +194,19 @@ export async function authenticatePbxWebhook(
 		}
 	}
 
-	const orgSecrets = await resolveOrgTelephonySecrets(organizationId);
+	let orgSecrets: OrgTelephonySecrets;
+	try {
+		orgSecrets = await resolveOrgTelephonySecrets(organizationId);
+	} catch (err: unknown) {
+		if (err instanceof TelephonySecretDecryptError) {
+			reply.status(err.statusCode).send({
+				error: err.code,
+				message: err.message,
+			});
+			return false;
+		}
+		throw err;
+	}
 	const hasAnyOrgSecret = Boolean(
 		orgSecrets.webhookSecret?.trim() ||
 			orgSecrets.mangoApiSalt?.trim() ||

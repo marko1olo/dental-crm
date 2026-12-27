@@ -321,7 +321,9 @@ export async function registerCalendarSyncRoutes(
 								: err.code === "CALDAV_TIMEOUT"
 									? "network_error"
 									: "error",
-						retryable: err.code === "CALDAV_TIMEOUT" || err.statusCode >= 500,
+						retryable:
+							err.code !== "CALDAV_SECRET_DECRYPT_FAILED" &&
+							(err.code === "CALDAV_TIMEOUT" || err.statusCode >= 500),
 						message: err.message,
 					});
 				}
@@ -370,7 +372,9 @@ export async function registerCalendarSyncRoutes(
 								: err.code === "CALDAV_TIMEOUT"
 									? "network_error"
 									: "error",
-						retryable: err.code === "CALDAV_TIMEOUT" || err.statusCode >= 500,
+						retryable:
+							err.code !== "CALDAV_SECRET_DECRYPT_FAILED" &&
+							(err.code === "CALDAV_TIMEOUT" || err.statusCode >= 500),
 						message: err.message,
 					});
 				}
