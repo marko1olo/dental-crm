@@ -114,3 +114,88 @@ test("I18N-03 parseJsonResponse throws HttpResponseError with structured code, r
 	assert.equal(caught.fieldErrors?.kktId, "Требуется Z-отчёт");
 	assert.equal(safeParseApiFieldErrors(envelope).kktId, "Требуется Z-отчёт");
 });
+
+test("parseJsonResponse extracts flat legacy string error codes into HttpResponseError.code without treating localized prose as code", async () => {
+	const legacyCodeRes = new Response(
+		JSON.stringify({
+			ok: false,
+			error: "INVALID_TAX_PROFILE_WINDOW",
+			message: "Дата окончания не может быть раньше даты начала.",
+		}),
+		{
+			status: 422,
+			headers: { "Content-Type": "application/json" },
+		},
+	);
+	let legacyErr: unknown = null;
+	try {
+		await parseJsonResponse(legacyCodeRes, (x): x is Record<string, unknown> => Boolean(x));
+	} catch (err: unknown) {
+		legacyErr = err;
+	}
+	assert.ok(legacyErr instanceof HttpResponseError);
+	assert.equal(legacyErr.status, 422);
+	assert.equal(legacyErr.code, "INVALID_TAX_PROFILE_WINDOW");
+	assert.equal(legacyErr.message, "Дата окончания не может быть раньше даты начала.");
+
+	const proseRes = new Response(
+		JSON.stringify({
+			error: "Недостаточно прав",
+		}),
+		{
+			status: 403,
+			headers: { "Content-Type": "application/json" },
+		},
+	);
+	let proseErr: unknown = null;
+	try {
+		await parseJsonResponse(proseRes, (x): x is Record<string, unknown> => Boolean(x));
+	} catch (err: unknown) {
+		proseErr = err;
+	}
+	assert.ok(proseErr instanceof HttpResponseError);
+	assert.equal(proseErr.status, 403);
+	assert.equal(proseErr.code, undefined);
+	assert.equal(proseErr.message, "Недостаточно прав");
+
+	const dbErrRes = new Response(
+		JSON.stringify({
+			error: "Ошибка базы данных",
+		}),
+		{
+			status: 500,
+			headers: { "Content-Type": "application/json" },
+		},
+	);
+	let dbErr: unknown = null;
+	try {
+		await parseJsonResponse(dbErrRes, (x): x is Record<string, unknown> => Boolean(x));
+	} catch (err: unknown) {
+		dbErr = err;
+	}
+	assert.ok(dbErr instanceof HttpResponseError);
+	assert.equal(dbErr.status, 500);
+	assert.equal(dbErr.code, undefined);
+	assert.equal(dbErr.message, "Ошибка базы данных");
+
+	const camelCaseRes = new Response(
+		JSON.stringify({
+			error: "ValidationError",
+			message: "Некорректные поля",
+		}),
+		{
+			status: 400,
+			headers: { "Content-Type": "application/json" },
+		},
+	);
+	let camelErr: unknown = null;
+	try {
+		await parseJsonResponse(camelCaseRes, (x): x is Record<string, unknown> => Boolean(x));
+	} catch (err: unknown) {
+		camelErr = err;
+	}
+	assert.ok(camelErr instanceof HttpResponseError);
+	assert.equal(camelErr.status, 400);
+	assert.equal(camelErr.code, undefined);
+	assert.equal(camelErr.message, "Некорректные поля");
+});

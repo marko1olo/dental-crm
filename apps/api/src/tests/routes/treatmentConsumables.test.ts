@@ -30,7 +30,6 @@ import { authTokenSecret } from "../../security/authSecret.js";
 import { signToken } from "../../utils/cryptoHelper.js";
 import {
 	fixtureUuid,
-	isDatabaseUnavailable,
 	purgeFixtureOrganizations,
 	withFixtureTenant,
 } from "../support/fixtureOrganizations.js";
@@ -43,140 +42,124 @@ const ITEM_ANESTHETIC_ID = fixtureUuid(NAMESPACE, 3);
 const ITEM_GLOVES_ID = fixtureUuid(NAMESPACE, 4);
 const ITEM_COMPOSITE_ID = fixtureUuid(NAMESPACE, 5);
 
-function isDbDown(error: unknown): boolean {
-	if (isDatabaseUnavailable(error)) return true;
-	const cause = (error as { cause?: unknown })?.cause;
-	if (cause && isDatabaseUnavailable(cause)) return true;
-	const message = error instanceof Error ? error.message : String(error);
-	return /ECONNREFUSED|connect|5432/i.test(message);
-}
-
 describe("Treatment Consumables & Predictive Reorder Engine API", () => {
 	let app: FastifyInstance;
 	let staffToken = "";
-	let databaseReady = true;
 
 	before(async () => {
 		process.env.NODE_ENV = "test";
 
-		try {
-			await purgeFixtureOrganizations([ORG_ID]);
-		} catch (error) {
-			if (!isDbDown(error)) throw error;
-			databaseReady = false;
-		}
+		await purgeFixtureOrganizations([ORG_ID]);
 
-		if (databaseReady) {
-			await db.execute(sql`
-				CREATE TABLE IF NOT EXISTS treatment_consumables (
-					id uuid PRIMARY KEY DEFAULT uuidv7(),
-					organization_id uuid NOT NULL REFERENCES organizations(id) ON DELETE cascade,
-					catalog_item_code text NOT NULL,
-					inventory_item_id uuid NOT NULL REFERENCES inventory_items(id) ON DELETE cascade,
-					quantity numeric(12, 4) NOT NULL DEFAULT '1.0000',
-					note text,
-					created_at timestamptz NOT NULL DEFAULT now(),
-					updated_at timestamptz NOT NULL DEFAULT now(),
-					CONSTRAINT treatment_consumables_org_code_item_unique UNIQUE (organization_id, catalog_item_code, inventory_item_id)
-				);
-				CREATE TABLE IF NOT EXISTS treatment_consumable_deductions (
-					id uuid PRIMARY KEY DEFAULT uuidv7(),
-					organization_id uuid NOT NULL REFERENCES organizations(id) ON DELETE cascade,
-					treatment_reference_id text NOT NULL,
-					visit_id uuid,
-					doctor_id uuid REFERENCES users(id) ON DELETE set null,
-					status text NOT NULL DEFAULT 'completed',
-					is_overdraft boolean NOT NULL DEFAULT false,
-					deductions jsonb NOT NULL DEFAULT '[]'::jsonb,
-					warnings jsonb NOT NULL DEFAULT '[]'::jsonb,
-					notes text,
-					created_at timestamptz NOT NULL DEFAULT now(),
-					CONSTRAINT treatment_consumable_deductions_org_ref_unique UNIQUE (organization_id, treatment_reference_id)
-				);
-			`);
+		await db.execute(sql`
+			CREATE TABLE IF NOT EXISTS treatment_consumables (
+				id uuid PRIMARY KEY DEFAULT uuidv7(),
+				organization_id uuid NOT NULL REFERENCES organizations(id) ON DELETE cascade,
+				catalog_item_code text NOT NULL,
+				inventory_item_id uuid NOT NULL REFERENCES inventory_items(id) ON DELETE cascade,
+				quantity numeric(12, 4) NOT NULL DEFAULT '1.0000',
+				note text,
+				created_at timestamptz NOT NULL DEFAULT now(),
+				updated_at timestamptz NOT NULL DEFAULT now(),
+				CONSTRAINT treatment_consumables_org_code_item_unique UNIQUE (organization_id, catalog_item_code, inventory_item_id)
+			);
+			CREATE TABLE IF NOT EXISTS treatment_consumable_deductions (
+				id uuid PRIMARY KEY DEFAULT uuidv7(),
+				organization_id uuid NOT NULL REFERENCES organizations(id) ON DELETE cascade,
+				treatment_reference_id text NOT NULL,
+				visit_id uuid,
+				doctor_id uuid REFERENCES users(id) ON DELETE set null,
+				status text NOT NULL DEFAULT 'completed',
+				is_overdraft boolean NOT NULL DEFAULT false,
+				deductions jsonb NOT NULL DEFAULT '[]'::jsonb,
+				warnings jsonb NOT NULL DEFAULT '[]'::jsonb,
+				notes text,
+				created_at timestamptz NOT NULL DEFAULT now(),
+				CONSTRAINT treatment_consumable_deductions_org_ref_unique UNIQUE (organization_id, treatment_reference_id)
+			);
+		`);
 
-			await withFixtureTenant(ORG_ID, async () => {
-				await db
-					.delete(treatmentConsumableDeductions)
-					.where(eq(treatmentConsumableDeductions.organizationId, ORG_ID));
-				await db
-					.delete(treatmentConsumables)
-					.where(eq(treatmentConsumables.organizationId, ORG_ID));
+		await withFixtureTenant(ORG_ID, async () => {
+			await db
+				.delete(treatmentConsumableDeductions)
+				.where(eq(treatmentConsumableDeductions.organizationId, ORG_ID));
+			await db
+				.delete(treatmentConsumables)
+				.where(eq(treatmentConsumables.organizationId, ORG_ID));
 
-				await db.insert(organizations).values({
-					id: ORG_ID,
-					name: "Клиника расходных материалов и предиктивных закупок",
-				});
-
-				await db.insert(users).values({
-					id: STAFF_ID,
-					organizationId: ORG_ID,
-					fullName: "Доктор Тестовый",
-					role: "admin",
-				});
-
-				// Seed 3 inventory items
-				// 1. Anesthetic (sufficient stock: 10)
-				await db.insert(inventoryItems).values({
-					id: ITEM_ANESTHETIC_ID,
-					organizationId: ORG_ID,
-					name: "Артикаин Д-С 1:100000",
-					category: "anesthetics",
-					unit: "карп.",
-					currentQty: "10.000",
-					stockQuantity: "10.000",
-					minQty: "5.000",
-					criticalThreshold: "5.000",
-					pricePerUnitKopecks: 8000n,
-					unitCostKopecks: 8000n,
-				});
-
-				// 2. Gloves (low stock: 2, 90d usage = 30)
-				await db.insert(inventoryItems).values({
-					id: ITEM_GLOVES_ID,
-					organizationId: ORG_ID,
-					name: "Перчатки нитриловые M",
-					category: "disposables",
-					unit: "пар",
-					currentQty: "2.000",
-					stockQuantity: "2.000",
-					minQty: "0.000",
-					criticalThreshold: "0.000",
-					pricePerUnitKopecks: 2550n,
-					unitCostKopecks: 2550n,
-				});
-
-				// 3. Composite (zero stock: 0)
-				await db.insert(inventoryItems).values({
-					id: ITEM_COMPOSITE_ID,
-					organizationId: ORG_ID,
-					name: "Композит Filtek Ultimate",
-					category: "composites",
-					unit: "г",
-					currentQty: "0.000",
-					stockQuantity: "0.000",
-					minQty: "2.000",
-					criticalThreshold: "2.000",
-					pricePerUnitKopecks: 45000n,
-					unitCostKopecks: 45000n,
-				});
-
-				// Insert historical consumption for Gloves: 30 units over past 90 days
-				// (10 units 2 days ago, 10 units 20 days ago, 10 units 60 days ago)
-				for (const daysAgo of [2, 20, 60]) {
-					const pastDate = new Date(Date.now() - daysAgo * 86_400_000);
-					await db.insert(inventoryTransactions).values({
-						organizationId: ORG_ID,
-						itemId: ITEM_GLOVES_ID,
-						inventoryItemId: ITEM_GLOVES_ID,
-						transactionType: "consumption",
-						qty: "-10.000",
-						quantityChanged: "-10.000",
-						createdAt: pastDate,
-					});
-				}
+			await db.insert(organizations).values({
+				id: ORG_ID,
+				name: "Клиника расходных материалов и предиктивных закупок",
 			});
-		}
+
+			await db.insert(users).values({
+				id: STAFF_ID,
+				organizationId: ORG_ID,
+				fullName: "Доктор Тестовый",
+				role: "admin",
+			});
+
+			// Seed 3 inventory items
+			// 1. Anesthetic (sufficient stock: 10)
+			await db.insert(inventoryItems).values({
+				id: ITEM_ANESTHETIC_ID,
+				organizationId: ORG_ID,
+				name: "Артикаин Д-С 1:100000",
+				category: "anesthetics",
+				unit: "карп.",
+				currentQty: "10.000",
+				stockQuantity: "10.000",
+				minQty: "5.000",
+				criticalThreshold: "5.000",
+				pricePerUnitKopecks: 8000n,
+				unitCostKopecks: 8000n,
+			});
+
+			// 2. Gloves (low stock: 2, 90d usage = 30)
+			await db.insert(inventoryItems).values({
+				id: ITEM_GLOVES_ID,
+				organizationId: ORG_ID,
+				name: "Перчатки нитриловые M",
+				category: "disposables",
+				unit: "пар",
+				currentQty: "2.000",
+				stockQuantity: "2.000",
+				minQty: "0.000",
+				criticalThreshold: "0.000",
+				pricePerUnitKopecks: 2550n,
+				unitCostKopecks: 2550n,
+			});
+
+			// 3. Composite (zero stock: 0)
+			await db.insert(inventoryItems).values({
+				id: ITEM_COMPOSITE_ID,
+				organizationId: ORG_ID,
+				name: "Композит Filtek Ultimate",
+				category: "composites",
+				unit: "г",
+				currentQty: "0.000",
+				stockQuantity: "0.000",
+				minQty: "2.000",
+				criticalThreshold: "2.000",
+				pricePerUnitKopecks: 45000n,
+				unitCostKopecks: 45000n,
+			});
+
+			// Insert historical consumption for Gloves: 30 units over past 90 days
+			// (10 units 2 days ago, 10 units 20 days ago, 10 units 60 days ago)
+			for (const daysAgo of [2, 20, 60]) {
+				const pastDate = new Date(Date.now() - daysAgo * 86_400_000);
+				await db.insert(inventoryTransactions).values({
+					organizationId: ORG_ID,
+					itemId: ITEM_GLOVES_ID,
+					inventoryItemId: ITEM_GLOVES_ID,
+					transactionType: "consumption",
+					qty: "-10.000",
+					quantityChanged: "-10.000",
+					createdAt: pastDate,
+				});
+			}
+		});
 
 		staffToken = signToken(
 			{
@@ -197,7 +180,6 @@ describe("Treatment Consumables & Predictive Reorder Engine API", () => {
 
 	after(async () => {
 		await app?.close();
-		if (!databaseReady) return;
 		try {
 			await withFixtureTenant(ORG_ID, async () => {
 				await db
@@ -214,8 +196,6 @@ describe("Treatment Consumables & Predictive Reorder Engine API", () => {
 	});
 
 	test("1. CRUD: Mapping links between Order 804n procedure and inventory items", async () => {
-		if (!databaseReady) return;
-
 		// 1.1 Unauthenticated access rejected
 		const unauth = await app.inject({
 			method: "POST",
@@ -298,8 +278,6 @@ describe("Treatment Consumables & Predictive Reorder Engine API", () => {
 	});
 
 	test("2. Auto-Deduction & Mandate 8e Doctor Autonomy (Soft Overdraft & Zero-Clamp)", async () => {
-		if (!databaseReady) return;
-
 		const deductionPayload = {
 			treatment_reference_id: "visit-ref-unique-001",
 			catalog_item_codes: ["A16.07.002.001"],
@@ -379,8 +357,6 @@ describe("Treatment Consumables & Predictive Reorder Engine API", () => {
 	});
 
 	test("3. Deduction Idempotency: Repeat calls with same treatment_reference_id do not double deduct", async () => {
-		if (!databaseReady) return;
-
 		const repeatPayload = {
 			treatment_reference_id: "visit-ref-unique-001", // SAME ID
 			catalog_item_codes: ["A16.07.002.001"],
@@ -412,8 +388,6 @@ describe("Treatment Consumables & Predictive Reorder Engine API", () => {
 	});
 
 	test("4. Predictive Reorder Suggestions: GET /api/inventory/reorder-suggestions", async () => {
-		if (!databaseReady) return;
-
 		const res = await app.inject({
 			method: "GET",
 			url: "/api/inventory/reorder-suggestions",
@@ -472,8 +446,6 @@ describe("Treatment Consumables & Predictive Reorder Engine API", () => {
 	});
 
 	test("5. Legacy & alternative endpoints validation: /:organizationId/links, /deduct, /check-availability", async () => {
-		if (!databaseReady) return;
-
 		// 5.1 Rejects invalid request body with 400 on link creation
 		const res1 = await app.inject({
 			method: "POST",

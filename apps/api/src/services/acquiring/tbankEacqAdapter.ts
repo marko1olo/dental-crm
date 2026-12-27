@@ -436,29 +436,26 @@ export class TbankEacqAdapter implements AcquiringProviderAdapter {
 		}
 		const normalizedStatus = mapTbankStatusToNormalized(rawStatus);
 		const parsedAmountKop = readBigIntProp(data, "Amount");
+		if (parsedAmountKop === undefined) {
+			throw new AcquiringGatewayError(
+				"tbank",
+				"ACQUIRING_INVALID_RESPONSE",
+				`Т-Банк /GetState вернул статус ${rawStatus} с отсутствующей или некорректной суммой Amount`,
+			);
+		}
 		const requiresAmount =
 			normalizedStatus === "succeeded" ||
 			normalizedStatus === "waiting_for_capture" ||
 			normalizedStatus === "refunded" ||
 			normalizedStatus === "partial_refunded";
-		if (
-			(parsedAmountKop === undefined || parsedAmountKop <= 0n) &&
-			requiresAmount
-		) {
+		if (parsedAmountKop < 0n || (requiresAmount && parsedAmountKop === 0n)) {
 			throw new AcquiringGatewayError(
 				"tbank",
 				"ACQUIRING_INVALID_RESPONSE",
-				`Т-Банк /GetState вернул статус ${rawStatus} с отсутствующей или неположительной суммой Amount`,
+				`Т-Банк /GetState вернул статус ${rawStatus} с неположительной или отрицательной суммой Amount (${parsedAmountKop.toString()})`,
 			);
 		}
-		if (parsedAmountKop !== undefined && parsedAmountKop < 0n) {
-			throw new AcquiringGatewayError(
-				"tbank",
-				"ACQUIRING_INVALID_RESPONSE",
-				`Т-Банк /GetState вернул отрицательную сумму Amount (${parsedAmountKop.toString()})`,
-			);
-		}
-		const amountKop = parsedAmountKop ?? 0n;
+		const amountKop = parsedAmountKop;
 		const rrn = readStringProp(data, "RRN");
 		const authCode = readStringProp(data, "AuthCode");
 
@@ -572,15 +569,16 @@ export class TbankEacqAdapter implements AcquiringProviderAdapter {
 			);
 		}
 
-		const amountKop = readBigIntProp(payload, "Amount") ?? 0n;
-		if (amountKop <= 0n) {
+		const parsedAmountKop = readBigIntProp(payload, "Amount");
+		if (parsedAmountKop === undefined || parsedAmountKop <= 0n) {
 			throw new AcquiringWebhookVerificationError(
 				"tbank",
-				"Некорректная сумма Amount в уведомлении Т-Банка.",
+				"Отсутствует или некорректна сумма Amount в уведомлении Т-Банка.",
 				401,
 				"ACQUIRING_AMOUNT_MISMATCH",
 			);
 		}
+		const amountKop = parsedAmountKop;
 
 		const nestedData = isPlainRecord(payload.DATA) ? payload.DATA : undefined;
 		const payloadOrgId = nestedData

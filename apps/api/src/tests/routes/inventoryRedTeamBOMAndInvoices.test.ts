@@ -30,7 +30,6 @@ import { CLINIC_TOKEN_HEADER, STAFF_TOKEN_HEADER } from "../../security/identity
 import { signToken } from "../../utils/cryptoHelper.js";
 import {
 	fixtureUuid,
-	isDatabaseUnavailable,
 	purgeFixtureOrganizations,
 	withFixtureTenant,
 } from "../support/fixtureOrganizations.js";
@@ -43,18 +42,9 @@ const SERVICE_ID = fixtureUuid(NAMESPACE, 3);
 const ITEM_ID = fixtureUuid(NAMESPACE, 4);
 const ITEM_GLOVES_ID = fixtureUuid(NAMESPACE, 5);
 
-function isDbDown(error: unknown): boolean {
-	if (isDatabaseUnavailable(error)) return true;
-	const cause = (error as { cause?: unknown })?.cause;
-	if (cause && isDatabaseUnavailable(cause)) return true;
-	const message = error instanceof Error ? error.message : String(error);
-	return /ECONNREFUSED|connect|5432/i.test(message);
-}
-
 describe("Inventory Red Team: BOM SSOT, Relational Invoices & Idempotency", () => {
 	let app: FastifyInstance;
 	let staffToken = "";
-	let databaseReady = true;
 
 	function authHeaders(extra: Record<string, string> = {}) {
 		return {
@@ -68,66 +58,59 @@ describe("Inventory Red Team: BOM SSOT, Relational Invoices & Idempotency", () =
 	before(async () => {
 		process.env.NODE_ENV = "test";
 
-		try {
-			await purgeFixtureOrganizations([ORG_ID]);
-		} catch (error) {
-			if (!isDbDown(error)) throw error;
-			databaseReady = false;
-		}
+		await purgeFixtureOrganizations([ORG_ID]);
 
-		if (databaseReady) {
-			await withFixtureTenant(ORG_ID, async (tx) => {
-				await tx.delete(inventorySupplierInvoices).where(eq(inventorySupplierInvoices.organizationId, ORG_ID));
+		await withFixtureTenant(ORG_ID, async (tx) => {
+			await tx.delete(inventorySupplierInvoices).where(eq(inventorySupplierInvoices.organizationId, ORG_ID));
 
-				await tx.insert(organizations).values({
-					id: ORG_ID,
-					name: "Клиника Red Team Склада",
-				});
-
-				await tx.insert(users).values({
-					id: STAFF_ID,
-					organizationId: ORG_ID,
-					fullName: "Заведующий складом",
-					role: "admin",
-				});
-
-				await tx.insert(serviceCatalogItems).values({
-					id: SERVICE_ID,
-					organizationId: ORG_ID,
-					code: "A16.07.002.011",
-					title: "Лечение кариеса нанокомпозитом",
-					category: "therapy",
-					basePriceKopecks: 450000n,
-					priceKopecks: 450000n,
-				});
-
-				await tx.insert(inventoryItems).values({
-					id: ITEM_ID,
-					organizationId: ORG_ID,
-					name: "Композит Filtek Z250",
-					category: "composite",
-					unit: "г",
-					stockQuantity: "10.000",
-					currentQty: "10.000",
-					pricePerUnit: "1300.00",
-					unitCostKopecks: 130000n,
-					pricePerUnitKopecks: 130000n,
-				});
-
-				await tx.insert(inventoryItems).values({
-					id: ITEM_GLOVES_ID,
-					organizationId: ORG_ID,
-					name: "Перчатки нитриловые",
-					category: "ppe",
-					unit: "пар",
-					stockQuantity: "50.000",
-					currentQty: "50.000",
-					pricePerUnit: "35.00",
-					unitCostKopecks: 3500n,
-					pricePerUnitKopecks: 3500n,
-				});
+			await tx.insert(organizations).values({
+				id: ORG_ID,
+				name: "Клиника Red Team Склада",
 			});
-		}
+
+			await tx.insert(users).values({
+				id: STAFF_ID,
+				organizationId: ORG_ID,
+				fullName: "Заведующий складом",
+				role: "admin",
+			});
+
+			await tx.insert(serviceCatalogItems).values({
+				id: SERVICE_ID,
+				organizationId: ORG_ID,
+				code: "A16.07.002.011",
+				title: "Лечение кариеса нанокомпозитом",
+				category: "therapy",
+				basePriceKopecks: 450000n,
+				priceKopecks: 450000n,
+			});
+
+			await tx.insert(inventoryItems).values({
+				id: ITEM_ID,
+				organizationId: ORG_ID,
+				name: "Композит Filtek Z250",
+				category: "composite",
+				unit: "г",
+				stockQuantity: "10.000",
+				currentQty: "10.000",
+				pricePerUnit: "1300.00",
+				unitCostKopecks: 130000n,
+				pricePerUnitKopecks: 130000n,
+			});
+
+			await tx.insert(inventoryItems).values({
+				id: ITEM_GLOVES_ID,
+				organizationId: ORG_ID,
+				name: "Перчатки нитриловые",
+				category: "ppe",
+				unit: "пар",
+				stockQuantity: "50.000",
+				currentQty: "50.000",
+				pricePerUnit: "35.00",
+				unitCostKopecks: 3500n,
+				pricePerUnitKopecks: 3500n,
+			});
+		});
 
 		app = createTenantTestApp();
 		await app.register(inventoryRoutes, { prefix: "/api/inventory" });
@@ -145,17 +128,14 @@ describe("Inventory Red Team: BOM SSOT, Relational Invoices & Idempotency", () =
 
 	after(async () => {
 		if (app) await app.close();
-		if (databaseReady) {
-			try {
-				await purgeFixtureOrganizations([ORG_ID]);
-			} catch (err) {
-				console.warn("[inventoryRedTeamBOMAndInvoices] fixture cleanup failed:", err);
-			}
+		try {
+			await purgeFixtureOrganizations([ORG_ID]);
+		} catch (err) {
+			console.warn("[inventoryRedTeamBOMAndInvoices] fixture cleanup failed:", err);
 		}
 	});
 
-	it("1. Defect 1: POST /rules синхронизирует procedure_material_rules и procedure_tech_cards", async (t) => {
-		if (!databaseReady) return t.skip("Database is down");
+	it("1. Defect 1: POST /rules синхронизирует procedure_material_rules и procedure_tech_cards", async () => {
 
 		const res = await app.inject({
 			method: "POST",
@@ -210,8 +190,7 @@ describe("Inventory Red Team: BOM SSOT, Relational Invoices & Idempotency", () =
 		assert.equal(cards[0].items[0].inventoryItemId, ITEM_ID);
 	});
 
-	it("2. Defect 2: Приход накладной сохраняется в реляционных таблицах без regex-парсинга", async (t) => {
-		if (!databaseReady) return t.skip("Database is down");
+	it("2. Defect 2: Приход накладной сохраняется в реляционных таблицах без regex-парсинга", async () => {
 
 		const WAYBILL_NUM = "ВЫП-2026-999";
 		const SUPPLIER_NAME = "ООО СтомПоставка РедТим";
@@ -294,8 +273,7 @@ describe("Inventory Red Team: BOM SSOT, Relational Invoices & Idempotency", () =
 		assert.equal(firstWbItem.name, "Перчатки нитриловые");
 	});
 
-	it("3. Defect 4: Idempotency-Key предотвращает повторные списания расходников за смену", async (t) => {
-		if (!databaseReady) return t.skip("Database is down");
+	it("3. Defect 4: Idempotency-Key предотвращает повторные списания расходников за смену", async () => {
 
 		const IDEM_KEY = "11111111-2222-3333-4444-555555555555";
 

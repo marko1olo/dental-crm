@@ -44,7 +44,6 @@ import { authTokenSecret } from "../../security/authSecret.js";
 import { signToken } from "../../utils/cryptoHelper.js";
 import {
 	fixtureUuid,
-	isDatabaseUnavailable,
 	purgeFixtureOrganizations,
 	withFixtureTenant,
 } from "../support/fixtureOrganizations.js";
@@ -61,117 +60,90 @@ const CLINIC_ID = fixtureUuid(NAMESPACE, 7);
 const PATIENT_ID = fixtureUuid(NAMESPACE, 8);
 const APPOINTMENT_ID = fixtureUuid(NAMESPACE, 9);
 
-function isDbDown(error: unknown): boolean {
-	if (isDatabaseUnavailable(error)) return true;
-	const cause =
-		typeof error === "object" && error !== null && "cause" in error
-			? error.cause
-			: undefined;
-	if (cause && isDatabaseUnavailable(cause)) return true;
-	const message = error instanceof Error ? error.message : String(error);
-	return /ECONNREFUSED|connect|5432/i.test(message);
-}
-
 describe("Frontend-Backend API Wiring & Orphan Discovery Verification", () => {
 	let app: FastifyInstance;
 	let staffToken = "";
-	let databaseReady = true;
 
 	before(async () => {
 		process.env.NODE_ENV = "test";
 
-		try {
-			await purgeFixtureOrganizations([ORG_ID]);
-		} catch (error) {
-			if (!isDbDown(error)) throw error;
-			databaseReady = false;
-		}
+		await purgeFixtureOrganizations([ORG_ID]);
 
-		if (databaseReady) {
-			try {
-				await withFixtureTenant(ORG_ID, async () => {
-					await db.insert(organizations).values({
-						id: ORG_ID,
-						name: "Тестовая Клиника Валидации Маршрутов",
-					});
+		await withFixtureTenant(ORG_ID, async () => {
+			await db.insert(organizations).values({
+				id: ORG_ID,
+				name: "Тестовая Клиника Валидации Маршрутов",
+			});
 
-					await db.insert(users).values({
-						id: STAFF_ID,
-						organizationId: ORG_ID,
-						fullName: "Д-р Валидаторов И. И.",
-						role: "admin",
-					});
+			await db.insert(users).values({
+				id: STAFF_ID,
+				organizationId: ORG_ID,
+				fullName: "Д-р Валидаторов И. И.",
+				role: "admin",
+			});
 
-					// Seed an inventory item for BOM deduction
-					await db.insert(inventoryItems).values({
-						id: INVENTORY_ITEM_ID,
-						organizationId: ORG_ID,
-						name: "Анестетик Артикаин ИНИБСА",
-						category: "anesthetics",
-						unit: "карп.",
-						currentQty: "5.000",
-						stockQuantity: "5.000",
-						minQty: "2.000",
-						criticalThreshold: "1.000",
-						pricePerUnitKopecks: 12000n,
-						unitCostKopecks: 12000n,
-					});
+			// Seed an inventory item for BOM deduction
+			await db.insert(inventoryItems).values({
+				id: INVENTORY_ITEM_ID,
+				organizationId: ORG_ID,
+				name: "Анестетик Артикаин ИНИБСА",
+				category: "anesthetics",
+				unit: "карп.",
+				currentQty: "5.000",
+				stockQuantity: "5.000",
+				minQty: "2.000",
+				criticalThreshold: "1.000",
+				pricePerUnitKopecks: 12000n,
+				unitCostKopecks: 12000n,
+			});
 
-					// Seed sterilizer equipment for SanPiN
-					await db.insert(sterilizerEquipments).values({
-						id: STERILIZER_ID,
-						organizationId: ORG_ID,
-						name: "Автоклав Melag Vacuklav 23B+",
-						brandModel: "Vacuklav 23B+",
-						serialNumber: "SN-MELAG-9988",
-						deviceType: "autoclave_steam",
-						deviceClass: "autoclave_class_b",
-						locationRoom: "Стерилизационная",
-						status: "active",
-						isCommissioned: true,
-					});
+			// Seed sterilizer equipment for SanPiN
+			await db.insert(sterilizerEquipments).values({
+				id: STERILIZER_ID,
+				organizationId: ORG_ID,
+				name: "Автоклав Melag Vacuklav 23B+",
+				brandModel: "Vacuklav 23B+",
+				serialNumber: "SN-MELAG-9988",
+				deviceType: "autoclave_steam",
+				deviceClass: "autoclave_class_b",
+				locationRoom: "Стерилизационная",
+				status: "active",
+				isCommissioned: true,
+			});
 
-					// Seed clinic for appointments and timezones
-					await db.insert(clinics).values({
-						id: CLINIC_ID,
-						organizationId: ORG_ID,
-						name: "Главное отделение",
-						address: "ул. Ленина, 10",
-						timezone: "Europe/Moscow",
-					});
+			// Seed clinic for appointments and timezones
+			await db.insert(clinics).values({
+				id: CLINIC_ID,
+				organizationId: ORG_ID,
+				name: "Главное отделение",
+				address: "ул. Ленина, 10",
+				timezone: "Europe/Moscow",
+			});
 
-					// Seed patient
-					await db.insert(patients).values({
-						id: PATIENT_ID,
-						organizationId: ORG_ID,
-						fullName: "Петров Петр Петрович",
-						phone: "+79991112233",
-					});
+			// Seed patient
+			await db.insert(patients).values({
+				id: PATIENT_ID,
+				organizationId: ORG_ID,
+				fullName: "Петров Петр Петрович",
+				phone: "+79991112233",
+			});
 
-					// Seed appointment for tomorrow in clinic timezone (Europe/Moscow), avoiding host-midnight drift
-					const tomorrowDate = tomorrowInTimeZone("Europe/Moscow");
-					const tomorrowBounds = dayBoundsInTimeZone(tomorrowDate, "Europe/Moscow");
-					assert.ok(tomorrowBounds, "Europe/Moscow tomorrow bounds must resolve");
-					const tomorrow = new Date(tomorrowBounds.from.getTime() + 12 * 60 * 60 * 1000);
-					const tomorrowEnd = new Date(tomorrow.getTime() + 60 * 60 * 1000);
-					await db.insert(appointments).values({
-						id: APPOINTMENT_ID,
-						organizationId: ORG_ID,
-						patientId: PATIENT_ID,
-						doctorUserId: STAFF_ID,
-						status: "planned",
-						startsAt: tomorrow,
-						endsAt: tomorrowEnd,
-					});
-				});
-			} catch (err) {
-				if (isDbDown(err)) {
-					databaseReady = false;
-				} else {
-					throw err;
-				}
-			}
-		}
+			// Seed appointment for tomorrow in clinic timezone (Europe/Moscow), avoiding host-midnight drift
+			const tomorrowDate = tomorrowInTimeZone("Europe/Moscow");
+			const tomorrowBounds = dayBoundsInTimeZone(tomorrowDate, "Europe/Moscow");
+			assert.ok(tomorrowBounds, "Europe/Moscow tomorrow bounds must resolve");
+			const tomorrow = new Date(tomorrowBounds.from.getTime() + 12 * 60 * 60 * 1000);
+			const tomorrowEnd = new Date(tomorrow.getTime() + 60 * 60 * 1000);
+			await db.insert(appointments).values({
+				id: APPOINTMENT_ID,
+				organizationId: ORG_ID,
+				patientId: PATIENT_ID,
+				doctorUserId: STAFF_ID,
+				status: "planned",
+				startsAt: tomorrow,
+				endsAt: tomorrowEnd,
+			});
+		});
 
 		staffToken = signToken(
 			{
@@ -193,7 +165,6 @@ describe("Frontend-Backend API Wiring & Orphan Discovery Verification", () => {
 
 	after(async () => {
 		await app?.close();
-		if (!databaseReady) return;
 		try {
 			await purgeFixtureOrganizations([ORG_ID]);
 		} catch (cleanupErr) {
@@ -266,8 +237,6 @@ describe("Frontend-Backend API Wiring & Orphan Discovery Verification", () => {
 		});
 
 		test("Executes visit deduction with soft overdraft (Mandate 8e/8n: Never blocks doctor)", async () => {
-			assert.ok(databaseReady, "PostgreSQL 18 должна быть доступна для outpatientTemplatesAndBomSanpinWiring");
-
 			// Request 10 units when only 5 are in stock
 			const res = await app.inject({
 				method: "POST",
@@ -348,8 +317,6 @@ describe("Frontend-Backend API Wiring & Orphan Discovery Verification", () => {
 	// =========================================================================
 	describe("4. 1-Click Batch Tomorrow Reminders Dispatch (/api/schedule/tomorrow-reminders/dispatch)", () => {
 		test("Dispatches tomorrow reminders in 1 click with quiet-hours override", async () => {
-			assert.ok(databaseReady, "PostgreSQL 18 должна быть доступна для outpatientTemplatesAndBomSanpinWiring");
-
 			const res = await app.inject({
 				method: "POST",
 				url: "/api/schedule/tomorrow-reminders/dispatch",
@@ -372,8 +339,6 @@ describe("Frontend-Backend API Wiring & Orphan Discovery Verification", () => {
 		});
 
 		test("GET /api/schedule/day-confirmations returns summary and planned rows", async () => {
-			assert.ok(databaseReady, "PostgreSQL 18 должна быть доступна для outpatientTemplatesAndBomSanpinWiring");
-
 			const res = await app.inject({
 				method: "GET",
 				url: "/api/schedule/day-confirmations",
@@ -395,8 +360,6 @@ describe("Frontend-Backend API Wiring & Orphan Discovery Verification", () => {
 	// =========================================================================
 	describe("5. 1-Click 54-FZ Fiscal Shift Closing (/api/fiscal/shift/close)", () => {
 		test("Opens shift and closes shift atomically with full tender breakdown and Z-report", async () => {
-			assert.ok(databaseReady, "PostgreSQL 18 должна быть доступна для outpatientTemplatesAndBomSanpinWiring");
-
 			// First open shift
 			const openRes = await app.inject({
 				method: "POST",

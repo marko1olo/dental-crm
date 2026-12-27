@@ -1312,7 +1312,7 @@ describe("W49A / H-21: RF Acquiring Bus (T-Bank, YooKassa, Alfa, Tochka) + Fisca
 		await app.close();
 	});
 
-	it("D-11: TbankEacqAdapter.checkPaymentStatus fails closed when /GetState omits Status or returns missing/zero/negative Amount on succeeded status", async () => {
+	it("D-11: TbankEacqAdapter.checkPaymentStatus and verifyAndParseWebhook fail closed on missing/invalid/negative Amount across ALL statuses", async () => {
 		const responses: Array<Record<string, unknown>> = [
 			{ Success: true, PaymentId: "9001" },
 			{ Success: true, PaymentId: "9002", Status: "CONFIRMED" },
@@ -1321,6 +1321,14 @@ describe("W49A / H-21: RF Acquiring Bus (T-Bank, YooKassa, Alfa, Tochka) + Fisca
 			{ Success: true, PaymentId: "9005", Status: "PARTIAL_REFUNDED" },
 			{ Success: true, PaymentId: "9006", Status: "CONFIRMED", Amount: 0 },
 			{ Success: true, PaymentId: "9007", Status: "CONFIRMED", Amount: -100 },
+			{ Success: true, PaymentId: "9008", Status: "NEW" },
+			{ Success: true, PaymentId: "9009", Status: "CANCELED", Amount: null },
+			{ Success: true, PaymentId: "9010", Status: "CANCELED", Amount: "abc" },
+			{ Success: true, PaymentId: "9011", Status: "REJECTED", Amount: 125.5 },
+			{ Success: true, PaymentId: "9012", Status: "NEW", Amount: -1 },
+			{ Success: true, PaymentId: "9014", Status: "CONFIRMED", Amount: "" },
+			{ Success: true, PaymentId: "9015", Status: "CONFIRMED", Amount: Number.NaN },
+			{ Success: true, PaymentId: "9013", Status: "CANCELED", Amount: 0 },
 		];
 		let callIdx = 0;
 		const adapter = new TbankEacqAdapter({
@@ -1376,6 +1384,39 @@ describe("W49A / H-21: RF Acquiring Bus (T-Bank, YooKassa, Alfa, Tochka) + Fisca
 				err instanceof AcquiringGatewayError &&
 				err.code === "ACQUIRING_INVALID_RESPONSE",
 		);
+		for (const badId of ["9008", "9009", "9010", "9011", "9012", "9014", "9015"]) {
+			await assert.rejects(
+				() => adapter.checkPaymentStatus({ organizationId: ORG_ID, providerPaymentId: badId }),
+				(err: unknown) =>
+					err instanceof AcquiringGatewayError &&
+					err.code === "ACQUIRING_INVALID_RESPONSE",
+			);
+		}
+		const canceledZero = await adapter.checkPaymentStatus({ organizationId: ORG_ID, providerPaymentId: "9013" });
+		assert.equal(canceledZero.status, "canceled");
+		assert.equal(canceledZero.paidKopecks, 0n);
+
+		for (const badWebhookAmount of [undefined, null, "", -50, 0, "abc", 10.5, Number.NaN]) {
+			const payload: Record<string, unknown> = {
+				TerminalKey: "TBankTestD11",
+				PaymentId: "9020",
+				Status: "CONFIRMED",
+				...(badWebhookAmount === undefined ? {} : { Amount: badWebhookAmount }),
+			};
+			payload.Token = computeTbankToken(payload, "PasswordD11");
+			await assert.rejects(
+				() =>
+					adapter.verifyAndParseWebhook({
+						rawBodyBuffer: Buffer.from(JSON.stringify(payload)),
+						parsedBody: payload,
+						headers: {},
+					}),
+				(err: unknown) =>
+					err instanceof AcquiringWebhookVerificationError &&
+					err.statusCode === 401 &&
+					err.code === "ACQUIRING_AMOUNT_MISMATCH",
+			);
+		}
 	});
 
 	it("Mine 2: T-Bank signed webhook rejects missing Amount, Amount=0, negative Amount, mismatched paid Amount (100 vs 500000), and excessive refund", async () => {

@@ -16,7 +16,6 @@ import { authTokenSecret } from "../../security/authSecret.js";
 import { signToken } from "../../utils/cryptoHelper.js";
 import {
 	fixtureUuid,
-	isDatabaseUnavailable,
 	withFixtureTenant,
 } from "../support/fixtureOrganizations.js";
 import { createTenantTestApp } from "../support/tenantTestApp.js";
@@ -36,21 +35,11 @@ const VISIT_ID = fixtureUuid(FIXTURE, 30);
 describe("RED TEAM FIXER: IMPLANTS & PEDIATRIC PROTOCOLS VERIFICATION", () => {
 	let app: FastifyInstance;
 	let tokenDoctor: string;
-	let dbAvailable = true;
 
 	before(async () => {
-		try {
-			await withFixtureTenant(ORG_ID, async (tx) => {
-				await tx.execute(sql`SELECT 1`);
-			});
-		} catch (err) {
-			if (isDatabaseUnavailable(err)) {
-				dbAvailable = false;
-				console.warn("[FIXER_TEST] Database unavailable, skipping integration suite");
-				return;
-			}
-			throw err;
-		}
+		await withFixtureTenant(ORG_ID, async (tx) => {
+			await tx.execute(sql`SELECT 1`);
+		});
 
 		await withFixtureTenant(ORG_ID, async (tx) => {
 			await tx.delete(toothStates).where(eq(toothStates.organizationId, ORG_ID));
@@ -103,8 +92,7 @@ describe("RED TEAM FIXER: IMPLANTS & PEDIATRIC PROTOCOLS VERIFICATION", () => {
 	});
 
 	describe("4. DEFECT 5: Canonical SSOT /api/clinical/implants/*", () => {
-		it("4.1. Канонические эндпоинты имплантации доступны, а устаревшие префиксы исключены из роутера", async (t) => {
-			if (!dbAvailable) return t.skip();
+		it("4.1. Канонические эндпоинты имплантации доступны, а устаревшие префиксы исключены из роутера", async () => {
 
 			// GET /api/clinical/implants
 			const resList = await app.inject({
@@ -133,8 +121,7 @@ describe("RED TEAM FIXER: IMPLANTS & PEDIATRIC PROTOCOLS VERIFICATION", () => {
 	});
 
 	describe("5. DEFECT 7: Pediatric Physiological Resorption Excluded from primaryExtracted", () => {
-		it("5.1. Молочный зуб с физиологической резорбцией не засчитывается в prematurelyExtracted", async (t) => {
-			if (!dbAvailable) return t.skip();
+		it("5.1. Молочный зуб с физиологической резорбцией не засчитывается в prematurelyExtracted", async () => {
 
 			// Сеем зубы:
 			// Зуб 51 (молочный резец): выпал по физиологической резорбции

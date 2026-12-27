@@ -472,16 +472,35 @@ export async function readApiErrorMessage(
 	return extractErrorMessageFromPayload(payload, fallbackMessage, res.status, options);
 }
 
+const LEGACY_ERROR_CODE_RE = /^[A-Z][A-Z0-9_]{2,63}$/;
+
+function extractErrorCodeFromPayload(
+	payload: unknown,
+	structured: ReturnType<typeof parseStructuredApiError>,
+): string | undefined {
+	if (structured?.code !== undefined) {
+		return structured.code;
+	}
+	if (isPlainRecord(payload) && typeof payload.error === "string") {
+		const trimmed = payload.error.trim();
+		if (LEGACY_ERROR_CODE_RE.test(trimmed)) {
+			return trimmed;
+		}
+	}
+	return undefined;
+}
+
 async function buildHttpResponseError(res: Response, fallbackMessage: string): Promise<HttpResponseError> {
 	const payload = await readApiErrorPayload(res);
 	const structured = parseStructuredApiError(payload);
+	const errorCode = extractErrorCodeFromPayload(payload, structured);
 	const errorText = extractErrorMessageFromPayload(payload, fallbackMessage, res.status);
 	const fieldErrors = safeParseApiFieldErrors(payload);
 	const issues = safeParseApiFieldIssues(payload);
 	return new HttpResponseError(errorText, res.status, {
 		...(Object.keys(fieldErrors).length > 0 ? { fieldErrors } : {}),
 		...(issues.length > 0 ? { issues } : {}),
-		...(structured?.code !== undefined ? { code: structured.code } : {}),
+		...(errorCode !== undefined ? { code: errorCode } : {}),
 		...(structured?.params !== undefined ? { params: structured.params } : {}),
 		...(structured?.retryable !== undefined ? { retryable: structured.retryable } : {}),
 		...(structured?.recoveryAction !== undefined
@@ -644,12 +663,12 @@ export async function buildExportHttpError(
 ): Promise<HttpResponseError> {
 	const payload = await readApiErrorPayload(res);
 	const structured = parseStructuredApiError(payload);
-	const errorCode =
-		structured?.code ??
-		(isPlainRecord(payload) && typeof payload.error === "string"
-			? payload.error
-			: undefined);
-	if (res.status === 413 || errorCode === "ExportTooLarge") {
+	const rawLegacyError =
+		isPlainRecord(payload) && typeof payload.error === "string"
+			? payload.error.trim()
+			: undefined;
+	const errorCode = extractErrorCodeFromPayload(payload, structured);
+	if (res.status === 413 || rawLegacyError === "ExportTooLarge" || errorCode === "ExportTooLarge") {
 		const maxRowsRaw =
 			isPlainRecord(payload) ? Reflect.get(payload, "maxRows") : undefined;
 		const maxRows =
