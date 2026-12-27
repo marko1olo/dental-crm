@@ -22,7 +22,7 @@ describe("WarehouseInventoryAuditModal React Component Rendering", () => {
 		assert.ok(markup.includes("Опись"));
 		assert.ok(markup.includes("Сличительная"));
 		assert.ok(markup.includes("Провести инвентаризацию"));
-		assert.ok(markup.includes("Категории ТМЦ:"));
+		assert.ok(markup.includes("Категории материалов:"));
 		assert.ok(markup.includes("Все категории"));
 		assert.ok(markup.includes("Анестетики"));
 		assert.ok(markup.includes("Пломбировочные"));

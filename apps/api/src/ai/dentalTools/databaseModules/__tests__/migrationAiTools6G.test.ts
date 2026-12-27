@@ -13,6 +13,7 @@ import assert from "node:assert/strict";
 import { afterEach, describe, it } from "node:test";
 import { z } from "zod";
 import { requestLlmJson } from "../../../../migration/llmClient.js";
+import { findCrmActionSpec } from "../../../harness/discovery/index.js";
 import { getFrozenCoreTools } from "../../../harness/discovery/frozenCoreContract.js";
 import { ToolDispatcher } from "../../../harness/toolDispatcher.js";
 import { runWithAiPrivacyContext } from "../../../privacy/aiPrivacyFirewall.js";
@@ -475,6 +476,38 @@ describe("Wave 10 / 08Z MIG-GAP-5 — 7 AI Migration Tools (HARD_LOCK + Forced Z
 		assert.equal(dryRunOut.success, true);
 		assert.equal(dryRunOut.balanced, true);
 		assert.equal(dryRunOut.sourceAdvancesKopecks, "50000");
+
+		// Verify domainCatalog separates POST .../execute from GET .../reconciliation
+		const postDryRunSpec = findCrmActionSpec("settings_ops", "migration_dry_run_reconcile");
+		const getReconSpec = findCrmActionSpec("settings_ops", "migration_get_reconciliation");
+		assert.equal(postDryRunSpec?.method, "POST");
+		assert.deepEqual(postDryRunSpec?.routePrefixes, ["/api/migration/bundles/{bundleId}/execute"]);
+		assert.equal(postDryRunSpec?.permission, "settings.write");
+		assert.equal(getReconSpec?.method, "GET");
+		assert.deepEqual(getReconSpec?.routePrefixes, ["/api/migration/bundles/{bundleId}/reconciliation"]);
+		assert.equal(getReconSpec?.permission, "settings.read");
+
+		const readOnlyCtx: DentalToolContext = {
+			...TEAM_DOCTOR_CTX,
+			userRole: "manager",
+		};
+		const readReconOut = await handleMigrationDryRunReconcile(
+			{ bundleId: BUNDLE_ID, runDryRun: false },
+			readOnlyCtx,
+		);
+		assert.equal(readReconOut.success, true);
+		const doctorReconDenied = await handleMigrationDryRunReconcile(
+			{ bundleId: BUNDLE_ID, runDryRun: false },
+			TEAM_DOCTOR_CTX,
+		);
+		assert.equal(doctorReconDenied.success, false);
+		assert.equal(doctorReconDenied.statusCode, 403);
+		const readOnlyDryRunDenied = await handleMigrationDryRunReconcile(
+			{ bundleId: BUNDLE_ID, runDryRun: true },
+			readOnlyCtx,
+		);
+		assert.equal(readOnlyDryRunDenied.success, false);
+		assert.equal(readOnlyDryRunDenied.statusCode, 403);
 
 		const deltaNoWatermark = await handleMigrationDeltaCutover(
 			{ bundleId: BUNDLE_ID, confirmed: true },

@@ -140,11 +140,11 @@ export const DentalLabRegistryOrderCard: React.FC<DentalLabRegistryOrderCardProp
 			</div>
 
 			<div className="flex items-center justify-between pt-2 border-t border-[var(--line)] flex-wrap gap-2 text-xs">
-				<div className="flex items-center gap-2.5">
+				<div className="flex flex-wrap items-center gap-x-2.5 gap-y-0.5 min-w-0">
 					<span className={overdue ? "font-semibold text-[var(--rose-ink,#991b1b)]" : "text-[var(--ink-muted)]"}>
 						Срок: {ord.dueDate ? formatRuDate(ord.dueDate) : "—"} {overdue && "(Просрочен)"}
 					</span>
-					<span className="text-[var(--ink-muted)] hidden sm:inline">
+					<span className="text-[var(--ink-muted)] whitespace-nowrap">
 						Себестоимость: <strong className="text-[var(--ink)] dente-money">{formatKopecksToRubles(ord.labCostKopecks)}</strong>
 					</span>
 				</div>

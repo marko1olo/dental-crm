@@ -32,6 +32,15 @@ import {
 	disposeDomainStoresBridgeForTests,
 	ensureDomainStoresBridgeInitialized,
 } from "../store/domainStoresBridge";
+import {
+	clearInMemoryOfflineStorage,
+	inMemoryClinicalCacheMap,
+} from "../services/offline/storage/idbMemory";
+import {
+	CLINICAL_CACHE_STORE_NAME,
+	MUTATIONS_STORE_NAME,
+} from "../services/offline/storage/constants";
+import { resetOfflineDbConnection } from "../services/offline/offlineStorage";
 import { useInventoryStore } from "../store/inventoryStore";
 import { useOfflineStore } from "../store/offlineStore";
 import { usePatientStore } from "../store/patientStore";
@@ -256,6 +265,130 @@ describe("08X Zone #3: Переключение филиалов и изоляц
 		assert.equal(useScheduleStore.getState().scheduleChairFilterId, null);
 		assert.equal(useInventoryStore.getState().items.length, 0);
 		assert.equal(useOfflineStore.getState().activeBranchId, BRANCH_B_ID);
+	});
+
+	it("domainStoresBridge сохраняет IDB PHI при смене филиала одной организации и полностью чистит PHI при смене organizationId (даже при branchId = null)", async () => {
+		const clinicalStore = new Map<string, unknown>([
+			["visit_vis-bridge-1", { cacheKey: "visit_vis-bridge-1", data: { fio: "Секрет А" } }],
+			["pricelist:org-a", { cacheKey: "pricelist:org-a", data: [] }],
+			["service_catalog_item_1", { cacheKey: "service_catalog_item_1", data: {} }],
+		]);
+		const mutationsStore = new Map<string, unknown>([
+			["mut-bridge-1", { mutationId: "mut-bridge-1", status: "pending" }],
+		]);
+		const storesByName = new Map<string, Map<string, unknown>>([
+			[CLINICAL_CACHE_STORE_NAME, clinicalStore],
+			[MUTATIONS_STORE_NAME, mutationsStore],
+		]);
+		const prevIdb = Object.getOwnPropertyDescriptor(globalThis, "indexedDB");
+		const fakeDb = {
+			objectStoreNames: { contains: (name: string) => storesByName.has(name) },
+			close: () => {},
+			transaction: () => {
+				const tx: {
+					oncomplete: (() => void) | null;
+					onerror: (() => void) | null;
+					onabort: (() => void) | null;
+					error: unknown;
+					objectStore: (name: string) => {
+						getAllKeys: () => { result: string[]; onsuccess: (() => void) | null; onerror: (() => void) | null; error: unknown };
+						delete: (key: string) => { onsuccess: (() => void) | null; onerror: (() => void) | null; error: unknown };
+					};
+				} = {
+					oncomplete: null,
+					onerror: null,
+					onabort: null,
+					error: null,
+					objectStore: (name: string) => {
+						const backing = storesByName.get(name);
+						return {
+							getAllKeys: () => {
+								const req = { result: backing ? Array.from(backing.keys()) : [], onsuccess: null as (() => void) | null, onerror: null as (() => void) | null, error: null };
+								queueMicrotask(() => {
+									req.onsuccess?.();
+									queueMicrotask(() => tx.oncomplete?.());
+								});
+								return req;
+							},
+							delete: (key: string) => {
+								backing?.delete(key);
+								const req = { onsuccess: null as (() => void) | null, onerror: null as (() => void) | null, error: null };
+								queueMicrotask(() => req.onsuccess?.());
+								return req;
+							},
+						};
+					},
+				};
+				return tx;
+			},
+		};
+		Object.defineProperty(globalThis, "indexedDB", {
+			configurable: true,
+			writable: true,
+			value: {
+				open: () => {
+					const openReq = {
+						result: fakeDb,
+						error: null,
+						onsuccess: null as (() => void) | null,
+						onerror: null as (() => void) | null,
+						onupgradeneeded: null as (() => void) | null,
+						onblocked: null as (() => void) | null,
+					};
+					queueMicrotask(() => openReq.onsuccess?.());
+					return openReq;
+				},
+			},
+		});
+		const prevDashboard = useAppStore.getState().dashboard;
+		clearInMemoryOfflineStorage();
+		resetOfflineDbConnection();
+		inMemoryClinicalCacheMap.set("visit_vis-bridge-1", {
+			cacheKey: "visit_vis-bridge-1",
+			entityKind: "visit",
+			entityId: "vis-bridge-1",
+			data: { fio: "Секрет А" },
+			cachedAtMs: Date.now(),
+			cachedAtIso: new Date().toISOString(),
+		});
+
+		try {
+			useAppStore.setState({
+				activeClinicId: BRANCH_A_ID,
+				dashboard: {
+					clinicSettings: { profile: { organizationId: "org-a" } },
+				} as typeof prevDashboard,
+			});
+			useClinicShellStore.getState().setActiveBranchId(BRANCH_A_ID);
+			ensureDomainStoresBridgeInitialized();
+
+			// 1. Same-org branch switch preserves offline IDB PHI
+			useAppStore.getState().setActiveClinicId(BRANCH_B_ID);
+			await new Promise((resolve) => setTimeout(resolve, 20));
+			assert.equal(clinicalStore.has("visit_vis-bridge-1"), true);
+			assert.equal(inMemoryClinicalCacheMap.has("visit_vis-bridge-1"), true);
+
+			// 2. Cross-org switch even with branchId = null wipes all non-whitelisted PHI
+			useClinicShellStore.getState().setActiveBranchId(null);
+			useAppStore.setState({
+				activeClinicId: null,
+				dashboard: {
+					clinicSettings: { profile: { organizationId: "org-b" } },
+				} as typeof prevDashboard,
+			});
+			await new Promise((resolve) => setTimeout(resolve, 25));
+			assert.equal(clinicalStore.has("visit_vis-bridge-1"), false);
+			assert.equal(inMemoryClinicalCacheMap.has("visit_vis-bridge-1"), false);
+			assert.equal(clinicalStore.has("pricelist:org-a"), true);
+			assert.equal(clinicalStore.has("service_catalog_item_1"), true);
+			assert.equal(mutationsStore.has("mut-bridge-1"), true);
+		} finally {
+			useAppStore.setState({ dashboard: prevDashboard });
+			clearInMemoryOfflineStorage();
+			resetOfflineDbConnection();
+			if (prevIdb) Object.defineProperty(globalThis, "indexedDB", prevIdb);
+			else Reflect.deleteProperty(globalThis, "indexedDB");
+		}
 	});
 
 	it("Медленная сеть (race): isolateBranchScopedClientState отменяет in-flight запрос Филиала А, не давая перетереть Филиал Б", async () => {

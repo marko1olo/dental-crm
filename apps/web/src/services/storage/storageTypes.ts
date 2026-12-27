@@ -128,6 +128,8 @@ export interface CrossTabStaffSwitchedPayload {
 export interface CrossTabBranchSwitchedPayload {
 	branchId: string | null;
 	prevBranchId?: string | null | undefined;
+	organizationId?: string | null | undefined;
+	prevOrganizationId?: string | null | undefined;
 	updatedAt: string;
 	sourceTabId: string;
 }

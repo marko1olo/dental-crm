@@ -620,5 +620,29 @@ describe("Wave S2-B: ClinicLaunchWizard, Checklist, RoleWelcomeSheet & TrainingS
 		assert.ok(memos2xA5Html.includes("<svg"));
 		assert.ok(memos2xA5Html.includes("«____________________»"));
 		assert.equal(memos2xA5Html.includes("\u2702"), false);
+
+		const neutralContractHtml = buildStarterDocumentsPackageHtml({
+			templateId: "contract",
+			profile: {
+				name: "",
+				legalName: "ООО «Стоматология Север»",
+				inn: "7810002233",
+				ogrn: "1217800022334",
+				address: "г. Санкт-Петербург, ул. Садовая, д. 12",
+				timezone: "Europe/Moscow",
+			},
+		});
+		assert.match(neutralContractHtml, /ДОГОВОР № \d{4}-____<\/h1>/);
+		assert.match(neutralContractHtml, /Договор № \d{4}-____<\/div>/);
+		assert.equal(neutralContractHtml.includes("ДЕНТЕ-"), false);
+
+		const brandedContractHtml = buildStarterDocumentsPackageHtml({
+			templateId: "contract",
+			clinicCode: "sev-med/26",
+			profile: profileWithXss,
+		});
+		assert.match(brandedContractHtml, /ДОГОВОР № SEVMED26-\d{4}-____<\/h1>/);
+		assert.match(brandedContractHtml, /Договор № SEVMED26-\d{4}-____<\/div>/);
+		assert.equal(brandedContractHtml.includes("ДЕНТЕ-"), false);
 	});
 });

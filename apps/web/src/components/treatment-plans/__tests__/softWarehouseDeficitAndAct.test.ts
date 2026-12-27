@@ -86,7 +86,7 @@ describe("Soft Warehouse Overdraft — Дефицит и Акт выполнен
 		);
 
 		assert.ok(deficitHtml.includes('data-testid="execute-act-writeoff-btn"'));
-		assert.ok(deficitHtml.includes("Провести списание (Мягкий овердрафт склада)"));
+		assert.ok(deficitHtml.includes("Списать материалы (в минус)"));
 		assert.ok(deficitHtml.includes("Овердрафт"));
 		assert.ok(deficitHtml.includes("до оприходования накладной"));
 		const hasHtmlDisabled = (html: string) => /<button[^>]*\sdisabled(?:\s*=|[\s>])/i.test(html);
@@ -104,7 +104,7 @@ describe("Soft Warehouse Overdraft — Дефицит и Акт выполнен
 				onClose: () => {},
 			}),
 		);
-		assert.ok(normalHtml.includes("Провести списание ТМЦ"));
+		assert.ok(normalHtml.includes("Списать материалы"));
 		assert.equal(hasHtmlDisabled(normalHtml), false);
 
 		const busyHtml = renderToStaticMarkup(

@@ -42,7 +42,7 @@ export const StageFooterPrimaryActions: React.FC<StageFooterPrimaryActionsProps>
 					size="md"
 					onClick={() => onExecuteWriteOffStage?.(stage)}
 					className="max-md:min-h-[44px] !text-[var(--primary)] !bg-[var(--primary-soft)] !border-[var(--primary)]/30 shrink-0"
-					title="Сформировать Акт выполненных работ и провести списание ТМЦ со склада"
+					title="Сформировать акт выполненных работ и списать материалы со склада"
 					data-testid={`stage-${stage.stageNumber}-writeoff-btn`}
 					leftIcon={<Package className="w-3.5 h-3.5 text-[var(--primary)]" />}
 				>
@@ -81,7 +81,7 @@ export const StageFooterPrimaryActions: React.FC<StageFooterPrimaryActionsProps>
 					size="md"
 					onClick={() => onExecuteWriteOffStage?.(stage)}
 					className="max-md:min-h-[44px] !text-[var(--primary)] !bg-[var(--primary-soft)] !border-[var(--primary)]/30 shrink-0"
-					title="Сформировать Акт выполненных работ и провести списание ТМЦ со склада"
+					title="Сформировать акт выполненных работ и списать материалы со склада"
 					data-testid={`stage-${stage.stageNumber}-writeoff-btn`}
 					leftIcon={<Package className="w-3.5 h-3.5 text-[var(--primary)]" />}
 				>

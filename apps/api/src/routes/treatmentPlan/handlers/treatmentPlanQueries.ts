@@ -14,8 +14,11 @@ import {
 import { getRequestIdentity } from "../../../security/identity.js";
 import {
 	ensurePatientInOrganization,
+	loadCatalogCodesByPriceId,
 	loadTreatmentPlansForPatient,
+	resolveCatalogServiceCodes,
 	serializeTreatmentPlan,
+	splitStoredPriceId,
 	verifyPlanReadAccess,
 } from "../../odontogram/planHelpers.js";
 import { UUID_SHAPE } from "../../odontogram/types.js";
@@ -186,7 +189,22 @@ export async function handleGetTreatmentPlanById(
 			)
 			.orderBy(treatmentPlanStages.stageOrder);
 
-		return { plan, patientRow, items, doctorIds, doctorsById, ledgerMap, stagesRows };
+		const catalogCodesByPriceId = await loadCatalogCodesByPriceId(
+			executor,
+			organizationId,
+			items,
+		);
+
+		return {
+			plan,
+			patientRow,
+			items,
+			doctorIds,
+			doctorsById,
+			ledgerMap,
+			stagesRows,
+			catalogCodesByPriceId,
+		};
 	};
 
 	const queryResult = tx ? await run(tx) : await withTenantReadCtx(organizationId, run);
@@ -195,7 +213,16 @@ export async function handleGetTreatmentPlanById(
 		return reply.code(404).send({ error: "TreatmentPlanNotFound" });
 	}
 
-	const { plan, patientRow, items, doctorIds, doctorsById, ledgerMap, stagesRows } = queryResult;
+	const {
+		plan,
+		patientRow,
+		items,
+		doctorIds,
+		doctorsById,
+		ledgerMap,
+		stagesRows,
+		catalogCodesByPriceId,
+	} = queryResult;
 
 	const serialized = serializeTreatmentPlan(
 		plan,
@@ -203,6 +230,8 @@ export async function handleGetTreatmentPlanById(
 		doctorsById,
 		ledgerMap,
 		stagesRows,
+		undefined,
+		catalogCodesByPriceId,
 	);
 
 	const primaryDoctorId = doctorIds[0] ?? "";
@@ -223,6 +252,10 @@ export async function handleGetTreatmentPlanById(
 		validUntilIso: plan.priceFrozenUntil ? plan.priceFrozenUntil.toISOString() : undefined,
 		items: items.map((item) => {
 			const summary = calculateTreatmentPlanItemSummary(item);
+			const { priceId: rawPriceId } = splitStoredPriceId(item.priceId);
+			const catalogEntry = resolveCatalogServiceCodes(rawPriceId, catalogCodesByPriceId);
+			const resolvedServiceCode = catalogEntry?.serviceCode ?? summary.serviceCode;
+			const resolvedCode804n = catalogEntry?.code804n ?? resolvedServiceCode;
 			const unitPriceKop = item.priceKopecks != null
 				? Number(item.priceKopecks)
 				: rublesToKopecks(summary.unitPriceRub);
@@ -234,8 +267,8 @@ export async function handleGetTreatmentPlanById(
 			return {
 				itemId: summary.itemId,
 				toothNumber: summary.toothNumber,
-				serviceCode: summary.serviceCode,
-				code804n: summary.serviceCode, // Сохранено для обратной совместимости внешних клиентов
+				serviceCode: resolvedServiceCode,
+				code804n: resolvedCode804n, // Сохранено для обратной совместимости внешних клиентов
 				serviceTitle: summary.serviceTitle,
 				category: "therapy",
 				planUnitPriceRub: summary.unitPriceRub,

@@ -49,7 +49,7 @@ export const StageFooterAccountingActions: React.FC<StageFooterAccountingActions
 						onExecuteWriteOffStage?.(stage);
 					}}
 					className="!w-full !justify-start !px-2.5 text-xs font-semibold !text-[var(--primary)]"
-					title="Сформировать Акт выполненных работ и провести списание ТМЦ со склада"
+					title="Сформировать акт выполненных работ и списать материалы со склада"
 					data-testid={`stage-${stage.stageNumber}-writeoff-menu-btn`}
 					role="menuitem"
 					leftIcon={<Package className="w-3.5 h-3.5 text-[var(--primary)] shrink-0" />}
@@ -85,7 +85,7 @@ export const StageFooterAccountingActions: React.FC<StageFooterAccountingActions
 						onExportStageEstimate?.(stage);
 					}}
 					className="!w-full !justify-start !px-2.5 text-xs font-semibold"
-					title="Печать или экспорт сметы по данному этапу"
+					title="Распечатать или скачать смету этого этапа"
 					data-testid={`stage-${stage.stageNumber}-export-btn`}
 					role="menuitem"
 					leftIcon={<Printer className="w-3.5 h-3.5 text-[var(--ink-muted)] shrink-0" />}

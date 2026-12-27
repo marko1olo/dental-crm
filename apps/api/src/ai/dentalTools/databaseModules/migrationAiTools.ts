@@ -498,7 +498,8 @@ export async function handleMigrationDryRunReconcile(
 	args: z.infer<typeof migrationDryRunReconcileSchema>,
 	context: DentalToolContext,
 ) {
-	const rbacDenied = checkToolPermission(context, "settings.write", {
+	const requiredPermission = args.runDryRun ? "settings.write" : "settings.read";
+	const rbacDenied = checkToolPermission(context, requiredPermission, {
 		allowSoloDoctorOverride: true,
 	});
 	if (rbacDenied) return rbacDenied;

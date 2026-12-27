@@ -221,6 +221,21 @@ describe("Live materials accordion RBAC & helpers", () => {
 	it("adapts inventory store items without forging 0 kopecks from missing cost", () => {
 		const adapted = adaptInventoryStoreItemsToLookup([
 			{
+				id: "inv-kopecks",
+				name: "Анестетик",
+				stockQuantity: 10,
+				criticalThreshold: 2,
+				unitCostKopecks: 21550,
+				unitCostRub: 999,
+			},
+			{
+				id: "inv-zero-kopecks",
+				name: "Образец",
+				stockQuantity: 2,
+				criticalThreshold: 0,
+				unitCostKopecks: 0,
+			},
+			{
 				id: "inv-priced",
 				name: "Композит",
 				stockQuantity: 4,
@@ -232,12 +247,27 @@ describe("Live materials accordion RBAC & helpers", () => {
 				name: "Гель",
 				stockQuantity: 0,
 				criticalThreshold: 2,
-				unitCostRub: 0,
 			},
 		]);
-		assert.equal(adapted[0]?.unitCostKopecks, 12345);
-		assert.equal(adapted[1]?.unitCostKopecks, undefined);
-		assert.equal(adapted[1]?.stockQuantity, 0);
+		assert.equal(adapted[0]?.unitCostKopecks, 21550);
+		assert.equal(adapted[1]?.unitCostKopecks, 0);
+		assert.equal(adapted[2]?.unitCostKopecks, 12345);
+		assert.equal(adapted[3]?.unitCostKopecks, undefined);
+		assert.equal(adapted[3]?.stockQuantity, 0);
+	});
+
+	it("shows 'Цена не указана' and '—' margin when inventory has no purchase prices", () => {
+		const html = renderStudioTab({
+			userRole: "owner",
+			clinicMode: "small_clinic",
+			inventoryItems: [],
+			initialMaterialsExpanded: true,
+		});
+		assert.ok(html.includes("Цена не указана"));
+		assert.ok(html.includes("не указана закупочная цена у 7 позиций"));
+		assert.ok(html.includes("(без цены: 7)"));
+		assert.ok(html.includes("Склад не связан"));
+		assert.equal(html.includes("1\u00A0250,00"), false, "Must never leak hardcoded norm default cost");
 	});
 
 	it("renders 0px in live StudioTiersAndStagesTab for doctor/registrar/curator in multi-chair clinic", () => {
@@ -351,6 +381,45 @@ describe("Live materials accordion RBAC & helpers", () => {
 			const primaryMatches = html.match(/primary-button/g) ?? [];
 			assert.equal(primaryMatches.length, 1, "Must keep strictly 1 Primary CTA");
 		}
+	});
+
+	it("hydrates real catalog serviceCode/code804n over UUID priceId in live TreatmentPlansTab", () => {
+		const uuidPlanDto = {
+			id: "plan-uuid-price-id-1",
+			patientId: testPatient.id,
+			name: "Терапия по каталогу",
+			status: "approved",
+			totalPrice: 6500,
+			createdAt: "2026-12-01T10:00:00.000Z",
+			stages: [{ stageOrder: 1, stageName: "Терапия", completionPercentage: 0 }],
+			items: [
+				{
+					id: "item-uuid-1",
+					toothNumber: 16,
+					priceId: "01945000-0000-7000-8000-000000000abc",
+					serviceCode: "A16.07.002.010",
+					code804n: "A16.07.002.010",
+					name: "Восстановление зуба пломбой",
+					price: 6500,
+					quantity: 1,
+					phase: 1,
+				},
+			],
+		};
+
+		const html = renderToStaticMarkup(
+			<TreatmentPlansTab
+				patient={testPatient}
+				plans={[uuidPlanDto]}
+				userRole="owner"
+				clinicMode="small_clinic"
+				inventoryItems={zeroStockInventory}
+				initialMaterialsExpanded={true}
+			/>,
+		);
+		assert.ok(html.includes("treatment-plan-materials-economics-section"));
+		assert.ok(html.includes("Расход материалов и себестоимость"));
+		assert.ok(html.includes("Нет на складе (0 г)"));
 	});
 
 	it("returns null from StageMaterialsAccordionItem when stage has no material norms", () => {

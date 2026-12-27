@@ -7,7 +7,7 @@
 import type { Patient } from "@dental/shared";
 import { PRIMARY_INTAKE_PACKAGE_CSS } from "./primaryIntakePackage/css";
 import { buildIntakeRequisitesContext } from "./primaryIntakePackage/helpers";
-import { renderContractSheet } from "./primaryIntakePackage/contractSheet";
+import { renderContractSheet, resolveContractNumberPrefix } from "./primaryIntakePackage/contractSheet";
 import { renderConsentSheet } from "./primaryIntakePackage/consentSheet";
 import { renderPersonalDataSheet } from "./primaryIntakePackage/personalDataSheet";
 import { renderQuestionnaireSheet } from "./primaryIntakePackage/questionnaireSheet";
@@ -21,7 +21,7 @@ import { showToast } from "../GlobalToast";
 export * from "./primaryIntakePackage/types";
 export { PRIMARY_INTAKE_PACKAGE_CSS } from "./primaryIntakePackage/css";
 export { buildIntakeRequisitesContext } from "./primaryIntakePackage/helpers";
-export { renderContractSheet } from "./primaryIntakePackage/contractSheet";
+export { renderContractSheet, formatNeutralContractNumber, resolveContractNumberPrefix } from "./primaryIntakePackage/contractSheet";
 export { renderConsentSheet } from "./primaryIntakePackage/consentSheet";
 export { renderPersonalDataSheet } from "./primaryIntakePackage/personalDataSheet";
 export { renderQuestionnaireSheet } from "./primaryIntakePackage/questionnaireSheet";
@@ -31,6 +31,7 @@ export interface ClinicPrintProfileDraft {
 	legalName?: string | null | undefined;
 	fullName?: string | null | undefined;
 	shortName?: string | null | undefined;
+	clinicCode?: string | null | undefined;
 	inn?: string | null | undefined;
 	kpp?: string | null | undefined;
 	ogrn?: string | null | undefined;
@@ -86,6 +87,7 @@ export function resolveClinicPrintPayload(c?: ClinicPrintProfileDraft | null) {
 		legalName: c?.legalName || c?.clinicName || "",
 		fullName: c?.legalName || c?.clinicName || "",
 		shortName: c?.clinicName || "",
+		clinicCode: c?.clinicCode || "",
 		inn: c?.inn || "",
 		kpp: c?.kpp || "",
 		ogrn: c?.ogrn || "",
@@ -200,6 +202,10 @@ export function generatePrimaryIntakePackageHtml(
 	options: PrimaryIntakePackagePrintOptions,
 ): string {
 	const ctx: IntakeRequisitesContext = buildIntakeRequisitesContext(options);
+	const contractPrefix = resolveContractNumberPrefix(
+		options.clinic?.clinicCode,
+		options.clinic?.shortName,
+	);
 	const titlePatientSuffix = options.patient?.fullName?.trim()
 		? ` — ${escapeHtml(options.patient.fullName.trim())}`
 		: "";
@@ -212,7 +218,7 @@ export function generatePrimaryIntakePackageHtml(
   <style>${PRIMARY_INTAKE_PACKAGE_CSS}</style>
 </head>
 <body>
-${renderContractSheet(ctx)}
+${renderContractSheet(ctx, contractPrefix)}
 ${renderConsentSheet(ctx)}
 ${renderPersonalDataSheet(ctx)}
 ${renderQuestionnaireSheet(ctx, options)}

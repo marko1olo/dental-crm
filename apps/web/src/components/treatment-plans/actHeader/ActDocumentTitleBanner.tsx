@@ -61,7 +61,7 @@ export const ActDocumentTitleBanner: React.FC<ActDocumentTitleBannerProps> = ({
 					Акт сдачи-приемки оказанных стоматологических услуг
 				</h1>
 				<div className="doc-form-sub text-xs font-semibold text-[var(--ink-muted)] print:text-slate-600 mt-1">
-					И накладная на списание материалов и медикаментов (ТМЦ) •
+					И накладная на списание материалов и медикаментов •
 					Этап&nbsp;№&nbsp;{actData.stageNumber} («
 					{actData.stageTitle.replace(/^Этап\s*\d+\s*[:.—-]\s*/i, "")}»)
 				</div>

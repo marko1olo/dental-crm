@@ -76,6 +76,12 @@ function parsePlanItemDto(raw: unknown): PatientTreatmentPlanItemDto | null {
 		id: raw.id,
 		...(typeof raw.toothNumber === "number" || raw.toothNumber === null ? { toothNumber: raw.toothNumber } : {}),
 		...(typeof raw.priceId === "string" ? { priceId: raw.priceId } : {}),
+		...(typeof raw.serviceCode === "string" && raw.serviceCode.trim()
+			? { serviceCode: raw.serviceCode.trim() }
+			: {}),
+		...(typeof raw.code804n === "string" && raw.code804n.trim()
+			? { code804n: raw.code804n.trim() }
+			: {}),
 		...(typeof raw.name === "string" ? { name: raw.name } : {}),
 		...(typeof raw.quantity === "number" ? { quantity: raw.quantity } : {}),
 		...(typeof raw.price === "number" ? { price: raw.price } : {}),
@@ -304,11 +310,15 @@ export function useTreatmentPlansHydration(params: UseTreatmentPlansHydrationPar
 			const quantity = it.quantity || 1;
 			const toothNum = it.toothNumber ? parseInt(String(it.toothNumber), 10) : undefined;
 
+			const resolvedCode804n = it.code804n || it.serviceCode || it.priceId || undefined;
+			const resolvedServiceCode =
+				it.serviceCode || it.code804n || it.priceId || it.id || "SRV-ITEM";
+
 			const itemRecord: TreatmentPlanItem = {
 				id: it.id,
 				toothNumber: toothNum && !Number.isNaN(toothNum) ? toothNum : undefined,
-				code804n: it.priceId || undefined,
-				serviceCode: it.priceId || it.id || "SRV-ITEM",
+				code804n: resolvedCode804n,
+				serviceCode: resolvedServiceCode,
 				name: it.name || "Услуга плана лечения",
 				category: it.phase === 2 ? "Хирургия" : it.phase === 3 ? "Ортопедия" : "Терапия",
 				stageKind: it.phase === 2 ? "stage_2_surgery" : it.phase === 3 ? "stage_3_orthopedics" : "stage_1_therapy",

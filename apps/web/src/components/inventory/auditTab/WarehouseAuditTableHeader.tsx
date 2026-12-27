@@ -5,7 +5,7 @@ export const WarehouseAuditTableHeader: React.FC = () => {
 		<thead>
 			<tr>
 				<th style={{ width: 36, textAlign: "center" }}>№</th>
-				<th>Наименование ТМЦ / Артикул</th>
+				<th>Наименование материала / Артикул</th>
 				<th>Категория</th>
 				<th style={{ textAlign: "center" }}>Серия (LOT)</th>
 				<th style={{ textAlign: "center" }}>Срок годности</th>

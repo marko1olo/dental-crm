@@ -45,9 +45,13 @@ export const PricelistStudioHeader: React.FC<PricelistStudioHeaderProps> = ({
 				<div>
 					<h2 className="pricelist-header-title">Прейскурант услуг клиники</h2>
 					<div className="pricelist-header-subtitle">
-						<span className="hidden sm:inline">{clinicName} · </span>
-						{activeItems} активных позиций
-						<span className="hidden sm:inline"> · Средняя маржа {avgMarginPercent}%</span>
+						{clinicName ? <span className="hidden sm:inline">{clinicName} · </span> : null}
+						<span className="hidden sm:inline">
+							{activeItems} активных позиций · Средняя маржа {avgMarginPercent}%
+						</span>
+						<span className="sm:hidden">
+							{activeItems} поз. · Маржа {avgMarginPercent}%
+						</span>
 					</div>
 				</div>
 			</div>

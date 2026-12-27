@@ -176,3 +176,9 @@
    - Демо-режим имеет право использовать реалистичные синтетические данные (например, «Ковалёв Роман Станиславович»), НО строго через управляемые фикстуры/сидеры базы данных, а НЕ захардкоженными строками внутри генераторов HTML.
    - Продакшен-контур обязан падать с контролируемой ошибкой валидации или выводить чистый бланк для рукописного заполнения, если критические реквизиты клиники не настроены в профиле.
 
+### Актуальный статус генераторов (`2026-12-27`, после `addd782fdb` и нейтрализации `"ДЕНТЕ-"`)
+- `packages/shared/src/documents/formsContractAndConsents.ts` и `informedConsent1051nModules/constants.ts`: пустые безопасные дефолты для `clinicLegalName`, `clinicAddress`, `clinicOgrn`, `clinicInn`, `medicalLicenseNumber/Date/Issuer`, `clinicPhone`, `clinicWebsite`, `clinicCity`, `doctorFullName` — при отсутствии данных рендерятся типографские прочерки `________` (0 чужих `"ДЕНТЕ МЕДИКАЛ ГРУПП"` и `"ЛО41-"`).
+- `packages/shared/src/sanpin/engine/sanpinNorms.ts` и `autoclaveJournalPrintHtml.ts`: `DEFAULT_CLINIC_LEGAL` с пустыми строками; строка даты в незаполненном бланке выводит `"____ г."`, а явный год (`useExplicitYear` или `referenceDate`) считается строго через `getClinicWallClockParts(..., resolveClinicTimeZone(...))` (`clinicTimezone`).
+- `apps/web/src/components/documents/primaryIntakePackage/contractSheet.ts` и `apps/web/src/features/settings-onboarding/onboarding/starterDocumentsPackageBuilder.ts`: хардкод префикса `"ДЕНТЕ-"` убран; `resolveContractNumberPrefix(clinicCode, shortName)` формирует номер из санитизированного `clinicCode`/`shortName` (`[A-ZА-ЯЁ0-9]`, до 12 символов) либо нейтрального `${year}-${cardNumber}`.
+- Проверка обратной совместимости QR (DDL `0316`): старые выданные номера не переписываются; правило действует только на генерацию новых бланков.
+

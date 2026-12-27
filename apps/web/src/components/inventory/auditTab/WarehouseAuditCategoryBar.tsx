@@ -32,8 +32,8 @@ export const WarehouseAuditCategoryBar: React.FC<WarehouseAuditCategoryBarProps>
 }) => {
 	return (
 		<div className="warehouse-inventory-category-bar">
-			<span className="warehouse-inventory-category-label">Категории ТМЦ:</span>
-			<div className="warehouse-category-pills flex flex-wrap items-center gap-1.5" role="radiogroup" aria-label="Фильтр по категориям ТМЦ">
+			<span className="warehouse-inventory-category-label">Категории материалов:</span>
+			<div className="warehouse-category-pills flex flex-wrap items-center gap-1.5" role="radiogroup" aria-label="Фильтр по категориям материалов">
 				{AUDIT_CATEGORY_OPTIONS.map((opt) => {
 					const isActive = categoryFilter === opt.id;
 					return (

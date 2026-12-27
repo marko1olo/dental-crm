@@ -1,13 +1,47 @@
 import { getCurrentClinicTaxYear } from "../ndflXml/fnsNdflXmlPresets";
+import { escapeHtml } from "../documentPrintFormatters";
 import type { IntakeRequisitesContext } from "./types";
 
-export function renderContractSheet(ctx: IntakeRequisitesContext): string {
+/**
+ * Sanitizes an optional clinic code/short name into a safe uppercase contract number prefix.
+ * Returns "" when no explicit clinic identifier is supplied so generated numbers stay neutral
+ * (`${year}-${cardNumber}`) instead of stamping a foreign brand like "ДЕНТЕ-".
+ */
+export function resolveContractNumberPrefix(
+	clinicCode?: string | null | undefined,
+	shortName?: string | null | undefined,
+): string {
+	const raw = (clinicCode?.trim() || shortName?.trim() || "")
+		.toUpperCase()
+		.replace(/[^A-ZА-ЯЁ0-9]/g, "");
+	return raw.slice(0, 12);
+}
+
+export function formatNeutralContractNumber(
+	year: string | number,
+	patientCardNumber: string,
+	contractNumberPrefix?: string | null | undefined,
+): string {
+	const prefix = resolveContractNumberPrefix(contractNumberPrefix);
+	const card = (patientCardNumber ?? "").trim() || "____";
+	return escapeHtml(prefix ? `${prefix}-${year}-${card}` : `${year}-${card}`);
+}
+
+export function renderContractSheet(
+	ctx: IntakeRequisitesContext,
+	contractPrefixOverride?: string | null | undefined,
+): string {
 	const {
 		clinicName, clinicInn, clinicOgrn, clinicLicense, clinicAddress, clinicPhone,
-		clinicWebsite, clinicCity, todayFormatted, patientCardNumber, clinicDirectorTitle,
+		clinicWebsite, clinicCity, todayFormatted, patientCardNumber, contractNumberPrefix, clinicDirectorTitle,
 		clinicDirector, hasRepForContract: hasRep, repFullName, repRelation, repBasis, repPassport, repPhone,
 		ptName, ptBirthDate, ptPassport, ptSnils, ptAddress, ptPhone, clinicDirectorDecoding, ptSignatureDecoding,
 	} = ctx;
+	const contractNumber = formatNeutralContractNumber(
+		getCurrentClinicTaxYear(),
+		patientCardNumber,
+		contractPrefixOverride ?? contractNumberPrefix,
+	);
 
 	return `  <div class="print-sheet">
     <div>
@@ -25,7 +59,7 @@ export function renderContractSheet(ctx: IntakeRequisitesContext): string {
             ${clinicCity} · ${todayFormatted}
           </div>
         </div>
-        <h1>ДОГОВОР № ДЕНТЕ-${getCurrentClinicTaxYear()}-${patientCardNumber}</h1>
+        <h1>ДОГОВОР № ${contractNumber}</h1>
         <div class="sheet-subtitle">на оказание платных стоматологических медицинских услуг (ПП РФ от 11.05.2023 № 736)</div>
       </div>
 

@@ -37,7 +37,7 @@ export const ActPrintActionBarMeta: React.FC<ActPrintActionBarMetaProps> = ({ ac
 			<div>
 				<div className="flex items-center gap-2 flex-wrap">
 					<span className="font-bold text-sm text-[var(--ink,#0f172a)] dark:text-white block">
-						Акт сдачи-приемки и Накладная на списание ТМЦ
+						Акт сдачи-приемки и накладная на списание материалов
 					</span>
 					<span className={`px-2 py-0.5 rounded-full text-[10px] font-mono font-semibold ${statusClass}`}>
 						{statusLabel}

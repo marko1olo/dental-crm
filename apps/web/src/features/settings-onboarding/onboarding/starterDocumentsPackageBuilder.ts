@@ -7,10 +7,12 @@ import {
 import {
 	PRIMARY_INTAKE_PACKAGE_CSS,
 	buildIntakeRequisitesContext,
+	formatNeutralContractNumber,
 	generatePrimaryIntakePackageHtml,
 	renderConsentSheet,
 	renderPersonalDataSheet,
 	renderQuestionnaireSheet,
+	resolveContractNumberPrefix,
 } from "../../../components/documents/primaryIntakePackagePrintEngine";
 import type { IntakeRequisitesContext } from "../../../components/documents/primaryIntakePackage/types";
 import type {
@@ -129,6 +131,7 @@ export interface BuildStarterDocumentsOptions {
 	readonly profile?: Partial<WizardProfileDraft> | null | undefined;
 	readonly result?: OnboardingV2CompleteResponse | null | undefined;
 	readonly doctorFullName?: string | null | undefined;
+	readonly clinicCode?: string | null | undefined;
 }
 
 function resolveContractYear(timeZone?: string | null): string {
@@ -148,6 +151,7 @@ function buildClinicPrintOptions(
 		clinic: {
 			clinicName: shortName || legalName || "",
 			legalName: legalName || shortName || "",
+			shortName,
 			inn: profile?.inn?.trim() || "",
 			kpp: profile?.kpp?.trim() || "",
 			ogrn: profile?.ogrn?.trim() || "",
@@ -164,6 +168,7 @@ function buildClinicPrintOptions(
 function renderTwoPageContractSheets(
 	ctx: IntakeRequisitesContext,
 	contractYear: string,
+	contractPrefix?: string | null | undefined,
 ): string {
 	const {
 		clinicName,
@@ -186,8 +191,14 @@ function renderTwoPageContractSheets(
 		ptAddress,
 		ptPhone,
 		ptSignatureDecoding,
+		contractNumberPrefix,
 	} = ctx;
 
+	const contractNumber = formatNeutralContractNumber(
+		contractYear,
+		patientCardNumber,
+		contractPrefix ?? contractNumberPrefix,
+	);
 	const kppPart = clinicKpp ? ` · КПП: ${clinicKpp}` : "";
 
 	return `  <div class="print-sheet">
@@ -204,7 +215,7 @@ function renderTwoPageContractSheets(
             ${clinicCity} · ${todayFormatted}
           </div>
         </div>
-        <h1>ДОГОВОР № ДЕНТЕ-${contractYear}-${patientCardNumber}</h1>
+        <h1>ДОГОВОР № ${contractNumber}</h1>
         <div class="sheet-subtitle">на оказание платных стоматологических медицинских услуг</div>
       </div>
 
@@ -245,7 +256,7 @@ function renderTwoPageContractSheets(
     <div>
       <div class="sheet-header">
         <div class="clinic-top-row">
-          <div><strong>${clinicName}</strong> · Договор № ДЕНТЕ-${contractYear}-${patientCardNumber}</div>
+          <div><strong>${clinicName}</strong> · Договор № ${contractNumber}</div>
           <div style="text-align: right;"><span class="statutory-badge">Договор · Стр. 2 из 2</span></div>
         </div>
       </div>
@@ -542,6 +553,10 @@ export function buildStarterDocumentsPackageHtml(
 	}
 
 	const ctx = buildIntakeRequisitesContext(printOptions);
+	const contractPrefix = resolveContractNumberPrefix(
+		options.clinicCode,
+		options.profile?.name,
+	);
 	const contractYear = resolveContractYear(
 		options.result?.timezone ?? options.profile?.timezone,
 	);
@@ -559,7 +574,7 @@ export function buildStarterDocumentsPackageHtml(
 			sheetsHtml = renderConsentSheet(ctx);
 			break;
 		case "contract":
-			sheetsHtml = renderTwoPageContractSheets(ctx, contractYear);
+			sheetsHtml = renderTwoPageContractSheets(ctx, contractYear, contractPrefix);
 			break;
 		case "pdn":
 			sheetsHtml = renderPersonalDataSheet(ctx);
@@ -579,7 +594,7 @@ export function buildStarterDocumentsPackageHtml(
 		default:
 			sheetsHtml = [
 				renderConsentSheet(ctx),
-				renderTwoPageContractSheets(ctx, contractYear),
+				renderTwoPageContractSheets(ctx, contractYear, contractPrefix),
 				renderPersonalDataSheet(ctx),
 				renderRegistryRefusalSheet(ctx),
 				renderQuestionnaireSheet(ctx, printOptions),

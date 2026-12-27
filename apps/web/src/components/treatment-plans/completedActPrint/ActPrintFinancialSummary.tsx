@@ -43,7 +43,7 @@ export const ActPrintFinancialSummary: React.FC<ActPrintFinancialSummaryProps> =
 
 			<div className="space-y-1">
 				<span className="text-[var(--ink-muted)] print:text-slate-600 block font-semibold text-[11px]">
-					Себестоимость ТМЦ этапа:
+					Себестоимость материалов этапа:
 				</span>
 				<strong className="text-base font-mono text-[var(--ink)] print:text-slate-900 block">
 					{formatMoneyExact(netMaterialRub, netMaterialKopecks)}

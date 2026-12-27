@@ -21,7 +21,7 @@ export const WaybillItemsGrid: React.FC<WaybillItemsGridProps> = ({
 		const base: DenteVirtualColumn<AcceptanceWaybillItem>[] = [
 			{
 				key: "name",
-				header: isDraft ? "Товар" : "Наименование ТМЦ",
+				header: isDraft ? "Товар" : "Наименование материала",
 				render: (it) => <span className="font-medium text-[var(--ink)]">{it.name}</span>,
 			},
 			{

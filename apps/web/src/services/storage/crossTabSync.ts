@@ -101,6 +101,8 @@ const staffSwitchedPayloadSchema = z.object({
 const branchSwitchedPayloadSchema = z.object({
 	branchId: z.string().nullable(),
 	prevBranchId: z.string().nullable().optional(),
+	organizationId: z.string().nullable().optional(),
+	prevOrganizationId: z.string().nullable().optional(),
 	updatedAt: z.string().min(1),
 	sourceTabId: z.string().min(1),
 });

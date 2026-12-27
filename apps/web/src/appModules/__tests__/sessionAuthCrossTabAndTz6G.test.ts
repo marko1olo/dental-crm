@@ -1,11 +1,23 @@
 import assert from "node:assert/strict";
 import { afterEach, beforeEach, describe, test } from "node:test";
 import {
+	applyCrossTabBranchSwitchEvent,
 	isAllowedLanIpv4,
 	parseCachedStaffUser,
 	resolveSafeClinicServerUrl,
 	resolveSafeLanPairingOrigin,
 } from "../useAppSessionAuth";
+import {
+	CLINICAL_CACHE_STORE_NAME,
+	MUTATIONS_STORE_NAME,
+} from "../../services/offline/storage/constants";
+import {
+	clearInMemoryOfflineStorage,
+	inMemoryClinicalCacheMap,
+} from "../../services/offline/storage/idbMemory";
+import { resetOfflineDbConnection } from "../../services/offline/offlineStorage";
+import { useClinicShellStore } from "../../store/useClinicShellStore";
+import { useAppStore } from "../../store/appStore";
 import { formatRuDateShort } from "../../components/odontogram/toothHistoryConnectionsCards";
 import { computeQuickBookingSlots } from "../../components/telephony/IncomingCallQuickBooking";
 import { executeStaffLogoutBarrier } from "../../lib/chairsideSessionBarrier";
@@ -311,6 +323,129 @@ describe("08Y: useAppSessionAuth LAN guard, cross-tab auth/branch sync, TZ autod
 		offLogout();
 		offSwitch();
 		offBranch();
+	});
+
+	test("applyCrossTabBranchSwitchEvent preserves IDB PHI on same-org switch and wipes PHI on cross-org switch with branchId=null", async () => {
+		const clinicalStore = new Map<string, unknown>([
+			["visit_vis-xt-1", { cacheKey: "visit_vis-xt-1", data: { secret: "A" } }],
+			["pricelist:org-a", { cacheKey: "pricelist:org-a", data: [] }],
+			["icd10_K02", { cacheKey: "icd10_K02", data: {} }],
+		]);
+		const mutationsStore = new Map<string, unknown>([
+			["mut-xt-1", { mutationId: "mut-xt-1", status: "pending" }],
+		]);
+		const storesByName = new Map<string, Map<string, unknown>>([
+			[CLINICAL_CACHE_STORE_NAME, clinicalStore],
+			[MUTATIONS_STORE_NAME, mutationsStore],
+		]);
+		const prevIdb = Object.getOwnPropertyDescriptor(globalThis, "indexedDB");
+		const fakeDb = {
+			objectStoreNames: { contains: (name: string) => storesByName.has(name) },
+			close: () => {},
+			transaction: () => {
+				const tx: {
+					oncomplete: (() => void) | null;
+					onerror: (() => void) | null;
+					onabort: (() => void) | null;
+					error: unknown;
+					objectStore: (name: string) => {
+						getAllKeys: () => { result: string[]; onsuccess: (() => void) | null; onerror: (() => void) | null; error: unknown };
+						delete: (key: string) => { onsuccess: (() => void) | null; onerror: (() => void) | null; error: unknown };
+					};
+				} = {
+					oncomplete: null,
+					onerror: null,
+					onabort: null,
+					error: null,
+					objectStore: (name: string) => {
+						const backing = storesByName.get(name);
+						return {
+							getAllKeys: () => {
+								const req = { result: backing ? Array.from(backing.keys()) : [], onsuccess: null as (() => void) | null, onerror: null as (() => void) | null, error: null };
+								queueMicrotask(() => {
+									req.onsuccess?.();
+									queueMicrotask(() => tx.oncomplete?.());
+								});
+								return req;
+							},
+							delete: (key: string) => {
+								backing?.delete(key);
+								const req = { onsuccess: null as (() => void) | null, onerror: null as (() => void) | null, error: null };
+								queueMicrotask(() => req.onsuccess?.());
+								return req;
+							},
+						};
+					},
+				};
+				return tx;
+			},
+		};
+		Object.defineProperty(globalThis, "indexedDB", {
+			configurable: true,
+			writable: true,
+			value: {
+				open: () => {
+					const openReq = {
+						result: fakeDb,
+						error: null,
+						onsuccess: null as (() => void) | null,
+						onerror: null as (() => void) | null,
+						onupgradeneeded: null as (() => void) | null,
+						onblocked: null as (() => void) | null,
+					};
+					queueMicrotask(() => openReq.onsuccess?.());
+					return openReq;
+				},
+			},
+		});
+		clearInMemoryOfflineStorage();
+		resetOfflineDbConnection();
+		inMemoryClinicalCacheMap.set("visit_vis-xt-1", {
+			cacheKey: "visit_vis-xt-1",
+			entityKind: "visit",
+			entityId: "vis-xt-1",
+			data: { secret: "A" },
+			cachedAtMs: Date.now(),
+			cachedAtIso: new Date().toISOString(),
+		});
+
+		try {
+			useClinicShellStore.getState().setActiveBranchId("branch-1");
+			useAppStore.getState().setActiveClinicId("branch-1");
+
+			// Same-org switch preserves PHI
+			applyCrossTabBranchSwitchEvent(
+				{ branchId: "branch-2", organizationId: "org-a", prevOrganizationId: "org-a" },
+				"org-a",
+			);
+			await new Promise((resolve) => setTimeout(resolve, 20));
+			assert.equal(useClinicShellStore.getState().activeBranchId, "branch-2");
+			assert.equal(clinicalStore.has("visit_vis-xt-1"), true);
+
+			// Legacy event without organizationId keeps PHI on same local org
+			applyCrossTabBranchSwitchEvent({ branchId: "branch-3" }, "org-a");
+			await new Promise((resolve) => setTimeout(resolve, 20));
+			assert.equal(useClinicShellStore.getState().activeBranchId, "branch-3");
+			assert.equal(clinicalStore.has("visit_vis-xt-1"), true);
+
+			// Cross-org switch even with branchId=null triggers full PHI wipe
+			applyCrossTabBranchSwitchEvent(
+				{ branchId: null, organizationId: "org-b", prevOrganizationId: "org-a" },
+				"org-a",
+			);
+			await new Promise((resolve) => setTimeout(resolve, 25));
+			assert.equal(useClinicShellStore.getState().activeBranchId, null);
+			assert.equal(clinicalStore.has("visit_vis-xt-1"), false);
+			assert.equal(inMemoryClinicalCacheMap.has("visit_vis-xt-1"), false);
+			assert.equal(clinicalStore.has("pricelist:org-a"), true);
+			assert.equal(clinicalStore.has("icd10_K02"), true);
+			assert.equal(mutationsStore.has("mut-xt-1"), true);
+		} finally {
+			clearInMemoryOfflineStorage();
+			resetOfflineDbConnection();
+			if (prevIdb) Object.defineProperty(globalThis, "indexedDB", prevIdb);
+			else Reflect.deleteProperty(globalThis, "indexedDB");
+		}
 	});
 
 	test("executeStaffLogoutBarrier with preserveClinicToken keeps clinic token and clears staff token + dirty state", async () => {

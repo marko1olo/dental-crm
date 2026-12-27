@@ -32,6 +32,7 @@ export interface PrimaryIntakePackagePrintOptions {
 		clinicName?: string | null | undefined;
 		fullName?: string | null | undefined;
 		shortName?: string | null | undefined;
+		clinicCode?: string | null | undefined;
 		inn?: string | null | undefined;
 		kpp?: string | null | undefined;
 		ogrn?: string | null | undefined;
@@ -96,4 +97,5 @@ export interface IntakeRequisitesContext {
 	ptPassport: string;
 	docDoctorName: string;
 	patientCardNumber: string;
+	contractNumberPrefix?: string | undefined;
 }

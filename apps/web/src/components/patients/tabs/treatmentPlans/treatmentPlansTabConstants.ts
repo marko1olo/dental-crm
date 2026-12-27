@@ -29,6 +29,8 @@ export interface PatientTreatmentPlanItemDto {
 	id: string;
 	toothNumber?: number | null | undefined;
 	priceId?: string | undefined;
+	serviceCode?: string | undefined;
+	code804n?: string | undefined;
 	name?: string | undefined;
 	quantity?: number | undefined;
 	price?: number | undefined;

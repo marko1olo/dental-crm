@@ -44,7 +44,7 @@ export const ActPrintActionBarButtons: React.FC<ActPrintActionBarButtonsProps> =
 					title={
 						hasDeficit
 							? "Позиции будут списаны со склада в фоновом режиме до оприходования накладной."
-							: "Провести списание расходных материалов ТМЦ"
+							: "Списать расходные материалы со склада"
 					}
 					data-testid="execute-act-writeoff-btn"
 					leftIcon={
@@ -61,8 +61,8 @@ export const ActPrintActionBarButtons: React.FC<ActPrintActionBarButtonsProps> =
 						{isExecuting
 							? "Проведение списания..."
 							: hasDeficit
-								? "Провести списание (Мягкий овердрафт склада)"
-								: "Провести списание ТМЦ"}
+								? "Списать материалы (в минус)"
+								: "Списать материалы"}
 					</span>
 					{hasDeficit && !isExecuting && (
 						<span className="px-1.5 py-0.5 rounded bg-amber-500/10 text-amber-600 dark:text-amber-400 text-[10px] font-mono font-semibold border border-amber-500/30">

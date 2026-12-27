@@ -42,13 +42,13 @@ export const WarehouseInventoryKpisGrid: React.FC<WarehouseInventoryKpisGridProp
 			<div className="warehouse-kpi-card">
 				<span className="warehouse-kpi-label">Книжный остаток (учет)</span>
 				<div className="warehouse-kpi-value">{formatRubCurrency(totals.totalBookCostRubles)}</div>
-				<div className="warehouse-kpi-sub">Всего: {totals.totalBookQuantity} ед. ТМЦ</div>
+				<div className="warehouse-kpi-sub">Всего: {totals.totalBookQuantity} ед. материалов</div>
 			</div>
 
 			<div className="warehouse-kpi-card">
 				<span className="warehouse-kpi-label">Фактический остаток</span>
 				<div className="warehouse-kpi-value">{formatRubCurrency(totals.totalActualCostRubles)}</div>
-				<div className="warehouse-kpi-sub">Всего: {totals.totalActualQuantity} ед. ТМЦ</div>
+				<div className="warehouse-kpi-sub">Всего: {totals.totalActualQuantity} ед. материалов</div>
 			</div>
 
 			<div className="warehouse-kpi-card">

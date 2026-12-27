@@ -1,6 +1,6 @@
 import { PRIMARY_INTAKE_PACKAGE_CSS } from "./css";
 import { buildIntakeRequisitesContext } from "./helpers";
-import { renderContractSheet } from "./contractSheet";
+import { renderContractSheet, resolveContractNumberPrefix } from "./contractSheet";
 import { renderConsentSheet } from "./consentSheet";
 import { renderPersonalDataSheet } from "./personalDataSheet";
 import { renderQuestionnaireSheet } from "./questionnaireSheet";
@@ -10,6 +10,10 @@ export function generatePrimaryIntakePackageHtml(
 	options: PrimaryIntakePackagePrintOptions,
 ): string {
 	const ctx = buildIntakeRequisitesContext(options);
+	const contractPrefix = resolveContractNumberPrefix(
+		options.clinic?.clinicCode,
+		options.clinic?.shortName,
+	);
 
 	return `<!DOCTYPE html>
 <html lang="ru">
@@ -19,7 +23,7 @@ export function generatePrimaryIntakePackageHtml(
   <style>${PRIMARY_INTAKE_PACKAGE_CSS}</style>
 </head>
 <body>
-${renderContractSheet(ctx)}
+${renderContractSheet(ctx, contractPrefix)}
 ${renderConsentSheet(ctx)}
 ${renderPersonalDataSheet(ctx)}
 ${renderQuestionnaireSheet(ctx, options)}

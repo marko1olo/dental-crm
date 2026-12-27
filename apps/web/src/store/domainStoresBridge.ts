@@ -31,10 +31,23 @@ import {
 } from "./useScheduleSurfaceStore";
 
 let bridgeInitialized = false;
+let lastObservedOrganizationId: string | null = null;
 const unsubscribers: Array<() => void> = [];
+
+function normalizeBridgeOrganizationId(raw: string | null | undefined): string | null {
+	if (typeof raw !== "string") return null;
+	const trimmed = raw.trim();
+	if (!trimmed || trimmed === "unscoped_pending") return null;
+	return trimmed;
+}
+
+function readAppOrganizationId(state: ReturnType<typeof useAppStore.getState>): string | null {
+	return normalizeBridgeOrganizationId(state.dashboard?.clinicSettings?.profile?.organizationId);
+}
 
 function syncInitialSnapshots(): void {
 	const app = useAppStore.getState();
+	lastObservedOrganizationId = readAppOrganizationId(app);
 	const patient = usePatientStore.getState();
 	const offline = useOfflineStore.getState();
 	const schedule = useScheduleStore.getState();
@@ -115,12 +128,26 @@ export function ensureDomainStoresBridgeInitialized(): void {
 			) {
 				shell.setSelectedWorkspaceRole(state.selectedWorkspaceRole);
 			}
-			if (
+			const nextOrgId = readAppOrganizationId(state);
+			const prevDashboardOrgId = readAppOrganizationId(prev);
+			const effectivePrevOrgId = prevDashboardOrgId ?? lastObservedOrganizationId;
+			const orgChanged =
+				nextOrgId !== null &&
+				(effectivePrevOrgId === null || effectivePrevOrgId !== nextOrgId);
+			if (nextOrgId !== null) {
+				lastObservedOrganizationId = nextOrgId;
+			}
+			const branchChanged =
 				state.activeClinicId !== prev.activeClinicId &&
-				shell.activeBranchId !== state.activeClinicId
-			) {
-				handleExternalBranchIdChange(prev.activeClinicId, state.activeClinicId);
-				shell.setActiveBranchId(state.activeClinicId);
+				shell.activeBranchId !== state.activeClinicId;
+			if (branchChanged || orgChanged) {
+				handleExternalBranchIdChange(prev.activeClinicId, state.activeClinicId, undefined, {
+					prevOrganizationId: effectivePrevOrgId,
+					nextOrganizationId: nextOrgId,
+				});
+				if (shell.activeBranchId !== state.activeClinicId) {
+					shell.setActiveBranchId(state.activeClinicId);
+				}
 			}
 			if (state.uiLanguage !== prev.uiLanguage && shell.uiLanguage !== state.uiLanguage) {
 				shell.setUiLanguage(state.uiLanguage);
@@ -218,7 +245,15 @@ export function ensureDomainStoresBridgeInitialized(): void {
 				state.activeBranchId !== prev.activeBranchId &&
 				app.activeClinicId !== state.activeBranchId
 			) {
-				handleExternalBranchIdChange(prev.activeBranchId, state.activeBranchId);
+				const currentAppOrgId = readAppOrganizationId(app);
+				const prevOrgId = lastObservedOrganizationId ?? currentAppOrgId;
+				if (currentAppOrgId !== null) {
+					lastObservedOrganizationId = currentAppOrgId;
+				}
+				handleExternalBranchIdChange(prev.activeBranchId, state.activeBranchId, undefined, {
+					prevOrganizationId: prevOrgId,
+					nextOrganizationId: currentAppOrgId,
+				});
 				app.setActiveClinicId(state.activeBranchId);
 			}
 		}),
@@ -377,5 +412,6 @@ export function disposeDomainStoresBridgeForTests(): void {
 		const unsub = unsubscribers.pop();
 		unsub?.();
 	}
+	lastObservedOrganizationId = null;
 	bridgeInitialized = false;
 }

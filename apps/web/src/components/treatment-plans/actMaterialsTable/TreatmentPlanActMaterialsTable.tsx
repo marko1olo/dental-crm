@@ -40,10 +40,10 @@ export const TreatmentPlanActMaterialsTable: React.FC<TreatmentPlanActMaterialsT
 			>
 				<div className="flex items-center gap-2">
 					<Package className="w-4 h-4 text-[var(--primary)]" />
-					<span>2. Накладная на списание медикаментов и расходных материалов (ТМЦ)</span>
+					<span>2. Накладная на списание медикаментов и расходных материалов</span>
 				</div>
 				<span className="text-[11px] font-semibold lowercase opacity-90">
-					Позиций ТМЦ: {actData.writtenOffMaterials.length}
+					Позиций материалов: {actData.writtenOffMaterials.length}
 				</span>
 			</div>
 
@@ -77,7 +77,7 @@ export const TreatmentPlanActMaterialsTable: React.FC<TreatmentPlanActMaterialsT
 							style={{ backgroundColor: palette.softBg, color: palette.primaryDark }}
 						>
 							<td colSpan={6} className="border border-slate-300 p-2.5 text-right tracking-normal font-semibold">
-								Итого себестоимость списанных материалов (ТМЦ):
+								Итого себестоимость списанных материалов:
 							</td>
 							<td className="border border-slate-300 p-2.5 text-right font-mono font-black text-sm text-slate-950">
 								{formatMoneyExact(netMaterialRub, netMaterialKopecks)}

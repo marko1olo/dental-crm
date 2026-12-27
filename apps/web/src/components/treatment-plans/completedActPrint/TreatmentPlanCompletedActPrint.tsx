@@ -38,7 +38,7 @@ export const TreatmentPlanCompletedActPrint: React.FC<
 			onClose={props.onClose}
 			size="studio"
 			mobilePresentation="fullscreen-sheet"
-			title="Акт сдачи-приемки и Накладная на списание ТМЦ"
+			title="Акт сдачи-приемки и накладная на списание материалов"
 			mobileTitle="Акт работ"
 			testId="treatment-completed-act-print-modal"
 			headerActions={<ActPrintActionBarButtons {...data.actionBarProps} hideClose />}

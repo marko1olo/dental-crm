@@ -1,9 +1,10 @@
 import { randomUUID } from "node:crypto";
-import { and, desc, eq, inArray } from "drizzle-orm";
+import { and, desc, eq, inArray, or, sql } from "drizzle-orm";
 import { generateUuidV7, kopecksToRubles, parseStrictFiniteNumber, rublesToKopecks } from "@dental/shared";
 import { withTenantReadCtx, type TenantDb } from "../../db/rls.js";
 import {
 	patients,
+	serviceCatalogItems,
 	treatmentItems,
 	treatmentPlanItemsNew,
 	treatmentPlanStages,
@@ -61,6 +62,118 @@ export function splitStoredPriceId(value: string | null): { priceId: string; nam
 	};
 }
 
+export interface CatalogServiceCodeEntry {
+	readonly serviceCode?: string | undefined;
+	readonly code804n?: string | undefined;
+}
+
+export interface CatalogCodeQueryExecutor {
+	select: (fields: {
+		id: typeof serviceCatalogItems.id;
+		code: typeof serviceCatalogItems.code;
+		order804nCode: typeof serviceCatalogItems.order804nCode;
+		isActive: typeof serviceCatalogItems.isActive;
+	}) => {
+		from: (table: typeof serviceCatalogItems) => {
+			where: (
+				clause: ReturnType<typeof and>,
+			) => Promise<
+				Array<{
+					id: string;
+					code: string;
+					order804nCode: string | null;
+					isActive: boolean;
+				}>
+			>;
+		};
+	};
+}
+
+export async function loadCatalogCodesByPriceId(
+	exec: CatalogCodeQueryExecutor,
+	organizationId: string,
+	items: ReadonlyArray<{ priceId: string | null }>,
+): Promise<Map<string, CatalogServiceCodeEntry>> {
+	const uuidKeys = new Set<string>();
+	const codeKeys = new Set<string>();
+	for (const item of items) {
+		const { priceId } = splitStoredPriceId(item.priceId);
+		const trimmed = priceId.trim();
+		if (!trimmed) continue;
+		if (UUID_SHAPE.test(trimmed)) {
+			uuidKeys.add(trimmed.toLowerCase());
+		} else {
+			codeKeys.add(trimmed.toUpperCase());
+		}
+	}
+
+	const result = new Map<string, CatalogServiceCodeEntry>();
+	const matchPredicates = [];
+	if (uuidKeys.size > 0) {
+		matchPredicates.push(inArray(serviceCatalogItems.id, Array.from(uuidKeys)));
+	}
+	if (codeKeys.size > 0) {
+		matchPredicates.push(
+			inArray(sql`upper(btrim(${serviceCatalogItems.code}))`, Array.from(codeKeys)),
+		);
+	}
+	if (matchPredicates.length === 0) {
+		return result;
+	}
+
+	const matchClause =
+		matchPredicates.length === 1 ? matchPredicates[0] : or(...matchPredicates);
+	const rows = await exec
+		.select({
+			id: serviceCatalogItems.id,
+			code: serviceCatalogItems.code,
+			order804nCode: serviceCatalogItems.order804nCode,
+			isActive: serviceCatalogItems.isActive,
+		})
+		.from(serviceCatalogItems)
+		.where(and(eq(serviceCatalogItems.organizationId, organizationId), matchClause));
+
+	const activeCodeKeys = new Set<string>();
+	for (const row of rows) {
+		const rawCode = row.code.trim();
+		const rawOrder804n = row.order804nCode?.trim() ?? "";
+		const serviceCode = rawCode || rawOrder804n || undefined;
+		const code804n = rawOrder804n || rawCode || undefined;
+		if (!serviceCode && !code804n) continue;
+
+		const entry: CatalogServiceCodeEntry = {
+			...(serviceCode !== undefined ? { serviceCode } : {}),
+			...(code804n !== undefined ? { code804n } : {}),
+		};
+		result.set(row.id.toLowerCase(), entry);
+
+		if (rawCode) {
+			const codeKey = rawCode.toUpperCase();
+			if (row.isActive || (!result.has(codeKey) && !activeCodeKeys.has(codeKey))) {
+				result.set(codeKey, entry);
+				if (row.isActive) {
+					activeCodeKeys.add(codeKey);
+				}
+			}
+		}
+	}
+
+	return result;
+}
+
+export function resolveCatalogServiceCodes(
+	priceId: string,
+	catalogCodesByPriceId?: ReadonlyMap<string, CatalogServiceCodeEntry>,
+): CatalogServiceCodeEntry | undefined {
+	if (!catalogCodesByPriceId || catalogCodesByPriceId.size === 0) return undefined;
+	const trimmed = priceId.trim();
+	if (!trimmed) return undefined;
+	return (
+		catalogCodesByPriceId.get(trimmed.toLowerCase()) ??
+		catalogCodesByPriceId.get(trimmed.toUpperCase())
+	);
+}
+
 export function serializeTreatmentPlan(
 	plan: TreatmentPlanRow,
 	items: TreatmentPlanItemRow[],
@@ -68,6 +181,7 @@ export function serializeTreatmentPlan(
 	ledgerMap?: Map<string, { status: string; visitId: string | null }>,
 	stages?: Array<typeof treatmentPlanStages.$inferSelect>,
 	ledgerByPlanItemId?: Map<string, { status: string; visitId: string | null }>,
+	catalogCodesByPriceId?: ReadonlyMap<string, CatalogServiceCodeEntry>,
 ) {
 	return {
 		id: plan.id,
@@ -105,6 +219,7 @@ export function serializeTreatmentPlan(
 		items: items.map((item) => {
 			const { priceId, name: legacyName } = splitStoredPriceId(item.priceId);
 			const name = item.name || (legacyName !== priceId ? legacyName : (item.name || legacyName));
+			const catalogEntry = resolveCatalogServiceCodes(priceId, catalogCodesByPriceId);
 			const docInfo =
 				item.doctorId && doctorsById
 					? doctorsById.get(item.doctorId)
@@ -117,6 +232,12 @@ export function serializeTreatmentPlan(
 				id: item.id,
 				toothNumber: item.toothNumber ?? undefined,
 				priceId,
+				...(catalogEntry?.serviceCode !== undefined
+					? { serviceCode: catalogEntry.serviceCode }
+					: {}),
+				...(catalogEntry?.code804n !== undefined
+					? { code804n: catalogEntry.code804n }
+					: {}),
 				name,
 				quantity: item.quantity,
 				price: numeric(item.price),
@@ -258,6 +379,12 @@ export async function loadTreatmentPlansForPatient(
 			}
 		}
 
+		const catalogCodesByPriceId = await loadCatalogCodesByPriceId(
+			exec,
+			organizationId,
+			items,
+		);
+
 		return plans.map((plan) =>
 			serializeTreatmentPlan(
 				plan,
@@ -266,6 +393,7 @@ export async function loadTreatmentPlansForPatient(
 				ledgerMap,
 				stagesByPlanId.get(plan.id) ?? [],
 				ledgerByPlanItemId,
+				catalogCodesByPriceId,
 			),
 		);
 	};

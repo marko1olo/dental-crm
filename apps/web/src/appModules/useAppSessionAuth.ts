@@ -31,6 +31,7 @@ import {
 	onCrossTabBranchSwitched,
 	onCrossTabStaffSwitched,
 } from "../services/storage/crossTabSync";
+import type { CrossTabBranchSwitchedPayload } from "../services/storage/storageTypes";
 import {
 	DENTE_CLINIC_TOKEN_KEY,
 	DENTE_PRIVACY_SHIELD_LOCKED_KEY,
@@ -180,6 +181,39 @@ function parsePairingAuthPayload(rawText: string): PairingAuthResponse | null {
 		...(roleParsed.success ? { role: roleParsed.data } : {}),
 		...(join ? { join } : {}),
 	};
+}
+
+function normalizeSessionOrganizationId(raw: string | null | undefined): string | null {
+	if (typeof raw !== "string") return null;
+	const trimmed = raw.trim();
+	if (!trimmed || trimmed === "unscoped_pending") return null;
+	return trimmed;
+}
+
+export function applyCrossTabBranchSwitchEvent(
+	payload: Pick<CrossTabBranchSwitchedPayload, "branchId" | "organizationId" | "prevOrganizationId">,
+	localOrganizationId?: string | null,
+): void {
+	const prevBranchId = useClinicShellStore.getState().activeBranchId;
+	const resolvedLocalOrgId =
+		normalizeSessionOrganizationId(localOrganizationId) ??
+		normalizeSessionOrganizationId(parseCachedStaffUser(getCachedActiveStaffUser())?.organizationId) ??
+		normalizeSessionOrganizationId(useAppStore.getState().dashboard?.clinicSettings?.profile?.organizationId);
+	const prevOrganizationId =
+		resolvedLocalOrgId ?? normalizeSessionOrganizationId(payload.prevOrganizationId);
+	const nextOrganizationId =
+		normalizeSessionOrganizationId(payload.organizationId) ?? resolvedLocalOrgId;
+	// Fail-closed: if payload names nextOrgId while local org is unknown, pass null prevOrganizationId so the barrier wipes PHI.
+	const effectivePrevOrgId =
+		resolvedLocalOrgId === null && normalizeSessionOrganizationId(payload.organizationId) !== null
+			? null
+			: prevOrganizationId;
+	handleExternalBranchIdChange(prevBranchId, payload.branchId, undefined, {
+		prevOrganizationId: effectivePrevOrgId,
+		nextOrganizationId,
+	});
+	useClinicShellStore.getState().setActiveBranchId(payload.branchId);
+	useAppStore.getState().setActiveClinicId(payload.branchId);
 }
 
 export function useAppSessionAuth(setSelectedWorkspaceRole?: (r: StaffRole) => void): AppSessionAuthState {
@@ -454,10 +488,7 @@ export function useAppSessionAuth(setSelectedWorkspaceRole?: (r: StaffRole) => v
 		});
 
 		const unsubscribeBranchSwitch = onCrossTabBranchSwitched((payload) => {
-			const prevBranchId = useClinicShellStore.getState().activeBranchId;
-			handleExternalBranchIdChange(prevBranchId, payload.branchId);
-			useClinicShellStore.getState().setActiveBranchId(payload.branchId);
-			useAppStore.getState().setActiveClinicId(payload.branchId);
+			applyCrossTabBranchSwitchEvent(payload);
 		});
 
 		const handleStorageEvent = (e: StorageEvent) => {
