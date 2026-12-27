@@ -132,6 +132,8 @@ export function buildVisionCascadeSlotsFromChain(input: {
 	readonly chain: VisionManifestRouteChain;
 	readonly privacyMode: "disabled" | "rf_only" | "anonymized_cloud";
 	readonly imageCount: number;
+	readonly organizationId?: string | null | undefined;
+	readonly userId?: string | null | undefined;
 }): ProviderSlot[] {
 	const normalizedProvider = input.chain.provider.trim().toLowerCase();
 	if (!normalizedProvider || input.chain.models.length === 0) {
@@ -155,6 +157,8 @@ export function buildVisionCascadeSlotsFromChain(input: {
 			provider: transportProvider,
 			model,
 			...(input.chain.baseUrl !== undefined ? { baseUrl: input.chain.baseUrl } : {}),
+			...(input.organizationId !== undefined ? { organizationId: input.organizationId } : {}),
+			...(input.userId !== undefined ? { userId: input.userId } : {}),
 			isByok: input.chain.isByok,
 			privacyMode: input.privacyMode,
 		});
@@ -374,6 +378,8 @@ export async function callVisionModel(
 	const guardFn = slot.prepareGuardFn ?? prepareAiOutboundGuard;
 	const recordFn = slot.recordUsageFn ?? recordAiUsage;
 	const guard = await guardFn({
+		...(slot.organizationId !== undefined ? { organizationId: slot.organizationId } : {}),
+		...(slot.userId !== undefined ? { userId: slot.userId } : {}),
 		provider: slot.provider === "groq" ? "groq" : "google",
 		model: slot.model,
 		baseUrl: requestedBaseUrl,

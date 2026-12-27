@@ -29,6 +29,13 @@ import {
 	supportsStreamIncludeUsage,
 	validateUniversalApiKeyLive,
 } from "./router/modelAdapters.js";
+import {
+	applyModelManifestV2,
+	resetModelManifestV2Cache,
+	SEED_MODEL_MANIFEST_V2,
+} from "./modelManifestV2.js";
+import { routeClinicalTask } from "./clinicalModelRouter.js";
+import { resolveDefaultGeminiModel } from "./router/modelAdapters.js";
 import { readSseStream } from "./router/streamParser.js";
 
 function unitGuardOptions(): Pick<AgentRouterClientConfig, "prepareGuard" | "recordUsage" | "releaseReservation"> {
@@ -1182,5 +1189,97 @@ test("HTTP 403 Workspace daily budget exceeded: fast-exits remaining keys on sam
 	} finally {
 		if (prevAllowDirect === undefined) delete process.env.DENTE_AI_ALLOW_DIRECT_FALLBACK;
 		else process.env.DENTE_AI_ALLOW_DIRECT_FALLBACK = prevAllowDirect;
+	}
+});
+
+test("Timeless manifest runtime: AgentRouterClient, validateGeminiApiKeyLive, and clinicalModelRouter pick up hot manifest updates dynamically", async () => {
+	const prevAllowDirect = process.env.DENTE_AI_ALLOW_DIRECT_FALLBACK;
+	const prevModelEnv = process.env.AGENTROUTER_MODEL;
+	delete process.env.AGENTROUTER_MODEL;
+	process.env.DENTE_AI_ALLOW_DIRECT_FALLBACK = "1";
+	try {
+		const seenModels: string[] = [];
+		const client = new AgentRouterClient({
+			...unitGuardOptions(),
+			apiKeys: ["AIzaSyRuntimeHotManifest11111"],
+			fetchFn: async (_url, init) => {
+				const parsed = JSON.parse(String(init?.body ?? "{}")) as { model?: string };
+				if (parsed.model) seenModels.push(parsed.model);
+				return new Response(
+					JSON.stringify({
+						id: "chatcmpl-hot-manifest",
+						object: "chat.completion",
+						created: 1728000000,
+						model: parsed.model ?? "unknown",
+						choices: [
+							{
+								index: 0,
+								message: { role: "assistant", content: "OK" },
+								finish_reason: "stop",
+							},
+						],
+					}),
+					{ status: 200, headers: { "Content-Type": "application/json" } },
+				);
+			},
+		});
+
+		// Default resolves from seed manifest before hot reload
+		await client.createChatCompletion({
+			messages: [{ role: "user", content: "До обновления" }],
+		});
+		assert.equal(seenModels[0], resolveDefaultGeminiModel(SEED_MODEL_MANIFEST_V2));
+
+		// Hot-reload manifest with a brand-new Gemini model while deprecating the previous one
+		const nextModel = "gemini-9.9-flash-preview";
+		applyModelManifestV2({
+			...SEED_MODEL_MANIFEST_V2,
+			manifestSeq: SEED_MODEL_MANIFEST_V2.manifestSeq + 1,
+			slots: {
+				...SEED_MODEL_MANIFEST_V2.slots,
+				clinical_vision: {
+					...SEED_MODEL_MANIFEST_V2.slots.clinical_vision,
+					models: [nextModel, ...SEED_MODEL_MANIFEST_V2.slots.clinical_vision.models],
+					deprecatedModels: ["gemini-3.6-flash"],
+				},
+			},
+		});
+
+		// Existing client instance picks up the hot-reloaded model with zero reconstruction
+		await client.createChatCompletion({
+			messages: [{ role: "user", content: "После обновления" }],
+		});
+		assert.equal(seenModels[1], nextModel);
+
+		// validateGeminiApiKeyLive default targetModel follows active manifest
+		const probe = await validateGeminiApiKeyLive(
+			"AIzaSyProbeHotManifest22222",
+			async (_url, init) => {
+				const parsed = JSON.parse(String(init?.body ?? "{}")) as { model?: string };
+				if (parsed.model) seenModels.push(parsed.model);
+				return new Response(JSON.stringify({ choices: [{ message: { content: "pong" } }] }), {
+					status: 200,
+					headers: { "Content-Type": "application/json" },
+				});
+			},
+		);
+		assert.equal(probe.valid, true);
+		assert.equal(probe.model, nextModel);
+		assert.equal(seenModels[2], nextModel);
+
+		// clinicalModelRouter BYOK Gemini fallback follows active manifest
+		const routed = routeClinicalTask({
+			messages: [{ role: "user", content: "Осмотр" }],
+			modelRoutingMode: "custom_byok",
+			byokProvider: "gemini",
+			byokApiKey: "AIzaSyByokHotManifest33333",
+		});
+		assert.equal(routed.model, nextModel);
+	} finally {
+		resetModelManifestV2Cache();
+		if (prevAllowDirect === undefined) delete process.env.DENTE_AI_ALLOW_DIRECT_FALLBACK;
+		else process.env.DENTE_AI_ALLOW_DIRECT_FALLBACK = prevAllowDirect;
+		if (prevModelEnv === undefined) delete process.env.AGENTROUTER_MODEL;
+		else process.env.AGENTROUTER_MODEL = prevModelEnv;
 	}
 });

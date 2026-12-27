@@ -394,14 +394,33 @@ async function querySaneDevices(options = {}) {
 	}
 }
 
-async function validateHotFolderPath(folderPath) {
+function validateWatchFolderPathFormat(folderPath) {
 	if (!folderPath || typeof folderPath !== "string" || !folderPath.trim()) {
-		return { valid: false, exists: false, writable: false, error: "Путь HotFolder не указан" };
+		return { valid: false, error: "Путь HotFolder не указан" };
 	}
-	if (folderPath.includes("\0") || /^(?:\\\\|\/\/)/.test(folderPath.trim())) {
-		return { valid: false, exists: false, writable: false, error: "Недопустимый путь HotFolder" };
+	const trimmed = folderPath.trim();
+	if (trimmed.includes("\0") || /^(?:\\\\|\/\/)/.test(trimmed)) {
+		return { valid: false, error: "Недопустимый путь HotFolder" };
 	}
-	const resolved = path.resolve(folderPath.trim());
+	if (/%(?:2e|2f|5c|00)/i.test(trimmed)) {
+		return { valid: false, error: "Путь HotFolder содержит недопустимые экранированные символы" };
+	}
+	const segments = trimmed.replace(/\\/g, "/").split("/");
+	if (segments.includes("..")) {
+		return { valid: false, error: "Путь HotFolder не должен содержать переходы '..'" };
+	}
+	if (!path.isAbsolute(trimmed)) {
+		return { valid: false, error: "Путь HotFolder должен быть абсолютным" };
+	}
+	return { valid: true, trimmed };
+}
+
+async function validateHotFolderPath(folderPath) {
+	const formatCheck = validateWatchFolderPathFormat(folderPath);
+	if (!formatCheck.valid) {
+		return { valid: false, exists: false, writable: false, error: formatCheck.error };
+	}
+	const resolved = path.resolve(formatCheck.trimmed);
 	if (isProtectedDesktopDataPath(resolved)) {
 		return { valid: false, exists: false, writable: false, path: resolved, error: "Запрещён доступ к каталогу базы данных" };
 	}
@@ -642,10 +661,11 @@ async function acquireTwainImage(deviceId, options = {}, deps = {}) {
 }
 
 function setupDicomFolderWatch(folderPath, callbackId, getMainWindow, options = {}) {
-	if (!folderPath || typeof folderPath !== "string" || folderPath.includes("\0") || /^(?:\\\\|\/\/)/.test(folderPath.trim())) {
-		return { success: false, error: "Не указана допустимая папка для мониторинга" };
+	const formatCheck = validateWatchFolderPathFormat(folderPath);
+	if (!formatCheck.valid) {
+		return { success: false, error: formatCheck.error || "Не указана допустимая папка для мониторинга" };
 	}
-	const resolvedFolder = path.resolve(folderPath.trim());
+	const resolvedFolder = path.resolve(formatCheck.trimmed);
 	if (isProtectedDesktopDataPath(resolvedFolder)) {
 		return { success: false, error: "Мониторинг каталога базы данных запрещён" };
 	}
@@ -854,7 +874,124 @@ function closeAllWatchers() {
 	activeWatchers.clear();
 }
 
-function setupAutoHardwareWatchers(_win, getMainWindow) {
+function getActiveWatchFolders() {
+	return Array.from(activeWatchers.keys());
+}
+
+/**
+ * Strictly opt-in attachment of explicitly configured local Watch Folders.
+ * Validates traversal/UNC/symlinks/protected DB paths, NEVER creates directories,
+ * and skips missing paths instead of hardcoding vendor directories.
+ */
+async function attachConfiguredHardwareWatchers(configuredFolders, getMainWindow, options = {}) {
+	if (options.optIn !== true) {
+		return { success: true, disabled: true, attached: [], skipped: [], rejected: [] };
+	}
+	if (!Array.isArray(configuredFolders)) {
+		return { success: false, disabled: false, attached: [], skipped: [], rejected: [{ folderPath: "", code: "INVALID_CONFIG", reason: "Список папок должен быть массивом" }] };
+	}
+	const callbackIdPrefix =
+		typeof options.callbackIdPrefix === "string" && options.callbackIdPrefix.trim()
+			? options.callbackIdPrefix.trim().slice(0, 64)
+			: "auto-watch";
+	const protectedDirs = Array.isArray(options.protectedDirs) ? options.protectedDirs : [];
+	const attached = [];
+	const skipped = [];
+	const rejected = [];
+	const seenResolved = new Set();
+
+	for (const entry of configuredFolders) {
+		const rawPath = typeof entry === "string" ? entry : entry && typeof entry === "object" ? entry.folderPath : "";
+		const rawCallbackId =
+			entry && typeof entry === "object" && typeof entry.callbackId === "string" && entry.callbackId.trim()
+				? entry.callbackId.trim().slice(0, 128)
+				: `${callbackIdPrefix}-${detectHardwareVendorFromPath(String(rawPath || ""))}`;
+
+		const formatCheck = validateWatchFolderPathFormat(rawPath);
+		if (!formatCheck.valid) {
+			rejected.push({ folderPath: String(rawPath || ""), code: "PATH_REJECTED", reason: formatCheck.error });
+			continue;
+		}
+		const resolved = path.resolve(formatCheck.trimmed);
+		const dedupeKey = process.platform === "win32" ? resolved.toLowerCase() : resolved;
+		if (seenResolved.has(dedupeKey)) {
+			skipped.push({ folderPath: resolved, reason: "duplicate_entry" });
+			continue;
+		}
+		seenResolved.add(dedupeKey);
+
+		if (isProtectedDesktopDataPath(resolved, protectedDirs)) {
+			rejected.push({ folderPath: resolved, code: "PROTECTED_DATA_PATH", reason: "Мониторинг каталога базы данных и резервных копий запрещён" });
+			continue;
+		}
+
+		let lstat;
+		try {
+			lstat = await fs.promises.lstat(resolved);
+		} catch (err) {
+			const code = err && typeof err === "object" ? err.code : undefined;
+			if (code === "ENOENT") {
+				skipped.push({ folderPath: resolved, reason: "directory_not_found" });
+			} else {
+				rejected.push({ folderPath: resolved, code: "FOLDER_INACCESSIBLE", reason: err instanceof Error ? err.message : String(err) });
+			}
+			continue;
+		}
+		if (lstat.isSymbolicLink() || !lstat.isDirectory()) {
+			rejected.push({ folderPath: resolved, code: "SYMLINK_OR_NOT_DIR", reason: "Целевой путь не является обычной папкой" });
+			continue;
+		}
+
+		try {
+			await fs.promises.access(resolved, fs.constants.R_OK);
+		} catch (err) {
+			rejected.push({ folderPath: resolved, code: "FOLDER_UNREADABLE", reason: err instanceof Error ? err.message : String(err) });
+			continue;
+		}
+
+		const watchRes = setupDicomFolderWatch(resolved, rawCallbackId, getMainWindow, options.watchOptions);
+		if (watchRes.success) {
+			attached.push({ folderPath: resolved, callbackId: rawCallbackId, vendor: detectHardwareVendorFromPath(resolved) });
+			logger.info("Attached configured Watch Folder", { path: resolved, callbackId: rawCallbackId });
+		} else {
+			rejected.push({ folderPath: resolved, code: "WATCH_SETUP_FAILED", reason: watchRes.error || "Ошибка запуска мониторинга" });
+		}
+	}
+
+	return { success: true, disabled: false, attached, skipped, rejected };
+}
+
+function stopConfiguredHardwareWatchers(folders) {
+	if (Array.isArray(folders) && folders.length > 0) {
+		for (const folder of folders) {
+			if (typeof folder === "string" && folder.trim()) {
+				unwatchDicomFolder(folder);
+			}
+		}
+	} else {
+		closeAllWatchers();
+	}
+	return { success: true, activeFolders: getActiveWatchFolders() };
+}
+
+function setupAutoHardwareWatchers(_win, getMainWindow, options = {}) {
+	if (Array.isArray(options?.configuredFolders)) {
+		const attached = [];
+		const protectedDirs = Array.isArray(options.protectedDirs) ? options.protectedDirs : [];
+		for (const entry of options.configuredFolders) {
+			const rawPath = typeof entry === "string" ? entry : entry && typeof entry === "object" ? entry.folderPath : "";
+			const formatCheck = validateWatchFolderPathFormat(rawPath);
+			if (!formatCheck.valid) continue;
+			const resolved = path.resolve(formatCheck.trimmed);
+			if (isProtectedDesktopDataPath(resolved, protectedDirs)) continue;
+			if (!fs.existsSync(resolved)) continue;
+			const res = setupDicomFolderWatch(resolved, `auto-watch-${detectHardwareVendorFromPath(resolved)}`, getMainWindow);
+			if (res.success) {
+				attached.push({ vendor: detectHardwareVendorFromPath(resolved), detectedPath: resolved, name: path.basename(resolved) });
+			}
+		}
+		return attached;
+	}
 	const detected = detectInstalledDentalHardware();
 	const attached = [];
 	for (const hw of detected) {
@@ -886,6 +1023,9 @@ module.exports = {
 	acquireTwainImage,
 	setupDicomFolderWatch,
 	unwatchDicomFolder,
+	getActiveWatchFolders,
+	attachConfiguredHardwareWatchers,
+	stopConfiguredHardwareWatchers,
 	closeAllWatchers,
 	setupAutoHardwareWatchers,
 };

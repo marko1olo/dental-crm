@@ -12,4 +12,5 @@ export * from "./HardwarePrinter.js";
 export * from "./hardwareEmulators.js";
 export * from "./sberbankTerminal.js";
 export * from "./posTerminalBridge.js";
+export * from "./desktopHardwareWatchBridge.js";
 

@@ -27,6 +27,8 @@ export type ProviderSlot = {
 	baseUrl?: string | undefined;
 	isByok?: boolean | undefined;
 	privacyMode?: "disabled" | "rf_only" | "anonymized_cloud" | undefined;
+	organizationId?: string | null | undefined;
+	userId?: string | null | undefined;
 	/** Optional DI fetch override for isolated deterministic testing without mutating globalThis.fetch. */
 	fetchFn?: typeof fetch | undefined;
 	/** Optional DI guard/usage hooks for deterministic unit testing without PG18 dependency. */

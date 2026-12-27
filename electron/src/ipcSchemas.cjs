@@ -201,6 +201,29 @@ const ipcSchemas = {
 		})
 		.optional(),
 	"dente:unwatch-dicom-folder": z.object({ folderPath: safePath }).optional(),
+	"dente:start-auto-hardware-watchers": z
+		.object({
+			optIn: z.boolean(),
+			folders: z
+				.array(
+					z.union([
+						safePath,
+						z.object({
+							folderPath: safePath,
+							callbackId: stringy.optional(),
+						}).strict(),
+					]),
+				)
+				.max(32),
+			callbackIdPrefix: stringy.optional(),
+		})
+		.strict(),
+	"dente:stop-auto-hardware-watchers": z
+		.object({
+			folders: z.array(safePath).max(32).optional(),
+		})
+		.strict()
+		.optional(),
 	"dente:toggle-fullscreen": z.boolean().optional(),
 	"dente:toggle-kiosk": z.boolean().optional(),
 	"dente:get-window-state": z.undefined(),

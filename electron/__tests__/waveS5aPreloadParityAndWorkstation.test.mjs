@@ -10,7 +10,13 @@ import secretVault from "../src/desktopSecretVault.cjs";
 import { launchCliBridge } from "../src/imagingExchangeProtocols.cjs";
 import { registerIpcHandlers } from "../src/ipcHandlers.cjs";
 import { openCbctPopoutWindow } from "../src/ctViewerBridge.cjs";
-import { setupDicomFolderWatch, unwatchDicomFolder } from "../src/twainWiaScannerBridge.cjs";
+import {
+	attachConfiguredHardwareWatchers,
+	getActiveWatchFolders,
+	setupDicomFolderWatch,
+	stopConfiguredHardwareWatchers,
+	unwatchDicomFolder,
+} from "../src/twainWiaScannerBridge.cjs";
 import workstationBridge from "../src/workstationIdentityBridge.cjs";
 
 const require = createRequire(import.meta.url);
@@ -164,6 +170,22 @@ test("Wave S5-A Electron Preload exposes 1:1 parity for all ipcHandlers.cjs chan
 		assert.equal(rollbackStatusRes.available, false);
 		const rollbackAttemptRes = await exposedApi.rollbackToPreviousVersion({ confirmed: true });
 		assert.equal(rollbackAttemptRes.ok, false);
+		const disabledAutoWatch = await exposedApi.startAutoHardwareWatchers({
+			optIn: false,
+			folders: [tmpDir],
+		});
+		assert.equal(disabledAutoWatch.disabled, true);
+		assert.equal(disabledAutoWatch.attached.length, 0);
+		const rejectedTraversalWatch = await exposedApi.startAutoHardwareWatchers({
+			optIn: true,
+			folders: [`${tmpDir}${path.sep}..${path.sep}escape`, path.join(tmpDir, "missing-never-created")],
+		});
+		assert.equal(rejectedTraversalWatch.attached.length, 0);
+		assert.equal(rejectedTraversalWatch.rejected.length, 1);
+		assert.equal(rejectedTraversalWatch.skipped.length, 1);
+		assert.equal(fs.existsSync(path.join(tmpDir, "missing-never-created")), false);
+		const stoppedAutoWatch = await exposedApi.stopAutoHardwareWatchers({ folders: [] });
+		assert.equal(stoppedAutoWatch.success, true);
 		await assert.rejects(
 			() => exposedApi.saveSealedAiProviderKey({ providerId: "gemini", apiKey: "dummy-test-key" }),
 			(err) => {
@@ -209,6 +231,8 @@ test("Wave S5-A Electron Preload exposes 1:1 parity for all ipcHandlers.cjs chan
 			"dente:get-diagnostic-journal",
 			"dente:get-rollback-status",
 			"dente:rollback-to-previous-version",
+			"dente:start-auto-hardware-watchers",
+			"dente:stop-auto-hardware-watchers",
 		];
 		for (const ch of requiredS5aChannels) {
 			assert.equal(registeredHandlers.has(ch), true, `Missing ipcMain handler: ${ch}`);
@@ -395,6 +419,49 @@ test("Wave S5-A removes SVG tooth stub from scanner bridge and enforces real bin
 		assert.ok(typeof realSpawnRes.pid === "number" && realSpawnRes.pid > 0);
 	} finally {
 		unwatchDicomFolder(watchDir);
+		fs.rmSync(tmpDir, { recursive: true, force: true, maxRetries: 5, retryDelay: 50 });
+	}
+});
+
+test("08P opt-in attachConfiguredHardwareWatchers rejects traversal/pgdata/exe-dir and cleans up cleanly", async () => {
+	const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), "dente-optin-watch-"));
+	const validDir = path.join(tmpDir, "incoming");
+	const pgdataDir = path.join(tmpDir, "pgdata");
+	const missingDir = path.join(tmpDir, "does-not-exist");
+	fs.mkdirSync(validDir, { recursive: true });
+	fs.mkdirSync(pgdataDir, { recursive: true });
+
+	try {
+		const offRes = await attachConfiguredHardwareWatchers([validDir], () => null, { optIn: false });
+		assert.equal(offRes.disabled, true);
+		assert.equal(offRes.attached.length, 0);
+		assert.equal(getActiveWatchFolders().length, 0);
+
+		const res = await attachConfiguredHardwareWatchers(
+			[
+				validDir,
+				`${tmpDir}${path.sep}..${path.sep}outside`,
+				"relative/folder",
+				"\\\\server\\share\\ct",
+				pgdataDir,
+				missingDir,
+			],
+			() => null,
+			{ optIn: true, protectedDirs: [pgdataDir] },
+		);
+		assert.equal(res.attached.length, 1);
+		assert.equal(res.attached[0].folderPath, path.resolve(validDir));
+		assert.equal(res.skipped.length, 1);
+		assert.equal(res.skipped[0].reason, "directory_not_found");
+		assert.equal(fs.existsSync(missingDir), false, "Opt-in watcher must never mkdir missing paths");
+		assert.equal(res.rejected.length, 4);
+		assert.equal(getActiveWatchFolders().length, 1);
+
+		const stopRes = stopConfiguredHardwareWatchers([validDir]);
+		assert.equal(stopRes.success, true);
+		assert.equal(getActiveWatchFolders().length, 0);
+	} finally {
+		stopConfiguredHardwareWatchers();
 		fs.rmSync(tmpDir, { recursive: true, force: true, maxRetries: 5, retryDelay: 50 });
 	}
 });

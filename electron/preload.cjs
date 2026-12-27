@@ -75,6 +75,12 @@ contextBridge.exposeInMainWorld("denteDesktopNative", {
 	unwatchLocalDicomFolder: async (folderPath) => {
 		return await ipcRenderer.invoke("dente:unwatch-dicom-folder", { folderPath });
 	},
+	startAutoHardwareWatchers: async (params) => {
+		return await ipcRenderer.invoke("dente:start-auto-hardware-watchers", params);
+	},
+	stopAutoHardwareWatchers: async (params) => {
+		return await ipcRenderer.invoke("dente:stop-auto-hardware-watchers", params);
+	},
 	onDicomFileDetected: (callback) => subscribeChannel("dente:dicom-file-detected", callback),
 	onHardwareFileDetected: (callback) => subscribeChannel("dente:hardware-file-detected", callback),
 

@@ -4,7 +4,6 @@
 
 import {
 	DEFAULT_AGENTROUTER_BASE_URL,
-	DEFAULT_AGENTROUTER_MODEL,
 	DEFAULT_TIMEOUT_MS,
 	DEFAULT_CHAIRSIDE_TIMEOUT_MS,
 	RATE_LIMIT_COOLDOWN_MS,
@@ -78,6 +77,7 @@ import {
 	isGeminiPenaltyNotEnabledError,
 	isModularModel,
 	normalizeCloptimaModelName,
+	resolveDefaultGeminiModel,
 	resolveEffectiveKeys,
 	resolveRequestEndpoint,
 } from "./modelAdapters.js";
@@ -352,7 +352,7 @@ function defaultAbortableSleep(ms: number, signal?: AbortSignal): Promise<void> 
 
 export class AgentRouterClient {
 	private readonly baseUrl: string;
-	private readonly defaultModel: string;
+	private readonly explicitDefaultModel: string | undefined;
 	private readonly customFetchFn: typeof fetch | undefined;
 	private readonly sleepFn: (ms: number, signal?: AbortSignal) => Promise<void>;
 	private readonly keyPool: KeyPoolManager;
@@ -368,10 +368,10 @@ export class AgentRouterClient {
 			DEFAULT_AGENTROUTER_BASE_URL
 		).replace(/\/+$/, "");
 
-		this.defaultModel =
+		this.explicitDefaultModel =
 			config?.defaultModel ||
 			process.env.AGENTROUTER_MODEL ||
-			DEFAULT_AGENTROUTER_MODEL;
+			undefined;
 
 		const hasExplicit = Boolean(config?.apiKeys && config.apiKeys.length > 0);
 		this.hasExplicitApiKeys = hasExplicit;
@@ -385,6 +385,13 @@ export class AgentRouterClient {
 		this.prepareGuardFn = config?.prepareGuard ?? prepareAiOutboundGuard;
 		this.recordUsageFn = config?.recordUsage ?? recordAiUsage;
 		this.releaseReservationFn = config?.releaseReservation ?? releaseAiQuotaReservation;
+	}
+
+	private resolveDefaultModel(): string {
+		return (
+			this.explicitDefaultModel ||
+			resolveDefaultGeminiModel(getActiveModelManifestV2())
+		);
 	}
 
 	private get fetchFn(): typeof fetch {
@@ -472,7 +479,8 @@ export class AgentRouterClient {
 	async createChatCompletion(
 		params: AgentRouterChatParams,
 	): Promise<AgentRouterChatResponse> {
-		const targetModel = params.model || this.defaultModel;
+		const defaultModel = this.resolveDefaultModel();
+		const targetModel = params.model || defaultModel;
 
 		if (this.isModelBanned(targetModel)) {
 			const bannedUntil = this.keyPool.getModelBanExpiry(targetModel);
@@ -707,7 +715,7 @@ export class AgentRouterClient {
 							executeRfOrLocalChatCompletion({
 								providerKind: rfProviderKind,
 								params: outboundParams,
-								defaultModel: this.defaultModel,
+								defaultModel,
 								apiKey: key,
 								fetchFn: this.fetchFn,
 								signal: linkedSignal,
@@ -744,7 +752,7 @@ export class AgentRouterClient {
 					honorExplicitBaseUrl,
 				);
 				const body = JSON.stringify(
-					buildChatPayload(outboundParams, this.defaultModel, false, {
+					buildChatPayload(outboundParams, defaultModel, false, {
 						baseUrl: endpoint.url,
 						...(preFlight.adjustedMaxTokens !== undefined
 							? { preFlightAdjustedMaxTokens: preFlight.adjustedMaxTokens }
@@ -1153,7 +1161,8 @@ export class AgentRouterClient {
 		params: AgentRouterChatParams,
 		callbacks: AgentRouterStreamCallbacks = {},
 	): Promise<AgentRouterChatResponse> {
-		const targetModel = params.model || this.defaultModel;
+		const defaultModel = this.resolveDefaultModel();
+		const targetModel = params.model || defaultModel;
 
 		if (this.isModelBanned(targetModel)) {
 			const bannedUntil = this.keyPool.getModelBanExpiry(targetModel);
@@ -1436,7 +1445,7 @@ export class AgentRouterClient {
 							executeRfOrLocalStreamingChatCompletion({
 								providerKind: rfProviderKind,
 								params: outboundParams,
-								defaultModel: this.defaultModel,
+								defaultModel,
 								apiKey: key,
 								fetchFn: this.fetchFn,
 								signal: linkedSignal,
@@ -1482,7 +1491,7 @@ export class AgentRouterClient {
 					honorExplicitBaseUrl,
 				);
 				const body = JSON.stringify(
-					buildChatPayload(outboundParams, this.defaultModel, true, {
+					buildChatPayload(outboundParams, defaultModel, true, {
 						baseUrl: endpoint.url,
 						...(params.streamIncludeUsage !== undefined
 							? { supportsStreamIncludeUsage: params.streamIncludeUsage }

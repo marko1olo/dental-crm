@@ -33,8 +33,10 @@ const {
 } = require("./printerAndSerialBridge.cjs");
 const {
 	acquireTwainImage,
+	attachConfiguredHardwareWatchers,
 	getTwainDevices,
 	setupDicomFolderWatch,
+	stopConfiguredHardwareWatchers,
 	unwatchDicomFolder,
 	validateHotFolderPath,
 } = require("./twainWiaScannerBridge.cjs");
@@ -325,6 +327,29 @@ function registerIpcHandlers({
 		async ({ folderPath } = {}) => {
 		return unwatchDicomFolder(folderPath);
 	});
+	validatedHandle(
+		"dente:start-auto-hardware-watchers",
+		ipcSchemas["dente:start-auto-hardware-watchers"],
+		async ({ optIn, folders, callbackIdPrefix } = {}) => {
+			const userDataDir = typeof getUserDataDir === "function" ? getUserDataDir() : undefined;
+			const protectedDirs = userDataDir
+				? [
+						path.join(path.resolve(userDataDir), "pgdata"),
+						path.join(path.resolve(userDataDir), "backups"),
+					]
+				: [];
+			return await attachConfiguredHardwareWatchers(folders, getMainWindow, {
+				optIn,
+				callbackIdPrefix,
+				protectedDirs,
+			});
+		});
+	validatedHandle(
+		"dente:stop-auto-hardware-watchers",
+		ipcSchemas["dente:stop-auto-hardware-watchers"],
+		async ({ folders } = {}) => {
+			return stopConfiguredHardwareWatchers(folders);
+		});
 
 	validatedHandle(
 		"dente:toggle-fullscreen",

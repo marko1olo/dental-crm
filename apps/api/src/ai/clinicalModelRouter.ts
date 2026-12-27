@@ -6,14 +6,12 @@
 
 import {
 	type AgentRouterChatMessage,
-	DEFAULT_AGENTROUTER_MODEL,
 	DEFAULT_ANTHROPIC_MODEL,
 	DEFAULT_DEEPSEEK_MODEL,
-	DEFAULT_GEMINI_MODEL,
 	DEFAULT_GROQ_MODEL,
 	DEFAULT_OPENAI_MODEL,
 } from "./router/routerTypes.js";
-import { isGroqModel } from "./router/modelAdapters.js";
+import { isGroqModel, resolveDefaultGeminiModel } from "./router/modelAdapters.js";
 import {
 	type GoogleDecisionResultMode,
 	type GoogleDecisionsClient,
@@ -285,8 +283,7 @@ export function routeClinicalTask(params: ClinicalRoutingParams): ClinicalRoutin
 		} else if (provider === "gemini") {
 			effectiveModel =
 				byokModel ||
-				activeManifest.slots.clinical_vision.models[0] ||
-				DEFAULT_GEMINI_MODEL;
+				resolveDefaultGeminiModel(activeManifest);
 		}
 
 		if (

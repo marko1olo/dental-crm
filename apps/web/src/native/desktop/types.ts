@@ -162,6 +162,7 @@ export interface DesktopDicomFileEvent {
 	filePath: string;
 	fileName: string;
 	fileSize: number;
+	sha256?: string | undefined;
 	detectedAt: string;
 	patientName?: string | undefined;
 	patientId?: string | undefined;
@@ -171,6 +172,37 @@ export interface DesktopDicomFileEvent {
 	thumbnailDataUri?: string | null | undefined;
 	previewStatus?: string | undefined;
 	hasRawData?: boolean | undefined;
+}
+
+export interface DesktopHardwareFileEvent extends DesktopDicomFileEvent {
+	fileCategory?: string | undefined;
+	photoProtocolSlot?:
+		| {
+				index: number;
+				id: string;
+				titleRu: string;
+				category: string;
+		  }
+		| undefined;
+}
+
+export interface DesktopAutoWatchersStartParams {
+	optIn: boolean;
+	folders: Array<string | { folderPath: string; callbackId?: string | undefined }>;
+	callbackIdPrefix?: string | undefined;
+}
+
+export interface DesktopAutoWatchersStartResult {
+	success: boolean;
+	disabled?: boolean | undefined;
+	attached: Array<{ folderPath: string; callbackId: string; vendor: string }>;
+	skipped: Array<{ folderPath: string; reason: string }>;
+	rejected: Array<{ folderPath: string; code: string; reason: string }>;
+}
+
+export interface DesktopAutoWatchersStopResult {
+	success: boolean;
+	activeFolders: string[];
 }
 
 export interface DesktopKktStatusResult {
@@ -826,8 +858,10 @@ export interface DesktopNativeApi {
 	}) => Promise<DesktopKktStatusResult>;
 	watchLocalDicomFolder: (folderPath: string, callbackId: string) => Promise<{ success: boolean; error?: string }>;
 	unwatchLocalDicomFolder: (folderPath: string) => Promise<{ success: boolean }>;
+	startAutoHardwareWatchers?: (params: DesktopAutoWatchersStartParams) => Promise<DesktopAutoWatchersStartResult>;
+	stopAutoHardwareWatchers?: (params?: { folders?: string[] | undefined }) => Promise<DesktopAutoWatchersStopResult>;
 	onDicomFileDetected?: (callback: (event: DesktopDicomFileEvent) => void) => () => void;
-	onHardwareFileDetected?: (callback: (event: DesktopDicomFileEvent) => void) => () => void;
+	onHardwareFileDetected?: (callback: (event: DesktopHardwareFileEvent) => void) => () => void;
 	toggleFullScreen?: (flag?: boolean | undefined) => Promise<DesktopWindowState>;
 	toggleKioskMode?: (flag?: boolean | undefined) => Promise<DesktopWindowState>;
 	getWindowState?: () => Promise<DesktopWindowState>;

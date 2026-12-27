@@ -696,6 +696,7 @@ export async function runPhotoTriageVision(
 					baseUrl: slot.baseUrl,
 					isByok,
 					privacyMode: policy.privacyMode,
+					organizationId: input.organizationId,
 				};
 				let keyCandidate = "";
 				if (!useSealedDefault) {

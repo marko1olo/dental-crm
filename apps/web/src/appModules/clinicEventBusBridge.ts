@@ -12,6 +12,7 @@
 
 import type { PrimaryWorkspaceView } from "@dental/shared";
 import { emitClinicEvent, navigateToStudio, onClinicEvent } from "../lib/clinicEventBus.js";
+import { attachDesktopHardwareWatchBridge } from "../services/hardware/desktopHardwareWatchBridge.js";
 import { navigateClinicHash } from "../router/hashRouteBus.js";
 import { primaryViewToAppView } from "../router/routeResolver.js";
 import { useClinicShellStore } from "../store/useClinicShellStore.js";
@@ -304,6 +305,9 @@ export function attachClinicEventBusBridge(): () => void {
 			});
 		}),
 	);
+
+	// Мост локального Watch Folder Electron (`dente:dicom-file-detected` / `dente:hardware-file-detected`)
+	unsubs.push(attachDesktopHardwareWatchBridge());
 
 	return () => {
 		for (const unsub of unsubs) {

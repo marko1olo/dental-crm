@@ -10,7 +10,11 @@
 import { logger } from "../../utils/logger";
 import { getDesktopNativeApi } from "./platformDetection";
 import type {
+	DesktopAutoWatchersStartParams,
+	DesktopAutoWatchersStartResult,
+	DesktopAutoWatchersStopResult,
 	DesktopDicomFileEvent,
+	DesktopHardwareFileEvent,
 	DesktopSerialPortInfo,
 	DesktopTwainDevice,
 	TwainAcquisitionResult,
@@ -227,4 +231,72 @@ export function subscribeDesktopDicomFiles(
 		return () => {};
 	}
 	return api.onDicomFileDetected(callback);
+}
+
+/**
+ * Subscribe to incoming hardware files (DICOM, RVG, CBCT, photo protocol, STL) detected in watched directories.
+ */
+export function subscribeDesktopHardwareFiles(
+	callback: (event: DesktopHardwareFileEvent) => void,
+): () => void {
+	const api = getDesktopNativeApi();
+	if (!api || !api.onHardwareFileDetected) {
+		return () => {};
+	}
+	return api.onHardwareFileDetected(callback);
+}
+
+/**
+ * Opt-in start of configured Watch Folders in Electron Main process.
+ */
+export async function startDesktopAutoHardwareWatchers(
+	params: DesktopAutoWatchersStartParams,
+): Promise<DesktopAutoWatchersStartResult> {
+	const api = getDesktopNativeApi();
+	if (!api?.startAutoHardwareWatchers) {
+		return {
+			success: false,
+			attached: [],
+			skipped: [],
+			rejected: [
+				{
+					folderPath: "",
+					code: "DESKTOP_REQUIRED",
+					reason: "Автоматический мониторинг папок доступен только в настольном приложении.",
+				},
+			],
+		};
+	}
+	try {
+		return await api.startAutoHardwareWatchers(params);
+	} catch (err: unknown) {
+		const message = err instanceof Error ? err.message : "Ошибка запуска мониторинга папок";
+		logger.warn("[desktopBridge] startAutoHardwareWatchers failed:", err);
+		return {
+			success: false,
+			attached: [],
+			skipped: [],
+			rejected: [{ folderPath: "", code: "IPC_ERROR", reason: message }],
+		};
+	}
+}
+
+/**
+ * Stops configured (or all) Watch Folders in Electron Main process.
+ */
+export async function stopDesktopAutoHardwareWatchers(
+	folders?: string[],
+): Promise<DesktopAutoWatchersStopResult> {
+	const api = getDesktopNativeApi();
+	if (!api?.stopAutoHardwareWatchers) {
+		return { success: false, activeFolders: [] };
+	}
+	try {
+		return await api.stopAutoHardwareWatchers(
+			folders !== undefined ? { folders } : undefined,
+		);
+	} catch (err: unknown) {
+		logger.warn("[desktopBridge] stopAutoHardwareWatchers failed:", err);
+		return { success: false, activeFolders: [] };
+	}
 }

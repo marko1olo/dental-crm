@@ -40,6 +40,7 @@ const {
 const {
 	getTwainDevices, acquireTwainImage, validateHotFolderPath,
 	setupDicomFolderWatch: setupDicomWatchCore, unwatchDicomFolder, closeAllWatchers,
+	getActiveWatchFolders, attachConfiguredHardwareWatchers, stopConfiguredHardwareWatchers,
 	setupAutoHardwareWatchers: setupAutoWatchersCore,
 } = require("./src/twainWiaScannerBridge.cjs");
 const {
@@ -814,6 +815,36 @@ if (app && app.whenReady) {
 			backupScheduler = startedHandles.backupScheduler;
 			manifestWatcher = startedHandles.manifestWatcher;
 
+			const watchConfig = wsIdentity?.localBridges;
+			if (
+				watchConfig?.autoWatchEnabled === true &&
+				Array.isArray(watchConfig.watchFolders) &&
+				watchConfig.watchFolders.length > 0
+			) {
+				const protectedDirs = userDataDir
+					? [
+							path.join(path.resolve(userDataDir), "pgdata"),
+							path.join(path.resolve(userDataDir), "backups"),
+						]
+					: [];
+				void attachConfiguredHardwareWatchers(watchConfig.watchFolders, getMainWindow, {
+					optIn: true,
+					protectedDirs,
+				})
+					.then((res) => {
+						logger.info("Opt-in hardware Watch Folders processed", {
+							attachedCount: res.attached.length,
+							skippedCount: res.skipped.length,
+							rejectedCount: res.rejected.length,
+						});
+					})
+					.catch((err) => {
+						logger.warn("Opt-in hardware Watch Folders startup failed", {
+							error: err instanceof Error ? err.message : String(err),
+						});
+					});
+			}
+
 			app.on("activate", () => {
 				if (BrowserWindow && BrowserWindow.getAllWindows().length === 0) void createWindow();
 			});
@@ -866,6 +897,9 @@ module.exports = {
 	printShtrihMFiscalReceipt,
 	setupDicomFolderWatch,
 	unwatchDicomFolder,
+	getActiveWatchFolders,
+	attachConfiguredHardwareWatchers,
+	stopConfiguredHardwareWatchers,
 	checkKktStatusTcpSocket,
 	toggleFullScreen,
 	toggleKioskMode,

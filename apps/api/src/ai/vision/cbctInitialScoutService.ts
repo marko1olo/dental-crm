@@ -408,6 +408,8 @@ export async function runCbctInitialScout(
 								},
 								privacyMode: effectivePrivacyMode,
 								imageCount: 1,
+								organizationId: input.organizationId,
+								userId: input.doctorId,
 							});
 							if (candidateSlots.length === 0) {
 								degradedFallback = true;
@@ -698,6 +700,8 @@ export async function runBackgroundSlicerProposal(
 								},
 								privacyMode: effectivePrivacyMode,
 								imageCount: 1,
+								organizationId: input.organizationId,
+								userId: input.doctorId,
 							});
 							if (candidateSlots.length === 0) {
 								degradedFallback = true;

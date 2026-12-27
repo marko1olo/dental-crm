@@ -38,6 +38,7 @@ import {
 	resolveYandexModelUri,
 } from "./rfProviderAdapters.js";
 import { isForbiddenPrivateIp } from "../../services/telephony/telephonySecurity.js";
+import { getActiveModelManifestV2, type ModelManifestV2 } from "../modelManifestV2.js";
 import { createApiLogger, safeLogError } from "../../observability/logger.js";
 import { namedDevelopmentModeActive } from "../../security/bypass.js";
 
@@ -136,12 +137,33 @@ export function getGeminiApiKeyCandidates(explicitKey?: string | null): string[]
 }
 
 /**
+ * Resolves the default thinking Gemini model dynamically from the active server ModelManifestV2.
+ * Falls back to `DEFAULT_GEMINI_MODEL` only when the manifest contains no active thinking Gemini entry.
+ */
+export function resolveDefaultGeminiModel(
+	manifest: ModelManifestV2 = getActiveModelManifestV2(),
+): string {
+	const candidateSlots = [
+		manifest.slots.clinical_vision,
+		manifest.slots.clinical_reasoning,
+		manifest.slots.chairside_fast,
+	];
+	for (const slot of candidateSlots) {
+		if (!slot) continue;
+		const deprecated = new Set(slot.deprecatedModels ?? []);
+		const found = slot.models.find((m) => !deprecated.has(m) && isGeminiThinkingModel(m));
+		if (found) return found;
+	}
+	return DEFAULT_GEMINI_MODEL;
+}
+
+/**
  * Live health-check probe for Google Gemini API key availability without leaking secrets.
  */
 export async function validateGeminiApiKeyLive(
 	apiKey: string,
 	fetchFn: typeof fetch = globalThis.fetch,
-	targetModel: string = DEFAULT_GEMINI_MODEL,
+	targetModel: string = resolveDefaultGeminiModel(),
 ): Promise<GeminiHealthCheckResult> {
 	const baseUrl = getGeminiBaseUrl();
 	const keyMask = maskApiKey(apiKey);
@@ -613,7 +635,11 @@ export async function validateUniversalApiKeyLive(
 	}
 
 	if (prov === "gemini") {
-		const res = await validateGeminiApiKeyLive(apiKey, fetchFn, targetModel || DEFAULT_GEMINI_MODEL);
+		const res = await validateGeminiApiKeyLive(
+			apiKey,
+			fetchFn,
+			targetModel || resolveDefaultGeminiModel(),
+		);
 		return {
 			valid: res.valid,
 			provider: "gemini",
