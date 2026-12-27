@@ -124,13 +124,13 @@ describe("E2E Integration: Split Payment (Card + SBP + Family Deposit) -> 54-FZ 
 				familyGroupId: FAMILY_ID,
 			});
 
-			// 3. Создаем услугу "Удаление постоянного зуба (зуб 48)"
+			// 3. Создаем услугу "Сложное удаление постоянного зуба (зуб 48)"
 			await tx.insert(serviceCatalogItems).values({
 				id: SERVICE_ID,
 				organizationId: ORG_ID,
-				code: "A16.07.001.001",
-				order804nCode: "A16.07.001.001",
-				title: "Хирургическое удаление постоянного зуба 48 с ревизией лунки",
+				code: "A16.07.001.003",
+				order804nCode: "A16.07.001.003",
+				title: "Сложное удаление постоянного зуба 48 с разъединением корней",
 				basePriceKopecks: 900000n,
 				priceKopecks: 900000n,
 				category: "surgery",
@@ -154,7 +154,7 @@ describe("E2E Integration: Split Payment (Card + SBP + Family Deposit) -> 54-FZ 
 				{
 					id: ITEM_SUTURE_ID,
 					organizationId: ORG_ID,
-					name: "Шовный материал Викрил 4-0 с атравматической иглой",
+					name: "Шовный материал рассасывающийся полиглактин 4-0 с атравматической иглой",
 					category: "surgery",
 					unit: "шт.",
 					stockQuantity: "10.000",

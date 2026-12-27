@@ -33,7 +33,7 @@ export const DESKTOP_DENIED_RESPONSE = {
 	success: false,
 	code: "DESKTOP_DENIED",
 	error:
-		"Отказ: эта операция (управление ПК, визиографом и процессами) доступна только в локальной станции врача (DENTE Desktop на Windows). В облачном браузере доступно управление CRM и клиническими протоколами.",
+		"Отказ: эта операция (управление ПК, локальными файлами, датчиками и процессами) доступна только в настольном приложении DENTE Desktop (Windows / macOS / Linux). В браузере и на Android доступно управление CRM и клиническими протоколами.",
 	availableInWeb: false,
 	availableInAndroid: false,
 };

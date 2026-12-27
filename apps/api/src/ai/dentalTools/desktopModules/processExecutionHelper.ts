@@ -60,21 +60,46 @@ export function resolveDiagnosticCommand(
 	args: RunWorkstationCommandInput,
 	platform: NodeJS.Platform = process.platform,
 ): string {
+	const isWin = platform === "win32";
+	const isMac = platform === "darwin";
 	if (args.diagnosticTarget === "com_ports") {
-		return `powershell -NoProfile -NonInteractive -Command "${UTF8_PS_PREFIX}Get-CimInstance Win32_SerialPort | Select-Object DeviceID, Name, Description"`;
+		if (isWin) {
+			return `powershell -NoProfile -NonInteractive -Command "${UTF8_PS_PREFIX}Get-CimInstance Win32_SerialPort | Select-Object DeviceID, Name, Description"`;
+		}
+		return isMac
+			? "ls -1 /dev/cu.* /dev/tty.* 2>/dev/null || true"
+			: "ls -1 /dev/ttyUSB* /dev/ttyACM* /dev/serial/by-id/* 2>/dev/null || true";
 	}
 	if (args.diagnosticTarget === "kkt_service_status") {
-		return `powershell -NoProfile -NonInteractive -Command "${UTF8_PS_PREFIX}Get-Service -Name *atol*, *kkt*, *shtrih* -ErrorAction SilentlyContinue | Select-Object Name, Status, StartType"`;
+		if (isWin) {
+			return `powershell -NoProfile -NonInteractive -Command "${UTF8_PS_PREFIX}Get-Service -Name *atol*, *kkt*, *shtrih* -ErrorAction SilentlyContinue | Select-Object Name, Status, StartType"`;
+		}
+		return isMac
+			? "launchctl list 2>/dev/null | grep -iE 'atol|kkt|shtrih|fptr|kkm' || true"
+			: "systemctl list-units --type=service --all 2>/dev/null | grep -iE 'atol|kkt|shtrih|fptr|kkm' || true";
 	}
 	if (args.diagnosticTarget === "xray_device_status") {
-		return `powershell -NoProfile -NonInteractive -Command "${UTF8_PS_PREFIX}Get-PnpDevice -Class USB, Camera -Status OK -ErrorAction SilentlyContinue | Where-Object { $_.FriendlyName -match 'vatech|sensor|dental|camera' } | Select-Object FriendlyName, Status, InstanceId"`;
+		if (isWin) {
+			return `powershell -NoProfile -NonInteractive -Command "${UTF8_PS_PREFIX}Get-PnpDevice -Class USB, Camera -Status OK -ErrorAction SilentlyContinue | Where-Object { $_.FriendlyName -match 'vatech|sensor|dental|camera' } | Select-Object FriendlyName, Status, InstanceId"`;
+		}
+		return isMac
+			? "system_profiler SPUSBDataType 2>/dev/null | grep -iE -B2 -A4 'vatech|sensor|dental|camera|sirona|planmeca' || true"
+			: "lsusb 2>/dev/null | grep -iE 'vatech|sensor|dental|camera|sirona|planmeca' || lsusb 2>/dev/null || true";
 	}
 	if (args.diagnosticTarget === "twain_devices") {
-		return `powershell -NoProfile -NonInteractive -Command "${UTF8_PS_PREFIX}Get-PnpDevice -Class Image -Status OK -ErrorAction SilentlyContinue | Select-Object FriendlyName, Status, InstanceId"`;
+		if (isWin) {
+			return `powershell -NoProfile -NonInteractive -Command "${UTF8_PS_PREFIX}Get-PnpDevice -Class Image -Status OK -ErrorAction SilentlyContinue | Select-Object FriendlyName, Status, InstanceId"`;
+		}
+		return isMac
+			? "system_profiler SPImageCaptureDataType SPUSBDataType 2>/dev/null | grep -iE 'scanner|twain|camera|ica' || true"
+			: "command -v scanimage >/dev/null 2>&1 && scanimage -L || echo 'scanimage (SANE) не установлен'";
 	}
 	if (args.diagnosticTarget === "ping_printer") {
 		const host = args.targetHostOrPort || "127.0.0.1";
-		return /^[a-zA-Z0-9.-]+$/.test(host) ? ensureWin32Utf8Command(`ping -n 2 ${host}`, platform) : "";
+		if (!/^[a-zA-Z0-9.-]+$/.test(host)) return "";
+		return isWin
+			? ensureWin32Utf8Command(`ping -n 2 ${host}`, platform)
+			: `ping -c 2 ${host}`;
 	}
 	return ensureWin32Utf8Command(args.commandLine || "", platform);
 }

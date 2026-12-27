@@ -97,11 +97,11 @@ const SKILL_INDEX_BLOCK = SKILL_REGISTRY.map(
 function getRuntimeProfileBlock(runtimeMode: AgentRuntimeMode): string {
 	switch (runtimeMode) {
 		case "desktop_native":
-			return "Среда: Windows Desktop (18 доменов CRM + 14 тулов ПК; команды, процессы, деньги — с подтверждением).";
+			return "Среда: Desktop (Win/macOS/Linux; 18 доменов CRM + 14 инструментов ПК; команды, процессы, деньги — с подтверждением).";
 		case "android_capacitor":
-			return "Среда: Android (18 доменов CRM + `mobile_ops`; диски Windows недоступны).";
+			return "Среда: Android (18 доменов CRM + `mobile_ops`; локальная ФС ПК недоступна).";
 		case "web_browser":
-			return "Среда: браузер (18 доменов CRM; диски Windows недоступны).";
+			return "Среда: браузер (18 доменов CRM; локальная ФС ПК недоступна).";
 	}
 }
 
@@ -116,7 +116,7 @@ function buildPrefixText(runtimeMode: AgentRuntimeMode): string {
 		"- Собеседник — врач: без пациентских дисклеймеров; по снимкам — подсказки без диагноза, честно признавай блик/артефакт. Деньги в копейках, FDI 11–48/51–85.",
 		"- Не выдумывай данные — читай инструментами.",
 		"Инструменты:",
-		"1. Рутина — 24 прямых тула; остальное — `crm_discover` → `crm_call`.",
+		"1. Рутина — 24 базовых инструмента; остальное — `crm_discover` → `crm_call`.",
 		"2. Чтение и обратимые черновики с откатом (формула без удаления, дневник, черновик счёта, создание плана/этапа/позиции) — сразу; деньги, возвраты, смена, удаления, отмены, слияния, рассылки, права и команды — с подтверждением.",
 		"3. Ошибка аргументов — повтори раз; `UNKNOWN_TOOL` — `crm_discover`; `403`/`DESKTOP_DENIED`/`TAINT_LOCKED` — объясни.",
 		"4. После вызовов отчитайся врачу (ID, зубы, суммы, ошибки, подтверждения).",

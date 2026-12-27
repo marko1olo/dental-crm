@@ -17,6 +17,38 @@ export interface AggregatedRawMaterial {
 	isMdlpRequired?: boolean | undefined;
 }
 
+const NEEDLE_WORD_RE = /(?:^|[^а-яёa-z])игл[аы](?:$|[^а-яёa-z])/iu;
+const ARTICAINE_WORD_RE = /(?:^|[^а-яёa-z])артикаин[а-яё]*(?:$|[^а-яёa-z])/iu;
+const SUTURE_MATERIAL_RE =
+	/(?:шовн|полиглактин|полигликолид|полипропилен|атравматич|кетгут|капрон|пга|ptfe)/iu;
+const ENDO_NEEDLE_RE = /(?:эндодонт|ирригац|эндоигл)/iu;
+
+/**
+ * Matches legacy clinic warehouse names with strict Cyrillic word boundaries so substrings
+ * like "пол[игла]ктин" or "атравматическая игла" never collide with carpule needles.
+ */
+export function matchesLegacyStockSynonym(
+	lowerKey: string,
+	lowerName: string,
+	rowLower: string,
+): boolean {
+	if (!rowLower) return false;
+	const target = `${lowerKey} ${lowerName}`.trim();
+	if (!target) return false;
+
+	if (ARTICAINE_WORD_RE.test(target) && ARTICAINE_WORD_RE.test(rowLower)) {
+		return true;
+	}
+
+	const targetIsNeedle = NEEDLE_WORD_RE.test(target) && !SUTURE_MATERIAL_RE.test(target);
+	const rowIsNeedle = NEEDLE_WORD_RE.test(rowLower) && !SUTURE_MATERIAL_RE.test(rowLower);
+	if (targetIsNeedle && rowIsNeedle) {
+		return ENDO_NEEDLE_RE.test(target) === ENDO_NEEDLE_RE.test(rowLower);
+	}
+
+	return false;
+}
+
 export async function matchAndCreateInventoryItems(
 	tx: DbExecutor,
 	organizationId: string,
@@ -68,9 +100,7 @@ export async function matchAndCreateInventoryItems(
 				return (
 					rowLower === lowerKey ||
 					(lowerName.length > 0 && rowLower === lowerName) ||
-					(lowerKey.includes("артикаин") && rowLower.includes("артикаин")) ||
-					(lowerKey.includes("filtek") && rowLower.includes("filtek")) ||
-					(lowerKey.includes("игла") && rowLower.includes("игла"))
+					matchesLegacyStockSynonym(lowerKey, lowerName, rowLower)
 				);
 			});
 		}

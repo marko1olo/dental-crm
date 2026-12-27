@@ -129,6 +129,12 @@ export function useCopilotContextBuilder({
 			...(uiCtx.toothFormula ? { toothFormula: uiCtx.toothFormula } : {}),
 			...(uiCtx.diagnosesByTooth ? { diagnosesByTooth: uiCtx.diagnosesByTooth } : {}),
 			...(uiCtx.todayScheduleSummary ? { todayScheduleSummary: uiCtx.todayScheduleSummary } : {}),
+			...(uiCtx.userRole ? { userRole: uiCtx.userRole } : {}),
+			...(uiCtx.clinicMode ? { clinicMode: uiCtx.clinicMode } : {}),
+			...(uiCtx.isSoloDoctor !== undefined ? { isSoloDoctor: uiCtx.isSoloDoctor } : {}),
+			...(uiCtx.clinicTimezone ? { clinicTimezone: uiCtx.clinicTimezone } : {}),
+			...(uiCtx.todayDateKey ? { todayDateKey: uiCtx.todayDateKey } : {}),
+			...(uiCtx.additionalContext ? { additionalContext: uiCtx.additionalContext } : {}),
 			...(uiCtx.clinicalEmkContext ? { clinicalEmkContext: uiCtx.clinicalEmkContext } : {}),
 			...(surfaceSnapshot ? { activeSurfaceSnapshot: surfaceSnapshot } : {}),
 		};

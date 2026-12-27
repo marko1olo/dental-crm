@@ -30,6 +30,27 @@ export function formatCopilotUiContextHeader(ctx?: Partial<CopilotUiContext>): s
 		`ActiveDoctor=${doctorVal}`,
 	];
 
+	if (ctx?.selectedTeeth && ctx.selectedTeeth.length > 0) {
+		parts.push(`SelectedTeeth='${JSON.stringify(ctx.selectedTeeth)}'`);
+	}
+	if (ctx?.activeVisitId) {
+		parts.push(`ActiveVisitId='${String(ctx.activeVisitId).replace(/'/g, "\\'")}'`);
+	}
+	if (ctx?.userRole) {
+		parts.push(`Role='${String(ctx.userRole).replace(/'/g, "\\'")}'`);
+	}
+	if (ctx?.clinicMode) {
+		parts.push(`ClinicMode='${String(ctx.clinicMode).replace(/'/g, "\\'")}'`);
+	}
+	if (ctx?.clinicTimezone) {
+		parts.push(`Timezone='${String(ctx.clinicTimezone).replace(/'/g, "\\'")}'`);
+	}
+	if (ctx?.todayDateKey) {
+		parts.push(`Today='${String(ctx.todayDateKey).replace(/'/g, "\\'")}'`);
+	}
+	if (ctx?.todayScheduleSummary) {
+		parts.push(`Schedule='${String(ctx.todayScheduleSummary).replace(/'/g, "\\'")}'`);
+	}
 	if (ctx?.toothFormula && Object.keys(ctx.toothFormula).length > 0) {
 		parts.push(`ToothFormula='${JSON.stringify(ctx.toothFormula).replace(/'/g, "\\'")}'`);
 	}
@@ -84,16 +105,38 @@ export function parseCopilotUiContextHeader(fullText: string): ParsedCopilotMess
 	}
 
 	const activeDoctor = rawActiveDoctor === "null" ? null : rawActiveDoctor.replace(/^'|'$/g, "").replace(/\\'/g, "'");
-	const toothFormula = parseJsonField<Record<string, string>>(body.match(/ToothFormula='([^']*)'/i)?.[1]);
-	const diagnosesByTooth = parseJsonField<Record<string, string>>(body.match(/Diagnoses='([^']*)'/i)?.[1]);
-	const clinical043Context = parseJsonField<Clinical043Snapshot>(body.match(/Form043='([^']*)'/i)?.[1]);
-	const allergies = parseJsonField<string[]>(body.match(/Allergies='([^']*)'/i)?.[1]);
+	const extractQuotedField = (fieldName: string): string | undefined => {
+		const re = new RegExp(`${fieldName}='((?:\\\\'|[^'])*)'`, "i");
+		const raw = body.match(re)?.[1];
+		return raw !== undefined ? raw : undefined;
+	};
+
+	const rawSelectedTeeth = extractQuotedField("SelectedTeeth");
+	const selectedTeeth = parseJsonField<number[]>(rawSelectedTeeth);
+	const rawActiveVisitId = extractQuotedField("ActiveVisitId");
+	const activeVisitId = rawActiveVisitId ? rawActiveVisitId.replace(/\\'/g, "'") : undefined;
+	const userRole = extractQuotedField("Role")?.replace(/\\'/g, "'");
+	const clinicMode = extractQuotedField("ClinicMode")?.replace(/\\'/g, "'");
+	const clinicTimezone = extractQuotedField("Timezone")?.replace(/\\'/g, "'");
+	const todayDateKey = extractQuotedField("Today")?.replace(/\\'/g, "'");
+	const todayScheduleSummary = extractQuotedField("Schedule")?.replace(/\\'/g, "'");
+	const toothFormula = parseJsonField<Record<string, string>>(extractQuotedField("ToothFormula"));
+	const diagnosesByTooth = parseJsonField<Record<string, string>>(extractQuotedField("Diagnoses"));
+	const clinical043Context = parseJsonField<Clinical043Snapshot>(extractQuotedField("Form043"));
+	const allergies = parseJsonField<string[]>(extractQuotedField("Allergies"));
 
 	return {
 		context: {
 			view: canonical.canonicalKey, viewLabel: canonical.labelRu, patientId,
 			patientName: null, allergies, activeTooth, activeDoctor, toothFormula,
 			diagnosesByTooth, clinical043Context,
+			...(selectedTeeth && selectedTeeth.length > 0 ? { selectedTeeth } : {}),
+			...(activeVisitId ? { activeVisitId } : {}),
+			...(userRole ? { userRole } : {}),
+			...(clinicMode ? { clinicMode } : {}),
+			...(clinicTimezone ? { clinicTimezone } : {}),
+			...(todayDateKey ? { todayDateKey } : {}),
+			...(todayScheduleSummary ? { todayScheduleSummary } : {}),
 		},
 		cleanText: fullText.slice(rawHeader.length).trimStart(),
 		rawHeader,

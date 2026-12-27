@@ -5,6 +5,7 @@
 
 import { spawn } from "node:child_process";
 import fs from "node:fs";
+import os from "node:os";
 import path from "node:path";
 import { z } from "zod";
 import { aiLogger } from "../../aiLogger.js";
@@ -113,27 +114,31 @@ export async function handleLaunchWorkstationApp(
 	}
 
 	if (args.appType === "explorer_custom") {
-		const folderToOpen = patientFolder || process.env.USERPROFILE || "C:\\";
+		const isWin = process.platform === "win32";
+		const isMac = process.platform === "darwin";
+		const folderToOpen = patientFolder || (isWin ? process.env.USERPROFILE || "C:\\" : os.homedir());
 		if (!(await isPathSafeAsync(folderToOpen))) {
 			return {
 				success: false,
 				appType: args.appType,
-				error: "Отказ безопасности: открытие системных директорий в проводнике заблокировано.",
+				error: "Отказ безопасности: открытие системных директорий в файловом менеджере заблокировано.",
 			};
 		}
-		const launched = await spawnDetachedWithErrorGuard("explorer.exe", [folderToOpen], {
+		const opener = isWin ? "explorer.exe" : isMac ? "open" : "xdg-open";
+		const openerLabel = isWin ? "Проводник Windows" : isMac ? "Finder (macOS)" : "Файловый менеджер (Linux)";
+		const launched = await spawnDetachedWithErrorGuard(opener, [folderToOpen], {
 			appLabel: args.appType,
 		});
 		if (!launched.ok) {
-			return { success: false, appType: args.appType, error: `Не удалось запустить explorer: ${launched.error}` };
+			return { success: false, appType: args.appType, error: `Не удалось запустить ${opener}: ${launched.error}` };
 		}
 		return {
 			success: true,
 			appType: args.appType,
-			launchedPath: "explorer.exe",
+			launchedPath: opener,
 			pid: launched.pid,
 			argument: folderToOpen,
-			message: `Проводник Windows открыл папку: '${folderToOpen}'`,
+			message: `${openerLabel} открыл папку: '${folderToOpen}'`,
 		};
 	}
 
@@ -169,12 +174,12 @@ export async function handleLaunchWorkstationApp(
 export const launchWorkstationAppTool: DentalToolEntry<typeof launchWorkstationAppSchema> = {
 	name: "launch_workstation_app",
 	description:
-		"Запуск медицинских стоматологических программ (VATECH EzDent, Romexis, EasyDent, OnDemand3D, Sidexis, 3Shape, Exocad) с передачей снимков пациента (desktop_native).",
+		"Запуск медицинских стоматологических программ и файлового менеджера (Windows / macOS / Linux) с передачей папки снимков пациента (desktop_native).",
 	schema: launchWorkstationAppSchema,
 	supportedModes: ["desktop_native"],
 	definition: createOpenAIToolDefinition(
 		"launch_workstation_app",
-		"Запуск стоматологического ПО на локальной станции врача (Windows).",
+		"Запуск стоматологического ПО или папки снимков на локальной станции врача (Windows / macOS / Linux).",
 		launchWorkstationAppSchema,
 	),
 	handler: handleLaunchWorkstationApp,

@@ -262,6 +262,7 @@ function startDenteHwAgentServer({
 		const reqPath = (req.url || "/").split("?")[0];
 		const isHealthRoute = req.method === "GET" && reqPath === "/health";
 		if (isHealthRoute) {
+			const isWin32 = process.platform === "win32";
 			sendJson(
 				res,
 				200,
@@ -269,6 +270,19 @@ function startDenteHwAgentServer({
 					ok: true,
 					service: "dente-hw-agent",
 					version: "2.0.0",
+					platform: process.platform,
+					capabilities: {
+						processes: true,
+						clipboard: true,
+						screenCapture: true,
+						printers: true,
+						fileSystem: true,
+						windowControl: isWin32,
+						uiAutomation: isWin32,
+						guiInput: isWin32,
+						serialPorts: isWin32,
+						scanners: isWin32,
+					},
 					secondDisplayMode: secondDisplay.getSecondDisplayScene().mode,
 				},
 				origin,

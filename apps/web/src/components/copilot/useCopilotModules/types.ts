@@ -49,6 +49,12 @@ export interface CopilotContext {
 	toothFormula?: Record<string, string> | undefined;
 	diagnosesByTooth?: Record<string, string> | undefined;
 	todayScheduleSummary?: string | undefined;
+	userRole?: string | undefined;
+	clinicMode?: string | undefined;
+	isSoloDoctor?: boolean | undefined;
+	clinicTimezone?: string | undefined;
+	todayDateKey?: string | undefined;
+	additionalContext?: Record<string, unknown> | undefined;
 	clinicalEmkContext?: {
 		complaints?: string | undefined;
 		anamnesis?: string | undefined;

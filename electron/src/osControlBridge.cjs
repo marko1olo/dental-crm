@@ -270,7 +270,8 @@ function createOsControlBridge(deps = {}) {
 				});
 			}
 			el.clipboard.writeText(safeText);
-			const pasteRes = await worker.call("input.hotkey", { keys: ["ctrl", "v"] });
+			const pasteChord = platform === "darwin" ? ["cmd", "v"] : ["ctrl", "v"];
+			const pasteRes = await worker.call("input.hotkey", { keys: pasteChord });
 			const restoreTimer = setTimeout(() => {
 				if (prevText !== null) {
 					try {
@@ -476,10 +477,42 @@ function createOsControlBridge(deps = {}) {
 				return { ok: false, code: "PROCESS_LIST_FAILED", error: msg };
 			}
 		}
-		return {
-			ok: true,
-			processes: [{ pid: process.pid, name: path.basename(process.execPath), windowTitle: "", memoryMb: Math.round(process.memoryUsage().rss / (1024 * 1024)), cpuSeconds: null, protected: true }],
-		};
+		try {
+			const { stdout } = await runExecFile("ps", ["-axo", "pid=,rss=,pcpu=,comm="], {
+				encoding: "utf8",
+				timeout: 5000,
+			});
+			const protectedSet = resolveProtectedPidSet();
+			const processes = String(stdout || "")
+				.split(/\r?\n/)
+				.map((line) => line.trim())
+				.filter(Boolean)
+				.map((line) => {
+					const m = line.match(/^(\d+)\s+(\d+)\s+([\d.,]+)\s+(.+)$/);
+					if (!m) return null;
+					const procPid = Number.parseInt(m[1], 10);
+					const rssKb = Number.parseInt(m[2], 10);
+					const cpuPct = Number.parseFloat(m[3].replace(",", "."));
+					const rawComm = m[4].trim();
+					const procName = path.basename(rawComm);
+					return {
+						pid: procPid,
+						name: procName,
+						windowTitle: "",
+						memoryMb: Number.isFinite(rssKb) ? Number((rssKb / 1024).toFixed(1)) : 0,
+						cpuSeconds: Number.isFinite(cpuPct) ? Number(cpuPct.toFixed(2)) : null,
+						protected:
+							protectedSet.has(procPid) ||
+							PROTECTED_PROCESS_NAMES.has(procName.toLowerCase()),
+					};
+				})
+				.filter((p) => p !== null && (!filterLower || p.name.toLowerCase().includes(filterLower)))
+				.slice(0, 200);
+			return { ok: true, processes };
+		} catch (err) {
+			const msg = err instanceof Error ? err.message : String(err);
+			return { ok: false, code: "PROCESS_LIST_FAILED", error: msg };
+		}
 	}
 
 	async function inspectProcess(pid) {
@@ -562,6 +595,17 @@ function createOsControlBridge(deps = {}) {
 				const msg = err instanceof Error ? err.message : String(err);
 				return { ok: false, code: "PROCESS_KILL_FAILED", error: msg };
 			}
+		}
+		const inspected = await inspectProcess(targetPid);
+		if (!inspected.ok) {
+			return inspected;
+		}
+		if (inspected.process.protected) {
+			return {
+				ok: false,
+				code: "PROTECTED_PID",
+				error: `Refusing to terminate protected process ${inspected.process.name} (PID ${targetPid}).`,
+			};
 		}
 		try {
 			process.kill(targetPid, "SIGTERM");
