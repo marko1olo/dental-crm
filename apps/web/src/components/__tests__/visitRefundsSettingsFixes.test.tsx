@@ -99,7 +99,9 @@ describe("useVisitBillingState — executeFinishVisitBillingFlow", () => {
 
 			assert.equal(ok, false);
 			assert.equal(mockSession.getItem("dente_pending_checkout"), null);
+			assert.equal(mockSession.getItem("dente_pending_checkout:unscoped_pending"), null);
 			assert.equal(mockLocal.getItem("dente_pending_checkout"), null);
+			assert.equal(mockLocal.getItem("dente_pending_checkout:unscoped_pending"), null);
 			assert.equal(mockLocation.hash, "#visit");
 			assert.equal(toasts.length, 1);
 			assert.equal(toasts[0]?.type, "warning");
@@ -153,8 +155,9 @@ describe("useVisitBillingState — executeFinishVisitBillingFlow", () => {
 			assert.equal(ok, true);
 			assert.equal(mockLocation.hash, "#finance?patientId=patient-real-42");
 
-			const savedRaw = mockSession.getItem("dente_pending_checkout");
-			assert.ok(savedRaw, "pending checkout must be saved for real patient");
+			const savedRaw = mockSession.getItem("dente_pending_checkout:unscoped_pending");
+			assert.ok(savedRaw, "pending checkout must be saved for real patient under scoped key");
+			assert.equal(mockSession.getItem("dente_pending_checkout"), null, "unscoped key must not be written");
 			assert.equal(savedRaw.includes("pat-default"), false);
 			assert.equal(savedRaw.includes("no-active-visit"), false);
 			assert.equal(savedRaw.includes("Z01.2"), false);
@@ -164,6 +167,60 @@ describe("useVisitBillingState — executeFinishVisitBillingFlow", () => {
 			assert.ok(typeof parsed === "object" && parsed !== null);
 			assert.equal(Reflect.get(parsed, "patientId"), patientId);
 			assert.equal(Reflect.get(parsed, "visitId"), undefined);
+		} finally {
+			Object.defineProperty(globalThis, "window", { configurable: true, value: originalWindow });
+			Object.defineProperty(globalThis, "sessionStorage", { configurable: true, value: originalSession });
+			Object.defineProperty(globalThis, "localStorage", { configurable: true, value: originalLocal });
+		}
+	});
+
+	it("does not leak dente_pending_checkout between org-a and org-b and keeps payment method scoped", async () => {
+		const originalWindow = globalThis.window;
+		const originalSession = globalThis.sessionStorage;
+		const originalLocal = globalThis.localStorage;
+		const mockSession = createMemoryStorage();
+		const mockLocal = createMemoryStorage();
+		const mockLocation = { hash: "#visit" };
+
+		Object.defineProperty(globalThis, "window", {
+			configurable: true,
+			value: { location: mockLocation },
+		});
+		Object.defineProperty(globalThis, "sessionStorage", {
+			configurable: true,
+			value: mockSession,
+		});
+		Object.defineProperty(globalThis, "localStorage", {
+			configurable: true,
+			value: mockLocal,
+		});
+
+		try {
+			mockLocal.setItem("dente_organization_id", "org-b");
+			mockSession.setItem(
+				"dente_pending_checkout:org-b",
+				JSON.stringify({ patientId: "pat-org-b", totalDueRub: 9900 }),
+			);
+
+			const okA = await executeFinishVisitBillingFlow({
+				activePatient: { id: "pat-org-a", fullName: "Тестов А", organizationId: "org-a" },
+				activeAppointment: null,
+				activeDoctor: { id: "doc-a", fullName: "Врач А" },
+				dashboard: null,
+				visitNoteForm: undefined,
+				flushPendingVisitSaves: async () => {},
+			});
+			assert.equal(okA, true);
+			assert.equal(mockSession.getItem("dente_pending_checkout"), null);
+			assert.ok(mockSession.getItem("dente_pending_checkout:org-a"));
+			assert.equal(
+				JSON.parse(mockSession.getItem("dente_pending_checkout:org-a") ?? "{}").organizationId,
+				"org-a",
+			);
+			assert.equal(
+				JSON.parse(mockSession.getItem("dente_pending_checkout:org-b") ?? "{}").patientId,
+				"pat-org-b",
+			);
 		} finally {
 			Object.defineProperty(globalThis, "window", { configurable: true, value: originalWindow });
 			Object.defineProperty(globalThis, "sessionStorage", { configurable: true, value: originalSession });

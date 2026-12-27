@@ -1,5 +1,10 @@
 import {
+	kopecksToRubles,
+	parseStrictRublesToKopecks,
+	sumKopecks,
+	toExactKopecks,
 	type Dashboard,
+	type Kopecks,
 	documentKindMetadata,
 	type DocumentKind,
 	type Patient,
@@ -17,6 +22,27 @@ import {
 	taxPaymentPayerKeyForUi,
 	taxPaymentSelectionDocumentKinds,
 } from "../../../workspaceUiLabels";
+
+function readPaymentAmountKopecks(payment: Payment): Kopecks {
+	const rawKop = Reflect.get(payment, "amountKopecks");
+	if (typeof rawKop === "bigint") {
+		return toExactKopecks(rawKop);
+	}
+	if (typeof rawKop === "number" && Number.isSafeInteger(rawKop)) {
+		return toExactKopecks(rawKop);
+	}
+	if (typeof rawKop === "string" && /^-?\d+$/.test(rawKop.trim())) {
+		const parsed = Number(rawKop.trim());
+		if (Number.isSafeInteger(parsed)) {
+			return toExactKopecks(parsed);
+		}
+	}
+	return parseStrictRublesToKopecks(payment.amountRub) ?? toExactKopecks(0);
+}
+
+function sumPaymentsAmountRub(payments: readonly Payment[]): number {
+	return kopecksToRubles(sumKopecks(payments.map(readPaymentAmountKopecks)));
+}
 
 export interface UseDocumentTaxPaymentsProps {
 	activePayments: Payment[];
@@ -74,7 +100,7 @@ export function useDocumentTaxPayments({
 				key: string;
 				inn: string;
 				label: string;
-				amountRub: number;
+				amountKopecks: Kopecks[];
 				paymentCount: number;
 			}
 		>();
@@ -88,9 +114,10 @@ export function useDocumentTaxPayments({
 			const payerName = payment.payerFullName?.trim() || "Плательщик";
 			const payerRelationship = payment.payerRelationship?.trim();
 			const payerIdentity = payment.payerIdentityDocument?.trim();
+			const paymentKop = readPaymentAmountKopecks(payment);
 			const existing = optionsByKey.get(payerKey);
 			if (existing) {
-				existing.amountRub += payment.amountRub;
+				existing.amountKopecks.push(paymentKop);
 				existing.paymentCount += 1;
 				continue;
 			}
@@ -100,15 +127,20 @@ export function useDocumentTaxPayments({
 				label: payerInn
 					? `${payerName} · ИНН ${payerInn}${payerRelationship ? ` · ${payerRelationship}` : ""}`
 					: `${payerName} · документ ${payerIdentity || "без ИНН"}${payerRelationship ? ` · ${payerRelationship}` : ""}`,
-				amountRub: payment.amountRub,
+				amountKopecks: [paymentKop],
 				paymentCount: 1,
 			});
 		}
-		return Array.from(optionsByKey.values()).sort(
-			(left, right) =>
-				right.amountRub - left.amountRub ||
-				left.label.localeCompare(right.label, "ru"),
-		);
+		return Array.from(optionsByKey.values())
+			.map(({ amountKopecks, ...rest }) => ({
+				...rest,
+				amountRub: kopecksToRubles(sumKopecks(amountKopecks)),
+			}))
+			.sort(
+				(left, right) =>
+					right.amountRub - left.amountRub ||
+					left.label.localeCompare(right.label, "ru"),
+			);
 	}, [activePayments, taxDocumentYear]);
 
 	const selectedTaxDocumentPayerKey = useMemo(() => {
@@ -166,9 +198,8 @@ export function useDocumentTaxPayments({
 		[eligibleTaxPayments, selectedTaxPaymentIdSet],
 	);
 
-	const selectedTaxPaymentTotalRub = selectedEligibleTaxPayments.reduce(
-		(total, payment) => total + payment.amountRub,
-		0,
+	const selectedTaxPaymentTotalRub = sumPaymentsAmountRub(
+		selectedEligibleTaxPayments,
 	);
 
 	const selectedTaxPaymentIdsForCurrentDocument = useCallback(() => {
@@ -217,9 +248,8 @@ export function useDocumentTaxPayments({
 		[eligiblePaymentReceiptPayments, selectedPaymentReceiptIdSet],
 	);
 
-	const selectedPaymentReceiptTotalRub = selectedPaymentReceiptPayments.reduce(
-		(total, payment) => total + payment.amountRub,
-		0,
+	const selectedPaymentReceiptTotalRub = sumPaymentsAmountRub(
+		selectedPaymentReceiptPayments,
 	);
 
 	const eligibleRefundCorrectionPayments = useMemo(() => {

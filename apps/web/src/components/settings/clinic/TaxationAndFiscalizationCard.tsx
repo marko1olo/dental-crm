@@ -5,7 +5,9 @@
  */
 
 import type React from "react";
+import { DenteButton } from "../../ui";
 import { FiscalAgentSettings } from "./taxationModules/FiscalAgentSettings";
+import { FiscalTaxProfilesSection } from "./taxationModules/FiscalTaxProfilesSection";
 import { KktConnectionCard } from "./taxationModules/KktConnectionCard";
 import type { TaxationSystem } from "./taxationModules/TaxationCardTypes";
 import { TaxSystemSelector } from "./taxationModules/TaxSystemSelector";
@@ -39,6 +41,8 @@ export const TaxationAndFiscalizationCard: React.FC = () => {
 		agentSign,
 		setAgentSign,
 		isLoading,
+		loadError,
+		reloadFiscal,
 		isSaving,
 		saveStatus,
 		setSaveStatus,
@@ -49,8 +53,7 @@ export const TaxationAndFiscalizationCard: React.FC = () => {
 
 	return (
 		<article
-			style={{ padding: "20px" }}
-			className="rounded-2xl border border-[var(--line)] bg-[var(--paper)] p-5 space-y-4 shadow-xs"
+			className="rounded-2xl border border-[var(--line)] bg-[var(--paper)] p-3.5 sm:p-5 space-y-4 shadow-xs"
 			data-testid="taxation-and-fiscalization-card"
 		>
 			{/* Кассовый чек ({ffdVersion}) */}
@@ -63,6 +66,25 @@ export const TaxationAndFiscalizationCard: React.FC = () => {
 				onSave={saveTaxation}
 			/>
 
+			{loadError && (
+				<div
+					role="alert"
+					data-testid="fiscal-settings-load-error"
+					className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-[var(--bad-fg)]/30 bg-[var(--bad-bg)] px-3.5 py-2.5 text-xs text-[var(--bad-fg)]"
+				>
+					<span>{loadError}</span>
+					<DenteButton
+						type="button"
+						variant="secondary"
+						size="sm"
+						onClick={() => void reloadFiscal()}
+						data-testid="btn-retry-fiscal-settings"
+					>
+						Повторить
+					</DenteButton>
+				</div>
+			)}
+
 			<TaxSystemSelector
 				activeTaxation={activeTaxation}
 				onSelectTaxation={(sys) => {
@@ -70,6 +92,8 @@ export const TaxationAndFiscalizationCard: React.FC = () => {
 					markDirty();
 				}}
 			/>
+
+			<FiscalTaxProfilesSection />
 
 			<KktConnectionCard
 				kkmActive={kkmActive}

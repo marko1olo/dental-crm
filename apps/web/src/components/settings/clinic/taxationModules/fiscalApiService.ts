@@ -52,10 +52,15 @@ function normalizeOfd(rawOfd: string | undefined): string | undefined {
 	return rawOfd;
 }
 
-function parseFiscalDto(raw: unknown): ClinicFiscalResponseDto | null {
+function parseFiscalDto(raw: unknown): ClinicFiscalResponseDto {
 	const unwrapped = unwrapApiEnvelope(raw);
 	const parsed = clinicFiscalDtoSchema.safeParse(unwrapped);
-	if (!parsed.success) return null;
+	if (!parsed.success) {
+		clientLogger.warn("[fiscalApiService] Invalid clinic fiscal response schema", {
+			issues: parsed.error.issues.slice(0, 3),
+		});
+		throw new Error("Некорректный ответ сервера по настройкам кассы");
+	}
 	const d = parsed.data;
 	return {
 		...d,
@@ -81,7 +86,7 @@ export function createFiscalAuthHeaders(
 
 export async function fetchClinicFiscal(
 	headers: Record<string, string>,
-): Promise<ClinicFiscalResponseDto | null> {
+): Promise<ClinicFiscalResponseDto> {
 	const res = await settingsRequestRawResult("GET", "/api/settings/clinic/fiscal", undefined, {
 		headers,
 	});
@@ -89,7 +94,13 @@ export async function fetchClinicFiscal(
 		clientLogger.warn("[fiscalApiService] Failed to fetch clinic fiscal", {
 			status: res.status,
 		});
-		return null;
+		throw new Error(
+			res.status === 401
+				? "Требуется вход сотрудника клиники."
+				: res.status === 403
+					? "Недостаточно прав для просмотра настроек кассы."
+					: "Не удалось загрузить настройки кассы и СНО. Повторите попытку.",
+		);
 	}
 	return parseFiscalDto(res.data);
 }
@@ -105,9 +116,5 @@ export async function putClinicFiscal(
 		{ headers },
 		"Не удалось сохранить настройки кассы и СНО",
 	);
-	const parsed = parseFiscalDto(raw);
-	if (!parsed) {
-		throw new Error("Некорректный ответ сервера по настройкам кассы");
-	}
-	return parsed;
+	return parseFiscalDto(raw);
 }

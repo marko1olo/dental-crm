@@ -1,5 +1,5 @@
 import React, { useCallback, useEffect, useId, useState } from "react";
-import { CalendarClock, CheckCircle2, Share2, TrendingDown } from "lucide-react";
+import { RefreshCw, CalendarClock, CheckCircle2, Share2, TrendingDown } from "lucide-react";
 import {
 	generateUuidV7,
 	perioHealingDeltaSummarySchema,
@@ -13,17 +13,28 @@ import { clientLogger } from "../../services/logging/clientLogger";
 import { showToast } from "../GlobalToast";
 import { DenteButton } from "../ui/DenteButton";
 
-function parseTimelineResponse(unwrapped: unknown): PerioHealingTimelineResponse | null {
+function parseTimelineResponse(unwrapped: unknown): PerioHealingTimelineResponse {
 	if (!isPlainRecord(unwrapped) || typeof unwrapped.patientId !== "string" || !Array.isArray(unwrapped.points)) {
-		return null;
+		throw new Error("Некорректный формат ответа графика заживления.");
 	}
 	const points: PerioHealingPoint[] = [];
 	for (const entry of unwrapped.points) {
 		const parsed = perioHealingPointSchema.safeParse(entry);
-		if (parsed.success) points.push(parsed.data);
+		if (!parsed.success) {
+			clientLogger.warn("[PerioHealingProgressChart] Invalid healing timeline point", {
+				issues: parsed.error.issues.slice(0, 3),
+			});
+			throw new Error("Сервер вернул некорректную точку динамики заживления.");
+		}
+		points.push(parsed.data);
 	}
 	const deltaParsed = perioHealingDeltaSummarySchema.safeParse(unwrapped.deltaSummary);
-	if (!deltaParsed.success) return null;
+	if (!deltaParsed.success) {
+		clientLogger.warn("[PerioHealingProgressChart] Invalid healing deltaSummary", {
+			issues: deltaParsed.error.issues.slice(0, 3),
+		});
+		throw new Error("Сервер вернул некорректную сводку динамики заживления.");
+	}
 	return {
 		patientId: unwrapped.patientId,
 		points,
@@ -35,6 +46,8 @@ export interface PerioHealingProgressChartProps {
 	readonly patientId: string;
 	readonly refreshToken?: number | undefined;
 }
+
+export { parseTimelineResponse };
 
 export const PerioHealingProgressChart: React.FC<PerioHealingProgressChartProps> = ({
 	patientId,
@@ -63,19 +76,22 @@ export const PerioHealingProgressChart: React.FC<PerioHealingProgressChartProps>
 			}
 			const unwrapped = unwrapApiEnvelope(await res.json());
 			const data = parseTimelineResponse(unwrapped);
-			if (data) {
-				setTimeline(data);
-				const last = data.points[data.points.length - 1];
-				if (last?.recallRecommendedAt) {
-					setRecallScheduledAt(last.recallRecommendedAt);
-				}
-				if (last?.showcasePublished) {
-					setShowcasePublished(true);
-				}
+			setTimeline(data);
+			const last = data.points[data.points.length - 1];
+			if (last?.recallRecommendedAt) {
+				setRecallScheduledAt(last.recallRecommendedAt);
+			}
+			if (last?.showcasePublished) {
+				setShowcasePublished(true);
 			}
 		} catch (err) {
 			clientLogger.warn("[PerioHealingProgressChart] Load timeline failed", err);
-			setErrorMsg("Ошибка соединения при загрузке графика заживления.");
+			setTimeline(null);
+			setErrorMsg(
+				err instanceof Error && err.message.trim()
+					? err.message
+					: "Не удалось загрузить график заживления. Повторите попытку.",
+			);
 		} finally {
 			setIsLoading(false);
 		}
@@ -192,7 +208,22 @@ export const PerioHealingProgressChart: React.FC<PerioHealingProgressChartProps>
 			</div>
 
 			{errorMsg ? (
-				<div className="text-xs text-[var(--bad-fg)]">{errorMsg}</div>
+				<div
+					role="alert"
+					data-testid="perio-healing-error"
+					className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-[var(--bad-fg)]/30 bg-[var(--bad-bg)] px-3 py-2 text-xs text-[var(--bad-fg)]"
+				>
+					<span>{errorMsg}</span>
+					<DenteButton
+						type="button"
+						variant="secondary"
+						size="sm"
+						onClick={() => void loadTimeline()}
+						leftIcon={<RefreshCw className="w-3.5 h-3.5" />}
+					>
+						Повторить
+					</DenteButton>
+				</div>
 			) : null}
 
 			{isLoading && points.length === 0 ? (

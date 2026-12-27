@@ -260,25 +260,48 @@ export const PerioSnapshotsHistorySection: React.FC<PerioSnapshotsHistorySection
 	const handleSyncFullDraft = () => {
 		if (!draft) return;
 		const sepaTeeth = convertPerioDentitionToSepa([...teeth]);
-		const allSites = sepaTeeth.flatMap((t) =>
-			(t.sites || []).flatMap((s) => {
+		const allSites: Array<{
+			toothNumber: number;
+			siteCode: PerioSiteCodeApi;
+			probingDepthMm: number | null | undefined;
+			gingivalMarginMm: number | null | undefined;
+			calMm: number;
+			bleedingOnProbing: boolean;
+			plaque: boolean;
+			calculus: boolean;
+			suppuration: boolean;
+		}> = [];
+		const invalidSiteCodes: string[] = [];
+		for (const t of sepaTeeth) {
+			for (const s of t.sites || []) {
 				const parsedCode = perioSiteCodeApiSchema.safeParse(s.siteCode);
-				if (!parsedCode.success) return [];
-				return [
-					{
-						toothNumber: t.toothNumber,
-						siteCode: parsedCode.data,
-						probingDepthMm: s.probingDepthMm,
-						gingivalMarginMm: s.gingivalMarginMm,
-						calMm: Math.max(0, (s.probingDepthMm ?? 0) + (s.gingivalMarginMm ?? 0)),
-						bleedingOnProbing: Boolean(s.bleedingOnProbing),
-						plaque: Boolean(s.plaque),
-						calculus: Boolean(s.calculus),
-						suppuration: Boolean(s.suppuration),
-					},
-				];
-			}),
-		);
+				if (!parsedCode.success) {
+					invalidSiteCodes.push(`${t.toothNumber}:${String(s.siteCode)}`);
+					continue;
+				}
+				allSites.push({
+					toothNumber: t.toothNumber,
+					siteCode: parsedCode.data,
+					probingDepthMm: s.probingDepthMm,
+					gingivalMarginMm: s.gingivalMarginMm,
+					calMm: Math.max(0, (s.probingDepthMm ?? 0) + (s.gingivalMarginMm ?? 0)),
+					bleedingOnProbing: Boolean(s.bleedingOnProbing),
+					plaque: Boolean(s.plaque),
+					calculus: Boolean(s.calculus),
+					suppuration: Boolean(s.suppuration),
+				});
+			}
+		}
+		if (invalidSiteCodes.length > 0) {
+			clientLogger.warn("[PerioSnapshotsHistorySection] Invalid siteCode values blocked before draft sync", {
+				invalidSiteCodes: invalidSiteCodes.slice(0, 6),
+			});
+			showToast(
+				"Не удалось записать промеры: обнаружена неподдерживаемая точка зондирования.",
+				"error",
+			);
+			return;
+		}
 
 		void runMutation("sync_all", async () => {
 			await patchPerioSnapshotTeethApi(

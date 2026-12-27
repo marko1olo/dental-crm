@@ -413,6 +413,7 @@ export function mapServerPortalMeToCabinetData(
 		const rawPaidAt = Reflect.get(inv, "paidAt");
 		const rawItems = Reflect.get(inv, "items");
 		const invTitle = getStr(inv, "titleRu");
+		const invPlanId = getStr(inv, "treatmentPlanId", "planId");
 
 		return {
 			id: invId,
@@ -425,6 +426,7 @@ export function mapServerPortalMeToCabinetData(
 			remainingAmountRub: kopecksToRubles(remainingKop),
 			status: isPaid ? "paid" : inv.status === "partially_paid" ? "partially_paid" : "unpaid",
 			paymentMethod,
+			...(invPlanId ? { treatmentPlanId: invPlanId } : {}),
 			paidAtIso: rawPaidAt ? parseDateSafe(rawPaidAt).toISOString() : undefined,
 			fiscalReceiptNumber: getStr(inv, "fiscalReceiptNumber") || (isPaid ? `ФД-${invId.slice(-6).toUpperCase()}` : undefined),
 			fiscalReceiptUrl: getStr(inv, "fiscalReceiptUrl"),

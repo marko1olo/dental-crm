@@ -47,6 +47,7 @@ export interface PatientInvoiceItem {
 	readonly remainingAmountRub: number;
 	readonly status: "paid" | "unpaid" | "partially_paid" | "cancelled";
 	readonly paymentMethod?: "sbp" | "card_online" | "pos_terminal" | "cash" | undefined;
+	readonly treatmentPlanId?: string | null | undefined;
 	readonly paidAtIso?: string | undefined;
 	readonly fiscalReceiptNumber?: string | undefined;
 	readonly fiscalReceiptUrl?: string | undefined;

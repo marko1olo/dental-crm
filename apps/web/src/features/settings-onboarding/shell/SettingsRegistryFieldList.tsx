@@ -382,7 +382,7 @@ export const SettingsRegistryFieldList: React.FC<SettingsRegistryFieldListProps>
 	return (
 		<DenteCard
 			title="Параметры раздела"
-			subtitle="Общие правила для всей клиники — их можно переопределить в филиале или кабинете"
+			subtitle="Общие правила для всей клиники — их можно изменить для отдельного филиала или кабинета"
 			className="max-md:p-3"
 		>
 			<div className="space-y-3" data-testid={`settings-registry-list-${sectionId}`}>

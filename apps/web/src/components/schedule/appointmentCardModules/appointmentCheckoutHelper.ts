@@ -7,6 +7,8 @@ import { clientLogger } from "../../../services/logging/clientLogger";
 import { emitClinicEvent } from "../../../lib/clinicEventBus";
 import { navigateClinicHash } from "../../../router/hashRouteBus";
 import { isPlainRecord, readOptionalStringProp } from "../../../utils/typeGuards";
+import { resolveActiveOfflineOrgScope } from "../../../lib/orgScope";
+import { buildPendingCheckoutStorageKey } from "../../../views/financeView/hooks/useFinancePendingCheckoutAndPayment";
 
 function readApptCheckoutProp(obj: unknown, key: string): unknown {
 	return isPlainRecord(obj) ? obj[key] : undefined;
@@ -39,10 +41,15 @@ export function triggerAppointmentCheckout(
 		useAppStore.getState().dashboard,
 		appointment,
 	);
+	const activeOrgId = resolveActiveOfflineOrgScope(
+		readOptionalStringProp(appointment, "organizationId") ??
+			useAppStore.getState().dashboard?.clinicSettings?.profile?.organizationId,
+	);
 	const pendingCheckout = {
 		patientId: resolvedPatientId || "",
 		patientName,
 		patientPhone: patientPhone || "",
+		organizationId: activeOrgId,
 		...(realVisitId ? { visitId: realVisitId } : {}),
 		appointmentId: appointment.id,
 		services: [
@@ -59,13 +66,14 @@ export function triggerAppointmentCheckout(
 		autoOpen: true,
 	};
 
+	const pendingCheckoutKey = buildPendingCheckoutStorageKey(activeOrgId);
 	try {
 		sessionStorage.setItem(
-			"dente_pending_checkout",
+			pendingCheckoutKey,
 			JSON.stringify(pendingCheckout),
 		);
 		localStorage.setItem(
-			"dente_pending_checkout",
+			pendingCheckoutKey,
 			JSON.stringify(pendingCheckout),
 		);
 	} catch (err) {

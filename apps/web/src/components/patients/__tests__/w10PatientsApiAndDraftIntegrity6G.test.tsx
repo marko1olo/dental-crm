@@ -332,4 +332,225 @@ describe("W10 (H-9) Patients SSOT API, Draft Integrity & 6 W22 Defect Fixes (6G)
 		assert.ok(html.includes("Отмена"));
 		assert.ok(html.indexOf("Отмена") < html.indexOf('data-testid="btn-save-patient-card"'));
 	});
+
+	it("6. parseStrict & fetchClinicFiscal/patientsApi/Perio/DMS/History/TreatmentPlan reject malformed payloads and avoid float drift", async () => {
+		const { fetchClinicFiscal } = await import("../../settings/clinic/taxationModules/fiscalApiService");
+		const { fetchPatientFieldRequirementsApi, updatePatientFieldRequirementsApi } = await import("../../../services/patientsApi");
+		const { parseTimelineResponse } = await import("../../perio/PerioHealingProgressChart");
+		const { resolveStrictDmsKopecks } = await import("../../insurance/studio/DmsRegistriesLifecycleSection");
+		const { calculateHistoryFinancialSummary, groupVisitsByMonth } = await import("../patientHistory/patientHistoryTimelineCalc");
+		const { TreatmentPlanTab } = await import("../../portal/patientCabinet/tabs/TreatmentPlanTab");
+
+		const originalFetch = globalThis.fetch;
+		try {
+			globalThis.fetch = async () =>
+				new Response(JSON.stringify({ message: "Ошибка сервера" }), {
+					status: 500,
+					headers: { "Content-Type": "application/json" },
+				});
+			await assert.rejects(() => fetchClinicFiscal({}), /Не удалось загрузить настройки кассы/);
+
+			globalThis.fetch = async () =>
+				new Response(JSON.stringify({ success: true, data: { taxationSystem: 123 } }), {
+					status: 200,
+					headers: { "Content-Type": "application/json" },
+				});
+			await assert.rejects(() => fetchClinicFiscal({}), /Некорректный ответ сервера по настройкам кассы/);
+
+			globalThis.fetch = async () =>
+				new Response(JSON.stringify({ success: true, data: { requirePhone: "invalid" } }), {
+					status: 200,
+					headers: { "Content-Type": "application/json" },
+				});
+			await assert.rejects(() => fetchPatientFieldRequirementsApi(), /некорректный ответ сервера/);
+			await assert.rejects(
+				() =>
+					updatePatientFieldRequirementsApi({
+						requirePhone: true,
+						requireAdvertisingSource: false,
+						requireSnils: false,
+						requireBirthDate: false,
+						requireIdentityDocument: false,
+					}),
+				/некорректный ответ сервера/,
+			);
+		} finally {
+			globalThis.fetch = originalFetch;
+		}
+
+		assert.throws(
+			() =>
+				parseTimelineResponse({
+					patientId: "p-1",
+					points: [{ snapshotId: "not-a-uuid" }],
+					deltaSummary: {},
+				}),
+			/некорректную точку динамики заживления/,
+		);
+
+		assert.throws(
+			() => resolveStrictDmsKopecks(undefined, "abc", "Всего", "Консультация"),
+			/Некорректная сумма «Всего»/,
+		);
+		assert.equal(resolveStrictDmsKopecks(150050, 999, "Всего", "Консультация"), 150050);
+
+		const historySummary = calculateHistoryFinancialSummary([
+			{
+				id: "v1",
+				date: "2026-12-01",
+				year: 2026,
+				monthNumber: 12,
+				monthNameRu: "Декабрь 2026",
+				diagnosisCode: "K02.1",
+				diagnosisTitle: "Кариес",
+				doctorName: "Врач",
+				specialty: "therapy",
+				specialtyLabelRu: "Терапия",
+				amountRub: 0.1,
+				isPaid: true,
+				paymentStatus: "paid",
+			},
+			{
+				id: "v2",
+				date: "2026-12-02",
+				year: 2026,
+				monthNumber: 12,
+				monthNameRu: "Декабрь 2026",
+				diagnosisCode: "K02.1",
+				diagnosisTitle: "Кариес",
+				doctorName: "Врач",
+				specialty: "therapy",
+				specialtyLabelRu: "Терапия",
+				amountRub: 0.2,
+				isPaid: true,
+				paymentStatus: "paid",
+			},
+		]);
+		assert.equal(historySummary.totalBilledRub, 0.3);
+		assert.equal(historySummary.totalPaidRub, 0.3);
+		const groups = groupVisitsByMonth([
+			{
+				id: "v1",
+				date: "2026-12-01",
+				year: 2026,
+				monthNumber: 12,
+				monthNameRu: "Декабрь 2026",
+				diagnosisCode: "K02.1",
+				diagnosisTitle: "Кариес",
+				doctorName: "Врач",
+				specialty: "therapy",
+				specialtyLabelRu: "Терапия",
+				amountRub: 0.1,
+				isPaid: true,
+				paymentStatus: "paid",
+			},
+			{
+				id: "v2",
+				date: "2026-12-02",
+				year: 2026,
+				monthNumber: 12,
+				monthNameRu: "Декабрь 2026",
+				diagnosisCode: "K02.1",
+				diagnosisTitle: "Кариес",
+				doctorName: "Врач",
+				specialty: "therapy",
+				specialtyLabelRu: "Терапия",
+				amountRub: 0.2,
+				isPaid: true,
+				paymentStatus: "paid",
+			},
+		]);
+		assert.equal(groups[0]?.totalAmountRub, 0.3);
+
+		const planHtml = renderToStaticMarkup(
+			<TreatmentPlanTab
+				data={{
+					patientId: "pat-plan-test",
+					fullName: "Тестов Иван",
+					phone: "+79001112233",
+					curatingDoctor: "Врач",
+					loyaltyBonusBalance: 0,
+					loyaltyTierRu: "Базовый",
+					appointments: [],
+					warranties: [],
+					treatmentPlans: [
+						{
+							id: "plan-A",
+							planNumber: "ПЛ-1",
+							titleRu: "План А",
+							curatingDoctor: "Врач",
+							createdAtIso: "2026-12-01",
+							totalCostRub: 50000,
+							paidCostRub: 0,
+							remainingDueRub: 50000,
+							progressPercent: 0,
+							status: "in_progress",
+							stages: [
+								{
+									id: "st-1",
+									orderIndex: 1,
+									titleRu: "Этап 1",
+									categoryRu: "Терапия",
+									teethFdi: ["16"],
+									costRub: 50000,
+									status: "planned",
+									procedures: ["Пломба"],
+								},
+							],
+						},
+					],
+					threeTierModel: {
+						selectedTier: "standard",
+						tiers: [
+							{
+								tierId: "standard",
+								nameRu: "Оптимум",
+								descriptionRu: "Стандарт",
+								totalCostRub: 50000,
+								isRecommended: true,
+								features: [],
+								stages: [
+									{
+										id: "st-1",
+										orderIndex: 1,
+										titleRu: "Этап 1",
+										categoryRu: "Терапия",
+										teethFdi: ["16"],
+										costRub: 50000,
+										status: "planned",
+										procedures: ["Пломба"],
+									},
+								],
+							},
+						],
+					},
+					invoices: [
+						{
+							id: "inv-standalone",
+							invoiceNumber: "СЧ-1",
+							issueDateIso: "2026-12-01",
+							titleRu: "Отдельный счёт",
+							totalAmountRub: 20000,
+							paidAmountRub: 20000,
+							remainingAmountRub: 0,
+							status: "paid",
+							items: [],
+						},
+					],
+				}}
+				dentalPassport={{
+					patientName: "Тестов Иван",
+					cardNumber: "1",
+					generatedAtIso: "2026-12-01",
+					clinicName: "Клиника",
+					totalTreatedTeethCount: 0,
+					entries: [],
+				}}
+				onPayStageWithSbp={() => {}}
+				onBookAppointment={() => {}}
+			/>,
+		);
+		assert.ok(planHtml.includes("50\u00A0000\u00A0₽"), "Remaining plan total must stay 50 000 ₽");
+		assert.equal(planHtml.includes("30\u00A0000\u00A0₽"), false, "Standalone invoice must NOT reduce active plan remaining due");
+	});
 });

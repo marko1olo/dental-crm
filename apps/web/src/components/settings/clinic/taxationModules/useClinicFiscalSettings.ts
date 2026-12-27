@@ -5,7 +5,7 @@
  * Synchronizes with Fastify `/api/settings/clinic/fiscal` and PostgreSQL 18.
  */
 
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { ffd12AgentSignSchema, type Ffd12AgentSign } from "@dental/shared";
 import { useOptionalAuthContext } from "../../../../contexts/AuthContext";
 import { clientLogger } from "../../../../services/logging/clientLogger";
@@ -28,46 +28,65 @@ export function useClinicFiscalSettings() {
 	const [kkmActive, setKkmActive] = useState<boolean>(true);
 	const [agentSign, setAgentSign] = useState<Ffd12AgentSign | "none">("none");
 	const [isLoading, setIsLoading] = useState<boolean>(false);
+	const [loadError, setLoadError] = useState<string | null>(null);
 	const [isSaving, setIsSaving] = useState<boolean>(false);
 	const [saveStatus, setSaveStatus] = useState<FiscalSaveStatus>("saved");
 
 	const buildHeaders = useCallback((extra = {}) => createFiscalAuthHeaders(auth, extra), [auth]);
 
+	const cancelledRef = useRef(false);
 	useEffect(() => {
-		let cancelled = false;
-		async function loadFiscal() {
-			setIsLoading(true);
-			try {
-				const data = await fetchClinicFiscal(buildHeaders());
-				if (cancelled || !data) return;
-				setActiveTaxation(data.taxationSystem);
-				if (data.ofdProvider) setOfdProvider(data.ofdProvider);
-				if (data.ffdVersion === "1.05" || data.ffdVersion === "1.2") setFfdVersion(data.ffdVersion);
-				if (typeof data.autoSendReceipt === "boolean") setAutoSendReceipt(data.autoSendReceipt);
-				if (typeof data.allowAutonomousBuffer === "boolean") setAllowAutonomousBuffer(data.allowAutonomousBuffer);
-				if (data.cashBoxId) setCashBoxId(data.cashBoxId);
-				if (data.cashBoxName?.trim()) setCashBoxName(data.cashBoxName.trim());
-				if (data.kkmModel?.trim()) setKkmModel(data.kkmModel.trim());
-				if (data.kkmSerialNumber?.trim()) setKkmSerialNumber(data.kkmSerialNumber.trim());
-				if (data.branchId?.trim()) setBranchId(data.branchId.trim());
-				if (typeof data.kkmActive === "boolean") setKkmActive(data.kkmActive);
-				if (data.agentSign === "none") {
-					setAgentSign("none");
-				} else if (data.agentSign) {
-					const parsedAgent = ffd12AgentSignSchema.safeParse(data.agentSign);
-					if (parsedAgent.success) {
-						setAgentSign(parsedAgent.data);
-					}
+		cancelledRef.current = false;
+		return () => {
+			cancelledRef.current = true;
+		};
+	}, []);
+
+	const reloadFiscal = useCallback(async () => {
+		setIsLoading(true);
+		setLoadError(null);
+		try {
+			const data = await fetchClinicFiscal(buildHeaders());
+			if (cancelledRef.current) return;
+			setActiveTaxation(data.taxationSystem);
+			if (data.ofdProvider) setOfdProvider(data.ofdProvider);
+			if (data.ffdVersion === "1.05" || data.ffdVersion === "1.2") setFfdVersion(data.ffdVersion);
+			if (typeof data.autoSendReceipt === "boolean") setAutoSendReceipt(data.autoSendReceipt);
+			if (typeof data.allowAutonomousBuffer === "boolean") setAllowAutonomousBuffer(data.allowAutonomousBuffer);
+			if (data.cashBoxId) setCashBoxId(data.cashBoxId);
+			if (data.cashBoxName?.trim()) setCashBoxName(data.cashBoxName.trim());
+			if (data.kkmModel?.trim()) setKkmModel(data.kkmModel.trim());
+			if (data.kkmSerialNumber?.trim()) setKkmSerialNumber(data.kkmSerialNumber.trim());
+			if (data.branchId?.trim()) setBranchId(data.branchId.trim());
+			if (typeof data.kkmActive === "boolean") setKkmActive(data.kkmActive);
+			if (data.agentSign === "none") {
+				setAgentSign("none");
+			} else if (data.agentSign) {
+				const parsedAgent = ffd12AgentSignSchema.safeParse(data.agentSign);
+				if (parsedAgent.success) {
+					setAgentSign(parsedAgent.data);
 				}
-			} catch (err: unknown) {
-				clientLogger.warn("[useClinicFiscalSettings] Failed to load clinic fiscal settings", err);
-			} finally {
-				if (!cancelled) setIsLoading(false);
+			}
+			setSaveStatus("saved");
+		} catch (err: unknown) {
+			if (cancelledRef.current) return;
+			clientLogger.warn("[useClinicFiscalSettings] Failed to load clinic fiscal settings", err);
+			setSaveStatus("error");
+			setLoadError(
+				err instanceof Error && err.message.trim()
+					? err.message
+					: "Не удалось загрузить настройки кассы и СНО. Повторите попытку.",
+			);
+		} finally {
+			if (!cancelledRef.current) {
+				setIsLoading(false);
 			}
 		}
-		void loadFiscal();
-		return () => { cancelled = true; };
 	}, [buildHeaders]);
+
+	useEffect(() => {
+		void reloadFiscal();
+	}, [reloadFiscal]);
 
 	const saveTaxation = async () => {
 		if (isSaving) return;
@@ -106,7 +125,7 @@ export function useClinicFiscalSettings() {
 		activeTaxation, setActiveTaxation, ofdProvider, setOfdProvider, ffdVersion, setFfdVersion,
 		autoSendReceipt, setAutoSendReceipt, allowAutonomousBuffer, setAllowAutonomousBuffer,
 		cashBoxName, setCashBoxName, kkmModel, setKkmModel, kkmSerialNumber, setKkmSerialNumber,
-		branchId, setBranchId, kkmActive, setKkmActive, agentSign, setAgentSign, isLoading, isSaving,
+		branchId, setBranchId, kkmActive, setKkmActive, agentSign, setAgentSign, isLoading, loadError, reloadFiscal, isSaving,
 		saveStatus, setSaveStatus, saveTaxation,
 	};
 }

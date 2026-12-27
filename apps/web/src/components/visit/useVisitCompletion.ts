@@ -34,6 +34,8 @@ import { createVisitInvoiceInApi } from "./completionModules/visitInvoiceCreatio
 import { staffTelemetryService } from "../../services/logging/staffTelemetryService";
 import type { VisitPlanItemLike } from "./completedServicesPlan";
 import { emitClinicEvent } from "../../lib/clinicEventBus";
+import { resolveActiveOfflineOrgScope } from "../../lib/orgScope";
+import { buildPendingCheckoutStorageKey } from "../../views/financeView/hooks/useFinancePendingCheckoutAndPayment";
 
 export { assembleVisitStoreCompletedServices } from "./completionModules/visitCompletionServicesAssembler";
 
@@ -288,9 +290,13 @@ export function useVisitCompletion(options?: UseVisitCompletionOptions): UseVisi
 						},
 					});
 
+					const activeOrgId = resolveActiveOfflineOrgScope(
+						dashboard?.clinicSettings?.profile?.organizationId,
+					);
 					const pendingCheckout = {
 						patientId: effectivePatientId,
 						patientName: effectivePatientName,
+						organizationId: activeOrgId,
 						visitId: effectiveVisitId,
 						invoiceId: createdInvoice.invoiceId,
 						services: finalResult.items,
@@ -298,10 +304,11 @@ export function useVisitCompletion(options?: UseVisitCompletionOptions): UseVisi
 						receiptNumber: createdInvoice.invoiceNumber,
 						timestamp: Date.now(),
 					};
+					const pendingCheckoutKey = buildPendingCheckoutStorageKey(activeOrgId);
 
 					try {
-						sessionStorage.setItem("dente_pending_checkout", JSON.stringify(pendingCheckout));
-						localStorage.setItem("dente_pending_checkout", JSON.stringify(pendingCheckout));
+						sessionStorage.setItem(pendingCheckoutKey, JSON.stringify(pendingCheckout));
+						localStorage.setItem(pendingCheckoutKey, JSON.stringify(pendingCheckout));
 					} catch (storageErr) {
 						logger.warn("[useVisitCompletion] Failed to save pending checkout to storage", storageErr);
 					}

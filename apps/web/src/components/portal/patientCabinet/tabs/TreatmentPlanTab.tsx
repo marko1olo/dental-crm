@@ -3,8 +3,11 @@ import { Download, Layers, ReceiptText, ShieldCheck } from "lucide-react";
 import { DenteButton } from "../../../ui/DenteButton";
 import {
 	calculatePercentDiscountKopecks,
+	kopecksAdd,
 	kopecksToRubles,
-	rublesToKopecks,
+	parseStrictRublesToKopecks,
+	toExactKopecks,
+	type Kopecks,
 } from "@dental/shared";
 import type { PatientDentalPassport, PatientPersonalCabinetData, PatientTreatmentPlan, TreatmentPlanStage } from "../patientCabinetEngine.js";
 import {
@@ -59,29 +62,70 @@ export const TreatmentPlanTab: React.FC<TreatmentPlanTabProps> = ({
 		return undefined;
 	}, [data.threeTierModel, selectedTier]);
 
-	const paidInvoicesRub = useMemo(
-		() => (data.invoices || []).reduce((sum, inv) => sum + (inv.paidAmountRub || 0), 0),
-		[data.invoices],
-	);
+	const invoiceBelongsToPlan = (
+		inv: PatientPersonalCabinetData["invoices"][number],
+		planId: string,
+	): boolean => {
+		const invPlanId = Reflect.get(inv, "treatmentPlanId") ?? Reflect.get(inv, "planId");
+		return typeof invPlanId === "string" && invPlanId.trim().length > 0 && invPlanId.trim() === planId;
+	};
+
+	const planPaidKopecks: Kopecks = useMemo(() => {
+		if (!basePlan) return toExactKopecks(0);
+		let total = toExactKopecks(0);
+		for (const inv of data.invoices || []) {
+			if (!invoiceBelongsToPlan(inv, basePlan.id)) continue;
+			const invKop = parseStrictRublesToKopecks(inv.paidAmountRub);
+			if (invKop !== null && invKop > 0) {
+				total = kopecksAdd(total, invKop);
+			}
+		}
+		if (total > 0) return total;
+		const basePaidKop = parseStrictRublesToKopecks(basePlan.paidCostRub);
+		return basePaidKop !== null && basePaidKop > 0 ? basePaidKop : toExactKopecks(0);
+	}, [data.invoices, basePlan]);
+
+	const eligibleTaxPaidKopecks: Kopecks = useMemo(() => {
+		let total = toExactKopecks(0);
+		for (const inv of data.invoices || []) {
+			const invKop = parseStrictRublesToKopecks(inv.paidAmountRub);
+			if (invKop !== null && invKop > 0) {
+				total = kopecksAdd(total, invKop);
+			}
+		}
+		return total;
+	}, [data.invoices]);
+
+	const paidInvoicesRub = kopecksToRubles(eligibleTaxPaidKopecks);
 
 	const currentPlan: PatientTreatmentPlan | undefined = useMemo(() => {
 		if (!basePlan) return undefined;
 		if (activeTierObj?.stages && activeTierObj.stages.length > 0) {
-			const tierCost = activeTierObj.totalCostRub || basePlan.totalCostRub;
+			const tierCostKop =
+				parseStrictRublesToKopecks(activeTierObj.totalCostRub) ??
+				parseStrictRublesToKopecks(basePlan.totalCostRub) ??
+				toExactKopecks(0);
 			const tierStages = activeTierObj.stages;
 			const isDefaultTier = selectedTier === (data.threeTierModel?.selectedTier || "standard");
-			const paid =
-				isDefaultTier && paidInvoicesRub > 0
-					? paidInvoicesRub
-					: tierStages
-							.filter((s) => s.status === "completed")
-							.reduce((sum: number, s) => sum + (s.costRub || 0), 0);
+			let completedStagesKop = toExactKopecks(0);
+			for (const s of tierStages) {
+				if (s.status !== "completed") continue;
+				const stageKop = parseStrictRublesToKopecks(s.costRub);
+				if (stageKop !== null && stageKop > 0) {
+					completedStagesKop = kopecksAdd(completedStagesKop, stageKop);
+				}
+			}
+			const paidKop =
+				isDefaultTier && planPaidKopecks > 0
+					? planPaidKopecks
+					: completedStagesKop;
+			const remainingKop = tierCostKop > paidKop ? tierCostKop - paidKop : 0;
 			return {
 				...basePlan,
 				titleRu: `${basePlan.titleRu}`,
-				totalCostRub: tierCost,
-				paidCostRub: paid,
-				remainingDueRub: Math.max(0, tierCost - paid),
+				totalCostRub: kopecksToRubles(tierCostKop),
+				paidCostRub: kopecksToRubles(paidKop),
+				remainingDueRub: kopecksToRubles(remainingKop),
 				progressPercent:
 					tierStages.length > 0
 						? Math.round(
@@ -94,7 +138,7 @@ export const TreatmentPlanTab: React.FC<TreatmentPlanTabProps> = ({
 			};
 		}
 		return basePlan;
-	}, [basePlan, activeTierObj, selectedTier, data.threeTierModel?.selectedTier, paidInvoicesRub]);
+	}, [basePlan, activeTierObj, selectedTier, data.threeTierModel?.selectedTier, planPaidKopecks]);
 
 	const isPlanApproved = !!currentPlan?.approvedByPatient || localApproved;
 
@@ -115,7 +159,7 @@ export const TreatmentPlanTab: React.FC<TreatmentPlanTabProps> = ({
 				.then(() => {
 					setLocalApproved(true);
 					if (onApproveTreatmentPlan) onApproveTreatmentPlan(signed);
-					if (onShowToast) onShowToast("План лечения успешно согласован!");
+					if (onShowToast) onShowToast("План лечения согласован");
 				})
 				.catch((err) => {
 					clientLogger.warn("[TreatmentPlanTab] Ошибка согласования плана на сервере:", err);
@@ -127,7 +171,7 @@ export const TreatmentPlanTab: React.FC<TreatmentPlanTabProps> = ({
 		}
 		setLocalApproved(true);
 		if (onApproveTreatmentPlan) onApproveTreatmentPlan(signed);
-		if (onShowToast) onShowToast("План лечения успешно согласован!");
+		if (onShowToast) onShowToast("План лечения согласован");
 	};
 
 	const handleSelectTier = (tier: "basic" | "standard" | "premium") => {
@@ -154,12 +198,12 @@ export const TreatmentPlanTab: React.FC<TreatmentPlanTabProps> = ({
 
 	const completedStages = currentPlan.stages.filter((s) => s.status === "completed").length;
 	const nextStage = currentPlan.stages.find((s) => s.status !== "completed");
-	const totalPlanKopecks = rublesToKopecks(currentPlan.totalCostRub);
+	const totalPlanKopecks = parseStrictRublesToKopecks(currentPlan.totalCostRub) ?? toExactKopecks(0);
 	const estimatedTaxRefundRub = Math.round(
 		kopecksToRubles(calculatePercentDiscountKopecks(totalPlanKopecks, 13)),
 	);
 	const paidTaxRefundRub = Math.round(
-		kopecksToRubles(calculatePercentDiscountKopecks(rublesToKopecks(paidInvoicesRub), 13)),
+		kopecksToRubles(calculatePercentDiscountKopecks(eligibleTaxPaidKopecks, 13)),
 	);
 
 	return (

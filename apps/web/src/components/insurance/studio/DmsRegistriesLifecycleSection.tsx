@@ -1,8 +1,11 @@
 import React, { useCallback, useEffect, useState } from "react";
 import {
-	rublesToKopecks,
+	kopecksSub,
+	parseStrictRublesToKopecks,
+	toExactKopecks,
 	type DmsMeeDefectCode,
 	type DmsRegistryServiceRecord,
+	type Kopecks,
 } from "@dental/shared";
 import {
 	AlertTriangle,
@@ -35,6 +38,33 @@ import {
 
 const UUID_REGEX =
 	/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
+function resolveStrictDmsKopecks(
+	explicitKopecks: unknown,
+	fallbackRub: unknown,
+	fieldLabel: string,
+	serviceName: string,
+): Kopecks {
+	if (explicitKopecks !== undefined && explicitKopecks !== null) {
+		if (typeof explicitKopecks === "bigint") {
+			return toExactKopecks(explicitKopecks);
+		}
+		if (typeof explicitKopecks === "number" && Number.isSafeInteger(explicitKopecks) && explicitKopecks >= 0) {
+			return toExactKopecks(explicitKopecks);
+		}
+		throw new Error(`Некорректное поле «${fieldLabel}» для услуги «${serviceName}».`);
+	}
+	if (fallbackRub === undefined || fallbackRub === null) {
+		return toExactKopecks(0);
+	}
+	const parsed = parseStrictRublesToKopecks(fallbackRub);
+	if (parsed === null || parsed < 0) {
+		throw new Error(`Некорректная сумма «${fieldLabel}» для услуги «${serviceName}».`);
+	}
+	return parsed;
+}
+
+export { resolveStrictDmsKopecks };
 
 export interface DmsRegistriesLifecycleSectionProps {
 	readonly insurerKey: string;
@@ -147,9 +177,25 @@ export const DmsRegistriesLifecycleSection: React.FC<
 		}
 		void runStep("items", async () => {
 			const manualItems = registryRecords.slice(0, 50).map((r, idx) => {
-				const gross = rublesToKopecks(r.totalPriceRub || 0);
-				const patientPaid = rublesToKopecks(r.patientPaidRub || 0);
-				const insurerClaimed = Math.max(0, gross - patientPaid);
+				const gross = resolveStrictDmsKopecks(
+					r.totalPriceKopecks ?? r.totalKopecks ?? r.totalBillKopecks,
+					r.totalPriceRub ?? r.totalRubles,
+					"Всего",
+					r.serviceName,
+				);
+				const patientPaid = resolveStrictDmsKopecks(
+					r.patientPaidKopecks ?? r.patientOutOfPocketKopecks,
+					r.patientPaidRub ?? r.patientOutOfPocketRubles,
+					"Оплата пациента",
+					r.serviceName,
+				);
+				const unitPriceKopecks = resolveStrictDmsKopecks(
+					r.unitPriceKopecks,
+					r.unitPriceRub,
+					"Цена за единицу",
+					r.serviceName,
+				);
+				const insurerClaimed = gross > patientPaid ? kopecksSub(gross, patientPaid) : toExactKopecks(0);
 				return {
 					sourceKey: r.id || `rec-${idx + 1}-${r.visitDate}`,
 					serviceDate: /^\d{4}-\d{2}-\d{2}$/.test(r.visitDate)
@@ -161,8 +207,8 @@ export const DmsRegistriesLifecycleSection: React.FC<
 					serviceCode804n: r.serviceCode804n || "",
 					serviceName: r.serviceName,
 					diagnosisMkb10: r.diagnosisCodeMkb10 || "",
-					quantity: Math.max(1, r.quantity || 1),
-					unitPriceKopecks: rublesToKopecks(r.unitPriceRub || 0),
+					quantity: Math.max(1, r.quantity ?? 1),
+					unitPriceKopecks,
 					totalGrossKopecks: gross,
 					patientPaidKopecks: patientPaid,
 					insurerClaimedKopecks: insurerClaimed,

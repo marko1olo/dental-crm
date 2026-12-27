@@ -18,6 +18,9 @@ import type {
   MobileChairsideVisitWorkspaceProps,
 } from "./types";
 import { emitClinicEvent, onClinicEvent } from "../../../lib/clinicEventBus";
+import { resolveActiveOfflineOrgScope } from "../../../lib/orgScope";
+import { buildPendingCheckoutStorageKey } from "../../../views/financeView/hooks/useFinancePendingCheckoutAndPayment";
+import { scrollElementIntoLocalContainer } from "../../../utils/localScroll";
 
 export function useChairsideVisitWorkspace({
   visitNoteForm = {},
@@ -560,15 +563,17 @@ export function useChairsideVisitWorkspace({
       triggerHaptic("success");
       setIsCheckoutSheetOpen(false);
 
+      const pendingCheckoutKey = buildPendingCheckoutStorageKey(resolveActiveOfflineOrgScope());
+
       // Save preferred payment method for cashier
       try {
-        const stored = sessionStorage.getItem("dente_pending_checkout");
+        const stored = sessionStorage.getItem(pendingCheckoutKey);
         if (stored) {
           const parsedRaw: unknown = JSON.parse(stored);
           if (isPlainRecord(parsedRaw)) {
             const updated = { ...parsedRaw, paymentMethod };
-            sessionStorage.setItem("dente_pending_checkout", JSON.stringify(updated));
-            localStorage.setItem("dente_pending_checkout", JSON.stringify(updated));
+            sessionStorage.setItem(pendingCheckoutKey, JSON.stringify(updated));
+            localStorage.setItem(pendingCheckoutKey, JSON.stringify(updated));
           }
         }
       } catch (err) {
@@ -584,13 +589,13 @@ export function useChairsideVisitWorkspace({
 
       // Reinforce payment method in pending checkout after handleFinishVisitAction runs
       try {
-        const stored = sessionStorage.getItem("dente_pending_checkout");
+        const stored = sessionStorage.getItem(pendingCheckoutKey);
         if (stored) {
           const parsedRaw: unknown = JSON.parse(stored);
           if (isPlainRecord(parsedRaw)) {
             const updated = { ...parsedRaw, paymentMethod };
-            sessionStorage.setItem("dente_pending_checkout", JSON.stringify(updated));
-            localStorage.setItem("dente_pending_checkout", JSON.stringify(updated));
+            sessionStorage.setItem(pendingCheckoutKey, JSON.stringify(updated));
+            localStorage.setItem(pendingCheckoutKey, JSON.stringify(updated));
           }
         }
       } catch (err) {
@@ -608,9 +613,13 @@ export function useChairsideVisitWorkspace({
   };
 
   useEffect(() => {
+    if (typeof document === "undefined") return;
     const activeEl = document.querySelector(`[data-testid="${testId}-step-${currentStep}"]`);
-    if (activeEl && typeof activeEl.scrollIntoView === "function") {
-      activeEl.scrollIntoView({ behavior: "smooth", inline: "center", block: "nearest" });
+    if (activeEl) {
+      scrollElementIntoLocalContainer(activeEl, {
+        behavior: "smooth",
+        inline: "center",
+      });
     }
   }, [currentStep, testId]);
 

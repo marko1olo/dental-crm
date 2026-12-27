@@ -1,9 +1,33 @@
 import {
+	kopecksToRubles,
+	parseStrictRublesToKopecks,
+	sumKopecks,
+	toExactKopecks,
+	type Kopecks,
+} from "@dental/shared";
+import {
 	type ClinicalSpecialty,
 	type ClinicalVisitItem,
 	type HistoryTimelineGroup,
 	type PatientHistoryFinancialSummaryData,
 } from "./types";
+
+function readVisitAmountKopecks(visit: ClinicalVisitItem): Kopecks {
+	const rawKop = Reflect.get(visit, "amountKopecks");
+	if (typeof rawKop === "bigint") {
+		return toExactKopecks(rawKop);
+	}
+	if (typeof rawKop === "number" && Number.isSafeInteger(rawKop)) {
+		return toExactKopecks(rawKop);
+	}
+	if (typeof rawKop === "string" && /^-?\d+$/.test(rawKop.trim())) {
+		const parsed = Number(rawKop.trim());
+		if (Number.isSafeInteger(parsed)) {
+			return toExactKopecks(parsed);
+		}
+	}
+	return parseStrictRublesToKopecks(visit.amountRub) ?? toExactKopecks(0);
+}
 
 export function filterVisits(
 	visits: ClinicalVisitItem[],
@@ -44,13 +68,13 @@ export function filterVisits(
 
 export function groupVisitsByMonth(visits: ClinicalVisitItem[]): HistoryTimelineGroup[] {
 	const groups: HistoryTimelineGroup[] = [];
-	const groupMap = new Map<string, HistoryTimelineGroup>();
+	const groupMap = new Map<string, { group: HistoryTimelineGroup; totalKopecks: Kopecks[] }>();
 
 	for (const visit of visits) {
 		const key = `${visit.year}-${String(visit.monthNumber).padStart(2, "0")}`;
-		let group = groupMap.get(key);
-		if (!group) {
-			group = {
+		let entry = groupMap.get(key);
+		if (!entry) {
+			const group: HistoryTimelineGroup = {
 				monthKey: key,
 				monthNameRu: visit.monthNameRu,
 				year: visit.year,
@@ -58,11 +82,16 @@ export function groupVisitsByMonth(visits: ClinicalVisitItem[]): HistoryTimeline
 				totalAmountRub: 0,
 				items: [],
 			};
-			groupMap.set(key, group);
+			entry = { group, totalKopecks: [] };
+			groupMap.set(key, entry);
 			groups.push(group);
 		}
-		group.items.push(visit);
-		group.totalAmountRub += visit.amountRub;
+		entry.group.items.push(visit);
+		entry.totalKopecks.push(readVisitAmountKopecks(visit));
+	}
+
+	for (const entry of groupMap.values()) {
+		entry.group.totalAmountRub = kopecksToRubles(sumKopecks(entry.totalKopecks));
 	}
 
 	groups.sort((a, b) => {
@@ -74,17 +103,18 @@ export function groupVisitsByMonth(visits: ClinicalVisitItem[]): HistoryTimeline
 }
 
 export function calculateHistoryFinancialSummary(visits: ClinicalVisitItem[]): PatientHistoryFinancialSummaryData {
-	let totalBilledRub = 0;
-	let totalPaidRub = 0;
-	let totalPendingRub = 0;
+	const billedKopecks: Kopecks[] = [];
+	const paidKopecks: Kopecks[] = [];
+	const pendingKopecks: Kopecks[] = [];
 	let warrantiesCount = 0;
 
 	for (const v of visits) {
-		totalBilledRub += v.amountRub;
+		const amountKop = readVisitAmountKopecks(v);
+		billedKopecks.push(amountKop);
 		if (v.isPaid) {
-			totalPaidRub += v.amountRub;
+			paidKopecks.push(amountKop);
 		} else {
-			totalPendingRub += v.amountRub;
+			pendingKopecks.push(amountKop);
 		}
 		if (v.warrantyStatus === "active") {
 			warrantiesCount++;
@@ -92,9 +122,9 @@ export function calculateHistoryFinancialSummary(visits: ClinicalVisitItem[]): P
 	}
 
 	return {
-		totalBilledRub,
-		totalPaidRub,
-		totalPendingRub,
+		totalBilledRub: kopecksToRubles(sumKopecks(billedKopecks)),
+		totalPaidRub: kopecksToRubles(sumKopecks(paidKopecks)),
+		totalPendingRub: kopecksToRubles(sumKopecks(pendingKopecks)),
 		visitsCount: visits.length,
 		warrantiesCount,
 	};

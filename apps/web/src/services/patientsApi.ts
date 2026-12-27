@@ -313,7 +313,7 @@ export async function updatePatientAdministrativeProfileRecord(
 
 export async function fetchPatientFieldRequirementsApi(
 	options?: PatientsRequestOptions,
-): Promise<PatientFieldRequirements | null> {
+): Promise<PatientFieldRequirements> {
 	const res = await fetch("/api/marketing/patient-field-requirements", {
 		method: "GET",
 		headers: buildPatientsReadHeaders(options?.headers),
@@ -322,13 +322,24 @@ export async function fetchPatientFieldRequirementsApi(
 	const raw = await readJsonPayloadStrict(res, "Не удалось загрузить настройки полей карты");
 	const candidate = unwrapApiEnvelope(raw);
 	const parsed = patientFieldRequirementsSchema.safeParse(candidate);
-	return parsed.success ? parsed.data : null;
+	if (!parsed.success) {
+		clientLogger.warn("[patientsApi] Ответ настроек полей карты не соответствует схеме", {
+			issues: parsed.error.issues.slice(0, 3),
+		}, {
+			module: "PatientsApi",
+		});
+		throw new HttpResponseError(
+			"Не удалось загрузить настройки полей карты: некорректный ответ сервера",
+			res.status,
+		);
+	}
+	return parsed.data;
 }
 
 export async function updatePatientFieldRequirementsApi(
 	requirements: PatientFieldRequirements,
 	options?: PatientsRequestOptions,
-): Promise<PatientFieldRequirements | null> {
+): Promise<PatientFieldRequirements> {
 	const res = await fetch("/api/marketing/patient-field-requirements", {
 		method: "PUT",
 		headers: buildPatientsMutationHeaders(options?.headers, options?.idempotencyKey),
@@ -341,7 +352,18 @@ export async function updatePatientFieldRequirementsApi(
 		? Reflect.get(unwrapped, "requirements") ?? unwrapped
 		: unwrapped;
 	const parsed = patientFieldRequirementsSchema.safeParse(reqPayload);
-	return parsed.success ? parsed.data : null;
+	if (!parsed.success) {
+		clientLogger.warn("[patientsApi] Ответ сохранения настроек полей карты не соответствует схеме", {
+			issues: parsed.error.issues.slice(0, 3),
+		}, {
+			module: "PatientsApi",
+		});
+		throw new HttpResponseError(
+			"Не удалось сохранить настройки полей карты: некорректный ответ сервера",
+			res.status,
+		);
+	}
+	return parsed.data;
 }
 
 // ============================================================================
@@ -542,6 +564,42 @@ export async function createPatientRelationshipApi(
 		throw new HttpResponseError(msg, res.status);
 	}
 	return { conflict: false };
+}
+
+export async function deletePatientRelationshipApi(
+	patientId: string,
+	relationshipId: string,
+	options?: PatientsRequestOptions,
+): Promise<{ readonly deletedRelationId: string }> {
+	const trimmedPatientId = patientId.trim();
+	const trimmedRelationId = relationshipId.trim();
+	if (!trimmedPatientId || !trimmedRelationId) {
+		throw new HttpResponseError("Укажите пациента и родственную связь для удаления.", 400);
+	}
+	const res = await fetch(
+		`/api/patients/${encodeURIComponent(trimmedPatientId)}/relationships/${encodeURIComponent(trimmedRelationId)}`,
+		{
+			method: "DELETE",
+			headers: buildPatientsMutationHeaders(options?.headers, options?.idempotencyKey, {
+				omitJsonContentType: true,
+			}),
+			...(options?.signal ? { signal: options.signal } : {}),
+		},
+	);
+	const raw = await readJsonPayloadStrict(res, "Не удалось удалить родственную связь");
+	const unwrapped = unwrapApiEnvelope(raw);
+	const obj = isPlainRecord(unwrapped) ? unwrapped : isPlainRecord(raw) ? raw : null;
+	if (!obj || obj.success !== true) {
+		throw new HttpResponseError(
+			"Не удалось удалить родственную связь: некорректный ответ сервера.",
+			res.status,
+		);
+	}
+	const deletedRelationId =
+		typeof obj.deletedRelationId === "string" && obj.deletedRelationId.trim()
+			? obj.deletedRelationId
+			: trimmedRelationId;
+	return { deletedRelationId };
 }
 
 // ============================================================================

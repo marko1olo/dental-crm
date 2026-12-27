@@ -10,7 +10,9 @@
 import { useCallback } from "react";
 import { emitClinicEvent } from "../../../../lib/clinicEventBus";
 import { isPlainRecord } from "../../../../lib/apiResponseHandler";
+import { resolveActiveOfflineOrgScope } from "../../../../lib/orgScope";
 import { resolveRealVisitId } from "../../../../lib/resolveRealVisitId";
+import { buildPendingCheckoutStorageKey } from "../../../../views/financeView/hooks/useFinancePendingCheckoutAndPayment";
 import { buildClinicHashUrl } from "../../../../router/routeResolver";
 import { navigateClinicHash } from "../../../../router/hashRouteBus";
 import { showToast } from "../../../GlobalToast";
@@ -93,8 +95,15 @@ export async function executeFinishVisitBillingFlow({
 			additionalServices,
 		});
 
+		const activeOrgId = resolveActiveOfflineOrgScope(
+			dashboard?.clinicSettings?.profile?.organizationId ??
+				(activePatient && typeof Reflect.get(activePatient, "organizationId") === "string"
+					? String(Reflect.get(activePatient, "organizationId"))
+					: null),
+		);
 		const pendingCheckout = {
 			patientId,
+			organizationId: activeOrgId,
 			...(effectivePatientName ? { patientName: effectivePatientName } : {}),
 			...(effectiveVisitId ? { visitId: effectiveVisitId } : {}),
 			services: result.items,
@@ -102,10 +111,11 @@ export async function executeFinishVisitBillingFlow({
 			receiptNumber: result.receiptNumber,
 			timestamp: Date.now(),
 		};
+		const pendingCheckoutKey = buildPendingCheckoutStorageKey(activeOrgId);
 
 		try {
-			sessionStorage.setItem("dente_pending_checkout", JSON.stringify(pendingCheckout));
-			localStorage.setItem("dente_pending_checkout", JSON.stringify(pendingCheckout));
+			sessionStorage.setItem(pendingCheckoutKey, JSON.stringify(pendingCheckout));
+			localStorage.setItem(pendingCheckoutKey, JSON.stringify(pendingCheckout));
 		} catch (err) {
 			clientLogger.warn("Failed to write pending checkout to storage", err, { module: "useVisitBillingState" });
 		}
