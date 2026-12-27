@@ -240,7 +240,7 @@ export const CashRegisterTapeSection: React.FC<CashRegisterTapeSectionProps> = (
 							loading={isVerifyingSbp}
 							onClick={() => void handleVerifySbpPayload()}
 							data-testid="btn-verify-sbp-payload"
-							className="max-md:min-h-[44px] shrink-0"
+							className="max-[769px]:min-h-[44px] max-[769px]:h-11 shrink-0"
 						>
 							Проверить ссылку СБП
 						</DenteButton>
@@ -265,7 +265,7 @@ export const CashRegisterTapeSection: React.FC<CashRegisterTapeSectionProps> = (
 							placeholder="Сумма возврата, ₽ (пусто = вся)"
 							aria-label="Сумма возврата СБП в рублях"
 							data-testid="input-sbp-refund-amount"
-							className="font-mono tabular-nums text-xs"
+							className="font-sans tabular-nums text-xs"
 						/>
 						<DenteInput
 							type="text"

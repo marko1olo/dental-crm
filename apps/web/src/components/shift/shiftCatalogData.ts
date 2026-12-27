@@ -269,7 +269,7 @@ export const SOLO_DOCTOR_SHIFT_PRESET: CashShiftRecord = {
 	cashierId: "usr-solo-doc",
 	cashierFullName: "Д-р Кузнецов Павел Николаевич (Аренда кресла)",
 	clinicLegalName: "ИП Кузнецов П.Н.",
-	cashboxModel: "Мобильный фискальный терминал 54-ФЗ",
+	cashboxModel: "Мобильный фискальный терминал",
 	initialChangeFundKopecks: rubToKopecks(2000),
 	revenue: {
 		cashKopecks: rubToKopecks(8000),

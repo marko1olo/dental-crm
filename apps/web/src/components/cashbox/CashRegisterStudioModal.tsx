@@ -107,14 +107,16 @@ export const CashRegisterStudioModal: React.FC<CashRegisterStudioModalProps> = (
 
 	const state = useCashRegisterStudioState(props);
 
-	const effectiveShiftNumber = state.shiftNumber || shiftNumber;
+	const effectiveShiftNumber = state.effectiveShiftNumber || shiftNumber;
 	const isValidShiftNumber =
 		typeof effectiveShiftNumber === "number" && Number.isFinite(effectiveShiftNumber) && effectiveShiftNumber > 0;
-	const subtitle = state.isShiftActive
-		? isValidShiftNumber
-			? `Смена №${effectiveShiftNumber} активна · ${cashierFullName}`
-			: `Смена активна · ${cashierFullName}`
-		: `Смена закрыта · ${cashierFullName}`;
+	const subtitle = !state.shiftStatusLoaded
+		? `Касса · ${cashierFullName}`
+		: state.isShiftActive
+			? isValidShiftNumber
+				? `Смена №${effectiveShiftNumber} активна · ${cashierFullName}`
+				: `Смена активна · ${cashierFullName}`
+			: `Смена закрыта · ${cashierFullName}`;
 
 	return (
 		<ResponsiveModalSurface

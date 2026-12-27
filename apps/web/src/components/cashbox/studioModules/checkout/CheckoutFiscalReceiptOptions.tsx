@@ -11,6 +11,7 @@
 
 import React, { useState } from "react";
 import { Printer, Send, Smartphone, Mail, Ban, ChevronDown, ChevronUp } from "lucide-react";
+import { useIsMobile } from "../../../../hooks/useIsMobile.js";
 import { DenteButton } from "../../../ui/DenteButton.js";
 import { DenteCheckbox } from "../../../ui/DenteCheckbox.js";
 import { DenteSelect } from "../../../ui/DenteSelect.js";
@@ -46,6 +47,7 @@ export const CheckoutFiscalReceiptOptions: React.FC<CheckoutFiscalReceiptOptions
 	const [localChannel, setLocalChannel] = useState<ElectronicChannel>("sms");
 	const [expanded, setExpanded] = useState(false);
 
+	const isCompactScreen = useIsMobile(640);
 	const mode = controlledMode ?? localMode;
 	const channel = controlledChannel ?? localChannel;
 	const selectedFormatLabel =
@@ -55,16 +57,13 @@ export const CheckoutFiscalReceiptOptions: React.FC<CheckoutFiscalReceiptOptions
 				? "А4"
 				: "80 мм";
 	const summaryContent =
-		mode === "paper" ? (
-			<>
-				<span className="hidden sm:inline">Печать на кассе · </span>
-				<span>{selectedFormatLabel}</span>
-			</>
-		) : mode === "electronic" ? (
-			`Электронный · ${channel === "email" ? "Email" : "SMS"}`
-		) : (
-			"Без печати"
-		);
+		mode === "paper"
+			? isCompactScreen
+				? selectedFormatLabel
+				: `Печать на кассе · ${selectedFormatLabel}`
+			: mode === "electronic"
+				? `Электронный · ${channel === "email" ? "Email" : "SMS"}`
+				: "Без печати";
 
 	const handleModeSelect = (newMode: ReceiptDeliveryOption) => {
 		setLocalMode(newMode);
@@ -86,7 +85,7 @@ export const CheckoutFiscalReceiptOptions: React.FC<CheckoutFiscalReceiptOptions
 		<div className="py-1 px-2.5 sm:py-1.5 sm:px-3 rounded-xl bg-[var(--paper-soft)] border border-[var(--line-subtle)] space-y-2 text-xs">
 			<div className="flex items-center justify-between gap-2">
 				<DenteCheckbox
-					label="Чек с фискализацией"
+					label="Напечатать кассовый чек"
 					checked={fiscalize}
 					onCheckedChange={(checked) => {
 						setFiscalize(checked);
@@ -113,7 +112,7 @@ export const CheckoutFiscalReceiptOptions: React.FC<CheckoutFiscalReceiptOptions
 							<ChevronDown className="w-3.5 h-3.5 shrink-0" />
 						)
 					}
-					className="text-xs font-medium text-[var(--ink-muted)] hover:text-[var(--ink)] whitespace-nowrap shrink-0 max-md:min-h-[44px] max-md:h-11 px-2"
+					className="text-xs font-medium text-[var(--ink-muted)] hover:text-[var(--ink)] whitespace-nowrap shrink-0 max-[769px]:min-h-[44px] max-[769px]:h-11 px-2"
 				>
 					{summaryContent}
 				</DenteButton>
@@ -152,7 +151,7 @@ export const CheckoutFiscalReceiptOptions: React.FC<CheckoutFiscalReceiptOptions
 									data-testid="btn-delivery-paper"
 									onClick={() => handleModeSelect("paper")}
 									leftIcon={<Printer className="w-3.5 h-3.5 shrink-0" />}
-									className={`px-2.5 max-md:min-h-[44px] max-md:h-11 sm:min-h-[30px] sm:h-7 font-medium ${
+									className={`px-2.5 max-[769px]:min-h-[44px] max-[769px]:h-11 min-[769px]:min-h-[30px] min-[769px]:h-7 font-medium ${
 										mode === "paper"
 											? "bg-[var(--paper-soft)] text-[var(--ink)] shadow-xs border-[var(--line-subtle)]"
 											: "text-[var(--ink-muted)] hover:text-[var(--ink)]"
@@ -167,7 +166,7 @@ export const CheckoutFiscalReceiptOptions: React.FC<CheckoutFiscalReceiptOptions
 									data-testid="btn-delivery-electronic"
 									onClick={() => handleModeSelect("electronic")}
 									leftIcon={<Send className="w-3.5 h-3.5 shrink-0" />}
-									className={`px-2.5 max-md:min-h-[44px] max-md:h-11 sm:min-h-[30px] sm:h-7 font-medium ${
+									className={`px-2.5 max-[769px]:min-h-[44px] max-[769px]:h-11 min-[769px]:min-h-[30px] min-[769px]:h-7 font-medium ${
 										mode === "electronic"
 											? "bg-[var(--paper-soft)] text-[var(--ink)] shadow-xs border-[var(--line-subtle)]"
 											: "text-[var(--ink-muted)] hover:text-[var(--ink)]"
@@ -182,7 +181,7 @@ export const CheckoutFiscalReceiptOptions: React.FC<CheckoutFiscalReceiptOptions
 									data-testid="btn-delivery-none"
 									onClick={() => handleModeSelect("none")}
 									leftIcon={<Ban className="w-3.5 h-3.5 shrink-0" />}
-									className={`px-2.5 max-md:min-h-[44px] max-md:h-11 sm:min-h-[30px] sm:h-7 font-medium ${
+									className={`px-2.5 max-[769px]:min-h-[44px] max-[769px]:h-11 min-[769px]:min-h-[30px] min-[769px]:h-7 font-medium ${
 										mode === "none"
 											? "bg-[var(--paper-soft)] text-[var(--ink)] shadow-xs border-[var(--line-subtle)]"
 											: "text-[var(--ink-muted)] hover:text-[var(--ink)]"
@@ -203,7 +202,7 @@ export const CheckoutFiscalReceiptOptions: React.FC<CheckoutFiscalReceiptOptions
 										data-testid="btn-delivery-sms"
 										onClick={() => handleChannelSelect("sms")}
 										leftIcon={<Smartphone className="w-3 h-3 shrink-0" />}
-										className={`h-7 min-h-[28px] max-md:h-11 max-md:min-h-[44px] px-2.5 rounded-md text-xs font-medium ${
+										className={`h-7 min-h-[28px] max-[769px]:h-11 max-[769px]:min-h-[44px] px-2.5 rounded-md text-xs font-medium ${
 											channel === "sms"
 												? "bg-[var(--paper-soft)] text-[var(--ink)] shadow-xs border-[var(--line-subtle)]"
 												: "text-[var(--ink-muted)] hover:text-[var(--ink)]"
@@ -218,7 +217,7 @@ export const CheckoutFiscalReceiptOptions: React.FC<CheckoutFiscalReceiptOptions
 										data-testid="btn-delivery-email"
 										onClick={() => handleChannelSelect("email")}
 										leftIcon={<Mail className="w-3 h-3 shrink-0" />}
-										className={`h-7 min-h-[28px] max-md:h-11 max-md:min-h-[44px] px-2.5 rounded-md text-xs font-medium ${
+										className={`h-7 min-h-[28px] max-[769px]:h-11 max-[769px]:min-h-[44px] px-2.5 rounded-md text-xs font-medium ${
 											channel === "email"
 												? "bg-[var(--paper-soft)] text-[var(--ink)] shadow-xs border-[var(--line-subtle)]"
 												: "text-[var(--ink-muted)] hover:text-[var(--ink)]"

@@ -81,6 +81,7 @@ export function FinanceCashboxSection({ s }: FinanceCashboxSectionProps): React.
 					clinicName={s.dashboard?.clinicSettings?.profile?.clinicName ?? s.dashboard?.clinicName}
 					patientId={patient.id}
 					patientName={patientName ?? ""}
+					contextLabel="Касса"
 					initialPointsBalance={patientLoyaltyPoints}
 					currentInvoiceAmountKop={rublesToKopecks(summaryAmount)}
 					onRedeemSuccess={(redeemedPointsRub: number) => {

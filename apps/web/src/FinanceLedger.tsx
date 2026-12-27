@@ -213,28 +213,40 @@ export function FinanceLedger({
 						containerHeightPx={480}
 						getItemKey={(payment) => payment.id}
 						dataTestId="finance-payments-virtual-list"
-						renderItem={(payment) => (
-							<article className="finance-row">
-								<CreditCard aria-hidden="true" />
-								<div>
-									<h3>{paymentMethodLabels[payment.method]}</h3>
-									<p className="finance-payment-link">
-										{resolvePaymentDocumentLabel(payment)}
-									</p>
-									<p>
-										{payment.paidAt
-											? formatDateTime(payment.paidAt)
-											: "ожидает оплаты"}
-										{paymentFiscalReceiptLabel(payment) ? ` · чек ${paymentFiscalReceiptLabel(payment)}` : ""}
-										{payment.taxDeductionCode ? ` · код ${payment.taxDeductionCode}` : ""}
-										{payment.note ? ` · ${payment.note}` : ""}
-									</p>
-								</div>
-								<strong className="dente-money font-sans tabular-nums text-right">
-									{money(payment.amountRub)}
-								</strong>
-							</article>
-						)}
+						renderItem={(payment) => {
+							const isRefund =
+								payment.status === "refunded" ||
+								payment.fiscalReceipt?.operationType === "income_return";
+							return (
+								<article className="finance-row">
+									<CreditCard aria-hidden="true" />
+									<div>
+										<h3>
+											{paymentMethodLabels[payment.method]}
+											{isRefund ? " · Возврат" : ""}
+										</h3>
+										<p className="finance-payment-link">
+											{resolvePaymentDocumentLabel(payment)}
+										</p>
+										<p>
+											{payment.paidAt
+												? formatDateTime(payment.paidAt)
+												: "ожидает оплаты"}
+											{paymentFiscalReceiptLabel(payment) ? ` · чек ${paymentFiscalReceiptLabel(payment)}` : ""}
+											{payment.taxDeductionCode ? ` · код ${payment.taxDeductionCode}` : ""}
+											{payment.note ? ` · ${payment.note}` : ""}
+										</p>
+									</div>
+									<strong
+										className={`dente-money font-sans tabular-nums whitespace-nowrap text-right ${
+											isRefund ? "text-[var(--danger-ink)]" : ""
+										}`}
+									>
+										{isRefund ? `−${money(Math.abs(payment.amountRub))}` : money(payment.amountRub)}
+									</strong>
+								</article>
+							);
+						}}
 					/>
 				) : (
 					<article className="finance-empty-state">

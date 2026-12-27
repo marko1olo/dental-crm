@@ -516,13 +516,19 @@ export const CashShiftJournalView: React.FC<CashShiftJournalViewProps> = ({
 					<div className="space-y-4">
 							<div
 								id="printable-shift-z-report"
-								className="p-4 rounded-xl bg-white text-slate-900 border border-dashed border-slate-300 font-mono text-xs space-y-2 select-text shadow-xs"
+								className="p-4 rounded-xl bg-white text-slate-900 border border-dashed border-slate-300 font-sans text-xs space-y-2 select-text shadow-xs"
 							>
 								<div className="text-center border-b border-dashed border-slate-300 pb-2 space-y-0.5">
 									<div className="font-semibold text-sm tracking-tight">{clinicName}</div>
 									{(clinicInn || clinicAddress) && (
 										<div className="text-xs text-slate-600">
-											{[clinicInn ? `ИНН: ${clinicInn}` : "", clinicAddress || ""].filter(Boolean).join(" · ")}
+											{clinicInn ? (
+												<>
+													ИНН: <span className="font-mono tabular-nums">{clinicInn}</span>
+													{clinicAddress ? " · " : ""}
+												</>
+											) : null}
+											{clinicAddress || ""}
 										</div>
 									)}
 									<div className="text-xs text-slate-600">
@@ -537,7 +543,7 @@ export const CashShiftJournalView: React.FC<CashShiftJournalViewProps> = ({
 
 								<div className="flex justify-between text-xs pt-1">
 									<span>Смена №{activeShiftForPrint.shift.shiftNumber}</span>
-									<span>Док: {activeShiftForPrint.shift.zReportNumber || `${activeShiftForPrint.type}-${activeShiftForPrint.shift.shiftNumber}`}</span>
+									<span>Док: <span className="font-mono tabular-nums">{activeShiftForPrint.shift.zReportNumber || `${activeShiftForPrint.type}-${activeShiftForPrint.shift.shiftNumber}`}</span></span>
 								</div>
 
 								<div className="flex justify-between text-xs text-slate-600">

@@ -14,6 +14,7 @@ import {
 	Printer,
 	ShieldCheck,
 } from "lucide-react";
+import { formatInClinicTz, resolveClinicTimeZone } from "@dental/shared/time/clinicTime";
 import { DenteButton } from "../../ui";
 import {
 	type CashShiftRecord,
@@ -61,11 +62,19 @@ function getOfdDisplayMeta(status: OfdDeliveryStatus): {
 
 export interface ShiftZReportPreviewProps {
 	readonly shift: CashShiftRecord;
+	readonly clinicTimezone?: string | undefined;
 	readonly onPrint?: () => void;
+}
+
+function formatZReportTime(iso: string, clinicTimezone?: string): string {
+	const parsed = new Date(iso);
+	if (Number.isNaN(parsed.getTime())) return "—";
+	return formatInClinicTz(parsed, resolveClinicTimeZone(clinicTimezone), "HH:mm");
 }
 
 export const ShiftZReportPreview: React.FC<ShiftZReportPreviewProps> = ({
 	shift,
+	clinicTimezone,
 	onPrint,
 }) => {
 	const zData = buildZReportPrintData(shift);
@@ -108,7 +117,7 @@ export const ShiftZReportPreview: React.FC<ShiftZReportPreviewProps> = ({
 			</div>
 
 			{/* Slip Ticket Simulation Container */}
-			<div className="p-3.5 rounded-xl bg-[var(--paper-soft)] border border-[var(--line)] text-xs font-mono space-y-2 text-[var(--ink)] select-text">
+			<div className="p-3.5 rounded-xl bg-[var(--paper-soft)] border border-[var(--line)] text-xs font-sans space-y-2 text-[var(--ink)] select-text">
 				{/* Clinic Header */}
 				<div className="text-center border-b border-dashed border-[var(--line)] pb-2 space-y-0.5">
 					<div className="font-bold text-xs">{zData.clinicLegalName}</div>
@@ -116,55 +125,55 @@ export const ShiftZReportPreview: React.FC<ShiftZReportPreviewProps> = ({
 						{zData.clinicAddress || "Адрес не задан"}
 					</div>
 					<div className="text-[10px] text-[var(--muted)]">
-						ИНН: {zData.inn || "Не задано"} • Кассир: {zData.cashierFullName}
+						ИНН: <span className="font-mono tabular-nums">{zData.inn || "Не задано"}</span> • Кассир: {zData.cashierFullName}
 					</div>
 					<div className="text-[10px] text-[var(--muted)]">
-						ККТ: {zData.kktSerialNumber || "Не задано"} • ФН: {zData.fnSerialNumber || "Не задано"}
+						ККТ: <span className="font-mono tabular-nums">{zData.kktSerialNumber || "Не задано"}</span> • ФН: <span className="font-mono tabular-nums">{zData.fnSerialNumber || "Не задано"}</span>
 					</div>
 				</div>
 
 				{/* Shift & Time Details */}
 				<div className="flex justify-between text-[11px] pt-1">
 					<span>Смена №{zData.shiftNumber}</span>
-					<span>Документ: {zData.zReportNumber}</span>
+					<span>Документ: <span className="font-mono tabular-nums">{zData.zReportNumber}</span></span>
 				</div>
-				<div className="flex justify-between text-[10px] text-[var(--muted)]">
-					<span>Открыта: {new Date(zData.openedAt).toLocaleTimeString("ru-RU", { hour: "2-digit", minute: "2-digit" })}</span>
-					<span>Закрыта: {new Date(zData.closedAt).toLocaleTimeString("ru-RU", { hour: "2-digit", minute: "2-digit" })}</span>
+				<div className="flex justify-between text-[10px] text-[var(--muted)] tabular-nums">
+					<span>Открыта: {formatZReportTime(zData.openedAt, clinicTimezone)}</span>
+					<span>Закрыта: {formatZReportTime(zData.closedAt, clinicTimezone)}</span>
 				</div>
 
 				{/* Revenue Tenders Summary */}
 				<div className="border-t border-b border-dashed border-[var(--line)] py-1.5 space-y-1 text-[11px]">
 					<div className="flex justify-between">
 						<span className="text-[var(--muted)]">Наличные:</span>
-						<span className="font-semibold">{zData.incomeCashRub.toLocaleString("ru-RU")} ₽</span>
+						<span className="dente-money font-sans tabular-nums whitespace-nowrap font-semibold">{zData.incomeCashRub.toLocaleString("ru-RU")} ₽</span>
 					</div>
 					<div className="flex justify-between">
 						<span className="text-[var(--muted)]">Безналичные (карта):</span>
-						<span className="font-semibold">{zData.incomeCardRub.toLocaleString("ru-RU")} ₽</span>
+						<span className="dente-money font-sans tabular-nums whitespace-nowrap font-semibold">{zData.incomeCardRub.toLocaleString("ru-RU")} ₽</span>
 					</div>
 					<div className="flex justify-between">
 						<span className="text-[var(--muted)]">QR-код СБП:</span>
-						<span className="font-semibold">{zData.incomeSbpRub.toLocaleString("ru-RU")} ₽</span>
+						<span className="dente-money font-sans tabular-nums whitespace-nowrap font-semibold">{zData.incomeSbpRub.toLocaleString("ru-RU")} ₽</span>
 					</div>
 					<div className="flex justify-between">
 						<span className="text-[var(--muted)]">Зачёт авансов:</span>
-						<span className="font-semibold">{zData.incomeDepositRub.toLocaleString("ru-RU")} ₽</span>
+						<span className="dente-money font-sans tabular-nums whitespace-nowrap font-semibold">{zData.incomeDepositRub.toLocaleString("ru-RU")} ₽</span>
 					</div>
 					<div className="flex justify-between text-xs font-bold pt-1 border-t border-dashed border-[var(--line)]">
 						<span>Итог выручки:</span>
-						<span className="text-[var(--primary)]">{zData.grossRevenueRub.toLocaleString("ru-RU")} ₽</span>
+						<span className="dente-money font-sans tabular-nums whitespace-nowrap text-[var(--primary)]">{zData.grossRevenueRub.toLocaleString("ru-RU")} ₽</span>
 					</div>
 				</div>
 
 				{/* Cash Drawer Status */}
 				<div className="flex justify-between text-[11px]">
 					<span className="text-[var(--muted)]">Инкассировано:</span>
-					<span className="font-semibold">{zData.encashmentRub.toLocaleString("ru-RU")} ₽</span>
+					<span className="dente-money font-sans tabular-nums whitespace-nowrap font-semibold">{zData.encashmentRub.toLocaleString("ru-RU")} ₽</span>
 				</div>
 				<div className="flex justify-between text-[11px]">
 					<span className="text-[var(--muted)]">Остаток в денежном ящике:</span>
-					<span className="font-semibold">{zData.cashInDrawerClosingRub.toLocaleString("ru-RU")} ₽</span>
+					<span className="dente-money font-sans tabular-nums whitespace-nowrap font-semibold">{zData.cashInDrawerClosingRub.toLocaleString("ru-RU")} ₽</span>
 				</div>
 
 				{/* Fiscal Seal Stamp */}

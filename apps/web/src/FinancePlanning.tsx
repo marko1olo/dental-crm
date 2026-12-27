@@ -158,7 +158,7 @@ export function FinancePlanningOverview({
 									{ruCount(activePaymentsCount, ["платёж", "платежа", "платежей"])}
 								</span>
 								<span className="hidden sm:inline">
-									{ruCount(activePaymentsCount, ["платёж", "платежа", "платежей"])} по текущему пациенту
+									{ruCount(activePaymentsCount, ["платёж", "платежа", "платежей"])} пациента
 								</span>
 							</>
 						) : (

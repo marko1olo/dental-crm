@@ -51,7 +51,7 @@ export function PendingCheckoutBanner({
 	if (items.length === 0 && queueError) {
 		return (
 			<div
-				className="rounded-xl border border-[var(--warning-line,var(--line))] bg-[var(--paper-soft)] px-3 py-2 text-xs flex flex-wrap items-center justify-between gap-2 mb-2"
+				className="rounded-xl border border-[var(--warning-line,var(--line))] bg-[var(--paper-soft)] px-3 py-1.5 text-xs flex flex-wrap items-center justify-between gap-2 mb-1"
 				role="alert"
 				data-testid="pending-checkout-queue-error"
 			>
@@ -65,6 +65,7 @@ export function PendingCheckoutBanner({
 						size="sm"
 						loading={isLoadingQueue}
 						onClick={onRetryQueue}
+						className="max-[769px]:min-h-[44px] max-[769px]:h-11"
 						leftIcon={<RefreshCw className="w-3.5 h-3.5 shrink-0" />}
 						data-testid="btn-retry-pending-queue"
 					>
@@ -97,7 +98,7 @@ export function PendingCheckoutBanner({
 
 		return (
 			<div
-				className="clinical-checkout-handoff-banner rounded-xl border border-[var(--primary)]/40 bg-[var(--paper-soft)] px-3 py-1.5 text-xs flex flex-wrap items-center justify-between gap-x-2.5 gap-y-1.5 mb-2 shadow-xs"
+				className="clinical-checkout-handoff-banner rounded-xl border border-[var(--primary)]/40 bg-[var(--paper-soft)] px-3 py-1 text-xs flex flex-wrap items-center justify-between gap-x-2.5 gap-y-1 mb-1 shadow-xs"
 				data-testid="clinical-checkout-handoff-banner"
 				data-invoice-id={single.invoiceId ?? ""}
 			>
@@ -126,6 +127,7 @@ export function PendingCheckoutBanner({
 							size="sm"
 							onClick={() => handlePayItem(single)}
 							clinicalAutonomy
+							className="max-[769px]:min-h-[44px] max-[769px]:h-11"
 							data-testid="btn-pay-pending-checkout"
 							data-invoice-id={single.invoiceId ?? ""}
 						>
@@ -138,6 +140,7 @@ export function PendingCheckoutBanner({
 							size="sm"
 							onClick={onResetPendingCheckout}
 							clinicalAutonomy
+							className="max-[769px]:min-h-[44px] max-[769px]:h-11"
 							data-testid="btn-reset-pending-checkout"
 						>
 							Сбросить
@@ -150,7 +153,7 @@ export function PendingCheckoutBanner({
 
 	return (
 		<div
-			className="clinical-checkout-handoff-banner rounded-xl border border-[var(--primary)]/40 bg-[var(--paper-soft)] px-3 py-2 text-xs mb-2 shadow-xs space-y-1.5"
+			className="clinical-checkout-handoff-banner rounded-xl border border-[var(--primary)]/40 bg-[var(--paper-soft)] px-2.5 py-1.5 text-xs mb-1 shadow-xs space-y-1"
 			data-testid="clinical-checkout-handoff-banner"
 		>
 			<div className="flex flex-wrap items-center justify-between gap-2">
@@ -167,6 +170,7 @@ export function PendingCheckoutBanner({
 							size="sm"
 							loading={isLoadingQueue}
 							onClick={onRetryQueue}
+							className="max-[769px]:min-h-[44px] max-[769px]:h-11"
 							leftIcon={<RefreshCw className="w-3.5 h-3.5 shrink-0" />}
 							data-testid="btn-retry-pending-queue"
 						>
@@ -179,6 +183,7 @@ export function PendingCheckoutBanner({
 							size="sm"
 							onClick={onResetPendingCheckout}
 							clinicalAutonomy
+							className="max-[769px]:min-h-[44px] max-[769px]:h-11"
 							data-testid="btn-reset-pending-checkout"
 						>
 							Сбросить
@@ -187,7 +192,7 @@ export function PendingCheckoutBanner({
 				</div>
 			</div>
 
-			<div className={items.length > 3 ? "space-y-1.5 max-h-44 overflow-y-auto pr-0.5" : "space-y-1.5"}>
+			<div className={items.length > 3 ? "space-y-1 max-h-40 overflow-y-auto pr-0.5" : "space-y-1"}>
 				{items.map((item, idx) => {
 					const patientLabel = item.patientName?.trim() || "";
 					const serviceText = formatCheckoutServicesSummary(item.services);
@@ -200,7 +205,7 @@ export function PendingCheckoutBanner({
 					return (
 						<div
 							key={itemKey}
-							className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1.5 rounded-lg border border-[var(--line-subtle)] bg-[var(--paper)] px-2.5 py-1.5"
+							className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1 rounded-lg border border-[var(--line-subtle)] bg-[var(--paper)] px-2.5 py-1"
 							data-testid="pending-checkout-queue-row"
 							data-invoice-id={item.invoiceId ?? ""}
 						>
@@ -226,6 +231,7 @@ export function PendingCheckoutBanner({
 										size="sm"
 										onClick={() => handlePayItem(item)}
 										clinicalAutonomy
+										className="max-[769px]:min-h-[44px] max-[769px]:h-11"
 										data-testid={idx === 0 ? "btn-pay-pending-checkout" : `btn-pay-pending-invoice-${item.invoiceId ?? item.patientId}`}
 										data-invoice-id={item.invoiceId ?? ""}
 									>

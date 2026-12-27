@@ -52,7 +52,7 @@ export const CashboxQuickCard: React.FC<CashboxQuickCardProps> = ({
 						size="md"
 						onClick={onOpenLoyaltyModal}
 						clinicalAutonomy
-						className="whitespace-nowrap shrink-0"
+						className="whitespace-nowrap shrink-0 max-[769px]:min-h-[44px] max-[769px]:h-11"
 						data-testid="btn-open-cashbox-loyalty-modal"
 						title="Списание бонусов и сертификаты пациента"
 						leftIcon={<Award className="w-4 h-4 text-[var(--primary)]" />}
@@ -64,7 +64,7 @@ export const CashboxQuickCard: React.FC<CashboxQuickCardProps> = ({
 						size="md"
 						onClick={onOpenPaymentModal}
 						clinicalAutonomy
-						className="whitespace-nowrap flex-1 sm:flex-initial max-sm:min-h-[44px] max-sm:h-11"
+						className="whitespace-nowrap flex-1 sm:flex-initial max-[769px]:min-h-[44px] max-[769px]:h-11"
 						data-testid="btn-open-cashbox-payment-modal"
 						title="Принять оплату или внести аванс от пациента"
 					>

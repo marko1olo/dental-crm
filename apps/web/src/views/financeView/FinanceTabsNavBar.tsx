@@ -26,7 +26,7 @@ export function FinanceTabsNavBar({
 	const { isSoloDoctor, isMultiBranch } = useActiveBranchContext();
 	const selectedWorkspaceRole = useAppStore((s) => s.selectedWorkspaceRole);
 	const effectiveRole = userRole ?? selectedWorkspaceRole;
-	const isCompactScreen = useIsMobile(640);
+	const isCompactScreen = useIsMobile(769);
 	const showPayrollTab =
 		!isSoloDoctor &&
 		(hasPayrollModule || isDemoShowcaseMode()) &&
@@ -65,7 +65,7 @@ export function FinanceTabsNavBar({
 
 	return (
 		<div
-			className="finance-tabs-nav-bar mb-0 sm:mb-2 max-w-full flex items-center justify-between gap-1.5 sm:pb-1.5 sm:border-b sm:border-[var(--line)]"
+			className="finance-tabs-nav-bar mb-0 sm:mb-1 max-w-full flex items-center justify-between gap-1.5 sm:pb-1 sm:border-b sm:border-[var(--line)]"
 			data-tabs-count={options.length}
 		>
 			<DenteSegmented
@@ -75,9 +75,9 @@ export function FinanceTabsNavBar({
 				size="sm"
 				fullWidth={true}
 				ariaLabel="Вкладки финансового раздела"
-				className="finance-tabs-segmented flex-1 min-w-0 sm:flex-initial max-md:p-0 max-md:gap-0"
+				className="finance-tabs-segmented flex-1 min-w-0 sm:flex-initial max-md:p-0 max-md:gap-0 max-[769px]:[&_[role=tab]]:min-h-[44px] max-[769px]:[&_[role=tab]]:h-11"
 			/>
-			{mobileActionsSlot && <div className="sm:hidden shrink-0">{mobileActionsSlot}</div>}
+			{mobileActionsSlot && <div className="min-[769px]:hidden shrink-0">{mobileActionsSlot}</div>}
 		</div>
 	);
 }

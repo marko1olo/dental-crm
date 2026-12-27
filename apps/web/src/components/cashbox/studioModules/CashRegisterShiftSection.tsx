@@ -7,6 +7,7 @@
 
 import React, { useCallback, useState } from "react";
 import { AlertTriangle, FileBarChart2, Settings2, ShieldCheck } from "lucide-react";
+import { useIsMobile } from "../../../hooks/useIsMobile.js";
 import {
 	fetchCashBoxesRawRequest,
 	fetchFiscalXReportApi,
@@ -107,6 +108,7 @@ export const CashRegisterShiftSection: React.FC<CashRegisterShiftSectionProps> =
 	fiscalMetaError,
 	onRetryFiscalMeta,
 }) => {
+	const isCompactScreen = useIsMobile(640);
 	const countedCashParsed = parseNonNegativeRublesDraft(countedCashInput);
 	const isCountedCashInvalid = countedCashParsed.kind === "invalid";
 	const parsedCountedKopecks =
@@ -264,6 +266,7 @@ export const CashRegisterShiftSection: React.FC<CashRegisterShiftSectionProps> =
 								loading={isLoadingXReport}
 								onClick={() => void handleLoadXReportSnapshot()}
 								data-testid="btn-fetch-x-report-summary"
+								className="max-[769px]:min-h-[44px] max-[769px]:h-11"
 								leftIcon={<FileBarChart2 className="w-3.5 h-3.5 shrink-0" />}
 							>
 								Сводка X-отчёта
@@ -275,6 +278,7 @@ export const CashRegisterShiftSection: React.FC<CashRegisterShiftSectionProps> =
 								loading={isLoadingBoxes}
 								onClick={() => void handleToggleBoxEditor()}
 								data-testid="btn-toggle-cashbox-settings"
+								className="max-[769px]:min-h-[44px] max-[769px]:h-11"
 								leftIcon={<Settings2 className="w-3.5 h-3.5 shrink-0" />}
 							>
 								Параметры кассы
@@ -391,7 +395,7 @@ export const CashRegisterShiftSection: React.FC<CashRegisterShiftSectionProps> =
 								loading={isSavingBox}
 								onClick={() => void handleSaveCashBox()}
 								data-testid="btn-save-cashbox-settings"
-								className="max-md:min-h-[44px]"
+								className="max-[769px]:min-h-[44px] max-[769px]:h-11"
 							>
 								Сохранить параметры
 							</DenteButton>
@@ -489,10 +493,9 @@ export const CashRegisterShiftSection: React.FC<CashRegisterShiftSectionProps> =
 								size="md"
 								data-testid="btn-match-drawer-cash"
 								onClick={() => setCountedCashInput(String(kopecksToRubles(Number(initialCashDrawerKopecks))))}
-								className="px-3 rounded-xl text-xs font-semibold shrink-0"
+								className="px-3 max-[769px]:min-h-[44px] max-[769px]:h-11 rounded-xl text-xs font-semibold shrink-0"
 							>
-								<span className="sm:hidden">Совпадает</span>
-								<span className="hidden sm:inline">Совпадает с кассой</span>
+								{isCompactScreen ? "Совпадает" : "Совпадает с кассой"}
 							</DenteButton>
 							{drawerDiffKopecks === null ? (
 								<span className="text-[var(--danger-ink)] text-xs font-medium shrink-0">

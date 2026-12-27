@@ -39,7 +39,7 @@ export function FinanceToolbarMenu(p: FinanceToolbarMenuProps): React.JSX.Elemen
 				size="sm"
 				onClick={p.onToggleFinanceOptions}
 				data-testid="finance-toolbar-options-btn"
-				className="px-2"
+				className="px-2 max-[769px]:min-w-[44px] max-[769px]:w-11 max-[769px]:min-h-[44px] max-[769px]:h-11"
 				title="Дополнительные финансовые отчёты и документы"
 				aria-label="Дополнительные действия"
 				aria-expanded={p.isFinanceOptionsOpen}

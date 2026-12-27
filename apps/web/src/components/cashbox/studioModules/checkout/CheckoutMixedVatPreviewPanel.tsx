@@ -208,7 +208,7 @@ export const CheckoutMixedVatPreviewPanel: React.FC<CheckoutMixedVatPreviewPanel
 								<ChevronDown className="w-3.5 h-3.5 shrink-0" />
 							)
 						}
-						className="whitespace-nowrap max-md:min-h-[44px] max-md:h-11"
+						className="whitespace-nowrap max-[769px]:min-h-[44px] max-[769px]:h-11"
 						data-testid="btn-toggle-mixed-vat-details"
 					>
 						{isDetailedVisible ? "Свернуть" : "Подробнее"}
@@ -254,7 +254,7 @@ export const CheckoutMixedVatPreviewPanel: React.FC<CheckoutMixedVatPreviewPanel
 					{loading && !preview ? (
 						<div className="text-[var(--ink-muted)] inline-flex items-center gap-1.5 py-1">
 							<RefreshCw className="w-3.5 h-3.5 animate-spin" />
-							<span>Выполняется расчёт ставок НДС…</span>
+							<span>Считаем ставки НДС…</span>
 						</div>
 					) : null}
 

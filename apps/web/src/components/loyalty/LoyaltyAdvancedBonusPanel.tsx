@@ -7,7 +7,7 @@
 
 import React, { useState } from "react";
 import { kopecksToRubles } from "@dental/shared";
-import { Check, Clock, Lock, Percent, Unlock } from "lucide-react";
+import { Check, ChevronDown, Clock, Lock, Percent, Unlock } from "lucide-react";
 import {
 	accrueLoyaltyCashbackApi,
 	confirmLoyaltyHoldApi,
@@ -76,7 +76,7 @@ export const LoyaltyAdvancedBonusPanel: React.FC<LoyaltyAdvancedBonusPanelProps>
 		const invoiceRub =
 			currentInvoiceAmountKop > 0 ? kopecksToRubles(currentInvoiceAmountKop) : pts;
 		if (!Number.isFinite(pts) || pts <= 0) {
-			showToast("Укажите сумму баллов для резервирования", "warning");
+			showToast("Укажите сумму бонусов для резервирования", "warning");
 			return;
 		}
 		void runStep("hold", async () => {
@@ -107,7 +107,7 @@ export const LoyaltyAdvancedBonusPanel: React.FC<LoyaltyAdvancedBonusPanelProps>
 
 	const handleReleaseHold = () => {
 		if (!activeHoldId.trim()) {
-			showToast("Укажите номер активного резерва для возврата баллов", "warning");
+			showToast("Укажите номер активного резерва для возврата бонусов", "warning");
 			return;
 		}
 		void runStep("release", async () => {
@@ -165,11 +165,12 @@ export const LoyaltyAdvancedBonusPanel: React.FC<LoyaltyAdvancedBonusPanelProps>
 
 	return (
 		<details
-			className="loyalty-card mt-3"
+			className="group loyalty-card mt-3"
 			data-testid="loyalty-advanced-bonus-panel"
 		>
-			<summary className="cursor-pointer select-none text-xs font-semibold text-[var(--ink-muted)] hover:text-[var(--ink)]">
-				Кассовый резерв, кэшбэк по оплате и списание просроченных баллов
+			<summary className="list-none [&::-webkit-details-marker]:hidden cursor-pointer select-none flex items-center justify-between gap-2 text-xs font-semibold text-[var(--ink-muted)] hover:text-[var(--ink)] max-[769px]:min-h-[44px]">
+				<span>Кассовый резерв, кэшбэк по оплате и списание просроченных бонусов</span>
+				<ChevronDown className="w-4 h-4 shrink-0 text-[var(--ink-muted)] transition-transform duration-150 group-open:rotate-180" aria-hidden="true" />
 			</summary>
 
 			<div className="mt-3 pt-3 border-t border-[var(--line)] space-y-4">
@@ -181,9 +182,10 @@ export const LoyaltyAdvancedBonusPanel: React.FC<LoyaltyAdvancedBonusPanelProps>
 					<div className="flex flex-wrap items-end gap-2">
 						<DenteInput
 							type="number"
-							label="Баллы в резерв"
+							label="Бонусы в резерв"
 							value={holdPointsInput}
 							onChange={(e) => setHoldPointsInput(e.target.value)}
+							className="max-[769px]:min-h-[44px] max-[769px]:h-11"
 							containerClassName="w-36"
 						/>
 						<DenteButton
@@ -192,6 +194,7 @@ export const LoyaltyAdvancedBonusPanel: React.FC<LoyaltyAdvancedBonusPanelProps>
 							size="sm"
 							loading={busyKey === "hold"}
 							onClick={handleHold}
+							className="max-[769px]:min-h-[44px] max-[769px]:h-11"
 							leftIcon={<Lock className="w-3.5 h-3.5" />}
 							data-testid="loyalty-hold-btn"
 						>
@@ -202,6 +205,7 @@ export const LoyaltyAdvancedBonusPanel: React.FC<LoyaltyAdvancedBonusPanelProps>
 							value={activeHoldId}
 							onChange={(e) => setActiveHoldId(e.target.value)}
 							placeholder="Заполнится автоматически"
+							className="max-[769px]:min-h-[44px] max-[769px]:h-11"
 							containerClassName="flex-1 min-w-[180px]"
 						/>
 						<DenteButton
@@ -210,6 +214,7 @@ export const LoyaltyAdvancedBonusPanel: React.FC<LoyaltyAdvancedBonusPanelProps>
 							size="sm"
 							loading={busyKey === "confirm"}
 							onClick={handleConfirmHold}
+							className="max-[769px]:min-h-[44px] max-[769px]:h-11"
 							leftIcon={<Check className="w-3.5 h-3.5" />}
 							data-testid="loyalty-confirm-hold-btn"
 						>
@@ -221,6 +226,7 @@ export const LoyaltyAdvancedBonusPanel: React.FC<LoyaltyAdvancedBonusPanelProps>
 							size="sm"
 							loading={busyKey === "release"}
 							onClick={handleReleaseHold}
+							className="max-[769px]:min-h-[44px] max-[769px]:h-11"
 							leftIcon={<Unlock className="w-3.5 h-3.5" />}
 							data-testid="loyalty-release-hold-btn"
 						>
@@ -241,6 +247,7 @@ export const LoyaltyAdvancedBonusPanel: React.FC<LoyaltyAdvancedBonusPanelProps>
 							value={cashbackPaidRubInput}
 							onChange={(e) => setCashbackPaidRubInput(e.target.value)}
 							placeholder="5000"
+							className="max-[769px]:min-h-[44px] max-[769px]:h-11"
 							containerClassName="w-32"
 						/>
 						<DenteInput
@@ -249,6 +256,7 @@ export const LoyaltyAdvancedBonusPanel: React.FC<LoyaltyAdvancedBonusPanelProps>
 							value={cashbackPercentInput}
 							onChange={(e) => setCashbackPercentInput(e.target.value)}
 							placeholder="3"
+							className="max-[769px]:min-h-[44px] max-[769px]:h-11"
 							containerClassName="w-24"
 						/>
 						<DenteInput
@@ -256,6 +264,7 @@ export const LoyaltyAdvancedBonusPanel: React.FC<LoyaltyAdvancedBonusPanelProps>
 							value={cashbackPaymentIdInput}
 							onChange={(e) => setCashbackPaymentIdInput(e.target.value)}
 							placeholder="Вставьте номер платежа"
+							className="max-[769px]:min-h-[44px] max-[769px]:h-11"
 							containerClassName="flex-1 min-w-[200px]"
 						/>
 						<DenteButton
@@ -264,6 +273,7 @@ export const LoyaltyAdvancedBonusPanel: React.FC<LoyaltyAdvancedBonusPanelProps>
 							size="sm"
 							loading={busyKey === "cashback"}
 							onClick={handleAccrueCashback}
+							className="max-[769px]:min-h-[44px] max-[769px]:h-11"
 							leftIcon={<Percent className="w-3.5 h-3.5" />}
 							data-testid="loyalty-accrue-cashback-btn"
 						>
@@ -272,7 +282,7 @@ export const LoyaltyAdvancedBonusPanel: React.FC<LoyaltyAdvancedBonusPanelProps>
 					</div>
 				</div>
 
-				{/* 3. Списание просроченных баллов */}
+				{/* 3. Списание просроченных бонусов */}
 				<div className="flex flex-wrap items-center justify-between gap-2 pt-3 border-t border-[var(--line-subtle)]">
 					<span className="text-xs text-[var(--ink-muted)]">
 						Проверить сроки действия и списать истёкшие бонусы по клинике
@@ -283,6 +293,7 @@ export const LoyaltyAdvancedBonusPanel: React.FC<LoyaltyAdvancedBonusPanelProps>
 						size="sm"
 						loading={busyKey === "expired"}
 						onClick={handleProcessExpired}
+						className="max-[769px]:min-h-[44px] max-[769px]:h-11"
 						leftIcon={<Clock className="w-3.5 h-3.5" />}
 						data-testid="loyalty-process-expired-btn"
 					>

@@ -9,7 +9,7 @@ import { useAppStore } from "../../../store/appStore.js";
 import { showToast } from "../../GlobalToast.js";
 import { copyToClinicClipboard } from "../../ui/CopyableValue.js";
 import { clientLogger } from "../../../services/logging/clientLogger.js";
-import { fetchPatientBalanceApi } from "../../../services/cashboxApi.js";
+import { fetchCashboxShiftRawRequest, fetchPatientBalanceApi } from "../../../services/cashboxApi.js";
 import { fetchInvoicesKeysetPage } from "../../../lib/query/useInvoicesQuery.js";
 import { isPlainRecord, unwrapApiEnvelope } from "../../../lib/apiResponseHandler.js";
 import {
@@ -26,7 +26,9 @@ import {
 	generateFiscalTapeText,
 } from "../cashRegisterCatalogData.js";
 import type { CashRegisterStudioModalProps } from "../CashRegisterStudioModal.js";
-import { onClinicEvent } from "../../../lib/clinicEventBus.js";
+import { emitClinicEvent, onClinicEvent } from "../../../lib/clinicEventBus.js";
+import { extractStaffTokenClaims } from "../../../lib/denteRequestHeaders.js";
+import { readDenteStaffToken } from "../../../lib/safeLocalStorage.js";
 import {
 	CashRegisterNetworkError,
 	isCashRegisterNetworkFailure,
@@ -47,6 +49,27 @@ export interface AppliedDmsSplitKopecks {
 	readonly insurerName?: string | undefined;
 	readonly letterNumber?: string | undefined;
 	readonly letterId?: string | undefined;
+}
+
+// Соответствует server permission: "settings.read" (clinicProfileRoutes.ts:89-91, permissionMatrix.ts).
+const CLINIC_FISCAL_READ_ROLES = new Set<string>([
+	"owner",
+	"director",
+	"admin",
+	"head_doctor",
+	"manager",
+	"accountant",
+	"senior_admin",
+	"administrator",
+	"registrar",
+	"senior_nurse",
+	"system_admin",
+]);
+
+function canFetchClinicFiscalMeta(): boolean {
+	const role = extractStaffTokenClaims(readDenteStaffToken()).role;
+	if (!role) return true;
+	return CLINIC_FISCAL_READ_ROLES.has(role);
 }
 
 function parseKopeckBigIntField(rec: Record<string, unknown>, key: string): bigint | undefined {
@@ -241,7 +264,7 @@ export function useCashRegisterStudioState(props: CashRegisterStudioModalProps) 
 	const {
 		isOpen, initialTab = "checkout", mode = "studio", shiftNumber = 1,
 		cashierFullName = "Кассир", clinicLegalName, kktRegNumber: propKktRegNumber,
-		ofdName: propOfdName, isShiftOpen: initialShiftOpen = true,
+		ofdName: propOfdName, isShiftOpen: propIsShiftOpen,
 		netRevenueKopecks: propNetRevenueKopecks,
 		cashInDrawerKopecks: propCashDrawerKopecks,
 		cardSumKopecks: propCardSumKopecks,
@@ -341,6 +364,15 @@ export function useCashRegisterStudioState(props: CashRegisterStudioModalProps) 
 	const loadClinicFiscalMeta = useCallback(async (isCancelledRef?: { current: boolean }) => {
 		if (typeof fetch !== "function" || (propKktRegNumber?.trim() && propOfdName?.trim())) return;
 		setFiscalMetaError(null);
+		if (!canFetchClinicFiscalMeta()) {
+			if (!isCancelledRef?.current) {
+				setClinicFiscalMeta({
+					kktRegNumber: KKT_UNCONFIGURED_LABEL,
+					ofdName: OFD_UNCONFIGURED_LABEL,
+				});
+			}
+			return;
+		}
 		try {
 			const meta = await fetchClinicFiscalMeta();
 			if (!isCancelledRef?.current) setClinicFiscalMeta(meta);
@@ -382,10 +414,46 @@ export function useCashRegisterStudioState(props: CashRegisterStudioModalProps) 
 				: "checkout";
 
 	const [activeTab, setActiveTab] = useState<CashRegisterStudioTab>(normalizedTab);
-	const [isShiftActive, setIsShiftActive] = useState<boolean>(initialShiftOpen);
+	const [liveShiftState, setLiveShiftState] = useState<{
+		readonly isShiftOpen: boolean;
+		readonly shiftNumber?: number | undefined;
+	} | null>(null);
+	const [isShiftActive, setIsShiftActive] = useState<boolean>(propIsShiftOpen ?? false);
 	useEffect(() => {
-		setIsShiftActive(initialShiftOpen);
-	}, [initialShiftOpen]);
+		if (propIsShiftOpen !== undefined) {
+			setIsShiftActive(propIsShiftOpen);
+			return;
+		}
+		if (!isOpen || typeof fetch !== "function") return;
+		const controller = new AbortController();
+		void fetchCashboxShiftRawRequest({ signal: controller.signal })
+			.then(async (res) => {
+				if (!res.ok || controller.signal.aborted) return;
+				const raw: unknown = await res.json();
+				const unwrapped = unwrapApiEnvelope(raw);
+				const snap = isPlainRecord(unwrapped) ? unwrapped : isPlainRecord(raw) ? raw : null;
+				if (!snap || controller.signal.aborted) return;
+				const openOnServer = snap.hasOpenShift === true;
+				const serverShiftNumber =
+					typeof snap.shiftNumber === "number" && Number.isFinite(snap.shiftNumber) && snap.shiftNumber > 0
+						? snap.shiftNumber
+						: undefined;
+				setLiveShiftState({
+					isShiftOpen: openOnServer,
+					...(serverShiftNumber !== undefined ? { shiftNumber: serverShiftNumber } : {}),
+				});
+				setIsShiftActive(openOnServer);
+			})
+			.catch((err: unknown) => {
+				if (controller.signal.aborted) return;
+				clientLogger.warn("[useCashRegisterStudioState] Не удалось проверить статус кассовой смены", err, {
+					module: "Cashbox",
+				});
+			});
+		return () => controller.abort();
+	}, [isOpen, propIsShiftOpen]);
+	const shiftStatusLoaded = propIsShiftOpen !== undefined || liveShiftState !== null;
+	const effectiveShiftNumber = liveShiftState?.shiftNumber ?? shiftNumber;
 	const [isSubmitting, setIsSubmitting] = useState<boolean>(false);
 	const [errorMessage, setErrorMessage] = useState<string | null>(null);
 	const [isCopied, setIsCopied] = useState<boolean>(false);
@@ -735,7 +803,7 @@ export function useCashRegisterStudioState(props: CashRegisterStudioModalProps) 
 				},
 			});
 			showToast(
-				isWarrantyCaseFinal ? "Гарантийный расчёт оформлен (0 ₽)" : `Оплата успешно принята: ${formatKopecksToRub(effectiveTotalKopecks)}`,
+				isWarrantyCaseFinal ? "Гарантийный расчёт оформлен (0 ₽)" : `Оплата принята: ${formatKopecksToRub(effectiveTotalKopecks)}`,
 				"success",
 			);
 			notifyPaymentSuccess(paymentResult);
@@ -776,20 +844,22 @@ export function useCashRegisterStudioState(props: CashRegisterStudioModalProps) 
 				if (closeFn) await closeFn();
 				else await toggleCashboxShiftApi("close", cashierFullName);
 				setIsShiftActive(false);
-				showToast(`Кассовая смена №${shiftNumber} закрыта, Z-отчёт сформирован`, "success");
+				emitClinicEvent("cashbox:refresh");
+				showToast(`Кассовая смена №${effectiveShiftNumber} закрыта, Z-отчёт сформирован`, "success");
 			} else {
 				const openFn = props.onOpenShiftAction || props.onOpenShift;
 				if (openFn) await openFn();
 				else await toggleCashboxShiftApi("open", cashierFullName);
 				setIsShiftActive(true);
-				showToast(`Кассовая смена №${shiftNumber} открыта`, "success");
+				emitClinicEvent("cashbox:refresh");
+				showToast(`Кассовая смена №${effectiveShiftNumber} открыта`, "success");
 			}
 		} catch (err: unknown) {
 			showToast(err instanceof Error ? err.message : "Ошибка при изменении статуса кассовой смены", "error");
 		} finally {
 			setIsSubmitting(false);
 		}
-	}, [isSubmitting, isShiftActive, props, cashierFullName, shiftNumber]);
+	}, [isSubmitting, isShiftActive, props, cashierFullName, effectiveShiftNumber]);
 
 	const handlePrintXReport = useCallback(async () => {
 		try {
@@ -839,7 +909,7 @@ export function useCashRegisterStudioState(props: CashRegisterStudioModalProps) 
 		calculatedNetRevenueKopecks, effectiveKktRegNumber, effectiveOfdName, activeTab, setActiveTab,
 		fiscalMetaError, retryLoadFiscalMeta: () => { void loadClinicFiscalMeta(); },
 		recentOperationsError, retryLoadRecentOperations: () => { void loadRecentOperations(); },
-		isShiftActive, isSubmitting, errorMessage, setErrorMessage, isCopied, method, setMethod,
+		isShiftActive, shiftStatusLoaded, effectiveShiftNumber, isSubmitting, errorMessage, setErrorMessage, isCopied, method, setMethod,
 		isWarranty, setIsWarranty, discountPercent, setDiscountPercent, payerType, setPayerType,
 		buyerInn, setBuyerInn, cashReceivedKopecks, setCashReceivedKopecks, fiscalize, setFiscalize,
 		printFormat, setPrintFormat, countedCashInput, setCountedCashInput, installmentMonths, setInstallmentMonths,

@@ -278,6 +278,7 @@ export const CashRegisterPatientAdvancePanel: React.FC<CashRegisterPatientAdvanc
 						loading={isValidatingPlan}
 						onClick={() => void handleValidateAgainstPlan()}
 						data-testid="btn-validate-invoice-plan"
+						className="max-[769px]:min-h-[44px] max-[769px]:h-11"
 						leftIcon={<CheckCircle2 className="w-3.5 h-3.5 shrink-0" />}
 					>
 						Сверить
@@ -288,6 +289,7 @@ export const CashRegisterPatientAdvancePanel: React.FC<CashRegisterPatientAdvanc
 						size="sm"
 						onClick={() => setIsAdvanceOpen((prev) => !prev)}
 						data-testid="btn-toggle-patient-advance"
+						className="max-[769px]:min-h-[44px] max-[769px]:h-11"
 						rightIcon={isAdvanceOpen ? <ChevronUp className="w-3.5 h-3.5 shrink-0" /> : <ChevronDown className="w-3.5 h-3.5 shrink-0" />}
 					>
 						Аванс
@@ -390,7 +392,7 @@ export const CashRegisterPatientAdvancePanel: React.FC<CashRegisterPatientAdvanc
 							loading={isBusyAdvance}
 							onClick={() => void handleSubmitAdvance()}
 							data-testid="btn-submit-cashbox-advance"
-							className="max-md:min-h-[44px] shrink-0"
+							className="max-[769px]:min-h-[44px] max-[769px]:h-11 shrink-0"
 						>
 							{advanceMode === "credit" ? "Пополнить аванс" : "Списать аванс"}
 						</DenteButton>

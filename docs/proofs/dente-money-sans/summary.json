@@ -1,0 +1,2010 @@
+{
+  "generatedAt": "2026-12-27T21:53:23.812Z",
+  "stand": {
+    "api": "http://127.0.0.1:4100",
+    "web": "http://127.0.0.1:5173"
+  },
+  "cssProbe": {
+    "cssClass": {
+      "fontFamily": "-apple-system, BlinkMacSystemFont, \"Segoe UI\", Roboto, \"Helvetica Neue\", \"Noto Sans\", Arial, sans-serif, \"Apple Color Emoji\", \"Segoe UI Emoji\", \"Segoe UI Symbol\", \"Noto Color Emoji\"",
+      "fontVariantNumeric": "tabular-nums",
+      "whiteSpace": "nowrap",
+      "usesMono": false
+    },
+    "negProbe": {
+      "text": "−12 500 ₽",
+      "heightPx": 20,
+      "wraps": false
+    },
+    "largeProbe": {
+      "text": "1 284 500 ₽",
+      "heightPx": 20,
+      "wraps": false
+    },
+    "zeroProbe": {
+      "text": "0 ₽",
+      "heightPx": 20,
+      "wraps": false
+    }
+  },
+  "shots": [
+    {
+      "file": "finance_1440x900_light.png",
+      "viewport": "1440x900",
+      "theme": "light",
+      "bytes": 146890,
+      "md5": "4df9ca89d5efdac89415a3eaf2e77b96",
+      "consoleErrors": 2,
+      "pageErrors": 0,
+      "http4xx5xx": 2,
+      "errorSamples": {
+        "consoleErrors": [
+          "Failed to load resource: the server responded with a status of 404 (Not Found)",
+          "Failed to load resource: the server responded with a status of 404 (Not Found)"
+        ],
+        "pageErrors": [],
+        "http4xx5xx": [
+          "404 http://127.0.0.1:5173/api/agent/sessions/2ccadbb1-d9cc-4de0-afe3-893cdcf939f5/events?afterSeq=0&limit=200",
+          "404 http://127.0.0.1:5173/api/agent/sessions/e1e07f4d-4f5c-464d-88ac-9977ba64e372/events?afterSeq=0&limit=200"
+        ]
+      },
+      "moneyCount": 31,
+      "moneyMonoCount": 0,
+      "moneyWrapCount": 0,
+      "moneyNonTabularCount": 0,
+      "nonTabularOffenders": [],
+      "hasNegativeAmount": false,
+      "hasLargeAmount": true,
+      "has54FzText": false,
+      "xOverflow": 0,
+      "monoOffenders": [],
+      "wrapOffenders": [],
+      "toastCheck": null,
+      "samples": [
+        {
+          "text": "Оплатить долг (80 500 ₽)",
+          "fontFamily": "-apple-system, BlinkMacSystemFont, \"Segoe UI\", Roboto, \"Helvetica Neue\", \"Noto Sans\", Arial, sans-serif, \"Apple Color Emoji\", \"Segoe UI Emoji\", \"Segoe UI Symbol\", \"Noto Color Emoji\"",
+          "fontVariantNumeric": "tabular-nums",
+          "usesMono": false,
+          "wraps": false,
+          "isNegative": false,
+          "isLarge": false
+        },
+        {
+          "text": "14 500 ₽",
+          "fontFamily": "-apple-system, BlinkMacSystemFont, \"Segoe UI\", Roboto, \"Helvetica Neue\", \"Noto Sans\", Arial, sans-serif, \"Apple Color Emoji\", \"Segoe UI Emoji\", \"Segoe UI Symbol\", \"Noto Color Emoji\"",
+          "fontVariantNumeric": "tabular-nums",
+          "usesMono": false,
+          "wraps": false,
+          "isNegative": false,
+          "isLarge": false
+        },
+        {
+          "text": "25 000 ₽",
+          "fontFamily": "-apple-system, BlinkMacSystemFont, \"Segoe UI\", Roboto, \"Helvetica Neue\", \"Noto Sans\", Arial, sans-serif, \"Apple Color Emoji\", \"Segoe UI Emoji\", \"Segoe UI Symbol\", \"Noto Color Emoji\"",
+          "fontVariantNumeric": "tabular-nums",
+          "usesMono": false,
+          "wraps": false,
+          "isNegative": false,
+          "isLarge": false
+        },
+        {
+          "text": "1 780 400,00 ₽",
+          "fontFamily": "-apple-system, BlinkMacSystemFont, \"Segoe UI\", Roboto, \"Helvetica Neue\", \"Noto Sans\", Arial, sans-serif, \"Apple Color Emoji\", \"Segoe UI Emoji\", \"Segoe UI Symbol\", \"Noto Color Emoji\"",
+          "fontVariantNumeric": "tabular-nums",
+          "usesMono": false,
+          "wraps": false,
+          "isNegative": false,
+          "isLarge": true
+        },
+        {
+          "text": "1 337 800,00 ₽",
+          "fontFamily": "-apple-system, BlinkMacSystemFont, \"Segoe UI\", Roboto, \"Helvetica Neue\", \"Noto Sans\", Arial, sans-serif, \"Apple Color Emoji\", \"Segoe UI Emoji\", \"Segoe UI Symbol\", \"Noto Color Emoji\"",
+          "fontVariantNumeric": "tabular-nums",
+          "usesMono": false,
+          "wraps": false,
+          "isNegative": false,
+          "isLarge": true
+        },
+        {
+          "text": "0,00 ₽",
+          "fontFamily": "-apple-system, BlinkMacSystemFont, \"Segoe UI\", Roboto, \"Helvetica Neue\", \"Noto Sans\", Arial, sans-serif, \"Apple Color Emoji\", \"Segoe UI Emoji\", \"Segoe UI Symbol\", \"Noto Color Emoji\"",
+          "fontVariantNumeric": "tabular-nums",
+          "usesMono": false,
+          "wraps": false,
+          "isNegative": false,
+          "isLarge": false
+        },
+        {
+          "text": "442 600,00 ₽",
+          "fontFamily": "-apple-system, BlinkMacSystemFont, \"Segoe UI\", Roboto, \"Helvetica Neue\", \"Noto Sans\", Arial, sans-serif, \"Apple Color Emoji\", \"Segoe UI Emoji\", \"Segoe UI Symbol\", \"Noto Color Emoji\"",
+          "fontVariantNumeric": "tabular-nums",
+          "usesMono": false,
+          "wraps": false,
+          "isNegative": false,
+          "isLarge": false
+        },
+        {
+          "text": "0,00 ₽",
+          "fontFamily": "-apple-system, BlinkMacSystemFont, \"Segoe UI\", Roboto, \"Helvetica Neue\", \"Noto Sans\", Arial, sans-serif, \"Apple Color Emoji\", \"Segoe UI Emoji\", \"Segoe UI Symbol\", \"Noto Color Emoji\"",
+          "fontVariantNumeric": "tabular-nums",
+          "usesMono": false,
+          "wraps": false,
+          "isNegative": false,
+          "isLarge": false
+        }
+      ],
+      "xrayPassed": true,
+      "xrayBlockerCount": 0,
+      "xrayBlockers": [],
+      "xrayWarnings": 0
+    },
+    {
+      "file": "finance_1440x900_dark.png",
+      "viewport": "1440x900",
+      "theme": "dark",
+      "bytes": 146638,
+      "md5": "f530a3423a8090b17c4143ef94a9e55c",
+      "consoleErrors": 2,
+      "pageErrors": 0,
+      "http4xx5xx": 2,
+      "errorSamples": {
+        "consoleErrors": [
+          "Failed to load resource: the server responded with a status of 404 (Not Found)",
+          "Failed to load resource: the server responded with a status of 404 (Not Found)"
+        ],
+        "pageErrors": [],
+        "http4xx5xx": [
+          "404 http://127.0.0.1:5173/api/agent/sessions/2ccadbb1-d9cc-4de0-afe3-893cdcf939f5/events?afterSeq=0&limit=200",
+          "404 http://127.0.0.1:5173/api/agent/sessions/e1e07f4d-4f5c-464d-88ac-9977ba64e372/events?afterSeq=0&limit=200"
+        ]
+      },
+      "moneyCount": 31,
+      "moneyMonoCount": 0,
+      "moneyWrapCount": 0,
+      "moneyNonTabularCount": 0,
+      "nonTabularOffenders": [],
+      "hasNegativeAmount": false,
+      "hasLargeAmount": true,
+      "has54FzText": false,
+      "xOverflow": 0,
+      "monoOffenders": [],
+      "wrapOffenders": [],
+      "toastCheck": null,
+      "samples": [
+        {
+          "text": "Оплатить долг (80 500 ₽)",
+          "fontFamily": "-apple-system, BlinkMacSystemFont, \"Segoe UI\", Roboto, \"Helvetica Neue\", \"Noto Sans\", Arial, sans-serif, \"Apple Color Emoji\", \"Segoe UI Emoji\", \"Segoe UI Symbol\", \"Noto Color Emoji\"",
+          "fontVariantNumeric": "tabular-nums",
+          "usesMono": false,
+          "wraps": false,
+          "isNegative": false,
+          "isLarge": false
+        },
+        {
+          "text": "14 500 ₽",
+          "fontFamily": "-apple-system, BlinkMacSystemFont, \"Segoe UI\", Roboto, \"Helvetica Neue\", \"Noto Sans\", Arial, sans-serif, \"Apple Color Emoji\", \"Segoe UI Emoji\", \"Segoe UI Symbol\", \"Noto Color Emoji\"",
+          "fontVariantNumeric": "tabular-nums",
+          "usesMono": false,
+          "wraps": false,
+          "isNegative": false,
+          "isLarge": false
+        },
+        {
+          "text": "25 000 ₽",
+          "fontFamily": "-apple-system, BlinkMacSystemFont, \"Segoe UI\", Roboto, \"Helvetica Neue\", \"Noto Sans\", Arial, sans-serif, \"Apple Color Emoji\", \"Segoe UI Emoji\", \"Segoe UI Symbol\", \"Noto Color Emoji\"",
+          "fontVariantNumeric": "tabular-nums",
+          "usesMono": false,
+          "wraps": false,
+          "isNegative": false,
+          "isLarge": false
+        },
+        {
+          "text": "1 780 400,00 ₽",
+          "fontFamily": "-apple-system, BlinkMacSystemFont, \"Segoe UI\", Roboto, \"Helvetica Neue\", \"Noto Sans\", Arial, sans-serif, \"Apple Color Emoji\", \"Segoe UI Emoji\", \"Segoe UI Symbol\", \"Noto Color Emoji\"",
+          "fontVariantNumeric": "tabular-nums",
+          "usesMono": false,
+          "wraps": false,
+          "isNegative": false,
+          "isLarge": true
+        },
+        {
+          "text": "1 337 800,00 ₽",
+          "fontFamily": "-apple-system, BlinkMacSystemFont, \"Segoe UI\", Roboto, \"Helvetica Neue\", \"Noto Sans\", Arial, sans-serif, \"Apple Color Emoji\", \"Segoe UI Emoji\", \"Segoe UI Symbol\", \"Noto Color Emoji\"",
+          "fontVariantNumeric": "tabular-nums",
+          "usesMono": false,
+          "wraps": false,
+          "isNegative": false,
+          "isLarge": true
+        },
+        {
+          "text": "0,00 ₽",
+          "fontFamily": "-apple-system, BlinkMacSystemFont, \"Segoe UI\", Roboto, \"Helvetica Neue\", \"Noto Sans\", Arial, sans-serif, \"Apple Color Emoji\", \"Segoe UI Emoji\", \"Segoe UI Symbol\", \"Noto Color Emoji\"",
+          "fontVariantNumeric": "tabular-nums",
+          "usesMono": false,
+          "wraps": false,
+          "isNegative": false,
+          "isLarge": false
+        },
+        {
+          "text": "442 600,00 ₽",
+          "fontFamily": "-apple-system, BlinkMacSystemFont, \"Segoe UI\", Roboto, \"Helvetica Neue\", \"Noto Sans\", Arial, sans-serif, \"Apple Color Emoji\", \"Segoe UI Emoji\", \"Segoe UI Symbol\", \"Noto Color Emoji\"",
+          "fontVariantNumeric": "tabular-nums",
+          "usesMono": false,
+          "wraps": false,
+          "isNegative": false,
+          "isLarge": false
+        },
+        {
+          "text": "0,00 ₽",
+          "fontFamily": "-apple-system, BlinkMacSystemFont, \"Segoe UI\", Roboto, \"Helvetica Neue\", \"Noto Sans\", Arial, sans-serif, \"Apple Color Emoji\", \"Segoe UI Emoji\", \"Segoe UI Symbol\", \"Noto Color Emoji\"",
+          "fontVariantNumeric": "tabular-nums",
+          "usesMono": false,
+          "wraps": false,
+          "isNegative": false,
+          "isLarge": false
+        }
+      ],
+      "xrayPassed": true,
+      "xrayBlockerCount": 0,
+      "xrayBlockers": [],
+      "xrayWarnings": 0
+    },
+    {
+      "file": "finance_768x1024_light.png",
+      "viewport": "768x1024",
+      "theme": "light",
+      "bytes": 92313,
+      "md5": "550324b5434630b2f078d5b7cfdb530e",
+      "consoleErrors": 2,
+      "pageErrors": 0,
+      "http4xx5xx": 2,
+      "errorSamples": {
+        "consoleErrors": [
+          "Failed to load resource: the server responded with a status of 404 (Not Found)",
+          "Failed to load resource: the server responded with a status of 404 (Not Found)"
+        ],
+        "pageErrors": [],
+        "http4xx5xx": [
+          "404 http://127.0.0.1:5173/api/agent/sessions/2ccadbb1-d9cc-4de0-afe3-893cdcf939f5/events?afterSeq=0&limit=200",
+          "404 http://127.0.0.1:5173/api/agent/sessions/e1e07f4d-4f5c-464d-88ac-9977ba64e372/events?afterSeq=0&limit=200"
+        ]
+      },
+      "moneyCount": 30,
+      "moneyMonoCount": 0,
+      "moneyWrapCount": 0,
+      "moneyNonTabularCount": 0,
+      "nonTabularOffenders": [],
+      "hasNegativeAmount": false,
+      "hasLargeAmount": true,
+      "has54FzText": false,
+      "xOverflow": 0,
+      "monoOffenders": [],
+      "wrapOffenders": [],
+      "toastCheck": null,
+      "samples": [
+        {
+          "text": "14 500 ₽",
+          "fontFamily": "-apple-system, BlinkMacSystemFont, \"Segoe UI\", Roboto, \"Helvetica Neue\", \"Noto Sans\", Arial, sans-serif, \"Apple Color Emoji\", \"Segoe UI Emoji\", \"Segoe UI Symbol\", \"Noto Color Emoji\"",
+          "fontVariantNumeric": "tabular-nums",
+          "usesMono": false,
+          "wraps": false,
+          "isNegative": false,
+          "isLarge": false
+        },
+        {
+          "text": "25 000 ₽",
+          "fontFamily": "-apple-system, BlinkMacSystemFont, \"Segoe UI\", Roboto, \"Helvetica Neue\", \"Noto Sans\", Arial, sans-serif, \"Apple Color Emoji\", \"Segoe UI Emoji\", \"Segoe UI Symbol\", \"Noto Color Emoji\"",
+          "fontVariantNumeric": "tabular-nums",
+          "usesMono": false,
+          "wraps": false,
+          "isNegative": false,
+          "isLarge": false
+        },
+        {
+          "text": "1 780 400,00 ₽",
+          "fontFamily": "-apple-system, BlinkMacSystemFont, \"Segoe UI\", Roboto, \"Helvetica Neue\", \"Noto Sans\", Arial, sans-serif, \"Apple Color Emoji\", \"Segoe UI Emoji\", \"Segoe UI Symbol\", \"Noto Color Emoji\"",
+          "fontVariantNumeric": "tabular-nums",
+          "usesMono": false,
+          "wraps": false,
+          "isNegative": false,
+          "isLarge": true
+        },
+        {
+          "text": "1 337 800,00 ₽",
+          "fontFamily": "-apple-system, BlinkMacSystemFont, \"Segoe UI\", Roboto, \"Helvetica Neue\", \"Noto Sans\", Arial, sans-serif, \"Apple Color Emoji\", \"Segoe UI Emoji\", \"Segoe UI Symbol\", \"Noto Color Emoji\"",
+          "fontVariantNumeric": "tabular-nums",
+          "usesMono": false,
+          "wraps": false,
+          "isNegative": false,
+          "isLarge": true
+        },
+        {
+          "text": "0,00 ₽",
+          "fontFamily": "-apple-system, BlinkMacSystemFont, \"Segoe UI\", Roboto, \"Helvetica Neue\", \"Noto Sans\", Arial, sans-serif, \"Apple Color Emoji\", \"Segoe UI Emoji\", \"Segoe UI Symbol\", \"Noto Color Emoji\"",
+          "fontVariantNumeric": "tabular-nums",
+          "usesMono": false,
+          "wraps": false,
+          "isNegative": false,
+          "isLarge": false
+        },
+        {
+          "text": "442 600,00 ₽",
+          "fontFamily": "-apple-system, BlinkMacSystemFont, \"Segoe UI\", Roboto, \"Helvetica Neue\", \"Noto Sans\", Arial, sans-serif, \"Apple Color Emoji\", \"Segoe UI Emoji\", \"Segoe UI Symbol\", \"Noto Color Emoji\"",
+          "fontVariantNumeric": "tabular-nums",
+          "usesMono": false,
+          "wraps": false,
+          "isNegative": false,
+          "isLarge": false
+        },
+        {
+          "text": "0,00 ₽",
+          "fontFamily": "-apple-system, BlinkMacSystemFont, \"Segoe UI\", Roboto, \"Helvetica Neue\", \"Noto Sans\", Arial, sans-serif, \"Apple Color Emoji\", \"Segoe UI Emoji\", \"Segoe UI Symbol\", \"Noto Color Emoji\"",
+          "fontVariantNumeric": "tabular-nums",
+          "usesMono": false,
+          "wraps": false,
+          "isNegative": false,
+          "isLarge": false
+        },
+        {
+          "text": "770 000 ₽",
+          "fontFamily": "-apple-system, BlinkMacSystemFont, \"Segoe UI\", Roboto, \"Helvetica Neue\", \"Noto Sans\", Arial, sans-serif, \"Apple Color Emoji\", \"Segoe UI Emoji\", \"Segoe UI Symbol\", \"Noto Color Emoji\"",
+          "fontVariantNumeric": "tabular-nums",
+          "usesMono": false,
+          "wraps": false,
+          "isNegative": false,
+          "isLarge": false
+        }
+      ],
+      "xrayPassed": true,
+      "xrayBlockerCount": 0,
+      "xrayBlockers": [],
+      "xrayWarnings": 0
+    },
+    {
+      "file": "finance_768x1024_dark.png",
+      "viewport": "768x1024",
+      "theme": "dark",
+      "bytes": 92147,
+      "md5": "2b505b6994fb8a4445cfcf5b68b2977d",
+      "consoleErrors": 2,
+      "pageErrors": 0,
+      "http4xx5xx": 2,
+      "errorSamples": {
+        "consoleErrors": [
+          "Failed to load resource: the server responded with a status of 404 (Not Found)",
+          "Failed to load resource: the server responded with a status of 404 (Not Found)"
+        ],
+        "pageErrors": [],
+        "http4xx5xx": [
+          "404 http://127.0.0.1:5173/api/agent/sessions/2ccadbb1-d9cc-4de0-afe3-893cdcf939f5/events?afterSeq=0&limit=200",
+          "404 http://127.0.0.1:5173/api/agent/sessions/e1e07f4d-4f5c-464d-88ac-9977ba64e372/events?afterSeq=0&limit=200"
+        ]
+      },
+      "moneyCount": 30,
+      "moneyMonoCount": 0,
+      "moneyWrapCount": 0,
+      "moneyNonTabularCount": 0,
+      "nonTabularOffenders": [],
+      "hasNegativeAmount": false,
+      "hasLargeAmount": true,
+      "has54FzText": false,
+      "xOverflow": 0,
+      "monoOffenders": [],
+      "wrapOffenders": [],
+      "toastCheck": null,
+      "samples": [
+        {
+          "text": "14 500 ₽",
+          "fontFamily": "-apple-system, BlinkMacSystemFont, \"Segoe UI\", Roboto, \"Helvetica Neue\", \"Noto Sans\", Arial, sans-serif, \"Apple Color Emoji\", \"Segoe UI Emoji\", \"Segoe UI Symbol\", \"Noto Color Emoji\"",
+          "fontVariantNumeric": "tabular-nums",
+          "usesMono": false,
+          "wraps": false,
+          "isNegative": false,
+          "isLarge": false
+        },
+        {
+          "text": "25 000 ₽",
+          "fontFamily": "-apple-system, BlinkMacSystemFont, \"Segoe UI\", Roboto, \"Helvetica Neue\", \"Noto Sans\", Arial, sans-serif, \"Apple Color Emoji\", \"Segoe UI Emoji\", \"Segoe UI Symbol\", \"Noto Color Emoji\"",
+          "fontVariantNumeric": "tabular-nums",
+          "usesMono": false,
+          "wraps": false,
+          "isNegative": false,
+          "isLarge": false
+        },
+        {
+          "text": "1 780 400,00 ₽",
+          "fontFamily": "-apple-system, BlinkMacSystemFont, \"Segoe UI\", Roboto, \"Helvetica Neue\", \"Noto Sans\", Arial, sans-serif, \"Apple Color Emoji\", \"Segoe UI Emoji\", \"Segoe UI Symbol\", \"Noto Color Emoji\"",
+          "fontVariantNumeric": "tabular-nums",
+          "usesMono": false,
+          "wraps": false,
+          "isNegative": false,
+          "isLarge": true
+        },
+        {
+          "text": "1 337 800,00 ₽",
+          "fontFamily": "-apple-system, BlinkMacSystemFont, \"Segoe UI\", Roboto, \"Helvetica Neue\", \"Noto Sans\", Arial, sans-serif, \"Apple Color Emoji\", \"Segoe UI Emoji\", \"Segoe UI Symbol\", \"Noto Color Emoji\"",
+          "fontVariantNumeric": "tabular-nums",
+          "usesMono": false,
+          "wraps": false,
+          "isNegative": false,
+          "isLarge": true
+        },
+        {
+          "text": "0,00 ₽",
+          "fontFamily": "-apple-system, BlinkMacSystemFont, \"Segoe UI\", Roboto, \"Helvetica Neue\", \"Noto Sans\", Arial, sans-serif, \"Apple Color Emoji\", \"Segoe UI Emoji\", \"Segoe UI Symbol\", \"Noto Color Emoji\"",
+          "fontVariantNumeric": "tabular-nums",
+          "usesMono": false,
+          "wraps": false,
+          "isNegative": false,
+          "isLarge": false
+        },
+        {
+          "text": "442 600,00 ₽",
+          "fontFamily": "-apple-system, BlinkMacSystemFont, \"Segoe UI\", Roboto, \"Helvetica Neue\", \"Noto Sans\", Arial, sans-serif, \"Apple Color Emoji\", \"Segoe UI Emoji\", \"Segoe UI Symbol\", \"Noto Color Emoji\"",
+          "fontVariantNumeric": "tabular-nums",
+          "usesMono": false,
+          "wraps": false,
+          "isNegative": false,
+          "isLarge": false
+        },
+        {
+          "text": "0,00 ₽",
+          "fontFamily": "-apple-system, BlinkMacSystemFont, \"Segoe UI\", Roboto, \"Helvetica Neue\", \"Noto Sans\", Arial, sans-serif, \"Apple Color Emoji\", \"Segoe UI Emoji\", \"Segoe UI Symbol\", \"Noto Color Emoji\"",
+          "fontVariantNumeric": "tabular-nums",
+          "usesMono": false,
+          "wraps": false,
+          "isNegative": false,
+          "isLarge": false
+        },
+        {
+          "text": "770 000 ₽",
+          "fontFamily": "-apple-system, BlinkMacSystemFont, \"Segoe UI\", Roboto, \"Helvetica Neue\", \"Noto Sans\", Arial, sans-serif, \"Apple Color Emoji\", \"Segoe UI Emoji\", \"Segoe UI Symbol\", \"Noto Color Emoji\"",
+          "fontVariantNumeric": "tabular-nums",
+          "usesMono": false,
+          "wraps": false,
+          "isNegative": false,
+          "isLarge": false
+        }
+      ],
+      "xrayPassed": true,
+      "xrayBlockerCount": 0,
+      "xrayBlockers": [],
+      "xrayWarnings": 0
+    },
+    {
+      "file": "finance_390x844_light.png",
+      "viewport": "390x844",
+      "theme": "light",
+      "bytes": 51359,
+      "md5": "ab874a5ad8b4c6cc59059c769bc4d6a0",
+      "consoleErrors": 2,
+      "pageErrors": 0,
+      "http4xx5xx": 2,
+      "errorSamples": {
+        "consoleErrors": [
+          "Failed to load resource: the server responded with a status of 404 (Not Found)",
+          "Failed to load resource: the server responded with a status of 404 (Not Found)"
+        ],
+        "pageErrors": [],
+        "http4xx5xx": [
+          "404 http://127.0.0.1:5173/api/agent/sessions/2ccadbb1-d9cc-4de0-afe3-893cdcf939f5/events?afterSeq=0&limit=200",
+          "404 http://127.0.0.1:5173/api/agent/sessions/e1e07f4d-4f5c-464d-88ac-9977ba64e372/events?afterSeq=0&limit=200"
+        ]
+      },
+      "moneyCount": 30,
+      "moneyMonoCount": 0,
+      "moneyWrapCount": 0,
+      "moneyNonTabularCount": 0,
+      "nonTabularOffenders": [],
+      "hasNegativeAmount": false,
+      "hasLargeAmount": true,
+      "has54FzText": false,
+      "xOverflow": 0,
+      "monoOffenders": [],
+      "wrapOffenders": [],
+      "toastCheck": null,
+      "samples": [
+        {
+          "text": "14 500 ₽",
+          "fontFamily": "-apple-system, BlinkMacSystemFont, \"Segoe UI\", Roboto, \"Helvetica Neue\", \"Noto Sans\", Arial, sans-serif, \"Apple Color Emoji\", \"Segoe UI Emoji\", \"Segoe UI Symbol\", \"Noto Color Emoji\"",
+          "fontVariantNumeric": "tabular-nums",
+          "usesMono": false,
+          "wraps": false,
+          "isNegative": false,
+          "isLarge": false
+        },
+        {
+          "text": "25 000 ₽",
+          "fontFamily": "-apple-system, BlinkMacSystemFont, \"Segoe UI\", Roboto, \"Helvetica Neue\", \"Noto Sans\", Arial, sans-serif, \"Apple Color Emoji\", \"Segoe UI Emoji\", \"Segoe UI Symbol\", \"Noto Color Emoji\"",
+          "fontVariantNumeric": "tabular-nums",
+          "usesMono": false,
+          "wraps": false,
+          "isNegative": false,
+          "isLarge": false
+        },
+        {
+          "text": "1 780 400,00 ₽",
+          "fontFamily": "-apple-system, BlinkMacSystemFont, \"Segoe UI\", Roboto, \"Helvetica Neue\", \"Noto Sans\", Arial, sans-serif, \"Apple Color Emoji\", \"Segoe UI Emoji\", \"Segoe UI Symbol\", \"Noto Color Emoji\"",
+          "fontVariantNumeric": "tabular-nums",
+          "usesMono": false,
+          "wraps": false,
+          "isNegative": false,
+          "isLarge": true
+        },
+        {
+          "text": "1 337 800,00 ₽",
+          "fontFamily": "-apple-system, BlinkMacSystemFont, \"Segoe UI\", Roboto, \"Helvetica Neue\", \"Noto Sans\", Arial, sans-serif, \"Apple Color Emoji\", \"Segoe UI Emoji\", \"Segoe UI Symbol\", \"Noto Color Emoji\"",
+          "fontVariantNumeric": "tabular-nums",
+          "usesMono": false,
+          "wraps": false,
+          "isNegative": false,
+          "isLarge": true
+        },
+        {
+          "text": "0,00 ₽",
+          "fontFamily": "-apple-system, BlinkMacSystemFont, \"Segoe UI\", Roboto, \"Helvetica Neue\", \"Noto Sans\", Arial, sans-serif, \"Apple Color Emoji\", \"Segoe UI Emoji\", \"Segoe UI Symbol\", \"Noto Color Emoji\"",
+          "fontVariantNumeric": "tabular-nums",
+          "usesMono": false,
+          "wraps": false,
+          "isNegative": false,
+          "isLarge": false
+        },
+        {
+          "text": "442 600,00 ₽",
+          "fontFamily": "-apple-system, BlinkMacSystemFont, \"Segoe UI\", Roboto, \"Helvetica Neue\", \"Noto Sans\", Arial, sans-serif, \"Apple Color Emoji\", \"Segoe UI Emoji\", \"Segoe UI Symbol\", \"Noto Color Emoji\"",
+          "fontVariantNumeric": "tabular-nums",
+          "usesMono": false,
+          "wraps": false,
+          "isNegative": false,
+          "isLarge": false
+        },
+        {
+          "text": "0,00 ₽",
+          "fontFamily": "-apple-system, BlinkMacSystemFont, \"Segoe UI\", Roboto, \"Helvetica Neue\", \"Noto Sans\", Arial, sans-serif, \"Apple Color Emoji\", \"Segoe UI Emoji\", \"Segoe UI Symbol\", \"Noto Color Emoji\"",
+          "fontVariantNumeric": "tabular-nums",
+          "usesMono": false,
+          "wraps": false,
+          "isNegative": false,
+          "isLarge": false
+        },
+        {
+          "text": "770 000 ₽",
+          "fontFamily": "-apple-system, BlinkMacSystemFont, \"Segoe UI\", Roboto, \"Helvetica Neue\", \"Noto Sans\", Arial, sans-serif, \"Apple Color Emoji\", \"Segoe UI Emoji\", \"Segoe UI Symbol\", \"Noto Color Emoji\"",
+          "fontVariantNumeric": "tabular-nums",
+          "usesMono": false,
+          "wraps": false,
+          "isNegative": false,
+          "isLarge": false
+        }
+      ],
+      "xrayPassed": true,
+      "xrayBlockerCount": 0,
+      "xrayBlockers": [],
+      "xrayWarnings": 0
+    },
+    {
+      "file": "finance_390x844_dark.png",
+      "viewport": "390x844",
+      "theme": "dark",
+      "bytes": 51697,
+      "md5": "9325cb81bbf09ce61b0f1d4e27e87a64",
+      "consoleErrors": 2,
+      "pageErrors": 0,
+      "http4xx5xx": 2,
+      "errorSamples": {
+        "consoleErrors": [
+          "Failed to load resource: the server responded with a status of 404 (Not Found)",
+          "Failed to load resource: the server responded with a status of 404 (Not Found)"
+        ],
+        "pageErrors": [],
+        "http4xx5xx": [
+          "404 http://127.0.0.1:5173/api/agent/sessions/2ccadbb1-d9cc-4de0-afe3-893cdcf939f5/events?afterSeq=0&limit=200",
+          "404 http://127.0.0.1:5173/api/agent/sessions/e1e07f4d-4f5c-464d-88ac-9977ba64e372/events?afterSeq=0&limit=200"
+        ]
+      },
+      "moneyCount": 30,
+      "moneyMonoCount": 0,
+      "moneyWrapCount": 0,
+      "moneyNonTabularCount": 0,
+      "nonTabularOffenders": [],
+      "hasNegativeAmount": false,
+      "hasLargeAmount": true,
+      "has54FzText": false,
+      "xOverflow": 0,
+      "monoOffenders": [],
+      "wrapOffenders": [],
+      "toastCheck": null,
+      "samples": [
+        {
+          "text": "14 500 ₽",
+          "fontFamily": "-apple-system, BlinkMacSystemFont, \"Segoe UI\", Roboto, \"Helvetica Neue\", \"Noto Sans\", Arial, sans-serif, \"Apple Color Emoji\", \"Segoe UI Emoji\", \"Segoe UI Symbol\", \"Noto Color Emoji\"",
+          "fontVariantNumeric": "tabular-nums",
+          "usesMono": false,
+          "wraps": false,
+          "isNegative": false,
+          "isLarge": false
+        },
+        {
+          "text": "25 000 ₽",
+          "fontFamily": "-apple-system, BlinkMacSystemFont, \"Segoe UI\", Roboto, \"Helvetica Neue\", \"Noto Sans\", Arial, sans-serif, \"Apple Color Emoji\", \"Segoe UI Emoji\", \"Segoe UI Symbol\", \"Noto Color Emoji\"",
+          "fontVariantNumeric": "tabular-nums",
+          "usesMono": false,
+          "wraps": false,
+          "isNegative": false,
+          "isLarge": false
+        },
+        {
+          "text": "1 780 400,00 ₽",
+          "fontFamily": "-apple-system, BlinkMacSystemFont, \"Segoe UI\", Roboto, \"Helvetica Neue\", \"Noto Sans\", Arial, sans-serif, \"Apple Color Emoji\", \"Segoe UI Emoji\", \"Segoe UI Symbol\", \"Noto Color Emoji\"",
+          "fontVariantNumeric": "tabular-nums",
+          "usesMono": false,
+          "wraps": false,
+          "isNegative": false,
+          "isLarge": true
+        },
+        {
+          "text": "1 337 800,00 ₽",
+          "fontFamily": "-apple-system, BlinkMacSystemFont, \"Segoe UI\", Roboto, \"Helvetica Neue\", \"Noto Sans\", Arial, sans-serif, \"Apple Color Emoji\", \"Segoe UI Emoji\", \"Segoe UI Symbol\", \"Noto Color Emoji\"",
+          "fontVariantNumeric": "tabular-nums",
+          "usesMono": false,
+          "wraps": false,
+          "isNegative": false,
+          "isLarge": true
+        },
+        {
+          "text": "0,00 ₽",
+          "fontFamily": "-apple-system, BlinkMacSystemFont, \"Segoe UI\", Roboto, \"Helvetica Neue\", \"Noto Sans\", Arial, sans-serif, \"Apple Color Emoji\", \"Segoe UI Emoji\", \"Segoe UI Symbol\", \"Noto Color Emoji\"",
+          "fontVariantNumeric": "tabular-nums",
+          "usesMono": false,
+          "wraps": false,
+          "isNegative": false,
+          "isLarge": false
+        },
+        {
+          "text": "442 600,00 ₽",
+          "fontFamily": "-apple-system, BlinkMacSystemFont, \"Segoe UI\", Roboto, \"Helvetica Neue\", \"Noto Sans\", Arial, sans-serif, \"Apple Color Emoji\", \"Segoe UI Emoji\", \"Segoe UI Symbol\", \"Noto Color Emoji\"",
+          "fontVariantNumeric": "tabular-nums",
+          "usesMono": false,
+          "wraps": false,
+          "isNegative": false,
+          "isLarge": false
+        },
+        {
+          "text": "0,00 ₽",
+          "fontFamily": "-apple-system, BlinkMacSystemFont, \"Segoe UI\", Roboto, \"Helvetica Neue\", \"Noto Sans\", Arial, sans-serif, \"Apple Color Emoji\", \"Segoe UI Emoji\", \"Segoe UI Symbol\", \"Noto Color Emoji\"",
+          "fontVariantNumeric": "tabular-nums",
+          "usesMono": false,
+          "wraps": false,
+          "isNegative": false,
+          "isLarge": false
+        },
+        {
+          "text": "770 000 ₽",
+          "fontFamily": "-apple-system, BlinkMacSystemFont, \"Segoe UI\", Roboto, \"Helvetica Neue\", \"Noto Sans\", Arial, sans-serif, \"Apple Color Emoji\", \"Segoe UI Emoji\", \"Segoe UI Symbol\", \"Noto Color Emoji\"",
+          "fontVariantNumeric": "tabular-nums",
+          "usesMono": false,
+          "wraps": false,
+          "isNegative": false,
+          "isLarge": false
+        }
+      ],
+      "xrayPassed": true,
+      "xrayBlockerCount": 0,
+      "xrayBlockers": [],
+      "xrayWarnings": 0
+    },
+    {
+      "file": "finance_refund_1440x900_light.png",
+      "viewport": "1440x900",
+      "theme": "light",
+      "bytes": 132871,
+      "md5": "a7784a8a19a26e1f721e3f834461c8d8",
+      "consoleErrors": 2,
+      "pageErrors": 0,
+      "http4xx5xx": 2,
+      "errorSamples": {
+        "consoleErrors": [
+          "Failed to load resource: the server responded with a status of 404 (Not Found)",
+          "Failed to load resource: the server responded with a status of 404 (Not Found)"
+        ],
+        "pageErrors": [],
+        "http4xx5xx": [
+          "404 http://127.0.0.1:5173/api/agent/sessions/2ccadbb1-d9cc-4de0-afe3-893cdcf939f5/events?afterSeq=0&limit=200",
+          "404 http://127.0.0.1:5173/api/agent/sessions/e1e07f4d-4f5c-464d-88ac-9977ba64e372/events?afterSeq=0&limit=200"
+        ]
+      },
+      "moneyCount": 31,
+      "moneyMonoCount": 0,
+      "moneyWrapCount": 0,
+      "moneyNonTabularCount": 0,
+      "nonTabularOffenders": [],
+      "hasNegativeAmount": true,
+      "hasLargeAmount": true,
+      "has54FzText": false,
+      "xOverflow": 0,
+      "monoOffenders": [],
+      "wrapOffenders": [],
+      "toastCheck": null,
+      "samples": [
+        {
+          "text": "Оплатить долг (80 500 ₽)",
+          "fontFamily": "-apple-system, BlinkMacSystemFont, \"Segoe UI\", Roboto, \"Helvetica Neue\", \"Noto Sans\", Arial, sans-serif, \"Apple Color Emoji\", \"Segoe UI Emoji\", \"Segoe UI Symbol\", \"Noto Color Emoji\"",
+          "fontVariantNumeric": "tabular-nums",
+          "usesMono": false,
+          "wraps": false,
+          "isNegative": false,
+          "isLarge": false
+        },
+        {
+          "text": "14 500 ₽",
+          "fontFamily": "-apple-system, BlinkMacSystemFont, \"Segoe UI\", Roboto, \"Helvetica Neue\", \"Noto Sans\", Arial, sans-serif, \"Apple Color Emoji\", \"Segoe UI Emoji\", \"Segoe UI Symbol\", \"Noto Color Emoji\"",
+          "fontVariantNumeric": "tabular-nums",
+          "usesMono": false,
+          "wraps": false,
+          "isNegative": false,
+          "isLarge": false
+        },
+        {
+          "text": "25 000 ₽",
+          "fontFamily": "-apple-system, BlinkMacSystemFont, \"Segoe UI\", Roboto, \"Helvetica Neue\", \"Noto Sans\", Arial, sans-serif, \"Apple Color Emoji\", \"Segoe UI Emoji\", \"Segoe UI Symbol\", \"Noto Color Emoji\"",
+          "fontVariantNumeric": "tabular-nums",
+          "usesMono": false,
+          "wraps": false,
+          "isNegative": false,
+          "isLarge": false
+        },
+        {
+          "text": "1 780 400,00 ₽",
+          "fontFamily": "-apple-system, BlinkMacSystemFont, \"Segoe UI\", Roboto, \"Helvetica Neue\", \"Noto Sans\", Arial, sans-serif, \"Apple Color Emoji\", \"Segoe UI Emoji\", \"Segoe UI Symbol\", \"Noto Color Emoji\"",
+          "fontVariantNumeric": "tabular-nums",
+          "usesMono": false,
+          "wraps": false,
+          "isNegative": false,
+          "isLarge": true
+        },
+        {
+          "text": "1 337 800,00 ₽",
+          "fontFamily": "-apple-system, BlinkMacSystemFont, \"Segoe UI\", Roboto, \"Helvetica Neue\", \"Noto Sans\", Arial, sans-serif, \"Apple Color Emoji\", \"Segoe UI Emoji\", \"Segoe UI Symbol\", \"Noto Color Emoji\"",
+          "fontVariantNumeric": "tabular-nums",
+          "usesMono": false,
+          "wraps": false,
+          "isNegative": false,
+          "isLarge": true
+        },
+        {
+          "text": "0,00 ₽",
+          "fontFamily": "-apple-system, BlinkMacSystemFont, \"Segoe UI\", Roboto, \"Helvetica Neue\", \"Noto Sans\", Arial, sans-serif, \"Apple Color Emoji\", \"Segoe UI Emoji\", \"Segoe UI Symbol\", \"Noto Color Emoji\"",
+          "fontVariantNumeric": "tabular-nums",
+          "usesMono": false,
+          "wraps": false,
+          "isNegative": false,
+          "isLarge": false
+        },
+        {
+          "text": "442 600,00 ₽",
+          "fontFamily": "-apple-system, BlinkMacSystemFont, \"Segoe UI\", Roboto, \"Helvetica Neue\", \"Noto Sans\", Arial, sans-serif, \"Apple Color Emoji\", \"Segoe UI Emoji\", \"Segoe UI Symbol\", \"Noto Color Emoji\"",
+          "fontVariantNumeric": "tabular-nums",
+          "usesMono": false,
+          "wraps": false,
+          "isNegative": false,
+          "isLarge": false
+        },
+        {
+          "text": "0,00 ₽",
+          "fontFamily": "-apple-system, BlinkMacSystemFont, \"Segoe UI\", Roboto, \"Helvetica Neue\", \"Noto Sans\", Arial, sans-serif, \"Apple Color Emoji\", \"Segoe UI Emoji\", \"Segoe UI Symbol\", \"Noto Color Emoji\"",
+          "fontVariantNumeric": "tabular-nums",
+          "usesMono": false,
+          "wraps": false,
+          "isNegative": false,
+          "isLarge": false
+        }
+      ],
+      "xrayPassed": true,
+      "xrayBlockerCount": 0,
+      "xrayBlockers": [],
+      "xrayWarnings": 0
+    },
+    {
+      "file": "finance_refund_1440x900_dark.png",
+      "viewport": "1440x900",
+      "theme": "dark",
+      "bytes": 133138,
+      "md5": "788031dd46c0e99097650f43be75e489",
+      "consoleErrors": 2,
+      "pageErrors": 0,
+      "http4xx5xx": 2,
+      "errorSamples": {
+        "consoleErrors": [
+          "Failed to load resource: the server responded with a status of 404 (Not Found)",
+          "Failed to load resource: the server responded with a status of 404 (Not Found)"
+        ],
+        "pageErrors": [],
+        "http4xx5xx": [
+          "404 http://127.0.0.1:5173/api/agent/sessions/2ccadbb1-d9cc-4de0-afe3-893cdcf939f5/events?afterSeq=0&limit=200",
+          "404 http://127.0.0.1:5173/api/agent/sessions/e1e07f4d-4f5c-464d-88ac-9977ba64e372/events?afterSeq=0&limit=200"
+        ]
+      },
+      "moneyCount": 31,
+      "moneyMonoCount": 0,
+      "moneyWrapCount": 0,
+      "moneyNonTabularCount": 0,
+      "nonTabularOffenders": [],
+      "hasNegativeAmount": true,
+      "hasLargeAmount": true,
+      "has54FzText": false,
+      "xOverflow": 0,
+      "monoOffenders": [],
+      "wrapOffenders": [],
+      "toastCheck": null,
+      "samples": [
+        {
+          "text": "Оплатить долг (80 500 ₽)",
+          "fontFamily": "-apple-system, BlinkMacSystemFont, \"Segoe UI\", Roboto, \"Helvetica Neue\", \"Noto Sans\", Arial, sans-serif, \"Apple Color Emoji\", \"Segoe UI Emoji\", \"Segoe UI Symbol\", \"Noto Color Emoji\"",
+          "fontVariantNumeric": "tabular-nums",
+          "usesMono": false,
+          "wraps": false,
+          "isNegative": false,
+          "isLarge": false
+        },
+        {
+          "text": "14 500 ₽",
+          "fontFamily": "-apple-system, BlinkMacSystemFont, \"Segoe UI\", Roboto, \"Helvetica Neue\", \"Noto Sans\", Arial, sans-serif, \"Apple Color Emoji\", \"Segoe UI Emoji\", \"Segoe UI Symbol\", \"Noto Color Emoji\"",
+          "fontVariantNumeric": "tabular-nums",
+          "usesMono": false,
+          "wraps": false,
+          "isNegative": false,
+          "isLarge": false
+        },
+        {
+          "text": "25 000 ₽",
+          "fontFamily": "-apple-system, BlinkMacSystemFont, \"Segoe UI\", Roboto, \"Helvetica Neue\", \"Noto Sans\", Arial, sans-serif, \"Apple Color Emoji\", \"Segoe UI Emoji\", \"Segoe UI Symbol\", \"Noto Color Emoji\"",
+          "fontVariantNumeric": "tabular-nums",
+          "usesMono": false,
+          "wraps": false,
+          "isNegative": false,
+          "isLarge": false
+        },
+        {
+          "text": "1 780 400,00 ₽",
+          "fontFamily": "-apple-system, BlinkMacSystemFont, \"Segoe UI\", Roboto, \"Helvetica Neue\", \"Noto Sans\", Arial, sans-serif, \"Apple Color Emoji\", \"Segoe UI Emoji\", \"Segoe UI Symbol\", \"Noto Color Emoji\"",
+          "fontVariantNumeric": "tabular-nums",
+          "usesMono": false,
+          "wraps": false,
+          "isNegative": false,
+          "isLarge": true
+        },
+        {
+          "text": "1 337 800,00 ₽",
+          "fontFamily": "-apple-system, BlinkMacSystemFont, \"Segoe UI\", Roboto, \"Helvetica Neue\", \"Noto Sans\", Arial, sans-serif, \"Apple Color Emoji\", \"Segoe UI Emoji\", \"Segoe UI Symbol\", \"Noto Color Emoji\"",
+          "fontVariantNumeric": "tabular-nums",
+          "usesMono": false,
+          "wraps": false,
+          "isNegative": false,
+          "isLarge": true
+        },
+        {
+          "text": "0,00 ₽",
+          "fontFamily": "-apple-system, BlinkMacSystemFont, \"Segoe UI\", Roboto, \"Helvetica Neue\", \"Noto Sans\", Arial, sans-serif, \"Apple Color Emoji\", \"Segoe UI Emoji\", \"Segoe UI Symbol\", \"Noto Color Emoji\"",
+          "fontVariantNumeric": "tabular-nums",
+          "usesMono": false,
+          "wraps": false,
+          "isNegative": false,
+          "isLarge": false
+        },
+        {
+          "text": "442 600,00 ₽",
+          "fontFamily": "-apple-system, BlinkMacSystemFont, \"Segoe UI\", Roboto, \"Helvetica Neue\", \"Noto Sans\", Arial, sans-serif, \"Apple Color Emoji\", \"Segoe UI Emoji\", \"Segoe UI Symbol\", \"Noto Color Emoji\"",
+          "fontVariantNumeric": "tabular-nums",
+          "usesMono": false,
+          "wraps": false,
+          "isNegative": false,
+          "isLarge": false
+        },
+        {
+          "text": "0,00 ₽",
+          "fontFamily": "-apple-system, BlinkMacSystemFont, \"Segoe UI\", Roboto, \"Helvetica Neue\", \"Noto Sans\", Arial, sans-serif, \"Apple Color Emoji\", \"Segoe UI Emoji\", \"Segoe UI Symbol\", \"Noto Color Emoji\"",
+          "fontVariantNumeric": "tabular-nums",
+          "usesMono": false,
+          "wraps": false,
+          "isNegative": false,
+          "isLarge": false
+        }
+      ],
+      "xrayPassed": true,
+      "xrayBlockerCount": 0,
+      "xrayBlockers": [],
+      "xrayWarnings": 0
+    },
+    {
+      "file": "cashbox_1440x900_light.png",
+      "viewport": "1440x900",
+      "theme": "light",
+      "bytes": 121150,
+      "md5": "1948a4449c9be593755053586717b6df",
+      "consoleErrors": 0,
+      "pageErrors": 0,
+      "http4xx5xx": 0,
+      "errorSamples": {
+        "consoleErrors": [],
+        "pageErrors": [],
+        "http4xx5xx": []
+      },
+      "moneyCount": 5,
+      "moneyMonoCount": 0,
+      "moneyWrapCount": 0,
+      "moneyNonTabularCount": 0,
+      "nonTabularOffenders": [],
+      "hasNegativeAmount": false,
+      "hasLargeAmount": false,
+      "has54FzText": false,
+      "xOverflow": 0,
+      "monoOffenders": [],
+      "wrapOffenders": [],
+      "toastCheck": null,
+      "samples": [
+        {
+          "text": "0,00 ₽",
+          "fontFamily": "-apple-system, BlinkMacSystemFont, \"Segoe UI\", Roboto, \"Helvetica Neue\", \"Noto Sans\", Arial, sans-serif, \"Apple Color Emoji\", \"Segoe UI Emoji\", \"Segoe UI Symbol\", \"Noto Color Emoji\"",
+          "fontVariantNumeric": "tabular-nums",
+          "usesMono": false,
+          "wraps": false,
+          "isNegative": false,
+          "isLarge": false
+        },
+        {
+          "text": "25 000,00 ₽",
+          "fontFamily": "-apple-system, BlinkMacSystemFont, \"Segoe UI\", Roboto, \"Helvetica Neue\", \"Noto Sans\", Arial, sans-serif, \"Apple Color Emoji\", \"Segoe UI Emoji\", \"Segoe UI Symbol\", \"Noto Color Emoji\"",
+          "fontVariantNumeric": "tabular-nums",
+          "usesMono": false,
+          "wraps": false,
+          "isNegative": false,
+          "isLarge": false
+        },
+        {
+          "text": "7 900,00 ₽",
+          "fontFamily": "-apple-system, BlinkMacSystemFont, \"Segoe UI\", Roboto, \"Helvetica Neue\", \"Noto Sans\", Arial, sans-serif, \"Apple Color Emoji\", \"Segoe UI Emoji\", \"Segoe UI Symbol\", \"Noto Color Emoji\"",
+          "fontVariantNumeric": "tabular-nums",
+          "usesMono": false,
+          "wraps": false,
+          "isNegative": false,
+          "isLarge": false
+        },
+        {
+          "text": "К оплате: 7 900,00 ₽",
+          "fontFamily": "-apple-system, BlinkMacSystemFont, \"Segoe UI\", Roboto, \"Helvetica Neue\", \"Noto Sans\", Arial, sans-serif, \"Apple Color Emoji\", \"Segoe UI Emoji\", \"Segoe UI Symbol\", \"Noto Color Emoji\"",
+          "fontVariantNumeric": "tabular-nums",
+          "usesMono": false,
+          "wraps": false,
+          "isNegative": false,
+          "isLarge": false
+        },
+        {
+          "text": "Принять оплату 7 900,00 ₽",
+          "fontFamily": "-apple-system, BlinkMacSystemFont, \"Segoe UI\", Roboto, \"Helvetica Neue\", \"Noto Sans\", Arial, sans-serif, \"Apple Color Emoji\", \"Segoe UI Emoji\", \"Segoe UI Symbol\", \"Noto Color Emoji\"",
+          "fontVariantNumeric": "tabular-nums",
+          "usesMono": false,
+          "wraps": false,
+          "isNegative": false,
+          "isLarge": false
+        }
+      ],
+      "xrayPassed": true,
+      "xrayBlockerCount": 0,
+      "xrayBlockers": [],
+      "xrayWarnings": 0
+    },
+    {
+      "file": "cashbox_1440x900_dark.png",
+      "viewport": "1440x900",
+      "theme": "dark",
+      "bytes": 121196,
+      "md5": "422d740dbc6fba71234fbd008360a35e",
+      "consoleErrors": 0,
+      "pageErrors": 0,
+      "http4xx5xx": 0,
+      "errorSamples": {
+        "consoleErrors": [],
+        "pageErrors": [],
+        "http4xx5xx": []
+      },
+      "moneyCount": 5,
+      "moneyMonoCount": 0,
+      "moneyWrapCount": 0,
+      "moneyNonTabularCount": 0,
+      "nonTabularOffenders": [],
+      "hasNegativeAmount": false,
+      "hasLargeAmount": false,
+      "has54FzText": false,
+      "xOverflow": 0,
+      "monoOffenders": [],
+      "wrapOffenders": [],
+      "toastCheck": null,
+      "samples": [
+        {
+          "text": "0,00 ₽",
+          "fontFamily": "-apple-system, BlinkMacSystemFont, \"Segoe UI\", Roboto, \"Helvetica Neue\", \"Noto Sans\", Arial, sans-serif, \"Apple Color Emoji\", \"Segoe UI Emoji\", \"Segoe UI Symbol\", \"Noto Color Emoji\"",
+          "fontVariantNumeric": "tabular-nums",
+          "usesMono": false,
+          "wraps": false,
+          "isNegative": false,
+          "isLarge": false
+        },
+        {
+          "text": "25 000,00 ₽",
+          "fontFamily": "-apple-system, BlinkMacSystemFont, \"Segoe UI\", Roboto, \"Helvetica Neue\", \"Noto Sans\", Arial, sans-serif, \"Apple Color Emoji\", \"Segoe UI Emoji\", \"Segoe UI Symbol\", \"Noto Color Emoji\"",
+          "fontVariantNumeric": "tabular-nums",
+          "usesMono": false,
+          "wraps": false,
+          "isNegative": false,
+          "isLarge": false
+        },
+        {
+          "text": "7 900,00 ₽",
+          "fontFamily": "-apple-system, BlinkMacSystemFont, \"Segoe UI\", Roboto, \"Helvetica Neue\", \"Noto Sans\", Arial, sans-serif, \"Apple Color Emoji\", \"Segoe UI Emoji\", \"Segoe UI Symbol\", \"Noto Color Emoji\"",
+          "fontVariantNumeric": "tabular-nums",
+          "usesMono": false,
+          "wraps": false,
+          "isNegative": false,
+          "isLarge": false
+        },
+        {
+          "text": "К оплате: 7 900,00 ₽",
+          "fontFamily": "-apple-system, BlinkMacSystemFont, \"Segoe UI\", Roboto, \"Helvetica Neue\", \"Noto Sans\", Arial, sans-serif, \"Apple Color Emoji\", \"Segoe UI Emoji\", \"Segoe UI Symbol\", \"Noto Color Emoji\"",
+          "fontVariantNumeric": "tabular-nums",
+          "usesMono": false,
+          "wraps": false,
+          "isNegative": false,
+          "isLarge": false
+        },
+        {
+          "text": "Принять оплату 7 900,00 ₽",
+          "fontFamily": "-apple-system, BlinkMacSystemFont, \"Segoe UI\", Roboto, \"Helvetica Neue\", \"Noto Sans\", Arial, sans-serif, \"Apple Color Emoji\", \"Segoe UI Emoji\", \"Segoe UI Symbol\", \"Noto Color Emoji\"",
+          "fontVariantNumeric": "tabular-nums",
+          "usesMono": false,
+          "wraps": false,
+          "isNegative": false,
+          "isLarge": false
+        }
+      ],
+      "xrayPassed": true,
+      "xrayBlockerCount": 0,
+      "xrayBlockers": [],
+      "xrayWarnings": 0
+    },
+    {
+      "file": "cashbox_768x1024_light.png",
+      "viewport": "768x1024",
+      "theme": "light",
+      "bytes": 94356,
+      "md5": "4d3e67355de688ff05b49b347386916c",
+      "consoleErrors": 0,
+      "pageErrors": 0,
+      "http4xx5xx": 0,
+      "errorSamples": {
+        "consoleErrors": [],
+        "pageErrors": [],
+        "http4xx5xx": []
+      },
+      "moneyCount": 5,
+      "moneyMonoCount": 0,
+      "moneyWrapCount": 0,
+      "moneyNonTabularCount": 0,
+      "nonTabularOffenders": [],
+      "hasNegativeAmount": false,
+      "hasLargeAmount": false,
+      "has54FzText": false,
+      "xOverflow": 0,
+      "monoOffenders": [],
+      "wrapOffenders": [],
+      "toastCheck": null,
+      "samples": [
+        {
+          "text": "0,00 ₽",
+          "fontFamily": "-apple-system, BlinkMacSystemFont, \"Segoe UI\", Roboto, \"Helvetica Neue\", \"Noto Sans\", Arial, sans-serif, \"Apple Color Emoji\", \"Segoe UI Emoji\", \"Segoe UI Symbol\", \"Noto Color Emoji\"",
+          "fontVariantNumeric": "tabular-nums",
+          "usesMono": false,
+          "wraps": false,
+          "isNegative": false,
+          "isLarge": false
+        },
+        {
+          "text": "25 000,00 ₽",
+          "fontFamily": "-apple-system, BlinkMacSystemFont, \"Segoe UI\", Roboto, \"Helvetica Neue\", \"Noto Sans\", Arial, sans-serif, \"Apple Color Emoji\", \"Segoe UI Emoji\", \"Segoe UI Symbol\", \"Noto Color Emoji\"",
+          "fontVariantNumeric": "tabular-nums",
+          "usesMono": false,
+          "wraps": false,
+          "isNegative": false,
+          "isLarge": false
+        },
+        {
+          "text": "7 900,00 ₽",
+          "fontFamily": "-apple-system, BlinkMacSystemFont, \"Segoe UI\", Roboto, \"Helvetica Neue\", \"Noto Sans\", Arial, sans-serif, \"Apple Color Emoji\", \"Segoe UI Emoji\", \"Segoe UI Symbol\", \"Noto Color Emoji\"",
+          "fontVariantNumeric": "tabular-nums",
+          "usesMono": false,
+          "wraps": false,
+          "isNegative": false,
+          "isLarge": false
+        },
+        {
+          "text": "К оплате: 7 900,00 ₽",
+          "fontFamily": "-apple-system, BlinkMacSystemFont, \"Segoe UI\", Roboto, \"Helvetica Neue\", \"Noto Sans\", Arial, sans-serif, \"Apple Color Emoji\", \"Segoe UI Emoji\", \"Segoe UI Symbol\", \"Noto Color Emoji\"",
+          "fontVariantNumeric": "tabular-nums",
+          "usesMono": false,
+          "wraps": false,
+          "isNegative": false,
+          "isLarge": false
+        },
+        {
+          "text": "Принять оплату 7 900,00 ₽",
+          "fontFamily": "-apple-system, BlinkMacSystemFont, \"Segoe UI\", Roboto, \"Helvetica Neue\", \"Noto Sans\", Arial, sans-serif, \"Apple Color Emoji\", \"Segoe UI Emoji\", \"Segoe UI Symbol\", \"Noto Color Emoji\"",
+          "fontVariantNumeric": "tabular-nums",
+          "usesMono": false,
+          "wraps": false,
+          "isNegative": false,
+          "isLarge": false
+        }
+      ],
+      "xrayPassed": true,
+      "xrayBlockerCount": 0,
+      "xrayBlockers": [],
+      "xrayWarnings": 0
+    },
+    {
+      "file": "cashbox_768x1024_dark.png",
+      "viewport": "768x1024",
+      "theme": "dark",
+      "bytes": 93165,
+      "md5": "65a1c7ed980b4619db5100b53765c545",
+      "consoleErrors": 0,
+      "pageErrors": 0,
+      "http4xx5xx": 0,
+      "errorSamples": {
+        "consoleErrors": [],
+        "pageErrors": [],
+        "http4xx5xx": []
+      },
+      "moneyCount": 5,
+      "moneyMonoCount": 0,
+      "moneyWrapCount": 0,
+      "moneyNonTabularCount": 0,
+      "nonTabularOffenders": [],
+      "hasNegativeAmount": false,
+      "hasLargeAmount": false,
+      "has54FzText": false,
+      "xOverflow": 0,
+      "monoOffenders": [],
+      "wrapOffenders": [],
+      "toastCheck": null,
+      "samples": [
+        {
+          "text": "0,00 ₽",
+          "fontFamily": "-apple-system, BlinkMacSystemFont, \"Segoe UI\", Roboto, \"Helvetica Neue\", \"Noto Sans\", Arial, sans-serif, \"Apple Color Emoji\", \"Segoe UI Emoji\", \"Segoe UI Symbol\", \"Noto Color Emoji\"",
+          "fontVariantNumeric": "tabular-nums",
+          "usesMono": false,
+          "wraps": false,
+          "isNegative": false,
+          "isLarge": false
+        },
+        {
+          "text": "25 000,00 ₽",
+          "fontFamily": "-apple-system, BlinkMacSystemFont, \"Segoe UI\", Roboto, \"Helvetica Neue\", \"Noto Sans\", Arial, sans-serif, \"Apple Color Emoji\", \"Segoe UI Emoji\", \"Segoe UI Symbol\", \"Noto Color Emoji\"",
+          "fontVariantNumeric": "tabular-nums",
+          "usesMono": false,
+          "wraps": false,
+          "isNegative": false,
+          "isLarge": false
+        },
+        {
+          "text": "7 900,00 ₽",
+          "fontFamily": "-apple-system, BlinkMacSystemFont, \"Segoe UI\", Roboto, \"Helvetica Neue\", \"Noto Sans\", Arial, sans-serif, \"Apple Color Emoji\", \"Segoe UI Emoji\", \"Segoe UI Symbol\", \"Noto Color Emoji\"",
+          "fontVariantNumeric": "tabular-nums",
+          "usesMono": false,
+          "wraps": false,
+          "isNegative": false,
+          "isLarge": false
+        },
+        {
+          "text": "К оплате: 7 900,00 ₽",
+          "fontFamily": "-apple-system, BlinkMacSystemFont, \"Segoe UI\", Roboto, \"Helvetica Neue\", \"Noto Sans\", Arial, sans-serif, \"Apple Color Emoji\", \"Segoe UI Emoji\", \"Segoe UI Symbol\", \"Noto Color Emoji\"",
+          "fontVariantNumeric": "tabular-nums",
+          "usesMono": false,
+          "wraps": false,
+          "isNegative": false,
+          "isLarge": false
+        },
+        {
+          "text": "Принять оплату 7 900,00 ₽",
+          "fontFamily": "-apple-system, BlinkMacSystemFont, \"Segoe UI\", Roboto, \"Helvetica Neue\", \"Noto Sans\", Arial, sans-serif, \"Apple Color Emoji\", \"Segoe UI Emoji\", \"Segoe UI Symbol\", \"Noto Color Emoji\"",
+          "fontVariantNumeric": "tabular-nums",
+          "usesMono": false,
+          "wraps": false,
+          "isNegative": false,
+          "isLarge": false
+        }
+      ],
+      "xrayPassed": true,
+      "xrayBlockerCount": 0,
+      "xrayBlockers": [],
+      "xrayWarnings": 0
+    },
+    {
+      "file": "cashbox_390x844_light.png",
+      "viewport": "390x844",
+      "theme": "light",
+      "bytes": 57241,
+      "md5": "594320689d52283bf2fef1f9e1cf624f",
+      "consoleErrors": 0,
+      "pageErrors": 0,
+      "http4xx5xx": 0,
+      "errorSamples": {
+        "consoleErrors": [],
+        "pageErrors": [],
+        "http4xx5xx": []
+      },
+      "moneyCount": 4,
+      "moneyMonoCount": 0,
+      "moneyWrapCount": 0,
+      "moneyNonTabularCount": 0,
+      "nonTabularOffenders": [],
+      "hasNegativeAmount": false,
+      "hasLargeAmount": false,
+      "has54FzText": false,
+      "xOverflow": 0,
+      "monoOffenders": [],
+      "wrapOffenders": [],
+      "toastCheck": null,
+      "samples": [
+        {
+          "text": "0,00 ₽",
+          "fontFamily": "-apple-system, BlinkMacSystemFont, \"Segoe UI\", Roboto, \"Helvetica Neue\", \"Noto Sans\", Arial, sans-serif, \"Apple Color Emoji\", \"Segoe UI Emoji\", \"Segoe UI Symbol\", \"Noto Color Emoji\"",
+          "fontVariantNumeric": "tabular-nums",
+          "usesMono": false,
+          "wraps": false,
+          "isNegative": false,
+          "isLarge": false
+        },
+        {
+          "text": "25 000,00 ₽",
+          "fontFamily": "-apple-system, BlinkMacSystemFont, \"Segoe UI\", Roboto, \"Helvetica Neue\", \"Noto Sans\", Arial, sans-serif, \"Apple Color Emoji\", \"Segoe UI Emoji\", \"Segoe UI Symbol\", \"Noto Color Emoji\"",
+          "fontVariantNumeric": "tabular-nums",
+          "usesMono": false,
+          "wraps": false,
+          "isNegative": false,
+          "isLarge": false
+        },
+        {
+          "text": "7 900,00 ₽",
+          "fontFamily": "-apple-system, BlinkMacSystemFont, \"Segoe UI\", Roboto, \"Helvetica Neue\", \"Noto Sans\", Arial, sans-serif, \"Apple Color Emoji\", \"Segoe UI Emoji\", \"Segoe UI Symbol\", \"Noto Color Emoji\"",
+          "fontVariantNumeric": "tabular-nums",
+          "usesMono": false,
+          "wraps": false,
+          "isNegative": false,
+          "isLarge": false
+        },
+        {
+          "text": "Оплатить 7 900,00 ₽",
+          "fontFamily": "-apple-system, BlinkMacSystemFont, \"Segoe UI\", Roboto, \"Helvetica Neue\", \"Noto Sans\", Arial, sans-serif, \"Apple Color Emoji\", \"Segoe UI Emoji\", \"Segoe UI Symbol\", \"Noto Color Emoji\"",
+          "fontVariantNumeric": "tabular-nums",
+          "usesMono": false,
+          "wraps": false,
+          "isNegative": false,
+          "isLarge": false
+        }
+      ],
+      "xrayPassed": true,
+      "xrayBlockerCount": 0,
+      "xrayBlockers": [],
+      "xrayWarnings": 0
+    },
+    {
+      "file": "cashbox_390x844_dark.png",
+      "viewport": "390x844",
+      "theme": "dark",
+      "bytes": 57437,
+      "md5": "b6d18fbe3bd33809dab86f5eac7d300b",
+      "consoleErrors": 0,
+      "pageErrors": 0,
+      "http4xx5xx": 0,
+      "errorSamples": {
+        "consoleErrors": [],
+        "pageErrors": [],
+        "http4xx5xx": []
+      },
+      "moneyCount": 4,
+      "moneyMonoCount": 0,
+      "moneyWrapCount": 0,
+      "moneyNonTabularCount": 0,
+      "nonTabularOffenders": [],
+      "hasNegativeAmount": false,
+      "hasLargeAmount": false,
+      "has54FzText": false,
+      "xOverflow": 0,
+      "monoOffenders": [],
+      "wrapOffenders": [],
+      "toastCheck": null,
+      "samples": [
+        {
+          "text": "0,00 ₽",
+          "fontFamily": "-apple-system, BlinkMacSystemFont, \"Segoe UI\", Roboto, \"Helvetica Neue\", \"Noto Sans\", Arial, sans-serif, \"Apple Color Emoji\", \"Segoe UI Emoji\", \"Segoe UI Symbol\", \"Noto Color Emoji\"",
+          "fontVariantNumeric": "tabular-nums",
+          "usesMono": false,
+          "wraps": false,
+          "isNegative": false,
+          "isLarge": false
+        },
+        {
+          "text": "25 000,00 ₽",
+          "fontFamily": "-apple-system, BlinkMacSystemFont, \"Segoe UI\", Roboto, \"Helvetica Neue\", \"Noto Sans\", Arial, sans-serif, \"Apple Color Emoji\", \"Segoe UI Emoji\", \"Segoe UI Symbol\", \"Noto Color Emoji\"",
+          "fontVariantNumeric": "tabular-nums",
+          "usesMono": false,
+          "wraps": false,
+          "isNegative": false,
+          "isLarge": false
+        },
+        {
+          "text": "7 900,00 ₽",
+          "fontFamily": "-apple-system, BlinkMacSystemFont, \"Segoe UI\", Roboto, \"Helvetica Neue\", \"Noto Sans\", Arial, sans-serif, \"Apple Color Emoji\", \"Segoe UI Emoji\", \"Segoe UI Symbol\", \"Noto Color Emoji\"",
+          "fontVariantNumeric": "tabular-nums",
+          "usesMono": false,
+          "wraps": false,
+          "isNegative": false,
+          "isLarge": false
+        },
+        {
+          "text": "Оплатить 7 900,00 ₽",
+          "fontFamily": "-apple-system, BlinkMacSystemFont, \"Segoe UI\", Roboto, \"Helvetica Neue\", \"Noto Sans\", Arial, sans-serif, \"Apple Color Emoji\", \"Segoe UI Emoji\", \"Segoe UI Symbol\", \"Noto Color Emoji\"",
+          "fontVariantNumeric": "tabular-nums",
+          "usesMono": false,
+          "wraps": false,
+          "isNegative": false,
+          "isLarge": false
+        }
+      ],
+      "xrayPassed": true,
+      "xrayBlockerCount": 0,
+      "xrayBlockers": [],
+      "xrayWarnings": 0
+    },
+    {
+      "file": "loyalty_1440x900_light.png",
+      "viewport": "1440x900",
+      "theme": "light",
+      "bytes": 164090,
+      "md5": "51245bcfcde94237368457c0a3502d08",
+      "consoleErrors": 0,
+      "pageErrors": 0,
+      "http4xx5xx": 0,
+      "errorSamples": {
+        "consoleErrors": [],
+        "pageErrors": [],
+        "http4xx5xx": []
+      },
+      "moneyCount": 11,
+      "moneyMonoCount": 0,
+      "moneyWrapCount": 0,
+      "moneyNonTabularCount": 0,
+      "nonTabularOffenders": [],
+      "hasNegativeAmount": false,
+      "hasLargeAmount": false,
+      "has54FzText": false,
+      "xOverflow": 0,
+      "monoOffenders": [],
+      "wrapOffenders": [],
+      "toastCheck": null,
+      "samples": [
+        {
+          "text": "бонусов (1 бонус = 1 ₽)",
+          "fontFamily": "-apple-system, BlinkMacSystemFont, \"Segoe UI\", Roboto, \"Helvetica Neue\", \"Noto Sans\", Arial, sans-serif, \"Apple Color Emoji\", \"Segoe UI Emoji\", \"Segoe UI Symbol\", \"Noto Color Emoji\"",
+          "fontVariantNumeric": "tabular-nums",
+          "usesMono": false,
+          "wraps": false,
+          "isNegative": false,
+          "isLarge": false
+        },
+        {
+          "text": "150 000 ₽",
+          "fontFamily": "-apple-system, BlinkMacSystemFont, \"Segoe UI\", Roboto, \"Helvetica Neue\", \"Noto Sans\", Arial, sans-serif, \"Apple Color Emoji\", \"Segoe UI Emoji\", \"Segoe UI Symbol\", \"Noto Color Emoji\"",
+          "fontVariantNumeric": "tabular-nums",
+          "usesMono": false,
+          "wraps": false,
+          "isNegative": false,
+          "isLarge": false
+        },
+        {
+          "text": "Счет: 0 ₽",
+          "fontFamily": "-apple-system, BlinkMacSystemFont, \"Segoe UI\", Roboto, \"Helvetica Neue\", \"Noto Sans\", Arial, sans-serif, \"Apple Color Emoji\", \"Segoe UI Emoji\", \"Segoe UI Symbol\", \"Noto Color Emoji\"",
+          "fontVariantNumeric": "tabular-nums",
+          "usesMono": false,
+          "wraps": false,
+          "isNegative": false,
+          "isLarge": false
+        },
+        {
+          "text": "500 ₽",
+          "fontFamily": "-apple-system, BlinkMacSystemFont, \"Segoe UI\", Roboto, \"Helvetica Neue\", \"Noto Sans\", Arial, sans-serif, \"Apple Color Emoji\", \"Segoe UI Emoji\", \"Segoe UI Symbol\", \"Noto Color Emoji\"",
+          "fontVariantNumeric": "tabular-nums",
+          "usesMono": false,
+          "wraps": false,
+          "isNegative": false,
+          "isLarge": false
+        },
+        {
+          "text": "1 000 ₽",
+          "fontFamily": "-apple-system, BlinkMacSystemFont, \"Segoe UI\", Roboto, \"Helvetica Neue\", \"Noto Sans\", Arial, sans-serif, \"Apple Color Emoji\", \"Segoe UI Emoji\", \"Segoe UI Symbol\", \"Noto Color Emoji\"",
+          "fontVariantNumeric": "tabular-nums",
+          "usesMono": false,
+          "wraps": false,
+          "isNegative": false,
+          "isLarge": false
+        },
+        {
+          "text": "2 000 ₽",
+          "fontFamily": "-apple-system, BlinkMacSystemFont, \"Segoe UI\", Roboto, \"Helvetica Neue\", \"Noto Sans\", Arial, sans-serif, \"Apple Color Emoji\", \"Segoe UI Emoji\", \"Segoe UI Symbol\", \"Noto Color Emoji\"",
+          "fontVariantNumeric": "tabular-nums",
+          "usesMono": false,
+          "wraps": false,
+          "isNegative": false,
+          "isLarge": false
+        },
+        {
+          "text": "5 000 ₽",
+          "fontFamily": "-apple-system, BlinkMacSystemFont, \"Segoe UI\", Roboto, \"Helvetica Neue\", \"Noto Sans\", Arial, sans-serif, \"Apple Color Emoji\", \"Segoe UI Emoji\", \"Segoe UI Symbol\", \"Noto Color Emoji\"",
+          "fontVariantNumeric": "tabular-nums",
+          "usesMono": false,
+          "wraps": false,
+          "isNegative": false,
+          "isLarge": false
+        },
+        {
+          "text": "из 0 ₽",
+          "fontFamily": "-apple-system, BlinkMacSystemFont, \"Segoe UI\", Roboto, \"Helvetica Neue\", \"Noto Sans\", Arial, sans-serif, \"Apple Color Emoji\", \"Segoe UI Emoji\", \"Segoe UI Symbol\", \"Noto Color Emoji\"",
+          "fontVariantNumeric": "tabular-nums",
+          "usesMono": false,
+          "wraps": false,
+          "isNegative": false,
+          "isLarge": false
+        }
+      ],
+      "xrayPassed": false,
+      "xrayBlockerCount": 1,
+      "xrayBlockers": [
+        {
+          "code": "HEADER_STACK_OVERFLOW",
+          "message": "[?x? light] Многоэтажная шапка сверху 222px (лимит <= 195px)."
+        }
+      ],
+      "xrayWarnings": 0
+    },
+    {
+      "file": "loyalty_1440x900_dark.png",
+      "viewport": "1440x900",
+      "theme": "dark",
+      "bytes": 160945,
+      "md5": "932bf7fcb5fc92eb9a37f47d6528a9bb",
+      "consoleErrors": 0,
+      "pageErrors": 0,
+      "http4xx5xx": 0,
+      "errorSamples": {
+        "consoleErrors": [],
+        "pageErrors": [],
+        "http4xx5xx": []
+      },
+      "moneyCount": 11,
+      "moneyMonoCount": 0,
+      "moneyWrapCount": 0,
+      "moneyNonTabularCount": 0,
+      "nonTabularOffenders": [],
+      "hasNegativeAmount": false,
+      "hasLargeAmount": false,
+      "has54FzText": false,
+      "xOverflow": 0,
+      "monoOffenders": [],
+      "wrapOffenders": [],
+      "toastCheck": null,
+      "samples": [
+        {
+          "text": "бонусов (1 бонус = 1 ₽)",
+          "fontFamily": "-apple-system, BlinkMacSystemFont, \"Segoe UI\", Roboto, \"Helvetica Neue\", \"Noto Sans\", Arial, sans-serif, \"Apple Color Emoji\", \"Segoe UI Emoji\", \"Segoe UI Symbol\", \"Noto Color Emoji\"",
+          "fontVariantNumeric": "tabular-nums",
+          "usesMono": false,
+          "wraps": false,
+          "isNegative": false,
+          "isLarge": false
+        },
+        {
+          "text": "150 000 ₽",
+          "fontFamily": "-apple-system, BlinkMacSystemFont, \"Segoe UI\", Roboto, \"Helvetica Neue\", \"Noto Sans\", Arial, sans-serif, \"Apple Color Emoji\", \"Segoe UI Emoji\", \"Segoe UI Symbol\", \"Noto Color Emoji\"",
+          "fontVariantNumeric": "tabular-nums",
+          "usesMono": false,
+          "wraps": false,
+          "isNegative": false,
+          "isLarge": false
+        },
+        {
+          "text": "Счет: 0 ₽",
+          "fontFamily": "-apple-system, BlinkMacSystemFont, \"Segoe UI\", Roboto, \"Helvetica Neue\", \"Noto Sans\", Arial, sans-serif, \"Apple Color Emoji\", \"Segoe UI Emoji\", \"Segoe UI Symbol\", \"Noto Color Emoji\"",
+          "fontVariantNumeric": "tabular-nums",
+          "usesMono": false,
+          "wraps": false,
+          "isNegative": false,
+          "isLarge": false
+        },
+        {
+          "text": "500 ₽",
+          "fontFamily": "-apple-system, BlinkMacSystemFont, \"Segoe UI\", Roboto, \"Helvetica Neue\", \"Noto Sans\", Arial, sans-serif, \"Apple Color Emoji\", \"Segoe UI Emoji\", \"Segoe UI Symbol\", \"Noto Color Emoji\"",
+          "fontVariantNumeric": "tabular-nums",
+          "usesMono": false,
+          "wraps": false,
+          "isNegative": false,
+          "isLarge": false
+        },
+        {
+          "text": "1 000 ₽",
+          "fontFamily": "-apple-system, BlinkMacSystemFont, \"Segoe UI\", Roboto, \"Helvetica Neue\", \"Noto Sans\", Arial, sans-serif, \"Apple Color Emoji\", \"Segoe UI Emoji\", \"Segoe UI Symbol\", \"Noto Color Emoji\"",
+          "fontVariantNumeric": "tabular-nums",
+          "usesMono": false,
+          "wraps": false,
+          "isNegative": false,
+          "isLarge": false
+        },
+        {
+          "text": "2 000 ₽",
+          "fontFamily": "-apple-system, BlinkMacSystemFont, \"Segoe UI\", Roboto, \"Helvetica Neue\", \"Noto Sans\", Arial, sans-serif, \"Apple Color Emoji\", \"Segoe UI Emoji\", \"Segoe UI Symbol\", \"Noto Color Emoji\"",
+          "fontVariantNumeric": "tabular-nums",
+          "usesMono": false,
+          "wraps": false,
+          "isNegative": false,
+          "isLarge": false
+        },
+        {
+          "text": "5 000 ₽",
+          "fontFamily": "-apple-system, BlinkMacSystemFont, \"Segoe UI\", Roboto, \"Helvetica Neue\", \"Noto Sans\", Arial, sans-serif, \"Apple Color Emoji\", \"Segoe UI Emoji\", \"Segoe UI Symbol\", \"Noto Color Emoji\"",
+          "fontVariantNumeric": "tabular-nums",
+          "usesMono": false,
+          "wraps": false,
+          "isNegative": false,
+          "isLarge": false
+        },
+        {
+          "text": "из 0 ₽",
+          "fontFamily": "-apple-system, BlinkMacSystemFont, \"Segoe UI\", Roboto, \"Helvetica Neue\", \"Noto Sans\", Arial, sans-serif, \"Apple Color Emoji\", \"Segoe UI Emoji\", \"Segoe UI Symbol\", \"Noto Color Emoji\"",
+          "fontVariantNumeric": "tabular-nums",
+          "usesMono": false,
+          "wraps": false,
+          "isNegative": false,
+          "isLarge": false
+        }
+      ],
+      "xrayPassed": false,
+      "xrayBlockerCount": 1,
+      "xrayBlockers": [
+        {
+          "code": "HEADER_STACK_OVERFLOW",
+          "message": "[?x? dark] Многоэтажная шапка сверху 222px (лимит <= 195px)."
+        }
+      ],
+      "xrayWarnings": 0
+    },
+    {
+      "file": "loyalty_768x1024_light.png",
+      "viewport": "768x1024",
+      "theme": "light",
+      "bytes": 92179,
+      "md5": "12358ec7d4d4719ef7241433e70bcdfa",
+      "consoleErrors": 0,
+      "pageErrors": 0,
+      "http4xx5xx": 0,
+      "errorSamples": {
+        "consoleErrors": [],
+        "pageErrors": [],
+        "http4xx5xx": []
+      },
+      "moneyCount": 11,
+      "moneyMonoCount": 0,
+      "moneyWrapCount": 0,
+      "moneyNonTabularCount": 0,
+      "nonTabularOffenders": [],
+      "hasNegativeAmount": false,
+      "hasLargeAmount": false,
+      "has54FzText": false,
+      "xOverflow": 0,
+      "monoOffenders": [],
+      "wrapOffenders": [],
+      "toastCheck": null,
+      "samples": [
+        {
+          "text": "бонусов (1 бонус = 1 ₽)",
+          "fontFamily": "-apple-system, BlinkMacSystemFont, \"Segoe UI\", Roboto, \"Helvetica Neue\", \"Noto Sans\", Arial, sans-serif, \"Apple Color Emoji\", \"Segoe UI Emoji\", \"Segoe UI Symbol\", \"Noto Color Emoji\"",
+          "fontVariantNumeric": "tabular-nums",
+          "usesMono": false,
+          "wraps": false,
+          "isNegative": false,
+          "isLarge": false
+        },
+        {
+          "text": "150 000 ₽",
+          "fontFamily": "-apple-system, BlinkMacSystemFont, \"Segoe UI\", Roboto, \"Helvetica Neue\", \"Noto Sans\", Arial, sans-serif, \"Apple Color Emoji\", \"Segoe UI Emoji\", \"Segoe UI Symbol\", \"Noto Color Emoji\"",
+          "fontVariantNumeric": "tabular-nums",
+          "usesMono": false,
+          "wraps": false,
+          "isNegative": false,
+          "isLarge": false
+        },
+        {
+          "text": "Счет: 0 ₽",
+          "fontFamily": "-apple-system, BlinkMacSystemFont, \"Segoe UI\", Roboto, \"Helvetica Neue\", \"Noto Sans\", Arial, sans-serif, \"Apple Color Emoji\", \"Segoe UI Emoji\", \"Segoe UI Symbol\", \"Noto Color Emoji\"",
+          "fontVariantNumeric": "tabular-nums",
+          "usesMono": false,
+          "wraps": false,
+          "isNegative": false,
+          "isLarge": false
+        },
+        {
+          "text": "500 ₽",
+          "fontFamily": "-apple-system, BlinkMacSystemFont, \"Segoe UI\", Roboto, \"Helvetica Neue\", \"Noto Sans\", Arial, sans-serif, \"Apple Color Emoji\", \"Segoe UI Emoji\", \"Segoe UI Symbol\", \"Noto Color Emoji\"",
+          "fontVariantNumeric": "tabular-nums",
+          "usesMono": false,
+          "wraps": false,
+          "isNegative": false,
+          "isLarge": false
+        },
+        {
+          "text": "1 000 ₽",
+          "fontFamily": "-apple-system, BlinkMacSystemFont, \"Segoe UI\", Roboto, \"Helvetica Neue\", \"Noto Sans\", Arial, sans-serif, \"Apple Color Emoji\", \"Segoe UI Emoji\", \"Segoe UI Symbol\", \"Noto Color Emoji\"",
+          "fontVariantNumeric": "tabular-nums",
+          "usesMono": false,
+          "wraps": false,
+          "isNegative": false,
+          "isLarge": false
+        },
+        {
+          "text": "2 000 ₽",
+          "fontFamily": "-apple-system, BlinkMacSystemFont, \"Segoe UI\", Roboto, \"Helvetica Neue\", \"Noto Sans\", Arial, sans-serif, \"Apple Color Emoji\", \"Segoe UI Emoji\", \"Segoe UI Symbol\", \"Noto Color Emoji\"",
+          "fontVariantNumeric": "tabular-nums",
+          "usesMono": false,
+          "wraps": false,
+          "isNegative": false,
+          "isLarge": false
+        },
+        {
+          "text": "5 000 ₽",
+          "fontFamily": "-apple-system, BlinkMacSystemFont, \"Segoe UI\", Roboto, \"Helvetica Neue\", \"Noto Sans\", Arial, sans-serif, \"Apple Color Emoji\", \"Segoe UI Emoji\", \"Segoe UI Symbol\", \"Noto Color Emoji\"",
+          "fontVariantNumeric": "tabular-nums",
+          "usesMono": false,
+          "wraps": false,
+          "isNegative": false,
+          "isLarge": false
+        },
+        {
+          "text": "из 0 ₽",
+          "fontFamily": "-apple-system, BlinkMacSystemFont, \"Segoe UI\", Roboto, \"Helvetica Neue\", \"Noto Sans\", Arial, sans-serif, \"Apple Color Emoji\", \"Segoe UI Emoji\", \"Segoe UI Symbol\", \"Noto Color Emoji\"",
+          "fontVariantNumeric": "tabular-nums",
+          "usesMono": false,
+          "wraps": false,
+          "isNegative": false,
+          "isLarge": false
+        }
+      ],
+      "xrayPassed": true,
+      "xrayBlockerCount": 0,
+      "xrayBlockers": [],
+      "xrayWarnings": 0
+    },
+    {
+      "file": "loyalty_768x1024_dark.png",
+      "viewport": "768x1024",
+      "theme": "dark",
+      "bytes": 90520,
+      "md5": "4995de7b527977a40ea665e8b5fbb9c0",
+      "consoleErrors": 0,
+      "pageErrors": 0,
+      "http4xx5xx": 0,
+      "errorSamples": {
+        "consoleErrors": [],
+        "pageErrors": [],
+        "http4xx5xx": []
+      },
+      "moneyCount": 11,
+      "moneyMonoCount": 0,
+      "moneyWrapCount": 0,
+      "moneyNonTabularCount": 0,
+      "nonTabularOffenders": [],
+      "hasNegativeAmount": false,
+      "hasLargeAmount": false,
+      "has54FzText": false,
+      "xOverflow": 0,
+      "monoOffenders": [],
+      "wrapOffenders": [],
+      "toastCheck": null,
+      "samples": [
+        {
+          "text": "бонусов (1 бонус = 1 ₽)",
+          "fontFamily": "-apple-system, BlinkMacSystemFont, \"Segoe UI\", Roboto, \"Helvetica Neue\", \"Noto Sans\", Arial, sans-serif, \"Apple Color Emoji\", \"Segoe UI Emoji\", \"Segoe UI Symbol\", \"Noto Color Emoji\"",
+          "fontVariantNumeric": "tabular-nums",
+          "usesMono": false,
+          "wraps": false,
+          "isNegative": false,
+          "isLarge": false
+        },
+        {
+          "text": "150 000 ₽",
+          "fontFamily": "-apple-system, BlinkMacSystemFont, \"Segoe UI\", Roboto, \"Helvetica Neue\", \"Noto Sans\", Arial, sans-serif, \"Apple Color Emoji\", \"Segoe UI Emoji\", \"Segoe UI Symbol\", \"Noto Color Emoji\"",
+          "fontVariantNumeric": "tabular-nums",
+          "usesMono": false,
+          "wraps": false,
+          "isNegative": false,
+          "isLarge": false
+        },
+        {
+          "text": "Счет: 0 ₽",
+          "fontFamily": "-apple-system, BlinkMacSystemFont, \"Segoe UI\", Roboto, \"Helvetica Neue\", \"Noto Sans\", Arial, sans-serif, \"Apple Color Emoji\", \"Segoe UI Emoji\", \"Segoe UI Symbol\", \"Noto Color Emoji\"",
+          "fontVariantNumeric": "tabular-nums",
+          "usesMono": false,
+          "wraps": false,
+          "isNegative": false,
+          "isLarge": false
+        },
+        {
+          "text": "500 ₽",
+          "fontFamily": "-apple-system, BlinkMacSystemFont, \"Segoe UI\", Roboto, \"Helvetica Neue\", \"Noto Sans\", Arial, sans-serif, \"Apple Color Emoji\", \"Segoe UI Emoji\", \"Segoe UI Symbol\", \"Noto Color Emoji\"",
+          "fontVariantNumeric": "tabular-nums",
+          "usesMono": false,
+          "wraps": false,
+          "isNegative": false,
+          "isLarge": false
+        },
+        {
+          "text": "1 000 ₽",
+          "fontFamily": "-apple-system, BlinkMacSystemFont, \"Segoe UI\", Roboto, \"Helvetica Neue\", \"Noto Sans\", Arial, sans-serif, \"Apple Color Emoji\", \"Segoe UI Emoji\", \"Segoe UI Symbol\", \"Noto Color Emoji\"",
+          "fontVariantNumeric": "tabular-nums",
+          "usesMono": false,
+          "wraps": false,
+          "isNegative": false,
+          "isLarge": false
+        },
+        {
+          "text": "2 000 ₽",
+          "fontFamily": "-apple-system, BlinkMacSystemFont, \"Segoe UI\", Roboto, \"Helvetica Neue\", \"Noto Sans\", Arial, sans-serif, \"Apple Color Emoji\", \"Segoe UI Emoji\", \"Segoe UI Symbol\", \"Noto Color Emoji\"",
+          "fontVariantNumeric": "tabular-nums",
+          "usesMono": false,
+          "wraps": false,
+          "isNegative": false,
+          "isLarge": false
+        },
+        {
+          "text": "5 000 ₽",
+          "fontFamily": "-apple-system, BlinkMacSystemFont, \"Segoe UI\", Roboto, \"Helvetica Neue\", \"Noto Sans\", Arial, sans-serif, \"Apple Color Emoji\", \"Segoe UI Emoji\", \"Segoe UI Symbol\", \"Noto Color Emoji\"",
+          "fontVariantNumeric": "tabular-nums",
+          "usesMono": false,
+          "wraps": false,
+          "isNegative": false,
+          "isLarge": false
+        },
+        {
+          "text": "из 0 ₽",
+          "fontFamily": "-apple-system, BlinkMacSystemFont, \"Segoe UI\", Roboto, \"Helvetica Neue\", \"Noto Sans\", Arial, sans-serif, \"Apple Color Emoji\", \"Segoe UI Emoji\", \"Segoe UI Symbol\", \"Noto Color Emoji\"",
+          "fontVariantNumeric": "tabular-nums",
+          "usesMono": false,
+          "wraps": false,
+          "isNegative": false,
+          "isLarge": false
+        }
+      ],
+      "xrayPassed": true,
+      "xrayBlockerCount": 0,
+      "xrayBlockers": [],
+      "xrayWarnings": 0
+    },
+    {
+      "file": "loyalty_390x844_light.png",
+      "viewport": "390x844",
+      "theme": "light",
+      "bytes": 49390,
+      "md5": "d5b9b9732b7920dc0a79caf0eae8a9a1",
+      "consoleErrors": 0,
+      "pageErrors": 0,
+      "http4xx5xx": 0,
+      "errorSamples": {
+        "consoleErrors": [],
+        "pageErrors": [],
+        "http4xx5xx": []
+      },
+      "moneyCount": 11,
+      "moneyMonoCount": 0,
+      "moneyWrapCount": 0,
+      "moneyNonTabularCount": 0,
+      "nonTabularOffenders": [],
+      "hasNegativeAmount": false,
+      "hasLargeAmount": false,
+      "has54FzText": false,
+      "xOverflow": 0,
+      "monoOffenders": [],
+      "wrapOffenders": [],
+      "toastCheck": null,
+      "samples": [
+        {
+          "text": "бонусов (1 бонус = 1 ₽)",
+          "fontFamily": "-apple-system, BlinkMacSystemFont, \"Segoe UI\", Roboto, \"Helvetica Neue\", \"Noto Sans\", Arial, sans-serif, \"Apple Color Emoji\", \"Segoe UI Emoji\", \"Segoe UI Symbol\", \"Noto Color Emoji\"",
+          "fontVariantNumeric": "tabular-nums",
+          "usesMono": false,
+          "wraps": false,
+          "isNegative": false,
+          "isLarge": false
+        },
+        {
+          "text": "150 000 ₽",
+          "fontFamily": "-apple-system, BlinkMacSystemFont, \"Segoe UI\", Roboto, \"Helvetica Neue\", \"Noto Sans\", Arial, sans-serif, \"Apple Color Emoji\", \"Segoe UI Emoji\", \"Segoe UI Symbol\", \"Noto Color Emoji\"",
+          "fontVariantNumeric": "tabular-nums",
+          "usesMono": false,
+          "wraps": false,
+          "isNegative": false,
+          "isLarge": false
+        },
+        {
+          "text": "Счет: 0 ₽",
+          "fontFamily": "-apple-system, BlinkMacSystemFont, \"Segoe UI\", Roboto, \"Helvetica Neue\", \"Noto Sans\", Arial, sans-serif, \"Apple Color Emoji\", \"Segoe UI Emoji\", \"Segoe UI Symbol\", \"Noto Color Emoji\"",
+          "fontVariantNumeric": "tabular-nums",
+          "usesMono": false,
+          "wraps": false,
+          "isNegative": false,
+          "isLarge": false
+        },
+        {
+          "text": "500 ₽",
+          "fontFamily": "-apple-system, BlinkMacSystemFont, \"Segoe UI\", Roboto, \"Helvetica Neue\", \"Noto Sans\", Arial, sans-serif, \"Apple Color Emoji\", \"Segoe UI Emoji\", \"Segoe UI Symbol\", \"Noto Color Emoji\"",
+          "fontVariantNumeric": "tabular-nums",
+          "usesMono": false,
+          "wraps": false,
+          "isNegative": false,
+          "isLarge": false
+        },
+        {
+          "text": "1 000 ₽",
+          "fontFamily": "-apple-system, BlinkMacSystemFont, \"Segoe UI\", Roboto, \"Helvetica Neue\", \"Noto Sans\", Arial, sans-serif, \"Apple Color Emoji\", \"Segoe UI Emoji\", \"Segoe UI Symbol\", \"Noto Color Emoji\"",
+          "fontVariantNumeric": "tabular-nums",
+          "usesMono": false,
+          "wraps": false,
+          "isNegative": false,
+          "isLarge": false
+        },
+        {
+          "text": "2 000 ₽",
+          "fontFamily": "-apple-system, BlinkMacSystemFont, \"Segoe UI\", Roboto, \"Helvetica Neue\", \"Noto Sans\", Arial, sans-serif, \"Apple Color Emoji\", \"Segoe UI Emoji\", \"Segoe UI Symbol\", \"Noto Color Emoji\"",
+          "fontVariantNumeric": "tabular-nums",
+          "usesMono": false,
+          "wraps": false,
+          "isNegative": false,
+          "isLarge": false
+        },
+        {
+          "text": "5 000 ₽",
+          "fontFamily": "-apple-system, BlinkMacSystemFont, \"Segoe UI\", Roboto, \"Helvetica Neue\", \"Noto Sans\", Arial, sans-serif, \"Apple Color Emoji\", \"Segoe UI Emoji\", \"Segoe UI Symbol\", \"Noto Color Emoji\"",
+          "fontVariantNumeric": "tabular-nums",
+          "usesMono": false,
+          "wraps": false,
+          "isNegative": false,
+          "isLarge": false
+        },
+        {
+          "text": "из 0 ₽",
+          "fontFamily": "-apple-system, BlinkMacSystemFont, \"Segoe UI\", Roboto, \"Helvetica Neue\", \"Noto Sans\", Arial, sans-serif, \"Apple Color Emoji\", \"Segoe UI Emoji\", \"Segoe UI Symbol\", \"Noto Color Emoji\"",
+          "fontVariantNumeric": "tabular-nums",
+          "usesMono": false,
+          "wraps": false,
+          "isNegative": false,
+          "isLarge": false
+        }
+      ],
+      "xrayPassed": true,
+      "xrayBlockerCount": 0,
+      "xrayBlockers": [],
+      "xrayWarnings": 0
+    },
+    {
+      "file": "loyalty_390x844_dark.png",
+      "viewport": "390x844",
+      "theme": "dark",
+      "bytes": 50072,
+      "md5": "a12cdcbab0ee5d21613e11ae6ee9f154",
+      "consoleErrors": 0,
+      "pageErrors": 0,
+      "http4xx5xx": 0,
+      "errorSamples": {
+        "consoleErrors": [],
+        "pageErrors": [],
+        "http4xx5xx": []
+      },
+      "moneyCount": 11,
+      "moneyMonoCount": 0,
+      "moneyWrapCount": 0,
+      "moneyNonTabularCount": 0,
+      "nonTabularOffenders": [],
+      "hasNegativeAmount": false,
+      "hasLargeAmount": false,
+      "has54FzText": false,
+      "xOverflow": 0,
+      "monoOffenders": [],
+      "wrapOffenders": [],
+      "toastCheck": null,
+      "samples": [
+        {
+          "text": "бонусов (1 бонус = 1 ₽)",
+          "fontFamily": "-apple-system, BlinkMacSystemFont, \"Segoe UI\", Roboto, \"Helvetica Neue\", \"Noto Sans\", Arial, sans-serif, \"Apple Color Emoji\", \"Segoe UI Emoji\", \"Segoe UI Symbol\", \"Noto Color Emoji\"",
+          "fontVariantNumeric": "tabular-nums",
+          "usesMono": false,
+          "wraps": false,
+          "isNegative": false,
+          "isLarge": false
+        },
+        {
+          "text": "150 000 ₽",
+          "fontFamily": "-apple-system, BlinkMacSystemFont, \"Segoe UI\", Roboto, \"Helvetica Neue\", \"Noto Sans\", Arial, sans-serif, \"Apple Color Emoji\", \"Segoe UI Emoji\", \"Segoe UI Symbol\", \"Noto Color Emoji\"",
+          "fontVariantNumeric": "tabular-nums",
+          "usesMono": false,
+          "wraps": false,
+          "isNegative": false,
+          "isLarge": false
+        },
+        {
+          "text": "Счет: 0 ₽",
+          "fontFamily": "-apple-system, BlinkMacSystemFont, \"Segoe UI\", Roboto, \"Helvetica Neue\", \"Noto Sans\", Arial, sans-serif, \"Apple Color Emoji\", \"Segoe UI Emoji\", \"Segoe UI Symbol\", \"Noto Color Emoji\"",
+          "fontVariantNumeric": "tabular-nums",
+          "usesMono": false,
+          "wraps": false,
+          "isNegative": false,
+          "isLarge": false
+        },
+        {
+          "text": "500 ₽",
+          "fontFamily": "-apple-system, BlinkMacSystemFont, \"Segoe UI\", Roboto, \"Helvetica Neue\", \"Noto Sans\", Arial, sans-serif, \"Apple Color Emoji\", \"Segoe UI Emoji\", \"Segoe UI Symbol\", \"Noto Color Emoji\"",
+          "fontVariantNumeric": "tabular-nums",
+          "usesMono": false,
+          "wraps": false,
+          "isNegative": false,
+          "isLarge": false
+        },
+        {
+          "text": "1 000 ₽",
+          "fontFamily": "-apple-system, BlinkMacSystemFont, \"Segoe UI\", Roboto, \"Helvetica Neue\", \"Noto Sans\", Arial, sans-serif, \"Apple Color Emoji\", \"Segoe UI Emoji\", \"Segoe UI Symbol\", \"Noto Color Emoji\"",
+          "fontVariantNumeric": "tabular-nums",
+          "usesMono": false,
+          "wraps": false,
+          "isNegative": false,
+          "isLarge": false
+        },
+        {
+          "text": "2 000 ₽",
+          "fontFamily": "-apple-system, BlinkMacSystemFont, \"Segoe UI\", Roboto, \"Helvetica Neue\", \"Noto Sans\", Arial, sans-serif, \"Apple Color Emoji\", \"Segoe UI Emoji\", \"Segoe UI Symbol\", \"Noto Color Emoji\"",
+          "fontVariantNumeric": "tabular-nums",
+          "usesMono": false,
+          "wraps": false,
+          "isNegative": false,
+          "isLarge": false
+        },
+        {
+          "text": "5 000 ₽",
+          "fontFamily": "-apple-system, BlinkMacSystemFont, \"Segoe UI\", Roboto, \"Helvetica Neue\", \"Noto Sans\", Arial, sans-serif, \"Apple Color Emoji\", \"Segoe UI Emoji\", \"Segoe UI Symbol\", \"Noto Color Emoji\"",
+          "fontVariantNumeric": "tabular-nums",
+          "usesMono": false,
+          "wraps": false,
+          "isNegative": false,
+          "isLarge": false
+        },
+        {
+          "text": "из 0 ₽",
+          "fontFamily": "-apple-system, BlinkMacSystemFont, \"Segoe UI\", Roboto, \"Helvetica Neue\", \"Noto Sans\", Arial, sans-serif, \"Apple Color Emoji\", \"Segoe UI Emoji\", \"Segoe UI Symbol\", \"Noto Color Emoji\"",
+          "fontVariantNumeric": "tabular-nums",
+          "usesMono": false,
+          "wraps": false,
+          "isNegative": false,
+          "isLarge": false
+        }
+      ],
+      "xrayPassed": true,
+      "xrayBlockerCount": 0,
+      "xrayBlockers": [],
+      "xrayWarnings": 0
+    }
+  ]
+}

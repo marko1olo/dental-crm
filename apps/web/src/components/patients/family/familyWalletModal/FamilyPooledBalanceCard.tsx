@@ -30,7 +30,7 @@ export const FamilyPooledBalanceCard: React.FC<FamilyPooledBalanceCardProps> =
 						<Wallet className="w-4 h-4 text-[var(--teal)]" />
 						<span>Общий семейный депозит</span>
 					</div>
-					<div className="text-2xl font-black text-[var(--teal)] tracking-tight mt-1">
+					<div className="dente-money font-sans tabular-nums whitespace-nowrap text-2xl font-black text-[var(--teal)] tracking-tight mt-1">
 						{money(familyBalanceNumeric)}
 					</div>
 					<p className="text-[11px] text-[var(--muted)] m-0 mt-0.5">

@@ -383,7 +383,7 @@ export const CashRegisterManualCorrectionPanel: React.FC<CashRegisterManualCorre
 								loading={isSubmittingCorrection}
 								onClick={() => void handleSubmitCorrection()}
 								data-testid="btn-submit-manual-correction"
-								className="max-md:min-h-[44px]"
+								className="max-[769px]:min-h-[44px] max-[769px]:h-11"
 							>
 								Сформировать чек коррекции
 							</DenteButton>
@@ -413,7 +413,7 @@ export const CashRegisterManualCorrectionPanel: React.FC<CashRegisterManualCorre
 								loading={isRetryingTx}
 								onClick={() => void handleRetryTransaction()}
 								data-testid="btn-submit-retry-fiscalize"
-								className="max-md:min-h-[44px] shrink-0"
+								className="max-[769px]:min-h-[44px] max-[769px]:h-11 shrink-0"
 							>
 								Повторить печать чека
 							</DenteButton>

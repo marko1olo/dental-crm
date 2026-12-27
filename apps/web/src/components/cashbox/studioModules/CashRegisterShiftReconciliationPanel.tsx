@@ -170,7 +170,7 @@ export const CashRegisterShiftReconciliationPanel: React.FC<CashRegisterShiftRec
 						)
 					}
 					data-testid="btn-toggle-shift-reconciliation-panel"
-					className="max-md:min-h-[44px] shrink-0"
+					className="max-[769px]:min-h-[44px] max-[769px]:h-11 shrink-0"
 				>
 					{isExpanded ? "Свернуть" : "Открыть сверку"}
 				</DenteButton>

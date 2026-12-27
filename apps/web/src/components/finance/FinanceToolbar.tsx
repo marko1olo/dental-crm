@@ -37,7 +37,7 @@ export interface FinanceToolbarProps {
 
 export function FinanceToolbar(p: FinanceToolbarProps): React.JSX.Element {
 	return (
-		<div className="finance-monolithic-toolbar hidden sm:flex min-h-[34px] h-[34px] max-h-[34px] flex-nowrap items-center justify-between gap-2 px-2.5 py-0.5 border border-[var(--line)] bg-[var(--paper)] rounded-xl shadow-xs mb-1.5 shrink-0 select-none">
+		<div className="finance-monolithic-toolbar hidden min-[769px]:flex min-h-[34px] lg:h-[34px] lg:max-h-[34px] flex-nowrap items-center justify-between gap-2 px-2.5 py-0.5 border border-[var(--line)] bg-[var(--paper)] rounded-xl shadow-xs shrink-0 select-none">
 			<FinanceToolbarLeft
 				documentPatient={p.documentPatient}
 				isCashShiftOpen={p.isCashShiftOpen}

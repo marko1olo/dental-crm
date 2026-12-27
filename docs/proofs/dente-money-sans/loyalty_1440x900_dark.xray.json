@@ -1,0 +1,10 @@
+{
+  "passed": false,
+  "blockers": [
+    {
+      "code": "HEADER_STACK_OVERFLOW",
+      "message": "[?x? dark] Многоэтажная шапка сверху 222px (лимит <= 195px)."
+    }
+  ],
+  "warnings": 0
+}

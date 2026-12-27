@@ -597,7 +597,7 @@ export const ShiftStudioModal: React.FC<ShiftStudioModalProps> = ({
 								onExportJournal={() => window.print()}
 							/>
 
-							<ShiftZReportPreview shift={currentShift} onPrint={() => window.print()} />
+							<ShiftZReportPreview shift={currentShift} clinicTimezone={clinicProfile?.timezone} onPrint={() => window.print()} />
 
 							{errorMessage && (
 								<div className="p-3 rounded-xl bg-[var(--danger-soft)] border border-[var(--danger)]/30 text-[var(--danger)] text-xs flex items-center justify-between gap-2">

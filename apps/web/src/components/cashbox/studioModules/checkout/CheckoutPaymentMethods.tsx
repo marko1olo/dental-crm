@@ -8,6 +8,7 @@
 import React, { useEffect, useRef, useState } from "react";
 import { CreditCard, Gift, ShieldCheck, Wallet } from "lucide-react";
 import { formatKopecksToRub, kopecksToRubles } from "@dental/shared";
+import { useIsMobile } from "../../../../hooks/useIsMobile.js";
 import { parseNonNegativeRublesDraft } from "../../../../utils/strictNumberParsing.js";
 import { DenteButton } from "../../../ui/DenteButton.js";
 import { DenteInput } from "../../../ui/DenteInput.js";
@@ -181,6 +182,7 @@ export const CheckoutPaymentMethods: React.FC<CheckoutPaymentMethodsProps> = ({
 	certificateNumber,
 	setCertificateNumber,
 }) => {
+	const isCompactScreen = useIsMobile(640);
 	const availableBalanceKopecks = patientDepositKopecks + patientFamilyBalanceKopecks;
 	const [cashReceivedDraft, setCashReceivedDraft] = useState<string | null>(null);
 	const [cashReceivedError, setCashReceivedError] = useState<string | undefined>(undefined);
@@ -270,14 +272,13 @@ export const CheckoutPaymentMethods: React.FC<CheckoutPaymentMethodsProps> = ({
 					onOpenSplitPayment?.();
 				}
 			}}
-			className={`px-2.5 sm:px-3 max-md:min-h-[44px] max-md:h-11 sm:min-h-[36px] sm:h-9 rounded-xl justify-center text-xs font-semibold [&>span]:overflow-visible ${
+			className={`px-2.5 sm:px-3 max-[769px]:min-h-[44px] max-[769px]:h-11 min-[769px]:min-h-[36px] min-[769px]:h-9 rounded-xl justify-center text-xs font-semibold [&>span]:overflow-visible ${
 				method === t.id
 					? "bg-[var(--primary-soft)] border-[var(--primary)] text-[var(--primary)]"
 					: ""
 			}`}
 		>
-			<span className="sm:hidden">{t.shortLabel || t.label}</span>
-			<span className="hidden sm:inline">{t.label}</span>
+			{isCompactScreen ? t.shortLabel || t.label : t.label}
 		</DenteButton>
 	);
 
@@ -294,7 +295,7 @@ export const CheckoutPaymentMethods: React.FC<CheckoutPaymentMethodsProps> = ({
 							size="sm"
 							data-testid="link-open-split-payment"
 							onClick={onOpenSplitPayment}
-							className="text-xs text-[var(--primary)] font-semibold h-auto min-h-0 px-1.5 py-0.5"
+							className="text-xs text-[var(--primary)] font-semibold h-auto min-h-0 max-[769px]:min-h-[44px] px-1.5 py-0.5"
 						>
 							Разделить платёж
 						</DenteButton>
@@ -307,14 +308,19 @@ export const CheckoutPaymentMethods: React.FC<CheckoutPaymentMethodsProps> = ({
 						size="md"
 						data-testid="btn-toggle-more-tenders"
 						onClick={() => setShowMoreMethods((prev) => !prev)}
-						className={`px-2.5 sm:px-3 max-md:min-h-[44px] max-md:h-11 sm:min-h-[36px] sm:h-9 rounded-xl justify-center text-xs font-medium [&>span]:overflow-visible ${
+						className={`px-2.5 sm:px-3 max-[769px]:min-h-[44px] max-[769px]:h-11 min-[769px]:min-h-[36px] min-[769px]:h-9 rounded-xl justify-center text-xs font-medium [&>span]:overflow-visible ${
 							showMoreMethods || isSecondaryMethod
 								? "border-[var(--primary)]/50 text-[var(--primary)]"
 								: "text-[var(--ink-muted)]"
 						}`}
 					>
-						<span className="sm:hidden">{showMoreMethods ? "Скрыть" : "Сплит / ещё"}</span>
-						<span className="hidden sm:inline">{showMoreMethods ? "Скрыть способы" : "Сплит, депозит, ещё"}</span>
+						{showMoreMethods
+							? isCompactScreen
+								? "Скрыть"
+								: "Скрыть способы"
+							: isCompactScreen
+								? "Частями"
+								: "Сплит, депозит"}
 					</DenteButton>
 				</div>
 
@@ -466,10 +472,9 @@ export const CheckoutPaymentMethods: React.FC<CheckoutPaymentMethodsProps> = ({
 										setHasManualCashEntry(nextState.hasManualCashEntry);
 										setCashReceivedKopecks(nextState.cashReceivedKopecks);
 									}}
-									className="px-1.5 sm:px-2.5 max-md:min-h-[44px] max-md:h-11 sm:min-h-[36px] sm:h-9 rounded-xl text-[11px] sm:text-xs font-semibold font-sans tabular-nums justify-center [&>span]:overflow-visible"
+									className="px-1.5 sm:px-2.5 max-[769px]:min-h-[44px] max-[769px]:h-11 min-[769px]:min-h-[36px] min-[769px]:h-9 rounded-xl text-[11px] sm:text-xs font-semibold font-sans tabular-nums justify-center [&>span]:overflow-visible"
 								>
-									<span className="sm:hidden">+{nom}</span>
-									<span className="hidden sm:inline">+{nom} ₽</span>
+									{isCompactScreen ? `+${nom}` : `+${nom} ₽`}
 								</DenteButton>
 							))}
 							<DenteButton
@@ -482,10 +487,9 @@ export const CheckoutPaymentMethods: React.FC<CheckoutPaymentMethodsProps> = ({
 									setCashReceivedError(undefined);
 									setCashReceivedKopecks(effectiveTotalKopecks);
 								}}
-								className="px-1.5 sm:px-2.5 max-md:min-h-[44px] max-md:h-11 sm:min-h-[36px] sm:h-9 rounded-xl text-[11px] sm:text-xs font-semibold justify-center [&>span]:overflow-visible"
+								className="px-1.5 sm:px-2.5 max-[769px]:min-h-[44px] max-[769px]:h-11 min-[769px]:min-h-[36px] min-[769px]:h-9 rounded-xl text-[11px] sm:text-xs font-semibold justify-center [&>span]:overflow-visible"
 							>
-								<span className="sm:hidden">Точно</span>
-								<span className="hidden sm:inline">Без сдачи</span>
+								{isCompactScreen ? "Точно" : "Без сдачи"}
 							</DenteButton>
 						</div>
 					</div>

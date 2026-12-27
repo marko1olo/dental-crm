@@ -4,7 +4,7 @@
  * Запрет сырых * 100 и / 100 — строго rublesToKopecks и kopecksToRubles.
  */
 
-import { useState, useEffect, useMemo } from "react";
+import { useState, useEffect, useMemo, useRef, useCallback } from "react";
 import { HttpResponseError } from "../../lib/apiResponseHandler";
 import { denteClinicalReadHeaders } from "../../lib/denteRequestHeaders";
 import { clientLogger } from "../../services/logging/clientLogger";
@@ -51,6 +51,15 @@ export interface UseLoyaltyStudioStateParams {
 
 interface UnusedMarkerRemoved {}
 
+export function resolveInitialRequestedPointsRub(
+	invoiceAmountKop: number,
+	availablePointsRub: number,
+): number {
+	if (!Number.isFinite(invoiceAmountKop) || invoiceAmountKop <= 0) return 0;
+	if (!Number.isFinite(availablePointsRub) || availablePointsRub <= 0) return 0;
+	return Math.min(500, Math.floor(availablePointsRub));
+}
+
 export function useLoyaltyStudioState(params: UseLoyaltyStudioStateParams) {
 	const {
 		isOpen, patientId, patientName = "", medicalCardNumber = "№ —",
@@ -66,7 +75,14 @@ export function useLoyaltyStudioState(params: UseLoyaltyStudioStateParams) {
 	const [nearestExpirationDate, setNearestExpirationDate] = useState<string | null>(null);
 	const [daysUntilExpiration, setDaysUntilExpiration] = useState<number | null>(null);
 	const [lifetimeExpiredPoints, setLifetimeExpiredPoints] = useState<number>(0);
-	const [requestedPointsRub, setRequestedPointsRub] = useState<number>(500);
+	const [requestedPointsRub, setRequestedPointsRubRaw] = useState<number>(() =>
+		resolveInitialRequestedPointsRub(currentInvoiceAmountKop, initialPointsBalance),
+	);
+	const hasUserEditedRequestedPointsRef = useRef<boolean>(false);
+	const setRequestedPointsRub = useCallback((value: number) => {
+		hasUserEditedRequestedPointsRef.current = true;
+		setRequestedPointsRubRaw(value);
+	}, []);
 	const [isDoctorOverride, setIsDoctorOverride] = useState<boolean>(false);
 	const [selectedFamilyMemberId, setSelectedFamilyMemberId] = useState<string | null>(null);
 	const [familyMembers, setFamilyMembers] = useState<readonly FamilyMember[]>([]);
@@ -110,7 +126,10 @@ export function useLoyaltyStudioState(params: UseLoyaltyStudioStateParams) {
 		setNearestExpirationDate(null);
 		setDaysUntilExpiration(null);
 		setLifetimeExpiredPoints(0);
-		setRequestedPointsRub(500);
+		hasUserEditedRequestedPointsRef.current = false;
+		setRequestedPointsRubRaw(
+			resolveInitialRequestedPointsRub(currentInvoiceAmountKop, initialPointsBalance),
+		);
 		setIsDoctorOverride(false);
 		setSelectedFamilyMemberId(null);
 		setFamilyMembers([]);
@@ -151,7 +170,14 @@ export function useLoyaltyStudioState(params: UseLoyaltyStudioStateParams) {
 					const rawBal = await readLoyaltyResponseJson(balRes);
 					const data = unwrapLoyaltyDataRecord(rawBal);
 					if (!isCancelled) {
-						if (typeof data.activePoints === "number") setPointsBalance(data.activePoints);
+						if (typeof data.activePoints === "number") {
+							setPointsBalance(data.activePoints);
+							if (!hasUserEditedRequestedPointsRef.current || data.activePoints <= 0) {
+								setRequestedPointsRubRaw(
+									resolveInitialRequestedPointsRub(currentInvoiceAmountKop, data.activePoints),
+								);
+							}
+						}
 						if (typeof data.nearestExpiringPoints === "number") setNearestExpiringPoints(data.nearestExpiringPoints);
 						if (typeof data.nearestExpirationDate === "string") setNearestExpirationDate(data.nearestExpirationDate);
 						if (typeof data.daysUntilNearestExpiration === "number") setDaysUntilExpiration(data.daysUntilNearestExpiration);

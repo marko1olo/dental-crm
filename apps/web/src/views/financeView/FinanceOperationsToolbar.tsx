@@ -42,6 +42,7 @@ export interface FinanceOperationsToolbarProps {
 	cardSumRub: number;
 	sbpSumRub: number;
 	advanceOffsetRub: number;
+	showPendingBanner?: boolean | undefined;
 	onOpenShift: () => Promise<void>;
 	onCloseShift: () => Promise<void>;
 	onCashIn: (amountRub: number, basis: string, typeAlias?: string) => Promise<void>;
@@ -53,7 +54,7 @@ export function FinanceOperationsToolbar(props: FinanceOperationsToolbarProps) {
 	const [isCashFlowModalOpen, setIsCashFlowModalOpen] = useState(false);
 	const {
 		pendingCheckout, pendingQueue, queueError, isLoadingQueue, onRetryPendingQueue, onPayCheckoutItem,
-		onResetPendingCheckout, effectivePatient, effectiveBillingSummary,
+		onResetPendingCheckout, showPendingBanner = true, effectivePatient, effectiveBillingSummary,
 		isCashShiftOpen, onToggleCashShift, isShiftOpen, onPayDebtQuick, money,
 		onOpenInvoices, isFinanceOptionsOpen, onToggleFinanceOptions, onCloseFinanceOptions,
 		onOpenPnl, onGoToDocuments, onOpenCashbox, onOpenBillingAct, onOpenQuickExpense,
@@ -70,7 +71,7 @@ export function FinanceOperationsToolbar(props: FinanceOperationsToolbarProps) {
 
 	return (
 		<>
-			{hasBannerContent && (
+			{showPendingBanner && hasBannerContent && (
 				<PendingCheckoutBanner
 					pendingCheckout={pendingCheckout}
 					pendingQueue={pendingQueue}

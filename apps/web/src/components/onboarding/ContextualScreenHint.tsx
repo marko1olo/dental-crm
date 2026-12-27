@@ -41,8 +41,8 @@ export const CONTEXTUAL_SCREEN_HINTS: Readonly<Partial<Record<AppView, Contextua
 	},
 	finance: {
 		view: "finance",
-		title: "Сплит-оплата и возврат без перекоса",
-		body: "Разделите оплату между наличными, картой, СБП и депозитом. ИНН у физлица не требуется.",
+		title: "Оплата частями и возврат",
+		body: "Разделите сумму между наличными, картой, СБП и депозитом. Физлицам ИНН не нужен.",
 		articleId: "cashbox",
 	},
 	imaging: {
@@ -134,7 +134,13 @@ export const ContextualScreenHint: React.FC<ContextualScreenHintProps> = React.m
 	}, []);
 
 	const spec = CONTEXTUAL_SCREEN_HINTS[activeView];
-	const shouldMountSlot = Boolean(spec && !suppressed && !dismissedViews.has(activeView));
+	const isSuppressedInLiveWorkspace =
+		activeView === "finance" &&
+		typeof document !== "undefined" &&
+		Boolean(document.getElementById("workspace-content"));
+	const shouldMountSlot = Boolean(
+		spec && !suppressed && !isSuppressedInLiveWorkspace && !dismissedViews.has(activeView),
+	);
 
 	useEffect(() => {
 		if (typeof document === "undefined") return;
@@ -249,18 +255,16 @@ export const ContextualScreenHint: React.FC<ContextualScreenHintProps> = React.m
 			aria-label={spec.title}
 			data-testid={`contextual-screen-hint-${activeView}`}
 			data-hint-mode="in-flow"
-			className="mx-4 mt-2 mb-1 max-md:hidden shrink-0 rounded-xl border border-[var(--line)] bg-[var(--paper-soft)] px-3 py-2 flex flex-wrap items-center justify-between gap-2"
+			className="mx-4 mt-1.5 mb-0.5 max-[769px]:hidden shrink-0 rounded-xl border border-[var(--line)] bg-[var(--paper-soft)] px-3 py-1 flex flex-wrap lg:flex-nowrap items-center justify-between gap-2"
 		>
-			<div className="flex items-start gap-2 min-w-0 flex-1">
-				<Lightbulb className="w-4 h-4 text-[var(--primary)] shrink-0 mt-0.5" aria-hidden="true" />
-				<div className="min-w-0 flex-1 space-y-0.5">
-					<div className="flex flex-wrap items-center gap-1.5">
-						<span className="text-xs font-semibold text-[var(--ink)] leading-snug">
-							{spec.title}
-						</span>
-						{spec.hotkey ? <ClinicalHelpHotkeyBadge hotkey={spec.hotkey} /> : null}
-					</div>
-					<p className="m-0 text-xs text-[var(--ink-muted)] leading-snug">
+			<div className="flex items-center gap-2 min-w-0 flex-1">
+				<Lightbulb className="w-4 h-4 text-[var(--primary)] shrink-0" aria-hidden="true" />
+				<div className="min-w-0 flex-1 flex flex-wrap lg:flex-nowrap items-baseline gap-x-2 gap-y-0.5">
+					<span className="text-xs font-semibold text-[var(--ink)] leading-snug shrink-0">
+						{spec.title}
+					</span>
+					{spec.hotkey ? <ClinicalHelpHotkeyBadge hotkey={spec.hotkey} /> : null}
+					<p className="m-0 text-xs text-[var(--ink-muted)] leading-snug min-w-0">
 						{spec.body}
 					</p>
 				</div>
@@ -273,7 +277,7 @@ export const ContextualScreenHint: React.FC<ContextualScreenHintProps> = React.m
 					size="sm"
 					onClick={handleOpenDetails}
 					leftIcon={<BookOpen className="w-3.5 h-3.5 shrink-0" />}
-					className="text-[var(--primary)]"
+					className="text-[var(--primary)] max-[769px]:min-h-[44px] max-[769px]:h-11"
 					data-testid={`contextual-hint-more-${activeView}`}
 				>
 					Подробнее
@@ -283,6 +287,7 @@ export const ContextualScreenHint: React.FC<ContextualScreenHintProps> = React.m
 					variant="secondary"
 					size="sm"
 					onClick={handleDismiss}
+					className="max-[769px]:min-h-[44px] max-[769px]:h-11"
 					data-testid={`contextual-hint-ok-${activeView}`}
 				>
 					Понятно
@@ -293,6 +298,7 @@ export const ContextualScreenHint: React.FC<ContextualScreenHintProps> = React.m
 					size="sm"
 					onClick={handleDismiss}
 					aria-label="Скрыть подсказку"
+					className="max-[769px]:min-h-[44px] max-[769px]:h-11 max-[769px]:min-w-[44px] max-[769px]:w-11"
 					data-testid={`contextual-hint-close-${activeView}`}
 					leftIcon={<X className="w-3.5 h-3.5 shrink-0" />}
 				/>

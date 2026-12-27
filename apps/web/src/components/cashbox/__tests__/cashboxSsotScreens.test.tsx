@@ -62,7 +62,7 @@ describe("Domain 4 SSOT Cashbox & Shift Screens Invariants", () => {
 			assert.ok(html.includes("Сплит-оплата") || html.includes("Сплит"), "Must include Split tender tile");
 
 			// 3. Fiscalization
-			assert.ok(html.includes("Чек с фискализацией"), "Must have fiscalization toggle");
+			assert.ok(html.includes("Напечатать кассовый чек"), "Must have fiscalization toggle");
 			assert.ok(html.includes("Печать на кассе"), "Must have print receipt option");
 
 			// 4. Exactly ONE Primary CTA button in var(--primary) with unglued DOM text

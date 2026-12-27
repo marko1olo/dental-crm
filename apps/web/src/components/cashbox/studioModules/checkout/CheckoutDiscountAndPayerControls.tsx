@@ -6,6 +6,7 @@
  */
 
 import React, { useState } from "react";
+import { useIsMobile } from "../../../../hooks/useIsMobile.js";
 import { DenteButton } from "../../../ui/DenteButton.js";
 import { DenteInput } from "../../../ui/DenteInput.js";
 import {
@@ -52,6 +53,7 @@ export const CheckoutDiscountAndPayerControls: React.FC<CheckoutDiscountAndPayer
 	buyerInn,
 	setBuyerInn,
 }) => {
+	const isCompactScreen = useIsMobile(640);
 	const [showExtraDiscounts, setShowExtraDiscounts] = useState(
 		() => discountPercent === 5 || discountPercent === 15 || discountPercent === 50,
 	);
@@ -98,31 +100,37 @@ export const CheckoutDiscountAndPayerControls: React.FC<CheckoutDiscountAndPayer
 									setMethod("warranty");
 								}
 							}}
-							className={`px-2 sm:px-3 max-md:min-h-[44px] max-md:h-11 sm:min-h-[32px] sm:h-8 rounded-lg text-xs font-medium [&>span]:overflow-visible ${
+							className={`px-2 sm:px-3 max-[769px]:min-h-[44px] max-[769px]:h-11 min-[769px]:min-h-[32px] min-[769px]:h-8 rounded-lg text-xs font-medium [&>span]:overflow-visible ${
 								discountPercent === d.percent
 									? "bg-[var(--primary-soft)] text-[var(--primary)] border-[var(--primary)] font-semibold"
 									: ""
 							}`}
 						>
-							<span className="hidden sm:inline">{d.percent === 0 ? "Без скидки" : d.isWarranty ? "Гарантия 100%" : `${d.percent}%`}</span>
-							<span className="sm:hidden">
-								{d.percent === 0 ? "0%" : d.isWarranty ? "Гарантия" : `${d.percent}%`}
-							</span>
+							{isCompactScreen
+								? d.percent === 0
+									? "0%"
+									: d.isWarranty
+										? "Гарантия"
+										: `${d.percent}%`
+								: d.percent === 0
+									? "Без скидки"
+									: d.isWarranty
+										? "Гарантия 100%"
+										: `${d.percent}%`}
 						</DenteButton>
 					))}
 					<DenteButton
 						variant="secondary"
 						size="sm"
 						onClick={() => setShowExtraDiscounts((prev) => !prev)}
-						className={`px-2 sm:px-2.5 max-md:min-h-[44px] max-md:h-11 sm:min-h-[32px] sm:h-8 rounded-lg text-xs font-medium ${
+						className={`px-2 sm:px-2.5 max-[769px]:min-h-[44px] max-[769px]:h-11 min-[769px]:min-h-[32px] min-[769px]:h-8 rounded-lg text-xs font-medium ${
 							showExtraDiscounts
 								? "bg-[var(--primary-soft)] text-[var(--primary)] border-[var(--primary)] font-semibold"
 								: ""
 						}`}
 						data-testid="toggle-extra-discounts-btn"
 					>
-						<span className="sm:hidden">{showExtraDiscounts ? "Скрыть" : "Ещё"}</span>
-						<span className="hidden sm:inline">{showExtraDiscounts ? "Скрыть" : "Другая"}</span>
+						{showExtraDiscounts ? "Скрыть" : isCompactScreen ? "Ещё" : "Другая"}
 					</DenteButton>
 				</div>
 				<input
@@ -140,14 +148,13 @@ export const CheckoutDiscountAndPayerControls: React.FC<CheckoutDiscountAndPayer
 							Плательщик:
 						</span>
 						<span className="text-xs font-semibold text-[var(--ink)]">
-							{payerType === "physical_person" ? (
-								<>
-									<span className="sm:hidden">Физлицо</span>
-									<span className="hidden sm:inline">Пациент (физлицо)</span>
-								</>
-							) : payerType === "legal_entity"
-								? "Юридическое лицо"
-								: "Индивидуальный предприниматель"}
+							{payerType === "physical_person"
+								? isCompactScreen
+									? "Физлицо"
+									: "Пациент (физлицо)"
+								: payerType === "legal_entity"
+									? "Юридическое лицо"
+									: "Индивидуальный предприниматель"}
 						</span>
 					</div>
 
@@ -156,7 +163,7 @@ export const CheckoutDiscountAndPayerControls: React.FC<CheckoutDiscountAndPayer
 							variant="secondary"
 							size="sm"
 							onClick={() => setPayerType("legal_entity")}
-							className="text-xs font-medium shrink-0"
+							className="text-xs font-medium max-[769px]:min-h-[44px] max-[769px]:h-11 shrink-0"
 							data-testid="toggle-corporate-payer"
 						>
 							Организация / ИП
@@ -166,7 +173,7 @@ export const CheckoutDiscountAndPayerControls: React.FC<CheckoutDiscountAndPayer
 							variant="secondary"
 							size="sm"
 							onClick={() => setPayerType("physical_person")}
-							className="text-xs font-medium shrink-0"
+							className="text-xs font-medium max-[769px]:min-h-[44px] max-[769px]:h-11 shrink-0"
 							data-testid="toggle-physical-payer"
 						>
 							Пациент (физлицо)

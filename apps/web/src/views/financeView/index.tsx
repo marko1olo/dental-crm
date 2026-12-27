@@ -14,6 +14,7 @@ import { InterBranchClearingPanel } from "../../features/network-hq/InterBranchC
 import { useActiveBranchContext } from "../../features/network-hq/useNetworkHqApi";
 import { FinanceToolbarMenu } from "../../components/finance/toolbar/FinanceToolbarMenu";
 import { CashShiftJournalView } from "../../components/shift/CashShiftJournalView";
+import { PendingCheckoutBanner } from "./PendingCheckoutBanner";
 import type { FinanceViewComponentProps } from "./types";
 import { resolveActiveClinicQueryOrgId } from "../../lib/query/index.js";
 import { clearPendingCheckoutStorage, useFinanceView } from "./useFinanceView";
@@ -54,6 +55,7 @@ export function FinanceView(rawProps?: FinanceViewComponentProps) {
 				onResetPendingCheckout={() => {
 					clearPendingCheckoutStorage(s.setPendingCheckout, () => {}, activeOrgId);
 				}}
+				showPendingBanner={false}
 				effectivePatient={s.effectivePatient}
 				effectiveBillingSummary={s.effectiveBillingSummary}
 				isCashShiftOpen={s.isCashShiftOpen}
@@ -137,6 +139,23 @@ export function FinanceView(rawProps?: FinanceViewComponentProps) {
 				</div>
 			) : (
 				<>
+					{(Boolean(s.pendingCheckout) || (s.pendingQueue !== undefined && s.pendingQueue.length > 0) || Boolean(s.queueError)) && (
+						<PendingCheckoutBanner
+							pendingCheckout={s.pendingCheckout}
+							pendingQueue={s.pendingQueue}
+							queueError={s.queueError}
+							isLoadingQueue={s.isLoadingQueue}
+							onRetryQueue={() => {
+								void s.reloadPendingQueue();
+							}}
+							onPayCheckoutItem={s.selectPendingCheckoutForPayment}
+							onResetPendingCheckout={() => {
+								clearPendingCheckoutStorage(s.setPendingCheckout, () => {}, activeOrgId);
+							}}
+							onOpenSplitPayment={() => s.setIsSplitPaymentOpen(true)}
+							money={s.money}
+						/>
+					)}
 					<FinanceSummaryCards
 						activePaymentsCount={(s.activePayments ?? []).length}
 						billingSummary={s.effectiveBillingSummary}

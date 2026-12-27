@@ -50,7 +50,7 @@ export const CashRegisterStudioFooter: React.FC<CashRegisterStudioFooterProps> =
 		: effectiveTotalKopecks === 0n
 			? "Принять оплату"
 			: isMobile
-				? `Оплата ${formattedDue}`
+				? `Оплатить ${formattedDue}`
 				: `Принять оплату ${formattedDue}`;
 	const shiftButtonLabel = isShiftActive
 		? isMobile
@@ -73,7 +73,7 @@ export const CashRegisterStudioFooter: React.FC<CashRegisterStudioFooterProps> =
 						size="lg"
 						data-testid="btn-print-x-report-footer"
 						onClick={onPrintXReport}
-						className="dente-btn dente-btn-secondary secondary-button px-3 sm:px-4 rounded-xl font-semibold text-xs shrink-0"
+						className="px-3 sm:px-4 max-[769px]:min-h-[44px] max-[769px]:h-11 rounded-xl font-semibold text-xs shrink-0"
 					>
 						X-отчёт
 					</DenteButton>
@@ -83,7 +83,7 @@ export const CashRegisterStudioFooter: React.FC<CashRegisterStudioFooterProps> =
 					variant="secondary"
 					size="lg"
 					onClick={onClose}
-					className="dente-btn dente-btn-secondary secondary-button px-4 rounded-xl font-semibold text-xs shrink-0"
+					className="px-4 max-[769px]:min-h-[44px] max-[769px]:h-11 rounded-xl font-semibold text-xs shrink-0"
 				>
 					Отмена
 				</DenteButton>
@@ -118,7 +118,7 @@ export const CashRegisterStudioFooter: React.FC<CashRegisterStudioFooterProps> =
 							)
 						}
 						style={{ backgroundColor: "var(--primary)", color: "#ffffff" }}
-						className="primary-button cashier-primary-cta flex-1 sm:flex-none px-4 sm:px-6 rounded-xl font-semibold text-xs sm:text-sm shadow-md dente-btn-primary"
+						className="cashier-primary-cta flex-1 sm:flex-none px-4 sm:px-6 max-[769px]:min-h-[44px] max-[769px]:h-11 rounded-xl font-semibold text-xs sm:text-sm shadow-md dente-btn-primary"
 					>
 						{activeTab === "checkout" ? (
 							<>
@@ -144,7 +144,7 @@ export const CashRegisterStudioFooter: React.FC<CashRegisterStudioFooterProps> =
 						size="lg"
 						onClick={onCopyTape}
 						leftIcon={<Printer className="w-4 h-4 shrink-0" />}
-						className="dente-btn dente-btn-secondary secondary-button flex-1 sm:flex-none px-4 sm:px-6 rounded-xl font-semibold text-xs sm:text-sm"
+						className="flex-1 sm:flex-none px-4 sm:px-6 max-[769px]:min-h-[44px] max-[769px]:h-11 rounded-xl font-semibold text-xs sm:text-sm"
 					>
 						{isMobile ? "Печать ленты" : "Распечатать контрольную ленту"}
 					</DenteButton>

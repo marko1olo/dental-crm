@@ -36,13 +36,13 @@ export interface LoyaltyTierDefinition {
 }
 
 export const DENTAL_LOYALTY_STANDARDS = {
-	cashbackPercentBase: 3, cashbackPercentFamily: 5, cashbackPercentPremium: 5, maxInvoiceCoveragePercent: 30, maxStandardCoveragePercent: 30, pointRateRub: 1.0, descriptionRu: "Стоматологическая программа: кэшбэк 3–10% бонусами, оплата баллами до 30–50% чека.",
+	cashbackPercentBase: 3, cashbackPercentFamily: 5, cashbackPercentPremium: 5, maxInvoiceCoveragePercent: 30, maxStandardCoveragePercent: 30, pointRateRub: 1.0, descriptionRu: "Стоматологическая программа: кэшбэк 3–10% бонусами, оплата бонусами до 30–50% чека.",
 } as const;
 
 export const LOYALTY_TIER_PRESETS: readonly LoyaltyTierDefinition[] = [
 	{
 		id: "silver", nameRu: "Серебряный (Базовый)", badgeLabelRu: "Базовый 3%", cashbackPercent: 3, maxInvoiceCoveragePercent: 30, minLifetimeSpentKop: 0, pointRateRub: 1.0,
-		descriptionRu: "3% кэшбэк бонусами за терапию и гигиену. Оплата баллами до 30% счета.",
+		descriptionRu: "3% кэшбэк бонусами за терапию и гигиену. Оплата бонусами до 30% счёта.",
 		privilegesRu: ["3% начисление бонусов за каждый визит", "Оплата бонусами до 30% стоимости услуг", "Срок действия бонусов — 365 дней", "Уведомления о плановой гигиене"], accentColor: "var(--muted)",
 	},
 	{
@@ -58,7 +58,7 @@ export const LOYALTY_TIER_PRESETS: readonly LoyaltyTierDefinition[] = [
 	{
 		id: "family", nameRu: "Семейный (Единый пул)", badgeLabelRu: "Семейный 7%", cashbackPercent: 7, maxInvoiceCoveragePercent: 50, minLifetimeSpentKop: 0, pointRateRub: 1.0,
 		descriptionRu: "Единый семейный баланс для родителей и детей с кэшбэком 7% со всех визитов.",
-		privilegesRu: ["Единый семейный кошелек баллов без комиссии", "Повышенный кэшбэк 7% за визиты всей семьи", "Оплата до 50% стоимости детского и взрослого лечения", "Списание баллов детьми и пожилыми родителями"], accentColor: "var(--ok-fg)",
+		privilegesRu: ["Единый семейный кошелёк бонусов без комиссии", "Повышенный кэшбэк 7% за визиты всей семьи", "Оплата до 50% стоимости детского и взрослого лечения", "Списание бонусов детьми и пожилыми родителями"], accentColor: "var(--ok-fg)",
 	},
 ];
 

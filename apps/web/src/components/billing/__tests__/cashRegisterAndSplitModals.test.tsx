@@ -53,7 +53,7 @@ describe("Subagent 4 Inquisitor: CashRegisterStudioModal 54-FZ Operations", () =
 
 		// Receipt delivery options are collapsed behind btn-toggle-receipt-options by default (UK-3 c0655accd9)
 		assert.ok(html.includes('data-testid="btn-toggle-receipt-options"'));
-		assert.ok(html.includes("Чек с фискализацией"));
+		assert.ok(html.includes("Напечатать кассовый чек"));
 
 		// Primary submit CTA
 		assert.ok(html.includes('data-testid="btn-submit-checkout-54fz"'));

@@ -238,7 +238,7 @@ export const CashRegisterCheckoutSection: React.FC<CashRegisterCheckoutSectionPr
 							)}
 						</div>
 						<div className="text-[var(--ink-muted)]">
-							{patientPhone ? `${formatPhoneNumber(patientPhone)} · ` : ""}Врач: {doctorFullName || "Не назначен"}
+							{patientPhone ? `${formatPhoneNumber(patientPhone)} · ` : ""}Врач: {doctorFullName || "не назначен"}
 						</div>
 					</div>
 					<div className="text-right space-y-0.5">
@@ -285,7 +285,7 @@ export const CashRegisterCheckoutSection: React.FC<CashRegisterCheckoutSectionPr
 								useAppStore.getState().setOmnibarOpen(true);
 							}
 						}}
-						className="text-xs font-medium max-md:min-h-[44px] max-md:h-11 shrink-0"
+						className="text-xs font-medium max-[769px]:min-h-[44px] max-[769px]:h-11 shrink-0"
 					>
 						Выбрать пациента
 					</DenteButton>
@@ -328,7 +328,7 @@ export const CashRegisterCheckoutSection: React.FC<CashRegisterCheckoutSectionPr
 					</div>
 				) : (
 					<div className="hidden sm:block text-xs text-[var(--ink-muted)] mt-0.5">
-						Кассовый чек с фискализацией · Без скрытых комиссий
+						Кассовый чек · без доплат и комиссий
 					</div>
 				)}
 			</div>

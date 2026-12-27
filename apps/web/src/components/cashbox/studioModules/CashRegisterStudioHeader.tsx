@@ -32,7 +32,7 @@ export const CashRegisterStudioHeader: React.FC<CashRegisterStudioHeaderProps> =
 	activeTab,
 	onTabChange,
 }) => {
-	const isMobile = useIsMobile(768);
+	const isMobile = useIsMobile(769);
 
 	return (
 		<div className="flex items-center justify-between gap-2 pb-1.5 border-b border-[var(--line-subtle)]">
@@ -41,6 +41,7 @@ export const CashRegisterStudioHeader: React.FC<CashRegisterStudioHeaderProps> =
 					<DenteSelect
 						ariaLabel="Раздел кассовой студии"
 						testId="cashbox-mobile-tab-select"
+						className="[&>button]:max-[769px]:min-h-[44px] [&>button]:max-[769px]:h-11"
 						value={activeTab}
 						onChange={(val) => {
 							const found = TABS.find((tab) => tab.value === val);

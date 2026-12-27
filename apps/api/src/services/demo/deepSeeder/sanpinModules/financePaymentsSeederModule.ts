@@ -215,7 +215,7 @@ export async function seedDemoFinanceAndPayments(
 						Date.now() - 48 * 60 * 60 * 1000,
 					).toISOString(),
 					fiscalReceiptUrl: "https://check.ofd.ru/rec/45091",
-					note: "Аванс за хирургическую операцию дентальной имплантации (СБП 54-ФЗ)",
+					note: "Аванс за хирургическую операцию дентальной имплантации (СБП)",
 				})
 				.onConflictDoNothing()
 				.returning({ id: payments.id });
