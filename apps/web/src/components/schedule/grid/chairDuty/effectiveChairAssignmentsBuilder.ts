@@ -1,4 +1,4 @@
-import { dentalSpecialtySchema, type Chair, type StaffMember } from "@dental/shared";
+import { dentalSpecialtySchema, type Appointment, type Chair, type StaffMember } from "@dental/shared";
 import { specialtyLabels } from "../../../../workspaceUiLabels";
 import type { ChairDoctorShiftAssignment } from "../gridTypes";
 import { isPlainRecord, readOptionalStringProp } from "../../../../utils/typeGuards";
@@ -10,11 +10,28 @@ export function computeEffectiveChairAssignments(
 	isSoloDoctor: boolean,
 	chairDoctorAssignments?: Record<string, ChairDoctorShiftAssignment> | undefined,
 	localChairAssignments?: Record<string, ChairDoctorShiftAssignment> | undefined,
+	appointments?: readonly Appointment[] | undefined,
 ): Record<string, ChairDoctorShiftAssignment> {
 	const assignments: Record<string, ChairDoctorShiftAssignment> = {
 		...(chairDoctorAssignments || {}),
 		...(localChairAssignments || {}),
 	};
+
+	const activeApptDoctorByChair = new Map<string, string>();
+	if (appointments && appointments.length > 0) {
+		for (const appt of appointments) {
+			if (
+				appt.status === "in_treatment" &&
+				typeof appt.chairId === "string" &&
+				appt.chairId.length > 0 &&
+				typeof appt.doctorUserId === "string" &&
+				appt.doctorUserId.length > 0 &&
+				!activeApptDoctorByChair.has(appt.chairId)
+			) {
+				activeApptDoctorByChair.set(appt.chairId, appt.doctorUserId);
+			}
+		}
+	}
 
 	for (const chair of effectiveChairs) {
 		const currentAssignment = assignments[chair.id];
@@ -26,11 +43,17 @@ export function computeEffectiveChairAssignments(
 		}
 		if (!assignments[chair.id]) {
 			const chairDefaultDocId = readOptionalStringProp(chair, "defaultDoctorId");
-			const defaultDoc = chairDefaultDocId
-				? doctors.find((d) => d.id === chairDefaultDocId)
-				: isSoloDoctor && doctors.length >= 1
-					? resolveSuggestedDoctorForChair(chair.id, effectiveChairs, doctors)
-					: null;
+			const activeChairDocId = activeApptDoctorByChair.get(chair.id);
+			const activeDoc = activeChairDocId
+				? doctors.find((d) => d.id === activeChairDocId) ?? null
+				: null;
+			const defaultDoc =
+				activeDoc ??
+				(chairDefaultDocId
+					? doctors.find((d) => d.id === chairDefaultDocId)
+					: isSoloDoctor && doctors.length >= 1
+						? resolveSuggestedDoctorForChair(chair.id, effectiveChairs, doctors)
+						: null);
 
 			if (defaultDoc) {
 				const parsedSpec =
@@ -50,7 +73,11 @@ export function computeEffectiveChairAssignments(
 					doctorName: defaultDoc.fullName,
 					doctorSpecialty: specialty,
 					shiftPreset: "full",
-					shiftLabel: chairDefaultDocId ? "Основной врач" : "Полный день",
+					shiftLabel: activeDoc
+						? "Ведёт приём"
+						: chairDefaultDocId
+							? "Основной врач"
+							: "Полный день",
 					shiftHours: "08:00–20:00",
 					startHour: 8,
 					endHour: 20,

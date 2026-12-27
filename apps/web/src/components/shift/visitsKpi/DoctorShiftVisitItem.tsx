@@ -55,10 +55,14 @@ export const DoctorShiftVisitItem: React.FC<DoctorShiftVisitItemProps> = ({
 				<strong className="today-schedule-name break-words leading-tight" style={{ color: "var(--ink)" }}>
 					{patient?.fullName?.trim() || "ФИО не заполнено"}
 				</strong>
-				<span className="today-schedule-reason break-words leading-tight">
+				<span className="today-schedule-reason line-clamp-2 break-words leading-tight">
 					{app.reason || "плановый осмотр"}
-					{manyDoctors && doctor ? ` · ${doctor.fullName}` : ""}
 				</span>
+				{manyDoctors && doctor ? (
+					<span className="text-xs text-[var(--ink-muted)] truncate leading-tight mt-0.5">
+						{doctor.fullName}
+					</span>
+				) : null}
 			</div>
 
 			<div style={{ display: "flex", alignItems: "center", gap: "6px", flexShrink: 0 }}>

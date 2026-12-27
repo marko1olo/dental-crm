@@ -75,7 +75,7 @@ export function QuickPresetChipsBar({
         <div className="col-span-4 sm:col-span-3">
           <div className="flex items-center justify-between gap-2 mb-1">
             <label className="text-xs font-medium text-[var(--ink-muted)] whitespace-nowrap leading-4">
-              Зубы (FDI)
+              Зубы
             </label>
           </div>
           <DenteInput

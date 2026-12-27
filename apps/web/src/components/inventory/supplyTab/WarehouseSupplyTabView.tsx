@@ -140,7 +140,9 @@ export const WarehouseSupplyTabView: React.FC<WarehouseSupplyTabViewProps> = ({
 						>
 							К дозакупке: {metrics.deficitCount} поз. ·{" "}
 							<span className="font-mono font-semibold text-[var(--ink)]">
-								{formatSupplyMoneyRu(metrics.totalDeficitKopecks)}
+								{metrics.totalDeficitKopecks > 0n
+									? formatSupplyMoneyRu(metrics.totalDeficitKopecks)
+									: "цена не указана"}
 							</span>
 						</span>
 					) : null}

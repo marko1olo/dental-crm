@@ -59,11 +59,40 @@ export function formatSupplyMoneyRu(
 	return formatKopecksHumanRu(kopecks);
 }
 
+export function formatSupplyUnitCostRu(
+	unitCostKopecks: number | string | bigint | null | undefined,
+): string {
+	const kopecks = toKopecksBigInt(unitCostKopecks);
+	if (kopecks === null || kopecks <= 0n) {
+		return "Цена не указана";
+	}
+	return formatKopecksHumanRu(kopecks);
+}
+
+export function formatSupplyLineEstimateRu(
+	lineTotalKopecks: number | string | bigint | null | undefined,
+	unitCostKopecks: number | string | bigint | null | undefined,
+): string {
+	const unitKopecks = toKopecksBigInt(unitCostKopecks);
+	if (unitKopecks === null || unitKopecks <= 0n) {
+		return "Цена не указана";
+	}
+	const totalKopecks = toKopecksBigInt(lineTotalKopecks);
+	if (totalKopecks === null) {
+		return "—";
+	}
+	return formatKopecksHumanRu(totalKopecks);
+}
+
 export function sumForecastEstimatedKopecks(
-	items: readonly Pick<ProcurementForecastItem, "estimatedLineTotalKopecks">[],
+	items: readonly Pick<ProcurementForecastItem, "estimatedLineTotalKopecks" | "estimatedUnitCostKopecks">[],
 ): bigint {
 	let total = 0n;
 	for (const item of items) {
+		const unit = toKopecksBigInt(item.estimatedUnitCostKopecks);
+		if (unit === null || unit <= 0n) {
+			continue;
+		}
 		const line = toKopecksBigInt(item.estimatedLineTotalKopecks);
 		if (line !== null) {
 			total += line;

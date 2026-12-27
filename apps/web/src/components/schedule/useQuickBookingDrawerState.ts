@@ -8,6 +8,7 @@ import { useQuickBookingDraft } from "./useQuickBookingDraft";
 import { useQuickBookingSubmit } from "./useQuickBookingSubmit";
 import { useQuickBookingStaff } from "./useQuickBookingStaff";
 import { useQuickBookingDateTime } from "./useQuickBookingDateTime";
+import { useScheduleSlotLease } from "./useScheduleSlotLease";
 import { onClinicEvent } from "../../lib/clinicEventBus";
 
 export function useQuickBookingDrawerState(props: QuickBookingDrawerProps) {
@@ -65,6 +66,17 @@ export function useQuickBookingDrawerState(props: QuickBookingDrawerProps) {
     startsAtLocal: slotSync.startsAtLocal, durationMinutes: slotSync.durationMinutes, onClose,
   });
 
+  const slotLease = useScheduleSlotLease({
+    isOpen: isOpen && !isEditing,
+    isSoloClinic,
+    startsAtLocal: slotSync.startsAtLocal,
+    durationMinutes: slotSync.durationMinutes,
+    chairId: slotSync.chairId,
+    doctorUserId: slotSync.doctorUserId,
+    patientId: patientSearch.patientId,
+    fromLocal,
+  });
+
   const submit = useQuickBookingSubmit({
     patientSearch, appointmentType, doctorUserId: slotSync.doctorUserId, dutyDoctorId: slotSync.dutyDoctorId,
     doctors, dutyDoc: slotSync.dutyDoc, chairId: slotSync.chairId, chairs, currentChair: slotSync.currentChair,
@@ -72,6 +84,8 @@ export function useQuickBookingDrawerState(props: QuickBookingDrawerProps) {
     reason: slotSync.reason, teethInput: slotSync.teethInput, comment: slotSync.comment, status: slotSync.status, isSoloClinic, collision,
     setSlotConflict: slotSync.setSlotConflict, setSubmitError: slotSync.setSubmitError, initialSlot, isEditing,
     editingAppointmentId, dashboard, setDashboard, loadDashboard, onAppointmentCreated, onAppointmentUpdated, onClose, fromLocal,
+    leaseToken: slotLease.leaseToken,
+    onLeaseConsumed: slotLease.markLeaseConsumed,
   });
 
   const handleSelectAppointmentType = useCallback((type: QuickBookingAppointmentType) => {
@@ -102,7 +116,11 @@ export function useQuickBookingDrawerState(props: QuickBookingDrawerProps) {
     timezone, toLocal, fromLocal, appointmentType, setAppointmentType, handleSelectAppointmentType,
     ...patientSearch, staff, doctors, assistants, chairs, isSoloClinic, ...slotSync,
     handleSelectDuration: slotSync.setDurationMinutes, collision, ...draft, isEditing,
-    editingAppointment: editingAppt, ...submit,
+    editingAppointment: editingAppt,
+    leaseToken: slotLease.leaseToken,
+    leasedByOtherNotice: slotLease.leasedByOtherNotice,
+    leaseRemainingSeconds: slotLease.remainingSeconds,
+    ...submit,
   };
 }
 

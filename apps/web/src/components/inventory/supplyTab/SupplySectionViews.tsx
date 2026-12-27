@@ -24,6 +24,7 @@ import {
 	buildSupplierNameMap,
 	formatClinicDateRu,
 	formatStockNumberRu,
+	formatSupplyLineEstimateRu,
 	formatSupplyMoneyRu,
 	getDocumentChannelLabel,
 	getOrderStatusMeta,
@@ -292,7 +293,7 @@ export const SupplyForecastSection: React.FC<SupplyForecastSectionProps> = ({
 							widthClass: "w-[130px]",
 							render: (item) => (
 								<span className="font-mono tabular-nums whitespace-nowrap text-[var(--ink)] font-medium">
-									{formatSupplyMoneyRu(item.estimatedLineTotalKopecks)}
+									{formatSupplyLineEstimateRu(item.estimatedLineTotalKopecks, item.estimatedUnitCostKopecks)}
 								</span>
 							),
 						},
@@ -349,7 +350,7 @@ export const SupplyForecastSection: React.FC<SupplyForecastSectionProps> = ({
 								<div className="flex items-center justify-between text-xs">
 									<span className="text-[var(--ink-muted)]">Оценочная сумма</span>
 									<span className="font-mono font-semibold tabular-nums text-[var(--ink)]">
-										{formatSupplyMoneyRu(item.estimatedLineTotalKopecks)}
+										{formatSupplyLineEstimateRu(item.estimatedLineTotalKopecks, item.estimatedUnitCostKopecks)}
 									</span>
 								</div>
 							</div>

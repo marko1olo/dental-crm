@@ -10,22 +10,25 @@ import type React from "react";
 import { Building2, Send } from "lucide-react";
 
 export interface BookingHeaderProps {
+	clinicName?: string | undefined;
 	title: string;
 	subtitle: string;
 	isTelegramContext: boolean;
 }
 
 export const BookingHeader: React.FC<BookingHeaderProps> = ({
+	clinicName,
 	title,
 	subtitle,
 	isTelegramContext,
 }) => {
+	const displayClinicName = clinicName?.trim() || "Стоматологический центр DENTE";
 	return (
 		<header className="dbw-header">
 			<div className="dbw-header-clinic">
 				<div className="flex items-center gap-1.5 min-w-0">
 					<Building2 size={15} className="shrink-0" />
-					<span className="truncate">Стоматологический центр DENTE</span>
+					<span className="truncate">{displayClinicName}</span>
 				</div>
 				{isTelegramContext && (
 					<div className="dbw-tg-inline-badge">

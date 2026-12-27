@@ -63,9 +63,12 @@ export function FinanceLedger({
 	const resolvePaymentDocumentLabel = (payment: Payment): string => {
 		if (!payment.documentId) return "Без привязанного документа";
 		const matchedTitle = billingDocumentTitleById.get(payment.documentId);
-		return matchedTitle
-			? `Документ: ${matchedTitle}`
-			: "Платёж по счёту или плану лечения";
+		if (matchedTitle) return `Документ: ${matchedTitle}`;
+		const linkedInvoiceId =
+			"invoiceId" in payment && typeof payment.invoiceId === "string"
+				? payment.invoiceId.trim()
+				: "";
+		return linkedInvoiceId ? "Платёж по счёту" : "Платёж по плану лечения";
 	};
 
 	const handleTaxCertificate = onOpenTaxCertificate

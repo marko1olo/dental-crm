@@ -491,3 +491,87 @@ export const DoubleRingActiveDot: React.FC<DoubleRingActiveDotProps> = ({
 		</g>
 	);
 };
+
+export interface ReferencePillLabelViewBox {
+	readonly x?: number | undefined;
+	readonly y?: number | undefined;
+	readonly width?: number | undefined;
+	readonly height?: number | undefined;
+}
+
+export type ReferencePillTone = "neutral" | "positive" | "negative" | "warning" | "accent";
+
+export interface ReferencePillLabelProps {
+	readonly viewBox?: ReferencePillLabelViewBox | undefined;
+	readonly text: string;
+	readonly tone?: ReferencePillTone | undefined;
+	readonly align?: "left" | "right" | undefined;
+}
+
+const REFERENCE_PILL_TONE_COLORS: Record<
+	ReferencePillTone,
+	{ readonly stroke: string; readonly fg: string }
+> = {
+	neutral: { stroke: "var(--line-strong)", fg: "var(--chart-axis)" },
+	positive: { stroke: "var(--chart-positive)", fg: "var(--chart-delta-pos-fg, var(--chart-positive))" },
+	negative: { stroke: "var(--chart-negative)", fg: "var(--chart-negative)" },
+	warning: { stroke: "var(--warn-fg)", fg: "var(--warn-fg)" },
+	accent: { stroke: "var(--primary)", fg: "var(--primary)" },
+};
+
+export const ReferencePillLabel: React.FC<ReferencePillLabelProps> = ({
+	viewBox,
+	text,
+	tone = "neutral",
+	align = "right",
+}) => {
+	const trimmed = text.trim();
+	if (!trimmed) return null;
+
+	const vbX = Number.isFinite(viewBox?.x) ? (viewBox?.x ?? 0) : 0;
+	const vbY = Number.isFinite(viewBox?.y) ? (viewBox?.y ?? 0) : 0;
+	const vbW = Number.isFinite(viewBox?.width) ? Math.max(0, viewBox?.width ?? 0) : 0;
+	const vbH = Number.isFinite(viewBox?.height) ? Math.max(0, viewBox?.height ?? 0) : 0;
+
+	const padX = 8;
+	const pillH = 20;
+	const estTextW = Math.ceil(trimmed.length * 6.2);
+	const rawPillW = estTextW + padX * 2;
+	const pillW = vbW > 0 ? Math.min(rawPillW, Math.max(24, vbW - 8)) : rawPillW;
+
+	const rawX = align === "left" ? vbX + 4 : vbW > 0 ? vbX + vbW - pillW - 4 : vbX + 4;
+	const maxClampedX = vbW > 0 ? Math.max(vbX, vbX + vbW - pillW) : rawX;
+	const clampedX = Math.min(Math.max(rawX, vbX), maxClampedX);
+
+	const rawY = vbY - pillH / 2;
+	const maxClampedY = vbH > 0 ? Math.max(vbY, vbY + vbH - pillH) : rawY;
+	const clampedY = Math.min(Math.max(rawY, vbY), maxClampedY);
+
+	const palette = REFERENCE_PILL_TONE_COLORS[tone];
+
+	return (
+		<g data-testid="chart-reference-pill" style={{ pointerEvents: "none" }}>
+			<rect
+				x={clampedX}
+				y={clampedY}
+				width={pillW}
+				height={pillH}
+				rx={pillH / 2}
+				fill="var(--paper)"
+				stroke={palette.stroke}
+				strokeWidth={1}
+			/>
+			<text
+				x={clampedX + pillW / 2}
+				y={clampedY + pillH / 2 + 3.5}
+				textAnchor="middle"
+				fill={palette.fg}
+				fontSize={10.5}
+				fontWeight={600}
+				style={{ fontVariantNumeric: "tabular-nums" }}
+			>
+				{trimmed}
+			</text>
+		</g>
+	);
+};

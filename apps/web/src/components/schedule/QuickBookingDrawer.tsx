@@ -451,6 +451,17 @@ export function QuickBookingDrawerBody({ state, props, isMobile = false }: Quick
         </section>
       )}
 
+      {state.leasedByOtherNotice && (
+        <div
+          className="rounded-xl border border-[var(--warning-line)] bg-[var(--warning-soft)] px-3 py-2 text-xs text-[var(--warning-ink)] flex items-start gap-2"
+          role="status"
+          data-testid="quick-booking-slot-leased-notice"
+        >
+          <Clock size={14} className="text-[var(--warning)] shrink-0 mt-0.5" aria-hidden="true" />
+          <span className="min-w-0 leading-snug">{state.leasedByOtherNotice}</span>
+        </div>
+      )}
+
       {/* Мягкий бейдж/алерт коллизии расписания со сроком готовности ЗТЛ (Мандат 8e) */}
       {state.collision?.labCollision?.hasCollision && (
         <div

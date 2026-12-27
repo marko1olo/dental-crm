@@ -98,8 +98,8 @@ export function QuickDurationAndSlotsSection({
         />
       )}
 
-      <div className="grid grid-cols-1 sm:grid-cols-12 gap-2.5 items-end">
-        <div className="sm:col-span-5 min-w-0">
+      <div className="grid grid-cols-1 gap-2 items-end">
+        <div className="min-w-0">
           <span className="text-xs font-semibold text-[var(--muted)] block mb-1">
             Начало
           </span>

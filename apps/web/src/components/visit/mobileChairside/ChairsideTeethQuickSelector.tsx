@@ -100,7 +100,7 @@ export const ChairsideTeethQuickSelector: React.FC<ChairsideTeethQuickSelectorPr
     <>
       <div className="mobile-chairside-grouped-card">
         <div className="mobile-chairside-card-title">
-          {isChild ? "Зубная формула детского приёма (FDI 51–85)" : "Зубная формула по квадрантам (FDI)"}
+          {isChild ? "Зубная формула детского приёма (51–85)" : "Зубная формула по квадрантам"}
         </div>
         <div className="p-3">
           <DenteButton
@@ -113,9 +113,9 @@ export const ChairsideTeethQuickSelector: React.FC<ChairsideTeethQuickSelectorPr
           >
             <span className="flex items-center gap-2">
               <CheckCircle2 className="w-4 h-4 text-emerald-600 dark:text-emerald-400 shrink-0" />
-              <span className="font-bold text-[14px]">Интактный ряд (Физиологическая норма)</span>
+              <span className="font-bold text-[14px]">Норма (интактный ряд)</span>
             </span>
-            <span className="text-[12px] opacity-80 font-medium">Все 32</span>
+            <span className="text-[12px] opacity-80 font-medium">{isPrimary ? "Все 20" : "Все 32"}</span>
           </DenteButton>
 
           <div className="mobile-quadrant-tabs">
@@ -204,6 +204,9 @@ export const ChairsideTeethQuickSelector: React.FC<ChairsideTeethQuickSelectorPr
             })}
             </div>
           </div>
+          <p className="m-0 mt-2 text-xs text-[var(--ink-muted)] leading-snug">
+            Нажмите на номер зуба, чтобы выбрать статус и поверхность.
+          </p>
         </div>
       </div>
 
