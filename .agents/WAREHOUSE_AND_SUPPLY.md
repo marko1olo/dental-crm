@@ -1,6 +1,8 @@
 # 📦 Warehouse, Supply Chain & Clinical Consumables Highway
 
-> **Срез синхронизации `2026-12-27 (21:18)` (`HEAD = d6b246a825`, `2e066974ac`, `d7a5c39509`, `6faa19747d`, `8d37b87cdf`, `83dc6e08` W9; отчёт `bd911261` коммитится L1 `--only`):**
+> **Срез синхронизации `2026-12-27 (Wave 2, HEAD = 63b015aa4e)`:**
+> - **✅ `4a9d971bed`:** выровнены BOM-коды `A16.07.003`/`A16.07.006` (вместе с `14/14` VAT mapper SSOT и `API_TSC_OK`). **✅ `82c103c3a6`:** `escapeHtml` SSOT (`SurgicalDrillProtocolA4Sheet.ts:18`, `renderTypographyAndCss.ts:13`), `findComponentKnowledge` **`19.2×`**.
+> *Ранее (`21:18`, `HEAD = d6b246a825`, `2e066974ac`, `d7a5c39509`, `6faa19747d`, `8d37b87cdf`, `83dc6e08` W9; отчёт `bd911261` коммитится L1 `--only`):*
 > - **✅ МДЛП заголовок ЦРПТ (`2e066974ac`):** `apps/api/src/services/daemons/mdlpOutboxDaemon.ts:184` переведён с `Bearer` на `Authorization: token`. **✅ Анти-дедлок PG18 `40P01` (`bd911261`):** `MdlpDisposalService.disposeBatch` переведён на батчевую выборку `inArray(sgtin)` + каноническую сортировку + `orderBy(asc(id)).for("update")`; 3 сломанных MDLP-теста починены.
 > - **🔴 Открытые хвосты (`2026-12-27`):** (1) `apps/web/src/components/inventory/supplyTab/index.tsx` — отсутствует `formatSupplyLineEstimateRu` (регрессия `merge`, ломает `rot050WarehouseAndGroupAFixes.test.tsx:38,208-209`); (2) `check:route-callers --live` (`CRITIQUE.md` батчи 35–37): `40` сирот, вкл. `treatment-consumables` writeoff (`9`), `itemCatalog` mutations (`8+`), `inventory/batches` `:param` дубли; (3) `procedureBomDefaultFallback.ts:56-57` (`defaultUnitCostRub`); (4) дубль эндпоинта `quick-writeoff-emergency-antishock` (`inventory` vs `treatment-consumables`).
 > *Ранее (`20:35`):*

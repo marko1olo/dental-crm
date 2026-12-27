@@ -1,4 +1,5 @@
 import React, { useCallback, useEffect, useState } from "react";
+import { buildSmartMobileShortName } from "@dental/shared";
 import { ChevronDown, ChevronUp, KeyRound, Package, QrCode, ShieldAlert, ShieldCheck, Smartphone } from "lucide-react";
 import {
 	fetchClinicLicenseStatusApi,
@@ -11,11 +12,54 @@ import {
 	type ClinicMobileAppApkBuildResultDto,
 	type ClinicMobileAppSettingsDto,
 } from "../../../services/settingsApi";
+import { extractStaffTokenClaims } from "../../../lib/denteRequestHeaders";
+import { readDenteStaffToken } from "../../../lib/safeLocalStorage";
 import { clientLogger } from "../../../services/logging/clientLogger";
 import { useAppStore } from "../../../store/appStore";
 import { showToast } from "../../GlobalToast";
 import { DenteBadge, DenteButton, DenteCheckbox, DenteFileDropzone, DenteInput } from "../../ui/index.js";
 import { ClinicOfflineLicenseSection } from "./ClinicOfflineLicenseSection";
+
+// Соответствует backend permission: "settings.read" (whitelabelRoutes.ts:479, permissionMatrix.ts).
+// В GRANULAR_STAFF_ROLES есть owner (director/admin — алиасы owner); system_admin — роль backend ROLE_PERMISSIONS.
+const MOBILE_APP_READ_ROLES = new Set<string>([
+	"owner",
+	"director",
+	"admin",
+	"head_doctor",
+	"manager",
+	"accountant",
+	"senior_admin",
+	"administrator",
+	"registrar",
+	"senior_nurse",
+	"system_admin",
+]);
+
+export function extractRoleFromStaffToken(
+	staffToken: string | null | undefined,
+): string | null {
+	return extractStaffTokenClaims(staffToken).role;
+}
+
+export function resolveEffectiveMobileAppRole(params: {
+	readonly staffToken?: string | null | undefined;
+	readonly workspaceRole?: string | undefined;
+}): string | undefined {
+	const tokenRole = extractRoleFromStaffToken(params.staffToken);
+	if (tokenRole) return tokenRole;
+	const fallback = params.workspaceRole?.trim();
+	return fallback ? fallback : undefined;
+}
+
+export function canReadMobileAppSettingsRole(
+	role: string | undefined,
+	profileMode: string | undefined,
+): boolean {
+	if (profileMode === "solo_doctor") return true;
+	if (!role) return false;
+	return MOBILE_APP_READ_ROLES.has(role.trim().toLowerCase());
+}
 
 // Соответствует backend permission: "settings.write" (whitelabelRoutes.ts:631,653)
 // В GRANULAR_STAFF_ROLES есть owner (director/admin — алиасы owner); system_admin — роль backend ROLE_PERMISSIONS.
@@ -128,32 +172,7 @@ function formatLicensePlanTierLabel(rawTier?: string | null): string {
 	return `Тариф: ${rawTier}`;
 }
 
-const GENERIC_CLINIC_PREFIX_RE = /^(?:ооо|ип|зао|оао|ао)?\s*[«"]?(?:стоматологическая\s+клиника|клиника\s+стоматологии|стоматология|клиника)\s+/i;
-
-export function buildSmartMobileShortName(appName: string, rawShortName?: string | null): string {
-	const cleanName = appName.trim();
-	const cleanShort = (rawShortName ?? "").trim();
-	const isMidWordSlice =
-		cleanShort.length > 0 &&
-		cleanName.length > cleanShort.length &&
-		cleanName.startsWith(cleanShort) &&
-		!/\s/.test(cleanName.charAt(cleanShort.length));
-
-	if (cleanShort && !isMidWordSlice) {
-		return cleanShort.slice(0, 16).trim();
-	}
-
-	const withoutPrefix = cleanName.replace(GENERIC_CLINIC_PREFIX_RE, "").replace(/[«»"]/g, "").trim();
-	const candidate = withoutPrefix.length >= 2 ? withoutPrefix : cleanName;
-	if (candidate.length <= 16) return candidate;
-
-	const slice16 = candidate.slice(0, 16);
-	const lastSpace = slice16.lastIndexOf(" ");
-	if (lastSpace >= 3) {
-		return slice16.slice(0, lastSpace).trim();
-	}
-	return slice16.trim();
-}
+export { buildSmartMobileShortName };
 
 export interface ClinicMobileAppAndLicenseCardProps {
 	readonly roleOverride?: string | undefined;
@@ -172,11 +191,18 @@ export const ClinicMobileAppAndLicenseCard: React.FC<ClinicMobileAppAndLicenseCa
 } = {}) => {
 	const storeRole = useAppStore((s) => s.selectedWorkspaceRole);
 	const storeProfileMode = useAppStore((s) => s.dashboard?.clinicSettings?.profile?.mode);
-	const selectedRole = roleOverride ?? storeRole;
+	const effectiveRole =
+		roleOverride ??
+		resolveEffectiveMobileAppRole({
+			staffToken: readDenteStaffToken(),
+			workspaceRole: storeRole,
+		});
 	const profileMode = clinicModeOverride ?? storeProfileMode;
+	const canReadMobileApp = canReadMobileAppSettingsRole(effectiveRole, profileMode);
 	const canManageAndroidBuild =
-		profileMode === "solo_doctor" || MOBILE_APP_BUILD_ROLES.has(selectedRole.trim().toLowerCase());
-	const canManageOfflineLicense = canManageOfflineLicenseRole(selectedRole, profileMode);
+		profileMode === "solo_doctor" ||
+		(effectiveRole !== undefined && MOBILE_APP_BUILD_ROLES.has(effectiveRole.trim().toLowerCase()));
+	const canManageOfflineLicense = canManageOfflineLicenseRole(effectiveRole, profileMode);
 
 	const [appConfig, setAppConfig] = useState<ClinicMobileAppSettingsDto | null>(null);
 	const [license, setLicense] = useState<ClinicLicenseStatusDto | null>(initialLicense);
@@ -202,23 +228,28 @@ export const ClinicMobileAppAndLicenseCard: React.FC<ClinicMobileAppAndLicenseCa
 	const [lastBuildResult, setLastBuildResult] = useState<ClinicMobileAppApkBuildResultDto | null>(null);
 
 	const loadCardData = useCallback(async (signal?: AbortSignal) => {
+		const appPromise = canReadMobileApp
+			? fetchClinicMobileAppSettingsApi(signal ? { signal } : undefined)
+			: Promise.resolve(null);
 		const [appRes, licRes] = await Promise.allSettled([
-			fetchClinicMobileAppSettingsApi(signal ? { signal } : undefined),
+			appPromise,
 			fetchClinicLicenseStatusApi(signal ? { signal } : undefined),
 		]);
 		if (signal?.aborted) return;
 
-		if (appRes.status === "fulfilled") {
-			setAppConfig(appRes.value);
-			setAppName(appRes.value.appName);
-			setShortName(buildSmartMobileShortName(appRes.value.appName, appRes.value.shortName));
-			setClinicSlug(appRes.value.clinicSlug);
-			setAndroidPackageId(appRes.value.androidPackageId ?? "");
-			setIsEnabled(appRes.value.isEnabled);
-		} else {
-			clientLogger.warn("[ClinicMobileAppAndLicenseCard] Не удалось загрузить настройки приложения", appRes.reason, {
-				module: "Settings",
-			});
+		if (canReadMobileApp) {
+			if (appRes.status === "fulfilled" && appRes.value) {
+				setAppConfig(appRes.value);
+				setAppName(appRes.value.appName);
+				setShortName(buildSmartMobileShortName(appRes.value.appName, appRes.value.shortName));
+				setClinicSlug(appRes.value.clinicSlug);
+				setAndroidPackageId(appRes.value.androidPackageId ?? "");
+				setIsEnabled(appRes.value.isEnabled);
+			} else if (appRes.status === "rejected") {
+				clientLogger.warn("[ClinicMobileAppAndLicenseCard] Не удалось загрузить настройки приложения", appRes.reason, {
+					module: "Settings",
+				});
+			}
 		}
 
 		if (licRes.status === "fulfilled") {
@@ -237,7 +268,7 @@ export const ClinicMobileAppAndLicenseCard: React.FC<ClinicMobileAppAndLicenseCa
 				setLicenseLoadError(message);
 			}
 		}
-	}, []);
+	}, [canReadMobileApp]);
 
 	const handleReloadLicense = useCallback(async () => {
 		if (isReloadingLicense) return;
@@ -448,7 +479,7 @@ export const ClinicMobileAppAndLicenseCard: React.FC<ClinicMobileAppAndLicenseCa
 				<div className="flex items-center gap-2">
 					<Smartphone className="w-4 h-4 text-[var(--primary)] shrink-0" strokeWidth={1.75} />
 					<h3 className="text-sm font-semibold text-[var(--ink)] m-0">
-						Мобильное приложение клиники и лицензия
+						{canReadMobileApp ? "Мобильное приложение клиники и лицензия" : "Лицензия клиники"}
 					</h3>
 				</div>
 				{license ? (() => {
@@ -512,66 +543,70 @@ export const ClinicMobileAppAndLicenseCard: React.FC<ClinicMobileAppAndLicenseCa
 				</div>
 			) : null}
 
-			<div className="grid grid-cols-1 lg:grid-cols-[minmax(0,1.75fr)_minmax(0,1.15fr)_minmax(0,1fr)] gap-3 min-w-0">
-				<DenteInput
-					label="Название приложения"
-					value={appName}
-					containerClassName="min-w-0 w-full"
-					onChange={(e) => setAppName(e.target.value)}
-					placeholder="Например: Стоматология Улыбка"
-				/>
-				<DenteInput
-					label="Короткое имя на экране"
-					value={shortName}
-					containerClassName="min-w-0 w-full"
-					onChange={(e) => setShortName(e.target.value)}
-					placeholder="Улыбка"
-				/>
-				<DenteInput
-					label="Адрес кабинета пациента"
-					value={clinicSlug}
-					containerClassName="min-w-0 w-full"
-					onChange={(e) => setClinicSlug(e.target.value)}
-					placeholder="ulybka-clinic"
-				/>
-			</div>
+			{canReadMobileApp ? (
+				<>
+					<div className="grid grid-cols-1 lg:grid-cols-[minmax(0,1.75fr)_minmax(0,1.15fr)_minmax(0,1fr)] gap-3 min-w-0">
+						<DenteInput
+							label="Название приложения"
+							value={appName}
+							containerClassName="min-w-0 w-full"
+							onChange={(e) => setAppName(e.target.value)}
+							placeholder="Например: Стоматология Улыбка"
+						/>
+						<DenteInput
+							label="Короткое имя на экране"
+							value={shortName}
+							containerClassName="min-w-0 w-full"
+							onChange={(e) => setShortName(e.target.value)}
+							placeholder="Улыбка"
+						/>
+						<DenteInput
+							label="Адрес кабинета пациента"
+							value={clinicSlug}
+							containerClassName="min-w-0 w-full"
+							onChange={(e) => setClinicSlug(e.target.value)}
+							placeholder="ulybka-clinic"
+						/>
+					</div>
 
-			<div className="flex flex-wrap items-center justify-between gap-3">
-				<DenteCheckbox
-					checked={isEnabled}
-					onCheckedChange={setIsEnabled}
-					label="Включить мобильный кабинет для пациентов клиники"
-				/>
+					<div className="flex flex-wrap items-center justify-between gap-3">
+						<DenteCheckbox
+							checked={isEnabled}
+							onCheckedChange={setIsEnabled}
+							label="Включить мобильный кабинет для пациентов клиники"
+						/>
 
-				<div className="flex flex-wrap items-center gap-2">
-					<DenteButton
-						type="button"
-						variant="secondary"
-						size="sm"
-						loading={isLoadingTent}
-						leftIcon={<QrCode strokeWidth={1.75} />}
-						onClick={() => void handleLoadTableTent()}
-						data-testid="clinic-mobile-app-table-tent-btn"
-					>
-						QR-карточка для стойки
-					</DenteButton>
-					<DenteButton
-						type="button"
-						variant="secondary"
-						size="sm"
-						loading={isSaving}
-						onClick={() => void handleSaveMobileApp()}
-						data-testid="clinic-mobile-app-save-btn"
-					>
-						Сохранить приложение
-					</DenteButton>
-				</div>
-			</div>
+						<div className="flex flex-wrap items-center gap-2">
+							<DenteButton
+								type="button"
+								variant="secondary"
+								size="sm"
+								loading={isLoadingTent}
+								leftIcon={<QrCode strokeWidth={1.75} />}
+								onClick={() => void handleLoadTableTent()}
+								data-testid="clinic-mobile-app-table-tent-btn"
+							>
+								QR-карточка для стойки
+							</DenteButton>
+							<DenteButton
+								type="button"
+								variant="secondary"
+								size="sm"
+								loading={isSaving}
+								onClick={() => void handleSaveMobileApp()}
+								data-testid="clinic-mobile-app-save-btn"
+							>
+								Сохранить приложение
+							</DenteButton>
+						</div>
+					</div>
 
-			{tentUrl ? (
-				<div className="text-xs text-[var(--ink-muted)] px-3 py-2 rounded-lg bg-[var(--paper-soft)] border border-[var(--line)] break-all">
-					Ссылка для установки на ресепшене: <strong className="text-[var(--ink)]">{tentUrl}</strong>
-				</div>
+					{tentUrl ? (
+						<div className="text-xs text-[var(--ink-muted)] px-3 py-2 rounded-lg bg-[var(--paper-soft)] border border-[var(--line)] break-all">
+							Ссылка для установки на ресепшене: <strong className="text-[var(--ink)]">{tentUrl}</strong>
+						</div>
+					) : null}
+				</>
 			) : null}
 
 			{canManageOfflineLicense ? (

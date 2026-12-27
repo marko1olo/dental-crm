@@ -1,5 +1,6 @@
 # TOM 08Q — МАСТЕР-ПЛАН ЛИКВИДАЦИИ CSS-ЗООПАРКА (1,260 CSS → ЕДИНАЯ СИСТЕМА UI-ПРИМИТИВОВ `Dente*`) ДЛЯ ВОЛНЫ ГЕЛИЕВ / ГИДРОГЕНОВ
 
+> **Синхронизация шапки `2026-12-27` (`HEAD = 63b015aa4e`):** актуальные CSS/UI хвосты — `max-[768px]:` trap (`3` прод + `2` теста), `rtl:`-вариант отсутствует (`0` живых остатков → `.dente-rtl-mirror-icon`), противоречие `font-mono` vs `checkoutLayout.css:103-108` (`web_font_mono_money_slashed_zero=206/95`), `topbar.css:110-114` (`<=1480px`), неслойный CSS vs `hidden sm:flex` (прецедент `staffProfile.css:413` очищен в R3 `08522747`); `3596fc8f44` закрыл `tablet768-plans-brandbar` R5 (`ACCEPT 9.6/10`).
 > **Статус:** ГОТОВ К ЗАПУСКУ РОЯ (Helium / Hydrogen Execution Blueprint)  
 > **Дата среза:** 2026-12-21 | **Автор:** L1 Architecture (Neon High)  
 > **Зачем этот том:** По фактическому замеру на диске в `apps/web/src` лежит **1,260 CSS-файлов** (`761` в `components/`, `472` в `styles/`, `21` в `pages/`, `6` в корне/`features`/`i18n`/`pwa`), которые конфликтуют и перебивают **34 уже готовых UI-примитива** в `apps/web/src/components/ui/Dente*.tsx`. Из-за этого на живых PNG (`round_104` / `round_105`) вылезают:

@@ -1,5 +1,6 @@
 # Том 08S — Универсальный Agent Harness v2: экономика токенов (DeepSeek / мульти-LLM Relay), модульный MCP, 3 среды и кросс-девайсная синхронизация
 
+> **Синхронизация шапки `2026-12-27` (`HEAD = 63b015aa4e`):** **`63b015aa4e`** зафиксировал `ai_hardcoded_domain_count=0` (`Guard-Hardener V19`), `agentSessionRoutes.ts:556-579` (на диске: `GET /messages` → `404 NotFound` для удалённой/чужой сессии, ждёт L1 `--only`), `DDL 0354` уже применён (вершина `DDL 0359`). Исторический текст ниже (`2026-12-22`) сверять с [`AI_ASSISTANT_RULES.md`](../../AI_ASSISTANT_RULES.md).
 > **Статус:** Архитектурный SSOT-чертёж (`2026-12-22`), дополняет [`08J`](./08J_AI_EVAL_FLYWHEEL_VOICE_CLINICAL_BENCHMARK_AND_ZERO_HALLUCINATION_ARCHITECTURE.md), [`08R`](./08R_SEALED_VPS_AI_GATEWAY_ARCHITECTURE_AND_RUNBOOK.md), [`08O`](./08O_OMNI_OFFLINE_5_PLATFORMS_ARCHITECTURE.md), [`.agents/rules/ai_assistant.md`](../../rules/ai_assistant.md) и [`.agents/AI_ASSISTANT_RULES.md`](../../AI_ASSISTANT_RULES.md).
 > **Назначение:** Перевести ИИ-ассистента DENTE CRM из состояния «72 схемы с ломающимся KV-кэшем и частичной синхронизацией» в **единый провайдер-независимый агентный харнесс**, который:
 > 1. Управляет **всеми 18 доменами CRM (`1 598` OpenAPI-операций / `286` регистраций роутов)** без раздувания контекста и потери внимания.

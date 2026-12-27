@@ -554,7 +554,13 @@ export async function registerAgentSessionRoutes(server: FastifyInstance): Promi
 				const query = parseResult.data;
 
 				const existing = await getSessionFromDb(id, organizationId, tx);
-				if (existing && isForeignUserSession(existing.userId, principal.userId)) {
+				if (!existing) {
+					return reply.code(404).send({
+						error: "NotFound",
+						message: "Сессия диалога не найдена",
+					});
+				}
+				if (isForeignUserSession(existing.userId, principal.userId)) {
 					return reply.code(403).send({ error: "Forbidden", message: "Доступ к чужой сессии ассистента запрещён" });
 				}
 
@@ -567,7 +573,7 @@ export async function registerAgentSessionRoutes(server: FastifyInstance): Promi
 
 				return {
 					sessionId: id,
-					runtimeMode: existing?.lastRuntimeMode ?? null,
+					runtimeMode: existing.lastRuntimeMode ?? null,
 					messages,
 					data: messages,
 					total: messages.length,

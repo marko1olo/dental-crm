@@ -172,7 +172,7 @@ import { logger } from "./logger";
 
 export const onboardingStorageKey = "dental-crm:onboarding:v1";
 
-export const denteAdminSecretHeaderName = "x-dente-admin-secret";
+export { denteAdminSecretHeaderName } from "../lib/denteRequestHeaders";
 
 export function normalizedLocalOrganizationId(
 	organizationId: string | null | undefined,

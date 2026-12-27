@@ -35,9 +35,9 @@ import {
 	unwrapApiEnvelope,
 } from "../../lib/apiResponseHandler";
 import {
-	denteAdminSecretHeaderName,
 	denteClinicalMutationHeaders,
 	denteClinicalReadHeaders,
+	stripForbiddenAdminSecret,
 } from "../../lib/denteRequestHeaders";
 import { clientLogger } from "../../services/logging/clientLogger";
 
@@ -53,16 +53,14 @@ function buildSanitizedExtraHeaders(
 	extra: Readonly<Record<string, string>> | undefined,
 	stripContentType: boolean,
 ): Record<string, string> {
-	const cleaned: Record<string, string> = {};
-	if (!extra) return cleaned;
-	const forbiddenLower = denteAdminSecretHeaderName.toLowerCase();
-	for (const [key, value] of Object.entries(extra)) {
-		const lower = key.toLowerCase();
-		if (lower === forbiddenLower) continue;
-		if (stripContentType && lower === "content-type") continue;
-		cleaned[key] = value;
+	const cleaned = stripForbiddenAdminSecret(extra);
+	if (!stripContentType) return cleaned;
+	const out: Record<string, string> = {};
+	for (const [key, value] of Object.entries(cleaned)) {
+		if (key.toLowerCase() === "content-type") continue;
+		out[key] = value;
 	}
-	return cleaned;
+	return out;
 }
 
 function readCleanStatusFallback(status: number, actionLabel: string): string {

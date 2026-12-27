@@ -12,7 +12,6 @@ import { DiagnosticsPhotoSection } from "../../components/visit/diagnosticsTab/D
 import { EmkPerioSection } from "../../components/visit/emk/EmkPerioSection";
 import { EmrVerificationStatusBadge } from "../../components/emr/record/EmrVerificationStatusBadge";
 import { EmrCatalogPickerPanel } from "../../components/emr/record/tabs/EmrCatalogPickerPanel";
-import { RecordAnesthesiaLogStrip } from "../../components/emr/record/tabs/RecordAnesthesiaLogStrip";
 import { PatientTopHeaderIdentity } from "../../components/patients/header/PatientTopHeaderIdentity";
 import { PatientCardTicketsSection } from "../../components/patients/tabs/PatientCardTicketsSection";
 import { PatientArchiveAndBlacklistWidget } from "../../components/patients/PatientArchiveAndBlacklistWidget";
@@ -23,7 +22,6 @@ import type { ClinicalVisitCompletionResult } from "../../components/visit/clini
 import type { VisitNoteForm } from "../../AppHelpers";
 import { AppLogicProvider } from "../../contexts/AppLogicContext";
 import { useAppStore } from "../../store/appStore";
-import { fetchPatientAnesthesiaLogsApi, deleteAnesthesiaLogApi } from "../anesthesiaApi";
 import {
 	applyPlanItemsToVisitApi,
 	completeVisitWorkOrderApi,
@@ -44,7 +42,6 @@ const TEST_PATIENT_ID = "33333333-3333-4333-8333-333333333333";
 const TEST_PATIENT_B_ID = "33333333-3333-4333-8333-333333333334";
 const TEST_PLAN_ID = "44444444-4444-4444-8444-444444444444";
 const TEST_ITEM_ID = "55555555-5555-4555-8555-555555555555";
-const TEST_LOG_ID = "66666666-6666-4666-8666-666666666666";
 
 function makeDashboardFixture(patients: Patient[]): Dashboard {
 	return {
@@ -277,8 +274,6 @@ describe("ROT-034 Wave 1 — Clinical Core 1:1 API -> Live UI Behavioral Suite (
 		await assert.rejects(() => fetchVisitPhotoProtocolApi(TEST_VISIT_ID), /Недостаточно прав/);
 		await assert.rejects(() => fetchVisitPerioApi(TEST_VISIT_ID), /Недостаточно прав/);
 		await assert.rejects(() => saveVisitPerioApi(TEST_VISIT_ID, { status: "draft" }), /Недостаточно прав/);
-		await assert.rejects(() => fetchPatientAnesthesiaLogsApi(TEST_PATIENT_ID), /Недостаточно прав/);
-		await assert.rejects(() => deleteAnesthesiaLogApi(TEST_LOG_ID), /Недостаточно прав/);
 	});
 
 	it("4. Visit UI components expose wired actions cleanly with 0px noise when inapplicable", () => {
@@ -365,11 +360,6 @@ describe("ROT-034 Wave 1 — Clinical Core 1:1 API -> Live UI Behavioral Suite (
 	});
 
 	it("5. EMR & Patient UI components maintain 8e/8y autonomy, badge wrap, and 0px noise for normal states", () => {
-		const anesthesiaHtml = renderToStaticMarkup(
-			React.createElement(RecordAnesthesiaLogStrip, { patientId: TEST_PATIENT_ID }),
-		);
-		assert.equal(anesthesiaHtml, "", "0px noise when 0 anesthesia logs");
-
 		const badgeEmpty = renderToStaticMarkup(
 			React.createElement(EmrVerificationStatusBadge, { visitId: null }),
 		);

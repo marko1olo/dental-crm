@@ -1,5 +1,6 @@
 # Том 08S-OSS — Бенчмарк 11 open-source харнесс-решений GitHub (2025–2026) и спецификация портирования в DENTE CRM
 
+> **Синхронизация шапки `2026-12-27` (`HEAD = 63b015aa4e`):** исторический read-only бенчмарк `2026-12-22`; актуальные статусы AI harness / `ai_hardcoded_domain_count=0` (`63b015aa4e`) / `onDeviceStt` (`0/13`) см. в [`AI_ASSISTANT_RULES.md`](../../AI_ASSISTANT_RULES.md) и [`SYSTEMIC_ROT_RATCHET.md`](../../../SYSTEMIC_ROT_RATCHET.md).
 > **Статус:** Архитектурная спецификация разведки (`2026-12-22`, Neon-15, строго READ-ONLY по коду).
 > **Связка:** Дополняет [`08S`](./08S_UNIVERSAL_AGENT_HARNESS_TOKEN_ECONOMICS_MCP_AND_CROSS_DEVICE_SYNC.md), [`08J`](./08J_AI_EVAL_FLYWHEEL_VOICE_CLINICAL_BENCHMARK_AND_ZERO_HALLUCINATION_ARCHITECTURE.md), [`08R`](./08R_SEALED_VPS_AI_GATEWAY_ARCHITECTURE_AND_RUNBOOK.md), [`.agents/rules/ai_assistant.md`](../../rules/ai_assistant.md).
 > **Обозначения доказательств:**

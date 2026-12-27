@@ -196,6 +196,33 @@ describe("Agent Session & Dialogue History Routes", () => {
 		assert.equal(patched.summary, "Обновленный клинический план");
 		assert.equal(patched.activeView, "Расписание");
 
+		// Empty existing session still returns 200 []
+		const emptyCreateRes = await server.inject({
+			method: "POST",
+			url: "/api/agent/sessions",
+			headers: { [CLINIC_TOKEN_HEADER]: tokenA },
+			payload: { title: "Пустая сессия" },
+		});
+		assert.equal(emptyCreateRes.statusCode, 201);
+		const emptySessionId = emptyCreateRes.json().id;
+		const emptyMsgsRes = await server.inject({
+			method: "GET",
+			url: `/api/agent/sessions/${emptySessionId}/messages`,
+			headers: { [CLINIC_TOKEN_HEADER]: tokenA },
+		});
+		assert.equal(emptyMsgsRes.statusCode, 200);
+		assert.equal(emptyMsgsRes.json().total, 0);
+		assert.deepEqual(emptyMsgsRes.json().messages, []);
+
+		// Missing session UUID returns 404 NotFound (consistent with GET /sessions/:id and /events)
+		const missingMsgsRes = await server.inject({
+			method: "GET",
+			url: "/api/agent/sessions/99999999-9999-4999-8999-999999999999/messages",
+			headers: { [CLINIC_TOKEN_HEADER]: tokenA },
+		});
+		assert.equal(missingMsgsRes.statusCode, 404);
+		assert.equal(missingMsgsRes.json().error, "NotFound");
+
 		// Delete session
 		const delRes = await server.inject({
 			method: "DELETE",
@@ -204,6 +231,15 @@ describe("Agent Session & Dialogue History Routes", () => {
 		});
 		assert.equal(delRes.statusCode, 200);
 		assert.equal(delRes.json().success, true);
+
+		// Soft-deleted session returns 404 NotFound on GET /messages
+		const deletedMsgsRes = await server.inject({
+			method: "GET",
+			url: `/api/agent/sessions/${sessionId}/messages`,
+			headers: { [CLINIC_TOKEN_HEADER]: tokenA },
+		});
+		assert.equal(deletedMsgsRes.statusCode, 404);
+		assert.equal(deletedMsgsRes.json().error, "NotFound");
 	});
 
 	it("6. Enforces .strict() validation and isolates memory fallback messages across tenants (BOLA) + searches ?q=", async () => {
@@ -255,16 +291,18 @@ describe("Agent Session & Dialogue History Routes", () => {
 			"Search ?q= must match message content",
 		);
 
-		// Tenant B must not read messages or delete Tenant A's session even in fallback store
+		// Tenant B must receive 404 NotFound (consistent with GET /sessions/:id and /events)
 		const crossMsgsRes = await server.inject({
 			method: "GET",
 			url: `/api/agent/sessions/${sessionAId}/messages`,
 			headers: { [CLINIC_TOKEN_HEADER]: tokenB },
 		});
-		assert.ok(
-			crossMsgsRes.statusCode === 404 || (crossMsgsRes.statusCode === 200 && crossMsgsRes.json().messages.length === 0),
-			`Tenant B must never receive Tenant A messages, got ${crossMsgsRes.statusCode}: ${crossMsgsRes.body}`,
+		assert.equal(
+			crossMsgsRes.statusCode,
+			404,
+			`Tenant B must receive 404 for Tenant A messages, got ${crossMsgsRes.statusCode}: ${crossMsgsRes.body}`,
 		);
+		assert.equal(crossMsgsRes.json().error, "NotFound");
 
 		const crossDelRes = await server.inject({
 			method: "DELETE",
