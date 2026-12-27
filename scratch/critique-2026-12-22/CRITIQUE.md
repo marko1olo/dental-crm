@@ -1239,3 +1239,25 @@ CSS-долг — override-слои. z-index и TODO — образцово.
 - **check:med-device-redlines: Exit 1** — ratchet-concrete-drug-dosage 1>0:
   surgicalPackagePrintEngine.ts:462 — конкретная дозировка в печатной форме
   («Нимесил 100 мг, Нурофен 400 мг») вместо назначенной дозы.
+
+## Батч 42 — buttons/css/hooks зелёные; test-safety 2 потолка (L1)
+
+- **check:buttons ✅0** (0 circus violations), **check:css-tokens ✅0**
+  (все var() разрешаются; advisory teal-dark 1 место),
+  **check:react-hooks ✅0** (3380 файлов, нарушений нет).
+- **check:test-safety: Exit 1** — 2 превышения потолков V9:
+  conditional_db_skip_debt в anesthesiaAndImplantsFixerRedTeam.test.ts:107
+  (5/2 hits) и silent_db_early_return_debt в
+  outpatientTemplatesAndBomSanpinWiring.test.ts:196 (8/3). Оба файла —
+  новые/недавние тесты, потолки не пересняты под них. Рецепт след. агенту:
+  переписать DB-скипы на явные skip-obъекты с причиной либо поднять
+  потолки документально с обоснованием (allowlist расширять запрещает гейт).
+- Таблица check:ready на 27.12 (L1 прогоны): зелёные — diff(не гонял
+  отдельно), encoding, stub-overrides, doors-правило API, med-licenses,
+  migration-drift, route-factories, superuser, fetch-response,
+  dynamic-imports, dice, buttons, css-tokens, react-hooks (14);
+  красные — doors(1 orphan), hygiene(4), i18n(63), med-device(1),
+  backend-rot(1), openapi(stale), ratchet(silent-catch 6 + source-grep 1
+  + floor −660), route-callers(40 сирот), test-safety(2), ui-purity
+  мониторы (1892+26) (9 групп); tsc web 20 dirty / 151 origin,
+  api-tsc 20. copy-slop не гонял (diff-режим) — UNKNOWN.
