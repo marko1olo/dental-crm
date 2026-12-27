@@ -989,6 +989,24 @@ MD-долг 40 файлов >700L, PG-кластеры в git выросли д�
 - check:ready в package.json гоняет ~23 гейта одной командой — состав
   правильный; фактический Exit по дереву сейчас красный минимум по
   doors(1) + ratchet(3 пункта) + tsc(20/151).
+
+## Батч 29 — orphan AccountingPeriodsModal и silent-catch 6 (L1)
+
+### AccountingPeriodsModal (doors, 1 нарушение)
+- Единственный референс вне файла — тест
+  routeWave3bFinanceLeasesTelephony6G.test.tsx. Файл не импортируется
+  боевым кодом. Рецепт след. агенту: либо смонтировать в finance-тулбар
+  (естественное место по имени), либо удалить вместе с тестом.
+
+### Silent-catch 6 (ratchet) — анатомия для фикса
+- Все 6 сайтов — fail-safe паттерны с осознанными комментариями:
+  useAppUpdate.ts:400 (dirty-проверка черновика), lazyWithRetry.ts:171
+  («не делаем внезапный reload»), pwaUpdateReload.ts:25/40/50 (лимитер
+  перезагрузок PWA), signatureSvgSanitize.ts:301 (парсинг SVG-подписи
+  ставит failed-сообщение). Поведение fail-safe обоснованно, но правило
+  ratchet требует лог/throw — фикс формы: одна строка clientLogger.warn
+  в каждый catch, семантику не менять. Шесть однословных правок;
+  след. агенту делать первым — разблокирует ratchet.
 - **9a78f2f057 (2026-12-26)** «shrink 109->15 files (−9474L), single clean
   A5 modal» (ROT-061 W3): удалён PrescriptionStudioModal.tsx, который
   оркестратор импортирует по старому пути.
