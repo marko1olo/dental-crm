@@ -916,6 +916,21 @@ MD-долг 40 файлов >700L, PG-кластеры в git выросли д�
   "prescriptions". Пропсы выровнены — переписывать вызов не надо.
 - Проверка после фикса: точечный web-tsc по файлу оркестратора +
   prescriptionStudioSSOT тест.
+
+## Батч 25 — потребители anesthesiaEngine: живые, не симуляторы (L1)
+
+- Импорты (проверено rg -F по трём прод-файлам):
+  VisitEmkInteractiveStage.tsx:16 и ChairsideProtocolsSection.tsx:21 —
+  `postQuickCarpuleWriteoff` (списание карпулы анестетика при приёме —
+  ЖИВАЯ складская функция, не симулятор);
+  toothDrawerTypes.ts:2 — тип `AnesthesiaCalculationResult`.
+- Противоречие волны ROT-061: purge по коммиту 05ba906352 целился в
+  «simulators», но снёс модуль с боевыми функциями списания/типами,
+  потребители в visit/emk и mobile chairside остались.
+- Рецепт след. агенту: восстановить из 05ba906352^ только
+  postQuickCarpuleWriteoff + AnesthesiaCalculationResult (точечно,
+  не весь файл), либо переписать потребителей на инвентарный движок.
+  Симуляторы-расчётные из того же файла НЕ воскрешать без решения владельца.
 - **9a78f2f057 (2026-12-26)** «shrink 109->15 files (−9474L), single clean
   A5 modal» (ROT-061 W3): удалён PrescriptionStudioModal.tsx, который
   оркестратор импортирует по старому пути.
