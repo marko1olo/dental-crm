@@ -15,6 +15,7 @@ interface SecurityColumnProps {
 	setCanManageImports: (val: boolean) => void;
 	activeTabMobile: string;
 	onStaffSecuritySaved?: (() => void) | undefined;
+	clinicTimezone?: string | null | undefined;
 }
 
 export const StaffProfileSecurityColumn: React.FC<SecurityColumnProps> = ({
@@ -28,12 +29,14 @@ export const StaffProfileSecurityColumn: React.FC<SecurityColumnProps> = ({
 	setCanManageImports,
 	activeTabMobile,
 	onStaffSecuritySaved,
+	clinicTimezone,
 }) => {
 	return (
 		<div className={`staff-profile-column ${activeTabMobile !== "security" ? "hidden md:flex" : ""}`}>
 			<StaffSecurityTab
 				staffMember={staffMember}
 				staffList={staffList}
+				clinicTimezone={clinicTimezone}
 				onSaved={onStaffSecuritySaved}
 			/>
 

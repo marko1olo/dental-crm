@@ -209,7 +209,7 @@ export async function seedDemoStaffAndChairs(tx: DbTx): Promise<void> {
 		.insert(organizations)
 		.values({
 			id: DEMO_SHOWCASE_ORG_ID,
-			name: "Стоматологическая Клиника DENTE (Демо)",
+			name: "Стоматологическая клиника DENTE (Демо)",
 			loginId: "clinic@example.com",
 			email: "demo@dente.ru",
 			passwordHash: defaultClinicPasswordHash,
@@ -221,7 +221,7 @@ export async function seedDemoStaffAndChairs(tx: DbTx): Promise<void> {
 		.onConflictDoUpdate({
 			target: organizations.id,
 			set: {
-				name: "Стоматологическая Клиника DENTE (Демо)",
+				name: "Стоматологическая клиника DENTE (Демо)",
 			},
 		});
 

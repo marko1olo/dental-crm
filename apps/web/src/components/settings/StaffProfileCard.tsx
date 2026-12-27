@@ -16,6 +16,7 @@ export interface StaffProfileCardProps {
 	readonly onClose: () => void;
 	readonly onSaved: (updated: StaffProfileExtended) => void;
 	readonly onSecuritySaved?: (() => void) | undefined;
+	readonly clinicTimezone?: string | null | undefined;
 }
 
 export const StaffProfileCard: React.FC<StaffProfileCardProps> = ({
@@ -26,9 +27,12 @@ export const StaffProfileCard: React.FC<StaffProfileCardProps> = ({
 	onClose,
 	onSaved,
 	onSecuritySaved,
+	clinicTimezone,
 }) => {
 	const appLogic = useOptionalAppLogicContext();
 	const dashboard = appLogic?.dashboard;
+	const resolvedClinicTimezone =
+		clinicTimezone ?? dashboard?.clinicSettings?.profile?.timezone ?? null;
 	const clinicsList: readonly ClinicBranch[] = [];
 	const chairsList = dashboard?.clinicSettings?.chairs || [];
 	const [activeTabMobile, setActiveTabMobile] = useState<"requisites" | "payroll" | "security">("requisites");
@@ -86,6 +90,7 @@ export const StaffProfileCard: React.FC<StaffProfileCardProps> = ({
 				activeTabMobile={activeTabMobile}
 				onOpenFinanceCommissions={onClose}
 				onStaffSecuritySaved={onSecuritySaved}
+				clinicTimezone={resolvedClinicTimezone}
 			/>
 		</ResponsiveModalSurface>
 	);

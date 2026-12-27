@@ -10,7 +10,7 @@
 
 import React from "react";
 import { User, FileText, CheckCircle2, X, AlertCircle, Lock } from "lucide-react";
-import { DenteInput, DenteTextarea } from "../ui";
+import { DenteDateInput, DenteInput, DenteTextarea } from "../ui";
 import type {
 	validateStaffSnils,
 	validateStaffInn,
@@ -45,6 +45,7 @@ export interface StaffProfileRequisitesSectionProps {
 	readonly medicalBookValidation: ReturnType<typeof validateMedicalBook> | null;
 	readonly accreditationValidation: ReturnType<typeof validateMinzdravAccreditation> | null;
 	readonly activeTabMobile: "requisites" | "payroll" | "security";
+	readonly clinicTimezone?: string | null | undefined;
 }
 
 export const StaffProfileRequisitesSection: React.FC<StaffProfileRequisitesSectionProps> = ({
@@ -74,6 +75,7 @@ export const StaffProfileRequisitesSection: React.FC<StaffProfileRequisitesSecti
 	medicalBookValidation,
 	accreditationValidation,
 	activeTabMobile,
+	clinicTimezone,
 }) => {
 	return (
 		<div
@@ -101,7 +103,7 @@ export const StaffProfileRequisitesSection: React.FC<StaffProfileRequisitesSecti
 					/>
 				</div>
 
-				<div className="grid grid-cols-2 gap-2">
+				<div className="grid grid-cols-1 gap-3">
 					<DenteInput
 						id="staff-phone"
 						label="Телефон"
@@ -112,7 +114,7 @@ export const StaffProfileRequisitesSection: React.FC<StaffProfileRequisitesSecti
 					/>
 					<DenteInput
 						id="staff-email"
-						label="Email (Логин)"
+						label="Email для входа"
 						type="email"
 						value={email}
 						onChange={(e) => setEmail(e.target.value)}
@@ -201,27 +203,29 @@ export const StaffProfileRequisitesSection: React.FC<StaffProfileRequisitesSecti
 					/>
 				</div>
 
-				{/* Медкнижка ЛМК */}
-				<div className="grid grid-cols-2 gap-2">
+				{/* Медкнижка */}
+				<div className="grid grid-cols-1 gap-3">
 					<DenteInput
 						id="staff-medbook"
-						label="№ Медкнижки (ЛМК)"
+						label="Медкнижка"
 						type="text"
 						value={medicalBookNumber}
 						onChange={(e) => setMedicalBookNumber(e.target.value)}
 						placeholder="ЛМК-000000"
 					/>
-					<DenteInput
+					<DenteDateInput
 						id="staff-medbook-date"
 						label="Медосмотр до"
-						type="date"
+						mode="date"
 						value={medicalBookCheckupDate}
-						onChange={(e) => setMedicalBookCheckupDate(e.target.value)}
+						onChange={setMedicalBookCheckupDate}
+						clinicTimezone={clinicTimezone ?? undefined}
 					/>
 				</div>
 
 				{medicalBookValidation && (
 					<div
+						data-testid="staff-medbook-validation-badge"
 						className={`staff-compliance-status-box ${
 							medicalBookValidation.status === "valid"
 								? "valid"
@@ -240,16 +244,18 @@ export const StaffProfileRequisitesSection: React.FC<StaffProfileRequisitesSecti
 				)}
 
 				{/* Периодическая аккредитация Минздрава */}
-				<DenteInput
+				<DenteDateInput
 					id="staff-accreditation-date"
 					label="Дата аккредитации Минздрава РФ"
-					type="date"
+					mode="date"
 					value={minzdravAccreditationDate}
-					onChange={(e) => setMinzdravAccreditationDate(e.target.value)}
+					onChange={setMinzdravAccreditationDate}
+					clinicTimezone={clinicTimezone ?? undefined}
 				/>
 
 				{accreditationValidation && (
 					<div
+						data-testid="staff-accreditation-validation-badge"
 						className={`staff-compliance-status-box ${
 							accreditationValidation.status === "valid"
 								? "valid"

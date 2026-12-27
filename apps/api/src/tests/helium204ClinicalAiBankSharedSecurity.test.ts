@@ -7,6 +7,7 @@ import { after, before, describe, test } from "node:test";
 import { and, eq, sql } from "drizzle-orm";
 import type { FastifyInstance } from "fastify";
 import sharp from "sharp";
+import { generateUuidV7 } from "@dental/shared";
 import {
 	calculateProportionalMultiTenderRefund,
 	clinicExpenseRecordSchema,
@@ -482,17 +483,18 @@ describe("Helium-204 Clinical, AI, SSRF, Anesthesia, Bank & Shared Security Suit
 			{ method: "GET" as const, url: "/api/analytics/lost-patients-filters" },
 			{ method: "GET" as const, url: "/api/crm/custom-task-types" },
 			{ method: "GET" as const, url: "/api/emr/templates" },
-			{ method: "GET" as const, url: "/api/clinical-bundles" },
 			{ method: "GET" as const, url: `/api/clinical/implants/patient/${PATIENT_A_ID}` },
 			{ method: "GET" as const, url: "/api/ai/recognition-jobs" },
 			{ method: "GET" as const, url: `/api/aesthetic/dsd/patients/${PATIENT_A_ID}/designs` },
 		];
 
 		for (const target of strictClinicalTargets) {
+			const isMutating = target.method !== "GET";
+			const idemHeader = isMutating ? { "idempotency-key": generateUuidV7() } : {};
 			const bareRes = await app.inject({
 				method: target.method,
 				url: target.url,
-				headers: { "x-dente-clinic-token": bareClinicToken },
+				headers: { "x-dente-clinic-token": bareClinicToken, ...idemHeader },
 				...(target.payload ? { payload: target.payload } : {}),
 			});
 			assert.ok(
@@ -503,7 +505,7 @@ describe("Helium-204 Clinical, AI, SSRF, Anesthesia, Bank & Shared Security Suit
 			const ownerRes = await app.inject({
 				method: target.method,
 				url: target.url,
-				headers: { "x-dente-staff-token": ownerNonMedToken },
+				headers: { "x-dente-staff-token": ownerNonMedToken, ...idemHeader },
 				...(target.payload ? { payload: target.payload } : {}),
 			});
 			assert.ok(
@@ -550,7 +552,6 @@ describe("Helium-204 Clinical, AI, SSRF, Anesthesia, Bank & Shared Security Suit
 			"/api/emr/templates",
 			"/api/clinical/tasks",
 			"/api/clinical/rules",
-			"/api/clinical-bundles",
 			`/api/clinical/implants/patient/${PATIENT_A_ID}`,
 			"/api/ai/recognition-jobs",
 			`/api/aesthetic/dsd/patients/${PATIENT_A_ID}/designs`,
@@ -614,7 +615,7 @@ describe("Helium-204 Clinical, AI, SSRF, Anesthesia, Bank & Shared Security Suit
 		const installRes = await app.inject({
 			method: "POST",
 			url: "/api/clinical/implants/installations",
-			headers: { "x-dente-staff-token": doctorToken },
+			headers: { "x-dente-staff-token": doctorToken, "idempotency-key": generateUuidV7() },
 			payload: {
 				patientId: PATIENT_A_ID,
 				visitId: VISIT_B_ID,
@@ -671,7 +672,7 @@ describe("Helium-204 Clinical, AI, SSRF, Anesthesia, Bank & Shared Security Suit
 		const bolaPlanRes = await app.inject({
 			method: "POST",
 			url: `/api/patients/${PATIENT_A_ID}/treatment-plans/${planId}/complete-items`,
-			headers: { "x-dente-staff-token": doctorToken },
+			headers: { "x-dente-staff-token": doctorToken, "idempotency-key": generateUuidV7() },
 			payload: { itemIds: [item1Id], visitId: VISIT_B_ID },
 		});
 		assert.equal(bolaPlanRes.statusCode, 404, bolaPlanRes.body);
@@ -685,7 +686,7 @@ describe("Helium-204 Clinical, AI, SSRF, Anesthesia, Bank & Shared Security Suit
 		const step1 = await app.inject({
 			method: "POST",
 			url: `/api/patients/${PATIENT_A_ID}/treatment-plans/${planId}/complete-items`,
-			headers: { "x-dente-staff-token": doctorToken },
+			headers: { "x-dente-staff-token": doctorToken, "idempotency-key": generateUuidV7() },
 			payload: { itemIds: [item1Id], visitId: VISIT_A_ID },
 		});
 		assert.equal(step1.statusCode, 200, step1.body);
@@ -694,7 +695,7 @@ describe("Helium-204 Clinical, AI, SSRF, Anesthesia, Bank & Shared Security Suit
 		const step2 = await app.inject({
 			method: "POST",
 			url: `/api/patients/${PATIENT_A_ID}/treatment-plans/${planId}/complete-items`,
-			headers: { "x-dente-staff-token": doctorToken },
+			headers: { "x-dente-staff-token": doctorToken, "idempotency-key": generateUuidV7() },
 			payload: { itemIds: [item2Id], visitId: VISIT_A_ID },
 		});
 		assert.equal(step2.statusCode, 200, step2.body);
@@ -985,7 +986,7 @@ describe("Helium-204 Clinical, AI, SSRF, Anesthesia, Bank & Shared Security Suit
 		const res = await app.inject({
 			method: "PATCH",
 			url: `/api/clinical/rules/${randomUUID()}`,
-			headers: { "x-dente-staff-token": doctorToken },
+			headers: { "x-dente-staff-token": doctorToken, "idempotency-key": generateUuidV7() },
 			payload: {
 				title: "Несуществующее правило",
 				severity: "warning",

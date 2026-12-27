@@ -347,7 +347,7 @@ export const StaffSecurityPasswordSection: React.FC<Props> = ({
 						leftIcon={<Link2 size={14} />}
 						data-testid="btn-staff-security-issue-recovery-link"
 					>
-						Ссылка на 15 мин
+						Ссылка для входа на 15 мин
 					</DenteButton>
 					{passwordDraft ? (
 						<DenteButton

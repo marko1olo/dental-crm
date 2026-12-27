@@ -21,6 +21,7 @@ export interface StaffProfileContentProps {
 	readonly activeTabMobile: "requisites" | "payroll" | "security";
 	readonly onOpenFinanceCommissions?: (() => void) | undefined;
 	readonly onStaffSecuritySaved?: (() => void) | undefined;
+	readonly clinicTimezone?: string | null | undefined;
 }
 
 export const StaffProfileContent: React.FC<StaffProfileContentProps> = ({
@@ -33,6 +34,7 @@ export const StaffProfileContent: React.FC<StaffProfileContentProps> = ({
 	activeTabMobile,
 	onOpenFinanceCommissions,
 	onStaffSecuritySaved,
+	clinicTimezone,
 }) => {
 	return (
 		<div className="flex-1 overflow-y-auto p-4 grid grid-cols-1 md:grid-cols-3 gap-4">
@@ -60,9 +62,18 @@ export const StaffProfileContent: React.FC<StaffProfileContentProps> = ({
 				canSeeManagementNotes={callerRole === "owner" || callerRole === "head_doctor"}
 				snilsValidation={form.snils ? validateStaffSnils(form.snils) : null}
 				innValidation={form.inn ? validateStaffInn(form.inn) : null}
-				medicalBookValidation={form.medicalBookCheckupDate ? validateMedicalBook(form.medicalBookCheckupDate) : null}
-				accreditationValidation={form.minzdravAccreditationDate ? validateMinzdravAccreditation(form.minzdravAccreditationDate) : null}
+				medicalBookValidation={
+					form.medicalBookNumber || form.medicalBookCheckupDate
+						? validateMedicalBook(form.medicalBookNumber, form.medicalBookCheckupDate, clinicTimezone)
+						: null
+				}
+				accreditationValidation={
+					form.minzdravAccreditationDate
+						? validateMinzdravAccreditation(form.minzdravAccreditationDate, clinicTimezone)
+						: null
+				}
 				activeTabMobile={activeTabMobile}
+				clinicTimezone={clinicTimezone}
 			/>
 
 			<StaffProfilePayrollSection
@@ -102,6 +113,7 @@ export const StaffProfileContent: React.FC<StaffProfileContentProps> = ({
 				setCanManageImports={form.setCanManageImports}
 				activeTabMobile={activeTabMobile}
 				onStaffSecuritySaved={onStaffSecuritySaved}
+				clinicTimezone={clinicTimezone}
 			/>
 		</div>
 	);

@@ -103,7 +103,7 @@ function isGenericPlaceholder(value: string | undefined | null, isDemo = false):
 		if (
 			trimmed === "Д-р Соколов А. В." ||
 			trimmed.includes("Соколов") ||
-			trimmed === "Стоматологическая Клиника DENTE" ||
+			trimmed.toLowerCase() === "стоматологическая клиника dente" ||
 			trimmed === "Детское отделение DENTE"
 		) {
 			return true;

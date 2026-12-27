@@ -97,14 +97,14 @@ export const DenteDateInput = React.forwardRef<HTMLInputElement, DenteDateInputP
 
 		const quickText = todayLabel ?? (mode === "date" ? "Сегодня" : "Сейчас");
 		const wrapperWidthClass = hasExplicitBaseWidth(containerClassName) ? "" : "w-full";
+		const trimmedValue = value.trim();
 		const ruDateOverlay =
-			mode === "date" && /^\d{4}-\d{2}-\d{2}$/.test(value.trim())
-				? value
-						.trim()
-						.split("-")
-						.reverse()
-						.join(".")
+			mode === "date"
+				? /^\d{4}-\d{2}-\d{2}$/.test(trimmedValue)
+					? trimmedValue.split("-").reverse().join(".")
+					: "ДД.ММ.ГГГГ"
 				: null;
+		const isEmptyDateOverlay = mode === "date" && !/^\d{4}-\d{2}-\d{2}$/.test(trimmedValue);
 
 		return (
 			<div className={`flex flex-col gap-1.5 min-w-0 ${wrapperWidthClass} ${containerClassName}`.replace(/\s+/g, " ").trim()}>
@@ -145,7 +145,7 @@ export const DenteDateInput = React.forwardRef<HTMLInputElement, DenteDateInputP
 						className={[
 							"dente-date-input box-border font-[inherit] font-mono tabular-nums w-full min-w-0 h-9 min-h-[36px] max-md:h-11 max-md:min-h-[44px] pl-3 pr-10",
 							"rounded-lg max-md:rounded-xl border bg-[var(--paper-soft)] text-sm leading-5",
-							ruDateOverlay ? "text-transparent" : "text-[var(--ink)]",
+							ruDateOverlay ? "dente-date-input--ru-overlay text-transparent" : "text-[var(--ink)]",
 							"transition-colors duration-150 focus:outline-none focus:ring-2 focus:ring-[var(--primary)]/20",
 							error
 								? "border-[var(--bad-fg)] focus:border-[var(--bad-fg)]"
@@ -160,7 +160,11 @@ export const DenteDateInput = React.forwardRef<HTMLInputElement, DenteDateInputP
 					{ruDateOverlay ? (
 						<span
 							aria-hidden="true"
-							className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 font-mono tabular-nums text-sm leading-5 text-[var(--ink)]"
+							data-testid="dente-date-ru-display"
+							className={[
+								"dente-date-ru-display pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 font-mono tabular-nums text-sm leading-5 whitespace-nowrap",
+								isEmptyDateOverlay ? "text-[var(--ink-muted)]" : "text-[var(--ink)]",
+							].join(" ")}
 						>
 							{ruDateOverlay}
 						</span>

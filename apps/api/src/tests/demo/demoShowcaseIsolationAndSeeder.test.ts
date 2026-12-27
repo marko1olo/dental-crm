@@ -98,7 +98,7 @@ test("Demo Showcase Seeder & Multi-tenant RLS Isolation Suite (Mandates 8c, 8f, 
 				.from(organizations)
 				.where(eq(organizations.id, DEMO_SHOWCASE_ORG_ID));
 			assert.ok(org, "Demo organization must exist in PostgreSQL");
-			assert.equal(org.name, "Стоматологическая Клиника DENTE (Демо)");
+			assert.equal(org.name, "Стоматологическая клиника DENTE (Демо)");
 			assert.equal(org.loginId, "clinic@example.com");
 
 			// Клиника (филиал)

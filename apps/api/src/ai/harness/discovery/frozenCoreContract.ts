@@ -624,7 +624,7 @@ const FROZEN_TOOLS_BY_NAME: Readonly<Record<FrozenCoreToolName, OpenAIToolDefini
 		),
 		crm_discover: freezeToolDefinition(
 			"crm_discover",
-			"Что: поиск в 18 доменах. Когда: нет прямого тула. Не когда: есть прямой. Пример: {\"query\":\"наряд ЗТЛ\"}.",
+			"Что: поиск по доменам CRM. Когда: нет прямого тула. Не когда: есть прямой. Пример: {\"query\":\"наряд ЗТЛ\"}.",
 			{
 				type: "object",
 				properties: {

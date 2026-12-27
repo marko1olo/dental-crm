@@ -133,7 +133,7 @@ export async function handleUniversalLogin(
 		const { token: clinicToken } = signTokenWithKeyRing(
 			{
 				organizationId: orgId,
-				clinicName: "Стоматологическая Клиника DENTE (Демо)",
+				clinicName: "Стоматологическая клиника DENTE (Демо)",
 			},
 			60 * 60 * 24 * 7,
 		);

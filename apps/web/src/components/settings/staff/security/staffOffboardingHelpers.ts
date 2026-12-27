@@ -1,4 +1,4 @@
-import { formatKopecksToRub } from "@dental/shared";
+import { formatKopecksHumanRu } from "@dental/shared";
 import { unwrapApiEnvelope } from "../../../../lib/apiResponseHandler";
 import { clientLogger } from "../../../../services/logging/clientLogger";
 import type {
@@ -34,7 +34,7 @@ export function isPositiveKopecks(raw: string | null | undefined): boolean {
 
 export function formatOffboardingAmountRub(raw: string | null | undefined): string {
 	const parsed = parseStrictKopecksBigInt(raw);
-	return formatKopecksToRub(parsed ?? 0n);
+	return formatKopecksHumanRu(parsed ?? 0n);
 }
 
 export function buildEmptyOffboardingSummary(

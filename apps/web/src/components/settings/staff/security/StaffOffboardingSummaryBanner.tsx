@@ -97,7 +97,7 @@ export const StaffOffboardingSummaryBanner: React.FC<
 	if (loading && !summary) {
 		return (
 			<div
-				className="rounded-lg border border-[var(--line)] bg-[var(--paper-soft)]/50 px-3.5 py-2.5 text-xs text-[var(--muted)]"
+				className="rounded-lg border border-[var(--line)] bg-[var(--paper-soft)]/50 px-3.5 py-2.5 text-xs text-[var(--ink)]"
 				data-testid="staff-offboarding-summary-loading"
 			>
 				Проверяем незакрытые записи, планы и расчёты сотрудника
@@ -117,7 +117,7 @@ export const StaffOffboardingSummaryBanner: React.FC<
 		>
 			{hasRevocationStats ? (
 				<div
-					className="flex flex-wrap items-center gap-x-3 gap-y-1 text-[11px] text-[var(--muted)]"
+					className="flex flex-wrap items-center gap-x-3 gap-y-1 text-[11px] text-[var(--ink)]"
 					data-testid="staff-offboarding-revocation-stats"
 				>
 					<span className="inline-flex items-center gap-1.5 text-[var(--ink)] font-medium">
@@ -161,8 +161,10 @@ export const StaffOffboardingSummaryBanner: React.FC<
 											</>
 										) : null}
 										{row.amountRub ? (
-											<span className="dente-money font-mono tabular-nums text-[var(--muted)]">
-												{row.count !== undefined ? ` (${row.amountRub})` : `: ${row.amountRub}`}
+											<span className="tabular-nums whitespace-nowrap text-[var(--ink)]">
+												{row.count !== undefined
+													? ` · ${row.amountRub.replace(/ /g, "\u00a0")}`
+													: `: ${row.amountRub.replace(/ /g, "\u00a0")}`}
 											</span>
 										) : null}
 									</li>
@@ -186,14 +188,14 @@ export const StaffOffboardingSummaryBanner: React.FC<
 
 					{hasNoReassignCandidates ? (
 						<p
-							className="m-0 text-[11px] text-[var(--muted)]"
+							className="m-0 text-[11px] text-[var(--ink)]"
 							data-testid="staff-offboarding-no-candidates-hint"
 						>
 							Добавьте врача в разделе «Сотрудники», чтобы передать приёмы.
 						</p>
 					) : null}
 
-					<div className="flex flex-wrap items-center gap-2 pt-1">
+					<div className="flex flex-wrap items-end gap-2 pt-1">
 						{canReassign ? (
 							<>
 								<div className="min-w-[180px] flex-1">
@@ -201,6 +203,7 @@ export const StaffOffboardingSummaryBanner: React.FC<
 										options={selectOptions}
 										value={selectedDoctorId}
 										onChange={setSelectedDoctorId}
+										label="Передать записи и планы врачу"
 										placeholder="Выберите врача"
 										ariaLabel="Врач для передачи дел"
 										testId="select-offboarding-target-doctor"

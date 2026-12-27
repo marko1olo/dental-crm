@@ -259,7 +259,7 @@ describe("08W-B Frontend 6G — ReauthOverlay, MustChangePassword, SecurityPolic
 				clinicTimezone: "Europe/Moscow",
 			}),
 		);
-		assert.ok(pwHtml.includes("Ссылка на 15 мин"));
+		assert.ok(pwHtml.includes("Ссылка для входа на 15 мин"));
 		assert.equal(/\d+\s*бит/.test(pwHtml), false, "Technical bit entropy metric must be removed (08W-A P2)");
 
 		const sampleSummary: StaffOffboardingSummaryDto = {
@@ -348,7 +348,10 @@ describe("08W-B Frontend 6G — ReauthOverlay, MustChangePassword, SecurityPolic
 		assert.ok(offboardHtml.includes("Открыть расписание"));
 		assert.ok(offboardHtml.includes("Передать дела"));
 		assert.ok(offboardHtml.includes("Доступ отключён"));
-		assert.ok(offboardHtml.replace(/\u00a0/g, " ").includes("75 000"));
+		assert.ok(offboardHtml.replace(/\u00a0/g, " ").includes("· остаток 75 000 ₽"));
+		assert.equal(offboardHtml.includes("(остаток"), false);
+		assert.ok(offboardHtml.includes("whitespace-nowrap"));
+		assert.ok(offboardHtml.includes("Передать записи и планы врачу"));
 		assert.equal(offboardHtml.includes("ортодонтических"), false, "Zero-count rows must stay hidden");
 		assert.equal(offboardHtml.includes("Удержаний по возвратам"), false, "Zero-count rows must stay hidden");
 		assert.equal(offboardHtml.includes("успешно"), false);

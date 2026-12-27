@@ -332,11 +332,11 @@ export const StaffSecurityStatusAndSessions: React.FC<Props> = ({
 			className="p-4 border border-[var(--line)] rounded-xl bg-[var(--paper)] space-y-4"
 			data-testid="staff-security-status-and-sessions"
 		>
-			<div className="flex items-center justify-between flex-wrap gap-2">
-				<div>
+			<div className="flex items-start justify-between flex-wrap gap-3">
+				<div className="min-w-0 flex-1 pr-2">
 					<h5 className="m-0 text-sm font-semibold text-[var(--ink)]">Статус в клинике</h5>
 					<p className="text-xs text-[var(--muted)] m-0">
-						{isActive ? "Сотрудник ведёт приём и отображается в расписании" : "Доступ заблокирован"}
+						{isActive ? "Сотрудник ведёт приём и отображается в расписании" : "Вход в систему закрыт"}
 					</p>
 				</div>
 				<DenteButton
@@ -345,7 +345,7 @@ export const StaffSecurityStatusAndSessions: React.FC<Props> = ({
 					size="sm"
 					onClick={handleToggleActive}
 					disabled={isToggling}
-					className={`min-h-[44px] sm:min-h-[36px] ${
+					className={`min-h-[44px] sm:min-h-[36px] shrink-0 ${
 						isActive
 							? "border-emerald-500/20 bg-emerald-500/10 text-emerald-600 dark:text-emerald-400"
 							: "border-rose-500/20 bg-rose-500/10 text-rose-600 dark:text-rose-400"

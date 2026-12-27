@@ -72,6 +72,17 @@ describe("Red Team: Staff Profile & Doctor Shift Autonomy", () => {
 		assert.ok(html.includes("Ставка ЗП (%)"), "Must render commission % label");
 		assert.ok(html.includes("Удержание расходников (%)"), "Must render materials deduction label");
 		assert.ok(html.includes("Удержание ЗТЛ (%)"), "Must render lab deduction label");
+		assert.ok(html.includes("31.12.2026"), "Medical book date must render in DD.MM.YYYY Russian format");
+		assert.ok(html.includes("30.06.2028"), "Accreditation date must render in DD.MM.YYYY Russian format");
+		assert.ok(html.includes("Медкнижка МК-998877 · медосмотр") && html.includes("31.12.2026"), "Medical book badge must pass number and date in right order with RU format");
+		assert.equal(html.includes("Медкнижка № 2026-12-31"), false, "Must never confuse date with medical book number");
+		assert.ok(html.includes("Аккредитация Минздрава РФ действует до 30.06.2033 · осталось"), "Accreditation badge must use clean copy without double punctuation");
+		assert.equal(html.includes(".)."), false, "Must not render double punctuation .).");
+		assert.ok(html.includes("Email для входа"), "Email field must use clean Russian label");
+		assert.ok(html.includes("Медкнижка"), "Medbook label must be clean without № / (ЛМК)");
+		assert.equal(html.includes("№ Медкнижки (ЛМК)"), false);
+		assert.equal(html.includes("Email (Логин)"), false);
+		assert.ok(html.includes("hidden sm:flex"), "Privacy footer hint must hide on mobile to save Thumb Zone");
 		assert.ok(html.includes("Персональные полномочия"), "Must render security column");
 		assert.ok(html.includes("Сохранить карточку"), "Must render 1-click save button");
 	});

@@ -349,6 +349,6 @@ describe("Production Zero-Mock & Demo Mode Quarantine Inquisitor (8c, 8f, 8y)", 
 		);
 		assert.equal(tourHtml.includes("Демонстрационная Клиника DENTE"), false);
 		assert.equal(tourHtml.includes("Д-р Демонстрационный А. В."), false);
-		assert.ok(tourHtml.includes("Стоматологическая Клиника DENTE") || tourHtml.includes("Д-р Соколов А. В."));
+		assert.ok(tourHtml.includes("Стоматологическая клиника DENTE") || tourHtml.includes("Д-р Соколов А. В."));
 	});
 });

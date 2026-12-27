@@ -11,7 +11,7 @@ import { kopecksToNumericString, kopecksToRubles } from "@dental/shared";
 import { and, eq, sql } from "drizzle-orm";
 import type { FastifyPluginAsync } from "fastify";
 import { z } from "zod";
-import { defineTenantMutation, defineTenantQuery, type VerifiedPrincipal } from "../core/routeFactories.js";
+import { defineTenantMutation, type VerifiedPrincipal } from "../core/routeFactories.js";
 import {
 	treatmentPlanItemsNew,
 	treatmentPlans,
@@ -63,61 +63,9 @@ function checkBundleClinicalAccess(
 }
 
 export const clinicalBundlesRoutes: FastifyPluginAsync = async (server) => {
-	const bundleAuthRead = {
-		requireStaffToken: true,
-	} as const;
-
 	const bundleAuthWrite = {
 		requireStaffToken: true,
 	} as const;
-
-	const registerListBundles = (path: string) => {
-		defineTenantQuery(server, {
-			path,
-			permission: "clinical.read",
-			authOptions: bundleAuthRead,
-			query: async ({ principal, reply }) => {
-				if (!checkBundleClinicalAccess(principal, "clinical.read", reply)) {
-					return reply;
-				}
-				return {
-					success: true,
-					bundles: CANONICAL_CLINICAL_BUNDLES,
-					total: CANONICAL_CLINICAL_BUNDLES.length,
-				};
-			},
-		});
-	};
-
-	const bundleIdParamsSchema = z.object({
-		id: z.string().min(1),
-	}).strict();
-
-	const registerGetBundle = (path: string) => {
-		defineTenantQuery(server, {
-			path,
-			permission: "clinical.read",
-			authOptions: bundleAuthRead,
-			paramsSchema: bundleIdParamsSchema,
-			query: async ({ principal, params, reply }) => {
-				if (!checkBundleClinicalAccess(principal, "clinical.read", reply)) {
-					return reply;
-				}
-				const target = CANONICAL_CLINICAL_BUNDLES.find((b) => b.id === params.id);
-				if (!target) {
-					reply.code(404);
-					return {
-						error: "BundleNotFound",
-						message: `Клинический пакет с ID «${params.id}» не найден`,
-					};
-				}
-				return {
-					success: true,
-					bundle: target,
-				};
-			},
-		});
-	};
 
 	const registerApplyBundle = (path: string) => {
 		defineTenantMutation(server, {
@@ -307,8 +255,8 @@ export const clinicalBundlesRoutes: FastifyPluginAsync = async (server) => {
 		});
 	};
 
-	registerListBundles("/api/clinical-bundles");
-	registerGetBundle("/api/clinical-bundles/:id");
+	// 2FP read aliases GET /api/clinical-bundles and GET /api/clinical-bundles/:id removed;
+	// canonical read endpoint is GET /api/catalogs/clinical-bundles (catalogsRoutes.ts).
 	registerApplyBundle("/api/clinical-bundles/apply");
 };
 

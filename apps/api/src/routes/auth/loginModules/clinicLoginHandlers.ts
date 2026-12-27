@@ -115,7 +115,7 @@ export async function handleClinicLogin(
 		if (isDemoClinicLogin) {
 			org = {
 				id: DEMO_SHOWCASE_ORG_ID,
-				name: "Стоматологическая Клиника DENTE (Демо)",
+				name: "Стоматологическая клиника DENTE (Демо)",
 				passwordHash: null,
 			};
 		} else {

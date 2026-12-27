@@ -309,14 +309,14 @@ export async function handleCrmDiscover(args: CrmDiscoverInput, context: DentalT
 
 export const crmDiscoverTool: DentalToolEntry<typeof crmDiscoverSchema> = {
 	name: "crm_discover",
-	description: "Поиск операций в 18 доменах CRM с учётом прав роли и режима соло-врача.",
+	description: "Поиск операций по доменам CRM с учётом прав роли и режима соло-врача.",
 	titleRu: "Поиск операций CRM",
 	schema: crmDiscoverSchema,
 	destructive: false,
 	supportedModes: ["web_browser", "desktop_native", "android_capacitor"],
 	definition: createOpenAIToolDefinition(
 		"crm_discover",
-		"Поиск операций по 18 доменам CRM (касса, возвраты, склад, ЗТЛ, документы, аналитика, настройки).",
+		"Поиск операций по доменам CRM (касса, возвраты, склад, ЗТЛ, документы, аналитика, настройки).",
 		crmDiscoverSchema,
 	),
 	handler: handleCrmDiscover,

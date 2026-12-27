@@ -119,7 +119,18 @@ describe("Личная медицинская книжка (ЛМК / СанПи�
 		const res = validateMedicalBook("ЛМК-998877", iso);
 		assert.equal(res.isValid, false);
 		assert.equal(res.status, "expired");
-		assert.match(res.message, /приостановлен/i);
+		assert.match(res.message, /просрочен/i);
+	});
+
+	it("не путает номер и дату и форматирует RU-дату без ISO и №", () => {
+		const future = validateMedicalBook("ЛМК-482910", "2026-12-31", "Europe/Moscow");
+		assert.equal(future.message.includes("ЛМК-482910"), true);
+		assert.equal(future.message.includes("31.12.2026"), true);
+		assert.equal(future.message.includes("2026-12-31"), false);
+		assert.equal(future.message.includes("№"), false);
+
+		const noDate = validateMedicalBook("ЛМК-482910", "");
+		assert.equal(noDate.message, "Медкнижка ЛМК-482910 внесена · укажите дату медосмотра");
 	});
 });
 

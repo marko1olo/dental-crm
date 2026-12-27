@@ -71,6 +71,15 @@ export function useStaffProfileForm(
 				if (typeof fresh.canManageMoney === "boolean") {
 					setCanManageMoney(fresh.canManageMoney);
 				}
+				if ("medicalBookNumber" in fresh && (typeof fresh.medicalBookNumber === "string" || fresh.medicalBookNumber === null)) {
+					setMedicalBookNumber(fresh.medicalBookNumber ?? "");
+				}
+				if ("medicalBookCheckupDate" in fresh && (typeof fresh.medicalBookCheckupDate === "string" || fresh.medicalBookCheckupDate === null)) {
+					setMedicalBookCheckupDate(fresh.medicalBookCheckupDate ?? "");
+				}
+				if ("minzdravAccreditationDate" in fresh && (typeof fresh.minzdravAccreditationDate === "string" || fresh.minzdravAccreditationDate === null)) {
+					setMinzdravAccreditationDate(fresh.minzdravAccreditationDate ?? "");
+				}
 			})
 			.catch((err: unknown) => {
 				if (controller.signal.aborted) return;

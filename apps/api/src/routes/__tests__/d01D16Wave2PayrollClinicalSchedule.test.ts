@@ -12,7 +12,7 @@
  *   - `clinicalRoutes` (`POST /api/hr/recent-patients`, `GET /api/analytics/lost-patients-filters`,
  *     `GET/POST/PATCH/DELETE /api/clinical/rules*`, `POST /api/clinical/phase-completions`,
  *     `GET/PATCH /api/clinical/tasks*`)
- *   - `clinicalBundlesRoutes.ts` (`GET /api/clinical-bundles`, `POST /api/clinical-bundles/apply`)
+ *   - `clinicalBundlesRoutes.ts` (`POST /api/clinical-bundles/apply`; 2FP read aliases removed -> `GET /api/catalogs/clinical-bundles`)
  *   - `clinicalImplants` (`GET /stock`, `GET /:id/passport`, `POST /installations`)
  *   - `consents/index.ts` (`GET/POST /api/patients/:patientId/consents`,
  *     `POST /api/patients/:patientId/consents/share-link`, + публичный `/api/public/consents/share-info`)
@@ -44,7 +44,7 @@ import {
 } from "../../db/schema.js";
 import { registerAcquiringRoutes } from "../acquiring/acquiringRoutes.js";
 import { registerAppointmentsRoutes } from "../appointments/appointmentsMutationRoutes.js";
-import clinicalBundlesRoutes from "../clinicalBundlesRoutes.js";
+import clinicalBundlesRoutes, { CANONICAL_CLINICAL_BUNDLES } from "../clinicalBundlesRoutes.js";
 import { registerInstallationRoute } from "../clinicalImplants/installationRoute.js";
 import { registerPassportRoute } from "../clinicalImplants/passportRoute.js";
 import { registerStockRoute } from "../clinicalImplants/stockRoute.js";
@@ -353,7 +353,6 @@ describe("D-01 & D-16 Wave 2 — Payroll, Acquiring, Schedule, Diary, Clinical, 
 				url: "/api/clinical/phase-completions",
 				payload: { patientId: PATIENT_ID, completedPhaseCode: "diagnostics" },
 			},
-			{ method: "GET", url: "/api/clinical-bundles" },
 			{
 				method: "POST",
 				url: "/api/clinical-bundles/apply",
@@ -681,8 +680,8 @@ describe("D-01 & D-16 Wave 2 — Payroll, Acquiring, Schedule, Diary, Clinical, 
 		);
 		assert.equal(recentRows.length, 1);
 
-		// 4.2 POST /api/clinical-bundles/apply: 400 без ключа -> 200 с ключом + replay + 409 conflict
-		const bundlesListRes = await app.inject({
+		// 4.2 Removed 2FP read aliases return 404; POST /api/clinical-bundles/apply: 400 без ключа -> 200 с ключом + replay + 409 conflict
+		const bundlesAliasListRes = await app.inject({
 			method: "GET",
 			url: "/api/clinical-bundles",
 			headers: {
@@ -690,11 +689,18 @@ describe("D-01 & D-16 Wave 2 — Payroll, Acquiring, Schedule, Diary, Clinical, 
 				[STAFF_TOKEN_HEADER]: soloDoctorToken,
 			},
 		});
-		assert.equal(bundlesListRes.statusCode, 200, bundlesListRes.body);
-		const bundlesJson = parseJsonObj(bundlesListRes.body);
-		const bundlesArr = bundlesJson.bundles as Array<{ id: string }>;
-		assert.ok(Array.isArray(bundlesArr) && bundlesArr.length > 0);
-		const firstBundleId = bundlesArr[0]?.id ?? "";
+		assert.equal(bundlesAliasListRes.statusCode, 404, bundlesAliasListRes.body);
+		const bundlesAliasItemRes = await app.inject({
+			method: "GET",
+			url: "/api/clinical-bundles/implant_turnkey",
+			headers: {
+				[CLINIC_TOKEN_HEADER]: clinicToken,
+				[STAFF_TOKEN_HEADER]: soloDoctorToken,
+			},
+		});
+		assert.equal(bundlesAliasItemRes.statusCode, 404, bundlesAliasItemRes.body);
+		const firstBundleId = CANONICAL_CLINICAL_BUNDLES[0]?.id ?? "";
+		assert.ok(firstBundleId.length > 0, "Canonical clinical bundles catalog must not be empty");
 
 		const bundlePayload = {
 			bundleId: firstBundleId,

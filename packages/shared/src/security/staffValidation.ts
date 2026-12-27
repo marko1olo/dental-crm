@@ -11,6 +11,7 @@
  */
 
 import { z } from "zod";
+import { formatDateKeyInTimeZone } from "../datetime/index.js";
 import { isValidSnils } from "../utils/snils.js";
 
 export const staffRoleEnumValues = [
@@ -197,12 +198,19 @@ export function validateStaffInn(raw: string | null | undefined): {
 }
 
 
+function formatIsoDateRu(date: Date, clinicTimezone?: string | null): string {
+	const ymd = formatDateKeyInTimeZone(date, clinicTimezone);
+	const parts = ymd.split("-");
+	return parts.length === 3 ? `${parts[2]}.${parts[1]}.${parts[0]}` : ymd;
+}
+
 /**
  * Валидация Личной медицинской книжки (ЛМК)
  */
 export function validateMedicalBook(
 	medicalBookNumber: string | null | undefined,
 	checkupDate?: string | null,
+	clinicTimezone?: string | null,
 ): {
 	isValid: boolean;
 	status: "valid" | "expiring_soon" | "expired" | "not_provided";
@@ -210,7 +218,8 @@ export function validateMedicalBook(
 	message: string;
 } {
 	const num = String(medicalBookNumber ?? "").trim();
-	if (!num) {
+	const trimmedDate = String(checkupDate ?? "").trim();
+	if (!num && !trimmedDate) {
 		return {
 			isValid: false,
 			status: "not_provided",
@@ -218,33 +227,37 @@ export function validateMedicalBook(
 		};
 	}
 
-	if (!checkupDate) {
+	if (!trimmedDate) {
 		return {
 			isValid: true,
 			status: "valid",
-			message: `Медкнижка № ${num} внесена (дата следующего медосмотра не указана)`,
+			message: `Медкнижка ${num} внесена · укажите дату медосмотра`,
 		};
 	}
 
-	const date = new Date(checkupDate);
+	const date = new Date(trimmedDate);
 	if (Number.isNaN(date.getTime())) {
 		return {
 			isValid: false,
 			status: "not_provided",
-			message: "Некорректный формат даты медосмотра (требуется ГГГГ-ММ-ДД)",
+			message: "Некорректная дата медосмотра — выберите дату в календаре",
 		};
 	}
 
 	const now = new Date();
 	const diffMs = date.getTime() - now.getTime();
 	const daysRemaining = Math.ceil(diffMs / (1000 * 60 * 60 * 24));
+	const formattedDate = /^\d{4}-\d{2}-\d{2}$/.test(trimmedDate)
+		? trimmedDate.split("-").reverse().join(".")
+		: formatIsoDateRu(date, clinicTimezone);
+	const prefix = num ? `Медкнижка ${num} · ` : "";
 
 	if (daysRemaining < 0) {
 		return {
 			isValid: false,
 			status: "expired",
 			daysUntilCheckup: daysRemaining,
-			message: `Медосмотр просрочен на ${Math.abs(daysRemaining)} дн. Допуск к приёму приостановлен (СанПиН).`,
+			message: `${prefix}медосмотр просрочен на ${Math.abs(daysRemaining)} дн. (до ${formattedDate})`,
 		};
 	}
 
@@ -253,7 +266,7 @@ export function validateMedicalBook(
 			isValid: true,
 			status: "expiring_soon",
 			daysUntilCheckup: daysRemaining,
-			message: `Срок действия медосмотра истекает через ${daysRemaining} дн. Направьте сотрудника на обследование.`,
+			message: `${prefix}медосмотр истекает через ${daysRemaining} дн. · до ${formattedDate}`,
 		};
 	}
 
@@ -261,21 +274,25 @@ export function validateMedicalBook(
 		isValid: true,
 		status: "valid",
 		daysUntilCheckup: daysRemaining,
-		message: `Медосмотр действителен ещё ${daysRemaining} дн. (до ${date.toLocaleDateString("ru-RU")}).`,
+		message: `${prefix}медосмотр до ${formattedDate} · осталось ${daysRemaining} дн.`,
 	};
 }
 
 /**
  * Валидация периодической аккредитации Минздрава РФ (срок действия 5 лет)
  */
-export function validateMinzdravAccreditation(accreditationDate?: string | null): {
+export function validateMinzdravAccreditation(
+	accreditationDate?: string | null,
+	clinicTimezone?: string | null,
+): {
 	isValid: boolean;
 	status: "valid" | "expiring_soon" | "expired" | "not_accredited";
 	daysRemaining: number;
 	expiryDate: string | null;
 	message: string;
 } {
-	if (!accreditationDate) {
+	const trimmedDate = String(accreditationDate ?? "").trim();
+	if (!trimmedDate) {
 		return {
 			isValid: false,
 			status: "not_accredited",
@@ -285,7 +302,7 @@ export function validateMinzdravAccreditation(accreditationDate?: string | null)
 		};
 	}
 
-	const issuedDate = new Date(accreditationDate);
+	const issuedDate = new Date(trimmedDate);
 	if (Number.isNaN(issuedDate.getTime())) {
 		return {
 			isValid: false,
@@ -303,7 +320,7 @@ export function validateMinzdravAccreditation(accreditationDate?: string | null)
 	const now = new Date();
 	const diffMs = expiry.getTime() - now.getTime();
 	const daysRemaining = Math.ceil(diffMs / (1000 * 60 * 60 * 24));
-	const formattedExpiry = expiry.toLocaleDateString("ru-RU");
+	const formattedExpiry = formatIsoDateRu(expiry, clinicTimezone);
 
 	if (daysRemaining < 0) {
 		return {
@@ -311,7 +328,7 @@ export function validateMinzdravAccreditation(accreditationDate?: string | null)
 			status: "expired",
 			daysRemaining,
 			expiryDate: expiry.toISOString(),
-			message: `Аккредитация Минздрава истекла ${formattedExpiry} (${Math.abs(daysRemaining)} дн. назад). Требуется подача портфолио в ФАЦ.`,
+			message: `Аккредитация Минздрава РФ истекла ${formattedExpiry} · ${Math.abs(daysRemaining)} дн. назад. Требуется подача портфолио в ФАЦ`,
 		};
 	}
 
@@ -321,7 +338,7 @@ export function validateMinzdravAccreditation(accreditationDate?: string | null)
 			status: "expiring_soon",
 			daysRemaining,
 			expiryDate: expiry.toISOString(),
-			message: `Аккредитация истекает через ${daysRemaining} дн. (${formattedExpiry}). Рекомендуется проверить набор 144 ЗЕТ в НМО.`,
+			message: `Аккредитация Минздрава РФ истекает ${formattedExpiry} · осталось ${daysRemaining} дн. Проверьте набор 144 ЗЕТ в НМО`,
 		};
 	}
 
@@ -330,7 +347,7 @@ export function validateMinzdravAccreditation(accreditationDate?: string | null)
 		status: "valid",
 		daysRemaining,
 		expiryDate: expiry.toISOString(),
-		message: `Аккредитация Минздрава РФ действительна до ${formattedExpiry} (осталось ${daysRemaining} дн.).`,
+		message: `Аккредитация Минздрава РФ действует до ${formattedExpiry} · осталось ${daysRemaining} дн.`,
 	};
 }
 
