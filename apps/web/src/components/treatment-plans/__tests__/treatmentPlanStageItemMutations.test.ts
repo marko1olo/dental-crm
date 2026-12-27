@@ -119,4 +119,29 @@ describe("treatmentPlanStageMutations — Items & Prices", () => {
 		assert.equal(updatedPrice[0]!.items[0]!.discountRub, 1999);
 		assert.equal(updatedPrice[0]!.items[0]!.priceRub, 8001);
 	});
+
+	it("6. Leaves code804n empty and priceId undefined when omitted (zero phantom A16.07.002 fallback)", () => {
+		const stages = addItemToPlanStages([], 1, {
+			name: "Индивидуальная консультация",
+			unitPriceRub: 2000,
+			quantity: 1,
+		});
+		const stage = stages[0]!;
+		const item = stage.items[0]!;
+		assert.ok(item.id.startsWith("stage_item_1_custom_seq_1_"));
+		assert.equal(item.code804n, "");
+		assert.equal(item.priceId, undefined);
+		assert.equal(item.fromCatalog, false);
+		assert.deepEqual(stage.serviceCatalogCodes, []);
+		assert.deepEqual(stage.order804nCodes, []);
+
+		const nextStages = addItemToPlanStages(stages, 1, {
+			name: "Дополнительная работа",
+			code804n: "   ",
+			unitPriceRub: 1000,
+			quantity: 1,
+		});
+		assert.deepEqual(nextStages[0]!.serviceCatalogCodes, []);
+		assert.deepEqual(nextStages[0]!.order804nCodes, []);
+	});
 });

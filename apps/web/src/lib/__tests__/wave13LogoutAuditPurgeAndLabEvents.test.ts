@@ -603,7 +603,7 @@ describe("Wave 13: Logout purge of conflict_audit_trail & non-REST barrier hygie
 		}
 	});
 
-	it("6. executeClearDemoSession awaits purgePatientClinicalCacheFromIdb before reload/navigation and degrades safely when IDB throws", async () => {
+	it("6. executeClearDemoSession awaits purgePatientClinicalCacheFromIdb, resets client state without hard reload, strips demo params, and degrades safely when IDB throws", async () => {
 		const order: string[] = [];
 		const warnings: string[] = [];
 
@@ -617,8 +617,12 @@ describe("Wave 13: Logout purge of conflict_audit_trail & non-REST barrier hygie
 				order.push("purge:end");
 				return 4;
 			},
+			resetClientState: async () => {
+				order.push("resetClientState");
+			},
+			stripDemoUrlParams: (targetHash) => order.push(`strip:${targetHash}`),
 			navigateHash: (hash) => order.push(`hash:${hash}`),
-			reloadPage: () => order.push("reload"),
+			dispatchAuthUpdated: () => order.push("auth-updated"),
 			logWarn: (msg) => warnings.push(msg),
 		});
 
@@ -627,10 +631,15 @@ describe("Wave 13: Logout purge of conflict_audit_trail & non-REST barrier hygie
 			"clearOfflineCaches",
 			"remove:dente_clinic_token",
 			"remove:dente_staff_token",
+			"remove:dente_privacy_shield_locked",
+			"remove:dente_session_locked",
+			"remove:dente_demo_active_role",
 			"purge:start",
 			"purge:end",
+			"resetClientState",
+			"strip:#/auth/register",
 			"hash:#/auth/register",
-			"reload",
+			"auth-updated",
 		]);
 		assert.equal(warnings.length, 0);
 
@@ -643,11 +652,21 @@ describe("Wave 13: Logout purge of conflict_audit_trail & non-REST barrier hygie
 				failOrder.push("purge:throw");
 				throw new Error("IDB unavailable");
 			},
-			replacePathname: (p) => failOrder.push(`pathname:${p}`),
+			resetClientState: async () => {
+				failOrder.push("resetClientState");
+			},
+			stripDemoUrlParams: (targetHash) => failOrder.push(`strip:${targetHash}`),
+			navigateHash: (hash) => failOrder.push(`hash:${hash}`),
+			dispatchAuthUpdated: () => failOrder.push("auth-updated"),
 			logWarn: (msg) => warnings.push(msg),
 		});
 		assert.equal(warnings.length, 1);
 		assert.match(warnings[0] ?? "", /IDB clinical cache/);
-		assert.equal(failOrder.at(-1), "pathname:/");
+		assert.deepEqual(failOrder.slice(-4), [
+			"resetClientState",
+			"strip:#/auth/login",
+			"hash:#/auth/login",
+			"auth-updated",
+		]);
 	});
 });

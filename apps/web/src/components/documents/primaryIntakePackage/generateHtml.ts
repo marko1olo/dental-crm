@@ -4,6 +4,7 @@ import { renderContractSheet, resolveContractNumberPrefix } from "./contractShee
 import { renderConsentSheet } from "./consentSheet";
 import { renderPersonalDataSheet } from "./personalDataSheet";
 import { renderQuestionnaireSheet } from "./questionnaireSheet";
+import { escapeHtml } from "../documentPrintFormatters";
 import type { PrimaryIntakePackagePrintOptions } from "./types";
 
 export function generatePrimaryIntakePackageHtml(
@@ -14,12 +15,15 @@ export function generatePrimaryIntakePackageHtml(
 		options.clinic?.clinicCode,
 		options.clinic?.shortName,
 	);
+	const titlePatientSuffix = options.patient?.fullName?.trim()
+		? ` — ${escapeHtml(options.patient.fullName.trim())}`
+		: "";
 
 	return `<!DOCTYPE html>
 <html lang="ru">
 <head>
   <meta charset="utf-8">
-  <title>Первичный пакет документов — ${ctx.ptName}</title>
+  <title>Первичный пакет документов${titlePatientSuffix}</title>
   <style>${PRIMARY_INTAKE_PACKAGE_CSS}</style>
 </head>
 <body>

@@ -37,11 +37,10 @@ export function renderContractSheet(
 		clinicDirector, hasRepForContract: hasRep, repFullName, repRelation, repBasis, repPassport, repPhone,
 		ptName, ptBirthDate, ptPassport, ptSnils, ptAddress, ptPhone, clinicDirectorDecoding, ptSignatureDecoding,
 	} = ctx;
-	const contractNumber = formatNeutralContractNumber(
-		getCurrentClinicTaxYear(),
-		patientCardNumber,
-		contractPrefixOverride ?? contractNumberPrefix,
-	);
+	const prefix = resolveContractNumberPrefix(contractPrefixOverride ?? contractNumberPrefix);
+	const card = (patientCardNumber ?? "").trim() || "____";
+	const year = getCurrentClinicTaxYear();
+	const contractNumber = prefix ? `${prefix}-${year}-${card}` : `${year}-${card}`;
 
 	return `  <div class="print-sheet">
     <div>

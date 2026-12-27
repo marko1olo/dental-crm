@@ -8,14 +8,9 @@
  * 3. Памятка пациенту после эндодонтического и терапевтического вмешательства
  */
 
-import { CLINICAL_PACKAGE_CSS } from "./clinicalPackage/css";
-import { buildClinicalRequisitesContext } from "./clinicalPackage/helpers";
-import { renderClinicalConsentSheet } from "./clinicalPackage/consentSheet";
-import { renderClinicalAnesthesiaSheet } from "./clinicalPackage/anesthesiaSheet";
-import { renderClinicalMemoSheet } from "./clinicalPackage/memoSheet";
-import { escapeHtml } from "./documentPrintFormatters";
+import { generateClinicalPackageHtml } from "./clinicalPackage/generateHtml";
 import { printHtmlViaIframe } from "./printHtmlViaIframe";
-import type { ClinicalPackagePrintOptions, ClinicalRequisitesContext } from "./clinicalPackage/types";
+import type { ClinicalPackagePrintOptions } from "./clinicalPackage/types";
 
 export * from "./clinicalPackage/types";
 export { CLINICAL_PACKAGE_CSS } from "./clinicalPackage/css";
@@ -23,32 +18,7 @@ export { buildClinicalRequisitesContext } from "./clinicalPackage/helpers";
 export { renderClinicalConsentSheet } from "./clinicalPackage/consentSheet";
 export { renderClinicalAnesthesiaSheet } from "./clinicalPackage/anesthesiaSheet";
 export { renderClinicalMemoSheet } from "./clinicalPackage/memoSheet";
-
-/**
- * Генерирует полиграфический HTML клинического терапевтического пакета
- */
-export function generateClinicalPackageHtml(
-	options: ClinicalPackagePrintOptions,
-): string {
-	const ctx: ClinicalRequisitesContext = buildClinicalRequisitesContext(options);
-	const titlePatientSuffix = options.patient?.fullName?.trim()
-		? ` — ${escapeHtml(options.patient.fullName.trim())}`
-		: "";
-
-	return `<!DOCTYPE html>
-<html lang="ru">
-<head>
-  <meta charset="utf-8">
-  <title>Терапевтический пакет документов${titlePatientSuffix}</title>
-  <style>${CLINICAL_PACKAGE_CSS}</style>
-</head>
-<body>
-${renderClinicalConsentSheet(ctx)}
-${renderClinicalAnesthesiaSheet(ctx)}
-${renderClinicalMemoSheet(ctx)}
-</body>
-</html>`;
-}
+export { generateClinicalPackageHtml } from "./clinicalPackage/generateHtml";
 
 /**
  * Отправляет клинический терапевтический пакет на печать

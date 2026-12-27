@@ -1,4 +1,8 @@
 import { z } from "zod";
+import {
+	resolveClinicTimeZone,
+	resolveExpirationCalendarYmdInClinicTz,
+} from "../time/clinicTime.js";
 import { boneDensityClassSchema, implantSystemBrandSchema, type StabilityEvaluationStatus, type SurgicalImplantProtocol, torqueCurveSampleSchema } from "./anesthesiaAndRestorationSchemas.js";
 
 export const isPermanentFdiTooth = (tooth: number): boolean => {
@@ -385,6 +389,11 @@ export class SanPiNSterilizationEngine {
 	 * 1% от обработанной партии, но не менее 3-5 изделий каждого наименования
 	 */
 	static computeMinimumPsoSampleSize(batchItemCount: number): number {
+		if (!Number.isFinite(batchItemCount) || batchItemCount < 0) {
+			throw new RangeError(
+				`batchItemCount must be a finite non-negative number, got ${String(batchItemCount)}`,
+			);
+		}
 		const onePercent = Math.ceil(batchItemCount * 0.01);
 		return Math.max(3, onePercent);
 	}
@@ -526,15 +535,18 @@ export class SanPiNSterilizationEngine {
 		cycleId: string | number;
 		trayCode: string;
 		expiryDate: Date;
+		clinicTimezone?: string | undefined;
 	}): string {
-		const yyyy = params.expiryDate.getFullYear();
-		const mm = String(params.expiryDate.getMonth() + 1).padStart(2, "0");
-		const dd = String(params.expiryDate.getDate()).padStart(2, "0");
+		const tz = resolveClinicTimeZone(params.clinicTimezone);
+		const ymdCompact = resolveExpirationCalendarYmdInClinicTz(params.expiryDate, tz).replace(
+			/-/g,
+			"",
+		);
 		const cleanTray = params.trayCode
 			.toUpperCase()
 			.replace(/[^A-Z0-9_-]/g, "");
 		const cleanCycle = String(params.cycleId).replace(/[^A-Za-z0-9_-]/g, "");
-		return `DNT-STER-${cleanCycle}-${cleanTray}-${yyyy}${mm}${dd}`;
+		return `DNT-STER-${cleanCycle}-${cleanTray}-${ymdCompact}`;
 	}
 }
 

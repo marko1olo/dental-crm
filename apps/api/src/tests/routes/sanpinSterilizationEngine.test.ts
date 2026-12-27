@@ -109,9 +109,10 @@ describe("SanPiN 3.3686-21 Central Sterilization & PSO Quality Engine", () => {
 		const items12 = resolveConsumablesToDeduct(12);
 		assert.equal(items12.length, 2);
 		const pouch12 = items12.find((i) => i.name.includes("Крафт-пакеты") || i.name.includes("Пакеты"));
-		const indicator12 = items12.find((i) => i.name.includes("Индикаторы"));
+		const indicator12 = items12.find((i) => /индикатор/i.test(i.name));
 		assert.ok(pouch12, "Pouch item must be present");
 		assert.ok(indicator12, "Indicator item must be present");
+		assert.match(indicator12.name, /5 класс/i);
 		assert.equal(pouch12?.qty, 12, "Must deduct exactly 12 pouches");
 		assert.equal(indicator12?.qty, 1, "Must deduct strictly 1 indicator per chamber cycle (no over-deduction)!");
 

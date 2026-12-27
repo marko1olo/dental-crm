@@ -31,7 +31,8 @@ export function addItemToPlanStages(
 
 	const existingStage = stages.find((s) => s.stageNumber === targetStageNumber);
 	const stageItemIndex = (existingStage?.items.length ?? 0) + 1;
-	const serviceCodeClean = (newItemData.code804n || "A16_07_002").replace(/[^\w-]/g, "_");
+	const rawCode = (newItemData.code804n ?? "").trim();
+	const serviceCodeClean = (rawCode || "custom").replace(/[^\w-]/g, "_");
 	const toothPart = newItemData.toothNumber !== undefined ? `_tooth_${newItemData.toothNumber}` : "";
 	const deterministicId =
 		newItemData.id ||
@@ -40,7 +41,7 @@ export function addItemToPlanStages(
 	const newItem: TreatmentPlanItem = {
 		id: deterministicId,
 		toothNumber: newItemData.toothNumber,
-		code804n: newItemData.code804n || "A16.07.002",
+		code804n: rawCode,
 		name: newItemData.name || "Медицинская услуга",
 		category: newItemData.category || "Общее",
 		priceRub: netRub,
@@ -49,8 +50,8 @@ export function addItemToPlanStages(
 		quantity: qty,
 		phase: targetStageNumber,
 		stageKind,
-		priceId: newItemData.code804n || "A16.07.002",
-		fromCatalog: true,
+		priceId: rawCode || undefined,
+		fromCatalog: Boolean(rawCode),
 		isAuto: false,
 	};
 
@@ -59,17 +60,25 @@ export function addItemToPlanStages(
 			if (s.stageNumber !== targetStageNumber) return s;
 			const updatedItems = [...s.items, newItem];
 			const totalKopecks = computeStageItemsTotalKopecks(updatedItems);
+			const nonEmptyCodes = Array.from(
+				new Set(
+					updatedItems
+						.map((i) => (i.code804n ?? "").trim())
+						.filter((code) => code.length > 0),
+				),
+			);
 			return {
 				...s,
 				items: updatedItems,
 				totalKopecks,
 				totalRub: Math.round(kopecksToRubles(totalKopecks)),
-				serviceCatalogCodes: Array.from(new Set(updatedItems.map((i) => i.code804n))),
-				order804nCodes: Array.from(new Set(updatedItems.map((i) => i.code804n))),
+				serviceCatalogCodes: nonEmptyCodes,
+				order804nCodes: nonEmptyCodes,
 			};
 		});
 	}
 
+	const initialCodes = rawCode ? [rawCode] : [];
 	const newStage: TreatmentPlanStage = {
 		stageNumber: targetStageNumber,
 		stageKind,
@@ -81,8 +90,8 @@ export function addItemToPlanStages(
 		totalKopecks: netKopecks as Kopecks,
 		estimatedVisits: 1,
 		estimatedWeeks: 2,
-		serviceCatalogCodes: [newItem.code804n || ""],
-		order804nCodes: [newItem.code804n || ""],
+		serviceCatalogCodes: initialCodes,
+		order804nCodes: initialCodes,
 		status: "agreed",
 	};
 	return [...stages, newStage].sort((a, b) => a.stageNumber - b.stageNumber);

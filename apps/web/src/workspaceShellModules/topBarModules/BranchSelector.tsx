@@ -11,6 +11,8 @@ import React, { useEffect, useMemo, useState } from "react";
 import { AlertTriangle, Building2, Check, ChevronDown, Globe2 } from "lucide-react";
 import { DenteButton } from "../../components/ui/DenteButton";
 import { DentePopover } from "../../components/ui/DentePopover";
+import { useTranslation } from "../../i18n";
+import { UNSCOPED_OFFLINE_ORG_SCOPE } from "../../lib/orgScope.js";
 import {
 	getBranchSwitchPendingReason,
 	normalizeBranchId,
@@ -20,6 +22,7 @@ import {
 	NETWORK_EXECUTIVE_ROLE_SET,
 	useActiveBranchContext,
 } from "../../features/network-hq/useNetworkHqApi.js";
+import { useAppStore } from "../../store/appStore.js";
 import type { NetworkBranchItem } from "../../features/network-hq/networkHqSchemas.js";
 import type { ClinicMode } from "../../lib/clinicCapabilities.js";
 
@@ -44,6 +47,7 @@ export function BranchContextSwitcher({
 	activeClinicIdOverride,
 	onSelectOverride,
 }: BranchContextSwitcherProps) {
+	const { t } = useTranslation("nav");
 	const [isOpen, setIsOpen] = useState(false);
 	const [pendingDirtySwitch, setPendingDirtySwitch] = useState<{
 		readonly branchId: string | null;
@@ -105,11 +109,11 @@ export function BranchContextSwitcher({
 		canViewHqAll && (!effectiveActiveClinicId || effectiveActiveClinicId === "all");
 	const currentBranch = effectiveBranches.find((b) => b.id === effectiveActiveClinicId);
 	const displayName = isAllSelected
-		? "Все филиалы (HQ)"
+		? t("nav.branchAllHq")
 		: currentBranch?.name ||
 			effectiveBranches[0]?.name ||
 			defaultClinicName ||
-			"Филиал";
+			t("common.branchFallback");
 
 	const commitSelection = (
 		nextClinicId: string | null,
@@ -119,10 +123,21 @@ export function BranchContextSwitcher({
 		if (onSelectOverride) {
 			onSelectOverride(nextClinicId);
 		} else {
+			const targetBranch = effectiveBranches.find((b) => b.id === nextClinicId);
+			const dashboardOrgId =
+				useAppStore.getState().dashboard?.clinicSettings?.profile?.organizationId ?? null;
+			const fallbackOrgId =
+				dashboardOrgId && dashboardOrgId.trim() !== ""
+					? dashboardOrgId.trim()
+					: branchContext.orgId && branchContext.orgId !== UNSCOPED_OFFLINE_ORG_SCOPE
+						? branchContext.orgId
+						: null;
 			switchActiveBranchWithIsolation({
 				nextBranchId: nextClinicId,
 				branchName,
 				force,
+				prevOrganizationId: currentBranch?.organizationId ?? fallbackOrgId,
+				nextOrganizationId: targetBranch?.organizationId ?? fallbackOrgId,
 			});
 		}
 		setPendingDirtySwitch(null);
@@ -138,7 +153,7 @@ export function BranchContextSwitcher({
 			return;
 		}
 		const targetName =
-			effectiveBranches.find((b) => b.id === normNext)?.name ?? "Все филиалы";
+			effectiveBranches.find((b) => b.id === normNext)?.name ?? t("nav.branchAllShort");
 		const pendingReason = getBranchSwitchPendingReason();
 		if (pendingReason) {
 			setPendingDirtySwitch({
@@ -165,7 +180,7 @@ export function BranchContextSwitcher({
 				onOpenChange={handleOpenChange}
 				align="start"
 				widthPx={280}
-				ariaLabel="Переключатель филиала сети"
+				ariaLabel={t("nav.branchSwitcherAria")}
 				trigger={
 					<DenteButton
 						type="button"
@@ -176,7 +191,7 @@ export function BranchContextSwitcher({
 						aria-expanded={isOpen}
 						aria-haspopup="true"
 						data-testid="branch-selector-button"
-						title="Выбрать активный филиал сети"
+						title={t("nav.branchSwitcherTitle")}
 						leftIcon={
 							isAllSelected ? (
 								<Globe2 size={14} className="text-[var(--primary)] shrink-0" />
@@ -194,10 +209,10 @@ export function BranchContextSwitcher({
 						{isAllSelected ? (
 							<>
 								<span className="hidden sm:inline font-medium whitespace-nowrap">
-									Все филиалы (HQ)
+									{t("nav.branchAllHq")}
 								</span>
 								<span className="sm:hidden font-medium whitespace-nowrap">
-									Все филиалы
+									{t("nav.branchAllShort")}
 								</span>
 							</>
 						) : (
@@ -210,7 +225,7 @@ export function BranchContextSwitcher({
 			>
 				<div data-testid="menu-branch-selector-dropdown" role="menu">
 					<div className="px-2.5 py-1 text-xs font-medium text-[var(--ink-muted)]">
-						Филиалы сети ({effectiveBranches.length})
+						{t("nav.branchListHeader", { count: effectiveBranches.length })}
 					</div>
 
 					{pendingDirtySwitch ? (
@@ -225,7 +240,10 @@ export function BranchContextSwitcher({
 									aria-hidden="true"
 								/>
 								<p className="m-0 leading-snug">
-									{pendingDirtySwitch.reason} Переключить на «{pendingDirtySwitch.branchName}»?
+									{t("nav.branchDirtySwitchPrompt", {
+										reason: pendingDirtySwitch.reason,
+										branchName: pendingDirtySwitch.branchName,
+									})}
 								</p>
 							</div>
 							<div className="flex items-center justify-end gap-1.5">
@@ -236,7 +254,7 @@ export function BranchContextSwitcher({
 									onClick={() => setPendingDirtySwitch(null)}
 									data-testid="branch-switch-stay-btn"
 								>
-									Остаться
+									{t("common.stay")}
 								</DenteButton>
 								<DenteButton
 									type="button"
@@ -251,7 +269,7 @@ export function BranchContextSwitcher({
 									}
 									data-testid="branch-switch-confirm-dirty"
 								>
-									Переключить
+									{t("common.switchAction")}
 								</DenteButton>
 							</div>
 						</div>
@@ -266,7 +284,7 @@ export function BranchContextSwitcher({
 								fullWidth
 								multiline
 								onClick={() => handleSelect(null)}
-								className={`h-auto min-h-[36px] max-[768px]:min-h-[44px] px-2.5 py-1.5 justify-start text-left text-xs ${
+								className={`h-auto min-h-[36px] max-[768px]:min-h-[44px] px-2.5 py-1.5 justify-start text-start text-xs ${
 									isAllSelected
 										? "bg-[var(--paper-soft)] font-semibold text-[var(--primary)]"
 										: "text-[var(--ink)]"
@@ -274,13 +292,13 @@ export function BranchContextSwitcher({
 								role="menuitem"
 								data-testid="branch-item-all"
 							>
-								<div className="flex items-center justify-between gap-2 w-full min-w-0 text-left">
-									<div className="flex items-center gap-2 min-w-0 flex-1 text-left">
+								<div className="flex items-center justify-between gap-2 w-full min-w-0 text-start">
+									<div className="flex items-center gap-2 min-w-0 flex-1 text-start">
 										<Globe2 size={14} className="text-[var(--primary)] shrink-0" />
-										<div className="min-w-0 flex-1 text-left">
-											<div className="truncate text-xs">Все филиалы</div>
+										<div className="min-w-0 flex-1 text-start">
+											<div className="truncate text-xs">{t("nav.branchAllShort")}</div>
 											<div className="text-xs text-[var(--ink-muted)] truncate">
-												Сводный вид по всей сети
+												{t("nav.branchAllSubtitle")}
 											</div>
 										</div>
 									</div>
@@ -302,7 +320,7 @@ export function BranchContextSwitcher({
 									fullWidth
 									multiline
 									onClick={() => handleSelect(branch.id)}
-									className={`h-auto min-h-[36px] max-[768px]:min-h-[44px] px-2.5 py-1.5 justify-start text-left text-xs ${
+									className={`h-auto min-h-[36px] max-[768px]:min-h-[44px] px-2.5 py-1.5 justify-start text-start text-xs ${
 										isSelected
 											? "bg-[var(--paper-soft)] font-semibold text-[var(--primary)]"
 											: "text-[var(--ink)]"
@@ -310,8 +328,8 @@ export function BranchContextSwitcher({
 									role="menuitem"
 									data-testid={`branch-item-${branch.id}`}
 								>
-									<div className="flex items-center justify-between gap-2 w-full min-w-0 text-left">
-										<div className="min-w-0 flex-1 text-left">
+									<div className="flex items-center justify-between gap-2 w-full min-w-0 text-start">
+										<div className="min-w-0 flex-1 text-start">
 											<div className="truncate text-xs">{branch.name}</div>
 											{branch.address && (
 												<div className="text-xs text-[var(--ink-muted)] truncate">
@@ -322,7 +340,7 @@ export function BranchContextSwitcher({
 										<div className="flex items-center gap-1.5 shrink-0">
 											{typeof branch.chairCount === "number" && branch.chairCount > 0 && (
 												<span className="text-xs px-1.5 py-0.5 rounded bg-[var(--paper)] border border-[var(--line)] text-[var(--ink-muted)]">
-													{branch.chairCount} кр.
+													{t("nav.branchChairsCount", { count: branch.chairCount })}
 												</span>
 											)}
 											{isSelected && (

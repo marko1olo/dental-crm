@@ -5,14 +5,8 @@
  */
 
 import type { Patient } from "@dental/shared";
-import { PRIMARY_INTAKE_PACKAGE_CSS } from "./primaryIntakePackage/css";
-import { buildIntakeRequisitesContext } from "./primaryIntakePackage/helpers";
-import { renderContractSheet, resolveContractNumberPrefix } from "./primaryIntakePackage/contractSheet";
-import { renderConsentSheet } from "./primaryIntakePackage/consentSheet";
-import { renderPersonalDataSheet } from "./primaryIntakePackage/personalDataSheet";
-import { renderQuestionnaireSheet } from "./primaryIntakePackage/questionnaireSheet";
-import type { PrimaryIntakePackagePrintOptions, IntakeRequisitesContext } from "./primaryIntakePackage/types";
-import { escapeHtml } from "./documentPrintFormatters";
+import { generatePrimaryIntakePackageHtml } from "./primaryIntakePackage/generateHtml";
+import type { PrimaryIntakePackagePrintOptions } from "./primaryIntakePackage/types";
 import { printHtmlViaIframe } from "./printHtmlViaIframe";
 import { useDocumentStore } from "../../store/documentStore";
 import { readOptionalStringProp } from "../../utils/typeGuards";
@@ -25,6 +19,7 @@ export { renderContractSheet, formatNeutralContractNumber, resolveContractNumber
 export { renderConsentSheet } from "./primaryIntakePackage/consentSheet";
 export { renderPersonalDataSheet } from "./primaryIntakePackage/personalDataSheet";
 export { renderQuestionnaireSheet } from "./primaryIntakePackage/questionnaireSheet";
+export { generatePrimaryIntakePackageHtml } from "./primaryIntakePackage/generateHtml";
 
 export interface ClinicPrintProfileDraft {
 	clinicName?: string | null | undefined;
@@ -196,34 +191,6 @@ export function usePrimaryIntakePrint({
 		handleBatchPrint,
 		handlePrintBlankPackage,
 	};
-}
-
-export function generatePrimaryIntakePackageHtml(
-	options: PrimaryIntakePackagePrintOptions,
-): string {
-	const ctx: IntakeRequisitesContext = buildIntakeRequisitesContext(options);
-	const contractPrefix = resolveContractNumberPrefix(
-		options.clinic?.clinicCode,
-		options.clinic?.shortName,
-	);
-	const titlePatientSuffix = options.patient?.fullName?.trim()
-		? ` — ${escapeHtml(options.patient.fullName.trim())}`
-		: "";
-
-	return `<!DOCTYPE html>
-<html lang="ru">
-<head>
-  <meta charset="utf-8">
-  <title>Первичный пакет документов${titlePatientSuffix}</title>
-  <style>${PRIMARY_INTAKE_PACKAGE_CSS}</style>
-</head>
-<body>
-${renderContractSheet(ctx, contractPrefix)}
-${renderConsentSheet(ctx)}
-${renderPersonalDataSheet(ctx)}
-${renderQuestionnaireSheet(ctx, options)}
-</body>
-</html>`;
 }
 
 export function printPrimaryIntakePackage(

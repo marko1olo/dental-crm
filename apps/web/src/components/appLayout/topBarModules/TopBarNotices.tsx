@@ -7,10 +7,21 @@ import { AlertTriangle, Bot, Rocket } from "lucide-react";
 import { useShallow } from "zustand/react/shallow";
 import { isDemoShowcaseMode, disableDemoShowcaseMode } from "../../../lib/demoMode";
 import { clearOfflineClinicCaches } from "../../../services/offline/offlineStorage";
-import { DENTE_CLINIC_TOKEN_KEY, DENTE_STAFF_TOKEN_KEY, safeLocalStorageRemoveItem } from "../../../lib/safeLocalStorage";
+import { purgePatientClinicalCacheFromIdb } from "../../../services/offline/storage/idbClinicalCache";
+import { clientLogger } from "../../../services/logging/clientLogger";
+import { clearCachedAuthTokens } from "../../../lib/apiAuthFetch";
+import { setApiCacheScope } from "../../../lib/apiCache/index";
+import { resetRoleScopedClientState } from "../../../lib/chairsideSessionBarrier";
+import {
+	DENTE_CLINIC_TOKEN_KEY,
+	DENTE_PRIVACY_SHIELD_LOCKED_KEY,
+	DENTE_STAFF_TOKEN_KEY,
+	safeLocalStorageRemoveItem,
+} from "../../../lib/safeLocalStorage";
 import { navigateClinicHash } from "../../../router/hashRouteBus";
 import { useClinicShellStore } from "../../../store/useClinicShellStore";
 import { useRealtimeSyncAndToastStore } from "../../../store/useRealtimeSyncAndToastStore";
+import { useTranslation } from "../../../i18n";
 import { DemoModeBanner } from "../../demo/DemoModeBanner";
 import { DenteButton } from "../../ui";
 import type { DenteTelegramHandoffTarget } from "../../../AppConstants";
@@ -29,6 +40,80 @@ export interface TopBarNoticesProps {
 	setTelegramHandoffNotice?: Dispatch<SetStateAction<DenteTelegramHandoffTarget | null>> | undefined;
 }
 
+export interface ClearDemoSessionDeps {
+	readonly disableDemo?: (() => void) | undefined;
+	readonly clearOfflineCaches?: (() => void) | undefined;
+	readonly purgeIdbPhi?: (() => Promise<number>) | undefined;
+	readonly removeStorageKey?: ((key: string) => void) | undefined;
+	readonly resetClientState?: (() => Promise<void>) | undefined;
+	readonly stripDemoUrlParams?: ((targetHash: string) => void) | undefined;
+	readonly navigateHash?: ((hash: string) => void) | undefined;
+	readonly dispatchAuthUpdated?: (() => void) | undefined;
+	readonly logWarn?: ((message: string, err: unknown) => void) | undefined;
+}
+
+function defaultStripDemoUrlParams(): void {
+	if (typeof window === "undefined" || !window.history || typeof window.history.replaceState !== "function") {
+		return;
+	}
+	const pathname = window.location?.pathname || "/";
+	const searchParams = new URLSearchParams(window.location?.search || "");
+	if (!searchParams.has("demo") && !searchParams.has("showcase")) {
+		return;
+	}
+	searchParams.delete("demo");
+	searchParams.delete("showcase");
+	const nextSearch = searchParams.toString();
+	const currentHash = window.location?.hash || "";
+	const nextUrl = `${pathname}${nextSearch ? `?${nextSearch}` : ""}${currentHash}`;
+	window.history.replaceState(null, "", nextUrl);
+}
+
+async function defaultResetDemoClientState(): Promise<void> {
+	clearCachedAuthTokens();
+	setApiCacheScope(null);
+	await resetRoleScopedClientState({
+		nextRole: "assistant",
+		resetSelectedPatient: true,
+		navigate: () => {},
+	});
+}
+
+export async function executeClearDemoSession(
+	redirectUrl?: string,
+	deps?: ClearDemoSessionDeps,
+): Promise<void> {
+	(deps?.disableDemo ?? disableDemoShowcaseMode)();
+	(deps?.clearOfflineCaches ?? clearOfflineClinicCaches)();
+	const removeKey = deps?.removeStorageKey ?? safeLocalStorageRemoveItem;
+	removeKey(DENTE_CLINIC_TOKEN_KEY);
+	removeKey(DENTE_STAFF_TOKEN_KEY);
+	removeKey(DENTE_PRIVACY_SHIELD_LOCKED_KEY);
+	removeKey("dente_session_locked");
+	removeKey("dente_demo_active_role");
+	try {
+		await (deps?.purgeIdbPhi ?? purgePatientClinicalCacheFromIdb)();
+	} catch (err: unknown) {
+		const logWarn =
+			deps?.logWarn ??
+			((message: string, error: unknown) => {
+				clientLogger.warn(message, error);
+			});
+		logWarn("[TopBarNotices] Failed to purge IDB clinical cache on demo exit:", err);
+	}
+	await (deps?.resetClientState ?? defaultResetDemoClientState)();
+	const targetHash = redirectUrl || "#/auth/login";
+	(deps?.stripDemoUrlParams ?? defaultStripDemoUrlParams)(targetHash);
+	(deps?.navigateHash ?? ((hash: string) => {
+		navigateClinicHash(hash, { replace: true });
+	}))(targetHash);
+	(deps?.dispatchAuthUpdated ?? (() => {
+		if (typeof window !== "undefined") {
+			window.dispatchEvent(new Event("dente:auth-updated"));
+		}
+	}))();
+}
+
 export const TopBarNotices = React.memo(function TopBarNotices({
 	clinicName,
 	currentView: currentViewProp,
@@ -42,6 +127,7 @@ export const TopBarNotices = React.memo(function TopBarNotices({
 	telegramHandoffNotice,
 	setTelegramHandoffNotice,
 }: TopBarNoticesProps) {
+	const { t } = useTranslation("nav");
 	const shellNoticeState = useClinicShellStore(
 		useShallow((s) => ({
 			currentView: s.currentView,
@@ -72,16 +158,7 @@ export const TopBarNotices = React.memo(function TopBarNotices({
 	const setUiPreferencesSyncError =
 		setUiPreferencesSyncErrorProp ?? syncErrorState.setUiPreferencesSyncError;
 	const clearDemoSession = (redirectUrl?: string) => {
-		disableDemoShowcaseMode();
-		clearOfflineClinicCaches();
-		safeLocalStorageRemoveItem(DENTE_CLINIC_TOKEN_KEY);
-		safeLocalStorageRemoveItem(DENTE_STAFF_TOKEN_KEY);
-		if (redirectUrl) {
-			navigateClinicHash(redirectUrl);
-			window.location.reload();
-		} else {
-			window.location.href = window.location.pathname;
-		}
+		void executeClearDemoSession(redirectUrl);
 	};
 
 	const showDefaultClinicBanner =
@@ -98,11 +175,11 @@ export const TopBarNotices = React.memo(function TopBarNotices({
 							<Rocket className="w-4 h-4 text-[var(--ink-muted)] shrink-0" aria-hidden="true" />
 						</span>
 						<p>
-							<strong>Клиника ещё не настроена?</strong> Переименуйте её в настройках или пройдите быструю настройку.
+							<strong>{t("nav.topbarDefaultClinicTitle")}</strong> {t("nav.topbarDefaultClinicBody")}
 						</p>
 					</div>
 					<DenteButton variant="secondary" size="sm" className="banner-btn" type="button" onClick={reopenOnboarding}>
-						Пройти настройку
+						{t("nav.topbarDefaultClinicAction")}
 					</DenteButton>
 					<DenteButton
 						variant="secondary"
@@ -110,9 +187,9 @@ export const TopBarNotices = React.memo(function TopBarNotices({
 						className="banner-btn"
 						type="button"
 						onClick={() => setDefaultClinicNoticeHidden?.(true)}
-						aria-label="Скрыть подсказку"
+						aria-label={t("nav.topbarHideHint")}
 					>
-						Скрыть
+						{t("common.hide")}
 					</DenteButton>
 				</div>
 			)}
@@ -129,7 +206,7 @@ export const TopBarNotices = React.memo(function TopBarNotices({
 					<AlertTriangle aria-hidden="true" />
 					<p>{error}</p>
 					<DenteButton variant="secondary" size="sm" type="button" onClick={() => setError?.(null)}>
-						Понятно
+						{t("common.gotIt")}
 					</DenteButton>
 				</section>
 			) : null}
@@ -139,7 +216,7 @@ export const TopBarNotices = React.memo(function TopBarNotices({
 					<AlertTriangle aria-hidden="true" />
 					<p>{uiPreferencesSyncError}</p>
 					<DenteButton variant="secondary" size="sm" type="button" onClick={() => setUiPreferencesSyncError?.(null)}>
-						Понятно
+						{t("common.gotIt")}
 					</DenteButton>
 				</section>
 			) : null}
@@ -148,10 +225,13 @@ export const TopBarNotices = React.memo(function TopBarNotices({
 				<section className="app-notice telegram-handoff-notice" role="status" aria-live="polite">
 					<Bot aria-hidden="true" />
 					<p>
-						Открыто из Telegram: <strong>{telegramHandoffNotice.title}</strong>. {telegramHandoffNotice.detail}
+						{t("nav.topbarTelegramOpened", {
+							title: telegramHandoffNotice.title,
+							detail: telegramHandoffNotice.detail,
+						})}
 					</p>
 					<DenteButton variant="secondary" size="sm" type="button" onClick={() => setTelegramHandoffNotice?.(null)}>
-						Понятно
+						{t("common.gotIt")}
 					</DenteButton>
 				</section>
 			) : null}
