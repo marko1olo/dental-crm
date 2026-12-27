@@ -6,7 +6,7 @@
 #define MyAppName "DENTE Dental CRM"
 #define MyAppVersion "0.1.0"
 #define MyAppPublisher "DENTE Medical Systems"
-#define MyAppURL "https://dente.clinic"
+#define MyAppURL "https://dentecrm.ru"
 #define MyAppExeName "DenteClinicServerSvc.exe"
 #define MyServiceId "DenteClinicServerSvc"
 #define AppGuid "{{A5F2D981-6C04-4F2A-98C3-DENTE0000001}}"
@@ -162,24 +162,87 @@ begin
   Exec('net.exe', 'stop DenteService', '', SW_HIDE, ewWaitUntilTerminated, ResultCode);
 end;
 
+function GenerateRandomSecretsFile(const TempFilePath: String): Boolean;
+var
+  EscapedPath: String;
+  PsArgs: String;
+  ResultCode: Integer;
+begin
+  EscapedPath := TempFilePath;
+  StringChangeEx(EscapedPath, '''', '''''', True);
+  PsArgs :=
+    '-NoProfile -NonInteractive -ExecutionPolicy Bypass -Command "' +
+    '$ErrorActionPreference = ''Stop''; ' +
+    '$rng = [System.Security.Cryptography.RandomNumberGenerator]::Create(); ' +
+    'try { ' +
+    '  $sizes = @(24, 32, 32, 24, 24, 24, 24); ' +
+    '  $lines = foreach ($n in $sizes) { ' +
+    '    $buf = New-Object byte[] $n; ' +
+    '    $rng.GetBytes($buf); ' +
+    '    [System.BitConverter]::ToString($buf).Replace(''-'', '''').ToLowerInvariant() ' +
+    '  }; ' +
+    '  $utf8NoBom = New-Object System.Text.UTF8Encoding($false); ' +
+    '  [System.IO.File]::WriteAllLines(''' + EscapedPath + ''', $lines, $utf8NoBom); ' +
+    '} finally { $rng.Dispose() }"';
+  Result := Exec('powershell.exe', PsArgs, '', SW_HIDE, ewWaitUntilTerminated, ResultCode) and (ResultCode = 0);
+end;
+
 procedure CurStepChanged(CurStep: TSetupStep);
 var
   EnvPath: String;
+  TempSecretsPath: String;
+  SecretLines: TArrayOfString;
+  PgPassword: String;
   SecretKey: String;
   EncryptionKey: String;
-  AdminSecret: String;
+  SettingsAdminSecret: String;
+  ClinicalAdminSecret: String;
+  ScheduleAdminSecret: String;
+  WebhookSecret: String;
   EnvContent: String;
-  TickStr: String;
+  AclResultCode: Integer;
+  Idx: Integer;
 begin
   if CurStep = ssPostInstall then
   begin
     EnvPath := ExpandConstant('{commonappdata}\DenteCRM\dente.env');
     if not FileExists(EnvPath) then
     begin
-      TickStr := IntToStr(GetTickCount());
-      SecretKey := 'sec_' + Copy(GetSHA256OfString(TickStr + '_auth_secret'), 1, 48);
-      EncryptionKey := Copy(GetSHA256OfString(TickStr + '_enc_key'), 1, 32);
-      AdminSecret := 'adm_' + Copy(GetSHA256OfString(TickStr + '_admin_secret'), 1, 32);
+      TempSecretsPath := ExpandConstant('{tmp}\dente_env_secrets.tmp');
+      try
+        if not GenerateRandomSecretsFile(TempSecretsPath) then
+        begin
+          RaiseException('Не удалось сгенерировать криптостойкие ключи для dente.env (CSPRNG PowerShell).');
+        end;
+        if not LoadStringsFromFile(TempSecretsPath, SecretLines) then
+        begin
+          RaiseException('Не удалось прочитать сгенерированные ключи для dente.env.');
+        end;
+        if GetArrayLength(SecretLines) <> 7 then
+        begin
+          RaiseException('Некорректное количество сгенерированных ключей для dente.env.');
+        end;
+        for Idx := 0 to 6 do
+        begin
+          if Length(Trim(SecretLines[Idx])) < 48 then
+          begin
+            RaiseException('Недостаточная длина криптостойкого ключа для dente.env.');
+          end;
+        end;
+
+        PgPassword := Trim(SecretLines[0]);
+        SecretKey := 'sec_' + Trim(SecretLines[1]);
+        EncryptionKey := Trim(SecretLines[2]);
+        SettingsAdminSecret := 'set_' + Trim(SecretLines[3]);
+        ClinicalAdminSecret := 'cli_' + Trim(SecretLines[4]);
+        ScheduleAdminSecret := 'sch_' + Trim(SecretLines[5]);
+        WebhookSecret := 'whk_' + Trim(SecretLines[6]);
+      finally
+        if FileExists(TempSecretsPath) then
+        begin
+          DeleteFile(TempSecretsPath);
+        end;
+      end;
 
       EnvContent :=
         'NODE_ENV=production' + #13#10 +
@@ -192,17 +255,17 @@ begin
         'DENTE_PG_HOST=127.0.0.1' + #13#10 +
         'WEB_ORIGIN=https://dente.local:4443,https://localhost:4443,https://127.0.0.1:4443' + #13#10 +
         'POSTGRES_USER=dental' + #13#10 +
-        'POSTGRES_PASSWORD=dental' + #13#10 +
+        'POSTGRES_PASSWORD=' + PgPassword + #13#10 +
         'POSTGRES_DB=dental_crm' + #13#10 +
         'POSTGRES_PORT=5432' + #13#10 +
         'PGPORT=5432' + #13#10 +
-        'DATABASE_URL=postgres://dental:dental@127.0.0.1:5432/dental_crm' + #13#10 +
+        'DATABASE_URL=postgres://dental:' + PgPassword + '@127.0.0.1:5432/dental_crm' + #13#10 +
         'AUTH_TOKEN_SECRET=' + SecretKey + #13#10 +
         'CLINIC_ENCRYPTION_KEY=' + EncryptionKey + #13#10 +
-        'DENTE_SETTINGS_ADMIN_SECRET=' + AdminSecret + #13#10 +
-        'DENTE_CLINICAL_ADMIN_SECRET=' + AdminSecret + #13#10 +
-        'DENTE_SCHEDULE_ADMIN_SECRET=' + AdminSecret + #13#10 +
-        'DENTE_WEBHOOK_SECRET=' + AdminSecret + #13#10 +
+        'DENTE_SETTINGS_ADMIN_SECRET=' + SettingsAdminSecret + #13#10 +
+        'DENTE_CLINICAL_ADMIN_SECRET=' + ClinicalAdminSecret + #13#10 +
+        'DENTE_SCHEDULE_ADMIN_SECRET=' + ScheduleAdminSecret + #13#10 +
+        'DENTE_WEBHOOK_SECRET=' + WebhookSecret + #13#10 +
         'DENTE_CONFIG_DIR=' + ExpandConstant('{commonappdata}\DenteCRM') + #13#10 +
         'DENTE_DATA_DIR=' + ExpandConstant('{commonappdata}\DenteCRM\data') + #13#10 +
         'DENTE_LAN_TLS_CERT_PATH=' + ExpandConstant('{commonappdata}\DenteCRM\lan-tls\leaf-cert.pem') + #13#10 +
@@ -212,7 +275,15 @@ begin
         'ATTACHMENT_STORAGE_PATH=' + ExpandConstant('{commonappdata}\DenteCRM\data\storage\attachments') + #13#10 +
         'MEDIA_VAULT_PATH=' + ExpandConstant('{commonappdata}\DenteCRM\media-vault') + #13#10;
 
-      SaveStringToFile(EnvPath, EnvContent, False);
+      if not SaveStringToFile(EnvPath, EnvContent, False) then
+      begin
+        RaiseException('Не удалось сохранить файл конфигурации dente.env.');
+      end;
+      // Restrict dente.env ACL to SYSTEM (S-1-5-18) and Administrators (S-1-5-32-544)
+      if not Exec('icacls.exe', '"' + EnvPath + '" /inheritance:r /grant:r "*S-1-5-18:(F)" "*S-1-5-32-544:(F)"', '', SW_HIDE, ewWaitUntilTerminated, AclResultCode) or (AclResultCode <> 0) then
+      begin
+        Log('Не удалось ограничить ACL для dente.env (icacls exit code: ' + IntToStr(AclResultCode) + ')');
+      end;
     end;
   end;
 end;

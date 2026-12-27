@@ -19,6 +19,16 @@ import { buildMemoryMetrics, evaluateDiskStatSample } from "./watchdogMetrics.pu
 
 const logger = createApiLogger("ServerHealthWatchdog");
 
+let cachedMigrationHead: string | null = null;
+
+export function getCachedMigrationHead(): string | null {
+	return cachedMigrationHead;
+}
+
+export function setCachedMigrationHead(head: string | null): void {
+	cachedMigrationHead = head;
+}
+
 /**
  * Races an async probe against an unref'd timeout and optional external AbortSignal.
  * Always cleans up timer and abort listener so no event loop handle leaks.
@@ -192,6 +202,7 @@ export async function collectReadinessSnapshotProbe(
 				const row = migRes.rows[0];
 				const appliedCount = row?.applied_count ?? 0;
 				const latestMigration = row?.latest_name ?? null;
+				cachedMigrationHead = latestMigration;
 				const migrationsOk = appliedCount > 0;
 				const rlsGuardActive = process.env.DENTE_STRICT_TENANT_DB_TRAP !== "0";
 				return {

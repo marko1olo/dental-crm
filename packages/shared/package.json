@@ -162,6 +162,11 @@
 			"import": "./dist/mobile/index.js",
 			"default": "./dist/mobile/index.js"
 		},
+		"./release": {
+			"types": "./dist/release/index.d.ts",
+			"import": "./dist/release/index.js",
+			"default": "./dist/release/index.js"
+		},
 		"./patients": {
 			"types": "./dist/patients/index.d.ts",
 			"import": "./dist/patients/index.js",

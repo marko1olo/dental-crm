@@ -103,6 +103,7 @@ export { parseGs1DataMatrix, GS1_FNC1, GS1_GROUP_SEPARATOR } from "./mdlp/index.
 export * from "./mdlp/index.js";
 export * from "./utils/index.js";
 export * from "./mobile/index.js";
+export * from "./release/index.js";
 export * from "./hardware/index.js";
 export * from "./geometry/index.js";
 export * from "./imaging/index.js";

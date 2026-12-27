@@ -12,6 +12,8 @@
     "preload.cjs",
     "package.json",
     "src/**/*.cjs",
+    "updater/**/*.cjs",
+    "bin/dente-migrate.cjs",
     "build/icon.ico",
     "build/icon.png"
   ],
@@ -45,6 +47,7 @@
       }
     ],
     "icon": "build/icon.ico",
+    "verifyUpdateCodeSignature": true,
     "legalTrademarks": "DENTE Dental CRM",
     "fileAssociations": [
       {
@@ -69,6 +72,7 @@
   },
   "nsis": {
     "artifactName": "DENTE-Setup-${version}.exe",
+    "differentialPackage": true,
     "oneClick": false,
     "allowToChangeInstallationDirectory": true,
     "deleteAppDataOnUninstall": false,
@@ -189,6 +193,11 @@
         "role": "Editor"
       }
     ]
+  },
+  "publish": {
+    "provider": "generic",
+    "url": "https://updates.dentecrm.ru/desktop/",
+    "channel": "stable"
   },
   "protocols": [
     {

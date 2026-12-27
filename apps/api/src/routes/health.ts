@@ -9,6 +9,7 @@
 
 import type { FastifyInstance } from "fastify";
 import { definePublicRoute } from "../core/routeFactories.js";
+import { getApiAppVersion } from "../lib/appVersion.js";
 import {
 	type DenteDeploymentMode,
 	isPgBouncerTransactionMode,
@@ -51,6 +52,10 @@ export async function registerHealthRoutes(app: FastifyInstance): Promise<void> 
 		path: "/api/health",
 		handler: async () => {
 			const topology = getPublicRuntimeTopologySummary();
+			const appVersion = getApiAppVersion();
+			const minSupportedClientVersion =
+				process.env.DENTE_MIN_SUPPORTED_CLIENT_VERSION?.trim() || appVersion;
+			const migrationHead = ServerHealthWatchdog.getCachedMigrationHead();
 			const pubSubDegraded =
 				topology.wsPubSubMode === "degraded_pgbouncer_no_direct" ||
 				((topology.wsPubSubMode === "valkey_pubsub" || topology.wsPubSubMode === "pg_listen_direct") &&
@@ -59,6 +64,9 @@ export async function registerHealthRoutes(app: FastifyInstance): Promise<void> 
 				ok: true,
 				service: "dental-crm-api",
 				status: pubSubDegraded ? "degraded" : "healthy",
+				appVersion,
+				minSupportedClientVersion,
+				migrationHead,
 				deploymentMode: topology.deploymentMode,
 				pgBouncerMode: topology.pgBouncerMode,
 				wsPubSubMode: topology.wsPubSubMode,

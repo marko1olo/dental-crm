@@ -10,6 +10,7 @@
  */
 
 import { z } from "zod";
+import { releaseChannelNormalizedSchema } from "../release/releaseContracts.js";
 
 /**
  * Поддерживаемые платформы клиентских оболочек.
@@ -30,7 +31,7 @@ export const mobileOtaVersionQuerySchema = z.object({
 	clientVersion: z.string().optional(),
 	platform: mobileOtaPlatformSchema.optional().default("web"),
 	appId: z.string().optional(),
-	channel: z.enum(["stable", "beta", "nightly"]).optional().default("stable"),
+	channel: releaseChannelNormalizedSchema.optional().default("stable"),
 }).strict();
 export type MobileOtaVersionQuery = z.infer<typeof mobileOtaVersionQuerySchema>;
 

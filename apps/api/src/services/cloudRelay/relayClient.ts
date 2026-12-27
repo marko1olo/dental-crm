@@ -1,6 +1,7 @@
 import { createPrivateKey, createPublicKey, randomInt, type KeyObject } from "node:crypto";
 import type { FastifyInstance } from "fastify";
 import { WebSocket } from "ws";
+import { getApiAppVersion } from "../../lib/appVersion.js";
 import { BoundedTtlMap } from "../../lib/boundedTtlMap.js";
 import { createApiLogger, safeLogError } from "../../observability/logger.js";
 import { isDcr1Buffer } from "./dcr1FrameCodec.js";
@@ -145,7 +146,7 @@ export class CloudRelayClient {
 				this.sendMessage({
 					type: "EDGE_HELLO",
 					clinicId: this.config.clinicId,
-					appVersion: "0.2.0",
+					appVersion: this.config.appVersion?.trim() || getApiAppVersion(),
 					protocolVersion: 2,
 					capabilities: ["dcr1-binary-64k", "ed25519"],
 					...(helloProof ? { authProof: helloProof } : {}),

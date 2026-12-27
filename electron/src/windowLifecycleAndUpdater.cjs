@@ -170,8 +170,25 @@ function resolveAutoUpdater(explicitUpdater) {
 	}
 }
 
+function resolvePackageVersionSafe() {
+	try {
+		const pkg = require("../package.json");
+		if (pkg && typeof pkg.version === "string" && pkg.version.trim().length > 0) {
+			return pkg.version.trim();
+		}
+	} catch (err) {
+		logger.debug("desktop package.json version unavailable", {
+			error: err instanceof Error ? err.message : String(err),
+		});
+	}
+	return "unknown";
+}
+
 async function checkForDesktopUpdates(app, options = {}) {
-	const currentVersion = app?.getVersion ? app.getVersion() : "0.1.0";
+	const currentVersion =
+		app && typeof app.getVersion === "function" && app.getVersion()
+			? app.getVersion()
+			: resolvePackageVersionSafe();
 	try {
 		const autoUpdater = resolveAutoUpdater(options.autoUpdater);
 		if (autoUpdater) {

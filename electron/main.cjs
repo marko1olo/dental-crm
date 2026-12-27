@@ -339,6 +339,32 @@ function getMainWindow() {
 	return mainWindow;
 }
 
+function resolveDesktopAppVersion() {
+	try {
+		if (app && typeof app.getVersion === "function") {
+			const ver = app.getVersion();
+			if (typeof ver === "string" && ver.trim().length > 0) {
+				return ver.trim();
+			}
+		}
+	} catch (err) {
+		logger.debug("app.getVersion unavailable, falling back to package.json", {
+			error: err instanceof Error ? err.message : String(err),
+		});
+	}
+	try {
+		const pkg = require("./package.json");
+		if (pkg && typeof pkg.version === "string" && pkg.version.trim().length > 0) {
+			return pkg.version.trim();
+		}
+	} catch (err) {
+		logger.warn("Failed to read desktop package.json version", {
+			error: err instanceof Error ? err.message : String(err),
+		});
+	}
+	return "unknown";
+}
+
 function getUserDataDir() {
 	if (process.env.DENTE_USER_DATA_DIR && process.env.DENTE_USER_DATA_DIR.trim()) {
 		return path.resolve(process.env.DENTE_USER_DATA_DIR.trim());
@@ -571,6 +597,7 @@ async function createWindow() {
 			contextIsolation: true,
 			nodeIntegration: false,
 			sandbox: true,
+			additionalArguments: [`--dente-app-version=${resolveDesktopAppVersion()}`],
 		},
 	});
 
@@ -723,7 +750,7 @@ if (app && app.whenReady) {
 			initializeDesktopPidGuard({ userDataDir });
 			recordJournalEvent("lifecycle", "Запуск настольного приложения", {
 				platform: process.platform,
-				version: app.getVersion ? app.getVersion() : "0.1.0",
+				version: resolveDesktopAppVersion(),
 			});
 			if (session?.defaultSession) {
 				if (typeof session.defaultSession.setCertificateVerifyProc === "function") {
@@ -914,4 +941,5 @@ module.exports = {
 	startRoleBasedBackgroundServices,
 	stopDesktopBackgroundServices,
 	createLanCertificateVerifyProc,
+	resolveDesktopAppVersion,
 };

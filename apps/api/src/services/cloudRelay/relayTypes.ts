@@ -27,6 +27,7 @@ export interface CloudRelayConfig {
 	readonly relayUrl: string;
 	readonly authToken: string;
 	readonly clinicId: string;
+	readonly appVersion?: string | undefined;
 	readonly localBaseUrl?: string | undefined;
 	readonly reconnectInitialMs?: number | undefined;
 	readonly reconnectMaxMs?: number | undefined;

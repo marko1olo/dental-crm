@@ -23,10 +23,26 @@ function subscribeSignal(channel, callback) {
 	};
 }
 
+const resolveDesktopVersion = (argv = process.argv, env = process.env) => {
+	const prefix = "--dente-app-version=";
+	if (Array.isArray(argv)) {
+		for (const arg of argv) {
+			if (typeof arg === "string" && arg.startsWith(prefix)) {
+				const value = arg.slice(prefix.length).trim();
+				if (value.length > 0) return value;
+			}
+		}
+	}
+	if (typeof env?.DENTE_APP_VERSION === "string" && env.DENTE_APP_VERSION.trim().length > 0) {
+		return env.DENTE_APP_VERSION.trim();
+	}
+	return "unknown";
+};
+
 contextBridge.exposeInMainWorld("denteDesktopNative", {
 	isDesktop: true,
 	platform: process.platform,
-	version: "0.1.0",
+	version: resolveDesktopVersion(),
 
 	listSerialPorts: async () => await ipcRenderer.invoke("dente:list-serial-ports"),
 	listTwainDevices: async () => await ipcRenderer.invoke("dente:list-twain-devices"),
@@ -182,3 +198,5 @@ contextBridge.exposeInMainWorld("denteDesktopNative", {
 	onNetworkOnlineRecovered: (callback) =>
 		subscribeChannel("dente:network-online-recovered", callback),
 });
+
+module.exports = { resolveDesktopVersion };

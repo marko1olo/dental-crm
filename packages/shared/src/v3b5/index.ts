@@ -1,16 +1,16 @@
 import { z } from "zod";
+import {
+	RELEASE_CHANNELS,
+	releaseChannelSchema,
+	type ReleaseChannel,
+} from "../release/releaseContracts.js";
 
 // --- Hybrid Fleet Telemetry, Canary Rollout & Nightly Restore Drill ---
 
-export const FLEET_RELEASE_CHANNELS = [
-	"canary",
-	"early",
-	"stable",
-	"pinned",
-] as const;
+export const FLEET_RELEASE_CHANNELS = RELEASE_CHANNELS;
 
-export const fleetReleaseChannelSchema = z.enum(FLEET_RELEASE_CHANNELS);
-export type FleetReleaseChannel = z.infer<typeof fleetReleaseChannelSchema>;
+export const fleetReleaseChannelSchema = releaseChannelSchema;
+export type FleetReleaseChannel = ReleaseChannel;
 
 export const FLEET_ROLLOUT_PERCENTAGES: Readonly<
 	Record<FleetReleaseChannel, number>

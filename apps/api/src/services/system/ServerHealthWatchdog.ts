@@ -32,7 +32,9 @@ import {
 	collectDiskMetricsProbe,
 	collectMemoryMetricsProbe,
 	collectReadinessSnapshotProbe,
+	getCachedMigrationHead as getCachedMigrationHeadState,
 	getV8HeapLimit,
+	setCachedMigrationHead as setCachedMigrationHeadState,
 } from "./watchdogModules/watchdogProbes.js";
 import { formatPrometheusExposition } from "./watchdogModules/watchdogPrometheus.pure.js";
 import {
@@ -104,6 +106,14 @@ export class ServerHealthWatchdog {
 		signal?: AbortSignal | undefined,
 	): Promise<ReadinessSnapshot> {
 		return collectReadinessSnapshotProbe(signal);
+	}
+
+	public static getCachedMigrationHead(): string | null {
+		return getCachedMigrationHeadState();
+	}
+
+	public static setCachedMigrationHead(head: string | null): void {
+		setCachedMigrationHeadState(head);
 	}
 
 	public static async collectDiskMetrics(options?: {
