@@ -354,7 +354,7 @@ export const DentaAssistantDrawer: React.FC<DentaAssistantDrawerProps> = ({
       if (
         navigated &&
         typeof window !== "undefined" &&
-        (window.innerWidth <= 768 ||
+        (window.innerWidth < 768 ||
           document.documentElement.classList.contains("mobile-touch-shell"))
       ) {
         handleClose();

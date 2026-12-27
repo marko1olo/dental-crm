@@ -73,7 +73,7 @@ export const DenteDropdownMenu: React.FC<DenteDropdownMenuProps> = ({
 	const updateGeometry = useCallback(() => {
 		if (typeof window === "undefined") return;
 		const mobile =
-			window.matchMedia("(max-width: 768px)").matches ||
+			window.matchMedia("(max-width: 767.98px)").matches ||
 			document.documentElement.classList.contains("mobile-touch-shell");
 		setIsMobileSheet(mobile);
 

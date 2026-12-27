@@ -25,7 +25,7 @@ export const ToothRadialMenu: React.FC<ToothRadialMenuProps> = ({
 	onSelectState, onRemoveLayer, onAddSupernumerary, onToggleDualPair,
 	onSelectSurfaces, onOpenEndo, onOpenTherapy, onAddToInvoice, onClose,
 }) => {
-	const isTouchOrMobile = typeof window !== "undefined" && (window.innerWidth <= 768 || (window.innerWidth <= 1024 && ("ontouchstart" in window || (Boolean(navigator.maxTouchPoints) && navigator.maxTouchPoints > 0))));
+	const isTouchOrMobile = typeof window !== "undefined" && (window.innerWidth < 768 || (window.innerWidth <= 1024 && ("ontouchstart" in window || (Boolean(navigator.maxTouchPoints) && navigator.maxTouchPoints > 0))));
 	const selectedPatientId = usePatientStore((s) => s.selectedPatientId);
 	const [isMoreStatusesOpen, setIsMoreStatusesOpen] = useState(false);
 	const [layerMode, setLayerMode] = useState<"stack" | "replace">("stack");

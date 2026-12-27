@@ -27,12 +27,12 @@ export function useSinusGbrBarState({
 	const [sutureMaterial, setSutureMaterial] = useState<string>("ПГА 4-0");
 	const [isMobileSheetOpen, setIsMobileSheetOpen] = useState<boolean>(false);
 	const [isMobile, setIsMobile] = useState<boolean>(
-		typeof window !== "undefined" && window.innerWidth <= 768,
+		typeof window !== "undefined" && window.innerWidth < 768,
 	);
 
 	useEffect(() => {
 		const handleResize = () => {
-			setIsMobile(typeof window !== "undefined" && window.innerWidth <= 768);
+			setIsMobile(typeof window !== "undefined" && window.innerWidth < 768);
 		};
 		window.addEventListener("resize", handleResize);
 		return () => window.removeEventListener("resize", handleResize);

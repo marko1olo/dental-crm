@@ -97,7 +97,7 @@ function installMinimalBrowserGlobals(options?: {
 			hash: options?.hash ?? "#schedule",
 		},
 		matchMedia: (query: string) => ({
-			matches: query.includes("max-width: 768px") ? win.innerWidth <= 768 : false,
+			matches: query.includes("max-width: 767.98px") ? win.innerWidth < 768 : false,
 		}),
 		localStorage: localStorageMock,
 	};
@@ -687,10 +687,14 @@ describe("ROT-034 Final Free-11 + 3 Clinical/UX Tails (6G Real SUT)", () => {
 			);
 			assert.ok(menuHtml.includes("Дополнительные действия"));
 
-			// Desktop viewport -> false
+			// Desktop viewport -> false (including 768px tablet boundary matching Tailwind max-md:)
 			assert.equal(isMobileTouchGuidanceViewport(), false, "1440px desktop must NOT be mobile");
+			env.win.innerWidth = 768;
+			assert.equal(isMobileTouchGuidanceViewport(), false, "768px tablet must NOT match mobile <768px breakpoint");
 
-			// Mobile viewport (390px) -> true
+			// Mobile viewport (767px & 390px) -> true
+			env.win.innerWidth = 767;
+			assert.equal(isMobileTouchGuidanceViewport(), true, "767px viewport must be mobile");
 			env.win.innerWidth = 390;
 			assert.equal(isMobileTouchGuidanceViewport(), true, "390px viewport must be mobile");
 

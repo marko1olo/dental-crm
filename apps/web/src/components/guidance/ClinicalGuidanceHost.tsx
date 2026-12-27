@@ -61,11 +61,11 @@ export function isMobileTouchGuidanceViewport(): boolean {
 		return true;
 	}
 	if (typeof window === "undefined") return false;
-	if (typeof window.innerWidth === "number" && window.innerWidth > 0 && window.innerWidth <= 768) {
+	if (typeof window.innerWidth === "number" && window.innerWidth > 0 && window.innerWidth < 768) {
 		return true;
 	}
 	if (typeof window.matchMedia === "function") {
-		return window.matchMedia("(max-width: 768px)").matches;
+		return window.matchMedia("(max-width: 767.98px)").matches;
 	}
 	return false;
 }

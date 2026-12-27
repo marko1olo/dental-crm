@@ -37,7 +37,7 @@ export function useDoctorTourState({
 		const touchShell =
 			typeof document !== "undefined" &&
 			document.documentElement.classList.contains("mobile-touch-shell");
-		return window.innerWidth <= 768 || touchShell;
+		return window.innerWidth < 768 || touchShell;
 	});
 	const [isActionSuccessFlash, setIsActionSuccessFlash] = useState<boolean>(false);
 	const [isActionNudge, setIsActionNudge] = useState<boolean>(false);
@@ -54,7 +54,7 @@ export function useDoctorTourState({
 			const touchShell =
 				typeof document !== "undefined" &&
 				document.documentElement.classList.contains("mobile-touch-shell");
-			setIsMobileViewport(window.innerWidth <= 768 || touchShell);
+			setIsMobileViewport(window.innerWidth < 768 || touchShell);
 		};
 		updateViewport();
 		window.addEventListener("resize", updateViewport, { passive: true });

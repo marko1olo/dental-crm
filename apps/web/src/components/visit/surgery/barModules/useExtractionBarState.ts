@@ -30,10 +30,10 @@ export function useExtractionBarState({
 	const [selectedHemostasis, setSelectedHemostasis] = useState<SurgicalHemostasisMethod[]>(["alvogyl", "tampon"]);
 	const [sutureMaterial, setSutureMaterial] = useState<string>("Викрил 4-0");
 	const [isMobileSheetOpen, setIsMobileSheetOpen] = useState<boolean>(false);
-	const [isMobile, setIsMobile] = useState<boolean>(typeof window !== "undefined" && window.innerWidth <= 768);
+	const [isMobile, setIsMobile] = useState<boolean>(typeof window !== "undefined" && window.innerWidth < 768);
 
 	useEffect(() => {
-		const handleResize = () => setIsMobile(typeof window !== "undefined" && window.innerWidth <= 768);
+		const handleResize = () => setIsMobile(typeof window !== "undefined" && window.innerWidth < 768);
 		window.addEventListener("resize", handleResize);
 		return () => window.removeEventListener("resize", handleResize);
 	}, []);

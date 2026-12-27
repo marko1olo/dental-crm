@@ -201,7 +201,7 @@ export const QUICK_CHAIRSIDE_SERVICES = [
   { code804n: "A16.07.002", title: "Пломбирование светоотверждаемым композитом", shortTitle: "Световая пломба", priceRub: 3500 },
   { code804n: "B01.003.004", title: "Анестезия инфильтрационная (Артикаин)", shortTitle: "Анестезия Артикаин", priceRub: 800 },
   { code804n: "B01.065.001", title: "Первичный осмотр и консультация", shortTitle: "Осмотр и консультация", priceRub: 1000 },
-  { code804n: "A16.07.051", title: "Профессиональная гигиена Air-Flow", shortTitle: "Профгигиена Air-Flow", priceRub: 4000 },
+  { code804n: "A16.07.051", title: "Профессиональная воздушно-абразивная гигиена", shortTitle: "Профгигиена", priceRub: 4000 },
 ];
 
 export interface ToothStatusOptionItem {
