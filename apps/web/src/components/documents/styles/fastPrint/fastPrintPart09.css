@@ -20,7 +20,7 @@
 	}
 
 	:is([data-theme="dark"], [data-theme="night"], [data-theme="ocean"], [data-theme="emerald"], [data-theme="cyber_xray"], .dark) .fast-print-mobile-handle-wrap {
-		background: #1e293b;
+		background: var(--paper-soft);
 	}
 
 	/* СТРОКА 1 ШАПКИ НА МОБИЛЬНОМ: Табы документов + кнопка закрытия [×] в 1 компактный ряд */

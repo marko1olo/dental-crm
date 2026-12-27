@@ -295,6 +295,50 @@ describe("DesktopModules Red-Team Hardening & OS Tools", () => {
 		assert.strictEqual(shtrikhUnconfigured.success, false);
 		assert.ok(String(shtrikhUnconfigured.error ?? "").includes("TAXATION_SYSTEM_NOT_CONFIGURED"));
 
+		// Negative guards: missing vatRate must NEVER silently fall back to "vat_none"
+		let unexpectedPrintCalls = 0;
+		const forbidPrint = async () => {
+			unexpectedPrintCalls += 1;
+			throw new Error("printFiscalReceiptFn must not be called when vatRate is missing");
+		};
+		const atolUsnNoVat = await handleAtolCall(
+			"print_receipt",
+			{
+				totalKopecks: 150000,
+				paymentType: "card",
+				taxationSystem: "usn_income",
+				items: [{ name: "Услуга", priceKopecks: 150000, quantity: 1 }],
+			},
+			DESKTOP_CTX,
+			{ printFiscalReceiptFn: forbidPrint },
+		);
+		assert.strictEqual(atolUsnNoVat?.success, false);
+		assert.strictEqual(atolUsnNoVat?.status, "VAT_RATE_NOT_CONFIGURED");
+
+		const atolOsnNoVat = await handleAtolCall(
+			"print_receipt",
+			{
+				totalKopecks: 150000,
+				paymentType: "card",
+				taxationSystem: "osn",
+				items: [{ name: "Услуга", priceKopecks: 150000, quantity: 1 }],
+			},
+			DESKTOP_CTX,
+			{ printFiscalReceiptFn: forbidPrint },
+		);
+		assert.strictEqual(atolOsnNoVat?.success, false);
+		assert.strictEqual(atolOsnNoVat?.status, "VAT_RATE_NOT_CONFIGURED");
+
+		const shtrikhOsnNoVat = await handleShtrihCall(
+			"fiscal_sale",
+			{ totalKopecks: 150000, taxationSystem: "osn" },
+			DESKTOP_CTX,
+			{ printFiscalReceiptFn: forbidPrint },
+		);
+		assert.strictEqual(shtrikhOsnNoVat?.success, false);
+		assert.strictEqual(shtrikhOsnNoVat?.status, "VAT_RATE_NOT_CONFIGURED");
+		assert.strictEqual(unexpectedPrintCalls, 0);
+
 		const shtrikhOsnRes = await handleCallLocalMcpTool(
 			{
 				serverName: "shtrih_m",
@@ -321,7 +365,7 @@ describe("DesktopModules Red-Team Hardening & OS Tools", () => {
 			{
 				serverName: "kkt_atol",
 				toolName: "print_receipt",
-				arguments: { totalKopecks: 150000, paymentType: "family_wallet", taxationSystem: "usn_income", items: [{ name: "Услуга", priceKopecks: 150000, quantity: 1 }] },
+				arguments: { totalKopecks: 150000, paymentType: "family_wallet", taxationSystem: "usn_income", vatRate: "vat_none", items: [{ name: "Услуга", priceKopecks: 150000, quantity: 1 }] },
 			},
 			DESKTOP_CTX,
 		);
@@ -331,7 +375,7 @@ describe("DesktopModules Red-Team Hardening & OS Tools", () => {
 			{
 				serverName: "kkt_atol",
 				toolName: "print_receipt",
-				arguments: { totalKopecks: 200000, paymentType: "credit", taxationSystem: "usn_income", items: [{ name: "Услуга", priceKopecks: 200000, quantity: 1 }] },
+				arguments: { totalKopecks: 200000, paymentType: "credit", taxationSystem: "usn_income", vatRate: "vat_none", items: [{ name: "Услуга", priceKopecks: 200000, quantity: 1 }] },
 			},
 			DESKTOP_CTX,
 		);

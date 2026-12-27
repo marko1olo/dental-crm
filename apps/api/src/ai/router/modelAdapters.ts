@@ -11,9 +11,13 @@ import {
 	type GeminiHealthCheckResult,
 	type PreFlightSkipCode,
 	AGENTROUTER_DEFAULT_MAX_TOKENS,
+	DEFAULT_ANTHROPIC_MODEL,
 	DEFAULT_CLINICAL_TEMPERATURE,
+	DEFAULT_DEEPSEEK_MODEL,
 	DEFAULT_GEMINI_BASE_URL,
 	DEFAULT_GEMINI_MODEL,
+	DEFAULT_GROQ_MODEL,
+	DEFAULT_OPENAI_MODEL,
 	GEMMA4_MAX_INPUT_TOKENS,
 	GEMMA4_MIN_HEADROOM,
 	GEMMA4_TPM_CAP,
@@ -623,7 +627,7 @@ export async function validateUniversalApiKeyLive(
 
 	if (prov === "anthropic") {
 		const anthropicBaseUrl = (customBaseUrl || "https://api.anthropic.com/v1").replace(/\/+$/, "");
-		const model = targetModel || "claude-3-5-sonnet-20241022";
+		const model = targetModel || DEFAULT_ANTHROPIC_MODEL;
 		try {
 			const controller = new AbortController();
 			const timeout = setTimeout(() => controller.abort(), 8000);
@@ -699,12 +703,12 @@ export async function validateUniversalApiKeyLive(
 	const model =
 		targetModel ||
 		(prov === "deepseek"
-			? "deepseek-chat"
+			? DEFAULT_DEEPSEEK_MODEL
 			: prov === "openrouter"
 				? "qwen/qwen3.5-flash"
 				: prov === "groq"
-					? "openai/gpt-oss-120b"
-					: "gpt-4o-mini");
+					? DEFAULT_GROQ_MODEL
+					: DEFAULT_OPENAI_MODEL);
 
 	try {
 		const controller = new AbortController();

@@ -187,7 +187,9 @@ export async function resolveFaqZeroTokenAnswer(params: {
 
 			const effective = await resolveEffectiveSettings(params.organizationId, {
 				tx,
+				...(params.clinicId ? { branchId: params.clinicId } : {}),
 				keys: [
+					"clinic.localization.country_code",
 					"integrations.reviews.clinic_address_text",
 					"integrations.reviews.parking_info_text",
 					"integrations.reviews.working_hours_text",
@@ -250,14 +252,18 @@ export async function resolveFaqZeroTokenAnswer(params: {
 							? "Сейчас клиника закрыта, но мы передадим заявку на утро."
 							: "";
 				parts.push(
-					`🕒 Режим работы: ${hoursSetting || "ежедневно по предварительной записи"}${statusBadge ? ` ${statusBadge}` : ""}`,
+					hoursSetting
+						? `🕒 Режим работы: ${hoursSetting}${statusBadge ? ` ${statusBadge}` : ""}`
+						: statusBadge
+							? `🕒 ${statusBadge} Точный график работы уточните у администратора.`
+							: "🕒 Точный график работы клиники уточните у администратора.",
 				);
 			}
 
 			if (matchPolicy) {
 				if (lower.includes("дет") || lower.includes("ребен") || lower.includes("ребён")) {
 					const childrenOk =
-						effective["integrations.reviews.children_accepted"]?.value !== false;
+						effective["integrations.reviews.children_accepted"]?.value === true;
 					parts.push(
 						childrenOk
 							? "👶 Да, у нас ведётся детский стоматологический приём."
@@ -266,7 +272,7 @@ export async function resolveFaqZeroTokenAnswer(params: {
 				}
 				if (lower.includes("дмс")) {
 					const dmsOk =
-						effective["integrations.reviews.dms_accepted"]?.value !== false;
+						effective["integrations.reviews.dms_accepted"]?.value === true;
 					parts.push(
 						dmsOk
 							? "🩺 Мы работаем по полисам ДМС — подскажите название вашей страховой компании."
@@ -290,8 +296,14 @@ export async function resolveFaqZeroTokenAnswer(params: {
 					);
 				}
 				if (lower.includes("налогов") || lower.includes("вычет")) {
+					const rawCountry =
+						typeof effective["clinic.localization.country_code"]?.value === "string"
+							? effective["clinic.localization.country_code"].value.trim().toUpperCase()
+							: "";
 					parts.push(
-						"📄 После оплаты лечения мы оформляем полный пакет документов для социального налогового вычета 13%.",
+						rawCountry === "RU"
+							? "📄 После оплаты лечения мы оформляем полный пакет документов для социального налогового вычета 13%."
+							: "📄 Возможность оформления документов для налогового вычета уточните у администратора клиники.",
 					);
 				}
 			}

@@ -64,7 +64,7 @@ export const WizardVerifyStage: React.FC<WizardVerifyStageProps> = ({
 							</strong>
 						</div>
 						<div>
-							Объектов в слепке: <strong>{dryRunResult.totalRecordsCount}</strong>
+							Записей в копии: <strong>{dryRunResult.totalRecordsCount}</strong>
 						</div>
 						<div>
 							Записей об изменениях:{" "}

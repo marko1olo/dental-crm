@@ -10,11 +10,12 @@ import { PatientAdministrativeForm } from "../components/patients/PatientAdminis
 import { emptyClinicProfileDraft, patientAdministrativeProfileDraftFromPatient } from "../appHelpers/clinicProfileHelpers";
 
 describe("Педиатрия и законные представители: живые формы и валидация", () => {
-	it("MinorLegalRepresentativeConsentForm рендерит быстрые чипы родства и печатные кнопки без блокировок", () => {
+	it("MinorLegalRepresentativeConsentForm рендерит быстрые чипы родства, DenteDateInput с ДД.ММ.ГГГГ и печатные кнопки без блокировок", () => {
 		const html = renderToStaticMarkup(
 			React.createElement(MinorLegalRepresentativeConsentForm, {
 				patientName: "Смирнов Артём (8 лет)",
 				patientBirthDate: "2018-04-12",
+				minorConsentPatientBirthDateValue: "2018-04-12",
 				doctorName: "Волкова Е.С.",
 				clinicProfile: emptyClinicProfileDraft(),
 			}),
@@ -23,6 +24,71 @@ describe("Педиатрия и законные представители: ж�
 		assert.ok(html.includes("Папа") || html.includes("Отец"));
 		assert.ok(html.includes("Опекун"));
 		assert.equal(html.includes("043/у"), false);
+		assert.equal(html.includes("ГГГГ-ММ-ДД"), false);
+		assert.ok(html.includes("Из карты: 12.04.2018"));
+	});
+
+	it("MinorConsentChildFields принимает ISO и ДД.ММ.ГГГГ, сохраняет пустую дату без Invalid Date и форматирует подсказку", async () => {
+		const { MinorConsentChildFields } = await import(
+			"../components/documents/forms/minorConsent/MinorConsentChildFields"
+		);
+		const emptyHtml = renderToStaticMarkup(
+			React.createElement(MinorConsentChildFields, {
+				childFullName: "",
+				setChildFullName: () => {},
+				childFullNamePlaceholder: "ФИО",
+				childBirthDate: "",
+				setChildBirthDate: () => {},
+				childBirthDatePlaceholder: "ДД.ММ.ГГГГ",
+				interventionScope: "",
+				setInterventionScope: () => {},
+				interventionPlaceholder: "",
+				diagnosisOrIndication: "",
+				setDiagnosisOrIndication: () => {},
+				diagnosisPlaceholder: "",
+				risks: "",
+				setRisks: () => {},
+				alternatives: "",
+				setAlternatives: () => {},
+				doctorFullName: "",
+				setDoctorFullName: () => {},
+				doctorPlaceholder: "",
+				signedAt: "",
+				setSignedAt: () => {},
+			}),
+		);
+		assert.ok(emptyHtml.includes("ДД.ММ.ГГГГ"));
+		assert.equal(emptyHtml.includes("Invalid Date"), false);
+		assert.equal(emptyHtml.includes("1970-01-01"), false);
+		assert.equal(emptyHtml.includes("Из карты:"), false);
+
+		const ruHtml = renderToStaticMarkup(
+			React.createElement(MinorConsentChildFields, {
+				childFullName: "",
+				setChildFullName: () => {},
+				childFullNamePlaceholder: "ФИО",
+				childBirthDate: "12.05.2015",
+				setChildBirthDate: () => {},
+				childBirthDatePlaceholder: "ДД.ММ.ГГГГ",
+				interventionScope: "",
+				setInterventionScope: () => {},
+				interventionPlaceholder: "",
+				diagnosisOrIndication: "",
+				setDiagnosisOrIndication: () => {},
+				diagnosisPlaceholder: "",
+				risks: "",
+				setRisks: () => {},
+				alternatives: "",
+				setAlternatives: () => {},
+				doctorFullName: "",
+				setDoctorFullName: () => {},
+				doctorPlaceholder: "",
+				signedAt: "",
+				setSignedAt: () => {},
+			}),
+		);
+		assert.ok(ruHtml.includes('value="2015-05-12"'));
+		assert.ok(ruHtml.includes("12.05.2015"));
 	});
 
 	it("PatientAdministrativeForm рендерит блок законного представителя и незаблокированную печать пустого договора", () => {

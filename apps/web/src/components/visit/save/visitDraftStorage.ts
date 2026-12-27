@@ -1,5 +1,6 @@
 import type { VisitNoteForm } from "../../../AppHelpers";
 import { logger } from "../../../utils/logger";
+import { buildOrgScopedStorageKey } from "../../../lib/orgScope";
 import {
 	deleteVisitDraft,
 	loadVisitDraftSync,
@@ -7,23 +8,26 @@ import {
 } from "../../../services/offline/offlineStorage";
 
 /**
- * Изолированный ключ локального хранилища для черновика визита.
- * Исключает коллизии между параллельными визитами на соседних креслах (Мандаты 8e, 8n).
+ * Изолированный ключ локального хранилища для черновика визита (с orgId для 152-ФЗ).
+ * Исключает коллизии между параллельными визитами и между клиниками на одном ПК.
  */
-export function getIsolatedVisitDraftKey(visitId: string): string {
+export function getIsolatedVisitDraftKey(visitId: string, organizationId?: string | null): string {
 	const sanitized = (visitId || "anonymous").trim().replace(/[^a-zA-Z0-9_-]/g, "_");
-	return `dente_visit_draft_${sanitized}`;
+	return buildOrgScopedStorageKey(`dente_visit_draft_${sanitized}`, organizationId);
 }
 
-export function loadIsolatedVisitDraft<T = VisitNoteForm>(visitId: string): T | null {
+export function loadIsolatedVisitDraft<T = VisitNoteForm>(
+	visitId: string,
+	organizationId?: string | null,
+): T | null {
 	if (!visitId || visitId === "no-active-visit") return null;
 	try {
-		const syncDraft = loadVisitDraftSync<T>(visitId);
+		const syncDraft = loadVisitDraftSync<T>(visitId, organizationId);
 		if (syncDraft?.data && typeof syncDraft.data === "object") {
 			return syncDraft.data as T;
 		}
 		if (typeof localStorage !== "undefined") {
-			const raw = localStorage.getItem(getIsolatedVisitDraftKey(visitId));
+			const raw = localStorage.getItem(getIsolatedVisitDraftKey(visitId, organizationId));
 			if (raw) {
 				const parsed = JSON.parse(raw);
 				return (parsed?.data ?? parsed) as T;
@@ -45,7 +49,7 @@ export function saveIsolatedVisitDraft<T = VisitNoteForm>(
 		void saveVisitDraft(visitId, data, organizationId, { immediate: true });
 		if (typeof localStorage !== "undefined") {
 			localStorage.setItem(
-				getIsolatedVisitDraftKey(visitId),
+				getIsolatedVisitDraftKey(visitId, organizationId),
 				JSON.stringify({
 					visitId,
 					data,
@@ -58,12 +62,12 @@ export function saveIsolatedVisitDraft<T = VisitNoteForm>(
 	}
 }
 
-export function clearIsolatedVisitDraft(visitId: string): void {
+export function clearIsolatedVisitDraft(visitId: string, organizationId?: string | null): void {
 	if (!visitId || visitId === "no-active-visit") return;
 	try {
-		void deleteVisitDraft(visitId);
+		void deleteVisitDraft(visitId, organizationId);
 		if (typeof localStorage !== "undefined") {
-			localStorage.removeItem(getIsolatedVisitDraftKey(visitId));
+			localStorage.removeItem(getIsolatedVisitDraftKey(visitId, organizationId));
 		}
 	} catch (err) {
 		logger.debug("[visitDraftStorage] Failed to clear isolated visit draft", err);

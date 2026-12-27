@@ -18,7 +18,7 @@ describe("BOM Deduction: Soft Overdraft & Class B Waste Recognition", () => {
 			doctorId: "DOC-001",
 			renderedServices: [
 				{
-					serviceCode: "A11.07.012",
+					serviceCode: "B01.003.004.005",
 					serviceTitle: "Инфильтрационная анестезия",
 					quantity: 1,
 					toothNumber: 16,
@@ -52,7 +52,7 @@ describe("BOM Deduction: Soft Overdraft & Class B Waste Recognition", () => {
 			doctorId: "DOC-002",
 			renderedServices: [
 				{
-					serviceCode: "A11.07.012",
+					serviceCode: "B01.003.004.005",
 					serviceTitle: "Инфильтрационная анестезия",
 					quantity: 1,
 				},

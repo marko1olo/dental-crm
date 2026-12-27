@@ -15,8 +15,8 @@
 }
 
 :is([data-theme="dark"], [data-theme="night"], [data-theme="ocean"], [data-theme="emerald"], [data-theme="cyber_xray"], .dark) .fast-print-format-pills {
-	background: #1e293b;
-	border-color: #334155;
+	background: var(--paper-soft);
+	border-color: var(--line);
 }
 
 .fast-print-pill-btn {
@@ -36,12 +36,12 @@
 }
 
 :is([data-theme="dark"], [data-theme="night"], [data-theme="ocean"], [data-theme="emerald"], [data-theme="cyber_xray"], .dark) .fast-print-pill-btn {
-	color: #94a3b8;
+	color: var(--muted);
 }
 
 .fast-print-pill-btn.active {
-	background: var(--teal, #0d9488);
-	color: var(--paper) !important;
+	background: var(--primary);
+	color: var(--primary-fg);
 }
 
 .fast-print-landlord-btn {
@@ -61,9 +61,9 @@
 }
 
 :is([data-theme="dark"], [data-theme="night"], [data-theme="ocean"], [data-theme="emerald"], [data-theme="cyber_xray"], .dark) .fast-print-landlord-btn {
-	background: #1e293b;
-	border-color: #334155;
-	color: #f8fafc;
+	background: rgba(255, 255, 255, 0.05);
+	border-color: var(--line);
+	color: var(--ink);
 }
 
 /* ── Выдвижная шторка реквизитов клиники-арендодателя ── */
@@ -75,8 +75,8 @@
 }
 
 :is([data-theme="dark"], [data-theme="night"], [data-theme="ocean"], [data-theme="emerald"], [data-theme="cyber_xray"], .dark) .fast-print-landlord-drawer {
-	background: #1e293b;
-	border-bottom-color: #334155;
+	background: var(--paper-soft);
+	border-bottom-color: var(--line);
 }
 
 .fast-print-landlord-grid {

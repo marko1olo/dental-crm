@@ -21,6 +21,11 @@ import {
 } from "./privacy/index.js";
 import { agentRouterClient } from "./agentRouterClient.js";
 import {
+	DEFAULT_GEMINI_FAST_MODEL,
+	DEFAULT_GROQ_MODEL,
+	DEFAULT_OPENAI_MODEL,
+} from "./router/routerTypes.js";
+import {
 	extractHttpStatusFromError,
 	resolveConfiguredRfFallbackTarget,
 } from "./router/rfProviderAdapters.js";
@@ -136,18 +141,18 @@ function modelForProvider(provider: SpeechPolishProvider): string | null {
 		return (
 			process.env.DENTAL_SPEECH_POLISH_GEMINI_MODEL?.trim() ||
 			process.env.DENTAL_SPEECH_POLISH_MODEL?.trim() ||
-			"gemini-3.5-flash-lite"
+			DEFAULT_GEMINI_FAST_MODEL
 		);
 	}
 	if (provider === "groq") {
 		return (
 			process.env.DENTAL_SPEECH_POLISH_GROQ_MODEL?.trim() ||
-			"openai/gpt-oss-120b"
+			DEFAULT_GROQ_MODEL
 		);
 	}
 	if (provider === "openai") {
 		return (
-			process.env.DENTAL_SPEECH_POLISH_OPENAI_MODEL?.trim() || "gpt-4o-mini"
+			process.env.DENTAL_SPEECH_POLISH_OPENAI_MODEL?.trim() || DEFAULT_OPENAI_MODEL
 		);
 	}
 	const explicitModel = process.env.DENTAL_SPEECH_POLISH_MODEL?.trim();

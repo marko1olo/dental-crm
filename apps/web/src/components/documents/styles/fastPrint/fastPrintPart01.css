@@ -35,9 +35,9 @@
 }
 
 :is([data-theme="dark"], [data-theme="night"], [data-theme="ocean"], [data-theme="emerald"], [data-theme="cyber_xray"], .dark) .fast-print-modal-container {
-	background: var(--ink);
-	color: #f8fafc;
-	border-color: #334155;
+	background: var(--paper-strong);
+	color: var(--ink);
+	border-color: var(--line);
 }
 
 /* ── Мобильный хэндл шторки (скрыт на ПК) ── */
@@ -66,8 +66,8 @@
 }
 
 :is([data-theme="dark"], [data-theme="night"], [data-theme="ocean"], [data-theme="emerald"], [data-theme="cyber_xray"], .dark) .fast-print-header {
-	background: #1e293b;
-	border-bottom-color: #334155;
+	background: var(--paper-soft);
+	border-bottom-color: var(--line);
 }
 
 .fast-print-brand-group {
@@ -90,7 +90,7 @@
 }
 
 :is([data-theme="dark"], [data-theme="night"], [data-theme="ocean"], [data-theme="emerald"], [data-theme="cyber_xray"], .dark) .fast-print-title {
-	color: #f8fafc;
+	color: var(--ink);
 }
 
 /* ── Сегментированные табы документов ── */
@@ -105,7 +105,7 @@
 }
 
 :is([data-theme="dark"], [data-theme="night"], [data-theme="ocean"], [data-theme="emerald"], [data-theme="cyber_xray"], .dark) .fast-print-tabs-strip {
-	background: var(--ink);
-	border-color: #334155;
+	background: var(--paper);
+	border-color: var(--line);
 }
 

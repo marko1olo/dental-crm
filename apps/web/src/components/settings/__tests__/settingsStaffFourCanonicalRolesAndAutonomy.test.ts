@@ -8,6 +8,7 @@ import React from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { AppLogicProvider } from "../../../contexts/AppLogicContext.js";
+import { hasDisabledButtonAttr } from "../../../tests/helpers/htmlButtonAssertions.js";
 import { SettingsWorkspaceShell } from "../../../features/settings-onboarding/shell/SettingsWorkspaceShell.js";
 import { GranularRoleMatrixView, CANONICAL_ROLE_PROFILES } from "../GranularRoleMatrixView.js";
 import { DoctorSnilsValidationWidget } from "../DoctorSnilsValidationWidget.js";
@@ -109,6 +110,6 @@ describe("Settings & Staff Four Canonical Roles & Autonomy Inquisition", () => {
 			}),
 		);
 		assert.ok(html.includes("min-h-[44px]"));
-		assert.equal(/<button[^>]*\sdisabled(?:=|(?=\s|>|$))/i.test(html), false);
+		assert.equal(hasDisabledButtonAttr(html), false);
 	});
 });

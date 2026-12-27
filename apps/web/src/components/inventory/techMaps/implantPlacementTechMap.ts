@@ -13,7 +13,7 @@ export const IMPLANT_PLACEMENT_TECH_MAP: ProcedureTechMap = {
 	items: [
 		{
 			id: "imp-fixture",
-			materialName: "Дентальный имплантат титановый SLA стерильный (Straumann/Osstem/Dentium)",
+			materialName: "Дентальный имплантат титановый SLA стерильный",
 			category: "surgery",
 			unit: "шт.",
 			standardQuantity: 1,
@@ -33,7 +33,7 @@ export const IMPLANT_PLACEMENT_TECH_MAP: ProcedureTechMap = {
 		},
 		{
 			id: "imp-suture",
-			materialName: "Шовный материал монофиламентный PTFE / Vicryl 4-0 с атравматической иглой",
+			materialName: "Шовный материал монофиламентный PTFE / полиглактин 4-0 с атравматической иглой",
 			category: "surgery",
 			unit: "шт.",
 			standardQuantity: 1,
@@ -52,7 +52,7 @@ export const IMPLANT_PLACEMENT_TECH_MAP: ProcedureTechMap = {
 		},
 		{
 			id: "imp-blade",
-			materialName: "Микрохирургическое лезвие №15C Swann-Morton стерильное",
+			materialName: "Микрохирургическое лезвие №15C стерильное",
 			category: "surgery",
 			unit: "шт.",
 			standardQuantity: 1,

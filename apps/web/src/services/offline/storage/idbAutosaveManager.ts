@@ -7,8 +7,9 @@ import {
 	ODONTOGRAM_DRAFT_KEY_PREFIX,
 	PRESCRIPTION_DRAFT_KEY_PREFIX,
 	VISIT_DRAFT_KEY_PREFIX,
+	resolveActiveOfflineOrgScope,
 } from "./constants";
-import { saveOfflineDraft } from "./idbDraftOps";
+import { buildOrgScopedOfflineDraftKey, saveOfflineDraft } from "./idbDraftOps";
 import { clinicalProceduralAudio } from "../../audio/clinicalProceduralAudio.js";
 import {
 	getLocalStorageMutations,
@@ -314,13 +315,14 @@ export function scheduleForm043Autosave<T = unknown>(
 	organizationId?: string | undefined,
 	debounceMs = DEFAULT_CLINICAL_AUTOSAVE_DEBOUNCE_MS,
 ): Promise<OfflineDraft<T>> {
-	const key = `${FORM_043_DRAFT_KEY_PREFIX}${patientId}`;
+	const orgScope = resolveActiveOfflineOrgScope(organizationId);
+	const key = buildOrgScopedOfflineDraftKey(FORM_043_DRAFT_KEY_PREFIX, patientId, orgScope);
 	return clinicalDraftAutosaver.scheduleAutosave<T>(
 		key,
 		"DIARY_043_DRAFT",
 		patientId,
 		data,
-		organizationId,
+		orgScope,
 		debounceMs,
 	);
 }
@@ -334,13 +336,14 @@ export function scheduleOdontogramAutosave<T = unknown>(
 	organizationId?: string | undefined,
 	debounceMs = DEFAULT_CLINICAL_AUTOSAVE_DEBOUNCE_MS,
 ): Promise<OfflineDraft<T>> {
-	const key = `${ODONTOGRAM_DRAFT_KEY_PREFIX}${patientId}`;
+	const orgScope = resolveActiveOfflineOrgScope(organizationId);
+	const key = buildOrgScopedOfflineDraftKey(ODONTOGRAM_DRAFT_KEY_PREFIX, patientId, orgScope);
 	return clinicalDraftAutosaver.scheduleAutosave<T>(
 		key,
 		"ODONTOGRAM_STATUS",
 		patientId,
 		data,
-		organizationId,
+		orgScope,
 		debounceMs,
 	);
 }
@@ -354,13 +357,14 @@ export function scheduleVisitDraftAutosave<T = unknown>(
 	organizationId?: string | undefined,
 	debounceMs = DEFAULT_CLINICAL_AUTOSAVE_DEBOUNCE_MS,
 ): Promise<OfflineDraft<T>> {
-	const key = `${VISIT_DRAFT_KEY_PREFIX}${visitId}`;
+	const orgScope = resolveActiveOfflineOrgScope(organizationId);
+	const key = buildOrgScopedOfflineDraftKey(VISIT_DRAFT_KEY_PREFIX, visitId, orgScope);
 	return clinicalDraftAutosaver.scheduleAutosave<T>(
 		key,
 		"DIARY_043_DRAFT",
 		visitId,
 		data,
-		organizationId,
+		orgScope,
 		debounceMs,
 	);
 }
@@ -374,13 +378,14 @@ export function schedulePrescriptionAutosave<T = unknown>(
 	organizationId?: string | undefined,
 	debounceMs = DEFAULT_CLINICAL_AUTOSAVE_DEBOUNCE_MS,
 ): Promise<OfflineDraft<T>> {
-	const key = `${PRESCRIPTION_DRAFT_KEY_PREFIX}${id}`;
+	const orgScope = resolveActiveOfflineOrgScope(organizationId);
+	const key = buildOrgScopedOfflineDraftKey(PRESCRIPTION_DRAFT_KEY_PREFIX, id, orgScope);
 	return clinicalDraftAutosaver.scheduleAutosave<T>(
 		key,
 		"PRESCRIPTION_107_DRAFT",
 		id,
 		data,
-		organizationId,
+		orgScope,
 		debounceMs,
 	);
 }
@@ -394,13 +399,14 @@ export function scheduleAppointmentAutosave<T = unknown>(
 	organizationId?: string | undefined,
 	debounceMs = DEFAULT_CLINICAL_AUTOSAVE_DEBOUNCE_MS,
 ): Promise<OfflineDraft<T>> {
-	const key = `${APPOINTMENT_DRAFT_KEY_PREFIX}${appointmentId}`;
+	const orgScope = resolveActiveOfflineOrgScope(organizationId);
+	const key = buildOrgScopedOfflineDraftKey(APPOINTMENT_DRAFT_KEY_PREFIX, appointmentId, orgScope);
 	return clinicalDraftAutosaver.scheduleAutosave<T>(
 		key,
 		"APPOINTMENT_BOOKING_DRAFT",
 		appointmentId,
 		data,
-		organizationId,
+		orgScope,
 		debounceMs,
 	);
 }

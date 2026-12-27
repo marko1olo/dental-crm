@@ -411,63 +411,63 @@
 /* ─── 9. DARK THEME OVERRIDES (WCAG AAA NO GLARE) ─── */
 [data-theme="dark"] .mobile-hig-viewport,
 .dark .mobile-hig-viewport {
-  background: var(--paper-soft, #0b1120);
+  background: var(--paper-soft);
 }
 
 [data-theme="dark"] .mobile-top-bar,
 .dark .mobile-top-bar {
-  background: color-mix(in srgb, var(--paper, #0f172a) 92%, transparent);
-  border-bottom-color: var(--line, #1e293b);
+  background: color-mix(in srgb, var(--paper) 92%, transparent);
+  border-bottom-color: var(--line);
 }
 
 [data-theme="dark"] .mobile-bottom-sheet-surface,
 .dark .mobile-bottom-sheet-surface {
-  background: var(--paper, #0f172a);
-  border-top-color: var(--line, #1e293b);
+  background: var(--paper);
+  border-top-color: var(--line);
 }
 
 [data-theme="dark"] .mobile-bottom-sheet-header,
 .dark .mobile-bottom-sheet-header {
-  border-bottom-color: var(--line, #1e293b);
+  border-bottom-color: var(--line);
 }
 
 [data-theme="dark"] .mobile-bottom-sheet-footer,
 .dark .mobile-bottom-sheet-footer {
-  background: var(--paper, #0f172a);
-  border-top-color: var(--line, #1e293b);
+  background: var(--paper);
+  border-top-color: var(--line);
 }
 
 [data-theme="dark"] .mobile-grouped-list-card,
 .dark .mobile-grouped-list-card {
-  background: var(--paper, #0f172a);
-  border-color: var(--line, #1e293b);
+  background: var(--paper);
+  border-color: var(--line);
 }
 
 [data-theme="dark"] .mobile-grouped-list-item,
 .dark .mobile-grouped-list-item {
-  border-bottom-color: var(--line, #1e293b);
+  border-bottom-color: var(--line);
 }
 
 [data-theme="dark"] .mobile-segmented-control,
 .dark .mobile-segmented-control {
-  background: var(--paper-soft, #1e293b);
-  border-color: var(--line, #334155);
+  background: var(--paper-soft);
+  border-color: var(--line);
 }
 
 [data-theme="dark"] .mobile-segmented-button.is-active,
 .dark .mobile-segmented-button.is-active {
-  background: var(--paper, #0f172a);
-  color: #f8fafc;
+  background: var(--paper);
+  color: var(--ink);
 }
 
 [data-theme="dark"] .mobile-floating-bottom-bar,
 .dark .mobile-floating-bottom-bar {
-  background: color-mix(in srgb, var(--paper-strong, #0f172a) 92%, transparent);
-  border-top-color: var(--line, #1e293b);
+  background: color-mix(in srgb, var(--paper-strong) 92%, transparent);
+  border-top-color: var(--line);
 }
 
 [data-theme="dark"] .mobile-secondary-cta,
 .dark .mobile-secondary-cta {
-  background: var(--paper, #0f172a);
-  border-color: var(--line, #1e293b);
+  background: rgba(255, 255, 255, 0.05);
+  border-color: var(--line);
 }

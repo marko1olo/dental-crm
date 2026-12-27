@@ -7,7 +7,11 @@
 import {
 	type AgentRouterChatMessage,
 	DEFAULT_AGENTROUTER_MODEL,
+	DEFAULT_ANTHROPIC_MODEL,
+	DEFAULT_DEEPSEEK_MODEL,
 	DEFAULT_GEMINI_MODEL,
+	DEFAULT_GROQ_MODEL,
+	DEFAULT_OPENAI_MODEL,
 } from "./router/routerTypes.js";
 import { isGroqModel } from "./router/modelAdapters.js";
 import {
@@ -247,15 +251,21 @@ export function routeClinicalTask(params: ClinicalRoutingParams): ClinicalRoutin
 		let effectiveBaseUrl = byokBaseUrl;
 
 		if (provider === "anthropic") {
-			effectiveModel = byokModel || "claude-3-5-sonnet";
+			effectiveModel = byokModel || DEFAULT_ANTHROPIC_MODEL;
 		} else if (provider === "openai") {
-			effectiveModel = byokModel || "gpt-4o";
+			effectiveModel =
+				byokModel ||
+				SEED_MODEL_MANIFEST_V2.slots.flagship_vision_critic.models[0] ||
+				DEFAULT_OPENAI_MODEL;
 			effectiveBaseUrl = byokBaseUrl || "https://api.openai.com/v1";
 		} else if (provider === "groq") {
-			effectiveModel = byokModel || "openai/gpt-oss-120b";
+			effectiveModel = byokModel || DEFAULT_GROQ_MODEL;
 			effectiveBaseUrl = byokBaseUrl || "https://api.groq.com/openai/v1";
 		} else if (provider === "deepseek") {
-			effectiveModel = byokModel || "deepseek-r1";
+			effectiveModel =
+				byokModel ||
+				SEED_MODEL_MANIFEST_V2.slots.clinical_reasoning.models[0] ||
+				DEFAULT_DEEPSEEK_MODEL;
 			effectiveBaseUrl = byokBaseUrl || "https://api.deepseek.com/v1";
 		} else if (provider === "yandex" || provider === "yandexgpt") {
 			effectiveModel = byokModel || "yandexgpt";
@@ -268,7 +278,7 @@ export function routeClinicalTask(params: ClinicalRoutingParams): ClinicalRoutin
 			effectiveBaseUrl =
 				byokBaseUrl || process.env.LOCAL_LLM_BASE_URL?.trim() || "http://127.0.0.1:11434/v1";
 		} else if (provider === "gemini") {
-			effectiveModel = byokModel || "gemini-3.6-flash";
+			effectiveModel = byokModel || DEFAULT_GEMINI_MODEL;
 		}
 
 		if (

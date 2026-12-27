@@ -77,13 +77,13 @@ describe("STRESS 25 & 26: Transaction Retry & onupgradeneeded Safe Bump", () => 
 		const pendingList = await getPendingOfflineMutations({ organizationId: orgId });
 		assert.strictEqual(pendingList.length, 10);
 
-		const loaded = await loadOdontogramDraft<{ toothNumber: number }[]>(patientId);
+		const loaded = await loadOdontogramDraft<{ toothNumber: number }[]>(patientId, orgId);
 		assert.ok(loaded);
 		assert.strictEqual(loaded.data[0]?.toothNumber, 11);
 
 		for (const mut of pendingList) {
 			await updateOfflineMutationStatus(mut.mutationId, "synced");
 		}
-		await deleteOdontogramDraft(patientId);
+		await deleteOdontogramDraft(patientId, orgId);
 	});
 });

@@ -6,8 +6,9 @@
  */
 
 import React from "react";
+import { formatDateRu } from "@dental/shared";
 import { User } from "lucide-react";
-import { DenteInput, DenteSelect, type DenteSelectOption } from "../../../ui";
+import { DenteDateInput, DenteInput, DenteSelect, type DenteSelectOption } from "../../../ui";
 import type { MedicalRecordData, ClinicalPassportData } from "../../types/recordDataTypes";
 
 const PATIENT_SEX_OPTIONS: readonly DenteSelectOption[] = [
@@ -67,19 +68,20 @@ export const RecordPassportTab: React.FC<RecordPassportTabProps> = React.memo(
 											}}
 										/>
 									</div>
-									<DenteInput
-										type="text"
+									<DenteDateInput
+										mode="date"
+										aria-label="Дата рождения пациента"
 										className={inputClass}
 										containerClassName="flex-1"
 										value={p.patientBirthDate}
-										onChange={(e) => onUpdatePassport({ patientBirthDate: e.target.value })}
-										placeholder="ГГГГ-ММ-ДД"
+										onChange={(value) => onUpdatePassport({ patientBirthDate: value })}
 									/>
 									<span className="text-[11px] text-[var(--muted,#64748b)] shrink-0">({ageText})</span>
 								</div>
 							) : (
 								<div className="emr-studio-field-value">
-									{p.patientSex === "male" ? "Мужской" : "Женский"}, {p.patientBirthDate} ({ageText})
+									{p.patientSex === "male" ? "Мужской" : p.patientSex === "female" ? "Женский" : "Пол не указан"},{" "}
+									{p.patientBirthDate ? formatDateRu(p.patientBirthDate) : "—"} ({ageText})
 								</div>
 							)}
 						</div>

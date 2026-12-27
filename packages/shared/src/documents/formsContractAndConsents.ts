@@ -284,7 +284,7 @@ ${CLINICAL_DOCUMENT_PRINT_STYLES}
 
 export const actOfCompletedWorksItemSchema = z.object({
 	id: z.string().trim().optional(),
-	code804n: z.string().trim().min(1).max(32).default("A16.07.002.001"),
+	code804n: z.string().trim().min(1).max(32).optional(),
 	serviceName: z.string().trim().min(1).max(240),
 	toothNumber: z.union([z.number().int().min(11).max(85), z.string().trim()]).nullable().optional(),
 	quantity: z.number().int().positive().default(1),
@@ -349,7 +349,7 @@ export function renderActOfCompletedWorksHtml(payload: ActOfCompletedWorksRender
 
 		return `<tr>
       <td style="text-align:center;">${idx + 1}</td>
-      <td style="font-family:'Courier New', monospace; font-weight:bold; font-size:7.5pt;">${escapeHtml(item.code804n || "A16.07.002.001")}</td>
+      <td style="font-family:'Courier New', monospace; font-weight:bold; font-size:7.5pt;">${escapeHtml(item.code804n?.trim() || "—")}</td>
       <td>${escapeHtml(item.serviceName)}${item.toothNumber ? ` (Зуб ${escapeHtml(item.toothNumber)})` : ""}</td>
       <td style="text-align:center;">${qty}</td>
       <td style="text-align:right;">${formatRublesWithKopecks(price)}</td>

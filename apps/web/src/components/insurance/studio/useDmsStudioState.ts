@@ -111,11 +111,11 @@ export interface UseDmsStudioStateOptions {
 }
 
 const DEFAULT_DEMO_SERVICES: readonly DmsBillableItem[] = [
-	{ id: "b-1", serviceCode: "A16.07.002.001", serviceName: "Восстановление зуба пломбой (световой композит)", toothNumber: "16", quantity: 1, unitPriceKopecks: 450000 },
+	{ id: "b-1", serviceCode: "A16.07.002.010", serviceName: "Восстановление зуба пломбой (световой композит)", toothNumber: "16", quantity: 1, unitPriceKopecks: 450000 },
 	{ id: "b-2", serviceCode: "A16.07.030.002", serviceName: "Эндодонтическое лечение (2 канала)", toothNumber: "16", quantity: 1, unitPriceKopecks: 580000 },
-	{ id: "b-3", serviceCode: "A11.07.010", serviceName: "Анестезия проводниковая артикаин", toothNumber: "16", quantity: 2, unitPriceKopecks: 95000 },
+	{ id: "b-3", serviceCode: "B01.003.004.002", serviceName: "Анестезия проводниковая артикаин", toothNumber: "16", quantity: 2, unitPriceKopecks: 95000 },
 	{ id: "b-4", serviceCode: "A06.07.012", serviceName: "Прицельная контрольная радиовизиография", toothNumber: "16", quantity: 1, unitPriceKopecks: 80000 },
-	{ id: "b-5", serviceCode: "A16.07.051", serviceName: "Профессиональная гигиена полости рта (Air-Flow)", quantity: 1, unitPriceKopecks: 650000, isExcluded: false },
+	{ id: "b-5", serviceCode: "A16.07.051", serviceName: "Профессиональная гигиена полости рта", quantity: 1, unitPriceKopecks: 650000, isExcluded: false },
 ];
 
 const UUID_REGEX = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -231,8 +231,8 @@ export function useDmsStudioState({
 				franchiseType: "none",
 				franchiseFixedRub: 0,
 				programExclusions: [],
-				approvedServiceCodes: ["A16.07.002.001", "A16.07.030.002", "A11.07.010", "A06.07.012"],
-				approvedServiceCodes804n: ["A16.07.002.001", "A16.07.030.002", "A11.07.010", "A06.07.012"],
+				approvedServiceCodes: ["A16.07.002.010", "A16.07.030.002", "B01.003.004.002", "A06.07.012"],
+				approvedServiceCodes804n: ["A16.07.002.010", "A16.07.030.002", "B01.003.004.002", "A06.07.012"],
 				approvedTeethFdi: ["16"],
 				approvedDiagnosisCodes: ["K02.1", "K04.0"],
 				approvedDiagnosisMkb10: ["K02.1", "K04.0"],
@@ -465,9 +465,9 @@ export function useDmsStudioState({
 		const insurerTitle = selectedLetter?.insurerName || selectedLetter?.companyName || currentInsurerTitle;
 		const letNum = selectedLetter?.letterNumber;
 		const records: DmsRegistryServiceRecord[] = [
-			{ id: "r-1", visitId: "v-1", visitDate: todayYmd, patientId: patient.id, patientFullName: patient.fullName, policyNumber: patient.policyNumber || `СГЗ-${currentYear}-998811`, insurerName: insurerTitle, serviceCode804n: "A16.07.002.001", serviceName: "Восстановление зуба пломбой светового отверждения", toothNumber: "16", diagnosisCodeMkb10: "K02.1", quantity: 1, unitPriceRub: 4500, totalPriceRub: 4500, dmsCoveredRub: 4500, patientPaidRub: 0, doctorFullName: "Врач-стоматолог (демо)", isExcluded: false, letterNumber: letNum },
+			{ id: "r-1", visitId: "v-1", visitDate: todayYmd, patientId: patient.id, patientFullName: patient.fullName, policyNumber: patient.policyNumber || `СГЗ-${currentYear}-998811`, insurerName: insurerTitle, serviceCode804n: "A16.07.002.010", serviceName: "Восстановление зуба пломбой светового отверждения", toothNumber: "16", diagnosisCodeMkb10: "K02.1", quantity: 1, unitPriceRub: 4500, totalPriceRub: 4500, dmsCoveredRub: 4500, patientPaidRub: 0, doctorFullName: "Врач-стоматолог (демо)", isExcluded: false, letterNumber: letNum },
 			{ id: "r-2", visitId: "v-1", visitDate: todayYmd, patientId: patient.id, patientFullName: patient.fullName, policyNumber: patient.policyNumber || `СГЗ-${currentYear}-998811`, insurerName: insurerTitle, serviceCode804n: "A16.07.030.002", serviceName: "Эндодонтическая обработка 2 корневых каналов", toothNumber: "16", diagnosisCodeMkb10: "K04.0", quantity: 1, unitPriceRub: 5800, totalPriceRub: 5800, dmsCoveredRub: 5800, patientPaidRub: 0, doctorFullName: "Врач-стоматолог (демо)", isExcluded: false, letterNumber: letNum },
-			{ id: "r-3", visitId: "v-2", visitDate: todayYmd, patientId: patient.id, patientFullName: patient.fullName, policyNumber: patient.policyNumber || `СГЗ-${currentYear}-998811`, insurerName: insurerTitle, serviceCode804n: "A16.07.051", serviceName: "Профессиональная гигиена полости рта (Air-Flow)", diagnosisCodeMkb10: "K05.0", quantity: 1, unitPriceRub: 6500, totalPriceRub: 6500, dmsCoveredRub: 5200, patientPaidRub: 1300, doctorFullName: "Врач-гигиенист (демо)", isExcluded: false, exclusionReason: "Франшиза 20%", letterNumber: letNum },
+			{ id: "r-3", visitId: "v-2", visitDate: todayYmd, patientId: patient.id, patientFullName: patient.fullName, policyNumber: patient.policyNumber || `СГЗ-${currentYear}-998811`, insurerName: insurerTitle, serviceCode804n: "A16.07.051", serviceName: "Профессиональная гигиена полости рта", diagnosisCodeMkb10: "K05.0", quantity: 1, unitPriceRub: 6500, totalPriceRub: 6500, dmsCoveredRub: 5200, patientPaidRub: 1300, doctorFullName: "Врач-гигиенист (демо)", isExcluded: false, exclusionReason: "Франшиза 20%", letterNumber: letNum },
 		];
 		return records;
 	}, [liveRegistryRecords, isDemo, patient, selectedLetter, currentInsurerTitle, todayYmd, currentYear]);
@@ -517,8 +517,8 @@ export function useDmsStudioState({
 			franchiseType: "percent",
 			franchiseFixedRub: 0,
 			programExclusions: [],
-			approvedServiceCodes: ["A16.07.002.001", "A16.07.030.002", "A11.07.010", "A06.07.012"],
-			approvedServiceCodes804n: ["A16.07.002.001", "A16.07.030.002", "A11.07.010", "A06.07.012"],
+			approvedServiceCodes: ["A16.07.002.010", "A16.07.030.002", "B01.003.004.002", "A06.07.012"],
+			approvedServiceCodes804n: ["A16.07.002.010", "A16.07.030.002", "B01.003.004.002", "A06.07.012"],
 			approvedTeethFdi: [],
 			approvedDiagnosisCodes: ["K02.1", "K04.0"],
 			approvedDiagnosisMkb10: ["K02.1", "K04.0"],

@@ -244,4 +244,45 @@ describe("DENTE Clinical Model Router & Task Classifier Suite", () => {
 		assert.ok(capturedUrl.startsWith("https://api.anthropic.com/v1/messages"));
 		assert.equal(capturedHeaderKey, "sk-ant-test-mock-key");
 	});
+
+	test("11. Custom BYOK defaults use SSOT manifest models and fail closed under rf_only", () => {
+		const openaiRes = routeClinicalTask({
+			messages: [{ role: "user", content: "Привет" }],
+			modelRoutingMode: "custom_byok",
+			byokProvider: "openai",
+			byokApiKey: "sk-test-openai-key",
+		});
+		assert.equal(openaiRes.model, SEED_MODEL_MANIFEST_V2.slots.flagship_vision_critic.models[0]);
+
+		const deepseekRes = routeClinicalTask({
+			messages: [{ role: "user", content: "Привет" }],
+			modelRoutingMode: "custom_byok",
+			byokProvider: "deepseek",
+			byokApiKey: "sk-test-deepseek-key",
+		});
+		assert.equal(deepseekRes.model, SEED_MODEL_MANIFEST_V2.slots.clinical_reasoning.models[0]);
+
+		assert.throws(
+			() =>
+				routeClinicalTask({
+					messages: [{ role: "user", content: "Привет" }],
+					privacyMode: "rf_only",
+					modelRoutingMode: "custom_byok",
+					byokProvider: "openai",
+					byokApiKey: "sk-test-openai-key",
+				}),
+			/rf_only/i,
+		);
+		assert.throws(
+			() =>
+				routeClinicalTask({
+					messages: [{ role: "user", content: "Привет" }],
+					privacyMode: "rf_only",
+					modelRoutingMode: "custom_byok",
+					byokProvider: "anthropic",
+					byokApiKey: "sk-ant-test-key",
+				}),
+			/rf_only/i,
+		);
+	});
 });

@@ -21,17 +21,17 @@
 }
 
 :is([data-theme="dark"], [data-theme="night"], [data-theme="ocean"], [data-theme="emerald"], [data-theme="cyber_xray"], .dark) .fast-print-tab-btn {
-	color: #94a3b8;
+	color: var(--muted);
 }
 
 :is([data-theme="dark"], [data-theme="night"], [data-theme="ocean"], [data-theme="emerald"], [data-theme="cyber_xray"], .dark) .fast-print-tab-btn:hover {
-	color: #f8fafc;
+	color: var(--ink);
 }
 
 .fast-print-tab-btn.active {
-	background: var(--teal, #0d9488);
-	color: var(--paper) !important;
-	box-shadow: 0 1px 2px rgba(0, 0, 0, 0.12);
+	background: var(--primary);
+	color: var(--primary-fg);
+	box-shadow: var(--shadow-1);
 }
 
 /* ── Группа действий в шапке ── */
@@ -47,8 +47,8 @@
 	padding: 0 14px;
 	border-radius: 8px;
 	border: none;
-	background: var(--teal, #0d9488);
-	color: var(--paper);
+	background: var(--primary);
+	color: var(--primary-fg);
 	font-size: 12.5px;
 	font-weight: 600;
 	display: inline-flex;
@@ -76,9 +76,9 @@
 }
 
 :is([data-theme="dark"], [data-theme="night"], [data-theme="ocean"], [data-theme="emerald"], [data-theme="cyber_xray"], .dark) .fast-print-close-btn {
-	background: var(--ink);
-	border-color: #334155;
-	color: #cbd5e1;
+	background: rgba(255, 255, 255, 0.05);
+	border-color: var(--line);
+	color: var(--ink-2);
 }
 
 /* ── Вторичная полоса формата и реквизитов арендодателя ── */
@@ -94,8 +94,8 @@
 }
 
 :is([data-theme="dark"], [data-theme="night"], [data-theme="ocean"], [data-theme="emerald"], [data-theme="cyber_xray"], .dark) .fast-print-subbar {
-	background: var(--ink);
-	border-bottom-color: #334155;
+	background: var(--paper);
+	border-bottom-color: var(--line);
 }
 
 .fast-print-format-group {

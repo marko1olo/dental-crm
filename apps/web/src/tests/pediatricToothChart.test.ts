@@ -324,42 +324,51 @@ describe("Pediatric Tooth Formula & Mixed Dentition Architecture", () => {
 		});
 	});
 
-	describe("9. Clinical Procedure Presets (Saforide, Fissurit FX, Pulpotec)", () => {
-		it("generates Saforide 38% silvering preset", () => {
+	describe("9. Clinical Procedure Presets (Silvering, Fissure Sealing, Vital Pulpotomy — brand-free)", () => {
+		it("generates SDF 38% silvering preset without trade brands", () => {
 			const preset = getPediatricProcedurePreset("saforide");
 			assert.equal(preset.id, "saforide");
-			assert.equal(preset.serviceCode804n, "A16.07.057");
+			assert.equal(preset.serviceCode804n, "A11.07.023");
+			assert.notEqual(preset.serviceCode804n, "A16.07.057", "A16.07.057 — герметизация фиссур, не серебрение");
 			assert.equal(preset.diagnosisIcd10, "K02.0");
 			assert.deepEqual(preset.targetTeeth, [51, 52, 61, 62]);
-			assert.match(preset.nameRu, /Saforide/);
-			assert.match(preset.diaryText, /A16\.07\.057/);
-			assert.match(preset.diaryText, /Saforide/);
+			assert.equal(preset.nameRu, "Серебрение эмали");
+			assert.match(preset.diaryText, /A11\.07\.023/);
+			assert.equal(preset.diaryText.includes("A16.07.057"), false);
+			assert.match(preset.diaryText, /диаминфторида серебра 38%/);
 			assert.match(preset.treatmentDescription, /серебрение/);
+			assert.equal(preset.diaryText.includes("Saforide"), false);
 		});
 
-		it("generates Fissurit FX non-invasive fissure sealing preset", () => {
+		it("generates non-invasive fissure sealing preset without trade brands", () => {
 			const preset = getPediatricProcedurePreset("fissurit");
 			assert.equal(preset.id, "fissurit");
-			assert.equal(preset.serviceCode804n, "A16.07.050");
+			assert.equal(preset.serviceCode804n, "A16.07.057");
+			assert.notEqual(preset.serviceCode804n, "A16.07.050", "A16.07.050 — отбеливание, не герметизация фиссур");
 			assert.equal(preset.diagnosisIcd10, "Z29.8");
 			assert.deepEqual(preset.targetTeeth, [16, 26, 36, 46]);
-			assert.match(preset.nameRu, /Fissurit/);
-			assert.match(preset.drugOrMaterial, /Fissurit FX/);
-			assert.match(preset.diaryText, /A16\.07\.050/);
-			assert.match(preset.diaryText, /VOCO/);
+			assert.equal(preset.nameRu, "Герметизация фиссур");
+			assert.match(preset.drugOrMaterial, /герметик/i);
+			assert.match(preset.diaryText, /A16\.07\.057/);
+			assert.equal(preset.diaryText.includes("A16.07.050"), false);
 			assert.match(preset.treatmentDescription, /герметизация фиссур/);
+			assert.equal(preset.diaryText.includes("Fissurit"), false);
+			assert.equal(preset.diaryText.includes("VOCO"), false);
 		});
 
-		it("generates Pulpotec vital pulpotomy preset", () => {
+		it("generates vital pulpotomy preset without trade brands", () => {
 			const preset = getPediatricProcedurePreset("pulpotec");
 			assert.equal(preset.id, "pulpotec");
 			assert.equal(preset.serviceCode804n, "A16.07.009");
 			assert.equal(preset.diagnosisIcd10, "K04.0");
 			assert.deepEqual(preset.targetTeeth, [54]);
-			assert.match(preset.nameRu, /Pulpotec/);
+			assert.equal(preset.nameRu, "Витальная пульпотомия");
 			assert.match(preset.diaryText, /A16\.07\.009/);
-			assert.match(preset.diaryText, /Pulpotec/);
+			assert.match(preset.treatmentDescription, /лечебная паста для витальной пульпотомии/);
 			assert.match(preset.treatmentDescription, /СИЦ/);
+			assert.equal(preset.diaryText.includes("Pulpotec"), false);
+			assert.equal(preset.diaryText.includes("ViscoStat"), false);
+			assert.equal(preset.diaryText.includes("Vitremer"), false);
 		});
 	});
 

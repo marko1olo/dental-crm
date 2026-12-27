@@ -77,7 +77,7 @@ describe("CLINICAL WAREHOUSE: Inbound Waybills & Soft Overdraft", () => {
 
 	it("при остатке 0 на складе списание расходников не блокирует приём и фиксирует овердрафт", () => {
 		const renderedServices = [
-			{ serviceCode: "A11.07.012", serviceTitle: "Инфильтрационная анестезия", quantity: 2 },
+			{ serviceCode: "B01.003.004.005", serviceTitle: "Инфильтрационная анестезия", quantity: 2 },
 			{ serviceCode: "A16.07.002", serviceTitle: "Лечение кариеса", quantity: 1 },
 		];
 

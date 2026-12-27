@@ -81,7 +81,7 @@ describe("Visit Autosave & Zero Keystroke Loss Invariants", () => {
 	});
 
 	afterEach(async () => {
-		await deleteVisitDraft(testVisitId);
+		await deleteVisitDraft(testVisitId, testOrgId);
 	});
 
 	it("1. useVisitSave renders cleanly and returns complete reactive interface with store fallback", () => {
@@ -116,7 +116,7 @@ describe("Visit Autosave & Zero Keystroke Loss Invariants", () => {
 
 		saveVisitDraftDebounced(testVisitId, diaryData, testOrgId, 2000);
 
-		const memDraft = loadVisitDraftSync(testVisitId);
+		const memDraft = loadVisitDraftSync(testVisitId, testOrgId);
 		assert.ok(memDraft, "Draft must be present in L1 RAM before debounce timer fires");
 		assert.equal((memDraft?.data as Record<string, unknown>)?.complaint, "Срочный осмотр зуба 1.6");
 		assert.equal((memDraft?.data as Record<string, unknown>)?.diagnosis, "K04.0 Пульпит");
@@ -132,7 +132,7 @@ describe("Visit Autosave & Zero Keystroke Loss Invariants", () => {
 
 		await flushPendingOfflineDrafts();
 
-		const draft = loadVisitDraftSync(testVisitId);
+		const draft = loadVisitDraftSync(testVisitId, testOrgId);
 		assert.ok(draft, "Draft must persist after flush");
 		assert.equal(
 			(draft?.data as Record<string, unknown>)?.complaint,

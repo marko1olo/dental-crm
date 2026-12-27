@@ -359,7 +359,8 @@ describe("Offline-First IndexedDB Outbox & Synchronization Engine", () => {
 		assert.ok(loaded);
 		assert.deepEqual(loaded.data, diaryData);
 
-		const allDrafts = await listOfflineDrafts({ entityType: "DIARY_043_DRAFT" });
+		// Add draft isolation negative cases are covered in wave10IdbDraftOrgScope.test.ts
+		const allDrafts = await listOfflineDrafts({ entityType: "DIARY_043_DRAFT", organizationId: "org-test-1" });
 		assert.ok(allDrafts.some((d) => d.draftKey === draftKey));
 
 		await deleteOfflineDraft(draftKey);

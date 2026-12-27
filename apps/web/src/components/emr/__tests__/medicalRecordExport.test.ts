@@ -1,5 +1,7 @@
 import { describe, it } from "node:test";
 import assert from "node:assert/strict";
+import React from "react";
+import { renderToStaticMarkup } from "react-dom/server";
 import {
 	calculateDmftIndex,
 	calculateCpitnIndex,
@@ -339,5 +341,47 @@ describe("Medical Record Document Generators", () => {
 	it("escapes HTML and XML special characters safely", () => {
 		assert.equal(escapeHtml("<script>alert('XSS')&\"test\"</script>"), "&lt;script&gt;alert(&#39;XSS&#39;)&amp;&quot;test&quot;&lt;/script&gt;");
 		assert.equal(escapeXml("<tag attr=\"val\" & 'x'>"), "&lt;tag attr=&quot;val&quot; &amp; &apos;x&apos;&gt;");
+	});
+});
+
+describe("RecordPassportTab birth date DenteDateInput", () => {
+	it("renders ISO birth date as DD.MM.YYYY overlay, handles empty date without Invalid Date, and avoids ГГГГ-ММ-ДД", async () => {
+		const { RecordPassportTab } = await import("../record/tabs/RecordPassportTab");
+		const editHtml = renderToStaticMarkup(
+			React.createElement(RecordPassportTab, {
+				formData: MOCK_CARD_DATA,
+				ageText: "36 лет",
+				onUpdatePassport: () => {},
+			}),
+		);
+		assert.ok(editHtml.includes('value="1990-05-15"'));
+		assert.ok(editHtml.includes("15.05.1990"));
+		assert.equal(editHtml.includes("ГГГГ-ММ-ДД"), false);
+
+		const readOnlyHtml = renderToStaticMarkup(
+			React.createElement(RecordPassportTab, {
+				formData: {
+					...MOCK_CARD_DATA,
+					passport: { ...MOCK_CARD_DATA.passport, patientSex: "unspecified", patientBirthDate: "1990-05-15" },
+				},
+				ageText: "36 лет",
+			}),
+		);
+		assert.ok(readOnlyHtml.includes("Пол не указан"));
+		assert.ok(readOnlyHtml.includes("15.05.1990"));
+
+		const emptyHtml = renderToStaticMarkup(
+			React.createElement(RecordPassportTab, {
+				formData: {
+					...MOCK_CARD_DATA,
+					passport: { ...MOCK_CARD_DATA.passport, patientBirthDate: "" },
+				},
+				ageText: "Возраст не указан",
+				onUpdatePassport: () => {},
+			}),
+		);
+		assert.ok(emptyHtml.includes("ДД.ММ.ГГГГ"));
+		assert.equal(emptyHtml.includes("Invalid Date"), false);
+		assert.equal(emptyHtml.includes("1970-01-01"), false);
 	});
 });

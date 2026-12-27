@@ -7,6 +7,11 @@ export const DEFAULT_AGENTROUTER_MODEL = "gemini-3.6-flash";
 export const DEFAULT_GEMINI_BASE_URL =
 	"https://generativelanguage.googleapis.com/v1beta/openai";
 export const DEFAULT_GEMINI_MODEL = "gemini-3.6-flash";
+export const DEFAULT_GEMINI_FAST_MODEL = "gemini-3.5-flash-lite";
+export const DEFAULT_DEEPSEEK_MODEL = "deepseek-v4.1-flash";
+export const DEFAULT_GROQ_MODEL = "openai/gpt-oss-120b";
+export const DEFAULT_OPENAI_MODEL = "gpt-6.2-sol";
+export const DEFAULT_ANTHROPIC_MODEL = "claude-5.6-sonnet";
 export const SUPPORTED_GEMINI_MODELS = [
 	"gemini-4-hydrogen",
 	"gemini-4-neon",

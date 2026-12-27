@@ -37,7 +37,7 @@ describe("CLINICAL WAREHOUSE: Overdraft Alert & Transfers", () => {
 			organizationId: "org-inquisitor-test",
 			renderedServices: [
 				{
-					code: "A11.07.012",
+					code: "B01.003.004.005",
 					name: "Анестезия",
 					quantity: 2,
 				},
@@ -63,7 +63,7 @@ describe("CLINICAL WAREHOUSE: Overdraft Alert & Transfers", () => {
 	it("фоновый движок performAutoVisitBomDeduction без флагов перерасхода при наличии остатков пишет списание без alert", async () => {
 		const renderedServices = [
 			{
-				code: "A11.07.012",
+				code: "B01.003.004.005",
 				name: "Анестезия",
 				quantity: 2,
 			},

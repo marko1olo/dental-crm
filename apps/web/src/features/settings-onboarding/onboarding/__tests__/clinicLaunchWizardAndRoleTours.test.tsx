@@ -15,6 +15,7 @@ import React from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { rublesToKopecks, type OnboardingV2ChecklistResponse } from "@dental/shared";
+import { hasDisabledButtonAttr } from "../../../../tests/helpers/htmlButtonAssertions";
 import {
 	ClinicLaunchStep1Profile,
 	ClinicLaunchStep2Services,
@@ -525,7 +526,7 @@ describe("Wave S2-B: ClinicLaunchWizard, Checklist, RoleWelcomeSheet & TrainingS
 		assert.ok(fullHtml.includes('data-testid="clinic-launch-preview-starter-docs-btn"'));
 		assert.ok(fullHtml.includes('data-testid="clinic-launch-open-documents-btn"'));
 		const visibleText = fullHtml.replace(/<[^>]+>/g, " ");
-		assert.equal(/<button\b[^>]*\sdisabled(?:\s*=|\s|>)/i.test(fullHtml), false);
+		assert.equal(hasDisabledButtonAttr(fullHtml), false);
 		assert.equal(/043\/у|804н|54-ФЗ|1\s*клик|Сидоркин|Тверск|PDF\/A|\bSVG\b|2xA5\s*landscape/i.test(visibleText), false);
 		assert.equal(/[\u{1F300}-\u{1FAFF}\u{2600}-\u{26FF}\u{2700}-\u{27BF}]/u.test(visibleText), false);
 
@@ -549,7 +550,7 @@ describe("Wave S2-B: ClinicLaunchWizard, Checklist, RoleWelcomeSheet & TrainingS
 		);
 		assert.ok(partialHtml.includes("Дополните в Настройках"));
 		assert.ok(partialHtml.includes("ИНН: строка ____"));
-		assert.equal(/<button\b[^>]*\sdisabled(?:\s*=|\s|>)/i.test(partialHtml), false);
+		assert.equal(hasDisabledButtonAttr(partialHtml), false);
 	});
 
 	it("9. Starter documents package builder substitutes requisites, renders A5 & 2xA5 SVG cut-line without emoji or XSS", () => {

@@ -836,13 +836,13 @@ test("Multi-Platform Native Bridges & Universal Dispatcher", async (t) => {
 	});
 
 	await t.test("Emergency Teardown Data Flush (beforeunload / pagehide / visibilitychange)", async () => {
-		// 1. Schedule debounced Form 043/u autosave
+		// 1. Schedule debounced Form 043/u autosave (using canonical org-scoped key)
 		void clinicalDraftAutosaver.scheduleAutosave(
-			"dente_form043_draft_teardown-pat-1",
+			"dente_form043_draft:org-teardown:teardown-pat-1",
 			"DIARY_043_DRAFT",
 			"teardown-pat-1",
 			{ complaints: "Острая боль при накусывании зуба 2.4", diagnosis: "K04.0" },
-			undefined,
+			"org-teardown",
 			5000,
 		);
 
@@ -853,10 +853,11 @@ test("Multi-Platform Native Bridges & Universal Dispatcher", async (t) => {
 		assert.equal(flushRes.draftsSaved >= 1, true);
 		assert.equal(clinicalDraftAutosaver.getPendingCount(), 0);
 
-		// 3. Verify data was persisted to storage and is immediately loadable
-		const loadedDraft = await loadForm043Draft("teardown-pat-1");
+		// 3. Verify data was persisted to storage and is immediately loadable in matching org only
+		const loadedDraft = await loadForm043Draft("teardown-pat-1", "org-teardown");
 		assert.ok(loadedDraft);
 		assert.equal(readRecordString(loadedDraft.data, "diagnosis"), "K04.0");
+		assert.equal(await loadForm043Draft("teardown-pat-1", "org-other"), null);
 	});
 
 	await t.test("Desktop & PWA Native Spooler Document Printing (Zero Tab Popups)", async () => {
@@ -1059,12 +1060,12 @@ test("Multi-Platform Native Bridges & Universal Dispatcher", async (t) => {
 		void scheduleVisitDraftAutosave(visitId, testData, "org-1", 5000);
 
 		// 0ms L1 RAM Read should immediately return the draft
-		const immediateDraft = await loadVisitDraft<{ complaints: string; diagnosis: string }>(visitId);
+		const immediateDraft = await loadVisitDraft<{ complaints: string; diagnosis: string }>(visitId, "org-1");
 		assert.ok(immediateDraft);
 		assert.equal(immediateDraft.data.complaints, "Острая боль 46 зуба");
 
 		// Clean up
-		clinicalDraftAutosaver.cancel(`dente_diary_draft_${visitId}`);
+		clinicalDraftAutosaver.cancel(`dente_diary_draft:org-1:${visitId}`);
 	});
 
 	await t.test("Desktop Native Bridge routes serial fiscal print and raw serial commands", async () => {

@@ -16,6 +16,7 @@ import {
 	type CatalogServiceLookup,
 	type PlanItemForValidation,
 	type PlanToInvoiceValidationPayload,
+	find804nAnalogues,
 	validatePlanToInvoice,
 } from "../finance/planToInvoiceValidator.js";
 import {
@@ -457,5 +458,57 @@ describe("priceLockEngine (Feature #41)", () => {
 		assert.ok(html.includes("Иванов Иван Иванович"));
 		assert.ok(html.includes("120") && html.includes("000,00"));
 		assert.ok(html.includes("A16.07.002.001"));
+	});
+});
+
+describe("planToInvoiceValidator empty-code guards (W8)", () => {
+	it("awards 0 code-match points for ('', '') and ('A16.07.002', '') and omits empty '()' in blocking/warning messages", () => {
+		const catalog: CatalogServiceLookup[] = [
+			{
+				id: "srv-empty-code",
+				code804n: "",
+				title: "Совершенно другая процедура",
+				basePriceKopecks: 500000,
+				active: true,
+			},
+			{
+				id: "srv-real-code",
+				code804n: "A16.07.002.001",
+				title: "Несвязанная услуга каталога",
+				basePriceKopecks: 650000,
+				active: true,
+			},
+		];
+
+		// Both empty codes: zero code-match points -> no analogue
+		assert.deepEqual(find804nAnalogues("", "Уникальныйтекст", catalog), []);
+		// Non-empty query vs empty catalog code: zero false match via empty prefix/includes
+		assert.deepEqual(find804nAnalogues("A16.07.002", "Уникальныйтекст", [catalog[0]!]), []);
+		// Empty query vs non-empty catalog code: zero false match
+		assert.deepEqual(find804nAnalogues("", "Уникальныйтекст", [catalog[1]!]), []);
+
+		// Warning/blocking message must NOT contain empty parentheses "()"
+		const report = validatePlanToInvoice({
+			planId: "PLAN-W8-EMPTY",
+			patientId: "PAT-W8",
+			planCreatedAtIso: new Date().toISOString(),
+			items: [
+				{
+					itemId: "item-empty-code",
+					toothNumber: 16,
+					code804n: "",
+					nameRu: "Индивидуальная услуга без кода",
+					quantity: 1,
+					planUnitPriceKopecks: 500000,
+				},
+			],
+			catalog,
+		});
+
+		assert.equal(report.canGenerateWorkOrder, false);
+		assert.equal(report.blockingReasons.length, 1);
+		assert.equal(report.blockingReasons[0]?.includes("()"), false, `Unexpected '()' in: ${report.blockingReasons[0]}`);
+		assert.equal(report.blockingReasons[0]?.includes("Индивидуальная услуга без кода"), true);
+		assert.equal(report.items[0]?.suggested804nAnalogue, null);
 	});
 });

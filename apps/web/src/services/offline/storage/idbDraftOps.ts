@@ -10,6 +10,7 @@ import {
 	ODONTOGRAM_DRAFT_KEY_PREFIX,
 	PRESCRIPTION_DRAFT_KEY_PREFIX,
 	VISIT_DRAFT_KEY_PREFIX,
+	resolveActiveOfflineOrgScope,
 } from "./constants";
 import {
 	isIndexedDbAvailable,
@@ -268,11 +269,71 @@ export function getSynchronousDraft<T = unknown>(draftKey: string): OfflineDraft
 	return getLocalStorageDraft<T>(draftKey);
 }
 
+export function buildOrgScopedOfflineDraftKey(
+	prefix: string,
+	entityId: string,
+	organizationId?: string | null,
+): string {
+	const orgScope = resolveActiveOfflineOrgScope(organizationId);
+	const basePrefix = prefix.endsWith("_") ? prefix.slice(0, -1) : prefix;
+	return `${basePrefix}:${orgScope}:${entityId}`;
+}
+
+function isDraftAccessibleForOrg(
+	draft: OfflineDraft<unknown> | null | undefined,
+	activeOrgId: string,
+): boolean {
+	if (!draft) return false;
+	const draftOrg = typeof draft.organizationId === "string" ? draft.organizationId.trim() : "";
+	if (!draftOrg) return false;
+	return draftOrg === activeOrgId;
+}
+
 /**
  * Синхронный мгновенный доступ к черновику визита (SOAP дневник 043/у) из L1 RAM (0 мс).
+ * Возвращает org-scoped запись, либо legacy-запись только при точном совпадении organizationId.
  */
-export function loadVisitDraftSync<T = unknown>(visitId: string): OfflineDraft<T> | null {
-	return getSynchronousDraft<T>(`${VISIT_DRAFT_KEY_PREFIX}${visitId}`);
+export function loadVisitDraftSync<T = unknown>(
+	visitId: string,
+	organizationId?: string | null,
+): OfflineDraft<T> | null {
+	const orgScope = resolveActiveOfflineOrgScope(organizationId);
+	const scoped = getSynchronousDraft<T>(buildOrgScopedOfflineDraftKey(VISIT_DRAFT_KEY_PREFIX, visitId, orgScope));
+	if (scoped) {
+		if (!scoped.organizationId || scoped.organizationId.trim() === orgScope) return scoped;
+		return null;
+	}
+	const legacy = getSynchronousDraft<T>(`${VISIT_DRAFT_KEY_PREFIX}${visitId}`);
+	return isDraftAccessibleForOrg(legacy, orgScope) ? legacy : null;
+}
+
+async function loadScopedDraftWithLegacyFallback<T>(
+	prefix: string,
+	entityId: string,
+	organizationId?: string | null,
+): Promise<OfflineDraft<T> | null> {
+	const orgScope = resolveActiveOfflineOrgScope(organizationId);
+	const scoped = await loadOfflineDraft<T>(buildOrgScopedOfflineDraftKey(prefix, entityId, orgScope));
+	if (scoped) {
+		if (!scoped.organizationId || scoped.organizationId.trim() === orgScope) return scoped;
+		return null;
+	}
+	const legacy = await loadOfflineDraft<T>(`${prefix}${entityId}`);
+	return isDraftAccessibleForOrg(legacy, orgScope) ? legacy : null;
+}
+
+async function deleteScopedDraftWithLegacy<T = unknown>(
+	prefix: string,
+	entityId: string,
+	organizationId?: string | null,
+): Promise<void> {
+	const orgScope = resolveActiveOfflineOrgScope(organizationId);
+	await deleteOfflineDraft(buildOrgScopedOfflineDraftKey(prefix, entityId, orgScope));
+	const legacyKey = `${prefix}${entityId}`;
+	const legacy = await loadOfflineDraft<T>(legacyKey);
+	if (isDraftAccessibleForOrg(legacy, orgScope)) {
+		await deleteOfflineDraft(legacyKey);
+	}
 }
 
 /**
@@ -371,12 +432,10 @@ export async function listOfflineDrafts(filter?: {
 		return drafts
 			.filter((d) => {
 				if (filter?.entityType && d.entityType !== filter.entityType) return false;
-				if (
-					filter?.organizationId &&
-					d.organizationId &&
-					d.organizationId !== filter.organizationId
-				)
-					return false;
+				if (filter?.organizationId) {
+					const draftOrg = typeof d.organizationId === "string" ? d.organizationId.trim() : "";
+					if (!draftOrg || draftOrg !== filter.organizationId.trim()) return false;
+				}
 				return true;
 			})
 			.sort((a, b) => (b.updatedAtMs || 0) - (a.updatedAtMs || 0));
@@ -402,12 +461,10 @@ export async function listOfflineDrafts(filter?: {
 		return list
 			.filter((d) => {
 				if (filter?.entityType && d.entityType !== filter.entityType) return false;
-				if (
-					filter?.organizationId &&
-					d.organizationId &&
-					d.organizationId !== filter.organizationId
-				)
-					return false;
+				if (filter?.organizationId) {
+					const draftOrg = typeof d.organizationId === "string" ? d.organizationId.trim() : "";
+					if (!draftOrg || draftOrg !== filter.organizationId.trim()) return false;
+				}
 				return true;
 			})
 			.sort((a, b) => (b.updatedAtMs || 0) - (a.updatedAtMs || 0));
@@ -427,8 +484,9 @@ export async function saveVisitDraft<T = unknown>(
 	organizationId?: string | undefined,
 	options?: SaveOfflineDraftOptions,
 ): Promise<OfflineDraft<T>> {
-	const key = `${VISIT_DRAFT_KEY_PREFIX}${visitId}`;
-	return saveOfflineDraft<T>(key, "DIARY_043_DRAFT", visitId, data, organizationId, options);
+	const orgScope = resolveActiveOfflineOrgScope(organizationId);
+	const key = buildOrgScopedOfflineDraftKey(VISIT_DRAFT_KEY_PREFIX, visitId, orgScope);
+	return saveOfflineDraft<T>(key, "DIARY_043_DRAFT", visitId, data, orgScope, options);
 }
 
 /**
@@ -440,13 +498,14 @@ export function saveVisitDraftDebounced<T = unknown>(
 	organizationId?: string | undefined,
 	debounceMs?: number,
 ): OfflineDraft<T> {
-	const key = `${VISIT_DRAFT_KEY_PREFIX}${visitId}`;
+	const orgScope = resolveActiveOfflineOrgScope(organizationId);
+	const key = buildOrgScopedOfflineDraftKey(VISIT_DRAFT_KEY_PREFIX, visitId, orgScope);
 	return saveOfflineDraftDebounced<T>(
 		key,
 		"DIARY_043_DRAFT",
 		visitId,
 		data,
-		organizationId,
+		orgScope,
 		debounceMs,
 	);
 }
@@ -456,17 +515,16 @@ export function saveVisitDraftDebounced<T = unknown>(
  */
 export async function loadVisitDraft<T = unknown>(
 	visitId: string,
+	organizationId?: string | null,
 ): Promise<OfflineDraft<T> | null> {
-	const key = `${VISIT_DRAFT_KEY_PREFIX}${visitId}`;
-	return loadOfflineDraft<T>(key);
+	return loadScopedDraftWithLegacyFallback<T>(VISIT_DRAFT_KEY_PREFIX, visitId, organizationId);
 }
 
 /**
  * Удаление черновика визита после успешного сохранения / подписания
  */
-export async function deleteVisitDraft(visitId: string): Promise<void> {
-	const key = `${VISIT_DRAFT_KEY_PREFIX}${visitId}`;
-	return deleteOfflineDraft(key);
+export async function deleteVisitDraft(visitId: string, organizationId?: string | null): Promise<void> {
+	return deleteScopedDraftWithLegacy(VISIT_DRAFT_KEY_PREFIX, visitId, organizationId);
 }
 
 /**
@@ -478,8 +536,9 @@ export async function saveForm043Draft<T = unknown>(
 	organizationId?: string | undefined,
 	options?: SaveOfflineDraftOptions,
 ): Promise<OfflineDraft<T>> {
-	const key = `${FORM_043_DRAFT_KEY_PREFIX}${patientId}`;
-	return saveOfflineDraft<T>(key, "DIARY_043_DRAFT", patientId, data, organizationId, options);
+	const orgScope = resolveActiveOfflineOrgScope(organizationId);
+	const key = buildOrgScopedOfflineDraftKey(FORM_043_DRAFT_KEY_PREFIX, patientId, orgScope);
+	return saveOfflineDraft<T>(key, "DIARY_043_DRAFT", patientId, data, orgScope, options);
 }
 
 /**
@@ -491,13 +550,14 @@ export function saveForm043DraftDebounced<T = unknown>(
 	organizationId?: string | undefined,
 	debounceMs?: number,
 ): OfflineDraft<T> {
-	const key = `${FORM_043_DRAFT_KEY_PREFIX}${patientId}`;
+	const orgScope = resolveActiveOfflineOrgScope(organizationId);
+	const key = buildOrgScopedOfflineDraftKey(FORM_043_DRAFT_KEY_PREFIX, patientId, orgScope);
 	return saveOfflineDraftDebounced<T>(
 		key,
 		"DIARY_043_DRAFT",
 		patientId,
 		data,
-		organizationId,
+		orgScope,
 		debounceMs,
 	);
 }
@@ -507,17 +567,16 @@ export function saveForm043DraftDebounced<T = unknown>(
  */
 export async function loadForm043Draft<T = unknown>(
 	patientId: string,
+	organizationId?: string | null,
 ): Promise<OfflineDraft<T> | null> {
-	const key = `${FORM_043_DRAFT_KEY_PREFIX}${patientId}`;
-	return loadOfflineDraft<T>(key);
+	return loadScopedDraftWithLegacyFallback<T>(FORM_043_DRAFT_KEY_PREFIX, patientId, organizationId);
 }
 
 /**
  * Удаление черновика карты 043/у пациента
  */
-export async function deleteForm043Draft(patientId: string): Promise<void> {
-	const key = `${FORM_043_DRAFT_KEY_PREFIX}${patientId}`;
-	return deleteOfflineDraft(key);
+export async function deleteForm043Draft(patientId: string, organizationId?: string | null): Promise<void> {
+	return deleteScopedDraftWithLegacy(FORM_043_DRAFT_KEY_PREFIX, patientId, organizationId);
 }
 
 /**
@@ -528,8 +587,9 @@ export async function saveOdontogramDraft<T = unknown>(
 	data: T,
 	organizationId?: string | undefined,
 ): Promise<OfflineDraft<T>> {
-	const key = `${ODONTOGRAM_DRAFT_KEY_PREFIX}${patientId}`;
-	return saveOfflineDraft<T>(key, "ODONTOGRAM_STATUS", patientId, data, organizationId);
+	const orgScope = resolveActiveOfflineOrgScope(organizationId);
+	const key = buildOrgScopedOfflineDraftKey(ODONTOGRAM_DRAFT_KEY_PREFIX, patientId, orgScope);
+	return saveOfflineDraft<T>(key, "ODONTOGRAM_STATUS", patientId, data, orgScope);
 }
 
 /**
@@ -537,17 +597,16 @@ export async function saveOdontogramDraft<T = unknown>(
  */
 export async function loadOdontogramDraft<T = unknown>(
 	patientId: string,
+	organizationId?: string | null,
 ): Promise<OfflineDraft<T> | null> {
-	const key = `${ODONTOGRAM_DRAFT_KEY_PREFIX}${patientId}`;
-	return loadOfflineDraft<T>(key);
+	return loadScopedDraftWithLegacyFallback<T>(ODONTOGRAM_DRAFT_KEY_PREFIX, patientId, organizationId);
 }
 
 /**
  * Удаление черновика одонтограммы пациента
  */
-export async function deleteOdontogramDraft(patientId: string): Promise<void> {
-	const key = `${ODONTOGRAM_DRAFT_KEY_PREFIX}${patientId}`;
-	return deleteOfflineDraft(key);
+export async function deleteOdontogramDraft(patientId: string, organizationId?: string | null): Promise<void> {
+	return deleteScopedDraftWithLegacy(ODONTOGRAM_DRAFT_KEY_PREFIX, patientId, organizationId);
 }
 
 /**
@@ -558,8 +617,9 @@ export async function savePrescriptionDraft<T = unknown>(
 	data: T,
 	organizationId?: string | undefined,
 ): Promise<OfflineDraft<T>> {
-	const key = `${PRESCRIPTION_DRAFT_KEY_PREFIX}${id}`;
-	return saveOfflineDraft<T>(key, "PRESCRIPTION_107_DRAFT", id, data, organizationId);
+	const orgScope = resolveActiveOfflineOrgScope(organizationId);
+	const key = buildOrgScopedOfflineDraftKey(PRESCRIPTION_DRAFT_KEY_PREFIX, id, orgScope);
+	return saveOfflineDraft<T>(key, "PRESCRIPTION_107_DRAFT", id, data, orgScope);
 }
 
 /**
@@ -567,17 +627,16 @@ export async function savePrescriptionDraft<T = unknown>(
  */
 export async function loadPrescriptionDraft<T = unknown>(
 	id: string,
+	organizationId?: string | null,
 ): Promise<OfflineDraft<T> | null> {
-	const key = `${PRESCRIPTION_DRAFT_KEY_PREFIX}${id}`;
-	return loadOfflineDraft<T>(key);
+	return loadScopedDraftWithLegacyFallback<T>(PRESCRIPTION_DRAFT_KEY_PREFIX, id, organizationId);
 }
 
 /**
  * Удаление черновика рецепта / назначения
  */
-export async function deletePrescriptionDraft(id: string): Promise<void> {
-	const key = `${PRESCRIPTION_DRAFT_KEY_PREFIX}${id}`;
-	return deleteOfflineDraft(key);
+export async function deletePrescriptionDraft(id: string, organizationId?: string | null): Promise<void> {
+	return deleteScopedDraftWithLegacy(PRESCRIPTION_DRAFT_KEY_PREFIX, id, organizationId);
 }
 
 /**
@@ -588,8 +647,9 @@ export async function saveCashReceiptDraft<T = unknown>(
 	data: T,
 	organizationId?: string | undefined,
 ): Promise<OfflineDraft<T>> {
-	const key = `${CASH_RECEIPT_DRAFT_KEY_PREFIX}${id}`;
-	return saveOfflineDraft<T>(key, "CASH_RECEIPT_DRAFT", id, data, organizationId);
+	const orgScope = resolveActiveOfflineOrgScope(organizationId);
+	const key = buildOrgScopedOfflineDraftKey(CASH_RECEIPT_DRAFT_KEY_PREFIX, id, orgScope);
+	return saveOfflineDraft<T>(key, "CASH_RECEIPT_DRAFT", id, data, orgScope);
 }
 
 /**
@@ -597,17 +657,16 @@ export async function saveCashReceiptDraft<T = unknown>(
  */
 export async function loadCashReceiptDraft<T = unknown>(
 	id: string,
+	organizationId?: string | null,
 ): Promise<OfflineDraft<T> | null> {
-	const key = `${CASH_RECEIPT_DRAFT_KEY_PREFIX}${id}`;
-	return loadOfflineDraft<T>(key);
+	return loadScopedDraftWithLegacyFallback<T>(CASH_RECEIPT_DRAFT_KEY_PREFIX, id, organizationId);
 }
 
 /**
  * Удаление черновика фискального чека / оплаты
  */
-export async function deleteCashReceiptDraft(id: string): Promise<void> {
-	const key = `${CASH_RECEIPT_DRAFT_KEY_PREFIX}${id}`;
-	return deleteOfflineDraft(key);
+export async function deleteCashReceiptDraft(id: string, organizationId?: string | null): Promise<void> {
+	return deleteScopedDraftWithLegacy(CASH_RECEIPT_DRAFT_KEY_PREFIX, id, organizationId);
 }
 
 /**
@@ -618,8 +677,9 @@ export async function saveAppointmentDraft<T = unknown>(
 	data: T,
 	organizationId?: string | undefined,
 ): Promise<OfflineDraft<T>> {
-	const key = `${APPOINTMENT_DRAFT_KEY_PREFIX}${id}`;
-	return saveOfflineDraft<T>(key, "APPOINTMENT_BOOKING_DRAFT", id, data, organizationId);
+	const orgScope = resolveActiveOfflineOrgScope(organizationId);
+	const key = buildOrgScopedOfflineDraftKey(APPOINTMENT_DRAFT_KEY_PREFIX, id, orgScope);
+	return saveOfflineDraft<T>(key, "APPOINTMENT_BOOKING_DRAFT", id, data, orgScope);
 }
 
 /**
@@ -627,15 +687,14 @@ export async function saveAppointmentDraft<T = unknown>(
  */
 export async function loadAppointmentDraft<T = unknown>(
 	id: string,
+	organizationId?: string | null,
 ): Promise<OfflineDraft<T> | null> {
-	const key = `${APPOINTMENT_DRAFT_KEY_PREFIX}${id}`;
-	return loadOfflineDraft<T>(key);
+	return loadScopedDraftWithLegacyFallback<T>(APPOINTMENT_DRAFT_KEY_PREFIX, id, organizationId);
 }
 
 /**
  * Удаление черновика записи на прием
  */
-export async function deleteAppointmentDraft(id: string): Promise<void> {
-	const key = `${APPOINTMENT_DRAFT_KEY_PREFIX}${id}`;
-	return deleteOfflineDraft(key);
+export async function deleteAppointmentDraft(id: string, organizationId?: string | null): Promise<void> {
+	return deleteScopedDraftWithLegacy(APPOINTMENT_DRAFT_KEY_PREFIX, id, organizationId);
 }

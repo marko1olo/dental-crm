@@ -12,6 +12,7 @@ import {
 	type Ffd12VatRate,
 } from "@dental/shared";
 import { and, desc, eq, gte, isNull, lte, or, sql } from "drizzle-orm";
+import type { TenantDb } from "../../../db/client.js";
 import { withTenantReadCtx } from "../../../db/rls.js";
 import { organizations } from "../../../db/schema.js";
 import { clinicTaxProfiles } from "../../../db/schema/v3F1F2FiscalAndFleet.js";
@@ -60,9 +61,37 @@ type TenantFiscalTaxationResolution =
 	  }
 	| {
 			readonly ok: false;
-			readonly status: "TAXATION_SYSTEM_NOT_CONFIGURED";
+			readonly status: "TAXATION_SYSTEM_NOT_CONFIGURED" | "VAT_RATE_NOT_CONFIGURED";
 			readonly error: string;
 	  };
+
+async function findActiveClinicTaxProfileIdInTx(
+	tx: TenantDb,
+	orgId: string,
+	clinicId: string | null,
+): Promise<string | null> {
+	const profileScope = clinicId
+		? or(eq(clinicTaxProfiles.clinicId, clinicId), isNull(clinicTaxProfiles.clinicId))
+		: isNull(clinicTaxProfiles.clinicId);
+	const [profileRow] = await tx
+		.select({ id: clinicTaxProfiles.id })
+		.from(clinicTaxProfiles)
+		.where(
+			and(
+				eq(clinicTaxProfiles.organizationId, orgId),
+				profileScope,
+				lte(clinicTaxProfiles.effectiveFrom, sql`CURRENT_DATE`),
+				or(isNull(clinicTaxProfiles.effectiveTo), gte(clinicTaxProfiles.effectiveTo, sql`CURRENT_DATE`)),
+			),
+		)
+		.orderBy(
+			sql`(${clinicTaxProfiles.clinicId} IS NOT NULL) DESC`,
+			desc(clinicTaxProfiles.effectiveFrom),
+			desc(clinicTaxProfiles.createdAt),
+		)
+		.limit(1);
+	return profileRow?.id ?? null;
+}
 
 const VALID_EXPLICIT_VAT_RATES = new Set<Ffd12VatRate>([
 	"vat_none",
@@ -102,26 +131,30 @@ async function resolveTenantFiscalTaxationForMcp(
 				vatRate: explicitVat,
 			};
 		}
-		if (explicitFromArgs !== "osn") {
+		// Never silently default to vat_none (including USN under 2025/2026 VAT rules and OSN).
+		// Require either explicit args.vatRate or an active tenant clinic_tax_profiles row.
+		const orgIdForVat = context?.organizationId?.trim();
+		if (!isUuidLike(orgIdForVat)) {
 			return {
-				ok: true,
-				taxationSystem: explicitFromArgs,
-				vatRate: "vat_none",
+				ok: false,
+				status: "VAT_RATE_NOT_CONFIGURED",
+				error:
+					"VAT_RATE_NOT_CONFIGURED: ставка НДС (тег 1199) не указана и профиль налогообложения клиники не подключён. Передайте vatRate явно или настройте налоги клиники.",
 			};
 		}
-		// OSN without explicit vatRate must resolve from tenant profile (or stay explicit vat_none only if non-UUID test context lacks DB)
-		const orgIdForOsn = context?.organizationId?.trim();
-		if (!isUuidLike(orgIdForOsn)) {
-			return {
-				ok: true,
-				taxationSystem: explicitFromArgs,
-				vatRate: "vat_none",
-			};
-		}
-		const clinicIdForOsn = isUuidLike(context?.branchId) ? context.branchId.trim() : null;
+		const clinicIdForVat = isUuidLike(context?.branchId) ? context.branchId.trim() : null;
 		try {
-			return await withTenantReadCtx(orgIdForOsn, async (tx) => {
-				const resolved = await resolveAcquiringFiscalTaxationInTx(tx, orgIdForOsn, clinicIdForOsn);
+			return await withTenantReadCtx(orgIdForVat, async (tx) => {
+				const profileId = await findActiveClinicTaxProfileIdInTx(tx, orgIdForVat, clinicIdForVat);
+				if (!profileId) {
+					return {
+						ok: false as const,
+						status: "VAT_RATE_NOT_CONFIGURED" as const,
+						error:
+							"VAT_RATE_NOT_CONFIGURED: не найден активный профиль НДС клиники (тег 1199). Передайте vatRate явно или настройте профиль налогообложения.",
+					};
+				}
+				const resolved = await resolveAcquiringFiscalTaxationInTx(tx, orgIdForVat, clinicIdForVat);
 				return {
 					ok: true as const,
 					taxationSystem: explicitFromArgs,
@@ -132,8 +165,8 @@ async function resolveTenantFiscalTaxationForMcp(
 			const message = err instanceof Error ? err.message : String(err);
 			return {
 				ok: false,
-				status: "TAXATION_SYSTEM_NOT_CONFIGURED",
-				error: `TAXATION_SYSTEM_NOT_CONFIGURED: не удалось определить ставку НДС для ОСН (${message}).`,
+				status: "VAT_RATE_NOT_CONFIGURED",
+				error: `VAT_RATE_NOT_CONFIGURED: не удалось определить ставку НДС клиники (${message}).`,
 			};
 		}
 	}
@@ -154,26 +187,7 @@ async function resolveTenantFiscalTaxationForMcp(
 		return await withTenantReadCtx(orgId, async (tx) => {
 			// Ensure taxation is ACTUALLY configured in clinic_tax_profiles OR organizations.workspaceFeatureFlags
 			// before delegating to resolveAcquiringFiscalTaxationInTx (which otherwise silently defaults to usn_income).
-			const profileScope = clinicId
-				? or(eq(clinicTaxProfiles.clinicId, clinicId), isNull(clinicTaxProfiles.clinicId))
-				: isNull(clinicTaxProfiles.clinicId);
-			const [profileRow] = await tx
-				.select({ id: clinicTaxProfiles.id })
-				.from(clinicTaxProfiles)
-				.where(
-					and(
-						eq(clinicTaxProfiles.organizationId, orgId),
-						profileScope,
-						lte(clinicTaxProfiles.effectiveFrom, sql`CURRENT_DATE`),
-						or(isNull(clinicTaxProfiles.effectiveTo), gte(clinicTaxProfiles.effectiveTo, sql`CURRENT_DATE`)),
-					),
-				)
-				.orderBy(
-					sql`(${clinicTaxProfiles.clinicId} IS NOT NULL) DESC`,
-					desc(clinicTaxProfiles.effectiveFrom),
-					desc(clinicTaxProfiles.createdAt),
-				)
-				.limit(1);
+			const profileId = await findActiveClinicTaxProfileIdInTx(tx, orgId, clinicId);
 
 			const [orgRow] = await tx
 				.select({ workspaceFeatureFlags: organizations.workspaceFeatureFlags })
@@ -183,7 +197,7 @@ async function resolveTenantFiscalTaxationForMcp(
 			const flags = toPlainRecord(orgRow?.workspaceFeatureFlags);
 			const hasConfiguredFlag = normalizeExplicitTaxationSystem(flags.taxationSystem) !== null;
 
-			if (!profileRow && !hasConfiguredFlag) {
+			if (!profileId && !hasConfiguredFlag) {
 				return {
 					ok: false as const,
 					status: "TAXATION_SYSTEM_NOT_CONFIGURED" as const,

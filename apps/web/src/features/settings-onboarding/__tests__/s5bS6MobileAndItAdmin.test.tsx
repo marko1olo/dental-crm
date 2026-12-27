@@ -31,6 +31,7 @@ import {
 import { SovereignPresetConfirmModal } from "../../../components/onboarding/scalePresetsModules/SovereignPresetConfirmModal.js";
 import { SOVEREIGN_PRESETS } from "../../../components/onboarding/scalePresetsModules/scalePresetsTypesAndConstants.js";
 import { AppLogicProvider } from "../../../contexts/AppLogicContext.js";
+import { hasDisabledButtonAttr } from "../../../tests/helpers/htmlButtonAssertions.js";
 import { HttpResponseError } from "../../../lib/apiResponseHandler.js";
 import {
 	applyConfigBundle,
@@ -338,7 +339,7 @@ describe("Wave S5-B + S6: Mobile HIG, IT-Admin Console & Config-as-Code", () => 
 		assert.ok(html.includes('data-testid="checkbox-confirm-reset-chairs"'));
 		assert.ok(html.includes("min-h-[44px]"));
 		assert.ok(html.includes("Подтвердить и применить"));
-		assert.equal(/<button[^>]*\sdisabled(?:=|(?=\s|>|$))/i.test(html), false);
+		assert.equal(hasDisabledButtonAttr(html), false);
 	});
 
 	it("5. itAdminApi sends strict endpoints + Idempotency-Key on mutations and throws HttpResponseError on 500", async () => {

@@ -66,7 +66,7 @@ export function useVisitDraftHydration(params: UseVisitDraftHydrationParams): vo
 				treatmentPlan: "",
 			};
 
-			const syncDraft = loadVisitDraftSync<VisitNoteForm>(effectiveVisitId);
+			const syncDraft = loadVisitDraftSync<VisitNoteForm>(effectiveVisitId, (organizationId || activeVisitOrgId) ?? undefined);
 			if (syncDraft?.data && typeof syncDraft.data === "object") {
 				const d = syncDraft.data as Partial<VisitNoteForm>;
 				const loaded: VisitNoteForm = {
@@ -81,7 +81,7 @@ export function useVisitDraftHydration(params: UseVisitDraftHydrationParams): vo
 			} else {
 				currentFormRef.current = emptyForm;
 				setVisitNoteForm(() => emptyForm);
-				void loadVisitDraft<VisitNoteForm>(effectiveVisitId).then((asyncDraft) => {
+				void loadVisitDraft<VisitNoteForm>(effectiveVisitId, (organizationId || activeVisitOrgId) ?? undefined).then((asyncDraft) => {
 					if (!isMountedRef.current || !asyncDraft?.data || typeof asyncDraft.data !== "object") return;
 					const ad = asyncDraft.data as Partial<VisitNoteForm>;
 					if (ad.complaint || ad.anamnesis || ad.objectiveStatus || ad.diagnosis || ad.treatmentPlan) {
@@ -115,7 +115,7 @@ export function useVisitDraftHydration(params: UseVisitDraftHydrationParams): vo
 
 		if (!isBlank) return;
 
-		const syncDraft = loadVisitDraftSync<VisitNoteForm>(effectiveVisitId);
+		const syncDraft = loadVisitDraftSync<VisitNoteForm>(effectiveVisitId, (organizationId || activeVisitOrgId) ?? undefined);
 		if (syncDraft?.data && typeof syncDraft.data === "object") {
 			const d = syncDraft.data as Partial<VisitNoteForm>;
 			if (d.complaint || d.anamnesis || d.objectiveStatus || d.diagnosis || d.treatmentPlan) {
@@ -130,7 +130,7 @@ export function useVisitDraftHydration(params: UseVisitDraftHydrationParams): vo
 				setVisitNoteForm(() => hydrated);
 			}
 		} else {
-			void loadVisitDraft<VisitNoteForm>(effectiveVisitId).then((asyncDraft) => {
+			void loadVisitDraft<VisitNoteForm>(effectiveVisitId, (organizationId || activeVisitOrgId) ?? undefined).then((asyncDraft) => {
 				if (!isMountedRef.current || !asyncDraft?.data || typeof asyncDraft.data !== "object") return;
 				const d = asyncDraft.data as Partial<VisitNoteForm>;
 				if (d.complaint || d.anamnesis || d.objectiveStatus || d.diagnosis || d.treatmentPlan) {

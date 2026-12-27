@@ -227,6 +227,7 @@ export function find804nAnalogues(
 	if (activeServices.length === 0) return [];
 
 	const targetGroup = extract804nGroupPrefix(archivedCode804n);
+	const normalizedArchivedCode = archivedCode804n.trim().toLowerCase();
 	const targetTitleLower = archivedTitle.toLowerCase();
 	const targetWords = targetTitleLower.split(/\s+/).filter((w) => w.length >= 3);
 
@@ -234,13 +235,16 @@ export function find804nAnalogues(
 
 	for (const service of activeServices) {
 		let score = 0;
+		const normalizedServiceCode = service.code804n.trim().toLowerCase();
 		const serviceGroup = extract804nGroupPrefix(service.code804n);
 
-		// Точное совпадение группы 804н (напр. A16.07.002 кариес)
-		if (service.code804n === archivedCode804n) {
-			score += 60;
-		} else if (serviceGroup === targetGroup) {
-			score += 40;
+		// Точное совпадение группы 804н (напр. A16.07.002 кариес); пустые коды никогда не дают ложных совпадений
+		if (normalizedServiceCode.length > 0 && normalizedArchivedCode.length > 0) {
+			if (normalizedServiceCode === normalizedArchivedCode) {
+				score += 60;
+			} else if (serviceGroup.length > 0 && targetGroup.length > 0 && serviceGroup === targetGroup) {
+				score += 40;
+			}
 		}
 
 		// Лексическое совпадение слов
@@ -507,13 +511,14 @@ export function validatePlanToInvoice(
 			itemsRequiringOverrideCount++;
 		}
 
+		const codeSuffix = item.code804n.trim() ? ` (${item.code804n.trim()})` : "";
 		if (severity === "BLOCKED" && !payload.adminOverrideAuthorized) {
 			blockingReasons.push(
-				`Позиция «${item.nameRu}» (${item.code804n}): ${statusDesc}`,
+				`Позиция «${item.nameRu}»${codeSuffix}: ${statusDesc}`,
 			);
 		} else if (severity === "WARNING") {
 			warnings.push(
-				`Позиция «${item.nameRu}» (${item.code804n}): ${statusDesc}`,
+				`Позиция «${item.nameRu}»${codeSuffix}: ${statusDesc}`,
 			);
 		}
 

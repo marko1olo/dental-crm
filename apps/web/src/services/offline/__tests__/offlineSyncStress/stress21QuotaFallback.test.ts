@@ -61,7 +61,7 @@ describe("STRESS 21: IndexedDB QuotaExceededError fallback", () => {
 			});
 			assert.ok(savedMutation);
 
-			const loadedDiary = await loadForm043Draft(patientId);
+			const loadedDiary = await loadForm043Draft(patientId, orgId);
 			assert.ok(loadedDiary);
 			const diaryData =
 				typeof loadedDiary.data === "object" && loadedDiary.data !== null
@@ -69,14 +69,14 @@ describe("STRESS 21: IndexedDB QuotaExceededError fallback", () => {
 					: undefined;
 			assert.strictEqual(diaryData, heavyDiary.treatmentDone);
 
-			const loadedOdonto = await loadOdontogramDraft(patientId);
+			const loadedOdonto = await loadOdontogramDraft(patientId, orgId);
 			assert.ok(loadedOdonto);
 			assert.ok(Array.isArray(loadedOdonto.data));
 			assert.strictEqual(loadedOdonto.data.length, 32);
 
-			await deleteForm043Draft(patientId);
-			await deleteOdontogramDraft(patientId);
-			assert.strictEqual(await loadForm043Draft(patientId), null);
+			await deleteForm043Draft(patientId, orgId);
+			await deleteOdontogramDraft(patientId, orgId);
+			assert.strictEqual(await loadForm043Draft(patientId, orgId), null);
 		} finally {
 			Object.defineProperty(globalThis, "indexedDB", {
 				value: prevIndexedDb,

@@ -2,18 +2,18 @@ import { parseKopecks } from "@dental/shared";
 import type { ProcedureTechMap } from "../inventoryMath.js";
 
 /**
- * ТЕХКАРТА: ПРОФЕССИОНАЛЬНАЯ ГИГИЕНА (Air-Flow + УЗ - A16.07.051)
+ * ТЕХКАРТА: ПРОФЕССИОНАЛЬНАЯ ГИГИЕНА (воздушно-абразивная полировка + УЗ - A16.07.051)
  */
 export const HYGIENE_TECH_MAP: ProcedureTechMap = {
 	id: "tm-hygiene",
 	code: "A16.07.051",
-	title: "Профессиональная гигиена полости рта (Air-Flow + УЗ)",
+	title: "Профессиональная гигиена полости рта (воздушно-абразивная полировка + УЗ)",
 	specialty: "Гигиена и профилактика",
-	description: "Снятие зубных отложений ультразвуком, пескоструйная полировка Air-Flow, фторирование",
+	description: "Снятие зубных отложений ультразвуком, воздушно-абразивная полировка, фторирование",
 	items: [
 		{
 			id: "hyg-powder",
-			materialName: "Порошок Air-Flow глициновый мелкодисперсный EMS Plus / Clinpro",
+			materialName: "Порошок глициновый мелкодисперсный для воздушно-абразивной полировки",
 			category: "hygiene",
 			unit: "г",
 			standardQuantity: 25,
@@ -22,7 +22,7 @@ export const HYGIENE_TECH_MAP: ProcedureTechMap = {
 		},
 		{
 			id: "hyg-prophy-paste",
-			materialName: "Полировочная паста Cleanic / Detartrine",
+			materialName: "Полировочная паста низкоабразивная",
 			category: "hygiene",
 			unit: "г",
 			standardQuantity: 3,
@@ -40,7 +40,7 @@ export const HYGIENE_TECH_MAP: ProcedureTechMap = {
 		},
 		{
 			id: "hyg-varnish",
-			materialName: "Фторлак защитный Clinpro White Varnish",
+			materialName: "Фторлак защитный",
 			category: "hygiene",
 			unit: "мл",
 			standardQuantity: 0.5,
@@ -49,7 +49,7 @@ export const HYGIENE_TECH_MAP: ProcedureTechMap = {
 		},
 		{
 			id: "hyg-optragate",
-			materialName: "Ретрактор мягкий OptraGate (Ivoclar)",
+			materialName: "Ретрактор губной мягкий безлатексный",
 			category: "hygiene",
 			unit: "шт.",
 			standardQuantity: 1,
@@ -67,11 +67,11 @@ export const SURGERY_EXTRACTION_TECH_MAP: ProcedureTechMap = {
 	code: "A16.07.001.001",
 	title: "Атравматичное удаление зуба с ревизией лунки",
 	specialty: "Хирургия",
-	description: "Удаление зуба, гемостаз коллагеновой губкой Альвостаз, наложение швов PTFE",
+	description: "Удаление зуба, гемостаз коллагеновой губкой, наложение швов PTFE",
 	items: [
 		{
 			id: "surg-sponge",
-			materialName: "Гемостатическая коллагеновая губка Альвостаз / Parasorb Cone",
+			materialName: "Гемостатическая коллагеновая губка / конус",
 			category: "surgery",
 			unit: "шт.",
 			standardQuantity: 1,
@@ -80,7 +80,7 @@ export const SURGERY_EXTRACTION_TECH_MAP: ProcedureTechMap = {
 		},
 		{
 			id: "surg-suture",
-			materialName: "Шовный материал монофиламентный PTFE / Пролен 4-0 с атравматической иглой",
+			materialName: "Шовный материал монофиламентный PTFE / полипропилен 4-0 с атравматической иглой",
 			category: "surgery",
 			unit: "шт.",
 			standardQuantity: 1,
@@ -89,7 +89,7 @@ export const SURGERY_EXTRACTION_TECH_MAP: ProcedureTechMap = {
 		},
 		{
 			id: "surg-blade",
-			materialName: "Микрохирургическое лезвие №15C Swann-Morton стерильное",
+			materialName: "Микрохирургическое лезвие №15C стерильное",
 			category: "surgery",
 			unit: "шт.",
 			standardQuantity: 1,
@@ -98,7 +98,7 @@ export const SURGERY_EXTRACTION_TECH_MAP: ProcedureTechMap = {
 		},
 		{
 			id: "surg-curasept",
-			materialName: "Антисептический пародонтальный гель Curasept ADS 1% / Метрогил",
+			materialName: "Антисептический пародонтальный гель с хлоргексидином 1% / метронидазолом",
 			category: "surgery",
 			unit: "мл",
 			standardQuantity: 1.0,

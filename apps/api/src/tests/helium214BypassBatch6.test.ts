@@ -61,6 +61,7 @@ const FOREIGN_CLINIC_ID = fixtureUuid(FIXTURE_NS, 8);
 const DUMMY_UUID = "00000000-0000-4000-8000-000000000214";
 const ADMIN_SECRET = "h214-production-admin-secret-regression-0123456789";
 const TEST_AUTH_TOKEN_SECRET = "h214-prod-auth-token-secret-synthetic-fixture-0123456789";
+const TEST_CLINIC_ENCRYPTION_KEY = "h214-prod-encryption-key-synthetic-fixture-0123456789";
 
 interface RouteProbe {
 	readonly label: string;
@@ -143,7 +144,7 @@ const FOREIGN_TENANT_RESOURCE_PROBES: readonly RouteProbe[] = [
 	{ label: "foreign lab order put", method: "PUT", url: `/api/lab/orders/${FOREIGN_LAB_ORDER_ID}`, payload: { material: "Zirconia" } },
 	{ label: "foreign lab order delete", method: "DELETE", url: `/api/lab/orders/${FOREIGN_LAB_ORDER_ID}` },
 	{ label: "foreign lab order patch", method: "PATCH", url: `/api/lab/orders/${FOREIGN_LAB_ORDER_ID}`, payload: { notes: "probe" } },
-	{ label: "foreign lab order items post", method: "POST", url: `/api/lab/orders/${FOREIGN_LAB_ORDER_ID}/items`, payload: { toothFdi: 11, restorationType: "crown_monolithic" } },
+	{ label: "foreign lab order items post", method: "POST", url: `/api/lab/orders/${FOREIGN_LAB_ORDER_ID}/items`, payload: { toothFdi: 11, restorationType: "crown_monolithic", material: "zirconia_multilayer_gradient", shadeSystem: "VITA_CLASSICAL" } },
 	{ label: "foreign lab order events post", method: "POST", url: `/api/lab/orders/${FOREIGN_LAB_ORDER_ID}/events`, payload: { milestone: "sent_to_lab", actorType: "clinic_doctor", actorName: "Тест" } },
 	{ label: "foreign lab scan upload-url", method: "POST", url: `/api/lab/orders/${FOREIGN_LAB_ORDER_ID}/scans/upload-url`, payload: { fileName: "upper.stl" } },
 	{ label: "foreign lab scan download-url", method: "GET", url: `/api/lab/orders/${FOREIGN_LAB_ORDER_ID}/scans/download-url?storageKey=org_${FOREIGN_ORG_ID}/lab_orders/${FOREIGN_LAB_ORDER_ID}/upper.stl` },
@@ -159,12 +160,18 @@ describe("Helium-214 allowAdminSecretBypass Batch 6 regression (PG18)", () => {
 	let revokedStaffToken = "";
 	const prevNodeEnv = process.env.NODE_ENV;
 	const prevAuthSecret = process.env.AUTH_TOKEN_SECRET;
+	const prevClinicEncKey = process.env.CLINIC_ENCRYPTION_KEY;
+	const prevClinicEncKeys = process.env.CLINIC_ENCRYPTION_KEYS;
+	const prevEncKeysJson = process.env.DENTE_ENCRYPTION_KEYS_JSON;
 	const prevSecret = process.env.DENTE_CLINICAL_ADMIN_SECRET;
 	const prevSettingsSecret = process.env.DENTE_SETTINGS_ADMIN_SECRET;
 
 	before(async () => {
 		process.env.NODE_ENV = "production";
 		process.env.AUTH_TOKEN_SECRET = TEST_AUTH_TOKEN_SECRET;
+		process.env.CLINIC_ENCRYPTION_KEY = TEST_CLINIC_ENCRYPTION_KEY;
+		delete process.env.CLINIC_ENCRYPTION_KEYS;
+		delete process.env.DENTE_ENCRYPTION_KEYS_JSON;
 		process.env.DENTE_CLINICAL_ADMIN_SECRET = ADMIN_SECRET;
 		process.env.DENTE_SETTINGS_ADMIN_SECRET = ADMIN_SECRET;
 		resetAuthSecretCacheForTests();
@@ -348,6 +355,12 @@ describe("Helium-214 allowAdminSecretBypass Batch 6 regression (PG18)", () => {
 		else process.env.NODE_ENV = prevNodeEnv;
 		if (prevAuthSecret === undefined) delete process.env.AUTH_TOKEN_SECRET;
 		else process.env.AUTH_TOKEN_SECRET = prevAuthSecret;
+		if (prevClinicEncKey === undefined) delete process.env.CLINIC_ENCRYPTION_KEY;
+		else process.env.CLINIC_ENCRYPTION_KEY = prevClinicEncKey;
+		if (prevClinicEncKeys === undefined) delete process.env.CLINIC_ENCRYPTION_KEYS;
+		else process.env.CLINIC_ENCRYPTION_KEYS = prevClinicEncKeys;
+		if (prevEncKeysJson === undefined) delete process.env.DENTE_ENCRYPTION_KEYS_JSON;
+		else process.env.DENTE_ENCRYPTION_KEYS_JSON = prevEncKeysJson;
 		if (prevSecret === undefined) delete process.env.DENTE_CLINICAL_ADMIN_SECRET;
 		else process.env.DENTE_CLINICAL_ADMIN_SECRET = prevSecret;
 		if (prevSettingsSecret === undefined) delete process.env.DENTE_SETTINGS_ADMIN_SECRET;

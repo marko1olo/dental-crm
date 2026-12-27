@@ -894,6 +894,106 @@ describe("Wave R2+R3 Revenue Autopilot, Gap-Filler, Reputation Shield & FORCE RL
 		const normalizedPriceText = faqPrice?.text.replace(/\u00a0/g, " ") ?? "";
 		assert.ok(normalizedPriceText.includes("5 200") || normalizedPriceText.includes("5200"));
 
+		// 4b-neg. Empty working_hours_text must NOT promise "ежедневно", and non-RU countryCode must NOT promise RU 13% deduction
+		const faqHoursEmpty = await resolveFaqZeroTokenAnswer({
+			organizationId: ORG_A,
+			clinicId: CLINIC_A,
+			text: "Подскажите ваш график работы?",
+		});
+		assert.ok(faqHoursEmpty?.text);
+		assert.equal(faqHoursEmpty.text.toLowerCase().includes("ежедневно"), false);
+		assert.equal(faqHoursEmpty.text.toLowerCase().includes("администратор"), true);
+
+		for (const nonRuCountry of ["KZ", "ES"] as const) {
+			await withFixtureTenant(ORG_A, async (tx) => {
+				await tx
+					.insert(clinicSettingsV2)
+					.values({
+						organizationId: ORG_A,
+						scopeType: "branch",
+						scopeId: CLINIC_A,
+						settingKey: "clinic.localization.country_code",
+						valueJson: nonRuCountry,
+					})
+					.onConflictDoUpdate({
+						target: [
+							clinicSettingsV2.organizationId,
+							clinicSettingsV2.scopeType,
+							clinicSettingsV2.scopeId,
+							clinicSettingsV2.settingKey,
+						],
+						set: { valueJson: nonRuCountry },
+					});
+			});
+			try {
+				const faqTaxNonRu = await resolveFaqZeroTokenAnswer({
+					organizationId: ORG_A,
+					clinicId: CLINIC_A,
+					text: "Оформляете налоговый вычет?",
+				});
+				assert.ok(faqTaxNonRu?.text);
+				assert.equal(faqTaxNonRu.text.includes("13%"), false, `${nonRuCountry} must not promise RU 13% tax deduction`);
+				assert.equal(faqTaxNonRu.text.toLowerCase().includes("администратор"), true);
+			} finally {
+				await withFixtureTenant(ORG_A, async (tx) => {
+					await tx
+						.delete(clinicSettingsV2)
+						.where(
+							and(
+								eq(clinicSettingsV2.organizationId, ORG_A),
+								eq(clinicSettingsV2.scopeType, "branch"),
+								eq(clinicSettingsV2.scopeId, CLINIC_A),
+								eq(clinicSettingsV2.settingKey, "clinic.localization.country_code"),
+							),
+						);
+				});
+			}
+		}
+
+		// Also verify empty/undefined country_code does NOT promise RU 13% tax deduction
+		await withFixtureTenant(ORG_A, async (tx) => {
+			await tx
+				.insert(clinicSettingsV2)
+				.values({
+					organizationId: ORG_A,
+					scopeType: "branch",
+					scopeId: CLINIC_A,
+					settingKey: "clinic.localization.country_code",
+					valueJson: "",
+				})
+				.onConflictDoUpdate({
+					target: [
+						clinicSettingsV2.organizationId,
+						clinicSettingsV2.scopeType,
+						clinicSettingsV2.scopeId,
+						clinicSettingsV2.settingKey,
+					],
+					set: { valueJson: "" },
+				});
+		});
+		try {
+			const faqTaxEmpty = await resolveFaqZeroTokenAnswer({
+				organizationId: ORG_A,
+				clinicId: CLINIC_A,
+				text: "Оформляете налоговый вычет?",
+			});
+			assert.ok(faqTaxEmpty?.text);
+			assert.equal(faqTaxEmpty.text.includes("13%"), false, "Empty/unset country_code must not promise RU 13% tax deduction");
+		} finally {
+			await withFixtureTenant(ORG_A, async (tx) => {
+				await tx
+					.delete(clinicSettingsV2)
+					.where(
+						and(
+							eq(clinicSettingsV2.organizationId, ORG_A),
+							eq(clinicSettingsV2.scopeType, "branch"),
+							eq(clinicSettingsV2.scopeId, CLINIC_A),
+							eq(clinicSettingsV2.settingKey, "clinic.localization.country_code"),
+						),
+					);
+			});
+		}
+
 		// 4c. PlanNegotiationAiPlugin: AiPrivacySession masking + PriceHallucinationGuard + BotLoopGuard (3 replies -> paused_bot_loop)
 		let capturedSanitizedPrompt = "";
 		let mockReplyText = "По плану лечения ориентировочная сумма составляет 15 000 ₽.";

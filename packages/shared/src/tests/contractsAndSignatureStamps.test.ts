@@ -89,6 +89,29 @@ describe("Red Team Inquisitor: Patient Contracts, Medical Agreements & Digital S
 			assert.equal(parsed.patientFullName, "");
 		});
 
+		it("W8: не подставляет фиктивный код A16.07.002.001 при отсутствии code804n в позиции акта", () => {
+			const parsedWithoutCode = actOfCompletedWorksPayloadSchema.parse({
+				actNumber: "АКТ-БЕЗ-КОДА-001",
+				items: [
+					{
+						serviceName: "Индивидуальная стоматологическая услуга",
+						unitPriceRub: 3000,
+						totalRub: 3000,
+					},
+				],
+				totalAmountRub: 3000,
+			});
+			assert.equal(parsedWithoutCode.items[0]?.code804n, undefined);
+
+			const htmlWithoutCode = renderActOfCompletedWorksHtml({
+				actNumber: "АКТ-БЕЗ-КОДА-001",
+				items: parsedWithoutCode.items,
+				totalAmountRub: 3000,
+			});
+			assert.equal(htmlWithoutCode.includes("A16.07.002.001"), false);
+			assert.equal(htmlWithoutCode.includes(">—</td>"), true);
+		});
+
 		it("рендерит бланк акта с линиями подчеркивания заказчика и врача", () => {
 			const html = renderActOfCompletedWorksHtml({
 				actNumber: "АКТ-БЛАНК-001",

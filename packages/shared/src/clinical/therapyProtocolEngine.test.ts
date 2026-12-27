@@ -261,8 +261,10 @@ describe("EMR Statutory Presets (emrProtocolPresets additions)", () => {
 		assert.ok(preset, "K08.8 preset must exist in catalog");
 		assert.equal(preset.icd10Code, "K08.8");
 		assert.equal(preset.specialty, "therapy");
-		assert.ok(preset.order804nServices.some((s) => s.code === "A16.07.031"));
-		assert.ok(preset.order804nServices.some((s) => s.code === "A16.07.002.001"));
+		assert.ok(preset.order804nServices.some((s) => s.code === "A16.07.082"));
+		assert.ok(preset.order804nServices.some((s) => s.code === "A16.07.002.010"));
+		assert.equal(preset.order804nServices.some((s) => s.code === "A16.07.031"), false, "A16.07.031 — анкерный штифт, не снятие пломбы");
+		assert.equal(preset.order804nServices.some((s) => s.code === "A16.07.002.001"), false, "A16.07.002.001 — цемент, не фотополимер");
 		assert.ok(COMPANION_ICD10_CODES["K08.8"], "K08.8 must exist in COMPANION_ICD10_CODES");
 	});
 

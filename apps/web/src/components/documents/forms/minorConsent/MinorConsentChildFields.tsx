@@ -1,5 +1,6 @@
+import { formatDateRu } from "@dental/shared";
 import React from "react";
-import { DenteInput, DenteTextarea } from "../../../ui/index.js";
+import { DenteDateInput, DenteInput, DenteTextarea } from "../../../ui/index.js";
 
 interface MinorConsentChildFieldsProps {
 	childFullName: string;
@@ -33,22 +34,40 @@ export const MinorConsentChildFields: React.FC<MinorConsentChildFieldsProps> = (
 	risks, setRisks, alternatives, setAlternatives,
 	doctorFullName, setDoctorFullName, doctorPlaceholder,
 	signedAt, setSignedAt,
-}) => (
-	<>
-		<div className="document-payload-row">
-			<DenteInput
-				label="Пациент (ребенок)"
-				value={childFullName}
-				onChange={(e) => setChildFullName(e.target.value)}
-				placeholder={childFullNamePlaceholder}
-			/>
-			<DenteInput
-				label="Дата рождения ребенка"
-				value={childBirthDate}
-				onChange={(e) => setChildBirthDate(e.target.value)}
-				placeholder={childBirthDatePlaceholder}
-			/>
-		</div>
+}) => {
+	const rawBirth = childBirthDate.trim();
+	const ruMatch = /^(\d{2})\.(\d{2})\.(\d{4})$/.exec(rawBirth);
+	const normalizedBirthDate = /^\d{4}-\d{2}-\d{2}$/.test(rawBirth)
+		? rawBirth
+		: ruMatch
+			? `${ruMatch[3]}-${ruMatch[2]}-${ruMatch[1]}`
+			: "";
+	const placeholderFormatted =
+		childBirthDatePlaceholder && childBirthDatePlaceholder !== "ДД.ММ.ГГГГ"
+			? formatDateRu(childBirthDatePlaceholder)
+			: "—";
+
+	return (
+		<>
+			<div className="document-payload-row">
+				<DenteInput
+					label="Пациент (ребенок)"
+					value={childFullName}
+					onChange={(e) => setChildFullName(e.target.value)}
+					placeholder={childFullNamePlaceholder}
+				/>
+				<DenteDateInput
+					mode="date"
+					label="Дата рождения ребенка"
+					value={normalizedBirthDate}
+					onChange={setChildBirthDate}
+					hint={
+						childBirthDatePlaceholder && childBirthDatePlaceholder !== "ДД.ММ.ГГГГ"
+							? `Из карты: ${placeholderFormatted !== "—" ? placeholderFormatted : childBirthDatePlaceholder}`
+							: undefined
+					}
+				/>
+			</div>
 		<DenteTextarea
 			label="Объем вмешательства"
 			value={interventionScope}
@@ -88,5 +107,6 @@ export const MinorConsentChildFields: React.FC<MinorConsentChildFieldsProps> = (
 				onChange={(e) => setSignedAt(e.target.value)}
 			/>
 		</div>
-	</>
-);
+		</>
+	);
+};

@@ -16,7 +16,7 @@ describe("Doctor Autonomy & Soft Overdraft Protection", () => {
 			chairId: "chair-1",
 			renderedServices: [
 				{
-					serviceCode: "A11.07.012",
+					serviceCode: "B01.003.004.005",
 					name: "Анестезия инфильтрационная",
 					quantity: 2,
 				},
