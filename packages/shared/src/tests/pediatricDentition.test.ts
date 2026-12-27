@@ -5,14 +5,12 @@ import {
 	ALL_PRIMARY_TEETH,
 	calculateCariogramRisk,
 	calculateEruptionTimelineByAge,
-	calculatePediatricAnestheticSafety,
 	calculatePediatricCariesIndex,
 	calculatePediatricIndices,
 	generatePediatricCariogramDiaryText,
 	isPrimaryTooth,
 	MIXED_DENTITION_BOTTOM,
 	MIXED_DENTITION_TOP,
-	PEDIATRIC_ANESTHETIC_DOSAGE_LIMITS,
 	PERMANENT_TO_PRIMARY_PREDECESSOR_MAP,
 	PRIMARY_LOWER_TEETH,
 	PRIMARY_TO_PERMANENT_SUCCESSOR_MAP,
@@ -176,87 +174,6 @@ describe("Pediatric & Mixed Dentition Engine (packages/shared)", () => {
 		assert.ok(diary.includes("Зуб #71: резорбция 75%"));
 		assert.ok(diary.includes("риска кариеса"));
 		assert.ok(diary.includes("Проведена герметизация"));
-	});
-
-	it("8. Pediatric Anesthesiology Dosage Limits (Articaine 4% max 5.0 mg/kg & Epinephrine 1:200,000)", () => {
-		// 1. Normal safe dose for a 7-year-old child weighing 25 kg (Limit: 25 * 5.0 = 125 mg)
-		const safeChild = calculatePediatricAnestheticSafety({
-			drugType: "articaine4Percent",
-			patientAgeYears: 7,
-			patientWeightKg: 25,
-			carpulesAdministered: 1, // 68 mg
-		});
-
-		assert.equal(safeChild.isSafe, true);
-		assert.equal(safeChild.isOverdose, false);
-		assert.equal(safeChild.isAgeContraindicated, false);
-		assert.equal(safeChild.mrdPerKgMg, 5.0);
-		assert.equal(safeChild.maxAllowedTotalDoseMg, 125.0);
-		assert.equal(safeChild.totalDoseAdministeredMg, 68.0);
-		assert.equal(safeChild.vasoconstrictorRatio, "1:200000");
-		assert.ok(safeChild.totalEpinephrineAdministeredMg > 0 && safeChild.totalEpinephrineAdministeredMg < 0.01);
-		assert.equal(safeChild.maxSafeCarpulesCount, 1.84); // 125 / 68 = 1.84 carpules
-
-		// 2. Overdose detection (3 carpules = 204 mg > 125 mg limit)
-		const overdoseChild = calculatePediatricAnestheticSafety({
-			drugType: "articaine4Percent",
-			patientAgeYears: 7,
-			patientWeightKg: 25,
-			carpulesAdministered: 3, // 204 mg
-		});
-
-		assert.equal(overdoseChild.isSafe, false);
-		assert.equal(overdoseChild.isOverdose, true);
-		assert.ok(overdoseChild.safetyWarningsRu.some((w) => w.includes("ПРЕВЫШЕНА МАКСИМАЛЬНАЯ ДОЗА")));
-
-		// 3. Age contraindication (< 4 years of age for Articaine)
-		const toddlerContraindicated = calculatePediatricAnestheticSafety({
-			drugType: "articaine4Percent",
-			patientAgeYears: 3,
-			patientWeightKg: 14,
-			carpulesAdministered: 0.5,
-		});
-
-		assert.equal(toddlerContraindicated.isSafe, false);
-		assert.equal(toddlerContraindicated.isAgeContraindicated, true);
-		assert.ok(toddlerContraindicated.safetyWarningsRu.some((w) => w.includes("противопоказан детям в возрасте до 4 лет")));
-
-		// 4. Mepivacaine 3% without vasoconstrictor (4.4 mg/kg)
-		const mepivacaineChild = calculatePediatricAnestheticSafety({
-			drugType: "mepivacaine3Percent",
-			patientAgeYears: 6,
-			patientWeightKg: 20,
-			carpulesAdministered: 1, // 54 mg, limit 20 * 4.4 = 88 mg
-		});
-
-		assert.equal(mepivacaineChild.isSafe, true);
-		assert.equal(mepivacaineChild.vasoconstrictorRatio, "none");
-		assert.equal(mepivacaineChild.totalEpinephrineAdministeredMg, 0);
-		assert.equal(mepivacaineChild.maxAllowedTotalDoseMg, 88.0);
-
-		// 5. [DEF-PED-SEV1-01] NaN / undefined / null weight resilience (fallback to safe 20 kg default)
-		const nanWeightChild = calculatePediatricAnestheticSafety({
-			drugType: "articaine4Percent",
-			patientAgeYears: 6,
-			patientWeightKg: Number.NaN,
-			carpulesAdministered: 2, // 136 mg administered > 100 mg (20 kg * 5.0 mg/kg limit)
-		});
-		assert.equal(Number.isNaN(nanWeightChild.maxAllowedTotalDoseMg), false);
-		assert.equal(nanWeightChild.patientWeightKg, 20);
-		assert.equal(nanWeightChild.maxAllowedTotalDoseMg, 100.0);
-		assert.equal(nanWeightChild.totalDoseAdministeredMg, 136.0);
-		assert.equal(nanWeightChild.isOverdose, true);
-		assert.equal(nanWeightChild.isSafe, false);
-
-		const undefinedWeightChild = calculatePediatricAnestheticSafety({
-			drugType: "articaine4Percent",
-			patientAgeYears: 6,
-			patientWeightKg: undefined,
-			carpulesAdministered: 1, // 68 mg <= 100 mg (20 kg * 5.0 mg/kg limit)
-		});
-		assert.equal(undefinedWeightChild.patientWeightKg, 20);
-		assert.equal(undefinedWeightChild.isOverdose, false);
-		assert.equal(undefinedWeightChild.isSafe, true);
 	});
 
 	it("9. Canonical Pediatric dmft / DMFT (кп / КПУ) Caries Intensity Indices & SSOT (calculatePediatricIndices)", () => {

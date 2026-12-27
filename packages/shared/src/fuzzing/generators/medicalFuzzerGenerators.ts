@@ -47,16 +47,13 @@ import type {
 	PricelistVendorSignature,
 } from "../../clinical/pricelistImport/types.js";
 
-import {
-	calculatePackageExpiryDate,
-	type PackageSterilityStatus,
-	type PackageExpiryCalculationResult,
-} from "../../sanpin/packagingSsot/shelfLifeCalculators.js";
-
-import {
-	SANPIN_PACKAGING_MATERIALS,
-	type SanpinPackagingMaterialId,
-} from "../../sanpin/packagingSsot/packagingMaterials.js";
+import { generateAutoclaveJournalPrintHtml } from "../../sanpin/engine/autoclaveJournalPrintHtml.js";
+import type {
+	AutoclaveCycleRecord,
+	ChamberPointEvaluation,
+	ClinicLegalInfo,
+	SterilizationRegimeId,
+} from "../../sanpin/engine/types.js";
 
 // ============================================================================
 // 1. DETERMINISTIC PSEUDO-RANDOM NUMBER GENERATOR (MULBERRY32)
@@ -776,123 +773,130 @@ export class PricelistFuzzer {
 }
 
 // ============================================================================
-// 5. SANPIN DATES & STERILITY SHELF LIFE FUZZER
+// 5. SANPIN AUTOCLAVE JOURNAL FUZZER (BATCH CYCLES, NO PER-PACKAGE TRACKING)
 // ============================================================================
 
-export interface FuzzSanpinDateScenario {
-	readonly packDateStr: string;
-	readonly packagingType: SanpinPackagingMaterialId;
-	readonly referenceDateStr: string;
-	readonly isLeapYearPackDate: boolean;
-	readonly expectedStatus: PackageSterilityStatus;
-	readonly isRangeErrorImmune: boolean;
+export interface FuzzAutoclaveCycleScenario {
+	readonly record: AutoclaveCycleRecord;
+	/** Payload injected into free-text fields; the renderer must escape it. */
+	readonly injectedXssPayload: string | null;
 }
 
-export class SanpinDatesFuzzer {
+const AUTOCLAVE_XSS_PAYLOADS: readonly string[] = [
+	"<script>alert(1)</script>",
+	"</td><img src=x onerror=alert(1)>",
+	'"><svg onload=alert(1)>',
+];
+
+/** Граничные даты: високосный год, век, мусорные значения из ручного ввода. */
+const AUTOCLAVE_DATE_EDGE_CASES: readonly string[] = [
+	"2024-02-29",
+	"2023-02-28",
+	"2000-02-29",
+	"1900-02-28",
+	"1999-12-31",
+	"2026-01-01",
+	"2024-13-45",
+	"",
+];
+
+const AUTOCLAVE_REGIME_IDS: readonly SterilizationRegimeId[] = [
+	"steam_134_5min",
+	"steam_134_20min",
+	"steam_132_20min",
+	"steam_121_20min",
+	"dry_heat_180_60min",
+];
+
+const CHAMBER_POINT_INDEXES = [1, 2, 3, 4, 5] as const;
+
+export class AutoclaveJournalFuzzer {
 	private prng: FastPrng;
 
 	constructor(prng?: FastPrng) {
-		this.prng = prng ?? new FastPrng(123456);
+		this.prng = prng ?? new FastPrng(20260101);
 	}
 
-	/**
-	 * Safe wrapper for calculatePackageExpiryDate protecting against RangeError on invalid dates.
-	 */
-	safeCalculateExpiry(
-		packDateInput: string | Date,
-		packagingType: SanpinPackagingMaterialId,
-		options?: { customDays?: number | undefined; referenceDate?: string | Date | undefined },
-	): { success: boolean; result?: PackageExpiryCalculationResult; error?: string } {
+	/** Presence of a rendering error must be reported, never thrown. */
+	safeRender(
+		records: readonly AutoclaveCycleRecord[],
+		clinic: ClinicLegalInfo,
+		periodLabelRu?: string,
+	): { success: boolean; html?: string; error?: string } {
 		try {
-			// Validate that date inputs produce valid timestamps before ISO conversion
-			const pDate = typeof packDateInput === "string" ? new Date(packDateInput) : packDateInput;
-			if (Number.isNaN(pDate.getTime())) {
-				return { success: false, error: "Invalid packDate timestamp" };
-			}
-
-			if (options?.referenceDate) {
-				const rDate = typeof options.referenceDate === "string" ? new Date(options.referenceDate) : options.referenceDate;
-				if (Number.isNaN(rDate.getTime())) {
-					return { success: false, error: "Invalid referenceDate timestamp" };
-				}
-			}
-
-			const res = calculatePackageExpiryDate(packDateInput, packagingType, options);
-			return { success: true, result: res };
+			const html = periodLabelRu === undefined
+				? generateAutoclaveJournalPrintHtml(records, clinic)
+				: generateAutoclaveJournalPrintHtml(records, clinic, periodLabelRu);
+			return { success: true, html };
 		} catch (err: unknown) {
-			return { success: false, error: String(err) };
+			return { success: false, error: err instanceof Error ? err.message : String(err) };
 		}
 	}
 
-	/**
-	 * Generates leap year, century boundary, and malformed date scenarios.
-	 */
-	generateDateScenario(): FuzzSanpinDateScenario {
-		const scenario = this.prng.nextInt(1, 6);
-		const packagingType = this.prng.choice(
-			SANPIN_PACKAGING_MATERIALS.map((m) => m.id),
-		);
+	/** Случайный цикл автоклавирования с граничной датой и, иногда, XSS-полезной нагрузкой. */
+	generateCycleScenario(index = 0): FuzzAutoclaveCycleScenario {
+		const injectXss = this.prng.nextInt(0, 2) === 0;
+		const payload = injectXss ? this.prng.choice(AUTOCLAVE_XSS_PAYLOADS) : null;
+		return { record: this.buildCycle(index, payload), injectedXssPayload: payload };
+	}
 
-		let packDateStr = "2024-05-15T10:00:00.000Z";
-		let referenceDateStr = "2024-05-20T10:00:00.000Z";
-		let isLeapYear = false;
-
-		switch (scenario) {
-			case 1: {
-				// Leap Year: February 29th (e.g. 2024, 2028, 2000)
-				const leapYear = this.prng.choice([2000, 2024, 2028, 2032]);
-				packDateStr = `${leapYear}-02-29T08:00:00.000Z`;
-				referenceDateStr = `${leapYear}-03-05T08:00:00.000Z`;
-				isLeapYear = true;
-				break;
-			}
-			case 2: {
-				// Non-leap century boundary (1900 or 2100 are NOT leap years)
-				const nonLeapCentury = this.prng.choice([1900, 2100]);
-				packDateStr = `${nonLeapCentury}-02-28T08:00:00.000Z`;
-				referenceDateStr = `${nonLeapCentury}-03-01T08:00:00.000Z`;
-				isLeapYear = false;
-				break;
-			}
-			case 3: {
-				// Century transition: Dec 31 -> Jan 01
-				packDateStr = "1999-12-31T23:59:59.000Z";
-				referenceDateStr = "2000-01-05T08:00:00.000Z";
-				isLeapYear = false;
-				break;
-			}
-			case 4: {
-				// Negative interval: packDate in the future relative to referenceDate
-				packDateStr = "2026-06-01T08:00:00.000Z";
-				referenceDateStr = "2026-05-01T08:00:00.000Z";
-				break;
-			}
-			case 5: {
-				// Distant expiration (e.g. year 2050)
-				packDateStr = "2024-01-01T08:00:00.000Z";
-				referenceDateStr = "2050-01-01T08:00:00.000Z";
-				break;
-			}
-			case 6: {
-				// Malformed date string (must be caught safely without RangeError crash)
-				packDateStr = this.prng.choice(["invalid-date-str", "2024-13-45", "", "yesterday"]);
-				referenceDateStr = "2024-05-20T10:00:00.000Z";
-				break;
-			}
+	generateBatch(size: number): FuzzAutoclaveCycleScenario[] {
+		const scenarios: FuzzAutoclaveCycleScenario[] = [];
+		for (let i = 0; i < size; i++) {
+			scenarios.push(this.generateCycleScenario(i));
 		}
+		return scenarios;
+	}
 
-		const safeCalc = this.safeCalculateExpiry(packDateStr, packagingType, { referenceDate: referenceDateStr });
-		const expectedStatus: PackageSterilityStatus = safeCalc.success && safeCalc.result
-			? safeCalc.result.status
-			: "expired";
+	private buildChamberPoints(passed: boolean): readonly ChamberPointEvaluation[] {
+		return CHAMBER_POINT_INDEXES.map((point): ChamberPointEvaluation => ({
+			pointIndex: point,
+			code: `P${point}`,
+			nameRu: `Точка ${point}`,
+			indicatorId: `indicator-${point}`,
+			indicatorTradeNameRu: "Химический индикатор",
+			status: passed ? "passed" : "failed",
+			initialColorRu: "жёлтый",
+			actualColorRu: passed ? "коричневый" : "розовый",
+		}));
+	}
 
+	private buildCycle(index: number, payload: string | null): AutoclaveCycleRecord {
+		const date = this.prng.choice(AUTOCLAVE_DATE_EDGE_CASES);
+		const regimeId = this.prng.choice(AUTOCLAVE_REGIME_IDS);
+		const isCyclePassed = this.prng.nextInt(0, 3) !== 0;
+		const label = payload ?? "";
 		return {
-			packDateStr,
-			packagingType,
-			referenceDateStr,
-			isLeapYearPackDate: isLeapYear,
-			expectedStatus,
-			isRangeErrorImmune: true,
+			id: `fuzz-cycle-${index}`,
+			date,
+			cycleNumber: this.prng.nextInt(1, 999),
+			sterilizerId: `fuzz-sterilizer-${this.prng.nextInt(1, 5)}`,
+			sterilizerCode: `AV-${this.prng.nextInt(1, 5)}${label}`,
+			sterilizerBrandModel: `Модель ${regimeId}${label}`,
+			sterilizerSerialNumber: `SN-${this.prng.nextInt(1000, 9999)}`,
+			regimeId,
+			regimeNameRu: `Режим ${regimeId}`,
+			targetTemperatureCelsius: 134,
+			targetPressureBar: 2.1,
+			targetExposureMinutes: 20,
+			actualTemperatureCelsius: this.prng.nextInt(120, 140),
+			actualPressureBar: this.prng.nextInt(18, 23) / 10,
+			actualExposureMinutes: this.prng.nextInt(5, 60),
+			itemsDescriptionRu: `Инструменты партии №${this.prng.nextInt(1, 40)}${label}`,
+			packsCount: this.prng.nextInt(1, 40),
+			packagingType: "kraft_batch",
+			packagingNameRu: `Крафт-пакет (партия)${label}`,
+			shelfLifeDays: 60,
+			chamberPoints: this.buildChamberPoints(isCyclePassed),
+			areAllPointsPassed: isCyclePassed,
+			chemicalIndicatorNameRu: `Индикатор${label}`,
+			isCyclePassed,
+			status: isCyclePassed ? "sterile_passed" : "rejected_defect",
+			operatorStaffFullName: `Медицинская сестра${label}`,
+			operatorStaffPosition: "Медицинская сестра",
+			isHeadNurseVerified: isCyclePassed,
+			digitalStampHash: `fuzz-hash-${index}`,
+			createdAt: "2026-01-01T00:00:00.000Z",
 		};
 	}
 }

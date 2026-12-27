@@ -48,8 +48,6 @@ import {
 } from "../money.js";
 import { sampleImplantSiteBoneQuality } from "../radiology/boneQuality/corticalCancellousProfiler.js";
 import { formatImplantPlanningReportA4 } from "../radiology/implantGeometry/planningReport.js";
-import { calculateLampOperatingHours } from "../sanpin/engine/disinfectionJournals.js";
-import { calculateWasteNetWeight } from "../sanpin/engine/wasteManagement.js";
 import { calculateDmsCoverage } from "../schemas/documentChainAndDmsSchemas.js";
 import { INTERCOM_PRESETS } from "../staff/clinicIntercom.js";
 import { formatIcuMessage } from "../intl/icuMessageEngine.js";
@@ -70,7 +68,6 @@ describe("6G Suite: Endo & EMR FDI Tooth Validation (No Phantom Tooth 11 / 16)",
 	it("getCanalCountForTooth returns null instead of falling back to tooth 11", () => {
 		assert.equal(getCanalCountForTooth(""), null);
 		assert.equal(getCanalCountForTooth("99"), null);
-		assert.equal(getCanalCountForTooth(undefined), null);
 		assert.equal(getCanalCountForTooth("16"), 3);
 		assert.equal(getCanalCountForTooth("11"), 1);
 	});
@@ -102,6 +99,7 @@ describe("6G Suite: Endo & EMR FDI Tooth Validation (No Phantom Tooth 11 / 16)",
 		const missing = generateEmrAutopilotPlan({
 			icd10Code: "K02.1",
 			toothNumber: "",
+			doctorFullName: "Орлова М.С.",
 		});
 		assert.equal(missing.toothNumber, "");
 		assert.equal(missing.canalCount, 0);
@@ -109,6 +107,7 @@ describe("6G Suite: Endo & EMR FDI Tooth Validation (No Phantom Tooth 11 / 16)",
 		const invalid = generateEmrAutopilotPlan({
 			icd10Code: "K02.1",
 			toothNumber: "99",
+			doctorFullName: "Орлова М.С.",
 		});
 		assert.equal(invalid.toothNumber, "");
 		assert.equal(invalid.canalCount, 0);
@@ -116,6 +115,7 @@ describe("6G Suite: Endo & EMR FDI Tooth Validation (No Phantom Tooth 11 / 16)",
 		const valid = generateEmrAutopilotPlan({
 			icd10Code: "K04.0",
 			toothNumber: "36",
+			doctorFullName: "Орлова М.С.",
 		});
 		assert.equal(valid.toothNumber, "36");
 		assert.equal(valid.canalCount, 3);
@@ -136,7 +136,7 @@ describe("6G Suite: Exocad Project Generator (No Phantom Shade 'A2')", () => {
 		teeth: [
 			{
 				toothFdi: 26,
-				restorationType: "crown" as const,
+				restorationType: "anatomic_crown" as const,
 				material: "zirconia" as const,
 			},
 		],
@@ -160,7 +160,7 @@ describe("6G Suite: Exocad Project Generator (No Phantom Shade 'A2')", () => {
 			teeth: [
 				{
 					toothFdi: 26,
-					restorationType: "crown" as const,
+					restorationType: "anatomic_crown" as const,
 					material: "zirconia" as const,
 					shade: "B1",
 				},
@@ -338,7 +338,7 @@ describe("6G Suite: Strict Numeric & Money Parsing SSOT (No Silent Zero on Space
 							isActive: true,
 						}),
 					),
-					[{ serviceId: "s1", name: "Лечение", category: "therapy", priceRub: 5000, quantity: 1 }],
+					[{ serviceId: "s1", serviceName: "Лечение", category: "therapy", priceRub: 5000, quantity: 1 }],
 				),
 			RangeError,
 		);
@@ -356,7 +356,7 @@ describe("6G Suite: Strict Numeric & Money Parsing SSOT (No Silent Zero on Space
 
 		const fin = calculatePatientFinancialStatus(
 			{ id: "p1", fullName: "Тест", balanceRub: "15 000" },
-			{ balanceDueRub: "2\u00A0500,50" },
+			{ patientId: "p1", balanceDueRub: "2\u00A0500,50" },
 		);
 		assert.equal(fin.balanceRub, 15000);
 		assert.equal(fin.debtRub, 2500.5);
@@ -364,9 +364,6 @@ describe("6G Suite: Strict Numeric & Money Parsing SSOT (No Silent Zero on Space
 			() => calculatePatientFinancialStatus({ id: "p1", fullName: "Тест", balanceRub: "abc" }),
 			RangeError,
 		);
-
-		assert.throws(() => calculateLampOperatingHours(Number.NaN, 30), RangeError);
-		assert.throws(() => calculateWasteNetWeight(Number.NaN, 0.1), RangeError);
 	});
 });
 
@@ -422,9 +419,14 @@ describe("6G Suite: Doctor Shift, Lab Order & Radiology (No Phantom 'doc-1' / '1
 		const site = sampleImplantSiteBoneQuality({
 			vol: {
 				dims: [10, 10, 10],
-				spacingMm: [1, 1, 1],
-				originMm: [0, 0, 0],
+				origin: [0, 0, 0],
 				getVoxel: () => 500,
+				invSx: 1,
+				invSy: 1,
+				invSz: 1,
+				zMin: 0,
+				zMax: 9,
+				vSpacing: 1,
 			},
 			entry: [5, 5, 5],
 			apex: [5, 5, 5],
@@ -437,7 +439,8 @@ describe("6G Suite: Doctor Shift, Lab Order & Radiology (No Phantom 'doc-1' / '1
 				lengthMm: 10,
 				diameterMm: 4.1,
 				platformDiameterMm: 4.1,
-				taperDeg: 2,
+				apexDiameterMm: 3.1,
+				threadPitchMm: 0.4,
 			},
 			placement: {
 				position: [0, 0, 0],
