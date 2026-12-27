@@ -12,6 +12,7 @@ import { HttpResponseError } from "../lib/apiResponseHandler";
 import {
 	denteClinicalMutationHeaders,
 	denteClinicalReadHeaders,
+	stripForbiddenAdminSecret,
 } from "../lib/denteRequestHeaders";
 import {
 	bigintKopecksJsonSchema,
@@ -30,34 +31,6 @@ export interface LabOrdersRequestOptions {
 	readonly fetchImpl?: typeof fetch | undefined;
 }
 
-function headersInitToRecord(headers: HeadersInit | undefined): Record<string, string> {
-	const result: Record<string, string> = {};
-	if (!headers) return result;
-	if (typeof Headers !== "undefined" && headers instanceof Headers) {
-		headers.forEach((value, key) => {
-			if (key.toLowerCase() !== "x-dente-admin-secret") {
-				result[key] = value;
-			}
-		});
-		return result;
-	}
-	if (Array.isArray(headers)) {
-		for (const [key, value] of headers) {
-			if (key.toLowerCase() !== "x-dente-admin-secret") {
-				result[key] = value;
-			}
-		}
-		return result;
-	}
-	for (const [key, value] of Object.entries(headers)) {
-		if (key.toLowerCase() === "x-dente-admin-secret") continue;
-		if (typeof value === "string") {
-			result[key] = value;
-		}
-	}
-	return result;
-}
-
 function buildLabUrl(path: string, apiUrlPrefix?: string | undefined): string {
 	const prefix = apiUrlPrefix?.trim() ?? "";
 	if (!prefix) return path;
@@ -72,7 +45,7 @@ export async function fetchLabOrdersRequest(
 	const patientId = params?.patientId?.trim();
 	const query = patientId ? `?patientId=${encodeURIComponent(patientId)}` : "";
 	const headers = options?.headers
-		? denteClinicalReadHeaders(headersInitToRecord(options.headers))
+		? denteClinicalReadHeaders(stripForbiddenAdminSecret(options.headers))
 		: denteClinicalReadHeaders();
 
 	return fetchFn(buildLabUrl(`/api/lab/orders${query}`, options?.apiUrlPrefix), {
@@ -88,7 +61,7 @@ export async function patchLabOrderStatusRequest(
 	options?: LabOrdersRequestOptions,
 ): Promise<Response> {
 	const fetchFn = options?.fetchImpl ?? globalThis.fetch;
-	const cleaned = headersInitToRecord(options?.headers);
+	const cleaned = stripForbiddenAdminSecret(options?.headers);
 	const resolvedKey =
 		options?.idempotencyKey?.trim() ||
 		cleaned["Idempotency-Key"]?.trim() ||

@@ -27,9 +27,9 @@ import {
 	type ExportStreamResult,
 } from "../lib/apiResponseHandler";
 import {
-	denteAdminSecretHeaderName,
 	denteClinicalMutationHeaders,
 	denteClinicalReadHeaders,
+	stripForbiddenAdminSecret,
 } from "../lib/denteRequestHeaders";
 import { resolveApiUrl } from "../lib/resolveApiUrl";
 import { updateScheduleAppointment } from "./scheduleApi";
@@ -42,18 +42,6 @@ export interface CommunicationsRequestOptions {
 	readonly signal?: AbortSignal | undefined;
 	readonly idempotencyKey?: string | undefined;
 	readonly headers?: Readonly<Record<string, string>> | undefined;
-}
-
-function stripCommAdminSecret(
-	extra?: Readonly<Record<string, string>> | undefined,
-): Record<string, string> {
-	if (!extra) return {};
-	const clean: Record<string, string> = {};
-	for (const [k, v] of Object.entries(extra)) {
-		if (k.toLowerCase() === denteAdminSecretHeaderName) continue;
-		clean[k] = v;
-	}
-	return clean;
 }
 
 export async function updateAppointmentStatusFromTaskApi(
@@ -221,7 +209,7 @@ export async function sendInboxMessageRawResponseApi(
 			headers: denteClinicalMutationHeaders({
 				Accept: "application/json",
 				"Content-Type": "application/json",
-				...stripCommAdminSecret(options?.headers),
+				...stripForbiddenAdminSecret(options?.headers),
 				"Idempotency-Key": options?.idempotencyKey?.trim() || generateUuidV7(),
 			}),
 			body: JSON.stringify(payload),
@@ -914,7 +902,7 @@ export async function fetchWhatsappWabaStatusApi(
 		method: "GET",
 		headers: denteClinicalReadHeaders({
 			Accept: "application/json",
-			...stripCommAdminSecret(options?.headers),
+			...stripForbiddenAdminSecret(options?.headers),
 		}),
 		...(options?.signal ? { signal: options.signal } : {}),
 	});
@@ -949,7 +937,7 @@ export async function connectWhatsappWabaApi(
 			Accept: "application/json",
 			"Content-Type": "application/json",
 			"Idempotency-Key": options?.idempotencyKey?.trim() || generateUuidV7(),
-			...stripCommAdminSecret(options?.headers),
+			...stripForbiddenAdminSecret(options?.headers),
 		}),
 		body: JSON.stringify({
 			phoneNumberId,
@@ -987,7 +975,7 @@ export async function testWhatsappWabaConnectionApi(
 			Accept: "application/json",
 			"Content-Type": "application/json",
 			"Idempotency-Key": options?.idempotencyKey?.trim() || generateUuidV7(),
-			...stripCommAdminSecret(options?.headers),
+			...stripForbiddenAdminSecret(options?.headers),
 		}),
 		body: JSON.stringify({
 			...(phoneNumberId ? { phoneNumberId } : {}),
@@ -1030,7 +1018,7 @@ export async function sendWhatsappTestMessageApi(
 			Accept: "application/json",
 			"Content-Type": "application/json",
 			"Idempotency-Key": options?.idempotencyKey?.trim() || generateUuidV7(),
-			...stripCommAdminSecret(options?.headers),
+			...stripForbiddenAdminSecret(options?.headers),
 		}),
 		body: JSON.stringify({ phone, message }),
 		...(options?.signal ? { signal: options.signal } : {}),
@@ -1058,7 +1046,7 @@ export async function syncWhatsappTemplatesApi(
 			Accept: "application/json",
 			"Content-Type": "application/json",
 			"Idempotency-Key": options?.idempotencyKey?.trim() || generateUuidV7(),
-			...stripCommAdminSecret(options?.headers),
+			...stripForbiddenAdminSecret(options?.headers),
 		}),
 		body: JSON.stringify({}),
 		...(options?.signal ? { signal: options.signal } : {}),
@@ -1088,7 +1076,7 @@ export async function exportBotSourceZipStreamApi(
 			method: "GET",
 			headers: denteClinicalReadHeaders({
 				Accept: "application/zip",
-				...stripCommAdminSecret(options?.headers),
+				...stripForbiddenAdminSecret(options?.headers),
 			}),
 			...(options?.signal ? { signal: options.signal } : {}),
 		},
@@ -1131,7 +1119,7 @@ export async function probeMessengerBridgeApi(
 				Accept: "application/json",
 				"Content-Type": "application/json",
 				"Idempotency-Key": options?.idempotencyKey?.trim() || generateUuidV7(),
-				...stripCommAdminSecret(options?.headers),
+				...stripForbiddenAdminSecret(options?.headers),
 			}),
 			body: JSON.stringify({}),
 			...(options?.signal ? { signal: options.signal } : {}),
@@ -1181,7 +1169,7 @@ export async function sendViaMessengerBridgeApi(
 				Accept: "application/json",
 				"Content-Type": "application/json",
 				"Idempotency-Key": options?.idempotencyKey?.trim() || generateUuidV7(),
-				...stripCommAdminSecret(options?.headers),
+				...stripForbiddenAdminSecret(options?.headers),
 			}),
 			body: JSON.stringify({
 				recipient,
@@ -1324,7 +1312,7 @@ export async function dispatchRfVpbxClickToCallApi(
 				Accept: "application/json",
 				"Content-Type": "application/json",
 				"Idempotency-Key": options?.idempotencyKey?.trim() || generateUuidV7(),
-				...stripCommAdminSecret(options?.headers),
+				...stripForbiddenAdminSecret(options?.headers),
 			}),
 			body: JSON.stringify({
 				phone: trimmedPhone,
@@ -1358,7 +1346,7 @@ export async function probeRfVpbxProviderApi(
 				Accept: "application/json",
 				"Content-Type": "application/json",
 				"Idempotency-Key": options?.idempotencyKey?.trim() || generateUuidV7(),
-				...stripCommAdminSecret(options?.headers),
+				...stripForbiddenAdminSecret(options?.headers),
 			}),
 			body: JSON.stringify({}),
 			...(options?.signal ? { signal: options.signal } : {}),
@@ -1382,7 +1370,7 @@ export async function fetchTelephonySipStatusApi(
 		method: "GET",
 		headers: denteClinicalReadHeaders({
 			Accept: "application/json",
-			...stripCommAdminSecret(options?.headers),
+			...stripForbiddenAdminSecret(options?.headers),
 		}),
 		...(options?.signal ? { signal: options.signal } : {}),
 	});
@@ -1408,7 +1396,7 @@ export async function setTelephonySipFailoverApi(
 			Accept: "application/json",
 			"Content-Type": "application/json",
 			"Idempotency-Key": options?.idempotencyKey?.trim() || generateUuidV7(),
-			...stripCommAdminSecret(options?.headers),
+			...stripForbiddenAdminSecret(options?.headers),
 		}),
 		body: JSON.stringify({ forceCloudFallback }),
 		...(options?.signal ? { signal: options.signal } : {}),
@@ -1480,7 +1468,7 @@ export async function fetchMobileCompanionStatusApi(
 		method: "GET",
 		headers: denteClinicalReadHeaders({
 			Accept: "application/json",
-			...stripCommAdminSecret(options?.headers),
+			...stripForbiddenAdminSecret(options?.headers),
 		}),
 		...(options?.signal ? { signal: options.signal } : {}),
 	});
@@ -1516,7 +1504,7 @@ export async function sendMobileCompanionEventApi(
 			Accept: "application/json",
 			"Content-Type": "application/json",
 			"Idempotency-Key": options?.idempotencyKey?.trim() || generateUuidV7(),
-			...stripCommAdminSecret(options?.headers),
+			...stripForbiddenAdminSecret(options?.headers),
 		}),
 		body: JSON.stringify({
 			event: payload.event,
@@ -1630,7 +1618,7 @@ export async function fetchPatientReplyAlertsApi(
 			method: "GET",
 			headers: denteClinicalReadHeaders({
 				Accept: "application/json",
-				...stripCommAdminSecret(options?.headers),
+				...stripForbiddenAdminSecret(options?.headers),
 			}),
 			...(options?.signal ? { signal: options.signal } : {}),
 		},
@@ -1696,7 +1684,7 @@ export async function acknowledgePatientReplyAlertApi(
 				Accept: "application/json",
 				"Content-Type": "application/json",
 				"Idempotency-Key": options?.idempotencyKey?.trim() || generateUuidV7(),
-				...stripCommAdminSecret(options?.headers),
+				...stripForbiddenAdminSecret(options?.headers),
 			}),
 			body: JSON.stringify({ resolution }),
 			...(options?.signal ? { signal: options.signal } : {}),
@@ -1765,7 +1753,7 @@ export async function linkOmnichannelChatPatientApi(
 				Accept: "application/json",
 				"Content-Type": "application/json",
 				"Idempotency-Key": options?.idempotencyKey?.trim() || generateUuidV7(),
-				...stripCommAdminSecret(options?.headers),
+				...stripForbiddenAdminSecret(options?.headers),
 			}),
 			body: JSON.stringify(body),
 			...(options?.signal ? { signal: options.signal } : {}),

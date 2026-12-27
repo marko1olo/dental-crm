@@ -29,8 +29,8 @@ import {
 	unwrapApiEnvelope,
 } from "../lib/apiResponseHandler";
 import {
-	denteAdminSecretHeaderName,
 	denteClinicalMutationHeaders,
+	stripForbiddenAdminSecret,
 } from "../lib/denteRequestHeaders";
 import { clientLogger } from "./logging/clientLogger";
 
@@ -46,18 +46,6 @@ export interface CreateClinicDocumentPayload extends Record<string, unknown> {
 	readonly patientId: string;
 	readonly kind: string;
 	readonly title?: string | undefined;
-}
-
-function stripForbiddenAdminSecret(
-	headers: Readonly<Record<string, string>> | undefined,
-): Record<string, string> {
-	if (!headers) return {};
-	const clean: Record<string, string> = {};
-	for (const [key, val] of Object.entries(headers)) {
-		if (key.toLowerCase() === denteAdminSecretHeaderName) continue;
-		clean[key] = val;
-	}
-	return clean;
 }
 
 function buildDocumentsMutationHeaders(

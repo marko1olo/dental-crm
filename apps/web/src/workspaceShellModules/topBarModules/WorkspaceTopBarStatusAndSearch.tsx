@@ -9,7 +9,7 @@ import React from "react";
 import { ChevronDown, Stethoscope, Armchair } from "lucide-react";
 import { DenteButton } from "../../components/ui/DenteButton";
 import { useIsMobile } from "../../hooks/useIsMobile";
-import { workspaceTopbarLabels } from "../../workspaceUiLabels";
+import { useTranslation } from "../../i18n";
 import { BranchSelector } from "./BranchSelector";
 import { useActiveBranchContext } from "../../features/network-hq/useNetworkHqApi.js";
 import {
@@ -27,12 +27,13 @@ export function WorkspaceTopBarStatusAndSearch({
 	availableRoles,
 	onRoleChange,
 }: WorkspaceTopBarStatusAndSearchProps) {
+	const { t } = useTranslation("nav");
 	const isCompactTitle = useIsMobile(1024);
 	const branchContext = useActiveBranchContext();
 	const hasBranchSelector = !branchContext.isSoloDoctor && branchContext.branches.length > 1;
 	const displayClinicName = formatDisplayClinicName(clinicName);
 	const shortClinicName =
-		displayClinicName.replace(/^Автономный кабинет врача\s*/i, "Кабинет ") || "DENTE";
+		displayClinicName.replace(/^Автономный кабинет врача\s*/i, t("nav.topbarCabinetShortPrefix")) || "DENTE";
 	const visibleClinicName = isCompactTitle ? shortClinicName : displayClinicName;
 
 	return (
@@ -75,11 +76,11 @@ export function WorkspaceTopBarStatusAndSearch({
 			{/* Скрытый якорный селектор роли для совместимости со скринридерами и тестами доступности */}
 			<details
 				className="workspace-role-switcher hidden"
-				aria-label={workspaceTopbarLabels.role.region}
+				aria-label={t("nav.topbarRoleRegion")}
 			>
 				<summary>
 					<span className="hidden 2xl:inline">
-						{workspaceTopbarLabels.role.caption}
+						{t("nav.topbarRoleCaption")}
 					</span>
 					<strong className="truncate max-w-[130px] 2xl:max-w-none inline-block align-middle">
 						{staffRoleLabels[selectedWorkspaceRole]}
@@ -96,11 +97,11 @@ export function WorkspaceTopBarStatusAndSearch({
 							variant="ghost"
 							size="md"
 							fullWidth
-							className={`min-h-[44px] flex items-center justify-start px-3 py-2 text-left ${selectedWorkspaceRole === role ? "active" : ""}`}
+							className={`min-h-[44px] flex items-center justify-start px-3 py-2 text-start ${selectedWorkspaceRole === role ? "active" : ""}`}
 							key={role}
 							type="button"
 							aria-pressed={selectedWorkspaceRole === role}
-							aria-label={`${workspaceTopbarLabels.role.region}: ${staffRoleLabels[role]}`}
+							aria-label={`${t("nav.topbarRoleRegion")}: ${staffRoleLabels[role]}`}
 							onClick={(event) => {
 								onRoleChange(role);
 								event.currentTarget

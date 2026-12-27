@@ -472,6 +472,124 @@ export async function readApiErrorMessage(
 	return extractErrorMessageFromPayload(payload, fallbackMessage, res.status, options);
 }
 
+export interface ReadJsonPayloadStrictOptions {
+	readonly logModule?: string | undefined;
+}
+
+/**
+ * Strictly parses a fetch `Response` as JSON without silent fallbacks:
+ * - Throws `HttpResponseError` on non-2xx responses (including HTML 502/503 gateways).
+ * - Returns `null` only for genuinely empty 2xx bodies (e.g. HTTP 204).
+ * - Throws `HttpResponseError` on malformed JSON or non-JSON 200 payloads.
+ */
+export async function readJsonPayloadStrict(
+	res: Response,
+	fallbackErrorMessage: string,
+	options?: ReadJsonPayloadStrictOptions,
+): Promise<unknown> {
+	const logModule = options?.logModule ?? "Network";
+	if (!res.ok) {
+		const msg = await readApiErrorMessage(res, fallbackErrorMessage);
+		throw new HttpResponseError(msg, res.status);
+	}
+	if (typeof res.text === "function") {
+		const text = await res.text();
+		if (!text.trim()) {
+			return null;
+		}
+		try {
+			return JSON.parse(text);
+		} catch (err: unknown) {
+			clientLogger.warn(`[${logModule}] Некорректный JSON-ответ сервера`, err, {
+				module: logModule,
+				status: res.status,
+			});
+			throw new HttpResponseError(
+				`${fallbackErrorMessage}: некорректный JSON-ответ сервера`,
+				res.status,
+			);
+		}
+	}
+	if (typeof res.json === "function") {
+		try {
+			return await res.json();
+		} catch (err: unknown) {
+			clientLogger.warn(`[${logModule}] Некорректный JSON-ответ сервера`, err, {
+				module: logModule,
+				status: res.status,
+			});
+			throw new HttpResponseError(
+				`${fallbackErrorMessage}: некорректный JSON-ответ сервера`,
+				res.status,
+			);
+		}
+	}
+	return null;
+}
+
+export interface ScopedOperationErrorMessages {
+	readonly unauthorized?: string | undefined;
+	readonly forbidden?: string | undefined;
+	readonly notFound?: string | undefined;
+	readonly conflict?: string | undefined;
+	readonly unprocessable?: string | undefined;
+	readonly rateLimited?: string | undefined;
+}
+
+export interface FormatScopedOperationErrorOptions {
+	readonly overrides?: Partial<Record<number, string>> | undefined;
+	readonly defaults?: ScopedOperationErrorMessages | undefined;
+	readonly leakPattern?: RegExp | undefined;
+}
+
+const DEFAULT_SCOPED_ERROR_LEAK_RE =
+	/\b(?:HTTP\s*\d{3}|SQL|SQLSTATE|UUID|JSON|ECONNREFUSED|InternalServerError|staff token)\b/i;
+
+/**
+ * Formats a clean, user-facing Russian HTTP operation error without exposing raw technical tokens.
+ */
+export function formatScopedOperationError(
+	status: number,
+	payload: unknown,
+	fallbackMessage: string,
+	options?: FormatScopedOperationErrorOptions,
+): string {
+	const record = isPlainRecord(payload) ? payload : null;
+	const serverMsg =
+		typeof record?.message === "string" && record.message.trim().length > 0
+			? record.message.trim()
+			: null;
+	const leakRe = options?.leakPattern ?? DEFAULT_SCOPED_ERROR_LEAK_RE;
+	if (serverMsg && !leakRe.test(serverMsg)) {
+		return serverMsg;
+	}
+	const overrideMsg = options?.overrides?.[status];
+	if (overrideMsg) return overrideMsg;
+	const defaults = options?.defaults;
+	if (status === 401) {
+		return defaults?.unauthorized ?? "Требуется вход сотрудника клиники.";
+	}
+	if (status === 403) {
+		return defaults?.forbidden ?? "Недостаточно прав для выполнения этого действия.";
+	}
+	if (status === 404) {
+		return defaults?.notFound ?? "Запись не найдена.";
+	}
+	if (status === 409) {
+		return defaults?.conflict ?? "Данные уже изменились. Обновите экран и повторите попытку.";
+	}
+	if (status === 422) {
+		return defaults?.unprocessable ?? "Проверьте заполненные поля и повторите попытку.";
+	}
+	if (status === 429 && defaults?.rateLimited !== undefined) {
+		return defaults.rateLimited;
+	}
+	if (status >= 500) {
+		return `${fallbackMessage}. Данные не изменились — повторите попытку позже.`;
+	}
+	return fallbackMessage;
+}
+
 const LEGACY_ERROR_CODE_RE = /^[A-Z][A-Z0-9_]{2,63}$/;
 
 function extractErrorCodeFromPayload(

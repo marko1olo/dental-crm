@@ -127,6 +127,60 @@ export function extractStaffTokenClaims(
 /** Имя заголовка админского секрета (используется в очистке/тестах). */
 export const denteAdminSecretHeaderName = "x-dente-admin-secret";
 
+const FORBIDDEN_HEADER_KEYS = new Set(["__proto__", "constructor", "prototype"]);
+
+/**
+ * Converts any `HeadersInit` (`Headers`, tuple array, or plain object) into a new plain record
+ * without mutating the caller's input.
+ */
+export function headersInitToRecord(init: HeadersInit | undefined): Record<string, string> {
+	const out: Record<string, string> = {};
+	if (!init) return out;
+	if (typeof Headers !== "undefined" && init instanceof Headers) {
+		init.forEach((value, key) => {
+			if (!FORBIDDEN_HEADER_KEYS.has(key)) {
+				out[key] = value;
+			}
+		});
+		return out;
+	}
+	if (Array.isArray(init)) {
+		for (const entry of init) {
+			if (
+				Array.isArray(entry) &&
+				typeof entry[0] === "string" &&
+				typeof entry[1] === "string" &&
+				!FORBIDDEN_HEADER_KEYS.has(entry[0])
+			) {
+				out[entry[0]] = entry[1];
+			}
+		}
+		return out;
+	}
+	for (const [key, value] of Object.entries(init)) {
+		if (typeof value === "string" && !FORBIDDEN_HEADER_KEYS.has(key)) {
+			out[key] = value;
+		}
+	}
+	return out;
+}
+
+/**
+ * Copies any `HeadersInit` into a new plain record while removing `x-dente-admin-secret`
+ * case-insensitively. Never mutates the caller's input.
+ */
+export function stripForbiddenAdminSecret(
+	headers: HeadersInit | undefined,
+): Record<string, string> {
+	const raw = headersInitToRecord(headers);
+	const clean: Record<string, string> = {};
+	for (const [key, value] of Object.entries(raw)) {
+		if (key.toLowerCase() === denteAdminSecretHeaderName) continue;
+		clean[key] = value;
+	}
+	return clean;
+}
+
 /** Имя заголовка версии клиентского приложения (без ПДн, `08V §7`). */
 export const denteClientVersionHeaderName = "X-Dente-Client-Version";
 

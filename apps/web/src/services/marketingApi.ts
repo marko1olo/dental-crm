@@ -24,9 +24,9 @@ import {
 	type ExportStreamResult,
 } from "../lib/apiResponseHandler";
 import {
-	denteAdminSecretHeaderName,
 	denteClinicalMutationHeaders,
 	denteClinicalReadHeaders,
+	stripForbiddenAdminSecret,
 } from "../lib/denteRequestHeaders";
 import { resolveApiUrl } from "../lib/resolveApiUrl";
 
@@ -504,18 +504,6 @@ export async function fetchMarketingCohortSegmentsApi(
 	);
 }
 
-function stripForbiddenAdminHeader(
-	headers: Record<string, string> | undefined,
-): Record<string, string> {
-	if (!headers) return {};
-	const clean: Record<string, string> = {};
-	for (const [key, value] of Object.entries(headers)) {
-		if (key.toLowerCase() === denteAdminSecretHeaderName) continue;
-		clean[key] = value;
-	}
-	return clean;
-}
-
 export async function exportLeadsStream(
 	format: "csv" | "json" = "csv",
 	options?: MarketingRequestOptions,
@@ -526,7 +514,7 @@ export async function exportLeadsStream(
 		method: "GET",
 		headers: denteClinicalReadHeaders({
 			Accept: accept,
-			...stripForbiddenAdminHeader(options?.extraHeaders),
+			...stripForbiddenAdminSecret(options?.extraHeaders),
 		}),
 		...(options?.signal ? { signal: options.signal } : {}),
 	});
@@ -595,7 +583,7 @@ export async function fetchMarketingOnlineBookingFunnelApi(
 		method: "GET",
 		headers: denteClinicalReadHeaders({
 			Accept: "application/json",
-			...stripForbiddenAdminHeader(options?.extraHeaders),
+			...stripForbiddenAdminSecret(options?.extraHeaders),
 		}),
 		...(options?.signal ? { signal: options.signal } : {}),
 	});
@@ -623,7 +611,7 @@ export async function fetchMarketingReportsApi(
 		method: "GET",
 		headers: denteClinicalReadHeaders({
 			Accept: "application/json",
-			...stripForbiddenAdminHeader(options?.extraHeaders),
+			...stripForbiddenAdminSecret(options?.extraHeaders),
 		}),
 		...(options?.signal ? { signal: options.signal } : {}),
 	});
@@ -645,7 +633,7 @@ export async function fetchMarketingRomiChannelsPersistedApi(
 		method: "GET",
 		headers: denteClinicalReadHeaders({
 			Accept: "application/json",
-			...stripForbiddenAdminHeader(options?.extraHeaders),
+			...stripForbiddenAdminSecret(options?.extraHeaders),
 		}),
 		...(options?.signal ? { signal: options.signal } : {}),
 	});
@@ -670,7 +658,7 @@ export async function saveMarketingRomiChannelsPersistedApi(
 		headers: denteClinicalMutationHeaders({
 			Accept: "application/json",
 			"Content-Type": "application/json",
-			...stripForbiddenAdminHeader(options?.extraHeaders),
+			...stripForbiddenAdminSecret(options?.extraHeaders),
 			"Idempotency-Key": options?.idempotencyKey?.trim() || generateUuidV7(),
 		}),
 		body: JSON.stringify({ channels }),
@@ -696,7 +684,7 @@ export async function resetMarketingRomiChannelsPersistedApi(
 		headers: denteClinicalMutationHeaders({
 			Accept: "application/json",
 			"Content-Type": "application/json",
-			...stripForbiddenAdminHeader(options?.extraHeaders),
+			...stripForbiddenAdminSecret(options?.extraHeaders),
 			"Idempotency-Key": options?.idempotencyKey?.trim() || generateUuidV7(),
 		}),
 		body: JSON.stringify({}),
@@ -721,7 +709,7 @@ export async function fetchLeadPipelineMetricsApi(
 		method: "GET",
 		headers: denteClinicalReadHeaders({
 			Accept: "application/json",
-			...stripForbiddenAdminHeader(options?.extraHeaders),
+			...stripForbiddenAdminSecret(options?.extraHeaders),
 		}),
 		...(options?.signal ? { signal: options.signal } : {}),
 	});
@@ -750,7 +738,7 @@ export async function fetchLeadStageHistoryApi(
 			method: "GET",
 			headers: denteClinicalReadHeaders({
 				Accept: "application/json",
-				...stripForbiddenAdminHeader(options?.extraHeaders),
+				...stripForbiddenAdminSecret(options?.extraHeaders),
 			}),
 			...(options?.signal ? { signal: options.signal } : {}),
 		},
@@ -793,7 +781,7 @@ export async function transitionLeadStageApi(
 			headers: denteClinicalMutationHeaders({
 				Accept: "application/json",
 				"Content-Type": "application/json",
-				...stripForbiddenAdminHeader(options?.extraHeaders),
+				...stripForbiddenAdminSecret(options?.extraHeaders),
 				"Idempotency-Key": options?.idempotencyKey?.trim() || generateUuidV7(),
 			}),
 			body: JSON.stringify({

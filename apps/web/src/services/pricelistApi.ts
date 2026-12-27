@@ -23,9 +23,9 @@ import {
 	unwrapApiEnvelope,
 } from "../lib/apiResponseHandler";
 import {
-	denteAdminSecretHeaderName,
 	denteClinicalMutationHeaders,
 	denteClinicalReadHeaders,
+	stripForbiddenAdminSecret,
 } from "../lib/denteRequestHeaders";
 import {
 	bigintKopecksJsonSchema,
@@ -94,18 +94,6 @@ export type PricelistCategory = z.infer<typeof pricelistCategorySchema>;
 export interface PricelistRequestOptions {
 	readonly headers?: Readonly<Record<string, string>> | undefined;
 	readonly signal?: AbortSignal | undefined;
-}
-
-function stripForbiddenAdminSecret(
-	headers: Readonly<Record<string, string>> | undefined,
-): Record<string, string> {
-	if (!headers) return {};
-	const clean: Record<string, string> = {};
-	for (const [key, value] of Object.entries(headers)) {
-		if (key.toLowerCase() === denteAdminSecretHeaderName) continue;
-		clean[key] = value;
-	}
-	return clean;
 }
 
 function defaultServiceBomError(status: number): string {

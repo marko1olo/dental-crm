@@ -15,12 +15,14 @@ import {
 	isPlainRecord,
 	readApiErrorMessage,
 	readApiErrorPayload,
+	readJsonPayloadStrict,
 	unwrapApiEnvelope,
 } from "../lib/apiResponseHandler";
 import {
-	denteAdminSecretHeaderName,
 	denteClinicalMutationHeaders,
 	denteClinicalReadHeaders,
+	headersInitToRecord,
+	stripForbiddenAdminSecret,
 } from "../lib/denteRequestHeaders";
 import { resolveApiUrl } from "../lib/resolveApiUrl";
 import { clientLogger } from "./logging/clientLogger";
@@ -32,37 +34,12 @@ export interface ClinicalRequestOptions {
 	readonly credentials?: RequestCredentials | undefined;
 }
 
-export function headersInitToRecord(init: HeadersInit | undefined): Record<string, string> {
-	if (!init) return {};
-	if (typeof Headers !== "undefined" && init instanceof Headers) {
-		const out: Record<string, string> = {};
-		init.forEach((value, key) => {
-			out[key] = value;
-		});
-		return out;
-	}
-	if (Array.isArray(init)) {
-		const out: Record<string, string> = {};
-		for (const entry of init) {
-			if (Array.isArray(entry) && typeof entry[0] === "string" && typeof entry[1] === "string") {
-				out[entry[0]] = entry[1];
-			}
-		}
-		return out;
-	}
-	const out: Record<string, string> = {};
-	for (const [key, value] of Object.entries(init)) {
-		if (typeof value === "string") {
-			out[key] = value;
-		}
-	}
-	return out;
-}
+export { headersInitToRecord };
 
 export function buildClinicalReadHeaders(extra?: HeadersInit | undefined): Record<string, string> {
 	return denteClinicalReadHeaders({
 		Accept: "application/json",
-		...headersInitToRecord(extra),
+		...stripForbiddenAdminSecret(extra),
 	});
 }
 
@@ -71,12 +48,7 @@ export function buildClinicalMutationHeaders(
 	idempotencyKey?: string | undefined,
 	options?: { readonly omitJsonContentType?: boolean | undefined },
 ): Record<string, string> {
-	const rawExtra = headersInitToRecord(extra);
-	const cleaned: Record<string, string> = {};
-	for (const [key, value] of Object.entries(rawExtra)) {
-		if (key.toLowerCase() === denteAdminSecretHeaderName) continue;
-		cleaned[key] = value;
-	}
+	const cleaned = stripForbiddenAdminSecret(extra);
 	const merged: Record<string, string> = {
 		Accept: "application/json",
 		...(options?.omitJsonContentType ? {} : { "Content-Type": "application/json" }),
@@ -95,23 +67,7 @@ export async function readClinicalJsonStrict(
 	fallbackErrorMessage: string,
 	logModule = "emrApi",
 ): Promise<unknown> {
-	if (!res.ok) {
-		const msg = await readApiErrorMessage(res, fallbackErrorMessage);
-		throw new HttpResponseError(msg, res.status);
-	}
-	const text = typeof res.text === "function" ? await res.text() : "";
-	if (text.trim().length > 0) {
-		try {
-			return JSON.parse(text);
-		} catch (err: unknown) {
-			clientLogger.warn(`[${logModule}] Некорректный JSON-ответ сервера`, err, { module: logModule });
-			throw new HttpResponseError(`${fallbackErrorMessage}: некорректный JSON-ответ сервера`, res.status);
-		}
-	}
-	if (typeof res.json === "function" && typeof res.text !== "function") {
-		return res.json();
-	}
-	return null;
+	return readJsonPayloadStrict(res, fallbackErrorMessage, { logModule });
 }
 
 export async function ensureClinicalResponseOk(
@@ -226,21 +182,16 @@ export interface ReadApiRequestOptions {
 export function buildCleanReadHeaders(
 	extraHeaders: Readonly<Record<string, string>> | undefined,
 ): Record<string, string> {
-	const cleaned: Record<string, string> = {};
-	if (extraHeaders) {
-		for (const [key, value] of Object.entries(extraHeaders)) {
-			if (key.toLowerCase() === denteAdminSecretHeaderName) continue;
-			cleaned[key] = value;
-		}
-	}
-	const headers = denteClinicalReadHeaders({
-		Accept: "application/json",
-		...cleaned,
-	});
+	const cleaned = stripForbiddenAdminSecret(extraHeaders);
+	const headers = stripForbiddenAdminSecret(
+		denteClinicalReadHeaders({
+			Accept: "application/json",
+			...cleaned,
+		}),
+	);
 	const finalHeaders: Record<string, string> = {};
 	for (const [key, value] of Object.entries(headers)) {
-		const lower = key.toLowerCase();
-		if (lower === denteAdminSecretHeaderName || lower === "content-type") continue;
+		if (key.toLowerCase() === "content-type") continue;
 		finalHeaders[key] = value;
 	}
 	return finalHeaders;

@@ -11,14 +11,14 @@ import { generateUuidV7 } from "@dental/shared";
 import {
 	HttpResponseError,
 	isPlainRecord,
-	readApiErrorMessage,
+	readJsonPayloadStrict,
 	unwrapApiEnvelope,
 } from "../lib/apiResponseHandler";
 import {
 	denteClinicalMutationHeaders,
 	denteClinicalReadHeaders,
+	stripForbiddenAdminSecret,
 } from "../lib/denteRequestHeaders";
-import { clientLogger } from "./logging/clientLogger";
 
 export interface SanpinRequestOptions {
 	readonly headers?: HeadersInit | undefined;
@@ -26,38 +26,10 @@ export interface SanpinRequestOptions {
 	readonly signal?: AbortSignal | undefined;
 }
 
-function headersInitToRecord(headers: HeadersInit | undefined): Record<string, string> {
-	const result: Record<string, string> = {};
-	if (!headers) return result;
-	if (typeof Headers !== "undefined" && headers instanceof Headers) {
-		headers.forEach((value, key) => {
-			if (key.toLowerCase() !== "x-dente-admin-secret") {
-				result[key] = value;
-			}
-		});
-		return result;
-	}
-	if (Array.isArray(headers)) {
-		for (const [key, value] of headers) {
-			if (key.toLowerCase() !== "x-dente-admin-secret") {
-				result[key] = value;
-			}
-		}
-		return result;
-	}
-	for (const [key, value] of Object.entries(headers)) {
-		if (key.toLowerCase() === "x-dente-admin-secret") continue;
-		if (typeof value === "string") {
-			result[key] = value;
-		}
-	}
-	return result;
-}
-
 function buildSanpinReadHeaders(extra?: HeadersInit | undefined): Record<string, string> {
 	return denteClinicalReadHeaders({
 		Accept: "application/json",
-		...headersInitToRecord(extra),
+		...stripForbiddenAdminSecret(extra),
 	});
 }
 
@@ -65,7 +37,7 @@ function buildSanpinMutationHeaders(
 	extra?: HeadersInit | undefined,
 	idempotencyKey?: string | undefined,
 ): Record<string, string> {
-	const cleaned = headersInitToRecord(extra);
+	const cleaned = stripForbiddenAdminSecret(extra);
 	const resolvedKey =
 		idempotencyKey?.trim() ||
 		cleaned["Idempotency-Key"]?.trim() ||
@@ -76,27 +48,6 @@ function buildSanpinMutationHeaders(
 		...cleaned,
 		"Idempotency-Key": resolvedKey,
 	});
-}
-
-async function readSanpinJsonStrict(
-	res: Response,
-	fallbackMessage: string,
-): Promise<unknown> {
-	if (!res.ok) {
-		const message = await readApiErrorMessage(res, fallbackMessage);
-		throw new HttpResponseError(message, res.status);
-	}
-	try {
-		return await res.json();
-	} catch (err: unknown) {
-		clientLogger.warn("[sanpinApi] Некорректный JSON-ответ сервера", err, {
-			module: "sanpinApi",
-		});
-		throw new HttpResponseError(
-			`${fallbackMessage}: некорректный ответ сервера`,
-			res.status,
-		);
-	}
 }
 
 export async function fetchSterilizationCyclesApi(
@@ -122,7 +73,7 @@ export async function fetchSterilizationCyclesApi(
 			...(options?.signal ? { signal: options.signal } : {}),
 		},
 	);
-	const raw = await readSanpinJsonStrict(
+	const raw = await readJsonPayloadStrict(
 		res,
 		"Не удалось загрузить журнал автоклавирования",
 	);
@@ -148,7 +99,7 @@ export async function createSterilizationCycleApi(
 		body: JSON.stringify(payload),
 		...(options?.signal ? { signal: options.signal } : {}),
 	});
-	const raw = await readSanpinJsonStrict(
+	const raw = await readJsonPayloadStrict(
 		res,
 		"Не удалось сохранить цикл автоклавирования",
 	);
@@ -166,7 +117,7 @@ export async function createSterilizationQuickNormApi(
 		body: JSON.stringify(payload),
 		...(options?.signal ? { signal: options.signal } : {}),
 	});
-	const raw = await readSanpinJsonStrict(
+	const raw = await readJsonPayloadStrict(
 		res,
 		"Не удалось зафиксировать цикл стерилизации",
 	);

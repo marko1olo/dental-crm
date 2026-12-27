@@ -11,19 +11,19 @@ import { saveToothStatesBatchCanonicalApi } from "./odontogramApiClient";
 import { fetchImagingStudiesRawApi } from "./imagingApi";
 import { z } from "zod";
 import {
+	formatScopedOperationError,
 	HttpResponseError,
 	isPlainRecord,
 	readApiErrorPayload,
 	unwrapApiEnvelope,
 } from "../lib/apiResponseHandler";
-import { denteAdminSecretHeaderName } from "../lib/denteRequestHeaders";
+import { stripForbiddenAdminSecret } from "../lib/denteRequestHeaders";
 import { resolveApiUrl } from "../lib/resolveApiUrl";
 import {
 	buildClinicalMutationHeaders,
 	buildClinicalReadHeaders,
 	type ClinicalRequestOptions,
 	ensureClinicalResponseOk,
-	headersInitToRecord,
 	readClinicalJsonStrict,
 } from "./emrApi";
 import { clientLogger } from "./logging/clientLogger";
@@ -259,7 +259,7 @@ export async function createVisitAppointmentApi(
 	options?: ClinicalRequestOptions,
 ): Promise<unknown> {
 	return createScheduleAppointment(payload, {
-		...(options?.headers ? { headers: headersInitToRecord(options.headers) } : {}),
+		...(options?.headers ? { headers: stripForbiddenAdminSecret(options.headers) } : {}),
 		...(options?.idempotencyKey ? { idempotencyKey: options.idempotencyKey } : {}),
 		...(options?.signal ? { signal: options.signal } : {}),
 	});
@@ -381,39 +381,22 @@ export async function saveToothEndoProtocolApi(
 	await saveToothEndoSsot(patientId, toothNumber, payload, options);
 }
 
-function stripVisitAdminSecret(extra: HeadersInit | undefined): Record<string, string> {
-	const raw = headersInitToRecord(extra);
-	const cleaned: Record<string, string> = {};
-	for (const [key, value] of Object.entries(raw)) {
-		if (key.toLowerCase() === denteAdminSecretHeaderName) continue;
-		cleaned[key] = value;
-	}
-	return cleaned;
-}
-
 function formatVisitStatusError(
 	status: number,
 	payload: unknown,
 	fallbackMessage: string,
 	overrides?: Partial<Record<number, string>>,
 ): string {
-	const record = isPlainRecord(payload) ? payload : null;
-	const serverMsg =
-		typeof record?.message === "string" && record.message.trim().length > 0
-			? record.message.trim()
-			: null;
-	if (serverMsg && !/\b(?:HTTP\s*\d{3}|SQL|UUID|JSON|ECONNREFUSED|InternalServerError)\b/i.test(serverMsg)) {
-		return serverMsg;
-	}
-	const overrideMsg = overrides?.[status];
-	if (overrideMsg) return overrideMsg;
-	if (status === 401) return "Сессия завершена. Войдите в систему снова.";
-	if (status === 403) return "Недостаточно прав для выполнения этого действия.";
-	if (status === 404) return "Запись не найдена.";
-	if (status === 409) return "Данные уже изменились. Обновите экран и повторите попытку.";
-	if (status === 422) return "Проверьте заполненные поля и повторите попытку.";
-	if (status >= 500) return `${fallbackMessage}. Данные не изменились — повторите попытку позже.`;
-	return fallbackMessage;
+	return formatScopedOperationError(status, payload, fallbackMessage, {
+		overrides,
+		defaults: {
+			unauthorized: "Сессия завершена. Войдите в систему снова.",
+			forbidden: "Недостаточно прав для выполнения этого действия.",
+			notFound: "Запись не найдена.",
+			conflict: "Данные уже изменились. Обновите экран и повторите попытку.",
+			unprocessable: "Проверьте заполненные поля и повторите попытку.",
+		},
+	});
 }
 
 async function readVisitTypedJson<T>(
@@ -482,7 +465,7 @@ export async function fetchVisitByAppointmentApi(
 		resolveApiUrl(`/api/appointments/${encodeURIComponent(appointmentId)}/visit`),
 		{
 			method: "GET",
-			headers: buildClinicalReadHeaders(stripVisitAdminSecret(options?.headers)),
+			headers: buildClinicalReadHeaders(stripForbiddenAdminSecret(options?.headers)),
 			...(options?.signal ? { signal: options.signal } : {}),
 		},
 	);
@@ -543,7 +526,7 @@ export async function fetchVisitConsumablesApi(
 		resolveApiUrl(`/api/visits/${encodeURIComponent(visitId)}/consumables`),
 		{
 			method: "GET",
-			headers: buildClinicalReadHeaders(stripVisitAdminSecret(options?.headers)),
+			headers: buildClinicalReadHeaders(stripForbiddenAdminSecret(options?.headers)),
 			...(options?.signal ? { signal: options.signal } : {}),
 		},
 	);
@@ -615,7 +598,7 @@ export async function deductVisitConsumablesApi(
 		{
 			method: "POST",
 			headers: buildClinicalMutationHeaders(
-				stripVisitAdminSecret(options?.headers),
+				stripForbiddenAdminSecret(options?.headers),
 				options?.idempotencyKey,
 			),
 			body: JSON.stringify(payload),
@@ -649,7 +632,7 @@ export async function applyPlanItemsToVisitApi(
 		{
 			method: "POST",
 			headers: buildClinicalMutationHeaders(
-				stripVisitAdminSecret(options?.headers),
+				stripForbiddenAdminSecret(options?.headers),
 				options?.idempotencyKey,
 			),
 			body: JSON.stringify({
@@ -692,7 +675,7 @@ export async function completeVisitWorkOrderApi(
 		{
 			method: "POST",
 			headers: buildClinicalMutationHeaders(
-				stripVisitAdminSecret(options?.headers),
+				stripForbiddenAdminSecret(options?.headers),
 				options?.idempotencyKey,
 			),
 			body: JSON.stringify(payload ?? {}),
@@ -737,7 +720,7 @@ export async function saveVisitPhotoProtocolApi(
 		{
 			method: "POST",
 			headers: buildClinicalMutationHeaders(
-				stripVisitAdminSecret(options?.headers),
+				stripForbiddenAdminSecret(options?.headers),
 				options?.idempotencyKey,
 			),
 			body: JSON.stringify(payload),
@@ -781,7 +764,7 @@ export async function fetchVisitPerioApi(
 		resolveApiUrl(`/api/visits/${encodeURIComponent(trimmedVisitId)}/perio`),
 		{
 			method: "GET",
-			headers: buildClinicalReadHeaders(stripVisitAdminSecret(options?.headers)),
+			headers: buildClinicalReadHeaders(stripForbiddenAdminSecret(options?.headers)),
 			...(options?.signal ? { signal: options.signal } : {}),
 		},
 	);
@@ -811,7 +794,7 @@ export async function saveVisitPerioApi(
 		{
 			method: "POST",
 			headers: buildClinicalMutationHeaders(
-				stripVisitAdminSecret(options?.headers),
+				stripForbiddenAdminSecret(options?.headers),
 				options?.idempotencyKey,
 			),
 			body: JSON.stringify(payload),
@@ -847,7 +830,7 @@ export async function autosaveVisitDraftRawApi(
 	return fetch(resolveApiUrl(`/api/visits/${encodeURIComponent(visitId)}/draft/autosave`), {
 		method: "PUT",
 		headers: buildClinicalMutationHeaders(
-			stripVisitAdminSecret(options?.headers),
+			stripForbiddenAdminSecret(options?.headers),
 			options?.idempotencyKey,
 		),
 		body: serializedBody,

@@ -25,12 +25,13 @@ import {
 	HttpResponseError,
 	isPlainRecord,
 	readApiErrorMessage,
+	readJsonPayloadStrict,
 	unwrapApiEnvelope,
 } from "../lib/apiResponseHandler";
 import {
-	denteAdminSecretHeaderName,
 	denteClinicalMutationHeaders,
 	denteClinicalReadHeaders,
+	stripForbiddenAdminSecret,
 } from "../lib/denteRequestHeaders";
 import { clientLogger } from "./logging/clientLogger";
 import { readOptionalStringProp } from "../utils/typeGuards";
@@ -46,40 +47,12 @@ export interface ImagingRequestOptions {
 	readonly signal?: AbortSignal | undefined;
 }
 
-function headersInitToRecord(headers: HeadersInit | undefined): Record<string, string> {
-	const result: Record<string, string> = {};
-	if (!headers) return result;
-	if (headers instanceof Headers) {
-		headers.forEach((value, key) => {
-			if (key.toLowerCase() !== denteAdminSecretHeaderName) {
-				result[key] = value;
-			}
-		});
-		return result;
-	}
-	if (Array.isArray(headers)) {
-		for (const [key, value] of headers) {
-			if (key.toLowerCase() !== denteAdminSecretHeaderName) {
-				result[key] = value;
-			}
-		}
-		return result;
-	}
-	for (const [key, value] of Object.entries(headers)) {
-		if (key.toLowerCase() === denteAdminSecretHeaderName) continue;
-		if (typeof value === "string") {
-			result[key] = value;
-		}
-	}
-	return result;
-}
-
 export function buildImagingReadHeaders(
 	extra?: HeadersInit | undefined,
 ): Record<string, string> {
 	return denteClinicalReadHeaders({
 		Accept: "application/json",
-		...headersInitToRecord(extra),
+		...stripForbiddenAdminSecret(extra),
 	});
 }
 
@@ -88,7 +61,7 @@ export function buildImagingMutationHeaders(
 	idempotencyKey?: string | undefined,
 	options?: { readonly contentType?: string | null | undefined },
 ): Record<string, string> {
-	const cleaned = headersInitToRecord(extra);
+	const cleaned = stripForbiddenAdminSecret(extra);
 	const merged: Record<string, string> = {
 		Accept: "application/json",
 		...(options?.contentType === null
@@ -102,34 +75,6 @@ export function buildImagingMutationHeaders(
 		generateUuidV7();
 	merged["Idempotency-Key"] = resolvedIdempotency;
 	return denteClinicalMutationHeaders(merged);
-}
-
-async function readJsonPayloadStrict(
-	res: Response,
-	fallbackErrorMessage: string,
-): Promise<unknown> {
-	if (!res.ok) {
-		const msg = await readApiErrorMessage(res, fallbackErrorMessage);
-		throw new HttpResponseError(msg, res.status);
-	}
-	const text = typeof res.text === "function" ? await res.text() : "";
-	if (text.trim().length > 0) {
-		try {
-			return JSON.parse(text);
-		} catch (err: unknown) {
-			clientLogger.warn("[imagingApi] Некорректный JSON-ответ сервера", err, {
-				module: "ImagingApi",
-			});
-			throw new HttpResponseError(
-				`${fallbackErrorMessage}: некорректный JSON-ответ сервера`,
-				res.status,
-			);
-		}
-	}
-	if (typeof res.json === "function" && typeof res.text !== "function") {
-		return res.json();
-	}
-	return null;
 }
 
 /**
@@ -189,7 +134,7 @@ export async function fetchImagingPreviewBlobApi(
 ): Promise<Blob> {
 	const res = await fetch(endpoint, {
 		method: "GET",
-		headers: denteClinicalReadHeaders(headersInitToRecord(options?.headers)),
+		headers: denteClinicalReadHeaders(stripForbiddenAdminSecret(options?.headers)),
 		...(options?.signal ? { signal: options.signal } : {}),
 	});
 	if (!res.ok) {
@@ -368,7 +313,7 @@ export async function fetchScanMeshBufferApi(
 	const isLocalStatic = url.startsWith("blob:") || url.startsWith("data:");
 	const res = await fetch(url, {
 		method: "GET",
-		...(isLocalStatic ? {} : { headers: denteClinicalReadHeaders(headersInitToRecord(options?.headers)) }),
+		...(isLocalStatic ? {} : { headers: denteClinicalReadHeaders(stripForbiddenAdminSecret(options?.headers)) }),
 		...(options?.signal ? { signal: options.signal } : {}),
 	});
 	if (!res.ok) {
@@ -777,7 +722,7 @@ export async function uploadImagingChunkPartApi(
 			method: "PUT",
 			headers: buildImagingMutationHeaders(
 				{
-					...headersInitToRecord(options?.headers),
+					...stripForbiddenAdminSecret(options?.headers),
 					"x-chunk-index": String(chunkIndex),
 					"x-chunk-sha256": chunkSha,
 				},
@@ -1082,7 +1027,7 @@ export async function fetchActiveTelegramChatLinksCountApi(
 	});
 	const response = await fetchTelegramChatLinksApi(
 		params,
-		headersInitToRecord(buildImagingReadHeaders(options?.headers)),
+		stripForbiddenAdminSecret(buildImagingReadHeaders(options?.headers)),
 		...(options?.signal ? [{ signal: options.signal }] : []),
 	);
 	return response.chatLinks.filter((item) => item.status === "active").length;

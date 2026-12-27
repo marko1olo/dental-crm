@@ -24,18 +24,20 @@ import {
 import { z } from "zod";
 import {
 	buildExportHttpError,
+	formatScopedOperationError,
 	HttpResponseError,
 	isPlainRecord,
 	parseContentDispositionFilename,
 	readApiErrorMessage,
 	readApiErrorPayload,
+	readJsonPayloadStrict,
 	unwrapApiEnvelope,
 	type ExportStreamResult,
 } from "../lib/apiResponseHandler";
 import {
-	denteAdminSecretHeaderName,
 	denteClinicalMutationHeaders,
 	denteClinicalReadHeaders,
+	stripForbiddenAdminSecret,
 } from "../lib/denteRequestHeaders";
 import { clientLogger } from "./logging/clientLogger";
 import {
@@ -77,40 +79,12 @@ export class PatientNoShowInsufficientHistoryError extends HttpResponseError {
 	}
 }
 
-function headersInitToRecord(headers: HeadersInit | undefined): Record<string, string> {
-	const result: Record<string, string> = {};
-	if (!headers) return result;
-	if (headers instanceof Headers) {
-		headers.forEach((value, key) => {
-			if (key.toLowerCase() !== denteAdminSecretHeaderName) {
-				result[key] = value;
-			}
-		});
-		return result;
-	}
-	if (Array.isArray(headers)) {
-		for (const [key, value] of headers) {
-			if (key.toLowerCase() !== denteAdminSecretHeaderName) {
-				result[key] = value;
-			}
-		}
-		return result;
-	}
-	for (const [key, value] of Object.entries(headers)) {
-		if (key.toLowerCase() === denteAdminSecretHeaderName) continue;
-		if (typeof value === "string") {
-			result[key] = value;
-		}
-	}
-	return result;
-}
-
 export function buildPatientsReadHeaders(
 	extra?: HeadersInit | undefined,
 ): Record<string, string> {
 	return denteClinicalReadHeaders({
 		Accept: "application/json",
-		...headersInitToRecord(extra),
+		...stripForbiddenAdminSecret(extra),
 	});
 }
 
@@ -119,7 +93,7 @@ export function buildPatientsMutationHeaders(
 	idempotencyKey?: string | undefined,
 	options?: { readonly omitJsonContentType?: boolean | undefined },
 ): Record<string, string> {
-	const cleaned = headersInitToRecord(extra);
+	const cleaned = stripForbiddenAdminSecret(extra);
 	const merged: Record<string, string> = {
 		Accept: "application/json",
 		...(options?.omitJsonContentType ? {} : { "Content-Type": "application/json" }),
@@ -131,34 +105,6 @@ export function buildPatientsMutationHeaders(
 		generateUuidV7();
 	merged["Idempotency-Key"] = resolvedIdempotency;
 	return denteClinicalMutationHeaders(merged);
-}
-
-async function readJsonPayloadStrict(
-	res: Response,
-	fallbackErrorMessage: string,
-): Promise<unknown> {
-	if (!res.ok) {
-		const msg = await readApiErrorMessage(res, fallbackErrorMessage);
-		throw new HttpResponseError(msg, res.status);
-	}
-	const text = typeof res.text === "function" ? await res.text() : "";
-	if (text.trim().length > 0) {
-		try {
-			return JSON.parse(text);
-		} catch (err: unknown) {
-			clientLogger.warn("[patientsApi] Некорректный JSON-ответ сервера", err, {
-				module: "PatientsApi",
-			});
-			throw new HttpResponseError(
-				`${fallbackErrorMessage}: некорректный JSON-ответ сервера`,
-				res.status,
-			);
-		}
-	}
-	if (typeof res.json === "function" && typeof res.text !== "function") {
-		return res.json();
-	}
-	return null;
 }
 
 // ============================================================================
@@ -814,7 +760,7 @@ export async function exportPatientsStream(
 				: "application/json";
 	const extraHeaders: Record<string, string> = {
 		Accept: accept,
-		...headersInitToRecord(options?.headers),
+		...stripForbiddenAdminSecret(options?.headers),
 	};
 	if (options?.approvalToken?.trim()) {
 		extraHeaders["X-Dlp-Export-Approval"] = options.approvalToken.trim();
@@ -1101,7 +1047,7 @@ export async function predictPatientNoShowRiskRawApi(
 		method: "POST",
 		headers: buildPatientsReadHeaders({
 			"Content-Type": "application/json",
-			...headersInitToRecord(options?.headers),
+			...stripForbiddenAdminSecret(options?.headers),
 		}),
 		body: JSON.stringify({ patientId }),
 		...(options?.signal ? { signal: options.signal } : {}),
@@ -1124,24 +1070,17 @@ function formatPatientOperationError(
 	fallbackMessage: string,
 	overrides?: Partial<Record<number, string>>,
 ): string {
-	const record = isPlainRecord(payload) ? payload : null;
-	const serverMsg =
-		typeof record?.message === "string" && record.message.trim().length > 0
-			? record.message.trim()
-			: null;
-	if (serverMsg && !/\b(?:HTTP\s*\d{3}|SQL|UUID|JSON|ECONNREFUSED|staff token)\b/i.test(serverMsg)) {
-		return serverMsg;
-	}
-	const overrideMsg = overrides?.[status];
-	if (overrideMsg) return overrideMsg;
-	if (status === 401) return "Требуется вход сотрудника клиники.";
-	if (status === 403) return "Недостаточно прав для выполнения этого действия.";
-	if (status === 404) return "Пациент не найден.";
-	if (status === 409) return "Данные уже изменились. Обновите карточку и повторите попытку.";
-	if (status === 422) return "Проверьте переданные данные и повторите попытку.";
-	if (status === 429) return "Достигнут лимит запросов. Повторите попытку позже.";
-	if (status >= 500) return `${fallbackMessage}. Данные не изменились — повторите попытку позже.`;
-	return fallbackMessage;
+	return formatScopedOperationError(status, payload, fallbackMessage, {
+		overrides,
+		defaults: {
+			unauthorized: "Требуется вход сотрудника клиники.",
+			forbidden: "Недостаточно прав для выполнения этого действия.",
+			notFound: "Пациент не найден.",
+			conflict: "Данные уже изменились. Обновите карточку и повторите попытку.",
+			unprocessable: "Проверьте переданные данные и повторите попытку.",
+			rateLimited: "Достигнут лимит запросов. Повторите попытку позже.",
+		},
+	});
 }
 
 async function parsePatientTypedResponse<T>(

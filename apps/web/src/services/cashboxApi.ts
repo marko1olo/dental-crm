@@ -21,9 +21,9 @@ import {
 	readApiErrorPayload,
 } from "../lib/apiResponseHandler";
 import {
-	denteAdminSecretHeaderName,
 	denteClinicalMutationHeaders,
 	denteClinicalReadHeaders,
+	stripForbiddenAdminSecret,
 } from "../lib/denteRequestHeaders";
 import { clientLogger } from "./logging/clientLogger";
 import {
@@ -146,18 +146,6 @@ export interface CashboxRequestOptions {
 	readonly headers?: Readonly<Record<string, string>> | undefined;
 	readonly idempotencyKey?: string | undefined;
 	readonly signal?: AbortSignal | undefined;
-}
-
-function stripForbiddenAdminSecret(
-	headers: Readonly<Record<string, string>> | undefined,
-): Record<string, string> {
-	if (!headers) return {};
-	const clean: Record<string, string> = {};
-	for (const [key, value] of Object.entries(headers)) {
-		if (key.toLowerCase() === denteAdminSecretHeaderName) continue;
-		clean[key] = value;
-	}
-	return clean;
 }
 
 function defaultBalanceErrorMessage(status: number): string {

@@ -17,12 +17,13 @@ import {
 	isPlainRecord,
 	readApiErrorMessage,
 	readApiErrorPayload,
+	readJsonPayloadStrict,
 	unwrapApiEnvelope,
 } from "../lib/apiResponseHandler";
 import {
-	denteAdminSecretHeaderName,
 	denteClinicalMutationHeaders,
 	denteClinicalReadHeaders,
+	stripForbiddenAdminSecret,
 } from "../lib/denteRequestHeaders";
 import { clientLogger } from "./logging/clientLogger";
 import { readOptionalStringProp } from "../utils/typeGuards";
@@ -33,40 +34,12 @@ export interface PhotographyRequestOptions {
 	readonly signal?: AbortSignal | undefined;
 }
 
-function headersInitToRecord(headers: HeadersInit | undefined): Record<string, string> {
-	const result: Record<string, string> = {};
-	if (!headers) return result;
-	if (headers instanceof Headers) {
-		headers.forEach((value, key) => {
-			if (key.toLowerCase() !== denteAdminSecretHeaderName) {
-				result[key] = value;
-			}
-		});
-		return result;
-	}
-	if (Array.isArray(headers)) {
-		for (const [key, value] of headers) {
-			if (key.toLowerCase() !== denteAdminSecretHeaderName) {
-				result[key] = value;
-			}
-		}
-		return result;
-	}
-	for (const [key, value] of Object.entries(headers)) {
-		if (key.toLowerCase() === denteAdminSecretHeaderName) continue;
-		if (typeof value === "string") {
-			result[key] = value;
-		}
-	}
-	return result;
-}
-
 export function buildPhotographyReadHeaders(
 	extra?: HeadersInit | undefined,
 ): Record<string, string> {
 	return denteClinicalReadHeaders({
 		Accept: "application/json",
-		...headersInitToRecord(extra),
+		...stripForbiddenAdminSecret(extra),
 	});
 }
 
@@ -75,7 +48,7 @@ export function buildPhotographyMutationHeaders(
 	idempotencyKey?: string | undefined,
 	options?: { readonly contentType?: string | null | undefined },
 ): Record<string, string> {
-	const cleaned = headersInitToRecord(extra);
+	const cleaned = stripForbiddenAdminSecret(extra);
 	const merged: Record<string, string> = {
 		Accept: "application/json",
 		...(options?.contentType === null
@@ -89,34 +62,6 @@ export function buildPhotographyMutationHeaders(
 		generateUuidV7();
 	merged["Idempotency-Key"] = resolvedIdempotency;
 	return denteClinicalMutationHeaders(merged);
-}
-
-async function readJsonPayloadStrict(
-	res: Response,
-	fallbackErrorMessage: string,
-): Promise<unknown> {
-	if (!res.ok) {
-		const msg = await readApiErrorMessage(res, fallbackErrorMessage);
-		throw new HttpResponseError(msg, res.status);
-	}
-	const text = typeof res.text === "function" ? await res.text() : "";
-	if (text.trim().length > 0) {
-		try {
-			return JSON.parse(text);
-		} catch (err: unknown) {
-			clientLogger.warn("[photographyApi] Некорректный JSON-ответ сервера", err, {
-				module: "PhotographyApi",
-			});
-			throw new HttpResponseError(
-				`${fallbackErrorMessage}: некорректный JSON-ответ сервера`,
-				res.status,
-			);
-		}
-	}
-	if (typeof res.json === "function" && typeof res.text !== "function") {
-		return res.json();
-	}
-	return null;
 }
 
 // ============================================================================

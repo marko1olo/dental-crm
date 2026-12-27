@@ -10,9 +10,8 @@
 
 import { generateUuidV7, uiPreferencesSchema } from "@dental/shared";
 import {
-	HttpResponseError,
 	isPlainRecord,
-	readApiErrorMessage,
+	readJsonPayloadStrict,
 	unwrapApiEnvelope,
 } from "../lib/apiResponseHandler";
 import {
@@ -23,7 +22,6 @@ import {
 	defaultUiPreferences,
 	type UiPreferences,
 } from "../utils/preferencesUtils";
-import { clientLogger } from "./logging/clientLogger";
 
 export const uiPreferencesServerPath = "/api/settings/preferences";
 
@@ -71,27 +69,6 @@ function extractPreferencesCandidate(rawBody: unknown): unknown {
 	return unwrapped;
 }
 
-async function readJsonPayloadStrict(
-	res: Response,
-	fallbackMessage: string,
-): Promise<unknown> {
-	const text = await res.text();
-	if (!text.trim()) {
-		return null;
-	}
-	try {
-		return JSON.parse(text);
-	} catch (err: unknown) {
-		clientLogger.warn("[uiPreferencesApi] Invalid JSON response", err, {
-			status: res.status,
-		});
-		throw new HttpResponseError(
-			`${fallbackMessage}: некорректный JSON-ответ сервера`,
-			res.status,
-		);
-	}
-}
-
 export async function loadServerUiPreferencesApi(
 	options?: UiPreferencesRequestOptions,
 ): Promise<UiPreferences | null> {
@@ -104,17 +81,10 @@ export async function loadServerUiPreferencesApi(
 		...(options?.signal ? { signal: options.signal } : {}),
 	});
 
-	if (!res.ok) {
-		const message = await readApiErrorMessage(
-			res,
-			"Не удалось загрузить настройки интерфейса",
-		);
-		throw new HttpResponseError(message, res.status);
-	}
-
 	const rawBody = await readJsonPayloadStrict(
 		res,
 		"Не удалось загрузить настройки интерфейса",
+		{ logModule: "uiPreferencesApi" },
 	);
 	const candidate = extractPreferencesCandidate(rawBody);
 	if (candidate === null || candidate === undefined) {
@@ -143,17 +113,10 @@ export async function saveServerUiPreferencesApi(
 		...(options?.signal ? { signal: options.signal } : {}),
 	});
 
-	if (!res.ok) {
-		const message = await readApiErrorMessage(
-			res,
-			"Настройки интерфейса не сохранены",
-		);
-		throw new HttpResponseError(message, res.status);
-	}
-
 	const rawBody = await readJsonPayloadStrict(
 		res,
 		"Настройки интерфейса не сохранены",
+		{ logModule: "uiPreferencesApi" },
 	);
 	const candidate = extractPreferencesCandidate(rawBody);
 	if (candidate === null || candidate === undefined) {

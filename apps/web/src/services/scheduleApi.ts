@@ -35,9 +35,9 @@ import {
 	unwrapApiEnvelope,
 } from "../lib/apiResponseHandler";
 import {
-	denteAdminSecretHeaderName,
 	denteClinicalMutationHeaders,
 	denteClinicalReadHeaders,
+	stripForbiddenAdminSecret,
 } from "../lib/denteRequestHeaders";
 
 export interface ScheduleRequestOptions {
@@ -56,18 +56,6 @@ export class ScheduleSlotConflictError extends HttpResponseError {
 		this.name = "ScheduleSlotConflictError";
 		this.suggestedSlots = suggestedSlots;
 	}
-}
-
-function stripForbiddenAdminSecret(
-	headers: Readonly<Record<string, string>> | undefined,
-): Record<string, string> {
-	if (!headers) return {};
-	const clean: Record<string, string> = {};
-	for (const [key, val] of Object.entries(headers)) {
-		if (key.toLowerCase() === denteAdminSecretHeaderName) continue;
-		clean[key] = val;
-	}
-	return clean;
 }
 
 export function buildScheduleReadHeaders(

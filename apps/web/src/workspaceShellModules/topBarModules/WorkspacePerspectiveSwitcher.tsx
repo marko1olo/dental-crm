@@ -7,20 +7,59 @@
 import React from "react";
 import { ChevronDown } from "lucide-react";
 import { DenteButton } from "../../components/ui/DenteButton";
+import { useTranslation } from "../../i18n";
 import { resolveClinicMode } from "../../lib/clinicCapabilities";
 import { useAppStore } from "../../store/appStore";
 import { useSettingsStore } from "../../store/settingsStore";
 import { getFilteredAppViews } from "../../utils/routeUtils";
 import { navigateClinicHash } from "../../router/hashRouteBus";
 import {
-	perspectiveDescriptions,
-	perspectiveLabels,
-	perspectiveShortLabels,
 	usePerspectiveStore,
 	type WorkspacePerspective,
 } from "../../store/perspectiveStore";
 
+const PERSPECTIVE_I18N_KEYS = {
+	standard: {
+		label: "nav.perspectiveStandard",
+		short: "nav.perspectiveStandardShort",
+		desc: "nav.perspectiveStandardDesc",
+	},
+	chairsider: {
+		label: "nav.perspectiveChairsider",
+		short: "nav.perspectiveChairsiderShort",
+		desc: "nav.perspectiveChairsiderDesc",
+	},
+	frontdesk: {
+		label: "nav.perspectiveFrontdesk",
+		short: "nav.perspectiveFrontdeskShort",
+		desc: "nav.perspectiveFrontdeskDesc",
+	},
+	pediatric: {
+		label: "nav.perspectivePediatric",
+		short: "nav.perspectivePediatricShort",
+		desc: "nav.perspectivePediatricDesc",
+	},
+	presentation: {
+		label: "nav.perspectivePresentation",
+		short: "nav.perspectivePresentationShort",
+		desc: "nav.perspectivePresentationDesc",
+	},
+	orthodontic: {
+		label: "nav.perspectiveOrthodontic",
+		short: "nav.perspectiveOrthodonticShort",
+		desc: "nav.perspectiveOrthodonticDesc",
+	},
+} as const satisfies Record<
+	WorkspacePerspective,
+	{
+		readonly label: `nav.perspective${string}`;
+		readonly short: `nav.perspective${string}Short`;
+		readonly desc: `nav.perspective${string}Desc`;
+	}
+>;
+
 export function PerspectiveSwitcher() {
+	const { t } = useTranslation("nav");
 	const perspective = usePerspectiveStore((state) => state.perspective);
 	const setPerspective = usePerspectiveStore((state) => state.setPerspective);
 	const selectedWorkspaceRole = useAppStore((state) => state.selectedWorkspaceRole);
@@ -57,16 +96,16 @@ export function PerspectiveSwitcher() {
 	return (
 		<details
 			className="workspace-role-switcher workspace-perspective-switcher"
-			aria-label="Клинический режим"
+			aria-label={t("nav.perspectiveAria")}
 		>
-			<summary title={perspectiveDescriptions[perspective]}>
-				<span className="hidden 2xl:inline">Режим</span>
+			<summary title={t(PERSPECTIVE_I18N_KEYS[perspective].desc)}>
+				<span className="hidden 2xl:inline">{t("nav.perspectiveCaption")}</span>
 				<strong className="hidden 2xl:inline truncate max-w-[130px] align-middle">
-					{perspectiveLabels[perspective]}
+					{t(PERSPECTIVE_I18N_KEYS[perspective].label)}
 				</strong>
 				<strong className="2xl:hidden truncate max-w-[100px] align-middle">
-					{perspectiveShortLabels[perspective] ||
-						perspectiveLabels[perspective]}
+					{t(PERSPECTIVE_I18N_KEYS[perspective].short) ||
+						t(PERSPECTIVE_I18N_KEYS[perspective].label)}
 				</strong>
 				<ChevronDown
 					size={13}
@@ -84,7 +123,7 @@ export function PerspectiveSwitcher() {
 						key={mode}
 						type="button"
 						aria-pressed={perspective === mode}
-						title={perspectiveDescriptions[mode]}
+						title={t(PERSPECTIVE_I18N_KEYS[mode].desc)}
 						onClick={(event) => {
 							setPerspective(mode);
 							if (
@@ -101,7 +140,7 @@ export function PerspectiveSwitcher() {
 							event.currentTarget.closest("details")?.removeAttribute("open");
 						}}
 					>
-						{perspectiveLabels[mode]}
+						{t(PERSPECTIVE_I18N_KEYS[mode].label)}
 					</DenteButton>
 				))}
 			</div>
