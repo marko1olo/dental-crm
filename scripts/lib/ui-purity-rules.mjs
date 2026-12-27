@@ -4322,3 +4322,127 @@ export function scanOverflowHiddenWrapsSticky(filePath, content) {
 	walk(sf, null);
 	return findings;
 }
+
+/**
+ * Guard-Hardener V18 (`mobile_breakpoint_768_1px_trap`):
+ * Catches `max-width: 768px` (CSS) and `window.innerWidth <= 768` / `matchMedia("(max-width: 768px)")` (TS/TSX),
+ * which disagree by 1px with Tailwind `max-md:` (`width < 768px`) and break the 768×1024 tablet Icon Rail.
+ * Safe replacements: `@media (max-width: 767.98px)` / `@media (max-width: 767px)` / `window.innerWidth < 768`.
+ */
+export const MOBILE_BREAKPOINT_768_CSS_RE = /max-width\s*:\s*768(?:\.0+)?px(?![\d.])/gi;
+const MOBILE_BREAKPOINT_768_EXEMPT_PATH_RE =
+	/(?:^|\/)(?:__tests__|tests|test-utils|node_modules|dist)(?:\/|$)|\.(?:test|spec)\.[cm]?[jt]sx?$/i;
+
+function stripCssCommentsPreserveNewlines(content) {
+	return content.replace(/\/\*[\s\S]*?\*\//g, (match) => match.replace(/[^\r\n]/g, " "));
+}
+
+export function scanMobileBreakpoint768TrapCss(filePath, content) {
+	const norm = String(filePath || "").replace(/\\/g, "/");
+	if (
+		!content ||
+		!norm.endsWith(".css") ||
+		MOBILE_BREAKPOINT_768_EXEMPT_PATH_RE.test(norm) ||
+		!content.includes("768")
+	) {
+		return [];
+	}
+	const clean = stripCssCommentsPreserveNewlines(content);
+	const findings = [];
+	const re = new RegExp(MOBILE_BREAKPOINT_768_CSS_RE.source, "gi");
+	let m;
+	while ((m = re.exec(clean)) !== null) {
+		const line = clean.slice(0, m.index).split("\n").length;
+		findings.push({
+			rule: "mobile_breakpoint_768_1px_trap",
+			file: norm,
+			line,
+			element: "@media",
+			snippet: m[0],
+			message:
+				"1px-ловушка `@media (max-width: 768px)` конфликтует с Tailwind `max-md:` (`< 768px`) и ломает планшет `768×1024` Icon Rail. Используй `max-width: 767.98px` или `767px`.",
+		});
+	}
+	return findings;
+}
+
+function isInnerWidthNode(node) {
+	const e = rotUnwrap(node);
+	if (!e) return false;
+	if (ts.isIdentifier(e) && e.text === "innerWidth") return true;
+	return (
+		ts.isPropertyAccessExpression(e) &&
+		e.name.text === "innerWidth" &&
+		ts.isIdentifier(e.expression) &&
+		(e.expression.text === "window" || e.expression.text === "globalThis")
+	);
+}
+
+function isNumeric768(node) {
+	const e = rotUnwrap(node);
+	return Boolean(e && ts.isNumericLiteral(e) && Number(e.text) === 768);
+}
+
+export function scanMobileBreakpoint768TrapTs(filePath, content) {
+	const norm = String(filePath || "").replace(/\\/g, "/");
+	if (
+		!content ||
+		!/\.(?:tsx?|jsx?|mjs)$/.test(norm) ||
+		MOBILE_BREAKPOINT_768_EXEMPT_PATH_RE.test(norm) ||
+		!content.includes("768")
+	) {
+		return [];
+	}
+	const sf = ts.createSourceFile(norm, content, ts.ScriptTarget.Latest, true, rotScriptKindFor(norm));
+	const findings = [];
+	const lineOf = (pos) => sf.getLineAndCharacterOfPosition(pos).line + 1;
+
+	const checkMediaString = (text, node) => {
+		if (!text || !/max-width\s*:\s*768(?:\.0+)?px(?![\d.])/i.test(text)) return;
+		const isMatchMediaArg =
+			node.parent &&
+			ts.isCallExpression(node.parent) &&
+			/matchMedia$/i.test(node.parent.expression.getText(sf));
+		const isMediaCssString = /@media\b|\[@media\(/i.test(text);
+		if (!isMatchMediaArg && !isMediaCssString) return;
+		findings.push({
+			rule: "mobile_breakpoint_768_1px_trap",
+			file: norm,
+			line: lineOf(node.getStart(sf)),
+			element: isMatchMediaArg ? "matchMedia" : "media-string",
+			snippet: text.replace(/\s+/g, " ").trim().slice(0, 120),
+			message:
+				"1px-ловушка `max-width: 768px` конфликтует с Tailwind `max-md:` (`< 768px`) и ломает планшет `768×1024` Icon Rail. Используй `max-width: 767.98px` или `767px`.",
+		});
+	};
+
+	const walk = (node) => {
+		if (ts.isBinaryExpression(node)) {
+			const op = node.operatorToken.kind;
+			const isBadLte =
+				op === ts.SyntaxKind.LessThanEqualsToken &&
+				isInnerWidthNode(node.left) &&
+				isNumeric768(node.right);
+			const isBadGte =
+				op === ts.SyntaxKind.GreaterThanEqualsToken &&
+				isNumeric768(node.left) &&
+				isInnerWidthNode(node.right);
+			if (isBadLte || isBadGte) {
+				findings.push({
+					rule: "mobile_breakpoint_768_1px_trap",
+					file: norm,
+					line: lineOf(node.getStart(sf)),
+					element: "innerWidth<=768",
+					snippet: node.getText(sf).replace(/\s+/g, " ").trim().slice(0, 120),
+					message:
+						"1px-ловушка `innerWidth <= 768` конфликтует с Tailwind `max-md:` (`< 768px`) и ломает планшет `768×1024` Icon Rail. Используй `window.innerWidth < 768`.",
+				});
+			}
+		} else if (ts.isStringLiteralLike(node) || ts.isNoSubstitutionTemplateLiteral(node)) {
+			checkMediaString(node.text, node);
+		}
+		ts.forEachChild(node, walk);
+	};
+	walk(sf);
+	return findings;
+}

@@ -393,3 +393,26 @@ test("Guard-Hardener V16: ICON_BUTTON_NO_LABEL is a blocking defect (not a warni
 	assert.equal(clean.passed, true);
 	assert.equal(clean.blockers.some((b) => b.code === "ICON_BUTTON_NO_LABEL"), false);
 });
+
+test("Guard-Hardener V18: NAV_LAST_ITEM_CLIPPED emits warning with exact coordinates when navLastItemVisible === false", () => {
+	const clipped = evaluateDomXrayReport(
+		{
+			...makeCleanMetrics(),
+			navLastItemVisible: false,
+			navLastItemBottom: 653,
+			navBottom: 649,
+			navLastItemClippedPx: 4,
+			navLastItemText: "Настройки",
+			navCanScroll: true,
+		},
+		{ state: "settings_1280x800" },
+	);
+	assert.equal(clipped.passed, true);
+	const warn = clipped.warnings.find((w) => w.code === "NAV_LAST_ITEM_CLIPPED");
+	assert.ok(warn, "Expected NAV_LAST_ITEM_CLIPPED warning");
+	assert.match(warn.message, /4px/);
+	assert.match(warn.message, /653px > navBottom=649px/);
+
+	const fit = evaluateDomXrayReport({ ...makeCleanMetrics(), navLastItemVisible: true, navLastItemClippedPx: 0 }, { state: "settings_1280x800" });
+	assert.equal(fit.warnings.some((w) => w.code === "NAV_LAST_ITEM_CLIPPED"), false);
+});

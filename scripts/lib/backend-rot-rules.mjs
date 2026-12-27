@@ -236,6 +236,10 @@ export const BACKEND_ROT_GUIDANCE = {
 		"[ЧТО НАРУШЕНО] В `formatInClinicTz(instant, tz, pattern)` передан литеральный 3-й аргумент вне `ClinicDateFormatPattern`. -> " +
 		"[ПОЧЕМУ СМЕРТЕЛЬНО В БОЮ] `switch (pattern)` в `packages/shared/src/time/clinicTime.ts` не содержит `default:` и молча возвращает `undefined` (например `\"DD.MM HH:mm\"` → `\"Начат undefined\"`). -> " +
 		"[КАК ЧИНИТЬ] Используй один из 7 форматов (`YYYY-MM-DD`, `DD.MM.YYYY`, `HH:mm`, `HH:mm:ss`, `DD.MM.YYYY HH:mm`, `YYYY-MM-DD HH:mm`, `ISO_LOCAL`) или `getClinicWallClockParts`.",
+	acquiring_amount_silent_zero_fallback:
+		"[ЧТО НАРУШЕНО] В адаптере эквайринга (`apps/api/src/services/acquiring/*.ts`) результат `readBigIntProp(..., \"amount\"|\"amountTiyn\"|\"amount_received\"|\"amount_total\"|\"Amount\")` или `readYookassaAmountKopecks(..., \"amount\")` молча подменяется `?? 0n`. -> " +
+		"[ПОЧЕМУ СМЕРТЕЛЬНО В БОЮ] Битый или неполный ответ/вебхук банка превращается в нулевой платёж `0n` вместо честного fail-closed `ACQUIRING_INVALID_RESPONSE` / `ACQUIRING_AMOUNT_MISMATCH` (ловили вручную в 6+1 адаптерах!). -> " +
+		"[КАК ЧИНИТЬ] Проверь `parsed === undefined || parsed < 0n` (и `=== 0n` для оплаченных/возвращённых статусов) и бросай `AcquiringGatewayError` / `AcquiringWebhookVerificationError`.",
 };
 
 function hasTxParameter(node) {
@@ -2989,5 +2993,146 @@ export function scanCrptMdlpBearerAuth(filePath, content) {
 		ts.forEachChild(node, walk);
 	};
 	walk(sf);
+	return findings;
+}
+
+const ACQUIRING_AMOUNT_KEYS_RE = /^(?:amount|amounttiyn|amounttiyin|amount_received|amount_total)$/i;
+const ACQUIRING_ADAPTER_EXEMPT_RE = /(?:^|\/)(?:__tests__|tests)(?:\/|$)|\.(?:test|spec|d)\.[cm]?[jt]s$|\/acquiringProviderAdapter\.ts$/i;
+
+function isAcquiringAmountReadCall(node) {
+	const expr = unwrapExprNode(node);
+	if (!expr || !ts.isCallExpression(expr) || !ts.isIdentifier(expr.expression)) return false;
+	const fnName = expr.expression.text;
+	if (fnName !== "readBigIntProp" && fnName !== "readYookassaAmountKopecks") return false;
+	if (expr.arguments.length < 2) return false;
+	const keyArg = unwrapExprNode(expr.arguments[1]);
+	if (!keyArg || !(ts.isStringLiteralLike(keyArg) || ts.isNoSubstitutionTemplateLiteral(keyArg))) return false;
+	if (fnName === "readYookassaAmountKopecks") return keyArg.text.toLowerCase() === "amount";
+	return ACQUIRING_AMOUNT_KEYS_RE.test(keyArg.text);
+}
+
+function exprContainsAcquiringAmountRead(node) {
+	const expr = unwrapExprNode(node);
+	if (!expr) return false;
+	if (isAcquiringAmountReadCall(expr)) return true;
+	if (ts.isBinaryExpression(expr) && expr.operatorToken.kind === ts.SyntaxKind.QuestionQuestionToken) {
+		return exprContainsAcquiringAmountRead(expr.left) || exprContainsAcquiringAmountRead(expr.right);
+	}
+	return false;
+}
+
+function isZeroBigIntLiteral(node) {
+	const expr = unwrapExprNode(node);
+	return Boolean(expr && ts.isBigIntLiteral(expr) && /^0n$/i.test(expr.text));
+}
+
+function stmtThrowsOrReturnsEarlyForVar(stmt, varName, sf) {
+	if (!ts.isIfStatement(stmt)) return false;
+	const condTxt = stmt.expression.getText(sf);
+	if (!new RegExp(`\\b${varName}\\b`).test(condTxt)) return false;
+	if (!/(?:===\s*undefined|==\s*null|typeof\s+)/.test(condTxt)) return false;
+	const thenTxt = stmt.thenStatement.getText(sf);
+	return /\b(?:throw|return)\b/.test(thenTxt);
+}
+
+function isVarGuardedBeforePos(varName, targetPos, fnScope, sf) {
+	let guarded = false;
+	const checkStmt = (stmt) => {
+		if (guarded || stmt.getStart(sf) >= targetPos) return;
+		if (stmtThrowsOrReturnsEarlyForVar(stmt, varName, sf)) {
+			guarded = true;
+			return;
+		}
+		if (ts.isIfStatement(stmt) && stmt.elseStatement) {
+			checkStmt(stmt.elseStatement);
+		}
+		if (ts.isBlock(stmt)) {
+			for (const inner of stmt.statements) checkStmt(inner);
+		}
+	};
+	if (fnScope && fnScope.body && ts.isBlock(fnScope.body)) {
+		for (const stmt of fnScope.body.statements) {
+			if (stmt.getStart(sf) >= targetPos) break;
+			checkStmt(stmt);
+		}
+	}
+	return guarded;
+}
+
+/**
+ * Guard-Hardener V18 (`acquiring_amount_silent_zero_fallback`):
+ * Catches `readBigIntProp(..., "amount"|"amountTiyn"|"amountTiyin"|"amount_received"|"amount_total"|"Amount") ?? 0n`
+ * and `readYookassaAmountKopecks(..., "amount") ?? 0n` (inline, chained `??`, or unguarded local var `?? 0n`)
+ * in `apps/api/src/services/acquiring/*.ts`.
+ * Exempts tests, comments, `acquiringProviderAdapter.ts`, `reversePayment` (`params.amountKopecks ?? 0n`),
+ * and fail-closed variables explicitly validated against `undefined`/`null` with `throw`/`return` beforehand
+ * (e.g. Payme `CancelTransaction`/`CheckTransaction` where spec omits `amount`).
+ */
+export function scanAcquiringAmountSilentZeroFallback(filePath, content) {
+	const norm = String(filePath || "").replace(/\\/g, "/");
+	if (
+		!norm.startsWith("apps/api/src/services/acquiring/") ||
+		!/\.(?:[cm]?[jt]s)$/.test(norm) ||
+		ACQUIRING_ADAPTER_EXEMPT_RE.test(norm) ||
+		!content ||
+		!content.includes("0n") ||
+		(!content.includes("readBigIntProp") && !content.includes("readYookassaAmountKopecks"))
+	) {
+		return [];
+	}
+
+	const sf = ts.createSourceFile(norm, content, ts.ScriptTarget.Latest, true, ts.ScriptKind.TS);
+	const findings = [];
+	const lineOf = (pos) => sf.getLineAndCharacterOfPosition(pos).line + 1;
+
+	const walk = (node, fnScope, amountVars) => {
+		let curFn = fnScope;
+		let curVars = amountVars;
+		if (ts.isFunctionLike(node)) {
+			curFn = node;
+			curVars = new Set();
+		} else if (ts.isBlock(node)) {
+			curVars = new Set(amountVars);
+		}
+
+		if (ts.isVariableDeclaration(node) && ts.isIdentifier(node.name)) {
+			curVars.delete(node.name.text);
+			if (node.initializer && exprContainsAcquiringAmountRead(node.initializer)) {
+				const initUnwrapped = unwrapExprNode(node.initializer);
+				const isDirectFallback =
+					initUnwrapped &&
+					ts.isBinaryExpression(initUnwrapped) &&
+					initUnwrapped.operatorToken.kind === ts.SyntaxKind.QuestionQuestionToken &&
+					isZeroBigIntLiteral(initUnwrapped.right);
+				if (!isDirectFallback) {
+					curVars.add(node.name.text);
+				}
+			}
+		}
+
+		if (
+			ts.isBinaryExpression(node) &&
+			node.operatorToken.kind === ts.SyntaxKind.QuestionQuestionToken &&
+			isZeroBigIntLiteral(node.right)
+		) {
+			const left = unwrapExprNode(node.left);
+			const isDirectHit = exprContainsAcquiringAmountRead(left);
+			const varName = !isDirectHit && left && ts.isIdentifier(left) && curVars.has(left.text) ? left.text : null;
+			const isUnguardedVarHit = Boolean(varName && !isVarGuardedBeforePos(varName, node.getStart(sf), curFn, sf));
+			if (isDirectHit || isUnguardedVarHit) {
+				findings.push({
+					rule: "acquiring_amount_silent_zero_fallback",
+					file: norm,
+					line: lineOf(node.getStart(sf)),
+					snippet: node.getText(sf).replace(/\s+/g, " ").trim().slice(0, 140),
+					message: BACKEND_ROT_GUIDANCE.acquiring_amount_silent_zero_fallback,
+				});
+			}
+		}
+
+		ts.forEachChild(node, (child) => walk(child, curFn, curVars));
+	};
+
+	walk(sf, null, new Set());
 	return findings;
 }

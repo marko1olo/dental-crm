@@ -40,6 +40,7 @@ import {
 	scanUnsupportedClinicTzFormat,
 } from "./lib/code-health-ast.mjs";
 import {
+	scanAcquiringAmountSilentZeroFallback,
 	scanApiErrorLeakStackOrSql,
 	scanApiRawMoneyDiv100,
 	scanCrptMdlpBearerAuth,
@@ -81,6 +82,8 @@ import {
 	scanHardcodedRuPluralNoun,
 	scanHookInlineArrowFallbackInDeps,
 	scanJsxColonMissingSpace,
+	scanMobileBreakpoint768TrapCss,
+	scanMobileBreakpoint768TrapTs,
 	scanMobileMultilineButtonMissingFlexCol,
 	scanMobileTableMinWidthCss,
 	scanModalHeaderActionsNoMobileWrap,
@@ -4207,6 +4210,8 @@ const ROT058_RULE_META = {
 	hardcoded_fiscal_owner_or_tax_system: { rule: "ANTI_BLIND_HARDCODED_FISCAL_OWNER_OR_TAX_SYSTEM", severity: "HIGH", gateKey: "BACKEND_ROT_INQUISITION" },
 	local_brand_preset_clone_outside_shared: { rule: "ANTI_BLIND_LOCAL_BRAND_PRESET_CLONE", severity: "HIGH", gateKey: "UI_COPY_AND_BUTTON_PURITY" },
 	ui_hardcoded_brand_extended: { rule: "ANTI_BLIND_HARDCODED_BRAND_UI", severity: "HIGH", gateKey: "UI_COPY_AND_BUTTON_PURITY" },
+	acquiring_amount_silent_zero_fallback: { rule: "ANTI_BLIND_ACQUIRING_AMOUNT_ZERO_FALLBACK", severity: "CRITICAL", gateKey: "BACKEND_ROT_INQUISITION" },
+	mobile_breakpoint_768_1px_trap: { rule: "ANTI_BLIND_MOBILE_BREAKPOINT_768_TRAP", severity: "HIGH", gateKey: "UI_XRAY_LAYOUT" },
 	// Guard-Hardener Wave 9 Order 804n Semantic Rules
 	order_804n_fake_subcode: { rule: "ANTI_BLIND_ORDER_804N_FAKE_SUBCODE", severity: "CRITICAL", gateKey: "MOCK_DEFAULTS" },
 	order_804n_semantic_mismatch: { rule: "ANTI_BLIND_ORDER_804N_SEMANTIC_MISMATCH", severity: "HIGH", gateKey: "MOCK_DEFAULTS" },
@@ -4408,6 +4413,9 @@ export function checkRot058AstDiffGuards(diffText, io = {}) {
 				rawFindings.push(...scanUnboundedModuleCache(file, scanText));
 				rawFindings.push(...scanHardcodedFiscalOwnerOrTaxSystem(file, scanText));
 				rawFindings.push(...scanLocalBrandPresetCloneOutsideShared(scanText, file));
+				if (file.startsWith("apps/api/src/services/acquiring/")) {
+					rawFindings.push(...scanAcquiringAmountSilentZeroFallback(file, scanText));
+				}
 				if (scanText.includes("resolveOperationalVaultSecret")) {
 					rawFindings.push(...scanVaultSecretKeySplitBrain(file, scanText, loadVaultContext()));
 				}
@@ -4455,6 +4463,7 @@ export function checkRot058AstDiffGuards(diffText, io = {}) {
 				rawFindings.push(...scanUnscopedDenteLocalStorageKey(file, scanText));
 				rawFindings.push(...scanLocalBrandPresetCloneOutsideShared(scanText, file));
 				rawFindings.push(...scanExtendedHardcodedBrandUi(file, scanText));
+				rawFindings.push(...scanMobileBreakpoint768TrapTs(file, scanText));
 				rawFindings.push(...scanOrder804nSemanticErrors(scanText, file));
 				if (scanText.includes("secretKey") || scanText.includes("settingKey")) {
 					rawFindings.push(...scanVaultSecretKeySplitBrain(file, scanText, loadVaultContext()));
@@ -4485,6 +4494,7 @@ export function checkRot058AstDiffGuards(diffText, io = {}) {
 		if (file.startsWith("apps/web/src/") && file.endsWith(".css")) {
 			rawFindings.push(...scanDarkWatermarkOverrideCss(file, scanText));
 			rawFindings.push(...scanCssTealDarkTextWithoutDarkOverride(file, scanText));
+			rawFindings.push(...scanMobileBreakpoint768TrapCss(file, scanText));
 		}
 		if ((file.startsWith("docs/") || file.startsWith("apps/website/src/")) && /\.(?:css|html)$/.test(file)) {
 			rawFindings.push(...scanMobileTableMinWidthCss(file, scanText));
@@ -6526,6 +6536,11 @@ export function runSelfTest() {
 		["v15 filterUntrackedCodeFiles ignores scratch/proofs", JSON.stringify(filterUntrackedCodeFiles(["scratch/junk.ts", "docs/proofs/a/b.ts", "apps/api/src/a.ts", "docs/readme.md"])) === '["apps/api/src/a.ts"]'],
 		["v15 timeless warning pos", checkTimelessModelHardcodeWarnings(mkDiff("apps/web/src/components/copilot/NewUi.tsx", ['const m = "gemini-3.6-flash";'])).length === 1],
 		["v15 timeless warning neg allowlist+comment+test", checkTimelessModelHardcodeWarnings([mkDiff("apps/api/src/ai/modelManifestV2.ts", ['const m = "gemini-3.6-flash";']), mkDiff("apps/api/src/ai/harness/discovery/domainCatalog.ts", ["// 18 доменов CRM"]), mkDiff("apps/web/src/components/copilot/__tests__/x.test.tsx", ['const m = "gpt-4o";'])].join("\n")).length === 0],
+		// Guard-Hardener V18 self-test checks
+		["v18 acquiring_amount_silent_zero_fallback pos", checkRot058AstDiffGuards(mkDiff("apps/api/src/services/acquiring/newAdapter.ts", ['const amt = readBigIntProp(data, "amount") ?? 0n;']), noDiskIo).some((v) => v.pattern.rule === "ANTI_BLIND_ACQUIRING_AMOUNT_ZERO_FALLBACK")],
+		["v18 acquiring_amount_silent_zero_fallback neg", checkRot058AstDiffGuards(mkDiff("apps/api/src/services/acquiring/newAdapter.ts", ["const amt = params.amountKopecks ?? 0n;"]), noDiskIo).length === 0],
+		["v18 mobile_breakpoint_768_1px_trap css pos+neg", checkRot058AstDiffGuards(mkDiff("apps/web/src/styles/x.css", ["@media (max-width: 768px) { .a { display: none; } }"]), noDiskIo).some((v) => v.pattern.rule === "ANTI_BLIND_MOBILE_BREAKPOINT_768_TRAP") && checkRot058AstDiffGuards(mkDiff("apps/web/src/styles/x.css", ["@media (max-width: 767.98px) { .a { display: none; } }"]), noDiskIo).length === 0],
+		["v18 mobile_breakpoint_768_1px_trap ts pos+neg", checkRot058AstDiffGuards(mkDiff("apps/web/src/components/X.tsx", ["const m = window.innerWidth <= 768;"]), noDiskIo).some((v) => v.pattern.rule === "ANTI_BLIND_MOBILE_BREAKPOINT_768_TRAP") && checkRot058AstDiffGuards(mkDiff("apps/web/src/components/X.tsx", ["const m = window.innerWidth < 768;"]), noDiskIo).length === 0],
 	];
 	const failed = checks.filter(([, ok]) => !ok);
 	if (failed.length > 0) {

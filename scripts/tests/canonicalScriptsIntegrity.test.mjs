@@ -135,23 +135,22 @@ test("Iron Gate pure-docs vs mixed vs empty classification and check selection",
 test("Iron Gate runChecksPool enforces bounded concurrency and failFast child abort", async () => {
 	const tmpDir = fs.mkdtempSync(path.join(root, "node_modules", ".cache", "iron-gate-pool-"));
 	try {
-		const activeData = path.join(tmpDir, "active.txt");
-		const peakData = path.join(tmpDir, "peak.txt");
-		fs.writeFileSync(activeData, "0", "utf8");
-		fs.writeFileSync(peakData, "0", "utf8");
+		const activeDir = path.join(tmpDir, "active");
+		fs.mkdirSync(activeDir, { recursive: true });
 
+		// Atomic per-PID marker files avoid read-modify-write TOCTOU races between parallel children;
+		// report peak concurrency via stdout so the test needs no readFileSync.
 		const parallelWorkerScript = `
 			const fs = require("node:fs");
-			const activeName = process.argv[1];
-			const peakName = process.argv[2];
-			const ms = Number(process.argv[3]);
-			const cur = Number(fs.readFileSync(activeName, "utf8") || "0") + 1;
-			fs.writeFileSync(activeName, String(cur), "utf8");
-			const peak = Math.max(Number(fs.readFileSync(peakName, "utf8") || "0"), cur);
-			fs.writeFileSync(peakName, String(peak), "utf8");
+			const path = require("node:path");
+			const activeDir = process.argv[1];
+			const ms = Number(process.argv[2]);
+			const marker = path.join(activeDir, "pid-" + process.pid + "-" + Math.random().toString(36).slice(2));
+			fs.writeFileSync(marker, "1", "utf8");
+			const cur = fs.readdirSync(activeDir).length;
+			console.log("PEAK=" + cur);
 			setTimeout(() => {
-				const left = Math.max(0, Number(fs.readFileSync(activeName, "utf8") || "1") - 1);
-				fs.writeFileSync(activeName, String(left), "utf8");
+				fs.rmSync(marker, { force: true });
 				console.log("ok-" + ms);
 			}, ms);
 		`;
@@ -161,13 +160,19 @@ test("Iron Gate runChecksPool enforces bounded concurrency and failFast child ab
 				scriptName: `w${i}`,
 				name: `Worker ${i}`,
 				codeOnly: false,
-				args: ["-e", parallelWorkerScript, activeData, peakData, "180"],
+				args: ["-e", parallelWorkerScript, activeDir, "220"],
 			})),
 			{ cwd: tmpDir, concurrency: 2, failFast: true },
 		);
 		assert.equal(parallelRes.ok, true);
 		assert.equal(parallelRes.results.every((r) => r.status === "passed"), true);
-		const peakSeen = Number(fs.readFileSync(peakData, "utf8"));
+		const peakSeen = Math.max(
+			0,
+			...parallelRes.results.map((r) => {
+				const m = /PEAK=(\d+)/.exec(r.stdout || "");
+				return m ? Number(m[1]) : 0;
+			}),
+		);
 		assert.ok(peakSeen >= 2, `Expected real parallelism (peak>=2), got ${peakSeen}`);
 		assert.ok(peakSeen <= 2, `Expected bounded concurrency (peak<=2), got ${peakSeen}`);
 

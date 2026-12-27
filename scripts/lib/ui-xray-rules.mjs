@@ -455,6 +455,14 @@ export function evaluateDomXrayReport(domMetrics, context = {}) {
 		}
 	}
 
+	if (domMetrics.navLastItemVisible === false) {
+		warnings.push({
+			code: "NAV_LAST_ITEM_CLIPPED",
+			message:
+				`[${stateLabel}] Нижний пункт сайдбара "${domMetrics.navLastItemText ?? "nav-item"}" срезан на ${domMetrics.navLastItemClippedPx ?? 0}px (navLastItemBottom=${domMetrics.navLastItemBottom}px > navBottom=${domMetrics.navBottom}px${domMetrics.navCanScroll ? ", nav scrollable" : ", nav NOT scrollable"}).`,
+		});
+	}
+
 	return {
 		passed: blockers.length === 0,
 		blockers,

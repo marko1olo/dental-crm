@@ -393,6 +393,8 @@ export async function runIntermediateViewportXraySweep(page, options = {}) {
 				inputValueClipped: domMetrics.inputValueClippedCount ?? 0,
 				verticalTextCrush: domMetrics.verticalTextCrushCount ?? 0,
 				stickyHeaderSlices: domMetrics.stickyHeaderSlicesCount ?? 0,
+				navLastItemVisible: domMetrics.navLastItemVisible ?? null,
+				navLastItemClippedPx: domMetrics.navLastItemClippedPx ?? 0,
 				blockers: report.blockers,
 				warnings: report.warnings,
 				...(failureScreenshotPath ? { failureScreenshotPath } : {}),

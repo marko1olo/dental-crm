@@ -33,6 +33,7 @@ import {
 	BACKEND_ROT_GUIDANCE,
 	BACKEND_ROT_MIGRATION_RULE_KEYS,
 	BACKEND_ROT_RULE_KEYS,
+	scanAcquiringAmountSilentZeroFallback,
 	scanBackendRotAst,
 } from "./lib/backend-rot-rules.mjs";
 import { printFailureManifesto } from "./manifests/failure-manifestos.mjs";
@@ -64,16 +65,20 @@ function collectBackendFiles(dir) {
 export function scanBackendRotTree(targetDirs = SCAN_DIRS, baseRoot = repoRoot) {
 	const files = targetDirs.flatMap((d) => collectBackendFiles(d));
 	const findings = [];
+	const acquiringSilentZeroFindings = [];
 	for (const file of files) {
 		const rel = relative(baseRoot, file).replace(/\\/g, "/");
 		const content = readFileSync(file, "utf8");
 		findings.push(...scanBackendRotAst(rel, content));
+		if (rel.startsWith("apps/api/src/services/acquiring/")) {
+			acquiringSilentZeroFindings.push(...scanAcquiringAmountSilentZeroFallback(rel, content));
+		}
 	}
 	const counts = Object.fromEntries(BACKEND_ROT_RULE_KEYS.map((k) => [k, 0]));
 	for (const f of findings) {
 		counts[f.rule] = (counts[f.rule] || 0) + 1;
 	}
-	return { scannedFiles: files.length, counts, findings };
+	return { scannedFiles: files.length, counts, findings, acquiringSilentZeroFindings };
 }
 
 function buildBaselineLimits(counts) {
@@ -145,7 +150,10 @@ function main() {
 	const elapsedSec = ((Date.now() - start) / 1000).toFixed(2);
 
 	if (listRule) {
-		const matching = scan.findings.filter((f) => f.rule === listRule);
+		const matching =
+			listRule === "acquiring_amount_silent_zero_fallback"
+				? scan.acquiringSilentZeroFindings
+				: scan.findings.filter((f) => f.rule === listRule);
 		console.log(`\n=== BACKEND ROT FINDINGS: ${listRule} (${matching.length}) ===`);
 		console.log(`РАЗБОР И РЕЦЕПТ ФИКСА: ${BACKEND_ROT_GUIDANCE[listRule] || ""}\n`);
 		for (const f of matching) {
@@ -201,6 +209,11 @@ function main() {
 					? "✅ 0"
 					: `⚠️ ${actual}/${limit}`;
 		console.log(`  ${rule.padEnd(36)} ${tag}`);
+	}
+	if (scan.acquiringSilentZeroFindings.length > 0) {
+		console.log(
+			`  ${"acquiring_amount_silent_zero_fallback".padEnd(36)} ⚠️ ${scan.acquiringSilentZeroFindings.length} legacy (diff-blocked in check-staged-safety; --list acquiring_amount_silent_zero_fallback)`,
+		);
 	}
 	console.log(`================================================================`);
 

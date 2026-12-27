@@ -28,6 +28,8 @@ import {
 	scanHardcodedRuPluralNoun,
 	scanHookInlineArrowFallbackInDeps,
 	scanJsxColonMissingSpace,
+	scanMobileBreakpoint768TrapCss,
+	scanMobileBreakpoint768TrapTs,
 	scanMobileMultilineButtonMissingFlexCol,
 	scanMobileTableMinWidthCss,
 	scanModalHeaderActionsNoMobileWrap,
@@ -1399,4 +1401,49 @@ test("Guard-Hardener V17: overflow_hidden_wraps_sticky catches sticky-under-hidd
 	`;
 	assert.deepEqual(scanOverflowHiddenWrapsSticky("apps/web/src/components/photography/ClinicalPhotoProtocolModal.tsx", cleanDsd), []);
 	assert.deepEqual(scanOverflowHiddenWrapsSticky("apps/web/src/components/settings/__tests__/BadLayout.test.tsx", badWrap), []);
+});
+
+test("Guard-Hardener V18: mobile_breakpoint_768_1px_trap catches 768px / innerWidth<=768 with 0 FP on 767.98px, 767px, <768, comments & tests", () => {
+	// CSS positives + negatives
+	const badCss = `
+		/* @media (max-width: 768px) { .ignored {} } */
+		@media (max-width: 768px) { .a { display: block; } }
+		@media (max-width: 768.0px) and (pointer: coarse) { .b { min-height: 44px; } }
+	`;
+	const cssHits = scanMobileBreakpoint768TrapCss("apps/web/src/styles/sample.css", badCss);
+	assert.equal(cssHits.length, 2, `Expected 2 CSS 768px hits (comment ignored), got ${JSON.stringify(cssHits)}`);
+	assert.equal(cssHits[0].line, 3);
+	assert.equal(cssHits[1].line, 4);
+
+	const cleanCss = `
+		@media (max-width: 767.98px) { .a { min-height: 44px; } }
+		@media (max-width: 767px) { .b { display: inline-flex; } }
+		@media (min-width: 768px) { .c { display: grid; } }
+		@media (max-width: 768.5px) { .d { display: flex; } }
+		/* max-width: 768px inside comment */
+	`;
+	assert.deepEqual(scanMobileBreakpoint768TrapCss("apps/web/src/styles/touchStyles/touchTableActions.css", cleanCss), []);
+	assert.deepEqual(scanMobileBreakpoint768TrapCss("apps/web/src/styles/__tests__/sample.css", badCss), []);
+
+	// TS/TSX positives + negatives
+	const badTs = `
+		// if (window.innerWidth <= 768) return;
+		const a = window.innerWidth <= 768;
+		const b = 768 >= innerWidth;
+		const c = window.matchMedia("(max-width: 768px)").matches;
+		const d = "[@media(max-width:768px)]:hidden";
+		export const all = [a, b, c, d];
+	`;
+	const tsHits = scanMobileBreakpoint768TrapTs("apps/web/src/components/Sample.tsx", badTs);
+	assert.equal(tsHits.length, 4, `Expected 4 TS/TSX 768px hits, got ${JSON.stringify(tsHits)}`);
+
+	const cleanTs = `
+		const a = window.innerWidth < 768;
+		const b = window.innerWidth <= 767;
+		const c = window.matchMedia("(max-width: 767.98px)").matches;
+		const doc = "Legacy note mentions max-width: 768px";
+		export const ok = [a, b, c, doc];
+	`;
+	assert.deepEqual(scanMobileBreakpoint768TrapTs("apps/web/src/components/headerModules/headerStatus/ClinicControlCenterPopover.tsx", cleanTs), []);
+	assert.deepEqual(scanMobileBreakpoint768TrapTs("apps/web/src/components/__tests__/Sample.test.tsx", badTs), []);
 });

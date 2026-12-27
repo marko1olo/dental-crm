@@ -1168,14 +1168,74 @@ export function runDomXrayProbeInPage({ isMobile, theme }) {
 			// Ignore collapsed/detached Range nodes in live DOM probe
 		}
 	}
+	const isTextOverlapOccludedByOpaqueSticky = (a, b, ixLeft, iyTop, ixRight, iyBottom) => {
+		if (typeof document.elementFromPoint !== "function") return false;
+		const w = ixRight - ixLeft;
+		const h = iyBottom - iyTop;
+		if (w <= 0 || h <= 0) return false;
+		const pts = [
+			[ixLeft + w * 0.5, iyTop + h * 0.5],
+			[ixLeft + w * 0.2, iyTop + h * 0.2],
+			[ixLeft + w * 0.8, iyTop + h * 0.2],
+			[ixLeft + w * 0.2, iyTop + h * 0.8],
+			[ixLeft + w * 0.8, iyTop + h * 0.8],
+		];
+		const findOpaqueStickyOccluder = (hit, px, py) => {
+			let cur = hit;
+			let hasOpaqueBgOnPath = false;
+			while (cur && cur instanceof Element && cur !== document.body && cur !== document.documentElement) {
+				const st = window.getComputedStyle(cur);
+				const bg = parseRgba(st.backgroundColor);
+				if (bg && bg.a >= 0.85) {
+					hasOpaqueBgOnPath = true;
+				}
+				if (hasOpaqueBgOnPath && (st.position === "sticky" || st.position === "fixed")) {
+					const br = cur.getBoundingClientRect();
+					if (px >= br.left - 0.5 && px <= br.right + 0.5 && py >= br.top - 0.5 && py <= br.bottom + 0.5) {
+						return cur;
+					}
+				}
+				cur = cur.parentElement;
+			}
+			return null;
+		};
+		for (const [rawX, rawY] of pts) {
+			const px = Math.min(vw - 1, Math.max(0, rawX));
+			const py = Math.min(vh - 1, Math.max(0, rawY));
+			const hit = document.elementFromPoint(px, py);
+			if (!hit) return false;
+			const bar = findOpaqueStickyOccluder(hit, px, py);
+			if (!bar) return false;
+			const containsA = bar.contains(a.el);
+			const containsB = bar.contains(b.el);
+			if (containsA && containsB) return false;
+			const barZ = getEffectiveZIndex(bar);
+			if (!containsA) {
+				const aZ = getEffectiveZIndex(a.el);
+				if (aZ > barZ) return false;
+				if (aZ === barZ && window.getComputedStyle(a.el).position !== "static") return false;
+			}
+			if (!containsB) {
+				const bZ = getEffectiveZIndex(b.el);
+				if (bZ > barZ) return false;
+				if (bZ === barZ && window.getComputedStyle(b.el).position !== "static") return false;
+			}
+		}
+		return true;
+	};
 	for (let i = 0; i < leafTextBoxes.length && textCollisions.length < 20; i++) {
 		const a = leafTextBoxes[i];
 		for (let j = i + 1; j < leafTextBoxes.length && textCollisions.length < 20; j++) {
 			const b = leafTextBoxes[j];
 			if (a.el === b.el || a.el.contains(b.el) || b.el.contains(a.el)) continue;
-			const ox = Math.min(a.rect.right, b.rect.right) - Math.max(a.rect.left, b.rect.left);
-			const oy = Math.min(a.rect.bottom, b.rect.bottom) - Math.max(a.rect.top, b.rect.top);
+			const ixLeft = Math.max(a.rect.left, b.rect.left);
+			const ixRight = Math.min(a.rect.right, b.rect.right);
+			const iyTop = Math.max(a.rect.top, b.rect.top);
+			const iyBottom = Math.min(a.rect.bottom, b.rect.bottom);
+			const ox = ixRight - ixLeft;
+			const oy = iyBottom - iyTop;
 			if (ox > 4 && oy > 3) {
+				if (isTextOverlapOccludedByOpaqueSticky(a, b, ixLeft, iyTop, ixRight, iyBottom)) continue;
 				textCollisions.push({
 					kind: "TEXT_OVERLAP",
 					first: a.text,
@@ -2072,6 +2132,40 @@ export function runDomXrayProbeInPage({ isMobile, theme }) {
 		}
 	}
 
+	// 12h. Guard-Hardener V18: Sidebar nav last-item visibility telemetry (catches 4px cuts like settings_1280x800: 653 > 649)
+	let navLastItemVisible = null;
+	let navLastItemBottom = null;
+	let navBottom = null;
+	let navLastItemClippedPx = 0;
+	let navLastItemText = null;
+	let navCanScroll = false;
+	const sidebarNav = document.querySelector("aside.sidebar nav, .sidebar nav");
+	if (sidebarNav && isVisible(sidebarNav)) {
+		const navRect = sidebarNav.getBoundingClientRect();
+		const sidebarRoot = sidebarNav.closest("aside.sidebar, .sidebar");
+		const sidebarFooter = sidebarRoot ? sidebarRoot.querySelector(".sidebar-footer") : null;
+		const footerTop = sidebarFooter && isVisible(sidebarFooter) ? sidebarFooter.getBoundingClientRect().top : vh;
+		const clipBottom = Math.min(navRect.bottom, footerTop, vh);
+		const navItems = [...sidebarNav.querySelectorAll("a.nav-item")].filter((el) => {
+			const st = window.getComputedStyle(el);
+			return st.display !== "none" && st.visibility !== "hidden" && el.getBoundingClientRect().height > 2;
+		});
+		if (navItems.length > 0 && navRect.height > 20) {
+			const lastItem = navItems[navItems.length - 1];
+			const lastRect = lastItem.getBoundingClientRect();
+			const clippedPx = Math.max(0, Math.round(lastRect.bottom - clipBottom));
+			const navStyle = window.getComputedStyle(sidebarNav);
+			navLastItemVisible = lastRect.bottom <= clipBottom + 1;
+			navLastItemBottom = Math.round(lastRect.bottom);
+			navBottom = Math.round(clipBottom);
+			navLastItemClippedPx = clippedPx;
+			navLastItemText = (lastItem.textContent || lastItem.getAttribute("aria-label") || "").replace(/\s+/g, " ").trim().slice(0, 60) || null;
+			navCanScroll =
+				(navStyle.overflowY === "auto" || navStyle.overflowY === "scroll") &&
+				sidebarNav.scrollHeight > sidebarNav.clientHeight + 1;
+		}
+	}
+
 	return {
 		viewport: { width: vw, height: vh, isMobile },
 		theme,
@@ -2080,6 +2174,12 @@ export function runDomXrayProbeInPage({ isMobile, theme }) {
 		horizontalOverflowPx,
 		topChromeHeightPx: maxTopChromeBottom,
 		topChromeElements: topChromeElements.slice(0, 8),
+		navLastItemVisible,
+		navLastItemBottom,
+		navBottom,
+		navLastItemClippedPx,
+		navLastItemText,
+		navCanScroll,
 		modalFooterClippedCount: modalFooterClipped.length,
 		modalFooterClipped,
 		crampedModalSectionsCount: crampedModalSections.length,

@@ -790,12 +790,18 @@ test("Guard-Hardener V8: cyrillic_mkb_k & detox_e_audio_dev_jargon catch real UI
 		const mkbFile = join(tmpDir, "mkb.tsx");
 		writeFileSync(mkbFile, `export const M = () => <span>К02.1 Кариес</span>;\n`, "utf8");
 		let mkbExit = 0;
+		let mkbStderr = "";
 		try {
-			execFileSync(process.execPath, [linterPath, mkbFile], { encoding: "utf8" });
+			execFileSync(process.execPath, [linterPath, mkbFile], {
+				encoding: "utf8",
+				stdio: ["ignore", "pipe", "pipe"],
+			});
 		} catch (e) {
 			mkbExit = e.status ?? 1;
+			mkbStderr = String(e.stderr ?? "");
 		}
 		assert.equal(mkbExit, 1, "CLI must fail on cyrillic_mkb_k > 0 even without --strict");
+		assert.match(mkbStderr, /cyrillic_mkb_k regression: 1 > 0/);
 	} finally {
 		rmSync(tmpDir, { recursive: true, force: true });
 	}

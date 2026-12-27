@@ -1381,3 +1381,159 @@ test("Guard-Hardener V16: glassmorphic .topbar (rgba 0.7 + backdrop-filter) slic
 		await browser.close();
 	}
 });
+
+test("Guard-Hardener V18: opaque sticky z-20 filters false TEXT_OVERLAP without blinding real collisions + navLastItemVisible telemetry", async () => {
+	const executablePath = resolveBrowserBin();
+	const browser = await chromium.launch({
+		headless: true,
+		...(executablePath ? { executablePath } : {}),
+		args: ["--no-sandbox", "--disable-setuid-sandbox", "--disable-gpu"],
+	});
+
+	try {
+		// 1. Nested opaque sticky z-20 tab bar (plans-tab_scroll_768x1024 shape) + window scroll => 0 false TEXT_OVERLAP
+		const page = await browser.newPage({ viewport: { width: 768, height: 1024 } });
+		await page.setContent(`
+			<!doctype html>
+			<html lang="ru">
+			<body style="margin:0;background:#ffffff;color:#0f172a;font-family:sans-serif;">
+				<div style="padding:0 16px;">
+					<div style="height:24px;">Верхний отступ</div>
+					<div class="sticky-wrapper">
+						<div style="position:sticky;top:0;z-index:20;height:48px;background:#ffffff;display:flex;align-items:center;border-bottom:1px solid #e2e8f0;">
+							<span style="font-size:14px;font-weight:600;">План лечения · Оптимум</span>
+						</div>
+						<div style="margin-top:-12px;">
+							<p style="margin:0;font-size:14px;line-height:24px;">Этап 1: Гигиена и санация полости рта</p>
+							<p style="margin:0;font-size:14px;line-height:24px;">Этап 2: Терапевтическая подготовка</p>
+						</div>
+					</div>
+					<div style="height:1200px;">Длинный контент</div>
+				</div>
+				<script>window.scrollTo(0, 32);</script>
+			</body>
+			</html>
+		`);
+		const stickyOk = await page.evaluate(runDomXrayProbeInPage, { isMobile: false, theme: "light" });
+		assert.equal(
+			stickyOk.textCollisionsCount,
+			0,
+			`Nested opaque sticky z-20 bar occluding scrolled-under text must NOT emit false TEXT_OVERLAP, got: ${JSON.stringify(stickyOk.textCollisions)}`,
+		);
+
+		// 2. Real collision #1: two overlapping texts INSIDE the same sticky z-20 bar => MUST still catch!
+		await page.setContent(`
+			<!doctype html>
+			<html lang="ru">
+			<body style="margin:0;background:#ffffff;color:#0f172a;font-family:sans-serif;">
+				<div style="position:sticky;top:0;z-index:20;height:48px;background:#ffffff;">
+					<span style="position:absolute;left:16px;top:12px;font-size:14px;">Таб первый длинный</span>
+					<span style="position:absolute;left:44px;top:14px;font-size:14px;">Таб второй наезд</span>
+				</div>
+			</body>
+			</html>
+		`);
+		const insideStickyBad = await page.evaluate(runDomXrayProbeInPage, { isMobile: false, theme: "light" });
+		assert.ok(insideStickyBad.textCollisionsCount >= 1, "Overlap INSIDE same sticky z-20 bar MUST still be caught");
+
+		// 3. Real collision #2: semi-transparent sticky bar (alpha 0.4) letting text bleed through => MUST still catch!
+		await page.setContent(`
+			<!doctype html>
+			<html lang="ru">
+			<body style="margin:0;background:#ffffff;color:#0f172a;font-family:sans-serif;">
+				<div style="position:sticky;top:0;z-index:20;height:48px;background:rgba(255,255,255,0.4);display:flex;align-items:center;">
+					<span style="font-size:14px;">Прозрачная шапка</span>
+				</div>
+				<div style="margin-top:-42px;">
+					<span style="font-size:14px;">Просвечивающий текст снизу</span>
+				</div>
+			</body>
+			</html>
+		`);
+		const translucentBad = await page.evaluate(runDomXrayProbeInPage, { isMobile: false, theme: "light" });
+		assert.ok(translucentBad.textCollisionsCount >= 1, "Text overlapping semi-transparent sticky bar MUST still be caught");
+
+		// 4. Real collision #3: higher z-index (z-30) text floating over sticky z-20 bar => MUST still catch!
+		await page.setContent(`
+			<!doctype html>
+			<html lang="ru">
+			<body style="margin:0;background:#ffffff;color:#0f172a;font-family:sans-serif;">
+				<div style="position:sticky;top:0;z-index:20;height:48px;background:#ffffff;display:flex;align-items:center;">
+					<span style="font-size:14px;">Полоса табов снизу</span>
+				</div>
+				<div style="position:relative;z-index:30;margin-top:-42px;">
+					<span style="font-size:14px;">Плавающий текст сверху z30</span>
+				</div>
+			</body>
+			</html>
+		`);
+		const higherZBad = await page.evaluate(runDomXrayProbeInPage, { isMobile: false, theme: "light" });
+		assert.ok(higherZBad.textCollisionsCount >= 1, "Higher z-30 text overlapping sticky z-20 bar MUST still be caught");
+
+		// 5. Real collision #4: normal non-sticky card overlap => MUST still catch!
+		await page.setContent(`
+			<!doctype html>
+			<html lang="ru">
+			<body style="margin:0;background:#ffffff;color:#0f172a;font-family:sans-serif;">
+				<div style="position:relative;width:300px;height:80px;">
+					<span style="position:absolute;left:10px;top:10px;font-size:14px;">Первая строка карточки</span>
+					<span style="position:absolute;left:30px;top:12px;font-size:14px;">Вторая строка наезд</span>
+				</div>
+			</body>
+			</html>
+		`);
+		const normalBad = await page.evaluate(runDomXrayProbeInPage, { isMobile: false, theme: "light" });
+		assert.ok(normalBad.textCollisionsCount >= 1, "Normal non-sticky text collision MUST still be caught");
+
+		// 6. navLastItemVisible telemetry: 1280x800 sidebar clipping last item by 4px vs fitting cleanly
+		await page.setViewportSize({ width: 1280, height: 800 });
+		await page.setContent(`
+			<!doctype html>
+			<html lang="ru">
+			<body style="margin:0;background:#ffffff;color:#0f172a;font-family:sans-serif;">
+				<aside class="sidebar" style="width:224px;height:800px;display:flex;flex-direction:column;box-sizing:border-box;">
+					<div class="brand-mark" style="height:49px;flex-shrink:0;">DENTE</div>
+					<nav style="height:600px;overflow-y:auto;display:flex;flex-direction:column;box-sizing:border-box;">
+						<a class="nav-item" href="#schedule" style="display:flex;align-items:center;height:302px;flex-shrink:0;">Расписание</a>
+						<a class="nav-item" href="#settings" style="display:flex;align-items:center;height:302px;flex-shrink:0;">Настройки</a>
+					</nav>
+					<div class="sidebar-footer" style="height:151px;flex-shrink:0;">Футер</div>
+				</aside>
+			</body>
+			</html>
+		`);
+		const navClipped = await page.evaluate(runDomXrayProbeInPage, { isMobile: false, theme: "light" });
+		assert.equal(navClipped.navLastItemVisible, false, "Expected navLastItemVisible=false when last item overflows nav by 4px");
+		assert.equal(navClipped.navLastItemClippedPx, 4);
+		assert.equal(navClipped.navLastItemBottom, 653);
+		assert.equal(navClipped.navBottom, 649);
+		assert.equal(navClipped.navLastItemText, "Настройки");
+		assert.equal(navClipped.navCanScroll, true);
+		const navWarnReport = evaluateDomXrayReport(navClipped, { state: "settings_1280x800" });
+		assert.ok(navWarnReport.warnings.some((w) => w.code === "NAV_LAST_ITEM_CLIPPED"));
+
+		await page.setContent(`
+			<!doctype html>
+			<html lang="ru">
+			<body style="margin:0;background:#ffffff;color:#0f172a;font-family:sans-serif;">
+				<aside class="sidebar" style="width:224px;height:800px;display:flex;flex-direction:column;box-sizing:border-box;">
+					<div class="brand-mark" style="height:49px;flex-shrink:0;">DENTE</div>
+					<nav style="height:600px;overflow-y:auto;display:flex;flex-direction:column;box-sizing:border-box;">
+						<a class="nav-item" href="#schedule" style="display:flex;align-items:center;height:290px;flex-shrink:0;">Расписание</a>
+						<a class="nav-item" href="#settings" style="display:flex;align-items:center;height:290px;flex-shrink:0;">Настройки</a>
+					</nav>
+					<div class="sidebar-footer" style="height:151px;flex-shrink:0;">Футер</div>
+				</aside>
+			</body>
+			</html>
+		`);
+		const navClean = await page.evaluate(runDomXrayProbeInPage, { isMobile: false, theme: "light" });
+		assert.equal(navClean.navLastItemVisible, true);
+		assert.equal(navClean.navLastItemClippedPx, 0);
+		assert.equal(navClean.navCanScroll, false);
+		const navCleanReport = evaluateDomXrayReport(navClean, { state: "settings_1280x800" });
+		assert.equal(navCleanReport.warnings.some((w) => w.code === "NAV_LAST_ITEM_CLIPPED"), false);
+	} finally {
+		await browser.close();
+	}
+});

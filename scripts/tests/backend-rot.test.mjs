@@ -9,6 +9,7 @@ import {
 	BACKEND_ROT_GUIDANCE,
 	BACKEND_ROT_MIGRATION_RULE_KEYS,
 	BACKEND_ROT_RULE_KEYS,
+	scanAcquiringAmountSilentZeroFallback,
 	scanApiErrorLeakStackOrSql,
 	scanApiRawMoneyDiv100,
 	scanBackendRotAst,
@@ -1017,4 +1018,60 @@ test("Guard-Hardener V17: crpt_mdlp_bearer_auth and unsupported_clinic_tz_format
 	assert.deepEqual(scanUnsupportedClinicTzFormat("apps/api/src/routes/dashboard.ts", cleanTz), []);
 	assert.deepEqual(scanUnsupportedClinicTzFormat("packages/shared/src/time/__tests__/clinicTime6G.test.ts", badTz), []);
 	assert.deepEqual(scanUnsupportedClinicTzFormat("packages/shared/src/time/clinicTime.ts", badTz), []);
+});
+
+test("Guard-Hardener V18: acquiring_amount_silent_zero_fallback catches inline/chain/unguarded ?? 0n while sparing guarded Payme & Sber reversePayment", () => {
+	const badSrc = `
+		export async function badStatus(data: Record<string, unknown>, payload: Record<string, unknown>) {
+			const a = readBigIntProp(data, "amount") ?? 0n;
+			const b = readBigIntProp(data, "amountTiyn") ?? 0n;
+			const c = readBigIntProp(data, "amount_received") ?? readBigIntProp(data, "amount_total") ?? readBigIntProp(data, "amount") ?? 0n;
+			const d = readYookassaAmountKopecks(data, "amount") ?? 0n;
+			const unguarded = readBigIntProp(payload, "Amount");
+			const e = unguarded ?? 0n;
+			return a + b + c + d + e;
+		}
+	`;
+	const badHits = scanAcquiringAmountSilentZeroFallback("apps/api/src/services/acquiring/testBadAdapter.ts", badSrc);
+	assert.equal(badHits.length, 5, `Expected 5 silent ?? 0n acquiring hits, got ${JSON.stringify(badHits)}`);
+	assert.ok(badHits.every((h) => h.rule === "acquiring_amount_silent_zero_fallback"));
+
+	const cleanSrc = `
+		// readBigIntProp(data, "amount") ?? 0n — comment ignored
+		export async function reversePayment(params: { amountKopecks?: bigint }) {
+			return { refundKopecks: params.amountKopecks ?? 0n };
+		}
+		export async function paymeWebhook(params: Record<string, unknown>, requiresPositiveAmount: boolean, hasAmountField: boolean) {
+			const parsedAmountTiyin = readBigIntProp(params, "amount");
+			if (requiresPositiveAmount) {
+				if (parsedAmountTiyin === undefined || parsedAmountTiyin <= 0n) {
+					throw new Error("bad amount");
+				}
+			} else if (hasAmountField && parsedAmountTiyin === undefined) {
+				throw new Error("invalid amount");
+			}
+			const amountTiyin = parsedAmountTiyin ?? 0n;
+			return amountTiyin;
+		}
+		export async function strictRefund(data: Record<string, unknown>) {
+			const refunded = readBigIntProp(data, "refundedAmount") ?? 0n;
+			return refunded;
+		}
+	`;
+	assert.deepEqual(
+		scanAcquiringAmountSilentZeroFallback("apps/api/src/services/acquiring/testCleanAdapter.ts", cleanSrc),
+		[],
+	);
+	assert.deepEqual(
+		scanAcquiringAmountSilentZeroFallback("apps/api/src/services/acquiring/__tests__/bad.test.ts", badSrc),
+		[],
+	);
+	assert.deepEqual(
+		scanAcquiringAmountSilentZeroFallback("apps/api/src/services/acquiring/acquiringProviderAdapter.ts", badSrc),
+		[],
+	);
+	assert.deepEqual(
+		scanAcquiringAmountSilentZeroFallback("apps/api/src/services/billing/other.ts", badSrc),
+		[],
+	);
 });
