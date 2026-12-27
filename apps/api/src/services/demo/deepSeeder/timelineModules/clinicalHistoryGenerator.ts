@@ -261,14 +261,14 @@ export function buildDeterministicTreatmentItems(
 	const sAnesthesia = findCatalogService(
 		catalogRows,
 		byCode,
-		"A11.07.012",
-		"Инъекционное введение лекарственных препаратов в челюстно-лицевую область (инфильтрационная анестезия)",
+		"B01.003.004.005",
+		"Инфильтрационная анестезия",
 		950,
 	);
 	const sCofferdam = findCatalogService(
 		catalogRows,
 		byCode,
-		"A16.07.002.009",
+		"A16.07.002",
 		"Изоляция операционного поля (наложение коффердама / раббердама)",
 		650,
 	);

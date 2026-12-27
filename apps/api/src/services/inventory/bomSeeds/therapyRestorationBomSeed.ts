@@ -14,7 +14,7 @@ export const THERAPY_RESTORATION_BOM_SEED: DefaultBomProcedureSeed = {
 	durationMinutes: 45,
 	materials: [
 		{
-			name: "Композит светоотверждаемый наногибридный Filtek Z250 / Estelite",
+			name: "Композит светоотверждаемый наногибридный",
 			category: "composite",
 			unit: "г",
 			quantityToDeduct: 0.35,
@@ -23,7 +23,7 @@ export const THERAPY_RESTORATION_BOM_SEED: DefaultBomProcedureSeed = {
 			criticalThreshold: 5,
 		},
 		{
-			name: "Адгезив самопротравливающий 7 пок. Single Bond Universal",
+			name: "Адгезив самопротравливающий универсальный",
 			category: "composite",
 			unit: "мл",
 			quantityToDeduct: 0.1,
@@ -41,7 +41,7 @@ export const THERAPY_RESTORATION_BOM_SEED: DefaultBomProcedureSeed = {
 			criticalThreshold: 3,
 		},
 		{
-			name: "Платок коффердама латексный Sanctuary Dental Dam",
+			name: "Платок коффердама латексный",
 			category: "ppe",
 			unit: "шт.",
 			quantityToDeduct: 1,

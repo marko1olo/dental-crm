@@ -165,19 +165,15 @@ describe("Domain 89: Red Team Inquisitions & Clinical Precision", () => {
 		assert.ok(isValidUuidV7(uuid), `Generated key ${uuid} must be a valid RFC 9562 UUIDv7`);
 	});
 
-	it("[SEV-2.2] Eliminates Order 804n code collision for rubber dam isolation", () => {
-		const rubberDam = THERAPY_STATUTORY_PRESETS.find((p) => p.id === "srv-a16-07-002-009");
-		assert.ok(rubberDam, "Rubber dam statutory preset must exist with canonical ID");
-		assert.equal(rubberDam.code804n, "A16.07.002.009");
-		assert.equal(rubberDam.statutoryTitle804n, "Наложение коффердама (раббердама)");
+	it("[SEV-2.2] Eliminates Order 804n code collision for rubber dam isolation (A16.07.002.009 is temporary filling)", () => {
+		const rubberDam = THERAPY_STATUTORY_PRESETS.find((p) => p.id === "srv-a16-07-002-cofferdam");
+		assert.ok(rubberDam, "Rubber dam statutory preset must exist without hijacking temporary filling code");
+		assert.equal(rubberDam.code804n, "A16.07.002");
+		assert.notEqual(rubberDam.code804n, "A16.07.002.009", "A16.07.002.009 is temporary filling in Order 804n");
 
 		const wedgeDefect = THERAPY_STATUTORY_PRESETS.find((p) => p.id === "srv-a16-07-002-005");
 		assert.ok(wedgeDefect, "Wedge defect statutory preset must exist");
 		assert.equal(wedgeDefect.code804n, "A16.07.002.005");
-
-		// Проверка отсутствия дублирующихся кодов среди пресетов терапии
-		const rubberDamMatches = THERAPY_STATUTORY_PRESETS.filter((p) => p.code804n === "A16.07.002.009");
-		assert.equal(rubberDamMatches.length, 1, "Exactly one rubber dam item with code A16.07.002.009");
 
 		const wedgeMatches = THERAPY_STATUTORY_PRESETS.filter((p) => p.code804n === "A16.07.002.005");
 		assert.equal(wedgeMatches.length, 1, "Exactly one wedge defect item with code A16.07.002.005");

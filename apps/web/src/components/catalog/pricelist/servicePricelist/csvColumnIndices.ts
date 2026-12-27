@@ -30,6 +30,6 @@ export const CATEGORY_CODE_FALLBACK: Record<string, string> = {
 	periodontics: "A16.07.018",
 	radiology: "A06.07.007",
 	consultation: "B01.065.001",
-	pediatric: "A16.07.002.009",
+	pediatric: "A16.07.002",
 	anesthesia: "B01.003.004.005",
 };

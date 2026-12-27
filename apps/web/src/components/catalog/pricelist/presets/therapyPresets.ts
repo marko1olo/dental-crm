@@ -233,9 +233,9 @@ export const THERAPY_ENDO_RETREAT_PRESETS: readonly ServicePricelistItem[] = [
 		],
 	},
 	{
-		id: "srv-a16-07-002-009",
-		code804n: "A16.07.002.009",
-		statutoryTitle804n: "Наложение коффердама (раббердама)",
+		id: "srv-a16-07-002-cofferdam",
+		code804n: "A16.07.002",
+		statutoryTitle804n: "Восстановление зуба пломбой (изоляция операционного поля)",
 		commercialTitle:
 			"Изоляция операционного поля системой коффердам",
 		category: "therapy",
