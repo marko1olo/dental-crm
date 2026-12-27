@@ -1,8 +1,8 @@
 import type { ProcedureMaterialNorm } from "../types";
 
 export const HYGIENE_NORMS: Record<string, readonly ProcedureMaterialNorm[]> = {
-	// A06.07.004: КЛКТ 3D диагностика
-	"A06.07.004": [
+	// A06.07.013: КЛКТ 3D диагностика
+	"A06.07.013": [
 		{
 			id: "norm-ct-protective-cover",
 			materialName: "Одноразовый чехол для позиционера томографа",

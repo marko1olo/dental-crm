@@ -1,5 +1,4 @@
 import React from "react";
-import { Percent } from "lucide-react";
 import { formatKopecksToRubExact } from "../roadmapPriceHelpers.js";
 
 export interface RoadmapHeroProgressCardProps {
@@ -35,8 +34,7 @@ export const RoadmapHeroProgressCard: React.FC<RoadmapHeroProgressCardProps> = (
 				</div>
 
 				<div className="roadmap-percent-pill" data-testid="roadmap-percent-pill">
-					<Percent className="w-3.5 h-3.5" />
-					<span>{progressPercent}% выполнено</span>
+					<span className="tabular-nums">{progressPercent}% выполнено</span>
 				</div>
 			</div>
 

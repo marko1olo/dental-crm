@@ -55,7 +55,7 @@ describe("TreatmentPlanRoadmap — Completed Badges and Dates", () => {
 		);
 
 		assert.ok(!html.includes("Записаться на этот этап"), "Booking button must NOT be rendered for completed stage");
-		assert.ok(html.includes("Пройден на приеме 12.10.2026"), "Must render «Пройден на приеме 12.10.2026»");
+		assert.ok(html.includes("Пройден на приёме 12.10.2026"), "Must render «Пройден на приёме 12.10.2026»");
 		assert.ok(html.includes("roadmap-stage-completed-badge"), "Must have class roadmap-stage-completed-badge");
 	});
 
@@ -68,7 +68,7 @@ describe("TreatmentPlanRoadmap — Completed Badges and Dates", () => {
 					userRole={role}
 				/>,
 			);
-			assert.equal(html.includes("Нормы расхода ТМЦ и себестоимость этапа"), false, `Role ${role} must not see materials cost accordion`);
+			assert.equal(html.includes("Расход материалов и себестоимость"), false, `Role ${role} must not see materials cost accordion`);
 			assert.equal(html.includes("Себестоимость:"), false, `Role ${role} must not see cost label`);
 			assert.equal(html.includes("Маржа:"), false, `Role ${role} must not see margin label`);
 		}
@@ -82,7 +82,7 @@ describe("TreatmentPlanRoadmap — Completed Badges and Dates", () => {
 				userRole="owner"
 			/>,
 		);
-		assert.ok(html.includes("Нормы расхода ТМЦ и себестоимость этапа"), "Owner must see materials cost accordion");
+		assert.ok(html.includes("Расход материалов и себестоимость"), "Owner must see materials cost accordion");
 		assert.ok(html.includes("Себестоимость:"), "Owner must see stage cost summary");
 		assert.ok(html.includes("Маржа:"), "Owner must see stage margin summary");
 
@@ -94,6 +94,6 @@ describe("TreatmentPlanRoadmap — Completed Badges and Dates", () => {
 				canViewMaterialsEconomics={true}
 			/>,
 		);
-		assert.ok(htmlWithFlag.includes("Нормы расхода ТМЦ и себестоимость этапа"));
+		assert.ok(htmlWithFlag.includes("Расход материалов и себестоимость"));
 	});
 });

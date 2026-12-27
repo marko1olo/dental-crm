@@ -23,7 +23,7 @@ import {
 	reconcileAutoSuggestions,
 } from "../odontogram/treatmentEstimatorPricing";
 import type { PlanPriceCatalogItem } from "../treatment-plans/planPricing";
-import { DENTAL_FAST_PRESCRIPTION_SETS } from "../prescriptions/PrescriptionPrintModal";
+import { CANONICAL_DENTAL_DRUGS, DENTAL_FAST_PRESCRIPTION_SETS } from "../prescriptions/prescriptionCatalogData";
 import type { DiaryState } from "../../lib/protocols/protocolTypes";
 import {
 	completeClinicalVisitAndAssembleEstimate,
@@ -221,11 +221,11 @@ describe("Clinical Visit & SOAP Diary Ergonomics Engine", () => {
 		it("should contain all 5 top anesthetics", () => {
 			assert.equal(ANESTHESIA_QUICK_PRESETS.length, 5);
 			const labels = ANESTHESIA_QUICK_PRESETS.map((a) => a.label);
-			assert.ok(labels.includes("Ультракаин Д-С"));
-			assert.ok(labels.includes("Ультракаин Д-С Форте"));
-			assert.ok(labels.includes("Септанест"));
-			assert.ok(labels.includes("Скандонест 3%"));
-			assert.ok(labels.includes("Лидокаин 2%"));
+			assert.ok(labels.includes("Артикаин 1:200 000"));
+			assert.ok(labels.includes("Артикаин 1:100 000"));
+			assert.ok(labels.includes("Мепивакаин 3%"));
+			assert.ok(labels.includes("Аппликационная (гель)"));
+			assert.ok(labels.includes("Без анестезии"));
 		});
 
 		it("should non-destructively append anesthesia to treatmentDescription", () => {
@@ -485,12 +485,12 @@ describe("Clinical Visit & SOAP Diary Ergonomics Engine", () => {
 			for (const set of DENTAL_FAST_PRESCRIPTION_SETS) {
 				assert.ok(set.drugIds.length > 0 && set.drugIds.length <= 4);
 				for (const drugId of set.drugIds) {
-					const drugExists = DENTAL_PRESCRIPTION_DRUG_CATALOG.some(
+					const drugExists = CANONICAL_DENTAL_DRUGS.some(
 						(d) => d.id === drugId,
 					);
 					assert.ok(
 						drugExists,
-						`Drug preset ${drugId} in set ${set.id} must exist in DENTAL_PRESCRIPTION_DRUG_CATALOG`,
+						`Drug preset ${drugId} in set ${set.id} must exist in CANONICAL_DENTAL_DRUGS`,
 					);
 				}
 			}
@@ -951,11 +951,19 @@ describe("Clinical Visit & SOAP Diary Ergonomics Engine", () => {
 			assert.equal(key2, "dente_visit_draft_vis-chair-2");
 			assert.notEqual(key1, key2);
 
-			const hookKey1 = getIsolatedVisitDraftKey("vis-chair-1");
-			const hookKey2 = getIsolatedVisitDraftKey("vis-chair-2");
-			assert.equal(hookKey1, "dente_visit_draft_vis-chair-1");
-			assert.equal(hookKey2, "dente_visit_draft_vis-chair-2");
+			// Without orgId -> honest unscoped_pending isolation bucket
+			const hookKeyUnscoped1 = getIsolatedVisitDraftKey("vis-chair-1");
+			const hookKeyUnscoped2 = getIsolatedVisitDraftKey("vis-chair-2");
+			assert.equal(hookKeyUnscoped1, "dente_visit_draft_vis-chair-1:unscoped_pending");
+			assert.equal(hookKeyUnscoped2, "dente_visit_draft_vis-chair-2:unscoped_pending");
 			assert.equal(verifyZeroDraftCollision("vis-chair-1", "vis-chair-2"), true);
+
+			// With explicit orgId -> strict cross-tenant isolation between 2 clinics
+			const orgAKey = getIsolatedVisitDraftKey("vis-chair-1", "org-clinic-a");
+			const orgBKey = getIsolatedVisitDraftKey("vis-chair-1", "org-clinic-b");
+			assert.equal(orgAKey, "dente_visit_draft_vis-chair-1:org-clinic-a");
+			assert.equal(orgBKey, "dente_visit_draft_vis-chair-1:org-clinic-b");
+			assert.notEqual(orgAKey, orgBKey);
 		});
 	});
 

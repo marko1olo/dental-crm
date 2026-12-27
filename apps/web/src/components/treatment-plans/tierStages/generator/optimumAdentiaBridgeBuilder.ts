@@ -27,7 +27,7 @@ export function buildOptimum3ToothBridge(
 			catalog,
 			validDiscountPct,
 			{
-				customTitle: "Имплантация Straumann Roxolid SLActive в области зуба №" + tooth1,
+				customTitle: "Имплантация титан-циркониевым имплантатом с гидрофильной поверхностью в области зуба №" + tooth1,
 				isDemoMode: isDemo,
 			},
 		),
@@ -42,7 +42,7 @@ export function buildOptimum3ToothBridge(
 			catalog,
 			validDiscountPct,
 			{
-				customTitle: "Имплантация Straumann Roxolid SLActive в области зуба №" + tooth3,
+				customTitle: "Имплантация титан-циркониевым имплантатом с гидрофильной поверхностью в области зуба №" + tooth3,
 				isDemoMode: isDemo,
 			},
 		),
@@ -59,7 +59,7 @@ export function buildOptimum3ToothBridge(
 			catalog,
 			validDiscountPct,
 			{
-				customTitle: "Премиальный мостовидный протез E.max / Katana UTML на 2 имплантатах Straumann (№" + tooth1 + ", №" + tooth2 + ", №" + tooth3 + ")",
+				customTitle: "Мостовидный протез из диоксида циркония и стеклокерамики на 2 имплантатах (№" + tooth1 + ", №" + tooth2 + ", №" + tooth3 + ")",
 				relatedToothNumbers: [tooth1, tooth2, tooth3],
 				isDemoMode: isDemo,
 			},

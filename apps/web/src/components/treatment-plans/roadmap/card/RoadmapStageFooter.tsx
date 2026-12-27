@@ -1,6 +1,7 @@
 import React from "react";
 import { CalendarPlus, CheckCircle2, Receipt } from "lucide-react";
-import { rublesToKopecks } from "@dental/shared";
+import { formatClinicDate, rublesToKopecks } from "@dental/shared";
+import { useAppStore } from "../../../../store/appStore";
 import { formatKopecksToRubExact } from "../roadmapPriceHelpers.js";
 import type { RoadmapStageData } from "../types.js";
 import { DenteButton } from "../../../ui/DenteButton";
@@ -20,6 +21,7 @@ export const RoadmapStageFooter: React.FC<FooterProps> = ({
 	onSendStageToInvoice,
 	onBookStage,
 }) => {
+	const clinicTimezone = useAppStore((s) => s.dashboard?.clinicSettings?.profile?.timezone ?? "Europe/Moscow");
 	const totalKopecks =
 		typeof stage.totalKopecks === "number" ? stage.totalKopecks : rublesToKopecks(stage.totalRub || 0);
 
@@ -38,13 +40,13 @@ export const RoadmapStageFooter: React.FC<FooterProps> = ({
 				)}
 			</div>
 
-			<div className="flex items-center gap-2 flex-wrap">
-				<div className="flex items-center gap-1.5">
+			<div className="flex items-center gap-2 flex-wrap w-full sm:w-auto sm:justify-end">
+				<div className="flex items-center gap-2 flex-wrap">
 					<DenteButton
 						variant="secondary"
 						size="sm"
 						onClick={onSendStageToVisit}
-						className="max-md:min-h-[44px]"
+						className="roadmap-stage-action-btn max-md:min-h-[44px]"
 						data-testid={`roadmap-send-to-visit-${stage.stageNumber}`}
 						title="Перенести услуги этапа в текущий приём врача"
 						leftIcon={<CalendarPlus className="w-3.5 h-3.5 text-[var(--primary)]" />}
@@ -55,7 +57,7 @@ export const RoadmapStageFooter: React.FC<FooterProps> = ({
 						variant="secondary"
 						size="sm"
 						onClick={onSendStageToInvoice}
-						className="max-md:min-h-[44px] !bg-[var(--primary-soft)] !border-[var(--primary)]/40 !text-[var(--primary)]"
+						className="roadmap-stage-action-btn max-md:min-h-[44px] !bg-[var(--primary-soft)] !border-[var(--primary)]/40 !text-[var(--primary)] dark:!text-[var(--primary-text,#5eead4)]"
 						data-testid={`roadmap-send-to-invoice-${stage.stageNumber}`}
 						title="Перенести услуги этапа в кассовый счёт на оплату"
 						leftIcon={<Receipt className="w-3.5 h-3.5" />}
@@ -77,15 +79,15 @@ export const RoadmapStageFooter: React.FC<FooterProps> = ({
 						</span>
 						<span className="flex items-center gap-1 text-xs font-semibold text-emerald-700 dark:text-emerald-300">
 							<CheckCircle2 className="w-3.5 h-3.5 text-emerald-500 dark:text-emerald-400" />
-							{`Пройден на приеме ${todayRu || new Date().toLocaleDateString("ru-RU")}`}
+							{`Пройден на приёме ${todayRu || formatClinicDate(new Date(), { timeZone: clinicTimezone, dateFormatStyle: "dmy_dot" })}`}
 						</span>
 					</div>
 				) : (
 					<DenteButton
-						variant="secondary"
+						variant="primary"
 						size="md"
 						onClick={onBookStage}
-						className="roadmap-book-stage-btn max-md:min-h-[44px] !border-[var(--primary)] !text-[var(--primary)]"
+						className="roadmap-book-stage-btn max-md:w-full max-md:min-h-[44px]"
 						data-testid={`book-stage-btn-${stage.stageNumber}`}
 						leftIcon={<CalendarPlus className="w-4 h-4" />}
 					>

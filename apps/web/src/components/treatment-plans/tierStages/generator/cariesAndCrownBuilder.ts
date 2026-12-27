@@ -16,7 +16,7 @@ export function handleCariesTooth(num: number, ctx: TierGeneratorContext): void 
 				catalog,
 				validDiscountPct,
 				{
-					customTitle: "Пломбирование зуба №" + num + " базовым световым композитом Gradia",
+					customTitle: "Пломбирование зуба №" + num + " базовым светоотверждаемым композитом",
 					isDemoMode: isDemo,
 				},
 			),
@@ -34,7 +34,7 @@ export function handleCariesTooth(num: number, ctx: TierGeneratorContext): void 
 				catalog,
 				validDiscountPct,
 				{
-					customTitle: "Лечение кариеса зуба №" + num + " нанокомпозитом Estelite / Filtek с анатомической стратификацией",
+					customTitle: "Лечение кариеса зуба №" + num + " нанокомпозитом с анатомической стратификацией",
 					isDemoMode: isDemo,
 				},
 			),
@@ -52,7 +52,7 @@ export function handleCariesTooth(num: number, ctx: TierGeneratorContext): void 
 				catalog,
 				validDiscountPct,
 				{
-					customTitle: "Художественная реставрация зуба №" + num + " под микроскопом премиальным нанокомпозитом (Enamel Plus / Asteria)",
+					customTitle: "Художественная реставрация зуба №" + num + " под микроскопом наногибридным композитом",
 					isDemoMode: isDemo,
 				},
 			),
@@ -69,7 +69,7 @@ export function handleCrownTooth(num: number, ctx: TierGeneratorContext): void {
 		const defEmax = SERVICES_CATALOG_DICTIONARY.CrownEmaxCeramic;
 		stage3Items.push(createPlanItem("s3-crown-" + num, 3, "stage_3_orthopedics", defEmax, num, catalog, validDiscountPct, { isDemoMode: isDemo }));
 	} else {
-		// Премиум: коронка из многослойного диоксида циркония Katana Zirconia с расширенной гарантией 10 лет
+		// Премиум: коронка из многослойного диоксида циркония с расширенной гарантией 10 лет
 		const defZirc = SERVICES_CATALOG_DICTIONARY.CrownZirconia;
 		stage3Items.push(
 			createPlanItem(
@@ -81,7 +81,7 @@ export function handleCrownTooth(num: number, ctx: TierGeneratorContext): void {
 				catalog,
 				validDiscountPct,
 				{
-					customTitle: "Восстановление зуба №" + num + " коронкой Multi-Layer диоксид циркония Katana (расширенная гарантия 10 лет)",
+					customTitle: "Восстановление зуба №" + num + " коронкой из многослойного диоксида циркония (гарантия 10 лет)",
 					isDemoMode: isDemo,
 				},
 			),

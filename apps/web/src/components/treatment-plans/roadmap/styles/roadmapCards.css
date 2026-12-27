@@ -39,6 +39,7 @@
 	justify-content: space-between;
 	gap: 0.75rem;
 	margin-bottom: 0.75rem;
+	flex-wrap: wrap;
 }
 
 .roadmap-stage-num-badge {
@@ -78,6 +79,9 @@
 	font-weight: 700;
 	color: var(--ink);
 	line-height: 1.35;
+	word-break: normal;
+	overflow-wrap: break-word;
+	hyphens: none;
 }
 
 .roadmap-stage-desc {
@@ -85,6 +89,7 @@
 	color: var(--muted);
 	margin-top: 0.125rem;
 	line-height: 1.4;
+	word-break: normal;
 }
 
 .roadmap-stage-status-badge {

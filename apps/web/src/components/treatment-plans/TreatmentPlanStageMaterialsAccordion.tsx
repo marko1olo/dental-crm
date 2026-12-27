@@ -2,6 +2,7 @@ import React, { useMemo } from "react";
 import { ChevronDown, ChevronUp, Package, TrendingUp } from "lucide-react";
 import type { PlanStageMaterialRequirement, StageMaterialCostSummary } from "./types";
 import { formatKopecksToRub } from "@dental/shared";
+import { pluralizeRu } from "../../lib/russianPlural";
 import { DenteButton } from "../ui/DenteButton";
 import { DenteVirtualTable, type DenteVirtualColumn } from "../ui/DenteVirtualTable";
 
@@ -27,6 +28,12 @@ export interface TreatmentPlanStageMaterialsAccordionProps {
 	readonly materialSummary: StageMaterialCostSummary;
 }
 
+interface MaterialGroup {
+	readonly key: string;
+	readonly procedureLabel: string;
+	readonly items: readonly PlanStageMaterialRequirement[];
+}
+
 export const TreatmentPlanStageMaterialsAccordion: React.FC<TreatmentPlanStageMaterialsAccordionProps> = ({
 	showMaterials,
 	setShowMaterials,
@@ -42,18 +49,37 @@ export const TreatmentPlanStageMaterialsAccordion: React.FC<TreatmentPlanStageMa
 	);
 	const effectiveUnpricedCount = Math.max(unpricedCount, materialSummary.unpricedCount ?? 0);
 	const hasUnpricedItems = effectiveUnpricedCount > 0;
+	const hasDeficit = materialSummary.hasDeficit || presentationMaterials.some((m) => m.isDeficit);
+
+	const groupedMaterials = useMemo<readonly MaterialGroup[]>(() => {
+		const map = new Map<string, { procedureLabel: string; items: PlanStageMaterialRequirement[] }>();
+		for (const mat of presentationMaterials) {
+			const label = mat.toothNumber ? `${mat.procedureName} (зуб ${mat.toothNumber})` : mat.procedureName;
+			const key = label || "Общие материалы";
+			const existing = map.get(key);
+			if (existing) {
+				existing.items.push(mat);
+			} else {
+				map.set(key, { procedureLabel: key, items: [mat] });
+			}
+		}
+		return Array.from(map.entries()).map(([key, value]) => ({
+			key,
+			procedureLabel: value.procedureLabel,
+			items: value.items,
+		}));
+	}, [presentationMaterials]);
+
+	const unpricedPosWord = pluralizeRu(effectiveUnpricedCount, "позиции", "позиций", "позиций");
 
 	const columns = useMemo<readonly DenteVirtualColumn<PlanStageMaterialRequirement>[]>(() => [
 		{
 			key: "materialName",
-			header: "Материал (клиническая норма)",
+			header: "Материал",
 			render: (mat) => (
-				<div>
-					<span className="font-medium truncate block max-w-xs text-[var(--ink)]">{mat.materialName}</span>
-					<span className="block text-[10px] text-[var(--ink-muted)] truncate max-w-xs">
-						{mat.procedureName} {mat.toothNumber ? `(№${mat.toothNumber})` : ""}
-					</span>
-				</div>
+				<span className="font-medium text-[var(--ink)] break-normal leading-snug block">
+					{mat.materialName}
+				</span>
 			),
 		},
 		{
@@ -61,7 +87,7 @@ export const TreatmentPlanStageMaterialsAccordion: React.FC<TreatmentPlanStageMa
 			header: "Расход",
 			align: "center",
 			render: (mat) => (
-				<span className="font-mono font-bold">
+				<span className="font-mono tabular-nums whitespace-nowrap text-[var(--ink)]">
 					{mat.quantityRequired} {mat.unitOfMeasure}
 				</span>
 			),
@@ -71,7 +97,7 @@ export const TreatmentPlanStageMaterialsAccordion: React.FC<TreatmentPlanStageMa
 			header: "Уч. цена",
 			align: "right",
 			render: (mat) => (
-				<span className="font-mono tabular-nums text-[var(--ink-muted)]">
+				<span className="font-mono tabular-nums whitespace-nowrap text-[var(--ink-muted)]">
 					{renderOptionalMoneyLabel(mat.unitCostKopecks)}
 				</span>
 			),
@@ -81,7 +107,7 @@ export const TreatmentPlanStageMaterialsAccordion: React.FC<TreatmentPlanStageMa
 			header: "Сумма",
 			align: "right",
 			render: (mat) => (
-				<span className="font-mono tabular-nums font-bold text-[var(--ink)]">
+				<span className="font-mono tabular-nums whitespace-nowrap font-semibold text-[var(--ink)]">
 					{renderOptionalMoneyLabel(mat.totalCostKopecks)}
 				</span>
 			),
@@ -89,14 +115,18 @@ export const TreatmentPlanStageMaterialsAccordion: React.FC<TreatmentPlanStageMa
 		{
 			key: "stock",
 			header: "Склад",
-			align: "center",
+			align: "right",
 			render: (mat) => (
-				<span className="font-mono">
+				<span className="font-mono tabular-nums whitespace-nowrap">
 					{mat.inStockQuantity !== undefined ? (
 						mat.isDeficit ? (
-							<span className="text-rose-600 font-bold">Дефицит ({mat.inStockQuantity} в наличии)</span>
+							<span className="text-rose-700 dark:text-rose-400 font-semibold">
+								{mat.inStockQuantity <= 0
+									? `Нет на складе (${mat.inStockQuantity} ${mat.unitOfMeasure})`
+									: `Мало (${mat.inStockQuantity} ${mat.unitOfMeasure})`}
+							</span>
 						) : (
-							<span className="text-emerald-600 dark:text-emerald-400">
+							<span className="text-emerald-700 dark:text-emerald-400">
 								{mat.inStockQuantity} {mat.unitOfMeasure}
 							</span>
 						)
@@ -109,68 +139,132 @@ export const TreatmentPlanStageMaterialsAccordion: React.FC<TreatmentPlanStageMa
 	], []);
 
 	return (
-		<div className="border-t border-[var(--line,var(--border,#cbd5e1))]">
+		<div className="border-t border-[var(--line,var(--border,#cbd5e1))] my-3 -mx-[1.125rem] px-[1.125rem]">
 			<DenteButton
 				variant="ghost"
 				size="sm"
+				multiline
 				onClick={() => setShowMaterials((prev) => !prev)}
-				className="!w-full !justify-between !px-4 !py-1.5 !rounded-none max-md:!min-h-[44px] text-xs font-bold text-[var(--ink)] bg-[var(--paper-soft)] hover:bg-[var(--paper-strong,var(--paper))]"
+				className="!w-full !justify-between !items-start sm:!items-center !px-0 !py-2.5 !rounded-none max-md:!min-h-[44px] text-xs font-semibold text-[var(--ink)] hover:bg-transparent"
+				data-testid="toggle-materials-accordion-btn"
 			>
-				<div className="flex items-center gap-2 min-w-0">
-					<Package size={15} className="text-[var(--primary)] shrink-0" />
-					<span className="truncate">Нормы расхода ТМЦ и себестоимость этапа ({presentationMaterials.length} поз.)</span>
-				</div>
-				<div className="flex items-center gap-2 sm:gap-3 shrink-0">
-						<span className="font-mono tabular-nums text-[var(--ink-muted)] text-[11px] hidden sm:inline">
-						Себестоимость: <strong className="text-[var(--ink)]">{renderOptionalMoneyLabel(materialSummary.totalMaterialsCostKopecks)}</strong>
-						{hasUnpricedItems ? ` (неполная, без цены: ${effectiveUnpricedCount} поз.)` : ""}
-					</span>
-					<span className="font-mono tabular-nums text-emerald-600 dark:text-emerald-400 text-[11px]">
-						Маржа: <strong>{renderOptionalPercentLabel(materialSummary.marginPercent)}</strong>
-					</span>
-					{showMaterials ? <ChevronUp size={15} className="shrink-0" /> : <ChevronDown size={15} className="shrink-0" />}
+				<div className="flex flex-col sm:flex-row sm:items-center justify-between gap-1.5 sm:gap-3 w-full min-w-0">
+					<div className="flex items-center gap-2 min-w-0">
+						<Package size={15} className="text-[var(--primary)] shrink-0" />
+						<span className="break-normal font-semibold text-[var(--ink)]">
+							{`Расход материалов и себестоимость (${presentationMaterials.length})`}
+						</span>
+					</div>
+					<div className="flex items-center gap-x-3 gap-y-1 flex-wrap text-[11px] sm:justify-end">
+						<span className="font-mono tabular-nums text-[var(--ink-muted)]">
+							Себестоимость:{" "}
+							<strong className="text-[var(--ink)]">
+								{renderOptionalMoneyLabel(materialSummary.totalMaterialsCostKopecks)}
+							</strong>
+							{hasUnpricedItems ? ` (без цены: ${effectiveUnpricedCount})` : ""}
+						</span>
+						<span className="font-mono tabular-nums text-emerald-700 dark:text-emerald-400">
+							Маржа: <strong>{renderOptionalPercentLabel(materialSummary.marginPercent)}</strong>
+						</span>
+						{showMaterials ? (
+							<ChevronUp size={15} className="shrink-0 text-[var(--ink-muted)]" />
+						) : (
+							<ChevronDown size={15} className="shrink-0 text-[var(--ink-muted)]" />
+						)}
+					</div>
 				</div>
 			</DenteButton>
 
 			{showMaterials && (
-				<div className="p-4 border-t border-[var(--line)] bg-[var(--paper-soft)] space-y-3 text-xs">
-					<DenteVirtualTable<PlanStageMaterialRequirement>
-						rows={[...presentationMaterials]}
-						columns={columns}
-						getRowKey={(mat) => mat.id}
-						rowHeightPx={44}
-						containerHeightPx={Math.min(280, Math.max(120, presentationMaterials.length * 46 + 42))}
-						renderMobileCard={(mat) => (
-							<div className="space-y-1 text-xs">
-								<div className="flex items-center justify-between gap-2">
-									<span className="font-medium text-[var(--ink)] truncate">{mat.materialName}</span>
-									<strong className="font-mono tabular-nums text-[var(--ink)] shrink-0">
-										{renderOptionalMoneyLabel(mat.totalCostKopecks)}
-									</strong>
+				<div className="pb-3 pt-1 space-y-3 text-xs">
+					{groupedMaterials.map((group) => (
+						<div key={group.key} className="space-y-1.5">
+							{groupedMaterials.length > 0 && group.procedureLabel && (
+								<div className="text-[11px] font-medium text-[var(--ink-muted)] break-normal">
+									{group.procedureLabel}
 								</div>
-								<div className="flex items-center justify-between gap-2 text-[11px] text-[var(--ink-muted)]">
-									<span className="truncate">{mat.procedureName}</span>
-									<span className="font-mono shrink-0">{mat.quantityRequired} {mat.unitOfMeasure}</span>
-								</div>
-							</div>
-						)}
-					/>
+							)}
 
-					<div className="flex flex-wrap items-center justify-between gap-2 px-3 py-2 bg-[var(--paper-strong,var(--paper,#ffffff))] border-t border-[var(--line)] text-[11px] rounded-lg">
-						<div><span className="text-[var(--ink-muted)]">Выручка: </span><strong className="font-mono tabular-nums text-[var(--ink)]">{renderOptionalMoneyLabel(materialSummary.serviceRevenueKopecks)}</strong></div>
+							{/* Full-height DenteVirtualTable on PC + flat divider cards on mobile (no clipping, no nested boxes) */}
+							<DenteVirtualTable<PlanStageMaterialRequirement>
+								rows={[...group.items]}
+								columns={columns}
+								getRowKey={(mat) => mat.id}
+								rowHeightPx={46}
+								containerHeightPx={
+									group.items.length <= 20
+										? Math.max(240, group.items.length * 128 + 80)
+										: 640
+								}
+								className="!border-0 !border-t !border-b !rounded-none !bg-transparent"
+								renderMobileCard={(mat) => (
+									<div className="space-y-1 text-xs">
+										<div className="flex items-start justify-between gap-2">
+											<span className="font-medium text-[var(--ink)] break-normal leading-snug min-w-0">
+												{mat.materialName}
+											</span>
+											<strong className="font-mono tabular-nums text-[var(--ink)] shrink-0 whitespace-nowrap">
+												{renderOptionalMoneyLabel(mat.totalCostKopecks)}
+											</strong>
+										</div>
+										<div className="flex items-center justify-between gap-2 flex-wrap text-[11px] text-[var(--ink-muted)] font-mono tabular-nums">
+											<span>{`${mat.quantityRequired} ${mat.unitOfMeasure} × ${renderOptionalMoneyLabel(mat.unitCostKopecks)}`}</span>
+											{mat.inStockQuantity !== undefined ? (
+												mat.isDeficit ? (
+													<span className="text-rose-700 dark:text-rose-400 font-semibold">
+														{mat.inStockQuantity <= 0
+															? `Нет на складе (${mat.inStockQuantity} ${mat.unitOfMeasure})`
+															: `Мало (${mat.inStockQuantity} ${mat.unitOfMeasure})`}
+													</span>
+												) : (
+													<span className="text-emerald-700 dark:text-emerald-400">
+														{`На складе: ${mat.inStockQuantity} ${mat.unitOfMeasure}`}
+													</span>
+												)
+											) : (
+												<span>Склад не связан</span>
+											)}
+										</div>
+									</div>
+								)}
+							/>
+						</div>
+					))}
+
+					<div className="flex flex-col sm:flex-row sm:flex-wrap sm:items-center justify-between gap-2 pt-2.5 border-t border-[var(--line)] text-[11px]">
 						<div>
-							<span className="text-[var(--ink-muted)]">Себестоимость ТМЦ: </span>
-							<strong className="font-mono tabular-nums text-[var(--ink)]">{renderOptionalMoneyLabel(materialSummary.totalMaterialsCostKopecks)}</strong>
+							<span className="text-[var(--ink-muted)]">Выручка этапа: </span>
+							<strong className="font-mono tabular-nums text-[var(--ink)]">
+								{renderOptionalMoneyLabel(materialSummary.serviceRevenueKopecks)}
+							</strong>
+						</div>
+						<div>
+							<span className="text-[var(--ink-muted)]">Себестоимость материалов: </span>
+							<strong className="font-mono tabular-nums text-[var(--ink)]">
+								{renderOptionalMoneyLabel(materialSummary.totalMaterialsCostKopecks)}
+							</strong>
 							{hasUnpricedItems && (
-								<span className="text-[var(--ink-muted)]">
-									{` (не указана закупочная цена у ${effectiveUnpricedCount} поз.)`}
+								<span className="text-amber-700 dark:text-amber-400 font-medium">
+									{` (не указана закупочная цена у ${effectiveUnpricedCount} ${unpricedPosWord})`}
 								</span>
 							)}
 						</div>
-						<div className="text-emerald-600 dark:text-emerald-400 font-bold flex items-center gap-1">
-							<TrendingUp size={13} />
-							<span>Валовая маржа: <span className="font-mono tabular-nums">{renderOptionalMoneyLabel(materialSummary.grossMarginKopecks)}</span> ({renderOptionalPercentLabel(materialSummary.marginPercent)})</span>
+						<div className="text-emerald-700 dark:text-emerald-400 font-bold flex items-center gap-1">
+							<TrendingUp size={13} className="shrink-0" />
+							<span>
+								Валовая маржа:{" "}
+								<span className="font-mono tabular-nums">
+									{renderOptionalMoneyLabel(materialSummary.grossMarginKopecks)}
+								</span>{" "}
+								({renderOptionalPercentLabel(materialSummary.marginPercent)})
+							</span>
 						</div>
+					</div>
+
+					<div className="text-[11px] text-[var(--ink-muted)] leading-snug" data-testid="materials-negative-stock-note">
+						{hasDeficit
+							? "Некоторых материалов не хватает на складе — списание в минус разрешено, приём не блокируется."
+							: "Списание в минус разрешено — при нехватке остатков приём не блокируется."}
 					</div>
 				</div>
 			)}

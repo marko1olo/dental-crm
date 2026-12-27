@@ -52,7 +52,7 @@ export const RoadmapTaxDeductionBanner: React.FC<RoadmapTaxDeductionBannerProps>
 					variant="secondary"
 					size="sm"
 					onClick={onRequestTaxCertificate}
-					className="max-md:min-h-[44px]"
+					className="max-md:w-full max-md:min-h-[44px]"
 					data-testid="request-tax-cert-btn"
 					leftIcon={<FileBadge className="w-3.5 h-3.5 text-[var(--primary)]" />}
 				>

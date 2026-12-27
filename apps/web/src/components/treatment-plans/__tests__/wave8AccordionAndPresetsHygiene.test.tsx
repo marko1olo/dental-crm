@@ -147,8 +147,9 @@ describe("Wave 8 — TreatmentPlanStageMaterialsAccordion kopecks formatting", (
 			/>,
 		);
 		assert.ok(html.includes("Цена не указана"));
-		assert.ok(html.includes("не указана закупочная цена у 1 поз."));
-		assert.ok(html.includes("(неполная, без цены: 1 поз.)"));
+		assert.ok(html.includes("не указана закупочная цена у 1 позиции"));
+		assert.ok(html.includes("(без цены: 1)"));
+		assert.ok(html.includes("Списание в минус разрешено"));
 		assert.equal(html.includes("NaN"), false);
 		assert.equal(html.includes("999"), false);
 	});
@@ -169,6 +170,46 @@ describe("Wave 8 — TreatmentPlanStageMaterialsAccordion kopecks formatting", (
 		assert.ok(html.includes("1\u00A0234,50\u00A0₽"));
 		assert.ok(html.includes("72%"));
 		assert.equal(html.includes("Валовая маржа:"), false);
+	});
+
+	it("uses human-readable stock labels for zero vs positive deficit without 'Дефицит'", () => {
+		const emptyRow = makeRequirement({
+			id: "mat-empty",
+			materialName: "Протравочный гель",
+			unitOfMeasure: "мл",
+			inStockQuantity: 0,
+			isDeficit: true,
+			deficitQuantity: 1,
+		});
+		const lowRow = makeRequirement({
+			id: "mat-low",
+			materialName: "Аппликатор",
+			unitOfMeasure: "шт.",
+			inStockQuantity: 1,
+			quantityRequired: 3,
+			isDeficit: true,
+			deficitQuantity: 2,
+		});
+		const html = renderToStaticMarkup(
+			<TreatmentPlanStageMaterialsAccordion
+				showMaterials={true}
+				setShowMaterials={() => {}}
+				presentationMaterials={[emptyRow, lowRow]}
+				materialSummary={makeSummary([emptyRow, lowRow], {
+					hasDeficit: true,
+					deficitCount: 2,
+				})}
+			/>,
+		);
+
+		assert.ok(html.includes("Нет на складе (0 мл)"));
+		assert.ok(html.includes("Мало (1 шт.)"));
+		assert.ok(
+			html.includes(
+				"Некоторых материалов не хватает на складе — списание в минус разрешено, приём не блокируется.",
+			),
+		);
+		assert.equal(html.includes("Дефицит"), false);
 	});
 });
 

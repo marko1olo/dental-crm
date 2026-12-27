@@ -87,16 +87,7 @@ export function ensureCopilotUiSyncBridgeRegistered(): void {
 		);
 	});
 
-	onClinicEvent("desktop:new-appointment", (detail) => {
-		const rec = isPlainRecord(detail) ? detail : undefined;
-		const pid = typeof rec?.patientId === "string" ? rec.patientId : undefined;
-		const date = typeof rec?.date === "string" ? rec.date : undefined;
-		navigateToStudio({
-			kind: "quick_booking",
-			...(pid ? { patientId: pid } : {}),
-			...(date ? { slotIso: `${date}T10:00:00` } : {}),
-		});
-	});
+	// desktop:new-appointment handled centrally in apps/web/src/appModules/clinicEventBusBridge.ts
 
 	onClinicEvent("clinical:open-radiology-viewer", (detail) => {
 		const rec = isPlainRecord(detail) ? detail : undefined;
@@ -929,7 +920,7 @@ export function executeCopilotToolSideEffects(
 				emitClinicEvent("labOrder:updated", { patientId: activePatientId });
 				emittedEvents.push("labOrder:updated");
 				invalidateKeys(["labOrders"], invalidatedKeys);
-			} else if (action === "log_autoclave_batch" || action === "log_pso_batch") {
+			} else if (action === "log_autoclave_batch") {
 				emitClinicEvent("soft-refresh", { source: `manage_inventory_and_lab:${action}` });
 				emittedEvents.push("soft-refresh");
 				invalidateKeys(["sanpin", "inventory"], invalidatedKeys);

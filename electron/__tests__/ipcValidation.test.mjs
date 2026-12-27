@@ -17,7 +17,12 @@ import { fileURLToPath } from "node:url";
 
 import { registerIpcHandlers } from "../src/ipcHandlers.cjs";
 import { registerSttIpcHandlers } from "../src/stt/index.cjs";
-import { createValidatedHandle, IPC_VALIDATION_ERROR_CODE, VALIDATED_HANDLE_FLAG } from "../src/ipcValidation.cjs";
+import {
+	createValidatedHandle,
+	IPC_HANDLER_ERROR_CODE,
+	IPC_VALIDATION_ERROR_CODE,
+	VALIDATED_HANDLE_FLAG,
+} from "../src/ipcValidation.cjs";
 import { ipcSchemas } from "../src/ipcSchemas.cjs";
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
@@ -291,4 +296,72 @@ test("E4b smoke: valid input on a critical handler reaches the bridge with dange
 	assert.equal(saveSoloRes.ok, true);
 	assert.equal(saveSoloRes.config.nodeRole, "solo_local");
 	assert.equal(saveSoloRes.config.clinicServerUrl, null);
+});
+
+test("E4b: unexpected handler errors drop raw stack/secrets/paths while preserving domain codes", async () => {
+	const { validatedHandle } = createValidatedHandle({
+		ipcMain: { handle: () => {} },
+	});
+	const secret = "sk-live-SUPERSECRETVALUE0123456789abcdef";
+	const uncoded = validatedHandle(
+		"test:uncoded-crash",
+		ZOD.undefined(),
+		async () => {
+			throw new Error(`SELECT * FROM patients WHERE key=${secret} at C:\\Clinic\\private.key`);
+		},
+	);
+	await assert.rejects(
+		() => uncoded({}, undefined),
+		(err) => {
+			assert.ok(err instanceof Error);
+			assert.equal(err.code, IPC_HANDLER_ERROR_CODE);
+			assert.equal(err.channel, "test:uncoded-crash");
+			assert.equal(err.message, "IPC handler failed for test:uncoded-crash");
+			assert.equal(err.message.includes(secret), false);
+			assert.equal(err.message.includes("private.key"), false);
+			assert.equal(String(err.stack).includes("ipcValidation.test.mjs"), false);
+			assert.equal(String(err.stack).includes(secret), false);
+			return true;
+		},
+	);
+
+	const osErrno = validatedHandle(
+		"test:os-errno",
+		ZOD.undefined(),
+		async () => {
+			const e = new Error("ENOENT: no such file or directory, open 'C:\\Clinic\\secret.pem'");
+			e.code = "ENOENT";
+			throw e;
+		},
+	);
+	await assert.rejects(
+		() => osErrno({}, undefined),
+		(err) => {
+			assert.equal(err.code, "ENOENT");
+			assert.equal(err.message, "IPC handler failed for test:os-errno");
+			assert.equal(err.message.includes("secret.pem"), false);
+			assert.equal(String(err.stack).includes("ipcValidation.test.mjs"), false);
+			return true;
+		},
+	);
+
+	const domainErr = validatedHandle(
+		"test:domain-code",
+		ZOD.undefined(),
+		async () => {
+			const e = new Error(`Package checksum pending; token=${secret}`);
+			e.code = "STT_SHA256_PENDING_RELEASE";
+			throw e;
+		},
+	);
+	await assert.rejects(
+		() => domainErr({}, undefined),
+		(err) => {
+			assert.equal(err.code, "STT_SHA256_PENDING_RELEASE");
+			assert.equal(err.message.includes(secret), false);
+			assert.equal(err.message.includes("[REDACTED_SECRET]"), true);
+			assert.equal(String(err.stack).includes("ipcValidation.test.mjs"), false);
+			return true;
+		},
+	);
 });

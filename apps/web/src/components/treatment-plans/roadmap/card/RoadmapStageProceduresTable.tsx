@@ -34,11 +34,12 @@ export const RoadmapStageProceduresTable: React.FC<TableProps> = ({ stage }) => 
 										</span>
 									)}
 								</div>
-								{proc.medicalTitleRu !== proc.patientFriendlyTitleRu && (
-									<div className="text-xs text-[var(--muted,var(--ink-muted))] mt-0.5">
-										Мед. номенклатура: {proc.medicalTitleRu}
-									</div>
-								)}
+								{proc.medicalTitleRu !== proc.patientFriendlyTitleRu &&
+									!/^[AB]\d{2}\.\d{2,3}\.\d{3}/.test(proc.medicalTitleRu.trim()) && (
+										<div className="text-xs text-[var(--muted,var(--ink-muted))] mt-0.5">
+											{proc.medicalTitleRu}
+										</div>
+									)}
 							</div>
 
 							<div className="roadmap-proc-price">
@@ -49,7 +50,7 @@ export const RoadmapStageProceduresTable: React.FC<TableProps> = ({ stage }) => 
 				})
 			) : (
 				<div className="text-xs text-[var(--muted,var(--ink-muted))] py-2 text-center">
-					Процедуры для данного этапа будут сформированы после завершения предыдущего шага
+					Процедуры этого этапа появятся после завершения предыдущего шага
 				</div>
 			)}
 		</div>

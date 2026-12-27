@@ -57,7 +57,7 @@ export function handleTotalAdentia(
 			catalog,
 			validDiscountPct,
 			{
-				customTitle: "Установка 6 премиальных имплантатов Straumann SLActive All-on-6 (" + jawLabel + " челюсть)",
+				customTitle: "Установка 6 имплантатов с гидрофильной поверхностью по протоколу All-on-6 (" + jawLabel + " челюсть)",
 				isDemoMode: isDemo,
 			},
 		),
@@ -74,7 +74,7 @@ export function handleTotalAdentia(
 			catalog,
 			validDiscountPct,
 			{
-				customTitle: "Установка мультиюнит-абатментов Straumann (6 шт, " + jawLabel + " челюсть)",
+				customTitle: "Установка мультиюнит-абатментов (6 шт., " + jawLabel + " челюсть)",
 				quantity: 6,
 				isDemoMode: isDemo,
 			},

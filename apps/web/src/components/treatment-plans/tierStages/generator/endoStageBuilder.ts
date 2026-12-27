@@ -94,7 +94,7 @@ export function handleEndoTooth(
 					catalog,
 					validDiscountPct,
 					{
-						customTitle: "Анатомическая коронка Multi-Layer диоксид циркония Katana на зуб №" + num + " (гарантия 10 лет)",
+						customTitle: "Анатомическая коронка из многослойного диоксида циркония на зуб №" + num + " (гарантия 10 лет)",
 						isDemoMode: isDemo,
 					},
 				),
@@ -111,7 +111,7 @@ export function handleEndoTooth(
 					catalog,
 					validDiscountPct,
 					{
-						customTitle: "Премиальная керамическая коронка IPS e.max Press на зуб №" + num,
+						customTitle: "Прессованная керамическая коронка из дисиликата лития на зуб №" + num,
 						isDemoMode: isDemo,
 					},
 				),

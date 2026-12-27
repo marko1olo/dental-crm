@@ -8,11 +8,54 @@
  * PHI, keys, or secrets).
  */
 const { createDesktopLogger } = require("./desktopLogger.cjs");
+const { scrubSupportText } = require("./supportBundleBuilder.cjs");
 
 const logger = createDesktopLogger("IpcValidation");
 
 /** Error code carried by every validation rejection. */
 const IPC_VALIDATION_ERROR_CODE = "DENTE_IPC_VALIDATION_FAILED";
+
+/** Error code carried by sanitized unexpected handler failures. */
+const IPC_HANDLER_ERROR_CODE = "DENTE_IPC_HANDLER_FAILED";
+
+const OS_ERRNO_CODES = new Set([
+	"ENOENT",
+	"EACCES",
+	"EPERM",
+	"EISDIR",
+	"ENOTDIR",
+	"EEXIST",
+	"EBUSY",
+	"ENOSPC",
+	"ECONNREFUSED",
+	"ECONNRESET",
+	"EADDRINUSE",
+	"ETIMEDOUT",
+	"EINVAL",
+]);
+
+const DOMAIN_ERROR_CODE_RE = /^[A-Z0-9_]{3,64}$/;
+
+function sanitizeUnexpectedIpcError(channel, rawErr) {
+	const rawCode =
+		rawErr && typeof rawErr === "object" && typeof rawErr.code === "string"
+			? rawErr.code
+			: null;
+	const validCode = rawCode && DOMAIN_ERROR_CODE_RE.test(rawCode) ? rawCode : null;
+	const isOsErrno = Boolean(validCode && OS_ERRNO_CODES.has(validCode));
+	const effectiveCode = validCode ?? IPC_HANDLER_ERROR_CODE;
+	const rawMessage = rawErr instanceof Error ? rawErr.message : String(rawErr ?? "");
+	const safeMessage =
+		validCode && !isOsErrno && rawMessage.trim().length > 0
+			? scrubSupportText(rawMessage).slice(0, 300)
+			: `IPC handler failed for ${channel}`;
+
+	const safeErr = new Error(safeMessage);
+	safeErr.code = effectiveCode;
+	safeErr.channel = channel;
+	safeErr.stack = `${safeErr.name}: ${safeErr.message}`;
+	return { safeErr, effectiveCode };
+}
 
 /**
  * Property set on every wrapper registered through validatedHandle. Tests use
@@ -57,7 +100,17 @@ function createValidatedHandle({ ipcMain } = {}) {
 				err.channel = channel;
 				throw err;
 			}
-			return handler(parsed.data);
+			try {
+				return await handler(parsed.data);
+			} catch (rawErr) {
+				const { safeErr, effectiveCode } = sanitizeUnexpectedIpcError(channel, rawErr);
+				logger.warn("IPC handler failed", {
+					channel,
+					code: effectiveCode,
+					error: rawErr instanceof Error ? rawErr : new Error(String(rawErr)),
+				});
+				throw safeErr;
+			}
 		};
 		wrapped[VALIDATED_HANDLE_FLAG] = true;
 		ipcMain.handle(channel, wrapped);
@@ -70,5 +123,6 @@ function createValidatedHandle({ ipcMain } = {}) {
 module.exports = {
 	createValidatedHandle,
 	IPC_VALIDATION_ERROR_CODE,
+	IPC_HANDLER_ERROR_CODE,
 	VALIDATED_HANDLE_FLAG,
 };

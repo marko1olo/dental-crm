@@ -69,9 +69,9 @@ export function generateTierPlanStages(
 		createPlanItem("s1-hygiene", 1, "stage_1_therapy", defHygiene, undefined, catalog, validDiscountPct, {
 			customTitle:
 				tierId === "premium"
-					? "VIP-комплекс гигиены Air-Flow Plus с глицином + фторирование Clinpro + ремотерапия"
+					? "Расширенный комплекс гигиены с глициновым порошком, фторированием и ремотерапией"
 					: tierId === "optimum"
-						? "Комплексная гигиена Air-Flow + УЗ-скейлинг + полировка и фторирование"
+						? "Комплексная гигиена: воздушно-абразивная чистка, УЗ-скейлинг, полировка и фторирование"
 						: "Базовая профессиональная гигиена и снятие зубных отложений",
 			isDemoMode: isDemo,
 		}),

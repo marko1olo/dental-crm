@@ -11,21 +11,19 @@ interface HeaderProps {
 
 export const RoadmapStageHeader: React.FC<HeaderProps> = ({ stage, isExpanded, onToggle }) => {
 	return (
-		<div className="roadmap-stage-header">
-			<div className="flex items-start gap-3 flex-1 min-w-0">
+		<div className="roadmap-stage-header flex-col sm:flex-row">
+			<div className="flex items-start gap-3 flex-1 min-w-0 w-full">
 				<div className={`roadmap-stage-num-badge ${stage.status}`}>
 					{stage.status === "completed" ? <Check className="w-4 h-4" /> : <span>{stage.stageNumber}</span>}
 				</div>
 
-				<div className="roadmap-stage-title-wrap">
-					<div className="flex items-center gap-2">
-						<span className="roadmap-stage-name">{stage.titleRu}</span>
-					</div>
-					<div className="roadmap-stage-desc">{stage.subtitleRu}</div>
+				<div className="roadmap-stage-title-wrap min-w-0 flex-1">
+					<div className="roadmap-stage-name break-normal">{stage.titleRu}</div>
+					<div className="roadmap-stage-desc break-normal">{stage.subtitleRu}</div>
 				</div>
 			</div>
 
-			<div className="flex items-center gap-2">
+			<div className="flex items-center gap-2 w-full sm:w-auto justify-between sm:justify-end shrink-0">
 				<div className={`roadmap-stage-status-badge ${stage.status}`}>
 					{stage.status === "completed" && (
 						<>

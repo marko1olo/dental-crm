@@ -52,7 +52,7 @@ export function handleOptimumAdentiaSpan(
 					catalog,
 					validDiscountPct,
 					{
-						customTitle: "Имплантация премиум-системы Straumann Roxolid SLActive в области зуба №" + missingT + " (пожизненная гарантия)",
+						customTitle: "Имплантация титан-циркониевым имплантатом с гидрофильной поверхностью в области зуба №" + missingT,
 						isDemoMode: isDemo,
 					},
 				),
@@ -69,7 +69,7 @@ export function handleOptimumAdentiaSpan(
 					catalog,
 					validDiscountPct,
 					{
-						customTitle: "Протезирование на имплантате: индивидуальный Ti-Base абатмент + коронка Katana Multi-Layer (№" + missingT + ", гарантия 10 лет)",
+						customTitle: "Протезирование на имплантате: индивидуальный абатмент на титановом основании и коронка из многослойного диоксида циркония (№" + missingT + ", гарантия 10 лет)",
 						isDemoMode: isDemo,
 					},
 				),
@@ -86,7 +86,7 @@ export function handleOptimumAdentiaSpan(
 					catalog,
 					validDiscountPct,
 					{
-						customTitle: "Дентальная имплантация Osstem TS-III в области зуба №" + missingT,
+						customTitle: "Дентальная имплантация стандартным титановым имплантатом в области зуба №" + missingT,
 						isDemoMode: isDemo,
 					},
 				),

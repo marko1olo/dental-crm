@@ -64,7 +64,7 @@ export function handleRetainedTooth(
 				catalog,
 				validDiscountPct,
 				{
-					customTitle: "Направленная костная регенерация (GBR) лунки зуба №" + num + " (Geistlich Bio-Oss + биомембрана Bio-Gide)",
+					customTitle: "Направленная костная регенерация (GBR) лунки зуба №" + num + " (остеопластический материал и резорбируемая коллагеновая мембрана)",
 					isDemoMode: isDemo,
 				},
 			),
