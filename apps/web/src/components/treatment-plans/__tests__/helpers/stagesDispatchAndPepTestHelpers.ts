@@ -1,5 +1,4 @@
 import { parseKopecks } from "@dental/shared";
-import type { RoadmapStageData } from "../../roadmap/types";
 import type { TreatmentPlanStage, TreatmentPlanTier } from "../../types";
 
 export const sampleStage: TreatmentPlanStage = {
@@ -51,38 +50,4 @@ export const sampleTier: TreatmentPlanTier = {
 	ndflRefundRub: 845,
 	priceWithNdflRefundRub: 5655,
 	monthlyInstallment12Rub: 541,
-};
-
-export const sampleRoadmapStage: RoadmapStageData = {
-	stageNumber: 1,
-	stageKind: "sanitation",
-	titleRu: "Терапевтический этап",
-	subtitleRu: "Лечение кариеса",
-	patientGoalRu: "Остановить разрушение эмали",
-	timelineRu: "1–2 недели",
-	preparationRu: "Не требуется",
-	warrantyRu: "1 год",
-	status: "planned",
-	teethFdiList: ["16"],
-	totalRub: 4500,
-	totalKopecks: 450000,
-	completedRub: 0,
-	completedKopecks: 0,
-	remainingRub: 4500,
-	remainingKopecks: 450000,
-	estimatedVisitsCount: 1,
-	procedures: [
-		{
-			id: "proc-1",
-			code804n: "A16.07.002",
-			title: "Пломбирование зуба",
-			titleRu: "Пломбирование зуба",
-			medicalTitleRu: "Восстановление зуба пломбой",
-			patientFriendlyTitleRu: "Пломбирование зуба",
-			priceRub: 4500,
-			priceKopecks: 450000,
-			quantity: 1,
-			isCompleted: false,
-		},
-	],
 };

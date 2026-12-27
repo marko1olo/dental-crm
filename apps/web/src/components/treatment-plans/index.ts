@@ -21,10 +21,22 @@ export * from "./treatmentPlanMaterialEngine";
 export * from "./threeTier";
 export * from "./TreatmentPlanSignatureModal";
 export * from "./TreatmentPlanContractPrint";
+export {
+	TreatmentRoadmapPrintSvg,
+	buildTreatmentRoadmapLayout,
+	buildTreatmentRoadmapPrintSvgHtml,
+	mapTreatmentPlanStagesToRoadmap,
+	type TreatmentRoadmapConnector,
+	type TreatmentRoadmapLayout,
+	type TreatmentRoadmapLayoutCard,
+	type TreatmentRoadmapPrintLabels,
+	type TreatmentRoadmapPrintSvgProps,
+	type TreatmentRoadmapStageInput,
+	type TreatmentRoadmapStageStatus,
+} from "./TreatmentRoadmapPrintSvg";
 export * from "./completedActPrint";
 export { TreatmentPlanStudioModal as TreatmentPlanPresenterModal } from "./TreatmentPlanStudioModal";
 export { isMicroConsumable } from "./treatmentPlanConsumables";
-export * from "./roadmap";
 export * from "./bundlesEngine";
 export * from "./autoGenerator";
 export * from "./planPricing";

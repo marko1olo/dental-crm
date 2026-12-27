@@ -312,7 +312,7 @@ test.describe('Treatment Plans & Patient Presentation 4-State Visual Proof', () 
 	});
 
 	// =========================================================================
-	// DOMAIN 3: CHAIRSIDE PRESENTER MODAL & ROADMAP
+	// DOMAIN 3: CHAIRSIDE PRESENTER MODAL
 	// =========================================================================
 	test('9. TreatmentPlanPresenterModal — PC Light Mode (1440x900)', async ({ page }) => {
 		await setupPage(page, 'light', { width: 1440, height: 900 });
@@ -320,6 +320,8 @@ test.describe('Treatment Plans & Patient Presentation 4-State Visual Proof', () 
 		await page.waitForLoadState('domcontentloaded');
 
 		await openPresenterModal(page);
+		await expect(page.locator('[data-testid="treatment-plan-presenter-modal"]')).toBeVisible();
+		await expect(page.locator('html')).toHaveAttribute('data-theme', 'light');
 
 		await saveProofScreenshot(page, '09_treatment_plan_presenter_modal_pc_light.png');
 	});
@@ -330,6 +332,8 @@ test.describe('Treatment Plans & Patient Presentation 4-State Visual Proof', () 
 		await page.waitForLoadState('domcontentloaded');
 
 		await openPresenterModal(page);
+		await expect(page.locator('[data-testid="treatment-plan-presenter-modal"]')).toBeVisible();
+		await expect(page.locator('html')).toHaveAttribute('data-theme', 'dark');
 
 		await saveProofScreenshot(page, '10_treatment_plan_presenter_modal_pc_dark.png');
 	});
@@ -340,6 +344,10 @@ test.describe('Treatment Plans & Patient Presentation 4-State Visual Proof', () 
 		await page.waitForLoadState('domcontentloaded');
 
 		await openPresenterModal(page);
+		await expect(page.locator('[data-testid="treatment-plan-presenter-modal"]')).toBeVisible();
+		await expect(page.locator('html')).toHaveAttribute('data-theme', 'light');
+		const overflowPx = await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
+		expect(overflowPx).toBeLessThanOrEqual(1);
 
 		await saveProofScreenshot(page, '11_treatment_plan_presenter_modal_mobile_light.png');
 	});
@@ -350,43 +358,12 @@ test.describe('Treatment Plans & Patient Presentation 4-State Visual Proof', () 
 		await page.waitForLoadState('domcontentloaded');
 
 		await openPresenterModal(page);
+		await expect(page.locator('[data-testid="treatment-plan-presenter-modal"]')).toBeVisible();
+		await expect(page.locator('html')).toHaveAttribute('data-theme', 'dark');
+		const overflowPx = await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
+		expect(overflowPx).toBeLessThanOrEqual(1);
 
 		await saveProofScreenshot(page, '12_treatment_plan_presenter_modal_mobile_dark.png');
-	});
-
-	// =========================================================================
-	// DOMAIN 4: TREATMENT PLAN ROADMAP (5-Stage Patient Roadmap)
-	// =========================================================================
-	test('13. TreatmentPlanRoadmap — PC Light Mode (1440x900)', async ({ page }) => {
-		await setupPage(page, 'light', { width: 1440, height: 900 });
-		await page.goto('/#visit', { waitUntil: 'load' });
-		await page.waitForLoadState('domcontentloaded');
-
-		await openPresenterModal(page);
-
-		const roadmapTab = page.locator('[data-testid="tab-roadmap-btn"]').first();
-		await expect(roadmapTab).toBeVisible({ timeout: 8000 });
-		await roadmapTab.click();
-
-		await expect(page.locator('[data-testid="treatment-plan-roadmap-view"]')).toBeVisible({ timeout: 8000 });
-
-		await saveProofScreenshot(page, '13_treatment_plan_roadmap_pc_light.png');
-	});
-
-	test('14. TreatmentPlanRoadmap — PC Dark Mode (1440x900)', async ({ page }) => {
-		await setupPage(page, 'dark', { width: 1440, height: 900 });
-		await page.goto('/#visit', { waitUntil: 'load' });
-		await page.waitForLoadState('domcontentloaded');
-
-		await openPresenterModal(page);
-
-		const roadmapTab = page.locator('[data-testid="tab-roadmap-btn"]').first();
-		await expect(roadmapTab).toBeVisible({ timeout: 8000 });
-		await roadmapTab.click();
-
-		await expect(page.locator('[data-testid="treatment-plan-roadmap-view"]')).toBeVisible({ timeout: 8000 });
-
-		await saveProofScreenshot(page, '14_treatment_plan_roadmap_pc_dark.png');
 	});
 
 	// =========================================================================

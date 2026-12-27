@@ -19,4 +19,22 @@ describe("Universal Multi-Specialist — Точность копеек в PG18",
 		const st = stages[0]!;
 		assert.equal(st.totalKopecks, 230288);
 	});
+
+	it("sets stage status = 'completed' when all stage items are done", () => {
+		const rawItems = [
+			{ id: "raw-1", phase: 1, priceId: "A16.07.002", name: "Лечение кариеса", price: 5000, quantity: 1, isCompleted: true },
+			{ id: "raw-2", phase: 1, priceId: "A16.07.030", name: "Лечение каналов", price: 6000, quantity: 1, status: "completed" },
+			{ id: "raw-3", phase: 2, priceId: "A16.07.004", name: "Коронка", price: 18000, quantity: 1, isCompleted: false },
+		];
+
+		const stages = buildStagesFromPlanItems(rawItems);
+		assert.equal(stages.length, 2);
+		assert.equal(stages[0]!.stageNumber, 1);
+		assert.equal(stages[0]!.status, "completed");
+		assert.equal(stages[0]!.items[0]!.isCompleted, true);
+		assert.equal(stages[0]!.items[1]!.isCompleted, true);
+		assert.equal(stages[1]!.stageNumber, 2);
+		assert.equal(stages[1]!.status, "agreed");
+		assert.equal(stages[1]!.items[0]!.isCompleted, false);
+	});
 });
