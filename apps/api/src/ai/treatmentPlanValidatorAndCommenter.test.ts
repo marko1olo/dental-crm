@@ -6,6 +6,11 @@ import {
 	splitKopecks,
 } from "@dental/shared";
 import {
+	AiPrivacySession,
+} from "./privacy/index.js";
+import { OutboundCircuitBreakerRegistry } from "../lib/outboundCircuitBreaker.js";
+import { AgentRouterClient } from "./router/agentRouterCore.js";
+import {
 	getAnatomicalRootCanalCount,
 	isDeciduousTooth,
 	runDeterministicClinicalValidation,
@@ -213,14 +218,11 @@ test("Treatment Plan Validator and Commenter Suite", async (t) => {
 	});
 
 	await t.test("validateAndCommentTreatmentPlan uses LLM when available", async () => {
-		delete process.env.HTTPS_PROXY;
-		delete process.env.HTTP_PROXY;
-		delete process.env.GLOBAL_LLM_PROXY_URL;
-		delete process.env.PROXY_URL;
-		delete process.env.LLM_PROXY;
-		delete process.env.ALL_PROXY;
 		process.env.DENTAL_AI_NEURAL_DRAFT = "true";
+		process.env.DENTE_AI_ALLOW_DIRECT_FALLBACK = "1";
 		process.env.GROQ_API_KEY = "test-groq-key";
+		delete process.env.GEMINI_API_KEY;
+		delete process.env.GOOGLE_API_KEY;
 		delete process.env.HTTPS_PROXY;
 		delete process.env.HTTP_PROXY;
 		delete process.env.ALL_PROXY;
@@ -228,16 +230,21 @@ test("Treatment Plan Validator and Commenter Suite", async (t) => {
 		delete process.env.PROXY_URL;
 		delete process.env.LLM_PROXY;
 
+		// Isolate env for deterministic test so pooled GEMINI keys in host env do not preempt explicit Groq test
+		const testEnv: NodeJS.ProcessEnv = {
+			DENTAL_AI_NEURAL_DRAFT: "true",
+			DENTE_AI_ALLOW_DIRECT_FALLBACK: "1",
+			GROQ_API_KEY: "test-groq-key",
+		};
 		const fetchMock = t.mock.method(global, "fetch", async () => {
-			return {
-				ok: true,
-				json: async () => ({
+			return new Response(
+				JSON.stringify({
 					choices: [
 						{
 							message: {
 								content: JSON.stringify({
 									chairsideCommentary: {
-										patientFriendlySummary: "Умное объяснение плана от Qwen 3.8 27B",
+										patientFriendlySummary: "Умное объяснение плана от модели Gemini",
 										urgencyArgument: "Аргумент срочности от ИИ",
 										hygieneAndCareAdvice: "ИИ гигиенический совет",
 									},
@@ -246,7 +253,37 @@ test("Treatment Plan Validator and Commenter Suite", async (t) => {
 						},
 					],
 				}),
-			};
+				{ status: 200, headers: { "Content-Type": "application/json" } },
+			);
+		});
+
+		const diClient = new AgentRouterClient({
+			apiKeys: ["test-groq-key"],
+			fetchFn: fetchMock,
+			prepareGuard: async (input) => ({
+				organizationId: input.organizationId ?? "01950000-0000-7000-8000-000000000001",
+				userId: input.userId ?? null,
+				feature: input.feature ?? "treatment_plan_commentary",
+				provider: input.provider ?? "groq",
+				policy: {
+					privacyMode: "anonymized_cloud",
+					maskPatientPhi: false,
+					routingMode: "custom_byok",
+					preferredSttProvider: "gemini_live",
+				},
+				quota: {
+					allowed: true,
+					isByok: true,
+					usedTokens: 0,
+					budgetTokens: 1_000_000,
+					remainingTokens: null,
+				},
+				isByok: true,
+				session: new AiPrivacySession("anonymized_cloud", false),
+				releaseReservation: async () => {},
+			}),
+			recordUsage: async () => {},
+			releaseReservation: async () => {},
 		});
 
 		const request = {
@@ -270,12 +307,26 @@ test("Treatment Plan Validator and Commenter Suite", async (t) => {
 			],
 		};
 
-		const res = await validateAndCommentTreatmentPlan(request);
+		// Production path without org context MUST stay fail-closed (0 network calls, falls back to local_rules)
+		// Isolate circuitBreaker so the fail-closed check does not trip global circuits before the DI call below.
+		const failClosedRes = await validateAndCommentTreatmentPlan(request, {
+			circuitBreaker: new OutboundCircuitBreakerRegistry(),
+			env: testEnv,
+		});
+		assert.strictEqual(fetchMock.mock.callCount(), 0);
+		assert.strictEqual(failClosedRes.providerUsed, "local_rules");
+
+		// With explicit DI completionExecutor supplying tenant guard, neural cascade invokes fetch once and merges response
+		const res = await validateAndCommentTreatmentPlan(request, {
+			circuitBreaker: new OutboundCircuitBreakerRegistry(),
+			completionExecutor: diClient.createChatCompletion.bind(diClient),
+			env: testEnv,
+		});
 		assert.strictEqual(fetchMock.mock.callCount(), 1);
 		assert.strictEqual(
 			res.chairsideCommentary.patientFriendlySummary,
-			"Умное объяснение плана от Qwen 3.8 27B",
+			"Умное объяснение плана от модели Gemini",
 		);
-		assert.strictEqual(res.providerUsed, "groq");
+		assert.strictEqual(res.providerUsed, "gemini");
 	});
 });

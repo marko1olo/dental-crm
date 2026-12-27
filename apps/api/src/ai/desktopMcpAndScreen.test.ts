@@ -457,9 +457,16 @@ describe("Desktop Agent Harness — Оптический Захват Экран
 		const savedPath = getString(res, "savedPath", "capture_workstation_screen");
 		assert.ok(fs.existsSync(savedPath), `СЛОМАНО: capture_workstation_screen заявил успех, но файла "${savedPath}" нет на диске.`);
 		assert.ok(getNumber(res, "fileSizeBytes", "capture_workstation_screen") > 0, "СЛОМАНО: создан пустой PNG-файл (0 байт).");
-		assert.ok(
-			getString(res, "dataUriThumbnail", "capture_workstation_screen").startsWith("data:image/png;base64,"),
-			"СЛОМАНО: отсутствует корректный PNG data-URI предпросмотра для анализа снимка.",
+		assert.strictEqual(getString(res, "savedPath", "capture_workstation_screen"), getString(res, "filePath", "capture_workstation_screen"));
+		assert.match(
+			getString(res, "sha256", "capture_workstation_screen"),
+			/^[0-9a-f]{64}$/,
+			"СЛОМАНО: capture_workstation_screen обязан возвращать потоковый SHA-256 (RT-AG-01..13, без base64 thumbnail в контексте LLM).",
+		);
+		assert.strictEqual(
+			res.dataUriThumbnail,
+			undefined,
+			"СЛОМАНО: dataUriThumbnail намеренно убран в 9aa58568e1 (экономия токенов и памяти), вместо него возвращается savedPath + sha256.",
 		);
 
 		if (fs.existsSync(savedPath)) {
@@ -498,7 +505,7 @@ describe("Desktop Agent Harness — Отказ выполнения в Web Brows
 				`СЛОМАНО: инструмент "${item.name}" не выставил availableInWeb: false в ответе отказа.`,
 			);
 			assert.ok(
-				getString(res, "error", `web_guard:${item.name}`).includes("доступна только в локальной станции врача"),
+				getString(res, "error", `web_guard:${item.name}`).includes("доступна только в настольном приложении DENTE Desktop (Windows / macOS / Linux)"),
 				`СЛОМАНО: отказ инструмента "${item.name}" не содержит понятного объяснения ограничений веб-режима.`,
 			);
 		}

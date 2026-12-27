@@ -669,6 +669,10 @@ test("live Fastify route & RBAC parity: aligned domainCatalog actions match real
 		["owner", "settings_ops", "test_connection", true],
 		["manager", "settings_ops", "test_connection", false],
 		["doctor", "settings_ops", "test_connection", false],
+		["owner", "settings_ops", "plan_integration_setup", true],
+		["registrar", "settings_ops", "plan_integration_setup", false],
+		["administrator", "settings_ops", "plan_integration_setup", false],
+		["doctor", "settings_ops", "plan_integration_setup", false],
 		["owner", "settings_ops", "register_mcp", true],
 		["doctor", "settings_ops", "register_mcp", false],
 		["administrator", "settings_ops", "register_mcp", false],
@@ -864,6 +868,7 @@ test("restored configuratorTools + c1c4 discovery, fixed argsHint, mcp_gateway e
 	// 1. Verify all 10 restored tools exist in CRM_DOMAIN_ACTIONS
 	const requiredRefs = [
 		"search_and_read_clinic_settings",
+		"inspect_integration_setup_readiness",
 		"manage_pricelist_ui_and_templates_tool",
 		"manage_loyalty_abonements_tool",
 		"manage_autopilot_sequences_tool",
@@ -883,6 +888,11 @@ test("restored configuratorTools + c1c4 discovery, fixed argsHint, mcp_gateway e
 	const queryExpectations: Array<{ query: string; expectedAction: string }> = [
 		{ query: "настроить прайс", expectedAction: "manage_pricelist_templates" },
 		{ query: "проверить настройки клиники", expectedAction: "search_settings" },
+		{ query: "готовность интеграции оранж дата", expectedAction: "plan_integration_setup" },
+		{ query: "онлайн-запись антиспам за сколько часов", expectedAction: "plan_integration_setup" },
+		{ query: "тихие часы напоминания", expectedAction: "search_settings" },
+		{ query: "телефония ватс ростелеком билайн мегафон эксолв сипуни", expectedAction: "plan_integration_setup" },
+		{ query: "напоправку продокторов эвотор офд", expectedAction: "plan_integration_setup" },
 		{ query: "подключить MCP сервер", expectedAction: "register_mcp" },
 		{ query: "создать навык", expectedAction: "upsert_skill" },
 		{ query: "настроить абонементы", expectedAction: "manage_loyalty_abonements" },
@@ -969,7 +979,7 @@ test("CopilotActionManager.confirmAction injects confirmed:true for crm_call and
 			"call-crm-1",
 			"crm_call",
 			{ domain: "settings_ops", action: "apply_batch", args: { patches: [] } },
-			{ organizationId: orgId, userId },
+			{ organizationId: orgId, userId, skipPersist: true },
 		);
 		const fakeTx = {
 			update: () => ({

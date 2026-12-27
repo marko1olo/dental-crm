@@ -280,10 +280,15 @@ export interface FiscalReceiptRawItem {
 	amountRub?: number | string | null | undefined;
 }
 
+export interface FiscalMcpHandlerDeps {
+	readonly printFiscalReceiptFn?: typeof LanKktDriverService.printFiscalReceipt | undefined;
+}
+
 export async function handleAtolCall(
 	toolName: string,
 	args: Record<string, unknown>,
 	context?: DentalToolContext,
+	deps?: FiscalMcpHandlerDeps,
 ): Promise<{ success: boolean; data?: unknown; error?: string; status?: string } | null> {
 	if (toolName === "get_kkt_status") {
 		const status = await LanKktDriverService.checkDeviceStatus();
@@ -445,7 +450,8 @@ export async function handleAtolCall(
 						],
 		});
 
-		const printResult = await LanKktDriverService.printFiscalReceipt(payload);
+		const printFn = deps?.printFiscalReceiptFn ?? LanKktDriverService.printFiscalReceipt;
+		const printResult = await printFn(payload);
 
 		if (!printResult.success) {
 			return {
@@ -503,6 +509,7 @@ export async function handleShtrihCall(
 	toolName: string,
 	args: Record<string, unknown>,
 	context?: DentalToolContext,
+	deps?: FiscalMcpHandlerDeps,
 ): Promise<{ success: boolean; data?: unknown; error?: string; status?: string } | null> {
 	if (toolName === "get_device_metrics") {
 		const status = await LanKktDriverService.checkDeviceStatus({ model: "shtrikh_m_tcp" });
@@ -582,7 +589,8 @@ export async function handleShtrihCall(
 				},
 			],
 		});
-		const printResult = await LanKktDriverService.printFiscalReceipt(
+		const printFn = deps?.printFiscalReceiptFn ?? LanKktDriverService.printFiscalReceipt;
+		const printResult = await printFn(
 			shtrikhPayload,
 			{ model: "shtrikh_m_tcp" },
 		);

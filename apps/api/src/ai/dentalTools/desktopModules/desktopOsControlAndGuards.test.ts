@@ -25,6 +25,10 @@ import {
 	setLastScannedBarcode,
 	workstationSchedules,
 } from "./index.js";
+import {
+	handleAtolCall,
+	handleShtrihCall,
+} from "./mcpFiscalHandlers.js";
 import type { DentalToolContext } from "../types.js";
 
 const DESKTOP_CTX: DentalToolContext = {
@@ -204,6 +208,65 @@ describe("DesktopModules Red-Team Hardening & OS Tools", () => {
 		);
 		assert.strictEqual(unconfiguredSnoRes.success, false);
 		assert.ok(String(unconfiguredSnoRes.error ?? "").includes("TAXATION_SYSTEM_NOT_CONFIGURED"));
+
+		const capturedAtolPayloads: Array<{ tag1055: number; tag1199: number | undefined }> = [];
+		const atolOsnDiRes = await handleAtolCall(
+			"print_receipt",
+			{
+				totalKopecks: 150000,
+				paymentType: "card",
+				taxationSystem: "osn",
+				vatRate: "vat_20",
+				items: [{ name: "Услуга", priceKopecks: 150000, quantity: 1 }],
+			},
+			DESKTOP_CTX,
+			{
+				printFiscalReceiptFn: async (payload) => {
+					capturedAtolPayloads.push({
+						tag1055: payload.tag1055_taxationSystem,
+						tag1199: payload.items[0]?.tag1199_vatRate,
+					});
+					return {
+						success: true,
+						status: "printed",
+						fnSerial: "9999078900001234",
+						fiscalDocumentNumber: "1001",
+						fiscalSign: "1234567890",
+						ofdVerificationUrl: "https://check.ofd.test/1001",
+						receiptIssuedAt: new Date().toISOString(),
+					};
+				},
+			},
+		);
+		assert.strictEqual(atolOsnDiRes?.success, true);
+		// FFD 1.2 Table 15/16: tag 1055 OSN = 1, tag 1199 VAT 20% = 1
+		assert.deepStrictEqual(capturedAtolPayloads, [{ tag1055: 1, tag1199: 1 }]);
+
+		const capturedShtrihPayloads: Array<{ tag1055: number; tag1199: number | undefined }> = [];
+		const shtrikhOsnDiRes = await handleShtrihCall(
+			"fiscal_sale",
+			{ totalKopecks: 150000, taxationSystem: "osn", vatRate: "vat_20" },
+			DESKTOP_CTX,
+			{
+				printFiscalReceiptFn: async (payload) => {
+					capturedShtrihPayloads.push({
+						tag1055: payload.tag1055_taxationSystem,
+						tag1199: payload.items[0]?.tag1199_vatRate,
+					});
+					return {
+						success: true,
+						status: "printed",
+						fnSerial: "9999078900005678",
+						fiscalDocumentNumber: "2002",
+						fiscalSign: "0987654321",
+						ofdVerificationUrl: "https://check.ofd.test/2002",
+						receiptIssuedAt: new Date().toISOString(),
+					};
+				},
+			},
+		);
+		assert.strictEqual(shtrikhOsnDiRes?.success, true);
+		assert.deepStrictEqual(capturedShtrihPayloads, [{ tag1055: 1, tag1199: 1 }]);
 
 		const osnRes = await handleCallLocalMcpTool(
 			{

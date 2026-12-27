@@ -15,10 +15,19 @@ import {
 	runNeuralCommentaryCascade,
 	type callLlmJson,
 } from "./neuralCommentaryCascade.js";
+import type { OutboundCircuitBreakerRegistry } from "../../lib/outboundCircuitBreaker.js";
+import type { agentRouterClient } from "../agentRouterClient.js";
 import { getActiveAiPrivacyContext } from "../privacy/index.js";
+
+export interface ValidateAndCommentTreatmentPlanOptions {
+	readonly completionExecutor?: typeof agentRouterClient.createChatCompletion | undefined;
+	readonly circuitBreaker?: OutboundCircuitBreakerRegistry | undefined;
+	readonly env?: NodeJS.ProcessEnv | undefined;
+}
 
 export async function validateAndCommentTreatmentPlan(
 	request: TreatmentPlanValidateAndCommentRequest,
+	options?: ValidateAndCommentTreatmentPlanOptions,
 ): Promise<TreatmentPlanValidateAndCommentResponse> {
 	const validatedAtIso = new Date().toISOString();
 
@@ -68,20 +77,20 @@ export async function validateAndCommentTreatmentPlan(
 			"Проверенная металлокерамика и классические дентальные имплантаты с сохранением 100% санации.";
 		optimumTitle = "Сценарий «Оптимум»: золотой стандарт";
 		optimumDescription =
-			"Цельный диоксид циркония Katana STML CAD/CAM, эндодонтия под увеличением и гидрофильные имплантаты SLA.";
+			"Цельный диоксид циркония (CAD/CAM), эндодонтия под увеличением и гидрофильные имплантаты с пескоструйно-травленой поверхностью.";
 		premiumTitle = "Сценарий «Премиум»: VIP & цифровая навигация";
 		premiumDescription =
-			"Безметалловые реставрации E.max / Prettau, индивидуальные циркониевые абатменты и 3D навигационные шаблоны.";
+			"Безметалловые реставрации из стеклокерамики и многослойного диоксида циркония, индивидуальные циркониевые абатменты и 3D навигационные шаблоны.";
 	} else if (hasOrthoProsthetics) {
 		economyTitle = "Сценарий «Эконом»: функциональное протезирование";
 		economyDescription =
 			"Металлокерамические коронки с точным краевым прилеганием и базовая подготовка зубов.";
 		optimumTitle = "Сценарий «Оптимум»: безметалловое протезирование";
 		optimumDescription =
-			"Цельноциркониевые коронки Katana STML CAD/CAM с анатомической передачей формы и цвета.";
+			"Цельноциркониевые коронки из диоксида циркония (CAD/CAM) с анатомической передачей формы и цвета.";
 		premiumTitle = "Сценарий «Премиум»: высокоэстетичное протезирование";
 		premiumDescription =
-			"Премиальные коронки и виниры E.max Press с индивидуальной эстетической стратификацией.";
+			"Премиальные коронки и виниры из прессованной стеклокерамики с индивидуальной эстетической стратификацией.";
 	} else if (hasSurgeryImplant) {
 		economyTitle = "Сценарий «Эконом»: базовая хирургическая санация";
 		economyDescription =
@@ -98,10 +107,10 @@ export async function validateAndCommentTreatmentPlan(
 			"Ультразвуковое снятие наддесневых зубных отложений и полировка защитной пастой.";
 		optimumTitle = "Сценарий «Оптимум»: комплексная профессиональная гигиена";
 		optimumDescription =
-			"Ультразвуковой скейлинг + бережный AirFlow с мягким порошком глицина и реминерализация.";
-		premiumTitle = "Сценарий «Премиум»: швейцарский протокол GBT";
+			"Ультразвуковой скейлинг + бережная порошкоструйная чистка с мягким порошком глицина и реминерализация.";
+		premiumTitle = "Сценарий «Премиум»: щадящий протокол удаления биоплёнки";
 		premiumDescription =
-			"Премиальный протокол Guided Biofilm Therapy (AirFlow Prophylaxis Master) с глубоким фторированием.";
+			"Комплексный протокол индикации и бережного удаления биоплёнки (порошкоструйная чистка эритритолом) с глубоким фторированием.";
 	}
 
 	let budgetOptimizationAdvice: string | undefined;
@@ -132,17 +141,17 @@ export async function validateAndCommentTreatmentPlan(
 		);
 		switch (category) {
 			case "ortho_prosthetics":
-				// Металлокерамика (-12 000 руб) vs Цирконий (База) vs E.max (+12 000 руб)
+				// Металлокерамика (-12 000 руб) vs диоксид циркония (База) vs стеклокерамика (+12 000 руб)
 				economyTierDeltaRub -= 12000 * qty;
 				premiumTierDeltaRub += 12000 * qty;
 				break;
 			case "surgery_implant":
-				// Базовая система (-10 000 руб) vs SLA (База) vs 3D навигация (+26 000 руб)
+				// Базовая система (-10 000 руб) vs гидрофильная поверхность (База) vs 3D навигация (+26 000 руб)
 				economyTierDeltaRub -= 10000 * qty;
 				premiumTierDeltaRub += 26000 * qty;
 				break;
 			case "hygiene_sanitation":
-				// УЗ гигиена (-2 000 руб) vs AirFlow (База) vs GBT протокол (+3 000 руб)
+				// УЗ гигиена (-2 000 руб) vs порошкоструйная чистка (База) vs щадящий протокол биоплёнки (+3 000 руб)
 				economyTierDeltaRub -= 2000 * qty;
 				premiumTierDeltaRub += 3000 * qty;
 				break;
@@ -300,6 +309,9 @@ export async function validateAndCommentTreatmentPlan(
 		userPrompt: user,
 		knownPiiNames,
 		privacyMode: getActiveAiPrivacyContext()?.privacyMode,
+		...(options?.env ? { env: options.env } : {}),
+		...(options?.completionExecutor ? { completionExecutor: options.completionExecutor } : {}),
+		...(options?.circuitBreaker ? { circuitBreaker: options.circuitBreaker } : {}),
 	});
 	if (cascadeOutcome) {
 		return mergeNeuralResponse(

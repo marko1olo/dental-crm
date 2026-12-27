@@ -120,7 +120,11 @@ export class CopilotActionManager {
 		callId: string,
 		toolName: string,
 		args: Record<string, unknown>,
-		meta?: { organizationId?: string | undefined; userId?: string | undefined },
+		meta?: {
+			organizationId?: string | undefined;
+			userId?: string | undefined;
+			skipPersist?: boolean | undefined;
+		},
 	): PendingAction {
 		const orgId = meta?.organizationId?.trim() || undefined;
 		const key = this.makeCacheKey(orgId, callId);
@@ -135,8 +139,8 @@ export class CopilotActionManager {
 		};
 		this.pendingActions.set(key, action);
 
-		// Asynchronously persist to PostgreSQL if organizationId is present
-		if (orgId) {
+		// Asynchronously persist to PostgreSQL if organizationId is present (skippable via DI for pure unit tests)
+		if (orgId && !meta?.skipPersist) {
 			const expiresAt = new Date(action.createdAt + COPILOT_ACTION_TTL_MS);
 			const persistPromise = withTenantWriteCtx(orgId, async (tx) => {
 				const inserted = await tx
