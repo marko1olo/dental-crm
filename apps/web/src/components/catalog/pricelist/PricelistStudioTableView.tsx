@@ -25,6 +25,27 @@ import {
 	getMatchedTag,
 } from "../pricelistCatalogData";
 
+export interface ServiceMarginDisplay {
+	readonly hasCost: boolean;
+	readonly marginPercent: number | null;
+	readonly label: string;
+}
+
+export function resolveServiceMarginDisplay(
+	priceKopecks: number,
+	costKopecks: number | null | undefined,
+): ServiceMarginDisplay {
+	if (typeof costKopecks !== "number" || !Number.isFinite(costKopecks) || costKopecks <= 0) {
+		return { hasCost: false, marginPercent: null, label: "—" };
+	}
+	const marginPercent = calculateMarginPercent(priceKopecks, costKopecks);
+	return {
+		hasCost: true,
+		marginPercent,
+		label: `${marginPercent}%`,
+	};
+}
+
 export interface PricelistStudioTableViewProps {
 	readonly items: readonly PricelistStudioItem[];
 	readonly searchQuery: string;
@@ -200,14 +221,16 @@ export const PricelistStudioTableView: React.FC<PricelistStudioTableViewProps> =
 				align: "right",
 				widthClass: "w-[88px]",
 				render: (item) => {
-					const margin = calculateMarginPercent(item.priceKopecks, item.costKopecks);
+					const marginInfo = resolveServiceMarginDisplay(item.priceKopecks, item.costKopecks);
 					return (
 						<span
 							className={`text-xs font-semibold tabular-nums ${
-								margin >= 70 ? "text-[var(--primary)]" : "text-[var(--ink)]"
+								marginInfo.marginPercent !== null && marginInfo.marginPercent >= 70
+									? "text-[var(--primary)]"
+									: "text-[var(--ink-muted)]"
 							}`}
 						>
-							{margin}%
+							{marginInfo.label}
 						</span>
 					);
 				},
@@ -280,7 +303,7 @@ export const PricelistStudioTableView: React.FC<PricelistStudioTableViewProps> =
 				/>
 			}
 			renderMobileCard={(item) => {
-				const margin = calculateMarginPercent(item.priceKopecks, item.costKopecks);
+				const marginInfo = resolveServiceMarginDisplay(item.priceKopecks, item.costKopecks);
 				const isEditingPrice = editingPriceId === item.id;
 				return (
 					<div
@@ -329,9 +352,11 @@ export const PricelistStudioTableView: React.FC<PricelistStudioTableViewProps> =
 										<DenteMoney kopecks={item.priceKopecks} size="sm" className="font-bold" />
 									</DenteButton>
 								)}
-								<DenteBadge tone={margin >= 70 ? "success" : "neutral"}>
-									Маржа {margin}%
-								</DenteBadge>
+								{marginInfo.hasCost ? (
+									<DenteBadge tone={marginInfo.marginPercent !== null && marginInfo.marginPercent >= 70 ? "success" : "neutral"}>
+										Маржа {marginInfo.label}
+									</DenteBadge>
+								) : null}
 							</div>
 
 							<div className="flex items-center gap-1.5 shrink-0 ml-auto">

@@ -1,10 +1,42 @@
 import { Sunrise, Sun, Sunset } from "lucide-react";
 import type React from "react";
+import { DenteButton } from "../ui/DenteButton";
+import { DenteEmptyState } from "../ui/DenteEmptyState";
 import { BookingSlotButton } from "./BookingSlotButton";
-import { BookingSlotsEmptyState } from "./BookingSlotsEmptyState";
+import { BookingSlotsEmptyState, type NextOpenBookingDate } from "./BookingSlotsEmptyState";
 import { BookingSlotsErrorFallback } from "./BookingSlotsErrorFallback";
 import type { BookingSlotItem } from "./contracts/bookingContracts";
 import type { SlotPeriod } from "./BookingSlotPeriodFilters";
+
+export interface ClosedDayCopy {
+	readonly title: string;
+	readonly description: string;
+}
+
+export function buildClosedDayCopy(
+	closedDayMessage: string,
+	nextOpenDate?: NextOpenBookingDate | null,
+): ClosedDayCopy {
+	const cleanedNote = closedDayMessage
+		.replace(/В\s+этот\s+день\s+клиника\s+не\s+работает\.?/gi, "")
+		.replace(/Выберите\s+другую\s+дату\.?/gi, "")
+		.trim();
+	const descriptionParts: string[] = [];
+	if (cleanedNote) {
+		descriptionParts.push(cleanedNote);
+	}
+	if (nextOpenDate) {
+		descriptionParts.push(`Ближайший рабочий день — ${nextOpenDate.label}.`);
+	} else {
+		descriptionParts.push(
+			"Оставьте заявку в лист ожидания — администратор свяжется с вами, когда откроется расписание.",
+		);
+	}
+	return {
+		title: "В этот день клиника не работает",
+		description: descriptionParts.join(" "),
+	};
+}
 
 export interface BookingSlotGridProps {
 	readonly slotsLoading: boolean;
@@ -16,6 +48,10 @@ export interface BookingSlotGridProps {
 	readonly selectedSlot: BookingSlotItem | null;
 	readonly onSelectSlot: (slot: BookingSlotItem) => void;
 	readonly onJoinWaitlist?: (() => void) | undefined;
+	readonly nextOpenDate?: NextOpenBookingDate | null | undefined;
+	readonly onSelectDate?: ((dateStr: string) => void) | undefined;
+	readonly closedDayMessage?: string | null | undefined;
+	readonly clinicPhone?: string | undefined;
 	readonly slotError?: string | null | undefined;
 	readonly onRetry?: (() => void) | undefined;
 }
@@ -30,6 +66,9 @@ export const BookingSlotGrid: React.FC<BookingSlotGridProps> = ({
 	selectedSlot,
 	onSelectSlot,
 	onJoinWaitlist,
+	nextOpenDate,
+	onSelectDate,
+	closedDayMessage,
 	slotError,
 	onRetry,
 }) => {
@@ -51,6 +90,46 @@ export const BookingSlotGrid: React.FC<BookingSlotGridProps> = ({
 	}
 
 	if (filteredSlots.length === 0) {
+		if (closedDayMessage && closedDayMessage.trim()) {
+			const closedCopy = buildClosedDayCopy(closedDayMessage, nextOpenDate);
+			return (
+				<div className="dbw-slots-section" aria-live="polite">
+					<DenteEmptyState
+						illustration="schedule"
+						compact
+						testId="booking-slots-empty-state"
+						className="dbw-slots-empty-container border-dashed"
+						title={closedCopy.title}
+						description={closedCopy.description}
+					>
+						<div className="flex flex-wrap items-center justify-center gap-2 pt-1.5">
+							{nextOpenDate && onSelectDate ? (
+								<DenteButton
+									variant="secondary"
+									size="md"
+									type="button"
+									data-testid="jump-next-open-day-btn"
+									onClick={() => onSelectDate(nextOpenDate.dateStr)}
+								>
+									{`Показать окна на ${nextOpenDate.label}`}
+								</DenteButton>
+							) : null}
+							{onJoinWaitlist ? (
+								<DenteButton
+									variant="secondary"
+									size="md"
+									type="button"
+									data-testid="join-waitlist-btn"
+									onClick={onJoinWaitlist}
+								>
+									Оставить заявку в лист ожидания
+								</DenteButton>
+							) : null}
+						</div>
+					</DenteEmptyState>
+				</div>
+			);
+		}
 		return <BookingSlotsEmptyState onJoinWaitlist={onJoinWaitlist} />;
 	}
 

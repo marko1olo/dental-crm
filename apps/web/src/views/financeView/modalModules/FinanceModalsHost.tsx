@@ -1,6 +1,7 @@
 import type React from "react";
 import { Suspense } from "react";
-import { rublesToKopecks } from "@dental/shared";
+import { kopecksToRubles, rublesToKopecks } from "@dental/shared";
+import { parseStrictRublesToKopecks } from "../../../utils/strictNumberParsing";
 import { lazyWithRetry } from "../../../lib/lazyWithRetry";
 import { navigateClinicHash } from "../../../router/hashRouteBus";
 import { DenteModalLoadingFallback } from "../../../components/ui";
@@ -43,6 +44,66 @@ const Billing1CExportModal = lazyWithRetry(() =>
 	})),
 );
 
+export interface FinanceModalCheckoutTargetInput {
+	readonly paymentAmount: string;
+	readonly pendingCheckout?: {
+		readonly invoiceId?: string | undefined;
+		readonly totalDueRub?: number | undefined;
+		readonly totalDueKopecks?: number | undefined;
+	} | null | undefined;
+	readonly effectiveBillingSummary?: {
+		readonly totalDueRub?: number | undefined;
+	} | null | undefined;
+}
+
+export interface FinanceModalCheckoutTarget {
+	readonly totalDueKopecks: number;
+	readonly invoiceId: string | undefined;
+}
+
+export function resolveFinanceModalCheckoutTarget(
+	input: FinanceModalCheckoutTargetInput,
+): FinanceModalCheckoutTarget {
+	const parsedManualKopecks = parseStrictRublesToKopecks(input.paymentAmount);
+	const manualKopecks =
+		parsedManualKopecks !== null && parsedManualKopecks > 0
+			? parsedManualKopecks
+			: null;
+
+	const pending = input.pendingCheckout;
+	const pendingKopecks =
+		pending && typeof pending.totalDueKopecks === "number" && Number.isFinite(pending.totalDueKopecks) && pending.totalDueKopecks > 0
+			? Math.round(pending.totalDueKopecks)
+			: pending && typeof pending.totalDueRub === "number" && Number.isFinite(pending.totalDueRub) && pending.totalDueRub > 0
+				? rublesToKopecks(pending.totalDueRub)
+				: null;
+
+	if (pending?.invoiceId && pendingKopecks !== null) {
+		if (manualKopecks === null) {
+			return { totalDueKopecks: pendingKopecks, invoiceId: pending.invoiceId };
+		}
+		if (manualKopecks <= pendingKopecks) {
+			return { totalDueKopecks: manualKopecks, invoiceId: pending.invoiceId };
+		}
+		return { totalDueKopecks: manualKopecks, invoiceId: undefined };
+	}
+
+	if (manualKopecks !== null) {
+		return { totalDueKopecks: manualKopecks, invoiceId: pending?.invoiceId };
+	}
+
+	if (pendingKopecks !== null) {
+		return { totalDueKopecks: pendingKopecks, invoiceId: pending?.invoiceId };
+	}
+
+	const summaryDueRub = input.effectiveBillingSummary?.totalDueRub ?? 0;
+	const safeSummaryDueRub = Number.isFinite(summaryDueRub) && summaryDueRub > 0 ? summaryDueRub : 0;
+	return {
+		totalDueKopecks: rublesToKopecks(safeSummaryDueRub),
+		invoiceId: undefined,
+	};
+}
+
 export interface FinanceModalsHostProps {
 	readonly s: FinanceViewState;
 	readonly isDoctorPayrollOpen?: boolean;
@@ -54,14 +115,14 @@ export function FinanceModalsHost({
 	isDoctorPayrollOpen,
 	onCloseDoctorPayroll,
 }: FinanceModalsHostProps): React.JSX.Element {
-	const parsedPaymentAmount = Number(s.paymentAmount.replace(/\s+/g, "").replace(",", "."));
-	const totalBill =
-		(s.effectiveBillingSummary?.totalDueRub ?? 0) > 0
-			? (s.effectiveBillingSummary?.totalDueRub ?? 0)
-			: Number.isFinite(parsedPaymentAmount) && parsedPaymentAmount > 0
-				? parsedPaymentAmount
-				: 0;
-	const activeInvoiceId = s.pendingCheckout?.invoiceId;
+	const checkoutTarget = resolveFinanceModalCheckoutTarget({
+		paymentAmount: s.paymentAmount,
+		pendingCheckout: s.pendingCheckout,
+		effectiveBillingSummary: s.effectiveBillingSummary,
+	});
+	const totalDueKopecks = checkoutTarget.totalDueKopecks;
+	const totalBill = kopecksToRubles(totalDueKopecks);
+	const activeInvoiceId = checkoutTarget.invoiceId;
 	const activeVisitId = s.pendingCheckout?.visitId;
 	const activeServiceTitle = s.pendingCheckout?.services
 		?.map((srv) => srv.name || srv.title)
@@ -115,8 +176,8 @@ export function FinanceModalsHost({
 				clinicLegalName={clinicLegalName}
 				cashierInn={profile?.inn ?? undefined}
 				onCloseShiftAction={s.handleCloseShift}
-				totalDueKopecks={rublesToKopecks(totalBill)}
-				amountKopecks={rublesToKopecks(totalBill)}
+				totalDueKopecks={totalDueKopecks}
+				amountKopecks={totalDueKopecks}
 				invoiceId={activeInvoiceId}
 				visitId={activeVisitId}
 				serviceTitle={activeServiceTitle}
@@ -136,7 +197,7 @@ export function FinanceModalsHost({
 					s.setIsCashboxOpen(false);
 				}}
 				containerTestId="modal-finance-cashbox"
-				title="Касса клиники · Приём оплаты"
+				title="Касса и чеки"
 			/>
 
 			{s.isQuickExpenseOpen && (
@@ -155,8 +216,8 @@ export function FinanceModalsHost({
 					mode="checkout"
 					initialTab="checkout"
 					defaultMethod="card"
-					totalDueKopecks={rublesToKopecks(totalBill)}
-					amountKopecks={rublesToKopecks(totalBill)}
+					totalDueKopecks={totalDueKopecks}
+					amountKopecks={totalDueKopecks}
 					invoiceId={activeInvoiceId}
 					visitId={activeVisitId}
 					serviceTitle={activeServiceTitle}

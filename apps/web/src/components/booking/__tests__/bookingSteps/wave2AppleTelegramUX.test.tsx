@@ -69,7 +69,20 @@ describe("Booking Steps: Apple & Telegram Mini-App UX (Mandates 8c, 8e, 8n)", ()
 	});
 
 	it("renders Electronic Boarding Pass with barcode, QR section, Yandex Maps and WhatsApp links", () => {
-		const html = renderToStaticMarkup(createElement(PublicOnlineBookingWidget, { initialStep: 5 }));
+		const html = renderToStaticMarkup(
+			createElement(PublicOnlineBookingWidget, {
+				initialStep: 5,
+				customBranches: [
+					{
+						id: "b-test",
+						name: "Тестовый филиал",
+						address: "г. Москва, ул. Тверская, д. 1",
+						phone: "+7 (495) 100-20-30",
+						workHours: "09:00 - 21:00",
+					},
+				],
+			}),
+		);
 		assert.ok(html.includes("dbw-electronic-ticket"));
 		assert.ok(html.includes("Электронный талон на приём"));
 		assert.ok(html.includes("dbw-pass-perforation"));

@@ -1,9 +1,39 @@
 import type { DocumentKind, GeneratedDocument } from "@dental/shared";
 import { Eye, Printer } from "lucide-react";
 import React from "react";
+import { useModalOrchestratorStore } from "../../../store/modalOrchestratorStore";
 import { DenteButton } from "../../ui/index.js";
 import { CatalogCardStatusBadge } from "./CatalogCardStatusBadge";
 import type { DocumentCatalogItem } from "./types";
+
+export function openOrthodonticStudioFromDocument(patientId?: string | null): void {
+	const trimmedPatientId = typeof patientId === "string" && patientId.trim() ? patientId.trim() : undefined;
+	useModalOrchestratorStore.getState().open(
+		{
+			kind: "orthodontics",
+			initialTab: "biometrics",
+			...(trimmedPatientId ? { patientId: trimmedPatientId } : {}),
+		},
+		trimmedPatientId ? { patientId: trimmedPatientId } : undefined,
+	);
+}
+
+export function resolveDocumentCatalogOpenAction(
+	item: DocumentCatalogItem,
+	onOpenFocusEditor?: ((kind: DocumentKind) => void) | undefined,
+): void {
+	if (item.kind === "orthodontic_medical_card_043_1u" && item.onQuickAction) {
+		item.onQuickAction();
+		return;
+	}
+	if (item.kind && onOpenFocusEditor) {
+		onOpenFocusEditor(item.kind);
+		return;
+	}
+	if (item.onQuickAction) {
+		item.onQuickAction();
+	}
+}
 
 export interface CatalogCardProps {
 	item: DocumentCatalogItem;
@@ -70,10 +100,7 @@ export function CatalogCard({
 						type="button"
 						variant="secondary"
 						size="md"
-						onClick={() => {
-							if (item.kind && onOpenFocusEditor) onOpenFocusEditor(item.kind);
-							else if (item.onQuickAction) item.onQuickAction();
-						}}
+						onClick={() => resolveDocumentCatalogOpenAction(item, onOpenFocusEditor)}
 						className="flex-1"
 						title={
 							patientDoc ? "Открыть документ пациента" : "Оформить документ"

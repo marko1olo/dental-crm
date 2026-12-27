@@ -1,6 +1,7 @@
 import React from "react";
 import { lazyWithRetry } from "../../lib/lazyWithRetry.js";
 import { createOfflineFallbackDashboard, getCachedClinicDashboard } from "../../services/offline/offlineStorage.js";
+import { useAppStore } from "../../store/appStore.js";
 import { ResponsiveModalSurface } from "../../components/ui/ResponsiveModalSurface";
 import { buildDoctorPayrollDetailProps } from "../modalOrchestratorHelpers.js";
 import { specialtyLabels } from "../../workspaceUiLabels.js";
@@ -109,6 +110,8 @@ export function renderFinanceAndScheduleSurface(
 					key={remountKey}
 					isOpen={true}
 					onClose={handleClose}
+					dashboard={dashboard}
+					setDashboard={useAppStore.getState().setDashboard}
 					initialSlot={{
 						startsAt: effectiveSurface.slotIso ?? new Date().toISOString(),
 						durationMinutes: 30,

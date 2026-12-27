@@ -82,6 +82,23 @@ export interface SettingsPricesBag extends UseSettingsPricesLogicProps {
 	[key: string]: unknown;
 }
 
+export function deduplicateActiveServiceCatalog(
+	catalog: readonly ServiceCatalogItem[],
+): ServiceCatalogItem[] {
+	const seen = new Set<string>();
+	const result: ServiceCatalogItem[] = [];
+	for (const item of catalog) {
+		if (item.active === false || item.isActive === false) continue;
+		const codeKey = (item.code ?? "").trim().toLowerCase();
+		const titleKey = (item.title || item.name || "").trim().toLowerCase();
+		const dedupKey = codeKey || titleKey;
+		if (dedupKey && seen.has(dedupKey)) continue;
+		if (dedupKey) seen.add(dedupKey);
+		result.push(item);
+	}
+	return result;
+}
+
 export function useSettingsPricesLogic(propsOverrides?: UseSettingsPricesLogicProps) {
 	const appLogic = useAppLogicContext();
 	const derivations = useSettingsDerivations();
@@ -152,7 +169,7 @@ export function useSettingsPricesLogic(propsOverrides?: UseSettingsPricesLogicPr
 	const accessHeaders = (mergedProps as { auth?: { settingsAccessHeaders?: SettingsAccessHeaders } }).auth?.settingsAccessHeaders;
 
 	const filteredCatalog = useMemo(() => {
-		let items = [...typedServiceCatalog];
+		let items = deduplicateActiveServiceCatalog(typedServiceCatalog);
 		if (selectedCategoryFilter !== "all") {
 			items = items.filter((s) => {
 				const cat = String(s.category || "other");

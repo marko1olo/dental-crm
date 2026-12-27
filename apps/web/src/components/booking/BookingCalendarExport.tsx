@@ -25,7 +25,7 @@ export const BookingCalendarExport: React.FC<BookingCalendarExportProps> = ({
 	patientDisplayName,
 	reference,
 	branchAddress,
-	branchPhone = "+78000000000",
+	branchPhone,
 	dateStr,
 	timeStr,
 	startsAt,
@@ -70,7 +70,11 @@ export const BookingCalendarExport: React.FC<BookingCalendarExportProps> = ({
 	});
 
 	const mapsUrl = `https://yandex.ru/maps/?text=${encodeURIComponent(branchAddress)}`;
-	const waUrl = `https://wa.me/${branchPhone.replace(/\D/g, "")}?text=${encodeURIComponent(`Здравствуйте! Моя онлайн-запись ${reference} на ${dateStr} в ${timeStr}.`)}`;
+	const waDigits = (branchPhone ?? "").replace(/\D/g, "");
+	const waUrl =
+		waDigits.length >= 10
+			? `https://wa.me/${waDigits}?text=${encodeURIComponent(`Здравствуйте! Моя онлайн-запись ${reference} на ${dateStr} в ${timeStr}.`)}`
+			: null;
 
 	return (
 		<div className="w-full space-y-3">
@@ -100,17 +104,19 @@ export const BookingCalendarExport: React.FC<BookingCalendarExportProps> = ({
 				<div className="text-xs font-bold text-slate-600 dark:text-slate-300 mb-2 text-left">
 					Полезные сервисы:
 				</div>
-				<div className="grid grid-cols-1 sm:grid-cols-2 gap-2 w-full">
+				<div className={`grid grid-cols-1 ${waUrl ? "sm:grid-cols-2" : ""} gap-2 w-full`}>
 					<a href={mapsUrl} target="_blank" rel="noreferrer" className="dbw-action-chip-btn secondary-button">
 						<MapPin size={16} className="text-red-500 shrink-0" />
 						<span className="truncate">Открыть маршрут в Яндекс.Картах</span>
 						<ExternalLink size={13} className="opacity-50 shrink-0" />
 					</a>
-					<a href={waUrl} target="_blank" rel="noreferrer" className="dbw-action-chip-btn secondary-button">
-						<MessageSquare size={16} className="text-green-500 shrink-0" />
-						<span className="truncate">Написать в WhatsApp клиники</span>
-						<ExternalLink size={13} className="opacity-50 shrink-0" />
-					</a>
+					{waUrl ? (
+						<a href={waUrl} target="_blank" rel="noreferrer" className="dbw-action-chip-btn secondary-button">
+							<MessageSquare size={16} className="text-green-500 shrink-0" />
+							<span className="truncate">Написать в WhatsApp клиники</span>
+							<ExternalLink size={13} className="opacity-50 shrink-0" />
+						</a>
+					) : null}
 				</div>
 			</div>
 		</div>

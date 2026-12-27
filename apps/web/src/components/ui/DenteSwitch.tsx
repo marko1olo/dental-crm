@@ -64,7 +64,7 @@ export const DenteSwitch: React.FC<DenteSwitchProps> = ({
 			data-testid={testId}
 			disabled={disabled}
 			onClick={toggle}
-			className="dente-ui-control appearance-none relative inline-flex items-center justify-center shrink-0 bg-transparent border-0 p-0 cursor-pointer disabled:opacity-45 disabled:cursor-not-allowed max-md:min-w-[44px] max-md:min-h-[44px]"
+			className="dente-ui-control appearance-none relative inline-flex items-center justify-center shrink-0 bg-transparent border-0 p-0 cursor-pointer min-h-[28px] disabled:opacity-100 disabled:cursor-not-allowed max-md:min-w-[44px] max-md:min-h-[44px]"
 		>
 			<span
 				aria-hidden="true"
@@ -73,12 +73,15 @@ export const DenteSwitch: React.FC<DenteSwitchProps> = ({
 					trackSizeClass,
 					checked
 						? "bg-[var(--primary)] border-[var(--primary)]"
-						: "bg-[var(--paper-soft)] border-[var(--line-strong)]",
+						: disabled
+							? "bg-[var(--paper)] border-[var(--muted)]"
+							: "bg-[var(--paper-soft)] border-[var(--muted)]",
 				].join(" ")}
 			>
 				<span
 					className={[
-						"pointer-events-none inline-block rounded-full bg-[var(--switch-thumb)] shadow-xs transition-transform duration-150",
+						"pointer-events-none inline-block rounded-full shadow-xs transition-transform duration-150",
+						checked ? "bg-[var(--switch-thumb)]" : "bg-[var(--muted)]",
 						thumbSizeClass,
 						thumbTranslateClass,
 					].join(" ")}
@@ -99,7 +102,6 @@ export const DenteSwitch: React.FC<DenteSwitchProps> = ({
 		<div
 			className={[
 				"flex items-center justify-between gap-3 min-w-0 max-md:min-h-[44px] py-1",
-				disabled ? "opacity-60" : "",
 				className,
 			]
 				.filter(Boolean)
@@ -111,7 +113,9 @@ export const DenteSwitch: React.FC<DenteSwitchProps> = ({
 				className={`min-w-0 flex-1 ${disabled ? "cursor-not-allowed" : "cursor-pointer"}`}
 			>
 				{label ? (
-					<span className="block text-sm leading-5 font-medium text-[var(--ink)] break-words">
+					<span
+						className={`block text-sm leading-5 font-medium break-words ${disabled ? "text-[var(--ink-muted)]" : "text-[var(--ink)]"}`}
+					>
 						{label}
 					</span>
 				) : null}

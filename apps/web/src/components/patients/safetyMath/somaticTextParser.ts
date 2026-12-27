@@ -2,6 +2,53 @@ import { isNegativeAllergyStatement } from "../../../utils/somaticNorm";
 import { DEFAULT_SOMATIC_HEALTHY_NORM } from "./somaticDefaults";
 import type { PatientClinicalSafetyProfile, PregnancyTrimester } from "./types";
 
+const KNOWN_ALLERGEN_CLAUSE_RE =
+	/(?:^|[\s,.;:!(])(?:лидокаин\S*|ксилокаин\S*|артикаин\S*|ультракаин\S*|септанест\S*|мепивакаин\S*|скандонест\S*|новокаин\S*|прокаин\S*|анестезин\S*|сульфит\S*|метабисульфит\S*|пенициллин\S*|амоксициллин\S*|амоксиклав\S*|аугментин\S*|латекс\S*|нпвп|нпвс|аспирин\S*|кеторол\S*|ибупрофен\S*|диклофенак\S*|йод\S*|йодоформ\S*|бетадин\S*)(?:$|[\s,.;:!)])/i;
+
+const ALLERGY_SENTENCE_RE = /(?:аллерги\S*|непереносимост\S*)/i;
+
+function isAllergenOnlySegment(segment: string): boolean {
+	const cleaned = segment
+		.replace(/^(?:внимание\s*:\s*)+/i, "")
+		.replace(/^[.,;:!—–\-\s]+|[.,;:!—–\-\s]+$/g, "")
+		.trim();
+	if (!cleaned) return true;
+	if (ALLERGY_SENTENCE_RE.test(cleaned)) return true;
+	const withoutAllergens = cleaned
+		.replace(
+			/(?:^|[\s,.;:!(])(?:на|и|к|аллергия|внимание|препараты?|анестетики?|лидокаин\S*|ксилокаин\S*|артикаин\S*|ультракаин\S*|септанест\S*|мепивакаин\S*|скандонест\S*|новокаин\S*|прокаин\S*|анестезин\S*|сульфит\S*|метабисульфит\S*|пенициллин\S*|амоксициллин\S*|амоксиклав\S*|аугментин\S*|латекс\S*|нпвп|нпвс|аспирин\S*|кеторол\S*|ибупрофен\S*|диклофенак\S*|йод\S*|йодоформ\S*|бетадин\S*)(?=$|[\s,.;:!)])/gi,
+			" ",
+		)
+		.replace(/^[.,;:!—–\-\s]+|[.,;:!—–\-\s]+$/g, "")
+		.trim();
+	return withoutAllergens.length === 0 && KNOWN_ALLERGEN_CLAUSE_RE.test(cleaned);
+}
+
+export function stripAllergyClausesFromChronicText(text?: string | null): string | undefined {
+	if (!text || !text.trim()) return undefined;
+	const sentences = text.split(/[.;!\n]+/);
+	const somaticParts: string[] = [];
+	for (const sentence of sentences) {
+		const trimmed = sentence.replace(/^(?:внимание\s*:\s*)+/i, "").trim();
+		if (!trimmed) continue;
+		if (ALLERGY_SENTENCE_RE.test(trimmed)) {
+			const subItems = trimmed.split(/,/);
+			for (const sub of subItems) {
+				if (!isAllergenOnlySegment(sub)) {
+					const cleanSub = sub.replace(/^[.,;:!—–\-\s]+|[.,;:!—–\-\s]+$/g, "").trim();
+					if (cleanSub) somaticParts.push(cleanSub);
+				}
+			}
+			continue;
+		}
+		if (isAllergenOnlySegment(trimmed)) continue;
+		const cleanSentence = trimmed.replace(/^[.,;:!—–\-\s]+|[.,;:!—–\-\s]+$/g, "").trim();
+		if (cleanSentence) somaticParts.push(cleanSentence);
+	}
+	const result = somaticParts.join(". ").trim();
+	return result.length > 0 ? result : undefined;
+}
+
 export function parseSafetyProfileFromText(text?: string | null | undefined): PatientClinicalSafetyProfile {
 	const raw = (text ?? "").toLowerCase();
 	if (!raw.trim() || isNegativeAllergyStatement(raw)) {
@@ -55,6 +102,6 @@ export function parseSafetyProfileFromText(text?: string | null | undefined): Pa
 		hasLatexAllergy: raw.includes("латекс"),
 		hasNsaidAllergy: raw.includes("нпвп") || raw.includes("нпвс") || raw.includes("аспирин") || raw.includes("кеторол") || raw.includes("ибупрофен") || raw.includes("диклофенак") || raw.includes("аспириновая астма"),
 		hasIodineAllergy: raw.includes("йод") || raw.includes("йодоформ") || raw.includes("бетадин"),
-		customChronicNotes: text ? text : undefined,
+		customChronicNotes: stripAllergyClausesFromChronicText(text),
 	};
 }

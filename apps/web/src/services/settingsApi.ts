@@ -1287,12 +1287,20 @@ const clinicLicenseStatusSchema = z
 		success: z.literal(true).optional(),
 		license: z
 			.object({
+				licenseId: z.string().nullable().optional(),
+				keyId: z.string().nullable().optional(),
 				planTier: z.string().optional(),
 				status: z.string().optional(),
 				maxChairs: z.number().optional(),
+				daysRemaining: z.number().optional(),
+				graceDaysRemaining: z.number().optional(),
 				expiresAt: z.string().nullable().optional(),
 				isOffline: z.boolean().optional(),
+				isOfflineVerified: z.boolean().optional(),
 				isValid: z.boolean().optional(),
+				signatureValid: z.boolean().optional(),
+				softBannerRequired: z.boolean().optional(),
+				bannerMessageRu: z.string().nullable().optional(),
 			})
 			.passthrough(),
 	})
@@ -1474,4 +1482,56 @@ export async function fetchClinicLicenseStatusApi(
 			),
 	);
 	return parsed.license;
+}
+
+export async function activateOfflineLicenseCertificateApi(
+	certificate: unknown,
+	options?: SettingsRequestOptions,
+): Promise<ClinicLicenseStatusDto> {
+	const res = await fetch(
+		resolveTargetUrl("/api/licensing/offline-certificate", options),
+		{
+			method: "POST",
+			headers: buildSettingsMutationHeaders(
+				options?.headers,
+				options?.idempotencyKey,
+			),
+			body: JSON.stringify({ certificate }),
+			...(options?.signal ? { signal: options.signal } : {}),
+		},
+	);
+	if (!res.ok) {
+		throw await buildSettingsHttpError(
+			res,
+			"Не удалось активировать офлайн-сертификат лицензии",
+		);
+	}
+	const text = await res.text();
+	let rawJson: unknown = null;
+	try {
+		rawJson = JSON.parse(text);
+	} catch (err: unknown) {
+		clientLogger.warn(
+			"[settingsApi] Повреждённый ответ активации офлайн-сертификата",
+			err,
+			{ module: "SettingsApi" },
+		);
+		throw new SettingsApiError(
+			"Не удалось активировать офлайн-сертификат лицензии. Сервер вернул повреждённый ответ.",
+			res.status,
+		);
+	}
+	const direct = clinicLicenseStatusSchema.safeParse(rawJson);
+	if (direct.success) {
+		return direct.data.license;
+	}
+	const unwrapped = unwrapApiEnvelope(rawJson);
+	const nested = clinicLicenseStatusSchema.safeParse(unwrapped);
+	if (nested.success) {
+		return nested.data.license;
+	}
+	throw new SettingsApiError(
+		"Не удалось активировать офлайн-сертификат лицензии. Неожиданный формат ответа сервера.",
+		res.status,
+	);
 }

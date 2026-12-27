@@ -1,12 +1,11 @@
 import { showToast } from "../../GlobalToast";
 import { clientLogger } from "../../../services/logging/clientLogger";
-import {
-	parseSafetyProfileFromText,
-	isSomaticProfilePhysiologicalNorm,
-	isNegativeAllergyStatement,
-} from "../../patients/safetyMath";
-import { formatSafetyProfileToDiaryText } from "../../patients/patientSafetyEvaluation";
+import { parseSafetyProfileFromText } from "../../patients/safetyMath";
 import { emitClinicEvent } from "../../../lib/clinicEventBus";
+import {
+	buildAllergyAwareAnamnesisNorm,
+	extractPatientAllergiesText,
+} from "../anamnesisTab/useAnamnesisAutosave";
 
 export interface AutonomyVisitNoteForm {
 	complaint?: string | null | undefined;
@@ -81,22 +80,18 @@ export function executeApplySomaticNormAutonomy({
 	showToastFn?: (msg: string, type?: "info" | "success" | "warning" | "error") => void;
 	activePatient?: AutonomyPatient | null | undefined;
 }) {
-	const rawAllergies = activePatient?.allergies || "";
-	const allergyText = Array.isArray(rawAllergies) ? rawAllergies.join(", ") : String(rawAllergies);
+	const allergyText = extractPatientAllergiesText(activePatient);
 	const somaticText = `${activePatient?.somaticNotes || ""} ${activePatient?.concomitantDiseases || ""}`.trim();
-	const combinedText = `${allergyText} ${somaticText}`.trim();
-
-	const safety = parseSafetyProfileFromText(combinedText);
-	const isClean = isSomaticProfilePhysiologicalNorm(safety) && isNegativeAllergyStatement(allergyText);
+	const hasPatientFindings = Boolean(allergyText || somaticText);
 
 	let normText =
 		"Соматически здоров. Аллергоанамнез не отягощен. Перенесенные инфекционные заболевания (гепатит B/C, ВИЧ, сифилис) со слов отрицает. Физиологическая норма.";
 	let toastMessage = "Применена норма: соматически здоров";
 
-	if (!isClean && combinedText) {
-		const formattedDiary = formatSafetyProfileToDiaryText(safety);
-		normText = `${formattedDiary} Перенесенные инфекционные заболевания (гепатит B/C, ВИЧ, сифилис) со слов отрицает.`;
-		toastMessage = "Подставлен анамнез с учетом соматического статуса пациента";
+	if (hasPatientFindings) {
+		const computed = buildAllergyAwareAnamnesisNorm(activePatient);
+		normText = `${computed} Перенесённые инфекционные заболевания (гепатит B/C, ВИЧ, сифилис) со слов отрицает.`;
+		toastMessage = "Подставлен анамнез с учётом особенностей карты пациента";
 	}
 
 	const objNorm =

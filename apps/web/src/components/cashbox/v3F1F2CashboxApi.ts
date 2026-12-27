@@ -28,6 +28,7 @@ import {
 	type MixedVatTaxSystem,
 	type ProbeFnRequest,
 	type RefundByItemsPreviewRequest,
+	type UpsertClinicTaxProfileInput,
 	type UsnVatRegime,
 } from "@dental/shared";
 import { parseJsonEnvelope } from "../../lib/apiResponseHandler.js";
@@ -207,6 +208,59 @@ export const revokeBranchLeaseResponseSchema = z.object({
 	lease: branchOfflineLeaseDtoSchema,
 	releasedReserves: z.array(branchDepositEscrowReserveDtoSchema),
 });
+
+export const clinicTaxProfileDtoSchema = clinicTaxProfileSchema
+	.extend({
+		createdAt: z.string().optional(),
+		updatedAt: z.string().optional(),
+	})
+	.passthrough();
+export type ClinicTaxProfileDto = z.infer<typeof clinicTaxProfileDtoSchema>;
+
+export const fiscalTaxProfilesListResponseSchema = z.object({
+	ok: z.literal(true),
+	profiles: z.array(clinicTaxProfileDtoSchema),
+});
+
+export const fiscalTaxProfileSaveResponseSchema = z.object({
+	ok: z.literal(true),
+	profile: clinicTaxProfileDtoSchema,
+});
+
+export async function fetchFiscalTaxProfilesApi(options?: {
+	readonly signal?: AbortSignal | undefined;
+}): Promise<readonly ClinicTaxProfileDto[]> {
+	const res = await fetch("/api/fiscal/tax-profiles", {
+		method: "GET",
+		headers: denteClinicalReadHeaders(),
+		...(options?.signal ? { signal: options.signal } : {}),
+	});
+	const parsed = await parseJsonEnvelope(
+		res,
+		fiscalTaxProfilesListResponseSchema,
+		"Не удалось загрузить профили НДС клиники",
+	);
+	return parsed.profiles;
+}
+
+export async function saveFiscalTaxProfileApi(
+	input: UpsertClinicTaxProfileInput,
+): Promise<ClinicTaxProfileDto> {
+	const res = await fetch("/api/fiscal/tax-profiles", {
+		method: "POST",
+		headers: denteClinicalMutationHeaders({
+			"Content-Type": "application/json",
+			"Idempotency-Key": generateUuidV7(),
+		}),
+		body: JSON.stringify(input),
+	});
+	const parsed = await parseJsonEnvelope(
+		res,
+		fiscalTaxProfileSaveResponseSchema,
+		"Не удалось сохранить профиль НДС клиники",
+	);
+	return parsed.profile;
+}
 
 export async function previewMixedReceipt(
 	input: MixedReceiptPreviewRequest,

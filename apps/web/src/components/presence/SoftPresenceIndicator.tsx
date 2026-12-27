@@ -11,7 +11,8 @@
 import React, { useCallback, useEffect, useId, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { Eye, Users, Info } from "lucide-react";
-import { DenteButton, computePopoverPosition } from "../ui";
+import { DenteButton } from "../ui";
+import { computePopoverPosition } from "../ui/popoverPositionMath";
 import type { SoftPeerPresence } from "../../hooks/useSoftPresence";
 
 export interface SoftPresenceTooltipState {

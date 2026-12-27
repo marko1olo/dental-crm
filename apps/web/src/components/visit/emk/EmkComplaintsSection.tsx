@@ -1,27 +1,54 @@
-import React from "react";
+import React, { useSyncExternalStore } from "react";
 import { CheckCircle2, FileText } from "lucide-react";
+import { useAppStore } from "../../../store/appStore";
+import {
+	buildAllergyAwareAnamnesisNorm,
+	extractPatientAllergiesText,
+} from "../anamnesisTab/useAnamnesisAutosave";
 import { DebouncedEmkTextarea } from "./DebouncedEmkTextarea";
 import type { EmkSectionProps } from "./EmkTypes";
 import { DenteButton } from "../../ui";
+
+export const COMPLAINTS_NORM_TEXT = "Жалоб нет. Плановый профилактический осмотр.";
+
+function selectActiveVisitPatient() {
+	const s = useAppStore.getState();
+	const patients = s.dashboard?.patients;
+	if (!Array.isArray(patients) || patients.length === 0) return null;
+	const visitPatientId = s.dashboard?.activeVisit?.patientId;
+	if (visitPatientId) {
+		const matched = patients.find((p) => p?.id === visitPatientId);
+		if (matched) return matched;
+	}
+	if (s.activePatientId) {
+		return patients.find((p) => p?.id === s.activePatientId) ?? null;
+	}
+	return null;
+}
 
 export function EmkComplaintsSection({
 	visitNoteForm,
 	updateVisitNoteField,
 }: EmkSectionProps) {
+	const activePatient = useSyncExternalStore(
+		useAppStore.subscribe,
+		selectActiveVisitPatient,
+		selectActiveVisitPatient,
+	);
+	const hasRecordedAllergies = Boolean(extractPatientAllergiesText(activePatient));
+	const anamnesisNormButtonLabel = hasRecordedAllergies
+		? "Норма (с аллергиями)"
+		: "Соматически здоров";
+
 	const handleFillComplaintsNorm = () => {
 		if (!updateVisitNoteField) return;
-		const normText =
-			"Жалоб нет. Обратился(лась) для планового профилактического осмотра и санации полости рта.";
-		updateVisitNoteField("complaint", normText);
-		updateVisitNoteField("complaints", normText);
+		updateVisitNoteField("complaint", COMPLAINTS_NORM_TEXT);
+		updateVisitNoteField("complaints", COMPLAINTS_NORM_TEXT);
 	};
 
 	const handleFillAnamnesisNorm = () => {
 		if (!updateVisitNoteField) return;
-		updateVisitNoteField(
-			"anamnesis",
-			"Соматически здоров. Аллергологический анамнез не отягощен. Хронические заболевания отрицает. Ранее стоматологическое лечение переносил без осложнений.",
-		);
+		updateVisitNoteField("anamnesis", buildAllergyAwareAnamnesisNorm(activePatient));
 	};
 
 	return (
@@ -61,7 +88,7 @@ export function EmkComplaintsSection({
 						updateVisitNoteField?.(key, val);
 						updateVisitNoteField?.("complaints", val);
 					}}
-					placeholder="Опишите жалобы пациента (характер боли, локализация, провоцирующие факторы)..."
+					placeholder="Опишите жалобы: характер боли, локализацию и что её вызывает"
 					className="w-full min-h-[115px] sm:min-h-[85px] p-3 pb-5 rounded-lg border border-[var(--line)] bg-[var(--paper-soft)] text-sm text-[var(--ink)] focus:outline-none focus:border-[var(--teal)] transition-all resize-y leading-relaxed shadow-2xs"
 				/>
 			</div>
@@ -84,10 +111,14 @@ export function EmkComplaintsSection({
 							data-testid="btn-emk-anamnesis-norm"
 							onClick={handleFillAnamnesisNorm}
 							className="emk-norm-button"
-							title="Заполнить анамнез нормой: Соматически здоров"
+							title={
+								hasRecordedAllergies
+									? "Заполнить анамнез с учётом записанных аллергий пациента"
+									: "Заполнить анамнез нормой: соматически здоров"
+							}
 							leftIcon={<CheckCircle2 className="w-3.5 h-3.5 shrink-0" />}
 						>
-							<span>Соматически здоров</span>
+							<span>{anamnesisNormButtonLabel}</span>
 						</DenteButton>
 					</div>
 				</div>
@@ -97,7 +128,7 @@ export function EmkComplaintsSection({
 					label="Анамнез"
 					value={String(visitNoteForm?.anamnesis || "")}
 					onCommit={(key, val) => updateVisitNoteField?.(key, val)}
-					placeholder="История настоящего заболевания, перенесенные соматические заболевания, аллергологический статус..."
+					placeholder="История заболевания, хронические болезни и аллергии"
 					className="w-full min-h-[115px] sm:min-h-[85px] p-3 pb-5 rounded-lg border border-[var(--line)] bg-[var(--paper-soft)] text-sm text-[var(--ink)] focus:outline-none focus:border-[var(--teal)] transition-all resize-y leading-relaxed shadow-2xs"
 				/>
 			</div>

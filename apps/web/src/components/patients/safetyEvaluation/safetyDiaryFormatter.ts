@@ -65,6 +65,8 @@ export function formatSafetyProfileToDiaryText(profile?: Partial<PatientClinical
 			const cleanChronic = chronic.map((c) => c.replace(/\.+$/, ""));
 			items.push(`Сопутствующие соматические заболевания: ${cleanChronic.join(", ")}.`);
 		}
+	} else if (allergies.length > 0) {
+		items.push("Соматический статус: В остальном без особенностей.");
 	} else {
 		items.push("Соматический статус: Соматически здоров. Аллергоанамнез не отягощен. Перенесенные инфекционные заболевания (гепатит B/C, ВИЧ, сифилис) со слов отрицает. Физиологическая норма.");
 	}

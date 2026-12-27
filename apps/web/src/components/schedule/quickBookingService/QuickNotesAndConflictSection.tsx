@@ -79,7 +79,7 @@ export function QuickNotesAndConflictSection({
         const newTimeStr = `${String(newH).padStart(2, "0")}:${String(newM).padStart(2, "0")}`;
         const newStart = `${datePart}T${newTimeStr}`;
         setStartsAtLocal(newStart);
-        showToast(`Время сдвинуто на +${minutes} мин (${newTimeStr}). Нажмите «Записать на прием».`, "success");
+        showToast(`Время сдвинуто на +${minutes} мин (${newTimeStr}). Нажмите «Записать на приём».`, "success");
       }
     }
     setSlotConflict(null);
@@ -145,7 +145,7 @@ export function QuickNotesAndConflictSection({
         onMoveToChair={(newChairId) => {
           setChairId(newChairId);
           const chName = chairs.find((c) => c.id === newChairId)?.name || newChairId;
-          showToast(`Кресло изменено на «${chName}». Нажмите «Записать на прием».`, "success");
+          showToast(`Кресло изменено на «${chName}». Нажмите «Записать на приём».`, "success");
           setSlotConflict(null);
         }}
         onShiftMinutes={handleShiftMinutes}
@@ -154,7 +154,7 @@ export function QuickNotesAndConflictSection({
           if (startsAtLocal) {
             const datePrefix = startsAtLocal.slice(0, 11);
             setStartsAtLocal(`${datePrefix}${slotTime}`);
-            showToast(`Время изменено на ${slotTime}. Нажмите «Записать на прием» для подтверждения.`, "success");
+            showToast(`Время изменено на ${slotTime}. Нажмите «Записать на приём» для подтверждения.`, "success");
           }
           setSlotConflict(null);
         }}

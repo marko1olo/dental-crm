@@ -75,6 +75,23 @@ function readCardProp(obj: unknown, key: string): unknown {
 	return isPlainRecord(obj) ? obj[key] : undefined;
 }
 
+export function formatCompactSchedulePatientName(
+	fullName: string,
+	compact = false,
+): string {
+	const trimmed = fullName.trim();
+	if (!trimmed) return "";
+	const parts = trimmed.split(/\s+/);
+	if (compact && parts.length >= 2) {
+		const firstInitial = parts[1]?.[0];
+		return firstInitial ? `${parts[0]} ${firstInitial}.` : (parts[0] ?? trimmed);
+	}
+	if (parts.length >= 3 && trimmed.length > 26) {
+		return `${parts[0]} ${parts[1]?.[0] ?? ""}. ${parts[2]?.[0] ?? ""}.`.trim();
+	}
+	return trimmed;
+}
+
 export function resolveAppointmentCardContextPermissions(params: {
 	readonly role: Parameters<typeof getFilteredAppViews>[0];
 	readonly clinicMode: ReturnType<typeof resolveClinicMode>;
@@ -502,13 +519,7 @@ export const AppointmentGridCard = memo(function AppointmentGridCard(props: Grid
 									data-testid={`appointment-card-patient-row-${a.id}`}
 									title={rawName}
 								>
-									{(() => {
-										const parts = pName.trim().split(/\s+/);
-										if (parts.length >= 3 && pName.length > 26) {
-											return `${parts[0]} ${parts[1]?.[0] ?? ""}. ${parts[2]?.[0] ?? ""}.`.trim();
-										}
-										return pName;
-									})()}
+									{formatCompactSchedulePatientName(pName, isTightCard)}
 								</span>
 								{isCito && <AppointmentCitoChip />}
 							</div>
