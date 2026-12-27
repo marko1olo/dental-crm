@@ -18,7 +18,10 @@ import {
 	deleteOfflineDraft,
 	listOfflineDrafts,
 } from "../services/offline/offlineStorage.js";
-import { resolveActiveOfflineOrgScope } from "../services/offline/storage/constants.js";
+import {
+	UNSCOPED_OFFLINE_ORG_SCOPE,
+	resolveActiveOfflineOrgScope,
+} from "../services/offline/storage/constants.js";
 import type { OfflineDraft } from "../services/offline/types.js";
 import { isLowSpecDevice } from "../utils/lowSpecHddOptimizer.js";
 import { logger } from "../utils/logger.js";
@@ -45,8 +48,13 @@ export interface VisitDraftPayload {
 
 const memoryDraftCache = new Map<string, VisitDraftPayload>();
 
-function makeDraftKey(patientId: string, visitId?: string): string {
-	return visitId ? `visit_draft_${patientId}_${visitId}` : `visit_draft_${patientId}_active`;
+function makeDraftKey(
+	patientId: string,
+	visitId?: string,
+	organizationId?: string | null,
+): string {
+	const orgScope = resolveActiveOfflineOrgScope(organizationId);
+	return `visit_draft:${orgScope}:${patientId}:${visitId || "active"}`;
 }
 
 /**
@@ -65,18 +73,19 @@ export function saveVisitDraftDebouncedOffline(
 	draft: VisitDraftPayload,
 	debounceMs?: number,
 ): OfflineDraftRecord<VisitDraftPayload> {
-	const key = makeDraftKey(draft.patientId, draft.visitId);
-	memoryDraftCache.set(key, draft);
+	const orgId = resolveActiveOfflineOrgScope(draft.organizationId);
+	const key = makeDraftKey(draft.patientId, draft.visitId, orgId);
+	const scopedDraft: VisitDraftPayload = { ...draft, organizationId: orgId };
+	memoryDraftCache.set(key, scopedDraft);
 
 	const timeout = debounceMs ?? getVisitDraftDebounceMs();
 	const entityId = draft.visitId ?? draft.patientId;
-	const orgId = resolveActiveOfflineOrgScope(draft.organizationId);
 
 	return saveOfflineDraftDebounced<VisitDraftPayload>(
 		key,
 		"DIARY_043_DRAFT",
 		entityId,
-		draft,
+		scopedDraft,
 		orgId,
 		timeout,
 	);
@@ -88,17 +97,18 @@ export function saveVisitDraftDebouncedOffline(
 export async function saveVisitDraftOffline(
 	draft: VisitDraftPayload,
 ): Promise<OfflineDraftRecord<VisitDraftPayload>> {
-	const key = makeDraftKey(draft.patientId, draft.visitId);
-	memoryDraftCache.set(key, draft);
+	const orgId = resolveActiveOfflineOrgScope(draft.organizationId);
+	const key = makeDraftKey(draft.patientId, draft.visitId, orgId);
+	const scopedDraft: VisitDraftPayload = { ...draft, organizationId: orgId };
+	memoryDraftCache.set(key, scopedDraft);
 
 	const entityId = draft.visitId ?? draft.patientId;
-	const orgId = resolveActiveOfflineOrgScope(draft.organizationId);
 
 	return saveOfflineDraft<VisitDraftPayload>(
 		key,
 		"DIARY_043_DRAFT",
 		entityId,
-		draft,
+		scopedDraft,
 		orgId,
 	);
 }
@@ -109,8 +119,10 @@ export async function saveVisitDraftOffline(
 export async function getVisitDraftOffline(
 	patientId: string,
 	visitId?: string,
+	organizationId?: string | null,
 ): Promise<VisitDraftPayload | null> {
-	const key = makeDraftKey(patientId, visitId);
+	const orgId = resolveActiveOfflineOrgScope(organizationId);
+	const key = makeDraftKey(patientId, visitId, orgId);
 
 	if (memoryDraftCache.has(key)) {
 		return memoryDraftCache.get(key) ?? null;
@@ -118,7 +130,9 @@ export async function getVisitDraftOffline(
 
 	try {
 		const record = await loadOfflineDraft<VisitDraftPayload>(key);
-		if (record?.data) {
+		const recordOrg =
+			typeof record?.organizationId === "string" ? record.organizationId.trim() : "";
+		if (record?.data && recordOrg === orgId) {
 			memoryDraftCache.set(key, record.data);
 			return record.data;
 		}
@@ -130,13 +144,24 @@ export async function getVisitDraftOffline(
 }
 
 /**
- * Lists all active offline visit drafts, optionally filtered by patientId.
+ * Lists all active offline visit drafts for the active organization, optionally filtered by patientId.
+ * Fails closed (returns []) if the organization scope cannot be resolved.
  */
 export async function listVisitDraftsOffline(
 	patientId?: string,
+	organizationId?: string | null,
 ): Promise<Array<{ key: string; draft: VisitDraftPayload; updatedAt: string }>> {
+	const orgId = resolveActiveOfflineOrgScope(organizationId);
+	if (!orgId || orgId === UNSCOPED_OFFLINE_ORG_SCOPE) {
+		logger.warn("[offlineVisitDrafting] Skipping draft listing without resolved organizationId");
+		return [];
+	}
+
 	try {
-		const records = await listOfflineDrafts({ entityType: "DIARY_043_DRAFT" });
+		const records = await listOfflineDrafts({
+			entityType: "DIARY_043_DRAFT",
+			organizationId: orgId,
+		});
 		const results: Array<{ key: string; draft: VisitDraftPayload; updatedAt: string }> = [];
 
 		for (const rec of records) {
@@ -160,8 +185,13 @@ export async function listVisitDraftsOffline(
 /**
  * Removes a visit draft from both memory cache and persistent offline storage upon final submission.
  */
-export async function removeVisitDraftOffline(patientId: string, visitId?: string): Promise<void> {
-	const key = makeDraftKey(patientId, visitId);
+export async function removeVisitDraftOffline(
+	patientId: string,
+	visitId?: string,
+	organizationId?: string | null,
+): Promise<void> {
+	const orgId = resolveActiveOfflineOrgScope(organizationId);
+	const key = makeDraftKey(patientId, visitId, orgId);
 	memoryDraftCache.delete(key);
 
 	try {

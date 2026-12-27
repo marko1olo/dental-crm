@@ -23,12 +23,13 @@ import { PerioVoiceDictationBar } from "./PerioVoiceDictationBar";
 import { PerioHealingProgressChart } from "./PerioHealingProgressChart";
 import { PerioSnapshotsHistorySection } from "./PerioSnapshotsHistorySection";
 import { usePerioStudioState, type UsePerioStudioStateProps } from "./usePerioStudioState";
+import { useOrgSwitchGeneration } from "../../hooks/useOrgSwitchGeneration";
 import { emitClinicEvent } from "../../lib/clinicEventBus";
 import { clientLogger } from "../../services/logging/clientLogger";
 
 export type PerioStudioModalProps = UsePerioStudioStateProps;
 
-export const PerioStudioModal: React.FC<PerioStudioModalProps> = React.memo((props) => {
+const PerioStudioModalContent: React.FC<PerioStudioModalProps> = (props) => {
 	const {
 		isOpen = true,
 		onClose,
@@ -373,6 +374,11 @@ export const PerioStudioModal: React.FC<PerioStudioModalProps> = React.memo((pro
 			</div>
 		</div>
 	);
+};
+
+export const PerioStudioModal: React.FC<PerioStudioModalProps> = React.memo((props) => {
+	const orgSwitchGen = useOrgSwitchGeneration(props.organizationId);
+	return <PerioStudioModalContent key={orgSwitchGen} {...props} />;
 });
 
 PerioStudioModal.displayName = "PerioStudioModal";

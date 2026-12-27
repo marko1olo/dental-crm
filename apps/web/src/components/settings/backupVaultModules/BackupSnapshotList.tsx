@@ -15,6 +15,7 @@ import React, { useState } from "react";
 import type { LocalVaultSnapshotMeta } from "../../../services/offline/offlineBackupService";
 import { getLocalVaultSnapshotContentAsync } from "../../../services/offline/offlineBackupService";
 import type { BackupArchiveItem } from "../../../services/settingsApi";
+import { countLabel } from "../../../lib/russianPlural";
 import { DenteButton, DenteCheckbox } from "../../ui";
 
 export interface BackupSnapshotListProps {
@@ -162,7 +163,7 @@ export const BackupSnapshotList: React.FC<BackupSnapshotListProps> = ({
 								color: "var(--muted, #64748b)",
 							}}
 						>
-							Доступные слепки базы с контрольными суммами SHA-256 и экспортом .dentalbackup
+							Доступные копии базы с контрольной суммой SHA-256 и экспортом .dentalbackup
 						</p>
 					</div>
 				</div>
@@ -188,7 +189,7 @@ export const BackupSnapshotList: React.FC<BackupSnapshotListProps> = ({
 							whiteSpace: "nowrap",
 						}}
 					>
-						В хранилище: {vaultSnapshots.length} слепков
+						В хранилище: {countLabel(vaultSnapshots.length, "копия", "копии", "копий")}
 					</span>
 					{handleCreateSnapshot && (
 						<DenteButton

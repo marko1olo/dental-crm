@@ -11,7 +11,10 @@ import {
 	safeLocalStorageSetItem,
 } from "../../lib/safeLocalStorage.js";
 import { useSettingsStore } from "../../store/settingsStore.js";
-import { CorporateContractsPanel } from "../../components/settings/CorporateContractsPanel.js";
+import {
+	CorporateContractsPanel,
+	validateDateRangeBounds,
+} from "../../components/settings/CorporateContractsPanel.js";
 import { DlpProtectionPanel } from "../../components/settings/DlpProtectionPanel.js";
 import { PlatformApiKeysCard } from "../../components/settings/PlatformApiKeysCard.js";
 import { SupplyEdoDocumentsSection } from "../../components/inventory/supplyTab/SupplyEdoDocumentsSection.js";
@@ -747,5 +750,38 @@ describe("Batch 11: 22 Dead Routes SSOT Clients (Corporate, API Keys, Supply EDO
 		assert.ok(edoHtml.includes('data-testid="supply-edo-documents-section"'));
 		assert.ok(!edoHtml.includes("disabled="), "Primary CTA must never be disabled");
 		assert.ok(!/\b(UUID|API|SOAP|1 клик)\b/i.test(stripHtml(edoHtml)));
+	});
+
+	test("6. CorporateContractsPanel validateDateRangeBounds rejects empty/invalid/reversed dates and accepts valid ISO & RU ranges", () => {
+		const msgs = {
+			missingOrInvalid: "Укажите корректные даты.",
+			reversed: "Дата окончания раньше начала.",
+		};
+		assert.deepEqual(validateDateRangeBounds("", "2026-12-31", msgs), {
+			ok: false,
+			message: msgs.missingOrInvalid,
+		});
+		assert.deepEqual(validateDateRangeBounds("2026-01-01", "", msgs), {
+			ok: false,
+			message: msgs.missingOrInvalid,
+		});
+		assert.deepEqual(validateDateRangeBounds("2026-02-30", "2026-12-31", msgs), {
+			ok: false,
+			message: msgs.missingOrInvalid,
+		});
+		assert.deepEqual(validateDateRangeBounds("2026-12-31", "2026-01-01", msgs), {
+			ok: false,
+			message: msgs.reversed,
+		});
+		assert.deepEqual(validateDateRangeBounds("2026-01-01", "2026-12-31", msgs), {
+			ok: true,
+			start: "2026-01-01",
+			end: "2026-12-31",
+		});
+		assert.deepEqual(validateDateRangeBounds("01.01.2026", "31.12.2026", msgs), {
+			ok: true,
+			start: "2026-01-01",
+			end: "2026-12-31",
+		});
 	});
 });

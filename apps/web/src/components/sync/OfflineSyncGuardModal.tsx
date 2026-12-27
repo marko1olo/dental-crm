@@ -23,6 +23,7 @@ import {
 	WifiOff,
 } from "lucide-react";
 import type { CrdtSyncSummary } from "@dental/shared";
+import { formatPlural } from "@dental/shared/intl";
 import {
 	formatInClinicTz,
 	getClinicTodayYmd,
@@ -40,11 +41,18 @@ import {
 	listCachedActiveSchedules,
 	listCachedPatientCards,
 	listOfflineDrafts,
+	type CachedActiveSchedule,
+	type CachedPatientCard,
+	type OfflineDraft,
 	type OfflineMutation,
 	type OfflineQueueMetrics,
 	offlineSyncService,
 	type StorageEstimateInfo,
 } from "../../services/offline";
+import {
+	UNSCOPED_OFFLINE_ORG_SCOPE,
+	resolveActiveOfflineOrgScope,
+} from "../../lib/orgScope";
 import { clientLogger } from "../../services/logging/clientLogger";
 import {
 	getConflictAuditTrail,
@@ -91,6 +99,88 @@ type GuardTabValue = "overview" | "queue" | "audit";
 interface ActiveConflictState {
 	readonly payload: ConflictResolutionPayload;
 	readonly mutation: OfflineMutation | null;
+}
+
+export interface OfflineEmergencyBackupDump {
+	readonly exportedAtIso: string;
+	readonly storageSchema: "dente_clinic_outbox_v1";
+	readonly organizationId: string;
+	readonly metrics: OfflineQueueMetrics;
+	readonly data: {
+		readonly pendingMutations: readonly OfflineMutation[];
+		readonly drafts: readonly OfflineDraft[];
+		readonly schedules: readonly CachedActiveSchedule[];
+		readonly patients: readonly CachedPatientCard[];
+		readonly conflictAuditTrail: readonly ConflictAuditRecord[];
+	};
+}
+
+export interface LoadEmergencyBackupDumpDeps {
+	readonly listDrafts?: typeof listOfflineDrafts | undefined;
+	readonly listSchedules?: typeof listCachedActiveSchedules | undefined;
+	readonly listPatients?: typeof listCachedPatientCards | undefined;
+	readonly loadAuditTrail?: typeof loadConflictAuditTrailFromIdb | undefined;
+}
+
+function hasExactOrganizationId(
+	record: { readonly organizationId?: string | undefined },
+	orgScope: string,
+): boolean {
+	const recOrg = typeof record.organizationId === "string" ? record.organizationId.trim() : "";
+	return recOrg === orgScope;
+}
+
+/**
+ * Loads emergency offline backup strictly scoped to the active clinic organization.
+ * Fails closed if the active organization cannot be resolved.
+ */
+export async function loadEmergencyBackupDumpForOrg(params: {
+	readonly organizationId?: string | null | undefined;
+	readonly metrics: OfflineQueueMetrics;
+	readonly pendingMutations: readonly OfflineMutation[];
+	readonly deps?: LoadEmergencyBackupDumpDeps | undefined;
+}): Promise<OfflineEmergencyBackupDump> {
+	const orgScope = resolveActiveOfflineOrgScope(params.organizationId);
+	if (!orgScope || orgScope === UNSCOPED_OFFLINE_ORG_SCOPE) {
+		throw new Error("Не удалось определить активную клинику. Резервный слепок не выгружен.");
+	}
+
+	const listDraftsFn = params.deps?.listDrafts ?? listOfflineDrafts;
+	const listSchedulesFn = params.deps?.listSchedules ?? listCachedActiveSchedules;
+	const listPatientsFn = params.deps?.listPatients ?? listCachedPatientCards;
+	const loadAuditTrailFn = params.deps?.loadAuditTrail ?? loadConflictAuditTrailFromIdb;
+
+	const [drafts, schedules, patients, trail] = await Promise.all([
+		listDraftsFn({ organizationId: orgScope }),
+		listSchedulesFn(orgScope),
+		listPatientsFn(orgScope),
+		loadAuditTrailFn(),
+	]);
+
+	const scopedMutations = params.pendingMutations.filter((mut) =>
+		hasExactOrganizationId(mut, orgScope),
+	);
+	const scopedDrafts = drafts.filter((draft) => hasExactOrganizationId(draft, orgScope));
+	const scopedSchedules = schedules.filter((schedule) =>
+		hasExactOrganizationId(schedule, orgScope),
+	);
+	const scopedPatients = patients.filter((patient) =>
+		hasExactOrganizationId(patient, orgScope),
+	);
+
+	return {
+		exportedAtIso: new Date().toISOString(),
+		storageSchema: "dente_clinic_outbox_v1",
+		organizationId: orgScope,
+		metrics: params.metrics,
+		data: {
+			pendingMutations: scopedMutations,
+			drafts: scopedDrafts,
+			schedules: scopedSchedules,
+			patients: scopedPatients,
+			conflictAuditTrail: trail,
+		},
+	};
 }
 
 const DEFAULT_METRICS: OfflineQueueMetrics = {
@@ -308,6 +398,9 @@ export const OfflineSyncGuardModal: React.FC<OfflineSyncGuardModalProps> = ({
 	const removeMutation = useOfflineStore((state) => state.removeMutation);
 	const retryMutation = useOfflineStore((state) => state.retryMutation);
 	const enqueue = useOfflineStore((state) => state.enqueue);
+	const activeOrgId = useAppStore(
+		(state) => state.dashboard?.clinicSettings?.profile?.organizationId ?? null,
+	);
 
 	const [activeTab, setActiveTab] = useState<GuardTabValue>("overview");
 	const [isSyncing, setIsSyncing] = useState(false);
@@ -329,6 +422,8 @@ export const OfflineSyncGuardModal: React.FC<OfflineSyncGuardModalProps> = ({
 
 	const refreshOverviewData = useCallback(async () => {
 		try {
+			const orgScope = resolveActiveOfflineOrgScope(activeOrgId);
+			const hasResolvedOrg = Boolean(orgScope && orgScope !== UNSCOPED_OFFLINE_ORG_SCOPE);
 			const [
 				nextMetrics,
 				nextStorage,
@@ -338,21 +433,29 @@ export const OfflineSyncGuardModal: React.FC<OfflineSyncGuardModalProps> = ({
 			] = await Promise.all([
 				getOfflineQueueMetrics(),
 				getStorageEstimate(),
-				listCachedActiveSchedules(),
-				listCachedPatientCards(),
+				hasResolvedOrg ? listCachedActiveSchedules(orgScope) : Promise.resolve([]),
+				hasResolvedOrg ? listCachedPatientCards(orgScope) : Promise.resolve([]),
 				loadConflictAuditTrailFromIdb(),
 			]);
 			setMetrics(nextMetrics);
 			setStorageEstimate(nextStorage);
-			setCachedSchedulesCount(nextSchedules.length);
-			setCachedPatientsCount(nextPatients.length);
+			setCachedSchedulesCount(
+				hasResolvedOrg
+					? nextSchedules.filter((item) => hasExactOrganizationId(item, orgScope)).length
+					: 0,
+			);
+			setCachedPatientsCount(
+				hasResolvedOrg
+					? nextPatients.filter((item) => hasExactOrganizationId(item, orgScope)).length
+					: 0,
+			);
 			setAuditRecords(nextAudit);
 		} catch (err: unknown) {
 			clientLogger.warn("[OfflineSyncGuardModal] Failed to refresh unified outbox metrics", err, {
 				module: "OfflineSync",
 			});
 		}
-	}, []);
+	}, [activeOrgId]);
 
 	useEffect(() => {
 		if (!isOpen) {
@@ -572,25 +675,11 @@ export const OfflineSyncGuardModal: React.FC<OfflineSyncGuardModalProps> = ({
 
 	const handleExportEmergencyBackup = useCallback(async () => {
 		try {
-			const [drafts, schedules, patients, trail] = await Promise.all([
-				listOfflineDrafts(),
-				listCachedActiveSchedules(),
-				listCachedPatientCards(),
-				loadConflictAuditTrailFromIdb(),
-			]);
-
-			const dump = {
-				exportedAtIso: new Date().toISOString(),
-				storageSchema: "dente_clinic_outbox_v1",
+			const dump = await loadEmergencyBackupDumpForOrg({
+				organizationId: activeOrgId,
 				metrics,
-				data: {
-					pendingMutations,
-					drafts,
-					schedules,
-					patients,
-					conflictAuditTrail: trail,
-				},
-			};
+				pendingMutations,
+			});
 
 			const blob = new Blob([JSON.stringify(dump, null, 2)], {
 				type: "application/json",
@@ -613,8 +702,20 @@ export const OfflineSyncGuardModal: React.FC<OfflineSyncGuardModalProps> = ({
 				URL.revokeObjectURL(url);
 			}
 
+			const queueLabel = formatPlural("ru-RU", dump.data.pendingMutations.length, {
+				one: "{count} запись",
+				few: "{count} записи",
+				many: "{count} записей",
+				other: "{count} записей",
+			});
+			const draftsLabel = formatPlural("ru-RU", dump.data.drafts.length, {
+				one: "{count} черновик",
+				few: "{count} черновика",
+				many: "{count} черновиков",
+				other: "{count} черновиков",
+			});
 			showToast(
-				`Резервный слепок сохранён (${pendingMutations.length} записей в очереди и ${drafts.length} черновиков)`,
+				`Резервный слепок сохранён (${queueLabel} в очереди и ${draftsLabel})`,
 				"success",
 			);
 		} catch (err: unknown) {
@@ -623,7 +724,7 @@ export const OfflineSyncGuardModal: React.FC<OfflineSyncGuardModalProps> = ({
 				"error",
 			);
 		}
-	}, [metrics, pendingMutations]);
+	}, [activeOrgId, metrics, pendingMutations]);
 
 	const connectionStatus = useMemo((): {
 		readonly label: string;

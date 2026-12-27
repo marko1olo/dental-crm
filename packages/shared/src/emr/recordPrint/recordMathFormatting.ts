@@ -4,26 +4,66 @@
  * канон дополнительно экранирует апостроф (&#39;) и вырезает контрольные символы.
  */
 export { escapeHtml } from "../../utils/strings.js";
+import { formatDateRu, normalizeDateOnlyString, todayIsoDateOnly } from "../../datetime/index.js";
 
-/** Расчет возраста пациента в годах с правильным русским склонением */
+/** Форматирование дат печатной медкарты: ISO/UTC -> ДД.ММ.ГГГГ, ручной текст сохраняется без потерь. */
+export function formatRecordDateDisplay(raw: string | undefined): string {
+	const trimmed = raw?.trim() ?? "";
+	if (!trimmed) return "";
+	if (normalizeDateOnlyString(trimmed) || /^\d{4}-\d{2}-\d{2}T/.test(trimmed)) {
+		const ru = formatDateRu(trimmed);
+		return ru !== "—" ? ru : trimmed;
+	}
+	return trimmed;
+}
+
+interface CalendarDateParts {
+	readonly year: number;
+	readonly month: number;
+	readonly day: number;
+}
+
+function parseStrictCalendarDate(raw: string | null | undefined): CalendarDateParts | null {
+	if (!raw) return null;
+	const trimmed = raw.trim();
+	if (!trimmed) return null;
+	const isoPrefix = /^(\d{4}-\d{2}-\d{2})T/.exec(trimmed);
+	const normalized = normalizeDateOnlyString(isoPrefix?.[1] ?? trimmed);
+	if (!normalized) return null;
+	const [yText, mText, dText] = normalized.split("-");
+	const year = Number(yText);
+	const month = Number(mText);
+	const day = Number(dText);
+	if (!Number.isInteger(year) || !Number.isInteger(month) || !Number.isInteger(day)) {
+		return null;
+	}
+	return { year, month, day };
+}
+
+/** Расчет возраста пациента в годах с правильным русским склонением (поддержка YYYY-MM-DD и DD.MM.YYYY). */
 export function formatPatientAge(birthDateStr: string, referenceDateStr?: string): string {
-	if (!birthDateStr) return "Возраст не указан";
-	const birthDate = new Date(birthDateStr);
-	if (Number.isNaN(birthDate.getTime())) return "Возраст не указан";
+	const birth = parseStrictCalendarDate(birthDateStr);
+	if (!birth) return "Возраст не указан";
 
-	const refDate = referenceDateStr ? new Date(referenceDateStr) : new Date();
-	let ageYears = refDate.getFullYear() - birthDate.getFullYear();
-	const monthDiff = refDate.getMonth() - birthDate.getMonth();
-	if (monthDiff < 0 || (monthDiff === 0 && refDate.getDate() < birthDate.getDate())) {
+	const ref = parseStrictCalendarDate(referenceDateStr) ?? parseStrictCalendarDate(todayIsoDateOnly());
+	if (!ref) return "Возраст не указан";
+
+	let ageYears = ref.year - birth.year;
+	const monthDiff = ref.month - birth.month;
+	if (monthDiff < 0 || (monthDiff === 0 && ref.day < birth.day)) {
 		ageYears--;
 	}
 
 	if (ageYears < 0) return "0 лет";
 	if (ageYears === 0) {
-		const months = (refDate.getFullYear() - birthDate.getFullYear()) * 12 + (refDate.getMonth() - birthDate.getMonth());
-		if (months <= 1) return "1 месяц";
+		let months = (ref.year - birth.year) * 12 + (ref.month - birth.month);
+		if (ref.day < birth.day) {
+			months--;
+		}
+		if (months <= 0) return "менее 1 месяца";
+		if (months === 1) return "1 месяц";
 		if (months >= 2 && months <= 4) return `${months} месяца`;
-		return `${Math.max(1, months)} месяцев`;
+		return `${months} месяцев`;
 	}
 
 	const rem10 = ageYears % 10;

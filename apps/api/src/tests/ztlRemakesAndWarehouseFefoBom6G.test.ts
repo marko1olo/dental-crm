@@ -114,7 +114,7 @@ describe("Wave 08X Zones #11 & #12: ZTL Warranty Remakes/FSM + Warehouse FEFO/BO
 		await registerLabRoutes(app);
 		await registerLabExchangeRoutes(app);
 		await registerImplantsAndOrthoRoutes(app);
-		await app.register(inventoryRoutes, { prefix: "/api/warehouse" });
+		await app.register(inventoryRoutes, { prefix: "/api/inventory" });
 		await app.ready();
 
 		portalApp = Fastify({
@@ -939,7 +939,7 @@ describe("Wave 08X Zones #11 & #12: ZTL Warranty Remakes/FSM + Warehouse FEFO/BO
 		// 1. Receive 1 pack of 50 carpules via HTTP -> base stock becomes 50 carpules
 		const recvPackRes = await app.inject({
 			method: "POST",
-			url: `/api/warehouse/${ORG_A}/receive-batch`,
+			url: "/api/inventory/receive-batch",
 			headers: bearerHeaders(ownerAToken, crypto.randomUUID()),
 			payload: {
 				inventoryItemId: ITEM_CARPULES,
@@ -957,7 +957,7 @@ describe("Wave 08X Zones #11 & #12: ZTL Warranty Remakes/FSM + Warehouse FEFO/BO
 		// 2. Receive 1 syringe (4g) of composite -> base stock becomes 4.000 grams
 		const recvSyringeRes = await app.inject({
 			method: "POST",
-			url: `/api/warehouse/${ORG_A}/receive-batch`,
+			url: "/api/inventory/receive-batch",
 			headers: bearerHeaders(ownerAToken, crypto.randomUUID()),
 			payload: {
 				inventoryItemId: ITEM_COMPOSITE,
@@ -974,7 +974,7 @@ describe("Wave 08X Zones #11 & #12: ZTL Warranty Remakes/FSM + Warehouse FEFO/BO
 		// 3. Guard: unitsPerPack <= 0 or quantity <= 0 must return 400 (HTTP) and throw RangeError (service)
 		const badPackRes = await app.inject({
 			method: "POST",
-			url: `/api/warehouse/${ORG_A}/receive-batch`,
+			url: "/api/inventory/receive-batch",
 			headers: bearerHeaders(ownerAToken, crypto.randomUUID()),
 			payload: {
 				inventoryItemId: ITEM_CARPULES,
@@ -989,7 +989,7 @@ describe("Wave 08X Zones #11 & #12: ZTL Warranty Remakes/FSM + Warehouse FEFO/BO
 
 		const negQtyRes = await app.inject({
 			method: "POST",
-			url: `/api/warehouse/${ORG_A}/receive-batch`,
+			url: "/api/inventory/receive-batch",
 			headers: bearerHeaders(ownerAToken, crypto.randomUUID()),
 			payload: {
 				inventoryItemId: ITEM_CARPULES,

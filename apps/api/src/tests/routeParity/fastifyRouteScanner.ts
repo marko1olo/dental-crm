@@ -35,7 +35,6 @@ const REGISTERED_PREFIXES = [
 	"/api/public/booking",
 	"/api/public-booking",
 	"/api/telephony",
-	"/api/warehouse",
 	"/api/treatment-consumables",
 	"/api/orthodontics",
 	"/api/sanpin",

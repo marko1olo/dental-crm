@@ -5,7 +5,7 @@
  * Verifies:
  * 1. GET /api/inventory/:orgId/shift-summary returns procedures and consumables summary.
  * 2. POST /api/inventory/:orgId/shift-deduct deducts shift items atomically with Soft Negative Stock.
- * 3. Dual-route parity under /api/warehouse/:orgId/...
+ * 3. Canonical route check under /api/inventory/... (ROT-045: legacy /api/warehouse removed)
  */
 
 import assert from "node:assert/strict";
@@ -149,7 +149,6 @@ describe("Shift Batch Auto-Deduction & Soft Overdraft (Mandates 8e, 8n)", () => 
 		app = createTenantTestApp();
 
 		await app.register(inventoryRoutes, { prefix: "/api/inventory" });
-		await app.register(inventoryRoutes, { prefix: "/api/warehouse" });
 		await app.ready();
 
 		staffToken = signToken(
@@ -256,23 +255,23 @@ describe("Shift Batch Auto-Deduction & Soft Overdraft (Mandates 8e, 8n)", () => 
 		});
 	});
 
-	it("3. Dual-Route Parity: GET /api/warehouse/shift-summary и POST /api/warehouse/shift-batch-deduct", async () => {
+	it("3. Canonical Inventory Route: GET /api/inventory/shift-summary и POST /api/inventory/shift-batch-deduct с явным items", async () => {
 		assert.ok(databaseReady, "PostgreSQL 18 должна быть доступна для shiftBatchDeduction");
 
 		const summaryRes = await app.inject({
 			method: "GET",
-			url: "/api/warehouse/shift-summary",
+			url: "/api/inventory/shift-summary",
 			headers: authHeaders(),
 		});
 		assert.equal(summaryRes.statusCode, 200, summaryRes.body);
 
 		const deductRes = await app.inject({
 			method: "POST",
-			url: "/api/warehouse/shift-batch-deduct",
+			url: "/api/inventory/shift-batch-deduct",
 			headers: authHeaders({ "content-type": "application/json" }),
 			payload: {
 				items: [{ itemId: ITEM_ARTICAINE_ID, qty: 1 }],
-				notes: "Списание 1 карпулы через warehouse роут",
+				notes: "Списание 1 карпулы через канонический /api/inventory роут",
 			},
 		});
 		assert.equal(deductRes.statusCode, 200, deductRes.body);

@@ -10,7 +10,9 @@
 
 import {
 	basisPointsFromPercent,
+	formatDateRu,
 	formatKopecksToRub,
+	normalizeDateOnlyString,
 	type CreateCorporateContractInput,
 } from "@dental/shared";
 import {
@@ -83,6 +85,29 @@ function toSafeKopecks(val: number | string | null | undefined): number {
 		return 0;
 	}
 	return Number(parsed);
+}
+
+export type ValidatedDateRangeResult =
+	| { readonly ok: true; readonly start: string; readonly end: string }
+	| { readonly ok: false; readonly message: string };
+
+export function validateDateRangeBounds(
+	startRaw: string,
+	endRaw: string,
+	messages: {
+		readonly missingOrInvalid: string;
+		readonly reversed: string;
+	},
+): ValidatedDateRangeResult {
+	const start = normalizeDateOnlyString(startRaw);
+	const end = normalizeDateOnlyString(endRaw);
+	if (!start || !end) {
+		return { ok: false, message: messages.missingOrInvalid };
+	}
+	if (end < start) {
+		return { ok: false, message: messages.reversed };
+	}
+	return { ok: true, start, end };
 }
 
 function defaultPeriodBounds(
@@ -200,8 +225,12 @@ export const CorporateContractsPanel: React.FC<CorporateContractsPanelProps> = (
 			setFormError("ИНН компании должен содержать 10 или 12 цифр.");
 			return;
 		}
-		if (validTo < validFrom) {
-			setFormError("Дата окончания не может быть раньше даты начала договора.");
+		const validPeriod = validateDateRangeBounds(validFrom, validTo, {
+			missingOrInvalid: "Укажите корректные даты начала и окончания договора.",
+			reversed: "Дата окончания не может быть раньше даты начала договора.",
+		});
+		if (!validPeriod.ok) {
+			setFormError(validPeriod.message);
 			return;
 		}
 		const shareParsed = companySharePercent.trim() === ""
@@ -232,8 +261,8 @@ export const CorporateContractsPanel: React.FC<CorporateContractsPanelProps> = (
 					? Number(employeeLimitParsed.kopecks)
 					: null,
 				defaultCopayCompanyBps: basisPointsFromPercent(shareParsed),
-				validFrom,
-				validTo,
+				validFrom: validPeriod.start,
+				validTo: validPeriod.end,
 				isActive: true,
 			};
 			const created = await createCorporateContractApi(payload);
@@ -324,16 +353,20 @@ export const CorporateContractsPanel: React.FC<CorporateContractsPanelProps> = (
 			setFormError("Выберите договор для формирования акта.");
 			return;
 		}
-		if (actEnd < actStart) {
-			setFormError("Конец периода акта не может быть раньше начала.");
+		const actPeriod = validateDateRangeBounds(actStart, actEnd, {
+			missingOrInvalid: "Укажите корректные даты начала и конца периода акта.",
+			reversed: "Конец периода акта не может быть раньше начала.",
+		});
+		if (!actPeriod.ok) {
+			setFormError(actPeriod.message);
 			return;
 		}
 		setFormError(null);
 		setIsSubmitting(true);
 		try {
 			const act = await generateCorporateMonthlyActApi(selectedContractId, {
-				periodStart: actStart,
-				periodEnd: actEnd,
+				periodStart: actPeriod.start,
+				periodEnd: actPeriod.end,
 			});
 			setLastAct(act);
 			showToast(`Акт ${act.actNumber} сформирован`, "success");
@@ -530,7 +563,7 @@ export const CorporateContractsPanel: React.FC<CorporateContractsPanelProps> = (
 											</div>
 											<div className="text-xs text-[var(--ink-muted)] flex flex-wrap items-center gap-2">
 												<span>
-													Срок: {contract.validFrom} — {contract.validTo}
+													Срок: {formatDateRu(contract.validFrom)} — {formatDateRu(contract.validTo)}
 												</span>
 												{contract.companyInn ? (
 													<span>· ИНН {contract.companyInn}</span>

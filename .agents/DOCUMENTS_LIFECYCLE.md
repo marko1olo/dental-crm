@@ -1,5 +1,9 @@
 # 📄 Outpatient Documents, Legal Forms & PDF Lifecycle
 
+> **Срез синхронизации `2026-12-27 (15:58)` (`22d7c5b5` W3 на диске):**
+> - **Единый формат дат в ИДС и печатной карте (`@dental/shared` `normalizeDateOnlyString` + `formatDateRu`):** `apps/web/src/components/consents/consentTemplates.ts` (`formatConsentDateForDisplay` в 5 точках: `{{BIRTH_DATE}}`, `{{DATE}}`, `lines[]`, `generateMinorConsentPrintHtml`, `generateSingleConsentTemplatePrintHtml` — ISO → `ДД.ММ.ГГГГ`, ручной текст экранируется без потерь); `packages/shared/src/emr/recordPrint/recordMathFormatting.ts` (`formatPatientAge` через `parseStrictCalendarDate`: поддержка `YYYY-MM-DD` и `DD.MM.YYYY`, `0` `"NaN"`).
+> - **Открыто (в работе `22d7c5b5` W4):** `recordPassportHtml.ts:46,72` (выводит сырые даты без `formatDateRu`), `RecordPassportTab.tsx:103` (`cardOpenedDate` → `<DenteDateInput>`), `2` клона `formatDateRu` (`crypto/visualSignatureStamp.ts:49`, `warehouse/purchaseOrders/purchaseOrderCore.ts:349`).
+
 
 > 🧭 **Навигация:** [🗺️ Главный Индекс (.agents/INDEX.md)](file:///C:/Clinic_MVP/dental-crm/.agents/INDEX.md) | [⚖️ Стандарт документов РФ (.agents/RUSSIAN_BUREAUCRATIC_DOCUMENTS_STANDARD.md)](file:///C:/Clinic_MVP/dental-crm/.agents/RUSSIAN_BUREAUCRATIC_DOCUMENTS_STANDARD.md) | [📚 Портал Документации (docs/README.md)](file:///C:/Clinic_MVP/dental-crm/docs/README.md)
 Данный документ содержит полное архитектурное описание жизненного цикла медицинских, юридических и финансовых документов в DENTE CRM: Карта приёма, ИДС (1051н), Рецепты (107-1/у), Справки ФНС (КНД 1151156), Договоры, Акты выполненных услуг (804н), электронные подписи (ПЭП / УКЭП КриптоПро) и безбарьерная печать (Мандаты 8e и 8n). Все печатные формы строго подчиняются [Стандарту документов РФ](file:///C:/Clinic_MVP/dental-crm/.agents/RUSSIAN_BUREAUCRATIC_DOCUMENTS_STANDARD.md).

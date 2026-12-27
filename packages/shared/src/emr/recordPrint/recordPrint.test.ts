@@ -150,6 +150,26 @@ describe("Печатная цепь ЭМК 043/у из @dental/shared (D3 / S21-
 		const draft = generateMedicalRecordPrintHtml(data, { isDraft: true, isLocked: false });
 		assert.ok(draft.includes('<div class="watermark-draft" aria-hidden="true">ЧЕРНОВИК</div>'));
 		assert.ok(!draft.includes("ПОДПИСАНО ВРАЧОМ"));
+		assert.ok(draft.includes("01.09.2026"), "Дата заведения карты обязана печататься в формате ДД.ММ.ГГГГ");
+		assert.ok(draft.includes("(18.04.1992)"), "Дата рождения пациента обязана печататься в формате ДД.ММ.ГГГГ");
+		assert.equal(draft.includes("2026-09-01"), false);
+		assert.equal(draft.includes("1992-04-18"), false);
+
+		const withNextVisit = buildRecordData();
+		const firstDiary = withNextVisit.visitDiaries[0];
+		assert.ok(firstDiary);
+		firstDiary.nextVisitDate = "2027-02-20";
+		const withNextHtml = generateMedicalRecordPrintHtml(withNextVisit, { isDraft: true, isLocked: false });
+		assert.ok(withNextHtml.includes("20.02.2027"));
+		assert.equal(withNextHtml.includes("2027-02-20"), false);
+
+		const manualData = buildRecordData();
+		manualData.passport.cardOpenedDate = "сентябрь 2026 <script>x</script>";
+		manualData.passport.patientBirthDate = "1992";
+		const manualHtml = generateMedicalRecordPrintHtml(manualData, { isDraft: true, isLocked: false });
+		assert.ok(manualHtml.includes("сентябрь 2026 &lt;script&gt;x&lt;/script&gt;"));
+		assert.ok(manualHtml.includes("(1992)"));
+		assert.equal(manualHtml.includes("01.01.1992"), false);
 
 		const signed = generateMedicalRecordPrintHtml(data, { isDraft: false, isLocked: true });
 		assert.ok(signed.includes("ПОДПИСАНО ВРАЧОМ"));
@@ -170,9 +190,20 @@ describe("Печатная цепь ЭМК 043/у из @dental/shared (D3 / S21-
 		assert.ok(html.includes("36"));
 	});
 
-	it("formatPatientAge считает возраст с русским склонением", () => {
+	it("formatPatientAge считает возраст с русским склонением для YYYY-MM-DD и DD.MM.YYYY без NaN", () => {
 		assert.equal(formatPatientAge("1992-04-18", "2026-09-01"), "34 года");
+		assert.equal(formatPatientAge("1992-04-18", "20.08.2026"), "34 года");
+		assert.equal(formatPatientAge("18.04.1992", "20.08.2026"), "34 года");
+		assert.equal(formatPatientAge("29.02.2000", "28.02.2026"), "25 лет");
+		assert.equal(formatPatientAge("2026-08-20", "2026-09-01"), "менее 1 месяца");
+		assert.equal(formatPatientAge("2026-06-01", "2026-09-01"), "3 месяца");
+		assert.equal(formatPatientAge("2026-01-01", "2026-09-01"), "8 месяцев");
+		assert.equal(formatPatientAge("2027-01-01", "2026-09-01"), "0 лет");
 		assert.equal(formatPatientAge(""), "Возраст не указан");
+		assert.equal(formatPatientAge("32.13.2020", "2026-09-01"), "Возраст не указан");
+		assert.equal(formatPatientAge("2023-02-29", "2026-09-01"), "Возраст не указан");
+		assert.equal(formatPatientAge("1992-04-18", "bad-ref-date").includes("NaN"), false);
+		assert.equal(formatPatientAge("20.08.2026", "32.13.2026").includes("NaN"), false);
 	});
 
 	it("escapeHtml — канон strings.ts: апостроф, контрольные символы, кириллица", () => {

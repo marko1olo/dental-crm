@@ -506,57 +506,63 @@ describe("Schedule Chair Doctor Binding & Shift Allocation (Mandates 8e, 8k, 8n)
 		assert.strictEqual(nightDuty.doctorId, null);
 	});
 
-	it("16. ScheduleGrid renders multi-shift headers 08:00–14:00 / 14:00–20:00 and active ● На смене badge", () => {
-		const assignments: Record<string, ChairDoctorShiftAssignment> = {
-			"chair-1": {
-				chairId: "chair-1",
-				doctorId: "doc-1",
-				doctorName: "Иванов / Петров",
-				shiftPreset: "custom",
-				shiftLabel: "08:00–14:00 & 14:00–20:00",
-				shiftHours: "08:00–14:00 & 14:00–20:00",
-				startHour: 8,
-				endHour: 20,
-				subShifts: [
-					{
-						doctorId: "doc-1",
-						doctorName: "Иванов Иван Иванович",
-						startHour: 8,
-						endHour: 14,
-						shiftHours: "08:00–14:00",
-					},
-					{
-						doctorId: "doc-2",
-						doctorName: "Петров Петр Петрович",
-						startHour: 14,
-						endHour: 20,
-						shiftHours: "14:00–20:00",
-					},
-				],
-			},
-		};
+	it("16. ScheduleGrid renders multi-shift headers 08:00–14:00 / 14:00–20:00 and active ● На смене badge", (t) => {
+		t.mock.timers.enable({ apis: ["Date"], now: new Date("2026-09-07T07:30:00.000Z") });
+		try {
+			const assignments: Record<string, ChairDoctorShiftAssignment> = {
+				"chair-1": {
+					chairId: "chair-1",
+					doctorId: "doc-1",
+					doctorName: "Иванов / Петров",
+					shiftPreset: "custom",
+					shiftLabel: "08:00–14:00 & 14:00–20:00",
+					shiftHours: "08:00–14:00 & 14:00–20:00",
+					startHour: 8,
+					endHour: 20,
+					subShifts: [
+						{
+							doctorId: "doc-1",
+							doctorName: "Иванов Иван Иванович",
+							startHour: 8,
+							endHour: 14,
+							shiftHours: "08:00–14:00",
+						},
+						{
+							doctorId: "doc-2",
+							doctorName: "Петров Петр Петрович",
+							startHour: 14,
+							endHour: 20,
+							shiftHours: "14:00–20:00",
+						},
+					],
+				},
+			};
 
-		const html = renderToStaticMarkup(
-			React.createElement(ScheduleGrid, {
-				dashboard: multiChairDashboard,
-				dateKey: "2026-09-07",
-				appointments: [],
-				onSlotClick: () => {},
-				onAppointmentClick: () => {},
-				patientName: (_, id) => (id ? "Пациент" : "—"),
-				formatTime: (iso: string) => iso.slice(11, 16),
-				toDateTimeLocalValue: () => "2026-09-07T10:00",
-				appointmentLabels: mockAppointmentLabels,
-				chairDoctorAssignments: assignments,
-			}),
-		);
+			const html = renderToStaticMarkup(
+				React.createElement(ScheduleGrid, {
+					dashboard: multiChairDashboard,
+					dateKey: "2026-09-07",
+					appointments: [],
+					onSlotClick: () => {},
+					onAppointmentClick: () => {},
+					patientName: (_, id) => (id ? "Пациент" : "—"),
+					formatTime: (iso: string) => iso.slice(11, 16),
+					toDateTimeLocalValue: () => "2026-09-07T10:00",
+					appointmentLabels: mockAppointmentLabels,
+					chairDoctorAssignments: assignments,
+				}),
+			);
 
-		assert.ok(html.includes("08:00–14:00:"));
-		assert.ok(html.includes("14:00–20:00:"));
-		assert.equal(/☀️|🌙/.test(html), false);
-		assert.ok(html.includes("whitespace-nowrap"));
-		assert.ok(html.includes("● На смене"));
-		assert.ok(html.includes('data-testid="chair-duty-morning-badge-chair-1"'));
+			assert.ok(html.includes("08:00–14:00:"));
+			assert.ok(html.includes("14:00–20:00:"));
+			assert.equal(/☀️|🌙/.test(html), false);
+			assert.ok(html.includes("whitespace-nowrap"));
+			assert.ok(html.includes("● На смене"));
+			assert.ok(html.includes('data-testid="chair-duty-morning-badge-chair-1"'));
+			assert.equal(html.includes('data-testid="chair-duty-evening-badge-chair-1"'), false);
+		} finally {
+			t.mock.timers.reset();
+		}
 	});
 
 	it("23. ScheduleChairDoctorPopover renders shift presets cleanly & executeAssignDoctorWeek populates Mon–Fri storage", () => {

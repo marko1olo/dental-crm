@@ -1,6 +1,7 @@
 # `08O_OMNI_OFFLINE_5_PLATFORMS_ARCHITECTURE.md` — Архитектура Omni-Offline: 5 платформ × 4 сетевых режима и Дельта-движок DENTE CRM
 
-> **Статус:** Каноническая инженерная библия (`W21 + HYB-05 + MINE-39`, `DDL 0345`)  
+> **Статус:** Каноническая инженерная библия (`W21 + HYB-05 + MINE-39`, `DDL 0345`; **обновлено `2026-12-27 16:02`, `aed570b1` W10+W11**).
+> - **Закрыты multi-tenant утечки (`2f0e33561c` + W11 на диске):** `buildOrgScopedOfflineDraftKey` (`:`-разделитель) на 6 парах IDB-черновиков; `OfflineSyncGuardModal.tsx` (`loadEmergencyBackupDumpForOrg` + `refreshOverviewData` fail-closed); `offlineVisitDrafting.ts` (RAM+IDB `:`-скоуп + `listVisitDraftsOffline` fail-closed); `clearOfflineClinicCaches()` на полном `logout` сносит `:`-scoped, legacy и `__chunk_manifest__`; точечный `useOrgSwitchGeneration` на `PerioStudioModal`/`ExecutiveDashboard`/`ScheduleView` (`0` ремаунтов при cold-start `null→orgId`). **Открыто (`aed570b1` W12):** `ConflictAuditRecord.organizationId` в `conflictResolver.ts` и empty-org фильтр в `idbClinicalCache.ts:456,777`.  
 > **Связанные документы:** [`HYBRID_OFFLINE_LAN_CLOUD_SYNC_AND_DB_TOPOLOGY_ARCHITECTURE.md`](./HYBRID_OFFLINE_LAN_CLOUD_SYNC_AND_DB_TOPOLOGY_ARCHITECTURE.md), [`08B_RELEASE_WAVES_ECHELON_3_4_DB_SYNC_MONOLITHS_PERF.md`](./08B_RELEASE_WAVES_ECHELON_3_4_DB_SYNC_MONOLITHS_PERF.md), [`07B_OMNI_OFFLINE_AND_MINES_HYDROGEN_CARDS.md`](./07B_OMNI_OFFLINE_AND_MINES_HYDROGEN_CARDS.md)
 
 ---

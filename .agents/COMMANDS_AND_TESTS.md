@@ -1,5 +1,7 @@
 # 💻 CLI Commands, Smoke Tests & Test Suite Architecture
 
+> **Срез синхронизации `2026-12-27 (16:00)` (`826dbb3d` W9):** в `scripts/lib/code-health-ast.mjs` + `scripts/check-staged-safety.mjs` (`check:diff`, `check:scripts-budget = 205/205`, 0 новых `.mjs`!) встроен семантический AST-замок 804н **`scanOrder804nSemanticErrors`** (`ANTI_BLIND_ORDER_804N_FAKE_SUBCODE` + `ANTI_BLIND_ORDER_804N_SEMANTIC_MISMATCH`). Самопроверка `node scripts/check-staged-safety.mjs --self-test`: **`78/78`**, `scripts/tests/check-staged-safety.test.mjs`: **`64/64 ×2`**, база долга вне тестов/миграций: `FAKE=13 / SEMANTIC=32`.
+
 > ⚠️ ВЫСШАЯ КОНСТИТУЦИЯ (THE SUPREME LAW): [`.agents/THE_HAMMER_MASTER_PROMPT.md`](file:///C:/Clinic_MVP/dental-crm/.agents/THE_HAMMER_MASTER_PROMPT.md) и [`.agents/AGENTS.md`](file:///C:/Clinic_MVP/dental-crm/.agents/AGENTS.md).
 >
 > 🎯 СТРАТЕГИЧЕСКИЙ ПРИОРИТЕТ №1 И ГЛАВНЫЙ АКЦЕНТ СИСТЕМЫ:

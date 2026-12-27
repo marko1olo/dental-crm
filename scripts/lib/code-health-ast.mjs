@@ -2652,6 +2652,229 @@ export function scanLocalBrandPresetCloneOutsideShared(text, fileName = "file.ts
 	return findings;
 }
 
+const ORDER_804N_FAKE_SUBCODE_RE =
+	/(?<![0-9A-Za-z._])(?:A16\.07\.030\.00[45]|A16\.07\.008\.00[45]|A16\.07\.011\.001|A16\.07\.002\.099)(?![0-9A-Za-z._])/g;
+
+const ORDER_804N_SEMANTIC_RULES = [
+	{
+		codeRe: /(?<![0-9A-Za-z._])A16\.07\.027(?:\.\d{3})?(?![0-9A-Za-z._])/,
+		badRe: /(?<![а-яёa-z])(?:карман[а-яё]*|пародонт[а-яё]*|кюретаж[а-яё]*|гигиен[а-яё]*|анестез[а-яё]*)/i,
+		meaning: "остеотомия челюсти",
+		hint: "для обработки карманов/кюретажа/гигиены/анестезии используйте верный код 804н (A16.07.039 / A16.07.051 / B01.003.004.*)",
+	},
+	{
+		codeRe: /(?<![0-9A-Za-z._])A16\.07\.050(?:\.\d{3})?(?![0-9A-Za-z._])/,
+		badRe: /(?<![а-яёa-z])(?:герметиз[а-яё]*|фиссур[а-яё]*|профгигиен[а-яё]*|чистк[а-яё]*)/i,
+		meaning: "профессиональное отбеливание зубов",
+		hint: "для профгигиены/чистки используйте A16.07.051, для герметизации фиссур — A16.07.057",
+	},
+	{
+		codeRe: /(?<![0-9A-Za-z._])A16\.07\.018(?:\.\d{3})?(?![0-9A-Za-z._])/,
+		badRe: /(?<![а-яёa-z])(?:кюретаж[а-яё]*|пародонт[а-яё]*)/i,
+		meaning: "ортодонтическое скрепление металлической проволокой",
+		hint: "для закрытого кюретажа используйте A16.07.039",
+	},
+	{
+		codeRe: /(?<![0-9A-Za-z._])A16\.07\.002\.001(?![0-9A-Za-z._])/,
+		badRe: /(?<![а-яёa-z])(?:фотополимер[а-яё]*|светоотверждаем[а-яё]*|коффердам[а-яё]*)/i,
+		meaning: "восстановление зуба пломбой с использованием стоматологических цементов",
+		hint: "для фотополимеров используйте A16.07.002.010/.011/.012, для коффердама — CLINIC.COFFERDAM или A16.07.002",
+	},
+	{
+		codeRe: /(?<![0-9A-Za-z._])A16\.07\.057(?:\.\d{3})?(?![0-9A-Za-z._])/,
+		badRe: /(?<![а-яёa-z])(?:серебр[а-яё]*|sdf|диаминфторид[а-яё]*)/i,
+		meaning: "запечатывание фиссуры зуба герметиком",
+		hint: "для метода серебрения используйте A11.07.023",
+	},
+	{
+		codeRe: /(?<![0-9A-Za-z._])A16\.07\.091(?:\.\d{3})?(?![0-9A-Za-z._])/,
+		badRe: /(?<![а-яёa-z])(?:гидроксид[а-яё]*|ca\s*\(\s*oh\s*\)\s*2|лекарств[а-яё]*|временн[а-яё]*\s+пломбирован[а-яё]*)/i,
+		meaning: "снятие временной пломбы",
+		hint: "для временного пломбирования канала лекарством используйте A16.07.030.003 (не A16.07.091)",
+	},
+	{
+		codeRe: /(?<![0-9A-Za-z._])A11\.07\.012(?:\.\d{3})?(?![0-9A-Za-z._])/,
+		badRe: /(?<![а-яёa-z])(?:анестез[а-яё]*|артикаин[а-яё]*|профгигиен[а-яё]*|air-?flow)/i,
+		meaning: "глубокое фторирование эмали зуба",
+		hint: "для анестезии используйте B01.003.004.001/.002/.004/.005, для профгигиены — A16.07.051",
+	},
+	{
+		codeRe: /(?<![0-9A-Za-z._])A06\.07\.004(?:\.\d{3})?(?![0-9A-Za-z._])/,
+		badRe: /(?<![а-яёa-z])(?:клкт|3d|конусно-луч[а-яё]*)/i,
+		meaning: "ортопантомография (ОПТГ)",
+		hint: "для КЛКТ 3D используйте A06.07.013 (или A06.07.012 по показаниям), не ОПТГ A06.07.004",
+	},
+	{
+		codeRe: /(?<![0-9A-Za-z._])A16\.07\.006(?:\.\d{3})?(?![0-9A-Za-z._])/,
+		badRe: /(?<![а-яёa-z])(?:гигиен[а-яё]*|чистк[а-яё]*|периостотом[а-яё]*)/i,
+		meaning: "протезирование зуба с использованием имплантата",
+		hint: "для гигиены используйте A16.07.051, для периостотомии — A16.07.017",
+	},
+	{
+		codeRe: /(?<![0-9A-Za-z._])A16\.07\.053(?:\.\d{3})?(?![0-9A-Za-z._])/,
+		badRe: /(?<![а-яёa-z])(?:фторирован[а-яё]*)/i,
+		meaning: "снятие несъемной ортопедической конструкции",
+		hint: "для глубокого фторирования эмали используйте A11.07.012",
+	},
+];
+
+const ORDER_804N_CODE_ANY_RE = /(?<![0-9A-Za-z._])[AB]\d{2}\.\d{2,3}\.\d{3}(?:\.\d{3})?(?![0-9A-Za-z._])/i;
+const ORDER_804N_MIGRATION_RE = /\b(?:MIGRATION|LEGACY_804N_MAP|DEPRECATED_804N_MAP|OLD_TO_NEW_804N)\b|804N_LOCAL_CLINIC_CODE/;
+const ORDER_804N_EXEMPT_PATH_RE =
+	/(?:^|\/)(?:__tests__|tests|migrations|drizzle)(?:\/|$)|\.(?:test|spec|d)\.[cm]?[jt]sx?$/i;
+const ORDER_804N_TITLE_PROP_RE =
+	/^(?:title|name|nameRu|label|serviceName|procedureName|description|descriptionRu|patientTitle|medicalTitle|materialsDefault|category|messageRu|statutoryTitle804n|commercialTitle)$/i;
+
+function getOrder804nObjectScope(node, sf) {
+	let cur = node.parent;
+	for (let d = 0; d < 6 && cur; d++) {
+		if (ts.isObjectLiteralExpression(cur)) {
+			const txt = cur.getText(sf);
+			if (txt.length <= 1200) return { node: cur, text: txt, kind: "obj" };
+			break;
+		}
+		if (ts.isPropertyAssignment(cur)) {
+			const parentObj = cur.parent;
+			if (ts.isObjectLiteralExpression(parentObj) && parentObj.getText(sf).length <= 1200) {
+				return { node: parentObj, text: parentObj.getText(sf), kind: "obj" };
+			}
+			const txt = cur.getText(sf);
+			if (txt.length <= 600) return { node: cur, text: txt, kind: "prop" };
+		}
+		if (ts.isCallExpression(cur) && cur.getText(sf).length <= 360) {
+			return { node: cur, text: cur.getText(sf), kind: "call" };
+		}
+		if (ts.isIfStatement(cur)) {
+			const thenTxt = cur.thenStatement.getText(sf);
+			if (thenTxt.length <= 360) {
+				return { node: cur, text: `${cur.expression.getText(sf)} ${thenTxt}`, kind: "if" };
+			}
+			break;
+		}
+		cur = cur.parent;
+	}
+	return null;
+}
+
+/**
+ * Guard-Hardener Wave 9 (`order_804n_fake_subcode`, `order_804n_semantic_mismatch`):
+ * Detects invented/non-existent Minzdrav Order 804n subcodes (Class A) and clear
+ * code <-> title semantic mismatches inside the same object literal, call, or branch (Class B).
+ * Exempts tests, comments, migration/drizzle folders, and explicit migration/local-code markers.
+ */
+export function scanOrder804nSemanticErrors(text, fileName = "file.ts") {
+	const norm = String(fileName || "").replace(/\\/g, "/");
+	if (
+		!(norm.startsWith("apps/web/src/") || norm.startsWith("apps/api/src/") || norm.startsWith("packages/shared/src/")) ||
+		!/\.(?:tsx?|jsx?|mjs)$/.test(norm) ||
+		ORDER_804N_EXEMPT_PATH_RE.test(norm) ||
+		!text ||
+		!/[AB]\d{2}\.\d{2,3}\.\d{3}/i.test(text)
+	) {
+		return [];
+	}
+	const sf = parseSource(text, norm);
+	const lines = text.split(/\r?\n/);
+	const findings = [];
+	const seen = new Set();
+
+	const pushHit = (rule, node, sample, message) => {
+		const ln = lineOf(sf, node.getStart(sf));
+		const clean = String(sample).replace(/\s+/g, " ").trim().slice(0, 120);
+		const dedupKey = `${rule}:${ln}:${clean.slice(0, 48)}`;
+		if (seen.has(dedupKey)) return;
+		seen.add(dedupKey);
+		findings.push({ rule, file: norm, line: ln, text: clean, snippet: clean, message });
+	};
+
+	const checkLiteral = (node, literalText) => {
+		if (!ORDER_804N_CODE_ANY_RE.test(literalText)) return;
+		const ln = lineOf(sf, node.getStart(sf));
+		const nearComments = lines.slice(Math.max(0, ln - 3), Math.min(lines.length, ln + 1)).join("\n");
+		if (ORDER_804N_MIGRATION_RE.test(nearComments)) return;
+
+		ORDER_804N_FAKE_SUBCODE_RE.lastIndex = 0;
+		for (const m of literalText.matchAll(ORDER_804N_FAKE_SUBCODE_RE)) {
+			const fakeCode = m[0];
+			pushHit(
+				"order_804n_fake_subcode",
+				node,
+				`${fakeCode}`,
+				`Несуществующий/выдуманный подкод 804н \`${fakeCode}\`! Удали подкод или замени на реальный код Номенклатуры (например A16.07.030.001/.002/.003 с quantity, либо локальный код клиники с маркером 804N_LOCAL_CLINIC_CODE).`,
+			);
+		}
+
+		for (const rule of ORDER_804N_SEMANTIC_RULES) {
+			const cm = literalText.match(rule.codeRe);
+			if (!cm) continue;
+
+			if (rule.badRe.test(literalText)) {
+				const htmlTagScoped = /<tr\b[\s\S]*?<\/tr>/i;
+				const matchRow = htmlTagScoped.test(literalText)
+					? literalText
+							.match(/<tr\b[\s\S]*?<\/tr>/gi)
+							?.find((row) => rule.codeRe.test(row) && rule.badRe.test(row))
+					: literalText;
+				if (!matchRow) continue;
+				const bm = matchRow.match(rule.badRe);
+				pushHit(
+					"order_804n_semantic_mismatch",
+					node,
+					`${cm[0]} <-> ${bm?.[0] ?? ""}`,
+					`Перекос кода 804н \`${cm[0]}\` (${rule.meaning}) с описанием «${bm?.[0] ?? ""}»! ${rule.hint}.`,
+				);
+				continue;
+			}
+
+			if (
+				node.parent &&
+				ts.isArrayLiteralExpression(node.parent) &&
+				node.parent.parent &&
+				ts.isPropertyAssignment(node.parent.parent) &&
+				/(?:Prefixes|Alternatives|Codes|Whitelist|Allowlist)/i.test(node.parent.parent.name.getText(sf))
+			) {
+				continue;
+			}
+
+			const scope = getOrder804nObjectScope(node, sf);
+			if (!scope || ORDER_804N_MIGRATION_RE.test(scope.text)) continue;
+
+			let semanticText = scope.text.replace(/\/\/.*$/gm, "").replace(/\/\*[\s\S]*?\*\//g, "");
+			if (scope.kind === "obj" && ts.isObjectLiteralExpression(scope.node)) {
+				const propParts = [];
+				for (const prop of scope.node.properties) {
+					if (!ts.isPropertyAssignment(prop)) continue;
+					const pname = prop.name.getText(sf).replace(/^["']|["']$/g, "");
+					if (ORDER_804N_TITLE_PROP_RE.test(pname)) {
+						propParts.push(prop.initializer.getText(sf));
+					}
+				}
+				if (propParts.length === 0) continue;
+				semanticText = propParts.join(" ");
+			}
+
+			if (rule.badRe.test(semanticText)) {
+				const bm = semanticText.match(rule.badRe);
+				pushHit(
+					"order_804n_semantic_mismatch",
+					node,
+					`${cm[0]} <-> ${bm?.[0] ?? ""}`,
+					`Перекос кода 804н \`${cm[0]}\` (${rule.meaning}) с контекстом «${bm?.[0] ?? ""}»! ${rule.hint}.`,
+				);
+			}
+		}
+	};
+
+	walk(sf, (node) => {
+		if (ts.isStringLiteralLike(node) || ts.isNoSubstitutionTemplateLiteral(node)) {
+			checkLiteral(node, node.text);
+		} else if (ts.isTemplateExpression(node)) {
+			checkLiteral(node, node.getText(sf));
+		}
+	});
+	return findings;
+}
+
 export function readText(file) {
 	return readFileSync(file, "utf8");
 }

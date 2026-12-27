@@ -75,6 +75,49 @@ describe("ROT-034 Wave 2B — Settings, Documents, Pricelist, Schedule & Imaging
 		assert.ok(html.includes("Повторить"));
 	});
 
+	it("pluralizes local backup copies cleanly for 0, 1, 2, 5, 11, 21 without слепков jargon", () => {
+		const expected: ReadonlyArray<readonly [number, string]> = [
+			[0, "В хранилище: 0 копий"],
+			[1, "В хранилище: 1 копия"],
+			[2, "В хранилище: 2 копии"],
+			[5, "В хранилище: 5 копий"],
+			[11, "В хранилище: 11 копий"],
+			[21, "В хранилище: 21 копия"],
+		];
+		for (const [count, label] of expected) {
+			const vaultSnapshots = Array.from({ length: count }, (_, idx) => ({
+				id: `snap-${idx}`,
+				organizationId: "org-1",
+				filename: `backup-${idx}.dentalbackup`,
+				timestamp: "2026-12-24T04:00:00Z",
+				timestampMs: 1766548800000,
+				sizeBytes: 2048,
+				payloadSha256: "abcdef1234567890abcdef1234567890",
+				autoSnapshot: idx % 2 === 1,
+				itemsCount: {
+					mutations: 0,
+					drafts: 0,
+					clinicalCache: 0,
+					schedules: 0,
+					patients: 0,
+					odontograms: 0,
+					pricelists: 0,
+					icd10: 0,
+					payments: 0,
+				},
+			}));
+			const html = renderToStaticMarkup(
+				React.createElement(BackupSnapshotList, {
+					vaultSnapshots,
+					handleRestoreSnapshot: () => {},
+					handleDeleteSnapshot: () => {},
+				}),
+			);
+			assert.ok(html.includes(label), `Expected "${label}" for count=${count}`);
+			assert.equal(html.includes("слеп"), false, "Must not leak слепки/слепков jargon");
+		}
+	});
+
 	it("renders StaffAddForm duplicate check control and StaffMemberCard", () => {
 		const addHtml = renderToStaticMarkup(React.createElement(StaffAddForm, {}));
 		assert.ok(addHtml.includes("Проверить на совпадения"));

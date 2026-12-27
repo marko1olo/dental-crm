@@ -6,6 +6,7 @@ import { DenteModalLoadingFallback } from "./components/ui";
 import { onClinicEvent } from "./lib/clinicEventBus";
 import { subscribeClinicHashRoute } from "./router/hashRouteBus";
 import { useScheduleStore } from "./store/scheduleStore";
+import { useOrgSwitchGeneration } from "./hooks/useOrgSwitchGeneration";
 import { isPlainRecord } from "./utils/typeGuards";
 
 export function parseStrictScheduleDateKey(candidate: string | null | undefined): string | null {
@@ -59,7 +60,7 @@ export {
   activeVisitLockedAppointmentStatuses,
 } from "./components/schedule/scheduleViewModules/scheduleViewConstants";
 
-export function ScheduleView(rawProps?: Partial<ScheduleViewProps>) {
+function ScheduleViewContent(rawProps?: Partial<ScheduleViewProps>) {
   const ctrl = useScheduleViewController(rawProps);
   const [isCitoOpen, setIsCitoOpen] = useState(false);
   const [citoContext, setCitoContext] = useState<CitoInitialSlotContext | null>(null);
@@ -151,6 +152,13 @@ export function ScheduleView(rawProps?: Partial<ScheduleViewProps>) {
       )}
     </div>
   );
+}
+
+export function ScheduleView(rawProps?: Partial<ScheduleViewProps>) {
+  const orgSwitchGen = useOrgSwitchGeneration(
+    rawProps?.dashboard?.clinicSettings?.profile?.organizationId,
+  );
+  return <ScheduleViewContent key={orgSwitchGen} {...(rawProps ?? {})} />;
 }
 
 export default ScheduleView;

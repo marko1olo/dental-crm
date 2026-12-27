@@ -8,6 +8,8 @@
 
 import {
 	escapeHtml,
+	formatDateRu,
+	normalizeDateOnlyString,
 	resolveMinorLegalCapacity,
 } from "@dental/shared";
 import {
@@ -759,14 +761,14 @@ export function substitutePlaceholders(text: string, context: ConsentSubstitutio
 
 	const fallbackDate = formatInClinicTz(new Date(), resolvedTz, "DD.MM.YYYY");
 	result = result.replace(/\{\{PATIENT_NAME\}\}/g, String(context.patientName || "—"));
-	result = result.replace(/\{\{BIRTH_DATE\}\}/g, String(context.birthDate || "—"));
+	result = result.replace(/\{\{BIRTH_DATE\}\}/g, formatConsentDateForDisplay(context.birthDate, resolvedTz) || "—");
 	result = result.replace(/\{\{PASSPORT\}\}/g, String(context.passport || "—"));
 	result = result.replace(/\{\{DOCTOR_NAME\}\}/g, String(context.doctorName || "—"));
 	result = result.replace(/\{\{CLINIC_NAME\}\}/g, String(context.clinicName || "—"));
 	result = result.replace(/\{\{CLINIC_LEGAL_NAME\}\}/g, String(context.clinicLegalName || context.clinicName || "—"));
 	result = result.replace(/\{\{DIAGNOSIS_ICD\}\}/g, String(context.diagnosisIcd || "—"));
 	result = result.replace(/\{\{TOOTH_NUMBERS\}\}/g, String(context.toothNumbers || "—"));
-	result = result.replace(/\{\{DATE\}\}/g, String(context.date || fallbackDate));
+	result = result.replace(/\{\{DATE\}\}/g, formatConsentDateForDisplay(context.date, resolvedTz) || fallbackDate);
 
 	return result;
 }
@@ -804,11 +806,13 @@ export function renderConsentTemplate(
 	if (context.clinicName) lines.push(`Клиника: ${context.clinicName}`);
 	if (context.doctorName) lines.push(`Лечащий врач: ${context.doctorName}`);
 	if (context.patientName) lines.push(`Пациент: ${context.patientName}`);
-	if (context.birthDate) lines.push(`Дата рождения: ${context.birthDate}`);
+	if (context.birthDate) {
+		lines.push(`Дата рождения: ${formatConsentDateForDisplay(context.birthDate, resolvedTz)}`);
+	}
 	if (context.passport) lines.push(`Паспорт: ${context.passport}`);
 	if (context.diagnosisIcd) lines.push(`Диагноз: ${context.diagnosisIcd}`);
 	if (context.toothNumbers) lines.push(`Зубы: ${context.toothNumbers}`);
-	if (context.date) lines.push(`Дата: ${context.date}`);
+	if (context.date) lines.push(`Дата: ${formatConsentDateForDisplay(context.date, resolvedTz)}`);
 	if (context.guardianName) lines.push(`Законный представитель: ${context.guardianName}`);
 
 	for (const s of renderedSections) {
@@ -837,6 +841,16 @@ export function renderConsentTemplate(
 
 export function printHtmlViaWindowOrIframe(html: string): void {
 	printHtmlViaIframe(html, "dente-consent-print-iframe");
+}
+
+function formatConsentDateForDisplay(raw: string | undefined, resolvedTz: string): string {
+	const trimmed = raw?.trim() ?? "";
+	if (!trimmed) return "";
+	if (normalizeDateOnlyString(trimmed) || /^\d{4}-\d{2}-\d{2}T/.test(trimmed)) {
+		const ru = formatDateRu(trimmed, resolvedTz);
+		return ru !== "—" ? ru : trimmed;
+	}
+	return trimmed;
 }
 
 export interface GenerateMinorConsentPrintParams {
@@ -873,7 +887,8 @@ export function generateMinorConsentPrintHtml(params?: GenerateMinorConsentPrint
 		? `<br><strong>Сопровождающее лицо (по доверенности ст. 185 ГК РФ):</strong> ${escapeHtml(params.accompanyingPerson.trim())}`
 		: "";
 	const childName = escapeHtml(params?.childName?.trim()) || blankLine;
-	const childBirth = params?.childBirthDate?.trim() ? ` (${escapeHtml(params.childBirthDate.trim())} г.р.)` : "";
+	const formattedChildBirth = formatConsentDateForDisplay(params?.childBirthDate, resolvedTz);
+	const childBirth = formattedChildBirth ? ` (${escapeHtml(formattedChildBirth)} г.р.)` : "";
 	const childDoc = escapeHtml(params?.childDocument?.trim()) || (params?.isBlank ? `свидетельство о рождении / паспорт: ${blankLine}` : blankLine);
 	const docName = escapeHtml(params?.doctorName?.trim()) || blankLine;
 	const dateStr =
@@ -902,12 +917,12 @@ export function generateSingleConsentTemplatePrintHtml(
 	const resolvedTz = resolveClinicTimeZone(ctx?.clinicTimezone ?? DEFAULT_CLINIC_TIMEZONE);
 	return generateConsentPrintHtml(doc, {
 		patientName: ctx?.patientName || "________________________________________________",
-		birthDate: ctx?.birthDate || "____.____.________",
+		birthDate: formatConsentDateForDisplay(ctx?.birthDate, resolvedTz) || "____.____.________",
 		passport: ctx?.passport || "серия ______ № ________ выдан ________________________",
 		phone: ctx?.phone,
 		clinicName: ctx?.clinicLegalName || ctx?.clinicName || "«________________________________________»",
 		doctorName: ctx?.doctorName || "________________________",
-		date: ctx?.date || formatInClinicTz(new Date(), resolvedTz, "DD.MM.YYYY"),
+		date: formatConsentDateForDisplay(ctx?.date, resolvedTz) || formatInClinicTz(new Date(), resolvedTz, "DD.MM.YYYY"),
 		clinicTimezone: resolvedTz,
 		guardianName: ctx?.guardianName,
 		guardianPassport: ctx?.guardianDocument,

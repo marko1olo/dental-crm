@@ -68,10 +68,13 @@ describe("BotStudioModal & Onboarding Suite", () => {
 		expect(html).toContain("WhatsApp Business");
 		expect(html).toContain("MAX (1С:Медицина)");
 
-		// Instructions and token input
+		// Instructions and key input
 		expect(html).toContain("@BotFather");
 		expect(html).toContain("/newbot");
-		expect(html).toContain("Проверить токен");
+		expect(html).toContain("Проверить ключ");
+		expect(html).not.toContain("HTTP API Token");
+		expect(html).not.toContain("Meta Cloud API");
+		expect(html).not.toContain("MAX by 1C");
 	});
 
 	it("botZipGenerator: produces valid PKZIP byte headers and complete bot source package", () => {

@@ -32,6 +32,7 @@ import ts from "typescript";
 import {
 	scanLocalBrandPresetCloneOutsideShared,
 	scanMetaGraphApiSunsetV21,
+	scanOrder804nSemanticErrors,
 	scanSilentDbEarlyReturns,
 	scanTestGlobalMutationNoCleanup,
 	scanTestHttpStatusBroadRange,
@@ -4105,6 +4106,9 @@ const ROT058_RULE_META = {
 	unscoped_dente_localstorage_key: { rule: "ANTI_BLIND_UNSCOPED_DENTE_LOCALSTORAGE_KEY", severity: "HIGH", gateKey: "SECURITY_AND_MED_REDLINES" },
 	hardcoded_fiscal_owner_or_tax_system: { rule: "ANTI_BLIND_HARDCODED_FISCAL_OWNER_OR_TAX_SYSTEM", severity: "HIGH", gateKey: "BACKEND_ROT_INQUISITION" },
 	local_brand_preset_clone_outside_shared: { rule: "ANTI_BLIND_LOCAL_BRAND_PRESET_CLONE", severity: "HIGH", gateKey: "UI_COPY_AND_BUTTON_PURITY" },
+	// Guard-Hardener Wave 9 Order 804n Semantic Rules
+	order_804n_fake_subcode: { rule: "ANTI_BLIND_ORDER_804N_FAKE_SUBCODE", severity: "CRITICAL", gateKey: "MOCK_DEFAULTS" },
+	order_804n_semantic_mismatch: { rule: "ANTI_BLIND_ORDER_804N_SEMANTIC_MISMATCH", severity: "HIGH", gateKey: "MOCK_DEFAULTS" },
 };
 
 const FORBIDDEN_SIMULATOR_NEW_FILE_PATTERNS = [
@@ -4285,6 +4289,7 @@ export function checkRot058AstDiffGuards(diffText, io = {}) {
 			rawFindings.push(...scanCyrillicFollowedByAsciiWordClass(file, scanText));
 			rawFindings.push(...scanFetchManualContentLengthWithoutDuplex(file, scanText));
 			rawFindings.push(...scanMetaGraphApiSunsetV21(scanText, file));
+			rawFindings.push(...scanOrder804nSemanticErrors(scanText, file));
 			if (file.startsWith("apps/api/src/")) {
 				rawFindings.push(...scanUnboundedHotTableSelect(file, scanText));
 				rawFindings.push(...scanDrizzleUnaliasedCorrelatedSubquery(file, scanText));
@@ -4334,6 +4339,7 @@ export function checkRot058AstDiffGuards(diffText, io = {}) {
 				rawFindings.push(...scanZodSafeParseSilentEmptyFallback(file, scanText));
 				rawFindings.push(...scanUnscopedDenteLocalStorageKey(file, scanText));
 				rawFindings.push(...scanLocalBrandPresetCloneOutsideShared(scanText, file));
+				rawFindings.push(...scanOrder804nSemanticErrors(scanText, file));
 				if (scanText.includes("secretKey") || scanText.includes("settingKey")) {
 					rawFindings.push(...scanVaultSecretKeySplitBrain(file, scanText, loadVaultContext()));
 				}
@@ -6283,6 +6289,9 @@ export function buildAdaptiveDiffCoaching(violations) {
 	if ([...rules].some((r) => /VISIBLE_MANDATE_OR_TRACKER|VISIBLE_GPU_OR_BASE64|VISIBLE_FKEY_SHORTCUT|NATIVE_INPUT_TIME|JSX_COLON_MISSING_SPACE|RTL_BIDI_MONEY_PREFIX|UNSAFE_DANGEROUS_HTML|PG_TX_EXTERNAL_IO|UNBOUNDED_MODULE_CACHE/.test(r))) {
 		lines.push(" 2af. [ROT-067 V6 AST]: 0 мандатов/ROT в UI, 0 GPU/SwiftShader/base64-placeholder, 0 (F1)/(F8) на кнопках, 0 <input type='time'> (24h DenteSelect), пробел после ':' в JSX, очистка \\u200F перед +formatMoney в <bdi>, санитайзер на dangerouslySetInnerHTML, 0 fetch/http/axios/readFileSync внутри PG TX и 0 неограниченных new Map()/Set() (BoundedTtlMap)!");
 	}
+	if (rules.has("ANTI_BLIND_ORDER_804N_FAKE_SUBCODE") || rules.has("ANTI_BLIND_ORDER_804N_SEMANTIC_MISMATCH")) {
+		lines.push(" 2ag. [СЕМАНТИКА 804н]: не выдумывай подкоды (`A16.07.030.004/.005`, `A16.07.008.004/.005`, `A16.07.011.001`, `A16.07.002.099`) и сверяй код↔название по Номенклатуре 804н (ОПТГ `A06.07.004` ≠ КЛКТ `A06.07.013`, фторирование `A11.07.012` ≠ анестезия `B01.003.004.*`, отбеливание `A16.07.050` ≠ гигиена `A16.07.051`, снятие пломбы `A16.07.091` ≠ лекарство в канал `A16.07.030.003`)!");
+	}
 	lines.push(" 9. Повтори: node scripts/check-staged-safety.mjs");
 	return lines;
 }
@@ -6381,6 +6390,10 @@ export function runSelfTest() {
 		["hardcoded_fiscal_owner_or_tax_system neg", checkRot058AstDiffGuards(mkDiff("apps/api/src/services/pay.ts", ['export const cfg = { fiscalizationOwner: resolved.owner, taxSystem: resolved.taxSystem };']), noDiskIo).length === 0],
 		["local_brand_preset_clone_outside_shared pos", checkRot058AstDiffGuards(mkDiff("apps/web/src/components/visit/Preset.ts", ['export const P = { name: "Имплантат Osstem TS III" };']), noDiskIo).some((v) => v.pattern.rule === "ANTI_BLIND_LOCAL_BRAND_PRESET_CLONE")],
 		["local_brand_preset_clone_outside_shared neg", checkRot058AstDiffGuards(mkDiff("apps/web/src/components/visit/Preset.ts", ['export const P = { name: "Имплантат титановый SLA" };']), noDiskIo).length === 0],
+		// Wave 9 Order 804n self-test checks
+		["order_804n_fake_subcode pos", checkRot058AstDiffGuards(mkDiff("apps/api/src/services/inventory/bomSeeds/bad.ts", ['export const B = { serviceCode: "A16.07.030.004" };']), noDiskIo).some((v) => v.pattern.rule === "ANTI_BLIND_ORDER_804N_FAKE_SUBCODE")],
+		["order_804n_semantic_mismatch pos", checkRot058AstDiffGuards(mkDiff("apps/web/src/components/visit/Bad.ts", ['export const S = { code: "A11.07.012", title: "Анестезия инфильтрационная" };']), noDiskIo).some((v) => v.pattern.rule === "ANTI_BLIND_ORDER_804N_SEMANTIC_MISMATCH")],
+		["order_804n_semantic_mismatch neg cement", checkRot058AstDiffGuards(mkDiff("apps/web/src/components/visit/Ok.ts", ['export const S = { code: "A16.07.002.001", title: "Пломба из стоматологического цемента" };']), noDiskIo).length === 0],
 	];
 	const failed = checks.filter(([, ok]) => !ok);
 	if (failed.length > 0) {

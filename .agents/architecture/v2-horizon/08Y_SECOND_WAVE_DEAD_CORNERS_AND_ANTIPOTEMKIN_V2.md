@@ -4,7 +4,7 @@
 > **Срез `2026-12-27 (15:48)` (закрытое сегодня + реальные непокрытые хвосты вне `SYSTEMIC_ROT_RATCHET.md`):**
 > - **Закрыто и запушено сегодня (`82+` коммита за сутки!):** `DDL 0359` (`missing_nullif = 0`, `14/17` CHECK validated, `8/8` clinical defaults dropped), `BackupMaxWa R4` (`ACCEPT 9.8/9.7`), **`0` `"Кассир-администратор"` / `"Кассир / Администратор"` в `apps/api/src` и `0` `"Кассир"` в `routes/cashbox/**` (`5a0406dd` W8 на диске)**, **`0` `defaultUnitCostRub` во всём монорепо**, `0` `||/?? "A16.07.*"` / `||/?? 3500` в `apps/api/src/routes/`, `0` raw `<input type="date">` в prod `apps/web/src`, `9[4-8]vh`: `14 → 5`, `24/25/38` AI 3-contour runtime parity + `41/41` `SEED_MODEL_MANIFEST_V2` parity, `100%` org-isolation + 2-tab dictation leak fix (`DentaAssistantDrawer`), `264/264 WCAG >= 4.84:1`, `CREATE ROLE dente_rls_tester = 0`, `24/26` Vault fail-closed, `0` silent lab defaults (`09c5aa4453`), `67` ф. W12/W10/W8/W9/W2 (`2f0e33561c`). Остаток `4` `"Кассир"` (`v3F1F2FiscalAndFleetRoutes:189`, `paymentSagaEngine:263,298`, `kktProtocolFraming:353`, `mcpFiscalHandlers:425,590`) + `waveB3FinancialLedgerIntegrity` (`23505` из-за append-only `audit_events`).
 > - **Открытые крупные треки (НЕ копить в `RATCHET`, переведены в боевые волны `15:48`!):**
->   1. **Анти-whack-a-mole 804н:** `826dbb3d` вшивает семантический сторож 804н в `scripts/` (`205/205`); `83dc6e08` закрывает атомарную волну `ROT-804N-ENDO-BILLING-MATCHER` + `periodontologyCatalog:16,68` (`perCanal` vs `perTooth`, `1`-кан. ЗП!).
+>   1. **Анти-whack-a-mole 804н:** `826dbb3d` W9 **✅ вшил семантический сторож 804н** `scanOrder804nSemanticErrors` в `scripts/` (`205/205`, `64/64 ×2`, `self-test 78/78`, живая база `FAKE=13 / SEMANTIC=32` в `11 994` прод-файлах!) → **`826dbb3d` W10** сжигает непересекающуюся половину + подключает `TreatmentPlanStageMaterialsAccordion.tsx`; `83dc6e08` закрывает `ROT-804N-ENDO-BILLING-MATCHER` + `periodontologyCatalog:16,68`.
 >   2. **Мультиязычность (`i18n`):** `1d5f6e7b` проверяет `31+` грязных файлов `apps/web/src/i18n/` + `scripts/check-i18n.mjs` (`+5 551/-100` L), готовит `es-ES` и чистит 3 Dark-Mode P0 `background: var(--ink)`.
 >   3. **Миграция (`08Z`, готовится к коммиту):** `5dee8b63` делает `MIG-GAP-5` (`6` AI-инструментов `migration_*` с `HARD_LOCK` и forced Zero-PII + чертёж `dente-extractor.exe`); `52039f52` делает `MIG-GAP-6` (синтетический `IDENT` torture-стенд) + `ROT-045` + doc-sync `05C`/`08H`/`08S_LLM`.
 >   4. **Грязные пиры (последние мины):** `cloudFiscalProviders.ts:315-321` (`sno: "usn_income"`), `messengerBridgeFactory.ts` + `sberbankClient.ts` (`2/26` Vault fail-open), `orthoCourseService.ts:555`, `protocolCalculation.ts` (17 ф. `pediatric/`).
@@ -17,11 +17,9 @@
 
 ## 1. Анти-Потёмкин v2 — Дыры в текущих сторожах (P0/P1)
 
-1. **`ROT-034` слеп вне `apps/web/src/services/`** (`scripts/lib/route-topology.mjs:2979-2983`):
-   - `isApiServiceModulePath()` отбирает **только** `services/**/*Api(Client)?.ts`.
-   - **Слепая зона №1:** `64` файла `*Api*.ts` (`51` под `Api(Client)?.ts`) в `apps/web/src/{api,components,features,lib,store}/` (в т.ч. `prescriptionApiClient.ts`, `mdlpApiClient.ts`, `remdApiSubmissions.ts`, `v3F1F2CashboxApi.ts`, `c1c4ConfiguratorApi.ts`, `v2v5AiBrainApi.ts`, `medlegalApi.ts`, `migrationM7Api.ts`, `branchLeasesAndStandbyApi.ts`, `syncAdminApi.ts`).
-   - **Слепая зона №2:** `306` не-`*Api.ts` файлов в `apps/web/src/services/` (`sync/`, `voice/`, `storage/`, `telephony/`, `undo/`, `telemetry/`, `hardware/`).
-   - **Действие:** после посадки `b0eab1f3` (дедуп `fetch`) расширить `isApiServiceModulePath` на все `apps/web/src/**/*Api(Client)?.ts` (игнорируя `__tests__`), снять честный замер `BEFORE`, сжечь реальные `0`-UI экспорты и закрутить потолок обратно к `0`.
+1. **`ROT-034 v2` — уточнено живым сканом (`aed570b1` W11, `2026-12-27 16:02`):**
+   - `isApiServiceModulePath()` переехала в **`scripts/lib/route-topology.mjs:4543-4551`** (НЕ `:2979-2983`!) и `scope = "all"` **уже включён** в `check-route-callers.mjs:613` и `check-staged-safety.mjs:5337` (`ZERO_UI_CALLER_API_EXPORTS = 0`, `OUTSIDE_SERVICES_ZERO_UI = 0` из `1 120` по `05C`).
+   - **Реальная остаточная дыра:** регулярка `/(?:Api|ApiClient)\.ts$/` видит `50` файлов вне `services/`, но пропускает **`11` `*Api*.ts` (`EXT`)** файлов (в т.ч. `odontogramApiBatchSync.ts` → `initOdontogramAutoSync`), а лексический скан выявил `12` `FETCH`-модулей с кандидатами на 0-caller экспорты (проверка 2FP AST у `aed570b1` W12!).
 2. **Потёмкин «внутри смонтированного UI»** (AST-импорт не ловит):
    - Недостижимая вкладка/модалка/`#hash`/флаг (`switch` без кнопки перехода, роль без маршрута).
    - Проглоченный ответ сервера (`await apiFn()` без записи в стор/UI или отображения ошибки).

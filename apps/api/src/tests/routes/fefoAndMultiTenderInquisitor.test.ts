@@ -49,7 +49,7 @@ async function buildTestApp() {
 	process.env.DENTE_DEV_ALLOW_HEADER_ORG = "1";
 	const app = createTenantTestApp();
 	await registerCashboxRoutes(app);
-	await app.register(warehouseRoutes, { prefix: "/api/warehouse" });
+	await app.register(warehouseRoutes, { prefix: "/api/inventory" });
 	await app.ready();
 	return app;
 }
@@ -246,7 +246,7 @@ describe("RED TEAM INQUISITOR 3: WAREHOUSE FEFO & MULTI-TENDER CASH INQUISITION"
 		// recording deficit/overdraft in back-office without blocking doctor!
 		const failRes = await app.inject({
 			method: "POST",
-			url: `/api/warehouse/${orgId}/deduct`,
+			url: `/api/inventory/${orgId}/deduct`,
 			headers,
 			payload: {
 				items: [
@@ -273,7 +273,7 @@ describe("RED TEAM INQUISITOR 3: WAREHOUSE FEFO & MULTI-TENDER CASH INQUISITION"
 		// Now deduct with explicit allowOverdraft: true -> must also succeed with 200 OK
 		const successRes = await app.inject({
 			method: "POST",
-			url: `/api/warehouse/${orgId}/deduct`,
+			url: `/api/inventory/${orgId}/deduct`,
 			headers,
 			payload: {
 				items: [

@@ -80,7 +80,7 @@ export function BotTokenStep({
 						name: "WhatsApp Business",
 						badge: "Высокая доходимость",
 						color: "#25d366",
-						desc: "Официальный Cloud API диалог, прямой контакт с базой пациентов.",
+						desc: "Официальный бизнес-канал, прямой диалог с пациентами.",
 					},
 					{
 						id: "max" as BotChannelType,
@@ -152,10 +152,10 @@ export function BotTokenStep({
 						<div className="bot-guide-step-row">
 							<div className="bot-guide-num">2</div>
 							<div className="bot-guide-row-content">
-								<strong>Скопируйте HTTP API Token и вставьте ниже</strong>
+								<strong>Скопируйте ключ бота и вставьте ниже</strong>
 								<p>
-									@BotFather выдаст токен вида <code className="tg-code">7123456789:AAH1bK_x77eM4...</code>.
-									Вставьте его в поле ниже для автоматической связки.
+									@BotFather пришлёт ключ вида <code className="tg-code">7123456789:AAH1bK_x77eM4…</code>.
+									Вставьте его в поле ниже для подключения.
 								</p>
 							</div>
 						</div>
@@ -192,7 +192,7 @@ export function BotTokenStep({
 							<div className="bot-guide-row-content">
 								<strong>Авторизуйтесь в WhatsApp Business / Meta</strong>
 								<p>
-									Перейдите в кабинет разработчика Meta Cloud API или подключите телефонный шлюз клиники.
+									Откройте настройки бизнес-аккаунта WhatsApp или подключите рабочий номер клиники.
 								</p>
 							</div>
 						</div>
@@ -213,9 +213,9 @@ export function BotTokenStep({
 						<div className="bot-guide-step-row">
 							<div className="bot-guide-num">1</div>
 							<div className="bot-guide-row-content">
-								<strong>Подключите шлюз 1С:Медицина / MAX</strong>
+								<strong>Подключите канал MAX или модуль 1С:Медицина</strong>
 								<p>
-									Откройте раздел интеграций в вашей МИС или модуле обмена MAX by 1C.
+									Откройте раздел интеграций в вашей медицинской системе или в модуле обмена 1С:Медицина.
 								</p>
 							</div>
 						</div>
@@ -223,7 +223,7 @@ export function BotTokenStep({
 							<div className="bot-guide-num">2</div>
 							<div className="bot-guide-row-content">
 								<strong>Сгенерируйте сервисный ключ подключения</strong>
-								<p>Скопируйте сгенерированный ключ доступа шлюза и вставьте ниже.</p>
+								<p>Скопируйте ключ подключения и вставьте его в поле ниже.</p>
 							</div>
 						</div>
 					</div>
@@ -232,7 +232,7 @@ export function BotTokenStep({
 				{/* Token Input Row */}
 				<div className="bot-token-box">
 					<label htmlFor={tokenInputId} className="bot-field-label">
-						Ключ доступа / Токен бота ({CHANNEL_LABELS[activeChannel] ?? activeChannel}):
+						Ключ подключения ({CHANNEL_LABELS[activeChannel] ?? activeChannel}):
 					</label>
 					<div className="bot-token-input-row">
 						<div className="flex-1 min-w-0">
@@ -241,10 +241,10 @@ export function BotTokenStep({
 								type={showToken ? "text" : "password"}
 								placeholder={
 									activeChannel === "telegram"
-										? "7123456789:AAH1bK_x77eM4-pQ9..."
+										? "7123456789:AAH1bK_x77eM4-pQ9…"
 										: activeChannel === "vk"
-											? "vk1.a.w9r08qL765..."
-											: "Токен доступа шлюза..."
+											? "vk1.a.w9r08qL765…"
+											: "Вставьте ключ подключения"
 								}
 								value={botTokenInput}
 								onChange={(e) => onBotTokenChange(e.target.value)}
@@ -274,7 +274,7 @@ export function BotTokenStep({
 							className="bot-verify-btn"
 							leftIcon={connectionStatus === "verifying" ? <Radio size={14} className="animate-pulse" /> : <CheckCircle2 size={14} />}
 						>
-							<span>{connectionStatus === "verifying" ? "Проверка..." : "Проверить токен"}</span>
+							<span>{connectionStatus === "verifying" ? "Проверяем" : "Проверить ключ"}</span>
 						</DenteButton>
 					</div>
 

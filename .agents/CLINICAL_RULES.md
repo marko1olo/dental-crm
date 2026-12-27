@@ -1,5 +1,9 @@
 # 🩺 Clinical Rules Engine, EHR & Protocols Highway
 
+> **Срез синхронизации `2026-12-27 (16:00)` (`826dbb3d` W9 `scanOrder804nSemanticErrors`):**
+> - **Проверенные соответствия 804н (`zdravmedinform.ru`, 1 код = 1 запрос):** `A16.07.027` = остеотомия челюсти (НЕ пародонт/карман → `A11.07.010`), `A16.07.018` = ортод. скрепление проволокой (НЕ кюретаж → `A16.07.039`), `A16.07.050` = отбеливание (НЕ профгигиена/герметизация → `A16.07.051`/`A16.07.057`), `A16.07.002.001` = пломба из цементов (НЕ фотополимер/коффердам → `.010/.011/.012`), `A16.07.057` = запечатывание фиссур (НЕ серебрение → `A11.07.023`), `A16.07.091` = снятие временной пломбы (НЕ Ca(OH)2 → `A16.07.030.003`), `A11.07.012` = глубокое фторирование (НЕ анестезия → `B01.003.004.*`), `A06.07.004` = ОПТГ (НЕ КЛКТ 3D → `A06.07.013`), `A16.07.006` = протезирование на имплантате (НЕ гигиена/периостотомия), `A16.07.053` = снятие коронки (НЕ фторирование). Для законных локальных кодов клиники в коде обязателен маркер `804N_LOCAL_CLINIC_CODE`.
+> - **Автоматический AST-замок:** `ANTI_BLIND_ORDER_804N_FAKE_SUBCODE` + `ANTI_BLIND_ORDER_804N_SEMANTIC_MISMATCH` (`scripts/lib/code-health-ast.mjs`, база долга `FAKE=13 / SEMANTIC=32` в `11 994` прод-файлах).
+
 
 > 🧭 **Navigation:** [🗺️ Master Documentation Index (.agents/INDEX.md)](file:///C:/Clinic_MVP/dental-crm/.agents/INDEX.md) | [📚 Documentation Knowledge Hub (docs/README.md)](file:///C:/Clinic_MVP/dental-crm/docs/README.md)
 > Canonical Authority: Mandates 8, 8b, 8c, 8e in [`.agents/AGENTS.md`](file:///C:/Clinic_MVP/dental-crm/.agents/AGENTS.md) and [`.agents/THE_HAMMER_MASTER_PROMPT.md`](file:///C:/Clinic_MVP/dental-crm/.agents/THE_HAMMER_MASTER_PROMPT.md).  

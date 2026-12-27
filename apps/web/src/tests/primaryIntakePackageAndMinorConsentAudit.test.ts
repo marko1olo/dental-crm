@@ -156,6 +156,19 @@ describe("Audit: Primary Intake Package & Minor Legal Consent (ПП РФ № 736
 			/сопровождающее\s+лицо\s+\(по\s+доверенности\s+ст\.\s*185\s+ГК\s+РФ\):.*Бабушка\s+Сидорова/i,
 			"ИДС обязано отражать сопровождающее лицо по доверенности ст. 185 ГК РФ",
 		);
+		assert.ok(html.includes("(15.06.2018 г.р.)"), "ISO дата рождения ребёнка обязана печататься в формате ДД.ММ.ГГГГ");
+		assert.equal(html.includes("2018-06-15"), false, "Сырой ISO формат даты не должен попадать в печатный бланк");
+
+		const ruHtml = generateMinorConsentPrintHtml({ childBirthDate: "12.05.2015" });
+		assert.ok(ruHtml.includes("(12.05.2015 г.р.)"));
+
+		const yearOnlyHtml = generateMinorConsentPrintHtml({ childBirthDate: "2015" });
+		assert.ok(yearOnlyHtml.includes("(2015 г.р.)"), "Год без даты не должен превращаться в 01.01.2015");
+		assert.equal(yearOnlyHtml.includes("01.01.2015"), false);
+
+		const manualTextHtml = generateMinorConsentPrintHtml({ childBirthDate: "май 2015 <script>x</script>" });
+		assert.ok(manualTextHtml.includes("(май 2015 &lt;script&gt;x&lt;/script&gt; г.р.)"));
+		assert.equal(manualTextHtml.includes("<script>x</script>"), false);
 	});
 
 	it("4. generateMinorConsentPrintHtml чистого бланка формирует линии «________» (Мандат 8e)", () => {

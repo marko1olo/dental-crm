@@ -33,7 +33,11 @@ import {
 	DENTE_CACHED_DASHBOARD_KEY,
 	DENTE_CACHED_STAFF_LIST_KEY,
 	DENTE_OFFLINE_AUTONOMY_MODE_KEY,
+	LOCAL_STORAGE_DRAFTS_PREFIX,
 } from "./constants";
+import { inMemoryDraftsMap } from "./idbMemory";
+import { getUnderlyingLocalStorage } from "../../../lib/safeStorageModules/memoryFallbackStore";
+import { storageState } from "../../../lib/safeStorageModules/types";
 
 /**
  * Кэширует полный снимок Dashboard, профиль клиники и список сотрудников при успешном ответе API.
@@ -364,8 +368,19 @@ export function createOfflineFallbackDashboard(
 	return fallbackDashboard;
 }
 
+const OFFLINE_DRAFT_CHUNK_MANIFEST_PREFIX = `__chunk_manifest__${LOCAL_STORAGE_DRAFTS_PREFIX}`;
+
+function isOfflineDraftStorageKey(key: string): boolean {
+	return (
+		key.startsWith(LOCAL_STORAGE_DRAFTS_PREFIX) ||
+		key.startsWith(OFFLINE_DRAFT_CHUNK_MANIFEST_PREFIX)
+	);
+}
+
 /**
  * Полная очистка локальных кэшей клиники при явном выходе (Clinic Logout).
+ * Удаляет как новые `:`-scoped, так и legacy ключи `dente_offline_draft_v1:*`
+ * (включая чанки и отложенные записи в RAM-буфере).
  */
 export function clearOfflineClinicCaches(): void {
 	safeLocalStorageRemoveItem(DENTE_CACHED_DASHBOARD_KEY);
@@ -373,4 +388,36 @@ export function clearOfflineClinicCaches(): void {
 	safeLocalStorageRemoveItem(DENTE_CACHED_STAFF_LIST_KEY);
 	safeLocalStorageRemoveItem(DENTE_CACHED_ACTIVE_STAFF_USER_KEY);
 	safeLocalStorageRemoveItem(DENTE_OFFLINE_AUTONOMY_MODE_KEY);
+
+	const draftKeysToRemove = new Set<string>();
+	const storage = getUnderlyingLocalStorage();
+	if (storage) {
+		try {
+			const len = storage.length;
+			for (let i = 0; i < len; i++) {
+				const key = storage.key(i);
+				if (key && isOfflineDraftStorageKey(key)) {
+					draftKeysToRemove.add(key);
+				}
+			}
+		} catch (err) {
+			logger.warn("[OfflineStorage] Failed to scan offline draft keys during logout", err);
+		}
+	}
+
+	for (const key of storageState.inMemoryStorageCache.keys()) {
+		if (isOfflineDraftStorageKey(key)) {
+			draftKeysToRemove.add(key);
+		}
+	}
+	for (const key of storageState.pendingDiskWrites.keys()) {
+		if (isOfflineDraftStorageKey(key)) {
+			draftKeysToRemove.add(key);
+		}
+	}
+
+	for (const key of draftKeysToRemove) {
+		safeLocalStorageRemoveItem(key);
+	}
+	inMemoryDraftsMap.clear();
 }

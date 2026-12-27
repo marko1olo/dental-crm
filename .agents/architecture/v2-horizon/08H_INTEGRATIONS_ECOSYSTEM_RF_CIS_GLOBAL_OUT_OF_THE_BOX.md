@@ -1,7 +1,9 @@
 # 🔌 Том 08H — Библия Интеграций «Из Коробки»: РФ + СНГ + Мир (6 Универсальных Адаптерных Шин + Волны `W49–W52`)
 
+> **Срез `2026-12-27` (`HEAD = 2f0e33561c`, после `09c5aa4453`):** Vault fail-closed (`969c462d31`, `resolveOperationalVaultSecret`: `24/26` точек закрыты в `aggregatorConfigService`, `calendarSyncRoutes`, `acquiringWebhookSecurity`, `sbpQrRouteHandlers`, `acquiringAdapterFactory`, `caldavClient`, `calendarConfigRepo`, `channelRouter`, `dispatcherCore`, `telephonySecurity` + 3-веточные тесты); `cd3df1ae70` закрыл строгий `cloudKktFactory` и убрал фейкового кассира `Cashier-Admin`; `85bc020229` снял слепые `usn_income`/`vat_none` фолбэки. Актуальные задачи и планы: [`00_MASTER_EXECUTION_ORDER.md`](./00_MASTER_EXECUTION_ORDER.md), [`08Y_SECOND_WAVE_DEAD_CORNERS_AND_ANTIPOTEMKIN_V2.md`](./08Y_SECOND_WAVE_DEAD_CORNERS_AND_ANTIPOTEMKIN_V2.md), [`08Z_DATA_MIGRATION_AGENT_IDENT_AND_CROSS_PLATFORM_BRIDGE.md`](./08Z_DATA_MIGRATION_AGENT_IDENT_AND_CROSS_PLATFORM_BRIDGE.md).
+
 > **Статус:** Канонический Инженерный Том №8 (`08H`, дополняет `08A..08G`)
-> **Дата:** `2026-12-10` | **Область действия:** Волны **`W49` (РФ Платежи/АТС/Мессенджеры)**, **`W50` (Агрегаторы и Карты РФ/СНГ)**, **`W51` (Облачные ККТ, 1С EnterpriseData, ЭДО Диадок/СБИС, СНГ Кассы)**, **`W52` (Запад/MENA, CalDAV, HL7 FHIR R4, Open Platform `n8n`/`Make`/`Zapier`)**
+> **Дата:** `2026-12-27` | **Область действия:** Волны **`W49` (РФ Платежи/АТС/Мессенджеры)**, **`W50` (Агрегаторы и Карты РФ/СНГ)**, **`W51` (Облачные ККТ, 1С EnterpriseData, ЭДО Диадок/СБИС, СНГ Кассы)**, **`W52` (Запад/MENA, CalDAV, HL7 FHIR R4, Open Platform `n8n`/`Make`/`Zapier`)**
 > **Ключевой архитектурный принцип:** **0 «зоопарка кривых велосипедов»!** Любой сторонний сервис — от Т-Банка и МегаФона до Wazzup24, Яндекс Карт, Kaspi QR, Payme, СККО и Stripe — подключается строго через один из **6 универсальных контрактов-адаптеров** с единым `outboundCircuitBreaker`, `ssrfSafeFetch`, UUIDv7 `Idempotency-Key`, шифрованием секретов через `clinicSecretVaultService` (`DPAPI`/`KeyRing`), Zero-PHI логгером и обязательными 6Г-тестами на реальных фикстурах протокола.
 
 ---

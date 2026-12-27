@@ -37,6 +37,7 @@ import { RebookingConversionPanel } from "./RebookingConversionPanel";
 import { canAccessFraudAudit } from "./fraudAuditAccess";
 import { useWorkspaceProfile } from "../../hooks/useWorkspaceProfile";
 import { useIsMobile } from "../../hooks/useIsMobile";
+import { useOrgSwitchGeneration } from "../../hooks/useOrgSwitchGeneration";
 import { parseJsonEnvelope } from "../../lib/apiResponseHandler";
 import { buildOrgScopedStorageKey } from "../../lib/orgScope";
 import {
@@ -273,7 +274,7 @@ function toMobileAnalyticsPeriod(p: string): MobileAnalyticsPeriod {
 	}
 }
 
-export const ExecutiveDashboard: React.FC<ExecutiveDashboardProps> = (props) => {
+const ExecutiveDashboardContent: React.FC<ExecutiveDashboardProps> = (props) => {
 	const {
 		period = "month",
 		initialTab,
@@ -909,4 +910,9 @@ export const ExecutiveDashboard: React.FC<ExecutiveDashboardProps> = (props) => 
 			)}
 		</div>
 	);
+};
+
+export const ExecutiveDashboard: React.FC<ExecutiveDashboardProps> = (props) => {
+	const orgSwitchGen = useOrgSwitchGeneration();
+	return <ExecutiveDashboardContent key={orgSwitchGen} {...props} />;
 };

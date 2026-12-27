@@ -3970,3 +3970,75 @@ test("checkRouteOrphanDiffRegression recognizes real Electron denteHwAgentServer
 		],
 	);
 });
+
+test("Guard-Hardener Wave 9: Order 804n fake subcodes (Class A) and semantic mismatches (Class B) with zero FP", () => {
+	const noDiskIo = { readFileText: () => null };
+
+	// Class A: every invented subcode must fail in web/api/shared production files
+	for (const fake of [
+		"A16.07.030.004",
+		"A16.07.030.005",
+		"A16.07.008.004",
+		"A16.07.008.005",
+		"A16.07.011.001",
+		"A16.07.002.099",
+	]) {
+		const hitRules = checkRot058AstDiffGuards(
+			diffWith("apps/api/src/services/inventory/bomSeeds/fakeSeed.ts", `export const S = { serviceCode: "${fake}" };`),
+			noDiskIo,
+		).map((v) => v.pattern.rule);
+		assert.ok(
+			hitRules.includes("ANTI_BLIND_ORDER_804N_FAKE_SUBCODE"),
+			`Class A fake subcode ${fake} MUST be blocked`,
+		);
+	}
+
+	// Class B: every semantic mismatch pair must fail
+	const badPairs = [
+		["A16.07.027", "Медикаментозная обработка пародонтальных карманов"],
+		["A16.07.050", "Профгигиена и чистка зубов"],
+		["A16.07.050", "Герметизация фиссур"],
+		["A16.07.018", "Закрытый кюретаж при заболеваниях пародонта"],
+		["A16.07.002.001", "Восстановление зуба фотополимерной пломбой"],
+		["A16.07.002.001", "Восстановление зуба светоотверждаемым композитом"],
+		["A16.07.002.001", "Наложение коффердама"],
+		["A16.07.057", "Метод серебрения молочного зуба SDF"],
+		["A16.07.091", "Временное пломбирование канала гидроксидом кальция Ca(OH)2"],
+		["A11.07.012", "Анестезия инфильтрационная артикаин"],
+		["A11.07.012", "Профгигиена Air-Flow"],
+		["A06.07.004", "КЛКТ 3D челюстно-лицевой области"],
+		["A16.07.006", "Профессиональная гигиена и чистка"],
+		["A16.07.006", "Вскрытие абсцесса (периостотомия)"],
+		["A16.07.053", "Глубокое фторирование эмали"],
+	];
+	for (const [code, title] of badPairs) {
+		const hitRules = checkRot058AstDiffGuards(
+			diffWith("apps/web/src/components/visit/BadPreset.ts", `export const P = { code: "${code}", title: "${title}" };`),
+			noDiskIo,
+		).map((v) => v.pattern.rule);
+		assert.ok(
+			hitRules.includes("ANTI_BLIND_ORDER_804N_SEMANTIC_MISMATCH"),
+			`Class B mismatch ${code} <-> "${title}" MUST be blocked`,
+		);
+	}
+
+	// Valid same-literal combinations, cement filling for A16.07.002.001, tests, comments, and explicit migration markers MUST pass
+	const validDiff = [
+		diffWith("apps/web/src/components/visit/Ok.ts", 'export const OK1 = { code: "A16.07.002.001", title: "Восстановление зуба пломбой из стоматологического цемента" };'),
+		diffWith("apps/web/src/components/visit/Ok2.ts", 'export const OK2 = { code: "A16.07.002.010", title: "Восстановление зуба фотополимерной пломбой" };'),
+		diffWith("apps/web/src/components/visit/Ok3.ts", 'export const OK3 = { code: "A11.07.012", title: "Глубокое фторирование эмали зуба" };'),
+		diffWith("apps/web/src/components/visit/Ok4.ts", 'export const OK4 = { code: "A06.07.004", title: "Ортопантомография (ОПТГ)" };'),
+		diffWith("apps/web/src/components/visit/Ok5.ts", 'export const OK5 = { code: "A16.07.050", title: "Профессиональное отбеливание зубов" };'),
+		diffWith("apps/web/src/components/visit/Ok6.ts", 'export const OK6 = { code: "A16.07.091", title: "Снятие временной пломбы" };'),
+		diffWith("apps/web/src/components/visit/Ok7.ts", 'export const OK7 = { code: "A16.07.053", title: "Снятие несъемной ортопедической конструкции" };'),
+		diffWith("apps/web/src/components/visit/Ok8.ts", 'export const OK8 = { code: "A16.07.057", title: "Запечатывание фиссуры зуба герметиком" };'),
+		diffWith("apps/web/src/components/visit/Ok9.ts", 'export const OK9 = { code: "A16.07.006", title: "Протезирование зуба с использованием имплантата" };'),
+		diffWith("apps/web/src/components/visit/Ok10.ts", 'export const OK10 = { code: "A16.07.027", title: "Остеотомия челюсти" };'),
+		diffWith("apps/web/src/components/visit/Ok11.ts", 'export const OK11 = { code: "A16.07.018", title: "Ортодонтическое скрепление металлической проволокой" };'),
+		diffWith("apps/web/src/components/visit/__tests__/neg804n.test.ts", 'export const T = { code: "A16.07.030.004", title: "A11.07.012 анестезия" };'),
+		diffWith("packages/shared/src/clinical/endo/localMicro.ts", 'export const M = { code: "A16.07.030.005" /* 804N_LOCAL_CLINIC_CODE */, title: "Операционный микроскоп" };'),
+		diffWith("packages/shared/src/clinical/toothCanalsBilling/legacy.ts", 'export const LEGACY_804N_MAP = { "A16.07.030.004": "A16.07.030.003" };'),
+		diffWith("packages/shared/src/documents/templates/okHtml.ts", 'export const TPL = `<table><tr><td>A16.07.051</td><td>ГИГИЕНА</td></tr><tr><td>A16.07.006</td><td>Коронка на имплантате</td></tr></table>`;'),
+	].join("\n");
+	assert.deepEqual(checkRot058AstDiffGuards(validDiff, noDiskIo), []);
+});
