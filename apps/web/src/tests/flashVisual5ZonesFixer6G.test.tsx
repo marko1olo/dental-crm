@@ -486,8 +486,10 @@ describe("Flash Visual 5-Zone Fixer 6G Verification (Negative & Mutation)", () =
 				publicSlug: "stomatologiya-orlova",
 			}),
 		);
-		assert.ok(shareWithSlugHtml.includes('value="https://clinic.dente.ru/public/booking/stomatologiya-orlova"'));
+		assert.ok(shareWithSlugHtml.includes('data-testid="booking-share-url-display"'));
+		assert.ok(shareWithSlugHtml.includes(">https://clinic.dente.ru/public/booking/stomatologiya-orlova</div>"));
 		assert.ok(shareWithSlugHtml.includes('href="https://clinic.dente.ru/public/booking/stomatologiya-orlova"'));
+		assert.equal(shareWithSlugHtml.includes("<input"), false, "Long booking URL must wrap cleanly instead of clipping inside input");
 
 		const shareWithoutSlugHtml = renderToStaticMarkup(
 			React.createElement(BookingLinkShareCard, {
@@ -495,9 +497,20 @@ describe("Flash Visual 5-Zone Fixer 6G Verification (Negative & Mutation)", () =
 				clinicName: "Стоматология Орлова",
 			}),
 		);
+		const rawDisplayMatch = shareWithoutSlugHtml.match(/data-testid="booking-share-url-display"[^>]*>([^<]+)</);
+		assert.ok(rawDisplayMatch && rawDisplayMatch[1], "Default URL status block must render");
+		assert.equal(
+			rawDisplayMatch[1].includes("01a00000"),
+			false,
+			"Default visible status must not leak raw UUID",
+		);
 		assert.ok(
-			shareWithoutSlugHtml.includes(`value="${rawBookingUrl}"`),
-			"Without a registered publicSlug preview must match the working copied URL",
+			shareWithoutSlugHtml.includes(`href="${rawBookingUrl}"`),
+			"Open link must keep the exact working URL",
+		);
+		assert.ok(
+			shareWithoutSlugHtml.includes(`>${rawBookingUrl}</div>`),
+			"Expandable details panel must expose the exact working copied URL",
 		);
 
 		// BPMN visibility: visible for regular clinic, hidden in solo_doctor

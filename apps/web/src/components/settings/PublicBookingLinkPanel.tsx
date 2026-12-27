@@ -26,7 +26,7 @@ export const PublicBookingLinkPanel: React.FC = () => {
 	};
 
 	const organizationId = dashboard?.clinicSettings?.profile?.organizationId?.trim() ?? "";
-	const clinicName = dashboard?.clinicSettings?.profile?.clinicName || "Клиника DENTE";
+	const clinicName = dashboard?.clinicSettings?.profile?.clinicName?.trim() ?? "";
 
 	const bookingUrl = useMemo(
 		() => buildPublicBookingPortalUrl(organizationId) ?? "",

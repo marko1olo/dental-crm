@@ -1,8 +1,8 @@
 import { CLINIC_SLUG_REGEX } from "@dental/shared";
-import { Code, Copy, ExternalLink, Globe } from "lucide-react";
+import { ChevronDown, Code, Copy, ExternalLink, Globe } from "lucide-react";
 import React, { useState } from "react";
 import { showToast } from "../../GlobalToast";
-import { copyToClinicClipboard, DenteButton, DenteInput, DenteTextarea } from "../../ui";
+import { copyToClinicClipboard, DenteButton, DenteTextarea } from "../../ui";
 
 interface Props {
 	bookingUrl: string;
@@ -80,7 +80,7 @@ export const BookingLinkShareCard: React.FC<Props> = ({
 						variant="secondary"
 						size="sm"
 						onClick={handleCopy}
-						className="px-3 text-xs font-medium gap-1"
+						className="px-3 text-xs font-medium gap-1 max-md:min-h-[44px] max-md:h-11 max-md:px-3.5 max-md:text-sm max-md:rounded-xl"
 						leftIcon={<Copy size={13} className="shrink-0" />}
 					>
 						<span>Копировать</span>
@@ -97,20 +97,46 @@ export const BookingLinkShareCard: React.FC<Props> = ({
 				</div>
 			</div>
 
-			<DenteInput
-				type="text"
-				aria-label="Ссылка на онлайн-запись"
-				readOnly
-				value={displayPreviewUrl}
-				className="font-mono select-all"
-			/>
-			{hasRawUuidInUrl && (
-				<p className="m-0 text-[11px] text-[var(--ink-muted)]">
-					Короткий адрес появится после настройки страницы приложения клиники. Сейчас копируется рабочая ссылка.
-				</p>
+			{hasRawUuidInUrl ? (
+				<div className="space-y-1.5 pb-2">
+					<div
+						role="region"
+						aria-label="Статус ссылки на онлайн-запись"
+						data-testid="booking-share-url-display"
+						className="w-full min-w-0 rounded-lg border border-[var(--line)] bg-[var(--paper-soft)] px-3 py-2 text-xs leading-relaxed text-[var(--ink)]"
+					>
+						Прямая ссылка готова
+					</div>
+					<p className="m-0 text-[11px] leading-relaxed text-[var(--ink-muted)]">
+						Короткий адрес появится, когда зададите имя клиники для витрины. Пока копируется прямая ссылка.
+					</p>
+					<details className="group text-xs text-[var(--ink-muted)] overflow-hidden">
+						<summary className="list-none [&::-webkit-details-marker]:hidden cursor-pointer select-none py-0.5 flex w-fit items-center gap-1 hover:text-[var(--ink)] max-md:min-h-[44px]">
+							<ChevronDown size={13} className="shrink-0 transition-transform group-open:rotate-180" aria-hidden="true" />
+							<span>Показать полный адрес</span>
+						</summary>
+						<div
+							data-testid="booking-share-full-url"
+							className="mt-1.5 w-full min-w-0 rounded-lg border border-[var(--line)] bg-[var(--paper-soft)] px-3 py-2 text-xs font-mono leading-relaxed text-[var(--ink)] break-all select-all"
+						>
+							{effectiveUrl}
+						</div>
+					</details>
+				</div>
+			) : (
+				<div className="pb-2">
+					<div
+						role="region"
+						aria-label="Ссылка на онлайн-запись"
+						data-testid="booking-share-url-display"
+						className="w-full min-w-0 rounded-lg border border-[var(--line)] bg-[var(--paper-soft)] px-3 py-2 text-xs font-mono leading-relaxed text-[var(--ink)] break-all select-all"
+					>
+						{displayPreviewUrl}
+					</div>
+				</div>
 			)}
 
-			<div className="pt-2 border-t border-[var(--line-subtle)]">
+			<div className="mt-3 pt-3 border-t border-[var(--line-subtle)]">
 				<DenteButton
 					variant="ghost"
 					size="sm"

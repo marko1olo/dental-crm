@@ -97,6 +97,12 @@ describe("BL-1..BL-3 Web Quick Wins (Consents, Branding Upload, Booking Share, E
 		const html = renderToStaticMarkup(React.createElement(ClinicBrandingUploadCard));
 		assert.equal(html.includes("image/svg+xml"), false);
 		assert.ok(html.includes('accept="image/png,image/jpeg,image/webp"'));
+		assert.equal(html.includes("https:// "), false, "Placeholder must not have a space after https://");
+		assert.ok(html.includes("Подставляем в бланки медкарты, договоры, акты и счета."));
+		assert.ok(html.includes("Изображение подписи для справок, договоров и актов"));
+		assert.ok(html.includes('data-testid="btn-save-branding-assets"'));
+		assert.ok(html.includes("bg-[var(--primary)]"), "Save branding button must be Primary CTA");
+		assert.equal(html.includes("Сохранение..."), false);
 	});
 
 	it("3. BookingLinkShareCard never fakes an unregistered slug and replaces UUID only with a valid server slug", () => {
@@ -118,6 +124,34 @@ describe("BL-1..BL-3 Web Quick Wins (Consents, Branding Upload, Booking Share, E
 		);
 		assert.equal(htmlWithSlug.includes("01930000"), false);
 		assert.ok(htmlWithSlug.includes("ulybka-clinic"));
+		assert.ok(htmlWithSlug.includes('data-testid="booking-share-url-display"'));
+		assert.ok(htmlWithSlug.includes("break-all"));
+		assert.equal(htmlWithSlug.includes("<input"), false, "Long booking URL must not clip inside single-line input");
+
+		const htmlWithoutSlug = renderToStaticMarkup(
+			React.createElement(BookingLinkShareCard, {
+				bookingUrl: uuidUrl,
+				clinicName: "Стоматология Улыбка",
+			}),
+		);
+		const summaryMatch = htmlWithoutSlug.match(/data-testid="booking-share-url-display"[^>]*>([^<]+)</);
+		assert.ok(summaryMatch && summaryMatch[1], "Summary display must render");
+		assert.equal(
+			summaryMatch[1].includes("01930000"),
+			false,
+			"Default visible booking-share-url-display must hide raw UUID",
+		);
+		assert.ok(htmlWithoutSlug.includes("Прямая ссылка готова"));
+		assert.ok(
+			htmlWithoutSlug.includes(
+				"Короткий адрес появится, когда зададите имя клиники для витрины. Пока копируется прямая ссылка.",
+			),
+		);
+		assert.ok(htmlWithoutSlug.includes("<details"), "Full URL must remain accessible in expandable details");
+		assert.ok(htmlWithoutSlug.includes("Показать полный адрес"));
+		assert.ok(htmlWithoutSlug.includes(`data-testid="booking-share-full-url"`));
+		assert.ok(htmlWithoutSlug.includes(`href="${uuidUrl}"`), "Open link must retain exact working URL");
+		assert.ok(htmlWithoutSlug.includes(`>${uuidUrl}</div>`), "Details panel must expose exact working URL");
 	});
 
 	it("4. bookingEmbedDispatchUtils never uses wildcard '*' targetOrigin and safely guards SSR ResizeObserver", () => {

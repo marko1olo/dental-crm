@@ -1,0 +1,861 @@
+{
+  "capturedAt": "2026-12-27T14:07:40.321Z",
+  "apiBase": "http://127.0.0.1:4100",
+  "appBase": "http://127.0.0.1:5173",
+  "authRole": "owner",
+  "organizationId": "01a00000-0000-0000-0000-000000000000",
+  "screens": {
+    "clinic_branding": [
+      {
+        "state": "pc_light",
+        "viewport": {
+          "width": 1440,
+          "height": 900
+        },
+        "theme": "light",
+        "filePath": "docs/proofs/branding-quickwins/clinic_branding_pc_light_1440x900.png",
+        "xrayPath": "docs/proofs/branding-quickwins/clinic_branding_pc_light_1440x900.xray.json",
+        "sizeBytes": 137581,
+        "sizeKb": 134.4,
+        "md5": "a96759d2ddf6aeabd624b63cc4471b2c",
+        "consoleErrors": [],
+        "pageErrors": [],
+        "http4xx5xx": [],
+        "xOverflow": 0,
+        "pCTA": 1,
+        "primaryCtas": [
+          {
+            "text": "Сохранить оформление",
+            "rect": {
+              "x": 1184,
+              "y": 185,
+              "w": 189,
+              "h": 36
+            },
+            "selector": "button[data-testid=\"btn-save-branding-assets\"].dente-ui-btn.box-border.appearance-none",
+            "inTableRow": false,
+            "inModal": false
+          }
+        ],
+        "topChromeHeightPx": 135,
+        "scrollInfo": {
+          "scrollerTag": "DIV",
+          "scrollerId": null,
+          "scrollerClass": "min-w-0 h-full overflow-y-auto pr-2 space-y-5 pb-16",
+          "scrollTop": 1266,
+          "stickyBottomPx": 48,
+          "scrollerTopPx": 145,
+          "cardTopAfter": 161,
+          "cardBottomAfter": 642
+        },
+        "extra": {
+          "viewportHeight": 900,
+          "cardRect": {
+            "top": 161,
+            "bottom": 642,
+            "height": 481
+          },
+          "headingText": "Логотип, печать и факсимиле подписи",
+          "headingRect": {
+            "top": 182,
+            "bottom": 206,
+            "visibleInViewport": true
+          },
+          "saveBtnBg": "rgb(15, 118, 110)",
+          "saveBtnColor": "rgb(255, 255, 255)",
+          "saveBtnHeight": 36,
+          "saveBtnText": "Сохранить оформление",
+          "slots": [
+            {
+              "label": "Логотип клиники",
+              "found": true,
+              "top": 253,
+              "bottom": 269,
+              "visibleInViewport": true
+            },
+            {
+              "label": "Печать организации",
+              "found": true,
+              "top": 253,
+              "bottom": 269,
+              "visibleInViewport": true
+            },
+            {
+              "label": "Подпись руководителя",
+              "found": true,
+              "top": 437,
+              "bottom": 453,
+              "visibleInViewport": true
+            }
+          ],
+          "inputs": [
+            {
+              "tid": "input-branding-logo-url",
+              "placeholder": "https://site.ru/file.png",
+              "placeholderWidthPx": 135,
+              "innerWidthPx": 297,
+              "clipped": false,
+              "top": 361,
+              "bottom": 397,
+              "visibleInViewport": true
+            },
+            {
+              "tid": "input-branding-stamp-url",
+              "placeholder": "https://site.ru/file.png",
+              "placeholderWidthPx": 135,
+              "innerWidthPx": 297,
+              "clipped": false,
+              "top": 361,
+              "bottom": 397,
+              "visibleInViewport": true
+            },
+            {
+              "tid": "input-branding-signature-url",
+              "placeholder": "https://site.ru/file.png",
+              "placeholderWidthPx": 135,
+              "innerWidthPx": 297,
+              "clipped": false,
+              "top": 545,
+              "bottom": 581,
+              "visibleInViewport": true
+            }
+          ],
+          "allSlotsVisible": true,
+          "anyPlaceholderClipped": false
+        },
+        "xrayPassed": true,
+        "xrayBlockers": [],
+        "xrayWarnings": [
+          {
+            "code": "UNDERSIZED_TOUCH_TARGET",
+            "message": "[pc_light] Мелкие интерактивные цели (< min px): 1 шт."
+          }
+        ],
+        "reusedFromPriorRun": false
+      },
+      {
+        "state": "pc_dark",
+        "viewport": {
+          "width": 1440,
+          "height": 900
+        },
+        "theme": "dark",
+        "filePath": "docs/proofs/branding-quickwins/clinic_branding_pc_dark_1440x900.png",
+        "xrayPath": "docs/proofs/branding-quickwins/clinic_branding_pc_dark_1440x900.xray.json",
+        "sizeBytes": 136586,
+        "sizeKb": 133.4,
+        "md5": "048bb7232a8c8c2ff53fb313a7404da7",
+        "consoleErrors": [],
+        "pageErrors": [],
+        "http4xx5xx": [],
+        "xOverflow": 0,
+        "pCTA": 1,
+        "primaryCtas": [
+          {
+            "text": "Сохранить оформление",
+            "rect": {
+              "x": 1184,
+              "y": 185,
+              "w": 189,
+              "h": 36
+            },
+            "selector": "button[data-testid=\"btn-save-branding-assets\"].dente-ui-btn.box-border.appearance-none",
+            "inTableRow": false,
+            "inModal": false
+          }
+        ],
+        "topChromeHeightPx": 135,
+        "scrollInfo": {
+          "scrollerTag": "DIV",
+          "scrollerId": null,
+          "scrollerClass": "min-w-0 h-full overflow-y-auto pr-2 space-y-5 pb-16",
+          "scrollTop": 1266,
+          "stickyBottomPx": 48,
+          "scrollerTopPx": 145,
+          "cardTopAfter": 161,
+          "cardBottomAfter": 642
+        },
+        "extra": {
+          "viewportHeight": 900,
+          "cardRect": {
+            "top": 161,
+            "bottom": 642,
+            "height": 481
+          },
+          "headingText": "Логотип, печать и факсимиле подписи",
+          "headingRect": {
+            "top": 182,
+            "bottom": 206,
+            "visibleInViewport": true
+          },
+          "saveBtnBg": "rgb(15, 118, 110)",
+          "saveBtnColor": "rgb(255, 255, 255)",
+          "saveBtnHeight": 36,
+          "saveBtnText": "Сохранить оформление",
+          "slots": [
+            {
+              "label": "Логотип клиники",
+              "found": true,
+              "top": 253,
+              "bottom": 269,
+              "visibleInViewport": true
+            },
+            {
+              "label": "Печать организации",
+              "found": true,
+              "top": 253,
+              "bottom": 269,
+              "visibleInViewport": true
+            },
+            {
+              "label": "Подпись руководителя",
+              "found": true,
+              "top": 437,
+              "bottom": 453,
+              "visibleInViewport": true
+            }
+          ],
+          "inputs": [
+            {
+              "tid": "input-branding-logo-url",
+              "placeholder": "https://site.ru/file.png",
+              "placeholderWidthPx": 135,
+              "innerWidthPx": 297,
+              "clipped": false,
+              "top": 361,
+              "bottom": 397,
+              "visibleInViewport": true
+            },
+            {
+              "tid": "input-branding-stamp-url",
+              "placeholder": "https://site.ru/file.png",
+              "placeholderWidthPx": 135,
+              "innerWidthPx": 297,
+              "clipped": false,
+              "top": 361,
+              "bottom": 397,
+              "visibleInViewport": true
+            },
+            {
+              "tid": "input-branding-signature-url",
+              "placeholder": "https://site.ru/file.png",
+              "placeholderWidthPx": 135,
+              "innerWidthPx": 297,
+              "clipped": false,
+              "top": 545,
+              "bottom": 581,
+              "visibleInViewport": true
+            }
+          ],
+          "allSlotsVisible": true,
+          "anyPlaceholderClipped": false
+        },
+        "xrayPassed": true,
+        "xrayBlockers": [],
+        "xrayWarnings": [
+          {
+            "code": "UNDERSIZED_TOUCH_TARGET",
+            "message": "[pc_dark] Мелкие интерактивные цели (< min px): 1 шт."
+          }
+        ],
+        "reusedFromPriorRun": false
+      },
+      {
+        "state": "mobile_light",
+        "viewport": {
+          "width": 390,
+          "height": 844
+        },
+        "theme": "light",
+        "filePath": "docs/proofs/branding-quickwins/clinic_branding_mobile_light_390x844.png",
+        "xrayPath": "docs/proofs/branding-quickwins/clinic_branding_mobile_light_390x844.xray.json",
+        "sizeBytes": 37540,
+        "sizeKb": 36.7,
+        "md5": "e0cc8408532dfc0fc302c751ba7c7e2e",
+        "consoleErrors": [],
+        "pageErrors": [],
+        "http4xx5xx": [],
+        "xOverflow": 0,
+        "pCTA": 1,
+        "primaryCtas": [
+          {
+            "text": "Сохранить оформление",
+            "rect": {
+              "x": 41,
+              "y": 268,
+              "w": 308,
+              "h": 44
+            },
+            "selector": "button[data-testid=\"btn-save-branding-assets\"].dente-ui-btn.box-border.appearance-none",
+            "inTableRow": false,
+            "inModal": false
+          }
+        ],
+        "topChromeHeightPx": 105,
+        "scrollInfo": {
+          "scrollerTag": "SECTION",
+          "scrollerId": "workspace-content",
+          "scrollerClass": "workspace view-settings w-full",
+          "scrollTop": 2668,
+          "stickyBottomPx": 145,
+          "scrollerTopPx": 0,
+          "cardTopAfter": 157,
+          "cardBottomAfter": 1304
+        },
+        "extra": {
+          "viewportHeight": 844,
+          "cardRect": {
+            "top": 157,
+            "bottom": 1304,
+            "height": 1147
+          },
+          "headingText": "Логотип, печать и факсимиле подписи",
+          "headingRect": {
+            "top": 174,
+            "bottom": 222,
+            "visibleInViewport": true
+          },
+          "saveBtnBg": "rgb(15, 118, 110)",
+          "saveBtnColor": "rgb(255, 255, 255)",
+          "saveBtnHeight": 44,
+          "saveBtnText": "Сохранить оформление",
+          "slots": [
+            {
+              "label": "Логотип клиники",
+              "found": true,
+              "top": 341,
+              "bottom": 357,
+              "visibleInViewport": true
+            },
+            {
+              "label": "Печать организации",
+              "found": true,
+              "top": 620,
+              "bottom": 636,
+              "visibleInViewport": true
+            },
+            {
+              "label": "Подпись руководителя",
+              "found": true,
+              "top": 899,
+              "bottom": 915,
+              "visibleInViewport": false
+            }
+          ],
+          "inputs": [
+            {
+              "tid": "input-branding-logo-url",
+              "placeholder": "https://site.ru/file.png",
+              "placeholderWidthPx": 154,
+              "innerWidthPx": 256,
+              "clipped": false,
+              "top": 536,
+              "bottom": 580,
+              "visibleInViewport": true
+            },
+            {
+              "tid": "input-branding-stamp-url",
+              "placeholder": "https://site.ru/file.png",
+              "placeholderWidthPx": 154,
+              "innerWidthPx": 256,
+              "clipped": false,
+              "top": 815,
+              "bottom": 859,
+              "visibleInViewport": false
+            },
+            {
+              "tid": "input-branding-signature-url",
+              "placeholder": "https://site.ru/file.png",
+              "placeholderWidthPx": 154,
+              "innerWidthPx": 256,
+              "clipped": false,
+              "top": 1109,
+              "bottom": 1153,
+              "visibleInViewport": false
+            }
+          ],
+          "allSlotsVisible": false,
+          "anyPlaceholderClipped": false
+        },
+        "xrayPassed": false,
+        "xrayBlockers": [
+          {
+            "code": "SCROLLED_TOP_HIDDEN_HEADER",
+            "message": "[mobile_light] Верх статьи/заголовка ушёл за сгиб при открытии (1 шт.): section#workspace-content.workspace.view-settings.w-full (scrollTop=2668px, скрыт \"Язык, страна и валюта\").",
+            "hint": "Модалка или статья открылась уже прокрученной (scrollTop > 0), заголовок h1/h2/h3 ушёл за верхний сгиб. Сбрось scrollTop = 0 при открытии/смене статьи."
+          },
+          {
+            "code": "OVERLAPPING_CONTROLS",
+            "message": "[mobile_light] Наезд кнопок/FAB друг на друга (2 пар): \"Назад\" ∩ \"Проверить связь\" (76x24), \"ИИ\" ∩ \"Проверить связь\" (59x24).",
+            "hint": "Одна кнопка физически залезла поверх другой (часто FAB ИИ-ассистента поверх кнопки карточки на 390x844). Разнеси зоны через safe padding-bottom, перенос кнопки левее или скрытие FAB на тесном списке."
+          }
+        ],
+        "xrayWarnings": [],
+        "reusedFromPriorRun": false
+      },
+      {
+        "state": "mobile_dark",
+        "viewport": {
+          "width": 390,
+          "height": 844
+        },
+        "theme": "dark",
+        "filePath": "docs/proofs/branding-quickwins/clinic_branding_mobile_dark_390x844.png",
+        "xrayPath": "docs/proofs/branding-quickwins/clinic_branding_mobile_dark_390x844.xray.json",
+        "sizeBytes": 38023,
+        "sizeKb": 37.1,
+        "md5": "1ee68ed2d4daaa3cd17ef72e9190e283",
+        "consoleErrors": [],
+        "pageErrors": [],
+        "http4xx5xx": [],
+        "xOverflow": 0,
+        "pCTA": 1,
+        "primaryCtas": [
+          {
+            "text": "Сохранить оформление",
+            "rect": {
+              "x": 41,
+              "y": 268,
+              "w": 308,
+              "h": 44
+            },
+            "selector": "button[data-testid=\"btn-save-branding-assets\"].dente-ui-btn.box-border.appearance-none",
+            "inTableRow": false,
+            "inModal": false
+          }
+        ],
+        "topChromeHeightPx": 105,
+        "scrollInfo": {
+          "scrollerTag": "SECTION",
+          "scrollerId": "workspace-content",
+          "scrollerClass": "workspace view-settings w-full",
+          "scrollTop": 2668,
+          "stickyBottomPx": 145,
+          "scrollerTopPx": 0,
+          "cardTopAfter": 157,
+          "cardBottomAfter": 1304
+        },
+        "extra": {
+          "viewportHeight": 844,
+          "cardRect": {
+            "top": 157,
+            "bottom": 1304,
+            "height": 1147
+          },
+          "headingText": "Логотип, печать и факсимиле подписи",
+          "headingRect": {
+            "top": 174,
+            "bottom": 222,
+            "visibleInViewport": true
+          },
+          "saveBtnBg": "rgb(15, 118, 110)",
+          "saveBtnColor": "rgb(255, 255, 255)",
+          "saveBtnHeight": 44,
+          "saveBtnText": "Сохранить оформление",
+          "slots": [
+            {
+              "label": "Логотип клиники",
+              "found": true,
+              "top": 341,
+              "bottom": 357,
+              "visibleInViewport": true
+            },
+            {
+              "label": "Печать организации",
+              "found": true,
+              "top": 620,
+              "bottom": 636,
+              "visibleInViewport": true
+            },
+            {
+              "label": "Подпись руководителя",
+              "found": true,
+              "top": 899,
+              "bottom": 915,
+              "visibleInViewport": false
+            }
+          ],
+          "inputs": [
+            {
+              "tid": "input-branding-logo-url",
+              "placeholder": "https://site.ru/file.png",
+              "placeholderWidthPx": 154,
+              "innerWidthPx": 256,
+              "clipped": false,
+              "top": 536,
+              "bottom": 580,
+              "visibleInViewport": true
+            },
+            {
+              "tid": "input-branding-stamp-url",
+              "placeholder": "https://site.ru/file.png",
+              "placeholderWidthPx": 154,
+              "innerWidthPx": 256,
+              "clipped": false,
+              "top": 815,
+              "bottom": 859,
+              "visibleInViewport": false
+            },
+            {
+              "tid": "input-branding-signature-url",
+              "placeholder": "https://site.ru/file.png",
+              "placeholderWidthPx": 154,
+              "innerWidthPx": 256,
+              "clipped": false,
+              "top": 1109,
+              "bottom": 1153,
+              "visibleInViewport": false
+            }
+          ],
+          "allSlotsVisible": false,
+          "anyPlaceholderClipped": false
+        },
+        "xrayPassed": false,
+        "xrayBlockers": [
+          {
+            "code": "SCROLLED_TOP_HIDDEN_HEADER",
+            "message": "[mobile_dark] Верх статьи/заголовка ушёл за сгиб при открытии (1 шт.): section#workspace-content.workspace.view-settings.w-full (scrollTop=2668px, скрыт \"Язык, страна и валюта\").",
+            "hint": "Модалка или статья открылась уже прокрученной (scrollTop > 0), заголовок h1/h2/h3 ушёл за верхний сгиб. Сбрось scrollTop = 0 при открытии/смене статьи."
+          },
+          {
+            "code": "OVERLAPPING_CONTROLS",
+            "message": "[mobile_dark] Наезд кнопок/FAB друг на друга (2 пар): \"Назад\" ∩ \"Проверить связь\" (76x24), \"ИИ\" ∩ \"Проверить связь\" (59x24).",
+            "hint": "Одна кнопка физически залезла поверх другой (часто FAB ИИ-ассистента поверх кнопки карточки на 390x844). Разнеси зоны через safe padding-bottom, перенос кнопки левее или скрытие FAB на тесном списке."
+          }
+        ],
+        "xrayWarnings": [],
+        "reusedFromPriorRun": false
+      }
+    ],
+    "booking_link_share": [
+      {
+        "state": "pc_light",
+        "viewport": {
+          "width": 1440,
+          "height": 900
+        },
+        "theme": "light",
+        "filePath": "docs/proofs/branding-quickwins/booking_link_share_pc_light_1440x900.png",
+        "xrayPath": "docs/proofs/branding-quickwins/booking_link_share_pc_light_1440x900.xray.json",
+        "sizeBytes": 161755,
+        "sizeKb": 158,
+        "md5": "1f0c77f1e796dc7eb50489ba23ee358d",
+        "consoleErrors": [],
+        "pageErrors": [],
+        "http4xx5xx": [],
+        "xOverflow": 0,
+        "pCTA": 1,
+        "primaryCtas": [
+          {
+            "text": "Сохранить настройки",
+            "rect": {
+              "x": 1197,
+              "y": 197,
+              "w": 197,
+              "h": 36
+            },
+            "selector": "button.dente-ui-btn.box-border.appearance-none",
+            "inTableRow": false,
+            "inModal": false
+          }
+        ],
+        "topChromeHeightPx": 183,
+        "scrollInfo": {
+          "scrollTop": 0
+        },
+        "extra": {
+          "scrollTop": 0,
+          "displayText": "Прямая ссылка готова",
+          "displayHasUuid": false,
+          "bodyInnerTextHasUuid": false,
+          "detailsOpenByDefault": false,
+          "gapBeforeDividerPx": 20,
+          "fullUrlText": "http://127.0.0.1:5173/#/portal/booking/01a00000-0000-0000-0000-000000000000",
+          "openLinkHref": "http://127.0.0.1:5173/#/portal/booking/01a00000-0000-0000-0000-000000000000"
+        },
+        "xrayPassed": true,
+        "xrayBlockers": [],
+        "xrayWarnings": [],
+        "reusedFromPriorRun": false
+      },
+      {
+        "state": "pc_dark",
+        "viewport": {
+          "width": 1440,
+          "height": 900
+        },
+        "theme": "dark",
+        "filePath": "docs/proofs/branding-quickwins/booking_link_share_pc_dark_1440x900.png",
+        "xrayPath": "docs/proofs/branding-quickwins/booking_link_share_pc_dark_1440x900.xray.json",
+        "sizeBytes": 160743,
+        "sizeKb": 157,
+        "md5": "df869822c9fbbfb824ef0df4693a0bcc",
+        "consoleErrors": [],
+        "pageErrors": [],
+        "http4xx5xx": [],
+        "xOverflow": 0,
+        "pCTA": 1,
+        "primaryCtas": [
+          {
+            "text": "Сохранить настройки",
+            "rect": {
+              "x": 1197,
+              "y": 197,
+              "w": 197,
+              "h": 36
+            },
+            "selector": "button.dente-ui-btn.box-border.appearance-none",
+            "inTableRow": false,
+            "inModal": false
+          }
+        ],
+        "topChromeHeightPx": 183,
+        "scrollInfo": {
+          "scrollTop": 0
+        },
+        "extra": {
+          "scrollTop": 0,
+          "displayText": "Прямая ссылка готова",
+          "displayHasUuid": false,
+          "bodyInnerTextHasUuid": false,
+          "detailsOpenByDefault": false,
+          "gapBeforeDividerPx": 20,
+          "fullUrlText": "http://127.0.0.1:5173/#/portal/booking/01a00000-0000-0000-0000-000000000000",
+          "openLinkHref": "http://127.0.0.1:5173/#/portal/booking/01a00000-0000-0000-0000-000000000000"
+        },
+        "xrayPassed": true,
+        "xrayBlockers": [],
+        "xrayWarnings": [],
+        "reusedFromPriorRun": false
+      },
+      {
+        "state": "mobile_light",
+        "viewport": {
+          "width": 390,
+          "height": 844
+        },
+        "theme": "light",
+        "filePath": "docs/proofs/branding-quickwins/booking_link_share_mobile_light_390x844.png",
+        "xrayPath": "docs/proofs/branding-quickwins/booking_link_share_mobile_light_390x844.xray.json",
+        "sizeBytes": 45439,
+        "sizeKb": 44.4,
+        "md5": "f2b4a0990b725fda20beda005a68bb79",
+        "consoleErrors": [],
+        "pageErrors": [],
+        "http4xx5xx": [],
+        "xOverflow": 0,
+        "pCTA": 1,
+        "primaryCtas": [
+          {
+            "text": "Сохранить настройки",
+            "rect": {
+              "x": 24,
+              "y": 275,
+              "w": 221,
+              "h": 44
+            },
+            "selector": "button.dente-ui-btn.box-border.appearance-none",
+            "inTableRow": false,
+            "inModal": false
+          }
+        ],
+        "topChromeHeightPx": 145,
+        "scrollInfo": {
+          "scrollTop": 0
+        },
+        "extra": {
+          "scrollTop": 0,
+          "displayText": "Прямая ссылка готова",
+          "displayHasUuid": false,
+          "bodyInnerTextHasUuid": false,
+          "detailsOpenByDefault": false,
+          "gapBeforeDividerPx": 20,
+          "fullUrlText": "http://127.0.0.1:5173/#/portal/booking/01a00000-0000-0000-0000-000000000000",
+          "openLinkHref": "http://127.0.0.1:5173/#/portal/booking/01a00000-0000-0000-0000-000000000000"
+        },
+        "xrayPassed": false,
+        "xrayBlockers": [
+          {
+            "code": "HEADER_STACK_OVERFLOW",
+            "message": "[mobile_light] Многоэтажная шапка сверху 145px (лимит <= 125px).",
+            "hint": "Сверху экрана нагромождено >=3 этажей шапок/фильтров (>195px ПК / >125px Mobile), съедающих рабочее пространство. Сожми верхнюю зону до <=2 чистых строк с ровным ритмом и воздухом."
+          }
+        ],
+        "xrayWarnings": [],
+        "reusedFromPriorRun": false
+      },
+      {
+        "state": "mobile_dark",
+        "viewport": {
+          "width": 390,
+          "height": 844
+        },
+        "theme": "dark",
+        "filePath": "docs/proofs/branding-quickwins/booking_link_share_mobile_dark_390x844.png",
+        "xrayPath": "docs/proofs/branding-quickwins/booking_link_share_mobile_dark_390x844.xray.json",
+        "sizeBytes": 46426,
+        "sizeKb": 45.3,
+        "md5": "14610ff682166a0738898bbdedbb3ae5",
+        "consoleErrors": [],
+        "pageErrors": [],
+        "http4xx5xx": [],
+        "xOverflow": 0,
+        "pCTA": 1,
+        "primaryCtas": [
+          {
+            "text": "Сохранить настройки",
+            "rect": {
+              "x": 24,
+              "y": 275,
+              "w": 221,
+              "h": 44
+            },
+            "selector": "button.dente-ui-btn.box-border.appearance-none",
+            "inTableRow": false,
+            "inModal": false
+          }
+        ],
+        "topChromeHeightPx": 145,
+        "scrollInfo": {
+          "scrollTop": 0
+        },
+        "extra": {
+          "scrollTop": 0,
+          "displayText": "Прямая ссылка готова",
+          "displayHasUuid": false,
+          "bodyInnerTextHasUuid": false,
+          "detailsOpenByDefault": false,
+          "gapBeforeDividerPx": 20,
+          "fullUrlText": "http://127.0.0.1:5173/#/portal/booking/01a00000-0000-0000-0000-000000000000",
+          "openLinkHref": "http://127.0.0.1:5173/#/portal/booking/01a00000-0000-0000-0000-000000000000"
+        },
+        "xrayPassed": false,
+        "xrayBlockers": [
+          {
+            "code": "HEADER_STACK_OVERFLOW",
+            "message": "[mobile_dark] Многоэтажная шапка сверху 145px (лимит <= 125px).",
+            "hint": "Сверху экрана нагромождено >=3 этажей шапок/фильтров (>195px ПК / >125px Mobile), съедающих рабочее пространство. Сожми верхнюю зону до <=2 чистых строк с ровным ритмом и воздухом."
+          }
+        ],
+        "xrayWarnings": [],
+        "reusedFromPriorRun": false
+      }
+    ]
+  },
+  "intermediateSweeps": {
+    "clinic_branding": {
+      "passed": false,
+      "viewports": [
+        {
+          "id": "laptop_1280x720",
+          "viewport": {
+            "width": 1280,
+            "height": 720
+          },
+          "theme": "light",
+          "passed": false,
+          "xOverflow": 0,
+          "topChromeHeightPx": 135,
+          "emptyButtons": 0,
+          "matryoshka": 0,
+          "heightMismatch": 0,
+          "clippedBottom": 0,
+          "inputValueClipped": 0,
+          "blockers": [
+            {
+              "code": "PLACEHOLDER_CLIPPED",
+              "message": "[clinic_branding_laptop_1280x720_light] Обрезан placeholder в поле ввода (1 шт.): \"Поиск по настройкам\" (140px > 103px, input#_r_e_[data-testid=\"settings-search-input\"].box-border.font-[inherit].w-full).",
+              "hint": "Текст placeholder в <input> не помещается в ширину поля (Canvas measureText > innerWidth + 2px). Сократи подсказку или расширь поле ввода."
+            }
+          ],
+          "warnings": []
+        },
+        {
+          "id": "tablet_768x1024",
+          "viewport": {
+            "width": 768,
+            "height": 1024
+          },
+          "theme": "light",
+          "passed": true,
+          "xOverflow": 0,
+          "topChromeHeightPx": 0,
+          "emptyButtons": 0,
+          "matryoshka": 0,
+          "heightMismatch": 0,
+          "clippedBottom": 0,
+          "inputValueClipped": 0,
+          "blockers": [],
+          "warnings": []
+        }
+      ]
+    },
+    "booking_link_share": {
+      "passed": false,
+      "viewports": [
+        {
+          "id": "laptop_1280x720",
+          "viewport": {
+            "width": 1280,
+            "height": 720
+          },
+          "theme": "light",
+          "passed": false,
+          "xOverflow": 0,
+          "topChromeHeightPx": 183,
+          "emptyButtons": 0,
+          "matryoshka": 0,
+          "heightMismatch": 0,
+          "clippedBottom": 0,
+          "inputValueClipped": 0,
+          "blockers": [
+            {
+              "code": "INNER_ELLIPSIS_IN_CONTROL",
+              "message": "[booking_link_share_laptop_1280x720_light] Внутреннее троеточие внутри кнопки/таба (1 шт.): \"14 дней (2 недели)\" (span.min-w-0.flex-1.truncate, scrollW=120>clientW=109).",
+              "hint": "Внутренний потомок кнопки/таба (<span class='truncate'> внутри DenteButton.tsx:149) обрезается троеточием '…' — сам button.scrollWidth этого не видит! Сократи подпись или добавь multiline на карточку."
+            },
+            {
+              "code": "PLACEHOLDER_CLIPPED",
+              "message": "[booking_link_share_laptop_1280x720_light] Обрезан placeholder в поле ввода (1 шт.): \"Поиск по настройкам\" (140px > 103px, input#_r_fc_[data-testid=\"settings-search-input\"].box-border.font-[inherit].w-full).",
+              "hint": "Текст placeholder в <input> не помещается в ширину поля (Canvas measureText > innerWidth + 2px). Сократи подсказку или расширь поле ввода."
+            },
+            {
+              "code": "VIEWPORT_CLIPPED_CONTROLS",
+              "message": "[booking_link_share_laptop_1280x720_light] Обрезан текст кнопок/табов/заголовков (1 шт.): \"14 дней (2 недели)\" (span.min-w-0.flex-1.truncate, scrollW=120>clientW=109).",
+              "hint": "Кнопки действий или табы режутся пополам правым краем экрана (rect.right > vw). Пользователь не может на них нажать! Пересчитай ширины колонок таблицы или сделай аккуратный перенос/скролл-полосу."
+            }
+          ],
+          "warnings": []
+        },
+        {
+          "id": "tablet_768x1024",
+          "viewport": {
+            "width": 768,
+            "height": 1024
+          },
+          "theme": "light",
+          "passed": true,
+          "xOverflow": 0,
+          "topChromeHeightPx": 0,
+          "emptyButtons": 0,
+          "matryoshka": 0,
+          "heightMismatch": 0,
+          "clippedBottom": 0,
+          "inputValueClipped": 0,
+          "blockers": [],
+          "warnings": []
+        }
+      ]
+    }
+  },
+  "md5DistinctChecks": {
+    "clinic_branding": {
+      "pcLightVsDarkDistinct": true,
+      "mobileLightVsDarkDistinct": true
+    },
+    "booking_link_share": {
+      "pcLightVsDarkDistinct": true,
+      "mobileLightVsDarkDistinct": true
+    }
+  }
+}

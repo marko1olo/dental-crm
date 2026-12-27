@@ -224,7 +224,7 @@ const MediaAssetSlot: React.FC<MediaAssetSlotProps> = ({
 					<DenteInput
 						value={value}
 						onChange={(e) => onChange(e.target.value)}
-						placeholder="https://... или файл изображения"
+						placeholder="https://site.ru/file.png"
 						data-testid={inputTestId}
 					/>
 				</div>
@@ -396,20 +396,21 @@ export const ClinicBrandingUploadCard: React.FC<ClinicBrandingUploadCardProps> =
 							Логотип, печать и факсимиле подписи
 						</h3>
 						<p className="m-0 mt-0.5 text-xs text-[var(--ink-muted)]">
-							Используются в бланках медкарты, договорах, актах и счетах на оплату.
+							Подставляем в бланки медкарты, договоры, акты и счета.
 						</p>
 					</div>
 				</div>
 
 				<DenteButton
 					type="button"
-					variant="secondary"
+					variant="primary"
 					size="md"
+					className="max-md:min-h-[44px] max-md:h-11"
 					loading={isSaving}
 					onClick={() => void handleSaveBranding()}
 					data-testid="btn-save-branding-assets"
 				>
-					{isSaving ? "Сохранение..." : "Сохранить оформление"}
+					{isSaving ? "Сохраняем" : "Сохранить оформление"}
 				</DenteButton>
 			</div>
 
@@ -432,7 +433,7 @@ export const ClinicBrandingUploadCard: React.FC<ClinicBrandingUploadCardProps> =
 				/>
 				<MediaAssetSlot
 					label="Подпись руководителя"
-					hint="Графическое факсимиле для печатных документов"
+					hint="Изображение подписи для справок, договоров и актов"
 					value={signatureUrl}
 					onChange={setSignatureUrl}
 					inputTestId="input-branding-signature-url"
