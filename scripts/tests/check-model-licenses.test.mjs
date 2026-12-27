@@ -31,8 +31,10 @@ describe("MINE-11: check-model-licenses gate", () => {
 			`Expected live repository to pass check-model-licenses, got violations: ${JSON.stringify(res.violations)}`,
 		);
 		assert.equal(res.scannedFiles, 0);
-		assert.ok(res.scannedCatalogs >= 2, `Expected >=2 runtime model catalogs scanned, got ${res.scannedCatalogs}`);
-		assert.ok(res.auditedCatalogModels >= 10, `Expected >=10 catalog models audited, got ${res.auditedCatalogModels}`);
+		// After 2FP removal of duplicate apps/api/src/speech/onDeviceStt/catalog.ts (5 models),
+		// canonical electron/src/stt/sttCatalog.cjs remains with 8 downloadable STT models.
+		assert.ok(res.scannedCatalogs >= 1, `Expected >=1 runtime model catalog scanned, got ${res.scannedCatalogs}`);
+		assert.ok(res.auditedCatalogModels >= 8, `Expected >=8 catalog models audited, got ${res.auditedCatalogModels}`);
 	});
 
 	it("2. Rejects any unregistered .onnx, .gguf, or .bin artifact", () => {

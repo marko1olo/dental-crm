@@ -6,9 +6,9 @@
  * - All 8 catalog entries in sttCatalog.cjs carry PENDING_RELEASE_SHA256 ("0".repeat(64));
  *   SttPackageDownloader.downloadPackage() rejects them with STT_SHA256_PENDING_RELEASE.
  * - LocalSttRunner requires DENTE_SHERPA_ONNX_BIN (not bundled in the installer yet).
- * - Live UI voice service (apps/web/src/services/voice/onDeviceSttService.ts) talks to
- *   Fastify HTTP /api/speech/on-device/*, and OfflineVoiceSettingsCard.tsx:125 checks
- *   window.denteDesktop.stt instead of the preload namespace window.denteDesktopNative.
+ * - OfflineVoiceSettingsCard.tsx checks window.denteDesktop.stt instead of the preload
+ *   namespace window.denteDesktopNative; server-side /api/speech/on-device/* routes and
+ *   apps/web/src/services/voice/onDeviceSttService.ts were removed in favor of server-driven voice.
  * Wire registerSttIpcHandlers + contextBridge stt namespace once signed weights, bundled
  * sherpa-onnx binary, and the OfflineVoiceSettingsCard bridge name land together.
  */

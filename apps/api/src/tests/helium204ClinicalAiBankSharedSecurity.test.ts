@@ -15,7 +15,6 @@ import {
 	matchClinicExpensesWithBankOrders,
 	parse1CBankStatement,
 	resolveValidIanaTimeZone,
-	type OnDeviceSttModelCatalogEntry,
 } from "@dental/shared";
 import {
 	resetModelManifestSyncStateForTest,
@@ -56,10 +55,7 @@ import { registerOdontogramRoutes } from "../routes/odontogram.js";
 import { fetchToothInvoicesInTx } from "../routes/odontogram/toothConnectionsModules/toothConnectionsBillingRepo.js";
 import { authTokenSecret } from "../security/authSecret.js";
 import { synthesizeThreeTierPlan } from "../services/ai/threeTierPlanSynthesizer.js";
-import {
-	downloadOnDeviceSttModel,
-	resetOnDeviceSttRuntimeProgressForTest,
-} from "../speech/onDeviceStt/modelManager.js";
+import { validateSsrfSafeAiBaseUrl } from "../ai/router/modelAdapters.js";
 import { signToken } from "../utils/cryptoHelper.js";
 import {
 	fixtureUuid,
@@ -452,7 +448,6 @@ describe("Helium-204 Clinical, AI, SSRF, Anesthesia, Bank & Shared Security Suit
 
 	after(async () => {
 		resetModelManifestSyncStateForTest();
-		resetOnDeviceSttRuntimeProgressForTest();
 		if (app) await app.close();
 		await purgeFixtureOrganizations([ORG_ID]);
 		if (tmpDir) {
@@ -755,35 +750,12 @@ describe("Helium-204 Clinical, AI, SSRF, Anesthesia, Bank & Shared Security Suit
 		assert.equal(unsignedRes.synced, false);
 		assert.equal(unsignedRes.errorCode, "signature_invalid");
 
-		// 4d. Uppercase HTTPS:// metadata IP bypass in onDeviceStt modelManager -> rejected
-		const dummySha = createHash("sha256").update("ok").digest("hex");
-		const ssrfEntry: OnDeviceSttModelCatalogEntry = {
-			modelId: "ssrf-test-model",
-			engineKind: "whisper_cpp_tiny",
-			title: "SSRF Test",
-			language: "ru",
-			diskSizeMb: 10,
-			archiveSizeMb: 10,
-			estimatedRamMb: 100,
-			cpuRtfEstimate: 0.2,
-			minSystemRamGb: 2,
-			recommendedForMobileApk: false,
-			recommendedForLowSpec4Gb: true,
-			relativeSubdir: "ssrf-test",
-			entryFileName: "model.bin",
-			downloadUrl: "HTTPS://169.254.169.254/latest/meta-data/",
-			archiveFormat: "raw",
-			sha256: dummySha,
-		};
-		await assert.rejects(
-			() =>
-				downloadOnDeviceSttModel("ssrf-test-model", {
-					catalog: [ssrfEntry],
-					storageRootDir: path.join(tmpDir, "stt"),
-					totalMemBytesOverride: 8 * 1024 * 1024 * 1024,
-				}),
-			/STT_DOWNLOAD_URL_BLOCKED/i,
+		// 4d. Uppercase HTTPS:// metadata IP bypass in validateSsrfSafeAiBaseUrl -> rejected
+		const ssrfCheck = await validateSsrfSafeAiBaseUrl(
+			"HTTPS://169.254.169.254/latest/meta-data/",
 		);
+		assert.equal(ssrfCheck.valid, false, "Uppercase HTTPS:// metadata IP must be blocked");
+		assert.match(ssrfCheck.error ?? "", /метаданных|SSRF/i);
 
 		// 4e. SVG image rejected before sharp/VLM
 		const svgBuf = Buffer.from('<svg xmlns="http://www.w3.org/2000/svg"><script>alert(1)</script></svg>');

@@ -39,7 +39,7 @@ export const TRACKED_MODEL_EXTENSIONS = new Set([
 
 const MODEL_CATALOG_SEARCH_ROOTS = ["electron/src", "apps/api/src", "apps/web/src", "packages/shared/src"];
 const MODEL_CATALOG_FILE_RE =
-	/(?:^|\/)(?:sttCatalog|modelCatalog|modelManifest|onDeviceStt\/catalog)\.(?:cjs|mjs|js|ts|json)$/i;
+	/(?:^|\/)(?:sttCatalog|modelCatalog|modelManifest)\.(?:cjs|mjs|js|ts|json)$/i;
 const TOXIC_LICENSE_PATTERNS = [
 	{ id: "AGPL", re: /\bAGPL(?:-[0-9.]+)?\b/i },
 	{ id: "GPL", re: /\bGPL-(?:2|3)(?:\.0)?\b/i },

@@ -50,7 +50,7 @@ export function providerConnector(
 	if (providerId === "browser_speech") return "client_only";
 	if (isWiredServerProvider(providerId)) return "server_wired";
 	if (isLocalSpeechProvider(providerId)) return "local_bridge";
-	if (providerId === "mobile_native_speech") {
+	if (providerId === "mobile_native_speech" || providerId === "on_device_stt") {
 		return "local_planned";
 	}
 	return "server_cataloged";

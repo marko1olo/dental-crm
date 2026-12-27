@@ -60,7 +60,6 @@ export type WiredServerProvider = (typeof wiredServerProviders)[number];
 export const localSpeechProviders = [
 	"local_whisper",
 	"vosk_local",
-	"on_device_stt",
 ] as const satisfies readonly SpeechProviderKind[];
 
 export type LocalSpeechProvider = (typeof localSpeechProviders)[number];

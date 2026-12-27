@@ -104,7 +104,8 @@ describe("Triage Service Modular DAG Suite", () => {
 		it("calculates turnkey implant budget combining surgical and orthopedic phases", () => {
 			const budget = calculateImplantBudget("straumann", "emax");
 			assert.equal(budget.implant.brand, "Straumann SLA");
-			assert.equal(budget.crown.name, "Керамика E.max (Германия)");
+			assert.equal(budget.crown.name, "Прессованная безметалловая керамика");
+			assert.equal(/E\.max/i.test(budget.crown.name), false);
 			assert.equal(budget.surgicalRub, 65000);
 			assert.equal(budget.orthopedicRub, 35000);
 			assert.equal(budget.totalRub, 100000);

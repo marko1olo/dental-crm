@@ -14,7 +14,7 @@ import {
 	applyAmbientProposalToVisit,
 	buildAmbientProposalFromTranscript,
 } from "../ambientVisitProposal";
-import { DentaAssistantDrawer } from "../DentaAssistantDrawer";
+import { DentaAssistantDrawer, formatAssistantMessageTime } from "../DentaAssistantDrawer";
 import { detectRuntimeEnvironment, useCopilotStore } from "../../../store/copilotStore";
 import { useVisitStore } from "../../../store/visitStore";
 import { clearStoredTeethData, loadStoredTeethData } from "../../odontogram/odontogramStorage";
@@ -161,5 +161,15 @@ describe("Horizon-F5 AmbientVisitBar, DentaAssistantDrawer & 3-Env Detection (6G
 			Reflect.set(globalThis, "window", origWindow);
 			Reflect.set(globalThis, "navigator", origNav);
 		}
+	});
+
+	it("4. formatAssistantMessageTime anchors message timestamps to clinicTimezone across midnight boundaries", () => {
+		const utcInstant = new Date("2026-12-27T21:30:00.000Z");
+		assert.strictEqual(formatAssistantMessageTime(utcInstant, "Europe/Moscow"), "00:30");
+		assert.strictEqual(formatAssistantMessageTime(utcInstant, "Europe/Samara"), "01:30");
+		assert.strictEqual(formatAssistantMessageTime(utcInstant, "Asia/Vladivostok"), "07:30");
+		// Invalid/empty timezone safely falls back to Europe/Moscow
+		assert.strictEqual(formatAssistantMessageTime(utcInstant, undefined), "00:30");
+		assert.strictEqual(formatAssistantMessageTime(utcInstant, "INVALID/TZ"), "00:30");
 	});
 });

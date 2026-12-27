@@ -59,10 +59,6 @@ import {
 } from "./types.js";
 import { transcribeLocalVoskBridge } from "./voskClient.js";
 import {
-	OnDeviceSttUnavailableError,
-	transcribeAudioOnDevice,
-} from "../onDeviceStt/index.js";
-import {
 	resolveSaluteSpeechConfig,
 	resolveYandexSpeechKitConfig,
 	transcribeSaluteSpeech,
@@ -487,15 +483,9 @@ export async function transcribeWithProvider(input: {
 		});
 	}
 	if (input.providerId === "on_device_stt") {
-		const res = await transcribeAudioOnDevice(input.audio, {
-			language: input.language,
-			mimeType: input.mimeType,
-		});
-		return {
-			text: res.text,
-			confidence: res.confidence,
-			warnings: res.warnings,
-		};
+		throw new Error(
+			`${providerLabels.on_device_stt} не выполняется на сервере API. Используйте серверный поток распознавания или локальный мост.`,
+		);
 	}
 
 	if (
@@ -762,16 +752,13 @@ export async function transcribeSpeechChunk(
 		const isRfOnly = privacyPolicy.privacyMode === "rf_only";
 		const hasYandexStt = resolveYandexSpeechKitConfig() !== null;
 		const hasSaluteStt = resolveSaluteSpeechConfig() !== null;
-		const hasOnDeviceConfigured = input.preferredProvider === "on_device_stt" || isLocalSpeechProvider("on_device_stt");
 		const hasRfSttConfigured =
 			hasYandexStt ||
 			hasSaluteStt ||
-			hasOnDeviceConfigured ||
 			isLocalSpeechProvider(gateway.providerId) ||
 			gateway.fallbackProviderIds.some((id) => isLocalSpeechProvider(id));
 
 		if (
-			input.preferredProvider !== "on_device_stt" &&
 			!isRfOnly &&
 			!gateway.serverTranscriptionEnabled &&
 			!gateway.serverTranscriptionCurrentlyAvailable
@@ -785,56 +772,15 @@ export async function transcribeSpeechChunk(
 				);
 			}
 		} else if (
-			input.preferredProvider !== "on_device_stt" &&
 			!isRfOnly &&
 			!gateway.serverTranscriptionCurrentlyAvailable
 		) {
-			// Check if on-device STT weights+binary are actually runnable before failing early
-			const onDevicePreferred = isLocalSpeechProvider(gateway.providerId);
-			if (!onDevicePreferred) {
-				try {
-					const onDevAttempt = await transcribeWithProvider({
-						providerId: "on_device_stt",
-						audio,
-						mimeType: input.mimeType,
-						language: input.language,
-						specialty: input.specialty ?? null,
-						source: input.source,
-						warnings,
-					});
-					if (onDevAttempt.text) {
-						transcript = onDevAttempt.text;
-						confidence = onDevAttempt.confidence;
-						usedProviderId = "on_device_stt";
-						usedProviderLabel = providerLabels.on_device_stt;
-						responseStatus = "transcribed";
-						await recordAiUsage({
-							organizationId: effectiveOrgId,
-							provider: "on_device_stt",
-							model: "on_device_stt",
-							feature: "speech_stt",
-							privacyMode: privacyPolicy.privacyMode,
-							isByok: false,
-							audioSeconds,
-							costBucket: "voice_stt",
-							isLocal: true,
-						});
-					}
-				} catch (onDevErr: unknown) {
-					logger.debug(
-						{ err: safeLogError(onDevErr) },
-						"[transcriptionEngine] On-device STT fallback unavailable",
-					);
-				}
-			}
-			if (responseStatus !== "transcribed") {
-				transcript = localTranscript;
-				responseStatus = localTranscript ? "fallback_text" : "needs_provider_key";
-				warnings.push(...gateway.warnings);
-				warnings.push(
-					"Аудио не отправлено: сейчас нет доступного источника распознавания или локального модуля; сохраните клиентскую очередь аудио и повторите позже.",
-				);
-			}
+			transcript = localTranscript;
+			responseStatus = localTranscript ? "fallback_text" : "needs_provider_key";
+			warnings.push(...gateway.warnings);
+			warnings.push(
+				"Аудио не отправлено: сейчас нет доступного источника распознавания или локального модуля; сохраните клиентскую очередь аудио и повторите позже.",
+			);
 		} else if (isRfOnly && !hasRfSttConfigured) {
 			transcript = localTranscript;
 			responseStatus = localTranscript ? "fallback_text" : "needs_provider_key";
@@ -939,11 +885,8 @@ export async function transcribeSpeechChunk(
 								: gateway.fallbackProviderIds.length
 									? [...gateway.fallbackProviderIds]
 									: [gateway.providerId];
-						if (!rawAttempts.includes("on_device_stt")) {
-							rawAttempts.push("on_device_stt");
-						}
 						const providerAttempts = isRfOnly
-							? rawAttempts.filter((id) => id === "on_device_stt" || isRfOrLocalAiTarget(id))
+							? rawAttempts.filter((id) => isRfOrLocalAiTarget(id))
 							: rawAttempts;
 
 						for (const providerId of providerAttempts) {
@@ -954,9 +897,7 @@ export async function transcribeSpeechChunk(
 								continue;
 							}
 							// Defense-in-depth 152-FZ outbound check per candidate STT provider.
-							if (providerId !== "on_device_stt") {
-								assertAiPrivacyAllowsOutbound(privacyPolicy.privacyMode, providerId);
-							}
+							assertAiPrivacyAllowsOutbound(privacyPolicy.privacyMode, providerId);
 							try {
 								const providerResult = await transcribeWithProvider({
 									providerId,
@@ -1001,7 +942,7 @@ export async function transcribeSpeechChunk(
 											isByok: privacyPolicy.routingMode === "custom_byok",
 											audioSeconds,
 											costBucket: "voice_stt",
-											isLocal: providerId === "on_device_stt",
+											isLocal: false,
 											reservationId: sttReservationId,
 										});
 										sttUsageRecorded = true;
@@ -1015,16 +956,9 @@ export async function transcribeSpeechChunk(
 									break;
 								}
 							} catch (error) {
-								if (error instanceof OnDeviceSttUnavailableError) {
-									// Quietly skip unconfigured on-device STT fallback unless it was explicitly chosen
-									if (providerId === gateway.providerId) {
-										warnings.push(error.message);
-									}
-								} else {
-									warnings.push(
-										publicSpeechProviderFailure(providerLabels[providerId], error),
-									);
-								}
+								warnings.push(
+									publicSpeechProviderFailure(providerLabels[providerId], error),
+								);
 							}
 						}
 					},

@@ -205,7 +205,13 @@ describe("Background Daemons & Scheduler Architecture", () => {
 			assert.equal(draft.assessment.icd10Code, "K04.0");
 			assert.ok(draft.plan.materials.includes("Гипохлорит натрия 3%"));
 			assert.ok(draft.plan.materials.includes("ЭДТА 17%"));
-			assert.ok(draft.plan.materials.includes("Эпоксидный силер AH Plus"));
+			assert.ok(draft.plan.materials.includes("Кальцийсодержащая паста"));
+			assert.ok(draft.plan.materials.includes("Эпоксидный силер"));
+			assert.equal(
+				draft.plan.materials.some((m) => /AH Plus|Calcicur/i.test(m)),
+				false,
+				"Endodontic preset materials must not contain commercial brand names",
+			);
 			assert.equal(draft.toothNumber, 16);
 		});
 

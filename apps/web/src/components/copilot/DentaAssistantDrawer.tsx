@@ -8,6 +8,7 @@
 import React, { useState, useEffect, useMemo, useRef, useCallback, useSyncExternalStore } from "react";
 import "./styles/copilotStudio.css";
 import type { AiUndoLedgerItemSummary } from "@dental/shared/ai";
+import { formatInClinicTz, resolveClinicTimeZone } from "@dental/shared/time/clinicTime";
 import { useShallow } from "zustand/react/shallow";
 import { useUnifiedDictation } from "../../hooks/useUnifiedDictation";
 import { scrollElementIntoLocalContainer } from "../../utils/localScroll";
@@ -82,6 +83,13 @@ export interface DentaAssistantDrawerProps {
 }
 
 export const DEFAULT_INITIAL_MESSAGES: CopilotChatMessage[] = [];
+
+export function formatAssistantMessageTime(
+  instant: Date,
+  clinicTimezone?: string | null | undefined,
+): string {
+  return formatInClinicTz(instant, resolveClinicTimeZone(clinicTimezone), "HH:mm");
+}
 
 function resolveApiRuntimeMode(
   mode: CopilotRuntimeEnvironment,
@@ -559,11 +567,7 @@ export const DentaAssistantDrawer: React.FC<DentaAssistantDrawerProps> = ({
       autoResumeCountRef.current = 0;
     }
     if (voice.isListening) await voice.stopListening();
-    const nowTime = new Date().toLocaleTimeString("ru-RU", {
-      hour: "2-digit",
-      minute: "2-digit",
-      hour12: false,
-    });
+    const nowTime = formatAssistantMessageTime(new Date(), ctxSnapshot.clinicTimezone);
     const userMsgId = `msg-${Date.now()}`;
     const assistantMsgId = `msg-${Date.now() + 1}`;
     const shouldForceCompact = Boolean(opts?.forceCompact) || query.toLowerCase() === "/compact";
@@ -1166,11 +1170,7 @@ export const DentaAssistantDrawer: React.FC<DentaAssistantDrawerProps> = ({
               id: `secret-saved-${Date.now()}`,
               role: "assistant",
               text: `Ключ «${savedLabel}» сохранён в защищённое хранилище клиники${hintLabel}.`,
-              timestamp: new Date().toLocaleTimeString("ru-RU", {
-                hour: "2-digit",
-                minute: "2-digit",
-                hour12: false,
-              }),
+              timestamp: formatAssistantMessageTime(new Date(), ctxSnapshot.clinicTimezone),
             },
           ]);
           if (

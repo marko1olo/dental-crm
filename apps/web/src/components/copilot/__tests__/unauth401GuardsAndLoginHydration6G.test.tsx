@@ -22,11 +22,6 @@ import {
 	updateRemoteSession,
 } from "../../../store/copilotSessionApi";
 import { useCopilotStore } from "../../../store/copilotStore";
-import {
-	deleteOnDeviceSttModelClient,
-	downloadOnDeviceSttModelClient,
-	fetchOnDeviceSttStatus,
-} from "../../../services/voice/onDeviceSttService";
 import { hydrateCopilotThreadMessages } from "../studio/copilotStudioHelpers";
 import { hasClinicalAuthToken } from "../../../lib/denteRequestHeaders";
 import { setRuntimeDemoMode } from "../../../lib/demoMode";
@@ -89,23 +84,6 @@ describe("Unauth 401 guards for /api/agent/* and /api/speech/*", () => {
 					{ status: 200, headers: { "Content-Type": "application/json" } },
 				);
 			}
-			if (url.includes("/api/speech/on-device/status")) {
-				return new Response(
-					JSON.stringify({
-						data: {
-							storageRootPath: "C:\\models\\stt",
-							excludedFromBackup: true,
-							hardwareTier: "potato_4gb",
-							systemRamMb: 4096,
-							activeMutexHolder: null,
-							readyEngineCount: 0,
-							models: [],
-							warnings: [],
-						},
-					}),
-					{ status: 200, headers: { "Content-Type": "application/json" } },
-				);
-			}
 			return new Response(JSON.stringify({ ok: true }), { status: 200 });
 		}) as typeof fetch;
 	});
@@ -137,13 +115,6 @@ describe("Unauth 401 guards for /api/agent/* and /api/speech/*", () => {
 		assert.equal(await fetchSpeechGatewayHealth(), null);
 		assert.equal(await hydrateCopilotThreadMessages(SESSION_UUID), null);
 
-		const sttStatus = await fetchOnDeviceSttStatus();
-		assert.equal(sttStatus.ok, false);
-		const sttDownload = await downloadOnDeviceSttModelClient("gigaam-v3-e2e-ctc-int8");
-		assert.equal(sttDownload.ok, false);
-		const sttDelete = await deleteOnDeviceSttModelClient("gigaam-v3-e2e-ctc-int8");
-		assert.equal(sttDelete.ok, false);
-
 		await useCopilotStore.getState().hydrateSessionsFromBackend();
 		await useCopilotStore.getState().loadRemoteSettings();
 		await useCopilotStore.getState().loadThreadMessages(SESSION_UUID);
@@ -158,33 +129,28 @@ describe("Unauth 401 guards for /api/agent/* and /api/speech/*", () => {
 		safeLocalStorageSetItem(DENTE_STAFF_TOKEN_KEY, "staff-jwt-live");
 		assert.equal(hasClinicalAuthToken(), true);
 
-		const [sessions, memoryFacts, settings, health, sttStatus] = await Promise.all([
+		const [sessions, memoryFacts, settings, health] = await Promise.all([
 			fetchRemoteSessions(),
 			fetchRemoteMemoryFacts(),
 			fetchRemoteSettings(),
 			fetchSpeechGatewayHealth(),
-			fetchOnDeviceSttStatus(),
 		]);
 
 		assert.equal(sessions?.length, 1);
 		assert.equal(memoryFacts?.length, 1);
 		assert.equal(settings?.trustLevel, "balanced");
 		assert.equal(health?.totalAvailableKeys, 1);
-		assert.equal(sttStatus.ok, true);
-		assert.equal(requestedUrls.length, 5);
+		assert.equal(requestedUrls.length, 4);
 		assert.ok(requestedUrls.some((u) => u.includes("/api/agent/sessions")));
 		assert.ok(requestedUrls.some((u) => u.includes("/api/agent/memory")));
 		assert.ok(requestedUrls.some((u) => u.includes("/api/agent/settings")));
 		assert.ok(requestedUrls.some((u) => u.includes("/api/speech/gateway-health")));
-		assert.ok(requestedUrls.some((u) => u.includes("/api/speech/on-device/status")));
 	});
 
 	it("never treats demo showcase flag alone as a clinical auth token for unauth guards", async () => {
 		setRuntimeDemoMode(true);
 		assert.equal(hasClinicalAuthToken(), false);
 		assert.equal(await fetchSpeechGatewayHealth(), null);
-		const sttStatus = await fetchOnDeviceSttStatus();
-		assert.equal(sttStatus.ok, false);
 		assert.equal(requestedUrls.length, 0);
 	});
 

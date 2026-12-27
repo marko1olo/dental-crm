@@ -46,7 +46,7 @@ export const CROWN_PRESETS: CrownTypePreset[] = [
 	},
 	{
 		code: "emax",
-		name: "Керамика E.max (Германия)",
+		name: "Прессованная безметалловая керамика",
 		priceRub: 35000,
 		aestheticRating: 5,
 	},

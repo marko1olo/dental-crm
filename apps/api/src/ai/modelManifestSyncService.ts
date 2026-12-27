@@ -793,21 +793,7 @@ export async function getLiveModelAvailabilityReport(input?: {
 	);
 	const keyStatus = await resolveClinicKeyStatus(input?.organizationId ?? null);
 
-	let sttReady = input?.sttLocalReadyModels;
-	if (!sttReady) {
-		try {
-			const { getOnDeviceSttReadyModelIds } = await import(
-				"../speech/onDeviceStt/modelManager.js"
-			);
-			sttReady = await getOnDeviceSttReadyModelIds();
-		} catch (err: unknown) {
-			logger.debug(
-				{ err: safeLogError(err) },
-				"[modelManifestSync] On-device STT readiness check deferred",
-			);
-			sttReady = [];
-		}
-	}
+	const sttReady = input?.sttLocalReadyModels ?? [];
 
 	return buildModelAvailabilitySummary({
 		privacyMode: policy.privacyMode,

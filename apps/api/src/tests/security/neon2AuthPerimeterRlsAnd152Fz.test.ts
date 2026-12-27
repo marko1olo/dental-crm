@@ -68,10 +68,13 @@ const VERIF_A = fixtureUuid(NS, 41);
 const memoryResponseSchema = z.object({
 	memoryFacts: z.array(z.unknown()),
 });
-const onDeviceStatusSchema = z.object({
+const modelManifestResponseSchema = z.object({
 	ok: z.literal(true),
-	status: z.object({
-		models: z.array(z.unknown()),
+	manifest: z.object({
+		slots: z.record(z.unknown()),
+	}),
+	availability: z.object({
+		activeSlots: z.array(z.unknown()),
 	}),
 });
 const gatewayHealthSchema = z.object({
@@ -339,7 +342,7 @@ describe("Neon-2 Red-Team: Zero-503 Diagnostics, Auth Perimeter, Instant Revocat
 		invalidateStaffSessionCache();
 	});
 
-	it("1. Zero-503 Diagnostics: /api/speech/gateway-health, /api/speech/on-device/status, /api/agent/memory return 200 on clean clinic without cloud keys and 401 without token", async () => {
+	it("1. Zero-503 Diagnostics: /api/speech/gateway-health, /api/ai/model-manifest, /api/agent/memory return 200 on clean clinic without cloud keys and 401 without token", async () => {
 		const validHeaders = {
 			...clinicHeaders(ORG_A),
 			[STAFF_TOKEN_HEADER]: soloOwnerTokenA,
@@ -354,13 +357,13 @@ describe("Neon-2 Red-Team: Zero-503 Diagnostics, Auth Perimeter, Instant Revocat
 		assert.equal(gwRes.statusCode, 200, gwRes.body);
 		gatewayHealthSchema.parse(gwRes.json());
 
-		const sttRes = await app.inject({
+		const manifestRes = await app.inject({
 			method: "GET",
-			url: "/api/speech/on-device/status",
+			url: "/api/ai/model-manifest",
 			headers: validHeaders,
 		});
-		assert.equal(sttRes.statusCode, 200, sttRes.body);
-		onDeviceStatusSchema.parse(sttRes.json());
+		assert.equal(manifestRes.statusCode, 200, manifestRes.body);
+		modelManifestResponseSchema.parse(manifestRes.json());
 
 		const memRes = await app.inject({
 			method: "GET",
@@ -380,7 +383,7 @@ describe("Neon-2 Red-Team: Zero-503 Diagnostics, Auth Perimeter, Instant Revocat
 						idx % 3 === 0
 							? "/api/speech/gateway-health"
 							: idx % 3 === 1
-								? "/api/speech/on-device/status"
+								? "/api/ai/model-manifest"
 								: "/api/agent/memory",
 					headers: validHeaders,
 				}),
@@ -393,7 +396,7 @@ describe("Neon-2 Red-Team: Zero-503 Diagnostics, Auth Perimeter, Instant Revocat
 		// Unauthenticated -> 401 on all three
 		for (const url of [
 			"/api/speech/gateway-health",
-			"/api/speech/on-device/status",
+			"/api/ai/model-manifest",
 			"/api/agent/memory",
 		]) {
 			const unauth = await app.inject({ method: "GET", url });

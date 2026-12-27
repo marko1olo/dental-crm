@@ -385,7 +385,7 @@ export async function registerAllRoutes(
 	// MedLegal Shield L2 + L3 (SigningEngine, Frozen PDF, ClinicalEvidenceScorer, Warranty, Judicial Vault)
 	await registerMedLegalRoutes(app);
 
-	// Live ModelManifestV2 sync, availability reporting & on-device STT routes
+	// Live ModelManifestV2 sync, availability reporting & photo triage routes
 	await registerAiModelsSyncRoutes(app);
 
 	// G1 White-Label PWA, WebPush (0 PHI), APK Build Queue & Ephemeral /demo Sandbox

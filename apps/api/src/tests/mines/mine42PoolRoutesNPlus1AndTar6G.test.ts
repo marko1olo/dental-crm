@@ -24,10 +24,6 @@ import { PORTAL_TOKEN_KIND } from "../../routes/portal/types.js";
 import { authTokenSecret } from "../../security/authSecret.js";
 import { listOrthoRemoteInbox } from "../../services/aesthetic/orthoCockpitAndMonitoringService.js";
 import {
-	downloadOnDeviceSttModel,
-	resetOnDeviceSttRuntimeProgressForTest,
-} from "../../speech/onDeviceStt/modelManager.js";
-import {
 	extractTarGzSafely,
 	resolveSafeTarEntryPath,
 	TarExtractionLimitError,
@@ -144,7 +140,6 @@ describe("MINE-42: MDLP RW Mutation, Portal Idempotency, Ortho N+1 Elimination &
 
 	after(async () => {
 		await purgeFixtureOrganizations([ORG_ID]);
-		resetOnDeviceSttRuntimeProgressForTest();
 	});
 
 	it("1. POST /api/mdlp/batch-disposal runs inside READ WRITE defineTenantMutation (not READ ONLY), replays Idempotency-Key, and legacy /disposal-act is 404", async () => {
@@ -351,7 +346,7 @@ describe("MINE-42: MDLP RW Mutation, Portal Idempotency, Ortho N+1 Elimination &
 		const bombArchivePath = path.join(tmpBase, "bomb.tar.gz");
 
 		try {
-			// A. Valid archive extraction + downloadOnDeviceSttModel end-to-end (0 CLI tar)
+			// A. Valid archive extraction on Cyrillic path (0 CLI tar)
 			const weightsBytes = Buffer.from("ONNX_WEIGHTS_VOSK_TEST_PAYLOAD_123456", "utf8");
 			const validTarGz = buildTarGzBuffer([
 				{ name: "model-dir/", typeFlag: "5" },
@@ -363,45 +358,6 @@ describe("MINE-42: MDLP RW Mutation, Portal Idempotency, Ortho N+1 Elimination &
 			assert.equal(extractResult.extractedFiles.length, 1);
 			const extractedFile = await fs.readFile(path.join(cyrillicTarget, "model-dir", "am", "final.mdl"));
 			assert.equal(extractedFile.equals(weightsBytes), true);
-
-			// Verify downloadOnDeviceSttModel with archiveFormat: "tar_gz" on Cyrillic path (0 CLI tar)
-			const modelStorageRoot = path.join(tmpBase, "Модели_STT");
-			const flatTarGz = buildTarGzBuffer([{ name: "final.mdl", data: weightsBytes, typeFlag: "0" }]);
-			const flatSha = createHash("sha256").update(flatTarGz).digest("hex");
-			const downloadedFlat = await downloadOnDeviceSttModel("test-tar-gz-flat", {
-				storageRootDir: modelStorageRoot,
-				totalMemBytesOverride: 16 * 1024 * 1024 * 1024,
-				allowLocalHttp: true,
-				catalog: [
-					{
-						modelId: "test-tar-gz-flat",
-						engineKind: "vosk_small_ru",
-						title: "Test TarGz Flat",
-						language: "ru",
-						diskSizeMb: 1,
-						archiveSizeMb: 1,
-						estimatedRamMb: 64,
-						cpuRtfEstimate: 0.2,
-						minSystemRamGb: 4,
-						recommendedForMobileApk: true,
-						recommendedForLowSpec4Gb: true,
-						archiveFormat: "tar_gz",
-						relativeSubdir: "vosk-flat",
-						entryFileName: "final.mdl",
-						downloadUrl: "http://127.0.0.1/flat-model.tar.gz",
-						sha256: flatSha,
-						manifestVerified: true,
-						descriptionRu: "Тестовая модель",
-					},
-				],
-				fetchFn: async () =>
-					new Response(new Uint8Array(flatTarGz), {
-						status: 200,
-						headers: { "content-length": String(flatTarGz.length) },
-					}),
-				binaryProbeFn: () => ({ available: true, binaryPath: "mock-vosk" }),
-			});
-			assert.equal(downloadedFlat.status, "ready");
 
 			// B. Path traversal Zip-Slip attack MUST throw TarExtractionSecurityError
 			assert.throws(

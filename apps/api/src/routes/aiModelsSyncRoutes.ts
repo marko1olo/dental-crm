@@ -8,10 +8,7 @@ import { createHash } from "node:crypto";
 import { and, eq } from "drizzle-orm";
 import type { FastifyInstance } from "fastify";
 import { z } from "zod";
-import {
-	modelManifestSyncRequestSchema,
-	onDeviceSttDownloadRequestSchema,
-} from "@dental/shared";
+import { modelManifestSyncRequestSchema } from "@dental/shared";
 import { defineStreamRoute } from "../core/routeFactories.js";
 import { patients } from "../db/schema.js";
 import {
@@ -25,11 +22,6 @@ import {
 	runPhotoTriageVision,
 	UnsupportedImageMimeError,
 } from "../ai/vision/photoTriageVisionService.js";
-import {
-	downloadOnDeviceSttModel,
-	getOnDeviceSttStatus,
-	removeOnDeviceSttModel,
-} from "../speech/onDeviceStt/modelManager.js";
 
 export async function registerAiModelsSyncRoutes(
 	app: FastifyInstance,
@@ -111,53 +103,6 @@ export async function registerAiModelsSyncRoutes(
 			return {
 				ok: syncResult.synced,
 				syncResult,
-			};
-		},
-	});
-
-	defineStreamRoute(app, {
-		method: "GET",
-		path: "/api/speech/on-device/status",
-		permission: "agent.read",
-		handler: async () => {
-			const status = await getOnDeviceSttStatus();
-			return {
-				ok: true,
-				status,
-			};
-		},
-	});
-
-	defineStreamRoute(app, {
-		method: "POST",
-		path: "/api/speech/on-device/download",
-		permission: "agent.write",
-		bodySchema: onDeviceSttDownloadRequestSchema,
-		handler: async (ctx) => {
-			const model = await downloadOnDeviceSttModel(ctx.body.modelId, {
-				forceRedownload: ctx.body.forceRedownload,
-			});
-			return {
-				ok: true,
-				model,
-			};
-		},
-	});
-
-	defineStreamRoute(app, {
-		method: "DELETE",
-		path: "/api/speech/on-device/models/:modelId",
-		permission: "agent.write",
-		paramsSchema: z
-			.object({
-				modelId: z.string().min(1).max(120),
-			})
-			.strict(),
-		handler: async (ctx) => {
-			const removed = await removeOnDeviceSttModel(ctx.params.modelId);
-			return {
-				ok: true,
-				removed,
 			};
 		},
 	});
