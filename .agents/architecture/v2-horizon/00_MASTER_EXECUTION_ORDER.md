@@ -1,7 +1,7 @@
 # 🧭 DENTE CRM — Единый Мастер-Диспетчер Исполнения (`Master Sequencer v3 → v4`, Live `2026-12-28`)
 
-> **Срез L1 `2026-12-28` (`HEAD = origin/main = 0521e2abc7`, `DDL 0359 APPLIED`, next free `0360`, `api tsc = 0`):**
-> - **🔬 АКТИВНОЕ НЕЗАКРЫВАЕМОЕ ИССЛЕДОВАНИЕ:** [`CBCT_VLM_COLLAGE_AND_MODULAR_PLANNING_LAB.md`](./CBCT_VLM_COLLAGE_AND_MODULAR_PLANNING_LAB.md) (`EXP-01..08`, **`Pack A–F` `51` JPEG**, **`multi_vendor_preview` `CT3/CT4/CT9/CT10`**, `C08 film_opg 51/60`, `C09 invert_neg 29/60 KILL`, `28×66 мм 3×2 CS` без обрезки, **замок на платный AgentRouter `DeepSeek 4.1` high** до `~100%` на `flash` И `flash_lite` ×2+; `3` спора эталона `CT1` в работе у `#3` `pack_g_ground_truth_audit`, `cbctVlmSanityGuard.ts` — у `#6`!).
+> **Срез L1 `2026-12-28` (`HEAD = origin/main = d4e557aada`, `DDL 0359 APPLIED`, next free `0360`, `api tsc = 0`):**
+> - **🔬 АКТИВНОЕ НЕЗАКРЫВАЕМОЕ ИССЛЕДОВАНИЕ:** [`CBCT_VLM_COLLAGE_AND_MODULAR_PLANNING_LAB.md`](./CBCT_VLM_COLLAGE_AND_MODULAR_PLANNING_LAB.md) (`EXP-01..14`, `Pack A–G` `312/312` изотропных, `F3b` `0%` клиппинга, `C07b` `-3.2×`, `Pass A` `4` чистых `1×1` побеждает 9-кадровый `V4.3`, `C07b` в узкий `Pass B`, `ECHO_BANNER_MISMATCH` + enum-only RU UI, `10` пиков между `46`/`36`, `Q2 = 15.0–15.8 / 17.3–19.0 мм`, `6fbe0165` смотрит `pack_g`, `cbctVlmSanityGuard.ts` `6` проверок — `#6`; **замок на платный AgentRouter `DeepSeek 4.1` high** до `~100%` на `flash` И `flash_lite` ×2+ и мульти-вендорах!).
 > - **Закрытые и запушенные волны (`2026-12-28`, `PASSED WITH SKIPS: gitleaks`):**
 >   | Коммит | Волна / Скоуп | Статус | Ключевой пруф |
 >   |---|---|---|---|
