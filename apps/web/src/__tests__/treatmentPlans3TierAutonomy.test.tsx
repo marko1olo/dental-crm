@@ -161,7 +161,11 @@ describe("TreatmentPlansTab: 3-Tier Alternatives & Doctor Autonomy (Mandates 8e,
 		// В блоке выбора тарифа и согласования плана ровно одна главная кнопка подтверждения
 		assert.ok(html.includes('data-testid="btn-primary-plan-action"'), "Кнопка главного действия плана присутствует");
 		assert.ok(html.includes("primary-button"), "Главное действие плана лечения должно быть primary-button");
-		assert.ok(html.includes("Открыть презентацию"));
+		assert.ok(html.includes("Презентация"));
+		assert.equal(html.includes(">Студия<"), false, "Мобильная кнопка не должна называться «Студия»");
+		assert.equal(html.includes("3 альтернативы"), false, "Убрать скобочный мусор «(3 альтернативы)»");
+		assert.equal(html.includes("Золотой стандарт клиники"), false, "Убрать штамп «Золотой стандарт клиники»");
+		assert.equal(html.includes("Импортная эстетика"), false, "Убрать штамп «Импортная эстетика»");
 	});
 
 	it("5. Upholds Mandate 8x & 8ap: Zero Soviet decrees or bureaucratic jargon in production UI", () => {
@@ -187,6 +191,35 @@ describe("TreatmentPlansTab: 3-Tier Alternatives & Doctor Autonomy (Mandates 8e,
 		);
 
 		assert.ok(html.includes("min-h-[44px]"), "Интерактивные кнопки соответствуют стандарту Apple HIG >= 44px");
+		assert.ok(html.includes("Опции плана"), "Меню действий плана имеет конкретную подпись «Опции плана»");
+	});
+
+	it("8. Embedded inside PatientCardModal hides duplicate Copilot button while keeping standalone Copilot trigger", () => {
+		const embeddedHtml = renderToString(
+			<TreatmentPlansTab
+				patient={testPatient}
+				tiers={sampleTiers}
+				onOpenPlanPresenter={() => {}}
+				onSendToCheckout={() => {}}
+			/>,
+		);
+		assert.equal(
+			embeddedHtml.includes('data-testid="btn-treatment-plan-ask-copilot"'),
+			false,
+			"Встроенная вкладка плана не дублирует кнопку «Ассистент» из шапки карты пациента",
+		);
+		assert.ok(embeddedHtml.includes("Опции плана"));
+
+		const standaloneHtml = renderToString(
+			<TreatmentPlansTab
+				patient={testPatient}
+				tiers={sampleTiers}
+			/>,
+		);
+		assert.ok(
+			standaloneHtml.includes('data-testid="btn-treatment-plan-ask-copilot"'),
+			"Автономная вкладка плана сохраняет кнопку «Ассистент»",
+		);
 	});
 
 	it("7. Honest Empty State: Shows 'У пациента нет сохраненных планов лечения' and '+ Составить план лечения' CTA when patient has no plans", () => {

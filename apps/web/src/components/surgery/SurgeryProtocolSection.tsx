@@ -64,7 +64,7 @@ export interface SurgeryProtocolSectionProps {
 	readonly selectedSuture: string;
 	readonly selectedTeeth: readonly number[];
 	readonly onSelectTooth: (t: number) => void;
-	readonly activeEditingTooth: number;
+	readonly activeEditingTooth: number | null;
 	readonly onSelectActiveEditingTooth: (t: number) => void;
 	readonly perToothSpecs: Readonly<Record<number, ToothImplantSpec>>;
 	readonly getToothSpec: (tooth: number) => ToothImplantSpec;
@@ -369,13 +369,13 @@ export const SurgeryProtocolSection: React.FC<SurgeryProtocolSectionProps> = ({
 								: "Не заданы"}
 						</span>
 						<span className="text-xs text-[var(--primary)] dark:text-[#5eead4]">
-							{isqValue === 0 ? "Укажите параметры ниже" : isqValue >= 70 ? "зеленая зона" : isqValue >= 60 ? "допустимая зона" : "низкая стабильность"}
+							{isqValue === 0 ? "Укажите параметры ниже" : isqValue >= 70 ? "хорошая стабильность" : isqValue >= 60 ? "допустимая зона" : "низкая стабильность"}
 						</span>
 					</div>
 					<div className="col-span-2 sm:col-span-1 p-2.5 rounded-xl bg-[var(--paper)] border border-[var(--line)] flex flex-col justify-between gap-1">
 						<span className="text-xs font-medium text-[var(--ink-muted)]">6. Ушивание</span>
 						<span className="font-semibold text-[var(--ink)] truncate">
-							{capType === "fdm" ? "ФДМ" : "Заглушка"}
+							{capType === "fdm" ? "ФДМ" : capType === "plug" ? "Заглушка" : "Не выбрано"}
 						</span>
 						<span className="text-xs text-[var(--ink-muted)] truncate">{selectedSuture || "Шовный материал не выбран"}</span>
 					</div>

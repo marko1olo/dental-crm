@@ -10,7 +10,7 @@
  * 6. Zero-Leak Draft Invariant (Мандат 8d/8zq, 8bn): сброс черновика resetDraft() и очистка localStorage при закрытии.
  */
 
-import React, { useMemo, useRef } from "react";
+import React, { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { kopecksToRubles, rublesToKopecks, type WorkspaceOverlayStudio } from "@dental/shared";
 import {
 	Activity, Camera, ChevronDown, ClipboardList, FileCheck, FileText, FlaskConical,
@@ -255,6 +255,80 @@ export const PatientCardModal: React.FC<PatientCardModalProps> = React.memo(func
 		}
 	}
 	const modalSubtitle = subtitleParts.join(" • ");
+	// Измеряем реальную ширину полосы вкладок, чтобы:
+	// 1) на 768×1024 ни одна вкладка не резалась пополам ("Сним"),
+	// 2) на 1440×900 кнопка "Разделы" скрывалась, когда все вкладки помещаются.
+	const tabsBarInnerRef = useRef<HTMLDivElement | null>(null);
+	const tabMeasureRowRef = useRef<HTMLDivElement | null>(null);
+	const normBtnRef = useRef<HTMLDivElement | null>(null);
+	const [splitTabCount, setSplitTabCount] = useState<number>(() =>
+		visibleTabs.filter((tab) => tab.primary).length,
+	);
+
+	const recomputeVisibleTabs = useCallback(() => {
+		const row = tabsBarInnerRef.current;
+		const measureRow = tabMeasureRowRef.current;
+		if (!row || !measureRow) return;
+		const containerWidth = row.clientWidth;
+		if (containerWidth <= 0) return;
+
+		const tabWidths = Array.from(measureRow.querySelectorAll<HTMLElement>("[data-measure-tab]")).map(
+			(el) => Math.ceil(el.getBoundingClientRect().width),
+		);
+		if (tabWidths.length === 0) return;
+
+		const gapPx = 4;
+		const moreBtnReservePx = 104;
+		const totalAllWidth =
+			tabWidths.reduce((sum, w) => sum + w, 0) + Math.max(0, tabWidths.length - 1) * gapPx;
+
+		if (totalAllWidth <= containerWidth) {
+			setSplitTabCount(tabWidths.length);
+			return;
+		}
+
+		let used = 0;
+		let count = 0;
+		for (let i = 0; i < tabWidths.length; i += 1) {
+			const w = tabWidths[i] ?? 0;
+			const nextUsed = count === 0 ? w : used + gapPx + w;
+			if (nextUsed + gapPx + moreBtnReservePx <= containerWidth) {
+				used = nextUsed;
+				count += 1;
+			} else {
+				break;
+			}
+		}
+		setSplitTabCount(Math.max(1, count));
+	}, []);
+
+	useLayoutEffect(() => {
+		if (!isOpen || isCreateMode) return;
+		recomputeVisibleTabs();
+	}, [isOpen, isCreateMode, visibleTabs, recomputeVisibleTabs]);
+
+	useEffect(() => {
+		if (!isOpen || isCreateMode || typeof ResizeObserver === "undefined") return;
+		const row = tabsBarInnerRef.current;
+		if (!row) return;
+		const observer = new ResizeObserver(() => {
+			recomputeVisibleTabs();
+		});
+		observer.observe(row);
+		if (normBtnRef.current) observer.observe(normBtnRef.current);
+		return () => observer.disconnect();
+	}, [isOpen, isCreateMode, recomputeVisibleTabs]);
+
+	const { primaryBarTabs, overflowTabs } = useMemo(() => {
+		const clampedCount = Math.min(visibleTabs.length, Math.max(1, splitTabCount));
+		let primary = visibleTabs.slice(0, clampedCount);
+		let overflow = visibleTabs.slice(clampedCount);
+		// Если активна вкладка из overflow, не скрываем индикатор: меню покажет её название
+		if (primary.length === visibleTabs.length) {
+			overflow = [];
+		}
+		return { primaryBarTabs: primary, overflowTabs: overflow };
+	}, [visibleTabs, splitTabCount]);
 	const showFooter =
 		isCreateMode ||
 		isDirty ||
@@ -331,50 +405,69 @@ export const PatientCardModal: React.FC<PatientCardModalProps> = React.memo(func
 									}))}
 								/>
 							</div>
-							<div className="hidden sm:flex items-center gap-1.5 flex-1 min-w-0">
+							<div
+								ref={tabsBarInnerRef}
+								className="hidden sm:flex items-center gap-1.5 flex-1 min-w-0 relative overflow-x-clip"
+							>
+								{/* Скрытая измерительная полоса точной ширины всех вкладок (0px в потоке, без клиппинга слов) */}
+								<div
+									ref={tabMeasureRowRef}
+									aria-hidden="true"
+									className="pointer-events-none invisible fixed -top-[9999px] left-0 flex items-center flex-nowrap gap-1 whitespace-nowrap"
+								>
+									{visibleTabs.map((tab) => {
+										const Icon = tab.Icon;
+										return (
+											<span
+												key={`measure-${tab.id}`}
+												data-measure-tab={tab.id}
+												className="inline-flex items-center gap-1.5 px-2 h-[30px] text-xs font-semibold whitespace-nowrap border border-transparent"
+											>
+												<Icon className="w-3.5 h-3.5 shrink-0" />
+												<span>{tab.label}</span>
+											</span>
+										);
+									})}
+								</div>
 								<div
 									role="tablist"
 									aria-label="Разделы карты пациента"
-									className="flex items-center flex-nowrap gap-1 h-8 min-w-0 flex-1 overflow-x-auto no-scrollbar"
+									className="flex items-center flex-nowrap gap-1 h-8 min-w-0 overflow-hidden"
 								>
-									{visibleTabs
-										.filter((tab) => tab.primary)
-										.map((tab) => {
-											const isActive = activeTab === tab.id;
-											const Icon = tab.Icon;
-											return (
-												<DenteButton
-													key={tab.id}
-													type="button"
-													variant="ghost"
-													size="sm"
-													role="tab"
-													aria-selected={isActive}
-													data-testid={tab.testId}
-													title={tab.fullLabel}
-													className={`min-h-[30px] h-[30px] px-2 text-xs rounded-lg gap-1.5 shrink-0 whitespace-nowrap border ${
-														isActive
-															? "border-[var(--primary)]/40 bg-[var(--paper)] text-[var(--primary-text)] shadow-2xs font-semibold"
-															: "border-transparent bg-transparent text-[var(--ink-muted)] hover:text-[var(--ink)] hover:bg-[var(--paper)]/70 font-medium"
-													}`}
-													onClick={() => {
-														setActiveTab(tab.id);
-													}}
-													leftIcon={<Icon className="w-3.5 h-3.5 shrink-0" />}
-												>
-													<span>{tab.label}</span>
-												</DenteButton>
-											);
-										})}
+									{primaryBarTabs.map((tab) => {
+										const isActive = activeTab === tab.id;
+										const Icon = tab.Icon;
+										return (
+											<DenteButton
+												key={tab.id}
+												type="button"
+												variant="ghost"
+												size="sm"
+												role="tab"
+												aria-selected={isActive}
+												data-testid={tab.testId}
+												title={tab.fullLabel}
+												className={`min-h-[30px] h-[30px] px-2 text-xs rounded-lg gap-1.5 shrink-0 whitespace-nowrap border ${
+													isActive
+														? "border-[var(--primary)]/40 bg-[var(--paper)] text-[var(--primary-text)] shadow-2xs font-semibold"
+														: "border-transparent bg-transparent text-[var(--ink-muted)] hover:text-[var(--ink)] hover:bg-[var(--paper)]/70 font-medium"
+												}`}
+												onClick={() => {
+													setActiveTab(tab.id);
+												}}
+												leftIcon={<Icon className="w-3.5 h-3.5 shrink-0" />}
+											>
+												<span>{tab.label}</span>
+											</DenteButton>
+										);
+									})}
 								</div>
-								{(() => {
-									const overflowTabs = visibleTabs.filter((tab) => !tab.primary);
-									if (overflowTabs.length === 0) return null;
+								{overflowTabs.length > 0 && (() => {
 									const activeOverflow = overflowTabs.find((tab) => tab.id === activeTab);
 									return (
 										<DenteDropdownMenu
 											align="end"
-											title="Дополнительные разделы"
+											title="Дополнительные разделы карты"
 											testId="patient-card-more-tabs-menu"
 											trigger={
 												<DenteButton
@@ -390,7 +483,7 @@ export const PatientCardModal: React.FC<PatientCardModalProps> = React.memo(func
 													}`}
 													rightIcon={<ChevronDown className="w-3.5 h-3.5 shrink-0" />}
 												>
-													<span>{activeOverflow ? activeOverflow.label : "Ещё"}</span>
+													<span>{activeOverflow ? activeOverflow.label : "Разделы"}</span>
 												</DenteButton>
 											}
 											items={overflowTabs.map((tab) => {
@@ -409,6 +502,7 @@ export const PatientCardModal: React.FC<PatientCardModalProps> = React.memo(func
 							</div>
 
 							{/* Физиологическая норма */}
+							<div ref={normBtnRef} className="shrink-0">
 							<DenteButton
 								type="button"
 								variant="secondary"
@@ -421,6 +515,7 @@ export const PatientCardModal: React.FC<PatientCardModalProps> = React.memo(func
 							>
 								<span className="shrink-0 whitespace-nowrap">Норма</span>
 							</DenteButton>
+							</div>
 						</div>
 					</div>
 				)}

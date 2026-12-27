@@ -386,14 +386,7 @@ export const TreatmentPlansTab: React.FC<TreatmentPlansTabProps> = React.memo(
 								</div>
 								<div className="min-w-0 flex-1">
 									<h3 className="text-sm font-bold m-0 text-[var(--ink)] sm:whitespace-normal break-words lg:truncate">
-										{effectiveTiers.length > 1 ? (
-											<>
-												<span className="sm:hidden">Планы ({effectiveTiers.length})</span>
-												<span className="hidden sm:inline">{`Комплексные планы лечения (${effectiveTiers.length} альтернативы)`}</span>
-											</>
-										) : (
-											"План лечения пациента"
-										)}
+										{effectiveTiers.length > 1 ? "Варианты плана лечения" : "План лечения пациента"}
 									</h3>
 									<p className="hidden sm:block text-xs text-[var(--muted)] m-0 break-words">
 										Итоговая смета («{displayPlanTitle}»):{" "}
@@ -409,24 +402,26 @@ export const TreatmentPlansTab: React.FC<TreatmentPlansTabProps> = React.memo(
 								</div>
 							</div>
 
-							{/* Единая спокойная панель действий (на 768px все кнопки держатся в 1 ряд без висячего «Ещё») */}
+							{/* Единая спокойная панель действий (при встраивании в карту «Ассистент» уже есть в шапке карты) */}
 							<div className="flex flex-wrap items-center justify-start lg:justify-end gap-1 lg:gap-1.5 min-w-0 lg:shrink-0">
-								<CopilotContextActionButton
-									variant="secondary"
-									size="sm"
-									label="Ассистент"
-									iconOnlyOnMobile
-									title="Помощь ассистента со структурой плана лечения и объяснением этапов"
-									prompt={`Помоги структурировать план лечения «${displayPlanTitle}» (${displayTotalRub.toLocaleString("ru-RU")} ₽, позиций: ${effectiveItems.length})${patient?.fullName ? ` для пациента ${patient.fullName}` : ""} и подготовить понятное объяснение этапов для пациента.`}
-									sourceView="pipeline"
-									focusedEntity={{
-										kind: "treatment_plan",
-										id: activePlan?.id ?? selectedPlanId ?? effectivePatientId ?? null,
-										label: displayPlanTitle,
-										summary: `Тариф: ${selectedTier}, сумма: ${displayTotalRub.toLocaleString("ru-RU")} ₽, позиций: ${effectiveItems.length}`,
-									}}
-									data-testid="btn-treatment-plan-ask-copilot"
-								/>
+								{!isEmbeddedInPatientModal && (
+									<CopilotContextActionButton
+										variant="secondary"
+										size="sm"
+										label="Ассистент"
+										iconOnlyOnMobile
+										title="Помощь ассистента со структурой плана лечения и объяснением этапов"
+										prompt={`Помоги структурировать план лечения «${displayPlanTitle}» (${displayTotalRub.toLocaleString("ru-RU")} ₽, позиций: ${effectiveItems.length})${patient?.fullName ? ` для пациента ${patient.fullName}` : ""} и подготовить понятное объяснение этапов для пациента.`}
+										sourceView="pipeline"
+										focusedEntity={{
+											kind: "treatment_plan",
+											id: activePlan?.id ?? selectedPlanId ?? effectivePatientId ?? null,
+											label: displayPlanTitle,
+											summary: `Тариф: ${selectedTier}, сумма: ${displayTotalRub.toLocaleString("ru-RU")} ₽, позиций: ${effectiveItems.length}`,
+										}}
+										data-testid="btn-treatment-plan-ask-copilot"
+									/>
+								)}
 
 								<DenteButton
 									type="button"
@@ -492,9 +487,7 @@ export const TreatmentPlansTab: React.FC<TreatmentPlansTabProps> = React.memo(
 									data-testid="btn-primary-plan-action"
 									leftIcon={<Presentation className="hidden sm:inline-block w-3.5 h-3.5 shrink-0" />}
 								>
-									<span className="hidden lg:inline">Открыть презентацию</span>
-									<span className="hidden sm:inline lg:hidden">Презентация</span>
-									<span className="sm:hidden">Студия</span>
+									<span className="whitespace-nowrap">Презентация</span>
 								</DenteButton>
 
 								<div className="relative">
@@ -508,7 +501,7 @@ export const TreatmentPlansTab: React.FC<TreatmentPlansTabProps> = React.memo(
 										data-testid="btn-plan-more-actions"
 										rightIcon={<ChevronDown className="w-3.5 h-3.5 text-[var(--muted)] shrink-0" />}
 									>
-										<span>Ещё</span>
+										<span>Опции плана</span>
 									</DenteButton>
 									{isActionsMenuOpen && (
 										<div className="absolute right-0 top-full mt-1.5 z-50 min-w-[210px] p-1.5 rounded-xl border border-[var(--line)] bg-[var(--paper)] shadow-lg flex flex-col gap-0.5">

@@ -475,7 +475,7 @@ export const CANONICAL_TIER_DEFINITIONS: readonly TreatmentTierDefinition[] = [
 		keyAdvantages: [
 			"Качественные композитные материалы РФ",
 			"Санация очагов кариеса и купирование воспаления",
-			"Стандартная металлокерамика и базовые импланты",
+			"Стандартная металлокерамика и базовые имплантаты",
 			"Гарантийный срок клиники 1 год",
 		],
 		totalRub: 85500,
@@ -485,7 +485,7 @@ export const CANONICAL_TIER_DEFINITIONS: readonly TreatmentTierDefinition[] = [
 	{
 		id: "optimum",
 		title: "★ Оптимум",
-		subtitle: "Золотой стандарт клиники: наногибридный композит, микроскоп и диоксид циркония",
+		subtitle: "Наногибридный композит, лечение под микроскопом и коронки из диоксида циркония",
 		badge: "Рекомендуемый",
 		isRecommended: true,
 		warrantyYears: 3,
@@ -503,7 +503,7 @@ export const CANONICAL_TIER_DEFINITIONS: readonly TreatmentTierDefinition[] = [
 	{
 		id: "premium",
 		title: "Премиум",
-		subtitle: "Импортная эстетика и биоинженерия: премиальные импланты и безметалловая керамика",
+		subtitle: "Швейцарские имплантаты и безметалловая керамика",
 		badge: "Эстетика",
 		isRecommended: false,
 		warrantyYears: 10,

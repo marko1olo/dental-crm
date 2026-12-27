@@ -80,6 +80,15 @@ export function formatVisitsDurationRu(visitCount: number, durationLabelRu: stri
 	return `${visitsLabel} · ${durationLabelRu}`;
 }
 
+function formatCleanStageHeading(stageOrder: number, rawTitle: string): string {
+	const stripped = rawTitle
+		.trim()
+		.replace(/^Этап\s+\d+\s*[:·—-]\s*/i, "")
+		.replace(/^\d+\.\s*/, "")
+		.trim();
+	return stripped ? `Этап ${stageOrder} · ${stripped}` : `Этап ${stageOrder}`;
+}
+
 const INSTALLMENT_TERMS: readonly InstallmentTermMonths[] = [3, 6, 12, 24];
 const COPY_FEEDBACK_RESET_MS = 2200;
 
@@ -114,7 +123,7 @@ export const ThreeTierComparisonPanel: React.FC<ThreeTierComparisonPanelProps> =
 		setInternalInstallmentMonths(next);
 		onChangeInstallmentMonths?.(next);
 	};
-	const [showNdflBreakdown, setShowNdflBreakdown] = useState<boolean>(true);
+	const [showNdflBreakdown, setShowNdflBreakdown] = useState<boolean>(false);
 	const [isParamsOpen, setIsParamsOpen] = useState<boolean>(false);
 	const [highlightedFindingId, setHighlightedFindingId] = useState<string | null>(null);
 	const [expandedDetails, setExpandedDetails] = useState<boolean>(false);
@@ -227,9 +236,9 @@ export const ThreeTierComparisonPanel: React.FC<ThreeTierComparisonPanelProps> =
 				key={`${testIdPrefix}-${variant.tierId}`}
 				data-testid={`${testIdPrefix}-${variant.tierId}`}
 				onClick={() => handleSelectOption(variant)}
-				className={`flex flex-col justify-between rounded-2xl border p-2 transition-colors bg-[var(--paper)] cursor-pointer ${
+				className={`flex flex-col justify-between rounded-2xl border p-2.5 transition-colors bg-[var(--paper)] cursor-pointer ${
 					isSelected
-						? "border-[var(--primary)] ring-1 ring-[var(--primary)]/30"
+						? "border-[var(--primary)] bg-[var(--primary-soft,rgba(var(--primary-rgb),0.04))]"
 						: isHighlightMatch
 							? "border-[var(--primary)]/60"
 							: "border-[var(--line)] hover:border-[var(--line-strong)]"
@@ -254,7 +263,7 @@ export const ThreeTierComparisonPanel: React.FC<ThreeTierComparisonPanelProps> =
 						) : null}
 					</div>
 
-					<div className="rounded-xl bg-[var(--paper-soft)] px-2.5 py-1 space-y-0.5">
+					<div className="rounded-xl bg-[var(--paper-soft)] px-2.5 py-1.5 space-y-0.5">
 						<div className="flex items-baseline justify-between gap-2">
 							<span className="text-xs text-[var(--ink-muted)]">
 								{paymentMode === "discount" ? "При оплате сразу (-5%)" : "Итого по смете"}
@@ -327,13 +336,13 @@ export const ThreeTierComparisonPanel: React.FC<ThreeTierComparisonPanelProps> =
 												key={stage.stageOrder}
 												className={`rounded-lg px-2 py-0.5 text-xs transition-colors ${
 													stageMatchesHighlight
-														? "bg-[var(--teal-surface)] text-[var(--ink)] ring-1 ring-[var(--primary)]/40"
-														: "bg-[var(--paper-soft)]/50 text-[var(--ink-2)]"
+														? "bg-[var(--teal-surface)] text-[var(--ink)]"
+														: "text-[var(--ink-2)]"
 												}`}
 											>
 												<div className="flex items-center justify-between gap-2 font-medium">
 													<span className="min-w-0 leading-snug">
-														{stage.stageOrder}. {stage.titleRu || stage.specialtyRu} ({stage.items.length})
+														{formatCleanStageHeading(stage.stageOrder, stage.titleRu || stage.specialtyRu)}
 													</span>
 													<DenteMoney
 														kopecks={stage.subtotalKopecks}
@@ -411,7 +420,7 @@ export const ThreeTierComparisonPanel: React.FC<ThreeTierComparisonPanelProps> =
 								)
 							}
 						>
-							<span>{expandedDetails ? "Скрыть" : `Этапы (${variant.stages.length})`}</span>
+							<span>{expandedDetails ? "Скрыть" : "Этапы"}</span>
 						</DenteButton>
 					)}
 					<DenteButton
@@ -756,7 +765,7 @@ export const ThreeTierComparisonPanel: React.FC<ThreeTierComparisonPanelProps> =
 			{/* Мобильный Sticky Bottom Bar (Thumb Zone) */}
 			{!hideMobileThumbBar && activeOption && onApproveAndSign && (
 				<div
-					className="lg:hidden sticky bottom-0 z-30 -mx-1 px-3 py-2.5 rounded-t-2xl bg-[var(--paper)]/95 backdrop-blur-md border-t border-[var(--line)] shadow-lg flex items-center justify-between gap-3"
+					className="lg:hidden sticky bottom-0 z-30 -mx-1 px-3 py-2.5 rounded-t-2xl bg-[var(--paper)] border-t border-[var(--line)] shadow-lg flex items-center justify-between gap-3"
 					data-testid="treatment-mobile-floating-thumb-bar"
 				>
 					<div className="min-w-0">

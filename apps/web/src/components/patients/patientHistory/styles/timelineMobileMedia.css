@@ -1,10 +1,10 @@
-@media (max-width: 768px) {
+@media (max-width: 767.98px) {
 	.clinical-visit-compact-row {
-		display: none !important;
+		display: none;
 	}
 
 	.clinical-mobile-card-header {
-		display: flex !important;
+		display: flex;
 	}
 
 	.clinical-timeline-container {

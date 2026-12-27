@@ -25,6 +25,7 @@
 	align-items: center;
 	gap: 14px;
 }
+@layer components {
 .curator-header-icon {
 	width: 44px;
 	height: 44px;
@@ -35,6 +36,7 @@
 	background: linear-gradient(135deg, var(--primary), var(--teal, #0d9488));
 	color: var(--on-teal);
 	flex-shrink: 0;
+}
 }
 .curator-header-title {
 	font-size: 18px;

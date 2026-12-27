@@ -47,7 +47,7 @@ export type ImplantScanInputMode = "barcode" | "manual";
 
 export interface PatientImplantPassportsViewProps {
 	readonly patientId: string;
-	readonly defaultToothFdi: number;
+	readonly defaultToothFdi: number | null;
 	readonly clinicTimeZone?: string | undefined;
 	readonly passports: readonly ImplantPassportWithCheckpointsDto[];
 	readonly isLoadingPassports: boolean;
@@ -712,7 +712,7 @@ export const PatientImplantPassportsView: React.FC<PatientImplantPassportsViewPr
 
 export interface PatientImplantPassportsPanelProps {
 	readonly patientId: string;
-	readonly defaultToothFdi: number;
+	readonly defaultToothFdi: number | null;
 	readonly clinicTimeZone?: string | undefined;
 }
 
@@ -730,7 +730,7 @@ export const PatientImplantPassportsPanel: React.FC<PatientImplantPassportsPanel
 
 	const [isScanFormOpen, setIsScanFormOpen] = useState<boolean>(false);
 	const [scanMode, setScanMode] = useState<ImplantScanInputMode>("barcode");
-	const [scanTooth, setScanTooth] = useState<string>(String(defaultToothFdi || 46));
+	const [scanTooth, setScanTooth] = useState<string>(defaultToothFdi && defaultToothFdi > 0 ? String(defaultToothFdi) : "46");
 	const [rawBarcode, setRawBarcode] = useState<string>("");
 	const [manualGtin, setManualGtin] = useState<string>("");
 	const [manualLot, setManualLot] = useState<string>("");
@@ -753,7 +753,7 @@ export const PatientImplantPassportsPanel: React.FC<PatientImplantPassportsPanel
 	const [clinicRegistryCount, setClinicRegistryCount] = useState<number | null>(null);
 
 	const resetDraftsForPatient = useCallback(() => {
-		setScanTooth(String(defaultToothFdi || 46));
+		setScanTooth(defaultToothFdi && defaultToothFdi > 0 ? String(defaultToothFdi) : "46");
 		setRawBarcode("");
 		setManualGtin("");
 		setManualLot("");

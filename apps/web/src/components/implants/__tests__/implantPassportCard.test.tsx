@@ -14,7 +14,7 @@ describe("Implant Passport Card Component (Mandates 8e, 8x)", () => {
 			patientName: "Сидоров А. В.",
 		});
 		const html = renderToString(<ImplantPassportCard data={data} />);
-		assert.ok(html.includes("Паспорт имплантата DENTE"));
+		assert.ok(html.includes("Паспорт имплантата"));
 		assert.ok(html.includes("46"));
 		assert.ok(html.includes("Osstem"));
 		assert.ok(html.includes("35 Н·см") || html.includes("35 Н/см"));
@@ -74,6 +74,7 @@ describe("Implant Passport Card Component (Mandates 8e, 8x)", () => {
 		assert.ok(html.includes("Подпись пациента"));
 		assert.ok(html.includes("М.П."));
 		assert.ok(html.includes("36 — Первый моляр нижней челюсти слева"));
+		assert.equal(html.includes("(FDI #"), false);
 	});
 
 	it("24. ImplantPassportCard renders messenger sharing buttons for WhatsApp and Telegram", () => {
@@ -120,16 +121,37 @@ describe("Implant Passport Card Component (Mandates 8e, 8x)", () => {
 		}
 	});
 
-	it("39. renders honest empty state without phantom #46 or actors when toothFdi is null", () => {
-		const record = generateWarrantyPassportRecord({ toothFdi: 0 });
+	it("39. renders honest empty state without phantom #46, null/SSOT ids, or ISQ 0 red badge when toothFdi is null", () => {
+		const record = {
+			...generateWarrantyPassportRecord({ toothFdi: 0 }),
+			passportId: "IMP-SSOT-null-763802",
+			isqDay0: 0,
+		};
 		assert.equal(record.toothFdi, null);
 		assert.equal(record.patientName, "");
 		assert.equal(record.doctorName, "");
-		const html = renderToString(<ImplantPassportCard data={record} />);
-		assert.ok(html.includes("Зуб FDI #____"));
+		const html = renderToString(<ImplantPassportCard data={record} onEditParameters={() => {}} />);
+		assert.ok(html.includes("Зуб не выбран"));
+		assert.equal((html.match(/Зуб не выбран/g) || []).length, 1, "Must not repeat 'Зуб не выбран' across header/localization/legend");
+		assert.equal(html.includes("Анатомическая зубная дуга"), false);
+		assert.ok(html.includes("Зубная дуга"));
+		assert.ok(html.includes("grid-cols-8"), "Must render full-width 4-quadrant mobile tooth grid");
+		assert.equal(html.includes("Локализация:"), false, "Must hide empty localization row when tooth is not selected");
+		assert.ok(html.includes("Номер паспорта присвоится после сохранения"));
 		assert.ok(html.includes("Схема зубного ряда (зуб не выбран)"));
+		assert.ok(html.includes("ISQ не измерен"));
+		assert.ok(html.includes("Заполнить параметры имплантата"));
 		assert.equal(html.includes("FDI #46"), false);
 		assert.equal(html.includes("#null"), false);
+		assert.equal(html.includes("IMP-SSOT"), false);
+		assert.equal(html.includes("____"), false);
+		assert.equal(html.includes("(FDI #"), false);
+		assert.equal(html.includes("Имплантат #— ()"), false);
+		assert.equal(html.includes("ISQ 0 из 100"), false);
+		assert.equal(html.includes("Низкая стабильность"), false);
+		assert.equal(html.includes("Ø 0 × 0"), false);
+		assert.equal(html.includes("Maxilla"), false);
+		assert.equal(html.includes("Mandibula"), false);
 		assert.equal(/#\s*0\b/.test(html), false, "Must not render tooth #0");
 		assert.equal(html.includes("Пациент не выбран"), false);
 		assert.equal(html.includes("Врач-хирург"), false);

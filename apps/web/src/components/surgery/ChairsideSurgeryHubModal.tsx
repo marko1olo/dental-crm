@@ -103,7 +103,9 @@ export const ChairsideSurgeryHubModal: React.FC<ChairsideSurgeryHubModalProps> =
 
 	const toothBadge = state.selectedTeeth.length > 1
 		? `#${state.selectedTeeth.join(", #")}`
-		: `#${state.toothFdi}`;
+		: state.toothFdi !== null
+			? `#${state.toothFdi}`
+			: "";
 
 	const modalContent = (
 		<div
@@ -125,6 +127,7 @@ export const ChairsideSurgeryHubModal: React.FC<ChairsideSurgeryHubModalProps> =
 					toothBadge={toothBadge}
 					patientName={state.effectivePatient.name}
 					doctorName={state.effectiveDoctor.name}
+					hidePrintButton={state.activeTab === "passport" || state.activeTab === "memo"}
 					onPrint={state.handlePrintDocument}
 					onClose={state.handleClose}
 				/>
@@ -176,11 +179,14 @@ export const ChairsideSurgeryHubModal: React.FC<ChairsideSurgeryHubModalProps> =
 							onShareWhatsApp={state.handleShareWhatsAppMemo}
 							onShareTelegram={state.handleShareTelegramMemo}
 							onCopy={state.handleCopyMemo}
-							onPrint={state.handlePrintDocument}
 						/>
 					) : state.activeTab === "passport" && state.activeScenario === "implant" ? (
 						<div className="space-y-3" data-testid="surgery-passport-content">
-							<ImplantPassportCard data={state.passportData} />
+							<ImplantPassportCard
+								data={state.passportData}
+								hidePrintButton={true}
+								onEditParameters={() => state.setActiveTab("protocol")}
+							/>
 							<PatientImplantPassportsPanel
 								key={state.effectivePatient.id || "unbound"}
 								patientId={state.effectivePatient.id}
@@ -266,6 +272,13 @@ export const ChairsideSurgeryHubModal: React.FC<ChairsideSurgeryHubModalProps> =
 					scenarioConfig={state.scenarioConfig}
 					selectedTeeth={state.selectedTeeth}
 					toothFdi={state.toothFdi}
+					activeTab={state.activeTab}
+					isReadyToRecord={
+						state.effectivePatient.isBound &&
+						state.effectiveDoctor.isBound &&
+						(state.activeScenario !== "implant" ||
+							(state.toothFdi !== null && Boolean(state.selectedBrand.trim())))
+					}
 					onPrint={state.handlePrintDocument}
 					onSave={state.handleSaveOperationAndCommit}
 				/>

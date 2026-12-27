@@ -11,7 +11,9 @@ import type { SurgeryScenarioConfig } from "../surgeryCatalogData";
 export interface SurgeryHubFooterProps {
 	readonly scenarioConfig: SurgeryScenarioConfig;
 	readonly selectedTeeth: readonly number[];
-	readonly toothFdi: number;
+	readonly toothFdi: number | null;
+	readonly activeTab?: "protocol" | "diary" | "passport" | "memo" | undefined;
+	readonly isReadyToRecord?: boolean | undefined;
 	readonly onPrint: () => void;
 	readonly onSave: () => void;
 }
@@ -20,23 +22,45 @@ export const SurgeryHubFooter: React.FC<SurgeryHubFooterProps> = ({
 	scenarioConfig,
 	selectedTeeth,
 	toothFdi,
+	activeTab,
+	isReadyToRecord = true,
 	onPrint,
 	onSave,
 }) => {
 	const teethCount = selectedTeeth.length || 1;
-	const teethLabel = selectedTeeth.length > 1 ? selectedTeeth.join(", #") : String(toothFdi);
+	const validTeeth = selectedTeeth.filter((t) => Number.isFinite(t) && t > 0);
+	const teethSuffix =
+		validTeeth.length > 1
+			? ` #${validTeeth.join(", #")}`
+			: validTeeth.length === 1
+				? ` #${validTeeth[0]}`
+				: toothFdi !== null && toothFdi > 0
+					? ` #${toothFdi}`
+					: "";
 	const totalPriceFormatted = (scenarioConfig.defaultPriceRub * teethCount).toLocaleString("ru-RU");
+	const printLabelDesktop =
+		activeTab === "memo"
+			? "Печать памятки"
+			: activeTab === "passport"
+				? "Распечатать паспорт"
+				: "Печать документа";
+	const printLabelMobile = activeTab === "memo" ? "Памятка" : "Печать";
 
 	return (
 		<footer className="surgery-hub-footer">
 			<div className="surgery-hub-footer-telemetry text-xs text-[var(--muted)] min-w-0 flex-1 hidden sm:flex items-center gap-2 flex-wrap">
 				<span className="font-semibold text-[var(--ink)]">
-					{scenarioConfig.titleRu} #{teethLabel}
+					{scenarioConfig.titleRu}
+					{teethSuffix}
 				</span>
-				<span>|</span>
+				<span aria-hidden="true">·</span>
 				<span>{totalPriceFormatted} ₽</span>
-				<span>|</span>
-				<span className="text-[var(--primary)] font-medium">Протокол готов к записи</span>
+				<span aria-hidden="true">·</span>
+				{isReadyToRecord ? (
+					<span className="text-[var(--primary)] font-medium">Протокол готов к записи</span>
+				) : (
+					<span className="text-[var(--muted)]">Выберите зуб и параметры для записи</span>
+				)}
 			</div>
 			<div className="surgery-hub-footer-buttons flex items-center gap-2.5 w-full sm:w-auto justify-end">
 				<DenteButton
@@ -47,8 +71,8 @@ export const SurgeryHubFooter: React.FC<SurgeryHubFooterProps> = ({
 					className="secondary-btn rounded-xl text-xs font-semibold"
 					data-testid="btn-print-surgery-hub-footer"
 				>
-					<span className="hidden sm:inline">Печать документа</span>
-					<span className="sm:hidden">Печать</span>
+					<span className="hidden sm:inline">{printLabelDesktop}</span>
+					<span className="sm:hidden">{printLabelMobile}</span>
 				</DenteButton>
 				{/* СТРОГО ЕДИНСТВЕННАЯ PRIMARY CTA КНОПКА var(--primary) (Мандат 8d/8al/8am) */}
 				<DenteButton

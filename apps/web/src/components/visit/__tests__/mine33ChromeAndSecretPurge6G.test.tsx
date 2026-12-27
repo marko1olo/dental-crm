@@ -192,10 +192,19 @@ describe("MINE-33 Visit/Patient Chrome, Auth Headers & CSS Motion Regression (6G
 			modalHtml.includes('data-testid="patient-card-more-tabs-btn"'),
 			"Overflow tabs must collapse into compact portal menu without horizontal clipping",
 		);
+		assert.ok(
+			modalHtml.includes(">Разделы<"),
+			"Overflow tabs button must use clear label 'Разделы' instead of duplicate 'Ещё'",
+		);
 		assert.equal(
 			modalHtml.includes("bg-gradient-"),
 			false,
 			"PatientCardModal tabs bar must not use banned CSS gradients",
+		);
+		assert.equal(
+			modalHtml.includes('data-measure-tab="general"'),
+			true,
+			"PatientCardModal must render measurement spans for ResizeObserver overflow collapse without mid-word clipping",
 		);
 	});
 

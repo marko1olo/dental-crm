@@ -11,12 +11,17 @@ describe("Implant Anatomy & Warranty Passport Card (SSOT)", () => {
 	it("23. AnatomicalJawArchSchema renders full 32 teeth dental formula", () => {
 		const html = renderToString(<AnatomicalJawArchSchema selectedFdi={46} brand="Osstem" diameterMm={4.0} lengthMm={10.0} />);
 		assert.ok(html.includes("anatomical-jaw-arch"));
-		assert.ok(html.includes("Верхняя челюсть (Maxilla)"));
-		assert.ok(html.includes("Нижняя челюсть (Mandibula)"));
-		assert.ok(html.includes("Право (R)"));
-		assert.ok(html.includes("Лево (L)"));
+		assert.ok(html.includes("Верхняя челюсть"));
+		assert.ok(html.includes("Нижняя челюсть"));
+		assert.ok(html.includes("Право"));
+		assert.ok(html.includes("Лево"));
+		assert.equal(html.includes("Maxilla"), false);
+		assert.equal(html.includes("Mandibula"), false);
+		assert.equal(html.includes("(R)"), false);
+		assert.equal(html.includes("(L)"), false);
+		assert.ok(html.includes("min-w-[490px]"));
 		assert.ok(html.includes("Имплантат #46"));
-		assert.ok(html.includes("Ø4.0×10мм") || html.includes("4.0"));
+		assert.ok(html.includes("Ø4.0×10 мм") || html.includes("4.0"));
 	});
 
 	it("31. GBR bone grafting protocol and passport reflect Bio-Oss and Bio-Gide without emojis", () => {
@@ -28,7 +33,7 @@ describe("Implant Anatomy & Warranty Passport Card (SSOT)", () => {
 		};
 		const html = renderToString(<ImplantPassportCard data={data} />);
 		assert.ok(html.includes("Straumann"));
-		assert.ok(html.includes("Паспорт имплантата DENTE"));
+		assert.ok(html.includes("Паспорт имплантата"));
 		const emojiRegex = /[\u{1F300}-\u{1F9FF}\u{2600}-\u{26FF}\u{2700}-\u{27BF}\u{1F1E6}-\u{1F1FF}]/u;
 		assert.equal(emojiRegex.test(html), false);
 	});

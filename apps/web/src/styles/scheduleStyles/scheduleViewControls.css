@@ -20,20 +20,22 @@ body:has([data-testid="schedule-mobile-agenda-view"]) #topbar-booking-action-btn
 }
 
 /* Ensure schedule filter chips wrap cleanly on their own full-width toolbar row without overlapping Island 3 */
+@layer components {
 .schedule-filter-chips,
 .schedule-filter-chips.dente-filter-chips,
 .schedule-unified-toolbar .schedule-filter-chips,
 .schedule-unified-toolbar .dente-filter-chips {
-	display: flex !important;
-	flex: 1 1 100% !important;
-	width: 100% !important;
-	min-width: 0 !important;
-	flex-wrap: wrap !important;
-	flex-direction: row !important;
-	align-items: center !important;
-	overflow: visible !important;
-	white-space: normal !important;
-	gap: 6px !important;
+	display: flex;
+	flex: 1 1 100%;
+	width: 100%;
+	min-width: 0;
+	flex-wrap: wrap;
+	flex-direction: row;
+	align-items: center;
+	overflow: visible;
+	white-space: normal;
+	gap: 6px;
+}
 }
 .schedule-filter-chips > *,
 .schedule-unified-toolbar .schedule-filter-chips > * {

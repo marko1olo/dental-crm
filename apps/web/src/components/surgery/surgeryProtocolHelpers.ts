@@ -18,7 +18,7 @@ import type { SurgeryHubTab } from "./modules/SurgeryHubNavigation";
 
 export interface ChairsideSurgerySavedProtocolData {
 	readonly activeScenario: SurgeryScenarioType;
-	readonly toothFdi: number;
+	readonly toothFdi: number | null;
 	readonly passportData: FastImplantPassportData;
 	readonly diaryText: string;
 	readonly selectedTeeth: readonly number[];
@@ -51,7 +51,7 @@ export interface UseSurgeryHubStateParams {
 export function buildSurgeryDiaryText(params: {
 	activeScenario: SurgeryScenarioType;
 	scenarioConfig: SurgeryScenarioConfig;
-	toothFdi: number;
+	toothFdi: number | null;
 	selectedTeeth: readonly number[];
 	getToothSpec: (tooth: number) => ToothImplantSpec;
 	doctorName: string;
@@ -101,14 +101,16 @@ export function buildSurgeryDiaryText(params: {
 		const refLotParts = [catalogArticle ? `REF: ${catalogArticle}` : "", lotNumber ? `LOT: ${lotNumber}` : ""].filter(Boolean);
 		const refLotStr = refLotParts.length > 0 ? ` (${refLotParts.join(", ")})` : "";
 		const stabilityPart = torqueNcm > 0 || isqValue > 0 ? ` Первичная стабильность: ${torqueNcm || "—"} Н·см (ISQ ${isqValue || "—"}).` : "";
-		return `Медицинская карта приёма · Хирургический протокол (Зуб FDI #${toothFdi})\nДата: ${nowStr} · Врач: ${doctorName} · Пациент: ${patientName}\nДиагноз: ${scenarioConfig.icd10} ${scenarioConfig.icd10Label}.\n\nХод операции:\n${anesthClause}${incisionClause}${bedClause}${densityClause}Имплантат: ${brandLabel}${sizePart}${refLotStr}.${stabilityPart} Установлен ${capStr}.${sutureClause} Гемостаз полный. Паспорт выдан пациенту.\n\nНазначения и рекомендации:\n${scenarioConfig.defaultRecommendationsRu}`;
+		const toothHeading = toothFdi !== null && toothFdi > 0 ? `Зуб FDI #${toothFdi}` : "Зуб не выбран";
+		return `Медицинская карта приёма · Хирургический протокол (${toothHeading})\nДата: ${nowStr} · Врач: ${doctorName} · Пациент: ${patientName}\nДиагноз: ${scenarioConfig.icd10} ${scenarioConfig.icd10Label}.\n\nХод операции:\n${anesthClause}${incisionClause}${bedClause}${densityClause}Имплантат: ${brandLabel}${sizePart}${refLotStr}.${stabilityPart} Установлен ${capStr}.${sutureClause} Гемостаз полный. Паспорт выдан пациенту.\n\nНазначения и рекомендации:\n${scenarioConfig.defaultRecommendationsRu}`;
 	}
-	return `Медицинская карта приёма · ${scenarioConfig.titleRu} (Зуб FDI #${toothFdi})\nДата: ${nowStr} · Врач: ${doctorName} · Пациент: ${patientName}\nДиагноз: ${scenarioConfig.icd10} ${scenarioConfig.icd10Label}.\n\nХод операции:\n${scenarioConfig.defaultProtocolRu}\n\nНазначения и рекомендации:\n${scenarioConfig.defaultRecommendationsRu}`;
+	const genericToothHeading = toothFdi !== null && toothFdi > 0 ? `Зуб FDI #${toothFdi}` : "Зуб не выбран";
+	return `Медицинская карта приёма · ${scenarioConfig.titleRu} (${genericToothHeading})\nДата: ${nowStr} · Врач: ${doctorName} · Пациент: ${patientName}\nДиагноз: ${scenarioConfig.icd10} ${scenarioConfig.icd10Label}.\n\nХод операции:\n${scenarioConfig.defaultProtocolRu}\n\nНазначения и рекомендации:\n${scenarioConfig.defaultRecommendationsRu}`;
 }
 
 export function buildSurgeryPassportData(params: {
 	apiPassportData: Record<string, unknown> | null;
-	toothFdi: number;
+	toothFdi: number | null;
 	currentSystem: SurgeryImplantSystemSpec | null;
 	catalogArticle: string;
 	diameterMm: number;
@@ -145,12 +147,18 @@ export function buildSurgeryPassportData(params: {
 	selectedSuture: string;
 }): FastImplantPassportData {
 	const { apiPassportData, toothFdi, currentSystem, lotNumber, serialNumber, financials } = params;
+	const validToothFdi = toothFdi !== null && Number.isInteger(toothFdi) && toothFdi > 0 ? toothFdi : null;
 	const dateIso = apiPassportData?.installedAt ? new Date(String(apiPassportData.installedAt)).toISOString() : new Date().toISOString();
-	const effectiveLot = lotNumber || (apiPassportData?.lotNumber ? String(apiPassportData.lotNumber) : "") || generateSystemSurgeryLot(toothFdi, dateIso);
+	const effectiveLot = lotNumber || (apiPassportData?.lotNumber ? String(apiPassportData.lotNumber) : "") || (validToothFdi !== null ? generateSystemSurgeryLot(validToothFdi, dateIso) : "");
 	const brandValue = currentSystem?.brandName || params.selectedBrand.trim();
+	const rawApiPassportId = apiPassportData?.passportId ? String(apiPassportData.passportId).trim() : "";
+	const sanitizedPassportId =
+		rawApiPassportId && !/null|undefined/i.test(rawApiPassportId) && !/^IMP-SSOT-/i.test(rawApiPassportId)
+			? rawApiPassportId
+			: undefined;
 	return {
-		passportId: (apiPassportData?.passportId ? String(apiPassportData.passportId) : null) || `IMP-SSOT-${toothFdi}-${Date.now().toString().slice(-6)}`,
-		toothFdi,
+		passportId: sanitizedPassportId,
+		toothFdi: validToothFdi,
 		brand: brandValue,
 		model: currentSystem?.popularLines[0] || "",
 		catalogArticle: params.catalogArticle,
@@ -160,14 +168,14 @@ export function buildSurgeryPassportData(params: {
 		lotNumber: effectiveLot,
 		serialNumber: serialNumber || (apiPassportData?.serialNumber ? String(apiPassportData.serialNumber) : ""),
 		boneDensity: params.boneDensity || "",
-		isqDay0: params.isqValue,
-		capType: params.capType,
+		isqDay0: params.isqValue > 0 ? params.isqValue : undefined,
+		capType: params.capType === "plug" || params.capType === "fdm" ? params.capType : undefined,
 		patientName: (apiPassportData?.patientName ? String(apiPassportData.patientName) : null) || params.patientName,
 		patientId: params.patientId,
 		doctorName: (apiPassportData?.doctorName ? String(apiPassportData.doctorName) : null) || params.doctorName,
 		doctorId: params.doctorId,
 		dateIso,
-		osteointegrationExpectedDate: computeOsteointegrationExpectedDate(dateIso, toothFdi),
+		osteointegrationExpectedDate: validToothFdi !== null ? computeOsteointegrationExpectedDate(dateIso, validToothFdi) : "",
 		isWarehouseOverdraft: Boolean(params.inventoryOverdraftActive),
 		inventoryItemId: params.effectiveInventoryItemId || params.selectedInventoryItemId || params.matchedStockItemId || (brandValue ? `inv-${brandValue.toLowerCase()}-${params.diameterMm * 10}${params.lengthMm}` : ""),
 		expirationDate: currentSystem?.defaultExpirationDate || "",

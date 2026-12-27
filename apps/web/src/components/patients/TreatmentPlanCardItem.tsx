@@ -82,7 +82,7 @@ export const TreatmentPlanCardItem: React.FC<TreatmentPlanCardItemProps> = React
 				) : null}
 				<div className="flex items-center justify-between mt-0.5 pt-1.5 border-t border-[var(--line)] text-xs">
 					<div className="flex items-center gap-2">
-						<span className="text-[var(--ink)] font-bold font-mono text-xs">
+						<span className="text-[var(--ink)] font-bold dente-money font-sans tabular-nums text-xs">
 							{displayPrice}
 						</span>
 						{(item.status === "approved" || String(item.status) === "agreed") && (

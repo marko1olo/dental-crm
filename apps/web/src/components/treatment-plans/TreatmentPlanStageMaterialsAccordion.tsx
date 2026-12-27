@@ -88,7 +88,7 @@ export const TreatmentPlanStageMaterialsAccordion: React.FC<TreatmentPlanStageMa
 			header: "Расход",
 			align: "center",
 			render: (mat) => (
-				<span className="font-mono tabular-nums whitespace-nowrap text-[var(--ink)]">
+				<span className="font-sans tabular-nums whitespace-nowrap text-[var(--ink)]">
 					{mat.quantityRequired} {mat.unitOfMeasure}
 				</span>
 			),
@@ -118,7 +118,7 @@ export const TreatmentPlanStageMaterialsAccordion: React.FC<TreatmentPlanStageMa
 			header: "Склад",
 			align: "right",
 			render: (mat) => (
-				<span className="font-mono tabular-nums whitespace-nowrap">
+				<span className="font-sans tabular-nums whitespace-nowrap">
 					{mat.inStockQuantity !== undefined ? (
 						mat.isDeficit ? (
 							<span className="text-rose-700 dark:text-rose-400 font-semibold">
@@ -159,14 +159,14 @@ export const TreatmentPlanStageMaterialsAccordion: React.FC<TreatmentPlanStageMa
 							</span>
 						</div>
 						<div className="flex items-center gap-x-3 gap-y-0.5 flex-wrap text-[11px] sm:justify-end pl-[23px] sm:pl-0">
-							<span className="font-mono tabular-nums text-[var(--ink-muted)]">
+							<span className="dente-money font-sans tabular-nums text-[var(--ink-muted)]">
 								Себестоимость:{" "}
 								<strong className="text-[var(--ink)]">
 									{renderOptionalMoneyLabel(materialSummary.totalMaterialsCostKopecks)}
 								</strong>
 								{hasUnpricedItems ? ` · ${effectiveUnpricedCount} ${unpricedNomWord} без цены` : ""}
 							</span>
-							<span className="font-mono tabular-nums text-[var(--primary-text)] font-semibold">
+							<span className="dente-money font-sans tabular-nums text-[var(--primary-text)] font-semibold">
 								Маржа: <strong>{renderOptionalPercentLabel(materialSummary.marginPercent)}</strong>
 							</span>
 						</div>
@@ -209,11 +209,11 @@ export const TreatmentPlanStageMaterialsAccordion: React.FC<TreatmentPlanStageMa
 											<span className="font-medium text-[var(--ink)] break-normal leading-snug min-w-0">
 												{mat.materialName}
 											</span>
-											<strong className="font-mono tabular-nums text-[var(--ink)] shrink-0 whitespace-nowrap">
+											<strong className="dente-money font-sans tabular-nums text-[var(--ink)] shrink-0 whitespace-nowrap">
 												{renderOptionalMoneyLabel(mat.totalCostKopecks)}
 											</strong>
 										</div>
-										<div className="flex items-center justify-between gap-2 flex-wrap text-[11px] text-[var(--ink-muted)] font-mono tabular-nums">
+										<div className="flex items-center justify-between gap-2 flex-wrap text-[11px] text-[var(--ink-muted)] dente-money font-sans tabular-nums">
 											<span>{`${mat.quantityRequired} ${mat.unitOfMeasure} × ${renderOptionalMoneyLabel(mat.unitCostKopecks)}`}</span>
 											{mat.inStockQuantity !== undefined ? (
 												mat.isDeficit ? (
@@ -240,13 +240,13 @@ export const TreatmentPlanStageMaterialsAccordion: React.FC<TreatmentPlanStageMa
 					<div className="flex flex-col sm:flex-row sm:flex-wrap sm:items-center justify-between gap-2 pt-2.5 border-t border-[var(--line)] text-[11px]">
 						<div>
 							<span className="text-[var(--ink-muted)]">Выручка этапа: </span>
-							<strong className="font-mono tabular-nums text-[var(--ink)]">
+							<strong className="dente-money font-sans tabular-nums text-[var(--ink)]">
 								{renderOptionalMoneyLabel(materialSummary.serviceRevenueKopecks)}
 							</strong>
 						</div>
 						<div>
 							<span className="text-[var(--ink-muted)]">Себестоимость материалов: </span>
-							<strong className="font-mono tabular-nums text-[var(--ink)]">
+							<strong className="dente-money font-sans tabular-nums text-[var(--ink)]">
 								{renderOptionalMoneyLabel(materialSummary.totalMaterialsCostKopecks)}
 							</strong>
 							{hasUnpricedItems && (
@@ -259,7 +259,7 @@ export const TreatmentPlanStageMaterialsAccordion: React.FC<TreatmentPlanStageMa
 							<TrendingUp size={13} className="shrink-0" />
 							<span>
 								Валовая маржа:{" "}
-								<span className="font-mono tabular-nums">
+								<span className="dente-money font-sans tabular-nums">
 									{renderOptionalMoneyLabel(materialSummary.grossMarginKopecks)}
 								</span>{" "}
 								({renderOptionalPercentLabel(materialSummary.marginPercent)})

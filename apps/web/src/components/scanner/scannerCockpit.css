@@ -83,10 +83,12 @@
 	margin: 2px 0 0 0;
 }
 
+@layer components {
 .scanner-header-telemetry {
 	display: flex;
 	align-items: center;
 	gap: 8px;
+}
 }
 
 .scanner-status-chip {

@@ -13,6 +13,7 @@ export interface SurgeryHubHeaderProps {
 	readonly toothBadge: string;
 	readonly patientName: string;
 	readonly doctorName: string;
+	readonly hidePrintButton?: boolean | undefined;
 	readonly onPrint: () => void;
 	readonly onClose: () => void;
 }
@@ -22,6 +23,7 @@ export const SurgeryHubHeader: React.FC<SurgeryHubHeaderProps> = ({
 	toothBadge,
 	patientName,
 	doctorName,
+	hidePrintButton = false,
 	onPrint,
 	onClose,
 }) => {
@@ -36,9 +38,11 @@ export const SurgeryHubHeader: React.FC<SurgeryHubHeaderProps> = ({
 					<div className="min-w-0 flex-1 overflow-hidden">
 						<h2 id={titleId}>
 							<span>Хирургический хаб и Паспорт имплантации</span>
-							<span className="text-xs px-2 py-0.5 rounded-lg font-mono font-bold bg-[var(--primary)] text-white shrink-0">
-								{toothBadge}
-							</span>
+							{toothBadge ? (
+								<span className="text-xs px-2 py-0.5 rounded-lg font-mono font-bold bg-[var(--primary)] text-white shrink-0">
+									{toothBadge}
+								</span>
+							) : null}
 						</h2>
 						<p
 							className="text-[11px] sm:text-xs text-[var(--muted)] leading-tight"
@@ -49,17 +53,22 @@ export const SurgeryHubHeader: React.FC<SurgeryHubHeaderProps> = ({
 					</div>
 				</div>
 				<div className="surgery-hub-header-actions">
-					<DenteButton
-						variant="secondary"
-						size="md"
-						onClick={onPrint}
-						leftIcon={<Printer size={15} className="text-[var(--primary)] shrink-0" />}
-						className="secondary-button min-h-[44px] h-11 max-md:min-h-[46px] max-md:h-[46px] px-3.5 text-xs font-semibold rounded-xl"
-						data-testid="btn-print-surgery-hub"
-						title="Распечатать медицинскую документацию"
-					>
-						<span className="hidden sm:inline">Печать</span>
-					</DenteButton>
+					{!hidePrintButton && (
+						<span className="hidden sm:inline-flex shrink-0">
+							<DenteButton
+								variant="secondary"
+								size="md"
+								onClick={onPrint}
+								leftIcon={<Printer size={15} className="text-[var(--primary)] shrink-0" />}
+								className="secondary-button min-h-[44px] h-11 px-3.5 text-xs font-semibold rounded-xl"
+								data-testid="btn-print-surgery-hub"
+								title="Распечатать медицинскую документацию"
+								aria-label="Распечатать медицинскую документацию"
+							>
+								<span>Печать</span>
+							</DenteButton>
+						</span>
+					)}
 					<DenteButton
 						variant="secondary"
 						size="md"

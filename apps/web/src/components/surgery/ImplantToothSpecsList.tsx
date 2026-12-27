@@ -10,7 +10,7 @@ import { SurgeryImplantParametersSection, type ToothImplantSpec } from "./Surger
 
 export interface ImplantToothSpecsListProps {
 	readonly selectedTeeth: readonly number[];
-	readonly activeEditingTooth: number;
+	readonly activeEditingTooth: number | null;
 	readonly onSelectActiveTooth: (tooth: number) => void;
 	readonly perToothSpecs: Readonly<Record<number, ToothImplantSpec>>;
 	readonly getToothSpec: (tooth: number) => ToothImplantSpec;
@@ -139,7 +139,7 @@ export const ImplantToothSpecsList: React.FC<ImplantToothSpecsListProps> = ({
 				onChangeLotNumber={onChangeLotNumber}
 				onChangeSerialNumber={onChangeSerialNumber}
 				selectedTeeth={selectedTeeth}
-				activeToothFdi={activeEditingTooth}
+				{...(activeEditingTooth !== null ? { activeToothFdi: activeEditingTooth } : {})}
 				onSelectActiveTooth={onSelectActiveTooth}
 				perToothSpecs={perToothSpecs}
 				isGuidedSurgery={isGuidedSurgery}

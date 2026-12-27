@@ -285,25 +285,25 @@ html.dark .surgery-scenario-chip.active {
 	}
 
 	.surgery-hub-header-bar {
-		padding: 8px 14px;
+		padding: 6px 12px;
 	}
 
 	.surgery-hub-scenarios-nav {
 		grid-template-columns: repeat(2, 1fr);
-		gap: 6px;
-		padding: 8px 12px;
+		gap: 4px;
+		padding: 6px 10px;
 	}
 
 	.surgery-scenario-chip {
-		min-height: 48px;
-		padding: 8px;
+		min-height: 44px;
+		padding: 4px 8px;
 	}
 
 	.surgery-hub-tabs-nav {
 		display: grid;
 		grid-template-columns: repeat(4, minmax(0, 1fr));
 		gap: 4px;
-		padding: 6px 10px;
+		padding: 4px 10px;
 		overflow: visible;
 	}
 

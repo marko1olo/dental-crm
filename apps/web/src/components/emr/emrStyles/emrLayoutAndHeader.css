@@ -101,11 +101,13 @@
 }
 .emr-studio-btn-icon-only { width: 36px; height: 36px; min-width: 36px; min-height: 36px; padding: 0 !important; gap: 0 !important; }
 
+@layer components {
 .emr-studio-nav {
   display: flex; align-items: center; flex-wrap: nowrap; gap: 6px;
   padding: 6px 16px; background: var(--paper-strong, #ffffff);
   border-bottom: 1px solid var(--glass-border, #e2e8f0);
   overflow-x: auto; scrollbar-width: thin; -webkit-overflow-scrolling: touch;
+}
 }
 :is([data-theme="dark"], .dark) .emr-studio-nav { background: #0f172a; border-bottom-color: #334155; }
 

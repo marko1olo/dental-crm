@@ -100,6 +100,22 @@
     font-size: 14px; touch-action: manipulation; white-space: nowrap;
   }
 
+  .emr-studio-preview-inline {
+    display: none;
+  }
+
+  .emr-studio-preview-iframe-wrap {
+    display: block;
+    width: 100%;
+    padding: 6px;
+    border: 1px solid var(--line, #cbd5e1);
+    border-radius: 10px;
+    overflow: hidden;
+    background: var(--paper-strong, #ffffff);
+  }
+}
+
+@media (max-width: 639.98px) {
   .emr-studio-bottom-bar {
     flex-shrink: 0;
     position: relative;
@@ -114,19 +130,5 @@
     background: var(--paper-strong, #0f172a);
     border-top-color: var(--line);
     box-shadow: 0 -4px 16px rgba(0, 0, 0, 0.35);
-  }
-
-  .emr-studio-preview-inline {
-    display: none;
-  }
-
-  .emr-studio-preview-iframe-wrap {
-    display: block;
-    width: 100%;
-    padding: 6px;
-    border: 1px solid var(--line, #cbd5e1);
-    border-radius: 10px;
-    overflow: hidden;
-    background: var(--paper-strong, #ffffff);
   }
 }

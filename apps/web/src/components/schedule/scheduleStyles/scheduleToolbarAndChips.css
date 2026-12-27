@@ -54,6 +54,7 @@
 	transform: scale(0.98);
 }
 
+@layer components {
 /* Wrapping Filter Chips Strip */
 .schedule-filter-chips {
 	display: flex;
@@ -63,6 +64,7 @@
 	overflow: visible;
 	white-space: normal;
 	flex-wrap: wrap;
+}
 }
 
 .schedule-filter-chips::-webkit-scrollbar {

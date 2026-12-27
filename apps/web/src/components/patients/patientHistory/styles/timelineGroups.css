@@ -57,6 +57,7 @@
 	box-shadow: 0 4px 16px -2px rgba(13, 148, 136, 0.12);
 }
 
+@layer components {
 .clinical-visit-compact-row {
 	display: flex;
 	align-items: center;
@@ -69,6 +70,7 @@
 	font-size: 12px;
 	flex-wrap: nowrap;
 	overflow-x: auto;
+}
 }
 
 .clinical-visit-left-pills {

@@ -45,12 +45,14 @@
 	width: 100%;
 }
 
+@layer components {
 .egisz-header-toolbar-row {
 	display: flex;
 	align-items: center;
 	flex-wrap: wrap;
 	gap: 0.5rem;
 	width: 100%;
+}
 }
 
 .egisz-header-left {
@@ -60,6 +62,7 @@
 	min-width: 0;
 }
 
+@layer components {
 .egisz-header-icon-badge {
 	width: 32px;
 	height: 32px;
@@ -71,6 +74,7 @@
 	color: var(--primary);
 	border: 1px solid var(--line);
 	flex-shrink: 0;
+}
 }
 
 .egisz-header-title-group {

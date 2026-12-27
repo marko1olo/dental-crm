@@ -408,7 +408,7 @@ export const ResponsiveModalSurface: React.FC<ResponsiveModalSurfaceProps> = ({
 
 				{/* Standard h-16 footer: Cancel on the left of single Primary CTA */}
 				{hasFooter ? (
-					<div className="modal-footer min-h-[64px] px-6 py-3 border-t border-[var(--line-strong)] bg-[var(--paper-soft)] flex flex-wrap items-center justify-end gap-3 shrink-0 max-md:px-4">
+					<div className="modal-footer relative z-20 min-h-[64px] px-6 py-3 border-t border-[var(--line-strong)] bg-[var(--paper)] flex flex-wrap items-center justify-end gap-3 shrink-0 max-md:px-4">
 						{showDirtyConfirm ? (
 							<div className="flex flex-wrap items-center justify-between gap-2 w-full min-w-0">
 								<span className="text-xs font-medium text-[var(--warn-fg)]">

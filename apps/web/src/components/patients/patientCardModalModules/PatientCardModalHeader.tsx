@@ -302,11 +302,12 @@ export const PatientCardModalHeaderActions: React.FC<PatientCardModalHeaderActio
 								onClick={() => setIsMoreOpen((prev) => !prev)}
 								aria-expanded={isMoreOpen}
 								aria-haspopup="menu"
-								className="h-11 sm:h-9 min-h-[44px] min-w-[44px] sm:min-h-0 px-3 rounded-xl sm:rounded-lg text-sm font-medium gap-1.5 whitespace-nowrap shrink-0"
+								aria-label="Ещё действия с картой пациента"
+								className="h-11 sm:h-9 min-h-[44px] sm:min-h-0 px-2.5 sm:px-3 rounded-xl sm:rounded-lg text-sm font-medium gap-1 sm:gap-1.5 whitespace-nowrap shrink-0"
 								title="Дополнительные действия с картой пациента"
 								leftIcon={<MoreHorizontal className="w-4 h-4 shrink-0" />}
 							>
-								<span className="hidden md:inline">Ещё</span>
+								<span>Ещё</span>
 							</DenteButton>
 
 							{isMoreOpen && (
@@ -572,11 +573,12 @@ export const PatientCardModalHeader: React.FC<PatientCardModalHeaderProps> = Rea
 									onClick={() => setIsMoreOpen((prev) => !prev)}
 									aria-expanded={isMoreOpen}
 									aria-haspopup="menu"
-									className="h-11 sm:h-9 min-h-[44px] min-w-[44px] sm:min-h-0 px-3 rounded-xl sm:rounded-lg text-sm font-medium gap-1.5 whitespace-nowrap shrink-0"
+									aria-label="Ещё действия с картой пациента"
+									className="h-11 sm:h-9 min-h-[44px] sm:min-h-0 px-2.5 sm:px-3 rounded-xl sm:rounded-lg text-sm font-medium gap-1 sm:gap-1.5 whitespace-nowrap shrink-0"
 									title="Дополнительные действия с картой пациента"
 									leftIcon={<MoreHorizontal className="w-4 h-4 shrink-0" />}
 								>
-									<span className="hidden md:inline">Ещё</span>
+									<span>Ещё</span>
 								</DenteButton>
 
 								{isMoreOpen && (
