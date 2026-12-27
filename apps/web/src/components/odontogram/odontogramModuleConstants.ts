@@ -21,6 +21,7 @@ import { useVisitStore } from "../../store/visitStore";
 import { toVisitToothUiState } from "../visit/useVisitEmkToothSync";
 import { logger } from "../../utils/logger";
 import { emitClinicEvent } from "../../lib/clinicEventBus";
+import { buildOrgScopedStorageKey } from "../../lib/orgScope";
 
 export function getClinicalBundleForToothState(
 	state: ToothState,
@@ -197,24 +198,19 @@ export function dispatchOdontogramSoapAndBundle(params: {
 			});
 		}
 
-		// 2.1. Автоматическая подготовка ортопедического черновика наряда ЗТЛ
+		// 2.1. Автоматическая подготовка ортопедического черновика наряда ЗТЛ (без фантомных A2/24000/7500)
 		// СТРОГО ЕСЛИ ЭТО НОВОЕ ЛЕЧЕНИЕ СЕГОДНЯ (а не осмотр существующей старой коронки)
-		if (shouldAddToInvoice && (state === "Crown" || state === "Bridge" || state === "Veneer" || state === "Inlay")) {
+		if (shouldAddToInvoice && patientId && (state === "Crown" || state === "Bridge" || state === "Veneer" || state === "Inlay")) {
 			try {
 				const draft = {
 					toothFdi: targets.join(", "),
 					toothNumber: targets.join(", "),
 					material: state === "Veneer" ? "crown_emax" : "crown_zirconia",
-					colorVita: "A2",
+					colorVita: "",
 					patientId,
-					priceRub: 24000 * targets.length,
-					costRub: 7500 * targets.length,
 				};
 				if (typeof sessionStorage !== "undefined") {
-					sessionStorage.setItem("dente_chairside_ortho_order_draft", JSON.stringify(draft));
-				}
-				if (typeof localStorage !== "undefined") {
-					localStorage.setItem("dente_chairside_ortho_order_draft", JSON.stringify(draft));
+					sessionStorage.setItem(buildOrgScopedStorageKey("dente_chairside_ortho_order_draft"), JSON.stringify(draft));
 				}
 			} catch (storageErr: unknown) {
 				logger.warn("[odontogramModuleConstants] Failed to persist chairside ortho draft:", storageErr);

@@ -39,6 +39,13 @@ import { saveToothStateApi } from "../../services/odontogramApiClient";
 import { clientLogger } from "../../services/logging/clientLogger";
 import { savePersistedCustomPlanItem } from "./ctImplantIntegrationBridge";
 import { emitClinicEvent } from "../../lib/clinicEventBus";
+import { buildOrgScopedStorageKey } from "../../lib/orgScope";
+import {
+	normalizeCbctPatientId,
+	rememberCbctEmrAttachment,
+	rememberCbctPlanAttachment,
+	stripBase64DataImageUrl,
+} from "./mpr/exports/cbctAttachmentMemoryStore";
 import {
 	FALLBACK_ENDO_BUILDUP_RUB,
 	FALLBACK_ENDO_CANAL_PREP_MILD_RUB,
@@ -407,7 +414,7 @@ export function exportEndoToDiary(
 	const onApplyCallback = typeof toothFdiOrCallback === "function" ? toothFdiOrCallback : undefined;
 	const soap = buildEndoDiarySoapEntry(params);
 	const fullProtocolText = `${soap.statusLocalis}\n\n${soap.treatmentDescription}`;
-	const effectivePatientId = params.patientId || "cbct-patient";
+	const cleanPatientId = normalizeCbctPatientId(params.patientId);
 
 	// 1. Persist calculated canal matrix into patient local storage for immediate auto-fill in EmkEndoSection & EndoCanalLogModal
 	const endoCanals = mapComputedCanalsToEndoCanalData(
@@ -418,23 +425,25 @@ export function exportEndoToDiary(
 
 	if (typeof window !== "undefined") {
 		try {
-			const storageKey = `${STORAGE_ENDO_PREFIX}${effectivePatientId}_${params.toothFdi}`;
-			window.localStorage.setItem(storageKey, JSON.stringify(endoCanals));
+			if (cleanPatientId) {
+				const storageKey = `${STORAGE_ENDO_PREFIX}${cleanPatientId}_${params.toothFdi}`;
+				window.localStorage.setItem(storageKey, JSON.stringify(endoCanals));
+			}
 
 			// Notify other listeners (e.g., EmkEndoSection or EndoCanalLogModal)
 			emitClinicEvent("endo:canals-updated", {
 						toothFdi: params.toothFdi,
 						canals: endoCanals,
-						patientId: effectivePatientId,
+						patientId: cleanPatientId || undefined,
 						vertucci: params.clinicalData.vertucciType,
 					});
 			// [END-07] Persist structured canal measurements into PostgreSQL 18 via Fastify API
-			if (params.patientId && params.patientId !== "cbct-patient") {
+			if (cleanPatientId) {
 				const origin = typeof window !== "undefined" && window.location?.origin && window.location.origin !== "null"
 					? window.location.origin
 					: "";
 				if (origin) {
-					const targetPatientId = params.patientId;
+					const targetPatientId = cleanPatientId;
 					const mappedCanals = endoCanals.map((c) => ({
 						canalName: c.canalName,
 						workingLengthMm: c.workingLengthMm,
@@ -548,15 +557,15 @@ export function exportEndoToDiary(
 		}
 	}
 
-	// 5. Attach slice capture to patient EMR attachments if available
+	// 5. Attach slice capture to patient EMR attachments if available (base64 in memory only, metadata in localStorage)
 	if (params.sliceDataUrl && typeof window !== "undefined") {
 		try {
 			const emrAttachment = {
 				id: `emr-cbct-endo-slice-${params.toothFdi}-${Date.now()}`,
-				patientId: effectivePatientId,
+				patientId: cleanPatientId,
 				patientName: params.patientDisplayName?.trim() ?? "",
 				title: `КЛКТ эндодонтия 3D — корневые каналы зуба #${params.toothFdi} (${params.clinicalData.canals.length} к., ${params.clinicalData.vertucciNameRu})`,
-				kind: "cbct",
+				kind: "cbct" as const,
 				toothCode: String(params.toothFdi),
 				teethFdi: [String(params.toothFdi)],
 				previewUrl: params.sliceDataUrl,
@@ -567,15 +576,25 @@ export function exportEndoToDiary(
 				notes: `Кюттлер WL: ${params.clinicalData.canals.map((c) => `${c.name} ${c.physiologicalLengthMm.toFixed(1)}мм`).join(", ")}; Шнейдер: ${params.clinicalData.canals.map((c) => `${c.name} ${c.schneiderAngleDeg.toFixed(0)}°`).join(", ")}`,
 			};
 
-			const storageKey = `dente_patient_emr_attachments_${effectivePatientId}`;
-			const existingRaw = window.localStorage.getItem(storageKey);
-			const existing = existingRaw ? JSON.parse(existingRaw) : [];
-			existing.push(emrAttachment);
-			window.localStorage.setItem(storageKey, JSON.stringify(existing));
+			if (cleanPatientId) {
+				rememberCbctEmrAttachment(cleanPatientId, emrAttachment);
+				const storageKey = buildOrgScopedStorageKey(`dente_patient_emr_attachments_${cleanPatientId}`);
+				const existingRaw = window.localStorage.getItem(storageKey);
+				const parsedExisting: unknown = existingRaw ? JSON.parse(existingRaw) : [];
+				const existing = Array.isArray(parsedExisting) ? parsedExisting : [];
+				existing.push({
+					...emrAttachment,
+					previewUrl: stripBase64DataImageUrl(emrAttachment.previewUrl),
+					viewerUrl: stripBase64DataImageUrl(emrAttachment.viewerUrl),
+				});
+				window.localStorage.setItem(storageKey, JSON.stringify(existing));
+			}
+			emitClinicEvent("emk:attachment", emrAttachment);
 		} catch (emrErr) {
 			clientLogger.warn("[endoClinicalIntegrationBridge] Ошибка сохранения среза в EMR", emrErr, {
 				module: "endoClinicalIntegrationBridge",
 			});
+			showToast("Не удалось сохранить метаданные среза КЛКТ в медкарте.", "warning");
 		}
 	}
 
@@ -619,37 +638,45 @@ export function exportEndoToTreatmentPlan(
 	}
 	const onApplyCallback = typeof toothFdiOrCallback === "function" ? toothFdiOrCallback : undefined;
 	const suite = buildEndoTreatmentPlanSuite(params);
-	const effectivePatientId = params.patientId || "cbct-patient";
+	const cleanPatientId = normalizeCbctPatientId(params.patientId);
 
 	// 1. Persist each plan item to patient custom plan storage
-	if (typeof window !== "undefined") {
+	if (cleanPatientId && typeof window !== "undefined") {
 		for (const item of suite.items) {
-			savePersistedCustomPlanItem(effectivePatientId, item);
+			savePersistedCustomPlanItem(cleanPatientId, item);
 		}
 	}
 
-	// 2. Attach CBCT slice to treatment plan attachments if present
+	// 2. Attach CBCT slice to treatment plan attachments if present (base64 in memory only)
 	if (params.sliceDataUrl && typeof window !== "undefined") {
 		try {
 			const planAttachment = {
 				id: `plan-cbct-endo-slice-${params.toothFdi}-${Date.now()}`,
-				patientId: effectivePatientId,
+				patientId: cleanPatientId,
 				toothNumber: params.toothFdi,
 				title: `КЛКТ срез для эндодонтического лечения (зуб #${params.toothFdi})`,
 				sliceUrl: params.sliceDataUrl,
 				capturedAt: new Date().toISOString(),
 				endoInfo: `${params.clinicalData.canals.length} к., Вертуччи: ${params.clinicalData.vertucciNameRu}, конусность: ${params.clinicalData.recommendedTaper}`,
 			};
-			const attachKey = `dente_patient_treatment_plan_attachments_${effectivePatientId}`;
-			const existingAttachRaw = window.localStorage.getItem(attachKey);
-			const existingAttaches = existingAttachRaw ? JSON.parse(existingAttachRaw) : [];
-			existingAttaches.push(planAttachment);
-			window.localStorage.setItem(attachKey, JSON.stringify(existingAttaches));
+			if (cleanPatientId) {
+				rememberCbctPlanAttachment(cleanPatientId, planAttachment);
+				const attachKey = buildOrgScopedStorageKey(`dente_patient_treatment_plan_attachments_${cleanPatientId}`);
+				const existingAttachRaw = window.localStorage.getItem(attachKey);
+				const parsedExisting: unknown = existingAttachRaw ? JSON.parse(existingAttachRaw) : [];
+				const existingAttaches = Array.isArray(parsedExisting) ? parsedExisting : [];
+				existingAttaches.push({
+					...planAttachment,
+					sliceUrl: stripBase64DataImageUrl(planAttachment.sliceUrl),
+				});
+				window.localStorage.setItem(attachKey, JSON.stringify(existingAttaches));
+			}
 			emitClinicEvent("treatment-plan:attachment-added", planAttachment);
 		} catch (attachErr) {
 			clientLogger.warn("[endoClinicalIntegrationBridge] Ошибка добавления вложения в план", attachErr, {
 				module: "endoClinicalIntegrationBridge",
 			});
+			showToast("Не удалось сохранить вложение среза КЛКТ к плану лечения.", "warning");
 		}
 	}
 
@@ -678,7 +705,7 @@ export function exportEndoToTreatmentPlan(
 				emitClinicEvent("treatment-plan:add-item", {
 							item,
 							toothNumber: params.toothFdi,
-							patientId: effectivePatientId,
+							patientId: cleanPatientId || undefined,
 							sliceDataUrl: params.sliceDataUrl,
 						});
 			} catch (eventErr) {

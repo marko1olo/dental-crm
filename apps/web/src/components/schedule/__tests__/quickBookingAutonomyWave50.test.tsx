@@ -431,7 +431,10 @@ describe("Feature 234 (Wave 50): QuickBookingDrawer Autonomy & Messenger Copy", 
 		assert.ok(dirtyFooterHtml.includes('data-testid="quick-booking-discard-draft-btn"'));
 
 		const store = new Map<string, string>([
+			["dente_organization_id", "org-a"],
 			["dente_quick_booking_draft", JSON.stringify({ test: "data" })],
+			["dente_schedule_quick_booking_draft:org-a", JSON.stringify({ test: "org-a" })],
+			["dente_schedule_quick_booking_draft:org-b", JSON.stringify({ test: "org-b" })],
 		]);
 		const prevStorage = Reflect.get(globalThis, "localStorage");
 		Reflect.set(globalThis, "localStorage", {
@@ -477,6 +480,12 @@ describe("Feature 234 (Wave 50): QuickBookingDrawer Autonomy & Messenger Copy", 
 			});
 
 			assert.equal(store.get("dente_quick_booking_draft") ?? null, null);
+			assert.equal(store.get("dente_schedule_quick_booking_draft:org-a") ?? null, null);
+			assert.equal(
+				store.get("dente_schedule_quick_booking_draft:org-b"),
+				JSON.stringify({ test: "org-b" }),
+				"Clearing org-a draft must NOT delete org-b draft",
+			);
 			assert.equal(resetState.patientId, "");
 			assert.equal(resetState.searchQuery, "");
 			assert.equal(resetState.showInlineNewPatient, false);

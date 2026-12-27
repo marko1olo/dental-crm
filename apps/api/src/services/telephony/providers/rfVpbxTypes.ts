@@ -43,7 +43,8 @@ export type RfVpbxErrorCode =
 	| "VPBX_HTTP_ERROR"
 	| "VPBX_API_REJECTED"
 	| "VPBX_INVALID_PHONE"
-	| "VPBX_CIRCUIT_OPEN";
+	| "VPBX_CIRCUIT_OPEN"
+	| "VPBX_SECRET_DECRYPT_FAILED";
 
 export class RfVpbxGatewayError extends Error {
 	public readonly providerCode: RfVpbxProviderCode;

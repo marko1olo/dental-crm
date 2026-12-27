@@ -23,6 +23,7 @@ import { useVisitStore } from "../../../store/visitStore";
 import { useDocumentStore } from "../../../store/documentStore";
 import type { DentalLabOrderData } from "../../lab/labMath";
 import { buildPendingLabOrderDraftStorageKey } from "../../lab/labStorageKeys";
+import { buildOrgScopedStorageKey } from "../../../lib/orgScope";
 import { executeExportToLab } from "../mpr/exports/cbctReportGenerator";
 import { executeExportToPlan } from "../mpr/exports/cbctTreatmentPlanExport";
 import {
@@ -367,9 +368,10 @@ describe("CBCT Seamless Autotransfer Integration Suite", () => {
 			crossSectionCanvasRef: mockCanvasRef,
 		});
 
-		const attachKey = `dente_patient_treatment_plan_attachments_${patientId}`;
+		const attachKey = buildOrgScopedStorageKey(`dente_patient_treatment_plan_attachments_${patientId}`);
 		const raw = localStorage.getItem(attachKey);
 		assert.notEqual(raw, null, "Метаданные вложения плана лечения должны сохраняться в localStorage");
+		assert.equal(localStorage.getItem(buildOrgScopedStorageKey(`dente_patient_treatment_plan_attachments_${patientId}`, "org-other")), null, "Чужая клиника не видит вложения плана лечения");
 		assert.equal(raw?.includes("data:image/"), false, "Base64 срез запрещено писать в localStorage");
 		const parsed = JSON.parse(raw ?? "[]") as Array<{ toothNumber?: number; sliceUrl?: string | null }>;
 		assert.equal(parsed.length, 1);
@@ -498,6 +500,6 @@ describe("CBCT Seamless Autotransfer Integration Suite", () => {
 				finalDrillDiameterMm: 3.8,
 			},
 		});
-		assert.equal(localStorage.getItem("dente_patient_treatment_plan_attachments_patient-unmeasured-plan"), null);
+		assert.equal(localStorage.getItem(buildOrgScopedStorageKey("dente_patient_treatment_plan_attachments_patient-unmeasured-plan")), null);
 	});
 });

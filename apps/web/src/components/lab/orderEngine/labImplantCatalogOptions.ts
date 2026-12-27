@@ -1,6 +1,6 @@
 /**
  * labImplantCatalogOptions.ts — Implant components, platform connections, abutments, and fixation types.
- * Aligned with Wheeler / Branemark / Straumann / Conical / Hex standards in Dental CRM.
+ * Aligned with ISO / Wheeler / Conical / Hex standards in Dental CRM.
  */
 
 export interface LabImplantComponentsManifest {
@@ -58,12 +58,12 @@ export const IMPLANT_PLATFORMS: ImplantPlatformOption[] = [
 		id: "conical",
 		nameRu: "Conical (Коническое соединение / Morse Taper)",
 		descriptionRu:
-			"Конус Морзе с антиротационным элементом (Straumann BLX, Nobel Conical, Astra EV, Osstem TS, Dentium)",
+			"Конус Морзе с антиротационным элементом для имплантационных систем с внутренним конусом",
 	},
 	{
 		id: "hex",
 		nameRu: "Hex (Шестигранное соединение / Internal/External Hex)",
-		descriptionRu: "Внутренний или внешний шестигранник (Zimmer, BioHorizons, MIS, Alpha-Bio)",
+		descriptionRu: "Внутренний или внешний шестигранник с антиротационным индексом",
 	},
 ];
 
@@ -92,7 +92,7 @@ export const ABUTMENT_TYPE_OPTIONS: AbutmentTypeOption[] = [
 		angle: 0,
 		isTiBase: true,
 		descriptionRu:
-			"Титановое основание (Ti-Base) под вклейку циркониевой коронки (3M RelyX Ultimate / Multilink Hybrid Abutment).",
+			"Титановое основание (Ti-Base) под вклейку циркониевой коронки на композитный цемент двойного отверждения.",
 	},
 	{
 		id: "multiunit_straight",

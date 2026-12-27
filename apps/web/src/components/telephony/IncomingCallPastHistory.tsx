@@ -1,6 +1,7 @@
 import { ChevronDown, History, PhoneForwarded } from "lucide-react";
 import React from "react";
 import { isPlainRecord } from "../../lib/apiResponseHandler";
+import { buildOrgScopedStorageKey } from "../../lib/orgScope";
 import { clientLogger } from "../../services/logging/clientLogger";
 import { CallAudioPlayer } from "./CallAudioPlayer";
 import { DenteButton } from "../ui/DenteButton";
@@ -26,7 +27,7 @@ export function resolveActiveClinicExtensions(custom?: TransferExtension[]): Tra
 	if (custom && custom.length > 0) return custom;
 	try {
 		if (typeof window !== "undefined") {
-			const rawShift = localStorage.getItem("dente_active_shift");
+			const rawShift = localStorage.getItem(buildOrgScopedStorageKey("dente_active_shift"));
 			if (rawShift) {
 				const shift: unknown = JSON.parse(rawShift);
 				const activeDoctors = isPlainRecord(shift) ? Reflect.get(shift, "activeDoctors") : undefined;

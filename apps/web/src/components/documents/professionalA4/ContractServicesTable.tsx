@@ -51,19 +51,16 @@ export function ContractServicesTable({
 					})
 				) : (
 					<tr>
-						<td style={{ textAlign: "center" }}>1</td>
-						<td style={{ textAlign: "center" }}>B01.065.001</td>
-						<td>
+						<td
+							colSpan={7}
+							style={{
+								textAlign: "center",
+								color: "#555555",
+								padding: "8px 6px",
+							}}
+						>
 							{contractData.serviceScopeSummary ||
-								"Комплексные специализированные стоматологические медицинские услуги по плану лечения"}
-						</td>
-						<td style={{ textAlign: "center" }}>—</td>
-						<td style={{ textAlign: "center" }}>1</td>
-						<td style={{ textAlign: "right" }}>
-							{formatRubles(contractData.estimatedTotalRub)}
-						</td>
-						<td style={{ textAlign: "right", fontWeight: "bold" }}>
-							{formatRubles(contractData.estimatedTotalRub)}
+								"Услуги добавляются из плана лечения или сметы"}
 						</td>
 					</tr>
 				)}

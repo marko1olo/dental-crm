@@ -15,7 +15,7 @@ export interface LabScheduleSlotInfo {
 
 export const ONE_CLICK_LAB_DEFAULTS = {
 	materialId: "zirconia_multilayer",
-	materialName: "Диоксид циркония (Katana STML)",
+	materialName: "Диоксид циркония (многослойный)",
 	colorVita: "A2",
 	workingDays: 5,
 	translucency: "HT",

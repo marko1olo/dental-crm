@@ -25,7 +25,14 @@ import {
 	updateOdontogramToothToPlannedImplant,
 } from "../../ctImplantIntegrationBridge";
 import { captureSliceFromDOMOrRef } from "./cbctCanvasCapture";
+import {
+	normalizeCbctPatientId,
+	rememberCbctEmrAttachment,
+	rememberCbctPlanAttachment,
+	stripBase64DataImageUrl,
+} from "./cbctAttachmentMemoryStore";
 import { emitClinicEvent } from "../../../../lib/clinicEventBus";
+import { buildOrgScopedStorageKey } from "../../../../lib/orgScope";
 import { clientLogger } from "../../../../services/logging/clientLogger";
 
 export interface CbctTreatmentPlanExportParams {
@@ -125,30 +132,38 @@ export function executeExportToPlan(params: CbctTreatmentPlanExportParams): void
 		clinicalRationale: item.clinicalRationale,
 	}));
 
-	if (patientId && typeof window !== "undefined") {
+	const cleanPatientId = normalizeCbctPatientId(patientId);
+	if (cleanPatientId && typeof window !== "undefined") {
 		for (const pItem of planItems) {
-			savePersistedCustomPlanItem(patientId, pItem);
+			savePersistedCustomPlanItem(cleanPatientId, pItem);
 		}
 
 		if (sliceDataUrl) {
 			try {
 				const planAttachment = {
 					id: `plan-cbct-slice-${targetTooth}-${Date.now()}`,
-					patientId,
+					patientId: cleanPatientId,
 					toothNumber: targetTooth,
 					title: `КЛКТ срез для хирургического этапа (зуб #${targetTooth})`,
 					sliceUrl: sliceDataUrl,
 					capturedAt: new Date().toISOString(),
 					implantInfo: `${currentImplantSpec.brandName} Ø${currentImplantSpec.diameterMm}x${currentImplantSpec.lengthMm}`,
 				};
-				const attachKey = `dente_patient_treatment_plan_attachments_${patientId}`;
+				// Полное превью среза храним в ограниченном памяти-буфере сессии, в localStorage — только метаданные (0 base64 / QuotaExceededError)
+				rememberCbctPlanAttachment(cleanPatientId, planAttachment);
+				const attachKey = buildOrgScopedStorageKey(`dente_patient_treatment_plan_attachments_${cleanPatientId}`);
 				const existingAttachRaw = window.localStorage.getItem(attachKey);
-				const existingAttaches = existingAttachRaw ? JSON.parse(existingAttachRaw) : [];
-				existingAttaches.push(planAttachment);
+				const parsedExisting: unknown = existingAttachRaw ? JSON.parse(existingAttachRaw) : [];
+				const existingAttaches = Array.isArray(parsedExisting) ? parsedExisting : [];
+				existingAttaches.push({
+					...planAttachment,
+					sliceUrl: stripBase64DataImageUrl(planAttachment.sliceUrl),
+				});
 				window.localStorage.setItem(attachKey, JSON.stringify(existingAttaches));
 				emitClinicEvent("treatment-plan:attachment-added", planAttachment);
 			} catch (err) {
 				clientLogger.warn("[cbctTreatmentPlanExport] Failed to save plan slice attachment", err);
+				showToast("Не удалось сохранить срез КЛКТ к плану лечения. Попробуйте ещё раз.", "warning");
 			}
 		}
 	}
@@ -161,7 +176,7 @@ export function executeExportToPlan(params: CbctTreatmentPlanExportParams): void
 				emitClinicEvent("treatment-plan:add-item", {
 							item: pItem,
 							toothNumber: targetTooth,
-							patientId,
+							patientId: cleanPatientId || undefined,
 							sliceDataUrl,
 						});
 			} catch (err) {
@@ -244,7 +259,7 @@ export function executeExportToEmr(params: CbctTreatmentPlanExportParams): void 
 		return;
 	}
 	const targetTooth = parsedTooth;
-	const effectivePatientId = patientId || "cbct-patient";
+	const cleanPatientId = normalizeCbctPatientId(patientId);
 	const sliceDataUrl = captureSliceFromDOMOrRef(crossSectionCanvasRef);
 
 	const measuredMeanHu =
@@ -257,10 +272,10 @@ export function executeExportToEmr(params: CbctTreatmentPlanExportParams): void 
 		try {
 			const emrAttachment = {
 				id: `emr-cbct-slice-${targetTooth}-${Date.now()}`,
-				patientId: effectivePatientId,
+				patientId: cleanPatientId,
 				patientName: patientDisplayName,
 				title: `КЛКТ срез (300 DPI) — планирование имплантата #${targetTooth} (${currentImplantSpec.brandName} Ø${currentImplantSpec.diameterMm}x${currentImplantSpec.lengthMm})`,
-				kind: "cbct",
+				kind: "cbct" as const,
 				toothCode: String(targetTooth),
 				teethFdi: [String(targetTooth)],
 				previewUrl: sliceDataUrl,
@@ -271,21 +286,25 @@ export function executeExportToEmr(params: CbctTreatmentPlanExportParams): void 
 				notes: `Плотность ${measuredMeanHu !== null ? `${displayBoneClass} (${measuredMeanHu} HU)` : "не измерялась"}, зазор до канала: ${displayNerveClearanceMm ?? "—"} мм`,
 			};
 
-			const storageKey = `dente_patient_emr_attachments_${effectivePatientId}`;
-			const existingRaw = window.localStorage.getItem(storageKey);
-			const existing = existingRaw ? JSON.parse(existingRaw) : [];
-			existing.push(emrAttachment);
-			window.localStorage.setItem(storageKey, JSON.stringify(existing));
-
-			const studiesRaw = window.localStorage.getItem("dente_imaging_studies");
-			const existingStudies = studiesRaw ? JSON.parse(studiesRaw) : [];
-			existingStudies.push(emrAttachment);
-			window.localStorage.setItem("dente_imaging_studies", JSON.stringify(existingStudies));
+			if (cleanPatientId) {
+				rememberCbctEmrAttachment(cleanPatientId, emrAttachment);
+				const storageKey = buildOrgScopedStorageKey(`dente_patient_emr_attachments_${cleanPatientId}`);
+				const existingRaw = window.localStorage.getItem(storageKey);
+				const parsedExisting: unknown = existingRaw ? JSON.parse(existingRaw) : [];
+				const existing = Array.isArray(parsedExisting) ? parsedExisting : [];
+				existing.push({
+					...emrAttachment,
+					previewUrl: stripBase64DataImageUrl(emrAttachment.previewUrl),
+					viewerUrl: stripBase64DataImageUrl(emrAttachment.viewerUrl),
+				});
+				window.localStorage.setItem(storageKey, JSON.stringify(existing));
+			}
 
 			emitClinicEvent("radiology:add-imaging-study", emrAttachment);
 			emitClinicEvent("emk:attachment", emrAttachment);
 		} catch (err) {
 			clientLogger.warn("[cbctTreatmentPlanExport] Failed to save EMR slice attachment", err);
+			showToast("Не удалось прикрепить метаданные среза КЛКТ к медкарте.", "warning");
 		}
 	}
 

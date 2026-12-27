@@ -3,6 +3,7 @@ import { generateUuidV7 } from "@dental/shared";
 import { createWarrantyRemediationOrder, type WarrantyItem, type WarrantyRemediationOrder } from "../../warrantyEngine.js";
 import { getWarrantyDefectTemplate, type WarrantyDefectType, type WarrantyRemediationMaterialItem } from "../../warrantyPresets.js";
 import { denteClinicalMutationHeaders } from "../../../../lib/denteRequestHeaders";
+import { resolveActiveOfflineOrgScope, UNSCOPED_OFFLINE_ORG_SCOPE } from "../../../../lib/orgScope";
 import { isPlainRecord, readApiErrorMessage } from "../../../../lib/apiResponseHandler";
 import { createWarrantyClaim } from "../../../../features/medlegal/medlegalApi";
 import { createPatientReclamationApi } from "../../../../services/patientsApi";
@@ -65,11 +66,8 @@ export function useWarrantyRemediationState({
 		let stockDeductedOnServer = remediationMaterials.length === 0;
 		if (remediationMaterials && remediationMaterials.length > 0) {
 			try {
-				const resolvedOrgId =
-					organizationId ||
-					(typeof window !== "undefined"
-						? sessionStorage.getItem("dente_org_id") || localStorage.getItem("dente_org_id")
-						: null);
+				const scopedOrgId = resolveActiveOfflineOrgScope(organizationId);
+				const resolvedOrgId = scopedOrgId !== UNSCOPED_OFFLINE_ORG_SCOPE ? scopedOrgId : null;
 				const deductUrl = resolvedOrgId
 					? `/api/inventory/${encodeURIComponent(resolvedOrgId)}/deduct`
 					: "/api/inventory/deduct";
@@ -128,13 +126,19 @@ export function useWarrantyRemediationState({
 						: undefined;
 
 				if (!effectiveDoctorId && typeof window !== "undefined") {
-					const stored =
-						sessionStorage.getItem("dente_staff_id") ||
-						localStorage.getItem("dente_active_doctor_id") ||
-						sessionStorage.getItem("dente_user_id") ||
-						localStorage.getItem("dente_user_id");
-					if (stored && /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(stored)) {
-						effectiveDoctorId = stored;
+					const activeUserRaw = localStorage.getItem("dente_cached_active_staff_user");
+					if (activeUserRaw) {
+						try {
+							const parsedUser: unknown = JSON.parse(activeUserRaw);
+							const userIdCandidate = isPlainRecord(parsedUser) ? parsedUser.id : null;
+							if (typeof userIdCandidate === "string" && /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(userIdCandidate)) {
+								effectiveDoctorId = userIdCandidate;
+							}
+						} catch (parseErr: unknown) {
+							clientLogger.warn("[useWarrantyRemediationState] Не удалось прочитать профиль активного сотрудника", parseErr, {
+								module: "Warranty",
+							});
+						}
 					}
 				}
 

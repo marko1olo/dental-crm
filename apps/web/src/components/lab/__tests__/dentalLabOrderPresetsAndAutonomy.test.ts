@@ -72,6 +72,17 @@ describe("DentalLabOrderModal — 4 Canonical 1-Click Prosthetics Presets (Manda
 		assert.ok(expressIds.includes("pfm_duceram_express"));
 		assert.ok(expressIds.includes("implant_screw_retained_express"));
 	});
+	test("Пресеты ЗТЛ не содержат торговых марок и фантомного бренда имплантатов", () => {
+		const brandPattern = /Katana|Prettau|Duceram|Osstem|Acry-Free|Квадротти|Quattro Ti|IPS e\.max|E\.max/i;
+		for (const preset of EXPRESS_LAB_PRESETS) {
+			assert.equal(brandPattern.test(preset.title), false, `Brand leak in title of ${preset.id}: ${preset.title}`);
+			assert.equal(brandPattern.test(preset.shortDesc), false, `Brand leak in shortDesc of ${preset.id}: ${preset.shortDesc}`);
+			assert.equal(brandPattern.test(preset.badge), false, `Brand leak in badge of ${preset.id}: ${preset.badge}`);
+			if (preset.implantSystem) {
+				assert.equal(brandPattern.test(preset.implantSystem), false, `Brand leak in implantSystem of ${preset.id}: ${preset.implantSystem}`);
+			}
+		}
+	});
 });
 describe("DentalLabOrderModal — Doctor Autonomy & Mandates 8e, 8n (No Block on 30-Day Expired Plans)", () => {
 	test("Мандат 8e п. 7: Истечение 30 дней плана лечения НЕ БЛОКИРУЕТ создание и отправку нарядов ЗТЛ", () => {

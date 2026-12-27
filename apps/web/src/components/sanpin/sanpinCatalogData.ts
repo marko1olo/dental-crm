@@ -11,6 +11,7 @@
  */
 
 import { escapeHtml } from "@dental/shared";
+import { buildOrgScopedStorageKey } from "../../lib/orgScope.js";
 import { clientLogger } from "../../services/logging/clientLogger.js";
 import { isPlainRecord } from "../../utils/typeGuards.js";
 
@@ -372,10 +373,8 @@ export interface ClinicAutoclaveDeviceItem {
 export function loadSavedClinicAutoclaves(organizationId?: string | null): ClinicAutoclaveDeviceItem[] {
 	if (typeof window !== "undefined" && window.localStorage) {
 		try {
-			const orgKey = organizationId?.trim()
-				? `dente_clinic_autoclaves:${organizationId.trim()}`
-				: null;
-			const saved = orgKey ? window.localStorage.getItem(orgKey) : window.localStorage.getItem("dente_clinic_autoclaves");
+			const orgKey = buildOrgScopedStorageKey("dente_clinic_autoclaves", organizationId);
+			const saved = window.localStorage.getItem(orgKey);
 			if (saved) {
 				const parsed: unknown = JSON.parse(saved);
 				if (Array.isArray(parsed) && parsed.length > 0) {

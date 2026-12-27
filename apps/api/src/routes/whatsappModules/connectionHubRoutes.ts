@@ -108,7 +108,7 @@ export async function registerConnectionHubRoutes(
 		path: "/api/whatsapp/settings",
 		permission: { anyOf: ["settings.read", "communications.read"] },
 		authOptions: WA_READ_AUTH,
-		handler: async ({ tx, organizationId: orgId, request, reply }) => {
+		handler: async ({ tx, organizationId: orgId, request }) => {
 			const [config] = await tx
 				.select()
 				.from(denteWhatsappBotConfigs)
@@ -116,14 +116,25 @@ export async function registerConnectionHubRoutes(
 				.limit(1);
 
 			if (!config) {
-				reply.code(404);
 				return {
-					error: "WhatsappConfigNotFound",
-					message: "WhatsApp-бот не настроен для этой организации.",
+					configured: false,
+					id: null,
+					organizationId: orgId,
+					phoneNumberId: null,
+					hasToken: false,
+					webhookVerifyToken: null,
+					enabledFeatures: [],
+					staffRouting: {
+						defaultUserId: null,
+						rules: [],
+					},
+					isActive: false,
+					updatedAt: null,
 				};
 			}
 
 			return {
+				configured: true,
 				id: config.id,
 				organizationId: config.organizationId,
 				phoneNumberId: config.phoneNumberId ?? null,

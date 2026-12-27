@@ -1,5 +1,6 @@
 import { useCallback, useMemo } from "react";
 import { safeLocalStorageRemoveItem } from "../../lib/safeLocalStorage";
+import { buildScheduleQuickBookingDraftStorageKey } from "../../lib/orgScope";
 import { clientLogger } from "../../services/logging/clientLogger";
 import type { QuickBookingAppointmentType } from "./patientReliabilityScore";
 import type { QuickBookingSlotInfo } from "./QuickBookingDrawerTypes";
@@ -30,9 +31,12 @@ export interface QuickBookingPatientResetters {
 }
 
 export function purgeQuickBookingDraft(patientSearch: QuickBookingPatientResetters): void {
+  const scopedQuickKey = buildScheduleQuickBookingDraftStorageKey();
+  safeLocalStorageRemoveItem(scopedQuickKey);
   safeLocalStorageRemoveItem("dente_quick_booking_draft");
   try {
     if (typeof globalThis !== "undefined" && globalThis.localStorage) {
+      globalThis.localStorage.removeItem(scopedQuickKey);
       globalThis.localStorage.removeItem("dente_quick_booking_draft");
     }
   } catch (err: unknown) {

@@ -9,7 +9,21 @@ export function TreatmentPlanStagesTable({
 }): React.JSX.Element {
 	return (
 		<div className="print-paper-sheet" style={{ boxShadow: "none", margin: 0, padding: 0 }}>
-			{stages.map((st) => (
+			{stages.length === 0 ? (
+				<div
+					style={{
+						border: "0.75pt solid #000000",
+						padding: "10px 8px",
+						marginTop: "4px",
+						fontSize: "8.5pt",
+						textAlign: "center",
+						color: "#555555",
+					}}
+				>
+					Этапы лечения добавляются из плана лечения.
+				</div>
+			) : (
+				stages.map((st) => (
 				<div key={st.stageNumber} style={{ marginTop: "4px" }}>
 					<div
 						style={{
@@ -68,7 +82,8 @@ export function TreatmentPlanStagesTable({
 						</tfoot>
 					</table>
 				</div>
-			))}
+				))
+			)}
 		</div>
 	);
 }

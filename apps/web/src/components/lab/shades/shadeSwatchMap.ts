@@ -31,7 +31,7 @@ export const SHADE_SWATCH_MAP: Record<string, ShadeSwatchInfo> = {
 	D4: { bg: "#CBBCA2", border: "#ad9d82", desc: "Темный красно-серый", group: "Группа D" },
 
 	// Bleach Shades
-	BL1: { bg: "#FFF7EE", border: "#e2dad0", desc: "Ультра-белый отбеленный (Hollywood)", group: "Bleach" },
+	BL1: { bg: "#FFF7EE", border: "#e2dad0", desc: "Ультра-белый отбеленный", group: "Bleach" },
 	BL2: { bg: "#FEF1E3", border: "#e1d4c5", desc: "Экстра-светлый отбеленный", group: "Bleach" },
 	BL3: { bg: "#FDEAD6", border: "#dfcbb7", desc: "Мягкий отбеленный", group: "Bleach" },
 	BL4: { bg: "#FBE1C6", border: "#ddc2a6", desc: "Натуральный отбеленный", group: "Bleach" },
@@ -78,7 +78,7 @@ export const SHADE_SWATCH_MAP: Record<string, ShadeSwatchInfo> = {
 	ND8: { bg: "#6d5d52", border: "#4f4137", desc: "Сильно пигментированная девитальная", group: "Культя" },
 	ND9: { bg: "#949ba2", border: "#6c737c", desc: "Металлическая вкладка / титановый абатмент", group: "Культя" },
 
-	// Ivoclar Chromascop (110–540)
+	// Chromascop (110–540)
 	// Группа 100 — Белые
 	"110": { bg: "#F3EBDD", border: "#dbcfbc", desc: "Chromascop 110 — Белый светлый", group: "Chromascop 100" },
 	"120": { bg: "#EFE4D2", border: "#d5c7b1", desc: "Chromascop 120 — Белый средний", group: "Chromascop 100" },

@@ -28,8 +28,8 @@ export function DentalLabStumpGrid({
 			<div className="flex items-center justify-between flex-wrap gap-1">
 				<span className="text-xs font-bold text-[var(--ink)]">
 					{isTab
-						? "Эталон цвета культи препарированного зуба (IPS Natural Die ND1–ND9):"
-						: "Цвет культи препарированного зуба (IPS Natural Die ND1–ND9):"}
+						? "Эталон цвета культи препарированного зуба (Natural Die ND1–ND9):"
+						: "Цвет культи препарированного зуба (Natural Die ND1–ND9):"}
 				</span>
 				{selectedStumpShade && onSelectStumpShade && (
 					<DenteButton

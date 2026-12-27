@@ -138,8 +138,8 @@ export const VITA_BLEACH_SHADES_CLASSIFIED: readonly BleachShadeItem[] = [
 	{ id: "0M1", name: "0M1", system: "3d_bleach", descRu: "VITA 3D Bleach — максимальная белизна" },
 	{ id: "0M2", name: "0M2", system: "3d_bleach", descRu: "VITA 3D Bleach — ультрасветлый оттенок" },
 	{ id: "0M3", name: "0M3", system: "3d_bleach", descRu: "VITA 3D Bleach — мягкий отбеленный" },
-	{ id: "BL1", name: "BL1", system: "ivoclar", descRu: "Ivoclar Bleach BL1 — белоснежный Hollywood" },
-	{ id: "BL2", name: "BL2", system: "ivoclar", descRu: "Ivoclar Bleach BL2 — экстра-светлый отбеленный" },
-	{ id: "BL3", name: "BL3", system: "ivoclar", descRu: "Ivoclar Bleach BL3 — естественный отбеленный" },
-	{ id: "BL4", name: "BL4", system: "ivoclar", descRu: "Ivoclar Bleach BL4 — мягкий осветленный" },
+	{ id: "BL1", name: "BL1", system: "ivoclar", descRu: "Bleach BL1 — максимальная яркость" },
+	{ id: "BL2", name: "BL2", system: "ivoclar", descRu: "Bleach BL2 — экстра-светлый отбеленный" },
+	{ id: "BL3", name: "BL3", system: "ivoclar", descRu: "Bleach BL3 — естественный отбеленный" },
+	{ id: "BL4", name: "BL4", system: "ivoclar", descRu: "Bleach BL4 — мягкий осветлённый" },
 ] as const;

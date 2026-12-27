@@ -5,6 +5,7 @@ import { useScheduleStore } from "../../store/scheduleStore";
 import { logger } from "../../utils/logger";
 import { showToast } from "../GlobalToast";
 import { safeLocalStorageRemoveItem } from "../../lib/safeLocalStorage";
+import { buildScheduleQuickBookingDraftStorageKey } from "../../lib/orgScope";
 import {
   resolveActiveClinicQueryOrgId,
   useClinicDomainInvalidation,
@@ -142,6 +143,7 @@ export function useQuickBookingSubmit(params: UseQuickBookingSubmitParams) {
       if (!outcome.ok) {
         return;
       }
+      params.onLeaseConsumed?.();
       const mutationResult = outcome.result;
 
       const resultAppointment = mutationResult.appointment;
@@ -206,6 +208,7 @@ export function useQuickBookingSubmit(params: UseQuickBookingSubmitParams) {
         }
       }
 
+      safeLocalStorageRemoveItem(buildScheduleQuickBookingDraftStorageKey());
       safeLocalStorageRemoveItem("dente_quick_booking_draft");
       onClose();
     } catch (err) {

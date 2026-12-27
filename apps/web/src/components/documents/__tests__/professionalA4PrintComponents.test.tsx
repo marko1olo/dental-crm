@@ -5,8 +5,10 @@ import { renderToString } from "react-dom/server";
 import { denteQueryClient, resetDenteQueryPersistenceForTests } from "../../../lib/queryClient.js";
 import {
 	ProfessionalDocumentA4Sheet,
-	type ProfessionalA4DocumentTab,
 } from "../ProfessionalDocumentA4Sheet.js";
+import { buildA4ContractData } from "../professionalA4/a4ContractDataBuilder.js";
+import { buildA4TreatmentPlanData } from "../professionalA4/a4TreatmentPlanBuilder.js";
+import { buildA4ClinicRequisites, buildA4PatientRequisites } from "../professionalA4/a4ClinicPatientDefaults.js";
 import { DocumentsStudioModal } from "../DocumentsStudioModal.js";
 import type {
 	A4DocumentContractData,
@@ -410,6 +412,81 @@ describe("Professional A4 Document Sheet & Preview Modal (SSR Safe Tests)", () =
 		assert.ok(html.includes("zoom-fit"));
 		assert.ok(html.includes("btn-print-a4-document"));
 		assert.ok(html.includes("Формат A4 · 210 × 297 мм"));
+	});
+
+	it("renders empty Day-1 contract and treatment plan without fake sums, tooth 16, or approved variant", () => {
+		const emptyClinic = buildA4ClinicRequisites(null);
+		const emptyPatient = buildA4PatientRequisites(null);
+		const day1Contract = buildA4ContractData(emptyClinic, emptyPatient, "", "27 декабря 2026");
+		assert.equal(day1Contract.estimatedTotalRub, 0);
+		assert.deepEqual(day1Contract.services, []);
+		assert.equal(day1Contract.clinicalReason, "");
+
+		const day1Plan = buildA4TreatmentPlanData(emptyClinic, emptyPatient, "", "27 декабря 2026");
+		assert.deepEqual(day1Plan.stages, []);
+		assert.equal(day1Plan.diagnosisSummary, "");
+		assert.equal(day1Plan.totalCostWithoutDiscountRub, 0);
+		assert.equal(day1Plan.discountRub, 0);
+		assert.equal(day1Plan.totalCostWithDiscountRub, 0);
+		assert.equal(day1Plan.approvedVariantName, "");
+
+		const customStagesPlan = buildA4TreatmentPlanData(
+			emptyClinic,
+			emptyPatient,
+			"Д-р Тестовый",
+			"27 декабря 2026",
+			{
+				stages: [
+					{
+						stageNumber: 1,
+						stageName: "Этап 1",
+						stageTiming: "1 день",
+						plannedServices: [
+							{ name: "Осмотр", toothOrArea: "Полость рта", timing: "1-й визит", priceRub: 3000 },
+						],
+						stageTotalRub: 3000,
+					},
+				],
+			},
+		);
+		assert.equal(customStagesPlan.totalCostWithoutDiscountRub, 3000);
+		assert.equal(customStagesPlan.totalCostWithDiscountRub, 3000);
+		assert.equal(customStagesPlan.discountRub, 0);
+		assert.equal(customStagesPlan.approvedVariantName, "");
+
+		const contractHtml = renderToString(
+			<ProfessionalDocumentA4Sheet
+				activeTab="contract"
+				contractData={day1Contract}
+				actData={mockActData}
+				treatmentPlanData={day1Plan}
+				consentData={mockConsentData}
+				personalDataConsent={mockPersonalDataConsent}
+				medicalCardData={mockMedicalCardData}
+			/>,
+		);
+		assert.ok(contractHtml.includes("Услуги добавляются из плана лечения или сметы"));
+		assert.equal(contractHtml.includes("18 500"), false);
+		assert.equal(contractHtml.includes("B01.065.001"), false);
+		assert.equal(contractHtml.includes("NaN"), false);
+
+		const planHtml = renderToString(
+			<ProfessionalDocumentA4Sheet
+				activeTab="treatment_plan"
+				contractData={day1Contract}
+				actData={mockActData}
+				treatmentPlanData={day1Plan}
+				consentData={mockConsentData}
+				personalDataConsent={mockPersonalDataConsent}
+				medicalCardData={mockMedicalCardData}
+			/>,
+		);
+		assert.ok(planHtml.includes("Этапы лечения добавляются из плана лечения."));
+		assert.ok(planHtml.includes("ЧЕРНОВИК"));
+		assert.equal(planHtml.includes("46 000"), false);
+		assert.equal(planHtml.includes("44 000"), false);
+		assert.equal(planHtml.includes("K02.1"), false);
+		assert.equal(planHtml.includes("NaN"), false);
 	});
 
 	it("renders DocumentsStudioModal without crashing when open and supports canonical A4 studio preview", () => {

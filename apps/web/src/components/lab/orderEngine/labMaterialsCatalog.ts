@@ -17,7 +17,7 @@ export interface LabMaterialDefinition {
 export const CANONICAL_MATERIALS_LIST: readonly LabMaterialDefinition[] = [
 	{
 		id: "zirconia_multilayer",
-		name: "Диоксид циркония ZrO₂ Katana / Prettau (Multi-layer)",
+		name: "Диоксид циркония ZrO₂ (многослойный)",
 		desc: "Градиентная транслюцентность ZrO₂, прочность 1100 МПа",
 		category: "Цирконий",
 		tag: "Премиум",
@@ -27,7 +27,7 @@ export const CANONICAL_MATERIALS_LIST: readonly LabMaterialDefinition[] = [
 	},
 	{
 		id: "emax_press",
-		name: "Пресс-керамика IPS e.max Press",
+		name: "Прессованная стеклокерамика (дисиликат лития, Press)",
 		desc: "Высокоэстетичная прессованная керамика (470 МПа)",
 		category: "Стеклокерамика",
 		tag: "Эстетика",
@@ -37,7 +37,7 @@ export const CANONICAL_MATERIALS_LIST: readonly LabMaterialDefinition[] = [
 	},
 	{
 		id: "emax_lithium_disilicate",
-		name: "Прессованная керамика IPS e.max Press / CAD (Дисиликат лития)",
+		name: "Стеклокерамика Press / CAD (дисиликат лития)",
 		desc: "Максимальная флюоресценция и адгезивная фиксация (500 МПа)",
 		category: "Стеклокерамика",
 		tag: "Эстетика",
@@ -87,7 +87,7 @@ export const CANONICAL_MATERIALS_LIST: readonly LabMaterialDefinition[] = [
 	},
 	{
 		id: "peek_biohpp",
-		name: "Биополимер PEEK / BioHPP",
+		name: "Биополимер PEEK (керамическое наполнение)",
 		desc: "Безметалловый амортизирующий каркас с модулем кости",
 		category: "Полимер",
 		tag: "Инновация",
@@ -117,7 +117,7 @@ export const CANONICAL_MATERIALS_LIST: readonly LabMaterialDefinition[] = [
 	},
 	{
 		id: "acry_free_nylon",
-		name: "Безакриловый термопласт Acry-Free / Quattro Ti (нейлон)",
+		name: "Безакриловый термопласт (нейлон)",
 		desc: "Гипоаллергенный полугибкий термопласт для съемных протезов",
 		category: "Съемное",
 		tag: "Гипоаллергенный",

@@ -59,7 +59,7 @@ export function DentalLabBleachGrid({
 
 			<div className="flex flex-col sm:flex-row sm:items-center gap-1.5">
 				<span className="text-[11px] font-semibold text-[var(--ink-muted)] w-28 shrink-0">
-					Ivoclar Bleach:
+					Bleach (BL1–BL4):
 				</span>
 				<div className="flex flex-wrap items-center gap-1.5 flex-1 max-w-full overflow-x-auto scrollbar-none overscroll-contain py-0.5">
 					{["BL1", "BL2", "BL3", "BL4"].map((shade) => {
@@ -73,7 +73,7 @@ export function DentalLabBleachGrid({
 								variant="secondary"
 								size="lg"
 								onClick={() => onSelectShade(shade)}
-								aria-label={`Оттенок Ivoclar Bleach ${shade}`}
+								aria-label={`Оттенок Bleach ${shade}`}
 								title={
 									swatch
 										? `${shade}: ${swatch.desc}`

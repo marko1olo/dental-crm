@@ -218,6 +218,58 @@ describe("DoctorPayoutMobileWallet Modular Architecture (Wave 25)", () => {
 			assert.ok(html.includes("Пациенты"));
 		});
 
+		it("demo visits and solo doctor contain no commercial brands or mismatched 804n codes", () => {
+			const forbiddenBrands =
+				/Estelite|Air-Flow|Cleanic|Bifluorid|Убистезин|Tooth Mousse|E\.max|Duceram/i;
+			const forbiddenCodes = new Set([
+				"A16.07.053",
+				"A16.07.002.001",
+				"A16.07.002.002",
+				"A16.07.002.003",
+				"A16.07.002.005",
+				"A16.07.051.001",
+				"A16.07.051.002",
+				"A16.07.003.001",
+				"A16.07.004.002",
+			]);
+			const allVisits = [
+				...(DEMO_SHOWCASE_DOCTOR.visits ?? []),
+				...(DEMO_SHOWCASE_SOLO_DOCTOR.visits ?? []),
+			];
+			for (const visit of allVisits) {
+				const sumServices = visit.services.reduce(
+					(acc, s) => acc + s.priceRub * s.quantity,
+					0,
+				);
+				assert.equal(
+					sumServices,
+					visit.revenueRub,
+					`Visit ${visit.visitId} service sum must match revenueRub`,
+				);
+				for (const srv of visit.services) {
+					assert.equal(
+						forbiddenBrands.test(srv.title),
+						false,
+						`Brand leak in ${srv.id}: ${srv.title}`,
+					);
+					if (srv.order804nCode) {
+						assert.equal(
+							forbiddenCodes.has(srv.order804nCode),
+							false,
+							`Wrong 804n code in ${srv.id}: ${srv.order804nCode}`,
+						);
+					}
+				}
+			}
+			for (const order of DEMO_SHOWCASE_SOLO_DOCTOR.labOrders ?? []) {
+				assert.equal(
+					forbiddenBrands.test(order.restorationType),
+					false,
+					`Brand leak in labOrder ${order.id}: ${order.restorationType}`,
+				);
+			}
+		});
+
 		it("renders empty state when report has no doctors and not in demo", () => {
 			const html = renderToString(
 				React.createElement(DoctorPayoutMobileWallet, {

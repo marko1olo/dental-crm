@@ -37,6 +37,7 @@ import {
 	denteClinicalMutationHeaders,
 	denteClinicalReadHeaders,
 } from "../lib/denteRequestHeaders";
+import { clientLogger } from "../services/logging/clientLogger";
 import type {
 	PersonalizedPlanResult,
 	PostVisitPersonalizedResult,
@@ -60,8 +61,20 @@ export function resolveDoctorUuid(
 	const trimmed = (candidateId || "").trim();
 	if (UUID_REGEX.test(trimmed)) return trimmed;
 	if (typeof window !== "undefined" && typeof window.localStorage !== "undefined") {
-		const storedUserId = (window.localStorage.getItem("dente_user_id") || "").trim();
-		if (UUID_REGEX.test(storedUserId)) return storedUserId;
+		try {
+			const rawUser = window.localStorage.getItem("dente_cached_active_staff_user");
+			if (rawUser) {
+				const parsedUser: unknown = JSON.parse(rawUser);
+				if (isPlainRecord(parsedUser) && typeof parsedUser.id === "string") {
+					const cachedId = parsedUser.id.trim();
+					if (UUID_REGEX.test(cachedId)) return cachedId;
+				}
+			}
+		} catch (err: unknown) {
+			clientLogger.warn("[doctorWorkbenchApi] Не удалось прочитать профиль активного сотрудника", err, {
+				module: "doctorWorkbenchApi",
+			});
+		}
 	}
 	return trimmed;
 }

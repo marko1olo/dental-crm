@@ -30,9 +30,9 @@ export interface ExpressLabPreset {
 
 export const EXPRESS_PRESET_ZIRCONIA_CROWN: ExpressLabPreset = {
 	id: "zirconia_crown_express",
-	title: "Коронка диоксид циркония (Katana STML) — стандарт",
+	title: "Коронка диоксид циркония (многослойный) — стандарт",
 	shortDesc:
-		"Анатомическая форма Katana STML, контакт 50 мкм, зазор под цемент 30 мкм, цвет VITA A2, 5 раб. дней (24 000 ₽ / 7 500 ₽)",
+		"Анатомическая форма ZrO2 (многослойный), контакт 50 мкм, зазор под цемент 30 мкм, цвет VITA A2, 5 раб. дней (24 000 ₽ / 7 500 ₽)",
 	constructionType: "single_crown",
 	materialId: "zirconia_multilayer",
 	colorVita: "A2",
@@ -47,7 +47,7 @@ export const EXPRESS_PRESET_ZIRCONIA_CROWN: ExpressLabPreset = {
 	surfaceTexture: "natural_anatomy",
 	cementGapMicrons: 30,
 	impressionType: "a_silicone",
-	badge: "Katana STML (5 дн.)",
+	badge: "ZrO2 многосл. (5 дн.)",
 };
 
 export const EXPRESS_PRESET_PMMA_TEMPORARY: ExpressLabPreset = {
@@ -74,9 +74,9 @@ export const EXPRESS_PRESET_PMMA_TEMPORARY: ExpressLabPreset = {
 
 export const EXPRESS_PRESET_PFM_DUCERAM: ExpressLabPreset = {
 	id: "pfm_duceram_express",
-	title: "Металлокерамическая коронка (Duceram Plus) — классика",
+	title: "Металлокерамическая коронка — классика",
 	shortDesc:
-		"Металлокерамика Co-Cr (Duceram Plus), цвет VITA A2, зазор 40 мкм, срок 7 раб. дней (15 000 ₽ / 5 000 ₽)",
+		"Металлокерамика Co-Cr, цвет VITA A2, зазор 40 мкм, срок 7 раб. дней (15 000 ₽ / 5 000 ₽)",
 	constructionType: "single_crown",
 	materialId: "pfm_cocr",
 	colorVita: "A2",
@@ -91,7 +91,7 @@ export const EXPRESS_PRESET_PFM_DUCERAM: ExpressLabPreset = {
 	surfaceTexture: "natural_anatomy",
 	cementGapMicrons: 40,
 	impressionType: "a_silicone",
-	badge: "МК Duceram (7 дн.)",
+	badge: "МК Co-Cr (7 дн.)",
 };
 
 export const EXPRESS_PRESET_IMPLANT_SCREW_RETAINED: ExpressLabPreset = {
@@ -101,7 +101,6 @@ export const EXPRESS_PRESET_IMPLANT_SCREW_RETAINED: ExpressLabPreset = {
 		"Винтовая фиксация: ZrO2 + Ti-Base / Multi-unit, зазор 30 мкм, срок 7 раб. дней (38 000 ₽ / 13 000 ₽)",
 	constructionType: "implant_abutment",
 	materialId: "titanium_custom_abutment",
-	implantSystem: "Osstem TS III (SA / CA)",
 	abutmentType: "Ti-Base (Титановое основание / Multi-unit)",
 	colorVita: "A2",
 	workingDays: 7,
@@ -149,7 +148,6 @@ export const EXPRESS_PRESET_CUSTOM_ABUTMENT: ExpressLabPreset = {
 		"Индивидуальный абатмент Ti-Base + коронка ZrO2 (7 дней, 35 000 ₽ / 12 000 ₽)",
 	constructionType: "implant_abutment",
 	materialId: "titanium_custom_abutment",
-	implantSystem: "Osstem TS III (SA / CA)",
 	abutmentType: "Ti-Base (Титановое основание)",
 	colorVita: "A2",
 	workingDays: 7,
@@ -168,9 +166,9 @@ export const EXPRESS_PRESET_CUSTOM_ABUTMENT: ExpressLabPreset = {
 
 export const EXPRESS_PRESET_REMOVABLE_ACRY_FREE: ExpressLabPreset = {
 	id: "removable_acry_free",
-	title: "Съемный нейлоновый протез Acry-Free / Квадротти (8 дней)",
+	title: "Съемный безакриловый протез (термопласт, 8 дней)",
 	shortDesc:
-		"Съемный нейлоновый протез Acry-Free / Квадротти (8 дней, 45 000 ₽ / 16 000 ₽)",
+		"Съемный безакриловый термопластичный протез (8 дней, 45 000 ₽ / 16 000 ₽)",
 	constructionType: "clasp_denture",
 	materialId: "acry_free_nylon",
 	colorVita: "A2",
@@ -187,16 +185,16 @@ export const EXPRESS_PRESET_REMOVABLE_ACRY_FREE: ExpressLabPreset = {
 	surfaceTexture: "high_gloss_glaze",
 	cementGapMicrons: 50,
 	impressionType: "a_silicone",
-	badge: "Acry-Free (8 дн.)",
+	badge: "Термопласт (8 дн.)",
 };
 
 export const EXPRESS_PRESET_REMOVABLE_NYLON = EXPRESS_PRESET_REMOVABLE_ACRY_FREE;
 
 export const EXPRESS_PRESET_EMAX_CROWN: ExpressLabPreset = {
 	id: "emax_crown_express",
-	title: "Коронка E.max CAD / Press",
+	title: "Коронка из дисиликата лития (CAD / Press)",
 	shortDesc:
-		"Дисиликат лития E.max, цвет VITA A2, зазор 30 мкм, срок 5 раб. дней (22 000 ₽ / 6 500 ₽)",
+		"Дисиликат лития, цвет VITA A2, зазор 30 мкм, срок 5 раб. дней (22 000 ₽ / 6 500 ₽)",
 	constructionType: "single_crown",
 	materialId: "emax_lithium_disilicate",
 	colorVita: "A2",
@@ -211,7 +209,7 @@ export const EXPRESS_PRESET_EMAX_CROWN: ExpressLabPreset = {
 	surfaceTexture: "natural_anatomy",
 	cementGapMicrons: 30,
 	impressionType: "a_silicone",
-	badge: "E.max (5 дн.)",
+	badge: "Дисиликат лития (5 дн.)",
 };
 
 export const EXPRESS_PRESET_BRIDGE_ZIRCONIA: ExpressLabPreset = {
@@ -238,9 +236,9 @@ export const EXPRESS_PRESET_BRIDGE_ZIRCONIA: ExpressLabPreset = {
 
 export const EXPRESS_PRESET_EMAX_INLAY: ExpressLabPreset = {
 	id: "emax_inlay_express",
-	title: "Вкладка E.max (Inlay/Onlay)",
+	title: "Вкладка из дисиликата лития (Inlay/Onlay)",
 	shortDesc:
-		"Дисиликат лития IPS e.max Press, цвет VITA A2, зазор 20 мкм, срок 5 раб. дней (18 000 ₽ / 5 500 ₽)",
+		"Дисиликат лития (Press), цвет VITA A2, зазор 20 мкм, срок 5 раб. дней (18 000 ₽ / 5 500 ₽)",
 	constructionType: "inlay_onlay",
 	materialId: "emax_lithium_disilicate",
 	colorVita: "A2",
@@ -255,7 +253,7 @@ export const EXPRESS_PRESET_EMAX_INLAY: ExpressLabPreset = {
 	surfaceTexture: "natural_anatomy",
 	cementGapMicrons: 20,
 	impressionType: "a_silicone",
-	badge: "Вкладка E.max (5 дн.)",
+	badge: "Вкладка (5 дн.)",
 };
 
 export const CANONICAL_EXPRESS_LAB_PRESETS: readonly ExpressLabPreset[] = [
@@ -309,8 +307,8 @@ export const EXTENDED_PRESETS: readonly ExpressLabPreset[] = [
 	},
 	{
 		id: "emax_a2",
-		title: "Коронка E.max A2 (5 дней)",
-		shortDesc: "Прессованная керамика E.max Press, цвет VITA A2, срок 5 рабочих дней",
+		title: "Коронка дисиликат лития A2 (5 дней)",
+		shortDesc: "Прессованная керамика (дисиликат лития), цвет VITA A2, срок 5 рабочих дней",
 		constructionType: "single_crown",
 		materialId: "emax_lithium_disilicate",
 		colorVita: "A2",

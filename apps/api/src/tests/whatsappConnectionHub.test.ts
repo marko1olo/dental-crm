@@ -2,12 +2,24 @@ import assert from "node:assert";
 import { Writable } from "node:stream";
 import { describe, test } from "node:test";
 import pino from "pino";
+import { db } from "../db/client.js";
+import { denteWhatsappBotConfigs, organizations } from "../db/schema.js";
 import { bindServerLogger } from "../observability/logger.js";
+import { registerConnectionHubRoutes } from "../routes/whatsappModules/connectionHubRoutes.js";
+import { authTokenSecret } from "../security/authSecret.js";
+import { CLINIC_TOKEN_HEADER } from "../security/identity.js";
 import {
 	generatePairingCode,
 	WHATSAPP_GRAPH_API_VERSION,
 	WhatsappConnectionHubService,
 } from "../services/messaging/whatsappConnectionHub.js";
+import { signToken } from "../utils/cryptoHelper.js";
+import {
+	fixtureUuid,
+	purgeFixtureOrganizations,
+	withFixtureTenant,
+} from "./support/fixtureOrganizations.js";
+import { createTenantTestApp } from "./support/tenantTestApp.js";
 
 describe("WhatsApp Connection Hub (QR & WABA Cloud API)", () => {
 	const testOrgId = "00000000-0000-0000-0000-000000000001";
@@ -198,6 +210,110 @@ describe("WhatsApp Connection Hub (QR & WABA Cloud API)", () => {
 			);
 		} finally {
 			bindServerLogger(null);
+		}
+	});
+
+	test("GET /api/whatsapp/settings: returns 200 { configured: false } on empty org, configured: true with no secret leak, and BOLA isolation", async () => {
+		const emptyOrgId = fixtureUuid("whatsappConnectionHub", 1);
+		const configuredOrgId = fixtureUuid("whatsappConnectionHub", 2);
+		const secretCiphertext = "enc:v1:do-not-leak-in-response";
+		const app = createTenantTestApp();
+		await registerConnectionHubRoutes(app);
+		await app.ready();
+
+		await purgeFixtureOrganizations([emptyOrgId, configuredOrgId]);
+		try {
+			await withFixtureTenant(emptyOrgId, async () => {
+				await db.insert(organizations).values({
+					id: emptyOrgId,
+					name: "Пустая клиника WhatsApp",
+				});
+			});
+			await withFixtureTenant(configuredOrgId, async () => {
+				await db.insert(organizations).values({
+					id: configuredOrgId,
+					name: "Настроенная клиника WhatsApp",
+				});
+				await db.insert(denteWhatsappBotConfigs).values({
+					organizationId: configuredOrgId,
+					phoneNumberId: "109876543210",
+					accessToken: secretCiphertext,
+					tokenSecretRef: secretCiphertext,
+					webhookVerifyToken: "verify-wa-123",
+					enabledFeaturesJson: JSON.stringify(["reminders"]),
+					staffRoutingJson: JSON.stringify({ defaultUserId: null, rules: [] }),
+					isActive: true,
+					isEnabled: true,
+				});
+			});
+
+			const emptyHeaders = {
+				[CLINIC_TOKEN_HEADER]: signToken(
+					{ organizationId: emptyOrgId },
+					authTokenSecret(),
+					3600,
+				),
+			};
+			const configuredHeaders = {
+				[CLINIC_TOKEN_HEADER]: signToken(
+					{ organizationId: configuredOrgId },
+					authTokenSecret(),
+					3600,
+				),
+			};
+
+			// Day-1 unconfigured clinic -> 200 { configured: false, ... } (no 404 console noise)
+			const emptyRes = await app.inject({
+				method: "GET",
+				url: "/api/whatsapp/settings",
+				headers: emptyHeaders,
+			});
+			assert.strictEqual(emptyRes.statusCode, 200, emptyRes.body);
+			const emptyJson = emptyRes.json() as Record<string, unknown>;
+			assert.strictEqual(emptyJson.configured, false);
+			assert.strictEqual(emptyJson.id, null);
+			assert.strictEqual(emptyJson.organizationId, emptyOrgId);
+			assert.strictEqual(emptyJson.phoneNumberId, null);
+			assert.strictEqual(emptyJson.hasToken, false);
+			assert.strictEqual(emptyJson.webhookVerifyToken, null);
+			assert.deepStrictEqual(emptyJson.enabledFeatures, []);
+			assert.deepStrictEqual(emptyJson.staffRouting, { defaultUserId: null, rules: [] });
+			assert.strictEqual(emptyJson.isActive, false);
+			assert.strictEqual(emptyJson.updatedAt, null);
+
+			// Configured clinic -> 200 { configured: true, ... } without raw token leakage
+			const configuredRes = await app.inject({
+				method: "GET",
+				url: "/api/whatsapp/settings",
+				headers: configuredHeaders,
+			});
+			assert.strictEqual(configuredRes.statusCode, 200, configuredRes.body);
+			const configuredJson = configuredRes.json() as Record<string, unknown>;
+			assert.strictEqual(configuredJson.configured, true);
+			assert.strictEqual(configuredJson.organizationId, configuredOrgId);
+			assert.strictEqual(configuredJson.phoneNumberId, "109876543210");
+			assert.strictEqual(configuredJson.hasToken, true);
+			assert.strictEqual(configuredJson.webhookVerifyToken, "verify-wa-123");
+			assert.deepStrictEqual(configuredJson.enabledFeatures, ["reminders"]);
+			assert.strictEqual(configuredJson.isActive, true);
+			assert.ok(typeof configuredJson.updatedAt === "string" && configuredJson.updatedAt.length > 0);
+			assert.strictEqual(configuredRes.body.includes(secretCiphertext), false);
+			assert.strictEqual("accessToken" in configuredJson, false);
+			assert.strictEqual("tokenSecretRef" in configuredJson, false);
+
+			// BOLA isolation: empty org still cannot observe configured org
+			const crossCheckRes = await app.inject({
+				method: "GET",
+				url: "/api/whatsapp/settings",
+				headers: emptyHeaders,
+			});
+			assert.strictEqual(crossCheckRes.statusCode, 200);
+			const crossJson = crossCheckRes.json() as Record<string, unknown>;
+			assert.strictEqual(crossJson.configured, false);
+			assert.strictEqual(crossJson.phoneNumberId, null);
+		} finally {
+			await app.close();
+			await purgeFixtureOrganizations([emptyOrgId, configuredOrgId]);
 		}
 	});
 });

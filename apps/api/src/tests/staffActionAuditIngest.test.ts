@@ -32,6 +32,7 @@ const CHAIN_DOC_B_ID = fixtureUuid(CHAIN_NS, 11);
 const DOCTOR_USER_ID = fixtureUuid(NAMESPACE, 10);
 const FOREIGN_DOCTOR_USER_ID = fixtureUuid(NAMESPACE, 11);
 const ADMIN_USER_ID = fixtureUuid(NAMESPACE, 99);
+const PLAIN_ADMIN_USER_ID = fixtureUuid(NAMESPACE, 98);
 const PATIENT_ID = fixtureUuid(NAMESPACE, 20);
 
 import Fastify from "fastify";
@@ -39,6 +40,7 @@ import Fastify from "fastify";
 let app: FastifyInstance;
 let doctorAuthToken: string;
 let adminAuthToken: string;
+let plainAdminAuthToken: string;
 let foreignDoctorAuthToken: string;
 let chainDocAToken: string;
 let chainDocBToken: string;
@@ -75,6 +77,13 @@ before(async () => {
 				email: "admin@dente-test.local",
 				role: "owner",
 				fullName: "Админ Тестов В.В.",
+			},
+			{
+				id: PLAIN_ADMIN_USER_ID,
+				organizationId: ORG_ID,
+				email: "plain-admin@dente-test.local",
+				role: "admin",
+				fullName: "Администратор Ресепшена Г.Г.",
 			},
 		]).onConflictDoNothing();
 	});
@@ -116,6 +125,16 @@ before(async () => {
 		},
 	});
 	adminAuthToken = adminSession.staffToken;
+
+	const plainAdminSession = await issueStaffSession({
+		organizationId: ORG_ID,
+		user: {
+			id: PLAIN_ADMIN_USER_ID,
+			fullName: "Администратор Ресепшена Г.Г.",
+			role: "admin",
+		},
+	});
+	plainAdminAuthToken = plainAdminSession.staffToken;
 
 	const foreignDoctorSession = await issueStaffSession({
 		organizationId: FOREIGN_ORG_ID,
@@ -171,6 +190,7 @@ after(async () => {
 	if (app) await app.close();
 	invalidateStaffSessionCache(DOCTOR_USER_ID, ORG_ID);
 	invalidateStaffSessionCache(ADMIN_USER_ID, ORG_ID);
+	invalidateStaffSessionCache(PLAIN_ADMIN_USER_ID, ORG_ID);
 	invalidateStaffSessionCache(FOREIGN_DOCTOR_USER_ID, FOREIGN_ORG_ID);
 	invalidateStaffSessionCache(CHAIN_DOC_A_ID, CHAIN_ORG_A_ID);
 	invalidateStaffSessionCache(CHAIN_DOC_B_ID, CHAIN_ORG_B_ID);
@@ -439,7 +459,7 @@ test("Staff Action Audit Ingestion & Immutability Suite", async (t) => {
 		assert.notStrictEqual(eventRow.actorUserId, spoofedActorId);
 	});
 
-	await t.test("9. Role-Based Access Control: GET /api/audit/medical-access rejects doctor (403) and logs admin access", async () => {
+	await t.test("9. Role-Based Access Control: GET /api/audit/medical-access rejects doctor & admin (403) and logs owner access", async () => {
 		const doctorMedRes = await app.inject({
 			method: "GET",
 			url: "/api/audit/medical-access",
@@ -448,7 +468,18 @@ test("Staff Action Audit Ingestion & Immutability Suite", async (t) => {
 		assert.strictEqual(doctorMedRes.statusCode, 403);
 		assert.strictEqual(doctorMedRes.json().error, "Forbidden");
 
-		const adminMedRes = await app.inject({
+		const plainAdminMedRes = await app.inject({
+			method: "GET",
+			url: `/api/audit/medical-access?patientId=${PATIENT_ID}`,
+			headers: {
+				"x-dente-staff-token": plainAdminAuthToken,
+				"x-dente-clinic-token": plainAdminAuthToken,
+			},
+		});
+		assert.strictEqual(plainAdminMedRes.statusCode, 403);
+		assert.strictEqual(plainAdminMedRes.json().error, "Forbidden");
+
+		const ownerMedRes = await app.inject({
 			method: "GET",
 			url: `/api/audit/medical-access?patientId=${PATIENT_ID}`,
 			headers: {
@@ -456,8 +487,8 @@ test("Staff Action Audit Ingestion & Immutability Suite", async (t) => {
 				"x-dente-clinic-token": adminAuthToken,
 			},
 		});
-		assert.strictEqual(adminMedRes.statusCode, 200);
-		assert.ok(Array.isArray(adminMedRes.json().logs));
+		assert.strictEqual(ownerMedRes.statusCode, 200);
+		assert.ok(Array.isArray(ownerMedRes.json().logs));
 	});
 
 	await t.test("10. POST /api/audit/events/batch rejects empty string organizationId with 400 and accepts omitted organizationId", async () => {

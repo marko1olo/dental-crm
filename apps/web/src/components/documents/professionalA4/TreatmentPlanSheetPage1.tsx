@@ -100,7 +100,7 @@ export function TreatmentPlanSheetPage1({
 							<td colSpan={3}>
 								{treatmentPlanData.diagnosisSummary ||
 									treatmentPlanData.clinicalReason ||
-									"Первичная консультация и комплексная санация"}
+									"________________________"}
 							</td>
 						</tr>
 					</tbody>

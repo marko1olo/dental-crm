@@ -7,6 +7,7 @@ import React, { useCallback, useEffect, useState } from "react";
 import { generateUuidV7 } from "@dental/shared";
 import { AlertCircle, AlertTriangle, CheckCircle2, FileText, Plus, RefreshCw, RotateCcw, ShieldAlert, ShieldCheck, Trash2, Wrench, X } from "lucide-react";
 import { isPlainRecord } from "../../../lib/apiResponseHandler";
+import { clientLogger } from "../../../services/logging/clientLogger";
 import {
 	createPatientReclamationApi,
 	deletePatientReclamationApi,
@@ -142,8 +143,23 @@ export const PatientReclamationsHistoryTab: React.FC<PatientReclamationsHistoryT
 				return;
 			}
 
-			// Проверяем валидность doctorId: из пропсов, сессии клиники или оставляем undefined (Fastify использует reqId.userId)
-			const sessionDoctorId = typeof window !== "undefined" ? sessionStorage.getItem("dente_staff_id") : null;
+			// Проверяем валидность doctorId: из пропсов, SSOT профиля активного сотрудника или оставляем undefined (Fastify использует reqId.userId)
+			let sessionDoctorId: string | null = null;
+			if (typeof window !== "undefined") {
+				try {
+					const rawUser = localStorage.getItem("dente_cached_active_staff_user");
+					if (rawUser) {
+						const parsedUser: unknown = JSON.parse(rawUser);
+						if (isPlainRecord(parsedUser) && typeof parsedUser.id === "string") {
+							sessionDoctorId = parsedUser.id;
+						}
+					}
+				} catch (err: unknown) {
+					clientLogger.warn("[PatientReclamationsHistoryTab] Не удалось прочитать профиль активного сотрудника", err, {
+						module: "PatientReclamations",
+					});
+				}
+			}
 			const effectiveDoctorId = (doctorId && /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(doctorId))
 				? doctorId
 				: (sessionDoctorId && /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(sessionDoctorId))

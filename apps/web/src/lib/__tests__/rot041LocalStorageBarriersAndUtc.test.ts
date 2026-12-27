@@ -54,7 +54,7 @@ import {
 	resolveCustomLabNamesStorageKey,
 	resolveDefaultLabNameStorageKey,
 } from "../../components/lab/labStorageKeys.js";
-import { buildScheduleQuickBookingDraftStorageKey } from "../orgScope.js";
+import { buildScheduleQuickBookingDraftStorageKey, buildOrgScopedStorageKey } from "../orgScope.js";
 import { buildPlanDraftStorageKey } from "../../components/treatment-plans/studioModules/useStudioPlanLifecycle.js";
 import { resolvePricelistStorageKey } from "../../components/catalog/pricelist/pricelistCatalogStorage.js";
 import { resolvePaymentSagasStorageKey } from "../../components/shift/cashShiftClosing/shiftClosingApi.js";
@@ -223,6 +223,8 @@ describe("ROT-041 Wave 1: localStorage barriers, base64/phantom elimination, TZ 
 	});
 
 	it("1. clearClinicScopedLocalStorage deletes all 26+ clinical keys + sessionStorage draft while keeping every SAFE_DEVICE_UI_PREF_KEYS entry", () => {
+		mockLocal.setItem("dente_organization_id", "org-a");
+		clearInMemoryStorageCache();
 		for (const key of CLINICAL_KEYS_TO_WIPE) {
 			mockLocal.setItem(key, `phi-${key}`);
 		}
@@ -230,6 +232,7 @@ describe("ROT-041 Wave 1: localStorage barriers, base64/phantom elimination, TZ 
 			mockLocal.setItem(key, val);
 		}
 		mockSession.setItem("dente_chairside_ortho_order_draft", '{"patientId":"pat-1"}');
+		mockSession.setItem(buildOrgScopedStorageKey("dente_chairside_ortho_order_draft", "org-a"), '{"patientId":"pat-1"}');
 		// Also queue a debounced write in memory and verify flushing after clear does NOT resurrect PHI
 		safeLocalStorageSetItem("dente_visit_draft_queued", '{"complaint":"secret"}', false);
 
@@ -534,6 +537,8 @@ describe("ROT-041 Wave 1: localStorage barriers, base64/phantom elimination, TZ 
 		assert.equal(consumePendingLabOrderDraft()?.attachedImageUrl, fakeDataUrl);
 
 		// Odontogram ortho draft: no A2/24000/7500 phantoms and no localStorage copy
+		mockLocal.setItem("dente_organization_id", "org-a");
+		clearInMemoryStorageCache();
 		dispatchOdontogramSoapAndBundle({
 			targets: [11, 21],
 			state: "Crown",
@@ -545,7 +550,15 @@ describe("ROT-041 Wave 1: localStorage barriers, base64/phantom elimination, TZ 
 			isTreatmentPerformedToday: true,
 		});
 		assert.equal(mockLocal.getItem("dente_chairside_ortho_order_draft"), null);
-		const orthoDraft = JSON.parse(mockSession.getItem("dente_chairside_ortho_order_draft") ?? "{}") as Record<string, unknown>;
+		assert.equal(mockSession.getItem("dente_chairside_ortho_order_draft"), null);
+		assert.equal(
+			mockSession.getItem(buildOrgScopedStorageKey("dente_chairside_ortho_order_draft", "org-b")),
+			null,
+			"org-b must not see org-a chairside ortho draft",
+		);
+		const orthoDraft = JSON.parse(
+			mockSession.getItem(buildOrgScopedStorageKey("dente_chairside_ortho_order_draft", "org-a")) ?? "{}",
+		) as Record<string, unknown>;
 		assert.equal(orthoDraft.colorVita, "");
 		assert.equal("priceRub" in orthoDraft, false);
 		assert.equal("costRub" in orthoDraft, false);

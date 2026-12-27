@@ -23,6 +23,7 @@ import {
 	normalizeRfCisPhoneE164,
 	processRfVpbxWebhookService,
 	RfVpbxConfigError,
+	RfVpbxGatewayError,
 	RostelecomVpbxAdapter,
 	type RfVpbxProviderCode,
 	type RfVpbxServiceDeps,
@@ -1504,6 +1505,88 @@ describe("W49B / H-22: RF Cloud VPBX Adapters 6G Suite (Megafon, Beeline, MTS Ex
 				await withTenantWriteCtx(id, async (tx) => {
 					await tx.delete(communicationEvents).where(eq(communicationEvents.organizationId, id));
 					await tx.delete(clinicSettingsV2).where(eq(clinicSettingsV2.organizationId, id));
+					await tx
+						.delete(clinicEncryptedSecrets)
+						.where(eq(clinicEncryptedSecrets.organizationId, id));
+					await tx.delete(organizations).where(eq(organizations.id, id));
+				});
+			}
+		}
+	});
+
+	test("11. readOptionalVaultSecret is fail-closed on decrypt error (no legacy/env fallback), while missing row still falls back", async () => {
+		const orgCorrupt = randomUUID();
+		const orgMissing = randomUUID();
+		const prevMfEnv = process.env.MEGAFON_VPBX_CRM_TOKEN;
+		const legacySecret = "legacy-flag-should-not-bypass-decrypt-error";
+		const envSecret = "global-env-should-not-bypass-decrypt-error";
+		process.env.MEGAFON_VPBX_CRM_TOKEN = envSecret;
+
+		try {
+			await withCrossTenantInfra(async (tx) => {
+				await tx.insert(organizations).values([
+					{
+						id: orgCorrupt,
+						name: "Test VPBX Corrupt Vault",
+						workspaceFeatureFlags: { megafonCrmToken: legacySecret },
+					},
+					{
+						id: orgMissing,
+						name: "Test VPBX Missing Vault",
+						workspaceFeatureFlags: { megafonCrmToken: "legit-legacy-token" },
+					},
+				]);
+			});
+			await withTenantWriteCtx(orgCorrupt, async (tx) => {
+				await tx.insert(clinicEncryptedSecrets).values({
+					organizationId: orgCorrupt,
+					scopeType: "org",
+					scopeId: orgCorrupt,
+					secretKey: "telephony.megafon.crm_token",
+					providerGroup: "telephony",
+					encryptedPayload: "corrupted:not-valid-aes-gcm-payload",
+					encryptionKid: "corrupt-kid",
+					maskedHint: "***bad",
+				});
+			});
+
+			// Corrupted Vault row MUST throw VPBX_SECRET_DECRYPT_FAILED (500, NOT RfVpbxConfigError)
+			// even when legacy workspaceFeatureFlags and global env are both populated.
+			await assert.rejects(
+				() =>
+					withTenantReadCtx(orgCorrupt, (tx) =>
+						loadRfVpbxClinicContextInTx(tx, orgCorrupt, "megafon", {
+							allowEnvSecretFallback: true,
+						}),
+					),
+				(err: unknown) => {
+					if (!(err instanceof RfVpbxGatewayError)) return false;
+					assert.equal(err instanceof RfVpbxConfigError, false);
+					assert.equal(err.code, "VPBX_SECRET_DECRYPT_FAILED");
+					assert.equal(err.statusCode, 500);
+					assert.equal(err.retryable, false);
+					assert.equal(err.message.includes(legacySecret), false);
+					assert.equal(err.message.includes(envSecret), false);
+					assert.equal(err.message.includes("telephony.megafon.crm_token"), false);
+					return true;
+				},
+			);
+
+			// Missing Vault row (null) is NOT a decryption failure: legitimate fallback remains intact.
+			const missingCtx = await withTenantReadCtx(orgMissing, (tx) =>
+				loadRfVpbxClinicContextInTx(tx, orgMissing, "megafon", {
+					allowEnvSecretFallback: true,
+				}),
+			);
+			assert.equal(missingCtx.providerCode, "megafon");
+			if (missingCtx.providerConfig.providerCode === "megafon") {
+				assert.equal(missingCtx.providerConfig.crmToken, "legit-legacy-token");
+			}
+		} finally {
+			if (prevMfEnv !== undefined) process.env.MEGAFON_VPBX_CRM_TOKEN = prevMfEnv;
+			else delete process.env.MEGAFON_VPBX_CRM_TOKEN;
+			for (const id of [orgCorrupt, orgMissing]) {
+				await withTenantWriteCtx(id, async (tx) => {
 					await tx
 						.delete(clinicEncryptedSecrets)
 						.where(eq(clinicEncryptedSecrets.organizationId, id));

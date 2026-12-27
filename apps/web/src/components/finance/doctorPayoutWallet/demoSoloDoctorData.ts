@@ -41,7 +41,7 @@ export const DEMO_SHOWCASE_SOLO_DOCTOR: DoctorPayoutRow = {
 			revenueRub: 100000,
 			paymentCount: 1,
 			services: [
-				{ id: "sk-1", title: "Керамическая коронка E.max CAD (2.1)", order804nCode: "A16.07.004", toothCode: "2.1", priceRub: 65000, quantity: 1 },
+				{ id: "sk-1", title: "Керамическая коронка из дисиликата лития CAD (2.1)", order804nCode: "A16.07.004", toothCode: "2.1", priceRub: 65000, quantity: 1 },
 				{ id: "sk-2", title: "Культевая вкладка из диоксида циркония (2.1)", order804nCode: "A16.07.003", toothCode: "2.1", priceRub: 35000, quantity: 1 },
 			],
 			materials: [],
@@ -58,7 +58,7 @@ export const DEMO_SHOWCASE_SOLO_DOCTOR: DoctorPayoutRow = {
 			paymentCount: 1,
 			services: [
 				{ id: "sk-3", title: "Коронка из диоксида циркония (1.4)", order804nCode: "A16.07.004", toothCode: "1.4", priceRub: 60000, quantity: 1 },
-				{ id: "sk-4", title: "Временная коронка фрезерованная PMMA (1.4)", order804nCode: "A16.07.004.002", toothCode: "1.4", priceRub: 30000, quantity: 1 },
+				{ id: "sk-4", title: "Временная коронка фрезерованная PMMA (1.4)", order804nCode: "A16.07.004", toothCode: "1.4", priceRub: 30000, quantity: 1 },
 			],
 			materials: [],
 		},
@@ -73,8 +73,8 @@ export const DEMO_SHOWCASE_SOLO_DOCTOR: DoctorPayoutRow = {
 			revenueRub: 75000,
 			paymentCount: 1,
 			services: [
-				{ id: "sk-5", title: "Металлокерамическая коронка Duceram Plus (4.6)", order804nCode: "A16.07.004", toothCode: "4.6", priceRub: 45000, quantity: 1 },
-				{ id: "sk-6", title: "Снятие слепка А-силиконом", order804nCode: "A16.07.003.001", toothCode: null, priceRub: 30000, quantity: 1 },
+				{ id: "sk-5", title: "Металлокерамическая коронка (4.6)", order804nCode: "A16.07.004", toothCode: "4.6", priceRub: 45000, quantity: 1 },
+				{ id: "sk-6", title: "Снятие слепка А-силиконом", order804nCode: "A02.07.010.001", toothCode: null, priceRub: 30000, quantity: 1 },
 			],
 			materials: [],
 		},
@@ -93,7 +93,7 @@ export const DEMO_SHOWCASE_SOLO_DOCTOR: DoctorPayoutRow = {
 		},
 	],
 	labOrders: [
-		{ id: "lab-kov-1", orderNumber: "1042", toothFdi: "2.1", restorationType: "Коронка E.max CAD", material: "Дисиликат лития", patientName: "Морозов Андрей Викторович", status: "completed", completedAt: "2026-10-07T10:00:00.000Z", priceRub: 15000, withheldRub: 15000, deductionPct: 100 },
+		{ id: "lab-kov-1", orderNumber: "1042", toothFdi: "2.1", restorationType: "Коронка из дисиликата лития CAD", material: "Дисиликат лития", patientName: "Морозов Андрей Викторович", status: "completed", completedAt: "2026-10-07T10:00:00.000Z", priceRub: 15000, withheldRub: 15000, deductionPct: 100 },
 		{ id: "lab-kov-2", orderNumber: "1058", toothFdi: "1.4", restorationType: "Коронка диоксид циркония", material: "Диоксид циркония", patientName: "Сидорова Анна Сергеевна", status: "completed", completedAt: "2026-10-14T11:00:00.000Z", priceRub: 8000, withheldRub: 8000, deductionPct: 100 },
 	],
 };

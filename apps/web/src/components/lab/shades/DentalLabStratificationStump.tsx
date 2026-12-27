@@ -13,7 +13,7 @@ export function DentalLabStratificationStump({
 	return (
 		<div className="space-y-1.5" data-testid="stump-shade-container">
 			<span className="text-[11px] font-semibold text-[var(--ink)] block">
-				Цвет культи зуба (IPS Natural Die ND1–ND9):
+				Цвет культи зуба (Natural Die ND1–ND9):
 			</span>
 			<div className="grid grid-cols-3 sm:grid-cols-5 gap-1.5">
 				{STUMP_NATURAL_DIE_SHADES.map((nd) => {

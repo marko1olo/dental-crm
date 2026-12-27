@@ -475,7 +475,8 @@ describe("152-ФЗ RBAC Warden, PII Stripping & Privacy Audit", () => {
 			})
 			.parse(sanitizePayload(requestLogPayload));
 
-		// Проверяем, что чувствительные ключи скрыты
+		// Проверяем, что чувствительные ключи (включая ФИО по S16-F02 / 152-ФЗ) скрыты
+		assert.strictEqual(sanitized.patient.fullName, "[СКРЫТО]");
 		assert.strictEqual(sanitized.patient.password, "[СКРЫТО]");
 		assert.strictEqual(sanitized.patient.passport, "[СКРЫТО]");
 		assert.strictEqual(sanitized.patient.snils, "[СКРЫТО]");
@@ -491,9 +492,8 @@ describe("152-ФЗ RBAC Warden, PII Stripping & Privacy Audit", () => {
 		);
 		assert.strictEqual(sanitized.url, "/api/patients/create?token=[СКРЫТО]");
 
-		// Проверяем, что нечувствительные поля остались доступными для отладки
+		// Проверяем, что нечувствительные технические поля остались доступными для отладки
 		assert.strictEqual(sanitized.method, "POST");
-		assert.strictEqual(sanitized.patient.fullName, "Кузнецов Алексей Петрович");
 		assert.deepStrictEqual(sanitized.metadata.tags, ["vip", "primary"]);
 	});
 
@@ -510,6 +510,8 @@ describe("152-ФЗ RBAC Warden, PII Stripping & Privacy Audit", () => {
 			"snils",
 			"cvv",
 			"card_number",
+			"fullName",
+			"fio",
 			"diagnosis",
 			"mkb10",
 			"clinicalNotes",
@@ -526,7 +528,7 @@ describe("152-ФЗ RBAC Warden, PII Stripping & Privacy Audit", () => {
 			);
 		}
 
-		const normalKeys = ["id", "fullName", "name", "city", "status", "limit", "offset", "createdAt"];
+		const normalKeys = ["id", "name", "city", "status", "visitDurationMin", "limit", "offset", "createdAt"];
 		for (const key of normalKeys) {
 			assert.strictEqual(
 				isSensitiveKey(key),

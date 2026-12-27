@@ -64,8 +64,7 @@ export function ContractSheetPage1({
 				<p className="a4-p">
 					1.3. Основание обращения:{" "}
 					<u>
-						{contractData.clinicalReason ||
-							"Первичная консультация, диагностика и санация полости рта"}
+						{contractData.clinicalReason || "________________________"}
 					</u>
 					. Номер медицинской карты:{" "}
 					<strong>{contractData.patient.cardNumber || "б/н"}</strong>.

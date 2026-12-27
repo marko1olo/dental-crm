@@ -37,6 +37,7 @@ const PATIENT_ID = fixtureUuid("wsSecPatient", 2);
 const DOCTOR_ID = fixtureUuid("wsSecDoctor", 3);
 const MARKETER_ID = fixtureUuid("wsSecMarketer", 4);
 const ADMIN_ID = fixtureUuid("wsSecAdmin", 5);
+const OWNER_ID = fixtureUuid("wsSecOwner", 6);
 
 type FakeWs = {
 	readyState: number;
@@ -90,6 +91,12 @@ test("152-ФЗ / 323-ФЗ: Аудит WebSocket-брокера и журнала
 					organizationId: ORG_ID,
 					fullName: "Администратор Системы С.С.",
 					role: "admin",
+				},
+				{
+					id: OWNER_ID,
+					organizationId: ORG_ID,
+					fullName: "Владелец Клиники В.В.",
+					role: "owner",
 				},
 			])
 			.onConflictDoNothing();
@@ -300,7 +307,7 @@ test("152-ФЗ / 323-ФЗ: Аудит WebSocket-брокера и журнала
 		});
 	});
 
-	await suite.test("6. HTTP API: GET /api/audit/medical-access отдает журнал доступа сотруднику с правами", async () => {
+	await suite.test("6. HTTP API: GET /api/audit/medical-access блокирует admin (403) и отдает журнал owner (200)", async () => {
 		const app = Fastify({ logger: false });
 		await registerAuditRoutes(app);
 		await app.ready();
@@ -308,21 +315,40 @@ test("152-ФЗ / 323-ФЗ: Аудит WebSocket-брокера и журнала
 		try {
 			await withFixtureTenant(ORG_ID, async () => {
 				const secret = authTokenSecret();
-				const staffToken = signToken(
+				const clinicToken = signToken(
+					{ organizationId: ORG_ID, type: "clinic" },
+					secret,
+				);
+				const adminToken = signToken(
 					{ organizationId: ORG_ID, role: "admin", userId: ADMIN_ID },
 					secret,
 				);
+				const ownerToken = signToken(
+					{ organizationId: ORG_ID, role: "owner", userId: OWNER_ID },
+					secret,
+				);
 
-				const response = await app.inject({
+				const adminRes = await app.inject({
 					method: "GET",
 					url: `/api/audit/medical-access?patientId=${PATIENT_ID}&limit=5`,
 					headers: {
-						"x-dente-staff-token": staffToken,
+						"x-dente-clinic-token": clinicToken,
+						"x-dente-staff-token": adminToken,
+					},
+				});
+				assert.strictEqual(adminRes.statusCode, 403, "Роль admin без CFO/владельческого права обязана получать 403 Forbidden");
+
+				const ownerRes = await app.inject({
+					method: "GET",
+					url: `/api/audit/medical-access?patientId=${PATIENT_ID}&limit=5`,
+					headers: {
+						"x-dente-clinic-token": clinicToken,
+						"x-dente-staff-token": ownerToken,
 					},
 				});
 
-				assert.strictEqual(response.statusCode, 200, "Маршрут аудита должен вернуть 200 OK");
-				const body = JSON.parse(response.payload);
+				assert.strictEqual(ownerRes.statusCode, 200, "Маршрут аудита должен вернуть 200 OK для owner");
+				const body = JSON.parse(ownerRes.payload);
 				assert.ok(Array.isArray(body.logs), "Ответ должен содержать массив logs");
 				assert.ok(body.logs.length > 0, "В массиве logs должна быть минимум 1 запись");
 				assert.strictEqual(body.logs[0].patientId, PATIENT_ID);

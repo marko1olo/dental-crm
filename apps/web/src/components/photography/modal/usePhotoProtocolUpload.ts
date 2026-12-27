@@ -12,6 +12,11 @@ import {
 } from '../../../services/photographyApi';
 import { clientLogger } from '../../../services/logging/clientLogger';
 import { emitClinicEvent } from "../../../lib/clinicEventBus";
+import { buildOrgScopedStorageKey } from "../../../lib/orgScope";
+import { saveMediaToVault } from "../../../services/media/offlineMediaVault";
+import { isBase64DataImageUrl } from "../../radiology/mpr/exports/cbctAttachmentMemoryStore";
+
+const UNASSIGNED_PHOTO_VAULT_PATIENT_SCOPE = "__unassigned_chairside__";
 
 function extractPhotoSlotsRecord(rawSlots: unknown): Record<string, PhotoSlotRecord> {
 	if (!isPlainRecord(rawSlots)) return {};
@@ -92,12 +97,13 @@ export function usePhotoProtocolUpload(
 
 	// Гидратация сохраненного фотопротокола из PostgreSQL 18 через Fastify API (Мандат 8aq / PHO-03)
 	useEffect(() => {
-		if (!patientId || Object.keys(initialSlots).length > 0) return;
+		const cleanPatientId = patientId?.trim() && patientId.trim() !== 'chairside' ? patientId.trim() : '';
+		if (!cleanPatientId || Object.keys(initialSlots).length > 0) return;
 		let isCancelled = false;
 
 		const fetchSavedProtocol = async () => {
 			try {
-				const protocol = await fetchPatientPhotoProtocolApi(patientId);
+				const protocol = await fetchPatientPhotoProtocolApi(cleanPatientId);
 				if (isCancelled || !protocol) return;
 
 				const loadedSlots = extractPhotoSlotsRecord(protocol.slots);
@@ -110,7 +116,7 @@ export function usePhotoProtocolUpload(
 				clientLogger.warn('Network issue fetching photo protocol, trying local cache', err, { module: 'usePhotoProtocolUpload' });
 				// В офлайн-режиме мягко пробуем localStorage
 				try {
-					const cached = localStorage.getItem(`dente_photo_protocol_${patientId}`);
+					const cached = localStorage.getItem(buildOrgScopedStorageKey(`dente_photo_protocol_${cleanPatientId}`));
 					if (cached && !isCancelled) {
 						const parsed: unknown = JSON.parse(cached);
 						if (isPlainRecord(parsed)) {
@@ -152,18 +158,21 @@ export function usePhotoProtocolUpload(
 
 	const uploadPhotoToBackend = useCallback(async (slotId: string, blob: Blob, rawFilename: string) => {
 		if (!visitId && !patientId) {
-			// Офлайн-буфер кабинета для снимков без активного пациента (Дефект 3 / Мандат 8e)
+			// Офлайн-хранилище IndexedDB (Media Vault) вместо base64 в localStorage (ROT-041 / QuotaExceededError)
 			try {
-				const reader = new FileReader();
-				reader.onloadend = () => {
-					if (typeof reader.result === 'string') {
-						const draftKey = `dente_unassigned_photo_${slotId}_${Date.now()}`;
-						localStorage.setItem(draftKey, reader.result);
-					}
-				};
-				reader.readAsDataURL(blob);
-			} catch (storageErr) {
-				clientLogger.debug('Не удалось сохранить временный снимок фотопротокола в localStorage', storageErr, { module: 'usePhotoProtocolUpload' });
+				await saveMediaToVault({
+					patientId: UNASSIGNED_PHOTO_VAULT_PATIENT_SCOPE,
+					photoType: 'intraoral_photo',
+					file: blob,
+					fileName: rawFilename.endsWith('.webp') ? rawFilename : `${rawFilename}.webp`,
+					mimeType: blob.type || 'image/webp',
+				});
+			} catch (storageErr: unknown) {
+				clientLogger.warn('Не удалось сохранить временный снимок фотопротокола в хранилище кабинета', storageErr, {
+					module: 'usePhotoProtocolUpload',
+					slotId,
+				});
+				showToast('Не удалось сохранить временный снимок локально. Повторите загрузку при открытой карте пациента.', 'warning');
 			}
 			return null;
 		}
@@ -313,11 +322,12 @@ export function usePhotoProtocolUpload(
 
 		setIsSaving(true);
 		let persistedInDb = false;
+		const cleanPatientId = patientId?.trim() && patientId.trim() !== 'chairside' ? patientId.trim() : '';
 
 		// 1. Персистентность в PostgreSQL 18 через Fastify API (Мандат 8aq / PHO-03)
-		if (patientId) {
+		if (cleanPatientId) {
 			try {
-				await savePatientPhotoProtocolApi(patientId, {
+				await savePatientPhotoProtocolApi(cleanPatientId, {
 					presetId: activePreset.id,
 					slots: sanitizedSlots,
 					visitId: visitId || null,
@@ -329,17 +339,27 @@ export function usePhotoProtocolUpload(
 			}
 		}
 
-		// 2. Офлайн-бэкап и события для совместимости call sites
+		// 2. Офлайн-бэкап метаданных (без общего фолбэка 'chairside' и без base64 data:image/) + шина событий
 		try {
-			localStorage.setItem(`dente_photo_protocol_${patientId || 'chairside'}`, JSON.stringify({
-				presetId: activePreset.id,
-				slots: sanitizedSlots,
-				savedAt: new Date().toISOString(),
-				persistedInDb,
-			}));
-			emitClinicEvent("photo-protocol:saved", { patientId, visitId, slots: sanitizedSlots, presetId: activePreset.id, persistedInDb });
+			if (cleanPatientId) {
+				const cacheableSlots: Record<string, PhotoSlotRecord> = {};
+				for (const [key, slot] of Object.entries(sanitizedSlots)) {
+					const copy: PhotoSlotRecord = { ...slot };
+					if (isBase64DataImageUrl(copy.imageUrl)) {
+						delete copy.imageUrl;
+					}
+					cacheableSlots[key] = copy;
+				}
+				localStorage.setItem(buildOrgScopedStorageKey(`dente_photo_protocol_${cleanPatientId}`), JSON.stringify({
+					presetId: activePreset.id,
+					slots: cacheableSlots,
+					savedAt: new Date().toISOString(),
+					persistedInDb,
+				}));
+			}
+			emitClinicEvent("photo-protocol:saved", { patientId: cleanPatientId || undefined, visitId, slots: sanitizedSlots, presetId: activePreset.id, persistedInDb });
 		} catch (e) {
-			clientLogger.warn('Failed to persist photo protocol to localStorage', e, { module: 'usePhotoProtocolUpload' });
+			clientLogger.warn('Failed to persist photo protocol cache to localStorage', e, { module: 'usePhotoProtocolUpload' });
 		}
 
 		if (onSaveProtocol) {

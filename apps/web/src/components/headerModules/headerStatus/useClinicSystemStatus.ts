@@ -4,6 +4,7 @@
  */
 
 import { useCallback, useEffect, useMemo, useState } from "react";
+import { defaultClinicI18nStore, useClinicLocale, type ShellTranslateFn } from "../../../i18n";
 import { globalCircuitBreaker } from "../../../lib/resilience/apiClientResilience.js";
 import { clientLogger } from "../../../services/logging/clientLogger.js";
 import { probeServerHealthApi } from "../../../services/systemStatusApi.js";
@@ -14,8 +15,9 @@ import { showToast } from "../../GlobalToast.js";
 import { executeCloseShiftDbTransaction, executeOpenShiftDbTransaction } from "../../shift/cashShiftService.js";
 import type { AgentTelephonyState, ClinicSystemStatus } from "./headerStatusTypes.js";
 import { useShallow } from "zustand/react/shallow";
+import { buildOrgScopedStorageKey } from "../../../lib/orgScope.js";
 
-const SHIFT_STORAGE_KEY = "dente_active_shift";
+const SHIFT_STORAGE_KEY_BASE = "dente_active_shift";
 const HEARTBEAT_INTERVAL_MS = 15_000;
 
 export function resolveAgentTelephonyState(value: unknown): AgentTelephonyState {
@@ -32,6 +34,7 @@ export interface ShiftToggleDeps {
 	readonly notify: (text: string, type: "success" | "error") => void;
 	readonly logWarn: (message: string, err: unknown) => void;
 	readonly nowMs: () => number;
+	readonly t?: ShellTranslateFn | undefined;
 }
 
 export interface ShiftToggleResult {
@@ -45,15 +48,16 @@ export async function performClinicShiftToggle(
 	state: { readonly isShiftOpen: boolean; readonly shiftNumber: number; readonly shiftOpenedAtMs: number | null },
 	deps: ShiftToggleDeps,
 ): Promise<ShiftToggleResult> {
+	const translate: ShellTranslateFn = deps.t ?? defaultClinicI18nStore.t;
 	if (state.isShiftOpen) {
 		try {
 			const closed = await deps.closeShift({ shiftNumber: state.shiftNumber });
 			if (!closed) {
-				deps.notify(`Не удалось закрыть смену №${state.shiftNumber} — повторите попытку`, "error");
+				deps.notify(translate("nav.ccShiftCloseErr", { number: state.shiftNumber }), "error");
 				return { changed: false, ...state };
 			}
 			deps.writeStorage(JSON.stringify({ isOpen: false }));
-			deps.notify(`Смена №${state.shiftNumber} закрыта`, "success");
+			deps.notify(translate("nav.ccShiftClosedToast", { number: state.shiftNumber }), "success");
 			return {
 				changed: true,
 				isShiftOpen: false,
@@ -63,7 +67,7 @@ export async function performClinicShiftToggle(
 		} catch (err: unknown) {
 			deps.logWarn("[useClinicSystemStatus] Close shift failed", err);
 			deps.notify(
-				err instanceof Error ? err.message : `Не удалось закрыть смену №${state.shiftNumber}`,
+				err instanceof Error ? err.message : translate("nav.ccShiftCloseErr", { number: state.shiftNumber }),
 				"error",
 			);
 			return { changed: false, ...state };
@@ -72,13 +76,13 @@ export async function performClinicShiftToggle(
 
 	const opened = await deps.openShift({});
 	if (!opened) {
-		deps.notify("Не удалось открыть смену — проверьте связь с сервером или повторите", "error");
+		deps.notify(translate("nav.ccShiftOpenErr"), "error");
 		return { changed: false, ...state };
 	}
 	const nextNum = state.shiftNumber + 1;
 	const now = deps.nowMs();
 	deps.writeStorage(JSON.stringify({ isOpen: true, shiftNumber: nextNum, openedAtMs: now }));
-	deps.notify(`Смена №${nextNum} открыта`, "success");
+	deps.notify(translate("nav.ccShiftOpenedToast", { number: nextNum }), "success");
 	return {
 		changed: true,
 		isShiftOpen: true,
@@ -88,6 +92,7 @@ export async function performClinicShiftToggle(
 }
 
 export function useClinicSystemStatus(): ClinicSystemStatus {
+	const { t, staffUiLocale, clinicTimeZone } = useClinicLocale();
 	const [isBrowserOnline, setIsBrowserOnline] = useState(() => (typeof navigator !== "undefined" ? navigator.onLine : true));
 	const [isServerReachable, setIsServerReachable] = useState(() => (typeof navigator !== "undefined" ? navigator.onLine : true));
 	const [isReconnecting, setIsReconnecting] = useState(false);
@@ -151,7 +156,7 @@ export function useClinicSystemStatus(): ClinicSystemStatus {
 			}
 		});
 		try {
-			const raw = localStorage.getItem(SHIFT_STORAGE_KEY);
+			const raw = localStorage.getItem(buildOrgScopedStorageKey(SHIFT_STORAGE_KEY_BASE));
 			const parsed: unknown = raw ? JSON.parse(raw) : null;
 			if (parsed && typeof parsed === "object") {
 				const isOpenVal = Reflect.get(parsed, "isOpen");
@@ -178,19 +183,19 @@ export function useClinicSystemStatus(): ClinicSystemStatus {
 			setIsBrowserOnline(true);
 			setIsReconnecting(true);
 			void measureLatency();
-			showToast("Связь с сервером активна", "success");
+			showToast(t("nav.ccToastOnline"), "success");
 		};
 		const onOffline = () => {
 			setIsBrowserOnline(false);
 			setIsServerReachable(false);
 			setIsReconnecting(false);
 			setSyncLatencyMs(null);
-			showToast("Офлайн режим. Данные сохраняются", "warning");
+			showToast(t("nav.ccToastOffline"), "warning");
 		};
 		window.addEventListener("online", onOnline);
 		window.addEventListener("offline", onOffline);
 		return () => { window.removeEventListener("online", onOnline); window.removeEventListener("offline", onOffline); };
-	}, [measureLatency]);
+	}, [measureLatency, t]);
 
 	useEffect(() => {
 		if (!isShiftOpen || !shiftOpenedAtMs) { setShiftDurationSeconds(0); return; }
@@ -201,16 +206,21 @@ export function useClinicSystemStatus(): ClinicSystemStatus {
 	}, [isShiftOpen, shiftOpenedAtMs]);
 
 	const formattedShiftTime = useMemo(() => {
-		if (!isShiftOpen) return "Закрыта";
+		if (!isShiftOpen) return t("nav.ccShiftClosedShort");
 		const hrs = Math.floor(shiftDurationSeconds / 3600);
 		const mins = Math.floor((shiftDurationSeconds % 3600) / 60);
 		return `${hrs.toString().padStart(2, "0")}:${mins.toString().padStart(2, "0")}`;
-	}, [isShiftOpen, shiftDurationSeconds]);
+	}, [isShiftOpen, shiftDurationSeconds, t]);
 
 	const formattedLastSync = useMemo(() => {
 		const targetDate = storeLastSyncAt ? new Date(storeLastSyncAt) : lastSyncTime;
-		return targetDate.toLocaleTimeString("ru-RU", { hour: "2-digit", minute: "2-digit", second: "2-digit" });
-	}, [storeLastSyncAt, lastSyncTime]);
+		return new Intl.DateTimeFormat(staffUiLocale, {
+			hour: "2-digit",
+			minute: "2-digit",
+			second: "2-digit",
+			timeZone: clinicTimeZone,
+		}).format(targetDate);
+	}, [storeLastSyncAt, lastSyncTime, staffUiLocale, clinicTimeZone]);
 
 	const handleManualSync = useCallback(async () => {
 		setIsLocalSyncing(true);
@@ -218,10 +228,13 @@ export function useClinicSystemStatus(): ClinicSystemStatus {
 		try {
 			const syncResult = await syncOutbox();
 			setLastSyncTime(new Date());
-			showToast(`Синхронизировано: ${syncResult.syncedCount} мутаций`, "success");
-		} catch { showToast("Ошибка синхронизации", "error"); }
+			showToast(t("nav.ccToastSynced", { count: syncResult.syncedCount }), "success");
+		} catch (err: unknown) {
+			clientLogger.warn("[useClinicSystemStatus] Manual outbox sync failed", err);
+			showToast(t("nav.ccToastSyncError"), "error");
+		}
 		finally { setIsLocalSyncing(false); }
-	}, [measureLatency, syncOutbox]);
+	}, [measureLatency, syncOutbox, t]);
 
 	const handleToggleShift = useCallback(async () => {
 		const outcome = await performClinicShiftToggle(
@@ -229,27 +242,35 @@ export function useClinicSystemStatus(): ClinicSystemStatus {
 			{
 				closeShift: executeCloseShiftDbTransaction,
 				openShift: executeOpenShiftDbTransaction,
-				writeStorage: (raw) => localStorage.setItem(SHIFT_STORAGE_KEY, raw),
+				writeStorage: (raw) => localStorage.setItem(buildOrgScopedStorageKey(SHIFT_STORAGE_KEY_BASE), raw),
 				notify: (text, type) => showToast(text, type),
 				logWarn: (message, err) => clientLogger.warn(message, err),
 				nowMs: () => Date.now(),
+				t,
 			},
 		);
 		if (!outcome.changed) return;
 		setShiftNumber(outcome.shiftNumber);
 		setIsShiftOpen(outcome.isShiftOpen);
 		setShiftOpenedAtMs(outcome.shiftOpenedAtMs);
-	}, [isShiftOpen, shiftNumber, shiftOpenedAtMs]);
+	}, [isShiftOpen, shiftNumber, shiftOpenedAtMs, t]);
 
 	const isOnline = isBrowserOnline && isServerReachable;
 	const connectionLabel = !isBrowserOnline
-		? "Офлайн"
+		? t("common.offline")
 		: isReconnecting
-			? "Подключение"
+			? t("common.connecting")
 			: isOnline
-				? "Клиника онлайн"
-				: "Офлайн-режим";
-	const agentStateLabel = tel.agentState === "online" ? "Онлайн" : tel.agentState === "dnd" ? "Занят" : tel.agentState === "pause" ? "Пауза" : "Офлайн";
+				? t("nav.ccClinicOnline")
+				: t("nav.ccOfflineMode");
+	const agentStateLabel =
+		tel.agentState === "online"
+			? t("common.online")
+			: tel.agentState === "dnd"
+				? t("nav.ccAgentBusy")
+				: tel.agentState === "pause"
+					? t("nav.ccAgentPause")
+					: t("common.offline");
 
 	return {
 		isOnline, isReconnecting, connectionLabel, syncLatencyMs, isSyncing: isLocalSyncing || isStoreSyncing, lastSyncTime,
