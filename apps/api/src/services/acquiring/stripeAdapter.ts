@@ -335,19 +335,55 @@ export class StripeAdapter implements AcquiringProviderAdapter {
 
 		const rawStatus =
 			readStringProp(data, "payment_status") ??
-			readStringProp(data, "status") ??
-			"pending";
-		const paidKopecks =
-			readBigIntProp(data, "amount_received") ??
-			readBigIntProp(data, "amount_total") ??
-			readBigIntProp(data, "amount") ??
-			0n;
+			readStringProp(data, "status");
+		if (!rawStatus) {
+			throw new AcquiringGatewayError(
+				"stripe",
+				"ACQUIRING_INVALID_RESPONSE",
+				`Stripe GET ${endpoint} не вернул status/payment_status.`,
+				502,
+			);
+		}
+		const status = mapStripeStatusToNormalized(rawStatus);
+		// Stripe spec: Checkout Session uses `amount_total`; PaymentIntent holds authorized funds in
+		// `amount` while `amount_received` stays 0 during `requires_capture` and becomes collected amount on `succeeded`.
+		const hasAmountReceived =
+			Object.prototype.hasOwnProperty.call(data, "amount_received") &&
+			data.amount_received !== undefined;
+		const parsedAmountKop = isSession
+			? readBigIntProp(data, "amount_total")
+			: status === "waiting_for_capture"
+				? readBigIntProp(data, "amount")
+				: hasAmountReceived
+					? readBigIntProp(data, "amount_received")
+					: readBigIntProp(data, "amount");
+		if (parsedAmountKop === undefined) {
+			throw new AcquiringGatewayError(
+				"stripe",
+				"ACQUIRING_INVALID_RESPONSE",
+				`Stripe GET ${endpoint} вернул статус ${rawStatus} с отсутствующей или некорректной суммой.`,
+				502,
+			);
+		}
+		const requiresAmount =
+			status === "succeeded" ||
+			status === "waiting_for_capture" ||
+			status === "refunded" ||
+			status === "partial_refunded";
+		if (parsedAmountKop < 0n || (requiresAmount && parsedAmountKop === 0n)) {
+			throw new AcquiringGatewayError(
+				"stripe",
+				"ACQUIRING_INVALID_RESPONSE",
+				`Stripe GET ${endpoint} вернул статус ${rawStatus} с неположительной или отрицательной суммой (${parsedAmountKop.toString()}).`,
+				502,
+			);
+		}
 
 		return {
 			providerCode: "stripe",
 			providerPaymentId: input.providerPaymentId,
-			status: mapStripeStatusToNormalized(rawStatus),
-			paidKopecks,
+			status,
+			paidKopecks: parsedAmountKop,
 			rawStatus,
 		};
 	}
@@ -466,13 +502,6 @@ export class StripeAdapter implements AcquiringProviderAdapter {
 			);
 		}
 
-		const amountKop =
-			readBigIntProp(obj, "amount_received") ??
-			readBigIntProp(obj, "amount_total") ??
-			readBigIntProp(obj, "amount") ??
-			0n;
-		const refundedKop = readBigIntProp(obj, "amount_refunded");
-
 		let eventType: AcquiringWebhookEventType;
 		if (eventTypeStr === "checkout.session.completed") {
 			const paymentStatus = readStringProp(obj, "payment_status")?.toLowerCase();
@@ -488,11 +517,7 @@ export class StripeAdapter implements AcquiringProviderAdapter {
 		} else if (eventTypeStr === "payment_intent.succeeded") {
 			eventType = "succeeded";
 		} else if (eventTypeStr === "charge.refunded") {
-			const effRefund = refundedKop ?? amountKop;
-			eventType =
-				amountKop > 0n && effRefund < amountKop
-					? "partial_refunded"
-					: "refunded";
+			eventType = "refunded";
 		} else if (
 			eventTypeStr === "payment_intent.payment_failed" ||
 			eventTypeStr === "payment_intent.canceled" ||
@@ -508,13 +533,49 @@ export class StripeAdapter implements AcquiringProviderAdapter {
 			);
 		}
 
-		if (amountKop <= 0n) {
+		const hasAmountReceived =
+			Object.prototype.hasOwnProperty.call(obj, "amount_received") &&
+			obj.amount_received !== undefined;
+		const parsedAmountKop = eventTypeStr.startsWith("checkout.session.")
+			? readBigIntProp(obj, "amount_total")
+			: eventTypeStr === "payment_intent.succeeded" && hasAmountReceived
+				? readBigIntProp(obj, "amount_received")
+				: readBigIntProp(obj, "amount");
+		if (parsedAmountKop === undefined || parsedAmountKop <= 0n) {
 			throw new AcquiringWebhookVerificationError(
 				"stripe",
 				"Некорректная сумма платежа в уведомлении Stripe.",
 				401,
 				"ACQUIRING_AMOUNT_MISMATCH",
 			);
+		}
+		const amountKop = parsedAmountKop;
+
+		const hasAmountRefunded =
+			Object.prototype.hasOwnProperty.call(obj, "amount_refunded") &&
+			obj.amount_refunded !== undefined;
+		const refundedKop = hasAmountRefunded
+			? readBigIntProp(obj, "amount_refunded")
+			: undefined;
+		if (eventTypeStr === "charge.refunded") {
+			if (hasAmountRefunded && (refundedKop === undefined || refundedKop <= 0n)) {
+				throw new AcquiringWebhookVerificationError(
+					"stripe",
+					"Некорректная сумма возврата в уведомлении Stripe.",
+					401,
+					"ACQUIRING_AMOUNT_MISMATCH",
+				);
+			}
+			const effRefund = refundedKop ?? amountKop;
+			if (effRefund > amountKop) {
+				throw new AcquiringWebhookVerificationError(
+					"stripe",
+					"Сумма возврата превышает сумму платежа в уведомлении Stripe.",
+					401,
+					"ACQUIRING_AMOUNT_MISMATCH",
+				);
+			}
+			eventType = effRefund < amountKop ? "partial_refunded" : "refunded";
 		}
 
 		const providerRefundId =

@@ -10,11 +10,9 @@
  */
 
 import crypto from "node:crypto";
-import type { CanonicalHamiltonVatRate } from "@dental/shared/finance";
 import {
 	allocateCloudKktReceiptWithHamilton,
 	CloudKktConfigError,
-	CloudKktGatewayError,
 	type CloudKktDispatchResult,
 	type CloudKktHealthProbeResult,
 	type CloudKktHttpTransportOptions,
@@ -24,9 +22,11 @@ import {
 	type CloudKktReceiptInput,
 	type CloudKktStatusResult,
 	type CloudKktTaxSystem,
+	type CloudKktVatRateTable,
 	type CloudKktWebhookEvent,
 	CloudKktWebhookAuthError,
 	type CloudKktWebhookVerifyInput,
+	createCloudKktVatMapper,
 	type ICloudKktProviderAdapter,
 	isPlainRecord,
 	kopecksToJsonRubleNumber,
@@ -46,45 +46,26 @@ export interface LifePayAdapterConfig {
 	readonly transport?: CloudKktHttpTransportOptions | undefined;
 }
 
-export function mapVatRateToLifePayTax(
-	vatRate: CanonicalHamiltonVatRate,
-): string {
-	switch (vatRate) {
-		case "none":
-			return "none";
-		case "vat0":
-			return "vat0";
-		case "vat5":
-			return "vat5";
-		case "vat7":
-			return "vat7";
-		case "vat5_105":
-			return "vat105";
-		case "vat7_107":
-			return "vat107";
-		case "vat10":
-			return "vat10";
-		case "vat10_110":
-			return "vat110";
-		case "vat20":
-			return "vat20";
-		case "vat20_120":
-			return "vat120";
-		case "vat22":
-			return "vat22";
-		case "vat22_122":
-			return "vat122";
-		case "vat12":
-		case "vat12_112":
-		default:
-			throw new CloudKktGatewayError(
-				"life_pay",
-				"CLOUD_KKT_FISCAL_INVARIANT_ERROR",
-				`LifePay (РФ) не поддерживает ставку НДС "${String(vatRate)}".`,
-				400,
-			);
-	}
-}
+const LIFEPAY_VAT_TABLE: CloudKktVatRateTable<string> = {
+	none: "none",
+	vat0: "vat0",
+	vat5: "vat5",
+	vat7: "vat7",
+	vat5_105: "vat105",
+	vat7_107: "vat107",
+	vat10: "vat10",
+	vat10_110: "vat110",
+	vat20: "vat20",
+	vat20_120: "vat120",
+	vat22: "vat22",
+	vat22_122: "vat122",
+};
+
+export const mapVatRateToLifePayTax = createCloudKktVatMapper(
+	"life_pay",
+	"LifePay (РФ)",
+	LIFEPAY_VAT_TABLE,
+);
 
 function mapLifePayTaxSystem(taxSystem: CloudKktTaxSystem): string {
 	switch (taxSystem) {

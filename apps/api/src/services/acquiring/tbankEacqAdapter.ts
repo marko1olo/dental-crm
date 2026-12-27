@@ -10,7 +10,6 @@
  */
 
 import crypto from "node:crypto";
-import { normalizeHamiltonVatRate } from "@dental/shared/finance";
 import { timingSafeSecretEqual } from "../../utils/timingSafeSecretEqual.js";
 import {
 	AcquiringConfigError,
@@ -26,12 +25,14 @@ import {
 	type AcquiringRefundInput,
 	type AcquiringRefundResult,
 	type AcquiringTaxSystem,
+	type AcquiringVatRateTable,
 	type AcquiringWebhookEventType,
 	type AcquiringWebhookVerifiedEvent,
 	type AcquiringWebhookVerifyInput,
 	AcquiringWebhookVerificationError,
 	assertPositiveKopecksBigInt,
 	assertReceiptLinesMatchTotal,
+	createRfAcquiringVatMapper,
 	type IntegrationHealthProbeResult,
 	isAcquirerFiscalizing,
 	isPlainRecord,
@@ -118,41 +119,26 @@ export function mapTaxSystemToTbankTaxation(taxSystem: AcquiringTaxSystem): stri
 	}
 }
 
-export function mapVatRateToTbankTax(
-	vatRate: AcquiringReceiptLineInput["vatRate"],
-): string {
-	const canonical = normalizeHamiltonVatRate(vatRate);
-	switch (canonical) {
-		case "none":
-			return "none";
-		case "vat0":
-			return "vat0";
-		case "vat5":
-			return "vat5";
-		case "vat7":
-			return "vat7";
-		case "vat5_105":
-			return "vat105";
-		case "vat7_107":
-			return "vat107";
-		case "vat10":
-			return "vat10";
-		case "vat10_110":
-			return "vat110";
-		case "vat20":
-			return "vat20";
-		case "vat20_120":
-			return "vat120";
-		case "vat22":
-			return "vat22";
-		case "vat22_122":
-			return "vat122";
-		case "vat12":
-		case "vat12_112":
-		default:
-			return "none";
-	}
-}
+const TBANK_VAT_TABLE: AcquiringVatRateTable<string> = {
+	none: "none",
+	vat0: "vat0",
+	vat5: "vat5",
+	vat7: "vat7",
+	vat5_105: "vat105",
+	vat7_107: "vat107",
+	vat10: "vat10",
+	vat10_110: "vat110",
+	vat20: "vat20",
+	vat20_120: "vat120",
+	vat22: "vat22",
+	vat22_122: "vat122",
+};
+
+export const mapVatRateToTbankTax = createRfAcquiringVatMapper(
+	"tbank",
+	"Т-Банк (РФ)",
+	TBANK_VAT_TABLE,
+);
 
 function mapTbankPaymentMethod(
 	method: AcquiringReceiptLineInput["paymentMethod"],

@@ -21,7 +21,6 @@
  * Note: `parseWebhookUnverified` is NOT wired as `verifyWebhook` because Ferma callbacks carry no HMAC header.
  */
 
-import type { CanonicalHamiltonVatRate } from "@dental/shared/finance";
 import { BoundedTtlMap } from "../../../lib/boundedTtlMap.js";
 import { ssrfSafeFetchJson } from "../../openPlatform/ssrfSafeFetch.js";
 import {
@@ -37,8 +36,10 @@ import {
 	type CloudKktReceiptInput,
 	type CloudKktStatusResult,
 	type CloudKktTaxSystem,
+	type CloudKktVatRateTable,
 	type CloudKktWebhookEvent,
 	type CloudKktWebhookVerifyInput,
+	createCloudKktVatMapper,
 	type ICloudKktProviderAdapter,
 	isPlainRecord,
 	kopecksToJsonRubleNumber,
@@ -124,47 +125,31 @@ export type OfdRuFermaVatEnum =
 	| "CalculatedVat20120"
 	| "CalculatedVat22122";
 
+const OFD_RU_FERMA_VAT_TABLE: CloudKktVatRateTable<OfdRuFermaVatEnum> = {
+	none: "VatNo",
+	vat0: "Vat0",
+	vat5: "Vat5",
+	vat7: "Vat7",
+	vat5_105: "CalculatedVat5105",
+	vat7_107: "CalculatedVat7107",
+	vat10: "Vat10",
+	vat10_110: "CalculatedVat10110",
+	vat20: "Vat20",
+	vat20_120: "CalculatedVat20120",
+	vat22: "Vat22",
+	vat22_122: "CalculatedVat22122",
+};
+
 /**
  * Maps canonical Hamilton VAT rate to OFD.ru Ferma `Vat` enum (effective 01.01.2026).
  */
-export function mapVatRateToFermaVat(
-	vatRate: CanonicalHamiltonVatRate,
-): OfdRuFermaVatEnum {
-	switch (vatRate) {
-		case "none":
-			return "VatNo";
-		case "vat0":
-			return "Vat0";
-		case "vat5":
-			return "Vat5";
-		case "vat7":
-			return "Vat7";
-		case "vat5_105":
-			return "CalculatedVat5105";
-		case "vat7_107":
-			return "CalculatedVat7107";
-		case "vat10":
-			return "Vat10";
-		case "vat10_110":
-			return "CalculatedVat10110";
-		case "vat20":
-			return "Vat20";
-		case "vat20_120":
-			return "CalculatedVat20120";
-		case "vat22":
-			return "Vat22";
-		case "vat22_122":
-			return "CalculatedVat22122";
-		case "vat12":
-		case "vat12_112":
-		default:
-			throw new OfdRuFermaGatewayError(
-				"CLOUD_KKT_FISCAL_INVARIANT_ERROR",
-				`OFD.ru Ferma не поддерживает ставку НДС "${String(vatRate)}".`,
-				400,
-			);
-	}
-}
+export const mapVatRateToFermaVat = createCloudKktVatMapper(
+	OFD_RU_FERMA_PROVIDER_CODE,
+	"OFD.ru Ferma",
+	OFD_RU_FERMA_VAT_TABLE,
+	(message) =>
+		new OfdRuFermaGatewayError("CLOUD_KKT_FISCAL_INVARIANT_ERROR", message, 400),
+);
 
 export type OfdRuFermaTaxationSystem =
 	| "Common"

@@ -172,7 +172,7 @@ describe("Wave 23: Domain 1 — Split Payment Engine (Святость дене�
 		const positions: SplitPaymentPositionItem[] = [
 			{ id: "pos-1", name: "Консультация ортопеда", code804n: "B01.066.001", quantity: 1, priceRub: 2000 },
 			{ id: "pos-2", name: "Установка коронки E.max", code804n: "A16.07.004", quantity: 1, priceRub: 10000 },
-			{ id: "pos-3", name: "Проф. гигиена AirFlow", code804n: "A16.07.006", quantity: 1, priceRub: 3000 },
+			{ id: "pos-3", name: "Профессиональная воздушно-абразивная гигиена", code804n: "A16.07.051", quantity: 1, priceRub: 3000 },
 		];
 
 		const validation = validateAndBalanceSplitPayment({

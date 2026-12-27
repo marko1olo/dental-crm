@@ -10,7 +10,6 @@
  */
 
 import { validateUzIkpu } from "@dental/shared";
-import { normalizeHamiltonVatRate } from "@dental/shared/finance";
 import { timingSafeSecretEqual } from "../../utils/timingSafeSecretEqual.js";
 import {
 	AcquiringConfigError,
@@ -33,6 +32,7 @@ import {
 	assertReceiptLinesMatchTotal,
 	type IntegrationHealthProbeResult,
 	isPlainRecord,
+	mapVatRateToUzPercent,
 	readBigIntProp,
 	readHeaderCaseInsensitive,
 	readStringProp,
@@ -83,37 +83,6 @@ export interface PaymeJsonRpcResponse {
 		| undefined;
 }
 
-function mapVatRateToUzPercent(
-	vatRate: AcquiringReceiptLineInput["vatRate"],
-): number {
-	const canonical = normalizeHamiltonVatRate(vatRate);
-	switch (canonical) {
-		case "vat12":
-		case "vat12_112":
-			return 12;
-		case "vat0":
-		case "none":
-			return 0;
-		case "vat5":
-		case "vat5_105":
-			return 5;
-		case "vat7":
-		case "vat7_107":
-			return 7;
-		case "vat10":
-		case "vat10_110":
-			return 10;
-		case "vat20":
-		case "vat20_120":
-			return 20;
-		case "vat22":
-		case "vat22_122":
-			return 22;
-		default:
-			return 0;
-	}
-}
-
 /**
  * Validates and builds Payme `detail.items` for `soliq.uz` fiscalization.
  * Strictly requires 17-digit IKPU (MXIK) and non-empty `package_code` per item.
@@ -158,7 +127,7 @@ export function buildPaymeFiscalDetail(params: {
 			count: safeBigIntToNumber(line.quantity, "payme.item.count"),
 			code: ikpuCheck.normalized,
 			package_code: pkgCode,
-			vat_percent: mapVatRateToUzPercent(line.vatRate),
+			vat_percent: mapVatRateToUzPercent(line.vatRate, "payme"),
 		};
 	});
 

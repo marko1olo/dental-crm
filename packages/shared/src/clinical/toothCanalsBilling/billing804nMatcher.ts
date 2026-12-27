@@ -205,7 +205,7 @@ export const ORDER_804N_THERAPY_CATALOG = {
 	inlayVeneerRestoration: {
 		code: "A16.07.003",
 		title: "Восстановление зуба вкладками, виниром, полукоронкой",
-		category: "Терапевтическая стоматология",
+		category: "Ортопедическая стоматология",
 		price: 15000,
 	},
 } as const;

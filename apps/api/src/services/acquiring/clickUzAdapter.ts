@@ -10,7 +10,6 @@
 
 import crypto from "node:crypto";
 import { validateUzIkpu } from "@dental/shared";
-import { normalizeHamiltonVatRate } from "@dental/shared/finance";
 import { timingSafeSecretEqual } from "../../utils/timingSafeSecretEqual.js";
 import {
 	AcquiringConfigError,
@@ -33,6 +32,7 @@ import {
 	assertReceiptLinesMatchTotal,
 	formatKopecksDecimalString,
 	type IntegrationHealthProbeResult,
+	mapVatRateToUzPercent,
 	parseDecimalStringToKopecksBigInt,
 	readStringProp,
 	safeBigIntToNumber,
@@ -59,37 +59,6 @@ export interface ClickOfdItem {
 	readonly Price: number;
 	readonly Amount: number;
 	readonly VATPercent: number;
-}
-
-function mapVatRateToClickPercent(
-	vatRate: AcquiringReceiptLineInput["vatRate"],
-): number {
-	const canonical = normalizeHamiltonVatRate(vatRate);
-	switch (canonical) {
-		case "vat12":
-		case "vat12_112":
-			return 12;
-		case "vat0":
-		case "none":
-			return 0;
-		case "vat5":
-		case "vat5_105":
-			return 5;
-		case "vat7":
-		case "vat7_107":
-			return 7;
-		case "vat10":
-		case "vat10_110":
-			return 10;
-		case "vat20":
-		case "vat20_120":
-			return 20;
-		case "vat22":
-		case "vat22_122":
-			return 22;
-		default:
-			return 0;
-	}
 }
 
 export function buildClickOfdItems(params: {
@@ -131,7 +100,7 @@ export function buildClickOfdItems(params: {
 			PackageCode: pkgCode,
 			Price: safeBigIntToNumber(line.unitPriceKopecks, "click.item.Price"),
 			Amount: safeBigIntToNumber(line.quantity, "click.item.Amount"),
-			VATPercent: mapVatRateToClickPercent(line.vatRate),
+			VATPercent: mapVatRateToUzPercent(line.vatRate, "click"),
 		};
 	});
 }

@@ -30,7 +30,6 @@
 
 import crypto from "node:crypto";
 import https from "node:https";
-import type { CanonicalHamiltonVatRate } from "@dental/shared/finance";
 import { validateExternalHttpUrl } from "../../../ai/c1c4/ssrfEgressGuard.js";
 import { outboundCircuitBreakerRegistry } from "../../../lib/outboundCircuitBreaker.js";
 import { createApiLogger, safeLogError } from "../../../observability/index.js";
@@ -45,6 +44,8 @@ import {
 	type CloudKktReceiptInput,
 	type CloudKktStatusResult,
 	type CloudKktTaxSystem,
+	type CloudKktVatRateTable,
+	createCloudKktVatMapper,
 	type ICloudKktProviderAdapter,
 	isPlainRecord,
 	kopecksToJsonRubleNumber,
@@ -140,49 +141,33 @@ export interface OrangeDataTaxMapping {
 	readonly omitTaxSum: boolean;
 }
 
+const ORANGE_DATA_VAT_TABLE: CloudKktVatRateTable<OrangeDataTaxMapping> = {
+	vat22: { taxCode: 1, requiresUseTax20: false, omitTaxSum: false },
+	vat20: { taxCode: 1, requiresUseTax20: true, omitTaxSum: false },
+	vat10: { taxCode: 2, requiresUseTax20: false, omitTaxSum: false },
+	vat22_122: { taxCode: 3, requiresUseTax20: false, omitTaxSum: false },
+	vat20_120: { taxCode: 3, requiresUseTax20: true, omitTaxSum: false },
+	vat10_110: { taxCode: 4, requiresUseTax20: false, omitTaxSum: false },
+	vat0: { taxCode: 5, requiresUseTax20: false, omitTaxSum: true },
+	none: { taxCode: 6, requiresUseTax20: false, omitTaxSum: true },
+	vat5: { taxCode: 7, requiresUseTax20: false, omitTaxSum: false },
+	vat7: { taxCode: 8, requiresUseTax20: false, omitTaxSum: false },
+	vat5_105: { taxCode: 9, requiresUseTax20: false, omitTaxSum: false },
+	vat7_107: { taxCode: 10, requiresUseTax20: false, omitTaxSum: false },
+};
+
 /**
  * Maps canonical Hamilton VAT rate to OrangeData API v2 `tax` code (effective 01.01.2026).
  * Since 01.01.2026 codes `1` and `3` default to 22% / 22/122; legacy 20% / 20/120 requires
  * root `useTax20: true` and cannot be mixed with 22% / 22/122 in the same receipt.
  */
-export function mapVatRateToOrangeDataTax(
-	vatRate: CanonicalHamiltonVatRate,
-): OrangeDataTaxMapping {
-	switch (vatRate) {
-		case "vat22":
-			return { taxCode: 1, requiresUseTax20: false, omitTaxSum: false };
-		case "vat20":
-			return { taxCode: 1, requiresUseTax20: true, omitTaxSum: false };
-		case "vat10":
-			return { taxCode: 2, requiresUseTax20: false, omitTaxSum: false };
-		case "vat22_122":
-			return { taxCode: 3, requiresUseTax20: false, omitTaxSum: false };
-		case "vat20_120":
-			return { taxCode: 3, requiresUseTax20: true, omitTaxSum: false };
-		case "vat10_110":
-			return { taxCode: 4, requiresUseTax20: false, omitTaxSum: false };
-		case "vat0":
-			return { taxCode: 5, requiresUseTax20: false, omitTaxSum: true };
-		case "none":
-			return { taxCode: 6, requiresUseTax20: false, omitTaxSum: true };
-		case "vat5":
-			return { taxCode: 7, requiresUseTax20: false, omitTaxSum: false };
-		case "vat7":
-			return { taxCode: 8, requiresUseTax20: false, omitTaxSum: false };
-		case "vat5_105":
-			return { taxCode: 9, requiresUseTax20: false, omitTaxSum: false };
-		case "vat7_107":
-			return { taxCode: 10, requiresUseTax20: false, omitTaxSum: false };
-		case "vat12":
-		case "vat12_112":
-		default:
-			throw new OrangeDataGatewayError(
-				"CLOUD_KKT_FISCAL_INVARIANT_ERROR",
-				`OrangeData (РФ) не поддерживает ставку НДС "${String(vatRate)}".`,
-				400,
-			);
-	}
-}
+export const mapVatRateToOrangeDataTax = createCloudKktVatMapper(
+	ORANGE_DATA_PROVIDER_CODE,
+	"OrangeData (РФ)",
+	ORANGE_DATA_VAT_TABLE,
+	(message) =>
+		new OrangeDataGatewayError("CLOUD_KKT_FISCAL_INVARIANT_ERROR", message, 400),
+);
 
 export function mapTaxSystemToOrangeData(taxSystem: CloudKktTaxSystem): number {
 	switch (taxSystem) {

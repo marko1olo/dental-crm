@@ -374,6 +374,45 @@ export function kopecksToJsonRubleNumber(kopecks: bigint): number {
 	return num;
 }
 
+export type RfCloudKktVatRate = Exclude<
+	CanonicalHamiltonVatRate,
+	"vat12" | "vat12_112"
+>;
+
+export type CloudKktVatRateTable<TValue> = Readonly<
+	Record<RfCloudKktVatRate, TValue>
+>;
+
+/**
+ * Shared declarative VAT mapper factory for RF cloud KKT providers (SSOT).
+ * Rejects non-RF rates (`vat12`, `vat12_112`) and unknown prototype keys fail-closed (HTTP 400).
+ */
+export function createCloudKktVatMapper<TValue>(
+	providerCode: CloudKktProviderCode,
+	providerLabel: string,
+	table: CloudKktVatRateTable<TValue>,
+	createError?: (message: string) => CloudKktGatewayError,
+): (vatRate: CanonicalHamiltonVatRate) => TValue {
+	return (vatRate: CanonicalHamiltonVatRate): TValue => {
+		if (
+			vatRate === "vat12" ||
+			vatRate === "vat12_112" ||
+			!Object.prototype.hasOwnProperty.call(table, vatRate)
+		) {
+			const message = `${providerLabel} не поддерживает ставку НДС "${String(vatRate)}".`;
+			throw createError
+				? createError(message)
+				: new CloudKktGatewayError(
+						providerCode,
+						"CLOUD_KKT_FISCAL_INVARIANT_ERROR",
+						message,
+						400,
+					);
+		}
+		return table[vatRate];
+	};
+}
+
 export function resolveTag1054Code(opType: CloudKktOperationType): 1 | 2 | 3 | 4 {
 	switch (opType) {
 		case "income":

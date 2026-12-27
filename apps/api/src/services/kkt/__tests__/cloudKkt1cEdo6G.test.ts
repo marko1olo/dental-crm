@@ -71,8 +71,15 @@ import {
 	LifePayAdapter,
 	loadClinicCloudKktContextInTx,
 	mapVatRateToCloudKassirVat,
+	mapVatRateToEvotorTax,
+	mapVatRateToFermaVat,
+	mapVatRateToKomtetVat,
 	mapVatRateToLifePayTax,
 	mapVatRateToModulKassaTag,
+	mapVatRateToOrangeDataTax,
+	EvotorCloudGatewayError,
+	OfdRuFermaGatewayError,
+	OrangeDataGatewayError,
 	ModulKassaAdapter,
 } from "../providers/index.js";
 import {
@@ -1764,9 +1771,46 @@ describe("H-25 (W51) 6G Inquisition Suite: Cloud KKT + 1C EnterpriseData 1.15 + 
 		);
 
 		// LifePay RF: https://life-pay.ru/cloud-print
+		assert.equal(mapVatRateToLifePayTax("none"), "none");
 		assert.equal(mapVatRateToLifePayTax("vat22"), "vat22");
 		assert.equal(mapVatRateToLifePayTax("vat22_122"), "vat122");
 		assert.throws(() => mapVatRateToLifePayTax("vat12"), CloudKktGatewayError);
+
+		// Komtet Kassa RF: https://kassa.komtet.ru/
+		assert.equal(mapVatRateToKomtetVat("none"), "no");
+		assert.equal(mapVatRateToKomtetVat("vat5"), "5");
+		assert.equal(mapVatRateToKomtetVat("vat7_107"), "107");
+		assert.equal(mapVatRateToKomtetVat("vat22"), "22");
+		assert.equal(mapVatRateToKomtetVat("vat22_122"), "122");
+		assert.throws(() => mapVatRateToKomtetVat("vat12"), CloudKktGatewayError);
+		assert.throws(() => mapVatRateToKomtetVat("vat12_112"), CloudKktGatewayError);
+
+		// SSOT declarative mapper preserves provider-specific error subclasses and rejects prototype keys
+		const all7Mappers: ReadonlyArray<{
+			readonly name: string;
+			readonly fn: (r: Parameters<typeof mapVatRateToCloudKassirVat>[0]) => unknown;
+			readonly errClass: typeof CloudKktGatewayError;
+		}> = [
+			{ name: "cloud_kassir", fn: mapVatRateToCloudKassirVat, errClass: CloudKktGatewayError },
+			{ name: "evotor_cloud", fn: mapVatRateToEvotorTax, errClass: EvotorCloudGatewayError },
+			{ name: "komtet_kassa", fn: mapVatRateToKomtetVat, errClass: CloudKktGatewayError },
+			{ name: "life_pay", fn: mapVatRateToLifePayTax, errClass: CloudKktGatewayError },
+			{ name: "modul_kassa", fn: mapVatRateToModulKassaTag, errClass: CloudKktGatewayError },
+			{ name: "ofd_ru_ferma", fn: mapVatRateToFermaVat, errClass: OfdRuFermaGatewayError },
+			{ name: "orange_data", fn: mapVatRateToOrangeDataTax, errClass: OrangeDataGatewayError },
+		];
+		for (const entry of all7Mappers) {
+			for (const badRate of ["vat12", "vat12_112", "toString", "constructor"] as const) {
+				assert.throws(
+					() => entry.fn(badRate as Parameters<typeof mapVatRateToCloudKassirVat>[0]),
+					(err: unknown) =>
+						err instanceof entry.errClass &&
+						err.code === "CLOUD_KKT_FISCAL_INVARIANT_ERROR" &&
+						err.statusCode === 400,
+					`${entry.name} must reject ${badRate} with ${entry.errClass.name}`,
+				);
+			}
+		}
 
 		// kkmserver RegisterCheck Tax percentages: https://kkmserver.ru/
 		assert.equal(mapTag1199ToKkmServerTax(6), -1);

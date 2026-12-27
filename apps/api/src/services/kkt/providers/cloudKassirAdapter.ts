@@ -11,7 +11,6 @@
  */
 
 import crypto from "node:crypto";
-import type { CanonicalHamiltonVatRate } from "@dental/shared/finance";
 import {
 	allocateCloudKktReceiptWithHamilton,
 	CloudKktConfigError,
@@ -23,9 +22,11 @@ import {
 	type CloudKktReceiptInput,
 	type CloudKktStatusResult,
 	type CloudKktTaxSystem,
+	type CloudKktVatRateTable,
 	type CloudKktWebhookEvent,
 	CloudKktWebhookAuthError,
 	type CloudKktWebhookVerifyInput,
+	createCloudKktVatMapper,
 	type ICloudKktProviderAdapter,
 	isPlainRecord,
 	kopecksToJsonRubleNumber,
@@ -44,49 +45,30 @@ export interface CloudKassirAdapterConfig {
 	readonly transport?: CloudKktHttpTransportOptions | undefined;
 }
 
+const CLOUD_KASSIR_VAT_TABLE: CloudKktVatRateTable<number | null> = {
+	none: null,
+	vat0: 0,
+	vat5: 5,
+	vat7: 7,
+	vat5_105: 105,
+	vat7_107: 107,
+	vat10: 10,
+	vat10_110: 110,
+	vat20: 20,
+	vat20_120: 120,
+	vat22: 22,
+	vat22_122: 122,
+};
+
 /**
  * Maps canonical Hamilton VAT rate to CloudKassir (RF) `vat` value:
  * https://cloudkassir.ru/ (API Кассы, effective 01.01.2026: 22 and 122 added).
  */
-export function mapVatRateToCloudKassirVat(
-	vatRate: CanonicalHamiltonVatRate,
-): number | null {
-	switch (vatRate) {
-		case "none":
-			return null;
-		case "vat0":
-			return 0;
-		case "vat5":
-			return 5;
-		case "vat7":
-			return 7;
-		case "vat5_105":
-			return 105;
-		case "vat7_107":
-			return 107;
-		case "vat10":
-			return 10;
-		case "vat10_110":
-			return 110;
-		case "vat20":
-			return 20;
-		case "vat20_120":
-			return 120;
-		case "vat22":
-			return 22;
-		case "vat22_122":
-			return 122;
-		case "vat12":
-		case "vat12_112":
-		default:
-			throw new CloudKktGatewayError(
-				"cloud_kassir",
-				"CLOUD_KKT_FISCAL_INVARIANT_ERROR",
-				`CloudKassir (РФ) не поддерживает ставку НДС "${String(vatRate)}".`,
-				400,
-			);
-	}
-}
+export const mapVatRateToCloudKassirVat = createCloudKktVatMapper(
+	"cloud_kassir",
+	"CloudKassir (РФ)",
+	CLOUD_KASSIR_VAT_TABLE,
+);
 
 function mapCloudKassirTaxationSystem(taxSystem: CloudKktTaxSystem): number {
 	switch (taxSystem) {

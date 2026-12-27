@@ -26,7 +26,6 @@
  */
 
 import crypto from "node:crypto";
-import { normalizeHamiltonVatRate } from "@dental/shared/finance";
 import { createApiLogger, safeLogError } from "../../observability/index.js";
 import { timingSafeSecretEqual } from "../../utils/timingSafeSecretEqual.js";
 import { ssrfSafeFetchJson } from "../openPlatform/ssrfSafeFetch.js";
@@ -46,10 +45,12 @@ import {
 	type AcquiringRefundInput,
 	type AcquiringRefundResult,
 	type AcquiringTaxSystem,
+	type AcquiringVatRateTable,
 	type AcquiringWebhookEventType,
 	type AcquiringWebhookVerifiedEvent,
 	type AcquiringWebhookVerifyInput,
 	assertPositiveKopecksBigInt,
+	createRfAcquiringVatMapper,
 	type IntegrationHealthProbeResult,
 	isAcquirerFiscalizing,
 	isPlainRecord,
@@ -150,49 +151,36 @@ export interface SberbankWebhookVerifiedEvent
 	readonly providerCode: SberbankEcomProviderCode;
 }
 
+const SBERBANK_VAT_TABLE: AcquiringVatRateTable<number> = {
+	none: 0,
+	vat0: 1,
+	vat10: 2,
+	vat10_110: 4,
+	vat20: 6,
+	vat20_120: 7,
+	vat5: 10,
+	vat5_105: 11,
+	vat7: 12,
+	vat7_107: 13,
+	vat22: 14,
+	vat22_122: 15,
+};
+
 /**
  * Maps canonical Hamilton VAT rate to Sberbank/RBS `orderBundle` `tax.taxType` (2026).
  * Source: RBS/Sberbank acquiring fiscal spec (`10`=5%, `11`=5/105, `12`=7%, `13`=7/107, `14`=22%, `15`=22/122).
  */
-export function mapVatRateToSberbankTaxType(
-	vatRate: AcquiringReceiptLineInput["vatRate"],
-): number {
-	const canonical = normalizeHamiltonVatRate(vatRate);
-	switch (canonical) {
-		case "none":
-			return 0;
-		case "vat0":
-			return 1;
-		case "vat10":
-			return 2;
-		case "vat10_110":
-			return 4;
-		case "vat20":
-			return 6;
-		case "vat20_120":
-			return 7;
-		case "vat5":
-			return 10;
-		case "vat5_105":
-			return 11;
-		case "vat7":
-			return 12;
-		case "vat7_107":
-			return 13;
-		case "vat22":
-			return 14;
-		case "vat22_122":
-			return 15;
-		case "vat12":
-		case "vat12_112":
-		default:
-			throw new SberbankEcomGatewayError(
-				"ACQUIRING_FISCAL_INVARIANT_ERROR",
-				`Сбербанк эквайринг (РФ) не поддерживает ставку НДС "${String(vatRate)}".`,
-				400,
-			);
-	}
-}
+export const mapVatRateToSberbankTaxType = createRfAcquiringVatMapper(
+	SBERBANK_ECOM_PROVIDER_CODE,
+	"Сбербанк эквайринг (РФ)",
+	SBERBANK_VAT_TABLE,
+	(message) =>
+		new SberbankEcomGatewayError(
+			"ACQUIRING_FISCAL_INVARIANT_ERROR",
+			message,
+			400,
+		),
+);
 
 function mapTaxSystemToSberbankCode(taxSystem: AcquiringTaxSystem): number {
 	switch (taxSystem) {

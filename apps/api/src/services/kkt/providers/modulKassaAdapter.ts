@@ -12,11 +12,9 @@
 import crypto from "node:crypto";
 import { resolveValidIanaTimeZone } from "@dental/shared";
 import { formatInClinicTz } from "@dental/shared/time/clinicTime";
-import type { CanonicalHamiltonVatRate } from "@dental/shared/finance";
 import {
 	allocateCloudKktReceiptWithHamilton,
 	CloudKktConfigError,
-	CloudKktGatewayError,
 	type CloudKktDispatchResult,
 	type CloudKktHealthProbeResult,
 	type CloudKktHttpTransportOptions,
@@ -26,9 +24,11 @@ import {
 	type CloudKktReceiptInput,
 	type CloudKktStatusResult,
 	type CloudKktTaxSystem,
+	type CloudKktVatRateTable,
 	type CloudKktWebhookEvent,
 	CloudKktWebhookAuthError,
 	type CloudKktWebhookVerifyInput,
+	createCloudKktVatMapper,
 	type ICloudKktProviderAdapter,
 	isPlainRecord,
 	kopecksToJsonRubleNumber,
@@ -49,51 +49,35 @@ export interface ModulKassaAdapterConfig {
 	readonly transport?: CloudKktHttpTransportOptions | undefined;
 }
 
+const MODUL_KASSA_VAT_TABLE: CloudKktVatRateTable<{
+	readonly vatTag: number;
+	readonly vatCode: string;
+}> = {
+	none: { vatTag: 1105, vatCode: "NONE" },
+	vat0: { vatTag: 1104, vatCode: "VAT0" },
+	vat5: { vatTag: 1109, vatCode: "VAT5" },
+	vat7: { vatTag: 1110, vatCode: "VAT7" },
+	vat5_105: { vatTag: 1111, vatCode: "VAT5_105" },
+	vat7_107: { vatTag: 1112, vatCode: "VAT7_107" },
+	vat10: { vatTag: 1103, vatCode: "VAT10" },
+	vat10_110: { vatTag: 1107, vatCode: "VAT10_110" },
+	vat20: { vatTag: 1102, vatCode: "VAT20" },
+	vat20_120: { vatTag: 1106, vatCode: "VAT20_120" },
+	vat22: { vatTag: 1113, vatCode: "VAT22" },
+	vat22_122: { vatTag: 1114, vatCode: "VAT22_122" },
+};
+
 /**
  * Maps canonical Hamilton VAT rate to ModulKassa `vatTag` (support.modulkassa.ru / api/fn/v1/doc):
  * 1102=20%, 1103=10%, 1104=0%, 1105=NONE, 1106=20/120, 1107=10/110,
  * 1109=5%, 1110=7%, 1111=5/105, 1112=7/107, 1113=22%, 1114=22/122.
  * Note: 1108 is skipped by ModulKassa (unlike PayAnyWay which uses 1108 for 5%).
  */
-export function mapVatRateToModulKassaTag(
-	vatRate: CanonicalHamiltonVatRate,
-): { readonly vatTag: number; readonly vatCode: string } {
-	switch (vatRate) {
-		case "none":
-			return { vatTag: 1105, vatCode: "NONE" };
-		case "vat0":
-			return { vatTag: 1104, vatCode: "VAT0" };
-		case "vat5":
-			return { vatTag: 1109, vatCode: "VAT5" };
-		case "vat7":
-			return { vatTag: 1110, vatCode: "VAT7" };
-		case "vat5_105":
-			return { vatTag: 1111, vatCode: "VAT5_105" };
-		case "vat7_107":
-			return { vatTag: 1112, vatCode: "VAT7_107" };
-		case "vat10":
-			return { vatTag: 1103, vatCode: "VAT10" };
-		case "vat10_110":
-			return { vatTag: 1107, vatCode: "VAT10_110" };
-		case "vat20":
-			return { vatTag: 1102, vatCode: "VAT20" };
-		case "vat20_120":
-			return { vatTag: 1106, vatCode: "VAT20_120" };
-		case "vat22":
-			return { vatTag: 1113, vatCode: "VAT22" };
-		case "vat22_122":
-			return { vatTag: 1114, vatCode: "VAT22_122" };
-		case "vat12":
-		case "vat12_112":
-		default:
-			throw new CloudKktGatewayError(
-				"modul_kassa",
-				"CLOUD_KKT_FISCAL_INVARIANT_ERROR",
-				`МодульКасса (РФ) не поддерживает ставку НДС "${String(vatRate)}".`,
-				400,
-			);
-	}
-}
+export const mapVatRateToModulKassaTag = createCloudKktVatMapper(
+	"modul_kassa",
+	"МодульКасса (РФ)",
+	MODUL_KASSA_VAT_TABLE,
+);
 
 function mapModulTaxMode(taxSystem: CloudKktTaxSystem): string {
 	switch (taxSystem) {

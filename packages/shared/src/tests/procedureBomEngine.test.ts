@@ -43,10 +43,12 @@ describe("Clinical Procedure BOM & Material Deduction Engine (procedureBomEngine
 		assert.ok(endoSkus.includes("MAT-SEAL-01")); // Epoxy Sealer
 		assert.ok(endoSkus.includes("MAT-GUTT-01")); // Gutta-percha
 
-		// A16.07.006 — Удаление зуба сложное
-		const bomSurgery = getStandardBOMForProcedure("A16.07.006");
+		// A16.07.001.003 — Удаление зуба сложное (A16.07.006 — протезирование на имплантате)
+		const bomSurgery = getStandardBOMForProcedure("A16.07.001.003");
 		assert.ok(bomSurgery);
+		assert.equal(bomSurgery.code804n, "A16.07.001.003");
 		assert.equal(bomSurgery.category, "surgery");
+		assert.equal(getStandardBOMForProcedure("A16.07.006"), undefined);
 		const surgSkus = bomSurgery.materials.map((m) => m.sku);
 		assert.ok(surgSkus.includes("MAT-SCALP-01")); // Scalpel blade 15C
 		assert.ok(surgSkus.includes("MAT-SUTR-01")); // Vicryl suture 4-0

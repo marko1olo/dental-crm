@@ -10,11 +10,9 @@
  */
 
 import crypto from "node:crypto";
-import type { CanonicalHamiltonVatRate } from "@dental/shared/finance";
 import {
 	allocateCloudKktReceiptWithHamilton,
 	CloudKktConfigError,
-	CloudKktGatewayError,
 	type CloudKktDispatchResult,
 	type CloudKktHealthProbeResult,
 	type CloudKktHttpTransportOptions,
@@ -24,9 +22,11 @@ import {
 	type CloudKktReceiptInput,
 	type CloudKktStatusResult,
 	type CloudKktTaxSystem,
+	type CloudKktVatRateTable,
 	type CloudKktWebhookEvent,
 	CloudKktWebhookAuthError,
 	type CloudKktWebhookVerifyInput,
+	createCloudKktVatMapper,
 	type ICloudKktProviderAdapter,
 	isPlainRecord,
 	kopecksToJsonRubleNumber,
@@ -47,45 +47,26 @@ export interface KomtetKassaAdapterConfig {
 	readonly transport?: CloudKktHttpTransportOptions | undefined;
 }
 
-export function mapVatRateToKomtetVat(
-	vatRate: CanonicalHamiltonVatRate,
-): string {
-	switch (vatRate) {
-		case "none":
-			return "no";
-		case "vat0":
-			return "0";
-		case "vat5":
-			return "5";
-		case "vat7":
-			return "7";
-		case "vat5_105":
-			return "105";
-		case "vat7_107":
-			return "107";
-		case "vat10":
-			return "10";
-		case "vat10_110":
-			return "110";
-		case "vat20":
-			return "20";
-		case "vat20_120":
-			return "120";
-		case "vat22":
-			return "22";
-		case "vat22_122":
-			return "122";
-		case "vat12":
-		case "vat12_112":
-		default:
-			throw new CloudKktGatewayError(
-				"komtet_kassa",
-				"CLOUD_KKT_FISCAL_INVARIANT_ERROR",
-				`Комтет Касса (РФ) не поддерживает ставку НДС "${String(vatRate)}".`,
-				400,
-			);
-	}
-}
+const KOMTET_VAT_TABLE: CloudKktVatRateTable<string> = {
+	none: "no",
+	vat0: "0",
+	vat5: "5",
+	vat7: "7",
+	vat5_105: "105",
+	vat7_107: "107",
+	vat10: "10",
+	vat10_110: "110",
+	vat20: "20",
+	vat20_120: "120",
+	vat22: "22",
+	vat22_122: "122",
+};
+
+export const mapVatRateToKomtetVat = createCloudKktVatMapper(
+	"komtet_kassa",
+	"Комтет Касса (РФ)",
+	KOMTET_VAT_TABLE,
+);
 
 export function computeKomtetHmacMd5(
 	method: "GET" | "POST",

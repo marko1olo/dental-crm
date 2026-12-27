@@ -10,7 +10,6 @@
  */
 
 import crypto from "node:crypto";
-import { normalizeHamiltonVatRate } from "@dental/shared/finance";
 import { createApiLogger, safeLogError } from "../../observability/index.js";
 import { timingSafeSecretEqual } from "../../utils/timingSafeSecretEqual.js";
 import {
@@ -27,12 +26,14 @@ import {
 	type AcquiringRefundInput,
 	type AcquiringRefundResult,
 	type AcquiringTaxSystem,
+	type AcquiringVatRateTable,
 	type AcquiringWebhookEventType,
 	type AcquiringWebhookVerifiedEvent,
 	type AcquiringWebhookVerifyInput,
 	AcquiringWebhookVerificationError,
 	assertPositiveKopecksBigInt,
 	assertReceiptLinesMatchTotal,
+	createRfAcquiringVatMapper,
 	type IntegrationHealthProbeResult,
 	isAcquirerFiscalizing,
 	isPlainRecord,
@@ -66,39 +67,26 @@ const ALFA_SIGNATURE_EXCLUDED_KEYS = new Set([
 
 // Official RBS / Alfa-Bank taxType codes (https://ecomtest.rbsuat.com / rbsuat.com register.do & refund.do):
 // 0=none, 1=0%, 2=10%, 4=10/110, 6=20%, 7=20/120, 10=5%, 11=5/105, 12=7%, 13=7/107, 14=22%, 15=22/122
-function mapVatRateToAlfaTaxType(
-	vatRate: AcquiringReceiptLineInput["vatRate"],
-): number {
-	const canonical = normalizeHamiltonVatRate(vatRate);
-	switch (canonical) {
-		case "none":
-			return 0;
-		case "vat0":
-			return 1;
-		case "vat10":
-			return 2;
-		case "vat20":
-			return 6;
-		case "vat22":
-			return 14;
-		case "vat10_110":
-			return 4;
-		case "vat20_120":
-			return 7;
-		case "vat22_122":
-			return 15;
-		case "vat5":
-			return 10;
-		case "vat7":
-			return 12;
-		case "vat5_105":
-			return 11;
-		case "vat7_107":
-			return 13;
-		default:
-			return 0;
-	}
-}
+const ALFA_VAT_TABLE: AcquiringVatRateTable<number> = {
+	none: 0,
+	vat0: 1,
+	vat10: 2,
+	vat10_110: 4,
+	vat20: 6,
+	vat20_120: 7,
+	vat5: 10,
+	vat5_105: 11,
+	vat7: 12,
+	vat7_107: 13,
+	vat22: 14,
+	vat22_122: 15,
+};
+
+export const mapVatRateToAlfaTaxType = createRfAcquiringVatMapper(
+	"alfa",
+	"Альфа-Банк (РФ)",
+	ALFA_VAT_TABLE,
+);
 
 function mapTaxSystemToAlfaCode(taxSystem: AcquiringTaxSystem): number {
 	switch (taxSystem) {

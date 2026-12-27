@@ -23,7 +23,6 @@
  */
 
 import {
-	type CanonicalHamiltonVatRate,
 	HamiltonInvariantError,
 	splitMixedVatReceiptBigInt,
 } from "@dental/shared/finance";
@@ -39,6 +38,8 @@ import {
 	type CloudKktMeasure,
 	type CloudKktReceiptInput,
 	type CloudKktStatusResult,
+	type CloudKktVatRateTable,
+	createCloudKktVatMapper,
 	type ICloudKktProviderAdapter,
 	isPlainRecord,
 	kopecksToJsonRubleNumber,
@@ -119,47 +120,31 @@ export type EvotorVatEnum =
 	| "VAT_22"
 	| "VAT_22_122";
 
+const EVOTOR_VAT_TABLE: CloudKktVatRateTable<EvotorVatEnum> = {
+	none: "NO_VAT",
+	vat0: "VAT_0",
+	vat5: "VAT_5",
+	vat5_105: "VAT_5_105",
+	vat7: "VAT_7",
+	vat7_107: "VAT_7_107",
+	vat10: "VAT_10",
+	vat10_110: "VAT_10_110",
+	vat20: "VAT_20",
+	vat20_120: "VAT_20_120",
+	vat22: "VAT_22",
+	vat22_122: "VAT_22_122",
+};
+
 /**
  * Maps canonical Hamilton VAT rate to Evotor MobCashier `tax` enum (2026).
  */
-export function mapVatRateToEvotorTax(
-	vatRate: CanonicalHamiltonVatRate,
-): EvotorVatEnum {
-	switch (vatRate) {
-		case "none":
-			return "NO_VAT";
-		case "vat0":
-			return "VAT_0";
-		case "vat5":
-			return "VAT_5";
-		case "vat5_105":
-			return "VAT_5_105";
-		case "vat7":
-			return "VAT_7";
-		case "vat7_107":
-			return "VAT_7_107";
-		case "vat10":
-			return "VAT_10";
-		case "vat10_110":
-			return "VAT_10_110";
-		case "vat20":
-			return "VAT_20";
-		case "vat20_120":
-			return "VAT_20_120";
-		case "vat22":
-			return "VAT_22";
-		case "vat22_122":
-			return "VAT_22_122";
-		case "vat12":
-		case "vat12_112":
-		default:
-			throw new EvotorCloudGatewayError(
-				"CLOUD_KKT_FISCAL_INVARIANT_ERROR",
-				`Эвотор (РФ) не поддерживает ставку НДС "${String(vatRate)}".`,
-				400,
-			);
-	}
-}
+export const mapVatRateToEvotorTax = createCloudKktVatMapper(
+	EVOTOR_CLOUD_PROVIDER_CODE,
+	"Эвотор (РФ)",
+	EVOTOR_VAT_TABLE,
+	(message) =>
+		new EvotorCloudGatewayError("CLOUD_KKT_FISCAL_INVARIANT_ERROR", message, 400),
+);
 
 function mapMeasureToEvotorRu(measure: CloudKktMeasure): string {
 	switch (measure) {

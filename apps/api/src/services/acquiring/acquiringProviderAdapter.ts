@@ -14,6 +14,7 @@ import type {
 	HamiltonVatRateInput,
 	MixedVatAllocatedLineBigInt,
 } from "@dental/shared/finance";
+import { normalizeHamiltonVatRate } from "@dental/shared/finance";
 import { z } from "zod";
 import { formatKopecksDecimalString } from "../../lib/moneyBigint.js";
 import type { OutboundCircuitBreakerOptions } from "../../lib/outboundCircuitBreaker.js";
@@ -228,6 +229,93 @@ export interface AcquiringReceiptLineInput {
 	readonly markingCode?: string | undefined;
 	readonly ikpuCode17?: string | undefined;
 	readonly packageCode?: string | undefined;
+}
+
+export type RfAcquiringVatRate = Exclude<
+	CanonicalHamiltonVatRate,
+	"vat12" | "vat12_112"
+>;
+
+export type AcquiringVatRateTable<TValue> = Readonly<
+	Record<RfAcquiringVatRate, TValue>
+>;
+
+/**
+ * Shared declarative VAT mapper factory for RF acquiring providers (SSOT).
+ * Normalizes legacy `vat_*` aliases and rejects non-RF rates (`vat12`, `vat12_112`),
+ * unknown runtime strings, and prototype keys fail-closed with HTTP 400.
+ */
+export function createRfAcquiringVatMapper<TValue>(
+	providerCode: AcquiringProviderCode,
+	providerLabel: string,
+	table: AcquiringVatRateTable<TValue>,
+	createError?: ((message: string) => AcquiringGatewayError) | undefined,
+): (vatRate: AcquiringReceiptLineInput["vatRate"]) => TValue {
+	const reject = (rawVatRate: unknown): never => {
+		const message = `${providerLabel} не поддерживает ставку НДС "${String(rawVatRate)}".`;
+		throw createError
+			? createError(message)
+			: new AcquiringGatewayError(
+					providerCode,
+					"ACQUIRING_FISCAL_INVARIANT_ERROR",
+					message,
+					400,
+				);
+	};
+	return (vatRate: AcquiringReceiptLineInput["vatRate"]): TValue => {
+		const canonical =
+			typeof vatRate === "string" ? normalizeHamiltonVatRate(vatRate) : undefined;
+		if (
+			typeof canonical !== "string" ||
+			canonical === "vat12" ||
+			canonical === "vat12_112" ||
+			!Object.prototype.hasOwnProperty.call(table, canonical)
+		) {
+			return reject(vatRate);
+		}
+		return table[canonical];
+	};
+}
+
+const UZ_VAT_PERCENT_TABLE: Readonly<Record<CanonicalHamiltonVatRate, number>> = {
+	none: 0,
+	vat0: 0,
+	vat5: 5,
+	vat5_105: 5,
+	vat7: 7,
+	vat7_107: 7,
+	vat10: 10,
+	vat10_110: 10,
+	vat12: 12,
+	vat12_112: 12,
+	vat20: 20,
+	vat20_120: 20,
+	vat22: 22,
+	vat22_122: 22,
+};
+
+/**
+ * Shared declarative VAT percent mapper for Uzbekistan acquiring providers (`click`, `payme`).
+ * Supports `vat12` / `vat12_112` = 12% and rejects unknown/prototype rates fail-closed (HTTP 400).
+ */
+export function mapVatRateToUzPercent(
+	vatRate: AcquiringReceiptLineInput["vatRate"],
+	providerCode: "click" | "payme" = "payme",
+): number {
+	const canonical =
+		typeof vatRate === "string" ? normalizeHamiltonVatRate(vatRate) : undefined;
+	if (
+		typeof canonical !== "string" ||
+		!Object.prototype.hasOwnProperty.call(UZ_VAT_PERCENT_TABLE, canonical)
+	) {
+		throw new AcquiringGatewayError(
+			providerCode,
+			"ACQUIRING_FISCAL_INVARIANT_ERROR",
+			`Неподдерживаемая ставка НДС "${String(vatRate)}" для провайдера ${providerCode} (Узбекистан).`,
+			400,
+		);
+	}
+	return UZ_VAT_PERCENT_TABLE[canonical];
 }
 
 export function fromHamiltonMixedLines(

@@ -37,11 +37,14 @@ import {
 import { registerAcquiringRoutes } from "../../../routes/acquiring/acquiringRoutes.js";
 import {
 	AcquiringGatewayError,
+	type AcquiringReceiptLineInput,
 	AcquiringWebhookVerificationError,
 	type AcquiringProviderCode,
 	type AcquiringTxRunner,
 	AlfaBankAdapter,
+	buildClickOfdItems,
 	buildCompositeOrderId,
+	buildPaymeFiscalDetail,
 	computeAlfaWebhookHmacHex,
 	computeKaspiWebhookSignatureHex,
 	computeTbankToken,
@@ -50,10 +53,18 @@ import {
 	formatKopecksDecimalString,
 	isPlainRecord,
 	KaspiPayAdapter,
+	mapVatRateToAlfaTaxType,
+	mapVatRateToSberbankTaxType,
+	mapVatRateToTbankTax,
+	mapVatRateToTochkaVatType,
+	mapVatRateToUzPercent,
 	mapVatRateToYookassaVatCode,
 	PaymeUzAdapter,
 	processAcquiringWebhookService,
 	refundAcquiringPaymentService,
+	SberbankEcomGatewayError,
+	computeStripeSignatureHeader,
+	StripeAdapter,
 	TbankEacqAdapter,
 	TochkaBankAdapter,
 	verifyTbankWebhookToken,
@@ -1838,5 +1849,445 @@ describe("W49A / H-21: RF Acquiring Bus (T-Bank, YooKassa, Alfa, Tochka) + Fisca
 		} finally {
 			globalThis.fetch = prevFetch;
 		}
+	});
+
+	it("Fail-closed Amount validation for Stripe (checkPaymentStatus cs_/pi_ & verifyAndParseWebhook, zero ?? 0n)", async () => {
+		const fixedNow = 1_766_650_000;
+		const secret = "whsec_stripe_neg_test";
+		const invalidAmounts: readonly unknown[] = [undefined, null, "", -1, "abc", 10.5, Number.NaN];
+		let stripeResp: Record<string, unknown> = { status: "succeeded" };
+
+		const stripe = new StripeAdapter({
+			secretKey: "sk_test_stripe_neg",
+			webhookSigningSecret: secret,
+			nowSeconds: () => fixedNow,
+			transport: {
+				fetchFn: async () => new Response(JSON.stringify(stripeResp), { status: 200 }),
+			},
+		});
+
+		// 1) checkPaymentStatus: PaymentIntent succeeded (amount_received or fallback amount)
+		for (const badAmt of [...invalidAmounts, 0]) {
+			stripeResp = {
+				id: "pi_neg_1",
+				status: "succeeded",
+				amount: 15_000,
+				...(badAmt === undefined ? { amount_received: undefined } : { amount_received: badAmt }),
+			};
+			if (badAmt === undefined) {
+				stripeResp = { id: "pi_neg_1", status: "succeeded" };
+			}
+			await assert.rejects(
+				() => stripe.checkPaymentStatus({ organizationId: ORG_ID, providerPaymentId: "pi_neg_1" }),
+				(err: unknown) => err instanceof AcquiringGatewayError && err.code === "ACQUIRING_INVALID_RESPONSE",
+				`Expected 502 for PaymentIntent succeeded amount_received=${String(badAmt)}`,
+			);
+		}
+		stripeResp = { id: "pi_ok_1", status: "succeeded", amount: 15_000, amount_received: 15_000 };
+		assert.equal((await stripe.checkPaymentStatus({ organizationId: ORG_ID, providerPaymentId: "pi_ok_1" })).paidKopecks, 15_000n);
+		stripeResp = { id: "pi_hold_1", status: "requires_capture", amount: 15_000, amount_received: 0 };
+		const hold = await stripe.checkPaymentStatus({ organizationId: ORG_ID, providerPaymentId: "pi_hold_1" });
+		assert.equal(hold.status, "waiting_for_capture");
+		assert.equal(hold.paidKopecks, 15_000n);
+		stripeResp = { id: "pi_hold_0", status: "requires_capture", amount: 0, amount_received: 0 };
+		await assert.rejects(
+			() => stripe.checkPaymentStatus({ organizationId: ORG_ID, providerPaymentId: "pi_hold_0" }),
+			(err: unknown) => err instanceof AcquiringGatewayError && err.code === "ACQUIRING_INVALID_RESPONSE",
+		);
+		stripeResp = { id: "pi_ref_0", status: "refunded", amount: 0 };
+		await assert.rejects(
+			() => stripe.checkPaymentStatus({ organizationId: ORG_ID, providerPaymentId: "pi_ref_0" }),
+			(err: unknown) => err instanceof AcquiringGatewayError && err.code === "ACQUIRING_INVALID_RESPONSE",
+		);
+		stripeResp = { id: "pi_cancel_0", status: "canceled", amount: 0 };
+		assert.equal((await stripe.checkPaymentStatus({ organizationId: ORG_ID, providerPaymentId: "pi_cancel_0" })).paidKopecks, 0n);
+
+		// 2) checkPaymentStatus: Checkout Session (amount_total)
+		for (const badAmt of [...invalidAmounts, 0]) {
+			stripeResp = {
+				id: "cs_neg_1",
+				payment_status: "paid",
+				...(badAmt === undefined ? {} : { amount_total: badAmt }),
+			};
+			await assert.rejects(
+				() => stripe.checkPaymentStatus({ organizationId: ORG_ID, providerPaymentId: "cs_neg_1" }),
+				(err: unknown) => err instanceof AcquiringGatewayError && err.code === "ACQUIRING_INVALID_RESPONSE",
+			);
+		}
+		stripeResp = { id: "cs_unpaid_0", payment_status: "unpaid", amount_total: 0 };
+		assert.equal((await stripe.checkPaymentStatus({ organizationId: ORG_ID, providerPaymentId: "cs_unpaid_0" })).paidKopecks, 0n);
+
+		// Missing status fails closed
+		stripeResp = { id: "pi_nostat", amount_received: 15_000 };
+		await assert.rejects(
+			() => stripe.checkPaymentStatus({ organizationId: ORG_ID, providerPaymentId: "pi_nostat" }),
+			(err: unknown) => err instanceof AcquiringGatewayError && err.code === "ACQUIRING_INVALID_RESPONSE",
+		);
+
+		// 3) verifyAndParseWebhook: checkout.session.completed, payment_intent.succeeded, charge.refunded
+		for (const badAmt of [...invalidAmounts, 0]) {
+			const csEvent = {
+				id: "evt_cs_bad",
+				type: "checkout.session.completed",
+				data: {
+					object: {
+						id: "cs_bad_1",
+						payment_status: "paid",
+						...(badAmt === undefined ? {} : { amount_total: badAmt }),
+					},
+				},
+			};
+			const csRaw = Buffer.from(JSON.stringify(csEvent), "utf8");
+			await assert.rejects(
+				() =>
+					stripe.verifyAndParseWebhook({
+						rawBodyBuffer: csRaw,
+						parsedBody: csEvent,
+						headers: { "stripe-signature": computeStripeSignatureHeader(csRaw, secret, fixedNow) },
+					}),
+				(err: unknown) =>
+					err instanceof AcquiringWebhookVerificationError &&
+					err.statusCode === 401 &&
+					err.code === "ACQUIRING_AMOUNT_MISMATCH",
+			);
+
+			const piEvent = {
+				id: "evt_pi_bad",
+				type: "payment_intent.succeeded",
+				data: {
+					object: {
+						id: "pi_bad_1",
+						amount: 15_000,
+						...(badAmt === undefined ? { amount_received: undefined } : { amount_received: badAmt }),
+					},
+				},
+			};
+			if (badAmt === undefined) {
+				piEvent.data.object = { id: "pi_bad_1", amount: 15_000 };
+				const piRawFallback = Buffer.from(JSON.stringify(piEvent), "utf8");
+				const piOk = await stripe.verifyAndParseWebhook({
+					rawBodyBuffer: piRawFallback,
+					parsedBody: piEvent,
+					headers: { "stripe-signature": computeStripeSignatureHeader(piRawFallback, secret, fixedNow) },
+				});
+				assert.equal(piOk.amountKopecks, 15_000n);
+				piEvent.data.object = { id: "pi_bad_1" };
+			}
+			const piRaw = Buffer.from(JSON.stringify(piEvent), "utf8");
+			await assert.rejects(
+				() =>
+					stripe.verifyAndParseWebhook({
+						rawBodyBuffer: piRaw,
+						parsedBody: piEvent,
+						headers: { "stripe-signature": computeStripeSignatureHeader(piRaw, secret, fixedNow) },
+					}),
+				(err: unknown) =>
+					err instanceof AcquiringWebhookVerificationError &&
+					err.statusCode === 401 &&
+					err.code === "ACQUIRING_AMOUNT_MISMATCH",
+			);
+
+			if (badAmt !== undefined) {
+				const refEvent = {
+					id: "evt_ref_bad",
+					type: "charge.refunded",
+					data: { object: { id: "ch_1", payment_intent: "pi_1", amount: 15_000, amount_refunded: badAmt } },
+				};
+				const refRaw = Buffer.from(JSON.stringify(refEvent), "utf8");
+				await assert.rejects(
+					() =>
+						stripe.verifyAndParseWebhook({
+							rawBodyBuffer: refRaw,
+							parsedBody: refEvent,
+							headers: { "stripe-signature": computeStripeSignatureHeader(refRaw, secret, fixedNow) },
+						}),
+					(err: unknown) =>
+						err instanceof AcquiringWebhookVerificationError &&
+						err.statusCode === 401 &&
+						err.code === "ACQUIRING_AMOUNT_MISMATCH",
+				);
+			}
+		}
+
+		// Refund exceeding charge amount fails closed
+		const overRefEvent = {
+			id: "evt_ref_over",
+			type: "charge.refunded",
+			data: { object: { id: "ch_1", payment_intent: "pi_1", amount: 15_000, amount_refunded: 15_001 } },
+		};
+		const overRefRaw = Buffer.from(JSON.stringify(overRefEvent), "utf8");
+		await assert.rejects(
+			() =>
+				stripe.verifyAndParseWebhook({
+					rawBodyBuffer: overRefRaw,
+					parsedBody: overRefEvent,
+					headers: { "stripe-signature": computeStripeSignatureHeader(overRefRaw, secret, fixedNow) },
+				}),
+			(err: unknown) =>
+				err instanceof AcquiringWebhookVerificationError &&
+				err.statusCode === 401 &&
+				err.code === "ACQUIRING_AMOUNT_MISMATCH",
+		);
+	});
+
+	it("P1 Fiscal VAT SSOT: all 5 RF acquirers fail closed (HTTP 400) on vat12/vat12_112/unknown/prototype keys; Click & Payme share UZ 12% mapper", async () => {
+		const callUntyped = <T,>(
+			fn: (vatRate: AcquiringReceiptLineInput["vatRate"]) => T,
+			raw: string,
+		): T => Reflect.apply(fn, undefined, [raw]);
+
+		const rfAdapters: ReadonlyArray<{
+			readonly provider: AcquiringProviderCode;
+			readonly mapper: (vatRate: AcquiringReceiptLineInput["vatRate"]) => number | string;
+			readonly errClass: typeof AcquiringGatewayError;
+			readonly expected: ReadonlyArray<readonly [AcquiringReceiptLineInput["vatRate"], number | string]>;
+		}> = [
+			{
+				provider: "tbank",
+				mapper: mapVatRateToTbankTax,
+				errClass: AcquiringGatewayError,
+				expected: [
+					["none", "none"],
+					["vat_none", "none"],
+					["vat0", "vat0"],
+					["vat5", "vat5"],
+					["vat5_105", "vat105"],
+					["vat7", "vat7"],
+					["vat7_107", "vat107"],
+					["vat10", "vat10"],
+					["vat10_110", "vat110"],
+					["vat20", "vat20"],
+					["vat20_120", "vat120"],
+					["vat22", "vat22"],
+					["vat_22", "vat22"],
+					["vat22_122", "vat122"],
+					["vat_22_122", "vat122"],
+				],
+			},
+			{
+				provider: "tochka",
+				mapper: mapVatRateToTochkaVatType,
+				errClass: AcquiringGatewayError,
+				expected: [
+					["none", "none"],
+					["vat0", "vat0"],
+					["vat5", "vat5"],
+					["vat5_105", "vat105"],
+					["vat7", "vat7"],
+					["vat7_107", "vat107"],
+					["vat10", "vat10"],
+					["vat10_110", "vat110"],
+					["vat20", "vat20"],
+					["vat20_120", "vat120"],
+					["vat22", "vat22"],
+					["vat22_122", "vat122"],
+				],
+			},
+			{
+				provider: "alfa",
+				mapper: mapVatRateToAlfaTaxType,
+				errClass: AcquiringGatewayError,
+				expected: [
+					["none", 0],
+					["vat0", 1],
+					["vat10", 2],
+					["vat10_110", 4],
+					["vat20", 6],
+					["vat20_120", 7],
+					["vat5", 10],
+					["vat5_105", 11],
+					["vat7", 12],
+					["vat7_107", 13],
+					["vat22", 14],
+					["vat22_122", 15],
+				],
+			},
+			{
+				provider: "sberbank",
+				mapper: mapVatRateToSberbankTaxType,
+				errClass: SberbankEcomGatewayError,
+				expected: [
+					["none", 0],
+					["vat0", 1],
+					["vat10", 2],
+					["vat10_110", 4],
+					["vat20", 6],
+					["vat20_120", 7],
+					["vat5", 10],
+					["vat5_105", 11],
+					["vat7", 12],
+					["vat7_107", 13],
+					["vat22", 14],
+					["vat22_122", 15],
+				],
+			},
+			{
+				provider: "yookassa",
+				mapper: mapVatRateToYookassaVatCode,
+				errClass: AcquiringGatewayError,
+				expected: [
+					["none", 1],
+					["vat0", 2],
+					["vat10", 3],
+					["vat20", 4],
+					["vat10_110", 5],
+					["vat20_120", 6],
+					["vat5", 7],
+					["vat7", 8],
+					["vat5_105", 9],
+					["vat7_107", 10],
+					["vat22", 11],
+					["vat22_122", 12],
+				],
+			},
+		];
+
+		const rejectedRates: readonly string[] = [
+			"vat12",
+			"vat_12",
+			"vat12_112",
+			"vat_12_112",
+			"vat99",
+			"toString",
+			"constructor",
+			"",
+		];
+
+		for (const spec of rfAdapters) {
+			for (const [rate, expectedCode] of spec.expected) {
+				assert.equal(
+					spec.mapper(rate),
+					expectedCode,
+					`${spec.provider} mismatch for ${rate}`,
+				);
+			}
+			for (const badRate of rejectedRates) {
+				assert.throws(
+					() => callUntyped(spec.mapper, badRate),
+					(err: unknown) =>
+						err instanceof spec.errClass &&
+						err.providerCode === spec.provider &&
+						err.code === "ACQUIRING_FISCAL_INVARIANT_ERROR" &&
+						err.statusCode === 400,
+					`${spec.provider} must fail closed (HTTP 400) for "${badRate}"`,
+				);
+			}
+		}
+
+		// End-to-end guard: T-Bank rejects vat12 BEFORE outbound HTTP fetch
+		let fetchCalls = 0;
+		const tbank = new TbankEacqAdapter({
+			terminalKey: "TBankVatFailClosed",
+			password: "synthetic-password",
+			transport: {
+				fetchFn: async () => {
+					fetchCalls += 1;
+					return new Response("{}", { status: 200 });
+				},
+			},
+		});
+		await assert.rejects(
+			() =>
+				tbank.createPaymentLink({
+					organizationId: ORG_ID,
+					patientId: PATIENT_ID,
+					idempotencyKeyUuidV7: generateUuidV7(),
+					orderNumber: "ORD-VAT12-RF",
+					amountKopecks: 100_000n,
+					currencyCode: "RUB",
+					fiscalizationOwner: "acquirer_cloud_kkt",
+					taxSystem: "osn",
+					description: "Проверка отказа НДС 12% для РФ",
+					customerEmail: "patient@example.test",
+					returnUrl: "https://clinic.example.test/return",
+					receiptLines: [
+						{
+							lineId: "l-12",
+							name: "Услуга",
+							quantity: 1n,
+							unitPriceKopecks: 100_000n,
+							netKopecks: 100_000n,
+							vatRate: "vat12",
+						},
+					],
+				}),
+			(err: unknown) =>
+				err instanceof AcquiringGatewayError &&
+				err.providerCode === "tbank" &&
+				err.code === "ACQUIRING_FISCAL_INVARIANT_ERROR" &&
+				err.statusCode === 400,
+		);
+		assert.equal(fetchCalls, 0, "T-Bank must not call network when VAT rate is unsupported");
+
+		// Uzbekistan shared mapper: vat12/vat12_112 = 12%, unknown/prototype keys fail closed (400)
+		assert.equal(mapVatRateToUzPercent("none", "click"), 0);
+		assert.equal(mapVatRateToUzPercent("vat0", "payme"), 0);
+		assert.equal(mapVatRateToUzPercent("vat5", "click"), 5);
+		assert.equal(mapVatRateToUzPercent("vat7", "payme"), 7);
+		assert.equal(mapVatRateToUzPercent("vat10", "click"), 10);
+		assert.equal(mapVatRateToUzPercent("vat12", "click"), 12);
+		assert.equal(mapVatRateToUzPercent("vat_12", "payme"), 12);
+		assert.equal(mapVatRateToUzPercent("vat12_112", "click"), 12);
+		assert.equal(mapVatRateToUzPercent("vat_12_112", "payme"), 12);
+		assert.equal(mapVatRateToUzPercent("vat20", "click"), 20);
+		assert.equal(mapVatRateToUzPercent("vat22", "payme"), 22);
+		for (const badRate of ["vat99", "toString", "constructor", ""]) {
+			assert.throws(
+				() => Reflect.apply(mapVatRateToUzPercent, undefined, [badRate, "click"]),
+				(err: unknown) =>
+					err instanceof AcquiringGatewayError &&
+					err.providerCode === "click" &&
+					err.code === "ACQUIRING_FISCAL_INVARIANT_ERROR" &&
+					err.statusCode === 400,
+			);
+			assert.throws(
+				() => Reflect.apply(mapVatRateToUzPercent, undefined, [badRate, "payme"]),
+				(err: unknown) =>
+					err instanceof AcquiringGatewayError &&
+					err.providerCode === "payme" &&
+					err.code === "ACQUIRING_FISCAL_INVARIANT_ERROR" &&
+					err.statusCode === 400,
+			);
+		}
+
+		// Click & Payme builders preserve 12% for vat12 and vat12_112
+		const uzLines: readonly AcquiringReceiptLineInput[] = [
+			{
+				lineId: "uz-1",
+				name: "Консультация",
+				quantity: 1n,
+				unitPriceKopecks: 500_000n,
+				netKopecks: 500_000n,
+				vatRate: "vat12",
+				ikpuCode17: "08610001001000001",
+			},
+			{
+				lineId: "uz-2",
+				name: "Диагностика",
+				quantity: 1n,
+				unitPriceKopecks: 500_000n,
+				netKopecks: 500_000n,
+				vatRate: "vat12_112",
+				ikpuCode17: "08610001001000001",
+			},
+		];
+		const clickItems = buildClickOfdItems({
+			lines: uzLines,
+			expectedTotalTiyin: 1_000_000n,
+			defaultPackageCode: "1495086",
+		});
+		assert.deepEqual(
+			clickItems.map((i) => i.VATPercent),
+			[12, 12],
+		);
+		const paymeDetail = buildPaymeFiscalDetail({
+			lines: uzLines,
+			expectedTotalTiyin: 1_000_000n,
+			defaultPackageCode: "1495086",
+		});
+		assert.deepEqual(
+			paymeDetail.items.map((i) => i.vat_percent),
+			[12, 12],
+		);
 	});
 });

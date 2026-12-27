@@ -87,6 +87,8 @@ describe("toothCanalsAndBilling804n — Root Canals & Minzdrav Order 804n Billin
 		assert.notEqual(ModularToothCanalsBilling.ORDER_804N_MEDICATION_CAOH2.code, "A16.07.091");
 		assert.equal(ModularToothCanalsBilling.ORDER_804N_SURGERY_CATALOG.periostotomy.code, "A16.07.011");
 		assert.notEqual(ModularToothCanalsBilling.ORDER_804N_SURGERY_CATALOG.periostotomy.code, "A16.07.017");
+		assert.equal(ModularToothCanalsBilling.ORDER_804N_THERAPY_CATALOG.inlayVeneerRestoration.code, "A16.07.003");
+		assert.equal(ModularToothCanalsBilling.ORDER_804N_THERAPY_CATALOG.inlayVeneerRestoration.category, "Ортопедическая стоматология");
 	});
 
 	test("getEndodonticOrder804nPair computes per-canal combined pricing for multi-canal teeth", () => {

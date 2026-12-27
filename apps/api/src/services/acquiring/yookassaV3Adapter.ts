@@ -12,7 +12,6 @@
 
 import crypto from "node:crypto";
 import { generateUuidV7, isUuidV7 } from "@dental/shared";
-import { normalizeHamiltonVatRate } from "@dental/shared/finance";
 import { createApiLogger, safeLogError } from "../../observability/index.js";
 import { timingSafeSecretEqual } from "../../utils/timingSafeSecretEqual.js";
 import {
@@ -29,12 +28,14 @@ import {
 	type AcquiringRefundInput,
 	type AcquiringRefundResult,
 	type AcquiringTaxSystem,
+	type AcquiringVatRateTable,
 	type AcquiringWebhookEventType,
 	type AcquiringWebhookVerifiedEvent,
 	type AcquiringWebhookVerifyInput,
 	AcquiringWebhookVerificationError,
 	assertPositiveKopecksBigInt,
 	assertReceiptLinesMatchTotal,
+	createRfAcquiringVatMapper,
 	formatKopecksDecimalString,
 	type IntegrationHealthProbeResult,
 	isAcquirerFiscalizing,
@@ -70,52 +71,32 @@ export interface YookassaV3AdapterConfig {
 	readonly transport?: AcquiringHttpTransportOptions | undefined;
 }
 
+const YOOKASSA_VAT_TABLE: AcquiringVatRateTable<number> = {
+	none: 1,
+	vat0: 2,
+	vat10: 3,
+	vat20: 4,
+	vat10_110: 5,
+	vat20_120: 6,
+	vat5: 7,
+	vat7: 8,
+	vat5_105: 9,
+	vat7_107: 10,
+	vat22: 11,
+	vat22_122: 12,
+};
+
 /**
  * Maps canonical Hamilton VAT rate to YooKassa API v3 `vat_code` (1..12):
  * https://yookassa.ru/developers/payment-acceptance/receipts/54fz/other-services/parameters-values#vat-codes
  * 1=Without VAT (Art.149), 2=0%, 3=10%, 4=20%, 5=10/110, 6=20/120,
  * 7=5% USN, 8=7% USN, 9=5/105, 10=7/107, 11=22% (from 01.01.2026), 12=22/122 (from 01.01.2026).
  */
-export function mapVatRateToYookassaVatCode(
-	vatRate: AcquiringReceiptLineInput["vatRate"],
-): number {
-	const canonical = normalizeHamiltonVatRate(vatRate);
-	switch (canonical) {
-		case "none":
-			return 1;
-		case "vat0":
-			return 2;
-		case "vat10":
-			return 3;
-		case "vat20":
-			return 4;
-		case "vat10_110":
-			return 5;
-		case "vat20_120":
-			return 6;
-		case "vat5":
-			return 7;
-		case "vat7":
-			return 8;
-		case "vat5_105":
-			return 9;
-		case "vat7_107":
-			return 10;
-		case "vat22":
-			return 11;
-		case "vat22_122":
-			return 12;
-		case "vat12":
-		case "vat12_112":
-		default:
-			throw new AcquiringGatewayError(
-				"yookassa",
-				"ACQUIRING_FISCAL_INVARIANT_ERROR",
-				`ЮKassa (РФ) не поддерживает ставку НДС "${String(vatRate)}".`,
-				400,
-			);
-	}
-}
+export const mapVatRateToYookassaVatCode = createRfAcquiringVatMapper(
+	"yookassa",
+	"ЮKassa (РФ)",
+	YOOKASSA_VAT_TABLE,
+);
 
 export function mapTaxSystemToYookassaCode(
 	taxSystem: AcquiringTaxSystem,
