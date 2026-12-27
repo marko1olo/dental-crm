@@ -16,7 +16,11 @@ import {
 import { withTenantReadCtx, withTenantWriteCtx } from "../../db/rls.js";
 import { imagingStudies, radiologyAiFindings } from "../../db/schema/imaging.js";
 import { createApiLogger } from "../../observability/logger.js";
-import { resolveSealedAiGatewayRoute } from "../modelManifestV2.js";
+import {
+	resolveSealedAiGatewaySlotChain,
+	type SealedAiGatewayRouteInput,
+	type SealedAiGatewaySlotChainDecision,
+} from "../modelManifestV2.js";
 import {
 	assertAiPrivacyAllowsOutbound,
 	prepareAiOutboundGuard,
@@ -24,7 +28,13 @@ import {
 	resolveClinicAiPrivacyPolicy,
 	type AiPrivacyMode,
 } from "../privacy/index.js";
-import { extractJson, runCascade } from "./visionCascadeClient.js";
+import {
+	buildVisionCascadeSlotsFromChain,
+	callRfVisionBatchCompletion,
+	ensureImageDataUrl,
+	extractJson,
+	runCascade,
+} from "./visionCascadeClient.js";
 import { sanitizeVisionClinicalText } from "./visionTypes.js";
 
 const logger = createApiLogger("opgMultimodalBatchService");
@@ -62,10 +72,22 @@ export interface OpgBatchExternalCallResult {
 	readonly isLocal: boolean;
 }
 
+export interface OpgRouteResolverDecision {
+	readonly provider: string;
+	readonly model?: string | undefined;
+	readonly models?: readonly string[] | undefined;
+	readonly baseUrl: string | undefined;
+	readonly usedSealedRelay: boolean;
+	readonly isByok: boolean;
+	readonly manifestSeq: number;
+}
+
 export interface OpgMultimodalBatchDeps {
 	readonly privacyModeOverride?: AiPrivacyMode | undefined;
 	readonly externalVisionCall?: ((input: OpgBatchExternalCallInput) => Promise<OpgBatchExternalCallResult>) | undefined;
 	readonly bypassOutboundGateForDi?: boolean | undefined;
+	readonly routeResolver?: ((input: SealedAiGatewayRouteInput) => OpgRouteResolverDecision) | undefined;
+	readonly cascadeRunner?: typeof runCascade | undefined;
 }
 
 const vlmOpgPayloadSchema = z.object({
@@ -162,120 +184,219 @@ export async function runOpgMultimodalBatchAnalysis(
 		degradedReasonRu =
 			"Внешний разбор снимков отключён настройками приватности клиники — показана обзорная панорамная серия.";
 	} else {
-		const routeDecision = resolveSealedAiGatewayRoute({
-			slot: "clinical_vision",
-			privacyMode: policy.privacyMode,
-			routingMode: policy.routingMode,
-		});
-		const guard = await prepareAiOutboundGuard({
-			organizationId: input.organizationId,
-			userId: input.doctorId,
-			provider: routeDecision.provider,
-			model: routeDecision.model,
-			...(routeDecision.baseUrl !== undefined ? { baseUrl: routeDecision.baseUrl } : {}),
-			feature: "opg_multimodal_batch",
-			...(deps?.privacyModeOverride !== undefined
-				? { privacyModeOverride: deps.privacyModeOverride }
-				: {}),
-			estimatedRequestedTokens: 1600,
-		});
-		const effectivePrivacyMode = guard.policy.privacyMode;
-		const hasLocal =
-			Boolean(process.env.OLLAMA_BASE_URL?.trim()) ||
-			Boolean(process.env.DENTE_RF_AI_GATEWAY_URL?.trim());
+		const routeDecision: OpgRouteResolverDecision | SealedAiGatewaySlotChainDecision =
+			deps?.routeResolver
+				? deps.routeResolver({
+						slot: "clinical_vision",
+						privacyMode: policy.privacyMode,
+						routingMode: policy.routingMode,
+					})
+				: resolveSealedAiGatewaySlotChain({
+						slot: "clinical_vision",
+						privacyMode: policy.privacyMode,
+						routingMode: policy.routingMode,
+					});
+		const rawModels =
+			routeDecision.models !== undefined
+				? routeDecision.models
+				: "model" in routeDecision && routeDecision.model && routeDecision.model.trim().length > 0
+					? [routeDecision.model.trim()]
+					: [];
+		const candidateModels = rawModels
+			.map((m) => m.trim())
+			.filter((m) => m.length > 0);
+		const primaryModel = candidateModels[0] ?? "";
+		const providerName = routeDecision.provider.trim();
 
-		if (effectivePrivacyMode === "rf_only" && !hasLocal && !deps?.externalVisionCall) {
+		if (!providerName || !primaryModel) {
 			degradedFallback = true;
 			degradedReasonRu =
-				"Включён локальный контур без активной локальной модели — показана обзорная панорамная серия.";
+				"Не выбрана доступная модель разбора снимков — показана обзорная панорамная серия.";
 		} else {
-			try {
-				const prompt = buildDeidentifiedOpgPrompt(parsed);
-				let rawText = "";
-				if (deps?.externalVisionCall) {
-					if (!deps.bypassOutboundGateForDi) {
-						assertAiPrivacyAllowsOutbound(effectivePrivacyMode, routeDecision.provider);
-					}
-					const diRes = await deps.externalVisionCall({
-						prompt,
-						frames: parsed.frames,
-						privacyMode: effectivePrivacyMode,
-						organizationId: input.organizationId,
-					});
-					rawText = diRes.rawJsonText;
-					usedProvider = diRes.provider;
-					usedModel = diRes.model;
-					isLocal = diRes.isLocal;
-					await recordAiUsage({
-						organizationId: input.organizationId,
-						userId: input.doctorId,
-						provider: usedProvider,
-						model: usedModel,
-						feature: "opg_multimodal_batch",
-						privacyMode: effectivePrivacyMode,
-						isByok: guard.isByok,
-						promptTokens: diRes.promptTokens,
-						completionTokens: diRes.completionTokens,
-						costBucket: "vision_critic",
-						isLocal,
-					});
-				} else {
-					assertAiPrivacyAllowsOutbound(effectivePrivacyMode, routeDecision.provider);
-					const primaryFrame = parsed.frames[0];
-					if (!primaryFrame) {
-						throw new Error("OPG_BATCH_EMPTY_FRAMES");
-					}
-					const dataUrl = primaryFrame.imageBase64.startsWith("data:")
-						? primaryFrame.imageBase64
-						: `data:image/png;base64,${primaryFrame.imageBase64}`;
-					const selectedModel = routeDecision.model || "gemini-3.6-flash";
-					const cascadeOut = await runCascade(
-						[{ provider: "gemini", model: selectedModel }],
-						prompt,
-						dataUrl,
-						`Additional frames: ${parsed.frames.slice(1).map((f) => `${f.viewId}(Z=${f.centerZMm}mm)`).join(", ")}`,
-						20,
-					);
-					if (!cascadeOut) {
-						throw new Error("OPG_VISION_EMPTY");
-					}
-					rawText = cascadeOut.text;
-					usedProvider = "gemini";
-					usedModel = selectedModel;
-					isLocal = false;
-				}
+			const guard = await prepareAiOutboundGuard({
+				organizationId: input.organizationId,
+				userId: input.doctorId,
+				provider: providerName,
+				model: primaryModel,
+				...(routeDecision.baseUrl !== undefined ? { baseUrl: routeDecision.baseUrl } : {}),
+				feature: "opg_multimodal_batch",
+				...(deps?.privacyModeOverride !== undefined
+					? { privacyModeOverride: deps.privacyModeOverride }
+					: {}),
+				estimatedRequestedTokens: 1600,
+			});
+			const effectivePrivacyMode = guard.policy.privacyMode;
+			const hasLocal =
+				Boolean(process.env.OLLAMA_BASE_URL?.trim()) ||
+				Boolean(process.env.DENTE_RF_AI_GATEWAY_URL?.trim());
 
-				const jsonObj = extractJson(rawText);
-				const pickedPayload =
-					jsonObj && typeof jsonObj === "object"
-						? {
-								...("detectedTeeth" in jsonObj ? { detectedTeeth: jsonObj.detectedTeeth } : {}),
-								...("edentulousZonesRu" in jsonObj ? { edentulousZonesRu: jsonObj.edentulousZonesRu } : {}),
-								...("clinicalSummaryRu" in jsonObj ? { clinicalSummaryRu: jsonObj.clinicalSummaryRu } : {}),
-						  }
-						: jsonObj;
-				const validated = vlmOpgPayloadSchema.safeParse(pickedPayload);
-				if (validated.success) {
-					parsedOutput = {
-						detectedTeeth: validated.data.detectedTeeth.map((t) => ({
-							...t,
-							findingsRu: t.findingsRu.map((s) => sanitizeVisionClinicalText(s)),
-						})),
-						edentulousZonesRu: validated.data.edentulousZonesRu.map((s) =>
-							sanitizeVisionClinicalText(s),
-						),
-						clinicalSummaryRu: sanitizeVisionClinicalText(validated.data.clinicalSummaryRu),
-					};
-				} else {
-					degradedFallback = true;
-					degradedReasonRu =
-						"Ответ визуального разбора имел неполный формат — показана обзорная панорамная серия.";
-				}
-			} catch (err: unknown) {
-				logger.warn({ err, studyId: parsed.studyId }, "opg_multimodal_batch_fallback");
+			if (
+				effectivePrivacyMode === "rf_only" &&
+				!hasLocal &&
+				!deps?.externalVisionCall &&
+				!deps?.cascadeRunner
+			) {
 				degradedFallback = true;
 				degradedReasonRu =
-					"Не удалось выполнить визуальный разбор панорамной серии — сохранён обзорный режим.";
+					"Включён локальный контур без активной локальной модели — показана обзорная панорамная серия.";
+			} else {
+				try {
+					const prompt = buildDeidentifiedOpgPrompt(parsed);
+					let rawText = "";
+					if (deps?.externalVisionCall) {
+						if (!deps.bypassOutboundGateForDi) {
+							assertAiPrivacyAllowsOutbound(
+								effectivePrivacyMode,
+								providerName,
+								routeDecision.baseUrl,
+							);
+						}
+						const diRes = await deps.externalVisionCall({
+							prompt,
+							frames: parsed.frames,
+							privacyMode: effectivePrivacyMode,
+							organizationId: input.organizationId,
+						});
+						rawText = diRes.rawJsonText;
+						usedProvider = diRes.provider;
+						usedModel = diRes.model;
+						isLocal = diRes.isLocal;
+						await recordAiUsage({
+							organizationId: input.organizationId,
+							userId: input.doctorId,
+							provider: usedProvider,
+							model: usedModel,
+							feature: "opg_multimodal_batch",
+							privacyMode: effectivePrivacyMode,
+							isByok: guard.isByok,
+							promptTokens: diRes.promptTokens,
+							completionTokens: diRes.completionTokens,
+							costBucket: "vision_critic",
+							isLocal,
+						});
+					} else {
+						assertAiPrivacyAllowsOutbound(
+							effectivePrivacyMode,
+							providerName,
+							routeDecision.baseUrl,
+						);
+						const frameDataUrls = parsed.frames.map((frame) =>
+							ensureImageDataUrl(frame.imageBase64),
+						);
+						const frameLegend = parsed.frames
+							.map(
+								(frame, idx) =>
+									`Image #${idx + 1}: ${frame.viewId} (${frame.jawFocus}, Z=${frame.centerZMm}mm, offset=${frame.offsetMm}mm, trough=${frame.troughThicknessMm}mm, ${frame.widthPx}x${frame.heightPx}px, ${frame.mmPerPx}mm/px)`,
+							)
+							.join("\n");
+
+						if (effectivePrivacyMode === "rf_only" && !deps?.cascadeRunner) {
+							const rfOut = await callRfVisionBatchCompletion({
+								models: candidateModels,
+								fallbackBaseUrl: routeDecision.baseUrl,
+								prompt,
+								imageDataUrls: frameDataUrls,
+								extraUserText: frameLegend,
+								timeoutMs: 25_000,
+							});
+							if (!rfOut) {
+								degradedFallback = true;
+								degradedReasonRu =
+									"Локальная модель не вернула ответ для панорамной серии — показан обзорный режим.";
+							} else {
+								rawText = rfOut.text;
+								usedProvider = rfOut.provider;
+								usedModel = rfOut.model;
+								isLocal = rfOut.isLocal;
+								await recordAiUsage({
+									organizationId: input.organizationId,
+									userId: input.doctorId,
+									provider: usedProvider,
+									model: usedModel,
+									feature: "opg_multimodal_batch",
+									privacyMode: effectivePrivacyMode,
+									isByok: guard.isByok,
+									promptTokens: rfOut.promptTokens,
+									completionTokens: rfOut.completionTokens,
+									costBucket: "vision_critic",
+									isLocal,
+								});
+							}
+						} else {
+							const candidateSlots = buildVisionCascadeSlotsFromChain({
+								chain: {
+									provider: providerName,
+									models: candidateModels,
+									baseUrl: routeDecision.baseUrl,
+									usedSealedRelay: routeDecision.usedSealedRelay,
+									isByok: routeDecision.isByok,
+									manifestSeq: routeDecision.manifestSeq,
+								},
+								privacyMode: effectivePrivacyMode,
+								imageCount: frameDataUrls.length,
+							});
+							if (candidateSlots.length === 0) {
+								degradedFallback = true;
+								degradedReasonRu =
+									"Подходящая модель для серии снимков не найдена — показана обзорная панорамная серия.";
+							} else {
+								const runner = deps?.cascadeRunner ?? runCascade;
+								const cascadeOut = await runner(
+									candidateSlots,
+									prompt,
+									frameDataUrls,
+									frameLegend,
+									20,
+								);
+								if (!cascadeOut) {
+									throw new Error("OPG_VISION_EMPTY");
+								}
+								const chosenSlot = candidateSlots[cascadeOut.slotIdx];
+								if (!chosenSlot) {
+									throw new Error("OPG_VISION_SLOT_MISSING");
+								}
+								rawText = cascadeOut.text;
+								usedProvider = providerName;
+								usedModel = chosenSlot.model;
+								isLocal = false;
+							}
+						}
+					}
+
+					if (!degradedFallback) {
+						const jsonObj = extractJson(rawText);
+						const pickedPayload =
+							jsonObj && typeof jsonObj === "object"
+								? {
+										...("detectedTeeth" in jsonObj ? { detectedTeeth: jsonObj.detectedTeeth } : {}),
+										...("edentulousZonesRu" in jsonObj ? { edentulousZonesRu: jsonObj.edentulousZonesRu } : {}),
+										...("clinicalSummaryRu" in jsonObj ? { clinicalSummaryRu: jsonObj.clinicalSummaryRu } : {}),
+								  }
+								: jsonObj;
+						const validated = vlmOpgPayloadSchema.safeParse(pickedPayload);
+						if (validated.success) {
+							parsedOutput = {
+								detectedTeeth: validated.data.detectedTeeth.map((t) => ({
+									...t,
+									findingsRu: t.findingsRu.map((s) => sanitizeVisionClinicalText(s)),
+								})),
+								edentulousZonesRu: validated.data.edentulousZonesRu.map((s) =>
+									sanitizeVisionClinicalText(s),
+								),
+								clinicalSummaryRu: sanitizeVisionClinicalText(validated.data.clinicalSummaryRu),
+							};
+						} else {
+							degradedFallback = true;
+							degradedReasonRu =
+								"Ответ визуального разбора имел неполный формат — показана обзорная панорамная серия.";
+						}
+					}
+				} catch (err: unknown) {
+					logger.warn({ err, studyId: parsed.studyId }, "opg_multimodal_batch_fallback");
+					degradedFallback = true;
+					degradedReasonRu =
+						"Не удалось выполнить визуальный разбор панорамной серии — сохранён обзорный режим.";
+				}
 			}
 		}
 	}

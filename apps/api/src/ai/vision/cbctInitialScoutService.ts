@@ -23,7 +23,11 @@ import {
 import { withTenantReadCtx, withTenantWriteCtx } from "../../db/rls.js";
 import { imagingStudies, radiologyAiFindings } from "../../db/schema/imaging.js";
 import { createApiLogger } from "../../observability/logger.js";
-import { resolveSealedAiGatewayRoute } from "../modelManifestV2.js";
+import {
+	resolveSealedAiGatewaySlotChain,
+	type SealedAiGatewayRouteInput,
+	type SealedAiGatewaySlotChainDecision,
+} from "../modelManifestV2.js";
 import {
 	assertAiPrivacyAllowsOutbound,
 	prepareAiOutboundGuard,
@@ -31,7 +35,13 @@ import {
 	resolveClinicAiPrivacyPolicy,
 	type AiPrivacyMode,
 } from "../privacy/index.js";
-import { extractJson, runCascade } from "./visionCascadeClient.js";
+import {
+	buildVisionCascadeSlotsFromChain,
+	callRfVisionBatchCompletion,
+	ensureImageDataUrl,
+	extractJson,
+	runCascade,
+} from "./visionCascadeClient.js";
 import { sanitizeVisionClinicalText } from "./visionTypes.js";
 
 const logger = createApiLogger("cbctInitialScoutService");
@@ -82,10 +92,58 @@ export interface ScoutExternalCallResult {
 	readonly isLocal: boolean;
 }
 
+export interface ScoutRouteResolverDecision {
+	readonly provider: string;
+	readonly model?: string | undefined;
+	readonly models?: readonly string[] | undefined;
+	readonly baseUrl: string | undefined;
+	readonly usedSealedRelay: boolean;
+	readonly isByok: boolean;
+	readonly manifestSeq: number;
+}
+
 export interface CbctInitialScoutDeps {
 	readonly privacyModeOverride?: AiPrivacyMode | undefined;
 	readonly externalVisionCall?: ((input: ScoutExternalCallInput) => Promise<ScoutExternalCallResult>) | undefined;
 	readonly bypassOutboundGateForDi?: boolean | undefined;
+	readonly routeResolver?: ((input: SealedAiGatewayRouteInput) => ScoutRouteResolverDecision) | undefined;
+	readonly cascadeRunner?: typeof runCascade | undefined;
+}
+
+function resolveScoutModelChain(
+	privacyMode: AiPrivacyMode,
+	routingMode: "server_managed" | "custom_byok",
+	deps?: CbctInitialScoutDeps,
+): {
+	readonly decision: ScoutRouteResolverDecision | SealedAiGatewaySlotChainDecision;
+	readonly providerName: string;
+	readonly candidateModels: string[];
+	readonly primaryModel: string;
+} {
+	const decision = deps?.routeResolver
+		? deps.routeResolver({
+				slot: "clinical_vision",
+				privacyMode,
+				routingMode,
+			})
+		: resolveSealedAiGatewaySlotChain({
+				slot: "clinical_vision",
+				privacyMode,
+				routingMode,
+			});
+	const rawModels =
+		decision.models !== undefined
+			? decision.models
+			: "model" in decision && decision.model && decision.model.trim().length > 0
+				? [decision.model.trim()]
+				: [];
+	const candidateModels = rawModels.map((m) => m.trim()).filter((m) => m.length > 0);
+	return {
+		decision,
+		providerName: decision.provider.trim(),
+		candidateModels,
+		primaryModel: candidateModels[0] ?? "",
+	};
 }
 
 function buildDeidentifiedInitialScoutPrompt(req: CbctOneShotScoutCollageRequestV1): string {
@@ -228,106 +286,181 @@ export async function runCbctInitialScout(
 		degradedReasonRu =
 			"Внешний анализ снимков отключён политикой приватности клиники — использовано построение дуг по плотности кости.";
 	} else {
-		const routeDecision = resolveSealedAiGatewayRoute({
-			slot: "clinical_vision",
-			privacyMode: policy.privacyMode,
-			routingMode: policy.routingMode,
-		});
-		const guard = await prepareAiOutboundGuard({
-			organizationId: input.organizationId,
-			userId: input.doctorId,
-			provider: routeDecision.provider,
-			model: routeDecision.model,
-			...(routeDecision.baseUrl !== undefined ? { baseUrl: routeDecision.baseUrl } : {}),
-			feature: "cbct_initial_scout",
-			...(deps?.privacyModeOverride !== undefined
-				? { privacyModeOverride: deps.privacyModeOverride }
-				: {}),
-			estimatedRequestedTokens: 1800,
-		});
-		const effectivePrivacyMode = guard.policy.privacyMode;
-		const hasLocal =
-			Boolean(process.env.OLLAMA_BASE_URL?.trim()) ||
-			Boolean(process.env.DENTE_RF_AI_GATEWAY_URL?.trim());
+		const {
+			decision: routeDecision,
+			providerName,
+			candidateModels,
+			primaryModel,
+		} = resolveScoutModelChain(policy.privacyMode, policy.routingMode, deps);
 
-		if (effectivePrivacyMode === "rf_only" && !hasLocal && !deps?.externalVisionCall) {
+		if (!providerName || !primaryModel) {
 			degradedFallback = true;
 			degradedReasonRu =
-				"Включён локальный контур приватности без локальной модели — использовано построение дуг по плотности кости.";
+				"Не выбрана доступная модель разбора снимков — построены дуги по плотности кости.";
 		} else {
-			try {
-				const prompt = buildDeidentifiedInitialScoutPrompt(parsed);
-				let rawText = "";
-				if (deps?.externalVisionCall) {
-					if (!deps.bypassOutboundGateForDi) {
-						assertAiPrivacyAllowsOutbound(effectivePrivacyMode, routeDecision.provider);
-					}
-					const diRes = await deps.externalVisionCall({
-						prompt,
-						imageBase64: parsed.collageImageBase64,
-						privacyMode: effectivePrivacyMode,
-						organizationId: input.organizationId,
-						kind: "initial_scout",
-					});
-					rawText = diRes.rawJsonText;
-					usedModel = diRes.model;
-					isLocal = diRes.isLocal;
-					await recordAiUsage({
-						organizationId: input.organizationId,
-						userId: input.doctorId,
-						provider: diRes.provider,
-						model: diRes.model,
-						feature: "cbct_initial_scout",
-						privacyMode: effectivePrivacyMode,
-						isByok: guard.isByok,
-						promptTokens: diRes.promptTokens,
-						completionTokens: diRes.completionTokens,
-						costBucket: "vision_critic",
-						isLocal: diRes.isLocal,
-					});
-				} else {
-					assertAiPrivacyAllowsOutbound(effectivePrivacyMode, routeDecision.provider);
-					const dataUrl = parsed.collageImageBase64.startsWith("data:")
-						? parsed.collageImageBase64
-						: `data:image/png;base64,${parsed.collageImageBase64}`;
-					const selectedModel = routeDecision.model || "gemini-3.6-flash";
-					const cascadeOut = await runCascade(
-						[{ provider: "gemini", model: selectedModel }],
-						prompt,
-						dataUrl,
-						undefined,
-						20,
-					);
-					if (!cascadeOut) {
-						throw new Error("INITIAL_SCOUT_VISION_EMPTY");
-					}
-					rawText = cascadeOut.text;
-					usedModel = selectedModel;
-					isLocal = false;
-				}
+			const guard = await prepareAiOutboundGuard({
+				organizationId: input.organizationId,
+				userId: input.doctorId,
+				provider: providerName,
+				model: primaryModel,
+				...(routeDecision.baseUrl !== undefined ? { baseUrl: routeDecision.baseUrl } : {}),
+				feature: "cbct_initial_scout",
+				...(deps?.privacyModeOverride !== undefined
+					? { privacyModeOverride: deps.privacyModeOverride }
+					: {}),
+				estimatedRequestedTokens: 1800,
+			});
+			const effectivePrivacyMode = guard.policy.privacyMode;
+			const hasLocal =
+				Boolean(process.env.OLLAMA_BASE_URL?.trim()) ||
+				Boolean(process.env.DENTE_RF_AI_GATEWAY_URL?.trim());
 
-				const jsonObj = extractJson(rawText);
-				const checked = cbctOneShotScoutVerdictSchema.safeParse({
-					...jsonObj,
-					isAdvisoryOnly: true,
-					clinicalDisclaimerRu: DEFAULT_CBCT_SCOUT_DISCLAIMER_RU,
-				});
-				if (checked.success) {
-					verdict = sanitizeVerdictTexts(checked.data);
-				} else {
-					logger.warn(
-						{ studyId: parsed.studyId, issues: checked.error.issues.slice(0, 3) },
-						"cbct_initial_scout_zod_parse_failed",
-					);
-					degradedFallback = true;
-					degradedReasonRu =
-						"Получен неполный формат разбора — оставлены дуги, рассчитанные по плотности кости.";
-				}
-			} catch (err: unknown) {
-				logger.warn({ err, studyId: parsed.studyId }, "cbct_initial_scout_fallback");
+			if (
+				effectivePrivacyMode === "rf_only" &&
+				!hasLocal &&
+				!deps?.externalVisionCall &&
+				!deps?.cascadeRunner
+			) {
 				degradedFallback = true;
 				degradedReasonRu =
-					"Не удалось выполнить визуальный разбор — применено детерминированное построение дуг.";
+					"Включён локальный контур приватности без локальной модели — использовано построение дуг по плотности кости.";
+			} else {
+				try {
+					const prompt = buildDeidentifiedInitialScoutPrompt(parsed);
+					let rawText = "";
+					if (deps?.externalVisionCall) {
+						if (!deps.bypassOutboundGateForDi) {
+							assertAiPrivacyAllowsOutbound(
+								effectivePrivacyMode,
+								providerName,
+								routeDecision.baseUrl,
+							);
+						}
+						const diRes = await deps.externalVisionCall({
+							prompt,
+							imageBase64: parsed.collageImageBase64,
+							privacyMode: effectivePrivacyMode,
+							organizationId: input.organizationId,
+							kind: "initial_scout",
+						});
+						rawText = diRes.rawJsonText;
+						usedModel = diRes.model;
+						isLocal = diRes.isLocal;
+						await recordAiUsage({
+							organizationId: input.organizationId,
+							userId: input.doctorId,
+							provider: diRes.provider,
+							model: diRes.model,
+							feature: "cbct_initial_scout",
+							privacyMode: effectivePrivacyMode,
+							isByok: guard.isByok,
+							promptTokens: diRes.promptTokens,
+							completionTokens: diRes.completionTokens,
+							costBucket: "vision_critic",
+							isLocal: diRes.isLocal,
+						});
+					} else {
+						assertAiPrivacyAllowsOutbound(
+							effectivePrivacyMode,
+							providerName,
+							routeDecision.baseUrl,
+						);
+						const dataUrl = ensureImageDataUrl(parsed.collageImageBase64);
+						if (effectivePrivacyMode === "rf_only" && !deps?.cascadeRunner) {
+							const rfOut = await callRfVisionBatchCompletion({
+								models: candidateModels,
+								fallbackBaseUrl: routeDecision.baseUrl,
+								prompt,
+								imageDataUrls: [dataUrl],
+								timeoutMs: 25_000,
+							});
+							if (!rfOut) {
+								degradedFallback = true;
+								degradedReasonRu =
+									"Локальная модель не вернула ответ — оставлены дуги, рассчитанные по плотности кости.";
+							} else {
+								rawText = rfOut.text;
+								usedModel = rfOut.model;
+								isLocal = rfOut.isLocal;
+								await recordAiUsage({
+									organizationId: input.organizationId,
+									userId: input.doctorId,
+									provider: rfOut.provider,
+									model: rfOut.model,
+									feature: "cbct_initial_scout",
+									privacyMode: effectivePrivacyMode,
+									isByok: guard.isByok,
+									promptTokens: rfOut.promptTokens,
+									completionTokens: rfOut.completionTokens,
+									costBucket: "vision_critic",
+									isLocal: rfOut.isLocal,
+								});
+							}
+						} else {
+							const candidateSlots = buildVisionCascadeSlotsFromChain({
+								chain: {
+									provider: providerName,
+									models: candidateModels,
+									baseUrl: routeDecision.baseUrl,
+									usedSealedRelay: routeDecision.usedSealedRelay,
+									isByok: routeDecision.isByok,
+									manifestSeq: routeDecision.manifestSeq,
+								},
+								privacyMode: effectivePrivacyMode,
+								imageCount: 1,
+							});
+							if (candidateSlots.length === 0) {
+								degradedFallback = true;
+								degradedReasonRu =
+									"Подходящая модель разбора снимков не найдена — построены дуги по плотности кости.";
+							} else {
+								const runner = deps?.cascadeRunner ?? runCascade;
+								const cascadeOut = await runner(
+									candidateSlots,
+									prompt,
+									dataUrl,
+									undefined,
+									20,
+								);
+								if (!cascadeOut) {
+									throw new Error("INITIAL_SCOUT_VISION_EMPTY");
+								}
+								const chosenSlot = candidateSlots[cascadeOut.slotIdx];
+								if (!chosenSlot) {
+									throw new Error("INITIAL_SCOUT_SLOT_MISSING");
+								}
+								rawText = cascadeOut.text;
+								usedModel = chosenSlot.model;
+								isLocal = false;
+							}
+						}
+					}
+
+					if (!degradedFallback) {
+						const jsonObj = extractJson(rawText);
+						const checked = cbctOneShotScoutVerdictSchema.safeParse({
+							...jsonObj,
+							isAdvisoryOnly: true,
+							clinicalDisclaimerRu: DEFAULT_CBCT_SCOUT_DISCLAIMER_RU,
+						});
+						if (checked.success) {
+							verdict = sanitizeVerdictTexts(checked.data);
+						} else {
+							logger.warn(
+								{ studyId: parsed.studyId, issues: checked.error.issues.slice(0, 3) },
+								"cbct_initial_scout_zod_parse_failed",
+							);
+							degradedFallback = true;
+							degradedReasonRu =
+								"Получен неполный формат разбора — оставлены дуги, рассчитанные по плотности кости.";
+						}
+					}
+				} catch (err: unknown) {
+					logger.warn({ err, studyId: parsed.studyId }, "cbct_initial_scout_fallback");
+					degradedFallback = true;
+					degradedReasonRu =
+						"Не удалось выполнить визуальный разбор — применено детерминированное построение дуг.";
+				}
 			}
 		}
 	}
@@ -408,6 +541,25 @@ export async function runBackgroundSlicerProposal(
 		deps?.privacyModeOverride,
 	);
 
+	if (parsed.studyId) {
+		const studyId = parsed.studyId;
+		await withTenantReadCtx(input.organizationId, async (tx) => {
+			const [studyRow] = await tx
+				.select({ id: imagingStudies.id })
+				.from(imagingStudies)
+				.where(
+					and(
+						eq(imagingStudies.id, studyId),
+						eq(imagingStudies.organizationId, input.organizationId),
+					),
+				)
+				.limit(1);
+			if (!studyRow) {
+				throw new ScoutStudyNotFoundError(studyId);
+			}
+		});
+	}
+
 	let degradedFallback = false;
 	let degradedReasonRu: string | null = null;
 	let usedModel = "deterministic_slicer_geometry";
@@ -418,96 +570,186 @@ export async function runBackgroundSlicerProposal(
 		degradedFallback = true;
 		degradedReasonRu =
 			"Внешний анализ отключён политикой приватности — выполнен расчёт размеров по морфометрии срезов.";
-	} else if (deps?.externalVisionCall || policy.privacyMode === "anonymized_cloud") {
-		const routeDecision = resolveSealedAiGatewayRoute({
-			slot: "clinical_vision",
-			privacyMode: policy.privacyMode,
-			routingMode: policy.routingMode,
-		});
-		const guard = await prepareAiOutboundGuard({
-			organizationId: input.organizationId,
-			userId: input.doctorId,
-			provider: routeDecision.provider,
-			model: routeDecision.model,
-			...(routeDecision.baseUrl !== undefined ? { baseUrl: routeDecision.baseUrl } : {}),
-			feature: "cbct_background_slicer_propose",
-			...(deps?.privacyModeOverride !== undefined
-				? { privacyModeOverride: deps.privacyModeOverride }
-				: {}),
-			estimatedRequestedTokens: 1100,
-		});
-		const prompt = [
-			`Evaluate this ${parsed.sliceCount}-slice cross-section collage (step ${parsed.stepMm} mm, B=Buccal left, L=Lingual right) for implant site FDI #${parsed.toothFdi} (${parsed.jaw}).`,
-			`Measured morphometry summary: ${JSON.stringify(parsed.slices.map((s) => ({ off: s.offsetFromCenterMm, w2: s.ridgeWidthW2Mm, w4: s.ridgeWidthW4Mm, h: s.availableHeightMm, hu: s.meanBoneHu })))}.`,
-			"Return strictly valid JSON for ImplantSlicerProposalV1 with calm Russian clinicalRationaleRu and isAdvisoryOnly=true.",
-		].join("\n");
+	} else {
+		const {
+			decision: routeDecision,
+			providerName,
+			candidateModels,
+			primaryModel,
+		} = resolveScoutModelChain(policy.privacyMode, policy.routingMode, deps);
 
-		try {
-			let rawText = "";
-			if (deps?.externalVisionCall) {
-				if (!deps.bypassOutboundGateForDi) {
-					assertAiPrivacyAllowsOutbound(guard.policy.privacyMode, routeDecision.provider);
-				}
-				const diRes = await deps.externalVisionCall({
-					prompt,
-					imageBase64: parsed.collageImageBase64,
-					privacyMode: guard.policy.privacyMode,
-					organizationId: input.organizationId,
-					kind: "background_slicer",
-				});
-				rawText = diRes.rawJsonText;
-				usedModel = diRes.model;
-				isLocal = diRes.isLocal;
-				await recordAiUsage({
-					organizationId: input.organizationId,
-					userId: input.doctorId,
-					provider: diRes.provider,
-					model: diRes.model,
-					feature: "cbct_background_slicer_propose",
-					privacyMode: guard.policy.privacyMode,
-					isByok: guard.isByok,
-					promptTokens: diRes.promptTokens,
-					completionTokens: diRes.completionTokens,
-					costBucket: "vision_critic",
-					isLocal: diRes.isLocal,
-				});
-			} else {
-				assertAiPrivacyAllowsOutbound(guard.policy.privacyMode, routeDecision.provider);
-				const dataUrl = parsed.collageImageBase64.startsWith("data:")
-					? parsed.collageImageBase64
-					: `data:image/png;base64,${parsed.collageImageBase64}`;
-				const selectedModel = routeDecision.model || "gemini-3.6-flash";
-				const cascadeOut = await runCascade(
-					[{ provider: "gemini", model: selectedModel }],
-					prompt,
-					dataUrl,
-					undefined,
-					20,
-				);
-				if (!cascadeOut) throw new Error("SLICER_PROPOSAL_EMPTY");
-				rawText = cascadeOut.text;
-				usedModel = selectedModel;
-				isLocal = false;
-			}
-			const jsonObj = extractJson(rawText);
-			const checked = implantSlicerProposalSchema.safeParse({
-				...jsonObj,
-				toothFdi: parsed.toothFdi,
-				isAdvisoryOnly: true,
-			});
-			if (checked.success) {
-				proposal = {
-					...checked.data,
-					clinicalRationaleRu: sanitizeVisionClinicalText(checked.data.clinicalRationaleRu),
-				};
-			} else {
-				degradedFallback = true;
-				degradedReasonRu = "Использован геометрический расчёт по морфометрии срезов.";
-			}
-		} catch (err: unknown) {
-			logger.warn({ err, toothFdi: parsed.toothFdi }, "cbct_background_slicer_proposal_fallback");
+		if (!providerName || !primaryModel) {
 			degradedFallback = true;
-			degradedReasonRu = "Использован геометрический расчёт по морфометрии срезов.";
+			degradedReasonRu =
+				"Не выбрана доступная модель разбора снимков — выполнен расчёт по морфометрии срезов.";
+		} else {
+			const guard = await prepareAiOutboundGuard({
+				organizationId: input.organizationId,
+				userId: input.doctorId,
+				provider: providerName,
+				model: primaryModel,
+				...(routeDecision.baseUrl !== undefined ? { baseUrl: routeDecision.baseUrl } : {}),
+				feature: "cbct_background_slicer_propose",
+				...(deps?.privacyModeOverride !== undefined
+					? { privacyModeOverride: deps.privacyModeOverride }
+					: {}),
+				estimatedRequestedTokens: 1100,
+			});
+			const effectivePrivacyMode = guard.policy.privacyMode;
+			const hasLocal =
+				Boolean(process.env.OLLAMA_BASE_URL?.trim()) ||
+				Boolean(process.env.DENTE_RF_AI_GATEWAY_URL?.trim());
+
+			if (
+				effectivePrivacyMode === "rf_only" &&
+				!hasLocal &&
+				!deps?.externalVisionCall &&
+				!deps?.cascadeRunner
+			) {
+				degradedFallback = true;
+				degradedReasonRu =
+					"Включён локальный контур приватности без локальной модели — выполнен расчёт по морфометрии срезов.";
+			} else {
+				const prompt = [
+					`Evaluate this ${parsed.sliceCount}-slice cross-section collage (step ${parsed.stepMm} mm, B=Buccal left, L=Lingual right) for implant site FDI #${parsed.toothFdi} (${parsed.jaw}).`,
+					`Measured morphometry summary: ${JSON.stringify(parsed.slices.map((s) => ({ off: s.offsetFromCenterMm, w2: s.ridgeWidthW2Mm, w4: s.ridgeWidthW4Mm, h: s.availableHeightMm, hu: s.meanBoneHu })))}.`,
+					"Return strictly valid JSON with keys: toothFdi, recommendedDiameterMm, recommendedLengthMm, buccoLingualOffsetMm, buccoLingualTiltDeg, estimatedBoneClass (D1|D2|D3|D4), requiresAugmentation, clinicalRationaleRu (calm clinical Russian), confidence (0..1), isAdvisoryOnly (true).",
+				].join("\n");
+
+				try {
+					let rawText = "";
+					if (deps?.externalVisionCall) {
+						if (!deps.bypassOutboundGateForDi) {
+							assertAiPrivacyAllowsOutbound(
+								effectivePrivacyMode,
+								providerName,
+								routeDecision.baseUrl,
+							);
+						}
+						const diRes = await deps.externalVisionCall({
+							prompt,
+							imageBase64: parsed.collageImageBase64,
+							privacyMode: effectivePrivacyMode,
+							organizationId: input.organizationId,
+							kind: "background_slicer",
+						});
+						rawText = diRes.rawJsonText;
+						usedModel = diRes.model;
+						isLocal = diRes.isLocal;
+						await recordAiUsage({
+							organizationId: input.organizationId,
+							userId: input.doctorId,
+							provider: diRes.provider,
+							model: diRes.model,
+							feature: "cbct_background_slicer_propose",
+							privacyMode: effectivePrivacyMode,
+							isByok: guard.isByok,
+							promptTokens: diRes.promptTokens,
+							completionTokens: diRes.completionTokens,
+							costBucket: "vision_critic",
+							isLocal: diRes.isLocal,
+						});
+					} else {
+						assertAiPrivacyAllowsOutbound(
+							effectivePrivacyMode,
+							providerName,
+							routeDecision.baseUrl,
+						);
+						const dataUrl = ensureImageDataUrl(parsed.collageImageBase64);
+						if (effectivePrivacyMode === "rf_only" && !deps?.cascadeRunner) {
+							const rfOut = await callRfVisionBatchCompletion({
+								models: candidateModels,
+								fallbackBaseUrl: routeDecision.baseUrl,
+								prompt,
+								imageDataUrls: [dataUrl],
+								timeoutMs: 25_000,
+							});
+							if (!rfOut) {
+								degradedFallback = true;
+								degradedReasonRu =
+									"Локальная модель не вернула ответ — использован геометрический расчёт по морфометрии срезов.";
+							} else {
+								rawText = rfOut.text;
+								usedModel = rfOut.model;
+								isLocal = rfOut.isLocal;
+								await recordAiUsage({
+									organizationId: input.organizationId,
+									userId: input.doctorId,
+									provider: rfOut.provider,
+									model: rfOut.model,
+									feature: "cbct_background_slicer_propose",
+									privacyMode: effectivePrivacyMode,
+									isByok: guard.isByok,
+									promptTokens: rfOut.promptTokens,
+									completionTokens: rfOut.completionTokens,
+									costBucket: "vision_critic",
+									isLocal: rfOut.isLocal,
+								});
+							}
+						} else {
+							const candidateSlots = buildVisionCascadeSlotsFromChain({
+								chain: {
+									provider: providerName,
+									models: candidateModels,
+									baseUrl: routeDecision.baseUrl,
+									usedSealedRelay: routeDecision.usedSealedRelay,
+									isByok: routeDecision.isByok,
+									manifestSeq: routeDecision.manifestSeq,
+								},
+								privacyMode: effectivePrivacyMode,
+								imageCount: 1,
+							});
+							if (candidateSlots.length === 0) {
+								degradedFallback = true;
+								degradedReasonRu =
+									"Подходящая модель разбора снимков не найдена — выполнен расчёт по морфометрии срезов.";
+							} else {
+								const runner = deps?.cascadeRunner ?? runCascade;
+								const cascadeOut = await runner(
+									candidateSlots,
+									prompt,
+									dataUrl,
+									undefined,
+									20,
+								);
+								if (!cascadeOut) throw new Error("SLICER_PROPOSAL_EMPTY");
+								const chosenSlot = candidateSlots[cascadeOut.slotIdx];
+								if (!chosenSlot) throw new Error("SLICER_PROPOSAL_SLOT_MISSING");
+								rawText = cascadeOut.text;
+								usedModel = chosenSlot.model;
+								isLocal = false;
+							}
+						}
+					}
+
+					if (!degradedFallback) {
+						const jsonObj = extractJson(rawText);
+						const checked = implantSlicerProposalSchema.safeParse({
+							...jsonObj,
+							toothFdi: parsed.toothFdi,
+							isAdvisoryOnly: true,
+						});
+						if (checked.success) {
+							proposal = {
+								...checked.data,
+								clinicalRationaleRu: sanitizeVisionClinicalText(
+									checked.data.clinicalRationaleRu,
+								),
+							};
+						} else {
+							degradedFallback = true;
+							degradedReasonRu = "Использован геометрический расчёт по морфометрии срезов.";
+						}
+					}
+				} catch (err: unknown) {
+					logger.warn(
+						{ err, toothFdi: parsed.toothFdi },
+						"cbct_background_slicer_proposal_fallback",
+					);
+					degradedFallback = true;
+					degradedReasonRu = "Использован геометрический расчёт по морфометрии срезов.";
+				}
+			}
 		}
 	}
 

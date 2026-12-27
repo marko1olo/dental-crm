@@ -3,7 +3,19 @@ import { randomUUID } from "node:crypto";
 import { after, before, describe, it } from "node:test";
 import { eq } from "drizzle-orm";
 import Fastify, { type FastifyInstance } from "fastify";
+import sharp from "sharp";
 import { DEFAULT_CBCT_SCOUT_DISCLAIMER_RU } from "@dental/shared";
+import {
+	recordModelCallOutcome,
+	resetModelAvailabilityOutcomes,
+	resolveSealedAiGatewaySlotChain,
+} from "../../ai/modelManifestV2.js";
+import {
+	runBackgroundSlicerProposal,
+	runCbctInitialScout,
+} from "../../ai/vision/cbctInitialScoutService.js";
+import { runOpgMultimodalBatchAnalysis } from "../../ai/vision/opgMultimodalBatchService.js";
+import { runCascade } from "../../ai/vision/visionCascadeClient.js";
 import { pool } from "../../db/client.js";
 import { withTenantReadCtx } from "../../db/rls.js";
 import { aiUsageLedger, radiologyAiFindings } from "../../db/schema.js";
@@ -478,5 +490,523 @@ describe("CBCT Initial Scout, 4-6 OPG Multimodal Batch & Background Slicer Propo
 		assert.equal(slicerRes.statusCode, 200);
 		assert.equal(slicerRes.json().proposal.toothFdi, 36);
 		assert.equal(slicerRes.json().proposal.estimatedBoneClass, "D2");
+	});
+
+	it("4. OPG 6-frame batch sends ALL 6 distinct images through real runCascade & records chosen fallback model", async () => {
+		const viewIds = [
+			"V1_CORE",
+			"V2_ANT_PLUS",
+			"V3_POST_MINUS",
+			"V4_MAXILLA_OPT",
+			"V5_MANDIBLE_OPT",
+			"V6_SHARP_THIN",
+		] as const;
+		const distinctPngs = await Promise.all(
+			viewIds.map(async (_v, idx) =>
+				(
+					await sharp({
+						create: {
+							width: 4,
+							height: 4,
+							channels: 3,
+							background: { r: idx * 40, g: 80 + idx * 15, b: 120 },
+						},
+					})
+						.png()
+						.toBuffer()
+				).toString("base64"),
+			),
+		);
+		const frames = viewIds.map((viewId, idx) => ({
+			viewId,
+			labelRu: viewId,
+			jawFocus:
+				viewId === "V4_MAXILLA_OPT"
+					? ("maxilla" as const)
+					: viewId === "V5_MANDIBLE_OPT"
+						? ("mandible" as const)
+						: ("both" as const),
+			troughThicknessMm: idx === 5 ? 5 : 12,
+			centerZMm: idx * 2 - 4,
+			offsetMm: idx - 2,
+			widthPx: 640,
+			heightPx: 320,
+			mmPerPx: 0.3,
+			gridSpec: { xMin: 0 as const, xMax: 1000 as const, yMin: 0 as const, yMax: 1000 as const, cols: 10, rows: 6 },
+			imageBase64: distinctPngs[idx] ?? TINY_PNG_BASE64,
+		}));
+
+		let receivedImagesArg: string | readonly string[] = "";
+		let capturedExtraLegend = "";
+		let capturedSlotsModels: string[] = [];
+		const outboundRequests: Array<{ model: string; imageUrls: string[] }> = [];
+
+		const res = await runOpgMultimodalBatchAnalysis(
+			{
+				organizationId: ORG_A,
+				doctorId: DOCTOR_A,
+				request: {
+					studyId: STUDY_A,
+					frames,
+					jawTopologyHint: "full_both_jaws",
+					isEdentulousHint: false,
+					pixelSpacingMm: 0.3,
+				},
+			},
+			{
+				privacyModeOverride: "anonymized_cloud",
+				routeResolver: () => ({
+					provider: "custom_cloud",
+					models: ["gemma-4-27b", "qwen3.8-27b", "custom-vision-primary", "custom-vision-backup"],
+					baseUrl: "http://127.0.0.1:49999/v1",
+					usedSealedRelay: false,
+					isByok: true,
+					manifestSeq: 99,
+				}),
+				cascadeRunner: async (slots, prompt, images, extraUserText, minLength) => {
+					receivedImagesArg = images;
+					capturedExtraLegend = extraUserText ?? "";
+					capturedSlotsModels = slots.map((s) => s.model);
+					const diSlots = slots.map((slot) => ({
+						...slot,
+						prepareGuardFn: async (gInput: { provider: string; model: string; baseUrl?: string | undefined; feature: string }) => ({
+							organizationId: ORG_A,
+							userId: DOCTOR_A,
+							provider: gInput.provider,
+							model: gInput.model,
+							policy: {
+								privacyMode: "anonymized_cloud" as const,
+								routingMode: "custom_byok" as const,
+								maskPatientPhi: false,
+								allowCloudFallback: true,
+								dailyTokenLimit: 100_000,
+								monthlyTokenLimit: 1_000_000,
+								updatedAt: null,
+							},
+							session: {
+								sanitizeText: (t: string) => t,
+								restoreText: (t: string) => t,
+							},
+							isByok: true,
+							quota: { reservationId: null },
+						}),
+						recordUsageFn: async () => undefined,
+						fetchFn: async (_url: string | URL | Request, init?: RequestInit) => {
+							const bodyRaw = typeof init?.body === "string" ? init.body : "{}";
+							const parsedBody: unknown = JSON.parse(bodyRaw);
+							const messages =
+								parsedBody && typeof parsedBody === "object" ? Reflect.get(parsedBody, "messages") : undefined;
+							const firstMsg = Array.isArray(messages) ? messages[0] : undefined;
+							const content =
+								firstMsg && typeof firstMsg === "object" ? Reflect.get(firstMsg, "content") : undefined;
+							const imageUrls = Array.isArray(content)
+								? content
+										.filter(
+											(part): part is { type: "image_url"; image_url: { url: string } } =>
+												Boolean(part && typeof part === "object" && Reflect.get(part, "type") === "image_url"),
+										)
+										.map((part) => part.image_url.url)
+								: [];
+							outboundRequests.push({ model: slot.model, imageUrls });
+							if (slot.model === "custom-vision-primary") {
+								return new Response("upstream failure", { status: 500 });
+							}
+							return new Response(
+								JSON.stringify({
+									choices: [
+										{
+											message: {
+												content: JSON.stringify({
+													detectedTeeth: [
+														{
+															fdiCode: 26,
+															jaw: "maxilla",
+															presenceStatus: "present",
+															confidence: 0.91,
+															xNorm: 640,
+															yNorm: 410,
+															findingsRu: ["Интактный моляр"],
+															needsHighResSlicer: false,
+														},
+													],
+													edentulousZonesRu: [],
+													clinicalSummaryRu: "Разобраны все 6 смещённых панорамных срезов.",
+												}),
+											},
+										},
+									],
+								}),
+								{ status: 200, headers: { "Content-Type": "application/json" } },
+							);
+						},
+					}));
+					return runCascade(diSlots, prompt, images, extraUserText, minLength);
+				},
+			},
+		);
+
+		assert.equal(res.degradedFallback, false);
+		assert.equal(res.frameCount, 6);
+		assert.ok(Array.isArray(receivedImagesArg), "runCascade MUST receive an image array, not a single string");
+		assert.equal(receivedImagesArg.length, 6, "ALL 6 OPG frames must be passed to runCascade");
+		assert.deepEqual(
+			capturedSlotsModels,
+			["custom-vision-primary", "custom-vision-backup"],
+			"gemma and qwen3.8-27b must be filtered out for 6-frame series",
+		);
+		assert.equal(outboundRequests.length, 2, "Should fall back from primary 500 to backup slot");
+		for (const req of outboundRequests) {
+			assert.equal(req.imageUrls.length, 6, `Model ${req.model} HTTP body must contain all 6 image_url parts`);
+			assert.equal(new Set(req.imageUrls).size, 6, "All 6 serialized images must remain distinct");
+		}
+		for (const viewId of viewIds) {
+			assert.ok(capturedExtraLegend.includes(viewId), `Legend must label ${viewId}`);
+		}
+		const savedId = res.findingId;
+		assert.ok(savedId);
+		const [saved] = await withTenantReadCtx(ORG_A, async (tx) =>
+			tx.select().from(radiologyAiFindings).where(eq(radiologyAiFindings.id, savedId)),
+		);
+		assert.equal(saved?.modelVersion, "custom-vision-backup", "PG18 finding must store actual winning fallback model");
+	});
+
+	it("5. Empty routeDecision.model / all-incompatible slots degrade honestly WITHOUT gemini-3.6-flash hardcode", async () => {
+		let externalCalls = 0;
+		let cascadeCalls = 0;
+
+		const emptyRouteDeps = {
+			privacyModeOverride: "anonymized_cloud" as const,
+			routeResolver: () => ({
+				provider: "gemini",
+				model: "",
+				models: [] as const,
+				baseUrl: undefined,
+				usedSealedRelay: false,
+				isByok: false,
+				manifestSeq: 12,
+			}),
+			externalVisionCall: async () => {
+				externalCalls += 1;
+				throw new Error("MUST_NOT_CALL_EXTERNAL");
+			},
+			cascadeRunner: async () => {
+				cascadeCalls += 1;
+				throw new Error("MUST_NOT_CALL_CASCADE");
+			},
+		};
+
+		const sixFrames = (["V1_CORE", "V2_ANT_PLUS", "V3_POST_MINUS", "V4_MAXILLA_OPT", "V5_MANDIBLE_OPT", "V6_SHARP_THIN"] as const).map(
+			(viewId, idx) => ({
+				viewId,
+				labelRu: viewId,
+				jawFocus: "both" as const,
+				troughThicknessMm: 10,
+				centerZMm: idx * 2 - 4,
+				offsetMm: idx - 2,
+				widthPx: 640,
+				heightPx: 320,
+				mmPerPx: 0.3,
+				gridSpec: { xMin: 0 as const, xMax: 1000 as const, yMin: 0 as const, yMax: 1000 as const, cols: 10, rows: 6 },
+				imageBase64: TINY_PNG_BASE64,
+			}),
+		);
+
+		const opgDegraded = await runOpgMultimodalBatchAnalysis(
+			{
+				organizationId: ORG_A,
+				doctorId: DOCTOR_A,
+				request: {
+					studyId: STUDY_A,
+					frames: sixFrames,
+					jawTopologyHint: "full_both_jaws",
+					isEdentulousHint: true,
+					pixelSpacingMm: 0.3,
+				},
+			},
+			emptyRouteDeps,
+		);
+		assert.equal(opgDegraded.degradedFallback, true);
+		assert.ok(opgDegraded.degradedReasonRu && !opgDegraded.degradedReasonRu.toLowerCase().includes("gemini"));
+		assert.ok(opgDegraded.edentulousZonesRu.length > 0);
+
+		const scoutDegraded = await runCbctInitialScout(
+			{
+				organizationId: ORG_A,
+				doctorId: DOCTOR_A,
+				request: {
+					studyId: STUDY_A,
+					collageImageBase64: TINY_PNG_BASE64,
+					collageWidthPx: 1024,
+					collageHeightPx: 768,
+					mmPerPxAxial: 0.25,
+					mmPerPxOpg: 0.3,
+					fovMm: [120, 120, 80],
+					maxillaBoundsMm: { minXMm: -60, maxXMm: 60, minYMm: -60, maxYMm: 60, zPlaneMm: 10 },
+					mandibleBoundsMm: { minXMm: -60, maxXMm: 60, minYMm: -60, maxYMm: 60, zPlaneMm: -10 },
+					analyticsDraft: {
+						jawTopology: "full_both_jaws",
+						isEdentulousMaxilla: false,
+						isEdentulousMandible: false,
+						archPointsMaxilla5Norm: makeNormPoints5(),
+						archPointsMandible5Norm: makeNormPoints5(),
+						maxillaArchMm: makeMagMm5(),
+						mandibleArchMm: makeMagMm5(),
+					},
+				},
+			},
+			emptyRouteDeps,
+		);
+		assert.equal(scoutDegraded.degradedFallback, true);
+		assert.ok(scoutDegraded.degradedReasonRu && !scoutDegraded.degradedReasonRu.toLowerCase().includes("gemini"));
+
+		const slicerDegraded = await runBackgroundSlicerProposal(
+			{
+				organizationId: ORG_A,
+				doctorId: DOCTOR_A,
+				request: {
+					studyId: STUDY_A,
+					toothFdi: 46,
+					jaw: "mandible",
+					sliceCount: 6,
+					stepMm: 1.5,
+					collageImageBase64: TINY_PNG_BASE64,
+					slices: Array.from({ length: 6 }, (_, i) => ({
+						sliceIndex: i,
+						distanceAlongArchMm: 15 + i * 1.5,
+						offsetFromCenterMm: (i - 2.5) * 1.5,
+						nearestToothFdi: "46",
+						widthPx: 96,
+						heightPx: 120,
+						widthMm: 24,
+						heightMm: 30,
+						buccalSideLabel: "B" as const,
+						lingualSideLabel: "L" as const,
+						ridgeWidthW2Mm: 5.0,
+						ridgeWidthW4Mm: 6.4,
+						ridgeWidthW6Mm: 7.5,
+						availableHeightMm: 12.2,
+						meanBoneHu: 580,
+					})),
+				},
+			},
+			emptyRouteDeps,
+		);
+		assert.equal(slicerDegraded.degradedFallback, true);
+		assert.ok(slicerDegraded.degradedReasonRu && !slicerDegraded.degradedReasonRu.toLowerCase().includes("gemini"));
+		assert.equal(slicerDegraded.proposal.isAdvisoryOnly, true);
+
+		assert.equal(externalCalls, 0);
+		assert.equal(cascadeCalls, 0);
+
+		const opgFindingId = opgDegraded.findingId;
+		const scoutFindingId = scoutDegraded.findingId;
+		const slicerFindingId = slicerDegraded.findingId;
+		assert.ok(opgFindingId && scoutFindingId && slicerFindingId);
+		const [opgRow] = await withTenantReadCtx(ORG_A, async (tx) =>
+			tx.select().from(radiologyAiFindings).where(eq(radiologyAiFindings.id, opgFindingId)),
+		);
+		const [scoutRow] = await withTenantReadCtx(ORG_A, async (tx) =>
+			tx.select().from(radiologyAiFindings).where(eq(radiologyAiFindings.id, scoutFindingId)),
+		);
+		const [slicerRow] = await withTenantReadCtx(ORG_A, async (tx) =>
+			tx.select().from(radiologyAiFindings).where(eq(radiologyAiFindings.id, slicerFindingId)),
+		);
+		assert.equal(opgRow?.modelVersion, "deterministic_opg_batch");
+		assert.equal(scoutRow?.modelVersion, "deterministic_auto_arch_v2");
+		assert.equal(slicerRow?.modelVersion, "deterministic_slicer_geometry");
+
+		// Also prove manifest slot chain dynamically skips HTTP 410 unavailable models
+		const initialChain = resolveSealedAiGatewaySlotChain({
+			slot: "clinical_vision",
+			privacyMode: "anonymized_cloud",
+			routingMode: "server_managed",
+		});
+		assert.ok(initialChain.models.length >= 2);
+		const firstModel = initialChain.models[0];
+		assert.ok(firstModel);
+		try {
+			recordModelCallOutcome({
+				slot: "clinical_vision",
+				modelId: firstModel,
+				provider: initialChain.provider,
+				ok: false,
+				httpStatus: 410,
+			});
+			const updatedChain = resolveSealedAiGatewaySlotChain({
+				slot: "clinical_vision",
+				privacyMode: "anonymized_cloud",
+				routingMode: "server_managed",
+			});
+			assert.equal(updatedChain.models.includes(firstModel), false);
+		} finally {
+			resetModelAvailabilityOutcomes();
+		}
+
+		// Incompatible-only models for 6-frame OPG degrade cleanly
+		const incompatibleOpg = await runOpgMultimodalBatchAnalysis(
+			{
+				organizationId: ORG_A,
+				doctorId: DOCTOR_A,
+				request: {
+					studyId: STUDY_A,
+					frames: sixFrames,
+					jawTopologyHint: "full_both_jaws",
+					isEdentulousHint: false,
+					pixelSpacingMm: 0.3,
+				},
+			},
+			{
+				privacyModeOverride: "anonymized_cloud",
+				routeResolver: () => ({
+					provider: "groq",
+					models: ["gemma-4-27b", "qwen3.8-27b"],
+					baseUrl: "http://127.0.0.1:49999/v1",
+					usedSealedRelay: false,
+					isByok: true,
+					manifestSeq: 12,
+				}),
+				cascadeRunner: async () => {
+					throw new Error("MUST_NOT_CALL_INCOMPATIBLE_SLOTS");
+				},
+			},
+		);
+		assert.equal(incompatibleOpg.degradedFallback, true);
+		assert.ok(incompatibleOpg.degradedReasonRu);
+	});
+
+	it("6. Negatives: rf_only without local gateway degrades cleanly, disabled skips network, and cross-tenant study returns 404 on all 3 routes", async () => {
+		const prevOllama = process.env.OLLAMA_BASE_URL;
+		const prevRf = process.env.DENTE_RF_AI_GATEWAY_URL;
+		delete process.env.OLLAMA_BASE_URL;
+		delete process.env.DENTE_RF_AI_GATEWAY_URL;
+
+		try {
+			const frames = (["V1_CORE", "V2_ANT_PLUS", "V3_POST_MINUS", "V4_MAXILLA_OPT"] as const).map(
+				(viewId, idx) => ({
+					viewId,
+					labelRu: viewId,
+					jawFocus: "both" as const,
+					troughThicknessMm: 12,
+					centerZMm: idx * 2 - 2,
+					offsetMm: idx - 1,
+					widthPx: 640,
+					heightPx: 320,
+					mmPerPx: 0.3,
+					gridSpec: { xMin: 0 as const, xMax: 1000 as const, yMin: 0 as const, yMax: 1000 as const, cols: 10, rows: 6 },
+					imageBase64: TINY_PNG_BASE64,
+				}),
+			);
+
+			const rfOpg = await runOpgMultimodalBatchAnalysis(
+				{
+					organizationId: ORG_A,
+					doctorId: DOCTOR_A,
+					request: { studyId: STUDY_A, frames, jawTopologyHint: "full_both_jaws", isEdentulousHint: false, pixelSpacingMm: 0.3 },
+				},
+				{ privacyModeOverride: "rf_only" },
+			);
+			assert.equal(rfOpg.privacyMode, "rf_only");
+			assert.equal(rfOpg.degradedFallback, true);
+			assert.ok(rfOpg.degradedReasonRu);
+
+			const rfSlicer = await runBackgroundSlicerProposal(
+				{
+					organizationId: ORG_A,
+					doctorId: DOCTOR_A,
+					request: {
+						studyId: STUDY_A,
+						toothFdi: 36,
+						jaw: "mandible",
+						sliceCount: 4,
+						stepMm: 2,
+						collageImageBase64: TINY_PNG_BASE64,
+						slices: Array.from({ length: 4 }, (_, i) => ({
+							sliceIndex: i,
+							distanceAlongArchMm: 10 + i * 2,
+							offsetFromCenterMm: (i - 1.5) * 2,
+							nearestToothFdi: "36",
+							widthPx: 96,
+							heightPx: 120,
+							widthMm: 24,
+							heightMm: 30,
+							buccalSideLabel: "B" as const,
+							lingualSideLabel: "L" as const,
+							ridgeWidthW2Mm: 4.2,
+							ridgeWidthW4Mm: 5.8,
+							ridgeWidthW6Mm: 6.9,
+							availableHeightMm: 11.0,
+							meanBoneHu: 510,
+						})),
+					},
+				},
+				{ privacyModeOverride: "rf_only" },
+			);
+			assert.equal(rfSlicer.privacyMode, "rf_only");
+			assert.equal(rfSlicer.degradedFallback, true);
+			assert.ok(rfSlicer.degradedReasonRu);
+
+			const disabledOpg = await runOpgMultimodalBatchAnalysis(
+				{
+					organizationId: ORG_A,
+					doctorId: DOCTOR_A,
+					request: { studyId: STUDY_A, frames, jawTopologyHint: "full_both_jaws", isEdentulousHint: false, pixelSpacingMm: 0.3 },
+				},
+				{ privacyModeOverride: "disabled" },
+			);
+			assert.equal(disabledOpg.privacyMode, "disabled");
+			assert.equal(disabledOpg.degradedFallback, true);
+
+			// Cross-tenant studyId rejected with 404 on opg-multimodal-batch & background-slicer-propose
+			const crossOpg = await app.inject({
+				method: "POST",
+				url: "/api/imaging/cbct/opg-multimodal-batch",
+				headers: mutHeaders(),
+				payload: {
+					studyId: STUDY_B,
+					frames,
+					jawTopologyHint: "full_both_jaws",
+					isEdentulousHint: false,
+					pixelSpacingMm: 0.3,
+				},
+			});
+			assert.equal(crossOpg.statusCode, 404);
+
+			const crossSlicer = await app.inject({
+				method: "POST",
+				url: "/api/imaging/cbct/background-slicer-propose",
+				headers: mutHeaders(),
+				payload: {
+					studyId: STUDY_B,
+					toothFdi: 36,
+					jaw: "mandible",
+					sliceCount: 4,
+					stepMm: 2,
+					collageImageBase64: TINY_PNG_BASE64,
+					slices: Array.from({ length: 4 }, (_, i) => ({
+						sliceIndex: i,
+						distanceAlongArchMm: 10 + i * 2,
+						offsetFromCenterMm: (i - 1.5) * 2,
+						nearestToothFdi: "36",
+						widthPx: 96,
+						heightPx: 120,
+						widthMm: 24,
+						heightMm: 30,
+						buccalSideLabel: "B" as const,
+						lingualSideLabel: "L" as const,
+						ridgeWidthW2Mm: 4.2,
+						ridgeWidthW4Mm: 5.8,
+						ridgeWidthW6Mm: 6.9,
+						availableHeightMm: 11.0,
+						meanBoneHu: 510,
+					})),
+				},
+			});
+			assert.equal(crossSlicer.statusCode, 404);
+		} finally {
+			if (prevOllama === undefined) delete process.env.OLLAMA_BASE_URL;
+			else process.env.OLLAMA_BASE_URL = prevOllama;
+			if (prevRf === undefined) delete process.env.DENTE_RF_AI_GATEWAY_URL;
+			else process.env.DENTE_RF_AI_GATEWAY_URL = prevRf;
+		}
 	});
 });

@@ -30,6 +30,7 @@ import {
 	executeSealedGatewayRequest,
 	isDirectProviderFallbackAllowed,
 	isLocalOnlyTarget,
+	isSealedGatewayUrl,
 	resolveOutboundAiBaseUrl,
 	splitGatewayUrlAndPath,
 } from "../sealedGatewayTransport.js";
@@ -108,6 +109,194 @@ export function shouldSkipVisionSlotForImages(
 		};
 	}
 	return { skip: false };
+}
+
+export interface VisionManifestRouteChain {
+	readonly provider: string;
+	readonly models: readonly string[];
+	readonly baseUrl: string | undefined;
+	readonly usedSealedRelay: boolean;
+	readonly isByok: boolean;
+	readonly manifestSeq: number;
+}
+
+export function ensureImageDataUrl(rawImage: string): string {
+	const trimmed = rawImage.trim();
+	if (trimmed.startsWith("data:")) return trimmed;
+	if (trimmed.startsWith("/9j/")) return `data:image/jpeg;base64,${trimmed}`;
+	if (trimmed.startsWith("UklGR")) return `data:image/webp;base64,${trimmed}`;
+	return `data:image/png;base64,${trimmed}`;
+}
+
+export function buildVisionCascadeSlotsFromChain(input: {
+	readonly chain: VisionManifestRouteChain;
+	readonly privacyMode: "disabled" | "rf_only" | "anonymized_cloud";
+	readonly imageCount: number;
+}): ProviderSlot[] {
+	const normalizedProvider = input.chain.provider.trim().toLowerCase();
+	if (!normalizedProvider || input.chain.models.length === 0) {
+		return [];
+	}
+	const slots: ProviderSlot[] = [];
+	for (const rawModel of input.chain.models) {
+		const model = rawModel.trim();
+		if (!model) continue;
+		const lower = model.toLowerCase();
+		const transportProvider: ProviderSlot["provider"] =
+			normalizedProvider === "groq" || lower.includes("llama") || lower.includes("qwen")
+				? "groq"
+				: "gemini";
+		if (
+			shouldSkipVisionSlotForImages({ provider: transportProvider, model }, input.imageCount).skip
+		) {
+			continue;
+		}
+		slots.push({
+			provider: transportProvider,
+			model,
+			...(input.chain.baseUrl !== undefined ? { baseUrl: input.chain.baseUrl } : {}),
+			isByok: input.chain.isByok,
+			privacyMode: input.privacyMode,
+		});
+	}
+	return slots;
+}
+
+/**
+ * Sends a single or multi-frame OpenAI-compatible vision chat completion to an RF-compliant
+ * or clinic-LAN endpoint (`ollama`, `gigachat`, `yandexgpt`, or sealed `/rf-gateway/v1`).
+ * Does NOT hold a DB TX and does NOT record usage internally — caller accounts once.
+ */
+export async function callRfVisionBatchCompletion(input: {
+	readonly models: readonly string[];
+	readonly fallbackBaseUrl?: string | undefined;
+	readonly prompt: string;
+	readonly imageDataUrls: readonly string[];
+	readonly extraUserText?: string | undefined;
+	readonly timeoutMs?: number | undefined;
+	readonly fetchFn?: typeof fetch | undefined;
+}): Promise<{
+	readonly text: string;
+	readonly model: string;
+	readonly provider: string;
+	readonly isLocal: boolean;
+	readonly promptTokens: number;
+	readonly completionTokens: number;
+} | null> {
+	const timeoutMs = input.timeoutMs ?? 20_000;
+	const cleanImages = input.imageDataUrls.map((img) => stripImageDataUrlMetadata(img));
+
+	for (const rawModel of input.models) {
+		const model = rawModel.trim();
+		if (!model) continue;
+		const lower = model.toLowerCase();
+		const provider = lower.includes("qwen")
+			? "ollama"
+			: lower.includes("yandex")
+				? "yandexgpt"
+				: "gigachat";
+		if (shouldSkipVisionSlotForImages({ provider: "groq", model }, cleanImages.length).skip) {
+			continue;
+		}
+		const baseUrl =
+			provider === "ollama"
+				? process.env.OLLAMA_BASE_URL?.trim() || input.fallbackBaseUrl
+				: input.fallbackBaseUrl;
+		if (!baseUrl) continue;
+
+		const userContent: VisionContentPart[] = [{ type: "text", text: input.prompt }];
+		if (input.extraUserText) {
+			userContent.push({ type: "text", text: input.extraUserText });
+		}
+		for (const imgUrl of cleanImages) {
+			userContent.push({ type: "image_url", image_url: { url: imgUrl } });
+		}
+		const serializedBody = JSON.stringify({
+			model,
+			temperature: 0.1,
+			messages: [{ role: "user", content: userContent }],
+		});
+
+		try {
+			let resp: Response;
+			if (provider !== "ollama" && isSealedGatewayUrl(baseUrl)) {
+				const sealedRes = await executeSealedGatewayRequest({
+					gatewayBaseUrl: baseUrl,
+					path: "/chat/completions",
+					method: "POST",
+					body: serializedBody,
+					contentType: "application/json",
+					privacyMode: "rf_only",
+					dataResidency: "rf_only",
+					...(input.fetchFn ? { fetchFn: input.fetchFn } : {}),
+					signal: AbortSignal.timeout(timeoutMs),
+				});
+				resp = sealedRes.response;
+			} else {
+				const apiKey =
+					provider === "ollama"
+						? "ollama"
+						: provider === "yandexgpt"
+							? process.env.YANDEX_API_KEY?.trim() || ""
+							: process.env.GIGACHAT_API_KEY?.trim() || "";
+				if (provider !== "ollama" && !apiKey) continue;
+				const authHeader =
+					provider === "yandexgpt" ? `Api-Key ${apiKey}` : `Bearer ${apiKey}`;
+				const endpoint = `${baseUrl.replace(/\/+$/, "")}/chat/completions`;
+				const headers = {
+					"Content-Type": "application/json",
+					...(apiKey ? { Authorization: authHeader } : {}),
+				};
+				resp = input.fetchFn
+					? await input.fetchFn(endpoint, {
+							method: "POST",
+							headers,
+							body: serializedBody,
+							signal: AbortSignal.timeout(timeoutMs),
+						})
+					: await fetchWithProviderTimeout(
+							endpoint,
+							{ method: "POST", headers, body: serializedBody },
+							timeoutMs,
+						);
+			}
+			if (!resp.ok) {
+				logger.warn(
+					{ provider, model, status: resp.status },
+					"RF/local vision batch attempt returned non-OK status",
+				);
+				continue;
+			}
+			const data: unknown = await resp.json();
+			const content = extractChoiceContent(data);
+			if (!content || content.length < 20) continue;
+			const usageObj =
+				isPlainRecord(data) && isPlainRecord(data.usage) ? data.usage : undefined;
+			const promptTokens =
+				usageObj && typeof usageObj.prompt_tokens === "number"
+					? Math.max(0, Math.round(usageObj.prompt_tokens))
+					: Math.ceil((input.prompt.length + (input.extraUserText?.length ?? 0)) / 4) +
+						cleanImages.length * 256;
+			const completionTokens =
+				usageObj && typeof usageObj.completion_tokens === "number"
+					? Math.max(0, Math.round(usageObj.completion_tokens))
+					: Math.ceil(content.length / 4);
+			return {
+				text: content,
+				model,
+				provider,
+				isLocal: provider === "ollama",
+				promptTokens,
+				completionTokens,
+			};
+		} catch (err: unknown) {
+			logger.warn(
+				{ err: safeLogError(err), provider, model },
+				"RF/local vision batch attempt failed",
+			);
+		}
+	}
+	return null;
 }
 
 export type VisionContentPart =

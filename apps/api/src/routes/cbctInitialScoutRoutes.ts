@@ -116,6 +116,12 @@ export async function registerCbctInitialScoutRoutes(
 				);
 				return reply.code(200).send(result);
 			} catch (err: unknown) {
+				if (err instanceof ScoutStudyNotFoundError) {
+					return reply.code(404).send({
+						error: "ImagingStudyNotFound",
+						message: err.message,
+					});
+				}
 				request.log.error({ err }, "cbct_background_slicer_propose_failed");
 				return reply.code(500).send({
 					error: "CbctBackgroundSlicerProposalFailed",

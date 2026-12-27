@@ -150,12 +150,15 @@ export function normalizeVisionBox(raw: unknown): NormalizedVisionBox | undefine
 
 export const VISION_MAX_FOREIGN_SCRIPT_RATIO = 0.1;
 
+const JSON_KEY_PROP_RE = /"[A-Za-z_][A-Za-z0-9_]*"\s*:/g;
+
 const DENTAL_LATIN_ALLOWLIST_RE =
-	/\b(?:fdi|cbct|opg|mta|naocl|edta|chx|mod|modbl|hu|mm|cm|ml|mg|ncm|gbr|mb2|db|dl|ml|iv|ii|iii|k0[0-8](?:\.\d)?|d[1-4]|a[1-4]|b[1-4]|c[1-4]|summary|toothupdates|code|state|visualregionnote|notes|bbox|zonebox|caries|watch|healthy|filled|crown|implant|missing|root_canal|endodontic|periapical|periodontal|extraction)\b/gi;
+	/\b(?:fdi|cbct|opg|mta|naocl|edta|chx|mod|modbl|hu|mm|cm|ml|mg|ncm|gbr|mb2|db|dl|ml|iv|ii|iii|k0[0-8](?:\.\d)?|d[1-4]|a[1-4]|b[1-4]|c[1-4]|summary|toothupdates|code|state|visualregionnote|notes|bbox|zonebox|caries|watch|healthy|filled|crown|implant|missing|root_canal|endodontic|periapical|periodontal|extraction|true|false|null|maxilla|mandible|present|impacted|root_remnant|full_both_jaws|hemi_jaw_left|hemi_jaw_right|maxilla_only|mandible_only|right_molar|right_canine|incisal_midline|left_canine|left_molar|endo|restoration|sinus_gbr|observation|high|medium|low|safe_zone|caution|critical_proximity|cbct_implant|cbct_endo|cbct_sinus_gbr)\b/gi;
 
 /**
  * Detects garbled foreign-script Vision output (CJK/Hangul/Arabic/Thai/excessive non-whitelisted Latin)
- * exceeding `VISION_MAX_FOREIGN_SCRIPT_RATIO` (10%) while whitelisting clinical dental Latin/FDI/ICD-10 terms.
+ * exceeding `VISION_MAX_FOREIGN_SCRIPT_RATIO` (10%) while whitelisting clinical dental Latin/FDI/ICD-10 terms
+ * and stripping JSON property keys so valid Russian structured verdicts are not falsely rejected.
  */
 export function hasExcessiveForeignScriptVisionOutput(
 	text: string,
@@ -166,7 +169,9 @@ export function hasExcessiveForeignScriptVisionOutput(
 	if (/[\u3040-\u30ff\u3400-\u4dbf\u4e00-\u9fff\uac00-\ud7af\u0600-\u06ff\u0900-\u097f]/.test(text)) {
 		return true;
 	}
-	const withoutWhitelisted = text.replace(DENTAL_LATIN_ALLOWLIST_RE, " ");
+	const withoutWhitelisted = text
+		.replace(JSON_KEY_PROP_RE, " ")
+		.replace(DENTAL_LATIN_ALLOWLIST_RE, " ");
 	let cyrillicLetters = 0;
 	let latinLetters = 0;
 	for (let i = 0; i < withoutWhitelisted.length; i++) {

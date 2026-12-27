@@ -708,6 +708,143 @@ export interface SealedAiGatewayRouteDecision {
 	readonly manifestSeq: number;
 }
 
+export interface SealedAiGatewaySlotChainDecision {
+	readonly models: readonly string[];
+	readonly provider: string;
+	readonly baseUrl: string | undefined;
+	readonly usedSealedRelay: boolean;
+	readonly isByok: boolean;
+	readonly manifestSeq: number;
+}
+
+export function resolveSealedAiGatewaySlotChain(
+	input: SealedAiGatewayRouteInput,
+): SealedAiGatewaySlotChainDecision {
+	const manifest = getActiveModelManifestV2();
+
+	if (input.privacyMode === "disabled") {
+		throw new AiPrivacyBlockedError(
+			"AI_PRIVACY_DISABLED",
+			"Внешние модели отключены политикой приватности клиники.",
+			"disabled",
+		);
+	}
+
+	if (input.routingMode === "custom_byok") {
+		const normalizedProvider = (input.byokProvider || "openai").trim().toLowerCase();
+		const isKeylessLocal =
+			normalizedProvider === "ollama" || normalizedProvider === "local";
+		const trimmedKey = input.byokApiKey?.trim() ?? "";
+
+		if (!isKeylessLocal && trimmedKey.length === 0) {
+			throw new AiByokKeyRequiredError();
+		}
+
+		if (
+			input.privacyMode === "rf_only" &&
+			(!isRfOrLocalAiTarget(normalizedProvider, input.byokBaseUrl) ||
+				(input.byokBaseUrl !== undefined &&
+					input.byokBaseUrl.trim().length > 0 &&
+					!isRfOrLocalUrl(input.byokBaseUrl)))
+		) {
+			throw new AiPrivacyBlockedError(
+				"AI_PRIVACY_RF_ONLY_BLOCKED",
+				`BYOK-провайдер "${normalizedProvider}" заблокирован в режиме 152-ФЗ "rf_only": разрешены только провайдеры РФ и локальный контур.`,
+				"rf_only",
+				normalizedProvider,
+			);
+		}
+
+		const fallbackSlot = manifest.slots[input.slot] ?? SEED_MODEL_MANIFEST_V2.slots[input.slot];
+		const deprecatedSet = new Set(fallbackSlot?.deprecatedModels ?? []);
+		const explicitByokModel = input.byokModel?.trim();
+		const models = explicitByokModel
+			? [explicitByokModel]
+			: (fallbackSlot?.models ?? []).filter(
+					(m) =>
+						!deprecatedSet.has(m) &&
+						!(input.isModelBanned?.(m) ?? false) &&
+						!isRecordedModelUnavailable(input.slot, m),
+				);
+		return {
+			models,
+			provider: normalizedProvider,
+			baseUrl: input.byokBaseUrl?.trim() || undefined,
+			usedSealedRelay: false,
+			isByok: true,
+			manifestSeq: manifest.manifestSeq,
+		};
+	}
+
+	if (input.privacyMode === "rf_only") {
+		const rfSlotKey: ModelManifestSlotKey =
+			input.slot === "clinical_vision" ||
+			input.slot === "flagship_vision_critic" ||
+			input.slot === "photo_triage_vision"
+				? "rf_clinical_vision"
+				: "rf_chairside_fast";
+		const rfSlot = manifest.slots[rfSlotKey] ?? SEED_MODEL_MANIFEST_V2.slots[rfSlotKey];
+		const deprecatedSet = new Set(rfSlot?.deprecatedModels ?? []);
+		const rfRelay =
+			input.sealedGatewayUrlOverride?.trim() ||
+			process.env.DENTE_RF_AI_GATEWAY_URL?.trim() ||
+			process.env.DENTE_RF_GATEWAY_URL?.trim() ||
+			manifest.rfRelayBaseUrl ||
+			undefined;
+		const models = (rfSlot?.models ?? []).filter(
+			(m) =>
+				!deprecatedSet.has(m) &&
+				!(input.isModelBanned?.(m) ?? false) &&
+				!isRecordedModelUnavailable(rfSlotKey, m),
+		);
+		const provider = rfSlot?.provider ?? "";
+
+		if (
+			rfRelay &&
+			(!isRfOrLocalUrl(rfRelay) || !isRfOrLocalAiTarget(provider || "yandexgpt", rfRelay))
+		) {
+			throw new AiPrivacyBlockedError(
+				"AI_PRIVACY_RF_ONLY_BLOCKED",
+				"В режиме 152-ФЗ rf_only запрещён failover за пределы РФ.",
+				"rf_only",
+				provider || "yandexgpt",
+			);
+		}
+
+		return {
+			models,
+			provider,
+			baseUrl: rfRelay,
+			usedSealedRelay: Boolean(rfRelay),
+			isByok: false,
+			manifestSeq: manifest.manifestSeq,
+		};
+	}
+
+	const slotDef = manifest.slots[input.slot] ?? SEED_MODEL_MANIFEST_V2.slots[input.slot];
+	const deprecatedSet = new Set(slotDef?.deprecatedModels ?? []);
+	const models = (slotDef?.models ?? []).filter(
+		(m) =>
+			!deprecatedSet.has(m) &&
+			!(input.isModelBanned?.(m) ?? false) &&
+			!isRecordedModelUnavailable(input.slot, m),
+	);
+	const configuredSealedRelay =
+		input.sealedGatewayUrlOverride?.trim() ||
+		process.env.DENTE_AI_GATEWAY_URL?.trim() ||
+		manifest.sealedRelayBaseUrl?.trim() ||
+		undefined;
+
+	return {
+		models,
+		provider: slotDef?.provider ?? "",
+		baseUrl: configuredSealedRelay,
+		usedSealedRelay: Boolean(configuredSealedRelay),
+		isByok: false,
+		manifestSeq: manifest.manifestSeq,
+	};
+}
+
 export function resolveSealedAiGatewayRoute(
 	input: SealedAiGatewayRouteInput,
 ): SealedAiGatewayRouteDecision {
@@ -746,9 +883,8 @@ export function resolveSealedAiGatewayRoute(
 			);
 		}
 
-		const fallbackSlot = manifest.slots[input.slot] ?? SEED_MODEL_MANIFEST_V2.slots[input.slot] ?? manifest.slots.clinical_vision;
-		const slotDefaultModel =
-			fallbackSlot?.models[0] ?? "gemini-3.6-flash";
+		const fallbackSlot = manifest.slots[input.slot] ?? SEED_MODEL_MANIFEST_V2.slots[input.slot];
+		const slotDefaultModel = fallbackSlot?.models[0] ?? "";
 		return {
 			model: input.byokModel?.trim() || slotDefaultModel,
 			provider: normalizedProvider,
@@ -801,14 +937,14 @@ export function resolveSealedAiGatewayRoute(
 		};
 	}
 
-	const slotDef = manifest.slots[input.slot] ?? SEED_MODEL_MANIFEST_V2.slots[input.slot] ?? manifest.slots.clinical_vision;
+	const slotDef = manifest.slots[input.slot] ?? SEED_MODEL_MANIFEST_V2.slots[input.slot];
 	const deprecatedSet = new Set(slotDef?.deprecatedModels ?? []);
 	const selectedModel =
 		slotDef?.models.find(
 			(m) => !deprecatedSet.has(m) && !(input.isModelBanned?.(m) ?? false),
 		) ??
 		slotDef?.models[0] ??
-		"gemini-3.6-flash";
+		"";
 	const configuredSealedRelay =
 		input.sealedGatewayUrlOverride?.trim() ||
 		process.env.DENTE_AI_GATEWAY_URL?.trim() ||
@@ -817,7 +953,7 @@ export function resolveSealedAiGatewayRoute(
 
 	return {
 		model: selectedModel,
-		provider: slotDef.provider,
+		provider: slotDef?.provider ?? "",
 		baseUrl: configuredSealedRelay,
 		usedSealedRelay: Boolean(configuredSealedRelay),
 		isByok: false,
