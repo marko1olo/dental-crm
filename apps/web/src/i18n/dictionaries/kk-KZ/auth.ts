@@ -327,4 +327,5 @@ export const kkKzAuth = {
 	inviteErrCheckNetwork: "Шақыру сілтемесі тексерілмеді — сервермен байланыс жоқ. «Қайталау» батырмасын басыңыз.",
 	inviteErrActivateNetwork: "Профиль іске қосылмады — деректерді тексеріп «Қайталау» батырмасын басыңыз.",
 	inviteToastActivated: "Профиль ашылды. Клиникаға қош келдіңіз.",
+	inviteSignInBtn: "Жүйеге кіру",
 } as const;

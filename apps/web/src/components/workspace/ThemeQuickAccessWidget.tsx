@@ -20,6 +20,7 @@ import { ThemeSwitcherModal } from "../theme/ThemeSwitcherModal";
 import { DenteButton } from "../ui/DenteButton";
 import { DENTE_THEMES, type ThemeMetadata } from "../theme/themeData";
 import { onClinicEvent } from "../../lib/clinicEventBus";
+import { useTranslation } from "../../i18n";
 
 const THEME_ICONS: Record<
 	ThemeMode,
@@ -55,6 +56,7 @@ export function ThemeQuickAccessWidget({
 	collapsed = false,
 	variant = "sidebar",
 }: ThemeQuickAccessWidgetProps) {
+	const { t } = useTranslation("nav");
 	const currentMode = useThemeStore((state) => state.themeMode);
 	const [isModalOpen, setIsModalOpen] = useState(false);
 
@@ -70,8 +72,11 @@ export function ThemeQuickAccessWidget({
 	);
 	const Icon = THEME_ICONS[currentMode] || Palette;
 	const dotColor = currentMeta?.primaryDot || "#0d9488";
-	const label = currentMeta?.name || "Авто-тема";
-	const shortDisplayLabel = currentMeta?.shortLabel || "Авто-тема";
+	const label = currentMeta?.name || t("nav.themeAutoFallback");
+	const shortDisplayLabel = currentMeta?.shortLabel || t("nav.themeAutoFallback");
+	const badgeLabel = currentMeta?.badge || t("nav.themeBadgeFallback");
+	const pickerAria = t("nav.themePickerAria", { name: label });
+	const pickerTitle = t("nav.themePickerTitle", { name: label, badge: badgeLabel });
 
 	if (variant === "footer") {
 		const showPaletteMarker =
@@ -87,8 +92,8 @@ export function ThemeQuickAccessWidget({
 					className={`theme-footer-control ${collapsed ? "shrink-0 w-8 h-8 p-0" : "flex-1 min-w-0"} ${className}`}
 					aria-haspopup="dialog"
 					aria-expanded={isModalOpen}
-					aria-label={`Тема оформления: ${label}. Нажмите для выбора из 10 тем`}
-					title={`Тема оформления: ${label} (${currentMeta?.badge || "10 тем"}). Нажмите для смены темы`}
+					aria-label={pickerAria}
+					title={pickerTitle}
 					data-testid="sidebar-footer-theme-switcher-btn"
 					leftIcon={
 						collapsed ? (
@@ -133,8 +138,8 @@ export function ThemeQuickAccessWidget({
 					className={`theme-topbar-control shrink-0 ${className}`}
 					aria-haspopup="dialog"
 					aria-expanded={isModalOpen}
-					aria-label={`Тема оформления: ${label}. Нажмите для выбора из 10 тем`}
-					title={`Тема оформления: ${label} (${currentMeta?.badge || "10 тем"}). Нажмите для смены темы`}
+					aria-label={pickerAria}
+					title={pickerTitle}
 					data-testid="topbar-theme-switcher-btn"
 				>
 					<span className="inline-flex items-center gap-1.5">
@@ -177,8 +182,8 @@ export function ThemeQuickAccessWidget({
 					className={`quick-theme-trigger-collapsed group relative ${className}`}
 					aria-haspopup="dialog"
 					aria-expanded={isModalOpen}
-					aria-label={`Тема: ${label}. Нажмите для выбора из 10 тем`}
-					title={`Тема: ${label}. Нажмите для выбора из 10 тем`}
+					aria-label={pickerAria}
+					title={pickerTitle}
 					data-testid="quick-theme-trigger-collapsed"
 				>
 					<span className="relative inline-flex items-center justify-center">
@@ -215,8 +220,8 @@ export function ThemeQuickAccessWidget({
 				className={className}
 				aria-haspopup="dialog"
 				aria-expanded={isModalOpen}
-				aria-label={`Тема оформления: ${label}. Открыть выбор из 10 тем`}
-				title={`Тема: ${label} (${currentMeta?.badge || "10 специализированных палитр"}). Нажмите для смены`}
+				aria-label={pickerAria}
+				title={pickerTitle}
 				data-testid="sidebar-theme-switcher-btn"
 			>
 				<span style={{ display: "flex", alignItems: "center", justifyContent: "space-between", width: "100%", gap: "8px" }}>

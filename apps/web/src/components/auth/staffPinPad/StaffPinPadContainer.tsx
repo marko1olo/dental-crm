@@ -1,5 +1,6 @@
 import React from "react";
 import { AuthArtBackground } from "../AuthArtBackground";
+import { useTranslation } from "../../../i18n";
 import { DEMO_CHIEF_DOCTOR } from "../staffUnlockState";
 import { StaffPinPadSelector } from "./StaffPinPadSelector";
 import { StaffPinPadInput } from "./StaffPinPadInput";
@@ -7,6 +8,7 @@ import { useStaffPinPad } from "./useStaffPinPad";
 import { type StaffPinPadProps, toStaffUser } from "./staffPinPadTypes";
 
 export function StaffPinPad(props: StaffPinPadProps) {
+	useTranslation("auth");
 	const {
 		selectedUser, setSelectedUser, pin, setPin, errorShake, loading, errorText, setErrorText,
 		listPhase, activeStaff, handleKeyPress, handleBackspace, handleReset, submitPin, submitPasswordLogin,

@@ -30,7 +30,7 @@ import { OVERLAY_PRIORITY, useOverlayEscapeStack } from "../../hooks/useOverlayE
 import { useClinicShellStore } from "../../store/useClinicShellStore";
 import { useClinicalDialogsStore } from "../../store/useClinicalDialogsStore";
 import type { AppView } from "../../utils/routeUtils";
-import { viewLabels } from "../../utils/routeUtils";
+import { getLocalizedViewLabel, useTranslation, type I18nKey } from "../../i18n";
 import type { WorkspacePreloadIntent } from "../../workspacePreload";
 import "./MobileTabBar.css";
 
@@ -48,71 +48,73 @@ export interface MobileTabBarProps {
  */
 interface TabItemConfig {
 	readonly id: AppView;
-	readonly label: string;
+	readonly labelKey: I18nKey;
 	readonly icon: LucideIcon;
 }
 
 const PRIMARY_TABS: readonly TabItemConfig[] = [
-	{ id: "schedule", label: "Расписание", icon: CalendarDays },
-	{ id: "patients", label: "Пациенты", icon: Users },
-	{ id: "visit", label: "Приём", icon: Stethoscope },
-	{ id: "finance", label: "Касса", icon: CreditCard },
+	{ id: "schedule", labelKey: "nav.mobileSchedule", icon: CalendarDays },
+	{ id: "patients", labelKey: "nav.patients", icon: Users },
+	{ id: "visit", labelKey: "nav.visit", icon: Stethoscope },
+	{ id: "finance", labelKey: "nav.billing", icon: CreditCard },
 ];
 
 interface DrawerSectionItem {
 	readonly id: AppView;
-	readonly label: string;
-	readonly subtitle: string;
+	readonly labelKey: I18nKey;
+	readonly subtitleKey: I18nKey;
 	readonly icon: LucideIcon;
 	readonly badgeBg: string;
 	readonly iconColor: string;
 }
 
 interface DrawerSection {
-	readonly title: string;
+	readonly id: "clinical" | "management" | "system";
+	readonly titleKey: I18nKey;
 	readonly items: readonly DrawerSectionItem[];
 }
 
 const DRAWER_SECTIONS: readonly DrawerSection[] = [
 	{
-		title: "Лечение и приём",
+		id: "clinical",
+		titleKey: "nav.sectionClinical",
 		items: [
 			{
 				id: "shift",
-				label: "Смена и дашборд",
-				subtitle: "Показатели дня и загрузка кресел",
+				labelKey: "nav.mobileShiftLabel",
+				subtitleKey: "nav.mobileShiftSubtitle",
 				icon: LayoutDashboard,
 				badgeBg: "rgba(13, 148, 136, 0.15)",
 				iconColor: "var(--teal, #0d9488)",
 			},
 			{
 				id: "imaging",
-				label: "Снимки и 3D КЛКТ",
-				subtitle: "Рентген, визиограф и томография",
+				labelKey: "nav.mobileImagingLabel",
+				subtitleKey: "nav.mobileImagingSubtitle",
 				icon: ImageIcon,
 				badgeBg: "rgba(168, 85, 247, 0.15)",
 				iconColor: "var(--purple-fg, #a855f7)",
 			},
 			{
 				id: "documents",
-				label: "Документы и справки",
-				subtitle: "Информированные согласия, договоры и акты",
+				labelKey: "nav.mobileDocumentsLabel",
+				subtitleKey: "nav.mobileDocumentsSubtitle",
 				icon: FileText,
 				badgeBg: "rgba(59, 130, 246, 0.15)",
 				iconColor: "var(--blue-fg, #3b82f6)",
 			},
 			{
 				id: "lab",
-				label: "Лаборатория (ЗТЛ)",
-				subtitle: "Наряд-заказы, коронки и этапы",
+				labelKey: "nav.mobileLabLabel",
+				subtitleKey: "nav.mobileLabSubtitle",
 				icon: FlaskConical,
 				badgeBg: "rgba(245, 158, 11, 0.15)",
 				iconColor: "var(--warn-fg, #f59e0b)",
 			},
 			{
 				id: "scanner",
-				label: "Стерилизация и ЦСО",
-				subtitle: "Журналы автоклавирования и СанПиН",
+				labelKey: "nav.mobileSterilizationLabel",
+				subtitleKey: "nav.mobileSterilizationSubtitle",
 				icon: ScanLine,
 				badgeBg: "rgba(16, 185, 129, 0.15)",
 				iconColor: "var(--ok-fg, #10b981)",
@@ -120,44 +122,45 @@ const DRAWER_SECTIONS: readonly DrawerSection[] = [
 		],
 	},
 	{
-		title: "Управление клиникой",
+		id: "management",
+		titleKey: "nav.sectionManagement",
 		items: [
 			{
 				id: "inventory",
-				label: "Склад и материалы",
-				subtitle: "Номенклатура, остатки и партии",
+				labelKey: "nav.mobileInventoryLabel",
+				subtitleKey: "nav.mobileInventorySubtitle",
 				icon: Package,
 				badgeBg: "rgba(59, 130, 246, 0.15)",
 				iconColor: "var(--blue-fg, #3b82f6)",
 			},
 			{
 				id: "analytics",
-				label: "Аналитика и выручка",
-				subtitle: "Отчёты, средний чек и зарплаты",
+				labelKey: "nav.mobileAnalyticsLabel",
+				subtitleKey: "nav.mobileAnalyticsSubtitle",
 				icon: BarChart3,
 				badgeBg: "rgba(16, 185, 129, 0.15)",
 				iconColor: "var(--ok-fg, #10b981)",
 			},
 			{
 				id: "leads",
-				label: "Обращения и лиды",
-				subtitle: "Воронка пациентов и запись",
+				labelKey: "nav.mobileLeadsLabel",
+				subtitleKey: "nav.mobileLeadsSubtitle",
 				icon: UserPlus,
 				badgeBg: "rgba(249, 115, 22, 0.15)",
 				iconColor: "var(--orange-fg, #f97316)",
 			},
 			{
 				id: "marketing",
-				label: "Маркетинг и акции",
-				subtitle: "Рассылки, сегменты и повторные визиты",
+				labelKey: "nav.mobileMarketingLabel",
+				subtitleKey: "nav.mobileMarketingSubtitle",
 				icon: Megaphone,
 				badgeBg: "rgba(236, 72, 153, 0.15)",
 				iconColor: "var(--pink-fg, #ec4899)",
 			},
 			{
 				id: "communications",
-				label: "Коммуникации и чаты",
-				subtitle: "Звонки, WhatsApp и мессенджеры",
+				labelKey: "nav.mobileCommunicationsLabel",
+				subtitleKey: "nav.mobileCommunicationsSubtitle",
 				icon: MessageSquare,
 				badgeBg: "rgba(6, 182, 212, 0.15)",
 				iconColor: "var(--cyan-fg, #06b6d4)",
@@ -165,12 +168,13 @@ const DRAWER_SECTIONS: readonly DrawerSection[] = [
 		],
 	},
 	{
-		title: "Система",
+		id: "system",
+		titleKey: "nav.sectionSystem",
 		items: [
 			{
 				id: "settings",
-				label: "Настройки клиники",
-				subtitle: "Прейскурант, интеграции и профиль",
+				labelKey: "nav.mobileSettingsLabel",
+				subtitleKey: "nav.mobileSettingsSubtitle",
 				icon: Database,
 				badgeBg: "rgba(100, 116, 139, 0.15)",
 				iconColor: "var(--muted, #64748b)",
@@ -186,6 +190,7 @@ export const MobileTabBar: React.FC<MobileTabBarProps> = React.memo(({
 	allowedViews,
 	initialMoreOpen = false,
 }) => {
+	const { t } = useTranslation("nav");
 	const { shellCurrentView, shellSetCurrentView } = useClinicShellStore(
 		useShallow((s) => ({
 			shellCurrentView: s.currentView,
@@ -285,7 +290,7 @@ export const MobileTabBar: React.FC<MobileTabBarProps> = React.memo(({
 				className="ios-bottom-sheet-surface"
 				role="dialog"
 				aria-modal="true"
-				aria-label="Все разделы клиники"
+				aria-label={t("nav.allSectionsClinic")}
 				data-testid="mobile-more-sheet"
 				data-dente-modal-surface="true"
 				onClick={(e) => e.stopPropagation()}
@@ -304,14 +309,14 @@ export const MobileTabBar: React.FC<MobileTabBarProps> = React.memo(({
 
 				{/* Sheet Header */}
 				<div className="ios-bottom-sheet-header">
-					<h2 className="ios-bottom-sheet-title">Все разделы</h2>
+					<h2 className="ios-bottom-sheet-title">{t("nav.allSections")}</h2>
 					<DenteButton
 						type="button"
 						variant="ghost"
 						size="sm"
 						className="ios-bottom-sheet-close-btn"
 						onClick={closeMoreDrawer}
-						aria-label="Закрыть шторку"
+						aria-label={t("nav.closeDrawer")}
 						leftIcon={<X size={18} aria-hidden="true" />}
 					/>
 				</div>
@@ -322,13 +327,13 @@ export const MobileTabBar: React.FC<MobileTabBarProps> = React.memo(({
 						const filteredItems = section.items.filter(
 							(item) => !allowedViews || allowedViews.includes(item.id),
 						);
-						const isSystemSection = section.title === "Система";
+						const isSystemSection = section.id === "system";
 						if (filteredItems.length === 0 && !isSystemSection) return null;
 
 						return (
-							<div key={section.title} className="ios-grouped-section">
+							<div key={section.id} className="ios-grouped-section">
 								<div className="ios-grouped-section-title">
-									{section.title}
+									{t(section.titleKey)}
 								</div>
 								<div className="ios-grouped-card">
 									{filteredItems.map((item) => {
@@ -361,10 +366,10 @@ export const MobileTabBar: React.FC<MobileTabBarProps> = React.memo(({
 													</div>
 													<div className="ios-row-texts">
 														<span className="ios-row-title">
-															{viewLabels[item.id] || item.label}
+															{getLocalizedViewLabel(item.id, t) || t(item.labelKey)}
 														</span>
 														<span className="ios-row-subtitle">
-															{item.subtitle}
+															{t(item.subtitleKey)}
 														</span>
 													</div>
 												</div>
@@ -399,10 +404,10 @@ export const MobileTabBar: React.FC<MobileTabBarProps> = React.memo(({
 													</div>
 													<div className="ios-row-texts">
 														<span className="ios-row-title">
-															Тема оформления
+															{t("nav.mobileThemeTitle")}
 														</span>
 														<span className="ios-row-subtitle">
-															Палитра интерфейса и фоновые сцены
+															{t("nav.mobileThemeSubtitle")}
 														</span>
 													</div>
 												</div>
@@ -429,19 +434,20 @@ export const MobileTabBar: React.FC<MobileTabBarProps> = React.memo(({
 			<nav
 				className="dnt-bottom-nav mobile-tab-bar"
 				data-testid="mobile-tab-bar"
-				aria-label="Мобильная навигация"
+				aria-label={t("nav.mobileNavigation")}
 				role="navigation"
 			>
 				{visiblePrimaryTabs.map((tab) => {
 					const isActive = currentView === tab.id;
 					const Icon = tab.icon;
+					const label = t(tab.labelKey);
 					return (
 						<a
 							key={tab.id}
 							href={`#${tab.id}`}
 							className={`mobile-tab-item ${isActive ? "active" : ""}`}
 							aria-current={isActive ? "page" : undefined}
-							aria-label={tab.label}
+							aria-label={label}
 							onClick={(e) => {
 								e.preventDefault();
 								handleTabClick(tab.id);
@@ -452,7 +458,7 @@ export const MobileTabBar: React.FC<MobileTabBarProps> = React.memo(({
 							<div className="mobile-tab-icon-wrap">
 								<Icon className="mobile-tab-icon" aria-hidden="true" />
 							</div>
-							<span className="mobile-tab-label">{tab.label}</span>
+							<span className="mobile-tab-label">{label}</span>
 						</a>
 					);
 				})}
@@ -464,14 +470,14 @@ export const MobileTabBar: React.FC<MobileTabBarProps> = React.memo(({
 					multiline
 					className={`mobile-tab-item ${isMoreTabActive ? "active" : ""}`}
 					aria-expanded={isMoreOpen}
-					aria-label="Все разделы"
+					aria-label={t("nav.allSections")}
 					onClick={handleMoreClick}
 				>
 					<div className="flex w-full flex-col items-center">
 						<div className="mobile-tab-icon-wrap">
 							<MoreHorizontal className="mobile-tab-icon" aria-hidden="true" />
 						</div>
-						<span className="mobile-tab-label">Ещё</span>
+						<span className="mobile-tab-label">{t("common.more")}</span>
 					</div>
 				</DenteButton>
 			</nav>

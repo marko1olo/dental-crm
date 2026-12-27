@@ -10,6 +10,7 @@ import { ClinicalErrorBoundary } from "../../common/ClinicalErrorBoundary";
 import { loadStoredTeethData } from "../../odontogram/odontogramStorage";
 import type { AppViewRouterProps } from "../types";
 import { emitClinicEvent } from "../../../lib/clinicEventBus";
+import { getLocalizedViewLabel, useTranslation } from "../../../i18n";
 
 const VisitView = lazyWithRetry(() =>
 	import("../../../VisitView").then((m) => ({ default: m.VisitView })),
@@ -35,6 +36,7 @@ const OrthodonticsStudioModal = lazyWithRetry(() =>
 );
 
 function ClinicalViewSkeleton({ title }: { readonly title: string }) {
+	const { t } = useTranslation("nav");
 	return (
 		<div
 			className="p-4 sm:p-6 w-full flex items-center justify-center min-h-[240px]"
@@ -49,7 +51,7 @@ function ClinicalViewSkeleton({ title }: { readonly title: string }) {
 				/>
 				<div className="min-w-0">
 					<div className="text-sm font-medium text-[var(--ink)]">{title}</div>
-					<div className="text-xs text-[var(--ink-muted)]">Загружаем раздел…</div>
+					<div className="text-xs text-[var(--ink-muted)]">{t("nav.loadingSection")}</div>
 				</div>
 			</div>
 		</div>
@@ -69,16 +71,17 @@ export function ClinicalViewRouter({
 	perspective,
 	appLogicValue,
 }: AppViewRouterProps) {
+	const { t } = useTranslation("nav");
 	if (currentView === "shift") {
 		return (
 			<>
-				<WorkspaceRouteErrorBoundary view="shift" label={viewLabels.shift} panelClassName="shift-panel border-0 bg-transparent p-0 shadow-none" panelId="shift">
-					<Suspense fallback={<ClinicalViewSkeleton title="Смена и поток пациентов" />}>
+				<WorkspaceRouteErrorBoundary view="shift" label={getLocalizedViewLabel("shift", t) || viewLabels.shift} panelClassName="shift-panel border-0 bg-transparent p-0 shadow-none" panelId="shift">
+					<Suspense fallback={<ClinicalViewSkeleton title={t("nav.workspaceShift")} />}>
 						<ShiftView />
 					</Suspense>
 				</WorkspaceRouteErrorBoundary>
-				<WorkspaceRouteErrorBoundary view="shift" label="Карточка пациента" panelClassName="patient-cockpit" panelId="patient-cockpit">
-					<Suspense fallback={<ClinicalViewSkeleton title="Карточка пациента" />}>
+				<WorkspaceRouteErrorBoundary view="shift" label={t("nav.workspacePatientCard")} panelClassName="patient-cockpit" panelId="patient-cockpit">
+					<Suspense fallback={<ClinicalViewSkeleton title={t("nav.workspacePatientCard")} />}>
 						<PatientCockpit
 							activePatient={activeVisitPatient || activePatient}
 							activePatientInsight={activePatientInsight}
@@ -96,8 +99,8 @@ export function ClinicalViewRouter({
 	if (currentView === "imaging") {
 		const extraProps = appLogicValue && typeof appLogicValue === "object" ? appLogicValue : {};
 		return (
-			<WorkspaceRouteErrorBoundary view="imaging" label={viewLabels.imaging} panelClassName="panel imaging-panel" panelId="imaging">
-				<Suspense fallback={<ClinicalViewSkeleton title="Снимки пациента" />}>
+			<WorkspaceRouteErrorBoundary view="imaging" label={getLocalizedViewLabel("imaging", t) || viewLabels.imaging} panelClassName="panel imaging-panel" panelId="imaging">
+				<Suspense fallback={<ClinicalViewSkeleton title={t("nav.workspaceImaging")} />}>
 					<ImagingView
 						{...extraProps}
 						activePatient={activePatient}
@@ -128,13 +131,13 @@ export function ClinicalViewRouter({
 		};
 
 		return (
-			<WorkspaceRouteErrorBoundary view="visit" label={viewLabels.visit} panelClassName="visit-panel border-0 bg-transparent p-0 shadow-none" panelId="visit">
+			<WorkspaceRouteErrorBoundary view="visit" label={getLocalizedViewLabel("visit", t) || viewLabels.visit} panelClassName="visit-panel border-0 bg-transparent p-0 shadow-none" panelId="visit">
 				{perspective === "orthodontic" ? (
-					<Suspense fallback={<ClinicalViewSkeleton title="Ортодонтическая карта" />}>
+					<Suspense fallback={<ClinicalViewSkeleton title={t("nav.workspaceOrthoCard")} />}>
 						<OrthodonticsStudioModal key={`ortho:${targetPatientId || "empty"}`} {...orthoProps} />
 					</Suspense>
 				) : perspective === "presentation" ? (
-					<Suspense fallback={<ClinicalViewSkeleton title="План лечения" />}>
+					<Suspense fallback={<ClinicalViewSkeleton title={t("nav.workspaceTreatmentPlan")} />}>
 						<TreatmentPlanStudioModal
 							key={`tp:${patientId || "draft"}`}
 							isOpen={true}
@@ -153,11 +156,11 @@ export function ClinicalViewRouter({
 					</Suspense>
 				) : (
 					<ClinicalErrorBoundary
-						workspaceName="Приём пациента"
+						workspaceName={t("nav.workspaceVisit")}
 						workspaceKey="visit"
 						{...(dashboard?.activeVisit?.id ? { visitId: dashboard.activeVisit.id } : {})}
 					>
-						<Suspense fallback={<ClinicalViewSkeleton title="Приём пациента" />}>
+						<Suspense fallback={<ClinicalViewSkeleton title={t("nav.workspaceVisit")} />}>
 							<VisitView key={dashboard?.activeVisit?.id || targetPatientId || "visit-root"} />
 						</Suspense>
 					</ClinicalErrorBoundary>

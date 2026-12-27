@@ -1,8 +1,14 @@
 import type { LucideIcon } from "lucide-react";
 import React, { useEffect, useRef } from "react";
 import { extractHashRouteToken } from "../appModules/appRoutingHelpers";
-import { type AppView, appViews, viewHints, viewLabels } from "../utils/routeUtils";
-import { collapsedNavLabels, sidebarHints, sidebarIcons } from "./sidebarNavigationData";
+import { type AppView, appViews } from "../utils/routeUtils";
+import {
+	getLocalizedCollapsedNavLabel,
+	getLocalizedViewHint,
+	getLocalizedViewLabel,
+	useTranslation,
+} from "../i18n";
+import { sidebarIcons } from "./sidebarNavigationData";
 
 export interface SidebarNavListProps {
 	readonly allowedViews: AppView[];
@@ -47,6 +53,7 @@ export function SidebarNavList({
 	onViewIntent,
 	reorderItemsCount,
 }: SidebarNavListProps) {
+	const { t } = useTranslation("nav");
 	const rawHash =
 		locationHash ?? (typeof window !== "undefined" ? window.location.hash ?? "" : "");
 	const activeView = resolveEffectiveSidebarView(currentView, allowedViews, rawHash);
@@ -80,9 +87,14 @@ export function SidebarNavList({
 		: "hidden";
 
 	return (
-		<nav ref={navRef} aria-label="Навигация">
-			{appViews.map((view) =>
-				allowedViews.includes(view) ? (
+		<nav ref={navRef} aria-label={t("nav.mainNavigation")}>
+			{appViews.map((view) => {
+				if (!allowedViews.includes(view)) return null;
+				const label = getLocalizedViewLabel(view, t);
+				const hint = getLocalizedViewHint(view, t);
+				const shortLabel = getLocalizedCollapsedNavLabel(view, t);
+				const reorderTitle = t("nav.inventoryReorderTitle", { count: reorderItemsCount });
+				return (
 					<a
 						ref={activeView === view ? activeLinkRef : undefined}
 						className={`nav-item ${activeView === view ? "active" : ""}`}
@@ -102,8 +114,8 @@ export function SidebarNavList({
 						}
 						key={view}
 						aria-current={activeView === view ? "page" : undefined}
-						aria-label={`${viewLabels[view]}: ${sidebarHints[view] || viewHints[view]}`}
-						title={`${viewLabels[view]}: ${sidebarHints[view] || viewHints[view]}`}
+						aria-label={`${label}: ${hint}`}
+						title={`${label}: ${hint}`}
 						onPointerEnter={() => onViewIntent?.(view, "hover")}
 						onPointerLeave={() => onViewIntent?.(view, "cancel")}
 						onFocus={() => onViewIntent?.(view, "hover")}
@@ -112,15 +124,15 @@ export function SidebarNavList({
 					>
 						<span className={navSlotClass}>
 							<SidebarIcon section={view} />
-							<span className="nav-copy min-w-0 overflow-hidden flex-1 pr-1">
-								<span className="nav-label truncate min-w-0 block">{viewLabels[view]}</span>
-								<small className="nav-hint truncate min-w-0 block">{sidebarHints[view] || viewHints[view]}</small>
+							<span className="nav-copy min-w-0 overflow-hidden flex-1 pe-1">
+								<span className="nav-label truncate min-w-0 block">{label}</span>
+								<small className="nav-hint truncate min-w-0 block">{hint}</small>
 							</span>
 							{!collapsed && view === "inventory" && reorderItemsCount > 0 && (
 								<span
-									className="sidebar-nav-badge shrink-0 ml-auto"
+									className="sidebar-nav-badge shrink-0 ms-auto"
 									data-testid="sidebar-inventory-reorder-badge"
-									title={`Требуется закупка: ${reorderItemsCount} позиций`}
+									title={reorderTitle}
 								>
 									{reorderItemsCount}
 								</span>
@@ -130,18 +142,18 @@ export function SidebarNavList({
 									<span
 										className="sidebar-nav-badge inline-flex text-[9px] px-1 py-0"
 										data-testid="sidebar-inventory-reorder-badge"
-										title={`Требуется закупка: ${reorderItemsCount} позиций`}
+										title={reorderTitle}
 									>
 										{reorderItemsCount}
 									</span>
 								) : (
-									collapsedNavLabels[view] || viewLabels[view]
+									shortLabel
 								)}
 							</span>
 						</span>
 					</a>
-				) : null,
-			)}
+				);
+			})}
 		</nav>
 	);
 }

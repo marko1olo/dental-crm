@@ -1,5 +1,6 @@
 import React from "react";
 import { Shield } from "lucide-react";
+import { useTranslation } from "../../../i18n";
 import type { RegisterProps } from "./registerHelpers";
 import { RegisterFooter } from "./RegisterFooter";
 import { RegisterFormFields } from "./RegisterFormFields";
@@ -7,6 +8,7 @@ import { RegisterScaleSelector } from "./RegisterScaleSelector";
 import { useRegister } from "./useRegister";
 
 export function Register({ onSuccess, onSwitchToLogin, onSwitchToDemoTour }: RegisterProps) {
+	const { t } = useTranslation("auth");
 	const {
 		scale, setScale, name, setName, email, setEmail, password, setPassword,
 		showPassword, setShowPassword, seedDemoData, setSeedDemoData, loading, errorMessage, handleSubmit,
@@ -19,7 +21,7 @@ export function Register({ onSuccess, onSwitchToLogin, onSwitchToDemoTour }: Reg
 					<Shield size={34} />
 				</div>
 				<h2 className="auth-logo-title">DENTE</h2>
-				<p className="auth-logo-subtitle">Запуск кабинета за минуту — бесплатно и без карты</p>
+				<p className="auth-logo-subtitle">{t("auth.registerSubtitle")}</p>
 			</div>
 
 			<RegisterScaleSelector scale={scale} onScaleChange={setScale} />

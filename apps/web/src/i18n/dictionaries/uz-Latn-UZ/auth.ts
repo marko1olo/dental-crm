@@ -327,4 +327,5 @@ export const uzLatnUzAuth = {
 	inviteErrCheckNetwork: "Taklifnoma tekshirilmadi — server bilan aloqa yoʻq. «Qayta urinish»ni bosing.",
 	inviteErrActivateNetwork: "Profil faollashtirilmadi — maʼlumotlarni tekshirib «Qayta urinish»ni bosing.",
 	inviteToastActivated: "Profil yaratildi. Klinikaga xush kelibsiz.",
+	inviteSignInBtn: "Tizimga kirish",
 } as const;

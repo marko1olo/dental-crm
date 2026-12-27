@@ -3,6 +3,7 @@ import React from "react";
 import { DenteButton } from "../components/ui/DenteButton";
 import { emitClinicEvent } from "../lib/clinicEventBus";
 import { useModalOrchestratorStore } from "../store/modalOrchestratorStore";
+import { useTranslation } from "../i18n";
 
 export interface SidebarQuickToolsProps {
 	readonly collapsed?: boolean;
@@ -15,6 +16,7 @@ export function SidebarQuickTools({
 	tasksCount = 0,
 	recallsCount = 0,
 }: SidebarQuickToolsProps) {
+	const { t } = useTranslation("nav");
 	const handleOpenTasks = () => {
 		useModalOrchestratorStore.getState().open({ kind: "clinical_tasks" });
 	};
@@ -43,25 +45,25 @@ export function SidebarQuickTools({
 				data-testid="sidebar-quick-tasks-btn"
 				onClick={handleOpenTasks}
 				className="nav-item sidebar-quick-tool-btn justify-start h-auto"
-				title="Клинические задачи: Передача этапов"
-				aria-label="Клинические задачи: Передача этапов"
+				title={`${t("nav.quickTasks")}: ${t("nav.quickTasksHint")}`}
+				aria-label={`${t("nav.quickTasks")}: ${t("nav.quickTasksHint")}`}
 			>
 				<span className={navSlotClass}>
 					<ClipboardCheck aria-hidden="true" />
 					<span className="nav-copy min-w-0 overflow-hidden flex-1">
-						<span className="nav-label truncate min-w-0 block">Клинические задачи</span>
-						<small className="nav-hint truncate min-w-0 block">Передача этапов</small>
+						<span className="nav-label truncate min-w-0 block">{t("nav.quickTasks")}</span>
+						<small className="nav-hint truncate min-w-0 block">{t("nav.quickTasksHint")}</small>
 					</span>
 					{!collapsed && tasksCount > 0 && (
 						<span
-							className="sidebar-quick-tool-badge shrink-0 ml-auto"
+							className="sidebar-quick-tool-badge shrink-0 ms-auto"
 							data-testid="sidebar-tasks-count-badge"
-							title={`Клинические задачи: ${tasksCount}`}
+							title={t("nav.quickTasksTitle", { count: tasksCount })}
 						>
 							{tasksCount}
 						</span>
 					)}
-					<span className={navCaptionClass}>Задачи</span>
+					<span className={navCaptionClass}>{t("nav.quickTasksShort")}</span>
 				</span>
 			</DenteButton>
 			<DenteButton
@@ -72,25 +74,25 @@ export function SidebarQuickTools({
 				data-testid="sidebar-quick-recalls-btn"
 				onClick={handleOpenRecalls}
 				className="nav-item sidebar-quick-tool-btn justify-start h-auto"
-				title="Профосмотры: Повторные вызовы"
-				aria-label="Профосмотры: Повторные вызовы"
+				title={`${t("nav.quickRecalls")}: ${t("nav.quickRecallsHint")}`}
+				aria-label={`${t("nav.quickRecalls")}: ${t("nav.quickRecallsHint")}`}
 			>
 				<span className={navSlotClass}>
 					<PhoneCall aria-hidden="true" />
 					<span className="nav-copy min-w-0 overflow-hidden flex-1">
-						<span className="nav-label truncate min-w-0 block">Профосмотры</span>
-						<small className="nav-hint truncate min-w-0 block">Повторные вызовы</small>
+						<span className="nav-label truncate min-w-0 block">{t("nav.quickRecalls")}</span>
+						<small className="nav-hint truncate min-w-0 block">{t("nav.quickRecallsHint")}</small>
 					</span>
 					{!collapsed && recallsCount > 0 && (
 						<span
-							className="sidebar-quick-tool-badge shrink-0 ml-auto"
+							className="sidebar-quick-tool-badge shrink-0 ms-auto"
 							data-testid="sidebar-recalls-count-badge"
-							title={`Профосмотры: ${recallsCount}`}
+							title={t("nav.quickRecallsTitle", { count: recallsCount })}
 						>
 							{recallsCount}
 						</span>
 					)}
-					<span className={navCaptionClass}>Осмотры</span>
+					<span className={navCaptionClass}>{t("nav.quickRecallsShort")}</span>
 				</span>
 			</DenteButton>
 		</div>

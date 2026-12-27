@@ -327,4 +327,5 @@ export const ruRuAuth = {
 	inviteErrCheckNetwork: "Не удалось проверить ссылку приглашения — нет связи с сервером. Нажмите «Повторить».",
 	inviteErrActivateNetwork: "Не удалось активировать профиль — проверьте данные и нажмите «Повторить».",
 	inviteToastActivated: "Профиль создан. Добро пожаловать в клинику.",
+	inviteSignInBtn: "Войти в систему",
 } as const;

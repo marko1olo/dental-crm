@@ -12,6 +12,7 @@ import { invalidateClinicDomains, useSafeClinicQueryClient } from "../lib/query/
 import type { StaffUser } from "../components/auth/staffPinPad/staffPinPadTypes";
 import type { AppSessionAuthState } from "./appStateTypes";
 import type { AdminSecretUnlockDomain } from "../helpers/types";
+import { useTranslation } from "../i18n";
 
 const AuthHub = lazyWithRetry(() =>
 	import("../components/auth/AuthHub").then((m) => ({ default: m.AuthHub })),
@@ -44,6 +45,7 @@ interface AppBootScreensProps {
 }
 
 export function AppBootScreens({ sessionAuth, appLogic }: AppBootScreensProps) {
+	const { t } = useTranslation("nav");
 	const queryClient = useSafeClinicQueryClient();
 	const {
 		dashboard,
@@ -63,7 +65,7 @@ export function AppBootScreens({ sessionAuth, appLogic }: AppBootScreensProps) {
 
 	if (!sessionAuth.clinicAuthed) {
 		return (
-			<Suspense fallback={<AppLoadingState message="Загрузка авторизации" />}>
+			<Suspense fallback={<AppLoadingState message={t("nav.loadingAuth")} />}>
 				<AuthHub
 					onSuccess={(_cp, up) => {
 						sessionAuth.setClinicAuthed(true);
@@ -91,7 +93,7 @@ export function AppBootScreens({ sessionAuth, appLogic }: AppBootScreensProps) {
 	if (!sessionAuth.staffAuthed || sessionAuth.showStaffPinPad) {
 		const cachedStaff = getCachedStaffList() ?? undefined;
 		return (
-			<Suspense fallback={<AppLoadingState message="Загрузка авторизации" />}>
+			<Suspense fallback={<AppLoadingState message={t("nav.loadingAuth")} />}>
 				<StaffPinPad
 					staffMembers={dashboard ? dashboard.clinicSettings?.staff : cachedStaff}
 					staffListLoading={!dashboard && !cachedStaff && !error && !accessUnlockRequired}
@@ -126,17 +128,17 @@ export function AppBootScreens({ sessionAuth, appLogic }: AppBootScreensProps) {
 	if (error && !dashboard) {
 		return (
 			<AppLoadingState
-				message={`Рабочий сервер недоступен: ${error}`}
-				actionLabel="Повторить загрузку"
+				message={t("nav.serverUnavailable", { error })}
+				actionLabel={t("nav.retryLoad")}
 				onAction={() => {
 					setError(null);
 					void Promise.resolve(triggerInitialBootstrap()).catch((e: unknown) => {
-						setError(operatorWorkflowFailureMessage("Не удалось загрузить данные клиники", e));
+						setError(operatorWorkflowFailureMessage(t("nav.loadClinicError"), e));
 					});
 				}}
 			/>
 		);
 	}
 
-	return <AppLoadingState message="Загрузка рабочей смены" />;
+	return <AppLoadingState message={t("nav.loadingShift")} />;
 }

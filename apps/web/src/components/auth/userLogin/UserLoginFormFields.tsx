@@ -2,6 +2,7 @@ import React from "react";
 import { ArrowRight, Building2, Compass, Eye, EyeOff, KeyRound, Mail, Phone } from "lucide-react";
 import { DenteButton } from "../../ui/DenteButton";
 import { DenteInput } from "../../ui/DenteInput";
+import { getSamplePhoneForCountry, useClinicLocale } from "../../../i18n";
 import type { IdentityType } from "../authSmartIdentity";
 
 interface UserLoginFormFieldsProps {
@@ -22,6 +23,8 @@ export function UserLoginFormFields({
 	identity, setIdentity, password, setPassword, showPassword, setShowPassword,
 	loading, detectedType, onSwitchToDemoTour, onForgotPassword, onSubmit,
 }: UserLoginFormFieldsProps) {
+	const { t, countryCode } = useClinicLocale();
+	const phoneExample = getSamplePhoneForCountry(countryCode);
 	const renderIdentityIcon = () => {
 		switch (detectedType) {
 			case "phone": return <Phone size={15} className="auth-icon-inline" />;
@@ -32,17 +35,17 @@ export function UserLoginFormFields({
 
 	const getIdentityPlaceholder = () => {
 		switch (detectedType) {
-			case "phone": return "+7 (999) 000-00-00";
-			case "clinic_id": return "ID клиники или код филиала";
-			default: return "doctor@clinic.com, +7... или ID клиники";
+			case "phone": return phoneExample;
+			case "clinic_id": return t("auth.identityPlaceholderClinicId");
+			default: return t("auth.identityPlaceholderAll");
 		}
 	};
 
 	const getIdentityHint = () => {
 		switch (detectedType) {
-			case "phone": return "Телефон";
-			case "clinic_id": return "ID клиники";
-			default: return "Email / Телефон / ID";
+			case "phone": return t("auth.identityHintPhone");
+			case "clinic_id": return t("auth.identityHintClinicId");
+			default: return t("auth.identityHintAll");
 		}
 	};
 
@@ -51,13 +54,14 @@ export function UserLoginFormFields({
 			<div className="auth-form-group">
 				<div className="auth-label-row">
 					<label htmlFor="universal-login-identity" className="auth-label">
-						{renderIdentityIcon()} Логин
+						{renderIdentityIcon()} {t("auth.loginLabel")}
 					</label>
 					<span className="auth-input-type-tag">{getIdentityHint()}</span>
 				</div>
 				<DenteInput
 					id="universal-login-identity"
 					type={detectedType === "phone" ? "tel" : "text"}
+					dir="ltr"
 					value={identity}
 					onChange={(e) => setIdentity(e.target.value)}
 					placeholder={getIdentityPlaceholder()}
@@ -70,13 +74,14 @@ export function UserLoginFormFields({
 			<div className="auth-form-group">
 				<div className="auth-label-row">
 					<label htmlFor="universal-login-password" className="auth-label">
-						<KeyRound size={15} className="auth-icon-inline" /> Пароль
+						<KeyRound size={15} className="auth-icon-inline" /> {t("auth.passwordLabel")}
 					</label>
-					<span className="auth-input-subhint">От 8 символов</span>
+					<span className="auth-input-subhint">{t("auth.passwordMinHint")}</span>
 				</div>
 				<DenteInput
 					id="universal-login-password"
 					type={showPassword ? "text" : "password"}
+					dir="ltr"
 					value={password}
 					onChange={(e) => setPassword(e.target.value)}
 					placeholder="••••••••"
@@ -91,7 +96,7 @@ export function UserLoginFormFields({
 							className="text-[var(--ink-muted)] hover:text-[var(--ink)]"
 							onClick={() => setShowPassword((v) => !v)}
 							tabIndex={-1}
-							aria-label={showPassword ? "Скрыть пароль" : "Показать пароль"}
+							aria-label={showPassword ? t("common.hidePassword") : t("common.showPassword")}
 							leftIcon={showPassword ? <EyeOff aria-hidden="true" /> : <Eye aria-hidden="true" />}
 						/>
 					}
@@ -106,7 +111,7 @@ export function UserLoginFormFields({
 							className="auth-link-btn !h-7 !min-h-0 max-md:!min-h-[44px] max-md:!h-11 !px-2 !text-xs"
 							data-testid="user-login-forgot-password-btn"
 						>
-							Забыли пароль?
+							{t("auth.forgotPassword")}
 						</DenteButton>
 					</div>
 				) : null}
@@ -121,7 +126,7 @@ export function UserLoginFormFields({
 				className="auth-submit-btn auth-submit-btn--glow"
 				rightIcon={<ArrowRight size={18} />}
 			>
-				Войти в систему
+				{t("auth.signInSystem")}
 			</DenteButton>
 
 			<DenteButton
@@ -133,7 +138,7 @@ export function UserLoginFormFields({
 				className="auth-demo-btn"
 				leftIcon={<Compass size={16} />}
 			>
-				Демо-тур без пароля
+				{t("auth.demoTourNoPassword")}
 			</DenteButton>
 		</form>
 	);

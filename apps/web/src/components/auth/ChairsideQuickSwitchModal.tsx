@@ -21,7 +21,7 @@ import { showToast } from "../GlobalToast";
 import { DenteButton } from "../ui/DenteButton";
 import { DenteInput } from "../ui/DenteInput";
 import { ResponsiveModalSurface } from "../ui/ResponsiveModalSurface";
-import { staffRoleLabels } from "../../workspaceUiLabels";
+import { getLocalizedStaffRole, useTranslation } from "../../i18n";
 
 export interface ChairsideStaffMember {
 	readonly id: string;
@@ -50,6 +50,7 @@ export function ChairsideQuickSwitchModal({
 	onClose,
 	onSuccess,
 }: ChairsideQuickSwitchModalProps) {
+	const { t } = useTranslation("auth");
 	const [staffList, setStaffList] = useState<readonly ChairsideStaffMember[]>([]);
 	const [selectedStaff, setSelectedStaff] = useState<ChairsideStaffMember | null>(null);
 	const [pinCode, setPinCode] = useState<string>("");
@@ -108,9 +109,9 @@ export function ChairsideQuickSwitchModal({
 					if (!cancelled) {
 						const warningText =
 							err.status === 401 || err.status === 403
-								? "Нет доступа к серверному списку сотрудников. Войдите в кабинет клиники."
+								? t("auth.quickSwitchErrNoAccess")
 								: cachedActive.length > 0
-									? `${err.message}. Показан сохранённый список.`
+									? t("auth.quickSwitchWarnCached", { message: err.message })
 									: err.message;
 						setLoadWarning(warningText);
 						showToast(warningText, err.status === 401 || err.status === 403 ? "error" : "warning");
@@ -125,8 +126,8 @@ export function ChairsideQuickSwitchModal({
 				if (!cancelled) {
 					const fallbackMsg =
 						cachedActive.length > 0
-							? "Нет связи с сервером — показан сохранённый список сотрудников"
-							: "Ошибка сети при загрузке списка сотрудников";
+							? t("auth.quickSwitchWarnOfflineCached")
+							: t("auth.quickSwitchErrNetworkList");
 					setLoadWarning(fallbackMsg);
 					showToast(fallbackMsg, "warning");
 				}
@@ -137,7 +138,7 @@ export function ChairsideQuickSwitchModal({
 		return () => {
 			cancelled = true;
 		};
-	}, [isOpen]);
+	}, [isOpen, t]);
 
 	if (!isOpen) return null;
 
@@ -161,7 +162,7 @@ export function ChairsideQuickSwitchModal({
 	const handleSubmitSwitch = async (e?: React.FormEvent) => {
 		if (e) e.preventDefault();
 		if (!selectedStaff) {
-			setErrorMessage("Выберите сотрудника для переключения");
+			setErrorMessage(t("auth.quickSwitchErrSelectStaff"));
 			return;
 		}
 
@@ -207,7 +208,7 @@ export function ChairsideQuickSwitchModal({
 			const msg =
 				err instanceof Error && err.message
 					? err.message
-					: "Ошибка сети при смене сотрудника";
+					: t("auth.quickSwitchErrNetworkSwitch");
 			setErrorMessage(msg);
 			showToast(msg, "error");
 		} finally {
@@ -219,8 +220,8 @@ export function ChairsideQuickSwitchModal({
 		<ResponsiveModalSurface
 			open={isOpen}
 			onClose={onClose}
-			title="Смена врача у кресла"
-			subtitle="Быстрое переключение врача по PIN без выхода"
+			title={t("auth.quickSwitchTitle")}
+			subtitle={t("auth.quickSwitchSubtitle")}
 			size="sm"
 			testId="chairside-quick-switch-modal"
 			footer={
@@ -233,7 +234,7 @@ export function ChairsideQuickSwitchModal({
 						onClick={onClose}
 						disabled={isLoading}
 					>
-						Отмена
+						{t("common.cancel")}
 					</DenteButton>
 					<DenteButton
 						variant="primary"
@@ -246,10 +247,10 @@ export function ChairsideQuickSwitchModal({
 						{isLoading ? (
 							<>
 								<Loader2 className="w-4 h-4 animate-spin shrink-0" aria-hidden="true" />
-								<span>Переключение...</span>
+								<span>{t("auth.quickSwitchBusy")}</span>
 							</>
 						) : (
-							<span>Переключить смену</span>
+							<span>{t("auth.quickSwitchSubmit")}</span>
 						)}
 					</DenteButton>
 				</>
@@ -277,9 +278,9 @@ export function ChairsideQuickSwitchModal({
 					{/* Выбор сотрудника */}
 					<div>
 						<label className="block text-xs font-medium text-[var(--ink-muted)] mb-2">
-							Выберите принимающего врача или ассистента:
+							{t("auth.quickSwitchSelectLabel")}
 						</label>
-						<div className="grid grid-cols-1 gap-2 max-h-48 overflow-y-auto pr-1">
+						<div className="grid grid-cols-1 gap-2 max-h-48 overflow-y-auto pe-1">
 							{staffList.length > 0 ? (
 								staffList.map((member) => {
 									const isSelected = selectedStaff?.id === member.id;
@@ -292,7 +293,7 @@ export function ChairsideQuickSwitchModal({
 											type="button"
 											aria-pressed={isSelected}
 											data-selected={isSelected ? "true" : "false"}
-											className={`w-full min-h-[48px] h-auto py-2 px-3 rounded-xl text-left [&>span.truncate]:flex [&>span.truncate]:w-full [&>span.truncate]:items-center [&>span.truncate]:justify-between [&>span.truncate]:gap-3 ${
+											className={`w-full min-h-[48px] h-auto py-2 px-3 rounded-xl text-start [&>span.truncate]:flex [&>span.truncate]:w-full [&>span.truncate]:items-center [&>span.truncate]:justify-between [&>span.truncate]:gap-3 ${
 												isSelected
 													? "!border-2 !border-[var(--primary)] !bg-[var(--teal-surface,rgba(13,148,136,0.1))] ring-2 ring-[var(--primary)]/20 text-[var(--ink)]"
 													: "!border-[var(--line)] bg-[var(--paper)] hover:bg-[var(--paper-soft)] text-[var(--ink)]"
@@ -310,14 +311,14 @@ export function ChairsideQuickSwitchModal({
 															: "bg-[var(--paper-soft)] text-[var(--ink-muted)]"
 													}`}
 												>
-													{member.fullName.slice(0, 1) || "С"}
+													{member.fullName.slice(0, 1) || "?"}
 												</div>
 												<div className="min-w-0 truncate">
 													<div className="text-sm font-medium leading-tight truncate">
 														{member.fullName}
 													</div>
 													<div className="text-xs text-[var(--ink-muted)]">
-														{staffRoleLabels[member.role] || member.role}
+														{getLocalizedStaffRole(member.role, t)}
 													</div>
 												</div>
 											</div>
@@ -336,7 +337,7 @@ export function ChairsideQuickSwitchModal({
 								})
 							) : (
 								<div className="py-6 text-center text-xs text-[var(--ink-muted)]">
-									Сотрудники не найдены
+									{t("auth.quickSwitchNoStaff")}
 								</div>
 							)}
 						</div>
@@ -351,7 +352,7 @@ export function ChairsideQuickSwitchModal({
 									className="text-xs font-medium text-[var(--ink-muted)] flex items-center gap-1.5"
 								>
 									<Lock className="w-3.5 h-3.5" aria-hidden="true" />
-									<span>Персональный PIN-код сотрудника (4 цифры):</span>
+									<span>{t("auth.quickSwitchPinLabel")}</span>
 								</label>
 								<DenteButton
 									variant="ghost"
@@ -360,7 +361,7 @@ export function ChairsideQuickSwitchModal({
 									className="h-auto min-h-0 px-1.5 py-0.5 text-xs text-[var(--primary)] hover:underline"
 									onClick={handlePinClear}
 								>
-									Сбросить
+									{t("common.reset")}
 								</DenteButton>
 							</div>
 
@@ -386,6 +387,7 @@ export function ChairsideQuickSwitchModal({
 							<DenteInput
 								id="chairside-pin-input"
 								type="password"
+								dir="ltr"
 								inputMode="numeric"
 								pattern="[0-9]*"
 								maxLength={8}
@@ -400,7 +402,7 @@ export function ChairsideQuickSwitchModal({
 							/>
 
 							{/* Сенсорный цифровой блок 44x44px по Apple HIG */}
-							<div className="grid grid-cols-3 gap-1.5 max-w-[240px] mx-auto pt-1">
+							<div dir="ltr" className="grid grid-cols-3 gap-1.5 max-w-[240px] mx-auto pt-1">
 								{["1", "2", "3", "4", "5", "6", "7", "8", "9", "C", "0", "←"].map(
 									(key) => {
 										const isAction = key === "C" || key === "←";

@@ -7,6 +7,7 @@ import React from "react";
 import { Clock, CreditCard, FileText, Play, ShieldCheck } from "lucide-react";
 import { useAppStore } from "../../../store/appStore.js";
 import { showToast } from "../../GlobalToast.js";
+import { useTranslation } from "../../../i18n";
 import { DenteButton } from "../../ui";
 import type { StatusBlockCashboxShiftProps } from "./headerStatusTypes.js";
 
@@ -15,12 +16,13 @@ export function StatusBlockCashboxShift({
 	onClose,
 	onOpenShiftModal,
 }: StatusBlockCashboxShiftProps) {
+	const { t } = useTranslation("nav");
 	const { isShiftOpen, shiftNumber, formattedShiftTime, handleToggleShift } = status;
 	const setCurrentView = useAppStore((s) => s.setCurrentView);
 
 	const handleOpenReport = () => {
 		onClose();
-		showToast("Сформирован промежуточный отчет (без гашения)", "info");
+		showToast(t("nav.ccCurrentReportToast"), "info");
 		setCurrentView("shift");
 	};
 
@@ -38,7 +40,7 @@ export function StatusBlockCashboxShift({
 			<div className="dnt-cc-section-header">
 				<span className="dnt-cc-section-title">
 					<Clock size={13} className="text-[var(--teal)]" />
-					<span>Кассовая смена</span>
+					<span>{t("nav.ccShiftSection")}</span>
 				</span>
 				<span
 					className={`px-2 py-0.5 rounded-full text-[10px] font-bold border ${
@@ -47,21 +49,21 @@ export function StatusBlockCashboxShift({
 							: "bg-amber-100 dark:bg-amber-950/80 text-amber-700 dark:text-amber-300 border-amber-300 dark:border-amber-800/60"
 					}`}
 				>
-					{isShiftOpen ? `Открыта (${formattedShiftTime})` : "Смена закрыта"}
+					{isShiftOpen ? t("nav.ccShiftOpenBadge", { time: formattedShiftTime }) : t("nav.ccShiftClosedBadge")}
 				</span>
 			</div>
 
 			<div className="grid grid-cols-2 gap-1.5 text-xs mb-1.5">
 				<div className="p-1.5 rounded-lg bg-[var(--paper-strong,var(--paper,#ffffff))]">
-					<span className="text-[10px] text-[var(--muted,#475569)] block">Кассовая смена</span>
+					<span className="text-[10px] text-[var(--muted,#475569)] block">{t("nav.ccShiftSection")}</span>
 					<strong className="text-[var(--ink,#0f172a)] font-mono text-sm">
-						№ {shiftNumber}
+						{t("nav.ccShiftNumberLabel", { number: shiftNumber })}
 					</strong>
 				</div>
 				<div className="p-1.5 rounded-lg bg-[var(--paper-strong,var(--paper,#ffffff))]">
-					<span className="text-[10px] text-[var(--muted,#475569)] block">Касса и чеки</span>
+					<span className="text-[10px] text-[var(--muted,#475569)] block">{t("nav.ccFiscalLabel")}</span>
 					<strong className="text-emerald-600 dark:text-emerald-400 font-semibold text-xs flex items-center gap-1">
-						<ShieldCheck size={12} /> ККТ АТОЛ Онлайн
+						<ShieldCheck size={12} /> {t("nav.ccFiscalOnline")}
 					</strong>
 				</div>
 			</div>
@@ -73,10 +75,10 @@ export function StatusBlockCashboxShift({
 					size="sm"
 					onClick={handleOpenReport}
 					className="dnt-cc-btn dnt-cc-btn--secondary flex-1 max-md:min-h-[44px]"
-					title="Снять промежуточный отчет без закрытия смены"
+					title={t("nav.ccCurrentReportTitle")}
 					leftIcon={<FileText className="w-3.5 h-3.5 shrink-0" />}
 				>
-					Текущий отчёт
+					{t("nav.ccCurrentReportBtn")}
 				</DenteButton>
 
 				<DenteButton
@@ -85,10 +87,10 @@ export function StatusBlockCashboxShift({
 					size="sm"
 					onClick={handleShiftAction}
 					className={`dnt-cc-btn flex-1 max-md:min-h-[44px] ${isShiftOpen ? "dnt-cc-btn--secondary" : "dnt-cc-btn--primary"}`}
-					title={isShiftOpen ? "Закрыть смену и сформировать отчет" : "Открыть новую кассовую смену"}
+					title={isShiftOpen ? t("nav.ccCloseShiftTitle") : t("nav.ccOpenShiftTitle")}
 					leftIcon={isShiftOpen ? <CreditCard className="w-3.5 h-3.5 shrink-0" /> : <Play className="w-3.5 h-3.5 shrink-0" />}
 				>
-					{isShiftOpen ? "Закрыть смену" : "Открыть смену"}
+					{isShiftOpen ? t("nav.ccCloseShiftBtn") : t("nav.ccOpenShiftBtn")}
 				</DenteButton>
 			</div>
 		</div>

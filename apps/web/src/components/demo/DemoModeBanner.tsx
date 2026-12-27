@@ -29,6 +29,7 @@ import { useSettingsStore } from "../../store/settingsStore.js";
 import { onClinicEvent } from "../../lib/clinicEventBus.js";
 import { logger } from "../../utils/logger.js";
 import { showToast } from "../GlobalToast.js";
+import { useTranslation } from "../../i18n";
 import { DenteButton } from "../ui";
 
 export interface DemoModeBannerProps {
@@ -40,6 +41,7 @@ export const DemoModeBanner: React.FC<DemoModeBannerProps> = ({
 	onExitDemo,
 	onRegisterClinic,
 }) => {
+	const { t } = useTranslation("nav");
 	const isDemo = isDemoShowcaseMode();
 	const [isDismissed, setIsDismissed] = useState(() => {
 		if (typeof window !== "undefined") {
@@ -87,12 +89,12 @@ export const DemoModeBanner: React.FC<DemoModeBannerProps> = ({
 			setClinicMode(nextScale);
 			showToast(
 				nextScale === "solo_doctor"
-					? "Режим масштаба: Соло-кабинет (1–3 кресла)"
-					: "Режим масштаба: Клиника (5 кресел)",
+					? t("nav.demoBannerToastScaleSolo")
+					: t("nav.demoBannerToastScaleClinic"),
 				"success",
 			);
 		},
-		[setClinicMode],
+		[setClinicMode, t],
 	);
 
 	const handleExitDemo = useCallback(() => {
@@ -162,11 +164,14 @@ export const DemoModeBanner: React.FC<DemoModeBannerProps> = ({
 			}
 
 			showToast(
-				`Роль переключена: ${result.profile.doctorName} (${result.profile.title})`,
+				t("nav.demoBannerToastRoleSwitched", {
+					doctor: result.profile.doctorName,
+					role: result.profile.title,
+				}),
 				"success",
 			);
 		}
-	}, []);
+	}, [t]);
 
 	if (!isDemo || isDismissed) {
 		return null;
@@ -177,19 +182,19 @@ export const DemoModeBanner: React.FC<DemoModeBannerProps> = ({
 		label: string;
 		icon: React.ComponentType<{ size?: number; className?: string }>;
 	}> = [
-		{ key: "therapist", label: "Терапевт", icon: Stethoscope },
-		{ key: "orthopedist", label: "Ортопед", icon: Crown },
-		{ key: "orthodontist", label: "Ортодонт", icon: Sparkles },
-		{ key: "surgeon", label: "Хирург", icon: Activity },
-		{ key: "owner", label: "Главврач", icon: Award },
-		{ key: "admin", label: "Ресепшен", icon: FileSpreadsheet },
+		{ key: "therapist", label: t("nav.demoRoleTherapist"), icon: Stethoscope },
+		{ key: "orthopedist", label: t("nav.demoRoleOrthopedist"), icon: Crown },
+		{ key: "orthodontist", label: t("nav.demoRoleOrthodontist"), icon: Sparkles },
+		{ key: "surgeon", label: t("nav.demoRoleSurgeon"), icon: Activity },
+		{ key: "owner", label: t("nav.demoRoleOwner"), icon: Award },
+		{ key: "admin", label: t("nav.demoRoleAdmin"), icon: FileSpreadsheet },
 	];
 
 	return (
 		<>
 			<aside
 				role="status"
-				aria-label="Уведомление о демонстрационном режиме"
+				aria-label={t("nav.demoBannerAria")}
 				data-testid="demo-mode-banner"
 				style={{
 					display: "flex",
@@ -214,7 +219,7 @@ export const DemoModeBanner: React.FC<DemoModeBannerProps> = ({
 			>
 				<div
 					style={{ display: "flex", alignItems: "center", gap: "6px", flexShrink: 0 }}
-					title="Ознакомительный режим: живой клинический симулятор"
+					title={t("nav.demoBannerTooltip")}
 				>
 					<Eye
 						size={14}
@@ -222,15 +227,13 @@ export const DemoModeBanner: React.FC<DemoModeBannerProps> = ({
 						aria-hidden="true"
 					/>
 					<span style={{ whiteSpace: "nowrap" }}>
-						<strong>Демо-симулятор</strong>
+						<strong>{t("nav.demoBannerTitle")}</strong>
 					</span>
-					<span style={{ display: "none" }}>Ознакомительный режим:</span>
 				</div>
 
-				{/* Быстрое переключение масштаба клиники: Соло 1–3 кресла | Клиника 5 кресел */}
 				<div
 					role="group"
-					aria-label="Масштаб клиники в демо"
+					aria-label={t("nav.demoBannerScaleAria")}
 					data-testid="demo-scale-switcher"
 					style={{
 						display: "flex",
@@ -255,9 +258,9 @@ export const DemoModeBanner: React.FC<DemoModeBannerProps> = ({
 								? "md:bg-[var(--teal-surface)] md:border-[var(--primary-border,var(--teal-border,var(--primary)))] md:text-[var(--primary-text,var(--accent-text))] font-semibold"
 								: ""
 						}`}
-						title="Режим частного кабинета на 1–3 кресла без командного шума"
+						title={t("nav.demoBannerScaleSoloTitle")}
 					>
-						Соло 1–3 кресла
+						{t("nav.demoBannerScaleSolo")}
 					</DenteButton>
 					<DenteButton
 						type="button"
@@ -271,13 +274,12 @@ export const DemoModeBanner: React.FC<DemoModeBannerProps> = ({
 								? "md:bg-[var(--teal-surface)] md:border-[var(--primary-border,var(--teal-border,var(--primary)))] md:text-[var(--primary-text,var(--accent-text))] font-semibold"
 								: ""
 						}`}
-						title="Режим клиники на 5 кресел со всеми отделами"
+						title={t("nav.demoBannerScaleClinicTitle")}
 					>
-						Клиника 5 кресел
+						{t("nav.demoBannerScaleClinic")}
 					</DenteButton>
 				</div>
 
-				{/* Переключатель между 6 клиническими ролями (Zero Dead-Ends) */}
 				<div
 					className="demo-role-quick-switcher dente-tabs-scroll"
 					style={{
@@ -302,7 +304,7 @@ export const DemoModeBanner: React.FC<DemoModeBannerProps> = ({
 							whiteSpace: "nowrap",
 						}}
 					>
-						Роль:
+						{t("nav.demoBannerRolePrefix")}
 					</span>
 					{roleButtons.map((r) => {
 						const Icon = r.icon;
@@ -321,7 +323,7 @@ export const DemoModeBanner: React.FC<DemoModeBannerProps> = ({
 										: ""
 								}`}
 								leftIcon={<Icon className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />}
-								title={`Переключить на роль: ${r.label}`}
+								title={t("nav.demoBannerRoleTooltip", { role: r.label })}
 							>
 								<span>{r.label}</span>
 							</DenteButton>
@@ -330,7 +332,6 @@ export const DemoModeBanner: React.FC<DemoModeBannerProps> = ({
 				</div>
 
 				<div style={{ display: "flex", alignItems: "center", gap: "6px", flexShrink: 0 }}>
-					{/* Кнопка открытия деталей клинического кейса */}
 					<DenteButton
 						type="button"
 						variant="secondary"
@@ -339,9 +340,9 @@ export const DemoModeBanner: React.FC<DemoModeBannerProps> = ({
 						data-testid="open-demo-case-btn"
 						className="md:h-7 md:min-h-[28px] md:px-2.5 md:text-xs"
 						leftIcon={<HelpCircle className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />}
-						title="Посмотреть клинический кейс роли, медицинскую карту и смету"
+						title={t("nav.demoBannerCaseTitle")}
 					>
-						Кейс роли
+						{t("nav.demoBannerCaseBtn")}
 					</DenteButton>
 
 					<DenteButton
@@ -352,10 +353,9 @@ export const DemoModeBanner: React.FC<DemoModeBannerProps> = ({
 						data-testid="create-clinic-free-btn"
 						className="md:h-7 md:min-h-[28px] md:px-2.5 md:text-xs md:border-[var(--primary-border,var(--teal-border,var(--primary)))] md:text-[var(--primary-text,var(--primary))] hover:bg-[var(--teal-surface)] hover:border-[var(--primary)] font-semibold"
 						leftIcon={<Sparkles className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />}
-						title="Создать свою клинику бесплатно"
+						title={t("nav.demoBannerCreateClinicTitle")}
 					>
-						<span>Создать клинику</span>
-						<span style={{ display: "none" }}>Создать свою клинику бесплатно</span>
+						<span>{t("nav.demoBannerCreateClinic")}</span>
 					</DenteButton>
 
 					<DenteButton
@@ -366,7 +366,7 @@ export const DemoModeBanner: React.FC<DemoModeBannerProps> = ({
 						data-testid="exit-demo-button"
 						className="md:h-7 md:min-h-[28px] md:px-2.5 md:text-xs"
 					>
-						Выйти
+						{t("nav.demoBannerExit")}
 					</DenteButton>
 
 					<DenteButton
@@ -374,8 +374,8 @@ export const DemoModeBanner: React.FC<DemoModeBannerProps> = ({
 						variant="ghost"
 						size="sm"
 						onClick={() => setIsDismissed(true)}
-						aria-label="Скрыть предупреждение"
-						title="Скрыть"
+						aria-label={t("nav.demoBannerDismissAria")}
+						title={t("nav.demoBannerDismissTitle")}
 						className="md:w-7 md:h-7 md:min-w-[28px] md:min-h-[28px] md:p-0"
 					>
 						<X className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />

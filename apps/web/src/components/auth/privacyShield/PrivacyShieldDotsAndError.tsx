@@ -1,4 +1,5 @@
 import React from "react";
+import { useTranslation } from "../../../i18n";
 
 interface PrivacyShieldDotsAndErrorProps {
 	pin: string;
@@ -6,12 +7,13 @@ interface PrivacyShieldDotsAndErrorProps {
 }
 
 export function PrivacyShieldDotsAndError({ pin, errorText }: PrivacyShieldDotsAndErrorProps) {
+	const { t } = useTranslation("auth");
 	return (
 		<>
 			{/* 4 точки PIN-кода */}
 			<div
 				className="flex items-center justify-center gap-3.5 mb-4"
-				aria-label={`Введено цифр PIN-кода: ${pin.length} из 4`}
+				aria-label={t("auth.privacyDotsAria", { entered: pin.length })}
 			>
 				{[0, 1, 2, 3].map((idx) => {
 					const isFilled = idx < pin.length;

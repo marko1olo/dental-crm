@@ -16,6 +16,7 @@ import { unlockStaffByPinApi } from "../services/authApi";
 import { DENTE_CLINIC_TOKEN_KEY, DENTE_STAFF_TOKEN_KEY, safeLocalStorageGetItem, safeLocalStorageSetItem } from "../lib/safeLocalStorage";
 import { pushModalBackHandler, triggerHaptic } from "../native/mobileBridge";
 import { logger } from "../utils/logger";
+import { defaultClinicI18nStore, useTranslation, type ShellTranslateFn } from "../i18n";
 
 export interface HandoffTreatmentTierOption {
 	readonly id: string;
@@ -50,10 +51,12 @@ export async function verifyStaffExitPin(
 	options: {
 		doctorId?: string | null | undefined;
 		onVerifyPin?: TabletPatientHandoffOverlayProps["onVerifyPin"];
+		t?: ShellTranslateFn | undefined;
 	} = {},
 ): Promise<{ ok: boolean; message?: string }> {
+	const translate: ShellTranslateFn = options.t ?? defaultClinicI18nStore.t;
 	if (!/^\d{4}$/.test(pinCode)) {
-		return { ok: false, message: "Введите 4 цифры PIN-кода сотрудника" };
+		return { ok: false, message: translate("nav.handoffErrPin4Digits") };
 	}
 
 	if (options.onVerifyPin) {
@@ -61,10 +64,10 @@ export async function verifyStaffExitPin(
 			const res = await options.onVerifyPin(pinCode);
 			return res.ok
 				? { ok: true }
-				: { ok: false, message: res.message || "Неверный PIN-код сотрудника" };
+				: { ok: false, message: res.message || translate("nav.handoffErrWrongPin") };
 		} catch (err: unknown) {
 			logger.warn("[TabletHandoff] Custom PIN verification error:", err);
-			return { ok: false, message: "Не удалось проверить PIN-код" };
+			return { ok: false, message: translate("nav.handoffErrVerifyPin") };
 		}
 	}
 
@@ -72,7 +75,7 @@ export async function verifyStaffExitPin(
 	if (!clinicToken) {
 		return {
 			ok: false,
-			message: "Для выхода необходима активная авторизация клиники и PIN-код врача.",
+			message: translate("nav.handoffErrNeedClinicAuth"),
 		};
 	}
 
@@ -93,11 +96,11 @@ export async function verifyStaffExitPin(
 
 		const serverMessage = /[А-Яа-яЁё]/.test(unlockRes.message)
 			? unlockRes.message
-			: "Неверный PIN-код сотрудника";
+			: translate("nav.handoffErrWrongPin");
 		return { ok: false, message: serverMessage };
 	} catch (err: unknown) {
 		logger.warn("[TabletHandoff] PIN unlock network error:", err);
-		return { ok: false, message: "Ошибка связи с сервером при проверке PIN" };
+		return { ok: false, message: translate("nav.handoffErrPinNetwork") };
 	}
 }
 
@@ -139,6 +142,7 @@ export const TabletPatientHandoffOverlay: React.FC<TabletPatientHandoffOverlayPr
 	onConsentSigned,
 	onSelectTreatmentTier,
 }) => {
+	const { t } = useTranslation("nav");
 	const [mode, setMode] = useState<OverlayMode>("patient");
 	const [activeTab, setActiveTab] = useState<HandoffTab>("consent");
 	const [selectedTierId, setSelectedTierId] = useState<string | null>(null);
@@ -188,8 +192,8 @@ export const TabletPatientHandoffOverlay: React.FC<TabletPatientHandoffOverlayPr
 			setPinError(null);
 			return;
 		}
-		showToast("Для возврата в рабочее место нажмите «Вернуть врачу» и введите PIN", "info");
-	}, [mode]);
+		showToast(t("nav.handoffToastUseReturnBtn"), "info");
+	}, [mode, t]);
 
 	const registerHandoffBackHandler = useCallback(
 		(id: string, handler: () => boolean | void) =>
@@ -262,13 +266,13 @@ export const TabletPatientHandoffOverlay: React.FC<TabletPatientHandoffOverlayPr
 
 	const handleSubmitConsent = async () => {
 		if (!hasSignatureStroke) {
-			showToast("Пожалуйста, поставьте подпись в поле ниже перед подтверждением", "warning");
+			showToast(t("nav.handoffToastSignRequired"), "warning");
 			return;
 		}
 		const canvas = canvasRef.current;
 		const signatureDataUrl = canvas ? canvas.toDataURL("image/png") : "";
 		if (!signatureDataUrl) {
-			showToast("Не удалось считать графическую подпись", "error");
+			showToast(t("nav.handoffToastReadSignatureFailed"), "error");
 			return;
 		}
 
@@ -281,17 +285,17 @@ export const TabletPatientHandoffOverlay: React.FC<TabletPatientHandoffOverlayPr
 					signatureDataUrl,
 				});
 				if (ok === false) {
-					showToast("Не удалось сохранить согласие", "error");
+					showToast(t("nav.handoffToastSaveFailed"), "error");
 					return;
 				}
 				setConsentSaved(true);
 				triggerHaptic("success");
-				showToast("Согласие пациента подписано", "success");
+				showToast(t("nav.handoffToastSigned"), "success");
 				return;
 			}
 
 			if (!patientId) {
-				showToast("Выберите пациента в карточке перед сохранением согласия на сервер", "warning");
+				showToast(t("nav.handoffToastSelectPatient"), "warning");
 				return;
 			}
 
@@ -306,16 +310,16 @@ export const TabletPatientHandoffOverlay: React.FC<TabletPatientHandoffOverlayPr
 			);
 
 			if (!response.ok) {
-				showToast(`Сервер отклонил сохранение согласия (${response.status})`, "error");
+				showToast(t("nav.handoffToastServerRejected", { status: response.status }), "error");
 				return;
 			}
 
 			setConsentSaved(true);
 			triggerHaptic("success");
-			showToast("Информированное согласие сохранено в медкарте", "success");
+			showToast(t("nav.handoffToastSavedToCard"), "success");
 		} catch (err: unknown) {
 			logger.warn("[TabletHandoff] Consent save failed:", err);
-			showToast("Ошибка сети при сохранении согласия. Попробуйте повторить.", "error");
+			showToast(t("nav.handoffToastNetworkError"), "error");
 		} finally {
 			setSubmittingConsent(false);
 		}
@@ -330,7 +334,7 @@ export const TabletPatientHandoffOverlay: React.FC<TabletPatientHandoffOverlayPr
 
 		if (nextPin.length === 4) {
 			setPinLoading(true);
-			const result = await verifyStaffExitPin(nextPin, { doctorId, onVerifyPin });
+			const result = await verifyStaffExitPin(nextPin, { doctorId, onVerifyPin, t });
 			setPinLoading(false);
 			if (result.ok) {
 				triggerHaptic("success");
@@ -339,7 +343,7 @@ export const TabletPatientHandoffOverlay: React.FC<TabletPatientHandoffOverlayPr
 			} else {
 				triggerHaptic("error");
 				setPin("");
-				setPinError(result.message || "Неверный PIN-код");
+				setPinError(result.message || t("nav.handoffErrWrongPin"));
 			}
 		}
 	};
@@ -350,7 +354,7 @@ export const TabletPatientHandoffOverlay: React.FC<TabletPatientHandoffOverlayPr
 		<ResponsiveModalSurface
 			open={isOpen}
 			onClose={handleBackRequest}
-			title="Режим передачи планшета пациенту"
+			title={t("nav.handoffModalTitle")}
 			size="full"
 			hideHeader={true}
 			closeOnBackdrop={false}
@@ -366,11 +370,11 @@ export const TabletPatientHandoffOverlay: React.FC<TabletPatientHandoffOverlayPr
 					</div>
 					<div className="min-w-0">
 						<div className="text-sm font-semibold text-[var(--ink)] truncate">
-							{clinicName || "Стоматологическая клиника"}
+							{clinicName || t("common.clinicFullFallback")}
 						</div>
 						<div className="text-xs text-[var(--ink-muted)] truncate">
-							{patientName ? `Пациент: ${patientName}` : "Экран ознакомления для пациента"}
-							{doctorName ? ` · Врач: ${doctorName}` : ""}
+							{patientName ? t("nav.handoffPatientPrefix", { name: patientName }) : t("nav.handoffPatientScreenFallback")}
+							{doctorName ? t("nav.handoffDoctorSuffix", { name: doctorName }) : ""}
 						</div>
 					</div>
 				</div>
@@ -389,7 +393,7 @@ export const TabletPatientHandoffOverlay: React.FC<TabletPatientHandoffOverlayPr
 						}}
 						leftIcon={<Lock className="w-4 h-4 shrink-0" />}
 					>
-						Вернуть врачу
+						{t("nav.handoffReturnToDoctor")}
 					</DenteButton>
 				) : (
 					<DenteButton
@@ -404,7 +408,7 @@ export const TabletPatientHandoffOverlay: React.FC<TabletPatientHandoffOverlayPr
 							setPinError(null);
 						}}
 					>
-						К экрану пациента
+						{t("nav.handoffBackToPatient")}
 					</DenteButton>
 				)}
 			</header>
@@ -416,13 +420,13 @@ export const TabletPatientHandoffOverlay: React.FC<TabletPatientHandoffOverlayPr
 							<ShieldCheck className="w-6 h-6" aria-hidden="true" />
 						</div>
 						<div className="space-y-1">
-							<h2 className="text-lg font-semibold text-[var(--ink)]">Возврат в режим врача</h2>
+							<h2 className="text-lg font-semibold text-[var(--ink)]">{t("nav.handoffReturnTitle")}</h2>
 							<p className="text-xs text-[var(--ink-muted)]">
-								Введите 4-значный PIN-код сотрудника для разблокировки карты и рабочего места
+								{t("nav.handoffReturnSubtitle")}
 							</p>
 						</div>
 
-						<div className="flex items-center justify-center gap-3 py-1" aria-label="Ввод PIN">
+						<div className="flex items-center justify-center gap-3 py-1" aria-label={t("nav.handoffPinAria")}>
 							{[0, 1, 2, 3].map((idx) => (
 								<div
 									key={idx}
@@ -445,7 +449,7 @@ export const TabletPatientHandoffOverlay: React.FC<TabletPatientHandoffOverlayPr
 							</div>
 						)}
 
-						<div className="grid grid-cols-3 gap-2.5">
+						<div dir="ltr" className="grid grid-cols-3 gap-2.5">
 							{PIN_DIGITS.map((digit) => (
 								<DenteButton
 									key={digit}
@@ -469,7 +473,7 @@ export const TabletPatientHandoffOverlay: React.FC<TabletPatientHandoffOverlayPr
 									setPinError(null);
 								}}
 							>
-								Сброс
+								{t("common.resetShort")}
 							</DenteButton>
 							<DenteButton
 								type="button"
@@ -485,7 +489,7 @@ export const TabletPatientHandoffOverlay: React.FC<TabletPatientHandoffOverlayPr
 								type="button"
 								variant="ghost"
 								size="md"
-								aria-label="Удалить цифру"
+								aria-label={t("auth.deleteDigitAria")}
 								className="min-h-[52px]"
 								onClick={() => setPin((prev) => prev.slice(0, -1))}
 								leftIcon={<Delete className="w-5 h-5" />}
@@ -500,8 +504,8 @@ export const TabletPatientHandoffOverlay: React.FC<TabletPatientHandoffOverlayPr
 							value={activeTab}
 							onChange={setActiveTab}
 							options={[
-								{ value: "consent", label: "Подпись согласия" },
-								{ value: "plan", label: "Варианты лечения" },
+								{ value: "consent", label: t("nav.handoffTabConsent") },
+								{ value: "plan", label: t("nav.handoffTabPlan") },
 							]}
 						/>
 
@@ -541,7 +545,7 @@ export const TabletPatientHandoffOverlay: React.FC<TabletPatientHandoffOverlayPr
 															triggerHaptic("light");
 														}}
 													>
-														{isSelected ? "Выбран пациентом" : "Выбрать этот вариант"}
+														{isSelected ? t("nav.handoffTierSelected") : t("nav.handoffTierSelect")}
 													</DenteButton>
 												</div>
 											</DenteCard>
@@ -552,8 +556,8 @@ export const TabletPatientHandoffOverlay: React.FC<TabletPatientHandoffOverlayPr
 								<DenteCard className="p-6">
 									<DenteEmptyState
 										icon={<FileSignature className="w-10 h-10" />}
-										title="Варианты плана лечения ещё не сформированы"
-										description="После составления сметы врачом здесь появятся доступные варианты лечения и стоимость."
+										title={t("nav.handoffNoTiersTitle")}
+										description={t("nav.handoffNoTiersDesc")}
 									/>
 								</DenteCard>
 							)
@@ -561,18 +565,17 @@ export const TabletPatientHandoffOverlay: React.FC<TabletPatientHandoffOverlayPr
 							<DenteCard className="p-5 sm:p-6 space-y-4">
 								<div className="space-y-1">
 									<h2 className="text-base font-semibold text-[var(--ink)]">
-										Информированное добровольное согласие на стоматологическое вмешательство
+										{t("nav.handoffConsentHeading")}
 									</h2>
 									<p className="text-sm text-[var(--ink-muted)] leading-relaxed">
-										Я получил(а) от лечащего врача полную и понятную информацию о целях, методах,
-										альтернативных вариантах лечения и возможных реакциях организма после вмешательства.
+										{t("nav.handoffConsentBody")}
 									</p>
 								</div>
 
 								<DenteCheckbox
 									label={
 										<span className="text-sm text-[var(--ink)]">
-											Подтверждаю, что ознакомлен(а) с планом вмешательства и даю согласие на лечение
+											{t("nav.handoffConsentCheckbox")}
 										</span>
 									}
 									checked={consentConfirmed}
@@ -583,7 +586,7 @@ export const TabletPatientHandoffOverlay: React.FC<TabletPatientHandoffOverlayPr
 								<div className="space-y-2">
 									<div className="flex items-center justify-between gap-2">
 										<span className="text-xs font-medium text-[var(--ink-muted)]">
-											Подпись пациента пальцем или стилусом
+											{t("nav.handoffSignatureLabel")}
 										</span>
 										<DenteButton
 											type="button"
@@ -593,7 +596,7 @@ export const TabletPatientHandoffOverlay: React.FC<TabletPatientHandoffOverlayPr
 											onClick={clearCanvas}
 											leftIcon={<Eraser className="w-4 h-4 shrink-0" />}
 										>
-											Очистить
+											{t("common.clear")}
 										</DenteButton>
 									</div>
 									<canvas
@@ -614,7 +617,7 @@ export const TabletPatientHandoffOverlay: React.FC<TabletPatientHandoffOverlayPr
 								{consentSaved && (
 									<div className="flex items-center gap-2 text-sm font-medium text-[var(--ok-fg)] bg-[var(--ok-bg)] rounded-xl px-4 py-3">
 										<CheckCircle2 className="w-4 h-4 shrink-0" />
-										<span>Согласие подписано и сохранено</span>
+										<span>{t("nav.handoffConsentSaved")}</span>
 									</div>
 								)}
 
@@ -628,7 +631,7 @@ export const TabletPatientHandoffOverlay: React.FC<TabletPatientHandoffOverlayPr
 										onClick={() => void handleSubmitConsent()}
 										leftIcon={<FileSignature className="w-4 h-4 shrink-0" />}
 									>
-										{submittingConsent ? "Сохранение подписи..." : "Подписать согласие"}
+										{submittingConsent ? t("nav.handoffSavingSignature") : t("nav.handoffSignConsentBtn")}
 									</DenteButton>
 								</div>
 							</DenteCard>

@@ -11,6 +11,7 @@ import { isDemoShowcaseMode } from "../../../lib/demoMode";
 import { DENTE_CLINIC_TOKEN_KEY, DENTE_STAFF_TOKEN_KEY, safeLocalStorageSetItem } from "../../../lib/safeLocalStorage";
 import { staffLoginApi } from "../../../services/authApi";
 import { getDemoShowcaseStaff } from "../../../utils/demoModeEngine";
+import { useTranslation } from "../../../i18n";
 import { type StaffPinPadProps, type StaffUser, demoStaffToStaffUser, toStaffUser } from "./staffPinPadTypes";
 import { requestStaffUnlock } from "./staffPinPadApi";
 
@@ -24,6 +25,7 @@ export function useStaffPinPad({
 	staffListLoading,
 	onUnlockSuccess,
 }: Pick<StaffPinPadProps, "staffMembers" | "staffListLoading" | "onUnlockSuccess">) {
+	const { t } = useTranslation("auth");
 	const listState = resolveStaffUnlockListState(staffMembers);
 	const listPhase = resolveStaffUnlockPhase({ isLoading: staffListLoading, list: listState });
 	const activeStaff = listState.phase === "ready" ? listState.activeStaff : [];
@@ -69,17 +71,17 @@ export function useStaffPinPad({
 		const result = await requestStaffUnlock(completedPin, userToUnlock);
 		setLoading(false);
 		if (result.success && result.user) {
-			showToast("Смена успешно открыта", "success");
+			showToast(t("auth.toastShiftOpened"), "success");
 			onUnlockSuccess(result.user);
 		} else {
-			failUnlock(result.error || "Неверный PIN-код");
+			failUnlock(result.error || t("auth.errWrongPin"));
 		}
 	};
 
 	const submitPasswordLogin = async (identityValue: string, passwordValue: string) => {
 		const trimmed = identityValue.trim();
 		if (!trimmed || !passwordValue) {
-			failUnlock("Введите email или телефон и пароль.");
+			failUnlock(t("auth.errEnterCredentials"));
 			return;
 		}
 		setLoading(true);
@@ -88,7 +90,7 @@ export function useStaffPinPad({
 		try {
 			const res = await staffLoginApi(trimmed, passwordValue);
 			if (!res.ok) {
-				failUnlock(res.message || "Неверный логин или пароль.");
+				failUnlock(res.message || t("auth.toastInvalidCredentials"));
 				return;
 			}
 			if (res.data.clinicToken) {
@@ -104,12 +106,12 @@ export function useStaffPinPad({
 					? { organizationId: res.data.user.organizationId }
 					: {}),
 			};
-			showToast("Смена открыта по паролю. При необходимости обновите PIN в «Моём профиле».", "success");
+			showToast(t("auth.toastShiftOpenedByPassword"), "success");
 			onUnlockSuccess(nextUser);
 		} catch (err: unknown) {
 			const msg = err instanceof Error && err.message.trim()
 				? err.message
-				: "Не удалось выполнить вход по паролю.";
+				: t("auth.errPasswordUnlockFailed");
 			failUnlock(msg);
 		} finally {
 			setLoading(false);
@@ -130,8 +132,8 @@ export function useStaffPinPad({
 		if (resolution.kind === "noop") return;
 		if (errorText) setErrorText(null);
 		if (resolution.kind === "require_staff_selection") {
-			showToast(resolution.toastMessage, "info");
-			setErrorText(resolution.errorText);
+			showToast(t("auth.toastSelectStaffFirst"), "info");
+			setErrorText(t("auth.errSelectStaffLeft"));
 			setErrorShake(true);
 			setTimeout(() => setErrorShake(false), 500);
 			return;
@@ -149,7 +151,7 @@ export function useStaffPinPad({
 	const handleBackspace = () => {
 		if (loading) return;
 		if (!selectedUser && (!activeStaff || activeStaff.length !== 1) && listPhase === "ready") {
-			showToast("Сначала выберите сотрудника из списка", "info");
+			showToast(t("auth.toastSelectStaffFirst"), "info");
 			return;
 		}
 		if (pin.length === 0) return;

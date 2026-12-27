@@ -5,8 +5,8 @@
 import React from "react";
 import { Activity, ClipboardCheck, Lock, Moon, QrCode, Shield } from "lucide-react";
 import { togglePatientPrivacyShield } from "../../../lib/chairsideErgonomics";
-import { workspaceTopbarLabels } from "../../../workspaceUiLabels";
 import { DenteButton } from "../../ui";
+import { useTranslation } from "../../../i18n";
 import { toggleTheme } from "./themeToggleHelper";
 import type { StaffRole } from "@dental/shared";
 
@@ -29,6 +29,7 @@ export function UserProfileMenuItems({
 	showAdministrationTopActions,
 	onClose,
 }: UserProfileMenuItemsProps) {
+	const { t } = useTranslation("nav");
 	return (
 		<div className="flex flex-col gap-1" role="menu">
 			{selectedWorkspaceRole === "doctor" && onOpenDoctorShiftCockpit && (
@@ -45,7 +46,7 @@ export function UserProfileMenuItems({
 					}}
 					leftIcon={<Activity className="w-3.5 h-3.5 text-[var(--teal,#0d9488)] shrink-0" aria-hidden="true" />}
 				>
-					{workspaceTopbarLabels.doctorCockpit.label}
+					{t("nav.topbarDoctorCockpit")}
 				</DenteButton>
 			)}
 			<DenteButton
@@ -61,7 +62,7 @@ export function UserProfileMenuItems({
 				}}
 				leftIcon={<Shield className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />}
 			>
-				{workspaceTopbarLabels.patientScreen.label}
+				{t("nav.topbarPatientScreen")}
 			</DenteButton>
 			{onOpenLanQr && (
 				<DenteButton
@@ -77,7 +78,7 @@ export function UserProfileMenuItems({
 					}}
 					leftIcon={<QrCode className="w-3.5 h-3.5 text-[var(--teal,#0d9488)] shrink-0" aria-hidden="true" />}
 				>
-					{workspaceTopbarLabels.lanQr.label}
+					{t("nav.topbarLanQr")}
 				</DenteButton>
 			)}
 			<DenteButton
@@ -92,7 +93,7 @@ export function UserProfileMenuItems({
 				}}
 				leftIcon={<Moon className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />}
 			>
-				{workspaceTopbarLabels.theme.label}
+				{t("common.themeLabel")}
 			</DenteButton>
 			{showAdministrationTopActions && onReopenOnboarding && (
 				<DenteButton
@@ -107,7 +108,7 @@ export function UserProfileMenuItems({
 					}}
 					leftIcon={<ClipboardCheck aria-hidden="true" />}
 				>
-					{workspaceTopbarLabels.setup.label}
+					{t("nav.topbarSetup")}
 				</DenteButton>
 			)}
 			{onLockSession && (
@@ -123,7 +124,7 @@ export function UserProfileMenuItems({
 					}}
 					leftIcon={<Lock aria-hidden="true" />}
 				>
-					{workspaceTopbarLabels.lock.label}
+					{t("nav.topbarLock")}
 				</DenteButton>
 			)}
 		</div>

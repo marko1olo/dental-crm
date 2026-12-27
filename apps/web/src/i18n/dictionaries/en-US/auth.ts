@@ -327,4 +327,5 @@ export const enUsAuth = {
 	inviteErrCheckNetwork: "Could not verify invitation link — no server connection. Click Retry.",
 	inviteErrActivateNetwork: "Could not activate profile — check the fields and click Retry.",
 	inviteToastActivated: "Profile created. Welcome to the clinic.",
+	inviteSignInBtn: "Sign in",
 } as const;

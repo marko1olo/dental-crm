@@ -20,6 +20,7 @@ import {
 	safeLocalStorageSetItem,
 } from "../../lib/safeLocalStorage";
 import { clinicLoginApi } from "../../services/authApi";
+import { useTranslation } from "../../i18n";
 import { logger } from "../../utils/logger";
 import { showToast } from "../GlobalToast";
 import { DenteButton } from "../ui/DenteButton";
@@ -43,6 +44,7 @@ export function ClinicLogin({
 	onSwitchToUserLogin,
 	onSwitchToDemoTour,
 }: ClinicLoginProps) {
+	const { t } = useTranslation("auth");
 	const [email, setEmail] = useState(() =>
 		isDemoShowcaseMode() ? "clinic@example.com" : "",
 	);
@@ -56,12 +58,12 @@ export function ClinicLogin({
 	const handleSubmit = async (e: React.FormEvent) => {
 		e.preventDefault();
 		if (!email || !password) {
-			showToast("Заполните Email или ID клиники и пароль", "warning");
+			showToast(t("auth.toastFillClinicCredentials"), "warning");
 			return;
 		}
 
 		if (password.length < 8) {
-			showToast("Пароль должен содержать не менее 8 символов", "warning");
+			showToast(t("auth.toastPasswordMin8"), "warning");
 			return;
 		}
 
@@ -70,11 +72,11 @@ export function ClinicLogin({
 			const data = await clinicLoginApi(email.trim(), password);
 
 			safeLocalStorageSetItem(DENTE_CLINIC_TOKEN_KEY, data.clinicToken);
-			showToast("Вход в рабочее пространство клиники выполнен", "success");
+			showToast(t("auth.toastClinicSignedIn"), "success");
 			onLoginSuccess(data.clinicProfile);
 		} catch (err: unknown) {
 			logger.error(err);
-			const message = err instanceof Error ? err.message : "Неверный логин или пароль клиники";
+			const message = err instanceof Error ? err.message : t("auth.toastClinicInvalidCredentials");
 			showToast(message, "error");
 		} finally {
 			setLoading(false);
@@ -87,13 +89,10 @@ export function ClinicLogin({
 			enableDemoShowcaseMode();
 			const demoClinicToken = "demo-showcase-clinic-token";
 			safeLocalStorageSetItem(DENTE_CLINIC_TOKEN_KEY, demoClinicToken);
-			showToast(
-				"Демо-режим клиники активирован (Ознакомительный доступ)",
-				"success",
-			);
+			showToast(t("auth.toastDemoClinicActive"), "success");
 			onLoginSuccess({
 				id: DEMO_SHOWCASE_ORG_ID,
-				name: "Демо-Клиника DENTE",
+				name: t("auth.demoClinicName"),
 				email: "clinic@example.com",
 			});
 		} finally {
@@ -108,9 +107,9 @@ export function ClinicLogin({
 					<Shield size={34} />
 				</div>
 				<h2 className="auth-logo-title">DENTE</h2>
-				<p className="auth-logo-subtitle">Вход для терминала клиники / регистратуры</p>
+				<p className="auth-logo-subtitle">{t("auth.terminalSubtitle")}</p>
 				<div className="auth-role-badge">
-					<Building size={14} /> Общий компьютер смены
+					<Building size={14} /> {t("auth.sharedShiftBadge")}
 				</div>
 			</div>
 
@@ -123,14 +122,15 @@ export function ClinicLogin({
 			<form onSubmit={handleSubmit} className="auth-form">
 				<div className="auth-form-group">
 					<label htmlFor="clinic-login-email" className="auth-label">
-						<Building size={15} className="auth-icon-inline" /> Email или ID клиники
+						<Building size={15} className="auth-icon-inline" /> {t("auth.clinicEmailOrIdLabel")}
 					</label>
 					<DenteInput
 						id="clinic-login-email"
 						type="text"
+						dir="ltr"
 						value={email}
 						onChange={(e) => setEmail(e.target.value)}
-						placeholder="clinic@example.com или clinic-id"
+						placeholder={t("auth.clinicEmailOrIdPlaceholder")}
 						className="auth-input"
 						disabled={loading}
 						autoComplete="username"
@@ -140,13 +140,14 @@ export function ClinicLogin({
 				<div className="auth-form-group">
 					<div className="auth-label-row">
 						<label htmlFor="clinic-login-password" className="auth-label">
-							<KeyRound size={15} className="auth-icon-inline" /> Пароль
+							<KeyRound size={15} className="auth-icon-inline" /> {t("auth.passwordLabel")}
 						</label>
-						<span className="auth-input-subhint">От 8 символов</span>
+						<span className="auth-input-subhint">{t("auth.passwordMinHint")}</span>
 					</div>
 					<DenteInput
 						id="clinic-login-password"
 						type={showPassword ? "text" : "password"}
+						dir="ltr"
 						value={password}
 						onChange={(e) => setPassword(e.target.value)}
 						placeholder="••••••••"
@@ -161,7 +162,7 @@ export function ClinicLogin({
 								className="text-[var(--ink-muted)] hover:text-[var(--ink)]"
 								onClick={() => setShowPassword((v) => !v)}
 								tabIndex={-1}
-								aria-label={showPassword ? "Скрыть пароль" : "Показать пароль"}
+								aria-label={showPassword ? t("common.hidePassword") : t("common.showPassword")}
 								leftIcon={showPassword ? <EyeOff aria-hidden="true" /> : <Eye aria-hidden="true" />}
 							/>
 						}
@@ -175,13 +176,13 @@ export function ClinicLogin({
 							className="auth-link-btn !h-7 !min-h-0 max-md:!min-h-[44px] max-md:!h-11 !px-2 !text-xs"
 							data-testid="clinic-login-forgot-password-btn"
 						>
-							Забыли пароль?
+							{t("auth.forgotPassword")}
 						</DenteButton>
 					</div>
 				</div>
 
 				<DenteButton type="submit" variant="primary" size="lg" fullWidth loading={loading} className="auth-submit-btn auth-submit-btn--glow" rightIcon={!loading ? <ArrowRight size={18} /> : undefined}>
-					Войти в систему клиники
+					{t("auth.signInClinicBtn")}
 				</DenteButton>
 
 				<DenteButton
@@ -193,7 +194,7 @@ export function ClinicLogin({
 					className="auth-demo-btn"
 					leftIcon={<Zap size={18} />}
 				>
-					Быстрый вход в Демо-режим клиники (Без пароля)
+					{t("auth.quickDemoClinicBtn")}
 				</DenteButton>
 			</form>
 			)}
@@ -207,7 +208,7 @@ export function ClinicLogin({
 							onClick={onSwitchToUserLogin}
 							className="auth-link-btn"
 						>
-							Персональный вход для врачей и сотрудников
+							{t("auth.personalLoginLink")}
 						</DenteButton>
 					</div>
 				)}
@@ -220,7 +221,7 @@ export function ClinicLogin({
 							className="auth-link-btn"
 							leftIcon={<Sparkles size={13} />}
 						>
-							Выбрать клиническую роль для ознакомления
+							{t("auth.chooseDemoRoleLongLink")}
 						</DenteButton>
 					</div>
 				)}

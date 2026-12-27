@@ -9,6 +9,7 @@ import { PatientsView } from "../../../PatientsView";
 import { viewLabels } from "../../../workspaceShell";
 import { WorkspaceRouteErrorBoundary } from "../../../workspaceRouteErrorBoundary";
 import { ClinicalErrorBoundary } from "../../common/ClinicalErrorBoundary";
+import { getLocalizedViewLabel, useTranslation } from "../../../i18n";
 import type { AppViewRouterProps } from "../types";
 
 const DocumentsView = lazyWithRetry(() =>
@@ -31,10 +32,11 @@ function AdministrativeViewSkeleton({ title }: { readonly title: string }) {
 }
 
 export function AdministrativeViewRouter({ currentView }: AppViewRouterProps) {
+	const { t } = useTranslation("nav");
 	if (currentView === "schedule") {
 		return (
-			<WorkspaceRouteErrorBoundary view="schedule" label={viewLabels.schedule} panelClassName="schedule-panel border-0 bg-transparent p-0 shadow-none" panelId="schedule">
-				<ClinicalErrorBoundary workspaceName="Расписание приёмов" workspaceKey="schedule">
+			<WorkspaceRouteErrorBoundary view="schedule" label={getLocalizedViewLabel("schedule", t) || viewLabels.schedule} panelClassName="schedule-panel border-0 bg-transparent p-0 shadow-none" panelId="schedule">
+				<ClinicalErrorBoundary workspaceName={t("nav.workspaceSchedule")} workspaceKey="schedule">
 					<ScheduleView />
 				</ClinicalErrorBoundary>
 			</WorkspaceRouteErrorBoundary>
@@ -43,8 +45,8 @@ export function AdministrativeViewRouter({ currentView }: AppViewRouterProps) {
 
 	if (currentView === "patients") {
 		return (
-			<WorkspaceRouteErrorBoundary view="patients" label={viewLabels.patients} panelClassName="patients-panel border-0 bg-transparent p-0 shadow-none" panelId="patients">
-				<ClinicalErrorBoundary workspaceName="Реестр пациентов" workspaceKey="patients">
+			<WorkspaceRouteErrorBoundary view="patients" label={getLocalizedViewLabel("patients", t) || viewLabels.patients} panelClassName="patients-panel border-0 bg-transparent p-0 shadow-none" panelId="patients">
+				<ClinicalErrorBoundary workspaceName={t("nav.workspacePatients")} workspaceKey="patients">
 					<PatientsView />
 				</ClinicalErrorBoundary>
 			</WorkspaceRouteErrorBoundary>
@@ -53,8 +55,8 @@ export function AdministrativeViewRouter({ currentView }: AppViewRouterProps) {
 
 	if (currentView === "documents") {
 		return (
-			<WorkspaceRouteErrorBoundary view="documents" label={viewLabels.documents} panelClassName="panel documents-panel" panelId="documents">
-				<Suspense fallback={<AdministrativeViewSkeleton title="Документы клиники" />}>
+			<WorkspaceRouteErrorBoundary view="documents" label={getLocalizedViewLabel("documents", t) || viewLabels.documents} panelClassName="panel documents-panel" panelId="documents">
+				<Suspense fallback={<AdministrativeViewSkeleton title={t("nav.workspaceDocuments")} />}>
 					<DocumentsView />
 				</Suspense>
 			</WorkspaceRouteErrorBoundary>
@@ -63,8 +65,8 @@ export function AdministrativeViewRouter({ currentView }: AppViewRouterProps) {
 
 	if (currentView === "finance") {
 		return (
-			<WorkspaceRouteErrorBoundary view="finance" label={viewLabels.finance} panelClassName="finance-panel border-0 bg-transparent p-0 shadow-none" panelId="finance">
-				<Suspense fallback={<AdministrativeViewSkeleton title="Касса и оплаты" />}>
+			<WorkspaceRouteErrorBoundary view="finance" label={getLocalizedViewLabel("finance", t) || viewLabels.finance} panelClassName="finance-panel border-0 bg-transparent p-0 shadow-none" panelId="finance">
+				<Suspense fallback={<AdministrativeViewSkeleton title={t("nav.workspaceFinance")} />}>
 					<FinanceView />
 				</Suspense>
 			</WorkspaceRouteErrorBoundary>
@@ -73,8 +75,8 @@ export function AdministrativeViewRouter({ currentView }: AppViewRouterProps) {
 
 	if (currentView === "communications") {
 		return (
-			<WorkspaceRouteErrorBoundary view="communications" label={viewLabels.communications} panelClassName="communications-panel border-0 bg-transparent p-0 shadow-none" panelId="communications">
-				<Suspense fallback={<AdministrativeViewSkeleton title="Обращения и звонки" />}>
+			<WorkspaceRouteErrorBoundary view="communications" label={getLocalizedViewLabel("communications", t) || viewLabels.communications} panelClassName="communications-panel border-0 bg-transparent p-0 shadow-none" panelId="communications">
+				<Suspense fallback={<AdministrativeViewSkeleton title={t("nav.workspaceCommunications")} />}>
 					<CommunicationsView />
 				</Suspense>
 			</WorkspaceRouteErrorBoundary>

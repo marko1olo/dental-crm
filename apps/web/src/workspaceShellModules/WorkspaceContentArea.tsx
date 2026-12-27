@@ -1,4 +1,5 @@
 import type React from "react";
+import { useTranslation } from "../i18n";
 import type { WorkspaceContentAreaProps } from "./types";
 
 /**
@@ -11,10 +12,11 @@ export function WorkspaceContentArea({
 	children,
 	className = "",
 }: WorkspaceContentAreaProps) {
+	const { t } = useTranslation("nav");
 	return (
 		<main
 			role="main"
-			aria-label="Рабочая область"
+			aria-label={t("nav.workspaceArea")}
 			tabIndex={-1}
 			id="workspace-content-area"
 			data-view={currentView}

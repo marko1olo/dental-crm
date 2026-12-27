@@ -327,4 +327,5 @@ export const esEsAuth = {
 	inviteErrCheckNetwork: "No se pudo verificar el enlace: sin conexión con el servidor. Pulse Reintentar.",
 	inviteErrActivateNetwork: "No se pudo activar el perfil: revise los campos y pulse Reintentar.",
 	inviteToastActivated: "Perfil creado. Bienvenido a la clínica.",
+	inviteSignInBtn: "Iniciar sesión",
 } as const;

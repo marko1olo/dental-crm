@@ -7,13 +7,14 @@ import React from "react";
 import { Database, HardDrive, QrCode, RefreshCw, Wifi, WifiOff } from "lucide-react";
 import type { StatusBlockOfflineSyncProps } from "./headerStatusTypes.js";
 import { emitClinicEvent } from "../../../lib/clinicEventBus";
+import { useTranslation } from "../../../i18n";
 import { DenteButton } from "../../ui";
 
 export function StatusBlockOfflineSync({ status, onClose }: StatusBlockOfflineSyncProps) {
+	const { t } = useTranslation("nav");
 	const {
 		isOnline,
 		isReconnecting,
-		syncLatencyMs,
 		isSyncing,
 		pendingMutationCount,
 		l2PatientSnapshotsCount,
@@ -29,17 +30,17 @@ export function StatusBlockOfflineSync({ status, onClose }: StatusBlockOfflineSy
 	};
 
 	const serverStateText = isOnline
-		? "Подключено"
+		? t("nav.ccServerConnected")
 		: isReconnecting
-			? "Подключение"
-			: "Нет связи с сервером";
+			? t("common.connecting")
+			: t("nav.ccServerUnreachable");
 
 	return (
 		<div className="dnt-cc-section">
 			<div className="dnt-cc-section-header">
 				<span className="dnt-cc-section-title">
 					<Database size={13} className="text-[var(--primary)]" />
-					<span>Сервер и синхронизация</span>
+					<span>{t("nav.ccServerSyncSection")}</span>
 				</span>
 				<span
 					className={`flex items-center gap-1 text-[10px] font-semibold ${
@@ -52,15 +53,15 @@ export function StatusBlockOfflineSync({ status, onClose }: StatusBlockOfflineSy
 				>
 					{isOnline ? (
 						<>
-							<Wifi size={11} className="shrink-0" /> В сети
+							<Wifi size={11} className="shrink-0" /> {t("common.online")}
 						</>
 					) : isReconnecting ? (
 						<>
-							<RefreshCw size={11} className="animate-spin shrink-0" /> Подключение
+							<RefreshCw size={11} className="animate-spin shrink-0" /> {t("common.connecting")}
 						</>
 					) : (
 						<>
-							<WifiOff size={11} className="shrink-0" /> Офлайн
+							<WifiOff size={11} className="shrink-0" /> {t("common.offline")}
 						</>
 					)}
 				</span>
@@ -68,13 +69,13 @@ export function StatusBlockOfflineSync({ status, onClose }: StatusBlockOfflineSy
 
 			<div className="text-xs text-[var(--ink-muted,var(--muted))] space-y-0.5 mb-1.5">
 				<div className="flex items-center justify-between gap-2">
-					<span>Сервер клиники:</span>
+					<span>{t("nav.ccServerLabel")}</span>
 					<strong className="text-[var(--ink)] text-right">
 						{serverStateText}
 					</strong>
 				</div>
 				<div className="flex items-center justify-between gap-2">
-					<span>Локальная очередь отправки:</span>
+					<span>{t("nav.ccLocalQueueLabel")}</span>
 					<strong
 						className={
 							pendingMutationCount > 0
@@ -82,13 +83,13 @@ export function StatusBlockOfflineSync({ status, onClose }: StatusBlockOfflineSy
 								: "text-[var(--success,var(--primary))] font-mono tabular-nums"
 						}
 					>
-						{pendingMutationCount > 0 ? `${pendingMutationCount} в очереди` : "0 в очереди"}
+						{t("nav.ccQueueCount", { count: pendingMutationCount })}
 					</strong>
 				</div>
 				<div className="flex flex-wrap items-center justify-between gap-2" data-testid="cc-l2-offline-buffer-row">
 					<span className="inline-flex items-center gap-1.5 min-w-0">
 						<HardDrive size={12} className="text-current shrink-0" />
-						<span>Хранилище карты:</span>
+						<span>{t("nav.ccCardStorageLabel")}</span>
 					</span>
 					<strong className="text-[var(--ink)] font-mono tabular-nums text-xs inline-flex items-center gap-1.5 whitespace-nowrap shrink-0">
 						<span
@@ -98,11 +99,11 @@ export function StatusBlockOfflineSync({ status, onClose }: StatusBlockOfflineSy
 									: "bg-[var(--ink-muted,var(--muted))]"
 							}`}
 						/>
-						{`Локально: ${l2PatientSnapshotsCount} карт`}
+						{t("nav.ccLocalCards", { count: l2PatientSnapshotsCount })}
 					</strong>
 				</div>
 				<div className="flex items-center justify-between gap-2">
-					<span>Последняя синхронизация:</span>
+					<span>{t("nav.ccLastSyncLabel")}</span>
 					<strong className="text-[var(--ink)] font-mono tabular-nums">{formattedLastSync}</strong>
 				</div>
 			</div>
@@ -116,7 +117,7 @@ export function StatusBlockOfflineSync({ status, onClose }: StatusBlockOfflineSy
 					onClick={() => void handleManualSync()}
 					leftIcon={<RefreshCw className={`w-3.5 h-3.5 text-[var(--primary)] ${isSyncing ? "animate-spin" : ""}`} />}
 				>
-					{isSyncing ? "Синхр..." : "Синхронизация"}
+					{isSyncing ? t("common.syncing") : t("common.syncNow")}
 				</DenteButton>
 
 				<DenteButton
@@ -126,10 +127,10 @@ export function StatusBlockOfflineSync({ status, onClose }: StatusBlockOfflineSy
 					fullWidth
 					onClick={handleOpenQr}
 					data-testid="cc-lan-qr-connect-btn"
-					title="Подключить телефон или планшет врача у кресла по Wi-Fi"
+					title={t("nav.ccWifiQrTitle")}
 					leftIcon={<QrCode className="w-3.5 h-3.5 text-[var(--primary)]" />}
 				>
-					Wi-Fi (QR)
+					{t("nav.ccWifiQrBtn")}
 				</DenteButton>
 			</div>
 		</div>

@@ -327,4 +327,5 @@ export const deDeAuth = {
 	inviteErrCheckNetwork: "Einladung konnte nicht geprüft werden — keine Serververbindung. Bitte erneut versuchen.",
 	inviteErrActivateNetwork: "Profil konnte nicht aktiviert werden — Angaben prüfen und erneut versuchen.",
 	inviteToastActivated: "Profil erstellt. Willkommen in der Praxis.",
+	inviteSignInBtn: "Anmelden",
 } as const;

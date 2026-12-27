@@ -23,6 +23,7 @@ import { clientLogger } from "../../services/logging/clientLogger";
 import { navigateClinicHash, subscribeClinicHashRoute } from "../../router/hashRouteBus";
 import { DenteButton } from "../ui/DenteButton";
 import { DenteSegmented } from "../ui/DenteSegmented";
+import { useTranslation } from "../../i18n";
 import { AcceptInvite } from "./AcceptInvite";
 import { AuthArtBackground } from "./AuthArtBackground";
 import { ClinicLogin } from "./ClinicLogin";
@@ -51,6 +52,7 @@ export type AuthHubView =
 	| "reset_password";
 
 export function AuthHub({ onSuccess }: AuthHubProps) {
+	const { t } = useTranslation("auth");
 	const isDesktopShell = typeof window !== "undefined" && Boolean(window.denteDesktopNative);
 	const [savedTopology, setSavedTopology] = useState<PreLoginTopologyProfile | null>(() =>
 		readSavedTopologyProfile(),
@@ -190,7 +192,7 @@ export function AuthHub({ onSuccess }: AuthHubProps) {
 					{view !== "topology_step0" ? (
 						<div className="auth-segmented-nav space-y-2">
 							<DenteSegmented
-								ariaLabel="Способ авторизации"
+								ariaLabel={t("auth.authMethodAria")}
 								fullWidth
 								size="md"
 								className="[&_[role=tab]]:max-sm:flex-auto [&_[role=tab]]:max-sm:px-2 [&_[role=tab]]:max-sm:text-xs [&_[role=tab]]:max-sm:gap-1"
@@ -203,17 +205,17 @@ export function AuthHub({ onSuccess }: AuthHubProps) {
 								options={[
 									{
 										value: "login",
-										label: "Вход",
+										label: t("auth.tabLogin"),
 										icon: <KeyRound size={14} className="auth-nav-icon" />,
 									},
 									{
 										value: "register",
-										label: "Регистрация",
+										label: t("auth.tabRegister"),
 										icon: <UserPlus size={14} className="auth-nav-icon" />,
 									},
 									{
 										value: "demo",
-										label: "Демо-тур",
+										label: t("auth.tabDemo"),
 										icon: <Compass size={14} className="auth-nav-icon" />,
 									},
 								]}
@@ -222,15 +224,15 @@ export function AuthHub({ onSuccess }: AuthHubProps) {
 								<span className="inline-flex items-center gap-1.5 text-[var(--ink-muted)] truncate">
 									<Laptop className="w-3.5 h-3.5 text-[var(--primary)] shrink-0" />
 									<span className="truncate">
-										Режим:{" "}
+										{t("auth.modeLabel")}{" "}
 										<strong className="font-medium text-[var(--ink)]">
 											{savedDesktopRole
 												? getWorkstationTopologyRoleLabel(savedDesktopRole)
 												: savedTopology
 													? getTopologyModeLabel(savedTopology.mode)
 													: isDesktopShell
-														? "Не выбран"
-														: "Облако DENTE"}
+														? t("auth.modeNotSelected")
+														: t("auth.modeCloud")}
 										</strong>
 									</span>
 								</span>
@@ -241,7 +243,7 @@ export function AuthHub({ onSuccess }: AuthHubProps) {
 									data-testid="auth-open-topology-step0-btn"
 									className="shrink-0"
 								>
-									Изменить
+									{t("common.change")}
 								</DenteButton>
 							</div>
 						</div>

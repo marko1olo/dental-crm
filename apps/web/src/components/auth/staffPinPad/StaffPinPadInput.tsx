@@ -3,6 +3,7 @@ import { Delete, Eye, EyeOff, KeyRound, Lock, UserCheck, Zap } from "lucide-reac
 import { DenteButton } from "../../ui/DenteButton";
 import { DenteInput } from "../../ui/DenteInput";
 import { isDemoShowcaseMode } from "../../../lib/demoMode";
+import { useTranslation } from "../../../i18n";
 import { DEMO_CHIEF_DOCTOR } from "../staffUnlockState";
 import type { StaffUser } from "./staffPinPadTypes";
 
@@ -33,6 +34,7 @@ export function StaffPinPadInput({
 	onDemoLogin,
 	onPasswordUnlock,
 }: StaffPinPadInputProps) {
+	const { t } = useTranslation("auth");
 	const [usePasswordMode, setUsePasswordMode] = useState(false);
 	const [identityInput, setIdentityInput] = useState("");
 	const [passwordInput, setPasswordInput] = useState("");
@@ -54,9 +56,9 @@ export function StaffPinPadInput({
 					<div className="auth-pin-icon">
 						<KeyRound size={24} />
 					</div>
-					<h4>{selectedUser ? String(selectedUser?.fullName || "") : "Вход по паролю"}</h4>
+					<h4>{selectedUser ? String(selectedUser?.fullName || "") : t("auth.passwordUnlockTitle")}</h4>
 					<div className="auth-pin-target" aria-live="polite">
-						Вход по паролю сразу снимает блокировку PIN
+						{t("auth.passwordUnlockSubtitle")}
 					</div>
 				</div>
 
@@ -69,23 +71,25 @@ export function StaffPinPadInput({
 					</div>
 				)}
 
-				<form onSubmit={handlePasswordFormSubmit} className="w-full max-w-[280px] space-y-3 text-left">
+				<form onSubmit={handlePasswordFormSubmit} className="w-full max-w-[280px] space-y-3 text-start">
 					<DenteInput
 						type="text"
-						label="Email или телефон"
+						dir="ltr"
+						label={t("auth.emailOrPhoneLabel")}
 						value={identityInput || selectedUser?.email || selectedUser?.phone || ""}
 						onChange={(e) => setIdentityInput(e.target.value)}
-						placeholder="doctor@clinic.ru"
+						placeholder={t("auth.reauthLoginPlaceholder")}
 						disabled={loading}
 						autoComplete="username"
 						data-testid="staff-pinpad-password-identity"
 					/>
 					<DenteInput
 						type={showPassword ? "text" : "password"}
-						label="Личный пароль"
+						dir="ltr"
+						label={t("auth.personalPasswordLabel")}
 						value={passwordInput}
 						onChange={(e) => setPasswordInput(e.target.value)}
-						placeholder="Введите пароль"
+						placeholder={t("auth.enterPasswordPlaceholder")}
 						disabled={loading}
 						autoComplete="current-password"
 						data-testid="staff-pinpad-password-input"
@@ -95,7 +99,7 @@ export function StaffPinPadInput({
 								variant="ghost"
 								size="sm"
 								onClick={() => setShowPassword((v) => !v)}
-								aria-label={showPassword ? "Скрыть пароль" : "Показать пароль"}
+								aria-label={showPassword ? t("common.hidePassword") : t("common.showPassword")}
 								className="!h-7 !min-h-0 max-md:!h-11 max-md:!min-h-[44px] max-md:!min-w-[44px] !px-1.5"
 							>
 								{showPassword ? <EyeOff size={16} /> : <Eye size={16} />}
@@ -112,7 +116,7 @@ export function StaffPinPadInput({
 						className="max-md:min-h-[44px] max-md:h-11"
 						data-testid="staff-pinpad-password-submit"
 					>
-						Войти по паролю
+						{t("auth.signInByPasswordBtn")}
 					</DenteButton>
 					<DenteButton
 						type="button"
@@ -127,7 +131,7 @@ export function StaffPinPadInput({
 						className="max-md:min-h-[44px] max-md:h-11"
 						data-testid="staff-pinpad-back-to-pin"
 					>
-						Вернуться к вводу PIN
+						{t("auth.backToPinBtn")}
 					</DenteButton>
 				</form>
 			</div>
@@ -139,9 +143,9 @@ export function StaffPinPadInput({
 				<div className="auth-pin-icon">
 					{selectedUser ? <UserCheck size={24} /> : <Lock size={24} />}
 				</div>
-				<h4>{selectedUser ? String(selectedUser?.fullName || "") : "Выберите профиль"}</h4>
+				<h4>{selectedUser ? String(selectedUser?.fullName || "") : t("auth.selectProfileTitle")}</h4>
 				<div className="auth-pin-target" aria-live="polite">
-					{loading ? "Проверяем PIN..." : selectedUser ? "Введите PIN-код" : "Нажмите на сотрудника слева"}
+					{loading ? t("auth.checkingPin") : selectedUser ? t("auth.enterPinPrompt") : t("auth.tapStaffLeft")}
 				</div>
 			</div>
 
@@ -173,7 +177,7 @@ export function StaffPinPadInput({
 				</div>
 			)}
 
-			<div className="auth-pin-grid">
+			<div dir="ltr" className="auth-pin-grid">
 				{["1", "2", "3", "4", "5", "6", "7", "8", "9"].map((num) => (
 					<DenteButton
 						key={num}
@@ -195,7 +199,7 @@ export function StaffPinPadInput({
 					disabled={loading}
 					onClick={onReset}
 				>
-					Сброс
+					{t("common.resetShort")}
 				</DenteButton>
 				<DenteButton
 					key="0"
@@ -215,7 +219,7 @@ export function StaffPinPadInput({
 					className="auth-pin-btn auth-pin-btn--danger"
 					disabled={loading}
 					onClick={onBackspace}
-					aria-label="Удалить цифру"
+					aria-label={t("auth.deleteDigitAria")}
 					leftIcon={<Delete className="w-4 h-4 shrink-0 text-current" />}
 				/>
 			</div>
@@ -233,7 +237,7 @@ export function StaffPinPadInput({
 						leftIcon={<KeyRound size={14} />}
 						data-testid="staff-pinpad-forgot-pin-btn"
 					>
-						Забыли PIN? Войти по паролю
+						{t("auth.forgotPinUsePassword")}
 					</DenteButton>
 				</div>
 			) : null}
@@ -248,7 +252,7 @@ export function StaffPinPadInput({
 					onClick={onDemoLogin}
 				>
 					<Zap size={16} className="auth-demo-btn-icon" />
-					<span>Демо-вход (Главврач)</span>
+					<span>{t("auth.demoChiefLogin")}</span>
 				</DenteButton>
 			)}
 		</div>

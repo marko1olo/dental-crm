@@ -2,6 +2,7 @@ import React, { useState } from "react";
 import { Shield } from "lucide-react";
 import { DEFAULT_CLINIC_BRANDING, useClinicBranding } from "../../../providers/ClinicBrandingProvider";
 import { ForgotPasswordHelpPanel } from "../ForgotPasswordHelpPanel";
+import { useTranslation } from "../../../i18n";
 import { UserLoginFooter } from "./UserLoginFooter";
 import { UserLoginFormFields } from "./UserLoginFormFields";
 import { UserLoginQuickResume } from "./UserLoginQuickResume";
@@ -15,6 +16,7 @@ export function UserLogin({
 	onSwitchToClinicMode,
 	onSwitchToDemoTour,
 }: UserLoginProps) {
+	const { t } = useTranslation("auth");
 	const [showForgotHelp, setShowForgotHelp] = useState(false);
 	const {
 		identity, setIdentity, password, setPassword, showPassword, setShowPassword,
@@ -45,7 +47,7 @@ export function UserLogin({
 				<p className="auth-logo-subtitle">
 					{hasCustomClinic && branding.slogan
 						? branding.slogan
-						: "Универсальная стоматологическая платформа"}
+						: t("auth.platformSubtitle")}
 				</p>
 			</div>
 

@@ -12,19 +12,20 @@ import type { StatusBlockQuickActionsProps } from "./headerStatusTypes.js";
 import { useShallow } from "zustand/react/shallow";
 import { emitClinicEvent } from "../../../lib/clinicEventBus";
 import { navigateClinicHash } from "../../../router/hashRouteBus.js";
+import { useTranslation } from "../../../i18n";
 import { DenteButton, DenteSegmented } from "../../ui";
 
-const FONT_SIZES = [
-	{ size: "normal" as const, label: "A", title: "Стандартный шрифт (100%)" },
-	{ size: "large" as const, label: "A+", title: "Увеличенный шрифт (115%)" },
-	{ size: "x-large" as const, label: "A++", title: "Крупный шрифт (130%)" },
-	{ size: "xx-large" as const, label: "A+++", title: "Максимальный шрифт (150%)" },
-];
-
 export function StatusBlockQuickActions({ onClose, onLockSession }: StatusBlockQuickActionsProps) {
+	const { t } = useTranslation("nav");
 	const theme = useThemeStore(useShallow((s) => s));
 	const setCurrentView = useAppStore((s) => s.setCurrentView);
 	const isLight = theme.themeMode === "light" || theme.themeMode === "warm_sand" || theme.themeMode === "sakura";
+	const fontSizes = [
+		{ size: "normal" as const, label: "A", title: t("nav.ccFontNormal") },
+		{ size: "large" as const, label: "A+", title: t("nav.ccFontLarge") },
+		{ size: "x-large" as const, label: "A++", title: t("nav.ccFontXLarge") },
+		{ size: "xx-large" as const, label: "A+++", title: t("nav.ccFontXXLarge") },
+	];
 
 	const navigateToSettings = () => {
 		onClose(); setCurrentView("settings");
@@ -36,10 +37,10 @@ export function StatusBlockQuickActions({ onClose, onLockSession }: StatusBlockQ
 			<div className="dnt-cc-section-header">
 				<span className="dnt-cc-section-title">
 					<Glasses size={13} className="text-[var(--teal)]" />
-					<span>Доступность и масштаб</span>
+					<span>{t("nav.ccA11yScaleSection")}</span>
 				</span>
-				<fieldset className="flex items-center gap-1 bg-[var(--paper-soft,#f1f5f9)] p-0.5 rounded-lg border border-[var(--line,#cbd5e1)] m-0" aria-label="Размер шрифта">
-					{FONT_SIZES.map((btn) => (
+				<fieldset className="flex items-center gap-1 bg-[var(--paper-soft,#f1f5f9)] p-0.5 rounded-lg border border-[var(--line,#cbd5e1)] m-0" aria-label={t("nav.ccFontSizeAria")}>
+					{fontSizes.map((btn) => (
 						<DenteButton
 							key={btn.size}
 							type="button"
@@ -61,22 +62,22 @@ export function StatusBlockQuickActions({ onClose, onLockSession }: StatusBlockQ
 			</div>
 
 			<div className="pt-1.5 pb-1 flex flex-wrap items-center justify-between gap-2">
-				<span className="text-xs font-semibold text-[var(--muted)] shrink-0">Тема оформления:</span>
+				<span className="text-xs font-semibold text-[var(--muted)] shrink-0">{t("nav.ccThemeRowLabel")}</span>
 				<DenteSegmented<"light" | "dark">
 					size="sm"
 					value={isLight ? "light" : "dark"}
 					onChange={(next) => theme.setThemeMode(next)}
-					ariaLabel="Быстрое переключение темы"
+					ariaLabel={t("nav.ccThemeSwitchAria")}
 					options={[
 						{
 							value: "light",
-							label: "Светлая",
+							label: t("common.themeLight"),
 							icon: <Sun className="w-3.5 h-3.5 text-amber-500" />,
 							testId: "header-theme-toggle-light",
 						},
 						{
 							value: "dark",
-							label: "Тёмная",
+							label: t("common.themeDark"),
 							icon: <Moon className="w-3.5 h-3.5 text-sky-400" />,
 							testId: "header-theme-toggle-dark",
 						},
@@ -95,7 +96,7 @@ export function StatusBlockQuickActions({ onClose, onLockSession }: StatusBlockQ
 					data-testid="header-palette-picker-btn"
 					leftIcon={<Sparkles className="w-3.5 h-3.5 text-[var(--teal)]" />}
 				>
-					Палитра тем
+					{t("nav.ccThemePaletteBtn")}
 				</DenteButton>
 			</div>
 
@@ -109,7 +110,7 @@ export function StatusBlockQuickActions({ onClose, onLockSession }: StatusBlockQ
 					data-testid="header-quick-clinic-settings-btn"
 					leftIcon={<Building2 className="w-3.5 h-3.5 text-[var(--teal)]" />}
 				>
-					Профиль
+					{t("nav.ccQuickProfile")}
 				</DenteButton>
 				<DenteButton
 					type="button"
@@ -120,7 +121,7 @@ export function StatusBlockQuickActions({ onClose, onLockSession }: StatusBlockQ
 					data-testid="header-quick-branches-btn"
 					leftIcon={<Layers className="w-3.5 h-3.5 text-[var(--teal)]" />}
 				>
-					Филиалы
+					{t("nav.ccQuickBranches")}
 				</DenteButton>
 				{onLockSession && (
 					<DenteButton
@@ -129,10 +130,10 @@ export function StatusBlockQuickActions({ onClose, onLockSession }: StatusBlockQ
 						size="sm"
 						onClick={() => { onClose(); onLockSession(); }}
 						className="border border-[var(--line)] bg-[var(--paper)] px-2"
-						title="Заблокировать сессию"
+						title={t("nav.ccQuickLockTitle")}
 						leftIcon={<Lock className="w-3.5 h-3.5" />}
 					>
-						Блокировка
+						{t("nav.ccQuickLock")}
 					</DenteButton>
 				)}
 			</div>

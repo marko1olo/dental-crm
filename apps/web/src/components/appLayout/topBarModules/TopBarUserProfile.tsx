@@ -4,8 +4,8 @@
 
 import React, { useState } from "react";
 import { ChevronDown, User } from "lucide-react";
-import { workspaceTopbarLabels } from "../../../workspaceUiLabels";
 import { DenteButton, DentePopover } from "../../ui";
+import { useTranslation } from "../../../i18n";
 import { UserProfileMenuItems } from "./UserProfileMenuItems";
 import type { StaffRole } from "@dental/shared";
 
@@ -26,6 +26,7 @@ export function TopBarUserProfile({
 	onLockSession,
 	showAdministrationTopActions,
 }: TopBarUserProfileProps) {
+	const { t } = useTranslation("nav");
 	const [isOpen, setIsOpen] = useState(false);
 
 	return (
@@ -35,7 +36,7 @@ export function TopBarUserProfile({
 				onOpenChange={setIsOpen}
 				align="end"
 				widthPx={220}
-				ariaLabel="Меню профиля"
+				ariaLabel={t("nav.topbarProfileMenu")}
 				trigger={
 					<DenteButton
 						variant="secondary"
@@ -44,13 +45,13 @@ export function TopBarUserProfile({
 						type="button"
 						id="topbar-profile-btn"
 						data-testid="topbar-profile-btn"
-						title={workspaceTopbarLabels.profile.title}
+						title={t("nav.topbarProfileTitle")}
 						onClick={() => setIsOpen((v) => !v)}
 						aria-expanded={isOpen}
 						leftIcon={<User className="w-4 h-4 text-[var(--teal,#0d9488)] shrink-0" aria-hidden="true" />}
 						rightIcon={<ChevronDown className="w-3 h-3 opacity-60 hidden md:inline" aria-hidden="true" />}
 					>
-						<span className="hidden md:inline">{workspaceTopbarLabels.profile.label}</span>
+						<span className="hidden md:inline">{t("nav.topbarProfile")}</span>
 					</DenteButton>
 				}
 			>

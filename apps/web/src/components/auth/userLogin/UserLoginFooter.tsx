@@ -1,5 +1,6 @@
 import React from "react";
 import { DenteButton } from "../../ui/DenteButton";
+import { useTranslation } from "../../../i18n";
 
 interface UserLoginFooterProps {
 	onSwitchToRegister: () => void;
@@ -12,6 +13,7 @@ export function UserLoginFooter({
 	onSwitchToClinicMode,
 	onSwitchToDemoTour,
 }: UserLoginFooterProps) {
+	const { t } = useTranslation("auth");
 	return (
 		<div className="auth-footer-hints auth-footer-hints--border">
 			<div className="auth-footer-links-row">
@@ -21,7 +23,7 @@ export function UserLoginFooter({
 					onClick={onSwitchToRegister}
 					className="auth-link-btn !px-2.5 !text-xs whitespace-nowrap max-md:min-h-[44px] max-md:h-11 max-md:!text-[13px]"
 				>
-					Регистрация клиники
+					{t("auth.registerClinicLink")}
 				</DenteButton>
 				<DenteButton
 					variant="ghost"
@@ -29,7 +31,7 @@ export function UserLoginFooter({
 					onClick={onSwitchToDemoTour}
 					className="auth-link-btn !px-2.5 !text-xs whitespace-nowrap max-md:min-h-[44px] max-md:h-11 max-md:!text-[13px]"
 				>
-					Выбрать демо-роль
+					{t("auth.chooseDemoRoleLink")}
 				</DenteButton>
 				{onSwitchToClinicMode && (
 					<DenteButton
@@ -38,12 +40,12 @@ export function UserLoginFooter({
 						onClick={onSwitchToClinicMode}
 						className="auth-link-btn !px-2.5 !text-xs whitespace-nowrap max-md:min-h-[44px] max-md:h-11 max-md:!text-[13px]"
 					>
-						Режим клиники
+						{t("auth.clinicModeLink")}
 					</DenteButton>
 				)}
 			</div>
 			<div className="auth-footer-demo-hint">
-				Демо-доступ: <code>doctor@clinic.com</code> / <code>dente2026</code>
+				{t("auth.demoAccessHint")} <code dir="ltr">doctor@clinic.com</code> / <code dir="ltr">dente2026</code>
 			</div>
 		</div>
 	);

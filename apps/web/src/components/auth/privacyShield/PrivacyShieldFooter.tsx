@@ -1,6 +1,7 @@
 import React from "react";
 import { LogOut } from "lucide-react";
 import { DenteButton } from "../../ui/DenteButton";
+import { useTranslation } from "../../../i18n";
 
 interface PrivacyShieldFooterProps {
 	onFullLock?: (() => void) | undefined;
@@ -8,6 +9,7 @@ interface PrivacyShieldFooterProps {
 }
 
 export function PrivacyShieldFooter({ onFullLock, onClinicLogout }: PrivacyShieldFooterProps) {
+	const { t } = useTranslation("auth");
 	if (!onFullLock && !onClinicLogout) return null;
 
 	const handleAction = () => {
@@ -25,10 +27,10 @@ export function PrivacyShieldFooter({ onFullLock, onClinicLogout }: PrivacyShiel
 				size="sm"
 				onClick={handleAction}
 				className="text-[var(--ink-muted)] hover:text-[var(--ink)] text-xs"
-				title="Завершить смену и выйти на экран выбора сотрудника"
+				title={t("auth.privacySwitchOrEndShiftTitle")}
 				leftIcon={<LogOut className="w-3.5 h-3.5 shrink-0" />}
 			>
-				Сменить врача / Завершить смену
+				{t("auth.privacySwitchOrEndShift")}
 			</DenteButton>
 		</div>
 	);

@@ -13,6 +13,7 @@ import { useWorkspaceProfile } from "../../../hooks/useWorkspaceProfile";
 import { hasCapability, resolveClinicMode } from "../../../lib/clinicCapabilities";
 import { useAppStore } from "../../../store/appStore";
 import { DenteButton } from "../../ui";
+import { getLocalizedViewLabel, useTranslation } from "../../../i18n";
 import type { AppViewRouterProps } from "../types";
 
 const SettingsView = lazyWithRetry(() =>
@@ -36,6 +37,7 @@ export function BusinessOperationsViewRouter({
 	clinicProfileDraft,
 	appLogicValue,
 }: AppViewRouterProps) {
+	const { t } = useTranslation("nav");
 	const featureFlags = useWorkspaceProfile();
 	const clinicMode = resolveClinicMode(dashboard?.clinicSettings?.profile?.mode);
 	const allowMarketing = hasCapability(clinicMode, "marketingSection") && featureFlags.hasMarketingModule !== false;
@@ -59,8 +61,8 @@ export function BusinessOperationsViewRouter({
 			: null;
 
 		return (
-			<WorkspaceRouteErrorBoundary view="settings" label={viewLabels.settings} panelClassName="settings-zone max-md:border-0 max-md:bg-transparent max-md:p-0 max-md:shadow-none" panelId="settings">
-				<Suspense fallback={<AppLoadingState message="Загрузка настроек..." />}>
+			<WorkspaceRouteErrorBoundary view="settings" label={getLocalizedViewLabel("settings", t) || viewLabels.settings} panelClassName="settings-zone max-md:border-0 max-md:bg-transparent max-md:p-0 max-md:shadow-none" panelId="settings">
+				<Suspense fallback={<AppLoadingState message={t("nav.loadingNamedSection", { section: getLocalizedViewLabel("settings", t) })} />}>
 					<SettingsView activeStaffUser={defaultStaff} activePatient={activePatient} {...(appLogicValue ?? {})} />
 				</Suspense>
 			</WorkspaceRouteErrorBoundary>
@@ -71,24 +73,24 @@ export function BusinessOperationsViewRouter({
 		if (!allowMarketing) {
 			return (
 				<div className="m-6 rounded-2xl border border-[var(--line)] bg-[var(--paper)] p-6 shadow-xs flex flex-col items-start gap-3 max-w-lg" role="alert">
-					<h2 className="text-base font-semibold text-[var(--ink)]">Раздел маркетинга отключён</h2>
-					<p className="text-sm text-[var(--ink-muted)]">Продвижение и массовые кампании скрыты в режиме соло-врача или настройках модулей.</p>
+					<h2 className="text-base font-semibold text-[var(--ink)]">{t("nav.marketingDisabledTitle")}</h2>
+					<p className="text-sm text-[var(--ink-muted)]">{t("nav.marketingDisabledBody")}</p>
 					<DenteButton
 						type="button"
 						variant="primary"
 						size="md"
 						onClick={() => useAppStore.getState().setCurrentView("schedule")}
 					>
-						Перейти в расписание
+						{t("nav.goToScheduleBtn")}
 					</DenteButton>
 				</div>
 			);
 		}
 		return (
-			<WorkspaceRouteErrorBoundary view="marketing" label="Маркетинг/SEO" panelClassName="panel marketing-panel" panelId="marketing">
-				<Suspense fallback={<AppLoadingState message="Загрузка маркетинга..." />}>
+			<WorkspaceRouteErrorBoundary view="marketing" label={getLocalizedViewLabel("marketing", t)} panelClassName="panel marketing-panel" panelId="marketing">
+				<Suspense fallback={<AppLoadingState message={t("nav.loadingNamedSection", { section: getLocalizedViewLabel("marketing", t) })} />}>
 					<MarketingView
-						clinicName={dashboard?.clinicName || "Стоматология ДЕНТЕ Премиум"}
+						clinicName={dashboard?.clinicName || t("common.clinicFallback")}
 						clinicPhone={typeof clinicProfileDraft?.phone === "string" ? clinicProfileDraft.phone : ""}
 					/>
 				</Suspense>
@@ -98,8 +100,8 @@ export function BusinessOperationsViewRouter({
 
 	if (currentView === "inventory") {
 		return (
-			<WorkspaceRouteErrorBoundary view="inventory" label={viewLabels.inventory} panelClassName="inventory-panel border-0 bg-transparent p-0 shadow-none" panelId="inventory">
-				<Suspense fallback={<AppLoadingState message="Загрузка склада..." />}>
+			<WorkspaceRouteErrorBoundary view="inventory" label={getLocalizedViewLabel("inventory", t) || viewLabels.inventory} panelClassName="inventory-panel border-0 bg-transparent p-0 shadow-none" panelId="inventory">
+				<Suspense fallback={<AppLoadingState message={t("nav.loadingNamedSection", { section: getLocalizedViewLabel("inventory", t) })} />}>
 					<InventoryView organizationId={dashboard?.clinicSettings?.profile?.organizationId ?? ""} />
 				</Suspense>
 			</WorkspaceRouteErrorBoundary>
@@ -108,8 +110,8 @@ export function BusinessOperationsViewRouter({
 
 	if (currentView === "scanner" || (currentView as string) === "sterilization" || (currentView as string) === "sanpin") {
 		return (
-			<WorkspaceRouteErrorBoundary view="scanner" label={viewLabels.scanner} panelClassName="panel scanner-panel" panelId="scanner">
-				<Suspense fallback={<AppLoadingState message="Загрузка журналов стерилизации и автоклавирования..." />}>
+			<WorkspaceRouteErrorBoundary view="scanner" label={getLocalizedViewLabel("scanner", t) || viewLabels.scanner} panelClassName="panel scanner-panel" panelId="scanner">
+				<Suspense fallback={<AppLoadingState message={t("nav.loadingNamedSection", { section: getLocalizedViewLabel("scanner", t) })} />}>
 					<ScannerView />
 				</Suspense>
 			</WorkspaceRouteErrorBoundary>

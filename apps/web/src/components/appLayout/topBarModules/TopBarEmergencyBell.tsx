@@ -9,6 +9,7 @@ import { LanCitoEmergencyBanner } from "../../sync/LanCitoEmergencyBanner";
 import type { ActiveCitoAlert } from "../../../hooks/useLanP2P";
 import { useModalOrchestratorStore } from "../../../store/modalOrchestratorStore";
 import { DenteButton } from "../../ui";
+import { useTranslation } from "../../../i18n";
 
 export interface TopBarEmergencyBellProps {
 	activeCitoAlerts?: ActiveCitoAlert[] | undefined;
@@ -23,6 +24,7 @@ export function TopBarEmergencyBell({
 	onEmergencyClick,
 	showSosButton = true,
 }: TopBarEmergencyBellProps) {
+	const { t } = useTranslation("nav");
 	const handleSos = () => {
 		if (onEmergencyClick) {
 			onEmergencyClick();
@@ -43,11 +45,11 @@ export function TopBarEmergencyBell({
 						type="button"
 						id="topbar-emergency-rescue-btn"
 						data-testid="topbar-emergency-rescue-btn"
-						title="Экстренная помощь у кресла (Ctrl+Alt+E)"
+						title={t("nav.topbarSosTitle")}
 						onClick={handleSos}
 						leftIcon={<AlertOctagon className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />}
 					>
-						<span className="hidden md:inline font-bold">SOS</span>
+						<span className="hidden md:inline font-bold">{t("nav.topbarSos")}</span>
 					</DenteButton>
 				</div>
 			)}

@@ -20,9 +20,11 @@ import { useModalOrchestratorStore } from "../../store/modalOrchestratorStore";
 import { useAudioFeedback } from "../../hooks/useAudioFeedback";
 import { DenteButton } from "../ui/DenteButton";
 import { TopAmbientCallCapsule } from "../telephony/headerCapsule/TopAmbientCallCapsule";
+import { useTranslation } from "../../i18n";
 import type { AppTopBarProps } from "./types";
 
 export const AppTopBar = React.memo(function AppTopBar(props: AppTopBarProps) {
+	const { t } = useTranslation("nav");
 	const {
 		dashboard,
 		defaultClinicNoticeHidden,
@@ -63,7 +65,7 @@ export const AppTopBar = React.memo(function AppTopBar(props: AppTopBarProps) {
 			/>
 
 			<WorkspaceTopbar
-				clinicName={dashboard?.clinicName || "Стоматология"}
+				clinicName={dashboard?.clinicName || t("common.clinicFallback")}
 				onGoToDictation={goToVisitDictation ?? (() => {})}
 				onGoToSchedule={() => {
 					const isSchedule =
@@ -113,13 +115,13 @@ export const AppTopBar = React.memo(function AppTopBar(props: AppTopBarProps) {
 						aria-pressed={!isSoundEnabled}
 						aria-label={
 							isSoundEnabled
-								? "Отключить звуковые сигналы интерфейса"
-								: "Включить звуковые сигналы интерфейса"
+								? t("nav.topbarSoundMute")
+								: t("nav.topbarSoundUnmute")
 						}
 						title={
 							isSoundEnabled
-								? "Звуки включены — нажать, чтобы отключить"
-								: "Тихий режим — нажать, чтобы включить звуки"
+								? t("nav.topbarSoundOnTitle")
+								: t("nav.topbarSoundOffTitle")
 						}
 						data-testid="topbar-sound-mute-btn"
 						leftIcon={isSoundEnabled ? <Volume2 /> : <VolumeX />}

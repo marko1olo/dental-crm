@@ -9,6 +9,7 @@ import {
 import { unlockStaffByPinApi } from "../../../services/authApi";
 import { logger } from "../../../utils/logger";
 import { showToast } from "../../GlobalToast";
+import { useTranslation } from "../../../i18n";
 import type { DoctorPrivacyShieldProps, DoctorProfile } from "../doctorPrivacyShieldHelpers";
 
 function toDoctorProfile(
@@ -35,6 +36,7 @@ export function usePrivacyShieldPin(
 	doctor: DoctorPrivacyShieldProps["doctor"],
 	onUnlock: DoctorPrivacyShieldProps["onUnlock"],
 ) {
+	const { t } = useTranslation("auth");
 	const [pin, setPin] = useState("");
 	const [errorShake, setErrorShake] = useState(false);
 	const [loading, setLoading] = useState(false);
@@ -73,24 +75,29 @@ export function usePrivacyShieldPin(
 					setPin("");
 					const returnedUser = toDoctorProfile(unlockRes.user, doctor);
 					if (returnedUser && doctor?.id && returnedUser.id !== doctor.id) {
-						showToast(`Смена врача: ${returnedUser.fullName || "Врач-стоматолог"}. Приём открыт.`, "success");
+						showToast(
+							t("auth.privacyToastSwitched", {
+								name: returnedUser.fullName || t("auth.roleDoctorDental"),
+							}),
+							"success",
+						);
 					} else {
-						showToast("Приём возобновлен. Все данные на месте.", "success");
+						showToast(t("auth.privacyToastResumed"), "success");
 					}
 					onUnlock(returnedUser);
 					return;
 				}
 				const rawMsg = unlockRes.message;
-				const serverMsg = /[А-Яа-яЁё]/.test(rawMsg) ? rawMsg : "Неверный PIN-код сотрудника.";
+				const serverMsg = /[А-Яа-яЁё]/.test(rawMsg) ? rawMsg : t("auth.privacyErrWrongPin");
 				failUnlock(serverMsg);
 			} catch (err) {
 				logger.error("[DoctorPrivacyShield] Unlock request error:", err);
-				failUnlock("Ошибка связи с сервером при проверке PIN.");
+				failUnlock(t("auth.privacyErrNetworkPin"));
 			} finally {
 				setLoading(false);
 			}
 		},
-		[doctor, onUnlock, failUnlock],
+		[doctor, onUnlock, failUnlock, t],
 	);
 
 	const handleKeyPress = useCallback((num: string) => {

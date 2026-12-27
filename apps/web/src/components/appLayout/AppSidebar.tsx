@@ -4,9 +4,11 @@ import { preloadWorkspaceView } from "../../workspacePreload";
 import { WorkspaceSidebar, type AppView } from "../../workspaceShell";
 import { useClinicShellStore } from "../../store/useClinicShellStore";
 import { MobileTabBar, type MobileTabBarProps } from "../layout/MobileTabBar";
+import { useTranslation } from "../../i18n";
 import type { AppSidebarProps } from "./types";
 
 export const AppSidebar = React.memo(function AppSidebar(props: AppSidebarProps) {
+	const { t } = useTranslation("nav");
 	const {
 		shellCurrentView,
 		shellSelectedWorkspaceRole,
@@ -33,7 +35,7 @@ export const AppSidebar = React.memo(function AppSidebar(props: AppSidebarProps)
 	return (
 		<>
 			<a className="skip-link" href="#workspace-content">
-				Перейти к рабочей области
+				{t("nav.skipToWorkspace")}
 			</a>
 			<WorkspaceSidebar
 				currentView={currentView as AppView}

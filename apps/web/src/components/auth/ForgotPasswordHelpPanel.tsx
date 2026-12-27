@@ -26,6 +26,7 @@ import { DenteInput } from "../ui/DenteInput";
 import { DenteRadioGroup } from "../ui/DenteRadioGroup";
 import { DenteSegmented } from "../ui/DenteSegmented";
 import { DenteTextarea } from "../ui/DenteTextarea";
+import { getSamplePhoneForCountry, useClinicLocale } from "../../i18n";
 
 export type RecoveryPanelTab = "request" | "confirm" | "owner_bip39";
 
@@ -52,6 +53,8 @@ export const ForgotPasswordHelpPanel: React.FC<ForgotPasswordHelpPanelProps> = (
 	initialToken = "",
 	onResetCompleted,
 }) => {
+	const { t, countryCode } = useClinicLocale();
+	const phoneExample = getSamplePhoneForCountry(countryCode);
 	const [activeTab, setActiveTab] = useState<RecoveryPanelTab>(() =>
 		initialToken.trim() ? "confirm" : initialTab,
 	);
@@ -96,7 +99,7 @@ export const ForgotPasswordHelpPanel: React.FC<ForgotPasswordHelpPanelProps> = (
 		setSuccessMessage(null);
 		const trimmed = identifier.trim();
 		if (!trimmed) {
-			setError("Введите электронную почту или номер телефона.");
+			setError(t("auth.recoveryErrEnterEmailPhone"));
 			return;
 		}
 		setSubmitting(true);
@@ -106,13 +109,13 @@ export const ForgotPasswordHelpPanel: React.FC<ForgotPasswordHelpPanelProps> = (
 				channel: requestChannel,
 			});
 			setSuccessMessage(res.message);
-			showToast("Запрос принят", "success");
+			showToast(t("auth.recoveryToastAccepted"), "success");
 		} catch (err: unknown) {
 			clientLogger.warn("[ForgotPasswordHelpPanel] Recovery request failed", err);
 			const msg =
 				err instanceof HttpResponseError && err.message.trim()
 					? err.message
-					: "Не удалось отправить запрос. Попробуйте позже.";
+					: t("auth.recoveryErrRequestFailed");
 			setError(msg);
 		} finally {
 			setSubmitting(false);
@@ -124,11 +127,11 @@ export const ForgotPasswordHelpPanel: React.FC<ForgotPasswordHelpPanelProps> = (
 		setError(null);
 		setSuccessMessage(null);
 		if (token.trim().length < 16) {
-			setError("Вставьте код из ссылки или сообщения полностью.");
+			setError(t("auth.recoveryErrCodeShort"));
 			return;
 		}
 		if (newPassword.length < 8) {
-			setError("Новый пароль должен содержать не менее 8 символов.");
+			setError(t("auth.toastPasswordMin8"));
 			return;
 		}
 		setSubmitting(true);
@@ -140,14 +143,14 @@ export const ForgotPasswordHelpPanel: React.FC<ForgotPasswordHelpPanelProps> = (
 			setSuccessMessage(res.message);
 			setToken("");
 			setNewPassword("");
-			showToast("Пароль обновлён — можно войти", "success");
+			showToast(t("auth.recoveryToastUpdated"), "success");
 			onResetCompleted?.();
 		} catch (err: unknown) {
 			clientLogger.warn("[ForgotPasswordHelpPanel] Recovery confirm failed", err);
 			const msg =
 				err instanceof HttpResponseError && err.message.trim()
 					? err.message
-					: "Ссылка или код недействительны либо устарели.";
+					: t("auth.recoveryErrCodeInvalid");
 			setError(msg);
 		} finally {
 			setSubmitting(false);
@@ -160,15 +163,15 @@ export const ForgotPasswordHelpPanel: React.FC<ForgotPasswordHelpPanelProps> = (
 		setSuccessMessage(null);
 		const words = recoveryPhrase.trim().split(/\s+/).filter(Boolean);
 		if (!identifier.trim()) {
-			setError("Введите логин владельца или клиники.");
+			setError(t("auth.recoveryErrEnterOwnerLogin"));
 			return;
 		}
 		if (words.length !== 12) {
-			setError("Введите все 12 слов с листа восстановления через пробел.");
+			setError(t("auth.recoveryErrNeed12Words"));
 			return;
 		}
 		if (newPassword.length < 8) {
-			setError("Новый пароль должен содержать не менее 8 символов.");
+			setError(t("auth.toastPasswordMin8"));
 			return;
 		}
 		setSubmitting(true);
@@ -181,14 +184,14 @@ export const ForgotPasswordHelpPanel: React.FC<ForgotPasswordHelpPanelProps> = (
 			setSuccessMessage(res.message);
 			setRecoveryPhrase("");
 			setNewPassword("");
-			showToast("Пароль владельца обновлён", "success");
+			showToast(t("auth.recoveryToastOwnerUpdated"), "success");
 			onResetCompleted?.();
 		} catch (err: unknown) {
 			clientLogger.warn("[ForgotPasswordHelpPanel] Owner BIP-39 reset failed", err);
 			const msg =
 				err instanceof HttpResponseError && err.message.trim()
 					? err.message
-					: "Не удалось восстановить пароль по 12 словам.";
+					: t("auth.recoveryErrBip39Failed");
 			setError(msg);
 		} finally {
 			setSubmitting(false);
@@ -200,11 +203,11 @@ export const ForgotPasswordHelpPanel: React.FC<ForgotPasswordHelpPanelProps> = (
 		setError(null);
 		setSuccessMessage(null);
 		if (!identifier.trim() || newPassword.length < 8) {
-			setError("Укажите логин владельца и новый пароль (от 8 символов).");
+			setError(t("auth.recoveryErrLocalCreds"));
 			return;
 		}
 		if (!localChallenge.trim() || !localSignature.trim()) {
-			setError("Введите одноразовое подтверждение настольного приложения.");
+			setError(t("auth.recoveryErrLocalChallenge"));
 			return;
 		}
 		setSubmitting(true);
@@ -219,14 +222,14 @@ export const ForgotPasswordHelpPanel: React.FC<ForgotPasswordHelpPanelProps> = (
 			setLocalChallenge("");
 			setLocalSignature("");
 			setNewPassword("");
-			showToast("Пароль владельца сброшен на этом компьютере", "success");
+			showToast(t("auth.recoveryToastLocalReset"), "success");
 			onResetCompleted?.();
 		} catch (err: unknown) {
 			clientLogger.warn("[ForgotPasswordHelpPanel] Local physical reset failed", err);
 			const msg =
 				err instanceof HttpResponseError && err.message.trim()
 					? err.message
-					: "Локальный сброс доступен только на главном компьютере клиники.";
+					: t("auth.recoveryErrLocalDesktopOnly");
 			setError(msg);
 		} finally {
 			setSubmitting(false);
@@ -245,24 +248,24 @@ export const ForgotPasswordHelpPanel: React.FC<ForgotPasswordHelpPanelProps> = (
 					</div>
 					<div className="min-w-0">
 						<h3 className="m-0 text-sm font-semibold text-[var(--ink)]">
-							Восстановление доступа
+							{t("auth.recoveryTitle")}
 						</h3>
 						<p className="m-0 mt-0.5 text-xs leading-snug text-[var(--ink-muted)]">
-							Выберите свой сценарий — доступ вернётся без потери данных клиники.
+							{t("auth.recoverySubtitle")}
 						</p>
 					</div>
 				</div>
 
 				<DenteSegmented
-					ariaLabel="Способ восстановления доступа"
+					ariaLabel={t("auth.recoveryMethodAria")}
 					fullWidth
 					size="sm"
 					value={activeTab}
 					onChange={(val) => switchTab(val)}
 					options={[
-						{ value: "request", label: "Запрос" },
-						{ value: "confirm", label: "По коду" },
-						{ value: "owner_bip39", label: "12 слов" },
+						{ value: "request", label: t("auth.recoveryTabRequest") },
+						{ value: "confirm", label: t("auth.recoveryTabConfirm") },
+						{ value: "owner_bip39", label: t("auth.recoveryTabBip39") },
 					]}
 				/>
 
@@ -291,11 +294,12 @@ export const ForgotPasswordHelpPanel: React.FC<ForgotPasswordHelpPanelProps> = (
 				{activeTab === "request" ? (
 					<form onSubmit={(e) => void handleRequestSubmit(e)} className="space-y-2.5">
 						<DenteInput
-							label="Email или телефон"
+							label={t("auth.emailOrPhoneLabel")}
 							type="text"
+							dir="ltr"
 							value={identifier}
 							onChange={(e) => setIdentifier(e.target.value)}
-							placeholder="Email или +7 999 123-45-67"
+							placeholder={t("auth.recoveryEmailPhonePlaceholder", { phoneExample })}
 							disabled={submitting}
 							autoComplete="username"
 							data-testid="recovery-request-identifier"
@@ -306,8 +310,8 @@ export const ForgotPasswordHelpPanel: React.FC<ForgotPasswordHelpPanelProps> = (
 							value={requestChannel}
 							onChange={(val) => setRequestChannel(val)}
 							options={[
-								{ value: "auto", label: "Код в Telegram или по почте" },
-								{ value: "admin_request", label: "Запросить у администратора" },
+								{ value: "auto", label: t("auth.recoveryChannelAuto") },
+								{ value: "admin_request", label: t("auth.recoveryChannelAdmin") },
 							]}
 						/>
 						<DenteButton
@@ -319,7 +323,7 @@ export const ForgotPasswordHelpPanel: React.FC<ForgotPasswordHelpPanelProps> = (
 							className="max-md:min-h-[44px] max-md:h-11"
 							data-testid="recovery-request-submit"
 						>
-							Отправить запрос
+							{t("auth.recoverySendRequestBtn")}
 						</DenteButton>
 					</form>
 				) : null}
@@ -327,21 +331,23 @@ export const ForgotPasswordHelpPanel: React.FC<ForgotPasswordHelpPanelProps> = (
 				{activeTab === "confirm" ? (
 					<form onSubmit={(e) => void handleConfirmSubmit(e)} className="space-y-2.5">
 						<DenteInput
-							label="Код восстановления"
+							label={t("auth.recoveryCodeLabel")}
 							type="text"
+							dir="ltr"
 							value={token}
 							onChange={(e) => setToken(e.target.value)}
-							placeholder="Вставьте код из сообщения или ссылки"
+							placeholder={t("auth.recoveryCodePlaceholder")}
 							disabled={submitting}
 							autoComplete="one-time-code"
 							data-testid="recovery-confirm-token"
 						/>
 						<DenteInput
-							label="Новый пароль"
+							label={t("auth.recoveryNewPasswordLabel")}
 							type={showPassword ? "text" : "password"}
+							dir="ltr"
 							value={newPassword}
 							onChange={(e) => setNewPassword(e.target.value)}
-							placeholder="Не менее 8 символов"
+							placeholder={t("auth.passwordMinHint")}
 							disabled={submitting}
 							autoComplete="new-password"
 							data-testid="recovery-confirm-password"
@@ -351,7 +357,7 @@ export const ForgotPasswordHelpPanel: React.FC<ForgotPasswordHelpPanelProps> = (
 									variant="ghost"
 									size="sm"
 									onClick={() => setShowPassword((v) => !v)}
-									aria-label={showPassword ? "Скрыть пароль" : "Показать пароль"}
+									aria-label={showPassword ? t("common.hidePassword") : t("common.showPassword")}
 									className="!h-7 !min-h-0 max-md:!h-11 max-md:!min-h-[44px] max-md:!min-w-[44px] !px-1.5"
 								>
 									{showPassword ? <EyeOff className="w-4 h-4 shrink-0" /> : <Eye className="w-4 h-4 shrink-0" />}
@@ -367,7 +373,7 @@ export const ForgotPasswordHelpPanel: React.FC<ForgotPasswordHelpPanelProps> = (
 							className="max-md:min-h-[44px] max-md:h-11"
 							data-testid="recovery-confirm-submit"
 						>
-							Установить новый пароль
+							{t("auth.recoverySetPasswordBtn")}
 						</DenteButton>
 					</form>
 				) : null}
@@ -375,32 +381,35 @@ export const ForgotPasswordHelpPanel: React.FC<ForgotPasswordHelpPanelProps> = (
 				{activeTab === "owner_bip39" ? (
 					<form onSubmit={(e) => void handleOwnerBip39Submit(e)} className="space-y-2.5">
 						<DenteInput
-							label="Email владельца или логин клиники"
+							label={t("auth.recoveryOwnerLoginLabel")}
 							type="text"
+							dir="ltr"
 							value={identifier}
 							onChange={(e) => setIdentifier(e.target.value)}
-							placeholder="owner@clinic.ru"
+							placeholder={t("auth.recoveryOwnerLoginPlaceholder")}
 							disabled={submitting}
 							autoComplete="username"
 							data-testid="recovery-bip39-identifier"
 						/>
 						<DenteTextarea
 							id={`recovery-phrase-${mode}`}
-							label="12 слов с бумажного листа (через пробел)"
+							label={t("auth.recoveryBip39Label")}
+							dir="ltr"
 							rows={3}
 							value={recoveryPhrase}
 							onChange={(e) => setRecoveryPhrase(e.target.value)}
-							placeholder="слово1 слово2 ... слово12"
+							placeholder={t("auth.recoveryBip39Placeholder")}
 							disabled={submitting}
 							className="font-mono text-xs resize-none"
 							data-testid="recovery-bip39-phrase"
 						/>
 						<DenteInput
-							label="Новый пароль владельца"
+							label={t("auth.recoveryOwnerNewPasswordLabel")}
 							type={showPassword ? "text" : "password"}
+							dir="ltr"
 							value={newPassword}
 							onChange={(e) => setNewPassword(e.target.value)}
-							placeholder="Не менее 8 символов"
+							placeholder={t("auth.passwordMinHint")}
 							disabled={submitting}
 							autoComplete="new-password"
 							data-testid="recovery-bip39-password"
@@ -410,7 +419,7 @@ export const ForgotPasswordHelpPanel: React.FC<ForgotPasswordHelpPanelProps> = (
 									variant="ghost"
 									size="sm"
 									onClick={() => setShowPassword((v) => !v)}
-									aria-label={showPassword ? "Скрыть пароль" : "Показать пароль"}
+									aria-label={showPassword ? t("common.hidePassword") : t("common.showPassword")}
 									className="!h-7 !min-h-0 max-md:!h-11 max-md:!min-h-[44px] max-md:!min-w-[44px] !px-1.5"
 								>
 									{showPassword ? <EyeOff className="w-4 h-4 shrink-0" /> : <Eye className="w-4 h-4 shrink-0" />}
@@ -426,7 +435,7 @@ export const ForgotPasswordHelpPanel: React.FC<ForgotPasswordHelpPanelProps> = (
 							className="max-md:min-h-[44px] max-md:h-11"
 							data-testid="recovery-bip39-submit"
 						>
-							Сбросить пароль владельца
+							{t("auth.recoveryResetOwnerBtn")}
 						</DenteButton>
 					</form>
 				) : null}
@@ -436,7 +445,7 @@ export const ForgotPasswordHelpPanel: React.FC<ForgotPasswordHelpPanelProps> = (
 						<div className="flex items-center justify-between gap-2">
 							<span className="inline-flex items-center gap-1.5 text-xs font-medium text-[var(--ink)]">
 								<Laptop className="w-4 h-4 shrink-0 text-[var(--primary)]" aria-hidden="true" />
-								Сброс на главном компьютере
+								{t("auth.recoveryLocalResetTitle")}
 							</span>
 							<DenteButton
 								type="button"
@@ -445,7 +454,7 @@ export const ForgotPasswordHelpPanel: React.FC<ForgotPasswordHelpPanelProps> = (
 								onClick={() => setShowLocalReset((v) => !v)}
 								data-testid="toggle-local-physical-reset"
 							>
-								{showLocalReset ? "Скрыть" : "Открыть"}
+								{showLocalReset ? t("common.hide") : t("common.open")}
 							</DenteButton>
 						</div>
 						{showLocalReset ? (
@@ -454,32 +463,36 @@ export const ForgotPasswordHelpPanel: React.FC<ForgotPasswordHelpPanelProps> = (
 								className="space-y-2 pt-1"
 							>
 								<DenteInput
-									label="Логин владельца"
+									label={t("auth.recoveryLocalOwnerLoginLabel")}
 									type="text"
+									dir="ltr"
 									value={identifier}
 									onChange={(e) => setIdentifier(e.target.value)}
 									disabled={submitting}
 									data-testid="local-reset-identifier"
 								/>
 								<DenteInput
-									label="Новый пароль"
+									label={t("auth.recoveryNewPasswordLabel")}
 									type="password"
+									dir="ltr"
 									value={newPassword}
 									onChange={(e) => setNewPassword(e.target.value)}
 									disabled={submitting}
 									data-testid="local-reset-password"
 								/>
 								<DenteInput
-									label="Код проверки рабочего места"
+									label={t("auth.recoveryLocalChallengeLabel")}
 									type="text"
+									dir="ltr"
 									value={localChallenge}
 									onChange={(e) => setLocalChallenge(e.target.value)}
 									disabled={submitting}
 									data-testid="local-reset-challenge"
 								/>
 								<DenteInput
-									label="Подтверждение прав компьютера"
+									label={t("auth.recoveryLocalSignatureLabel")}
 									type="password"
+									dir="ltr"
 									value={localSignature}
 									onChange={(e) => setLocalSignature(e.target.value)}
 									disabled={submitting}
@@ -494,7 +507,7 @@ export const ForgotPasswordHelpPanel: React.FC<ForgotPasswordHelpPanelProps> = (
 									className="max-md:min-h-[44px] max-md:h-11"
 									data-testid="local-reset-submit"
 								>
-									Сбросить локально
+									{t("auth.recoveryLocalSubmitBtn")}
 								</DenteButton>
 							</form>
 						) : null}
@@ -505,29 +518,29 @@ export const ForgotPasswordHelpPanel: React.FC<ForgotPasswordHelpPanelProps> = (
 					<div className="rounded-lg border border-[var(--line)] bg-[var(--paper)] p-2.5 space-y-1">
 						<div className="flex items-center gap-2 text-xs font-semibold text-[var(--ink)]">
 							<UserCheck className="w-4 h-4 shrink-0 text-[var(--primary)]" aria-hidden="true" />
-							<span>Если вы сотрудник клиники</span>
+							<span>{t("auth.recoveryStaffHelpTitle")}</span>
 						</div>
 						<p className="m-0 text-xs leading-snug text-[var(--ink-muted)]">
-							Попросите администратора или владельца выдать одноразовую ссылку на 15 минут или временный пароль в карточке сотрудника.
+							{t("auth.recoveryStaffHelpBody")}
 						</p>
 					</div>
 
 					<div className="rounded-lg border border-[var(--line)] bg-[var(--paper)] p-2.5 space-y-1">
 						<div className="flex items-center gap-2 text-xs font-semibold text-[var(--ink)]">
 							<Building2 className="w-4 h-4 shrink-0 text-[var(--primary)]" aria-hidden="true" />
-							<span>Если вы владелец клиники</span>
+							<span>{t("auth.recoveryOwnerHelpTitle")}</span>
 						</div>
 						<p className="m-0 text-xs leading-snug text-[var(--ink-muted)]">
 							{mode === "clinic"
-								? "Войдите под личной учётной записью владельца либо используйте 12 слов с бумажного листа восстановления."
-								: "Используйте вкладку «12 слов» с бумажного листа из сейфа клиники либо напишите в поддержку DENTE."}
+								? t("auth.recoveryOwnerHelpClinicBody")
+								: t("auth.recoveryOwnerHelpUserBody")}
 						</p>
 					</div>
 
 					<div className="rounded-lg border border-[var(--line)] bg-[var(--paper)] p-2.5 flex items-start gap-2">
 						<ShieldAlert className="w-4 h-4 shrink-0 text-[var(--ink-muted)] mt-0.5" aria-hidden="true" />
 						<p className="m-0 text-xs leading-snug text-[var(--ink-muted)]">
-							После смены пароля все старые входы на других устройствах завершаются автоматически.
+							{t("auth.recoverySessionsRevokedNote")}
 						</p>
 					</div>
 				</div>
@@ -543,7 +556,7 @@ export const ForgotPasswordHelpPanel: React.FC<ForgotPasswordHelpPanelProps> = (
 				className="max-md:min-h-[44px] max-md:h-11"
 				data-testid={`forgot-password-back-btn-${mode}`}
 			>
-				Вернуться ко входу
+				{t("auth.recoveryBackToLogin")}
 			</DenteButton>
 		</div>
 	);

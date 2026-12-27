@@ -10,7 +10,7 @@ import {
 	formatDisplayClinicName,
 	formatTopBarDateSentenceCase,
 } from "../../../workspaceShellModules/topBarModules";
-import { workspaceTopbarLabels } from "../../../workspaceUiLabels";
+import { getLocalizedStaffRole, useTranslation } from "../../../i18n";
 import { DenteButton } from "../../ui";
 import type { ClinicMode, StaffRole } from "@dental/shared";
 
@@ -41,6 +41,7 @@ export function TopBarClinicSelector({
 	activeBranchId,
 	onBranchChange,
 }: TopBarClinicSelectorProps) {
+	const { t } = useTranslation("nav");
 	const showBranchSwitcher =
 		clinicMode !== "solo_doctor" && Array.isArray(branches) && branches.length > 1;
 	return (
@@ -89,12 +90,12 @@ export function TopBarClinicSelector({
 			{selectedWorkspaceRole && staffRoleLabels && onRoleChange && availableRoles.length > 0 && (
 				<details
 					className="workspace-role-switcher hidden"
-					aria-label={workspaceTopbarLabels.role.region}
+					aria-label={t("nav.topbarRoleRegion")}
 				>
 					<summary>
-						<span className="hidden 2xl:inline">{workspaceTopbarLabels.role.caption}</span>
+						<span className="hidden 2xl:inline">{t("nav.topbarRoleCaption")}</span>
 						<strong className="truncate max-w-[130px] 2xl:max-w-none inline-block align-middle">
-							{staffRoleLabels[selectedWorkspaceRole]}
+							{getLocalizedStaffRole(selectedWorkspaceRole, t) || staffRoleLabels[selectedWorkspaceRole]}
 						</strong>
 						<ChevronDown size={13} className="switcher-chevron opacity-60" aria-hidden="true" />
 					</summary>
@@ -110,13 +111,13 @@ export function TopBarClinicSelector({
 									selectedWorkspaceRole === role ? "active !bg-[var(--primary-soft)] !text-[var(--primary)] font-semibold" : ""
 								}`}
 								aria-pressed={selectedWorkspaceRole === role}
-								aria-label={`${workspaceTopbarLabels.role.region}: ${staffRoleLabels[role]}`}
+								aria-label={`${t("nav.topbarRoleRegion")}: ${getLocalizedStaffRole(role, t) || staffRoleLabels[role]}`}
 								onClick={(e) => {
 									onRoleChange(role);
 									e.currentTarget.closest("details")?.removeAttribute("open");
 								}}
 							>
-								{staffRoleLabels[role]}
+								{getLocalizedStaffRole(role, t) || staffRoleLabels[role]}
 							</DenteButton>
 						))}
 					</div>

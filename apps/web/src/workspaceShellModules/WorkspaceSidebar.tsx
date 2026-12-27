@@ -11,8 +11,11 @@ import { clientLogger } from "../services/logging/clientLogger";
 import { useInventoryStore } from "../store/inventoryStore";
 import { useSettingsStore } from "../store/settingsStore";
 import { parseStrictFiniteNumber } from "../utils/strictNumberParsing";
-import { type AppView, viewLabels } from "../utils/routeUtils";
-import { clinicModeLabels } from "../workspaceUiLabels";
+import {
+	getLocalizedClinicModeTitle,
+	getLocalizedViewLabel,
+	useTranslation,
+} from "../i18n";
 import { SidebarNavList } from "./SidebarNavList";
 import {
 	getRailViewsHiddenByMode,
@@ -82,6 +85,7 @@ export function WorkspaceSidebar({
 	onLockSession,
 	onOpenTabletHandoff,
 }: WorkspaceSidebarProps) {
+	const { t } = useTranslation("nav");
 	const clinicMode = useSettingsStore((s) => s.clinicMode);
 	const featureFlags = useWorkspaceProfile();
 	const hiddenByModules = viewsHiddenByFeatureFlags(featureFlags);
@@ -90,10 +94,10 @@ export function WorkspaceSidebar({
 	);
 
 	const hiddenByMode = getRailViewsHiddenByMode(role, clinicMode);
-	const modeTitle = clinicMode ? clinicModeLabels[clinicMode].title : null;
-	const hiddenSectionNames = hiddenByMode.map((v) => viewLabels[v]).join(", ");
+	const modeTitle = clinicMode ? getLocalizedClinicModeTitle(clinicMode, t) : null;
+	const hiddenSectionNames = hiddenByMode.map((v) => getLocalizedViewLabel(v, t)).join(", ");
 	const modeExplanation = modeTitle && hiddenByMode.length > 0
-		? `Режим «${modeTitle}» — скрыты: ${hiddenSectionNames}.`
+		? t("nav.modeHiddenSections", { mode: modeTitle, sections: hiddenSectionNames })
 		: null;
 
 	const storeItems = useInventoryStore((s) => s.items);
@@ -105,7 +109,7 @@ export function WorkspaceSidebar({
 
 	return (
 		<aside
-			className="sidebar bg-[var(--side-bg,var(--paper))] text-[var(--ink)] border-r border-[var(--line)]"
+			className="sidebar bg-[var(--side-bg,var(--paper))] text-[var(--ink)] border-e border-[var(--line)]"
 			data-collapsed={collapsed}
 		>
 			<div className="brand-mark">
@@ -132,8 +136,8 @@ export function WorkspaceSidebar({
 						size="sm"
 						className={`sidebar-collapse-button shrink-0 dente-tablet-touch-target ${collapsed ? "w-8 h-8" : ""}`}
 						type="button"
-						aria-label={collapsed ? "Развернуть меню" : "Свернуть меню"}
-						title={collapsed ? "Развернуть меню" : "Свернуть меню"}
+						aria-label={collapsed ? t("nav.expandMenu") : t("nav.collapseMenu")}
+						title={collapsed ? t("nav.expandMenu") : t("nav.collapseMenu")}
 						aria-pressed={collapsed}
 						onClick={onToggleCollapsed}
 						leftIcon={<ChevronsLeft aria-hidden="true" className={collapsed ? "rotate-180" : ""} />}
@@ -153,17 +157,17 @@ export function WorkspaceSidebar({
 						size="sm"
 						fullWidth={!collapsed}
 						data-testid="sidebar-tablet-handoff-btn"
-						title="Передать планшет пациенту"
-						aria-label="Передать планшет пациенту"
+						title={t("nav.tabletHandoffTitle")}
+						aria-label={t("nav.tabletHandoffTitle")}
 						onClick={onOpenTabletHandoff}
 						className={
 							collapsed
 								? "sidebar-tablet-handoff-btn w-8 h-8 mx-auto dente-tablet-touch-target"
-								: "sidebar-tablet-handoff-btn justify-start px-2.5 gap-2 [&>span.truncate]:flex-1 [&>span.truncate]:text-left dente-tablet-touch-target"
+								: "sidebar-tablet-handoff-btn justify-start px-2.5 gap-2 [&>span.truncate]:flex-1 [&>span.truncate]:text-start dente-tablet-touch-target"
 						}
 						leftIcon={<Tablet className="w-3.5 h-3.5 text-[var(--ink-muted)] shrink-0" />}
 					>
-						{!collapsed ? "Планшет пациенту" : undefined}
+						{!collapsed ? t("nav.tabletHandoff") : undefined}
 					</DenteButton>
 				)}
 			</div>

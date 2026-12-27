@@ -37,6 +37,7 @@ import { useAppStore } from "../../store/appStore";
 import { usePatientStore } from "../../store/patientStore";
 import { showToast } from "../GlobalToast";
 import { clientLogger } from "../../services/logging/clientLogger";
+import { getSamplePhoneForCountry, useClinicLocale, type I18nKey } from "../../i18n";
 
 export interface DemoRoleOption {
 	id: string;
@@ -57,18 +58,18 @@ export interface DemoRoleOption {
 export const DEMO_ROLES: DemoRoleOption[] = [
 	{
 		id: "therapist",
-		title: "Терапевт",
-		subtitle: "Кариес 16, пломба 24, пульпит 36",
-		badge: "Терапевтический приём",
-		doctorName: "Д-р Соколов А. В.",
+		title: "Therapist",
+		subtitle: "Caries 16, filling 24, pulpitis 36",
+		badge: "Restorative care",
+		doctorName: "Dr. Sokolov A. V.",
 		role: "doctor",
 		icon: Stethoscope,
 		highlights: [
-			"Интерактивная зубная формула FDI (кариес 16, пломба 24, пульпит 36)",
-			"Дневник приёма в медкарте с протоколом анестезии и реставрации",
-			"Автоматический расчёт сметы лечения на 8 600 ₽",
+			"Interactive dental chart: caries 16, filling 24, pulpitis 36",
+			"Visit chart with anesthesia and restoration notes",
+			"Automatic treatment estimate calculation",
 		],
-		avatarInitials: "СА",
+		avatarInitials: "SA",
 		colorTheme: "teal",
 		targetView: "patients",
 		targetPatientId: "01a00000-0000-0000-0000-000000000001",
@@ -76,18 +77,18 @@ export const DEMO_ROLES: DemoRoleOption[] = [
 	},
 	{
 		id: "orthopedist",
-		title: "Ортопед",
-		subtitle: "Протезирование и наряды в ЗТЛ",
-		badge: "Лаборатория и CAD/CAM",
-		doctorName: "Д-р Орлов А. В.",
+		title: "Prosthodontist",
+		subtitle: "Crowns and lab orders",
+		badge: "Lab & CAD/CAM",
+		doctorName: "Dr. Orlov A. V.",
 		role: "doctor",
 		icon: Crown,
 		highlights: [
-			"Заказ-наряд ЗТЛ: коронка ZrO2 Prettau на зуб 11, расцветка VITA A2",
-			"Отслеживание 7 этапов: оттиск, CAD-моделирование, примерка каркаса",
-			"Интраоральный 3D-скан STL и расчет себестоимости лабораторных работ",
+			"Lab order: zirconia crown on tooth 11, VITA A2",
+			"Track 7 stages from impression to framework try-in",
+			"STL 3D scan and lab cost tracking",
 		],
-		avatarInitials: "ОА",
+		avatarInitials: "OA",
 		colorTheme: "teal",
 		targetView: "patients",
 		targetPatientId: "01a00000-0000-0000-0000-000000000002",
@@ -95,18 +96,18 @@ export const DEMO_ROLES: DemoRoleOption[] = [
 	},
 	{
 		id: "orthodontist",
-		title: "Ортодонт",
-		subtitle: "Карта прикуса и элайнеры",
-		badge: "Эстетика и прикус",
-		doctorName: "Д-р Морозова Е. И.",
+		title: "Orthodontist",
+		subtitle: "Bite chart and aligners",
+		badge: "Aesthetics & bite",
+		doctorName: "Dr. Morozova E. I.",
 		role: "doctor",
 		icon: Sparkles,
 		highlights: [
-			"Карта прикуса: дистальный прикус, скученность резцов 12-22",
-			"Этапы элайнеров: капа 12 из 30, фиксация аттачментов на 14, 13, 23, 24",
-			"Клинический фотопротокол окклюзии, протокол IPR и эластики II класса",
+			"Bite chart: distal occlusion, incisor crowding 12-22",
+			"Aligner stages: tray 12 of 30, attachments 14, 13, 23, 24",
+			"Occlusion photo protocol, IPR and class II elastics",
 		],
-		avatarInitials: "МЕ",
+		avatarInitials: "ME",
 		colorTheme: "teal",
 		targetView: "patients",
 		targetPatientId: "01a00000-0000-0000-0000-000000000003",
@@ -114,18 +115,18 @@ export const DEMO_ROLES: DemoRoleOption[] = [
 	},
 	{
 		id: "surgeon",
-		title: "Хирург-имплантолог",
-		subtitle: "Имплантация и хирургические операции",
-		badge: "Хирургия и шаблоны",
-		doctorName: "Д-р Громов К. Д.",
+		title: "Implant Surgeon",
+		subtitle: "Implants and surgery",
+		badge: "Surgery & guides",
+		doctorName: "Dr. Gromov K. D.",
 		role: "doctor",
 		icon: Activity,
 		highlights: [
-			"План имплантации: зуб 46, система Straumann BLX 4.5x10, торк 35 Н·см",
-			"Протокол проводниковой анестезии и установка формирователя десны",
-			"Информированное добровольное согласие (ИДС) и послеоперационный лист",
+			"Implant plan: fixture, diameter and placement torque",
+			"Anesthesia protocol and healing abutment step",
+			"Informed consent and post-op care sheet",
 		],
-		avatarInitials: "ГК",
+		avatarInitials: "GK",
 		colorTheme: "teal",
 		targetView: "patients",
 		targetPatientId: "01a00000-0000-0000-0000-000000000004",
@@ -133,92 +134,174 @@ export const DEMO_ROLES: DemoRoleOption[] = [
 	},
 	{
 		id: "owner",
-		title: "Главврач / Владелец",
-		subtitle: "Управление клиникой и финансовая аналитика",
-		badge: "Финансы и KPI",
-		doctorName: "Д-р Воронов М. С.",
+		title: "Chief Doctor / Owner",
+		subtitle: "Clinic operations and analytics",
+		badge: "Finance & metrics",
+		doctorName: "Dr. Voronov M. S.",
 		role: "owner",
 		icon: Wrench,
 		highlights: [
-			"Выручка за месяц 2.45М ₽ при загрузке 3 кресел 78%",
-			"Средний чек клиники 6 200 ₽ и конверсия первичных приемов 78.4%",
-			"Сдельный расчет зарплаты врачей (терапевт 25%, ортопед 20%, хирург 22%)",
+			"Monthly revenue and 3-chair utilization tracking",
+			"Average check and first-visit conversion rate",
+			"Role-based doctor payroll calculation",
 		],
-		avatarInitials: "ВМ",
+		avatarInitials: "VM",
 		colorTheme: "teal",
 		targetView: "analytics",
 		staffId: DEMO_OWNER_ID,
 	},
 	{
 		id: "admin",
-		title: "Старший администратор",
-		subtitle: "Ресепшен, расписание и касса",
-		badge: "Ресепшен и касса",
-		doctorName: "Смирнова А. П.",
+		title: "Senior Administrator",
+		subtitle: "Front desk, schedule and billing",
+		badge: "Front desk & billing",
+		doctorName: "Orlova A. P.",
 		role: "administrator",
 		icon: FileSpreadsheet,
 		highlights: [
-			"Умная сетка расписания по креслам и кабинетам с длительными блоками",
-			"Быстрый расчет на кассе без очередей и задержек",
-			"Уведомления пациентов в WhatsApp и Telegram",
+			"Multi-chair schedule grid with multi-slot blocks",
+			"Fast checkout without queues",
+			"Patient reminders in WhatsApp and Telegram",
 		],
-		avatarInitials: "СП",
+		avatarInitials: "OP",
 		colorTheme: "teal",
 		targetView: "schedule",
 		staffId: DEMO_ADMIN_ID,
 	},
 	{
 		id: "accountant",
-		title: "Бухгалтер",
-		subtitle: "Касса и чеки, выгрузка в 1С и расчёт ЗП",
-		badge: "Бухгалтерия и отчётность",
-		doctorName: "Волкова Н. И.",
+		title: "Accountant",
+		subtitle: "Cashbox, receipts and payroll",
+		badge: "Accounting & reports",
+		doctorName: "Volkova N. I.",
 		role: "accountant",
 		icon: FileSpreadsheet,
 		highlights: [
-			"Экспорт актов и чеков в 1С (CommerceML 2.09) и загрузка банковских выписок",
-			"Контроль дебиторской задолженности, авансов и закрытие кассовых смен",
-			"Ведомости врачей и ассистентов с учётом материалов, ЗТЛ и НДФЛ",
+			"Export receipts and statements to accounting",
+			"Debt, advance and cash-shift close control",
+			"Doctor and assistant payroll statements",
 		],
-		avatarInitials: "ВН",
+		avatarInitials: "VN",
 		colorTheme: "teal",
 		targetView: "finance",
 	},
 	{
 		id: "senior_nurse",
-		title: "Старшая медсестра",
-		subtitle: "Склад, СанПиН, стерилизация и ЗТЛ",
-		badge: "Склад и ЦСО",
-		doctorName: "Кузнецова О. В.",
+		title: "Head Nurse",
+		subtitle: "Inventory, sterilization and lab",
+		badge: "Inventory & sterilization",
+		doctorName: "Kuznetsova O. V.",
 		role: "senior_nurse",
 		icon: Activity,
 		highlights: [
-			"Контроль остатков расходных материалов и списаний по техкартам",
-			"Журналы стерилизации, автоклавирования и прослеживаемость маркировки",
-			"Учёт заказ-нарядов и приёмка готовых работ зуботехнической лаборатории",
+			"Stock balance and BOM write-off tracking",
+			"Sterilization and autoclave traceability logs",
+			"Lab order acceptance and tracking",
 		],
-		avatarInitials: "КО",
+		avatarInitials: "KO",
 		colorTheme: "teal",
 		targetView: "inventory",
 	},
 	{
 		id: "curator",
-		title: "Куратор лечения",
-		subtitle: "Воронка планов, лиды и доходимость",
-		badge: "Сопровождение пациентов",
-		doctorName: "Романова Д. С.",
+		title: "Treatment Coordinator",
+		subtitle: "Plan pipeline and follow-up",
+		badge: "Patient care",
+		doctorName: "Romanova D. S.",
 		role: "curator",
 		icon: Users,
 		highlights: [
-			"Ведение планов лечения от первичной консультации до завершения",
-			"Работа с лидами, отказами и отложенными пациентами без потерь",
-			"Контроль доходимости и коммуникации по каждому этапу сметы",
+			"Treatment plan pipeline from consult to completion",
+			"Lead follow-up and deferred patients tracking",
+			"Attendance and estimate communication control",
 		],
-		avatarInitials: "РД",
+		avatarInitials: "RD",
 		colorTheme: "teal",
 		targetView: "leads",
 	},
 ];
+
+const DEMO_ROLE_COPY_KEYS: Readonly<Record<string, {
+	readonly titleKey: I18nKey;
+	readonly subtitleKey: I18nKey;
+	readonly badgeKey: I18nKey;
+	readonly h1Key: I18nKey;
+	readonly h2Key: I18nKey;
+	readonly h3Key: I18nKey;
+}>> = {
+	therapist: {
+		titleKey: "auth.demoRoleTherapistTitle",
+		subtitleKey: "auth.demoRoleTherapistSubtitle",
+		badgeKey: "auth.demoRoleTherapistBadge",
+		h1Key: "auth.demoRoleTherapistH1",
+		h2Key: "auth.demoRoleTherapistH2",
+		h3Key: "auth.demoRoleTherapistH3",
+	},
+	orthopedist: {
+		titleKey: "auth.demoRoleOrthopedistTitle",
+		subtitleKey: "auth.demoRoleOrthopedistSubtitle",
+		badgeKey: "auth.demoRoleOrthopedistBadge",
+		h1Key: "auth.demoRoleOrthopedistH1",
+		h2Key: "auth.demoRoleOrthopedistH2",
+		h3Key: "auth.demoRoleOrthopedistH3",
+	},
+	orthodontist: {
+		titleKey: "auth.demoRoleOrthodontistTitle",
+		subtitleKey: "auth.demoRoleOrthodontistSubtitle",
+		badgeKey: "auth.demoRoleOrthodontistBadge",
+		h1Key: "auth.demoRoleOrthodontistH1",
+		h2Key: "auth.demoRoleOrthodontistH2",
+		h3Key: "auth.demoRoleOrthodontistH3",
+	},
+	surgeon: {
+		titleKey: "auth.demoRoleSurgeonTitle",
+		subtitleKey: "auth.demoRoleSurgeonSubtitle",
+		badgeKey: "auth.demoRoleSurgeonBadge",
+		h1Key: "auth.demoRoleSurgeonH1",
+		h2Key: "auth.demoRoleSurgeonH2",
+		h3Key: "auth.demoRoleSurgeonH3",
+	},
+	owner: {
+		titleKey: "auth.demoRoleOwnerTitle",
+		subtitleKey: "auth.demoRoleOwnerSubtitle",
+		badgeKey: "auth.demoRoleOwnerBadge",
+		h1Key: "auth.demoRoleOwnerH1",
+		h2Key: "auth.demoRoleOwnerH2",
+		h3Key: "auth.demoRoleOwnerH3",
+	},
+	admin: {
+		titleKey: "auth.demoRoleAdminTitle",
+		subtitleKey: "auth.demoRoleAdminSubtitle",
+		badgeKey: "auth.demoRoleAdminBadge",
+		h1Key: "auth.demoRoleAdminH1",
+		h2Key: "auth.demoRoleAdminH2",
+		h3Key: "auth.demoRoleAdminH3",
+	},
+	accountant: {
+		titleKey: "auth.demoRoleAccountantTitle",
+		subtitleKey: "auth.demoRoleAccountantSubtitle",
+		badgeKey: "auth.demoRoleAccountantBadge",
+		h1Key: "auth.demoRoleAccountantH1",
+		h2Key: "auth.demoRoleAccountantH2",
+		h3Key: "auth.demoRoleAccountantH3",
+	},
+	senior_nurse: {
+		titleKey: "auth.demoRoleSeniorNurseTitle",
+		subtitleKey: "auth.demoRoleSeniorNurseSubtitle",
+		badgeKey: "auth.demoRoleSeniorNurseBadge",
+		h1Key: "auth.demoRoleSeniorNurseH1",
+		h2Key: "auth.demoRoleSeniorNurseH2",
+		h3Key: "auth.demoRoleSeniorNurseH3",
+	},
+	curator: {
+		titleKey: "auth.demoRoleCuratorTitle",
+		subtitleKey: "auth.demoRoleCuratorSubtitle",
+		badgeKey: "auth.demoRoleCuratorBadge",
+		h1Key: "auth.demoRoleCuratorH1",
+		h2Key: "auth.demoRoleCuratorH2",
+		h3Key: "auth.demoRoleCuratorH3",
+	},
+};
 
 import type { StaffUser } from "./staffPinPad/staffPinPadTypes";
 
@@ -234,8 +317,33 @@ export function DemoTourSelector({
 	onSuccess,
 	onBackToLogin,
 }: DemoTourSelectorProps) {
+	const { t, formatMoney, countryCode } = useClinicLocale();
 	const [selectedRole, setSelectedRole] = useState<string>("therapist");
 	const [loading, setLoading] = useState(false);
+
+	const localizedRoles: DemoRoleOption[] = DEMO_ROLES.map((baseRole) => {
+		const keys = DEMO_ROLE_COPY_KEYS[baseRole.id];
+		if (!keys) return baseRole;
+		const h1 =
+			baseRole.id === "owner"
+				? t(keys.h1Key, { amount: formatMoney(245000000) })
+				: t(keys.h1Key);
+		const h2 =
+			baseRole.id === "owner"
+				? t(keys.h2Key, { avgTicket: formatMoney(620000) })
+				: t(keys.h2Key);
+		const h3 =
+			baseRole.id === "therapist"
+				? t(keys.h3Key, { amount: formatMoney(860000) })
+				: t(keys.h3Key);
+		return {
+			...baseRole,
+			title: t(keys.titleKey),
+			subtitle: t(keys.subtitleKey),
+			badge: t(keys.badgeKey),
+			highlights: [h1, h2, h3],
+		};
+	});
 
 	const handleLaunchRole = async (roleOption: DemoRoleOption) => {
 		setLoading(true);
@@ -245,9 +353,9 @@ export function DemoTourSelector({
 			const clinicProfile = {
 				id: DEMO_SHOWCASE_ORG_ID,
 				organizationId: DEMO_SHOWCASE_ORG_ID,
-				name: "Стоматологическая Клиника DENTE",
+				name: t("auth.demoClinicTitle"),
 				email: "demo@dente.ru",
-				phone: "+7 (800) 555-35-35",
+				phone: getSamplePhoneForCountry(countryCode),
 			};
 
 			const userProfile = {
@@ -306,7 +414,10 @@ export function DemoTourSelector({
 			});
 
 			showToast(
-				`Демо-тур активирован: ${roleOption.doctorName} (${roleOption.title})`,
+				t("auth.demoToastActivated", {
+					doctor: roleOption.doctorName,
+					role: roleOption.title,
+				}),
 				"success",
 			);
 
@@ -316,23 +427,24 @@ export function DemoTourSelector({
 		}
 	};
 
+	const activeRole = localizedRoles.find((r) => r.id === selectedRole) ?? localizedRoles[0];
+
 	return (
 		<div className="auth-demo-tour-container animate-fade-in-up">
 			<div className="auth-demo-tour-header">
 				<div className="auth-demo-tour-badge">
-					<Zap size={14} /> Без регистрации и паролей
+					<Zap size={14} /> {t("auth.demoNoRegBadge")}
 				</div>
 				<h3 className="auth-demo-tour-title">
-					Выберите клиническую роль для ознакомления
+					{t("auth.demoChooseTitle")}
 				</h3>
 				<p className="auth-demo-tour-subtitle">
-					Система мгновенно загрузится с реальными карточками пациентов,
-					зубными формулами, планами лечения и расписанием.
+					{t("auth.demoChooseSubtitle")}
 				</p>
 			</div>
 
 			<div className="auth-demo-roles-grid">
-				{DEMO_ROLES.map((r) => {
+				{localizedRoles.map((r) => {
 					const Icon = r.icon;
 					const isSelected = selectedRole === r.id;
 
@@ -341,9 +453,10 @@ export function DemoTourSelector({
 							key={r.id}
 							variant="secondary"
 							size="md"
+							multiline
 							onClick={() => setSelectedRole(r.id)}
 							onDoubleClick={() => handleLaunchRole(r)}
-							className={`auth-demo-role-card h-auto flex-col items-stretch text-left ${isSelected ? "selected border-[var(--primary)] bg-[var(--primary-soft)]" : ""} auth-demo-role-card--${r.colorTheme}`}
+							className={`auth-demo-role-card h-auto flex-col items-stretch text-start ${isSelected ? "selected border-[var(--primary)] bg-[var(--primary-soft)]" : ""} auth-demo-role-card--${r.colorTheme}`}
 						>
 							<div className="auth-demo-role-top">
 								<div className="auth-demo-role-avatar">
@@ -367,7 +480,7 @@ export function DemoTourSelector({
 
 							<div className="auth-demo-role-footer">
 								<span className="auth-demo-role-cta">
-									{isSelected ? "Выбрано для входа" : "Нажмите для выбора"}
+									{isSelected ? t("auth.demoSelectedCta") : t("auth.demoSelectCta")}
 								</span>
 								<ArrowRight size={14} />
 							</div>
@@ -384,15 +497,13 @@ export function DemoTourSelector({
 					loading={loading}
 					onClick={() => {
 						if (loading) return;
-						const activeRole =
-							DEMO_ROLES.find((r) => r.id === selectedRole) ?? DEMO_ROLES[0];
 						if (activeRole) handleLaunchRole(activeRole);
 					}}
 					className="auth-submit-btn auth-submit-btn--glow"
 					leftIcon={!loading ? <Zap size={18} /> : undefined}
 					rightIcon={!loading ? <ArrowRight size={18} /> : undefined}
 				>
-					{`Войти в демо-тур как ${DEMO_ROLES.find((r) => r.id === selectedRole)?.title || "Врач"}`}
+					{t("auth.demoEnterAsBtn", { role: activeRole?.title || t("common.doctorFallback") })}
 				</DenteButton>
 
 				<DenteButton
@@ -401,7 +512,7 @@ export function DemoTourSelector({
 					onClick={onBackToLogin}
 					className="auth-link-btn auth-link-btn--muted"
 				>
-					Вернуться к стандартному входу
+					{t("auth.demoBackToLogin")}
 				</DenteButton>
 			</div>
 		</div>

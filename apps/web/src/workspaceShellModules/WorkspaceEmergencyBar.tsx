@@ -2,6 +2,7 @@ import { useState } from "react";
 import { AlertCircle, ChevronRight, HeartPulse, ShieldCheck, X } from "lucide-react";
 import { DenteButton } from "../components/ui/DenteButton";
 import { useUiSurfaceStore } from "../store/uiSurfaceStore";
+import { useTranslation } from "../i18n";
 import type { WorkspaceEmergencyBarProps } from "./types";
 
 export function WorkspaceEmergencyBar({
@@ -10,6 +11,7 @@ export function WorkspaceEmergencyBar({
 	onOpenEmergencyModal,
 	className = "",
 }: WorkspaceEmergencyBarProps) {
+	const { t } = useTranslation("nav");
 	const [isDismissed, setIsDismissed] = useState(false);
 	const openPrimaryModal = useUiSurfaceStore((s) => s.openPrimaryModal);
 
@@ -31,25 +33,25 @@ export function WorkspaceEmergencyBar({
 	return (
 		<aside
 			role="status"
-			aria-label="Экстренные оповещения и статус СанПиН"
+			aria-label={t("nav.topbarEmergencyBarAria")}
 			className={`workspace-emergency-bar flex items-center justify-between px-3 py-1 text-xs border-b border-[var(--line)] bg-[var(--paper-soft,var(--paper))] text-[var(--ink)] transition-all duration-200 ${className}`}
 		>
 			<div className="flex items-center gap-2 min-w-0 flex-1">
 				{activeAlertsCount > 0 ? (
 					<span className="inline-flex items-center gap-1 font-semibold text-[var(--bad-fg,#ef4444)] shrink-0">
 						<AlertCircle className="w-3.5 h-3.5" aria-hidden="true" />
-						<span>CITO ({activeAlertsCount})</span>
+						<span>{t("nav.topbarEmergencyCito", { count: activeAlertsCount })}</span>
 					</span>
 				) : (
 					<span className="inline-flex items-center gap-1 text-[var(--teal,#0d9488)] shrink-0 font-medium">
 						<ShieldCheck className="w-3.5 h-3.5" aria-hidden="true" />
-						<span>СанПиН норма</span>
+						<span>{t("nav.topbarEmergencySanitaryOk")}</span>
 					</span>
 				)}
 				<span className="text-[var(--ink-secondary,var(--muted))] truncate">
 					{activeAlertsCount > 0
-						? "Пациент с острой болью ожидает допуска к приёму"
-						: "Контроль стерилизации и дезинфекции кабинета активен"}
+						? t("nav.topbarEmergencyActiveText")
+						: t("nav.topbarEmergencySanitaryText")}
 				</span>
 			</div>
 
@@ -60,11 +62,11 @@ export function WorkspaceEmergencyBar({
 					size="sm"
 					onClick={handleOpenRescue}
 					className="text-[var(--primary)]"
-					title="Открыть протокол экстренной помощи и аптечки Антишок"
+					title={t("nav.topbarEmergencyProtocolTitle")}
 					leftIcon={<HeartPulse className="w-3.5 h-3.5 text-[var(--primary)]" aria-hidden="true" />}
 					rightIcon={<ChevronRight className="w-3 h-3 opacity-60" aria-hidden="true" />}
 				>
-					Антишок и СМП
+					{t("nav.topbarEmergencyProtocolBtn")}
 				</DenteButton>
 
 				<DenteButton
@@ -72,8 +74,8 @@ export function WorkspaceEmergencyBar({
 					variant="ghost"
 					size="sm"
 					onClick={handleDismiss}
-					aria-label="Скрыть оповещение"
-					title="Скрыть"
+					aria-label={t("nav.topbarDismissNotice")}
+					title={t("common.hide")}
 					leftIcon={<X className="w-3.5 h-3.5" aria-hidden="true" />}
 				/>
 			</div>

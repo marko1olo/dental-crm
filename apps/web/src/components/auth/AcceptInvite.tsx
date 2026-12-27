@@ -12,7 +12,7 @@ import {
 	User,
 } from "lucide-react";
 import type { InvitePreviewResult } from "../../services/invitationsApi";
-import { staffRoleTitle } from "../settings/settingsInviteRoles";
+import { getLocalizedStaffRole, useTranslation } from "../../i18n";
 import { DenteBadge } from "../ui/DenteBadge";
 import { DenteButton } from "../ui/DenteButton";
 import { DenteInput } from "../ui/DenteInput";
@@ -42,6 +42,7 @@ export function AcceptInvite({
 	onCancel,
 	initialPreview,
 }: AcceptInviteProps) {
+	const { t } = useTranslation("auth");
 	const {
 		preview,
 		checking,
@@ -68,10 +69,10 @@ export function AcceptInvite({
 					data-testid="accept-invite-checking"
 				>
 					<p className="text-sm font-medium text-[var(--ink)] m-0">
-						Проверяем приглашение…
+						{t("auth.inviteCheckingTitle")}
 					</p>
 					<p className="text-xs text-[var(--ink-muted)] m-0">
-						Загружаем данные клиники и срок действия ссылки.
+						{t("auth.inviteCheckingSubtitle")}
 					</p>
 				</div>
 			);
@@ -102,7 +103,7 @@ export function AcceptInvite({
 							onClick={reloadPreview}
 							leftIcon={<RefreshCw size={15} />}
 						>
-							Повторить проверку
+							{t("auth.inviteRetryCheck")}
 						</DenteButton>
 						<DenteButton
 							type="button"
@@ -111,7 +112,7 @@ export function AcceptInvite({
 							fullWidth
 							onClick={onCancel}
 						>
-							Перейти ко входу
+							{t("auth.inviteGoToLogin")}
 						</DenteButton>
 					</div>
 				</div>
@@ -119,7 +120,7 @@ export function AcceptInvite({
 		}
 
 		if (preview && preview.status !== "valid") {
-			const copy = getInviteTerminalStateCopy(preview.status, preview.message);
+			const copy = getInviteTerminalStateCopy(preview.status, preview.message, t);
 			const StatusIcon =
 				preview.status === "accepted"
 					? CheckCircle2
@@ -140,13 +141,13 @@ export function AcceptInvite({
 							{copy.badgeLabel}
 						</DenteBadge>
 					</div>
-					<div className="space-y-2 rounded-xl border border-[var(--line)] bg-[var(--paper-soft)] p-4 text-left">
+					<div className="space-y-2 rounded-xl border border-[var(--line)] bg-[var(--paper-soft)] p-4 text-start">
 						<h3 className="text-base font-semibold text-[var(--ink)] m-0">
 							{copy.title}
 						</h3>
 						{preview.clinicName && (
 							<p className="text-xs font-medium text-[var(--ink-2)] m-0">
-								Клиника: {preview.clinicName}
+								{t("auth.clinicLabel", { clinicName: preview.clinicName })}
 							</p>
 						)}
 						<p className="text-sm text-[var(--ink-muted)] leading-relaxed m-0">
@@ -177,18 +178,18 @@ export function AcceptInvite({
 					>
 						<div className="flex flex-wrap items-center justify-between gap-2">
 							<span className="text-sm font-semibold text-[var(--ink)]">
-								{preview.clinicName || "Приглашение в клинику"}
+								{preview.clinicName || t("auth.inviteClinicFallback")}
 							</span>
 							{preview.role && (
 								<DenteBadge tone="accent">
-									{staffRoleTitle(preview.role)}
+									{getLocalizedStaffRole(preview.role, t)}
 								</DenteBadge>
 							)}
 						</div>
 						{preview.email && (
 							<p className="text-xs text-[var(--ink-muted)] m-0 break-words">
-								Почта для входа:{" "}
-								<strong className="text-[var(--ink)] break-all">{preview.email}</strong>
+								{t("auth.inviteLoginEmailLabel")}{" "}
+								<strong dir="ltr" className="text-[var(--ink)] break-all">{preview.email}</strong>
 							</p>
 						)}
 					</div>
@@ -197,14 +198,14 @@ export function AcceptInvite({
 				<form onSubmit={handleSubmit} className="auth-form" noValidate>
 					<div className="auth-form-group">
 						<label htmlFor="accept-invite-fullname" className="auth-label">
-							<User size={14} className="auth-icon-inline" /> ФИО
+							<User size={14} className="auth-icon-inline" /> {t("auth.inviteFullNameLabel")}
 						</label>
 						<DenteInput
 							id="accept-invite-fullname"
 							type="text"
 							value={fullName}
 							onChange={(e) => setFullName(e.target.value)}
-							placeholder="Иванов Иван Иванович"
+							placeholder={t("auth.inviteFullNamePlaceholder")}
 							className="auth-input"
 							disabled={loading}
 							autoComplete="name"
@@ -214,16 +215,17 @@ export function AcceptInvite({
 					<div className="auth-form-group">
 						<div className="flex items-center justify-between gap-2">
 							<label htmlFor="accept-invite-password" className="auth-label">
-								<KeyRound size={14} className="auth-icon-inline" /> Пароль для входа
+								<KeyRound size={14} className="auth-icon-inline" /> {t("auth.invitePasswordLabel")}
 							</label>
-							<span className="text-xs text-[var(--ink-muted)]">От 8 символов</span>
+							<span className="text-xs text-[var(--ink-muted)]">{t("auth.passwordMinHint")}</span>
 						</div>
 						<DenteInput
 							id="accept-invite-password"
 							type={showPassword ? "text" : "password"}
+							dir="ltr"
 							value={password}
 							onChange={(e) => setPassword(e.target.value)}
-							placeholder="Минимум 8 символов"
+							placeholder={t("auth.invitePasswordMinPlaceholder")}
 							className="auth-input auth-input--with-icon"
 							disabled={loading}
 							autoComplete="new-password"
@@ -235,7 +237,7 @@ export function AcceptInvite({
 									className="text-[var(--ink-muted)] hover:text-[var(--ink)]"
 									onClick={() => setShowPassword((v) => !v)}
 									tabIndex={-1}
-									aria-label={showPassword ? "Скрыть пароль" : "Показать пароль"}
+									aria-label={showPassword ? t("common.hidePassword") : t("common.showPassword")}
 									leftIcon={
 										showPassword ? (
 											<EyeOff aria-hidden="true" />
@@ -251,25 +253,26 @@ export function AcceptInvite({
 					<div className="auth-form-group">
 						<div className="flex items-center justify-between gap-2">
 							<label htmlFor="accept-invite-pincode" className="auth-label">
-								<KeyRound size={14} className="auth-icon-inline" /> PIN-код у кресла (необязательно)
+								<KeyRound size={14} className="auth-icon-inline" /> {t("auth.invitePinOptionalLabel")}
 							</label>
-							<span className="text-xs text-[var(--ink-muted)]">4–12 цифр</span>
+							<span className="text-xs text-[var(--ink-muted)]">{t("auth.invitePinRangeHint")}</span>
 						</div>
 						<DenteInput
 							id="accept-invite-pincode"
 							type="text"
+							dir="ltr"
 							inputMode="numeric"
 							maxLength={12}
 							value={pinCode}
 							onChange={(e) =>
 								setPinCode(e.target.value.replace(/\D/g, "").slice(0, 12))
 							}
-							placeholder="Например, 1234"
+							placeholder={t("auth.invitePinExamplePlaceholder")}
 							className="auth-input"
 							disabled={loading}
 						/>
 						<p className="text-xs text-[var(--ink-muted)] m-0">
-							Можно задать позже в настройках профиля — для быстрого переключения на планшете.
+							{t("auth.invitePinLaterHint")}
 						</p>
 					</div>
 
@@ -292,7 +295,7 @@ export function AcceptInvite({
 						className="auth-submit-btn"
 						rightIcon={!loading ? <ArrowRight size={16} /> : undefined}
 					>
-						Активировать профиль
+						{t("auth.inviteActivateBtn")}
 					</DenteButton>
 				</form>
 
@@ -303,7 +306,7 @@ export function AcceptInvite({
 						onClick={onCancel}
 						className="auth-link-btn"
 					>
-						Вернуться ко входу
+						{t("auth.recoveryBackToLogin")}
 					</DenteButton>
 				</div>
 			</>
@@ -320,7 +323,7 @@ export function AcceptInvite({
 						<Shield size={34} />
 					</div>
 					<h2 className="auth-logo-title">DENTE</h2>
-					<p className="auth-logo-subtitle">Активация профиля по приглашению</p>
+					<p className="auth-logo-subtitle">{t("auth.inviteSubtitle")}</p>
 				</div>
 
 				{renderBody()}

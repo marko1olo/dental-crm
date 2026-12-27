@@ -6,6 +6,7 @@ import { updateMyPasswordApi } from "../../services/authApi";
 import { clientLogger } from "../../services/logging/clientLogger";
 import { showToast } from "../GlobalToast";
 import { DenteButton, DenteInput, ResponsiveModalSurface } from "../ui";
+import { useTranslation } from "../../i18n";
 
 export interface MustChangePasswordModalProps {
 	readonly isOpen: boolean;
@@ -22,6 +23,7 @@ export const MustChangePasswordModal: React.FC<MustChangePasswordModalProps> = (
 	userFullName,
 	onCompleted,
 }) => {
+	const { t } = useTranslation("auth");
 	const [currentPassword, setCurrentPassword] = useState("");
 	const [newPassword, setNewPassword] = useState("");
 	const [confirmPassword, setConfirmPassword] = useState("");
@@ -44,19 +46,19 @@ export const MustChangePasswordModal: React.FC<MustChangePasswordModalProps> = (
 		setError(null);
 
 		if (!currentPassword || !newPassword || !confirmPassword) {
-			setError("Заполните временный пароль, новый пароль и его повтор.");
+			setError(t("auth.mustChangeErrEmpty"));
 			return;
 		}
 		if (newPassword.length < 8) {
-			setError("Новый пароль должен содержать не менее 8 символов.");
+			setError(t("auth.toastPasswordMin8"));
 			return;
 		}
 		if (newPassword !== confirmPassword) {
-			setError("Новые пароли не совпадают.");
+			setError(t("auth.mustChangeErrMismatch"));
 			return;
 		}
 		if (newPassword === currentPassword) {
-			setError("Новый пароль должен отличаться от временного.");
+			setError(t("auth.mustChangeErrSame"));
 			return;
 		}
 
@@ -67,14 +69,14 @@ export const MustChangePasswordModal: React.FC<MustChangePasswordModalProps> = (
 				newPassword,
 			});
 			resetDraft();
-			showToast("Личный пароль сохранён", "success");
+			showToast(t("auth.mustChangeToastSaved"), "success");
 			onCompleted();
 		} catch (err: unknown) {
 			clientLogger.warn("[MustChangePasswordModal] Password change failed", err);
 			if (err instanceof HttpResponseError && err.message.trim()) {
 				setError(err.message);
 			} else {
-				setError("Не удалось сохранить новый пароль. Проверьте соединение с сервером.");
+				setError(t("auth.mustChangeErrNetwork"));
 			}
 		} finally {
 			setSubmitting(false);
@@ -86,7 +88,7 @@ export const MustChangePasswordModal: React.FC<MustChangePasswordModalProps> = (
 			open={isOpen}
 			onClose={() => {}}
 			closeOnBackdrop={false}
-			title="Задайте свой личный пароль"
+			title={t("auth.mustChangeTitle")}
 			size="sm"
 			testId="must-change-password-modal"
 			disablePortal={typeof document === "undefined"}
@@ -101,7 +103,7 @@ export const MustChangePasswordModal: React.FC<MustChangePasswordModalProps> = (
 						className="max-md:min-h-[44px] max-md:h-11"
 						data-testid="must-change-password-submit"
 					>
-						Сохранить пароль
+						{t("auth.mustChangeSaveBtn")}
 					</DenteButton>
 				</div>
 			}
@@ -118,9 +120,9 @@ export const MustChangePasswordModal: React.FC<MustChangePasswordModalProps> = (
 					/>
 					<p className="m-0">
 						{userFullName
-							? `${userFullName}, вы вошли по временному паролю.`
-							: "Вы вошли по временному паролю."}{" "}
-						Придумайте свой постоянный пароль, чтобы продолжить работу безопасно.
+							? t("auth.mustChangeIntroNamed", { name: userFullName })
+							: t("auth.mustChangeIntroGeneric")}{" "}
+						{t("auth.mustChangeIntroTail")}
 					</p>
 				</div>
 
@@ -136,12 +138,13 @@ export const MustChangePasswordModal: React.FC<MustChangePasswordModalProps> = (
 				) : null}
 
 				<DenteInput
-					label="Временный пароль"
+					label={t("auth.mustChangeCurrentLabel")}
 					type={showCurrent ? "text" : "password"}
+					dir="ltr"
 					autoComplete="current-password"
 					value={currentPassword}
 					onChange={(e) => setCurrentPassword(e.target.value)}
-					placeholder="Введите пароль из приглашения"
+					placeholder={t("auth.mustChangeCurrentPlaceholder")}
 					disabled={submitting}
 					data-testid="must-change-password-current"
 					rightSlot={
@@ -150,7 +153,7 @@ export const MustChangePasswordModal: React.FC<MustChangePasswordModalProps> = (
 							variant="ghost"
 							size="sm"
 							onClick={() => setShowCurrent((v) => !v)}
-							aria-label={showCurrent ? "Скрыть пароль" : "Показать пароль"}
+							aria-label={showCurrent ? t("common.hidePassword") : t("common.showPassword")}
 							className="!h-7 !min-h-0 max-md:!h-11 max-md:!min-h-[44px] max-md:!min-w-[44px] !px-1.5"
 						>
 							{showCurrent ? <EyeOff className="w-4 h-4 shrink-0" /> : <Eye className="w-4 h-4 shrink-0" />}
@@ -159,12 +162,13 @@ export const MustChangePasswordModal: React.FC<MustChangePasswordModalProps> = (
 				/>
 
 				<DenteInput
-					label="Новый личный пароль"
+					label={t("auth.mustChangeNewLabel")}
 					type={showNew ? "text" : "password"}
+					dir="ltr"
 					autoComplete="new-password"
 					value={newPassword}
 					onChange={(e) => setNewPassword(e.target.value)}
-					placeholder="Не менее 8 символов"
+					placeholder={t("auth.passwordMinHint")}
 					disabled={submitting}
 					data-testid="must-change-password-new"
 					rightSlot={
@@ -173,7 +177,7 @@ export const MustChangePasswordModal: React.FC<MustChangePasswordModalProps> = (
 							variant="ghost"
 							size="sm"
 							onClick={() => setShowNew((v) => !v)}
-							aria-label={showNew ? "Скрыть пароль" : "Показать пароль"}
+							aria-label={showNew ? t("common.hidePassword") : t("common.showPassword")}
 							className="!h-7 !min-h-0 max-md:!h-11 max-md:!min-h-[44px] max-md:!min-w-[44px] !px-1.5"
 						>
 							{showNew ? <EyeOff className="w-4 h-4 shrink-0" /> : <Eye className="w-4 h-4 shrink-0" />}
@@ -182,12 +186,13 @@ export const MustChangePasswordModal: React.FC<MustChangePasswordModalProps> = (
 				/>
 
 				<DenteInput
-					label="Повторите новый пароль"
+					label={t("auth.mustChangeConfirmLabel")}
 					type={showNew ? "text" : "password"}
+					dir="ltr"
 					autoComplete="new-password"
 					value={confirmPassword}
 					onChange={(e) => setConfirmPassword(e.target.value)}
-					placeholder="Повторите пароль"
+					placeholder={t("auth.mustChangeConfirmPlaceholder")}
 					disabled={submitting}
 					data-testid="must-change-password-confirm"
 				/>

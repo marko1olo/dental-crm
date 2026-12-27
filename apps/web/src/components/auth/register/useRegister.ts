@@ -13,6 +13,7 @@ import { useOnboardingStore } from "../../../store/onboardingStore";
 import { disableDemoShowcaseMode } from "../../../utils/demoModeModules/predicates";
 import { detectBrowserClinicTimezone } from "../../../utils/browserTimezone";
 import { showToast, type ToastType } from "../../GlobalToast";
+import { defaultClinicI18nStore, useTranslation, type ShellTranslateFn } from "../../../i18n";
 import { normalizeContactInput, type PracticeScale, type RegisterProps } from "./registerHelpers";
 
 export const NETWORK_REGISTRATION_ERROR_MESSAGE =
@@ -55,27 +56,29 @@ export interface SubmitClinicRegistrationDeps {
 		scale: PracticeScale;
 		data: RegisterClinicResult;
 	}) => void;
+	readonly t?: ShellTranslateFn | undefined;
 }
 
 export async function submitClinicRegistration(
 	input: SubmitClinicRegistrationInput,
 	deps: SubmitClinicRegistrationDeps,
 ): Promise<SubmitClinicRegistrationOutcome> {
+	const translate: ShellTranslateFn = deps.t ?? defaultClinicI18nStore.t;
 	const trimmedName = input.name.trim();
 	const { loginIdentifier, normalizedPhone } = normalizeContactInput(input.email);
 	const clinicTitle = trimmedName
-		? (input.scale === "solo" ? `Кабинет д-ра ${trimmedName}` : trimmedName)
-		: "Стоматологический кабинет";
+		? (input.scale === "solo" ? translate("auth.defaultSoloCabinetTitle", { name: trimmedName }) : trimmedName)
+		: translate("auth.defaultClinicTitle");
 	const ownerTitle = trimmedName
-		? (input.scale === "solo" ? trimmedName : `Главврач (${trimmedName})`)
-		: (input.scale === "solo" ? "Доктор" : "Главврач");
+		? (input.scale === "solo" ? trimmedName : translate("auth.defaultChiefOwner", { name: trimmedName }))
+		: (input.scale === "solo" ? translate("common.doctorFallback") : translate("auth.defaultChiefRole"));
 
 	if (!loginIdentifier) {
-		const message = "Укажите email или телефон для входа";
+		const message = translate("auth.errEnterEmailOrPhone");
 		return { outcome: "validation_error", message };
 	}
 	if (!input.password || input.password.length < 8) {
-		const message = "Пароль должен быть не короче 8 символов.";
+		const message = translate("auth.errPasswordMin8");
 		return { outcome: "validation_error", message };
 	}
 
@@ -99,22 +102,22 @@ export async function submitClinicRegistration(
 				scale: input.scale,
 				data: regRes.data,
 			});
-			deps.notify("Кабинет создан. Можно начинать работу.", "success");
+			deps.notify(translate("auth.toastCabinetCreated"), "success");
 			return { outcome: "online_success", organizationId: regRes.data.organizationId, clinicTitle };
 		}
-		const message = sanitizeServerErrorMessage(regRes.message, DEFAULT_REGISTRATION_ERROR_MESSAGE);
+		const message = sanitizeServerErrorMessage(regRes.message, translate("auth.errDefaultRegistration"));
 		return { outcome: "server_error", status: regRes.status, message };
 	} catch (err: unknown) {
 		if (isNetworkUnavailableError(err)) {
 			deps.warn("[useRegister] Network unavailable during clinic registration", err);
 			return {
 				outcome: "network_error",
-				message: NETWORK_REGISTRATION_ERROR_MESSAGE,
+				message: translate("auth.errNetworkRegistration"),
 			};
 		}
 		deps.warn("[useRegister] Registration rejected by server or malformed response", err);
 		const rawMessage = err instanceof Error ? err.message : null;
-		const message = sanitizeServerErrorMessage(rawMessage, DEFAULT_REGISTRATION_ERROR_MESSAGE);
+		const message = sanitizeServerErrorMessage(rawMessage, translate("auth.errDefaultRegistration"));
 		const status = err instanceof HttpResponseError ? err.status : undefined;
 		return {
 			outcome: "server_error",
@@ -125,6 +128,7 @@ export async function submitClinicRegistration(
 }
 
 export function useRegister(onSuccess: RegisterProps["onSuccess"]) {
+	const { t } = useTranslation("auth");
 	const [scale, setScale] = useState<PracticeScale>("solo");
 	const [name, setName] = useState("");
 	const [email, setEmail] = useState("");
@@ -145,6 +149,7 @@ export function useRegister(onSuccess: RegisterProps["onSuccess"]) {
 			const result = await submitClinicRegistration(
 				{ scale, name, email, password, seedDemoData },
 				{
+					t,
 					registerApi: registerClinicApi,
 					notify: (text, type, duration) => showToast(text, type, duration),
 					warn: (msg, err) => clientLogger.warn(msg, err),

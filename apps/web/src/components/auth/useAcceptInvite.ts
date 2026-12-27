@@ -17,24 +17,28 @@ import {
 import { clientLogger } from "../../services/logging/clientLogger";
 import { disableDemoShowcaseMode } from "../../utils/demoModeModules/predicates";
 import { showToast } from "../GlobalToast";
+import { defaultClinicI18nStore, useTranslation, type ShellTranslateFn } from "../../i18n";
 import type { StaffUser } from "./staffPinPad/staffPinPadTypes";
 
 const PIN_PATTERN = /^\d{4,12}$/;
 
-export function validateAcceptInviteForm(input: {
-	readonly fullName: string;
-	readonly password: string;
-	readonly pinCode: string;
-}): string | null {
+export function validateAcceptInviteForm(
+	input: {
+		readonly fullName: string;
+		readonly password: string;
+		readonly pinCode: string;
+	},
+	t: ShellTranslateFn = defaultClinicI18nStore.t,
+): string | null {
 	if (!input.fullName.trim()) {
-		return "Укажите ваше ФИО — оно отобразится в расписании и картах приёма.";
+		return t("auth.inviteErrFullName");
 	}
 	if (!input.password || input.password.length < 8) {
-		return "Пароль должен быть не короче 8 символов.";
+		return t("auth.errPasswordMin8");
 	}
 	const cleanPin = input.pinCode.trim();
 	if (cleanPin.length > 0 && !PIN_PATTERN.test(cleanPin)) {
-		return "PIN-код должен состоять из 4–12 цифр или оставаться пустым.";
+		return t("auth.inviteErrPinFormat");
 	}
 	return null;
 }
@@ -42,6 +46,7 @@ export function validateAcceptInviteForm(input: {
 export function getInviteTerminalStateCopy(
 	status: Exclude<InvitePreviewStatus, "valid">,
 	serverMessage: string | null,
+	t: ShellTranslateFn = defaultClinicI18nStore.t,
 ): {
 	readonly title: string;
 	readonly description: string;
@@ -52,43 +57,35 @@ export function getInviteTerminalStateCopy(
 	switch (status) {
 		case "accepted":
 			return {
-				title: "Приглашение уже принято",
-				description:
-					serverMessage ||
-					"Учётная запись по этой ссылке уже создана. Войдите в систему по своей почте и паролю.",
-				primaryLabel: "Войти в систему",
-				badgeLabel: "Уже использовано",
+				title: t("auth.inviteAcceptedTitle"),
+				description: serverMessage || t("auth.inviteAcceptedDesc"),
+				primaryLabel: t("auth.inviteSignInBtn"),
+				badgeLabel: t("auth.inviteAcceptedBadge"),
 				badgeTone: "info",
 			};
 		case "revoked":
 			return {
-				title: "Приглашение отозвано",
-				description:
-					serverMessage ||
-					"Администратор отозвал эту ссылку. Запросите новую ссылку-приглашение у администратора клиники.",
-				primaryLabel: "Перейти ко входу",
-				badgeLabel: "Отозвано",
+				title: t("auth.inviteRevokedTitle"),
+				description: serverMessage || t("auth.inviteRevokedDesc"),
+				primaryLabel: t("auth.inviteGoToLogin"),
+				badgeLabel: t("auth.inviteRevokedBadge"),
 				badgeTone: "danger",
 			};
 		case "expired":
 			return {
-				title: "Срок действия ссылки истёк",
-				description:
-					serverMessage ||
-					"Ссылка действовала 7 дней и больше не активна. Попросите администратора клиники прислать новую ссылку.",
-				primaryLabel: "Перейти ко входу",
-				badgeLabel: "Истекло",
+				title: t("auth.inviteExpiredTitle"),
+				description: serverMessage || t("auth.inviteExpiredDesc"),
+				primaryLabel: t("auth.inviteGoToLogin"),
+				badgeLabel: t("auth.inviteExpiredBadge"),
 				badgeTone: "warning",
 			};
 		case "not_found":
 		default:
 			return {
-				title: "Ссылка недействительна",
-				description:
-					serverMessage ||
-					"Приглашение не найдено — возможно, адрес скопирован не полностью. Запросите новую ссылку у администратора клиники.",
-				primaryLabel: "Перейти ко входу",
-				badgeLabel: "Не найдено",
+				title: t("auth.inviteNotFoundTitle"),
+				description: serverMessage || t("auth.inviteNotFoundDesc"),
+				primaryLabel: t("auth.inviteGoToLogin"),
+				badgeLabel: t("auth.inviteNotFoundBadge"),
 				badgeTone: "danger",
 			};
 	}
@@ -108,6 +105,7 @@ export function useAcceptInvite({
 	onSuccess,
 	initialPreview,
 }: UseAcceptInviteOptions) {
+	const { t } = useTranslation("auth");
 	const [preview, setPreview] = useState<InvitePreviewResult | null>(
 		initialPreview ?? null,
 	);
@@ -131,7 +129,7 @@ export function useAcceptInvite({
 					role: null,
 					email: null,
 					expiresAt: null,
-					message: "В ссылке не указан код приглашения.",
+					message: t("auth.inviteErrMissingToken"),
 				});
 				setChecking(false);
 				return;
@@ -155,7 +153,7 @@ export function useAcceptInvite({
 				setCheckError(
 					sanitizeServerErrorMessage(
 						rawMsg,
-						"Не удалось проверить ссылку приглашения — нет связи с сервером. Нажмите «Повторить».",
+						t("auth.inviteErrCheckNetwork"),
 					),
 				);
 			} finally {
@@ -164,7 +162,7 @@ export function useAcceptInvite({
 				}
 			}
 		},
-		[token],
+		[token, t],
 	);
 
 	useEffect(() => {
@@ -187,11 +185,14 @@ export function useAcceptInvite({
 		if (inFlightRef.current || loading) return;
 
 		setFormError(null);
-		const validationError = validateAcceptInviteForm({
-			fullName,
-			password,
-			pinCode,
-		});
+		const validationError = validateAcceptInviteForm(
+			{
+				fullName,
+				password,
+				pinCode,
+			},
+			t,
+		);
 		if (validationError) {
 			setFormError(validationError);
 			return;
@@ -225,7 +226,7 @@ export function useAcceptInvite({
 						: {}),
 				});
 			}
-			showToast("Профиль создан. Добро пожаловать в клинику.", "success");
+			showToast(t("auth.inviteToastActivated"), "success");
 			onSuccess({ organizationId: data.user.organizationId }, data.user);
 		} catch (err: unknown) {
 			clientLogger.warn("[AcceptInvite] Failed to accept invite", err);
@@ -233,7 +234,7 @@ export function useAcceptInvite({
 			const rawMessage = err instanceof Error ? err.message : null;
 			const cleanMessage = sanitizeServerErrorMessage(
 				rawMessage,
-				"Не удалось активировать профиль — проверьте данные и нажмите «Повторить».",
+				t("auth.inviteErrActivateNetwork"),
 			);
 
 			if (status === 410) {

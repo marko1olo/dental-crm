@@ -6,6 +6,7 @@
 import React from "react";
 import { ChevronDown, PhoneCall, ShieldCheck } from "lucide-react";
 import { DenteButton } from "../../ui";
+import { useTranslation } from "../../../i18n";
 import type { ClinicControlPillViewProps } from "./headerStatusTypes.js";
 
 export function SidebarClinicControlPillView({
@@ -15,9 +16,12 @@ export function SidebarClinicControlPillView({
 	className = "",
 	collapsed = false,
 }: ClinicControlPillViewProps) {
+	const { t } = useTranslation("nav");
 	const {
 		isOnline, isReconnecting, connectionLabel, l2PatientSnapshotsCount, isShiftOpen, formattedShiftTime, activeCall,
 	} = status;
+	const netLabel = isOnline ? t("common.online") : t("common.offline");
+	const shiftLabel = isShiftOpen ? t("nav.ccShiftOpenBadge", { time: formattedShiftTime }) : t("nav.ccShiftClosedBadge");
 
 	if (collapsed) {
 		return (
@@ -28,8 +32,8 @@ export function SidebarClinicControlPillView({
 				onClick={onToggleOpen}
 				className={`sidebar-control-pill !w-11 !min-w-[44px] !h-9 !px-0 justify-center mx-auto select-none ${isOpen ? "ring-2 ring-[var(--primary)]" : ""} ${className}`}
 				aria-expanded={isOpen}
-				aria-label="Пульт управления клиникой"
-				title={`Центр управления: ${isOnline ? "Онлайн" : "Офлайн"} • ${isShiftOpen ? "Смена открыта" : "Смена закрыта"}`}
+				aria-label={t("nav.topbarControlCenter")}
+				title={t("nav.ccPillSidebarCollapsedTitle", { net: netLabel, shift: shiftLabel })}
 				data-testid="clinic-control-center-trigger"
 				leftIcon={
 					<span className="inline-flex items-center justify-center gap-1 px-0.5">
@@ -56,8 +60,8 @@ export function SidebarClinicControlPillView({
 			onClick={onToggleOpen}
 			className={`sidebar-control-pill h-8 min-h-[32px] max-h-8 px-2.5 text-xs select-none [&>span.truncate]:flex [&>span.truncate]:w-full [&>span.truncate]:items-center [&>span.truncate]:justify-between [&>span.truncate]:gap-2 ${isOpen ? "ring-2 ring-[var(--primary)]" : ""} ${className}`}
 			aria-expanded={isOpen}
-			aria-label="Пульт управления клиникой"
-			title={`Центр управления: ${isOnline ? "Онлайн" : "Офлайн"} • ${isShiftOpen ? "Смена открыта" : "Смена закрыта"} • Локально: ${l2PatientSnapshotsCount} карт`}
+			aria-label={t("nav.topbarControlCenter")}
+			title={t("nav.ccPillSidebarTitle", { net: netLabel, shift: shiftLabel, count: l2PatientSnapshotsCount })}
 			data-testid="clinic-control-center-trigger"
 		>
 			<div className="sidebar-pill-info flex items-center gap-2 min-w-0">
@@ -76,7 +80,7 @@ export function SidebarClinicControlPillView({
 					<PhoneCall size={12} className="text-current animate-bounce shrink-0" />
 				) : (
 					<span
-						title={isShiftOpen ? `Касса: смена открыта (${formattedShiftTime})` : "Касса: смена закрыта"}
+						title={isShiftOpen ? t("nav.ccCashboxTitleOpen", { time: formattedShiftTime }) : t("nav.ccCashboxTitleClosed")}
 						className="inline-flex items-center"
 					>
 						<ShieldCheck size={14} className="text-current shrink-0" />

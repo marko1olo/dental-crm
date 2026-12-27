@@ -5,6 +5,7 @@ import { DenteInput } from "../../ui/DenteInput";
 import { DENTE_CLINIC_TOKEN_KEY, DENTE_PRIVACY_SHIELD_LOCKED_KEY, DENTE_STAFF_TOKEN_KEY, safeLocalStorageRemoveItem, safeLocalStorageSetItem } from "../../../lib/safeLocalStorage";
 import { staffLoginApi } from "../../../services/authApi";
 import { showToast } from "../../GlobalToast";
+import { useTranslation } from "../../../i18n";
 import { AuthArtBackground } from "../AuthArtBackground";
 import { DoctorPrivacyShieldPinPad } from "../DoctorPrivacyShieldPinPad";
 import type { DoctorPrivacyShieldProps } from "../doctorPrivacyShieldHelpers";
@@ -21,6 +22,7 @@ export function DoctorPrivacyShield({
 	onFullLock,
 	className = "",
 }: DoctorPrivacyShieldProps) {
+	const { t } = useTranslation("auth");
 	const [passwordMode, setPasswordMode] = useState(false);
 	const [identityDraft, setIdentityDraft] = useState("");
 	const [passwordDraft, setPasswordDraft] = useState("");
@@ -44,7 +46,7 @@ export function DoctorPrivacyShield({
 	const handlePasswordUnlockSubmit = async (e: React.FormEvent) => {
 		e.preventDefault();
 		if (!effectiveIdentity || !passwordDraft) {
-			setPasswordError("Введите email или телефон и пароль.");
+			setPasswordError(t("auth.errEnterCredentials"));
 			return;
 		}
 		setPasswordLoading(true);
@@ -52,7 +54,7 @@ export function DoctorPrivacyShield({
 		try {
 			const res = await staffLoginApi(effectiveIdentity, passwordDraft);
 			if (!res.ok) {
-				const msg = res.message || "Неверный логин или пароль.";
+				const msg = res.message || t("auth.toastInvalidCredentials");
 				setPasswordError(msg);
 				showToast(msg, "error");
 				return;
@@ -64,12 +66,12 @@ export function DoctorPrivacyShield({
 			safeLocalStorageRemoveItem(DENTE_PRIVACY_SHIELD_LOCKED_KEY);
 			setPasswordDraft("");
 			setPasswordMode(false);
-			showToast("Приём возобновлён по паролю. Все данные на месте.", "success");
+			showToast(t("auth.privacyToastResumedPassword"), "success");
 			onUnlock(res.data.user);
 		} catch (err: unknown) {
 			const msg = err instanceof Error && err.message.trim()
 				? err.message
-				: "Ошибка связи с сервером при входе по паролю.";
+				: t("auth.privacyErrNetworkPassword");
 			setPasswordError(msg);
 			showToast(msg, "error");
 		} finally {
@@ -107,20 +109,22 @@ export function DoctorPrivacyShield({
 						) : null}
 						<DenteInput
 							type="text"
-							label="Email или телефон"
+							dir="ltr"
+							label={t("auth.emailOrPhoneLabel")}
 							value={identityDraft || defaultIdentity}
 							onChange={(e) => setIdentityDraft(e.target.value)}
-							placeholder="doctor@clinic.ru"
+							placeholder={t("auth.reauthLoginPlaceholder")}
 							disabled={passwordLoading}
 							autoComplete="username"
 							data-testid="privacy-shield-password-identity"
 						/>
 						<DenteInput
 							type={showPassword ? "text" : "password"}
-							label="Личный пароль"
+							dir="ltr"
+							label={t("auth.personalPasswordLabel")}
 							value={passwordDraft}
 							onChange={(e) => setPasswordDraft(e.target.value)}
-							placeholder="Введите пароль"
+							placeholder={t("auth.enterPasswordPlaceholder")}
 							disabled={passwordLoading}
 							autoComplete="current-password"
 							data-testid="privacy-shield-password-input"
@@ -130,7 +134,7 @@ export function DoctorPrivacyShield({
 									variant="ghost"
 									size="sm"
 									onClick={() => setShowPassword((v) => !v)}
-									aria-label={showPassword ? "Скрыть пароль" : "Показать пароль"}
+									aria-label={showPassword ? t("common.hidePassword") : t("common.showPassword")}
 									className="!h-7 !min-h-0 max-md:!h-11 max-md:!min-h-[44px] max-md:!min-w-[44px] !px-1.5"
 								>
 									{showPassword ? <EyeOff size={16} /> : <Eye size={16} />}
@@ -147,7 +151,7 @@ export function DoctorPrivacyShield({
 							className="max-md:min-h-[44px] max-md:h-11"
 							data-testid="privacy-shield-password-submit"
 						>
-							Разблокировать по паролю
+							{t("auth.privacyUnlockByPasswordBtn")}
 						</DenteButton>
 						<DenteButton
 							type="button"
@@ -162,7 +166,7 @@ export function DoctorPrivacyShield({
 							}}
 							className="max-md:min-h-[44px] max-md:h-11"
 						>
-							Вернуться к PIN-коду
+							{t("auth.privacyBackToPinBtn")}
 						</DenteButton>
 					</form>
 				) : (
@@ -187,7 +191,7 @@ export function DoctorPrivacyShield({
 								leftIcon={<KeyRound className="w-3.5 h-3.5 shrink-0" />}
 								data-testid="privacy-shield-forgot-pin-btn"
 							>
-								Забыли PIN? Войти по паролю
+								{t("auth.forgotPinUsePassword")}
 							</DenteButton>
 						</div>
 					</>

@@ -327,4 +327,5 @@ export const arAeAuth = {
 	inviteErrCheckNetwork: "تعذر التحقق من رابط الدعوة — لا يوجد اتصال بالخادم. أعد المحاولة.",
 	inviteErrActivateNetwork: "تعذر تفعيل الملف — راجع البيانات وأعد المحاولة.",
 	inviteToastActivated: "تم إنشاء الملف. مرحباً بك في العيادة.",
+	inviteSignInBtn: "تسجيل الدخول",
 } as const;

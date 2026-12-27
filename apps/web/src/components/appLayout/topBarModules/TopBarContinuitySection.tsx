@@ -15,6 +15,7 @@ import {
 } from "../../offline/OfflineConflictResolutionDialog";
 import type { TopBarEmergencyAndSyncProps } from "../types/topBarBaseTypes";
 import { DenteButton } from "../../ui";
+import { useTranslation } from "../../../i18n";
 
 export const TopBarContinuitySection = React.memo(function TopBarContinuitySection({
 	browserContinuityCritical: browserContinuityCriticalProp,
@@ -27,6 +28,7 @@ export const TopBarContinuitySection = React.memo(function TopBarContinuitySecti
 	syncOfflineMutations = async () => {},
 	isSyncingMutations: isSyncingMutationsProp,
 }: Partial<TopBarEmergencyAndSyncProps>) {
+	const { t } = useTranslation("nav");
 	const syncState = useRealtimeSyncAndToastStore(
 		useShallow((s) => ({
 			isOnline: s.isOnline,
@@ -112,11 +114,11 @@ export const TopBarContinuitySection = React.memo(function TopBarContinuitySecti
 	const busy = isPendingVisitSyncing || isSyncingMutations;
 	const label = !isOnline
 		? totalPending > 0
-			? `Офлайн · ${totalPending}`
-			: "Офлайн"
+			? t("nav.topbarOfflineCount", { count: totalPending })
+			: t("common.offline")
 		: busy
-			? "Синхронизация…"
-			: `В очереди: ${totalPending || 1}`;
+			? t("common.syncing")
+			: t("nav.topbarQueueCount", { count: totalPending || 1 });
 
 	return (
 		<>
@@ -130,7 +132,7 @@ export const TopBarContinuitySection = React.memo(function TopBarContinuitySecti
 					void flushPendingVisitSaves({ silent: false });
 				}}
 				className="bg-[var(--paper-soft)] hover:bg-[var(--paper)]"
-				title="Состояние подключения и очереди синхронизации"
+				title={t("nav.topbarContinuityTitle")}
 				leftIcon={
 					!isOnline ? (
 						<WifiOff className="w-3.5 h-3.5 text-[var(--danger)] shrink-0" aria-hidden="true" />

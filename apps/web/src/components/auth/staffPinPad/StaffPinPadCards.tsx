@@ -2,6 +2,7 @@ import React from "react";
 import { UserCheck } from "lucide-react";
 import { DenteButton } from "../../ui/DenteButton";
 import { formatDoctorRole } from "../doctorPrivacyShieldHelpers";
+import { useTranslation } from "../../../i18n";
 import type { StaffUser } from "./staffPinPadTypes";
 
 interface StaffPinPadCardProps {
@@ -12,11 +13,12 @@ interface StaffPinPadCardProps {
 }
 
 export function StaffPinPadCard({ staff, isSelected, pinHint, onSelect }: StaffPinPadCardProps) {
-	const fullName = typeof staff?.fullName === "string" ? staff.fullName : "Без имени";
+	const { t } = useTranslation("auth");
+	const fullName = typeof staff?.fullName === "string" ? staff.fullName : t("common.unnamed");
 	const initials = fullName
 		? fullName.split(" ").filter(Boolean).map((p) => p[0] ?? "").join("").slice(0, 2)
 		: "??";
-	const roleText = typeof staff?.role === "string" ? formatDoctorRole(staff.role) : "";
+	const roleText = typeof staff?.role === "string" ? formatDoctorRole(staff.role, t) : "";
 	const roleAndPin = pinHint ? `${roleText} · ${pinHint}` : roleText;
 
 	return (
@@ -24,7 +26,8 @@ export function StaffPinPadCard({ staff, isSelected, pinHint, onSelect }: StaffP
 			variant="secondary"
 			size="md"
 			fullWidth
-			className={`auth-staff-card h-auto justify-start text-left ${isSelected ? "active border-[var(--primary)] bg-[var(--primary-soft)]" : ""}`}
+			multiline
+			className={`auth-staff-card h-auto justify-start text-start ${isSelected ? "active border-[var(--primary)] bg-[var(--primary-soft)]" : ""}`}
 			onClick={() => onSelect(staff)}
 		>
 			<div

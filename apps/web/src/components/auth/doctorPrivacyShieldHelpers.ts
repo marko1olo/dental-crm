@@ -9,6 +9,7 @@ import {
 	DENTE_PRIVACY_SHIELD_LOCKED_KEY,
 	safeLocalStorageGetItem,
 } from "../../lib/safeLocalStorage";
+import { defaultClinicI18nStore, type ShellTranslateFn } from "../../i18n";
 
 export {
 	DENTE_INACTIVITY_TIMEOUT_KEY,
@@ -45,19 +46,22 @@ export function getDoctorInitials(name?: string | null): string {
 	return (parts[0]?.slice(0, 2) || "ВР").toUpperCase();
 }
 
-export function formatDoctorRole(role?: string | null): string {
+export function formatDoctorRole(
+	role?: string | null,
+	t: ShellTranslateFn = defaultClinicI18nStore.t,
+): string {
 	switch (role) {
 		case "doctor":
-			return "Врач-стоматолог";
+			return t("auth.roleDoctorDental");
 		case "assistant":
-			return "Ассистент врача";
+			return t("auth.roleAssistantDental");
 		case "admin":
-			return "Администратор клиники";
+			return t("auth.roleClinicAdmin");
 		case "director":
 		case "owner":
-			return "Главный врач / Руководитель";
+			return t("auth.roleChiefDirector");
 		default:
-			return role || "Клинический специалист";
+			return role || t("auth.roleClinicalSpecialist");
 	}
 }
 

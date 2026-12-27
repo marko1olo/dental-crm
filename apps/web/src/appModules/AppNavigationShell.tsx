@@ -31,6 +31,7 @@ import { useModalOrchestratorStore } from "../store/modalOrchestratorStore";
 import type { ActiveCitoAlert } from "../hooks/useLanP2P";
 import { initCapacitorHardwareBackStack } from "../native/mobile/modalBackStack";
 import { initCapacitorShellPlugins } from "../native/mobile/deviceAndNetworkBridge";
+import { useTranslation } from "../i18n";
 
 const TelephonyDrawer = lazyWithRetry(() =>
 	import("../components/telephony/TelephonyDrawer").then((m) => ({
@@ -60,6 +61,7 @@ interface AppNavigationShellProps {
 }
 
 export function AppNavigationShell({ appLogic, sessionAuth }: AppNavigationShellProps) {
+	const { t } = useTranslation("nav");
 	const {
 		sidebarCollapsed,
 		toggleSidebarCollapsed,
@@ -337,12 +339,12 @@ export function AppNavigationShell({ appLogic, sessionAuth }: AppNavigationShell
 				allowedViews={allowedMobileViews}
 			/>
 			{(isCallDrawerOpen || hasActiveCall) && (
-				<Suspense fallback={<OverlayLoadingFallback label="Открытие телефонии…" />}>
+				<Suspense fallback={<OverlayLoadingFallback label={t("nav.loadingTelephony")} />}>
 					<TelephonyDrawer />
 				</Suspense>
 			)}
 			{isTabletHandoffOpen && (
-				<Suspense fallback={<OverlayLoadingFallback label="Открытие передачи на планшет…" />}>
+				<Suspense fallback={<OverlayLoadingFallback label={t("nav.loadingTabletHandoff")} />}>
 					<TabletPatientHandoffOverlay
 						isOpen={isTabletHandoffOpen}
 						onClose={handleCloseTabletHandoff}
