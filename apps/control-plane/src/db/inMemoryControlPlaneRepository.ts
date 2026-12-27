@@ -48,6 +48,20 @@ import {
 	type PartnerDashboardResult,
 	type ReserveTenantSlugResult,
 } from "./controlPlaneRepository.js";
+import {
+	DEFAULT_CHANNEL_ROLLOUT_PCT,
+	type CanaryRollbackStatsQuery,
+	type FleetCanaryRollbackStats,
+	type FleetNodeReleaseHeartbeatInput,
+	type FleetNodeReleaseHeartbeatRecord,
+	type ListReleaseArtifactsFilter,
+	type PublishReleaseArtifactInput,
+	type ReleaseArtifactWithRollout,
+	type ReleasePlatform,
+	type SetReleaseKillSwitchInput,
+	type TenantReleasePinRecord,
+	type UpsertTenantReleasePinInput,
+} from "../types/releaseTypes.js";
 
 interface StoredPartner {
 	readonly record: B2BPartnerRecord;
@@ -75,6 +89,9 @@ export class InMemoryControlPlaneRepository implements ControlPlaneRepository {
 	private readonly slugOwners = new Map<string, string>();
 	private readonly androidPkgOwners = new Map<string, string>();
 	private readonly fleetNodes = new Map<string, FleetNodeRecord>();
+	private readonly releaseArtifacts = new Map<string, ReleaseArtifactWithRollout>();
+	private readonly tenantReleasePins = new Map<string, TenantReleasePinRecord>();
+	private readonly fleetReleaseHeartbeats = new Map<string, FleetNodeReleaseHeartbeatRecord>();
 	private invoiceSeq = 1000;
 	private readonly paymentBaseUrl: string;
 
@@ -541,6 +558,230 @@ export class InMemoryControlPlaneRepository implements ControlPlaneRepository {
 		};
 		this.fleetNodes.set(key, record);
 		return record;
+	}
+
+	async publishReleaseArtifact(
+		input: PublishReleaseArtifactInput,
+	): Promise<ReleaseArtifactWithRollout> {
+		const { manifest } = input;
+		let maxSeq = 0;
+		for (const entry of this.releaseArtifacts.values()) {
+			if (entry.artifact.platform !== manifest.platform || entry.artifact.channel !== manifest.channel) {
+				continue;
+			}
+			if (entry.artifact.versionSeq > maxSeq) {
+				maxSeq = entry.artifact.versionSeq;
+			}
+			if (entry.artifact.version === manifest.version) {
+				throw new ControlPlaneBillingError(
+					409,
+					"RELEASE_ALREADY_EXISTS",
+					`Релиз ${manifest.version} для ${manifest.platform}/${manifest.channel} уже опубликован.`,
+				);
+			}
+		}
+		if (manifest.versionSeq <= maxSeq) {
+			throw new ControlPlaneBillingError(
+				409,
+				"VERSION_SEQ_DOWNGRADE",
+				`Номер последовательности ${manifest.versionSeq} должен быть строго больше текущего ${maxSeq}.`,
+				{ currentMaxVersionSeq: maxSeq, receivedVersionSeq: manifest.versionSeq },
+			);
+		}
+		const id = randomUUID();
+		const nowIso = new Date().toISOString();
+		const metadataCopy: Record<string, unknown> = {};
+		if (input.metadata) {
+			for (const [k, v] of Object.entries(input.metadata)) {
+				metadataCopy[k] = v;
+			}
+		}
+		const stored: ReleaseArtifactWithRollout = {
+			artifact: {
+				id,
+				platform: manifest.platform,
+				channel: manifest.channel,
+				version: manifest.version,
+				versionSeq: manifest.versionSeq,
+				sha256: manifest.sha256.toLowerCase(),
+				sizeBytes: manifest.sizeBytes,
+				minNativeVersionCode: manifest.minNativeVersionCode,
+				minSchemaVersion: manifest.minSchemaVersion,
+				isDelta: manifest.isDelta,
+				mandatory: manifest.mandatory,
+				releaseNotesRu: manifest.releaseNotesRu,
+				artifactUrl: manifest.artifactUrl,
+				blockmapUrl: manifest.blockmapUrl ?? null,
+				keyId: manifest.keyId,
+				signatureEd25519: manifest.signatureEd25519,
+				publishedAtIso: manifest.publishedAtIso,
+				expiresAtIso: manifest.expiresAtIso,
+				revokedAtIso: null,
+				metadataJson: metadataCopy,
+				createdAtIso: nowIso,
+			},
+			rollout: {
+				releaseId: id,
+				rolloutPct: input.rolloutPct ?? DEFAULT_CHANNEL_ROLLOUT_PCT[manifest.channel],
+				killSwitchActive: false,
+				killSwitchReason: null,
+				updatedAtIso: nowIso,
+			},
+		};
+		this.releaseArtifacts.set(id, stored);
+		return stored;
+	}
+
+	async listReleaseArtifacts(
+		filter?: ListReleaseArtifactsFilter,
+	): Promise<readonly ReleaseArtifactWithRollout[]> {
+		const out: ReleaseArtifactWithRollout[] = [];
+		for (const entry of this.releaseArtifacts.values()) {
+			if (filter?.platform && entry.artifact.platform !== filter.platform) continue;
+			if (filter?.channel && entry.artifact.channel !== filter.channel) continue;
+			if (!filter?.includeRevoked && entry.artifact.revokedAtIso !== null) continue;
+			out.push(entry);
+		}
+		out.sort((a, b) => {
+			if (b.artifact.versionSeq !== a.artifact.versionSeq) {
+				return b.artifact.versionSeq - a.artifact.versionSeq;
+			}
+			return b.artifact.createdAtIso.localeCompare(a.artifact.createdAtIso);
+		});
+		const limit = Math.max(1, Math.min(200, filter?.limit ?? 100));
+		return out.slice(0, limit);
+	}
+
+	async getReleaseArtifactById(releaseId: string): Promise<ReleaseArtifactWithRollout | null> {
+		return this.releaseArtifacts.get(releaseId) ?? null;
+	}
+
+	async setReleaseKillSwitch(
+		releaseId: string,
+		input: SetReleaseKillSwitchInput,
+	): Promise<ReleaseArtifactWithRollout> {
+		const existing = this.releaseArtifacts.get(releaseId);
+		if (!existing) {
+			throw new ControlPlaneBillingError(404, "RELEASE_NOT_FOUND", "Релиз не найден.");
+		}
+		const updated: ReleaseArtifactWithRollout = {
+			artifact: existing.artifact,
+			rollout: {
+				releaseId,
+				rolloutPct: input.rolloutPct ?? existing.rollout.rolloutPct,
+				killSwitchActive: input.active,
+				killSwitchReason: input.active ? (input.reason ?? "Остановка выпуска администратором.") : null,
+				updatedAtIso: new Date().toISOString(),
+			},
+		};
+		this.releaseArtifacts.set(releaseId, updated);
+		return updated;
+	}
+
+	async upsertTenantReleasePin(
+		input: UpsertTenantReleasePinInput,
+	): Promise<TenantReleasePinRecord> {
+		const key = `${input.tenantId}:${input.platform}`;
+		const existing = this.tenantReleasePins.get(key);
+		const record: TenantReleasePinRecord = {
+			id: existing?.id ?? randomUUID(),
+			tenantId: input.tenantId,
+			platform: input.platform,
+			pinnedVersion: input.pinnedVersion,
+			channel: input.channel,
+			updatedAtIso: new Date().toISOString(),
+		};
+		this.tenantReleasePins.set(key, record);
+		return record;
+	}
+
+	async getTenantReleasePin(
+		tenantId: string,
+		platform: ReleasePlatform,
+	): Promise<TenantReleasePinRecord | null> {
+		return this.tenantReleasePins.get(`${tenantId}:${platform}`) ?? null;
+	}
+
+	async upsertFleetNodeReleaseHeartbeat(
+		input: FleetNodeReleaseHeartbeatInput,
+		nowIso: string = new Date().toISOString(),
+	): Promise<FleetNodeReleaseHeartbeatRecord> {
+		const key = `${input.nodeFingerprint}:${input.platform}`;
+		const existing = this.fleetReleaseHeartbeats.get(key);
+		if (existing && existing.tenantId !== input.tenantId) {
+			throw new ControlPlaneBillingError(
+				409,
+				"FLEET_NODE_OWNERSHIP_CONFLICT",
+				"Узел с таким идентификатором уже зарегистрирован за другой клиникой.",
+			);
+		}
+		const windowStartMs = Date.parse(nowIso) - 24 * 60 * 60 * 1000;
+		const prevRollbackMs = existing?.lastRollbackAtIso ? Date.parse(existing.lastRollbackAtIso) : Number.NaN;
+		const prevInWindow = Number.isFinite(prevRollbackMs) && prevRollbackMs >= windowStartMs;
+		const hasRollback = Boolean(input.rolledBackFromVersion);
+		const rollbackEvents24h = hasRollback
+			? (prevInWindow ? (existing?.rollbackEvents24h ?? 0) + 1 : 1)
+			: (prevInWindow ? (existing?.rollbackEvents24h ?? 0) : 0);
+
+		const record: FleetNodeReleaseHeartbeatRecord = {
+			id: existing?.id ?? randomUUID(),
+			nodeFingerprint: input.nodeFingerprint,
+			tenantId: input.tenantId,
+			platform: input.platform,
+			channel: input.channel,
+			currentVersion: input.currentVersion,
+			migrationHead: input.migrationHead,
+			nativeVersionCode: input.nativeVersionCode,
+			rollbackEvents24h,
+			lastRollbackAtIso: hasRollback ? nowIso : (existing?.lastRollbackAtIso ?? null),
+			rolledBackFromVersion: hasRollback
+				? (input.rolledBackFromVersion ?? null)
+				: (prevInWindow ? (existing?.rolledBackFromVersion ?? null) : null),
+			lastSeenAtIso: nowIso,
+		};
+		this.fleetReleaseHeartbeats.set(key, record);
+		return record;
+	}
+
+	async getFleetCanaryRollbackStats(
+		params: CanaryRollbackStatsQuery,
+	): Promise<FleetCanaryRollbackStats> {
+		const windowHours = Math.max(1, Math.min(168, Math.trunc(params.windowHours ?? 24)));
+		const thresholdBps = Math.max(1, Math.min(10_000, Math.trunc(params.rollbackThresholdBps ?? 200)));
+		const minCanarySample = Math.max(1, Math.min(100_000, Math.trunc(params.minCanarySample ?? 5)));
+		const nowMs = params.nowMs ?? Date.now();
+		const sinceMs = nowMs - windowHours * 60 * 60 * 1000;
+
+		const activeSet = new Set<string>();
+		const rolledBackSet = new Set<string>();
+		for (const hb of this.fleetReleaseHeartbeats.values()) {
+			if (hb.channel !== "canary") continue;
+			if (params.platform && hb.platform !== params.platform) continue;
+			const lastSeenMs = Date.parse(hb.lastSeenAtIso);
+			if (!Number.isFinite(lastSeenMs) || lastSeenMs < sinceMs) continue;
+			activeSet.add(hb.nodeFingerprint);
+			const lastRbMs = hb.lastRollbackAtIso ? Date.parse(hb.lastRollbackAtIso) : Number.NaN;
+			if (hb.rollbackEvents24h > 0 && Number.isFinite(lastRbMs) && lastRbMs >= sinceMs) {
+				rolledBackSet.add(hb.nodeFingerprint);
+			}
+		}
+
+		const activeCanaryNodes = activeSet.size;
+		const rolledBackCanaryNodes = rolledBackSet.size;
+		const rollbackRateBps =
+			activeCanaryNodes > 0
+				? Math.round((rolledBackCanaryNodes * 10_000) / activeCanaryNodes)
+				: 0;
+		return {
+			platform: params.platform ?? "all",
+			windowHours,
+			activeCanaryNodes,
+			rolledBackCanaryNodes,
+			rollbackRateBps,
+			thresholdBps,
+			minCanarySample,
+			killSwitchTriggered: activeCanaryNodes >= minCanarySample && rollbackRateBps >= thresholdBps,
+		};
 	}
 
 	async ensureBaselineSchema(): Promise<void> {

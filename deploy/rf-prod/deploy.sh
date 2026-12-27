@@ -230,7 +230,7 @@ archive_web_assets_for_retention() {
   # Keep hashed Vite /assets/* chunks from the previous build for 7 days so open
   # clinic tabs do not hit ChunkLoadError during rolling deploys (ROT-UPD-003).
   if [[ -z "${WEB_ASSETS_ARCHIVE_DIR:-}" ]]; then
-    log_info "NOTE: Set WEB_ASSETS_ARCHIVE_DIR (mounted at /usr/share/nginx/html/assets) to preserve old /assets/* chunks for ${WEB_ASSETS_RETAIN_DAYS} days."
+    log_info "NOTE: Set WEB_ASSETS_ARCHIVE_DIR (mounted at /srv/dente-web-assets/assets:ro) to preserve old /assets/* chunks for ${WEB_ASSETS_RETAIN_DAYS} days."
     return 0
   fi
   if [[ "$DRY_RUN" -eq 1 ]]; then

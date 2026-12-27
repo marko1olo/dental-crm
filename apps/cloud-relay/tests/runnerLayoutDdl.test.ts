@@ -35,8 +35,9 @@ async function buildRunnerLayout(withDrizzle: boolean): Promise<string> {
 	const appDir = path.join(tmpRoot, "app");
 	await mkdir(path.join(appDir, "apps", "cloud-relay"), { recursive: true });
 	await mkdir(path.join(appDir, "apps", "control-plane"), { recursive: true });
+	await mkdir(path.join(appDir, "packages", "shared"), { recursive: true });
 
-	// Same COPY set as the Dockerfile runner stage: package.json + dist only.
+	// Same COPY set as the Dockerfile runner stage: package.json + dist (+ shared).
 	await cp(
 		path.join(repoRoot, "apps", "cloud-relay", "dist"),
 		path.join(appDir, "apps", "cloud-relay", "dist"),
@@ -55,6 +56,15 @@ async function buildRunnerLayout(withDrizzle: boolean): Promise<string> {
 		path.join(repoRoot, "apps", "control-plane", "package.json"),
 		path.join(appDir, "apps", "control-plane", "package.json"),
 	);
+	await cp(
+		path.join(repoRoot, "packages", "shared", "dist"),
+		path.join(appDir, "packages", "shared", "dist"),
+		{ recursive: true },
+	);
+	await cp(
+		path.join(repoRoot, "packages", "shared", "package.json"),
+		path.join(appDir, "packages", "shared", "package.json"),
+	);
 	if (withDrizzle) {
 		// The Dockerfile fix: ship the DDL SSOT into the runner layout.
 		await cp(
@@ -72,6 +82,10 @@ async function buildRunnerLayout(withDrizzle: boolean): Promise<string> {
 	await symlink(
 		path.join(appDir, "apps", "control-plane"),
 		path.join(nm, "@dental", "control-plane"),
+	);
+	await symlink(
+		path.join(appDir, "packages", "shared"),
+		path.join(nm, "@dental", "shared"),
 	);
 	for (const dep of ["pg", "zod"]) {
 		await symlink(

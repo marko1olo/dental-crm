@@ -32,6 +32,17 @@ const seenHeartbeatNonces = new BoundedTtlMap<string, true>({
 export interface FleetReleasePolicyConfig {
 	readonly latestVersion: string;
 	readonly killSwitchForced?: boolean | undefined;
+	/**
+	 * Optional fleet-wide kill-switch signal fetched from Zero-PHI `dente_control_plane`
+	 * (`apps/control-plane/src/services/releaseManager.ts`). Fail-closed: when true,
+	 * updates are blocked for non-pinned nodes without relaxing tenant FORCE RLS.
+	 */
+	readonly globalKillSwitchActive?: boolean | undefined;
+	/**
+	 * Optional fleet-wide canary rollback rate (0..10000 bps) aggregated across anonymized
+	 * nodes in Zero-PHI `dente_control_plane`. Never leaks foreign tenant IDs.
+	 */
+	readonly globalCanaryRollbackRateBps?: number | undefined;
 	readonly rollbackWindowHours?: number | undefined;
 }
 
@@ -446,6 +457,9 @@ export async function evaluateFleetReleaseCheckInTx(
 	const windowHours = params.policy?.rollbackWindowHours ?? 24;
 	const sinceDate = new Date(Date.now() - windowHours * 60 * 60 * 1000);
 
+	// ROT-UPD-004: Strictly per-org fallback under FORCE RLS (tenant isolation stays intact).
+	// Cross-tenant fleet-wide canary rollback rates and kill-switch authority live strictly in
+	// Zero-PHI `dente_control_plane` (ReleaseManagerService.computeFleetCanaryRollbackStats).
 	const canaryStats = await tx
 		.select({
 			totalCanary: sql<number>`count(*)::int`,
@@ -461,14 +475,25 @@ export async function evaluateFleetReleaseCheckInTx(
 
 	const totalCanary = Number(canaryStats[0]?.totalCanary ?? 0);
 	const rolledBackCanary = Number(canaryStats[0]?.rolledBackCanary ?? 0);
-	const canaryRollbackRateBps =
+	const localCanaryRollbackRateBps =
 		totalCanary > 0
 			? Math.round((rolledBackCanary * 10_000) / totalCanary)
 			: 0;
+	const rawGlobalBps = params.policy?.globalCanaryRollbackRateBps;
+	const globalCanaryRollbackRateBps =
+		typeof rawGlobalBps === "number" && Number.isFinite(rawGlobalBps)
+			? Math.max(0, Math.min(10_000, Math.round(rawGlobalBps)))
+			: undefined;
+	const canaryRollbackRateBps =
+		globalCanaryRollbackRateBps !== undefined
+			? Math.max(localCanaryRollbackRateBps, globalCanaryRollbackRateBps)
+			: localCanaryRollbackRateBps;
 
+	const globalKillSwitchActive = Boolean(params.policy?.globalKillSwitchActive);
 	const rollbackSpikeDetected =
 		Boolean(params.policy?.killSwitchForced) ||
-		(totalCanary > 0 && canaryRollbackRateBps >= CANARY_ROLLBACK_KILL_SWITCH_BPS);
+		globalKillSwitchActive ||
+		(totalCanary > 0 && localCanaryRollbackRateBps >= CANARY_ROLLBACK_KILL_SWITCH_BPS);
 
 	const updateAvailable =
 		effectiveChannel !== "pinned" && targetVersion !== params.currentVersion;
@@ -488,8 +513,9 @@ export async function evaluateFleetReleaseCheckInTx(
 	if (effectiveChannel === "pinned") {
 		reason = "Узел закреплён на фиксированной версии.";
 	} else if (killSwitchActive) {
-		reason =
-			"Автообновление приостановлено: зафиксированы откаты на раннем канале.";
+		reason = globalKillSwitchActive
+			? "Автообновление приостановлено: включена глобальная остановка выпуска."
+			: "Автообновление приостановлено: зафиксированы откаты на раннем канале.";
 	} else if (!updateAvailable) {
 		reason = "Установлена актуальная версия программы.";
 	} else if (!inRolloutBucket) {

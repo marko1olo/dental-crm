@@ -95,6 +95,10 @@ services:
     cpus: "0.5"
     expose:
       - "80"
+    volumes:
+      # 7-day retained archive of previous hashed /assets/* chunks. Mounted separately
+      # from /usr/share/nginx/html/assets so an old/empty volume never shadows fresh image assets.
+      - ${WEB_ASSETS_ARCHIVE_DIR:-web_assets_archive}:/srv/dente-web-assets/assets:ro
     tmpfs:
       - /tmp:rw,noexec,nosuid,size=32m
       - /var/cache/nginx:rw,noexec,nosuid,size=64m
@@ -493,6 +497,7 @@ volumes:
   pg18_tenant_data:
   pg18_wal_archive:
   valkey_data:
+  web_assets_archive:
 
 networks:
   # Public HTTPS ingress strictly for Caddy

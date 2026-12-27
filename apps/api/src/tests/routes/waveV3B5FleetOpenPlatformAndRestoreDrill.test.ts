@@ -472,6 +472,23 @@ describe("Wave V3-B5: Nightly Restore Drill, Hybrid Fleet Telemetry & Open Ecosy
 		assert.equal(canaryDecision.killSwitchActive, true);
 		assert.equal(canaryDecision.updateAllowed, false);
 		assert.ok(canaryDecision.canaryRollbackRateBps >= 1000);
+
+		// U3: global control-plane kill-switch overrides clean org even with 0 local rollbacks
+		const globalBlocked = await withTenantReadCtx(ORG_A_ID, (tx) =>
+			evaluateFleetReleaseCheckInTx(tx, ORG_A_ID, {
+				nodeFingerprint: pinnedFp,
+				currentVersion: "2026.11.0",
+				channelOverride: "stable",
+				policy: {
+					latestVersion: "2026.12.5",
+					globalKillSwitchActive: true,
+					globalCanaryRollbackRateBps: 450,
+				},
+			}),
+		);
+		assert.equal(globalBlocked.killSwitchActive, true);
+		assert.equal(globalBlocked.updateAllowed, false);
+		assert.equal(globalBlocked.canaryRollbackRateBps >= 450, true);
 	});
 
 	test("2. Nightly Restore Drill: streaming DENTETB2 + Media Vault SHA-256 + temp DB cleanup + tamper critical alert", { timeout: 30_000 }, async () => {

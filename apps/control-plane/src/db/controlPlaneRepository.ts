@@ -63,6 +63,29 @@ import {
 	reserveTenantSlugInTx,
 	upsertFleetNodeHeartbeatPg,
 } from "./controlPlaneTenantQueries.js";
+import {
+	getFleetCanaryRollbackStatsPg,
+	getReleaseArtifactByIdPg,
+	getTenantReleasePinPg,
+	listReleaseArtifactsPg,
+	publishReleaseArtifactInTx,
+	setReleaseKillSwitchInTx,
+	upsertFleetNodeReleaseHeartbeatPg,
+	upsertTenantReleasePinInTx,
+} from "./controlPlaneReleaseQueries.js";
+import type {
+	CanaryRollbackStatsQuery,
+	FleetCanaryRollbackStats,
+	FleetNodeReleaseHeartbeatInput,
+	FleetNodeReleaseHeartbeatRecord,
+	ListReleaseArtifactsFilter,
+	PublishReleaseArtifactInput,
+	ReleaseArtifactWithRollout,
+	ReleasePlatform,
+	SetReleaseKillSwitchInput,
+	TenantReleasePinRecord,
+	UpsertTenantReleasePinInput,
+} from "../types/releaseTypes.js";
 
 export {
 	buildSlugSuggestions,
@@ -130,6 +153,23 @@ export interface ControlPlaneRepository {
 	getPartnerDashboard(partnerCode: string): Promise<PartnerDashboardResult>;
 	reserveTenantSlug(input: ReserveTenantSlugInput): Promise<ReserveTenantSlugResult>;
 	upsertFleetNodeHeartbeat(input: FleetNodeHeartbeatInput): Promise<FleetNodeRecord>;
+	publishReleaseArtifact(input: PublishReleaseArtifactInput): Promise<ReleaseArtifactWithRollout>;
+	listReleaseArtifacts(filter?: ListReleaseArtifactsFilter): Promise<readonly ReleaseArtifactWithRollout[]>;
+	getReleaseArtifactById(releaseId: string): Promise<ReleaseArtifactWithRollout | null>;
+	setReleaseKillSwitch(
+		releaseId: string,
+		input: SetReleaseKillSwitchInput,
+	): Promise<ReleaseArtifactWithRollout>;
+	upsertTenantReleasePin(input: UpsertTenantReleasePinInput): Promise<TenantReleasePinRecord>;
+	getTenantReleasePin(
+		tenantId: string,
+		platform: ReleasePlatform,
+	): Promise<TenantReleasePinRecord | null>;
+	upsertFleetNodeReleaseHeartbeat(
+		input: FleetNodeReleaseHeartbeatInput,
+		nowIso?: string,
+	): Promise<FleetNodeReleaseHeartbeatRecord>;
+	getFleetCanaryRollbackStats(params: CanaryRollbackStatsQuery): Promise<FleetCanaryRollbackStats>;
 	ensureBaselineSchema(): Promise<void>;
 	close(): Promise<void>;
 }
@@ -697,6 +737,49 @@ export class PgControlPlaneRepository implements ControlPlaneRepository {
 
 	upsertFleetNodeHeartbeat(input: FleetNodeHeartbeatInput): Promise<FleetNodeRecord> {
 		return upsertFleetNodeHeartbeatPg(this.pool, input);
+	}
+
+	publishReleaseArtifact(input: PublishReleaseArtifactInput): Promise<ReleaseArtifactWithRollout> {
+		return this.withTransaction((client) => publishReleaseArtifactInTx(client, input));
+	}
+
+	listReleaseArtifacts(
+		filter?: ListReleaseArtifactsFilter,
+	): Promise<readonly ReleaseArtifactWithRollout[]> {
+		return listReleaseArtifactsPg(this.pool, filter);
+	}
+
+	getReleaseArtifactById(releaseId: string): Promise<ReleaseArtifactWithRollout | null> {
+		return getReleaseArtifactByIdPg(this.pool, releaseId);
+	}
+
+	setReleaseKillSwitch(
+		releaseId: string,
+		input: SetReleaseKillSwitchInput,
+	): Promise<ReleaseArtifactWithRollout> {
+		return this.withTransaction((client) => setReleaseKillSwitchInTx(client, releaseId, input));
+	}
+
+	upsertTenantReleasePin(input: UpsertTenantReleasePinInput): Promise<TenantReleasePinRecord> {
+		return this.withTransaction((client) => upsertTenantReleasePinInTx(client, input));
+	}
+
+	getTenantReleasePin(
+		tenantId: string,
+		platform: ReleasePlatform,
+	): Promise<TenantReleasePinRecord | null> {
+		return getTenantReleasePinPg(this.pool, tenantId, platform);
+	}
+
+	upsertFleetNodeReleaseHeartbeat(
+		input: FleetNodeReleaseHeartbeatInput,
+		nowIso?: string,
+	): Promise<FleetNodeReleaseHeartbeatRecord> {
+		return upsertFleetNodeReleaseHeartbeatPg(this.pool, input, nowIso);
+	}
+
+	getFleetCanaryRollbackStats(params: CanaryRollbackStatsQuery): Promise<FleetCanaryRollbackStats> {
+		return getFleetCanaryRollbackStatsPg(this.pool, params);
 	}
 
 	async ensureBaselineSchema(): Promise<void> {

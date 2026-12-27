@@ -1,0 +1,289 @@
+# DENTE CRM — Подписанный релизный конвейер (TUF-lite Ed25519 + Authenticode fail-closed).
+#
+# Контракт безопасности:
+#   - Минимальные привилегии permissions: contents: read, persist-credentials: false.
+#   - НЕ печатает фейковые подписи и НЕ подменяет отсутствующие секреты заглушками:
+#     при запуске sign-and-publish без реальных секретов шаг завершается с ошибкой (exit 1).
+#   - Затрагивает только проверки сборки/типов/метаданных и подписанный выпуск в control-plane.
+
+name: Release
+
+on:
+  push:
+    tags:
+      - "v*"
+  workflow_dispatch:
+    inputs:
+      channel:
+        description: "Канал публикации релиза"
+        required: true
+        type: choice
+        default: canary
+        options:
+          - canary
+          - early
+          - stable
+      platform:
+        description: "Целевая платформа артефакта"
+        required: true
+        type: choice
+        default: desktop_win
+        options:
+          - desktop_win
+          - desktop_mac
+          - desktop_linux
+          - web
+          - android_ota
+          - android_apk
+          - hw_agent
+          - pg_runtime
+      dry_run:
+        description: "Только проверки и метаданные (без подписи и публикации)"
+        required: false
+        type: boolean
+        default: true
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: false
+
+env:
+  NODE_VERSION: "24"
+
+jobs:
+  verify-and-metadata:
+    name: Проверки и метаданные артефактов
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+
+      - name: Node ${{ env.NODE_VERSION }}
+        uses: actions/setup-node@v7
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+          cache: "npm"
+
+      - name: npm ci
+        run: npm ci
+
+      - name: Сборка @dental/shared
+        run: npm run build -w @dental/shared
+
+      - name: check:encoding
+        run: npm run check:encoding
+
+      - name: typecheck (@dental/shared)
+        run: npm run typecheck -w @dental/shared
+
+      - name: typecheck (@dental/control-plane)
+        run: npm run typecheck -w @dental/control-plane
+
+      - name: typecheck:tests (@dental/control-plane)
+        run: npm run typecheck:tests -w @dental/control-plane
+
+      - name: Сборка @dental/control-plane
+        run: npm run build -w @dental/control-plane
+
+      - name: typecheck (@dental/cloud-relay)
+        run: npm run typecheck -w @dental/cloud-relay
+
+      - name: Тесты releaseContracts SSOT
+        run: node --max-old-space-size=1024 --test-timeout=10000 --import tsx --test packages/shared/src/release/__tests__/releaseContracts.test.ts
+
+      - name: Формирование SHA-256 метаданных (без фейковой подписи)
+        env:
+          INPUT_CHANNEL: ${{ github.event.inputs.channel || 'canary' }}
+          INPUT_PLATFORM: ${{ github.event.inputs.platform || 'desktop_win' }}
+          GITHUB_REF_NAME: ${{ github.ref_name }}
+          GITHUB_SHA: ${{ github.sha }}
+        run: |
+          node --input-type=module <<'EOF'
+          import { createHash } from "node:crypto";
+          import { readFile, writeFile } from "node:fs/promises";
+          import path from "node:path";
+
+          const refName = process.env.GITHUB_REF_NAME ?? "";
+          const pkgRaw = JSON.parse(await readFile("package.json", "utf8"));
+          const version = refName.startsWith("v") ? refName.slice(1) : String(pkgRaw.version ?? "0.0.0");
+
+          const targets = [
+            "packages/shared/dist/release/index.js",
+            "apps/control-plane/dist/index.js",
+          ];
+          const artifacts = [];
+          for (const rel of targets) {
+            const bytes = await readFile(path.resolve(rel));
+            artifacts.push({
+              path: rel,
+              sizeBytes: bytes.byteLength,
+              sha256: createHash("sha256").update(bytes).digest("hex"),
+            });
+          }
+
+          const metadata = {
+            version,
+            channel: process.env.INPUT_CHANNEL || "canary",
+            platform: process.env.INPUT_PLATFORM || "desktop_win",
+            commitSha: process.env.GITHUB_SHA || "",
+            builtAtIso: new Date().toISOString(),
+            signed: false,
+            artifacts,
+          };
+          await writeFile("/tmp/dente-release-metadata.json", JSON.stringify(metadata, null, 2), "utf8");
+          process.stdout.write(`${JSON.stringify(metadata, null, 2)}\n`);
+          EOF
+
+  sign-and-publish:
+    name: Подпись (Ed25519 / Authenticode) и публикация (fail-closed)
+    needs: verify-and-metadata
+    if: ${{ github.event_name == 'push' || inputs.dry_run == false }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    env:
+      RELEASE_CHANNEL: ${{ github.event.inputs.channel || 'canary' }}
+      RELEASE_PLATFORM: ${{ github.event.inputs.platform || 'desktop_win' }}
+      DENTE_RELEASE_ED25519_PRIVATE_KEY_PEM: ${{ secrets.DENTE_RELEASE_ED25519_PRIVATE_KEY_PEM }}
+      DENTE_RELEASE_KEY_ID: ${{ secrets.DENTE_RELEASE_KEY_ID }}
+      DENTE_RELEASE_ARTIFACT_URL: ${{ secrets.DENTE_RELEASE_ARTIFACT_URL }}
+      DENTE_RELEASE_BLOCKMAP_URL: ${{ secrets.DENTE_RELEASE_BLOCKMAP_URL }}
+      DENTE_RELEASE_SHA256: ${{ secrets.DENTE_RELEASE_SHA256 }}
+      DENTE_RELEASE_SIZE_BYTES: ${{ secrets.DENTE_RELEASE_SIZE_BYTES }}
+      DENTE_RELEASE_VERSION_SEQ: ${{ secrets.DENTE_RELEASE_VERSION_SEQ }}
+      DENTE_RELEASE_MIN_SCHEMA_VERSION: ${{ secrets.DENTE_RELEASE_MIN_SCHEMA_VERSION }}
+      WIN_CSC_LINK: ${{ secrets.WIN_CSC_LINK }}
+      WIN_CSC_KEY_PASSWORD: ${{ secrets.WIN_CSC_KEY_PASSWORD }}
+      WIN_PUBLISHER_NAME: ${{ secrets.WIN_PUBLISHER_NAME }}
+      CONTROL_PLANE_RELEASE_URL: ${{ secrets.CONTROL_PLANE_RELEASE_URL }}
+      CONTROL_PLANE_ADMIN_SECRET: ${{ secrets.CONTROL_PLANE_ADMIN_SECRET }}
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+
+      - name: Fail-closed проверка секретов подписи и публикации
+        run: |
+          missing=()
+          require_env() {
+            local name="$1"
+            if [ -z "${!name:-}" ]; then
+              missing+=("$name")
+            fi
+          }
+
+          require_env DENTE_RELEASE_ED25519_PRIVATE_KEY_PEM
+          require_env DENTE_RELEASE_KEY_ID
+          require_env DENTE_RELEASE_ARTIFACT_URL
+          require_env DENTE_RELEASE_SHA256
+          require_env DENTE_RELEASE_SIZE_BYTES
+          require_env DENTE_RELEASE_VERSION_SEQ
+          require_env DENTE_RELEASE_MIN_SCHEMA_VERSION
+          require_env CONTROL_PLANE_RELEASE_URL
+          require_env CONTROL_PLANE_ADMIN_SECRET
+
+          if [ "${RELEASE_PLATFORM}" = "desktop_win" ] || [ "${RELEASE_PLATFORM}" = "hw_agent" ]; then
+            require_env WIN_CSC_LINK
+            require_env WIN_CSC_KEY_PASSWORD
+            require_env WIN_PUBLISHER_NAME
+          fi
+
+          if [ "${#missing[@]}" -gt 0 ]; then
+            echo "::error::Релиз заблокирован (fail-closed): отсутствуют обязательные секреты подписи/публикации: ${missing[*]}"
+            exit 1
+          fi
+
+      - name: Node ${{ env.NODE_VERSION }}
+        uses: actions/setup-node@v7
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+          cache: "npm"
+
+      - name: npm ci и сборка @dental/shared + @dental/control-plane
+        run: |
+          npm ci
+          npm run build -w @dental/shared
+          npm run build -w @dental/control-plane
+
+      - name: Ed25519 подпись TUF-lite манифеста и публикация в control-plane
+        run: |
+          node --input-type=module <<'EOF'
+          import { signReleaseManifestEd25519, signedReleaseManifestSchema } from "@dental/control-plane";
+
+          const refName = process.env.GITHUB_REF_NAME ?? "";
+          if (!refName.startsWith("v")) {
+            throw new Error(`Ожидался тег вида v*, получено: ${refName}`);
+          }
+          const version = refName.slice(1);
+          const versionSeq = Number.parseInt(process.env.DENTE_RELEASE_VERSION_SEQ ?? "", 10);
+          const sizeBytes = Number.parseInt(process.env.DENTE_RELEASE_SIZE_BYTES ?? "", 10);
+          if (!Number.isSafeInteger(versionSeq) || versionSeq <= 0) {
+            throw new Error("Некорректный DENTE_RELEASE_VERSION_SEQ");
+          }
+          if (!Number.isSafeInteger(sizeBytes) || sizeBytes <= 0) {
+            throw new Error("Некорректный DENTE_RELEASE_SIZE_BYTES");
+          }
+
+          const now = Date.now();
+          const publishedAtIso = new Date(now).toISOString();
+          const expiresAtIso = new Date(now + 48 * 60 * 60 * 1000).toISOString();
+          const blockmapUrl = process.env.DENTE_RELEASE_BLOCKMAP_URL?.trim();
+
+          const unsigned = {
+            version,
+            versionSeq,
+            channel: process.env.RELEASE_CHANNEL || "canary",
+            platform: process.env.RELEASE_PLATFORM || "desktop_win",
+            minNativeVersionCode: 0,
+            minSchemaVersion: process.env.DENTE_RELEASE_MIN_SCHEMA_VERSION ?? "",
+            artifactUrl: process.env.DENTE_RELEASE_ARTIFACT_URL ?? "",
+            ...(blockmapUrl ? { blockmapUrl } : {}),
+            sha256: (process.env.DENTE_RELEASE_SHA256 ?? "").trim().toLowerCase(),
+            sizeBytes,
+            isDelta: false,
+            releaseNotesRu: `Выпуск ${version}`,
+            mandatory: false,
+            keyId: process.env.DENTE_RELEASE_KEY_ID ?? "",
+            publishedAtIso,
+            expiresAtIso,
+          };
+
+          const signed = signReleaseManifestEd25519(
+            unsigned,
+            process.env.DENTE_RELEASE_ED25519_PRIVATE_KEY_PEM ?? "",
+          );
+          const parsed = signedReleaseManifestSchema.safeParse(signed);
+          if (!parsed.success) {
+            throw new Error(`Подписанный манифест не прошёл схему: ${JSON.stringify(parsed.error.issues)}`);
+          }
+
+          const endpoint = `${(process.env.CONTROL_PLANE_RELEASE_URL ?? "").replace(/\/+$/, "")}/api/control-plane/releases`;
+          const response = await fetch(endpoint, {
+            method: "POST",
+            headers: {
+              "content-type": "application/json",
+              "x-control-plane-admin-secret": process.env.CONTROL_PLANE_ADMIN_SECRET ?? "",
+            },
+            body: JSON.stringify({
+              manifest: parsed.data,
+              metadata: {
+                winPublisherConfigured: Boolean(process.env.WIN_PUBLISHER_NAME),
+                commitSha: process.env.GITHUB_SHA ?? "",
+              },
+            }),
+            signal: AbortSignal.timeout(15_000),
+          });
+          if (!response.ok) {
+            const errText = await response.text();
+            throw new Error(`Публикация релиза отклонена (${response.status}): ${errText}`);
+          }
+          process.stdout.write(`Релиз ${version} (${parsed.data.platform}/${parsed.data.channel}) опубликован.\n`);
+          EOF

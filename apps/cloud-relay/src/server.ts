@@ -29,6 +29,7 @@ import {
 } from "./chunkProtocol.js";
 import {
 	parseTrustedProxyCidrsFromEnv,
+	ReleaseManagerService,
 	resolveClientIpWithTrustedProxies,
 	type ControlPlaneRepository,
 } from "@dental/control-plane";
@@ -47,6 +48,10 @@ import {
 	ReserveTenantSlugInputSchema,
 	SaasCheckoutInputSchema,
 } from "./controlPlane/controlPlaneSchema.js";
+import {
+	handleControlPlaneReleaseRoute,
+	isControlPlaneReleasePath,
+} from "./controlPlane/releaseRoutes.js";
 import {
 	buildControlPlanePlansCatalog,
 	createMarketingEventCounters,
@@ -86,6 +91,12 @@ export interface CloudRelayServerConfig {
 	readonly controlPlaneAllowInMemory?: boolean | undefined;
 	readonly controlPlaneEnabled?: boolean | undefined;
 	readonly controlPlaneAutoMigrate?: boolean | undefined;
+	readonly releaseRootPublicKeys?: Readonly<Record<string, string>> | undefined;
+	readonly releaseCanaryWindowHours?: number | undefined;
+	readonly releaseCanaryRollbackThresholdBps?: number | undefined;
+	readonly releaseCanaryMinSampleSize?: number | undefined;
+	readonly releaseAllowedArtifactHosts?: readonly string[] | undefined;
+	readonly globalKillSwitchForced?: boolean | undefined;
 	readonly trustedProxyCidrs?: readonly string[] | undefined;
 	readonly controlPlaneRateLimitPerMinute?: number | undefined;
 	readonly marketingEventRateLimitPerMinute?: number | undefined;
@@ -232,6 +243,7 @@ export class CloudRelayServer {
 	private readonly relayPrivateKey: KeyObject | undefined;
 	private readonly relayPublicKey: KeyObject | undefined;
 	readonly saasBilling: ControlPlaneSaasBillingService | null;
+	readonly releaseManager: ReleaseManagerService | null;
 	readonly aiGateway: AiGatewayRouter;
 	readonly geminiLiveProxy: GeminiLiveProxy;
 	private readonly trustedProxyCidrs: readonly string[];
@@ -240,6 +252,10 @@ export class CloudRelayServer {
 	private readonly controlPlaneIpRateLimits = new BoundedTtlMap<string, number>({
 		maxEntries: 20_000,
 		ttlMs: 60_000,
+	});
+	private readonly releaseNonceCache = new BoundedTtlMap<string, true>({
+		maxEntries: 50_000,
+		ttlMs: 10 * 60_000,
 	});
 	private readonly marketingEventIpRateLimits = new BoundedTtlMap<string, number>({
 		maxEntries: 50_000,
@@ -274,6 +290,17 @@ export class CloudRelayServer {
 					silentLogs: config.silentLogs,
 					logger: this.logger,
 					defaultLicenseKeyId: config.saasLicenseKeyId,
+				})
+			: null;
+		this.releaseManager = this.saasBilling
+			? new ReleaseManagerService(this.saasBilling.repository, {
+					trustedRootPublicKeys: config.releaseRootPublicKeys,
+					canaryWindowHours: config.releaseCanaryWindowHours,
+					canaryRollbackThresholdBps: config.releaseCanaryRollbackThresholdBps,
+					canaryMinSampleSize: config.releaseCanaryMinSampleSize,
+					globalKillSwitchForced: config.globalKillSwitchForced,
+					allowedArtifactHosts: config.releaseAllowedArtifactHosts,
+					logger: this.logger,
 				})
 			: null;
 		this.registry = new RelayRegistry();
@@ -1299,6 +1326,27 @@ export class CloudRelayServer {
 		const idempotencyKey = this.readOptionalHeaderString(req, "idempotency-key");
 
 		try {
+			if (this.releaseManager && isControlPlaneReleasePath(pathOnly)) {
+				const handled = await handleControlPlaneReleaseRoute({
+					req,
+					res,
+					rawUrl,
+					pathOnly,
+					releaseManager: this.releaseManager,
+					expectedAdminSecret:
+						this.config.controlPlaneAdminSecret ??
+						process.env.DENTE_CONTROL_PLANE_ADMIN_SECRET,
+					clinicPublicKeys: this.config.clinicPublicKeys,
+					seenNonces: this.releaseNonceCache,
+					logger: this.logger,
+					isRateLimited: (incoming) => this.isControlPlaneRateLimited(incoming),
+					readLimitedBodyText: (incoming, maxBytes) =>
+						this.readLimitedBodyText(incoming, maxBytes),
+					sendJson,
+				});
+				if (handled) return;
+			}
+
 			if (req.method === "GET" && pathOnly === "/api/control-plane/plans") {
 				if (this.isControlPlaneRateLimited(req, Math.max(this.controlPlaneRateLimitPerMinute, 120))) {
 					sendJson(res, 429, { ok: false, error: "RATE_LIMIT_EXCEEDED" }, { "retry-after": "60" });
@@ -1516,6 +1564,20 @@ export function loadCloudRelayServerConfigFromEnv(): CloudRelayServerConfig {
 		}
 	}
 
+	const releaseRootKeysRaw = process.env.CONTROL_PLANE_RELEASE_ROOT_PUBLIC_KEYS_JSON;
+	let releaseRootPublicKeys: Record<string, string> | undefined;
+	if (releaseRootKeysRaw && releaseRootKeysRaw.trim().length > 0) {
+		const parsed: unknown = JSON.parse(releaseRootKeysRaw);
+		const validated = z.record(z.string()).safeParse(parsed);
+		if (validated.success) {
+			releaseRootPublicKeys = validated.data;
+		}
+	}
+	const releaseAllowedHostsRaw = process.env.DENTE_RELEASE_ALLOWED_ARTIFACT_HOSTS?.trim();
+	const releaseAllowedArtifactHosts = releaseAllowedHostsRaw
+		? releaseAllowedHostsRaw.split(",").map((h) => h.trim()).filter((h) => h.length > 0)
+		: undefined;
+
 	const sessionKeysRaw = process.env.GATEWAY_SESSION_TOKEN_PUBLIC_KEYS_JSON;
 	let sessionTokenPublicKeys: Record<string, string> | undefined;
 	if (sessionKeysRaw && sessionKeysRaw.trim().length > 0) {
@@ -1572,6 +1634,18 @@ export function loadCloudRelayServerConfigFromEnv(): CloudRelayServerConfig {
 		controlPlaneDatabaseUrl: process.env.CONTROL_PLANE_DATABASE_URL || undefined,
 		controlPlaneEnabled: process.env.CLOUD_RELAY_DISABLE_CONTROL_PLANE_API !== "true",
 		controlPlaneAutoMigrate: process.env.CONTROL_PLANE_AUTO_MIGRATE === "true",
+		releaseRootPublicKeys,
+		releaseCanaryWindowHours: process.env.DENTE_RELEASE_CANARY_WINDOW_HOURS
+			? Number(process.env.DENTE_RELEASE_CANARY_WINDOW_HOURS)
+			: undefined,
+		releaseCanaryRollbackThresholdBps: process.env.DENTE_RELEASE_CANARY_ROLLBACK_THRESHOLD_BPS
+			? Number(process.env.DENTE_RELEASE_CANARY_ROLLBACK_THRESHOLD_BPS)
+			: undefined,
+		releaseCanaryMinSampleSize: process.env.DENTE_RELEASE_CANARY_MIN_SAMPLE
+			? Number(process.env.DENTE_RELEASE_CANARY_MIN_SAMPLE)
+			: undefined,
+		releaseAllowedArtifactHosts,
+		globalKillSwitchForced: process.env.DENTE_RELEASE_GLOBAL_KILL_SWITCH === "true",
 		controlPlaneAllowInMemory:
 			process.env.CONTROL_PLANE_REQUIRE_DB !== "true" &&
 			process.env.CONTROL_PLANE_ALLOW_IN_MEMORY === "true",

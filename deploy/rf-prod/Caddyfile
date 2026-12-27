@@ -438,9 +438,9 @@ dentecrm.ru {
 		default        0
 	}
 
-	# Admin-only control-plane mutations are blocked at the public website edge
+	# Admin-only and fleet/release control-plane routes are blocked at the public website edge
 	@cp_admin_only {
-		path_regexp ^/api/control-plane/(checkout/[^/]+/confirm|partner/[^/]+/payout|tenants/reserve-slug)/?$
+		path_regexp ^/api/control-plane/(checkout/[^/]+/confirm|partner/[^/]+/payout|tenants/reserve-slug|releases(?:/.*)?|fleet(?:/.*)?|updates(?:/.*)?)/?$
 	}
 	handle @cp_admin_only {
 		respond "Forbidden" 403
