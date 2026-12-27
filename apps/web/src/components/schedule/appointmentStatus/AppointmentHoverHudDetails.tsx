@@ -47,7 +47,7 @@ export function AppointmentHoverHudDetails({
               useAppStore.getState().setCurrentView("finance");
               showToast(`Касса: расчёт ${appointmentPatientName}`, "info");
             }}
-            className={`font-mono shrink-0 ${
+            className={`dente-money font-sans tabular-nums shrink-0 ${
               patientBalance > 0
                 ? "bg-emerald-500/15 text-emerald-700 dark:text-emerald-300 border-emerald-500/40"
                 : patientBalance < 0
@@ -65,7 +65,7 @@ export function AppointmentHoverHudDetails({
                 : "Оплата: 0 ₽"}
           </DenteButton>
         ) : (
-          <span className="text-[11px] text-[var(--ink-muted)] font-mono">Баланс: 0 ₽</span>
+          <span className="dente-money text-[11px] text-[var(--ink-muted)] font-sans tabular-nums">Баланс: 0 ₽</span>
         )}
       </div>
 

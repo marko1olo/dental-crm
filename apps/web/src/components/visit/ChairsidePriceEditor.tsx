@@ -111,7 +111,7 @@ export const ChairsidePriceEditor: React.FC<ChairsidePriceEditorProps> = ({
 						size="sm"
 						onClick={() => onStepPrice(item.id, -500)}
 						title={item.unitPriceRub <= 0 ? "Минимальная цена 0 ₽" : "Снизить цену на 500 ₽"}
-						className="h-7 px-1.5 sm:px-2 max-md:h-11 bg-rose-50 dark:bg-rose-950/40 hover:bg-rose-100 text-rose-700 dark:text-rose-300 border-rose-200 dark:border-rose-800 font-bold font-mono shrink-0"
+						className="h-7 px-1.5 sm:px-2 max-md:h-11 bg-rose-50 dark:bg-rose-950/40 hover:bg-rose-100 text-rose-700 dark:text-rose-300 border-rose-200 dark:border-rose-800 font-bold font-sans tabular-nums shrink-0"
 						data-testid={`btn-step-minus-500-${item.id}`}
 					>
 						-500 ₽
@@ -126,11 +126,11 @@ export const ChairsidePriceEditor: React.FC<ChairsidePriceEditorProps> = ({
 							aria-invalid={priceError ? "true" : undefined}
 							aria-describedby={priceError ? errorId : undefined}
 							containerClassName="!w-16 sm:!w-20"
-							className="!h-7 max-md:!h-11 !px-1 sm:!px-2 text-xs font-bold font-mono text-right bg-transparent border-0"
+							className="!h-7 max-md:!h-11 !px-1 sm:!px-2 text-xs font-bold font-sans tabular-nums text-right bg-transparent border-0"
 							data-testid={`input-unit-price-${item.id}`}
 							title={priceError ?? "Прямое редактирование цены услуги"}
 						/>
-						<span className="text-xs font-mono font-bold text-[var(--ink-muted)] pl-1 pr-1">₽</span>
+						<span className="text-xs font-sans font-bold text-[var(--ink-muted)] pl-1 pr-1">₽</span>
 					</div>
 
 					<DenteButton
@@ -139,7 +139,7 @@ export const ChairsidePriceEditor: React.FC<ChairsidePriceEditorProps> = ({
 						size="sm"
 						onClick={() => onStepPrice(item.id, 500)}
 						title="Увеличить цену на 500 ₽"
-						className="h-7 px-1.5 sm:px-2 max-md:h-11 bg-emerald-50 dark:bg-emerald-950/40 hover:bg-emerald-100 text-emerald-700 dark:text-emerald-300 border-emerald-200 dark:border-emerald-800 font-bold font-mono shrink-0"
+						className="h-7 px-1.5 sm:px-2 max-md:h-11 bg-emerald-50 dark:bg-emerald-950/40 hover:bg-emerald-100 text-emerald-700 dark:text-emerald-300 border-emerald-200 dark:border-emerald-800 font-bold font-sans tabular-nums shrink-0"
 						data-testid={`btn-step-plus-500-${item.id}`}
 					>
 						+500 ₽

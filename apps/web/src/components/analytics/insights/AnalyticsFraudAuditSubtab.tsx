@@ -349,7 +349,7 @@ export const AnalyticsFraudAuditSubtab: React.FC<AnalyticsFraudAuditSubtabProps>
 										<div className="flex items-center justify-between gap-2 sm:contents">
 											<div className="text-right max-sm:text-left">
 												<div className="text-[11px] text-[var(--ink-muted)]">Оценка риска</div>
-												<div className="dente-money font-mono tabular-nums font-semibold text-sm text-[var(--ink)]">
+												<div className="dente-money font-sans tabular-nums font-semibold text-sm text-[var(--ink)]">
 													{formatKopecksToRub(alert.estimatedExposureKopecks)}
 												</div>
 											</div>

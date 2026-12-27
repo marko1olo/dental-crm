@@ -423,7 +423,7 @@ export const PaymentSagaAndMarkingPanel: React.FC<PaymentSagaAndMarkingPanelProp
 										>
 											<div className="flex flex-wrap items-center justify-between gap-2">
 												<div className="flex items-center gap-2 min-w-0">
-													<span className="text-sm font-semibold font-mono tabular-nums text-[var(--ink)]">
+													<span className="dente-money text-sm font-semibold font-sans tabular-nums text-[var(--ink)]">
 														{formatKopecksRu(saga.amountKopecks)}
 													</span>
 													<span className="text-xs text-[var(--ink-muted)] truncate">

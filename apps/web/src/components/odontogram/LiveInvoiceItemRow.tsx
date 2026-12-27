@@ -74,11 +74,11 @@ export const LiveInvoiceItemRow: React.FC<LiveInvoiceItemRowProps> = ({
 				</div>
 			</div>
 			<div className="text-right shrink-0">
-				<span className="text-sm font-bold text-[var(--ink,#0f172a)] font-mono">
+				<span className="dente-money text-sm font-bold text-[var(--ink,#0f172a)] font-sans tabular-nums">
 					{itemSubtotal.toLocaleString("ru-RU")} ₽
 				</span>
 				{item.quantity > 1 && (
-					<div className="text-xs text-[var(--muted,#64748b)] font-mono font-semibold">
+					<div className="dente-money text-xs text-[var(--muted,#64748b)] font-sans tabular-nums font-semibold">
 						{item.price.toLocaleString("ru-RU")} ₽/ед.
 					</div>
 				)}

@@ -50,7 +50,7 @@ export function TelephonyDrawerFinancialAndUpcoming({
 				<div className="grid grid-cols-2 gap-2">
 					<div className="p-2.5 rounded-lg bg-[var(--paper-strong)] border border-[var(--line)]">
 						<span className="text-[10px] text-[var(--muted)] block">Баланс</span>
-						<span className={`text-sm font-mono tracking-tight font-medium ${hasDebt ? "text-[var(--danger)]" : financialSummary.balanceRub > 0 ? "text-[var(--success-ink)]" : "text-[var(--ink)]"}`}>
+						<span className={`dente-money text-sm font-sans tabular-nums whitespace-nowrap tracking-tight font-medium ${hasDebt ? "text-[var(--danger)]" : financialSummary.balanceRub > 0 ? "text-[var(--success-ink)]" : "text-[var(--ink)]"}`}>
 							{hasDebt ? `-${financialSummary.formattedDebt}` : financialSummary.formattedBalance}
 						</span>
 					</div>

@@ -26,7 +26,7 @@ export const SignaturePlanSummary: React.FC<SignaturePlanSummaryProps> = ({ tier
 
 			<div className="text-right">
 				<span className="text-xs text-[var(--muted,#64748b)]">Сумма по смете:</span>
-				<div className="text-lg font-black text-teal-600 dark:text-teal-400 font-mono">
+				<div className="dente-money text-lg font-black text-teal-600 dark:text-teal-400 font-sans tabular-nums">
 					{tier.totalRub.toLocaleString("ru-RU")} ₽
 				</div>
 			</div>

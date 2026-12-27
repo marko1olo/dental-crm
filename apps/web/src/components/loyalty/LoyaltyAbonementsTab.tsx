@@ -313,7 +313,7 @@ export const LoyaltyAbonementsTab: React.FC<LoyaltyAbonementsTabProps> = ({
 													Осталось: {ab.remainingUnits} из {ab.totalUnits}
 												</span>
 												<span>·</span>
-												<span className="dente-money font-mono tabular-nums">
+												<span className="dente-money font-sans tabular-nums">
 													{formatKopecksToRub(priceKop)}
 												</span>
 												{ab.allowFamilyMembers ? (

@@ -120,7 +120,7 @@ export const TaxDeductionCertificateDrawer: React.FC<TaxDeductionCertificateDraw
 				<div className="mt-0.5 sm:mt-1" data-testid="tax-total-amount">
 					<DenteMoney kopecks={totalKopecks} showKopecks size="hero" align="left" />
 				</div>
-				<div className="mt-0.5 sm:mt-1 text-[11px] sm:text-xs text-[var(--ink-muted)] font-mono tabular-nums">
+				<div className="dente-money mt-0.5 sm:mt-1 text-[11px] sm:text-xs text-[var(--ink-muted)] font-sans tabular-nums">
 					{`Обычное лечение (код 1): ${formatKopecksRu(code1Kopecks)} • Дорогостоящее (код 2): ${formatKopecksRu(code2Kopecks)}`}
 				</div>
 			</div>

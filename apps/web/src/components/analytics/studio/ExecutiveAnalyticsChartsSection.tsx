@@ -400,7 +400,7 @@ export const ExecutiveAnalyticsChartsSection: React.FC<ExecutiveAnalyticsChartsS
 													{doc.name}
 												</span>
 											</div>
-											<span className="dente-money font-mono tabular-nums font-bold text-[var(--primary-text)] shrink-0">
+											<span className="dente-money font-sans tabular-nums font-bold text-[var(--primary-text)] shrink-0">
 												{doc.revenueFormatted}
 											</span>
 										</div>

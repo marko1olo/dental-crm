@@ -40,7 +40,7 @@ export const TreatmentPlanContractInstallmentsAndTax: React.FC<TreatmentPlanCont
 							return (
 								<div key={m} className={`p-1.5 rounded-lg border ${isCurrent ? "bg-[var(--primary-soft)] border-[var(--primary)] ring-1 ring-[var(--primary)]/30" : "bg-[var(--paper-soft)] border-[var(--line)]"}`}>
 									<div className="text-[9px] text-[var(--ink-muted)] font-semibold">{m} мес.</div>
-									<div className="text-[11px] font-mono font-bold text-[var(--ink)]">{monthly.toLocaleString("ru-RU")} ₽</div>
+									<div className="dente-money text-[11px] font-sans tabular-nums font-bold text-[var(--ink)]">{monthly.toLocaleString("ru-RU")} ₽</div>
 								</div>
 							);
 						})}
@@ -56,11 +56,11 @@ export const TreatmentPlanContractInstallmentsAndTax: React.FC<TreatmentPlanCont
 							<ShieldCheck size={13} />
 							<span>Налоговый вычет 13% ({tier.ndflDetails?.code === "02" ? "Дорогостоящее лечение" : "Стандартное лечение"}):</span>
 						</div>
-						<span className="font-mono font-bold text-[var(--success-ink,#15803d)] text-xs">+{(tier.ndflRefundRub ?? Math.round(finalTotalRub * 0.13)).toLocaleString("ru-RU")} ₽ к возврату</span>
+						<span className="dente-money font-sans tabular-nums font-bold text-[var(--success-ink,#15803d)] text-xs">+{(tier.ndflRefundRub ?? Math.round(finalTotalRub * 0.13)).toLocaleString("ru-RU")} ₽ к возврату</span>
 					</div>
 					<div className="flex items-baseline justify-between text-[10.5px] text-[var(--ink-muted)]">
 						<span>Чистая стоимость с учётом вычета:</span>
-						<strong className="font-mono text-[var(--ink)] text-xs">{Math.max(0, finalTotalRub - (tier.ndflRefundRub ?? Math.round(finalTotalRub * 0.13))).toLocaleString("ru-RU")} ₽</strong>
+						<strong className="dente-money font-sans tabular-nums text-[var(--ink)] text-xs">{Math.max(0, finalTotalRub - (tier.ndflRefundRub ?? Math.round(finalTotalRub * 0.13))).toLocaleString("ru-RU")} ₽</strong>
 					</div>
 					<p className="text-[var(--ink-muted)] text-[9.5px] m-0">
 						Справку об оплате медицинских услуг для налогового органа клиника оформляет и выдаёт бесплатно.

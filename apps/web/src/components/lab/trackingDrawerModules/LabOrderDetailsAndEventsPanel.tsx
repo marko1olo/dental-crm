@@ -488,7 +488,7 @@ export function LabOrderDetailsAndEventsPanel({
 										) : (
 											<div className="text-[11px] text-[var(--ink-muted)] flex flex-wrap items-center gap-2">
 												<span>Оттенок: <strong className="text-[var(--ink)]">{item.shadeFinal}</strong></span>
-												<span className="font-mono tabular-nums font-semibold text-[var(--ink)]">
+												<span className="dente-money font-sans tabular-nums font-semibold text-[var(--ink)]">
 													{formatKopecksToRub(kop)}
 												</span>
 											</div>

@@ -87,15 +87,15 @@ export const StageServicesTableRow: React.FC<StageServicesTableRowProps> = ({
 				)}
 			</div>
 
-			<div className="stage-col-price font-mono">
+			<div className="stage-col-price dente-money font-sans tabular-nums">
 				{unitPrice.toLocaleString("ru-RU")} ₽
 			</div>
 
-			<div className="stage-col-disc font-mono">
+			<div className="stage-col-disc dente-money font-sans tabular-nums">
 				{(item.discountRub || 0) > 0 ? `−${(item.discountRub || 0).toLocaleString("ru-RU")} ₽` : "—"}
 			</div>
 
-			<div className="stage-col-total font-mono font-bold">
+			<div className="stage-col-total dente-money font-sans tabular-nums font-bold">
 				{(item.priceRub || 0).toLocaleString("ru-RU")} ₽
 			</div>
 

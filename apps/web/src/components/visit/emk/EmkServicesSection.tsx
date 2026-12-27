@@ -192,7 +192,7 @@ export function EmkServicesSection({
 							>
 								<span className="text-[var(--teal)] font-extrabold">+</span>
 								<span>{srv.shortLabel}</span>
-								<span className="text-[10px] font-mono px-1.5 py-0.2 rounded bg-[var(--ok-bg)] text-[var(--ok-fg)] font-bold">
+								<span className="dente-money text-[10px] font-sans tabular-nums px-1.5 py-0.2 rounded bg-[var(--ok-bg)] text-[var(--ok-fg)] font-bold">
 									{srv.basePriceRub.toLocaleString("ru-RU")} ₽
 								</span>
 							</DenteButton>
@@ -225,7 +225,7 @@ export function EmkServicesSection({
 										</span>
 										<span className="text-[10px] text-[var(--ink-muted)] truncate">{bundle.badge}</span>
 									</div>
-									<span className="text-xs font-bold font-mono px-2 py-0.5 rounded bg-[var(--teal-soft)] text-[var(--primary-text)] dark:text-[var(--teal)] shrink-0">
+									<span className="dente-money text-xs font-bold font-sans tabular-nums px-2 py-0.5 rounded bg-[var(--teal-soft)] text-[var(--primary-text)] dark:text-[var(--teal)] shrink-0">
 										{bundle.totalPriceRub.toLocaleString("ru-RU")} ₽
 									</span>
 								</DenteButton>

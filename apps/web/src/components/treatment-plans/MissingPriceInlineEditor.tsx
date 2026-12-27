@@ -46,7 +46,7 @@ export const MissingPriceInlineEditor: React.FC<MissingPriceInlineEditorProps> =
 					onKeyDown={handleKeyDown}
 					placeholder="0"
 					containerClassName="!w-24"
-					className="!h-7 !px-2 text-xs font-mono font-bold !border-[var(--primary,#0d9488)]"
+					className="!h-7 !px-2 text-xs font-sans tabular-nums font-bold !border-[var(--primary,#0d9488)]"
 					data-testid={`inline-price-input-${itemId}`}
 					aria-label="Цена услуги в рублях"
 				/>
@@ -57,7 +57,7 @@ export const MissingPriceInlineEditor: React.FC<MissingPriceInlineEditorProps> =
 				variant="secondary"
 				size="sm"
 				onClick={() => setInputPrice("0")}
-				className="sm:!h-7 font-mono"
+				className="sm:!h-7 font-sans tabular-nums"
 				title="Установить 0 ₽ (Гарантийный случай)"
 			>
 				0 ₽

@@ -39,7 +39,7 @@ export function GridAppointmentHudHeader({
 							useAppStore.getState().setCurrentView("finance");
 							showToast(`Касса: расчёт ${pName}`, "info");
 						}}
-						className={`font-mono font-black transition-all hover:scale-105 active:scale-95 ${
+						className={`dente-money font-sans tabular-nums font-black transition-all hover:scale-105 active:scale-95 ${
 							pBalance > 0
 								? "border-emerald-500/30 bg-emerald-500/15 text-emerald-600 dark:text-emerald-400"
 								: pBalance === 0

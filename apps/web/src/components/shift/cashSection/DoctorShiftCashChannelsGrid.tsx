@@ -1,6 +1,7 @@
 import React from "react";
 import { Banknote, Coins, CreditCard, QrCode } from "lucide-react";
-import { money } from "../../../AppHelpers";
+import { rublesToKopecks } from "@dental/shared";
+import { useClinicLocale } from "../../../i18n";
 
 export interface DoctorShiftCashChannelsGridProps {
 	readonly cashRub: number;
@@ -15,11 +16,12 @@ export const DoctorShiftCashChannelsGrid: React.FC<DoctorShiftCashChannelsGridPr
 	sbpRub,
 	depositRub,
 }) => {
+	const { t, formatMoney } = useClinicLocale();
 	const channels = [
-		{ label: "Наличные в кассе", amount: cashRub, hint: "Денежный ящик", icon: Banknote },
-		{ label: "Банковские карты", amount: cardRub, hint: "Банковский терминал", icon: CreditCard },
-		{ label: "СБП по QR-коду", amount: sbpRub, hint: "Быстрый перевод по QR", icon: QrCode },
-		{ label: "Списание депозитов", amount: depositRub, hint: "Авансы пациентов", icon: Coins },
+		{ id: "cash", label: t("nav.shiftCashChannelCash"), amount: cashRub, hint: t("nav.shiftCashChannelCashHint"), icon: Banknote },
+		{ id: "card", label: t("nav.shiftCashChannelCard"), amount: cardRub, hint: t("nav.shiftCashChannelCardHint"), icon: CreditCard },
+		{ id: "sbp", label: t("nav.shiftCashChannelSbp"), amount: sbpRub, hint: t("nav.shiftCashChannelSbpHint"), icon: QrCode },
+		{ id: "deposit", label: t("nav.shiftCashChannelDeposit"), amount: depositRub, hint: t("nav.shiftCashChannelDepositHint"), icon: Coins },
 	];
 
 	return (
@@ -34,7 +36,7 @@ export const DoctorShiftCashChannelsGrid: React.FC<DoctorShiftCashChannelsGridPr
 				const Icon = chan.icon;
 				return (
 					<div
-						key={chan.label}
+						key={chan.id}
 						style={{
 							padding: "10px 12px",
 							borderRadius: "8px",
@@ -59,8 +61,8 @@ export const DoctorShiftCashChannelsGrid: React.FC<DoctorShiftCashChannelsGridPr
 							<Icon size={13} style={{ color: "var(--primary-text, #0f766e)" }} aria-hidden="true" />
 							{chan.label}
 						</span>
-						<strong className="dente-money font-mono tabular-nums" style={{ fontSize: "15px", fontWeight: 800, color: "var(--ink)", textAlign: "left" }}>
-							{money(chan.amount)}
+						<strong className="dente-money font-sans tabular-nums" style={{ fontSize: "15px", fontWeight: 800, color: "var(--ink)", textAlign: "start" }}>
+							<bdi dir="ltr">{formatMoney(rublesToKopecks(chan.amount))}</bdi>
 						</strong>
 						<span style={{ fontSize: "10.5px", color: "var(--muted)" }}>{chan.hint}</span>
 					</div>

@@ -372,7 +372,7 @@ export const CheckoutPaymentMethods: React.FC<CheckoutPaymentMethodsProps> = ({
 									}`}
 								>
 									<span className="text-xs font-semibold">{m} месяцев</span>
-									<span className="text-sm font-bold font-mono tabular-nums mt-0.5">
+									<span className="text-sm font-bold font-sans tabular-nums mt-0.5">
 										{formatKopecksToRub(monthlyKop)}/мес
 									</span>
 								</DenteButton>
@@ -406,7 +406,7 @@ export const CheckoutPaymentMethods: React.FC<CheckoutPaymentMethodsProps> = ({
 							<Wallet className="w-4 h-4 text-[var(--warning-ink)] shrink-0" />
 							<span>Списание с баланса / депозита</span>
 						</span>
-						<span className="text-xs font-mono tabular-nums font-bold text-[var(--success-ink)]">
+						<span className="text-xs font-sans tabular-nums font-bold text-[var(--success-ink)]">
 							Доступно: {formatKopecksToRub(availableBalanceKopecks)}
 						</span>
 					</div>
@@ -466,7 +466,7 @@ export const CheckoutPaymentMethods: React.FC<CheckoutPaymentMethodsProps> = ({
 										setHasManualCashEntry(nextState.hasManualCashEntry);
 										setCashReceivedKopecks(nextState.cashReceivedKopecks);
 									}}
-									className="px-1.5 sm:px-2.5 max-md:min-h-[44px] max-md:h-11 sm:min-h-[36px] sm:h-9 rounded-xl text-[11px] sm:text-xs font-semibold font-mono tabular-nums justify-center [&>span]:overflow-visible"
+									className="px-1.5 sm:px-2.5 max-md:min-h-[44px] max-md:h-11 sm:min-h-[36px] sm:h-9 rounded-xl text-[11px] sm:text-xs font-semibold font-sans tabular-nums justify-center [&>span]:overflow-visible"
 								>
 									<span className="sm:hidden">+{nom}</span>
 									<span className="hidden sm:inline">+{nom} ₽</span>
@@ -517,11 +517,11 @@ export const CheckoutPaymentMethods: React.FC<CheckoutPaymentMethodsProps> = ({
 								setCashReceivedError("Введите сумму цифрами, например 5 000");
 							}}
 							containerClassName="!w-36"
-							className="font-mono tabular-nums text-base font-bold"
+							className="font-sans tabular-nums text-base font-bold"
 							placeholder="Внесено"
 							aria-label="Сумма внесённых наличных"
 						/>
-						<div className="text-sm font-mono tabular-nums">
+						<div className="text-sm font-sans tabular-nums">
 							{changeResult.isSurplus && (
 								<span className="text-[var(--success-ink)] font-bold" data-testid="display-cash-change">
 									Сдача: {changeResult.formattedChange}

@@ -82,21 +82,21 @@ export const DmsSplitBillingTab: React.FC<DmsSplitBillingTabProps> = ({
 			header: "Всего",
 			align: "right",
 			widthClass: "w-[110px]",
-			render: (item) => <span className="font-mono tabular-nums font-semibold">{formatDisplayRub(item.totalPriceRub)}</span>,
+			render: (item) => <span className="dente-money font-sans tabular-nums font-semibold">{formatDisplayRub(item.totalPriceRub)}</span>,
 		},
 		{
 			key: "dms",
 			header: "Страховая",
 			align: "right",
 			widthClass: "w-[120px]",
-			render: (item) => <span className="font-mono tabular-nums font-semibold text-[var(--primary)]">{formatDisplayRub(item.dmsCoveredRub)}</span>,
+			render: (item) => <span className="dente-money font-sans tabular-nums font-semibold text-[var(--primary)]">{formatDisplayRub(item.dmsCoveredRub)}</span>,
 		},
 		{
 			key: "patient",
 			header: "Пациент",
 			align: "right",
 			widthClass: "w-[120px]",
-			render: (item) => <span className="font-mono tabular-nums font-semibold text-[var(--warn-fg)]">{formatDisplayRub(item.patientCoPayRub)}</span>,
+			render: (item) => <span className="dente-money font-sans tabular-nums font-semibold text-[var(--warn-fg)]">{formatDisplayRub(item.patientCoPayRub)}</span>,
 		},
 	];
 
@@ -125,7 +125,7 @@ export const DmsSplitBillingTab: React.FC<DmsSplitBillingTabProps> = ({
 			<div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-[var(--line)] bg-[var(--paper-soft)] p-3.5">
 				<div>
 					<div className="text-xs font-medium text-[var(--ink-muted)]">Остаток гарантийного письма</div>
-					<div className="text-lg font-bold font-mono tabular-nums text-[var(--ink)] mt-0.5">
+					<div className="dente-money text-lg font-bold font-sans tabular-nums text-[var(--ink)] mt-0.5">
 						{letterRemainingLimitRub !== null ? formatDisplayRub(letterRemainingLimitRub) : "Не ограничен"}
 					</div>
 					{serverSplitSummary && (
@@ -185,7 +185,7 @@ export const DmsSplitBillingTab: React.FC<DmsSplitBillingTabProps> = ({
 								{item.toothNumber ? `Зуб ${item.toothNumber} • ` : ""}
 								Кол-во: {item.quantity} • {item.splitReason}
 							</div>
-							<div className="flex items-center justify-between gap-2 text-xs font-mono tabular-nums font-semibold pt-1">
+							<div className="flex items-center justify-between gap-2 text-xs font-sans tabular-nums font-semibold pt-1">
 								<span className="text-[var(--primary)]">ДМС: {formatDisplayRub(item.dmsCoveredRub)}</span>
 								<span className="text-[var(--warn-fg)]">Пациент: {formatDisplayRub(item.patientCoPayRub)}</span>
 							</div>
@@ -198,7 +198,7 @@ export const DmsSplitBillingTab: React.FC<DmsSplitBillingTabProps> = ({
 			<div className="grid grid-cols-1 md:grid-cols-2 gap-3.5">
 				<div className="rounded-xl border border-[var(--primary)]/25 bg-[var(--success-soft)] p-3.5">
 					<div className="text-xs font-semibold text-[var(--primary)]">Покрывается страховкой</div>
-					<div className="text-2xl font-bold font-mono tabular-nums text-[var(--primary)] mt-1">
+					<div className="dente-money text-2xl font-bold font-sans tabular-nums text-[var(--primary)] mt-1">
 						{formatDisplayRub(totalDmsCoveredRub)}
 					</div>
 					<div className="text-xs text-[var(--ink-muted)] mt-1">
@@ -209,7 +209,7 @@ export const DmsSplitBillingTab: React.FC<DmsSplitBillingTabProps> = ({
 				<div className="rounded-xl border border-[var(--warn-fg)]/25 bg-[var(--warn-bg)] p-3.5 space-y-2.5">
 					<div>
 						<div className="text-xs font-semibold text-[var(--warn-fg)]">Доплата пациента на кассе</div>
-						<div className="text-2xl font-bold font-mono tabular-nums text-[var(--warn-fg)] mt-1">
+						<div className="dente-money text-2xl font-bold font-sans tabular-nums text-[var(--warn-fg)] mt-1">
 							{formatDisplayRub(totalPatientCoPayRub)}
 						</div>
 					</div>
@@ -235,7 +235,7 @@ export const DmsSplitBillingTab: React.FC<DmsSplitBillingTabProps> = ({
 								onChange={(e) => onChangeMixedCashRubInput(e.target.value)}
 								containerClassName="w-28"
 							/>
-							<span className="text-[var(--ink-muted)] font-mono tabular-nums">
+							<span className="text-[var(--ink-muted)] font-sans tabular-nums">
 								Картой: {formatDisplayRub(mixedCardRub)}
 							</span>
 						</div>

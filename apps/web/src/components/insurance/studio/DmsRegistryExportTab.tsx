@@ -45,21 +45,21 @@ export const DmsRegistryExportTab: React.FC<DmsRegistryExportTabProps> = ({
 			header: "Всего",
 			align: "right",
 			widthClass: "w-[110px]",
-			render: (r) => <span className="font-mono tabular-nums">{formatDisplayRub(r.totalPriceRub || 0)}</span>,
+			render: (r) => <span className="dente-money font-sans tabular-nums">{formatDisplayRub(r.totalPriceRub || 0)}</span>,
 		},
 		{
 			key: "dms",
 			header: "ДМС",
 			align: "right",
 			widthClass: "w-[110px]",
-			render: (r) => <span className="font-mono tabular-nums font-semibold text-[var(--primary)]">{formatDisplayRub(r.dmsCoveredRub || 0)}</span>,
+			render: (r) => <span className="dente-money font-sans tabular-nums font-semibold text-[var(--primary)]">{formatDisplayRub(r.dmsCoveredRub || 0)}</span>,
 		},
 		{
 			key: "patientPaid",
 			header: "Пациент",
 			align: "right",
 			widthClass: "w-[110px]",
-			render: (r) => <span className="font-mono tabular-nums font-semibold text-[var(--warn-fg)]">{formatDisplayRub(r.patientPaidRub || 0)}</span>,
+			render: (r) => <span className="dente-money font-sans tabular-nums font-semibold text-[var(--warn-fg)]">{formatDisplayRub(r.patientPaidRub || 0)}</span>,
 		},
 	];
 
@@ -108,7 +108,7 @@ export const DmsRegistryExportTab: React.FC<DmsRegistryExportTabProps> = ({
 							<span className="text-xs font-mono tabular-nums text-[var(--ink-muted)]">{r.visitDate}</span>
 						</div>
 						<div className="text-xs text-[var(--ink-muted)]">{r.serviceName}</div>
-						<div className="flex items-center justify-between gap-2 text-xs font-mono tabular-nums pt-1">
+						<div className="flex items-center justify-between gap-2 text-xs font-sans tabular-nums pt-1">
 							<span>Всего: {formatDisplayRub(r.totalPriceRub || 0)}</span>
 							<span className="font-semibold text-[var(--primary)]">ДМС: {formatDisplayRub(r.dmsCoveredRub || 0)}</span>
 							<span className="font-semibold text-[var(--warn-fg)]">Пациент: {formatDisplayRub(r.patientPaidRub || 0)}</span>

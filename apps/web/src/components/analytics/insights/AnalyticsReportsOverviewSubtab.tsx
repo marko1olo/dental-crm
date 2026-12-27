@@ -397,7 +397,7 @@ export const AnalyticsReportsOverviewSubtab: React.FC<AnalyticsReportsOverviewSu
 						<div className="mt-1.5 text-xs text-[var(--ink-muted)] space-y-0.5">
 							<div>
 								Денежный приток:{" "}
-								<span className="dente-money font-mono tabular-nums text-[var(--ink)]">
+								<span className="dente-money font-sans tabular-nums text-[var(--ink)]">
 									{formatKopecksToRub(state.financialSummary?.cashInflowKopecks ?? 0)}
 								</span>
 							</div>

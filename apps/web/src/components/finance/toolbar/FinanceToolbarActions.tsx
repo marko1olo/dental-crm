@@ -35,10 +35,10 @@ export function FinanceToolbarActions({
 					data-tour="cashier-pay"
 					leftIcon={<CreditCard className="w-3.5 h-3.5 shrink-0" />}
 				>
-					<span className="truncate hidden sm:inline dente-money font-mono tabular-nums">
+					<span className="truncate hidden sm:inline dente-money font-sans tabular-nums">
 						Оплатить долг ({money(billingSummary.totalDueRub)})
 					</span>
-					<span className="truncate sm:hidden dente-money font-mono tabular-nums">
+					<span className="truncate sm:hidden dente-money font-sans tabular-nums">
 						{money(billingSummary.totalDueRub)}
 					</span>
 				</DenteButton>

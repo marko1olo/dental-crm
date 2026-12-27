@@ -161,7 +161,7 @@ export function FinanceLedger({
 											· {treatmentStatusLabels[item.status]}
 										</p>
 									</div>
-									<strong className="dente-money font-mono tabular-nums text-right">
+									<strong className="dente-money font-sans tabular-nums text-right">
 										{money(total)}
 									</strong>
 								</article>
@@ -230,7 +230,7 @@ export function FinanceLedger({
 										{payment.note ? ` · ${payment.note}` : ""}
 									</p>
 								</div>
-								<strong className="dente-money font-mono tabular-nums text-right">
+								<strong className="dente-money font-sans tabular-nums text-right">
 									{money(payment.amountRub)}
 								</strong>
 							</article>

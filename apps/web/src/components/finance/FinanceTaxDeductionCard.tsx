@@ -32,7 +32,7 @@ export const FinanceTaxDeductionCard: React.FC<FinanceTaxDeductionCardProps> = (
 			data-testid="finance-tax-deduction-card"
 		>
 			<span>Вычет</span>
-			<strong className={`dente-money font-mono tabular-nums text-left whitespace-nowrap ${isZero ? "text-[var(--ink-muted)]" : "text-[var(--ink)]"}`}>
+			<strong className={`dente-money font-sans tabular-nums text-left whitespace-nowrap ${isZero ? "text-[var(--ink-muted)]" : "text-[var(--ink)]"}`}>
 				{displayValue}
 			</strong>
 			<p className="leading-relaxed text-[var(--muted)] m-0">

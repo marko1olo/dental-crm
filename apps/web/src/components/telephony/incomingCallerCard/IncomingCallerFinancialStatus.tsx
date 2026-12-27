@@ -33,7 +33,7 @@ export const IncomingCallerFinancialStatus: React.FC<IncomingCallerFinancialStat
 				<div className="p-2.5 rounded-lg bg-[var(--paper-strong,var(--paper,#ffffff))] border border-[var(--line,#e2e8f0)]">
 					<span className="text-[10px] text-[var(--muted,#64748b)] block">Баланс</span>
 					<span
-						className={`text-sm font-mono tracking-tight font-medium ${
+						className={`dente-money text-sm font-sans tracking-tight tabular-nums font-medium ${
 							hasDebt
 								? "text-[var(--danger)]"
 								: (financialSummary.balanceRub || 0) > 0

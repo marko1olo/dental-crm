@@ -87,7 +87,7 @@ export const TreatmentPlanStageHeader: React.FC<TreatmentPlanStageHeaderProps> =
 
 			<div className="flex items-center gap-4 shrink-0">
 				<div className="text-right flex flex-col">
-					<span className="text-xs sm:text-sm font-bold text-emerald-600 dark:text-emerald-400 font-mono">
+					<span className="dente-money text-xs sm:text-sm font-bold text-emerald-600 dark:text-emerald-400 font-sans tabular-nums">
 						{(stage.totalRub || 0).toLocaleString("ru-RU")} ₽
 					</span>
 					<span className="text-[10px] text-[var(--muted,#64748b)] hidden sm:flex items-center justify-end gap-1">

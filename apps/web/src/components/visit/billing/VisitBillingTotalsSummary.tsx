@@ -28,14 +28,14 @@ export const VisitBillingTotalsSummary: React.FC<VisitBillingTotalsSummaryProps>
 			<div className="space-y-0.5">
 				<div className="text-[var(--muted,#64748b)]">
 					Сумма по прейскуранту:{" "}
-					<strong className="text-[var(--ink,#0f172a)] font-mono">
+					<strong className="dente-money text-[var(--ink,#0f172a)] font-sans tabular-nums">
 						{totals.rawTotalRub.toLocaleString("ru-RU")} ₽
 					</strong>
 				</div>
 				{totals.discountRub > 0 && (
 					<div className="text-amber-700 dark:text-amber-300 font-medium">
 						Скидка врача:{" "}
-						<strong className="font-mono">
+						<strong className="dente-money font-sans tabular-nums">
 							-{totals.discountRub.toLocaleString("ru-RU")} ₽ ({totals.effectiveDiscountPercent}%)
 						</strong>
 					</div>
@@ -43,7 +43,7 @@ export const VisitBillingTotalsSummary: React.FC<VisitBillingTotalsSummaryProps>
 				{totals.totalLabCostRub && totals.totalLabCostRub > 0 ? (
 					<div className="text-amber-800 dark:text-amber-300 font-medium" data-testid="badge-total-lab-cost">
 						Себестоимость ЗТЛ:{" "}
-						<strong className="font-mono">
+						<strong className="dente-money font-sans tabular-nums">
 							{totals.totalLabCostRub.toLocaleString("ru-RU")} ₽
 						</strong>
 					</div>
@@ -63,7 +63,7 @@ export const VisitBillingTotalsSummary: React.FC<VisitBillingTotalsSummaryProps>
 						Итого к оплате:
 					</div>
 					<div
-						className={`text-lg font-black font-mono ${
+						className={`dente-money text-lg font-black font-sans tabular-nums ${
 							totals.isWarranty100
 								? "text-emerald-600 dark:text-emerald-400"
 								: "text-[var(--ink,#0f172a)]"

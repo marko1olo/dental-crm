@@ -24,7 +24,7 @@ export const ActPrintServicesTableTotals: React.FC<ActPrintServicesTableTotalsPr
 				<td colSpan={6} className="border border-slate-300 p-2 text-right">
 					Стоимость оказанных услуг без учета скидки:
 				</td>
-				<td className="border border-slate-300 p-2 text-right font-mono">
+				<td className="border border-slate-300 p-2 text-right font-sans tabular-nums">
 					{formatMoneyExact(grossServicesRub)}
 				</td>
 			</tr>
@@ -33,7 +33,7 @@ export const ActPrintServicesTableTotals: React.FC<ActPrintServicesTableTotalsPr
 					<td colSpan={6} className="border border-slate-300 p-2 text-right text-emerald-700">
 						Сумма предоставленной скидки:
 					</td>
-					<td className="border border-slate-300 p-2 text-right font-mono text-emerald-700">
+					<td className="border border-slate-300 p-2 text-right font-sans tabular-nums text-emerald-700">
 						-{formatMoneyExact(discountTotalRub)}
 					</td>
 				</tr>
@@ -49,7 +49,7 @@ export const ActPrintServicesTableTotals: React.FC<ActPrintServicesTableTotalsPr
 					Итого стоимость оказанных медицинских услуг (НДС не облагается):
 				</td>
 				<td
-					className="border border-slate-300 p-2.5 text-right font-mono text-sm font-black"
+					className="border border-slate-300 p-2.5 text-right font-sans tabular-nums text-sm font-black"
 					style={{ color: palette.primaryDark }}
 				>
 					{formatMoneyExact(netServicesRub, netServicesKopecks)}

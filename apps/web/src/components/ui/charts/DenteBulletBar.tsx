@@ -310,7 +310,7 @@ export const DenteBulletBar: React.FC<DenteBulletBarProps> = ({
 				<div className="inline-flex items-center justify-end gap-1.5 shrink-0">
 					<span
 						data-testid={`${testId}-value`}
-						className="dente-money font-mono tabular-nums text-right text-xs font-semibold text-[var(--ink)] min-w-[40px]"
+						className="dente-money font-sans tabular-nums text-right text-xs font-semibold text-[var(--ink)] min-w-[40px]"
 					>
 						{model.displayValue}
 					</span>

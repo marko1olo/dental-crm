@@ -230,7 +230,7 @@ export const OdontogramActiveViewSlot: React.FC<
 							<span className="font-semibold text-[var(--ink,#0f172a)] dark:text-[var(--ink)] truncate">
 								Зуб {liveEstimateToast.toothNumbers.join(", ")} ({liveEstimateToast.state})
 							</span>
-							<span className="font-mono font-medium text-[var(--primary,#0d9488)] shrink-0">
+							<span className="dente-money font-sans tabular-nums font-medium text-[var(--primary,#0d9488)] shrink-0">
 								{liveEstimateToast.priceRub.toLocaleString("ru-RU")} ₽
 							</span>
 						</div>

@@ -41,7 +41,7 @@ export const StageServicesTableFooter: React.FC<StageServicesTableFooterProps> =
 			<div className="stage-table-footer-right">
 				<div className="stage-footer-total-wrap">
 					<span className="stage-footer-total-label">Стоимость этапа:</span>
-					<span className="stage-footer-total-sum font-mono">
+					<span className="stage-footer-total-sum dente-money font-sans tabular-nums">
 						{(stage.totalRub || 0).toLocaleString("ru-RU")} ₽
 					</span>
 				</div>

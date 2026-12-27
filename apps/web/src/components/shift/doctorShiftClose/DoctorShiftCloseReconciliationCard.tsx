@@ -95,7 +95,7 @@ export const DoctorShiftCloseReconciliationCard: React.FC<DoctorShiftCloseReconc
 						<CheckCircle2 className={`w-4 h-4 ${isCashBalanced ? "text-[var(--success-ink)]" : "text-amber-600"}`} />
 						<span>{isCashBalanced ? "Сверено без расхождений (0 ₽):" : "Расхождение кассы:"}</span>
 					</div>
-					<span className="font-mono">
+					<span className="dente-money font-sans tabular-nums">
 						{isCashBalanced ? "Касса сходится (0 ₽)" : `${money(Math.abs(cashDifferenceRub))} (${cashDifferenceRub > 0 ? "излишек" : "недостача"})`}
 					</span>
 				</div>

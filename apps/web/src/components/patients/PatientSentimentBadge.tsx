@@ -72,7 +72,7 @@ export const PatientSentimentBadge: React.FC<PatientSentimentBadgeProps> = ({
 			}
 		>
 			<span>{info.shortLabel}</span>
-			{showLtv && formattedLtv && <span className="font-mono text-[10px] opacity-75">{formattedLtv}</span>}
+			{showLtv && formattedLtv && <span className="dente-money font-sans tabular-nums whitespace-nowrap text-[10px] opacity-75">{formattedLtv}</span>}
 		</DenteButton>
 	);
 

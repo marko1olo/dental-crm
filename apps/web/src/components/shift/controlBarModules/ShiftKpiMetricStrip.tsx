@@ -1,7 +1,8 @@
 import React from "react";
 import { ChevronRight } from "lucide-react";
+import { rublesToKopecks } from "@dental/shared";
+import { useClinicLocale } from "../../../i18n";
 import { DenteButton } from "../../ui";
-import { money } from "../../../AppHelpers";
 import type { DoctorShiftStats } from "./shiftControlBarTypes";
 import { ShiftKpiItem } from "./ShiftKpiItem";
 
@@ -25,19 +26,22 @@ export const ShiftKpiMetricStrip: React.FC<ShiftKpiMetricStripProps> = React.mem
 	onOpenChairRentalAct,
 	hidePayrollControls = false,
 	hideDoctorIncomeMetrics = false,
-}) => (
+}) => {
+	const { t, formatMoney } = useClinicLocale();
+	const fmtRub = (rub: number) => formatMoney(rublesToKopecks(rub));
+	return (
 	<div
 		className={`grid grid-cols-1 ${hideDoctorIncomeMetrics ? "" : "sm:grid-cols-3 divide-y sm:divide-y-0 sm:divide-x divide-[var(--line-subtle,var(--line))]"} pt-2 border-t border-[var(--line-subtle,var(--line))] gap-y-1.5 sm:gap-y-0`}
 		data-testid="shift-kpi-metric-strip"
 	>
-		<ShiftKpiItem label="Пациенты за смену">
+		<ShiftKpiItem label={t("nav.shiftKpiPatients")}>
 			<div style={{ display: "flex", alignItems: "baseline", gap: "4px" }}>
 				<span dir="ltr" className="inline-flex items-baseline gap-1">
 					<strong style={{ fontSize: "14px", fontWeight: 800, color: "var(--ink)", fontVariantNumeric: "tabular-nums" }}>
 						{shiftStats.completedCount}
 					</strong>
 					<span style={{ fontSize: "11px", color: "var(--muted)" }}>
-						из {shiftStats.totalAppointments}
+						{t("nav.shiftKpiOfTotal", { total: shiftStats.totalAppointments })}
 					</span>
 				</span>
 			</div>
@@ -45,14 +49,14 @@ export const ShiftKpiMetricStrip: React.FC<ShiftKpiMetricStripProps> = React.mem
 
 		{!hideDoctorIncomeMetrics ? (
 			<>
-				<ShiftKpiItem label={isChairRental ? "Выручка за смену" : "Оказано услуг"}>
+				<ShiftKpiItem label={isChairRental ? t("nav.shiftKpiRevenue") : t("nav.shiftKpiServicesDone")}>
 					<div style={{ display: "flex", alignItems: "center", gap: "8px" }}>
-						<strong className="dente-money font-mono tabular-nums" style={{ fontSize: "14px", fontWeight: 800, color: "var(--ink)", textAlign: "left" }}>
-							{money(shiftStats.totalRevenueRub)}
+						<strong className="dente-money font-sans tabular-nums" style={{ fontSize: "14px", fontWeight: 800, color: "var(--ink)", textAlign: "start" }}>
+							<bdi dir="ltr">{fmtRub(shiftStats.totalRevenueRub)}</bdi>
 						</strong>
 						{isChairRental && (
-							<span className="dente-money font-mono tabular-nums" style={{ fontSize: "11px", fontWeight: 600, color: "var(--danger, #e11d48)", whiteSpace: "nowrap" }}>
-								Аренда: −{money(chairRentalRentExpenseRub)}
+							<span className="dente-money font-sans tabular-nums" style={{ fontSize: "11px", fontWeight: 600, color: "var(--danger, #e11d48)", whiteSpace: "nowrap" }}>
+								{t("nav.shiftKpiRentDeduction", { amount: fmtRub(chairRentalRentExpenseRub) })}
 							</span>
 						)}
 					</div>
@@ -61,22 +65,22 @@ export const ShiftKpiMetricStrip: React.FC<ShiftKpiMetricStripProps> = React.mem
 				<ShiftKpiItem
 					label={
 						isChairRental
-							? "Чистый доход (субаренда)"
+							? t("nav.shiftKpiNetSublease")
 							: hidePayrollControls
-								? "Личный доход за смену"
+								? t("nav.shiftKpiPersonalIncome")
 								: shiftStats.doctorCommissionPct !== null && shiftStats.doctorCommissionPct > 0
-									? `Гонорар врача (${shiftStats.doctorCommissionPct}%)`
-									: "Начислено врачу"
+									? t("nav.shiftKpiHonorariumPct", { pct: shiftStats.doctorCommissionPct })
+									: t("nav.shiftKpiAccruedDoctor")
 					}
 					isHighlight
 				>
 					<div style={{ display: "flex", alignItems: "center", gap: "6px" }}>
 						<strong
-							className="dente-money font-mono tabular-nums"
-							style={{ fontSize: "14px", fontWeight: 800, color: "var(--primary-text, var(--accent-text, #0f766e))", textAlign: "left" }}
+							className="dente-money font-sans tabular-nums"
+							style={{ fontSize: "14px", fontWeight: 800, color: "var(--primary-text, var(--accent-text, #0f766e))", textAlign: "start" }}
 							data-testid="topbar-doctor-net-income"
 						>
-							{money(isChairRental ? chairRentalNetIncomeRub : hidePayrollControls ? shiftStats.totalRevenueRub : shiftStats.estimatedDoctorPayoutRub)}
+							<bdi dir="ltr">{fmtRub(isChairRental ? chairRentalNetIncomeRub : hidePayrollControls ? shiftStats.totalRevenueRub : shiftStats.estimatedDoctorPayoutRub)}</bdi>
 						</strong>
 						{(isChairRental || !hidePayrollControls) && (
 							<DenteButton
@@ -85,8 +89,8 @@ export const ShiftKpiMetricStrip: React.FC<ShiftKpiMetricStripProps> = React.mem
 								size="sm"
 								onClick={isChairRental ? onOpenChairRentalAct : onOpenPayrollModal}
 								className="w-8 h-8 min-w-[32px] min-h-[32px] p-0 text-[var(--primary-text,var(--accent-text))]"
-								title={isChairRental ? "Акт сверки субаренды" : "Открыть зарплатную ведомость"}
-								aria-label={isChairRental ? "Акт сверки субаренды" : "Открыть зарплатную ведомость"}
+								title={isChairRental ? t("nav.shiftKpiOpenSubleaseAct") : t("nav.shiftKpiOpenPayrollSheet")}
+								aria-label={isChairRental ? t("nav.shiftKpiOpenSubleaseAct") : t("nav.shiftKpiOpenPayrollSheet")}
 								leftIcon={<ChevronRight className="w-4 h-4 shrink-0 text-current dente-rtl-mirror-icon" aria-hidden="true" />}
 							/>
 						)}
@@ -95,6 +99,7 @@ export const ShiftKpiMetricStrip: React.FC<ShiftKpiMetricStripProps> = React.mem
 			</>
 		) : null}
 	</div>
-));
+	);
+});
 
 ShiftKpiMetricStrip.displayName = "ShiftKpiMetricStrip";

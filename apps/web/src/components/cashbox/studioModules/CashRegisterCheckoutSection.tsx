@@ -206,7 +206,7 @@ export const CashRegisterCheckoutSection: React.FC<CashRegisterCheckoutSectionPr
 						<span className="font-bold text-[var(--primary)]">Полис ДМС:</span>
 						<span>
 							{appliedDmsSplit.insurerName || "Страховая компания"} покрывает{" "}
-							<span className="font-mono tabular-nums">{formatKopecksToRub(appliedDmsSplit.dmsKopecks)}</span>
+							<span className="dente-money font-sans tabular-nums">{formatKopecksToRub(appliedDmsSplit.dmsKopecks)}</span>
 						</span>
 						{appliedDmsSplit.letterNumber && (
 							<span className="text-[var(--ink-muted)]">
@@ -216,7 +216,7 @@ export const CashRegisterCheckoutSection: React.FC<CashRegisterCheckoutSectionPr
 					</div>
 					<div className="font-semibold text-right">
 						Доплата на кассе:{" "}
-						<span className="font-bold font-mono tabular-nums text-[var(--primary)]">
+						<span className="dente-money font-bold font-sans tabular-nums text-[var(--primary)]">
 							{formatKopecksToRub(appliedDmsSplit.patientKopecks)}
 						</span>
 					</div>
@@ -250,7 +250,7 @@ export const CashRegisterCheckoutSection: React.FC<CashRegisterCheckoutSectionPr
 									data-testid="cashbox-past-debt-badge"
 								>
 									<span>Долг:</span>
-									<span className="dente-money font-mono tabular-nums">
+									<span className="dente-money font-sans tabular-nums">
 										{formatKopecksToRub(effectivePastDebtKopecks)}
 									</span>
 								</span>
@@ -271,7 +271,7 @@ export const CashRegisterCheckoutSection: React.FC<CashRegisterCheckoutSectionPr
 								data-testid="cashbox-past-debt-badge"
 							>
 								<span>Долг:</span>
-								<span className="dente-money font-mono tabular-nums">
+								<span className="dente-money font-sans tabular-nums">
 									{formatKopecksToRub(effectivePastDebtKopecks)}
 								</span>
 							</span>
@@ -313,7 +313,7 @@ export const CashRegisterCheckoutSection: React.FC<CashRegisterCheckoutSectionPr
 					Сумма счёта к оплате
 				</span>
 				<div
-					className="text-lg sm:text-3xl font-bold font-mono tabular-nums text-[var(--ink)] tracking-tight leading-none mt-0.5"
+					className="dente-money text-lg sm:text-3xl font-bold font-sans tabular-nums text-[var(--ink)] tracking-tight leading-none mt-0.5"
 					data-testid="checkout-total-amount"
 				>
 					<span data-testid="display-total-amount-due">{formatKopecksToRub(effectiveTotalKopecks)}</span>

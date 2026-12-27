@@ -41,7 +41,7 @@ export const RefundSummaryCalculationPanel: React.FC<RefundSummaryCalculationPan
 			<div className="grid grid-cols-1 sm:grid-cols-3 gap-3 pt-1">
 				<div className="bg-[var(--paper,#ffffff)] p-3 rounded-xl border border-[var(--line,#e2e8f0)] shadow-xs">
 					<div className="text-xs text-[var(--ink-muted,#64748b)]">Возврат пациенту</div>
-					<div className="dente-money text-lg font-bold font-mono tracking-tight tabular-nums text-[var(--danger,#dc2626)] mt-0.5 text-left">
+					<div className="dente-money text-lg font-bold font-sans tracking-tight tabular-nums text-[var(--danger,#dc2626)] mt-0.5 text-left">
 						{calculation.totalRefundRub.toLocaleString("ru-RU")} ₽
 					</div>
 					<div className="text-[11px] text-[var(--ink-muted,#64748b)] mt-0.5">Чек «Возврат прихода»</div>
@@ -49,7 +49,7 @@ export const RefundSummaryCalculationPanel: React.FC<RefundSummaryCalculationPan
 
 				<div className="bg-[var(--paper,#ffffff)] p-3 rounded-xl border border-[var(--line,#e2e8f0)] shadow-xs">
 					<div className="text-xs text-[var(--ink-muted,#64748b)]">Вычет из з/п врача</div>
-					<div className="dente-money text-lg font-bold font-mono tracking-tight tabular-nums text-[var(--warning,#d97706)] mt-0.5 text-left">
+					<div className="dente-money text-lg font-bold font-sans tracking-tight tabular-nums text-[var(--warning,#d97706)] mt-0.5 text-left">
 						-{calculation.totalDoctorClawbackRub.toLocaleString("ru-RU")} ₽
 					</div>
 					<div className="text-[11px] text-[var(--ink-muted,#64748b)] mt-0.5">
@@ -59,7 +59,7 @@ export const RefundSummaryCalculationPanel: React.FC<RefundSummaryCalculationPan
 
 				<div className="bg-[var(--paper,#ffffff)] p-3 rounded-xl border border-[var(--line,#e2e8f0)] shadow-xs">
 					<div className="text-xs text-[var(--ink-muted,#64748b)]">Остаток по счёту</div>
-					<div className="dente-money text-lg font-bold font-mono tracking-tight tabular-nums text-[var(--success,#16a34a)] mt-0.5 text-left">
+					<div className="dente-money text-lg font-bold font-sans tracking-tight tabular-nums text-[var(--success,#16a34a)] mt-0.5 text-left">
 						{calculation.totalRemainingInvoiceRub.toLocaleString("ru-RU")} ₽
 					</div>
 					<div className="text-[11px] text-[var(--ink-muted,#64748b)] mt-0.5">

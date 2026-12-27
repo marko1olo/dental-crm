@@ -273,7 +273,7 @@ export const ChairsideProtocolsSection: React.FC<ChairsideProtocolsSectionProps>
                   ) : null}
                 </div>
                 <div className="flex items-center gap-2 shrink-0">
-                  <span className="text-[14px] font-bold font-mono text-[var(--ink)]">
+                  <span className="dente-money text-[14px] font-bold font-sans tabular-nums text-[var(--ink)]">
                     {(item.priceRub * item.quantity).toLocaleString("ru-RU")} ₽
                   </span>
                   <DenteButton
@@ -342,7 +342,7 @@ export const ChairsideProtocolsSection: React.FC<ChairsideProtocolsSectionProps>
             <div className="text-[12px] font-bold text-[var(--muted)]">
               Сумма к оплате
             </div>
-            <div className="text-[32px] font-extrabold font-mono text-[var(--ink)] mt-1">
+            <div className="dente-money text-[32px] font-extrabold font-sans tabular-nums text-[var(--ink)] mt-1">
               {totalBillingAmountRub.toLocaleString("ru-RU")} ₽
             </div>
           </div>

@@ -79,7 +79,7 @@ export const TreatmentPlanActMaterialsTable: React.FC<TreatmentPlanActMaterialsT
 							<td colSpan={6} className="border border-slate-300 p-2.5 text-right tracking-normal font-semibold">
 								Итого себестоимость списанных материалов:
 							</td>
-							<td className="border border-slate-300 p-2.5 text-right font-mono font-black text-sm text-slate-950">
+							<td className="border border-slate-300 p-2.5 text-right font-sans tabular-nums font-black text-sm text-slate-950">
 								{formatMoneyExact(netMaterialRub, netMaterialKopecks)}
 							</td>
 							<td className="border border-slate-300 p-2.5 text-center text-[11px] font-bold text-slate-600">

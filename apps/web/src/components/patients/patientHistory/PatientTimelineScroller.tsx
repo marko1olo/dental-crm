@@ -60,7 +60,7 @@ export function PatientTimelineScroller({
 									<span>{entry.group.monthNameRu}</span>
 									<span className="clinical-month-badge">{count} {badge}</span>
 								</div>
-								<div className="text-[11px] font-mono font-bold text-[var(--ink)]">
+								<div className="dente-money text-[11px] font-sans tabular-nums font-bold text-[var(--ink)]">
 									{entry.group.totalAmountRub.toLocaleString("ru-RU")} ₽
 								</div>
 							</div>

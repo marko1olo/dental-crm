@@ -80,12 +80,12 @@ export const CashShiftRevenueAndCashPanel: React.FC<CashShiftRevenueAndCashPanel
 				Итоговая выручка смены
 			</span>
 			<span
-				className="text-[32px] font-semibold font-mono text-[var(--ink)] tracking-tight tabular-nums leading-none"
+				className="dente-money text-[32px] font-semibold font-sans text-[var(--ink)] tracking-tight tabular-nums leading-none"
 				data-testid="shift-closing-net-revenue"
 			>
 				{netRevenueRub.toLocaleString("ru-RU")} ₽
 			</span>
-			<span className="text-xs text-[var(--ink-muted)] mt-1 font-mono tabular-nums tracking-tight">
+			<span className="text-xs text-[var(--ink-muted)] mt-1 font-sans tabular-nums tracking-tight">
 				Разменный фонд на начало: {initialChangeFundRub.toLocaleString("ru-RU")} ₽
 				{(totalReturnRub > 0 || totalInsuranceRub > 0) &&
 					` • Возвраты: -${totalReturnRub.toLocaleString("ru-RU")} ₽ • ДМС: ${totalInsuranceRub.toLocaleString("ru-RU")} ₽`}
@@ -99,7 +99,7 @@ export const CashShiftRevenueAndCashPanel: React.FC<CashShiftRevenueAndCashPanel
 					<Banknote className="w-3.5 h-3.5 shrink-0 text-[var(--primary)]" />
 					<span>Наличные</span>
 				</div>
-				<span className="text-sm font-medium font-mono tracking-tight text-right tabular-nums text-[var(--ink)]">
+				<span className="dente-money text-sm font-medium font-sans tracking-tight text-right tabular-nums text-[var(--ink)]">
 					{totalCashRevenue.toLocaleString("ru-RU")} ₽
 				</span>
 			</div>
@@ -109,7 +109,7 @@ export const CashShiftRevenueAndCashPanel: React.FC<CashShiftRevenueAndCashPanel
 					<CreditCard className="w-3.5 h-3.5 shrink-0 text-[var(--primary)]" />
 					<span>Безнал / карта</span>
 				</div>
-				<span className="text-sm font-medium font-mono tracking-tight text-right tabular-nums text-[var(--ink)]">
+				<span className="dente-money text-sm font-medium font-sans tracking-tight text-right tabular-nums text-[var(--ink)]">
 					{totalCardRevenue.toLocaleString("ru-RU")} ₽
 				</span>
 			</div>
@@ -119,7 +119,7 @@ export const CashShiftRevenueAndCashPanel: React.FC<CashShiftRevenueAndCashPanel
 					<QrCode className="w-3.5 h-3.5 shrink-0 text-[var(--primary)]" />
 					<span>QR СБП</span>
 				</div>
-				<span className="text-sm font-medium font-mono tracking-tight text-right tabular-nums text-[var(--ink)]">
+				<span className="dente-money text-sm font-medium font-sans tracking-tight text-right tabular-nums text-[var(--ink)]">
 					{totalSbpRevenue.toLocaleString("ru-RU")} ₽
 				</span>
 			</div>
@@ -129,7 +129,7 @@ export const CashShiftRevenueAndCashPanel: React.FC<CashShiftRevenueAndCashPanel
 					<Wallet className="w-3.5 h-3.5 shrink-0 text-[var(--primary)]" />
 					<span>Зачёт аванса</span>
 				</div>
-				<span className="text-sm font-medium font-mono tracking-tight text-right tabular-nums text-[var(--ink)]">
+				<span className="dente-money text-sm font-medium font-sans tracking-tight text-right tabular-nums text-[var(--ink)]">
 					{totalAdvanceOffset.toLocaleString("ru-RU")} ₽
 				</span>
 			</div>
@@ -142,7 +142,7 @@ export const CashShiftRevenueAndCashPanel: React.FC<CashShiftRevenueAndCashPanel
 					<Banknote className="w-4 h-4 shrink-0 text-[var(--primary)]" />
 					Сверка фактической наличности
 				</span>
-				<span className="text-xs text-[var(--ink-muted)] font-mono tabular-nums tracking-tight">
+				<span className="text-xs text-[var(--ink-muted)] font-sans tabular-nums tracking-tight">
 					В ящике должно быть: <b>{expectedCashInDrawer.toLocaleString("ru-RU")} ₽</b>
 				</span>
 			</div>
@@ -155,7 +155,7 @@ export const CashShiftRevenueAndCashPanel: React.FC<CashShiftRevenueAndCashPanel
 					value={countedCashRub}
 					onValidChange={onCountedCashChange}
 					placeholder="0"
-					className="font-mono font-medium tabular-nums tracking-tight"
+					className="font-sans font-medium tabular-nums tracking-tight"
 				/>
 
 				<div className="pt-5 shrink-0">
@@ -165,7 +165,7 @@ export const CashShiftRevenueAndCashPanel: React.FC<CashShiftRevenueAndCashPanel
 							Сходится
 						</span>
 					) : (
-						<span className="h-6 px-2 rounded-full bg-[var(--warning-soft)] border border-[var(--warning)]/30 text-[var(--warning-ink,var(--warning))] text-xs font-medium inline-flex items-center gap-1 shrink-0 font-mono tabular-nums">
+						<span className="h-6 px-2 rounded-full bg-[var(--warning-soft)] border border-[var(--warning)]/30 text-[var(--warning-ink,var(--warning))] text-xs font-medium inline-flex items-center gap-1 shrink-0 font-sans tabular-nums">
 							<AlertTriangle className="w-3.5 h-3.5 shrink-0" />
 							{discrepancyRub > 0 ? `+${discrepancyRub}` : discrepancyRub} ₽
 						</span>
@@ -198,7 +198,7 @@ export const CashShiftRevenueAndCashPanel: React.FC<CashShiftRevenueAndCashPanel
 				<div className="flex items-center justify-between text-xs px-2.5 py-1.5 rounded-lg bg-[var(--paper-soft)] border border-[var(--line)]">
 					<span className="text-[var(--ink-muted)]">
 						Сверка эквайринга с фискальными данными:{" "}
-						<strong className="font-mono tabular-nums text-[var(--ink)]">
+						<strong className="dente-money font-sans tabular-nums text-[var(--ink)]">
 							{hasRealAcquiringData
 								? `${acquiringReport.totalTerminalRub.toLocaleString("ru-RU")} ₽`
 								: `${totalCardRevenue.toLocaleString("ru-RU")} ₽`}
@@ -274,7 +274,7 @@ export const CashShiftRevenueAndCashPanel: React.FC<CashShiftRevenueAndCashPanel
 						aria-label="Сумма размена на утро (₽)"
 						placeholder="0"
 						containerClassName="w-28 shrink-0"
-						className="font-mono font-medium tabular-nums tracking-tight"
+						className="font-sans font-medium tabular-nums tracking-tight"
 					/>
 					<span className="text-xs text-[var(--ink)]">₽</span>
 				</div>

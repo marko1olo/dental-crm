@@ -64,7 +64,7 @@ export const TreatmentPlanStageFooter: React.FC<TreatmentPlanStageFooterProps> =
 		<div className="flex flex-col-reverse sm:flex-row items-stretch sm:items-center justify-between gap-3 p-3.5 text-xs font-semibold text-[var(--muted,#64748b)] border-t border-[var(--line,var(--border,#cbd5e1))] bg-[var(--paper-soft,#f8fafc)] rounded-b-2xl">
 			<div className="flex items-center gap-2">
 				<span>Итого за этап:</span>
-				<span className="text-sm font-bold text-emerald-600 dark:text-emerald-400 font-mono">
+				<span className="dente-money text-sm font-bold text-emerald-600 dark:text-emerald-400 font-sans tabular-nums">
 					{(stage.totalRub || 0).toLocaleString("ru-RU")} ₽
 				</span>
 			</div>

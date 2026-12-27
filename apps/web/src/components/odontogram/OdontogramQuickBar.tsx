@@ -138,7 +138,7 @@ export const OdontogramQuickBar: React.FC<OdontogramQuickBarProps> = React.memo(
 					>
 						<span className="font-bold">Смета</span>
 						{props.liveGrossTotalRub !== undefined && props.liveGrossTotalRub > 0 && (
-							<span className="hidden sm:inline-flex font-mono text-xs px-1.5 py-0.5 rounded-full bg-[var(--teal-surface)] text-[var(--primary-text,var(--accent-text))]">
+							<span className="hidden sm:inline-flex dente-money font-sans tabular-nums text-xs px-1.5 py-0.5 rounded-full bg-[var(--teal-surface)] text-[var(--primary-text,var(--accent-text))]">
 								{props.liveGrossTotalRub.toLocaleString("ru-RU")} ₽
 							</span>
 						)}

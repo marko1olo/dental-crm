@@ -86,7 +86,7 @@ export function LabOrdersTableRow(props: LabOrdersTableRowProps): React.JSX.Elem
 			</td>
 			<td className="px-1 py-0 whitespace-nowrap align-middle w-[128px]">{getStatusBadge(order.status)}</td>
 			<td className="px-1 py-0 whitespace-nowrap align-middle w-[134px]">{renderLabDueBadge(order)}</td>
-			<td className="px-1.5 py-0 whitespace-nowrap align-middle font-mono font-bold text-xs text-right w-[74px]">
+			<td className="dente-money px-1.5 py-0 whitespace-nowrap align-middle font-sans tabular-nums font-bold text-xs text-right w-[74px]">
 				{isWarranty ? (
 					<span className="text-emerald-600 dark:text-emerald-400 font-bold" title="Гарантийная рекламация: 0 ₽ для пациента">0 ₽ (Гарантия)</span>
 				) : order.priceRub != null ? (

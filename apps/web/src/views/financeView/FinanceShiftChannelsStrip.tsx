@@ -108,7 +108,7 @@ export const FinanceShiftChannelsStrip: React.FC<FinanceShiftChannelsStripProps>
 					</span>
 				</div>
 				<strong
-					className="dente-money font-mono tabular-nums text-lg sm:text-xl font-extrabold text-[var(--ink)]"
+					className="dente-money font-sans tabular-nums text-lg sm:text-xl font-extrabold text-[var(--ink)]"
 					data-testid="finance-shift-channels-total"
 				>
 					{formatKopecksToRub(totals.totalKopecks)}
@@ -131,7 +131,7 @@ export const FinanceShiftChannelsStrip: React.FC<FinanceShiftChannelsStripProps>
 								<Icon className="w-3.5 h-3.5 shrink-0 text-[var(--primary-text,var(--primary))]" aria-hidden="true" />
 								<span className="truncate">{channel.label}</span>
 							</span>
-							<strong className="dente-money font-mono tabular-nums text-sm font-bold text-[var(--ink)] text-left">
+							<strong className="dente-money font-sans tabular-nums text-sm font-bold text-[var(--ink)] text-left">
 								{formatKopecksToRub(channel.kopecks)}
 							</strong>
 						</div>

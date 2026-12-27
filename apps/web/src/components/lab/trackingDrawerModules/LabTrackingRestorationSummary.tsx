@@ -138,7 +138,7 @@ export function LabTrackingRestorationSummary({
 					</div>
 					<div>
 						<span className="text-[var(--muted)] block">Стоимость ЗТЛ:</span>
-						<strong className="text-sm font-bold text-[var(--primary)] font-mono">{formatKopecksToRub(financialSplit.totalKopecks)}</strong>
+						<strong className="dente-money text-sm font-bold text-[var(--primary)] font-sans tabular-nums">{formatKopecksToRub(financialSplit.totalKopecks)}</strong>
 					</div>
 				</div>
 				{orderTeeth.length > 0 && (
@@ -184,19 +184,19 @@ export function LabTrackingRestorationSummary({
 				<div className="grid grid-cols-3 gap-3">
 					<div className="p-3 bg-[var(--paper)] rounded-xl border border-[var(--line)]">
 						<span className="text-[11px] text-[var(--muted)] block">Стоимость ЗТЛ:</span>
-						<span className="text-base font-extrabold text-[var(--ink)] font-mono">
+						<span className="dente-money text-base font-extrabold text-[var(--ink)] font-sans tabular-nums">
 							{formatKopecksToRub(financialSplit.totalKopecks)}
 						</span>
 					</div>
 					<div className="p-3 bg-[var(--primary-soft)] rounded-xl border border-[var(--primary)]/25">
 						<span className="text-[11px] text-[var(--primary)] block">Клиника ({order.clinicSharePct ?? 50}%):</span>
-						<span className="text-base font-extrabold text-[var(--ink)] font-mono">
+						<span className="dente-money text-base font-extrabold text-[var(--ink)] font-sans tabular-nums">
 							{money(financialSplit.clinicAmountRub)}
 						</span>
 					</div>
 					<div className="p-3 bg-[var(--warn-bg,rgba(245,158,11,0.1))] rounded-xl border border-[var(--warn-fg,rgba(245,158,11,0.3))]">
 						<span className="text-[11px] text-[var(--warn-fg,#d97706)] block">Врач ({order.doctorSharePct ?? 50}%):</span>
-						<span className="text-base font-extrabold text-[var(--ink)] font-mono">
+						<span className="dente-money text-base font-extrabold text-[var(--ink)] font-sans tabular-nums">
 							{money(financialSplit.doctorAmountRub)}
 						</span>
 					</div>

@@ -550,29 +550,29 @@ export const CashShiftJournalView: React.FC<CashShiftJournalViewProps> = ({
 								<div className="border-t border-b border-dashed border-slate-300 py-1.5 space-y-1 text-xs">
 									<div className="flex justify-between">
 										<span className="text-slate-600">Наличные:</span>
-										<span className="font-semibold font-mono tabular-nums">{activeShiftForPrint.shift.incomeCashRub.toLocaleString("ru-RU")} ₽</span>
+										<span className="dente-money font-semibold font-sans tabular-nums">{activeShiftForPrint.shift.incomeCashRub.toLocaleString("ru-RU")} ₽</span>
 									</div>
 									<div className="flex justify-between">
 										<span className="text-slate-600">Безналичные (карта):</span>
-										<span className="font-semibold font-mono tabular-nums">{activeShiftForPrint.shift.incomeElectronicRub.toLocaleString("ru-RU")} ₽</span>
+										<span className="dente-money font-semibold font-sans tabular-nums">{activeShiftForPrint.shift.incomeElectronicRub.toLocaleString("ru-RU")} ₽</span>
 									</div>
 									<div className="flex justify-between">
 										<span className="text-slate-600">СБП QR-код:</span>
-										<span className="font-semibold font-mono tabular-nums">{activeShiftForPrint.shift.incomeSbpRub.toLocaleString("ru-RU")} ₽</span>
+										<span className="dente-money font-semibold font-sans tabular-nums">{activeShiftForPrint.shift.incomeSbpRub.toLocaleString("ru-RU")} ₽</span>
 									</div>
 									<div className="flex justify-between">
 										<span className="text-slate-600">Зачёт авансов:</span>
-										<span className="font-semibold font-mono tabular-nums">{activeShiftForPrint.shift.advanceOffsetRub.toLocaleString("ru-RU")} ₽</span>
+										<span className="dente-money font-semibold font-sans tabular-nums">{activeShiftForPrint.shift.advanceOffsetRub.toLocaleString("ru-RU")} ₽</span>
 									</div>
 									<div className="flex justify-between text-xs font-semibold pt-1 border-t border-dashed border-slate-300 text-[var(--primary-text,var(--accent-text))]">
 										<span>Итог выручки:</span>
-										<span className="font-mono tabular-nums">{activeShiftForPrint.shift.incomeTotalRub.toLocaleString("ru-RU")} ₽</span>
+										<span className="dente-money font-sans tabular-nums">{activeShiftForPrint.shift.incomeTotalRub.toLocaleString("ru-RU")} ₽</span>
 									</div>
 								</div>
 
 								<div className="flex justify-between text-xs text-slate-600">
 									<span>Входящий остаток:</span>
-									<span className="font-mono tabular-nums">{activeShiftForPrint.shift.startBalanceRub.toLocaleString("ru-RU")} ₽</span>
+									<span className="dente-money font-sans tabular-nums">{activeShiftForPrint.shift.startBalanceRub.toLocaleString("ru-RU")} ₽</span>
 								</div>
 
 								{(() => {

@@ -393,17 +393,17 @@ export const ShiftAcquiringReconciliationTab: React.FC<ShiftAcquiringReconciliat
 							>
 								<div className="flex flex-wrap items-center justify-between gap-2">
 									<DenteBadge tone={statusMeta.tone}>{statusMeta.label}</DenteBadge>
-									<div className="flex flex-wrap items-center gap-3 font-mono tabular-nums">
+									<div className="flex flex-wrap items-center gap-3 tabular-nums">
 										{item.externalRrn ? (
-											<span className="text-[var(--ink-muted)]">Код: {item.externalRrn}</span>
+											<span className="font-mono text-[var(--ink-muted)]">Код: {item.externalRrn}</span>
 										) : null}
 										{item.terminalAmountKopecks !== null ? (
-											<span className="dente-money text-[var(--ink)]">
+											<span className="dente-money font-sans tabular-nums text-[var(--ink)]">
 												Терминал: {formatKopecksToRub(item.terminalAmountKopecks)}
 											</span>
 										) : null}
 										{item.crmAmountKopecks !== null ? (
-											<span className="dente-money text-[var(--ink-muted)]">
+											<span className="dente-money font-sans tabular-nums text-[var(--ink-muted)]">
 												Программа: {formatKopecksToRub(item.crmAmountKopecks)}
 											</span>
 										) : null}

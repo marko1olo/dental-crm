@@ -299,19 +299,19 @@ export const CashRegisterShiftSection: React.FC<CashRegisterShiftSectionProps> =
 					>
 						<div>
 							<div className="text-[11px] text-[var(--ink-muted)]">В ящике (X-отчёт)</div>
-							<div className="font-mono tabular-nums font-semibold text-[var(--ink)]">
+							<div className="dente-money font-sans tabular-nums font-semibold text-[var(--ink)]">
 								{formatKopecksToRub(BigInt(xReportSnapshot.totalCashInDrawerKopecks))}
 							</div>
 						</div>
 						<div>
 							<div className="text-[11px] text-[var(--ink-muted)]">Приход</div>
-							<div className="font-mono tabular-nums font-semibold text-[var(--success-ink)]">
+							<div className="dente-money font-sans tabular-nums font-semibold text-[var(--success-ink)]">
 								{formatKopecksToRub(BigInt(xReportSnapshot.totalIncomeKopecks))}
 							</div>
 						</div>
 						<div>
 							<div className="text-[11px] text-[var(--ink-muted)]">Расход</div>
-							<div className="font-mono tabular-nums font-semibold text-[var(--ink)]">
+							<div className="dente-money font-sans tabular-nums font-semibold text-[var(--ink)]">
 								{formatKopecksToRub(BigInt(xReportSnapshot.totalExpenseKopecks))}
 							</div>
 						</div>
@@ -418,7 +418,7 @@ export const CashRegisterShiftSection: React.FC<CashRegisterShiftSectionProps> =
 								Выручка смены:
 							</span>
 							<span
-								className="text-xl sm:text-2xl font-bold font-mono tabular-nums tracking-tight text-right text-[var(--ink)]"
+								className="dente-money text-xl sm:text-2xl font-bold font-sans tabular-nums tracking-tight text-right text-[var(--ink)]"
 								data-testid="shift-closing-net-revenue"
 							>
 								{formatKopecksToRub(calculatedNetRevenueKopecks)}
@@ -430,7 +430,7 @@ export const CashRegisterShiftSection: React.FC<CashRegisterShiftSectionProps> =
 								data-testid="kpi-cash-in-drawer"
 							>
 								<div className="text-xs text-[var(--ink-muted)]">Наличные</div>
-								<div className="text-sm sm:text-base font-semibold font-mono tabular-nums text-[var(--ink)]">
+								<div className="dente-money text-sm sm:text-base font-semibold font-sans tabular-nums text-[var(--ink)]">
 									{formatKopecksToRub(initialCashDrawerKopecks)}
 								</div>
 							</div>
@@ -439,7 +439,7 @@ export const CashRegisterShiftSection: React.FC<CashRegisterShiftSectionProps> =
 								data-testid="kpi-electronic"
 							>
 								<div className="text-xs text-[var(--ink-muted)]">Безнал / карта</div>
-								<div className="text-sm sm:text-base font-semibold font-mono tabular-nums text-[var(--ink)]">
+								<div className="dente-money text-sm sm:text-base font-semibold font-sans tabular-nums text-[var(--ink)]">
 									{formatKopecksToRub(initialCardSumKopecks)}
 								</div>
 							</div>
@@ -448,7 +448,7 @@ export const CashRegisterShiftSection: React.FC<CashRegisterShiftSectionProps> =
 								data-testid="kpi-net-revenue"
 							>
 								<div className="text-xs text-[var(--ink-muted)]">QR СБП</div>
-								<div className="text-sm sm:text-base font-semibold font-mono tabular-nums text-[var(--ink)]">
+								<div className="dente-money text-sm sm:text-base font-semibold font-sans tabular-nums text-[var(--ink)]">
 									{formatKopecksToRub(initialSbpSumKopecks)}
 								</div>
 							</div>
@@ -457,7 +457,7 @@ export const CashRegisterShiftSection: React.FC<CashRegisterShiftSectionProps> =
 								data-testid="kpi-advance-offset"
 							>
 								<div className="text-xs text-[var(--ink-muted)]">Зачёт аванса</div>
-								<div className="text-sm sm:text-base font-semibold font-mono tabular-nums text-[var(--ink)]">
+								<div className="dente-money text-sm sm:text-base font-semibold font-sans tabular-nums text-[var(--ink)]">
 									{formatKopecksToRub(initialAdvanceSumKopecks)}
 								</div>
 							</div>
@@ -467,7 +467,7 @@ export const CashRegisterShiftSection: React.FC<CashRegisterShiftSectionProps> =
 					<div className="py-1.5 px-2.5 sm:p-3.5 rounded-xl bg-[var(--paper-soft)] border border-[var(--line)] space-y-1.5 sm:space-y-2">
 						<div className="flex flex-wrap items-center justify-between gap-2">
 							<span className="text-xs font-bold text-[var(--ink)]">Сверка наличности</span>
-							<span className="text-xs text-[var(--ink-muted)] font-mono tabular-nums whitespace-nowrap">
+							<span className="text-xs text-[var(--ink-muted)] font-sans tabular-nums whitespace-nowrap">
 								В ящике: {formatKopecksToRub(initialCashDrawerKopecks)}
 							</span>
 						</div>
@@ -480,7 +480,7 @@ export const CashRegisterShiftSection: React.FC<CashRegisterShiftSectionProps> =
 								error={isCountedCashInvalid ? "Введите сумму цифрами, например 15 000" : undefined}
 								onChange={(e) => setCountedCashInput(e.target.value)}
 								containerClassName="flex-1 min-w-[96px] sm:flex-none sm:w-36"
-								className="font-mono tabular-nums text-sm font-bold"
+								className="font-sans tabular-nums text-sm font-bold"
 								placeholder="Факт"
 								aria-label="Фактическая наличность в ящике"
 							/>
@@ -501,7 +501,7 @@ export const CashRegisterShiftSection: React.FC<CashRegisterShiftSectionProps> =
 							) : drawerDiffKopecks === 0n ? (
 								<span className="text-[var(--success-ink)] text-xs font-bold shrink-0">Сходится ✓</span>
 							) : (
-								<span className="text-[var(--warning-ink)] text-xs font-medium font-mono tabular-nums shrink-0">
+								<span className="text-[var(--warning-ink)] text-xs font-medium font-sans tabular-nums shrink-0">
 									Расхождение: {drawerDiffKopecks < 0n ? "-" : "+"}{formatKopecksToRub(absDrawerDiffKopecks)}
 								</span>
 							)}

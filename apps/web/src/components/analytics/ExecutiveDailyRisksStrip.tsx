@@ -109,7 +109,7 @@ export const ExecutiveDailyRisksStrip: React.FC<ExecutiveDailyRisksStripProps> =
 					<div className="flex items-center justify-between gap-2 sm:contents">
 						<span className="font-semibold shrink-0">Контроль дня:</span>
 						{summary.totalExposureKopecks > 0 && (
-							<span className="sm:hidden dente-money font-mono tabular-nums font-semibold text-sm text-[var(--ink)] shrink-0">
+							<span className="sm:hidden dente-money font-sans tabular-nums font-semibold text-sm text-[var(--ink)] shrink-0">
 								{formatKopecksToRub(summary.totalExposureKopecks)}
 							</span>
 						)}
@@ -167,7 +167,7 @@ export const ExecutiveDailyRisksStrip: React.FC<ExecutiveDailyRisksStripProps> =
 							>
 								·
 							</span>
-							<span className="hidden sm:inline dente-money font-mono tabular-nums font-semibold text-sm text-[var(--ink)] shrink-0">
+							<span className="hidden sm:inline dente-money font-sans tabular-nums font-semibold text-sm text-[var(--ink)] shrink-0">
 								{formatKopecksToRub(summary.totalExposureKopecks)}
 							</span>
 						</>

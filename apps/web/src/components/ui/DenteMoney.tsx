@@ -120,7 +120,7 @@ export const DenteMoney: React.FC<DenteMoneyProps> = ({
 	return (
 		<span
 			className={[
-				"dente-money font-mono tabular-nums whitespace-nowrap",
+				"dente-money font-sans tabular-nums whitespace-nowrap",
 				align === "right" ? "text-right" : "text-left",
 				SIZE_CLASSES[size],
 				EMPHASIZE_CLASSES[emphasize],

@@ -322,7 +322,7 @@ export const SupplyForecastSection: React.FC<SupplyForecastSectionProps> = ({
 							align: "right",
 							widthClass: "w-[130px]",
 							render: (item) => (
-								<span className="font-mono tabular-nums whitespace-nowrap text-[var(--ink)] font-medium">
+								<span className="dente-money font-sans tabular-nums whitespace-nowrap text-[var(--ink)] font-medium">
 									{formatSupplyLineEstimateRu(item.estimatedLineTotalKopecks, item.estimatedUnitCostKopecks)}
 								</span>
 							),
@@ -336,7 +336,7 @@ export const SupplyForecastSection: React.FC<SupplyForecastSectionProps> = ({
 									null,
 									null,
 									null,
-									<span key="forecast-total" className="font-mono tabular-nums text-sm font-bold text-[var(--ink)] whitespace-nowrap">
+									<span key="forecast-total" className="dente-money font-sans tabular-nums text-sm font-bold text-[var(--ink)] whitespace-nowrap">
 										{formatSupplyMoneyRu(totalKopecks)}
 									</span>,
 								]
@@ -379,7 +379,7 @@ export const SupplyForecastSection: React.FC<SupplyForecastSectionProps> = ({
 								</div>
 								<div className="flex items-center justify-between text-xs">
 									<span className="text-[var(--ink-muted)]">Оценочная сумма</span>
-									<span className="font-mono font-semibold tabular-nums text-[var(--ink)]">
+									<span className="dente-money font-sans font-semibold tabular-nums text-[var(--ink)]">
 										{formatSupplyLineEstimateRu(item.estimatedLineTotalKopecks, item.estimatedUnitCostKopecks)}
 									</span>
 								</div>
@@ -390,7 +390,7 @@ export const SupplyForecastSection: React.FC<SupplyForecastSectionProps> = ({
 						onlyDeficit ? (
 							<div className="flex items-center justify-between text-sm font-semibold">
 								<span className="text-[var(--ink)]">Итого ({items.length} поз.)</span>
-								<span className="font-mono tabular-nums text-[var(--ink)]">
+								<span className="dente-money font-sans tabular-nums text-[var(--ink)]">
 									{formatSupplyMoneyRu(totalKopecks)}
 								</span>
 							</div>
@@ -481,7 +481,7 @@ export const SupplyOrdersSection: React.FC<SupplyOrdersSectionProps> = ({
 									{supplierName} · от {formatClinicDateRu(order.createdAt, clinicTimezone)}
 								</div>
 							</div>
-							<div className="text-right font-mono tabular-nums text-sm font-bold text-[var(--ink)] shrink-0">
+							<div className="dente-money text-right font-sans tabular-nums text-sm font-bold text-[var(--ink)] shrink-0">
 								{formatSupplyMoneyRu(order.totalKopecks)}
 							</div>
 						</div>
@@ -499,7 +499,7 @@ export const SupplyOrdersSection: React.FC<SupplyOrdersSectionProps> = ({
 												{formatStockNumberRu(line.orderedPacks)} уп. ({line.orderedBaseUnits} ед.)
 											</span>
 										</div>
-										<span className="font-mono tabular-nums text-[var(--ink-muted)] shrink-0">
+										<span className="dente-money font-sans tabular-nums text-[var(--ink-muted)] shrink-0">
 											{formatSupplyMoneyRu(line.lineTotalKopecks)}
 										</span>
 									</div>

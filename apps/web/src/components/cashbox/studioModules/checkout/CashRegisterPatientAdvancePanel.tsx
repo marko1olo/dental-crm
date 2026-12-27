@@ -243,7 +243,7 @@ export const CashRegisterPatientAdvancePanel: React.FC<CashRegisterPatientAdvanc
 					<span className="inline-flex items-center gap-1 font-semibold text-[var(--ink)]">
 						<Wallet className="w-3.5 h-3.5 text-[var(--primary)] shrink-0" />
 						<span>Аванс:</span>
-						<span className="dente-money font-mono tabular-nums">{formatKopecksToRub(patientDepositKopecks)}</span>
+						<span className="dente-money font-sans tabular-nums">{formatKopecksToRub(patientDepositKopecks)}</span>
 					</span>
 					{pastDebtKopecks > 0n && (
 						<span
@@ -251,7 +251,7 @@ export const CashRegisterPatientAdvancePanel: React.FC<CashRegisterPatientAdvanc
 							data-testid="cashbox-past-debt-badge"
 						>
 							<span>Долг:</span>
-							<span className="dente-money font-mono tabular-nums">
+							<span className="dente-money font-sans tabular-nums">
 								{formatKopecksToRub(pastDebtKopecks)}
 							</span>
 						</span>
@@ -260,7 +260,7 @@ export const CashRegisterPatientAdvancePanel: React.FC<CashRegisterPatientAdvanc
 						<span className="inline-flex items-center gap-1 text-[var(--ink-muted)]" data-testid="cashbox-family-group-summary">
 							<Users className="w-3.5 h-3.5 text-[var(--primary)] shrink-0" />
 							<span>{familySummary?.name || familyGroupName || "Семейный счёт"}:</span>
-							<span className="font-mono tabular-nums font-semibold text-[var(--ink)]">
+							<span className="dente-money font-sans tabular-nums font-semibold text-[var(--ink)]">
 								{formatKopecksToRub(patientFamilyBalanceKopecks)}
 							</span>
 							{familySummary && familySummary.membersCount > 0 && (
@@ -336,7 +336,7 @@ export const CashRegisterPatientAdvancePanel: React.FC<CashRegisterPatientAdvanc
 							placeholder="Сумма, ₽"
 							aria-label="Сумма операции с авансом в рублях"
 							data-testid="input-cashbox-advance-amount"
-							className="font-mono tabular-nums text-xs"
+							className="font-sans tabular-nums text-xs"
 						/>
 						{advanceMode === "credit" ? (
 							<DenteSelect

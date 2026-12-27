@@ -330,7 +330,7 @@ export function AppointmentCardContainer(props: AppointmentCardProps) {
 							)}
 							{typeof patientBalance === "number" && Number.isFinite(patientBalance) && patientBalance !== 0 && (
 								<span
-									className={`px-1.5 py-0.5 rounded text-[11px] font-mono font-semibold shrink-0 border ${
+									className={`dente-money px-1.5 py-0.5 rounded text-[11px] font-sans tabular-nums font-semibold shrink-0 border ${
 										patientBalance < 0
 											? "bg-rose-500/15 text-rose-700 dark:text-rose-300 border-rose-500/30"
 											: "bg-emerald-500/15 text-emerald-700 dark:text-emerald-300 border-emerald-500/30"

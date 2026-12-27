@@ -141,12 +141,12 @@ export const PatientMasterRow: React.FC<PatientMasterRowProps> = ({
 						</strong>
 					)}
 					{insight?.balanceDueRub ? (
-						<span className="patient-row-chip patient-row-chip--debt dente-money font-mono tabular-nums shrink-0" data-testid={`patient-row-debt-${patient.id}`} title="Баланс с учётом плана лечения">
+						<span className="patient-row-chip patient-row-chip--debt dente-money font-sans tabular-nums shrink-0" data-testid={`patient-row-debt-${patient.id}`} title="Баланс с учётом плана лечения">
 							Долг {money(insight.balanceDueRub)}
 						</span>
 					) : patient.balanceRub > 0 ? (
 						<span
-							className="patient-row-chip dente-money font-mono tabular-nums shrink-0"
+							className="patient-row-chip dente-money font-sans tabular-nums shrink-0"
 							style={{ backgroundColor: "var(--ok-bg, rgba(21, 128, 61, 0.1))", color: "var(--ok-fg, #15803d)" }}
 							data-testid={`patient-row-advance-${patient.id}`}
 						>

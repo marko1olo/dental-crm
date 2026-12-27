@@ -212,7 +212,7 @@ export const CashRegisterTapeSection: React.FC<CashRegisterTapeSectionProps> = (
 											onClick={() => {
 												if (op.id) setSbpQrId(op.id);
 											}}
-											className="text-xs font-mono tabular-nums"
+											className="dente-money text-xs font-sans tabular-nums"
 										>
 											{formatKopecksToRub(kop)}
 										</DenteButton>

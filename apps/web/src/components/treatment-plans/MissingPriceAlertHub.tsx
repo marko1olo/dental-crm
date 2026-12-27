@@ -93,7 +93,7 @@ export const MissingPriceBannerEditingActions: React.FC<MissingPriceBannerEditin
 					onKeyDown={handleKeyDown}
 					placeholder="0"
 					containerClassName="!w-28"
-					className="!h-8 !px-2.5 text-xs font-mono font-bold !border-[var(--teal,#0d9488)]"
+					className="!h-8 !px-2.5 text-xs font-sans tabular-nums font-bold !border-[var(--teal,#0d9488)]"
 					data-testid={`full-price-input-${itemId}`}
 					aria-label="Цена процедуры в рублях"
 				/>
@@ -104,7 +104,7 @@ export const MissingPriceBannerEditingActions: React.FC<MissingPriceBannerEditin
 				variant="secondary"
 				size="sm"
 				onClick={() => setInputPrice("0")}
-				className="sm:!h-8 font-mono"
+				className="sm:!h-8 font-sans tabular-nums"
 				title="Установить 0 ₽ (Гарантия)"
 			>
 				0 ₽

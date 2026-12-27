@@ -261,7 +261,7 @@ export const CabinetTaxSheet: React.FC<CabinetTaxSheetProps> = memo(({
 								<span className="text-xs font-bold text-[var(--ink)]">
 									Расчетная сумма вычета:
 								</span>
-								<span className="font-bold text-[var(--primary)] text-sm font-mono tabular-nums">
+								<span className="dente-money font-bold text-[var(--primary)] text-sm font-sans tabular-nums">
 									+{calculatedDeduction.toLocaleString("ru-RU")} ₽
 								</span>
 							</div>
@@ -323,7 +323,7 @@ export const CabinetTaxSheet: React.FC<CabinetTaxSheetProps> = memo(({
 									</div>
 									<div className="flex justify-between pt-1 border-t border-[var(--line)]">
 										<span className="text-[var(--ink)] font-bold">Сумма расходов:</span>
-										<span className="font-bold text-[var(--ink)] font-mono tabular-nums">
+										<span className="dente-money font-bold text-[var(--ink)] font-sans tabular-nums">
 											{totalYearExpense.toLocaleString("ru-RU")} ₽
 										</span>
 									</div>

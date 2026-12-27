@@ -169,7 +169,7 @@ export const DmsStudioModal: React.FC<DmsStudioModalProps> = ({
 			testId="dms-studio-modal"
 			footer={
 				<div className="flex flex-wrap items-center justify-between gap-3 w-full">
-					<div className="text-xs text-[var(--ink-muted)] font-mono tabular-nums">
+					<div className="dente-money text-xs text-[var(--ink-muted)] font-sans tabular-nums">
 						Итого к сплиту: <strong className="text-[var(--ink)]">{formatDisplayRub(totalBillRub)}</strong> (Страховая: {formatDisplayRub(totalDmsCoveredRub)} • Пациент: {formatDisplayRub(totalPatientCoPayRub)})
 					</div>
 					<DenteButton

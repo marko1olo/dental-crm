@@ -330,7 +330,7 @@ export const AnalyticsForecastLtvSubtab: React.FC<AnalyticsForecastLtvSubtabProp
 							</span>
 							<span>
 								Вклад в час кресла:{" "}
-								<strong className="dente-money font-mono tabular-nums text-[var(--ink)]">
+								<strong className="dente-money font-sans tabular-nums text-[var(--ink)]">
 									{formatKopecksToRub(unitEcon.summary.chairHourContributionKopecks)}
 								</strong>
 							</span>

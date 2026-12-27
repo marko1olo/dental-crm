@@ -67,11 +67,11 @@ export const PatientSearchResultCard: React.FC<Props> = ({
 						</span>
 					)}
 					{balance < 0 ? (
-						<span className="px-2 py-0.5 rounded-lg text-xs font-bold font-mono bg-rose-500/15 text-rose-700 dark:text-rose-300 border border-rose-500/40 shrink-0" title="Задолженность">
+						<span className="dente-money px-2 py-0.5 rounded-lg text-xs font-bold font-sans tabular-nums bg-rose-500/15 text-rose-700 dark:text-rose-300 border border-rose-500/40 shrink-0" title="Задолженность">
 							Долг: {Math.abs(balance).toLocaleString("ru-RU")} ₽
 						</span>
 					) : balance > 0 ? (
-						<span className="px-2 py-0.5 rounded-lg text-xs font-bold font-mono bg-emerald-500/15 text-emerald-700 dark:text-emerald-300 border border-emerald-500/40 shrink-0" title="Аванс">
+						<span className="dente-money px-2 py-0.5 rounded-lg text-xs font-bold font-sans tabular-nums bg-emerald-500/15 text-emerald-700 dark:text-emerald-300 border border-emerald-500/40 shrink-0" title="Аванс">
 							Аванс: {balance.toLocaleString("ru-RU")} ₽
 						</span>
 					) : null}

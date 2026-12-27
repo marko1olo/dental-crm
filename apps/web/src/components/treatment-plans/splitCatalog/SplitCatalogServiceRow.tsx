@@ -46,7 +46,7 @@ export const SplitCatalogServiceRow: React.FC<SplitCatalogServiceRowProps> = ({
 				</div>
 			</div>
 			<div className="split-service-action-wrap">
-				<span className="split-service-price font-mono">
+				<span className="split-service-price dente-money font-sans tabular-nums">
 					{(service.basePriceRub || 0).toLocaleString("ru-RU")} ₽
 				</span>
 				<DenteButton

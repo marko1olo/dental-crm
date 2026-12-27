@@ -32,7 +32,7 @@ export const LiveInvoiceSummaryFooter: React.FC<
 				{totalDiscountKopecks > 0 && (
 					<div className="flex items-center justify-between text-xs text-[var(--muted,#64748b)] font-medium">
 						<span>Сумма без скидки:</span>
-						<span className="line-through font-mono">
+						<span className="dente-money line-through font-sans tabular-nums">
 							{grossTotalPrice.toLocaleString("ru-RU")} ₽
 						</span>
 					</div>
@@ -40,14 +40,14 @@ export const LiveInvoiceSummaryFooter: React.FC<
 				{totalDiscountKopecks > 0 && (
 					<div className="flex items-center justify-between text-xs text-emerald-600 dark:text-emerald-400 font-semibold">
 						<span>Скидка ({discountPercent}%):</span>
-						<span className="font-mono">
+						<span className="dente-money font-sans tabular-nums">
 							−{formatKopecksToRub(totalDiscountKopecks)}
 						</span>
 					</div>
 				)}
 				<div className="flex items-center justify-between text-sm font-bold pt-1 border-t border-[var(--border,#cbd5e1)]">
 					<span className="text-[var(--ink,#0f172a)]">Итого к оплате:</span>
-					<span className="text-lg font-black text-emerald-600 dark:text-emerald-400 font-mono">
+					<span className="dente-money text-lg font-black text-emerald-600 dark:text-emerald-400 font-sans tabular-nums">
 						{netTotalPrice.toLocaleString("ru-RU")} ₽
 					</span>
 				</div>

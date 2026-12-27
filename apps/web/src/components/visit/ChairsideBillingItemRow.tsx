@@ -116,8 +116,8 @@ export const ChairsideBillingItemRow: React.FC<ChairsideBillingItemRowProps> = (
 					<ChairsidePriceEditor item={item} onQuantityChange={onQuantityChange} onStepPrice={onStepPrice} onPriceChange={onPriceChange} />
 					<div className="w-20 sm:w-24 text-right">
 						{item.isWarranty || isWarranty100 ? (
-							<div className="text-xs font-bold font-mono text-emerald-600 dark:text-emerald-400">0 ₽<div className="text-xs font-normal text-emerald-700 dark:text-emerald-500">Гарантия</div></div>
-						) : <div className="text-xs font-bold font-mono text-[var(--ink)]">{rowDueRub.toLocaleString("ru-RU")} ₽</div>}
+							<div className="dente-money text-xs font-bold font-sans tabular-nums text-emerald-600 dark:text-emerald-400">0 ₽<div className="text-xs font-normal text-emerald-700 dark:text-emerald-500">Гарантия</div></div>
+						) : <div className="dente-money text-xs font-bold font-sans tabular-nums text-[var(--ink)]">{rowDueRub.toLocaleString("ru-RU")} ₽</div>}
 					</div>
 					{!readOnly && (
 						<DenteButton

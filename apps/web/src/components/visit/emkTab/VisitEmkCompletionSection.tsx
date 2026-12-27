@@ -45,7 +45,7 @@ export function VisitEmkCompletionSection({
 							{(completionResult.doctorEarningsDeltaKopecks !== undefined ||
 								completionResult.doctorTodayTotalKopecks !== undefined) && (
 								<span
-									className="text-xs font-mono tracking-tight tabular-nums text-[var(--ink)] mt-0.5"
+									className="dente-money text-xs font-sans tracking-tight tabular-nums text-[var(--ink)] mt-0.5"
 									data-testid="visit-completion-doctor-earnings"
 								>
 									{completionResult.doctorEarningsDeltaKopecks !== undefined &&

@@ -448,7 +448,7 @@ export const SupplyEdoDocumentsSection: React.FC<SupplyEdoDocumentsSectionProps>
 						<p className="m-0 text-xs text-[var(--ok-fg)]">
 							Проверен УПД №{validationResult.documentNumber}: {validationResult.lines.length}{" "}
 							позиций на сумму{" "}
-							<span className="dente-money font-mono tabular-nums font-semibold">
+							<span className="dente-money font-sans tabular-nums font-semibold">
 								{validationResult.totalWithVatRubString} ₽
 							</span>
 							.
@@ -458,7 +458,7 @@ export const SupplyEdoDocumentsSection: React.FC<SupplyEdoDocumentsSectionProps>
 					{parsedUpd ? (
 						<p className="m-0 text-xs text-[var(--ink)]">
 							Разобрано позиций: {parsedUpd.lines.length}, итого{" "}
-							<span className="dente-money font-mono tabular-nums font-semibold">
+							<span className="dente-money font-sans tabular-nums font-semibold">
 								{formatKopecksToRub(parsedUpd.totalWithVatKopecks)}
 							</span>
 							.
@@ -637,7 +637,7 @@ export const SupplyEdoDocumentsSection: React.FC<SupplyEdoDocumentsSectionProps>
 												{doc.parsedUpd.sellerName} · Позиций: {doc.parsedUpd.linesCount}
 											</div>
 										</div>
-										<div className="dente-money font-mono tabular-nums font-semibold text-[var(--ink)]">
+										<div className="dente-money font-sans tabular-nums font-semibold text-[var(--ink)]">
 											{(() => {
 												const parsedKop = parseStrictKopecksBigInt(
 													doc.parsedUpd.totalWithVatKopecksString,
@@ -701,7 +701,7 @@ export const SupplyEdoDocumentsSection: React.FC<SupplyEdoDocumentsSectionProps>
 					</div>
 					<div className="flex flex-wrap items-center justify-between gap-2">
 						{implantResult ? (
-							<span className="text-xs text-[var(--ink)] dente-money font-mono tabular-nums">
+							<span className="text-xs text-[var(--ink)] font-sans tabular-nums">
 								{implantResult.inventoryItemName}: себестоимость{" "}
 								{formatKopecksToRub(implantResult.implantUnitCostKopecks)}
 							</span>

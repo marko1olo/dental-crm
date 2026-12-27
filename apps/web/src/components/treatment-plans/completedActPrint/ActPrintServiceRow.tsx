@@ -48,13 +48,13 @@ export const ActPrintServiceRow: React.FC<ActPrintServiceRowProps> = ({ item, in
 			<td className="border border-[var(--line)] print:border-slate-300 p-2 text-center font-mono font-bold">
 				{item.quantity}
 			</td>
-			<td className="border border-[var(--line)] print:border-slate-300 p-2 text-right font-mono text-[var(--ink-2)] print:text-slate-700">
+			<td className="border border-[var(--line)] print:border-slate-300 p-2 text-right font-sans tabular-nums text-[var(--ink-2)] print:text-slate-700">
 				{formatMoneyExact(item.unitPriceRub ?? item.priceRub ?? 0)}
 			</td>
-			<td className="border border-[var(--line)] print:border-slate-300 p-2 text-right font-mono text-[var(--ink-muted)] print:text-slate-500">
+			<td className="border border-[var(--line)] print:border-slate-300 p-2 text-right font-sans tabular-nums text-[var(--ink-muted)] print:text-slate-500">
 				{item.discountRub > 0 ? `-${formatMoneyExact(item.discountRub)}` : "0,00 ₽"}
 			</td>
-			<td className="border border-[var(--line)] print:border-slate-300 p-2 text-right font-mono font-bold text-[var(--ink)] print:text-slate-950">
+			<td className="border border-[var(--line)] print:border-slate-300 p-2 text-right font-sans tabular-nums font-bold text-[var(--ink)] print:text-slate-950">
 				{formatMoneyExact(item.priceRub)}
 			</td>
 		</tr>

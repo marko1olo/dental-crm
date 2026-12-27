@@ -73,7 +73,7 @@ export const HistoryTimelineMobileHeader: React.FC<HistoryTimelineMobileHeaderPr
 					<span className="truncate">{visit.doctorName}</span>
 				</div>
 				<div className="clinical-mobile-finances">
-					<span className="clinical-mobile-amount font-mono font-bold text-[var(--ink)]">
+					<span className="clinical-mobile-amount dente-money font-sans tabular-nums font-bold text-[var(--ink)]">
 						{visit.amountRub.toLocaleString("ru-RU")} ₽
 					</span>
 					<span className={`clinical-mobile-payment-badge status-${visit.paymentStatus}`}>

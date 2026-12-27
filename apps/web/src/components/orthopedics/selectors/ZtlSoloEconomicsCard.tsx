@@ -43,19 +43,19 @@ export function ZtlSoloEconomicsCard({
 			<div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
 				<div className="p-2 rounded-lg bg-[var(--paper)] border border-[var(--line)] flex flex-col justify-between min-h-[46px] min-w-0 overflow-hidden">
 					<span className="text-[10px] text-[var(--ink-muted)] truncate min-w-0">Пациент (выручка)</span>
-					<span className="text-xs font-bold text-[var(--ink)] font-mono truncate min-w-0">
+					<span className="dente-money text-xs font-bold text-[var(--ink)] font-sans tabular-nums truncate min-w-0">
 						{formatKopecksToRub(effectiveGrossKopecks)}
 					</span>
 				</div>
 				<div className="p-2 rounded-lg bg-[var(--paper)] border border-[var(--line)] flex flex-col justify-between min-h-[46px] min-w-0 overflow-hidden">
 					<span className="text-[10px] text-[var(--ink-muted)] truncate min-w-0">Лаборатория (ЗТЛ)</span>
-					<span className="text-xs font-bold text-[var(--ink)] font-mono truncate min-w-0">
+					<span className="dente-money text-xs font-bold text-[var(--ink)] font-sans tabular-nums truncate min-w-0">
 						- {formatKopecksToRub(effectiveZtlKopecks)}
 					</span>
 				</div>
 				<div className="p-2 rounded-lg bg-[var(--paper)] border border-[var(--line)] flex flex-col justify-between min-h-[46px] min-w-0 overflow-hidden">
 					<span className="text-[10px] text-[var(--ink-muted)] truncate min-w-0">Расходные материалы</span>
-					<span className="text-xs font-bold text-[var(--ink-muted)] font-mono truncate min-w-0">
+					<span className="dente-money text-xs font-bold text-[var(--ink-muted)] font-sans tabular-nums truncate min-w-0">
 						- {formatKopecksToRub(effectiveMaterialsKopecks)}
 					</span>
 				</div>
@@ -66,7 +66,7 @@ export function ZtlSoloEconomicsCard({
 							{marginPercent}%
 						</span>
 					</div>
-					<span className="text-xs font-bold text-[var(--primary)] font-mono truncate min-w-0">
+					<span className="dente-money text-xs font-bold text-[var(--primary)] font-sans tabular-nums truncate min-w-0">
 						+{formatKopecksToRub(effectiveNetMarginKopecks)}
 					</span>
 				</div>

@@ -132,10 +132,10 @@ export function DentalLabPriceMatrixModal({
 								</div>
 							</div>
 							<div className="text-right shrink-0">
-								<div className="font-mono tracking-tight font-medium text-right tabular-nums text-xs text-[var(--ink)]">
+								<div className="dente-money font-sans tracking-tight font-medium text-right tabular-nums text-xs text-[var(--ink)]">
 									{item.suggestedPriceRub.toLocaleString("ru-RU")} ₽
 								</div>
-								<div className="font-mono tracking-tight font-medium text-right tabular-nums text-xs text-[var(--ink-muted)]">
+								<div className="dente-money font-sans tracking-tight font-medium text-right tabular-nums text-xs text-[var(--ink-muted)]">
 									ЗТЛ: {item.suggestedCostRub.toLocaleString("ru-RU")} ₽
 								</div>
 								<span className="mt-1 h-7 px-2.5 rounded-lg text-xs font-medium border border-[var(--line)] bg-[var(--paper)] text-[var(--ink)] inline-flex items-center gap-1.5 shadow-2xs">

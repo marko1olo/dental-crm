@@ -112,7 +112,7 @@ export const StudioInstallmentTab: React.FC<StudioInstallmentTabProps> = ({
 									<span className="text-xs font-semibold text-[var(--ink)]">{formatMonthsLabel(months)}</span>
 									{isSelected && <CheckCircle2 className="w-4 h-4 text-[var(--accent-text)]" />}
 								</div>
-								<div className="text-base sm:text-lg font-mono font-medium tracking-tight text-[var(--ink)]">
+								<div className="dente-money text-base sm:text-lg font-sans tabular-nums font-medium tracking-tight text-[var(--ink)]">
 									{formatRubles(monthlyRub)}
 									<span className="text-xs font-normal text-[var(--ink-muted)]">/мес</span>
 								</div>
@@ -129,18 +129,18 @@ export const StudioInstallmentTab: React.FC<StudioInstallmentTabProps> = ({
 						<span>
 							График ({selectedMonths} мес.):{" "}
 							{hasRemainder ? (
-								<strong className="text-[var(--ink)] font-mono">
+								<strong className="dente-money text-[var(--ink)] font-sans tabular-nums">
 									1-й платёж {formatWholeOrExactRub(firstPaymentKopecks)}, далее {selectedMonths - 1} по{" "}
 									{formatWholeOrExactRub(regularPaymentKopecks)}
 								</strong>
 							) : (
-								<strong className="text-[var(--ink)] font-mono">
+								<strong className="dente-money text-[var(--ink)] font-sans tabular-nums">
 									{selectedMonths} платежей по {formatWholeOrExactRub(firstPaymentKopecks)}
 								</strong>
 							)}
 						</span>
 					</div>
-					<span className="font-mono text-[var(--ink)] font-medium">
+					<span className="dente-money font-sans tabular-nums text-[var(--ink)] font-medium">
 						Итого: {formatWholeOrExactRub(totalKopecks)}
 					</span>
 				</div>
@@ -164,7 +164,7 @@ export const StudioInstallmentTab: React.FC<StudioInstallmentTabProps> = ({
 					</div>
 					<div className="text-right">
 						<span className="text-xs text-[var(--ink-muted)] block">Возврат пациенту:</span>
-						<span className="text-base sm:text-lg font-semibold text-[var(--accent-text)] font-mono tracking-tight">
+						<span className="dente-money text-base sm:text-lg font-semibold text-[var(--accent-text)] font-sans tabular-nums tracking-tight">
 							{formatRubles(ndflRefundRub)}
 						</span>
 					</div>
@@ -172,7 +172,7 @@ export const StudioInstallmentTab: React.FC<StudioInstallmentTabProps> = ({
 
 				<div className="p-3 rounded-xl bg-[var(--paper-soft)] flex items-center justify-between text-xs sm:text-sm">
 					<span className="font-medium text-[var(--ink)]">Фактическая стоимость лечения с учётом вычета:</span>
-					<strong className="font-semibold text-[var(--accent-text)] text-sm sm:text-base font-mono tracking-tight">
+					<strong className="dente-money font-semibold text-[var(--accent-text)] text-sm sm:text-base font-sans tabular-nums tracking-tight">
 						{formatRubles(netCostAfterNdfl)}
 					</strong>
 				</div>

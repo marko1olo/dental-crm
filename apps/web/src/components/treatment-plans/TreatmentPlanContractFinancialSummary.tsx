@@ -35,13 +35,13 @@ export const TreatmentPlanContractFinancialSummary: React.FC<TreatmentPlanContra
 			<div className="grid grid-cols-1 sm:grid-cols-3 print:grid-cols-3 gap-3 text-xs">
 				<div className="p-3 rounded-xl bg-[var(--paper)] border border-[var(--line)] print:bg-white print:border-slate-300 shadow-2xs space-y-1">
 					<span className="text-[var(--muted)] print:text-slate-500 block text-[10.5px]">Общая стоимость без скидок:</span>
-					<div className="text-base font-mono font-bold text-[var(--ink)] print:text-slate-800">{grossTotalRub.toLocaleString("ru-RU")} ₽</div>
+					<div className="dente-money text-base font-sans tabular-nums font-bold text-[var(--ink)] print:text-slate-800">{grossTotalRub.toLocaleString("ru-RU")} ₽</div>
 					<div className="text-[9.5px] text-[var(--muted)] print:text-slate-400">Сумма всех услуг без учёта льгот</div>
 				</div>
 
 				<div className="p-3 rounded-xl bg-[var(--paper)] border border-[var(--line)] print:bg-white print:border-slate-300 shadow-2xs space-y-1">
 					<span className="text-[var(--muted)] print:text-slate-500 block text-[10.5px]">Скидка {discountPercent > 0 ? `(${discountPercent}%)` : ""} + Баллы:</span>
-					<div className="text-base font-mono font-bold text-[var(--success)] print:text-emerald-700">
+					<div className="dente-money text-base font-sans tabular-nums font-bold text-[var(--success)] print:text-emerald-700">
 						{combinedDiscountRub > 0 ? `-${combinedDiscountRub.toLocaleString("ru-RU")} ₽` : "0 ₽"}
 					</div>
 					<div className="text-[9.5px] text-[var(--muted)] print:text-slate-400">{bonusPointsDeductedRub > 0 ? `В т.ч. списано бонусов: ${bonusPointsDeductedRub} ₽` : "Персональная скидка пациента"}</div>
@@ -49,7 +49,7 @@ export const TreatmentPlanContractFinancialSummary: React.FC<TreatmentPlanContra
 
 				<div className="p-3 rounded-xl bg-[var(--teal-soft,rgba(13,148,136,0.12))] border border-[var(--teal,#0d9488)]/30 print:bg-slate-50 print:border-slate-300 shadow-2xs space-y-1">
 					<span className="text-[var(--ink)] print:text-black font-bold block text-[10.5px]">Итого к оплате пациентом:</span>
-					<div className="text-lg font-mono font-black text-[var(--primary-text,var(--teal,#0d9488))] print:text-teal-800">{finalTotalRub.toLocaleString("ru-RU")} ₽</div>
+					<div className="dente-money text-lg font-sans tabular-nums font-black text-[var(--primary-text,var(--teal,#0d9488))] print:text-teal-800">{finalTotalRub.toLocaleString("ru-RU")} ₽</div>
 					<div className="text-[9.5px] text-[var(--muted)] print:text-teal-700/80">Окончательная фиксированная сумма сметы</div>
 				</div>
 			</div>
@@ -80,7 +80,7 @@ export const TreatmentPlanContractFinancialSummary: React.FC<TreatmentPlanContra
 								</div>
 								<div className="flex items-baseline justify-between mt-2 pt-1 border-t border-[var(--line-subtle)] print:border-slate-100">
 									<span className="text-[9px] text-[var(--muted)] print:text-slate-400">~{stg.estimatedWeeks} нед.</span>
-									<span className="font-mono font-bold text-xs text-[var(--ink)] print:text-slate-900">{stg.totalRub.toLocaleString("ru-RU")} ₽</span>
+									<span className="dente-money font-sans tabular-nums font-bold text-xs text-[var(--ink)] print:text-slate-900">{stg.totalRub.toLocaleString("ru-RU")} ₽</span>
 								</div>
 							</div>
 						);

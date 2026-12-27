@@ -115,7 +115,7 @@ export function PatientSearchResultRow({
 
 			{balance !== 0 && (
 				<span
-					className={`px-1.5 py-0.5 rounded text-[10px] font-mono font-bold shrink-0 border ${
+					className={`dente-money px-1.5 py-0.5 rounded text-[10px] font-sans tabular-nums font-bold shrink-0 border ${
 						balance > 0
 							? "bg-emerald-500/10 text-emerald-700 dark:text-emerald-300 border-emerald-500/30"
 							: "bg-rose-500/10 text-rose-700 dark:text-rose-300 border-rose-500/30"

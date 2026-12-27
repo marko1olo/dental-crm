@@ -40,7 +40,7 @@ export const ChairsideServiceHeader: React.FC<ChairsideServiceHeaderProps> = ({ 
 			) : null}
 			{item.labCostRub && item.labCostRub > 0 ? (
 				<span
-					className="text-[10px] font-mono font-bold px-1.5 py-0.5 rounded bg-amber-50 dark:bg-amber-950/40 text-amber-800 dark:text-amber-200 border border-amber-200 dark:border-amber-800"
+					className="dente-money text-[10px] font-sans tabular-nums font-bold px-1.5 py-0.5 rounded bg-amber-50 dark:bg-amber-950/40 text-amber-800 dark:text-amber-200 border border-amber-200 dark:border-amber-800"
 					data-testid={`lab-cost-chip-${item.id}`}
 					title="Себестоимость изготовления в зуботехнической лаборатории"
 				>

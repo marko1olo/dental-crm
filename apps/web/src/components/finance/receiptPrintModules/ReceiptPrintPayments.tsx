@@ -92,14 +92,14 @@ export const ReceiptPrintPayments: React.FC<ReceiptPrintPaymentsProps> = ({ rece
 						</div>
 						<div className="flex justify-between font-bold text-[var(--ink,#0f172a)]">
 							<span>В Т.Ч. СУММА НДС 20%:</span>
-							<span className="font-mono">{formatKopecksToRubles(receipt.vat20Kopecks || 0)} ₽</span>
+							<span className="dente-money font-sans tabular-nums">{formatKopecksToRubles(receipt.vat20Kopecks || 0)} ₽</span>
 						</div>
 					</div>
 				) : (
 					receipt.vat20Rub !== undefined && receipt.vat20Rub > 0 && (
 						<div className="flex justify-between text-xs font-bold pt-1 border-t border-dotted border-[var(--border,#cbd5e1)]">
 							<span>В Т.Ч. СУММА НДС 20%:</span>
-							<span className="font-mono">{kopecksToNumericString(rublesToKopecks(receipt.vat20Rub))} ₽</span>
+							<span className="dente-money font-sans tabular-nums">{kopecksToNumericString(rublesToKopecks(receipt.vat20Rub))} ₽</span>
 						</div>
 					)
 				)}

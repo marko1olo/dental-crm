@@ -36,7 +36,7 @@ export const ScheduleMobileSheetPatientContact: React.FC<
 				</span>
 				{balance !== null ? (
 					<span
-						className={`px-2.5 py-1 rounded-lg text-xs font-black font-mono whitespace-nowrap shrink-0 ${
+						className={`dente-money px-2.5 py-1 rounded-lg text-xs font-black font-sans tabular-nums whitespace-nowrap shrink-0 ${
 							balance > 0
 								? "bg-emerald-500/15 text-emerald-700 dark:text-emerald-300 border border-emerald-500/40"
 								: balance < 0

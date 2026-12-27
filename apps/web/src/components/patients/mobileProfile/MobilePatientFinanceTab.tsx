@@ -212,7 +212,7 @@ export const MobilePatientFinanceTab: React.FC<MobilePatientFinanceTabProps> = (
 									</div>
 								</div>
 								<div className="text-right">
-									<div className="font-mono tabular-nums font-bold text-[var(--ink)]">{money(parseStrictRublesInput(inv.totalAmountRub ?? inv.totalRub ?? inv.amount) ?? 0)}</div>
+									<div className="dente-money font-sans tabular-nums whitespace-nowrap font-bold text-[var(--ink)]">{money(parseStrictRublesInput(inv.totalAmountRub ?? inv.totalRub ?? inv.amount) ?? 0)}</div>
 									<span
 										className={`text-xs px-1.5 py-0.5 rounded font-semibold ${
 											statusInfo.isPaid

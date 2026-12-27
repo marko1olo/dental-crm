@@ -84,7 +84,7 @@ export const RefundItemsSelectionTable: React.FC<RefundItemsSelectionTableProps>
 											)}
 											{srv.name}
 										</div>
-										<div className="dente-money font-mono tracking-tight font-semibold text-sm text-[var(--ink,#0f172a)] shrink-0 tabular-nums whitespace-nowrap">
+										<div className="dente-money font-sans tracking-tight font-semibold text-sm text-[var(--ink,#0f172a)] shrink-0 tabular-nums whitespace-nowrap">
 											{srv.priceRub.toLocaleString("ru-RU")} ₽
 										</div>
 									</div>

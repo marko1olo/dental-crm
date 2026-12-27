@@ -22,7 +22,7 @@ export const BankInstallmentBreakdownCard: React.FC<
 					<span className="text-xs text-[var(--muted,#64748b)]">
 						Сумма этапа:
 					</span>
-					<strong className="text-sm text-[var(--ink,#0f172a)] font-mono">
+					<strong className="dente-money text-sm text-[var(--ink,#0f172a)] font-sans tabular-nums">
 						{calculation.totalRub.toLocaleString("ru-RU")} ₽
 					</strong>
 				</div>
@@ -50,7 +50,7 @@ export const BankInstallmentBreakdownCard: React.FC<
 						</span>
 					</div>
 					<div className="text-right">
-						<span className="text-xl font-black text-[var(--primary-text,var(--brand-primary))] font-mono">
+						<span className="dente-money text-xl font-black text-[var(--primary-text,var(--brand-primary))] font-sans tabular-nums">
 							{calculation.monthlyPaymentRub.toLocaleString("ru-RU")} ₽
 						</span>
 						<span className="text-[11px] text-[var(--muted,#64748b)] block">
@@ -87,7 +87,7 @@ export const BankInstallmentBreakdownCard: React.FC<
 							<span className="text-[10px] text-[var(--muted,#64748b)] block truncate">
 								{item.dueDateText}
 							</span>
-							<strong className="text-xs font-mono text-[var(--ink,#0f172a)] block mt-0.5">
+							<strong className="dente-money text-xs font-sans tabular-nums text-[var(--ink,#0f172a)] block mt-0.5">
 								{item.amountRub.toLocaleString("ru-RU")} ₽
 							</strong>
 						</div>

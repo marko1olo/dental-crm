@@ -99,14 +99,6 @@ html.dark .payment-capture h3,
 	margin: 0;
 }
 
-/* Proportional sans-serif tabular numerals keep ₽ tightly kerned (no monospace NBSP gap) */
-.finance-panel .dente-money,
-.finance-summary-grid .dente-money,
-.payment-quick-card .dente-money {
-	font-family: var(--font-sans, "Inter", system-ui, -apple-system, sans-serif);
-	font-variant-numeric: tabular-nums;
-}
-
 @media (max-width: 768px) {
 	.finance-panel {
 		gap: 8px;

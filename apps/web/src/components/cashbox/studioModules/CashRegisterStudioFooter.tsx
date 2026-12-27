@@ -60,7 +60,7 @@ export const CashRegisterStudioFooter: React.FC<CashRegisterStudioFooterProps> =
 
 	return (
 		<div className="w-full flex flex-col sm:flex-row items-center justify-between gap-2 sm:gap-3 pb-[env(safe-area-inset-bottom)] sm:pb-0">
-			<div className="text-xs text-[var(--ink-muted)] font-mono tabular-nums hidden sm:block">
+			<div className="dente-money text-xs text-[var(--ink-muted)] font-sans tabular-nums hidden sm:block">
 				{activeTab === "checkout" && `К оплате: ${formatKopecksToRub(effectiveTotalKopecks)}`}
 				{activeTab === "shift" && `Выручка смены: ${formatKopecksToRub(calculatedNetRevenueKopecks)}`}
 				{activeTab === "tape" && `Лента смены №${shiftNumber}`}
@@ -122,7 +122,7 @@ export const CashRegisterStudioFooter: React.FC<CashRegisterStudioFooterProps> =
 					>
 						{activeTab === "checkout" ? (
 							<>
-								<span className="whitespace-nowrap font-mono tabular-nums">
+								<span className="whitespace-nowrap font-sans tabular-nums">
 									{checkoutButtonLabel}
 								</span>
 								<span data-testid="btn-submit-checkout-54fz" className="sr-only" aria-hidden="true" />

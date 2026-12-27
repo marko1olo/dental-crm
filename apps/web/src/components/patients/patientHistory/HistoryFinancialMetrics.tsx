@@ -15,7 +15,7 @@ export const HistoryFinancialMetrics: React.FC<HistoryFinancialMetricsProps> = (
 				</div>
 				<div>
 					<div className="text-[10px] text-[var(--muted)] font-medium leading-tight">Оказано услуг</div>
-					<div className="text-xs font-mono font-bold text-[var(--ink)]">
+					<div className="dente-money text-xs font-sans tabular-nums font-bold text-[var(--ink)]">
 						{summary.totalBilledRub.toLocaleString("ru-RU")} ₽
 					</div>
 				</div>
@@ -27,7 +27,7 @@ export const HistoryFinancialMetrics: React.FC<HistoryFinancialMetricsProps> = (
 				</div>
 				<div>
 					<div className="text-[10px] text-[var(--muted)] font-medium leading-tight">Оплачено</div>
-					<div className="text-xs font-mono font-bold text-emerald-600 dark:text-emerald-400">
+					<div className="dente-money text-xs font-sans tabular-nums font-bold text-emerald-600 dark:text-emerald-400">
 						{summary.totalPaidRub.toLocaleString("ru-RU")} ₽
 					</div>
 				</div>
@@ -40,7 +40,7 @@ export const HistoryFinancialMetrics: React.FC<HistoryFinancialMetricsProps> = (
 					</div>
 					<div>
 						<div className="text-[10px] text-[var(--muted)] font-medium leading-tight">Остаток к оплате</div>
-						<div className="text-xs font-mono font-bold text-amber-600 dark:text-amber-400">
+						<div className="dente-money text-xs font-sans tabular-nums font-bold text-amber-600 dark:text-amber-400">
 							{summary.totalPendingRub.toLocaleString("ru-RU")} ₽
 						</div>
 					</div>

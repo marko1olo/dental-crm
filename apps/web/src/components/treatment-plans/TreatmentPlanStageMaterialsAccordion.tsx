@@ -98,7 +98,7 @@ export const TreatmentPlanStageMaterialsAccordion: React.FC<TreatmentPlanStageMa
 			header: "Цена за ед.",
 			align: "right",
 			render: (mat) => (
-				<span className="font-mono tabular-nums whitespace-nowrap text-[var(--ink-muted)]">
+				<span className="dente-money font-sans tabular-nums whitespace-nowrap text-[var(--ink-muted)]">
 					{renderOptionalMoneyLabel(mat.unitCostKopecks)}
 				</span>
 			),
@@ -108,7 +108,7 @@ export const TreatmentPlanStageMaterialsAccordion: React.FC<TreatmentPlanStageMa
 			header: "Сумма",
 			align: "right",
 			render: (mat) => (
-				<span className="font-mono tabular-nums whitespace-nowrap font-semibold text-[var(--ink)]">
+				<span className="dente-money font-sans tabular-nums whitespace-nowrap font-semibold text-[var(--ink)]">
 					{isValidKopecksValue(mat.totalCostKopecks) ? formatKopecksHumanRu(mat.totalCostKopecks) : "—"}
 				</span>
 			),

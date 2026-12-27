@@ -145,7 +145,7 @@ export function VisitEmkModals({
 
 						<div className="space-y-1">
 							<div className="text-xs text-[var(--muted)]">Сумма к оплате:</div>
-							<div className="text-2xl font-black text-[var(--ok-fg)] font-mono">
+							<div className="dente-money text-2xl font-black text-[var(--ok-fg)] font-sans tabular-nums">
 								{totalNetRub.toLocaleString("ru-RU")} ₽
 							</div>
 							<div className="text-[11px] text-[var(--muted)]">

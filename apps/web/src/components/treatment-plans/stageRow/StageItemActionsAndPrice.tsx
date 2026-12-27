@@ -99,7 +99,7 @@ export const StageItemActionsAndPrice: React.FC<StageItemActionsAndPriceProps> =
 					{formatPlanPriceRub(item.priceRub)}
 				</span>
 				{(item.discountRub || 0) > 0 && (
-					<div className="text-[10px] text-emerald-600 dark:text-emerald-400 font-mono">
+					<div className="dente-money text-[10px] text-emerald-600 dark:text-emerald-400 font-sans tabular-nums">
 						Скидка: −{(item.discountRub || 0).toLocaleString("ru-RU")} ₽
 					</div>
 				)}

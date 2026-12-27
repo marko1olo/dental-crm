@@ -1,15 +1,21 @@
 import React from "react";
 import { AlertOctagon, Box, Calendar, CheckCircle2 } from "lucide-react";
+import { formatKopecksToRub } from "@dental/shared";
 import { money } from "../../../AppHelpers";
 import type { DentalLabOrderData } from "../DentalLabStudioModal";
 import { formatLabConstructionTitle } from "../dentalLabDefinitions";
 import { is3DScanUrl } from "../LabAttachScanModal";
+import { formatRuDate } from "../orderEngine/labDateUtils";
 
 export interface LabOrderCardDetailsProps {
 	order: DentalLabOrderData;
+	clinicTimezone?: string | null | undefined;
 }
 
-export function LabOrderCardDetails({ order }: LabOrderCardDetailsProps): React.JSX.Element {
+export function LabOrderCardDetails({
+	order,
+	clinicTimezone,
+}: LabOrderCardDetailsProps): React.JSX.Element {
 	const construction = order.constructionType || order.workType;
 	const is3DScan = Boolean(order.attachedImageUrl && is3DScanUrl(order.attachedImageUrl));
 	const isPaid = Boolean(order.paidFromCashOperationId);
@@ -29,7 +35,7 @@ export function LabOrderCardDetails({ order }: LabOrderCardDetailsProps): React.
 				)}
 				<div className="flex justify-between gap-2">
 					<span className="text-[var(--muted)] shrink-0">Материал:</span>
-					<span className="font-semibold text-right truncate">{order.material || "Диоксид циркония"}</span>
+					<span className="font-semibold text-right truncate">{order.material?.trim() || "Не указан"}</span>
 				</div>
 				<div className="flex justify-between gap-2">
 					<span className="text-[var(--muted)] shrink-0">Цвет VITA:</span>
@@ -55,11 +61,15 @@ export function LabOrderCardDetails({ order }: LabOrderCardDetailsProps): React.
 				<div className="flex items-center gap-1.5 text-[var(--muted)] min-w-0">
 					<Calendar className="w-3.5 h-3.5 shrink-0" />
 					<span className="truncate">
-						{order.dueDate ? `Срок: ${new Date(order.dueDate).toLocaleDateString("ru-RU")}` : "Срок не назначен"}
+						{order.dueDate ? `Срок: ${formatRuDate(order.dueDate, clinicTimezone)}` : "Срок не назначен"}
 					</span>
 				</div>
-				<div className="font-extrabold font-mono text-[var(--ink)] text-sm shrink-0">
-					{money(order.priceRub || 0)}
+				<div className="dente-money font-extrabold font-sans tabular-nums text-[var(--ink)] text-sm shrink-0">
+					{typeof order.priceKopecks === "number" && order.priceKopecks > 0
+						? formatKopecksToRub(order.priceKopecks).replace(/,00(?=\u00a0?₽)/, "")
+						: typeof order.priceRub === "number" && order.priceRub > 0
+							? money(order.priceRub)
+							: "—"}
 				</div>
 			</div>
 

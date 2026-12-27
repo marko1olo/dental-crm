@@ -87,7 +87,7 @@ export function ScheduleGridFooter({
             variant="secondary"
             size="sm"
             onClick={handleToggleShowRevenue}
-            className="h-7 min-h-[28px] px-2 text-[11px] font-mono text-emerald-700 dark:text-emerald-300 bg-emerald-500/10 border-emerald-500/20"
+            className="dente-money h-7 min-h-[28px] px-2 text-[11px] font-sans tabular-nums text-emerald-700 dark:text-emerald-300 bg-emerald-500/10 border-emerald-500/20"
             title={
               showRevenue
                 ? "Скрыть сумму выручки дня от пациентов (Режим приватности)"

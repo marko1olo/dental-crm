@@ -79,12 +79,12 @@ export function MobilePatientCardItem({
 							</span>
 						)}
 						{debt > 0 && (
-							<span className="mobile-patient-debt-chip dente-money font-mono tabular-nums" title={`Задолженность: ${money(debt)}`}>
+							<span className="mobile-patient-debt-chip dente-money font-sans tabular-nums" title={`Задолженность: ${money(debt)}`}>
 								<span>Долг {money(debt)}</span>
 							</span>
 						)}
 						{debt === 0 && patient.balanceRub > 0 && (
-							<span className="mobile-patient-advance-chip dente-money font-mono tabular-nums" title={`Аванс: ${money(patient.balanceRub)}`}>
+							<span className="mobile-patient-advance-chip dente-money font-sans tabular-nums" title={`Аванс: ${money(patient.balanceRub)}`}>
 								<span>Аванс +{money(patient.balanceRub)}</span>
 							</span>
 						)}

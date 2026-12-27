@@ -90,12 +90,12 @@ export function PatientSearchResultsDropdown({
                   <span>{itemReliability.reliabilityBadge.shortLabel}</span>
                 </span>
                 {itemReliability.financialBadge.isDebt && (
-                  <span className="px-1.5 py-0.5 rounded text-[10px] font-bold bg-rose-500/15 text-rose-700 dark:text-rose-200 border border-rose-500/30 font-mono" title={`Долг: ${itemReliability.financialBadge.formattedAmount}`}>
+                  <span className="dente-money px-1.5 py-0.5 rounded text-[10px] font-bold bg-rose-500/15 text-rose-700 dark:text-rose-200 border border-rose-500/30 font-sans tabular-nums whitespace-nowrap" title={`Долг: ${itemReliability.financialBadge.formattedAmount}`}>
                     -{itemReliability.financialBadge.formattedAmount}
                   </span>
                 )}
                 {itemReliability.financialBadge.isDeposit && (
-                  <span className="px-1.5 py-0.5 rounded text-[10px] font-bold bg-emerald-500/15 text-emerald-700 dark:text-emerald-200 border border-emerald-500/30 font-mono" title={`Депозит: ${itemReliability.financialBadge.formattedAmount}`}>
+                  <span className="dente-money px-1.5 py-0.5 rounded text-[10px] font-bold bg-emerald-500/15 text-emerald-700 dark:text-emerald-200 border border-emerald-500/30 font-sans tabular-nums whitespace-nowrap" title={`Депозит: ${itemReliability.financialBadge.formattedAmount}`}>
                     +{itemReliability.financialBadge.formattedAmount}
                   </span>
                 )}

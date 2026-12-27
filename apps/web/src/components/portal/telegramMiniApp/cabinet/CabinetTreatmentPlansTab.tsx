@@ -69,7 +69,7 @@ export const CabinetTreatmentPlansTab: React.FC<CabinetTreatmentPlansTabProps> =
 							<div>
 								<div className="flex justify-between text-xs text-[var(--ink-muted)] mb-1">
 									<span>Выполнено: {progressPercent}%</span>
-									<span className="font-mono tracking-tight tabular-nums">Остаток: {remainingRub.toLocaleString("ru-RU")} ₽</span>
+									<span className="dente-money font-sans tracking-tight tabular-nums">Остаток: {remainingRub.toLocaleString("ru-RU")} ₽</span>
 								</div>
 								<div className="w-full h-2 bg-[var(--paper-soft)] rounded-full overflow-hidden">
 									<div className="h-full bg-[var(--primary)] rounded-full transition-all" style={{ width: `${progressPercent}%` }} />
@@ -89,7 +89,7 @@ export const CabinetTreatmentPlansTab: React.FC<CabinetTreatmentPlansTabProps> =
 											)}
 											<span className="text-[var(--ink)]">{stage.title}</span>
 										</div>
-										<span className="font-mono tracking-tight font-medium text-right tabular-nums text-[var(--ink-muted)]">{stage.costRub.toLocaleString("ru-RU")} ₽</span>
+										<span className="dente-money font-sans tracking-tight font-medium text-right tabular-nums text-[var(--ink-muted)]">{stage.costRub.toLocaleString("ru-RU")} ₽</span>
 									</div>
 								))}
 							</div>

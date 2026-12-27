@@ -83,8 +83,8 @@ export const ActPrintServicesTable: React.FC<ActPrintServicesTableProps> = ({
 									</div>
 								</td>
 								<td className="border border-[var(--line)] print:border-slate-300 p-2 text-center font-mono font-bold">1 компл.</td>
-								<td className="border border-[var(--line)] print:border-slate-300 p-2 text-right font-mono text-[var(--ink-muted)] print:text-slate-600">0,00 ₽</td>
-								<td className="border border-[var(--line)] print:border-slate-300 p-2 text-right font-mono text-[var(--ink-muted)] print:text-slate-500">0,00 ₽</td>
+								<td className="border border-[var(--line)] print:border-slate-300 p-2 text-right font-sans tabular-nums text-[var(--ink-muted)] print:text-slate-600">0,00 ₽</td>
+								<td className="border border-[var(--line)] print:border-slate-300 p-2 text-right font-sans tabular-nums text-[var(--ink-muted)] print:text-slate-500">0,00 ₽</td>
 								<td className="border border-[var(--line)] print:border-slate-300 p-2 text-right font-mono font-bold text-emerald-700 dark:text-emerald-400 not-italic">
 									Включено
 								</td>

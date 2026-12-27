@@ -133,7 +133,7 @@ export function FinancePlanningOverview({
 			>
 				<article>
 					<span>План лечения</span>
-					<strong className={`dente-money font-mono tabular-nums text-left ${billingSummary && billingSummary.totalPlannedRub === 0 ? "text-[var(--ink-muted)]" : ""}`}>
+					<strong className={`dente-money font-sans tabular-nums text-left ${billingSummary && billingSummary.totalPlannedRub === 0 ? "text-[var(--ink-muted)]" : ""}`}>
 						{billingSummary ? money(billingSummary.totalPlannedRub) : "—"}
 					</strong>
 					<p>
@@ -148,7 +148,7 @@ export function FinancePlanningOverview({
 				</article>
 				<article>
 					<span>Оплачено</span>
-					<strong className={`dente-money font-mono tabular-nums text-left ${billingSummary && billingSummary.totalPaidRub === 0 ? "text-[var(--ink-muted)]" : ""}`}>
+					<strong className={`dente-money font-sans tabular-nums text-left ${billingSummary && billingSummary.totalPaidRub === 0 ? "text-[var(--ink-muted)]" : ""}`}>
 						{billingSummary ? money(billingSummary.totalPaidRub) : "—"}
 					</strong>
 					<p>
@@ -172,7 +172,7 @@ export function FinancePlanningOverview({
 					}
 				>
 					<span>Остаток</span>
-					<strong className={`dente-money font-mono tabular-nums text-left ${billingSummary && billingSummary.totalDueRub === 0 ? "text-[var(--ink-muted)]" : ""}`}>
+					<strong className={`dente-money font-sans tabular-nums text-left ${billingSummary && billingSummary.totalDueRub === 0 ? "text-[var(--ink-muted)]" : ""}`}>
 						{billingSummary ? money(billingSummary.totalDueRub) : "—"}
 					</strong>
 					<p>

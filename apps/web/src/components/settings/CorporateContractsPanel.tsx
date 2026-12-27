@@ -576,7 +576,7 @@ export const CorporateContractsPanel: React.FC<CorporateContractsPanelProps> = (
 												<div className="text-xs text-[var(--ink-muted)]">
 													Остаток депозита
 												</div>
-												<div className="dente-money font-mono tabular-nums text-sm font-semibold text-[var(--ink)]">
+												<div className="dente-money font-sans tabular-nums text-sm font-semibold text-[var(--ink)]">
 													{formatKopecksToRub(
 														toSafeKopecks(contract.depositBalanceKopecks),
 													)}
@@ -690,7 +690,7 @@ export const CorporateContractsPanel: React.FC<CorporateContractsPanelProps> = (
 										Списать долю компании
 									</DenteButton>
 									{lastCopayResult ? (
-										<p className="m-0 text-xs text-[var(--ink-muted)] dente-money font-mono tabular-nums">
+										<p className="m-0 text-xs text-[var(--ink-muted)] dente-money font-sans tabular-nums">
 											Компания: {formatKopecksToRub(lastCopayResult.companyShareKopecks)} ·
 											Сотрудник: {formatKopecksToRub(lastCopayResult.employeeShareKopecks)}
 										</p>
@@ -733,7 +733,7 @@ export const CorporateContractsPanel: React.FC<CorporateContractsPanelProps> = (
 											<div className="font-semibold text-[var(--ink)]">
 												Акт {lastAct.actNumber} ({lastAct.operationsCount} операций)
 											</div>
-											<div className="dente-money font-mono tabular-nums">
+											<div className="dente-money font-sans tabular-nums">
 												К оплате по акту:{" "}
 												{formatKopecksToRub(lastAct.totalB2bCoveredKopecks)}
 											</div>

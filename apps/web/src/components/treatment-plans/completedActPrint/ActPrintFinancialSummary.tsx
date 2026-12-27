@@ -31,7 +31,7 @@ export const ActPrintFinancialSummary: React.FC<ActPrintFinancialSummaryProps> =
 					Стоимость услуг (выручка этапа):
 				</span>
 				<strong
-					className="text-base font-mono block"
+					className="dente-money text-base font-sans tabular-nums block"
 					style={{ color: palette.primaryDark }}
 				>
 					{formatMoneyExact(netServicesRub, netServicesKopecks)}
@@ -45,7 +45,7 @@ export const ActPrintFinancialSummary: React.FC<ActPrintFinancialSummaryProps> =
 				<span className="text-[var(--ink-muted)] print:text-slate-600 block font-semibold text-[11px]">
 					Себестоимость материалов этапа:
 				</span>
-				<strong className="text-base font-mono text-[var(--ink)] print:text-slate-900 block">
+				<strong className="dente-money text-base font-sans tabular-nums text-[var(--ink)] print:text-slate-900 block">
 					{formatMoneyExact(netMaterialRub, netMaterialKopecks)}
 				</strong>
 				<span className="text-[10px] text-[var(--ink-muted)] print:text-slate-500 block">
@@ -57,7 +57,7 @@ export const ActPrintFinancialSummary: React.FC<ActPrintFinancialSummaryProps> =
 				<span className="text-[var(--ink-muted)] print:text-slate-600 block font-semibold text-[11px]">
 					Валовая маржинальность этапа:
 				</span>
-				<strong className="text-base font-mono text-emerald-700 dark:text-emerald-400 flex items-center gap-1.5">
+				<strong className="dente-money text-base font-sans tabular-nums text-emerald-700 dark:text-emerald-400 flex items-center gap-1.5">
 					<TrendingUp className="w-5 h-5 shrink-0" />
 					<span>
 						{formatMoneyExact(marginRub)} ({marginPercent}%)

@@ -20,6 +20,7 @@
 
 @layer components {
 	.dente-money {
+		font-family: var(--font-sans, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif);
 		font-variant-numeric: tabular-nums lining-nums;
 	}
 

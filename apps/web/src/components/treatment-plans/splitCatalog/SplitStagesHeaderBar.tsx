@@ -30,7 +30,7 @@ export const SplitStagesHeaderBar: React.FC<SplitStagesHeaderBarProps> = ({
 						>
 							<span className="split-stage-tab-num">{romanizeStageNumber(st.stageNumber)}</span>
 							<span className="split-stage-tab-title">{st.title}</span>
-							<span className="split-stage-tab-sum font-mono">
+							<span className="split-stage-tab-sum dente-money font-sans tabular-nums">
 								{(st.totalRub || 0).toLocaleString("ru-RU")} ₽
 							</span>
 						</DenteButton>
@@ -87,7 +87,7 @@ export const SplitStagesHeaderBar: React.FC<SplitStagesHeaderBarProps> = ({
 					</div>
 				)}
 
-				<div className="split-stages-total-plan font-mono">
+				<div className="split-stages-total-plan dente-money font-sans tabular-nums">
 					<span className="split-total-label">Весь план:</span>
 					<span className="split-total-value font-bold">{totalPlanRub.toLocaleString("ru-RU")} ₽</span>
 				</div>

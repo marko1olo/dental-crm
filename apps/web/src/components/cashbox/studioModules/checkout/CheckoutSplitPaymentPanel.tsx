@@ -146,7 +146,7 @@ export const CheckoutSplitPaymentPanel: React.FC<CheckoutSplitPaymentPanelProps>
 					<span className="text-xs font-bold text-[var(--ink)]">Комбинированная оплата (сплит)</span>
 				</div>
 				<span
-					className={`text-xs font-semibold font-mono tabular-nums ${
+					className={`dente-money text-xs font-sans tabular-nums font-semibold ${
 						isSplitBalanced
 							? "text-[var(--success-ink)] font-sans"
 							: splitDiffKopecks > 0n
@@ -266,7 +266,7 @@ export const CheckoutSplitPaymentPanel: React.FC<CheckoutSplitPaymentPanelProps>
 						onChange={(e) => handleAmountChange("card", e.target.value, setSplitCardKopecks)}
 						placeholder="0 ₽"
 						aria-label="Сумма оплаты картой"
-						className="font-mono tabular-nums text-sm font-bold"
+						className="font-sans tabular-nums text-sm font-bold"
 					/>
 				</div>
 
@@ -304,7 +304,7 @@ export const CheckoutSplitPaymentPanel: React.FC<CheckoutSplitPaymentPanelProps>
 						}
 						placeholder="0 ₽"
 						aria-label="Сумма оплаты наличными"
-						className="font-mono tabular-nums text-sm font-bold"
+						className="font-sans tabular-nums text-sm font-bold"
 					/>
 				</div>
 
@@ -335,7 +335,7 @@ export const CheckoutSplitPaymentPanel: React.FC<CheckoutSplitPaymentPanelProps>
 						onChange={(e) => handleAmountChange("sbp", e.target.value, setSplitSbpKopecks)}
 						placeholder="0 ₽"
 						aria-label="Сумма оплаты по СБП"
-						className="font-mono tabular-nums text-sm font-bold"
+						className="font-sans tabular-nums text-sm font-bold"
 					/>
 				</div>
 
@@ -368,7 +368,7 @@ export const CheckoutSplitPaymentPanel: React.FC<CheckoutSplitPaymentPanelProps>
 						onChange={(e) => handleAmountChange("deposit", e.target.value, setSplitDepositKopecks)}
 						placeholder="0 ₽"
 						aria-label="Сумма списания с депозита"
-						className="font-mono tabular-nums text-sm font-bold"
+						className="font-sans tabular-nums text-sm font-bold"
 					/>
 				</div>
 
@@ -416,7 +416,7 @@ export const CheckoutSplitPaymentPanel: React.FC<CheckoutSplitPaymentPanelProps>
 							}
 							placeholder="0 ₽"
 							aria-label="Сумма оплаты сертификатом"
-							className="font-mono tabular-nums text-sm font-bold"
+							className="font-sans tabular-nums text-sm font-bold"
 						/>
 					</div>
 				</div>
@@ -460,7 +460,7 @@ export const CheckoutSplitPaymentPanel: React.FC<CheckoutSplitPaymentPanelProps>
 						}
 						placeholder="0 ₽"
 						aria-label="Сумма списания бонусами"
-						className="font-mono tabular-nums text-sm font-bold"
+						className="font-sans tabular-nums text-sm font-bold"
 					/>
 				</div>
 			</div>
@@ -477,10 +477,10 @@ export const CheckoutSplitPaymentPanel: React.FC<CheckoutSplitPaymentPanelProps>
 						onChange={(e) => handleAmountChange("cashReceived", e.target.value, setSplitCashReceivedKopecks)}
 						containerClassName="!w-28"
 						aria-label="Внесено наличными при сплите"
-						className="font-mono tabular-nums text-xs font-bold"
+						className="font-sans tabular-nums text-xs font-bold"
 					/>
 					{splitCashChange && (
-						<span className="text-xs font-mono tabular-nums">
+						<span className="text-xs font-sans tabular-nums">
 							{splitCashChange.isSurplus && (
 								<span className="text-[var(--success-ink)] font-bold">
 									Сдача: {splitCashChange.formattedChange}

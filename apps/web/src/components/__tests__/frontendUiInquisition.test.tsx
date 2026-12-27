@@ -598,11 +598,15 @@ test("DenteMoney formats bigint, 0n, negative debt, large kopecks without float 
 		),
 	);
 	assert.ok(
-		debtHtml.includes("font-mono") && debtHtml.includes("tabular-nums") && debtHtml.includes("text-right"),
+		debtHtml.includes("dente-money") &&
+			debtHtml.includes("font-sans") &&
+			!debtHtml.includes("font-mono") &&
+			debtHtml.includes("tabular-nums") &&
+			debtHtml.includes("text-right"),
 		formatDiagnostic(
-			"табулярное моноширинное выравнивание сумм в DenteMoney",
-			"без tabular-nums цифры в колонках счетов и ведомости прыгают по горизонтали",
-			`отсутствуют классы font-mono tabular-nums text-right: ${debtHtml}`,
+			"табулярное пропорциональное выравнивание сумм в DenteMoney без slashed-zero",
+			"font-mono на Windows рисует перечёркнутый ноль (0̶) и широкий разрыв перед ₽; font-sans с tabular-nums держит ровные колонки без перечёркивания",
+			`некорректные классы в DenteMoney (ожидается dente-money font-sans tabular-nums text-right без font-mono): ${debtHtml}`,
 			"проверить базовые классы DenteMoney.tsx",
 		),
 	);
@@ -731,7 +735,7 @@ test("DenteEmptyState, DenteSegmented, DenteInput, DenteBadge adhere strictly to
 			"использовать спокойную подложку bg-[var(--paper-soft)] без blur",
 		),
 	);
-	assert.ok(emptyHtml.includes("py-12") && emptyHtml.includes("w-10 h-10"));
+	assert.ok(emptyHtml.includes("py-10") && emptyHtml.includes("w-10 h-10"));
 
 	const segmentedHtml = renderToStaticMarkup(
 		React.createElement(DenteSegmented, {

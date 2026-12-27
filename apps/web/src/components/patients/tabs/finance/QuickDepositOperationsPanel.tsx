@@ -100,13 +100,13 @@ export const QuickDepositOperationsPanel: React.FC<QuickDepositOperationsPanelPr
 				<span className="text-xs font-medium text-[var(--ink-muted)]">{activeMode === "topup" ? "Быстрый выбор суммы пополнения:" : "Быстрый выбор суммы списания:"}</span>
 				<div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5">
 					{activeMode === "topup" ? PRESET_TOPUP_AMOUNTS.map((amt) => (
-						<DenteButton key={amt} type="button" variant="secondary" data-testid={`btn-quick-deposit-${amt}`} aria-busy={isSubmitting} onClick={() => handlePresetExecute(amt)} className="h-11 sm:h-9 px-3 rounded-xl sm:rounded-lg text-sm font-mono tracking-tight font-medium tabular-nums gap-1.5 shadow-2xs" leftIcon={<Plus className="w-4 h-4 text-[var(--primary)] shrink-0" />}>
+						<DenteButton key={amt} type="button" variant="secondary" data-testid={`btn-quick-deposit-${amt}`} aria-busy={isSubmitting} onClick={() => handlePresetExecute(amt)} className="h-11 sm:h-9 px-3 rounded-xl sm:rounded-lg text-sm font-sans tracking-tight font-medium tabular-nums gap-1.5 shadow-2xs" leftIcon={<Plus className="w-4 h-4 text-[var(--primary)] shrink-0" />}>
 							<span>{amt.toLocaleString("ru-RU")} ₽</span>
 						</DenteButton>
 					)) : (
 						<>
 							{PRESET_CHARGE_AMOUNTS.map((amt) => (
-								<DenteButton key={amt} type="button" variant="secondary" data-testid={`btn-quick-charge-${amt}`} aria-busy={isSubmitting} onClick={() => handlePresetExecute(amt)} className="h-11 sm:h-9 px-3 rounded-xl sm:rounded-lg border-[var(--danger-soft)] bg-[var(--danger-soft)]/50 hover:bg-[var(--danger-soft)] text-[var(--danger)] text-sm font-mono tracking-tight font-medium tabular-nums gap-1.5 shadow-2xs" leftIcon={<ArrowDownRight className="w-4 h-4 shrink-0" />}>
+								<DenteButton key={amt} type="button" variant="secondary" data-testid={`btn-quick-charge-${amt}`} aria-busy={isSubmitting} onClick={() => handlePresetExecute(amt)} className="h-11 sm:h-9 px-3 rounded-xl sm:rounded-lg border-[var(--danger-soft)] bg-[var(--danger-soft)]/50 hover:bg-[var(--danger-soft)] text-[var(--danger)] text-sm font-sans tracking-tight font-medium tabular-nums gap-1.5 shadow-2xs" leftIcon={<ArrowDownRight className="w-4 h-4 shrink-0" />}>
 									<span>-{amt.toLocaleString("ru-RU")} ₽</span>
 								</DenteButton>
 							))}
@@ -132,7 +132,7 @@ export const QuickDepositOperationsPanel: React.FC<QuickDepositOperationsPanelPr
 					}}
 					placeholder="Произвольная сумма (например, 7 500)"
 					containerClassName="flex-1 min-w-[200px]"
-					className="font-mono font-medium"
+					className="font-sans tabular-nums font-medium"
 				/>
 				<DenteButton type="submit" variant="primary" data-testid="btn-submit-custom-deposit" aria-busy={isSubmitting} className="h-11 sm:h-9 px-4 rounded-xl sm:rounded-lg text-sm font-medium gap-2 shadow-sm whitespace-nowrap shrink-0" leftIcon={<CheckCircle2 className="w-4 h-4 shrink-0" />}>
 					<span>{activeMode === "topup" ? "Внести на счёт" : "Списать со счёта"}</span>
