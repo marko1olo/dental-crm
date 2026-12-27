@@ -294,10 +294,11 @@ export const DoctorVoiceStyleCard: React.FC<DoctorVoiceStyleCardProps> = ({
 						<DenteButton
 							type="button"
 							variant="secondary"
-							size="sm"
+							size="md"
 							loading={isSaving}
 							onClick={handleToggleFreeze}
 							data-testid="style-freeze-toggle-btn"
+							className="max-[769px]:min-h-[44px] max-[769px]:h-11"
 							leftIcon={
 								profile.isFrozenByDoctor ? (
 									<Unlock className="w-3.5 h-3.5 shrink-0" />
@@ -312,10 +313,11 @@ export const DoctorVoiceStyleCard: React.FC<DoctorVoiceStyleCardProps> = ({
 						<DenteButton
 							type="button"
 							variant="secondary"
-							size="sm"
+							size="md"
 							loading={isRecomputing}
 							onClick={() => void handleRecompute()}
 							data-testid="style-recompute-btn"
+							className="max-[769px]:min-h-[44px] max-[769px]:h-11"
 							leftIcon={<RefreshCw className="w-3.5 h-3.5 shrink-0" />}
 						>
 							Обновить из истории приёмов
@@ -329,7 +331,7 @@ export const DoctorVoiceStyleCard: React.FC<DoctorVoiceStyleCardProps> = ({
 					className="p-4 rounded-xl border border-[var(--line)] bg-[var(--paper-soft)] text-xs text-[var(--ink-muted)]"
 					data-testid="doctor-style-loading"
 				>
-					Загружаем персональный профиль стиля...
+					Загружаем профиль стиля
 				</div>
 			) : needsDoctorLogin ? (
 				<DenteEmptyState
@@ -416,7 +418,7 @@ export const DoctorVoiceStyleCard: React.FC<DoctorVoiceStyleCardProps> = ({
 								value={anesthesiaDraft}
 								onChange={(e) => setAnesthesiaDraft(e.target.value)}
 								onBlur={handleSavePreferredMaterials}
-								placeholder="Например: Убистезин форте"
+								placeholder="Например: артикаин 4% с адреналином 1:200 000"
 								data-testid="style-anesthesia-input"
 							/>
 							<DenteInput
@@ -424,7 +426,7 @@ export const DoctorVoiceStyleCard: React.FC<DoctorVoiceStyleCardProps> = ({
 								value={compositeDraft}
 								onChange={(e) => setCompositeDraft(e.target.value)}
 								onBlur={handleSavePreferredMaterials}
-								placeholder="Например: Estelite Asteria"
+								placeholder="Например: композит и адгезив для жевательной группы"
 								data-testid="style-composite-input"
 							/>
 							<DenteInput
@@ -432,7 +434,7 @@ export const DoctorVoiceStyleCard: React.FC<DoctorVoiceStyleCardProps> = ({
 								value={implantDraft}
 								onChange={(e) => setImplantDraft(e.target.value)}
 								onBlur={handleSavePreferredMaterials}
-								placeholder="Например: Osstem"
+								placeholder="Например: имплантат с коническим соединением"
 								data-testid="style-implant-input"
 							/>
 						</div>
@@ -470,7 +472,7 @@ export const DoctorVoiceStyleCard: React.FC<DoctorVoiceStyleCardProps> = ({
 								onClick={handleAddCustomFact}
 								data-testid="style-pin-fact-btn"
 								leftIcon={<Pin className="w-4 h-4 shrink-0" />}
-								className="shrink-0"
+								className="max-[769px]:min-h-[44px] max-[769px]:h-11 shrink-0"
 							>
 								Закрепить факт
 							</DenteButton>
@@ -497,11 +499,11 @@ export const DoctorVoiceStyleCard: React.FC<DoctorVoiceStyleCardProps> = ({
 										<DenteButton
 											type="button"
 											variant="ghost"
-											size="sm"
+											size="md"
 											onClick={() => handleHidePinnedFact(idx)}
 											data-testid={`style-hide-pinned-${idx}`}
 											leftIcon={<EyeOff className="w-3.5 h-3.5 shrink-0" />}
-											className="shrink-0"
+											className="max-[769px]:min-h-[44px] max-[769px]:h-11 shrink-0"
 										>
 											Скрыть факт
 										</DenteButton>
@@ -550,7 +552,7 @@ export const DoctorVoiceStyleCard: React.FC<DoctorVoiceStyleCardProps> = ({
 											<DenteButton
 												type="button"
 												variant="secondary"
-												size="sm"
+												size="md"
 												onClick={() =>
 													handlePinFact(
 														`${combo.diagnosisCode} — частая связка`,
@@ -558,6 +560,7 @@ export const DoctorVoiceStyleCard: React.FC<DoctorVoiceStyleCardProps> = ({
 													)
 												}
 												data-testid={`style-pin-combo-${idx}`}
+												className="max-[769px]:min-h-[44px] max-[769px]:h-11"
 												leftIcon={<Pin className="w-3.5 h-3.5 shrink-0" />}
 											>
 												Закрепить факт
@@ -565,11 +568,12 @@ export const DoctorVoiceStyleCard: React.FC<DoctorVoiceStyleCardProps> = ({
 											<DenteButton
 												type="button"
 												variant="ghost"
-												size="sm"
+												size="md"
 												onClick={() =>
 													handleHideCombo(combo.diagnosisCode, combo.serviceCode)
 												}
 												data-testid={`style-hide-combo-${idx}`}
+												className="max-[769px]:min-h-[44px] max-[769px]:h-11"
 												leftIcon={<EyeOff className="w-3.5 h-3.5 shrink-0" />}
 											>
 												Скрыть факт

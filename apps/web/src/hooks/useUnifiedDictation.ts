@@ -21,10 +21,6 @@ import { useAppStore } from "../store/appStore";
 import { useCopilotStore } from "../store/copilotStore";
 import { fetchSpeechGatewayHealth } from "../store/copilotSessionApi";
 import { fetchSpeechLiveStatusApi } from "../services/systemStatusApi";
-import {
-	fetchOnDeviceSttStatus,
-	isOnDeviceSttRunnable,
-} from "../services/voice/onDeviceSttService";
 import { showToast } from "../components/GlobalToast";
 import { hasClinicalAuthToken } from "../lib/denteRequestHeaders";
 import { readDenteClinicToken, readDenteStaffToken } from "../lib/safeLocalStorage";
@@ -246,15 +242,14 @@ export function useUnifiedDictation(
 			checkedToken = currentToken;
 			void Promise.all([
 				fetchSpeechGatewayHealth(),
-				fetchOnDeviceSttStatus(),
 				fetchSpeechLiveStatusApi().catch((liveErr: unknown) => {
 					clientLogger.warn("[useUnifiedDictation] Live speech status check skipped:", liveErr);
 					return null;
 				}),
 			])
-				.then(([report, onDeviceRes, liveStatus]) => {
+				.then(([report, liveStatus]) => {
 					if (cancelled) return;
-					const onDeviceReady = isOnDeviceSttRunnable(onDeviceRes.status);
+					const onDeviceReady = false;
 					const isOnline = typeof navigator === "undefined" || navigator.onLine !== false;
 					if (report) {
 						const summary = resolveSpeechGatewayHealthSummary(report, onDeviceReady, isOnline);

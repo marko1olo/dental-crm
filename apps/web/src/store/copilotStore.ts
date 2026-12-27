@@ -26,7 +26,7 @@ import {
 import { hasClinicalAuthToken } from "../lib/denteRequestHeaders";
 import { isDemoShowcaseMode } from "../lib/demoMode";
 import {
-	executeRemoteAgentAction, fetchRemoteMessages, fetchRemoteSessionById, fetchRemoteSessions, fetchRemoteMemoryFacts,
+	executeRemoteAgentAction, fetchRemoteMessagesWithStatus, fetchRemoteSessionByIdWithStatus, fetchRemoteSessions, fetchRemoteMemoryFacts,
 	fetchRemoteSettings, saveRemoteSettings, generateSessionUuid, isSessionUuid, stopRemoteCopilotRun,
 } from "./copilotSessionApi";
 import { normalizeLegacyRuntimeMode, type SessionProjection } from "@dental/shared";
@@ -523,6 +523,58 @@ function applyProjectionToStore(sessionId: string, projection: SessionProjection
 	});
 }
 
+export function markCopilotSessionTombstoned(sessionId: string): void {
+	if (!sessionId.trim()) return;
+	getCrossDeviceSyncEngine().markSessionTombstoned(sessionId);
+}
+
+export function replaceTombstonedCopilotThread(
+	deadSessionId: string,
+	freshSessionId: string,
+): void {
+	const deadKey = deadSessionId.trim().toLowerCase();
+	getCrossDeviceSyncEngine().markSessionTombstoned(deadSessionId);
+	if (!isSessionUuid(freshSessionId)) return;
+	const nowTime = formatCopilotClinicTime();
+	const hlcTs = nextCopilotHlcTs();
+	const runtimeMode = normalizeLegacyRuntimeMode(useCopilotStore.getState().settings.runtimeMode);
+	useCopilotStore.setState((state) => {
+		const filtered = state.threads.filter((t) => t.id.toLowerCase() !== deadKey);
+		const alreadyHasFresh = filtered.some((t) => t.id === freshSessionId);
+		const nextThreads: CopilotThread[] = alreadyHasFresh
+			? filtered
+			: [
+					{
+						id: freshSessionId,
+						title: "Новый клинический диалог",
+						updatedAt: nowTime,
+						createdAt: new Date().toISOString(),
+						patientName: "",
+						messageCount: 0,
+						lastSeq: 0,
+						hlcTs,
+						lastRuntimeMode: runtimeMode,
+					},
+					...filtered,
+			  ];
+		const cappedThreads = saveCopilotThreadsCapped(nextThreads, {
+			preserveThreadIds: [freshSessionId],
+		});
+		const nextMessages: Record<string, CopilotMessage[]> = {};
+		for (const [k, v] of Object.entries(state.threadMessages)) {
+			if (k.toLowerCase() !== deadKey) nextMessages[k] = v;
+		}
+		const savedMsgs = saveCopilotThreadMessagesCapped(nextMessages, cappedThreads, {
+			preserveThreadIds: [freshSessionId],
+		});
+		return {
+			threads: cappedThreads,
+			threadMessages: savedMsgs,
+			activeThreadId: freshSessionId,
+		};
+	});
+}
+
 function getCrossDeviceSyncEngine(): CopilotCrossDeviceSyncEngine {
 	if (!crossDeviceSyncEngine) {
 		crossDeviceSyncEngine = new CopilotCrossDeviceSyncEngine({
@@ -741,8 +793,20 @@ export const useCopilotStore = create<CopilotStoreState>((set, get) => ({
 					},
 				},
 				{ runtimeMode },
-			);
-			getCrossDeviceSyncEngine().setActiveSession(newId);
+			)
+				.then((result) => {
+					// Subscribe only AFTER POST /api/agent/sessions commits so GET /events never races into 404.
+					if (
+						result.sent &&
+						get().activeThreadId === newId &&
+						!getCrossDeviceSyncEngine().isSessionTombstoned(newId)
+					) {
+						getCrossDeviceSyncEngine().setActiveSession(newId);
+					}
+				})
+				.catch((err: unknown) => {
+					logger.warn("[copilotStore] create_session sync deferred:", err);
+				});
 		}
 		return newId;
 	},
@@ -958,6 +1022,7 @@ export const useCopilotStore = create<CopilotStoreState>((set, get) => ({
 				const nowMs = Date.now();
 				for (const local of state.threads) {
 					if (remoteIds.has(local.id)) continue;
+					if (getCrossDeviceSyncEngine().isSessionTombstoned(local.id)) continue;
 					// Keep only non-UUID local drafts or brand-new optimistic sessions (< 30s old)
 					const createdMs = Date.parse(local.createdAt ?? "");
 					const isFreshOptimistic = Number.isFinite(createdMs) && nowMs - createdMs < 30_000;
@@ -1028,12 +1093,20 @@ export const useCopilotStore = create<CopilotStoreState>((set, get) => ({
 		if (isDemoShowcaseMode() || !isSessionUuid(threadId) || !hasClinicalAuthToken()) {
 			return cached || [];
 		}
+		if (getCrossDeviceSyncEngine().isSessionTombstoned(threadId)) {
+			return [];
+		}
 		const reqEpoch = copilotAuthEpoch;
 		try {
 			const hasThreadMeta = get().threads.some((t) => t.id === threadId);
 			if (!hasThreadMeta) {
-				const remoteMeta = await fetchRemoteSessionById(threadId);
-				if (remoteMeta && reqEpoch === copilotAuthEpoch && hasClinicalAuthToken()) {
+				const remoteMetaRes = await fetchRemoteSessionByIdWithStatus(threadId);
+				if (remoteMetaRes.status === "not_found") {
+					getCrossDeviceSyncEngine().markSessionTombstoned(threadId);
+					return [];
+				}
+				if (remoteMetaRes.status === "ok" && remoteMetaRes.thread && reqEpoch === copilotAuthEpoch && hasClinicalAuthToken()) {
+					const remoteMeta = remoteMetaRes.thread;
 					set((state) => {
 						if (state.threads.some((t) => t.id === remoteMeta.id)) return state;
 						const nextThreads = [remoteMeta, ...state.threads];
@@ -1044,8 +1117,13 @@ export const useCopilotStore = create<CopilotStoreState>((set, get) => ({
 					});
 				}
 			}
-			const remoteMsgs = await fetchRemoteMessages(threadId);
+			const remoteMsgsRes = await fetchRemoteMessagesWithStatus(threadId);
 			if (reqEpoch !== copilotAuthEpoch || !hasClinicalAuthToken()) return cached || [];
+			if (remoteMsgsRes.status === "not_found") {
+				getCrossDeviceSyncEngine().markSessionTombstoned(threadId);
+				return [];
+			}
+			const remoteMsgs = remoteMsgsRes.status === "ok" ? remoteMsgsRes.messages : null;
 			if (Array.isArray(remoteMsgs) && remoteMsgs.length > 0) {
 				const parsed: CopilotMessage[] = remoteMsgs.map((raw: unknown, idx: number): CopilotMessage => {
 					const rec = typeof raw === "object" && raw !== null && !Array.isArray(raw) ? raw : {};

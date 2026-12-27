@@ -46,7 +46,8 @@ import {
 	isSessionUuid,
 	saveRemoteMemoryFacts,
 	saveRemoteSettings,
-	updateRemoteSession,
+	updateRemoteSessionWithStatus,
+	type CopilotSessionMutationStatus,
 } from "../../store/copilotSessionApi";
 import type { AiMemoryFact } from "../../store/copilotStoreTypes";
 import { logger } from "../../utils/logger";
@@ -214,18 +215,18 @@ async function executeQueuedMutationOnce(
 		readonly silentToast?: boolean;
 		readonly signal?: AbortSignal;
 	},
-): Promise<boolean> {
+): Promise<CopilotSessionMutationStatus> {
 	switch (mutation.kind) {
 		case "create_session":
-			return createRemoteSession(mutation.payload, meta);
+			return (await createRemoteSession(mutation.payload, meta)) ? "ok" : "error";
 		case "update_session":
-			return updateRemoteSession(mutation.sessionId, mutation.payload, meta);
+			return updateRemoteSessionWithStatus(mutation.sessionId, mutation.payload, meta);
 		case "delete_session":
-			return deleteRemoteSession(mutation.sessionId, meta);
+			return (await deleteRemoteSession(mutation.sessionId, meta)) ? "ok" : "error";
 		case "save_memory_facts":
-			return saveRemoteMemoryFacts(mutation.memoryFacts, meta);
+			return (await saveRemoteMemoryFacts(mutation.memoryFacts, meta)) ? "ok" : "error";
 		case "save_settings":
-			return saveRemoteSettings(mutation.settings, meta);
+			return (await saveRemoteSettings(mutation.settings, meta)) ? "ok" : "error";
 	}
 }
 
@@ -274,14 +275,18 @@ export async function dispatchOrQueueCopilotMutation(
 	const runtimeMode = normalizeLegacyRuntimeMode(options?.runtimeMode ?? "web_browser");
 
 	if (!options?.forceQueue && !isBrowserOffline() && hasClinicalAuthToken()) {
-		const ok = await executeQueuedMutationOnce(mutation, {
+		const status = await executeQueuedMutationOnce(mutation, {
 			idempotencyKey,
 			deviceId,
 			runtimeMode,
 			silentToast: true,
 		});
-		if (ok) {
+		if (status === "ok") {
 			return { sent: true, queued: false, idempotencyKey };
+		}
+		if (status === "not_found" && mutation.kind === "update_session") {
+			persistTombstonedSessionIdDirect(mutation.sessionId);
+			return { sent: false, queued: false, idempotencyKey };
 		}
 	}
 
@@ -308,6 +313,21 @@ export async function dispatchOrQueueCopilotMutation(
 		logger.warn("[copilotCrossDeviceSync] Failed to enqueue offline Copilot mutation:", err);
 		return { sent: false, queued: false, idempotencyKey };
 	}
+}
+
+function persistTombstonedSessionIdDirect(sessionId: string): void {
+	const existing = new Set(readPersistedTombstonedSessionIds());
+	const key = sessionId.trim().toLowerCase();
+	if (!key) return;
+	existing.delete(key);
+	existing.add(key);
+	while (existing.size > MAX_TOMBSTONED_SESSIONS) {
+		const oldest = existing.values().next().value;
+		if (!oldest) break;
+		existing.delete(oldest);
+	}
+	persistTombstonedSessionIds(existing);
+	purgeSessionFromLocalStorage(sessionId);
 }
 
 /**
@@ -350,23 +370,28 @@ export async function flushPendingCopilotOutbox(options?: {
 			continue;
 		}
 		const idempotencyKey = entry.idempotencyKey || entry.mutationId;
-		const ok = await executeQueuedMutationOnce(entry.payload.mutation, {
+		const status = await executeQueuedMutationOnce(entry.payload.mutation, {
 			idempotencyKey,
 			deviceId: entry.payload.deviceId || getCopilotDeviceId(),
 			runtimeMode: normalizeLegacyRuntimeMode(entry.payload.runtimeMode),
 			silentToast: true,
 			...(options?.signal ? { signal: options.signal } : {}),
 		});
-		if (ok) {
+		if (status === "ok" || (status === "not_found" && entry.payload.mutation.kind === "update_session")) {
+			if (status === "not_found" && entry.payload.mutation.kind === "update_session") {
+				persistTombstonedSessionIdDirect(entry.payload.mutation.sessionId);
+			}
 			try {
 				await deleteOfflineMutation(entry.mutationId);
 			} catch (delErr) {
 				logger.warn("[copilotCrossDeviceSync] Failed deleting flushed outbox item:", delErr);
 			}
-			flushed += 1;
+			if (status === "ok") {
+				flushed += 1;
+			}
 			remaining = Math.max(0, remaining - 1);
 		} else {
-			// Stop draining on first network/server failure to preserve mutation ordering
+			// Stop draining on first network/server failure (401/403/5xx) to preserve mutation ordering
 			break;
 		}
 	}
@@ -453,6 +478,15 @@ export class CopilotCrossDeviceSyncEngine {
 		this.activeSessionId = null;
 		this.projections.clear();
 		this.lastSeqBySession.clear();
+	}
+
+	public markSessionTombstoned(sessionId: string): void {
+		if (!sessionId.trim()) return;
+		this.clearTombstonedSession(sessionId);
+	}
+
+	public isSessionTombstoned(sessionId: string): boolean {
+		return this.tombstonedSessionIds.has(sessionId.trim().toLowerCase());
 	}
 
 	private clearTombstonedSession(sessionId: string): void {

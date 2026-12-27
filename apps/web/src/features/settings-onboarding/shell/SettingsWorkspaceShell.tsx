@@ -54,7 +54,7 @@ const SETTINGS_MOBILE_TITLE_BY_ID: Readonly<Partial<Record<SettingsSectionId, st
 	clinical: "Медкарта",
 	hardware: "Оборудование",
 	integrations: "Каналы связи",
-	ai: "Ассистент",
+	ai: "Ассистент и голос",
 	data: "Данные и копии",
 	it_admin: "Диагностика",
 };
@@ -496,10 +496,16 @@ export const SettingsWorkspaceShell: React.FC<SettingsWorkspaceShellProps> = ({
 								size="sm"
 								onClick={handleOpenAiConfigurator}
 								data-testid="mobile-detail-ai-setup-chip"
-								className="min-h-[44px] h-11 px-2 max-md:text-[14px] shrink-0 whitespace-nowrap"
+								aria-label={activeMeta.id === "ai" ? "Открыть ассистента" : undefined}
+								title={activeMeta.id === "ai" ? "Открыть ассистента" : undefined}
+								className={
+									activeMeta.id === "ai"
+										? "min-h-[44px] h-11 min-w-[44px] w-11 px-0 shrink-0"
+										: "min-h-[44px] h-11 px-2 max-md:text-[14px] shrink-0 whitespace-nowrap"
+								}
 								leftIcon={<Sparkles className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />}
 							>
-								<span>Ассистент</span>
+								{activeMeta.id === "ai" ? undefined : <span>Ассистент</span>}
 							</DenteButton>
 						</div>
 						<div

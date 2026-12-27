@@ -42,13 +42,13 @@ export function CopilotSettingsMemoryTab({ onOpenFullMemory }: CopilotSettingsMe
 
 	return (
 		<div className="space-y-4 text-xs" data-testid="copilot-settings-memory-tab">
-			<div className="p-3 rounded-xl border border-[var(--primary)]/30 bg-[var(--primary-soft)] flex items-start justify-between gap-2.5">
-				<div className="flex items-start gap-2.5">
-					<Brain size={18} className="text-[var(--primary)] shrink-0 mt-0.5" />
-					<div>
+			<div className="p-3 rounded-xl border border-[var(--primary)]/30 bg-[var(--primary-soft)] flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+				<div className="flex items-start gap-2.5 min-w-0 flex-1">
+					<Brain size={18} className="text-[var(--primary)] shrink-0 mt-0.5" aria-hidden="true" />
+					<div className="min-w-0">
 						<div className="font-bold text-[var(--ink)]">Персональные правила врача</div>
 						<p className="text-xs text-[var(--muted)] leading-relaxed m-0 mt-0.5">
-							Ассистент учитывает ваши клинические протоколы, используемые бонды и анестетики, формируя дневники по вашему стилю.
+							Ассистент запоминает ваши материалы и формулировки, чтобы писать дневник в вашем стиле.
 						</p>
 					</div>
 				</div>
@@ -56,9 +56,9 @@ export function CopilotSettingsMemoryTab({ onOpenFullMemory }: CopilotSettingsMe
 					<DenteButton
 						type="button"
 						variant="secondary"
-						size="sm"
+						size="md"
 						onClick={onOpenFullMemory}
-						className="shrink-0"
+						className="w-full sm:w-auto max-[769px]:min-h-[44px] max-[769px]:h-11 shrink-0"
 					>
 						Открыть в студии
 					</DenteButton>
@@ -66,7 +66,7 @@ export function CopilotSettingsMemoryTab({ onOpenFullMemory }: CopilotSettingsMe
 			</div>
 
 			<section className="p-3 rounded-xl border border-[var(--line)] bg-[var(--paper-soft,#f8fafc)] space-y-2">
-				<div className="font-bold text-[var(--ink)]">Добавить клиническое предпочтение:</div>
+				<div className="font-bold text-[var(--ink)]">Новое правило для ассистента</div>
 				<div className="flex flex-col sm:flex-row gap-2">
 					<DenteSelect
 						ariaLabel="Категория правила"
@@ -88,8 +88,8 @@ export function CopilotSettingsMemoryTab({ onOpenFullMemory }: CopilotSettingsMe
 						value={newFactText}
 						onChange={(e) => setNewFactText(e.target.value)}
 						onKeyDown={(e) => { if (e.key === "Enter") handleAdd(); }}
-						placeholder="Например: Любимый композит светового отверждения Harmonize A2..."
-						aria-label="Новое клиническое предпочтение"
+						placeholder="Например: композит и адгезив для жевательной группы"
+						aria-label="Новое правило для ассистента"
 						containerClassName="flex-1"
 						className="text-xs"
 					/>
@@ -98,7 +98,7 @@ export function CopilotSettingsMemoryTab({ onOpenFullMemory }: CopilotSettingsMe
 						variant="primary"
 						size="md"
 						onClick={handleAdd}
-						className="shrink-0"
+						className="w-full sm:w-auto max-[769px]:min-h-[44px] max-[769px]:h-11 shrink-0"
 						leftIcon={<Plus size={14} />}
 					>
 						Добавить
@@ -108,7 +108,7 @@ export function CopilotSettingsMemoryTab({ onOpenFullMemory }: CopilotSettingsMe
 
 			<section className="space-y-2">
 				<div className="flex items-center justify-between">
-					<span className="font-bold text-[var(--ink)]">Сохраненные правила и привычки ({memoryFacts.length}):</span>
+					<span className="font-bold text-[var(--ink)]">Сохранённые правила ({memoryFacts.length})</span>
 				</div>
 				<div className="space-y-1.5 max-h-56 overflow-y-auto pr-1">
 					{memoryFacts.length === 0 ? (
@@ -133,9 +133,9 @@ export function CopilotSettingsMemoryTab({ onOpenFullMemory }: CopilotSettingsMe
 								<DenteButton
 									type="button"
 									variant="destructive-ghost"
-									size="sm"
+									size="md"
 									onClick={() => removeMemoryFact(fact.id)}
-									className="text-[var(--muted)] shrink-0"
+									className="text-[var(--muted)] max-[769px]:min-h-[44px] max-[769px]:min-w-[44px] max-[769px]:h-11 max-[769px]:w-11 shrink-0"
 									title="Удалить правило"
 									aria-label="Удалить правило"
 									leftIcon={<Trash2 size={13} />}

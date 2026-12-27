@@ -248,26 +248,7 @@ export const DemoModeBanner: React.FC<DemoModeBannerProps> = ({
 				role="status"
 				aria-label={t("nav.demoBannerAria")}
 				data-testid="demo-mode-banner"
-				style={{
-					display: "flex",
-					alignItems: "center",
-					justifyContent: "space-between",
-					gap: "10px",
-					height: "36px",
-					minHeight: "36px",
-					maxHeight: "36px",
-					padding: "0 12px",
-					background: "var(--paper-soft, #f8fafc)",
-					borderBottom: "1px solid var(--line, #e2e8f0)",
-					color: "var(--ink, #1e293b)",
-					fontSize: "12px",
-					fontWeight: 500,
-					lineHeight: "1.4",
-					zIndex: 35,
-					flexWrap: "nowrap",
-					overflow: "hidden",
-					boxSizing: "border-box",
-				}}
+				className="flex flex-wrap lg:flex-nowrap items-center justify-between gap-x-2.5 gap-y-1.5 min-h-[36px] lg:h-9 lg:max-h-9 px-3 py-1.5 lg:py-0 bg-[var(--paper-soft,#f8fafc)] border-b border-[var(--line,#e2e8f0)] text-[var(--ink,#1e293b)] text-xs font-medium leading-[1.4] z-[35] box-border overflow-x-clip"
 			>
 				<div
 					style={{ display: "flex", alignItems: "center", gap: "6px", flexShrink: 0 }}
@@ -382,7 +363,7 @@ export const DemoModeBanner: React.FC<DemoModeBannerProps> = ({
 					})}
 				</div>
 
-				<div style={{ display: "flex", alignItems: "center", gap: "6px", flexShrink: 0 }}>
+				<div className="flex flex-wrap items-center gap-1.5 shrink-0">
 					<DenteButton
 						type="button"
 						variant="secondary"

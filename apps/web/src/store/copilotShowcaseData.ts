@@ -46,10 +46,10 @@ export interface ShowcaseChatMessage {
 }
 
 export const SHOWCASE_MEMORY_FACTS: ShowcaseMemoryFact[] = [
-	{ id: "mem-1", category: "materials", fact: "Предпочтение наногибридного композита светового отверждения (Filtek Ultimate / Harmonize) и бонда 7 поколения", createdAt: "2026-10-15" },
+	{ id: "mem-1", category: "materials", fact: "Универсальный композит и однокомпонентный бонд для жевательных зубов", createdAt: "2026-10-15" },
 	{ id: "mem-2", category: "anesthesia", fact: "Инфильтрационная и проводниковая анестезия: Артикаин 1:200 000 по умолчанию, без вазоконстриктора при гипертонии", createdAt: "2026-10-16" },
-	{ id: "mem-3", category: "equipment", fact: "Рабочая станция кабинета №1: Визиограф Planmeca ProSensor, локальная dropzone C:\\Radiology\\Export", createdAt: "2026-10-20" },
-	{ id: "mem-4", category: "protocols", fact: "Формирование протокола SOAP: подробное обоснование диагноза по МКБ-10 с формулой FDI", createdAt: "2026-10-25" },
+	{ id: "mem-3", category: "equipment", fact: "Кабинет №1: прицельный визиограф, папка для снимков C:\\Radiology\\Export", createdAt: "2026-10-20" },
+	{ id: "mem-4", category: "protocols", fact: "Протокол приёма: подробное обоснование диагноза по МКБ-10 и зубной формуле", createdAt: "2026-10-25" },
 ];
 
 export const SHOWCASE_THREADS: ShowcaseThread[] = [

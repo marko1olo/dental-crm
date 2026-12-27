@@ -1,10 +1,12 @@
 import { useCallback, useEffect, useMemo, useRef } from "react";
+import { generateUuidV7 } from "@dental/shared/sync/hashing";
 import { showToast } from "../../GlobalToast";
 import { clientLogger } from "../../../services/logging/clientLogger";
 import { hasClinicalAuthToken } from "../../../lib/denteRequestHeaders";
 import { buildOrgScopedStorageKey } from "../../../lib/orgScope";
 import { safeLocalStorageGetItem } from "../../../lib/safeLocalStorage";
 import { useAppStore } from "../../../store/appStore";
+import { replaceTombstonedCopilotThread } from "../../../store/copilotStore";
 import { isPlainRecord } from "../../../utils/typeGuards";
 import {
 	fetchAgentProactivePendingApi,
@@ -19,7 +21,7 @@ import type {
 	ProactiveAlertCardData,
 	WhatsAppApprovalCard,
 } from "./types";
-import { streamCopilotChat } from "../client/copilotStreamClient";
+import { streamCopilotChat, toCleanUuid } from "../client/copilotStreamClient";
 import { createStreamEventHandler } from "./copilotStreamEventHandler";
 
 function normalizeProactiveCategory(
@@ -182,7 +184,7 @@ export function useCopilotStream({
 	);
 
 	const streamRequest = useCallback(
-		async (pathStr: string, body: unknown) => {
+		async (pathStr: string, body: unknown, staleSessionRetried = false): Promise<void> => {
 			if (abortControllerRef.current) {
 				abortControllerRef.current.abort();
 			}
@@ -200,6 +202,25 @@ export function useCopilotStream({
 				});
 
 				if (!result.ok) {
+					const staleSessionId = toCleanUuid(
+						typeof raw.sessionId === "string"
+							? raw.sessionId
+							: typeof raw.conversationId === "string"
+								? raw.conversationId
+								: undefined,
+					);
+					if (result.status === 404 && staleSessionId && !staleSessionRetried) {
+						const freshSessionId = generateUuidV7();
+						replaceTombstonedCopilotThread(staleSessionId, freshSessionId);
+						showToast("Предыдущий диалог завершён — начат новый", "info");
+						const retryBody: Record<string, unknown> = {
+							...raw,
+							sessionId: freshSessionId,
+							conversationId: freshSessionId,
+						};
+						await streamRequest(pathStr, retryBody, true);
+						return;
+					}
 					handleEvent("error", {
 						detail: result.error || `HTTP ${result.status}: ${result.statusText}`,
 					});
@@ -210,7 +231,7 @@ export function useCopilotStream({
 						{
 							label: "Повторить",
 							onAction: () => {
-								void streamRequest(pathStr, body);
+								void streamRequest(pathStr, body, staleSessionRetried);
 							},
 						},
 					);
@@ -226,7 +247,7 @@ export function useCopilotStream({
 						{
 							label: "Повторить",
 							onAction: () => {
-								void streamRequest(pathStr, body);
+								void streamRequest(pathStr, body, staleSessionRetried);
 							},
 						},
 					);

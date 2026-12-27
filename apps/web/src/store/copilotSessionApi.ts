@@ -201,11 +201,18 @@ function mapRawSessionRecordToThread(s: unknown): CopilotThread {
 	};
 }
 
-export async function fetchRemoteSessionById(
+export type CopilotSessionByIdFetchResult =
+	| { readonly status: "ok"; readonly thread: CopilotThread }
+	| { readonly status: "not_found"; readonly thread: null }
+	| { readonly status: "error"; readonly thread: null };
+
+export async function fetchRemoteSessionByIdWithStatus(
 	id: string,
 	meta?: CopilotSessionRequestMeta,
-): Promise<CopilotThread | null> {
-	if (!isSessionUuid(id) || !hasClinicalAuthToken()) return null;
+): Promise<CopilotSessionByIdFetchResult> {
+	if (!isSessionUuid(id) || !hasClinicalAuthToken()) {
+		return { status: "error", thread: null };
+	}
 	try {
 		const res = await fetch(resolveApiUrl(`/api/agent/sessions/${encodeURIComponent(id)}`), {
 			method: "GET",
@@ -213,19 +220,34 @@ export async function fetchRemoteSessionById(
 			signal: meta?.signal ?? null,
 			headers: { ...getReadAuthHeaders(), ...buildOptionalSyncHeaders(meta) },
 		});
+		if (res.status === 404) {
+			clientLogger.warn(`[copilotSessionApi] fetchRemoteSessionById HTTP 404 (session removed): ${id}`);
+			return { status: "not_found", thread: null };
+		}
 		if (!res.ok) {
 			clientLogger.warn(`[copilotSessionApi] fetchRemoteSessionById HTTP ${res.status}`);
-			return null;
+			return { status: "error", thread: null };
 		}
 		const rawJson: unknown = await res.json();
 		const unwrapped = unwrapEnvelope(rawJson);
 		const candidate = unwrapped && typeof unwrapped === "object" ? unwrapped : rawJson;
 		const parsed = mapRawSessionRecordToThread(candidate);
-		return parsed.id ? parsed : null;
+		if (!parsed.id) {
+			return { status: "error", thread: null };
+		}
+		return { status: "ok", thread: parsed };
 	} catch (err) {
 		logger.error("[copilotSessionApi] fetchRemoteSessionById failed:", err);
-		return null;
+		return { status: "error", thread: null };
 	}
+}
+
+export async function fetchRemoteSessionById(
+	id: string,
+	meta?: CopilotSessionRequestMeta,
+): Promise<CopilotThread | null> {
+	const result = await fetchRemoteSessionByIdWithStatus(id, meta);
+	return result.status === "ok" ? result.thread : null;
 }
 
 export async function createRemoteSession(payload: {
@@ -269,7 +291,9 @@ export async function createRemoteSession(payload: {
 	}
 }
 
-export async function updateRemoteSession(id: string, patch: {
+export type CopilotSessionMutationStatus = "ok" | "not_found" | "error";
+
+export async function updateRemoteSessionWithStatus(id: string, patch: {
 	summary?: string;
 	title?: string;
 	pinned?: boolean;
@@ -280,8 +304,8 @@ export async function updateRemoteSession(id: string, patch: {
 	runtimeMode?: RuntimeMode;
 	patientId?: string | null;
 	activeView?: string;
-}, meta?: CopilotSessionRequestMeta): Promise<boolean> {
-	if (!isSessionUuid(id) || !hasClinicalAuthToken()) return false;
+}, meta?: CopilotSessionRequestMeta): Promise<CopilotSessionMutationStatus> {
+	if (!isSessionUuid(id) || !hasClinicalAuthToken()) return "error";
 	try {
 		const res = await fetch(resolveApiUrl(`/api/agent/sessions/${encodeURIComponent(id)}`), {
 			method: "PATCH",
@@ -294,21 +318,40 @@ export async function updateRemoteSession(id: string, patch: {
 			},
 			body: JSON.stringify(patch),
 		});
+		if (res.status === 404) {
+			clientLogger.warn(`[copilotSessionApi] updateRemoteSession HTTP 404 (session removed): ${id}`);
+			return "not_found";
+		}
 		if (!res.ok) {
 			logger.error(`[copilotSessionApi] updateRemoteSession HTTP ${res.status}`);
 			if (!meta?.silentToast) {
 				showToast("Не удалось обновить сессию ассистента на сервере", "error");
 			}
-			return false;
+			return "error";
 		}
-		return true;
+		return "ok";
 	} catch (err) {
 		logger.error("[copilotSessionApi] updateRemoteSession failed:", err);
 		if (!meta?.silentToast) {
 			showToast("Не удалось обновить сессию ассистента на сервере", "error");
 		}
-		return false;
+		return "error";
 	}
+}
+
+export async function updateRemoteSession(id: string, patch: {
+	summary?: string;
+	title?: string;
+	pinned?: boolean;
+	archivedAt?: string | null;
+	pendingDraftJson?: Record<string, unknown> | null;
+	hlcTs?: string;
+	deviceId?: string;
+	runtimeMode?: RuntimeMode;
+	patientId?: string | null;
+	activeView?: string;
+}, meta?: CopilotSessionRequestMeta): Promise<boolean> {
+	return (await updateRemoteSessionWithStatus(id, patch, meta)) === "ok";
 }
 
 export async function deleteRemoteSession(
@@ -463,31 +506,49 @@ export async function stopRemoteCopilotRun(
 	}
 }
 
-export async function fetchRemoteMessages(sessionId: string): Promise<unknown[] | null> {
-	if (!isSessionUuid(sessionId) || !hasClinicalAuthToken()) return null;
+export type CopilotSessionMessagesFetchResult =
+	| { readonly status: "ok"; readonly messages: unknown[] }
+	| { readonly status: "not_found"; readonly messages: null }
+	| { readonly status: "error"; readonly messages: null };
+
+export async function fetchRemoteMessagesWithStatus(
+	sessionId: string,
+): Promise<CopilotSessionMessagesFetchResult> {
+	if (!isSessionUuid(sessionId) || !hasClinicalAuthToken()) {
+		return { status: "error", messages: null };
+	}
 	try {
 		const res = await fetch(resolveApiUrl(`/api/agent/sessions/${encodeURIComponent(sessionId)}/messages`), {
 			method: "GET",
 			credentials: "include",
 			headers: getReadAuthHeaders(),
 		});
+		if (res.status === 404) {
+			clientLogger.warn(`[copilotSessionApi] fetchRemoteMessages HTTP 404 (session removed): ${sessionId}`);
+			return { status: "not_found", messages: null };
+		}
 		if (!res.ok) {
 			clientLogger.warn(`[copilotSessionApi] fetchRemoteMessages HTTP ${res.status}`);
-			return null;
+			return { status: "error", messages: null };
 		}
 		const rawJson: unknown = await res.json();
 		const unwrapped = unwrapEnvelope(rawJson);
-		if (Array.isArray(unwrapped)) return unwrapped;
+		if (Array.isArray(unwrapped)) return { status: "ok", messages: unwrapped };
 		const unwrappedMessages = readProp(unwrapped, "messages");
-		if (Array.isArray(unwrappedMessages)) return unwrappedMessages;
+		if (Array.isArray(unwrappedMessages)) return { status: "ok", messages: unwrappedMessages };
 		const rootMessages = readProp(rawJson, "messages");
-		if (Array.isArray(rootMessages)) return rootMessages;
+		if (Array.isArray(rootMessages)) return { status: "ok", messages: rootMessages };
 		clientLogger.warn("[copilotSessionApi] fetchRemoteMessages returned unexpected payload shape");
-		return null;
+		return { status: "error", messages: null };
 	} catch (err) {
 		logger.error("[copilotSessionApi] fetchRemoteMessages failed:", err);
-		return null;
+		return { status: "error", messages: null };
 	}
+}
+
+export async function fetchRemoteMessages(sessionId: string): Promise<unknown[] | null> {
+	const result = await fetchRemoteMessagesWithStatus(sessionId);
+	return result.status === "ok" ? result.messages : null;
 }
 
 export async function fetchRemoteMemoryFacts(): Promise<AiMemoryFact[] | null> {

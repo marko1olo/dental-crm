@@ -1,9 +1,8 @@
 /**
  * @file apps/web/src/features/settings-onboarding/sections/ai/__tests__/OfflineVoiceSettingsCard.test.tsx
- * @description 6G UI test for W05 OfflineVoiceSettingsCard:
- * - Renders actual React component via renderToStaticMarkup
- * - Enforces Mandate 8zg: ZERO engineering jargon (ONNX, INT8, sherpa, GigaAM, Moonshine, Silero, WER, BiDi, WebSocket, RAM, <150мс)
- * - Verifies all 3 clinical pack tiers, download progress + cancel state, ready + delete disk-space button, and mic test button
+ * @description 6G UI & behavior tests for server-first Microphone Check card (OfflineVoiceSettingsCard):
+ * - Renders clean card with ZERO fake offline model packs, ZERO dead Download/Delete buttons, ZERO dev-jargon (Mandate 8zg, Part 20)
+ * - Verifies honest browser microphone probe: silence, audible signal (server dictation message), permission/device errors, missing AudioContext, abort cleanup
  */
 
 import assert from "node:assert/strict";
@@ -14,6 +13,7 @@ import {
 	DEFAULT_OFFLINE_VOICE_PACKS,
 	MIC_ANALYSER_UNAVAILABLE_MESSAGE,
 	MIC_NO_SIGNAL_MESSAGE,
+	MIC_SIGNAL_CONFIRMED_MESSAGE,
 	MIC_SIGNAL_CONFIRMED_NO_STT_MESSAGE,
 	MIC_UNAVAILABLE_MESSAGE,
 	OfflineVoiceSettingsCard,
@@ -21,7 +21,6 @@ import {
 	type MicProbeAnalyserLike,
 	type MicProbeAudioSession,
 	type MicProbeMediaStreamLike,
-	type OfflineVoicePackUiItem,
 } from "../OfflineVoiceSettingsCard";
 
 function createFakeAudioHarness(sampleByteValue: number) {
@@ -92,7 +91,6 @@ const FORBIDDEN_DEV_JARGON = [
 ];
 
 function assertZeroDevJargon(renderedHtml: string, contextLabel: string): void {
-	// Strip HTML tags/attributes so we inspect only user-visible clinical copy
 	const visibleText = renderedHtml
 		.replace(/<[^>]+>/g, " ")
 		.replace(/\s+/g, " ")
@@ -107,92 +105,38 @@ function assertZeroDevJargon(renderedHtml: string, contextLabel: string): void {
 	}
 }
 
-describe("W05 — OfflineVoiceSettingsCard UI (Mandate 8zg & Telegram-style UX)", () => {
-	it("1. Renders default offline voice fallback card with 0 dev-jargon and clear online-primary explanation", () => {
-		const html = renderToStaticMarkup(
-			React.createElement(OfflineVoiceSettingsCard, {
-				initialPacks: DEFAULT_OFFLINE_VOICE_PACKS,
-			}),
-		);
+describe("Voice Settings — Server-first Microphone Check Card (Mandate 8zg & Part 20)", () => {
+	it("1. Renders honest microphone check card with zero fake offline packs, zero Download button, zero dev-jargon, and mobile 44px target", () => {
+		const html = renderToStaticMarkup(React.createElement(OfflineVoiceSettingsCard));
 
-		assert.ok(html.includes("Голосовой ввод без интернета"));
-		assert.ok(html.includes("подключается автоматически, если пропадёт интернет"));
-		assert.ok(html.includes("Русский и СНГ — Точный"));
-		assert.ok(html.includes("Скачать (~230 МБ)"));
+		assert.deepEqual(DEFAULT_OFFLINE_VOICE_PACKS, []);
+		assert.ok(html.includes("Проверка микрофона для диктовки"));
+		assert.ok(html.includes("Диктовка работает через сервер клиники"));
 		assert.ok(html.includes("Проверить микрофон"));
-		assert.ok(
-			html.includes('data-testid="offline-voice-pack-select"'),
-			"DenteSelect trigger button must render data-testid=\"offline-voice-pack-select\" in DOM via testId prop",
-		);
-		assert.match(
-			html,
-			/<button[^>]*data-testid="offline-voice-pack-select"[^>]*aria-haspopup="listbox"/,
-			"Pack selector data-testid must be attached to the accessible listbox trigger button",
-		);
-		assertZeroDevJargon(html, "default-state");
-	});
+		assert.ok(html.includes('data-testid="offline-voice-mic-test-btn"'));
+		assert.ok(html.includes("max-[769px]:min-h-[44px]"));
+		assert.ok(html.includes("min-h-[36px]"));
 
-	it("2. Renders downloading progress bar with percentage and Cancel button", () => {
-		const downloadingPacks: OfflineVoicePackUiItem[] = DEFAULT_OFFLINE_VOICE_PACKS.map((p) =>
-			p.id === "gigaam-v3-e2e-ctc-int8"
-				? { ...p, status: "downloading", progressPct: 47 }
-				: p,
-		);
-		const html = renderToStaticMarkup(
-			React.createElement(OfflineVoiceSettingsCard, {
-				initialPacks: downloadingPacks,
-				selectedPackId: "gigaam-v3-e2e-ctc-int8",
-			}),
-		);
-
-		assert.ok(html.includes('role="progressbar"'));
-		assert.ok(html.includes('aria-valuenow="47"'));
-		assert.ok(html.includes("47%"));
-		assert.ok(html.includes("Отмена"));
-		assertZeroDevJargon(html, "downloading-state");
-	});
-
-	it("3. Renders ready state with Delete from disk button showing freed MB", () => {
-		const readyPacks: OfflineVoicePackUiItem[] = DEFAULT_OFFLINE_VOICE_PACKS.map((p) =>
-			p.id === "moonshine-v2-intl-int8"
-				? { ...p, status: "ready", progressPct: 100 }
-				: p,
-		);
-		const html = renderToStaticMarkup(
-			React.createElement(OfflineVoiceSettingsCard, {
-				initialPacks: readyPacks,
-				selectedPackId: "moonshine-v2-intl-int8",
-			}),
-		);
-
-		assert.ok(html.includes("Готов к работе"));
-		assert.ok(html.includes("Удалить с диска (освободит ~210 МБ)"));
-		assertZeroDevJargon(html, "ready-state");
-	});
-
-	it("4. Renders error banner without hardcoded hex fallback and zero ASCII ellipsis", () => {
-		const errorPacks: OfflineVoicePackUiItem[] = DEFAULT_OFFLINE_VOICE_PACKS.map((p) =>
-			p.id === "gigaam-v3-e2e-ctc-int8"
-				? { ...p, status: "error", progressPct: 0, errorMessage: "Не удалось загрузить пакет." }
-				: p,
-		);
-		const html = renderToStaticMarkup(
-			React.createElement(OfflineVoiceSettingsCard, {
-				initialPacks: errorPacks,
-				selectedPackId: "gigaam-v3-e2e-ctc-int8",
-			}),
-		);
-
-		assert.ok(html.includes("Требуется повтор"));
-		assert.ok(html.includes("var(--warn-fg)"));
-		assert.equal(html.includes("#d97706"), false);
+		// Must NOT expose fake downloadable offline packs, progress bars, or dead switches
+		assert.equal(html.includes("offline-voice-download-btn"), false);
+		assert.equal(html.includes("offline-voice-delete-btn"), false);
+		assert.equal(html.includes("offline-voice-pack-select"), false);
+		assert.equal(html.includes("offline-voice-enabled-switch"), false);
+		assert.equal(html.includes("Скачать"), false);
+		assert.equal(html.includes("Офлайн-резерв"), false);
 		assert.equal(html.includes("..."), false);
-		assert.equal(html.includes("Зуб 36"), false);
-		assertZeroDevJargon(html, "error-state");
+		assert.equal(html.includes("disabled="), false);
+		assertZeroDevJargon(html, "mic-check-default");
+	});
+
+	it("2. Uses Secondary button variant so settings screen never gains an extra Primary CTA", () => {
+		const html = renderToStaticMarkup(React.createElement(OfflineVoiceSettingsCard));
+		assert.equal(html.includes("dente-btn-primary"), false);
+		assert.equal(html.includes("bg-[var(--primary)] text-white"), false);
 	});
 });
 
-describe("W05 — Honest Microphone Probe (no fake transcript, guaranteed resource cleanup)", () => {
+describe("Voice Settings — Honest Microphone Probe (no fake transcript, guaranteed resource cleanup)", () => {
 	it("1. Pure silence reports no_signal with 0%, zero fake phrase, stops all tracks and closes AudioContext", async () => {
 		const harness = createFakeAudioHarness(128);
 		const observedLevels: number[] = [];
@@ -216,7 +160,7 @@ describe("W05 — Honest Microphone Probe (no fake transcript, guaranteed resour
 		assert.equal(harness.getCloseCalls(), 1);
 	});
 
-	it("2. Audible signal confirms microphone works honestly without fabricating transcript and cleans up resources", async () => {
+	it("2. Audible signal confirms server-backed dictation honestly without mentioning offline STT packs", async () => {
 		const harness = createFakeAudioHarness(156);
 
 		const result = await probeBrowserMicrophoneSignal({
@@ -230,13 +174,16 @@ describe("W05 — Honest Microphone Probe (no fake transcript, guaranteed resour
 
 		assert.equal(result.status, "signal_detected");
 		assert.ok(result.peakLevelPct >= 6);
-		assert.equal(result.message, MIC_SIGNAL_CONFIRMED_NO_STT_MESSAGE);
+		assert.equal(result.message, MIC_SIGNAL_CONFIRMED_MESSAGE);
+		assert.equal(MIC_SIGNAL_CONFIRMED_NO_STT_MESSAGE, MIC_SIGNAL_CONFIRMED_MESSAGE);
+		assert.ok(result.message?.includes("сервер клиники"));
+		assert.equal(result.message?.includes("Офлайн-распознавание"), false);
 		assert.equal(result.message?.includes("Зуб 36"), false);
 		assert.equal(harness.getStoppedTracks(), 2);
 		assert.equal(harness.getCloseCalls(), 1);
 	});
 
-	it("3. Handles denied permission, missing device, unavailable mediaDevices, and missing AudioContext cleanly", async () => {
+	it("3. Handles denied permission, missing device, busy device, unavailable mediaDevices, and missing AudioContext cleanly", async () => {
 		const deniedErr = new Error("Permission denied");
 		deniedErr.name = "NotAllowedError";
 		const deniedRes = await probeBrowserMicrophoneSignal({
@@ -253,6 +200,14 @@ describe("W05 — Honest Microphone Probe (no fake transcript, guaranteed resour
 		});
 		assert.equal(notFoundRes.status, "error");
 		assert.ok(notFoundRes.message?.includes("Микрофон не найден"));
+
+		const busyErr = new Error("Busy");
+		busyErr.name = "NotReadableError";
+		const busyRes = await probeBrowserMicrophoneSignal({
+			mediaDevices: { getUserMedia: async () => Promise.reject(busyErr) },
+		});
+		assert.equal(busyRes.status, "error");
+		assert.ok(busyRes.message?.includes("занят другой программой"));
 
 		const unavailRes = await probeBrowserMicrophoneSignal({
 			mediaDevices: {} as Pick<MediaDevices, "getUserMedia">,

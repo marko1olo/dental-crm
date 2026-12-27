@@ -13,12 +13,16 @@ import { isDemoPatientId, isDemoShowcaseMode } from "../../../lib/demoMode";
 import { clientLogger } from "../../../services/logging/clientLogger";
 import { isPlainRecord } from "../../../utils/typeGuards";
 import { showToast } from "../../GlobalToast";
-import type {
-  CopilotFocusedEntity,
-  CopilotMessage,
-  ToolExecutionLog,
+import {
+  markCopilotSessionTombstoned,
+  type CopilotFocusedEntity,
+  type CopilotMessage,
+  type ToolExecutionLog,
 } from "../../../store/copilotStore";
-import { fetchCopilotSessionEvents, fetchRemoteMessages } from "../../../store/copilotSessionApi";
+import {
+  fetchCopilotSessionEventsWithStatus,
+  fetchRemoteMessagesWithStatus,
+} from "../../../store/copilotSessionApi";
 import { parseActionProposal, parseJsonResponse, type CopilotUiMessage } from "../copilotTypes";
 import { getCurrentCopilotUiContext } from "../contextSync/contextStoreReader";
 import type { ConfiguratorDiffEntryDto } from "../client/c1c4ConfiguratorApi";
@@ -439,10 +443,16 @@ export function enrichMessagesWithEventLog(
 
 export async function hydrateCopilotThreadMessages(sId: string): Promise<CopilotChatMessage[] | null> {
   try {
-    const [list, delta] = await Promise.all([
-      fetchRemoteMessages(sId),
-      fetchCopilotSessionEvents(sId, 0, { limit: 300 }),
+    const [msgsRes, deltaRes] = await Promise.all([
+      fetchRemoteMessagesWithStatus(sId),
+      fetchCopilotSessionEventsWithStatus(sId, 0, { limit: 300 }),
     ]);
+    if (msgsRes.status === "not_found" || deltaRes.status === "not_found") {
+      markCopilotSessionTombstoned(sId);
+      return null;
+    }
+    const list = msgsRes.status === "ok" ? msgsRes.messages : null;
+    const delta = deltaRes.status === "ok" ? deltaRes.data : null;
     if (!list?.length) return null;
     const baseMessages = parseChatMsgs(
       list.map((raw) => {

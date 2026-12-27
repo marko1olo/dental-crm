@@ -51,7 +51,14 @@ function parsePrivacyMode(val: unknown): "disabled" | "rf_only" | "anonymized_cl
 }
 
 function parseSttPriority(val: unknown): string {
-	if (typeof val === "string" && val.length > 0) return val;
+	if (
+		val === "gemini_live" ||
+		val === "yandex_speechkit" ||
+		val === "whisper_local" ||
+		val === "browser_fallback"
+	) {
+		return val;
+	}
 	return "gemini_live";
 }
 
@@ -186,7 +193,7 @@ export const AiAndVoiceSection: React.FC<AiAndVoiceSectionProps> = ({
 						variant="secondary"
 						onClick={expandToStudio}
 						data-testid="ai-open-assistant-drawer-btn"
-						className="max-sm:min-h-[44px] w-full sm:w-auto shrink-0"
+						className="max-[769px]:min-h-[44px] max-[769px]:h-11 w-full sm:w-auto shrink-0"
 						leftIcon={<Sparkles className="w-4 h-4 shrink-0" aria-hidden="true" />}
 					>
 						<span>Открыть ассистента</span>
@@ -330,7 +337,7 @@ export const AiAndVoiceSection: React.FC<AiAndVoiceSectionProps> = ({
 
 					<ConnectionTesterCard target="ai_voice" compact />
 
-					<DenteCard padding="md" className="space-y-4">
+					<DenteCard padding="md" className="space-y-4" data-testid="ai-voice-dictation-card">
 						<div className="flex flex-wrap items-center justify-between gap-2">
 							<div className="flex items-center gap-2">
 								<Mic className="w-4 h-4 text-[var(--primary)] shrink-0" aria-hidden="true" />
@@ -357,7 +364,7 @@ export const AiAndVoiceSection: React.FC<AiAndVoiceSectionProps> = ({
 									options={[
 										{ value: "gemini_live", label: "Потоковая диктовка (основная)" },
 										{ value: "yandex_speechkit", label: "Российский голосовой шлюз" },
-										{ value: "whisper_local", label: "Локальный сервер клиники" },
+										{ value: "whisper_local", label: "Свой сервер распознавания" },
 										{ value: "browser_fallback", label: "Резервный ввод браузера" },
 									]}
 								/>
@@ -380,25 +387,18 @@ export const AiAndVoiceSection: React.FC<AiAndVoiceSectionProps> = ({
 							secretKey="ai.llm.gemini_api_key"
 							providerGroup="ai"
 							label="Ключ облачного ассистента и анализа снимков"
-							description="Хранится в зашифрованном сейфе клиники без отображения после сохранения."
+							description="После сохранения ключ скрывается и хранится в зашифрованном виде."
 						/>
 
 						<ClinicSecretVaultInput
 							secretKey="ai.voice.speechkit_api_key"
 							providerGroup="ai"
-							label="Ключ голосового шлюза РФ (для защиты данных)"
-							description="Используется при выборе локального или российского контура диктовки."
+							label="Ключ голосового шлюза РФ"
+							description="Нужен, если вы включили российский голосовой шлюз."
 						/>
 					</DenteCard>
 
-					<OfflineVoiceSettingsCard
-						onToggleEnabled={(next) =>
-							onChangeRegistryValue?.("ai.voice.offline_fallback_enabled", next)
-						}
-						onSelectPack={(packId) =>
-							onChangeRegistryValue?.("ai.voice.offline_pack_id", packId)
-						}
-					/>
+					<OfflineVoiceSettingsCard />
 
 					<DenteCard padding="md" className="space-y-4">
 						<div className="flex items-center justify-between gap-2 flex-wrap">
@@ -409,7 +409,7 @@ export const AiAndVoiceSection: React.FC<AiAndVoiceSectionProps> = ({
 								</h4>
 							</div>
 							<DenteBadge tone="neutral">
-								Запомнено правил: {memoryFactsCount}
+								Правил: {memoryFactsCount}
 							</DenteBadge>
 						</div>
 

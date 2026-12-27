@@ -28,8 +28,10 @@ import {
 import {
 	useCopilotStore,
 	capCopilotThreads,
+	markCopilotSessionTombstoned,
 	pruneCopilotThreadMessagesByThreads,
 	reloadCopilotStateForActiveOrg,
+	replaceTombstonedCopilotThread,
 	resolveCopilotMemoryStorageKey,
 	resolveCopilotSettingsStorageKey,
 	resolveCopilotThreadMessagesStorageKey,
@@ -37,6 +39,16 @@ import {
 	saveCopilotThreadMessagesCapped,
 	saveCopilotThreadsCapped,
 } from "../copilotStore";
+import { hydrateCopilotThreadMessages } from "../../components/copilot/studio/copilotStudioHelpers";
+import {
+	fetchRemoteMessagesWithStatus,
+	fetchRemoteSessionByIdWithStatus,
+	updateRemoteSessionWithStatus,
+} from "../copilotSessionApi";
+import { useCopilotStream } from "../../components/copilot/useCopilotModules/useCopilotStream";
+import { renderToStaticMarkup } from "react-dom/server";
+import React from "react";
+import { onClinicEvent } from "../../lib/clinicEventBus";
 
 describe("08S-SYNC Web Cross-Device Copilot Sync & Offline Outbox", () => {
 	it("1. catchUpSession fetches incremental afterSeq deltas and projects state via SSOT reduceCopilotEventLog", async () => {
@@ -596,6 +608,304 @@ describe("08S-SYNC Web Cross-Device Copilot Sync & Offline Outbox", () => {
 		} finally {
 			clearInMemoryStorageCache();
 			Reflect.set(globalThis, "localStorage", originalLocalStorage);
+		}
+	});
+
+	it("8. ROT-COPILOT-STALE-SESSION-404: API status helpers distinguish 404 from 401/500 and loadThreadMessages tombstones strictly on 404", async () => {
+		const originalFetch = globalThis.fetch;
+		const staleId = generateUuidV7();
+		const protectedId = generateUuidV7();
+		const requestedUrls: string[] = [];
+
+		try {
+			setRuntimeDemoMode(false);
+			safeLocalStorageSetItem(DENTE_STAFF_TOKEN_KEY, "test-jwt-404-vs-500");
+
+			useCopilotStore.setState({
+				threads: [
+					{ id: protectedId, title: "Живой диалог", updatedAt: "10:00", messageCount: 1 },
+				],
+				activeThreadId: protectedId,
+				threadMessages: {
+					[protectedId]: [{ id: "m-keep", role: "user", text: "Не терять при 401/500" }],
+				},
+			});
+
+			let statusToReturn = 401;
+			globalThis.fetch = (async (input: RequestInfo | URL) => {
+				requestedUrls.push(String(input));
+				return new Response(JSON.stringify({ error: `HTTP ${statusToReturn}` }), {
+					status: statusToReturn,
+					headers: { "Content-Type": "application/json" },
+				});
+			}) as typeof fetch;
+
+			// 401 & 500 must NOT tombstone or wipe cached messages
+			for (const code of [401, 500]) {
+				statusToReturn = code;
+				assert.equal((await fetchRemoteSessionByIdWithStatus(protectedId)).status, "error");
+				assert.equal((await fetchRemoteMessagesWithStatus(protectedId)).status, "error");
+				assert.equal(await updateRemoteSessionWithStatus(protectedId, { title: "X" }, { silentToast: true }), "error");
+				const cached = await useCopilotStore.getState().loadThreadMessages(protectedId);
+				assert.equal(cached[0]?.text, "Не терять при 401/500", `HTTP ${code} must preserve cached messages`);
+				assert.equal(useCopilotStore.getState().threads.some((t) => t.id === protectedId), true);
+			}
+
+			// 404 on /sessions/:id tombstones staleId immediately and NEVER fires /messages for it
+			statusToReturn = 404;
+			requestedUrls.length = 0;
+			assert.equal((await fetchRemoteSessionByIdWithStatus(staleId)).status, "not_found");
+			assert.equal((await fetchRemoteMessagesWithStatus(staleId)).status, "not_found");
+			assert.equal(await updateRemoteSessionWithStatus(staleId, { title: "X" }, { silentToast: true }), "not_found");
+
+			requestedUrls.length = 0;
+			const emptyRes = await useCopilotStore.getState().loadThreadMessages(staleId);
+			assert.deepEqual(emptyRes, []);
+			assert.equal(requestedUrls.some((u) => u.includes("/messages")), false, "Must skip /messages after /sessions/:id 404");
+
+			// Second loadThreadMessages for tombstoned ID fires 0 network requests
+			requestedUrls.length = 0;
+			await useCopilotStore.getState().loadThreadMessages(staleId);
+			assert.equal(requestedUrls.length, 0, "Tombstoned sessionId must trigger 0 subsequent requests");
+
+			// hydrateCopilotThreadMessages tombstones on 404 from /events
+			const staleHydrateId = generateUuidV7();
+			assert.equal(await hydrateCopilotThreadMessages(staleHydrateId), null);
+			requestedUrls.length = 0;
+			await useCopilotStore.getState().loadThreadMessages(staleHydrateId);
+			assert.equal(requestedUrls.length, 0, "hydrateCopilotThreadMessages 404 must tombstone session");
+
+			// Protected session stays alive in store
+			assert.equal(useCopilotStore.getState().threads.some((t) => t.id === protectedId), true);
+		} finally {
+			resetInMemoryAuthTokens();
+			globalThis.fetch = originalFetch;
+		}
+	});
+
+	it("9. createThread does NOT fire GET /events before POST /api/agent/sessions commits (prevents self-404 race)", async () => {
+		const originalFetch = globalThis.fetch;
+		const callOrder: string[] = [];
+		let resolveCreate: ((res: Response) => void) | null = null;
+
+		try {
+			setRuntimeDemoMode(false);
+			safeLocalStorageSetItem(DENTE_STAFF_TOKEN_KEY, "test-jwt-create-race");
+
+			globalThis.fetch = (async (input: RequestInfo | URL, init?: RequestInit) => {
+				const url = String(input);
+				const method = init?.method ?? "GET";
+				callOrder.push(`${method} ${url}`);
+				if (method === "POST" && url.includes("/api/agent/sessions")) {
+					return new Promise<Response>((resolve) => {
+						resolveCreate = resolve;
+					});
+				}
+				return new Response(
+					JSON.stringify({
+						data: {
+							sessionId: "01945000-0000-7000-8000-000000000111",
+							events: [],
+							latestSeq: 0,
+							hasMore: false,
+							nextAfterSeq: 0,
+							tombstoned: false,
+							serverTimeIso: new Date().toISOString(),
+						},
+					}),
+					{ status: 200 },
+				);
+			}) as typeof fetch;
+
+			const createdId = useCopilotStore.getState().createThread("Иванов", "Новый диалог без гонки");
+			await new Promise((r) => setTimeout(r, 15));
+			assert.equal(
+				callOrder.some((c) => c.includes("/events")),
+				false,
+				"GET /events must NOT fire before POST /api/agent/sessions resolves",
+			);
+
+			resolveCreate?.(new Response(JSON.stringify({ ok: true, id: createdId }), { status: 201 }));
+			await new Promise((r) => setTimeout(r, 25));
+			assert.equal(
+				callOrder.some((c) => c.includes(`/api/agent/sessions/${createdId}/events`)),
+				true,
+				"GET /events should subscribe after POST /api/agent/sessions commits",
+			);
+			assert.equal(
+				useCopilotStore.getState().threads.some((t) => t.id === createdId),
+				true,
+				"New thread must remain active and never be self-tombstoned",
+			);
+		} finally {
+			resetInMemoryAuthTokens();
+			globalThis.fetch = originalFetch;
+		}
+	});
+
+	it("10. flushPendingCopilotOutbox drops dead 404 update_session and unblocks subsequent queued mutations, while keeping 500 entries", async () => {
+		const originalFetch = globalThis.fetch;
+		const deadSessionId = generateUuidV7();
+		const requests: string[] = [];
+
+		try {
+			resetOfflineDbConnection(true);
+			setRuntimeDemoMode(false);
+			safeLocalStorageSetItem(DENTE_STAFF_TOKEN_KEY, "test-jwt-outbox-404");
+
+			await dispatchOrQueueCopilotMutation(
+				{
+					kind: "update_session",
+					sessionId: deadSessionId,
+					payload: { title: "Устаревшее обновление" },
+				},
+				{ forceQueue: true },
+			);
+			await dispatchOrQueueCopilotMutation(
+				{
+					kind: "save_settings",
+					settings: { trustLevel: "balanced" },
+				},
+				{ forceQueue: true },
+			);
+
+			// Simulate HTTP 500 on first attempt -> outbox must STOP and preserve both items
+			globalThis.fetch = (async (input: RequestInfo | URL, init?: RequestInit) => {
+				requests.push(`${init?.method ?? "GET"} ${String(input)}`);
+				return new Response(JSON.stringify({ error: "Server error" }), { status: 500 });
+			}) as typeof fetch;
+
+			const res500 = await flushPendingCopilotOutbox();
+			assert.equal(res500.flushed, 0);
+			assert.equal(res500.remaining, 2, "HTTP 500 must keep both mutations queued");
+			assert.equal(requests.length, 1, "HTTP 500 must pause queue draining immediately");
+
+			// Simulate HTTP 404 on dead update_session -> dead item dropped & tombstoned, save_settings FLUSHED!
+			requests.length = 0;
+			globalThis.fetch = (async (input: RequestInfo | URL, init?: RequestInit) => {
+				const url = String(input);
+				requests.push(`${init?.method ?? "GET"} ${url}`);
+				if (url.includes(deadSessionId)) {
+					return new Response(JSON.stringify({ error: "NotFound" }), { status: 404 });
+				}
+				return new Response(JSON.stringify({ ok: true }), { status: 200 });
+			}) as typeof fetch;
+
+			const res404 = await flushPendingCopilotOutbox();
+			assert.equal(res404.flushed, 1, "save_settings behind dead 404 update_session must flush cleanly");
+			assert.equal(res404.remaining, 0);
+			assert.ok(requests.some((r) => r.includes("/api/agent/settings")));
+
+			markCopilotSessionTombstoned(deadSessionId);
+		} finally {
+			resetOfflineDbConnection(true);
+			resetInMemoryAuthTokens();
+			globalThis.fetch = originalFetch;
+		}
+	});
+
+	it("11. useCopilotStream recovers once from stale session 404 with a calm toast and fresh UUID, and never resets session on 401/500", async () => {
+		const originalFetch = globalThis.fetch;
+		const staleSessionId = generateUuidV7();
+		const capturedSessionIds: string[] = [];
+		const capturedToasts: Array<{ text: string; type: string }> = [];
+		const unsubToast = onClinicEvent("toast:show", (detail) => {
+			if (detail && typeof detail === "object" && "text" in detail && typeof detail.text === "string") {
+				capturedToasts.push({
+					text: detail.text,
+					type: "type" in detail && typeof detail.type === "string" ? detail.type : "info",
+				});
+			}
+		});
+
+		try {
+			setRuntimeDemoMode(false);
+			safeLocalStorageSetItem(DENTE_STAFF_TOKEN_KEY, "test-jwt-stream-404");
+
+			useCopilotStore.setState({
+				threads: [
+					{ id: staleSessionId, title: "Удалённый на сервере", updatedAt: "10:00", messageCount: 1 },
+				],
+				activeThreadId: staleSessionId,
+			});
+
+			let capturedStreamFn: ((path: string, body: unknown) => Promise<void>) | null = null;
+			const noop = () => {};
+			const Harness: React.FC = () => {
+				const stream = useCopilotStream({
+					apiBaseUrl: "",
+					isOpen: false,
+					setPhase: noop,
+					setMessages: noop,
+					setPending: noop,
+					setProactiveAlerts: noop,
+					setWhatsappHitLCards: noop,
+					cacheNames: noop,
+				});
+				capturedStreamFn = stream.streamRequest;
+				return null;
+			};
+			renderToStaticMarkup(React.createElement(Harness));
+			assert.ok(capturedStreamFn);
+			const streamFn = capturedStreamFn as (path: string, body: unknown) => Promise<void>;
+
+			// 404 on first attempt -> replaces dead session, retries once with fresh UUID -> 200 OK
+			globalThis.fetch = (async (_input: RequestInfo | URL, init?: RequestInit) => {
+				const parsed = JSON.parse(String(init?.body ?? "{}")) as { sessionId?: string };
+				if (parsed.sessionId) capturedSessionIds.push(parsed.sessionId);
+				if (capturedSessionIds.length === 1) {
+					return new Response(JSON.stringify({ error: "NotFound" }), { status: 404 });
+				}
+				const encoder = new TextEncoder();
+				const body = new ReadableStream({
+					start(controller) {
+						controller.enqueue(encoder.encode('event: done\ndata: {"type":"done","text":"Ок"}\n\n'));
+						controller.close();
+					},
+				});
+				return new Response(body, { status: 200, headers: { "Content-Type": "text/event-stream" } });
+			}) as typeof fetch;
+
+			await streamFn("/api/agent/chat", {
+				sessionId: staleSessionId,
+				conversationId: staleSessionId,
+				messages: [{ role: "user", content: "Привет" }],
+			});
+
+			assert.equal(capturedSessionIds.length, 2);
+			assert.equal(capturedSessionIds[0], staleSessionId);
+			const freshId = capturedSessionIds[1];
+			assert.ok(freshId && freshId !== staleSessionId && isUuidV7(freshId));
+			assert.equal(useCopilotStore.getState().activeThreadId, freshId);
+			assert.equal(useCopilotStore.getState().threads.some((t) => t.id === staleSessionId), false);
+			assert.ok(
+				capturedToasts.some((t) => t.type === "info" && t.text.includes("Предыдущий диалог завершён")),
+				"Must show calm info toast instead of red error",
+			);
+
+			// 401/500 must NOT reset activeThreadId or emit stale-session retry
+			const liveSessionId = freshId;
+			capturedSessionIds.length = 0;
+			globalThis.fetch = (async (_input: RequestInfo | URL, init?: RequestInit) => {
+				const parsed = JSON.parse(String(init?.body ?? "{}")) as { sessionId?: string };
+				if (parsed.sessionId) capturedSessionIds.push(parsed.sessionId);
+				return new Response(JSON.stringify({ error: "Server error" }), { status: 500 });
+			}) as typeof fetch;
+
+			await streamFn("/api/agent/chat", {
+				sessionId: liveSessionId,
+				conversationId: liveSessionId,
+				messages: [{ role: "user", content: "Ещё запрос" }],
+			});
+			assert.equal(capturedSessionIds.length, 1, "HTTP 500 must not silently restart session");
+			assert.equal(useCopilotStore.getState().activeThreadId, liveSessionId);
+
+			// Cleanup exported helper check
+			replaceTombstonedCopilotThread(generateUuidV7(), liveSessionId);
+		} finally {
+			unsubToast();
+			resetInMemoryAuthTokens();
+			globalThis.fetch = originalFetch;
 		}
 	});
 });
