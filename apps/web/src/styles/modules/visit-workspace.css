@@ -94,9 +94,9 @@
 }
 
 .visit-focus-status span {
-	color: #744d18;
+	color: var(--ink-2);
 	font-size: 12px;
-	font-weight: 950;
+	font-weight: 700;
 }
 
 .visit-focus-status span.ready {
@@ -176,13 +176,13 @@
 
 .visit-progress-step > span {
 	align-items: center;
-	background: #e9f4f1;
-	border: 1px solid rgba(15, 118, 110, 0.2);
+	background: var(--teal-surface);
+	border: 1px solid var(--teal-ring);
 	border-radius: 50%;
 	color: var(--primary-text);
 	display: inline-flex;
 	font-size: 12px;
-	font-weight: 950;
+	font-weight: 700;
 	height: 26px;
 	justify-content: center;
 	width: 26px;

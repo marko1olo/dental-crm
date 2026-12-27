@@ -1104,9 +1104,9 @@ html.dark:not([data-theme]) {
 	--warn-bg: #fef3c7;
 	--warn-fg: #92400e;
 	--bad-bg: #fee2e2;
-	--bad-fg: #dc2626;
+	--bad-fg: #b91c1c;
 	--info-bg: #fef3c7;
-	--info-fg: #d97706;
+	--info-fg: #92400e;
 	--glass-panel: rgba(255, 251, 235, 0.95);
 	--glass-border: rgba(245, 158, 11, 0.22);
 	--glass-shadow: 0 10px 30px -5px rgba(180, 83, 9, 0.08), 0 0 1px rgba(245, 158, 11, 0.15);

@@ -45,9 +45,9 @@
 }
 
 .settings-tabs button.active {
-	background: var(--teal);
-	border-color: var(--teal);
-	color: #ffffff;
+	background: var(--teal-fill);
+	border-color: var(--teal-fill);
+	color: var(--on-teal);
 }
 
 .settings-tab-panel {
@@ -172,7 +172,7 @@
 }
 
 .mode-readiness > div {
-	background: #fbfefd;
+	background: var(--paper);
 	border: 1px solid var(--line);
 	border-radius: 8px;
 	display: flex;
@@ -184,8 +184,8 @@
 
 [data-theme="dark"] .mode-readiness > div,
 [data-theme="night"] .mode-readiness > div {
-	background: var(--glass-panel, rgba(15, 23, 42, 0.7));
-	border-color: var(--glass-border, rgba(255, 255, 255, 0.1));
+	background: var(--glass-panel);
+	border-color: var(--glass-border);
 }
 [data-theme="dark"] .clinic-legal-form,
 [data-theme="night"] .clinic-legal-form {
@@ -200,18 +200,12 @@
 }
 
 .mode-readiness span {
-	background: #eef8f5;
+	background: var(--teal-surface);
 	border-radius: 9999px;
-	color: #1a564c;
+	color: var(--primary-text);
 	font-size: 12px;
 	font-weight: 700;
 	padding: 2px 9px;
-}
-
-[data-theme="dark"] .mode-readiness span,
-[data-theme="night"] .mode-readiness span {
-	background: rgba(15, 118, 110, 0.2);
-	color: #5eead4;
 }
 
 .clinic-config-grid {

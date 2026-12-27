@@ -22,7 +22,7 @@
 .clinical-mpr-advanced summary span {
 	color: #eafffa;
 	font-size: 13px;
-	font-weight: 950;
+	font-weight: 700;
 }
 
 .clinical-mpr-advanced summary small {
@@ -68,7 +68,7 @@
 }
 
 .dicom-capability-grid article {
-	background: #fbfefd;
+	background: var(--paper);
 	border: 1px solid var(--line);
 	border-radius: 8px;
 	display: grid;
@@ -107,7 +107,7 @@
 }
 
 .dicom-series-lab {
-	background: #fbfefd;
+	background: var(--paper);
 	border: 1px solid var(--line);
 	border-radius: 8px;
 	display: grid;

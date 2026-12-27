@@ -237,7 +237,7 @@
 	}
 
 	.workspace-role-switcher button:hover {
-		background: #f3f4f6;
+		background: var(--paper-soft);
 		color: var(--primary-text);
 	}
 
@@ -280,7 +280,7 @@
 	}
 
 	.status-needs_review {
-		background: #fff3d7;
-		color: #744d18;
+		background: var(--warn-bg);
+		color: var(--ink);
 	}
 } /* end @layer legacy */

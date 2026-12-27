@@ -16,6 +16,9 @@ import { onClinicEvent } from "../../../lib/clinicEventBus";
 
 const CARTOON_EMOJI_RE = /[\u{1F300}-\u{1F9FF}\u{2600}-\u{26FF}\u{2700}-\u{27BF}]/u;
 
+const hasDisabledAttr = (tag: string): boolean =>
+	/\sdisabled(?:\s|=|>|\/)/i.test(tag.replace(/\sclass="[^"]*"/gi, ""));
+
 describe("Staff PIN Pad Autonomy & Solo Doctor Sovereignty (Live 6G SUT)", () => {
 	const singleStaffList = [
 		{
@@ -57,8 +60,8 @@ describe("Staff PIN Pad Autonomy & Solo Doctor Sovereignty (Live 6G SUT)", () =>
 		assert.ok(html.includes("Сброс"));
 		assert.equal(CARTOON_EMOJI_RE.test(html), false);
 
-		const disabledPinButtons = html.match(/<button[^>]*class="[^"]*auth-pin-btn[^"]*"[^>]*disabled/g);
-		assert.equal(disabledPinButtons, null);
+		const disabledPinButtons = (html.match(/<button\b[^>]*class="[^"]*auth-pin-btn[^"]*"[^>]*>/gi) ?? []).filter(hasDisabledAttr);
+		assert.equal(disabledPinButtons.length, 0);
 	});
 
 	it("2. renders doctor card in staff list and resolves solo doctor phase cleanly (Mandate 8n)", () => {
@@ -92,7 +95,10 @@ describe("Staff PIN Pad Autonomy & Solo Doctor Sovereignty (Live 6G SUT)", () =>
 				onRetryStaffList={() => {}}
 			/>,
 		);
-		assert.equal(/<button[^>]*class="[^"]*auth-pin-btn[^"]*"[^>]*disabled/g.test(multiHtml), false);
+		assert.equal(
+			(multiHtml.match(/<button\b[^>]*class="[^"]*auth-pin-btn[^"]*"[^>]*>/gi) ?? []).some(hasDisabledAttr),
+			false,
+		);
 
 		const state = resolveStaffUnlockListState(multiStaffList);
 		assert.equal(state.phase, "ready");

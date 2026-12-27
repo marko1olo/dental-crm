@@ -254,21 +254,21 @@
 }
 
 .document-source-badge.official-workflow {
-	background: #e7eefb;
-	border-color: #c7d7f3;
-	color: #244f8f;
+	background: var(--info-bg);
+	border-color: var(--info-fg);
+	color: var(--info-fg);
 }
 
 .document-source-badge.clinic-template {
-	background: #f7f1dc;
-	border-color: #eadba6;
-	color: #7a5b00;
+	background: var(--warn-bg);
+	border-color: var(--warn-border);
+	color: var(--ink);
 }
 
 .document-source-badge.internal-register {
-	background: #f0edf8;
-	border-color: #d5caeb;
-	color: #533c83;
+	background: var(--purple-surface);
+	border-color: var(--line-strong);
+	color: var(--violet-700);
 }
 
 .document-factory-kind-button {

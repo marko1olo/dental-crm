@@ -28,7 +28,7 @@
 	color: #dff7e5;
 	flex: 0 0 auto;
 	font-size: 12px;
-	font-weight: 950;
+	font-weight: 700;
 	padding: 6px 9px;
 }
 
@@ -127,7 +127,7 @@
 	color: #dff7e5;
 	flex: 0 0 auto;
 	font-size: 12px;
-	font-weight: 950;
+	font-weight: 700;
 	padding: 6px 9px;
 }
 
@@ -176,8 +176,9 @@
 }
 
 .local-dicom-guidance {
-	background: #fff8ef;
-	color: #744d18;
+	background: var(--warn-bg);
+	border-color: var(--warn-border);
+	color: var(--ink);
 }
 
 .dicomweb-status-grid {
@@ -427,7 +428,7 @@
 	border-radius: 8px;
 	color: #dff7e5;
 	font-size: 12px;
-	font-weight: 950;
+	font-weight: 700;
 	padding: 7px 9px;
 	text-decoration: none;
 	white-space: nowrap;

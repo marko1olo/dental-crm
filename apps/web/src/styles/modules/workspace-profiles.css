@@ -38,7 +38,7 @@
 .access-policy-head span {
 	color: var(--amber);
 	font-size: 12px;
-	font-weight: 950;
+	font-weight: 700;
 	letter-spacing: 0;
 }
 
@@ -51,7 +51,7 @@
 
 .workspace-profile-card,
 .access-policy-card {
-	background: #fbfefd;
+	background: var(--paper);
 	border: 1px solid var(--line);
 	border-radius: 8px;
 	display: grid;
@@ -91,7 +91,7 @@
 .workspace-token-row span,
 .workspace-token-row strong,
 .access-column-row span {
-	background: #eef8f5;
+	background: var(--teal-surface);
 	border: 1px solid var(--line);
 	border-radius: 999px;
 	color: var(--primary-text);

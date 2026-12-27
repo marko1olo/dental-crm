@@ -5,8 +5,8 @@
    ========================================================================== */
 .boot-state {
 	align-items: center;
-	background: var(--paper, #fdfdfd);
-	color: var(--ink, #111827);
+	background: var(--paper);
+	color: var(--ink);
 	display: grid;
 	gap: 10px;
 	min-height: 100vh;
@@ -17,7 +17,7 @@
 
 .boot-state svg,
 .boot-state .boot-logo {
-	color: var(--teal, #0d9488);
+	color: var(--teal);
 	height: 44px;
 	justify-self: center;
 	width: 44px;
@@ -25,7 +25,7 @@
 
 .boot-state h1,
 .boot-state .boot-title {
-	color: var(--ink, #111827);
+	color: var(--ink);
 	font-size: 2rem;
 	font-weight: 800;
 	letter-spacing: -0.02em;
@@ -34,44 +34,58 @@
 
 .boot-state p,
 .boot-state .boot-subtitle {
-	color: var(--primary-text, #0f766e);
+	color: var(--primary-text);
 	font-size: 1rem;
 	font-weight: 600;
 	margin: 0;
 }
 
 :root[data-theme="dark"] .boot-state,
+:root[data-theme="night"] .boot-state,
 html.dark .boot-state,
-[data-theme="dark"] .boot-state {
-	background: #090d11;
-	color: #ffffff;
+[data-theme="dark"] .boot-state,
+[data-theme="night"] .boot-state {
+	background: var(--bg);
+	color: var(--ink);
 }
 
 :root[data-theme="dark"] .boot-state svg,
+:root[data-theme="night"] .boot-state svg,
 html.dark .boot-state svg,
 [data-theme="dark"] .boot-state svg,
+[data-theme="night"] .boot-state svg,
 :root[data-theme="dark"] .boot-state .boot-logo,
+:root[data-theme="night"] .boot-state .boot-logo,
 html.dark .boot-state .boot-logo,
-[data-theme="dark"] .boot-state .boot-logo {
-	color: #14b8a6;
+[data-theme="dark"] .boot-state .boot-logo,
+[data-theme="night"] .boot-state .boot-logo {
+	color: var(--teal-text);
 }
 
 :root[data-theme="dark"] .boot-state h1,
+:root[data-theme="night"] .boot-state h1,
 html.dark .boot-state h1,
 [data-theme="dark"] .boot-state h1,
+[data-theme="night"] .boot-state h1,
 :root[data-theme="dark"] .boot-state .boot-title,
+:root[data-theme="night"] .boot-state .boot-title,
 html.dark .boot-state .boot-title,
-[data-theme="dark"] .boot-state .boot-title {
-	color: #ffffff;
+[data-theme="dark"] .boot-state .boot-title,
+[data-theme="night"] .boot-state .boot-title {
+	color: var(--ink);
 }
 
 :root[data-theme="dark"] .boot-state p,
+:root[data-theme="night"] .boot-state p,
 html.dark .boot-state p,
 [data-theme="dark"] .boot-state p,
+[data-theme="night"] .boot-state p,
 :root[data-theme="dark"] .boot-state .boot-subtitle,
+:root[data-theme="night"] .boot-state .boot-subtitle,
 html.dark .boot-state .boot-subtitle,
-[data-theme="dark"] .boot-state .boot-subtitle {
-	color: #14b8a6;
+[data-theme="dark"] .boot-state .boot-subtitle,
+[data-theme="night"] .boot-state .boot-subtitle {
+	color: var(--teal-text);
 }
 
 .boot-retry-button {
@@ -171,10 +185,10 @@ html.dark .boot-state .boot-subtitle,
 }
 
 .boot-unlock-guidance {
-	background: #fff8ef;
-	border: 1px solid #e7c68e;
+	background: var(--warn-bg);
+	border: 1px solid var(--warn-border);
 	border-radius: 8px;
-	color: #744d18;
+	color: var(--ink);
 	font-size: 13px;
 	font-weight: 850;
 	padding: 9px 10px;

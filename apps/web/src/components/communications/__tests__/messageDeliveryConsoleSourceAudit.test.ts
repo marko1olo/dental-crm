@@ -5,6 +5,9 @@ import { renderToStaticMarkup } from "react-dom/server";
 import { DeliveryEnqueueForm } from "../deliveryConsole/DeliveryEnqueueForm";
 import { DeliveryTemplatesSection } from "../deliveryConsole/DeliveryTemplatesSection";
 
+const hasDisabledAttr = (tag: string): boolean =>
+	/\sdisabled(?:\s|=|>|\/)/i.test(tag.replace(/\sclass="[^"]*"/gi, ""));
+
 const noop = () => {};
 const noopAsync = async () => {};
 
@@ -36,7 +39,9 @@ describe("MessageDeliveryConsole Render Autonomy (Mandate 8e — Zero Disabled I
 		assert.ok(html.includes('id="enqueue-body"'), "Must render textarea#enqueue-body");
 		assert.ok(!/<textarea[^>]*id="enqueue-body"[^>]*\sdisabled(?=[\s=>])/i.test(html), "Textarea must never be disabled");
 		assert.ok(html.includes('data-testid="outbox-enqueue-submit"'), "Must render enqueue submit CTA");
-		assert.ok(!/<button[^>]*data-testid="outbox-enqueue-submit"[^>]*disabled/i.test(html), "Submit button must never be disabled by empty recipient/body");
+		const submitTag = html.match(/<button\b[^>]*data-testid="outbox-enqueue-submit"[^>]*>/i)?.[0] ?? "";
+		assert.ok(submitTag.length > 0, "Must render enqueue submit CTA tag");
+		assert.equal(hasDisabledAttr(submitTag), false, "Submit button must never be disabled by empty recipient/body");
 		assert.ok(html.includes('data-testid="sms-quota-warning-banner"'), "Must display non-blocking SMS quota banner");
 	});
 
