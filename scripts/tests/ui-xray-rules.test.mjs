@@ -340,3 +340,31 @@ test("evaluateDomXrayReport enforces all 5 V13 blockers (empty/invisible btn, ma
 		assert.ok(codes.has(expected), `Missing V13 blocker ${expected}`);
 	}
 });
+
+test("evaluateDomXrayReport enforces VERTICAL_TEXT_CRUSH with hint and passes cleanly at 0", () => {
+	const dirty = {
+		...makeCleanMetrics(),
+		verticalTextCrushCount: 1,
+		verticalTextCrush: [
+			{
+				text: "Смирнова Анна Сергеевна",
+				widthPx: 16,
+				clientWidthPx: 16,
+				lineCount: 18,
+				scrollHeightPx: 360,
+				lineHeightPx: 20,
+				avgCharsPerLine: 1.2,
+				selector: "h2.patient-name",
+			},
+		],
+	};
+	const report = evaluateDomXrayReport(dirty, { state: "patients_1280x720_light" });
+	assert.equal(report.passed, false);
+	const blocker = report.blockers.find((b) => b.code === "VERTICAL_TEXT_CRUSH");
+	assert.ok(blocker, "Expected VERTICAL_TEXT_CRUSH blocker");
+	assert.match(blocker.message, /Смирнова Анна Сергеевна/);
+	assert.ok(blocker.hint.length > 10);
+
+	const clean = evaluateDomXrayReport({ ...makeCleanMetrics(), verticalTextCrushCount: 0, verticalTextCrush: [] }, { state: "pc_light" });
+	assert.equal(clean.blockers.some((b) => b.code === "VERTICAL_TEXT_CRUSH"), false);
+});

@@ -105,6 +105,8 @@ export const XRAY_REMEDIATION_HINTS = {
 		"На десктопе соседние <input> и <button> в одной горизонтальной полосе отличаются по высоте на >=4px (например 32px vs 36px). Выровняй общим размером h-9 (36px) desktop.",
 	PARTIAL_CLIPPED_LAST_ROW:
 		"Нижняя строка таблицы/списка наполовину срезана границей контейнера (`overflow-y: auto|hidden`) при `scrollTop === 0`. Увеличь высоту блока под целое число строк или добавь пагинацию/явный скролл-градиент.",
+	VERTICAL_TEXT_CRUSH:
+		"Видимый заголовок, ссылка или текстовый блок (>=6 символов) сплющен в узкий вертикальный столбец (<40–48px ширины, >=3 строки по 1–3 буквы). Проверь flex/grid (добавь min-w-0/flex-wrap/shrink-0 у соседей или убери жёсткий узкий контейнер).",
 };
 
 export function evaluateDomXrayReport(domMetrics, context = {}) {
@@ -366,6 +368,13 @@ export function evaluateDomXrayReport(domMetrics, context = {}) {
 			.map((t) => `"${t.first}" ∩ "${t.second}" (${t.overlapPx})`)
 			.join(", ");
 		addBlocker("TEXT_COLLISION_OVERLAP", `[${stateLabel}] Налезание текста друг на друга или вылет за рамку (${domMetrics.textCollisionsCount} шт.): ${samples}.`);
+	}
+	if ((domMetrics.verticalTextCrushCount ?? 0) > 0) {
+		const samples = (domMetrics.verticalTextCrush || [])
+			.slice(0, 3)
+			.map((v) => `"${v.text}" (w=${v.clientWidthPx}px, lines=${v.lineCount}, h=${v.scrollHeightPx}px, ${v.selector})`)
+			.join(", ");
+		addBlocker("VERTICAL_TEXT_CRUSH", `[${stateLabel}] Текст сплющен в вертикальный столбец по 1–3 буквы (${domMetrics.verticalTextCrushCount} шт.): ${samples}.`);
 	}
 	if ((domMetrics.typographyBloatCount ?? 0) > 0) {
 		const samples = (domMetrics.typographyBloat || [])

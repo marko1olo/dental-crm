@@ -368,15 +368,142 @@ function* filesToCheck() {
 	}
 }
 
+const stagedOnly = process.argv.includes("--staged");
+
+function gitStagedFiles() {
+	const out = spawnSync(
+		"git",
+		["diff", "--cached", "--name-only", "--diff-filter=ACMR", "-z"],
+		{ cwd: repoRoot, encoding: "buffer", maxBuffer: 64 * 1024 * 1024 },
+	);
+	if (out.status !== 0) return null;
+	return out.stdout.toString("utf8").split("\0").filter(Boolean);
+}
+
+function readStagedBlobSingle(relativePath) {
+	const out = spawnSync("git", ["show", `:${relativePath}`], {
+		cwd: repoRoot,
+		encoding: "buffer",
+		maxBuffer: 16 * 1024 * 1024,
+	});
+	if (out.status !== 0) return null;
+	return out.stdout;
+}
+
+function readStagedBlobs(relPaths) {
+	const blobs = new Map();
+	if (relPaths.length === 0) return blobs;
+	if (relPaths.some((p) => p.includes("\n"))) {
+		for (const rel of relPaths) {
+			const buf = readStagedBlobSingle(rel);
+			if (buf !== null) blobs.set(rel, buf);
+		}
+		return blobs;
+	}
+	const input = Buffer.from(`${relPaths.map((p) => `:${p}`).join("\n")}\n`, "utf8");
+	const checkOut = spawnSync("git", ["cat-file", "--batch-check"], {
+		cwd: repoRoot,
+		input,
+		encoding: "buffer",
+		maxBuffer: 32 * 1024 * 1024,
+	});
+	if (checkOut.status !== 0) {
+		for (const rel of relPaths) {
+			const buf = readStagedBlobSingle(rel);
+			if (buf !== null) blobs.set(rel, buf);
+		}
+		return blobs;
+	}
+	const metaLines = checkOut.stdout.toString("utf8").replace(/\n$/, "").split("\n");
+	const toFetch = [];
+	for (let i = 0; i < relPaths.length; i += 1) {
+		const line = metaLines[i] || "";
+		if (!line || line.endsWith(" missing")) continue;
+		const parts = line.split(" ");
+		const type = parts[1];
+		const size = Number(parts[2]);
+		if (type === "blob" && Number.isFinite(size) && size <= 8 * 1024 * 1024) {
+			toFetch.push(relPaths[i]);
+		}
+	}
+	if (toFetch.length === 0) return blobs;
+	const batchInput = Buffer.from(`${toFetch.map((p) => `:${p}`).join("\n")}\n`, "utf8");
+	const batchOut = spawnSync("git", ["cat-file", "--batch"], {
+		cwd: repoRoot,
+		input: batchInput,
+		encoding: "buffer",
+		maxBuffer: 128 * 1024 * 1024,
+	});
+	if (batchOut.status !== 0) {
+		for (const rel of toFetch) {
+			const buf = readStagedBlobSingle(rel);
+			if (buf !== null) blobs.set(rel, buf);
+		}
+		return blobs;
+	}
+	const raw = batchOut.stdout;
+	let offset = 0;
+	for (const rel of toFetch) {
+		const nl = raw.indexOf(0x0a, offset);
+		if (nl === -1) break;
+		const header = raw.subarray(offset, nl).toString("utf8");
+		offset = nl + 1;
+		if (header.endsWith(" missing")) continue;
+		const parts = header.split(" ");
+		const type = parts[1];
+		const size = Number(parts[2]);
+		if (type !== "blob" || !Number.isFinite(size) || offset + size > raw.length) break;
+		blobs.set(rel, raw.subarray(offset, offset + size));
+		offset += size;
+		if (raw[offset] === 0x0a) offset += 1;
+	}
+	return blobs;
+}
+
+function* entriesToCheck() {
+	if (stagedOnly) {
+		const staged = gitStagedFiles();
+		if (!staged) {
+			process.stdout.write(
+				"git недоступен в режиме --staged — переход к полному обходу каталогов.\n",
+			);
+			for (const full of walk(repoRoot)) {
+				if (statSync(full).size > 8 * 1024 * 1024) continue;
+				yield {
+					relativePath: relative(repoRoot, full).replaceAll("\\", "/"),
+					buffer: readFileSync(full),
+				};
+			}
+			return;
+		}
+		const filtered = staged.filter((rel) => {
+			const parts = rel.split("/");
+			if (parts.some((part) => SKIP_DIRS.has(part))) return false;
+			return CHECKED_EXTENSIONS.some((extension) => rel.toLowerCase().endsWith(extension));
+		});
+		const blobs = readStagedBlobs(filtered);
+		for (const rel of filtered) {
+			const buffer = blobs.get(rel);
+			if (!buffer) continue;
+			yield { relativePath: rel.replaceAll("\\", "/"), buffer };
+		}
+		return;
+	}
+	for (const filePath of filesToCheck()) {
+		// Файлы больше 8 МБ — это не исходники, а выгрузки и логи.
+		if (statSync(filePath).size > 8 * 1024 * 1024) continue;
+		yield {
+			relativePath: relative(repoRoot, filePath).replaceAll("\\", "/"),
+			buffer: readFileSync(filePath),
+		};
+	}
+}
+
 const problems = [];
 let checked = 0;
 
-for (const filePath of filesToCheck()) {
-	// Файлы больше 8 МБ — это не исходники, а выгрузки и логи.
-	if (statSync(filePath).size > 8 * 1024 * 1024) continue;
+for (const { relativePath, buffer } of entriesToCheck()) {
 	checked += 1;
-	const buffer = readFileSync(filePath);
-	const relativePath = relative(repoRoot, filePath).replaceAll("\\", "/");
 
 	// BOM check, added 2026-07-28. A byte-level audit found 13 files carrying a UTF-8
 	// BOM - write_to_file never produces one, so each came from another editor - and
@@ -460,7 +587,9 @@ for (const filePath of filesToCheck()) {
 
 if (problems.length === 0) {
 	console.log(
-		`Кодировка в порядке: проверено ${checked} файлов, замечаний нет.`,
+		stagedOnly
+			? `Кодировка в порядке (staged): проверено ${checked} файлов из индекса, замечаний нет.`
+			: `Кодировка в порядке: проверено ${checked} файлов, замечаний нет.`,
 	);
 	process.exit(0);
 }

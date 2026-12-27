@@ -43,6 +43,7 @@ const SPEECH_DICT_FILE_RE = /(?:dentalSpeechPostProcessor|dentalStylesAndPhoneti
 const ACCOUNTING_EXPORT_FILE_RE = /(?:CsvExport|PrintForms|printForms|torg16|inv3|warehouseAuditCsv|warehouseInventoryPrint)/i;
 const BARCODE_MARKING_FILE_RE = /(?:usbBarcodeScanner|gs1Scanner|markingValidation|scannerProtocol|mdlp\/parser|gs1DataMatrixParser|implantPassport|MdlpDisposalService|mcpRegistry|mcpSensorHandlers|mobileBridge|usbHidScannerBridge|chairsideClipboardAndBarcode|clinicalImplantsPassportApi|desktop\/index|consumables|ffd12Types|omniPlatformAdapter|routes\/mdlp)/i;
 const BOT_SETUP_FILE_RE = /(?:BotTokenStep|TelegramStudioModal|Telegram.*Settings|BotSetup|telegramBotSetup)/i;
+const BOT_GUIDE_FILE_RE = /(?:^|\/)apps\/api\/src\/services\/telegram\/presets\/clinicalFaqPresets\.ts$/i;
 
 const HIDDEN_CHARS_RE = /[\u200B-\u200F\u202A-\u202E\u2060\u00AD\uFEFF]/g;
 const MIXED_SCRIPT_WORD_RE = /(?:[А-Яа-яЁё][A-Za-z]|[A-Za-z][А-Яа-яЁё])/;
@@ -401,6 +402,19 @@ export function scanUiAst(relPath, content) {
 				? ts.ScriptKind.JS
 				: ts.ScriptKind.TS;
 	const sf = ts.createSourceFile(norm, content, ts.ScriptTarget.Latest, true, kind);
+	const botFatherGuideRanges = [];
+	if (BOT_GUIDE_FILE_RE.test(norm)) {
+		const collectGuideRanges = (node) => {
+			if (ts.isFunctionDeclaration(node) && node.name?.text === "getBotFatherGuideMarkdown" && node.body) {
+				botFatherGuideRanges.push([node.body.pos, node.body.end]);
+				return;
+			}
+			ts.forEachChild(node, collectGuideRanges);
+		};
+		collectGuideRanges(sf);
+	}
+	const isInBotFatherGuide = (pos) =>
+		botFatherGuideRanges.some(([start, end]) => pos >= start && pos <= end);
 	const findings = [];
 	const seen = new Set();
 	const lineOf = (pos) => sf.getLineAndCharacterOfPosition(pos).line + 1;
@@ -450,6 +464,10 @@ export function scanUiAst(relPath, content) {
 				if (BOT_SETUP_FILE_RE.test(norm) && /(?:[Тт]окен\s+бота|@BotFather)/.test(clean)) {
 					const withoutBotTerms = clean.replace(/(?:[Тт]окен\s+бота|@BotFather)/g, "");
 					if (!ROT062_UI_BLOCK_CS_RE.test(withoutBotTerms)) continue;
+				}
+				if (isInBotFatherGuide(pos) && /@BotFather/.test(clean)) {
+					const withoutBotFather = clean.replace(/@BotFather/g, "");
+					if (!ROT062_UI_BLOCK_CS_RE.test(withoutBotFather)) continue;
 				}
 			}
 			if (rule.id === "rot062_editorial_tech_jargon_warn") {

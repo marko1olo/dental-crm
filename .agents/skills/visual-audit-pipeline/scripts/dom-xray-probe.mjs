@@ -23,6 +23,23 @@ export function runDomXrayProbeInPage({ isMobile, theme }) {
 	const root = document.documentElement;
 	const horizontalOverflowPx = Math.max(0, Math.round(root.scrollWidth - vw));
 
+	const isHiddenInClosedDetails = (el, includeSelfDetails = true) => {
+		if (!el || !(el instanceof Element)) return false;
+		let cur = includeSelfDetails ? el : el.parentElement;
+		while (cur && cur !== document.body && cur !== document.documentElement) {
+			const details = cur.closest("details");
+			if (!details) return false;
+			if (!details.open) {
+				const summary = cur.closest("summary");
+				if (!summary || summary.parentElement !== details) {
+					return true;
+				}
+			}
+			cur = details.parentElement;
+		}
+		return false;
+	};
+
 	const isVisible = (el) => {
 		if (!el || !(el instanceof Element)) return false;
 		const style = window.getComputedStyle(el);
@@ -30,6 +47,7 @@ export function runDomXrayProbeInPage({ isMobile, theme }) {
 			return false;
 		}
 		if (el.classList?.contains("sr-only")) return false;
+		if (isHiddenInClosedDetails(el, false)) return false;
 		const rect = el.getBoundingClientRect();
 		return rect.width > 2 && rect.height > 2 && rect.bottom > 0 && rect.right > 0 && rect.top < vh && rect.left < vw;
 	};
@@ -1118,7 +1136,7 @@ export function runDomXrayProbeInPage({ isMobile, theme }) {
 		const raw = (textNode.textContent || "").replace(/\s+/g, " ").trim();
 		if (raw.length < 2) continue;
 		const parentEl = textNode.parentElement;
-		if (!parentEl || !isVisibleInActiveSurface(parentEl) || parentEl.closest("svg, script, style, .sr-only")) continue;
+		if (!parentEl || isHiddenInClosedDetails(parentEl, true) || !isVisibleInActiveSurface(parentEl) || parentEl.closest("svg, script, style, .sr-only")) continue;
 		try {
 			const range = document.createRange();
 			range.selectNodeContents(textNode);
@@ -1159,6 +1177,118 @@ export function runDomXrayProbeInPage({ isMobile, theme }) {
 					overlapPx: `${Math.round(ox)}x${Math.round(oy)}`,
 				});
 			}
+		}
+	}
+
+	// 9b. Vertical text crush detector (Guard-Hardener V14):
+	// catches visible headings/links/text blocks (>=6 alnum chars) squeezed into 1-2 char vertical columns
+	// (e.g. patients_1280x720 "Смирнова Анна Сергеевна" or tablet 768x1024 "Итоговая смета...").
+	const verticalTextCrush = [];
+	const isRotatedOrVertical = (el) => {
+		let cur = el;
+		for (let hop = 0; hop < 4 && cur && cur !== document.body && cur !== document.documentElement; hop++) {
+			const cst = window.getComputedStyle(cur);
+			const wm = cst.writingMode || "";
+			if (wm && wm !== "horizontal-tb") return true;
+			const rot = cst.rotate || "";
+			if (rot && rot !== "none" && rot !== "0deg" && rot !== "0rad" && rot !== "0turn") return true;
+			const tr = cst.transform || "";
+			if (tr && tr !== "none") {
+				const m2d = tr.match(/^matrix\(([^)]+)\)$/);
+				if (m2d) {
+					const parts = m2d[1].split(",").map((v) => parseFloat(v.trim()));
+					if (parts.length >= 2 && Number.isFinite(parts[0]) && Number.isFinite(parts[1]) && Math.abs(Math.atan2(parts[1], parts[0])) > 0.2) {
+						return true;
+					}
+				}
+				const m3d = tr.match(/^matrix3d\(([^)]+)\)$/);
+				if (m3d) {
+					const parts = m3d[1].split(",").map((v) => parseFloat(v.trim()));
+					if (parts.length >= 6 && Number.isFinite(parts[1]) && Number.isFinite(parts[4]) && (Math.abs(parts[1]) > 0.18 || Math.abs(parts[4]) > 0.18)) {
+						return true;
+					}
+				}
+			}
+			cur = cur.parentElement;
+		}
+		return false;
+	};
+	const crushCandidates = document.querySelectorAll("h1, h2, h3, h4, h5, h6, p, a, span, div, li, td, th, label, strong, b, button");
+	for (const el of crushCandidates) {
+		if (verticalTextCrush.length >= 20) break;
+		if (!isVisibleInActiveSurface(el)) continue;
+		if (isHiddenInClosedDetails(el, true)) continue;
+		if (el.closest("svg, .recharts-wrapper, [data-chart], .recharts-surface, script, style, .sr-only, [aria-hidden='true']")) continue;
+		const st = window.getComputedStyle(el);
+		if (st.whiteSpace === "nowrap") continue;
+		const fs = parseFloat(st.fontSize || "14");
+		if (!Number.isFinite(fs) || fs < 6) continue;
+		const raw = (el.textContent || "").replace(/\s+/g, " ").trim();
+		const alnumCount = (raw.match(/[А-Яа-яЁёA-Za-z0-9]/g) || []).length;
+		if (alnumCount < 6) continue;
+		// Skip wrappers containing block/stacked text children or identical inline child to avoid double/FP reports.
+		const hasBlockTextChild = [...el.children].some((ch) => {
+			if (!(ch.textContent || "").trim()) return false;
+			const cst = window.getComputedStyle(ch);
+			return cst.display !== "none" && cst.visibility !== "hidden" && !/^inline/.test(cst.display || "");
+		});
+		if (hasBlockTextChild) continue;
+		const hasSameInlineTextChild = [...el.children].some((ch) => {
+			const chTxt = (ch.textContent || "").replace(/\s+/g, " ").trim();
+			if (chTxt.length < 6) return false;
+			const cst = window.getComputedStyle(ch);
+			return cst.display !== "none" && cst.visibility !== "hidden" && /^inline/.test(cst.display || "") && chTxt === raw;
+		});
+		if (hasSameInlineTextChild) continue;
+		const rect = el.getBoundingClientRect();
+		const isInlineBox = st.display === "inline";
+		const clientW = !isInlineBox && el.clientWidth > 0 ? el.clientWidth : rect.width;
+		const boxW = rect.width;
+		if (clientW >= 40 && boxW >= 48) continue;
+		if (rect.height < 24) continue;
+		if (isRotatedOrVertical(el)) continue;
+		const lh = st.lineHeight === "normal" ? fs * 1.2 : (parseFloat(st.lineHeight || `${fs * 1.2}`) || fs * 1.2);
+		const scrollH = el.scrollHeight > 0 ? el.scrollHeight : rect.height;
+		const lineCenters = [];
+		const tw = document.createTreeWalker(el, NodeFilter.SHOW_TEXT);
+		let tn;
+		while ((tn = tw.nextNode())) {
+			if (!(tn.textContent || "").replace(/\s+/g, " ").trim()) continue;
+			const tPar = tn.parentElement;
+			if (!tPar || isHiddenInClosedDetails(tPar, true) || tPar.closest(".sr-only, [aria-hidden='true']")) continue;
+			const tSt = window.getComputedStyle(tPar);
+			if (tSt.display === "none" || tSt.visibility === "hidden" || parseFloat(tSt.opacity || "1") === 0) continue;
+			try {
+				const rg = document.createRange();
+				rg.selectNodeContents(tn);
+				for (const lr of rg.getClientRects()) {
+					if (lr.width < 1 || lr.height < 4) continue;
+					const cy = lr.top + lr.height / 2;
+					if (!lineCenters.some((prev) => Math.abs(prev - cy) <= 4)) {
+						lineCenters.push(cy);
+					}
+				}
+			} catch {
+				// Ignore collapsed/detached Range nodes
+			}
+		}
+		const distinctLines = lineCenters.length;
+		const approxLines = Math.round(scrollH / Math.max(10, lh));
+		const lineCount = Math.max(distinctLines, approxLines);
+		const avgCharsPerLine = lineCount > 0 ? alnumCount / lineCount : alnumCount;
+		const crushedByLines = lineCount >= 3 && avgCharsPerLine <= 3.2;
+		const crushedByHeight = clientW < 40 && scrollH > lh * 3;
+		if (crushedByLines || crushedByHeight) {
+			verticalTextCrush.push({
+				text: raw.slice(0, 60),
+				widthPx: Math.round(boxW),
+				clientWidthPx: Math.round(clientW),
+				lineCount,
+				scrollHeightPx: Math.round(scrollH),
+				lineHeightPx: Number(lh.toFixed(1)),
+				avgCharsPerLine: Number(avgCharsPerLine.toFixed(1)),
+				selector: shortSelector(el),
+			});
 		}
 	}
 
@@ -1598,6 +1728,7 @@ export function runDomXrayProbeInPage({ isMobile, theme }) {
 			const tag = c.el.tagName.toLowerCase();
 			if (tag !== "button" && c.el.getAttribute("role") !== "button") return false;
 			if (c.isFab || c.el.closest("table, th, tr")) return false;
+			if (c.style.position === "absolute" || c.style.position === "fixed") return false;
 			return c.rect.height >= 27.5 && c.rect.height <= 44.5;
 		});
 		const seenHeightPairs = new Set();
@@ -1632,6 +1763,8 @@ export function runDomXrayProbeInPage({ isMobile, theme }) {
 				if (horizGap > Math.max(400, vw * 0.4)) continue;
 				const shared = findRowContainer(inp, btnCtrl.el);
 				if (!shared) continue;
+				// Exclude in-field overlay icon buttons (e.g. ClinicInnSearchBlock clear "X" inside div.relative wrapping <input>).
+				if (btnCtrl.el.parentElement === inp.parentElement && (btnCtrl.style.position === "absolute" || btnCtrl.el.closest("[class*='absolute']"))) continue;
 				const key = `${shortSelector(inp)}|${shortSelector(btnCtrl.el)}`;
 				if (seenHeightPairs.has(key)) continue;
 				seenHeightPairs.add(key);
@@ -1827,6 +1960,8 @@ export function runDomXrayProbeInPage({ isMobile, theme }) {
 		containerOverflowControls,
 		textCollisionsCount: textCollisions.length,
 		textCollisions,
+		verticalTextCrushCount: verticalTextCrush.length,
+		verticalTextCrush,
 		distinctFontSizesCount: distinctFontSizes.size,
 		typographyBloatCount: typographyBloat.length,
 		typographyBloat,

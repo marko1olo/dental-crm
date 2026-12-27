@@ -592,6 +592,41 @@ test("ROT-062 Rule #12: new editorial copy-slop rules catch tech/shouting/choppe
 		[],
 	);
 
+	// Surgical carve-out: @BotFather allowed ONLY inside getBotFatherGuideMarkdown() of clinicalFaqPresets.ts;
+	// regular UI buttons, other functions in the same file, and other rot062 terms inside the guide MUST still fail.
+	const guideFixture = `
+		export const patientFaq = { message: "Напишите в @BotFather за помощью" };
+		export function getBotFatherGuideMarkdown() {
+			return [
+				"### Шаг 1. Откройте официальный бот Telegram @BotFather",
+				"1. Перейдите по ссылке: [https://t.me/BotFather](https://t.me/BotFather)",
+			].join("\\n");
+		}
+	`;
+	const guideHits = scanUiAst(
+		"apps/api/src/services/telegram/presets/clinicalFaqPresets.ts",
+		guideFixture,
+	).filter((h) => h.rule === "rot062_editorial_ui_block");
+	assert.equal(guideHits.length, 1, `Only patientFaq outside getBotFatherGuideMarkdown must fail, got: ${JSON.stringify(guideHits)}`);
+	assert.match(guideHits[0].snippet, /Напишите в @BotFather/);
+
+	const guideWithShout = `
+		export function getBotFatherGuideMarkdown() {
+			return ["### Шаг 1. @BotFather", "ВНИМАНИЕ! Не передавайте ключ"].join("\\n");
+		}
+	`;
+	const shoutHits = scanUiAst(
+		"apps/api/src/services/telegram/presets/clinicalFaqPresets.ts",
+		guideWithShout,
+	).filter((h) => h.rule === "rot062_editorial_ui_block");
+	assert.ok(shoutHits.length >= 1, "Other rot062 violations inside getBotFatherGuideMarkdown must still fail");
+
+	const uiBtnHits = scanUiAst(
+		"apps/web/src/components/common/RandomButton.tsx",
+		`export const Btn = () => <button>Открыть @BotFather</button>;`,
+	).filter((h) => h.rule === "rot062_editorial_ui_block");
+	assert.equal(uiBtnHits.length, 1, "@BotFather in a regular UI button must still fail error");
+
 	// Anti-FP: B2B website integration terms (ЕГИСЗ, РЭМД, Честный ЗНАК) stay 100% clean
 	const b2bWebsiteCopy = `export const Home = () => <p>Интеграция с ЕГИСЗ, РЭМД и Честный ЗНАК для стоматологических клиник</p>;`;
 	assert.deepEqual(scanUiAst("apps/website/src/pages/HomePage.tsx", b2bWebsiteCopy), []);

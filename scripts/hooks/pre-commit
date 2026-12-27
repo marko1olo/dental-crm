@@ -64,6 +64,7 @@ FAILED=""
 # found potential secrets» — обвинение вместо диагноза.
 # -----------------------------------------------------------------------------
 echo "[1/5] gitleaks protect --staged (секреты в проиндексированном)..."
+GITLEAKS_STATUS="skipped"
 if command -v gitleaks >/dev/null 2>&1; then
 	gitleaks protect -v --staged
 	GITLEAKS_RC=$?
@@ -74,6 +75,7 @@ if command -v gitleaks >/dev/null 2>&1; then
 		echo "=========================================="
 		exit 1
 	fi
+	GITLEAKS_STATUS="ok"
 	PASSED="$PASSED gitleaks"
 	echo "      gitleaks: OK"
 else
@@ -84,11 +86,32 @@ fi
 echo ""
 
 # -----------------------------------------------------------------------------
-# [2/6]..[6/6] Детерминированные AST-гейты на каждом коммите.
+# Быстрый путь: при наличии scripts/pre-commit.mjs делегируем ему Iron Gate
+# (ограниченный параллельный пул, --staged кодировка, чистый пропуск JS/TS-сканов
+# на 100% pure-docs коммитах, замер времени каждой проверки и failFast).
+# -----------------------------------------------------------------------------
+if [ -f "scripts/pre-commit.mjs" ]; then
+	node scripts/pre-commit.mjs --iron-gate --gitleaks-status="$GITLEAKS_STATUS"
+	exit $?
+fi
+
+# -----------------------------------------------------------------------------
+# Резервный путь (другие репозитории без scripts/pre-commit.mjs).
 # Случайный Monte Carlo (audit:dice) вынесен на уровень приёмки волны L1 / CI,
 # чтобы в 6-воркерном конвейере случайное попадание в нетронутый легаси-файл
 # не блокировало чистые коммиты и не провоцировало гонки .git/index.lock.
 # -----------------------------------------------------------------------------
+IS_PURE_DOCS=0
+if node -e '
+const cp = require("node:child_process");
+const out = cp.execFileSync("git", ["diff", "--cached", "--name-only", "-z"], { encoding: "utf8" });
+const files = out.split("\0").filter(Boolean);
+const pure = files.length > 0 && files.every((f) => /\.(?:md|txt)$/i.test(f));
+process.exit(pure ? 0 : 1);
+' >/dev/null 2>&1; then
+	IS_PURE_DOCS=1
+fi
+
 declares_script() {
 	[ -f package.json ] || return 1
 	node -e "const s=require('./package.json').scripts||{};process.exit(s['$1']?0:1)" >/dev/null 2>&1
@@ -97,6 +120,13 @@ declares_script() {
 run_check() {
 	check_label="$1"
 	check_script="$2"
+	check_code_only="${3:-0}"
+	if [ "$IS_PURE_DOCS" -eq 1 ] && [ "$check_code_only" -eq 1 ]; then
+		SKIPPED="$SKIPPED $check_script(pure-docs-skip)"
+		echo "$check_label SKIPPED: $check_script (100% pure-docs коммит)."
+		echo ""
+		return 0
+	fi
 	echo "$check_label npm run $check_script ..."
 	if ! declares_script "$check_script"; then
 		SKIPPED="$SKIPPED $check_script(не-объявлен-в-package.json)"
@@ -118,11 +148,11 @@ run_check() {
 	return 0
 }
 
-run_check "[2/6]" check:encoding
-run_check "[3/6]" check:diff
-run_check "[4/6]" check:stub-overrides
-run_check "[5/6]" check:fetch-response
-run_check "[6/6]" check:dynamic-imports
+run_check "[2/6]" check:encoding 0
+run_check "[3/6]" check:diff 0
+run_check "[4/6]" check:stub-overrides 1
+run_check "[5/6]" check:fetch-response 1
+run_check "[6/6]" check:dynamic-imports 1
 
 # -----------------------------------------------------------------------------
 # Итог. Три РАЗНЫХ исхода и три разных текста: успех, успех-с-пропусками, отказ.

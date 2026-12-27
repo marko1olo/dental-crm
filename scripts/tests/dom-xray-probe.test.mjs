@@ -832,3 +832,196 @@ test("Guard-Hardener V13: empty/invisible button, mobile matryoshka, input value
 		await browser.close();
 	}
 });
+
+test("Guard-Hardener V14: VERTICAL_TEXT_CRUSH and closed <details> Range FP (pos + neg in Chromium)", async () => {
+	const executablePath = resolveBrowserBin();
+	const browser = await chromium.launch({
+		headless: true,
+		...(executablePath ? { executablePath } : {}),
+		args: ["--no-sandbox", "--disable-setuid-sandbox", "--disable-gpu"],
+	});
+
+	try {
+		const page = await browser.newPage({ viewport: { width: 1280, height: 720 } });
+
+		// 1. Positive VERTICAL_TEXT_CRUSH: patients_1280x720 (16px wide) & tablet 768x1024 (36px wide)
+		await page.setContent(`
+			<!doctype html>
+			<html lang="ru">
+			<body style="margin:0;padding:16px;background:#ffffff;color:#0f172a;font-family:sans-serif;box-sizing:border-box;">
+				<div style="display:flex;gap:8px;align-items:flex-start;">
+					<h2 id="crushed-name" style="width:16px;margin:0;font-size:16px;line-height:1.25;overflow-wrap:anywhere;">Смирнова Анна Сергеевна</h2>
+					<a id="crushed-link" href="#plan" style="display:block;width:36px;font-size:14px;line-height:1.25;overflow-wrap:anywhere;">Итоговая смета лечения</a>
+				</div>
+			</body>
+			</html>
+		`);
+		const crushDirty = await page.evaluate(runDomXrayProbeInPage, { isMobile: false, theme: "light" });
+		assert.equal(crushDirty.verticalTextCrushCount, 2, `Expected 2 crushed columns, got: ${JSON.stringify(crushDirty.verticalTextCrush)}`);
+		const crushReport = evaluateDomXrayReport(crushDirty, { state: "patients_1280x720_light" });
+		assert.ok(crushReport.blockers.some((b) => b.code === "VERTICAL_TEXT_CRUSH"));
+
+		// 2. Negative VERTICAL_TEXT_CRUSH: wide heading, rotated axis (self + ancestor), writing-mode vertical-rl,
+		//    SVG axis label, stacked 3-row short calendar cell, icon-only button, and normal inline span (clientWidth===0 CSSOM trap).
+		await page.setContent(`
+			<!doctype html>
+			<html lang="ru">
+			<body style="margin:0;padding:24px;background:#ffffff;color:#0f172a;font-family:sans-serif;">
+				<h1 style="margin:0 0 12px 0;font-size:20px;line-height:1.3;">Пациенты клиники</h1>
+				<p><span id="inline-wide" style="font-size:14px;line-height:1.4;">Обычная строчная подпись пациента без сплющивания</span></p>
+				<div style="display:flex;gap:24px;align-items:center;">
+					<div style="width:28px;transform:rotate(-90deg);font-size:12px;line-height:1.2;">Выручка клиники</div>
+					<div style="transform:rotate(-90deg);">
+						<span style="display:block;width:28px;font-size:12px;line-height:1.2;">Ось графика сумма</span>
+					</div>
+					<div style="writing-mode:vertical-rl;width:24px;font-size:12px;line-height:1.2;">Вертикальная метка</div>
+					<svg width="80" height="120" viewBox="0 0 80 120">
+						<text x="10" y="60" font-size="12">Ось диаграммы</text>
+					</svg>
+					<div style="width:42px;text-align:center;border:1px solid #cbd5e1;padding:4px;">
+						<div>12</div>
+						<div>окт</div>
+						<div>пн</div>
+					</div>
+					<button type="button" aria-label="Меню" style="width:36px;height:36px;">
+						<svg width="16" height="16" viewBox="0 0 16 16"><circle cx="8" cy="8" r="6" fill="#0f172a" /></svg>
+					</button>
+				</div>
+			</body>
+			</html>
+		`);
+		const crushClean = await page.evaluate(runDomXrayProbeInPage, { isMobile: false, theme: "light" });
+		assert.equal(crushClean.verticalTextCrushCount, 0, `Expected 0 FP on legitimate labels/axes, got: ${JSON.stringify(crushClean.verticalTextCrush)}`);
+
+		// Clean intermediate sweep reports verticalTextCrush === 0
+		const sweepClean = await runIntermediateViewportXraySweep(page, { theme: "light", screenName: "v14_clean" });
+		assert.equal(sweepClean.viewports[0].verticalTextCrush, 0);
+
+		// 3. Closed <details:not([open])> Range FP vs open <details> & <summary> real overlap
+		await page.setContent(`
+			<!doctype html>
+			<html lang="ru">
+			<body style="margin:0;padding:16px;background:#ffffff;color:#0f172a;font-family:sans-serif;">
+				<details id="closed-d">
+					<summary>Подробности ссылки записи</summary>
+					<div style="position:relative;width:280px;height:80px;">
+						<span style="position:absolute;left:0;top:0;font-size:14px;">Скрытый текст внутри закрытого details один</span>
+						<span style="position:absolute;left:10px;top:2px;font-size:14px;">Скрытый текст внутри закрытого details два</span>
+					</div>
+					<p style="width:14px;overflow-wrap:anywhere;">Скрытоесплющенноеслово</p>
+				</details>
+				<details id="closed-bare">Скрытый прямой текст в закрытом details</details>
+				<details id="closed-outer">
+					<summary>Внешний закрытый блок</summary>
+					<details open>
+						<summary>Внутренний открытый блок</summary>
+						<div style="position:relative;width:260px;height:60px;">
+							<span style="position:absolute;left:0;top:0;font-size:14px;">Невидимый наезд 1</span>
+							<span style="position:absolute;left:8px;top:2px;font-size:14px;">Невидимый наезд 2</span>
+						</div>
+					</details>
+				</details>
+			</body>
+			</html>
+		`);
+		const closedDetailsMetrics = await page.evaluate(runDomXrayProbeInPage, { isMobile: false, theme: "light" });
+		assert.equal(
+			closedDetailsMetrics.textCollisionsCount,
+			0,
+			`Closed <details> non-summary text must NOT trigger TEXT_OVERLAP, got: ${JSON.stringify(closedDetailsMetrics.textCollisions)}`,
+		);
+		assert.equal(
+			closedDetailsMetrics.verticalTextCrushCount,
+			0,
+			`Closed <details> hidden content must NOT trigger VERTICAL_TEXT_CRUSH, got: ${JSON.stringify(closedDetailsMetrics.verticalTextCrush)}`,
+		);
+
+		// Open <details> with real overlap MUST still fail
+		await page.setContent(`
+			<!doctype html>
+			<html lang="ru">
+			<body style="margin:0;padding:16px;background:#ffffff;color:#0f172a;font-family:sans-serif;">
+				<details open>
+					<summary>Открытые подробности</summary>
+					<div style="position:relative;width:280px;height:80px;">
+						<span style="position:absolute;left:0;top:0;font-size:14px;">Открытый текст пересечение один</span>
+						<span style="position:absolute;left:12px;top:2px;font-size:14px;">Открытый текст пересечение два</span>
+					</div>
+				</details>
+			</body>
+			</html>
+		`);
+		const openDetailsMetrics = await page.evaluate(runDomXrayProbeInPage, { isMobile: false, theme: "light" });
+		assert.ok(openDetailsMetrics.textCollisionsCount >= 1, "Real overlap inside OPEN <details> must still be caught");
+
+		// Closed <details> whose VISIBLE <summary> itself contains an overlap MUST still fail
+		await page.setContent(`
+			<!doctype html>
+			<html lang="ru">
+			<body style="margin:0;padding:16px;background:#ffffff;color:#0f172a;font-family:sans-serif;">
+				<details>
+					<summary style="position:relative;width:280px;height:40px;display:block;">
+						<span style="position:absolute;left:0;top:0;font-size:14px;">Наезд прямо в summary один</span>
+						<span style="position:absolute;left:12px;top:2px;font-size:14px;">Наезд прямо в summary два</span>
+					</summary>
+					<p>Скрытый абзац</p>
+				</details>
+			</body>
+			</html>
+		`);
+		const summaryOverlapMetrics = await page.evaluate(runDomXrayProbeInPage, { isMobile: false, theme: "light" });
+		assert.ok(summaryOverlapMetrics.textCollisionsCount >= 1, "Real overlap inside visible <summary> of closed <details> must still be caught");
+
+		// 4. CONTROL_HEIGHT_MISMATCH: exclude position:absolute clear button overlaid inside <input>'s wrapper (ClinicInnSearchBlock),
+		//    while still catching a real sibling row button with height mismatch (36px input vs 32px button).
+		await page.setViewportSize({ width: 1280, height: 720 });
+		await page.setContent(`
+			<!doctype html>
+			<html lang="ru">
+			<body style="margin:0;padding:16px;background:#ffffff;color:#0f172a;font-family:sans-serif;">
+				<form style="display:flex;align-items:center;gap:8px;">
+					<div class="relative" style="position:relative;display:inline-flex;align-items:center;">
+						<input id="inn-input" type="text" value="7707083893" style="width:220px;height:36px;padding:0 32px 0 12px;font-size:14px;box-sizing:border-box;" />
+						<button id="inn-clear" type="button" aria-label="Очистить ИНН" style="position:absolute;right:4px;top:4px;width:28px;height:28px;padding:0;border:none;background:transparent;">
+							<svg width="14" height="14" viewBox="0 0 14 14"><path d="M3 3l8 8M11 3l-8 8" stroke="#475569" stroke-width="1.5" /></svg>
+						</button>
+					</div>
+					<button id="inn-search-ok" type="button" style="height:36px;padding:0 12px;border:1px solid #cbd5e1;background:#fff;">Найти</button>
+				</form>
+			</body>
+			</html>
+		`);
+		const overlayClearClean = await page.evaluate(runDomXrayProbeInPage, { isMobile: false, theme: "light" });
+		assert.equal(
+			overlayClearClean.controlHeightMismatchesCount,
+			0,
+			`Absolute in-field clear button must NOT trigger CONTROL_HEIGHT_MISMATCH, got: ${JSON.stringify(overlayClearClean.controlHeightMismatches)}`,
+		);
+
+		await page.setContent(`
+			<!doctype html>
+			<html lang="ru">
+			<body style="margin:0;padding:16px;background:#ffffff;color:#0f172a;font-family:sans-serif;">
+				<form style="display:flex;align-items:center;gap:8px;">
+					<div class="relative" style="position:relative;display:inline-flex;align-items:center;">
+						<input id="inn-input-2" type="text" value="7707083893" style="width:220px;height:36px;padding:0 32px 0 12px;font-size:14px;box-sizing:border-box;" />
+						<button id="inn-clear-2" type="button" aria-label="Очистить ИНН" style="position:absolute;right:4px;top:4px;width:28px;height:28px;padding:0;border:none;background:transparent;">
+							<svg width="14" height="14" viewBox="0 0 14 14"><path d="M3 3l8 8M11 3l-8 8" stroke="#475569" stroke-width="1.5" /></svg>
+						</button>
+					</div>
+					<button id="inn-search-bad" type="button" style="height:32px;padding:0 12px;border:1px solid #cbd5e1;background:#fff;">Найти</button>
+				</form>
+			</body>
+			</html>
+		`);
+		const siblingMismatchDirty = await page.evaluate(runDomXrayProbeInPage, { isMobile: false, theme: "light" });
+		assert.equal(
+			siblingMismatchDirty.controlHeightMismatchesCount,
+			1,
+			`Expected sibling 32px button (not absolute clear icon) to fail CONTROL_HEIGHT_MISMATCH, got: ${JSON.stringify(siblingMismatchDirty.controlHeightMismatches)}`,
+		);
+		assert.ok(siblingMismatchDirty.controlHeightMismatches[0].buttonSelector.includes("#inn-search-bad"));
+	} finally {
+		await browser.close();
+	}
+});

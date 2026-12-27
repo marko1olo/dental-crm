@@ -12,6 +12,14 @@ import {
 	extractReferencedScriptPaths,
 	MAX_SCRIPTS_CEILING,
 } from "../check-scripts-budget.mjs";
+import {
+	classifyStagedFiles,
+	createFullPreCommitChecks,
+	createIronGateChecks,
+	isDocOnlyPath,
+	runChecksPool,
+	selectChecksForMode,
+} from "../pre-commit.mjs";
 import { loadVisualPresets, resolveSelectedPresets } from "../visual-harness.mjs";
 
 const __filename = fileURLToPath(import.meta.url);
@@ -62,4 +70,218 @@ test("visual-harness presets load cleanly and disposable script blocker rejects 
 	assert.equal(DISPOSABLE_SCRIPT_RE.test("scripts/smoke-foo-source.mjs"), true);
 	assert.equal(DISPOSABLE_SCRIPT_RE.test("scripts/gate0/foo.mjs"), true);
 	assert.equal(DISPOSABLE_SCRIPT_RE.test("scripts/visual-harness.mjs"), false);
+});
+
+test("Iron Gate pure-docs vs mixed vs empty classification and check selection", () => {
+	assert.equal(isDocOnlyPath("README.md"), true);
+	assert.equal(isDocOnlyPath("docs/отчёт.TXT"), true);
+	assert.equal(isDocOnlyPath("docs/guide.mdx"), false);
+	assert.equal(isDocOnlyPath("apps/web/src/App.tsx"), false);
+	assert.equal(isDocOnlyPath(""), false);
+
+	const pureDocs = classifyStagedFiles(["README.md", "docs/notes.txt", ".agents/AGENTS.MD"]);
+	assert.equal(pureDocs.isPureDocs, true);
+	assert.equal(pureDocs.docFiles.length, 3);
+	assert.equal(pureDocs.codeFiles.length, 0);
+
+	const mixed = classifyStagedFiles(["README.md", "apps/api/src/server.ts"]);
+	assert.equal(mixed.isPureDocs, false);
+	assert.equal(mixed.codeFiles.length, 1);
+
+	const deletedCode = classifyStagedFiles(["docs/ok.md", "packages/shared/src/old.ts"]);
+	assert.equal(deletedCode.isPureDocs, false);
+
+	const mdxMixed = classifyStagedFiles(["docs/page.mdx"]);
+	assert.equal(mdxMixed.isPureDocs, false);
+
+	const emptyIndex = classifyStagedFiles([]);
+	assert.equal(emptyIndex.isPureDocs, false);
+	assert.equal(classifyStagedFiles(null).isPureDocs, false);
+
+	const ironChecks = createIronGateChecks(false);
+	const purePlan = selectChecksForMode(ironChecks, { isPureDocs: true });
+	assert.deepEqual(
+		purePlan.runnable.map((c) => c.scriptName).sort(),
+		["check:diff", "check:encoding"],
+	);
+	assert.deepEqual(
+		purePlan.skipped.map((s) => s.check.scriptName).sort(),
+		["check:dynamic-imports", "check:fetch-response", "check:stub-overrides"],
+	);
+	assert.ok(purePlan.skipped.every((s) => s.reason === "pure-docs-skip"));
+
+	const mixedPlan = selectChecksForMode(ironChecks, { isPureDocs: false });
+	assert.equal(mixedPlan.runnable.length, 5);
+	assert.equal(mixedPlan.skipped.length, 0);
+
+	const missingScriptPlan = selectChecksForMode(ironChecks, {
+		isPureDocs: false,
+		enforcePackageScripts: true,
+		pkgScripts: { "check:diff": "x", "check:encoding": "y" },
+	});
+	assert.equal(missingScriptPlan.runnable.length, 2);
+	assert.equal(missingScriptPlan.skipped.length, 3);
+	assert.ok(missingScriptPlan.skipped.every((s) => s.reason === "не-объявлен-в-package.json"));
+
+	const fullChecks = createFullPreCommitChecks(false);
+	assert.equal(fullChecks.length, 18);
+	const fullPurePlan = selectChecksForMode(fullChecks, { isPureDocs: true });
+	assert.deepEqual(
+		fullPurePlan.runnable.map((c) => c.scriptName).sort(),
+		["check:diff", "check:encoding"],
+	);
+});
+
+test("Iron Gate runChecksPool enforces bounded concurrency and failFast child abort", async () => {
+	const tmpDir = fs.mkdtempSync(path.join(root, "node_modules", ".cache", "iron-gate-pool-"));
+	try {
+		const activeData = path.join(tmpDir, "active.txt");
+		const peakData = path.join(tmpDir, "peak.txt");
+		fs.writeFileSync(activeData, "0", "utf8");
+		fs.writeFileSync(peakData, "0", "utf8");
+
+		const parallelWorkerScript = `
+			const fs = require("node:fs");
+			const activeName = process.argv[1];
+			const peakName = process.argv[2];
+			const ms = Number(process.argv[3]);
+			const cur = Number(fs.readFileSync(activeName, "utf8") || "0") + 1;
+			fs.writeFileSync(activeName, String(cur), "utf8");
+			const peak = Math.max(Number(fs.readFileSync(peakName, "utf8") || "0"), cur);
+			fs.writeFileSync(peakName, String(peak), "utf8");
+			setTimeout(() => {
+				const left = Math.max(0, Number(fs.readFileSync(activeName, "utf8") || "1") - 1);
+				fs.writeFileSync(activeName, String(left), "utf8");
+				console.log("ok-" + ms);
+			}, ms);
+		`;
+		const parallelRes = await runChecksPool(
+			[1, 2, 3, 4].map((i) => ({
+				id: "DIFF_SAFETY",
+				scriptName: `w${i}`,
+				name: `Worker ${i}`,
+				codeOnly: false,
+				args: ["-e", parallelWorkerScript, activeData, peakData, "180"],
+			})),
+			{ cwd: tmpDir, concurrency: 2, failFast: true },
+		);
+		assert.equal(parallelRes.ok, true);
+		assert.equal(parallelRes.results.every((r) => r.status === "passed"), true);
+		const peakSeen = Number(fs.readFileSync(peakData, "utf8"));
+		assert.ok(peakSeen >= 2, `Expected real parallelism (peak>=2), got ${peakSeen}`);
+		assert.ok(peakSeen <= 2, `Expected bounded concurrency (peak<=2), got ${peakSeen}`);
+
+		// failFast test: failing child must abort slow sibling and leave queued check aborted.
+		const failRes = await runChecksPool(
+			[
+				{
+					id: "DIFF_SAFETY",
+					scriptName: "fail-fast",
+					name: "Failing Check",
+					codeOnly: false,
+					args: ["-e", 'setTimeout(() => { console.error("BOOM_SENTINEL"); process.exit(2); }, 60);'],
+				},
+				{
+					id: "FETCH_AND_IO_BOUNDARIES",
+					scriptName: "slow-sibling",
+					name: "Slow Sibling",
+					codeOnly: true,
+					args: ["-e", "setTimeout(() => { console.log('SHOULD_NOT_FINISH'); }, 8000);"],
+				},
+				{
+					id: "DYNAMIC_IMPORTS",
+					scriptName: "queued-check",
+					name: "Queued Check",
+					codeOnly: true,
+					args: ["-e", "console.log('QUEUED_RAN');"],
+				},
+			],
+			{ cwd: tmpDir, concurrency: 2, failFast: true },
+		);
+		assert.equal(failRes.ok, false);
+		assert.equal(failRes.failedCheck?.scriptName, "fail-fast");
+		assert.equal(failRes.failedResult?.exitCode, 2);
+		assert.match(failRes.failedResult?.stderr || "", /BOOM_SENTINEL/);
+		assert.equal(failRes.results[1]?.status, "aborted");
+		assert.equal(failRes.results[2]?.status, "aborted");
+		assert.ok(failRes.totalMs < 2500, `Expected failFast abort <2500ms, got ${failRes.totalMs}ms`);
+	} finally {
+		fs.rmSync(tmpDir, { recursive: true, force: true });
+	}
+});
+
+test("check-encoding.mjs --staged reads exact Git index blobs (UTF-8, Cyrillic, BOM, U+FFFD, deleted) and hook executes cleanly", () => {
+	const hookScript = path.join(root, "scripts", "hooks", "pre-commit");
+	const gitSh = "C:\\Program Files\\Git\\bin\\sh.exe";
+	if (fs.existsSync(gitSh)) {
+		const shCheck = spawnSync(gitSh, ["-n", hookScript], { encoding: "utf8" });
+		assert.equal(shCheck.status, 0, shCheck.stderr);
+	}
+	const tmpRepo = fs.mkdtempSync(path.join(root, "node_modules", ".cache", "enc-staged-"));
+	const git = (args) => {
+		const r = spawnSync("git", args, { cwd: tmpRepo, encoding: "utf8" });
+		assert.equal(r.status, 0, `git ${args.join(" ")} failed: ${r.stderr}`);
+		return r.stdout;
+	};
+	try {
+		fs.mkdirSync(path.join(tmpRepo, "scripts", "manifests"), { recursive: true });
+		fs.copyFileSync(path.join(root, "scripts", "check-encoding.mjs"), path.join(tmpRepo, "scripts", "check-encoding.mjs"));
+		fs.copyFileSync(
+			path.join(root, "scripts", "manifests", "failure-manifestos.mjs"),
+			path.join(tmpRepo, "scripts", "manifests", "failure-manifestos.mjs"),
+		);
+		git(["init"]);
+		git(["config", "user.email", "test@example.invalid"]);
+		git(["config", "user.name", "Test"]);
+
+		const cyrDoc = path.join(tmpRepo, "docs", "отчёт смены.md");
+		fs.mkdirSync(path.dirname(cyrDoc), { recursive: true });
+		fs.writeFileSync(cyrDoc, "# Отчёт\nЧистый UTF-8 текст.\n", "utf8");
+		git(["add", "docs/отчёт смены.md"]);
+		git(["commit", "-m", "chore: initial doc"]);
+
+		// 1. Clean staged file + DIRTY unstaged BOM sibling -> MUST PASS
+		const dirtyUnstaged = path.join(tmpRepo, "docs", "dirty.md");
+		fs.writeFileSync(dirtyUnstaged, Buffer.concat([Buffer.from([0xef, 0xbb, 0xbf]), Buffer.from("dirty", "utf8")]));
+		fs.writeFileSync(cyrDoc, "# Отчёт\nОбновлён чисто.\n", "utf8");
+		git(["add", "docs/отчёт смены.md"]);
+		const runClean = spawnSync(process.execPath, [path.join(tmpRepo, "scripts", "check-encoding.mjs"), "--staged"], {
+			cwd: tmpRepo,
+			encoding: "utf8",
+		});
+		assert.equal(runClean.status, 0, runClean.stderr);
+		assert.match(runClean.stdout, /проверено 1 файлов из индекса/);
+
+		// 2. Staged BOM blob even after working tree is overwritten cleanly -> MUST FAIL (proves index read!)
+		fs.writeFileSync(cyrDoc, Buffer.concat([Buffer.from([0xef, 0xbb, 0xbf]), Buffer.from("# BOM\n", "utf8")]));
+		git(["add", "docs/отчёт смены.md"]);
+		fs.writeFileSync(cyrDoc, "# Clean worktree only\n", "utf8");
+		const runBom = spawnSync(process.execPath, [path.join(tmpRepo, "scripts", "check-encoding.mjs"), "--staged"], {
+			cwd: tmpRepo,
+			encoding: "utf8",
+		});
+		assert.equal(runBom.status, 1, "Staged BOM must fail even when working tree is clean");
+		assert.match(`${runBom.stdout}${runBom.stderr}`, /\[BOM\]/);
+
+		// 3. Staged U+FFFD replacement char -> MUST FAIL
+		fs.writeFileSync(cyrDoc, "# Потеря \uFFFD текста\n", "utf8");
+		git(["add", "docs/отчёт смены.md"]);
+		const runFffd = spawnSync(process.execPath, [path.join(tmpRepo, "scripts", "check-encoding.mjs"), "--staged"], {
+			cwd: tmpRepo,
+			encoding: "utf8",
+		});
+		assert.equal(runFffd.status, 1);
+		assert.match(`${runFffd.stdout}${runFffd.stderr}`, /потерянный текст/);
+
+		// 4. Staged deletion -> MUST PASS with 0 checked files (no ENOENT crash)
+		git(["rm", "-f", "docs/отчёт смены.md"]);
+		const runDel = spawnSync(process.execPath, [path.join(tmpRepo, "scripts", "check-encoding.mjs"), "--staged"], {
+			cwd: tmpRepo,
+			encoding: "utf8",
+		});
+		assert.equal(runDel.status, 0, runDel.stderr);
+		assert.match(runDel.stdout, /проверено 0 файлов из индекса/);
+	} finally {
+		fs.rmSync(tmpRepo, { recursive: true, force: true });
+	}
 });
