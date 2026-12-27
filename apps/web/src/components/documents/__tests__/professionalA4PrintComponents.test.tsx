@@ -354,7 +354,7 @@ describe("Professional A4 Document Sheet & Preview Modal (SSR Safe Tests)", () =
 
 		assert.equal(countA4PageSheets(html), 1, "Personal data consent must render strictly 1 A4 sheet");
 		assert.ok(html.includes("СОГЛАСИЕ НА ОБРАБОТКУ ПЕРСОНАЛЬНЫХ ДАННЫХ"));
-		assert.ok(html.includes("Федеральным законом от 27.07.2006 № 152-ФЗ"));
+		assert.ok(html.includes("Федеральный закон от 27.07.2006 № 152-ФЗ"));
 		assert.ok(html.includes("Постановлением Правительства РФ от 09.02.2022 № 140 (ЕГИСЗ)"));
 		assert.ok(html.includes("25 лет"));
 		assert.ok(html.includes("ОПЕРАТОР ПЕРСОНАЛЬНЫХ ДАННЫХ"));
