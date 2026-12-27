@@ -6,7 +6,6 @@ import { registerAiModelsSyncRoutes } from "../routes/aiModelsSyncRoutes.js";
 import { registerAccountingPeriodsRoutes } from "../routes/accountingPeriodsRoutes.js";
 import { registerRecognitionRoutes } from "../routes/ai/recognitionRoutes.js";
 import { registerAnalyticsRoutes } from "../routes/analytics.js";
-import { registerAnesthesiaRoutes } from "../routes/anesthesia.js";
 import { registerAuditRoutes } from "../routes/audit.js";
 import { registerAuthRoutes } from "../routes/auth.js";
 import { registerBillingRoutes } from "../routes/billingRoutes/index.js";
@@ -198,7 +197,6 @@ export async function registerAllRoutes(
 	await registerPeriodontogramRoutes(app);
 	await registerOutpatientRoutes(app);
 	await registerLoyaltyRoutes(app);
-	await registerAnesthesiaRoutes(app);
 	await registerClinicalImplantRoutes(app);
 	await registerSurgeryRoutes(app);
 	registerSbpQrRoutes(app, { container });

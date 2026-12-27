@@ -5,7 +5,7 @@
 
 import React, { useMemo } from "react";
 import { Activity, Award, Copy, Printer, QrCode, Send, Share2, ShieldCheck, TriangleAlert } from "lucide-react";
-import { escapeHtml, generateCode128Svg, generateQrCodeSvg } from "@dental/shared";
+import { escapeHtml, generateCode128Svg, generateQrCodeSvg, sanitizeSignatureSvg } from "@dental/shared";
 import { buildWarrantyPortalUrl } from "../../lib/publicPortalRoute";
 import { useOptionalClinicBranding } from "../../providers/ClinicBrandingProvider";
 import { useDocumentBrandingStore } from "../../store/documentBrandingStore";
@@ -214,7 +214,7 @@ export const ImplantPassportCard: React.FC<ImplantPassportCardProps> = ({
 				<div class="dente-print-totals" style="display:grid;grid-template-columns:1fr 1fr;gap:6mm;">
 					<div>
 						<div class="dente-print-meta-label">Штрихкод изделия</div>
-						<div style="margin-top:2mm;">${barcodeSvg || escapeHtml(barcodeRawValue)}</div>
+						<div style="margin-top:2mm;">${barcodeSvg ? sanitizeSignatureSvg(barcodeSvg) : escapeHtml(barcodeRawValue)}</div>
 						<div style="font-size:7.5pt;margin-top:1mm;">${escapeHtml(barcodeSummary)}</div>
 					</div>
 					<div style="border:1pt dashed #9ca3af;padding:3mm;text-align:center;display:flex;flex-direction:column;justify-content:center;">
@@ -234,7 +234,7 @@ export const ImplantPassportCard: React.FC<ImplantPassportCardProps> = ({
 						<div class="dente-print-meta-label">/ ${DentePrintEngine.formatBlank(data.patientName)} /</div>
 					</div>
 				</div>
-				${qrSvg ? `<footer class="dente-print-qr-footer"><div>Верификация паспорта: ${escapeHtml(data.passportId || "PASSPORT")} · Контроль остеоинтеграции: ${escapeHtml(data.osteointegrationExpectedDate || "через 3-4 месяца")}</div><div>${qrSvg}</div></footer>` : ""}
+				${qrSvg ? `<footer class="dente-print-qr-footer"><div>Верификация паспорта: ${escapeHtml(data.passportId || "PASSPORT")} · Контроль остеоинтеграции: ${escapeHtml(data.osteointegrationExpectedDate || "через 3-4 месяца")}</div><div>${sanitizeSignatureSvg(qrSvg)}</div></footer>` : ""}
 			`;
 
 			DentePrintEngine.printDocument(
@@ -470,7 +470,7 @@ export const ImplantPassportCard: React.FC<ImplantPassportCardProps> = ({
 							<div
 								className="passport-barcode-svg w-full h-8 flex items-center justify-center [&>svg]:w-full [&>svg]:h-full [&>svg]:max-h-7"
 								data-testid="passport-barcode-svg"
-								dangerouslySetInnerHTML={{ __html: barcodeSvg }}
+								dangerouslySetInnerHTML={{ __html: sanitizeSignatureSvg(barcodeSvg) }}
 							/>
 						) : (
 							<div className="passport-barcode-svg w-full h-8 flex items-center justify-center text-xs text-[var(--muted)]" data-testid="passport-barcode-svg">
@@ -523,7 +523,7 @@ export const ImplantPassportCard: React.FC<ImplantPassportCardProps> = ({
 					{qrSvg ? (
 						<div
 							className="shrink-0 w-[38px] h-[38px] flex items-center justify-center [&>svg]:w-full [&>svg]:h-full"
-							dangerouslySetInnerHTML={{ __html: qrSvg }}
+							dangerouslySetInnerHTML={{ __html: sanitizeSignatureSvg(qrSvg) }}
 						/>
 					) : (
 						<QrCode size={26} className="text-[var(--primary)] shrink-0" />

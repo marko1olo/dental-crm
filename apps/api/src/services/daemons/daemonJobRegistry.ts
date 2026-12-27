@@ -37,10 +37,6 @@ import {
 	type SanpinAndInventoryAuditDigest,
 } from "./sanpinAndInventoryDaemon.js";
 import {
-	runSomaticRadarScan,
-	type SomaticRadarAlert,
-} from "./somaticRadarDaemon.js";
-import {
 	runZtlLookAheadScan,
 	type ZtlLookAheadAlert,
 } from "./ztlLookAheadDaemon.js";
@@ -50,7 +46,6 @@ const registryLogger = createApiLogger("daemonJobRegistry");
 
 export type DaemonJobName =
 	| "audit_partition_lifecycle"
-	| "somatic_radar_0730"
 	| "ztl_lookahead_0800"
 	| "owner_morning_forecast"
 	| "plan_hunter_tick"
@@ -87,7 +82,6 @@ export interface AdvisoryLockPool {
 export interface DaemonSchedulerOptions {
 	organizationId?: string | undefined;
 	pollIntervalMs?: number | undefined;
-	enableSomaticRadar?: boolean | undefined;
 	enableZtlLookAhead?: boolean | undefined;
 	enableEmrSavior?: boolean | undefined;
 	enableSanpinAndInventory?: boolean | undefined;
@@ -110,7 +104,6 @@ export interface DaemonSchedulerOptions {
 }
 
 export interface ProactiveAlertsAggregate {
-	readonly somaticAlerts: SomaticRadarAlert[];
 	readonly ztlAlerts: ZtlLookAheadAlert[];
 	readonly emrSaviorDrafts: EmrSaviorDraftAlert[];
 	readonly retentionSummaries: WeeklyRetentionSummary[];
@@ -120,7 +113,6 @@ export interface ProactiveAlertsAggregate {
 }
 
 export function buildScheduledDaemonJobs(caches: {
-	setSomaticAlerts: (alerts: SomaticRadarAlert[]) => void;
 	setZtlAlerts: (alerts: ZtlLookAheadAlert[]) => void;
 	setEmrAlerts: (alerts: EmrSaviorDraftAlert[]) => void;
 	setSanpinDigests: (digests: SanpinAndInventoryAuditDigest[]) => void;
@@ -137,27 +129,6 @@ export function buildScheduledDaemonJobs(caches: {
 					now: opts?.now,
 					quartersAhead: 6,
 				}),
-		},
-		{
-			name: "somatic_radar_0730",
-			description:
-				"07:30 AM Morning Pre-Shift Somatic Risk & DDI Clinical Radar Scan",
-			scheduledTime: "07:30",
-			runner: async (opts) => {
-				const scanOpts: {
-					organizationId?: string | undefined;
-					now?: Date | undefined;
-					targetDate?: Date | undefined;
-				} = {};
-				if (opts?.organizationId) scanOpts.organizationId = opts.organizationId;
-				if (opts?.now) {
-					scanOpts.now = opts.now;
-					scanOpts.targetDate = opts.now;
-				}
-				const alerts = await runSomaticRadarScan(scanOpts);
-				caches.setSomaticAlerts(alerts);
-				return alerts;
-			},
 		},
 		{
 			name: "ztl_lookahead_0800",

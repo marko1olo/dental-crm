@@ -10,6 +10,7 @@ export * from "./types.js";
 export * from "./memoryFallbackStore.js";
 export * from "./quotaEvictionEngine.js";
 export * from "./storageEncryptionAndSanitizer.js";
+export * from "./clinicScopedStorageCleanup.js";
 
 // Автоматическая гидратация L1 RAM кэша из аварийного IndexedDB хранилища при старте приложения
 if (typeof window !== "undefined" && typeof window.addEventListener === "function") {

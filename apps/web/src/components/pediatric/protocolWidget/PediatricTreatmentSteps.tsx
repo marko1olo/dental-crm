@@ -1,14 +1,9 @@
 import React from "react";
-import type { SomaticRiskProfile } from "../../visit/anesthesiaCalculatorEngine";
 import {
 	PediatricSomaticAndLegalRep,
 	type LegalRepresentativeData,
 	type PediatricSomaticStatus,
 } from "../PediatricSomaticAndLegalRep";
-import {
-	PediatricAnesthesiaCalculator,
-	type PediatricAnesthesiaCalculationResult,
-} from "../PediatricAnesthesiaCalculator";
 import { PediatricTreatmentPresetsGrid } from "./PediatricTreatmentPresetsGrid";
 import { PediatricToothSurfacesCard } from "./PediatricToothSurfacesCard";
 import { PediatricMaterialsCard } from "./PediatricMaterialsCard";
@@ -35,13 +30,8 @@ export interface PediatricTreatmentStepsProps {
 	readonly patientPhone?: string | undefined;
 	readonly representativeRole?: string | undefined;
 	readonly patientAgeYears: number;
-	readonly patientWeightKg: number;
-	readonly somaticProfile?: SomaticRiskProfile | undefined;
-	readonly allergies?: string | undefined;
 	readonly onSomaticChange: (status: PediatricSomaticStatus, text: string) => void;
 	readonly onRepresentativeChange: (rep: LegalRepresentativeData, text: string) => void;
-	readonly onAnesthesiaCalculationChange: (res: PediatricAnesthesiaCalculationResult | null) => void;
-	readonly onApplyAnesthesiaText: (text: string) => void;
 }
 
 export const PediatricTreatmentSteps: React.FC<PediatricTreatmentStepsProps> = ({
@@ -62,13 +52,8 @@ export const PediatricTreatmentSteps: React.FC<PediatricTreatmentStepsProps> = (
 	patientPhone,
 	representativeRole,
 	patientAgeYears,
-	patientWeightKg,
-	somaticProfile,
-	allergies,
 	onSomaticChange,
 	onRepresentativeChange,
-	onAnesthesiaCalculationChange,
-	onApplyAnesthesiaText,
 }) => {
 	return (
 		<div className="space-y-4">
@@ -80,17 +65,6 @@ export const PediatricTreatmentSteps: React.FC<PediatricTreatmentStepsProps> = (
 				consentSigned={representative.consentSigned}
 				onConfirmConsent={onConfirmConsent}
 			/>
-
-			<div>
-				<PediatricAnesthesiaCalculator
-					initialWeightKg={patientWeightKg || 20}
-					patientAgeYears={patientAgeYears}
-					somaticProfile={somaticProfile}
-					allergies={allergies}
-					onCalculationChange={onAnesthesiaCalculationChange}
-					onApplyToProtocol={onApplyAnesthesiaText}
-				/>
-			</div>
 
 			<div>
 				<PediatricSomaticAndLegalRep

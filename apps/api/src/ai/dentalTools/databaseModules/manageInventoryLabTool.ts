@@ -1,9 +1,9 @@
 /**
  * manageInventoryLabTool.ts — Domain multiplexer for FEFO warehouse inventory
  * (Soft Negative Stock allowed per Mandate 8v/8aa), batch BOM write-off,
- * dental laboratory orders (ЗТЛ), and batch autoclave / pre-sterilization cleaning logs.
+ * dental laboratory orders (ЗТЛ), and batch autoclave logs.
  *
- * Reuses `fefoStockService`, `saveShiftAutoclaveRecords`, and `saveShiftPsoRecords` (SSOT).
+ * Reuses `fefoStockService` and `saveShiftAutoclaveRecords` (SSOT).
  * Zero physical-world simulators, zero per-pouch tracking.
  */
 
@@ -17,7 +17,6 @@ import {
 	labOrders,
 	labSettlementActs,
 	patients,
-	preSterilizationCleaningLogs,
 	procedureTechCards,
 	purchaseOrderItems,
 	purchaseOrders,
@@ -25,7 +24,6 @@ import {
 	stockBatches,
 } from "../../../db/schema.js";
 import { saveShiftAutoclaveRecords } from "../../../routes/sanpin/regulatoryExportModules/shiftCloseAutoclaveSaver.js";
-import { saveShiftPsoRecords } from "../../../routes/sanpin/regulatoryExportModules/shiftClosePsoSaver.js";
 import { fefoStockService } from "../../../services/inventory/fefoStockService.js";
 import { reconcileLabSettlementActPayment } from "../../../services/labExchange/labSettlementService.js";
 import { evaluateClinicalAccess } from "../../../security/medicalSecrecyWarden.js";
@@ -142,19 +140,6 @@ export const manageInventoryLabSchema = z.discriminatedUnion("action", [
 			chemicalIndicator5Verified: z.boolean().default(true),
 			itemsDescriptionRu: z.string().max(240).optional(),
 		}).strict()).min(1).max(20),
-		confirmed: z.boolean().optional(),
-	}).strict(),
-	z.object({
-		action: z.literal("log_pso_batch"),
-		dateKey: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).optional(),
-		batches: z.array(z.object({
-			testType: z.enum(["azopyram", "phenolphthalein", "both"]).default("both"),
-			batchItemCount: z.number().int().min(1).max(500).default(10),
-			testedSampleCount: z.number().int().min(1).max(500).default(3),
-			isAzopyramNegative: z.boolean().default(true),
-			isPhenolphthaleinNegative: z.boolean().default(true),
-			detergentBrand: z.string().max(120).optional(),
-		}).strict()).min(1).max(10),
 		confirmed: z.boolean().optional(),
 	}).strict(),
 	z.object({
@@ -533,16 +518,9 @@ export async function handleManageInventoryLab(
 						.where(eq(sterilizationLogs.organizationId, orgId))
 						.orderBy(desc(sterilizationLogs.createdAt))
 						.limit(args.limit);
-					const cleaningRows = await tx
-						.select()
-						.from(preSterilizationCleaningLogs)
-						.where(eq(preSterilizationCleaningLogs.organizationId, orgId))
-						.orderBy(desc(preSterilizationCleaningLogs.createdAt))
-						.limit(args.limit);
 					return {
 						success: true,
 						autoclaveCount: autoclaveRows.length,
-						cleaningCount: cleaningRows.length,
 						autoclaveLogs: autoclaveRows.map((r) => ({
 							id: r.id,
 							deviceName: r.deviceName,
@@ -553,14 +531,7 @@ export async function handleManageInventoryLab(
 							durationMin: r.durationMin,
 							createdAt: r.createdAt.toISOString(),
 						})),
-						cleaningLogs: cleaningRows.map((c) => ({
-							id: c.id,
-							testType: c.testType,
-							batchItemCount: c.batchItemCount,
-							isBatchApproved: c.isBatchApproved,
-							createdAt: c.createdAt.toISOString(),
-						})),
-						message: `Журнал автоклавирования: ${autoclaveRows.length}, предстерилизационная очистка: ${cleaningRows.length}.`,
+						message: `Журнал автоклавирования: ${autoclaveRows.length}.`,
 					};
 				});
 		}
@@ -587,29 +558,6 @@ export async function handleManageInventoryLab(
 					savedCyclesCount: savedCount,
 					warnings,
 					message: `В журнал автоклавирования за ${args.dateKey} внесено циклов: ${savedCount}.`,
-				};
-			});
-		}
-
-		case "log_pso_batch": {
-			const guard = checkTwoPhaseConfirmation(
-				args.confirmed,
-				context,
-				`пакетная запись предстерилизационной очистки (${args.batches.length} партий)`,
-			);
-			if (guard) return guard;
-			return withTenantWriteCtx(orgId, async (tx) => {
-				const savedCount = await saveShiftPsoRecords(
-					tx,
-					orgId,
-					{ psoRecords: args.batches },
-					context.userId ?? context.doctorId ?? null,
-					"Медсестра / ассистент",
-				);
-				return {
-					success: true,
-					savedBatchesCount: savedCount,
-					message: `В журнал предстерилизационной очистки внесено партий: ${savedCount}.`,
 				};
 			});
 		}
@@ -835,7 +783,7 @@ export async function handleManageInventoryLab(
 export const manageInventoryLabTool: DentalToolEntry<typeof manageInventoryLabSchema> = {
 	name: "manage_inventory_and_lab",
 	description:
-		"Склад, техкарты, лаборатория и стерилизация: остатки FEFO (отрицательный остаток допустим), приход партии, пакетное списание, наряды зуботехнической лаборатории, пакетные журналы автоклавирования и предстерилизационной очистки.",
+		"Склад, техкарты, лаборатория и стерилизация: остатки FEFO (отрицательный остаток допустим), приход партии, пакетное списание, наряды зуботехнической лаборатории, пакетные журналы автоклавирования.",
 	titleRu: "Управление складом, лабораторией и стерилизацией",
 	schema: manageInventoryLabSchema,
 	destructive: true,
@@ -844,7 +792,7 @@ export const manageInventoryLabTool: DentalToolEntry<typeof manageInventoryLabSc
 	supportedModes: ["web_browser", "desktop_native", "android_capacitor"],
 	definition: createOpenAIToolDefinition(
 		"manage_inventory_and_lab",
-		"Остатки склада FEFO, приход, пакетное списание, наряды лаборатории, пакетные журналы автоклавирования и предстерилизационной очистки.",
+		"Остатки склада FEFO, приход, пакетное списание, наряды лаборатории, пакетные журналы автоклавирования.",
 		manageInventoryLabSchema,
 	),
 	handler: handleManageInventoryLab,

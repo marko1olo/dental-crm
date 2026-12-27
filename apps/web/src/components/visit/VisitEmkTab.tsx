@@ -2,7 +2,7 @@ import React from "react";
 import { InlinePanelLoadingFallback } from "../../app/orchestratorModules/OverlayLoadingFallback";
 import { SmartMicrophoneButton } from "../SmartMicrophoneButton";
 import { showToast } from "../GlobalToast";
-import { DebouncedEmkTextarea, EmkAnesthesiaSection, EmkToolbar } from "./emk";
+import { DebouncedEmkTextarea, EmkToolbar } from "./emk";
 import {
 	VisitEmkCanvas,
 	VisitEmkCompletionSection,
@@ -25,7 +25,6 @@ export * from "./emkTab";
 export * from "./emkTabModules/emkTabTypes";
 export {
 	DebouncedEmkTextarea,
-	EmkAnesthesiaSection,
 	EmkComplaintsAndAnamnesisSection,
 	EmkDiagnosisAndProtocolSection,
 };

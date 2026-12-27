@@ -35,7 +35,8 @@ export interface PayrollDoctorProfile {
 	readonly initials: string;
 	readonly specialtyId: "orthopedics" | "therapy" | "surgery" | "hygiene" | "solo_rental";
 	readonly specialtyTitleRu: string;
-	readonly commissionPercent: number; // 20–35% (or 100% for solo chair rental)
+	readonly commissionPercent: number | null; // 0–100% (or null when unconfigured; never default to phantom 25%)
+	readonly commissionRateConfigured?: boolean | undefined;
 	readonly payoutModel: "percentage" | "chair_rental";
 	readonly motivationScheme?: MotivationSchemeType;
 	readonly defaultShiftRateKop: number; // e.g. 400000 kop (4 000 ₽/смена)
@@ -73,7 +74,7 @@ export interface DoctorPayrollCalculation {
 	readonly totalLabCostKopecks: number;
 	readonly totalMaterialCostKopecks: number;
 	readonly totalNetBaseKopecks: number; // Gross − Lab − Materials
-	readonly commissionPercent: number;
+	readonly commissionPercent: number | null;
 	readonly earnedDoctorKopecks: number;
 	readonly chairRentalKopecks: number;
 	readonly advanceKopecks: number;
@@ -182,6 +183,25 @@ export function calculateAssistantPiecework(params: {
 	};
 }
 
+/**
+ * Returns the explicitly configured doctor commission percent (including 0),
+ * or null when no rate is configured. Never falls back to a phantom 25%.
+ */
+export function resolveConfiguredDoctorCommissionPercent(
+	doctor: Pick<PayrollDoctorProfile, "commissionPercent" | "commissionRateConfigured"> | null | undefined,
+	customPercent?: number | null | undefined,
+): number | null {
+	if (typeof customPercent === "number" && Number.isFinite(customPercent)) {
+		return customPercent;
+	}
+	if (!doctor) return null;
+	if (doctor.commissionRateConfigured === false) return null;
+	if (typeof doctor.commissionPercent === "number" && Number.isFinite(doctor.commissionPercent)) {
+		return doctor.commissionPercent;
+	}
+	return null;
+}
+
 /** SSOT Canonical Doctor Payroll Summary (Mandate 8n, 8e) */
 export function calculateDoctorPayrollSummary(params: {
 	orders: readonly PayrollServiceOrder[]; doctor: PayrollDoctorProfile;
@@ -240,7 +260,7 @@ export function calculateDoctorPayrollSummary(params: {
 
 	const scheme: MotivationSchemeType = params.schemeType
 		?? (params.doctor.payoutModel === "chair_rental" ? "chair_rental" : "net_percentage");
-	const effectivePercent = params.percent ?? params.doctor.commissionPercent;
+	const effectivePercent = resolveConfiguredDoctorCommissionPercent(params.doctor, params.percent);
 	const advanceKopecks = Math.max(0, Math.round(params.advanceKop ?? 0));
 	let doctorAccruedKopecks = 0;
 	let chairRentalKopecks = 0;
@@ -253,13 +273,13 @@ export function calculateDoctorPayrollSummary(params: {
 		chairRentalKopecks = hours > 0 && hourlyRate > 0 ? Math.round(hours * hourlyRate) : Math.round(shifts * rate);
 		doctorAccruedKopecks = Math.max(0, totalNetBaseKopecks - chairRentalKopecks);
 	} else if (scheme === "gross_percentage") {
-		doctorAccruedKopecks = calculateDoctorCommissionKopecks(totalGrossKopecks, effectivePercent);
+		doctorAccruedKopecks = effectivePercent === null ? 0 : calculateDoctorCommissionKopecks(totalGrossKopecks, effectivePercent);
 	} else if (scheme === "fixed_shift") {
 		const shifts = params.shiftsCount ?? 0;
 		const rate = params.shiftRateKop ?? params.doctor.defaultShiftRateKop;
 		doctorAccruedKopecks = Math.round(shifts * rate);
 	} else {
-		doctorAccruedKopecks = calculateDoctorCommissionKopecks(totalNetBaseKopecks, effectivePercent);
+		doctorAccruedKopecks = effectivePercent === null ? 0 : calculateDoctorCommissionKopecks(totalNetBaseKopecks, effectivePercent);
 	}
 
 	const minGuaranteeKop = params.doctor.minGuaranteeMonthlyKop;
@@ -305,7 +325,7 @@ export function calculateDoctorPayrollFromOrders(
 		periodLabelRu: options.periodLabelRu ?? "Текущий расчетный период",
 		totalGrossKopecks: summary.totalGrossKopecks, totalLabCostKopecks: summary.totalLabCostKopecks,
 		totalMaterialCostKopecks: summary.totalMaterialCostKopecks, totalNetBaseKopecks: summary.totalNetBaseKopecks,
-		commissionPercent: options.customPercent ?? doctor.commissionPercent,
+		commissionPercent: resolveConfiguredDoctorCommissionPercent(doctor, options.customPercent),
 		earnedDoctorKopecks: summary.doctorAccruedKopecks, chairRentalKopecks: summary.chairRentalKopecks,
 		advanceKopecks: summary.advanceKopecks, minimumGuaranteeApplied: summary.minimumGuaranteeApplied,
 		grossPayoutBeforeTaxKop: Math.max(summary.doctorAccruedKopecks, summary.minimumGuaranteeApplied ? doctor.minGuaranteeMonthlyKop : 0),

@@ -41,7 +41,7 @@ export function generateSessionUuid(): string {
 }
 
 export function isSessionUuid(id: string): boolean {
-	return /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(id);
+	return /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(id);
 }
 
 function getReadAuthHeaders(): Record<string, string> {
@@ -344,12 +344,17 @@ export async function deleteRemoteSession(
 	}
 }
 
-export async function fetchCopilotSessionEvents(
+export type CopilotSessionEventsFetchResult =
+	| { readonly status: "ok"; readonly data: DeltaSyncResponse }
+	| { readonly status: "not_found" }
+	| { readonly status: "error" };
+
+export async function fetchCopilotSessionEventsWithStatus(
 	sessionId: string,
 	afterSeq = 0,
 	options?: { readonly limit?: number | undefined; readonly signal?: AbortSignal | undefined },
-): Promise<DeltaSyncResponse | null> {
-	if (!isSessionUuid(sessionId) || !hasClinicalAuthToken()) return null;
+): Promise<CopilotSessionEventsFetchResult> {
+	if (!isSessionUuid(sessionId) || !hasClinicalAuthToken()) return { status: "error" };
 	try {
 		const query = new URLSearchParams();
 		query.set("afterSeq", String(Math.max(0, Math.trunc(afterSeq))));
@@ -365,15 +370,18 @@ export async function fetchCopilotSessionEvents(
 				headers: getReadAuthHeaders(),
 			},
 		);
+		if (res.status === 404) {
+			return { status: "not_found" };
+		}
 		if (!res.ok) {
 			clientLogger.warn(`[copilotSessionApi] fetchCopilotSessionEvents HTTP ${res.status}`);
-			return null;
+			return { status: "error" };
 		}
 		const rawJson: unknown = await res.json();
 		const unwrapped = unwrapEnvelope(rawJson);
 		const candidate = deltaSyncResponseSchema.safeParse(unwrapped);
 		if (candidate.success) {
-			return candidate.data;
+			return { status: "ok", data: candidate.data };
 		}
 		const rootParsed = deltaSyncResponseSchema.safeParse({
 			sessionId: readProp(rawJson, "sessionId"),
@@ -388,14 +396,23 @@ export async function fetchCopilotSessionEvents(
 			serverTimeIso: readProp(rawJson, "serverTimeIso"),
 		});
 		if (rootParsed.success) {
-			return rootParsed.data;
+			return { status: "ok", data: rootParsed.data };
 		}
 		clientLogger.warn("[copilotSessionApi] fetchCopilotSessionEvents returned invalid delta schema");
-		return null;
+		return { status: "error" };
 	} catch (err) {
 		logger.warn("[copilotSessionApi] fetchCopilotSessionEvents failed:", err);
-		return null;
+		return { status: "error" };
 	}
+}
+
+export async function fetchCopilotSessionEvents(
+	sessionId: string,
+	afterSeq = 0,
+	options?: { readonly limit?: number | undefined; readonly signal?: AbortSignal | undefined },
+): Promise<DeltaSyncResponse | null> {
+	const result = await fetchCopilotSessionEventsWithStatus(sessionId, afterSeq, options);
+	return result.status === "ok" ? result.data : null;
 }
 
 export async function stopRemoteCopilotRun(

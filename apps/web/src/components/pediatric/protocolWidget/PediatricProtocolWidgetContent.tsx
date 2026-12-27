@@ -43,13 +43,8 @@ export const PediatricProtocolWidgetContent: React.FC<VisitPediatricProtocolWidg
 				patientPhone={props.patientPhone}
 				representativeRole={props.representativeRole}
 				patientAgeYears={props.patientAgeYears ?? 6}
-				patientWeightKg={state.effectiveWeightKg}
-				somaticProfile={props.somaticProfile}
-				allergies={props.allergies}
 				onSomaticChange={(status, text) => { state.setSomaticStatus(status); state.setSomaticText(text); }}
 				onRepresentativeChange={(rep, text) => { state.setRepresentative(rep); state.setRepresentativeText(text); }}
-				onAnesthesiaCalculationChange={state.setAnesthesiaCalculation}
-				onApplyAnesthesiaText={(text) => { state.setAnesthesiaText(text); showToast("Расчет анестезии применен к протоколу", "success", 2000); }}
 			/>
 
 			<PediatricProtocolDetailsAccordion

@@ -10,7 +10,6 @@ export function usePediatricClinicalCalculation(state: ReturnType<typeof usePedi
 			activePresetId: state.activePresetId,
 			selectedSurfaces: state.selectedSurfaces,
 			selectedMaterial: state.selectedMaterial,
-			anesthesiaCalculation: state.anesthesiaCalculation,
 			anesthesiaText: state.anesthesiaText,
 			sedation: state.sedation,
 			representative: state.representative,

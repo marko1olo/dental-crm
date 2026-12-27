@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from "react";
-import { estimatePediatricWeightKg, type FranklRating, type ResorptionStagePercent } from "@dental/shared";
+import { type FranklRating, type ResorptionStagePercent } from "@dental/shared";
 import { denteClinicalReadHeaders } from "../../../lib/denteRequestHeaders";
 import { clientLogger } from "../../../services/logging/clientLogger";
 import {
@@ -9,7 +9,6 @@ import {
 } from "../../../services/pediatric/pediatricApi";
 import type { PediatricDentitionMode, ToothClinicalFinding } from "../PediatricTeethChart";
 import { DEFAULT_LEGAL_REPRESENTATIVE, DEFAULT_PEDIATRIC_SOMATIC_NORM, type LegalRepresentativeData, type PediatricSomaticStatus } from "../PediatricSomaticAndLegalRep";
-import type { PediatricAnesthesiaCalculationResult } from "../PediatricAnesthesiaCalculator";
 import { DEFAULT_SEDATION_STATE, FRANKL_EXPRESS_ITEMS, PEDIATRIC_PROTOCOL_PRESETS, PEDIATRIC_TEETH_NAMES, isValidFdiTooth } from "./constants";
 import type { FranklExpressItem, PediatricProtocolDefinition, PediatricProtocolId, PediatricSedationState, VisitPediatricProtocolWidgetProps } from "./types";
 
@@ -27,8 +26,8 @@ function isLegalRepresentativeRole(role: string): role is LegalRepresentativeDat
 
 export function usePediatricWidgetState(props: VisitPediatricProtocolWidgetProps) {
 	const { activeTooth = 54, activeSurfaces, initialFranklRating = 3, patientAgeYears = 6, patientWeightKg, representativeFullName, representativePhone, patientPhone, representativeRole, initialShowDetails = false } = props;
+	void patientWeightKg;
 
-	const effectiveWeightKg = useMemo(() => (typeof patientWeightKg === "number" && patientWeightKg > 0 ? patientWeightKg : estimatePediatricWeightKg(patientAgeYears)), [patientWeightKg, patientAgeYears]);
 	const effectiveTooth = useMemo(() => (activeTooth && isValidFdiTooth(activeTooth) ? (patientAgeYears < 6 && (activeTooth < 51 || activeTooth > 85) ? 54 : activeTooth) : 54), [activeTooth, patientAgeYears]);
 	const anatomicalToothName = useMemo(() => PEDIATRIC_TEETH_NAMES[effectiveTooth] ?? `Зуб ${effectiveTooth}`, [effectiveTooth]);
 
@@ -80,7 +79,6 @@ export function usePediatricWidgetState(props: VisitPediatricProtocolWidgetProps
 		};
 	}, [props.patientId, representativeFullName]);
 
-	const [anesthesiaCalculation, setAnesthesiaCalculation] = useState<PediatricAnesthesiaCalculationResult | null>(null);
 	const [anesthesiaText, setAnesthesiaText] = useState<string>("");
 	const [sedation, setSedation] = useState<PediatricSedationState>(DEFAULT_SEDATION_STATE);
 	const [isDiplomaModalOpen, setIsDiplomaModalOpen] = useState<boolean>(false);
@@ -121,14 +119,14 @@ export function usePediatricWidgetState(props: VisitPediatricProtocolWidgetProps
 	const [orthoNoHarmfulHabits, setOrthoNoHarmfulHabits] = useState<boolean>(true);
 
 	return {
-		effectiveWeightKg, effectiveTooth, anatomicalToothName,
+		effectiveTooth, anatomicalToothName,
 		currentTooth, setCurrentTooth,
 		dentitionMode, setDentitionMode,
 		toothFindings, setToothFindings,
 		resorptionStages, setResorptionStages,
 		somaticStatus, setSomaticStatus, somaticText, setSomaticText,
 		representative, setRepresentative, representativeText, setRepresentativeText,
-		anesthesiaCalculation, setAnesthesiaCalculation, anesthesiaText, setAnesthesiaText,
+		anesthesiaText, setAnesthesiaText,
 		sedation, setSedation, isDiplomaModalOpen, setIsDiplomaModalOpen,
 		protocolPresets, activePresetId, setActivePresetId, isInvasiveProtocol, activePreset,
 		franklRating, setFranklRating, activeFrankl,

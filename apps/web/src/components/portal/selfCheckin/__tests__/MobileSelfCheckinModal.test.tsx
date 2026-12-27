@@ -6,11 +6,7 @@ globalThis.React = React;
 import { renderToStaticMarkup } from "react-dom/server";
 import { MobileSelfCheckinModal } from "../MobileSelfCheckinModal";
 import { SelfCheckinConsentsSection, DEFAULT_CONSENTS } from "../SelfCheckinConsentsSection";
-import {
-	PHYSIOLOGICAL_NORM_SOMATIC_QUESTIONNAIRE,
-	createPhysiologicalNormSomaticQuestionnaire,
-	evaluateSomaticRisks,
-} from "../SomaticQuestionnaireEngine";
+import { buildSelfCheckinSomaticProfile } from "../useMobileSelfCheckinState";
 
 describe("MobileSelfCheckinModal Component & 1-Touch Checkin Flow", () => {
 	it("renders 1-Touch Checkin screen with 4 digits input and instant ticket button without mandatory 3-signature maze", () => {
@@ -41,28 +37,21 @@ describe("MobileSelfCheckinModal Component & 1-Touch Checkin Flow", () => {
 		assert.ok(html.includes("Нормативные документы"), "Contains optional collapsible documents accordion");
 	});
 
-	it("evaluates PHYSIOLOGICAL_NORM_SOMATIC_QUESTIONNAIRE with zero danger/warning alerts and riskLevel='low'", async () => {
-		const {
-			PHYSIOLOGICAL_NORM_SOMATIC_QUESTIONNAIRE,
-			createPhysiologicalNormSomaticQuestionnaire,
-			evaluateSomaticRisks,
-		} = await import("../SomaticQuestionnaireEngine.js");
-
-		const norm = createPhysiologicalNormSomaticQuestionnaire();
+	it("builds physiological norm somatic profile with empty allergies/chronic fields and marks non-norm when filled", () => {
+		const norm = buildSelfCheckinSomaticProfile("", "", true);
+		assert.equal(norm.isNorm, true);
 		assert.equal(norm.allergies.hasAllergies, false);
-		assert.equal(norm.cardiovascular.hasRisk, false);
-		assert.equal(norm.coagulation.hasBleedingDisorder, false);
-		assert.equal(norm.diabetes.hasDiabetes, false);
-		assert.equal(norm.pregnancy.isPregnantOrLactating, false);
-		assert.equal(norm.respiratory.bronchialAsthma, false);
+		assert.equal(norm.allergies.details, "");
+		assert.equal(norm.chronicConditions, "");
 
-		const result = evaluateSomaticRisks(PHYSIOLOGICAL_NORM_SOMATIC_QUESTIONNAIRE);
-		assert.equal(result.riskLevel, "low", "Physiological norm must result in low risk level");
-		assert.equal(result.alerts.length, 0, "Physiological norm must have 0 clinical risk alerts");
-		assert.equal(result.profile.hasCardiovascularRisk, false);
-		assert.equal(result.profile.hasSulfiteAllergy, false);
-		assert.equal(result.profile.hasLocalAnestheticsAllergy, false);
-		assert.equal(result.profile.hasBleedingDisorder, false);
+		const withAllergy = buildSelfCheckinSomaticProfile("Пенициллин", "", true);
+		assert.equal(withAllergy.isNorm, false);
+		assert.equal(withAllergy.allergies.hasAllergies, true);
+		assert.equal(withAllergy.allergies.details, "Пенициллин");
+
+		const withChronic = buildSelfCheckinSomaticProfile("", "Гипертония", true);
+		assert.equal(withChronic.isNorm, false);
+		assert.equal(withChronic.chronicConditions, "Гипертония");
 	});
 
 	it("renders physiological norm button and frictionless checkin options without unexplained disabled buttons", () => {

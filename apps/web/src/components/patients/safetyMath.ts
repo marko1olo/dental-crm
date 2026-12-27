@@ -22,12 +22,6 @@ export {
 
 export { parseSafetyProfileFromText } from "./safetyMath/somaticTextParser";
 
-export {
-	patientProfileToSomaticRiskProfile,
-	getAnesthesiaAutopilotForPatient,
-	calculatePatientMrdForProfile,
-} from "./safetyMath/anesthesiaRiskBridge";
-
 export { CLINICAL_SAFETY_CATALOG } from "./clinicalSafetyCatalogData";
 
 export {

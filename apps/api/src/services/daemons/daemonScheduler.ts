@@ -21,14 +21,12 @@ import { registerSupplyEdoTaskHandlers } from "../supplyEdo/unitEconomicsMateria
 import {
 	isEmrSaviorDraftAlertPayload,
 	isSanpinAuditDigestPayload,
-	isSomaticRadarAlertPayload,
 	isWeeklyRetentionSummaryPayload,
 	isZtlLookAheadAlertPayload,
 	listProactiveClinicalAlerts,
 	persistEmrAlerts,
 	persistRetentionSummaries,
 	persistSanpinDigests,
-	persistSomaticAlerts,
 	persistZtlAlerts,
 	safeLogAlertPersistenceError,
 } from "./proactiveAlertsRepository.js";
@@ -62,10 +60,6 @@ import {
 	type GapFillerAlert,
 	triggerSmartGapFiller,
 } from "./smartGapFillerService.js";
-import {
-	runSomaticRadarScan,
-	type SomaticRadarAlert,
-} from "./somaticRadarDaemon.js";
 import {
 	runZtlLookAheadScan,
 	type ZtlLookAheadAlert,
@@ -187,7 +181,6 @@ export class DaemonScheduler {
 	private options: DaemonSchedulerOptions;
 	private nowProvider: () => Date;
 
-	private cachedSomaticAlerts: SomaticRadarAlert[] = [];
 	private cachedZtlAlerts: ZtlLookAheadAlert[] = [];
 	private cachedEmrAlerts: EmrSaviorDraftAlert[] = [];
 	private cachedRetentionSummaries: WeeklyRetentionSummary[] = [];
@@ -203,7 +196,6 @@ export class DaemonScheduler {
 		this.options = {
 			organizationId: options?.organizationId ?? "",
 			pollIntervalMs: options?.pollIntervalMs ?? 30000,
-			enableSomaticRadar: options?.enableSomaticRadar ?? true,
 			enableZtlLookAhead: options?.enableZtlLookAhead ?? true,
 			enableEmrSavior: options?.enableEmrSavior ?? true,
 			enableSanpinAndInventory: options?.enableSanpinAndInventory ?? true,
@@ -220,12 +212,6 @@ export class DaemonScheduler {
 		this.nowProvider = options?.nowProvider ?? (() => new Date());
 
 		this.jobs = buildScheduledDaemonJobs({
-			setSomaticAlerts: (alerts) => {
-				this.cachedSomaticAlerts = alerts;
-				void persistSomaticAlerts(alerts).catch((err: unknown) =>
-					safeLogAlertPersistenceError(err, "somatic_radar"),
-				);
-			},
 			setZtlAlerts: (alerts) => {
 				this.cachedZtlAlerts = alerts;
 				void persistZtlAlerts(alerts).catch((err: unknown) =>
@@ -309,10 +295,6 @@ export class DaemonScheduler {
 		return this.isRunning;
 	}
 
-	public getCachedSomaticAlerts(): readonly SomaticRadarAlert[] {
-		return this.cachedSomaticAlerts;
-	}
-
 	public getCachedZtlAlerts(): readonly ZtlLookAheadAlert[] {
 		return this.cachedZtlAlerts;
 	}
@@ -334,7 +316,6 @@ export class DaemonScheduler {
 	}
 
 	private isJobEnabled(name: DaemonJobName): boolean {
-		if (name === "somatic_radar_0730") return this.options.enableSomaticRadar !== false;
 		if (name === "ztl_lookahead_0800") return this.options.enableZtlLookAhead !== false;
 		if (name === "emr_savior_2100") return this.options.enableEmrSavior !== false;
 		if (name === "sanpin_inventory_2130") {
@@ -614,26 +595,6 @@ export class DaemonScheduler {
 		}
 	}
 
-	public async triggerSomaticRadarScan(options?: {
-		organizationId?: string | undefined;
-		targetDate?: Date | undefined;
-		now?: Date | undefined;
-	}): Promise<SomaticRadarAlert[]> {
-		const args: { organizationId?: string; targetDate?: Date; now?: Date } = {};
-		if (options?.organizationId) args.organizationId = options.organizationId;
-		if (options?.targetDate) args.targetDate = options.targetDate;
-		if (options?.now) args.now = options.now;
-		return runSomaticRadarScan(args);
-	}
-
-	public async runSomaticRadarScanNow(options?: {
-		organizationId?: string | undefined;
-		targetDate?: Date | undefined;
-		now?: Date | undefined;
-	}): Promise<SomaticRadarAlert[]> {
-		return this.triggerSomaticRadarScan(options);
-	}
-
 	public async triggerZtlScan(options?: {
 		organizationId?: string | undefined;
 		lookAheadHours?: number | undefined;
@@ -733,7 +694,6 @@ export class DaemonScheduler {
 		if (orgId && !options?.liveScan) {
 			const persistedRows = await listProactiveClinicalAlerts(orgId);
 			if (persistedRows.length > 0) {
-				const somaticAlerts: SomaticRadarAlert[] = [];
 				const ztlAlerts: ZtlLookAheadAlert[] = [];
 				const emrSaviorDrafts: EmrSaviorDraftAlert[] = [];
 				const retentionSummaries: WeeklyRetentionSummary[] = [];
@@ -741,9 +701,7 @@ export class DaemonScheduler {
 
 				for (const row of persistedRows) {
 					const payload = row.payloadJson;
-					if (row.alertDomain === "somatic_radar" && isSomaticRadarAlertPayload(payload)) {
-						somaticAlerts.push(payload);
-					} else if (row.alertDomain === "ztl_lookahead" && isZtlLookAheadAlertPayload(payload)) {
+					if (row.alertDomain === "ztl_lookahead" && isZtlLookAheadAlertPayload(payload)) {
 						ztlAlerts.push(payload);
 					} else if (row.alertDomain === "emr_savior" && isEmrSaviorDraftAlertPayload(payload)) {
 						emrSaviorDrafts.push(payload);
@@ -754,8 +712,7 @@ export class DaemonScheduler {
 					}
 				}
 
-				let totalPersisted =
-					somaticAlerts.length + ztlAlerts.length + emrSaviorDrafts.length;
+				let totalPersisted = ztlAlerts.length + emrSaviorDrafts.length;
 				for (const r of retentionSummaries) {
 					totalPersisted += r.topPriorityPatients.length;
 				}
@@ -765,7 +722,6 @@ export class DaemonScheduler {
 				}
 
 				return {
-					somaticAlerts,
 					ztlAlerts,
 					emrSaviorDrafts,
 					retentionSummaries,
@@ -777,13 +733,11 @@ export class DaemonScheduler {
 		}
 
 		const [
-			somaticAlerts,
 			ztlAlerts,
 			emrSaviorDrafts,
 			retentionSummaries,
 			sanpinAndInventoryDigests,
 		] = await Promise.all([
-			this.triggerSomaticRadarScan(orgId ? { organizationId: orgId, now } : { now }),
 			this.triggerZtlScan(orgId ? { organizationId: orgId, now } : { now }),
 			this.triggerEmrSaviorScan(
 				orgId ? { organizationId: orgId, targetDate: now } : { targetDate: now },
@@ -793,15 +747,13 @@ export class DaemonScheduler {
 		]);
 
 		await Promise.allSettled([
-			persistSomaticAlerts(somaticAlerts),
 			persistZtlAlerts(ztlAlerts),
 			persistEmrAlerts(emrSaviorDrafts),
 			persistRetentionSummaries(retentionSummaries),
 			persistSanpinDigests(sanpinAndInventoryDigests),
 		]);
 
-		let totalCount =
-			somaticAlerts.length + ztlAlerts.length + emrSaviorDrafts.length;
+		let totalCount = ztlAlerts.length + emrSaviorDrafts.length;
 		for (const r of retentionSummaries) {
 			totalCount += r.topPriorityPatients.length;
 		}
@@ -810,7 +762,6 @@ export class DaemonScheduler {
 		}
 
 		return {
-			somaticAlerts,
 			ztlAlerts,
 			emrSaviorDrafts,
 			retentionSummaries,

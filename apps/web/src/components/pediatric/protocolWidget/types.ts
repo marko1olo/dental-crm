@@ -1,6 +1,5 @@
 import type React from "react";
 import type { FranklRating } from "@dental/shared";
-import type { SomaticRiskProfile } from "../../visit/anesthesiaCalculatorEngine";
 
 /**
  * Валидация номера зуба по стандарту FDI (ISO 3950):
@@ -115,8 +114,6 @@ export interface VisitPediatricProtocolWidgetProps {
 	readonly representativePhone?: string | undefined;
 	/** Роль представителя ("Мать" | "Отец" | "Опекун" ...) */
 	readonly representativeRole?: string | undefined;
-	/** Соматический профиль риска ребенка */
-	readonly somaticProfile?: SomaticRiskProfile | undefined;
 	/** Текстовые аллергии из карты */
 	readonly allergies?: string | undefined;
 	/** Опционально: показать аккордеон подробностей протокола сразу */

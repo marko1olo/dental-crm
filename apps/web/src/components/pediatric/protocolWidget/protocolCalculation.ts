@@ -1,5 +1,4 @@
 import type { LegalRepresentativeData, PediatricSomaticStatus } from "../PediatricSomaticAndLegalRep";
-import type { PediatricAnesthesiaCalculationResult } from "../PediatricAnesthesiaCalculator";
 import { generatePresetTreatment } from "./presetTreatmentGenerators";
 import {
 	buildFullClinicalNoteText,
@@ -19,7 +18,6 @@ export interface ClinicalCalculationParams {
 	readonly activePresetId: PediatricProtocolId;
 	readonly selectedSurfaces: readonly string[];
 	readonly selectedMaterial: string;
-	readonly anesthesiaCalculation: PediatricAnesthesiaCalculationResult | null;
 	readonly anesthesiaText: string;
 	readonly sedation: PediatricSedationState;
 	readonly representative: LegalRepresentativeData;
@@ -51,11 +49,7 @@ export function calculateClinicalProtocol(params: ClinicalCalculationParams): Cl
 	const services: PediatricServiceItem[] = [{ code: primaryServiceCode, nameRu: primaryServiceName }, ...presetResult.extraServices];
 	let treatmentDescription = presetResult.treatmentDescription;
 
-	if (params.anesthesiaCalculation && params.anesthesiaCalculation.carpulesAdministered > 0) {
-		services.push({ code: "B01.003.004.004", nameRu: `Местная анестезия (${params.anesthesiaCalculation.drug.nameRu}): ${params.anesthesiaCalculation.carpulesAdministered} карп. (${params.anesthesiaCalculation.totalDoseAdministeredMg} мг)` });
-		const anesthNote = params.anesthesiaCalculation.formattedClinicalNote;
-		treatmentDescription += `\nМестная анестезия: ${anesthNote}`;
-	} else if (params.anesthesiaText) {
+	if (params.anesthesiaText) {
 		treatmentDescription += `\nМестная анестезия: ${params.anesthesiaText}`;
 	}
 

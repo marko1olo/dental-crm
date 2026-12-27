@@ -89,9 +89,6 @@ export function usePediatricWidgetActions(
 	}, [props.patientId, state]);
 
 	const handleInsertToClinicalNote = useCallback(() => {
-		if (state.anesthesiaCalculation?.isOverdose) {
-			showToast(`Внимание: доза анестетика (${state.anesthesiaCalculation.totalDoseAdministeredMg} мг) превышает МРД (${state.anesthesiaCalculation.maxAllowedTotalDoseMg} мг)!`, "warning", 5000);
-		}
 		const textToApply = clinicalCalculation.fullClinicalNoteText;
 		onApplyProtocolText?.(textToApply);
 		state.setToothFindings((prev) => ({ ...prev, [state.currentTooth]: clinicalCalculation.toothFindingState }));

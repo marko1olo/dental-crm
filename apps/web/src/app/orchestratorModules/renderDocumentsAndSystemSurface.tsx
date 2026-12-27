@@ -13,9 +13,9 @@ const CopilotStudioModal = lazyWithRetry(() =>
 		default: m.CopilotStudioModal,
 	})),
 );
-const PrescriptionStudioModal = lazyWithRetry(() =>
-	import("../../components/prescriptions/PrescriptionStudioModal.js").then((m) => ({
-		default: m.PrescriptionStudioModal,
+const PrescriptionModal = lazyWithRetry(() =>
+	import("../../components/prescriptions/PrescriptionModal.js").then((m) => ({
+		default: m.PrescriptionModal,
 	})),
 );
 const WarrantyPassportModal = lazyWithRetry(() =>
@@ -123,7 +123,7 @@ export function renderDocumentsAndSystemSurface(
 			);
 		case "prescriptions":
 			return (
-				<PrescriptionStudioModal
+				<PrescriptionModal
 					key={remountKey}
 					isOpen={true}
 					onClose={handleClose}
