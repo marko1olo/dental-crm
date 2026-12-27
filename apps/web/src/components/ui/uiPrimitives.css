@@ -626,8 +626,8 @@
 	}
 
 	.dnt-a11y-toggle-btn--active {
-		background: var(--ink);
-		color: var(--paper);
-		border-color: var(--ink);
+		background: var(--primary);
+		color: var(--primary-fg);
+		border-color: var(--primary);
 	}
 }

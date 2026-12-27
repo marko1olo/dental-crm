@@ -388,6 +388,7 @@ export interface PaymentProcessingContext {
 	cashlessShift?: typeof cashBoxShifts.$inferSelect | null | undefined;
 	dmsShift?: typeof cashBoxShifts.$inferSelect | null | undefined;
 
-	// Фискальная очередь
+	// Фискальная очередь и кэш имени кассира (54-ФЗ тег 1021, 1 SQL на платёж)
+	resolvedCashierFullName?: string | undefined;
 	enqueuedReceiptId: string | null;
 }

@@ -28,6 +28,9 @@ import {
 	type WorldCurrencyCode,
 } from "@dental/shared/intl";
 import { activeStaffUiLocaleState } from "./activeLocaleState.js";
+import { ruRuAuth } from "./dictionaries/ru-RU/auth";
+import { ruRuCommon } from "./dictionaries/ru-RU/common";
+import { ruRuNav } from "./dictionaries/ru-RU/nav";
 import { loadLocaleDictionary, loadLocaleNamespace } from "./loaders";
 import {
 	I18N_NAMESPACES,
@@ -158,6 +161,20 @@ function buildStateSnapshot(
 	};
 }
 
+export interface ClinicLocalizationPatch {
+	readonly countryCode?: CountryCode | undefined;
+	readonly clinicDefaultLocale?: SupportedUiLocale | string | undefined;
+	readonly staffUiLocale?: SupportedUiLocale | string | undefined;
+	readonly patientPreferredLocale?: SupportedUiLocale | string | undefined;
+	readonly currencyCode?: WorldCurrencyCode | undefined;
+	readonly patientCurrencyCode?: WorldCurrencyCode | undefined;
+	readonly toothNotation?: ToothNotation | undefined;
+	readonly clinicTimeZone?: string | undefined;
+	readonly timeFormatStyle?: TimeFormatStyle | undefined;
+	readonly dateFormatStyle?: DateFormatStyle | undefined;
+	readonly nameOrderStyle?: NameOrderStyle | undefined;
+}
+
 export interface ClinicI18nStore {
 	readonly getSnapshot: () => ClinicI18nState;
 	readonly subscribe: (listener: () => void) => () => void;
@@ -187,6 +204,8 @@ export interface ClinicI18nStore {
 	readonly setDateFormatStyle: (style: DateFormatStyle) => void;
 	readonly setNameOrderStyle: (style: NameOrderStyle) => void;
 	readonly applyCountryCompliancePreset: (countryCode: CountryCode) => Promise<void>;
+	readonly hydrateLocalizationState: (patch: ClinicLocalizationPatch) => Promise<void>;
+	readonly resetToDefaults: () => void;
 	readonly isLocaleLoaded: (locale: SupportedUiLocale) => boolean;
 	readonly t: (
 		key: I18nKey,
@@ -437,13 +456,17 @@ export function createI18nStore(options?: CreateI18nStoreOptions): ClinicI18nSto
 		commit();
 	};
 
+	let hydrationSeq = 0;
+
 	const applyCountryCompliancePreset = async (countryCode: CountryCode): Promise<void> => {
+		const seq = ++hydrationSeq;
 		const pack = getCountryCompliancePack(countryCode);
 		const resolvedLocale = resolveSupportedUiLocale(pack.defaultLocale, "en-US");
 		if (!isLocaleLoaded(resolvedLocale)) {
 			await preloadLocale(resolvedLocale);
 		}
 		await ensureFallbackLoaded();
+		if (seq !== hydrationSeq) return;
 		internalState = {
 			...internalState,
 			countryCode: pack.countryCode,
@@ -455,6 +478,83 @@ export function createI18nStore(options?: CreateI18nStoreOptions): ClinicI18nSto
 			timeFormatStyle: pack.timeFormatStyle,
 			dateFormatStyle: pack.dateFormatStyle,
 			nameOrderStyle: pack.nameOrderStyle,
+		};
+		commit();
+	};
+
+	const hydrateLocalizationState = async (patch: ClinicLocalizationPatch): Promise<void> => {
+		const seq = ++hydrationSeq;
+		const nextClinicLocale =
+			patch.clinicDefaultLocale !== undefined
+				? resolveSupportedUiLocale(patch.clinicDefaultLocale, internalState.clinicDefaultLocale)
+				: internalState.clinicDefaultLocale;
+		const nextStaffLocale =
+			patch.staffUiLocale !== undefined
+				? resolveSupportedUiLocale(patch.staffUiLocale, nextClinicLocale)
+				: internalState.staffUiLocale;
+		const nextPatientLocale =
+			patch.patientPreferredLocale !== undefined
+				? resolveSupportedUiLocale(patch.patientPreferredLocale, nextClinicLocale)
+				: internalState.patientPreferredLocale;
+
+		const localesToLoad = new Set<SupportedUiLocale>([
+			nextStaffLocale,
+			nextPatientLocale,
+			nextClinicLocale,
+			"ru-RU",
+		]);
+		const loadTasks: Array<Promise<unknown>> = [];
+		for (const loc of localesToLoad) {
+			if (!isLocaleLoaded(loc)) {
+				loadTasks.push(preloadLocale(loc));
+			}
+		}
+		if (loadTasks.length > 0) {
+			await Promise.all(loadTasks);
+		}
+		if (seq !== hydrationSeq) return;
+
+		const nextTimeZone =
+			patch.clinicTimeZone !== undefined && patch.clinicTimeZone.trim().length > 0
+				? patch.clinicTimeZone.trim()
+				: internalState.clinicTimeZone;
+
+		internalState = {
+			...internalState,
+			countryCode: patch.countryCode ?? internalState.countryCode,
+			clinicDefaultLocale: nextClinicLocale,
+			staffUiLocale: nextStaffLocale,
+			patientPreferredLocale: nextPatientLocale,
+			currencyCode: patch.currencyCode ?? internalState.currencyCode,
+			patientCurrencyCode:
+				patch.patientCurrencyCode ??
+				patch.currencyCode ??
+				internalState.patientCurrencyCode,
+			toothNotation: patch.toothNotation ?? internalState.toothNotation,
+			clinicTimeZone: nextTimeZone,
+			timeFormatStyle: patch.timeFormatStyle ?? internalState.timeFormatStyle,
+			dateFormatStyle: patch.dateFormatStyle ?? internalState.dateFormatStyle,
+			nameOrderStyle: patch.nameOrderStyle ?? internalState.nameOrderStyle,
+		};
+		commit();
+	};
+
+	const resetToDefaults = (): void => {
+		hydrationSeq += 1;
+		const ruMeta = UI_LOCALE_METADATA["ru-RU"];
+		internalState = {
+			...internalState,
+			countryCode: ruMeta.countryCode,
+			clinicDefaultLocale: "ru-RU",
+			staffUiLocale: "ru-RU",
+			patientPreferredLocale: "ru-RU",
+			currencyCode: ruMeta.defaultCurrency,
+			patientCurrencyCode: ruMeta.defaultCurrency,
+			toothNotation: ruMeta.defaultToothNotation,
+			clinicTimeZone: ruMeta.defaultTimeZone,
+			timeFormatStyle: ruMeta.timeFormatStyle,
+			dateFormatStyle: ruMeta.dateFormatStyle,
+			nameOrderStyle: ruMeta.nameOrderStyle,
 		};
 		commit();
 	};
@@ -636,6 +736,8 @@ export function createI18nStore(options?: CreateI18nStoreOptions): ClinicI18nSto
 		setDateFormatStyle,
 		setNameOrderStyle,
 		applyCountryCompliancePreset,
+		hydrateLocalizationState,
+		resetToDefaults,
 		isLocaleLoaded,
 		t,
 		tPatient,
@@ -651,9 +753,21 @@ export function createI18nStore(options?: CreateI18nStoreOptions): ClinicI18nSto
 	};
 }
 
-export const defaultClinicI18nStore = createI18nStore();
+export const defaultClinicI18nStore = createI18nStore({
+	initialDictionaries: {
+		"ru-RU": {
+			common: ruRuCommon,
+			nav: ruRuNav,
+			auth: ruRuAuth,
+		},
+	},
+});
 
-activeStaffUiLocaleState.current = defaultClinicI18nStore.getSnapshot().staffUiLocale;
+const initialSnapshot = defaultClinicI18nStore.getSnapshot();
+activeStaffUiLocaleState.current = initialSnapshot.staffUiLocale;
+activeStaffUiLocaleState.currencyCode = initialSnapshot.currencyCode;
 defaultClinicI18nStore.subscribe(() => {
-	activeStaffUiLocaleState.current = defaultClinicI18nStore.getSnapshot().staffUiLocale;
+	const snap = defaultClinicI18nStore.getSnapshot();
+	activeStaffUiLocaleState.current = snap.staffUiLocale;
+	activeStaffUiLocaleState.currencyCode = snap.currencyCode;
 });

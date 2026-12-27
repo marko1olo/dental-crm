@@ -1,7 +1,7 @@
 import React, { useMemo } from "react";
 import { Globe, Languages } from "lucide-react";
 import {
-	CURRENCY_SPECS,
+	findCurrencySpec,
 	type TimeFormatStyle,
 	type ToothNotation,
 	type WorldCurrencyCode,
@@ -22,7 +22,12 @@ import {
 	useToothNotation,
 } from "./ClinicLocaleContext";
 import {
-	SUPPORTED_UI_LOCALES,
+	buildCurrencySelectOptions,
+	buildToothNotationSegmentedOptions,
+	buildUiLocaleSelectOptions,
+} from "./localePersistence";
+import {
+	resolveSupportedUiLocale,
 	type SupportedUiLocale,
 	UI_LOCALE_METADATA,
 } from "./types";
@@ -100,53 +105,17 @@ export const ClinicLocaleSwitcherPanel: React.FC<ClinicLocaleSwitcherPanelProps>
 	const { notation, setNotation, formatTooth } = useToothNotation();
 
 	const localeOptions: readonly DenteSelectOption[] = useMemo(
-		() =>
-			SUPPORTED_UI_LOCALES.map((loc) => {
-				const meta = UI_LOCALE_METADATA[loc];
-				return {
-					value: loc,
-					label: `${meta.nativeLabel} (${meta.shortCode})`,
-					description: `${meta.defaultCurrency} • ${meta.defaultTimeZone}`,
-				};
-			}),
+		() => buildUiLocaleSelectOptions(),
 		[],
 	);
 
 	const currencyOptions: readonly DenteSelectOption[] = useMemo(
-		() =>
-			PREVIEW_CURRENCIES.map((code) => {
-				const spec = CURRENCY_SPECS[code];
-				return {
-					value: code,
-					label: `${spec.code} (${spec.symbol})`,
-					description:
-						staffUiLocale === "ru-RU" ? spec.nameRu : spec.nameEn,
-				};
-			}),
+		() => buildCurrencySelectOptions(staffUiLocale, PREVIEW_CURRENCIES),
 		[staffUiLocale],
 	);
 
 	const notationOptions: readonly DenteSegmentedOption<ToothNotation>[] = useMemo(
-		() => [
-			{
-				value: "fdi",
-				label: t("clinical.notationFdi"),
-				shortLabel: "FDI",
-				testId: "i18n-notation-fdi",
-			},
-			{
-				value: "universal",
-				label: t("clinical.notationUniversal"),
-				shortLabel: "Universal",
-				testId: "i18n-notation-universal",
-			},
-			{
-				value: "palmer",
-				label: t("clinical.notationPalmer"),
-				shortLabel: "Palmer",
-				testId: "i18n-notation-palmer",
-			},
-		],
+		() => buildToothNotationSegmentedOptions(t, "i18n-notation"),
 		[t],
 	);
 
@@ -167,15 +136,18 @@ export const ClinicLocaleSwitcherPanel: React.FC<ClinicLocaleSwitcherPanelProps>
 	);
 
 	const handleStaffLocaleChange = (nextLocale: string) => {
-		void setStaffUiLocale(nextLocale as SupportedUiLocale, {
+		void setStaffUiLocale(resolveSupportedUiLocale(nextLocale, staffUiLocale), {
 			syncFormatDefaults: true,
 		});
 	};
 
 	const handlePatientLocaleChange = (nextLocale: string) => {
-		void setPatientPreferredLocale(nextLocale as SupportedUiLocale, {
-			syncFormatDefaults: true,
-		});
+		void setPatientPreferredLocale(
+			resolveSupportedUiLocale(nextLocale, patientPreferredLocale),
+			{
+				syncFormatDefaults: true,
+			},
+		);
 	};
 
 	const activeSamplePatient = getConsistentSamplePatient(patientPreferredLocale);
@@ -223,9 +195,10 @@ export const ClinicLocaleSwitcherPanel: React.FC<ClinicLocaleSwitcherPanelProps>
 						value={currencyCode}
 						options={currencyOptions}
 						onChange={(next) => {
-							const code = next as WorldCurrencyCode;
-							setCurrencyCode(code);
-							setPatientCurrencyCode(code);
+							const spec = findCurrencySpec(next);
+							if (!spec) return;
+							setCurrencyCode(spec.code);
+							setPatientCurrencyCode(spec.code);
 						}}
 					/>
 				</div>
@@ -263,6 +236,7 @@ export const ClinicLocaleSwitcherPanel: React.FC<ClinicLocaleSwitcherPanelProps>
 							size="md"
 							onClick={onApplyPreset}
 							data-testid="i18n-apply-settings-cta"
+							className="max-md:min-h-[44px] w-full md:w-auto"
 						>
 							{t("common.apply")}
 						</DenteButton>

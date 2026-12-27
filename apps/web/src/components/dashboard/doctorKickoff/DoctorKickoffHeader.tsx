@@ -34,15 +34,13 @@ export function DoctorKickoffHeader({
 			>
 				{offlineMode ? (
 					<>
-						<Radio size={13} aria-hidden="true" className="telemetry-icon" />
-						<span>📡 Автономный режим (Локальная сеть)</span>
+						<Radio size={13} aria-hidden="true" className="telemetry-icon shrink-0" />
+						<span>{networkInfo.statusText}</span>
 					</>
 				) : (
 					<>
-						<span className="telemetry-dot" aria-hidden="true">
-							🟢
-						</span>
-						<span>Сервер подключен</span>
+						<span className="telemetry-dot" aria-hidden="true" />
+						<span>{networkInfo.statusText}</span>
 					</>
 				)}
 			</div>

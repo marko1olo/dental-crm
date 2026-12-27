@@ -19,6 +19,7 @@ import {
 import { withSavepoint } from "../../../db/rls.js";
 import { ensureOrganizationCashBoxes } from "../../../db/seeds/seed_cash_and_reasons.js";
 import { serializeBigIntValue } from "../../../core/safeJson.js";
+import { resolveEffectiveCashierFullName } from "../../../services/kkt/resolveCashierFullName.js";
 import type { PaymentProcessingContext, StageStepResult, TenantDb } from "./types.js";
 
 export async function processCashboxLedgerStage(
@@ -142,6 +143,21 @@ export async function processCashboxLedgerStage(
 
 	const resolvedCashKopBig = BigInt(resolvedCashKop);
 	const resolvedElecKopBig = BigInt(resolvedElecKop);
+	const hasAnyCashOperation =
+		(resolvedCashKopBig > 0n && Boolean(cashDeskBox)) ||
+		(resolvedElecKopBig > 0n && Boolean(cashlessBox)) ||
+		(requiredDepositKopecks > 0n && Boolean(cashDeskBox)) ||
+		(requiredBonusKopecks > 0n && Boolean(cashDeskBox)) ||
+		(requiredCertificateKopecks > 0n && Boolean(cashDeskBox)) ||
+		(requiredDmsKopecks > 0n && Boolean(dmsBox));
+	if (ctx.resolvedCashierFullName === undefined && hasAnyCashOperation) {
+		ctx.resolvedCashierFullName = await resolveEffectiveCashierFullName(
+			tx,
+			orgId,
+			body.cashierFullName,
+		);
+	}
+	const operatorName = ctx.resolvedCashierFullName ?? "";
 	const liveBoxBalances = new Map<string, bigint>(
 		boxes.map((b) => [b.id, resolveSafeKop(b.balanceKopecks)]),
 	);
@@ -189,7 +205,7 @@ export async function processCashboxLedgerStage(
 			patientId: resolvedPatientId,
 			kkmDocNumber: receiptNumber,
 			reasonText: reasonTextCash,
-			operatorName: body.cashierFullName || "Кассир",
+			operatorName,
 			metadata: {
 				clientMutationId: effectiveMutationId,
 				cashKopecks: resolvedCashKop,
@@ -224,7 +240,7 @@ export async function processCashboxLedgerStage(
 			patientId: resolvedPatientId,
 			kkmDocNumber: receiptNumber,
 			reasonText: reasonTextElec,
-			operatorName: body.cashierFullName || "Кассир",
+			operatorName,
 			metadata: {
 				clientMutationId: effectiveMutationId,
 				electronicCardKopecks: resolvedElecKop,
@@ -250,7 +266,7 @@ export async function processCashboxLedgerStage(
 			patientId: resolvedPatientId,
 			kkmDocNumber: receiptNumber,
 			reasonText: `Зачёт аванса/депозита пациента: оплата стоматологических услуг (${receiptNumber || "б/н"})`,
-			operatorName: body.cashierFullName || "Кассир",
+			operatorName,
 			metadata: {
 				clientMutationId: effectiveMutationId,
 				tenderType: "deposit",
@@ -272,7 +288,7 @@ export async function processCashboxLedgerStage(
 			patientId: resolvedPatientId,
 			kkmDocNumber: receiptNumber,
 			reasonText: `Зачёт бонусов лояльности пациента: оплата стоматологических услуг (${receiptNumber || "б/н"})`,
-			operatorName: body.cashierFullName || "Кассир",
+			operatorName,
 			metadata: {
 				clientMutationId: effectiveMutationId,
 				tenderType: "bonus",
@@ -294,7 +310,7 @@ export async function processCashboxLedgerStage(
 			patientId: resolvedPatientId,
 			kkmDocNumber: receiptNumber,
 			reasonText: `Зачёт аванса (сертификат №${certificateNumber}): оплата стоматологических услуг (${receiptNumber || "б/н"})`,
-			operatorName: body.cashierFullName || "Кассир",
+			operatorName,
 			metadata: {
 				clientMutationId: effectiveMutationId,
 				tenderType: "certificate",
@@ -320,7 +336,7 @@ export async function processCashboxLedgerStage(
 			patientId: resolvedPatientId,
 			kkmDocNumber: receiptNumber,
 			reasonText: `Оплата по гарантийному письму ДМС (${lockedDmsLetter?.letterNumber || (isEmergencyLetterAlias ? "ЭКСТРЕННО (досылка)" : "б/н")}): стоматологические услуги (${receiptNumber || "б/н"})`,
-			operatorName: body.cashierFullName || "Кассир",
+			operatorName,
 			metadata: {
 				clientMutationId: effectiveMutationId,
 				tenderType: "dms",

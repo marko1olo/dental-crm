@@ -1,5 +1,9 @@
 # 💰 Billing, 54-FZ Fiscal Cashiering & Integrations Highway
 
+> **Срез синхронизации `2026-12-27 (15:55)` (`HEAD = 2f0e33561c` + `5a0406dd` W8 на диске):**
+> - **Политика имени кассира (тег 1021):** SSOT `apps/api/src/services/kkt/resolveCashierFullName.ts` (`resolveEffectiveCashierFullName`). **`"Кассир-администратор"` = `0`** и **`"Кассир / Администратор"` = `0`** во всём `apps/api/src`, **`"Кассир"` = `0`** во всём `apps/api/src/routes/cashbox/**` (`shiftReconciliationRoutes.ts`, `shiftCloseHandler.ts`, `cashboxLedgerStage.ts`, `fiscalQueueStage.ts` — 1 SQL-запрос через `ctx.resolvedCashierFullName`, `""` при пустом штате). Остаток `4` файлов: `v3F1F2FiscalAndFleetRoutes.ts:189`, `paymentSagaEngine.ts:263,298`, `kktProtocolFraming.ts:353` (+ `lanKktDriverService.test.ts:116`), `mcpFiscalHandlers.ts:425,590`.
+> - **СНО и НДС:** `cloudKktFactory.ts` → строгий `normalizeTaxSystem`, `mcpFiscalHandlers.ts` → `0` молчаливых `"vat_none"` (`VAT_RATE_NOT_CONFIGURED`). В очереди на проверку грязные пиры `cloudFiscalProviders.ts:315-321`, `orthoCourseService.ts:555`, `sberbankClient.ts`.
+
 
 > 🧭 **Navigation:** [🗺️ Master Documentation Index (.agents/INDEX.md)](file:///C:/Clinic_MVP/dental-crm/.agents/INDEX.md) | [📚 Documentation Knowledge Hub (docs/README.md)](file:///C:/Clinic_MVP/dental-crm/docs/README.md)
 > Canonical Authority: Mandates 8, 8b, 8c, 8e, 8n in [`.agents/AGENTS.md`](file:///C:/Clinic_MVP/dental-crm/.agents/AGENTS.md) and [`.agents/THE_HAMMER_MASTER_PROMPT.md`](file:///C:/Clinic_MVP/dental-crm/.agents/THE_HAMMER_MASTER_PROMPT.md).  

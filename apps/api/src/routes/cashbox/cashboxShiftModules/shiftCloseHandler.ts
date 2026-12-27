@@ -20,6 +20,7 @@ import {
 import { isValidUuid } from "../../../plugins/idempotencyModules/idempotencyHeaderParser.js";
 import { getRequestIdentity } from "../../../security/identity.js";
 import { LanKktDriverService } from "../../../services/hardware/lanKktDriverService.js";
+import { resolveEffectiveCashierFullName } from "../../../services/kkt/resolveCashierFullName.js";
 import { assertAccountingPeriodOpen } from "../../../services/finance/accountingPeriodsService.js";
 import { resolveEffectiveCashierUserId } from "../cashboxHelpers.js";
 import { closeShiftBodySchema } from "../cashboxSchemas.js";
@@ -149,6 +150,7 @@ export async function handleCloseCashShift(
 				readonly effectiveUserId: string | null;
 				readonly claimedShiftIds: readonly string[];
 				readonly firstShiftNumber: number;
+				readonly effectiveCashierFullName: string;
 		  };
 
 	const preflight = await withTenantWriteCtx(orgId, async (tx): Promise<Phase1Result> => {
@@ -226,10 +228,16 @@ export async function handleCloseCashShift(
 				effectiveUserId,
 				claimedShiftIds: [],
 				firstShiftNumber: 1,
+				effectiveCashierFullName: "",
 			};
 		}
 
-		const cashierName = inputData.cashierFullName || identity.fullName || null;
+		const effectiveCashierFullName = await resolveEffectiveCashierFullName(
+			tx,
+			orgId,
+			inputData.cashierFullName || identity.fullName,
+		);
+		const cashierName = effectiveCashierFullName || null;
 		const claimedShiftIds: string[] = [];
 		for (const shift of claimableShifts) {
 			const prevZ = shift.zReportData;
@@ -257,6 +265,7 @@ export async function handleCloseCashShift(
 			effectiveUserId,
 			claimedShiftIds,
 			firstShiftNumber: claimableShifts[0]?.shiftNumber ?? 1,
+			effectiveCashierFullName,
 		};
 	});
 
@@ -289,7 +298,7 @@ export async function handleCloseCashShift(
 	if (preflight.claimedShiftIds.length > 0) {
 		try {
 			kktZResult = await LanKktDriverService.closeShift({
-				cashierName: inputData.cashierFullName || identity.fullName || "Кассир",
+				cashierName: preflight.effectiveCashierFullName,
 				shiftNumber: preflight.firstShiftNumber,
 			});
 		} catch (err: unknown) {
@@ -377,6 +386,10 @@ export async function handleCloseCashShift(
 				box: typeof cashBoxes.$inferSelect | undefined;
 				reconciliationResult: Awaited<ReturnType<typeof reconcileSingleShift>>;
 			}> = [];
+			const reconciliationInput =
+				inputData.cashierFullName || !preflight.effectiveCashierFullName
+					? inputData
+					: { ...inputData, cashierFullName: preflight.effectiveCashierFullName };
 			for (const shift of closingShifts) {
 				const box = boxMap.get(shift.cashBoxId);
 				const reconciliationResult = await reconcileSingleShift(
@@ -384,7 +397,7 @@ export async function handleCloseCashShift(
 					orgId,
 					shift,
 					box,
-					inputData,
+					reconciliationInput,
 					preflight.effectiveUserId,
 					now,
 				);
@@ -464,8 +477,8 @@ export async function handleCloseCashShift(
 				success: true,
 				message:
 					activeVisitsInChair.length > 0
-						? `Все открытые кассовые смены успешно закрыты со снятием Z-отчетов (${closed.length}). Внимание: в кресле остались незавершенные визиты (${activeVisitsInChair.length}).`
-						: `Все открытые кассовые смены успешно закрыты со снятием Z-отчетов (${closed.length}).`,
+						? `Закрыты все открытые кассовые смены со снятием Z-отчетов (${closed.length}). В кресле остались незавершённые визиты (${activeVisitsInChair.length}).`
+						: `Закрыты все открытые кассовые смены со снятием Z-отчетов (${closed.length}).`,
 				closedShiftsCount: closed.length,
 				shifts: closed,
 				...(activeVisitsInChair.length > 0

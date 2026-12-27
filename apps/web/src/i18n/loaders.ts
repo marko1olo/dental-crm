@@ -1,3 +1,6 @@
+import { ruRuAuth } from "./dictionaries/ru-RU/auth";
+import { ruRuCommon } from "./dictionaries/ru-RU/common";
+import { ruRuNav } from "./dictionaries/ru-RU/nav";
 import {
 	I18N_NAMESPACES,
 	type I18nNamespace,
@@ -25,9 +28,9 @@ function firstExportedDictionary<N extends I18nNamespace>(
 
 const LOCALE_NAMESPACE_LOADERS: Readonly<Record<SupportedUiLocale, LocaleNamespaceLoaders>> = {
 	"ru-RU": {
-		common: () => import("./dictionaries/ru-RU/common").then((m) => m.ruRuCommon),
-		nav: () => import("./dictionaries/ru-RU/nav").then((m) => m.ruRuNav),
-		auth: () => import("./dictionaries/ru-RU/auth").then((m) => m.ruRuAuth),
+		common: () => Promise.resolve(ruRuCommon),
+		nav: () => Promise.resolve(ruRuNav),
+		auth: () => Promise.resolve(ruRuAuth),
 		schedule: () => import("./dictionaries/ru-RU/schedule").then((m) => m.ruRuSchedule),
 		patients: () => import("./dictionaries/ru-RU/patients").then((m) => m.ruRuPatients),
 		clinical: () => import("./dictionaries/ru-RU/clinical").then((m) => m.ruRuClinical),

@@ -78,11 +78,11 @@
 }
 
 .doctor-wallet-chip--active {
-  background: var(--ink);
-  color: var(--paper);
-  border-color: var(--ink);
+  background: var(--primary);
+  color: var(--primary-fg);
+  border-color: var(--primary);
   font-weight: 600;
-  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.12);
+  box-shadow: var(--shadow-1);
 }
 
 .doctor-wallet-chip:active {

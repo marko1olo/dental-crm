@@ -13,6 +13,7 @@ import {
 import { fiscalReceiptQueue, paymentFiscalLineAllocations } from "../../../db/schema.js";
 import { and, eq } from "drizzle-orm";
 import { buildAndPersistMixedPaymentFiscalPayloadInTx } from "../../../services/fiscal/invoiceMixedFiscalBuilder.js";
+import { resolveEffectiveCashierFullName } from "../../../services/kkt/resolveCashierFullName.js";
 import type { CashboxPaymentOutcome, PaymentProcessingContext, TenantTransaction } from "./types.js";
 
 export async function processFiscalQueueStage(
@@ -68,6 +69,14 @@ export async function processFiscalQueueStage(
 	if (effectiveTotalKopecks > 0n) {
 		const totalAdvanceOffsetKop = requiredDepositKopecks + requiredCertificateKopecks;
 		const totalKopNum = Number(effectiveTotalKopecks);
+		if (ctx.resolvedCashierFullName === undefined) {
+			ctx.resolvedCashierFullName = await resolveEffectiveCashierFullName(
+				tx,
+				orgId,
+				body.cashierFullName,
+			);
+		}
+		const cashierFullName = ctx.resolvedCashierFullName;
 		const mixedFiscal = await buildAndPersistMixedPaymentFiscalPayloadInTx(tx, {
 			organizationId: orgId,
 			clinicId: newPayment.clinicId,
@@ -76,7 +85,7 @@ export async function processFiscalQueueStage(
 			visitId: effectiveVisitId,
 			patientId: resolvedPatientId,
 			clientMutationId: effectiveMutationId,
-			cashierFullName: body.cashierFullName || "Кассир",
+			cashierFullName,
 			customerContact: body.customerContact || "",
 			customerName: patientRow?.fullName || patientName,
 			totalKopecks: totalKopNum,

@@ -22,7 +22,9 @@ import {
 import type { TenantDb } from "../../../db/rls.js";
 import { cashBoxes, cashBoxShifts } from "../../../db/schema.js";
 import { ensureOrganizationCashBoxes } from "../../../db/seeds/seed_cash_and_reasons.js";
+import { getRequestIdentity } from "../../../security/identity.js";
 import { LanKktDriverService } from "../../../services/hardware/lanKktDriverService.js";
+import { resolveEffectiveCashierFullName } from "../../../services/kkt/resolveCashierFullName.js";
 import { xReportQueryOrBodySchema } from "../cashboxSchemas.js";
 import { calculateShiftTenderTotals } from "./shiftReconciliationEngine.js";
 
@@ -179,10 +181,17 @@ export function registerShiftReconciliationRoutes(app: FastifyInstance): void {
 			});
 		}
 
-		const cashierFullName = parsed.data.cashierFullName || "Кассир / Администратор";
-		const dbSnapshot = await runWriteTx(async (tx) => {
+		const requestCashierName =
+			parsed.data.cashierFullName || getRequestIdentity(request).fullName;
+		const { dbSnapshot, cashierFullName } = await runWriteTx(async (tx) => {
 			await ensureOrganizationCashBoxes(tx, orgId);
-			return readXReportDbSnapshot(tx, orgId);
+			const resolvedCashierName = await resolveEffectiveCashierFullName(
+				tx,
+				orgId,
+				requestCashierName,
+			);
+			const snapshot = await readXReportDbSnapshot(tx, orgId);
+			return { dbSnapshot: snapshot, cashierFullName: resolvedCashierName };
 		});
 
 		const currentShiftNumber = parsed.data.shiftNumber ?? dbSnapshot.firstShiftNumber;
@@ -228,7 +237,11 @@ export function registerShiftReconciliationRoutes(app: FastifyInstance): void {
 					details: parsed.error.issues,
 				});
 			}
-			const cashierFullName = parsed.data.cashierFullName || "Кассир / Администратор";
+			const cashierFullName = await resolveEffectiveCashierFullName(
+				tx,
+				orgId,
+				parsed.data.cashierFullName || getRequestIdentity(request).fullName,
+			);
 			const dbSnapshot = await readXReportDbSnapshot(tx, orgId);
 			const currentShiftNumber = parsed.data.shiftNumber ?? dbSnapshot.firstShiftNumber;
 			return formatXReportResponse(dbSnapshot, {

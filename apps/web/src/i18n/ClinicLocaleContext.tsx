@@ -7,6 +7,9 @@ import React, {
 } from "react";
 import type { FormatToothDisplayOptions } from "@dental/shared/dental";
 import type { IcuParams, ToothNotation } from "@dental/shared/intl";
+import { onClinicEvent } from "../lib/clinicEventBus";
+import { clientLogger } from "../services/logging/clientLogger";
+import { selectActiveBranchId, useClinicShellStore } from "../store/useClinicShellStore";
 import "./rtlLogical.css";
 import {
 	type ClinicI18nState,
@@ -15,6 +18,13 @@ import {
 	formatToothForUi,
 	parseToothInputToFdi,
 } from "./i18nStore";
+import {
+	clearCachedClinicLocaleSnapshot,
+	hasRealLocaleAuthToken,
+	hydrateClinicLocaleFromServer,
+	readCachedClinicLocalePatch,
+	resolveCurrentLocaleAuthScope,
+} from "./localePersistence";
 import type { I18nKey, I18nNamespace, SupportedUiLocale } from "./types";
 
 export interface ClinicLocaleContextValue extends ClinicI18nState {
@@ -50,23 +60,105 @@ export interface ClinicLocaleProviderProps {
 	readonly children: React.ReactNode;
 	readonly store?: ClinicI18nStore | undefined;
 	readonly syncDocumentDir?: boolean | undefined;
+	readonly hydrateFromServer?: boolean | undefined;
 }
 
 /**
  * Dual-contour localization provider (staffUiLocale vs patientPreferredLocale),
- * lazy chunk preloader, RTL <html dir> manager, and tooth notation context.
+ * lazy chunk preloader, PG18 SettingsV2 hydrator (boot + branch/staff switch),
+ * RTL <html dir> manager, and tooth notation context.
  */
 export const ClinicLocaleProvider: React.FC<ClinicLocaleProviderProps> = ({
 	children,
 	store,
 	syncDocumentDir = true,
+	hydrateFromServer = false,
 }) => {
 	const activeStore = store ?? defaultClinicI18nStore;
+	const activeBranchId = useClinicShellStore(selectActiveBranchId);
 	const snapshot = useSyncExternalStore(
 		activeStore.subscribe,
 		activeStore.getSnapshot,
 		activeStore.getSnapshot,
 	);
+
+	useEffect(() => {
+		if (!hydrateFromServer) return;
+
+		let controller: AbortController | null = null;
+		const runHydration = (branchOverride?: string | null) => {
+			controller?.abort();
+			if (!hasRealLocaleAuthToken()) {
+				clearCachedClinicLocaleSnapshot();
+				activeStore.resetToDefaults();
+				return;
+			}
+			const scope = resolveCurrentLocaleAuthScope({
+				branchId: branchOverride !== undefined ? branchOverride : activeBranchId,
+			});
+			const cachedPatch = readCachedClinicLocalePatch(scope);
+			if (cachedPatch) {
+				void activeStore.hydrateLocalizationState(cachedPatch).catch((err: unknown) => {
+					clientLogger.warn(
+						"[i18n/ClinicLocaleProvider] Failed to apply cached locale snapshot",
+						err,
+						{ module: "i18n" },
+					);
+				});
+			}
+
+			controller = new AbortController();
+			const activeController = controller;
+			void hydrateClinicLocaleFromServer({
+				store: activeStore,
+				organizationId: scope.organizationId,
+				branchId: scope.branchId,
+				userId: scope.userId,
+				signal: activeController.signal,
+			}).catch((err: unknown) => {
+				if (
+					activeController.signal.aborted ||
+					(err instanceof DOMException && err.name === "AbortError")
+				) {
+					return;
+				}
+				clientLogger.warn(
+					"[i18n/ClinicLocaleProvider] Failed to hydrate clinic locale from PG18 SettingsV2",
+					err,
+					{ module: "i18n" },
+				);
+			});
+		};
+
+		runHydration();
+
+		const offBranch = onClinicEvent("branch:changed", (payload) => {
+			const nextBranch =
+				typeof payload === "object" &&
+				payload !== null &&
+				"branchId" in payload &&
+				typeof payload.branchId === "string"
+					? payload.branchId
+					: null;
+			clearCachedClinicLocaleSnapshot();
+			runHydration(nextBranch === "all" ? null : nextBranch);
+		});
+		const offStaff = onClinicEvent("staff:switched", () => {
+			clearCachedClinicLocaleSnapshot();
+			runHydration();
+		});
+		const offAuth = onClinicEvent("auth:changed", () => {
+			clearCachedClinicLocaleSnapshot();
+			runHydration();
+		});
+
+		return () => {
+			controller?.abort();
+			offBranch();
+			offStaff();
+			offAuth();
+		};
+	}, [hydrateFromServer, activeStore, activeBranchId]);
 
 	useEffect(() => {
 		if (!syncDocumentDir || typeof document === "undefined") return;
@@ -85,25 +177,28 @@ export const ClinicLocaleProvider: React.FC<ClinicLocaleProviderProps> = ({
 	useEffect(() => {
 		if (!activeStore.isLocaleLoaded(snapshot.staffUiLocale)) {
 			void activeStore.preloadLocale(snapshot.staffUiLocale).catch((err: unknown) => {
-				console.warn(
-					`[i18n/ClinicLocaleProvider] Failed to preload staff locale "${snapshot.staffUiLocale}":`,
+				clientLogger.warn(
+					`[i18n/ClinicLocaleProvider] Failed to preload staff locale "${snapshot.staffUiLocale}"`,
 					err instanceof Error ? err.message : String(err),
+					{ module: "i18n" },
 				);
 			});
 		}
 		if (!activeStore.isLocaleLoaded(snapshot.patientPreferredLocale)) {
 			void activeStore.preloadLocale(snapshot.patientPreferredLocale).catch((err: unknown) => {
-				console.warn(
-					`[i18n/ClinicLocaleProvider] Failed to preload patient locale "${snapshot.patientPreferredLocale}":`,
+				clientLogger.warn(
+					`[i18n/ClinicLocaleProvider] Failed to preload patient locale "${snapshot.patientPreferredLocale}"`,
 					err instanceof Error ? err.message : String(err),
+					{ module: "i18n" },
 				);
 			});
 		}
 		if (!activeStore.isLocaleLoaded("ru-RU")) {
 			void activeStore.preloadLocale("ru-RU").catch((err: unknown) => {
-				console.warn(
-					"[i18n/ClinicLocaleProvider] Failed to preload fallback ru-RU locale:",
+				clientLogger.warn(
+					"[i18n/ClinicLocaleProvider] Failed to preload fallback ru-RU locale",
 					err instanceof Error ? err.message : String(err),
+					{ module: "i18n" },
 				);
 			});
 		}

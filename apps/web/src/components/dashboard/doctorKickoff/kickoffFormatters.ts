@@ -61,13 +61,13 @@ export function formatNetworkStatusInfo(isOffline: boolean): {
 } {
 	if (isOffline) {
 		return {
-			statusText: "📡 Автономный режим (Локальная сеть)",
+			statusText: "Автономный режим (Локальная сеть)",
 			badgeType: "offline",
 			ariaLabel: "Сетевой статус: Автономный режим (Локальная сеть)",
 		};
 	}
 	return {
-		statusText: "🟢 Сервер подключен",
+		statusText: "Сервер подключен",
 		badgeType: "online",
 		ariaLabel: "Сетевой статус: Сервер подключен и синхронизирован",
 	};

@@ -166,7 +166,7 @@ export function getLocusTransitionDescription(
 	if (isDeciduousFdiToothNumber(toothNumber)) {
 		const succ = getLocusSuccessorToothNumber(toothNumber);
 		return succ !== null
-			? `Сменный локус: молочный зуб #${toothNumber} ➔ постоянный преемник #${succ}`
+			? `Сменный локус: молочный зуб #${toothNumber} → постоянный преемник #${succ}`
 			: null;
 	}
 	const pred = getLocusPredecessorToothNumber(toothNumber);

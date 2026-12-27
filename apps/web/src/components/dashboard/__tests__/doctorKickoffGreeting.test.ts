@@ -110,14 +110,14 @@ describe("Doctor Kickoff & Daily Greeting Suite", () => {
 	describe("4. Network Status Telemetry (Quiet Telemetry / Mandate 8d)", () => {
 		it("returns online badge info when connected", () => {
 			const info = formatNetworkStatusInfo(false);
-			assert.equal(info.statusText, "🟢 Сервер подключен");
+			assert.equal(info.statusText, "Сервер подключен");
 			assert.equal(info.badgeType, "online");
 			assert.ok(info.ariaLabel.includes("Сервер подключен"));
 		});
 
 		it("returns offline / LAN autonomy badge when disconnected", () => {
 			const info = formatNetworkStatusInfo(true);
-			assert.equal(info.statusText, "📡 Автономный режим (Локальная сеть)");
+			assert.equal(info.statusText, "Автономный режим (Локальная сеть)");
 			assert.equal(info.badgeType, "offline");
 			assert.ok(info.ariaLabel.includes("Автономный режим"));
 		});
@@ -142,6 +142,8 @@ describe("Doctor Kickoff & Daily Greeting Suite", () => {
 			assert.ok(html.includes("касса готова"));
 			assert.ok(html.includes("Сервер подключен"));
 			assert.ok(html.includes("telemetry-online"));
+			assert.equal(html.includes("🟢"), false, "Must not render cartoon emoji 🟢");
+			assert.equal(html.includes("📡"), false, "Must not render cartoon emoji 📡");
 		});
 
 		it("renders autonomous offline mode badge when isOffline=true", () => {
@@ -158,6 +160,7 @@ describe("Doctor Kickoff & Daily Greeting Suite", () => {
 			assert.ok(html.includes("telemetry-offline"));
 			assert.ok(html.includes("Автономный режим (Локальная сеть)"));
 			assert.ok(html.includes("2 пациента"));
+			assert.equal(html.includes("📡"), false, "Must not render cartoon emoji 📡");
 		});
 	});
 });

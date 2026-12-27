@@ -138,6 +138,7 @@ describe("Inventory Query & FEFO Goods Receipt Pipeline (Mandate 8s, 8x)", () =>
 			requiredQty: 8,
 			transactionType: "treatment_consumable",
 			defaultUnitCostKopecks: 15000,
+			now: baseTime,
 		});
 
 		assert.strictEqual(deductionResult.needed, 0, "All 8 units must be allocated");
@@ -158,5 +159,126 @@ describe("Inventory Query & FEFO Goods Receipt Pipeline (Mandate 8s, 8x)", () =>
 				{ remainingQty: "7", status: "active" },
 			],
 		);
+	});
+
+	test("5. FEFO batch cost strict parsing preserves honest zero, parses comma rubles, and rejects invalid/ambiguous costs", async () => {
+		const baseTime = new Date("2026-01-01T00:00:00.000Z");
+		const mkBatch = (
+			purchasePricePerUnit: string | null,
+			purchasePricePerUnitKopecks: bigint,
+			id = "batch-cost",
+		): typeof schema.stockBatches.$inferSelect => ({
+			id,
+			organizationId: "org-test-uuid",
+			warehouseId: "wh-main",
+			inventoryItemId: "item-cost",
+			batchNumber: "LOT-COST",
+			expirationDate: "2028-06-01",
+			manufactureDate: null,
+			initialQty: "5",
+			remainingQty: "5",
+			purchasePricePerUnit,
+			purchasePricePerUnitKopecks,
+			status: "active",
+			barcode: null,
+			createdAt: baseTime,
+			updatedAt: baseTime,
+		});
+
+		const noopTx: Parameters<typeof deductFromActiveBatches>[0] = {
+			update: () => ({
+				set: () => ({
+					where: async () => [],
+				}),
+			}),
+		} as Parameters<typeof deductFromActiveBatches>[0];
+
+		// Honest 0.00 free sample MUST stay 0n and NOT be overwritten by defaultUnitCostKopecks
+		const freeSample = await deductFromActiveBatches(noopTx, {
+			organizationId: "org-test-uuid",
+			itemId: "item-cost",
+			activeBatches: [mkBatch("0.00", 0n)],
+			requiredQty: 1,
+			transactionType: "treatment_consumable",
+			defaultUnitCostKopecks: 15000n,
+			now: baseTime,
+		});
+		assert.strictEqual(freeSample.batchTransactions[0]?.unitCostKopecks, 0n);
+
+		// Unset batch ruble price falls back to integer kopecks string default or 0n when null
+		const fromStringDefault = await deductFromActiveBatches(noopTx, {
+			organizationId: "org-test-uuid",
+			itemId: "item-cost",
+			activeBatches: [mkBatch(null, 0n)],
+			requiredQty: 1,
+			transactionType: "treatment_consumable",
+			defaultUnitCostKopecks: "25000",
+			now: baseTime,
+		});
+		assert.strictEqual(fromStringDefault.batchTransactions[0]?.unitCostKopecks, 25000n);
+
+		const fromNullDefault = await deductFromActiveBatches(noopTx, {
+			organizationId: "org-test-uuid",
+			itemId: "item-cost",
+			activeBatches: [mkBatch(null, 0n)],
+			requiredQty: 1,
+			transactionType: "treatment_consumable",
+			defaultUnitCostKopecks: null,
+			now: baseTime,
+		});
+		assert.strictEqual(fromNullDefault.batchTransactions[0]?.unitCostKopecks, 0n);
+
+		// Legacy batch with 0n kopecks and comma-formatted rubles parses via SSOT parseStrictRublesToKopecks
+		const commaRubles = await deductFromActiveBatches(noopTx, {
+			organizationId: "org-test-uuid",
+			itemId: "item-cost",
+			activeBatches: [mkBatch("1234,50", 0n)],
+			requiredQty: 1,
+			transactionType: "treatment_consumable",
+			defaultUnitCostKopecks: 999n,
+			now: baseTime,
+		});
+		assert.strictEqual(commaRubles.batchTransactions[0]?.unitCostKopecks, 123450n);
+
+		// Negative, non-numeric, float, and ambiguous ruble strings in *Kopecks MUST throw RangeError (fail-fast even if batch has price)
+		for (const badDefault of ["1234,50", "abc", "-10", -10, Number.NaN, 12.5]) {
+			await assert.rejects(
+				async () => {
+					await deductFromActiveBatches(noopTx, {
+						organizationId: "org-test-uuid",
+						itemId: "item-cost",
+						activeBatches: [mkBatch("100.00", 10000n)],
+						requiredQty: 1,
+						transactionType: "treatment_consumable",
+						defaultUnitCostKopecks: badDefault,
+						now: baseTime,
+					});
+				},
+				RangeError,
+				`defaultUnitCostKopecks=${String(badDefault)} must throw RangeError`,
+			);
+		}
+
+		// Invalid batch ruble price or negative batch kopecks MUST throw RangeError
+		for (const [badRub, badKop] of [
+			["abc", 0n],
+			["-10", 0n],
+			["100.00", -10n],
+		] as const) {
+			await assert.rejects(
+				async () => {
+					await deductFromActiveBatches(noopTx, {
+						organizationId: "org-test-uuid",
+						itemId: "item-cost",
+						activeBatches: [mkBatch(badRub, badKop)],
+						requiredQty: 1,
+						transactionType: "treatment_consumable",
+						now: baseTime,
+					});
+				},
+				RangeError,
+				`batch(${badRub}, ${badKop}) must throw RangeError`,
+			);
+		}
 	});
 });
