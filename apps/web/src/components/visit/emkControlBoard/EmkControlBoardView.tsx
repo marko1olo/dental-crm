@@ -54,7 +54,7 @@ export function EmkControlBoardView({ board }: EmkControlBoardViewProps) {
 				}}
 			>
 				<RefreshCw size={18} className="animate-spin" />
-				Загрузка журнала контроля качества ЭМК...
+				Загружаем журнал контроля качества медкарт…
 			</div>
 		);
 	}
@@ -94,7 +94,7 @@ export function EmkControlBoardView({ board }: EmkControlBoardViewProps) {
 						}}
 					>
 						<ShieldCheck size={24} style={{ color: "var(--teal, #0d9488)" }} />
-						Контроль качества ЭМК Главным врачом
+						Контроль качества медкарт главным врачом
 					</h2>
 					<p
 						style={{

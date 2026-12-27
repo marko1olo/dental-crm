@@ -233,7 +233,7 @@ describe("Mandate 8e & 8n: Doctor Shift Role Separation Invariant", () => {
 		assert.ok(collapsedHtml.includes('aria-expanded="false"'), "Initial aria-expanded must be false");
 		assert.ok(collapsedHtml.includes("Развернуть"), "Initial label must be Развернуть");
 		assert.equal(
-			collapsedHtml.includes("Загрузка журнала контроля качества ЭМК..."),
+			collapsedHtml.includes("Загружаем журнал контроля качества медкарт…"),
 			false,
 			"Collapsed accordion must not mount EMK board",
 		);
@@ -251,9 +251,10 @@ describe("Mandate 8e & 8n: Doctor Shift Role Separation Invariant", () => {
 		assert.ok(expandedEmkHtml.includes('aria-expanded="true"'));
 		assert.ok(expandedEmkHtml.includes("Свернуть"), "Expanded label must switch to Свернуть");
 		assert.ok(
-			expandedEmkHtml.includes("Загрузка журнала контроля качества ЭМК..."),
+			expandedEmkHtml.includes("Загружаем журнал контроля качества медкарт…"),
 			"Expanding must mount EmkControlBoard",
 		);
+		assert.equal(expandedEmkHtml.includes("ЭМК"), false, "Must not leak EMK acronym into visible UI");
 
 		state = reduceShiftSecondaryAccordionState(state, {
 			type: "select_tab",
@@ -269,7 +270,7 @@ describe("Mandate 8e & 8n: Doctor Shift Role Separation Invariant", () => {
 			),
 		);
 		assert.equal(
-			expandedIntelHtml.includes("Загрузка журнала контроля качества ЭМК..."),
+			expandedIntelHtml.includes("Загружаем журнал контроля качества медкарт…"),
 			false,
 			"Switching to Операционный контроль смены tab must swap tab content",
 		);

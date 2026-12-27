@@ -53,8 +53,8 @@ export const PatientCockpitFeatureGrid: React.FC<PatientCockpitFeatureGridProps>
 		{
 			id: "visit",
 			hash: "visit",
-			label: "Открыть ЭМК и историю",
-			title: "ЭМК / История",
+			label: "Открыть медкарту и историю",
+			title: "Медкарта / История",
 			meta: "Приёмы и зубная карта",
 			icon: <History aria-hidden="true" size={24} className="shrink-0" />,
 		},
@@ -73,7 +73,7 @@ export const PatientCockpitFeatureGrid: React.FC<PatientCockpitFeatureGridProps>
 			hash: "finance",
 			label: "Открыть оплаты",
 			title: "Оплаты",
-			meta: `${money(dashboard?.billingSummary?.totalPaidRub)} · долг ${money(dashboard?.billingSummary?.totalDueRub)}`,
+			meta: `По клинике: ${money(dashboard?.billingSummary?.totalPaidRub)} · долг ${money(dashboard?.billingSummary?.totalDueRub)}`,
 			icon: <CreditCard aria-hidden="true" size={24} className="shrink-0" />,
 		},
 		{

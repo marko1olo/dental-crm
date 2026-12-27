@@ -72,8 +72,8 @@ describe("CBCT-Finance Bridge & Star Protocol Integration Suite", () => {
 			STATUTORY_CBCT_804N.statutoryTitle804n,
 			"Компьютерная томография челюстно-лицевой области",
 		);
-		assert.strictEqual(STATUTORY_CBCT_804N.basePriceRub, 3800);
-		assert.strictEqual(STATUTORY_CBCT_804N.basePriceKopecks, 380000);
+		assert.strictEqual(STATUTORY_CBCT_804N.basePriceRub, 3500);
+		assert.strictEqual(STATUTORY_CBCT_804N.basePriceKopecks, 350000);
 		assert.strictEqual(STATUTORY_CBCT_804N.vatRate, 0);
 		assert.strictEqual(STATUTORY_CBCT_804N.vatExemptionArticle, "пп. 2 п. 2 ст. 149 НК РФ");
 		assert.strictEqual(STATUTORY_CBCT_804N.stageKind, "stage_1_therapy");
@@ -95,17 +95,17 @@ describe("CBCT-Finance Bridge & Star Protocol Integration Suite", () => {
 			assert.strictEqual(res.code, "A06.07.013");
 			assert.ok(res.title.includes("Компьютерная томография челюстно-лицевой области"));
 			assert.ok(res.title.includes("область зуба #46"));
-			assert.strictEqual(res.priceRub, 3800);
+			assert.strictEqual(res.priceRub, 3500);
 
 			// Проверка useVisitStore
 			const visitNoteForm = useVisitStore.getState().visitNoteForm;
 			assert.ok(visitNoteForm.treatmentPlan.includes("A06.07.013"));
-			assert.ok(normalizeSpaces(visitNoteForm.treatmentPlan).includes("3 800 ₽"));
+			assert.ok(normalizeSpaces(visitNoteForm.treatmentPlan).includes("3 500 ₽"));
 
 			// Проверка useDocumentStore
 			const docState = useDocumentStore.getState();
 			assert.ok(docState.completedActServicesSummary.includes("A06.07.013"));
-			assert.strictEqual(docState.completedActTotalRub, "3800");
+			assert.strictEqual(docState.completedActTotalRub, "3500");
 
 			// Проверка события шины
 			assert.ok(capturedInvoiceDetail !== null && typeof capturedInvoiceDetail === "object");
@@ -118,7 +118,7 @@ describe("CBCT-Finance Bridge & Star Protocol Integration Suite", () => {
 			assert.strictEqual(detail.source, "cbct_studio");
 			assert.strictEqual(detail.services.length, 1);
 			assert.strictEqual(detail.services[0].code, "A06.07.013");
-			assert.strictEqual(detail.services[0].priceRub, 3800);
+			assert.strictEqual(detail.services[0].priceRub, 3500);
 		} finally {
 			unsub();
 		}
@@ -151,7 +151,7 @@ describe("CBCT-Finance Bridge & Star Protocol Integration Suite", () => {
 			assert.strictEqual(item.code804n, "A06.07.013");
 			assert.strictEqual(item.phase, 1);
 			assert.strictEqual(item.stageKind, "stage_1_therapy");
-			assert.strictEqual(item.priceRub, 3800);
+			assert.strictEqual(item.priceRub, 3500);
 			assert.ok(item.clinicalRationale?.includes("3D-томография"));
 
 			// Проверка сохранения в localStorage
@@ -162,7 +162,7 @@ describe("CBCT-Finance Bridge & Star Protocol Integration Suite", () => {
 			// Проверка useDocumentStore
 			const docState = useDocumentStore.getState();
 			assert.ok(docState.treatmentPlanStages.includes("A06.07.013"));
-			assert.strictEqual(docState.treatmentPlanEstimatedTotalRub, "3800");
+			assert.strictEqual(docState.treatmentPlanEstimatedTotalRub, "3500");
 
 			// Проверка события шины
 			assert.ok(capturedPlanDetail !== null && typeof capturedPlanDetail === "object");
@@ -200,12 +200,12 @@ describe("CBCT-Finance Bridge & Star Protocol Integration Suite", () => {
 			const td = toastDetail as { text: string; type: string };
 			assert.strictEqual(td.type, "success");
 			assert.ok(td.text.includes("A06.07.013"));
-			assert.ok(normalizeSpaces(td.text).includes("3 800 ₽"));
+			assert.ok(normalizeSpaces(td.text).includes("3 500 ₽"));
 
 			// Счета и акт
 			const docState = useDocumentStore.getState();
-			assert.strictEqual(docState.completedActTotalRub, "3800");
-			assert.strictEqual(docState.treatmentPlanEstimatedTotalRub, "3800");
+			assert.strictEqual(docState.completedActTotalRub, "3500");
+			assert.strictEqual(docState.treatmentPlanEstimatedTotalRub, "3500");
 		} finally {
 			unsubToast();
 		}

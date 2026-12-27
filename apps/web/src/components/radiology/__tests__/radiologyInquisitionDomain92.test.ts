@@ -30,18 +30,18 @@ import { findImplantSpec, buildImplantProstheticSuite } from "../implantSafetyEn
 
 describe("Домен 92: Инквизиционный аудит цифровой радиологии и КЛКТ", () => {
 	describe("1. Мандат 8bm: Копеечные DTO и Номенклатура 804н", () => {
-		it("STATUTORY_CBCT_804N имеет актуальный код A06.07.013 и копейки", () => {
+		it("STATUTORY_CBCT_804N имеет актуальный код A06.07.013 и цену из прайс-листа (3500 ₽)", () => {
 			expect(STATUTORY_CBCT_804N.code804n).toBe("A06.07.013");
-			expect(STATUTORY_CBCT_804N.basePriceRub).toBe(3800);
-			expect(STATUTORY_CBCT_804N.basePriceKopecks).toBe(380000);
+			expect(STATUTORY_CBCT_804N.basePriceRub).toBe(3500);
+			expect(STATUTORY_CBCT_804N.basePriceKopecks).toBe(350000);
 		});
 
 		it("addCbctServiceToVisitFinanceAct возвращает копеечные поля priceKopecks и amountKopecks", () => {
 			const res = addCbctServiceToVisitFinanceAct({ toothFdi: 36 });
 			expect(res.code).toBe("A06.07.013");
-			expect(res.priceRub).toBe(3800);
-			expect(res.priceKopecks).toBe(380000);
-			expect(res.amountKopecks).toBe(380000n);
+			expect(res.priceRub).toBe(3500);
+			expect(res.priceKopecks).toBe(350000);
+			expect(res.amountKopecks).toBe(350000n);
 		});
 
 		it("addCbctSurgicalToVisitFinance возвращает полный хирургический пакет с копейками", () => {

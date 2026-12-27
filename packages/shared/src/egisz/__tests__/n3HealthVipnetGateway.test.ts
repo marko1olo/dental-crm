@@ -470,4 +470,66 @@ describe("N3.Health ViPNet EGISZ Integration Gateway", () => {
 		assert.equal(result.success, true);
 		assert.equal(result.idDocumentGlobal, "11223344-5566-7788-9900-aabbccddeeff");
 	});
+
+	it("should abort EventLog and SOAP requests on timeout and report Russian error messages", async () => {
+		const shortTimeoutConfig: N3HealthVipnetConfig = { ...TEST_CONFIG, timeoutMs: 25 };
+		const abortingFetch: typeof fetch = (_input, init) =>
+			new Promise<Response>((_resolve, reject) => {
+				const sig = init?.signal;
+				assert.ok(sig, "fetch must receive AbortSignal for timeout protection");
+				if (sig.aborted) {
+					reject(new DOMException("The operation was aborted.", "AbortError"));
+					return;
+				}
+				sig.addEventListener("abort", () => {
+					reject(new DOMException("The operation was aborted.", "AbortError"));
+				}, { once: true });
+			});
+
+		const gateway = new N3HealthVipnetGateway(shortTimeoutConfig, abortingFetch);
+
+		const statusRes = await gateway.eventLog.getDocumentStatus("DOC-TIMEOUT-1");
+		assert.equal(statusRes.status, "ERROR");
+		assert.match(statusRes.errorMessage ?? "", /Сетевая ошибка EventLog API:/);
+
+		const reexportRes = await gateway.eventLog.queueForReexport("DOC-TIMEOUT-1", "REMD");
+		assert.equal(reexportRes.success, false);
+		assert.match(reexportRes.message, /Сбой вызова reexport:/);
+
+		const statsRes = await gateway.eventLog.getQueueStats();
+		assert.equal(statsRes.errorCount, 0);
+		assert.equal(statsRes.remdQueueCount, 0);
+
+		const soapRes = await gateway.emkAddDocument(SAMPLE_EMK_PAYLOAD);
+		assert.equal(soapRes.success, false);
+		assert.equal(soapRes.httpStatusCode, 0);
+		assert.match(soapRes.faultString ?? "", /Сетевой сбой при обращении к ViPNet сервису:/);
+	});
+
+	it("should return structured Russian error messages on network rejection", async () => {
+		const failingFetch: typeof fetch = async () => {
+			throw new TypeError("fetch failed: ECONNREFUSED");
+		};
+		const gateway = new N3HealthVipnetGateway(TEST_CONFIG, failingFetch);
+
+		const statusRes = await gateway.eventLog.getDocumentStatus("DOC-NET-ERR");
+		assert.equal(statusRes.status, "ERROR");
+		assert.match(statusRes.errorMessage ?? "", /ECONNREFUSED/);
+
+		const reexportRes = await gateway.eventLog.queueForReexport("DOC-NET-ERR", "IEMK");
+		assert.equal(reexportRes.success, false);
+		assert.match(reexportRes.message, /ECONNREFUSED/);
+
+		const soapRes = await gateway.emkAddDocument(SAMPLE_EMK_PAYLOAD);
+		assert.equal(soapRes.success, false);
+		assert.equal(soapRes.httpStatusCode, 0);
+		assert.match(soapRes.faultString ?? "", /Сетевой сбой при обращении к ViPNet сервису:.*ECONNREFUSED/);
+
+		const http500Status = await new N3EventLogClient(
+			TEST_CONFIG,
+			async () => new Response("boom", { status: 503, statusText: "Service Unavailable" }),
+		).getDocumentStatus("DOC-503");
+		assert.equal(http500Status.status, "ERROR");
+		assert.match(http500Status.errorMessage ?? "", /HTTP 503/);
+	});
 });
