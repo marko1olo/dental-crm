@@ -130,7 +130,14 @@ describe("Red Team Inquisition: Quick Expense & Managerial P&L Invariants", () =
 					const body: unknown = JSON.parse(String(init.body));
 					const bodyObj = body && typeof body === "object" && !Array.isArray(body) ? body : {};
 					return new Response(
-						JSON.stringify({ success: true, data: { id: "mock-exp-1", ...bodyObj } }),
+						JSON.stringify({
+							success: true,
+							data: {
+								id: "01950000-0000-7000-8000-00000000e001",
+								organizationId: "01950000-0000-7000-8000-000000000001",
+								...bodyObj,
+							},
+						}),
 						{ status: 200, headers: { "content-type": "application/json" } },
 					);
 				}

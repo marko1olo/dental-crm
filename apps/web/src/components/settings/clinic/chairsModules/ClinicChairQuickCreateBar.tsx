@@ -48,12 +48,11 @@ export const ClinicChairQuickCreateBar: React.FC<ClinicChairQuickCreateBarProps>
 				<DenteButton
 					aria-label="Добавить кресло или кабинет"
 					variant="secondary"
-					className="icon-button w-9 min-w-[36px] max-md:w-11 max-md:min-w-[44px] px-0 shrink-0"
+					leftIcon={<Plus aria-hidden="true" size={18} />}
+					className="shrink-0"
 					type="button"
 					onClick={() => handleAddChair()}
-				>
-					<Plus aria-hidden="true" size={18} />
-				</DenteButton>
+				/>
 			</div>
 
 			<div className="flex items-center gap-1.5 flex-wrap">
@@ -85,11 +84,11 @@ export const ClinicChairQuickCreateBar: React.FC<ClinicChairQuickCreateBarProps>
 				</DenteButton>
 			</div>
 
-			<div role="toolbar" className="role-picker equipment-picker flex items-center gap-1.5" aria-label="Оборудование кресла">
+			<div role="toolbar" className="role-picker equipment-picker flex flex-wrap items-center gap-2" aria-label="Оборудование кресла">
 				<span className="text-[11px] text-[var(--ink-muted)] font-semibold mr-1">Оснащение:</span>
 				<DenteButton
-					variant={newChairHasXraySensor ? "primary" : "secondary"}
-					className="px-3 text-xs font-semibold"
+					variant="secondary"
+					className={`px-3 text-xs font-semibold ${newChairHasXraySensor ? "border-[var(--primary)] bg-[var(--teal-surface)] text-[var(--primary)]" : ""}`.trim()}
 					type="button"
 					aria-pressed={newChairHasXraySensor}
 					onClick={() => setNewChairHasXraySensor((v: boolean) => !v)}
@@ -97,8 +96,8 @@ export const ClinicChairQuickCreateBar: React.FC<ClinicChairQuickCreateBarProps>
 					RVG визиограф
 				</DenteButton>
 				<DenteButton
-					variant={newChairHasMicroscope ? "primary" : "secondary"}
-					className="px-3 text-xs font-semibold"
+					variant="secondary"
+					className={`px-3 text-xs font-semibold ${newChairHasMicroscope ? "border-[var(--primary)] bg-[var(--teal-surface)] text-[var(--primary)]" : ""}`.trim()}
 					type="button"
 					aria-pressed={newChairHasMicroscope}
 					onClick={() => setNewChairHasMicroscope((v: boolean) => !v)}
@@ -106,8 +105,8 @@ export const ClinicChairQuickCreateBar: React.FC<ClinicChairQuickCreateBarProps>
 					Микроскоп
 				</DenteButton>
 				<DenteButton
-					variant={newChairHasSurgeryKit ? "primary" : "secondary"}
-					className="px-3 text-xs font-semibold"
+					variant="secondary"
+					className={`px-3 text-xs font-semibold ${newChairHasSurgeryKit ? "border-[var(--primary)] bg-[var(--teal-surface)] text-[var(--primary)]" : ""}`.trim()}
 					type="button"
 					aria-pressed={newChairHasSurgeryKit}
 					onClick={() => setNewChairHasSurgeryKit((v: boolean) => !v)}

@@ -92,7 +92,7 @@ export const ClinicChairCard: React.FC<ClinicChairCardProps> = ({
 					updateChairScheduleDay={updateChairScheduleDay}
 				/>
 
-				<div className="flex items-center justify-between pt-2 border-t border-[var(--line)]">
+				<div className="flex flex-wrap items-center justify-between gap-2 pt-2 border-t border-[var(--line)]">
 					<span className={`text-xs font-semibold ${scheduleSaveState === "saved" ? "text-teal-600" : scheduleSaveState === "error" ? "text-rose-600" : "text-amber-600"}`}>
 						{scheduleSaveLabel}
 					</span>
@@ -105,7 +105,7 @@ export const ClinicChairCard: React.FC<ClinicChairCardProps> = ({
 							onClick={() => void saveChairSchedule(chair.id)}
 							disabled={scheduleSaving}
 						>
-							{scheduleSaving ? "Сохраняю…" : "Сохранить график"}
+							{scheduleSaving ? "Сохранение" : "Сохранить график"}
 						</DenteButton>
 						<DenteButton
 							variant="destructive"

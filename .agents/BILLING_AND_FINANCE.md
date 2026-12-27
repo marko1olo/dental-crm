@@ -1,6 +1,7 @@
 # 💰 Billing, 54-FZ Fiscal Cashiering & Integrations Highway
 
-> **Срез синхронизации `2026-12-27 (Wave 2, HEAD = 63b015aa4e)`:**
+> **Срез синхронизации `2026-12-27 (Wave 3, HEAD = 00f41f7d16 → a9b0f39be8)`:** **`00f41f7d16`** (`wire-bank-pnl` R2 `ACCEPT 9.7/10`, `BankStatements` CP1251, `PnlExpensesJournal` `formatDateRu` + `44px`, `-7 ZERO_UI`, `multi 230→228`, `DELETE /api/expenses/:id { id }`, `PnlActionFooter` privacy); **`fd0dbf0517`** (`hamiltonAllocator` `Object.hasOwn` guard). **Slot #6:** `quickExpenseAndManagerialPnlInquisition.test.ts #4` (UUID мок под `expenseRecordSchema`) и `waveF1` (`PnlActionFooter` privacy/export) — `PASS ×2`.
+> *Ранее (`Wave 2, HEAD = 63b015aa4e`):*
 > - **✅ `4a9d971bed` (`24` ф., `+999/-561`):** **`14/14` `mapVatRateTo*` → SSOT**, устранены **`3` RF acquiring `vat12` HTTP 400 бага**, Stripe strict `Amount` (`2 → 0`), **`API_TSC_OK`**. **✅ `3596fc8f44`:** `slashed-zero` фикс баланса.
 > - **🔴 Открыто:** `packages/shared/src/finance/hamiltonAllocator.ts:242-244` (`normalizeHamiltonVatRate` возвращает `VAT_RATE_ALIAS_MAP[rate]` без `Object.hasOwn`); противоречие **`web_font_mono_money_slashed_zero=206/95`** (`GEMINI.md` Мандат 10 + `frontendUiInquisition.test.tsx:601` `font-mono` vs `apps/web/src/styles/checkoutStyles/checkoutLayout.css:103-108` `var(--font-sans)`).
 > *Ранее (`21:18`, `HEAD = d6b246a825`, `2e066974ac`, `0d03eaa55c`, `c157e7ac1e`, `f697a0f59f`; архив разделов 7–10, 12–16 в [`.agents/_archive/BILLING_AND_FINANCE_ARCHIVE.md`](file:///C:/Clinic_MVP/dental-crm/.agents/_archive/BILLING_AND_FINANCE_ARCHIVE.md), `708→308L`):*

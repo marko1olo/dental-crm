@@ -8,6 +8,7 @@
 import React, { useState } from "react";
 import type { Chair } from "@dental/shared";
 import { useAppLogicContext } from "../../../contexts/AppLogicContext";
+import { countLabel } from "../../../lib/russianPlural";
 import { ClinicChairEditModal } from "./chairsModules/ClinicChairEditModal";
 import { ClinicChairQuickCreateBar } from "./chairsModules/ClinicChairQuickCreateBar";
 import { ClinicChairsList } from "./chairsModules/ClinicChairsList";
@@ -58,7 +59,7 @@ export const SettingsClinicChairsSection: React.FC<SettingsClinicChairsSectionPr
 					</p>
 				</div>
 				<span className="status-pill status-confirmed px-2.5 py-1 rounded-full text-xs font-bold bg-[var(--teal-surface)] text-[var(--primary)] border border-[var(--line)]">
-					{typedChairs.length} {typedChairs.length === 1 ? "кресло" : "кресел"}
+					{countLabel(typedChairs.length, "кресло", "кресла", "кресел")}
 				</span>
 			</div>
 

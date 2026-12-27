@@ -1,5 +1,6 @@
 import React from "react";
-import { DenteButton, DenteInput } from "../../../ui";
+import { DenteButton, DenteSelect } from "../../../ui";
+import { buildChairTimeOptions } from "./chairTimeOptions";
 
 interface ClinicChairShiftBarProps {
 	chairId: string;
@@ -51,31 +52,35 @@ export const ClinicChairShiftBar: React.FC<ClinicChairShiftBarProps> = ({
 				</DenteButton>
 			</div>
 
-			<div className="flex items-center gap-2 text-xs">
+			<div className="flex flex-wrap items-center gap-2 text-xs">
 				<div className="flex items-center gap-1 text-[var(--ink)] font-medium">
 					<span>С:</span>
-					<DenteInput
-						type="time"
-						aria-label="Начало смены"
+					<DenteSelect
+						ariaLabel="Начало смены"
+						testId={`chair-shift-start-${chairId}`}
+						options={buildChairTimeOptions(start)}
 						value={start}
-						onChange={(event) =>
+						onChange={(nextStart) =>
 							updateChairScheduleDraft(chairId, {
-								start: event.target.value,
+								start: nextStart,
 							})
 						}
+						className="w-[96px] shrink-0"
 					/>
 				</div>
 				<div className="flex items-center gap-1 text-[var(--ink)] font-medium">
 					<span>До:</span>
-					<DenteInput
-						type="time"
-						aria-label="Окончание смены"
+					<DenteSelect
+						ariaLabel="Окончание смены"
+						testId={`chair-shift-end-${chairId}`}
+						options={buildChairTimeOptions(end)}
 						value={end}
-						onChange={(event) =>
+						onChange={(nextEnd) =>
 							updateChairScheduleDraft(chairId, {
-								end: event.target.value,
+								end: nextEnd,
 							})
 						}
+						className="w-[96px] shrink-0"
 					/>
 				</div>
 			</div>

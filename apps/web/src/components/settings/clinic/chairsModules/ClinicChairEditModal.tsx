@@ -93,7 +93,7 @@ export const ClinicChairEditModal: React.FC<ClinicChairEditModalProps> = ({
 						loading={isSaving}
 						leftIcon={<ShieldCheck size={14} />}
 					>
-						<span>{isSaving ? "Сохраняю..." : "Сохранить"}</span>
+						<span>{isSaving ? "Сохранение" : "Сохранить"}</span>
 					</DenteButton>
 				</div>
 			}

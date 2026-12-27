@@ -1,6 +1,7 @@
 # 🕸️ Том 05C — Топология Маршрутов, Живой `--live` Аудит Fastify, Сироты (`665 → 0`), Динамические `fetch(url)` (`314 → 14`), Клиентские Дубли (`231`) и `Wire to UI` (`H-57` / `MINE-44`)
 
-> **Срез `2026-12-27 (Wave 2, HEAD = 63b015aa4e)`:**
+> **Срез `2026-12-27 (Wave 3, HEAD = 00f41f7d16 → a9b0f39be8)`:** **`29020f5766`** (`agentSessionRoutes` `GET /messages` `404` BOLA, `3` `denteAdminSecretHeaderName` → SSOT); **`00f41f7d16`** (**`-7 ZERO_UI`**, **`MAX_MULTIPLE_IMPLEMENTATIONS 230 → 228`**, `DELETE /api/expenses/:id { id }`, удалён `quickWriteoffCarpulesApi`). **2FP CSS (`Slot #6`):** `documents.css`/`Header.css` без импортов (`FILES_TO_GIT_RM`), `CephalometricAnalysisModal.css` живой (`import()` `:29`).
+> *Ранее (`Wave 2, HEAD = 63b015aa4e`):*
 > - **✅ `6bb0a1f0d4` (`14` ф., `-290L`):** **`strip*AdminSecret 8 → 0`** + `6` dead-route тестов → `0` (*проверено `batch_search`: `function strip(?:Comm|Forbidden)?Admin(?:Secret|Header)` в `apps/web/src` = строго **`1`** (`denteRequestHeaders.ts:172`); старые хиты графа в `6` API-клиентах недействительны*). **✅ `63b015aa4e`:** **`MAX_MULTIPLE_IMPLEMENTATIONS 231 → 230`**.
 > - **🟡 На диске (ждёт L1 `--only`):** (1) `agentSessionRoutes.ts:556-579` (`GET /messages` → `404 NotFound`, `7/7 ×2` + мутация `KILLED`); (2) последние `3` `denteAdminSecretHeaderName` (`clinicalImplantsPassportApi.ts`, `useTelegramTokenValidation.ts`, `AuthOnboardingHelpers.ts`) сведены к SSOT `denteRequestHeaders.ts:128,172` (`0` дублей определения, `29/29 ×2`).
 > *Ранее `2026-12-27 (22:15)` (`HEAD = 0bd2ca989b`):*

@@ -1,6 +1,7 @@
 import React from "react";
 import { ChevronDown } from "lucide-react";
-import { DenteInput } from "../../../ui";
+import { DenteSelect } from "../../../ui";
+import { buildChairTimeOptions } from "./chairTimeOptions";
 import type { WeekdayOption } from "./clinicChairsTypes";
 
 interface ClinicChairPerDayHoursProps {
@@ -42,35 +43,39 @@ export const ClinicChairPerDayHours: React.FC<ClinicChairPerDayHoursProps> = ({
 			>
 				{activeDays.map((day) => {
 					const dayHours = perDay?.[day.value];
+					const dayStart = dayHours?.start ?? defaultStart;
+					const dayEnd = dayHours?.end ?? defaultEnd;
 					return (
 						<div
 							key={`chair-hours-${chairId}-${day.value}`}
-							className="p-2 rounded-lg bg-[var(--paper-soft)] flex items-center justify-between gap-1 text-xs"
+							className="p-2 rounded-lg bg-[var(--paper-soft)] flex flex-wrap items-center justify-between gap-1 text-xs"
 						>
 							<span className="font-bold text-[var(--ink)]">{day.label}</span>
 							<div className="flex items-center gap-1">
-								<DenteInput
-									aria-label={`${day.label}, начало кресла`}
-									type="time"
-									value={dayHours?.start ?? defaultStart}
-									onChange={(event) =>
+								<DenteSelect
+									ariaLabel={`${day.label}, начало кресла`}
+									testId={`chair-day-start-${chairId}-${day.value}`}
+									options={buildChairTimeOptions(dayStart)}
+									value={dayStart}
+									onChange={(nextStart) =>
 										updateChairScheduleDay(chairId, day.value, {
-											start: event.target.value,
+											start: nextStart,
 										})
 									}
-									className="text-xs px-2"
+									className="w-[88px] shrink-0 text-xs"
 								/>
 								<span>–</span>
-								<DenteInput
-									aria-label={`${day.label}, конец кресла`}
-									type="time"
-									value={dayHours?.end ?? defaultEnd}
-									onChange={(event) =>
+								<DenteSelect
+									ariaLabel={`${day.label}, конец кресла`}
+									testId={`chair-day-end-${chairId}-${day.value}`}
+									options={buildChairTimeOptions(dayEnd)}
+									value={dayEnd}
+									onChange={(nextEnd) =>
 										updateChairScheduleDay(chairId, day.value, {
-											end: event.target.value,
+											end: nextEnd,
 										})
 									}
-									className="text-xs px-2"
+									className="w-[88px] shrink-0 text-xs"
 								/>
 							</div>
 						</div>

@@ -1,7 +1,8 @@
 # 🗺️ Frontend Views & UI Interaction Map (DENTE CRM)
 
 
-<!-- DOCS_DRIFT_METRICS: measured_at=2026-12-20 app_views=16 primary_views=15 broken_paths=0 -->
+<!-- DOCS_DRIFT_METRICS: measured_at=2026-12-27 app_views=16 primary_views=15 broken_paths=0 -->
+> **Срез `2026-12-27 (Wave 3, HEAD = a9b0f39be8)`:** **`3592eedcd2`** (`topbar-i18n-rtl` R3 `ACCEPT 9.8/10`, тема `7` локалей, `ru_390` `Оплата (4)`/`Медкарта`, `.dente-rtl-mirror-icon`), **`00f41f7d16`** (`wire-bank-pnl` R2 `ACCEPT 9.7/10`, `BankStatementsModalContent` + `PnlExpensesJournalSection`, `-7 ZERO_UI`, `multi 230→228`), **`a9b0f39be8`** (`max-[768px] 8→0`, `copy-slop 28→3`). **2FP CSS (`Slot #6`):** `components/documents/documents.css` и `components/Header.css` без импортов (`FILES_TO_GIT_RM`, note: `ClinicControlPillView.tsx` ссылается на `dnt-pill-*`); `CephalometricAnalysisModal.css` **живой** (динамический `import()` в `CephalometricAnalysisModalUI.tsx:29`).
 
 > 🧭 **Навигация:** [🗺️ Главный Индекс (.agents/INDEX.md)](file:///C:/Clinic_MVP/dental-crm/.agents/INDEX.md) | [📚 Портал Документации (docs/README.md)](file:///C:/Clinic_MVP/dental-crm/docs/README.md)
 > Канонический статус: Этот документ является исчерпывающим реестром всех представлений, экранов, шторок, модальных окон и студий веб-клиента DENTE (`apps/web/src/`). Он служит обязательной архитектурной картой для разработчиков и субагентов при разработке интерфейса, предотвращая дублирование компонентов, появление «слепых зон» и нарушение 3-уровневой структуры.

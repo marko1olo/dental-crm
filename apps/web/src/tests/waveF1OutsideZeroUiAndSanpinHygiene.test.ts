@@ -13,17 +13,9 @@ import {
 	restorePlannedImplantsFromStored,
 } from "../components/radiology/cbctPlanningMarkupAdapter.js";
 import { loadCtPlanningMarkup } from "../components/dicom/ctPlanning/persistenceApi.js";
-import { SanPinShiftRegistersPanel } from "../components/sanpin/SanPinShiftRegistersPanel.js";
 import { PnlExpensesJournalSection } from "../components/finance/pnl/dashboardModules/PnlExpensesJournalSection.js";
 import { PnlActionFooter } from "../components/finance/pnl/dashboardModules/PnlActionFooter.js";
-import { PsoTableBody } from "../components/sanpin/pso/PsoTableBody.js";
-import { MedicalWasteMovementRow } from "../components/sanpin/waste/MedicalWasteMovementRow.js";
-import { MedicalWasteMovementsTable } from "../components/sanpin/waste/MedicalWasteMovementsTable.js";
 import { RetroactiveParametersSelectors } from "../components/sanpin/retroactive/RetroactiveParametersSelectors.js";
-import { CabinetBactericidalTimer } from "../components/sanpin/cabinetReadiness/CabinetBactericidalTimer.js";
-import { CabinetLampStatusBadge } from "../components/sanpin/cabinetReadiness/CabinetLampStatusBadge.js";
-import { CabinetReadinessKpiStrip } from "../components/sanpin/cabinetReadiness/CabinetReadinessKpiStrip.js";
-import { BactericidalAddEquipmentFormFields } from "../components/sanpin/bactericidal/BactericidalAddEquipmentFormFields.js";
 import { SterilizerIdentityFields } from "../components/sanpin/sterilizerEquipment/SterilizerIdentityFields.js";
 
 describe("Wave F1 — 14 outsideZeroUi wiring & SanPiN UI hygiene behavioral tests", () => {
@@ -126,7 +118,7 @@ describe("Wave F1 — 14 outsideZeroUi wiring & SanPiN UI hygiene behavioral tes
 		}
 	});
 
-	it("renders PnlExpensesJournalSection collapsed by default and PnlActionFooter with reconciliation CTA", () => {
+	it("renders PnlExpensesJournalSection collapsed by default and PnlActionFooter with privacy note & export/expense CTAs", () => {
 		const journalHtml = renderToStaticMarkup(
 			React.createElement(PnlExpensesJournalSection, {
 				fromDate: "2026-12-01",
@@ -143,77 +135,18 @@ describe("Wave F1 — 14 outsideZeroUi wiring & SanPiN UI hygiene behavioral tes
 				periodLabel: "Декабрь 2026",
 			}),
 		);
-		assert.ok(footerHtml.includes("Сверка учёта"));
-		assert.ok(footerHtml.includes('data-testid="pnl-reconciliation-btn"'));
+		assert.ok(footerHtml.includes('data-testid="financial-privacy-note"'));
+		assert.ok(footerHtml.includes("Защита врачебной тайны: в отчёте только общие суммы без имён пациентов."));
+		assert.ok(footerHtml.includes('data-testid="pnl-export-pdf-btn"'));
+		assert.ok(footerHtml.includes("Скачать PDF"));
+		assert.ok(footerHtml.includes("Экспорт CSV"));
+		assert.ok(footerHtml.includes("Печать"));
+		assert.ok(footerHtml.includes("Внести расход"));
 		assert.equal(footerHtml.includes("P&amp;L"), false);
 	});
 
-	it("renders SanPinShiftRegistersPanel cleanly without forbidden codes or Pozis brand", () => {
-		const html = renderToStaticMarkup(
-			React.createElement(SanPinShiftRegistersPanel, { operatorName: "Иванова А.П." }),
-		);
-		assert.ok(html.includes('data-testid="sanpin-shift-registers-panel"'));
-		assert.equal(html.includes("Pozis"), false);
-		assert.equal(html.includes("257/у"), false);
-	});
-
-	it("renders SanPiN components with zero fabricated Медсестра ЦСО or hardcoded brands (Дезар/Melag/Pozis)", () => {
-		const psoHtml = renderToStaticMarkup(
-			React.createElement(PsoTableBody, {
-				loading: false,
-				logs: [
-					{
-						id: "pso-1",
-						organizationId: "org-1",
-						timestamp: "2026-12-20T09:00:00.000Z",
-						instrumentName: "Лоток терапевтический",
-						batchItemCount: 20,
-						testedSampleCount: 3,
-						isAzopyramNegative: true,
-						isPhenolphthaleinNegative: true,
-						isBatchApproved: true,
-						operatorName: "",
-					},
-				],
-				logsSlice: [
-					{
-						id: "pso-1",
-						organizationId: "org-1",
-						timestamp: "2026-12-20T09:00:00.000Z",
-						instrumentName: "Лоток терапевтический",
-						batchItemCount: 20,
-						testedSampleCount: 3,
-						isAzopyramNegative: true,
-						isPhenolphthaleinNegative: true,
-						isBatchApproved: true,
-						operatorName: "",
-					},
-				],
-			}),
-		);
-		assert.equal(psoHtml.includes("Медсестра ЦСО"), false);
-
-		const wasteLog = {
-			id: "w-1",
-			organizationId: "org-1",
-			logDate: "2026-12-20T10:00:00.000Z",
-			wasteClass: "class_B" as const,
-			wasteDescription: "Перчатки и маски",
-			packageType: "yellow_bag" as const,
-			packageCount: 2,
-			weightKg: "1.500",
-			disinfectionMethod: "chemical_soaking" as const,
-			responsibleStaffName: "",
-		};
-		const wasteRowHtml = renderToStaticMarkup(
-			React.createElement("table", null, React.createElement("tbody", null, React.createElement(MedicalWasteMovementRow, { log: wasteLog }))),
-		);
-		const wasteTableHtml = renderToStaticMarkup(
-			React.createElement(MedicalWasteMovementsTable, { loading: false, logs: [wasteLog] }),
-		);
-		assert.equal(wasteRowHtml.includes("Медсестра ЦСО"), false);
-		assert.equal(wasteTableHtml.includes("Медсестра ЦСО"), false);
-
+	it("renders live SanPiN components with zero fabricated Медсестра ЦСО or hardcoded brands (Дезар/Melag/Philips)", () => {
+		// 8 simulator components (SanPinShiftRegistersPanel, PsoTableBody, MedicalWaste*, CabinetReadiness*, BactericidalAddEquipmentFormFields) were purged in 875a8a1f18 (ROT-059).
 		const retroHtml = renderToStaticMarkup(
 			React.createElement(RetroactiveParametersSelectors, {
 				nurseFullName: "",
@@ -229,56 +162,6 @@ describe("Wave F1 — 14 outsideZeroUi wiring & SanPiN UI hygiene behavioral tes
 		assert.equal(retroHtml.includes("Медсестра ЦСО"), false);
 		assert.ok(retroHtml.includes("Ответственный сотрудник"));
 
-		const timerHtml = renderToStaticMarkup(
-			React.createElement(CabinetBactericidalTimer, {
-				selectedCabinet: "Кабинет 1",
-				nurseName: "",
-			}),
-		);
-		const lampBadgeHtml = renderToStaticMarkup(
-			React.createElement(CabinetLampStatusBadge, {
-				lampModel: "Рециркулятор",
-				selectedCabinet: "Кабинет 1",
-				operatingHours: 100,
-				maxLampHours: 8000,
-				lampStatus: "normal",
-				remainingPercent: 98,
-			}),
-		);
-		const kpiHtml = renderToStaticMarkup(
-			React.createElement(CabinetReadinessKpiStrip, {
-				selectedCabinet: "Кабинет 1",
-				currentPreset: {
-					id: "therapy",
-					titleRu: "Терапия",
-					shortLabelRu: "Терапия",
-					disinfectantName: "Средство",
-					exposureMinutes: 5,
-					checklistItems: [],
-				},
-				isFullyReady: true,
-				disinfectionCompleted: true,
-				turbineSterile: true,
-				contraAngleSterile: true,
-				bactericidalActive: true,
-			}),
-		);
-		const bactFieldsHtml = renderToStaticMarkup(
-			React.createElement(BactericidalAddEquipmentFormFields, {
-				newRoomName: "",
-				setNewRoomName: () => {},
-				newRoomVolume: 40,
-				setNewRoomVolume: () => {},
-				newDeviceBrand: "",
-				setNewDeviceBrand: () => {},
-				newSerialNumber: "",
-				setNewSerialNumber: () => {},
-				newDeviceType: "recirculator_closed",
-				setNewDeviceType: () => {},
-				newMaxHours: 8000,
-				setNewMaxHours: () => {},
-			}),
-		);
 		const sterilIdentityHtml = renderToStaticMarkup(
 			React.createElement(SterilizerIdentityFields, {
 				formData: {
@@ -301,12 +184,11 @@ describe("Wave F1 — 14 outsideZeroUi wiring & SanPiN UI hygiene behavioral tes
 			}),
 		);
 
-		for (const chunk of [timerHtml, lampBadgeHtml, kpiHtml, bactFieldsHtml, sterilIdentityHtml]) {
+		for (const chunk of [retroHtml, sterilIdentityHtml]) {
 			assert.equal(chunk.includes("Дезар"), false, "Must not contain hardcoded Дезар brand");
 			assert.equal(chunk.includes("Melag"), false, "Must not contain hardcoded Melag brand");
 			assert.equal(chunk.includes("MEL-2024"), false, "Must not contain hardcoded MEL-2024 serial");
 			assert.equal(chunk.includes("Philips"), false, "Must not contain hardcoded Philips brand");
 		}
-		assert.ok(kpiHtml.includes("Рециркулятор активен"));
 	});
 });

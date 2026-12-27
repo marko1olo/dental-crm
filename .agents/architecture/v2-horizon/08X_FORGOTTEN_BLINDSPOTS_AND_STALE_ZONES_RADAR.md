@@ -1,6 +1,8 @@
 # 🕳️ DENTE CRM — ТОМ `08X`: Радар Забытых Слепых Зон и Давно Нетронутых Углов (`Forgotten Blindspots Radar`)
 
-> **Статус:** ЖИВОЙ РАДАР АУДИТА (`2026-12-24`, создан после инцидента с `08W` — стоило наобум открыть пароли/PIN/сессии, как там нашлось 6 критических багов, потому что туда давно никто не заглядывал).
+> **Статус:** ЖИВОЙ РАДАР АУДИТА (`2026-12-24`, обновлён `2026-12-27 Wave 3`, `HEAD = a9b0f39be8`).
+> - **Закрыто Wave 3:** `00f41f7d16` (`BankStatementsModalContent` с **`base64-windows-1251`**, `PnlExpensesJournal`, `DELETE /api/expenses/:id { id }`, `PnlActionFooter` privacy, сняты `Osstem` и `quickWriteoffCarpulesApi`), `fd0dbf0517` (`hamiltonAllocator` prototype guard, сняты `E.max`/`Ультракаин Д-С`/6 пресетов `CopilotSettingsPersonaTab`, `61.55×` `inventoryDeductionRunner`, `7.98×` `findTroubleshooting`), `29020f5766` (`agentSessionRoutes` `GET /messages` `404` BOLA, `canReadMobileAppSettingsRole`), `a9b0f39be8` (`copy-slop 28→3`, `max-[768px] 8→0`).
+> - **2FP CSS (`Slot #6`):** `documents.css` и `Header.css` (0 импортов; но `ClinicControlPillView.tsx` использует классы `dnt-pill-dot--*`/`dnt-pill-divider`, сверить перед сносом `Header.css`), `CephalometricAnalysisModal.css` **живой** (`import()` в `CephalometricAnalysisModalUI.tsx:29`). Новые зоны радара от `V20`: **`28` коллизий** unlayered `display:* vs hidden`, **`max-md:`** (`419` ф./`2069` хитов).
 > **Зачем нужен этот документ:** Не тратить ресурс роя на полировку одних и тех же любимых экранов (Расписание, Одонтограмма, Копилот, Касса), пока в «тёмных углах» проекта лежат модули, написанные один раз и забытые, которые взорвутся в **День 1** живой клиники.
 > **Как использовать:** На каждый свободный слот берём 1 зону из реестра ниже (сверху вниз по приоритету `P0/P1`), делаем быстрый Read-Only X-Ray (`15–20 мин`), фиксируем реальные `[ФАЙЛ:СТРОКА]` баги (честно помечая чистое как `[ПРОВЕРЕНО: ЧИСТО]`) и сразу сжигаем отдельной сквозной волной.
 

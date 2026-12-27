@@ -1,4 +1,8 @@
-# 🔎 DENTE CRM — Инструментальный Аудит Реального Прогресса Всех Планов (Live Cut `2026-12-15`)
+# 🔎 DENTE CRM — Инструментальный Аудит Реального Прогресса Всех Планов (Live Cut `2026-12-27`, база `2026-12-15`)
+
+> **Срез `2026-12-27 (Wave 3, HEAD = 00f41f7d16 → a9b0f39be8)`:**
+> - **Запушены после `29020f5766`:** `3592eedcd2` (`topbar-i18n-rtl` R3 `ACCEPT 9.8/10`, `27` ф.), `00a6a84584` (`Guard-Hardener V20`, `--iron-gate 5→8`, `205/205`, `8/8` мутантов, `28` коллизий unlayered `display:* vs hidden`, `max-md:` `419` ф./`2069` хитов), `fd0dbf0517` (`hamiltonAllocator` `Object.hasOwn`, `61.55×` `inventoryDeductionRunner`, `7.98×` `findTroubleshooting`), `00f41f7d16` (`wire-bank-pnl` R2 `ACCEPT 9.7/10`, `-7 ZERO_UI`, `multi 230→228`, `buildSmartMobileShortName` SSOT), `a9b0f39be8` (`copy-slop 28→3`, `max-[768px] 8→0`).
+> - **На диске (Slot #6):** 4(+1) предсуществующих теста закрыты (`×2 PASS`), 2FP CSS (`documents.css`/`Header.css` сироты, `CephalometricAnalysisModal.css` живой динамический импорт).
 
 > **Метаданные живого среза:**
 > - **Дата и ветка:** `2026-12-15`, ветка `main`, `HEAD = 341e5b6d8b` (вершина DDL в `main` = **`0346`** `W21/0345 + H-54/0346`; свободный слот = **`0347`**; `check:backend-rot=0`, `check:doors=PASS`, `audit:dice=200/200`, `bigint mode:"number"=0`, `x!=0`, `scripts/=201/205`).
