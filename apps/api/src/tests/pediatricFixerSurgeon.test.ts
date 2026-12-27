@@ -405,6 +405,10 @@ describe("Pediatric Fixer Surgeon — Comprehensive Domain 1 Defect Elimination 
 		const infiltrationService = PEDIATRIC_804N_CATALOG.find((s) => s.code === "A11.07.024");
 		assert.ok(infiltrationService, "Инфильтрация кариеса обязана кодироваться как A11.07.024");
 		assert.equal(PEDIATRIC_804N_CATALOG.some((s) => s.code === "A16.07.051"), false, "A16.07.051 — профгигиена, не инфильтрация");
+
+		const cariesService = PEDIATRIC_804N_CATALOG.find((s) => s.code === "A16.07.002.001");
+		assert.ok(cariesService, "Лечение кариеса молочного зуба обязано кодироваться как A16.07.002.001");
+		assert.equal(PEDIATRIC_804N_CATALOG.some((s) => s.code === "A16.07.002.009"), false, "A16.07.002.009 — наложение временной пломбы, не лечение кариеса");
 	});
 
 	// ─── 6. PARENT MEMO IADT TRAUMA & SPACE MAINTAINER SECTIONS ─────────────────

@@ -32,7 +32,7 @@ export interface LegacyFlatCdaParams {
 	patientName?: FlatCdaPersonName | undefined;
 	patientSnils?: string | undefined;
 	patientBirthDate?: string | Date | undefined;
-	patientGender?: "1" | "2" | undefined;
+	patientGender?: "1" | "2" | "0" | "male" | "female" | "other" | "М" | "Ж" | "м" | "ж" | null | undefined;
 	doctorName?: FlatCdaPersonName | undefined;
 	doctorSnils?: string | undefined;
 	doctorPosition?: string | undefined;
@@ -84,6 +84,21 @@ function readPersonName(value: unknown): FlatCdaPersonName {
 	};
 }
 
+function normalizeCdaPatientGender(
+	raw: unknown,
+): "male" | "female" | "other" | null | unknown {
+	if (raw === undefined || raw === null) return null;
+	if (typeof raw !== "string") return raw;
+	const trimmed = raw.trim();
+	if (!trimmed) return null;
+	const lower = trimmed.toLowerCase();
+	if (lower === "male" || lower === "1" || lower === "м" || lower === "m") return "male";
+	if (lower === "female" || lower === "2" || lower === "ж" || lower === "f") return "female";
+	if (lower === "other" || lower === "0") return "other";
+	// Unknown values pass through unchanged so the canonical Zod schema rejects them strictly.
+	return trimmed;
+}
+
 export function validateCdaParams(p: CdaValidationInput): CdaValidationResult {
 	if (!isRecordObject(p)) return canonicalValidateCdaParams(p);
 	const obj = Object.fromEntries(Object.entries(p));
@@ -92,9 +107,7 @@ export function validateCdaParams(p: CdaValidationInput): CdaValidationResult {
 	}
 	const visitDateRaw = readDateOrStr(obj, "visitDate");
 	const patientBirthDateRaw = readDateOrStr(obj, "patientBirthDate");
-	const genderRaw = readStr(obj, "patientGender");
-	const patientGender: "1" | "2" | undefined =
-		genderRaw === "1" || genderRaw === "2" ? genderRaw : undefined;
+	const patientGender = normalizeCdaPatientGender(obj["patientGender"]);
 	const icd10Code = readStr(obj, "icd10Code");
 	const c = {
 		docKind: readStr(obj, "docKind") || "108",

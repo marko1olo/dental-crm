@@ -76,11 +76,11 @@ export const STANDARD_SERVICE_CATALOG: readonly StandardCatalogService[] = [
 
 	// 4. Эндодонтия
 	{ code: "A16.07.030", serviceCode: "A16.07.030", regulatoryCode: "A16.07.030", title: "Инструментальная и медикаментозная обработка корневого канала (1 канал)", category: "endodontics", standardDurationMin: 40 },
-	{ code: "A16.07.030.002", serviceCode: "A16.07.030.002", regulatoryCode: "A16.07.030.002", title: "Инструментальная и медикаментозная обработка корневых каналов (2 канала)", category: "endodontics", standardDurationMin: 60 },
-	{ code: "A16.07.030.003", serviceCode: "A16.07.030.003", regulatoryCode: "A16.07.030.003", title: "Инструментальная и медикаментозная обработка корневых каналов (3 канала)", category: "endodontics", standardDurationMin: 80 },
-	{ code: "A16.07.008", serviceCode: "A16.07.008", regulatoryCode: "A16.07.008", title: "Пломбирование корневого канала зуба гуттаперчей и силером (1 канал)", category: "endodontics", standardDurationMin: 30 },
-	{ code: "A16.07.008.002", serviceCode: "A16.07.008.002", regulatoryCode: "A16.07.008.002", title: "Пломбирование корневых каналов зуба гуттаперчей и силером (2 канала)", category: "endodontics", standardDurationMin: 45 },
-	{ code: "A16.07.008.003", serviceCode: "A16.07.008.003", regulatoryCode: "A16.07.008.003", title: "Пломбирование корневых каналов зуба гуттаперчей и силером (3 канала)", category: "endodontics", standardDurationMin: 60 },
+	{ code: "A16.07.030.002", serviceCode: "A16.07.030.002", regulatoryCode: "A16.07.030.002", title: "Инструментальная и медикаментозная обработка плохо проходимого корневого канала", category: "endodontics", standardDurationMin: 60 },
+	{ code: "A16.07.030.003", serviceCode: "A16.07.030.003", regulatoryCode: "A16.07.030.003", title: "Временное пломбирование лекарственным препаратом корневого канала", category: "endodontics", standardDurationMin: 30 },
+	{ code: "A16.07.008", serviceCode: "A16.07.008", regulatoryCode: "A16.07.008", title: "Пломбирование корневого канала зуба", category: "endodontics", standardDurationMin: 30 },
+	{ code: "A16.07.008.002", serviceCode: "A16.07.008.002", regulatoryCode: "A16.07.008.002", title: "Пломбирование корневого канала зуба гуттаперчивыми штифтами", category: "endodontics", standardDurationMin: 45 },
+	{ code: "A16.07.008.003", serviceCode: "A16.07.008.003", regulatoryCode: "A16.07.008.003", title: "Закрытие перфорации стенки корневого канала зуба", category: "endodontics", standardDurationMin: 60 },
 	{ code: "A16.07.082", serviceCode: "A16.07.082", regulatoryCode: "A16.07.082", title: "Распломбировка корневого канала (паста, гуттаперча, фосфат-цемент)", category: "endodontics", standardDurationMin: 45 },
 	{ code: "A16.07.094", serviceCode: "A16.07.094", regulatoryCode: "A16.07.094", title: "Извлечение фиксированного инородного тела (штифта, отломка инструмента) из канала", category: "endodontics", standardDurationMin: 60 },
 
@@ -93,7 +93,7 @@ export const STANDARD_SERVICE_CATALOG: readonly StandardCatalogService[] = [
 	{ code: "A16.07.097", serviceCode: "A16.07.097", regulatoryCode: "A16.07.097", title: "Наложение шва на слизистую оболочку рта", category: "surgery", standardDurationMin: 15 },
 	{ code: "A16.07.011", serviceCode: "A16.07.011", regulatoryCode: "A16.07.011", title: "Вскрытие подслизистого или поднадкостничного очага воспаления (периостотомия)", category: "surgery", standardDurationMin: 30 },
 	{ code: "A16.07.054", serviceCode: "A16.07.054", regulatoryCode: "A16.07.054", title: "Внутрикостная дентальная имплантация", category: "surgery", standardDurationMin: 60 },
-	{ code: "A16.07.006.002", serviceCode: "A16.07.006.002", regulatoryCode: "A16.07.006.002", title: "Установка титанового формирователя десны", category: "surgery", standardDurationMin: 20 },
+	{ code: "A16.07.054.002", serviceCode: "A16.07.054.002", regulatoryCode: "A16.07.054.002", title: "Установка титанового формирователя десны", category: "surgery", standardDurationMin: 20 },
 	{ code: "A16.07.041", serviceCode: "A16.07.041", regulatoryCode: "A16.07.041", title: "Костная пластика челюстно-лицевой области (синус-лифтинг закрытый/открытый)", category: "surgery", standardDurationMin: 90 },
 
 	// 6. Ортопедия и коронки
@@ -113,10 +113,10 @@ export const STANDARD_SERVICE_CATALOG: readonly StandardCatalogService[] = [
 	{ code: "A16.07.039", serviceCode: "A16.07.039", regulatoryCode: "A16.07.039", title: "Закрытый кюретаж при заболеваниях пародонта в области зуба", category: "hygiene", standardDurationMin: 20 },
 
 	// 8. Ортодонтия
-	{ code: "B01.066.001", serviceCode: "B01.066.001", regulatoryCode: "B01.066.001", title: "Прием (осмотр, консультация) врача-ортодонта первичный", category: "orthodontics", standardDurationMin: 40 },
+	{ code: "B01.063.001", serviceCode: "B01.063.001", regulatoryCode: "B01.063.001", title: "Прием (осмотр, консультация) врача-ортодонта первичный", category: "orthodontics", standardDurationMin: 40 },
 	{ code: "A16.07.048", serviceCode: "A16.07.048", regulatoryCode: "A16.07.048", title: "Фиксация вестибулярной брекет-системы на одну челюсть", category: "orthodontics", standardDurationMin: 90 },
-	{ code: "A16.07.047", serviceCode: "A16.07.047", regulatoryCode: "A16.07.047", title: "Активация съемного / несъемного ортодонтического аппарата (смена дуги/эластиков)", category: "orthodontics", standardDurationMin: 30 },
-	{ code: "A16.07.049", serviceCode: "A16.07.049", regulatoryCode: "A16.07.049", title: "Изготовление и установка ортодонтической ретенционной каппы", category: "orthodontics", standardDurationMin: 30 },
+	{ code: "A16.07.047", serviceCode: "A16.07.047", regulatoryCode: "A16.07.047", title: "Ортодонтическая коррекция съемным ортодонтическим аппаратом", category: "orthodontics", standardDurationMin: 30 },
+	{ code: "A16.07.047.001", serviceCode: "A16.07.047.001", regulatoryCode: "A16.07.047.001", title: "Изготовление и установка съемной ортодонтической ретенционной каппы", category: "orthodontics", standardDurationMin: 30 },
 ];
 
 /**
@@ -205,8 +205,8 @@ export const CLINICAL_QUICK_BUNDLES: readonly ClinicalQuickBundle[] = [
 		items: [
 			{ id: "anesthesia", serviceCode: "B01.003.004.002", regulatoryCode: "B01.003.004.002", title: "Проводниковая анестезия", category: "Анестезия", defaultPriceRub: 900, defaultSelected: true },
 			{ id: "rubberdam", serviceCode: "INT-COFFERDAM", title: "Наложение коффердама на моляр", category: "Терапия", defaultPriceRub: 1200, defaultSelected: true },
-			{ id: "prep_3canals", serviceCode: "A16.07.030.003", regulatoryCode: "A16.07.030.003", title: "Механическая и медикаментозная обработка 3 каналов", category: "Эндодонтия", defaultPriceRub: 7500, defaultSelected: true },
-			{ id: "obturation_3canals", serviceCode: "A16.07.008.003", regulatoryCode: "A16.07.008.003", title: "Пломбирование 3 каналов гуттаперчей и силером", category: "Эндодонтия", defaultPriceRub: 6000, defaultSelected: true },
+			{ id: "prep_3canals", serviceCode: "A16.07.030.001", regulatoryCode: "A16.07.030.001", title: "Механическая и медикаментозная обработка 3 каналов", category: "Эндодонтия", defaultPriceRub: 7500, defaultSelected: true },
+			{ id: "obturation_3canals", serviceCode: "A16.07.008.002", regulatoryCode: "A16.07.008.002", title: "Пломбирование 3 каналов гуттаперчей и силером", category: "Эндодонтия", defaultPriceRub: 6000, defaultSelected: true },
 			{ id: "xray_control", serviceCode: "A06.07.003", regulatoryCode: "A06.07.003", title: "Прицельная контрольная радиовизиография", category: "Диагностика", defaultPriceRub: 600, defaultSelected: true },
 		],
 	},
@@ -223,7 +223,7 @@ export const CLINICAL_QUICK_BUNDLES: readonly ClinicalQuickBundle[] = [
 		items: [
 			{ id: "anesthesia", serviceCode: "B01.003.004.002", regulatoryCode: "B01.003.004.002", title: "Проводниковая / инфильтрационная анестезия", category: "Анестезия", defaultPriceRub: 900, defaultSelected: true },
 			{ id: "implant_placement", serviceCode: "A16.07.054", regulatoryCode: "A16.07.054", title: "Установка дентального имплантата", category: "Хирургия", defaultPriceRub: 35000, defaultSelected: true },
-			{ id: "healing_abutment", serviceCode: "A16.07.006.002", regulatoryCode: "A16.07.006.002", title: "Установка титанового формирователя десны", category: "Хирургия", defaultPriceRub: 5000, defaultSelected: true },
+			{ id: "healing_abutment", serviceCode: "A16.07.054.002", regulatoryCode: "A16.07.054.002", title: "Установка титанового формирователя десны", category: "Хирургия", defaultPriceRub: 5000, defaultSelected: true },
 			{ id: "xray_control", serviceCode: "A06.07.003", regulatoryCode: "A06.07.003", title: "Рентгенологический контроль позиционирования имплантата", category: "Диагностика", defaultPriceRub: 600, defaultSelected: true },
 		],
 	},

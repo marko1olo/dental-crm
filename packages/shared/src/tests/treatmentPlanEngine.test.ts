@@ -117,15 +117,19 @@ describe("Wave 19: Multi-Option Treatment Plan & Phased Clinical Estimate Engine
 			// Stage 1: Therapy & Sanitation
 			assert.strictEqual(classifyProcedureStage("A16.07.002.001", "Терапия"), "stage_1_therapy");
 			assert.strictEqual(classifyProcedureStage("A16.07.008.003", "Эндодонтия"), "stage_1_therapy");
-			assert.strictEqual(classifyProcedureStage("A16.07.050", "Гигиена"), "stage_1_therapy");
+			assert.strictEqual(classifyProcedureStage("A16.07.051", "Гигиена"), "stage_1_therapy");
 			assert.strictEqual(classifyProcedureStage("A16.07.051", "Пародонтология"), "stage_1_therapy");
-			assert.strictEqual(classifyProcedureStage("A11.07.012", "Анестезия"), "stage_1_therapy");
+			assert.strictEqual(classifyProcedureStage("B01.003.004.005", "Анестезия"), "stage_1_therapy");
+			assert.strictEqual(classifyProcedureStage("A11.07.012", "Глубокое фторирование"), "stage_1_therapy");
 
 			// Stage 2: Surgery & Implantation
 			assert.strictEqual(classifyProcedureStage("A16.07.001.002", "Хирургия"), "stage_2_surgery");
 			assert.strictEqual(classifyProcedureStage("A16.07.054.001", "Имплантация"), "stage_2_surgery");
 			assert.strictEqual(classifyProcedureStage("A16.07.041.001", "Костная пластика"), "stage_2_surgery");
 			assert.strictEqual(classifyProcedureStage("A16.07.093", "Хирургический шаблон"), "stage_2_surgery");
+			// A16.07.093 is intracanal post/inlay fixation -> belongs to stage 1 therapy when not in a surgical category
+			assert.strictEqual(classifyProcedureStage("A16.07.093", "Терапия"), "stage_1_therapy");
+			assert.notStrictEqual(classifyProcedureStage("A16.07.093", "Эндодонтия"), "stage_2_surgery");
 
 			// Stage 3: Orthopedics & Prosthetics
 			assert.strictEqual(classifyProcedureStage("A16.07.004.001", "Ортопедия"), "stage_3_orthopedics");
@@ -146,7 +150,7 @@ describe("Wave 19: Multi-Option Treatment Plan & Phased Clinical Estimate Engine
 
 			// Standard therapy / fillings / hygiene are Code 01
 			assert.strictEqual(isProcedureHighCostCode02("A16.07.002.001", "Лечение кариеса пломбой", "Терапия"), false);
-			assert.strictEqual(isProcedureHighCostCode02("A16.07.050", "Профессиональная гигиена", "Гигиена"), false);
+			assert.strictEqual(isProcedureHighCostCode02("A16.07.051", "Профессиональная гигиена", "Гигиена"), false);
 		});
 	});
 
@@ -296,8 +300,8 @@ describe("Wave 19: Multi-Option Treatment Plan & Phased Clinical Estimate Engine
 				materialNameRu: "Гуттаперча + биокерамический силлер",
 			},
 			{
-				code804n: "A16.07.050",
-				nameRu: "Профессиональная гигиена полости рта и зубов (Air-Flow, ультразвук)",
+				code804n: "A16.07.051",
+				nameRu: "Профессиональная гигиена полости рта и зубов (порошкоструйная чистка, ультразвук)",
 				categoryRu: "Гигиена",
 				stageKind: "stage_1_therapy",
 				unitPriceKopecks: 500000, // 5,000 ₽

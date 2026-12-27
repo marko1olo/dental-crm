@@ -205,6 +205,57 @@ describe("Wave 4E: Nil-UUID & Fake-INN Purification Regression Suite", () => {
 			preflightClinicalRes.issues.some((issue) => issue.path === "documentId" || issue.field === "documentId"),
 			false,
 		);
+		assert.ok(
+			preflightClinicalRes.issues.some((issue) => issue.path === "patient.snils"),
+			`Expected SNILS error after gender mapping, got: ${JSON.stringify(preflightClinicalRes.issues)}`,
+		);
+
+		// Strict gender mapping: Cyrillic/word/code accepted, garbage rejected by Zod
+		for (const validGender of ["male", "female", "1", "2", "М", "Ж", "other", null] as const) {
+			const gRes = validateCdaParams({
+				docKind: "101",
+				visitDate: "2026-12-14T10:00:00.000Z",
+				patientId: PATIENT_ID,
+				patientName: { first: "Иван", last: "Петров" },
+				patientSnils: "123-456-789 01",
+				patientBirthDate: "1990-05-10",
+				patientGender: validGender,
+				doctorName: { first: "Анна", last: "Соколова" },
+				clinicName: "ООО Клиника",
+				icd10Code: "K02.1",
+				diagnosisText: "Кариес дентина",
+			});
+			assert.equal(gRes.valid, false);
+			assert.equal(
+				gRes.issues.some((i) => i.path === "patient.gender"),
+				false,
+				`Valid gender ${String(validGender)} must map cleanly without Zod error`,
+			);
+			assert.ok(
+				gRes.issues.some((i) => i.path === "patient.snils"),
+				`SNILS error must still surface for gender ${String(validGender)}`,
+			);
+		}
+		for (const badGender of ["alien", 123] as unknown[]) {
+			const bRes = validateCdaParams({
+				docKind: "101",
+				visitDate: "2026-12-14T10:00:00.000Z",
+				patientId: PATIENT_ID,
+				patientName: { first: "Иван", last: "Петров" },
+				patientSnils: "112-233-445 95",
+				patientBirthDate: "1990-05-10",
+				patientGender: badGender,
+				doctorName: { first: "Анна", last: "Соколова" },
+				clinicName: "ООО Клиника",
+				icd10Code: "K02.1",
+				diagnosisText: "Кариес дентина",
+			});
+			assert.equal(bRes.valid, false);
+			assert.ok(
+				bRes.issues.some((i) => i.path === "patient.gender"),
+				`Invalid gender ${String(badGender)} must be strictly rejected`,
+			);
+		}
 	});
 
 	it("4. buildAllDenteTelegramOutboxItems skips communication tasks lacking patientId instead of emitting nil UUID", () => {

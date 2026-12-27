@@ -38,7 +38,7 @@ describe("DMS Cashier & Split Payment Integration (Mandates 8l, 8e, 8n)", () => 
 	it("1.3 Multi-item invoice split with guarantee letter remaining limit overflow redirection", () => {
 		const items = [
 			{ serviceId: "i1", serviceCode: "A16.07.002.001", serviceName: "Пломба", quantity: 1, priceRub: 4500, category: "therapy" },
-			{ serviceId: "i2", serviceCode: "A11.07.010", serviceName: "Анестезия", quantity: 2, priceRub: 950, category: "therapy" },
+			{ serviceId: "i2", serviceCode: "B01.003.004.005", serviceName: "Анестезия", quantity: 2, priceRub: 950, category: "therapy" },
 			{ serviceId: "i3", serviceCode: "A16.07.050", serviceName: "Отбеливание", quantity: 1, priceRub: 26000, category: "therapy", isExcluded: true },
 		];
 		const summary = calculateDmsGuaranteeSplit(

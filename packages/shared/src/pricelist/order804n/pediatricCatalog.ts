@@ -13,8 +13,8 @@ import type { StatutoryNomenclatureEntry } from "./types.js";
  */
 export const PEDIATRIC_804N_CATALOG: readonly StatutoryNomenclatureEntry[] = [
 	{
-		code: "A16.07.002.009",
-		title: "Лечение кариеса временного (молочного) зуба",
+		code: "A16.07.002.001",
+		title: "Восстановление временного (молочного) зуба пломбой (цементы / компомеры)",
 		category: "therapy",
 		specialty: "pediatric",
 		primaryKeywords: [

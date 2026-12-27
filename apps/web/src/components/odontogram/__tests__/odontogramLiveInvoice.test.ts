@@ -33,7 +33,7 @@ describe("OdontogramLiveInvoice — Order 804n Nomenclature & Endodontic Anatomi
 			BoneGrafting: "A16.07.041",
 			ImplantProsthetics: "A16.07.006",
 			PeriodontalScaling: "A16.07.051",
-			PeriodontalHygiene: "A16.07.050",
+			PeriodontalHygiene: "A16.07.051",
 			PeriodontalCurettage: "A16.07.039",
 			PeriodontalSplinting: "A16.07.019",
 			PediatricCaries: "A16.07.002.001",
@@ -43,6 +43,7 @@ describe("OdontogramLiveInvoice — Order 804n Nomenclature & Endodontic Anatomi
 			PediatricFissureSeal: "A16.07.057",
 		};
 
+		assert.notEqual(ORDER_804N_PROCEDURES.PeriodontalHygiene?.code, "A16.07.050");
 		for (const [key, expectedCode] of Object.entries(expectedCodes)) {
 			const proc = ORDER_804N_PROCEDURES[key];
 			assert.ok(proc, `Процедура для ${key} должна быть определена в ORDER_804N_PROCEDURES`);

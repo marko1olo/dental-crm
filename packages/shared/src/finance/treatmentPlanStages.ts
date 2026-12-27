@@ -526,11 +526,17 @@ export function classifyProcedure4StageCategory(
 		code.startsWith("A16.07.001") ||
 		code.startsWith("A16.07.041") ||
 		code.startsWith("A16.07.054") ||
-		code.startsWith("A16.07.093") ||
 		code.startsWith("A16.07.026") ||
 		code.startsWith("A16.07.011") ||
+		code.startsWith("A16.07.016") ||
+		code.startsWith("A16.07.038") ||
 		code.startsWith("A16.07.040") ||
+		code.startsWith("A16.07.044") ||
+		code.startsWith("A16.07.045") ||
 		code.startsWith("A16.07.055") ||
+		code.startsWith("A16.07.058") ||
+		code.startsWith("A16.07.089") ||
+		code.startsWith("A16.07.090") ||
 		code.startsWith("A16.07.096") ||
 		cat.includes("хирург") ||
 		cat.includes("имплант") ||
@@ -548,8 +554,8 @@ export function classifyProcedure4StageCategory(
 
 	// 3. Hygiene, Sanitation & Emergency Pain Relief (1st Phase)
 	const isEmergency =
-		code.startsWith("A16.07.007") || // Pulpotomy for acute pain
-		code.startsWith("A16.07.016") || // Drainage / abscess opening
+		code.startsWith("A16.07.009") || // Pulpotomy for acute pain
+		code.startsWith("A16.07.012") || // Drainage / abscess opening
 		name.includes("неотложн") ||
 		name.includes("острая боль") ||
 		name.includes("острый пульпит") ||

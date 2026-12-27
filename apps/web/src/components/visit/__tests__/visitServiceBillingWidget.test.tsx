@@ -51,7 +51,8 @@ describe("VisitServiceBillingWidget — Chairside Billing & Inline Price Editing
 		assert.ok(html.includes("Д-р Иванов А.С."), "Must render doctor name");
 		assert.ok(html.includes("Препарирование и медикаментозная обработка"), "Must render first service");
 		assert.ok(html.includes("Восстановление зуба пломбой"), "Must render second service");
-		assert.ok(html.includes("A25.07.001"), "Must render 804n code");
+		assert.ok(html.includes("B01.003.004.005"), "Must render 804n anesthesia code");
+		assert.ok(!html.includes("A25.07.001"), "Must not use A25.07.001 as anesthesia");
 		assert.ok(html.includes("зуб 36"), "Must render tooth code");
 		assert.ok(html.includes('data-testid="btn-print-visit-billing-estimate"'), "Must render print estimate button");
 		assert.ok(html.includes("Печать сметы"), "Must render print estimate label");

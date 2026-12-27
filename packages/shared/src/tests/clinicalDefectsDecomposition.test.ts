@@ -155,6 +155,11 @@ describe("ClinicalDefects Monolith Decomposition Suite (6G Live SUT)", () => {
 		const surgPreset = CLINICAL_SURGICAL_PRESETS.find((p) => p.code === "SURGERY_EXTRACTION_SIMPLE");
 		assert.ok(surgPreset);
 		assert.strictEqual(surgPreset?.mkb10, "K08.1");
+		assert.ok(surgPreset?.recommended804nCodes?.includes("A16.07.001.002"));
+		assert.strictEqual(surgPreset?.recommended804nCodes?.includes("A16.07.001.001"), false);
+		const implantPreset = CLINICAL_SURGICAL_PRESETS.find((p) => p.code === "SURGERY_IMPLANT_PLACEMENT");
+		assert.ok(implantPreset?.recommended804nCodes?.includes("A16.07.054"));
+		assert.strictEqual(implantPreset?.recommended804nCodes?.includes("A16.07.006"), false);
 	});
 
 	it("verifies unique preset codes, valid ICD-10 format, and tree/flat defect key consistency across all exported submodules", () => {

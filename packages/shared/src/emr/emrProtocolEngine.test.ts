@@ -323,9 +323,13 @@ describe("Shared EMR Protocol Engine — Order 804n Statutory Services & Summary
 		assert.match(endoObtDef.protocolStepRu, /гуттаперч/i);
 
 		const extractionDef = synthesizeProtocolFromOrder804nService("A16.07.001.001");
-		assert.strictEqual(extractionDef.primaryIcd10, "K08.1");
-		assert.match(extractionDef.protocolStepRu, /синдесмотомия/i);
-		assert.match(extractionDef.protocolStepRu, /кюретаж/i);
+		assert.strictEqual(extractionDef.primaryIcd10, "K00.6");
+		assert.match(extractionDef.nameRu, /временного/i);
+
+		const permExtractionDef = synthesizeProtocolFromOrder804nService("A16.07.001.002");
+		assert.strictEqual(permExtractionDef.primaryIcd10, "K08.1");
+		assert.match(permExtractionDef.protocolStepRu, /синдесмотомия/i);
+		assert.match(permExtractionDef.protocolStepRu, /кюретаж/i);
 
 		const perioDef = synthesizeProtocolFromOrder804nService("A16.07.051");
 		assert.strictEqual(perioDef.primaryIcd10, "K05.0");

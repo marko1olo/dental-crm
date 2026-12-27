@@ -5,7 +5,7 @@
 
 import assert from "node:assert/strict";
 import { describe, it as test } from "node:test";
-import { parseKopecks } from "@dental/shared";
+import { ORDER_804N_CODE_RE, parseKopecks } from "@dental/shared";
 import {
 	applyClinicalBundleToTier,
 	createBundleInvoiceExport,
@@ -52,7 +52,7 @@ describe("treatmentPlanBundlesEngine — Применение к тарифу и
 			assert.equal(it.category, "surgery");
 			assert.equal(it.toothNumber, 38);
 			assert.ok(it.priceRub > 0);
-			assert.ok(it.code804n?.startsWith("A"));
+			assert.match(it.code804n ?? "", ORDER_804N_CODE_RE);
 		}
 	});
 

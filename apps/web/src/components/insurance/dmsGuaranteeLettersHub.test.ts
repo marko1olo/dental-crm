@@ -22,7 +22,7 @@ const TEST_PATIENT_GUARANTEE_LETTERS: readonly PatientGuaranteeLetter[] = [
 		issueDate: "2026-08-01", validFrom: "2026-08-01", validUntil: "2026-09-01",
 		maxCoverageKopecks: 5000000, usedAmountKopecks: 1250000, franchisePct: 0, franchiseType: "percent",
 		franchiseFixedKopecks: 0, approvedTeethFdi: ["1.6", "1.5", "2.6"],
-		approvedServiceCodes804n: ["A16.07.002.001", "A11.07.010"], approvedDiagnosisMkb10: ["K04.0", "K02.1"],
+		approvedServiceCodes804n: ["A16.07.002.001", "B01.003.004.005"], approvedDiagnosisMkb10: ["K04.0", "K02.1"],
 		curatorFullName: "Куратор", curatorPhone: "8-800-000-00-00", notes: "", status: "active",
 	},
 	{

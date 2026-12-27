@@ -37,8 +37,8 @@ export const THERAPY_PRESETS = [
       },
       {
         id: "srv-3",
-        serviceCode: "A25.07.001",
-        regulatoryCode: "A25.07.001",
+        serviceCode: "B01.003.004.005",
+        regulatoryCode: "B01.003.004.005",
         title: "Местная анестезия (артикаиновый анестетик)",
         quantity: 1,
         priceKopecks: 120000,
@@ -80,8 +80,8 @@ export const THERAPY_PRESETS = [
     services: [
       {
         id: "srv-p1",
-        serviceCode: "A16.07.008",
-        regulatoryCode: "A16.07.008",
+        serviceCode: "A16.07.030.001",
+        regulatoryCode: "A16.07.030.001",
         title: "Экстирпация пульпы и механическая обработка корневого канала (3 канала)",
         quantity: 3,
         priceKopecks: 600000,
@@ -90,8 +90,8 @@ export const THERAPY_PRESETS = [
       },
       {
         id: "srv-p2",
-        serviceCode: "A16.07.030",
-        regulatoryCode: "A16.07.030",
+        serviceCode: "A16.07.030.003",
+        regulatoryCode: "A16.07.030.003",
         title: "Временное пломбирование лекарственным препаратом (гидроксид кальция)",
         quantity: 1,
         priceKopecks: 180000,
@@ -100,8 +100,8 @@ export const THERAPY_PRESETS = [
       },
       {
         id: "srv-p3",
-        serviceCode: "A25.07.001",
-        regulatoryCode: "A25.07.001",
+        serviceCode: "B01.003.004.002",
+        regulatoryCode: "B01.003.004.002",
         title: "Местная анестезия (артикаиновый анестетик)",
         quantity: 1,
         priceKopecks: 120000,

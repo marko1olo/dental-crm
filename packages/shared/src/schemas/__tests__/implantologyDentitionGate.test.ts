@@ -86,6 +86,10 @@ describe("Implantology Dentition Gate (Mandate 8e, Clinical Safety Invariants)",
 		assert.ok(SURGICAL_SERVICES_CATALOG.length >= 7);
 		assert.strictEqual(SURGICAL_SERVICES_804N, SURGICAL_SERVICES_CATALOG);
 		assert.ok(SURGICAL_SERVICES_CATALOG.some((s) => s.code === "A16.07.054"));
+		assert.ok(SURGICAL_SERVICES_CATALOG.some((s) => s.code === "A16.07.001.002"));
+		assert.ok(SURGICAL_SERVICES_CATALOG.some((s) => s.code === "A16.07.024"));
+		assert.ok(SURGICAL_SERVICES_CATALOG.some((s) => s.code === "A16.07.097"));
+		assert.equal(SURGICAL_SERVICES_CATALOG.some((s) => s.code === "A16.07.019"), false);
 	});
 
 	it("6. createImplantInstallationSchema has zero phantom defaults (osstem/internal_hex/D2)", () => {

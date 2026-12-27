@@ -5,7 +5,7 @@
 
 import assert from "node:assert/strict";
 import { describe, it as test } from "node:test";
-import { parseKopecks } from "@dental/shared";
+import { ORDER_804N_CODE_RE, parseKopecks } from "@dental/shared";
 import {
 	CLINICAL_BUNDLES,
 	type ClinicalBundleId,
@@ -42,7 +42,7 @@ describe("treatmentPlanBundlesEngine — Реестр канонических �
 		for (const bundle of CLINICAL_BUNDLES) {
 			assert.ok(bundle.items.length > 0);
 			for (const item of bundle.items) {
-				assert.match(item.serviceCode || item.code804n || "", /^[AB]\d{2}\.\d{2}\.\d{3}(\.\d{3})?$/);
+				assert.match(item.serviceCode || item.code804n || "", ORDER_804N_CODE_RE);
 				assert.ok(item.materials.length > 5);
 				assert.ok(item.clinicalRationale.length > 10);
 				assert.ok(item.defaultPriceRub > 0);

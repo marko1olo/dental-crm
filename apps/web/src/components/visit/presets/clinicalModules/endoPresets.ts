@@ -70,7 +70,7 @@ export const AUTOPILOT_PULPITIS_K040: DoctorAutopilotPreset = {
 		basePriceRub: 4000,
 		category: "therapy",
 	},
-	additionalServices804n: [{ code804n: "A16.07.008.002", title: "Временное пломбирование лекарственным препаратом корневого канала (гидроксид кальция)", basePriceRub: 1500, category: "therapy" }],
+	additionalServices804n: [{ code804n: "A16.07.030.003", title: "Временное пломбирование лекарственным препаратом корневого канала (гидроксид кальция)", basePriceRub: 1500, category: "therapy" }],
 	informedConsent: "Информированное добровольное согласие (ИДС) на эндодонтическое лечение корневых каналов оформлено и подписано.",
 	materialsToDeduct: [
 		{ name: "Паста лечебная на основе гидроксида кальция", category: "endo", unit: "г", quantity: 0.2, unitCostRub: 650 },
@@ -110,7 +110,7 @@ export const AUTOPILOT_PERIODONTITIS_K045: DoctorAutopilotPreset = {
 		"5. УЗ-ирригация 3% раствором NaOCl и 17% гелем ЭДТА, высушивание бумажными штифтами.\n" +
 		"6. Временная лечебная обтурация пастой на основе гидроксида кальция на 10–14 дней, герметичная повязка (дентин-паста).",
 	service804n: { code804n: "A16.07.082", title: "Инструментальная ревизия и дезинфекция корневых каналов при периодонтите", basePriceRub: 5500, category: "therapy" },
-	additionalServices804n: [{ code804n: "A16.07.008.002", title: "Временное пломбирование корневого канала лечебной пастой гидроксида кальция", basePriceRub: 1500, category: "therapy" }],
+	additionalServices804n: [{ code804n: "A16.07.030.003", title: "Временное пломбирование корневого канала лечебной пастой гидроксида кальция", basePriceRub: 1500, category: "therapy" }],
 	informedConsent: "Информированное добровольное согласие (ИДС) на эндодонтическое лечение периодонтита оформлено и подписано.",
 	materialsToDeduct: [
 		{ name: "Паста лечебная на основе гидроксида кальция", category: "endo", unit: "г", quantity: 0.2, unitCostRub: 650 },

@@ -37,7 +37,7 @@ export const PLAN_STAGE_METADATA: Record<PlanStageKind, PlanStageMetadata> = {
 		subtitleRu: "Устранение очагов инфекции, лечение кариеса, корневых каналов и профгигиена",
 		clinicalGoalRu: "Ликвидация болевого синдрома, купирование воспаления, герметизация полостей и подготовка к хирургии.",
 		iconName: "Stethoscope",
-		defaultServiceCodePrefixes: ["A16.07.002", "A16.07.008", "A16.07.030", "A16.07.050", "A16.07.051", "A11.07", "A06.07", "B01.065"],
+		defaultServiceCodePrefixes: ["A16.07.002", "A16.07.008", "A16.07.030", "A16.07.050", "A16.07.051", "A16.07.093", "A11.07", "A06.07", "B01.065"],
 		get defaultOrder804nPrefixes() {
 			return this.defaultServiceCodePrefixes;
 		},
@@ -51,7 +51,7 @@ export const PLAN_STAGE_METADATA: Record<PlanStageKind, PlanStageMetadata> = {
 		subtitleRu: "Атравматичное удаление, направленная костная регенерация, синус-лифтинг и установка имплантатов",
 		clinicalGoalRu: "Создание стабильного костного фундамента и интеграция титановых/циркониевых опор для протезирования.",
 		iconName: "Scissors",
-		defaultServiceCodePrefixes: ["A16.07.001", "A16.07.041", "A16.07.054", "A16.07.093", "A16.07.026"],
+		defaultServiceCodePrefixes: ["A16.07.001", "A16.07.041", "A16.07.054", "A16.07.026"],
 		get defaultOrder804nPrefixes() {
 			return this.defaultServiceCodePrefixes;
 		},

@@ -166,7 +166,7 @@ describe("Red Team Inquisition: EMR & Odontogram Cohesion", () => {
 			{ stamp: "pulpitis", expectedCode: "A16.07.030" },
 			{ stamp: "periodontitis", expectedCode: "A16.07.008" },
 			{ stamp: "filled", expectedCode: "A16.07.002.011" },
-			{ stamp: "calculus", expectedCode: "A16.07.050.001" },
+			{ stamp: "calculus", expectedCode: "A16.07.020" },
 			{ stamp: "crown", expectedCode: "A16.07.004" },
 			{ stamp: "bridge", expectedCode: "A16.07.004.002" },
 			{ stamp: "veneer", expectedCode: "A16.07.003.001" },
@@ -181,6 +181,7 @@ describe("Red Team Inquisition: EMR & Odontogram Cohesion", () => {
 			const srv = inferProcedureServiceFromStamp(tc.stamp, 24);
 			assert.ok(srv, `inferProcedureServiceFromStamp must return service for stamp '${tc.stamp}'`);
 			assert.equal(srv.code804n, tc.expectedCode);
+			assert.notEqual(srv.code804n, "A16.07.050.001");
 			assert.ok(srv.priceRub > 0, `Price for '${tc.stamp}' must be positive`);
 		}
 	});

@@ -59,8 +59,17 @@ describe("Zero-Mock Chairside Diary, Odontogram & Clinical Protocol Inquisition"
 		assert.ok(cariesBundle, "Caries bundle must exist");
 		assert.equal(cariesBundle.totalPriceRub, 7500);
 		assert.equal(cariesBundle.services.length, 5);
-		assert.equal(cariesBundle.services[0]?.code804n, "A25.07.001"); // Анестезия
-		assert.equal(cariesBundle.services[1]?.code804n, "A16.07.051"); // Коффердам
+		assert.equal(cariesBundle.services[0]?.code804n, "B01.003.004.005"); // Анестезия
+		assert.equal(cariesBundle.services[1]?.code804n, "A16.07.002"); // Коффердам
+		assert.notEqual(cariesBundle.services[0]?.code804n, "A25.07.001");
+		assert.notEqual(cariesBundle.services[1]?.code804n, "A16.07.051");
+		for (const bundle of CLINICAL_SERVICE_BUNDLES) {
+			for (const svc of bundle.services) {
+				assert.notEqual(svc.code804n, "A25.07.001", `${bundle.id} must not use A25.07.001`);
+				assert.notEqual(svc.code804n, "A11.07.015", `${bundle.id} must not use A11.07.015`);
+				assert.notEqual(svc.code804n, "A11.07.016", `${bundle.id} must not use A11.07.016`);
+			}
+		}
 
 		const endoBundle = CLINICAL_SERVICE_BUNDLES.find((b) => b.id === "endo_1");
 		assert.ok(endoBundle, "Endodontics bundle must exist");
@@ -87,11 +96,11 @@ describe("Zero-Mock Chairside Diary, Odontogram & Clinical Protocol Inquisition"
 		assert.equal(items.length, 5);
 		assert.equal(
 			items[0]?.id,
-			"srv_pat-uuid-001_tooth_16_caries_A25.07.001_0",
+			"srv_pat-uuid-001_tooth_16_caries_B01.003.004.005_0",
 		);
 		assert.equal(
 			items[1]?.id,
-			"srv_pat-uuid-001_tooth_16_caries_A16.07.051_1",
+			"srv_pat-uuid-001_tooth_16_caries_A16.07.002_1",
 		);
 
 		// Must be repeatable and deterministic

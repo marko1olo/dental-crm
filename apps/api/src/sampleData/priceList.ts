@@ -47,7 +47,7 @@ export const serviceCatalog: ServiceCatalogItem[] = [
 	{
 		id: "svc-consult-primary",
 		organizationId,
-		code: "A01.07.001",
+		code: "B01.065.001",
 		title: "Первичная консультация стоматолога",
 		aliases: [],
 		category: "consultation",
@@ -75,7 +75,7 @@ export const serviceCatalog: ServiceCatalogItem[] = [
 	{
 		id: "svc-therapy-cofferdam",
 		organizationId,
-		code: "A16.07.093",
+		code: "A16.07.002",
 		title: "Изоляция коффердамом",
 		aliases: [],
 		category: "therapy",
@@ -131,7 +131,7 @@ export const serviceCatalog: ServiceCatalogItem[] = [
 	{
 		id: "svc-prosthetics-crown",
 		organizationId,
-		code: "A16.07.006",
+		code: "A16.07.004",
 		title: "Коронка керамическая",
 		aliases: [],
 		category: "prosthetics",

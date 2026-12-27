@@ -51,7 +51,7 @@ export const PERIO_AND_EMERGENCY_SURGICAL_NORMS: readonly SurgicalOperationNorm[
 				stageKind: "stage_2_surgery",
 			},
 			{
-				code: "A11.07.015",
+				code: "B01.003.004.005",
 				nameRu: "Инфильтрационная анестезия (Артикаин 1:100 000)",
 				name: "Инфильтрационная анестезия (Артикаин 1:100 000)",
 				priceRub: 900,
@@ -114,7 +114,7 @@ export const PERIO_AND_EMERGENCY_SURGICAL_NORMS: readonly SurgicalOperationNorm[
 				stageKind: "stage_2_surgery",
 			},
 			{
-				code: "A11.07.015",
+				code: "B01.003.004.005",
 				nameRu: "Инфильтрационная анестезия (Артикаин 1:100 000)",
 				name: "Инфильтрационная анестезия (Артикаин 1:100 000)",
 				priceRub: 900,
@@ -137,7 +137,7 @@ export const PERIO_AND_EMERGENCY_SURGICAL_NORMS: readonly SurgicalOperationNorm[
 		category: "perio_surgery",
 		icd10: "K06.0",
 		icd10Label: "Рецессия десны",
-		code804n: "A16.07.042",
+		code804n: "A16.07.089",
 		service804nTitle: "Гингивопластика (пересадка свободного десневого трансплантата)",
 		defaultToothFdi: 41,
 		standardProtocolTextRu: MUCOGINGIVAL_FGG_NORM_TEXT,
@@ -146,7 +146,7 @@ export const PERIO_AND_EMERGENCY_SURGICAL_NORMS: readonly SurgicalOperationNorm[
 			"Холод на губу/подбородок 2 часа с интервалами. Не травмировать нёбо грубой пищей, ванночки с 0.05% хлоргексидином. Щадящая чистка зубов. Снятие швов через 12–14 дней.",
 		order804nServices: [
 			{
-				code: "A16.07.042",
+				code: "A16.07.089",
 				nameRu: "Гингивопластика (пересадка свободного десневого трансплантата СДТ)",
 				name: "Гингивопластика (пересадка свободного десневого трансплантата СДТ)",
 				priceRub: 16000,
@@ -167,7 +167,7 @@ export const PERIO_AND_EMERGENCY_SURGICAL_NORMS: readonly SurgicalOperationNorm[
 				stageKind: "stage_2_surgery",
 			},
 			{
-				code: "A11.07.015",
+				code: "B01.003.004.005",
 				nameRu: "Инфильтрационная анестезия (Артикаин 1:100 000)",
 				name: "Инфильтрационная анестезия (Артикаин 1:100 000)",
 				priceRub: 900,
@@ -191,7 +191,7 @@ export const PERIO_AND_EMERGENCY_SURGICAL_NORMS: readonly SurgicalOperationNorm[
 		category: "perio_surgery",
 		icd10: "K06.0",
 		icd10Label: "Рецессия десны",
-		code804n: "A16.07.042.001",
+		code804n: "A16.07.089.001",
 		service804nTitle: "Пластика десны субэпителиальным соединительнотканным трансплантатом",
 		defaultToothFdi: 13,
 		standardProtocolTextRu: MUCOGINGIVAL_CTG_NORM_TEXT,
@@ -200,7 +200,7 @@ export const PERIO_AND_EMERGENCY_SURGICAL_NORMS: readonly SurgicalOperationNorm[
 			"Холод 15 минут с перерывами в первый день. Исключить горячее и твердое 7 дней. Ротовые ванночки с хлоргексидином 0.05%. Снятие швов через 14 дней.",
 		order804nServices: [
 			{
-				code: "A16.07.042.001",
+				code: "A16.07.089.001",
 				nameRu: "Пластика десны соединительнотканным трансплантатом (ССТ)",
 				name: "Пластика десны соединительнотканным трансплантатом (ССТ)",
 				priceRub: 18000,
@@ -221,7 +221,7 @@ export const PERIO_AND_EMERGENCY_SURGICAL_NORMS: readonly SurgicalOperationNorm[
 				stageKind: "stage_2_surgery",
 			},
 			{
-				code: "A11.07.015",
+				code: "B01.003.004.005",
 				nameRu: "Инфильтрационная анестезия (Артикаин 1:100 000)",
 				name: "Инфильтрационная анестезия (Артикаин 1:100 000)",
 				priceRub: 900,
@@ -245,7 +245,7 @@ export const PERIO_AND_EMERGENCY_SURGICAL_NORMS: readonly SurgicalOperationNorm[
 		category: "perio_surgery",
 		icd10: "K06.0",
 		icd10Label: "Рецессия десны",
-		code804n: "A16.07.042.002",
+		code804n: "A16.07.089.002",
 		service804nTitle: "Устранение рецессии десны коронально смещенным лоскутом (CAF)",
 		defaultToothFdi: 23,
 		standardProtocolTextRu: RECESSION_CAF_NORM_TEXT,
@@ -254,7 +254,7 @@ export const PERIO_AND_EMERGENCY_SURGICAL_NORMS: readonly SurgicalOperationNorm[
 			"Не натягивать губу при осмотре! Исключить чистку щеткой в зоне операции 14 дней. Ванночки с 0.05% хлоргексидином. Снятие швов через 14 дней.",
 		order804nServices: [
 			{
-				code: "A16.07.042.002",
+				code: "A16.07.089.002",
 				nameRu: "Корональное смещение лоскута по Зуккелли (устранение рецессии)",
 				name: "Корональное смещение лоскута по Зуккелли (устранение рецессии)",
 				priceRub: 14000,
@@ -275,7 +275,7 @@ export const PERIO_AND_EMERGENCY_SURGICAL_NORMS: readonly SurgicalOperationNorm[
 				stageKind: "stage_2_surgery",
 			},
 			{
-				code: "A11.07.015",
+				code: "B01.003.004.005",
 				nameRu: "Инфильтрационная анестезия (Артикаин 1:100 000)",
 				name: "Инфильтрационная анестезия (Артикаин 1:100 000)",
 				priceRub: 900,
@@ -298,7 +298,7 @@ export const PERIO_AND_EMERGENCY_SURGICAL_NORMS: readonly SurgicalOperationNorm[
 		category: "perio_surgery",
 		icd10: "K06.0",
 		icd10Label: "Рецессия десны",
-		code804n: "A16.07.042.003",
+		code804n: "A16.07.089.003",
 		service804nTitle: "Туннельное закрытие множественных рецессий десны",
 		defaultToothFdi: 14,
 		standardProtocolTextRu: RECESSION_TUNNEL_NORM_TEXT,
@@ -307,7 +307,7 @@ export const PERIO_AND_EMERGENCY_SURGICAL_NORMS: readonly SurgicalOperationNorm[
 			"Абсолютный покой зоны вмешательства. Не травмировать щеткой 14 дней. Антисептические ванночки. Снятие швов через 14 дней.",
 		order804nServices: [
 			{
-				code: "A16.07.042.003",
+				code: "A16.07.089.003",
 				nameRu: "Туннельная пластика множественных рецессий десны",
 				name: "Туннельная пластика множественных рецессий десны",
 				priceRub: 22000,
@@ -328,7 +328,7 @@ export const PERIO_AND_EMERGENCY_SURGICAL_NORMS: readonly SurgicalOperationNorm[
 				stageKind: "stage_2_surgery",
 			},
 			{
-				code: "A11.07.015",
+				code: "B01.003.004.005",
 				nameRu: "Инфильтрационная анестезия (Артикаин 1:100 000)",
 				name: "Инфильтрационная анестезия (Артикаин 1:100 000)",
 				priceRub: 900,
@@ -371,7 +371,7 @@ export const PERIO_AND_EMERGENCY_SURGICAL_NORMS: readonly SurgicalOperationNorm[
 				isPrimary: true,
 			},
 			{
-				code: "A16.07.026",
+				code: "A16.07.038",
 				nameRu: "Открытый кюретаж пародонтальных карманов",
 				name: "Открытый кюретаж пародонтальных карманов",
 				priceRub: 4000,
@@ -391,7 +391,7 @@ export const PERIO_AND_EMERGENCY_SURGICAL_NORMS: readonly SurgicalOperationNorm[
 				stageKind: "stage_2_surgery",
 			},
 			{
-				code: "A11.07.015",
+				code: "B01.003.004.005",
 				nameRu: "Инфильтрационная анестезия (Артикаин 1:100 000)",
 				name: "Инфильтрационная анестезия (Артикаин 1:100 000)",
 				priceRub: 900,
@@ -415,7 +415,7 @@ export const PERIO_AND_EMERGENCY_SURGICAL_NORMS: readonly SurgicalOperationNorm[
 		icd10: "Q38.1",
 		icd10Label: "Анкилоглоссия (короткая уздечка)",
 		code804n: "A16.07.044",
-		service804nTitle: "Пластика уздечки языка/губы",
+		service804nTitle: "Пластика уздечки языка",
 		defaultToothFdi: 11,
 		standardProtocolTextRu: FRENULOPLASTY_NORM_TEXT,
 		anesthesiaDefaultRu: "Инфильтрационная анестезия Sol. Articaini 4% 1:100 000 — 0.8 мл",
@@ -444,7 +444,7 @@ export const PERIO_AND_EMERGENCY_SURGICAL_NORMS: readonly SurgicalOperationNorm[
 				stageKind: "stage_2_surgery",
 			},
 			{
-				code: "A11.07.015",
+				code: "B01.003.004.005",
 				nameRu: "Инфильтрационная анестезия (Артикаин 1:100 000)",
 				name: "Инфильтрационная анестезия (Артикаин 1:100 000)",
 				priceRub: 900,
@@ -466,7 +466,7 @@ export const PERIO_AND_EMERGENCY_SURGICAL_NORMS: readonly SurgicalOperationNorm[
 		category: "perio_surgery",
 		icd10: "K06.8",
 		icd10Label: "Другие уточненные изменения десны и альвеолярного края",
-		code804n: "A16.07.043",
+		code804n: "A16.07.045",
 		service804nTitle: "Вестибулопластика",
 		defaultToothFdi: 31,
 		standardProtocolTextRu: VESTIBULOPLASTY_NORM_TEXT,
@@ -475,7 +475,7 @@ export const PERIO_AND_EMERGENCY_SURGICAL_NORMS: readonly SurgicalOperationNorm[
 			"Ограничить мимические движения. Холод в первые сутки. Обработка раневой поверхности кератопластиками. Осмотр через 7 дней.",
 		order804nServices: [
 			{
-				code: "A16.07.043",
+				code: "A16.07.045",
 				nameRu: "Вестибулопластика (углубление преддверия полости рта)",
 				name: "Вестибулопластика (углубление преддверия полости рта)",
 				priceRub: 14000,
@@ -496,7 +496,7 @@ export const PERIO_AND_EMERGENCY_SURGICAL_NORMS: readonly SurgicalOperationNorm[
 				stageKind: "stage_2_surgery",
 			},
 			{
-				code: "A11.07.015",
+				code: "B01.003.004.005",
 				nameRu: "Инфильтрационная анестезия (Артикаин 1:100 000)",
 				name: "Инфильтрационная анестезия (Артикаин 1:100 000)",
 				priceRub: 900,
@@ -519,8 +519,8 @@ export const PERIO_AND_EMERGENCY_SURGICAL_NORMS: readonly SurgicalOperationNorm[
 		category: "perio_surgery",
 		icd10: "K06.8",
 		icd10Label: "Другие уточненные изменения десны и альвеолярного края",
-		code804n: "A16.07.045",
-		service804nTitle: "Клиническое удлинение коронки зуба",
+		code804n: "A16.07.090",
+		service804nTitle: "Гингивотомия (клиническое удлинение коронки зуба)",
 		defaultToothFdi: 24,
 		standardProtocolTextRu: CROWN_LENGTHENING_NORM_TEXT,
 		anesthesiaDefaultRu: "Инфильтрационная анестезия Sol. Articaini 4% 1:100 000 — 1.7 мл",
@@ -528,7 +528,7 @@ export const PERIO_AND_EMERGENCY_SURGICAL_NORMS: readonly SurgicalOperationNorm[
 			"Ванночки с антисептиком со 2 дня. Щадящая диета. Не накусывать на причинный зуб. Снятие швов через 10 дней.",
 		order804nServices: [
 			{
-				code: "A16.07.045",
+				code: "A16.07.090",
 				nameRu: "Хирургическое удлинение клинической коронки зуба",
 				name: "Хирургическое удлинение клинической коронки зуба",
 				priceRub: 8500,
@@ -549,7 +549,7 @@ export const PERIO_AND_EMERGENCY_SURGICAL_NORMS: readonly SurgicalOperationNorm[
 				stageKind: "stage_2_surgery",
 			},
 			{
-				code: "A11.07.015",
+				code: "B01.003.004.005",
 				nameRu: "Инфильтрационная анестезия (Артикаин 1:100 000)",
 				name: "Инфильтрационная анестезия (Артикаин 1:100 000)",
 				priceRub: 900,
@@ -572,8 +572,8 @@ export const PERIO_AND_EMERGENCY_SURGICAL_NORMS: readonly SurgicalOperationNorm[
 		category: "emergency",
 		icd10: "K05.2",
 		icd10Label: "Острый перикоронит",
-		code804n: "A16.07.016",
-		service804nTitle: "Иссечение десневого капюшона",
+		code804n: "A16.07.058",
+		service804nTitle: "Лечение перикоронита (промывание, рассечение и/или иссечение капюшона)",
 		defaultToothFdi: 48,
 		standardProtocolTextRu: PERICORONITIS_NORM_TEXT,
 		anesthesiaDefaultRu: "Инфильтрационная анестезия Sol. Articaini 4% 1:100 000 — 1.7 мл",
@@ -581,7 +581,7 @@ export const PERIO_AND_EMERGENCY_SURGICAL_NORMS: readonly SurgicalOperationNorm[
 			"Ротовые ванночки с 0.05% хлоргексидином 4-5 раз в день. Не греть щеку! При болях — Нимесил. Осмотр через 2 дня.",
 		order804nServices: [
 			{
-				code: "A16.07.016",
+				code: "A16.07.058",
 				nameRu: "Иссечение десневого капюшона при затрудненном прорезывании зуба",
 				name: "Иссечение десневого капюшона при затрудненном прорезывании зуба",
 				priceRub: 2500,
@@ -592,7 +592,7 @@ export const PERIO_AND_EMERGENCY_SURGICAL_NORMS: readonly SurgicalOperationNorm[
 				isPrimary: true,
 			},
 			{
-				code: "A11.07.015",
+				code: "B01.003.004.005",
 				nameRu: "Инфильтрационная анестезия (Артикаин 1:100 000)",
 				name: "Инфильтрационная анестезия (Артикаин 1:100 000)",
 				priceRub: 900,

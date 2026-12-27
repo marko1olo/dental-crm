@@ -244,3 +244,16 @@ test("производительность на слабых устройств�
 		`5000 циклов анализа заняли ${elapsed} мс, что больше допустимого порога производительности`,
 	);
 });
+
+test("ошибочные коды A25.07.001, A16.07.051 и A06.07.006 (ТРГ) НЕ маскируют забытые анестезию, коффердам и прицельный снимок", () => {
+	const protocolText = "Инфильтрационная анестезия, коффердам, прицельный снимок";
+	const wrongBilled = [
+		{ id: "w1", code804n: "A25.07.001", title: "Назначение лекарственных препаратов", priceRub: 500 },
+		{ id: "w2", code804n: "A16.07.051", title: "Профессиональная гигиена", priceRub: 4500 },
+		{ id: "w3", code804n: "A06.07.006", title: "ТРГ (ортодонтический профиль)", priceRub: 1800 },
+	];
+	const res = detectUnbilledConsumables(protocolText, wrongBilled, []);
+	assert.equal(res.hasUnbilled, true);
+	const types = res.unbilledItems.map((i) => i.type).sort();
+	assert.deepEqual(types, ["anesthesia", "isolation", "radiology"]);
+});

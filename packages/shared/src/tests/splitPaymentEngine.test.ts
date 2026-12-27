@@ -281,7 +281,7 @@ describe("Wave 23: Domain 1 — Split Payment Engine (Святость дене�
 	it("10. Multi-tender split with DMS Insurance allocates dmsKopecks accurately across line items", () => {
 		const positions: SplitPaymentPositionItem[] = [
 			{ id: "pos-1", name: "Лечение пульпита зуба 1.6", code804n: "A16.07.030.001", quantity: 1, priceRub: 6000 },
-			{ id: "pos-2", name: "Анестезия инфильтрационная", code804n: "A11.07.010", quantity: 1, priceRub: 1000 },
+			{ id: "pos-2", name: "Анестезия инфильтрационная", code804n: "B01.003.004.005", quantity: 1, priceRub: 1000 },
 			{ id: "pos-3", name: "Компьютерная томография", code804n: "A06.07.012", quantity: 1, priceRub: 3000 },
 		];
 

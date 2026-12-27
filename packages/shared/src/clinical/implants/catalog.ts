@@ -36,9 +36,8 @@ export const PERIO_SURGERY_NORM_TEXT =
 	"Медикаментозная обработка 0.05% хлоргексидином. Лоскут репозиционирован, наложены межзубные швы.";
 
 export const EMERGENCY_LAST_NORM_TEXT =
-	"Экстренная помощь: прекращение введения анестетика. Оксигенотерапия 100% O2. " +
-	"Внутривенный доступ. Инфузия липидной эмульсии 20% (Липофундин / Интралипид) болюсно 1.5 мл/кг, затем инфузия 0.25 мл/кг/мин. " +
-	"Мониторинг АД, ЧСС, SpO2, ЭКГ. Бригада СМП вызвана по номеру 112.";
+	"Экстренная помощь: прекратить введение анестетика, подать кислород, контролировать АД, ЧСС, SpO2 и ЭКГ. " +
+	"Действовать по утверждённому протоколу клиники. Бригада СМП вызвана по номеру 112.";
 
 export type ImplantBrand =
 	| "straumann"
@@ -235,14 +234,22 @@ export const CLINICAL_IMPLANT_BRANDS: readonly ImplantSystemSpec[] = [
 	NORMALIZED_IMPLANT_SYSTEMS.ankylos,
 ];
 
-export function getImplantSystemSpec(brandOrName: string): ImplantSystemSpec {
-	const key = brandOrName.toLowerCase().trim();
+export function findImplantSystemSpec(
+	brandOrName: string | null | undefined,
+): ImplantSystemSpec | null {
+	const key = brandOrName?.toLowerCase().trim() ?? "";
+	if (!key) return null;
 	for (const brand of CLINICAL_IMPLANT_BRANDS) {
 		if (brand.id === key || brand.name.toLowerCase().includes(key) || key.includes(brand.id)) {
 			return brand;
 		}
 	}
-	return NORMALIZED_IMPLANT_SYSTEMS.dentium;
+	return null;
+}
+
+/** @deprecated Используйте findImplantSystemSpec — возвращает null вместо подстановки чужой системы. */
+export function getImplantSystemSpec(brandOrName: string): ImplantSystemSpec {
+	return findImplantSystemSpec(brandOrName) ?? NORMALIZED_IMPLANT_SYSTEMS.dentium;
 }
 
 export type ImplantCapType =
@@ -302,29 +309,35 @@ export function generateWarrantyPassportRecord(
 		clinicTimezone?: string | undefined;
 	} = {},
 ): FastImplantPassportData {
-	const brandStr = data.brand || data.implantBrand || "Dentium";
-	const spec = getImplantSystemSpec(brandStr);
-	const modelStr = data.model || data.implantModel || "SuperLine";
+	const rawBrand = data.brand?.trim() || data.implantBrand?.trim() || "";
+	const spec = findImplantSystemSpec(rawBrand);
+	const rawModel = data.model?.trim() || data.implantModel?.trim() || "";
 	const candidateTz = data.clinicTimezone?.trim();
 	const resolvedTz =
 		candidateTz && isValidIanaTimeZone(candidateTz)
 			? candidateTz
 			: DEFAULT_CLINIC_TIMEZONE;
 	const resolvedToothFdi = resolveValidImplantToothFdi(data.toothFdi);
+	const diameterMm = data.diameterMm ?? (spec ? spec.defaultDiameterMm : 0);
+	const lengthMm = data.lengthMm ?? (spec ? spec.defaultLengthMm : 0);
+	const torqueNcm =
+		data.torqueNcm ?? data.insertionTorqueNcm ?? (spec ? spec.defaultTorqueNcm : 0);
+	const isqDay0 = data.isqDay0 ?? data.isqScore;
+	const catalogArticle = data.catalogArticle?.trim() || "";
 
 	return {
 		toothFdi: resolvedToothFdi,
-		brand: spec.name.split(" ")[0] || brandStr,
-		model: modelStr,
-		diameterMm: data.diameterMm ?? spec.defaultDiameterMm,
-		lengthMm: data.lengthMm ?? spec.defaultLengthMm,
-		torqueNcm: data.torqueNcm ?? data.insertionTorqueNcm ?? spec.defaultTorqueNcm,
-		isqDay0: data.isqDay0 ?? data.isqScore ?? spec.recommendedIsq,
+		brand: rawBrand,
+		model: rawModel,
+		diameterMm,
+		lengthMm,
+		torqueNcm,
+		isqDay0,
 		boneDensity: data.boneDensity || "D2",
 		capType: normalizeCapTypeToKind(data.capType),
 		lotNumber: data.lotNumber?.trim() || "",
 		serialNumber: data.serialNumber?.trim() || undefined,
-		catalogArticle: data.catalogArticle || `${spec.id.toUpperCase()}-${data.diameterMm ?? spec.defaultDiameterMm}-${data.lengthMm ?? spec.defaultLengthMm}`,
+		catalogArticle,
 		dateIso: data.dateIso || data.installationDateIso || getClinicTodayYmd(resolvedTz),
 		patientName: data.patientName?.trim() || "",
 		patientId: data.patientId,
@@ -345,19 +358,44 @@ export function buildImplantProtocolText(data: FastImplantPassportData): string 
 	const capType: ImplantCapType = data.capType ?? "fdm";
 	const capLabel = CAP_TYPE_LABELS[capType] || "Формирователь десны (ФДМ)";
 	const boneLabel = MISCH_BONE_LABELS[data.boneDensity] || data.boneDensity;
-	const isqText = data.isqDay0 ? `. RFA стабильность ISQ: ${data.isqDay0}` : "";
+	const isqText =
+		typeof data.isqDay0 === "number" && Number.isFinite(data.isqDay0) && data.isqDay0 > 0
+			? `. RFA стабильность ISQ: ${data.isqDay0}`
+			: "";
 	const validToothFdi = resolveValidImplantToothFdi(data.toothFdi);
 	const toothLocation =
 		validToothFdi !== null
 			? `в области зуба FDI #${validToothFdi}`
 			: "(область не указана)";
+	const cleanBrand = data.brand.trim();
+	const cleanModel = data.model.trim();
+	const implantLabel =
+		cleanBrand && cleanModel && !cleanBrand.toLowerCase().includes(cleanModel.toLowerCase())
+			? `${cleanBrand} ${cleanModel}`
+			: cleanBrand || cleanModel;
+	const hasDimensions =
+		Number.isFinite(data.diameterMm) &&
+		data.diameterMm > 0 &&
+		Number.isFinite(data.lengthMm) &&
+		data.lengthMm > 0;
+	const sizeText = hasDimensions ? ` Ø${data.diameterMm} × ${data.lengthMm} мм` : "";
+	const cleanLot = data.lotNumber?.trim() || "";
+	const lotText = cleanLot ? ` (партия: ${cleanLot})` : "";
+	const implantSentence =
+		implantLabel || sizeText || cleanLot
+			? `Установлен имплантат${implantLabel ? ` ${implantLabel}` : ""}${sizeText}${lotText}. `
+			: "Параметры имплантата не указаны. ";
+	const torqueText =
+		Number.isFinite(data.torqueNcm) && data.torqueNcm > 0
+			? `Первичная торк-стабильность: ${data.torqueNcm} Н·см`
+			: "Первичная торк-стабильность не указана";
 
 	return (
 		`Операция дентальной имплантации ${toothLocation}. ` +
 		`Под местной анестезией отслоен слизисто-надкостничный лоскут. Скелетирована кость (${boneLabel}). ` +
 		`Сформировано костное ложе ступенчатыми фрезами с обильным физиологическим охлаждением. ` +
-		`Установлен имплантат ${data.brand} ${data.model} Ø${data.diameterMm} × ${data.lengthMm} мм (партия: ${data.lotNumber || "б/н"}). ` +
-		`Первичная торк-стабильность: ${data.torqueNcm} Н·см${isqText}. ` +
+		implantSentence +
+		`${torqueText}${isqText}. ` +
 		`Установлен элемент: ${capLabel}. Лоскут мобилизован, наложены узловые швы. Гемостаз полный. ` +
 		`Послеоперационные рекомендации выданы, контрольный осмотр через 48 часов.`
 	);
@@ -431,13 +469,13 @@ export const SURGERY_ANESTHETICS = [
 ] as const;
 
 export const SURGICAL_SERVICES_CATALOG = [
-	{ code: "A16.07.001", name: "Удаление зуба простое", priceKopecks: 350000 },
-	{ code: "A16.07.001.001", name: "Удаление зуба сложное с разъединением корней", priceKopecks: 650000 },
-	{ code: "A16.07.001.002", name: "Удаление зуба ретинированного / дистопированного", priceKopecks: 950000 },
+	{ code: "A16.07.001.002", name: "Удаление постоянного зуба простое", priceKopecks: 350000 },
+	{ code: "A16.07.001.003", name: "Удаление зуба сложное с разъединением корней", priceKopecks: 650000 },
+	{ code: "A16.07.024", name: "Удаление зуба ретинированного / дистопированного", priceKopecks: 950000 },
 	{ code: "A16.07.054", name: "Внутрикостная дентальная имплантация", priceKopecks: 3500000 },
 	{ code: "A16.07.055", name: "Синус-лифтинг открытый (костная пластика)", priceKopecks: 4500000 },
 	{ code: "A16.07.041", name: "Костная пластика челюсти (НКР)", priceKopecks: 3000000 },
-	{ code: "A16.07.019", name: "Ушивание раны в полости рта", priceKopecks: 120000 },
+	{ code: "A16.07.097", name: "Наложение шва на слизистую оболочку рта", priceKopecks: 120000 },
 ] as const;
 
 /** @deprecated Use SURGICAL_SERVICES_CATALOG instead (Mandate 8x) */

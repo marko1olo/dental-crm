@@ -264,6 +264,7 @@ describe("4. 1-Click Express Guarantee Letters for Statutory DMS (Order 804n)", 
 			// Codes must follow Order 804n format (e.g. A16.07.002.001 or B01.003...)
 			for (const code of preset.approvedServiceCodes804n) {
 				assert.match(code, /^[A-B]\d{2}\.\d{2}/);
+				assert.notEqual(code, "A11.07.010", `Preset ${preset.id} must not miscast A11.07.010 as anesthesia`);
 			}
 		}
 	});

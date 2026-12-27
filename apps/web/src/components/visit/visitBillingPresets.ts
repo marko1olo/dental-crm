@@ -30,7 +30,7 @@ export const DEFAULT_CHAIRSIDE_SERVICES: readonly VisitBillingServiceItem[] = [
 	},
 	{
 		id: "serv-3",
-		code804n: "A25.07.001",
+		code804n: "B01.003.004.005",
 		title: "Местная анестезия (инфильтрационная/проводниковая)",
 		toothCode: "36",
 		quantity: 1,

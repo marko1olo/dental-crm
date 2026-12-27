@@ -89,7 +89,7 @@ const PROCEDURE_DEFINITIONS: Record<string, ProcedureDefinition> = {
 	},
 	calculus: {
 		idPrefix: "srv-calculus",
-		code: "A16.07.050.001",
+		code: "A16.07.020",
 		defaultPriceRub: 2500,
 		formatTitle: (n) => `Удаление зубных отложений (скейлинг) в области зуба ${n}`,
 		keywords: ["скейлинг", "отложений", "камень"],

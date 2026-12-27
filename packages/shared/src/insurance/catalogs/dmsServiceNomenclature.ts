@@ -36,7 +36,7 @@ export interface DmsServiceNomenclatureItem {
 export type Nomenclature804nItem = DmsServiceNomenclatureItem;
 
 export const DMS_STANDARD_EXCLUSIONS: readonly DmsExclusionRule[] = [
-	{ code: "orthodontics", titleRu: "Ортодонтия (брекеты, элайнеры)", descriptionRu: "Исправление прикуса не покрывается базовым полисом", isDefaultExcluded: true, typicalCopayPercent: 100, matchingNomenclatureCodes: ["A16.07.048", "A16.07.049"], matchingKeywords: ["брекет", "элайнер", "ортодонт"], allowsPreAuthOverride: false },
+	{ code: "orthodontics", titleRu: "Ортодонтия (брекеты, элайнеры)", descriptionRu: "Исправление прикуса не покрывается базовым полисом", isDefaultExcluded: true, typicalCopayPercent: 100, matchingNomenclatureCodes: ["A16.07.046", "A16.07.047", "A16.07.048"], matchingKeywords: ["брекет", "элайнер", "ортодонт"], allowsPreAuthOverride: false },
 	{ code: "implantology", titleRu: "Имплантация и костная пластика", descriptionRu: "Установка имплантатов и синус-лифтинг", isDefaultExcluded: true, typicalCopayPercent: 100, matchingNomenclatureCodes: ["A16.07.054", "A16.07.055"], matchingKeywords: ["имплант", "синус-лифтинг"], allowsPreAuthOverride: true },
 	{ code: "whitening", titleRu: "Эстетическое отбеливание", descriptionRu: "Кабинетное и домашнее отбеливание зубов", isDefaultExcluded: true, typicalCopayPercent: 100, matchingNomenclatureCodes: ["A16.07.050"], matchingKeywords: ["отбеливание", "zoom"], allowsPreAuthOverride: false },
 	{ code: "veneers", titleRu: "Виниры и эстетическая реставрация", descriptionRu: "Керамические и композитные виниры", isDefaultExcluded: true, typicalCopayPercent: 100, matchingNomenclatureCodes: ["A16.07.003", "A16.07.003.001"], matchingKeywords: ["винир", "люминир"], allowsPreAuthOverride: false },
@@ -52,10 +52,10 @@ export const DMS_SERVICE_CATALOG: readonly DmsServiceNomenclatureItem[] = [
 	{ code: "A16.07.002.002", name: "Восстановление зуба пломбой (II, III класс)", category: "therapy", categoryTitleRu: "Терапевтическая стоматология", defaultPriceRub: 5600, standardCoveredDms: true, isBaseDmsCovered: true, uet: 1.5 },
 	{ code: "A16.07.030.001", name: "Обработка корневого канала (1 канал)", category: "therapy", categoryTitleRu: "Эндодонтия", defaultPriceRub: 3500, standardCoveredDms: true, isBaseDmsCovered: true, uet: 1.25 },
 	{ code: "A16.07.030.002", name: "Обработка корневых каналов (2 канала)", category: "therapy", categoryTitleRu: "Эндодонтия", defaultPriceRub: 5800, standardCoveredDms: true, isBaseDmsCovered: true, uet: 2.0 },
-	{ code: "A11.07.010", name: "Местная анестезия (проводниковая/инфильтрационная)", category: "therapy", categoryTitleRu: "Анестезиология", defaultPriceRub: 950, standardCoveredDms: true, isBaseDmsCovered: true, uet: 0.5 },
+	{ code: "B01.003.004.005", name: "Местная анестезия (инфильтрационная / проводниковая)", category: "therapy", categoryTitleRu: "Анестезиология", defaultPriceRub: 950, standardCoveredDms: true, isBaseDmsCovered: true, uet: 0.5 },
 	{ code: "A06.07.012", name: "Внутриротовая прицельная радиовизиография", category: "diagnostics", categoryTitleRu: "Рентгенодиагностика", defaultPriceRub: 800, standardCoveredDms: true, isBaseDmsCovered: true, uet: 0.4 },
-	{ code: "A16.07.051", name: "Профессиональная гигиена полости рта (Air-Flow)", category: "hygiene", categoryTitleRu: "Профилактика и гигиена", defaultPriceRub: 6500, standardCoveredDms: true, isBaseDmsCovered: true, uet: 2.0 },
-	{ code: "A16.07.001.001", name: "Удаление постоянного зуба (простое)", category: "surgery", categoryTitleRu: "Хирургия", defaultPriceRub: 3800, standardCoveredDms: true, isBaseDmsCovered: true, uet: 1.0 },
+	{ code: "A16.07.051", name: "Профессиональная гигиена полости рта (воздушно-абразивная чистка)", category: "hygiene", categoryTitleRu: "Профилактика и гигиена", defaultPriceRub: 6500, standardCoveredDms: true, isBaseDmsCovered: true, uet: 2.0 },
+	{ code: "A16.07.001.002", name: "Удаление постоянного зуба (простое)", category: "surgery", categoryTitleRu: "Хирургия", defaultPriceRub: 3800, standardCoveredDms: true, isBaseDmsCovered: true, uet: 1.0 },
 	{ code: "A16.07.004", name: "Восстановление зуба коронкой металлокерамика", category: "orthopedics", categoryTitleRu: "Ортопедия", defaultPriceRub: 14500, standardCoveredDms: false, isBaseDmsCovered: false, uet: 3.5 },
 	{ code: "A16.07.050", name: "Профессиональное отбеливание зубов", category: "therapy", categoryTitleRu: "Эстетика", defaultPriceRub: 26000, standardCoveredDms: false, isBaseDmsCovered: false, uet: 4.0 },
 ];
@@ -84,7 +84,7 @@ export const FDI_ADULT_TEETH_LOWER = [
 export const DEFAULT_BILL_ITEMS_TO_SPLIT: readonly DmsBillableItem[] = [
 	{ id: "def-1", serviceCode: "A16.07.002.001", serviceCode804n: "A16.07.002.001", serviceName: "Восстановление зуба пломбой", quantity: 1, unitPriceKopecks: 450000 },
 	{ id: "def-2", serviceCode: "A16.07.030.002", serviceCode804n: "A16.07.030.002", serviceName: "Эндодонтическое лечение", quantity: 1, unitPriceKopecks: 580000 },
-	{ id: "def-3", serviceCode: "A11.07.010", serviceCode804n: "A11.07.010", serviceName: "Анестезия проводниковая", quantity: 1, unitPriceKopecks: 95000 },
+	{ id: "def-3", serviceCode: "B01.003.004.002", serviceCode804n: "B01.003.004.002", serviceName: "Анестезия проводниковая", quantity: 1, unitPriceKopecks: 95000 },
 ];
 
 export const EXPRESS_GUARANTEE_LETTER_PRESETS = [
@@ -93,7 +93,7 @@ export const EXPRESS_GUARANTEE_LETTER_PRESETS = [
 		insurerKey: "sogaz",
 		title: "СОГАЗ Терапия и Профгигиена",
 		maxCoverageRub: 35000,
-		approvedServiceCodes804n: ["A16.07.002.001", "A16.07.051", "A11.07.010"],
+		approvedServiceCodes804n: ["A16.07.002.001", "A16.07.051", "B01.003.004.005"],
 		approvedDiagnosisMkb10: ["K02.1", "K04.0"],
 	},
 	{
@@ -101,7 +101,7 @@ export const EXPRESS_GUARANTEE_LETTER_PRESETS = [
 		insurerKey: "ingosstrakh",
 		title: "Ингосстрах Комплекс",
 		maxCoverageRub: 50000,
-		approvedServiceCodes804n: ["A16.07.002.001", "A16.07.030.002", "A11.07.010"],
+		approvedServiceCodes804n: ["A16.07.002.001", "A16.07.030.002", "B01.003.004.005"],
 		approvedDiagnosisMkb10: ["K02.1", "K04.4"],
 	},
 	{
@@ -109,7 +109,7 @@ export const EXPRESS_GUARANTEE_LETTER_PRESETS = [
 		insurerKey: "alfastrakhovanie",
 		title: "АльфаСтрахование Базовый",
 		maxCoverageRub: 40000,
-		approvedServiceCodes804n: ["A16.07.002.001", "A16.07.051", "A11.07.010"],
+		approvedServiceCodes804n: ["A16.07.002.001", "A16.07.051", "B01.003.004.005"],
 		approvedDiagnosisMkb10: ["K02.1", "K05.1"],
 	},
 	{
@@ -117,7 +117,7 @@ export const EXPRESS_GUARANTEE_LETTER_PRESETS = [
 		insurerKey: "reso_garantiya",
 		title: "РЕСО-Гарантия Полный",
 		maxCoverageRub: 75000,
-		approvedServiceCodes804n: ["A16.07.002.001", "A16.07.030.002", "A16.07.051", "A11.07.010"],
+		approvedServiceCodes804n: ["A16.07.002.001", "A16.07.030.002", "A16.07.051", "B01.003.004.005"],
 		approvedDiagnosisMkb10: ["K02.1", "K04.0", "K04.4"],
 	},
 ] as const;

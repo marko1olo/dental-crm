@@ -97,7 +97,7 @@ describe("TreatmentPlanActSignatures & Doctor Autonomy with Clinical Conflicts",
 					subtitle: "Удаление и протезирование",
 					clinicalGoal: "Разрешение клинических конфликтов",
 					items: [
-						{ id: "item-ext", name: "Удаление зуба сложное", code804n: "A16.07.001.001", category: "SURGERY", priceRub: 5000, unitPriceRub: 5000, discountRub: 0, quantity: 1, toothNumber: 16, isDraft: false, stageKind: "stage_2_surgery" },
+						{ id: "item-ext", name: "Удаление зуба сложное", code804n: "A16.07.001.003", category: "SURGERY", priceRub: 5000, unitPriceRub: 5000, discountRub: 0, quantity: 1, toothNumber: 16, isDraft: false, stageKind: "stage_2_surgery" },
 						{ id: "item-crown", name: "Восстановление зуба коронкой постоянной", code804n: "A16.07.004.001", category: "PROSTHETICS", priceRub: 25000, unitPriceRub: 25000, discountRub: 0, quantity: 1, toothNumber: 16, isDraft: false, stageKind: "stage_2_surgery" },
 					],
 					totalRub: 30000,

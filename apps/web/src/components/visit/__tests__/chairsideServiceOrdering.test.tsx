@@ -57,8 +57,8 @@ const mockPriceCatalog = [
 	},
 	{
 		id: "srv-anesthesia-infilt",
-		code: "A25.07.001",
-		title: "Анестезия инфильтрационная Убистезин",
+		code: "B01.003.004.005",
+		title: "Анестезия инфильтрационная",
 		priceRub: 850,
 		active: true,
 	},
@@ -143,15 +143,20 @@ describe("Wave 47: Chairside Service Ordering & Fast Catalog Search (Mandates 8e
 			assert.ok(html.includes("ОПТГ / Панорамный снимок"), "Missing OPTG panoramic");
 
 			// All 9 804n codes must be visible
-			assert.ok(html.includes("A06.07.001"), "Missing A06.07.001");
-			assert.ok(html.includes("A25.07.001"), "Missing A25.07.001");
-			assert.ok(html.includes("A25.07.002"), "Missing A25.07.002");
-			assert.ok(html.includes("A01.07.001"), "Missing A01.07.001");
-			assert.ok(html.includes("A16.07.051"), "Missing A16.07.051");
-			assert.ok(html.includes("A16.07.097"), "Missing A16.07.097");
-			assert.ok(html.includes("A16.07.002.099"), "Missing A16.07.002.099");
-			assert.ok(html.includes("A16.07.050.001"), "Missing A16.07.050.001");
-			assert.ok(html.includes("A06.07.002"), "Missing A06.07.002");
+			assert.ok(html.includes("A06.07.003"), "Missing A06.07.003");
+			assert.ok(html.includes("B01.003.004.005"), "Missing B01.003.004.005");
+			assert.ok(html.includes("B01.003.004.002"), "Missing B01.003.004.002");
+			assert.ok(html.includes("B01.065.001"), "Missing B01.065.001");
+			assert.ok(html.includes("A16.07.002"), "Missing A16.07.002");
+			assert.ok(html.includes("A16.30.069"), "Missing A16.30.069");
+			assert.ok(html.includes("A16.07.002.009"), "Missing A16.07.002.009");
+			assert.ok(html.includes("A16.07.020"), "Missing A16.07.020");
+			assert.ok(html.includes("A06.07.004"), "Missing A06.07.004");
+			// Negatives: legacy erroneous codes must not be rendered
+			assert.ok(!html.includes("A25.07.001"), "Must not emit A25.07.001");
+			assert.ok(!html.includes("A25.07.002"), "Must not emit A25.07.002");
+			assert.ok(!html.includes("A16.07.002.099"), "Must not emit A16.07.002.099");
+			assert.ok(!html.includes("A16.07.050.001"), "Must not emit A16.07.050.001");
 		});
 
 		it("1.2. express buttons comply with touch target ergonomics (min-h-[48px])", () => {
@@ -217,9 +222,9 @@ describe("Wave 47: Chairside Service Ordering & Fast Catalog Search (Mandates 8e
 
 		it("5.2. accurately calculates total amount when completed services exist in treatment plan", () => {
 			const treatmentPlanWithServices = [
-				"Выполнено: [A06.07.001] Прицельный рентгеновский снимок (зуб 16) — 450 ₽",
-				"Выполнено: [A25.07.001] Местная анестезия (Артикаин) (зуб 16) — 800 ₽",
-				"Выполнено: [A16.07.051] Изоляция коффердамом (зуб 16) — 800 ₽",
+				"Выполнено: [A06.07.003] Прицельный рентгеновский снимок (зуб 16) — 450 ₽",
+				"Выполнено: [B01.003.004.005] Местная анестезия (Артикаин) (зуб 16) — 800 ₽",
+				"Выполнено: [A16.07.002] Изоляция коффердамом (зуб 16) — 800 ₽",
 			].join("\n");
 
 			const html = renderChecklist({
@@ -235,7 +240,7 @@ describe("Wave 47: Chairside Service Ordering & Fast Catalog Search (Mandates 8e
 		});
 
 		it("5.3. renders trash delete buttons for each completed item", () => {
-			const treatmentPlanWithServices = "Выполнено: [A06.07.001] Прицельный рентгеновский снимок — 450 ₽";
+			const treatmentPlanWithServices = "Выполнено: [A06.07.003] Прицельный рентгеновский снимок — 450 ₽";
 			const html = renderChecklist({
 				visitNoteForm: {
 					treatmentPlan: treatmentPlanWithServices,
@@ -266,7 +271,7 @@ describe("Wave 47: Chairside Service Ordering & Fast Catalog Search (Mandates 8e
 		it("7.1. guarantees zero cartoon emojis in rendered output", () => {
 			const html = renderChecklist({
 				visitNoteForm: {
-					treatmentPlan: "Выполнено: [A25.07.001] Местная анестезия — 800 ₽",
+					treatmentPlan: "Выполнено: [B01.003.004.005] Местная анестезия — 800 ₽",
 				},
 			});
 

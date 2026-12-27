@@ -96,9 +96,10 @@ describe("DMS Insurance Catalog & Presets (РФ ДМС-2026)", () => {
 		assert.equal(caries.category, "therapy");
 		assert.equal(caries.isBaseDmsCovered, true);
 
-		const anesthesia = getNomenclature804nByCode("A11.07.010");
+		const anesthesia = getNomenclature804nByCode("B01.003.004.005");
 		assert.ok(anesthesia);
 		assert.equal(anesthesia.isBaseDmsCovered, true);
+		assert.equal(getNomenclature804nByCode("A11.07.010"), undefined);
 	});
 });
 
@@ -226,7 +227,7 @@ describe("DMS Split-Invoicing Engine (Iron Balance & Copay)", () => {
 		},
 		{
 			id: "2",
-			serviceCode804n: "A11.07.010",
+			serviceCode804n: "B01.003.004.005",
 			serviceName: "Анестезия инфильтрационная",
 			quantity: 1,
 			unitPriceKopecks: 95000, // 950 руб
@@ -243,7 +244,7 @@ describe("DMS Split-Invoicing Engine (Iron Balance & Copay)", () => {
 	it("Разделение счетов со 100% покрытием терапии и оплатой пациентом исключений", () => {
 		const calcItems = [
 			{ serviceId: "1", serviceCode: "A16.07.002.001", serviceName: "Восстановление зуба пломбой (Терапия)", quantity: 1, priceRub: 3800, category: "therapy" },
-			{ serviceId: "2", serviceCode: "A11.07.010", serviceName: "Анестезия инфильтрационная", quantity: 1, priceRub: 950, category: "therapy" },
+			{ serviceId: "2", serviceCode: "B01.003.004.005", serviceName: "Анестезия инфильтрационная", quantity: 1, priceRub: 950, category: "therapy" },
 			{ serviceId: "3", serviceCode: "A16.07.050", serviceName: "Клиническое фотоотбеливание Zoom 4 (Исключение)", quantity: 1, priceRub: 26000, isExcluded: true, category: "therapy" },
 		];
 		const result = calculateDmsGuaranteeSplit(

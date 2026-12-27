@@ -226,8 +226,8 @@ describe("ChairsideCopilotHUD Component Tests", () => {
           },
           {
             id: "srv-3",
-            serviceCode: "A25.07.001",
-            code804n: "A25.07.001",
+            serviceCode: "B01.003.004.005",
+            code804n: "B01.003.004.005",
             title: "Местная анестезия",
             toothNumber: 16,
             quantity: 1,
@@ -243,7 +243,8 @@ describe("ChairsideCopilotHUD Component Tests", () => {
     expect(html).toContain("Смета услуг");
     expect(html).toContain("A16.07.002.010");
     expect(html).toContain("A16.07.002.011");
-    expect(html).toContain("A25.07.001");
+    expect(html).toContain("B01.003.004.005");
+    assert.equal(html.includes("A25.07.001"), false);
     expect(html).toContain("Препарирование и медикаментозная обработка кариозной полости");
     expect(html).toContain("Восстановление зуба пломбой светового отверждения");
     expect(html).toContain("Местная анестезия");

@@ -18,9 +18,9 @@ function createItem(id: string, tooth: number, code: string, name: string, cat: 
 describe("starProtocolValidationEngine — Автономия врача при планировании (Мандат 8e)", () => {
 	test("detectMutuallyExclusiveToothProcedures не генерирует ложных конфликтов (врач свободен в планировании)", () => {
 		const items: TreatmentPlanItem[] = [
-			createItem("ext-16", 16, "A16.07.001.001", "Удаление постоянного зуба сложное", "Хирургия", 4500, "stage_2_surgery"),
+			createItem("ext-16", 16, "A16.07.001.003", "Удаление постоянного зуба сложное", "Хирургия", 4500, "stage_2_surgery"),
 			createItem("crown-16", 16, "A16.07.004.001", "Восстановление зуба коронкой цельнокерамической", "Ортопедия", 28000, "stage_3_orthopedics"),
-			createItem("ext-38", 38, "A16.07.001.001", "Удаление зуба мудрости", "Хирургия", 6000, "stage_2_surgery"),
+			createItem("ext-38", 38, "A16.07.001.003", "Удаление зуба мудрости", "Хирургия", 6000, "stage_2_surgery"),
 		];
 
 		const conflicts = detectMutuallyExclusiveToothProcedures(items);
@@ -45,14 +45,14 @@ describe("starProtocolValidationEngine — Автономия врача при 
 			subtitle: "Этапные манипуляции",
 			clinicalGoal: "Проверка автономии врача",
 			items: [
-				createItem("ext-16", 16, "A16.07.001.001", "Удаление зуба сложное", "Хирургия", 4500, "stage_1_therapy"),
+				createItem("ext-16", 16, "A16.07.001.003", "Удаление зуба сложное", "Хирургия", 4500, "stage_1_therapy"),
 				createItem("rest-16", 16, "A16.07.004.001", "Восстановление зуба коронкой цельнокерамической", "Ортопедия", 28000, "stage_1_therapy"),
 			],
 			totalRub: 32500,
 			totalKopecks: 3250000,
 			estimatedVisits: 2,
 			estimatedWeeks: 2,
-			order804nCodes: ["A16.07.001.001", "A16.07.004.001"],
+			order804nCodes: ["A16.07.001.003", "A16.07.004.001"],
 		};
 
 		const summary = validateTreatmentPlanStarProtocols([stageWithAlternative]);

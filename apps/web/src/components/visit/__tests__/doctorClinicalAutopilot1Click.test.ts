@@ -143,8 +143,14 @@ describe("Doctor Clinical Autopilot 1-Click Protocol Invariants (Mandate 8e, 8n,
 			assert.equal(AUTOPILOT_PULPITIS_K040.service804n?.code804n, "A16.07.030.001");
 			assert.ok(
 				AUTOPILOT_PULPITIS_K040.additionalServices804n?.some(
+					(s) => s.code804n === "A16.07.030.003",
+				),
+			);
+			assert.equal(
+				AUTOPILOT_PULPITIS_K040.additionalServices804n?.some(
 					(s) => s.code804n === "A16.07.008.002",
 				),
+				false,
 			);
 
 			// Material deduction
@@ -156,31 +162,31 @@ describe("Doctor Clinical Autopilot 1-Click Protocol Invariants (Mandate 8e, 8n,
 		});
 	});
 
-	describe("4. Preset 3: «1-клик Профгигиена / Air-Flow»", () => {
-		it("verifies EMS/Piezon, Air-Flow glycine powder, Cleanic paste, fluoride varnish", () => {
+	describe("4. Preset 3: «Профгигиена / УЗ-скейлинг и полировка глицином»", () => {
+		it("verifies ultrasonic scaling, glycine air polishing, low-abrasion paste, and fluoride varnish without brands", () => {
 			assert.equal(AUTOPILOT_HYGIENE_AIRFLOW.icd10, "K03.6");
-			const desc = AUTOPILOT_HYGIENE_AIRFLOW.treatmentDescription;
+			const desc = AUTOPILOT_HYGIENE_AIRFLOW.treatmentDescription.toLowerCase();
 
-			// EMS / Piezon ultrasonic scaling
-			assert.ok(desc.includes("EMS") || desc.includes("Piezon"));
+			// Ultrasonic scaling
+			assert.ok(desc.includes("ультразвуковой скейлинг"));
 
-			// Air-Flow glycine powder
-			assert.ok(desc.includes("Air-Flow") && desc.includes("глицина"));
+			// Glycine air-abrasive polishing
+			assert.ok(desc.includes("воздушно-абразивная") && desc.includes("глицина"));
 
-			// Cleanic polishing paste
-			assert.ok(desc.includes("Cleanic"));
+			// Low-abrasion polishing paste
+			assert.ok(desc.includes("полировочной пастой"));
 
-			// Fluoride varnish Clinpro / Bifluorid
-			assert.ok(desc.includes("Clinpro") || desc.includes("Bifluorid"));
+			// Fluoride varnish 5% NaF
+			assert.ok(desc.includes("фторлака") && desc.includes("5% naf"));
 
 			// 804n statutory code A16.07.051
 			assert.equal(AUTOPILOT_HYGIENE_AIRFLOW.service804n?.code804n, "A16.07.051");
 
 			// Materials
 			const materials = AUTOPILOT_HYGIENE_AIRFLOW.materialsToDeduct ?? [];
-			assert.ok(materials.some((m) => m.name.includes("Air-Flow")));
-			assert.ok(materials.some((m) => m.name.includes("Cleanic")));
-			assert.ok(materials.some((m) => m.name.includes("Clinpro") || m.name.includes("Bifluorid")));
+			assert.ok(materials.some((m) => m.name.toLowerCase().includes("глициновый порошок")));
+			assert.ok(materials.some((m) => m.name.toLowerCase().includes("полировочная паста")));
+			assert.ok(materials.some((m) => m.name.toLowerCase().includes("фторлак")));
 		});
 	});
 
@@ -203,8 +209,9 @@ describe("Doctor Clinical Autopilot 1-Click Protocol Invariants (Mandate 8e, 8n,
 			assert.ok(AUTOPILOT_EXTRACTION_K045.postOpMemo);
 			assert.ok(AUTOPILOT_EXTRACTION_K045.postOpMemo?.includes("Памятка по уходу"));
 
-			// 804n statutory code A16.07.001.001
-			assert.equal(AUTOPILOT_EXTRACTION_K045.service804n?.code804n, "A16.07.001.001");
+			// 804n statutory code A16.07.001.002 (permanent tooth extraction, not deciduous .001)
+			assert.equal(AUTOPILOT_EXTRACTION_K045.service804n?.code804n, "A16.07.001.002");
+			assert.notEqual(AUTOPILOT_EXTRACTION_K045.service804n?.code804n, "A16.07.001.001");
 
 			// Materials
 			const materials = AUTOPILOT_EXTRACTION_K045.materialsToDeduct ?? [];
@@ -275,7 +282,8 @@ describe("Doctor Clinical Autopilot 1-Click Protocol Invariants (Mandate 8e, 8n,
 			const res = apply1ClickClinicalAutopilot("autopilot_extraction_k045", {
 				toothNumber: 48,
 			});
-			assert.equal(res.service804n?.code804n, "A16.07.001.001");
+			assert.equal(res.service804n?.code804n, "A16.07.001.002");
+			assert.notEqual(res.service804n?.code804n, "A16.07.001.001");
 			assert.ok(res.materials.length >= 4);
 			assert.ok(res.postOpMemo);
 		});
@@ -306,14 +314,16 @@ describe("Doctor Clinical Autopilot 1-Click Protocol Invariants (Mandate 8e, 8n,
 			assert.ok(preset);
 			assert.ok(preset.treatmentDescription.includes("элеватор"));
 			assert.ok(preset.treatmentDescription.includes("коллагеновой губки"));
-			assert.equal(preset.service804n?.code804n, "A16.07.001.001");
+			assert.equal(preset.service804n?.code804n, "A16.07.001.002");
+			assert.notEqual(preset.service804n?.code804n, "A16.07.001.001");
 		});
 
-		it("guarantees hygiene_complex matches hygiene mandate", () => {
+		it("guarantees hygiene_complex matches hygiene mandate without trade brands", () => {
 			const preset = CLINICAL_SOAP_PRESETS.find((p) => p.id === "hygiene_complex");
 			assert.ok(preset);
-			assert.ok(preset.treatmentDescription.includes("EMS") || preset.treatmentDescription.includes("Piezon"));
-			assert.ok(preset.treatmentDescription.includes("Cleanic"));
+			assert.ok(preset.treatmentDescription.includes("Ультразвуковой скейлинг"));
+			assert.ok(preset.treatmentDescription.includes("полировочной пастой"));
+			assert.ok(preset.treatmentDescription.toLowerCase().includes("фторлак"));
 			assert.equal(preset.service804n?.code804n, "A16.07.051");
 		});
 	});
@@ -342,6 +352,19 @@ describe("Doctor Clinical Autopilot 1-Click Protocol Invariants (Mandate 8e, 8n,
 				"Philips ZOOM",
 				"Beyond Polus",
 				"Tiefenfluorid",
+				"Air-Flow",
+				"Piezon",
+				"Cleanic",
+				"Clinpro",
+				"Bifluorid",
+				"RelyX",
+				"Variolink",
+				"Vector Paro",
+				"Fissurit",
+				"Saforide",
+				"Pulpotec",
+				"ProRoot",
+				"NuSmile",
 			];
 			const allAutopilot = Object.values(DOCTOR_AUTOPILOT_PRESETS_MAP);
 			for (const preset of allAutopilot) {
@@ -354,17 +377,7 @@ describe("Doctor Clinical Autopilot 1-Click Protocol Invariants (Mandate 8e, 8n,
 					);
 				}
 			}
-			// 5 keys in CANONICAL_SOAP_TEMPLATES delegate verbatim to @dental/shared findSoapProtocolById()
-			// (out-of-scope stop-zone: packages/shared/src/clinical/soap/* still holds legacy brands).
-			const SHARED_DELEGATED_KEYS = new Set([
-				"pediatric_fissure_sealing",
-				"surgery_resection_rvk",
-				"ortho_inlay_emax",
-				"ortho_bridge",
-				"perio_vector",
-			]);
 			for (const [key, tpl] of Object.entries(CANONICAL_SOAP_TEMPLATES)) {
-				if (SHARED_DELEGATED_KEYS.has(key)) continue;
 				const haystack = JSON.stringify(tpl);
 				for (const brand of forbidden) {
 					assert.equal(

@@ -26,7 +26,7 @@ export const AUTOPILOT_IMPLANT_STANDARD_K081: DoctorAutopilotPreset = {
 	additionalServices804n: [
 		{ code804n: "A16.07.054.001", title: "Установка формирователя десны (ФДМ)", basePriceRub: 4500, category: "surgery" },
 		{ code804n: "A16.07.097", title: "Наложение шва на слизистую оболочку рта (полипропилен 4-0)", basePriceRub: 1500, category: "surgery" },
-		{ code804n: "A11.07.015", title: "Инфильтрационная анестезия (артикаин)", basePriceRub: 900, category: "surgery" },
+		{ code804n: "B01.003.004.005", title: "Инфильтрационная анестезия (артикаин)", basePriceRub: 900, category: "surgery" },
 	],
 	informedConsent: "ИДС на операцию внутрикостной дентальной имплантации подписано пациентом.",
 	postOpMemo: "Холод 15 мин 3-4 раза первые сутки, не жевать на оперированную сторону. Снятие швов через 10-14 дней.",
@@ -64,7 +64,7 @@ export const AUTOPILOT_SINUS_GBR_K082: DoctorAutopilotPreset = {
 	additionalServices804n: [
 		{ code804n: "A16.07.041", title: "Внесение остеопластического материала и мембраны", basePriceRub: 18000, category: "surgery" },
 		{ code804n: "A16.07.097", title: "Наложение шва на слизистую оболочку рта (ПГА 4-0)", basePriceRub: 1500, category: "surgery" },
-		{ code804n: "A11.07.015", title: "Инфильтрационная анестезия (артикаин)", basePriceRub: 900, category: "surgery" },
+		{ code804n: "B01.003.004.005", title: "Инфильтрационная анестезия (артикаин)", basePriceRub: 900, category: "surgery" },
 	],
 	informedConsent: "ИДС на операцию синус-лифтинга и костной пластики подписано пациентом.",
 	postOpMemo: "Не сморкаться, не чихать с закрытым ртом, капли в нос сосудосуживающие 5 дней. Снятие швов через 10-14 дней.",

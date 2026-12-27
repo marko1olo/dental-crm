@@ -164,7 +164,7 @@ export const STARTER_15_ESSENTIAL_DENTAL_SERVICES: readonly StarterDentalService
 		description: "Клинический осмотр, заполнение зубной формулы и медицинской карты приёма, составление плана лечения",
 	},
 	{
-		code: "A11.07.012",
+		code: "B01.003.004.005",
 		title: "Анестезия местная карпульная инфильтрационная",
 		category: "therapy",
 		specialty: "therapist",
@@ -175,7 +175,7 @@ export const STARTER_15_ESSENTIAL_DENTAL_SERVICES: readonly StarterDentalService
 		description: "Введение карпульного анестетика (артикаин 1:100 000 / 1:200 000) с одноразовой иглой",
 	},
 	{
-		code: "A11.07.010",
+		code: "B01.003.004.002",
 		title: "Анестезия местная карпульная проводниковая (мандибулярная / торусальная)",
 		category: "therapy",
 		specialty: "therapist",
@@ -187,14 +187,14 @@ export const STARTER_15_ESSENTIAL_DENTAL_SERVICES: readonly StarterDentalService
 	},
 	{
 		code: "A16.07.002.009",
-		title: "Наложение коффердама (изоляция операционного поля раббердамом)",
+		title: "Наложение временной пломбы",
 		category: "therapy",
 		specialty: "therapist",
 		priceRub: 650,
 		priceKopecks: 65000,
 		durationMinutes: 15,
 		taxDeductible: true,
-		description: "Абсолютная изоляция зуба от ротовой жидкости для адгезивного протокола",
+		description: "Герметичное временное закрытие полости зуба на период между этапами лечения",
 	},
 	{
 		code: "A16.07.002.010",
@@ -230,7 +230,7 @@ export const STARTER_15_ESSENTIAL_DENTAL_SERVICES: readonly StarterDentalService
 		description: "Сохранение витальности пульпы, прокладка на основе МТА/гидроксида кальция + композит",
 	},
 	{
-		code: "A16.07.002.001",
+		code: "A16.07.002.010",
 		title: "Пломбирование зуба светоотверждаемым композитом (эстетическая реставрация)",
 		category: "therapy",
 		specialty: "therapist",
@@ -252,7 +252,7 @@ export const STARTER_15_ESSENTIAL_DENTAL_SERVICES: readonly StarterDentalService
 		description: "Механическая очистка Ni-Ti ротационными файлами, промывание гипохлоритом натрия",
 	},
 	{
-		code: "A16.07.008.001",
+		code: "A16.07.008.002",
 		title: "Пломбирование корневого канала гуттаперчей (латеральная конденсация)",
 		category: "therapy",
 		specialty: "therapist",
@@ -263,7 +263,7 @@ export const STARTER_15_ESSENTIAL_DENTAL_SERVICES: readonly StarterDentalService
 		description: "Герметичная 3D-обтурация корневого канала эпоксидным силером и гуттаперчевыми штифтами",
 	},
 	{
-		code: "A16.07.001.001",
+		code: "A16.07.001.002",
 		title: "Удаление постоянного зуба простое (щипцами / элеватором)",
 		category: "surgery",
 		specialty: "surgeon",
@@ -274,7 +274,7 @@ export const STARTER_15_ESSENTIAL_DENTAL_SERVICES: readonly StarterDentalService
 		description: "Атравматичная люксация и экстракция подвижного или однокорневого зуба, ревизия лунки",
 	},
 	{
-		code: "A16.07.001.002",
+		code: "A16.07.001.003",
 		title: "Удаление зуба сложное с разъединением корней (альвеолотомия)",
 		category: "surgery",
 		specialty: "surgeon",
@@ -285,7 +285,7 @@ export const STARTER_15_ESSENTIAL_DENTAL_SERVICES: readonly StarterDentalService
 		description: "Фрагментация корней бором, кюретаж лунки, наложение гемостатической губки и шва",
 	},
 	{
-		code: "A16.07.001.003",
+		code: "A16.07.024",
 		title: "Удаление ретинированного / дистопированного зуба мудрости",
 		category: "surgery",
 		specialty: "surgeon",
@@ -297,18 +297,18 @@ export const STARTER_15_ESSENTIAL_DENTAL_SERVICES: readonly StarterDentalService
 	},
 	{
 		code: "A16.07.051",
-		title: "Профессиональная комплексная гигиена полости рта (Air-Flow + ультразвук)",
+		title: "Профессиональная комплексная гигиена полости рта (воздушно-абразивная чистка и ультразвук)",
 		category: "hygiene",
 		specialty: "hygienist",
 		priceRub: 4500,
 		priceKopecks: 450000,
 		durationMinutes: 60,
 		taxDeductible: true,
-		description: "Снятие над- и поддесневого камня ультразвуком, снятие пигментного налета Air-Flow, фторирование",
+		description: "Снятие над- и поддесневого камня ультразвуком, снятие пигментного налета воздушно-абразивным способом, фторирование",
 	},
 	{
-		code: "A06.07.007",
-		title: "Внутриротовая контактная радиовизиография (диагностический прицельный снимок)",
+		code: "A06.07.003",
+		title: "Внутриротовая контактная рентгенография (диагностический прицельный снимок)",
 		category: "imaging",
 		specialty: "universal",
 		priceRub: 600,

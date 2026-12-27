@@ -63,7 +63,7 @@ function findCatalogService(
 
 /**
  * Формирует клинический пакет санации кариеса у кресла (кариес 16 -> анестезия + препарирование + световая пломба).
- * Номенклатура 804н: A11.07.012, A16.07.002.001, A16.07.002, A16.07.002.010, A16.07.002.011.
+ * Номенклатура 804н: B01.003.004.005, B01.003.004.002, A16.07.002.001, A16.07.002, A16.07.002.010, A16.07.002.011.
  */
 export function createChairsideCariesBundle(
 	toothNumber: number,
@@ -81,7 +81,7 @@ export function createChairsideCariesBundle(
 			catalog,
 			["анестези", "убистезин", "септонест", "артикаин"],
 			"анестез",
-			["A11.07.012", "A25.07.001"],
+			["B01.003.004.005", "B01.003.004.002"],
 		);
 		items.push({
 			id: `caries_anesth_${toothNumber}_${Date.now()}`,
@@ -111,7 +111,7 @@ export function createChairsideCariesBundle(
 			catalog,
 			["коффердам", "раббердам", "изоляци", "препарирован"],
 			"терап",
-			["A16.07.002.001", "A16.07.051"],
+			["A16.07.002.001", "A16.07.002"],
 		);
 		if (isolSvc) {
 			items.push({
@@ -134,7 +134,7 @@ export function createChairsideCariesBundle(
 	// 3. Световая пломба (реставрация композитом)
 	const fillKeywords = isDeciduous
 		? ["детск", "молочн", "стеклоиономер", "компомер", "кариес"]
-		: ["кариес", "пломб", "композит", "реставрац", "estelite", "filtek"];
+		: ["кариес", "пломб", "композит", "реставрац"];
 	const fillCodes = isDeciduous
 		? ["A16.07.002.001"]
 		: ["A16.07.002.010", "A16.07.002.011"];
@@ -196,7 +196,7 @@ export function createChairsideCariesBundle(
 
 /**
  * Формирует клинический пакет эндодонтического лечения пульпита у кресла (K04.0).
- * Номенклатура 804н: A11.07.012, A16.07.002.001, A16.07.030.001, A16.07.030.002, A16.07.030.004.
+ * Номенклатура 804н: B01.003.004.005, B01.003.004.002, A16.07.002.001, A16.07.030.001, A16.07.030.002, A16.07.030.004.
  */
 export function createChairsideEndoBundle(
 	toothNumber: number,
@@ -211,7 +211,7 @@ export function createChairsideEndoBundle(
 			catalog,
 			["анестези", "убистезин", "септонест", "артикаин"],
 			"анестез",
-			["A11.07.012", "A25.07.001"],
+			["B01.003.004.005", "B01.003.004.002"],
 		);
 		items.push({
 			id: `endo_anesth_${toothNumber}_${Date.now()}`,
@@ -235,7 +235,7 @@ export function createChairsideEndoBundle(
 			catalog,
 			["коффердам", "раббердам", "изоляци"],
 			"терап",
-			["A16.07.002.001", "A16.07.051"],
+			["A16.07.002.001", "A16.07.002"],
 		);
 		if (isolSvc) {
 			items.push({
@@ -295,7 +295,7 @@ export function createChairsidePeriodontitisBundle(
 			catalog,
 			["анестези", "убистезин", "септонест"],
 			"анестез",
-			["A11.07.012", "A25.07.001"],
+			["B01.003.004.005", "B01.003.004.002"],
 		);
 		items.push({
 			id: `perio_anesth_${toothNumber}_${Date.now()}`,
@@ -317,7 +317,7 @@ export function createChairsidePeriodontitisBundle(
 		catalog,
 		["периодонтит", "распломбирован", "кальций"],
 		"эндодонт",
-		["A16.07.082", "A16.07.091"],
+		["A16.07.082.001", "A16.07.030.003"],
 	);
 	items.push({
 		id: `perio_treat_${toothNumber}_${Date.now()}`,
@@ -352,7 +352,7 @@ export function createChairsideExtractionBundle(
 			catalog,
 			["анестези", "убистезин", "септонест"],
 			"анестез",
-			["A11.07.012", "A25.07.001"],
+			["B01.003.004.005", "B01.003.004.002"],
 		);
 		items.push({
 			id: `extract_anesth_${toothNumber}_${Date.now()}`,
@@ -373,7 +373,7 @@ export function createChairsideExtractionBundle(
 		catalog,
 		["удаление зуба", "удаление постоянного", "экстракция"],
 		"хирург",
-		["A16.07.001.001", "A16.07.001"],
+		["A16.07.001.002", "A16.07.001"],
 	);
 	items.push({
 		id: `extract_treat_${toothNumber}_${Date.now()}`,
