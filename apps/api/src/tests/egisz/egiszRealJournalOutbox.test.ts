@@ -125,7 +125,39 @@ describe("RED TEAM INQUISITION: Real EGISZ REMD Journal & Outbox Persistence", (
 				inn: "7701234560",
 				kpp: "770101001",
 				ogrn: "1157746123457",
-			}).onConflictDoNothing();
+				workspaceFeatureFlags: {
+					n3HealthVipnetConfig: {
+						authGuid: "11111111-2222-3333-4444-555555555555",
+						idLpu: "LPU-JOURNAL-001",
+						clinicOid: "1.2.643.5.1.13.13.12.2.77099120",
+						emkServiceUrl: "http://127.0.0.1:18080/emk/EMKService.svc",
+						pixServiceUrl: "http://127.0.0.1:18080/emk/PixService.svc",
+						nsiFhirUrl: "http://127.0.0.1:18080/nsi/fhir/term/",
+						eventLogApiUrl: "http://127.0.0.1:18080/eventlog/",
+						eventLogToken: "synthetic-token-journal-test",
+						isVipnetChannelActive: false,
+						timeoutMs: 5000,
+					},
+				},
+			}).onConflictDoUpdate({
+				target: schema.organizations.id,
+				set: {
+					workspaceFeatureFlags: {
+						n3HealthVipnetConfig: {
+							authGuid: "11111111-2222-3333-4444-555555555555",
+							idLpu: "LPU-JOURNAL-001",
+							clinicOid: "1.2.643.5.1.13.13.12.2.77099120",
+							emkServiceUrl: "http://127.0.0.1:18080/emk/EMKService.svc",
+							pixServiceUrl: "http://127.0.0.1:18080/emk/PixService.svc",
+							nsiFhirUrl: "http://127.0.0.1:18080/nsi/fhir/term/",
+							eventLogApiUrl: "http://127.0.0.1:18080/eventlog/",
+							eventLogToken: "synthetic-token-journal-test",
+							isVipnetChannelActive: false,
+							timeoutMs: 5000,
+						},
+					},
+				},
+			});
 
 			await tx.insert(schema.users).values({
 				id: DOCTOR_USER_ID,

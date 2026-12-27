@@ -62,7 +62,7 @@ describe("Red Team Finance, Cashbox, Refunds, IDENT Payroll & 1C PG18 Integratio
 		await purgeFixtureOrganizations([orgId]);
 		try {
 			await withFixtureTenant(orgId, async (tx) => {
-				await tx.insert(organizations).values({ id: orgId, name: "RT P0 Clinic" });
+				await tx.insert(organizations).values({ id: orgId, name: "RT P0 Clinic" }).onConflictDoNothing();
 				await tx.insert(familyGroups).values({
 					id: familyId,
 					organizationId: orgId,
@@ -206,7 +206,7 @@ describe("Red Team Finance, Cashbox, Refunds, IDENT Payroll & 1C PG18 Integratio
 		await purgeFixtureOrganizations([orgId]);
 		try {
 			await withFixtureTenant(orgId, async (tx) => {
-				await tx.insert(organizations).values({ id: orgId, name: "RT P1 Refund Clinic" });
+				await tx.insert(organizations).values({ id: orgId, name: "RT P1 Refund Clinic" }).onConflictDoNothing();
 				await tx.insert(patients).values({
 					id: patientId,
 					organizationId: orgId,
@@ -380,7 +380,7 @@ describe("Red Team Finance, Cashbox, Refunds, IDENT Payroll & 1C PG18 Integratio
 		await purgeFixtureOrganizations([orgId]);
 		try {
 			await withFixtureTenant(orgId, async (tx) => {
-				await tx.insert(organizations).values({ id: orgId, name: "RT Shift & Box Clinic" });
+				await tx.insert(organizations).values({ id: orgId, name: "RT Shift & Box Clinic" }).onConflictDoNothing();
 				await tx.insert(users).values({
 					id: userId,
 					organizationId: orgId,
@@ -500,7 +500,7 @@ describe("Red Team Finance, Cashbox, Refunds, IDENT Payroll & 1C PG18 Integratio
 		await purgeFixtureOrganizations([orgId]);
 		try {
 			await withFixtureTenant(orgId, async (tx) => {
-				await tx.insert(organizations).values({ id: orgId, name: "RT Payroll & 1C Clinic" });
+				await tx.insert(organizations).values({ id: orgId, name: "RT Payroll & 1C Clinic" }).onConflictDoNothing();
 				await tx.insert(users).values({
 					id: docId,
 					organizationId: orgId,
@@ -727,7 +727,7 @@ it("R10 R-1: cash refund cannot debit a cashless box — honest rejection, balan
 
 	try {
 		await withFixtureTenant(orgId, async (tx) => {
-			await tx.insert(organizations).values({ id: orgId, name: "RT R1 Clinic" });
+			await tx.insert(organizations).values({ id: orgId, name: "RT R1 Clinic" }).onConflictDoNothing();
 			await tx.insert(patients).values({
 				id: patientId,
 				organizationId: orgId,

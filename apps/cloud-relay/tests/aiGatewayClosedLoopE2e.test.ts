@@ -112,6 +112,7 @@ describe("Closed-Loop E2E: API -> Real CloudRelayServer (Ed25519) -> Mock Upstre
 		const upstreamCalls: ObservedUpstreamCall[] = [];
 
 		const server = createCloudRelayServer({
+			controlPlaneEnabled: false,
 			silentLogs: true,
 			aiGateway: {
 				auth: {
@@ -234,6 +235,7 @@ describe("Closed-Loop E2E: API -> Real CloudRelayServer (Ed25519) -> Mock Upstre
 		assert.ok(bigBase64.length > 800_000, `Expected >800KB base64 JSON, got ${bigBase64.length}`);
 
 		const server = createCloudRelayServer({
+			controlPlaneEnabled: false,
 			silentLogs: true,
 			aiGateway: {
 				auth: {
@@ -334,6 +336,7 @@ describe("Closed-Loop E2E: API -> Real CloudRelayServer (Ed25519) -> Mock Upstre
 		const directInterceptUrls: string[] = [];
 
 		const server = createCloudRelayServer({
+			controlPlaneEnabled: false,
 			silentLogs: true,
 			aiGateway: {
 				auth: {
@@ -444,6 +447,7 @@ describe("Closed-Loop E2E: API -> Real CloudRelayServer (Ed25519) -> Mock Upstre
 		let upstreamCalls = 0;
 
 		const server = createCloudRelayServer({
+			controlPlaneEnabled: false,
 			silentLogs: true,
 			aiGateway: {
 				auth: {
@@ -654,6 +658,7 @@ describe("Closed-Loop E2E: API -> Real CloudRelayServer (Ed25519) -> Mock Upstre
 		let relayCalls = 0;
 
 		const server = createCloudRelayServer({
+			controlPlaneEnabled: false,
 			silentLogs: true,
 			aiGateway: {
 				upstreamTimeoutMs: 12_000,

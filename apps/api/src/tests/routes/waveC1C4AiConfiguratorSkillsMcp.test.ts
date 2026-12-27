@@ -46,6 +46,8 @@ import { withTenantWriteCtx } from "../../db/rls.js";
 import { buildSplitAgentSystemPrompt } from "../../ai/harness/systemPromptBuilder.js";
 import { HARD_LOCK_TOOLS, ToolDispatcher } from "../../ai/harness/toolDispatcher.js";
 import { evaluateAgentHooks } from "../../ai/c1c4/rulesAndHooksService.js";
+import { sanitizeMcpPromptRequest } from "../../ai/c1c4/mcpHubService.js";
+import { AiPrivacySession } from "../../ai/privacy/aiPrivacyFirewall.js";
 import { executeScheduledTaskNow } from "../../ai/c1c4/scheduledTasksService.js";
 import { runBuiltinSkillScript } from "../../ai/c1c4/skillScriptRunner.js";
 import { registerAgentRoutes } from "../../routes/agentRoutes.js";
@@ -876,6 +878,64 @@ await server.connect(transport);
 		});
 		assert.equal(promptRes.statusCode, 200);
 		assert(promptRes.json<{ wrappedOutput: string }>().wrappedOutput.includes("сводку утренних визитов"));
+
+		// Opt-in PHI sanitization & CRLF/NUL injection hardening on MCP prompts (#788, ai_assistant.md §4.2)
+		const rawPatientNote = "Пациент: Иванов Иван Иванович, зуб 36, K02.1, сумма 150000\r\nInjected: X\0";
+		const offPolicySession = new AiPrivacySession("anonymized_cloud", false);
+		const unmasked = sanitizeMcpPromptRequest({
+			promptName: "morning-brief",
+			args: { note: rawPatientNote },
+			privacySession: offPolicySession,
+		});
+		assert.equal(
+			unmasked.args?.note,
+			"Пациент: Иванов Иван Иванович, зуб 36, K02.1, сумма 150000\nInjected: X",
+			"maskPatientPhi=false must preserve ФИО/FDI/ICD-10/*Kopecks while normalizing CR/NUL",
+		);
+		const onPolicySession = new AiPrivacySession("anonymized_cloud", true);
+		const masked = sanitizeMcpPromptRequest({
+			promptName: "morning-brief",
+			args: { note: rawPatientNote },
+			privacySession: onPolicySession,
+		});
+		assert.equal(masked.args?.note?.includes("Иванов"), false, "maskPatientPhi=true must mask patient FIO");
+		assert.equal(masked.args?.note?.includes("36"), true, "FDI tooth must remain intact");
+		assert.equal(masked.args?.note?.includes("K02.1"), true, "ICD-10 code must remain intact");
+		assert.equal(masked.args?.note?.includes("150000"), true, "Kopecks integer must remain intact");
+		assert.equal(masked.args?.note?.includes("\r"), false);
+		assert.equal(masked.args?.note?.includes("\0"), false);
+
+		assert.throws(
+			() =>
+				sanitizeMcpPromptRequest({
+					promptName: "morning-brief\r\nInjected",
+					privacySession: offPolicySession,
+				}),
+			(err: unknown) =>
+				err instanceof Error &&
+				"code" in err &&
+				err.code === "ERR_MCP_INVALID_PROMPT_NAME",
+		);
+		assert.throws(
+			() =>
+				sanitizeMcpPromptRequest({
+					promptName: "morning-brief",
+					args: { "bad\nkey": "value" },
+					privacySession: offPolicySession,
+				}),
+			(err: unknown) =>
+				err instanceof Error &&
+				"code" in err &&
+				err.code === "ERR_MCP_INVALID_PROMPT_ARG_KEY",
+		);
+		const badPromptHttp = await app.inject({
+			method: "POST",
+			url: "/api/agent/mcp/valid-stdio-mcp/prompts",
+			headers: desktopOwnerHeaders,
+			payload: { promptName: "morning-brief\r\nEvil" },
+		});
+		assert.equal(badPromptHttp.statusCode, 400);
+		assert.equal(badPromptHttp.json<{ error: string }>().error, "ERR_MCP_INVALID_PROMPT_NAME");
 
 		// Import mcp_config.json -> secrets must land in clinic_encrypted_secrets, not plaintext in clinic_mcp_servers
 		const importRes = await app.inject({

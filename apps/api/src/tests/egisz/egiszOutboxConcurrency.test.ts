@@ -108,9 +108,27 @@ describe("EGISZ Outbox Atomic FOR UPDATE SKIP LOCKED Concurrency (PostgreSQL 18)
 						id: VISIT_ID,
 						organizationId: ORG_ID,
 						patientId: PATIENT_ID,
-					status: "signed",
-				})
-				.onConflictDoNothing();
+						status: "signed",
+					})
+					.onConflictDoNothing();
+
+				await tx
+					.insert(schema.visitDiaries)
+					.values({
+						visitId: VISIT_ID,
+						organizationId: ORG_ID,
+						patientId: PATIENT_ID,
+						doctorId: DOCTOR_ID,
+						anamnesis: "Подписанный дневник для теста конкурентности outbox",
+						statusLocalis: "Зуб 36: пломба",
+						treatmentDescription: "Контрольный осмотр",
+						diagnosisIcd10: "K02.1",
+						diagnosisTooth: "36",
+						isLocked: true,
+						lockedAt: new Date(),
+						lockedByUserId: DOCTOR_ID,
+					})
+					.onConflictDoNothing();
 		});
 	});
 

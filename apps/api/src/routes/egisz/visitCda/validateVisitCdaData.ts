@@ -22,7 +22,7 @@ export interface ValidateVisitCdaInput {
 }
 
 export function validateVisitCdaPrerequisites(input: ValidateVisitCdaInput): { error: string; message: string } | null {
-	if (input.diaryRow && input.diaryRow.isLocked !== true) {
+	if (!input.diaryRow || input.diaryRow.isLocked !== true) {
 		return { error: "DiaryNotLocked", message: "Для выгрузки в ЕГИСЗ медицинская карта приёма должна быть подписана (заблокирована). Сохраните и подпишите карту." };
 	}
 	if (!input.effectiveDiagnosis) {

@@ -6,6 +6,9 @@ import sax from "sax";
 import { generateUuidV7 } from "@dental/shared";
 import { validateSafeSignatureSvg } from "../routes/portal/types.js";
 import {
+	AcquiringGatewayError,
+} from "../services/acquiring/acquiringProviderAdapter.js";
+import {
 	AcquiringCurrencyUnsupportedError,
 	KaspiPayAdapter,
 } from "../services/acquiring/kaspiPayAdapter.js";
@@ -283,6 +286,7 @@ test("PR #789: KaspiPayAdapter отклоняет не-KZT валюту с ACQUI
 				}),
 			(err: unknown) =>
 				err instanceof AcquiringCurrencyUnsupportedError &&
+				err instanceof AcquiringGatewayError &&
 				err.code === "ACQUIRING_CURRENCY_UNSUPPORTED" &&
 				err.statusCode === 400 &&
 				err.currencyCode === unsupported,

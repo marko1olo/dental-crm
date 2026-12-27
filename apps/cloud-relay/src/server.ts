@@ -83,7 +83,7 @@ export interface CloudRelayServerConfig {
 	readonly saasLicenseKeyId?: string | undefined;
 	readonly controlPlaneDatabaseUrl?: string | undefined;
 	readonly controlPlaneRepository?: ControlPlaneRepository | undefined;
-	readonly controlPlaneRequireDatabase?: boolean | undefined;
+	readonly controlPlaneAllowInMemory?: boolean | undefined;
 	readonly controlPlaneEnabled?: boolean | undefined;
 	readonly controlPlaneAutoMigrate?: boolean | undefined;
 	readonly trustedProxyCidrs?: readonly string[] | undefined;
@@ -270,7 +270,7 @@ export class CloudRelayServer {
 			? new ControlPlaneSaasBillingService({
 					repository: config.controlPlaneRepository,
 					connectionString: config.controlPlaneDatabaseUrl,
-					isProduction: config.controlPlaneRequireDatabase,
+					isProduction: config.controlPlaneAllowInMemory !== true,
 					silentLogs: config.silentLogs,
 					logger: this.logger,
 					defaultLicenseKeyId: config.saasLicenseKeyId,
@@ -1572,9 +1572,9 @@ export function loadCloudRelayServerConfigFromEnv(): CloudRelayServerConfig {
 		controlPlaneDatabaseUrl: process.env.CONTROL_PLANE_DATABASE_URL || undefined,
 		controlPlaneEnabled: process.env.CLOUD_RELAY_DISABLE_CONTROL_PLANE_API !== "true",
 		controlPlaneAutoMigrate: process.env.CONTROL_PLANE_AUTO_MIGRATE === "true",
-		controlPlaneRequireDatabase:
-			process.env.CONTROL_PLANE_REQUIRE_DB === "true" ||
-			process.env.NODE_ENV === "production",
+		controlPlaneAllowInMemory:
+			process.env.CONTROL_PLANE_REQUIRE_DB !== "true" &&
+			process.env.CONTROL_PLANE_ALLOW_IN_MEMORY === "true",
 		trustedProxyCidrs: parseTrustedProxyCidrsFromEnv(process.env),
 		controlPlaneRateLimitPerMinute: Number(process.env.CONTROL_PLANE_RATE_LIMIT_PER_MIN || 30),
 		marketingEventRateLimitPerMinute: Number(

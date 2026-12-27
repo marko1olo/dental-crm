@@ -620,6 +620,54 @@ export async function readMcpResourceOnHub(input: {
 	};
 }
 
+function hasControlChar(value: string): boolean {
+	for (let i = 0; i < value.length; i += 1) {
+		const code = value.charCodeAt(i);
+		if (code <= 0x1f || code === 0x7f) {
+			return true;
+		}
+	}
+	return false;
+}
+
+/**
+ * Validates MCP prompt identifiers/keys against control-character (incl. CRLF/NUL) injection,
+ * normalizes bare CR/NUL inside values, and applies opt-in AiPrivacySession masking
+ * (no-op when `maskPatientPhi` is false; leaves FDI/ICD-10/*Kopecks untouched).
+ */
+export function sanitizeMcpPromptRequest(input: {
+	promptName: string;
+	args?: Record<string, string> | undefined;
+	privacySession: AiPrivacySession;
+}): {
+	promptName: string;
+	args?: Record<string, string> | undefined;
+} {
+	if (!input.promptName || hasControlChar(input.promptName)) {
+		throw new McpSecurityError(
+			400,
+			"ERR_MCP_INVALID_PROMPT_NAME",
+			"Недопустимое имя шаблона MCP: запрещены управляющие символы.",
+		);
+	}
+	if (!input.args) {
+		return { promptName: input.promptName };
+	}
+	const sanitizedArgs: Record<string, string> = {};
+	for (const [rawKey, rawVal] of Object.entries(input.args)) {
+		if (!rawKey || hasControlChar(rawKey)) {
+			throw new McpSecurityError(
+				400,
+				"ERR_MCP_INVALID_PROMPT_ARG_KEY",
+				"Недопустимый ключ параметра шаблона MCP: запрещены управляющие символы.",
+			);
+		}
+		const normalizedVal = rawVal.replace(/\0/g, "").replace(/\r\n?/g, "\n");
+		sanitizedArgs[rawKey] = input.privacySession.sanitizeText(normalizedVal);
+	}
+	return { promptName: input.promptName, args: sanitizedArgs };
+}
+
 export async function getMcpPromptOnHub(input: {
 	organizationId: string;
 	slug: string;
@@ -649,10 +697,20 @@ export async function getMcpPromptOnHub(input: {
 			`Активный MCP сервер '${input.slug}' не найден.`,
 		);
 	}
+	const privacyPolicy = await resolveClinicAiPrivacyPolicy(input.organizationId);
+	const privacySession = new AiPrivacySession(
+		privacyPolicy.privacyMode,
+		privacyPolicy.maskPatientPhi,
+	);
+	const sanitized = sanitizeMcpPromptRequest({
+		promptName: input.promptName,
+		args: input.args,
+		privacySession,
+	});
 	const rawPrompt = await getMcpServerPrompt(
 		toConnectionSpec(row, input.runtimeMode),
-		input.promptName,
-		input.args,
+		sanitized.promptName,
+		sanitized.args,
 	);
 	markSessionUntrustedTainted(input.sessionId, `mcp_prompt:${row.slug}`);
 	const pruned = pruneToolResultToBudget(
@@ -661,7 +719,7 @@ export async function getMcpPromptOnHub(input: {
 	);
 	return {
 		serverSlug: row.slug,
-		promptName: input.promptName,
+		promptName: sanitized.promptName,
 		estimatedTokens: pruned.estimatedTokens,
 		truncated: pruned.truncated,
 		wrappedOutput: wrapUntrustedData(`mcp_prompt:${row.slug}`, pruned.prunedText),

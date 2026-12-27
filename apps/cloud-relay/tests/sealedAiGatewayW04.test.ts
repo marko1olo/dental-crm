@@ -32,6 +32,7 @@ describe("W04 — Sealed AI Gateway Relay & ModelManifestV2 CDN (MINE-08 / MINE-
 		resetModelManifestV2Cache();
 		const manifestKeys = generateEd25519KeyPair();
 		const server = createCloudRelayServer({
+			controlPlaneEnabled: false,
 			silentLogs: true,
 			aiGateway: {
 				manifest: {
@@ -104,6 +105,7 @@ describe("W04 — Sealed AI Gateway Relay & ModelManifestV2 CDN (MINE-08 / MINE-
 
 			// Anti-rollback: freshly signed seq=4 MUST be rejected after seq=5 is active
 			const serverOlder = createCloudRelayServer({
+				controlPlaneEnabled: false,
 				silentLogs: true,
 				aiGateway: {
 					manifest: {
@@ -137,6 +139,7 @@ describe("W04 — Sealed AI Gateway Relay & ModelManifestV2 CDN (MINE-08 / MINE-
 		const skewedClientNowMs = realNowMs - 7_200_000; // CMOS battery dead: -2 hours
 
 		const server = createCloudRelayServer({
+			controlPlaneEnabled: false,
 			silentLogs: true,
 			aiGateway: {
 				nowFn: () => realNowMs,
@@ -229,6 +232,7 @@ describe("W04 — Sealed AI Gateway Relay & ModelManifestV2 CDN (MINE-08 / MINE-
 		const globalAlerts: Array<{ dayKey: string; totalMicroUsd: number; capMicroUsd: number }> = [];
 
 		const server = createCloudRelayServer({
+			controlPlaneEnabled: false,
 			silentLogs: true,
 			aiGateway: {
 				auth: {
@@ -398,6 +402,7 @@ describe("W04 — Sealed AI Gateway Relay & ModelManifestV2 CDN (MINE-08 / MINE-
 
 		let callCount = 0;
 		const server = createCloudRelayServer({
+			controlPlaneEnabled: false,
 			silentLogs: true,
 			onLog: (_entry, serialized) => {
 				capturedLogLines.push(serialized);
@@ -566,6 +571,7 @@ describe("W04 — Sealed AI Gateway Relay & ModelManifestV2 CDN (MINE-08 / MINE-
 		let callCount = 0;
 
 		const server = createCloudRelayServer({
+			controlPlaneEnabled: false,
 			silentLogs: true,
 			aiGateway: {
 				nowFn: () => currentNowMs,
@@ -678,6 +684,7 @@ describe("W04 — Sealed AI Gateway Relay & ModelManifestV2 CDN (MINE-08 / MINE-
 
 			// 5d. Readiness check must pass with DeepSeek-only provider key (no Gemini/OpenAI key)
 			const dsOnlyServer = createCloudRelayServer({
+				controlPlaneEnabled: false,
 				silentLogs: true,
 				aiGateway: {
 					providerKeys: { deepseekApiKey: "sk-deepseek-only-check" },

@@ -85,6 +85,7 @@ describe("B6 / S4 — relay allowlist SSOT & fail-closed channel auth", () => {
 		headers: Record<string, string>;
 	}): Promise<{ status: number; opened: boolean }> {
 		server = createCloudRelayServer({
+			controlPlaneEnabled: false,
 			authToken: config.authToken,
 			clinicPublicKeys: config.clinicPublicKeys,
 			silentLogs: true,

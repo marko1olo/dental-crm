@@ -85,6 +85,7 @@ describe("Smart Fallbacks, 13-Key Google Pool & Cloptima Asymmetry (6G)", () => 
 		const seenGoogKeys: string[] = [];
 
 		const server = createCloudRelayServer({
+			controlPlaneEnabled: false,
 			silentLogs: true,
 			aiGateway: {
 				auth: {
@@ -159,6 +160,7 @@ describe("Smart Fallbacks, 13-Key Google Pool & Cloptima Asymmetry (6G)", () => 
 		let rateLimitedKey = "";
 
 		const server = createCloudRelayServer({
+			controlPlaneEnabled: false,
 			silentLogs: true,
 			aiGateway: {
 				auth: {
@@ -270,6 +272,7 @@ describe("Smart Fallbacks, 13-Key Google Pool & Cloptima Asymmetry (6G)", () => 
 		let denyStatus: 403 | 404 = 403;
 
 		const server = createCloudRelayServer({
+			controlPlaneEnabled: false,
 			silentLogs: true,
 			aiGateway: {
 				auth: {
@@ -386,6 +389,7 @@ describe("Smart Fallbacks, 13-Key Google Pool & Cloptima Asymmetry (6G)", () => 
 		let failBothDl = false;
 
 		const server = createCloudRelayServer({
+			controlPlaneEnabled: false,
 			silentLogs: true,
 			aiGateway: {
 				auth: {
@@ -476,6 +480,7 @@ describe("Smart Fallbacks, 13-Key Google Pool & Cloptima Asymmetry (6G)", () => 
 		const mockAddr = mockUpstreamServer.address() as { port: number };
 
 		const server = createCloudRelayServer({
+			controlPlaneEnabled: false,
 			silentLogs: true,
 			aiGateway: {
 				auth: { sessionTokenPublicKeys: { k1: sessionKeys.publicKeyPem } },
@@ -596,6 +601,7 @@ describe("Smart Fallbacks, 13-Key Google Pool & Cloptima Asymmetry (6G)", () => 
 		let firstKey = "";
 
 		const server = createCloudRelayServer({
+			controlPlaneEnabled: false,
 			silentLogs: true,
 			aiGateway: {
 				auth: {
@@ -696,6 +702,7 @@ describe("Smart Fallbacks, 13-Key Google Pool & Cloptima Asymmetry (6G)", () => 
 		const calls: Array<{ url: string; model: unknown }> = [];
 
 		const server = createCloudRelayServer({
+			controlPlaneEnabled: false,
 			silentLogs: true,
 			aiGateway: {
 				auth: {

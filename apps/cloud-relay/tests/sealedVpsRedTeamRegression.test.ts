@@ -42,6 +42,7 @@ describe("Sealed VPS AI Gateway — Red-Team Regression Suite", () => {
 	it("1. Rejects empty deviceId when allowedDeviceIds is configured (403 DEVICE_NOT_ALLOWED)", async () => {
 		const clinicKeys = generateEd25519KeyPair();
 		const server = createCloudRelayServer({
+			controlPlaneEnabled: false,
 			silentLogs: true,
 			aiGateway: {
 				auth: {
@@ -93,6 +94,7 @@ describe("Sealed VPS AI Gateway — Red-Team Regression Suite", () => {
 		const mockAddr = mockUpstreamServer.address() as { port: number };
 
 		const server = createCloudRelayServer({
+			controlPlaneEnabled: false,
 			silentLogs: true,
 			aiGateway: {
 				auth: {
@@ -159,6 +161,7 @@ describe("Sealed VPS AI Gateway — Red-Team Regression Suite", () => {
 		const sessionKeys = generateEd25519KeyPair();
 		const clinicKeys = generateEd25519KeyPair();
 		const server = createCloudRelayServer({
+			controlPlaneEnabled: false,
 			silentLogs: true,
 			aiGateway: {
 				auth: {
@@ -223,6 +226,7 @@ describe("Sealed VPS AI Gateway — Red-Team Regression Suite", () => {
 		const mockAddr = mockUpstreamServer.address() as { port: number };
 
 		const server = createCloudRelayServer({
+			controlPlaneEnabled: false,
 			silentLogs: true,
 			aiGateway: {
 				auth: { sessionTokenPublicKeys: { k1: sessionKeys.publicKeyPem } },
@@ -271,6 +275,7 @@ describe("Sealed VPS AI Gateway — Red-Team Regression Suite", () => {
 	it("5. Estimates multipart audio duration from byteLength (25 MB is never billed as 1s)", async () => {
 		const sessionKeys = generateEd25519KeyPair();
 		const server = createCloudRelayServer({
+			controlPlaneEnabled: false,
 			silentLogs: true,
 			aiGateway: {
 				auth: { sessionTokenPublicKeys: { k1: sessionKeys.publicKeyPem } },
@@ -320,6 +325,7 @@ describe("Sealed VPS AI Gateway — Red-Team Regression Suite", () => {
 	it("6. Prevents TOCTOU budget overshoot across 20 parallel requests on the quota boundary", async () => {
 		const sessionKeys = generateEd25519KeyPair();
 		const server = createCloudRelayServer({
+			controlPlaneEnabled: false,
 			silentLogs: true,
 			aiGateway: {
 				auth: { sessionTokenPublicKeys: { k1: sessionKeys.publicKeyPem } },
@@ -335,7 +341,9 @@ describe("Sealed VPS AI Gateway — Red-Team Regression Suite", () => {
 		});
 		const addr = await server.start();
 		try {
-			// Daily cap fits strictly 1 request of ~1000 bytes (250 tokens * 0.35 = 88 microUSD)
+			// Daily cap fits strictly 1 request of ~1000 bytes under SSOT `gemini-3.6-flash` tariff
+			// (1_000_000 microUSD / 1M input tokens -> ~250 estimated prompt tokens = 250 microUSD).
+			// Cap 300 fits 1 request (250 <= 300) and rejects concurrent 2..20 (500 > 300).
 			const token = signGatewaySessionToken({
 				claims: {
 					sub: "doc-race",
@@ -344,7 +352,7 @@ describe("Sealed VPS AI Gateway — Red-Team Regression Suite", () => {
 					deviceId: "dev-race",
 					planTier: "demo",
 					dataResidency: "standard",
-					dailyCapMicroUsd: 120,
+					dailyCapMicroUsd: 300,
 					rpmLimit: 100,
 					kid: "k1",
 				},
@@ -389,6 +397,7 @@ describe("Sealed VPS AI Gateway — Red-Team Regression Suite", () => {
 	it("8. Rejects unauthenticated audio uploads BEFORE occupying activeAudioUploads slots and caps error bodies at 64 KB", async () => {
 		const sessionKeys = generateEd25519KeyPair();
 		const server = createCloudRelayServer({
+			controlPlaneEnabled: false,
 			silentLogs: true,
 			aiGateway: {
 				maxConcurrentAudioUploads: 1,
@@ -466,6 +475,7 @@ describe("Sealed VPS AI Gateway — Red-Team Regression Suite", () => {
 	it("10. Buffers chunked JSON Vision responses up to 512 KB to bill real usage tokens", async () => {
 		const sessionKeys = generateEd25519KeyPair();
 		const server = createCloudRelayServer({
+			controlPlaneEnabled: false,
 			silentLogs: true,
 			aiGateway: {
 				auth: { sessionTokenPublicKeys: { k1: sessionKeys.publicKeyPem } },
@@ -566,7 +576,10 @@ describe("Sealed VPS AI Gateway — Red-Team Regression Suite", () => {
 		for (const k of Object.keys(savedKeys)) {
 			delete process.env[k];
 		}
-		const server = createCloudRelayServer({ silentLogs: true });
+		const server = createCloudRelayServer({
+			controlPlaneEnabled: false,
+			silentLogs: true,
+		});
 		const addr = await server.start();
 		try {
 			const res = await fetch(`http://${addr.host}:${addr.port}/ready`);

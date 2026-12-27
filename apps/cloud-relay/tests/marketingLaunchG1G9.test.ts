@@ -98,6 +98,7 @@ describe("RF-Prod G-1..G-9 — Website Launch, Zero-PHI Marketing Telemetry & De
 	it("G-5: accepts clean Zero-PHI /api/marketing/event, logs only safe fields, deduplicates, and rejects PII/PHI with 400", async () => {
 		const loggedEntries: Array<Record<string, unknown>> = [];
 		server = createCloudRelayServer({
+			controlPlaneEnabled: false,
 			silentLogs: true,
 			marketingEventRateLimitPerMinute: 20,
 			onLog: (entry) => loggedEntries.push(entry),
@@ -206,6 +207,7 @@ describe("RF-Prod G-1..G-9 — Website Launch, Zero-PHI Marketing Telemetry & De
 
 	it("G-5: enforces per-IP rate limiting (429 + Retry-After) on /api/marketing/event", async () => {
 		server = createCloudRelayServer({
+			controlPlaneEnabled: false,
 			silentLogs: true,
 			marketingEventRateLimitPerMinute: 2,
 		});
@@ -237,7 +239,10 @@ describe("RF-Prod G-1..G-9 — Website Launch, Zero-PHI Marketing Telemetry & De
 	});
 
 	it("G-5: serves SSOT GET /api/control-plane/plans and keeps unbacked /api/control-plane/leads at 404", async () => {
-		server = createCloudRelayServer({ silentLogs: true });
+		server = createCloudRelayServer({
+			silentLogs: true,
+			controlPlaneAllowInMemory: true,
+		});
 		const addr = await server.start();
 
 		const plansRes = await fetch(`http://${addr.host}:${addr.port}/api/control-plane/plans`, {

@@ -8,6 +8,7 @@ import {
 	generateEd25519KeyPair,
 	getControlPlaneDdlSql,
 	isRouteAllowedForRelay,
+	loadCloudRelayServerConfigFromEnv,
 	signBytesEd25519,
 	verifyEd25519SaasLicense,
 	type CloudRelayServer,
@@ -34,6 +35,7 @@ describe("Cloud Relay §9.2 White-Label Routes & Zero-PHI Control Plane SaaS Bil
 			host: "127.0.0.1",
 			port: 0,
 			silentLogs: true,
+			controlPlaneAllowInMemory: true,
 			controlPlaneAdminSecret: adminSecret,
 			saasLicensePrivateKeyPem: licenseKeys.privateKeyPem,
 			clinicPublicKeys: {
@@ -229,6 +231,7 @@ describe("Cloud Relay §9.2 White-Label Routes & Zero-PHI Control Plane SaaS Bil
 			host: "127.0.0.1",
 			port: 0,
 			silentLogs: true,
+			controlPlaneAllowInMemory: true,
 			trustedProxyCidrs: [],
 			controlPlaneRateLimitPerMinute: 2,
 		});
@@ -274,6 +277,7 @@ describe("Cloud Relay §9.2 White-Label Routes & Zero-PHI Control Plane SaaS Bil
 			host: "127.0.0.1",
 			port: 0,
 			silentLogs: true,
+			controlPlaneAllowInMemory: true,
 			trustedProxyCidrs: ["127.0.0.1/32", "::1/128"],
 			controlPlaneRateLimitPerMinute: 2,
 		});
@@ -389,5 +393,50 @@ describe("Cloud Relay §9.2 White-Label Routes & Zero-PHI Control Plane SaaS Bil
 		assert.equal(getField(jsonB, "error"), "SLUG_ALREADY_TAKEN");
 		const suggested = getField(jsonB, "suggestedSlugs");
 		assert.ok(Array.isArray(suggested) && suggested.includes("dente-samara-2"));
+	});
+
+	it("fails closed by default without controlPlaneDatabaseUrl or explicit controlPlaneAllowInMemory (#781)", () => {
+		const prevNodeEnv = process.env.NODE_ENV;
+		const prevDbUrl = process.env.CONTROL_PLANE_DATABASE_URL;
+		const prevAllow = process.env.CONTROL_PLANE_ALLOW_IN_MEMORY;
+		const prevReq = process.env.CONTROL_PLANE_REQUIRE_DB;
+		try {
+			// Default constructor (even with NODE_ENV=development) must throw fail-closed
+			assert.throws(
+				() => createCloudRelayServer({ silentLogs: true }),
+				/CONTROL_PLANE_DATABASE_URL/,
+			);
+			// Explicit controlPlaneAllowInMemory: false must throw fail-closed
+			assert.throws(
+				() => createCloudRelayServer({ silentLogs: true, controlPlaneAllowInMemory: false }),
+				/CONTROL_PLANE_DATABASE_URL/,
+			);
+			// Env loader ignores NODE_ENV=development and requires explicit CONTROL_PLANE_ALLOW_IN_MEMORY=true
+			process.env.NODE_ENV = "development";
+			delete process.env.CONTROL_PLANE_DATABASE_URL;
+			delete process.env.CONTROL_PLANE_ALLOW_IN_MEMORY;
+			delete process.env.CONTROL_PLANE_REQUIRE_DB;
+			const cfgDefault = loadCloudRelayServerConfigFromEnv();
+			assert.equal(cfgDefault.controlPlaneAllowInMemory, false);
+			assert.throws(() => createCloudRelayServer({ ...cfgDefault, silentLogs: true }), /CONTROL_PLANE_DATABASE_URL/);
+
+			// CONTROL_PLANE_REQUIRE_DB=true overrides CONTROL_PLANE_ALLOW_IN_MEMORY=true
+			process.env.CONTROL_PLANE_ALLOW_IN_MEMORY = "true";
+			process.env.CONTROL_PLANE_REQUIRE_DB = "true";
+			assert.equal(loadCloudRelayServerConfigFromEnv().controlPlaneAllowInMemory, false);
+
+			// Explicit opt-in CONTROL_PLANE_ALLOW_IN_MEMORY=true works when DB is not required
+			delete process.env.CONTROL_PLANE_REQUIRE_DB;
+			assert.equal(loadCloudRelayServerConfigFromEnv().controlPlaneAllowInMemory, true);
+		} finally {
+			if (prevNodeEnv === undefined) delete process.env.NODE_ENV;
+			else process.env.NODE_ENV = prevNodeEnv;
+			if (prevDbUrl === undefined) delete process.env.CONTROL_PLANE_DATABASE_URL;
+			else process.env.CONTROL_PLANE_DATABASE_URL = prevDbUrl;
+			if (prevAllow === undefined) delete process.env.CONTROL_PLANE_ALLOW_IN_MEMORY;
+			else process.env.CONTROL_PLANE_ALLOW_IN_MEMORY = prevAllow;
+			if (prevReq === undefined) delete process.env.CONTROL_PLANE_REQUIRE_DB;
+			else process.env.CONTROL_PLANE_REQUIRE_DB = prevReq;
+		}
 	});
 });

@@ -37,6 +37,7 @@ describe("Sealed VPS AI Gateway — Batch 1 Red-Team & Contract Suite", () => {
 	it("1. Enforces manifest defaults (/ai-gateway/v1, /rf-gateway/v1), pending_release SHA-256 flags, and Ed25519 signature", async () => {
 		const manifestKeys = generateEd25519KeyPair();
 		const server = createCloudRelayServer({
+			controlPlaneEnabled: false,
 			silentLogs: true,
 			aiGateway: {
 				manifest: {
@@ -116,6 +117,7 @@ describe("Sealed VPS AI Gateway — Batch 1 Red-Team & Contract Suite", () => {
 		const sessionKeys = generateEd25519KeyPair();
 		let upstreamCalls = 0;
 		const server = createCloudRelayServer({
+			controlPlaneEnabled: false,
 			silentLogs: true,
 			aiGateway: {
 				auth: {
@@ -247,6 +249,7 @@ describe("Sealed VPS AI Gateway — Batch 1 Red-Team & Contract Suite", () => {
 		const observed: Array<{ url: string; bypassProxy?: boolean | undefined; headers: Record<string, string> }> = [];
 		const sessionKeys = generateEd25519KeyPair();
 		const server = createCloudRelayServer({
+			controlPlaneEnabled: false,
 			silentLogs: true,
 			aiGateway: {
 				auth: { sessionTokenPublicKeys: { k1: sessionKeys.publicKeyPem } },
@@ -323,6 +326,7 @@ describe("Sealed VPS AI Gateway — Batch 1 Red-Team & Contract Suite", () => {
 		let nextUpstreamStatus: 200 | 429 | 500 = 429;
 		const makeServer = () =>
 			createCloudRelayServer({
+				controlPlaneEnabled: false,
 				silentLogs: true,
 				controlPlaneAdminSecret: adminSecret,
 				aiGateway: {
@@ -464,6 +468,7 @@ describe("Sealed VPS AI Gateway — Batch 1 Red-Team & Contract Suite", () => {
 	it("5. Parses SSE usage even when JSON is split across TCP chunks", async () => {
 		const sessionKeys = generateEd25519KeyPair();
 		const server = createCloudRelayServer({
+			controlPlaneEnabled: false,
 			silentLogs: true,
 			aiGateway: {
 				auth: { sessionTokenPublicKeys: { k1: sessionKeys.publicKeyPem } },
@@ -534,6 +539,7 @@ describe("Sealed VPS AI Gateway — Batch 1 Red-Team & Contract Suite", () => {
 		const mockUpstreamUrl = `ws://127.0.0.1:${mockAddr.port}/bidi`;
 
 		const server = createCloudRelayServer({
+			controlPlaneEnabled: false,
 			silentLogs: true,
 			onLog: (_entry, serialized) => capturedLogs.push(serialized),
 			aiGateway: {

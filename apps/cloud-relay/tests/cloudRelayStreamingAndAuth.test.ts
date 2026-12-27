@@ -133,6 +133,7 @@ describe("apps/cloud-relay — Ed25519 Auth, BoundedTtlMap & 64 KiB Streaming", 
 
 		const clinicKeys = generateEd25519KeyPair();
 		server = createCloudRelayServer({
+			controlPlaneEnabled: false,
 			authToken: "relay-bearer-secret",
 			clinicPublicKeys: { "clinic-1": clinicKeys.publicKeyPem },
 			requireEd25519Signatures: true,
@@ -172,6 +173,7 @@ describe("apps/cloud-relay — Ed25519 Auth, BoundedTtlMap & 64 KiB Streaming", 
 		const clinicId = "clinic-stream-50mb";
 
 		server = createCloudRelayServer({
+			controlPlaneEnabled: false,
 			authToken: "stream-secret-token",
 			relayPrivateKeyPem: relayKeys.privateKeyPem,
 			relayPublicKeyPem: relayKeys.publicKeyPem,
@@ -327,6 +329,7 @@ describe("apps/cloud-relay — Ed25519 Auth, BoundedTtlMap & 64 KiB Streaming", 
 		const clinicId = "clinic-staff-gate";
 
 		server = createCloudRelayServer({
+			controlPlaneEnabled: false,
 			authToken: "staff-relay-token",
 			relayPrivateKeyPem: relayKeys.privateKeyPem,
 			relayPublicKeyPem: relayKeys.publicKeyPem,
@@ -453,6 +456,7 @@ describe("apps/cloud-relay — Ed25519 Auth, BoundedTtlMap & 64 KiB Streaming", 
 		const clinicId = "clinic-backpressure";
 
 		server = createCloudRelayServer({
+			controlPlaneEnabled: false,
 			authToken: "bp-secret-token",
 			relayPrivateKeyPem: relayKeys.privateKeyPem,
 			relayPublicKeyPem: relayKeys.publicKeyPem,

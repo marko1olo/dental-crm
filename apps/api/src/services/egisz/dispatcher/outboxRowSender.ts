@@ -41,6 +41,12 @@ import { decodeEgiszFlkError } from "../../medlegal/egiszSlaAndBatchService.js";
 
 export type OutboxRowResultItem = OutboxProcessResult["results"][number];
 
+/**
+ * Non-clinical REMD/FNS outbox document types that do not originate from a locked visit diary.
+ * Clinical visit SEMDs (043/101/102/104/105/108/302/303 etc.) fail closed without a signed diary.
+ */
+const NON_DIARY_OUTBOX_DOC_TYPES = new Set<string>(["1151156"]);
+
 export interface ProcessOutboxRowResult {
 	success: boolean;
 	resultItem: OutboxRowResultItem;
@@ -90,8 +96,18 @@ export async function processOutboxRow(
 			return { policyResult: policy, patientRow: p, doctorRow: d, diaryLocks };
 		});
 
-		if (diaryLocks.length > 0 && !diaryLocks.some((d) => d.isLocked)) {
-			const errorText = "СЭМД не отправлен: связанный дневник приёма не подписан. Подпишите дневник приёма и повторите отправку.";
+		const missingRequiredDiary =
+			row.visitId !== null &&
+			!NON_DIARY_OUTBOX_DOC_TYPES.has(row.docTypeNsiCode) &&
+			diaryLocks.length === 0;
+		const hasOnlyUnsignedDiaries =
+			row.visitId !== null &&
+			diaryLocks.length > 0 &&
+			!diaryLocks.some((d) => d.isLocked);
+		if (missingRequiredDiary || hasOnlyUnsignedDiaries) {
+			const errorText = missingRequiredDiary
+				? "СЭМД не отправлен: для приёма отсутствует подписанный дневник. Создайте и подпишите дневник приёма и повторите отправку."
+				: "СЭМД не отправлен: связанный дневник приёма не подписан. Подпишите дневник приёма и повторите отправку.";
 			await withTenantWriteCtx(row.organizationId, async (tx) => {
 				await tx
 					.update(egiszOutbox)
@@ -115,6 +131,7 @@ export async function processOutboxRow(
 						outboxId: row.id,
 						visitId: row.visitId,
 						reason: "SignedDiaryRequired",
+						missingDiary: missingRequiredDiary,
 					},
 				});
 			});

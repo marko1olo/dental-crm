@@ -382,46 +382,16 @@ describe("церемония подписания дневника одинак�
 			 * закрывающей ещё одну таблицу, а `has_table_privilege` отстать не может.
 			 */
 			await withFixtureTenant(organizationId, async (tx) => {
-				await tx
-					.delete(inventoryTransactions)
-					.where(eq(inventoryTransactions.organizationId, organizationId));
-				await tx
-					.delete(doctorCommissions)
-					.where(eq(doctorCommissions.organizationId, organizationId));
-				await tx
-					.delete(visitDiaryRevisions)
-					.where(eq(visitDiaryRevisions.organizationId, organizationId));
-				await tx
-					.delete(visitDiaries)
-					.where(eq(visitDiaries.organizationId, organizationId));
-				await tx
-					.delete(procedureMaterialRules)
-					.where(eq(procedureMaterialRules.organizationId, organizationId));
 				// Правила без organization_id по организации не удаляются — их надо
-				// снимать по позиции склада, иначе фикстура остаётся в живой базе.
+				// снимать по позиции склада ДО purgeFixtureOrganizations, иначе FK заблокирует удаление inventory_items.
 				await tx.execute(
 					sql`delete from procedure_material_rules
 					     where inventory_item_id in (
 					       select id from inventory_items where organization_id = ${organizationId}
 					     )`,
 				);
-				await tx
-					.delete(treatmentItems)
-					.where(eq(treatmentItems.organizationId, organizationId));
-				await tx
-					.delete(visits)
-					.where(eq(visits.organizationId, organizationId));
-				await tx
-					.delete(serviceCatalogItems)
-					.where(eq(serviceCatalogItems.organizationId, organizationId));
-				await tx
-					.delete(inventoryItems)
-					.where(eq(inventoryItems.organizationId, organizationId));
-				await tx
-					.delete(patients)
-					.where(eq(patients.organizationId, organizationId));
-				await tx.delete(users).where(eq(users.organizationId, organizationId));
 			});
+			await purgeFixtureOrganizations([organizationId]);
 		}
 		process.env = originalEnv;
 	});

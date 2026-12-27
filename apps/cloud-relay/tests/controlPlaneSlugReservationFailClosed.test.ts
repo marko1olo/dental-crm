@@ -43,6 +43,7 @@ describe("B5 S5-P1 — control-plane slug reservation is fail-closed on missing 
 		const attackerKeys = generateEd25519KeyPair();
 		server = createCloudRelayServer({
 			// Intentionally no clinicPublicKeys for TENANT_ID: attack scenario.
+			controlPlaneAllowInMemory: true,
 			silentLogs: true,
 		});
 		const addr = await server.start();
@@ -82,6 +83,7 @@ describe("B5 S5-P1 — control-plane slug reservation is fail-closed on missing 
 		const clinicKeys = generateEd25519KeyPair();
 		server = createCloudRelayServer({
 			clinicPublicKeys: { [TENANT_ID]: clinicKeys.publicKeyPem },
+			controlPlaneAllowInMemory: true,
 			silentLogs: true,
 		});
 		const addr = await server.start();

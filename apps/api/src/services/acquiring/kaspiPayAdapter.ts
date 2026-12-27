@@ -50,19 +50,21 @@ export const KASPI_DEFAULT_BASE_URL = "https://kaspi.kz/online/api/v1";
 
 /**
  * Typed currency guard error for Kaspi Pay (accepts KZT exclusively).
- * Uses `code = "ACQUIRING_CURRENCY_UNSUPPORTED"` without touching shared
- * `acquiringProviderAdapter.ts` (peer stop-zone `task-61865`).
  */
-export class AcquiringCurrencyUnsupportedError extends Error {
-	readonly code = "ACQUIRING_CURRENCY_UNSUPPORTED" as const;
-	readonly statusCode = 400;
-	readonly providerCode = "kaspi" as const;
-	readonly retryable = false;
+export class AcquiringCurrencyUnsupportedError extends AcquiringGatewayError {
+	override readonly code = "ACQUIRING_CURRENCY_UNSUPPORTED" as const;
+	override readonly statusCode = 400;
+	override readonly providerCode = "kaspi" as const;
+	override readonly retryable = false;
 	readonly currencyCode: string;
 
 	constructor(currencyCode: string) {
 		super(
+			"kaspi",
+			"ACQUIRING_CURRENCY_UNSUPPORTED",
 			`Kaspi Pay поддерживает только валюту KZT; передана неподдерживаемая валюта: ${currencyCode}.`,
+			400,
+			false,
 		);
 		this.name = "AcquiringCurrencyUnsupportedError";
 		this.currencyCode = currencyCode;

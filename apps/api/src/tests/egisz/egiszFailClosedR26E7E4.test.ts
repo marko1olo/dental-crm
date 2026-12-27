@@ -268,6 +268,23 @@ describe("R26 E7/E4 — ЕГИСЗ fail-closed (PostgreSQL 18)", () => {
 		assert.equal(unsignedRes.statusCode, 422, unsignedRes.body);
 		assert.equal(unsignedRes.json().error, "SignedDiaryRequired");
 
+		// GET /api/egisz/visits/:visitId/cda также обязан закрывать визит без дневника и с неподписанным дневником
+		const cdaNoDiaryRes = await app.inject({
+			method: "GET",
+			url: `/api/egisz/visits/${VISIT_NO_DIARY_ID}/cda`,
+			headers,
+		});
+		assert.equal(cdaNoDiaryRes.statusCode, 422, cdaNoDiaryRes.body);
+		assert.equal(cdaNoDiaryRes.json().error, "DiaryNotLocked");
+
+		const cdaUnsignedRes = await app.inject({
+			method: "GET",
+			url: `/api/egisz/visits/${VISIT_UNSIGNED_DIARY_ID}/cda`,
+			headers,
+		});
+		assert.equal(cdaUnsignedRes.statusCode, 422, cdaUnsignedRes.body);
+		assert.equal(cdaUnsignedRes.json().error, "DiaryNotLocked");
+
 		// Подписанный дневник проходит проверку SignedDiaryRequired и доходит до проверки УКЭП
 		const signedRes = await app.inject({
 			method: "POST",
@@ -279,58 +296,154 @@ describe("R26 E7/E4 — ЕГИСЗ fail-closed (PostgreSQL 18)", () => {
 		assert.equal(signedRes.json().error, "MissingDoctorSignature");
 	});
 
-	it("E7-OUTBOX: processOutboxRow блокирует отправку неподписанного дневника без вызова шлюза", async () => {
-		const outboxId = fixtureUuid(NAMESPACE, 41);
-		const [inserted] = await withFixtureTenant(ORG_ID, async (tx) =>
+	it("E7-OUTBOX: processOutboxRow блокирует отсутствие дневника и неподписанный дневник без вызова шлюза, но пропускает 1151156 и подписанный дневник", async () => {
+		const outboxUnsignedId = fixtureUuid(NAMESPACE, 41);
+		const outboxNoDiaryId = fixtureUuid(NAMESPACE, 43);
+		const outboxTaxCertId = fixtureUuid(NAMESPACE, 44);
+		const outboxSignedId = fixtureUuid(NAMESPACE, 45);
+		const nowSuffix = Date.now();
+		const insertedRows = await withFixtureTenant(ORG_ID, async (tx) =>
 			tx
 				.insert(schema.egiszOutbox)
-				.values({
-					id: outboxId,
-					organizationId: ORG_ID,
-					visitId: VISIT_UNSIGNED_DIARY_ID,
-					patientId: PATIENT_ID,
-					doctorId: DOCTOR_ID,
-					docTypeNsiCode: "108",
-					status: "sending",
-					payloadXml: "<ClinicalDocument>Unsigned</ClinicalDocument>",
-					payloadHashSha256: "a".repeat(64),
-					doctorSignaturePkcs7: "MIIFakeSig==",
-					doctorCertSerial: "CERT-UNSIGNED",
-					doctorCertSubject: "CN=Орлова",
-					doctorSignedAt: new Date(),
-					attempts: 0,
-					maxAttempts: 5,
-					scheduledAt: new Date(),
-					nextAttemptAt: new Date(),
-					dedupeKey: `unsigned-diary-${Date.now()}`,
-				})
+				.values([
+					{
+						id: outboxUnsignedId,
+						organizationId: ORG_ID,
+						visitId: VISIT_UNSIGNED_DIARY_ID,
+						patientId: PATIENT_ID,
+						doctorId: DOCTOR_ID,
+						docTypeNsiCode: "108",
+						status: "sending",
+						payloadXml: "<ClinicalDocument>Unsigned</ClinicalDocument>",
+						payloadHashSha256: "a".repeat(64),
+						doctorSignaturePkcs7: "MIIFakeSig==",
+						doctorCertSerial: "CERT-UNSIGNED",
+						doctorCertSubject: "CN=Орлова",
+						doctorSignedAt: new Date(),
+						attempts: 0,
+						maxAttempts: 5,
+						scheduledAt: new Date(),
+						nextAttemptAt: new Date(),
+						dedupeKey: `unsigned-diary-${nowSuffix}`,
+					},
+					{
+						id: outboxNoDiaryId,
+						organizationId: ORG_ID,
+						visitId: VISIT_NO_DIARY_ID,
+						patientId: PATIENT_ID,
+						doctorId: DOCTOR_ID,
+						docTypeNsiCode: "108",
+						status: "sending",
+						payloadXml: "<ClinicalDocument>NoDiary</ClinicalDocument>",
+						payloadHashSha256: "b".repeat(64),
+						doctorSignaturePkcs7: "MIIFakeSig==",
+						doctorCertSerial: "CERT-NO-DIARY",
+						doctorCertSubject: "CN=Орлова",
+						doctorSignedAt: new Date(),
+						attempts: 0,
+						maxAttempts: 5,
+						scheduledAt: new Date(),
+						nextAttemptAt: new Date(),
+						dedupeKey: `no-diary-${nowSuffix}`,
+					},
+					{
+						id: outboxTaxCertId,
+						organizationId: ORG_ID,
+						visitId: VISIT_NO_DIARY_ID,
+						patientId: PATIENT_ID,
+						doctorId: DOCTOR_ID,
+						docTypeNsiCode: "1151156",
+						status: "sending",
+						payloadXml: "<FnsTaxCertificate>1151156</FnsTaxCertificate>",
+						payloadHashSha256: "c".repeat(64),
+						doctorSignaturePkcs7: "MIIFakeSig==",
+						doctorCertSerial: "CERT-TAX",
+						doctorCertSubject: "CN=Орлова",
+						doctorSignedAt: new Date(),
+						attempts: 0,
+						maxAttempts: 5,
+						scheduledAt: new Date(),
+						nextAttemptAt: new Date(),
+						dedupeKey: `tax-cert-${nowSuffix}`,
+					},
+					{
+						id: outboxSignedId,
+						organizationId: ORG_ID,
+						visitId: VISIT_SIGNED_DIARY_ID,
+						patientId: PATIENT_ID,
+						doctorId: DOCTOR_ID,
+						docTypeNsiCode: "108",
+						status: "sending",
+						payloadXml: "<ClinicalDocument>Signed</ClinicalDocument>",
+						payloadHashSha256: "d".repeat(64),
+						doctorSignaturePkcs7: "MIIFakeSig==",
+						doctorCertSerial: "CERT-SIGNED",
+						doctorCertSubject: "CN=Орлова",
+						doctorSignedAt: new Date(),
+						attempts: 0,
+						maxAttempts: 5,
+						scheduledAt: new Date(),
+						nextAttemptAt: new Date(),
+						dedupeKey: `signed-diary-${nowSuffix}`,
+					},
+				])
 				.returning(),
 		);
-		assert.ok(inserted);
+		const unsignedRow = insertedRows.find((r) => r.id === outboxUnsignedId);
+		const noDiaryRow = insertedRows.find((r) => r.id === outboxNoDiaryId);
+		const taxCertRow = insertedRows.find((r) => r.id === outboxTaxCertId);
+		const signedRow = insertedRows.find((r) => r.id === outboxSignedId);
+		assert.ok(unsignedRow && noDiaryRow && taxCertRow && signedRow);
 
 		const dispatched: string[] = [];
 		const gateway = createTrackingGateway(dispatched);
-		const rowRes = await processOutboxRow(inserted, gateway);
-		assert.equal(rowRes.success, false);
-		assert.equal(rowRes.resultItem.status, "rejected_by_remd");
+
+		const unsignedRes = await processOutboxRow(unsignedRow, gateway);
+		assert.equal(unsignedRes.success, false);
+		assert.equal(unsignedRes.resultItem.status, "rejected_by_remd");
 		assert.equal(dispatched.length, 0, "Шлюз не должен вызываться для неподписанного дневника");
 
-		const [stored] = await withFixtureTenant(ORG_ID, async (tx) =>
+		const noDiaryRes = await processOutboxRow(noDiaryRow, gateway);
+		assert.equal(noDiaryRes.success, false);
+		assert.equal(noDiaryRes.resultItem.status, "rejected_by_remd");
+		assert.equal(dispatched.length, 0, "Шлюз не должен вызываться для визита без дневника (СЭМД 108)");
+
+		const [storedUnsigned] = await withFixtureTenant(ORG_ID, async (tx) =>
 			tx
 				.select()
 				.from(schema.egiszOutbox)
-				.where(and(eq(schema.egiszOutbox.id, outboxId), eq(schema.egiszOutbox.organizationId, ORG_ID))),
+				.where(and(eq(schema.egiszOutbox.id, outboxUnsignedId), eq(schema.egiszOutbox.organizationId, ORG_ID))),
 		);
-		assert.equal(stored?.status, "rejected_by_remd");
-		assert.equal(stored?.lastErrorClass, "SignedDiaryRequired");
+		assert.equal(storedUnsigned?.status, "rejected_by_remd");
+		assert.equal(storedUnsigned?.lastErrorClass, "SignedDiaryRequired");
 
-		const auditRows = await withFixtureTenant(ORG_ID, async (tx) =>
+		const [storedNoDiary] = await withFixtureTenant(ORG_ID, async (tx) =>
 			tx
-				.select({ eventType: schema.egiszAuditLogs.eventType })
-				.from(schema.egiszAuditLogs)
-				.where(eq(schema.egiszAuditLogs.entityId, outboxId)),
+				.select()
+				.from(schema.egiszOutbox)
+				.where(and(eq(schema.egiszOutbox.id, outboxNoDiaryId), eq(schema.egiszOutbox.organizationId, ORG_ID))),
 		);
-		assert.ok(auditRows.some((a) => a.eventType === "REMD_UNSIGNED_DIARY_BLOCKED"));
+		assert.equal(storedNoDiary?.status, "rejected_by_remd");
+		assert.equal(storedNoDiary?.lastErrorClass, "SignedDiaryRequired");
+		assert.match(storedNoDiary?.lastErrorMessage ?? "", /отсутствует подписанный дневник/);
+
+		const auditNoDiary = await withFixtureTenant(ORG_ID, async (tx) =>
+			tx
+				.select({ eventType: schema.egiszAuditLogs.eventType, payloadJson: schema.egiszAuditLogs.payloadJson })
+				.from(schema.egiszAuditLogs)
+				.where(eq(schema.egiszAuditLogs.entityId, outboxNoDiaryId)),
+		);
+		assert.ok(auditNoDiary.some((a) => a.eventType === "REMD_UNSIGNED_DIARY_BLOCKED"));
+
+		// Справка 1151156 (неклинический документ) не блокируется отсутствием дневника
+		const taxRes = await processOutboxRow(taxCertRow, gateway);
+		assert.equal(taxRes.success, true, JSON.stringify(taxRes));
+		assert.deepEqual(dispatched, [outboxTaxCertId]);
+
+		// Подписанный дневник СЭМД 108 успешно проходит проверку и отправляется
+		const signedRes = await processOutboxRow(signedRow, gateway);
+		assert.equal(signedRes.success, true, JSON.stringify(signedRes));
+		assert.deepEqual(dispatched, [outboxTaxCertId, outboxSignedId]);
 	});
 
 	it("E4-FAILCLOSED: отсутствие конфигурации ViPNet бросает EgiszVipnetConfigUnresolvedError и не шлёт по маршруту по умолчанию", async () => {
