@@ -5,6 +5,7 @@ import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { AppointmentCard, type AppointmentCardProps } from "./AppointmentCard";
 import { createTestDashboard } from "./__tests__/scheduleTestFixtures";
+import { hasDisabledAttrOnTag } from "../../tests/helpers/htmlButtonAssertions.js";
 
 /**
  * СТОРОЖ: КАРТОЧКА РАСПИСАНИЯ ОБЯЗАНА РИСОВАТЬСЯ, КОГДА ОТКРЫТОГО ПРИЁМА НЕТ.
@@ -177,7 +178,7 @@ describe("AppointmentCard: открытого приёма нет", () => {
 		return match ? match[0] : "";
 	};
 
-	const hasDisabledAttr = (tag: string): boolean => /\sdisabled(?:=""|="true"|[\s>])/.test(tag);
+	const hasDisabledAttr = hasDisabledAttrOnTag;
 
 	it("ветка списка выбора пациента рисуется без открытого приёма и не блокирует выбор", () => {
 		const markup = render(null, true);

@@ -1,27 +1,29 @@
 /* ---------- 18. ТЕМАТИЧЕСКИЕ ПЕРЕОПРЕДЕЛЕНИЯ ДЛЯ CHIPS, SELECT И DETAILS ---------- */
 .quick-chip.active {
-	background: var(--teal-soft);
-	border-color: var(--teal-ring);
-	color: var(--primary-text);
-	box-shadow: 0 4px 12px var(--teal-surface);
+	background: var(--primary);
+	border-color: var(--primary);
+	color: var(--primary-fg);
+	box-shadow: var(--shadow-1);
 	font-weight: 700;
 }
 
-/* Активный чип: непрозрачная подложка и явный светлый текст.
+.quick-chip.active:hover {
+	background: var(--primary-hover);
+	border-color: var(--primary-hover);
+	color: var(--primary-fg);
+}
+
+/* Активный чип в тёмных темах: непрозрачный --primary с --primary-fg.
  *
- * Было только `color: var(--teal)`, а фон оставался полупрозрачным
- * (--teal-soft, alpha 0.15). Что окажется под ним, зависит от предка, и
- * там, где предок сам бирюзовый, получался бирюзовый текст на бирюзовом
- * фоне: чип «0%» в рассрочке на экране оплат, тёмная тема, контраст по
- * пикселям 1.13 — надпись не видна.
- *
- * Непрозрачный --elev убирает зависимость от предка, --teal-2 на нём
- * даёт контраст около 11:1, бирюзовая рамка сохраняет смысл «выбрано». */
+ * Прежняя пара --teal-2 на --elev безопасна только в dark/night, но уходит ниже
+ * 4.5:1 в палитрах со светлым/умеренным --teal-2 и дублирует заливку chips.css.
+ * Непрозрачный --primary исключает просвечивание бирюзового предка (бывшее 1.13:1
+ * на чипе «0%» в рассрочке) и держит >= 4.81:1 во всех 11 темах на base и :hover. */
 [data-theme="dark"] .quick-chip.active,
 [data-theme="night"] .quick-chip.active {
-	background: var(--elev);
-	border-color: var(--teal);
-	color: var(--teal-2);
+	background: var(--primary);
+	border-color: var(--primary);
+	color: var(--primary-fg);
 }
 
 /* Чипы специализации врача — тот же дефект, что у .quick-chip выше, но зашитый

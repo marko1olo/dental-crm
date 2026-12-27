@@ -62,9 +62,11 @@ import {
 	RoleWelcomeSheet,
 	resolveRoleWelcomeProfile,
 } from "../../../features/settings-onboarding/onboarding";
-
-const hasDisabledAttr = (tag: string): boolean =>
-	/\sdisabled(?:\s|=|>|\/)/i.test(tag.replace(/\sclass="[^"]*"/gi, ""));
+import {
+	findButtonTags,
+	hasDisabledAttrOnTag,
+	hasDisabledButtonAttr,
+} from "../../../tests/helpers/htmlButtonAssertions.js";
 
 const FORBIDDEN_SLANG_PATTERN =
 	/043\/у|804н|54-ФЗ|257\/у|\bПСО\b|ФФД\s*1\.2|1\s*клик|\bUUID\b|\bAPI\b|\bLLM\b|\bRAG\b|\bReAct\b|\bIndexedDB\b|осуществлени[еяю]|данный\s|Рук\./i;
@@ -310,9 +312,9 @@ describe("Wave 08T (W82) — Real WebP KB Screenshots, SVG Fallback (VC-13), Syn
 			assert.ok(html.includes(`data-testid="kb-ask-assistant-${article.id}"`));
 			assert.ok(html.includes("Спросить ассистента"));
 			const goToSectionTag =
-				html.match(new RegExp(`<button\\b[^>]*data-testid="kb-go-to-section-${article.id}"[^>]*>`, "i"))?.[0] ?? "";
+				findButtonTags(html).find((tag) => tag.includes(`data-testid="kb-go-to-section-${article.id}"`)) ?? "";
 			assert.ok(goToSectionTag.length > 0);
-			assert.equal(hasDisabledAttr(goToSectionTag), false);
+			assert.equal(hasDisabledAttrOnTag(goToSectionTag), false);
 			assert.equal(FORBIDDEN_SLANG_PATTERN.test(html.replace(/<[^>]+>/g, " ")), false);
 		}
 
@@ -489,7 +491,7 @@ describe("Wave 08T (W81) — 4-Layer Onboarding 2.0, Role Tracks, Autoclave Rout
 		assert.ok(soloPanelHtml.includes("Показать на экране"));
 		assert.ok(soloPanelHtml.includes("Открыть разбор"));
 		assert.ok(soloPanelHtml.includes("Уже знаю"));
-		assert.equal(/<button\b[^>]*\bdisabled(?:\s*=|\s|>)/i.test(soloPanelHtml), false);
+		assert.equal(hasDisabledButtonAttr(soloPanelHtml), false);
 
 		// Non-solo clinic doctor: 0px cashbox / P&L / revenue / payroll / marketing
 		const doctorTrack = getRoleOnboardingTrack("doctor", "small_clinic");
@@ -548,10 +550,13 @@ describe("Wave 08T (W81) — 4-Layer Onboarding 2.0, Role Tracks, Autoclave Rout
 				assert.ok(html.includes("Пропустить — сразу к работе"));
 				assert.ok(html.includes('data-testid="welcome-slideshow-next-btn"'));
 				assert.ok(html.includes(`/kb-screens/${slides[0]?.screenId}_light.webp`));
-				const navTags =
-					html.match(/<button\b[^>]*data-testid="welcome-slideshow-(?:skip|next)-btn"[^>]*>/gi) ?? [];
+				const navTags = findButtonTags(html).filter(
+					(tag) =>
+						tag.includes('data-testid="welcome-slideshow-skip-btn"') ||
+						tag.includes('data-testid="welcome-slideshow-next-btn"'),
+				);
 				assert.equal(navTags.length, 2);
-				assert.equal(navTags.some(hasDisabledAttr), false);
+				assert.equal(navTags.some(hasDisabledAttrOnTag), false);
 			}
 
 			markWelcomeSlideshowDismissed();
@@ -670,9 +675,9 @@ describe("Wave 08T (W81) — 4-Layer Onboarding 2.0, Role Tracks, Autoclave Rout
 			assert.ok(html.includes('data-testid="role-welcome-sheet"'));
 			assert.ok(html.includes(pluralizeOnboardingSteps(sample.expectedSteps)));
 			const startTourTag =
-				html.match(/<button\b[^>]*data-testid="role-welcome-start-tour-btn"[^>]*>/i)?.[0] ?? "";
+				findButtonTags(html).find((tag) => tag.includes('data-testid="role-welcome-start-tour-btn"')) ?? "";
 			assert.ok(startTourTag.length > 0);
-			assert.equal(hasDisabledAttr(startTourTag), false);
+			assert.equal(hasDisabledAttrOnTag(startTourTag), false);
 		}
 	});
 });

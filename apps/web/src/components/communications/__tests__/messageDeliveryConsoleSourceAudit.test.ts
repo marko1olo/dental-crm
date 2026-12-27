@@ -4,9 +4,11 @@ import React from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { DeliveryEnqueueForm } from "../deliveryConsole/DeliveryEnqueueForm";
 import { DeliveryTemplatesSection } from "../deliveryConsole/DeliveryTemplatesSection";
-
-const hasDisabledAttr = (tag: string): boolean =>
-	/\sdisabled(?:\s|=|>|\/)/i.test(tag.replace(/\sclass="[^"]*"/gi, ""));
+import {
+	findButtonTags,
+	hasDisabledAttrOnTag,
+	hasDisabledButtonAttr,
+} from "../../../tests/helpers/htmlButtonAssertions.js";
 
 const noop = () => {};
 const noopAsync = async () => {};
@@ -39,9 +41,10 @@ describe("MessageDeliveryConsole Render Autonomy (Mandate 8e — Zero Disabled I
 		assert.ok(html.includes('id="enqueue-body"'), "Must render textarea#enqueue-body");
 		assert.ok(!/<textarea[^>]*id="enqueue-body"[^>]*\sdisabled(?=[\s=>])/i.test(html), "Textarea must never be disabled");
 		assert.ok(html.includes('data-testid="outbox-enqueue-submit"'), "Must render enqueue submit CTA");
-		const submitTag = html.match(/<button\b[^>]*data-testid="outbox-enqueue-submit"[^>]*>/i)?.[0] ?? "";
+		const submitTag =
+			findButtonTags(html).find((tag) => tag.includes('data-testid="outbox-enqueue-submit"')) ?? "";
 		assert.ok(submitTag.length > 0, "Must render enqueue submit CTA tag");
-		assert.equal(hasDisabledAttr(submitTag), false, "Submit button must never be disabled by empty recipient/body");
+		assert.equal(hasDisabledAttrOnTag(submitTag), false, "Submit button must never be disabled by empty recipient/body");
 		assert.ok(html.includes('data-testid="sms-quota-warning-banner"'), "Must display non-blocking SMS quota banner");
 	});
 
@@ -79,7 +82,7 @@ describe("MessageDeliveryConsole Render Autonomy (Mandate 8e — Zero Disabled I
 		);
 
 		assert.equal(html.includes('id="enqueue-body"'), false);
-		assert.ok(!/<button\b[^>]*\sdisabled(?=[\s=>])/i.test(html), "No disabled button should be rendered");
+		assert.equal(hasDisabledButtonAttr(html), false, "No disabled button should be rendered");
 	});
 
 	it("3. DeliveryTemplatesSection renders unlocked 'Создать шаблон' CTA even with empty draft title/body", () => {
@@ -107,6 +110,6 @@ describe("MessageDeliveryConsole Render Autonomy (Mandate 8e — Zero Disabled I
 		);
 
 		assert.ok(html.includes("Создать шаблон"), "Save template CTA must render");
-		assert.ok(!/<button\b[^>]*\sdisabled(?=[\s=>])/i.test(html), "Template save CTA must not be disabled by empty draft");
+		assert.equal(hasDisabledButtonAttr(html), false, "Template save CTA must not be disabled by empty draft");
 	});
 });

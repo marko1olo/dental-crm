@@ -30,6 +30,7 @@ import {
 } from "../lib/clinicalProtocols.js";
 import { completeClinicalVisitAndAssembleEstimate } from "../components/visit/clinicalVisitWorkflow.js";
 import { applyFastCariesK021Protocol } from "../components/odontogram/ToothChart.js";
+import { hasDisabledButtonAttr } from "./helpers/htmlButtonAssertions.js";
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
@@ -272,10 +273,6 @@ describe("EMR SOAP Diary & Doctor Autonomy Suite (Mandates 8e, 8i, 8n, 8zi)", ()
 			const voiceHtml = renderToStaticMarkup(
 				React.createElement(CopilotVoiceStenographer, { isOpen: true, patientName: "Иванов И." }),
 			);
-			const hasDisabledButtonAttr = (html: string): boolean =>
-				(html.match(/<button\b[^>]*>/gi) ?? []).some((tag) =>
-					/\sdisabled(?:\s|=|>|\/)/i.test(tag.replace(/\sclass="[^"]*"/gi, "")),
-				);
 			assert.equal(
 				hasDisabledButtonAttr(voiceHtml),
 				false,
@@ -361,7 +358,7 @@ describe("EMR SOAP Diary & Doctor Autonomy Suite (Mandates 8e, 8i, 8n, 8zi)", ()
 				),
 			);
 			assert.ok(patientsHtml.includes('id="patients"') && patientsHtml.includes("patients-panel"));
-			assert.equal(/<button[^>]*\sdisabled(?:=|(?=\s|>|$))/i.test(patientsHtml), false);
+			assert.equal(hasDisabledButtonAttr(patientsHtml), false);
 		});
 	});
 });

@@ -5,12 +5,13 @@
    Strictly <= 800 lines. Clinic lookup, local case organizer, 3D model bench, import rows.
    ========================================================================== */
 .clinic-public-lookup-result {
-	background: #102d2b;
-	border: 1px solid rgba(119, 215, 199, 0.22);
+	background: var(--paper-soft);
+	border: 1px solid var(--line);
 	border-radius: 8px;
 	display: grid;
 	gap: 10px;
 	padding: 12px;
+	color: var(--ink);
 }
 
 .clinic-public-suggestions,
@@ -21,9 +22,9 @@
 }
 
 .clinic-public-suggestions article {
-	background: rgba(255, 255, 255, 0.06);
-	border: 1px solid rgba(183, 213, 209, 0.2);
-	border-left: 3px solid #77d7c7;
+	background: var(--paper);
+	border: 1px solid var(--line);
+	border-left: 3px solid var(--primary);
 	border-radius: 8px;
 	display: grid;
 	gap: 6px;
@@ -35,40 +36,41 @@
 .clinic-public-suggestions p,
 .clinic-public-suggestions small,
 .clinic-public-lookup-result > small {
-	color: #dff7f4;
+	color: var(--ink-2);
 	font-size: 12px;
-	font-weight: 800;
+	font-weight: 500;
 	line-height: 1.35;
 	margin: 0;
 	overflow-wrap: anywhere;
 }
 
 .clinic-public-suggestions strong {
-	color: #eef8f5;
+	color: var(--ink);
 	font-size: 13px;
+	font-weight: 600;
 }
 
 .clinic-public-boundary {
-	background: rgba(255, 240, 189, 0.12);
-	border: 1px solid rgba(240, 180, 75, 0.28);
+	background: var(--warn-bg);
+	border: 1px solid var(--warn-border);
 	border-radius: 6px;
-	color: #f2d992;
+	color: var(--warn-fg);
 	display: block;
 	padding: 7px 8px;
 }
 
 .clinic-public-suggestions .clinic-public-apply-summary,
 .import-row .clinic-public-apply-summary {
-	background: rgba(119, 215, 199, 0.12);
-	border: 1px solid rgba(119, 215, 199, 0.22);
+	background: var(--teal-surface);
+	border: 1px solid var(--teal-border);
 	border-radius: 6px;
-	color: #eef8f5;
+	color: var(--ink);
 	padding: 6px 8px;
 }
 
 .import-row .clinic-public-apply-summary {
 	color: var(--ink);
-	font-weight: 850;
+	font-weight: 600;
 }
 
 .clinic-public-save-row {
@@ -83,14 +85,14 @@
 	color: var(--ink-2);
 	flex: 1 1 220px;
 	font-size: 12px;
-	font-weight: 850;
+	font-weight: 600;
 	line-height: 1.35;
 	margin: 0;
 	overflow-wrap: anywhere;
 }
 
 .clinic-public-lookup-result .clinic-public-save-row small {
-	color: #dff7f4;
+	color: var(--ink-2);
 }
 
 .clinic-public-targets .secondary-button {

@@ -13,11 +13,9 @@ import {
 } from "../staffUnlockState";
 import { showToast } from "../../GlobalToast";
 import { onClinicEvent } from "../../../lib/clinicEventBus";
+import { findButtonTags, hasDisabledAttrOnTag } from "../../../tests/helpers/htmlButtonAssertions.js";
 
 const CARTOON_EMOJI_RE = /[\u{1F300}-\u{1F9FF}\u{2600}-\u{26FF}\u{2700}-\u{27BF}]/u;
-
-const hasDisabledAttr = (tag: string): boolean =>
-	/\sdisabled(?:\s|=|>|\/)/i.test(tag.replace(/\sclass="[^"]*"/gi, ""));
 
 describe("Staff PIN Pad Autonomy & Solo Doctor Sovereignty (Live 6G SUT)", () => {
 	const singleStaffList = [
@@ -60,7 +58,9 @@ describe("Staff PIN Pad Autonomy & Solo Doctor Sovereignty (Live 6G SUT)", () =>
 		assert.ok(html.includes("Сброс"));
 		assert.equal(CARTOON_EMOJI_RE.test(html), false);
 
-		const disabledPinButtons = (html.match(/<button\b[^>]*class="[^"]*auth-pin-btn[^"]*"[^>]*>/gi) ?? []).filter(hasDisabledAttr);
+		const disabledPinButtons = findButtonTags(html)
+			.filter((tag) => tag.includes("auth-pin-btn"))
+			.filter(hasDisabledAttrOnTag);
 		assert.equal(disabledPinButtons.length, 0);
 	});
 
@@ -96,7 +96,9 @@ describe("Staff PIN Pad Autonomy & Solo Doctor Sovereignty (Live 6G SUT)", () =>
 			/>,
 		);
 		assert.equal(
-			(multiHtml.match(/<button\b[^>]*class="[^"]*auth-pin-btn[^"]*"[^>]*>/gi) ?? []).some(hasDisabledAttr),
+			findButtonTags(multiHtml)
+				.filter((tag) => tag.includes("auth-pin-btn"))
+				.some(hasDisabledAttrOnTag),
 			false,
 		);
 
