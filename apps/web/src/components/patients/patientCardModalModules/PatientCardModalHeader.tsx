@@ -333,11 +333,13 @@ export const PatientCardModalHeaderActions: React.FC<PatientCardModalHeaderActio
 							variant="secondary"
 							data-testid="patient-creation-print-blank-contract-btn"
 							onClick={onPrintBlankContract}
-							className="hidden sm:inline-flex h-9 px-3.5 rounded-lg text-sm font-medium gap-2 shrink-0"
+							className="h-11 sm:h-9 min-h-[44px] sm:min-h-0 px-3 sm:px-3.5 rounded-xl sm:rounded-lg text-sm font-medium gap-1.5 sm:gap-2 whitespace-nowrap shrink-0"
 							title="Распечатать чистый бланк договора"
+							aria-label="Распечатать чистый бланк договора"
 							leftIcon={<Printer className="w-4 h-4 shrink-0" />}
 						>
-							<span>Бланк договора</span>
+							<span className="hidden sm:inline">Бланк договора</span>
+							<span className="sm:hidden">Договор</span>
 						</DenteButton>
 
 						<DenteButton
@@ -601,8 +603,9 @@ export const PatientCardModalHeader: React.FC<PatientCardModalHeaderProps> = Rea
 								variant="secondary"
 								data-testid="patient-creation-print-blank-contract-btn"
 								onClick={onPrintBlankContract}
-								className="hidden sm:inline-flex h-9 px-3.5 rounded-lg text-sm font-medium gap-2 shrink-0"
+								className="h-11 sm:h-9 min-h-[44px] sm:min-h-0 px-3 sm:px-3.5 rounded-xl sm:rounded-lg text-sm font-medium gap-1.5 sm:gap-2 whitespace-nowrap max-sm:flex-1 sm:flex-none shrink-0"
 								title="Распечатать чистый бланк договора"
+								aria-label="Распечатать чистый бланк договора"
 								leftIcon={<Printer className="w-4 h-4 shrink-0" />}
 							>
 								<span>Бланк договора</span>

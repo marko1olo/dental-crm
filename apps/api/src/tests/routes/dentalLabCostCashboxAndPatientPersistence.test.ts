@@ -15,8 +15,8 @@ import { executeLabOrderPayment } from "../../routes/lab/paymentModules/labOrder
 import { insertLabOrderInDb } from "../../routes/lab/ordersCrudModules/labOrderInsertDb.js";
 import { withTenantWriteCtx } from "../../db/rls.js";
 import { mapStageToLabOrderStatus } from "../../routes/lab/labTypesModules/labOrderStatusAndTrackingTypes.js";
-import { labOrders, organizations, users } from "../../db/schema.js";
-import { eq } from "drizzle-orm";
+import { labItems, labOrders, organizations, patients, users } from "../../db/schema.js";
+import { and, eq } from "drizzle-orm";
 import {
 	fixtureUuid,
 	purgeFixtureOrganizations,
@@ -211,6 +211,7 @@ describe("Dental Lab Red Team Fixer: Cashbox Cost Invariant & Patient Persistenc
 					doctorId: DOCTOR_ORTOPEDOV_ID,
 					status: "ready_in_clinic",
 					toothFdi: "11",
+					material: "Диоксид циркония ZrO2",
 					dueDate: "2026-11-30",
 				}),
 			);
@@ -220,6 +221,53 @@ describe("Dental Lab Red Team Fixer: Cashbox Cost Invariant & Patient Persistenc
 
 			await withTenantWriteCtx(TEST_ORG_ID, (tx) =>
 				tx.delete(labOrders).where(eq(labOrders.id, res.order.id)),
+			);
+		});
+
+		it("W7: toothFdi без material возвращает material_required и не создаёт фейковую строку пациента/наряда/zirconia_multilayer_gradient", async () => {
+			const orphanPatientName = `Пациент Без Материала W7 ${Date.now()}`;
+			const missingMatRes = await withTenantWriteCtx(TEST_ORG_ID, (tx) =>
+				insertLabOrderInDb(tx, TEST_ORG_ID, {
+					patientName: orphanPatientName,
+					doctorId: DOCTOR_ORTOPEDOV_ID,
+					toothFdi: "11",
+					dueDate: "2026-11-30",
+				}),
+			);
+			assert.strictEqual(missingMatRes.kind, "material_required");
+
+			const [orphanPatient] = await withTenantWriteCtx(TEST_ORG_ID, (tx) =>
+				tx
+					.select({ id: patients.id })
+					.from(patients)
+					.where(and(eq(patients.organizationId, TEST_ORG_ID), eq(patients.fullName, orphanPatientName))),
+			);
+			assert.strictEqual(orphanPatient, undefined, "Не должен создаваться пациент-сирота при отказе material_required");
+
+			const noDefaultsRes = await withTenantWriteCtx(TEST_ORG_ID, (tx) =>
+				insertLabOrderInDb(tx, TEST_ORG_ID, {
+					patientName: "Тест Без Тихих Дефолтов W7",
+					doctorId: DOCTOR_ORTOPEDOV_ID,
+					toothFdi: "12",
+					material: "E-max Press",
+					dueDate: "2026-11-30",
+				}),
+			);
+			assert.strictEqual(noDefaultsRes.kind, "ok");
+			const fabricatedItems = await withTenantWriteCtx(TEST_ORG_ID, (tx) =>
+				tx
+					.select()
+					.from(labItems)
+					.where(and(eq(labItems.organizationId, TEST_ORG_ID), eq(labItems.labOrderId, noDefaultsRes.order.id))),
+			);
+			assert.strictEqual(
+				fabricatedItems.length,
+				0,
+				"Без явных restorationType/shadeSystem не должны создаваться фейковые crown_monolithic/VITA_CLASSICAL строки в lab_items",
+			);
+
+			await withTenantWriteCtx(TEST_ORG_ID, (tx) =>
+				tx.delete(labOrders).where(eq(labOrders.id, noDefaultsRes.order.id)),
 			);
 		});
 	});

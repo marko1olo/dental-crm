@@ -506,7 +506,23 @@ describe("Section 2: Dental Technical Laboratory (ЗТЛ наряды-заказ
 	});
 
 	it("does NOT fabricate implicit shadeFinal='A2' or CAD/CAM defaults when omitted (DDL 0359 parity)", async () => {
-		const omitted = createLabItemSchema.parse({ toothFdi: 16 });
+		assert.equal(createLabItemSchema.safeParse({ toothFdi: 16 }).success, false);
+		assert.equal(
+			createLabItemSchema.safeParse({
+				toothFdi: 16,
+				restorationType: "bridge_typo",
+				material: "pfm_typo",
+				shadeSystem: "CUSTOM_XYZ",
+			}).success,
+			false,
+		);
+
+		const omitted = createLabItemSchema.parse({
+			toothFdi: 16,
+			restorationType: "crown_monolithic",
+			material: "zirconia_multilayer_gradient",
+			shadeSystem: "VITA_CLASSICAL",
+		});
 		assert.equal(omitted.shadeFinal ?? null, null, "shadeFinal must stay null/undefined, never fabricated 'A2'");
 		assert.equal(omitted.translucencyLevel ?? null, null, "translucencyLevel must stay null/undefined, never fabricated 'HT'");
 		assert.equal(omitted.cementGapMicrons ?? null, null, "cementGapMicrons must stay null/undefined, never fabricated 30");
@@ -515,6 +531,9 @@ describe("Section 2: Dental Technical Laboratory (ЗТЛ наряды-заказ
 
 		const explicitNull = createLabItemSchema.parse({
 			toothFdi: 26,
+			restorationType: "crown_monolithic",
+			material: "zirconia_multilayer_gradient",
+			shadeSystem: "VITA_CLASSICAL",
 			shadeFinal: null,
 			translucencyLevel: null,
 			cementGapMicrons: null,

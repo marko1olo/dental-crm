@@ -6,6 +6,7 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import React from "react";
 import { renderToStaticMarkup } from "react-dom/server";
+import { hasDisabledButtonAttr } from "../../../tests/helpers/htmlButtonAssertions";
 import { onClinicEvent } from "../../../lib/clinicEventBus";
 import {
 	CANONICAL_CBCT_SETTINGS,
@@ -173,7 +174,7 @@ test("Doctor CBCT Defaults — reset restores canonical standard", () => {
 test("DoctorCbctPreferencesCard, DoctorCbctSettingsModal & DoctorClinicalPreferencesSection render cleanly without disabled CTA", () => {
 	const cardHtml = renderToStaticMarkup(React.createElement(DoctorCbctPreferencesCard));
 	assert.ok(cardHtml.includes('data-testid="doctor-cbct-preferences-card"'));
-	assert.strictEqual(cardHtml.includes('disabled=""'), false);
+	assert.strictEqual(hasDisabledButtonAttr(cardHtml), false);
 	assert.ok(cardHtml.includes(`${CANONICAL_CBCT_SETTINGS.windowWidth}/${CANONICAL_CBCT_SETTINGS.windowLevel}`), "Card must show canonical WW/WL from SSOT");
 	assert.strictEqual(cardHtml.includes("4025"), false, "Card must not display stale 4025 value");
 	assert.strictEqual(cardHtml.includes("525"), false, "Card must not display stale 525 value");

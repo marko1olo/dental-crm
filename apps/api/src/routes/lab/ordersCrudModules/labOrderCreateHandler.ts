@@ -120,6 +120,13 @@ export async function createLabOrderHandler(
 		});
 	}
 
+	if (result.kind === "material_required") {
+		return reply.code(422).send({
+			error: "LabMaterialRequired",
+			message: "Укажите материал конструкции для выбранных зубов в наряде ЗТЛ.",
+		});
+	}
+
 	const savedOrder = result.order;
 	if (!savedOrder) {
 		return reply.code(500).send({

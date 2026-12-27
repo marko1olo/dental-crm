@@ -11,6 +11,7 @@ import {
 	createEncryptedDenteBackup,
 	type DryRunRestoreResult,
 } from "@dental/shared";
+import { hasDisabledButtonAttr } from "../../../tests/helpers/htmlButtonAssertions";
 import {
 	inspectDenteBackup,
 	runDryRunRestoreVerification,
@@ -156,7 +157,8 @@ describe("Offline Backup Vault Modules & Recovery Engine (6G Live SUT)", () => {
 			assert.ok(html.length > 0);
 			assert.equal(RAW_EMOJI_REGEX.test(html), false, "Vault UI must contain 0 raw emojis");
 			assert.equal(html.includes("⚠️") || html.includes("❌") || html.includes("✅"), false);
-			assert.equal(html.includes('disabled=""'), false);
+			assert.equal(hasDisabledButtonAttr(html), false);
+			assert.equal(html.includes('type="time"'), false, "Backup schedule must use 24h DenteSelect instead of native type=time");
 		}
 	});
 

@@ -35,7 +35,7 @@ export const WizardSourceSelector: React.FC<WizardSourceSelectorProps> = ({
 				{/* LOCAL SNAPSHOTS */}
 				{vaultSnapshots.length > 0 && (
 					<DenteSelect
-						label="Локальный снимок из защищенного Vault"
+						label="Локальная копия из защищённого хранилища"
 						value={selectedSnapshotId || ""}
 						onChange={(val) => setSelectedSnapshotId(val)}
 						options={vaultSnapshots.map((snap) => ({

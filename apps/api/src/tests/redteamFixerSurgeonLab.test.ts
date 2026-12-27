@@ -358,6 +358,7 @@ describe("Red Team Fixer Surgeon: Dental Lab Warranty, RLS & Idempotency", { con
 						priceRub: 18000,
 						restorationType: "crown_monolithic",
 						material: "zirconia_multilayer_gradient",
+						shadeSystem: "VITA_CLASSICAL",
 					},
 				],
 			},

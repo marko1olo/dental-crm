@@ -26,6 +26,7 @@ import { showToast } from "../../../../components/GlobalToast";
 import { DenteBadge } from "../../../../components/ui/DenteBadge";
 import { DenteButton } from "../../../../components/ui/DenteButton";
 import { DenteCard } from "../../../../components/ui/DenteCard";
+import { DenteDateInput } from "../../../../components/ui/DenteDateInput";
 import { DenteInput } from "../../../../components/ui/DenteInput";
 import { DenteSegmented } from "../../../../components/ui/DenteSegmented";
 import { DenteSelect } from "../../../../components/ui/DenteSelect";
@@ -299,7 +300,7 @@ export const CurrencyAndFiscalCodesCard: React.FC<CurrencyAndFiscalCodesCardProp
 			return;
 		}
 		if (!/^\d{4}-\d{2}-\d{2}$/.test(rateDate.trim())) {
-			setValidationError("Укажите дату курса в формате ГГГГ-ММ-ДД.");
+			setValidationError("Укажите дату курса в формате ДД.ММ.ГГГГ.");
 			return;
 		}
 		setIsSavingRate(true);
@@ -653,11 +654,12 @@ export const CurrencyAndFiscalCodesCard: React.FC<CurrencyAndFiscalCodesCardProp
 										data-testid="input-exchange-rate"
 										className="font-mono tabular-nums text-xs max-md:min-h-[44px]"
 									/>
-									<DenteInput
-										type="date"
+									<DenteDateInput
+										mode="date"
 										label="Дата курса"
+										clinicTimezone={clinicTimezone ?? undefined}
 										value={rateDate}
-										onChange={(e) => setRateDate(e.target.value)}
+										onChange={setRateDate}
 										data-testid="input-exchange-rate-date"
 										className="text-xs max-md:min-h-[44px]"
 									/>
@@ -773,11 +775,12 @@ export const CurrencyAndFiscalCodesCard: React.FC<CurrencyAndFiscalCodesCardProp
 										}}
 										options={CIS_CURRENCY_CODES.map((c) => ({ value: c, label: c }))}
 									/>
-									<DenteInput
-										type="date"
+									<DenteDateInput
+										mode="date"
 										label="На дату"
+										clinicTimezone={clinicTimezone ?? undefined}
 										value={consolidateDate}
-										onChange={(e) => setConsolidateDate(e.target.value)}
+										onChange={setConsolidateDate}
 										data-testid="input-consolidate-date"
 										className="text-xs max-md:min-h-[44px]"
 									/>

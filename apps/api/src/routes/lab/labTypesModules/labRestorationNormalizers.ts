@@ -4,9 +4,12 @@ const RESTORATION_TYPE_SET: ReadonlySet<string> = new Set(restorationTypeSchema.
 const RESTORATION_MATERIAL_SET: ReadonlySet<string> = new Set(restorationMaterialSchema.options);
 const STUMP_SHADE_SET: ReadonlySet<string> = new Set(stumpPreparationShadeSchema.options);
 
-export function normalizeRestorationType(val: unknown): string {
-	if (typeof val !== "string") return "crown_monolithic";
-	const clean = val.trim().toLowerCase();
+export function normalizeRestorationType(val: unknown): unknown {
+	if (val === undefined || val === null) return val;
+	if (typeof val !== "string") return val;
+	const trimmed = val.trim();
+	if (!trimmed) return undefined;
+	const clean = trimmed.toLowerCase();
 	const map: Record<string, string> = {
 		single_crown: "crown_monolithic",
 		crown: "crown_monolithic",
@@ -40,12 +43,15 @@ export function normalizeRestorationType(val: unknown): string {
 		crown_layered_cutback: "crown_layered_cutback",
 		digital_waxup_mockup: "digital_waxup_mockup",
 	};
-	return map[clean] || (RESTORATION_TYPE_SET.has(clean) ? clean : "crown_monolithic");
+	return map[clean] || (RESTORATION_TYPE_SET.has(clean) ? clean : trimmed);
 }
 
-export function normalizeRestorationMaterial(val: unknown): string {
-	if (typeof val !== "string") return "zirconia_multilayer_gradient";
-	const clean = val.trim().toLowerCase();
+export function normalizeRestorationMaterial(val: unknown): unknown {
+	if (val === undefined || val === null) return val;
+	if (typeof val !== "string") return val;
+	const trimmed = val.trim();
+	if (!trimmed) return undefined;
+	const clean = trimmed.toLowerCase();
 	const map: Record<string, string> = {
 		zirconia_multilayer: "zirconia_multilayer_gradient",
 		zirconia: "zirconia_multilayer_gradient",
@@ -76,16 +82,19 @@ export function normalizeRestorationMaterial(val: unknown): string {
 		resin_3d_surgical_guide: "resin_3d_surgical_guide",
 		resin_3d_splint_biocompatible: "resin_3d_splint_biocompatible",
 	};
-	return map[clean] || (RESTORATION_MATERIAL_SET.has(clean) ? clean : "zirconia_multilayer_gradient");
+	return map[clean] || (RESTORATION_MATERIAL_SET.has(clean) ? clean : trimmed);
 }
 
-export function normalizeShadeSystem(val: unknown): "VITA_CLASSICAL" | "VITA_3D_MASTER" | "BLEACH" {
-	if (typeof val !== "string") return "VITA_CLASSICAL";
-	const clean = val.trim().toUpperCase();
+export function normalizeShadeSystem(val: unknown): unknown {
+	if (val === undefined || val === null) return val;
+	if (typeof val !== "string") return val;
+	const trimmed = val.trim();
+	if (!trimmed) return undefined;
+	const clean = trimmed.toUpperCase();
 	if (clean === "CLASSICAL" || clean === "VITA_CLASSICAL") return "VITA_CLASSICAL";
 	if (clean === "3D_MASTER" || clean === "VITA_3D_MASTER") return "VITA_3D_MASTER";
 	if (clean === "BLEACH") return "BLEACH";
-	return "VITA_CLASSICAL";
+	return trimmed;
 }
 
 export function normalizeStumpShade(val: unknown): string | null {

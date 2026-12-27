@@ -108,9 +108,9 @@ export async function executeLabOrderMarkInstalled(
 			const orgShortHash = orgId.replace(/-/g, "").slice(0, 6).toUpperCase();
 			const certificateNumber = `WP-${orgShortHash}-${formattedOrderNum}`;
 
-			const restorationType = items[0]?.restorationType || "Анатомическая коронка / мостовидный протез";
-			const frameworkMaterial = order.material || "Конструкционный стоматологический материал";
-			const shade = order.colorVita || "По прейскуранту";
+			const restorationType = items[0]?.restorationType?.trim() || "Не указано";
+			const frameworkMaterial = items[0]?.material?.trim() || order.material?.trim() || "Не указан";
+			const shade = items[0]?.shadeFinal?.trim() || order.colorVita?.trim() || "Не указан";
 
 			const itemsPayload = items.length > 0
 				? items.map((it) => {

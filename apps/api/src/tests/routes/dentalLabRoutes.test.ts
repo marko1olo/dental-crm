@@ -7,6 +7,7 @@ import {
 	CANONICAL_DENTAL_LAB_PRESETS,
 	checkPlanContinuitySchema,
 } from "../../routes/lab/index.js";
+import { createLabOrderHandler } from "../../routes/lab/ordersCrudModules/labOrderCreateHandler.js";
 import { putLabOrderHandler } from "../../routes/lab/ordersCrudModules/labOrderPutHandler.js";
 import { handleCheckPlanContinuity } from "../../routes/lab/ordersCrudModules/labPresetsHandlers.js";
 import { batchPatchLabOrdersHandler } from "../../routes/lab/patchModules/labOrderBatchPatchHandler.js";
@@ -127,6 +128,9 @@ before(async () => {
 	);
 	app.get("/__test/warranty-passport/:id", async (request, reply) =>
 		handleGetWarrantyPassport(request, reply),
+	);
+	app.post("/__test/lab-orders", async (request, reply) =>
+		createLabOrderHandler(request, reply),
 	);
 	app.put("/__test/lab-orders/:id", async (request, reply) =>
 		putLabOrderHandler(request, reply),
@@ -318,6 +322,53 @@ describe("Dental Lab Warranty Passport & Circuit Integration", () => {
 		assert.equal(res.statusCode, 404, res.body);
 		const body = res.json<{ error: string }>();
 		assert.equal(body.error, "LabOrderNotFound");
+	});
+
+	it("W7: handleGetWarrantyPassport does NOT fabricate crown_monolithic, zirconia, or shade for bare lab orders", async () => {
+		const res = await app.inject({
+			method: "GET",
+			url: `/__test/warranty-passport/${EXISTING_ORDER_ID}`,
+			headers: {
+				[CLINIC_TOKEN_HEADER]: clinicToken,
+				[STAFF_TOKEN_HEADER]: staffToken,
+			},
+		});
+
+		assert.equal(res.statusCode, 200, res.body);
+		const body = res.json<{
+			success: boolean;
+			passport: {
+				restorationType: string;
+				frameworkMaterial: string;
+				shade: string;
+			};
+		}>();
+		assert.equal(body.success, true);
+		assert.equal(body.passport.restorationType, "Не указано");
+		assert.equal(body.passport.frameworkMaterial, "Не указан");
+		assert.equal(body.passport.shade, "Не указан");
+	});
+
+	it("W7: createLabOrderHandler returns 422 LabMaterialRequired when toothFdi is provided without material", async () => {
+		const res = await app.inject({
+			method: "POST",
+			url: "/__test/lab-orders",
+			headers: {
+				"content-type": "application/json",
+				[CLINIC_TOKEN_HEADER]: clinicToken,
+				[STAFF_TOKEN_HEADER]: staffToken,
+			},
+			payload: {
+				patientId: PATIENT_ID,
+				doctorId: DOCTOR_ID,
+				toothFdi: "11",
+			},
+		});
+
+		assert.equal(res.statusCode, 422, res.body);
+		const body = res.json<{ error: string; message: string }>();
+		assert.equal(body.error, "LabMaterialRequired");
+		assert.match(body.message, /материал/i);
 	});
 });
 

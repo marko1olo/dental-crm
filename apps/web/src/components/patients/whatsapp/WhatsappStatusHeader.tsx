@@ -98,7 +98,7 @@ export function WhatsappStatusHeader({
 
 			{error ? (
 				<p
-					className="mb-3 text-xs text-[var(--danger)] bg-[var(--danger-soft)] border border-[var(--danger-soft)] rounded-xl px-3 py-2"
+					className="mb-3 text-xs text-[var(--danger-ink)] bg-[var(--danger-soft)] border border-[var(--danger-line)] rounded-xl px-3 py-2"
 					data-testid="patient-whatsapp-send-error"
 					role="alert"
 				>
@@ -108,7 +108,7 @@ export function WhatsappStatusHeader({
 
 			{lastOk ? (
 				<p
-					className="mb-3 text-xs text-[var(--success)] bg-[var(--success-soft)] border border-[var(--success-soft)] rounded-xl px-3 py-2"
+					className="mb-3 text-xs text-[var(--success-ink)] bg-[var(--success-soft)] border border-[var(--success-line)] rounded-xl px-3 py-2"
 					data-testid="patient-whatsapp-send-ok"
 					role="status"
 				>

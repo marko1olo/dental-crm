@@ -73,7 +73,7 @@ export const EmergencyRestoreWizard: React.FC<EmergencyRestoreWizardProps> = ({
 		}
 
 		if (!payloadText) {
-			setErrorMessage("Пожалуйста, выберите снимок из сейфа или загрузите файл .dentalbackup");
+			setErrorMessage("Выберите копию из хранилища или загрузите файл .dentalbackup.");
 			return;
 		}
 

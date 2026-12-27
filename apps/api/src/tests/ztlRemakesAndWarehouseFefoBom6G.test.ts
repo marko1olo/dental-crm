@@ -532,6 +532,9 @@ describe("Wave 08X Zones #11 & #12: ZTL Warranty Remakes/FSM + Warehouse FEFO/BO
 			headers: bearerHeaders(ownerAToken, crypto.randomUUID()),
 			payload: {
 				toothFdi: 36,
+				restorationType: "crown_monolithic",
+				material: "zirconia_multilayer_gradient",
+				shadeSystem: "VITA_CLASSICAL",
 				priceKopecks: 4_000_000,
 			},
 		});

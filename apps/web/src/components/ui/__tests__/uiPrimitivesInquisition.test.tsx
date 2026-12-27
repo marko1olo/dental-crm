@@ -306,6 +306,9 @@ test("DenteBadge, DenteCard, DenteEmptyState, DenteSkeleton, DenteDrawer, DenteS
 				headerActions: React.createElement(DenteBadge, {
 					tone: "success",
 					dot: true,
+					"data-testid": "badge-forwarded-id",
+					title: "Статус оплаты",
+					"aria-label": "Оплачен полностью",
 					children: "Оплачен",
 				}),
 				children: React.createElement(DenteSkeleton, { variant: "line", lines: 2 }),
@@ -328,6 +331,9 @@ test("DenteBadge, DenteCard, DenteEmptyState, DenteSkeleton, DenteDrawer, DenteS
 	);
 
 	assertCleanRenderedHtml(html, "SurfaceAndStatusPrimitives", 0);
+	assert.ok(html.includes('data-testid="badge-forwarded-id"'));
+	assert.ok(html.includes('title="Статус оплаты"'));
+	assert.ok(html.includes('aria-label="Оплачен полностью"'));
 	assert.ok(html.includes("Аллергия на лидокаин"));
 	assert.ok(html.includes("dente-skeleton"));
 	assert.ok(html.includes("w-10 h-10"), "EmptyState icon must be w-10 h-10");

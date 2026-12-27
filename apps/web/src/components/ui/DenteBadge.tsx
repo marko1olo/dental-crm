@@ -9,7 +9,8 @@ export type DenteBadgeTone =
 	| "info"
 	| "accent";
 
-export interface DenteBadgeProps {
+export interface DenteBadgeProps
+	extends Omit<React.ComponentPropsWithoutRef<"span">, "children" | "className"> {
 	readonly tone?: DenteBadgeTone | undefined;
 	readonly dot?: boolean | undefined;
 	readonly icon?: React.ReactNode | undefined;
@@ -50,9 +51,11 @@ export const DenteBadge: React.FC<DenteBadgeProps> = ({
 	icon,
 	children,
 	className = "",
+	...rest
 }) => {
 	return (
 		<span
+			{...rest}
 			className={[
 				"inline-flex items-center gap-1.5 h-6 px-2 text-xs leading-4 font-medium rounded-full border whitespace-nowrap shrink-0",
 				TONE_CLASSES[tone],

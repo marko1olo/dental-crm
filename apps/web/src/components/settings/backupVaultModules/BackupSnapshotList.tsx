@@ -240,7 +240,7 @@ export const BackupSnapshotList: React.FC<BackupSnapshotListProps> = ({
 							marginTop: "4px",
 						}}
 					>
-						Создайте снимок вручную во вкладке «Экспорт архива» или активируйте авторасписание
+						Создайте копию вручную во вкладке «Экспорт архива» или включите авторасписание
 					</div>
 				</div>
 			) : (
@@ -248,8 +248,8 @@ export const BackupSnapshotList: React.FC<BackupSnapshotListProps> = ({
 					{vaultSnapshots.map((snap) => {
 						const isVerified = verifiedSnapshots[snap.id];
 						const snapshotType = snap.autoSnapshot
-							? "Инкрементальный дамп"
-							: "Полный снимок базы";
+							? "Автоматическая копия"
+							: "Полная копия базы";
 
 						return (
 							<div

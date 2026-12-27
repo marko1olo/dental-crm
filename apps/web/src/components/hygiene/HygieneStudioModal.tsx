@@ -27,6 +27,8 @@ import { HygieneStudioProtocolSection } from "./HygieneStudioProtocolSection";
 import { HygieneStudioHomeCareSection } from "./HygieneStudioHomeCareSection";
 import { HygieneStudioFooter } from "./HygieneStudioFooter";
 import { copyToClinicClipboard } from "../ui/CopyableValue";
+import { ArrowRight } from "lucide-react";
+import { DenteBadge } from "../ui/DenteBadge";
 import { DenteButton } from "../ui/DenteButton";
 import { DenteSegmented } from "../ui/DenteSegmented";
 import { ResponsiveModalSurface } from "../ui/ResponsiveModalSurface";
@@ -138,19 +140,25 @@ export const HygieneStudioModal: React.FC<HygieneStudioModalProps> = ({
 		if (diff > 0) {
 			const pct = previousScore > 0 ? Math.round((diff / previousScore) * 100) : 0;
 			return {
-				text: `Было: ${previousScore.toFixed(1)} ➔ Текущий OHI-S: ${selectedOhiS.score.toFixed(1)} (Улучшение на ${pct}% 🟢)`,
-				isPositive: true,
+				prev: previousScore.toFixed(1),
+				curr: selectedOhiS.score.toFixed(1),
+				badgeText: `Улучшение на ${pct}%`,
+				tone: "success" as const,
 			};
 		}
 		if (diff < 0) {
 			return {
-				text: `Было: ${previousScore.toFixed(1)} ➔ Текущий OHI-S: ${selectedOhiS.score.toFixed(1)} (Увеличение отложений ⚠️)`,
-				isPositive: false,
+				prev: previousScore.toFixed(1),
+				curr: selectedOhiS.score.toFixed(1),
+				badgeText: "Увеличение отложений",
+				tone: "warning" as const,
 			};
 		}
 		return {
-			text: `Было: ${previousScore.toFixed(1)} ➔ Текущий OHI-S: ${selectedOhiS.score.toFixed(1)} (Без изменений)`,
-			isPositive: true,
+			prev: previousScore.toFixed(1),
+			curr: selectedOhiS.score.toFixed(1),
+			badgeText: "Без изменений",
+			tone: "neutral" as const,
 		};
 	}, [previousScore, selectedOhiS.score]);
 
@@ -264,11 +272,16 @@ export const HygieneStudioModal: React.FC<HygieneStudioModalProps> = ({
 			{/* Dynamics Banner */}
 			{dynamicsInfo && (
 				<div
-					className="px-4 sm:px-5 py-2 rounded-xl bg-[var(--primary-soft)] border border-[var(--line)] flex items-center justify-between text-xs"
+					className="px-4 sm:px-5 py-2 rounded-xl bg-[var(--primary-soft)] border border-[var(--line)] flex flex-wrap items-center justify-between gap-2 text-xs"
 					data-testid="ohi-s-dynamics-banner"
 				>
-					<span className="font-medium text-[var(--ink)]">
-						Динамика гигиены между приёмами: {dynamicsInfo.text}
+					<span className="inline-flex flex-wrap items-center gap-1.5 font-medium text-[var(--ink)]">
+						<span>Динамика гигиены между приёмами: Было: {dynamicsInfo.prev}</span>
+						<ArrowRight className="w-3.5 h-3.5 shrink-0 text-[var(--ink-2)]" aria-hidden="true" />
+						<span>Текущий OHI-S: {dynamicsInfo.curr}</span>
+						<DenteBadge tone={dynamicsInfo.tone} dot>
+							{dynamicsInfo.badgeText}
+						</DenteBadge>
 					</span>
 					<span className="text-[var(--ink-muted)] hidden sm:inline">
 						Предыдущий замер сохранён в ЭМК

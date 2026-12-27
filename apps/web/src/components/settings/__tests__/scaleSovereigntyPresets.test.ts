@@ -6,6 +6,7 @@ import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 import React from "react";
 import { renderToStaticMarkup } from "react-dom/server";
+import { findDisabledButtonTags, hasDisabledButtonAttr } from "../../../tests/helpers/htmlButtonAssertions";
 import {
 	SCALE_PRESETS,
 	ScaleSovereigntyPresetsBar,
@@ -80,7 +81,7 @@ describe("Scale Sovereignty Presets (Мгновенный старт без ту
 			assert.ok(tabHtml.includes(preset.title), `SettingsModulesTab must render ${preset.title}`);
 		}
 		assert.equal(EMOJI_REGEX.test(tabHtml), false);
-		const disabledButtonsCount = (barHtml.match(/disabled=""/g) ?? []).length;
+		const disabledButtonsCount = findDisabledButtonTags(barHtml).length;
 		assert.ok(disabledButtonsCount <= 1, "Только один текущий пресет может быть отмечен как активный");
 	});
 
@@ -99,6 +100,6 @@ describe("Scale Sovereignty Presets (Мгновенный старт без ту
 		assert.ok(wizardHtml.includes("Найти программы на ПК"));
 		assert.ok(wizardHtml.includes("Перетащите файлы или архив базы"));
 		assert.equal(EMOJI_REGEX.test(wizardHtml), false);
-		assert.equal(wizardHtml.includes('disabled=""'), false);
+		assert.equal(hasDisabledButtonAttr(wizardHtml), false);
 	});
 });

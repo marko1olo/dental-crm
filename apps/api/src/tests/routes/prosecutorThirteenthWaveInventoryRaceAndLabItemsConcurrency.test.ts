@@ -496,7 +496,7 @@ describe("PROSECUTOR 2: ТРИНАДЦАТАЯ ВОЛНА (INVENTORY STOCK RACE 
 			payload: {
 				toothFdi: 23,
 				restorationType: "inlay",
-				material: "composite",
+				material: "composite_lab_nanohybrid",
 				shadeSystem: "VITA_CLASSICAL",
 				shadeFinal: "A1",
 				priceRub: 2500,

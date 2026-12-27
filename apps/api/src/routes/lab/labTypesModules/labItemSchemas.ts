@@ -29,14 +29,11 @@ export const createLabItemSchema = z.object({
 				"Недопустимый биологический номер зуба по стандарту FDI (разрешены только 11–18, 21–28, 31–38, 41–48, 51–55, 61–65, 71–75, 81–85).",
 		}),
 	restorationType: z
-		.preprocess(normalizeRestorationType, restorationTypeSchema)
-		.default("crown_monolithic"),
+		.preprocess(normalizeRestorationType, restorationTypeSchema),
 	material: z
-		.preprocess(normalizeRestorationMaterial, restorationMaterialSchema)
-		.default("zirconia_multilayer_gradient"),
+		.preprocess(normalizeRestorationMaterial, restorationMaterialSchema),
 	shadeSystem: z
-		.preprocess(normalizeShadeSystem, z.enum(["VITA_CLASSICAL", "VITA_3D_MASTER", "BLEACH"]))
-		.default("VITA_CLASSICAL"),
+		.preprocess(normalizeShadeSystem, z.enum(["VITA_CLASSICAL", "VITA_3D_MASTER", "BLEACH"])),
 	shadeFinal: z.string().trim().optional().nullable(),
 	shadeStump: z.preprocess(normalizeStumpShade, stumpPreparationShadeSchema.optional().nullable()),
 	shadeGingiva: z.string().trim().optional().nullable(),

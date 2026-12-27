@@ -200,11 +200,12 @@ export async function buildWarrantyPassportSnapshotInTx(
 			const orgShortHash = orgId.replace(/-/g, "").slice(0, 6).toUpperCase();
 			const certificateNumber = `WP-${orgShortHash}-${formattedOrderNum}`;
 
-			const restorationTypeRaw = primaryItem?.restorationType ?? "crown_monolithic";
-			const restorationType = LAB_WORK_TYPE_LABELS_MAP.get(restorationTypeRaw)
-				|| (restorationTypeRaw === "crown_monolithic" ? "Анатомическая коронка / мостовидный протез" : restorationTypeRaw);
-			const frameworkMaterial = primaryItem?.material || order.material || "Конструкционный стоматологический материал";
-			const shade = primaryItem?.shadeFinal || order.colorVita || "По прейскуранту";
+			const restorationTypeRaw = primaryItem?.restorationType?.trim() || null;
+			const restorationType = restorationTypeRaw
+				? (LAB_WORK_TYPE_LABELS_MAP.get(restorationTypeRaw) || restorationTypeRaw)
+				: "Не указано";
+			const frameworkMaterial = primaryItem?.material?.trim() || order.material?.trim() || "Не указан";
+			const shade = primaryItem?.shadeFinal?.trim() || order.colorVita?.trim() || "Не указан";
 			const shadeStump = primaryItem?.shadeStump || null;
 			const generalTerms = calculateWarrantyTerms(frameworkMaterial, restorationType);
 

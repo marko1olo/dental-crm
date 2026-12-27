@@ -88,6 +88,8 @@ describe("Red Team Hygiene SSOT Suite — Professional Hygiene & OHI-S Studio", 
 			assert.ok(perio);
 			assert.equal(perio.primaryService.code, "A16.07.051.001");
 			assert.equal(perio.primaryService.priceRub, 6200);
+			assert.equal(perio.additionalServices?.[0]?.code, "A11.07.010");
+			assert.notEqual(perio.additionalServices?.[0]?.code, "A16.07.027", "A16.07.027 — остеотомия челюсти, не обработка карманов");
 
 			const pediatric = CLEANING_PROTOCOLS.find((p) => p.id === "pediatric");
 			assert.ok(pediatric);
@@ -315,7 +317,7 @@ describe("Red Team Hygiene SSOT Suite — Professional Hygiene & OHI-S Studio", 
 			assert.equal(html.includes("СанПиН"), false, "Must not display raw SanPiN in visible modal text");
 		});
 
-		it("renders OHI-S dynamics comparison banner honestly comparing previousOhiS with real current score", () => {
+		it("renders OHI-S dynamics comparison banner honestly comparing previousOhiS with real current score and zero arrow/emoji glyphs", () => {
 			const html = renderToStaticMarkup(
 				createElement(HygieneStudioModal, {
 					isOpen: true,
@@ -324,9 +326,14 @@ describe("Red Team Hygiene SSOT Suite — Professional Hygiene & OHI-S Studio", 
 				}),
 			);
 
-			assert.ok(html.includes("data-testid=\"ohi-s-dynamics-banner\""));
-			assert.ok(html.includes("Было: 2.4 ➔ Текущий OHI-S: 0.0"));
-			assert.ok(html.includes("Улучшение на 100% 🟢"));
+			assert.ok(html.includes('data-testid="ohi-s-dynamics-banner"'));
+			assert.ok(html.includes("Было: 2.4"));
+			assert.ok(html.includes("Текущий OHI-S: 0.0"));
+			assert.ok(html.includes("Улучшение на 100%"));
+			assert.equal(html.includes("➔"), false, "Must not render decorative arrow glyph ➔");
+			assert.equal(html.includes("🟢"), false, "Must not render cartoon emoji 🟢");
+			assert.equal(html.includes("⚠️"), false, "Must not render cartoon emoji ⚠️");
+			assert.ok(html.includes("text-[var(--ok-fg)]"), "Positive delta must use accessible semantic success token");
 		});
 
 		it("exposes hygiene-copy-memo-btn and print button on mobile (<640px) with >=44px touch targets and zero hidden wrapper", () => {

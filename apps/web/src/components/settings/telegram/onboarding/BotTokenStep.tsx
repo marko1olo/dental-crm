@@ -199,9 +199,9 @@ export function BotTokenStep({
 						<div className="bot-guide-step-row">
 							<div className="bot-guide-num">2</div>
 							<div className="bot-guide-row-content">
-								<strong>Вставьте постоянный токен доступа (System User Token)</strong>
+								<strong>Вставьте постоянный ключ подключения</strong>
 								<p>
-									Скопируйте токен доступа с правами <code className="tg-code">whatsapp_business_messaging</code>.
+									Скопируйте ключ с правом отправки сообщений из настроек бизнес-аккаунта.
 								</p>
 							</div>
 						</div>

@@ -39,8 +39,29 @@ export async function insertLabOrderInDb(
 	| { kind: "patient_not_found"; order?: never }
 	| { kind: "doctor_not_found"; order?: never }
 	| { kind: "laboratory_not_found"; order?: never }
+	| { kind: "material_required"; order?: never }
 	| { kind: "ok"; order: Omit<typeof labOrders.$inferSelect, "priceKopecks" | "labCostKopecks"> & { priceKopecks: number; labCostKopecks: number } & Record<string, unknown> }
 > {
+	const effectiveToothFdi = data.toothFdi || data.teethFdi || null;
+	const effectiveMaterial = data.material || data.materialName || data.construction || data.materialId || null;
+	const hasExplicitItems = Array.isArray(data.items) && data.items.length > 0;
+	const parsedToothFdiList: number[] =
+		!hasExplicitItems && effectiveToothFdi != null
+			? Array.from(
+					new Set(
+						(Array.isArray(effectiveToothFdi) ? effectiveToothFdi.join(",") : String(effectiveToothFdi))
+							.split(/[\s,;-]+/)
+							.filter(Boolean)
+							.map((p) => Number.parseInt(p, 10))
+							.filter((num) => !Number.isNaN(num) && VALID_FDI_TOOTH_NUMBERS.has(num)),
+					),
+				)
+			: [];
+
+	if (!hasExplicitItems && parsedToothFdiList.length > 0 && !effectiveMaterial) {
+		return { kind: "material_required" as const };
+	}
+
 	let effectivePatientId: string | null = null;
 	if (data.patientId) {
 		const [patient] = await tx
@@ -252,8 +273,6 @@ export async function insertLabOrderInDb(
 		? calculateBusinessDaysDueDate(new Date(), 5)
 		: parsedDueDate;
 
-	const effectiveToothFdi = data.toothFdi || data.teethFdi || null;
-	const effectiveMaterial = data.material || data.materialName || data.construction || data.materialId || null;
 	const effectiveNotes = data.clinicalNotes || data.doctorNotes || null;
 	const effectiveStage = data.stage || data.techStage || null;
 	
@@ -397,26 +416,20 @@ export async function insertLabOrderInDb(
 				};
 			}),
 		);
-	} else if (effectiveToothFdi != null) {
-		const rawStr = Array.isArray(effectiveToothFdi) ? effectiveToothFdi.join(",") : String(effectiveToothFdi);
-		const parts = rawStr.split(/[\s,;-]+/).filter(Boolean);
-		const rawTeeth = parts
-			.map((p) => Number.parseInt(p, 10))
-			.filter((num) => !Number.isNaN(num) && VALID_FDI_TOOTH_NUMBERS.has(num));
-		const validTeeth = Array.from(new Set(rawTeeth));
+	} else if (parsedToothFdiList.length > 0 && effectiveMaterial) {
+		const effectiveRestorationType =
+			data.restorationType || data.workTypeId || data.constructionType || data.construction || null;
+		const effectiveShadeSystem = data.shadeSystem || null;
 
-		if (validTeeth.length > 0) {
-			const splits = splitKopecks(finalPriceKopecks, validTeeth.length);
-			const effectiveRestorationType = data.restorationType || data.workTypeId || data.constructionType || data.construction || "crown_monolithic";
-			const effectiveShadeSystem = data.shadeSystem || "VITA_CLASSICAL";
-
+		if (effectiveRestorationType && effectiveShadeSystem) {
+			const splits = splitKopecks(finalPriceKopecks, parsedToothFdiList.length);
 			await tx.insert(labItems).values(
-				validTeeth.map((toothNum, i) => ({
+				parsedToothFdiList.map((toothNum, i) => ({
 					organizationId: orgId,
 					labOrderId: createdOrder.id,
 					toothFdi: toothNum,
 					restorationType: effectiveRestorationType,
-					material: effectiveMaterial || "zirconia_multilayer_gradient",
+					material: effectiveMaterial,
 					shadeSystem: effectiveShadeSystem,
 					shadeFinal: normalizedColor ?? null,
 					shadeStump: data.stumpShade || null,

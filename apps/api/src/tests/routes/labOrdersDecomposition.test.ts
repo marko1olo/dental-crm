@@ -8,6 +8,7 @@ import {
 import {
 	CANONICAL_DENTAL_LAB_PRESETS,
 	colorVitaSchema,
+	createLabItemSchema,
 	normalizeRestorationMaterial,
 	normalizeRestorationType,
 	normalizeShadeSystem,
@@ -117,6 +118,78 @@ describe("Dental Lab Orders Decomposition — Layer 0 Schemas & Types Parity", (
 
 		assert.equal(normalizeStumpShade("nd2"), "ND2");
 		assert.equal(normalizeStumpShade("invalid"), null);
+
+		// W7: empty/null/undefined/unknown values must NEVER silently coerce to crown_monolithic / zirconia / VITA_CLASSICAL
+		assert.equal(normalizeRestorationType(""), undefined);
+		assert.equal(normalizeRestorationType("   "), undefined);
+		assert.equal(normalizeRestorationType(null), null);
+		assert.equal(normalizeRestorationType(undefined), undefined);
+		assert.equal(normalizeRestorationType("bridge_typo"), "bridge_typo");
+
+		assert.equal(normalizeRestorationMaterial(""), undefined);
+		assert.equal(normalizeRestorationMaterial("   "), undefined);
+		assert.equal(normalizeRestorationMaterial(null), null);
+		assert.equal(normalizeRestorationMaterial(undefined), undefined);
+		assert.equal(normalizeRestorationMaterial("pfm_typo"), "pfm_typo");
+
+		assert.equal(normalizeShadeSystem(""), undefined);
+		assert.equal(normalizeShadeSystem("   "), undefined);
+		assert.equal(normalizeShadeSystem(null), null);
+		assert.equal(normalizeShadeSystem(undefined), undefined);
+		assert.equal(normalizeShadeSystem("CUSTOM_XYZ"), "CUSTOM_XYZ");
+	});
+
+	it("createLabItemSchema rejects typos and omitted required clinical fields while accepting valid aliases", () => {
+		const validAlias = createLabItemSchema.safeParse({
+			toothFdi: 16,
+			restorationType: "single_crown",
+			material: "zirconia",
+			shadeSystem: "3d_master",
+		});
+		assert.equal(validAlias.success, true);
+		if (validAlias.success) {
+			assert.equal(validAlias.data.restorationType, "crown_monolithic");
+			assert.equal(validAlias.data.material, "zirconia_multilayer_gradient");
+			assert.equal(validAlias.data.shadeSystem, "VITA_3D_MASTER");
+		}
+
+		assert.equal(
+			createLabItemSchema.safeParse({
+				toothFdi: 16,
+				restorationType: "bridge_typo",
+				material: "zirconia",
+				shadeSystem: "VITA_CLASSICAL",
+			}).success,
+			false,
+		);
+		assert.equal(
+			createLabItemSchema.safeParse({
+				toothFdi: 16,
+				restorationType: "single_crown",
+				material: "pfm_typo",
+				shadeSystem: "VITA_CLASSICAL",
+			}).success,
+			false,
+		);
+		assert.equal(
+			createLabItemSchema.safeParse({
+				toothFdi: 16,
+				restorationType: "single_crown",
+				material: "zirconia",
+				shadeSystem: "CUSTOM_XYZ",
+			}).success,
+			false,
+		);
+		assert.equal(createLabItemSchema.safeParse({ toothFdi: 16 }).success, false);
+		assert.equal(
+			createLabItemSchema.safeParse({
+				toothFdi: 16,
+				restorationType: "",
+				material: "",
+				shadeSystem: "",
+			}).success,
+			false,
+		);
 	});
 });
 

@@ -28,6 +28,11 @@ import type {
 	useWhatsappSettings,
 } from "../../../hooks/useWhatsappSettings.js";
 import { onClinicEvent } from "../../../lib/clinicEventBus.js";
+import {
+	findButtonTags,
+	hasDisabledAttrOnTag,
+	hasDisabledButtonAttr,
+} from "../../../tests/helpers/htmlButtonAssertions.js";
 import { showToast } from "../../GlobalToast.js";
 import {
 	computeWhatsappSettingsDirty,
@@ -307,14 +312,13 @@ describe("WhatsappSettingsPanel Component Visual Audit & Autonomy Rendering", ()
 		);
 
 		// 1. Button must NOT have disabled attribute
-		assert.match(
-			html,
-			/<button[^>]*class="[^"]*(?:\bbtn-primary\b|bg-\[var\(--primary\)\])[^"]*"[^>]*>[\s\S]*?Сохранить[\s\S]*?<\/button>/,
-			"Save button must be rendered in DOM",
+		const primaryButtons = findButtonTags(html).filter(
+			(tag) => /\bbtn-primary\b/.test(tag) || tag.includes("bg-[var(--primary)]"),
 		);
-		assert.doesNotMatch(
-			html,
-			/<button[^>]*class="[^"]*(?:\bbtn-primary\b|bg-\[var\(--primary\)\])[^"]*"[^>]*\sdisabled(?:=|\s|>)/,
+		assert.ok(primaryButtons.length >= 1, "Save button must be rendered in DOM");
+		assert.equal(
+			primaryButtons.some(hasDisabledAttrOnTag),
+			false,
 			"Save button must NOT have disabled attribute in clean state (!dirty)",
 		);
 
@@ -347,9 +351,13 @@ describe("WhatsappSettingsPanel Component Visual Audit & Autonomy Rendering", ()
 		);
 
 		// 1. Save button must be enabled
-		assert.doesNotMatch(
-			html,
-			/<button[^>]*class="btn-primary"[^>]*disabled/,
+		const dirtyPrimaryButtons = findButtonTags(html).filter(
+			(tag) => /\bbtn-primary\b/.test(tag) || tag.includes("bg-[var(--primary)]"),
+		);
+		assert.ok(dirtyPrimaryButtons.length >= 1, "Save button must be rendered when dirty");
+		assert.equal(
+			dirtyPrimaryButtons.some(hasDisabledAttrOnTag),
+			false,
 			"Save button must be enabled when dirty",
 		);
 
@@ -382,13 +390,14 @@ describe("WhatsappSettingsPanel Component Visual Audit & Autonomy Rendering", ()
 			}),
 		);
 
-		assert.ok(
-			html.includes('disabled=""') && html.includes("Сохранение..."),
-			"Save button must have disabled attribute during saving",
+		const savingButtonMatch = html.match(
+			/<button\b(?:[^>"']|"[^"]*"|'[^']*')*>[\s\S]*?Сохранение\.\.\.[\s\S]*?<\/button>/i,
 		);
-		assert.ok(
-			html.includes("Сохранение..."),
-			"Save button must show in-progress label",
+		assert.ok(savingButtonMatch, "Save button must show in-progress label");
+		assert.equal(
+			hasDisabledButtonAttr(savingButtonMatch[0]),
+			true,
+			"Save button must have disabled attribute during saving",
 		);
 	});
 
@@ -410,9 +419,13 @@ describe("WhatsappSettingsPanel Component Visual Audit & Autonomy Rendering", ()
 			html.includes("Сохранено"),
 			"Must display saved confirmation text",
 		);
-		assert.doesNotMatch(
-			html,
-			/<button[^>]*class="btn-primary"[^>]*disabled/,
+		const savedPrimaryButtons = findButtonTags(html).filter(
+			(tag) => /\bbtn-primary\b/.test(tag) || tag.includes("bg-[var(--primary)]"),
+		);
+		assert.ok(savedPrimaryButtons.length >= 1, "Save button must remain rendered after save");
+		assert.equal(
+			savedPrimaryButtons.some(hasDisabledAttrOnTag),
+			false,
 			"Button must remain enabled to allow subsequent force-pushes",
 		);
 	});

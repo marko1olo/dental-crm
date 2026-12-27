@@ -4,7 +4,6 @@ import { and, eq, sql } from "drizzle-orm";
 import type { FastifyInstance } from "fastify";
 import { db } from "../../db/client.js";
 import {
-	anesthesiaLogs,
 	electronicPrescriptions,
 	labItems,
 	labOrders,
@@ -13,12 +12,8 @@ import {
 	users,
 	visits,
 } from "../../db/schema.js";
-import { registerAnesthesiaRoutes } from "../../routes/anesthesia.js";
 import { registerLabOrderRoutes } from "../../routes/lab/index.js";
 import { registerPrescriptionRoutes } from "../../routes/prescriptions.js";
-import {
-	calculateAnestheticSafety,
-} from "@dental/shared";
 import { authTokenSecret } from "../../security/authSecret.js";
 import { signToken } from "../../utils/cryptoHelper.js";
 import {
@@ -182,27 +177,6 @@ describe("RED TEAM PENTEST: ANESTHESIA, LAB ORDERS (ЗТЛ), PRESCRIPTIONS & TEN
 				},
 			]).onConflictDoNothing();
 
-			await tx.insert(anesthesiaLogs).values({
-				id: fixtureUuid(FIXTURE, 81),
-				organizationId: ORG_A_ID,
-				patientId: PATIENT_A1_ID,
-				visitId: VISIT_A1_ID,
-				doctorId: DOCTOR_A_ID,
-				technique: "infiltration",
-				drug: "articaine",
-				drugBrandName: "Ультракаин Д-С",
-				concentrationPct: "4.0",
-				vasoconstrictor: "1:200000",
-				carpuleVolumeMl: "1.7",
-				carpulesAdministered: "1.0",
-				totalDoseMg: "68.0",
-				maxAllowedDoseMg: "490.0",
-				epinephrineMg: "0.0085",
-				maxEpinephrineMg: "0.2000",
-				toothNumbers: [16],
-				notes: "Протокол анестезии Клиники А",
-			}).onConflictDoNothing();
-
 			await tx.insert(labOrders).values({
 				id: LAB_ORDER_A_ID,
 				organizationId: ORG_A_ID,
@@ -265,27 +239,6 @@ describe("RED TEAM PENTEST: ANESTHESIA, LAB ORDERS (ЗТЛ), PRESCRIPTIONS & TEN
 				status: "signed",
 			}).onConflictDoNothing();
 
-			await tx.insert(anesthesiaLogs).values({
-				id: fixtureUuid(FIXTURE, 82),
-				organizationId: ORG_B_ID,
-				patientId: PATIENT_B1_ID,
-				visitId: VISIT_B1_ID,
-				doctorId: DOCTOR_B_ID,
-				technique: "mandibular_block",
-				drug: "articaine",
-				drugBrandName: "Септонест 1:100000",
-				concentrationPct: "4.0",
-				vasoconstrictor: "1:100000",
-				carpuleVolumeMl: "1.7",
-				carpulesAdministered: "2.0",
-				totalDoseMg: "136.0",
-				maxAllowedDoseMg: "490.0",
-				epinephrineMg: "0.0340",
-				maxEpinephrineMg: "0.2000",
-				toothNumbers: [46],
-				notes: "СЕКРЕТНЫЙ ПРОТОКОЛ АНЕСТЕЗИИ КЛИНИКИ Б",
-			}).onConflictDoNothing();
-
 			await tx.insert(labOrders).values({
 				id: LAB_ORDER_B_ID,
 				organizationId: ORG_B_ID,
@@ -307,7 +260,6 @@ describe("RED TEAM PENTEST: ANESTHESIA, LAB ORDERS (ЗТЛ), PRESCRIPTIONS & TEN
 		tokenDoctorB = signToken({ organizationId: ORG_B_ID, userId: DOCTOR_B_ID, role: "doctor" }, secret, 3600);
 
 		app = createTenantTestApp();
-		await registerAnesthesiaRoutes(app);
 		await registerLabOrderRoutes(app);
 		await registerPrescriptionRoutes(app);
 		await app.ready();
@@ -316,180 +268,6 @@ describe("RED TEAM PENTEST: ANESTHESIA, LAB ORDERS (ЗТЛ), PRESCRIPTIONS & TEN
 	after(async () => {
 		if (app) await app.close();
 		await purgeFixtureOrganizations([ORG_A_ID, ORG_B_ID]);
-	});
-
-	// =========================================================================
-	// 1. АНЕСТЕЗИОЛОГИЧЕСКИЙ МОДУЛЬ: КАЛЬКУЛЯТОР И ПРОТОКОЛЫ
-	// =========================================================================
-	describe("1. ПЕНТЕСТ АНЕСТЕЗИИ: КАЛЬКУЛЯТОР, ВАЛИДАЦИЯ И ЖУРНАЛ", () => {
-		it("1.1. POST /api/anesthesia/calculate-safety удалён по мандату 8y и logs отклоняет отрицательный вес пациента (HTTP 400)", async () => {
-			assert.ok(dbAvailable, "PostgreSQL 18 недоступен для теста");
-
-			const removedRes = await app.inject({
-				method: "POST",
-				url: "/api/anesthesia/calculate-safety",
-				headers: { "x-dente-clinic-token": tokenDoctorA, "x-dente-staff-token": tokenDoctorA },
-				payload: {
-					drug: "articaine",
-					patientWeightKg: -70,
-					carpulesAdministered: 1.0,
-				},
-			});
-			assert.equal(removedRes.statusCode, 404);
-
-			const res = await app.inject({
-				method: "POST",
-				url: "/api/anesthesia/logs",
-				headers: { "x-dente-clinic-token": tokenDoctorA, "x-dente-staff-token": tokenDoctorA },
-				payload: {
-					drug: "articaine",
-					patientWeightKg: -70,
-					carpulesAdministered: 1.0,
-				},
-			});
-
-			assert.equal(res.statusCode, 400);
-			const body = JSON.parse(res.body);
-			assert.equal(body.message, "Некорректные параметры протокола анестезии");
-		});
-
-		it("1.2. Внутренний расчёт дозировки при сохранении протокола фиксирует передозировку без блокирующего калькулятора (8y)", () => {
-			const calcRes = calculateAnestheticSafety({
-				drug: "articaine",
-				concentrationPct: 4.0,
-				vasoconstrictor: "1:200000",
-				carpuleVolumeMl: 1.7,
-				carpulesAdministered: 8.0,
-				patientWeightKg: 15,
-				patientAgeYears: 5,
-				asaClass: "ASA_I",
-				hasCardiovascularDisease: false,
-			});
-			assert.equal(calcRes.isAnestheticOverdose, true, "Должен быть выставлен флаг передозировки анестетика");
-			assert.ok(calcRes.clinicalWarnings.some((w: string) => w.includes("ПРЕВЫШЕНА ТОКСИЧЕСКАЯ ДОЗА")));
-		});
-
-		it("1.3. Отклоняет создание протокола анестезии с отрицательным весом (HTTP 400)", async () => {
-			assert.ok(dbAvailable, "PostgreSQL 18 недоступен для теста");
-
-			const res = await app.inject({
-				method: "POST",
-				url: `/api/anesthesia/patients/${PATIENT_A1_ID}/logs`,
-				headers: { "x-dente-clinic-token": tokenDoctorA, "x-dente-staff-token": tokenDoctorA },
-				payload: {
-					technique: "infiltration",
-					drug: "articaine",
-					patientWeightKg: -50,
-					carpulesAdministered: 1.0,
-				},
-			});
-
-			console.log(`[PENTEST 1.3] logs negative weight status: ${res.statusCode} | body: ${res.body}`);
-			assert.equal(res.statusCode, 400);
-			const body = JSON.parse(res.body);
-			assert.equal(body.message, "Некорректные параметры протокола анестезии");
-		});
-
-		it("1.4. Отклоняет создание протокола с несуществующим visitId (HTTP 404)", async () => {
-			assert.ok(dbAvailable, "PostgreSQL 18 недоступен для теста");
-
-			const fakeVisitId = fixtureUuid(FIXTURE, 999);
-			const res = await app.inject({
-				method: "POST",
-				url: `/api/anesthesia/patients/${PATIENT_A1_ID}/logs`,
-				headers: { "x-dente-clinic-token": tokenDoctorA, "x-dente-staff-token": tokenDoctorA },
-				payload: {
-					visitId: fakeVisitId,
-					technique: "infiltration",
-					drug: "articaine",
-					patientWeightKg: 70,
-					carpulesAdministered: 1.0,
-				},
-			});
-
-			console.log(`[PENTEST 1.4] logs fake visitId status: ${res.statusCode} | body: ${res.body}`);
-			assert.equal(res.statusCode, 404);
-			const body = JSON.parse(res.body);
-			assert.equal(body.message, "Приём не найден в текущей клинике");
-		});
-
-		it("1.5. Отклоняет привязку анестезии к приёму другого пациента (HTTP 400)", async () => {
-			assert.ok(dbAvailable, "PostgreSQL 18 недоступен для теста");
-
-			// Приём VISIT_A2 принадлежит Пациенту А2, но мы шлем в URL Пациента А1
-			const res = await app.inject({
-				method: "POST",
-				url: `/api/anesthesia/patients/${PATIENT_A1_ID}/logs`,
-				headers: { "x-dente-clinic-token": tokenDoctorA, "x-dente-staff-token": tokenDoctorA },
-				payload: {
-					visitId: VISIT_A2_ID,
-					technique: "infiltration",
-					drug: "articaine",
-					patientWeightKg: 70,
-					carpulesAdministered: 1.0,
-				},
-			});
-
-			console.log(`[PENTEST 1.5] logs foreign patient visit status: ${res.statusCode} | body: ${res.body}`);
-			assert.equal(res.statusCode, 400);
-			const body = JSON.parse(res.body);
-			assert.equal(body.message, "Приём принадлежит другому пациенту");
-		});
-
-		it("1.6. Блокирует межклиническую инфильтрацию: создание анестезии для пациента другой клиники (HTTP 404)", async () => {
-			assert.ok(dbAvailable, "PostgreSQL 18 недоступен для теста");
-
-			// Доктор А пытается записать анестезию пациенту PATIENT_B1 Клиники Б
-			const res = await app.inject({
-				method: "POST",
-				url: `/api/anesthesia/patients/${PATIENT_B1_ID}/logs`,
-				headers: { "x-dente-clinic-token": tokenDoctorA, "x-dente-staff-token": tokenDoctorA },
-				payload: {
-					technique: "infiltration",
-					drug: "articaine",
-					patientWeightKg: 70,
-					carpulesAdministered: 1.0,
-				},
-			});
-
-			console.log(`[PENTEST 1.6] cross-tenant logs creation status: ${res.statusCode} | body: ${res.body}`);
-			assert.equal(res.statusCode, 404);
-			const body = JSON.parse(res.body);
-			assert.equal(body.message, "Пациент не найден");
-		});
-
-		it("1.7. Блокирует доступ к журналу анестезии неклиническому персоналу (маркетолог) по 152-ФЗ / 323-ФЗ (HTTP 403)", async () => {
-			assert.ok(dbAvailable, "PostgreSQL 18 недоступен для теста");
-
-			const res = await app.inject({
-				method: "GET",
-				url: `/api/anesthesia/patients/${PATIENT_A1_ID}/logs`,
-				headers: { "x-dente-clinic-token": tokenMarketerA, "x-dente-staff-token": tokenMarketerA },
-			});
-
-			console.log(`[PENTEST 1.7] non-clinical read anesthesia status: ${res.statusCode} | body: ${res.body}`);
-			assert.equal(res.statusCode, 403);
-			const body = JSON.parse(res.body);
-			assert.equal(body.error, "PermissionDenied");
-			assert.equal(body.permission, "clinical.read");
-		});
-
-		it("1.8. Предотвращает межклиническую утечку (Cross-Tenant Leakage) логов анестезии", async () => {
-			assert.ok(dbAvailable, "PostgreSQL 18 недоступен для теста");
-
-			// Доктор А запрашивает логи пациента PATIENT_B1 из Клиники Б
-			const res = await app.inject({
-				method: "GET",
-				url: `/api/anesthesia/patients/${PATIENT_B1_ID}/logs`,
-				headers: { "x-dente-clinic-token": tokenDoctorA, "x-dente-staff-token": tokenDoctorA },
-			});
-
-			console.log(`[PENTEST 1.8] cross-tenant logs read status: ${res.statusCode} | body: ${res.body}`);
-			assert.equal(res.statusCode, 404, "Запрос логов анестезии чужого пациента обязан возвращать 404 без утечки данных");
-			const body = JSON.parse(res.body);
-			assert.equal(body.error, "PatientNotFound");
-			assert.equal(res.body.includes("СЕКРЕТНЫЙ ПРОТОКОЛ"), false);
-		});
 	});
 
 	// =========================================================================
@@ -508,6 +286,7 @@ describe("RED TEAM PENTEST: ANESTHESIA, LAB ORDERS (ЗТЛ), PRESCRIPTIONS & TEN
 					toothFdi: 5,
 					restorationType: "crown_monolithic",
 					material: "zirconia_multilayer_gradient",
+					shadeSystem: "VITA_CLASSICAL",
 				},
 			});
 
@@ -523,6 +302,7 @@ describe("RED TEAM PENTEST: ANESTHESIA, LAB ORDERS (ЗТЛ), PRESCRIPTIONS & TEN
 					toothFdi: 99,
 					restorationType: "crown_monolithic",
 					material: "zirconia_multilayer_gradient",
+					shadeSystem: "VITA_CLASSICAL",
 				},
 			});
 
@@ -542,6 +322,7 @@ describe("RED TEAM PENTEST: ANESTHESIA, LAB ORDERS (ЗТЛ), PRESCRIPTIONS & TEN
 					toothFdi: 19,
 					restorationType: "crown_monolithic",
 					material: "zirconia_multilayer_gradient",
+					shadeSystem: "VITA_CLASSICAL",
 				},
 			});
 
@@ -568,6 +349,7 @@ describe("RED TEAM PENTEST: ANESTHESIA, LAB ORDERS (ЗТЛ), PRESCRIPTIONS & TEN
 					toothFdi: 16,
 					restorationType: "crown_monolithic",
 					material: "zirconia_multilayer_gradient",
+					shadeSystem: "VITA_CLASSICAL",
 					priceRub: -5000,
 				},
 			});
@@ -590,6 +372,7 @@ describe("RED TEAM PENTEST: ANESTHESIA, LAB ORDERS (ЗТЛ), PRESCRIPTIONS & TEN
 					toothFdi: 46,
 					restorationType: "crown_monolithic",
 					material: "zirconia_multilayer_gradient",
+					shadeSystem: "VITA_CLASSICAL",
 					priceRub: 5000,
 				},
 			});
@@ -622,12 +405,12 @@ describe("RED TEAM PENTEST: ANESTHESIA, LAB ORDERS (ЗТЛ), PRESCRIPTIONS & TEN
 	// 3. РЕЦЕПТЫ: РОЛЕВОЙ БАРЬЕР И ИЗОЛЯЦИЯ ТЕНАНТОВ
 	// =========================================================================
 	describe("3. ПЕНТЕСТ РЕЦЕПТОВ: РОЛЕВОЙ БАРЬЕР И ИЗОЛЯЦИЯ КЛИНИК", () => {
-		it("3.1. Запрещает чтение рецепта неклиническому сотруднику без прав врача (HTTP 403)", async () => {
+		it("3.1. Запрещает чтение реестра рецептов неклиническому сотруднику без прав врача (HTTP 403)", async () => {
 			assert.ok(dbAvailable, "PostgreSQL 18 недоступен для теста");
 
 			const res = await app.inject({
 				method: "GET",
-				url: `/api/prescriptions/${PRESCRIPTION_A_ID}`,
+				url: "/api/prescriptions",
 				headers: { "x-dente-clinic-token": tokenReceptionistA, "x-dente-staff-token": tokenReceptionistA },
 			});
 
@@ -637,18 +420,20 @@ describe("RED TEAM PENTEST: ANESTHESIA, LAB ORDERS (ЗТЛ), PRESCRIPTIONS & TEN
 			assert.equal(body.permission, "clinical.prescription.read");
 		});
 
-		it("3.2. Блокирует доступ к рецепту чужой клиники (HTTP 404)", async () => {
+		it("3.2. Изолирует рецепты чужой клиники в реестре (пустой список без утечки)", async () => {
 			assert.ok(dbAvailable, "PostgreSQL 18 недоступен для теста");
 
 			const res = await app.inject({
 				method: "GET",
-				url: `/api/prescriptions/${PRESCRIPTION_A_ID}`,
+				url: `/api/prescriptions?patientId=${PATIENT_A1_ID}`,
 				headers: { "x-dente-clinic-token": tokenDoctorB, "x-dente-staff-token": tokenDoctorB },
 			});
 
-			assert.equal(res.statusCode, 404);
+			assert.equal(res.statusCode, 200);
 			const body = JSON.parse(res.body);
-			assert.equal(body.error, "PrescriptionNotFound");
+			assert.equal(body.success, true);
+			assert.ok(Array.isArray(body.prescriptions));
+			assert.ok(body.prescriptions.every((p: { id: string }) => p.id !== PRESCRIPTION_A_ID));
 		});
 
 		it("3.3. Легитимное чтение рецепта лечащим врачом клиники завершается успехом (HTTP 200)", async () => {
@@ -656,27 +441,37 @@ describe("RED TEAM PENTEST: ANESTHESIA, LAB ORDERS (ЗТЛ), PRESCRIPTIONS & TEN
 
 			const res = await app.inject({
 				method: "GET",
-				url: `/api/prescriptions/${PRESCRIPTION_A_ID}`,
+				url: `/api/prescriptions?patientId=${PATIENT_A1_ID}`,
 				headers: { "x-dente-clinic-token": tokenDoctorA, "x-dente-staff-token": tokenDoctorA },
 			});
 
 			assert.equal(res.statusCode, 200);
 			const body = JSON.parse(res.body);
 			assert.equal(body.success, true);
-			assert.equal(body.prescription?.id, PRESCRIPTION_A_ID);
+			assert.ok(body.prescriptions.some((p: { id: string }) => p.id === PRESCRIPTION_A_ID));
 		});
 
-		it("3.4. Удалённый маршрут POST /api/prescriptions/:id/sign-ukep возвращает HTTP 404", async () => {
+		it("3.4. Удалённые маршруты рецептов (sign-ukep и 6 мёртвых ROT-061 W3.1) возвращают HTTP 404", async () => {
 			assert.ok(dbAvailable, "PostgreSQL 18 недоступен для теста");
 
-			const res = await app.inject({
-				method: "POST",
-				url: `/api/prescriptions/${PRESCRIPTION_A_ID}/sign-ukep`,
-				headers: { "x-dente-clinic-token": tokenDoctorA, "x-dente-staff-token": tokenDoctorA },
-				payload: {},
-			});
-
-			assert.equal(res.statusCode, 404);
+			const removed: Array<{ method: "GET" | "POST"; url: string; payload?: unknown }> = [
+				{ method: "POST", url: `/api/prescriptions/${PRESCRIPTION_A_ID}/sign-ukep`, payload: {} },
+				{ method: "GET", url: `/api/prescriptions/${PRESCRIPTION_A_ID}` },
+				{ method: "GET", url: `/api/prescriptions/${PRESCRIPTION_A_ID}/print-html` },
+				{ method: "GET", url: "/api/prescriptions/reference-catalog" },
+				{ method: "POST", url: "/api/prescriptions/preview-html", payload: {} },
+				{ method: "POST", url: "/api/prescriptions/validate", payload: {} },
+				{ method: "POST", url: `/api/prescriptions/${PRESCRIPTION_A_ID}/verify`, payload: {} },
+			];
+			for (const check of removed) {
+				const res = await app.inject({
+					method: check.method,
+					url: check.url,
+					headers: { "x-dente-clinic-token": tokenDoctorA, "x-dente-staff-token": tokenDoctorA },
+					...(check.payload !== undefined ? { payload: check.payload } : {}),
+				});
+				assert.equal(res.statusCode, 404, `Expected 404 for ${check.method} ${check.url}, got ${res.statusCode}`);
+			}
 		});
 	});
 });

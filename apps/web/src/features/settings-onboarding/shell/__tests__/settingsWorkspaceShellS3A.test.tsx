@@ -22,6 +22,7 @@ import {
 } from "@dental/shared/settings";
 import { settingsTabs } from "../../../../AppConstants.js";
 import { AppLogicProvider } from "../../../../contexts/AppLogicContext.js";
+import { hasDisabledButtonAttr } from "../../../../tests/helpers/htmlButtonAssertions.js";
 import { resolveSettingsRouteFromHash } from "../../../../utils/routeUtils.js";
 import { SettingsAuditHistoryPanel } from "../SettingsAuditHistoryPanel.js";
 import { SettingsDirtySaveBar } from "../SettingsDirtySaveBar.js";
@@ -421,7 +422,7 @@ describe("Wave S3-A: ScopeSelector (0px при 1 филиале), Наследо
 		assert.equal(activeBar.includes("Несохранённые изменения: 3"), true);
 		assert.equal(activeBar.includes("Сохранить изменения"), true);
 		assert.equal(activeBar.includes("Отменить"), true);
-		assert.equal(activeBar.includes('disabled=""'), false);
+		assert.equal(hasDisabledButtonAttr(activeBar), false);
 	});
 
 	it("SettingsRegistryFieldList подсвечивает найденную настройку через data-highlighted", () => {

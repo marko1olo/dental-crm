@@ -43,6 +43,7 @@ import {
 	DenteBadge,
 	DenteButton,
 	DenteCard,
+	DenteDateInput,
 	DenteEmptyState,
 	DenteInput,
 	DenteSelect,
@@ -426,17 +427,19 @@ export const CorporateContractsPanel: React.FC<CorporateContractsPanelProps> = (
 								placeholder="Например, 25 000"
 							/>
 							<div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
-								<DenteInput
+								<DenteDateInput
+									mode="date"
 									label="Действует с"
-									type="date"
+									clinicTimezone={clinicTimezone ?? undefined}
 									value={validFrom}
-									onChange={(e) => setValidFrom(e.target.value)}
+									onChange={setValidFrom}
 								/>
-								<DenteInput
+								<DenteDateInput
+									mode="date"
 									label="Действует по"
-									type="date"
+									clinicTimezone={clinicTimezone ?? undefined}
 									value={validTo}
-									onChange={(e) => setValidTo(e.target.value)}
+									onChange={setValidTo}
 								/>
 							</div>
 						</div>
@@ -667,17 +670,19 @@ export const CorporateContractsPanel: React.FC<CorporateContractsPanelProps> = (
 										<span>Акт за период</span>
 									</div>
 									<div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
-										<DenteInput
+										<DenteDateInput
+											mode="date"
 											label="Начало периода"
-											type="date"
+											clinicTimezone={clinicTimezone ?? undefined}
 											value={actStart}
-											onChange={(e) => setActStart(e.target.value)}
+											onChange={setActStart}
 										/>
-										<DenteInput
+										<DenteDateInput
+											mode="date"
 											label="Конец периода"
-											type="date"
+											clinicTimezone={clinicTimezone ?? undefined}
 											value={actEnd}
-											onChange={(e) => setActEnd(e.target.value)}
+											onChange={setActEnd}
 										/>
 									</div>
 									<DenteButton

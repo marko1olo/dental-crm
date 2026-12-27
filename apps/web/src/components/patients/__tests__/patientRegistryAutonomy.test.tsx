@@ -4,7 +4,9 @@ import React from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { DEFAULT_SOMATIC_HEALTHY_NORM } from "../safetyMath";
 import { PatientCardModalFooter } from "../patientCardModalModules/PatientCardModalFooter";
+import { PatientCardModalHeader, PatientCardModalHeaderActions } from "../patientCardModalModules/PatientCardModalHeader";
 import { PatientPassportAddressStep } from "../patientCreation/PatientPassportAddressStep";
+import { findButtonTags, hasDisabledAttrOnTag } from "../../../tests/helpers/htmlButtonAssertions.js";
 import type { UsePatientCreationFormResult } from "../patientCreation/usePatientCreationTypes";
 import { PatientSafetyBanner } from "../tabs/generalInfo/PatientSafetyBanner";
 
@@ -187,5 +189,60 @@ describe("Red Team Inquisitor: Patient Registry & Somatic Autonomy", () => {
 			}),
 		);
 		assert.ok(compactRiskHtml.includes('data-testid="btn-somatic-healthy-norm"'));
+	});
+
+	it("4. PatientCardModalHeader exposes blank contract button on mobile (<640px) with >=44px touch target and zero duplicate testids", () => {
+		const headerHtml = renderToStaticMarkup(
+			React.createElement(PatientCardModalHeader, {
+				isCreateMode: true,
+				mode: "create",
+				patientData: { fullName: "", phone: "", birthDate: "" },
+				isChildPatient: false,
+				isAnySubModalOpen: false,
+				onSetActiveMode: () => {},
+				onOpenDiplomaModal: () => {},
+				onOpenPhotoModal: () => {},
+				onOpenTaxDeductionModal: () => {},
+				onOpenMedicalRecordStudio: () => {},
+				onPrintBlankContract: () => {},
+				onPrintPatientCard: () => {},
+				onClose: () => {},
+			}),
+		);
+		const headerBtns = findButtonTags(headerHtml).filter((tag) =>
+			tag.includes('data-testid="patient-creation-print-blank-contract-btn"'),
+		);
+		assert.equal(headerBtns.length, 1, "Must render exactly one blank contract button in header");
+		const headerTag = headerBtns[0] ?? "";
+		assert.equal(headerTag.includes("hidden"), false, "Blank contract button must not be hidden on mobile");
+		assert.ok(headerTag.includes("min-h-[44px]"), "Blank contract button must have >=44px mobile touch target");
+		assert.equal(hasDisabledAttrOnTag(headerTag), false, "Blank contract button must never be disabled");
+		assert.ok(headerHtml.includes("Бланк договора"));
+
+		const actionsHtml = renderToStaticMarkup(
+			React.createElement(PatientCardModalHeaderActions, {
+				isCreateMode: true,
+				mode: "create",
+				patientData: { fullName: "", phone: "", birthDate: "" },
+				isChildPatient: false,
+				onSetActiveMode: () => {},
+				onOpenDiplomaModal: () => {},
+				onOpenPhotoModal: () => {},
+				onOpenTaxDeductionModal: () => {},
+				onOpenMedicalRecordStudio: () => {},
+				onPrintBlankContract: () => {},
+				onPrintPatientCard: () => {},
+				onClose: () => {},
+			}),
+		);
+		const actionsBtns = findButtonTags(actionsHtml).filter((tag) =>
+			tag.includes('data-testid="patient-creation-print-blank-contract-btn"'),
+		);
+		assert.equal(actionsBtns.length, 1, "Must render exactly one blank contract button in header actions");
+		const actionsTag = actionsBtns[0] ?? "";
+		assert.equal(actionsTag.includes("hidden"), false, "Blank contract button in actions must not be hidden on mobile");
+		assert.ok(actionsTag.includes("min-h-[44px]"), "Blank contract button in actions must have >=44px mobile touch target");
+		assert.equal(hasDisabledAttrOnTag(actionsTag), false, "Blank contract button in actions must never be disabled");
+		assert.ok(actionsHtml.includes(">Договор<"), "Compact mobile label renders in tight header actions bar");
 	});
 });

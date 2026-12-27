@@ -269,9 +269,40 @@ describe("W10 (H-9) Patients SSOT API, Draft Integrity & 6 W22 Defect Fixes (6G)
 		);
 		assert.equal(waHeaderHtml.includes("Омниканальная"), false);
 		assert.ok(waHeaderHtml.includes("+7 (916) 555-01-02"));
-		assert.ok(waHeaderHtml.includes("var(--success-ink)"));
-		assert.ok(waHeaderHtml.includes("var(--success-soft)"));
-		assert.ok(waHeaderHtml.includes("var(--success-line)"));
+		assert.equal(waHeaderHtml.includes('data-testid="patient-whatsapp-send-ok"'), false);
+		assert.equal(waHeaderHtml.includes('data-testid="patient-whatsapp-send-error"'), false);
+
+		const waHeaderOkHtml = renderToStaticMarkup(
+			<WhatsappStatusHeader
+				phoneHint="89165550102"
+				nameHint="Иванов Иван"
+				error={null}
+				lastOk="Сообщение отправлено"
+				channel="whatsapp"
+				onChannelChange={() => {}}
+			/>,
+		);
+		assert.ok(waHeaderOkHtml.includes('data-testid="patient-whatsapp-send-ok"'));
+		assert.ok(waHeaderOkHtml.includes("var(--success-ink)"));
+		assert.ok(waHeaderOkHtml.includes("var(--success-soft)"));
+		assert.ok(waHeaderOkHtml.includes("var(--success-line)"));
+		assert.equal(waHeaderOkHtml.includes("border-[var(--success-soft)]"), false);
+
+		const waHeaderErrHtml = renderToStaticMarkup(
+			<WhatsappStatusHeader
+				phoneHint="89165550102"
+				nameHint="Иванов Иван"
+				error="Нет связи с каналом"
+				lastOk={null}
+				channel="whatsapp"
+				onChannelChange={() => {}}
+			/>,
+		);
+		assert.ok(waHeaderErrHtml.includes('data-testid="patient-whatsapp-send-error"'));
+		assert.ok(waHeaderErrHtml.includes("var(--danger-ink)"));
+		assert.ok(waHeaderErrHtml.includes("var(--danger-soft)"));
+		assert.ok(waHeaderErrHtml.includes("var(--danger-line)"));
+		assert.equal(waHeaderErrHtml.includes("border-[var(--danger-soft)]"), false);
 
 		const noShowHtml = renderToStaticMarkup(
 			<PatientNoShowRiskStats
