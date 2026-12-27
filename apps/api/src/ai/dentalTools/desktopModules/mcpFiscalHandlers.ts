@@ -8,11 +8,206 @@ import {
 	multiplyKopecks,
 	rublesToKopecks,
 	type CanonicalTenderType,
+	type Ffd12TaxationSystem,
+	type Ffd12VatRate,
 } from "@dental/shared";
-import { isPlainRecord } from "../../../lib/safeHttpJson.js";
+import { and, desc, eq, gte, isNull, lte, or, sql } from "drizzle-orm";
+import { withTenantReadCtx } from "../../../db/rls.js";
+import { organizations } from "../../../db/schema.js";
+import { clinicTaxProfiles } from "../../../db/schema/v3F1F2FiscalAndFleet.js";
+import { isPlainRecord, toPlainRecord } from "../../../lib/safeHttpJson.js";
+import { resolveAcquiringFiscalTaxationInTx } from "../../../routes/sberbankRoutes/fiscalTaxation.js";
 import { LanKktDriverService } from "../../../services/hardware/lanKktDriverService.js";
 import { FiscalReceiptFactory } from "../../../services/kkt/FiscalReceiptFactory.js";
 import type { DentalToolContext } from "../types.js";
+
+const VALID_EXPLICIT_TAX_SYSTEMS = new Set<string>([
+	"osn",
+	"osno",
+	"usn_income",
+	"usn6",
+	"usn_income_expense",
+	"usn15",
+	"esxn",
+	"eshn",
+	"psn",
+	"patent",
+]);
+
+function normalizeExplicitTaxationSystem(raw: unknown): Ffd12TaxationSystem | null {
+	if (typeof raw !== "string") return null;
+	const normalized = raw.trim().toLowerCase();
+	if (!VALID_EXPLICIT_TAX_SYSTEMS.has(normalized)) return null;
+	if (normalized === "osn" || normalized === "osno") return "osn";
+	if (normalized === "usn_income_expense" || normalized === "usn15") return "usn_income_expense";
+	if (normalized === "esxn" || normalized === "eshn") return "esxn";
+	if (normalized === "psn" || normalized === "patent") return "psn";
+	return "usn_income";
+}
+
+function isUuidLike(value: string | undefined): value is string {
+	return Boolean(
+		value &&
+			/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(value.trim()),
+	);
+}
+
+type TenantFiscalTaxationResolution =
+	| {
+			readonly ok: true;
+			readonly taxationSystem: Ffd12TaxationSystem;
+			readonly vatRate: Ffd12VatRate;
+	  }
+	| {
+			readonly ok: false;
+			readonly status: "TAXATION_SYSTEM_NOT_CONFIGURED";
+			readonly error: string;
+	  };
+
+const VALID_EXPLICIT_VAT_RATES = new Set<Ffd12VatRate>([
+	"vat_none",
+	"vat_0",
+	"vat_5",
+	"vat_7",
+	"vat_10",
+	"vat_20",
+	"vat_22",
+	"vat_5_105",
+	"vat_7_107",
+	"vat_10_110",
+	"vat_20_120",
+	"vat_22_122",
+]);
+
+function normalizeExplicitVatRate(raw: unknown): Ffd12VatRate | null {
+	if (typeof raw !== "string") return null;
+	const normalized = raw.trim().toLowerCase();
+	for (const rate of VALID_EXPLICIT_VAT_RATES) {
+		if (rate === normalized) return rate;
+	}
+	return null;
+}
+
+async function resolveTenantFiscalTaxationForMcp(
+	args: Record<string, unknown>,
+	context?: DentalToolContext,
+): Promise<TenantFiscalTaxationResolution> {
+	const explicitFromArgs = normalizeExplicitTaxationSystem(args.taxationSystem);
+	if (explicitFromArgs) {
+		const explicitVat = normalizeExplicitVatRate(args.vatRate);
+		if (explicitVat) {
+			return {
+				ok: true,
+				taxationSystem: explicitFromArgs,
+				vatRate: explicitVat,
+			};
+		}
+		if (explicitFromArgs !== "osn") {
+			return {
+				ok: true,
+				taxationSystem: explicitFromArgs,
+				vatRate: "vat_none",
+			};
+		}
+		// OSN without explicit vatRate must resolve from tenant profile (or stay explicit vat_none only if non-UUID test context lacks DB)
+		const orgIdForOsn = context?.organizationId?.trim();
+		if (!isUuidLike(orgIdForOsn)) {
+			return {
+				ok: true,
+				taxationSystem: explicitFromArgs,
+				vatRate: "vat_none",
+			};
+		}
+		const clinicIdForOsn = isUuidLike(context?.branchId) ? context.branchId.trim() : null;
+		try {
+			return await withTenantReadCtx(orgIdForOsn, async (tx) => {
+				const resolved = await resolveAcquiringFiscalTaxationInTx(tx, orgIdForOsn, clinicIdForOsn);
+				return {
+					ok: true as const,
+					taxationSystem: explicitFromArgs,
+					vatRate: resolved.vatRate,
+				};
+			});
+		} catch (err: unknown) {
+			const message = err instanceof Error ? err.message : String(err);
+			return {
+				ok: false,
+				status: "TAXATION_SYSTEM_NOT_CONFIGURED",
+				error: `TAXATION_SYSTEM_NOT_CONFIGURED: не удалось определить ставку НДС для ОСН (${message}).`,
+			};
+		}
+	}
+
+	const orgId = context?.organizationId?.trim();
+	if (!isUuidLike(orgId)) {
+		return {
+			ok: false,
+			status: "TAXATION_SYSTEM_NOT_CONFIGURED",
+			error:
+				"TAXATION_SYSTEM_NOT_CONFIGURED: система налогообложения клиники не задана (укажите СНО в настройках клиники или передайте taxationSystem явно).",
+		};
+	}
+
+	const clinicId = isUuidLike(context?.branchId) ? context.branchId.trim() : null;
+
+	try {
+		return await withTenantReadCtx(orgId, async (tx) => {
+			// Ensure taxation is ACTUALLY configured in clinic_tax_profiles OR organizations.workspaceFeatureFlags
+			// before delegating to resolveAcquiringFiscalTaxationInTx (which otherwise silently defaults to usn_income).
+			const profileScope = clinicId
+				? or(eq(clinicTaxProfiles.clinicId, clinicId), isNull(clinicTaxProfiles.clinicId))
+				: isNull(clinicTaxProfiles.clinicId);
+			const [profileRow] = await tx
+				.select({ id: clinicTaxProfiles.id })
+				.from(clinicTaxProfiles)
+				.where(
+					and(
+						eq(clinicTaxProfiles.organizationId, orgId),
+						profileScope,
+						lte(clinicTaxProfiles.effectiveFrom, sql`CURRENT_DATE`),
+						or(isNull(clinicTaxProfiles.effectiveTo), gte(clinicTaxProfiles.effectiveTo, sql`CURRENT_DATE`)),
+					),
+				)
+				.orderBy(
+					sql`(${clinicTaxProfiles.clinicId} IS NOT NULL) DESC`,
+					desc(clinicTaxProfiles.effectiveFrom),
+					desc(clinicTaxProfiles.createdAt),
+				)
+				.limit(1);
+
+			const [orgRow] = await tx
+				.select({ workspaceFeatureFlags: organizations.workspaceFeatureFlags })
+				.from(organizations)
+				.where(eq(organizations.id, orgId))
+				.limit(1);
+			const flags = toPlainRecord(orgRow?.workspaceFeatureFlags);
+			const hasConfiguredFlag = normalizeExplicitTaxationSystem(flags.taxationSystem) !== null;
+
+			if (!profileRow && !hasConfiguredFlag) {
+				return {
+					ok: false as const,
+					status: "TAXATION_SYSTEM_NOT_CONFIGURED" as const,
+					error:
+						"TAXATION_SYSTEM_NOT_CONFIGURED: в настройках клиники не задана система налогообложения (тег 1055). Настройте СНО перед пробитием чека.",
+				};
+			}
+
+			const resolved = await resolveAcquiringFiscalTaxationInTx(tx, orgId, clinicId);
+			return {
+				ok: true as const,
+				taxationSystem: resolved.taxationSystem,
+				vatRate: resolved.vatRate,
+			};
+		});
+	} catch (err: unknown) {
+		const message = err instanceof Error ? err.message : String(err);
+		return {
+			ok: false,
+			status: "TAXATION_SYSTEM_NOT_CONFIGURED",
+			error: `TAXATION_SYSTEM_NOT_CONFIGURED: не удалось прочитать систему налогообложения клиники (${message}).`,
+		};
+	}
+}
 
 function mapTenderToReceiptPayments(
 	paymentType: CanonicalTenderType,
@@ -194,9 +389,17 @@ export async function handleAtolCall(
 			typeof args.customerContact === "string" && args.customerContact.trim()
 				? args.customerContact.trim()
 				: undefined;
+		const taxation = await resolveTenantFiscalTaxationForMcp(args, context);
+		if (!taxation.ok) {
+			return {
+				success: false,
+				status: taxation.status,
+				error: taxation.error,
+			};
+		}
 		const payload = FiscalReceiptFactory.buildFfd12Receipt({
 			operationType: "income",
-			taxationSystem: "usn_income",
+			taxationSystem: taxation.taxationSystem,
 			patientId: resolvedPatientId,
 			payerType: "physical_person",
 			addendumConfirmed: true,
@@ -226,7 +429,7 @@ export async function handleAtolCall(
 								amountKopecks: amountKop,
 								method: "full_payment" as const,
 								subject: "service" as const,
-								vatRate: "vat_none" as const,
+								vatRate: taxation.vatRate,
 							};
 						})
 					: [
@@ -237,7 +440,7 @@ export async function handleAtolCall(
 								amountKopecks: totalKopecks,
 								method: "full_payment",
 								subject: "service",
-								vatRate: "vat_none",
+								vatRate: taxation.vatRate,
 							},
 						],
 		});
@@ -349,9 +552,17 @@ export async function handleShtrihCall(
 			typeof args.customerContact === "string" && args.customerContact.trim()
 				? args.customerContact.trim()
 				: undefined;
+		const shtrikhTaxation = await resolveTenantFiscalTaxationForMcp(args, context);
+		if (!shtrikhTaxation.ok) {
+			return {
+				success: false,
+				status: shtrikhTaxation.status,
+				error: shtrikhTaxation.error,
+			};
+		}
 		const shtrikhPayload = FiscalReceiptFactory.buildFfd12Receipt({
 			operationType: "income",
-			taxationSystem: "usn_income",
+			taxationSystem: shtrikhTaxation.taxationSystem,
 			patientId: resolvedPatientId,
 			payerType: "physical_person",
 			addendumConfirmed: true,
@@ -367,7 +578,7 @@ export async function handleShtrihCall(
 					amountKopecks: totalKopecks,
 					method: "full_payment",
 					subject: "service",
-					vatRate: "vat_none",
+					vatRate: shtrikhTaxation.vatRate,
 				},
 			],
 		});

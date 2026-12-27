@@ -32,7 +32,8 @@ describe("AI Copilot Modifier Engines (treatmentPlanCopilot.ts)", () => {
 		assert.equal(result.commandType, "budget_optimize");
 		assert.ok(result.stages.length >= 1);
 		assert.ok(result.newTotalRub <= initialTotal);
-		assert.ok(result.explanation.includes("успешно оптимизирован") || result.explanation.includes("укладывается"));
+		assert.ok(result.explanation.includes("пересчитан под бюджет") || result.explanation.includes("укладывается"));
+		assert.equal(/Duceram|Osstem|Bio-Oss|Bio-Gide|успешно/i.test(JSON.stringify(result)), false);
 
 		const nlpResult = applyCopilotCommandToPlan(initialStages, "Оптимизировать смету под 100 000 руб");
 		assert.equal(nlpResult.commandType, "budget_optimize");

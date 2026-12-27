@@ -14,14 +14,12 @@ import {
 	type CreateFiscalReceiptPayloadOutput as CreateFiscalReceiptPayload,
 } from "@dental/shared";
 import { DEFAULT_CLINIC_TIMEZONE, getClinicWallClockParts } from "@dental/shared/time/clinicTime";
-import { eq } from "drizzle-orm";
-import type { FastifyReply, FastifyRequest } from "fastify";
+import type { FastifyRequest } from "fastify";
 import { withTenantReadCtx } from "../../../db/rls.js";
-import { organizations } from "../../../db/schema.js";
-import { normalizeTaxationSystem } from "../../../db/settings/clinicFiscalQueries.js";
 import { toPlainRecord } from "../../../lib/safeHttpJson.js";
 import { FiscalReceiptFactory, type Ffd12ReceiptPayload } from "../../../services/kkt/FiscalReceiptFactory.js";
 import { extractIdempotencyKey } from "../../../utils/httpIdempotency.js";
+import { resolveAcquiringFiscalTaxationInTx } from "../../sberbankRoutes/fiscalTaxation.js";
 import { verifyAndEnforceCatalogPrices } from "./receiptDraftHandlers.js";
 
 export interface PreparedFiscalDataResult {
@@ -55,22 +53,11 @@ export async function validateAndPrepareFiscalData(
 
 	let resolvedTaxationSystem = rawData.taxationSystem;
 	const rawBody = toPlainRecord(request.body);
-	if (rawBody.taxationSystem === undefined) {
-		try {
-			const [orgRow] = await withTenantReadCtx(orgId, async (tx) => {
-				return tx
-					.select({ flags: organizations.workspaceFeatureFlags })
-					.from(organizations)
-					.where(eq(organizations.id, orgId))
-					.limit(1);
-			});
-			const orgFlags = toPlainRecord(orgRow?.flags);
-			if (typeof orgFlags.taxationSystem === "string") {
-				resolvedTaxationSystem = normalizeTaxationSystem(orgFlags.taxationSystem);
-			}
-		} catch (err) {
-			request.log.warn({ err, orgId }, "Failed to resolve organization taxationSystem; using parsed default");
-		}
+	if (rawBody.taxationSystem === undefined || resolvedTaxationSystem === undefined) {
+		const orgTaxation = await withTenantReadCtx(orgId, async (tx) => {
+			return (await resolveAcquiringFiscalTaxationInTx(tx, orgId)).taxationSystem;
+		});
+		resolvedTaxationSystem = orgTaxation;
 	}
 
 	const verification = await verifyAndEnforceCatalogPrices(orgId, rawData.items);

@@ -54,7 +54,7 @@ export const CATEGORY_TABS: Array<{ id: string; label: string }> = [
 export const QUICK_CLINICAL_CHIPS: Array<{ code: string; label: string; shortLabel: string }> = [
 	{ code: "A16.07.002", label: "Лечение кариеса", shortLabel: "Кариес" },
 	{ code: "A16.07.008", label: "Пульпит / каналы", shortLabel: "Пульпит" },
-	{ code: "A11.07.012", label: "Анестезия", shortLabel: "Анестезия" },
+	{ code: "B01.003.004.005", label: "Анестезия", shortLabel: "Анестезия" },
 	{ code: "A06.07.003", label: "Снимок / ОПТГ", shortLabel: "Снимок" },
 	{ code: "A16.07.054", label: "Имплантация", shortLabel: "Имплантация" },
 	{ code: "A16.07.004", label: "Коронка", shortLabel: "Коронка" },

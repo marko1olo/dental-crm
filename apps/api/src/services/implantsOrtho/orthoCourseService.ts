@@ -28,6 +28,7 @@ import {
 	visits,
 } from "../../db/schema.js";
 import { executeCashRefundTransaction } from "../../routes/cashbox/refundModules/refundExecutionEngine.js";
+import { resolveAcquiringFiscalTaxationInTx } from "../../routes/sberbankRoutes/fiscalTaxation.js";
 import { assertAccountingPeriodOpen } from "../finance/accountingPeriodsService.js";
 import { FiscalReceiptFactory } from "../kkt/FiscalReceiptFactory.js";
 import {
@@ -533,11 +534,13 @@ export async function completeOrthoMilestoneInTx(
 
 		if (offsetEligibleKop > 0n) {
 			const offsetKopNum = Number(offsetEligibleKop);
+			const milestoneTaxation = await resolveAcquiringFiscalTaxationInTx(tx, organizationId);
 			const receiptPayload = FiscalReceiptFactory.buildFfd12Receipt({
 				patientId: course.patientId,
 				visitId: body.visitId ?? milestone.visitId ?? null,
 				cashBoxId: body.cashBoxId ?? null,
 				operationType: "income",
+				taxationSystem: milestoneTaxation.taxationSystem,
 				items: [
 					{
 						name: `Зачёт ортодонтического этапа: ${milestone.title}`.slice(

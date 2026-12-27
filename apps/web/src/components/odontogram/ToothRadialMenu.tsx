@@ -54,8 +54,8 @@ export const ToothRadialMenu: React.FC<ToothRadialMenuProps> = ({
 	const gestures = useRadialKeyboardAndGestures(onClose, allItems, selectedSurfaces, surfaces, handleSelectStateWithHaptic);
 	const vw = typeof window !== "undefined" ? window.innerWidth : 1440;
 	const vh = typeof window !== "undefined" ? window.innerHeight : 900;
-	const clampedX = Math.max(236, Math.min(vw - 236, anchorRect.x + anchorRect.width / 2));
-	const clampedY = Math.max(330, Math.min(vh - 330, anchorRect.y + anchorRect.height / 2));
+	const clampedX = vw < 472 ? Math.max(12, Math.round(vw / 2)) : Math.max(236, Math.min(vw - 236, anchorRect.x + anchorRect.width / 2));
+	const clampedY = vh < 660 ? Math.max(12, Math.round(vh / 2)) : Math.max(330, Math.min(vh - 330, anchorRect.y + anchorRect.height / 2));
 
 	const content = (
 		<div

@@ -154,7 +154,12 @@ export async function handleLaunchWorkstationApp(
 	const procArgs: string[] = [];
 	if (patientFolder) procArgs.push(patientFolder);
 	if (args.commandLineArgs) procArgs.push(...args.commandLineArgs);
-	const launched = await spawnDetachedWithErrorGuard(exePath, procArgs, {
+	const isMacAppBundle = process.platform === "darwin" && exePath.toLowerCase().endsWith(".app");
+	const spawnCmd = isMacAppBundle ? "open" : exePath;
+	const spawnArgs = isMacAppBundle
+		? ["-a", exePath, ...(procArgs.length > 0 ? ["--args", ...procArgs] : [])]
+		: procArgs;
+	const launched = await spawnDetachedWithErrorGuard(spawnCmd, spawnArgs, {
 		cwd: path.dirname(exePath),
 		appLabel: args.appType,
 	});

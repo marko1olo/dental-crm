@@ -186,6 +186,7 @@ describe("1. Statutory 54-FZ FFD 1.2 Fiscal Tags & Split Engine Unit Tests", () 
 			patientId: PATIENT_ID,
 			customerContact: "+79991234567",
 			cashierFullName: "Кассир Иванов И.И.",
+			taxationSystem: "usn_income",
 			totalKopecks: 350000,
 			electronicCardKopecks: 350000,
 			items: [
@@ -239,6 +240,7 @@ describe("1. Statutory 54-FZ FFD 1.2 Fiscal Tags & Split Engine Unit Tests", () 
 			customerContact: "+79991234567",
 			cashierFullName: "Старший администратор",
 			operationType: "income",
+			taxationSystem: "osn",
 			totalKopecks: 1200000,
 			prepaidKopecks: 800000,
 			sbpKopecks: 400000,

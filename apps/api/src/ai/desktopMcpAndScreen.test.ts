@@ -187,6 +187,7 @@ describe("Desktop Agent Harness — Локальный MCP-мост (Model Conte
 					arguments: {
 						totalKopecks: 450000,
 						paymentType: "card",
+						taxationSystem: "usn_income",
 						items: [{ name: "Лечение кариеса 16", priceKopecks: 450000, quantity: 1 }],
 					},
 				},

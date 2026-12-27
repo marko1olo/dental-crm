@@ -248,10 +248,10 @@ describe("P0 Print XSS, Honest Empty Clinic Profile, Timezone & 2FP Regression S
 		// Explicit service code is preserved verbatim
 		const codedInv = {
 			...sampleInv,
-			items: [{ id: "i-2", code: "A11.07.012", name: "Анестезия", quantity: 1, priceRub: 900 }],
+			items: [{ id: "i-2", code: "B01.003.004.005", name: "Анестезия", quantity: 1, priceRub: 900 }],
 		};
-		assert.ok(buildInvoicePrintHtml(codedInv).includes("<td>A11.07.012</td>"));
-		assert.ok(buildActPrintHtml(codedInv).html.includes("<td>A11.07.012</td>"));
+		assert.ok(buildInvoicePrintHtml(codedInv).includes("<td>B01.003.004.005</td>"));
+		assert.ok(buildActPrintHtml(codedInv).html.includes("<td>B01.003.004.005</td>"));
 
 		const doseHtml = generateDoseSheetHtml([], {
 			clinicName: XSS_PAYLOAD,

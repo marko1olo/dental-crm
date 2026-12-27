@@ -90,8 +90,10 @@ describe("harnessSync — cross-device event log reducer", () => {
 				usage: {
 					promptTokens: 5_000,
 					cachedPromptTokens: 4_000,
+					cacheWriteTokens: 0,
 					completionTokens: 200,
 					reasoningTokens: 50,
+					reasoningIncludedInCompletion: true,
 					costMicroUsd: 552,
 					modelId: "deepseek-flash",
 				},
@@ -106,8 +108,10 @@ describe("harnessSync — cross-device event log reducer", () => {
 				usage: {
 					promptTokens: 5_000,
 					cachedPromptTokens: 0,
+					cacheWriteTokens: 0,
 					completionTokens: 200,
 					reasoningTokens: 0,
+					reasoningIncludedInCompletion: true,
 					costMicroUsd: 99_999,
 				},
 			}),
@@ -360,7 +364,15 @@ describe("harnessSync — cross-device event log reducer", () => {
 			copilotSyncEventSchema.parse({
 				...makeBase(6, "desktop-1", "desktop_native", makeHlc(BASE_MS + 40, 0, "desktop-1"), {
 					runId: RUN_1,
-					usage: { promptTokens: 100, completionTokens: 20, costMicroUsd: 40 },
+					usage: {
+						promptTokens: 100,
+						cachedPromptTokens: 0,
+						cacheWriteTokens: 0,
+						completionTokens: 20,
+						reasoningTokens: 0,
+						reasoningIncludedInCompletion: true,
+						costMicroUsd: 40,
+					},
 				}),
 				eventType: "run_finished",
 				payload: { runId: RUN_1, status: "completed", toolCallsCount: 1, iterations: 1 },
@@ -397,7 +409,11 @@ describe("harnessSync — cross-device event log reducer", () => {
 			...makeBase(1, "pc-1", "desktop_native", makeHlc(BASE_MS, 0, "pc-1"), {
 				usage: {
 					promptTokens: 10,
+					cachedPromptTokens: 0,
+					cacheWriteTokens: 0,
 					completionTokens: 10,
+					reasoningTokens: 0,
+					reasoningIncludedInCompletion: true,
 					costMicroUsd: Number.MAX_SAFE_INTEGER - 5,
 				},
 			}),
@@ -408,7 +424,11 @@ describe("harnessSync — cross-device event log reducer", () => {
 			...makeBase(2, "pc-1", "desktop_native", makeHlc(BASE_MS + 1, 0, "pc-1"), {
 				usage: {
 					promptTokens: 10,
+					cachedPromptTokens: 0,
+					cacheWriteTokens: 0,
 					completionTokens: 10,
+					reasoningTokens: 0,
+					reasoningIncludedInCompletion: true,
 					costMicroUsd: 20,
 				},
 			}),
@@ -566,14 +586,22 @@ describe("harnessSync — modelCapabilitiesRegistry & normalizeProviderUsage", (
 			"DeepSeek-Flash",
 			"deepseek/deepseek-flash",
 			"deepseek/deepseek-v4-pro",
+			"deepseek/deepseek-v4.1-flash-1214",
+			"openai/gpt-oss-120b",
+			"qwen/qwen3.8-27b",
+			"vertex_ai/gemini-3.5-flash-lite",
 			"gemini-4-hydrogen",
 			"google/gemini-4-hydrogen",
 			"qwen/qwen3.5-flash",
 			"qwen/qwen3.6-plus",
 			"z-ai/glm-5",
 			"moonshotai/kimi-k2",
+			"qwen2.5-vl:7b",
 			"openrouter/yandexgpt",
+			"openrouter/yandexgpt-lite",
 			"proxy/gigachat",
+			"proxy/GigaChat-2",
+			"openai/whisper-large-v3-turbo-int8",
 			"unknown-model",
 		];
 		for (const model of blocked) {
@@ -581,13 +609,59 @@ describe("harnessSync — modelCapabilitiesRegistry & normalizeProviderUsage", (
 			assert.equal(res.allowed, false, `Expected ${model} blocked under rf_only`);
 			assert.equal(isModelRfCompliant(model), false);
 		}
-		assert.equal(checkModelResidencyPolicy("yandexgpt", "rf_only").allowed, true);
-		assert.equal(checkModelResidencyPolicy("gigachat", "rf_only").allowed, true);
-		assert.equal(isModelRfCompliant("yandexgpt"), true);
-		assert.equal(isModelRfCompliant("gigachat"), true);
+		for (const rfAllowed of [
+			"yandexgpt",
+			"yandexgpt-lite",
+			"gigachat",
+			"GigaChat-2",
+			"GigaChat-2-Max",
+			"silero-vad-v5",
+			"gigaam-v3-e2e-ctc-int8",
+			"whisper-large-v3-turbo-int8",
+		]) {
+			assert.equal(checkModelResidencyPolicy(rfAllowed, "rf_only").allowed, true);
+			assert.equal(isModelRfCompliant(rfAllowed), true);
+		}
 		assert.equal(checkModelResidencyPolicy("deepseek/deepseek-flash", "standard").allowed, true);
 		assert.equal(getModelCapabilities("DeepSeek-Flash")?.provider, "deepseek");
-		assert.equal(MODEL_CAPABILITIES_LIST.length, 11);
+		assert.equal(MODEL_CAPABILITIES_LIST.length, 41);
+		for (const activeModel of [
+			"deepseek-v4.1-flash",
+			"deepseek/deepseek-v4.1-flash-1214",
+			"openai/gpt-oss-120b",
+			"qwen/qwen3.8-27b",
+			"vertex_ai/gemini-3.5-flash-lite",
+			"gpt-6.2-sol",
+			"gemini-4-argon",
+			"gemini-3.6-flash",
+			"gemini-3.7-flash",
+			"gemini-3.8-flash",
+			"gemini-4-hydrogen",
+			"gemini-4-neon",
+			"gemini-4-carbon",
+			"gemini-3.5-flash",
+			"gemini-3.5-flash-lite",
+			"gemini-3.1-flash-lite",
+			"gemini-3.1-pro-preview",
+			"gemini-2.5-pro",
+			"gemini-2.5-flash",
+			"gemini-2.5-flash-image",
+			"gemini-3.5-transcribe-live",
+			"gemini-3.5-transcribe",
+			"qwen2.5-vl:7b",
+			"yandexgpt-lite",
+			"GigaChat-2",
+			"GigaChat-2-Max",
+			"silero-vad-v5",
+			"gigaam-v3-e2e-ctc-int8",
+			"gigaam-v4-zapformer-int8",
+			"moonshine-v2-intl-int8",
+			"sensevoice-small-int8",
+			"nvidia-parakeet-tdt-v3-int8",
+			"whisper-large-v3-turbo-int8",
+		]) {
+			assert.ok(getModelCapabilities(activeModel), `Missing capability entry for ${activeModel}`);
+		}
 	});
 
 	it("normalizes legacy runtime mode aliases safely", () => {

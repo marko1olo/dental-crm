@@ -194,11 +194,71 @@ describe("DesktopModules Red-Team Hardening & OS Tools", () => {
 
 		delete process.env.KKM_FORCE_OFFLINE;
 		process.env.KKT_MODEL = "emulator";
+		const unconfiguredSnoRes = await handleCallLocalMcpTool(
+			{
+				serverName: "kkt_atol",
+				toolName: "print_receipt",
+				arguments: { totalKopecks: 150000, paymentType: "card", items: [{ name: "Услуга", priceKopecks: 150000, quantity: 1 }] },
+			},
+			DESKTOP_CTX,
+		);
+		assert.strictEqual(unconfiguredSnoRes.success, false);
+		assert.ok(String(unconfiguredSnoRes.error ?? "").includes("TAXATION_SYSTEM_NOT_CONFIGURED"));
+
+		const osnRes = await handleCallLocalMcpTool(
+			{
+				serverName: "kkt_atol",
+				toolName: "print_receipt",
+				arguments: {
+					totalKopecks: 150000,
+					paymentType: "card",
+					taxationSystem: "osn",
+					vatRate: "vat_20",
+					items: [{ name: "Услуга", priceKopecks: 150000, quantity: 1 }],
+				},
+			},
+			DESKTOP_CTX,
+		);
+		assert.strictEqual(osnRes.success, true);
+
+		const shtrikhUnconfigured = await handleCallLocalMcpTool(
+			{
+				serverName: "shtrih_m",
+				toolName: "fiscal_sale",
+				arguments: { totalKopecks: 150000 },
+			},
+			DESKTOP_CTX,
+		);
+		assert.strictEqual(shtrikhUnconfigured.success, false);
+		assert.ok(String(shtrikhUnconfigured.error ?? "").includes("TAXATION_SYSTEM_NOT_CONFIGURED"));
+
+		const shtrikhOsnRes = await handleCallLocalMcpTool(
+			{
+				serverName: "shtrih_m",
+				toolName: "fiscal_sale",
+				arguments: { totalKopecks: 150000, taxationSystem: "osn", vatRate: "vat_20" },
+			},
+			DESKTOP_CTX,
+		);
+		// Explicit OSN + vat_20 passes taxation validation (reaches hardware layer DEVICE_NOT_CONNECTED when no TCP KKT is attached, never TAXATION_SYSTEM_NOT_CONFIGURED).
+		assert.notEqual(
+			shtrikhOsnRes.status,
+			"TAXATION_SYSTEM_NOT_CONFIGURED",
+			"Explicit OSN + vat_20 must pass SNO validation",
+		);
+		assert.strictEqual(
+			String(shtrikhOsnRes.error ?? "").includes("TAXATION_SYSTEM_NOT_CONFIGURED"),
+			false,
+		);
+		if (!shtrikhOsnRes.success) {
+			assert.strictEqual(shtrikhOsnRes.status, "DEVICE_NOT_CONNECTED");
+		}
+
 		const familyRes = await handleCallLocalMcpTool(
 			{
 				serverName: "kkt_atol",
 				toolName: "print_receipt",
-				arguments: { totalKopecks: 150000, paymentType: "family_wallet", items: [{ name: "Услуга", priceKopecks: 150000, quantity: 1 }] },
+				arguments: { totalKopecks: 150000, paymentType: "family_wallet", taxationSystem: "usn_income", items: [{ name: "Услуга", priceKopecks: 150000, quantity: 1 }] },
 			},
 			DESKTOP_CTX,
 		);
@@ -208,7 +268,7 @@ describe("DesktopModules Red-Team Hardening & OS Tools", () => {
 			{
 				serverName: "kkt_atol",
 				toolName: "print_receipt",
-				arguments: { totalKopecks: 200000, paymentType: "credit", items: [{ name: "Услуга", priceKopecks: 200000, quantity: 1 }] },
+				arguments: { totalKopecks: 200000, paymentType: "credit", taxationSystem: "usn_income", items: [{ name: "Услуга", priceKopecks: 200000, quantity: 1 }] },
 			},
 			DESKTOP_CTX,
 		);

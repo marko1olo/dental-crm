@@ -263,6 +263,12 @@ function startDenteHwAgentServer({
 		const isHealthRoute = req.method === "GET" && reqPath === "/health";
 		if (isHealthRoute) {
 			const isWin32 = process.platform === "win32";
+			const isPosix = process.platform === "darwin" || process.platform === "linux";
+			const hasSane =
+				!isWin32 &&
+				isPosix &&
+				typeof twainBridge.hasBinaryOnPath === "function" &&
+				twainBridge.hasBinaryOnPath("scanimage");
 			sendJson(
 				res,
 				200,
@@ -280,8 +286,8 @@ function startDenteHwAgentServer({
 						windowControl: isWin32,
 						uiAutomation: isWin32,
 						guiInput: isWin32,
-						serialPorts: isWin32,
-						scanners: isWin32,
+						serialPorts: isWin32 || isPosix,
+						scanners: isWin32 || hasSane,
 					},
 					secondDisplayMode: secondDisplay.getSecondDisplayScene().mode,
 				},
@@ -305,18 +311,25 @@ function startDenteHwAgentServer({
 			}
 
 			if (req.method === "GET" && reqPath === "/api/hw/devices") {
+				const isWin32 = process.platform === "win32";
 				const [printers, serialPorts, twain] = await Promise.all([
 					activePrinterBridge.getSystemPrinters(getMainWindow),
-					activePrinterBridge.getWindowsSerialPorts({ skipQuery: process.platform !== "win32" }),
-					twainBridge.getTwainDevices({ skipWia: process.platform !== "win32" }),
+					isWin32
+						? activePrinterBridge.getWindowsSerialPorts({ skipQuery: false })
+						: typeof activePrinterBridge.getPosixSerialPorts === "function"
+							? activePrinterBridge.getPosixSerialPorts()
+							: Promise.resolve([]),
+					twainBridge.getTwainDevices({ skipWia: !isWin32, skipSane: isWin32 }),
 				]);
 				sendJson(res, 200, { printers, serialPorts, twain }, origin);
 				return;
 			}
 
 			if (req.method === "GET" && reqPath === "/api/hw/twain/devices") {
+				const isWin32 = process.platform === "win32";
 				const devices = await twainBridge.getTwainDevices({
-					skipWia: process.platform !== "win32",
+					skipWia: !isWin32,
+					skipSane: isWin32,
 				});
 				sendJson(res, 200, { ok: true, devices }, origin);
 				return;

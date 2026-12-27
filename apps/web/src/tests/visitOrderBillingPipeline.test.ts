@@ -46,10 +46,10 @@ describe("End-to-End Visit Order & Billing Pipeline (Subagent 12 Audit)", () => 
 		});
 
 		assert.equal(result.order804nServices.length, 3, "Caries template must define exactly 3 804n services");
-		assert.equal(result.order804nServices[0]?.code, "A16.07.002.001");
+		assert.equal(result.order804nServices[0]?.code, "A16.07.002.010");
 		assert.equal(result.order804nServices[0]?.priceKopecks, 350000); // 3 500 ₽
 
-		assert.equal(result.order804nServices[1]?.code, "A16.07.031");
+		assert.equal(result.order804nServices[1]?.code, "A16.07.002");
 		assert.equal(result.order804nServices[1]?.priceKopecks, 80000); // 800 ₽
 
 		assert.equal(result.order804nServices[2]?.code, "A11.07.012");
@@ -84,10 +84,10 @@ describe("End-to-End Visit Order & Billing Pipeline (Subagent 12 Audit)", () => 
 		});
 
 		assert.equal(itemsFromStructured.length, 3);
-		assert.equal(itemsFromStructured[0]?.code, "A16.07.002.001");
+		assert.equal(itemsFromStructured[0]?.code, "A16.07.002.010");
 		assert.equal(itemsFromStructured[0]?.priceRub, 3500);
 		assert.equal(itemsFromStructured[0]?.totalRub, 3500);
-		assert.equal(itemsFromStructured[1]?.code, "A16.07.031");
+		assert.equal(itemsFromStructured[1]?.code, "A16.07.002");
 		assert.equal(itemsFromStructured[1]?.priceRub, 800);
 		assert.equal(itemsFromStructured[2]?.code, "A11.07.012");
 		assert.equal(itemsFromStructured[2]?.priceRub, 500);
@@ -99,9 +99,9 @@ describe("End-to-End Visit Order & Billing Pipeline (Subagent 12 Audit)", () => 
 	it("3. extractProceduresFromDiary parses bullet lines • Code Name — Price ₽ from treatmentDescription", () => {
 		const treatmentText = `Проведено препарирование и пломбирование кариозной полости зуба 16.
 Оказанные услуги (804н):
-• A16.07.002.001 Восстановление зуба пломбой (светокомпозит) — 3 500 ₽
-• A16.07.031 Запечатывание фиссуры зуба герметиком — 800 ₽
-• A11.07.012 Введение лекарственных препаратов в область перидонта — 500 ₽`;
+• A16.07.002.010 Восстановление зуба пломбой (светокомпозит) — 3 500 ₽
+• A16.07.002 Препарирование твердых тканей зуба при лечении кариеса — 800 ₽
+• A11.07.012 Глубокое фторирование эмали зуба — 500 ₽`;
 
 		const itemsFromBullets = extractProceduresFromDiary({
 			diagnosisTooth: "16",
@@ -109,9 +109,9 @@ describe("End-to-End Visit Order & Billing Pipeline (Subagent 12 Audit)", () => 
 		});
 
 		assert.equal(itemsFromBullets.length, 3, "Must parse 3 bullet items");
-		assert.equal(itemsFromBullets[0]?.code, "A16.07.002.001");
+		assert.equal(itemsFromBullets[0]?.code, "A16.07.002.010");
 		assert.equal(itemsFromBullets[0]?.priceRub, 3500);
-		assert.equal(itemsFromBullets[1]?.code, "A16.07.031");
+		assert.equal(itemsFromBullets[1]?.code, "A16.07.002");
 		assert.equal(itemsFromBullets[1]?.priceRub, 800);
 		assert.equal(itemsFromBullets[2]?.code, "A11.07.012");
 		assert.equal(itemsFromBullets[2]?.priceRub, 500);
@@ -164,9 +164,9 @@ describe("End-to-End Visit Order & Billing Pipeline (Subagent 12 Audit)", () => 
 			patientName: "Регулярный Пациент",
 			doctorName: "Д-р Иванов А.С.",
 			diary: {
-				treatmentDescription: `• A16.07.002.001 Восстановление зуба пломбой — 3 500 ₽
-• A16.07.031 Запечатывание фиссуры — 800 ₽
-• A11.07.012 Анестезия инфильтрационная — 500 ₽`,
+				treatmentDescription: `• A16.07.002.010 Восстановление зуба пломбой — 3 500 ₽
+• A16.07.002 Препарирование твердых тканей зуба — 800 ₽
+• A11.07.012 Глубокое фторирование эмали зуба — 500 ₽`,
 			},
 			discountPercent: 10,
 		});

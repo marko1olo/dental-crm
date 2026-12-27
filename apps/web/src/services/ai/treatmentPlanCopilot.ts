@@ -8,10 +8,10 @@
  *    хирургического этапа имплантации в ортопедический мостовидный протез с опорой на соседние зубы по стандарту FDI.
  * 3. "Добавить All-on-4 на верхнюю/нижнюю челюсть" (addAllOn4UpperJaw / addAllOn4LowerJaw) — протоколы тотальной реабилитации:
  *    санация, 4 имплантата + Multi-unit, немедленный адаптационный винтовой мост и постоянное протезирование.
- * 4. "Включить костную пластику Bio-Oss" (addBoneGraftingBioOss) — добавление направленной костной регенерации (НКР)
- *    с материалом Geistlich Bio-Oss и мембраной Bio-Gide по Номенклатуре 804н (код A16.07.041).
+ * 4. "Включить костную пластику" (addBoneGraftingBioOss) — добавление направленной костной регенерации (НКР)
+ *    с ксеногенным костным материалом и коллагеновой мембраной (код A16.07.041).
  * 5. "Пересчитать анестезию и коффердам" (recalculateAnesthesiaAndIsolation) — автоматический аудит и добавление
- *    карпульной анестезии (Артикаин) и изоляции раббердам/коффердам по Номенклатуре 804н для всех инвазивных процедур.
+ *    карпульной анестезии (артикаин) и изоляции коффердамом для всех инвазивных процедур.
  * 6. NLP диспетчер команд врача (applyCopilotCommandToPlan) для быстрой работы у кресла.
  */
 
@@ -123,7 +123,7 @@ export function optimizePlanForBudget(
 					name: item.toothNumber
 						? `Восстановление зуба ${item.toothNumber} коронкой металлокерамической стандарт`
 						: "Восстановление зуба коронкой металлокерамической стандарт",
-					materials: "КХС / Керамическая масса Duceram Plus",
+					materials: "КХС / керамическая масса",
 					priceRub: totalEconomyPrice,
 					unitPriceRub: economyPrice,
 					discountRub: 0,
@@ -131,7 +131,7 @@ export function optimizePlanForBudget(
 				};
 			}
 
-			// Оптимизация имплантатов: Премиум (55 000 ₽) -> Стандарт Osstem/Dentium (32 000 ₽)
+			// Оптимизация имплантатов: Премиум (55 000 ₽) -> Стандарт (32 000 ₽)
 			if (
 				item.category === "Хирургия" &&
 				Boolean(item.code804n?.startsWith("A16.07.054")) &&
@@ -142,7 +142,7 @@ export function optimizePlanForBudget(
 				const totalEconomyPrice = economyPrice * qty;
 				auditTrail.push({
 					action: "modified",
-					description: `Замена имплантата на стандартную систему Osstem TS-III SA`,
+					description: "Замена имплантата на стандартную титановую систему",
 					stageNumber: stage.stageNumber,
 					oldPriceRub: item.priceRub,
 					newPriceRub: totalEconomyPrice,
@@ -153,13 +153,13 @@ export function optimizePlanForBudget(
 				return {
 					...item,
 					name: item.toothNumber
-						? `Внутрикостная дентальная имплантация системы Osstem (Корея) в области зуба ${item.toothNumber}`
-						: "Внутрикостная дентальная имплантация системы Osstem (Корея)",
-					materials: "Титан Grade 4, поверхность SA",
+						? `Внутрикостная дентальная имплантация (стандартная система) в области зуба ${item.toothNumber}`
+						: "Внутрикостная дентальная имплантация (стандартная система)",
+					materials: "Титан Grade 4, пескоструйно-травленая поверхность",
 					priceRub: totalEconomyPrice,
 					unitPriceRub: economyPrice,
 					discountRub: 0,
-					clinicalRationale: "Оптимизация под бюджет: проверенная клиническая система Osstem",
+					clinicalRationale: "Оптимизация под бюджет: стандартная титановая система имплантации",
 				};
 			}
 
@@ -179,7 +179,7 @@ export function optimizePlanForBudget(
 		success: true,
 		commandType: "budget_optimize",
 		commandTitle: "Оптимизировать под бюджет",
-		explanation: `План успешно оптимизирован под бюджет ${targetBudgetRub.toLocaleString("ru-RU")} ₽. Снижение общей стоимости на ${Math.abs(deltaRub).toLocaleString("ru-RU")} ₽ (с ${oldTotalRub.toLocaleString("ru-RU")} ₽ до ${newTotalRub.toLocaleString("ru-RU")} ₽). Сохранена 100% терапевтическая санация.`,
+		explanation: `План пересчитан под бюджет ${targetBudgetRub.toLocaleString("ru-RU")} ₽. Снижение общей стоимости на ${Math.abs(deltaRub).toLocaleString("ru-RU")} ₽ (с ${oldTotalRub.toLocaleString("ru-RU")} ₽ до ${newTotalRub.toLocaleString("ru-RU")} ₽). Терапевтическая санация сохранена полностью.`,
 		stages: updatedStages,
 		auditTrail,
 		oldTotalRub,

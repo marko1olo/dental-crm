@@ -243,7 +243,7 @@ export function handleClinicalSpeechOrText(
 						: 0;
 					const resolvedAnesthesiaPrice = Number(anPrice);
 					billableServices.push({
-						code: intent.anesthesia.code804n || "A11.07.012",
+						code: intent.anesthesia.code804n || "",
 						name: `Анестезия: ${intent.anesthesia.displayName}`,
 						title: `Анестезия: ${intent.anesthesia.displayName}`,
 						price: resolvedAnesthesiaPrice,

@@ -21,6 +21,7 @@ import { requireClinicalReadContext } from "../../../security/tenantContext.js";
 import { withTenantReadCtx } from "../../../db/rls.js";
 import { serviceCatalogItems } from "../../../db/schema.js";
 import { FiscalReceiptFactory } from "../../../services/kkt/FiscalReceiptFactory.js";
+import { resolveAcquiringFiscalTaxationInTx } from "../../sberbankRoutes/fiscalTaxation.js";
 
 export type CatalogPriceVerificationResult =
 	| { success: true; normalizedItems: CreateFiscalReceiptPayload["items"] }
@@ -155,8 +156,14 @@ export async function handleFiscalValidate(
 	}
 
 	try {
+		const resolvedTaxationSystem =
+			parsed.data.taxationSystem ??
+			(await withTenantReadCtx(ctx.organizationId, async (tx) => {
+				return (await resolveAcquiringFiscalTaxationInTx(tx, ctx.organizationId)).taxationSystem;
+			}));
 		const compiled = FiscalReceiptFactory.buildFfd12Receipt({
 			...parsed.data,
+			taxationSystem: resolvedTaxationSystem,
 			items: verification.normalizedItems,
 		});
 		return reply.status(200).send({

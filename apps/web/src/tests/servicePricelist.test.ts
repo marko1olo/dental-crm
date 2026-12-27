@@ -592,7 +592,9 @@ A16.07.002.001 Наложение пломбы светового отвержд
 			assert.equal(p4.suggestedCategory, 'orthopedics');
 
 			// Check anesthesia
-			assert.equal(p5.detectedCode804n, 'A11.07.012');
+			assert.equal(p5.detectedCode804n, 'B01.003.004.005');
+			const [condLine] = parseUnstructuredPriceText('Анестезия проводниковая 900 р');
+			assert.equal(condLine?.detectedCode804n, 'B01.003.004.002');
 			assert.equal(p5.priceRub, 700);
 			assert.equal(p5.suggestedCategory, 'anesthesia');
 

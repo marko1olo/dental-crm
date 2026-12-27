@@ -56,7 +56,8 @@ export function classifyUnstructuredLine(
 		return { finalCode: "A16.07.048", category: "orthodontics", specialty: "orthodontist", confidence: "keyword_match" };
 	}
 	if (/анестези|инфильтрац|проводников|убистезин|септанест/i.test(lowerTitle)) {
-		return { finalCode: "A11.07.012", category: "anesthesia", specialty: "therapist", confidence: "keyword_match" };
+		const code = /проводников/i.test(lowerTitle) ? "B01.003.004.002" : "B01.003.004.005";
+		return { finalCode: code, category: "anesthesia", specialty: "therapist", confidence: "keyword_match" };
 	}
 	if (/гигиен|чистк|air\s*flow|ультразвук|паст|камен|налет/i.test(lowerTitle)) {
 		return { finalCode: "A16.07.051", category: "hygiene", specialty: "hygienist", confidence: "keyword_match" };

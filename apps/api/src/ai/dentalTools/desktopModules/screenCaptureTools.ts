@@ -72,36 +72,30 @@ export async function handleCaptureWorkstationScreen(
 		let isHardwareCaptured = false;
 
 		if (isHwAgentConfigured()) {
-			const agentRes = await requestHwAgent<{
-				ok?: boolean;
-				savedPath?: string;
-				width?: number;
-				height?: number;
-				sizeBytes?: number;
-				sha256?: string;
-			}>("POST", "/api/os/screen/capture", {
+			const agentRes = await requestHwAgent("POST", "/api/os/screen/capture", {
 				targetScreenIndex: args.targetScreenIndex ?? 0,
 				...(args.roi ? { roi: args.roi } : {}),
 				outputDir: targetFolder,
 				saveToDisk: true,
 				includeThumbnail: false,
 			});
-			if (agentRes.ok && agentRes.data.ok !== false && agentRes.data.savedPath) {
-				const bytes = agentRes.data.sizeBytes ?? 0;
+			const savedPath = agentRes.ok && typeof agentRes.data.savedPath === "string" ? agentRes.data.savedPath : "";
+			if (agentRes.ok && agentRes.data.ok !== false && savedPath) {
+				const bytes = typeof agentRes.data.sizeBytes === "number" ? agentRes.data.sizeBytes : 0;
 				return {
 					success: true,
 					isHardwareCaptured: true,
 					source: "hw_agent",
 					reason: args.diagnosticReason,
-					filePath: agentRes.data.savedPath,
-					savedPath: agentRes.data.savedPath,
+					filePath: savedPath,
+					savedPath,
 					...(typeof agentRes.data.width === "number" ? { width: agentRes.data.width } : {}),
 					...(typeof agentRes.data.height === "number" ? { height: agentRes.data.height } : {}),
 					bytes,
 					fileSizeBytes: bytes,
 					...(typeof agentRes.data.sha256 === "string" ? { sha256: agentRes.data.sha256 } : {}),
 					timestamp: new Date().toISOString(),
-					message: `Снимок экрана сохранён в '${agentRes.data.savedPath}' (${bytes} байт) и доступен для анализа.`,
+					message: `Снимок экрана сохранён в '${savedPath}' (${bytes} байт) и доступен для анализа.`,
 				};
 			}
 			aiLogger.warn("screenCaptureTools", "hw-agent screen capture failed, trying PowerShell fallback", {

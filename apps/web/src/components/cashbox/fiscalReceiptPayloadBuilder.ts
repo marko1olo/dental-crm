@@ -25,7 +25,7 @@ export interface FiscalReceiptPayload {
 	readonly clientType: ClientLegalType;
 	readonly buyerInn?: string | undefined;
 	readonly buyerName?: string | undefined;
-	readonly taxSystem: string;
+	readonly taxSystem?: string | undefined;
 	readonly calculationType: 1;
 	readonly offlineBuffered?: boolean | undefined;
 }
@@ -93,7 +93,7 @@ export function generateFiscalReceiptPayload(
 		clientType,
 		buyerInn: clientType === "physical_person" ? undefined : (cleanBuyerInn || undefined),
 		buyerName: input.buyerName?.trim() || undefined,
-		taxSystem: input.taxSystem || "usn_income_outcome",
+		...(input.taxSystem ? { taxSystem: input.taxSystem } : {}),
 		calculationType: 1,
 		offlineBuffered: options?.offlineBuffered ?? false,
 	};

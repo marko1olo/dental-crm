@@ -325,6 +325,75 @@ async function queryWiaDevices(options = {}) {
 	}
 }
 
+function hasBinaryOnPath(binaryName, deps = {}) {
+	if (typeof binaryName !== "string" || !binaryName.trim() || /[\\/\0]/.test(binaryName)) {
+		return false;
+	}
+	const rawPath = typeof deps.pathEnv === "string" ? deps.pathEnv : process.env.PATH || "";
+	const existsFn = typeof deps.existsSyncFn === "function" ? deps.existsSyncFn : fs.existsSync;
+	const separator = typeof deps.pathDelimiter === "string" ? deps.pathDelimiter : path.delimiter;
+	for (const rawDir of rawPath.split(separator)) {
+		const dir = rawDir.trim();
+		if (!dir) continue;
+		const candidate = path.join(dir, binaryName.trim());
+		if (existsFn(candidate)) {
+			return true;
+		}
+	}
+	return false;
+}
+
+function parseSaneDeviceList(stdout) {
+	const devices = [];
+	const lineRe = /^device `([^']+)' is a (.+)$/i;
+	for (const rawLine of String(stdout || "").split(/\r?\n/)) {
+		const match = lineRe.exec(rawLine.trim());
+		if (!match?.[1] || !match?.[2]) continue;
+		const deviceId = match[1].trim();
+		const name = match[2].trim();
+		devices.push({
+			id: `sane-${deviceId.toLowerCase().replace(/[^a-z0-9_-]/g, "-")}`,
+			name: `${name} (SANE)`,
+			type: "scanner",
+			source: "sane",
+			vendor: detectHardwareVendorFromPath(`${deviceId} ${name}`),
+			deviceId,
+			connected: true,
+		});
+	}
+	return devices;
+}
+
+async function querySaneDevices(options = {}) {
+	if (typeof options.saneQueryFn === "function") {
+		return await options.saneQueryFn();
+	}
+	const platform = options.platform || process.platform;
+	if (platform === "win32" || options.skipSane === true) {
+		return [];
+	}
+	const runExecFile =
+		typeof options.execFileAsyncFn === "function" ? options.execFileAsyncFn : execFileAsync;
+	try {
+		const { stdout } = await runExecFile("scanimage", ["-L"], {
+			encoding: "utf8",
+			timeout: Number(options.saneTimeoutMs || 2000),
+		});
+		return parseSaneDeviceList(stdout);
+	} catch (err) {
+		const code = err && typeof err === "object" ? err.code : undefined;
+		if (code === "ENOENT") {
+			logger.debug("SANE scanimage not installed; skipping POSIX scanner probe");
+			return [];
+		}
+		logger.warn("POSIX SANE device query failed or timed out", {
+			platform,
+			error: err instanceof Error ? err.message : String(err),
+		});
+		return [];
+	}
+}
+
 async function validateHotFolderPath(folderPath) {
 	if (!folderPath || typeof folderPath !== "string" || !folderPath.trim()) {
 		return { valid: false, exists: false, writable: false, error: "Путь HotFolder не указан" };
@@ -363,12 +432,13 @@ async function validateHotFolderPath(folderPath) {
 }
 
 async function getTwainDevices(options = {}) {
-	const [twainSources, wiaDevices] = await Promise.all([
+	const [twainSources, wiaDevices, saneDevices] = await Promise.all([
 		scanTwainDataSources(options.twainDirs),
 		queryWiaDevices(options),
+		querySaneDevices(options),
 	]);
 
-	const devices = [...twainSources, ...wiaDevices];
+	const devices = [...twainSources, ...wiaDevices, ...saneDevices];
 	const configuredHotFolders = Array.isArray(options.hotFolders) ? options.hotFolders : [];
 
 	for (const folder of configuredHotFolders) {
@@ -806,6 +876,9 @@ module.exports = {
 	inspectAndStabilizeWatchFile,
 	scanTwainDataSources,
 	queryWiaDevices,
+	hasBinaryOnPath,
+	parseSaneDeviceList,
+	querySaneDevices,
 	validateHotFolderPath,
 	getTwainDevices,
 	acquireViaOutOfProcessTwainHelper,

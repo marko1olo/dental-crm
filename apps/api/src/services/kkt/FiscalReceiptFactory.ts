@@ -352,7 +352,9 @@ export class FiscalReceiptFactory {
 			case "psn":
 				return 32;
 			default:
-				return 2;
+				throw new Error(
+					`Система налогообложения (тег 1055) не задана или неизвестна: ${String(taxation ?? "undefined")}.`,
+				);
 		}
 	}
 

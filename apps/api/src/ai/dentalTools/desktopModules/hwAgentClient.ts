@@ -57,7 +57,7 @@ function validateLoopbackBaseUrl(baseUrl: string): URL | null {
 	}
 }
 
-export async function requestHwAgent<T = Record<string, unknown>>(
+export async function requestHwAgent(
 	method: "GET" | "POST",
 	routePath: string,
 	body?: Record<string, unknown>,
@@ -66,7 +66,29 @@ export async function requestHwAgent<T = Record<string, unknown>>(
 		readonly signal?: AbortSignal | undefined;
 		readonly configOverride?: HwAgentConfig | null | undefined;
 	},
-): Promise<HwAgentResult<T>> {
+): Promise<HwAgentResult<Record<string, unknown>>>;
+export async function requestHwAgent<T extends Record<string, unknown>>(
+	method: "GET" | "POST",
+	routePath: string,
+	body: Record<string, unknown> | undefined,
+	options: {
+		readonly timeoutMs?: number | undefined;
+		readonly signal?: AbortSignal | undefined;
+		readonly configOverride?: HwAgentConfig | null | undefined;
+		readonly parse: (raw: Record<string, unknown>) => T | null;
+	},
+): Promise<HwAgentResult<T>>;
+export async function requestHwAgent<T extends Record<string, unknown> = Record<string, unknown>>(
+	method: "GET" | "POST",
+	routePath: string,
+	body?: Record<string, unknown>,
+	options?: {
+		readonly timeoutMs?: number | undefined;
+		readonly signal?: AbortSignal | undefined;
+		readonly configOverride?: HwAgentConfig | null | undefined;
+		readonly parse?: ((raw: Record<string, unknown>) => T | null) | undefined;
+	},
+): Promise<HwAgentResult<T | Record<string, unknown>>> {
 	const cfg = options?.configOverride !== undefined ? options.configOverride : resolveHwAgentConfig();
 	if (!cfg) {
 		return {
@@ -154,10 +176,27 @@ export async function requestHwAgent<T = Record<string, unknown>>(
 			};
 		}
 
+		if (!options?.parse) {
+			return {
+				ok: true,
+				status: res.status,
+				data: { ...parsed },
+			};
+		}
+
+		const validated = options.parse(parsed);
+		if (validated === null) {
+			return {
+				ok: false,
+				status: res.status,
+				code: "DESKTOP_AGENT_ERROR",
+				error: "Локальный агент вернул ответ, не прошедший проверку структуры.",
+			};
+		}
 		return {
 			ok: true,
 			status: res.status,
-			data: parsed as T,
+			data: validated,
 		};
 	} catch (err: unknown) {
 		aiLogger.warn("HwAgentClient", `Request to local hw-agent failed (${method} ${routePath})`, err);

@@ -70,6 +70,37 @@ describe("CLIN-03: Context Radial Menu Boundary Protection Math", () => {
 		);
 		assert.equal(lowHtml.includes("top:570px"), true);
 		assert.equal(highHtml.includes("top:330px"), true);
+
+		const prevHeight = globalThis.window?.innerHeight;
+		const prevWidth = globalThis.window?.innerWidth;
+		const hadWindow = Boolean(globalThis.window);
+		if (!hadWindow) {
+			Object.defineProperty(globalThis, "window", {
+				configurable: true,
+				value: { innerHeight: 560, innerWidth: 1280 },
+			});
+		} else if (globalThis.window) {
+			Object.defineProperty(globalThis.window, "innerHeight", { configurable: true, value: 560 });
+			Object.defineProperty(globalThis.window, "innerWidth", { configurable: true, value: 1280 });
+		}
+		try {
+			const shortHtml = renderToStaticMarkup(
+				React.createElement(ToothRadialMenu, {
+					toothNumber: 16,
+					anchorRect: { x: 100, y: 100, width: 40, height: 40 },
+					onSelectState: () => {},
+					onClose: () => {},
+				}),
+			);
+			assert.equal(shortHtml.includes("top:280px"), true, "When vh=560 (<660), popover must center at 280px");
+		} finally {
+			if (!hadWindow) {
+				Reflect.deleteProperty(globalThis, "window");
+			} else if (globalThis.window) {
+				Object.defineProperty(globalThis.window, "innerHeight", { configurable: true, value: prevHeight });
+				Object.defineProperty(globalThis.window, "innerWidth", { configurable: true, value: prevWidth });
+			}
+		}
 	});
 });
 

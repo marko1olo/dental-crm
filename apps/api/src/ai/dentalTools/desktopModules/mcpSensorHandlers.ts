@@ -27,7 +27,7 @@ export function getLastScannedBarcode(): ScannedBarcodeRecord | null {
 
 export async function getLastScannedBarcodeAsync(): Promise<ScannedBarcodeRecord | null> {
 	if (isHwAgentConfigured()) {
-		const res = await requestHwAgent<{ ok?: boolean; record?: unknown }>("GET", "/api/hw/scanner/last");
+		const res = await requestHwAgent("GET", "/api/hw/scanner/last");
 		if (res.ok && res.data.ok !== false && isPlainRecord(res.data.record)) {
 			const rec = res.data.record;
 			if (typeof rec.barcode === "string" && rec.barcode.length > 0) {
@@ -114,7 +114,7 @@ export async function handleTwainCall(toolName: string, args: Record<string, unk
 				error: "TWAIN-мост недоступен: запустите приложение DENTE Desktop (DESKTOP_AGENT_UNREACHABLE).",
 			};
 		}
-		const res = await requestHwAgent<{ ok?: boolean; devices?: unknown[] }>("GET", "/api/hw/twain/devices");
+		const res = await requestHwAgent("GET", "/api/hw/twain/devices");
 		if (!res.ok) {
 			return {
 				success: false,
@@ -140,15 +140,7 @@ export async function handleTwainCall(toolName: string, args: Record<string, unk
 			};
 		}
 		const deviceId = typeof args.deviceId === "string" && args.deviceId.trim() ? args.deviceId.trim() : undefined;
-		const res = await requestHwAgent<{
-			success?: boolean;
-			status?: string;
-			error?: string;
-			filePath?: string;
-			dataBase64?: string;
-			vendor?: string;
-			source?: string;
-		}>("POST", "/api/hw/twain/acquire", {
+		const res = await requestHwAgent("POST", "/api/hw/twain/acquire", {
 			...(deviceId ? { deviceId } : {}),
 		});
 		if (!res.ok) {
@@ -161,18 +153,18 @@ export async function handleTwainCall(toolName: string, args: Record<string, unk
 		if (res.data.success !== true) {
 			return {
 				success: false,
-				status: res.data.status || "DEVICE_NOT_CONNECTED",
-				error: res.data.error || "Визиограф не передал снимок (DEVICE_NOT_CONNECTED).",
+				status: typeof res.data.status === "string" && res.data.status ? res.data.status : "DEVICE_NOT_CONNECTED",
+				error: typeof res.data.error === "string" && res.data.error ? res.data.error : "Визиограф не передал снимок (DEVICE_NOT_CONNECTED).",
 			};
 		}
 		return {
 			success: true,
 			data: {
-				filePath: res.data.filePath,
-				dataBase64: res.data.dataBase64,
+				filePath: typeof res.data.filePath === "string" ? res.data.filePath : undefined,
+				dataBase64: typeof res.data.dataBase64 === "string" ? res.data.dataBase64 : undefined,
 				deviceId,
-				vendor: res.data.vendor,
-				source: res.data.source,
+				vendor: typeof res.data.vendor === "string" ? res.data.vendor : undefined,
+				source: typeof res.data.source === "string" ? res.data.source : undefined,
 			},
 		};
 	}

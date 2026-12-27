@@ -168,6 +168,46 @@ async function getWindowsSerialPorts(deps = {}) {
 	return ports;
 }
 
+async function getPosixSerialPorts(deps = {}) {
+	const platform = deps.platform || process.platform;
+	if (platform === "win32") {
+		return [];
+	}
+	const devDir = typeof deps.devDir === "string" && deps.devDir.trim() ? deps.devDir.trim() : "/dev";
+	const readdirFn =
+		typeof deps.readdirFn === "function"
+			? deps.readdirFn
+			: (target) => fs.promises.readdir(target);
+	let entries;
+	try {
+		entries = await readdirFn(devDir);
+	} catch (err) {
+		logger.debug("POSIX serial port scan skipped (device directory unavailable)", {
+			devDir,
+			platform,
+			error: err instanceof Error ? err.message : String(err),
+		});
+		return [];
+	}
+
+	const isDarwin = platform === "darwin";
+	const matcher = isDarwin ? /^cu\./i : /^(ttyUSB|ttyACM|rfcomm)\d+$/;
+	const excluded = isDarwin ? /^cu\.(debug-console|Bluetooth-Incoming-Port)$/i : null;
+	const manufacturer = isDarwin ? "macOS Serial Device" : "Linux USB Serial Device";
+
+	return (Array.isArray(entries) ? entries : [])
+		.map((entry) => String(entry || ""))
+		.filter((name) => name && matcher.test(name) && !(excluded && excluded.test(name)))
+		.sort()
+		.map((name) => ({
+			path: path.posix.join(devDir, name),
+			manufacturer,
+			serialNumber: name,
+			vendorId: undefined,
+			productId: undefined,
+		}));
+}
+
 async function getSystemPrinters(getMainWindow) {
 	const mainWindow = typeof getMainWindow === "function" ? getMainWindow() : null;
 	if (mainWindow && !mainWindow.isDestroyed() && mainWindow.webContents?.getPrintersAsync) {
@@ -567,6 +607,7 @@ async function printEscPosReceipt({
 module.exports = {
 	parseUsbVidPid,
 	getWindowsSerialPorts,
+	getPosixSerialPorts,
 	getSystemPrinters,
 	escapeHtml,
 	printRawSpoolerBytes,

@@ -257,7 +257,7 @@ describe("Odontogram, Dental Formula & Form 043/u Inquisitor Suite (Mandates 8e,
 	describe("6. Red Team: Tooth State WITHOUT Mandatory Surfaces (Mandates 8aa, 8l, Anti-Droch)", () => {
 		const mockCatalog: readonly PlanPriceCatalogItem[] = [
 			{
-				id: "A11.07.012",
+				id: "B01.003.004.005",
 				title: "Местная анестезия (инфильтрационная)",
 				basePriceRub: 800,
 				category: "Анестезия",
