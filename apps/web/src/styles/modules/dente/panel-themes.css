@@ -209,6 +209,13 @@ details.schedule-secret-collapsible summary:hover {
 	scroll-margin-top: 68px;
 }
 
+@media (max-width: 768px) {
+	#settings.dente-settings-shell {
+		padding: 8px 6px;
+		border-radius: 10px;
+	}
+}
+
 .finance-panel {
 	background: transparent !important;
 	border: none !important;

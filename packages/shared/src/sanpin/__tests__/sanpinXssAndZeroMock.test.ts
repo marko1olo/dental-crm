@@ -4,6 +4,7 @@ import {
 	exportSanpinConsolidatedArchiveToCsv,
 	generateAutoclaveJournalPrintHtml,
 	generateSanpinConsolidatedInspectionHtml,
+	renderSanpinOfficialStampsHtml,
 	type ClinicLegalInfo,
 	type Form257Record,
 } from "../sanpinRegistryEngine.js";
@@ -126,6 +127,44 @@ describe("Shared SanPiN autoclave XSS escaping & Zero-Brand presets", () => {
 			"Смирнова Е. В.",
 		]) {
 			assert.equal(combined.includes(forbidden), false, `Shared SanPiN runtime data must not contain "${forbidden}"`);
+		}
+	});
+
+	it("W6: renderSanpinOfficialStampsHtml emits zero fake CA/dates and honors clinic timeZone", () => {
+		const stampWithoutIssuerOrDates = renderSanpinOfficialStampsHtml(
+			{
+				name: "ООО Тест",
+				ogrn: "1027700000001",
+				inn: "7701000001",
+				address: "г. Владивосток",
+				chiefDoctor: "Орлов П.П.",
+				headNurse: "Кузнецова А.В.",
+				licenseNumber: "ЛО-25-01-000001",
+				volumeNumber: "1",
+			},
+			"Ответственный за стерилизацию",
+			{
+				certificateSerialNumber: "01AB23CD45EF",
+				signedAt: "2026-12-31T20:30:00.000Z",
+				timeZone: "Asia/Vladivostok",
+			},
+		);
+		assert.ok(stampWithoutIssuerOrDates.includes("01AB23CD45EF"));
+		assert.ok(stampWithoutIssuerOrDates.includes("01.01.2027 06:30:00 (ВЛД)"));
+		for (const forbidden of [
+			"Минцифры",
+			"Федеральное казначейство",
+			"2026-01-01",
+			"2027-01-01",
+			"01.01.2026",
+			"Кем выдан:",
+			"Действителен:",
+		]) {
+			assert.equal(
+				stampWithoutIssuerOrDates.includes(forbidden),
+				false,
+				`Autoclave stamp must not fabricate "${forbidden}"`,
+			);
 		}
 	});
 });

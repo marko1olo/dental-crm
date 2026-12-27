@@ -606,4 +606,70 @@ describe("Document UKEP / UNEP & GOST Digital Signature Rigor", () => {
 		const verifyAgainstOriginalSha256 = validateGostCmsPkcs7Signature(genuineSig.signatureBase64, originalHashHex);
 		assert.strictEqual(verifyAgainstOriginalSha256.valid, true);
 	});
+
+	it("W6: stamp helpers omit fake CA issuer and fabricated +1 year validity, and honor Asia/Vladivostok midnight", () => {
+		const ukepDoc: GeneratedDocument = {
+			id: "01950000-0000-7000-8000-0000000000a6",
+			organizationId: "01950000-0000-7000-8000-000000000001",
+			kind: "informed_consent",
+			patientId: "01950000-0000-7000-8000-000000000002",
+			visitId: null,
+			title: "Информированное согласие",
+			status: "issued",
+			totalAmountRub: null,
+			issuedAt: "2026-12-31T20:30:00.000Z",
+			doctorSignedAt: "2026-12-31T20:30:00.000Z",
+			doctorCertSerial: "00FFEEDDCCBBAA99",
+			doctorCertSubject: "Громов И.С.",
+			signatureAttestation: {
+				mode: "qualified_electronic_signature",
+				signedAt: "2026-12-31T20:30:00.000Z",
+				recipientFullName: "Пациент Тестов",
+				recipientRole: "пациент",
+				staffFullName: "Громов И.С.",
+				staffRole: "врач",
+				identityChecked: true,
+				documentOpenedAndChecked: true,
+				recipientSigned: true,
+				clinicRepresentativeSigned: true,
+			},
+		};
+
+		const resolvedStamp = resolveDocumentDigitalSignatureStamp(
+			ukepDoc,
+			undefined,
+			"Asia/Vladivostok",
+		);
+		assert.ok(resolvedStamp !== null);
+		assert.ok(resolvedStamp?.includes("00FFEEDDCCBBAA99"));
+		assert.ok(resolvedStamp?.includes("01.01.2027 06:30:00 (ВЛД)"));
+
+		const injectedHtml = applySignatureStampIfSigned(
+			ukepDoc,
+			"<html><body><p>Текст</p></body></html>",
+			"Asia/Vladivostok",
+		);
+		assert.ok(injectedHtml.includes("01.01.2027 06:30:00 (ВЛД)"));
+
+		for (const [label, html] of [
+			["resolveDocumentDigitalSignatureStamp", resolvedStamp ?? ""],
+			["applySignatureStampIfSigned", injectedHtml],
+		] as const) {
+			for (const forbidden of [
+				"Головной УЦ",
+				"Минцифры",
+				"Федеральное казначейство",
+				"Кем выдан:",
+				"Действителен:",
+				"31.12.2027",
+				"01.01.2028",
+			]) {
+				assert.strictEqual(
+					html.includes(forbidden),
+					false,
+					`${label} must not fabricate "${forbidden}"`,
+				);
+			}
+		}
+	});
 });

@@ -22,7 +22,9 @@ import {
 	fetchWhatsappWabaStatusApi,
 	probeMessengerBridgeApi,
 	sendViaMessengerBridgeApi,
+	sendWhatsappTestMessageApi,
 	syncWhatsappTemplatesApi,
+	testWhatsappWabaConnectionApi,
 } from "../services/communicationsApi";
 import {
 	listPatientScanSessionsApi,
@@ -135,10 +137,16 @@ describe("ROT-034 Final Zero (22 -> 0) — Comms, Telegram & 3D Scan UI Wiring 6
 		assert.ok(waHtml.includes('data-testid="whatsapp-waba-phone-id-input"'));
 		assert.ok(waHtml.includes('data-testid="whatsapp-waba-token-input"'));
 		assert.ok(waHtml.includes('data-testid="whatsapp-waba-connect-btn"'));
+		assert.ok(waHtml.includes('data-testid="whatsapp-waba-test-btn"'));
 		assert.ok(waHtml.includes('data-testid="whatsapp-sync-templates-btn"'));
+		assert.ok(waHtml.includes('data-testid="whatsapp-test-message-card"'));
+		assert.ok(waHtml.includes('data-testid="whatsapp-test-phone-input"'));
+		assert.ok(waHtml.includes('data-testid="whatsapp-test-message-input"'));
+		assert.ok(waHtml.includes('data-testid="whatsapp-send-test-btn"'));
 		assert.ok(waHtml.includes('data-testid="whatsapp-messenger-bridges-section"'));
 		assert.ok(waHtml.includes('data-testid="messenger-bridge-probe-btn"'));
 		assert.ok(waHtml.includes('data-testid="messenger-bridge-send-btn"'));
+		assert.equal(waHtml.toLowerCase().includes("wappi"), false);
 
 		const bridgesHtml = renderToStaticMarkup(React.createElement(MessengerBridgesSettingsCard));
 		assert.ok(bridgesHtml.includes("Wazzup24"));
@@ -368,6 +376,89 @@ describe("ROT-034 Final Zero (22 -> 0) — Comms, Telegram & 3D Scan UI Wiring 6
 		await assert.rejects(
 			() => connectWhatsappWabaApi({ phoneNumberId: "", accessToken: "tok" }),
 			(err: unknown) => err instanceof HttpResponseError && err.status === 400,
+		);
+	});
+
+	it("W6: verifies testWhatsappWabaConnectionApi and sendWhatsappTestMessageApi contracts, Idempotency-Key, AbortSignal, and 4xx/5xx errors", async () => {
+		const calls: Array<{ url: string; method: string; idemp?: string; body?: string }> = [];
+		globalThis.fetch = async (input, init) => {
+			const url = String(input);
+			const method = init?.method ?? "GET";
+			calls.push({
+				url,
+				method,
+				idemp: getHeaderCaseInsensitive(init?.headers, "idempotency-key"),
+				body: typeof init?.body === "string" ? init.body : undefined,
+			});
+			if (url.endsWith("/api/whatsapp/waba/test")) {
+				return makeJsonResponse({
+					ok: true,
+					verifiedName: "Стоматология Улыбка",
+					displayPhoneNumber: "+7 999 000-00-00",
+					qualityRating: "GREEN",
+					message: "Подключение подтверждено",
+				});
+			}
+			if (url.endsWith("/api/whatsapp/test-message")) {
+				return makeJsonResponse({
+					ok: true,
+					providerMessageId: "wamid.123",
+					message: "Тестовое сообщение отправлено",
+				});
+			}
+			return makeJsonResponse({ error: "NotFound" }, 404);
+		};
+
+		const wabaOk = await testWhatsappWabaConnectionApi({ phoneNumberId: "123456" });
+		assert.equal(wabaOk.ok, true);
+		assert.equal(wabaOk.verifiedName, "Стоматология Улыбка");
+		const sendOk = await sendWhatsappTestMessageApi({
+			phone: "+7 999 111-22-33",
+			message: "Проверка связи",
+		});
+		assert.equal(sendOk.ok, true);
+		assert.equal(sendOk.providerMessageId, "wamid.123");
+		assert.equal(calls.length, 2);
+		for (const call of calls) {
+			assert.equal(call.method, "POST");
+			assert.ok(call.idemp && UUID_RE.test(call.idemp), `Missing UUIDv7 on ${call.url}`);
+		}
+
+		// Local validation negative (does not hit network)
+		await assert.rejects(
+			() => sendWhatsappTestMessageApi({ phone: "12", message: "Тест" }),
+			(err: unknown) => err instanceof HttpResponseError && err.status === 400,
+		);
+
+		// 422 medical secrecy / 429 rate limit / 502 gateway errors propagate honestly
+		globalThis.fetch = async () =>
+			makeJsonResponse({ error: "MedicalSecrecyViolation", message: "Врачебная тайна" }, 422);
+		await assert.rejects(
+			() => sendWhatsappTestMessageApi({ phone: "+79991112233", message: "Диагноз" }),
+			(err: unknown) => err instanceof HttpResponseError && err.status === 422,
+		);
+
+		globalThis.fetch = async () =>
+			makeJsonResponse({ error: "WabaConnectionFailed", message: "Ключ не принят" }, 400);
+		await assert.rejects(
+			() => testWhatsappWabaConnectionApi({ phoneNumberId: "123456", accessToken: "bad" }),
+			(err: unknown) => err instanceof HttpResponseError && err.status === 400 && err.message.includes("Ключ не принят"),
+		);
+
+		// AbortSignal propagation
+		const ctrl = new AbortController();
+		ctrl.abort();
+		globalThis.fetch = async (_input, init) => {
+			if (init?.signal?.aborted) {
+				const err = new Error("Aborted");
+				err.name = "AbortError";
+				throw err;
+			}
+			return makeJsonResponse({ ok: true });
+		};
+		await assert.rejects(
+			() => testWhatsappWabaConnectionApi({}, { signal: ctrl.signal }),
+			(err: unknown) => err instanceof Error && err.name === "AbortError",
 		);
 	});
 

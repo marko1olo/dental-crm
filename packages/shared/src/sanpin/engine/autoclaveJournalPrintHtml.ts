@@ -20,6 +20,7 @@ export function renderSanpinOfficialStampsHtml(
 		validFrom?: string | undefined;
 		validTo?: string | undefined;
 		signedAt?: string | undefined;
+		timeZone?: string | undefined;
 	},
 ): string {
 	const safeClinicName = escapeHtml(clinic.name);
@@ -28,17 +29,21 @@ export function renderSanpinOfficialStampsHtml(
 	const safeRoleLabel = escapeHtml(roleLabel);
 
 	if (ukepOptions?.certificateSerialNumber) {
+		const trimmedIssuer = ukepOptions.certificateIssuer?.trim();
+		const trimmedValidFrom = ukepOptions.validFrom?.trim();
+		const trimmedValidTo = ukepOptions.validTo?.trim();
+		const trimmedSignedAt = ukepOptions.signedAt?.trim();
+		const trimmedTimeZone = ukepOptions.timeZone?.trim();
 		const stampHtml = renderDigitalSignatureStampHtml({
 			certificateSerialNumber: ukepOptions.certificateSerialNumber,
 			certificateSubject:
 				ukepOptions.certificateSubject ||
 				(clinic.headNurse ? `${clinic.headNurse} (${roleLabel})` : roleLabel),
-			certificateIssuer:
-				ukepOptions.certificateIssuer ||
-				"Минцифры России / Федеральное казначейство РФ",
-			validFrom: ukepOptions.validFrom || "2026-01-01T00:00:00Z",
-			validTo: ukepOptions.validTo || "2027-01-01T23:59:59Z",
-			signedAt: ukepOptions.signedAt || new Date().toISOString(),
+			...(trimmedIssuer ? { certificateIssuer: trimmedIssuer } : {}),
+			...(trimmedValidFrom ? { validFrom: trimmedValidFrom } : {}),
+			...(trimmedValidTo ? { validTo: trimmedValidTo } : {}),
+			...(trimmedSignedAt ? { signedAt: trimmedSignedAt } : {}),
+			...(trimmedTimeZone ? { timeZone: trimmedTimeZone } : {}),
 			signatureType: "ukep",
 			organizationName: clinic.name,
 		});

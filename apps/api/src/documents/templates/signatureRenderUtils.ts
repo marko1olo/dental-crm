@@ -54,6 +54,7 @@ export function signatureBlock(left = "Пациент", right = "Предста�
 export function resolveDocumentDigitalSignatureStamp(
 	document: GeneratedDocument,
 	clinicProfile?: ClinicProfile,
+	clinicTimezone?: string | undefined,
 ): string | null {
 	const attestation = document.signatureAttestation;
 	const isSigned =
@@ -66,22 +67,28 @@ export function resolveDocumentDigitalSignatureStamp(
 	if (!isSigned) return null;
 
 	let certSerial = document.doctorCertSerial;
-	if (!certSerial) {
-		const rawPkcs7 =
-			document.doctorSignaturePkcs7 || document.cryptoSignaturePkcs7;
-		if (rawPkcs7) {
-			try {
-				const der = Buffer.from(rawPkcs7, "base64");
-				const meta = extractGostCmsMetadata(der);
-				if (meta.certificateSerialNumber) {
-					certSerial = meta.certificateSerialNumber;
-				}
-			} catch (err: unknown) {
-				signatureRenderLog.warn(
-					{ err: safeLogError(err), documentId: document.id },
-					"Failed to parse PKCS#7 CMS metadata for digital signature stamp",
-				);
+	let cmsValidFrom: string | undefined;
+	let cmsValidTo: string | undefined;
+	const rawPkcs7 =
+		document.doctorSignaturePkcs7 || document.cryptoSignaturePkcs7;
+	if (rawPkcs7) {
+		try {
+			const der = Buffer.from(rawPkcs7, "base64");
+			const meta = extractGostCmsMetadata(der);
+			if (!certSerial && meta.certificateSerialNumber) {
+				certSerial = meta.certificateSerialNumber;
 			}
+			if (meta.validFromIso) {
+				cmsValidFrom = meta.validFromIso;
+			}
+			if (meta.validToIso) {
+				cmsValidTo = meta.validToIso;
+			}
+		} catch (err: unknown) {
+			signatureRenderLog.warn(
+				{ err: safeLogError(err), documentId: document.id },
+				"Failed to parse PKCS#7 CMS metadata for digital signature stamp",
+			);
 		}
 	}
 
@@ -101,19 +108,21 @@ export function resolveDocumentDigitalSignatureStamp(
 		(typeof clinicChiefDoctor === "string" && clinicChiefDoctor ? clinicChiefDoctor : undefined) ||
 		"Врач-стоматолог клиники";
 
-	const docCreatedAt = Reflect.get(document, "createdAt");
-	const validFrom =
-		document.issuedAt ||
-		(typeof docCreatedAt === "string" && docCreatedAt ? docCreatedAt : undefined) ||
-		new Date().toISOString();
-	const validToDate = new Date(validFrom);
-	validToDate.setFullYear(validToDate.getFullYear() + 1);
-
 	const signedAt =
 		document.doctorSignedAt ||
 		attestation?.signedAt ||
 		document.issuedAt ||
-		new Date().toISOString();
+		undefined;
+
+	const profileTimezone =
+		clinicProfile && typeof clinicProfile === "object"
+			? Reflect.get(clinicProfile, "timezone")
+			: undefined;
+	const effectiveTimeZone =
+		clinicTimezone?.trim() ||
+		(typeof profileTimezone === "string" && profileTimezone.trim()
+			? profileTimezone.trim()
+			: undefined);
 
 	const signatureType =
 		attestation?.mode === "simple_electronic_signature"
@@ -125,13 +134,13 @@ export function resolveDocumentDigitalSignatureStamp(
 	return renderDigitalSignatureStampHtml({
 		certificateSerialNumber: certSerial,
 		certificateSubject: certSubject,
-		certificateIssuer:
-			signatureType === "simple"
-				? "МИС DENTE Clinical CRM (63-ФЗ ПЭП)"
-				: "Головной УЦ Минцифры России (ГОСТ Р 34.10-2012)",
-		validFrom,
-		validTo: validToDate.toISOString(),
-		signedAt,
+		...(signatureType === "simple"
+			? { certificateIssuer: "МИС DENTE Clinical CRM (63-ФЗ ПЭП)" }
+			: {}),
+		...(cmsValidFrom ? { validFrom: cmsValidFrom } : {}),
+		...(cmsValidTo ? { validTo: cmsValidTo } : {}),
+		...(signedAt ? { signedAt } : {}),
+		...(effectiveTimeZone ? { timeZone: effectiveTimeZone } : {}),
 		signatureType,
 		documentId: document.id,
 	});

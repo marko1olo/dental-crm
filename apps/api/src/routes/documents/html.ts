@@ -151,9 +151,7 @@ export async function register(app: FastifyInstance) {
 					? null
 					: await resolveDocumentRenderContext(orgId, document.patientId, request.log, tx);
 				const voidClinicTz =
-					document.status === "voided" && document.voidedAt
-						? ((await clinicTimeZone(orgId, tx)) ?? DEFAULT_CLINIC_TIMEZONE)
-						: DEFAULT_CLINIC_TIMEZONE;
+					(await clinicTimeZone(orgId, tx)) ?? DEFAULT_CLINIC_TIMEZONE;
 
 				return {
 					status: 200 as const,
@@ -202,7 +200,11 @@ export async function register(app: FastifyInstance) {
 						`attachment; filename="${documentAttachmentFileName(document, "html")}"`,
 					);
 				}
-				let renderedHtml = applySignatureStampIfSigned(document, issuedSnapshot);
+				let renderedHtml = applySignatureStampIfSigned(
+					document,
+					issuedSnapshot,
+					voidClinicTz,
+				);
 				if (document.status === "voided") {
 					renderedHtml = injectVoidWatermarkIntoHtml(
 						renderedHtml,
@@ -225,6 +227,7 @@ export async function register(app: FastifyInstance) {
 					...(renderContext ?? {}),
 					origin,
 				}),
+				voidClinicTz,
 			);
 			if (document.status === "voided") {
 				rendered = injectVoidWatermarkIntoHtml(

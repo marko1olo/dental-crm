@@ -869,6 +869,25 @@ const whatsappWabaConnectResponseSchema = z
 	})
 	.passthrough();
 
+const whatsappWabaTestResponseSchema = z
+	.object({
+		ok: z.literal(true),
+		verifiedName: z.string().nullable().optional(),
+		displayPhoneNumber: z.string().nullable().optional(),
+		qualityRating: z.string().nullable().optional(),
+		codeVerificationStatus: z.string().nullable().optional(),
+		message: z.string().optional(),
+	})
+	.passthrough();
+
+const whatsappTestMessageResponseSchema = z
+	.object({
+		ok: z.literal(true),
+		providerMessageId: z.string().nullable().optional(),
+		message: z.string().optional(),
+	})
+	.passthrough();
+
 const whatsappTemplatesSyncResponseSchema = z
 	.object({
 		ok: z.literal(true),
@@ -950,6 +969,83 @@ export async function connectWhatsappWabaApi(
 		res,
 		whatsappWabaConnectResponseSchema,
 		"Некорректный ответ подключения WhatsApp",
+	);
+}
+
+export async function testWhatsappWabaConnectionApi(
+	payload?: {
+		readonly phoneNumberId?: string | undefined;
+		readonly accessToken?: string | undefined;
+	},
+	options?: CommunicationsRequestOptions,
+): Promise<z.infer<typeof whatsappWabaTestResponseSchema>> {
+	const phoneNumberId = payload?.phoneNumberId?.trim();
+	const accessToken = payload?.accessToken?.trim();
+	const res = await fetch(apiPath("/api/whatsapp/waba/test"), {
+		method: "POST",
+		headers: denteClinicalMutationHeaders({
+			Accept: "application/json",
+			"Content-Type": "application/json",
+			"Idempotency-Key": options?.idempotencyKey?.trim() || generateUuidV7(),
+			...stripCommAdminSecret(options?.headers),
+		}),
+		body: JSON.stringify({
+			...(phoneNumberId ? { phoneNumberId } : {}),
+			...(accessToken ? { accessToken } : {}),
+		}),
+		...(options?.signal ? { signal: options.signal } : {}),
+	});
+	if (!res.ok) {
+		const msg = await readApiErrorMessage(
+			res,
+			"Не удалось проверить подключение WhatsApp",
+		);
+		throw new HttpResponseError(msg, res.status);
+	}
+	return parseJsonEnvelope(
+		res,
+		whatsappWabaTestResponseSchema,
+		"Некорректный ответ проверки подключения WhatsApp",
+	);
+}
+
+export async function sendWhatsappTestMessageApi(
+	payload: {
+		readonly phone: string;
+		readonly message: string;
+	},
+	options?: CommunicationsRequestOptions,
+): Promise<z.infer<typeof whatsappTestMessageResponseSchema>> {
+	const phone = payload.phone.trim();
+	const message = payload.message.trim();
+	if (phone.length < 5 || !message) {
+		throw new HttpResponseError(
+			"Укажите номер телефона получателя и текст сообщения.",
+			400,
+		);
+	}
+	const res = await fetch(apiPath("/api/whatsapp/test-message"), {
+		method: "POST",
+		headers: denteClinicalMutationHeaders({
+			Accept: "application/json",
+			"Content-Type": "application/json",
+			"Idempotency-Key": options?.idempotencyKey?.trim() || generateUuidV7(),
+			...stripCommAdminSecret(options?.headers),
+		}),
+		body: JSON.stringify({ phone, message }),
+		...(options?.signal ? { signal: options.signal } : {}),
+	});
+	if (!res.ok) {
+		const msg = await readApiErrorMessage(
+			res,
+			"Не удалось отправить тестовое сообщение WhatsApp",
+		);
+		throw new HttpResponseError(msg, res.status);
+	}
+	return parseJsonEnvelope(
+		res,
+		whatsappTestMessageResponseSchema,
+		"Некорректный ответ отправки тестового сообщения WhatsApp",
 	);
 }
 

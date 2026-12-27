@@ -136,13 +136,18 @@ export async function register(app: FastifyInstance) {
 
 			const initialSources = await withTenantReadCtx(orgId, async (tx) => {
 				const loadedDoc = await getDocumentById(orgId, id, tx);
-				if (!loadedDoc) return { document: null, patient: null };
+				if (!loadedDoc) return { document: null, patient: null, clinicTz: null };
 				const loadedPatient = await getPatientByIdFromDb(
 					orgId,
 					loadedDoc.patientId,
 					tx,
 				);
-				return { document: loadedDoc, patient: loadedPatient ?? null };
+				const clinicTz = await clinicTimeZone(orgId, tx);
+				return {
+					document: loadedDoc,
+					patient: loadedPatient ?? null,
+					clinicTz,
+				};
 			});
 			const document = initialSources.document;
 			if (!document) {
@@ -256,7 +261,11 @@ export async function register(app: FastifyInstance) {
 							);
 					}
 					const issuedResult = await renderIssuedHtmlToPdf(
-						applySignatureStampIfSigned(document, issuedSnapshot),
+						applySignatureStampIfSigned(
+							document,
+							issuedSnapshot,
+							initialSources.clinicTz ?? undefined,
+						),
 					);
 					if (!issuedResult.ok) {
 						return reply.code(503).send(apiError(issuedResult.error));
@@ -399,7 +408,11 @@ export async function register(app: FastifyInstance) {
 
 			const draftHtml = renderDocumentHtml(document, patient, draftSources.context);
 			const result = await renderIssuedHtmlToPdf(
-				applySignatureStampIfSigned(document, draftHtml),
+				applySignatureStampIfSigned(
+					document,
+					draftHtml,
+					(draftSources.clinicTz ?? initialSources.clinicTz) ?? undefined,
+				),
 			);
 			if (!result.ok) {
 				return reply.code(503).send(apiError(result.error));

@@ -1,4 +1,4 @@
-import { CheckCircle2, Copy, MessageCircle, QrCode, RefreshCw, Unplug } from "lucide-react";
+import { CheckCircle2, Copy, MessageCircle, QrCode, RefreshCw, Send, Unplug } from "lucide-react";
 import React, { useCallback, useEffect, useState } from "react";
 import { showToast } from "../../../../components/GlobalToast";
 import { copyToClinicClipboard } from "../../../../components/ui/CopyableValue";
@@ -13,7 +13,9 @@ import {
 	buildWhatsappWebhookUrl,
 	connectWhatsappWabaApi,
 	fetchWhatsappWabaStatusApi,
+	sendWhatsappTestMessageApi,
 	syncWhatsappTemplatesApi,
+	testWhatsappWabaConnectionApi,
 } from "../../../../services/communicationsApi";
 import { HttpResponseError } from "../../../../lib/apiResponseHandler";
 import { clientLogger } from "../../../../services/logging/clientLogger";
@@ -48,9 +50,23 @@ export const WhatsappChannelPanel: React.FC<WhatsappChannelPanelProps> = ({
 	const [wabaAccountId, setWabaAccountId] = useState("");
 	const [wabaAccessToken, setWabaAccessToken] = useState("");
 	const [connectingWaba, setConnectingWaba] = useState(false);
+	const [testingWaba, setTestingWaba] = useState(false);
+	const [wabaTestResult, setWabaTestResult] = useState<{
+		tone: "success" | "danger";
+		message: string;
+		detail?: string | undefined;
+	} | null>(null);
 	const [syncingTemplates, setSyncingTemplates] = useState(false);
 	const [syncedTemplateNames, setSyncedTemplateNames] = useState<readonly string[]>([]);
 	const [wabaStatusDetail, setWabaStatusDetail] = useState<string | null>(null);
+	const [testPhone, setTestPhone] = useState("");
+	const [testMessage, setTestMessage] = useState("Проверка связи");
+	const [sendingTestMessage, setSendingTestMessage] = useState(false);
+	const [testSendResult, setTestSendResult] = useState<{
+		tone: "success" | "danger";
+		message: string;
+		detail?: string | undefined;
+	} | null>(null);
 
 	const loadStatus = useCallback(async () => {
 		setLoading(true);
@@ -149,6 +165,83 @@ export const WhatsappChannelPanel: React.FC<WhatsappChannelPanelProps> = ({
 		}
 	};
 
+	const handleTestWabaConnection = async () => {
+		setTestingWaba(true);
+		setWabaTestResult(null);
+		try {
+			const trimmedPhoneId = phoneNumberId.trim();
+			const trimmedToken = wabaAccessToken.trim();
+			const res = await testWhatsappWabaConnectionApi({
+				...(trimmedPhoneId ? { phoneNumberId: trimmedPhoneId } : {}),
+				...(trimmedToken ? { accessToken: trimmedToken } : {}),
+			});
+			const details = [
+				res.verifiedName?.trim() || "",
+				res.displayPhoneNumber?.trim() || "",
+				res.qualityRating?.trim() ? `качество: ${res.qualityRating.trim()}` : "",
+			].filter((item) => item.length > 0);
+			setWabaTestResult({
+				tone: "success",
+				message: res.message?.trim() || "Подключение к WhatsApp подтверждено",
+				...(details.length > 0 ? { detail: details.join(" · ") } : {}),
+			});
+			showToast("Подключение WhatsApp подтверждено", "success");
+		} catch (err: unknown) {
+			clientLogger.warn("[WhatsappChannelPanel] WABA connection test failed", err);
+			const msg =
+				err instanceof Error
+					? err.message
+					: "Не удалось проверить подключение WhatsApp. Повторите попытку.";
+			setWabaTestResult({
+				tone: "danger",
+				message: "Проверка подключения не прошла",
+				detail: msg,
+			});
+		} finally {
+			setTestingWaba(false);
+		}
+	};
+
+	const handleSendTestMessage = async (e?: React.FormEvent) => {
+		e?.preventDefault();
+		const trimmedPhone = testPhone.trim();
+		const trimmedText = testMessage.trim();
+		if (trimmedPhone.length < 5 || !trimmedText) {
+			setTestSendResult({
+				tone: "danger",
+				message: "Не заполнены поля тестовой отправки",
+				detail: "Укажите номер телефона получателя и текст сообщения.",
+			});
+			return;
+		}
+		setSendingTestMessage(true);
+		setTestSendResult(null);
+		try {
+			const res = await sendWhatsappTestMessageApi({
+				phone: trimmedPhone,
+				message: trimmedText,
+			});
+			setTestSendResult({
+				tone: "success",
+				message: res.message?.trim() || "Тестовое сообщение отправлено",
+			});
+			showToast("Тестовое сообщение WhatsApp отправлено", "success");
+		} catch (err: unknown) {
+			clientLogger.warn("[WhatsappChannelPanel] Test message send failed", err);
+			const msg =
+				err instanceof Error
+					? err.message
+					: "Не удалось отправить тестовое сообщение. Повторите попытку.";
+			setTestSendResult({
+				tone: "danger",
+				message: "Не удалось отправить тестовое сообщение",
+				detail: msg,
+			});
+		} finally {
+			setSendingTestMessage(false);
+		}
+	};
+
 	const handleSyncTemplates = async () => {
 		setSyncingTemplates(true);
 		setErrorText(null);
@@ -235,7 +328,10 @@ export const WhatsappChannelPanel: React.FC<WhatsappChannelPanelProps> = ({
 
 	return (
 		<div className="space-y-4 scroll-mt-28 md:scroll-mt-20" data-testid="whatsapp-channel-panel">
-			<DenteCard padding="md" className="flex flex-col gap-4">
+			<DenteCard
+				padding="md"
+				className="flex flex-col gap-4 max-sm:p-0 max-sm:border-0 max-sm:bg-transparent max-sm:shadow-none"
+			>
 				<div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
 					<div className="flex flex-col gap-1">
 						<div className="flex flex-wrap items-center gap-2">
@@ -279,7 +375,7 @@ export const WhatsappChannelPanel: React.FC<WhatsappChannelPanelProps> = ({
 					/>
 				) : null}
 
-				<div className="p-3.5 rounded-xl border border-[var(--line)] bg-[var(--paper-soft)] space-y-3">
+				<div className="p-3.5 max-sm:px-2.5 max-sm:py-3 rounded-xl border border-[var(--line)] bg-[var(--paper-soft)] space-y-3">
 					<div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
 						<div>
 							<div className="text-sm font-semibold text-[var(--ink)]">
@@ -377,28 +473,72 @@ export const WhatsappChannelPanel: React.FC<WhatsappChannelPanelProps> = ({
 							<DenteButton
 								type="button"
 								variant="primary"
-								size="sm"
 								loading={connectingWaba}
 								onClick={() => void handleConnectWaba()}
 								data-testid="whatsapp-waba-connect-btn"
 								className="max-sm:min-h-[44px]"
-								leftIcon={<CheckCircle2 className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />}
+								leftIcon={<CheckCircle2 className="w-4 h-4 shrink-0" aria-hidden="true" />}
 							>
 								<span>Подключить канал</span>
 							</DenteButton>
 							<DenteButton
 								type="button"
 								variant="secondary"
-								size="sm"
+								loading={testingWaba}
+								onClick={() => void handleTestWabaConnection()}
+								data-testid="whatsapp-waba-test-btn"
+								className="max-sm:min-h-[44px]"
+								leftIcon={<CheckCircle2 className="w-4 h-4 shrink-0" aria-hidden="true" />}
+							>
+								<span>Проверить подключение</span>
+							</DenteButton>
+							<DenteButton
+								type="button"
+								variant="secondary"
 								loading={syncingTemplates}
 								onClick={() => void handleSyncTemplates()}
 								data-testid="whatsapp-sync-templates-btn"
 								className="max-sm:min-h-[44px]"
-								leftIcon={<RefreshCw className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />}
+								leftIcon={<RefreshCw className="w-4 h-4 shrink-0" aria-hidden="true" />}
 							>
 								<span>Обновить шаблоны</span>
 							</DenteButton>
 						</div>
+
+						{wabaTestResult ? (
+							wabaTestResult.tone === "success" ? (
+								<div
+									role="status"
+									data-testid="whatsapp-waba-test-result"
+									className="flex flex-col gap-0.5 rounded-lg border border-[var(--success-line)] bg-[var(--success-soft)] px-3 py-2 text-xs text-[var(--success-ink)]"
+								>
+									<span className="font-semibold">{wabaTestResult.message}</span>
+									{wabaTestResult.detail ? <span>{wabaTestResult.detail}</span> : null}
+								</div>
+							) : (
+								<div
+									role="alert"
+									data-testid="whatsapp-waba-test-result"
+									className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 rounded-lg border border-[var(--danger-line)] bg-[var(--danger-soft)] px-3 py-2 text-xs text-[var(--danger-ink)]"
+								>
+									<div className="flex flex-col gap-0.5 min-w-0">
+										<span className="font-semibold">{wabaTestResult.message}</span>
+										{wabaTestResult.detail ? <span>{wabaTestResult.detail}</span> : null}
+									</div>
+									<DenteButton
+										type="button"
+										variant="secondary"
+										size="sm"
+										loading={testingWaba}
+										onClick={() => void handleTestWabaConnection()}
+										data-testid="whatsapp-waba-test-retry-btn"
+										className="max-sm:min-h-[44px] shrink-0"
+									>
+										<span>Повторить</span>
+									</DenteButton>
+								</div>
+							)
+						) : null}
 
 						<div className="p-3 rounded-xl border border-[var(--line)] bg-[var(--paper-soft)] flex flex-col sm:flex-row sm:items-center justify-between gap-2">
 							<div className="min-w-0">
@@ -446,6 +586,93 @@ export const WhatsappChannelPanel: React.FC<WhatsappChannelPanelProps> = ({
 							))}
 						</div>
 					) : null}
+
+					<div
+						className="p-3.5 max-sm:px-2 max-sm:py-3 rounded-xl border border-[var(--line)] bg-[var(--paper-soft)] space-y-3"
+						data-testid="whatsapp-test-message-card"
+					>
+						<div>
+							<div className="text-sm font-semibold text-[var(--ink)]">
+								Тестовая отправка сообщения
+							</div>
+							<div className="text-xs text-[var(--ink-muted)]">
+								Отправьте проверочное сообщение на ваш номер, чтобы убедиться в доставке.
+							</div>
+						</div>
+						<form
+							onSubmit={(e) => void handleSendTestMessage(e)}
+							className="grid grid-cols-1 sm:grid-cols-[minmax(0,180px)_minmax(0,1fr)_auto] gap-2 items-end"
+						>
+							<label className="block space-y-1">
+								<span className="text-xs font-medium text-[var(--ink-muted)]">
+									Номер получателя
+								</span>
+								<DenteInput
+									type="tel"
+									value={testPhone}
+									placeholder="+7 999 123-45-67"
+									onChange={(e) => setTestPhone(e.target.value)}
+									data-testid="whatsapp-test-phone-input"
+									className="max-sm:min-h-[44px]"
+								/>
+							</label>
+							<label className="block space-y-1">
+								<span className="text-xs font-medium text-[var(--ink-muted)]">
+									Текст сообщения
+								</span>
+								<DenteInput
+									value={testMessage}
+									placeholder="Текст проверочного сообщения"
+									onChange={(e) => setTestMessage(e.target.value)}
+									data-testid="whatsapp-test-message-input"
+									className="max-sm:min-h-[44px]"
+								/>
+							</label>
+							<DenteButton
+								type="submit"
+								variant="secondary"
+								loading={sendingTestMessage}
+								data-testid="whatsapp-send-test-btn"
+								className="max-sm:min-h-[44px]"
+								leftIcon={<Send className="w-4 h-4 shrink-0" aria-hidden="true" />}
+							>
+								<span>Отправить тест</span>
+							</DenteButton>
+						</form>
+						{testSendResult ? (
+							testSendResult.tone === "success" ? (
+								<div
+									role="status"
+									data-testid="whatsapp-test-send-result"
+									className="rounded-lg border border-[var(--success-line)] bg-[var(--success-soft)] px-3 py-2 text-xs font-medium text-[var(--success-ink)]"
+								>
+									{testSendResult.message}
+								</div>
+							) : (
+								<div
+									role="alert"
+									data-testid="whatsapp-test-send-result"
+									className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 rounded-lg border border-[var(--danger-line)] bg-[var(--danger-soft)] px-3 py-2 text-xs text-[var(--danger-ink)]"
+								>
+									<div className="flex flex-col gap-0.5 min-w-0">
+										<span className="font-semibold">{testSendResult.message}</span>
+										{testSendResult.detail ? <span>{testSendResult.detail}</span> : null}
+									</div>
+									<DenteButton
+										type="button"
+										variant="secondary"
+										size="sm"
+										loading={sendingTestMessage}
+										onClick={() => void handleSendTestMessage()}
+										data-testid="whatsapp-test-send-retry-btn"
+										className="max-sm:min-h-[44px] shrink-0"
+									>
+										<span>Повторить</span>
+									</DenteButton>
+								</div>
+							)
+						) : null}
+					</div>
 
 					<ClinicSecretVaultInput
 						secretKey="integrations.whatsapp.api_token"

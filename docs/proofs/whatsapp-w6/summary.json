@@ -1,0 +1,607 @@
+{
+  "capturedAt": "2026-12-27T12:39:51.103Z",
+  "outDir": "C:\\Clinic_MVP\\dental-crm\\docs\\proofs\\whatsapp-w6",
+  "allMd5Unique": true,
+  "shotCount": 5,
+  "cumulativeErrors": {
+    "pc": {
+      "consoleErrors": [],
+      "pageErrors": [],
+      "http4xx5xx": []
+    },
+    "mobile": {
+      "consoleErrors": [
+        "Failed to load resource: the server responded with a status of 422 (Unprocessable Entity)"
+      ],
+      "pageErrors": [],
+      "http4xx5xx": [
+        "422 http://127.0.0.1:5173/api/whatsapp/waba/test"
+      ]
+    }
+  },
+  "shots": {
+    "pc_light": {
+      "file": "C:\\Clinic_MVP\\dental-crm\\docs\\proofs\\whatsapp-w6\\whatsapp_pc_light_1440x900.png",
+      "filename": "whatsapp_pc_light_1440x900.png",
+      "bytes": 164091,
+      "md5": "5cb1e76721d94cd487d0286adc649c74",
+      "url": "http://127.0.0.1:5173/?demo=1&role=owner#settings/integrations/whatsapp",
+      "theme": "light",
+      "viewport": {
+        "w": 1440,
+        "h": 900
+      },
+      "docScrollW": 1440,
+      "docClientW": 1440,
+      "xOverflow": false,
+      "panelRect": {
+        "x": 490,
+        "y": 51,
+        "w": 904,
+        "h": 827,
+        "bottom": 878,
+        "right": 1394,
+        "sw": 904,
+        "cw": 904
+      },
+      "formRect": {
+        "x": 522,
+        "y": 500,
+        "w": 840,
+        "h": 57,
+        "bottom": 557,
+        "right": 1362,
+        "sw": 840,
+        "cw": 840
+      },
+      "formGridTemplateColumns": "180px 490.234px 153.766px",
+      "phoneInputRect": {
+        "x": 522,
+        "y": 521,
+        "w": 180,
+        "h": 36,
+        "bottom": 557,
+        "right": 702,
+        "sw": 154,
+        "cw": 154
+      },
+      "msgInputRect": {
+        "x": 710,
+        "y": 521,
+        "w": 490,
+        "h": 36,
+        "bottom": 557,
+        "right": 1200,
+        "sw": 464,
+        "cw": 464
+      },
+      "wabaConnectBtnRect": {
+        "x": 507,
+        "y": 319,
+        "w": 180,
+        "h": 36,
+        "bottom": 355,
+        "right": 687,
+        "sw": 178,
+        "cw": 178
+      },
+      "wabaTestBtnRect": {
+        "x": 695,
+        "y": 319,
+        "w": 222,
+        "h": 36,
+        "bottom": 355,
+        "right": 917,
+        "sw": 220,
+        "cw": 220
+      },
+      "syncBtnRect": {
+        "x": 925,
+        "y": 319,
+        "w": 185,
+        "h": 36,
+        "bottom": 355,
+        "right": 1110,
+        "sw": 183,
+        "cw": 183
+      },
+      "sendTestBtnRect": {
+        "x": 1208,
+        "y": 521,
+        "w": 154,
+        "h": 36,
+        "bottom": 557,
+        "right": 1362,
+        "sw": 152,
+        "cw": 152
+      },
+      "alertBoxRect": null,
+      "alertText": null,
+      "retryBtnRect": null,
+      "duplicateToastCount": 0,
+      "duplicateToastTexts": [],
+      "primaryCtaCount": 1,
+      "primaryCtaTestIds": [
+        "whatsapp-waba-connect-btn"
+      ],
+      "hasWappiText": false,
+      "touchTargetsBelow44": [],
+      "ellipsisButtons": [],
+      "innerOverflows": [],
+      "shotConsoleErrors": [],
+      "shotPageErrors": [],
+      "shotHttp4xx5xx": []
+    },
+    "pc_dark": {
+      "file": "C:\\Clinic_MVP\\dental-crm\\docs\\proofs\\whatsapp-w6\\whatsapp_pc_dark_1440x900.png",
+      "filename": "whatsapp_pc_dark_1440x900.png",
+      "bytes": 163614,
+      "md5": "d5a891bfd2e663b050e3f8c5b359f057",
+      "url": "http://127.0.0.1:5173/?demo=1&role=owner#settings/integrations/whatsapp",
+      "theme": "dark",
+      "viewport": {
+        "w": 1440,
+        "h": 900
+      },
+      "docScrollW": 1440,
+      "docClientW": 1440,
+      "xOverflow": false,
+      "panelRect": {
+        "x": 490,
+        "y": 51,
+        "w": 904,
+        "h": 827,
+        "bottom": 878,
+        "right": 1394,
+        "sw": 904,
+        "cw": 904
+      },
+      "formRect": {
+        "x": 522,
+        "y": 500,
+        "w": 840,
+        "h": 57,
+        "bottom": 557,
+        "right": 1362,
+        "sw": 840,
+        "cw": 840
+      },
+      "formGridTemplateColumns": "180px 490.234px 153.766px",
+      "phoneInputRect": {
+        "x": 522,
+        "y": 521,
+        "w": 180,
+        "h": 36,
+        "bottom": 557,
+        "right": 702,
+        "sw": 154,
+        "cw": 154
+      },
+      "msgInputRect": {
+        "x": 710,
+        "y": 521,
+        "w": 490,
+        "h": 36,
+        "bottom": 557,
+        "right": 1200,
+        "sw": 464,
+        "cw": 464
+      },
+      "wabaConnectBtnRect": {
+        "x": 507,
+        "y": 319,
+        "w": 180,
+        "h": 36,
+        "bottom": 355,
+        "right": 687,
+        "sw": 178,
+        "cw": 178
+      },
+      "wabaTestBtnRect": {
+        "x": 695,
+        "y": 319,
+        "w": 222,
+        "h": 36,
+        "bottom": 355,
+        "right": 917,
+        "sw": 220,
+        "cw": 220
+      },
+      "syncBtnRect": {
+        "x": 925,
+        "y": 319,
+        "w": 185,
+        "h": 36,
+        "bottom": 355,
+        "right": 1110,
+        "sw": 183,
+        "cw": 183
+      },
+      "sendTestBtnRect": {
+        "x": 1208,
+        "y": 521,
+        "w": 154,
+        "h": 36,
+        "bottom": 557,
+        "right": 1362,
+        "sw": 152,
+        "cw": 152
+      },
+      "alertBoxRect": null,
+      "alertText": null,
+      "retryBtnRect": null,
+      "duplicateToastCount": 0,
+      "duplicateToastTexts": [],
+      "primaryCtaCount": 1,
+      "primaryCtaTestIds": [
+        "whatsapp-waba-connect-btn"
+      ],
+      "hasWappiText": false,
+      "touchTargetsBelow44": [],
+      "ellipsisButtons": [],
+      "innerOverflows": [],
+      "shotConsoleErrors": [],
+      "shotPageErrors": [],
+      "shotHttp4xx5xx": []
+    },
+    "mobile_light": {
+      "file": "C:\\Clinic_MVP\\dental-crm\\docs\\proofs\\whatsapp-w6\\whatsapp_mobile_light_390x844.png",
+      "filename": "whatsapp_mobile_light_390x844.png",
+      "bytes": 50387,
+      "md5": "6c303f4490ad7b2f6dd3ca45d00fac67",
+      "url": "http://127.0.0.1:5173/?demo=1&role=owner#settings/integrations/whatsapp",
+      "theme": "light",
+      "viewport": {
+        "w": 390,
+        "h": 844
+      },
+      "docScrollW": 390,
+      "docClientW": 390,
+      "xOverflow": false,
+      "panelRect": {
+        "x": 24,
+        "y": -480,
+        "w": 342,
+        "h": 1567,
+        "bottom": 1087,
+        "right": 366,
+        "sw": 342,
+        "cw": 342
+      },
+      "formRect": {
+        "x": 33,
+        "y": 359,
+        "w": 324,
+        "h": 190,
+        "bottom": 549,
+        "right": 357,
+        "sw": 324,
+        "cw": 324
+      },
+      "formGridTemplateColumns": "324px",
+      "phoneInputRect": {
+        "x": 33,
+        "y": 380,
+        "w": 324,
+        "h": 44,
+        "bottom": 424,
+        "right": 357,
+        "sw": 298,
+        "cw": 298
+      },
+      "msgInputRect": {
+        "x": 33,
+        "y": 453,
+        "w": 324,
+        "h": 44,
+        "bottom": 497,
+        "right": 357,
+        "sw": 298,
+        "cw": 298
+      },
+      "wabaConnectBtnRect": {
+        "x": 24,
+        "y": 20,
+        "w": 202,
+        "h": 44,
+        "bottom": 64,
+        "right": 226,
+        "sw": 200,
+        "cw": 200
+      },
+      "wabaTestBtnRect": {
+        "x": 24,
+        "y": 72,
+        "w": 250,
+        "h": 44,
+        "bottom": 116,
+        "right": 274,
+        "sw": 248,
+        "cw": 248
+      },
+      "syncBtnRect": {
+        "x": 24,
+        "y": 124,
+        "w": 208,
+        "h": 44,
+        "bottom": 168,
+        "right": 232,
+        "sw": 206,
+        "cw": 206
+      },
+      "sendTestBtnRect": {
+        "x": 33,
+        "y": 505,
+        "w": 324,
+        "h": 44,
+        "bottom": 549,
+        "right": 357,
+        "sw": 322,
+        "cw": 322
+      },
+      "alertBoxRect": null,
+      "alertText": null,
+      "retryBtnRect": null,
+      "duplicateToastCount": 0,
+      "duplicateToastTexts": [],
+      "primaryCtaCount": 1,
+      "primaryCtaTestIds": [
+        "whatsapp-waba-connect-btn"
+      ],
+      "hasWappiText": false,
+      "touchTargetsBelow44": [],
+      "ellipsisButtons": [],
+      "innerOverflows": [],
+      "shotConsoleErrors": [],
+      "shotPageErrors": [],
+      "shotHttp4xx5xx": []
+    },
+    "mobile_dark": {
+      "file": "C:\\Clinic_MVP\\dental-crm\\docs\\proofs\\whatsapp-w6\\whatsapp_mobile_dark_390x844.png",
+      "filename": "whatsapp_mobile_dark_390x844.png",
+      "bytes": 51846,
+      "md5": "b03107f79fb009019776fd3f4d77d432",
+      "url": "http://127.0.0.1:5173/?demo=1&role=owner#settings/integrations/whatsapp",
+      "theme": "dark",
+      "viewport": {
+        "w": 390,
+        "h": 844
+      },
+      "docScrollW": 390,
+      "docClientW": 390,
+      "xOverflow": false,
+      "panelRect": {
+        "x": 24,
+        "y": -480,
+        "w": 342,
+        "h": 1567,
+        "bottom": 1087,
+        "right": 366,
+        "sw": 342,
+        "cw": 342
+      },
+      "formRect": {
+        "x": 33,
+        "y": 359,
+        "w": 324,
+        "h": 190,
+        "bottom": 549,
+        "right": 357,
+        "sw": 324,
+        "cw": 324
+      },
+      "formGridTemplateColumns": "324px",
+      "phoneInputRect": {
+        "x": 33,
+        "y": 380,
+        "w": 324,
+        "h": 44,
+        "bottom": 424,
+        "right": 357,
+        "sw": 298,
+        "cw": 298
+      },
+      "msgInputRect": {
+        "x": 33,
+        "y": 453,
+        "w": 324,
+        "h": 44,
+        "bottom": 497,
+        "right": 357,
+        "sw": 298,
+        "cw": 298
+      },
+      "wabaConnectBtnRect": {
+        "x": 24,
+        "y": 20,
+        "w": 202,
+        "h": 44,
+        "bottom": 64,
+        "right": 226,
+        "sw": 200,
+        "cw": 200
+      },
+      "wabaTestBtnRect": {
+        "x": 24,
+        "y": 72,
+        "w": 250,
+        "h": 44,
+        "bottom": 116,
+        "right": 274,
+        "sw": 248,
+        "cw": 248
+      },
+      "syncBtnRect": {
+        "x": 24,
+        "y": 124,
+        "w": 208,
+        "h": 44,
+        "bottom": 168,
+        "right": 232,
+        "sw": 206,
+        "cw": 206
+      },
+      "sendTestBtnRect": {
+        "x": 33,
+        "y": 505,
+        "w": 324,
+        "h": 44,
+        "bottom": 549,
+        "right": 357,
+        "sw": 322,
+        "cw": 322
+      },
+      "alertBoxRect": null,
+      "alertText": null,
+      "retryBtnRect": null,
+      "duplicateToastCount": 0,
+      "duplicateToastTexts": [],
+      "primaryCtaCount": 1,
+      "primaryCtaTestIds": [
+        "whatsapp-waba-connect-btn"
+      ],
+      "hasWappiText": false,
+      "touchTargetsBelow44": [],
+      "ellipsisButtons": [],
+      "innerOverflows": [],
+      "shotConsoleErrors": [],
+      "shotPageErrors": [],
+      "shotHttp4xx5xx": []
+    },
+    "mobile_light_error": {
+      "file": "C:\\Clinic_MVP\\dental-crm\\docs\\proofs\\whatsapp-w6\\whatsapp_error_mobile_light_390x844.png",
+      "filename": "whatsapp_error_mobile_light_390x844.png",
+      "bytes": 51654,
+      "md5": "f14951645e0ba32c6009c7515c6c0276",
+      "url": "http://127.0.0.1:5173/?demo=1&role=owner#settings/integrations/whatsapp",
+      "theme": "light",
+      "viewport": {
+        "w": 390,
+        "h": 844
+      },
+      "docScrollW": 390,
+      "docClientW": 390,
+      "xOverflow": false,
+      "panelRect": {
+        "x": 24,
+        "y": -296,
+        "w": 342,
+        "h": 1697,
+        "bottom": 1401,
+        "right": 366,
+        "sw": 342,
+        "cw": 342
+      },
+      "formRect": {
+        "x": 33,
+        "y": 673,
+        "w": 324,
+        "h": 190,
+        "bottom": 863,
+        "right": 357,
+        "sw": 324,
+        "cw": 324
+      },
+      "formGridTemplateColumns": "324px",
+      "phoneInputRect": {
+        "x": 33,
+        "y": 694,
+        "w": 324,
+        "h": 44,
+        "bottom": 738,
+        "right": 357,
+        "sw": 298,
+        "cw": 298
+      },
+      "msgInputRect": {
+        "x": 33,
+        "y": 767,
+        "w": 324,
+        "h": 44,
+        "bottom": 811,
+        "right": 357,
+        "sw": 298,
+        "cw": 298
+      },
+      "wabaConnectBtnRect": {
+        "x": 24,
+        "y": 204,
+        "w": 202,
+        "h": 44,
+        "bottom": 248,
+        "right": 226,
+        "sw": 200,
+        "cw": 200
+      },
+      "wabaTestBtnRect": {
+        "x": 24,
+        "y": 256,
+        "w": 250,
+        "h": 44,
+        "bottom": 300,
+        "right": 274,
+        "sw": 248,
+        "cw": 248
+      },
+      "syncBtnRect": {
+        "x": 24,
+        "y": 308,
+        "w": 208,
+        "h": 44,
+        "bottom": 352,
+        "right": 232,
+        "sw": 206,
+        "cw": 206
+      },
+      "sendTestBtnRect": {
+        "x": 33,
+        "y": 819,
+        "w": 324,
+        "h": 44,
+        "bottom": 863,
+        "right": 357,
+        "sw": 322,
+        "cw": 322
+      },
+      "alertBoxRect": {
+        "x": 24,
+        "y": 362,
+        "w": 342,
+        "h": 120,
+        "bottom": 482,
+        "right": 366,
+        "sw": 340,
+        "cw": 340
+      },
+      "alertText": "Проверка подключения не прошла Ключ доступа не принят сервером WhatsApp. Проверьте значение и повторите. Повторить",
+      "retryBtnRect": {
+        "x": 37,
+        "y": 429,
+        "w": 316,
+        "h": 44,
+        "bottom": 473,
+        "right": 353,
+        "sw": 314,
+        "cw": 314
+      },
+      "duplicateToastCount": 0,
+      "duplicateToastTexts": [],
+      "primaryCtaCount": 1,
+      "primaryCtaTestIds": [
+        "whatsapp-waba-connect-btn"
+      ],
+      "hasWappiText": false,
+      "touchTargetsBelow44": [],
+      "ellipsisButtons": [],
+      "innerOverflows": [],
+      "shotConsoleErrors": [
+        "Failed to load resource: the server responded with a status of 422 (Unprocessable Entity)"
+      ],
+      "shotPageErrors": [],
+      "shotHttp4xx5xx": [
+        "422 http://127.0.0.1:5173/api/whatsapp/waba/test"
+      ],
+      "simulatedRoute422": "/api/whatsapp/waba/test"
+    }
+  }
+}

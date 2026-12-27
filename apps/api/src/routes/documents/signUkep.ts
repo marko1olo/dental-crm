@@ -18,6 +18,7 @@ import {
 import { documentSignatures, generatedDocuments } from "../../db/schema.js";
 import { getRequestIdentity } from "../../security/identity.js";
 import { evaluateClinicalAccess } from "../../security/medicalSecrecyWarden.js";
+import { clinicTimeZone } from "../../services/reports/managerReports/timezone.js";
 import { roleHasPermissionWithOverrides } from "../../security/permissions.js";
 import { fetchRoleMatrixOverrides } from "../../security/permissionsModules/permissionGuards.js";
 import {
@@ -285,12 +286,15 @@ export async function register(app: FastifyInstance) {
 						)
 						.limit(1);
 
+					const clinicTz = await clinicTimeZone(orgId, tx);
+
 					return {
 						kind: "ok" as const,
 						doc,
 						isSignatureReplayed: Boolean(replayed),
 						actorUserId: identity.userId ?? null,
 						staffRole,
+						clinicTz,
 					};
 				});
 
@@ -298,7 +302,7 @@ export async function register(app: FastifyInstance) {
 					return reply.code(readCheck.statusCode).send(readCheck.body);
 				}
 
-				const { doc, isSignatureReplayed, actorUserId, staffRole } = readCheck;
+				const { doc, isSignatureReplayed, actorUserId, staffRole, clinicTz } = readCheck;
 
 				const signatureValidation = validateGostCmsPkcs7Signature(pkcs7Signature);
 				if (!signatureValidation.valid) {
@@ -344,18 +348,26 @@ export async function register(app: FastifyInstance) {
 					parsedBody.data.certificateSerialNumber || doc.doctorCertSerial;
 				let certSubject =
 					parsedBody.data.certificateSubject || doc.doctorCertSubject;
+				let cmsValidFrom: string | undefined;
+				let cmsValidTo: string | undefined;
 
-				if (!certSerial) {
+				if (!certSerial || !parsedBody.data.validFrom || !parsedBody.data.validTo) {
 					try {
 						const derBuffer = Buffer.from(pkcs7Signature, "base64");
 						const meta = extractGostCmsMetadata(derBuffer);
-						if (meta.certificateSerialNumber) {
+						if (!certSerial && meta.certificateSerialNumber) {
 							certSerial = meta.certificateSerialNumber;
+						}
+						if (meta.validFromIso) {
+							cmsValidFrom = meta.validFromIso;
+						}
+						if (meta.validToIso) {
+							cmsValidTo = meta.validToIso;
 						}
 					} catch (derErr) {
 						req.log.warn(
 							{ err: derErr, documentId: id },
-							"[DocumentSignUkep] Не удалось извлечь серийный номер из DER CMS",
+							"[DocumentSignUkep] Не удалось извлечь метаданные сертификата из DER CMS",
 						);
 					}
 				}
@@ -382,21 +394,20 @@ export async function register(app: FastifyInstance) {
 				if (doc.status === "issued" && doc.issuedSnapshotSha256) {
 					const snapshotHtml = await readIssuedDocumentSnapshot(doc);
 					if (snapshotHtml) {
-						const validFrom =
-							parsedBody.data.validFrom ??
-							doc.issuedAt?.toISOString() ??
-							now.toISOString();
-						const validToDate = new Date(validFrom);
-						validToDate.setFullYear(validToDate.getFullYear() + 1);
+						const effectiveIssuer = parsedBody.data.certificateIssuer?.trim();
+						const effectiveValidFrom =
+							parsedBody.data.validFrom?.trim() || cmsValidFrom;
+						const effectiveValidTo =
+							parsedBody.data.validTo?.trim() || cmsValidTo;
+						const effectiveTimeZone = clinicTz?.trim() || undefined;
 
 						const stampHtml = renderDigitalSignatureStampHtml({
 							certificateSerialNumber: certSerial,
 							certificateSubject: certSubject,
-							certificateIssuer:
-								parsedBody.data.certificateIssuer ??
-								"Головной УЦ Минцифры России (ГОСТ Р 34.10-2012)",
-							validFrom,
-							validTo: parsedBody.data.validTo ?? validToDate.toISOString(),
+							...(effectiveIssuer ? { certificateIssuer: effectiveIssuer } : {}),
+							...(effectiveValidFrom ? { validFrom: effectiveValidFrom } : {}),
+							...(effectiveValidTo ? { validTo: effectiveValidTo } : {}),
+							...(effectiveTimeZone ? { timeZone: effectiveTimeZone } : {}),
 							signedAt: signedAtDate.toISOString(),
 							signatureType: parsedBody.data.signatureType ?? "ukep",
 							documentId: doc.id,
