@@ -545,14 +545,34 @@ export function reconstructPanoramicView(
 		colZOffsetVox.fill(0, 0, outW);
 	}
 
+	const isSingleSlice = projectionMode === "slice" || projectionMode === "single";
+	const isFilmOpg = projectionMode === "film_opg" || projectionMode === "film";
+	const isRaySum = isFilmOpg || projectionMode === "ray_sum" || projectionMode === "raysum" || projectionMode === "blend";
+	const isMinIp = projectionMode === "minip";
+	const isAverage = projectionMode === "average";
+	const hasExplicitSoftKnee =
+		options.useSoftKnee === true ||
+		options.softKnee === true ||
+		(typeof options.softKnee === "object" && Boolean(options.softKnee?.enabled));
+	const isManualLinearWindow =
+		options.autoExposure === false && !isFilmOpg && !hasExplicitSoftKnee;
+
 	const effectiveWW = windowWidth ?? (volume.defaultWindowWidth && volume.defaultWindowWidth >= 1000 ? volume.defaultWindowWidth : 4025);
 	const effectiveWL = windowLevel ?? (volume.defaultWindowLevel && volume.defaultWindowLevel >= -200 && volume.defaultWindowLevel <= 2500 ? volume.defaultWindowLevel : 525);
-	const effectiveGamma = options.gamma ?? 1.50;
+	const effectiveGamma = options.gamma ?? (isManualLinearWindow ? 1.0 : 1.50);
 	const effectiveSoftKnee = options.useSoftKnee !== undefined
 		? (options.useSoftKnee
 			? { peakEnamel: options.softKneeCeiling ?? 215, airCutoffHU: options.airCutoffHU ?? -500, enabled: true }
-			: { airCutoffHU: options.airCutoffHU ?? -500, enabled: false })
-		: (options.softKnee ?? { airCutoffHU: options.airCutoffHU ?? -500, enabled: false });
+			: options.airCutoffHU !== undefined
+				? { airCutoffHU: options.airCutoffHU, enabled: false }
+				: { enabled: false })
+		: options.softKnee !== undefined
+			? options.softKnee
+			: options.airCutoffHU !== undefined
+				? { airCutoffHU: options.airCutoffHU, enabled: false }
+				: isManualLinearWindow
+					? { enabled: false }
+					: { airCutoffHU: -500, enabled: false };
 	const lut = get16BitLut(effectiveWW, effectiveWL, invert, effectiveGamma, effectiveSoftKnee);
 
 	panoScratchSampleVx = acquireFloat64Scratch(panoScratchSampleVx, numSlab);
@@ -568,13 +588,8 @@ export function reconstructPanoramicView(
 		: 0.72;
 	const halfTotalLen = totalLengthMm > 0 ? totalLengthMm / 2.0 : 50.0;
 
-	const airCutoffVal = options.airCutoffHU ?? -500;
+	const airCutoffVal = options.airCutoffHU ?? (isManualLinearWindow ? -1000 : -500);
 	const softVacHU = Math.min(-950, airCutoffVal - 450);
-	const isSingleSlice = projectionMode === "slice" || projectionMode === "single";
-	const isFilmOpg = projectionMode === "film_opg" || projectionMode === "film";
-	const isRaySum = isFilmOpg || projectionMode === "ray_sum" || projectionMode === "raysum" || projectionMode === "blend";
-	const isMinIp = projectionMode === "minip";
-	const isAverage = projectionMode === "average";
 	const gaussWeights = computeGaussianTroughWeights(numSlab, 0.62);
 	let filmHuField: Float32Array | null = null;
 	if (isRaySum || isSingleSlice) {
@@ -751,10 +766,6 @@ export function reconstructPanoramicView(
 
 	if (filmHuField) {
 		const autoMode: PanoramicAutoExposureMode = isSingleSlice ? "slice" : isFilmOpg ? "film_opg" : "ray_sum";
-		const hasExplicitSoftKnee =
-			options.useSoftKnee === true ||
-			options.softKnee === true ||
-			(typeof options.softKnee === "object" && Boolean(options.softKnee?.enabled));
 		const autoExp =
 			options.autoExposure !== false && !invert && !hasExplicitSoftKnee
 				? computeAutoExposureForPanoramicHu(filmHuField, outW * outH, {
@@ -768,7 +779,7 @@ export function reconstructPanoramicView(
 		const toneSoftVac = autoExp ? autoExp.softVacHU : softVacHU;
 		const toneWW = autoExp ? autoExp.windowWidth : effectiveWW;
 		const toneWL = autoExp ? autoExp.windowLevel : effectiveWL;
-		const filmGamma = Math.max(0.2, autoExp ? autoExp.gamma : (options.gamma ?? 1.12));
+		const filmGamma = Math.max(0.2, autoExp ? autoExp.gamma : (options.gamma ?? (isManualLinearWindow ? 1.0 : 1.12)));
 
 		const sharpened =
 			!isSingleSlice && !coarsePreview && (isRaySum || options.sharpen || (options.sharpenAmount ?? 0) > 0.01)
@@ -777,16 +788,17 @@ export function reconstructPanoramicView(
 						gain: isFilmOpg
 							? 0.78
 							: clampVal(options.sharpenAmount !== undefined ? options.sharpenAmount * 1.25 : 0.78, 0, 1.2),
-						airCutoffHU: toneAirCutoff + 20,
+						airCutoffHU: isManualLinearWindow && options.airCutoffHU === undefined ? -1000 : toneAirCutoff + 20,
 					})
 				: filmHuField;
-		const useFilmShoulder = isFilmOpg || isSingleSlice || !hasExplicitSoftKnee;
+		const useFilmShoulder = (isFilmOpg || isSingleSlice || !hasExplicitSoftKnee) && !isManualLinearWindow;
+		const enforceSoftVacFloor = !isManualLinearWindow || options.airCutoffHU !== undefined;
 		for (let i = 0; i < outW * outH; i++) {
 			const hu = sharpened[i] ?? -1000;
 			let gray: number;
 			if (useFilmShoulder && !invert) {
 				gray = Math.round(computeFilmOpgSoftAirTone(hu, toneWW, toneWL, filmGamma, toneAirCutoff) * 255);
-			} else if (hu <= toneSoftVac) {
+			} else if (enforceSoftVacFloor && hu <= toneSoftVac) {
 				gray = invert ? 10 : 0;
 			} else {
 				gray = lut[(Math.round(hu) + 32768) & 0xffff] ?? 0;
@@ -797,9 +809,17 @@ export function reconstructPanoramicView(
 			pixelBuffer[idx + 2] = gray;
 			pixelBuffer[idx + 3] = 255;
 		}
-		if (useFilmShoulder && !invert && !coarsePreview && autoExp && autoExp.localContrastAmount > 0.005) {
-			applyPanoramicLocalContrastRgba(pixelBuffer, outW, outH, autoExp.localContrastAmount);
+		const localContrastMix = autoExp
+			? (useFilmShoulder ? autoExp.localContrastAmount : 0)
+			: (options.localContrastAmount ?? 0);
+		if (!invert && !coarsePreview && localContrastMix > 0.005) {
+			applyPanoramicLocalContrastRgba(pixelBuffer, outW, outH, localContrastMix);
 		}
+	} else if (!invert && !coarsePreview && (options.localContrastAmount ?? 0) > 0.005) {
+		applyPanoramicLocalContrastRgba(pixelBuffer, outW, outH, options.localContrastAmount ?? 0, {
+			sinusProtectLow: 6,
+			sinusProtectHigh: 28,
+		});
 	}
 
 	const toothMarkers = calculateToothMarkersOnPano(panoArchCurve, vectorField, totalLengthMm, outW);

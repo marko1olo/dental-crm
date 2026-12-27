@@ -243,6 +243,30 @@ export interface SoftKneeConfig {
 	readonly enabled?: boolean;
 }
 
+/**
+ * Smoothly blends ambient air below -600 HU down to anti-blinding charcoal (10/255)
+ * across [-950 .. -600 HU] so inverted views keep deep dark vacuum without creating
+ * jagged #000 holes next to #FFF sinus mucosa. Preserves exact inversion for HU >= -600
+ * and keeps <= -950 HU vacuum at 10.
+ */
+function applyInvertedDarkAirRamp(lut: Uint8Array): void {
+	const rampStartHu = -950;
+	const rampEndHu = -600;
+	const startIdx = Math.max(0, Math.min(65536, Math.floor(rampStartHu + 32768)));
+	const endIdx = Math.max(startIdx + 1, Math.min(65536, Math.floor(rampEndHu + 32768)));
+	const darkAir = 10;
+	const targetEdgeVal = lut[endIdx] ?? 255;
+	for (let i = 0; i <= startIdx; i++) {
+		lut[i] = darkAir;
+	}
+	const span = endIdx - startIdx;
+	for (let i = startIdx + 1; i < endIdx; i++) {
+		const t = (i - startIdx) / span;
+		const smooth = t * t * (3 - 2 * t);
+		lut[i] = Math.round(darkAir + (targetEdgeVal - darkAir) * smooth);
+	}
+}
+
 export function generate16BitLut(
 	windowWidth: number,
 	windowLevel: number,
@@ -318,10 +342,7 @@ export function generate16BitLut(
 		}
 
 		if (invert) {
-			const darkAirThresholdIdx = Math.max(0, Math.min(65536, Math.floor(-600 + 32768)));
-			for (let i = 0; i < darkAirThresholdIdx; i++) {
-				lut[i] = 10;
-			}
+			applyInvertedDarkAirRamp(lut);
 		}
 
 		return lut;
@@ -354,12 +375,9 @@ export function generate16BitLut(
 		}
 	}
 
-	// Invert LUT: keep ambient air voxels (HU < -600) deep dark (#090d16) to eliminate white background blinding
+	// Invert LUT: smoothly fade extreme vacuum (<= -950 HU) to dark charcoal (10) with zero cliff at -600 HU
 	if (invert) {
-		const darkAirThresholdIdx = Math.max(0, Math.min(65536, Math.floor(-600 + 32768)));
-		for (let i = 0; i < darkAirThresholdIdx; i++) {
-			lut[i] = 10;
-		}
+		applyInvertedDarkAirRamp(lut);
 	}
 
 	return lut;

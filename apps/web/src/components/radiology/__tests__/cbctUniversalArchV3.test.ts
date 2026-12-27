@@ -379,7 +379,7 @@ describe("Universal CBCT Auto-Arch V3 Physics & Taxonomy Suite", () => {
 		assert.equal(h2.length, 2);
 		assert.equal(h3.length, 3);
 		assert.equal(h5.length, 5);
-		assert.ok(h5[0]?.label.includes("(17)"));
+		assert.ok(h5[0]?.label.includes("(18)"));
 		assert.equal(expandMagneticControlPointsTo16(h2).length, 16);
 		assert.equal(expandMagneticControlPointsTo16(h3).length, 16);
 

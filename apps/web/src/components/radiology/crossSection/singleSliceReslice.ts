@@ -60,7 +60,7 @@ export function extractSingleCrossSectionSlice(
 			: new Int16Array(reqHuElements);
 		const lut = options.lut ?? get16BitLut(windowWidth, windowLevel, invert, gamma, softKnee ? { enabled: true, airCutoffHU } : { enabled: false, airCutoffHU });
 
-		rasterizeCrossSectionSoftware({ volume, basis, lut, pixelData, rawHuData });
+		rasterizeCrossSectionSoftware({ volume, basis, lut, pixelData, rawHuData, slabMode, slabThicknessMm });
 	}
 
 	const safeDistMm = Number(distanceAlongArchMm.toFixed(2));

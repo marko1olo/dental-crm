@@ -118,6 +118,20 @@ describe("16-Bit Look-Up Table (LUT) Window/Level Contrast Engine Suite", () => 
 				);
 			}
 		});
+
+		it("eliminates the -600 HU step discontinuity on invert=true with a smooth dark-air ramp", () => {
+			const invLut = generate16BitLut(2600, 480, true, 1.0);
+			// External vacuum <= -950 HU stays dark anti-blinding charcoal (10)
+			assert.equal(invLut[-1000 + 32768], 10);
+			assert.equal(invLut[-950 + 32768], 10);
+			// Smooth transition across [-950 .. -600 HU]: zero cliff jump!
+			let maxStep = 0;
+			for (let hu = -999; hu <= 3000; hu++) {
+				const d = Math.abs((invLut[hu + 32768] ?? 0) - (invLut[hu - 1 + 32768] ?? 0));
+				if (d > maxStep) maxStep = d;
+			}
+			assert.ok(maxStep <= 3, `Inverted LUT must have zero cliff discontinuity across [-999..+3000 HU], got maxStep=${maxStep}`);
+		});
 	});
 
 	describe("3. Gamma Non-Linear Transfer Curve", () => {

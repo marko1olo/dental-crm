@@ -8,3 +8,4 @@ export * from "./VisiographHotFolderToast.js";
 export * from "./DirectRvgCaptureModal.js";
 export * from "./RadiologyPatientSearchModal.js";
 export { RadiologyConsultationSplit as VisiographComparisonModal, RadiologyConsultationSplit } from "./RadiologyConsultationSplit.js";
+export * from "./scout/cbctV3DiagnosticPackBuilder.js";

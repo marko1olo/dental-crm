@@ -69,19 +69,19 @@ function buildFullArchPointDefs(
 	}
 	if (isMaxilla) {
 		return [
-			{ index: 0, anchorIdx: 0, role: "right_molar", label: "Моляр П (17)" },
+			{ index: 0, anchorIdx: 0, role: "right_molar", label: "Моляр П (18)" },
 			{ index: 1, anchorIdx: 4, role: "right_canine", label: "Клык П (13)" },
 			{ index: 2, anchorIdx: 7, role: "incisal_midline", label: "Центр резцов" },
 			{ index: 3, anchorIdx: 11, role: "left_canine", label: "Клык Л (23)" },
-			{ index: 4, anchorIdx: 15, role: "left_molar", label: "Моляр Л (27)" },
+			{ index: 4, anchorIdx: 15, role: "left_molar", label: "Моляр Л (28)" },
 		];
 	}
 	return [
-		{ index: 0, anchorIdx: 0, role: "right_molar", label: "Моляр П (47)" },
+		{ index: 0, anchorIdx: 0, role: "right_molar", label: "Моляр П (48)" },
 		{ index: 1, anchorIdx: 4, role: "right_canine", label: "Клык П (43)" },
 		{ index: 2, anchorIdx: 7, role: "incisal_midline", label: "Центр резцов" },
 		{ index: 3, anchorIdx: 11, role: "left_canine", label: "Клык Л (33)" },
-		{ index: 4, anchorIdx: 15, role: "left_molar", label: "Моляр Л (37)" },
+		{ index: 4, anchorIdx: 15, role: "left_molar", label: "Моляр Л (38)" },
 	];
 }
 
