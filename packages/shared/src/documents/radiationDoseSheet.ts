@@ -104,7 +104,7 @@ export function calculateAnnualRadiationDose(
 	const totalMksv = Number((totalMsv * 1000).toFixed(1));
 
 	let safetyZone: RadiationSafetyAssessment["safetyZone"] = "green_optimal";
-	let safetyZoneLabel = "Зеленая зона (< 0.5 мЗв/год) — Оптимальный безопасный уровень.";
+	let safetyZoneLabel = "Зелёная зона (< 0,5 мЗв/год) — оптимальный безопасный уровень.";
 	let safetyRecommendation = "Накопленная лучевая нагрузка находится в пределах фоновых нормативных значений СанПиН.";
 	let riskCategory: RadiationSafetyAssessment["riskCategory"] = "safe";
 

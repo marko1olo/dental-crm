@@ -543,8 +543,8 @@ export async function handleAppointmentCallback(
 		actionName = "telegram_appointment_confirmed";
 		toastText = "✅ Запись подтверждена! Ждём вас в клинике.";
 		replyText = orgName
-			? `✅ Вы успешно подтвердили запись на приём. Будем рады видеть вас в клинике «${orgName}»!`
-			: "✅ Вы успешно подтвердили запись на приём. Будем рады видеть вас в клинике!";
+			? `✅ Запись на приём подтверждена. Ждём вас в клинике «${orgName}».`
+			: "✅ Запись на приём подтверждена. Ждём вас в клинике.";
 		shouldBroadcastStatus = "confirmed";
 	} else if (parsed.action === "cancel") {
 		actionName = "telegram_appointment_cancelled";

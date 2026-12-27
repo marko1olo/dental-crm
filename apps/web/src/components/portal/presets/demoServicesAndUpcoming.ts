@@ -15,12 +15,12 @@ export const SAMPLE_BOOKING_SERVICES: BookingService[] = [
 	{
 		id: "srv-hygiene-airflow",
 		code804n: "A16.07.051",
-		titleRu: "Комплексная гигиена полости рта AirFlow + ультразвук EMS",
+		titleRu: "Комплексная гигиена полости рта и ультразвук",
 		specialtyCategory: "hygiene",
 		durationMinutes: 60,
 		priceRub: 6500,
 		isFreeConsultation: false,
-		descriptionRu: "Удаление зубного камня ультразвуком Piezon, бережная полировка порошком эритритол AirFlow, ремотерапия.",
+		descriptionRu: "Удаление зубного камня ультразвуком, бережная воздушно-абразивная полировка, ремотерапия.",
 		badgeRu: "Популярно",
 	},
 	{

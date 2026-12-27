@@ -64,7 +64,7 @@ export const ChairsideBomChips: React.FC<ChairsideBomChipsProps> = ({
 			const hasSoftOverdraft = Boolean(res.isOverdraft || res.hasOverdraft);
 			showToast(
 				hasSoftOverdraft
-					? "Расходники списаны по техкарте (часть позиций ушла в мягкий овердрафт)"
+					? "Расходники списаны по техкарте (часть позиций — в минус)"
 					: "Расходники списаны по техкарте",
 				"success",
 				2500,

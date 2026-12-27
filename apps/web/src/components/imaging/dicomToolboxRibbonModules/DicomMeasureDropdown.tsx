@@ -94,7 +94,7 @@ export const DicomMeasureDropdown: React.FC<DicomMeasureDropdownProps> = ({
 				variant="ghost"
 				size="sm"
 				onClick={() => {
-					showToast("Режим стрелки-аннотации активирован: кликните на очаг", "info");
+					showToast("Режим стрелки-аннотации включён: нажмите на очаг", "info");
 					onClose();
 				}}
 				className="w-full !justify-start px-2 py-1.5 text-[13px] font-medium"

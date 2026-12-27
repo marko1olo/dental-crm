@@ -342,7 +342,7 @@ export async function processAppointmentConfirmation(
 	});
 
 	const clinicLocationPhrase = clinicName ? `в клинике «${clinicName}»` : "в нашей клинике";
-	const receiptText = `Спасибо, ${patient.fullName}! Ваша запись на ${dateStr} успешно подтверждена. Ждём вас ${clinicLocationPhrase}!`;
+	const receiptText = `Спасибо, ${patient.fullName}! Запись на ${dateStr} подтверждена. Ждём вас ${clinicLocationPhrase}.`;
 
 	const eventId = await withTenantWriteCtx(organizationId, async (tx) => {
 		await tx

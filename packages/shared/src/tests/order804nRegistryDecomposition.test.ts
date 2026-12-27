@@ -25,6 +25,7 @@ import {
 	THERAPEUTIC_AND_DIAGNOSTIC_804N_CATALOG,
 	THERAPEUTIC_AND_DIAGNOSTIC_BASE_CATALOG,
 	PEDIATRIC_804N_CATALOG,
+	RADIOLOGY_804N_CATALOG,
 	SURGICAL_804N_CATALOG,
 	ORTHO_AND_PROSTHETIC_804N_CATALOG,
 	SURGICAL_AND_ORTHO_804N_CATALOG,
@@ -37,9 +38,19 @@ import { matchOrder804nNomenclature } from "../pricelist/matcher804n.js";
 
 describe("Minzdrav Order 804n Statutory Registry Decomposition Suite (6G Live SUT)", () => {
 	it("1. Behavioral Conservation: exact count and identity between facade and registry", () => {
-		assert.equal(ORDER_804N_STATUTORY_REGISTRY.length, 74, "Registry must contain statutory services");
-		assert.equal(FACADE_REGISTRY.length, 74, "Facade must export statutory services");
+		assert.equal(ORDER_804N_STATUTORY_REGISTRY.length, 76, "Registry must contain statutory services");
+		assert.equal(FACADE_REGISTRY.length, 76, "Facade must export statutory services");
 		assert.deepEqual(FACADE_REGISTRY, ORDER_804N_STATUTORY_REGISTRY, "Facade and decomposed registry must be 100% identical");
+		assert.equal(
+			new Set(RADIOLOGY_804N_CATALOG.map((s) => s.code)).size,
+			RADIOLOGY_804N_CATALOG.length,
+			"Radiology catalog must not contain duplicate statutory codes",
+		);
+		assert.ok(ORDER_804N_STATUTORY_REGISTRY.some((s) => s.code === "A06.07.004" && /Ортопантомография/i.test(s.title)), "Must map A06.07.004 to OPTG");
+		assert.ok(ORDER_804N_STATUTORY_REGISTRY.some((s) => s.code === "A06.07.007" && /прикус/i.test(s.title)), "Must map A06.07.007 to bite-wing");
+		assert.ok(ORDER_804N_STATUTORY_REGISTRY.some((s) => s.code === "A06.07.010" && /челюстно-лицевой/i.test(s.title) && !/ОПТГ/i.test(s.title)), "Must map A06.07.010 to maxillofacial RVG, not OPTG");
+		assert.ok(ORDER_804N_STATUTORY_REGISTRY.some((s) => s.code === "A06.07.012" && /Радиовизиография/i.test(s.title)), "Must include A06.07.012 digital RVG");
+		assert.ok(ORDER_804N_STATUTORY_REGISTRY.some((s) => s.code === "A06.07.013" && /Компьютерная томография/i.test(s.title)), "Must map A06.07.013 to CBCT");
 		assert.ok(ORDER_804N_STATUTORY_REGISTRY.some((s) => s.code === "A16.07.039"), "Must include A16.07.039 closed curettage");
 		assert.ok(ORDER_804N_STATUTORY_REGISTRY.some((s) => s.code === "A11.07.010"), "Must include A11.07.010 pocket medication");
 		assert.equal(ORDER_804N_STATUTORY_REGISTRY.some((s) => s.code === "A16.07.018"), false, "Must not include bogus A16.07.018 curettage duplicate");
@@ -49,9 +60,9 @@ describe("Minzdrav Order 804n Statutory Registry Decomposition Suite (6G Live SU
 	});
 
 	it("2. Layer 1 Catalog Partitioning: exact subcatalog sizes and completeness", () => {
-		assert.equal(THERAPEUTIC_AND_DIAGNOSTIC_BASE_CATALOG.length, 33, "Base therapeutic catalog has 33 items");
+		assert.equal(THERAPEUTIC_AND_DIAGNOSTIC_BASE_CATALOG.length, 35, "Base therapeutic catalog has 35 items");
 		assert.equal(PEDIATRIC_804N_CATALOG.length, 10, "Pediatric catalog has 10 items");
-		assert.equal(THERAPEUTIC_AND_DIAGNOSTIC_804N_CATALOG.length, 43, "Combined therapeutic catalog has 43 items");
+		assert.equal(THERAPEUTIC_AND_DIAGNOSTIC_804N_CATALOG.length, 45, "Combined therapeutic catalog has 45 items");
 
 		assert.equal(SURGICAL_AND_ORTHO_804N_CATALOG.length, 31, "Combined surgical & ortho catalog has 31 items");
 		assert.equal(
@@ -61,8 +72,8 @@ describe("Minzdrav Order 804n Statutory Registry Decomposition Suite (6G Live SU
 
 		assert.equal(
 			THERAPEUTIC_AND_DIAGNOSTIC_804N_CATALOG.length + SURGICAL_AND_ORTHO_804N_CATALOG.length,
-			74,
-			"Sum of modular catalogs must equal 74",
+			76,
+			"Sum of modular catalogs must equal 76",
 		);
 	});
 

@@ -43,7 +43,7 @@ export const Dental3dCaliperToast: React.FC<Dental3dCaliperToastProps> = ({
 					</span>
 				) : (
 					<span style={{ color: "var(--muted)" }}>
-						Кликните 2 точки на 3D-модели для замера
+						Нажмите 2 точки на 3D-модели для замера
 					</span>
 				)}
 			</div>

@@ -74,7 +74,7 @@ export const SAMPLE_PORTAL_TREATMENT_PLAN: PortalTreatmentPlan = {
 			id: "stage-3-hygiene-implant",
 			stageNumber: 3,
 			titleRu: "Этап 3: Профгигиена и имплантация",
-			descriptionRu: "Комплекс гигиены AirFlow и дентальная имплантация в области отсутствующего зуба 4.6 (Osstem TS III)",
+			descriptionRu: "Комплекс гигиены и дентальная имплантация в области отсутствующего зуба 4.6",
 			status: "planned",
 			teethFdi: ["4.6", "11-48"],
 			totalAmountRub: 35200,
@@ -84,12 +84,12 @@ export const SAMPLE_PORTAL_TREATMENT_PLAN: PortalTreatmentPlan = {
 			procedures: [
 				{
 					id: "proc-3-1", serviceCode: "A16.07.051", toothFdi: "11-48",
-					nameRu: "Комплексная гигиена полости рта AirFlow + ультразвук EMS",
+					nameRu: "Комплексная гигиена полости рта: воздушно-абразивная чистка и ультразвук",
 					priceRub: 6500, status: "planned", doctorName: "Д-р Васильева О. И.",
 				},
 				{
 					id: "proc-3-2", serviceCode: "A16.07.054.001", toothFdi: "4.6",
-					nameRu: "Установка дентального имплантата Osstem TS III (Южная Корея)",
+					nameRu: "Установка титанового дентального имплантата",
 					priceRub: 28700, status: "planned", doctorName: "Врач-хирург-имплантолог",
 				},
 			],

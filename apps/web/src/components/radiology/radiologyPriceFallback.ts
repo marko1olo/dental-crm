@@ -18,10 +18,10 @@
 import { rublesToKopecks } from "@dental/shared";
 import type { ImplantBrandKey } from "./implantSafetyEngine";
 
-/** КЛКТ A06.07.013 — 3800 ₽ (было: STATUTORY_CBCT_804N.basePriceRub). */
-export const FALLBACK_CBCT_RUB = 3800;
+/** КЛКТ A06.07.013 — 3500 ₽ (SSOT: radiologyCatalog / pricelistCatalogPresets). */
+export const FALLBACK_CBCT_RUB = 3500;
 
-/** Прицельный снимок визиографа A06.07.007 — 450 ₽ (45000 коп, VisiographHotFolderToast). */
+/** Прицельный снимок визиографа A06.07.012 (радиовизиография) — 450 ₽ (45000 коп, VisiographHotFolderToast). */
 export const FALLBACK_RVG_RUB = 450;
 
 /** Внутрикостная дентальная имплантация A16.07.054(.001) по брендам. */

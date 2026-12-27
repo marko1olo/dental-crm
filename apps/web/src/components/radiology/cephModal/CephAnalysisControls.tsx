@@ -184,7 +184,7 @@ export function CephTab1TopControls({
 					<div className="h-full bg-[var(--primary)] rounded-full transition-all duration-300" style={{ width: `${placedPercent}%` }} />
 				</div>
 				<p className="text-xs text-[var(--ink-muted)] m-0 mt-2 min-w-0 break-words">
-					{isImageLoaded ? "Кликните ориентир ниже, затем укажите его положение на снимке ТРГ слева." : "Загрузите боковую ТРГ пациента или выберите эталонный снимок для начала анализа."}
+					{isImageLoaded ? "Выберите ориентир ниже, затем укажите его на снимке ТРГ слева." : "Загрузите боковую ТРГ пациента или выберите эталонный снимок для начала анализа."}
 				</p>
 			</div>
 

@@ -16,7 +16,7 @@ export const RADIATION_ZONE_DEFINITIONS: Record<
 		zone: "green",
 		minMsv: 0,
 		maxMsv: 0.5,
-		labelRu: "Зеленая зона (< 0.5 мЗв/год)",
+		labelRu: "Зелёная зона (< 0,5 мЗв/год)",
 		statusBadgeRu: "Безопасный уровень (Оптимум)",
 		descriptionRu:
 			"Суммарная лучевая нагрузка находится в пределах оптимальных фоновых нормативных значений.",

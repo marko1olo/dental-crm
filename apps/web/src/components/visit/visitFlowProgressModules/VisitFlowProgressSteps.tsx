@@ -24,7 +24,7 @@ export function VisitFlowProgressSteps({ steps }: VisitFlowProgressStepsProps) {
 						</span>
 					)}
 					{step.status === "success" && (
-						<span className="vfp-step-status" title="Шаг успешно выполнен">
+						<span className="vfp-step-status" title="Шаг выполнен">
 							<Check size={13} className="text-emerald-600 shrink-0" aria-label="Шаг выполнен" />
 						</span>
 					)}

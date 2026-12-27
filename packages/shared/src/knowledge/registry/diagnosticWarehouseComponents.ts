@@ -156,7 +156,7 @@ export const WAREHOUSE_FEFO_COMPONENT: CrmComponentKnowledge = {
 	category: "warehouse",
 	categoryRu: "Склад и материалы",
 	description:
-		"Учёт стоматологических материалов, партий, сроков годности (First Expired, First Out), быстрое списание анестетиков и мягкий овердрафт.",
+		"Учёт стоматологических материалов, партий, сроков годности (FEFO), быстрое списание анестетиков и списание в минус.",
 	route: "warehouse",
 	navigationHint: "Роут warehouse (вкладка #warehouse)",
 	primaryRole: ["nurse", "admin", "owner"],

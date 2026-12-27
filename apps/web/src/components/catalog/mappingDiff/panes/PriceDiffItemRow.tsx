@@ -138,7 +138,7 @@ export const PriceDiffRowPriceCol: React.FC<{
 					size="sm"
 					className={isWarranty ? "text-[var(--ok-fg)]" : ""}
 					onClick={onStartEditPrice}
-					title="Кликните для изменения цены вручную"
+					title="Нажмите, чтобы изменить цену вручную"
 				>
 					{isWarranty ? "0 ₽ (Гарантия)" : formatPrice(item.priceRub)}
 				</DenteButton>

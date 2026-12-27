@@ -23,7 +23,7 @@ export const ImagingMeasurementsList: React.FC<Props> = ({
 		return (
 			<p className="text-[11px] text-[var(--muted)] m-0">
 				{isRulerActive
-					? "Кликните и потяните по снимку для замера расстояния в мм"
+					? "Нажмите и протяните по снимку, чтобы измерить расстояние в мм"
 					: "Включите линейку для измерения имплантационного ложа или кости"}
 			</p>
 		);

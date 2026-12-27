@@ -282,7 +282,7 @@ describe("Wave 23: Domain 1 — Split Payment Engine (Святость дене�
 		const positions: SplitPaymentPositionItem[] = [
 			{ id: "pos-1", name: "Лечение пульпита зуба 1.6", code804n: "A16.07.030.001", quantity: 1, priceRub: 6000 },
 			{ id: "pos-2", name: "Анестезия инфильтрационная", code804n: "B01.003.004.005", quantity: 1, priceRub: 1000 },
-			{ id: "pos-3", name: "Компьютерная томография", code804n: "A06.07.012", quantity: 1, priceRub: 3000 },
+			{ id: "pos-3", name: "Компьютерная томография", code804n: "A06.07.013", quantity: 1, priceRub: 3000 },
 		];
 
 		// Act total: 10,000 ₽. DMS letter covers 7,000 ₽, patient pays 3,000 ₽ by card.

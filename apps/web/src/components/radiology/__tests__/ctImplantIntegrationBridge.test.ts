@@ -295,8 +295,8 @@ describe("Wave 28 Domain 2 — CT Implant Engine Integration Bridge", () => {
 		});
 	});
 
-	describe("6. Statutory CBCT Finance Integration (A06.07.012)", () => {
-		it("addCbctServiceToVisitFinanceAct dispatches invoice event with 804n code A06.07.012", async () => {
+	describe("6. Statutory CBCT Finance Integration (A06.07.013)", () => {
+		it("addCbctServiceToVisitFinanceAct dispatches invoice event with 804n code A06.07.013", async () => {
 			const { addCbctServiceToVisitFinanceAct, STATUTORY_CBCT_804N } = await import("../ctImplantIntegrationBridge");
 			let capturedInvoiceEvent: unknown = null;
 			const unsub = onClinicEvent("billing:add-services-to-invoice", (detail) => {

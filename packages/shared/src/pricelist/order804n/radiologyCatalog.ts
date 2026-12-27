@@ -49,8 +49,8 @@ export const RADIOLOGY_804N_CATALOG: readonly StatutoryNomenclatureEntry[] = [
 		taxDeductible: true,
 	},
 	{
-		code: "A06.07.010",
-		title: "Панорамная рентгенография челюстей (ОПТГ)",
+		code: "A06.07.004",
+		title: "Ортопантомография (панорамный снимок челюстей / ОПТГ)",
 		category: "imaging",
 		specialty: "radiologist",
 		primaryKeywords: [
@@ -62,6 +62,36 @@ export const RADIOLOGY_804N_CATALOG: readonly StatutoryNomenclatureEntry[] = [
 		secondaryKeywords: [/пленка/i, /диск/i, /челюст/i],
 		defaultPriceRub: 1500,
 		defaultDurationMinutes: 15,
+		taxDeductible: true,
+	},
+	{
+		code: "A06.07.010",
+		title: "Радиовизиография челюстно-лицевой области",
+		category: "imaging",
+		specialty: "radiologist",
+		primaryKeywords: [
+			/радиовизиограф.*чло/i,
+			/радиовизиограф.*челюстн/i,
+		],
+		secondaryKeywords: [/датчик/i, /рентген/i],
+		defaultPriceRub: 1200,
+		defaultDurationMinutes: 15,
+		taxDeductible: true,
+	},
+	{
+		code: "A06.07.012",
+		title: "Радиовизиография (цифровой прицельный снимок зуба)",
+		category: "imaging",
+		specialty: "radiologist",
+		primaryKeywords: [
+			/радиовизиограф.*зуб/i,
+			/цифров.*прицельн/i,
+			/\brvg\b/i,
+			/визиограф/i,
+		],
+		secondaryKeywords: [/датчик/i, /контрольн.*снимок/i],
+		defaultPriceRub: 600,
+		defaultDurationMinutes: 10,
 		taxDeductible: true,
 	},
 	{

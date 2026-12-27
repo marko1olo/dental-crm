@@ -321,7 +321,7 @@ export const NetworkHqDashboardTab: React.FC = () => {
 							</div>
 						</DenteCard>
 						<DenteCard className="p-3.5 space-y-1">
-							<div className="text-xs text-[var(--ink-muted)]">Сальдо клиринга и роялти</div>
+							<div className="text-xs text-[var(--ink-muted)]">Сальдо взаимозачётов и роялти</div>
 							<div className="text-lg font-semibold text-[var(--ink)]">
 								<DenteMoney kopecks={pnl.totals.netInterBranchClearingKopecks} showSign />
 							</div>

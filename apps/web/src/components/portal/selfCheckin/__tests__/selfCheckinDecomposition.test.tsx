@@ -82,7 +82,8 @@ describe("Red Team Decomposition & Phone Auth SSOT Test Suite", () => {
 				onClose: () => {},
 			}),
 		);
-		assert.ok(htmlCompleted.includes("Чекин успешно пройден!"), "Displays step title for completed");
+		assert.ok(htmlCompleted.includes("Регистрация пройдена"), "Displays step title for completed");
+		assert.equal(htmlCompleted.includes("успешно"), false, "Must not use empty filler 'успешно'");
 	});
 
 	it("renders MobileCheckinAppointmentCard with doctor and cabinet info", () => {

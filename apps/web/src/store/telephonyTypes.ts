@@ -88,7 +88,7 @@ export const CALL_OUTCOME_REGISTRY: Record<CallOutcome, CallOutcomeConfig> = {
 		badgeBg: "rgba(13, 148, 136, 0.12)",
 		badgeBorder: "rgba(13, 148, 136, 0.35)",
 		descriptionRu:
-			"Пациент успешно записан в расписание на консультацию или лечение",
+			"Пациент записан в расписание на консультацию или лечение",
 	},
 	consultation_booked: {
 		id: "consultation_booked",
@@ -99,7 +99,7 @@ export const CALL_OUTCOME_REGISTRY: Record<CallOutcome, CallOutcomeConfig> = {
 		badgeBg: "rgba(13, 148, 136, 0.12)",
 		badgeBorder: "rgba(13, 148, 136, 0.35)",
 		descriptionRu:
-			"Пациент успешно записан в расписание на консультационный приём",
+			"Пациент записан в расписание на консультационный приём",
 	},
 	callback_15m: {
 		id: "callback_15m",
@@ -131,7 +131,7 @@ export const CALL_OUTCOME_REGISTRY: Record<CallOutcome, CallOutcomeConfig> = {
 		color: "#10b981",
 		badgeBg: "rgba(16, 185, 129, 0.12)",
 		badgeBorder: "rgba(16, 185, 129, 0.35)",
-		descriptionRu: "Звонок успешно завершён администратором или врачом",
+		descriptionRu: "Звонок завершён администратором или врачом",
 	},
 	rejected: {
 		id: "rejected",

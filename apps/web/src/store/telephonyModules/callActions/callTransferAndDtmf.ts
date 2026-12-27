@@ -255,7 +255,7 @@ export function createCallTransferAndDtmfActions(set: SetState, get: GetState) {
 								logger.warn("[Telephony] SIP transfer error:", { status: res.status, errMsg });
 								showToast(errMsg, "error");
 							} else {
-								showToast(`Звонок успешно переведён на ${targetExtension}`, "success");
+								showToast(`Звонок переведён на ${targetExtension}`, "success");
 							}
 						} catch (err) {
 							logger.warn("[Telephony] SIP transfer network error:", err);

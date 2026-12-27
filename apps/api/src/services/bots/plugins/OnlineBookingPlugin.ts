@@ -260,7 +260,7 @@ export class OnlineBookingPlugin implements BotPlugin {
 
 					return {
 						text: [
-							"🎉 <b>Вы успешно записаны на приём!</b>",
+							"<b>Вы записаны на приём</b>",
 							"",
 							`📅 <b>Дата:</b> ${formattedDate}`,
 							`⏰ <b>Время:</b> ${timeStr}`,

@@ -1,4 +1,4 @@
-import { and, eq } from "drizzle-orm";
+import { and, asc, eq } from "drizzle-orm";
 import type { Appointment } from "@dental/shared";
 import {
 	DEFAULT_CLINIC_TIMEZONE,
@@ -48,7 +48,7 @@ export async function handleBookAppointment(
 		endsAt,
 		reason = "Консультация и первичный осмотр",
 		sendConfirmationToChat = true,
-		operatorName = "Оператор клиники",
+		operatorName = "",
 	} = options;
 
 	if (!patientId || !startsAt || !endsAt) {
@@ -57,6 +57,17 @@ export async function handleBookAppointment(
 			statusCode: 400,
 			error: "ValidationError",
 			message: "Необходимо указать patientId, startsAt и endsAt.",
+		};
+	}
+
+	const startDate = new Date(startsAt);
+	const endDate = new Date(endsAt);
+	if (Number.isNaN(startDate.getTime()) || Number.isNaN(endDate.getTime()) || startDate >= endDate) {
+		return {
+			ok: false,
+			statusCode: 400,
+			error: "ValidationError",
+			message: "Некорректный временной интервал приёма.",
 		};
 	}
 
@@ -77,7 +88,7 @@ export async function handleBookAppointment(
 
 		// 2. Определяем врача (строго с ролью 'doctor', исключая неврачебный персонал)
 		let docId = doctorUserId;
-		let docName = "Дежурный врач";
+		let docName = "";
 		if (docId) {
 			const [doc] = await tx
 				.select({ id: users.id, fullName: users.fullName, role: users.role })
@@ -114,6 +125,7 @@ export async function handleBookAppointment(
 						eq(users.isActive, true),
 					),
 				)
+				.orderBy(asc(users.createdAt), asc(users.id))
 				.limit(1);
 			if (firstDoc) {
 				docId = firstDoc.id;
@@ -123,6 +135,7 @@ export async function handleBookAppointment(
 					.select({ id: users.id, fullName: users.fullName })
 					.from(users)
 					.where(and(eq(users.organizationId, orgId), eq(users.role, "doctor")))
+					.orderBy(asc(users.createdAt), asc(users.id))
 					.limit(1);
 				if (anyDoc) {
 					docId = anyDoc.id;
@@ -131,25 +144,12 @@ export async function handleBookAppointment(
 			}
 		}
 
-		const startDate = new Date(startsAt);
-		const endDate = new Date(endsAt);
-		if (Number.isNaN(startDate.getTime()) || Number.isNaN(endDate.getTime()) || startDate >= endDate) {
-			return {
-				ok: false as const,
-				response: {
-					ok: false,
-					statusCode: 400,
-					error: "ValidationError",
-					message: "Некорректный временной интервал приёма.",
-				},
-			};
-		}
-
 		// 3. Определяем кресло и часовой пояс клиники
 		const [chairRow] = await tx
 			.select({ id: chairs.id })
 			.from(chairs)
 			.where(and(eq(chairs.organizationId, orgId), eq(chairs.isActive, true)))
+			.orderBy(asc(chairs.name), asc(chairs.id))
 			.limit(1);
 
 		const [clinicMeta] = await tx
@@ -184,8 +184,6 @@ export async function handleBookAppointment(
 		patient,
 		selectedDoctorId,
 		doctorName,
-		startDate,
-		endDate,
 		chairId,
 		clinicTz,
 		clinicAddress: preflightClinicAddress,
@@ -251,8 +249,9 @@ export async function handleBookAppointment(
 			});
 		}
 
+		const doctorLine = doctorName ? `\nВрач: ${doctorName}` : "";
 		const addressLine = clinicAddress ? `\nАдрес: ${clinicAddress}` : "";
-		const confirmText = `Здравствуйте, ${patient.fullName}! Вы успешно записаны на приём в клинику.\n\nДата: ${formattedDate}\nВремя: ${formattedTime}\nВрач: ${doctorName}\nПричина: ${reason}${addressLine}\n\nЕсли потребуется перенести или отменить визит, ответьте в этот чат.`;
+		const confirmText = `Здравствуйте, ${patient.fullName}! Записали вас на приём в клинику.\n\nДата: ${formattedDate}\nВремя: ${formattedTime}${doctorLine}\nПричина: ${reason}${addressLine}\n\nЕсли потребуется перенести или отменить визит, ответьте в этот чат.`;
 
 		await omnichannelBotEngine.sendOperatorMessage({
 			channel,

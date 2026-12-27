@@ -82,7 +82,7 @@ export function handleNerveMouseDown(ctx: NerveInteractionContext): void {
 	if (nervePoints.length === 0) {
 		setNervePoints([pointMm]);
 		showToast(
-			"Точка 1/2: Ментальное отверстие зафиксировано. Кликните Foramen mandibulae (на ветви челюсти) для автотрассировки Fast Marching",
+			"Точка 1/2: подбородочное отверстие отмечено. Нажмите на отверстие на ветви челюсти для автотрассировки канала",
 			"info",
 		);
 		return;

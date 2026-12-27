@@ -57,7 +57,7 @@ export function useClinicalAndTransferHandlers(
 				);
 			} else {
 				showToast(
-					`Акт списания зарегистрирован (проведено ${deductedCount} поз., мягкий овердрафт разрешен)`,
+					`Акт списания зарегистрирован (проведено ${deductedCount} поз., списание в минус разрешено)`,
 					"success",
 				);
 			}

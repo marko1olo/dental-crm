@@ -340,7 +340,8 @@ describe("Domain 4: Public Booking Fixer Verified Suite (Mandates 8e, 8n, 8x, 8a
 		assert.ok(confirmReply);
 		assert.equal(confirmReply.actionExecuted, "appointment_booked");
 		assert.ok(confirmReply.metadata?.appointmentId);
-		assert.match(confirmReply.text, /Вы успешно записаны на приём/);
+		assert.match(confirmReply.text, /Вы записаны на приём/);
+		assert.doesNotMatch(confirmReply.text, /успешно|🎉/i);
 
 		// Double booking collision check: same payload must report conflict
 		const duplicateReply = await plugin.handle(

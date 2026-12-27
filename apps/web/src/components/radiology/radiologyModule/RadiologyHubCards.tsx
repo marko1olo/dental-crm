@@ -27,7 +27,7 @@ export function RadiologyHubCards({
 						</div>
 						<h4 className="text-sm font-bold text-[var(--ink)] mb-1">Официальное направление на КЛКТ</h4>
 						<p className="text-xs text-[var(--muted)] mb-3 leading-relaxed">
-							Оформление за 5 секунд у кресла: выбор FOV (16x10, 10x10, 5x5, ВНЧС), целей сканирования, печать со штрихкодом и QR.
+							Быстрое оформление у кресла: выбор области (16×10, 10×10, 5×5, ВНЧС), целей сканирования, печать со штрихкодом и QR.
 						</p>
 					</div>
 					<div className="flex flex-col gap-2 mt-2">

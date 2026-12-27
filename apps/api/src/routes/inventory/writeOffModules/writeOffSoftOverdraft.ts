@@ -140,7 +140,7 @@ export async function registerSoftOverdraftRoutes(server: FastifyInstance): Prom
 					inventoryItemId: itemId,
 					requiredQty: parsed.data.quantity,
 					allowOverdraft: true,
-					notes: parsed.data.reason || "Мягкий овердрафт: экстренное списание при нулевом/недостаточном остатке",
+					notes: parsed.data.reason || "Списание в минус: экстренный расход при нулевом или недостаточном остатке",
 					userId,
 					visitId: parsed.data.visitId || null,
 					transactionType: "emergency_overdraft",
@@ -167,7 +167,7 @@ export async function registerSoftOverdraftRoutes(server: FastifyInstance): Prom
 					deficit,
 					warning: isOverdraft ? "soft_overdraft" : undefined,
 					warningMessage: isOverdraft
-						? `Остаток 0: зафиксирован мягкий овердрафт (дефицит: ${deficit} ${item.unit ?? "ед."}). Задержка оприходования накладной не блокирует проведение приема!`
+						? `Остаток 0: списали в минус (дефицит: ${deficit} ${item.unit ?? "ед."}). Задержка накладной не блокирует приём.`
 						: undefined,
 				});
 			},

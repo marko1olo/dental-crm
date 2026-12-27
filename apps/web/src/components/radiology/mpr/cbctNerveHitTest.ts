@@ -110,7 +110,7 @@ export function formatNerveStepStatus(
 			return {
 				step: 2,
 				titleRu: "Ручная разметка: 1 узел",
-				hintRu: `Кликните для добавления следующего узла вдоль канала [${sideRu}]`,
+				hintRu: `Нажмите, чтобы добавить следующий узел вдоль канала [${sideRu}]`,
 				badgeClass: "bg-[var(--warning-soft)] text-[var(--ink)] border-[var(--warning)]/50",
 				isCompleted: false,
 			};
@@ -130,7 +130,7 @@ export function formatNerveStepStatus(
 		return {
 			step: 1,
 			titleRu: "Шаг 1: Укажите ментальное отверстие (Foramen mentale)",
-			hintRu: `Кликните на выходе канала у премоляров [${sideRu}]`,
+			hintRu: `Нажмите на выходе канала у премоляров [${sideRu}]`,
 			badgeClass: "bg-[var(--paper-soft)] text-[var(--ink)] border-[var(--primary)]/50",
 			isCompleted: false,
 		};
@@ -140,7 +140,7 @@ export function formatNerveStepStatus(
 		return {
 			step: 2,
 			titleRu: "Шаг 2: Укажите нижнечелюстное отверстие (Foramen mandibulae)",
-			hintRu: `Кликните на медиальной стенке ветви челюсти [${sideRu}]`,
+			hintRu: `Нажмите на внутренней стенке ветви челюсти [${sideRu}]`,
 			badgeClass: "bg-[var(--warning-soft)] text-[var(--ink)] border-[var(--warning)]/50",
 			isCompleted: false,
 		};

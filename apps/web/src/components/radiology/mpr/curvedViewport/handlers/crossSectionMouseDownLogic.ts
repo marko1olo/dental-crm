@@ -46,7 +46,7 @@ export function executeCrossSectionMouseDown(
 		const pointMm = calculateCrossSectionNerveWorldPoint(activeCrossSection, pt);
 		if (nervePoints.length === 0) {
 			setNervePoints([pointMm]);
-			showToast("Точка 1 (Кросс-секция): Зафиксирована. Кликните вторую точку для автотрассировки", "info");
+			showToast("Точка 1 зафиксирована. Нажмите вторую точку для автотрассировки", "info");
 			return;
 		}
 		const firstSeed = nervePoints[0];

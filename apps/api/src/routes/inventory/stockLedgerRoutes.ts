@@ -244,8 +244,8 @@ async function handleStockAdjustment(
 			isNegativeStock: stockQtyNum < 0,
 			deficit,
 			requiresReplenishment: stockQtyNum <= 0,
-			warning: `Зафиксирован мягкий овердрафт (остаток: ${stockQtyNum} ед., списание проведено без блокировки врача/персонала). Требуется довнести приходную накладную.`,
-			warningMessage: `Мягкий овердрафт: остаток ${stockQtyNum} ед. (дефицит: ${deficit}). Процедура не заблокирована, закупщику сформировано уведомление.`,
+			warning: `Списание прошло в минус (остаток: ${stockQtyNum} ед.) — приём не заблокирован. Довнесите приходную накладную.`,
+			warningMessage: `Списание в минус: остаток ${stockQtyNum} ед. (дефицит: ${deficit}). Процедура не заблокирована, закупщику отправили уведомление.`,
 		};
 	}
 	return result.updated;

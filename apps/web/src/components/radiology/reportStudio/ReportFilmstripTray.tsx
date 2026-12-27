@@ -30,7 +30,7 @@ export const ReportFilmstripTray: React.FC<ReportFilmstripTrayProps> = ({
 				<div className="flex items-center gap-2">
 					<span className="text-xs font-semibold text-[var(--ink)]">Снимки пациента:</span>
 					<span className="text-xs text-[var(--ink-muted)]">
-						Кликните на снимок для вставки в выбранную рамку макета
+						Нажмите на снимок, чтобы вставить его в выбранную рамку макета
 					</span>
 				</div>
 			</div>

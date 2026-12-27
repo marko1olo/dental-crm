@@ -221,7 +221,7 @@ export function handleMeasurementCreationMouseDown(
 				step: "vertex",
 			});
 			showToast(
-				"Точка 1 (плечо) установлена. Кликните для установки вершины угла",
+				"Точка 1 (плечо) установлена. Нажмите, чтобы задать вершину угла",
 				"info",
 			);
 			return true;
@@ -235,7 +235,7 @@ export function handleMeasurementCreationMouseDown(
 				step: "end",
 			});
 			showToast(
-				"Вершина угла зафиксирована. Кликните для фиксации второго плеча",
+				"Вершина угла зафиксирована. Нажмите, чтобы задать второе плечо",
 				"info",
 			);
 			return true;

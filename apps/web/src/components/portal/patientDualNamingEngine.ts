@@ -72,7 +72,7 @@ export function formatDualServiceName(code: string, rawTitle: string): DualServi
 		return {
 			humanTitleRu: "Керамический винир E.max (индивидуальная эстетика)",
 			statutoryCode804n: code || "A16.07.003",
-			explanationRu: "Тончайшая керамическая пластинка для создания безупречной зоны улыбки, исправления формы и цвета зуба.",
+			explanationRu: "Тонкая керамическая пластинка для коррекции формы, цвета и ровной линии улыбки.",
 			sensationRu: "Бережная микро-обработка в пределах эмали, полное сохранение витальности зуба.",
 			defaultWarrantyRu: "Гарантия 2–5 лет",
 		};

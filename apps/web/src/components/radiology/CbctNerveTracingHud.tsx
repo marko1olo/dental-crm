@@ -217,7 +217,7 @@ export const CbctNerveTracingHud: React.FC<CbctNerveTracingHudProps> = ({
 			{status.isCompleted && (
 				<div
 					className="hidden xl:flex items-center gap-1 text-[10px] text-[var(--ink-muted)] pl-1 border-l border-[var(--line)] shrink-0"
-					title="Перетащите любой узел мышью или кликните на срезе для добавления контрольной точки"
+					title="Перетащите любой узел мышью или нажмите на срезе, чтобы добавить точку"
 				>
 					<Info className="w-3 h-3 text-[var(--primary)] shrink-0" />
 					<span className="whitespace-nowrap">Тяните узел для подгонки</span>

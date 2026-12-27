@@ -105,7 +105,7 @@ export function useFamilyTabState(
 			setMembers((prev) => [...prev, newMember]);
 			setIsAddingMember(false);
 			setNewFullName(""); setNewBirthDate(""); setNewPhone(""); setNewCardNumber("");
-			onShowToast?.(`Член семьи ${cleanName} успешно добавлен в семейный профиль`);
+			onShowToast?.(`Добавили ${cleanName} в семейный профиль`);
 			return;
 		}
 
@@ -129,7 +129,7 @@ export function useFamilyTabState(
 			setMembers((prev) => [...prev, persistedMember]);
 			setIsAddingMember(false);
 			setNewFullName(""); setNewBirthDate(""); setNewPhone(""); setNewCardNumber("");
-			onShowToast?.(`Член семьи ${cleanName} успешно добавлен в семейный профиль`);
+			onShowToast?.(`Добавили ${cleanName} в семейный профиль`);
 		} catch (err: unknown) {
 			const errMsg = err instanceof Error ? err.message : "Не удалось добавить члена семьи";
 			onShowToast?.(errMsg);

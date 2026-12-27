@@ -83,7 +83,7 @@ export const StageFooterLabAndDiscountActions: React.FC<StageFooterLabAndDiscoun
 							onDeleteStage(stage);
 						}}
 						className="!w-full !justify-start !px-2.5 text-xs font-semibold !text-rose-600 dark:!text-rose-400 hover:!bg-rose-500/10"
-						title="Удалить данный этап из плана лечения"
+						title="Удалить этот этап из плана лечения"
 						data-testid={`stage-${stage.stageNumber}-delete-btn`}
 						role="menuitem"
 						leftIcon={<Trash2 className="w-3.5 h-3.5 text-rose-600 dark:text-rose-400 shrink-0" />}

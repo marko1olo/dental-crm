@@ -56,9 +56,9 @@ export const VisiographHotFolderToast: React.FC<VisiographHotFolderToastProps> =
 	};
 
 	// 1-Клик добавление снимка в кассовый чек.
-	// FALLBACK_UNTIL_PRICEBOOK: цена снимка — из прайс-листа PG18 по A06.07.007,
+	// FALLBACK_UNTIL_PRICEBOOK: цена снимка — из прайс-листа PG18 по A06.07.012 (радиовизиография),
 	// фолбэк 450 ₽ — в radiologyPriceFallback.ts. Копейки — через money.ts (ROT-030).
-	const rvgPrice = resolveRadiologyPrice("A06.07.007", FALLBACK_RVG_RUB);
+	const rvgPrice = resolveRadiologyPrice("A06.07.012", FALLBACK_RVG_RUB);
 	const handleAddToInvoice = () => {
 		setIsBilled(true);
 		if (typeof window !== "undefined") {

@@ -151,7 +151,7 @@ export function generateRadiologyReferralPayloadFromSoap(options: {
 			: "Зубные ряды верхней и нижней челюстей";
 
 	const justification = options.statusLocalis
-		? `В связи с клинической картиной: ${options.statusLocalis.slice(0, 300)}...`
+		? `Уточнение диагноза и тактики лечения. Клиническая картина: ${options.statusLocalis.slice(0, 300)}...`
 		: `Уточнение анатомии корневых каналов, периапикального состояния и плотности костной ткани в области ${teeth || "челюстей"}.`;
 
 	return {

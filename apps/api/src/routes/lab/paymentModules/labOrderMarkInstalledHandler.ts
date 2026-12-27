@@ -108,7 +108,7 @@ export async function labOrderMarkInstalledHandler(
 
 	return reply.send({
 		success: true,
-		message: "Заказ-наряд ЗТЛ успешно сдан пациенту.",
+		message: "Заказ-наряд ЗТЛ сдан пациенту.",
 		labOrder: result.labOrder,
 	});
 }

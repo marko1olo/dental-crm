@@ -56,7 +56,7 @@ export function FinanceTabsNavBar({
 			? [
 					{
 						value: "clearing" as const,
-						label: isCompactScreen ? "Клиринг" : "Клиринг филиалов",
+						label: isCompactScreen ? "Расчёты" : "Взаимозачёт филиалов",
 						testId: "tab-network-clearing",
 					},
 				]

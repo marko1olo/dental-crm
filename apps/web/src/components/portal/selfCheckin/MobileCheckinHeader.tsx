@@ -36,7 +36,7 @@ export const MobileCheckinHeader: React.FC<MobileCheckinHeaderProps> = memo(({
 			case "somatic":
 				return "Анкета здоровья и рисков";
 			case "completed":
-				return "Чекин успешно пройден!";
+				return "Регистрация пройдена";
 			default:
 				return "Экспресс-регистрация приёма";
 		}

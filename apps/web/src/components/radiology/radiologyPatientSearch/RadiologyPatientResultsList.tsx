@@ -27,7 +27,7 @@ export const RadiologyPatientResultsList: React.FC<RadiologyPatientResultsListPr
 					Визиты и приёмы со снимками ({filteredVisits.length})
 				</span>
 				<span className="text-[11px] text-slate-500 dark:text-slate-400">
-					Кликните на визит для моментального фильтра
+					Нажмите на визит, чтобы отфильтровать снимки
 				</span>
 			</div>
 

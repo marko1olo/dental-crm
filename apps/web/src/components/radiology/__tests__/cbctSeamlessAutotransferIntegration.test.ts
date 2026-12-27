@@ -102,7 +102,7 @@ describe("CBCT Seamless Autotransfer Integration Suite", () => {
 
 			// Проверка услуг
 			const codes = result.services.map((s) => s.code);
-			assert.ok(codes.includes(STATUTORY_CBCT_804N.code804n), "Должна быть услуга КЛКТ (A06.07.012)");
+			assert.ok(codes.includes(STATUTORY_CBCT_804N.code804n), "Должна быть услуга КЛКТ (A06.07.013)");
 			assert.ok(codes.includes("A16.07.054.001"), "Должна быть операция имплантации");
 			assert.ok(codes.includes("A16.07.054.002"), "Должен быть формирователь десны");
 
