@@ -5,7 +5,7 @@
  * 1. FamilyWalletModal rendering in closed & inline modes
  * 2. PatientFamilyAndInsuranceWidget integration and positive/negative balance badges
  * 3. 0% commission intra-family pooled deposit arithmetic in exact kopecks
- * 4. PatientSearchResultRow renders explicit 'Депозит:' and 'Долг:' badges
+ * 4. PatientSearchResultRow renders explicit 'Аванс +' and 'Долг ' badges
  */
 
 import assert from "node:assert/strict";
@@ -116,7 +116,7 @@ describe("Family Wallet SSOT & Pooled Deposit Architecture", () => {
 		assert.equal(remainingRub, 10749.75);
 	});
 
-	it("renders PatientSearchResultRow with explicit 'Депозит:' and 'Долг:' badges", () => {
+	it("renders PatientSearchResultRow with explicit 'Аванс +' and 'Долг ' badges", () => {
 		const depositRowHtml = renderToStaticMarkup(
 			React.createElement(PatientSearchResultRow, {
 				item: {
@@ -132,7 +132,7 @@ describe("Family Wallet SSOT & Pooled Deposit Architecture", () => {
 				onMouseEnter: () => {},
 			}),
 		);
-		assert.ok(depositRowHtml.includes("Депозит:"));
+		assert.ok(depositRowHtml.includes("Аванс +"));
 
 		const debtRowHtml = renderToStaticMarkup(
 			React.createElement(PatientSearchResultRow, {
@@ -149,6 +149,6 @@ describe("Family Wallet SSOT & Pooled Deposit Architecture", () => {
 				onMouseEnter: () => {},
 			}),
 		);
-		assert.ok(debtRowHtml.includes("Долг:"));
+		assert.ok(debtRowHtml.includes("Долг "));
 	});
 });

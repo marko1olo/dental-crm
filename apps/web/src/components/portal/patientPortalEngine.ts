@@ -358,7 +358,7 @@ export function getPresetBeforeAfterGalleries(patientId: string): readonly Befor
 			procedureNameRu: "Керамические виниры (CAD/CAM) под микроскопом (зубы 1.2, 1.1, 2.1, 2.2)",
 			toothFdi: "11, 21",
 			defaultSplitPercent: 50,
-			doctorNotesRu: "Выполнена предварительная гигиена, микропрепарирование 0.3 мм, фиксация на адгезив Variolink Esthetic.",
+			doctorNotesRu: "Выполнена предварительная гигиена, микропрепарирование 0.3 мм, фиксация на композитный цемент.",
 			beforeSlot: {
 				slotId: "slot-front-before",
 				labelRu: "До лечения (Исходный цвет A3.5)",

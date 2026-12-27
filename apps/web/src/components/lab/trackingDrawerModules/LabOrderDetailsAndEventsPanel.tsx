@@ -48,7 +48,7 @@ const RESTORATION_OPTIONS = [
 
 const MATERIAL_OPTIONS = [
 	{ value: "zirconia_multilayer_gradient", label: "Цирконий мультислойный" },
-	{ value: "emax_press", label: "E-max Press (керамика)" },
+	{ value: "emax_press", label: "Прессованная керамика (дисиликат лития)" },
 	{ value: "pmma_temp", label: "PMMA временная" },
 	{ value: "cocr_ceramic", label: "Металлокерамика CoCr" },
 ] as const;

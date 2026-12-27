@@ -38,7 +38,7 @@ export const RESTORATIVE_MATERIALS: Record<
 		badgeColor: "#64748b",
 	},
 	ceramic_emax: {
-		nameRu: "Керамика IPS e.max",
+		nameRu: "Прессованная керамика (дисиликат лития)",
 		descriptionRu: "Дисиликат-литиевая стеклокерамика повышенной эстетики и опалесценции",
 		shaderId: "ceramic-emax-gradient",
 		shaderAliasId: "dente-shader-ceramic-emax",

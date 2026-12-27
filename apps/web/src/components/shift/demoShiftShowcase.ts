@@ -5,7 +5,7 @@
  * In demo showcase mode (?demo=true), provides 3 realistic completed visits of the day:
  * 1. Иванов Иван Сергеевич — Эндодонтическое лечение пульпита 16 зуба (28 500 ₽, оплата картой через POS-терминал).
  * 2. Петров Алексей Михайлович — Комплексная гигиена полости рта и фторирование (25 000 ₽, оплата наличными).
- * 3. Сидорова Елена Владимировна — Керамическая коронка E-max 21 зуба (25 000 ₽, оплата по СБП QR-коду).
+ * 3. Сидорова Елена Владимировна — Керамическая коронка 21 зуба (25 000 ₽, оплата по СБП QR-коду).
  *
  * Total revenue: 78 500 ₽.
  * Breakdown: Cash 25 000 ₽, Card 28 500 ₽, SBP 25 000 ₽, Deposit 0 ₽.
@@ -96,8 +96,8 @@ export function getDemoShiftAppointments(todayIso: string): DemoShiftAppointment
 			endsAt: `${todayIso}T15:30:00.000Z`,
 			status: "completed",
 			appointmentStatus: "completed",
-			reason: "Керамическая коронка E-max 21",
-			serviceTitle: "Препарирование и фиксация керамической коронки E-max 21",
+			reason: "Керамическая коронка 21",
+			serviceTitle: "Препарирование и фиксация керамической коронки 21",
 			priceRub: 25000,
 			costRub: 25000,
 			paymentMethod: "sbp",

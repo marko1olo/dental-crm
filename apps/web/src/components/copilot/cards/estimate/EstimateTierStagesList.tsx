@@ -29,7 +29,7 @@ export const EstimateTierStagesList: React.FC<EstimateTierStagesListProps> = ({
               activeTierObj.tierKey === "economy"
                 ? "Примерка и фиксация металлокерамики Co-Cr"
                 : activeTierObj.tierKey === "optimum"
-                  ? "Адгезивная фиксация керамической коронки e.max"
+                  ? "Адгезивная фиксация керамической коронки из дисиликата лития"
                   : "Прецизионная посадка коронки из диоксида циркония",
             proceduresCount: 1,
             totalRub: Math.round((activeTierObj.totalRub || 0) * 0.45),

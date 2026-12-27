@@ -1,7 +1,7 @@
 /**
  * PatientSearchAutocomplete.tsx — Быстрый поиск и автокомплит пациентов с регистрацией за 5 сек.
  * Decomposed facade strictly <= 80 lines following Mandate 8b.
- * Indication: Депозит: / Долг: (balance > 0). Zero cartoon emojis.
+ * Indication: Аванс + / Долг (balance !== 0). Zero cartoon emojis.
  */
 
 import React from "react";

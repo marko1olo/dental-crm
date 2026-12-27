@@ -30,7 +30,7 @@ export const PatientHeaderBalanceBadge: React.FC<
 		balance > 0
 			? `+${formatKopecksHumanRu(rublesToKopecks(balance))}`
 			: balance < 0
-				? `Долг: ${formatKopecksHumanRu(rublesToKopecks(Math.abs(balance)))}`
+				? `Долг ${formatKopecksHumanRu(rublesToKopecks(Math.abs(balance)))}`
 				: "0 ₽";
 
 	const tooltip =

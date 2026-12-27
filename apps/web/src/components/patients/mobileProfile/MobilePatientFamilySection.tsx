@@ -1,5 +1,5 @@
 import type { Patient } from "@dental/shared";
-import { FileCheck, Settings, User, Users } from "lucide-react";
+import { FileCheck, Settings, User, Users, Wallet } from "lucide-react";
 import React, { useCallback, useEffect, useState } from "react";
 import { isPlainRecord, unwrapApiEnvelope } from "../../../lib/apiResponseHandler";
 import { fetchPatientFamilyGroupRawApi } from "../../../services/patientsApi";
@@ -193,8 +193,9 @@ export function MobilePatientFamilySection({
 						variant="secondary"
 						size="sm"
 						onClick={() => setIsWalletModalOpen(true)}
-						className="w-full max-md:px-3 max-md:text-xs justify-center"
+						className="w-full max-md:px-3 max-md:text-xs justify-center gap-1.5"
 						data-testid="btn-mobile-create-family"
+						leftIcon={<Wallet className="w-4 h-4 text-[var(--primary)] shrink-0" aria-hidden="true" />}
 					>
 						Открыть семейный счёт
 					</DenteButton>

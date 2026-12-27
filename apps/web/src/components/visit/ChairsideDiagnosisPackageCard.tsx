@@ -57,10 +57,7 @@ export const ChairsideDiagnosisPackageCard: React.FC<ChairsideDiagnosisPackageCa
 						Сумма:{" "}
 						<strong className="text-sm font-mono text-emerald-600 dark:text-emerald-400 ml-1">
 							{money(p.customized.totalRub)}
-						</strong>{" "}
-						<span className="text-[11px] text-slate-400 dark:text-slate-500 font-mono">
-							({p.customized.totalKopecks.toLocaleString("ru-RU")} коп.)
-						</span>
+						</strong>
 					</span>
 				</div>
 

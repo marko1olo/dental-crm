@@ -54,7 +54,7 @@ describe("PatientHeaderCard & Header Modules — Architectural & Visual Invarian
 				balance={-4500}
 			/>,
 		);
-		expect(html).toMatch(/Долг:\s4[\s\u00A0]500\s?₽/);
+		expect(html).toMatch(/Долг\s4[\s\u00A0]500\s?₽/);
 		expect(html).toContain("text-rose-800");
 	});
 

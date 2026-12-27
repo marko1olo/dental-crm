@@ -152,7 +152,7 @@ export const WarrantyServiceMemoForm = React.memo(
 							size="md"
 							onClick={() => applyWarrantyPreset("zirconia_emax_crowns")}
 						>
-							Цирконий и E-max (24–36&nbsp;мес)
+							Цирконий и керамика (24–36&nbsp;мес)
 						</DenteButton>
 						<DenteButton
 							type="button"

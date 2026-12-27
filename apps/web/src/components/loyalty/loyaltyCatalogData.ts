@@ -241,7 +241,7 @@ export const GIFT_CERTIFICATE_CATALOG: readonly GiftCertificatePreset[] = [
 	{ id: "cert_3k", nominalKop: 300000, nominalRub: 3000, titleRu: "Подарочный сертификат 3 000 ₽", validityDays: 365, isCustomNominal: false, badgeRu: "Стартовый подарок", descriptionRu: "Для первичного осмотра и профессиональной чистки." },
 	{ id: "cert_5k", nominalKop: 500000, nominalRub: 5000, titleRu: "Подарочный сертификат 5 000 ₽", validityDays: 365, isCustomNominal: false, badgeRu: "Популярный подарок", descriptionRu: "Для профессиональной гигиены или отбеливания." },
 	{ id: "cert_10k", nominalKop: 1000000, nominalRub: 10000, titleRu: "Подарочный сертификат 10 000 ₽", validityDays: 365, isCustomNominal: false, badgeRu: "Терапия и эстетика", descriptionRu: "Терапевтическое лечение кариеса и реставрация." },
-	{ id: "cert_25k", nominalKop: 2500000, nominalRub: 25000, titleRu: "Подарочный сертификат 25 000 ₽", validityDays: 365, isCustomNominal: false, badgeRu: "Премиум уход", descriptionRu: "Комплексная санация, коронки E.max или ортодонтия." },
+	{ id: "cert_25k", nominalKop: 2500000, nominalRub: 25000, titleRu: "Подарочный сертификат 25 000 ₽", validityDays: 365, isCustomNominal: false, badgeRu: "Премиум уход", descriptionRu: "Комплексная санация, керамические коронки или ортодонтия." },
 	{ id: "cert_50k", nominalKop: 5000000, nominalRub: 50000, titleRu: "Подарочный сертификат 50 000 ₽", validityDays: 365, isCustomNominal: false, badgeRu: "VIP / Комплекс", descriptionRu: "Для дентальной имплантации и элайнеров." },
 	{ id: "cert_custom", nominalKop: 0, nominalRub: 0, titleRu: "Сертификат со свободным номиналом", validityDays: 365, isCustomNominal: true, badgeRu: "Индивидуальный", descriptionRu: "Сумма сертификата указывается на кассе." },
 ];
@@ -355,7 +355,7 @@ export interface LoyaltyExclusionRule {
 }
 
 export const LOYALTY_EXCLUSION_RULES: readonly LoyaltyExclusionRule[] = [
-	{ id: "excl_lab", categoryNameRu: "Лабораторные расходы зуботехника (CAD/CAM, цирконий, E.max)", isExcludedFromBonusRedemption: true, isExcludedFromBonusAccrual: false, reasonRu: "Прямые затраты на стороннюю лабораторию не могут компенсироваться бонусами клиники." },
+	{ id: "excl_lab", categoryNameRu: "Лабораторные расходы зуботехника (CAD/CAM, цирконий, керамика)", isExcludedFromBonusRedemption: true, isExcludedFromBonusAccrual: false, reasonRu: "Прямые затраты на стороннюю лабораторию не могут компенсироваться бонусами клиники." },
 	{ id: "excl_implant_hardware", categoryNameRu: "Титановые имплантаты и абатменты (Nobel, Straumann, Osstem)", isExcludedFromBonusRedemption: true, isExcludedFromBonusAccrual: false, reasonRu: "Стоимость закупки титанового винта и формирователя десны исключается из базы списания баллов." },
 	{ id: "excl_promo_bundle", categoryNameRu: "Услуги по спецпредложениям и акционным пакетам", isExcludedFromBonusRedemption: true, isExcludedFromBonusAccrual: false, reasonRu: "Скидка по акции и оплата бонусами не суммируются на одну и ту же позицию прейскуранта." },
 	{ id: "excl_retail_oral_care", categoryNameRu: "Аптечная витрина и товары для домашней гигиены (Curaprox, Marvis)", isExcludedFromBonusRedemption: false, isExcludedFromBonusAccrual: true, reasonRu: "За покупку зубных щеток и паст бонусы не начисляются ввиду минимальной торговой наценки." },

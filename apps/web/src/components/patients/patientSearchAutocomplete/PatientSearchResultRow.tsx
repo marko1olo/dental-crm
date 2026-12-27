@@ -120,9 +120,9 @@ export function PatientSearchResultRow({
 							? "bg-emerald-500/10 text-emerald-700 dark:text-emerald-300 border-emerald-500/30"
 							: "bg-rose-500/10 text-rose-700 dark:text-rose-300 border-rose-500/30"
 					}`}
-					title={balance > 0 ? "Депозит" : "Долг"}
+					title={balance > 0 ? "Аванс" : "Долг"}
 				>
-					{balance > 0 ? `Депозит: +${balance.toLocaleString("ru-RU")} ₽` : `Долг: ${Math.abs(balance).toLocaleString("ru-RU")} ₽`}
+					{balance > 0 ? `Аванс +${balance.toLocaleString("ru-RU")} ₽` : `Долг ${Math.abs(balance).toLocaleString("ru-RU")} ₽`}
 				</span>
 			)}
 		</div>
