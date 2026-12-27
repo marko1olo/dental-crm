@@ -1,5 +1,5 @@
 ---
-description: "DENTE Chairside AI Assistant: solo agent-first harness (web/desktop/android), chat secondary, Gemini voice everywhere, invariants"
+description: "DENTE Chairside AI: solo agent, hot server-driven config, voice, invariants"
 trigger: always_on
 ---
 
@@ -9,15 +9,16 @@ SOLO AGENT: 1 агент-первый ассистент (Чат — втори�
 ## 1. Поведение и 3 среды полномочий
 1. Автономия врача (8e): Primary CTA не `disabled`; без калькуляторов токсичности анестетика, 50-польных анкет и навязчивых алертов аллергий (данные карты хранятся в БД, показываются спокойно только при непустом значении).
 2. Клинический язык (8x/8zg): 0 дев-жаргона/таймингов и стен кнопок на 1-м слое — в UI только живой русский («Ассистент», «Диктовка готова», «Анализ снимка»); КЛКТ/3D — Darkroom.
-3. Среды выполнения (`runtimeMode` — максимум возможностей среды без смешения прав):
-   - **`web_browser`:** 24 базовых инструмента CRM + `crm_discover`/`crm_call` на все 18 доменов через Fastify API; системные ПК-тулы скрыты (`DESKTOP_DENIED`).
-   - **`desktop_native` (Electron):** полный контроль CRM + нативный системный агент Windows (файлы, shell, процессы, окна, буфер UTF-8, GUI мышь/клавиатура/UIA, скриншот, железо, локальный MCP) через `dente-hw-agent`.
-   - **`android_capacitor` (APK):** 24 базовых инструмента CRM + `mobile_ops` (голос, камера фотопротокола, очередь, биометрия); без десктопной ФС/shell.
+3. Среды выполнения (`runtimeMode`):
+   - **`web_browser`:** базовые тулы CRM + `crm_discover`/`crm_call` по всем доменам Fastify; системные ПК-тулы скрыты (`DESKTOP_DENIED`).
+   - **`desktop_native` (Electron):** CRM + нативный агент Windows (файлы, shell, процессы, окна, буфер UTF-8, GUI/UIA, скриншот, железо, MCP) через `dente-hw-agent`.
+   - **`android_capacitor` (APK):** CRM + `mobile_ops` (голос, камера, очередь, биометрия); без ФС/shell ПК.
 4. Отчётность и T.A.R.S.: после любых вызовов инструментов агент **обязательно отчитывается текстом** (что изменено, ID/зубы/суммы/слоты, что упало или ждёт подтверждения) — врач может не смотреть на экран. При пустом ответе/лимите шагов строится детерминированный отчёт.
 
-## 2. Инструментарий и сквозной голос Google Gemini
-- Frozen Core 24 (`web`) / 25 (`android`) / 32 (`desktop`) + `crm_discover`/`crm_call` (18 доменов, 134 действия) + живой `useCopilotContextBuilder`, `actionConfirmStoreSync`, `AiActionUndoBar`, сквозная история диалогов (PG18 SSOT, доступ с ПК и мобилки).
-- Голос (`useUnifiedDictation.ts` + `UnifiedAudioClient`): **везде во всей CRM** поверх серверного пайплайна Gemini Live BiDi / Gemini Audio (`speechLive.ts` + `geminiBidi/` + keyPool); Whisper / браузерный `webkitSpeechRecognition` — крайний резерв. На мобильных — `BottomSheetSurface` (`>=44px`).
+## 2. Серверный реестр, горячая отдача и голос
+- Базовые тулы + `crm_discover`/`crm_call` + `useCopilotContextBuilder`, `actionConfirmStoreSync`, `AiActionUndoBar`, история в PG18 (доступ с ПК и мобилки).
+- **Универсальность во времени:** в промпты и UI не зашивать имена/версии моделей, типы/тарифы/счётчики тулов — всё с сервера на лету (`GET /api/ai/model-manifest`, ETag, hot-reload ключей/флагов без рестарта/пересборки), стриминг + backpressure + `AbortSignal`, мягкий парсинг новых полей без краша клиента.
+- Голос (`useUnifiedDictation.ts` + `UnifiedAudioClient`) поверх серверного BiDi/Audio-пайплайна (`speechLive.ts` + `keyPool`); браузерное распознавание — крайний резерв. Мобайл: `BottomSheetSurface` (`>=44px`).
 
 ## 3. Карта кода и возможности
 - Backend: `apps/api/src/ai/harness/` (`systemPromptBuilder.ts`, `toolDispatcher.ts`, `sessionLifecycle.ts`, `discovery/`, `resilience/`), `apps/api/src/ai/dentalTools/` (вкл. `desktopModules/` + `crmCoreMetaTools.ts`), `apps/api/src/routes/agent/`, `apps/api/src/routes/agentSessionRoutes.ts`, `apps/api/src/speech/`.
