@@ -902,6 +902,20 @@ MD-долг 40 файлов >700L, PG-кластеры в git выросли д�
   WIP параллельного контура дыру НЕ закрывает, чинить надо здесь.
 - BOM deductionModules: calculator на месте, а classBWaste* модули
   отсутствуют в дереве — тот же паттерн (удалённое убрано, импорты нет).
+
+## Батч 24 — рецепт PrescriptionStudioModal проверен (L1, 2026-12-27)
+
+- Замена существует и совместима: PrescriptionModal.tsx:42-55
+  PrescriptionModalProps { isOpen, onClose, patient?{id,fullName,birthDate…} }
+  против места вызова renderDocumentsAndSystemSurface.tsx:124-136
+  (isOpen/onClose/patient{id,fullName,birthDate}). Экспорт PrescriptionModal
+  (:80) + default (:524) есть; barrel index.ts:5 реэкспортирует.
+- Точный фикс (одна правка, след. агенту):
+  lazyWithRetry import "../../components/prescriptions/PrescriptionModal.js"
+  .then(m => ({ default: m.PrescriptionModal })) и JSX-имя в кейсе
+  "prescriptions". Пропсы выровнены — переписывать вызов не надо.
+- Проверка после фикса: точечный web-tsc по файлу оркестратора +
+  prescriptionStudioSSOT тест.
 - **9a78f2f057 (2026-12-26)** «shrink 109->15 files (−9474L), single clean
   A5 modal» (ROT-061 W3): удалён PrescriptionStudioModal.tsx, который
   оркестратор импортирует по старому пути.
