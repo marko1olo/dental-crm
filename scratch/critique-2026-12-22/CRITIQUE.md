@@ -972,6 +972,20 @@ MD-долг 40 файлов >700L, PG-кластеры в git выросли д�
   След. агенту: чинить по классам (а)→(б)→(в), прогонять web-tsc
   после каждого класса, не одним большим коммитом.
 
+## Батч 33 — RT-1 (Math.random/секреты) и voice-контур (L1, спот)
+
+- Math.random в api+electron: 49 сырых вхождений, но выборка показывает
+  тесты (entityId-фабрики), инжектируемые randomFn по умолчанию
+  (valkeyPubSubBridge.ts:134, warmLanStandbyDaemon.cjs:42) и комментарии
+  «Zero Math.random». Секретная генерация — на randomBytes (tokenVaultCrypto,
+  cryptoHelper, telegramChatRef, webPush и др.). Утверждение RT-1
+  «Math.random 5->0» в секретах подтверждается по выборке; полный census
+  прод-пути не делал — UNKNOWN глубже.
+- Voice/relay (ec8809ae00): BiDi/batch каскад, WS allowlist guard,
+  403 budget cooldown, rf_only TTS — по сообщению коммита 8/8 mutants.
+  Живой аудит STT-пути не проводил; STT-дефолт — по-прежнему продуктовое
+  решение владельца (сессия 15.12), здесь не трогаю.
+
 ## Батч 28 — doors-гейт и RemoteUpdate (L1 прогоны, 2026-12-27)
 
 - **check:doors --strict: Exit 1, ровно 1 нарушение** — orphan-модалка
