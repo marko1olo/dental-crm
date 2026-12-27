@@ -33,6 +33,7 @@ import {
 import { getCurrentCopilotUiContext } from "../components/copilot/contextSync/contextStoreReader";
 import { resolveStudioContextSnapshot } from "../components/copilot/studio/copilotStudioHelpers";
 import { consumePendingLaunchOnOpen } from "../components/copilot/studio/useCopilotStudioLifecycle";
+import { rotateCopilotDraftForOrgSwitch } from "../components/copilot/DentaAssistantDrawer";
 import {
 	extractIcd10Code,
 	useCopilotContextBuilder,
@@ -818,6 +819,27 @@ describe("Copilot Ubiquitous Context Wiring (6G): Atomic Bridge, Core Bug Fixes 
 			flushPendingStorageWrites();
 			assert.equal(mockStorage.getItem("dente_copilot_draft_text:org-a"), null);
 			assert.equal(mockStorage.getItem("dente_copilot_draft_text"), null);
+
+			// Cross-tab org switch freezes org-a draft into org-a key and never bleeds into org-b
+			safeLocalStorageSetItem("dente_organization_id", "org-a", true);
+			safeLocalStorageSetItem("dente_copilot_draft_text:org-b", "Черновик клиники Б", true);
+			const nextInOrgB = rotateCopilotDraftForOrgSwitch({
+				prevOrgId: "org-a",
+				nextOrgId: "org-b",
+				currentDraft: "Надиктовано в клинике А",
+			});
+			flushPendingStorageWrites();
+			assert.equal(mockStorage.getItem("dente_copilot_draft_text:org-a"), "Надиктовано в клинике А");
+			assert.equal(nextInOrgB, "Черновик клиники Б");
+			const nextInEmptyOrgC = rotateCopilotDraftForOrgSwitch({
+				prevOrgId: "org-b",
+				nextOrgId: "org-c",
+				currentDraft: "Надиктовано в клинике Б",
+			});
+			flushPendingStorageWrites();
+			assert.equal(nextInEmptyOrgC, "");
+			assert.equal(mockStorage.getItem("dente_copilot_draft_text:org-b"), "Надиктовано в клинике Б");
+			assert.equal(mockStorage.getItem("dente_copilot_draft_text:org-c"), null);
 		} finally {
 			clearInMemoryStorageCache();
 			Object.defineProperty(globalThis, "window", {

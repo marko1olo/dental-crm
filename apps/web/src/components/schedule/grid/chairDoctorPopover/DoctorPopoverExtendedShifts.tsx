@@ -6,6 +6,7 @@ import React from "react";
 import { Calendar, CalendarRange, Clock, UserCheck, Zap } from "lucide-react";
 import { DenteButton } from "../../../ui";
 import { getMondayOfWeekIso, applyDoctorChairWeeklyTemplate, type DoctorShift } from "../../roster/DoctorShiftRosterModal";
+import { buildOrgScopedStorageKey } from "../../../../lib/orgScope";
 import { safeLocalStorageGetJson, safeLocalStorageSetJson } from "../../../../lib/safeLocalStorage";
 import type { ScheduleChairDoctorPopoverProps, ShiftPresetType } from "./chairDoctorPopoverTypes";
 
@@ -32,12 +33,13 @@ export function DoctorPopoverExtendedShifts({
 		if (!targetDocId) return;
 		if (typeof window !== "undefined") {
 			const mondayIso = getMondayOfWeekIso(dateKey);
-			const currentShifts = safeLocalStorageGetJson<DoctorShift[]>("dente_doctor_shifts", []);
+			const shiftsKey = buildOrgScopedStorageKey("dente_doctor_shifts");
+			const currentShifts = safeLocalStorageGetJson<DoctorShift[]>(shiftsKey, []);
 			const updatedShifts = applyDoctorChairWeeklyTemplate(currentShifts, {
 				weekStartDateIso: mondayIso, templateId, doctorId: targetDocId, chairId: chair.id,
 				staffList: dashboard?.clinicSettings?.staff || doctors,
 			});
-			safeLocalStorageSetJson("dente_doctor_shifts", updatedShifts);
+			safeLocalStorageSetJson(shiftsKey, updatedShifts);
 		}
 		handleConfirmAssignDoctor(chair.id, targetDocId, fallbackPreset);
 		onClose();

@@ -7,6 +7,7 @@ import type { DentalSpecialty } from "@dental/shared";
 import { showToast } from "../../GlobalToast";
 import { quickCreateScheduleDoctor } from "../../../services/scheduleApi";
 import { clientLogger } from "../../../services/logging/clientLogger";
+import { buildOrgScopedStorageKey } from "../../../lib/orgScope";
 import { safeLocalStorageGetJson, safeLocalStorageSetJson } from "../../../lib/safeLocalStorage";
 import {
 	QUICK_DOCTOR_SPECIALTIES,
@@ -67,13 +68,15 @@ export async function executeQuickAddDoctorSubmit(
 	};
 
 	if (typeof window !== "undefined" && finalPreferredChairId) {
-		const storedMap = safeLocalStorageGetJson<Record<string, string>>("dente_doctor_preferred_chairs", {});
+		const prefKey = buildOrgScopedStorageKey("dente_doctor_preferred_chairs");
+		const storedMap = safeLocalStorageGetJson<Record<string, string>>(prefKey, {});
 		storedMap[docId] = finalPreferredChairId;
-		safeLocalStorageSetJson("dente_doctor_preferred_chairs", storedMap, true);
+		safeLocalStorageSetJson(prefKey, storedMap, true);
 
-		const chairDefaultMap = safeLocalStorageGetJson<Record<string, string>>("dente_chair_default_doctors", {});
+		const chairDefaultKey = buildOrgScopedStorageKey("dente_chair_default_doctors");
+		const chairDefaultMap = safeLocalStorageGetJson<Record<string, string>>(chairDefaultKey, {});
 		chairDefaultMap[finalPreferredChairId] = docId;
-		safeLocalStorageSetJson("dente_chair_default_doctors", chairDefaultMap, true);
+		safeLocalStorageSetJson(chairDefaultKey, chairDefaultMap, true);
 	}
 
 	try {

@@ -13,9 +13,11 @@ import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { calculatePerioIndices } from "@dental/shared";
 import {
+	clearInMemoryStorageCache,
 	safeLocalStorageGetItem,
 	safeLocalStorageSetItem,
 } from "../../../lib/safeLocalStorage";
+import { resolvePerioDraftV1StorageKey, resolvePerioDraftV2StorageKey } from "../perioStorageKeys";
 import {
 	applyUpperJawNormPreset,
 	applyZeroBopPreset,
@@ -89,8 +91,13 @@ describe("usePerioStudioState Hook & Zero-Leak Invariants (DEF-PERIO-03, DEF-PER
 		assert.strictEqual(state.isDetailedExpanded, true);
 	});
 
-	it("4. Zero-Leak Draft Purge (DEF-PERIO-05 / Mandate 8zq): removes both v2 and legacy drafts on handleClose", () => {
+	it("4. Zero-Leak Draft Purge (DEF-PERIO-05 / Mandate 8zq): removes both v2 and legacy drafts (org-scoped and unscoped) on handleClose", () => {
 		const patientId = "patient-purge-test";
+		const orgId = "org-perio-a";
+		const scopedV2 = resolvePerioDraftV2StorageKey(patientId, orgId);
+		const scopedV1 = resolvePerioDraftV1StorageKey(patientId, orgId);
+		safeLocalStorageSetItem(scopedV2, JSON.stringify({ teeth: [], screeningMap: {} }));
+		safeLocalStorageSetItem(scopedV1, JSON.stringify({ teeth: [], screeningMap: {} }));
 		safeLocalStorageSetItem(
 			`dente_perio_draft_v2_${patientId}`,
 			JSON.stringify({ teeth: [], screeningMap: {} }),
@@ -100,12 +107,15 @@ describe("usePerioStudioState Hook & Zero-Leak Invariants (DEF-PERIO-03, DEF-PER
 			JSON.stringify({ teeth: [], screeningMap: {} }),
 		);
 
+		assert.ok(safeLocalStorageGetItem(scopedV2));
+		assert.ok(safeLocalStorageGetItem(scopedV1));
 		assert.ok(safeLocalStorageGetItem(`dente_perio_draft_v2_${patientId}`));
 		assert.ok(safeLocalStorageGetItem(`dente_perio_draft_${patientId}`));
 
 		let closed = false;
 		const state = renderPerioHook({
 			patientId,
+			organizationId: orgId,
 			onClose: () => {
 				closed = true;
 			},
@@ -114,16 +124,19 @@ describe("usePerioStudioState Hook & Zero-Leak Invariants (DEF-PERIO-03, DEF-PER
 		state.handleClose();
 
 		assert.strictEqual(closed, true, "onClose callback must be called");
+		assert.strictEqual(safeLocalStorageGetItem(scopedV2), null, "Must purge org-scoped v2 draft");
+		assert.strictEqual(safeLocalStorageGetItem(scopedV1), null, "Must purge org-scoped v1 draft");
 		assert.strictEqual(
 			safeLocalStorageGetItem(`dente_perio_draft_v2_${patientId}`),
 			null,
-			"Must purge dente_perio_draft_v2_${patientId}",
+			"Must purge legacy unscoped dente_perio_draft_v2_${patientId}",
 		);
 		assert.strictEqual(
 			safeLocalStorageGetItem(`dente_perio_draft_${patientId}`),
 			null,
-			"Must purge legacy dente_perio_draft_${patientId}",
+			"Must purge legacy unscoped dente_perio_draft_${patientId}",
 		);
+		clearInMemoryStorageCache();
 	});
 
 	it("5. presets and action handlers mutate perio state, BOP, and reset to intact PSR 0", () => {

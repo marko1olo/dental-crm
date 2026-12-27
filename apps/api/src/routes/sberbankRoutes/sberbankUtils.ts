@@ -10,6 +10,7 @@ import {
 } from "../../db/schema.js";
 import { isValidUuid } from "../../plugins/idempotencyModules/idempotencyHeaderParser.js";
 import { FiscalReceiptFactory } from "../../services/kkt/FiscalReceiptFactory.js";
+import { resolveEffectiveCashierFullName } from "../../services/kkt/resolveCashierFullName.js";
 import {
 	resolveAcquiringFiscalTaxationInTx,
 	resolvePatientFiscalContactInTx,
@@ -271,7 +272,7 @@ export async function enqueueSberbankFiscalReceiptInTx(
 		invoiceId: params.invoiceId || undefined,
 		clientMutationId,
 		customerContact,
-		cashierFullName: "Кассир-администратор",
+		cashierFullName: (await resolveEffectiveCashierFullName(tx, params.organizationId)) || "Автоматическая оплата (банк)",
 		operationType: params.operationType,
 		taxationSystem: taxation.taxationSystem,
 		electronicCardKopecks: totalKopecks,

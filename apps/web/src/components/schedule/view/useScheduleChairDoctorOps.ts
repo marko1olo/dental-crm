@@ -9,6 +9,7 @@ import {
   useClinicDomainInvalidation,
   useClinicMutation,
 } from "../../../lib/query/index";
+import { buildOrgScopedStorageKey } from "../../../lib/orgScope";
 import {
   safeLocalStorageSetItem,
 } from "../../../lib/safeLocalStorage";
@@ -128,8 +129,8 @@ export function useScheduleChairDoctorOps({
         isSuccess = true;
         showToast(
           isUpdate
-            ? `Параметры кресла «${chairData.name}» успешно обновлены`
-            : `Кресло «${chairData.name}» успешно добавлено в расписание`,
+            ? `Параметры кресла «${chairData.name}» обновлены`
+            : `Кресло «${chairData.name}» добавлено в расписание`,
           "success",
           3500,
         );
@@ -187,7 +188,7 @@ export function useScheduleChairDoctorOps({
       const persistAndSyncShifts = (nextShifts: DoctorShift[], scopedChairId: string) => {
         try {
           safeLocalStorageSetItem(
-            "dente_doctor_shifts",
+            buildOrgScopedStorageKey("dente_doctor_shifts"),
             JSON.stringify(nextShifts),
           );
           const dateMap = buildChairDoctorAssignmentsFromShifts(
@@ -195,7 +196,7 @@ export function useScheduleChairDoctorOps({
             currentDateKey,
           );
           safeLocalStorageSetItem(
-            `dente_chair_doctor_assignments_${currentDateKey}`,
+            buildOrgScopedStorageKey(`dente_chair_doctor_assignments_${currentDateKey}`),
             JSON.stringify(dateMap),
           );
         } catch (storageErr: unknown) {

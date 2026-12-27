@@ -14,6 +14,8 @@ import QuickAddDoctorModal, {
 	formatDoctorShortName,
 	DOCTOR_COLOR_PRESETS,
 } from "../QuickAddDoctorModal";
+import { buildOrgScopedStorageKey } from "../../../lib/orgScope";
+import { clearInMemoryStorageCache } from "../../../lib/safeLocalStorage";
 import { executeQuickAddDoctorSubmit } from "../quickDoctor/useQuickAddDoctorSubmit";
 import { ScheduleGrid } from "../ScheduleGrid";
 import { DoctorPopoverActions } from "../grid/chairDoctorPopover/DoctorPopoverActions";
@@ -146,7 +148,10 @@ describe("Wave 57 (Feature 246) — Quick Add Doctor & Chair Binding Autonomy", 
 			assert.equal(addedDoctor.preferredChairId, "chair-1");
 			assert.equal(closeCount, 1);
 
-			const storedRaw: unknown = JSON.parse(storageMap.get("dente_doctor_preferred_chairs") ?? "{}");
+			clearInMemoryStorageCache();
+			const storedRaw: unknown = JSON.parse(
+				storageMap.get(buildOrgScopedStorageKey("dente_doctor_preferred_chairs")) ?? "{}",
+			);
 			assert.ok(isPlainRecord(storedRaw));
 			assert.equal(storedRaw[addedDoctor.id], "chair-1");
 

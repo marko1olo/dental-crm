@@ -11,7 +11,8 @@ import {
 	persistPerioDraftLocally,
 	savePerioSnapshotRequest,
 } from "../usePerioStudioState.js";
-import { flushPendingStorageWrites } from "../../../lib/safeLocalStorage.js";
+import { resolvePerioDraftV2StorageKey } from "../perioStorageKeys.js";
+import { clearInMemoryStorageCache, flushPendingStorageWrites } from "../../../lib/safeLocalStorage.js";
 
 function installMockLocalStorage(): Map<string, string> {
 	const store = new Map<string, string>();
@@ -34,6 +35,7 @@ describe("Perio Studio Runtime State, Draft Bleed & Mobile HIG Gates", () => {
 	beforeEach(() => {
 		origFetch = globalThis.fetch;
 		origLocalStorage = Reflect.get(globalThis, "localStorage");
+		clearInMemoryStorageCache();
 	});
 
 	afterEach(() => {
@@ -58,15 +60,17 @@ describe("Perio Studio Runtime State, Draft Bleed & Mobile HIG Gates", () => {
 			S5: { code: 0 as const, asterisk: false },
 			S6: { code: 0 as const, asterisk: false },
 		};
+		const patAKey = resolvePerioDraftV2StorageKey("pat-A");
+		const patBKey = resolvePerioDraftV2StorageKey("pat-B");
 		persistPerioDraftLocally("pat-A", patATeeth, initialScreening, "prophy_airflow_ultrasound");
 		flushPendingStorageWrites();
-		assert.ok(store.get("dente_perio_draft_v2_pat-A")?.includes('"probingDepthMm":7'));
+		assert.ok(store.get(patAKey)?.includes('"probingDepthMm":7'));
 
 		const hydratedB = hydratePerioDraftForPatient("pat-B", null);
 		const patBTooth16Depth = hydratedB.teeth.find((t) => t.toothNumber === 16)?.distoBuccal.probingDepthMm;
 		assert.notEqual(patBTooth16Depth, 7, "Tooth depth from pat-A must not bleed into pat-B");
 		assert.equal(hydratedB.screeningMap.S1.code, 0, "PSR sextant from pat-A must not bleed into pat-B");
-		assert.equal(store.get("dente_perio_draft_v2_pat-B"), undefined, "Hydration for pat-B must never persist pat-A draft");
+		assert.equal(store.get(patBKey), undefined, "Hydration for pat-B must never persist pat-A draft");
 
 		const modalHtml = renderToString(
 			React.createElement(PerioStudioModal, { key: "pat-B", isOpen: true, onClose: () => {}, patientId: "pat-B" }),
@@ -108,7 +112,7 @@ describe("Perio Studio Runtime State, Draft Bleed & Mobile HIG Gates", () => {
 
 		assert.equal(result.ok, false, "500 response must return ok: false so modal stays open");
 		flushPendingStorageWrites();
-		const preservedDraft = store.get("dente_perio_draft_v2_pat-err") ?? "";
+		const preservedDraft = store.get(resolvePerioDraftV2StorageKey("pat-err")) ?? "";
 		assert.ok(preservedDraft.includes('"probingDepthMm":6'), "Draft must remain in localStorage after failed save");
 	});
 

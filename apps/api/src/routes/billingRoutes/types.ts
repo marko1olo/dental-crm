@@ -53,7 +53,7 @@ export const partialRefundBodySchema = z.object({
 	invoiceNumber: z.string().optional(),
 	patientId: z.string().uuid(),
 	patientName: z.string().optional(),
-	cashierFullName: z.string().default("Кассир-администратор"),
+	cashierFullName: z.string().trim().min(1).optional(),
 	cashierInn: z.string().optional(),
 	customerContact: z.string().optional(),
 	paymentMethod: z

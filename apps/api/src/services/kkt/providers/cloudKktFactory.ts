@@ -14,7 +14,10 @@ import { clinics, organizations } from "../../../db/schema/auth.js";
 import { fiscalReceiptQueue } from "../../../db/schema/billingModules/billingPaymentsAndFiscalSchema.js";
 import { clinicSettingsV2 } from "../../../db/schema/settingsV2.js";
 import { createApiLogger, safeLogError } from "../../../observability/index.js";
-import { resolveClinicTaxProfile } from "../../fiscal/taxProfileResolver.js";
+import {
+	normalizeTaxSystem as normalizeClinicTaxSystem,
+	resolveClinicTaxProfile,
+} from "../../fiscal/taxProfileResolver.js";
 import { resolveOperationalVaultSecret } from "../../settings/clinicSecretVaultService.js";
 import {
 	CloudKassirAdapter,
@@ -150,20 +153,8 @@ async function readOptionalVaultSecret(
 	}
 }
 
-function normalizeTaxSystem(raw: string): CloudKktTaxSystem {
-	switch (raw) {
-		case "osn":
-			return "osn";
-		case "usn_income_expense":
-			return "usn_income_expense";
-		case "eshn":
-			return "eshn";
-		case "patent":
-			return "patent";
-		case "usn_income":
-		default:
-			return "usn_income";
-	}
+export function normalizeTaxSystem(raw: string): CloudKktTaxSystem {
+	return normalizeClinicTaxSystem(raw);
 }
 
 export function createCloudKktAdapter(

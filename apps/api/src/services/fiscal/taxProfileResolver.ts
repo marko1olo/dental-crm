@@ -89,7 +89,7 @@ function isFiscalCategory(value: string | null | undefined): value is FiscalCate
 	);
 }
 
-function normalizeTaxSystem(value: string): MixedVatTaxSystem {
+export function normalizeTaxSystem(value: string): MixedVatTaxSystem {
 	switch (value) {
 		case "osn":
 		case "osno":

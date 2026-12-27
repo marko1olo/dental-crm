@@ -8,6 +8,7 @@ import { createSbpBankAdapter } from "../../../services/sbp/sbpBankAdapters.js";
 import { extractIdempotencyKey, isValidUuid } from "../../../utils/httpIdempotency.js";
 import { applyAcquiringCashboxLedgerInTx } from "../../cashbox/cashlessAcquiringLedger.js";
 import { FiscalReceiptFactory } from "../../../services/kkt/FiscalReceiptFactory.js";
+import { resolveEffectiveCashierFullName } from "../../../services/kkt/resolveCashierFullName.js";
 import { resolveAcquiringFiscalTaxationInTx } from "../../sberbankRoutes/fiscalTaxation.js";
 import { reconcileAcquiringRefundInDb } from "../../sberbankRoutes/sberbankUtils.js";
 
@@ -269,6 +270,7 @@ export async function handleRefundSbpQr(
 
 				// S04 P1-1: taxation from the clinic tax profile, never a hardcoded usn_income.
 				const taxation = await resolveAcquiringFiscalTaxationInTx(tx, orgId);
+				const cashierFullName = await resolveEffectiveCashierFullName(tx, orgId);
 				const ffdRefundPayload = FiscalReceiptFactory.buildFfd12Receipt({
 					patientId: lockedPay.patientId,
 					visitId: lockedPay.visitId ?? lookup.sberTx?.visitId ?? undefined,
@@ -276,7 +278,7 @@ export async function handleRefundSbpQr(
 					clientMutationId: `${lockedPay.clientMutationId ?? lockedPay.id}:return:${idempotencyKey}`,
 					operationType: "income_return",
 					taxationSystem: taxation.taxationSystem,
-					cashierFullName: "Кассир-администратор",
+					cashierFullName,
 					customerContact: resolvedContact,
 					sbpKopecks: Number(requestedRefundKop),
 					totalKopecks: Number(requestedRefundKop),

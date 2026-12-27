@@ -20,6 +20,7 @@ import {
 import { FamilyWalletError, resolveFamilyBalanceKopecks } from "../../../services/familyWallet/familyWalletTypes.js";
 import { verifyFamilySpendAuthorization } from "../../../services/familyWallet/modules/familySpendAuthorization.js";
 import { FiscalReceiptFactory } from "../../../services/kkt/FiscalReceiptFactory.js";
+import { resolveEffectiveCashierFullName } from "../../../services/kkt/resolveCashierFullName.js";
 import { assertAccountingPeriodOpen } from "../../../services/finance/accountingPeriodsService.js";
 import { resolveAcquiringFiscalTaxationInTx } from "../../sberbankRoutes/fiscalTaxation.js";
 import { reconcileInvoiceBalanceInDb } from "../../billingRoutes/invoiceBalanceReconciler.js";
@@ -361,11 +362,12 @@ export async function debitAdvanceOp(tx: TenantDb, params: DebitAdvanceParams) {
 	}
 
 	const taxation = await resolveAcquiringFiscalTaxationInTx(tx, organizationId, null);
+	const cashierFullName = await resolveEffectiveCashierFullName(tx, organizationId);
 	const debitFfdPayload = FiscalReceiptFactory.buildFfd12Receipt({
 		patientId,
 		operationType: "income",
 		taxationSystem: taxation.taxationSystem,
-		cashierFullName: "Кассир-администратор",
+		cashierFullName,
 		customerContact: "",
 		customerName: balance.patientFullName,
 		totalKopecks: amountKopecks,

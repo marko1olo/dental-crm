@@ -8,6 +8,8 @@ import assert from "node:assert";
 import React from "react";
 import { renderToString } from "react-dom/server";
 import type { Appointment, Chair, Dashboard, Patient, StaffMember } from "@dental/shared";
+import { buildOrgScopedStorageKey } from "../../../lib/orgScope";
+import { clearInMemoryStorageCache } from "../../../lib/safeLocalStorage";
 import { resolveChairDutyDoctor, QuickBookingDrawer } from "../QuickBookingDrawer";
 import { DEFAULT_SOLO_CHAIR, type ChairDoctorShiftAssignment, ScheduleGrid } from "../ScheduleGrid";
 import { buildChairDoctorAssignmentsFromShifts } from "../view/scheduleViewShifts";
@@ -141,6 +143,7 @@ const mockDashboard: Dashboard = createTestDashboard({
 describe("Wave 60: Chair Management, Doctor Duty Binding and Shift Resolution", () => {
 	beforeEach(() => {
 		mockLocalStorage.clear();
+		clearInMemoryStorageCache();
 	});
 
 	describe("1. resolveChairDutyDoctor Fallback and Shift Boundaries", () => {
@@ -159,7 +162,7 @@ describe("Wave 60: Chair Management, Doctor Duty Binding and Shift Resolution", 
 
 		it("1.2. Resolves chair default doctor from localStorage if no explicit date shift exists", () => {
 			mockLocalStorage.setItem(
-				"dente_chair_default_doctors",
+				buildOrgScopedStorageKey("dente_chair_default_doctors"),
 				JSON.stringify({ "chair-2": "doc-2" }),
 			);
 

@@ -2,6 +2,7 @@ import { and, eq, sql } from "drizzle-orm";
 import type { TenantDb } from "../../db/rls.js";
 import { fiscalReceiptQueue, patients, payments, sberbankTransactions } from "../../db/schema.js";
 import { FiscalReceiptFactory } from "../../services/kkt/FiscalReceiptFactory.js";
+import { resolveEffectiveCashierFullName } from "../../services/kkt/resolveCashierFullName.js";
 import { applyAcquiringCashboxLedgerInTx } from "../cashbox/cashlessAcquiringLedger.js";
 import {
 	resolveAcquiringFiscalTaxationInTx,
@@ -105,7 +106,7 @@ export async function handleSbpWebhookRefund(params: {
 					clientMutationId: `${lockedPayment.clientMutationId ?? lockedPayment.id}:return`,
 					operationType: "income_return",
 					taxationSystem: taxation.taxationSystem,
-					cashierFullName: "Кассир-администратор",
+					cashierFullName: (await resolveEffectiveCashierFullName(tx, orgId)) || "Автоматическая оплата (банк)",
 					customerContact: resolvedContact,
 					sbpKopecks: refundKopecks,
 					totalKopecks: refundKopecks,

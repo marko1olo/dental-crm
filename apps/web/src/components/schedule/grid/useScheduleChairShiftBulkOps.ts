@@ -23,6 +23,7 @@ import {
   applyDoctorChairWeeklyTemplate,
   type DoctorShift,
 } from ".././roster/DoctorShiftRosterModal";
+import { buildOrgScopedStorageKey } from "../../../lib/orgScope";
 import {
   safeLocalStorageGetItem,
   safeLocalStorageSetItem,
@@ -98,13 +99,14 @@ export function executeAssignDoctorWeek(params: {
 
   if (typeof window !== "undefined") {
     for (const dayIso of weekDays) {
-      const existingKey = `dente_chair_doctor_assignments_${dayIso}`;
+      const existingKey = buildOrgScopedStorageKey(`dente_chair_doctor_assignments_${dayIso}`);
       const parsed = safeLocalStorageGetJson<Record<string, ChairDoctorShiftAssignment>>(existingKey, {});
       parsed[chairId] = assignment;
       safeLocalStorageSetJson(existingKey, parsed, true);
     }
 
-    const currentShifts = safeLocalStorageGetJson<DoctorShift[]>("dente_doctor_shifts", []);
+    const shiftsKey = buildOrgScopedStorageKey("dente_doctor_shifts");
+    const currentShifts = safeLocalStorageGetJson<DoctorShift[]>(shiftsKey, []);
     const updatedShifts = applyDoctorChairWeeklyTemplate(currentShifts, {
       weekStartDateIso: mondayIso,
       templateId: fullWeek ? "seven_day_full" : "five_day_standard",
@@ -112,7 +114,7 @@ export function executeAssignDoctorWeek(params: {
       chairId,
       staffList: staffList || doctors,
     });
-    safeLocalStorageSetJson("dente_doctor_shifts", updatedShifts);
+    safeLocalStorageSetJson(shiftsKey, updatedShifts);
   }
 
   setLocalChairAssignments((prev) => ({
@@ -209,7 +211,7 @@ export function useScheduleChairShiftBulkOps({
       if (typeof window !== "undefined") {
         for (let d = 1; d <= daysInMonth; d++) {
           const dayIso = `${year}-${String(month).padStart(2, "0")}-${String(d).padStart(2, "0")}`;
-          const existingKey = `dente_chair_doctor_assignments_${dayIso}`;
+          const existingKey = buildOrgScopedStorageKey(`dente_chair_doctor_assignments_${dayIso}`);
           const parsed = safeLocalStorageGetJson<Record<string, ChairDoctorShiftAssignment>>(
             existingKey,
             {},
@@ -219,8 +221,9 @@ export function useScheduleChairShiftBulkOps({
         }
 
         const mondayIso = getMondayOfWeekIso(dateKey);
+        const shiftsKey = buildOrgScopedStorageKey("dente_doctor_shifts");
         const currentShifts = safeLocalStorageGetJson<DoctorShift[]>(
-          "dente_doctor_shifts",
+          shiftsKey,
           [],
         );
         const updatedShifts = copyWeekShiftsToMonth(
@@ -228,7 +231,7 @@ export function useScheduleChairShiftBulkOps({
           mondayIso,
           4,
         );
-        safeLocalStorageSetJson("dente_doctor_shifts", updatedShifts);
+        safeLocalStorageSetJson(shiftsKey, updatedShifts);
       }
 
       setLocalChairAssignments((prev) => ({
@@ -295,7 +298,7 @@ export function useScheduleChairShiftBulkOps({
       };
 
       if (typeof window !== "undefined" && dateKey) {
-        const storageKey = `dente_chair_doctor_assignments_${dateKey}`;
+        const storageKey = buildOrgScopedStorageKey(`dente_chair_doctor_assignments_${dateKey}`);
         const existingStorage = safeLocalStorageGetJson<Record<string, ChairDoctorShiftAssignment>>(
           storageKey,
           {},
@@ -336,8 +339,8 @@ export function useScheduleChairShiftBulkOps({
       for (let i = 0; i < 7; i++) {
         const srcDay = addDaysToDateIso(mondayIso, i);
         const targetDay = addDaysToDateIso(nextMondayIso, i);
-        const srcKey = `dente_chair_doctor_assignments_${srcDay}`;
-        const targetKey = `dente_chair_doctor_assignments_${targetDay}`;
+        const srcKey = buildOrgScopedStorageKey(`dente_chair_doctor_assignments_${srcDay}`);
+        const targetKey = buildOrgScopedStorageKey(`dente_chair_doctor_assignments_${targetDay}`);
         const raw = safeLocalStorageGetItem(srcKey);
         if (raw) {
           safeLocalStorageSetItem(targetKey, raw);
@@ -346,8 +349,9 @@ export function useScheduleChairShiftBulkOps({
         }
       }
 
+      const shiftsKey = buildOrgScopedStorageKey("dente_doctor_shifts");
       const currentShifts = safeLocalStorageGetJson<DoctorShift[]>(
-        "dente_doctor_shifts",
+        shiftsKey,
         [],
       );
       const updatedShifts = copyWeekShiftsToTargetWeek(
@@ -355,7 +359,7 @@ export function useScheduleChairShiftBulkOps({
         mondayIso,
         nextMondayIso,
       );
-      safeLocalStorageSetJson("dente_doctor_shifts", updatedShifts);
+      safeLocalStorageSetJson(shiftsKey, updatedShifts);
     }
 
     showToast(
@@ -383,7 +387,7 @@ export function useScheduleChairShiftBulkOps({
         const next = { ...prev, [chairId]: emptyAssignment };
         if (typeof window !== "undefined") {
           safeLocalStorageSetJson(
-            `dente_chair_doctor_assignments_${dateKey}`,
+            buildOrgScopedStorageKey(`dente_chair_doctor_assignments_${dateKey}`),
             next,
           );
         }

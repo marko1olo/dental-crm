@@ -2,6 +2,8 @@ import assert from "node:assert/strict";
 import { after, describe, it } from "node:test";
 import { withTenantReadCtx } from "../db/rls.js";
 import { organizations, users } from "../db/schema.js";
+import { partialRefundBodySchema } from "../routes/billingRoutes/types.js";
+import { normalizeTaxSystem as normalizeCloudKktTaxSystem } from "../services/kkt/providers/cloudKktFactory.js";
 import { parseFfd12Payload } from "../services/hardware/queueModules/queuePayloadUtils.js";
 import { FiscalReceiptFactory } from "../services/kkt/FiscalReceiptFactory.js";
 import { resolveEffectiveCashierFullName } from "../services/kkt/resolveCashierFullName.js";
@@ -131,5 +133,25 @@ describe("54-FZ Tag 1021 cashier resolution without phantom actors", () => {
 			resolveEffectiveCashierFullName(tx, ORG_EMPTY, undefined),
 		);
 		assert.equal(resolvedEmpty, "");
+	});
+
+	it("W7: cloudKktFactory.normalizeTaxSystem fails closed on unknown values and partialRefundBodySchema omits phantom cashier default", async () => {
+		assert.equal(normalizeCloudKktTaxSystem("osn"), "osn");
+		assert.equal(normalizeCloudKktTaxSystem("osno"), "osn");
+		assert.equal(normalizeCloudKktTaxSystem("usn_income_expense"), "usn_income_expense");
+		assert.equal(normalizeCloudKktTaxSystem("eshn"), "eshn");
+		assert.equal(normalizeCloudKktTaxSystem("esxn"), "eshn");
+		assert.equal(normalizeCloudKktTaxSystem("psn"), "patent");
+		assert.throws(() => normalizeCloudKktTaxSystem("typo_sno"), RangeError);
+
+		const parsed = partialRefundBodySchema.safeParse({
+			invoiceId: "11111111-1111-4111-8111-111111111111",
+			patientId: "22222222-2222-4222-8222-222222222222",
+			refundRequests: [{ itemId: "item-1", quantityToRefund: 1 }],
+		});
+		assert.equal(parsed.success, true);
+		if (parsed.success) {
+			assert.equal(parsed.data.cashierFullName, undefined);
+		}
 	});
 });

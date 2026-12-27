@@ -1,9 +1,17 @@
 import { useCallback, useEffect, useMemo, useRef } from "react";
 import { showToast } from "../../GlobalToast";
 import { clientLogger } from "../../../services/logging/clientLogger";
-import { denteClinicalReadHeaders } from "../../../lib/denteRequestHeaders";
+import { hasClinicalAuthToken } from "../../../lib/denteRequestHeaders";
+import { buildOrgScopedStorageKey } from "../../../lib/orgScope";
 import { safeLocalStorageGetItem } from "../../../lib/safeLocalStorage";
+import { useAppStore } from "../../../store/appStore";
 import { isPlainRecord } from "../../../utils/typeGuards";
+import {
+	fetchAgentProactivePendingApi,
+	type AgentHitlCard,
+	type AgentProactiveAlert,
+	type AgentProactivePendingResponse,
+} from "../client/v2v5AiBrainApi";
 import type {
 	CopilotPhase,
 	CopilotUiMessage,
@@ -13,6 +21,87 @@ import type {
 } from "./types";
 import { streamCopilotChat } from "../client/copilotStreamClient";
 import { createStreamEventHandler } from "./copilotStreamEventHandler";
+
+function normalizeProactiveCategory(
+	raw: string,
+): ProactiveAlertCardData["category"] {
+	switch (raw) {
+		case "whatsapp_emergency":
+		case "ztl_status":
+		case "retention":
+		case "gap_filler":
+		case "emr_draft":
+		case "clinical_alert":
+		case "general_message":
+			return raw;
+		default:
+			return "clinical_alert";
+	}
+}
+
+function normalizeHitlChannel(
+	raw: string,
+): WhatsAppApprovalCard["channel"] {
+	if (raw === "telegram" || raw === "sms") return raw;
+	return "whatsapp";
+}
+
+function normalizeHitlUrgency(
+	raw: string,
+): WhatsAppApprovalCard["urgency"] {
+	if (raw === "CRITICAL" || raw === "URGENT") return raw;
+	return "NORMAL";
+}
+
+export function mapProactivePendingResponseToUiState(
+	response: AgentProactivePendingResponse,
+): {
+	readonly alerts: ProactiveAlertCardData[];
+	readonly hitlCards: WhatsAppApprovalCard[];
+} {
+	const alerts: ProactiveAlertCardData[] = response.alerts.map(
+		(alert: AgentProactiveAlert): ProactiveAlertCardData => ({
+			id: alert.id,
+			urgency: alert.urgency,
+			title: alert.title,
+			...(alert.subtitle !== undefined ? { subtitle: alert.subtitle } : {}),
+			description: alert.description,
+			timestamp: alert.timestamp,
+			...(alert.patientId !== undefined ? { patientId: alert.patientId } : {}),
+			...(alert.patientName !== undefined ? { patientName: alert.patientName } : {}),
+			...(alert.patientPhone !== undefined ? { patientPhone: alert.patientPhone } : {}),
+			category: normalizeProactiveCategory(alert.category),
+			actions: alert.actions.map((act) => ({
+				id: act.id,
+				label: act.label,
+				kind: act.kind,
+				...(act.prompt !== undefined ? { prompt: act.prompt } : {}),
+				...(act.actionType !== undefined ? { actionType: act.actionType } : {}),
+				...(act.payload !== undefined ? { payload: act.payload } : {}),
+			})),
+		}),
+	);
+
+	const hitlCards: WhatsAppApprovalCard[] = response.hitlCards.map(
+		(card: AgentHitlCard): WhatsAppApprovalCard => ({
+			approvalId: card.approvalId,
+			patientId: card.patientId,
+			patientName: card.patientName,
+			phone: card.phone ?? "",
+			intent: card.intent,
+			urgency: normalizeHitlUrgency(card.urgency),
+			incomingSnippet: card.incomingSnippet,
+			draftReply: card.draftReply,
+			channel: normalizeHitlChannel(card.channel),
+			confidenceScore: card.confidenceScore,
+			...(card.actionPrompt !== undefined ? { actionPrompt: card.actionPrompt } : {}),
+			createdAt: card.createdAt,
+			status: "pending",
+		}),
+	);
+
+	return { alerts, hitlCards };
+}
 
 interface UseCopilotStreamParams {
 	apiBaseUrl: string;
@@ -46,71 +135,29 @@ export function useCopilotStream({
 	const streamAbortRef = useRef<AbortController | null>(null);
 
 	const loadProactivePending = useCallback(async () => {
+		if (!hasClinicalAuthToken()) {
+			setProactiveAlerts([]);
+			setWhatsappHitLCards([]);
+			return;
+		}
 		try {
-			const patientId = safeLocalStorageGetItem("dente_active_patient_id") || undefined;
-			if (patientId) {
-				const res = await fetch(`${apiBaseUrl}/api/patients/${encodeURIComponent(patientId)}`, {
-					credentials: "include",
-					headers: denteClinicalReadHeaders(),
-				});
-				if (res.ok) {
-					const rawJson: unknown = await res.json();
-					const unwrapped =
-						rawJson && typeof rawJson === "object" && "data" in rawJson
-							? (rawJson as { data?: unknown }).data
-							: rawJson;
-					const patient =
-						unwrapped && typeof unwrapped === "object"
-							? (unwrapped as {
-									allergies?: unknown[];
-									somaticAlerts?: Array<string | { message?: string; description?: string; label?: string }>;
-								})
-							: null;
-					const alerts: ProactiveAlertCardData[] = [];
-					if (Array.isArray(patient?.allergies) && patient.allergies.length > 0) {
-						for (let i = 0; i < patient.allergies.length; i++) {
-							const allergy = String(patient.allergies[i] || "").trim();
-							if (allergy) {
-								alerts.push({
-									id: `patient-allergy-${i}-${patientId}`,
-									urgency: "CRITICAL",
-									title: "Аллергический статус",
-									subtitle: "Электронная медицинская карта",
-									description: `Аллергия на препарат: ${allergy}`,
-									timestamp: new Date().toISOString(),
-									category: "clinical_alert",
-									actions: [],
-								});
-							}
-						}
-					}
-					if (Array.isArray(patient?.somaticAlerts) && patient.somaticAlerts.length > 0) {
-						for (let i = 0; i < patient.somaticAlerts.length; i++) {
-							const som = patient.somaticAlerts[i];
-							const desc = typeof som === "string" ? som : som?.message || som?.description || som?.label || "";
-							if (desc) {
-								alerts.push({
-									id: `patient-somatic-${i}-${patientId}`,
-									urgency: "URGENT",
-									title: "Соматическое предостережение",
-									subtitle: "Электронная медицинская карта",
-									description: desc,
-									timestamp: new Date().toISOString(),
-									category: "clinical_alert",
-									actions: [],
-								});
-							}
-						}
-					}
-					setProactiveAlerts(alerts);
-				}
-			} else {
-				setProactiveAlerts([]);
-			}
+			const appState = useAppStore.getState();
+			const patientId =
+				appState.activePatientId ||
+				safeLocalStorageGetItem(buildOrgScopedStorageKey("dente_active_patient_id")) ||
+				undefined;
+			const visitId = appState.dashboard?.activeVisit?.id || undefined;
+			const pending = await fetchAgentProactivePendingApi({
+				...(patientId ? { patientId } : {}),
+				...(visitId ? { visitId } : {}),
+			});
+			const mapped = mapProactivePendingResponseToUiState(pending);
+			setProactiveAlerts(mapped.alerts);
+			setWhatsappHitLCards(mapped.hitlCards);
 		} catch (err: unknown) {
 			clientLogger.warn("[useCopilotStream] loadProactivePending error:", err);
 		}
-	}, [apiBaseUrl, setProactiveAlerts]);
+	}, [setProactiveAlerts, setWhatsappHitLCards]);
 
 	const handleEvent = useMemo(
 		() =>

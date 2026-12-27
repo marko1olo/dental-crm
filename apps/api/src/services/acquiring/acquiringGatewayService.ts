@@ -50,6 +50,7 @@ import {
 	resolvePositionTaxation,
 } from "../fiscal/taxProfileResolver.js";
 import { FiscalReceiptFactory } from "../kkt/FiscalReceiptFactory.js";
+import { resolveEffectiveCashierFullName } from "../kkt/resolveCashierFullName.js";
 import {
 	createAcquiringProviderAdapter,
 	loadClinicAcquiringContextInTx,
@@ -1354,7 +1355,7 @@ export async function refundAcquiringPaymentService(
 					clientMutationId: refundClientMutationId,
 					operationType: "income_return",
 					taxationSystem: toFfd12TaxationSystem(preflight.taxSystem),
-					cashierFullName: "Кассир-администратор",
+					cashierFullName: (await resolveEffectiveCashierFullName(tx, input.organizationId)) || "Автоматическая оплата (банк)",
 					customerContact: "",
 					electronicCardKopecks:
 						paymentMethod === "card" ? refundKopNum : 0,
@@ -1991,7 +1992,7 @@ export async function processAcquiringWebhookService(
 						clientMutationId: refundMutationId,
 						operationType: "income_return",
 						taxationSystem: toFfd12TaxationSystem(mapTaxSystem(webhookTaxProfile.taxSystem)),
-						cashierFullName: "Кассир-администратор",
+						cashierFullName: (await resolveEffectiveCashierFullName(tx, organizationId)) || "Автоматическая оплата (банк)",
 						customerContact: "",
 						electronicCardKopecks:
 							paymentMethod === "card" ? refundKopNum : 0,
@@ -2180,7 +2181,7 @@ export async function processAcquiringWebhookService(
 							visitId: lockedTx.visitId ?? null,
 							patientId: lockedTx.patientId,
 							clientMutationId: paymentMutationId,
-							cashierFullName: "Кассир-администратор",
+							cashierFullName: (await resolveEffectiveCashierFullName(tx, organizationId)) || "Автоматическая оплата (банк)",
 							totalKopecks: expectedKopNum,
 							cashKopecks: 0,
 							cardKopecks: paymentMethod === "card" ? expectedKopNum : 0,

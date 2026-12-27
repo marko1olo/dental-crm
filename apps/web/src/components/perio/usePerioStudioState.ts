@@ -36,6 +36,11 @@ import {
 } from "./perioCatalogData";
 import { usePerioKeyboardNavigation } from "./usePerioKeyboardNavigation";
 import { emitClinicEvent } from "../../lib/clinicEventBus";
+import {
+	resolvePerioCacheStorageKey,
+	resolvePerioDraftV1StorageKey,
+	resolvePerioDraftV2StorageKey,
+} from "./perioStorageKeys";
 import { buildSwissPrintHtml, printHtmlViaDenteEngine } from "../print/DentePrintEngine";
 
 export interface UsePerioStudioStateProps {
@@ -193,6 +198,7 @@ function parsePsrScreeningMap(raw: unknown, fallback: PsrScreeningMap): PsrScree
 export function hydratePerioDraftForPatient(
 	patientId: string | undefined,
 	initialTeeth?: UsePerioStudioStateProps["initialTeeth"],
+	organizationId?: string | null,
 ): {
 	teeth: PerioToothRecord[];
 	screeningMap: PsrScreeningMap;
@@ -211,8 +217,8 @@ export function hydratePerioDraftForPatient(
 	if (!cleanPatientId) return fallback;
 
 	try {
-		const draftV2 = safeLocalStorageGetItem(`dente_perio_draft_v2_${cleanPatientId}`);
-		const draftV1 = !draftV2 ? safeLocalStorageGetItem(`dente_perio_draft_${cleanPatientId}`) : null;
+		const draftV2 = safeLocalStorageGetItem(resolvePerioDraftV2StorageKey(cleanPatientId, organizationId));
+		const draftV1 = !draftV2 ? safeLocalStorageGetItem(resolvePerioDraftV1StorageKey(cleanPatientId, organizationId)) : null;
 		const draft = draftV2 || draftV1;
 		if (draft) {
 			const parsed: unknown = JSON.parse(draft);
@@ -229,7 +235,7 @@ export function hydratePerioDraftForPatient(
 				};
 			}
 		} else {
-			const cached = safeLocalStorageGetItem(`dente_perio_cache_${cleanPatientId}`);
+			const cached = safeLocalStorageGetItem(resolvePerioCacheStorageKey(cleanPatientId, organizationId));
 			if (cached) {
 				const parsed: unknown = JSON.parse(cached);
 				if (isPerioPlainRecord(parsed)) {
@@ -256,11 +262,12 @@ export function persistPerioDraftLocally(
 	teeth: readonly PerioToothRecord[],
 	screeningMap: PsrScreeningMap,
 	selectedProtocolId: string | null,
+	organizationId?: string | null,
 ): void {
 	const cleanPatientId = patientId?.trim();
 	if (!cleanPatientId) return;
 	safeLocalStorageSetItem(
-		`dente_perio_draft_v2_${cleanPatientId}`,
+		resolvePerioDraftV2StorageKey(cleanPatientId, organizationId),
 		JSON.stringify({ teeth, screeningMap, selectedProtocolId, updatedAt: new Date().toISOString() }),
 	);
 }
@@ -298,6 +305,7 @@ export function buildIntactPerioResetState(): {
 
 export async function savePerioSnapshotRequest(params: {
 	readonly patientId?: string | undefined;
+	readonly organizationId?: string | undefined;
 	readonly visitId?: string | undefined;
 	readonly teeth: PerioToothRecord[];
 	readonly screeningMap: PsrScreeningMap;
@@ -305,7 +313,7 @@ export async function savePerioSnapshotRequest(params: {
 	readonly summary: PerioChartSummary;
 	readonly selectedProtocolId: string | null;
 }): Promise<{ ok: true } | { ok: false; error: unknown }> {
-	const { patientId, visitId, teeth, screeningMap, psrSummary, summary, selectedProtocolId } = params;
+	const { patientId, organizationId, visitId, teeth, screeningMap, psrSummary, summary, selectedProtocolId } = params;
 	try {
 		const cleanPatientId = patientId?.trim();
 		if (cleanPatientId) {
@@ -351,7 +359,7 @@ export async function savePerioSnapshotRequest(params: {
 		await deductPeriodontalConsumablesSoftOverdraft(summary.deepPocketsCount > 0 ? "vector" : "hygiene", visitId);
 		return { ok: true };
 	} catch (err) {
-		persistPerioDraftLocally(patientId, teeth, screeningMap, selectedProtocolId);
+		persistPerioDraftLocally(patientId, teeth, screeningMap, selectedProtocolId, organizationId);
 		return { ok: false, error: err };
 	}
 }
@@ -362,6 +370,7 @@ export function usePerioStudioState({
 	isModal = false,
 	patientId,
 	patientName = "",
+	organizationId,
 	doctorName = "",
 	visitId,
 	initialTeeth,
@@ -423,6 +432,8 @@ export function usePerioStudioState({
 		clearTimers();
 		const cleanPatientId = patientId?.trim();
 		if (cleanPatientId) {
+			safeLocalStorageRemoveItem(resolvePerioDraftV2StorageKey(cleanPatientId, organizationId));
+			safeLocalStorageRemoveItem(resolvePerioDraftV1StorageKey(cleanPatientId, organizationId));
 			safeLocalStorageRemoveItem(`dente_perio_draft_v2_${cleanPatientId}`);
 			safeLocalStorageRemoveItem(`dente_perio_draft_${cleanPatientId}`);
 		}
@@ -435,7 +446,7 @@ export function usePerioStudioState({
 		setShowIndicesPanel(false);
 		setIsDetailedExpanded(initialTier3Expanded);
 		if (onClose) onClose();
-	}, [clearTimers, patientId, initialTeeth, resolvedInitialTooth, initialTier3Expanded, onClose]);
+	}, [clearTimers, patientId, organizationId, initialTeeth, resolvedInitialTooth, initialTier3Expanded, onClose]);
 
 	useEffect(() => {
 		if (!initialTeeth?.length) return;
@@ -460,17 +471,17 @@ export function usePerioStudioState({
 		if (!cleanPatientId || hydratedPatientIdRef.current !== cleanPatientId) return;
 		const timer = setTimeout(() => {
 			if (activePatientIdRef.current !== cleanPatientId || hydratedPatientIdRef.current !== cleanPatientId) return;
-			persistPerioDraftLocally(cleanPatientId, teeth, screeningMap, selectedProtocolId);
+			persistPerioDraftLocally(cleanPatientId, teeth, screeningMap, selectedProtocolId, organizationId);
 		}, 600);
 		return () => clearTimeout(timer);
-	}, [patientId, teeth, screeningMap, selectedProtocolId]);
+	}, [patientId, organizationId, teeth, screeningMap, selectedProtocolId]);
 
 	// Восстановление черновика из localStorage и синхронизация с Fastify бэкендом (со сбросом при смене пациента)
 	useEffect(() => {
 		const cleanPatientId = patientId?.trim();
 		hydratedPatientIdRef.current = null;
 		pendingPsrSyncRef.current = false;
-		const hydrated = hydratePerioDraftForPatient(cleanPatientId, initialTeeth);
+		const hydrated = hydratePerioDraftForPatient(cleanPatientId, initialTeeth, organizationId);
 		setTeeth(hydrated.teeth);
 		setScreeningMap(hydrated.screeningMap);
 		setSelectedProtocolId(hydrated.selectedProtocolId);
@@ -522,7 +533,7 @@ export function usePerioStudioState({
 		}
 		void fetchPerio();
 		return () => { isCancelled = true; };
-	}, [patientId]);
+	}, [patientId, organizationId]);
 
 	useEffect(() => {
 		if (onChange) onChange(teeth, summary);
@@ -640,10 +651,12 @@ export function usePerioStudioState({
 		const syncPerioState = () => {
 			const cleanPatientId = patientId?.trim();
 			if (cleanPatientId) {
+				safeLocalStorageRemoveItem(resolvePerioDraftV2StorageKey(cleanPatientId, organizationId));
+				safeLocalStorageRemoveItem(resolvePerioDraftV1StorageKey(cleanPatientId, organizationId));
 				safeLocalStorageRemoveItem(`dente_perio_draft_v2_${cleanPatientId}`);
 				safeLocalStorageRemoveItem(`dente_perio_draft_${cleanPatientId}`);
 				safeLocalStorageSetItem(
-					`dente_perio_cache_${cleanPatientId}`,
+					resolvePerioCacheStorageKey(cleanPatientId, organizationId),
 					JSON.stringify({ teeth, screeningMap, savedAt: new Date().toISOString() }),
 				);
 			}
@@ -659,6 +672,7 @@ export function usePerioStudioState({
 
 		const result = await savePerioSnapshotRequest({
 			patientId,
+			organizationId,
 			visitId,
 			teeth,
 			screeningMap,
@@ -680,7 +694,7 @@ export function usePerioStudioState({
 			});
 		}
 	}, [
-		syncStatus, patientId, teeth, psrSummary, screeningMap, selectedProtocolId, summary,
+		syncStatus, patientId, organizationId, teeth, psrSummary, screeningMap, selectedProtocolId, summary,
 		dispatchPerioSoapSync, onSave, isModal, handleClose, visitId,
 	]);
 

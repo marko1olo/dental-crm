@@ -18,6 +18,7 @@ import {
 	payments,
 } from "../../../db/schema.js";
 import { FiscalReceiptFactory } from "../../../services/kkt/FiscalReceiptFactory.js";
+import { resolveEffectiveCashierFullName } from "../../../services/kkt/resolveCashierFullName.js";
 import { assertAccountingPeriodOpen } from "../../../services/finance/accountingPeriodsService.js";
 import { resolveAcquiringFiscalTaxationInTx } from "../../sberbankRoutes/fiscalTaxation.js";
 import { resolveSafeKopecks } from "./advanceHelpers.js";
@@ -216,11 +217,12 @@ export async function refundPersonalAdvanceOp(
 	}
 
 	const taxation = await resolveAcquiringFiscalTaxationInTx(tx, organizationId, null);
+	const cashierFullName = await resolveEffectiveCashierFullName(tx, organizationId);
 	const refundAdvanceFfdPayload = FiscalReceiptFactory.buildFfd12Receipt({
 		patientId,
 		operationType: "income_return",
 		taxationSystem: taxation.taxationSystem,
-		cashierFullName: "Кассир-администратор",
+		cashierFullName,
 		customerContact: "",
 		customerName: balance.patientFullName,
 		totalKopecks: amountKopecks,

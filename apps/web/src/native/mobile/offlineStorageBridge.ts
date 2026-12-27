@@ -12,6 +12,7 @@ import {
 	safeSessionStorageSetItem,
 	safeSessionStorageRemoveItem,
 } from "../../lib/safeLocalStorage";
+import { buildOrgScopedStorageKey } from "../../lib/orgScope";
 import { logger } from "../../utils/logger";
 import { getMobileNativeApi, isNativePlatform } from "./platform";
 import { loadCapacitorPreferences, loadDenteSecureStorage } from "./capacitorPlugins";
@@ -27,6 +28,14 @@ const SECURE_TOKEN_KEY_PREFIX = "dente_sec_";
 
 const MOBILE_DRAFT_PREFIX = "dente_mobile_draft_";
 const MOBILE_DRAFT_INDEX_KEY = "dente_mobile_draft_index_v1";
+
+function resolveMobileDraftStorageKey(draftKey: string, explicitOrgId?: string | null): string {
+	return buildOrgScopedStorageKey(`${MOBILE_DRAFT_PREFIX}${draftKey}`, explicitOrgId);
+}
+
+function resolveMobileDraftIndexKey(explicitOrgId?: string | null): string {
+	return buildOrgScopedStorageKey(MOBILE_DRAFT_INDEX_KEY, explicitOrgId);
+}
 
 function parseDraftIndex(raw: string | null): string[] {
 	if (!raw) return [];
@@ -47,8 +56,10 @@ function parseDraftIndex(raw: string | null): string[] {
 export async function saveMobileOfflineDraft(
 	draftKey: string,
 	payload: unknown,
+	explicitOrgId?: string | null,
 ): Promise<{ success: boolean; storage: "capacitor_preferences" | "local_storage"; error?: string | undefined }> {
-	const fullKey = `${MOBILE_DRAFT_PREFIX}${draftKey}`;
+	const fullKey = resolveMobileDraftStorageKey(draftKey, explicitOrgId);
+	const indexKey = resolveMobileDraftIndexKey(explicitOrgId);
 	const serialized = JSON.stringify({
 		draftKey,
 		updatedAtIso: new Date().toISOString(),
@@ -60,9 +71,9 @@ export async function saveMobileOfflineDraft(
 		if (prefs) {
 			try {
 				await prefs.set({ key: fullKey, value: serialized });
-				const idxRes = await prefs.get({ key: MOBILE_DRAFT_INDEX_KEY });
+				const idxRes = await prefs.get({ key: indexKey });
 				const keys = Array.from(new Set([...parseDraftIndex(idxRes.value), draftKey]));
-				await prefs.set({ key: MOBILE_DRAFT_INDEX_KEY, value: JSON.stringify(keys) });
+				await prefs.set({ key: indexKey, value: JSON.stringify(keys) });
 				return { success: true, storage: "capacitor_preferences" };
 			} catch (err: unknown) {
 				logger.warn("[offlineStorageBridge] Capacitor Preferences draft write failed, falling back to localStorage:", err);
@@ -72,8 +83,8 @@ export async function saveMobileOfflineDraft(
 
 	try {
 		safeLocalStorageSetItem(fullKey, serialized, true);
-		const keys = Array.from(new Set([...parseDraftIndex(safeLocalStorageGetItem(MOBILE_DRAFT_INDEX_KEY)), draftKey]));
-		safeLocalStorageSetItem(MOBILE_DRAFT_INDEX_KEY, JSON.stringify(keys), true);
+		const keys = Array.from(new Set([...parseDraftIndex(safeLocalStorageGetItem(indexKey)), draftKey]));
+		safeLocalStorageSetItem(indexKey, JSON.stringify(keys), true);
 		return { success: true, storage: "local_storage" };
 	} catch (err: unknown) {
 		logger.warn("[offlineStorageBridge] localStorage mobile draft write failed:", err);
@@ -87,8 +98,9 @@ export async function saveMobileOfflineDraft(
 
 export async function loadMobileOfflineDraft(
 	draftKey: string,
+	explicitOrgId?: string | null,
 ): Promise<{ found: boolean; updatedAtIso?: string | undefined; payload?: unknown }> {
-	const fullKey = `${MOBILE_DRAFT_PREFIX}${draftKey}`;
+	const fullKey = resolveMobileDraftStorageKey(draftKey, explicitOrgId);
 	let raw: string | null = null;
 
 	if (isNativePlatform()) {
@@ -125,53 +137,59 @@ export async function loadMobileOfflineDraft(
 	}
 }
 
-export async function removeMobileOfflineDraft(draftKey: string): Promise<void> {
-	const fullKey = `${MOBILE_DRAFT_PREFIX}${draftKey}`;
+export async function removeMobileOfflineDraft(
+	draftKey: string,
+	explicitOrgId?: string | null,
+): Promise<void> {
+	const fullKey = resolveMobileDraftStorageKey(draftKey, explicitOrgId);
+	const indexKey = resolveMobileDraftIndexKey(explicitOrgId);
 	if (isNativePlatform()) {
 		const prefs = await loadCapacitorPreferences();
 		if (prefs) {
 			try {
 				await prefs.remove({ key: fullKey });
-				const idxRes = await prefs.get({ key: MOBILE_DRAFT_INDEX_KEY });
+				const idxRes = await prefs.get({ key: indexKey });
 				const keys = parseDraftIndex(idxRes.value).filter((k) => k !== draftKey);
-				await prefs.set({ key: MOBILE_DRAFT_INDEX_KEY, value: JSON.stringify(keys) });
+				await prefs.set({ key: indexKey, value: JSON.stringify(keys) });
 			} catch (err: unknown) {
 				logger.warn("[offlineStorageBridge] Capacitor Preferences draft remove failed:", err);
 			}
 		}
 	}
 	safeLocalStorageRemoveItem(fullKey);
-	const localKeys = parseDraftIndex(safeLocalStorageGetItem(MOBILE_DRAFT_INDEX_KEY)).filter((k) => k !== draftKey);
-	safeLocalStorageSetItem(MOBILE_DRAFT_INDEX_KEY, JSON.stringify(localKeys), true);
+	const localKeys = parseDraftIndex(safeLocalStorageGetItem(indexKey)).filter((k) => k !== draftKey);
+	safeLocalStorageSetItem(indexKey, JSON.stringify(localKeys), true);
 }
 
 /**
- * 152-FZ logout cleanup: wipes all unscoped mobile drafts (`dente_mobile_draft_*`)
- * from Capacitor Preferences and localStorage on shared clinic tablets.
+ * 152-FZ logout cleanup: wipes all org-scoped and legacy mobile drafts (`dente_mobile_draft_*`)
+ * and draft indexes from Capacitor Preferences and localStorage on shared clinic tablets.
  */
-export async function clearMobileOfflineDrafts(): Promise<number> {
+export async function clearMobileOfflineDrafts(explicitOrgId?: string | null): Promise<number> {
+	const indexKey = resolveMobileDraftIndexKey(explicitOrgId);
 	let nativeKeys: string[] = [];
 	const prefs = isNativePlatform() ? await loadCapacitorPreferences() : null;
 	if (prefs) {
 		try {
-			const idxRes = await prefs.get({ key: MOBILE_DRAFT_INDEX_KEY });
+			const idxRes = await prefs.get({ key: indexKey });
 			nativeKeys = parseDraftIndex(idxRes.value);
 		} catch (err: unknown) {
 			logger.warn("[offlineStorageBridge] Failed to read native mobile draft index on logout:", err);
 		}
 	}
-	const localKeys = parseDraftIndex(safeLocalStorageGetItem(MOBILE_DRAFT_INDEX_KEY));
+	const localKeys = parseDraftIndex(safeLocalStorageGetItem(indexKey));
 	const allKeys = Array.from(new Set([...nativeKeys, ...localKeys]));
 
 	if (prefs) {
 		for (const key of allKeys) {
 			try {
-				await prefs.remove({ key: `${MOBILE_DRAFT_PREFIX}${key}` });
+				await prefs.remove({ key: resolveMobileDraftStorageKey(key, explicitOrgId) });
 			} catch (err: unknown) {
 				logger.warn("[offlineStorageBridge] Failed to remove native mobile draft on logout:", err);
 			}
 		}
 		try {
+			await prefs.remove({ key: indexKey });
 			await prefs.remove({ key: MOBILE_DRAFT_INDEX_KEY });
 		} catch (err: unknown) {
 			logger.warn("[offlineStorageBridge] Failed to remove native mobile draft index on logout:", err);
@@ -179,46 +197,55 @@ export async function clearMobileOfflineDrafts(): Promise<number> {
 	}
 
 	for (const key of allKeys) {
-		safeLocalStorageRemoveItem(`${MOBILE_DRAFT_PREFIX}${key}`);
+		safeLocalStorageRemoveItem(resolveMobileDraftStorageKey(key, explicitOrgId));
 	}
+	let extraRemoved = 0;
 	if (typeof localStorage !== "undefined") {
 		try {
 			const extraKeys: string[] = [];
 			for (let i = 0; i < localStorage.length; i += 1) {
 				const k = localStorage.key(i);
-				if (k && k.startsWith(MOBILE_DRAFT_PREFIX)) {
+				if (
+					k &&
+					(k.startsWith(MOBILE_DRAFT_PREFIX) ||
+						k === MOBILE_DRAFT_INDEX_KEY ||
+						k.startsWith(`${MOBILE_DRAFT_INDEX_KEY}:`))
+				) {
 					extraKeys.push(k);
 				}
 			}
 			for (const k of extraKeys) {
 				safeLocalStorageRemoveItem(k);
+				extraRemoved += 1;
 			}
 		} catch (err: unknown) {
 			logger.warn("[offlineStorageBridge] Failed to scan localStorage mobile drafts on logout:", err);
 		}
 	}
+	safeLocalStorageRemoveItem(indexKey);
 	safeLocalStorageRemoveItem(MOBILE_DRAFT_INDEX_KEY);
-	return allKeys.length;
+	return Math.max(allKeys.length, extraRemoved);
 }
 
-export async function exportMobileOfflineDraftsJson(): Promise<string> {
+export async function exportMobileOfflineDraftsJson(explicitOrgId?: string | null): Promise<string> {
+	const indexKey = resolveMobileDraftIndexKey(explicitOrgId);
 	const exported: Record<string, unknown> = {};
 	let keys: string[] = [];
 	if (isNativePlatform()) {
 		const prefs = await loadCapacitorPreferences();
 		if (prefs) {
 			try {
-				const idxRes = await prefs.get({ key: MOBILE_DRAFT_INDEX_KEY });
+				const idxRes = await prefs.get({ key: indexKey });
 				keys = parseDraftIndex(idxRes.value);
 			} catch (err: unknown) {
 				logger.warn("[offlineStorageBridge] Capacitor Preferences index read failed:", err);
 			}
 		}
 	}
-	const localKeys = parseDraftIndex(safeLocalStorageGetItem(MOBILE_DRAFT_INDEX_KEY));
+	const localKeys = parseDraftIndex(safeLocalStorageGetItem(indexKey));
 	const allKeys = Array.from(new Set([...keys, ...localKeys]));
 	for (const key of allKeys) {
-		const loaded = await loadMobileOfflineDraft(key);
+		const loaded = await loadMobileOfflineDraft(key, explicitOrgId);
 		if (loaded.found) {
 			exported[key] = { updatedAtIso: loaded.updatedAtIso, payload: loaded.payload };
 		}

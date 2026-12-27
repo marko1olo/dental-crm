@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import { buildOrgScopedStorageKey } from "../../../../lib/orgScope";
 import {
 	safeLocalStorageGetJson,
 	safeLocalStorageSetJson,
@@ -14,7 +15,7 @@ export function useChairDutyStorage(
 	>(() => {
 		if (chairDoctorAssignments) return chairDoctorAssignments;
 		return safeLocalStorageGetJson<Record<string, ChairDoctorShiftAssignment>>(
-			`dente_chair_doctor_assignments_${dateKey}`,
+			buildOrgScopedStorageKey(`dente_chair_doctor_assignments_${dateKey}`),
 			{},
 		);
 	});
@@ -39,7 +40,7 @@ export function useChairDutyStorage(
 			const parsed = safeLocalStorageGetJson<Record<
 				string,
 				ChairDoctorShiftAssignment
-			> | null>(`dente_chair_doctor_assignments_${dateKey}`, null);
+			> | null>(buildOrgScopedStorageKey(`dente_chair_doctor_assignments_${dateKey}`), null);
 			if (parsed) {
 				setLocalChairAssignments(parsed);
 				return;
@@ -53,7 +54,7 @@ export function useChairDutyStorage(
 			const next = { ...prev, [chairId]: assignment };
 			if (typeof window !== "undefined") {
 				safeLocalStorageSetJson(
-					`dente_chair_doctor_assignments_${dateKey}`,
+					buildOrgScopedStorageKey(`dente_chair_doctor_assignments_${dateKey}`),
 					next,
 				);
 			}

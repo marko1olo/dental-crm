@@ -34,6 +34,7 @@ import {
 import { isValidUuid } from "../../../plugins/idempotencyModules/idempotencyHeaderParser.js";
 import { assertAccountingPeriodOpen } from "../../../services/finance/accountingPeriodsService.js";
 import { FiscalReceiptFactory } from "../../../services/kkt/FiscalReceiptFactory.js";
+import { resolveEffectiveCashierFullName } from "../../../services/kkt/resolveCashierFullName.js";
 import { resolveAcquiringFiscalTaxationInTx } from "../../sberbankRoutes/fiscalTaxation.js";
 import { clinicTimeZone } from "../../../services/reports/managerReports/timezone.js";
 import { reconcileInvoiceBalanceInDb } from "../../billingRoutes/invoiceBalanceReconciler.js";
@@ -427,11 +428,12 @@ export function registerInstallmentContractsRoutes(app: FastifyInstance): void {
 					downPaymentPayment = payRecord;
 
 					const taxation = await resolveAcquiringFiscalTaxationInTx(tx, orgId, null);
+					const cashierFullName = await resolveEffectiveCashierFullName(tx, orgId);
 					const downpayFfdPayload = FiscalReceiptFactory.buildFfd12Receipt({
 						patientId,
 						operationType: "income",
 						taxationSystem: taxation.taxationSystem,
-						cashierFullName: "Кассир-администратор",
+						cashierFullName,
 						customerContact: "",
 						customerName: patient.fullName,
 						totalKopecks: downPaymentKop,

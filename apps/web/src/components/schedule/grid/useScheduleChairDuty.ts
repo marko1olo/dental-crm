@@ -1,7 +1,8 @@
 import { useCallback, useMemo } from "react";
-import type { Dashboard } from "@dental/shared";
+import type { Appointment, Dashboard } from "@dental/shared";
 import { formatDoctorShortName } from "../AppointmentGridCard";
 import { showToast } from "../../GlobalToast";
+import { buildOrgScopedStorageKey } from "../../../lib/orgScope";
 import { safeLocalStorageGetJson, safeLocalStorageSetJson } from "../../../lib/safeLocalStorage";
 import { useScheduleChairShiftBulkOps } from "./useScheduleChairShiftBulkOps";
 import type { ChairDoctorShiftAssignment } from "./gridTypes";
@@ -15,6 +16,7 @@ import { useChairDutyModals } from "./chairDuty/useChairDutyModals";
 export interface UseScheduleChairDutyProps {
   dashboard: Dashboard;
   dateKey: string;
+  appointments?: readonly Appointment[] | undefined;
   selectedChairId?: string | null | undefined;
   chairDoctorAssignments?: Record<string, ChairDoctorShiftAssignment> | undefined;
   onAssignChairDoctor?: ((chairId: string, assignment: ChairDoctorShiftAssignment | null) => void) | undefined;
@@ -22,7 +24,7 @@ export interface UseScheduleChairDutyProps {
 }
 
 export function useScheduleChairDuty(props: UseScheduleChairDutyProps) {
-  const { dashboard, dateKey, selectedChairId, chairDoctorAssignments, onAssignChairDoctor, onOpenAddChair } = props;
+  const { dashboard, dateKey, appointments, selectedChairId, chairDoctorAssignments, onAssignChairDoctor, onOpenAddChair } = props;
   const staffState = useChairDutyStaff(dashboard, selectedChairId);
   const { localChairAssignments, setLocalChairAssignments, saveAssignment } = useChairDutyStorage(dateKey, chairDoctorAssignments);
 
@@ -33,8 +35,9 @@ export function useScheduleChairDuty(props: UseScheduleChairDutyProps) {
       staffState.isSoloDoctor,
       chairDoctorAssignments,
       localChairAssignments,
+      appointments,
     );
-  }, [staffState.effectiveChairs, staffState.doctors, staffState.isSoloDoctor, chairDoctorAssignments, localChairAssignments]);
+  }, [staffState.effectiveChairs, staffState.doctors, staffState.isSoloDoctor, chairDoctorAssignments, localChairAssignments, appointments]);
 
   const getSuggestedDoctorForChair = useCallback(
     (targetChairId: string) => resolveSuggestedDoctorForChair(targetChairId, staffState.effectiveChairs, staffState.doctors),
@@ -86,12 +89,14 @@ export function useScheduleChairDuty(props: UseScheduleChairDutyProps) {
       const targetChair = staffState.effectiveChairs.find((c) => c.id === chairId);
       const targetDoc = staffState.doctors.find((d) => d.id === doctorId) || (dashboard?.clinicSettings?.staff ?? []).find((s) => s.id === doctorId);
       if (typeof window !== "undefined") {
-        const storedPref = safeLocalStorageGetJson<Record<string, string>>("dente_doctor_preferred_chairs", {});
+        const prefKey = buildOrgScopedStorageKey("dente_doctor_preferred_chairs");
+        const storedPref = safeLocalStorageGetJson<Record<string, string>>(prefKey, {});
         storedPref[doctorId] = chairId;
-        safeLocalStorageSetJson("dente_doctor_preferred_chairs", storedPref);
-        const storedChairDef = safeLocalStorageGetJson<Record<string, string>>("dente_chair_default_doctors", {});
+        safeLocalStorageSetJson(prefKey, storedPref);
+        const chairDefKey = buildOrgScopedStorageKey("dente_chair_default_doctors");
+        const storedChairDef = safeLocalStorageGetJson<Record<string, string>>(chairDefKey, {});
         storedChairDef[chairId] = doctorId;
-        safeLocalStorageSetJson("dente_chair_default_doctors", storedChairDef);
+        safeLocalStorageSetJson(chairDefKey, storedChairDef);
       }
       if (targetDoc) Reflect.set(targetDoc, "preferredChairId", chairId);
       if (targetChair) Reflect.set(targetChair, "defaultDoctorId", doctorId);

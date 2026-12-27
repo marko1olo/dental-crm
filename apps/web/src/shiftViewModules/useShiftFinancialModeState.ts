@@ -1,12 +1,17 @@
 import { useState } from "react";
 import { clientLogger } from "../services/logging/clientLogger";
+import { buildOrgScopedStorageKey } from "../lib/orgScope";
 import { safeLocalStorageGetItem, safeLocalStorageSetItem } from "../lib/safeLocalStorage";
 import type { ShiftFinancialMode } from "./shiftViewTypes";
+
+export function resolveShiftFinancialModeStorageKey(explicitOrgId?: string | null): string {
+	return buildOrgScopedStorageKey("dente_shift_financial_mode", explicitOrgId);
+}
 
 export function useShiftFinancialModeState() {
 	const [shiftFinancialMode, setShiftFinancialMode] = useState<ShiftFinancialMode>(() => {
 		try {
-			const s = safeLocalStorageGetItem("dente_shift_financial_mode");
+			const s = safeLocalStorageGetItem(resolveShiftFinancialModeStorageKey());
 			if (s === "piece_rate" || s === "standard") return "piece_rate";
 			if (s === "chair_rental") return "chair_rental";
 		} catch (err) {
@@ -22,7 +27,7 @@ export function useShiftFinancialModeState() {
 		const targetMode = mode === "standard" ? "piece_rate" : mode;
 		setShiftFinancialMode(targetMode);
 		try {
-			safeLocalStorageSetItem("dente_shift_financial_mode", targetMode);
+			safeLocalStorageSetItem(resolveShiftFinancialModeStorageKey(), targetMode);
 		} catch (err) {
 			clientLogger.warn("[useShiftFinancialModeState] Failed to persist shift financial mode", err);
 		}

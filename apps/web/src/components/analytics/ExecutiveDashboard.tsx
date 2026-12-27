@@ -11,7 +11,7 @@
  * Полное соответствие Apple HIG, отсутствие слоёного пирога, единый дизайн-код.
  */
 
-import React, { lazy, Suspense, useCallback, useEffect, useState } from "react";
+import React, { lazy, Suspense, useCallback, useEffect, useRef, useState } from "react";
 import {
 	Armchair,
 	BarChart3,
@@ -38,6 +38,7 @@ import { canAccessFraudAudit } from "./fraudAuditAccess";
 import { useWorkspaceProfile } from "../../hooks/useWorkspaceProfile";
 import { useIsMobile } from "../../hooks/useIsMobile";
 import { parseJsonEnvelope } from "../../lib/apiResponseHandler";
+import { buildOrgScopedStorageKey } from "../../lib/orgScope";
 import {
 	boundedReportsAllTimeRange,
 	todayIso as todayCalendarIso,
@@ -85,6 +86,50 @@ export type ExecutiveActiveTab =
 	| "receivables"
 	| "insights"
 	| "network_hq";
+
+export function resolveExecutiveTabStorageKey(explicitOrgId?: string | null): string {
+	return buildOrgScopedStorageKey("dente_executive_tab", explicitOrgId);
+}
+
+export function readSavedExecutiveTab(explicitOrgId?: string | null): string | null {
+	const key = resolveExecutiveTabStorageKey(explicitOrgId);
+	if (typeof sessionStorage !== "undefined") {
+		try {
+			const val = sessionStorage.getItem(key);
+			if (val) return val;
+		} catch (err) {
+			clientLogger.warn("[ExecutiveDashboard] Failed to read session executive tab:", err);
+		}
+	}
+	if (typeof localStorage !== "undefined") {
+		try {
+			return localStorage.getItem(key);
+		} catch (err) {
+			clientLogger.warn("[ExecutiveDashboard] Failed to read local executive tab:", err);
+		}
+	}
+	return null;
+}
+
+export function resolveNextExecutiveActiveTab(params: {
+	readonly activeTab: ExecutiveActiveTab;
+	readonly prevInitialTab: ExecutiveDashboardProps["initialTab"];
+	readonly nextInitialTab: ExecutiveDashboardProps["initialTab"];
+	readonly fallbackTab: ExecutiveActiveTab;
+	readonly isTabAllowed: (tab: ExecutiveActiveTab) => boolean;
+}): ExecutiveActiveTab {
+	if (
+		params.prevInitialTab !== params.nextInitialTab &&
+		params.nextInitialTab &&
+		params.isTabAllowed(params.nextInitialTab)
+	) {
+		return params.nextInitialTab;
+	}
+	if (!params.isTabAllowed(params.activeTab)) {
+		return params.fallbackTab;
+	}
+	return params.activeTab;
+}
 
 export function resolveExecutiveDashboardVisibility(params: {
 	readonly clinicMode: ReturnType<typeof useSettingsStore.getState>["clinicMode"] | string;
@@ -267,20 +312,24 @@ export const ExecutiveDashboard: React.FC<ExecutiveDashboardProps> = (props) => 
 			? "chairs"
 			: "insights";
 
+	const isExecutiveTabAllowed = useCallback(
+		(tab: ExecutiveActiveTab): boolean => {
+			if (tab === "payroll") return showPayrollTab;
+			if (tab === "chairs") return showChairsTab;
+			if (tab === "financial" || tab === "receivables") return showFinancialTab;
+			if (tab === "rebooking") return showRebookingTab;
+			if (tab === "network_hq") return showNetworkHqTab;
+			return true;
+		},
+		[showChairsTab, showFinancialTab, showNetworkHqTab, showPayrollTab, showRebookingTab],
+	);
+
 	const [activeTab, setActiveTab] = useState<ExecutiveActiveTab>(() => {
-		if (
-			initialTab &&
-			(initialTab !== "payroll" || showPayrollTab) &&
-			(initialTab !== "chairs" || showChairsTab) &&
-			(initialTab !== "financial" || showFinancialTab) &&
-			(initialTab !== "network_hq" || showNetworkHqTab)
-		) {
+		if (initialTab && isExecutiveTabAllowed(initialTab)) {
 			return initialTab;
 		}
 		if (typeof window !== "undefined") {
-			const savedTab =
-				(typeof sessionStorage !== "undefined" ? sessionStorage.getItem("dente_executive_tab") : null) ||
-				(typeof localStorage !== "undefined" ? localStorage.getItem("dente_executive_tab") : null);
+			const savedTab = readSavedExecutiveTab();
 			if (
 				(savedTab === "payroll" && showPayrollTab) ||
 				(savedTab === "chairs" && showChairsTab) ||
@@ -349,24 +398,23 @@ export const ExecutiveDashboard: React.FC<ExecutiveDashboardProps> = (props) => 
 		setActiveTab("insights");
 	}, [showFraudAuditTab]);
 
+	const prevInitialTabRef = useRef<ExecutiveDashboardProps["initialTab"]>(initialTab);
+
+	// Синхронизируем смену внешнего initialTab ТОЛЬКО когда prop действительно изменился,
+	// чтобы клики по внутренним табам (Зарплаты/Повторы/Дебиторка/Сводка) не сбрасывались обратно.
 	useEffect(() => {
-		if (
-			initialTab &&
-			(initialTab !== "payroll" || showPayrollTab) &&
-			(initialTab !== "chairs" || showChairsTab) &&
-			(initialTab !== "financial" || showFinancialTab) &&
-			(initialTab !== "network_hq" || showNetworkHqTab)
-		) {
-			setActiveTab(initialTab);
-		} else if (
-			(!showFinancialTab && (activeTab === "financial" || activeTab === "receivables")) ||
-			(!showChairsTab && activeTab === "chairs") ||
-			(!showRebookingTab && activeTab === "rebooking") ||
-			(!showPayrollTab && activeTab === "payroll")
-		) {
-			setActiveTab(fallbackTab);
+		const nextTab = resolveNextExecutiveActiveTab({
+			activeTab,
+			prevInitialTab: prevInitialTabRef.current,
+			nextInitialTab: initialTab,
+			fallbackTab,
+			isTabAllowed: isExecutiveTabAllowed,
+		});
+		prevInitialTabRef.current = initialTab;
+		if (nextTab !== activeTab) {
+			setActiveTab(nextTab);
 		}
-	}, [activeTab, fallbackTab, initialTab, showChairsTab, showFinancialTab, showNetworkHqTab, showPayrollTab, showRebookingTab]);
+	}, [activeTab, fallbackTab, initialTab, isExecutiveTabAllowed]);
 
 	// R30 MC-7: внешний селектор должен вести внутренний период (сегменты синхронны)
 	useEffect(() => {
@@ -645,9 +693,9 @@ export const ExecutiveDashboard: React.FC<ExecutiveDashboardProps> = (props) => 
 											variant="ghost"
 											size="sm"
 											fullWidth
-											className="justify-start min-h-[44px] font-semibold text-[var(--primary)]"
+											className="justify-start min-h-[44px] font-semibold text-[var(--primary-text)]"
 											clinicalAutonomy
-											leftIcon={<Calculator className="w-4 h-4 text-[var(--primary)]" />}
+											leftIcon={<Calculator className="w-4 h-4 text-[var(--primary-text)]" />}
 											onClick={() => {
 												close();
 												if (onOpenFinancialAnalytics) onOpenFinancialAnalytics();
@@ -666,7 +714,7 @@ export const ExecutiveDashboard: React.FC<ExecutiveDashboardProps> = (props) => 
 												fullWidth
 												className="justify-start min-h-[44px]"
 												clinicalAutonomy
-												leftIcon={<Download className="w-4 h-4 text-[var(--primary)]" />}
+												leftIcon={<Download className="w-4 h-4 text-[var(--primary-text)]" />}
 												onClick={() => {
 													close();
 													void handleExportCsv();
@@ -680,7 +728,7 @@ export const ExecutiveDashboard: React.FC<ExecutiveDashboardProps> = (props) => 
 												fullWidth
 												className="justify-start min-h-[44px]"
 												clinicalAutonomy
-												leftIcon={<FileText className="w-4 h-4 text-[var(--primary)]" />}
+												leftIcon={<FileText className="w-4 h-4 text-[var(--primary-text)]" />}
 												onClick={() => {
 													close();
 													void handleExportPdf();
@@ -696,7 +744,7 @@ export const ExecutiveDashboard: React.FC<ExecutiveDashboardProps> = (props) => 
 										fullWidth
 										className="justify-start min-h-[44px]"
 										clinicalAutonomy
-										leftIcon={<Printer className="w-4 h-4 text-[var(--primary)]" />}
+										leftIcon={<Printer className="w-4 h-4 text-[var(--primary-text)]" />}
 										onClick={() => {
 											close();
 											handlePrint();

@@ -20,7 +20,7 @@ import {
   safeLocalStorageRemoveItem,
   safeLocalStorageSetItem,
 } from "../../lib/safeLocalStorage";
-import { buildOrgScopedStorageKey } from "../../lib/orgScope";
+import { buildOrgScopedStorageKey, resolveActiveOfflineOrgScope } from "../../lib/orgScope";
 import { isDemoShowcaseMode } from "../../lib/demoMode";
 import { CRM_FASTIFY_TOOLS_REGISTRY } from "./copilotCatalogData";
 import { SHOWCASE_INITIAL_MESSAGES } from "../../store/copilotShowcaseData";
@@ -100,6 +100,20 @@ function hasPendingPlanSteps(plan: unknown): boolean {
     const st = Reflect.get(item, "status");
     return st === "pending" || st === "in_progress";
   });
+}
+
+export function rotateCopilotDraftForOrgSwitch(params: {
+  readonly prevOrgId: string;
+  readonly nextOrgId: string;
+  readonly currentDraft: string;
+}): string {
+  const prevKey = buildOrgScopedStorageKey("dente_copilot_draft_text", params.prevOrgId);
+  const nextKey = buildOrgScopedStorageKey("dente_copilot_draft_text", params.nextOrgId);
+  const trimmedPrev = params.currentDraft.trim();
+  if (trimmedPrev) {
+    safeLocalStorageSetItem(prevKey, params.currentDraft, true);
+  }
+  return safeLocalStorageGetItem(nextKey) || "";
 }
 
 export const DentaAssistantDrawer: React.FC<DentaAssistantDrawerProps> = ({
@@ -228,17 +242,21 @@ export const DentaAssistantDrawer: React.FC<DentaAssistantDrawerProps> = ({
     if (initialTab) setActiveTab(initialTab);
   }, [initialTab]);
 
+  const activeOrgIdRef = useRef<string>(resolveActiveOfflineOrgScope());
   const [inputText, setInputText] = useState(
-    () => safeLocalStorageGetItem(buildOrgScopedStorageKey("dente_copilot_draft_text")) || "",
+    () => safeLocalStorageGetItem(buildOrgScopedStorageKey("dente_copilot_draft_text", activeOrgIdRef.current)) || "",
   );
   const baseDraftRef = useRef<string>(inputText);
+  const inputTextRef = useRef<string>(inputText);
+  inputTextRef.current = inputText;
   const messagesEndRef = useRef<HTMLDivElement>(null);
   const isFirstRenderRef = useRef<boolean>(true);
 
   const resetDraft = useCallback(() => {
     setInputText("");
     baseDraftRef.current = "";
-    safeLocalStorageRemoveItem(buildOrgScopedStorageKey("dente_copilot_draft_text"));
+    inputTextRef.current = "";
+    safeLocalStorageRemoveItem(buildOrgScopedStorageKey("dente_copilot_draft_text", activeOrgIdRef.current));
     safeLocalStorageRemoveItem("dente_copilot_draft_text");
   }, []);
 
@@ -439,8 +457,54 @@ export const DentaAssistantDrawer: React.FC<DentaAssistantDrawerProps> = ({
     const base = (baseDraftRef.current || "").trim();
     const combined = base ? `${base} ${voice.fullText}` : voice.fullText;
     setInputText(combined);
-    safeLocalStorageSetItem(buildOrgScopedStorageKey("dente_copilot_draft_text"), combined);
+    inputTextRef.current = combined;
+    safeLocalStorageSetItem(buildOrgScopedStorageKey("dente_copilot_draft_text", activeOrgIdRef.current), combined);
   }, [voice.fullText]);
+
+  useEffect(() => {
+    if (typeof window === "undefined" || typeof window.addEventListener !== "function") return;
+    const handleCrossTabOrgOrLogout = (event: StorageEvent) => {
+      if (
+        event.key === null ||
+        ((event.key === "dente_clinic_token" || event.key === "dente_staff_token") && !event.newValue)
+      ) {
+        if (voice.isListening) voice.stopListening();
+        voice.clearTranscript();
+        assistantTtsPlayer.stopAll();
+        setInputText("");
+        baseDraftRef.current = "";
+        inputTextRef.current = "";
+        return;
+      }
+      if (
+        event.key !== "dente_organization_id" &&
+        event.key !== "dente_active_organization_id" &&
+        event.key !== "dental-crm:organization-id"
+      ) {
+        return;
+      }
+      const prevOrgId = activeOrgIdRef.current;
+      const nextOrgId = resolveActiveOfflineOrgScope(event.newValue);
+      if (nextOrgId === prevOrgId) return;
+      if (voice.isListening) voice.stopListening();
+      voice.clearTranscript();
+      assistantTtsPlayer.stopAll();
+      const restoredNextDraft = rotateCopilotDraftForOrgSwitch({
+        prevOrgId,
+        nextOrgId,
+        currentDraft: inputTextRef.current,
+      });
+      activeOrgIdRef.current = nextOrgId;
+      setInputText(restoredNextDraft);
+      baseDraftRef.current = restoredNextDraft;
+      inputTextRef.current = restoredNextDraft;
+      showToast("Клиника переключена в другой вкладке — черновик сохранён для предыдущей клиники", "info", 4000);
+    };
+    window.addEventListener("storage", handleCrossTabOrgOrLogout);
+    return () => {
+      window.removeEventListener("storage", handleCrossTabOrgOrLogout);
+    };
+  }, [voice.isListening, voice.stopListening, voice.clearTranscript]);
 
   useEffect(() => {
     if (!isOpen || activeTab !== "dialog") return;
@@ -456,8 +520,9 @@ export const DentaAssistantDrawer: React.FC<DentaAssistantDrawerProps> = ({
       assistantTtsPlayer.stopAll();
     }
     setInputText(val);
+    inputTextRef.current = val;
     if (!voice.isListening) baseDraftRef.current = val;
-    safeLocalStorageSetItem(buildOrgScopedStorageKey("dente_copilot_draft_text"), val);
+    safeLocalStorageSetItem(buildOrgScopedStorageKey("dente_copilot_draft_text", activeOrgIdRef.current), val);
   };
 
   const handleInteractionModeChange = useCallback(

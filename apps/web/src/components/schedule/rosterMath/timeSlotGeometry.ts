@@ -13,6 +13,7 @@ import {
 } from "@dental/shared";
 import { saveScheduleShifts } from "../../../services/scheduleApi";
 import { clientLogger } from "../../../services/logging/clientLogger";
+import { buildOrgScopedStorageKey } from "../../../lib/orgScope";
 import { safeLocalStorageGetJson } from "../../../lib/safeLocalStorage";
 import {
 	addDaysToDateIso,
@@ -91,7 +92,7 @@ export function resolveChairDutyDoctor(
 			: (dateKeyFallback || "");
 	if (!assignment && targetDateKey) {
 		const parsed = safeLocalStorageGetJson<Record<string, ChairDoctorShiftAssignment> | null>(
-			`dente_chair_doctor_assignments_${targetDateKey}`,
+			buildOrgScopedStorageKey(`dente_chair_doctor_assignments_${targetDateKey}`),
 			null,
 		);
 		if (parsed?.[chairId]) {
@@ -231,7 +232,7 @@ export function resolveChairDutyDoctor(
 	if (chairId) {
 		try {
 			const storedChairDef = safeLocalStorageGetJson<Record<string, string>>(
-				"dente_chair_default_doctors",
+				buildOrgScopedStorageKey("dente_chair_default_doctors"),
 				{},
 			);
 			if (storedChairDef?.[chairId]) {

@@ -1,6 +1,7 @@
 import { useState, useEffect, useCallback, useMemo } from "react";
 import type { Appointment, Dashboard } from "@dental/shared";
 import { fetchScheduleShifts, saveScheduleShifts } from "../../../services/scheduleApi";
+import { buildOrgScopedStorageKey } from "../../../lib/orgScope";
 import {
   safeLocalStorageGetItem,
   safeLocalStorageSetItem,
@@ -50,7 +51,7 @@ export function useScheduleRosterData({
   const [savedDoctorShifts, setSavedDoctorShifts] = useState<DoctorShift[]>(
     () => {
       try {
-        const stored = safeLocalStorageGetItem("dente_doctor_shifts");
+        const stored = safeLocalStorageGetItem(buildOrgScopedStorageKey("dente_doctor_shifts"));
         if (stored) {
           const parsed = JSON.parse(stored);
           if (Array.isArray(parsed) && parsed.length > 0) {
@@ -79,7 +80,7 @@ export function useScheduleRosterData({
           if (shifts.length > 0) {
             try {
               safeLocalStorageSetItem(
-                "dente_doctor_shifts",
+                buildOrgScopedStorageKey("dente_doctor_shifts"),
                 JSON.stringify(shifts),
               );
             } catch (storageErr: unknown) {
@@ -91,7 +92,7 @@ export function useScheduleRosterData({
             setSavedDoctorShifts(shifts);
           } else {
             try {
-              safeLocalStorageRemoveItem("dente_doctor_shifts");
+              safeLocalStorageRemoveItem(buildOrgScopedStorageKey("dente_doctor_shifts"));
             } catch (storageErr: unknown) {
               logger.warn(
                 "[ScheduleView] Error removing dente_doctor_shifts from storage:",
@@ -118,15 +119,15 @@ export function useScheduleRosterData({
     setSavedDoctorShifts(shifts);
     try {
       if (shifts.length > 0) {
-        safeLocalStorageSetItem("dente_doctor_shifts", JSON.stringify(shifts));
+        safeLocalStorageSetItem(buildOrgScopedStorageKey("dente_doctor_shifts"), JSON.stringify(shifts));
       } else {
-        safeLocalStorageRemoveItem("dente_doctor_shifts");
+        safeLocalStorageRemoveItem(buildOrgScopedStorageKey("dente_doctor_shifts"));
       }
 
       const shiftsByDate = buildChairDoctorAssignmentsByDate(shifts);
       for (const [dateIso, dateAssignments] of Object.entries(shiftsByDate)) {
         safeLocalStorageSetItem(
-          `dente_chair_doctor_assignments_${dateIso}`,
+          buildOrgScopedStorageKey(`dente_chair_doctor_assignments_${dateIso}`),
           JSON.stringify(dateAssignments),
         );
       }

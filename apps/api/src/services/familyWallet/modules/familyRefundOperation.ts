@@ -15,6 +15,7 @@ import {
 import { serializeBigIntsForJson } from "../../../lib/moneyBigint.js";
 import { resolveAcquiringFiscalTaxationInTx } from "../../../routes/sberbankRoutes/fiscalTaxation.js";
 import { FiscalReceiptFactory } from "../../kkt/FiscalReceiptFactory.js";
+import { resolveEffectiveCashierFullName } from "../../kkt/resolveCashierFullName.js";
 import { wsBroker } from "../../websocketBroker.js";
 import { FamilyWalletError, resolveFamilyBalanceKopecks, type FamilyRefundParams, type FamilyRefundResult } from "../familyWalletTypes.js";
 
@@ -215,12 +216,13 @@ export async function processFamilyRefund(params: FamilyRefundParams): Promise<F
 		if (!payment) throw new FamilyWalletError("Не удалось создать запись возврата", 500, "REFUND_PAYMENT_CREATION_FAILED");
 
 		const taxation = await resolveAcquiringFiscalTaxationInTx(tx, organizationId, null);
+		const cashierFullName = await resolveEffectiveCashierFullName(tx, organizationId);
 		const ffdRefundPayload = FiscalReceiptFactory.buildFfd12Receipt({
 			patientId: targetPatientId,
 			documentId: familyGroupId,
 			clientMutationId: `${clientMutationId.trim()}:return`,
 			customerContact,
-			cashierFullName: "Кассир-администратор",
+			cashierFullName,
 			operationType: "income_return",
 			taxationSystem: taxation.taxationSystem,
 			cashKopecks: method === "cash" ? refundKopecks : 0,

@@ -28,6 +28,7 @@ import {
 	resolveDoctorForChairAndHour,
 	resolveSuggestedDoctorForChair,
 } from "../grid/chairDuty/chairDutyDoctorResolution";
+import { buildOrgScopedStorageKey } from "../../../lib/orgScope";
 import { executeAssignDoctorWeek } from "../grid/useScheduleChairShiftBulkOps";
 import { buildChairDoctorAssignmentsFromShifts } from "../../../ScheduleView";
 import { clearInMemoryStorageCache } from "../../../lib/safeLocalStorage";
@@ -633,8 +634,8 @@ describe("Schedule Chair Doctor Binding & Shift Allocation (Mandates 8e, 8k, 8n)
 			assert.ok(res);
 			assert.strictEqual(res.shiftHours, "08:00–20:00");
 			assert.strictEqual(callbacks.length, 1);
-			assert.ok(store.get("dente_chair_doctor_assignments_2026-09-07")?.includes("chair-1"));
-			assert.ok(store.get("dente_chair_doctor_assignments_2026-09-11")?.includes("chair-1"));
+			assert.ok(store.get(buildOrgScopedStorageKey("dente_chair_doctor_assignments_2026-09-07"))?.includes("chair-1"));
+			assert.ok(store.get(buildOrgScopedStorageKey("dente_chair_doctor_assignments_2026-09-11"))?.includes("chair-1"));
 
 			// Negative case: empty doctors list returns null safely without writing storage
 			const noDocRes = executeAssignDoctorWeek({

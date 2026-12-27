@@ -264,6 +264,17 @@ describe("F1-D Data Layer Cutover", () => {
 			assert.equal(globalThis.localStorage.getItem("dente_organization_id"), orgA);
 			assert.equal(globalThis.localStorage.getItem("dente_active_branch_id"), null);
 			assert.equal(useClinicShellStore.getState().activeBranchId, null);
+
+			// Cross-tab removal (newValue: null) MUST also clear active branch and clinic IDs
+			safeLocalStorageSetItem("dente_active_branch_id", "branch-before-org-clear", true);
+			useClinicShellStore.getState().setActiveBranchId("branch-before-org-clear");
+			useAppStore.getState().setActiveClinicId("branch-before-org-clear");
+			globalThis.window.dispatchEvent(
+				Object.assign(new Event("storage"), { key: "dente_organization_id", newValue: null }),
+			);
+			assert.equal(globalThis.localStorage.getItem("dente_active_branch_id"), null);
+			assert.equal(useClinicShellStore.getState().activeBranchId, null);
+			assert.equal(useAppStore.getState().activeClinicId, null);
 		} finally {
 			detach();
 		}

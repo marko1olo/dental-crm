@@ -7,6 +7,7 @@ import {
 	openCashboxShiftRequest,
 } from "../services/cashboxApi";
 import { unwrapApiEnvelope } from "../lib/apiResponseHandler";
+import { buildOrgScopedStorageKey } from "../lib/orgScope";
 import { safeLocalStorageGetItem, safeLocalStorageSetItem, safeLocalStorageRemoveItem } from "../lib/safeLocalStorage";
 import { staffTelemetryService } from "./../services/logging/staffTelemetryService";
 import { navigateClinicHash, subscribeClinicHashRoute } from "../router/hashRouteBus";
@@ -23,6 +24,14 @@ import { useShiftFinancialModeState } from "./useShiftFinancialModeState";
 export const DEFAULT_MAX_SHIFT_DURATION_HOURS = 12;
 export const DEFAULT_MAX_SHIFT_DURATION_MS = DEFAULT_MAX_SHIFT_DURATION_HOURS * 60 * 60 * 1000;
 export const SHIFT_START_TIME_KEY = "dente_doctor_shift_start_time";
+
+export function resolveShiftStartTimeStorageKey(explicitOrgId?: string | null): string {
+	return buildOrgScopedStorageKey(SHIFT_START_TIME_KEY, explicitOrgId);
+}
+
+export function resolveShiftActiveStorageKey(explicitOrgId?: string | null): string {
+	return buildOrgScopedStorageKey("dente_doctor_shift_active", explicitOrgId);
+}
 
 export function canRoleSyncShiftCashbox(
 	userRole: string | null | undefined,
@@ -83,7 +92,7 @@ export function useShiftViewController({
 
 	const [isShiftOpen, setIsShiftOpen] = useState<boolean>(() => {
 		try {
-			const s = safeLocalStorageGetItem("dente_doctor_shift_active");
+			const s = safeLocalStorageGetItem(resolveShiftActiveStorageKey());
 			return s !== null ? s === "true" : true;
 		} catch (err) {
 			logger.warn("[useShiftViewController] Failed to read shift state:", err);
@@ -95,8 +104,8 @@ export function useShiftViewController({
 		setIsShiftOpen(false);
 		setIsShiftCloseModalOpen(false);
 		try {
-			safeLocalStorageSetItem("dente_doctor_shift_active", "false");
-			safeLocalStorageRemoveItem(SHIFT_START_TIME_KEY);
+			safeLocalStorageSetItem(resolveShiftActiveStorageKey(), "false");
+			safeLocalStorageRemoveItem(resolveShiftStartTimeStorageKey());
 		} catch (err) {
 			logger.warn("[useShiftViewController] Failed to clear shift storage:", err);
 		}
@@ -129,9 +138,10 @@ export function useShiftViewController({
 
 		const checkShiftTimeout = () => {
 			try {
-				const startTimeStr = safeLocalStorageGetItem(SHIFT_START_TIME_KEY);
+				const startTimeKey = resolveShiftStartTimeStorageKey();
+				const startTimeStr = safeLocalStorageGetItem(startTimeKey);
 				if (!startTimeStr) {
-					safeLocalStorageSetItem(SHIFT_START_TIME_KEY, String(Date.now()));
+					safeLocalStorageSetItem(startTimeKey, String(Date.now()));
 					return;
 				}
 				const startTime = Number(startTimeStr);
@@ -195,7 +205,7 @@ export function useShiftViewController({
 				if (!isCancelled && hasOpenShift !== null) {
 					setIsShiftOpen(hasOpenShift);
 					try {
-						safeLocalStorageSetItem("dente_doctor_shift_active", String(hasOpenShift));
+						safeLocalStorageSetItem(resolveShiftActiveStorageKey(), String(hasOpenShift));
 					} catch (storageErr) {
 						logger.warn("[useShiftViewController] Failed to save shift active flag:", storageErr);
 					}
@@ -228,8 +238,8 @@ export function useShiftViewController({
 			setIsShiftOpen(true);
 			const now = Date.now();
 			try {
-				safeLocalStorageSetItem("dente_doctor_shift_active", "true");
-				safeLocalStorageSetItem(SHIFT_START_TIME_KEY, String(now));
+				safeLocalStorageSetItem(resolveShiftActiveStorageKey(), "true");
+				safeLocalStorageSetItem(resolveShiftStartTimeStorageKey(), String(now));
 			} catch (err) {
 				logger.warn("[useShiftViewController] Failed to persist shift start:", err);
 			}
@@ -251,8 +261,8 @@ export function useShiftViewController({
 		setIsShiftOpen(false);
 		setIsShiftCloseModalOpen(false);
 		try {
-			safeLocalStorageSetItem("dente_doctor_shift_active", "false");
-			safeLocalStorageRemoveItem(SHIFT_START_TIME_KEY);
+			safeLocalStorageSetItem(resolveShiftActiveStorageKey(), "false");
+			safeLocalStorageRemoveItem(resolveShiftStartTimeStorageKey());
 		} catch (err) {
 			logger.warn("[useShiftViewController] Failed to clear shift start:", err);
 		}

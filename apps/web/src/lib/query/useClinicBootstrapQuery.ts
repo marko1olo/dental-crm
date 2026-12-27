@@ -86,7 +86,16 @@ export function attachOrganizationStorageListener(): () => void {
 		if (!event.key || !ORG_IDENTITY_STORAGE_KEYS.has(event.key)) return;
 		clearInMemoryStorageCache();
 		const nextOrgId = (event.newValue ?? "").trim();
-		if (!nextOrgId || nextOrgId === lastKnownOrgId) return;
+		if (!nextOrgId) {
+			lastKnownOrgId = "";
+			safeLocalStorageRemoveItem("dente_active_branch_id");
+			clearLegacyUnscopedCopilotStorage();
+			useClinicShellStore.getState().setActiveBranchId(null);
+			useAppStore.getState().setActiveClinicId(null);
+			reloadCopilotStateForActiveOrg();
+			return;
+		}
+		if (nextOrgId === lastKnownOrgId) return;
 		const prevOrgId = lastKnownOrgId;
 		lastKnownOrgId = nextOrgId;
 		applyOrganizationSwitchBarrier(nextOrgId, prevOrgId);

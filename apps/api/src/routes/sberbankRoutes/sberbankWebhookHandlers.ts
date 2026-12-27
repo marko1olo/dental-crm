@@ -13,6 +13,7 @@ import {
 	visits,
 } from "../../db/schema.js";
 import { FiscalReceiptFactory } from "../../services/kkt/FiscalReceiptFactory.js";
+import { resolveEffectiveCashierFullName } from "../../services/kkt/resolveCashierFullName.js";
 import { isValidUuid } from "../../plugins/idempotencyModules/idempotencyHeaderParser.js";
 import { applyAcquiringCashboxLedgerInTx } from "../cashbox/cashlessAcquiringLedger.js";
 import { reconcileInvoiceBalanceInDb } from "../billingRoutes/invoiceBalanceReconciler.js";
@@ -248,7 +249,7 @@ export async function registerSberbankWebhookRoutes(app: FastifyInstance): Promi
 									? payload.customerContact.trim()
 									: null) ??
 								(await resolvePatientFiscalContactInTx(tx, lockedTx.organizationId, lockedTx.patientId)),
-							cashierFullName: "Кассир-администратор",
+							cashierFullName: (await resolveEffectiveCashierFullName(tx, lockedTx.organizationId)) || "Автоматическая оплата (банк)",
 							operationType: "income_return",
 							taxationSystem: refundTaxation.taxationSystem,
 							electronicCardKopecks: refundKopecks,
@@ -503,7 +504,7 @@ export async function registerSberbankWebhookRoutes(app: FastifyInstance): Promi
 						invoiceId: lockedTx.invoiceId || undefined,
 						clientMutationId: `sberbank:${lockedTx.orderId}`,
 						customerContact,
-						cashierFullName: "Кассир-администратор",
+						cashierFullName: (await resolveEffectiveCashierFullName(tx, lockedTx.organizationId)) || "Автоматическая оплата (банк)",
 						operationType: "income",
 						taxationSystem: incomeTaxation.taxationSystem,
 						electronicCardKopecks: amountKopNum,
