@@ -15,7 +15,7 @@ import {
 	todayDateKeyInTimeZone,
 	wallClockToUtcInTimeZone,
 } from "@dental/shared";
-import { and, asc, eq, ilike, isNull } from "drizzle-orm";
+import { and, asc, eq, ilike, isNull, or } from "drizzle-orm";
 import {
 	appointments,
 	cashBoxes,
@@ -954,7 +954,7 @@ export async function seedDemoAnalyticsHistory(
 	// 6. Исторические наряды ЗТЛ с реальной себестоимостью labCostKopecks (HM-18)
 	const histLabSpecs = [
 		{ seq: 1, pat: p1Id, tooth: "14", mat: "Коронка цельнокерамическая", priceKop: 2200000n, costKop: 720000n, daysAgo: 20 },
-		{ seq: 2, pat: p3Id, tooth: "46", mat: "Индивидуальный титановый абатмент + ZrO2", priceKop: 2650000n, costKop: 890000n, daysAgo: 12 },
+		{ seq: 2, pat: p3Id, tooth: "46", mat: "Индивидуальный титановый абатмент + диоксид циркония", priceKop: 2650000n, costKop: 890000n, daysAgo: 12 },
 		{ seq: 3, pat: p0Id, tooth: "36", mat: "Керамическая вкладка (дисиликат лития)", priceKop: 1750000n, costKop: 560000n, daysAgo: 7 },
 		{ seq: 4, pat: p1Id, tooth: "21", mat: "Винир керамический VITA A1", priceKop: 3100000n, costKop: 980000n, daysAgo: 42 },
 	];
@@ -1006,7 +1006,11 @@ export async function seedDemoAnalyticsHistory(
 					and(
 						eq(labOrders.organizationId, organizationId),
 						eq(labOrders.id, id),
-						ilike(labOrders.material, "%e.max%"),
+						or(
+							ilike(labOrders.material, "%e.max%"),
+							ilike(labOrders.material, "%ZrO2%"),
+							ilike(labOrders.material, "%Prettau%"),
+						),
 					),
 				);
 		}

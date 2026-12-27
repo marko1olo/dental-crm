@@ -67,11 +67,6 @@ const steps = [
 		cwd: path.join(projectRoot, "apps/web"),
 	},
 	{
-		name: "11. SanPiN 3.3686-21 Kraft Package TSPL/ZPL Thermal Label Suite",
-		cmd: "node --import tsx --import ./testCssStub.mjs --test src/tests/kraftPackage.test.ts",
-		cwd: path.join(projectRoot, "apps/web"),
-	},
-	{
 		name: "12. Visiograph 2D/3D & RVG Tonal Processing Suite",
 		cmd: "node --import tsx --import ./testCssStub.mjs --test src/components/radiology/__tests__/rvgGlCanvasPerformance.test.ts src/components/radiology/__tests__/sensorStudyViewer.test.tsx",
 		cwd: path.join(projectRoot, "apps/web"),

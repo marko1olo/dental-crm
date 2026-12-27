@@ -4,7 +4,8 @@
  * homonym disambiguation, and batch study scanning for DICOM/CBCT imaging.
  */
 
-import { and, eq, inArray, isNull, ne, or, sql } from "drizzle-orm";
+import { isValidUuid } from "@dental/shared";
+import { and, eq, gte, ilike, inArray, isNull, lte, ne, or, sql, type SQL } from "drizzle-orm";
 import type { TenantDb } from "../../../db/client.js";
 import { withTenantReadCtx, withTenantWriteCtx } from "../../../db/rls.js";
 import * as schema from "../../../db/schema.js";
@@ -12,8 +13,14 @@ import { inferMimeTypeFromStoragePath } from "../imagingHelpers.js";
 import {
 	calculateMatchScore,
 	FIO_AUTO_BIND_MIN_CONFIDENCE,
+	normalizeBirthDate,
 } from "./fioMatcher.js";
-import { cleanDicomName } from "./translitUtils.js";
+import {
+	cleanDicomName,
+	tokenizeName,
+	transliterateEnToRu,
+	transliterateRuToEn,
+} from "./translitUtils.js";
 import { recordStudySanpinDose } from "../../../services/dicom/ingest/metadataParser.js";
 import type {
 	AutoBindScanSummary,
@@ -27,6 +34,267 @@ export interface PatientCandidateRecord {
 	readonly fullName: string;
 	readonly birthDate: string | null;
 	readonly mergedIntoPatientId: string | null;
+}
+
+export interface PatientMatchLookupOptions {
+	readonly activeChairId?: string | null | undefined;
+	readonly capturedAt?: Date | undefined;
+}
+
+export const DICOM_CANDIDATE_NAME_LIMIT = 50;
+export const DICOM_CANDIDATE_DOB_LIMIT = 20;
+export const DICOM_CANDIDATE_CHAIR_LIMIT = 10;
+
+const GENERIC_NAME_STOP_WORDS = new Set([
+	"patient",
+	"пациент",
+	"пациентка",
+	"anon",
+	"anonymous",
+	"unknown",
+	"test",
+	"новый",
+	"безымянный",
+	"неизвестный",
+	"ребенок",
+	"ребёнок",
+]);
+
+function escapeLikePattern(value: string): string {
+	return value.replace(/[\\%_]/g, "\\$&");
+}
+
+function transliterateEnToRuWithCAsTs(input: string): string {
+	return transliterateEnToRu(input.toLowerCase().replace(/c(?!h)/g, "ц"));
+}
+
+/**
+ * Generates SQL-searchable token variants covering raw text, GOST transliteration
+ * (RU <-> EN, including `c` -> `ц` ambiguity for names like Kuznecov/Кузнецов),
+ * and 4-char prefix stems for typo resilience (e.g. Petrof/Петроф -> петр).
+ */
+export function buildSearchTokenVariants(cleanedName: string): {
+	readonly exactOrTranslit: string[];
+	readonly prefixStems: string[];
+	readonly similarityQueries: string[];
+} {
+	const rawTokens = tokenizeName(cleanedName)
+		.filter(
+			(tok) =>
+				tok.length >= 2 &&
+				!GENERIC_NAME_STOP_WORDS.has(tok) &&
+				!/^\d+$/.test(tok),
+		)
+		.slice(0, 3);
+
+	const exactSet = new Set<string>();
+	const stemSet = new Set<string>();
+	const simSet = new Set<string>();
+
+	for (const tok of rawTokens) {
+		const hasLatin = /[a-z]/i.test(tok);
+		const hasCyrillic = /[а-яё]/i.test(tok);
+		const tokenVariants = new Set<string>([tok]);
+
+		if (hasLatin) {
+			tokenVariants.add(transliterateEnToRu(tok));
+			if (/c(?!h)/i.test(tok)) {
+				tokenVariants.add(transliterateEnToRuWithCAsTs(tok));
+			}
+		}
+		if (hasCyrillic) {
+			tokenVariants.add(transliterateRuToEn(tok));
+		}
+
+		for (const v of tokenVariants) {
+			const trimmed = v.trim();
+			if (trimmed.length < 2) continue;
+			exactSet.add(trimmed);
+			if (trimmed.length >= 3) {
+				simSet.add(trimmed);
+			}
+			if (trimmed.length >= 5) {
+				stemSet.add(trimmed.slice(0, 4));
+			}
+		}
+	}
+
+	const joined = rawTokens.join(" ").trim();
+	if (joined.length >= 3) {
+		simSet.add(joined);
+		if (/[a-z]/i.test(joined)) {
+			simSet.add(transliterateEnToRu(joined));
+			if (/c(?!h)/i.test(joined)) {
+				simSet.add(transliterateEnToRuWithCAsTs(joined));
+			}
+		}
+		if (/[а-яё]/i.test(joined)) {
+			simSet.add(transliterateRuToEn(joined));
+		}
+	}
+
+	return {
+		exactOrTranslit: Array.from(exactSet),
+		prefixStems: Array.from(stemSet),
+		similarityQueries: Array.from(simSet),
+	};
+}
+
+function mergeCandidates(
+	target: Map<string, PatientCandidateRecord>,
+	rows: readonly PatientCandidateRecord[],
+): void {
+	for (const row of rows) {
+		if (!target.has(row.id)) {
+			target.set(row.id, row);
+		}
+	}
+}
+
+/**
+ * Bounded PG18 candidate lookup (pg_trgm + ILIKE translit/stems + birthDate + optional activeChairId).
+ * Eliminates full-table scans of `patients` even on 100k+ patient clinics while preserving
+ * Cyrillic<->Latin transliteration and typo matching.
+ */
+export async function selectPatientCandidatesForDicom(
+	tx: TenantDb,
+	organizationId: string,
+	dicomData: {
+		dicomPatientName?: string | null | undefined;
+		dicomBirthDate?: string | null | undefined;
+	},
+	cleanedName: string,
+	options?: PatientMatchLookupOptions | undefined,
+): Promise<PatientCandidateRecord[]> {
+	const candidateMap = new Map<string, PatientCandidateRecord>();
+	const { exactOrTranslit, prefixStems, similarityQueries } =
+		buildSearchTokenVariants(cleanedName);
+	const normDob = normalizeBirthDate(dicomData.dicomBirthDate);
+
+	const likeConditions: SQL[] = [];
+	const seenTerms = new Set<string>();
+	for (const term of [...exactOrTranslit, ...prefixStems]) {
+		if (seenTerms.has(term)) continue;
+		seenTerms.add(term);
+		likeConditions.push(
+			ilike(schema.patients.fullName, `%${escapeLikePattern(term)}%`),
+		);
+	}
+
+	const trgmTerms = similarityQueries.filter((q) => !q.includes(" ")).slice(0, 6);
+	const trgmConditions: SQL[] = trgmTerms.map(
+		(term) => sql`word_similarity(${term}, ${schema.patients.fullName}) >= 0.45`,
+	);
+
+	const allNameConditions = [...likeConditions, ...trgmConditions];
+	if (allNameConditions.length > 0) {
+		const rankTerms = similarityQueries.slice(0, 4);
+		const orderExpr =
+			rankTerms.length > 1
+				? sql`GREATEST(${sql.join(
+						rankTerms.map((term) => sql`similarity(${schema.patients.fullName}, ${term})`),
+						sql`, `,
+					)}) DESC`
+				: rankTerms[0]
+					? sql`similarity(${schema.patients.fullName}, ${rankTerms[0]}) DESC`
+					: sql`${schema.patients.fullName} ASC`;
+
+		const nameMatches = await tx
+			.select({
+				id: schema.patients.id,
+				fullName: schema.patients.fullName,
+				birthDate: schema.patients.birthDate,
+				mergedIntoPatientId: schema.patients.mergedIntoPatientId,
+			})
+			.from(schema.patients)
+			.where(
+				and(
+					eq(schema.patients.organizationId, organizationId),
+					or(...allNameConditions),
+				),
+			)
+			.orderBy(orderExpr)
+			.limit(DICOM_CANDIDATE_NAME_LIMIT);
+
+		mergeCandidates(candidateMap, nameMatches);
+	}
+
+	if (normDob.fullIso) {
+		const dobMatches = await tx
+			.select({
+				id: schema.patients.id,
+				fullName: schema.patients.fullName,
+				birthDate: schema.patients.birthDate,
+				mergedIntoPatientId: schema.patients.mergedIntoPatientId,
+			})
+			.from(schema.patients)
+			.where(
+				and(
+					eq(schema.patients.organizationId, organizationId),
+					eq(schema.patients.birthDate, normDob.fullIso),
+				),
+			)
+			.limit(DICOM_CANDIDATE_DOB_LIMIT);
+
+		mergeCandidates(candidateMap, dobMatches);
+	} else if (normDob.year !== null) {
+		const yearStart = `${normDob.year}-01-01`;
+		const yearEnd = `${normDob.year}-12-31`;
+		const yearMatches = await tx
+			.select({
+				id: schema.patients.id,
+				fullName: schema.patients.fullName,
+				birthDate: schema.patients.birthDate,
+				mergedIntoPatientId: schema.patients.mergedIntoPatientId,
+			})
+			.from(schema.patients)
+			.where(
+				and(
+					eq(schema.patients.organizationId, organizationId),
+					gte(schema.patients.birthDate, yearStart),
+					lte(schema.patients.birthDate, yearEnd),
+				),
+			)
+			.limit(DICOM_CANDIDATE_DOB_LIMIT);
+
+		mergeCandidates(candidateMap, yearMatches);
+	}
+
+	if (options?.activeChairId && isValidUuid(options.activeChairId)) {
+		const referenceTime = options.capturedAt ?? new Date();
+		const windowStart = new Date(referenceTime.getTime() - 90 * 60_000);
+		const windowEnd = new Date(referenceTime.getTime() + 30 * 60_000);
+
+		const chairMatches = await tx
+			.select({
+				id: schema.patients.id,
+				fullName: schema.patients.fullName,
+				birthDate: schema.patients.birthDate,
+				mergedIntoPatientId: schema.patients.mergedIntoPatientId,
+			})
+			.from(schema.appointments)
+			.innerJoin(schema.patients, eq(schema.patients.id, schema.appointments.patientId))
+			.where(
+				and(
+					eq(schema.appointments.organizationId, organizationId),
+					eq(schema.patients.organizationId, organizationId),
+					eq(schema.appointments.chairId, options.activeChairId),
+					inArray(schema.appointments.status, [
+						"planned",
+						"confirmed",
+						"arrived",
+						"in_treatment",
+					]),
+					lte(schema.appointments.startsAt, windowEnd),
+					gte(schema.appointments.endsAt, windowStart),
+				),
+			)
+			.limit(DICOM_CANDIDATE_CHAIR_LIMIT);
+
+		mergeCandidates(candidateMap, chairMatches);
+	}
+
+	return Array.from(candidateMap.values());
 }
 
 export function evaluatePatientMatchCandidates(
@@ -135,6 +403,7 @@ export async function matchPatientForDicom(
 	},
 	targetDb?: TenantDb | undefined,
 	preloadedPatients?: readonly PatientCandidateRecord[] | undefined,
+	options?: PatientMatchLookupOptions | undefined,
 ): Promise<PatientFioBindingResult> {
 	const runLookup = async (tx: TenantDb): Promise<PatientFioBindingResult> => {
 		// 1. Поиск по прямому PatientID (только если значение является валидным UUID)
@@ -229,20 +498,18 @@ export async function matchPatientForDicom(
 			};
 		}
 
-		// 2. Получение пациентов клиники для скоринга (используем предзагруженный список при батче)
-		const allPatients =
+		// 2. Ограниченная SQL-выборка кандидатов (pg_trgm + транслит/префиксы + дата рождения + кресло, LIMIT <= 50+20+10)
+		const candidatePatients =
 			preloadedPatients ??
-			(await tx
-				.select({
-					id: schema.patients.id,
-					fullName: schema.patients.fullName,
-					birthDate: schema.patients.birthDate,
-					mergedIntoPatientId: schema.patients.mergedIntoPatientId,
-				})
-				.from(schema.patients)
-				.where(eq(schema.patients.organizationId, organizationId)));
+			(await selectPatientCandidatesForDicom(
+				tx,
+				organizationId,
+				dicomData,
+				cleanedName,
+				options,
+			));
 
-		return evaluatePatientMatchCandidates(dicomData, allPatients, cleanedName);
+		return evaluatePatientMatchCandidates(dicomData, candidatePatients, cleanedName);
 	};
 
 	if (targetDb) {
@@ -296,21 +563,29 @@ export async function autoBindUnassignedStudies(
 			results: [],
 		};
 
-		// Однократная выборка картотеки на весь батч (устраняет N+1 в цикле по 200 снимкам)
-		const preloadedPatients =
-			studies.length > 0
-				? await tx
-						.select({
-							id: schema.patients.id,
-							fullName: schema.patients.fullName,
-							birthDate: schema.patients.birthDate,
-							mergedIntoPatientId: schema.patients.mergedIntoPatientId,
-						})
-						.from(schema.patients)
-						.where(eq(schema.patients.organizationId, organizationId))
-				: [];
+		// Без full-table scan: каждый уникальный (ФИО, ДР) запрашивает ограниченный SQL-срез кандидатов с кэшем внутри батча.
+		const candidateCache = new Map<string, readonly PatientCandidateRecord[]>();
 
 		for (const study of studies) {
+			const cleanedStudyName = cleanDicomName(study.dicomPatientName);
+			const cacheKey = `${cleanedStudyName.toLowerCase()}|${study.dicomBirthDate ?? ""}`;
+			let studyCandidates: readonly PatientCandidateRecord[] | undefined;
+			if (cleanedStudyName) {
+				studyCandidates = candidateCache.get(cacheKey);
+				if (!studyCandidates) {
+					studyCandidates = await selectPatientCandidatesForDicom(
+						tx,
+						organizationId,
+						{
+							dicomPatientName: study.dicomPatientName,
+							dicomBirthDate: study.dicomBirthDate,
+						},
+						cleanedStudyName,
+					);
+					candidateCache.set(cacheKey, studyCandidates);
+				}
+			}
+
 			const matchResult = await matchPatientForDicom(
 				organizationId,
 				{
@@ -319,7 +594,7 @@ export async function autoBindUnassignedStudies(
 					dicomBirthDate: study.dicomBirthDate,
 				},
 				tx,
-				preloadedPatients,
+				studyCandidates,
 			);
 
 			let newStatus: BindingStatus = matchResult.status;

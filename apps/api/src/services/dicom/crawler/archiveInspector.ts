@@ -28,19 +28,28 @@ import {
 	type DicomIngestMetadata,
 } from "../dicomIngestMetadataParser.js";
 
+import {
+	getNormalizedDicomArchiveExt,
+	inspectNonZipArchiveForDicom,
+	isUnsafeDicomArchiveEntryName,
+	resolveNonZipArchiveFormat,
+	unpackNonZipArchive,
+} from "./nonZipArchiveInspector.js";
+
 const logger = createApiLogger("dicomArchiveInspector");
 
+export const SUPPORTED_DICOM_ARCHIVE_EXTENSIONS = new Set([".zip", ".7z", ".rar"]);
+
+export function isSupportedDicomArchiveExt(fileNameOrPath: string): boolean {
+	return SUPPORTED_DICOM_ARCHIVE_EXTENSIONS.has(path.extname(fileNameOrPath).toLowerCase());
+}
+
 function isUnsafeArchiveEntryName(entryName: string): boolean {
-	if (!entryName || entryName.includes("\0")) return true;
-	if (/^[\\/]/.test(entryName) || /^[a-zA-Z]:/.test(entryName)) return true;
-	const segments = entryName.split(/[\\/]+/);
-	return segments.includes("..");
+	return isUnsafeDicomArchiveEntryName(entryName);
 }
 
 function getNormalizedArchiveExt(fileName: string): string {
-	// Strip NTFS trailing spaces/dots so "viewer.exe " or "script.bat." cannot bypass the blocklist
-	const cleaned = fileName.trim().replace(/[. ]+$/, "").toLowerCase();
-	return path.extname(cleaned);
+	return getNormalizedDicomArchiveExt(fileName);
 }
 import {
 	ZIP_EOCD_SEARCH_WINDOW,
@@ -596,73 +605,121 @@ export async function unpackZipArchive(
 
 	// Если распакованы файлы, формируем манифест и ярлыки прямого запуска без двойного копирования срезов
 	if (extractedPaths.length > 0) {
-		try {
-			const dicomSlices = extractedPaths.filter((p) => !/DICOMDIR$/i.test(path.basename(p)));
-			const studyUid =
-				studyMetadata?.studyInstanceUid ||
-				`study.${path.basename(resolvedDest)}`;
-			const patientName = studyMetadata?.patientFullName || null;
-			const studyDate = studyMetadata?.studyDate || null;
-			const modality = studyMetadata?.modalityKind?.toUpperCase() || (dicomSlices.length > 20 ? "CT" : "DX");
-			const sliceCount = studyMetadata?.sliceCount || dicomSlices.length;
-
-			// 3. Ярлыки прямого открытия в нашей программе
-			const shortcutOpts = {
-				studyInstanceUid: studyUid,
-			};
-			const winShortcut = generateWindowsUrlShortcut(shortcutOpts);
-			await writeFile(path.join(resolvedDest, "Открыть в DENTE.url"), winShortcut, "utf8");
-
-			const macWebloc = generateMacWeblocShortcut(shortcutOpts);
-			await writeFile(path.join(resolvedDest, "Открыть в DENTE.webloc"), macWebloc, "utf8");
-
-			const macCommand = generateMacCommandShortcut(shortcutOpts);
-			const macCommandPath = path.join(resolvedDest, "Открыть_в_DENTE.command");
-			await writeFile(macCommandPath, macCommand, "utf8");
-			if (os.platform() !== "win32") {
-				try {
-					await chmod(macCommandPath, 0o755);
-				} catch (err: unknown) {
-					logger.debug({ err: safeLogError(err), macCommandPath }, "chmod 0755 skipped for macOS command shortcut");
-				}
-			}
-
-			// 4. Манифест study_manifest.json
-			const manifest = buildStudyManifest({
-				studyInstanceUid: studyUid,
-				seriesInstanceUid: studyMetadata?.seriesInstanceUid,
-				sopInstanceUid: studyMetadata?.sopInstanceUid,
-				patientFullName: patientName,
-				patientChartNumber: studyMetadata?.patientChartNumber,
-				patientBirthDate: studyMetadata?.patientBirthDate,
-				studyDate,
-				modality,
-				modalityKind: studyMetadata?.modalityKind || (dicomSlices.length > 20 ? "ct" : "intraoral"),
-				sliceCount,
-				packageLayout: dicomSlices.length === 1 ? "single_multiframe" : "series_slices",
-				dimensions: studyMetadata?.rows && studyMetadata?.columns ? `${studyMetadata.columns}x${studyMetadata.rows}` : undefined,
-				voxelSpacing: studyMetadata?.sliceThickness ? `${studyMetadata.sliceThickness}mm` : undefined,
-				sliceThickness: studyMetadata?.sliceThickness,
-				kvp: studyMetadata?.kvp,
-				ma: studyMetadata?.ma,
-				exposureTimeMs: studyMetadata?.exposureTimeMs,
-				doseAreaProductDap: studyMetadata?.doseAreaProductDap != null ? String(studyMetadata.doseAreaProductDap) : undefined,
-				effectiveDoseMsv: studyMetadata?.estimatedEffectiveDoseMsv,
-				manufacturer: studyMetadata?.manufacturer,
-				manufacturerModelName: studyMetadata?.manufacturerModelName,
-			});
-
-			await writeFile(
-				path.join(resolvedDest, "study_manifest.json"),
-				formatStudyManifestJson(manifest),
-				"utf8",
-			);
-		} catch (err) {
-			if (errorsCollector) {
-				errorsCollector.push(`Не удалось создать манифест/ярлыки в ${resolvedDest}: ${String(err)}`);
-			}
-		}
+		await writeUnpackedStudyArtifacts(resolvedDest, extractedPaths, studyMetadata, errorsCollector);
 	}
 
 	return extractedPaths;
+}
+
+export async function writeUnpackedStudyArtifacts(
+	resolvedDest: string,
+	extractedPaths: string[],
+	studyMetadata?: StudyUnpackMetadata,
+	errorsCollector?: string[],
+): Promise<void> {
+	try {
+		const dicomSlices = extractedPaths.filter((p) => !/DICOMDIR$/i.test(path.basename(p)));
+		const studyUid =
+			studyMetadata?.studyInstanceUid ||
+			`study.${path.basename(resolvedDest)}`;
+		const patientName = studyMetadata?.patientFullName || null;
+		const studyDate = studyMetadata?.studyDate || null;
+		const modality = studyMetadata?.modalityKind?.toUpperCase() || (dicomSlices.length > 20 ? "CT" : "DX");
+		const sliceCount = studyMetadata?.sliceCount || dicomSlices.length;
+
+		// 3. Ярлыки прямого открытия в нашей программе
+		const shortcutOpts = {
+			studyInstanceUid: studyUid,
+		};
+		const winShortcut = generateWindowsUrlShortcut(shortcutOpts);
+		await writeFile(path.join(resolvedDest, "Открыть в DENTE.url"), winShortcut, "utf8");
+
+		const macWebloc = generateMacWeblocShortcut(shortcutOpts);
+		await writeFile(path.join(resolvedDest, "Открыть в DENTE.webloc"), macWebloc, "utf8");
+
+		const macCommand = generateMacCommandShortcut(shortcutOpts);
+		const macCommandPath = path.join(resolvedDest, "Открыть_в_DENTE.command");
+		await writeFile(macCommandPath, macCommand, "utf8");
+		if (os.platform() !== "win32") {
+			try {
+				await chmod(macCommandPath, 0o755);
+			} catch (err: unknown) {
+				logger.debug({ err: safeLogError(err), macCommandPath }, "chmod 0755 skipped for macOS command shortcut");
+			}
+		}
+
+		// 4. Манифест study_manifest.json
+		const manifest = buildStudyManifest({
+			studyInstanceUid: studyUid,
+			seriesInstanceUid: studyMetadata?.seriesInstanceUid,
+			sopInstanceUid: studyMetadata?.sopInstanceUid,
+			patientFullName: patientName,
+			patientChartNumber: studyMetadata?.patientChartNumber,
+			patientBirthDate: studyMetadata?.patientBirthDate,
+			studyDate,
+			modality,
+			modalityKind: studyMetadata?.modalityKind || (dicomSlices.length > 20 ? "ct" : "intraoral"),
+			sliceCount,
+			packageLayout: dicomSlices.length === 1 ? "single_multiframe" : "series_slices",
+			dimensions: studyMetadata?.rows && studyMetadata?.columns ? `${studyMetadata.columns}x${studyMetadata.rows}` : undefined,
+			voxelSpacing: studyMetadata?.sliceThickness ? `${studyMetadata.sliceThickness}mm` : undefined,
+			sliceThickness: studyMetadata?.sliceThickness,
+			kvp: studyMetadata?.kvp,
+			ma: studyMetadata?.ma,
+			exposureTimeMs: studyMetadata?.exposureTimeMs,
+			doseAreaProductDap: studyMetadata?.doseAreaProductDap != null ? String(studyMetadata.doseAreaProductDap) : undefined,
+			effectiveDoseMsv: studyMetadata?.estimatedEffectiveDoseMsv,
+			manufacturer: studyMetadata?.manufacturer,
+			manufacturerModelName: studyMetadata?.manufacturerModelName,
+		});
+
+		await writeFile(
+			path.join(resolvedDest, "study_manifest.json"),
+			formatStudyManifestJson(manifest),
+			"utf8",
+		);
+	} catch (err) {
+		if (errorsCollector) {
+			errorsCollector.push(`Не удалось создать манифест/ярлыки в ${resolvedDest}: ${String(err)}`);
+		}
+	}
+}
+
+export async function inspectArchiveForDicom(
+	filePath: string,
+	errorsCollector?: string[],
+): Promise<DicomArchiveInspectionResult> {
+	const nonZipFormat = resolveNonZipArchiveFormat(filePath);
+	if (nonZipFormat) {
+		return await inspectNonZipArchiveForDicom(filePath, nonZipFormat, errorsCollector);
+	}
+	return await inspectZipForDicom(filePath, errorsCollector);
+}
+
+export async function unpackArchive(
+	archivePath: string,
+	destinationDir: string,
+	studyMetadata?: StudyUnpackMetadata,
+	statsCollector?: ArchiveStatsCollector,
+	errorsCollector?: string[],
+): Promise<string[]> {
+	const nonZipFormat = resolveNonZipArchiveFormat(archivePath);
+	if (nonZipFormat) {
+		return await unpackNonZipArchive(
+			archivePath,
+			nonZipFormat,
+			destinationDir,
+			studyMetadata,
+			statsCollector,
+			errorsCollector,
+			writeUnpackedStudyArtifacts,
+		);
+	}
+	return await unpackZipArchive(
+		archivePath,
+		destinationDir,
+		studyMetadata,
+		statsCollector,
+		errorsCollector,
+	);
 }

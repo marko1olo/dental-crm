@@ -22,8 +22,10 @@ import {
 	type CrawlerPipelineContext,
 } from "./types.js";
 import {
-	inspectZipForDicom as inspectZip,
+	inspectArchiveForDicom as inspectArchive,
+	isSupportedDicomArchiveExt,
 	readZipEntryPrefix as readPrefix,
+	unpackArchive,
 	unpackZipArchive as unpackZip,
 } from "./archiveInspector.js";
 import {
@@ -219,7 +221,7 @@ export class DicomCrawlerDaemon extends EventEmitter {
 					const orgId = await this.resolveOrganizationId();
 					if (!orgId) return;
 					const ext = path.extname(targetPath).toLowerCase();
-					if (ext === ".zip") {
+					if (isSupportedDicomArchiveExt(targetPath)) {
 						await this.processArchiveCandidate(targetPath, orgId);
 					} else if (ext === ".dcm" || ext === ".dicom" || ext === ".ima") {
 						await this.processFolderCandidate(path.dirname(targetPath), orgId);
@@ -356,7 +358,7 @@ export class DicomCrawlerDaemon extends EventEmitter {
 	}
 
 	public async inspectZipForDicom(filePath: string): Promise<DicomArchiveInspectionResult> {
-		return inspectZip(filePath, this.errors);
+		return inspectArchive(filePath, this.errors);
 	}
 
 	public async readZipEntryPrefix(
@@ -365,6 +367,25 @@ export class DicomCrawlerDaemon extends EventEmitter {
 		maxBytes: number,
 	): Promise<Buffer | null> {
 		return readPrefix(fileHandle, entry, maxBytes);
+	}
+
+	public async unpackArchive(
+		archivePath: string,
+		destinationDir: string,
+		studyMetadata?: StudyUnpackMetadata,
+	): Promise<string[]> {
+		return unpackArchive(
+			archivePath,
+			destinationDir,
+			studyMetadata,
+			{
+				onJunkSkipped: (bytes: number) => {
+					this.totalJunkFilesSkipped++;
+					this.totalJunkBytesFiltered += bytes;
+				},
+			},
+			this.errors,
+		);
 	}
 
 	public async unpackZipArchive(

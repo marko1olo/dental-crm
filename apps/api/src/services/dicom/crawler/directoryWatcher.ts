@@ -11,6 +11,7 @@ import os from "node:os";
 import { BoundedStringSet, BoundedTtlMap } from "../../../lib/boundedTtlMap.js";
 import { createApiLogger, safeLogError } from "../../../observability/logger.js";
 import { DEBOUNCE_FILE_STABILIZE_MS, JUNK_VIEWER_PATH_REGEX } from "./types.js";
+import { isSupportedDicomArchiveExt } from "./archiveInspector.js";
 
 const logger = createApiLogger("dicomDirectoryWatcher");
 const MAX_HOT_FILE_STABILITY_RETRIES = 40;
@@ -213,7 +214,7 @@ export function getDefaultHotFolders(platformOverride?: string, homedirOverride?
 }
 
 /**
- * Рекурсивный поиск архивов .zip и папок в директории
+ * Рекурсивный поиск архивов .zip/.7z/.rar и папок в директории
  */
 export async function findArchivesAndFolders(
 	currentPath: string,
@@ -239,7 +240,7 @@ export async function findArchivesAndFolders(
 		if (entry.isSymbolicLink()) continue;
 		if (entry.isFile()) {
 			const ext = path.extname(entry.name).toLowerCase();
-			if (ext === ".zip") {
+			if (isSupportedDicomArchiveExt(entry.name)) {
 				archives.push(path.join(currentPath, entry.name));
 			} else if (
 				ext === ".dcm" ||

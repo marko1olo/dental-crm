@@ -3,7 +3,7 @@
  */
 
 import { rublesToKopecks } from "@dental/shared";
-import { eq } from "drizzle-orm";
+import { and, eq, ilike, isNull, or } from "drizzle-orm";
 import {
 	crmLeads,
 	inventoryItems,
@@ -32,22 +32,33 @@ export async function seedLabOrders(
 ): Promise<string | undefined> {
 	const isCanonicalDemoOrg = organizationId === DEMO_SHOWCASE_ORG_ID;
 
+	const demoOrder1Material = "Диоксид циркония";
+	const demoOrder1Notes =
+		"Одиночная анатомическая коронка из диоксида циркония на зуб 11. Культя витальная, оттенок культи ND2. Высокая прозрачность режущего края.";
+	const demoOrder2Material = "Пресс-керамика (мостовидный протез)";
+	const demoOrder3Material = "Коронка из диоксида циркония на титановом основании (винтовая фиксация)";
+	const demoOrder3Notes =
+		"Имплантат 4,5 × 10 мм, шахта винта по центру жевательной фиссуры.";
+	const demoOrder1Token = `ztl-token-${organizationId.slice(0, 8)}-p1`;
+	const demoOrder2Token = `ztl-token-${organizationId.slice(0, 8)}-p2`;
+	const demoOrder3Token = `ztl-token-${organizationId.slice(0, 8)}-p3`;
+
 	const [createdLabOrder] = await tx
 		.insert(labOrders)
 		.values({
 			...(isCanonicalDemoOrg ? { id: DEMO_LAB_ORDER_1_ID } : {}),
 			organizationId,
+			orderNumber: "ЗТЛ-000001",
 			patientId: p1Id,
 			doctorId: orthopedistUserId,
 			doctorName: "Д-р Орлов А. В.",
-			secureToken: `ztl-token-${organizationId.slice(0, 8)}-p1`,
+			secureToken: demoOrder1Token,
 			toothFdi: "11",
-			material: "Диоксид циркония (ZrO2 Prettau)",
+			material: demoOrder1Material,
 			colorVita: "A2",
 			status: "in_progress",
 			dueDate: new Date(Date.now() + 3 * 24 * 60 * 60 * 1000),
-			clinicalNotes:
-				"Одиночная анатомическая коронка ZrO2 Prettau на зуб 11. Культя витальная, расцветка культи ND2. Высокая прозрачность эмалевого края.",
+			clinicalNotes: demoOrder1Notes,
 			labComments: "3D CAD-моделирование утверждено. Каркас отфрезерован, передан на синтеризацию.",
 			priceKopecks: 1450000n,
 			labCostKopecks: 480000n,
@@ -118,7 +129,7 @@ export async function seedLabOrders(
 						milestone: "milling_in_progress",
 						actorType: "dental_lab",
 						actorName: "Фрезерный центр VHF",
-						notes: "Фрезерование циркониевого диска Katana Zirconia UTML.",
+						notes: "Фрезерование многослойного диска из диоксида циркония.",
 					},
 				])
 				.onConflictDoNothing();
@@ -146,12 +157,13 @@ export async function seedLabOrders(
 			.values([
 				{
 					organizationId,
+					orderNumber: "ЗТЛ-000002",
 					patientId: p2Id,
 					doctorId: orthopedistUserId,
 					doctorName: "Д-р Орлов А. В.",
-					secureToken: `ztl-token-${organizationId.slice(0, 8)}-p2`,
+					secureToken: demoOrder2Token,
 					toothFdi: "24, 25, 26",
-					material: "Керамика IPS e.max CAD (мостовидный протез)",
+					material: demoOrder2Material,
 					colorVita: "A1",
 					status: "received",
 					dueDate: new Date(Date.now() + 1 * 24 * 60 * 60 * 1000),
@@ -164,16 +176,17 @@ export async function seedLabOrders(
 				},
 				{
 					organizationId,
+					orderNumber: "ЗТЛ-000003",
 					patientId: p3Id,
 					doctorId: orthopedistUserId,
 					doctorName: "Д-р Орлов А. В.",
-					secureToken: `ztl-token-${organizationId.slice(0, 8)}-p3`,
+					secureToken: demoOrder3Token,
 					toothFdi: "36",
-					material: "Коронка ZrO2 на титановом основании (винтовая фиксация)",
+					material: demoOrder3Material,
 					colorVita: "A3",
 					status: "completed",
 					dueDate: new Date(Date.now() - 1 * 24 * 60 * 60 * 1000),
-					clinicalNotes: "Имплантат Osstem TSIII 4.5x10, шахта винта по центру жевательной фиссуры.",
+					clinicalNotes: demoOrder3Notes,
 					labComments: "Передано в клинику с индивидуальным абатментом и динамометрическим винтом.",
 					priceKopecks: 1900000n,
 					labCostKopecks: 640000n,
@@ -184,6 +197,45 @@ export async function seedLabOrders(
 				},
 			])
 			.onConflictDoNothing();
+	}
+
+	if (isCanonicalDemoOrg) {
+		const canonicalBackfills = [
+			{ token: demoOrder1Token, orderNumber: "ЗТЛ-000001", material: demoOrder1Material, clinicalNotes: demoOrder1Notes },
+			{ token: demoOrder2Token, orderNumber: "ЗТЛ-000002", material: demoOrder2Material, clinicalNotes: null },
+			{ token: demoOrder3Token, orderNumber: "ЗТЛ-000003", material: demoOrder3Material, clinicalNotes: demoOrder3Notes },
+		];
+		for (const item of canonicalBackfills) {
+			await tx
+				.update(labOrders)
+				.set({ orderNumber: item.orderNumber })
+				.where(
+					and(
+						eq(labOrders.organizationId, organizationId),
+						eq(labOrders.secureToken, item.token),
+						isNull(labOrders.orderNumber),
+					),
+				);
+			await tx
+				.update(labOrders)
+				.set({
+					material: item.material,
+					...(item.clinicalNotes ? { clinicalNotes: item.clinicalNotes } : {}),
+				})
+				.where(
+					and(
+						eq(labOrders.organizationId, organizationId),
+						eq(labOrders.secureToken, item.token),
+						or(
+							ilike(labOrders.material, "%ZrO2%"),
+							ilike(labOrders.material, "%Prettau%"),
+							ilike(labOrders.material, "%e.max%"),
+							ilike(labOrders.clinicalNotes, "%Prettau%"),
+							ilike(labOrders.clinicalNotes, "%Osstem%"),
+						),
+					),
+				);
+		}
 	}
 
 	return targetLabOrderId;

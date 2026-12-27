@@ -62,6 +62,8 @@ export interface StreamZipOptions {
 	readonly currentDepth?: number | undefined;
 	/** Если true — небезопасные записи отклоняются в rejectedEntries вместо выброса ошибки. */
 	readonly quarantineUnsafeEntries?: boolean | undefined;
+	/** Необязательный фильтр пропуска нерелевантных записей (например .exe/.dll) до распаковки. */
+	readonly skipEntry?: ((cleanPath: string, rawSizeBytes: number) => boolean) | undefined;
 }
 
 export interface ArchiveEntryDescriptor {

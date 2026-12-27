@@ -149,7 +149,8 @@ export function useMarketingRomiChannels() {
 	const dashboard = useAppStore((s) => s.dashboard);
 	const [channels, setChannels] = useState<AdvertisingChannelInput[]>(() => {
 		if (isDemoShowcaseMode()) return [...DEFAULT_DENTE_CHANNELS];
-		const dataset = extractCrmDataset(dashboard);
+		const effectiveDashboard = dashboard ?? useAppStore.getState().dashboard;
+		const dataset = extractCrmDataset(effectiveDashboard);
 		if (dataset.patients.length > 0) {
 			return aggregateCrmMarketingMetrics(dataset);
 		}

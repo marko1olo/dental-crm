@@ -15,7 +15,7 @@ import {
 } from "@dental/shared";
 import { scanDicomSeriesFolder } from "../../../routes/imaging/dicomParsing.js";
 import { resolveOrAutoCreatePatientForDicom } from "../dicomPatientAutoBinder.js";
-import { inspectZipForDicom, unpackZipArchive } from "./archiveInspector.js";
+import { inspectArchiveForDicom, unpackArchive } from "./archiveInspector.js";
 import type { CrawlerPipelineContext } from "./types.js";
 
 function parseSafeStudyCapturedAt(rawDate: string | null | undefined): Date {
@@ -29,7 +29,7 @@ function parseSafeStudyCapturedAt(rawDate: string | null | undefined): Date {
 }
 
 /**
- * Обработка найденного архива .zip:
+ * Обработка найденного архива .zip/.7z/.rar:
  * инспекция, проверка дедупликации, распаковка в защищенный кэш и регистрация в CRM.
  */
 export async function processArchiveCandidate(
@@ -37,7 +37,7 @@ export async function processArchiveCandidate(
 	orgId: string,
 	context: CrawlerPipelineContext,
 ): Promise<DicomCrawlerDiscoveredStudy | null> {
-	const inspection = await inspectZipForDicom(archivePath, context.errors);
+	const inspection = await inspectArchiveForDicom(archivePath, context.errors);
 	if (!inspection.isDicomArchive || !inspection.studyInstanceUid) {
 		return null;
 	}
@@ -119,7 +119,7 @@ export async function processArchiveCandidate(
 	let unpackedPath: string | null = null;
 	if (context.config.autoUnpack) {
 		try {
-			const extracted = await unpackZipArchive(
+			const extracted = await unpackArchive(
 				archivePath,
 				targetCacheDir,
 				{

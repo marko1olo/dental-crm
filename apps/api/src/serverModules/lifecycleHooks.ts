@@ -1,6 +1,7 @@
+import path from "node:path";
 import type { FastifyInstance } from "fastify";
 import { ZodError } from "zod";
-import { compareSemver, isZodErrorLike, sanitizeZodIssuesToFieldErrors } from "@dental/shared";
+import { compareSemver, isValidUuid, isZodErrorLike, sanitizeZodIssuesToFieldErrors } from "@dental/shared";
 import { getApiAppVersion } from "../lib/appVersion.js";
 
 declare module "fastify" {
@@ -330,6 +331,70 @@ function extractPgErrorCode(error: unknown): string | null {
 	return null;
 }
 
+export type DicomCrawlerAutostartConfig =
+	| { readonly kind: "disabled" }
+	| { readonly kind: "invalid"; readonly reason: string }
+	| {
+			readonly kind: "enabled";
+			readonly watchPaths: string[];
+			readonly defaultOrganizationId: string;
+	  };
+
+function isSafeEnvWatchPath(rawPath: string): boolean {
+	if (!rawPath || rawPath.includes("\0")) return false;
+	const trimmed = rawPath.trim();
+	if (!trimmed) return false;
+	if (trimmed.startsWith("\\\\") || trimmed.startsWith("//")) return false;
+	const segments = trimmed.split(/[\\/]+/);
+	if (segments.includes("..")) return false;
+	return true;
+}
+
+export function resolveDicomCrawlerAutostartConfig(
+	env: NodeJS.ProcessEnv = process.env,
+): DicomCrawlerAutostartConfig {
+	const rawWatchPaths = env.DENTE_DICOM_WATCH_PATHS?.trim() ?? "";
+	const rawDefaultOrgId = env.DENTE_DICOM_DEFAULT_ORG_ID?.trim() ?? "";
+	if (!rawWatchPaths && !rawDefaultOrgId) {
+		return { kind: "disabled" };
+	}
+	if (!rawWatchPaths || !rawDefaultOrgId) {
+		return {
+			kind: "invalid",
+			reason: "Требуются обе переменные окружения: DENTE_DICOM_WATCH_PATHS и DENTE_DICOM_DEFAULT_ORG_ID.",
+		};
+	}
+	if (!isValidUuid(rawDefaultOrgId)) {
+		return {
+			kind: "invalid",
+			reason: "DENTE_DICOM_DEFAULT_ORG_ID должен быть валидным UUID.",
+		};
+	}
+	const rawItems = rawWatchPaths
+		.split(/[;|]/)
+		.map((item) => item.trim())
+		.filter(Boolean);
+	if (rawItems.length === 0) {
+		return {
+			kind: "invalid",
+			reason: "DENTE_DICOM_WATCH_PATHS не содержит ни одного пути.",
+		};
+	}
+	for (const item of rawItems) {
+		if (!isSafeEnvWatchPath(item)) {
+			return {
+				kind: "invalid",
+				reason: `Небезопасный путь в DENTE_DICOM_WATCH_PATHS: ${item}`,
+			};
+		}
+	}
+	return {
+		kind: "enabled",
+		watchPaths: Array.from(new Set(rawItems.map((item) => path.resolve(item)))),
+		defaultOrganizationId: rawDefaultOrgId,
+	};
+}
+
 /**
  * Запуск и остановка фоновых очередей, воркеров и шедулеров (Telegram, Communications, EGISZ, Migration, Daemons).
  */
@@ -396,6 +461,33 @@ export async function setupBackgroundWorkers(
 		const scpPort = Number.isInteger(rawPort) && rawPort >= 0 ? rawPort : undefined;
 		dicomCStoreScpServer.start(scpPort).catch((err) => {
 			app.log.warn({ err }, "DICOM C-STORE SCP auto-start failed");
+		});
+	}
+
+	if (allowBackgroundWorkers) {
+		app.addHook("onReady", async () => {
+			const autostartConfig = resolveDicomCrawlerAutostartConfig(process.env);
+			if (autostartConfig.kind === "disabled") return;
+			if (autostartConfig.kind === "invalid") {
+				app.log.warn(
+					{ reason: autostartConfig.reason },
+					"DICOM crawler daemon auto-start skipped due to invalid environment config",
+				);
+				return;
+			}
+			dicomCrawlerDaemon.updateConfig({
+				watchPaths: autostartConfig.watchPaths,
+				hotFolders: autostartConfig.watchPaths,
+				defaultOrganizationId: autostartConfig.defaultOrganizationId,
+			});
+			dicomCrawlerDaemon.start(autostartConfig.defaultOrganizationId);
+			app.log.info(
+				{
+					organizationId: autostartConfig.defaultOrganizationId,
+					watchPathsCount: autostartConfig.watchPaths.length,
+				},
+				"DICOM crawler daemon auto-started from environment",
+			);
 		});
 	}
 
