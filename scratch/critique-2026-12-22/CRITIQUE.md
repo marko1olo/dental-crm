@@ -1194,3 +1194,15 @@ CSS-долг — override-слои. z-index и TODO — образцово.
 - **audit:dice --strict: Exit 0, 0 дефектов, целостность 100%** —
   шаблонная чистота скриптов в норме. Сам гейт честно предупреждает:
   зелёная цифра ≠ аудит смысла — эхо моего же протокола ревизии.
+
+## Батч 39 — route-factories и superuser-bypass: оба зелёные (L1)
+
+- **check:route-factories: Exit 0** — 1568 фабричных вызовов
+  (Query 454 / Mutation 557 / Stream 291 / Public 227 / Webhook 39);
+  raw HTTP-роутов 3 (только WS-файлы, non-WS=0), legacy withTenantCtx
+  и accessGuard — 0, DB-write внутри defineTenantQuery — 0.
+  Хвост B2: allowAdminSecretBypass 3/5 в 2 файлах (потолок не превышен,
+  unauthorized=0) — кандидаты следующей волны Phase 2 по отчёту гейта.
+- **check:superuser-bypass --strict: Exit 0** — selfTest OK,
+  outsideResolver=0, rawGuc=0, sqlChecked=42. Одна дверь superuser —
+  факт по гейту, не по докам.
