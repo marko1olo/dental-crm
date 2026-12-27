@@ -13,6 +13,7 @@ import assert from "node:assert/strict";
 import { after, before, beforeEach, describe, it } from "node:test";
 import Fastify from "fastify";
 import { isValidUuid, isValidUuidV7, generateUuidV7 } from "@dental/shared";
+import { createSessionInDb, listSessionsFromDb } from "../ai/session/copilotSessionDb.js";
 import { ensureValidUuid, UUID_REGEX } from "../ai/session/copilotSessionTypes.js";
 import { organizations, users } from "../db/schema.js";
 import { registerAgentRoutes } from "../routes/agentRoutes.js";
@@ -114,12 +115,10 @@ describe("Red Team Fixer Copilot Invariants", () => {
 			},
 			payload: {
 				sessionId: "default-session",
-				toolName: "check_somatic_risks_and_contraindications",
+				toolName: "generate_clinical_protocol_entry",
 				args: {
-					conditions: [],
-					medications: [],
-					allergies: [],
-					plannedIntervention: "routine_therapy",
+					toothNumber: 46,
+					diagnosisMkb: "K02.1",
 				},
 			},
 		});
@@ -144,12 +143,10 @@ describe("Red Team Fixer Copilot Invariants", () => {
 			},
 			payload: {
 				// No sessionId provided -> must safely fallback to generated UUIDv7
-				toolName: "check_somatic_risks_and_contraindications",
+				toolName: "generate_clinical_protocol_entry",
 				args: {
-					conditions: [],
-					medications: [],
-					allergies: ["Пенициллин"],
-					plannedIntervention: "routine_therapy",
+					toothNumber: 46,
+					diagnosisMkb: "K02.1",
 				},
 			},
 		});
@@ -158,7 +155,10 @@ describe("Red Team Fixer Copilot Invariants", () => {
 		const json = JSON.parse(res.body);
 		assert.equal(json.ok, true);
 		assert.ok(json.result);
-		assert.equal(Array.isArray(json.result.highRiskFlags), true);
+		assert.equal(json.result.toothNumber, 46);
+		assert.equal(typeof json.result.fullProtocolText, "string");
+		assert.ok(json.result.fullProtocolText.includes("K02.1"));
+		assert.ok(json.result.fullProtocolText.includes("Медицинская карта приёма"));
 
 		await app.close();
 	});
@@ -177,8 +177,8 @@ describe("Red Team Fixer Copilot Invariants", () => {
 				"Content-Type": "application/json",
 			},
 			payload: {
-				toolName: "check_somatic_risks_and_contraindications",
-				args: { conditions: [] },
+				toolName: "generate_clinical_protocol_entry",
+				args: { toothNumber: 46, diagnosisMkb: "K02.1" },
 				unknownExtraProp: "nope",
 			},
 		});
@@ -193,8 +193,8 @@ describe("Red Team Fixer Copilot Invariants", () => {
 				"Content-Type": "application/json",
 			},
 			payload: {
-				toolName: "check_somatic_risks_and_contraindications",
-				args: { conditions: [] },
+				toolName: "generate_clinical_protocol_entry",
+				args: { toothNumber: 46, diagnosisMkb: "K02.1" },
 				patientId: "not-a-uuid",
 			},
 		});
@@ -237,5 +237,36 @@ describe("Red Team Fixer Copilot Invariants", () => {
 		);
 
 		await app.close();
+	});
+
+	it("6. UUID_REGEX accepts PG18 seeded UUIDs and rejects malformed identifiers", () => {
+		const seededUuid = "01a00000-0000-0000-0003-000000000004";
+		assert.equal(UUID_REGEX.test(seededUuid), true, "Must accept PG18 seeded UUID format");
+		assert.equal(UUID_REGEX.test(seededUuid.toUpperCase()), true, "Must accept uppercase canonical UUID");
+		assert.equal(ensureValidUuid(seededUuid), seededUuid, "ensureValidUuid must preserve seeded UUID");
+		assert.equal(UUID_REGEX.test(generateUuidV7()), true, "Must accept generated UUIDv7");
+		assert.equal(UUID_REGEX.test("not-a-uuid"), false, "Must reject malformed string");
+		assert.equal(UUID_REGEX.test("default-session"), false, "Must reject legacy default-session string");
+	});
+
+	it("7. listSessionsFromDb fails closed on invalid userId or patientId instead of leaking sessions", async () => {
+		const created = await createSessionInDb({
+			organizationId: testOrgId,
+			userId: testUserId,
+			title: "Fail-closed regression session",
+		});
+
+		const validList = await listSessionsFromDb(testOrgId, { userId: testUserId });
+		assert.equal(
+			validList.some((s) => s.id === created.id),
+			true,
+			"Valid userId filter must return the created session",
+		);
+
+		const invalidUserList = await listSessionsFromDb(testOrgId, { userId: "invalid" });
+		assert.deepEqual(invalidUserList, [], "Invalid userId must fail closed with empty array");
+
+		const invalidPatientList = await listSessionsFromDb(testOrgId, { patientId: "invalid" });
+		assert.deepEqual(invalidPatientList, [], "Invalid patientId must fail closed with empty array");
 	});
 });

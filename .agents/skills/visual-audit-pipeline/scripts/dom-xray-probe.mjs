@@ -47,6 +47,7 @@ export function runDomXrayProbeInPage({ isMobile, theme }) {
 			return false;
 		}
 		if (el.classList?.contains("sr-only")) return false;
+		if (el.closest("[inert]")) return false;
 		if (isHiddenInClosedDetails(el, false)) return false;
 		const rect = el.getBoundingClientRect();
 		return rect.width > 2 && rect.height > 2 && rect.bottom > 0 && rect.right > 0 && rect.top < vh && rect.left < vw;
@@ -146,6 +147,7 @@ export function runDomXrayProbeInPage({ isMobile, theme }) {
 	const isOccludedByModal = (el) => {
 		if (!activeAriaModal || !el || !(el instanceof Element)) return false;
 		if (el === activeAriaModal || activeAriaModal.contains(el) || el.contains(activeAriaModal)) return false;
+		if (el.closest("[aria-hidden='true']")) return true;
 		if (el.closest(".dente-popover-panel, [role='listbox'], [role='menu'], .dente-toast, .toast, [role='alert'], [role='status']")) {
 			return false;
 		}
@@ -261,7 +263,8 @@ export function runDomXrayProbeInPage({ isMobile, theme }) {
 		if (!isVisibleInActiveSurface(el)) continue;
 		if (
 			el.matches("th, tr, thead, tbody, tfoot, [class*='card-header'], .column-header, .col-header, .kanban-column-header, .patient-top-header") ||
-			el.closest("table, thead, tbody, tfoot, tr, th, .patient-admin-panel, [data-testid='patient-details-panel'], [class*='details-panel'], [class*='detail-panel']")
+			el.closest("table, thead, tbody, tfoot, tr, th, .patient-admin-panel, [data-testid='patient-details-panel'], [class*='details-panel'], [class*='detail-panel']") ||
+			(el.matches("[role='tablist']") && el.closest("[role='dialog'], [aria-modal='true'], .modal-card, .studio-modal, .bottom-sheet-surface"))
 		) {
 			continue;
 		}

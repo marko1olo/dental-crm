@@ -264,7 +264,7 @@ export function createDefaultPassportRecord(params: {
 	const torque = params.torqueNcm ?? 35;
 	const isq = params.isqDay0 ?? 72;
 	const isImmediateLoadingFeasible = torque >= 35 && torque <= 55 && isq >= 70;
-	const article = params.catalogArticle ?? (preset.brand === "Osstem" ? "TS3S4010S" : preset.brand === "Dentium" ? "FX4010" : preset.brand === "Straumann" ? "021.2310" : preset.brand === "Ankylos" ? "A-B110-CX" : preset.brand === "Astra Tech" ? "EV-42110" : preset.brand === "Nobel Biocare" ? "NP-35115" : "");
+	const demoDefaultArticle = "";
 
 	const dateIso = new Date().toISOString();
 	const osteointegrationExpectedDate = tooth !== null ? computeOsteointegrationDate(dateIso, tooth) : "";
@@ -297,8 +297,8 @@ export function createDefaultPassportRecord(params: {
 
 	const resolvedLotNumber = params.lotNumber?.trim() || stockLot || "";
 	const resolvedSerialNumber = params.serialNumber?.trim() || stockSerial || "";
-	const resolvedArticle = params.catalogArticle || matchedStockItem?.sku || article;
-	const resolvedExpiration = params.expirationDate || matchedStockItem?.expirationDate || (isDemoShowcaseMode() ? "2028-11-30" : "");
+	const resolvedArticle = params.catalogArticle?.trim() || matchedStockItem?.sku || demoDefaultArticle;
+	const resolvedExpiration = params.expirationDate?.trim() || matchedStockItem?.expirationDate || (isDemoShowcaseMode() ? "2028-11-30" : "");
 	const resolvedInventoryId = params.inventoryItemId || matchedStockItem?.id;
 
 	const operationPriceKopecks =

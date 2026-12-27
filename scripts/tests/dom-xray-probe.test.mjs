@@ -1537,3 +1537,110 @@ test("Guard-Hardener V18: opaque sticky z-20 filters false TEXT_OVERLAP without 
 		await browser.close();
 	}
 });
+
+test("Modal tablist exclusion and inert/aria-hidden occlusion protect HEADER_STACK_OVERFLOW without blinding real checks", async () => {
+	const executablePath = resolveBrowserBin();
+	const browser = await chromium.launch({
+		headless: true,
+		...(executablePath ? { executablePath } : {}),
+		args: ["--no-sandbox", "--disable-setuid-sandbox", "--disable-gpu"],
+	});
+
+	try {
+		const page = await browser.newPage({ viewport: { width: 1440, height: 900 } });
+
+		// Positive (0 FP): open modal with header (56px) + DenteSegmented [role="tablist"] at y=170..222,
+		// plus background #root[aria-hidden="true"] with high-z header & [inert] subtree with overlapping text/buttons.
+		await page.setContent(`
+			<!doctype html>
+			<html lang="ru">
+			<body style="margin:0;background:#ffffff;color:#0f172a;font-family:sans-serif;">
+				<div id="root" aria-hidden="true">
+					<header class="topbar" style="position:fixed;top:0;left:0;right:0;height:60px;z-index:999;background:#fff;">Фоновая шапка</header>
+					<div inert style="position:relative;margin-top:80px;">
+						<span style="position:absolute;left:16px;top:16px;font-size:14px;">Инертный текст 1</span>
+						<span style="position:absolute;left:32px;top:18px;font-size:14px;">Инертный текст 2</span>
+						<button type="button" style="width:120px;height:36px;">Инертная кнопка</button>
+					</div>
+				</div>
+				<div class="dente-modal-backdrop" style="position:fixed;inset:0;z-index:100;display:flex;align-items:flex-start;justify-content:center;padding-top:0;background:rgba(0,0,0,0.45);">
+					<div role="dialog" aria-modal="true" data-dente-modal-surface="true" style="width:920px;background:#fff;border-radius:16px;">
+						<header style="box-sizing:border-box;height:56px;display:flex;align-items:center;justify-content:space-between;padding:0 24px;border-bottom:1px solid #e2e8f0;">
+							<h2 style="margin:0;font-size:16px;">Лояльность</h2>
+							<button id="modal-bare-icon" type="button" style="width:36px;height:36px;display:inline-flex;align-items:center;justify-content:center;">
+								<svg aria-hidden="true" width="16" height="16" viewBox="0 0 16 16"><circle cx="8" cy="8" r="5" fill="#0f172a" /></svg>
+							</button>
+						</header>
+						<div style="padding:114px 24px 24px 24px;">
+							<div role="tablist" style="width:700px;height:52px;display:flex;gap:8px;align-items:center;background:#f1f5f9;border-radius:12px;">
+								<button role="tab" type="button" style="height:40px;padding:0 12px;">Бонусы</button>
+								<button role="tab" type="button" style="height:40px;padding:0 12px;">Абонементы</button>
+							</div>
+						</div>
+					</div>
+				</div>
+			</body>
+			</html>
+		`);
+		const modalMetrics = await page.evaluate(runDomXrayProbeInPage, { isMobile: false, theme: "light" });
+		assert.equal(
+			modalMetrics.topChromeHeightPx,
+			56,
+			`Modal [role="tablist"] and aria-hidden background topbar must NOT inflate topChromeHeightPx (got ${modalMetrics.topChromeHeightPx}: ${JSON.stringify(modalMetrics.topChromeElements)})`,
+		);
+		assert.equal(modalMetrics.textCollisionsCount, 0, "Inert background text must NOT trigger TEXT_OVERLAP");
+		const modalReport = evaluateDomXrayReport(modalMetrics, { state: "loyalty_1440x900_light" });
+		assert.equal(
+			modalReport.blockers.some((b) => b.code === "HEADER_STACK_OVERFLOW"),
+			false,
+			"Modal [role='tablist'] must NOT trigger false HEADER_STACK_OVERFLOW",
+		);
+		assert.ok(
+			modalMetrics.iconButtonsMissingLabel.some((b) => b.selector.includes("#modal-bare-icon")),
+			"Bare icon button with <svg aria-hidden='true'> inside modal must STILL trigger ICON_BUTTON_NO_LABEL",
+		);
+
+		// Negative (real catch): non-modal 3-tier stack topbar (56px) + page-header (80px) + [role='tablist'] (80px) = 216px MUST fail!
+		await page.setContent(`
+			<!doctype html>
+			<html lang="ru">
+			<body style="margin:0;background:#ffffff;color:#0f172a;font-family:sans-serif;">
+				<header class="topbar" style="box-sizing:border-box;height:56px;background:#fff;border-bottom:1px solid #e2e8f0;">Шапка 1</header>
+				<div class="page-header" style="box-sizing:border-box;height:80px;background:#fff;border-bottom:1px solid #e2e8f0;">Шапка 2</div>
+				<div role="tablist" style="box-sizing:border-box;width:100%;height:80px;display:flex;align-items:center;background:#f8fafc;">
+					<button role="tab" type="button" style="height:36px;padding:0 12px;">Вкладка 1</button>
+					<button role="tab" type="button" style="height:36px;padding:0 12px;">Вкладка 2</button>
+				</div>
+			</body>
+			</html>
+		`);
+		const stackedTablistMetrics = await page.evaluate(runDomXrayProbeInPage, { isMobile: false, theme: "light" });
+		assert.equal(stackedTablistMetrics.topChromeHeightPx, 216, "Non-modal 3-tier stack including [role='tablist'] must report 216px");
+		const stackedTablistReport = evaluateDomXrayReport(stackedTablistMetrics, { state: "stacked_tablist_1440x900" });
+		assert.ok(
+			stackedTablistReport.blockers.some((b) => b.code === "HEADER_STACK_OVERFLOW"),
+			"Non-modal 3-tier stack including [role='tablist'] must STILL trigger HEADER_STACK_OVERFLOW",
+		);
+
+		// Negative (standalone [inert] outside modal): hidden inert text/button must NOT be scanned
+		await page.setContent(`
+			<!doctype html>
+			<html lang="ru">
+			<body style="margin:0;background:#ffffff;color:#0f172a;font-family:sans-serif;">
+				<main>
+					<div inert style="position:relative;width:300px;height:80px;">
+						<span style="position:absolute;left:16px;top:16px;font-size:14px;">Скрытый inert 1</span>
+						<span style="position:absolute;left:28px;top:18px;font-size:14px;">Скрытый inert 2</span>
+						<button type="button" aria-label="" style="width:12px;height:12px;"></button>
+					</div>
+				</main>
+			</body>
+			</html>
+		`);
+		const inertOnlyMetrics = await page.evaluate(runDomXrayProbeInPage, { isMobile: false, theme: "light" });
+		assert.equal(inertOnlyMetrics.textCollisionsCount, 0, "Standalone [inert] subtree must be ignored for TEXT_OVERLAP");
+		assert.equal(inertOnlyMetrics.emptyOrInvisibleButtonsCount, 0, "Standalone [inert] subtree must be ignored for EMPTY_OR_INVISIBLE_BUTTON");
+	} finally {
+		await browser.close();
+	}
+});

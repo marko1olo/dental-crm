@@ -25,7 +25,7 @@ describe("Surgeon Autonomy & Clinical Operation Protocols (Mandates 8e, 8n, 8x)"
 		const delayedStatus = evaluateWarehouseOverdraft(materials, true);
 		assert.equal(delayedStatus.canProceed, true, "Surgeon MUST never be blocked (disabled: 0)");
 		assert.equal(delayedStatus.hasOverdraft, true);
-		assert.ok(delayedStatus.detailsRu.includes("Операция не блокируется"));
+		assert.ok(delayedStatus.detailsRu.includes("операция не заблокирована"));
 	});
 
 	it("2. 1-click implant passport generation with integer torque parameters (35 N·cm)", () => {

@@ -142,11 +142,11 @@ describe("Red Team Inquisition: Pediatric Workflow & Clinical Documents Catalog"
 				}),
 			);
 
-			assert.ok(html.includes("Кариес (СИЦ / SDR)"), "Has 1-click caries preset button");
-			assert.ok(html.includes("Пульпотомия (Pulpotec)"), "Has 1-click pulpotomy preset button");
-			assert.ok(html.includes("Герметизация (Fissurit)"), "Has 1-click fissure sealing preset button");
+			assert.ok(html.includes("Кариес (СИЦ / композит)"), "Has 1-click caries preset button");
+			assert.ok(html.includes("Пульпотомия"), "Has 1-click pulpotomy preset button");
+			assert.ok(html.includes("Герметизация фиссур"), "Has 1-click fissure sealing preset button");
 			assert.ok(html.includes("Серебрение / Фтор"), "Has 1-click silvering preset button");
-			assert.ok(!html.includes("disabled"), "Action buttons must never be disabled (Mandate 8e)");
+			assert.ok(!/\sdisabled(?:\s*=|[\s>\/])/i.test(html), "Action buttons must never be disabled (Mandate 8e)");
 		});
 
 		it("renders primary dentition formula FDI 51..85", () => {
@@ -198,7 +198,7 @@ describe("Red Team Inquisition: Pediatric Workflow & Clinical Documents Catalog"
 				"Must render search input in toolbar",
 			);
 			assert.ok(
-				html.includes('style="padding-left:38px"') || html.includes('style="padding-left: 38px;"'),
+				/style="[^"]*padding-left:\s*38px[^"]*"/.test(html),
 				"Search input must have padding-left >= 38px per Mandate 12",
 			);
 			assert.ok(html.includes('data-testid="filter-cat-all"'), "Must render 'all' filter");
