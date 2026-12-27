@@ -37,13 +37,28 @@ export function adaptInventoryStoreItemsToLookup(
 	items: readonly InventoryStockItem[],
 ): readonly InventoryItemLookup[] {
 	return items.map((item) => {
-		const hasPositiveCost = Number.isFinite(item.unitCostRub) && item.unitCostRub > 0;
+		const hasExplicitKopecks =
+			typeof item.unitCostKopecks === "number" &&
+			Number.isSafeInteger(item.unitCostKopecks) &&
+			item.unitCostKopecks >= 0;
+		const hasRubFallback =
+			!hasExplicitKopecks &&
+			typeof item.unitCostRub === "number" &&
+			Number.isFinite(item.unitCostRub) &&
+			item.unitCostRub > 0;
+		const resolvedUnitCostKopecks = hasExplicitKopecks
+			? item.unitCostKopecks
+			: hasRubFallback
+				? rublesToKopecks(item.unitCostRub)
+				: undefined;
 		return {
 			id: item.id,
 			name: item.name,
 			stockQuantity: item.stockQuantity,
 			criticalThreshold: item.criticalThreshold,
-			...(hasPositiveCost ? { unitCostKopecks: rublesToKopecks(item.unitCostRub) } : {}),
+			...(resolvedUnitCostKopecks !== undefined
+				? { unitCostKopecks: resolvedUnitCostKopecks }
+				: {}),
 			...(item.sku ? { sku: item.sku } : {}),
 			...(item.barcode ? { barcode: item.barcode } : {}),
 			...(item.lotNumber ? { lotNumber: item.lotNumber } : {}),

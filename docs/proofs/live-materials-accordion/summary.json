@@ -1,0 +1,731 @@
+{
+  "capturedAt": "2026-12-27T14:10:00.847Z",
+  "round": "R2",
+  "note": "Live App.tsx mounted R2 capture after accordion chevron-line1, 'Цена за ед.', and '· зуб 16' fixes. Single realistic caries procedure (7 norms) so header, rows, 'Цена не указана', and negative-stock note all fit inside viewport. Real PG18 inventory untouched (observedLiveInventoryCount=6 for owner, 0 for doctor).",
+  "shots": [
+    {
+      "name": "treatment-plans-tab_owner_pc_light",
+      "file": "C:\\Clinic_MVP\\dental-crm\\docs\\proofs\\live-materials-accordion\\treatment-plans-tab_owner_pc_light.png",
+      "sizeBytes": 136522,
+      "sizeKb": 133.3,
+      "md5": "410a8af9baeb305c239a11c673d22070",
+      "viewport": "1440x900",
+      "theme": "light",
+      "role": "owner",
+      "screen": "treatment-plans-tab",
+      "consoleErrors": [],
+      "pageErrors": [],
+      "http4xx5xx": [],
+      "flags": {
+        "observedLiveInventoryCount": 6,
+        "usedPlanFixture": true
+      },
+      "telemetry": {
+        "hasAccordion": true,
+        "hasUnitPriceHeader": true,
+        "hasOldUchTsena": false,
+        "hasMiddleDotTooth": true,
+        "hasDoubleParenTooth": false,
+        "hasCostLabel": true,
+        "hasMarginLabel": true,
+        "hasUnpricedHint": true,
+        "hasNegativeStockNote": true,
+        "chevronOnLine1": true,
+        "unpricedVisibleInFrame": true,
+        "noteVisibleInFrame": true,
+        "accordionRect": {
+          "top": 241,
+          "bottom": 279,
+          "left": 94,
+          "right": 1346,
+          "width": 1253,
+          "height": 39,
+          "inViewport": true
+        },
+        "chevronRect": {
+          "top": 252,
+          "bottom": 267,
+          "left": 1330,
+          "right": 1345,
+          "width": 15,
+          "height": 15,
+          "inViewport": true
+        },
+        "unpricedRect": {
+          "top": 449,
+          "bottom": 464,
+          "left": 887,
+          "right": 994,
+          "width": 107,
+          "height": 15,
+          "inViewport": true
+        },
+        "noteRect": {
+          "top": 715,
+          "bottom": 730,
+          "left": 94,
+          "right": 1346,
+          "width": 1253,
+          "height": 15,
+          "inViewport": true
+        },
+        "visibleBottomLimit": 781,
+        "xOverflow": 0
+      },
+      "xray": {
+        "passed": false,
+        "blockers": [
+          "SCROLLED_TOP_HIDDEN_HEADER",
+          "TEXT_COLLISION_OVERLAP"
+        ],
+        "emptyButtons": 0,
+        "matryoshka": 0,
+        "heightMismatch": 0,
+        "clippedBottom": 0,
+        "inputValueClipped": 0
+      }
+    },
+    {
+      "name": "treatment-plans-tab_owner_pc_dark",
+      "file": "C:\\Clinic_MVP\\dental-crm\\docs\\proofs\\live-materials-accordion\\treatment-plans-tab_owner_pc_dark.png",
+      "sizeBytes": 146276,
+      "sizeKb": 142.8,
+      "md5": "b74627b1c2ac90e8e5fce305ef82a97a",
+      "viewport": "1440x900",
+      "theme": "dark",
+      "role": "owner",
+      "screen": "treatment-plans-tab",
+      "consoleErrors": [],
+      "pageErrors": [],
+      "http4xx5xx": [],
+      "flags": {
+        "observedLiveInventoryCount": 6,
+        "usedPlanFixture": true
+      },
+      "telemetry": {
+        "hasAccordion": true,
+        "hasUnitPriceHeader": true,
+        "hasOldUchTsena": false,
+        "hasMiddleDotTooth": true,
+        "hasDoubleParenTooth": false,
+        "hasCostLabel": true,
+        "hasMarginLabel": true,
+        "hasUnpricedHint": true,
+        "hasNegativeStockNote": true,
+        "chevronOnLine1": true,
+        "unpricedVisibleInFrame": true,
+        "noteVisibleInFrame": true,
+        "accordionRect": {
+          "top": 241,
+          "bottom": 279,
+          "left": 94,
+          "right": 1346,
+          "width": 1253,
+          "height": 39,
+          "inViewport": true
+        },
+        "chevronRect": {
+          "top": 252,
+          "bottom": 267,
+          "left": 1330,
+          "right": 1345,
+          "width": 15,
+          "height": 15,
+          "inViewport": true
+        },
+        "unpricedRect": {
+          "top": 449,
+          "bottom": 464,
+          "left": 887,
+          "right": 994,
+          "width": 107,
+          "height": 15,
+          "inViewport": true
+        },
+        "noteRect": {
+          "top": 715,
+          "bottom": 730,
+          "left": 94,
+          "right": 1346,
+          "width": 1253,
+          "height": 15,
+          "inViewport": true
+        },
+        "visibleBottomLimit": 781,
+        "xOverflow": 0
+      },
+      "xray": {
+        "passed": false,
+        "blockers": [
+          "SCROLLED_TOP_HIDDEN_HEADER",
+          "TEXT_COLLISION_OVERLAP"
+        ],
+        "emptyButtons": 0,
+        "matryoshka": 0,
+        "heightMismatch": 0,
+        "clippedBottom": 0,
+        "inputValueClipped": 0
+      }
+    },
+    {
+      "name": "studio-expert-stage_owner_pc_light",
+      "file": "C:\\Clinic_MVP\\dental-crm\\docs\\proofs\\live-materials-accordion\\studio-expert-stage_owner_pc_light.png",
+      "sizeBytes": 146021,
+      "sizeKb": 142.6,
+      "md5": "a48de69a9631b6e39705140f67bad947",
+      "viewport": "1440x900",
+      "theme": "light",
+      "role": "owner",
+      "screen": "studio-expert-stage",
+      "consoleErrors": [],
+      "pageErrors": [],
+      "http4xx5xx": [],
+      "flags": {
+        "observedLiveInventoryCount": 6,
+        "usedPlanFixture": true
+      },
+      "telemetry": {
+        "hasAccordion": true,
+        "hasUnitPriceHeader": true,
+        "hasOldUchTsena": false,
+        "hasMiddleDotTooth": true,
+        "hasDoubleParenTooth": false,
+        "hasCostLabel": true,
+        "hasMarginLabel": true,
+        "hasUnpricedHint": true,
+        "hasNegativeStockNote": true,
+        "chevronOnLine1": true,
+        "unpricedVisibleInFrame": true,
+        "noteVisibleInFrame": true,
+        "accordionRect": {
+          "top": 192,
+          "bottom": 230,
+          "left": 94,
+          "right": 1346,
+          "width": 1253,
+          "height": 39,
+          "inViewport": true
+        },
+        "chevronRect": {
+          "top": 203,
+          "bottom": 218,
+          "left": 1330,
+          "right": 1345,
+          "width": 15,
+          "height": 15,
+          "inViewport": true
+        },
+        "unpricedRect": {
+          "top": 400,
+          "bottom": 415,
+          "left": 887,
+          "right": 994,
+          "width": 107,
+          "height": 15,
+          "inViewport": true
+        },
+        "noteRect": {
+          "top": 666,
+          "bottom": 681,
+          "left": 94,
+          "right": 1346,
+          "width": 1253,
+          "height": 15,
+          "inViewport": true
+        },
+        "visibleBottomLimit": 772,
+        "xOverflow": 0
+      },
+      "xray": {
+        "passed": false,
+        "blockers": [
+          "SCROLLED_TOP_HIDDEN_HEADER"
+        ],
+        "emptyButtons": 0,
+        "matryoshka": 0,
+        "heightMismatch": 0,
+        "clippedBottom": 0,
+        "inputValueClipped": 0
+      }
+    },
+    {
+      "name": "studio-expert-stage_owner_pc_dark",
+      "file": "C:\\Clinic_MVP\\dental-crm\\docs\\proofs\\live-materials-accordion\\studio-expert-stage_owner_pc_dark.png",
+      "sizeBytes": 139551,
+      "sizeKb": 136.3,
+      "md5": "cc004f930a64dbd05872592604f99f8f",
+      "viewport": "1440x900",
+      "theme": "dark",
+      "role": "owner",
+      "screen": "studio-expert-stage",
+      "consoleErrors": [],
+      "pageErrors": [],
+      "http4xx5xx": [],
+      "flags": {
+        "observedLiveInventoryCount": 6,
+        "usedPlanFixture": true
+      },
+      "telemetry": {
+        "hasAccordion": true,
+        "hasUnitPriceHeader": true,
+        "hasOldUchTsena": false,
+        "hasMiddleDotTooth": true,
+        "hasDoubleParenTooth": false,
+        "hasCostLabel": true,
+        "hasMarginLabel": true,
+        "hasUnpricedHint": true,
+        "hasNegativeStockNote": true,
+        "chevronOnLine1": true,
+        "unpricedVisibleInFrame": true,
+        "noteVisibleInFrame": true,
+        "accordionRect": {
+          "top": 192,
+          "bottom": 230,
+          "left": 94,
+          "right": 1346,
+          "width": 1253,
+          "height": 39,
+          "inViewport": true
+        },
+        "chevronRect": {
+          "top": 203,
+          "bottom": 218,
+          "left": 1330,
+          "right": 1345,
+          "width": 15,
+          "height": 15,
+          "inViewport": true
+        },
+        "unpricedRect": {
+          "top": 400,
+          "bottom": 415,
+          "left": 887,
+          "right": 994,
+          "width": 107,
+          "height": 15,
+          "inViewport": true
+        },
+        "noteRect": {
+          "top": 666,
+          "bottom": 681,
+          "left": 94,
+          "right": 1346,
+          "width": 1253,
+          "height": 15,
+          "inViewport": true
+        },
+        "visibleBottomLimit": 772,
+        "xOverflow": 0
+      },
+      "xray": {
+        "passed": false,
+        "blockers": [
+          "SCROLLED_TOP_HIDDEN_HEADER"
+        ],
+        "emptyButtons": 0,
+        "matryoshka": 0,
+        "heightMismatch": 0,
+        "clippedBottom": 0,
+        "inputValueClipped": 0
+      }
+    },
+    {
+      "name": "studio-expert-stage_owner_mob_light",
+      "file": "C:\\Clinic_MVP\\dental-crm\\docs\\proofs\\live-materials-accordion\\studio-expert-stage_owner_mob_light.png",
+      "sizeBytes": 154759,
+      "sizeKb": 151.1,
+      "md5": "973ef5d3adac88c3a61265b69d1efe43",
+      "viewport": "390x844",
+      "theme": "light",
+      "role": "owner",
+      "screen": "studio-expert-stage",
+      "consoleErrors": [],
+      "pageErrors": [],
+      "http4xx5xx": [],
+      "flags": {
+        "observedLiveInventoryCount": 6,
+        "usedPlanFixture": true
+      },
+      "telemetry": {
+        "hasAccordion": true,
+        "hasUnitPriceHeader": false,
+        "hasOldUchTsena": false,
+        "hasMiddleDotTooth": true,
+        "hasDoubleParenTooth": false,
+        "hasCostLabel": true,
+        "hasMarginLabel": true,
+        "hasUnpricedHint": true,
+        "hasNegativeStockNote": true,
+        "chevronOnLine1": true,
+        "unpricedVisibleInFrame": true,
+        "noteVisibleInFrame": false,
+        "accordionRect": {
+          "top": 255,
+          "bottom": 330,
+          "left": 32,
+          "right": 358,
+          "width": 326,
+          "height": 75,
+          "inViewport": true
+        },
+        "chevronRect": {
+          "top": 268,
+          "bottom": 283,
+          "left": 342,
+          "right": 357,
+          "width": 15,
+          "height": 15,
+          "inViewport": true
+        },
+        "unpricedRect": {
+          "top": 519,
+          "bottom": 535,
+          "left": 243,
+          "right": 342,
+          "width": 99,
+          "height": 16,
+          "inViewport": true
+        },
+        "noteRect": {
+          "top": 1003,
+          "bottom": 1033,
+          "left": 32,
+          "right": 358,
+          "width": 326,
+          "height": 30,
+          "inViewport": false
+        },
+        "visibleBottomLimit": 734,
+        "xOverflow": 0
+      },
+      "xray": {
+        "passed": false,
+        "blockers": [
+          "SCROLLED_TOP_HIDDEN_HEADER"
+        ],
+        "emptyButtons": 0,
+        "matryoshka": 0,
+        "heightMismatch": 0,
+        "clippedBottom": 0,
+        "inputValueClipped": 0
+      }
+    },
+    {
+      "name": "studio-expert-stage_owner_mob_light_bottom",
+      "file": "C:\\Clinic_MVP\\dental-crm\\docs\\proofs\\live-materials-accordion\\studio-expert-stage_owner_mob_light_bottom.png",
+      "sizeBytes": 148164,
+      "sizeKb": 144.7,
+      "md5": "381f73d1dcdbfef0ca2d0334f3c0cdbb",
+      "viewport": "390x844",
+      "theme": "light",
+      "role": "owner",
+      "screen": "studio-expert-stage",
+      "consoleErrors": [],
+      "pageErrors": [],
+      "http4xx5xx": [],
+      "flags": {
+        "observedLiveInventoryCount": 6,
+        "usedPlanFixture": true
+      },
+      "telemetry": {
+        "hasAccordion": true,
+        "hasUnitPriceHeader": false,
+        "hasOldUchTsena": false,
+        "hasMiddleDotTooth": true,
+        "hasDoubleParenTooth": false,
+        "hasCostLabel": true,
+        "hasMarginLabel": true,
+        "hasUnpricedHint": true,
+        "hasNegativeStockNote": true,
+        "chevronOnLine1": true,
+        "unpricedVisibleInFrame": true,
+        "noteVisibleInFrame": true,
+        "accordionRect": {
+          "top": -60,
+          "bottom": 15,
+          "left": 32,
+          "right": 358,
+          "width": 326,
+          "height": 75,
+          "inViewport": false
+        },
+        "chevronRect": {
+          "top": -47,
+          "bottom": -32,
+          "left": 342,
+          "right": 357,
+          "width": 15,
+          "height": 15,
+          "inViewport": false
+        },
+        "unpricedRect": {
+          "top": 204,
+          "bottom": 220,
+          "left": 243,
+          "right": 342,
+          "width": 99,
+          "height": 16,
+          "inViewport": true
+        },
+        "noteRect": {
+          "top": 688,
+          "bottom": 718,
+          "left": 32,
+          "right": 358,
+          "width": 326,
+          "height": 30,
+          "inViewport": true
+        },
+        "visibleBottomLimit": 734,
+        "xOverflow": 0
+      }
+    },
+    {
+      "name": "studio-expert-stage_owner_mob_dark",
+      "file": "C:\\Clinic_MVP\\dental-crm\\docs\\proofs\\live-materials-accordion\\studio-expert-stage_owner_mob_dark.png",
+      "sizeBytes": 156481,
+      "sizeKb": 152.8,
+      "md5": "0990da9ad4707fbdf44a9bf7445c8923",
+      "viewport": "390x844",
+      "theme": "dark",
+      "role": "owner",
+      "screen": "studio-expert-stage",
+      "consoleErrors": [],
+      "pageErrors": [],
+      "http4xx5xx": [],
+      "flags": {
+        "observedLiveInventoryCount": 6,
+        "usedPlanFixture": true
+      },
+      "telemetry": {
+        "hasAccordion": true,
+        "hasUnitPriceHeader": false,
+        "hasOldUchTsena": false,
+        "hasMiddleDotTooth": true,
+        "hasDoubleParenTooth": false,
+        "hasCostLabel": true,
+        "hasMarginLabel": true,
+        "hasUnpricedHint": true,
+        "hasNegativeStockNote": true,
+        "chevronOnLine1": true,
+        "unpricedVisibleInFrame": true,
+        "noteVisibleInFrame": false,
+        "accordionRect": {
+          "top": 255,
+          "bottom": 330,
+          "left": 32,
+          "right": 358,
+          "width": 326,
+          "height": 75,
+          "inViewport": true
+        },
+        "chevronRect": {
+          "top": 268,
+          "bottom": 283,
+          "left": 342,
+          "right": 357,
+          "width": 15,
+          "height": 15,
+          "inViewport": true
+        },
+        "unpricedRect": {
+          "top": 519,
+          "bottom": 535,
+          "left": 243,
+          "right": 342,
+          "width": 99,
+          "height": 16,
+          "inViewport": true
+        },
+        "noteRect": {
+          "top": 1003,
+          "bottom": 1033,
+          "left": 32,
+          "right": 358,
+          "width": 326,
+          "height": 30,
+          "inViewport": false
+        },
+        "visibleBottomLimit": 734,
+        "xOverflow": 0
+      },
+      "xray": {
+        "passed": false,
+        "blockers": [
+          "SCROLLED_TOP_HIDDEN_HEADER"
+        ],
+        "emptyButtons": 0,
+        "matryoshka": 0,
+        "heightMismatch": 0,
+        "clippedBottom": 0,
+        "inputValueClipped": 0
+      }
+    },
+    {
+      "name": "studio-expert-stage_owner_mob_dark_bottom",
+      "file": "C:\\Clinic_MVP\\dental-crm\\docs\\proofs\\live-materials-accordion\\studio-expert-stage_owner_mob_dark_bottom.png",
+      "sizeBytes": 149085,
+      "sizeKb": 145.6,
+      "md5": "27f54eeb97e47bdbe8c3747a94b7eeb6",
+      "viewport": "390x844",
+      "theme": "dark",
+      "role": "owner",
+      "screen": "studio-expert-stage",
+      "consoleErrors": [],
+      "pageErrors": [],
+      "http4xx5xx": [],
+      "flags": {
+        "observedLiveInventoryCount": 6,
+        "usedPlanFixture": true
+      },
+      "telemetry": {
+        "hasAccordion": true,
+        "hasUnitPriceHeader": false,
+        "hasOldUchTsena": false,
+        "hasMiddleDotTooth": true,
+        "hasDoubleParenTooth": false,
+        "hasCostLabel": true,
+        "hasMarginLabel": true,
+        "hasUnpricedHint": true,
+        "hasNegativeStockNote": true,
+        "chevronOnLine1": true,
+        "unpricedVisibleInFrame": true,
+        "noteVisibleInFrame": true,
+        "accordionRect": {
+          "top": -60,
+          "bottom": 15,
+          "left": 32,
+          "right": 358,
+          "width": 326,
+          "height": 75,
+          "inViewport": false
+        },
+        "chevronRect": {
+          "top": -47,
+          "bottom": -32,
+          "left": 342,
+          "right": 357,
+          "width": 15,
+          "height": 15,
+          "inViewport": false
+        },
+        "unpricedRect": {
+          "top": 204,
+          "bottom": 220,
+          "left": 243,
+          "right": 342,
+          "width": 99,
+          "height": 16,
+          "inViewport": true
+        },
+        "noteRect": {
+          "top": 688,
+          "bottom": 718,
+          "left": 32,
+          "right": 358,
+          "width": 326,
+          "height": 30,
+          "inViewport": true
+        },
+        "visibleBottomLimit": 734,
+        "xOverflow": 0
+      }
+    },
+    {
+      "name": "treatment-plans-tab_doctor_pc_light",
+      "file": "C:\\Clinic_MVP\\dental-crm\\docs\\proofs\\live-materials-accordion\\treatment-plans-tab_doctor_pc_light.png",
+      "sizeBytes": 176271,
+      "sizeKb": 172.1,
+      "md5": "33d740b1d250b315a65d4e1aa7ba9087",
+      "viewport": "1440x900",
+      "theme": "light",
+      "role": "doctor",
+      "screen": "treatment-plans-tab",
+      "consoleErrors": [],
+      "pageErrors": [],
+      "http4xx5xx": [],
+      "flags": {
+        "observedLiveInventoryCount": 0,
+        "usedPlanFixture": true
+      },
+      "telemetry": {
+        "hasAccordion": false,
+        "hasUnitPriceHeader": false,
+        "hasOldUchTsena": false,
+        "hasMiddleDotTooth": false,
+        "hasDoubleParenTooth": false,
+        "hasCostLabel": false,
+        "hasMarginLabel": false,
+        "hasUnpricedHint": false,
+        "hasNegativeStockNote": false,
+        "chevronOnLine1": false,
+        "unpricedVisibleInFrame": false,
+        "noteVisibleInFrame": false,
+        "accordionRect": null,
+        "chevronRect": null,
+        "unpricedRect": null,
+        "noteRect": null,
+        "visibleBottomLimit": 694,
+        "xOverflow": 0
+      },
+      "xray": {
+        "passed": false,
+        "blockers": [
+          "HEADER_STACK_OVERFLOW"
+        ],
+        "emptyButtons": 0,
+        "matryoshka": 0,
+        "heightMismatch": 0,
+        "clippedBottom": 0,
+        "inputValueClipped": 0
+      }
+    },
+    {
+      "name": "studio-expert-stage_doctor_pc_light",
+      "file": "C:\\Clinic_MVP\\dental-crm\\docs\\proofs\\live-materials-accordion\\studio-expert-stage_doctor_pc_light.png",
+      "sizeBytes": 164369,
+      "sizeKb": 160.5,
+      "md5": "a41e431b2ef4160655b0020635661b56",
+      "viewport": "1440x900",
+      "theme": "light",
+      "role": "doctor",
+      "screen": "studio-expert-stage",
+      "consoleErrors": [],
+      "pageErrors": [],
+      "http4xx5xx": [],
+      "flags": {
+        "observedLiveInventoryCount": 0,
+        "usedPlanFixture": true
+      },
+      "telemetry": {
+        "hasAccordion": false,
+        "hasUnitPriceHeader": false,
+        "hasOldUchTsena": false,
+        "hasMiddleDotTooth": false,
+        "hasDoubleParenTooth": false,
+        "hasCostLabel": false,
+        "hasMarginLabel": false,
+        "hasUnpricedHint": false,
+        "hasNegativeStockNote": false,
+        "chevronOnLine1": false,
+        "unpricedVisibleInFrame": false,
+        "noteVisibleInFrame": false,
+        "accordionRect": null,
+        "chevronRect": null,
+        "unpricedRect": null,
+        "noteRect": null,
+        "visibleBottomLimit": 772,
+        "xOverflow": 0
+      },
+      "xray": {
+        "passed": true,
+        "blockers": [],
+        "emptyButtons": 0,
+        "matryoshka": 0,
+        "heightMismatch": 0,
+        "clippedBottom": 0,
+        "inputValueClipped": 0
+      }
+    }
+  ]
+}

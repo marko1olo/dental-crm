@@ -35,10 +35,14 @@ export const ActMaterialsTableRow: React.FC<ActMaterialsTableRowProps> = ({ mat,
 				{mat.quantityRequired}
 			</td>
 			<td className="border border-[var(--line)] print:border-slate-300 p-2 text-right font-mono text-[var(--ink-2)] print:text-slate-700">
-				{formatMoneyExact(mat.unitCostRub, mat.unitCostKopecks)}
+				{mat.unitCostKopecks !== undefined
+					? formatMoneyExact(mat.unitCostRub ?? 0, mat.unitCostKopecks)
+					: "Цена не указана"}
 			</td>
 			<td className="border border-[var(--line)] print:border-slate-300 p-2 text-right font-mono font-bold text-[var(--ink)] print:text-slate-950">
-				{formatMoneyExact(mat.totalCostRub, mat.totalCostKopecks)}
+				{mat.totalCostKopecks !== undefined
+					? formatMoneyExact(mat.totalCostRub ?? 0, mat.totalCostKopecks)
+					: "Цена не указана"}
 			</td>
 			<td className="border border-slate-300 p-2 text-center font-mono text-xs">
 				{mat.inStockQuantity !== undefined ? (

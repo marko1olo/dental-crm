@@ -19,13 +19,19 @@ import type {
 	TreatmentPlanStage,
 } from "../types";
 import { type InventoryItemLookup } from "./inventoryMatching";
-import { calculateStageMaterialRequirements } from "./stageMaterialCalculations";
+import {
+	calculateStageMaterialRequirements,
+	type StageMaterialCalculationOptions,
+} from "./stageMaterialCalculations";
 
 export function calculatePlanTotalMaterialCost(
 	stages: readonly TreatmentPlanStage[],
 	inventoryItems?: readonly InventoryItemLookup[],
+	options?: StageMaterialCalculationOptions,
 ) {
-	const summaries = stages.map((s) => calculateStageMaterialRequirements(s, inventoryItems));
+	const summaries = stages.map((s) =>
+		calculateStageMaterialRequirements(s, inventoryItems, options),
+	);
 	const totalMaterialsCostKopecks = sumKopecks(summaries.map((s) => s.totalMaterialsCostKopecks));
 	const totalMaterialsCostRub = Math.round(kopecksToRubles(totalMaterialsCostKopecks));
 	const totalServiceRevenueKopecks = sumKopecks(summaries.map((s) => s.serviceRevenueKopecks));
@@ -65,6 +71,7 @@ export function generateCompletedWorksActAndWriteOff(params: {
 	readonly customActNumber?: string | undefined;
 	readonly clinicTimezone?: string | null | undefined;
 	readonly now?: Date | undefined;
+	readonly materialCostOptions?: StageMaterialCalculationOptions | undefined;
 }): CompletedWorksActAndWriteOffData {
 	const {
 		stage,
@@ -77,9 +84,10 @@ export function generateCompletedWorksActAndWriteOff(params: {
 		customActNumber,
 		clinicTimezone,
 		now: nowParam,
+		materialCostOptions,
 	} = params;
 
-	const summary = calculateStageMaterialRequirements(stage, inventoryItems);
+	const summary = calculateStageMaterialRequirements(stage, inventoryItems, materialCostOptions);
 	const resolvedTz = resolveValidIanaTimeZone(clinicTimezone, "Europe/Moscow");
 	const instant = nowParam ?? new Date();
 	const todayYmd = formatDateKeyInTimeZone(instant, resolvedTz);

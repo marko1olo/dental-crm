@@ -264,6 +264,12 @@ describe("Live materials accordion RBAC & helpers", () => {
 			initialMaterialsExpanded: true,
 		});
 		assert.ok(html.includes("Цена не указана"));
+		assert.ok(html.includes("Цена за ед."));
+		assert.equal(html.includes("Уч. цена"), false);
+		assert.ok(html.includes("· зуб 16"));
+		assert.equal(html.includes("(зуб 16)"), false);
+		assert.ok(html.includes('aria-expanded="true"'));
+		assert.ok(html.includes('data-testid="materials-accordion-chevron"'));
 		assert.ok(html.includes("не указана закупочная цена у 7 позиций"));
 		assert.ok(html.includes("(без цены: 7)"));
 		assert.ok(html.includes("Склад не связан"));

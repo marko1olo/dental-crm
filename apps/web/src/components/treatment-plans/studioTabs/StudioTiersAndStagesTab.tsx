@@ -11,6 +11,7 @@ import type {
 	Synthesize3TierPlanResponse,
 	TreatmentPlanTierVariant,
 } from "@dental/shared";
+import { formatPlural } from "@dental/shared/intl";
 import { Check, Sparkles, Calendar, ChevronDown, ChevronUp, Plus, Trash2, FileText, Receipt, Box, Filter } from "lucide-react";
 import { WheelerToothArch } from "../../odontogram/WheelerToothArch";
 import { createDefaultAdultTeethData, type ToothData as OdontogramToothData } from "../../odontogram/ToothChart";
@@ -398,6 +399,7 @@ export const StudioTiersAndStagesTab: React.FC<StudioTiersAndStagesTabProps> = (
 							<div className="min-w-[200px] max-w-full sm:w-64">
 								<DenteSelect
 									ariaLabel="Сохранённые планы лечения"
+									placeholder="Выберите план лечения"
 									testId="select-saved-treatment-plan"
 									value={treatmentPlanId ?? ""}
 									onChange={(val) => {
@@ -539,7 +541,7 @@ export const StudioTiersAndStagesTab: React.FC<StudioTiersAndStagesTabProps> = (
 											variant="ghost"
 											size="lg"
 											onClick={() => stage.id && onToggleExpandStage(stage.id)}
-											className="tp-stage-header-btn !flex-1 !min-w-0 !h-auto !p-0 !rounded-none !justify-start text-left"
+											className="tp-stage-header-btn !flex-1 !min-w-[200px] sm:!min-w-0 !h-auto !p-0 !rounded-none !justify-start text-left"
 										>
 											<div className="flex items-center gap-3 min-w-0">
 												<div className="tp-stage-badge w-7 h-7 rounded-lg bg-[var(--primary-soft)] text-[var(--primary)] font-black text-xs flex items-center justify-center shrink-0">
@@ -575,7 +577,13 @@ export const StudioTiersAndStagesTab: React.FC<StudioTiersAndStagesTabProps> = (
 												<div className="text-xs sm:text-sm font-black text-[var(--ink)]">{formatRubles(stage.totalRub)}</div>
 												<div className="text-[10px] text-[var(--ink-muted)] flex items-center gap-1 justify-end font-normal">
 													<Calendar className="w-3 h-3" />
-													{stage.estimatedVisits} визит · {stage.estimatedWeeks} нед.
+													{formatPlural("ru-RU", Math.max(0, Math.round(stage.estimatedVisits || 0)), {
+														one: "{count} визит",
+														few: "{count} визита",
+														many: "{count} визитов",
+														other: "{count} визитов",
+													})}{" "}
+													· {stage.estimatedWeeks} нед.
 												</div>
 											</div>
 											<DenteButton
@@ -617,7 +625,7 @@ export const StudioTiersAndStagesTab: React.FC<StudioTiersAndStagesTabProps> = (
 																	№{item.toothNumber}
 																</span>
 															)}
-															<span className="text-[var(--ink)] line-clamp-2 leading-snug">{item.name}</span>
+															<span className="text-[var(--ink)] max-sm:whitespace-normal max-sm:break-words sm:line-clamp-2 leading-snug">{item.name}</span>
 														</div>
 														<div className="flex items-center gap-2 shrink-0">
 															<span className="font-bold text-[var(--ink)]">{formatRubles(item.priceRub)}</span>

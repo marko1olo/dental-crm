@@ -40,10 +40,10 @@ export interface PlanStageMaterialRequirement {
 	readonly toothNumber?: number | undefined;
 	readonly quantityRequired: number;
 	readonly unitOfMeasure: MaterialUnitOfMeasure;
-	readonly unitCostRub: number;
-	readonly unitCostKopecks: Kopecks;
-	readonly totalCostRub: number;
-	readonly totalCostKopecks: Kopecks;
+	readonly unitCostRub?: number | undefined;
+	readonly unitCostKopecks: Kopecks | undefined;
+	readonly totalCostRub?: number | undefined;
+	readonly totalCostKopecks: Kopecks | undefined;
 	readonly inventoryItemId?: string | undefined;
 	readonly inStockQuantity?: number | undefined;
 	readonly isDeficit: boolean;

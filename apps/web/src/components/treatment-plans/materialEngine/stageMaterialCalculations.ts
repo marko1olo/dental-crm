@@ -36,11 +36,26 @@ function resolveProcedureQuantity(rawQuantity: unknown): number {
 		: 1;
 }
 
+export interface StageMaterialCalculationOptions {
+	/**
+	 * Явный флаг оценочной себестоимости по эталонным нормам.
+	 * По умолчанию false: отсутствующая закупочная цена остаётся undefined (unpricedCount / «Цена не указана»),
+	 * чтобы реальная экономика этапа никогда не подменялась хардкодной ценой.
+	 */
+	readonly allowNormFallbackCost?: boolean | undefined;
+}
+
 export function resolveMatchedUnitCostKopecks(
 	matchedInv: InventoryItemLookup | undefined,
 	fallbackNormKopecks: Kopecks,
-): Kopecks {
-	if (!matchedInv) return toExactKopecks(fallbackNormKopecks);
+	options?: StageMaterialCalculationOptions,
+): Kopecks | undefined {
+	const fallbackValue: Kopecks | undefined =
+		options?.allowNormFallbackCost === true
+			? toExactKopecks(fallbackNormKopecks)
+			: undefined;
+
+	if (!matchedInv) return fallbackValue;
 
 	if (matchedInv.unitCostKopecks !== undefined) {
 		const rawKop = matchedInv.unitCostKopecks;
@@ -56,7 +71,7 @@ export function resolveMatchedUnitCostKopecks(
 				return toExactKopecks(parsedInt);
 			}
 		}
-		return toExactKopecks(fallbackNormKopecks);
+		return fallbackValue;
 	}
 
 	if (matchedInv.unitCostRub !== undefined && matchedInv.unitCostRub !== "") {
@@ -66,7 +81,7 @@ export function resolveMatchedUnitCostKopecks(
 		}
 	}
 
-	return toExactKopecks(fallbackNormKopecks);
+	return fallbackValue;
 }
 
 function resolveEffectiveNormQuantity(
@@ -79,6 +94,7 @@ function resolveEffectiveNormQuantity(
 export function calculateStageMaterialRequirements(
 	stage: TreatmentPlanStage,
 	inventoryItems?: readonly InventoryItemLookup[],
+	options?: StageMaterialCalculationOptions,
 ): StageMaterialCostSummary {
 	const resultItems: PlanStageMaterialRequirement[] = [];
 
@@ -107,10 +123,16 @@ export function calculateStageMaterialRequirements(
 			const unitCostKopecks = resolveMatchedUnitCostKopecks(
 				matchedInv,
 				norm.defaultUnitCostKopecks,
+				options,
 			);
-			const unitCostRub = kopecksToRubles(unitCostKopecks);
-			const totalCostKopecks = multiplyKopecksFractional(unitCostKopecks, reqQty);
-			const totalCostRub = Math.round(kopecksToRubles(totalCostKopecks));
+			const unitCostRub =
+				unitCostKopecks !== undefined ? kopecksToRubles(unitCostKopecks) : undefined;
+			const totalCostKopecks =
+				unitCostKopecks !== undefined
+					? multiplyKopecksFractional(unitCostKopecks, reqQty)
+					: undefined;
+			const totalCostRub =
+				totalCostKopecks !== undefined ? Math.round(kopecksToRubles(totalCostKopecks)) : undefined;
 
 			const inStockQuantity = matchedInv ? matchedInv.stockQuantity : undefined;
 			const totalRequiredForStage = stageTotalRequiredByMaterial.get(norm.materialName) ?? reqQty;
@@ -125,9 +147,9 @@ export function calculateStageMaterialRequirements(
 				procedureName: proc.name,
 				quantityRequired: reqQty,
 				unitOfMeasure: norm.unitOfMeasure,
-				unitCostRub,
+				...(unitCostRub !== undefined ? { unitCostRub } : {}),
 				unitCostKopecks,
-				totalCostRub,
+				...(totalCostRub !== undefined ? { totalCostRub } : {}),
 				totalCostKopecks,
 				isDeficit,
 				deficitQuantity,
@@ -143,7 +165,14 @@ export function calculateStageMaterialRequirements(
 		}
 	}
 
-	const totalMaterialsCostKopecks = sumKopecks(resultItems.map((i) => i.totalCostKopecks));
+	const pricedCosts = resultItems.flatMap((i) =>
+		i.totalCostKopecks !== undefined &&
+		((typeof i.totalCostKopecks === "number" && Number.isFinite(i.totalCostKopecks)) ||
+			typeof i.totalCostKopecks === "bigint")
+			? [i.totalCostKopecks]
+			: [],
+	);
+	const totalMaterialsCostKopecks = sumKopecks(pricedCosts);
 	const totalMaterialsCostRub = Math.round(kopecksToRubles(totalMaterialsCostKopecks));
 	const serviceRevenueKopecks = toExactKopecks(stage.totalKopecks);
 	const serviceRevenueRub = stage.totalRub;
@@ -151,7 +180,6 @@ export function calculateStageMaterialRequirements(
 		Math.max(0, kopecksSub(serviceRevenueKopecks, totalMaterialsCostKopecks)),
 	);
 	const grossMarginRub = Math.round(kopecksToRubles(grossMarginKopecks));
-	const marginPercent = calculateKopecksSharePercent(grossMarginKopecks, serviceRevenueKopecks, 0);
 	const deficitCount = resultItems.filter((i) => i.isDeficit).length;
 	const unpricedCount = resultItems.filter(
 		(i) =>
@@ -160,6 +188,10 @@ export function calculateStageMaterialRequirements(
 			(typeof i.totalCostKopecks !== "number" && typeof i.totalCostKopecks !== "bigint") ||
 			(typeof i.totalCostKopecks === "number" && !Number.isFinite(i.totalCostKopecks)),
 	).length;
+	const allItemsUnpriced = resultItems.length > 0 && unpricedCount === resultItems.length;
+	const marginPercent = allItemsUnpriced
+		? Number.NaN
+		: calculateKopecksSharePercent(grossMarginKopecks, serviceRevenueKopecks, 0);
 
 	return {
 		stageNumber: stage.stageNumber,

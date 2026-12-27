@@ -7,7 +7,12 @@
  */
 
 import { create } from "zustand";
-import { generateUuidV7, kopecksToRubles } from "@dental/shared";
+import {
+	generateUuidV7,
+	kopecksToRubles,
+	parseStrictInteger,
+	parseStrictRublesToKopecks,
+} from "@dental/shared";
 import {
 	denteClinicalMutationHeaders,
 	denteClinicalReadHeaders,
@@ -22,7 +27,8 @@ export interface InventoryStockItem {
 	barcode?: string | null;
 	stockQuantity: number;
 	criticalThreshold: number;
-	unitCostRub: number;
+	unitCostKopecks?: number | undefined;
+	unitCostRub?: number | undefined;
 	unit?: string | null;
 	lotNumber?: string | null;
 	expirationDate?: string | null;
@@ -84,6 +90,71 @@ function propOf(obj: unknown, key: string): unknown {
 	return typeof obj === "object" && obj !== null ? Reflect.get(obj, key) : undefined;
 }
 
+function parseNonNegativeKopecksValue(raw: unknown): number | undefined {
+	if (raw === null || raw === undefined) return undefined;
+	if (typeof raw === "bigint") {
+		if (raw < 0n || raw > BigInt(Number.MAX_SAFE_INTEGER)) return undefined;
+		return Number(raw);
+	}
+	if (typeof raw === "number") {
+		return Number.isSafeInteger(raw) && raw >= 0 ? raw : undefined;
+	}
+	if (typeof raw === "string") {
+		const trimmed = raw.trim();
+		if (!trimmed) return undefined;
+		const parsed = parseStrictInteger(trimmed);
+		return parsed !== null && Number.isSafeInteger(parsed) && parsed >= 0 ? parsed : undefined;
+	}
+	return undefined;
+}
+
+function parseNonNegativeRublesToKopecks(raw: unknown): number | undefined {
+	if (raw === null || raw === undefined) return undefined;
+	if (typeof raw === "number") {
+		if (!Number.isFinite(raw) || raw < 0) return undefined;
+		const parsed = parseStrictRublesToKopecks(raw);
+		return parsed !== null && parsed >= 0 ? parsed : undefined;
+	}
+	if (typeof raw === "string") {
+		const trimmed = raw.trim();
+		if (!trimmed) return undefined;
+		const parsed = parseStrictRublesToKopecks(trimmed);
+		return parsed !== null && parsed >= 0 ? parsed : undefined;
+	}
+	return undefined;
+}
+
+/**
+ * Читает закупочную цену позиции склада строго в целых копейках (SSOT PG18: unitCostKopecks / pricePerUnitKopecks).
+ * Различает реальный ноль (0) и отсутствие цены (undefined) — никогда не подменяет null на 0.
+ */
+export function parseInventoryItemUnitCostKopecks(entry: object): number | undefined {
+	const rawKopecks =
+		propOf(entry, "unitCostKopecks") ??
+		propOf(entry, "unit_cost_kopecks") ??
+		propOf(entry, "pricePerUnitKopecks") ??
+		propOf(entry, "price_per_unit_kopecks") ??
+		propOf(entry, "purchasePriceKopecks") ??
+		propOf(entry, "purchase_price_kopecks");
+	const parsedKopecks = parseNonNegativeKopecksValue(rawKopecks);
+
+	const rawLegacyRub =
+		propOf(entry, "unitCostRub") ??
+		propOf(entry, "unit_cost_rub") ??
+		propOf(entry, "pricePerUnit") ??
+		propOf(entry, "price_per_unit");
+	const parsedLegacyKopecks = parseNonNegativeRublesToKopecks(rawLegacyRub);
+
+	if (parsedKopecks !== undefined) {
+		if (parsedKopecks === 0 && parsedLegacyKopecks !== undefined && parsedLegacyKopecks > 0) {
+			return parsedLegacyKopecks;
+		}
+		return parsedKopecks;
+	}
+
+	return parsedLegacyKopecks;
+}
+
 export const useInventoryStore = create<InventoryStoreState>((set, get) => ({
 	items: [],
 	transactions: [],
@@ -116,13 +187,12 @@ export const useInventoryStore = create<InventoryStoreState>((set, get) => ({
 				const mapped: InventoryStockItem[] = rawList.map((entry) => {
 					const rawStockQty = propOf(entry, "stockQuantity") ?? propOf(entry, "quantity") ?? 0;
 					const rawMinStock = propOf(entry, "criticalThreshold") ?? propOf(entry, "minStock") ?? 5;
-					const rawUnitCostRub = propOf(entry, "unitCostRub");
-					const rawPurchaseKopecks = propOf(entry, "purchasePriceKopecks");
 					const quantity = Number(rawStockQty);
 					const threshold = Number(rawMinStock);
-					const unitCost = Number(
-						rawUnitCostRub ?? (typeof rawPurchaseKopecks === "number" ? kopecksToRubles(rawPurchaseKopecks) : 0),
-					);
+					const unitCostKopecks =
+						typeof entry === "object" && entry !== null
+							? parseInventoryItemUnitCostKopecks(entry)
+							: undefined;
 					const idVal = propOf(entry, "id") ?? propOf(entry, "inventoryItemId") ?? "";
 					const nameVal = propOf(entry, "name") ?? propOf(entry, "title") ?? "Материал";
 					const skuVal = propOf(entry, "sku");
@@ -138,7 +208,12 @@ export const useInventoryStore = create<InventoryStoreState>((set, get) => ({
 						barcode: barcodeVal ? String(barcodeVal) : null,
 						stockQuantity: quantity,
 						criticalThreshold: threshold,
-						unitCostRub: unitCost,
+						...(unitCostKopecks !== undefined
+							? {
+									unitCostKopecks,
+									unitCostRub: kopecksToRubles(unitCostKopecks),
+								}
+							: {}),
 						unit: unitVal ? String(unitVal) : "шт",
 						lotNumber: lotVal ? String(lotVal) : null,
 						expirationDate: expVal ? String(expVal) : null,

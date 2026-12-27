@@ -54,7 +54,7 @@ export const TreatmentPlanStageMaterialsAccordion: React.FC<TreatmentPlanStageMa
 	const groupedMaterials = useMemo<readonly MaterialGroup[]>(() => {
 		const map = new Map<string, { procedureLabel: string; items: PlanStageMaterialRequirement[] }>();
 		for (const mat of presentationMaterials) {
-			const label = mat.toothNumber ? `${mat.procedureName} (зуб ${mat.toothNumber})` : mat.procedureName;
+			const label = mat.toothNumber ? `${mat.procedureName} · зуб ${mat.toothNumber}` : mat.procedureName;
 			const key = label || "Общие материалы";
 			const existing = map.get(key);
 			if (existing) {
@@ -94,7 +94,7 @@ export const TreatmentPlanStageMaterialsAccordion: React.FC<TreatmentPlanStageMa
 		},
 		{
 			key: "unitCost",
-			header: "Уч. цена",
+			header: "Цена за ед.",
 			align: "right",
 			render: (mat) => (
 				<span className="font-mono tabular-nums whitespace-nowrap text-[var(--ink-muted)]">
@@ -144,34 +144,39 @@ export const TreatmentPlanStageMaterialsAccordion: React.FC<TreatmentPlanStageMa
 				variant="ghost"
 				size="sm"
 				multiline
+				aria-expanded={showMaterials}
 				onClick={() => setShowMaterials((prev) => !prev)}
 				className="!w-full !justify-between !items-start sm:!items-center !px-0 !py-2.5 !rounded-none max-md:!min-h-[44px] text-xs font-semibold text-[var(--ink)] hover:bg-transparent"
 				data-testid="toggle-materials-accordion-btn"
 			>
-				<div className="flex flex-col sm:flex-row sm:items-center justify-between gap-1.5 sm:gap-3 w-full min-w-0">
-					<div className="flex items-center gap-2 min-w-0">
-						<Package size={15} className="text-[var(--primary)] shrink-0" />
-						<span className="break-normal font-semibold text-[var(--ink)]">
-							{`Расход материалов и себестоимость (${presentationMaterials.length})`}
-						</span>
+				<div className="flex items-start sm:items-center justify-between gap-2 w-full min-w-0 text-left">
+					<div className="flex flex-col sm:flex-row sm:items-center justify-between gap-1 sm:gap-3 flex-1 min-w-0">
+						<div className="flex items-start sm:items-center gap-2 min-w-0">
+							<Package size={15} className="text-[var(--primary)] shrink-0 mt-0.5 sm:mt-0" />
+							<span className="break-normal font-semibold text-[var(--ink)] leading-snug">
+								{`Расход материалов и себестоимость (${presentationMaterials.length})`}
+							</span>
+						</div>
+						<div className="flex items-center gap-x-3 gap-y-0.5 flex-wrap text-[11px] sm:justify-end pl-[23px] sm:pl-0">
+							<span className="font-mono tabular-nums text-[var(--ink-muted)]">
+								Себестоимость:{" "}
+								<strong className="text-[var(--ink)]">
+									{renderOptionalMoneyLabel(materialSummary.totalMaterialsCostKopecks)}
+								</strong>
+								{hasUnpricedItems ? ` (без цены: ${effectiveUnpricedCount})` : ""}
+							</span>
+							<span className="font-mono tabular-nums text-emerald-700 dark:text-emerald-400">
+								Маржа: <strong>{renderOptionalPercentLabel(materialSummary.marginPercent)}</strong>
+							</span>
+						</div>
 					</div>
-					<div className="flex items-center gap-x-3 gap-y-1 flex-wrap text-[11px] sm:justify-end">
-						<span className="font-mono tabular-nums text-[var(--ink-muted)]">
-							Себестоимость:{" "}
-							<strong className="text-[var(--ink)]">
-								{renderOptionalMoneyLabel(materialSummary.totalMaterialsCostKopecks)}
-							</strong>
-							{hasUnpricedItems ? ` (без цены: ${effectiveUnpricedCount})` : ""}
-						</span>
-						<span className="font-mono tabular-nums text-emerald-700 dark:text-emerald-400">
-							Маржа: <strong>{renderOptionalPercentLabel(materialSummary.marginPercent)}</strong>
-						</span>
-						{showMaterials ? (
-							<ChevronUp size={15} className="shrink-0 text-[var(--ink-muted)]" />
-						) : (
-							<ChevronDown size={15} className="shrink-0 text-[var(--ink-muted)]" />
-						)}
-					</div>
+					<span
+						className="inline-flex items-center justify-center shrink-0 mt-0.5 sm:mt-0 text-[var(--ink-muted)]"
+						aria-hidden="true"
+						data-testid="materials-accordion-chevron"
+					>
+						{showMaterials ? <ChevronUp size={15} /> : <ChevronDown size={15} />}
+					</span>
 				</div>
 			</DenteButton>
 

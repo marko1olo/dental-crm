@@ -50,9 +50,10 @@ describe("treatmentPlanMaterialEngine — Потребности материа�
 		assert.ok(summary.marginPercent > 0 && summary.marginPercent < 100);
 		assert.equal(summary.hasDeficit, true);
 		assert.ok(summary.deficitCount >= 1);
+		assert.ok((summary.unpricedCount ?? 0) >= 1, "Unmatched items must stay unpriced instead of using hardcoded norm cost");
 	});
 
-	test("calculatePlanTotalMaterialCost суммирует себестоимость и маржу по всем этапам", () => {
+	test("calculatePlanTotalMaterialCost не подменяет цену по умолчанию и поддерживает явный allowNormFallbackCost", () => {
 		const teeth: ToothData[] = [
 			{ toothNumber: 16, state: "Caries" },
 			{ toothNumber: 24, state: "Pulpitis" },
@@ -60,13 +61,24 @@ describe("treatmentPlanMaterialEngine — Потребности материа�
 		];
 
 		const stages = generateTreatmentPlanStages(teeth, undefined, 0, { isDemoMode: true });
-		const total = calculatePlanTotalMaterialCost(stages);
+		const strictTotal = calculatePlanTotalMaterialCost(stages);
+		assert.equal(strictTotal.summaries.length, 3);
+		assert.equal(strictTotal.totalMaterialsCostKopecks, 0);
+		for (const s of strictTotal.summaries) {
+			if (s.items.length > 0) {
+				assert.equal(s.unpricedCount, s.items.length);
+				assert.equal(Number.isNaN(s.marginPercent), true, "All-unpriced stage must not claim 100% margin");
+			}
+		}
 
-		assert.equal(total.summaries.length, 3);
-		assert.ok(total.totalMaterialsCostKopecks > 0);
-		assert.ok(total.totalServiceRevenueKopecks > 0);
-		assert.ok(total.totalGrossMarginKopecks > 0);
-		assert.ok(total.overallMarginPercent > 50);
+		const estimatedTotal = calculatePlanTotalMaterialCost(stages, undefined, {
+			allowNormFallbackCost: true,
+		});
+		assert.equal(estimatedTotal.summaries.length, 3);
+		assert.ok(estimatedTotal.totalMaterialsCostKopecks > 0);
+		assert.ok(estimatedTotal.totalServiceRevenueKopecks > 0);
+		assert.ok(estimatedTotal.totalGrossMarginKopecks > 0);
+		assert.ok(estimatedTotal.overallMarginPercent > 50);
 	});
 
 	test("generateCompletedWorksActAndWriteOff формирует официальный Акт сдачи-приемки и спецификацию ТМЦ", () => {
@@ -98,14 +110,18 @@ describe("treatmentPlanMaterialEngine — Потребности материа�
 		assert.equal(resolveMatchedUnitCostKopecks({ id: "i0", name: "x", stockQuantity: 1, unitCostKopecks: 0 }, fallbackKop), 0);
 		assert.equal(resolveMatchedUnitCostKopecks({ id: "i0a", name: "x", stockQuantity: 1, unitCostKopecks: "145000" }, fallbackKop), 145000);
 		assert.equal(resolveMatchedUnitCostKopecks({ id: "i0d", name: "x", stockQuantity: 1, unitCostKopecks: "0" }, fallbackKop), 0);
-		assert.equal(resolveMatchedUnitCostKopecks({ id: "i0e", name: "x", stockQuantity: 1, unitCostKopecks: "12.5" }, fallbackKop), fallbackKop);
+		assert.equal(resolveMatchedUnitCostKopecks({ id: "i0e", name: "x", stockQuantity: 1, unitCostKopecks: "12.5" }, fallbackKop), undefined);
+		assert.equal(resolveMatchedUnitCostKopecks({ id: "i0e2", name: "x", stockQuantity: 1, unitCostKopecks: "12.5" }, fallbackKop, { allowNormFallbackCost: true }), fallbackKop);
 		assert.equal(resolveMatchedUnitCostKopecks({ id: "i0f", name: "x", stockQuantity: 1, unitCostKopecks: 500n }, fallbackKop), 500);
 		assert.equal(resolveMatchedUnitCostKopecks({ id: "i0b", name: "x", stockQuantity: 1, unitCostRub: 0 }, fallbackKop), 0);
 		assert.equal(resolveMatchedUnitCostKopecks({ id: "i0c", name: "x", stockQuantity: 1, unitCostRub: "0" }, fallbackKop), 0);
 		assert.equal(resolveMatchedUnitCostKopecks({ id: "i1", name: "x", stockQuantity: 1, unitCostKopecks: 99999, unitCostRub: 5 }, fallbackKop), 99999);
-		assert.equal(resolveMatchedUnitCostKopecks({ id: "i2", name: "x", stockQuantity: 1, unitCostRub: "abc" }, fallbackKop), fallbackKop);
-		assert.equal(resolveMatchedUnitCostKopecks({ id: "i3", name: "x", stockQuantity: 1, unitCostRub: Number.NaN }, fallbackKop), fallbackKop);
-		assert.equal(resolveMatchedUnitCostKopecks({ id: "i4", name: "x", stockQuantity: 1, unitCostRub: -50 }, fallbackKop), fallbackKop);
+		assert.equal(resolveMatchedUnitCostKopecks({ id: "i2", name: "x", stockQuantity: 1, unitCostRub: "abc" }, fallbackKop), undefined);
+		assert.equal(resolveMatchedUnitCostKopecks({ id: "i3", name: "x", stockQuantity: 1, unitCostRub: Number.NaN }, fallbackKop), undefined);
+		assert.equal(resolveMatchedUnitCostKopecks({ id: "i4", name: "x", stockQuantity: 1, unitCostRub: -50 }, fallbackKop), undefined);
+		assert.equal(resolveMatchedUnitCostKopecks({ id: "i2b", name: "x", stockQuantity: 1, unitCostRub: "abc" }, fallbackKop, { allowNormFallbackCost: true }), fallbackKop);
+		assert.equal(resolveMatchedUnitCostKopecks(undefined, fallbackKop), undefined);
+		assert.equal(resolveMatchedUnitCostKopecks(undefined, fallbackKop, { allowNormFallbackCost: true }), fallbackKop);
 		assert.equal(resolveMatchedUnitCostKopecks({ id: "i5", name: "x", stockQuantity: 1, unitCostRub: "1234,50" }, fallbackKop), 123450);
 
 		const stage = {
@@ -130,7 +146,9 @@ describe("treatmentPlanMaterialEngine — Потребности материа�
 		const inv: InventoryItemLookup[] = [
 			{ id: "inv-comp-zero", name: "Нанокомпозит светоотверждаемый", stockQuantity: 1, unitCostKopecks: 0 },
 		];
-		const summary = calculateStageMaterialRequirements(stage, inv);
+		const summary = calculateStageMaterialRequirements(stage, inv, {
+			allowNormFallbackCost: true,
+		});
 		const compRows = summary.items.filter((i) => i.materialName === "Нанокомпозит светоотверждаемый");
 		assert.deepEqual(compRows.map((r) => r.quantityRequired), [0.2, 0.6, 1]);
 		assert.equal(compRows[0]?.unitCostKopecks, 0);

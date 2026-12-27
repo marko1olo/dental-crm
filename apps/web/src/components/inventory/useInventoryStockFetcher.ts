@@ -94,7 +94,12 @@ export function useInventoryStockFetcher(
 						barcode: it.barcode || null,
 						stockQuantity: it.stockQuantity,
 						criticalThreshold: it.criticalThreshold ?? 0,
-						unitCostRub: parsedCostRub ?? 0,
+						...(it.unitCostKopecks !== undefined && it.unitCostKopecks > 0
+							? { unitCostKopecks: it.unitCostKopecks }
+							: {}),
+						...(parsedCostRub !== null && parsedCostRub > 0
+							? { unitCostRub: parsedCostRub }
+							: {}),
 						lotNumber: it.lotNumber || null,
 						expirationDate: it.expirationDate || null,
 						isOverdraft: it.stockQuantity <= 0,
