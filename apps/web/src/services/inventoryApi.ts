@@ -15,7 +15,6 @@ import {
 	buildClinicalMutationHeaders,
 	buildClinicalReadHeaders,
 	buildStandardReadErrorMessage,
-	ensureClinicalResponseOk,
 	readAndValidateJsonResponse,
 	readClinicalJsonStrict,
 	type ClinicalRequestOptions,
@@ -537,37 +536,4 @@ export async function applyTreatmentConsumablesDeductionApi(
 				"Нормы расхода для указанных услуг не найдены.",
 			),
 	);
-}
-
-export interface QuickWriteoffCarpulesInput {
-	readonly visitId?: string | null | undefined;
-	readonly patientId?: string | null | undefined;
-	readonly count: number;
-	readonly drugId?: string | undefined;
-	readonly needleName?: string | undefined;
-	readonly needlesCount?: number | undefined;
-}
-
-export async function quickWriteoffCarpulesApi(
-	params: QuickWriteoffCarpulesInput,
-	options?: ClinicalRequestOptions,
-): Promise<void> {
-	if (params.count <= 0) return;
-	const idempotencyKey = options?.idempotencyKey?.trim() || generateUuidV7();
-	const res = await fetch(resolveApiUrl("/api/inventory/quick-writeoff-carpules"), {
-		method: "POST",
-		headers: buildClinicalMutationHeaders(options?.headers, idempotencyKey),
-		body: JSON.stringify({
-			visitId: params.visitId || null,
-			patientId: params.patientId || null,
-			carpulesCount: params.count,
-			drugName: params.drugId || "Артикаин 1:200 000",
-			...(params.needleName !== undefined ? { needleName: params.needleName } : {}),
-			needlesCount: params.needlesCount ?? (params.count > 0 ? 1 : 0),
-			notes: `Списание ${params.count} карп. (${params.drugId || "Артикаин"})`,
-			idempotencyKey,
-		}),
-		...(options?.signal ? { signal: options.signal } : {}),
-	});
-	await ensureClinicalResponseOk(res, "Не удалось списать карпулы анестетика");
 }

@@ -1,11 +1,13 @@
 import assert from "node:assert";
 import { describe, test } from "node:test";
 import {
+	buildSmartMobileShortName,
 	escapeHtml,
 	isValidRussianInn,
 	isValidRussianPhone,
 	splitLine,
 } from "../utils/strings.js";
+import { multiImplantFixtureInputSchema } from "../radiology/v33dContracts.js";
 
 describe("isValidRussianInn", () => {
 	test("returns true for null, undefined, or empty string", () => {
@@ -202,5 +204,91 @@ describe("escapeHtml (SSOT XSS sanitizer)", () => {
 		assert.strictEqual(escapeHtml(42.5), "42.5");
 		assert.strictEqual(escapeHtml(false), "false");
 		assert.strictEqual(escapeHtml("A\x00B\x07C\nD\tE"), "ABC\nD\tE");
+	});
+});
+
+describe("buildSmartMobileShortName (SSOT word-boundary shortener)", () => {
+	test("handles all required clinic name edge cases without mid-word Cyrillic cuts", () => {
+		assert.strictEqual(
+			buildSmartMobileShortName("Стоматологическая клиника DENTE (Демо)"),
+			"DENTE (Демо)",
+		);
+		assert.strictEqual(buildSmartMobileShortName("Улыбка Плюс"), "Улыбка Плюс");
+		assert.strictEqual(
+			buildSmartMobileShortName("ООО «Дентал Сервис Центр»"),
+			"Дентал Сервис",
+		);
+		assert.strictEqual(buildSmartMobileShortName(""), "");
+		assert.strictEqual(
+			buildSmartMobileShortName("Супердлинноназваниеклиники"),
+			"Супердлинноназва",
+		);
+		assert.strictEqual(buildSmartMobileShortName("Дент"), "Дент");
+	});
+
+	test("strips trailing punctuation/brackets, overrides mid-word rawShortName, preserves explicit shortName", () => {
+		assert.strictEqual(
+			buildSmartMobileShortName("ИП Иванов (Ортодонтия и имплантация)"),
+			"Иванов",
+		);
+		assert.strictEqual(
+			buildSmartMobileShortName("АБВГДЕЁЖЗИЙКЛМН("),
+			"АБВГДЕЁЖЗИЙКЛМН",
+		);
+		assert.strictEqual(
+			buildSmartMobileShortName("Стоматологическая клиника DENTE (Демо)", "Стоматологическа"),
+			"DENTE (Демо)",
+		);
+		assert.strictEqual(
+			buildSmartMobileShortName("Стоматологическая клиника DENTE (Демо)", "ДЕНТЕ"),
+			"ДЕНТЕ",
+		);
+		assert.strictEqual(
+			buildSmartMobileShortName("АБВГДЕЁЖЗИЙКЛМНО Плюс"),
+			"АБВГДЕЁЖЗИЙКЛМНО",
+		);
+		assert.strictEqual(
+			buildSmartMobileShortName("ООО Стоматологическая клиника Улыбка"),
+			"Улыбка",
+		);
+	});
+});
+
+describe("multiImplantFixtureInputSchema (zero fake vendor brand default)", () => {
+	const baseFixture = {
+		id: "fix-1",
+		toothFdi: 36,
+		diameterMm: 4.0,
+		lengthMm: 10.0,
+		apexMm: [0, 0, -10] as const,
+		platformMm: [0, 0, 0] as const,
+	};
+
+	test("defaults omitted brand to empty string instead of Osstem", () => {
+		const parsed = multiImplantFixtureInputSchema.safeParse(baseFixture);
+		assert.strictEqual(parsed.success, true);
+		if (parsed.success) {
+			assert.strictEqual(parsed.data.brand, "");
+			assert.notStrictEqual(parsed.data.brand, "Osstem");
+		}
+	});
+
+	test("preserves explicit brand, rejects >80 chars, and rejects invalid FDI", () => {
+		const withBrand = multiImplantFixtureInputSchema.safeParse({
+			...baseFixture,
+			brand: "Универсальный",
+		});
+		assert.strictEqual(withBrand.success, true);
+		if (withBrand.success) {
+			assert.strictEqual(withBrand.data.brand, "Универсальный");
+		}
+		assert.strictEqual(
+			multiImplantFixtureInputSchema.safeParse({ ...baseFixture, brand: "x".repeat(81) }).success,
+			false,
+		);
+		assert.strictEqual(
+			multiImplantFixtureInputSchema.safeParse({ ...baseFixture, toothFdi: 99 }).success,
+			false,
+		);
 	});
 });

@@ -2,6 +2,7 @@ import { eq, sql } from "drizzle-orm";
 import type { FastifyInstance, FastifyReply, FastifyRequest } from "fastify";
 import { z } from "zod";
 import {
+	buildSmartMobileShortName,
 	CLINIC_SLUG_REGEX,
 	ClinicMobileAppUpsertInputSchema,
 	PushSubscribeInputSchema,
@@ -501,7 +502,7 @@ export async function registerWhiteLabelRoutes(app: FastifyInstance): Promise<vo
 					organizationId,
 					clinicSlug: fallbackSlug,
 					appName: org?.name?.trim().slice(0, 40) ?? "",
-					shortName: org?.name?.trim().slice(0, 16) ?? "",
+					shortName: buildSmartMobileShortName(org?.name ?? ""),
 					themeColor: "#0D9488",
 					backgroundColor: "#F8FAFC",
 					manifestVersion: 1,

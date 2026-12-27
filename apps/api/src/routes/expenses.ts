@@ -698,7 +698,7 @@ export const registerExpensesRoutes: FastifyPluginAsync = async (server) => {
 					},
 				});
 
-				return { success: true };
+				return { success: true, id };
 			},
 	});
 };

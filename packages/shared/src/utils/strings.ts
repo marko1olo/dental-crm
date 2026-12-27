@@ -160,3 +160,56 @@ export function formatSignatoryString(name?: string | null): string {
 	if (name && name.trim()) return name.trim();
 	return "____________________________________";
 }
+
+const MOBILE_SHORT_LEGAL_PREFIX_RE = /^(?:ооо|ип|зао|оао|ао|пао)\s+/i;
+const MOBILE_SHORT_CLINIC_PREFIX_RE =
+	/^(?:стоматологическая\s+клиника|клиника\s+стоматологии|стоматологический\s+центр|центр\s+стоматологии|стоматология|клиника)\s+/i;
+const MOBILE_SHORT_TRAILING_JUNK_RE = /[\s,.;:!?–—\-(\[«"']+$/;
+
+/**
+ * Derives a human-readable PWA / mobile home-screen short name (<= 16 chars)
+ * on a word boundary without cutting Russian words in half.
+ */
+export function buildSmartMobileShortName(
+	appName: string,
+	rawShortName?: string | null,
+): string {
+	const cleanName = appName.replace(/\s+/g, " ").trim();
+	const cleanShort = (rawShortName ?? "").replace(/\s+/g, " ").trim();
+	const isMidWordSlice =
+		cleanShort.length > 0 &&
+		cleanName.length > cleanShort.length &&
+		cleanName.startsWith(cleanShort) &&
+		!/\s/.test(cleanName.charAt(cleanShort.length));
+
+	if (cleanShort && !isMidWordSlice) {
+		return cleanShort.slice(0, 16).replace(MOBILE_SHORT_TRAILING_JUNK_RE, "").trim();
+	}
+	if (!cleanName) return "";
+
+	let stripped = cleanName
+		.replace(MOBILE_SHORT_LEGAL_PREFIX_RE, "")
+		.replace(/[«»"']/g, "")
+		.trim();
+	const withoutClinicPrefix = stripped
+		.replace(MOBILE_SHORT_CLINIC_PREFIX_RE, "")
+		.trim();
+	if (withoutClinicPrefix.length >= 2) {
+		stripped = withoutClinicPrefix;
+	}
+	const candidate = stripped.length >= 2 ? stripped : cleanName.replace(/[«»"']/g, "").trim();
+	if (!candidate) return "";
+	if (candidate.length <= 16) {
+		return candidate.replace(MOBILE_SHORT_TRAILING_JUNK_RE, "").trim();
+	}
+
+	const slice16 = candidate.slice(0, 16);
+	if (/\s/.test(candidate.charAt(16))) {
+		return slice16.replace(MOBILE_SHORT_TRAILING_JUNK_RE, "").trim();
+	}
+	const lastSpace = slice16.lastIndexOf(" ");
+	if (lastSpace >= 3) {
+		return slice16.slice(0, lastSpace).replace(MOBILE_SHORT_TRAILING_JUNK_RE, "").trim();
+	}
+	return slice16.replace(MOBILE_SHORT_TRAILING_JUNK_RE, "").trim();
+}

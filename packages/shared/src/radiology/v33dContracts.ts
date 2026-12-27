@@ -63,7 +63,7 @@ export const multiImplantFixtureInputSchema = z
 	.object({
 		id: z.string().min(1).max(120),
 		toothFdi: fdiToothSchema,
-		brand: z.string().min(1).max(80).default("Osstem"),
+		brand: z.string().max(80).default(""),
 		lineName: z.string().max(80).optional(),
 		diameterMm: z.number().finite().min(2.0).max(8.0),
 		lengthMm: z.number().finite().min(4.0).max(25.0),

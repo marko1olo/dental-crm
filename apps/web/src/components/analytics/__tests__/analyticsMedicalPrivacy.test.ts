@@ -37,7 +37,12 @@ test("PnlActionFooter renders medical secrecy notice and strictly impersonal acc
 		"Rendered footer must display medical secrecy compliance notice",
 	);
 	assert.ok(
-		html.includes("агрегированными кассовыми суммами"),
-		"Rendered footer must state accounting operates strictly on aggregated figures",
+		html.includes("только общие суммы без имён пациентов"),
+		"Rendered footer must state report contains only totals without patient names",
+	);
+	assert.equal(
+		html.includes("оперирует исключительно"),
+		false,
+		"Rendered footer must avoid bureaucratic phrasing",
 	);
 });

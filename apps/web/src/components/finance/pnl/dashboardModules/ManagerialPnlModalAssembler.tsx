@@ -12,6 +12,7 @@ import { PnlSummaryCards } from "./PnlSummaryCards";
 import { PnlRevenueSection } from "./PnlRevenueSection";
 import { PnlDirectCostsSection } from "./PnlDirectCostsSection";
 import { PnlIndirectCostsSection } from "./PnlIndirectCostsSection";
+import { PnlExpensesJournalSection } from "./PnlExpensesJournalSection";
 import { PnlMobileCards } from "./PnlMobileCards";
 import { PnlActionFooter } from "./PnlActionFooter";
 import { PnlModalContainer } from "./PnlModalContainer";
@@ -36,13 +37,14 @@ export const ManagerialPnlModalAssembler: React.FC<ManagerialPnlDashboardModalPr
 	clinicMode: clinicModeProp,
 }) => {
 	const [isQuickExpenseOpen, setIsQuickExpenseOpen] = useState<boolean>(false);
+	const [journalRefreshKey, setJournalRefreshKey] = useState<number>(0);
 	const storeRole = useAppStore((s) => s.selectedWorkspaceRole);
 	const storeClinicMode = useSettingsStore((s) => s.clinicMode);
 	const selectedWorkspaceRole = workspaceRole ?? storeRole;
 	const clinicMode = clinicModeProp ?? storeClinicMode;
 	const canAccessPnl = canAccessManagerialPnl(selectedWorkspaceRole, clinicMode);
 
-	const { report, loading, periodPreset, setPeriodPreset, reload: loadPnl } =
+	const { report, loading, periodPreset, setPeriodPreset, reload: loadPnl, dates } =
 		useManagerialPnl({ enabled: isOpen && canAccessPnl });
 
 	const restrictedNode = !canAccessPnl ? (
@@ -84,11 +86,31 @@ export const ManagerialPnlModalAssembler: React.FC<ManagerialPnlDashboardModalPr
 							<PnlRevenueSection report={report} />
 							<PnlDirectCostsSection report={report} />
 							<PnlIndirectCostsSection report={report} />
+							<PnlExpensesJournalSection
+								fromDate={dates.from}
+								toDate={dates.to}
+								revenueRub={report.grossRevenueRub}
+								refreshKey={journalRefreshKey}
+								onExpenseDeleted={() => void loadPnl()}
+							/>
 						</>
 					) : null
 				}
 				mobileContent={
-					!canAccessPnl ? restrictedNode : report ? <PnlMobileCards report={report} /> : null
+					!canAccessPnl ? (
+						restrictedNode
+					) : report ? (
+						<>
+							<PnlMobileCards report={report} />
+							<PnlExpensesJournalSection
+								fromDate={dates.from}
+								toDate={dates.to}
+								revenueRub={report.grossRevenueRub}
+								refreshKey={journalRefreshKey}
+								onExpenseDeleted={() => void loadPnl()}
+							/>
+						</>
+					) : null
 				}
 				footer={
 					canAccessPnl ? (
@@ -106,7 +128,10 @@ export const ManagerialPnlModalAssembler: React.FC<ManagerialPnlDashboardModalPr
 					<QuickExpenseModal
 						isOpen={isQuickExpenseOpen}
 						onClose={() => setIsQuickExpenseOpen(false)}
-						onSuccess={() => void loadPnl()}
+						onSuccess={() => {
+							void loadPnl();
+							setJournalRefreshKey((prev) => prev + 1);
+						}}
 					/>
 				</Suspense>
 			)}

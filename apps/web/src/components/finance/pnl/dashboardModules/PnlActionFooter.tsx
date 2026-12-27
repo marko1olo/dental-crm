@@ -71,7 +71,7 @@ export const PnlActionFooter: React.FC<PnlActionFooterProps> = ({
 			<div className="pnl-footer-meta">
 				<div className="pnl-privacy-note" data-testid="financial-privacy-note">
 					<ShieldCheck className="w-3.5 h-3.5 text-[var(--primary)] shrink-0" aria-hidden="true" />
-					<span>Защита персональных данных и врачебной тайны: финансовый учёт оперирует исключительно агрегированными кассовыми суммами.</span>
+					<span>Защита врачебной тайны: в отчёте только общие суммы без имён пациентов.</span>
 				</div>
 			</div>
 			<div className="pnl-footer-actions">
