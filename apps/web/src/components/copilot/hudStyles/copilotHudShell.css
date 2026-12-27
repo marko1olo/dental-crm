@@ -32,6 +32,15 @@ body.copilot-open .chairside-copilot-hud--floating,
 body.copilot-studio-open .chairside-copilot-hud--floating {
   display: none !important;
 }
+
+@media (max-width: 840px) {
+  html body:has(.chairside-copilot-hud--floating) .app-shell > nav.mobile-tab-bar,
+  html body:has(.chairside-copilot-hud--floating) .app-shell > nav.dnt-bottom-nav,
+  html body:has(.chairside-copilot-hud--floating) .mobile-tab-bar,
+  html body:has(.chairside-copilot-hud--floating) .dnt-bottom-nav {
+    display: none;
+  }
+}
 .chairside-copilot-hud--docked {
   position: relative;
   width: 100%;

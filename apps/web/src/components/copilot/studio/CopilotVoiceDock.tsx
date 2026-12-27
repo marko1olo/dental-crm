@@ -16,6 +16,10 @@ export interface CopilotVoiceDockProps {
   messages: CopilotChatMessage[];
   isStreaming: boolean;
   isListening: boolean;
+  isReconnecting?: boolean | undefined;
+  voiceStatusLabel?: string | undefined;
+  voiceError?: string | null | undefined;
+  onRetryVoice?: (() => void) | undefined;
   audioLevel: number;
   audioMode: UnifiedAudioMode;
   speechHealth: SpeechGatewayHealthSummary;
@@ -32,6 +36,10 @@ export const CopilotVoiceDock: React.FC<CopilotVoiceDockProps> = ({
   messages,
   isStreaming,
   isListening,
+  isReconnecting = false,
+  voiceStatusLabel = "Диктовка готова",
+  voiceError = null,
+  onRetryVoice,
   audioLevel,
   audioMode,
   speechHealth,
@@ -47,9 +55,11 @@ export const CopilotVoiceDock: React.FC<CopilotVoiceDockProps> = ({
   const analyserNode = streamManager?.getAnalyserNode() ?? null;
   const isFallback =
     audioMode === "browser_speech" || (speechHealth.checked && !speechHealth.cloudReady);
-  const voiceStatusTitle = isFallback
-    ? "Голосовой ввод (локальный режим)"
-    : "Голосовой ввод (диктовка готова)";
+  const voiceStatusTitle = isReconnecting
+    ? "Переподключаю…"
+    : isFallback
+      ? "Голосовой ввод (резервный режим)"
+      : `Голосовой ввод (${voiceStatusLabel.toLowerCase()})`;
 
   const isSendPrimary = !hasPendingConfirmation || inputText.trim().length > 0;
   const textareaRef = useRef<HTMLTextAreaElement | null>(null);
@@ -77,16 +87,41 @@ export const CopilotVoiceDock: React.FC<CopilotVoiceDockProps> = ({
 
   return (
     <>
+      {voiceError && !isListening && (
+        <div
+          className="mx-3 sm:mx-5 mt-2 p-2.5 rounded-xl bg-[var(--danger-soft)] border border-[var(--danger)]/30 flex items-center justify-between gap-2 text-xs text-[var(--ink)] shrink-0"
+          data-testid="copilot-voice-error-banner"
+        >
+          <span className="min-w-0 break-words">{voiceError}</span>
+          {onRetryVoice && (
+            <DenteButton
+              type="button"
+              variant="secondary"
+              size="sm"
+              onClick={onRetryVoice}
+              className="shrink-0 max-md:min-h-[44px]"
+              data-testid="copilot-voice-retry-btn"
+            >
+              Повторить
+            </DenteButton>
+          )}
+        </div>
+      )}
+
       {isListening && (
         <div
-          className="copilot-voice-banner mx-5 mt-2.5 p-2.5 rounded-xl bg-[var(--primary-soft)] border border-[var(--primary)]/30 flex items-center justify-between gap-2 text-xs shrink-0"
+          className="copilot-voice-banner mx-3 sm:mx-5 mt-2.5 p-2.5 rounded-xl bg-[var(--primary-soft)] border border-[var(--primary)]/30 flex items-center justify-between gap-2 text-xs shrink-0"
           data-testid="copilot-voice-listening-banner"
         >
           <div className="copilot-voice-status flex items-center gap-2.5 text-[var(--primary)] font-semibold min-w-0">
             <Mic size={15} className="shrink-0" />
             <div className="min-w-0">
               <div className="truncate">
-                {isFallback ? "Локальная голосовая запись..." : "Идёт голосовая запись..."}
+                {isReconnecting
+                  ? "Переподключаю…"
+                  : isFallback
+                    ? "Слушаю (резервный режим)…"
+                    : "Слушаю…"}
               </div>
               {speechHealth.fallbackReason && (
                 <div className="text-[10px] font-normal text-[var(--muted)] truncate">
@@ -111,7 +146,8 @@ export const CopilotVoiceDock: React.FC<CopilotVoiceDockProps> = ({
             variant="secondary"
             size="md"
             onClick={onStopListening}
-            className="shrink-0"
+            className="shrink-0 max-md:min-h-[44px]"
+            data-testid="copilot-voice-stop-btn"
           >
             Стоп
           </DenteButton>

@@ -60,6 +60,7 @@ export const CopilotGlobalModals: React.FC<CopilotGlobalModalsProps> = ({
     <Suspense fallback={null}>
       {isHudOpen && (
         <ChairsideCopilotHUD
+          key={`hud-${patientId ?? "none"}`}
           initialOpen={true}
           patientId={patientId}
           patientName={patientName}
@@ -82,6 +83,7 @@ export const CopilotGlobalModals: React.FC<CopilotGlobalModalsProps> = ({
 
       {isVoiceModalOpen && (
         <CopilotVoiceStenographer
+          key={`steno-${patientId ?? "none"}`}
           isOpen={isVoiceModalOpen}
           onClose={closeVoiceModal}
           patientId={patientId}

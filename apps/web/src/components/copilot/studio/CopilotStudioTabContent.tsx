@@ -71,6 +71,10 @@ export interface CopilotStudioTabContentProps {
   showTechnicalKeys?: boolean | undefined;
   messagesEndRef: React.RefObject<HTMLDivElement | null>;
   isListening: boolean;
+  isReconnecting?: boolean | undefined;
+  voiceStatusLabel?: string | undefined;
+  voiceError?: string | null | undefined;
+  onRetryVoice?: (() => void) | undefined;
   audioLevel: number;
   audioMode: UnifiedAudioMode;
   speechHealth: SpeechGatewayHealthSummary;
@@ -101,7 +105,7 @@ export const CopilotStudioTabContent: React.FC<CopilotStudioTabContentProps> = (
   showTypingAnimation, isThinking, activeDiff, setActiveDiff, applyActiveDiff, rejectActiveDiff,
   toolExecutionLogs, appliedActionIds, actionError, setActionError, onApplyAction, onApplyAllActions, batchConfirmProgress,
   onSendMessage, onDeepLinkClick, executeApiTool, onOpenSecretPrompt, onOpenConfiguratorPrompt, showTechnicalKeys = false,
-  messagesEndRef, isListening, audioLevel, audioMode,
+  messagesEndRef, isListening, isReconnecting, voiceStatusLabel, voiceError, onRetryVoice, audioLevel, audioMode,
   speechHealth, streamManager, inputText, onInputChange, onToggleListening,
   onStopListening, isSettingsOpen, setSettingsOpen, isHistoryOpen, setHistoryOpen,
   threads, threadMessages, selectThread, hydrateSession, undoBatches = [],
@@ -231,6 +235,10 @@ export const CopilotStudioTabContent: React.FC<CopilotStudioTabContentProps> = (
               messages={messages}
               isStreaming={isStreaming}
               isListening={isListening}
+              isReconnecting={isReconnecting}
+              voiceStatusLabel={voiceStatusLabel}
+              voiceError={voiceError}
+              onRetryVoice={onRetryVoice}
               audioLevel={audioLevel}
               audioMode={audioMode}
               speechHealth={speechHealth}

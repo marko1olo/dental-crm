@@ -7,6 +7,7 @@ import assert from "node:assert/strict";
 import React from "react";
 import { renderToString } from "react-dom/server";
 import { ChairsideCopilotHUD } from "../ChairsideCopilotHUD";
+import { findButtonTags } from "../../../tests/helpers/htmlButtonAssertions.js";
 
 const expect = (actual: unknown) => ({
   toBe: (expected: unknown) => {
@@ -40,7 +41,7 @@ describe("ChairsideCopilotHUD Component Tests", () => {
     );
 
     expect(html).toContain("chairside-copilot-hud");
-    expect(html).toContain("Копилот у кресла");
+    expect(html).toContain("Ассистент у кресла");
     expect(html).toContain("В кресле");
     expect(html).toContain("btn-chairside-hud-dock-toggle");
     expect(html).toContain("btn-chairside-hud-minimize");
@@ -70,7 +71,7 @@ describe("ChairsideCopilotHUD Component Tests", () => {
     );
 
     expect(html).toContain("Пациент не выбран");
-    expect(html).toContain("Готов к диктовке");
+    expect(html).toContain("Диктовка готова");
     expect(html).toContain("chairside-empty-proposals");
     assert.ok(!html.includes("Зуб 16:"), "Tooth 16 must NOT be hallucinated on empty initialization");
   });
@@ -144,7 +145,7 @@ describe("ChairsideCopilotHUD Component Tests", () => {
 
     expect(html).toContain("chairside-thought-stream");
     expect(html).toContain("Ассистент");
-    expect(html).toContain("Назовите жалобы или выберите сценарий");
+    expect(html).toContain("Назовите жалобы или выберите подсказку");
     assert.equal(html.includes("готовый сценарий"), false);
     const thoughtMatch = html.match(/data-testid="chairside-thought-stream"[^>]*>([\s\S]*?)<\/div>/);
     assert.ok(thoughtMatch?.[1], "thought stream markup must exist");
@@ -282,8 +283,8 @@ describe("ChairsideCopilotHUD Component Tests", () => {
 
     expect(html).not.toMatch(/chairside-card-soap/);
     expect(html).not.toMatch(/K02\.1/);
-    expect(html).toContain("Нет активных клинических предложений");
-    expect(html).toContain("Готов к диктовке");
+    expect(html).toContain("Пока нет записей в карте");
+    expect(html).toContain("Диктовка готова");
   });
 
   it("7. suppresses fake allergy clearance in presets and renders explicit caller safetyAlert (Mandate 8y/8x)", () => {
@@ -401,7 +402,7 @@ describe("ChairsideCopilotHUD Component Tests", () => {
     expect(html).toContain("btn-chairside-dismiss-all");
     expect(html).toContain("Сброс");
     expect(html).toContain("chairside-autonomy-note");
-    expect(html).toContain("Изменения в карту можно отменить");
+    expect(html).toContain("Изменения в карте можно отменить");
   });
 
   it("8b. renders compact batch summary banner without duplicating the Apply All CTA", () => {
@@ -428,11 +429,11 @@ describe("ChairsideCopilotHUD Component Tests", () => {
     );
 
     expect(html).toContain("btn-preset-caries-16");
-    expect(html).toContain("Кариес 16 (пломба и анестезия)");
+    expect(html).toContain("Кариес 16");
     expect(html).toContain("btn-preset-pulpitis-26");
-    expect(html).toContain("Пульпит 26 (эндодонтия 3 канала)");
+    expect(html).toContain("Пульпит 26");
     expect(html).toContain("btn-preset-hygiene");
-    expect(html).toContain("Профгигиена (ультразвук и полировка)");
+    expect(html).toContain("Профгигиена");
     assert.equal(html.includes("Air-Flow"), false);
   });
 
@@ -579,7 +580,7 @@ describe("ChairsideCopilotHUD Component Tests", () => {
     assert.equal(expandedHtml.includes("IDS-02-THERAPY"), false);
     expect(expandedHtml).toContain("На лечение кариеса");
     assert.equal(expandedHtml.includes("Команда ассистенту..."), false);
-    expect(expandedHtml).toContain('placeholder="Команда ассистенту"');
+    expect(expandedHtml).toContain('placeholder="Запись или вопрос"');
   });
 
   it("16. Mandate 8l check: renders quick apply button in capsule with Enter shortcut", () => {
@@ -594,6 +595,50 @@ describe("ChairsideCopilotHUD Component Tests", () => {
     expect(html).toContain("Применить к схеме");
     expect(html).toContain("chairside-capsule-kbd");
     expect(html).toContain("↵");
+  });
+
+  it("17. Wave 4.1 TTS parity: renders calm Secondary 'Озвучивать ответы' toggle (default off), >=44px mobile touch target, and zero dev jargon", () => {
+    const html = renderToString(
+      <ChairsideCopilotHUD
+        initialOpen={true}
+        activeTooth={16}
+        patientName="Пациент Тест"
+      />
+    );
+
+    const ttsTag = findButtonTags(html).find((tag) =>
+      tag.includes('data-testid="chairside-tts-auto-toggle"'),
+    );
+    assert.ok(ttsTag, "TTS toggle button tag must exist");
+    assert.ok(ttsTag.includes('aria-label="Озвучивать ответы"'), "TTS toggle label must match default off state");
+    assert.ok(ttsTag.includes('aria-pressed="false"'), "TTS toggle MUST default to aria-pressed=false");
+    assert.ok(ttsTag.includes("max-md:min-h-[44px]"), "TTS toggle must have >=44px mobile height");
+    assert.ok(ttsTag.includes("max-md:min-w-[44px]"), "TTS toggle must have >=44px mobile width");
+
+    // Empty HUD must NOT show glowing Primary CTA (calm Secondary while unlocked per Mandate 8e)
+    const emptyPrimaryBgMatches = html.match(/bg-\[var\(--primary\)\][^"]*text-white/g) ?? [];
+    assert.strictEqual(emptyPrimaryBgMatches.length, 0, `Empty HUD should use Secondary CTA, found ${emptyPrimaryBgMatches.length} Primary`);
+
+    // When a proposal IS active, strictly 1 Primary CTA renders (footer apply-all is Primary; TTS toggle is Secondary)
+    const populatedHtml = renderToString(
+      <ChairsideCopilotHUD
+        initialOpen={true}
+        activeTooth={16}
+        patientName="Пациент Тест"
+        initialPresetIndex={0}
+      />
+    );
+    assert.ok(populatedHtml.includes('data-testid="chairside-btn-apply-all"'));
+    const primaryBgMatches = populatedHtml.match(/bg-\[var\(--primary\)\][^"]*text-white/g) ?? [];
+    assert.strictEqual(primaryBgMatches.length, 1, `Expected strictly 1 Primary CTA in populated HUD, found ${primaryBgMatches.length}`);
+
+    // Zero banned dev jargon / regulatory codes in visible text
+    const visibleText = html.replace(/<[^>]+>/g, " ");
+    assert.strictEqual(
+      /(043\/у|804н|54-ФЗ|1 клик|Speech-to-Text|Gemini|Whisper|ReAct|WebSocket|BiDi|\bSTT\b|\bTTS\b|\bLLM\b|\bAPI\b|\bUUID\b)/i.test(visibleText),
+      false,
+      "HUD visible text must contain zero banned dev jargon",
+    );
   });
 });
 

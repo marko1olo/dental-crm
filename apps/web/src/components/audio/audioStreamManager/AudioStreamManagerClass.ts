@@ -30,6 +30,8 @@ export class AudioStreamManager extends AudioStreamStateBase {
 
 	public async start(): Promise<void> {
 		if (this.isRunning) return;
+		this.isDisposed = false;
+		const myGeneration = ++this.startGeneration;
 		try {
 			const nodes = await startAudioStreamCapture(
 				this.config,
@@ -38,6 +40,10 @@ export class AudioStreamManager extends AudioStreamStateBase {
 				() => this.isRunning,
 			);
 			Object.assign(this, nodes);
+			if (this.isDisposed || this.startGeneration !== myGeneration) {
+				this.dispose();
+				return;
+			}
 			this.sessionManager.start();
 			this.vadDetector.reset();
 		} catch (error) {
@@ -82,6 +88,8 @@ export class AudioStreamManager extends AudioStreamStateBase {
 	}
 
 	public dispose(): void {
+		this.isDisposed = true;
+		this.startGeneration += 1;
 		this.sessionManager.stop();
 		this.vadDetector.reset();
 		disposeAudioStreamNodes(this);

@@ -140,6 +140,29 @@ describe("Wave LLM-4 Assistant TTS, Mic-Lock, MA-3 Ducking & UI (6G)", () => {
 		assert.equal(gate.isMicLocked(), false, "Barge-In must unlock mic immediately");
 	});
 
+	it("1b. AssistantTtsPlayer releases MA-3 ducking and Mic-Lock even when beginDuck or requestTts throws synchronously", async () => {
+		const gate = new TtsPlaybackGateController({ tailGuardMs: 250 });
+		let duckReleased = false;
+		const failingPlayer = new AssistantTtsPlayer({
+			hasAuthToken: () => true,
+			gate,
+			beginDuck: () => () => {
+				duckReleased = true;
+			},
+			requestTts: async () => {
+				throw new Error("Network hard drop");
+			},
+			speakWithBrowser: async () => {
+				throw new Error("Browser TTS unavailable");
+			},
+		});
+
+		await failingPlayer.speakMessage("msg-fail", "Проверка освобождения канала.");
+		assert.equal(duckReleased, true, "MA-3 ducking release MUST fire in finally on error");
+		assert.equal(gate.isAssistantSpeaking(), false);
+		assert.equal(gate.isMicLocked(), false, "Error abort must release Mic-Lock immediately");
+	});
+
 	it("2. AudioStreamTransport drops PCM frames during TtsPlaybackGate Mic-Lock without closing WebSocket", () => {
 		const sentPayloads: string[] = [];
 		let wsClosed = false;

@@ -106,6 +106,52 @@ function mapSensitivityToVad(sensitivity?: "high" | "normal" | "low") {
 	return { speechThresholdRms: 0.016, silenceThresholdRms: 0.008 };
 }
 
+function formatVoiceErrorMessageRu(err: unknown): string {
+	const rawName = err instanceof Error ? err.name : "";
+	const rawMsg = typeof err === "string" ? err : err instanceof Error ? err.message : "";
+	const combined = `${rawName} ${rawMsg}`.toLowerCase();
+
+	if (
+		rawName === "NotAllowedError" ||
+		rawName === "PermissionDeniedError" ||
+		combined.includes("permission denied") ||
+		combined.includes("notallowed")
+	) {
+		return "Нет доступа к микрофону. Разрешите его в адресной строке браузера и нажмите «Повторить».";
+	}
+	if (rawName === "NotFoundError" || combined.includes("requested device not found")) {
+		return "Микрофон не найден. Подключите гарнитуру или микрофон и нажмите «Повторить».";
+	}
+	if (rawName === "NotReadableError" || combined.includes("could not start audio source")) {
+		return "Микрофон занят другой программой. Закройте её и нажмите «Повторить».";
+	}
+	if (combined.includes("audiocontext is not supported") || combined.includes("getusermedia")) {
+		return "Микрофон недоступен в этом браузере. Используйте текстовый ввод.";
+	}
+	if (/[А-Яа-яЁё]/.test(rawMsg)) {
+		return rawMsg.replace(/\b(Gemini|Whisper|WebSocket|BiDi|STT|LLM|API|UUID)\b/gi, "").replace(/\s{2,}/g, " ").trim()
+			|| "Не удалось запустить диктовку. Нажмите «Повторить».";
+	}
+	return "Не удалось запустить диктовку — проверьте связь и микрофон, затем нажмите «Повторить».";
+}
+
+function resolveVoiceStatusLabel(params: {
+	state: UnifiedAudioState;
+	isReconnecting: boolean;
+	isMicLockedByTts: boolean;
+	error: string | null;
+}): string {
+	if (params.isMicLockedByTts) return "Говорит ассистент";
+	if (params.isReconnecting) return "Переподключаю…";
+	if (params.state === "connecting") return "Подключаю микрофон…";
+	if (params.state === "listening") return "Слушаю…";
+	if (params.state === "processing") return "Обрабатываю…";
+	if (params.state === "error" || params.error) {
+		return params.error?.includes("микрофон") ? "Нет доступа к микрофону" : "Сбой диктовки";
+	}
+	return "Диктовка готова";
+}
+
 export interface UseUnifiedDictationOptions {
 	preferredMode?: UnifiedAudioMode | undefined;
 	context?: "visit" | "patient" | "document" | "general" | "chat" | undefined;
@@ -123,7 +169,9 @@ export interface UseUnifiedDictationReturn {
 	isRecording: boolean;
 	isProcessing: boolean;
 	isSpeaking: boolean;
+	isReconnecting: boolean;
 	isMicLockedByTts: boolean;
+	statusLabel: string;
 	state: UnifiedAudioState;
 	mode: UnifiedAudioMode;
 	interimText: string;
@@ -144,6 +192,8 @@ export interface UseUnifiedDictationReturn {
 	startDictation: (overrideMode?: UnifiedAudioMode) => Promise<void>;
 	stopDictation: () => Promise<string>;
 	toggleDictation: () => Promise<void>;
+	retryDictation: () => Promise<void>;
+	clearError: () => void;
 	clearTranscript: () => void;
 	setMode: (mode: UnifiedAudioMode) => void;
 	applyTranscriptTo: (callback: (text: string) => void) => void;
@@ -165,6 +215,7 @@ export function useUnifiedDictation(
 	const [audioLevel, setAudioLevel] = useState(0);
 	const [rms, setRms] = useState(0);
 	const [isSpeaking, setIsSpeaking] = useState(false);
+	const [isReconnecting, setIsReconnecting] = useState(false);
 	const [error, setError] = useState<string | null>(null);
 	const ttsGateSnapshot = useSyncExternalStore(
 		TtsPlaybackGate.subscribe,
@@ -219,7 +270,7 @@ export function useUnifiedDictation(
 							: summary;
 						setSpeechHealth(mergedSummary);
 						if (!mergedSummary.cloudReady && !options.preferredMode && options.autoFallback !== false && clientRef.current) {
-							clientRef.current.setMode(onDeviceReady ? "on_device_stt" : "browser_speech");
+							clientRef.current.setMode("browser_speech");
 						}
 					} else if (liveStatus) {
 						const liveReady = isOnline && liveStatus.keyPool.availableKeyCount > 0;
@@ -324,11 +375,13 @@ export function useUnifiedDictation(
 				onFullTranscriptRef.current?.(accumulated);
 			},
 			onTwoLayerTranscript: (data) => {
+				if (TtsPlaybackGate.isMicLocked()) return;
 				setFinalText((prev) => (prev !== data.finalized ? data.finalized : prev));
 				setInterimText((prev) => (prev !== data.interim ? data.interim : prev));
 				setFullTranscript((prev) => (prev !== data.finalized ? data.finalized : prev));
 			},
 			onFullTranscript: (accumulated) => {
+				if (TtsPlaybackGate.isMicLocked()) return;
 				setFullTranscript((prev) => (prev !== accumulated ? accumulated : prev));
 			},
 			onRmsUpdate: (newRms, speaking) => {
@@ -337,8 +390,11 @@ export function useUnifiedDictation(
 				setAudioLevel((prev) => (Math.abs(prev - level) >= 0.05 ? level : prev));
 				setRms((prev) => (Math.abs(prev - newRms) >= 0.02 ? newRms : prev));
 			},
+			onReconnectChange: (reconnecting) => {
+				setIsReconnecting(reconnecting);
+			},
 			onError: (err) => {
-				const msg = typeof err === "string" ? err : err.message;
+				const msg = formatVoiceErrorMessageRu(err);
 				setError(msg);
 			},
 		});
@@ -356,11 +412,25 @@ export function useUnifiedDictation(
 		options.autoFallback,
 	]);
 
-	// Обновление контекста при смене визита
+	// Очистка и обновление контекста при смене пациента/визита (защита от утечки речи между картами)
+	const prevContextKeyRef = useRef<string>(`${targetPatientId ?? ""}:${targetVisitId ?? ""}`);
 	useEffect(() => {
+		const nextContextKey = `${targetPatientId ?? ""}:${targetVisitId ?? ""}`;
+		const contextChanged = prevContextKeyRef.current !== nextContextKey;
+		prevContextKeyRef.current = nextContextKey;
 		initialPatientIdRef.current = targetPatientId;
 		initialVisitIdRef.current = targetVisitId;
 		if (clientRef.current) {
+			if (contextChanged) {
+				assistantTtsPlayer.stopAll();
+				clientRef.current.cancel();
+				clientRef.current.clearTranscript();
+				fullTranscriptRef.current = "";
+				setInterimText("");
+				setFinalText("");
+				setFullTranscript("");
+				setError(null);
+			}
 			clientRef.current.updateContext({
 				patientId: targetPatientId,
 				visitId: targetVisitId,
@@ -370,6 +440,32 @@ export function useUnifiedDictation(
 		targetPatientId,
 		targetVisitId,
 	]);
+
+	// Мгновенная остановка диктовки и озвучки при логауте в другой вкладке
+	useEffect(() => {
+		if (typeof window === "undefined" || typeof window.addEventListener !== "function") return;
+		const handleLogoutStorage = (event: StorageEvent) => {
+			if (
+				event.key === null ||
+				((event.key === "dente_staff_token" || event.key === "dente_clinic_token") && !event.newValue)
+			) {
+				assistantTtsPlayer.stopAll();
+				if (clientRef.current) {
+					clientRef.current.cancel();
+					clientRef.current.clearTranscript();
+				}
+				fullTranscriptRef.current = "";
+				setInterimText("");
+				setFinalText("");
+				setFullTranscript("");
+				setError(null);
+			}
+		};
+		window.addEventListener("storage", handleLogoutStorage);
+		return () => {
+			window.removeEventListener("storage", handleLogoutStorage);
+		};
+	}, []);
 
 	const startDictation = useCallback(
 		async (overrideMode?: UnifiedAudioMode) => {
@@ -385,8 +481,7 @@ export function useUnifiedDictation(
 			try {
 				await clientRef.current.start();
 			} catch (err) {
-				const msg =
-					err instanceof Error ? err.message : "Не удалось запустить микрофон";
+				const msg = formatVoiceErrorMessageRu(err);
 				setError(msg);
 				showToast(msg, "error");
 			}
@@ -412,6 +507,15 @@ export function useUnifiedDictation(
 			await startDictation();
 		}
 	}, [state, startDictation, stopDictation]);
+
+	const clearError = useCallback(() => {
+		setError(null);
+	}, []);
+
+	const retryDictation = useCallback(async () => {
+		setError(null);
+		await startDictation(effectivePreferredMode);
+	}, [startDictation, effectivePreferredMode]);
 
 	const clearTranscript = useCallback(() => {
 		if (clientRef.current) {
@@ -451,11 +555,20 @@ export function useUnifiedDictation(
 			: fullTranscript.trim(),
 	};
 
+	const statusLabel = resolveVoiceStatusLabel({
+		state,
+		isReconnecting,
+		isMicLockedByTts: ttsGateSnapshot.isMicLocked,
+		error,
+	});
+
 	return {
 		isRecording: state === "listening" || state === "connecting",
 		isProcessing: state === "processing",
 		isSpeaking,
+		isReconnecting,
 		isMicLockedByTts: ttsGateSnapshot.isMicLocked,
+		statusLabel,
 		state,
 		mode,
 		interimText,
@@ -471,6 +584,8 @@ export function useUnifiedDictation(
 		startDictation,
 		stopDictation,
 		toggleDictation,
+		retryDictation,
+		clearError,
 		clearTranscript,
 		setMode,
 		applyTranscriptTo,

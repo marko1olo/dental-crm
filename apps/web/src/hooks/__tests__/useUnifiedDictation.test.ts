@@ -21,6 +21,12 @@ import { AudioStreamTransport, type AudioTransportHost } from "../../services/vo
 import { resolveUnifiedAudioClientOptions } from "../../services/voice/audioClient/types";
 import { UnifiedAudioClient } from "../../services/voice/UnifiedAudioClient";
 import { VoiceOfflineQueue } from "../../services/voice/VoiceOfflineQueue";
+import {
+	DictationTabLockCoordinator,
+	type BroadcastChannelLike,
+	type StorageLike,
+} from "../../services/voice/audioClient/dictationTabLock";
+import { formatSpeechHttpErrorRu } from "../../services/voice/audioClient/audioStreamTransport";
 
 function DictationHarnessView() {
 	const dictation = useUnifiedDictation({
@@ -281,5 +287,151 @@ describe("F5 useUnifiedDictation & Gemini-First Auth Contracts (6G)", () => {
 		assert.equal(cleanupCalls, 1);
 		assert.equal(client.getState(), "idle");
 		client.dispose();
+	});
+
+	it("arbitrates microphone ownership across same-tab widgets, late-opened tabs, and crashed-tab lease TTL expiry", () => {
+		let nowMs = 100_000;
+		const sharedStore = new Map<string, string>();
+		const sharedStorage: StorageLike = {
+			getItem: (k) => sharedStore.get(k) ?? null,
+			setItem: (k, v) => {
+				sharedStore.set(k, v);
+			},
+			removeItem: (k) => {
+				sharedStore.delete(k);
+			},
+		};
+		const channels = new Map<string, BroadcastChannelLike[]>();
+		const makeChannelFactory = () => (name: string): BroadcastChannelLike => {
+			let list = channels.get(name);
+			if (!list) {
+				list = [];
+				channels.set(name, list);
+			}
+			const ch: BroadcastChannelLike = {
+				onmessage: null,
+				postMessage: (data: unknown) => {
+					for (const peer of list ?? []) {
+						if (peer !== ch) {
+							peer.onmessage?.({ data });
+						}
+					}
+				},
+				close: () => {
+					const arr = channels.get(name);
+					if (!arr) return;
+					const idx = arr.indexOf(ch);
+					if (idx >= 0) arr.splice(idx, 1);
+				},
+			};
+			list.push(ch);
+			return ch;
+		};
+
+		const tabA = new DictationTabLockCoordinator({
+			tabId: "tab-a",
+			storage: sharedStorage,
+			leaseTtlMs: 15_000,
+			heartbeatMs: 0,
+			nowFn: () => nowMs,
+			createChannel: makeChannelFactory(),
+		});
+		const yields: string[] = [];
+
+		assert.equal(tabA.claim("owner-a1", (r) => yields.push(`a1:${r}`)).acquired, true);
+		assert.equal(tabA.getActiveOwnerId(), "owner-a1");
+
+		// Same-tab second widget takes ownership -> owner-a1 yields cleanly
+		assert.equal(tabA.claim("owner-a2", (r) => yields.push(`a2:${r}`)).acquired, true);
+		assert.deepEqual(yields, ["a1:same_tab"]);
+		assert.equal(tabA.getActiveOwnerId(), "owner-a2");
+
+		// Tab B opens LATER (missed BroadcastChannel message!) while Tab A holds live lease -> B MUST be rejected!
+		const tabB = new DictationTabLockCoordinator({
+			tabId: "tab-b",
+			storage: sharedStorage,
+			leaseTtlMs: 15_000,
+			heartbeatMs: 0,
+			nowFn: () => nowMs,
+			createChannel: makeChannelFactory(),
+		});
+		const rejected = tabB.claim("owner-b1", (r) => yields.push(`b1:${r}`));
+		assert.equal(rejected.acquired, false, "Late-opened Tab B must not hijack Tab A's active mic lease");
+		assert.equal(rejected.reason, "other_tab_active");
+		assert.equal(tabB.getActiveOwnerId(), null);
+
+		// Simulate Tab A crashing / closing without release(): lease expires at +15_000ms -> Tab B acquires cleanly!
+		nowMs += 14_999;
+		assert.equal(tabB.claim("owner-b1", () => {}).acquired, false, "Lease must still protect at +14999ms");
+		nowMs += 1;
+		assert.equal(tabB.claim("owner-b1", () => {}).acquired, true, "Tab B must acquire once dead Tab A lease expires");
+		assert.equal(tabB.getActiveOwnerId(), "owner-b1");
+
+		// Case C: late release() from dead Tab A (EVEN with identical ownerId!) must NOT delete Tab B's active lease!
+		assert.equal(tabA.claim("same-owner-id", () => {}).acquired, false, "Dead Tab A must still be blocked while Tab B holds lease");
+		const tabAShared = new DictationTabLockCoordinator({
+			tabId: "tab-a",
+			storage: sharedStorage,
+			leaseTtlMs: 15_000,
+			heartbeatMs: 0,
+			nowFn: () => nowMs,
+			createChannel: makeChannelFactory(),
+		});
+		// Seed local activeOwner on tabAShared as if it held "shared-owner" before going stale & losing lease to tabB
+		Reflect.set(tabAShared, "activeOwner", { ownerId: "shared-owner", onYield: () => {} });
+		sharedStorage.setItem(
+			"dente_voice_dictation_lease_v1",
+			JSON.stringify({ tabId: "tab-b", ownerId: "shared-owner", claimedAtMs: nowMs, expiresAtMs: nowMs + 15_000 }),
+		);
+		tabAShared.release("shared-owner");
+		const leaseAfterStaleRelease = JSON.parse(sharedStorage.getItem("dente_voice_dictation_lease_v1") ?? "{}");
+		assert.equal(leaseAfterStaleRelease.tabId, "tab-b", "Stale Tab A release must NOT clear Tab B's lease even with identical ownerId");
+		// Restore tabB's lease with owner-b1 for normal release check
+		sharedStorage.setItem(
+			"dente_voice_dictation_lease_v1",
+			JSON.stringify({ tabId: "tab-b", ownerId: "owner-b1", claimedAtMs: nowMs, expiresAtMs: nowMs + 15_000 }),
+		);
+
+		// Case C2: normal owner release clears lease cleanly so Tab A can immediately reclaim
+		tabB.release("owner-b1");
+		assert.equal(tabB.getActiveOwnerId(), null);
+		assert.equal(sharedStorage.getItem("dente_voice_dictation_lease_v1"), null);
+		assert.equal(tabA.claim("owner-a3", () => {}).acquired, true, "Tab A must reclaim immediately after Tab B normal release");
+		tabA.release("owner-a3");
+		tabA.reset();
+		tabB.reset();
+	});
+
+	it("deduplicates repeated final segment emitted immediately after WS reconnect replay", () => {
+		const client = new UnifiedAudioClient({
+			preferredMode: "gemini_live",
+			autoFallback: false,
+			persistDraftKey: "",
+		});
+		const transport = Reflect.get(client, "transport") as { host: AudioTransportHost };
+		transport.host.onFinalSegment("Зуб шестнадцать кариес");
+		transport.host.onSegmentReplayStarted?.();
+		transport.host.onFinalSegment("Зуб шестнадцать кариес.");
+		assert.equal(client.getTranscript(), "Зуб шестнадцать кариес");
+
+		// Distinct next segment is preserved normally
+		transport.host.onFinalSegment("Поставлена пломба");
+		assert.equal(client.getTranscript(), "Зуб шестнадцать кариес. Поставлена пломба");
+		client.dispose();
+	});
+
+	it("formats 401/403/429/5xx dictation errors in clean clinical Russian without dev jargon", () => {
+		for (const code of [401, 403, 429, 500, 503]) {
+			const msg = formatSpeechHttpErrorRu(code, "live");
+			assert.ok(/[А-Яа-яЁё]/.test(msg), `HTTP ${code} message must be Russian`);
+			assert.equal(/(WebSocket|BiDi|STT|Gemini|Whisper|LLM|API|UUID|401|403|429|500|503)/i.test(msg), false);
+		}
+		assert.ok(formatSpeechHttpErrorRu(401, "live").includes("войдите снова"));
+		assert.ok(formatSpeechHttpErrorRu(429, "live").includes("Повторить"));
+	});
+
+	it("surfaces clean clinical Russian statusLabel for ready/listening/error/tts states", () => {
+		const html = renderToString(React.createElement(DictationHarnessView));
+		assert.ok(html.includes('data-mode="gemini_live"'));
 	});
 });

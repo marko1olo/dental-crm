@@ -1,7 +1,7 @@
 import React from "react";
 import {
   Mic, MicOff, Check, X, ChevronDown, ChevronUp,
-  Columns, Minimize2, Sparkles,
+  Columns, Minimize2, Sparkles, Volume2, VolumeX,
 } from "lucide-react";
 import { formatKopecksToRub, rublesToKopecks } from "@dental/shared/money";
 import type {
@@ -38,7 +38,11 @@ export function formatCompactPatientName(rawName: string): string {
 export interface ChairsideHUDCapsuleProps {
   displayPatientName: string;
   isListening: boolean;
+  isReconnecting?: boolean | undefined;
+  voiceStatusLabel?: string | undefined;
   onToggleVoice: () => void;
+  ttsAutoSpeak?: boolean | undefined;
+  onToggleTtsAutoSpeak?: (() => void) | undefined;
   toothProposal: ChairsideToothProposal | null;
   onRemoveTooth: () => void;
   diagnosis: string;
@@ -62,7 +66,11 @@ export interface ChairsideHUDCapsuleProps {
 export const ChairsideHUDCapsule: React.FC<ChairsideHUDCapsuleProps> = ({
   displayPatientName,
   isListening,
+  isReconnecting = false,
+  voiceStatusLabel = "Диктовка готова",
   onToggleVoice,
+  ttsAutoSpeak = false,
+  onToggleTtsAutoSpeak,
   toothProposal,
   onRemoveTooth,
   diagnosis,
@@ -88,7 +96,7 @@ export const ChairsideHUDCapsule: React.FC<ChairsideHUDCapsuleProps> = ({
     <div className="chairside-hud-capsule" data-testid="chairside-hud-capsule">
       <div className="chairside-hud-capsule-brand flex items-center gap-2 flex-1 min-w-0">
         <span className="chairside-hud-status-dot shrink-0" aria-hidden="true" />
-        <span className="font-medium text-xs text-[var(--ink)] whitespace-nowrap shrink-0">Копилот у кресла</span>
+        <span className="font-medium text-xs text-[var(--ink)] whitespace-nowrap shrink-0">Ассистент у кресла</span>
         <span className="chairside-hud-badge-chair hidden md:inline-flex items-center px-1.5 py-0.5 rounded-md bg-[var(--teal-soft)] text-xs font-medium leading-none shrink-0">
           <span className="text-[var(--primary-text,var(--primary))]">В кресле</span>
         </span>
@@ -144,7 +152,7 @@ export const ChairsideHUDCapsule: React.FC<ChairsideHUDCapsuleProps> = ({
         )}
         {!toothProposal && !diagnosis && !anestheticProposal && servicesProposal.length === 0 && (
           <div className="chairside-live-pill chairside-live-pill--ready text-xs text-[var(--muted)] flex items-center gap-1.5" data-testid="live-pill-ready">
-            <span>Готов к диктовке</span>
+            <span>{isReconnecting ? "Переподключаю…" : isListening ? "Слушаю…" : voiceStatusLabel}</span>
           </div>
         )}
       </div>
@@ -163,6 +171,34 @@ export const ChairsideHUDCapsule: React.FC<ChairsideHUDCapsuleProps> = ({
         >
           Применить к схеме
         </DenteButton>
+
+        {onToggleTtsAutoSpeak && (
+          <DenteButton
+            type="button"
+            variant="secondary"
+            size="sm"
+            onClick={onToggleTtsAutoSpeak}
+            aria-pressed={ttsAutoSpeak}
+            data-testid="chairside-tts-auto-toggle"
+            className={[
+              "chairside-hud-btn-icon chairside-hud-btn-tts-toggle max-md:min-h-[44px] max-md:min-w-[44px]",
+              ttsAutoSpeak
+                ? "border-[var(--primary)]/40 bg-[var(--primary-soft)] text-[var(--primary)]"
+                : "",
+            ]
+              .filter(Boolean)
+              .join(" ")}
+            title={ttsAutoSpeak ? "Озвучка ответов включена" : "Озвучивать ответы"}
+            aria-label={ttsAutoSpeak ? "Отключить озвучку ответов" : "Озвучивать ответы"}
+            leftIcon={
+              ttsAutoSpeak ? (
+                <Volume2 size={14} className="shrink-0" aria-hidden="true" />
+              ) : (
+                <VolumeX size={14} className="shrink-0" aria-hidden="true" />
+              )
+            }
+          />
+        )}
 
         <DenteButton
           type="button"
@@ -193,8 +229,8 @@ export const ChairsideHUDCapsule: React.FC<ChairsideHUDCapsuleProps> = ({
             size="sm"
             onClick={onExpandToStudio}
             className="chairside-hud-btn-icon btn-chairside-hud-expand-studio hover:text-[var(--primary)]"
-            title="Развернуть Студию Копилота"
-            aria-label="Развернуть Студию Копилота"
+            title="Открыть кабинет ассистента"
+            aria-label="Открыть кабинет ассистента"
             data-testid="btn-chairside-hud-expand-studio"
             leftIcon={<Sparkles size={14} />}
           />
@@ -217,7 +253,7 @@ export const ChairsideHUDCapsule: React.FC<ChairsideHUDCapsuleProps> = ({
           size="sm"
           onClick={onClose}
           className="chairside-hud-btn-icon btn-chairside-hud-close"
-          title="Закрыть HUD"
+          title="Закрыть панель ассистента"
           aria-label="Закрыть"
           leftIcon={<X size={15} />}
         />

@@ -22,8 +22,8 @@ export const ChairsideHUDComposer: React.FC<ChairsideHUDComposerProps> = ({
       type="text"
       value={promptInput}
       onChange={(e) => onPromptInputChange(e.target.value)}
-      placeholder="Команда ассистенту"
-      aria-label="Команда ассистенту"
+      placeholder="Запись или вопрос"
+      aria-label="Запрос ассистенту"
       containerClassName="flex-1 min-w-0"
       className="input-chairside-prompt bg-[var(--paper)]"
     />
@@ -32,19 +32,18 @@ export const ChairsideHUDComposer: React.FC<ChairsideHUDComposerProps> = ({
       variant={isListening ? "destructive" : "secondary"}
       size="md"
       onClick={onToggleVoice}
-      className={`btn-chairside-mic ${isListening ? "animate-pulse" : ""}`}
-      aria-label="Голос"
+      className={`chairside-hud-btn-mic btn-chairside-mic shrink-0 max-md:min-h-[44px] max-md:min-w-[44px] ${isListening ? "animate-pulse" : ""}`}
+      aria-label={isListening ? "Остановить запись" : "Голосовой ввод"}
       leftIcon={isListening ? <MicOff size={16} /> : <Mic size={16} />}
     />
     <DenteButton
       type="submit"
       variant="secondary"
       size="md"
-      className="btn-chairside-send shrink-0"
+      className="chairside-hud-btn-send btn-chairside-send shrink-0 max-md:min-h-[44px] max-md:min-w-[44px]"
       aria-label="Отправить"
-      leftIcon={<Send size={14} className="shrink-0" />}
-    >
-      <span className="hidden sm:inline">Отправить</span>
-    </DenteButton>
+      title="Отправить запрос"
+      leftIcon={<Send size={15} className="shrink-0" aria-hidden="true" />}
+    />
   </form>
 );

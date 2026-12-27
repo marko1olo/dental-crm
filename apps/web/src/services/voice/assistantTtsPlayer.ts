@@ -576,25 +576,27 @@ export class AssistantTtsPlayer {
 
 		const totalDurationMs = estimateSpokenDurationMs(chunks.join(" "));
 		const releaseGate = gate.engage();
-		const releaseDuck = duckFn(
-			"assistant_tts",
-			ASSISTANT_TTS_DUCK_FACTOR,
-			Math.min(35_000, totalDurationMs + 1500),
-		);
 		this.releaseActiveGate = releaseGate;
-		this.releaseActiveDuck = releaseDuck;
-
-		this.updateSnapshot({
-			isSpeaking: true,
-			isLoading: true,
-			activeMessageId: messageId,
-			error: null,
-			blockedByAutoplay: false,
-			lastBlockedMessage: null,
-		});
+		let releaseDuck: (() => void) | null = null;
 
 		let completedNaturally = false;
 		try {
+			releaseDuck = duckFn(
+				"assistant_tts",
+				ASSISTANT_TTS_DUCK_FACTOR,
+				Math.min(35_000, totalDurationMs + 1500),
+			);
+			this.releaseActiveDuck = releaseDuck;
+
+			this.updateSnapshot({
+				isSpeaking: true,
+				isLoading: true,
+				activeMessageId: messageId,
+				error: null,
+				blockedByAutoplay: false,
+				lastBlockedMessage: null,
+			});
+
 			// Prefetch concurrency strictly 1: fetch chunk #0 now; while playing chunk #i, prefetch only chunk #(i+1)
 			let nextChunkPromise: Promise<AssistantTtsResponse> | null =
 				this.fetchChunkFromServerOrFallback(chunks[0] ?? "", options, controller.signal);
@@ -664,10 +666,12 @@ export class AssistantTtsPlayer {
 				this.updateSnapshot({ error: msg });
 			}
 		} finally {
-			if (this.releaseActiveDuck === releaseDuck) {
-				this.releaseActiveDuck = null;
+			if (releaseDuck) {
+				if (this.releaseActiveDuck === releaseDuck) {
+					this.releaseActiveDuck = null;
+				}
+				releaseDuck();
 			}
-			releaseDuck();
 
 			if (this.releaseActiveGate === releaseGate) {
 				this.releaseActiveGate = null;

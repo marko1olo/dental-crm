@@ -84,6 +84,7 @@ export type UnifiedAudioListener = {
 		reason?: string,
 	) => void;
 	onRmsUpdate?: (rms: number, isSpeaking: boolean) => void;
+	onReconnectChange?: (isReconnecting: boolean) => void;
 	onError?: (error: Error | string) => void;
 	onOfflineRecordSaved?: (record: PendingTranscriptionRecord) => void;
 	onOfflineSync?: (syncedCount: number, badgeMessage: string) => void;

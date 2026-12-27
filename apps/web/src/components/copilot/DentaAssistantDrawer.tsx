@@ -249,6 +249,7 @@ export const DentaAssistantDrawer: React.FC<DentaAssistantDrawerProps> = ({
   const baseDraftRef = useRef<string>(inputText);
   const inputTextRef = useRef<string>(inputText);
   inputTextRef.current = inputText;
+  const voiceStopRef = useRef<(() => Promise<string>) | null>(null);
   const messagesEndRef = useRef<HTMLDivElement>(null);
   const isFirstRenderRef = useRef<boolean>(true);
 
@@ -278,6 +279,9 @@ export const DentaAssistantDrawer: React.FC<DentaAssistantDrawerProps> = ({
     }
     setActiveSecretPrompt(null);
     assistantTtsPlayer.stopAll();
+    if (voiceStopRef.current) {
+      void voiceStopRef.current();
+    }
     resetDraft();
     onClose();
   }, [threadKey, saveThreadMessages, resetDraft, onClose]);
@@ -441,11 +445,16 @@ export const DentaAssistantDrawer: React.FC<DentaAssistantDrawerProps> = ({
   });
   const voice = {
     isListening: unifiedVoice.isRecording,
+    isReconnecting: unifiedVoice.isReconnecting,
+    statusLabel: unifiedVoice.statusLabel,
+    error: unifiedVoice.error,
     fullText: unifiedVoice.fullTranscript,
     toggleListening: unifiedVoice.toggleDictation,
     stopListening: unifiedVoice.stopDictation,
+    retryListening: unifiedVoice.retryDictation,
     clearTranscript: unifiedVoice.clearTranscript,
   };
+  voiceStopRef.current = unifiedVoice.isRecording ? unifiedVoice.stopDictation : null;
 
   useEffect(() => {
     baseDraftRef.current = inputText;
@@ -1118,6 +1127,10 @@ export const DentaAssistantDrawer: React.FC<DentaAssistantDrawerProps> = ({
           showTechnicalKeys={showTechnicalKeys}
           messagesEndRef={messagesEndRef}
           isListening={voice.isListening}
+          isReconnecting={voice.isReconnecting}
+          voiceStatusLabel={voice.statusLabel}
+          voiceError={voice.error}
+          onRetryVoice={voice.retryListening}
           audioLevel={unifiedVoice.audioLevel}
           audioMode={unifiedVoice.mode}
           speechHealth={unifiedVoice.speechHealth}

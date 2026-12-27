@@ -46,11 +46,11 @@ describe("ChairsideCopilotHUD End-to-End Wiring (Live 6G SUT)", () => {
     );
 
     assert.ok(html.includes("chairside-copilot-hud"));
-    assert.ok(html.includes("Копилот у кресла"));
+    assert.ok(html.includes("Ассистент у кресла"));
     assert.ok(html.includes("Сидоров А.П."));
     assert.ok(html.includes("btn-chairside-apply-all"));
     assert.ok(html.includes("Применить все предложения"));
-    assert.ok(html.includes("Изменения в карту можно отменить"));
+    assert.ok(html.includes("Изменения в карте можно отменить"));
     assert.ok(html.includes("btn-preset-caries-16"));
     assert.ok(html.includes("btn-preset-pulpitis-26"));
     assert.ok(html.includes("btn-preset-hygiene"));

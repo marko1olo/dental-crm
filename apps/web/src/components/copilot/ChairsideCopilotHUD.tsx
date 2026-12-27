@@ -1,5 +1,7 @@
-import React, { useState, useCallback, useMemo, useRef, useEffect } from "react";
-import { AlertCircle } from "lucide-react";
+import React, { useState, useCallback, useMemo, useRef, useEffect, useSyncExternalStore } from "react";
+import { AlertCircle, Square, Volume2 } from "lucide-react";
+import { assistantTtsPlayer, TtsPlaybackGate } from "../../services/voice/assistantTtsPlayer";
+import { showToast } from "../GlobalToast";
 import { clientLogger } from "../../services/logging/clientLogger";
 import { CLINICAL_PRESETS, type ClinicalPreset, defaultPreset } from "./chairside/chairsidePresets";
 import { mapToCanonicalToothState } from "./chairside/canonicalToothStateMapper";
@@ -84,8 +86,25 @@ export const ChairsideCopilotHUD: React.FC<ChairsideCopilotHUDProps> = (props) =
   const [thoughts, setThoughts] = useState<ChairsideThoughtStep[]>(() => {
     return initialThoughts ? [...initialThoughts] : [];
   });
+  const [lastVerdict, setLastVerdict] = useState<string>("");
+  const verdictVersionRef = useRef<number>(0);
+  const [activeVerdictMessageId, setActiveVerdictMessageId] = useState<string | null>(null);
+  const activePatientIdRef = useRef<string | undefined>(props.patientId);
+  activePatientIdRef.current = props.patientId;
   const [isExecutingAgent, setIsExecutingAgent] = useState(false);
   const bodyRef = useRef<HTMLDivElement | null>(null);
+
+  const ttsAutoSpeak = useCopilotStore((s) => s.settings.ttsAutoSpeak ?? false);
+  const updateCopilotSettings = useCopilotStore((s) => s.updateSettings);
+  const ttsSnapshot = useSyncExternalStore(
+    assistantTtsPlayer.subscribe,
+    assistantTtsPlayer.getSnapshot,
+    assistantTtsPlayer.getSnapshot,
+  );
+  const isHudTtsSpeaking =
+    Boolean(activeVerdictMessageId) &&
+    ttsSnapshot.isSpeaking &&
+    ttsSnapshot.activeMessageId === activeVerdictMessageId;
 
   useEffect(() => {
     if (bodyRef.current) {
@@ -125,14 +144,16 @@ export const ChairsideCopilotHUD: React.FC<ChairsideCopilotHUDProps> = (props) =
     async (textToExecute: string) => {
       const text = textToExecute.trim();
       if (!text) return;
+      const requestedPatientId = props.patientId;
       setIsExecutingAgent(true);
       try {
         const result = await executeCopilotAgentRequest({
           promptText: text,
           activeTooth: activeTooth ?? undefined,
-          patientId: props.patientId,
+          patientId: requestedPatientId,
           patientAllergies,
           onThoughtChunk: (chunk) => {
+            if (activePatientIdRef.current !== requestedPatientId) return;
             setThoughts((prev) => {
               if (prev.length === 0) {
                 return [{ id: "stream-thought-1", stepNumber: 1, title: chunk.trim().split("\n")[0] || "Анализ модели", status: "running", detail: chunk.trim() }];
@@ -154,6 +175,9 @@ export const ChairsideCopilotHUD: React.FC<ChairsideCopilotHUDProps> = (props) =
           },
         });
 
+        if (activePatientIdRef.current !== requestedPatientId) {
+          return;
+        }
         if (result.toothProposal) setToothProposal(result.toothProposal);
         if (result.servicesProposal) setServicesProposal(result.servicesProposal);
         if (result.soapProposal) setSoapProposal(result.soapProposal);
@@ -162,6 +186,16 @@ export const ChairsideCopilotHUD: React.FC<ChairsideCopilotHUDProps> = (props) =
         if (result.safetyAlert !== undefined) setSafetyAlert(result.safetyAlert);
         if (result.thoughts && result.thoughts.length > 0) setThoughts(result.thoughts);
         if (result.activePresetIndex !== undefined) setActivePresetIndex(result.activePresetIndex);
+        if (result.verdict?.trim()) {
+          const cleanVerdict = result.verdict.trim();
+          const nextMsgId = `chairside-hud-verdict-${props.patientId ?? "none"}-${++verdictVersionRef.current}`;
+          assistantTtsPlayer.stopAll();
+          setLastVerdict(cleanVerdict);
+          setActiveVerdictMessageId(nextMsgId);
+          if (useCopilotStore.getState().settings.ttsAutoSpeak) {
+            void assistantTtsPlayer.speakMessage(nextMsgId, cleanVerdict);
+          }
+        }
         if (result.isLocalFallback) {
           setFallbackBanner(result.fallbackMessage || "Автономный локальный режим");
         } else if (result.verdict || result.toothProposal || result.soapProposal) {
@@ -198,12 +232,81 @@ export const ChairsideCopilotHUD: React.FC<ChairsideCopilotHUDProps> = (props) =
     [handleIntentParsed]
   );
 
-  const { isRecording: isListening, toggleDictation: handleToggleVoice } = useUnifiedDictation({
+  const {
+    isRecording: isListening,
+    isReconnecting,
+    statusLabel: voiceStatusLabel,
+    error: voiceError,
+    toggleDictation: handleToggleVoice,
+    stopDictation: handleStopVoice,
+    clearTranscript: handleClearVoiceTranscript,
+    retryDictation: handleRetryVoice,
+  } = useUnifiedDictation({
     context: "visit",
     patientId: props.patientId,
     onResult: handleVoiceFinalText,
     onInterim: handleVoiceInterimText,
   });
+
+  // Immediately stop active dictation & TTS and drop prior patient's verdict on patient switch
+  const prevPatientIdRef = useRef<string | undefined>(props.patientId);
+  useEffect(() => {
+    if (prevPatientIdRef.current === props.patientId) return;
+    prevPatientIdRef.current = props.patientId;
+    assistantTtsPlayer.stopAll();
+    void handleStopVoice();
+    handleClearVoiceTranscript();
+    setLastVerdict("");
+    setActiveVerdictMessageId(null);
+    setFallbackBanner(null);
+    setThoughts([]);
+  }, [props.patientId, handleStopVoice, handleClearVoiceTranscript]);
+
+  const handleToggleTtsAutoSpeak = useCallback(() => {
+    const nextValue = !ttsAutoSpeak;
+    if (nextValue) {
+      assistantTtsPlayer.unlockAudioOnUserGesture();
+    } else {
+      assistantTtsPlayer.stopAll();
+    }
+    updateCopilotSettings({ ttsAutoSpeak: nextValue });
+  }, [ttsAutoSpeak, updateCopilotSettings]);
+
+  const handleToggleVerdictSpeech = useCallback(() => {
+    const cleanText = lastVerdict.trim();
+    if (!cleanText || !activeVerdictMessageId) return;
+    assistantTtsPlayer.unlockAudioOnUserGesture();
+    void assistantTtsPlayer.toggleMessageSpeech(activeVerdictMessageId, cleanText);
+  }, [lastVerdict, activeVerdictMessageId]);
+
+  useEffect(() => {
+    return () => {
+      assistantTtsPlayer.stopAll();
+    };
+  }, []);
+
+  useEffect(() => {
+    if (!ttsSnapshot.error) return;
+    if (ttsSnapshot.blockedByAutoplay && ttsSnapshot.lastBlockedMessage) {
+      const target = ttsSnapshot.lastBlockedMessage;
+      showToast(ttsSnapshot.error, "info", 6000, {
+        label: "Включить звук",
+        onAction: () => {
+          assistantTtsPlayer.unlockAudioOnUserGesture();
+          void assistantTtsPlayer.speakMessage(target.id, target.text);
+        },
+      });
+      return;
+    }
+    showToast(ttsSnapshot.error, "info");
+  }, [ttsSnapshot.error, ttsSnapshot.blockedByAutoplay, ttsSnapshot.lastBlockedMessage]);
+
+  const handleToggleVoiceWithBargeIn = useCallback(() => {
+    if (TtsPlaybackGate.isAssistantSpeaking()) {
+      assistantTtsPlayer.stopAll();
+    }
+    void handleToggleVoice();
+  }, [handleToggleVoice]);
 
   const handleApplyTooth = useCallback(() => {
     const applied = applyChairsideToothProposal({
@@ -263,6 +366,9 @@ export const ChairsideCopilotHUD: React.FC<ChairsideCopilotHUDProps> = (props) =
     setConsentProposal(null);
     setActivePresetIndex(null);
     setFallbackBanner(null);
+    setLastVerdict("");
+    setActiveVerdictMessageId(null);
+    assistantTtsPlayer.stopAll();
   }, []);
 
   const handleSelectPreset = useCallback((index: number) => {
@@ -277,6 +383,7 @@ export const ChairsideCopilotHUD: React.FC<ChairsideCopilotHUDProps> = (props) =
   }, [activeTooth]);
 
   const handleCloseHUD = () => {
+    assistantTtsPlayer.stopAll();
     setIsOpen(false);
     useCopilotStore.getState().setIsHudOpen(false);
     if (onClose) onClose();
@@ -324,11 +431,8 @@ export const ChairsideCopilotHUD: React.FC<ChairsideCopilotHUDProps> = (props) =
       <div className={`chairside-hud-panel ${!isDrawerOpen ? "chairside-hud-panel--compact" : ""}`}>
         {/* Mobile Apple Bottom Sheet Drag Handle */}
         <div
-          className="chairside-hud-drag-handle-wrap md:hidden flex justify-center pt-2 pb-1 cursor-grab"
-          onClick={() => setIsDrawerOpen((d) => !d)}
-          role="button"
-          tabIndex={0}
-          aria-label="Свернуть или развернуть панель ассистента"
+          className="chairside-hud-drag-handle-wrap md:hidden flex justify-center pt-2.5 pb-1.5"
+          aria-hidden="true"
         >
           <div className="w-9 h-1.5 touch-none rounded-full bg-[var(--line)]" />
         </div>
@@ -337,7 +441,11 @@ export const ChairsideCopilotHUD: React.FC<ChairsideCopilotHUDProps> = (props) =
         <ChairsideHUDCapsule
           displayPatientName={displayPatientName}
           isListening={isListening}
-          onToggleVoice={handleToggleVoice}
+          isReconnecting={isReconnecting}
+          voiceStatusLabel={voiceStatusLabel}
+          onToggleVoice={handleToggleVoiceWithBargeIn}
+          ttsAutoSpeak={ttsAutoSpeak}
+          onToggleTtsAutoSpeak={handleToggleTtsAutoSpeak}
           toothProposal={toothProposal}
           onRemoveTooth={() => setToothProposal(null)}
           diagnosis={soapProposal.diagnosis}
@@ -360,19 +468,24 @@ export const ChairsideCopilotHUD: React.FC<ChairsideCopilotHUDProps> = (props) =
           }}
         />
 
-        {/* Mobile Compact Context Row (Patient · Tooth · Status) */}
+        {/* Mobile Compact Context Row (Patient · Tooth · Voice Status) */}
         {isDrawerOpen && (
           <div
-            className="chairside-hud-mobile-context md:hidden shrink-0 flex items-center gap-1.5 px-3 py-1.5 border-b border-[var(--line)] bg-[var(--paper-soft)] text-xs text-[var(--ink)]"
+            className="chairside-hud-mobile-context md:hidden shrink-0 flex items-center justify-between gap-2 px-3 py-1.5 border-b border-[var(--line)] bg-[var(--paper-soft)] text-xs text-[var(--ink)]"
             data-testid="chairside-mobile-context"
           >
-            <span className="font-medium whitespace-nowrap">{compactPatientName}</span>
-            {toothProposal && (
-              <>
-                <span className="text-[var(--muted)]">·</span>
-                <span className="whitespace-nowrap">{`Зуб ${toothProposal.toothNumber} · ${toothProposal.stateLabel.replace(/\s*\([A-Za-z0-9]+\)\s*$/, "").trim()}`}</span>
-              </>
-            )}
+            <div className="flex items-center gap-1.5 min-w-0">
+              <span className="font-medium whitespace-nowrap">{compactPatientName}</span>
+              {toothProposal && (
+                <>
+                  <span className="text-[var(--muted)]">·</span>
+                  <span className="whitespace-nowrap">{`Зуб ${toothProposal.toothNumber} · ${toothProposal.stateLabel.replace(/\s*\([A-Za-z0-9]+\)\s*$/, "").trim()}`}</span>
+                </>
+              )}
+            </div>
+            <span className="text-[var(--muted)] whitespace-nowrap shrink-0" data-testid="chairside-mobile-voice-status">
+              {isReconnecting ? "Переподключаю…" : isListening ? "Слушаю…" : voiceStatusLabel}
+            </span>
           </div>
         )}
 
@@ -417,9 +530,31 @@ export const ChairsideCopilotHUD: React.FC<ChairsideCopilotHUDProps> = (props) =
               </div>
             )}
 
-            {/* Quick Clinical Presets Chips with right CSS mask fade */}
+            {voiceError && (
+              <div
+                className="chairside-hud-alert shrink-0 flex items-center justify-between gap-2 p-2.5 rounded-lg bg-[var(--danger-soft)] border border-[var(--danger)]/30 text-xs text-[var(--ink)]"
+                data-testid="chairside-voice-error-banner"
+              >
+                <div className="flex items-center gap-2 min-w-0">
+                  <AlertCircle size={14} className="text-[var(--danger)] shrink-0" />
+                  <span className="font-medium break-words">{voiceError}</span>
+                </div>
+                <DenteButton
+                  type="button"
+                  variant="secondary"
+                  size="sm"
+                  onClick={() => void handleRetryVoice()}
+                  className="shrink-0 max-md:min-h-[44px]"
+                  data-testid="chairside-voice-retry-btn"
+                >
+                  Повторить
+                </DenteButton>
+              </div>
+            )}
+
+            {/* Quick Clinical Presets Chips */}
             <div className="chairside-hud-presets-wrap relative shrink-0">
-            <div className="chairside-hud-presets flex flex-row overflow-x-auto no-scrollbar gap-2 py-1 pr-6 max-sm:flex-nowrap shrink-0" role="toolbar" aria-label="Клинические сценарии">
+            <div className="chairside-hud-presets flex flex-wrap gap-2 py-1 shrink-0" role="toolbar" aria-label="Клинические сценарии">
               <DenteButton
                 type="button"
                 variant="secondary"
@@ -430,7 +565,7 @@ export const ChairsideCopilotHUD: React.FC<ChairsideCopilotHUDProps> = (props) =
                 className={`chairside-hud-preset-chip shrink-0 whitespace-nowrap btn-preset-caries-16 ${activePresetIndex === 0 ? "chairside-hud-preset-chip--active" : ""}`}
               >
                 <span className="chairside-hud-preset-label">
-                  {activeTooth ? `Кариес ${activeTooth} (пломба и анестезия)` : "Кариес (пломба и анестезия)"}
+                  {activeTooth ? `Кариес ${activeTooth}` : "Кариес"}
                 </span>
               </DenteButton>
               <DenteButton
@@ -443,7 +578,7 @@ export const ChairsideCopilotHUD: React.FC<ChairsideCopilotHUDProps> = (props) =
                 className={`chairside-hud-preset-chip shrink-0 whitespace-nowrap btn-preset-pulpitis-26 ${activePresetIndex === 1 ? "chairside-hud-preset-chip--active" : ""}`}
               >
                 <span className="chairside-hud-preset-label">
-                  Пульпит 26 (эндодонтия 3 канала)
+                  Пульпит 26
                 </span>
               </DenteButton>
               <DenteButton
@@ -456,7 +591,7 @@ export const ChairsideCopilotHUD: React.FC<ChairsideCopilotHUDProps> = (props) =
                 className={`chairside-hud-preset-chip shrink-0 whitespace-nowrap btn-preset-hygiene ${activePresetIndex === 2 ? "chairside-hud-preset-chip--active" : ""}`}
               >
                 <span className="chairside-hud-preset-label">
-                  Профгигиена (ультразвук и полировка)
+                  Профгигиена
                 </span>
               </DenteButton>
             </div>
@@ -464,6 +599,46 @@ export const ChairsideCopilotHUD: React.FC<ChairsideCopilotHUDProps> = (props) =
 
             {/* Collapsible Thought Stream (ReAct reasoning steps) */}
             <ChairsideThoughtStream thoughts={thoughts} isExecutingAgent={isExecutingAgent} />
+
+            {lastVerdict && (
+              <div
+                className="chairside-hud-verdict shrink-0"
+                data-testid="chairside-hud-verdict-card"
+              >
+                <div className="flex items-center justify-between gap-2 mb-1">
+                  <span className="chairside-hud-verdict-title m-0">Ответ ассистента</span>
+                  <DenteButton
+                    type="button"
+                    variant={isHudTtsSpeaking ? "secondary" : "ghost"}
+                    size="sm"
+                    onClick={handleToggleVerdictSpeech}
+                    aria-pressed={isHudTtsSpeaking}
+                    data-testid="chairside-verdict-tts-btn"
+                    className={[
+                      "max-md:min-h-[44px] max-md:px-3 shrink-0",
+                      isHudTtsSpeaking
+                        ? "border-[var(--primary)]/40 text-[var(--primary)]"
+                        : "text-[var(--muted)] hover:text-[var(--ink)]",
+                    ].join(" ")}
+                    aria-label={
+                      isHudTtsSpeaking
+                        ? "Остановить озвучку ответа"
+                        : "Озвучить ответ ассистента"
+                    }
+                    leftIcon={
+                      isHudTtsSpeaking ? (
+                        <Square size={12} className="shrink-0" aria-hidden="true" />
+                      ) : (
+                        <Volume2 size={13} className="shrink-0" aria-hidden="true" />
+                      )
+                    }
+                  >
+                    {isHudTtsSpeaking ? "Остановить" : "Озвучить"}
+                  </DenteButton>
+                </div>
+                <p className="chairside-hud-verdict-body m-0">{lastVerdict}</p>
+              </div>
+            )}
 
             {/* Decomposed Proposal Cards: Odontogram, Услуги, Дневник приёма, Anesthetic, Consent, Safety Alert */}
             <ChairsideHUDProposals
@@ -495,9 +670,19 @@ export const ChairsideCopilotHUD: React.FC<ChairsideCopilotHUDProps> = (props) =
               onPromptInputChange={setPromptInput}
               onSubmit={handleSendPrompt}
               isListening={isListening}
-              onToggleVoice={handleToggleVoice}
+              onToggleVoice={handleToggleVoiceWithBargeIn}
             />
             <ChairsideHUDFooter
+              hasProposals={Boolean(
+                toothProposal ||
+                servicesProposal.length > 0 ||
+                soapProposal?.diagnosis ||
+                soapProposal?.complaint ||
+                soapProposal?.treatmentPlan ||
+                anestheticProposal ||
+                consentProposal ||
+                safetyAlert
+              )}
               onDismissAll={handleDismissAll}
               onApplyAllActions={handleApplyAllActions}
             />

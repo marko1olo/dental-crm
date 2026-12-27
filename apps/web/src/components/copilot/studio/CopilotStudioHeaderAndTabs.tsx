@@ -141,7 +141,7 @@ export const CopilotStudioHeaderAndTabs: React.FC<CopilotStudioHeaderAndTabsProp
 
   return (
     <>
-      <div className="copilot-studio-drag-handle-wrap md:hidden flex justify-center py-2 shrink-0">
+      <div className="copilot-studio-drag-handle-wrap md:hidden flex justify-center pt-1.5 pb-1 shrink-0">
         <div className="copilot-studio-drag-handle w-9 h-1.5 touch-none rounded-full bg-[var(--line)]" />
       </div>
 
@@ -180,7 +180,7 @@ export const CopilotStudioHeaderAndTabs: React.FC<CopilotStudioHeaderAndTabsProp
             </div>
             <div className="copilot-studio-submeta hidden md:flex items-center gap-1 text-xs text-[var(--muted)]">
               <span className="text-xs text-[var(--muted)] font-medium whitespace-nowrap">
-                Клинический ассистент врача
+                {ctxSnapshot.patientName || "Приём у кресла"}
               </span>
             </div>
           </div>
@@ -262,7 +262,7 @@ export const CopilotStudioHeaderAndTabs: React.FC<CopilotStudioHeaderAndTabsProp
 
       {!hideNavigationTabs && (
         <div
-          className="md:hidden px-3 py-1.5 border-b border-[var(--line)] bg-[var(--paper-soft)] flex items-center justify-between gap-2 shrink-0"
+          className="md:hidden px-3 py-1 border-b border-[var(--line)] bg-[var(--paper-soft)] flex items-center justify-between gap-2 shrink-0"
           data-testid="copilot-mobile-context-strip"
         >
           <div

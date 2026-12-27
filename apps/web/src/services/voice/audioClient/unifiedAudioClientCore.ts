@@ -20,6 +20,7 @@ import {
 	type VoiceOfflineQueue,
 } from "../VoiceOfflineQueue";
 import { AudioStreamTransport, type AudioTransportHost } from "./audioStreamTransport";
+import { globalDictationTabLock } from "./dictationTabLock";
 import { appendSentenceToTranscript, buildTwoLayerTranscript } from "./pcmAudioProcessor";
 import { TtsPlaybackGate } from "../ttsPlaybackGate";
 import {
@@ -73,8 +74,12 @@ export class UnifiedAudioClient {
 	private vadDetector: VadDetector;
 
 	private static sessionCounter = 0;
+	private readonly ownerId = `voice_client_${++UnifiedAudioClient.sessionCounter}_${Date.now()}`;
 	private interimText = "";
 	private accumulatedText = "";
+	private lastFinalSegmentNorm = "";
+	private replayDedupUntilMs = 0;
+	private startSessionToken = 0;
 	private recordingId = `rec_${Date.now()}_${++UnifiedAudioClient.sessionCounter}`;
 	private chunkIndex = 0;
 	private listeners = new Set<UnifiedAudioListener>();
@@ -108,8 +113,13 @@ export class UnifiedAudioClient {
 				this.emitInterimText(this.interimText);
 			},
 			onFinalSegment: (text) => this.appendFinalText(text),
+			onReconnectStateChange: (reconnecting) => this.emitReconnectChange(reconnecting),
+			onSegmentReplayStarted: () => {
+				this.replayDedupUntilMs = Date.now() + 10_000;
+			},
 			onProviderFallback: async (reason) => this.fallbackToNextMode(reason),
 			onFatalSpeechError: (message) => {
+				globalDictationTabLock.release(this.ownerId);
 				this.setState("error");
 				this.emitError(message);
 			},
@@ -225,37 +235,74 @@ export class UnifiedAudioClient {
 	}
 
 	public async start(): Promise<void> {
+		if (this.isDisposed) return;
+		if (this.stopPromise) {
+			await this.stopPromise;
+			if (this.isDisposed) return;
+		}
 		if (this.state === "listening" || this.state === "connecting") return;
+
+		const myStartToken = ++this.startSessionToken;
+		const claimResult = globalDictationTabLock.claim(this.ownerId, (reason) => {
+			if (this.isDisposed) return;
+			const notice =
+				reason === "other_tab"
+					? "Диктовка остановлена — микрофон открыт в другой вкладке"
+					: "Диктовка перенесена в другое окно";
+			logger.info(`[DENTE Voice] ${notice}`);
+			void this.stop();
+			this.emitError(notice);
+		});
+		if (!claimResult.acquired) {
+			const busyMsg = "Микрофон уже используется в другой вкладке. Остановите запись там и нажмите «Повторить».";
+			this.setState("error");
+			this.emitError(busyMsg);
+			throw new Error(busyMsg);
+		}
 
 		this.recordingId = `rec_${Date.now()}_${++UnifiedAudioClient.sessionCounter}`;
 		this.chunkIndex = 0;
 		this.setState("connecting");
 
+		const streamManager = new AudioStreamManager({
+			targetSampleRate: 16000,
+			chunkSize: 2048,
+			filterOptions: this.options.filterOptions,
+			vadOptions: this.options.vadOptions,
+			onPcmChunk: (pcm, rms, _sampleRate) => this.handleIncomingAudioPcm(pcm, rms),
+			onSilenceTimeout: (collectedPcm, durationMs) => {
+				void this.handleSilenceTimeoutChunk(collectedPcm, durationMs);
+			},
+			onRmsUpdate: (rms, isSpeaking) => this.emitRmsUpdate(rms, isSpeaking),
+		});
+		this.streamManager = streamManager;
+
 		try {
-			this.streamManager = new AudioStreamManager({
-				targetSampleRate: 16000,
-				chunkSize: 2048,
-				filterOptions: this.options.filterOptions,
-				vadOptions: this.options.vadOptions,
-				onPcmChunk: (pcm, rms, _sampleRate) => this.handleIncomingAudioPcm(pcm, rms),
-				onSilenceTimeout: (collectedPcm, durationMs) => {
-					void this.handleSilenceTimeoutChunk(collectedPcm, durationMs);
-				},
-				onRmsUpdate: (rms, isSpeaking) => this.emitRmsUpdate(rms, isSpeaking),
-			});
-			await this.streamManager.start();
-			await this.initModeBackend(this.currentMode);
+			await streamManager.start();
+			if (this.isDisposed || this.startSessionToken !== myStartToken || this.state !== "connecting") {
+				streamManager.dispose();
+				if (this.streamManager === streamManager) this.streamManager = null;
+				globalDictationTabLock.release(this.ownerId);
+				return;
+			}
+			await this.initModeBackend(this.currentMode, myStartToken);
+			if (this.isDisposed || this.startSessionToken !== myStartToken || this.state !== "listening") {
+				return;
+			}
 			void soundFeedback.playMicStart();
 		} catch (error) {
+			globalDictationTabLock.release(this.ownerId);
 			const err = error instanceof Error ? error : new Error(String(error));
-			if (this.streamManager) {
-				this.streamManager.dispose();
+			streamManager.dispose();
+			if (this.streamManager === streamManager) {
 				this.streamManager = null;
 			}
 			this.vadDetector.reset();
 			this.transport.cleanupBackend();
-			this.emitError(err);
-			this.setState("error");
+			if (!this.isDisposed && this.startSessionToken === myStartToken) {
+				this.emitError(err);
+				this.setState("error");
+			}
 			throw err;
 		}
 	}
@@ -268,9 +315,24 @@ export class UnifiedAudioClient {
 		}
 	}
 
-	private async initModeBackend(mode: UnifiedAudioMode): Promise<void> {
+	private async initModeBackend(mode: UnifiedAudioMode, startToken?: number): Promise<void> {
+		const isStale = () =>
+			this.isDisposed || (startToken !== undefined && this.startSessionToken !== startToken);
+		if (isStale()) return;
+
 		if (mode === "gemini_live") {
 			const wsReady = await this.transport.startGeminiLiveWs();
+			if (isStale()) {
+				this.transport.cleanupBackend();
+				return;
+			}
+			if (this.state === "error") {
+				if (this.streamManager) {
+					this.streamManager.dispose();
+					this.streamManager = null;
+				}
+				return;
+			}
 			if (!wsReady && this.options.autoFallback) {
 				await this.fallbackToNextMode("Потоковое подключение недоступно");
 				return;
@@ -280,6 +342,7 @@ export class UnifiedAudioClient {
 					this.streamManager.dispose();
 					this.streamManager = null;
 				}
+				globalDictationTabLock.release(this.ownerId);
 				this.setState("error");
 				this.emitError("Не удалось подключиться к потоковой диктовке.");
 				return;
@@ -287,6 +350,7 @@ export class UnifiedAudioClient {
 			this.setState("listening");
 		} else if (mode === "server_whisper" || mode === "on_device_stt") {
 			if (!this.streamManager) {
+				globalDictationTabLock.release(this.ownerId);
 				this.setState("error");
 				this.emitError("Микрофон не запущен. Разрешите доступ к микрофону и повторите.");
 				return;
@@ -294,7 +358,9 @@ export class UnifiedAudioClient {
 			this.setState("listening");
 		} else if (mode === "browser_speech") {
 			this.transport.startBrowserSpeechRecognition();
-			this.setState("listening");
+			if (this.state !== "error") {
+				this.setState("listening");
+			}
 		}
 	}
 
@@ -310,12 +376,13 @@ export class UnifiedAudioClient {
 		if (prevMode === "gemini_live") {
 			nextMode = "server_whisper";
 		} else if (prevMode === "server_whisper") {
-			nextMode = "on_device_stt";
+			nextMode = "browser_speech";
 		} else if (prevMode === "on_device_stt") {
 			nextMode = "browser_speech";
 		} else {
+			globalDictationTabLock.release(this.ownerId);
 			this.setState("error");
-			this.emitError(`Все режимы распознавания исчерпаны: ${reason}`);
+			this.emitError("Не удалось распознать речь — проверьте связь и нажмите «Повторить».");
 			return;
 		}
 
@@ -346,6 +413,18 @@ export class UnifiedAudioClient {
 	private appendFinalText(text: string): void {
 		const clean = text.trim();
 		if (!clean) return;
+		const normalized = clean.toLowerCase().replace(/[.,!?;:\s]+/g, " ").trim();
+		if (
+			normalized &&
+			this.replayDedupUntilMs > Date.now() &&
+			normalized === this.lastFinalSegmentNorm
+		) {
+			return;
+		}
+		if (this.replayDedupUntilMs > 0 && normalized !== this.lastFinalSegmentNorm) {
+			this.replayDedupUntilMs = 0;
+		}
+		this.lastFinalSegmentNorm = normalized;
 		this.accumulatedText = appendSentenceToTranscript(this.accumulatedText, clean);
 
 		if (typeof window !== "undefined" && this.options.persistDraftKey) {
@@ -360,6 +439,8 @@ export class UnifiedAudioClient {
 	public clearTranscript(): void {
 		this.accumulatedText = "";
 		this.interimText = "";
+		this.lastFinalSegmentNorm = "";
+		this.replayDedupUntilMs = 0;
 		if (typeof window !== "undefined" && this.options.persistDraftKey) {
 			safeLocalStorageRemoveItem(this.options.persistDraftKey);
 		}
@@ -369,7 +450,11 @@ export class UnifiedAudioClient {
 
 	public stop(): Promise<string> {
 		if (this.stopPromise) return this.stopPromise;
-		if (this.state === "idle") return Promise.resolve(this.getTranscript());
+		if (this.state === "idle") {
+			globalDictationTabLock.release(this.ownerId);
+			return Promise.resolve(this.getTranscript());
+		}
+		this.startSessionToken += 1;
 		this.setState("processing");
 
 		const activeStop = (async (): Promise<string> => {
@@ -390,6 +475,7 @@ export class UnifiedAudioClient {
 				this.interimText = "";
 				this.emitInterimText("");
 				this.setState("idle");
+				globalDictationTabLock.release(this.ownerId);
 				void soundFeedback.playMicStop();
 				this.stopPromise = null;
 			}
@@ -400,6 +486,7 @@ export class UnifiedAudioClient {
 	}
 
 	public cancel(): void {
+		this.startSessionToken += 1;
 		if (this.streamManager) {
 			this.streamManager.dispose();
 			this.streamManager = null;
@@ -410,6 +497,7 @@ export class UnifiedAudioClient {
 		this.interimText = "";
 		this.emitInterimText("");
 		this.setState("idle");
+		globalDictationTabLock.release(this.ownerId);
 	}
 
 	public dispose(): void {
@@ -453,6 +541,10 @@ export class UnifiedAudioClient {
 
 	private emitRmsUpdate(rms: number, isSpeaking: boolean): void {
 		for (const listener of this.listeners) listener.onRmsUpdate?.(rms, isSpeaking);
+	}
+
+	private emitReconnectChange(isReconnecting: boolean): void {
+		for (const listener of this.listeners) listener.onReconnectChange?.(isReconnecting);
 	}
 
 	private emitError(error: Error | string): void {

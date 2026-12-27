@@ -21,7 +21,7 @@ export const ChairsideThoughtStream: React.FC<ChairsideThoughtStreamProps> = ({
           <Sparkles size={13} className="text-[var(--primary-text,var(--primary))] shrink-0" />
           <span>Ассистент</span>
         </span>
-        <span className="text-[var(--muted)] min-w-0 break-words">Назовите жалобы или выберите сценарий</span>
+        <span className="text-[var(--muted)] min-w-0 break-words">Назовите жалобы или выберите подсказку</span>
       </div>
     );
   }

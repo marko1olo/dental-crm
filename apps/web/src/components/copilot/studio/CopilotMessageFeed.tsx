@@ -116,7 +116,7 @@ export const CopilotMessageFeed: React.FC<CopilotMessageFeedProps> = ({
   };
 
   return (
-    <div className="copilot-chat-messages-container flex-1 min-h-0 overflow-y-auto px-3 sm:px-5 pt-2 pb-4 sm:pt-3.5 sm:pb-5 space-y-2 sm:space-y-2.5">
+    <div className="copilot-chat-messages-container flex-1 min-h-0 overflow-y-auto px-3 sm:px-5 pt-4 pb-5 space-y-2.5">
       <CopilotVisitClinicalDigest
         activeTooth={activeTooth}
         patientId={patientId}
@@ -137,7 +137,7 @@ export const CopilotMessageFeed: React.FC<CopilotMessageFeedProps> = ({
               "copilot-message-bubble max-w-full sm:max-w-[92%] p-2.5 sm:p-3.5 rounded-2xl text-xs leading-relaxed",
               m.role === "user"
                 ? "copilot-message-user bg-[var(--paper-soft)] border border-[var(--line)] text-[var(--ink)]"
-                : "copilot-message-assistant bg-[var(--paper)] border border-[var(--line)] shadow-sm max-md:bg-transparent max-md:border-0 max-md:shadow-none max-md:rounded-none max-md:p-0 text-[var(--ink)]",
+                : "copilot-message-assistant bg-[var(--paper)] border border-[var(--line)] shadow-sm text-[var(--ink)]",
             ].join(" ")}
           >
             {m.isOfflineFallback && (

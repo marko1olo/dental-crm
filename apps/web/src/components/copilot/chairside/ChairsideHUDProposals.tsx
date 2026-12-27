@@ -89,8 +89,8 @@ export const ChairsideHUDProposals: React.FC<ChairsideHUDProposalsProps> = ({
         className="chairside-hud-empty-proposals p-4 rounded-xl border border-dashed border-[var(--line)] text-center text-xs text-[var(--muted)]"
         data-testid="chairside-empty-proposals"
       >
-        <p className="m-0 font-medium text-[var(--ink)]">Нет активных клинических предложений</p>
-        <p className="mt-1 mb-0 text-[11px]">Назовите зуб или жалобы в микрофон, либо выберите клинический сценарий выше.</p>
+        <p className="m-0 font-medium text-[var(--ink)]">Пока нет записей в карте</p>
+        <p className="mt-1 mb-0 text-[11px]">Назовите зуб или жалобы в микрофон или выберите подсказку выше.</p>
       </div>
     );
   }

@@ -82,9 +82,9 @@
 }
 
 .chairside-hud-preset-chip {
-  min-height: 26px;
-  height: 26px;
-  padding: 0 8px;
+  min-height: 32px;
+  height: 32px;
+  padding: 0 10px;
   border-radius: 6px;
   background-color: var(--paper-strong);
   border: 1px solid var(--line);

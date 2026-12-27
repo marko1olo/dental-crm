@@ -63,7 +63,8 @@ export const CopilotVoiceStenographer: React.FC<CopilotVoiceStenographerProps> =
 
   const {
     isRecording: isListening,
-    mode: activeAudioMode,
+    isReconnecting,
+    statusLabel: voiceStatusLabel,
     audioLevel,
     streamManager,
     speechHealth,
@@ -74,18 +75,33 @@ export const CopilotVoiceStenographer: React.FC<CopilotVoiceStenographerProps> =
     toggleDictation: toggleListening,
     stopDictation: stopListening,
     startDictation: startListening,
+    retryDictation: retryListening,
     clearTranscript,
-  } = useUnifiedDictation({ autoFallback: true });
+  } = useUnifiedDictation({ autoFallback: true, patientId });
 
   const wasOpenRef = useRef(false);
+  const prevPatientIdRef = useRef<string | undefined>(patientId);
+  useEffect(() => {
+    if (prevPatientIdRef.current === patientId) return;
+    prevPatientIdRef.current = patientId;
+    void stopListening();
+    clearTranscript();
+    setManualDraft("");
+    setIsEditingManually(false);
+  }, [patientId, stopListening, clearTranscript]);
+
   useEffect(() => {
     if (isOpen && !embedded && !wasOpenRef.current) {
       wasOpenRef.current = true;
       void startListening();
     } else if (!isOpen) {
+      if (wasOpenRef.current) {
+        void stopListening();
+        clearTranscript();
+      }
       wasOpenRef.current = false;
     }
-  }, [isOpen, embedded, startListening]);
+  }, [isOpen, embedded, startListening, stopListening, clearTranscript]);
 
   const fullText = fullTranscript || (finalText ? `${finalText} ${interimText}`.trim() : interimText);
 
@@ -234,9 +250,11 @@ export const CopilotVoiceStenographer: React.FC<CopilotVoiceStenographerProps> =
               {[
                 patientName.trim(),
                 activeTooth ? `Зуб ${activeTooth}` : "",
-                activeAudioMode === "browser_speech" || (speechHealth.checked && !speechHealth.cloudReady)
-                  ? "Локальная диктовка"
-                  : "Диктовка готова",
+                isReconnecting
+                  ? "Переподключаю…"
+                  : speechHealth.checked && !speechHealth.cloudReady
+                    ? "Резервная диктовка"
+                    : voiceStatusLabel,
               ].filter(Boolean).join(" • ")}
             </p>
           </div>
@@ -320,8 +338,18 @@ export const CopilotVoiceStenographer: React.FC<CopilotVoiceStenographerProps> =
         </div>
 
         {voiceError && (
-          <div className="text-xs text-[var(--danger)] px-2 py-1 bg-[var(--danger-soft)] rounded">
-            {voiceError}
+          <div className="flex items-center justify-between gap-2 text-xs text-[var(--danger)] px-2.5 py-1.5 bg-[var(--danger-soft)] rounded-lg">
+            <span className="min-w-0 break-words">{voiceError}</span>
+            <DenteButton
+              type="button"
+              variant="secondary"
+              size="sm"
+              onClick={() => void retryListening()}
+              className="shrink-0 max-md:min-h-[44px]"
+              data-testid="stenographer-voice-retry-btn"
+            >
+              Повторить
+            </DenteButton>
           </div>
         )}
 

@@ -173,12 +173,16 @@ export const AmbientVisitBar: React.FC<AmbientVisitBarProps> = ({
 	const resolvedSpecialty = toDentalSpecialty(specialty);
 	const {
 		isRecording,
-		state: audioState,
+		isReconnecting,
+		statusLabel: voiceStatusLabel,
+		error: voiceError,
 		interimText,
 		fullTranscript,
 		audioLevel,
 		speechHealth,
 		toggleDictation,
+		stopDictation,
+		retryDictation,
 		clearTranscript,
 	} = useUnifiedDictation({
 		context: "visit",
@@ -187,7 +191,18 @@ export const AmbientVisitBar: React.FC<AmbientVisitBarProps> = ({
 		specialty: resolvedSpecialty,
 		autoFallback: true,
 	});
-	const isConnecting = audioState === "connecting";
+	const isConnecting = voiceStatusLabel === "Подключаю микрофон…";
+
+	const prevContextKeyRef = React.useRef<string>(`${patientId ?? ""}:${visitId ?? ""}`);
+	useEffect(() => {
+		const nextKey = `${patientId ?? ""}:${visitId ?? ""}`;
+		if (prevContextKeyRef.current === nextKey) return;
+		prevContextKeyRef.current = nextKey;
+		void stopDictation();
+		clearTranscript();
+		setProposal(null);
+		setLastAppliedSummary(null);
+	}, [patientId, visitId, stopDictation, clearTranscript]);
 
 	useEffect(() => {
 		const trimmed = fullTranscript.trim();
@@ -200,7 +215,7 @@ export const AmbientVisitBar: React.FC<AmbientVisitBarProps> = ({
 	}, [fullTranscript]);
 
 	const isFallbackSpeech = speechHealth.checked && !speechHealth.cloudReady;
-	const activeEngineLabel = isFallbackSpeech ? "Локальная диктовка" : "Диктовка готова";
+	const activeEngineLabel = isFallbackSpeech ? "Резервная диктовка" : voiceStatusLabel;
 
 	const handleConfirmProposal = useCallback(() => {
 		if (!proposal) return;
@@ -345,7 +360,7 @@ export const AmbientVisitBar: React.FC<AmbientVisitBarProps> = ({
 									transform: `scale(${1 + Math.min(0.45, audioLevel * 0.4)})`,
 								}}
 							/>
-							<span className="truncate">{liveSnippet || "Запись приёма..."}</span>
+							<span className="truncate">{liveSnippet || (isReconnecting ? "Переподключаю…" : "Слушаю…")}</span>
 						</span>
 					)}
 					{!isRecording && lastAppliedSummary && (
@@ -400,7 +415,7 @@ export const AmbientVisitBar: React.FC<AmbientVisitBarProps> = ({
 						title={`${activeEngineLabel} — для формулы, дневника и сметы`}
 						leftIcon={isRecording ? <MicOff size={14} /> : <Mic size={14} />}
 					>
-						{isRecording ? "Стоп записи" : isConnecting ? "Подключение" : "Голос приёма"}
+						{isRecording ? "Стоп записи" : isReconnecting ? "Переподключаю…" : isConnecting ? "Подключаю…" : "Голос приёма"}
 					</DenteButton>
 				</div>
 
@@ -525,7 +540,7 @@ export const AmbientVisitBar: React.FC<AmbientVisitBarProps> = ({
 					data-testid="ambient-voice-toggle-btn"
 					leftIcon={isRecording ? <MicOff size={15} /> : <Mic size={15} />}
 				>
-					{isRecording ? "Стоп записи" : isConnecting ? "Подключение" : "Голос приёма"}
+					{isRecording ? "Стоп записи" : isReconnecting ? "Переподключаю…" : isConnecting ? "Подключаю…" : "Голос приёма"}
 				</DenteButton>
 
 				{(!compactMobile ||
@@ -546,7 +561,7 @@ export const AmbientVisitBar: React.FC<AmbientVisitBarProps> = ({
 									}}
 								/>
 								<span className="truncate">
-									{liveSnippet || "Голосовая запись приёма..."}
+									{liveSnippet || (isReconnecting ? "Переподключаю…" : "Слушаю…")}
 								</span>
 							</span>
 						) : lastAppliedSummary ? (
@@ -596,6 +611,24 @@ export const AmbientVisitBar: React.FC<AmbientVisitBarProps> = ({
 								>
 									{localSpoolText}
 								</DenteBadge>
+							</span>
+						)}
+						{voiceError && !isRecording && (
+							<span
+								className="inline-flex items-center gap-1.5 text-xs text-[var(--danger)]"
+								data-testid="ambient-voice-error"
+							>
+								<span className="truncate">{voiceError}</span>
+								<DenteButton
+									type="button"
+									variant="ghost"
+									size="sm"
+									onClick={() => void retryDictation()}
+									className="shrink-0 max-md:min-h-[44px]"
+									data-testid="ambient-voice-retry-btn"
+								>
+									Повторить
+								</DenteButton>
 							</span>
 						)}
 					</div>

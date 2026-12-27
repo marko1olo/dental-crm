@@ -58,9 +58,31 @@ export interface AudioTransportHost {
 	getOfflineQueue(): VoiceOfflineQueue;
 	onInterimTranscript(text: string): void;
 	onFinalSegment(text: string): void;
+	onReconnectStateChange?(isReconnecting: boolean): void;
+	onSegmentReplayStarted?(): void;
 	onProviderFallback(reason: string): Promise<void>;
 	onFatalSpeechError(message: string): void;
 	onOfflineRecordSaved(record: PendingTranscriptionRecord): void;
+}
+
+const SPEECH_TICKET_TIMEOUT_MS = 8_000;
+
+export function formatSpeechHttpErrorRu(status: number, context: "live" | "chunk"): string {
+	if (status === 401) {
+		return "Сессия истекла — войдите снова и повторите диктовку.";
+	}
+	if (status === 403) {
+		return context === "live"
+			? "Нет доступа к голосовой диктовке. Проверьте права роли или настройки приватности."
+			: "Запрещена отправка записи для этой роли или режима приватности.";
+	}
+	if (status === 429) {
+		return "Слишком много запросов к диктовке — подождите пару секунд и нажмите «Повторить».";
+	}
+	if (status >= 500) {
+		return "Сервер распознавания временно недоступен — нажмите «Повторить».";
+	}
+	return "Не удалось запустить распознавание речи — нажмите «Повторить».";
 }
 
 const INTERIM_MESSAGE_TYPES = new Set(["interim_token", "interim_transcript", "transcript_interim", "interim"]);
@@ -123,6 +145,25 @@ export class AudioStreamTransport {
 	private reconnectAttempts = 0;
 	private reconnectTimer: ReturnType<typeof setTimeout> | null = null;
 	private wsConnectTimeoutTimer: ReturnType<typeof setTimeout> | null = null;
+	private ticketAbortController: AbortController | null = null;
+	private ticketTimeoutTimer: ReturnType<typeof setTimeout> | null = null;
+
+	private setReconnecting(value: boolean): void {
+		if (this.isReconnecting === value) return;
+		this.isReconnecting = value;
+		this.host.onReconnectStateChange?.(value);
+	}
+
+	private clearTicketRequest(): void {
+		if (this.ticketTimeoutTimer) {
+			clearTimeout(this.ticketTimeoutTimer);
+			this.ticketTimeoutTimer = null;
+		}
+		if (this.ticketAbortController) {
+			this.ticketAbortController.abort();
+			this.ticketAbortController = null;
+		}
+	}
 
 	constructor(host: AudioTransportHost) {
 		this.host = host;
@@ -214,6 +255,15 @@ export class AudioStreamTransport {
 		const visitUuid = toCleanUuid(opts.visitId);
 
 		let ticket = "";
+		this.clearTicketRequest();
+		const ticketController = typeof AbortController !== "undefined" ? new AbortController() : null;
+		this.ticketAbortController = ticketController;
+		if (ticketController) {
+			this.ticketTimeoutTimer = setTimeout(() => {
+				this.ticketTimeoutTimer = null;
+				ticketController.abort();
+			}, SPEECH_TICKET_TIMEOUT_MS);
+		}
 		try {
 			const ticketResponse = await fetch(resolveApiUrl("/api/v1/speech/live/ticket"), {
 				method: "POST",
@@ -226,9 +276,20 @@ export class AudioStreamTransport {
 					...(opts.specialty ? { specialty: opts.specialty } : {}),
 					sampleRate: 16000,
 				}),
+				...(ticketController ? { signal: ticketController.signal } : {}),
 			});
+			if (this.ticketTimeoutTimer) {
+				clearTimeout(this.ticketTimeoutTimer);
+				this.ticketTimeoutTimer = null;
+			}
+			if (this.ticketAbortController === ticketController) {
+				this.ticketAbortController = null;
+			}
 			if (!ticketResponse.ok) {
 				logger.warn(`[DENTE Voice] Speech live ticket rejected with status ${ticketResponse.status}`);
+				if (ticketResponse.status === 401 || ticketResponse.status === 403 || ticketResponse.status === 429) {
+					this.host.onFatalSpeechError(formatSpeechHttpErrorRu(ticketResponse.status, "live"));
+				}
 				return false;
 			}
 			const rawTicketJson: unknown = await ticketResponse.json();
@@ -237,7 +298,25 @@ export class AudioStreamTransport {
 				? (readStringField(ticketPayload, "ticket")?.trim() ?? "")
 				: "";
 		} catch (ticketErr) {
+			if (this.ticketTimeoutTimer) {
+				clearTimeout(this.ticketTimeoutTimer);
+				this.ticketTimeoutTimer = null;
+			}
+			if (this.ticketAbortController === ticketController) {
+				this.ticketAbortController = null;
+			}
+			if (ticketController?.signal.aborted && this.host.getIsDisposed()) {
+				return false;
+			}
 			logger.warn("[DENTE Voice] Speech live ticket request failed:", ticketErr);
+			return false;
+		}
+
+		if (
+			this.host.getIsDisposed() ||
+			this.host.getMode() !== "gemini_live" ||
+			(this.host.getState() !== "connecting" && this.host.getState() !== "listening")
+		) {
 			return false;
 		}
 
@@ -300,8 +379,13 @@ export class AudioStreamTransport {
 							return;
 						}
 						if (INTERIM_MESSAGE_TYPES.has(msgType)) {
+							if (TtsPlaybackGate.isMicLocked()) return;
 							this.host.onInterimTranscript(readStringField(rawData, "text") ?? "");
 						} else if (FINAL_MESSAGE_TYPES.has(msgType)) {
+							if (TtsPlaybackGate.isMicLocked()) {
+								this.host.onInterimTranscript("");
+								return;
+							}
 							const text = readStringField(rawData, "text") ?? readStringField(rawData, "finalText") ?? "";
 							if (text.trim()) this.host.onFinalSegment(text.trim());
 							this.host.onInterimTranscript("");
@@ -341,12 +425,16 @@ export class AudioStreamTransport {
 						if (opts.autoFallback && this.host.getState() === "listening" && !this.host.getIsDisposed()) {
 							const reason =
 								event.code === 4001
-									? "Требуется повторная авторизация потока диктовки"
+									? "Сессия диктовки истекла — войдите снова"
 									: event.code === 4002
-										? "Для диктовки требуется настроенный ключ провайдера"
+										? "Серверный ключ диктовки не настроен"
 										: event.code === 4003
-											? "Облачная диктовка отключена политикой приватности клиники"
-											: "Превышена квота потоковой диктовки";
+											? "Облачная диктовка отключена настройкой приватности"
+											: "Лимит диктовки исчерпан — повторите позже";
+							if (event.code === 4001 || event.code === 4003) {
+								this.host.onFatalSpeechError(reason);
+								return;
+							}
 							void this.host.onProviderFallback(reason);
 						} else if (!this.host.getIsDisposed()) {
 							this.host.onFatalSpeechError("Соединение с диктовкой закрыто сервером.");
@@ -395,7 +483,7 @@ export class AudioStreamTransport {
 			return false;
 		}
 
-		this.isReconnecting = true;
+		this.setReconnecting(true);
 		this.reconnectAttempts++;
 		this.detachAndCloseSocket(false);
 
@@ -405,18 +493,21 @@ export class AudioStreamTransport {
 
 		const connected = await this.startGeminiLiveWs();
 		if (connected && this.ws && this.ws.readyState === WebSocket.OPEN) {
-			this.isReconnecting = false;
+			this.setReconnecting(false);
 			this.reconnectAttempts = 0;
 			if (this.reconnectTimer) {
 				clearTimeout(this.reconnectTimer);
 				this.reconnectTimer = null;
+			}
+			if (this.pcmRingBuffer.length > 0) {
+				this.host.onSegmentReplayStarted?.();
 			}
 			const flushed = this.flushBufferedPcmChunks();
 			logger.info(`[DENTE Voice] WebSocket reconnected successfully. Flushed ${flushed} buffered audio chunks without speech loss.`);
 			return true;
 		}
 
-		this.isReconnecting = false;
+		this.setReconnecting(false);
 		if (this.host.getState() === "listening" && !this.host.getIsDisposed() && this.reconnectAttempts < opts.maxReconnectAttempts) {
 			const backoff = Math.min(opts.reconnectBackoffMs * Math.pow(1.5, this.reconnectAttempts - 1), 5000);
 			if (this.reconnectTimer) clearTimeout(this.reconnectTimer);
@@ -469,10 +560,18 @@ export class AudioStreamTransport {
 				{
 					credentials: "include",
 					idempotencyKey: generateUuidV7(),
+					useAbortTimeout: true,
 				},
 			);
 
-			if (!response.ok) throw new Error(`Voice backend returned status ${response.status}`);
+			if (!response.ok) {
+				const ruMessage = formatSpeechHttpErrorRu(response.status, "chunk");
+				if (response.status === 401 || response.status === 403) {
+					this.host.onFatalSpeechError(ruMessage);
+					return;
+				}
+				throw new Error(ruMessage);
+			}
 			const rawJson: unknown = await response.json();
 			const data = unwrapEnvelope(rawJson);
 			const chunkTranscript =
@@ -513,7 +612,7 @@ export class AudioStreamTransport {
 		const SpeechRec = win.SpeechRecognition || win.webkitSpeechRecognition;
 		if (!SpeechRec) {
 			logger.warn("[DENTE Voice] Browser speech recognition not supported in this environment");
-			this.host.onFatalSpeechError("Голосовой ввод браузера не поддерживается в данном окружении");
+			this.host.onFatalSpeechError("Голосовой ввод браузера недоступен в этом окне. Используйте текстовый ввод.");
 			return;
 		}
 
@@ -558,11 +657,7 @@ export class AudioStreamTransport {
 			recognition.start();
 		} catch (err) {
 			logger.warn("[DENTE Voice] Failed to initialize Web Speech Recognition:", err);
-			this.host.onFatalSpeechError(
-				err instanceof Error
-					? `Не удалось запустить распознавание речи браузера: ${err.message}`
-					: "Не удалось запустить распознавание речи браузера",
-			);
+			this.host.onFatalSpeechError("Не удалось запустить распознавание речи. Проверьте доступ к микрофону и повторите.");
 		}
 	}
 
@@ -588,8 +683,9 @@ export class AudioStreamTransport {
 			clearTimeout(this.reconnectTimer);
 			this.reconnectTimer = null;
 		}
+		this.clearTicketRequest();
 		this.clearConnectTimeout();
-		this.isReconnecting = false;
+		this.setReconnecting(false);
 		this.reconnectAttempts = 0;
 		this.detachAndCloseSocket(true);
 

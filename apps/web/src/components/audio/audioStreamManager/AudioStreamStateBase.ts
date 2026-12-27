@@ -27,6 +27,8 @@ export abstract class AudioStreamStateBase {
 	public readonly sessionManager: AudioSessionManager;
 	public readonly vadDetector: AudioVadDetector;
 	protected isFlushing = false;
+	protected isDisposed = false;
+	protected startGeneration = 0;
 
 	constructor(config: ResolvedAudioStreamManagerConfig) {
 		this.config = config;

@@ -396,13 +396,12 @@ body:has(.copilot-studio-overlay) .copilot-trigger-btn {
   .copilot-chat-messages-container { padding: 10px 12px; gap: 8px; }
   .copilot-message-bubble { padding: 10px 12px; }
   .copilot-message-assistant {
-    max-width: 100%;
-    width: 100%;
-    padding: 2px 0;
-    border: none;
-    border-radius: 0;
-    background-color: transparent;
-    box-shadow: none;
+    max-width: 96%;
+    padding: 10px 12px;
+    border: 1px solid var(--line, rgba(15, 118, 110, 0.15));
+    border-radius: 14px;
+    background-color: var(--paper, #ffffff);
+    box-shadow: 0 1px 2px rgba(0, 0, 0, 0.04);
   }
   .copilot-primary-cta { height: 48px; min-height: 48px; font-size: 13px; }
   .copilot-tool-execution-card .copilot-primary-cta { min-height: 44px; height: 44px; padding: 0 10px; font-size: 13px; }

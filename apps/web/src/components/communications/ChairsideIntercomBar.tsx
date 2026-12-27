@@ -30,28 +30,30 @@ export const ChairsideIntercomBar: React.FC<ChairsideIntercomBarProps> = ({
 			</div>
 
 			<div className="relative shrink-0">
-				<div className="inline-flex rounded-xl shadow-xs overflow-hidden border border-[var(--teal)]/40 bg-[var(--paper)]">
+				<div className="inline-flex items-stretch rounded-xl overflow-hidden border border-[var(--line)] bg-[var(--paper)]">
 					<DenteButton
 						type="button"
 						size="sm"
 						variant={pingState.activePingKey === "call_assistant" ? "primary" : "secondary"}
 						disabled={pingState.isSending}
 						onClick={() => pingState.handlePing("call_assistant", "помощь на приёме")}
-						className="!rounded-r-none !border-0 max-md:px-2.5 max-md:h-[42px] max-md:min-h-[42px]"
+						style={{ borderWidth: 0, borderRadius: 0 }}
+						className="shadow-none max-md:px-3 max-md:h-11 max-md:min-h-[44px]"
 						title="Срочно вызвать ассистента к установке"
 						data-testid="chairside-call-assistant-btn"
 						leftIcon={<User className="w-4 h-4 shrink-0" />}
 					>
-						<span className="hidden sm:inline">Нужен ассистент</span>
+						<span className="hidden sm:inline">Позвать ассистента</span>
 						{/* MOBILE ALTERNATIVE: компактная подпись той же кнопки на <=640px */}
-						<span className="sm:hidden">Ассистент</span>
+						<span className="sm:hidden">Позвать</span>
 					</DenteButton>
 					<DenteButton
 						type="button"
 						size="sm"
 						variant="secondary"
 						onClick={() => pingState.setShowReasonsDropdown((v) => !v)}
-						className="!rounded-l-none !border-0 !border-l !border-[var(--teal)]/30 !px-2 max-md:min-w-[36px] max-md:px-1.5 max-md:h-[42px] max-md:min-h-[42px]"
+						style={{ borderWidth: "0 0 0 1px", borderRadius: 0 }}
+						className="border-[var(--line)] shadow-none px-2 max-md:min-w-[44px] max-md:px-0 max-md:h-11 max-md:min-h-[44px]"
 						title="Выбрать повод вызова ассистента по клинической специальности"
 						aria-label="Выбрать повод вызова ассистента"
 						leftIcon={<ChevronDown className="w-4 h-4 shrink-0 text-current" />}
