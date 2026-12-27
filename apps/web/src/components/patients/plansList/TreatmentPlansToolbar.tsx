@@ -86,7 +86,7 @@ export const TreatmentPlansToolbar: React.FC<TreatmentPlansToolbarProps> = React
 					className={`dente-segmented-item ${statusFilter === "completed" ? "active" : ""}`}
 					data-testid="filter-plans-completed"
 				>
-					Завершен ({items.filter((i) => i.status === "completed").length})
+					Завершён ({items.filter((i) => i.status === "completed").length})
 				</DenteButton>
 			</div>
 
@@ -96,7 +96,7 @@ export const TreatmentPlansToolbar: React.FC<TreatmentPlansToolbarProps> = React
 						type="text"
 						value={searchQuery}
 						onChange={(e) => onSearchQueryChange(e.target.value)}
-						placeholder="Поиск по услуге или зубу..."
+						placeholder="Поиск по услуге или зубу"
 						className="dente-search-input text-xs"
 						data-testid="plans-search-input"
 						leftIcon={<Search className="w-4 h-4 shrink-0" aria-hidden="true" />}
@@ -119,7 +119,7 @@ export const TreatmentPlansToolbar: React.FC<TreatmentPlansToolbarProps> = React
 				{onNewPlanItem && (
 					<DenteButton
 						type="button"
-						variant="primary"
+						variant="secondary"
 						size="sm"
 						onClick={onNewPlanItem}
 						className="px-3 text-xs font-semibold gap-1 shrink-0"

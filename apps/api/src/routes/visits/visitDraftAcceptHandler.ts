@@ -48,9 +48,6 @@ export async function handleAcceptVisitDraft(
 
 	let result: Awaited<ReturnType<typeof acceptVisitDraftInDb>>;
 	try {
-		if (process.env.DENTAL_MOCK_ACCEPT_VISIT_DRAFT_ERROR) {
-			throw new Error(process.env.DENTAL_MOCK_ACCEPT_VISIT_DRAFT_ERROR);
-		}
 		result = await acceptVisitDraftInDb(orgId, outcome.data, tx);
 		if (result?.visit) {
 			await executeVisitCompletionSideEffects({

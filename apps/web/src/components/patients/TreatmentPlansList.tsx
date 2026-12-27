@@ -16,7 +16,16 @@ export const TreatmentPlansList: React.FC<TreatmentPlansListProps> = React.memo(
 		const filteredItems = useMemo(() => {
 			const query = searchQuery.trim().toLowerCase();
 			return items.filter((item) => {
-				if (statusFilter !== "all" && item.status !== statusFilter) return false;
+				if (statusFilter !== "all") {
+					const st = String(item.status);
+					const matches =
+						statusFilter === "proposed"
+							? st === "proposed" || st === "draft"
+							: statusFilter === "approved"
+								? st === "approved" || st === "agreed"
+								: st === statusFilter;
+					if (!matches) return false;
+				}
 				if (query) {
 					const name = (("snapshotServiceName" in item && typeof item.snapshotServiceName === "string" && item.snapshotServiceName) ||
 						("name" in item && typeof item.name === "string" && item.name) || "").toLowerCase();
@@ -36,11 +45,11 @@ export const TreatmentPlansList: React.FC<TreatmentPlansListProps> = React.memo(
 				const unitPrice = it.unitPriceRub ?? ("priceRub" in it && typeof it.priceRub === "number" ? it.priceRub : 0) ?? 0;
 				const discount = it.discountRub ?? 0;
 				const cost = Math.max(0, unitPrice - discount);
+				const st = String(it.status);
+				if (st === "cancelled") continue;
 				totalRub += cost;
-				if (it.status === "completed") completedRub += cost;
-				else if (it.status === "in_progress" || it.status === "approved" || it.status === "proposed") {
-					pendingRub += cost;
-				}
+				if (st === "completed") completedRub += cost;
+				else pendingRub += cost;
 			}
 			return { totalRub, completedRub, pendingRub };
 		}, [items]);

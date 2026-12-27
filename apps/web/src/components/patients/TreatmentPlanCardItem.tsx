@@ -62,9 +62,9 @@ export const TreatmentPlanCardItem: React.FC<TreatmentPlanCardItemProps> = React
 				}}
 			>
 				<div className="flex items-center justify-between gap-2 flex-wrap">
-					<div className="flex items-center gap-1.5 min-w-0">
-						<Stethoscope className="w-3.5 h-3.5 text-[var(--teal)] shrink-0" />
-						<span className="font-bold text-xs text-[var(--ink)] truncate">
+					<div className="flex items-start gap-1.5 min-w-0 flex-1">
+						<Stethoscope className="w-3.5 h-3.5 mt-0.5 text-[var(--teal)] shrink-0" />
+						<span className="font-bold text-xs leading-snug text-[var(--ink)] whitespace-normal break-words">
 							{serviceName}
 						</span>
 					</div>
@@ -85,9 +85,11 @@ export const TreatmentPlanCardItem: React.FC<TreatmentPlanCardItemProps> = React
 						<span className="text-[var(--ink)] font-bold font-mono text-xs">
 							{displayPrice}
 						</span>
-						<span className="inline-flex items-center gap-0.5 text-[10px] text-[var(--primary)] font-medium">
-							<Shield className="w-2.5 h-2.5" /> Согласовано
-						</span>
+						{(item.status === "approved" || String(item.status) === "agreed") && (
+							<span className="inline-flex items-center gap-0.5 text-[10px] text-[var(--primary)] font-medium">
+								<Shield className="w-2.5 h-2.5" /> Согласовано
+							</span>
+						)}
 					</div>
 					{onOpenPlan ? (
 						<DenteButton
