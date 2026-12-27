@@ -393,6 +393,18 @@ export class RostelecomVpbxAdapter implements IRfVpbxProviderAdapter {
 					errorCode: `HTTP_${res.status}`,
 				};
 			}
+			const resultCode = readNumberProp(res.data, ["result"]);
+			if (resultCode !== undefined && resultCode !== 0 && resultCode !== 200) {
+				const msg =
+					readStringProp(res.data, ["resultMessage", "message"]) ?? "Ошибка проверки АТС";
+				return {
+					ok: false,
+					providerCode: "rostelecom",
+					latencyMs,
+					humanMessageRu: `Ростелеком ВАТС отклонил запрос: ${msg}`,
+					errorCode: "VPBX_API_REJECTED",
+				};
+			}
 			return {
 				ok: true,
 				providerCode: "rostelecom",

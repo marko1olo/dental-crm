@@ -6,6 +6,28 @@ import { isSafePublicHttpsUrl } from "../whitelabel/contracts.js";
 export const settingScopeTypeSchema = z.enum(["org", "branch", "workstation", "user"]);
 export type SettingScopeType = z.infer<typeof settingScopeTypeSchema>;
 
+const S3_BUCKET_DNS_RE = /^[a-z0-9][a-z0-9.-]{1,61}[a-z0-9]$/;
+const IPV4_LITERAL_RE = /^\d{1,3}(\.\d{1,3}){3}$/;
+
+/** Validates S3/Yandex/Selectel DNS-compliant bucket names (3..63 chars, no uppercase, traversal, dots/hyphens adjacent, or IP literals). */
+export function isValidS3BucketName(raw: string): boolean {
+	if (raw.length < 3 || raw.length > 63) return false;
+	if (!S3_BUCKET_DNS_RE.test(raw)) return false;
+	if (raw.includes("..") || raw.includes(".-") || raw.includes("-.")) return false;
+	if (IPV4_LITERAL_RE.test(raw)) return false;
+	return true;
+}
+
+/** Пустая строка или строгое DNS-совместимое имя бакета S3 (3–63 символа, строчные латинские буквы, цифры, точка, дефис). */
+export const optionalS3BucketNameSchema = z
+	.string()
+	.trim()
+	.max(63)
+	.refine(
+		(val) => val === "" || isValidS3BucketName(val),
+		"Укажите корректное имя бакета S3 (3–63 символа: строчные латинские буквы, цифры, дефис или точка; без пробелов и путей) или оставьте поле пустым.",
+	);
+
 /** Пустая строка или строгий публичный адрес HTTPS без логина, пароля и внутренних/метадата-хостов. */
 export const optionalHttpsUrlSchema = z
 	.string()

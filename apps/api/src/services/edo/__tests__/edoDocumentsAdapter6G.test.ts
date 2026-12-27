@@ -2,11 +2,13 @@ import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 import {
 	assertSafeUpdXmlText,
+	DiadocEdoAdapter,
 	EdoDocumentError,
 	generateUpd503Xml,
 	loadClinicEdoAdapterInTx,
 	validateAndParseInboundUpd503,
 } from "../edoDocumentsAdapter.js";
+import { ssrfSafeEdoFetch } from "../edoModules/edoHttpTransport.js";
 import { drizzle } from "drizzle-orm/node-postgres";
 import pg from "pg";
 import * as schema from "../../../db/schema/index.js";
@@ -343,9 +345,99 @@ describe("EDO UPD 5.03 Pure XML & XXE Validator (6G)", () => {
 			} finally {
 				await corrupt.close();
 			}
+
+			// allowEnvFallback: false refuses process.env.DIADOC_AUTH_TOKEN completely (fail-closed)
+			const noEnv = makeStubTx({ corruptVault: false });
+			try {
+				await assert.rejects(
+					() =>
+						loadClinicEdoAdapterInTx(
+							noEnv.tx,
+							orgId,
+							"diadoc",
+							undefined,
+							{ allowEnvFallback: false },
+						),
+					(err: unknown) =>
+						err instanceof EdoDocumentError &&
+						err.code === "DIADOC_NOT_CONFIGURED" &&
+						err.statusCode === 501,
+				);
+			} finally {
+				await noEnv.close();
+			}
 		} finally {
 			if (prevAuth === undefined) delete process.env.DIADOC_AUTH_TOKEN;
 			else process.env.DIADOC_AUTH_TOKEN = prevAuth;
 		}
+	});
+
+	it("edoHttpTransport enforces SSOT assertSafeOutboundWebhookUrl (blocks HTTP, metadata IP, and DNS rebinding)", async () => {
+		let fetchCalls = 0;
+		const failFetch: typeof fetch = async () => {
+			fetchCalls += 1;
+			return new Response("{}", { status: 200 });
+		};
+
+		// Metadata IP blocked
+		await assert.rejects(
+			() =>
+				ssrfSafeEdoFetch(
+					"diadoc",
+					"edo:test:meta",
+					"http://169.254.169.254/latest/meta-data/",
+					{ method: "GET" },
+					{ fetchFn: failFetch },
+				),
+			(err: unknown) => err instanceof EdoDocumentError && err.code === "EDO_SSRF_BLOCKED" && err.statusCode === 403,
+		);
+
+		// Plain HTTP blocked in default mode
+		await assert.rejects(
+			() =>
+				ssrfSafeEdoFetch(
+					"diadoc",
+					"edo:test:http",
+					"http://diadoc-api.kontur.ru/GetBox",
+					{ method: "GET" },
+					{ fetchFn: failFetch },
+				),
+			(err: unknown) => err instanceof EdoDocumentError && err.code === "EDO_SSRF_BLOCKED" && err.statusCode === 403,
+		);
+
+		// DNS rebinding to private RFC1918 IP blocked
+		await assert.rejects(
+			() =>
+				ssrfSafeEdoFetch(
+					"diadoc",
+					"edo:test:rebind",
+					"https://evil-edo.example.ru/GetBox",
+					{ method: "GET" },
+					{
+						fetchFn: failFetch,
+						resolveDns: async () => [{ address: "10.0.0.15", family: 4 }],
+					},
+				),
+			(err: unknown) => err instanceof EdoDocumentError && err.code === "EDO_SSRF_BLOCKED" && err.statusCode === 403,
+		);
+
+		assert.equal(fetchCalls, 0);
+
+		// Public HTTPS resolved IP succeeds through DiadocEdoAdapter
+		const adapter = new DiadocEdoAdapter({
+			apiClientId: "cid-1",
+			authToken: "tok-1",
+			boxId: "box-1",
+			transport: {
+				resolveDns: async () => [{ address: "93.184.216.34", family: 4 }],
+				fetchFn: async () => {
+					fetchCalls += 1;
+					return new Response(JSON.stringify({ BoxId: "box-1" }), { status: 200 });
+				},
+			},
+		});
+		const probe = await adapter.healthProbe("11111111-1111-7111-8111-111111111199");
+		assert.equal(probe.ok, true);
+		assert.equal(fetchCalls, 1);
 	});
 });

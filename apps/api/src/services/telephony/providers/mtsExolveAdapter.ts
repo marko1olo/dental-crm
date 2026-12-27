@@ -379,6 +379,7 @@ export class MtsExolveAdapter implements IRfVpbxProviderAdapter {
 						date_from: dateFrom.toISOString(),
 						date_to: dateTo.toISOString(),
 						limit: 1,
+						offset: 0,
 					}),
 				},
 				this.config.transport,

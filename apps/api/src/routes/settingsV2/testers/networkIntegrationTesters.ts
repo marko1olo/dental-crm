@@ -16,12 +16,20 @@ import {
 	parseGatewayBaseUrl,
 } from "../../../speech/speechGatewayResolver.js";
 import { WHATSAPP_GRAPH_API_VERSION } from "../../../services/messaging/whatsappConnectionHub.js";
+import {
+	createRfVpbxAdapter,
+	rfVpbxProviderSchema,
+	type RfVpbxProviderCode,
+	type RfVpbxSpecificConfig,
+	type VpbxHttpTransportOptions,
+} from "../../../services/telephony/providers/index.js";
 import { isPrivateBridgeHost } from "../../systemRoutes/systemHealthHandlers.js";
 import {
 	buildTesterResult,
 	isBlockedMetadataOrLoopbackUrl,
 	probeHttpEndpointWithTimeout,
 	readStringSetting,
+	TESTER_TIMEOUT_MS,
 	type TesterExecutionContext,
 } from "./testerUtils.js";
 
@@ -674,6 +682,242 @@ export async function runMessengersTester(
 	});
 }
 
+async function runRfVpbxHealthTester(
+	ctx: TesterExecutionContext,
+	provider: RfVpbxProviderCode,
+	startedAtMs: number,
+): Promise<ConnectionTestResult> {
+	const existingConfig =
+		ctx.vpbxContext?.providerCode === provider
+			? ctx.vpbxContext.providerConfig
+			: undefined;
+	const overrideKey = ctx.overrides.apiKey?.trim() || "";
+	const overrideUrl = ctx.overrides.endpointUrl?.trim() || "";
+	const transport: VpbxHttpTransportOptions = {
+		fetchFn: ctx.fetchFn,
+		timeoutMs: TESTER_TIMEOUT_MS,
+		...(ctx.vpbxTransport ?? {}),
+	};
+
+	let config: RfVpbxSpecificConfig | null = null;
+	let missingMessageRu = "";
+	const secretsToRedact: string[] = [overrideKey];
+
+	if (provider === "megafon") {
+		const base = existingConfig?.providerCode === "megafon" ? existingConfig : undefined;
+		const crmToken =
+			overrideKey ||
+			base?.crmToken ||
+			ctx.secrets.get("telephony.megafon.crm_token") ||
+			ctx.secrets.get("integrations.telephony.api_key") ||
+			"";
+		const apiUrl =
+			overrideUrl ||
+			base?.apiUrl ||
+			readStringSetting(ctx.settings, "integrations.telephony.megafon.api_url");
+		if (crmToken) secretsToRedact.push(crmToken);
+		if (!crmToken) {
+			missingMessageRu = "Токен МегаФон ВАТС не задан в настройках клиники.";
+		} else if (!apiUrl) {
+			missingMessageRu = "Укажите персональный адрес МегаФон ВАТС (megapbx.ru) в настройках телефонии.";
+		} else {
+			config = {
+				providerCode: "megafon",
+				crmToken,
+				apiUrl,
+				...(base?.defaultExtension ? { defaultExtension: base.defaultExtension } : {}),
+				transport,
+			};
+		}
+	} else if (provider === "beeline") {
+		const base = existingConfig?.providerCode === "beeline" ? existingConfig : undefined;
+		const apiToken =
+			overrideKey ||
+			base?.apiToken ||
+			ctx.secrets.get("telephony.beeline.api_token") ||
+			ctx.secrets.get("integrations.telephony.api_key") ||
+			"";
+		const baseUrl =
+			overrideUrl ||
+			base?.baseUrl ||
+			readStringSetting(ctx.settings, "integrations.telephony.beeline.base_url") ||
+			undefined;
+		if (apiToken) secretsToRedact.push(apiToken);
+		if (!apiToken) {
+			missingMessageRu = "Ключ доступа Билайн ОАТС не задан в настройках клиники.";
+		} else {
+			config = {
+				providerCode: "beeline",
+				apiToken,
+				...(baseUrl ? { baseUrl } : {}),
+				...(base?.defaultAbonentId ? { defaultAbonentId: base.defaultAbonentId } : {}),
+				transport,
+			};
+		}
+	} else if (provider === "mts_exolve") {
+		const base = existingConfig?.providerCode === "mts_exolve" ? existingConfig : undefined;
+		const apiKey =
+			overrideKey ||
+			base?.apiKey ||
+			ctx.secrets.get("telephony.mts_exolve.api_key") ||
+			ctx.secrets.get("integrations.telephony.api_key") ||
+			"";
+		const baseUrl =
+			overrideUrl ||
+			base?.baseUrl ||
+			readStringSetting(ctx.settings, "integrations.telephony.mts_exolve.base_url") ||
+			undefined;
+		if (apiKey) secretsToRedact.push(apiKey);
+		if (base?.webhookSecret) secretsToRedact.push(base.webhookSecret);
+		if (!apiKey) {
+			missingMessageRu = "Ключ доступа МТС Exolve не задан в настройках клиники.";
+		} else {
+			config = {
+				providerCode: "mts_exolve",
+				apiKey,
+				...(base?.webhookSecret ? { webhookSecret: base.webhookSecret } : {}),
+				...(baseUrl ? { baseUrl } : {}),
+				...(base?.defaultSourceNumber ? { defaultSourceNumber: base.defaultSourceNumber } : {}),
+				transport,
+			};
+		}
+	} else if (provider === "sipuni") {
+		const base = existingConfig?.providerCode === "sipuni" ? existingConfig : undefined;
+		const userId =
+			base?.userId ||
+			readStringSetting(ctx.settings, "integrations.telephony.sipuni.user_id") ||
+			ctx.secrets.get("telephony.sipuni.user") ||
+			"";
+		const secretKey =
+			overrideKey ||
+			base?.secretKey ||
+			ctx.secrets.get("telephony.sipuni.secret") ||
+			ctx.secrets.get("integrations.telephony.api_key") ||
+			"";
+		const baseUrl =
+			overrideUrl ||
+			base?.baseUrl ||
+			readStringSetting(ctx.settings, "integrations.telephony.sipuni.base_url") ||
+			undefined;
+		if (secretKey) secretsToRedact.push(secretKey);
+		if (!secretKey || !userId) {
+			missingMessageRu = "Для проверки Sipuni нужны идентификатор пользователя и секретный ключ.";
+		} else {
+			config = {
+				providerCode: "sipuni",
+				userId,
+				secretKey,
+				...(baseUrl ? { baseUrl } : {}),
+				...(base?.defaultSipNumber ? { defaultSipNumber: base.defaultSipNumber } : {}),
+				transport,
+			};
+		}
+	} else {
+		const base = existingConfig?.providerCode === "rostelecom" ? existingConfig : undefined;
+		const clientId =
+			base?.clientId ||
+			readStringSetting(ctx.settings, "integrations.telephony.rostelecom.client_id") ||
+			ctx.secrets.get("telephony.rostelecom.client_id") ||
+			"";
+		const clientSignKey =
+			overrideKey ||
+			base?.clientSignKey ||
+			ctx.secrets.get("telephony.rostelecom.client_sign_key") ||
+			ctx.secrets.get("integrations.telephony.api_key") ||
+			"";
+		const domain =
+			base?.domain ||
+			readStringSetting(ctx.settings, "integrations.telephony.rostelecom.domain") ||
+			undefined;
+		const defaultPin =
+			base?.defaultPin ||
+			readStringSetting(ctx.settings, "integrations.telephony.rostelecom.default_pin") ||
+			undefined;
+		const baseUrl =
+			overrideUrl ||
+			base?.baseUrl ||
+			readStringSetting(ctx.settings, "integrations.telephony.rostelecom.base_url") ||
+			undefined;
+		if (clientSignKey) secretsToRedact.push(clientSignKey);
+		if (!clientId || !clientSignKey) {
+			missingMessageRu = "Для проверки Ростелеком ВАТС нужны идентификатор клиента и ключ подписи.";
+		} else if (!domain && !(defaultPin && defaultPin.includes("@"))) {
+			missingMessageRu = "Укажите домен Ростелеком ВАТС в настройках телефонии для проверки связи.";
+		} else {
+			config = {
+				providerCode: "rostelecom",
+				clientId,
+				clientSignKey,
+				...(domain ? { domain } : {}),
+				...(defaultPin ? { defaultPin } : {}),
+				...(baseUrl ? { baseUrl } : {}),
+				transport,
+			};
+		}
+	}
+
+	if (!config) {
+		return buildTesterResult({
+			ok: false,
+			status: "not_configured",
+			startedAtMs,
+			code: "TELEPHONY_NOT_CONFIGURED",
+			summaryRu: missingMessageRu,
+			remediationHintRu: "Заполните параметры облачной АТС в разделе «Связь и интеграции».",
+		});
+	}
+
+	const probe = await createRfVpbxAdapter(config, transport).healthProbe();
+	const safeSummary = redactSecretsInText(probe.humanMessageRu, secretsToRedact);
+	const rawCode = probe.errorCode ? redactSecretsInText(probe.errorCode, secretsToRedact) : "";
+
+	if (probe.ok) {
+		return buildTesterResult({
+			ok: true,
+			status: "ok",
+			startedAtMs,
+			code: "TELEPHONY_OK",
+			summaryRu: safeSummary,
+		});
+	}
+
+	const httpMatch = /^HTTP_(\d{3})$/.exec(rawCode);
+	const httpStatus = httpMatch?.[1] ? Number.parseInt(httpMatch[1], 10) : undefined;
+	const isAuthDenied = httpStatus === 401 || httpStatus === 403;
+	const isTimeout = /timeout|abort|timed out/i.test(safeSummary);
+	const isOffline =
+		isTimeout ||
+		/ECONNREFUSED|ENOTFOUND|EAI_AGAIN|fetch failed|circuit/i.test(safeSummary);
+	const isNotConfigured =
+		rawCode === "VPBX_DOMAIN_REQUIRED" || rawCode === "VPBX_CONFIG_ERROR";
+
+	return buildTesterResult({
+		ok: false,
+		status: isNotConfigured ? "not_configured" : isOffline ? "offline" : "error",
+		startedAtMs,
+		code: isNotConfigured
+			? rawCode
+			: isAuthDenied
+				? "TELEPHONY_UNAUTHORIZED"
+				: isTimeout
+					? "TIMEOUT_5S"
+					: isOffline
+						? "NETWORK_UNREACHABLE"
+						: rawCode || "TELEPHONY_HTTP_ERROR",
+		...(httpStatus !== undefined ? { httpStatus } : {}),
+		summaryRu: isTimeout
+			? "Сервер облачной АТС не ответил в течение 5 секунд."
+			: isAuthDenied
+				? "Сервер АТС отклонил ключ авторизации."
+				: safeSummary,
+		remediationHintRu: isAuthDenied
+			? "Проверьте ключ АТС и права доступа в личном кабинете."
+			: isOffline
+				? "Проверьте подключение к интернету и доступность АТС."
+				: "Проверьте настройки выбранного оператора ВАТС.",
+	});
+}
+
 export async function runTelephonyTester(
 	ctx: TesterExecutionContext,
 ): Promise<ConnectionTestResult> {
@@ -689,22 +933,9 @@ export async function runTelephonyTester(
 		ctx.secrets.get("integrations.telephony.api_key") ??
 		"";
 
-	if (
-		provider === "rostelecom" ||
-		provider === "beeline" ||
-		provider === "mts_exolve" ||
-		provider === "megafon" ||
-		provider === "sipuni"
-	) {
-		return buildTesterResult({
-			ok: false,
-			status: "not_configured",
-			startedAtMs,
-			code: "TELEPHONY_TESTER_NOT_SUPPORTED",
-			summaryRu: `Проверка провайдера ${provider.toUpperCase()} через общий тестер пока не поддерживается.`,
-			remediationHintRu:
-				"Используйте проверку подключения внутри карточки конкретной облачной АТС (/api/telephony/vpbx/:provider/health).",
-		});
+	const parsedVpbx = rfVpbxProviderSchema.safeParse(provider);
+	if (parsedVpbx.success) {
+		return runRfVpbxHealthTester(ctx, parsedVpbx.data, startedAtMs);
 	}
 
 	if (provider === "none" || (!apiKey && !ctx.overrides.endpointUrl)) {

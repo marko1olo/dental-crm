@@ -17,6 +17,13 @@ import { createApiLogger, safeLogError } from "../../observability/logger.js";
 import { OmnichannelTokenVault } from "../../services/bots/OmnichannelTokenVault.js";
 import { resolveOperationalVaultSecret } from "../../services/settings/clinicSecretVaultService.js";
 import {
+	loadRfVpbxClinicContextInTx,
+	RfVpbxConfigError,
+	rfVpbxProviderSchema,
+	type ResolvedClinicRfVpbxContext,
+	type VpbxHttpTransportOptions,
+} from "../../services/telephony/providers/index.js";
+import {
 	runBackupStorageTester,
 	runCloudRelayTester,
 	runKktTester,
@@ -287,17 +294,32 @@ const RELEVANT_SETTING_KEYS = [
 	"hardware.imaging.rvg_hot_folder_path",
 	"integrations.sms.provider",
 	"integrations.telephony.provider",
+	"integrations.telephony.megafon.api_url",
+	"integrations.telephony.megafon.default_extension",
+	"integrations.telephony.beeline.base_url",
+	"integrations.telephony.beeline.default_abonent_id",
+	"integrations.telephony.mts_exolve.base_url",
+	"integrations.telephony.mts_exolve.default_source",
+	"integrations.telephony.sipuni.user_id",
+	"integrations.telephony.sipuni.base_url",
+	"integrations.telephony.sipuni.default_sip_number",
+	"integrations.telephony.rostelecom.client_id",
+	"integrations.telephony.rostelecom.domain",
+	"integrations.telephony.rostelecom.base_url",
+	"integrations.telephony.rostelecom.default_pin",
 	"ai.privacy.compliance_mode",
 	"ai.llm.provider",
 	"ai.voice.stt_provider",
 	"data.backup.local_vault_directory",
 	"data.backup.cloud_target",
 	"data.backup.s3_endpoint_url",
+	"data.backup.s3_bucket",
 	"system.it.cloud_relay_enabled",
 ] as const;
 
 export interface ConnectionTestersRouteDeps {
 	readonly fetchFn?: typeof fetch | undefined;
+	readonly vpbxTransport?: VpbxHttpTransportOptions | undefined;
 }
 
 async function executeTargetTester(
@@ -449,7 +471,7 @@ export function createConnectionTestersRoutes(
 				const overrides: TesterCandidateOverrides = parsedBody.data ?? {};
 
 				// 1. Short READ ONLY TX: resolve settings & vault secrets before external I/O
-				const { settingsMap, secretsMap, messengerFallback } = await runReadTx(async (tx) => {
+				const { settingsMap, secretsMap, messengerFallback, vpbxContext } = await runReadTx(async (tx) => {
 					const sRows = await tx
 						.select({
 							scopeType: clinicSettingsV2.scopeType,
@@ -495,7 +517,46 @@ export function createConnectionTestersRoutes(
 								)
 							: undefined;
 
-					return { settingsMap: sMap, secretsMap: secMap, messengerFallback: fallback };
+					let loadedVpbx: ResolvedClinicRfVpbxContext | undefined;
+					if (descriptor.target === "telephony") {
+						const effectiveProvider = (
+							overrides.provider ??
+							(typeof sMap.get("integrations.telephony.provider") === "string"
+								? String(sMap.get("integrations.telephony.provider"))
+								: "")
+						)
+							.trim()
+							.toLowerCase();
+						const parsedVpbx = rfVpbxProviderSchema.safeParse(effectiveProvider);
+						if (parsedVpbx.success) {
+							try {
+								loadedVpbx = await loadRfVpbxClinicContextInTx(
+									tx,
+									organizationId,
+									parsedVpbx.data,
+									{
+										transport: deps.vpbxTransport,
+										allowEnvSecretFallback: true,
+									},
+								);
+							} catch (err: unknown) {
+								if (!(err instanceof RfVpbxConfigError)) {
+									throw err;
+								}
+								logger.debug(
+									{ organizationId, provider: parsedVpbx.data, err: safeLogError(err) },
+									"[connectionTestersRoutes] VPBX context incomplete; deferring to tester override/not_configured check",
+								);
+							}
+						}
+					}
+
+					return {
+						settingsMap: sMap,
+						secretsMap: secMap,
+						messengerFallback: fallback,
+						vpbxContext: loadedVpbx,
+					};
 				});
 
 				// 2. External I/O strictly OUTSIDE open PG transactions (AbortSignal.timeout(5000))
@@ -508,6 +569,8 @@ export function createConnectionTestersRoutes(
 					overrides,
 					fetchFn,
 					...(messengerFallback !== undefined ? { messengerFallback } : {}),
+					...(vpbxContext !== undefined ? { vpbxContext } : {}),
+					...(deps.vpbxTransport !== undefined ? { vpbxTransport: deps.vpbxTransport } : {}),
 				});
 
 				// 3. Short WRITE TX: stamp lastVerifiedAt on vault secrets for this target if stored

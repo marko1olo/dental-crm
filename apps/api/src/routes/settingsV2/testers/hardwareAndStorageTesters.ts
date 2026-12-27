@@ -1,5 +1,5 @@
 import fs from "node:fs";
-import type { ConnectionTestResult } from "@dental/shared";
+import { isValidS3BucketName, type ConnectionTestResult } from "@dental/shared";
 import { loadCloudRelayConfigFromEnv } from "../../../services/cloudRelayClient.js";
 import { LanKktDriverService } from "../../../services/hardware/lanKktDriverService.js";
 import { isPrivateBridgeHost } from "../../systemRoutes/systemHealthHandlers.js";
@@ -409,6 +409,11 @@ export async function runBackupStorageTester(
 	const s3Endpoint =
 		ctx.overrides.endpointUrl ??
 		readStringSetting(ctx.settings, "data.backup.s3_endpoint_url");
+	const s3Bucket =
+		readStringSetting(ctx.settings, "data.backup.s3_bucket") ||
+		process.env.S3_BUCKET?.trim() ||
+		process.env.DENTE_CLOUD_BACKUP_BUCKET?.trim() ||
+		"";
 
 	if (!localDir && cloudTarget === "none" && !s3Endpoint) {
 		return buildTesterResult({
@@ -469,6 +474,31 @@ export async function runBackupStorageTester(
 			code: "BACKUP_CLOUD_URL_INVALID",
 			summaryRu: urlCheck.reasonRu ?? "Некорректный адрес облачного хранилища.",
 		});
+	}
+
+	if (cloudTarget !== "yandex_disk") {
+		if (s3Bucket && !isValidS3BucketName(s3Bucket)) {
+			return buildTesterResult({
+				ok: false,
+				status: "error",
+				startedAtMs,
+				code: "BACKUP_S3_BUCKET_INVALID",
+				summaryRu: "Некорректное имя бакета облачного хранилища S3.",
+				remediationHintRu:
+					"Укажите 3–63 символа: строчные латинские буквы, цифры, дефис или точку без пробелов и путей.",
+			});
+		}
+		if (cloudTarget === "s3_ru" && !s3Bucket) {
+			return buildTesterResult({
+				ok: false,
+				status: "not_configured",
+				startedAtMs,
+				code: "BACKUP_S3_BUCKET_MISSING",
+				summaryRu: "Не указано имя бакета облачного хранилища S3.",
+				remediationHintRu:
+					"Задайте имя бакета в настройках резервного копирования или в конфигурации сервера.",
+			});
+		}
 	}
 
 	const accessKey =

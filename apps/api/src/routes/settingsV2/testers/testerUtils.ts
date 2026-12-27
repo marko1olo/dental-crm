@@ -9,6 +9,10 @@ import {
 } from "../../../lib/outboundCircuitBreaker.js";
 import { redactedUrl } from "../../systemRoutes/systemHealthHandlers.js";
 import { createApiLogger, safeLogError } from "../../../observability/logger.js";
+import type {
+	ResolvedClinicRfVpbxContext,
+	VpbxHttpTransportOptions,
+} from "../../../services/telephony/providers/index.js";
 
 const logger = createApiLogger("testerUtils");
 
@@ -79,6 +83,8 @@ export interface TesterExecutionContext {
 	readonly overrides: TesterCandidateOverrides;
 	readonly fetchFn: typeof fetch;
 	readonly messengerFallback?: MessengerFallbackConfig | undefined;
+	readonly vpbxContext?: ResolvedClinicRfVpbxContext | undefined;
+	readonly vpbxTransport?: VpbxHttpTransportOptions | undefined;
 }
 
 export interface TesterDescriptor {
@@ -134,7 +140,15 @@ export const TESTER_DESCRIPTORS: readonly TesterDescriptor[] = [
 	{
 		target: "telephony",
 		titleRu: "IP-телефония клиники",
-		secretKeys: ["integrations.telephony.api_key"],
+		secretKeys: [
+			"integrations.telephony.api_key",
+			"telephony.megafon.crm_token",
+			"telephony.beeline.api_token",
+			"telephony.mts_exolve.api_key",
+			"telephony.mts_exolve.webhook_secret",
+			"telephony.sipuni.secret",
+			"telephony.rostelecom.client_sign_key",
+		],
 		aliases: ["telephony", "telephony_pbx"],
 	},
 	{

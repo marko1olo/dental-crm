@@ -39,6 +39,7 @@ import {
 	runMessengersTester,
 	runTelephonyTester,
 } from "../../routes/settingsV2/testers/networkIntegrationTesters.js";
+import { runBackupStorageTester } from "../../routes/settingsV2/testers/hardwareAndStorageTesters.js";
 import { TESTER_DESCRIPTORS } from "../../routes/settingsV2/testers/testerUtils.js";
 import { authTokenSecret } from "../../security/authSecret.js";
 import { loadSberbankEcomAdapterForOrganization } from "../../services/acquiring/index.js";
@@ -191,7 +192,8 @@ describe("MAX tester endpoint, DDL 0358 3-digit currencies, sberbankUtils fail-c
 			{ url: "https://platform-api2.max.ru/me", auth: "max-fallback-tok" },
 		]);
 
-		// Verify runTelephonyTester never falls back silently to uiscom/mango/zadarma for RF VPBX providers
+		// Verify runTelephonyTester delegates all 5 RF VPBX providers to real healthProbe()
+		// with honest not_configured when required fields are missing (0 silent fallback to uiscom/mango/zadarma).
 		let vpbxFetchCalls = 0;
 		for (const vpbxProvider of ["rostelecom", "beeline", "mts_exolve", "megafon", "sipuni"] as const) {
 			const vpbxRes = await runTelephonyTester({
@@ -200,7 +202,7 @@ describe("MAX tester endpoint, DDL 0358 3-digit currencies, sberbankUtils fail-c
 				rawTarget: "telephony",
 				settings: new Map(),
 				secrets: new Map(),
-				overrides: { provider: vpbxProvider, apiKey: "k" },
+				overrides: { provider: vpbxProvider },
 				fetchFn: async () => {
 					vpbxFetchCalls += 1;
 					return new Response("{}", { status: 200 });
@@ -208,9 +210,226 @@ describe("MAX tester endpoint, DDL 0358 3-digit currencies, sberbankUtils fail-c
 			});
 			assert.equal(vpbxRes.ok, false);
 			assert.equal(vpbxRes.status, "not_configured");
-			assert.equal(vpbxRes.technicalDetail?.code, "TELEPHONY_TESTER_NOT_SUPPORTED");
+			assert.equal(vpbxRes.technicalDetail?.code, "TELEPHONY_NOT_CONFIGURED");
 		}
 		assert.equal(vpbxFetchCalls, 0);
+
+		// Missing provider-specific required fields (Megafon apiUrl, Sipuni user_id, Rostelecom client_id/domain)
+		const mfNoUrl = await runTelephonyTester({
+			organizationId: ORG_SBER_ID,
+			canonicalTarget: "telephony",
+			rawTarget: "telephony",
+			settings: new Map(),
+			secrets: new Map(),
+			overrides: { provider: "megafon", apiKey: "secret-mf-token-99" },
+			fetchFn: async () => {
+				vpbxFetchCalls += 1;
+				return new Response("[]", { status: 200 });
+			},
+		});
+		assert.equal(mfNoUrl.status, "not_configured");
+		assert.equal(mfNoUrl.summaryRu.includes("secret-mf-token-99"), false);
+		assert.equal(vpbxFetchCalls, 0);
+
+		// WebTruth healthProbe fixtures (allowTestLoopback enables local stub routing without DNS)
+		// Sources:
+		// - MegaFon: https://megapbx.ru / POST /sys/crm_api.wcgp (cmd=accounts)
+		// - Beeline: https://cloudpbx.beeline.ru/apis/portal/abonents
+		// - MTS Exolve: https://docs.exolve.ru POST /statistics/call-history/v2/GetList (requires date_from, date_to, limit, offset)
+		// - Sipuni: https://help.sipuni.com POST /api/statistic/operators (CSV / ERROR:)
+		// - Rostelecom: https://api.cloudpbx.rt.ru POST /users_info ({ domain }, result === 0)
+		const vpbxCases = [
+			{
+				provider: "megafon",
+				endpointUrl: "http://127.0.0.1:41991/sys/crm_api.wcgp",
+				settings: new Map<string, unknown>(),
+				body: JSON.stringify([{ name: "admin", realName: "Регистратура", ext: "101" }]),
+				expectedPath: "/sys/crm_api.wcgp",
+				rejectBody: JSON.stringify({ error: "invalid_token" }),
+			},
+			{
+				provider: "beeline",
+				endpointUrl: "http://127.0.0.1:41991",
+				settings: new Map<string, unknown>(),
+				body: JSON.stringify([{ userId: "admin@clinic.mpbx", extension: "101" }]),
+				expectedPath: "/apis/portal/abonents",
+				rejectBody: null,
+			},
+			{
+				provider: "mts_exolve",
+				endpointUrl: "http://127.0.0.1:41991",
+				settings: new Map<string, unknown>(),
+				body: JSON.stringify({ calls: [] }),
+				expectedPath: "/statistics/call-history/v2/GetList",
+				rejectBody: null,
+			},
+			{
+				provider: "sipuni",
+				endpointUrl: "http://127.0.0.1:41991",
+				settings: new Map<string, unknown>([["integrations.telephony.sipuni.user_id", "012345"]]),
+				body: "operator;status\n101;online",
+				expectedPath: "/api/statistic/operators",
+				rejectBody: "ERROR: Wrong hash",
+			},
+			{
+				provider: "rostelecom",
+				endpointUrl: "http://127.0.0.1:41991",
+				settings: new Map<string, unknown>([
+					["integrations.telephony.rostelecom.client_id", "rtk-id-1"],
+					["integrations.telephony.rostelecom.domain", "clinic.cloudpbx.rt.ru"],
+				]),
+				body: JSON.stringify({ result: 0, resultMessage: "OK", users: [] }),
+				expectedPath: "/users_info",
+				rejectBody: JSON.stringify({ result: 100, resultMessage: "Неверная подпись" }),
+			},
+		] as const;
+
+		for (const tc of vpbxCases) {
+			const secretVal = `tok-secret-${tc.provider}-xyz`;
+			const seenPaths: string[] = [];
+			let seenExolveOffset: unknown = undefined;
+			const okRes = await runTelephonyTester({
+				organizationId: ORG_SBER_ID,
+				canonicalTarget: "telephony",
+				rawTarget: "telephony",
+				settings: tc.settings,
+				secrets: new Map(),
+				overrides: { provider: tc.provider, apiKey: secretVal, endpointUrl: tc.endpointUrl },
+				vpbxTransport: { allowTestLoopback: true },
+				fetchFn: async (input, init) => {
+					const u = new URL(typeof input === "string" ? input : input instanceof URL ? input.toString() : input.url);
+					seenPaths.push(u.pathname);
+					if (tc.provider === "mts_exolve" && typeof init?.body === "string") {
+						seenExolveOffset = (JSON.parse(init.body) as Record<string, unknown>).offset;
+					}
+					return new Response(tc.body, { status: 200, headers: { "content-type": "application/json" } });
+				},
+			});
+			assert.equal(okRes.ok, true, `Expected ok for ${tc.provider}: ${JSON.stringify(okRes)}`);
+			assert.equal(okRes.technicalDetail?.code, "TELEPHONY_OK");
+			assert.equal(seenPaths[0], tc.expectedPath);
+			if (tc.provider === "mts_exolve") {
+				assert.equal(seenExolveOffset, 0, "MTS Exolve GetList requires offset: 0 per docs.exolve.ru");
+			}
+
+			// 401 must return TELEPHONY_UNAUTHORIZED without leaking token
+			const unauthRes = await runTelephonyTester({
+				organizationId: ORG_SBER_ID,
+				canonicalTarget: "telephony",
+				rawTarget: "telephony",
+				settings: tc.settings,
+				secrets: new Map(),
+				overrides: { provider: tc.provider, apiKey: secretVal, endpointUrl: tc.endpointUrl },
+				vpbxTransport: { allowTestLoopback: true },
+				fetchFn: async () => new Response(`bad token ${secretVal}`, { status: 401 }),
+			});
+			assert.equal(unauthRes.ok, false);
+			assert.equal(unauthRes.status, "error");
+			assert.equal(unauthRes.technicalDetail?.code, "TELEPHONY_UNAUTHORIZED");
+			assert.equal(unauthRes.summaryRu.includes(secretVal), false);
+
+			// Timeout must return offline TIMEOUT_5S without leaking token
+			const timeoutRes = await runTelephonyTester({
+				organizationId: ORG_SBER_ID,
+				canonicalTarget: "telephony",
+				rawTarget: "telephony",
+				settings: tc.settings,
+				secrets: new Map(),
+				overrides: { provider: tc.provider, apiKey: secretVal, endpointUrl: tc.endpointUrl },
+				vpbxTransport: { allowTestLoopback: true },
+				fetchFn: async () => {
+					const err = new Error(`AbortError timeout ${secretVal}`);
+					err.name = "TimeoutError";
+					throw err;
+				},
+			});
+			assert.equal(timeoutRes.ok, false);
+			assert.equal(timeoutRes.status, "offline");
+			assert.equal(timeoutRes.technicalDetail?.code, "TIMEOUT_5S");
+			assert.equal(timeoutRes.summaryRu.includes(secretVal), false);
+
+			// API-level rejection on HTTP 200 (Rostelecom result!=0, Sipuni ERROR:, MegaFon error)
+			if (tc.rejectBody) {
+				const rejRes = await runTelephonyTester({
+					organizationId: ORG_SBER_ID,
+					canonicalTarget: "telephony",
+					rawTarget: "telephony",
+					settings: tc.settings,
+					secrets: new Map(),
+					overrides: { provider: tc.provider, apiKey: secretVal, endpointUrl: tc.endpointUrl },
+					vpbxTransport: { allowTestLoopback: true },
+					fetchFn: async () => new Response(tc.rejectBody, { status: 200 }),
+				});
+				assert.equal(rejRes.ok, false, `Expected API rejection for ${tc.provider}`);
+				assert.equal(rejRes.status, "error");
+				assert.equal(rejRes.technicalDetail?.code, "VPBX_API_REJECTED");
+			}
+		}
+
+		// SSRF guard must block cloud metadata IP in runTelephonyTester
+		const ssrfTelRes = await runTelephonyTester({
+			organizationId: ORG_SBER_ID,
+			canonicalTarget: "telephony",
+			rawTarget: "telephony",
+			settings: new Map(),
+			secrets: new Map(),
+			overrides: { provider: "megafon", apiKey: "k", endpointUrl: "http://169.254.169.254/latest/meta-data/" },
+			fetchFn: async () => {
+				throw new Error("must not call fetch");
+			},
+		});
+		assert.equal(ssrfTelRes.ok, false);
+		assert.equal(ssrfTelRes.status, "error");
+		assert.equal(ssrfTelRes.technicalDetail?.code, "VPBX_SSRF_BLOCKED");
+
+		// Backup storage tester enforces data.backup.s3_bucket presence and DNS validity for s3_ru
+		const prevS3Bucket = process.env.S3_BUCKET;
+		const prevCloudBucket = process.env.DENTE_CLOUD_BACKUP_BUCKET;
+		delete process.env.S3_BUCKET;
+		delete process.env.DENTE_CLOUD_BACKUP_BUCKET;
+		try {
+			const noBucketRes = await runBackupStorageTester({
+				organizationId: ORG_SBER_ID,
+				canonicalTarget: "backup_storage",
+				rawTarget: "backup_storage",
+				settings: new Map<string, unknown>([
+					["data.backup.cloud_target", "s3_ru"],
+					["data.backup.s3_endpoint_url", "https://storage.yandexcloud.net"],
+				]),
+				secrets: new Map(),
+				overrides: {},
+				fetchFn: async () => {
+					throw new Error("must not probe S3 without bucket");
+				},
+			});
+			assert.equal(noBucketRes.ok, false);
+			assert.equal(noBucketRes.status, "not_configured");
+			assert.equal(noBucketRes.technicalDetail?.code, "BACKUP_S3_BUCKET_MISSING");
+
+			const badBucketRes = await runBackupStorageTester({
+				organizationId: ORG_SBER_ID,
+				canonicalTarget: "backup_storage",
+				rawTarget: "backup_storage",
+				settings: new Map<string, unknown>([
+					["data.backup.cloud_target", "s3_ru"],
+					["data.backup.s3_endpoint_url", "https://storage.yandexcloud.net"],
+					["data.backup.s3_bucket", "../evil"],
+				]),
+				secrets: new Map(),
+				overrides: {},
+				fetchFn: async () => {
+					throw new Error("must not probe S3 with invalid bucket");
+				},
+			});
+			assert.equal(badBucketRes.ok, false);
+			assert.equal(badBucketRes.status, "error");
+			assert.equal(badBucketRes.technicalDetail?.code, "BACKUP_S3_BUCKET_INVALID");
+		} finally {
+			if (prevS3Bucket === undefined) delete process.env.S3_BUCKET;
+			else process.env.S3_BUCKET = prevS3Bucket;
+			if (prevCloudBucket === undefined) delete process.env.DENTE_CLOUD_BACKUP_BUCKET;
+			else process.env.DENTE_CLOUD_BACKUP_BUCKET = prevCloudBucket;
+		}
 	});
 
 	test("2. DDL 0358 3-decimal currencies (KWD/BHD/OMR) resolve & persist through clinicSettingsEngine and clinicProfileQueries", async () => {

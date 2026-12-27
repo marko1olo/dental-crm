@@ -373,6 +373,16 @@ export class MegafonVpbxAdapter implements IRfVpbxProviderAdapter {
 					errorCode: `HTTP_${res.status}`,
 				};
 			}
+			const errorText = readStringProp(res.data, ["error", "message"]);
+			if (res.data.error && errorText) {
+				return {
+					ok: false,
+					providerCode: "megafon",
+					latencyMs,
+					humanMessageRu: `МегаФон ВАТС отклонил проверку: ${errorText}`,
+					errorCode: "VPBX_API_REJECTED",
+				};
+			}
 			return {
 				ok: true,
 				providerCode: "megafon",

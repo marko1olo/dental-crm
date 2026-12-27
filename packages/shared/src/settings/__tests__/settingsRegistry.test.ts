@@ -6,8 +6,10 @@ import {
 	getSettingDefinition,
 	getSettingsByDomain,
 	getSettingsBySection,
+	isValidS3BucketName,
 	onboardingCompleteV2Schema,
 	optionalHttpsUrlSchema,
+	optionalS3BucketNameSchema,
 	searchSettingsRegistry,
 	SETTINGS_BY_KEY,
 	SETTINGS_REGISTRY,
@@ -416,5 +418,33 @@ describe("Declarative Settings Registry (@dental/shared/settings)", () => {
 		assert.match(getSettingDefinition("hardware.kkt.cloud.evotor.mode")?.descriptionRu ?? "", /не печатает чеки напрямую/i);
 		assert.match(getSettingDefinition("finance.acquiring.kaspi.merchant_id")?.descriptionRu ?? "", /не подтверждено партнёрской документацией/i);
 		assert.match(getSettingDefinition("integrations.aggregators.sberhealth")?.descriptionRu ?? "", /не подтверждено партнёрской документацией/i);
+	});
+
+	it("validates data.backup.s3_bucket with strict S3 DNS naming rules", () => {
+		const bucketDef = getSettingDefinition("data.backup.s3_bucket");
+		assert.ok(bucketDef);
+		assert.equal(bucketDef.isSecret, false);
+		assert.equal(bucketDef.connectionTesterId, "backup_storage");
+		assert.equal(bucketDef.defaultValue, "");
+
+		for (const valid of ["", "dente-backups", "clinic.vault-2026.ru", "abc"]) {
+			assert.equal(optionalS3BucketNameSchema.safeParse(valid).success, true, `Expected valid bucket: "${valid}"`);
+		}
+		for (const invalid of [
+			"../evil",
+			"UPPER-BUCKET",
+			"ab",
+			"-leading-dash",
+			"trailing-dash-",
+			"double..dot",
+			"dot.-dash",
+			"dash-.dot",
+			"192.168.1.1",
+			"has space",
+			"a".repeat(64),
+		]) {
+			assert.equal(isValidS3BucketName(invalid), false, `Expected invalid bucket: "${invalid}"`);
+			assert.equal(bucketDef.schema.safeParse(invalid).success, false, `Schema must reject: "${invalid}"`);
+		}
 	});
 });

@@ -1,5 +1,6 @@
 import { z } from "zod";
 import type { OutboundCircuitBreakerOptions } from "../../../lib/outboundCircuitBreaker.js";
+import type { DnsLookupFn } from "../../openPlatform/ssrfGuard.js";
 
 export const EDO_PROVIDER_CODES = ["diadoc", "sbis"] as const;
 export const edoProviderCodeSchema = z.enum(EDO_PROVIDER_CODES);
@@ -113,6 +114,7 @@ export interface EdoHttpTransportOptions {
 	readonly maxResponseBytes?: number | undefined;
 	readonly allowTestLoopback?: boolean | undefined;
 	readonly explicitAllowedHosts?: readonly string[] | undefined;
+	readonly resolveDns?: DnsLookupFn | undefined;
 	readonly circuitBreakerOptions?: OutboundCircuitBreakerOptions | undefined;
 }
 

@@ -127,6 +127,23 @@ export const IntegrationsSection: React.FC<IntegrationsSectionProps> = ({
 	const publicWebhookBaseUrl =
 		typeof resolvedPublicUrl === "string" ? resolvedPublicUrl : "";
 
+	const resolvedTelephonyProvider = getEffectiveSettingValue?.(
+		"integrations.telephony.provider",
+	);
+	const telephonyProvider =
+		typeof resolvedTelephonyProvider === "string"
+			? resolvedTelephonyProvider
+			: undefined;
+
+	const handleTelephonyProviderChange = onChangeRegistryValue
+		? (nextProvider: string) => {
+				onChangeRegistryValue(
+					"integrations.telephony.provider",
+					nextProvider,
+				);
+			}
+		: undefined;
+
 	const handlePublicUrlChange = (nextUrl: string) => {
 		onChangeRegistryValue?.(
 			"integrations.telegram.public_webhook_base_url",
@@ -166,6 +183,8 @@ export const IntegrationsSection: React.FC<IntegrationsSectionProps> = ({
 				<TelephonyAndDadataPanel
 					publicWebhookBaseUrl={publicWebhookBaseUrl}
 					onChangePublicWebhookBaseUrl={handlePublicUrlChange}
+					telephonyProvider={telephonyProvider}
+					onChangeTelephonyProvider={handleTelephonyProviderChange}
 				/>
 				{egiszCollapsibleSection}
 				{renderRegistryList()}
@@ -276,6 +295,8 @@ export const IntegrationsSection: React.FC<IntegrationsSectionProps> = ({
 				<TelephonyAndDadataPanel
 					publicWebhookBaseUrl={publicWebhookBaseUrl}
 					onChangePublicWebhookBaseUrl={handlePublicUrlChange}
+					telephonyProvider={telephonyProvider}
+					onChangeTelephonyProvider={handleTelephonyProviderChange}
 				/>
 			) : channelTab === "booking_channels" ? (
 				<div className="space-y-6">

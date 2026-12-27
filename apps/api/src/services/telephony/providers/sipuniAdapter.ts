@@ -441,6 +441,18 @@ export class SipuniAdapter implements IRfVpbxProviderAdapter {
 					errorCode: `HTTP_${res.status}`,
 				};
 			}
+			if (res.data.success === false || /^error\b/i.test(res.rawText.trim())) {
+				const errMsg =
+					readStringProp(res.data, ["error", "message"]) ??
+					res.rawText.trim().slice(0, 160);
+				return {
+					ok: false,
+					providerCode: "sipuni",
+					latencyMs,
+					humanMessageRu: `Sipuni отклонил проверку: ${errMsg}`,
+					errorCode: "VPBX_API_REJECTED",
+				};
+			}
 			return {
 				ok: true,
 				providerCode: "sipuni",

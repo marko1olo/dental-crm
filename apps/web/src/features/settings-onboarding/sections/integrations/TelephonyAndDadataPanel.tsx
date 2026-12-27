@@ -50,6 +50,8 @@ import {
 export interface TelephonyAndDadataPanelProps {
 	readonly publicWebhookBaseUrl?: string | undefined;
 	readonly onChangePublicWebhookBaseUrl?: ((next: string) => void) | undefined;
+	readonly telephonyProvider?: string | undefined;
+	readonly onChangeTelephonyProvider?: ((next: string) => void) | undefined;
 }
 
 const RF_VPBX_PROVIDER_OPTIONS: readonly DenteSelectOption[] = [
@@ -116,6 +118,8 @@ function resolveQuickPhoneTargets(rawPhone: string): {
 export const TelephonyAndDadataPanel: React.FC<TelephonyAndDadataPanelProps> = ({
 	publicWebhookBaseUrl = "",
 	onChangePublicWebhookBaseUrl,
+	telephonyProvider,
+	onChangeTelephonyProvider,
 }) => {
 	// Zero-ATS mobile phone verification (no phantom default number)
 	const [testPhoneInput, setTestPhoneInput] = useState("");
@@ -149,8 +153,13 @@ export const TelephonyAndDadataPanel: React.FC<TelephonyAndDadataPanelProps> = (
 	const [companionError, setCompanionError] = useState<string | null>(null);
 	const [isSendingCompanionTest, setIsSendingCompanionTest] = useState(false);
 
-	// Optional Virtual PBX (collapsed by default for 1–3 chairs)
-	const [selectedVpbx, setSelectedVpbx] = useState<SelectedVpbxOption>("none");
+	// Optional Virtual PBX (collapsed by default for 1–3 chairs); synced to integrations.telephony.provider when controlled
+	const [localSelectedVpbx, setLocalSelectedVpbx] = useState<SelectedVpbxOption>("none");
+	const selectedVpbx: SelectedVpbxOption = onChangeTelephonyProvider
+		? isRfVpbxProviderCode(telephonyProvider)
+			? telephonyProvider
+			: "none"
+		: localSelectedVpbx;
 	const [isProbingVpbx, setIsProbingVpbx] = useState(false);
 	const [vpbxProbeResult, setVpbxProbeResult] =
 		useState<RfVpbxProbeResponse | null>(null);
@@ -260,10 +269,13 @@ export const TelephonyAndDadataPanel: React.FC<TelephonyAndDadataPanelProps> = (
 	};
 
 	const handleSelectVpbx = (nextVal: string) => {
-		if (isRfVpbxProviderCode(nextVal)) {
-			setSelectedVpbx(nextVal);
+		const nextOption: SelectedVpbxOption = isRfVpbxProviderCode(nextVal) ? nextVal : "none";
+		if (onChangeTelephonyProvider) {
+			if (nextOption !== "none" || isRfVpbxProviderCode(telephonyProvider)) {
+				onChangeTelephonyProvider(nextOption);
+			}
 		} else {
-			setSelectedVpbx("none");
+			setLocalSelectedVpbx(nextOption);
 		}
 		setVpbxProbeResult(null);
 		setVpbxProbeError(null);

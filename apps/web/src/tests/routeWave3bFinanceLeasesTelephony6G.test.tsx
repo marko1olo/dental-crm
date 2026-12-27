@@ -929,9 +929,13 @@ describe("Route Wave 3B — Block C: RF VPBX Click-to-Call, Probe & SIP Failover
 				React.createElement(
 					QueryClientProvider,
 					{ client: queryClient },
-					React.createElement(TelephonyAndDadataPanel),
+					React.createElement(TelephonyAndDadataPanel, {
+						telephonyProvider: "megafon",
+						onChangeTelephonyProvider: () => {},
+					}),
 				),
 			);
+			assert.equal(panelHtml.includes("МегаФон ВАТС"), true, "Controlled telephonyProvider must sync selected VPBX label");
 			assert.equal(panelHtml.includes('data-testid="mobile-phone-comms-card"'), true);
 			assert.equal(panelHtml.includes("Связь с мобильного телефона"), true);
 			assert.equal(panelHtml.includes('data-testid="mobile-companion-empty-state"'), true);

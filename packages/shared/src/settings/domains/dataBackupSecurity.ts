@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { defineSetting, type SettingDefinition } from "../registryTypes.js";
+import { defineSetting, optionalS3BucketNameSchema, type SettingDefinition } from "../registryTypes.js";
 
 const DOMAIN = "data_backup_security" as const;
 const TIME_RE = /^([01]\d|2[0-3]):[0-5]\d$/;
@@ -58,6 +58,16 @@ export const dataBackupSecuritySettings: readonly SettingDefinition[] = [
 		descriptionRu: "Точка подключения объектного хранилища для автоматической выгрузки архивов.",
 		keywordsRu: ["s3", "хранилище", "адрес", "бэкап"],
 		schema: z.string().trim().max(500), defaultValue: "", allowedScopes: ["org"],
+		tier: "power_user", saveMode: "dirty_save_bar", minRole: "system_admin",
+		readPermission: "settings.read", writePermission: "settings.write",
+		connectionTesterId: "backup_storage", exportableInBranchClone: false,
+	}),
+	defineSetting({
+		key: "data.backup.s3_bucket", domain: DOMAIN, section: "data", subsection: "Хранилище копий",
+		titleRu: "Имя бакета S3 для резервных копий",
+		descriptionRu: "DNS-совместимое имя контейнера (бакета) в объектном хранилище для зашифрованных архивов.",
+		keywordsRu: ["s3", "бакет", "bucket", "контейнер", "хранилище", "бэкап"],
+		schema: optionalS3BucketNameSchema, defaultValue: "", allowedScopes: ["org"],
 		tier: "power_user", saveMode: "dirty_save_bar", minRole: "system_admin",
 		readPermission: "settings.read", writePermission: "settings.write",
 		connectionTesterId: "backup_storage", exportableInBranchClone: false,

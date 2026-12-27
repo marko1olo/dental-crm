@@ -4,6 +4,7 @@ import fsPromises from "node:fs/promises";
 import path from "node:path";
 import { Readable, Transform } from "node:stream";
 import { pipeline } from "node:stream/promises";
+import { isValidS3BucketName } from "@dental/shared";
 import { and, eq, inArray } from "drizzle-orm";
 import type { TenantDb } from "../../db/client.js";
 import { withTenantReadCtx } from "../../db/rls.js";
@@ -115,7 +116,12 @@ function parseS3ListXml(xml: string): CloudBackupObjectInfo[] {
 }
 
 export class NativeS3Adapter implements IS3StorageAdapter {
-	constructor(private readonly config: S3StorageConfig) {}
+	constructor(private readonly config: S3StorageConfig) {
+		const bucket = config.bucket.trim();
+		if (!isValidS3BucketName(bucket)) {
+			throw new Error(`Invalid S3 bucket name: "${bucket}"`);
+		}
+	}
 
 	private getEndpointUrl(objectKey = ""): URL {
 		const base = this.config.endpoint.endsWith("/")
@@ -465,6 +471,7 @@ export class LocalMockS3Adapter implements IS3StorageAdapter {
 export interface TenantBackupVaultState {
 	readonly cloudTarget: string;
 	readonly s3EndpointUrl: string;
+	readonly s3Bucket: string;
 	readonly s3AccessKey: string;
 	readonly s3SecretKey: string;
 }
@@ -472,6 +479,7 @@ export interface TenantBackupVaultState {
 const TENANT_BACKUP_SETTING_KEYS = [
 	"data.backup.cloud_target",
 	"data.backup.s3_endpoint_url",
+	"data.backup.s3_bucket",
 ] as const;
 
 export async function loadTenantBackupVaultStateInTx(
@@ -496,7 +504,10 @@ export async function loadTenantBackupVaultStateInTx(
 	for (const scope of ["org", "branch", "workstation", "user"] as const) {
 		for (const row of settingRows) {
 			if (row.scopeType === scope && typeof row.valueJson === "string") {
-				settingsMap.set(row.settingKey, row.valueJson.trim());
+				const trimmed = row.valueJson.trim();
+				if (trimmed.length > 0) {
+					settingsMap.set(row.settingKey, trimmed);
+				}
 			}
 		}
 	}
@@ -515,6 +526,7 @@ export async function loadTenantBackupVaultStateInTx(
 	return {
 		cloudTarget: settingsMap.get("data.backup.cloud_target") ?? "",
 		s3EndpointUrl: settingsMap.get("data.backup.s3_endpoint_url") ?? "",
+		s3Bucket: settingsMap.get("data.backup.s3_bucket") ?? "",
 		s3AccessKey: accessKeySecret?.plaintext.trim() ?? "",
 		s3SecretKey: secretKeySecret?.plaintext.trim() ?? "",
 	};
@@ -537,6 +549,15 @@ export async function resolveS3StorageForTenant(
 	const isYandexDisk = vaultState.cloudTarget === "yandex_disk";
 	const isExplicitlyDisabled = vaultState.cloudTarget === "none";
 	const useVaultS3 = !isYandexDisk && !isExplicitlyDisabled;
+	const resolvedBucket =
+		options?.config?.bucket?.trim() ||
+		(useVaultS3 ? vaultState.s3Bucket : "") ||
+		env.S3_BUCKET?.trim() ||
+		env.DENTE_CLOUD_BACKUP_BUCKET?.trim() ||
+		"";
+	if (resolvedBucket && !isValidS3BucketName(resolvedBucket)) {
+		throw new Error(`Invalid S3 bucket name for organization ${organizationId}: "${resolvedBucket}"`);
+	}
 
 	return resolveS3Storage({
 		...options?.config,
@@ -546,11 +567,7 @@ export async function resolveS3StorageForTenant(
 			env.S3_ENDPOINT?.trim() ||
 			env.SELECTEL_S3_ENDPOINT?.trim() ||
 			"",
-		bucket:
-			options?.config?.bucket?.trim() ||
-			env.S3_BUCKET?.trim() ||
-			env.DENTE_CLOUD_BACKUP_BUCKET?.trim() ||
-			"",
+		bucket: resolvedBucket,
 		accessKeyId:
 			options?.config?.accessKeyId?.trim() ||
 			(useVaultS3 ? vaultState.s3AccessKey : "") ||

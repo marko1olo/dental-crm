@@ -2,6 +2,10 @@ import { validateExternalHttpUrl } from "../../../ai/c1c4/ssrfEgressGuard.js";
 import { outboundCircuitBreakerRegistry } from "../../../lib/outboundCircuitBreaker.js";
 import { createApiLogger, safeLogError } from "../../../observability/index.js";
 import {
+	assertSafeOutboundWebhookUrl,
+	WebhookSsrfError,
+} from "../../openPlatform/ssrfGuard.js";
+import {
 	EdoDocumentError,
 	type EdoHttpTransportOptions,
 	type EdoProviderCode,
@@ -151,16 +155,43 @@ async function executeSsrfSafeEdoRequest(
 	init: Omit<RequestInit, "signal" | "redirect">,
 	transport: EdoHttpTransportOptions = {},
 ): Promise<Response> {
-	const urlCheck = await validateExternalHttpUrl(rawUrl, {
-		allowPrivateLan: transport.allowTestLoopback === true,
-		explicitAllowedHosts: transport.explicitAllowedHosts,
-	});
-	if (!urlCheck.valid || !urlCheck.normalizedUrl) {
-		throw new EdoDocumentError(
-			"EDO_SSRF_BLOCKED",
-			urlCheck.error ?? "Адрес ЭДО-шлюза заблокирован политикой SSRF.",
-			403,
-		);
+	let targetHostname = "";
+	try {
+		targetHostname = new URL(rawUrl.trim()).hostname.trim().toLowerCase().replace(/^\[|\]$/g, "");
+	} catch (err: unknown) {
+		logger.debug({ err: safeLogError(err) }, "Rejected malformed EDO URL");
+		throw new EdoDocumentError("EDO_SSRF_BLOCKED", "Некорректный формат URL ЭДО-шлюза.", 403);
+	}
+	const isExplicitAllowedHost = Boolean(
+		transport.explicitAllowedHosts?.some((h) => h.trim().toLowerCase() === targetHostname),
+	);
+	let normalizedUrl: string;
+	if (transport.allowTestLoopback === true || isExplicitAllowedHost) {
+		const urlCheck = await validateExternalHttpUrl(rawUrl, {
+			allowPrivateLan: transport.allowTestLoopback === true,
+			explicitAllowedHosts: transport.explicitAllowedHosts,
+		});
+		if (!urlCheck.valid || !urlCheck.normalizedUrl) {
+			throw new EdoDocumentError(
+				"EDO_SSRF_BLOCKED",
+				urlCheck.error ?? "Адрес ЭДО-шлюза заблокирован политикой SSRF.",
+				403,
+			);
+		}
+		normalizedUrl = urlCheck.normalizedUrl;
+	} else {
+		try {
+			const checked = await assertSafeOutboundWebhookUrl(rawUrl, {
+				requireHttps: true,
+				resolveDns: transport.resolveDns,
+			});
+			normalizedUrl = checked.url.toString();
+		} catch (err: unknown) {
+			if (err instanceof WebhookSsrfError) {
+				throw new EdoDocumentError("EDO_SSRF_BLOCKED", err.message, 403);
+			}
+			throw err;
+		}
 	}
 	const fetchImpl = transport.fetchFn ?? globalThis.fetch;
 	const timeoutMs = Math.max(500, transport.timeoutMs ?? DEFAULT_EDO_TIMEOUT_MS);
@@ -176,7 +207,7 @@ async function executeSsrfSafeEdoRequest(
 					? AbortSignal.any([breakerSignal, timeoutController.signal])
 					: timeoutController.signal;
 			try {
-				return await fetchImpl(urlCheck.normalizedUrl ?? rawUrl, {
+				return await fetchImpl(normalizedUrl, {
 					...init,
 					redirect: "error",
 					signal: combinedSignal,

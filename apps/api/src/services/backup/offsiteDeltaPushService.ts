@@ -21,6 +21,7 @@ import fs from "node:fs";
 import fsp from "node:fs/promises";
 import { Readable } from "node:stream";
 import zlib from "node:zlib";
+import { isValidS3BucketName } from "@dental/shared";
 import { and, asc, eq, gt } from "drizzle-orm";
 import { z } from "zod";
 import type { TenantDb } from "../../db/client.js";
@@ -252,6 +253,7 @@ export function resolveOffsiteBackupTarget(options?: {
 		"";
 	const bucket =
 		options?.s3Config?.bucket?.trim() ||
+		(useVaultS3 ? vault?.s3Bucket : "") ||
 		env.S3_BUCKET?.trim() ||
 		env.DENTE_CLOUD_BACKUP_BUCKET?.trim() ||
 		"";
@@ -268,6 +270,14 @@ export function resolveOffsiteBackupTarget(options?: {
 		env.AWS_SECRET_ACCESS_KEY?.trim() ||
 		"";
 	const region = options?.s3Config?.region?.trim() || env.S3_REGION?.trim() || "ru-1";
+
+	if (bucket && !isValidS3BucketName(bucket)) {
+		return {
+			kind: "not_configured",
+			reasonRu:
+				"Некорректное имя бакета S3 (разрешены 3–63 символа: строчные латинские буквы, цифры, точка и дефис без пробелов и путей).",
+		};
+	}
 
 	if (endpoint && bucket && accessKeyId && secretAccessKey) {
 		return {
@@ -307,10 +317,10 @@ export function resolveOffsiteBackupTarget(options?: {
 		};
 	}
 
-	if (useVaultS3 && (vault?.s3AccessKey || vault?.s3SecretKey || vault?.s3EndpointUrl)) {
+	if (useVaultS3 && (vault?.s3AccessKey || vault?.s3SecretKey || vault?.s3EndpointUrl || vault?.s3Bucket)) {
 		const missingParts: string[] = [];
 		if (!endpoint) missingParts.push("адрес хранилища");
-		if (!bucket) missingParts.push("имя бакета S3 (переменная S3_BUCKET)");
+		if (!bucket) missingParts.push("имя бакета S3 (настройка data.backup.s3_bucket или переменная S3_BUCKET)");
 		if (!accessKeyId) missingParts.push("ключ доступа S3");
 		if (!secretAccessKey) missingParts.push("секретный ключ S3");
 		if (missingParts.length > 0) {

@@ -20,7 +20,21 @@ export async function loadClinicEdoAdapterInTx(
 	organizationId: string,
 	providerCode: EdoProviderCode,
 	transport?: EdoHttpTransportOptions,
+	options?: {
+		readonly allowEnvFallback?: boolean | undefined;
+	},
 ): Promise<IEdoDocumentAdapter> {
+	const allowEnvFallback = options?.allowEnvFallback ?? true;
+	const readEnvFallback = (envVarName: string, settingName: string): string | undefined => {
+		if (!allowEnvFallback) return undefined;
+		const envVal = process.env[envVarName]?.trim();
+		if (!envVal) return undefined;
+		logger.warn(
+			{ organizationId, providerCode, settingName, envVarName },
+			"Clinic EDO setting missing in DB/vault; falling back to process.env",
+		);
+		return envVal;
+	};
 	const settingRows = await tx
 		.select({
 			scopeType: clinicSettingsV2.scopeType,
@@ -88,19 +102,19 @@ export async function loadClinicEdoAdapterInTx(
 		const apiClientId =
 			map.get("integrations.edo.diadoc.api_client_id") ??
 			(await readVault("edo.diadoc.api_client_id")) ??
-			process.env.DIADOC_API_CLIENT_ID?.trim() ??
+			readEnvFallback("DIADOC_API_CLIENT_ID", "integrations.edo.diadoc.api_client_id") ??
 			"";
 		const authToken =
 			(await readVault("edo.diadoc.auth_token")) ??
-			process.env.DIADOC_AUTH_TOKEN?.trim() ??
+			readEnvFallback("DIADOC_AUTH_TOKEN", "edo.diadoc.auth_token") ??
 			"";
 		const boxId =
 			map.get("integrations.edo.diadoc.box_id") ??
-			process.env.DIADOC_BOX_ID?.trim() ??
+			readEnvFallback("DIADOC_BOX_ID", "integrations.edo.diadoc.box_id") ??
 			"";
 		const baseUrl =
 			map.get("integrations.edo.diadoc.base_url") ??
-			process.env.DIADOC_BASE_URL?.trim();
+			readEnvFallback("DIADOC_BASE_URL", "integrations.edo.diadoc.base_url");
 		return new DiadocEdoAdapter({
 			apiClientId,
 			authToken,
@@ -112,16 +126,16 @@ export async function loadClinicEdoAdapterInTx(
 
 	const sessionId =
 		(await readVault("edo.sbis.session_id")) ??
-		process.env.SBIS_SESSION_ID?.trim() ??
+		readEnvFallback("SBIS_SESSION_ID", "edo.sbis.session_id") ??
 		"";
 	const ourOrgInn =
 		map.get("integrations.edo.sbis.inn") ??
 		clinicRows[0]?.legalInn?.trim() ??
-		process.env.SBIS_ORG_INN?.trim() ??
+		readEnvFallback("SBIS_ORG_INN", "integrations.edo.sbis.inn") ??
 		"";
 	const baseUrl =
 		map.get("integrations.edo.sbis.base_url") ??
-		process.env.SBIS_BASE_URL?.trim();
+		readEnvFallback("SBIS_BASE_URL", "integrations.edo.sbis.base_url");
 
 	return new SbisEdoAdapter({
 		sessionId,
