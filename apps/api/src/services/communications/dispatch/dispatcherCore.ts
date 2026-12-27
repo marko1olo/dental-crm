@@ -8,7 +8,12 @@ import { and, eq, inArray, isNull, lt, lte, or, sql } from "drizzle-orm";
 import { type TenantDb, withTenantReadCtx, withTenantWriteCtx } from "../../../db/rls.js";
 import { withCrossTenantInfra } from "../../../security/publicTokenResolver.js";
 import { getDailySmsQuota } from "../../../db/uisSmsChatQuotasQuery.js";
-import { communicationOutbox, communicationTasks, patients } from "../../../db/schema.js";
+import {
+	auditEvents,
+	communicationOutbox,
+	communicationTasks,
+	patients,
+} from "../../../db/schema.js";
 import { isPlainRecord } from "../../../lib/safeHttpJson.js";
 import { createApiLogger, safeLogError } from "../../../observability/logger.js";
 import { resolveEffectiveSettings } from "../../settings/clinicSettingsEngine.js";
@@ -31,6 +36,7 @@ import {
 import { MessageTemplateEngine } from "../MessageTemplateEngine.js";
 import { checkChannelFit } from "../templateEngine/templateRenderer.js";
 import { resolveRecipientAddress } from "./channelAdapters.js";
+import { loadConsentsByPatient } from "../consentLoader.js";
 import {
 	claimBatch,
 	countQueueRemainder,
@@ -139,6 +145,7 @@ function hasChannelCredentialsConfigured(
 async function insertOutboxEntry(
 	targetTx: TenantDb,
 	input: EnqueueMessageInput,
+	effectiveScope: CommunicationConsentScope,
 	recipientAddress: string,
 	body: string,
 	scheduledAt: Date,
@@ -154,7 +161,7 @@ async function insertOutboxEntry(
 			campaignId: input.campaignId ?? null,
 			channel: input.channel,
 			intent: input.intent,
-			scope: input.scope ?? "service",
+			scope: effectiveScope,
 			recipientAddress,
 			subject: input.subject?.trim() || null,
 			body,
@@ -205,6 +212,33 @@ async function insertOutboxEntry(
 			};
 }
 
+async function recordConsentRefusal(
+	input: EnqueueMessageInput,
+	reason: string,
+	tx?: TenantDb,
+): Promise<void> {
+	const persist = async (targetTx: TenantDb) =>
+		targetTx.insert(auditEvents).values({
+			organizationId: input.organizationId,
+			entityType: "communication_outbox",
+			entityId: input.patientId ?? "unknown",
+			action: "MARKETING_ENQUEUE_BLOCKED",
+			reason: `152-ФЗ / ФЗ-38 ст. 18: ${reason} Канал: ${input.channel}, интент: ${input.intent}.`,
+		});
+	try {
+		if (tx) {
+			await persist(tx);
+			return;
+		}
+		await withTenantWriteCtx(input.organizationId, persist);
+	} catch (err: unknown) {
+		logger.error(
+			{ err: safeLogError(err), organizationId: input.organizationId },
+			"[enqueueMessage] Failed to persist marketing consent refusal",
+		);
+	}
+}
+
 export async function enqueueMessage(
 	input: EnqueueMessageInput,
 	tx?: TenantDb,
@@ -218,15 +252,40 @@ export async function enqueueMessage(
 	const body = input.body.trim();
 	if (!body) return { ok: false, reason: "Пустой текст сообщения." };
 
+	const effectiveScope: CommunicationConsentScope = input.scope ?? "marketing";
+
 	const secrecy = MessageTemplateEngine.detectMedicalSecrecyLeaks(body, {
-		scope: input.scope,
-		allowToothNumbers: (input.scope ?? "service") === "service",
+		scope: effectiveScope,
+		allowToothNumbers: effectiveScope === "service",
 	});
 	if (secrecy.hasLeak) {
 		return {
 			ok: false,
 			reason: `Отправка медицинских сведений, диагнозов или формулы зубов по открытым каналам связи запрещена (152-ФЗ / 323-ФЗ ст. 13): ${secrecy.reasons.join("; ")}`,
 		};
+	}
+
+	// Согласие на рекламу проверяется уже на постановке в очередь (152-ФЗ / ФЗ-38 ст. 18),
+	// а не только внутри диспетчера. Проверка при отправке сохраняется: согласие
+	// могли отозвать, пока сообщение ждало в очереди.
+	if (effectiveScope === "marketing" && input.patientId) {
+		const consentsByPatient = await loadConsentsByPatient(
+			input.organizationId,
+			[input.patientId],
+			tx,
+		);
+		const consent = decideConsent(
+			consentsByPatient.get(input.patientId) ?? [],
+			input.channel,
+			"marketing",
+		);
+		if (!consent.allowed) {
+			const reason =
+				consent.reason ??
+				"Нет согласия на рекламные сообщения по этому каналу.";
+			await recordConsentRefusal(input, reason, tx);
+			return { ok: false, code: "CONSENT_REQUIRED", reason };
+		}
 	}
 
 	// Длина проверяется на входе, а не при отправке: узнать о том, что SMS
@@ -254,12 +313,12 @@ export async function enqueueMessage(
 	// Если передана внешняя транзакция tx, пишем напрямую в неё,
 	// предотвращая Dual-Write разрыв при откате бизнес-транзакции.
 	if (tx) {
-		return insertOutboxEntry(tx, input, recipientAddress, body, scheduledAt);
+		return insertOutboxEntry(tx, input, effectiveScope, recipientAddress, body, scheduledAt);
 	}
 
 	// Иначе открываем контекст арендатора (RLS).
 	return withTenantWriteCtx(input.organizationId, (tenantTx) =>
-		insertOutboxEntry(tenantTx, input, recipientAddress, body, scheduledAt),
+		insertOutboxEntry(tenantTx, input, effectiveScope, recipientAddress, body, scheduledAt),
 	);
 }
 

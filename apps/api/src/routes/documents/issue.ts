@@ -4,6 +4,7 @@ import {
 	type TaxXmlSnapshot,
 } from "@dental/shared";
 import { rublesToKopecks } from "@dental/shared/money";
+import { sanitizeConsentSignatureSvg } from "../../utils/signatureSvgSanitize.js";
 import type { FastifyInstance } from "fastify";
 import { z } from "zod";
 import { defineStreamRoute } from "../../core/routeFactories.js";
@@ -93,6 +94,16 @@ export async function register(app: FastifyInstance) {
 				return reply.code(400).send({
 					error: "DocumentIssueValidationFailed",
 					message: repairMojibakeText(documentIssueValidationMessage),
+				});
+			}
+
+			const sanitizedSignatureSvg = sanitizeConsentSignatureSvg(
+				earlyParsedIssueInput.data.signatureSvg,
+			);
+			if (!sanitizedSignatureSvg.ok) {
+				return reply.code(400).send({
+					error: "DocumentIssueValidationFailed",
+					message: sanitizedSignatureSvg.message,
 				});
 			}
 
@@ -374,7 +385,7 @@ export async function register(app: FastifyInstance) {
 					releaseJournalEntry,
 					snapshotHtml: issuedHtml,
 					signatureAttestation,
-					signatureSvg: parsedIssueInput.data.signatureSvg ?? null,
+					signatureSvg: sanitizedSignatureSvg.value ?? null,
 					taxPaymentSnapshot,
 					taxXmlSourceSnapshot,
 					taxXmlSnapshot,

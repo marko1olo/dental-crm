@@ -72,7 +72,12 @@ export const enqueueSchema = z.object({
 	patientId: z.string().uuid().nullable().optional(),
 	channel: deliverableChannelSchema,
 	intent: intentSchema.default("general"),
-	scope: scopeSchema.default("service"),
+	/*
+	 * Дефолт — самый ограничительный (152-ФЗ / ФЗ-38 ст. 18): без явного
+	 * служебного интента сервер применяет маркетинговый режим и проверяет
+	 * согласие пациента на постановке.
+	 */
+	scope: scopeSchema.default("marketing"),
 	templateId: z.string().uuid().nullable().optional(),
 	/** Значения переменных, если отправка идёт по шаблону. */
 	values: z.record(z.union([z.string(), z.number()])).default({}),

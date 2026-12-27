@@ -165,6 +165,35 @@ export type ConsentDecision = {
  * Рекламные требуют предварительного согласия — ФЗ «О рекламе» ст. 18 ч. 1.
  * Штраф выписывают за одно сообщение, поэтому умолчания здесь разные.
  */
+export const SERVICE_INTENT_CODES: readonly string[] = [
+	"appointment_confirmation",
+	"payment_reminder",
+	"post_visit_instruction",
+	"document_ready",
+	"imaging_review",
+	"transactional_reply",
+];
+
+/**
+ * Серверный расчёт правового основания (152-ФЗ / ФЗ-38 ст. 18):
+ * основание `service` принимается только вместе со служебным интентом
+ * (договор/запись/документ/ответ). Для `general`, `recall`, пустого или
+ * неизвестного значения сервер принудительно выбирает `marketing`.
+ */
+export function resolveEffectiveOutboxScope(
+	declaredScope: CommunicationConsentScope | undefined,
+	intent: string | undefined,
+): CommunicationConsentScope {
+	if (
+		declaredScope === "service" &&
+		intent !== undefined &&
+		SERVICE_INTENT_CODES.includes(intent)
+	) {
+		return "service";
+	}
+	return "marketing";
+}
+
 export function decideConsent(
 	records: readonly ConsentRecord[],
 	channel: CommunicationChannelCode,

@@ -48,6 +48,7 @@ import {
 	verifyPepOtpInTx,
 } from "../documents/pepOtpCore.js";
 import { resolveDocumentRenderContext } from "../documents/shared.js";
+import { sanitizeConsentSignatureSvg } from "../../utils/signatureSvgSanitize.js";
 import { checkDoctorVisitOwnershipInTx, MEDLEGAL_PERMISSIONS } from "./medlegalRbac.js";
 
 const visitIdParamsSchema = z.object({ visitId: z.string().uuid() }).strict();
@@ -648,6 +649,16 @@ export async function registerSigningAndEvidenceRoutes(
 				});
 			}
 
+			const sanitizedPacketSvg = sanitizeConsentSignatureSvg(
+				parsedBody.data.signatureSvg,
+			);
+			if (!sanitizedPacketSvg.ok) {
+				return reply.code(400).send({
+					error: "InvalidSignatureSvg",
+					message: sanitizedPacketSvg.message,
+				});
+			}
+
 			const tokenHash = hashPublicSigningToken(parsedParams.data.token);
 			const routeRes = await resolvePublicRouteIndex(
 				"signing_packet",
@@ -721,7 +732,7 @@ export async function registerSigningAndEvidenceRoutes(
 						otpOutboxId = otpOutcome.outboxId;
 						otpPhone = otpOutcome.phone ?? otpPhone;
 						otpCodeHash = otpOutcome.codeHash;
-					} else if (!parsedBody.data.signatureSvg) {
+					} else if (!sanitizedPacketSvg.value) {
 						return { kind: "missing_proof" as const };
 					}
 
@@ -801,7 +812,7 @@ export async function registerSigningAndEvidenceRoutes(
 							doc.issuedSnapshotSha256 ??
 							packet.packetSha256;
 						const svg =
-							parsedBody.data.signatureSvg ??
+							sanitizedPacketSvg.value ??
 							buildSignerDisplaySummary(
 								patient.fullName,
 								otpPhone,

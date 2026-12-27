@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { sanitizeConsentSignatureSvg } from "../../utils/signatureSvgSanitize.js";
 
 /**
  * Patient portal sessions for mobile PWA (per OWASP / 152-FZ / clinical security policy, <= 30 days).
@@ -97,120 +98,19 @@ export type SelfCheckinBody = z.infer<typeof selfCheckinBodySchema>;
 
 export const MAX_SIGNATURE_SVG_LENGTH = 100_000;
 
-const ALLOWED_SVG_TAGS = new Set([
-	"svg",
-	"g",
-	"path",
-	"polyline",
-	"polygon",
-	"line",
-	"rect",
-	"circle",
-	"ellipse",
-	"text",
-	"tspan",
-	"title",
-	"desc",
-]);
-
-const ALLOWED_SVG_ATTRS = new Set([
-	"xmlns",
-	"viewbox",
-	"width",
-	"height",
-	"d",
-	"points",
-	"x",
-	"y",
-	"x1",
-	"y1",
-	"x2",
-	"y2",
-	"cx",
-	"cy",
-	"r",
-	"rx",
-	"ry",
-	"fill",
-	"stroke",
-	"stroke-width",
-	"stroke-linecap",
-	"stroke-linejoin",
-	"stroke-miterlimit",
-	"stroke-dasharray",
-	"opacity",
-	"fill-opacity",
-	"stroke-opacity",
-	"transform",
-	"preserveaspectratio",
-	"text-anchor",
-	"font-family",
-	"font-size",
-	"font-weight",
-	"class",
-	"id",
-	"role",
-	"aria-label",
-]);
-
 /**
  * Strict allowlist validator for patient handwritten SVG signatures.
- * Rejects scripts, foreignObject, image/use external links, event handlers, CSS/data URLs, and XML directives.
+ * Delegates to the shared SAX-based sanitizer SSOT (forbids `<image>` and raw `data:` inputs in portal).
  */
 export function validateSafeSignatureSvg(rawSvg: string): { valid: boolean; reason?: string } {
 	const trimmed = rawSvg.trim();
 	if (!trimmed) return { valid: false, reason: "Подпись SVG пуста." };
-	if (trimmed.length > MAX_SIGNATURE_SVG_LENGTH) {
-		return { valid: false, reason: "Размер векторной подписи превышает допустимый предел." };
-	}
-	if (!/^<svg(?:\s|>)/i.test(trimmed) || !/<\/svg>\s*$/i.test(trimmed)) {
-		return { valid: false, reason: "Ожидается корректный корневой элемент <svg>...</svg>." };
-	}
-	if (/<!|<\?|\]\]>|<\s*(?:script|foreignobject|image|use|iframe|object|embed|style|link|meta|animate|set|a)\b/i.test(trimmed)) {
-		return { valid: false, reason: "SVG содержит запрещённые элементы или директивы." };
-	}
-	const tagPattern = /<\/?\s*([a-zA-Z][a-zA-Z0-9:-]*)([^>]*)>/g;
-	let tagMatch: RegExpExecArray | null = tagPattern.exec(trimmed);
-	if (!tagMatch) {
-		return { valid: false, reason: "Не удалось разобрать структуру SVG." };
-	}
-	while (tagMatch !== null) {
-		const fullTag = tagMatch[0];
-		const tagName = (tagMatch[1] ?? "").toLowerCase();
-		const attrChunk = tagMatch[2] ?? "";
-		if (!ALLOWED_SVG_TAGS.has(tagName)) {
-			return { valid: false, reason: `Запрещённый SVG-элемент: ${tagName}.` };
-		}
-		if (!fullTag.startsWith("</")) {
-			const cleanedAttrs = attrChunk.replace(/\/\s*$/, "").trim();
-			if (cleanedAttrs.length > 0) {
-				const attrPattern = /([a-zA-Z_:][a-zA-Z0-9_.:-]*)\s*=\s*(?:"([^"]*)"|'([^']*)'|([^\s"'>]+))/g;
-				let attrCursor = 0;
-				let attrMatch: RegExpExecArray | null = attrPattern.exec(cleanedAttrs);
-				while (attrMatch !== null) {
-					const gap = cleanedAttrs.slice(attrCursor, attrMatch.index);
-					if (gap.trim().length > 0) {
-						return { valid: false, reason: "Некорректные атрибуты SVG." };
-					}
-					const attrName = (attrMatch[1] ?? "").toLowerCase();
-					const attrVal = (attrMatch[2] ?? attrMatch[3] ?? attrMatch[4] ?? "").trim();
-					if (attrName.startsWith("on") || !ALLOWED_SVG_ATTRS.has(attrName)) {
-						return { valid: false, reason: `Запрещённый SVG-атрибут: ${attrName}.` };
-					}
-					if (/(?:javascript|vbscript|data:|expression\s*\(|url\s*\()/i.test(attrVal)) {
-						return { valid: false, reason: "SVG-атрибут содержит небезопасную ссылку или выражение." };
-					}
-					attrCursor = attrMatch.index + attrMatch[0].length;
-					attrMatch = attrPattern.exec(cleanedAttrs);
-				}
-				if (cleanedAttrs.slice(attrCursor).trim().length > 0) {
-					return { valid: false, reason: "Некорректный синтаксис атрибутов SVG." };
-				}
-			}
-		}
-		tagMatch = tagPattern.exec(trimmed);
-	}
-	return { valid: true };
+	const result = sanitizeConsentSignatureSvg(trimmed, {
+		allowRasterDataUri: false,
+		allowImageTag: false,
+		maxLength: MAX_SIGNATURE_SVG_LENGTH,
+	});
+	return result.ok ? { valid: true } : { valid: false, reason: result.message };
 }
 
 export const signConsentBodySchema = z

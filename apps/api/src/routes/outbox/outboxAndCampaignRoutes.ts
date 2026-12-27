@@ -5,6 +5,13 @@ import {
 	defineTenantMutation,
 	defineTenantQuery,
 } from "../../core/routeFactories.js";
+import { withTenantWriteCtx } from "../../db/rls.js";
+import { auditEvents } from "../../db/schema.js";
+import { safeLogError } from "../../observability/logger.js";
+import {
+	SERVICE_INTENT_CODES,
+	resolveEffectiveOutboxScope,
+} from "../../services/communications/deliveryPolicy.js";
 import { MessageTemplateEngine } from "../../services/communications/MessageTemplateEngine.js";
 import { renderTemplate } from "../../services/communications/templateEngine/templateRenderer.js";
 import {
@@ -26,9 +33,11 @@ import {
 	fetchTemplateById,
 } from "./outboxQueries.js";
 import {
+	type Intent,
 	campaignCreateSchema,
 	dispatchBodySchema,
 	enqueueSchema,
+	intentSchema,
 	outboxQuerySchema,
 	validationError,
 } from "./types.js";
@@ -83,17 +92,24 @@ export async function registerOutboxAndCampaignRoutes(app: FastifyInstance) {
 		permission: "communications.write",
 		authOptions: OUTBOX_AUTH_OPTIONS,
 		idempotency: "optional_header",
-		execute: async ({ organizationId, request, reply }) => {
+		execute: async ({ organizationId, principal, request, reply }) => {
 			const parsed = enqueueSchema.safeParse(request.body);
 			if (!parsed.success) {
 				validationError(reply, ["Проверьте получателя, канал и текст сообщения."]);
 				return;
 			}
 			const input = parsed.data;
+			if (input.intent === "transactional_reply") {
+				validationError(reply, [
+					"Назначение «transactional_reply» зарезервировано для автоматического ответа на входящее сообщение пациента.",
+				]);
+				return;
+			}
 
 			let body = input.body?.trim() ?? "";
 			const templateId: string | null = input.templateId ?? null;
 			let subject = input.subject?.trim() || null;
+			let templateIntent: Intent | undefined;
 
 			if (templateId) {
 				const template = await fetchTemplateById(organizationId, templateId);
@@ -107,6 +123,10 @@ export async function registerOutboxAndCampaignRoutes(app: FastifyInstance) {
 				if (!template.isActive) {
 					validationError(reply, ["Шаблон отключён и не может использоваться для отправки."]);
 					return;
+				}
+				const parsedTemplateIntent = intentSchema.safeParse(template.intent);
+				if (parsedTemplateIntent.success) {
+					templateIntent = parsedTemplateIntent.data;
 				}
 
 				const rendered = renderTemplate(template.body, input.values, {
@@ -130,7 +150,24 @@ export async function registerOutboxAndCampaignRoutes(app: FastifyInstance) {
 				return;
 			}
 
-			const secrecy = MessageTemplateEngine.detectMedicalSecrecyLeaks(body);
+			// Сервер не доверяет клиентскому scope (152-ФЗ / ФЗ-38 ст. 18):
+			// интент шаблона главнее подменённого input.intent, а неслужебный интент
+			// (general / recall) всегда переводится в маркетинговый режим с проверкой согласия.
+			const effectiveIntent: Intent =
+				templateIntent && !SERVICE_INTENT_CODES.includes(templateIntent)
+					? templateIntent
+					: (templateIntent && templateIntent !== "transactional_reply"
+							? templateIntent
+							: input.intent);
+			const effectiveScope = resolveEffectiveOutboxScope(
+				input.scope,
+				effectiveIntent,
+			);
+
+			const secrecy = MessageTemplateEngine.detectMedicalSecrecyLeaks(body, {
+				scope: effectiveScope,
+				allowToothNumbers: effectiveScope === "service",
+			});
 			if (secrecy.hasLeak) {
 				reply.code(422).send({
 					error: "MedicalSecrecyViolation",
@@ -145,8 +182,8 @@ export async function registerOutboxAndCampaignRoutes(app: FastifyInstance) {
 				patientId: input.patientId ?? null,
 				templateId,
 				channel: input.channel,
-				intent: input.intent,
-				scope: input.scope,
+				intent: effectiveIntent,
+				scope: effectiveScope,
 				recipientAddress: input.recipientAddress ?? null,
 				subject,
 				body,
@@ -155,12 +192,44 @@ export async function registerOutboxAndCampaignRoutes(app: FastifyInstance) {
 			});
 
 			if (!result.ok) {
+				if (result.code === "CONSENT_REQUIRED") {
+					reply.code(422).send({
+						error: "MarketingConsentRequired",
+						message: result.reason,
+					});
+					return;
+				}
 				validationError(reply, [result.reason]);
 				return;
 			}
+
+			try {
+				const escalated = effectiveScope !== input.scope;
+				await withTenantWriteCtx(organizationId, (tx) =>
+					tx.insert(auditEvents).values({
+						organizationId,
+						actorUserId: principal.userId ?? null,
+						entityType: "communication_outbox",
+						entityId: result.outboxId,
+						action: escalated
+							? "OUTBOX_SCOPE_ESCALATED"
+							: "OUTBOX_SCOPE_DECLARED",
+						reason: escalated
+							? `152-ФЗ / ФЗ-38 ст. 18: запрошенный scope «${input.scope}» повышен сервером до «${effectiveScope}» (интент ${effectiveIntent}, канал ${input.channel}).`
+							: `Отправитель объявил scope «${effectiveScope}» (интент ${effectiveIntent}, канал ${input.channel}).`,
+					}),
+				);
+			} catch (err: unknown) {
+				request.log.warn(
+					{ err: safeLogError(err), organizationId, outboxId: result.outboxId },
+					"[Outbox] Failed to persist scope audit event",
+				);
+			}
+
 			reply.code(result.duplicate ? 200 : 201);
 			return {
 				outboxId: result.outboxId,
+				scope: effectiveScope,
 				duplicate: result.duplicate,
 				message: result.duplicate
 					? "Такое сообщение уже стоит в очереди."

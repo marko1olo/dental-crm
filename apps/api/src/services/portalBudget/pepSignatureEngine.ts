@@ -1,6 +1,7 @@
 import { createHash } from "node:crypto";
 import { resolveValidIanaTimeZone, todayDateKeyInTimeZone } from "@dental/shared";
 import { buildOfficialPepAttestationSvg } from "../medlegal/signingEngine/signingEngine.js";
+import { sanitizeConsentSignatureSvg } from "../../utils/signatureSvgSanitize.js";
 import type { PortalBudgetSignature } from "./types.js";
 
 const MAX_SIGNATURE_DATA_URL_LENGTH = 512 * 1024;
@@ -8,8 +9,6 @@ const RASTER_SIGNATURE_DATA_URL_RE =
 	/^data:image\/(?:png|jpeg|webp);base64,[A-Za-z0-9+/]+={0,2}$/;
 const SVG_BASE64_SIGNATURE_DATA_URL_RE =
 	/^data:image\/svg\+xml;base64,([A-Za-z0-9+/]+={0,2})$/;
-const UNSAFE_SVG_CONTENT_RE =
-	/<script\b|<foreignObject\b|\bon[a-z]+\s*=|javascript:/i;
 
 function isSafeSignatureDataUrl(trimmed: string): boolean {
 	if (!trimmed || trimmed.length > MAX_SIGNATURE_DATA_URL_LENGTH) {
@@ -23,7 +22,10 @@ function isSafeSignatureDataUrl(trimmed: string): boolean {
 		return false;
 	}
 	const decodedSvg = Buffer.from(svgMatch[1], "base64").toString("utf-8");
-	return decodedSvg.includes("<svg") && !UNSAFE_SVG_CONTENT_RE.test(decodedSvg);
+	return sanitizeConsentSignatureSvg(decodedSvg, {
+		allowRasterDataUri: false,
+		allowImageTag: false,
+	}).ok;
 }
 
 export function computeDocumentHash(payload: {
@@ -89,9 +91,18 @@ export function createSignatureRecord(params: {
 		);
 	}
 
+	let sanitizedSvg: string | undefined;
+	if (params.signatureSvg !== undefined) {
+		const svgRes = sanitizeConsentSignatureSvg(params.signatureSvg);
+		if (!svgRes.ok) {
+			throw new Error(`InvalidSignatureSvg: ${svgRes.message}`);
+		}
+		sanitizedSvg = svgRes.value;
+	}
+
 	return {
 		signaturePng: effectiveSignatureDataUrl,
-		signatureSvg: params.signatureSvg,
+		signatureSvg: sanitizedSvg,
 		signedByName: params.signedByName,
 		relationshipToPatient: params.relationshipToPatient || "patient",
 		ipAddress: params.clientIp,

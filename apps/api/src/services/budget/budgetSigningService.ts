@@ -1,8 +1,18 @@
 import { createHash, randomUUID } from "node:crypto";
 import { and, asc, eq, or, sql } from "drizzle-orm";
 import type { FastifyBaseLogger } from "fastify";
-import { kopecksToNumericString, kopecksToRubles, rublesToKopecks, safeParseKopecks } from "@dental/shared";
+import {
+	extractWallTimePartsInTimeZone,
+	kopecksToNumericString,
+	kopecksToRubles,
+	resolveValidIanaTimeZone,
+	rublesToKopecks,
+	safeParseKopecks,
+} from "@dental/shared";
+import type { TenantDb } from "../../db/client.js";
 import { onTenantTxCommit, withTenantReadCtx, withTenantWriteCtx } from "../../db/rls.js";
+import { clinicTimeZone } from "../reports/managerReports/timezone.js";
+import { sanitizeConsentSignatureSvg } from "../../utils/signatureSvgSanitize.js";
 import {
 	auditEvents,
 	organizations,
@@ -38,10 +48,88 @@ export interface CompleteBudgetSigningInput {
 	idempotencyKey?: string | undefined;
 }
 
+export type BudgetSignatureTrustLevel = "verified" | "anonymous_consent";
+
+export type BudgetLegalSignatureClass = "pep_63fz_portal" | "anonymous_click_consent";
+
+export class BudgetExpiredError extends Error {
+	readonly code = "BudgetExpired" as const;
+	readonly validUntilLabel: string;
+	readonly attemptedAtLabel: string;
+
+	constructor(validUntilLabel: string, attemptedAtLabel: string) {
+		super(
+			`Срок действия сметы истёк (${validUntilLabel}). Запросите у клиники актуальную смету. Попытка подписания: ${attemptedAtLabel}.`,
+		);
+		this.name = "BudgetExpiredError";
+		this.validUntilLabel = validUntilLabel;
+		this.attemptedAtLabel = attemptedAtLabel;
+	}
+}
+
+export class BudgetInvalidSignatureSvgError extends Error {
+	readonly code = "InvalidSignatureSvg" as const;
+
+	constructor(message: string) {
+		super(message);
+		this.name = "BudgetInvalidSignatureSvgError";
+	}
+}
+
+function normalizeSignerName(name: string): string {
+	return name
+		.trim()
+		.toLowerCase()
+		.replace(/ё/g, "е")
+		.replace(/[\s\u00A0-]+/g, " ");
+}
+
+/**
+ * Серверный гейт срока годности сметы внутри FOR UPDATE-транзакции (zero TOCTOU).
+ * Проверяет строгое истечение момента UTC (`validUntil <= now` или `status === "revoked"`),
+ * а человекочитаемые метки времени в отказе форматирует в часовом поясе клиники.
+ */
+export async function assertBudgetNotExpiredInTx(
+	budget: {
+		readonly organizationId: string;
+		readonly status?: string | undefined;
+		readonly validUntil?: Date | null | undefined;
+	},
+	now: Date,
+	executor?: TenantDb,
+): Promise<void> {
+	const isRevoked = budget.status === "revoked";
+	const isPastDue =
+		budget.validUntil !== null &&
+		budget.validUntil !== undefined &&
+		budget.validUntil.getTime() <= now.getTime();
+	if (!isRevoked && !isPastDue) return;
+
+	const tz = resolveValidIanaTimeZone(
+		await clinicTimeZone(budget.organizationId, executor),
+	);
+	const attemptWall = extractWallTimePartsInTimeZone(now, tz);
+	const attemptLabel = attemptWall
+		? `${attemptWall.dateKey.split("-").reverse().join(".")} ${attemptWall.hm}`
+		: now.toISOString();
+
+	if (isRevoked || !budget.validUntil) {
+		throw new BudgetExpiredError("ссылка отозвана", attemptLabel);
+	}
+
+	const validWall = extractWallTimePartsInTimeZone(budget.validUntil, tz);
+	const validLabel = validWall
+		? `${validWall.dateKey.split("-").reverse().join(".")} ${validWall.hm}`
+		: budget.validUntil.toISOString();
+	throw new BudgetExpiredError(validLabel, attemptLabel);
+}
+
 export interface CompleteBudgetSigningResult {
 	signedAt: Date;
 	signerName: string;
 	documentHash: string;
+	trustLevel: BudgetSignatureTrustLevel;
+	legalSignatureClass: BudgetLegalSignatureClass;
 	replayed?: boolean | undefined;
 }
 
@@ -57,6 +145,24 @@ export async function completeBudgetSigning({
 	const signedAt = new Date();
 	const signer = (parsedSignData.signerName || budget.patientFirstName || "").trim();
 
+	const sanitizedSvg = sanitizeConsentSignatureSvg(parsedSignData.signatureSvg);
+	if (!sanitizedSvg.ok) {
+		throw new BudgetInvalidSignatureSvgError(sanitizedSvg.message);
+	}
+
+	// Уровень доверия: анонимный клик по ссылке ≠ верифицированная личность (НЕ ПЭП).
+	const trustLevel: BudgetSignatureTrustLevel =
+		budget.authMethod === "none" ? "anonymous_consent" : "verified";
+	const legalSignatureClass: BudgetLegalSignatureClass =
+		trustLevel === "anonymous_consent" ? "anonymous_click_consent" : "pep_63fz_portal";
+
+	const normalizedExpectedName = normalizeSignerName(budget.patientFirstName ?? "");
+	const signerNameMismatch =
+		trustLevel === "anonymous_consent" &&
+		Boolean(parsedSignData.signerName?.trim()) &&
+		normalizedExpectedName.length > 0 &&
+		normalizeSignerName(parsedSignData.signerName ?? "") !== normalizedExpectedName;
+
 	const primaryNetKopecks = Number(budget.netTotalKopecks ?? 0);
 	const docData = JSON.stringify({
 		token: budget.token,
@@ -66,12 +172,13 @@ export async function completeBudgetSigning({
 		signer,
 		signedAtIso: signedAt.toISOString(),
 		ipHash: clientIpHash,
+		trustLevel,
 	});
 	const documentHash = createHash("sha256").update(docData).digest("hex");
 
 	const signatureRecord = {
 		signaturePng: parsedSignData.signaturePng,
-		signatureSvg: parsedSignData.signatureSvg,
+		signatureSvg: sanitizedSvg.value,
 		signedByName: signer,
 		relationshipToPatient: parsedSignData.relationship || "patient",
 		selectedTierId: parsedSignData.selectedTierId === "standard" ? "optimum" : parsedSignData.selectedTierId,
@@ -80,6 +187,9 @@ export async function completeBudgetSigning({
 		userAgent,
 		signedAtIso: signedAt.toISOString(),
 		documentHash,
+		trustLevel,
+		legalSignatureClass,
+		...(signerNameMismatch ? { signerNameMismatch: true } : {}),
 		...(idempotencyKey ? { idempotencyKey } : {}),
 	};
 
@@ -110,9 +220,14 @@ export async function completeBudgetSigning({
 				signedAt: lockedBudget.signedAt ?? signedAt,
 				signerName: lockedBudget.signerName ?? signer,
 				documentHash: lockedBudget.documentHash ?? documentHash,
+				trustLevel,
+				legalSignatureClass,
 				replayed: true,
 			};
 		}
+
+		// Гейт срока годности внутри FOR UPDATE-транзакции ДО любой записи.
+		await assertBudgetNotExpiredInTx(lockedBudget ?? budget, signedAt, tx);
 
 		// 1. Фиксация подписи в portal_budget_tokens
 		await tx
@@ -125,7 +240,12 @@ export async function completeBudgetSigning({
 				signature: signatureRecord,
 				updatedAt: signedAt,
 			})
-			.where(eq(portalBudgetTokens.token, budget.token));
+			.where(
+				and(
+					eq(portalBudgetTokens.token, budget.token),
+					eq(portalBudgetTokens.organizationId, budget.organizationId),
+				),
+			);
 
 		// 2. Если смета привязана к плану лечения в БД — синхронизируем статус Approved, выбранный тариф и создаем инвойс
 		if (budget.planId) {
@@ -271,7 +391,7 @@ export async function completeBudgetSigning({
 					entityType: "treatment_plan",
 					entityId: targetPlan.id,
 					action: "BUDGET_SIGNED_REMOTE",
-					reason: `Дистанционное согласование сметы пациентом ${signer}${normalizedSelectedTier ? ` (тариф: ${normalizedSelectedTier})` : ""} (IP hash: ${clientIpHash.slice(0, 8)}...)`,
+					reason: `Дистанционное согласование сметы пациентом ${signer}${normalizedSelectedTier ? ` (тариф: ${normalizedSelectedTier})` : ""} (IP hash: ${clientIpHash.slice(0, 8)}...)${trustLevel === "anonymous_consent" ? " — анонимное согласие (клик по ссылке, без верификации личности; НЕ ПЭП)" : ""}`,
 				});
 			} else {
 				log.warn({ planId: budget.planId }, "План лечения для утверждения не найден в организации");
@@ -283,7 +403,7 @@ export async function completeBudgetSigning({
 				entityType: "treatment_plan",
 				entityId: budget.token,
 				action: "BUDGET_SIGNED_REMOTE",
-				reason: `Дистанционное согласование сметы пациентом ${signer} (IP hash: ${clientIpHash.slice(0, 8)}...)`,
+				reason: `Дистанционное согласование сметы пациентом ${signer} (IP hash: ${clientIpHash.slice(0, 8)}...)${trustLevel === "anonymous_consent" ? " — анонимное согласие (клик по ссылке, без верификации личности; НЕ ПЭП)" : ""}`,
 			});
 		}
 
@@ -298,6 +418,8 @@ export async function completeBudgetSigning({
 					signedAt: signedAt.toISOString(),
 					signerName: signer,
 					documentHash,
+					trustLevel,
+					legalSignatureClass,
 				},
 			});
 		});
@@ -306,6 +428,8 @@ export async function completeBudgetSigning({
 			signedAt,
 			signerName: signer,
 			documentHash,
+			trustLevel,
+			legalSignatureClass,
 			replayed: false,
 		};
 	});

@@ -15,6 +15,7 @@ import { renderDocumentHtml } from "../../documents/renderDocument.js";
 import { getRequestIdentity } from "../../security/identity.js";
 import { evaluateClinicalAccess } from "../../security/medicalSecrecyWarden.js";
 import { extractIdempotencyKey, isValidUuid } from "../../utils/httpIdempotency.js";
+import { sanitizeConsentSignatureSvg } from "../../utils/signatureSvgSanitize.js";
 import { syncDocumentToPatientConsent } from "../consents/queries.js";
 import {
 	buildSignerDisplaySummary,
@@ -323,7 +324,7 @@ export async function register(app: FastifyInstance) {
 			});
 
 			const {
-				signatureSvg,
+				signatureSvg: rawSignatureSvg,
 				mode,
 				signedAt,
 				recipientFullName,
@@ -336,6 +337,12 @@ export async function register(app: FastifyInstance) {
 				signingChannelOrigin,
 				auditContext,
 			} = parseResult.data;
+
+			const sanitizedSignatureSvg = sanitizeConsentSignatureSvg(rawSignatureSvg);
+			if (!sanitizedSignatureSvg.ok) {
+				return reply.code(400).send(apiError(sanitizedSignatureSvg.message));
+			}
+			const signatureSvg = sanitizedSignatureSvg.value;
 
 			const trimmedPepCode = pepCode?.trim() || "";
 			const requiresSmsOtp = mode === "pep_sms" || trimmedPepCode.length > 0;

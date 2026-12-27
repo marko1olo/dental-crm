@@ -19,7 +19,12 @@ import {
 	signBodySchema,
 	verifyBodySchema,
 } from "../services/budget/budgetSchemas.js";
-import { completeBudgetSigning } from "../services/budget/budgetSigningService.js";
+import {
+	BudgetExpiredError,
+	BudgetInvalidSignatureSvgError,
+	completeBudgetSigning,
+} from "../services/budget/budgetSigningService.js";
+import { sanitizeConsentSignatureSvg } from "../utils/signatureSvgSanitize.js";
 import {
 	evaluateBudgetLinkLifecycle,
 	LEGACY_BUDGET_LINK_TTL_MS,
@@ -104,7 +109,7 @@ export const publicBudgetRoutes: FastifyPluginAsync = async (server) => {
 				return reply.code(400).send({ error: "TokenRequired", message: "Укажите токен сметы." });
 			}
 
-			const resolved = await resolveBudgetTokenTenant(token);
+			const resolved = await resolveBudgetTokenTenant(token, { includeExpired: true });
 			const budget = resolved
 				? await withTenantReadCtx(resolved.organizationId, async (tx) => {
 						const [row] = await tx
@@ -150,15 +155,16 @@ export const publicBudgetRoutes: FastifyPluginAsync = async (server) => {
 				);
 			}
 
-			let isVerified = budget.authMethod === "none";
-			if (!isVerified && sessionToken) {
-				isVerified = validateSessionToken(sessionToken, budget.patientId, budget.token);
-			}
+			const identityVerified = sessionToken
+				? validateSessionToken(sessionToken, budget.patientId, budget.token)
+				: false;
+			const isAnonymousAccess = budget.authMethod === "none";
+			const canViewBudget = identityVerified || isAnonymousAccess;
 
 			const masked = maskPhone(budget.patientPhone);
 
 			// ЕСЛИ ЛИЧНОСТЬ НЕ ВЕРИФИЦИРОВАНА — НОЛЬ УТЕЧЕК! (отдаём только не-PII брендинг клиники)
-			if (!isVerified) {
+			if (!canViewBudget) {
 				const publicBranding = await withTenantReadCtx(budget.organizationId, async (tx) =>
 					toPublicBrandingSummary(await resolveClinicBrandingInTx(tx, budget.organizationId)),
 				);
@@ -263,7 +269,11 @@ export const publicBudgetRoutes: FastifyPluginAsync = async (server) => {
 				selectedTierId,
 				currency: budget.currency || "RUB",
 				requiresVerification: false,
-				isVerified: true,
+				isVerified: identityVerified,
+				trustLevel: identityVerified ? "verified" : "anonymous_consent",
+				legalSignatureClass: identityVerified
+					? "pep_63fz_portal"
+					: "anonymous_click_consent",
 				signedAt: budget.signedAt ? budget.signedAt.toISOString() : null,
 				signerName: budget.signerName,
 				documentHash: budget.documentHash,
@@ -296,7 +306,7 @@ export const publicBudgetRoutes: FastifyPluginAsync = async (server) => {
 			return reply.code(400).send({ error: "TokenRequired", message: "Укажите токен сметы." });
 		}
 
-		const resolved = await resolveBudgetTokenTenant(token);
+		const resolved = await resolveBudgetTokenTenant(token, { includeExpired: true });
 		const budget = resolved
 			? await withTenantReadCtx(resolved.organizationId, async (tx) => {
 					const [row] = await tx
@@ -407,7 +417,7 @@ export const publicBudgetRoutes: FastifyPluginAsync = async (server) => {
 			});
 		}
 
-		const resolved = await resolveBudgetTokenTenant(token);
+		const resolved = await resolveBudgetTokenTenant(token, { includeExpired: true });
 		const budget = resolved
 			? await withTenantReadCtx(resolved.organizationId, async (tx) => {
 					const [row] = await tx
@@ -474,13 +484,21 @@ export const publicBudgetRoutes: FastifyPluginAsync = async (server) => {
 			});
 		}
 
+		if (budget.authMethod === "none") {
+			return reply.code(400).send({
+				error: "VerificationNotAvailableForAnonymousLink",
+				message:
+					"Эта ссылка на смету открыта без подтверждения по номеру телефона. Проверка кода не требуется.",
+				isVerified: false,
+				trustLevel: "anonymous_consent",
+			});
+		}
+
 		const cleanPatientPhone = (budget.patientPhone || "").replace(/\D/g, "");
 		const expectedLast4 = cleanPatientPhone.slice(-4);
 
 		let isMatch = false;
-		if (budget.authMethod === "none") {
-			isMatch = true;
-		} else if (cleanPatientPhone.length >= 4 && inputDigits.length === 4) {
+		if (cleanPatientPhone.length >= 4 && inputDigits.length === 4) {
 			const inputBuf = Buffer.from(inputDigits);
 			const expectedBuf = Buffer.from(expectedLast4);
 			isMatch =
@@ -621,7 +639,15 @@ export const publicBudgetRoutes: FastifyPluginAsync = async (server) => {
 				});
 			}
 
-			const resolved = await resolveBudgetTokenTenant(token);
+			const sanitizedSvg = sanitizeConsentSignatureSvg(parsed.data.signatureSvg);
+			if (!sanitizedSvg.ok) {
+				return reply.code(400).send({
+					error: "InvalidSignatureSvg",
+					message: sanitizedSvg.message,
+				});
+			}
+
+			const resolved = await resolveBudgetTokenTenant(token, { includeExpired: true });
 			const budget = resolved
 				? await withTenantReadCtx(resolved.organizationId, async (tx) => {
 						const [row] = await tx
@@ -680,15 +706,39 @@ export const publicBudgetRoutes: FastifyPluginAsync = async (server) => {
 			const rawUserAgent = request.headers["user-agent"];
 			const userAgent = typeof rawUserAgent === "string" ? rawUserAgent : "unknown";
 
-			const signingResult = await completeBudgetSigning({
-				budget,
-				parsedSignData: parsed.data,
-				clientIp,
-				clientIpHash,
-				userAgent,
-				log: request.log,
-				idempotencyKey,
-			});
+			let signingResult: Awaited<ReturnType<typeof completeBudgetSigning>>;
+			try {
+				signingResult = await completeBudgetSigning({
+					budget,
+					parsedSignData: {
+						...parsed.data,
+						...(sanitizedSvg.value !== undefined
+							? { signatureSvg: sanitizedSvg.value }
+							: {}),
+					},
+					clientIp,
+					clientIpHash,
+					userAgent,
+					log: request.log,
+					idempotencyKey,
+				});
+			} catch (err: unknown) {
+				if (err instanceof BudgetExpiredError) {
+					return reply.code(410).send({
+						error: "BudgetExpired",
+						message: err.message,
+						validUntil: err.validUntilLabel,
+						attemptedAt: err.attemptedAtLabel,
+					});
+				}
+				if (err instanceof BudgetInvalidSignatureSvgError) {
+					return reply.code(400).send({
+						error: "InvalidSignatureSvg",
+						message: err.message,
+					});
+				}
+				throw err;
+			}
 
 			if (signingResult.replayed) {
 				reply.header("idempotency-replayed", "true");
@@ -700,6 +750,8 @@ export const publicBudgetRoutes: FastifyPluginAsync = async (server) => {
 				signedAt: signingResult.signedAt.toISOString(),
 				documentHash: signingResult.documentHash,
 				signerName: signingResult.signerName,
+				trustLevel: signingResult.trustLevel,
+				legalSignatureClass: signingResult.legalSignatureClass,
 				ipHash: clientIpHash,
 			});
 	};

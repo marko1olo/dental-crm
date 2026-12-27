@@ -1,4 +1,8 @@
 import { z } from "zod";
+import {
+	DEFAULT_MAX_SIGNATURE_SVG_LENGTH,
+	sanitizeConsentSignatureSvg,
+} from "../../utils/signatureSvgSanitize.js";
 
 export const verifyBodySchema = z
 	.object({
@@ -29,8 +33,8 @@ export const signBodySchema = z
 			.optional(),
 		signatureSvg: z
 			.string()
-			.max(500_000, { message: "Размер SVG подписи не должен превышать 500 КБ" })
-			.refine((val) => !/<script|javascript:|on\w+=/i.test(val), {
+			.max(DEFAULT_MAX_SIGNATURE_SVG_LENGTH, { message: "Размер SVG подписи не должен превышать 128 КБ" })
+			.refine((val) => sanitizeConsentSignatureSvg(val).ok, {
 				message: "Векторная подпись содержит потенциально опасные конструкции",
 			})
 			.optional(),

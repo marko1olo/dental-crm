@@ -48,6 +48,27 @@ import {
 
 export const KASPI_DEFAULT_BASE_URL = "https://kaspi.kz/online/api/v1";
 
+/**
+ * Typed currency guard error for Kaspi Pay (accepts KZT exclusively).
+ * Uses `code = "ACQUIRING_CURRENCY_UNSUPPORTED"` without touching shared
+ * `acquiringProviderAdapter.ts` (peer stop-zone `task-61865`).
+ */
+export class AcquiringCurrencyUnsupportedError extends Error {
+	readonly code = "ACQUIRING_CURRENCY_UNSUPPORTED" as const;
+	readonly statusCode = 400;
+	readonly providerCode = "kaspi" as const;
+	readonly retryable = false;
+	readonly currencyCode: string;
+
+	constructor(currencyCode: string) {
+		super(
+			`Kaspi Pay поддерживает только валюту KZT; передана неподдерживаемая валюта: ${currencyCode}.`,
+		);
+		this.name = "AcquiringCurrencyUnsupportedError";
+		this.currencyCode = currencyCode;
+	}
+}
+
 export interface KaspiPayAdapterConfig {
 	readonly apiKey: string;
 	readonly merchantId: string;
@@ -162,6 +183,9 @@ export class KaspiPayAdapter implements AcquiringProviderAdapter {
 	async createPaymentLink(
 		input: AcquiringCreateOrderInput,
 	): Promise<AcquiringCreateOrderResult> {
+		if (input.currencyCode !== "KZT") {
+			throw new AcquiringCurrencyUnsupportedError(input.currencyCode);
+		}
 		assertPositiveKopecksBigInt(input.amountKopecks, "amountKopecks");
 		const transmitReceipt = isAcquirerFiscalizing(input.fiscalizationOwner);
 		const amountTiyn = safeBigIntToNumber(
@@ -175,7 +199,7 @@ export class KaspiPayAdapter implements AcquiringProviderAdapter {
 			externalOrderId: input.orderNumber,
 			amountTiyn,
 			amountKzt: amountKztDecimal,
-			currency: input.currencyCode === "KZT" ? "KZT" : input.currencyCode,
+			currency: "KZT",
 			description: input.description.slice(0, 140),
 			returnUrl: input.returnUrl,
 			metadata: {

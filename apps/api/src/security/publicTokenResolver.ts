@@ -146,8 +146,9 @@ export async function resolveSingleOrganizationId(): Promise<
 
 export async function resolveBudgetTokenTenant(
 	rawToken: string,
+	options?: { readonly includeExpired?: boolean | undefined },
 ): Promise<{ readonly organizationId: string } | null> {
-	const res = await resolvePublicRouteIndex("budget_token", rawToken);
+	const res = await resolvePublicRouteIndex("budget_token", rawToken, options);
 	return res.status === "found" ? { organizationId: res.organizationId } : null;
 }
 

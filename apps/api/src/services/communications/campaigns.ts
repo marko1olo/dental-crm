@@ -33,11 +33,16 @@ import {
 } from "../../db/rls.js";
 import { withCrossTenantInfra } from "../../security/publicTokenResolver.js";
 import {
+	auditEvents,
 	clinics,
 	communicationOutbox,
 	communicationTemplates,
 } from "../../db/schema.js";
-import { createApiLogger } from "../../observability/logger.js";
+import { createApiLogger, safeLogError } from "../../observability/logger.js";
+import {
+	SERVICE_INTENT_CODES,
+	resolveEffectiveOutboxScope,
+} from "./deliveryPolicy.js";
 import {
 	type AudienceCostEstimate,
 	type AudienceCriteria,
@@ -89,8 +94,10 @@ function resolveChannelCode(raw: string): CommunicationChannelCode {
 
 function resolveConsentScope(raw: string): CommunicationConsentScope {
 	const parsed = communicationConsentScopeSchema.safeParse(raw);
-	return parsed.success ? parsed.data : "service";
+	return parsed.success ? parsed.data : "marketing";
 }
+
+export const effectiveCampaignScope = resolveEffectiveOutboxScope;
 
 type CampaignRow = typeof communicationCampaigns.$inferSelect;
 
@@ -205,6 +212,9 @@ export async function createCampaign(
 		const fit = checkChannelFit(template.channel, template.body);
 		if (!fit.ok) return { ok: false, reason: fit.problems.join(" ") };
 
+		const declaredScope = input.scope ?? "marketing";
+		const resolvedScope = effectiveCampaignScope(declaredScope, template.intent);
+
 		const [created] = await tx
 			.insert(communicationCampaigns)
 			.values({
@@ -213,7 +223,7 @@ export async function createCampaign(
 				title: input.title,
 				templateId: template.id,
 				channel: template.channel,
-				scope: input.scope ?? "marketing",
+				scope: resolvedScope,
 				status: input.scheduledAt ? "scheduled" : "draft",
 				audienceJson: JSON.stringify(input.criteria),
 				scheduledAt: input.scheduledAt ?? null,
@@ -222,6 +232,23 @@ export async function createCampaign(
 			.returning();
 
 		if (!created) return { ok: false, reason: "Не удалось создать рассылку." };
+		if (resolvedScope !== declaredScope) {
+			try {
+				await tx.insert(auditEvents).values({
+					organizationId: input.organizationId,
+					actorUserId: input.createdByUserId ?? null,
+					entityType: "communication_campaign",
+					entityId: created.id,
+					action: "CAMPAIGN_SCOPE_ESCALATED",
+					reason: `152-ФЗ / ФЗ-38 ст. 18: рассылка со scope «${declaredScope}» и шаблоном «${template.intent}» переведена в маркетинговый режим.`,
+				});
+			} catch (err: unknown) {
+				logger.error(
+					{ err: safeLogError(err), campaignId: created.id },
+					"[Campaigns] Failed to persist scope escalation audit on create",
+				);
+			}
+		}
 		return { ok: true, campaign: created };
 	});
 }
@@ -266,20 +293,9 @@ export async function previewCampaign(
 		if (!campaign) return null;
 
 		const criteria = parseAudienceCriteria(campaign.audienceJson);
-		const audience = await resolveAudience({
-			organizationId,
-			channel: resolveChannelCode(campaign.channel),
-			scope: resolveConsentScope(campaign.scope),
-			criteria,
-			tx,
-			...(options.now ? { now: options.now } : {}),
-		});
-
-		const problems: string[] = [];
-		let sampleText: string | null = null;
-
+		let previewTemplate: typeof communicationTemplates.$inferSelect | null = null;
 		if (campaign.templateId) {
-			const [template] = await tx
+			const [tpl] = await tx
 				.select()
 				.from(communicationTemplates)
 				.where(
@@ -289,6 +305,25 @@ export async function previewCampaign(
 					),
 				)
 				.limit(1);
+			previewTemplate = tpl ?? null;
+		}
+		const audience = await resolveAudience({
+			organizationId,
+			channel: resolveChannelCode(campaign.channel),
+			scope: effectiveCampaignScope(
+				resolveConsentScope(campaign.scope),
+				previewTemplate?.intent ?? "general",
+			),
+			criteria,
+			tx,
+			...(options.now ? { now: options.now } : {}),
+		});
+
+		const problems: string[] = [];
+		let sampleText: string | null = null;
+
+		if (campaign.templateId) {
+			const template = previewTemplate;
 			if (!template) {
 				problems.push("Шаблон рассылки удалён.");
 			} else {
@@ -413,7 +448,29 @@ export async function launchCampaign(input: {
 			return { ok: false, reason: "Шаблон рассылки отключён." };
 
 		const channel = resolveChannelCode(campaign.channel);
-		const scope = resolveConsentScope(campaign.scope);
+		const effectiveIntent: CommunicationIntentCode =
+			!SERVICE_INTENT_CODES.includes(template.intent)
+				? (template.intent === "recall" ? "recall" : "general")
+				: (input.intent ?? template.intent);
+		const declaredScope = resolveConsentScope(campaign.scope);
+		const scope = effectiveCampaignScope(declaredScope, effectiveIntent);
+		if (scope !== declaredScope) {
+			try {
+				await tx.insert(auditEvents).values({
+					organizationId: input.organizationId,
+					actorUserId: input.launchedByUserId ?? null,
+					entityType: "communication_campaign",
+					entityId: campaign.id,
+					action: "CAMPAIGN_SCOPE_ESCALATED",
+					reason: `152-ФЗ / ФЗ-38 ст. 18: рассылка со scope «${declaredScope}» и неслужебным интентом «${effectiveIntent}» обслуживается по правилам рекламы — согласия получателей проверяются.`,
+				});
+			} catch (err: unknown) {
+				logger.error(
+					{ err: safeLogError(err), campaignId: campaign.id },
+					"[Campaigns] Failed to persist scope escalation audit",
+				);
+			}
+		}
 		const criteria = parseAudienceCriteria(campaign.audienceJson);
 		const audience = await resolveAudience({
 			organizationId: input.organizationId,
@@ -479,7 +536,7 @@ export async function launchCampaign(input: {
 					templateId: template.id,
 					campaignId: campaign.id,
 					channel,
-					intent: input.intent ?? "general",
+					intent: effectiveIntent,
 					scope,
 					recipientAddress: candidate.recipientAddress,
 					subject: template.title,

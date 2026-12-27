@@ -110,7 +110,11 @@ export type EnqueueMessageResult =
 			readonly outboxId: string;
 			readonly duplicate: boolean;
 	  }
-	| { readonly ok: false; readonly reason: string };
+	| {
+			readonly ok: false;
+			readonly reason: string;
+			readonly code?: "CONSENT_REQUIRED" | undefined;
+	  };
 
 // ─── Разбор очереди ──────────────────────────────────────────────────────────
 
