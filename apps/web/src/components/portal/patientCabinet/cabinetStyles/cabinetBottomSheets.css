@@ -4,14 +4,15 @@
    ========================================================================== */
 
 .pc-sheet-overlay {
-	position: absolute;
+	position: fixed;
 	inset: 0;
-	background: rgba(15, 23, 42, 0.65);
+	background: var(--backdrop, rgba(0, 0, 0, 0.65));
 	backdrop-filter: blur(4px);
 	display: flex;
-	align-items: flex-end;
+	align-items: center;
 	justify-content: center;
-	z-index: 120;
+	padding: 16px;
+	z-index: 140;
 	overscroll-behavior: contain;
 	touch-action: pan-y;
 	animation: pcFadeIn 0.2s cubic-bezier(0.16, 1, 0.3, 1);
@@ -21,13 +22,12 @@
 .pc-sheet-window {
 	width: 100%;
 	max-width: 580px;
-	max-height: 90%;
-	background: var(--pc-bg);
-	color: var(--pc-text-main);
-	border: 1px solid var(--pc-border);
-	border-top-left-radius: 24px;
-	border-top-right-radius: 24px;
-	padding: 12px 20px calc(24px + env(safe-area-inset-bottom, 0px)) 20px;
+	max-height: 88dvh;
+	background: var(--pc-bg, var(--paper));
+	color: var(--pc-text-main, var(--ink));
+	border: 1px solid var(--pc-border, var(--line));
+	border-radius: 16px;
+	padding: 16px 20px 20px 20px;
 	box-shadow: 0 -12px 40px rgba(0, 0, 0, 0.28);
 	display: flex;
 	flex-direction: column;
@@ -37,12 +37,32 @@
 	animation: pcSlideUp 0.25s cubic-bezier(0.16, 1, 0.3, 1);
 }
 
+.pc-sheet-window > * {
+	flex-shrink: 0;
+}
+
 .pc-sheet-handle-bar {
 	width: 100%;
-	display: flex;
+	display: none;
 	justify-content: center;
 	padding-bottom: 4px;
 	cursor: grab;
+}
+
+@media (max-width: 767.98px) {
+	.pc-sheet-overlay {
+		align-items: flex-end;
+		padding: 0;
+	}
+	.pc-sheet-window {
+		max-height: 88dvh;
+		border-radius: 24px 24px 0 0;
+		border-bottom: none;
+		padding: 12px 20px calc(24px + env(safe-area-inset-bottom, 0px)) 20px;
+	}
+	.pc-sheet-handle-bar {
+		display: flex;
+	}
 }
 
 .pc-sheet-handle {

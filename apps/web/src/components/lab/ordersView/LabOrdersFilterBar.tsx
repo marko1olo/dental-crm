@@ -1,7 +1,6 @@
 import React from "react";
 import {
 	FlaskConical,
-	Layers,
 	Plus,
 	RefreshCw,
 	RussianRuble,
@@ -21,7 +20,7 @@ export function LabOrdersFilterBar({
 	onDoctorFilterChange,
 	doctorsList,
 	onOpenPriceMatrix,
-	onOpenHubModal,
+	onOpenHubModal: _onOpenHubModal,
 	onRefresh,
 	isLoading,
 	onOpenNewOrder,
@@ -97,7 +96,7 @@ export function LabOrdersFilterBar({
 	};
 
 	return (
-		<header className="min-h-[44px] py-1.5 flex flex-wrap xl:flex-nowrap items-center justify-between gap-1.5 min-[1400px]:gap-2 px-2.5 bg-[var(--paper)] rounded-xl border border-[var(--line)] shadow-2xs text-xs w-full max-w-full relative z-20">
+		<header className="min-h-[44px] py-0.5 flex flex-wrap md:flex-nowrap items-center justify-between gap-1.5 min-[1400px]:gap-2 px-2 bg-[var(--paper)] rounded-xl border border-[var(--line)] shadow-2xs text-xs w-full max-w-full relative z-20">
 			{/* Left: Brand + Inline KPI Counters (visible from 1024px+ / 1366-1440px laptops) */}
 			<div className="flex items-center gap-1.5 min-[1400px]:gap-2 flex-nowrap min-w-0 max-w-full shrink-0">
 				<FlaskConical className="w-4 h-4 text-[var(--primary)] shrink-0" aria-hidden="true" />
@@ -115,14 +114,14 @@ export function LabOrdersFilterBar({
 			</div>
 
 			{/* Center: Search & Filter */}
-			<div className="flex items-center gap-1.5 flex-1 min-w-[140px] max-w-[360px] min-[1400px]:max-w-[420px]">
+			<div className="flex items-center gap-1.5 flex-1 min-w-[110px] max-w-[360px] min-[1400px]:max-w-[420px]">
 				<DenteInput
 					type="text"
 					placeholder="Поиск наряда"
 					aria-label="Поиск наряда или пациента"
 					value={searchQuery}
 					onChange={(e) => onSearchChange(e.target.value)}
-					containerClassName="flex-1 min-w-[126px] max-w-[200px] min-[1400px]:max-w-[260px]"
+					containerClassName="flex-1 min-w-[104px] max-w-[200px] min-[1400px]:max-w-[260px]"
 					leftIcon={<Search className="w-3.5 h-3.5 shrink-0" />}
 				/>
 				<div className="hidden lg:block min-w-[108px] max-w-[128px] min-[1400px]:max-w-[152px] shrink-0">
@@ -138,14 +137,14 @@ export function LabOrdersFilterBar({
 				</div>
 			</div>
 
-			{/* Right: Actions (Ассистент, Канбан-хаб, Прейскурант, Обновить, Новый наряд) */}
-			<div className="flex items-center gap-1.5 flex-wrap sm:flex-nowrap shrink-0 max-w-full">
+			{/* Right: Actions (Ассистент, Прейскурант, Обновить, Новый наряд) */}
+			<div className="flex items-center gap-1 flex-nowrap shrink-0 max-w-full">
 				<CopilotContextActionButton
 					variant="secondary"
 					size="md"
 					label="Ассистент"
-					shortLabel="Ассистент"
 					iconOnlyOnMobile
+					className="max-[769px]:min-h-[44px] max-[769px]:h-11"
 					title="Спросить ассистента по активным и просроченным нарядам лаборатории"
 					prompt={`Проверь активные наряды лаборатории (всего: ${metrics.total}, в работе: ${metrics.inProgress}, готовы: ${metrics.ready}, просрочено: ${metrics.overdue}), выдели риски просрочки и подготовь список действий.`}
 					sourceView="lab"
@@ -158,22 +157,6 @@ export function LabOrdersFilterBar({
 					data-testid="btn-lab-ask-copilot"
 				/>
 
-				{onOpenHubModal && (
-					<DenteButton
-						type="button"
-						variant="secondary"
-						size="md"
-						onClick={onOpenHubModal}
-						data-testid="btn-open-lab-hub"
-						aria-label="Канбан-хаб лаборатории"
-						title="Канбан-хаб лаборатории"
-						className="max-[1519px]:w-9 max-[1519px]:min-w-[36px] max-[1519px]:px-0 max-[1519px]:gap-0 max-[769px]:w-11 max-[769px]:min-w-[44px]"
-						leftIcon={<Layers className="w-3.5 h-3.5 text-[var(--ink-muted)]" />}
-					>
-						<span className="hidden min-[1520px]:inline">Канбан-хаб</span>
-					</DenteButton>
-				)}
-
 				<DenteButton
 					type="button"
 					variant="secondary"
@@ -182,10 +165,10 @@ export function LabOrdersFilterBar({
 					data-testid="btn-open-price-matrix"
 					aria-label="Прейскурант и себестоимость лаборатории"
 					title="Прейскурант и себестоимость лаборатории"
-					className="max-[1519px]:w-9 max-[1519px]:min-w-[36px] max-[1519px]:px-0 max-[1519px]:gap-0 max-[769px]:w-11 max-[769px]:min-w-[44px]"
+					className="max-[769px]:min-h-[44px] max-[769px]:h-11 max-[769px]:min-w-[44px]"
 					leftIcon={<RussianRuble className="w-3.5 h-3.5 text-[var(--ink-muted)]" />}
 				>
-					<span className="hidden min-[1520px]:inline">Прейскурант</span>
+					<span className="hidden sm:inline">Прайс</span>
 				</DenteButton>
 
 				<DenteButton
@@ -193,7 +176,7 @@ export function LabOrdersFilterBar({
 					variant="secondary"
 					size="md"
 					onClick={onRefresh}
-					className="w-11 md:w-9 px-0"
+					className="w-9 px-0 max-[769px]:w-11 max-[769px]:h-11 max-[769px]:min-w-[44px] max-[769px]:min-h-[44px]"
 					title="Обновить список"
 					aria-label="Обновить список"
 					data-testid="lab-orders-refresh-btn"
@@ -206,6 +189,7 @@ export function LabOrdersFilterBar({
 					size="md"
 					onClick={onOpenNewOrder}
 					data-testid="lab-orders-new-order-btn"
+					className="max-[769px]:min-h-[44px] max-[769px]:h-11"
 					title="Создать новый наряд в лабораторию"
 					leftIcon={<Plus className="w-3.5 h-3.5" />}
 				>

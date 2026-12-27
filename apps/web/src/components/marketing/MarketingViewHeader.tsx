@@ -35,7 +35,7 @@ export function MarketingViewHeader({
 }: MarketingViewHeaderProps) {
 	const isCompact = useIsMobile(640);
 	return (
-		<div className="marketing-header-row min-h-[44px] mb-1.5 sm:mb-3 flex flex-nowrap sm:flex-wrap items-center justify-between gap-2 pb-1.5 sm:pb-2.5 border-b border-[var(--line)]">
+		<div className="marketing-header-row min-h-[40px] mb-1.5 sm:mb-2 flex flex-nowrap sm:flex-wrap items-center justify-between gap-2 pb-1.5 sm:pb-2 border-b border-[var(--line)]">
 			<div className="marketing-header-title-wrap hidden sm:flex items-center gap-2.5 min-w-0 shrink-0">
 				<div className="w-8 h-8 rounded-lg flex items-center justify-center bg-[var(--primary)]/10 text-[var(--primary)] shrink-0">
 					<Megaphone size={18} aria-hidden="true" />

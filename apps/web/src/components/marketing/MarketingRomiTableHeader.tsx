@@ -41,8 +41,8 @@ export function MarketingRomiTableHeader({
 					data-testid="romi-sync-crm-btn"
 					leftIcon={<Sparkles className="w-3.5 h-3.5 text-[var(--primary)]" aria-hidden="true" />}
 				>
-					<span className="hidden sm:inline">Синхронизировать с CRM</span>
-					<span className="sm:hidden">Из CRM</span>
+					<span className="hidden sm:inline">Обновить из записей</span>
+					<span className="sm:hidden">Из записей</span>
 				</DenteButton>
 				{onOpenRoiModal ? (
 					<DenteButton

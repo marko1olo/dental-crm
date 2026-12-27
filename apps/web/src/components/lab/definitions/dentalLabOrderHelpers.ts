@@ -8,6 +8,28 @@ import {
 } from "@dental/shared";
 import { isRecordKey } from "../../../utils/typeGuards";
 
+function sanitizeLabDisplayText(raw: string): string {
+	let text = raw
+		.replace(/Керамика\s+IPS\s*e\.?max(?:\s+(?:CAD|Press))?/gi, "Пресс-керамика")
+		.replace(/IPS\s*e\.?max(?:\s+(?:CAD|Press))?/gi, "Пресс-керамика")
+		.replace(/Коронка\s+ZrO[2₂](?:\s+Prettau)?/gi, "Циркониевая коронка")
+		.replace(/Мостовидный\s+протез\s+ZrO[2₂](?:\s+Prettau)?/gi, "Циркониевый мостовидный протез")
+		.replace(/абатмент\s*\+\s*ZrO[2₂](?:\s+Prettau)?/gi, "абатмент и циркониевая коронка")
+		.replace(/\(\s*ZrO[2₂](?:\s+Prettau)?\s*\)/gi, "")
+		.replace(/\bZrO[2₂]\s+Prettau\b/gi, "диоксид циркония")
+		.replace(/\bPrettau\b/gi, "");
+	if (/циркони/i.test(text)) {
+		text = text.replace(/\bZrO[2₂]\b/gi, "");
+	} else {
+		text = text.replace(/\bZrO[2₂]\b/gi, "диоксид циркония");
+	}
+	return text
+		.replace(/\(\s*\)/g, "")
+		.replace(/\s{2,}/g, " ")
+		.replace(/\s+([,.)])/g, "$1")
+		.trim();
+}
+
 export function formatLabConstructionTitle(type?: string | null, material?: string | null): string {
 	const raw = (type || material || "").trim();
 	if (!raw) return "Конструкция";
@@ -19,7 +41,7 @@ export function formatLabConstructionTitle(type?: string | null, material?: stri
 	);
 	if (fromCatalog) return fromCatalog.titleRu;
 	const map: Record<string, string> = {
-		crown_zirconia: "Коронка ZrO2",
+		crown_zirconia: "Коронка из диоксида циркония",
 		crown_emax: "Коронка из дисиликата лития",
 		metal_ceramic: "Металлокерамика",
 		clasp_denture: "Бюгельный протез",
@@ -48,7 +70,7 @@ export function formatLabMaterial(material?: string | null): string {
 	const map: Record<string, string> = {
 		crown_emax: "Стеклокерамика (дисиликат лития, Press)",
 		emax_lithium_disilicate: "Прессованная керамика (дисиликат лития)",
-		crown_zirconia: "Диоксид циркония ZrO2",
+		crown_zirconia: "Диоксид циркония",
 		zirconia_multilayer: "Диоксид циркония Multi-layer",
 		metal_ceramic: "Металлокерамика",
 		pfm_cocr: "Металлокерамика CoCr",
@@ -64,7 +86,7 @@ export function formatLabMaterial(material?: string | null): string {
 	if (/prettau/i.test(raw)) {
 		return "Диоксид циркония";
 	}
-	return raw;
+	return sanitizeLabDisplayText(raw);
 }
 
 /**

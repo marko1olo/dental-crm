@@ -19,7 +19,8 @@
 	overflow: hidden;
 }
 
-.patient-cabinet-modal {
+.patient-cabinet-modal,
+.pc-sheet-overlay {
 	--pc-bg: var(--paper, #ffffff);
 	--pc-surface: var(--paper-soft, #f8fafc);
 	--pc-surface-hover: var(--surface-hover, rgba(15, 23, 42, 0.04));
@@ -48,7 +49,9 @@
 	--pc-radius-md: 12px;
 	--pc-radius-sm: 8px;
 	--pc-shadow: 0 20px 44px -14px rgba(15, 23, 42, 0.22);
+}
 
+.patient-cabinet-modal {
 	position: relative;
 	z-index: 10;
 	background: var(--pc-bg);

@@ -53,7 +53,7 @@ export function LabOrdersTableRow(props: LabOrdersTableRowProps): React.JSX.Elem
 				) : null}
 			</td>
 			<td className="px-1.5 py-1.5 whitespace-nowrap align-middle w-[74px]">
-				<span className="font-mono font-bold text-[11px] text-teal-600 dark:text-teal-400">{num}</span>
+				<span className="font-sans tabular-nums font-bold text-[11px] text-teal-600 dark:text-teal-400">{num}</span>
 			</td>
 			<td className="px-1.5 py-1.5 whitespace-nowrap align-middle w-[126px] overflow-hidden">
 				<div className="flex items-center gap-1 flex-nowrap min-w-0">
@@ -66,7 +66,7 @@ export function LabOrdersTableRow(props: LabOrdersTableRowProps): React.JSX.Elem
 				</div>
 			</td>
 			<td className="px-1 py-1.5 whitespace-nowrap align-middle text-center w-[88px]">
-				<span className="px-1.5 py-0.5 rounded text-[10px] font-bold bg-[var(--paper-soft)] text-[var(--ink)] border border-[var(--line)] font-mono">
+				<span className="px-2 py-0.5 rounded text-[10px] font-semibold bg-[var(--paper-soft)] text-[var(--ink)] border border-[var(--line)] font-sans tabular-nums">
 					{order.toothFdi ? `№ ${order.toothFdi}` : "Челюсть"}
 				</span>
 			</td>

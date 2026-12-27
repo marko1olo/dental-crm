@@ -15,6 +15,8 @@ import {
 	copyToClinicClipboard,
 } from "../ui/index.js";
 import { showToast } from "../GlobalToast.js";
+import { useAppStore } from "../../store/appStore.js";
+import { formatRuDate } from "./orderEngine/labDateUtils.js";
 import {
 	useCreateLabPartnerMutation,
 	useCreateLabPartnerTokenMutation,
@@ -24,7 +26,22 @@ import {
 	useUpdateLabPartnerMutation,
 } from "./exchange/useLabExchangeApi.js";
 
+export function formatLabPartnerTokenLabel(
+	clinicTimezone?: string | null,
+	referenceDate: Date | string = new Date(),
+): string {
+	return `Ключ портала от ${formatRuDate(referenceDate, clinicTimezone)}`;
+}
+
+export function formatLabPartnerContactLine(
+	contactName?: string | null,
+	contactPhone?: string | null,
+): string {
+	return [contactName?.trim(), contactPhone?.trim()].filter(Boolean).join(" · ") || "—";
+}
+
 export const LabPartnersAndTokensPanel: React.FC = () => {
+	const clinicTimezone = useAppStore((s) => s.dashboard?.clinicSettings?.profile?.timezone);
 	const partnersQuery = useLabPartnersQuery(undefined, true);
 	const createPartnerMutation = useCreateLabPartnerMutation();
 	const updatePartnerMutation = useUpdateLabPartnerMutation();
@@ -71,7 +88,7 @@ export const LabPartnersAndTokensPanel: React.FC = () => {
 		try {
 			const res = await createTokenMutation.mutateAsync({
 				partnerId,
-				label: `Ключ портала от ${new Date().toLocaleDateString("ru-RU")}`,
+				label: formatLabPartnerTokenLabel(clinicTimezone),
 				scopes: ["orders:read", "orders:write", "cad:read", "cad:write"],
 				expiresInDays: 180,
 			});
@@ -172,7 +189,7 @@ export const LabPartnersAndTokensPanel: React.FC = () => {
 													{partner.name}
 												</div>
 												<div className="text-xs text-[var(--ink-muted)]">
-													{[partner.contactName?.trim(), partner.contactPhone?.trim()].filter(Boolean).join(" · ") || "—"}
+													{formatLabPartnerContactLine(partner.contactName, partner.contactPhone)}
 												</div>
 											</div>
 

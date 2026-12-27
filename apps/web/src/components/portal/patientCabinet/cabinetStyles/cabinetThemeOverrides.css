@@ -2,7 +2,11 @@
 [data-theme="light"] .patient-cabinet-modal,
 :root[data-theme="light"] .patient-cabinet-modal,
 html[data-theme="light"] .patient-cabinet-modal,
-.light .patient-cabinet-modal {
+.light .patient-cabinet-modal,
+[data-theme="light"] .pc-sheet-overlay,
+:root[data-theme="light"] .pc-sheet-overlay,
+html[data-theme="light"] .pc-sheet-overlay,
+.light .pc-sheet-overlay {
 	--pc-bg: #ffffff;
 	--pc-surface: #f8fafc;
 	--pc-surface-hover: #f1f5f9;
@@ -39,7 +43,9 @@ html.dark:not([data-theme="light"]) .patient-cabinet-backdrop,
 }
 
 html.dark:not([data-theme="light"]) .patient-cabinet-modal,
-[data-theme="dark"] .patient-cabinet-modal {
+[data-theme="dark"] .patient-cabinet-modal,
+html.dark:not([data-theme="light"]) .pc-sheet-overlay,
+[data-theme="dark"] .pc-sheet-overlay {
 	--pc-bg: var(--paper, #111315);
 	--pc-surface: var(--paper-soft, #1a1b1e);
 	--pc-surface-hover: rgba(255, 255, 255, 0.08);
@@ -65,7 +71,9 @@ html.dark:not([data-theme="light"]) .patient-cabinet-modal,
 }
 
 [data-theme="night"] .patient-cabinet-modal,
-[data-theme="oled"] .patient-cabinet-modal {
+[data-theme="oled"] .patient-cabinet-modal,
+[data-theme="night"] .pc-sheet-overlay,
+[data-theme="oled"] .pc-sheet-overlay {
 	--pc-bg: var(--paper);
 	--pc-surface: var(--paper-soft);
 	--pc-surface-hover: rgba(255, 255, 255, 0.08);
@@ -86,7 +94,10 @@ html.dark:not([data-theme="light"]) .patient-cabinet-modal,
 
 [data-theme="cyber_xray"] .patient-cabinet-modal,
 [data-theme="cyber-xray"] .patient-cabinet-modal,
-[data-theme="xray"] .patient-cabinet-modal {
+[data-theme="xray"] .patient-cabinet-modal,
+[data-theme="cyber_xray"] .pc-sheet-overlay,
+[data-theme="cyber-xray"] .pc-sheet-overlay,
+[data-theme="xray"] .pc-sheet-overlay {
 	--pc-bg: #030712;
 	--pc-surface: #0b1329;
 	--pc-surface-hover: #111e38;
@@ -106,7 +117,9 @@ html.dark:not([data-theme="light"]) .patient-cabinet-modal,
 }
 
 [data-theme="calm_teal"] .patient-cabinet-modal,
-[data-theme="calm-teal"] .patient-cabinet-modal {
+[data-theme="calm-teal"] .patient-cabinet-modal,
+[data-theme="calm_teal"] .pc-sheet-overlay,
+[data-theme="calm-teal"] .pc-sheet-overlay {
 	--pc-bg: #ffffff;
 	--pc-surface: #f0fdfa;
 	--pc-surface-hover: #ccfbf1;

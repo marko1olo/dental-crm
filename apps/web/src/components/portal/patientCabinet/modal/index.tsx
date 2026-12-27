@@ -217,6 +217,15 @@ export const PatientCabinetModal: React.FC<PatientCabinetModalProps> = (props) =
 	};
 
 	const isChildModalOpen = isSelfCheckinOpen || isTaxModalOpen;
+	const isAnySheetOpen =
+		Boolean(activeSbpInvoice && activeSbpPayload) ||
+		Boolean(signingConsent) ||
+		isReceptionQrOpen ||
+		isCareMemoQrOpen ||
+		isPrintMemoPreviewOpen ||
+		Boolean(reschedulingApt) ||
+		isBookingOpen ||
+		pwaPush.isGuideOpen;
 
 	return (
 		<>
@@ -225,7 +234,7 @@ export const PatientCabinetModal: React.FC<PatientCabinetModalProps> = (props) =
 				onClick={onClose}
 				role="dialog"
 				aria-modal="true"
-				style={isChildModalOpen ? { display: "none" } : undefined}
+				style={isChildModalOpen || isAnySheetOpen ? { display: "none" } : undefined}
 			>
 				<div className="patient-cabinet-modal" onClick={(e) => e.stopPropagation()}>
 				{/* Top Header HUD (Single patient identity & bonus counter) */}
@@ -521,9 +530,11 @@ export const PatientCabinetModal: React.FC<PatientCabinetModalProps> = (props) =
 
 				{/* Mobile PWA Bottom Navigation Bar (390px) */}
 				<PatientCabinetMobileNav activeTab={activeTab} onSelectTab={setActiveTab} />
+				</div>
+			</div>
 
-				{/* Bottom Sheets (Modal depth strictly 1) */}
-				<SbpPaymentSheet
+			{/* Detached Sheets (True Modal Depth = 1: parent backdrop hidden while sheet is open) */}
+			<SbpPaymentSheet
 					isOpen={Boolean(activeSbpInvoice && activeSbpPayload)}
 					onClose={() => {
 						setActiveSbpInvoice(null);
@@ -577,6 +588,7 @@ export const PatientCabinetModal: React.FC<PatientCabinetModalProps> = (props) =
 				/>
 
 				<RescheduleSheet
+					key={reschedulingApt?.id}
 					isOpen={Boolean(reschedulingApt)}
 					onClose={() => setReschedulingApt(null)}
 					appointment={reschedulingApt || null}
@@ -604,17 +616,15 @@ export const PatientCabinetModal: React.FC<PatientCabinetModalProps> = (props) =
 					isBusy={pwaPush.isBusy}
 				/>
 
-				{/* Non-blocking toast notification banner (Mandate 8e) */}
-				{cabinetToastMessage && (
-					<div
-						className="pc-toast-banner"
-						role="status"
-					>
-						{cabinetToastMessage}
-					</div>
-				)}
+			{/* Non-blocking toast notification banner (Mandate 8e) */}
+			{cabinetToastMessage && (
+				<div
+					className="pc-toast-banner"
+					role="status"
+				>
+					{cabinetToastMessage}
 				</div>
-			</div>
+			)}
 
 			{isSelfCheckinOpen && (
 				<MobileSelfCheckinModal

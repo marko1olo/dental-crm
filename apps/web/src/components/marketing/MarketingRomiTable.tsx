@@ -30,8 +30,7 @@ import "./marketingRomi.css";
 function shortenChannelName(name: string): string {
 	const trimmed = name.trim();
 	const parenIdx = trimmed.indexOf("(");
-	const base = parenIdx > 3 ? trimmed.slice(0, parenIdx).trim() : trimmed;
-	return base.length > 18 ? `${base.slice(0, 17)}…` : base;
+	return parenIdx > 3 ? trimmed.slice(0, parenIdx).trim() : trimmed;
 }
 
 /**
@@ -81,7 +80,7 @@ export function MarketingRomiTable({ onOpenChannelFunnel }: MarketingRomiTablePr
 			key: "nameRu",
 			header: "Канал рекламы",
 			render: (m) => (
-				<div className="romi-channel-info">
+				<div className="romi-channel-info max-w-[160px]">
 					{onOpenChannelFunnel ? (
 						<DenteButton
 							variant="ghost"
@@ -101,7 +100,7 @@ export function MarketingRomiTable({ onOpenChannelFunnel }: MarketingRomiTablePr
 		},
 		{
 			key: "spent",
-			header: "Расход (₽)",
+			header: "Расход, ₽",
 			align: "right",
 			render: (m) => (
 				<DenteInput
@@ -112,8 +111,8 @@ export function MarketingRomiTable({ onOpenChannelFunnel }: MarketingRomiTablePr
 					onChange={(e) => handleInputChange(m.id, "spent", e.target.value)}
 					onBlur={() => handleInputBlur(m.id, "spent")}
 					aria-label={`Затраты на ${m.nameRu}`}
-					containerClassName="w-24 ml-auto"
-					className="!h-8 !px-2 text-right tabular-nums font-mono"
+					containerClassName="w-20 ml-auto"
+					className="romi-inline-input h-8 px-1.5 text-right tabular-nums font-sans shadow-none"
 				/>
 			),
 		},
@@ -130,20 +129,20 @@ export function MarketingRomiTable({ onOpenChannelFunnel }: MarketingRomiTablePr
 					onChange={(e) => handleInputChange(m.id, "leads", e.target.value)}
 					onBlur={() => handleInputBlur(m.id, "leads")}
 					aria-label={`Лиды ${m.nameRu}`}
-					containerClassName="w-16 mx-auto"
-					className="!h-8 !px-1.5 text-center tabular-nums font-mono"
+					containerClassName="w-12 mx-auto"
+					className="romi-inline-input h-8 px-1 text-center tabular-nums font-sans shadow-none"
 				/>
 			),
 		},
 		{
 			key: "showUp",
-			header: "Доход.",
+			header: "Доходимость",
 			align: "center",
-			render: (m) => <span className="font-bold text-[var(--ok-fg)] tabular-nums font-mono">{m.showUpRatePercent}%</span>,
+			render: (m) => <span className="font-semibold text-[var(--ok-fg)] tabular-nums font-sans">{m.showUpRatePercent}%</span>,
 		},
 		{
 			key: "patients",
-			header: "Перв.",
+			header: "Первичные",
 			align: "center",
 			render: (m) => (
 				<DenteInput
@@ -154,14 +153,14 @@ export function MarketingRomiTable({ onOpenChannelFunnel }: MarketingRomiTablePr
 					onChange={(e) => handleInputChange(m.id, "patients", e.target.value)}
 					onBlur={() => handleInputBlur(m.id, "patients")}
 					aria-label={`Первичные ${m.nameRu}`}
-					containerClassName="w-16 mx-auto"
-					className="!h-8 !px-1.5 text-center tabular-nums font-mono"
+					containerClassName="w-12 mx-auto"
+					className="romi-inline-input h-8 px-1 text-center tabular-nums font-sans shadow-none"
 				/>
 			),
 		},
 		{
 			key: "revenue",
-			header: "Выручка (₽)",
+			header: "Выручка, ₽",
 			align: "right",
 			render: (m) => (
 				<DenteInput
@@ -172,20 +171,20 @@ export function MarketingRomiTable({ onOpenChannelFunnel }: MarketingRomiTablePr
 					onChange={(e) => handleInputChange(m.id, "revenue", e.target.value)}
 					onBlur={() => handleInputBlur(m.id, "revenue")}
 					aria-label={`Выручка ${m.nameRu}`}
-					containerClassName="w-24 ml-auto"
-					className="!h-8 !px-2 text-right tabular-nums font-mono"
+					containerClassName="w-20 ml-auto"
+					className="romi-inline-input h-8 px-1.5 text-right tabular-nums font-sans shadow-none"
 				/>
 			),
 		},
 		{
 			key: "avgCheck",
-			header: "Ср. чек",
+			header: "Средний чек",
 			align: "right",
 			render: (m) => <DenteMoney kopecks={m.averageCheckKopecks} size="xs" />,
 		},
 		{
 			key: "repeatVisits",
-			header: "Повт.",
+			header: "Повторные",
 			align: "center",
 			render: (m) => (
 				<DenteInput
@@ -196,20 +195,20 @@ export function MarketingRomiTable({ onOpenChannelFunnel }: MarketingRomiTablePr
 					onChange={(e) => handleInputChange(m.id, "repeatVisits", e.target.value)}
 					onBlur={() => handleInputBlur(m.id, "repeatVisits")}
 					aria-label={`Повторные ${m.nameRu}`}
-					containerClassName="w-16 mx-auto"
-					className="!h-8 !px-1.5 text-center tabular-nums font-mono"
+					containerClassName="w-12 mx-auto"
+					className="romi-inline-input h-8 px-1 text-center tabular-nums font-sans shadow-none"
 				/>
 			),
 		},
 		{
 			key: "repeatRate",
-			header: "Повт. %",
+			header: "Повторные, %",
 			align: "center",
-			render: (m) => <span className="text-[var(--ink-muted)] tabular-nums font-mono">{m.repeatRatePercent}%</span>,
+			render: (m) => <span className="text-[var(--ink-muted)] tabular-nums font-sans">{m.repeatRatePercent}%</span>,
 		},
 		{
 			key: "ltv",
-			header: "LTV",
+			header: "Ценность клиента",
 			align: "right",
 			render: (m) => (
 				<DenteMoney
@@ -227,7 +226,8 @@ export function MarketingRomiTable({ onOpenChannelFunnel }: MarketingRomiTablePr
 		},
 		{
 			key: "cac",
-			header: "CAC",
+			header: "Цена пациента",
+			headerTitle: "Расход на одного первичного пациента",
 			align: "right",
 			render: (m) => (
 				<DenteMoney
@@ -304,18 +304,19 @@ export function MarketingRomiTable({ onOpenChannelFunnel }: MarketingRomiTablePr
 				/>
 			) : (
 				<>
-					<div data-testid="romi-table">
+					<div data-testid="romi-table" className="-mx-3 sm:-mx-3.5 border-t border-[var(--line)]">
 						<DenteVirtualTable<AdvertisingChannelMetric>
 							rows={[...calculatedMetrics]}
 							columns={columns}
 							getRowKey={(m) => m.id}
-							rowHeightPx={isMobile ? 250 : 52}
+							className="border-0 rounded-none bg-transparent [&_th]:whitespace-normal [&_th]:leading-tight [&_th]:px-1 [&_td]:px-1 [&_th]:text-[11px]"
+							rowHeightPx={isMobile ? 250 : 40}
 							containerHeightPx={
 								isMobile
 									? calculatedMetrics.length <= 20
 										? Math.max(480, calculatedMetrics.length * 260 + 24)
 										: 1600
-									: Math.min(720, Math.max(240, calculatedMetrics.length * 56 + 44))
+									: Math.min(720, Math.max(240, calculatedMetrics.length * 41 + 38))
 							}
 							renderMobileCard={(metric) => (
 								<MarketingRomiMobileCard

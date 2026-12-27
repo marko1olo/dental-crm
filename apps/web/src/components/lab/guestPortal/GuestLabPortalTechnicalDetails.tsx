@@ -2,17 +2,22 @@ import React from "react";
 import { CheckCircle2, Clock } from "lucide-react";
 import type { LabOrderData } from "./guestPortalTypes.js";
 import { MATERIAL_LABELS } from "../guestLabPortalHelpers.js";
+import { formatRuDate } from "../orderEngine/labDateUtils.js";
 
 export interface GuestLabPortalTechnicalDetailsProps {
 	readonly order: LabOrderData;
+	readonly clinicTimezone?: string | null | undefined;
 }
 
-export function GuestLabPortalTechnicalDetails({ order }: GuestLabPortalTechnicalDetailsProps): React.JSX.Element {
+export function GuestLabPortalTechnicalDetails({
+	order,
+	clinicTimezone,
+}: GuestLabPortalTechnicalDetailsProps): React.JSX.Element {
 	const materialDisplay = order.material
 		? (MATERIAL_LABELS[order.material] ?? order.material)
 		: "—";
 	const dueDateDisplay = order.dueDate
-		? new Date(order.dueDate).toLocaleDateString("ru-RU")
+		? formatRuDate(order.dueDate, clinicTimezone)
 		: "По согласованию";
 
 	return (

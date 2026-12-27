@@ -73,11 +73,7 @@ export function MobileLabOrderCard({ order, onSelect }: MobileLabOrderCardProps)
 						<a href={`tel:${labPhone.replace(/[^\d+]/g, "")}`} onClick={(e) => e.stopPropagation()} className="mobile-lab-call-btn" title={`Позвонить технику: ${labPhone}`} data-testid={`mobile-lab-call-btn-${order.id}`}>
 							<Phone size={17} />
 						</a>
-					) : (
-						<span className="mobile-lab-call-btn opacity-40 cursor-not-allowed inline-flex items-center justify-center" title="Телефон лаборатории не указан" data-testid={`mobile-lab-call-btn-${order.id}`}>
-							<Phone size={17} />
-						</span>
-					)}
+					) : null}
 					<div className="mobile-lab-info-block">
 						{labName ? <div className="mobile-lab-name-text">{labName}</div> : null}
 						{techName ? <div className="mobile-lab-tech-text">{techName}</div> : null}

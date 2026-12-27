@@ -67,15 +67,18 @@ export function getLabDueStatus(
 	return { status: "normal", label: formattedDate, dateStr: formattedDate };
 }
 
-export function renderLabDueBadge(order?: DentalLabOrderData | null): React.JSX.Element {
-	const info = getLabDueStatus(order);
+export function renderLabDueBadge(
+	order?: DentalLabOrderData | null,
+	clinicTimezone?: string | null,
+): React.JSX.Element {
+	const info = getLabDueStatus(order, clinicTimezone);
 
 	switch (info.status) {
 		case "burning":
 			return (
 				<span className="inline-flex items-center whitespace-nowrap gap-1 px-1.5 py-0.5 rounded-full text-[11px] font-bold bg-[var(--danger-soft)] text-[var(--danger-ink)] border border-[var(--danger-line)]" data-testid="lab-due-burning">
 					<AlertTriangle className="w-3 h-3 text-[var(--danger-ink)] shrink-0 animate-pulse" />
-					<span>Горит ({info.dateStr})</span>
+					<span>Горит · {info.dateStr}</span>
 				</span>
 			);
 		case "today":
@@ -89,14 +92,14 @@ export function renderLabDueBadge(order?: DentalLabOrderData | null): React.JSX.
 			return (
 				<span className="inline-flex items-center whitespace-nowrap gap-1 px-1.5 py-0.5 rounded-full text-[11px] font-semibold bg-[var(--primary)]/10 text-[var(--primary)] border border-[var(--primary)]/25" data-testid="lab-due-in-transit">
 					<Truck className="w-3 h-3 text-[var(--primary)] shrink-0" />
-					<span>В пути ({info.dateStr})</span>
+					<span>В пути · {info.dateStr}</span>
 				</span>
 			);
 		case "ready":
 			return (
 				<span className="inline-flex items-center whitespace-nowrap gap-1 px-1.5 py-0.5 rounded-full text-[11px] font-semibold bg-[var(--success-soft)] text-[var(--success-ink)] border border-[var(--success-line)]" data-testid="lab-due-ready">
 					<CheckCircle2 className="w-3 h-3 text-[var(--success-ink)] shrink-0" />
-					<span>Готов ({info.dateStr})</span>
+					<span>Готов · {info.dateStr}</span>
 				</span>
 			);
 		default:

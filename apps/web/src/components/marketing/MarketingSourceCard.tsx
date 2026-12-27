@@ -34,7 +34,7 @@ export function MarketingSourceCard({ metric, onOpenChannelFunnel }: MarketingSo
 					<h3 className="marketing-source-card-title m-0">{metric.nameRu}</h3>
 					<span className="text-[11px] text-[var(--muted)]">{metric.categoryRu}</span>
 				</div>
-				<DenteBadge tone={badgeTone} className="tabular-nums font-mono shrink-0">
+				<DenteBadge tone={badgeTone} className="tabular-nums font-sans shrink-0">
 					{metric.romiStatus === "organic" ? "Органика" : `Окупаемость ${metric.romiFormatted}`}
 				</DenteBadge>
 			</div>
@@ -54,7 +54,7 @@ export function MarketingSourceCard({ metric, onOpenChannelFunnel }: MarketingSo
 				</div>
 				<div className="flex items-center gap-1.5 min-w-0 flex-wrap">
 					<CreditCard size={13} className="text-[var(--ink-muted)] shrink-0" />
-					<span className="truncate">Ср. чек:</span>
+					<span className="truncate">Средний чек:</span>
 					<strong className="text-[var(--ink)] whitespace-nowrap"><DenteMoney kopecks={metric.averageCheckKopecks} size="xs" align="left" /></strong>
 				</div>
 				<div className="flex items-center gap-1.5 min-w-0 flex-wrap">

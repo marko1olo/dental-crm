@@ -22,7 +22,7 @@ export interface MobileLabTimelineHeaderProps {
 
 const SECTION_LABELS: Readonly<Record<MobileLabSection, string>> = {
 	orders: "Наряды",
-	settlements: "Сверка ЗТЛ",
+	settlements: "Сверка с лабораторией",
 	partners: "Партнёры",
 };
 
@@ -164,7 +164,7 @@ export function MobileLabTimelineHeader(props: MobileLabTimelineHeaderProps): Re
 								}}
 								options={[
 									{ value: "orders", label: "Наряды", testId: "mobile-lab-tab-orders" },
-									{ value: "settlements", label: "Сверка ЗТЛ", testId: "mobile-lab-tab-settlements" },
+									{ value: "settlements", label: "Сверка с лабораторией", testId: "mobile-lab-tab-settlements" },
 									{ value: "partners", label: "Партнёры", testId: "mobile-lab-tab-partners" },
 								]}
 							/>

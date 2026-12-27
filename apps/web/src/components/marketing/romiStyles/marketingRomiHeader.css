@@ -13,12 +13,12 @@
 	background: var(--paper-strong);
 	border: 1px solid var(--line);
 	border-radius: 12px;
-	box-shadow: var(--shadow);
+	box-shadow: none;
 	display: flex;
 	flex-direction: column;
-	gap: 10px;
-	padding: 14px 16px;
-	margin-bottom: 16px;
+	gap: 6px;
+	padding: 8px 14px;
+	margin-bottom: 10px;
 	min-width: 0;
 	max-width: 100%;
 	box-sizing: border-box;

@@ -50,7 +50,7 @@ export function MarketingRomiMobileCard({
 					</div>
 				</div>
 				<div className="flex items-center gap-2 shrink-0">
-					<DenteBadge tone={badgeTone} className="tabular-nums font-mono">Окупаемость: {metric.romiFormatted}</DenteBadge>
+					<DenteBadge tone={badgeTone} className="tabular-nums font-sans">Окупаемость: {metric.romiFormatted}</DenteBadge>
 					<DenteButton
 						variant="ghost"
 						size="sm"
@@ -66,12 +66,12 @@ export function MarketingRomiMobileCard({
 			<div className="romi-mobile-card-grid">
 				<div className="romi-mobile-field">
 					<DenteInput
-						label="Потрачено (₽)"
+						label="Расход, ₽"
 						type="number"
 						value={spentVal}
 						onChange={(e) => onInputChange(metric.id, "spent", e.target.value)}
 						onBlur={() => onInputBlur(metric.id, "spent")}
-						className="font-mono tabular-nums"
+						className="font-sans tabular-nums"
 					/>
 				</div>
 				<div className="romi-mobile-field">
@@ -81,28 +81,28 @@ export function MarketingRomiMobileCard({
 						value={patientsVal}
 						onChange={(e) => onInputChange(metric.id, "patients", e.target.value)}
 						onBlur={() => onInputBlur(metric.id, "patients")}
-						className="font-mono tabular-nums"
+						className="font-sans tabular-nums"
 					/>
 				</div>
 				<div className="romi-mobile-field">
 					<DenteInput
-						label="Выручка (₽)"
+						label="Выручка, ₽"
 						type="number"
 						value={revVal}
 						onChange={(e) => onInputChange(metric.id, "revenue", e.target.value)}
 						onBlur={() => onInputBlur(metric.id, "revenue")}
-						className="font-mono tabular-nums"
+						className="font-sans tabular-nums"
 					/>
 				</div>
 				<div className="romi-mobile-field">
-					<span className="romi-mobile-field-lbl">CAC / LTV</span>
+					<span className="romi-mobile-field-lbl">Цена пациента / Ценность</span>
 					<div className="text-[12.5px] font-semibold text-[var(--ink)] pt-1.5 space-y-0.5">
 						<div className="flex items-center gap-1">
-							<span>CAC:</span>
+							<span>Пациент:</span>
 							<DenteMoney kopecks={metric.cacKopecks} size="xs" align="left" />
 						</div>
 						<div className="flex items-center gap-1">
-							<span>LTV:</span>
+							<span>Ценность:</span>
 							<DenteMoney kopecks={metric.ltvKopecks} size="xs" align="left" />
 						</div>
 					</div>

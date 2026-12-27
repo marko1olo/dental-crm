@@ -79,3 +79,25 @@
 	outline: none;
 	box-shadow: 0 0 0 2px var(--teal-glow);
 }
+
+html .dente-table input[type="number"].romi-inline-input,
+html:is([data-theme="dark"], [data-theme="night"], .dark) .dente-table input[type="number"].romi-inline-input,
+:is([data-theme="dark"], [data-theme="night"], .dark) .dente-table input[type="number"].romi-inline-input:not([type="checkbox"]):not([type="radio"]) {
+	height: 32px;
+	min-height: 32px;
+	background: transparent;
+	border-color: transparent;
+	box-shadow: none;
+}
+
+html .dente-table input[type="number"].romi-inline-input:hover,
+:is([data-theme="dark"], [data-theme="night"], .dark) .dente-table input[type="number"].romi-inline-input:not([type="checkbox"]):not([type="radio"]):hover {
+	background: var(--paper-soft);
+	border-color: var(--line);
+}
+
+html .dente-table input[type="number"].romi-inline-input:focus,
+:is([data-theme="dark"], [data-theme="night"], .dark) .dente-table input[type="number"].romi-inline-input:not([type="checkbox"]):not([type="radio"]):focus {
+	background: var(--paper);
+	border-color: var(--primary);
+}

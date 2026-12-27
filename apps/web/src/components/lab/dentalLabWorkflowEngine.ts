@@ -73,7 +73,7 @@ export const FIXED_ORTHOPEDIC_WORK_TYPES: Record<
 	crown_zirconia: {
 		id: "crown_zirconia",
 		nameRu: "Коронка из диоксида циркония (многослойный)",
-		shortNameRu: "Коронка ZrO₂ (многослойная)",
+		shortNameRu: "Коронка из диоксида циркония",
 		categoryRu: "Несъемное протезирование",
 		descriptionRu:
 			"Монолитная коронка из многослойного диоксида циркония с прозрачным режущим краем и прочностью > 1100 МПа.",
@@ -164,13 +164,13 @@ export const REMOVABLE_ORTHOPEDIC_WORK_TYPES: Record<
 	},
 	custom_abutment: {
 		id: "custom_abutment",
-		nameRu: "Индивидуальный абатмент (Ti-Base / ZrO₂) + коронка",
+		nameRu: "Индивидуальный абатмент и коронка из диоксида циркония",
 		shortNameRu: "Индивидуальный абатмент + коронка",
 		categoryRu: "Протезирование на имплантатах",
 		descriptionRu:
 			"Фрезерованный индивидуальный титановый или циркониевый абатмент с винтовой фиксацией на дентальный имплантат и циркониевой коронкой.",
 		icon: "bolt",
-		defaultMaterialRu: "Титан Grade 5 ELI + многослойный диоксид циркония ZrO₂",
+		defaultMaterialRu: "Титан и многослойный диоксид циркония",
 		standardTurnaroundWorkingDays: 7,
 		requiresFittingStage: true,
 		requiresStumpShade: false,

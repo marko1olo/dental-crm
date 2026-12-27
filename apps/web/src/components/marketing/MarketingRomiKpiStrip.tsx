@@ -55,7 +55,7 @@ export function MarketingRomiKpiStrip({ summary }: MarketingRomiKpiStripProps) {
 					<DenteMoney kopecks={summary.totalRevenueKopecks} size="md" align="left" className="font-extrabold" />
 				</strong>
 				<span className="romi-kpi-hint hidden md:inline-flex items-center gap-1 flex-wrap">
-					<span>Ср. чек:</span>
+					<span>Средний чек:</span>
 					<DenteMoney kopecks={summary.overallAverageCheckKopecks} size="xs" align="left" />
 				</span>
 			</div>

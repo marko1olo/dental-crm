@@ -2,16 +2,18 @@ import React from "react";
 import { AlertTriangle, Clock, Layers, X } from "lucide-react";
 import { DenteButton } from "../../ui/index.js";
 import type { DentalLabOrderData } from "../labMath";
+import { formatRuDate } from "../orderEngine/labDateUtils";
 
 import { CANONICAL_5_CLINICAL_LAB_STATUSES } from "../clinicalStages/canonical5Stages";
 
 export interface TimelineHeaderProps {
 	order: DentalLabOrderData;
 	collision: { hasCollision: boolean; warningRu?: string | null | undefined };
+	clinicTimezone?: string | null | undefined;
 	onClose?: (() => void) | undefined;
 }
 
-export function TimelineHeader({ order, collision, onClose }: TimelineHeaderProps): React.JSX.Element {
+export function TimelineHeader({ order, collision, clinicTimezone, onClose }: TimelineHeaderProps): React.JSX.Element {
 	const orderNum = order.orderNumber ? String(order.orderNumber) : (order.id ? `#${order.id.slice(0, 8)}` : "ЗТЛ");
 
 	return (
@@ -35,7 +37,7 @@ export function TimelineHeader({ order, collision, onClose }: TimelineHeaderProp
 					{order.dueDate && (
 						<div className="flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-[var(--paper-soft)] border border-[var(--line)] text-[11px] font-mono">
 							<Clock className="w-3.5 h-3.5 text-teal-600 dark:text-teal-400" />
-							<span>Срок сдачи: <strong>{new Date(order.dueDate).toLocaleDateString("ru-RU")}</strong></span>
+							<span>Срок сдачи: <strong>{formatRuDate(order.dueDate, clinicTimezone)}</strong></span>
 						</div>
 					)}
 					{onClose ? (

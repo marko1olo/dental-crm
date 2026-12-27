@@ -153,7 +153,7 @@ export function MarketingRomiAddChannelForm({
 					onChange={(e) => setCategory(e.target.value)}
 				/>
 				<DenteInput
-					label="Потрачено (₽)"
+					label="Расход, ₽"
 					type="text"
 					inputMode="decimal"
 					placeholder="0"
@@ -201,7 +201,7 @@ export function MarketingRomiAddChannelForm({
 					}}
 				/>
 				<DenteInput
-					label="Выручка (₽)"
+					label="Выручка, ₽"
 					type="text"
 					inputMode="decimal"
 					placeholder="0"

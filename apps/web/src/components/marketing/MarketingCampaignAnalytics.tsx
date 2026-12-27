@@ -135,7 +135,7 @@ export const MarketingCampaignAnalytics: React.FC<MarketingCampaignAnalyticsProp
 						)}
 					</div>
 					<div className="marketing-kpi-sub flex items-center gap-1">
-						<span>Ср. чек:</span>
+						<span>Средний чек:</span>
 						{stats.visits > 0 ? (
 							<DenteMoney kopecks={rublesToKopecks(Math.round(avgCheck))} size="xs" align="left" />
 						) : (

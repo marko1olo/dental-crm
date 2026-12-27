@@ -62,7 +62,7 @@ describe("F9-B Marketing & ROMI Charts (6G Verification)", () => {
 		const rows = buildRomiBarChartData(metrics);
 		assert.equal(rows.length, 1, "Органические каналы с null ROMI не зашумляют столбиковый график");
 		assert.equal(rows[0]?.romiPercent, 500);
-		assert.equal(rows[0]?.channel, "Яндекс Карты и Би…");
+		assert.equal(rows[0]?.channel, "Яндекс Карты и Бизнес");
 	});
 
 	test("MarketingFunnelStagesChart рендерит DenteFunnelChart (role=list) и процент самозаписи", () => {

@@ -186,9 +186,9 @@ export function LabOrdersTable(props: LabOrdersTableProps): React.JSX.Element {
 			{
 				key: "orderNumber",
 				header: "№ Наряда",
-				widthClass: "w-[76px] min-[1440px]:w-[88px] overflow-hidden",
+				widthClass: "w-[80px] min-[1440px]:w-[92px] overflow-hidden",
 				render: (order) => (
-					<span className="font-mono font-bold text-[11px] min-[1440px]:text-xs text-[var(--teal-text)] whitespace-nowrap block truncate" title={formatLabOrderDisplayNumber(order)}>
+					<span className="font-sans tabular-nums font-bold text-[11px] min-[1440px]:text-xs text-[var(--teal-text)] whitespace-nowrap block truncate" title={formatLabOrderDisplayNumber(order)}>
 						{formatLabOrderDisplayNumber(order)}
 					</span>
 				),
@@ -213,11 +213,11 @@ export function LabOrdersTable(props: LabOrdersTableProps): React.JSX.Element {
 			{
 				key: "tooth",
 				header: "Зуб",
-				widthClass: "w-[66px] min-[1440px]:w-[78px]",
+				widthClass: "w-[68px] min-[1440px]:w-[80px]",
 				align: "center",
 				render: (order) => (
 					<span
-						className="inline-flex items-center justify-center whitespace-nowrap px-1.5 py-0.5 rounded text-[11px] font-bold bg-[var(--paper-soft)] text-[var(--ink)] border border-[var(--line)] font-mono"
+						className="inline-flex items-center justify-center whitespace-nowrap px-2 py-0.5 rounded text-[11px] font-semibold bg-[var(--paper-soft)] text-[var(--ink)] border border-[var(--line)] font-sans tabular-nums"
 						title={order.toothFdi ? `№ ${order.toothFdi}` : "Челюсть"}
 					>
 						{formatCompactTeethBadge(order.toothFdi)}
@@ -250,7 +250,7 @@ export function LabOrdersTable(props: LabOrdersTableProps): React.JSX.Element {
 			{
 				key: "vita",
 				header: "VITA",
-				widthClass: "w-[38px] min-[1440px]:w-[46px]",
+				widthClass: "w-[46px] min-[1440px]:w-[52px] pr-2",
 				render: (order) => {
 					const swatchBg = SHADE_SWATCH_MAP[order.colorVita?.toUpperCase() ?? ""]?.bg || "#f4eedb";
 					return order.colorVita ? (
@@ -343,7 +343,7 @@ export function LabOrdersTable(props: LabOrdersTableProps): React.JSX.Element {
 	return (
 		<div className="relative w-full space-y-2" data-testid="lab-orders-table-container">
 			{validOrderIds.length > 0 && (
-				<div className="flex items-center justify-between px-3 py-1.5 rounded-xl border border-[var(--line)] bg-[var(--paper-soft)] text-xs">
+				<div className="flex items-center justify-between px-3 py-1.5 rounded-xl border border-[var(--line)] bg-[var(--paper-soft)] text-xs max-[769px]:min-h-[44px]">
 					<DenteCheckbox
 						checked={isAllSelected}
 						indeterminate={isSomeSelected && !isAllSelected}
@@ -357,7 +357,7 @@ export function LabOrdersTable(props: LabOrdersTableProps): React.JSX.Element {
 				</div>
 			)}
 
-			<div data-testid="lab-orders-dense-table">
+			<div data-testid="lab-orders-dense-table" className="hidden lg:block">
 				<DenteVirtualTable
 					rows={orders}
 					columns={columns}
@@ -398,7 +398,7 @@ export function LabOrdersTable(props: LabOrdersTableProps): React.JSX.Element {
 													/>
 												</div>
 											)}
-											<span className="font-mono font-bold text-xs text-[var(--primary)] whitespace-nowrap shrink-0">{num}</span>
+											<span className="font-sans tabular-nums font-bold text-xs text-[var(--primary)] whitespace-nowrap shrink-0">{num}</span>
 											<span className="font-semibold text-sm text-[var(--ink)] truncate">{order.patientName?.trim() || "—"}</span>
 										</div>
 										{rowProps.getStatusBadge(order.status)}
@@ -406,7 +406,7 @@ export function LabOrdersTable(props: LabOrdersTableProps): React.JSX.Element {
 									<div className="flex items-center justify-between gap-2 text-xs text-[var(--ink-muted)]">
 										<span className="flex items-center gap-1.5 min-w-0">
 											<span className="truncate">{title}</span>
-											<span className="whitespace-nowrap shrink-0 font-mono font-semibold text-[var(--ink)]">
+											<span className="whitespace-nowrap shrink-0 font-sans tabular-nums font-semibold text-[var(--ink)]">
 												{order.toothFdi ? `Зуб ${order.toothFdi}` : "Челюсть"}
 											</span>
 										</span>
@@ -438,6 +438,84 @@ export function LabOrdersTable(props: LabOrdersTableProps): React.JSX.Element {
 						);
 					}}
 				/>
+			</div>
+
+			<div className="grid grid-cols-1 gap-2.5 lg:hidden" data-testid="lab-orders-tablet-cards">
+				{orders.length === 0 ? (
+					<div className="col-span-full">
+						<DenteEmptyState
+							icon={<FlaskConical className="w-10 h-10" />}
+							title="Нарядов в лабораторию не найдено"
+							description="Измените фильтры или создайте новый заказ-наряд"
+						/>
+					</div>
+				) : (
+					orders.map((order, idx) => {
+						const num = formatLabOrderDisplayNumber(order);
+						const title = formatLabConstructionTitle(order.constructionType, order.material ?? undefined);
+						const cardKopecks = resolveOrderPriceKopecks(order);
+						return (
+							<DenteCard
+								key={order.id || `lab-ord-card-${idx}`}
+								padding="sm"
+								interactive
+								className={order.id && selectedIds.has(order.id) ? "border-[var(--primary)] bg-[var(--primary)]/5" : ""}
+								onClick={() => {
+									if (order.id) rowProps.onSelectTimelineOrder(order.id);
+								}}
+							>
+								<div className="space-y-2 min-w-0">
+									<div className="flex items-center justify-between gap-2 min-w-0">
+										<div className="flex items-center gap-2 min-w-0">
+											{order.id && (
+												<div onClick={(e) => e.stopPropagation()} className="shrink-0">
+													<DenteCheckbox
+														checked={selectedIds.has(order.id)}
+														onCheckedChange={() => handleToggleSelect(order.id ?? "")}
+														aria-label={`Выбрать наряд ${num}`}
+													/>
+												</div>
+											)}
+											<span className="font-sans tabular-nums font-bold text-xs text-[var(--primary)] whitespace-nowrap shrink-0">{num}</span>
+											<span className="font-semibold text-sm text-[var(--ink)] break-words leading-snug">{order.patientName?.trim() || "—"}</span>
+										</div>
+										{rowProps.getStatusBadge(order.status)}
+									</div>
+									<div className="flex flex-wrap items-center justify-between gap-2 text-xs text-[var(--ink-muted)] min-w-0">
+										<span className="flex flex-wrap items-center gap-1.5 min-w-0">
+											<span className="break-words leading-snug text-[var(--ink)]">{title}</span>
+											<span className="whitespace-nowrap shrink-0 font-sans tabular-nums font-semibold text-[var(--ink)] px-1.5 py-0.5 rounded bg-[var(--paper-soft)] border border-[var(--line)]">
+												{formatCompactTeethBadge(order.toothFdi)}
+											</span>
+										</span>
+										{cardKopecks != null && <DenteMoney kopecks={cardKopecks} size="sm" />}
+									</div>
+									<div className="flex flex-wrap items-center justify-between gap-2 pt-1.5 border-t border-[var(--line)] max-[769px]:[&_button]:min-h-[44px] max-[769px]:[&_button]:h-11" onClick={(e) => e.stopPropagation()}>
+										{renderLabDueBadge(order, clinicTimezone)}
+										<LabOrdersTableRowButtons
+											order={order}
+											openMenuOrderId={rowProps.openMenuOrderId}
+											setOpenMenuOrderId={rowProps.setOpenMenuOrderId}
+											onOpenReadyInClinicPrompt={rowProps.onOpenReadyInClinicPrompt}
+											onOpenPrintOrder={rowProps.onOpenPrintOrder}
+											onOpenTracking={rowProps.onOpenTracking}
+											onView3DScan={rowProps.onView3DScan}
+											onPayFromCashbox={rowProps.onPayFromCashbox}
+											onMarkInstalled={rowProps.onMarkInstalled}
+											onAttach3DScan={rowProps.onAttach3DScan}
+											onAttachBitePhoto={rowProps.onAttachBitePhoto}
+											onTechnicianComment={rowProps.onTechnicianComment}
+											onRepeatFitting={rowProps.onRepeatFitting}
+											onReclamation={rowProps.onReclamation}
+											onOpenEditOrder={rowProps.onOpenEditOrder}
+											copyPortalLink={rowProps.copyPortalLink}
+										/>
+									</div>
+								</div>
+							</DenteCard>
+						);
+					})
+				)}
 			</div>
 
 			{selectedIds.size > 0 ? (

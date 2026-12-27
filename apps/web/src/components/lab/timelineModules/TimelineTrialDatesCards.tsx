@@ -1,11 +1,16 @@
 import React from "react";
 import type { DentalLabOrderData } from "../labMath";
+import { formatRuDate } from "../orderEngine/labDateUtils";
 
 export interface TimelineTrialDatesCardsProps {
 	order: DentalLabOrderData;
+	clinicTimezone?: string | null | undefined;
 }
 
-export function TimelineTrialDatesCards({ order }: TimelineTrialDatesCardsProps): React.JSX.Element {
+export function TimelineTrialDatesCards({
+	order,
+	clinicTimezone,
+}: TimelineTrialDatesCardsProps): React.JSX.Element {
 	return (
 		<div className="pt-2 border-t border-[var(--line)] grid grid-cols-1 md:grid-cols-3 gap-3 text-xs">
 			<div className="p-2.5 rounded-lg bg-[var(--paper-soft)] border border-[var(--line)]">
@@ -14,7 +19,7 @@ export function TimelineTrialDatesCards({ order }: TimelineTrialDatesCardsProps)
 				</span>
 				<div className="font-bold font-mono text-[var(--ink)]">
 					{order.frameworkTrialDate
-						? new Date(order.frameworkTrialDate).toLocaleDateString("ru-RU")
+						? formatRuDate(order.frameworkTrialDate, clinicTimezone)
 						: "Не назначена"}
 				</div>
 			</div>
@@ -25,7 +30,7 @@ export function TimelineTrialDatesCards({ order }: TimelineTrialDatesCardsProps)
 				</span>
 				<div className="font-bold font-mono text-[var(--ink)]">
 					{order.ceramicTrialDate
-						? new Date(order.ceramicTrialDate).toLocaleDateString("ru-RU")
+						? formatRuDate(order.ceramicTrialDate, clinicTimezone)
 						: "Не назначена"}
 				</div>
 			</div>
@@ -36,7 +41,7 @@ export function TimelineTrialDatesCards({ order }: TimelineTrialDatesCardsProps)
 				</span>
 				<div className="font-bold font-mono text-teal-600 dark:text-teal-400">
 					{order.dueDate
-						? new Date(order.dueDate).toLocaleDateString("ru-RU")
+						? formatRuDate(order.dueDate, clinicTimezone)
 						: "Не установлен"}
 				</div>
 			</div>

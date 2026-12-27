@@ -29,7 +29,7 @@ export function MarketingRomiStatusBadge({ metric }: { readonly metric: Advertis
 	return (
 		<DenteBadge
 			tone={isMarketingChannelWithoutBudget(metric) ? "neutral" : getRomiBadgeTone(metric.romiStatus)}
-			className="tabular-nums font-mono"
+			className="tabular-nums font-sans"
 		>
 			{label}
 		</DenteBadge>

@@ -21,11 +21,11 @@ export function MarketingRomiTableFooter({ summary }: MarketingRomiTableFooterPr
 
 	return (
 		<div
-			className="romi-total-row mt-2 p-3 rounded-xl bg-[var(--paper-soft)] border border-[var(--line)] flex flex-wrap items-center justify-between gap-3 text-xs"
+			className="romi-total-row mt-0 px-3 py-1.5 rounded-none bg-[var(--paper-soft)] border-t border-[var(--line)] flex flex-wrap items-center justify-between gap-x-3 gap-y-1 text-xs"
 			data-testid="romi-table-summary"
 		>
 			<span className="font-bold text-[var(--ink)]">Итого по всем каналам:</span>
-			<div className="flex flex-wrap items-center gap-4 tabular-nums font-mono">
+			<div className="flex flex-wrap items-center gap-4 tabular-nums font-sans">
 				<span className="text-[var(--ink-muted)] inline-flex items-center gap-1">
 					<span>Расход:</span>
 					<strong className="text-[var(--ink)]">
@@ -57,18 +57,18 @@ export function MarketingRomiTableFooter({ summary }: MarketingRomiTableFooterPr
 					Повторные: <strong className="text-[var(--ink)]">{summary.totalRepeatVisitsCount} ({summary.overallRepeatRatePercent}%)</strong>
 				</span>
 				<span className="text-[var(--ink-muted)] inline-flex items-center gap-1">
-					<span>LTV:</span>
+					<span>Ценность клиента:</span>
 					<strong className="text-[var(--ok-fg)]">
 						<DenteMoney kopecks={summary.overallLtvKopecks} size="xs" />
 					</strong>
 				</span>
 				<span className="text-[var(--ink-muted)] inline-flex items-center gap-1">
-					<span>CAC:</span>
+					<span>Цена пациента:</span>
 					<strong className="text-[var(--ink)]">
 						<DenteMoney kopecks={summary.overallCacKopecks} size="xs" />
 					</strong>
 				</span>
-				<DenteBadge tone={totalTone} className="tabular-nums font-mono">
+				<DenteBadge tone={totalTone} className="tabular-nums font-sans">
 					Окупаемость: {summary.overallRomiFormatted}
 				</DenteBadge>
 			</div>

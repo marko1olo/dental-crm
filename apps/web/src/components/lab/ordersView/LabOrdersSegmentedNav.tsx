@@ -1,6 +1,6 @@
 import React, { useMemo } from "react";
 import { Columns3, FileCheck2, LayoutGrid, LayoutList, Shield } from "lucide-react";
-import { DenteSegmented, type DenteSegmentedOption } from "../../ui/index.js";
+import { DenteSegmented, DenteSelect, type DenteSegmentedOption } from "../../ui/index.js";
 import type { LabOrdersSegmentedNavProps, LabOrdersViewMode } from "./types";
 
 const VIEW_MODE_OPTIONS: readonly DenteSegmentedOption<LabOrdersViewMode>[] = [
@@ -24,7 +24,7 @@ const VIEW_MODE_OPTIONS: readonly DenteSegmentedOption<LabOrdersViewMode>[] = [
 	},
 	{
 		value: "settlements",
-		label: "Сверка ЗТЛ",
+		label: "Сверка с лабораторией",
 		icon: <FileCheck2 className="w-3.5 h-3.5" />,
 		testId: "lab-orders-view-settlements-btn",
 	},
@@ -57,17 +57,38 @@ export function LabOrdersSegmentedNav({
 		[canonicalFilters, stageCounts],
 	);
 
+	const stageSelectOptions = useMemo(
+		() =>
+			canonicalFilters.map((f) => ({
+				value: f.id,
+				label: `${f.shortLabel || f.label} (${stageCounts[f.id] ?? 0})`,
+			})),
+		[canonicalFilters, stageCounts],
+	);
+
 	return (
-		<div className="flex flex-wrap min-[1280px]:flex-nowrap items-center justify-between gap-1.5 min-[1400px]:gap-2 py-0 min-[1400px]:py-0.5 w-full max-w-full">
+		<div className="flex flex-wrap md:flex-nowrap items-center justify-between gap-1.5 min-[1400px]:gap-2 py-0 min-[1400px]:py-0.5 w-full max-w-full">
 			{showStageFilters && (
-				<DenteSegmented
-					size="sm"
-					ariaLabel="Фильтры этапов нарядов лаборатории"
-					value={statusFilter}
-					onChange={onStatusFilterChange}
-					options={stageOptions}
-					className="min-[1280px]:max-[1399px]:p-0.5 min-[1280px]:max-[1399px]:gap-0.5 min-[1280px]:max-[1399px]:[&_button]:px-2 min-[1280px]:max-[1399px]:[&_button]:gap-1"
-				/>
+				<>
+					<div className="lg:hidden w-[136px] shrink-0 max-[769px]:[&_button]:min-h-[44px] max-[769px]:[&_button]:h-11">
+						<DenteSelect
+							value={statusFilter}
+							onChange={onStatusFilterChange}
+							ariaLabel="Фильтр по этапу нарядов"
+							options={stageSelectOptions}
+						/>
+					</div>
+					<div className="hidden lg:block shrink-0">
+						<DenteSegmented
+							size="sm"
+							ariaLabel="Фильтры этапов нарядов лаборатории"
+							value={statusFilter}
+							onChange={onStatusFilterChange}
+							options={stageOptions}
+							className="min-[1280px]:max-[1399px]:p-0.5 min-[1280px]:max-[1399px]:gap-0.5 min-[1280px]:max-[1399px]:[&_button]:px-2 min-[1280px]:max-[1399px]:[&_button]:gap-1"
+						/>
+					</div>
+				</>
 			)}
 
 			<DenteSegmented
@@ -76,7 +97,7 @@ export function LabOrdersSegmentedNav({
 				value={viewMode}
 				onChange={onViewModeChange}
 				options={VIEW_MODE_OPTIONS}
-				className="min-[1280px]:max-[1399px]:p-0.5 min-[1280px]:max-[1399px]:gap-0.5 min-[1280px]:max-[1399px]:[&_button]:px-2 min-[1280px]:max-[1399px]:[&_button]:gap-1"
+				className="shrink-0 max-w-full max-lg:[&_svg]:hidden max-lg:p-0.5 max-lg:gap-0.5 max-lg:[&_button]:px-2 max-lg:[&_button]:text-xs max-[769px]:[&_button]:min-h-[44px] max-[769px]:[&_button]:h-11 min-[1280px]:max-[1399px]:p-0.5 min-[1280px]:max-[1399px]:gap-0.5 min-[1280px]:max-[1399px]:[&_button]:px-2 min-[1280px]:max-[1399px]:[&_button]:gap-1"
 			/>
 		</div>
 	);

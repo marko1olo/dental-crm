@@ -1,12 +1,44 @@
-import React from "react";
-import { useState } from "react";
+import React, { useEffect, useState } from "react";
 import { Calendar, Send, X } from "lucide-react";
 import type { PatientAppointment } from "../patientCabinetEngine";
 import { DenteButton } from "../../../ui/DenteButton";
 import { DenteDateInput } from "../../../ui/DenteDateInput";
 import { DenteSelect } from "../../../ui/DenteSelect";
 import { DenteTextarea } from "../../../ui/DenteTextarea";
+import {
+	DEFAULT_CLINIC_TIMEZONE,
+	getClinicWallClockParts,
+	isValidIanaTimeZone,
+} from "@dental/shared/time/clinicTime";
 import { build24hTimeOptions } from "../../../ui/timeOptions";
+import { useAppStore } from "../../../../store/appStore";
+
+function formatRescheduleDateRu(dateIso: string, clinicTimezone?: string | null): string {
+	const raw = dateIso.trim();
+	if (!raw) return "—";
+	const ymd = /^(\d{4})-(\d{2})-(\d{2})$/.exec(raw);
+	if (ymd) {
+		return `${ymd[3]}.${ymd[2]}.${ymd[1]}`;
+	}
+	const parsed = new Date(raw);
+	if (Number.isNaN(parsed.getTime())) return raw;
+	const candidate = typeof clinicTimezone === "string" ? clinicTimezone.trim() : "";
+	const tz = candidate && isValidIanaTimeZone(candidate) ? candidate : DEFAULT_CLINIC_TIMEZONE;
+	const parts = getClinicWallClockParts(parsed, tz);
+	return `${String(parts.day).padStart(2, "0")}.${String(parts.month).padStart(2, "0")}.${parts.year}`;
+}
+
+function formatRescheduleDoctor(doctorName: string): string {
+	return doctorName.trim().replace(/^(?:Д-р\.?|Доктор|Врач)\s+/i, "");
+}
+
+function formatRescheduleRoom(roomNumber: string): string {
+	return roomNumber
+		.trim()
+		.replace(/\s*\(([^)]+)\)\s*/g, ", $1")
+		.replace(/,\s*,+/g, ", ")
+		.replace(/^,\s*|\s*,\s*$/g, "");
+}
 
 export interface RescheduleSheetProps {
 	readonly isOpen: boolean;
@@ -26,11 +58,12 @@ export const RescheduleSheet: React.FC<RescheduleSheetProps> = ({
 	appointment,
 	onSubmit,
 }) => {
+	const clinicTimezone = useAppStore(
+		(s) => s.clinicProfileDraft?.timezone ?? s.dashboard?.clinicSettings?.profile?.timezone,
+	);
 	const [newDate, setNewDate] = useState("");
 	const [newTime, setNewTime] = useState("");
 	const [reason, setReason] = useState("");
-
-	if (!isOpen || !appointment) return null;
 
 	const resetDraft = () => {
 		setNewDate("");
@@ -42,6 +75,23 @@ export const RescheduleSheet: React.FC<RescheduleSheetProps> = ({
 		resetDraft();
 		onClose();
 	};
+
+	useEffect(() => {
+		if (!isOpen) return;
+		const onKeyDown = (e: KeyboardEvent) => {
+			if (e.key === "Escape") {
+				e.stopPropagation();
+				setNewDate("");
+				setNewTime("");
+				setReason("");
+				onClose();
+			}
+		};
+		document.addEventListener("keydown", onKeyDown);
+		return () => document.removeEventListener("keydown", onKeyDown);
+	}, [isOpen, onClose]);
+
+	if (!isOpen || !appointment) return null;
 
 	const handleSubmit = (e: React.FormEvent) => {
 		e.preventDefault();
@@ -82,7 +132,7 @@ export const RescheduleSheet: React.FC<RescheduleSheetProps> = ({
 					<DenteButton
 						variant="ghost"
 						size="sm"
-						className="pc-close-btn !w-9 !h-9 !px-0"
+						className="pc-close-btn max-[769px]:!min-w-[44px] max-[769px]:!min-h-[44px] !w-9 !h-9 !px-0"
 						onClick={handleClose}
 						aria-label="Закрыть"
 					>
@@ -95,9 +145,15 @@ export const RescheduleSheet: React.FC<RescheduleSheetProps> = ({
 					<strong style={{ fontSize: "0.9375rem", display: "block", marginTop: "2px", color: "var(--pc-text-main)" }}>
 						{appointment.titleRu}
 					</strong>
-					<div style={{ fontSize: "0.8125rem", color: "var(--pc-text-muted)", marginTop: "4px", display: "flex", alignItems: "center", gap: "6px" }}>
-						<Calendar size={13} style={{ color: "var(--pc-primary)" }} />
-						<span>{appointment.dateIso} в {appointment.timeRu} &bull; Врач: {appointment.doctorName} ({appointment.roomNumber})</span>
+					<div className="flex flex-wrap items-center gap-x-2 gap-y-1 mt-1 text-[13px] text-[var(--pc-text-muted)]">
+						<span className="inline-flex items-center gap-1.5 whitespace-nowrap">
+							<Calendar size={13} style={{ color: "var(--pc-primary)" }} className="shrink-0" />
+							<span>{formatRescheduleDateRu(appointment.dateIso, clinicTimezone)} в {appointment.timeRu}</span>
+						</span>
+						<span>• Врач: {formatRescheduleDoctor(appointment.doctorName)}</span>
+						{appointment.roomNumber ? (
+							<span>• {formatRescheduleRoom(appointment.roomNumber)}</span>
+						) : null}
 					</div>
 				</div>
 
@@ -109,6 +165,7 @@ export const RescheduleSheet: React.FC<RescheduleSheetProps> = ({
 						value={newDate}
 						onChange={setNewDate}
 						required
+						className="max-[769px]:min-h-[44px] max-[769px]:h-11"
 					/>
 
 					<DenteSelect
@@ -118,6 +175,7 @@ export const RescheduleSheet: React.FC<RescheduleSheetProps> = ({
 						value={newTime}
 						onChange={setNewTime}
 						options={build24hTimeOptions(newTime)}
+						className="max-[769px]:[&>button]:min-h-[44px] max-[769px]:[&>button]:h-11"
 					/>
 
 					<DenteTextarea

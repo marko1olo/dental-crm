@@ -55,10 +55,10 @@
 	background: var(--paper-soft);
 	border: 1px solid var(--line);
 	border-radius: 8px;
-	padding: 8px 12px;
+	padding: 6px 10px;
 	display: flex;
 	flex-direction: column;
-	gap: 2px;
+	gap: 1px;
 }
 
 .romi-kpi-item.highlight {
@@ -83,7 +83,7 @@
 }
 
 .romi-kpi-value {
-	font-size: 18px;
+	font-size: 16px;
 	font-weight: 800;
 	color: var(--ink);
 }
