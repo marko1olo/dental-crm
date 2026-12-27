@@ -56,60 +56,34 @@ export function formatShiftDateInClinicTz(
 	return formatInClinicTz(instant, safeTz, "DD.MM.YYYY");
 }
 
+const IMPLANT_BRAND_PATTERNS: ReadonlyArray<readonly [RegExp, string]> = [
+	[/(?<![\p{L}\p{N}])(?:straumann|штрауманн?|blx|slactive)(?![\p{L}\p{N}])/iu, "straumann"],
+	[/(?<![\p{L}\p{N}])(?:osstem|осстем|ts\s*iii)(?![\p{L}\p{N}])/iu, "osstem"],
+	[/(?<![\p{L}\p{N}])(?:nobel|нобель)(?![\p{L}\p{N}])/iu, "nobel"],
+	[/(?<![\p{L}\p{N}])(?:hiossen|хиоссен)(?![\p{L}\p{N}])/iu, "hiossen"],
+	[/(?<![\p{L}\p{N}])(?:dentium|дентиум|superline)(?![\p{L}\p{N}])/iu, "dentium"],
+	[/(?<![\p{L}\p{N}])(?:astra|астра)(?![\p{L}\p{N}])/iu, "astra_tech"],
+	[/(?<![\p{L}\p{N}])(?:ankylos|анкилоз)(?![\p{L}\p{N}])/iu, "ankylos"],
+	[/(?<![\p{L}\p{N}])(?:megagen|мегаджен|anyridge)(?![\p{L}\p{N}])/iu, "megagen"],
+	[/(?<![\p{L}\p{N}])(?:neodent|неодент)(?![\p{L}\p{N}])/iu, "neodent"],
+];
+
+const IMPLANT_CONTEXT_RE = /имплант|implant/iu;
+const NOBEL_SERIES_RE = /(?<![\p{L}\p{N}])(?:replace|active)(?![\p{L}\p{N}])/iu;
+
 /**
- * Extracts recognized implant brand from text or returns null.
+ * Extracts recognized implant brand from text with Unicode word boundaries or returns null.
  */
 export function extractRecognizedBrand(text: string): string | null {
 	const lower = normalizeText(text);
-	if (
-		lower.includes("straumann") ||
-		lower.includes("штрауман") ||
-		lower.includes("blx") ||
-		lower.includes("slactive")
-	) {
-		return "straumann";
+	if (!lower) return null;
+	for (const [pattern, brand] of IMPLANT_BRAND_PATTERNS) {
+		if (pattern.test(lower)) {
+			return brand;
+		}
 	}
-	if (
-		lower.includes("osstem") ||
-		lower.includes("осстем") ||
-		lower.includes("ts iii") ||
-		lower.includes("tsiii")
-	) {
-		return "osstem";
-	}
-	if (
-		lower.includes("nobel") ||
-		lower.includes("нобель") ||
-		lower.includes("replace") ||
-		lower.includes("active")
-	) {
+	if (IMPLANT_CONTEXT_RE.test(lower) && NOBEL_SERIES_RE.test(lower)) {
 		return "nobel";
-	}
-	if (lower.includes("hiossen") || lower.includes("хиоссен")) {
-		return "hiossen";
-	}
-	if (
-		lower.includes("dentium") ||
-		lower.includes("дентиум") ||
-		lower.includes("superline")
-	) {
-		return "dentium";
-	}
-	if (lower.includes("astra") || lower.includes("астра")) {
-		return "astra_tech";
-	}
-	if (lower.includes("ankylos") || lower.includes("анкилоз")) {
-		return "ankylos";
-	}
-	if (
-		lower.includes("megagen") ||
-		lower.includes("мегаджен") ||
-		lower.includes("anyridge")
-	) {
-		return "megagen";
-	}
-	if (lower.includes("neodent") || lower.includes("неодент")) {
-		return "neodent";
 	}
 	return null;
 }
@@ -139,6 +113,161 @@ function resolvePrimaryItemPriceRub(
 	return Number.isFinite(legacyRub) && legacyRub > 0 ? legacyRub : fallbackRub;
 }
 
+interface NormalizedWarehouseFields {
+	readonly normName: string;
+	readonly normSku: string;
+	readonly normNotes: string;
+}
+
+interface WarehouseTxIndex {
+	readonly anyImplantTxCount: number;
+	readonly anyImplantWrittenOffNames: string;
+	readonly anyImplantNameTxCount: number;
+	readonly anyImplantNameWrittenOffNames: string;
+	readonly hasBoneGraftTx: boolean;
+	readonly hasMatchingBrand: (installedBrand: string) => boolean;
+	readonly hasImplantNameBrand: (recognizedBrand: string) => boolean;
+}
+
+function indexTrigrams(index: Map<string, number[]>, text: string, entryIdx: number): void {
+	for (let i = 0; i <= text.length - 3; i++) {
+		const tri = text.slice(i, i + 3);
+		const bucket = index.get(tri);
+		if (!bucket) {
+			index.set(tri, [entryIdx]);
+		} else if (bucket[bucket.length - 1] !== entryIdx) {
+			bucket.push(entryIdx);
+		}
+	}
+}
+
+function buildWarehouseTxIndex(warehouseTx: readonly WarehouseTransactionInput[]): WarehouseTxIndex {
+	const fields: NormalizedWarehouseFields[] = [];
+	const allFieldsByTrigram = new Map<string, number[]>();
+	const implantNormNames: string[] = [];
+	const implantNameByTrigram = new Map<string, number[]>();
+	const anyImplantNames: string[] = [];
+	const anyImplantNameRawNames: Array<string | null | undefined> = [];
+	let hasBoneGraftTx = false;
+
+	for (let i = 0; i < warehouseTx.length; i++) {
+		const t = warehouseTx[i];
+		if (!t) continue;
+		const normName = normalizeText(t.itemName);
+		const normSku = normalizeText(t.sku);
+		const normNotes = normalizeText(t.notes);
+		const normCategory = t.category ? normalizeText(t.category) : "";
+
+		const fieldIdx = fields.length;
+		fields.push({ normName, normSku, normNotes });
+		indexTrigrams(allFieldsByTrigram, normName, fieldIdx);
+		indexTrigrams(allFieldsByTrigram, normSku, fieldIdx);
+		indexTrigrams(allFieldsByTrigram, normNotes, fieldIdx);
+
+		const isImplantName = normName.includes("имплант") || normName.includes("implant");
+		const isImplantCat = normCategory.includes("имплант");
+		if (isImplantName) {
+			const impIdx = implantNormNames.length;
+			implantNormNames.push(normName);
+			indexTrigrams(implantNameByTrigram, normName, impIdx);
+			anyImplantNameRawNames.push(t.itemName);
+		}
+		if (isImplantName || isImplantCat) {
+			anyImplantNames.push(t.itemName || "Другой артикул");
+		}
+		if (
+			!hasBoneGraftTx &&
+			(normName.includes("графт") ||
+				normName.includes("костн") ||
+				normName.includes("bio-oss") ||
+				normName.includes("cerabone"))
+		) {
+			hasBoneGraftTx = true;
+		}
+	}
+
+	const brandMatchCache = new Map<string, boolean>();
+	const implantNameBrandCache = new Map<string, boolean>();
+
+	const hasMatchingBrand = (installedBrand: string): boolean => {
+		if (!installedBrand) {
+			return implantNormNames.length > 0;
+		}
+		const cached = brandMatchCache.get(installedBrand);
+		if (cached !== undefined) return cached;
+
+		let matched = false;
+		if (installedBrand.length >= 3) {
+			const candidates = allFieldsByTrigram.get(installedBrand.slice(0, 3));
+			if (candidates) {
+				for (const idx of candidates) {
+					const row = fields[idx];
+					if (
+						row &&
+						(row.normName.includes(installedBrand) ||
+							row.normSku.includes(installedBrand) ||
+							row.normNotes.includes(installedBrand))
+					) {
+						matched = true;
+						break;
+					}
+				}
+			}
+		} else {
+			for (const row of fields) {
+				if (
+					row.normName.includes(installedBrand) ||
+					row.normSku.includes(installedBrand) ||
+					row.normNotes.includes(installedBrand)
+				) {
+					matched = true;
+					break;
+				}
+			}
+		}
+		brandMatchCache.set(installedBrand, matched);
+		return matched;
+	};
+
+	const hasImplantNameBrand = (recognizedBrand: string): boolean => {
+		const cached = implantNameBrandCache.get(recognizedBrand);
+		if (cached !== undefined) return cached;
+
+		let matched = false;
+		if (recognizedBrand.length >= 3) {
+			const candidates = implantNameByTrigram.get(recognizedBrand.slice(0, 3));
+			if (candidates) {
+				for (const idx of candidates) {
+					const name = implantNormNames[idx];
+					if (name && name.includes(recognizedBrand)) {
+						matched = true;
+						break;
+					}
+				}
+			}
+		} else {
+			for (const name of implantNormNames) {
+				if (name.includes(recognizedBrand)) {
+					matched = true;
+					break;
+				}
+			}
+		}
+		implantNameBrandCache.set(recognizedBrand, matched);
+		return matched;
+	};
+
+	return {
+		anyImplantTxCount: anyImplantNames.length,
+		anyImplantWrittenOffNames: anyImplantNames.join(", "),
+		anyImplantNameTxCount: anyImplantNameRawNames.length,
+		anyImplantNameWrittenOffNames: anyImplantNameRawNames.join(", "),
+		hasBoneGraftTx,
+		hasMatchingBrand,
+		hasImplantNameBrand,
+	};
+}
+
 /**
  * Reconciles a single surgical act against warehouse stock movement transactions.
  * Pure evaluation function for deterministic unit testing.
@@ -159,6 +288,8 @@ export function reconcileSurgicalActWithInventory(
 		unitCostRub: resolvePrimaryUnitCostRub(t.unitCostKopecks, t.unitCostRub),
 	}));
 
+	const txIndex = buildWarehouseTxIndex(warehouseTx);
+
 	// 1. Cross-reference clinical implant installations
 	for (const install of implantInstalls) {
 		const doctorName = act.doctorName?.trim() || "";
@@ -166,30 +297,9 @@ export function reconcileSurgicalActWithInventory(
 		const installedBrand = normalizeText(install.implantBrand);
 		const brandTitle = install.implantBrand || "Дентальный имплантат";
 
-		const matchingTx = warehouseTx.filter((t) => {
-			const name = normalizeText(t.itemName);
-			const sku = normalizeText(t.sku);
-			const notes = normalizeText(t.notes);
-			if (!installedBrand) {
-				return name.includes("имплант") || name.includes("implant");
-			}
-			return (
-				name.includes(installedBrand) ||
-				sku.includes(installedBrand) ||
-				notes.includes(installedBrand)
-			);
-		});
+		const hasMatchingTx = txIndex.hasMatchingBrand(installedBrand);
 
-		const anyImplantTx = warehouseTx.filter((t) => {
-			const name = normalizeText(t.itemName);
-			return (
-				name.includes("имплант") ||
-				name.includes("implant") ||
-				(t.category && normalizeText(t.category).includes("имплант"))
-			);
-		});
-
-		if (warehouseTx.length === 0 || anyImplantTx.length === 0) {
+		if (warehouseTx.length === 0 || txIndex.anyImplantTxCount === 0) {
 			// CASE A: Missing write-off entirely
 			alerts.push({
 				id: `inv_recon_missing_${act.visitId}_${install.id}`,
@@ -231,11 +341,9 @@ export function reconcileSurgicalActWithInventory(
 					},
 				},
 			});
-		} else if (matchingTx.length === 0 && anyImplantTx.length > 0) {
+		} else if (!hasMatchingTx && txIndex.anyImplantTxCount > 0) {
 			// CASE B: Brand / SKU Mismatch
-			const writtenOffNames = anyImplantTx
-				.map((t) => t.itemName || "Другой артикул")
-				.join(", ");
+			const writtenOffNames = txIndex.anyImplantWrittenOffNames;
 			alerts.push({
 				id: `inv_recon_sku_mismatch_${act.visitId}_${install.id}`,
 				organizationId: act.organizationId,
@@ -279,16 +387,7 @@ export function reconcileSurgicalActWithInventory(
 		}
 
 		// Check bone graft or membrane
-		if (
-			install.boneGraftMaterial &&
-			!warehouseTx.some(
-				(t) =>
-					normalizeText(t.itemName).includes("графт") ||
-					normalizeText(t.itemName).includes("костн") ||
-					normalizeText(t.itemName).includes("bio-oss") ||
-					normalizeText(t.itemName).includes("cerabone"),
-			)
-		) {
+		if (install.boneGraftMaterial && !txIndex.hasBoneGraftTx) {
 			alerts.push({
 				id: `inv_recon_graft_${act.visitId}_${install.id}`,
 				organizationId: act.organizationId,
@@ -349,12 +448,8 @@ export function reconcileSurgicalActWithInventory(
 
 		if (isImplantService && implantInstalls.length === 0) {
 			const doctorName = act.doctorName?.trim() || "";
-			const anyImplantTx = warehouseTx.filter((t) => {
-				const name = normalizeText(t.itemName);
-				return name.includes("имплант") || name.includes("implant");
-			});
 
-			if (anyImplantTx.length === 0) {
+			if (txIndex.anyImplantNameTxCount === 0) {
 				alerts.push({
 					id: `inv_recon_service_${act.visitId}_${item.id}`,
 					organizationId: act.organizationId,
@@ -396,11 +491,8 @@ export function reconcileSurgicalActWithInventory(
 					},
 				});
 			} else if (recognizedBrand) {
-				const matchBrandTx = anyImplantTx.some((t) =>
-					normalizeText(t.itemName).includes(recognizedBrand),
-				);
-				if (!matchBrandTx) {
-					const writtenOff = anyImplantTx.map((t) => t.itemName).join(", ");
+				if (!txIndex.hasImplantNameBrand(recognizedBrand)) {
+					const writtenOff = txIndex.anyImplantNameWrittenOffNames;
 					alerts.push({
 						id: `inv_recon_service_sku_${act.visitId}_${item.id}`,
 						organizationId: act.organizationId,

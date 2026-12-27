@@ -664,4 +664,125 @@ describe("SanPiN 3.3686-21 & Expensive Materials Inventory Reconciliation Daemon
 		assert.strictEqual(formatShiftDateInClinicTz(lateNightUtc, "+05:00"), "16.06.2026");
 		assert.strictEqual(formatShiftDateInClinicTz(lateNightUtc, "Invalid/Zone"), "16.06.2026");
 	});
+
+	test("16. Indexed reconcileSurgicalActWithInventory preserves edge cases (empty, duplicates, short brand, soft negative stock, sku/notes, category-only)", () => {
+		// Empty act + empty warehouseTx -> 0 alerts
+		assert.deepStrictEqual(
+			reconcileSurgicalActWithInventory(
+				{
+					visitId: "v-empty",
+					organizationId: orgId,
+					patientId: "p-empty",
+					patientFullName: "Пустой Акт",
+					doctorName: "",
+					shiftDate: "27.12.2026",
+					implantInstallations: [],
+					billedItems: [],
+				},
+				[],
+			),
+			[],
+		);
+
+		// Duplicate installs + soft negative stock matched via notes/sku (quantityChanged = -2)
+		const dupAlerts = reconcileSurgicalActWithInventory(
+			{
+				visitId: "v-dup",
+				organizationId: orgId,
+				patientId: "p-dup",
+				patientFullName: "Дубль Пациент",
+				doctorName: "Хирург",
+				shiftDate: "27.12.2026",
+				implantInstallations: [
+					{ id: "d1", implantBrand: "Straumann", toothNumberFdi: 16 },
+					{ id: "d2", implantBrand: "Straumann", toothNumberFdi: 26 },
+					{ id: "d3", implantBrand: "Osstem", toothNumberFdi: 36 },
+				],
+			},
+			[
+				{
+					id: "tx-neg-stock",
+					itemName: "Дентальный имплантат титановый",
+					sku: "SKU-001",
+					notes: "Серия Straumann BLX",
+					quantityChanged: -2,
+				},
+			],
+		);
+		assert.strictEqual(dupAlerts.length, 1);
+		assert.strictEqual(dupAlerts[0]?.discrepancyType, "sku_mismatch");
+		assert.strictEqual(dupAlerts[0]?.billedOrInstalled.toothNumberFdi, 36);
+		assert.strictEqual(dupAlerts[0]?.warehouseRecorded[0]?.quantityDeducted, 2);
+
+		// Short brand (< 3 chars) uses fallback scan cleanly
+		const shortMatch = reconcileSurgicalActWithInventory(
+			{
+				visitId: "v-short",
+				organizationId: orgId,
+				patientId: "p-short",
+				patientFullName: "Короткий Бренд",
+				doctorName: "",
+				shiftDate: "27.12.2026",
+				implantInstallations: [{ id: "s1", implantBrand: "BX", toothNumberFdi: 11 }],
+			},
+			[{ id: "tx-s1", itemName: "Имплантат BX-40", quantityChanged: -1 }],
+		);
+		assert.strictEqual(shortMatch.length, 0);
+
+		const shortMismatch = reconcileSurgicalActWithInventory(
+			{
+				visitId: "v-short-miss",
+				organizationId: orgId,
+				patientId: "p-short",
+				patientFullName: "Короткий Бренд",
+				doctorName: "",
+				shiftDate: "27.12.2026",
+				implantInstallations: [{ id: "s2", implantBrand: "QZ", toothNumberFdi: 12 }],
+			},
+			[{ id: "tx-s2", itemName: "Имплантат BX-40", quantityChanged: -1 }],
+		);
+		assert.strictEqual(shortMismatch.length, 1);
+		assert.strictEqual(shortMismatch[0]?.discrepancyType, "sku_mismatch");
+
+		// Category-only implant tx triggers sku_mismatch for installs, missing_writeoff for billed-only items (exact legacy parity)
+		const catOnlyTx: WarehouseTransactionInput[] = [
+			{ id: "tx-cat", itemName: "Титан 4.0", category: "Дентальные имплантаты", quantityChanged: -1 },
+		];
+		const catInstall = reconcileSurgicalActWithInventory(
+			{
+				visitId: "v-cat-1",
+				organizationId: orgId,
+				patientId: "p-cat",
+				patientFullName: "Категория",
+				doctorName: "",
+				shiftDate: "27.12.2026",
+				implantInstallations: [{ id: "c1", implantBrand: "Straumann", toothNumberFdi: 16 }],
+			},
+			catOnlyTx,
+		);
+		assert.strictEqual(catInstall[0]?.discrepancyType, "sku_mismatch");
+
+		const catBilled = reconcileSurgicalActWithInventory(
+			{
+				visitId: "v-cat-2",
+				organizationId: orgId,
+				patientId: "p-cat",
+				patientFullName: "Категория",
+				doctorName: "",
+				shiftDate: "27.12.2026",
+				implantInstallations: [],
+				billedItems: [
+					{
+						id: "b1",
+						serviceTitle: "Установка имплантата Straumann",
+						serviceCode: "A16.07.054.001",
+						quantity: 1,
+						priceKopecks: 5_000_000n,
+					},
+				],
+			},
+			catOnlyTx,
+		);
+		assert.strictEqual(catBilled[0]?.discrepancyType, "missing_writeoff");
+	});
 });

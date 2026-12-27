@@ -277,6 +277,14 @@ describe("Knowledge Search Engine (Mandate 8l)", () => {
 		assert.ok(toothIssues.length > 0);
 		assert.strictEqual(toothIssues[0]?.componentId, "odontogram_arch");
 		assert.ok(toothIssues[0]?.recoverySelector);
+
+		// Empty / whitespace / punctuation-only / non-positive limit must return []
+		assert.deepStrictEqual(findTroubleshooting(""), []);
+		assert.deepStrictEqual(findTroubleshooting("   \t\n  "), []);
+		assert.deepStrictEqual(findTroubleshooting("!@#$%^&*()"), []);
+		assert.deepStrictEqual(findTroubleshooting("ошибка связи с кассой", 0), []);
+		assert.deepStrictEqual(findTroubleshooting("ошибка связи с кассой", -3), []);
+		assert.strictEqual(findTroubleshooting("ошибка связи с кассой", 1).length, 1);
 	});
 });
 

@@ -916,7 +916,7 @@ export const anesthesiaLogRecordSchema: z.ZodType<AnesthesiaLogRecord, z.ZodType
 	doctorId: z.string().uuid().optional().nullable(),
 	technique: anesthesiaTechniqueSchema,
 	drug: anestheticDrugSchema,
-	drugBrandName: z.string().default("Ультракаин Д-С"),
+	drugBrandName: z.string().default(""),
 	concentrationPct: z.number().positive().default(4.0),
 	vasoconstrictor: vasoconstrictorRatioSchema.default("1:200000"),
 	carpuleVolumeMl: z.number().positive().default(1.7),

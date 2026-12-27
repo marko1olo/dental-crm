@@ -319,7 +319,7 @@ export const exportDsdToLabAndPlanSchema = z
 		unitCount: z.number().int().min(1).max(28).default(6),
 		unitPriceKopecks: z.number().int().nonnegative().default(3_500_000),
 		laboratoryName: z.string().trim().min(1).max(160).default("Цифровая зуботехническая лаборатория"),
-		material: z.string().trim().min(1).max(120).default("Керамика E.max (DSD Wax-up + Mock-up)"),
+		material: z.string().trim().min(1).max(120).default("Керамика (восковое и временное моделирование)"),
 		teethRange: z.string().trim().min(1).max(80).default("13-23"),
 	})
 	.strict();

@@ -73,7 +73,11 @@ interface IndexedActionEntry {
 }
 
 interface IndexedTroubleshootingEntry {
+	readonly componentId: string;
+	readonly componentName: string;
 	readonly symptom: string;
+	readonly cause: string;
+	readonly solution: string;
 	readonly normSymptom: string;
 	readonly normSolution: string;
 	readonly normCause: string;
@@ -137,7 +141,11 @@ function buildIndexedComponent(component: CrmComponentKnowledge): IndexedCompone
 		selectorLower: act.selector.toLowerCase(),
 	}));
 	const troubleshooting: IndexedTroubleshootingEntry[] = component.troubleshooting.map((tr) => ({
+		componentId: component.id,
+		componentName: component.name,
 		symptom: tr.symptom,
+		cause: tr.cause,
+		solution: tr.solution,
 		normSymptom: normalizeText(tr.symptom),
 		normSolution: normalizeText(tr.solution),
 		normCause: normalizeText(tr.cause),
@@ -170,23 +178,30 @@ function buildIndexedComponent(component: CrmComponentKnowledge): IndexedCompone
 // Статический предвычисленный индекс фиксированного реестра CRM_COMPONENT_REGISTRY (0 утечек RAM).
 let cachedRegistryRef: readonly CrmComponentKnowledge[] | null = null;
 let cachedIndex: readonly IndexedComponentEntry[] = [];
+let cachedTroubleshootingRows: readonly IndexedTroubleshootingEntry[] = [];
 let cachedById: ReadonlyMap<string, CrmComponentKnowledge> = new Map();
 
 function getKnowledgeIndex(): {
 	readonly entries: readonly IndexedComponentEntry[];
+	readonly troubleshootingRows: readonly IndexedTroubleshootingEntry[];
 	readonly byId: ReadonlyMap<string, CrmComponentKnowledge>;
 } {
 	if (cachedRegistryRef !== CRM_COMPONENT_REGISTRY || cachedIndex.length !== CRM_COMPONENT_REGISTRY.length) {
 		const entries = CRM_COMPONENT_REGISTRY.map(buildIndexedComponent);
+		const troubleshootingRows: IndexedTroubleshootingEntry[] = [];
 		const byId = new Map<string, CrmComponentKnowledge>();
-		for (const component of CRM_COMPONENT_REGISTRY) {
-			byId.set(component.id, component);
+		for (const entry of entries) {
+			byId.set(entry.component.id, entry.component);
+			for (const tr of entry.troubleshooting) {
+				troubleshootingRows.push(tr);
+			}
 		}
 		cachedRegistryRef = CRM_COMPONENT_REGISTRY;
 		cachedIndex = entries;
+		cachedTroubleshootingRows = troubleshootingRows;
 		cachedById = byId;
 	}
-	return { entries: cachedIndex, byId: cachedById };
+	return { entries: cachedIndex, troubleshootingRows: cachedTroubleshootingRows, byId: cachedById };
 }
 
 /**
@@ -491,48 +506,52 @@ export function findTroubleshooting(
 	limit = 5,
 ): TroubleshootingSearchResult[] {
 	const normalizedQuery = normalizeText(query);
-	const queryTokens = tokenize(query);
+	if (!normalizedQuery || limit <= 0) {
+		return [];
+	}
+	const tokenEntries = tokenize(query).map((token) => {
+		const stemToken = stemWord(token);
+		return {
+			token,
+			stemToken,
+			hasStem: stemToken.length >= 3,
+		};
+	});
+	const { troubleshootingRows } = getKnowledgeIndex();
 	const results: TroubleshootingSearchResult[] = [];
 
-	for (const comp of CRM_COMPONENT_REGISTRY) {
-		for (const tr of comp.troubleshooting) {
-			let score = 0;
-			const normSymptom = normalizeText(tr.symptom);
-			const normSolution = normalizeText(tr.solution);
+	for (const tr of troubleshootingRows) {
+		let score = 0;
 
+		if (
+			tr.normSymptom.includes(normalizedQuery) ||
+			tr.normSolution.includes(normalizedQuery)
+		) {
+			score += 50;
+		}
+
+		for (const { token, stemToken, hasStem } of tokenEntries) {
+			if (tr.normSymptom.includes(token) || (hasStem && tr.normSymptom.includes(stemToken))) score += 25;
+			if (tr.normSolution.includes(token) || (hasStem && tr.normSolution.includes(stemToken))) score += 20;
+			if (tr.normCause.includes(token) || (hasStem && tr.normCause.includes(stemToken))) score += 12;
 			if (
-				normSymptom.includes(normalizedQuery) ||
-				normSolution.includes(normalizedQuery)
+				tr.recoverySelector &&
+				(tr.recoverySelectorLower.includes(token) || (hasStem && tr.recoverySelectorLower.includes(stemToken)))
 			) {
-				score += 50;
+				score += 20;
 			}
+		}
 
-			for (const token of queryTokens) {
-				const stemToken = stemWord(token);
-				const hasStem = stemToken.length >= 3;
-
-				if (normSymptom.includes(token) || (hasStem && normSymptom.includes(stemToken))) score += 25;
-				if (normSolution.includes(token) || (hasStem && normSolution.includes(stemToken))) score += 20;
-				if (normalizeText(tr.cause).includes(token) || (hasStem && normalizeText(tr.cause).includes(stemToken))) score += 12;
-				if (
-					tr.recoverySelector &&
-					(tr.recoverySelector.toLowerCase().includes(token) || (hasStem && tr.recoverySelector.toLowerCase().includes(stemToken)))
-				) {
-					score += 20;
-				}
-			}
-
-			if (score >= 10) {
-				results.push({
-					componentId: comp.id,
-					componentName: comp.name,
-					symptom: tr.symptom,
-					cause: tr.cause,
-					solution: tr.solution,
-					...(tr.recoverySelector ? { recoverySelector: tr.recoverySelector } : {}),
-					score,
-				});
-			}
+		if (score >= 10) {
+			results.push({
+				componentId: tr.componentId,
+				componentName: tr.componentName,
+				symptom: tr.symptom,
+				cause: tr.cause,
+				solution: tr.solution,
+				...(tr.recoverySelector ? { recoverySelector: tr.recoverySelector } : {}),
+				score,
+			});
 		}
 	}
 

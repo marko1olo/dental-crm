@@ -109,6 +109,100 @@ describe("hamiltonAllocator 6G — pure BigInt FFD 1.2 + KZ VAT 12% mathematical
 		assert.equal(getVatRateSpec("vat_12").advanceRate, "vat12_112");
 	});
 
+	it("rejects prototype keys and unknown/non-string VAT rates without leaking Object.prototype", () => {
+		const validCases: ReadonlyArray<readonly [string, CanonicalHamiltonVatRate]> = [
+			["none", "none"],
+			["vat_none", "none"],
+			["vat0", "vat0"],
+			["vat_0", "vat0"],
+			["vat5", "vat5"],
+			["vat_5", "vat5"],
+			["vat7", "vat7"],
+			["vat_7", "vat7"],
+			["vat5_105", "vat5_105"],
+			["vat_5_105", "vat5_105"],
+			["vat7_107", "vat7_107"],
+			["vat_7_107", "vat7_107"],
+			["vat10", "vat10"],
+			["vat_10", "vat10"],
+			["vat10_110", "vat10_110"],
+			["vat_10_110", "vat10_110"],
+			["vat12", "vat12"],
+			["vat_12", "vat12"],
+			["vat12_112", "vat12_112"],
+			["vat_12_112", "vat12_112"],
+			["vat20", "vat20"],
+			["vat_20", "vat20"],
+			["vat20_120", "vat20_120"],
+			["vat_20_120", "vat20_120"],
+			["vat22", "vat22"],
+			["vat_22", "vat22"],
+			["vat22_122", "vat22_122"],
+			["vat_22_122", "vat22_122"],
+		];
+		for (const [input, expected] of validCases) {
+			assert.equal(Reflect.apply(normalizeHamiltonVatRate, undefined, [input]), expected);
+		}
+
+		const badKeys: readonly unknown[] = [
+			"toString",
+			"constructor",
+			"__proto__",
+			"hasOwnProperty",
+			"valueOf",
+			"",
+			"vat99",
+			null,
+			undefined,
+			123,
+		];
+		for (const bad of badKeys) {
+			assert.equal(
+				Reflect.apply(normalizeHamiltonVatRate, undefined, [bad]),
+				undefined,
+				`Expected undefined for untyped key ${String(bad)}`,
+			);
+			assert.throws(
+				() => Reflect.apply(getVatRateSpec, undefined, [bad]),
+				RangeError,
+				`getVatRateSpec must reject ${String(bad)}`,
+			);
+			assert.throws(
+				() => Reflect.apply(computeVatExtractionBigInt, undefined, [100_00n, bad]),
+				RangeError,
+				`computeVatExtractionBigInt must reject ${String(bad)}`,
+			);
+			assert.throws(
+				() =>
+					Reflect.apply(allocatePartialRefundBigInt, undefined, [
+						[
+							{
+								lineId: "proto-check",
+								vatRate: bad,
+								paidTenders: {
+									cashKopecks: 100n,
+									cardKopecks: 0n,
+									sbpKopecks: 0n,
+									advanceKopecks: 0n,
+									creditKopecks: 0n,
+								},
+								alreadyRefundedTenders: {
+									cashKopecks: 0n,
+									cardKopecks: 0n,
+									sbpKopecks: 0n,
+									advanceKopecks: 0n,
+									creditKopecks: 0n,
+								},
+							},
+						],
+						50n,
+					]),
+				RangeError,
+				`allocatePartialRefundBigInt must reject ${String(bad)}`,
+			);
+		}
+	});
+
 	it("handles canonical mixed clinic receipt: Art.149 implant + USN 5% brush + 20% irrigator + discount + Tag 1215 advance", () => {
 		const res = splitMixedVatReceiptBigInt({
 			items: [

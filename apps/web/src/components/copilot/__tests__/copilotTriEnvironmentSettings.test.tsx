@@ -21,7 +21,7 @@ import { CopilotSettingsModal } from "../CopilotSettingsModal";
 import { CopilotSettingsCapabilitiesTable, renderCapabilityStatusBadge } from "../settings/CopilotSettingsCapabilitiesTable";
 import { CopilotSettingsIntelligenceTab } from "../settings/CopilotSettingsIntelligenceTab";
 import { CopilotSettingsTrustTab, TRUST_LEVELS } from "../settings/CopilotSettingsTrustTab";
-import { CopilotSettingsPersonaTab } from "../settings/CopilotSettingsPersonaTab";
+import { CopilotSettingsPersonaTab, CLINICAL_PERSONA_PRESETS } from "../settings/CopilotSettingsPersonaTab";
 import { CopilotSettingsVoicePrivacyTab } from "../settings/CopilotSettingsVoicePrivacyTab";
 import { CopilotSettingsMemoryTab } from "../settings/CopilotSettingsMemoryTab";
 import { CopilotThinkingIndicator, getClinicalThinkingPhase } from "../CopilotThinkingIndicator";
@@ -267,6 +267,16 @@ describe("Copilot Auto-Detection & Logical Settings (Zero Hardware Cargo Cult)",
 		assert.ok(html.includes("Хирург-имплантолог"));
 		assert.ok(html.includes("Ортопед-гнатолог"));
 		assert.ok(html.includes("Детский стоматолог"));
+		assert.equal(CLINICAL_PERSONA_PRESETS.length, 6);
+		const forbiddenBrandRe = /AH\s*Plus|Каласепт|Harmonize|Estelite|Амоксиклав|Damon|Twinky\s*Star|NuSmile|Vector|Gracey|E\.max|Ультракаин/i;
+		for (const preset of CLINICAL_PERSONA_PRESETS) {
+			assert.doesNotMatch(
+				preset.text,
+				forbiddenBrandRe,
+				`В пресете "${preset.label}" найден коммерческий бренд: ${preset.text}`,
+			);
+			assert.ok(preset.text.trim().length > 40, `Пресет "${preset.label}" не должен быть пустым`);
+		}
 	});
 
 	it("11. CopilotSettingsIntelligenceTab рендерит глубину ответа без дев-жаргона (Температура/Token Budget/CoT)", () => {

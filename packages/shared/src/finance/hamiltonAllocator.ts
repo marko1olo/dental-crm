@@ -239,12 +239,19 @@ export class HamiltonInvariantError extends Error {
 	}
 }
 
-export function normalizeHamiltonVatRate(rate: HamiltonVatRateInput): CanonicalHamiltonVatRate {
+export function normalizeHamiltonVatRate(rate: HamiltonVatRateInput): CanonicalHamiltonVatRate | undefined {
+	if (typeof rate !== "string" || !Object.prototype.hasOwnProperty.call(VAT_RATE_ALIAS_MAP, rate)) {
+		return undefined;
+	}
 	return VAT_RATE_ALIAS_MAP[rate];
 }
 
 export function getVatRateSpec(rate: HamiltonVatRateInput): VatRateSpec {
-	return HAMILTON_VAT_SPECS[normalizeHamiltonVatRate(rate)];
+	const canonical = normalizeHamiltonVatRate(rate);
+	if (!canonical) {
+		throw new RangeError(`Unsupported VAT rate: ${String(rate)}`);
+	}
+	return HAMILTON_VAT_SPECS[canonical];
 }
 
 /**
@@ -1210,6 +1217,9 @@ export function allocatePartialRefundBigInt(
 			creditKopecks: rem.creditKopecks - refundTenders.creditKopecks,
 		};
 		const canonicalRate = normalizeHamiltonVatRate(line.vatRate);
+		if (!canonicalRate) {
+			throw new RangeError(`Unsupported VAT rate on line ${line.lineId}: ${String(line.vatRate)}`);
+		}
 		const refundVatKopecks = computeVatExtractionBigInt(lineRefund, canonicalRate, vatRounding);
 
 		totalRefundKopecks += lineRefund;
