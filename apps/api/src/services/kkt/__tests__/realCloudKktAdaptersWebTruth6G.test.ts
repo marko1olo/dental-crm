@@ -36,8 +36,10 @@ import {
 	mapVatRateToOrangeDataTax,
 	OfdRuFermaAdapter,
 	OfdRuFermaConfigError,
+	OfdRuFermaGatewayError,
 	OrangeDataAdapter,
 	OrangeDataConfigError,
+	OrangeDataGatewayError,
 	type CloudKktReceiptInput,
 } from "../providers/index.js";
 
@@ -462,6 +464,74 @@ test("OFD.ru Ferma: AuthToken cache, 401 refresh, Vat22/CalculatedVat22122, 409 
 		assert.throws(() => mapVatRateToFermaVat("vat12"), {
 			code: "CLOUD_KKT_FISCAL_INVARIANT_ERROR",
 		});
+
+		// Shared Hamilton allocator preserves OfdRuFermaGatewayError subclass & provider message.
+		await assert.rejects(
+			() =>
+				adapter.createReceipt({
+					...createSampleMixedVatReceipt("inv-no-contact"),
+					customerContact: "   ",
+				}),
+			(err: unknown) =>
+				err instanceof OfdRuFermaGatewayError &&
+				err.code === "CLOUD_KKT_FISCAL_INVARIANT_ERROR" &&
+				err.statusCode === 400 &&
+				err.message.includes("OFD.ru Ferma"),
+		);
+
+		// Edge cases: 0 items rejected; 100% discount balances to 0n (no bogus negative/drift); 1-kopeck remainder distributed cleanly.
+		await assert.rejects(
+			() =>
+				adapter.createReceipt({
+					...createSampleMixedVatReceipt("inv-zero-items"),
+					items: [],
+					tenders: { cashKopecks: 0n, cardKopecks: 0n, sbpKopecks: 0n, advanceKopecks: 0n, creditKopecks: 0n },
+				}),
+			(err: unknown) =>
+				err instanceof OfdRuFermaGatewayError &&
+				err.code === "CLOUD_KKT_FISCAL_INVARIANT_ERROR" &&
+				err.statusCode === 400,
+		);
+		const fullDiscountRes = await adapter.createReceipt({
+			...createSampleMixedVatReceipt("inv-full-discount"),
+			globalDiscountKopecks: 132_500n,
+			tenders: { cashKopecks: 0n, cardKopecks: 0n, sbpKopecks: 0n, advanceKopecks: 0n, creditKopecks: 0n },
+		});
+		assert.equal(fullDiscountRes.success, true);
+		assert.equal(fullDiscountRes.totalNetKopecks, 0n);
+		assert.equal(fullDiscountRes.withoutVatArt149Kopecks, 0n);
+		const fullDiscSent = capturedReceipts[capturedReceipts.length - 1]?.Request as {
+			CustomerReceipt?: { Items?: Array<{ Amount?: number }> };
+		};
+		assert.deepEqual(
+			(fullDiscSent.CustomerReceipt?.Items ?? []).map((it) => it.Amount),
+			[0, 0, 0],
+		);
+		const remRes = await adapter.createReceipt({
+			organizationId: "org-test-clinic",
+			externalRequestId: "inv-1kop-rem",
+			operationType: "income",
+			taxSystem: "usn_income",
+			companyInn: "7700000000",
+			customerContact: "patient@example.ru",
+			globalDiscountKopecks: 100n,
+			tenders: { cashKopecks: 200n, cardKopecks: 0n, sbpKopecks: 0n, advanceKopecks: 0n, creditKopecks: 0n },
+			items: [
+				{ lineId: "r1", name: "Услуга 1", unitPriceKopecks: 100n, quantity: 1n, vatRate: "none", isMedicalArt149: true },
+				{ lineId: "r2", name: "Услуга 2", unitPriceKopecks: 100n, quantity: 1n, vatRate: "none", isMedicalArt149: true },
+				{ lineId: "r3", name: "Услуга 3", unitPriceKopecks: 100n, quantity: 1n, vatRate: "none", isMedicalArt149: true },
+			],
+		});
+		assert.equal(remRes.success, true);
+		assert.equal(remRes.totalNetKopecks, 200n);
+		const remSent = capturedReceipts[capturedReceipts.length - 1]?.Request as {
+			CustomerReceipt?: { Items?: Array<{ Amount?: number }> };
+		};
+		const remSumKopecks = (remSent.CustomerReceipt?.Items ?? []).reduce(
+			(acc, it) => acc + Math.round((it.Amount ?? 0) * 100),
+			0,
+		);
+		assert.equal(remSumKopecks, 200);
 	} finally {
 		await new Promise<void>((resolve) => server.close(() => resolve()));
 	}
@@ -685,6 +755,21 @@ test("OrangeData API v2: real mTLS client cert + RSA-SHA256 X-Signature + useTax
 		});
 		assert.equal(dup.success, true);
 		assert.equal(dup.idempotentDuplicate, true);
+
+		// Shared Hamilton allocator preserves OrangeDataGatewayError subclass & provider message.
+		await assert.rejects(
+			() =>
+				adapter.createReceipt({
+					...createSampleMixedVatReceipt("od-no-contact"),
+					companyInn: "7725713770",
+					customerContact: "",
+				}),
+			(err: unknown) =>
+				err instanceof OrangeDataGatewayError &&
+				err.code === "CLOUD_KKT_FISCAL_INVARIANT_ERROR" &&
+				err.statusCode === 400 &&
+				err.message.includes("OrangeData"),
+		);
 
 		// 202 Accepted -> pending, 200 OK -> printed.
 		statusMode = "pending";

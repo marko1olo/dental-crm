@@ -91,6 +91,115 @@ export function normalize804nCode(rawCode: string): string {
 }
 
 /**
+ * Canonical Minzdrav Order 804n code-prefix categories used as the single source
+ * of truth by both billing (`detectOrder804nCategory`) and payroll (`classifyServiceCategory`).
+ */
+export type Order804nCodeCategory =
+	| "therapy"
+	| "surgery"
+	| "orthopedics"
+	| "orthodontics"
+	| "radiology"
+	| "hygiene"
+	| "periodontics"
+	| "anesthesia"
+	| "consultation";
+
+export interface Order804nCodeCategoryPrefixRule {
+	readonly prefix: string;
+	readonly category: Order804nCodeCategory;
+}
+
+/**
+ * Longest-prefix-first statutory Order 804n prefix mapping.
+ * Every prefix matches either exact code or dot-delimited subcodes (`prefix + "."`).
+ */
+export const ORDER_804N_CODE_CATEGORY_PREFIX_RULES: readonly Order804nCodeCategoryPrefixRule[] = (
+	[
+		// Consultations & examinations
+		{ prefix: "B01.064", category: "consultation" },
+		{ prefix: "B01.065", category: "consultation" },
+		{ prefix: "B01.066", category: "consultation" },
+		// Anesthesia
+		{ prefix: "B01.003", category: "anesthesia" },
+		// Radiology & diagnostic imaging
+		{ prefix: "A06.07", category: "radiology" },
+		{ prefix: "A02.07", category: "radiology" },
+		// Hygiene & prevention
+		{ prefix: "A16.07.050", category: "hygiene" },
+		{ prefix: "A16.07.051", category: "hygiene" },
+		{ prefix: "A16.07.057", category: "hygiene" },
+		{ prefix: "A11.07.012", category: "hygiene" },
+		{ prefix: "A14.07.008", category: "hygiene" },
+		// Periodontics (scaling, curettage, splinting, periodontal pockets)
+		{ prefix: "A16.07.019", category: "periodontics" },
+		{ prefix: "A16.07.020", category: "periodontics" },
+		{ prefix: "A16.07.038", category: "periodontics" },
+		{ prefix: "A16.07.039", category: "periodontics" },
+		{ prefix: "A16.07.040", category: "periodontics" },
+		{ prefix: "A11.07.010", category: "periodontics" },
+		{ prefix: "A22.07.001", category: "periodontics" },
+		{ prefix: "A22.07.002", category: "periodontics" },
+		// Orthodontics
+		{ prefix: "A16.07.028", category: "orthodontics" },
+		{ prefix: "A16.07.046", category: "orthodontics" },
+		{ prefix: "A16.07.047", category: "orthodontics" },
+		{ prefix: "A16.07.048", category: "orthodontics" },
+		{ prefix: "A23.07.003", category: "orthodontics" },
+		// Orthopedics & prosthodontics (inlays/veneers/crowns/prosthetics on implants/dentures)
+		{ prefix: "A16.07.003", category: "orthopedics" },
+		{ prefix: "A16.07.004", category: "orthopedics" },
+		{ prefix: "A16.07.005", category: "orthopedics" },
+		{ prefix: "A16.07.006", category: "orthopedics" },
+		{ prefix: "A16.07.023", category: "orthopedics" },
+		{ prefix: "A16.07.035", category: "orthopedics" },
+		{ prefix: "A16.07.036", category: "orthopedics" },
+		{ prefix: "A16.07.037", category: "orthopedics" },
+		{ prefix: "A16.07.049", category: "orthopedics" },
+		{ prefix: "A16.07.053", category: "orthopedics" },
+		// Oral surgery & implantology
+		{ prefix: "A16.07.001", category: "surgery" },
+		{ prefix: "A16.07.007", category: "surgery" },
+		{ prefix: "A16.07.011", category: "surgery" },
+		{ prefix: "A16.07.012", category: "surgery" },
+		{ prefix: "A16.07.013", category: "surgery" },
+		{ prefix: "A16.07.016", category: "surgery" },
+		{ prefix: "A16.07.017", category: "surgery" },
+		{ prefix: "A16.07.024", category: "surgery" },
+		{ prefix: "A16.07.041", category: "surgery" },
+		{ prefix: "A16.07.054", category: "surgery" },
+		{ prefix: "A16.07.055", category: "surgery" },
+		{ prefix: "A16.07.058", category: "surgery" },
+		{ prefix: "A16.07.097", category: "surgery" },
+		{ prefix: "A16.30.069", category: "surgery" },
+		// Conservative therapy & endodontics
+		{ prefix: "A16.07.002", category: "therapy" },
+		{ prefix: "A16.07.008", category: "therapy" },
+		{ prefix: "A16.07.030", category: "therapy" },
+		{ prefix: "A16.07.031", category: "therapy" },
+		{ prefix: "A16.07.082", category: "therapy" },
+		{ prefix: "A16.07.091", category: "therapy" },
+		{ prefix: "A16.07.093", category: "therapy" },
+	] satisfies readonly Order804nCodeCategoryPrefixRule[]
+).slice().sort((a, b) => b.prefix.length - a.prefix.length);
+
+/**
+ * Resolves a statutory Order 804n code (Latin or Cyrillic A/B prefix) to its
+ * canonical clinical category using exact or dot-delimited prefix matching.
+ */
+export function resolveOrder804nCodeCategory(rawCode?: string | null): Order804nCodeCategory | null {
+	if (!rawCode || typeof rawCode !== "string") return null;
+	const normalized = normalize804nCode(rawCode);
+	if (!normalized) return null;
+	for (const rule of ORDER_804N_CODE_CATEGORY_PREFIX_RULES) {
+		if (normalized === rule.prefix || normalized.startsWith(`${rule.prefix}.`)) {
+			return rule.category;
+		}
+	}
+	return null;
+}
+
+/**
  * Validates if string strictly conforms to Minzdrav Order 804n code syntax.
  */
 export function isOrder804nCode(str: string): boolean {

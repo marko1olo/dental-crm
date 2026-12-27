@@ -30,29 +30,18 @@
 
 import crypto from "node:crypto";
 import https from "node:https";
-import {
-	buildFfd12Tag2000MarkingPayload,
-	parseChestnyZnakDataMatrix,
-} from "@dental/shared";
-import {
-	type CanonicalHamiltonVatRate,
-	HamiltonInvariantError,
-	splitMixedVatReceiptBigInt,
-} from "@dental/shared/finance";
+import type { CanonicalHamiltonVatRate } from "@dental/shared/finance";
 import { validateExternalHttpUrl } from "../../../ai/c1c4/ssrfEgressGuard.js";
 import { outboundCircuitBreakerRegistry } from "../../../lib/outboundCircuitBreaker.js";
 import { createApiLogger, safeLogError } from "../../../observability/index.js";
 import {
+	allocateCloudKktReceiptWithHamilton,
 	CloudKktGatewayError,
-	cloudKktTaxSystemSchema,
 	type CloudKktDispatchResult,
 	type CloudKktErrorCode,
 	type CloudKktHealthProbeResult,
 	type CloudKktHttpResponse,
 	type CloudKktHttpTransportOptions,
-	type CloudKktMeasure,
-	type CloudKktPaymentMethod,
-	type CloudKktPaymentSubject,
 	type CloudKktReceiptInput,
 	type CloudKktStatusResult,
 	type CloudKktTaxSystem,
@@ -60,10 +49,6 @@ import {
 	isPlainRecord,
 	kopecksToJsonRubleNumber,
 	readStringProp,
-	resolveTag1054Code,
-	resolveTag1212Code,
-	resolveTag1214Code,
-	resolveTag2108Code,
 } from "./cloudKktTypes.js";
 
 const logger = createApiLogger("orangeDataAdapter");
@@ -230,22 +215,6 @@ export function signOrangeDataBodyBase64(
 		.toString("base64");
 }
 
-function resolveTag2000Base64(markingCode: string | null | undefined): string | undefined {
-	if (!markingCode || markingCode.trim().length === 0) return undefined;
-	const parsed = parseChestnyZnakDataMatrix(markingCode);
-	if (parsed.isValid && parsed.gtin && parsed.serialNumber) {
-		const payload = buildFfd12Tag2000MarkingPayload({
-			rawDataMatrix: markingCode,
-			gtin: parsed.gtin,
-			serialNumber: parsed.serialNumber,
-			cryptoKey: parsed.cryptoKey,
-			cryptoTail: parsed.cryptoTail,
-		});
-		return Buffer.from(payload.tag1163_markingCode, "utf8").toString("base64");
-	}
-	return Buffer.from(markingCode.trim(), "utf8").toString("base64");
-}
-
 function extractOrangeDataErrors(data: Record<string, unknown>): string | undefined {
 	const rawErrors = data.errors;
 	if (Array.isArray(rawErrors)) {
@@ -373,108 +342,15 @@ function performMtlsHttpsRequest(params: {
 }
 
 function allocateOrangeDataReceipt(input: CloudKktReceiptInput) {
-	if (!input.customerContact || input.customerContact.trim().length === 0) {
-		throw new OrangeDataGatewayError(
-			"CLOUD_KKT_FISCAL_INVARIANT_ERROR",
+	return allocateCloudKktReceiptWithHamilton(ORANGE_DATA_PROVIDER_CODE, input, {
+		createError: (code, message, statusCode) =>
+			new OrangeDataGatewayError(code, message, statusCode),
+		missingContactMessage:
 			"Не указан контакт покупателя (телефон или email) для OrangeData.",
-			400,
-		);
-	}
-	if (!cloudKktTaxSystemSchema.safeParse(input.taxSystem).success) {
-		throw new OrangeDataGatewayError(
-			"CLOUD_KKT_FISCAL_INVARIANT_ERROR",
-			`OrangeData не поддерживает систему налогообложения "${String(input.taxSystem)}".`,
-			400,
-		);
-	}
-	try {
-		const metaByLineId = new Map<
-			string,
-			{
-				readonly paymentSubject: CloudKktPaymentSubject;
-				readonly paymentMethod: CloudKktPaymentMethod;
-				readonly measure: CloudKktMeasure;
-				readonly markingCode?: string | null | undefined;
-			}
-		>();
-		for (const item of input.items) {
-			metaByLineId.set(item.lineId, {
-				paymentSubject: item.paymentSubject ?? "service",
-				paymentMethod: item.paymentMethod ?? "full_payment",
-				measure: item.measure ?? "piece",
-				markingCode: item.markingCode,
-			});
-		}
-
-		const split = splitMixedVatReceiptBigInt({
-			items: input.items.map((item) => ({
-				lineId: item.lineId,
-				name: item.name,
-				unitPriceKopecks: item.unitPriceKopecks,
-				quantity: item.quantity,
-				...(item.lineDiscountKopecks !== undefined
-					? { lineDiscountKopecks: item.lineDiscountKopecks }
-					: {}),
-				...(item.allowCheckDiscount !== undefined
-					? { allowCheckDiscount: item.allowCheckDiscount }
-					: {}),
-				vatRate: item.vatRate,
-				...(item.isMedicalArt149 !== undefined
-					? { isMedicalArt149: item.isMedicalArt149 }
-					: {}),
-			})),
-			...(input.globalDiscountKopecks !== undefined
-				? { globalDiscountKopecks: input.globalDiscountKopecks }
-				: {}),
-			...(input.loyaltyBonusKopecks !== undefined
-				? { loyaltyBonusKopecks: input.loyaltyBonusKopecks }
-				: {}),
-			...(input.partialPaymentTargetKopecks !== undefined
-				? { partialPaymentTargetKopecks: input.partialPaymentTargetKopecks }
-				: {}),
-			tenders: input.tenders,
-		});
-
-		const lines = split.lines.map((line) => {
-			const meta = metaByLineId.get(line.sourceLineId);
-			const paymentSubject: CloudKktPaymentSubject = meta?.paymentSubject ?? "service";
-			const paymentMethod: CloudKktPaymentMethod = meta?.paymentMethod ?? "full_payment";
-			const measure: CloudKktMeasure = meta?.measure ?? "piece";
-			const tag2000MarkingBase64 = resolveTag2000Base64(meta?.markingCode);
-			return {
-				...line,
-				paymentSubject,
-				paymentMethod,
-				measure,
-				tag1212: resolveTag1212Code(paymentSubject),
-				tag1214: resolveTag1214Code(paymentMethod),
-				tag2108: resolveTag2108Code(measure),
-				...(tag2000MarkingBase64 ? { tag2000MarkingBase64 } : {}),
-			};
-		});
-
-		return {
-			lines,
-			totalNetKopecks: split.totalNetKopecks,
-			tenders: split.tenders,
-			ffd12Summary: split.ffd12Summary,
-			tag1054: resolveTag1054Code(input.operationType),
-		};
-	} catch (err: unknown) {
-		if (err instanceof OrangeDataGatewayError) throw err;
-		if (err instanceof HamiltonInvariantError || err instanceof RangeError) {
-			throw new OrangeDataGatewayError(
-				"CLOUD_KKT_FISCAL_INVARIANT_ERROR",
-				err.message,
-				400,
-			);
-		}
-		throw new OrangeDataGatewayError(
-			"CLOUD_KKT_FISCAL_INVARIANT_ERROR",
-			err instanceof Error ? err.message : "Ошибка расчёта позиций кассового чека.",
-			400,
-		);
-	}
+		unsupportedTaxSystemMessage: (taxSystem) =>
+			`OrangeData не поддерживает систему налогообложения "${String(taxSystem)}".`,
+		fallbackErrorMessage: "Ошибка расчёта позиций кассового чека.",
+	});
 }
 
 export class OrangeDataAdapter implements ICloudKktProviderAdapter {

@@ -111,9 +111,18 @@ test("isGeneralClinicOverheadConsumable: protects standard clinic hygiene suppli
 test("classifyServiceCategory: maps service titles and Order 804n codes to clinical specialties", () => {
 	assert.equal(classifyServiceCategory("Лечение кариеса и пломба световой полимеризации", "A16.07.002.001"), "therapy");
 	assert.equal(classifyServiceCategory("Металлокерамическая коронка на оксиде циркония", "A16.07.004"), "orthopedics");
-	assert.equal(classifyServiceCategory("Операция установки дентального имплантата", "A16.07.006"), "surgery");
+	// A16.07.054 = Внутрикостная дентальная имплантация (surgery); A16.07.006 = Протезирование на имплантате (orthopedics)
+	assert.equal(classifyServiceCategory("Операция установки дентального имплантата", "A16.07.054"), "surgery");
+	assert.equal(classifyServiceCategory("Коронка на имплантате", "A16.07.006"), "orthopedics");
 	assert.equal(classifyServiceCategory("Фиксация металлической брекет-системы Damon", "A16.07.048"), "orthodontics");
 	assert.equal(classifyServiceCategory("Профессиональная гигиена полости рта Air Flow", "A16.07.051"), "hygiene");
+	// Regression: «удаление» in scaling / perio titles MUST NOT trigger surgery rate (with or without code)
+	assert.equal(classifyServiceCategory("Удаление зубных отложений ультразвуком", "A16.07.020"), "periodontology");
+	assert.equal(classifyServiceCategory("Удаление наддесневых и поддесневых зубных отложений ультразвуком", null), "periodontology");
+	assert.equal(classifyServiceCategory("Удаление временного зуба", null), "surgery");
+	assert.equal(classifyServiceCategory("Удаление швов после операции", null), "other");
+	assert.equal(classifyServiceCategory("Приём терапевта первичный", "B01.065.001"), "other");
+	assert.equal(classifyServiceCategory("Восстановление зуба вкладкой", "A16.07.003"), "orthopedics");
 });
 
 test("calculateDoctorPeriodPayroll: segregates general overhead supplies into overheadConsumablesCoveredKop", () => {

@@ -5,6 +5,10 @@
  */
 
 import type { Kopecks } from "../../money.js";
+import {
+	type Order804nCodeCategory,
+	resolveOrder804nCodeCategory,
+} from "../../pricelist/order804n/order804nCodeValidation.js";
 import type { ClinicalMaterialWriteoffResult } from "../../warehouse/clinicalMaterialWriteoffEngine.js";
 import type { DoctorCompletedServiceItem, DoctorPayrollCalculationInput } from "./payrollTypes.js";
 import type { DoctorSpecialtyCommissionRule } from "./payrollPresetTypes.js";
@@ -38,49 +42,68 @@ export function isGeneralClinicOverheadConsumable(
 	);
 }
 
+export const ORDER_804N_TO_PAYROLL_SPECIALTY: Readonly<Record<Order804nCodeCategory, DentalSpecialtyCategory>> = {
+	therapy: "therapy",
+	surgery: "surgery",
+	orthopedics: "orthopedics",
+	orthodontics: "orthodontics",
+	hygiene: "hygiene",
+	periodontics: "periodontology",
+	radiology: "other",
+	anesthesia: "other",
+	consultation: "other",
+};
+
+const NON_SURGICAL_REMOVAL_RE =
+	/удалени[а-яё]*\s+(?:[а-яёa-z0-9-]+\s+){0,4}(?:отложен|камн|налет|налёт|шв|лигатур|гуттаперч|штифт|вкладк|нерв)/i;
+
 /**
- * Классифицирует услугу по медицинской категории (терапия, ортопедия, хирургия, ортодонтия, гигиена).
+ * Классифицирует услугу по медицинской категории (терапия, ортопедия, хирургия, ортодонтия, гигиена, пародонтология).
+ * Код 804н имеет безусловный приоритет над эвристикой по подстроке названия, чтобы «Удаление зубных отложений»
+ * (A16.07.020) и аналогичные услуги не попадали в хирургическую ставку из-за слова «удаление».
  */
 export function classifyServiceCategory(
 	categoryOrTitle?: string | null,
 	order804nCode?: string | null,
 ): DentalSpecialtyCategory {
-	const code = (order804nCode || "").trim().toUpperCase();
+	const codeCategory = resolveOrder804nCodeCategory(order804nCode);
+	if (codeCategory !== null) {
+		return ORDER_804N_TO_PAYROLL_SPECIALTY[codeCategory];
+	}
+
 	const text = (categoryOrTitle || "").toLowerCase();
 
+	if (
+		text.includes("periodont") ||
+		text.includes("пародонт") ||
+		text.includes("вектор") ||
+		text.includes("кюретаж") ||
+		text.includes("скейлинг") ||
+		/зубн[а-яё]*\s+(?:отложен|камн)/i.test(text)
+	) {
+		return "periodontology";
+	}
+	if (text.includes("hygien") || text.includes("гигиен") || text.includes("отбеливан") || /air[-\s]?flow/i.test(text) || text.includes("чистк")) {
+		return "hygiene";
+	}
 	if (text.includes("therap") || text.includes("терап") || text.includes("пломб") || text.includes("кариес") || text.includes("пульпит") || text.includes("эндодонт")) {
 		return "therapy";
 	}
 	if (text.includes("prosthet") || text.includes("ортопед") || text.includes("коронк") || text.includes("протез") || text.includes("винир") || text.includes("вкладк")) {
 		return "orthopedics";
 	}
-	if (text.includes("surg") || text.includes("хирург") || text.includes("имплант") || text.includes("удалени") || text.includes("синус") || text.includes("костн")) {
-		return "surgery";
-	}
 	if (text.includes("orthodont") || text.includes("ортодонт") || text.includes("брекет") || text.includes("элайнер") || text.includes("дуг") || text.includes("пластинк")) {
 		return "orthodontics";
 	}
-	if (text.includes("hygien") || text.includes("гигиен") || text.includes("отбеливан") || text.includes("air flow") || text.includes("чистк")) {
-		return "hygiene";
-	}
-	if (text.includes("periodont") || text.includes("пародонт") || text.includes("вектор") || text.includes("кюретаж")) {
-		return "periodontology";
-	}
-
-	if (code.startsWith("A16.07.002") || code.startsWith("A16.07.003") || code.startsWith("A16.07.030") || code.startsWith("A16.07.082")) {
-		return "therapy";
-	}
-	if (code.startsWith("A16.07.004") || code.startsWith("A16.07.005") || code.startsWith("A16.07.006") || code.startsWith("A16.07.023")) {
-		return "orthopedics";
-	}
-	if (code.startsWith("A16.07.001") || code.startsWith("A16.07.007") || code.startsWith("A16.07.011") || code.startsWith("A16.07.012") || code.startsWith("A16.07.041")) {
+	if (
+		text.includes("surg") ||
+		text.includes("хирург") ||
+		text.includes("имплант") ||
+		text.includes("синус") ||
+		text.includes("костн") ||
+		(text.includes("удалени") && !NON_SURGICAL_REMOVAL_RE.test(text))
+	) {
 		return "surgery";
-	}
-	if (code.startsWith("A16.07.028") || code.startsWith("A16.07.047") || code.startsWith("A16.07.048")) {
-		return "orthodontics";
-	}
-	if (code.startsWith("A16.07.051") || code.startsWith("A22.07.001")) {
-		return "hygiene";
 	}
 
 	return "other";

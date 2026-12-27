@@ -197,12 +197,14 @@ function installMockBrowser(initialUrl = "http://127.0.0.1:5173/#shift"): MockBr
 
 const MAX_RAW_HASHCHANGE_FILES_OUTSIDE_ROUTER = 0;
 const MAX_RAW_ONHASHCHANGE_FILES_OUTSIDE_ROUTER = 0;
-const MAX_RAW_LOCATION_HASH_ASSIGN_FILES_OUTSIDE_ROUTER = 2;
+const MAX_RAW_LOCATION_HASH_ASSIGN_FILES_OUTSIDE_ROUTER = 0;
 
 const MIGRATED_HOT_HASH_WRITE_FILES = [
 	"appModules/AppNavigationShell.tsx",
 	"app/orchestratorModules/orchestratorShared.tsx",
+	"components/analytics/chairScheduleDrilldown.ts",
 	"components/appLayout/AppTopBar.tsx",
+	"components/copilot/CopilotGlobalHost.tsx",
 	"components/leads/LeadFormModal.tsx",
 	"components/schedule/appointmentCardActions/visitSyncHelper.ts",
 	"components/schedule/appointmentCardModules/AppointmentCardContainer.tsx",

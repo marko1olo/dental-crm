@@ -15,6 +15,7 @@ import {
 	TOOTH_CANAL_ANATOMY_MAP,
 } from "../toothCanalsAndBilling804n.js";
 import { ORDER_804N_CODE_REGEX } from "../pricelist/index.js";
+import { classifyServiceCategory } from "../finance/payrollModules/index.js";
 import * as ModularToothCanalsBilling from "../clinical/toothCanalsBilling/index.js";
 
 describe("toothCanalsAndBilling804n — Root Canals & Minzdrav Order 804n Billing", () => {
@@ -142,15 +143,68 @@ describe("toothCanalsAndBilling804n — Root Canals & Minzdrav Order 804n Billin
 		assert.equal(isValidOrder804nCode("C16.07.002"), false);
 	});
 
-	test("detectOrder804nCategory accurately maps 804n codes and titles to clinical categories", () => {
-		assert.equal(detectOrder804nCategory("A16.07.002"), "therapy");
-		assert.equal(detectOrder804nCategory("A16.07.001"), "surgery");
-		assert.equal(detectOrder804nCategory("A16.07.006"), "orthopedics");
-		assert.equal(detectOrder804nCategory("A16.07.048"), "orthodontics");
-		assert.equal(detectOrder804nCategory("A16.07.051"), "hygiene");
-		assert.equal(detectOrder804nCategory("A06.07.003"), "radiology");
-		assert.equal(detectOrder804nCategory("B01.065.001"), "consultation");
-		assert.equal(detectOrder804nCategory("B01.003.004"), "anesthesia");
+	test("detectOrder804nCategory accurately maps 28+ statutory 804n codes with neutral/misleading titles and matches payroll SSOT", () => {
+		const cases: ReadonlyArray<readonly [string, string, string, string]> = [
+			// [code, misleadingOrNeutralTitle, billingCategory, payrollCategory]
+			["A16.07.002", "Процедура клиники №1", "therapy", "therapy"],
+			["A16.07.008.002", "Удаление гуттаперчи и обтурация", "therapy", "therapy"],
+			["A16.07.030", "Инструментальная обработка", "therapy", "therapy"],
+			["A16.07.031", "Подготовка полости", "therapy", "therapy"],
+			["A16.07.082", "Удаление старого материала из канала", "therapy", "therapy"],
+			["A16.07.091", "Снятие временной повязки", "therapy", "therapy"],
+			["A16.07.093", "Позиция внутриканальная", "therapy", "therapy"],
+			["A16.07.001", "Позиция №2", "surgery", "surgery"],
+			["A16.07.007", "Позиция №3", "surgery", "surgery"],
+			["A16.07.011", "Позиция №4", "surgery", "surgery"],
+			["A16.07.012", "Позиция №5", "surgery", "surgery"],
+			["A16.07.016", "Позиция №6", "surgery", "surgery"],
+			["A16.07.017", "Позиция №7", "surgery", "surgery"],
+			["A16.07.024", "Позиция №8", "surgery", "surgery"],
+			["A16.07.041", "Позиция №9", "surgery", "surgery"],
+			["A16.07.054", "Позиция №10", "surgery", "surgery"],
+			["A16.07.055", "Позиция №11", "surgery", "surgery"],
+			["A16.07.003", "Вкладка керамическая", "orthopedics", "orthopedics"],
+			["A16.07.004", "Позиция №12", "orthopedics", "orthopedics"],
+			["A16.07.004.001", "Позиция №13", "orthopedics", "orthopedics"],
+			["A16.07.005", "Позиция №14", "orthopedics", "orthopedics"],
+			["A16.07.006", "Работа на имплантате", "orthopedics", "orthopedics"],
+			["A16.07.023", "Позиция №15", "orthopedics", "orthopedics"],
+			["A16.07.035", "Позиция №16", "orthopedics", "orthopedics"],
+			["A16.07.049", "Позиция №17", "orthopedics", "orthopedics"],
+			["A16.07.053", "Позиция №18", "orthopedics", "orthopedics"],
+			["A16.07.028", "Позиция №19", "orthodontics", "orthodontics"],
+			["A16.07.046", "Позиция №20", "orthodontics", "orthodontics"],
+			["A16.07.047", "Позиция №21", "orthodontics", "orthodontics"],
+			["A16.07.048", "Позиция №22", "orthodontics", "orthodontics"],
+			["A16.07.050", "Позиция №23", "hygiene", "hygiene"],
+			["A16.07.051", "Позиция №24", "hygiene", "hygiene"],
+			["A11.07.012", "Позиция №25", "hygiene", "hygiene"],
+			["A16.07.020", "Удаление зубных отложений ультразвуком", "periodontics", "periodontology"],
+			["А16.07.020", "Удаление наддесневых и поддесневых зубных отложений", "periodontics", "periodontology"],
+			["A16.07.038", "Позиция №26", "periodontics", "periodontology"],
+			["A16.07.039", "Позиция №27", "periodontics", "periodontology"],
+			["A16.07.019", "Позиция №28", "periodontics", "periodontology"],
+			["A11.07.010", "Позиция №29", "periodontics", "periodontology"],
+			["A22.07.001", "Позиция №30", "periodontics", "periodontology"],
+			["A22.07.002", "Удаление отложений в области зуба", "periodontics", "periodontology"],
+			["B01.065.001", "Приём врача-стоматолога-терапевта первичный", "consultation", "other"],
+			["В01.065.001", "Позиция консультативная", "consultation", "other"],
+			["B01.003.004", "Позиция анестезия", "anesthesia", "other"],
+			["A06.07.003", "Позиция снимок", "radiology", "other"],
+		];
+		for (const [code, title, expectedBilling, expectedPayroll] of cases) {
+			assert.equal(
+				detectOrder804nCategory(code, title),
+				expectedBilling,
+				`Billing category mismatch for ${code} («${title}»)`,
+			);
+			assert.equal(
+				classifyServiceCategory(title, code),
+				expectedPayroll,
+				`Payroll category mismatch for ${code} («${title}»)`,
+			);
+		}
+		assert.equal(detectOrder804nCategory("A16.07.0201", "Invalid suffix"), "other");
 		assert.equal(detectOrder804nCategory("PKG.CHECKUP", "Пакет чекап"), "package");
 	});
 

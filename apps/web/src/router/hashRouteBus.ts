@@ -56,11 +56,30 @@ export interface ClinicHashRouteTargetObject {
 
 export type ClinicHashNavigationTarget = string | ClinicHashRouteTargetObject;
 
+export interface ClinicHashWindowLike {
+	readonly location?:
+		| {
+				hash: string;
+				readonly pathname?: string | undefined;
+				readonly search?: string | undefined;
+		  }
+		| null
+		| undefined;
+	readonly history?:
+		| {
+				replaceState?: ((data: unknown, unused: string, url?: string | URL | null) => void) | undefined;
+		  }
+		| null
+		| undefined;
+}
+
 export interface NavigateClinicHashOptions {
 	/** Использовать `history.replaceState` вместо записи новой точки в историю браузера. */
 	readonly replace?: boolean | undefined;
 	/** Сохранять сквозные параметры (`patientId`, `visitId`, `mode`, `demo`) из текущего hash. */
 	readonly preserveParams?: boolean | undefined;
+	/** Явный target-window (для изолированных SSR/unit-тестов без глобального `window`). */
+	readonly win?: ClinicHashWindowLike | null | undefined;
 }
 
 interface BusSubscription {
@@ -316,7 +335,7 @@ export function navigateClinicHash(
 					preserveParams: target.preserveParams ?? options?.preserveParams,
 				});
 
-	const win = readSafeWindow();
+	const win = options && "win" in options ? options.win : readSafeWindow();
 	if (!win || !win.location) {
 		return nextHash;
 	}
@@ -330,7 +349,9 @@ export function navigateClinicHash(
 		const pathname = win.location.pathname ?? "/";
 		const search = win.location.search ?? "";
 		win.history.replaceState(null, "", `${pathname}${search}${nextHash}`);
-		dispatchSnapshot("replace");
+		if (!options || !("win" in options)) {
+			dispatchSnapshot("replace");
+		}
 		return nextHash;
 	}
 

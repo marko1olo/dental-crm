@@ -473,6 +473,19 @@ function resolveTag2000Base64(markingCode: string | null | undefined): string | 
 	return Buffer.from(markingCode.trim(), "utf8").toString("base64");
 }
 
+export interface AllocateCloudKktReceiptOptions {
+	readonly createError?:
+		| ((
+				code: CloudKktErrorCode,
+				message: string,
+				statusCode: number,
+		  ) => CloudKktGatewayError)
+		| undefined;
+	readonly missingContactMessage?: string | undefined;
+	readonly unsupportedTaxSystemMessage?: ((taxSystem: unknown) => string) | undefined;
+	readonly fallbackErrorMessage?: string | undefined;
+}
+
 /**
  * Allocates all cloud KKT receipt positions strictly through `splitMixedVatReceiptBigInt`
  * (hamiltonAllocator.ts), guaranteeing exact zero-kopeck delta on mixed Art. 149 + USN 5%/7% baskets.
@@ -480,20 +493,27 @@ function resolveTag2000Base64(markingCode: string | null | undefined): string | 
 export function allocateCloudKktReceiptWithHamilton(
 	providerCode: CloudKktProviderCode,
 	input: CloudKktReceiptInput,
+	options?: AllocateCloudKktReceiptOptions,
 ): HamiltonAllocatedCloudReceipt {
+	const makeError =
+		options?.createError ??
+		((code: CloudKktErrorCode, message: string, statusCode: number) =>
+			new CloudKktGatewayError(providerCode, code, message, statusCode));
+
 	if (!input.customerContact || input.customerContact.trim().length === 0) {
-		throw new CloudKktGatewayError(
-			providerCode,
+		throw makeError(
 			"CLOUD_KKT_FISCAL_INVARIANT_ERROR",
-			"Не указан контакт покупателя (телефон или email) для отправки электронного чека.",
+			options?.missingContactMessage ??
+				"Не указан контакт покупателя (телефон или email) для отправки электронного чека.",
 			400,
 		);
 	}
 	if (!cloudKktTaxSystemSchema.safeParse(input.taxSystem).success) {
-		throw new CloudKktGatewayError(
-			providerCode,
+		throw makeError(
 			"CLOUD_KKT_FISCAL_INVARIANT_ERROR",
-			`Неизвестная система налогообложения: "${String(input.taxSystem)}".`,
+			options?.unsupportedTaxSystemMessage
+				? options.unsupportedTaxSystemMessage(input.taxSystem)
+				: `Неизвестная система налогообложения: "${String(input.taxSystem)}".`,
 			400,
 		);
 	}
@@ -580,17 +600,13 @@ export function allocateCloudKktReceiptWithHamilton(
 			throw err;
 		}
 		if (err instanceof HamiltonInvariantError || err instanceof RangeError) {
-			throw new CloudKktGatewayError(
-				providerCode,
-				"CLOUD_KKT_FISCAL_INVARIANT_ERROR",
-				err.message,
-				400,
-			);
+			throw makeError("CLOUD_KKT_FISCAL_INVARIANT_ERROR", err.message, 400);
 		}
-		throw new CloudKktGatewayError(
-			providerCode,
+		throw makeError(
 			"CLOUD_KKT_FISCAL_INVARIANT_ERROR",
-			err instanceof Error ? err.message : "Ошибка фискальной аллокации чека.",
+			err instanceof Error
+				? err.message
+				: (options?.fallbackErrorMessage ?? "Ошибка фискальной аллокации чека."),
 			400,
 		);
 	}

@@ -12,8 +12,10 @@ import type {
 import { kopecksAdd, multiplyKopecks, toExactKopecks } from "../../money.js";
 import {
 	isOrder804nCode,
+	normalize804nCode,
 	ORDER_804N_CODE_RE,
 	ORDER_804N_CODE_REGEX,
+	resolveOrder804nCodeCategory,
 } from "../../pricelist/order804n/order804nCodeValidation.js";
 import { getAnatomicalRootCanalCount } from "./toothCanalAnatomyMap.js";
 
@@ -449,7 +451,7 @@ export function isValidOrder804nCode(code: string): boolean {
  * Автоматически определяет клиническую категорию услуги по префиксу кода 804н или названию.
  */
 export function detectOrder804nCategory(code: string, title?: string): Order804nNomenclatureCategory {
-	const trimmed = (code || "").trim().toUpperCase();
+	const trimmed = normalize804nCode(code || "");
 	const titleLower = (title || "").toLowerCase();
 
 	if (
@@ -463,65 +465,5 @@ export function detectOrder804nCategory(code: string, title?: string): Order804n
 		return "package";
 	}
 
-	if (trimmed.startsWith("B01.065") || trimmed.startsWith("B01.066")) {
-		return "consultation";
-	}
-	if (trimmed.startsWith("B01.003")) {
-		return "anesthesia";
-	}
-	if (trimmed.startsWith("A06.07") || trimmed.startsWith("A02.07")) {
-		return "radiology";
-	}
-	if (trimmed.startsWith("A16.07.051") || trimmed.startsWith("A11.07.012") || trimmed.startsWith("A16.07.050")) {
-		return "hygiene";
-	}
-	if (
-		trimmed.startsWith("A16.07.038") ||
-		trimmed.startsWith("A16.07.039") ||
-		trimmed.startsWith("A16.07.040") ||
-		trimmed.startsWith("A16.07.019") ||
-		trimmed.startsWith("A16.07.020") ||
-		trimmed.startsWith("A11.07.010")
-	) {
-		return "periodontics";
-	}
-	if (trimmed.startsWith("A16.07.047") || trimmed.startsWith("A16.07.048") || trimmed.startsWith("A16.07.046")) {
-		return "orthodontics";
-	}
-	if (
-		trimmed.startsWith("A16.07.006") ||
-		trimmed.startsWith("A16.07.035") ||
-		trimmed.startsWith("A16.07.036") ||
-		trimmed.startsWith("A16.07.037") ||
-		trimmed.startsWith("A16.07.049") ||
-		trimmed.startsWith("A16.07.053")
-	) {
-		return "orthopedics";
-	}
-	if (
-		trimmed.startsWith("A16.07.001") ||
-		trimmed.startsWith("A16.07.024") ||
-		trimmed.startsWith("A16.07.054") ||
-		trimmed.startsWith("A16.07.055") ||
-		trimmed.startsWith("A16.07.007") ||
-		trimmed.startsWith("A16.07.041") ||
-		trimmed.startsWith("A16.07.017") ||
-		trimmed.startsWith("A16.07.016") ||
-		trimmed.startsWith("A16.07.011") ||
-		trimmed.startsWith("A16.07.012")
-	) {
-		return "surgery";
-	}
-	if (
-		trimmed.startsWith("A16.07.002") ||
-		trimmed.startsWith("A16.07.008") ||
-		trimmed.startsWith("A16.07.030") ||
-		trimmed.startsWith("A16.07.082") ||
-		trimmed.startsWith("A16.07.091") ||
-		trimmed.startsWith("A16.07.003") ||
-		trimmed.startsWith("A16.07.031")
-	) {
-		return "therapy";
-	}
-	return "other";
+	return resolveOrder804nCodeCategory(trimmed) ?? "other";
 }

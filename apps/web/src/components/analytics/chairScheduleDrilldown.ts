@@ -3,6 +3,7 @@ import {
 	resolveValidIanaTimeZone,
 } from "@dental/shared";
 import { emitClinicEvent } from "../../lib/clinicEventBus.js";
+import { navigateClinicHash } from "../../router/hashRouteBus.js";
 import { useAppStore } from "../../store/appStore.js";
 
 export interface ScheduleFreeSlotsTarget {
@@ -77,15 +78,10 @@ export function navigateToScheduleFreeSlots(params: {
 		chairName: trimmedChairName,
 	});
 
-	const targetWin =
-		params.win !== undefined
-			? params.win
-			: typeof window !== "undefined"
-				? window
-				: null;
-	if (targetWin?.location) {
-		targetWin.location.hash = nextHash;
-	}
+	navigateClinicHash(
+		nextHash,
+		params.win !== undefined ? { win: params.win } : undefined,
+	);
 
 	emitClinicEvent("schedule:open-free-slots", {
 		source: "chair-occupancy-kpi",

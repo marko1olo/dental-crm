@@ -8,6 +8,7 @@ import { useVisitStore } from '../../store/visitStore';
 import { useCopilotStore } from '../../store/copilotStore';
 import { useModalOrchestratorStore } from '../../store/modalOrchestratorStore';
 import { resolveClinicRoute } from '../../router/routeResolver';
+import { navigateClinicHash } from '../../router/hashRouteBus';
 import { useCopilotGlobalEvents } from './host/useCopilotGlobalEvents';
 import { CopilotGlobalModals } from './host/CopilotGlobalModals';
 import { emitClinicEvent } from "../../lib/clinicEventBus";
@@ -58,7 +59,12 @@ export const CopilotGlobalHost: React.FC = () => {
   const openVoiceModal = useCallback(() => setIsVoiceModalOpen(true), []);
   const closeVoiceModal = useCallback(() => setIsVoiceModalOpen(false), []);
   const toggleVoiceModal = useCallback(() => setIsVoiceModalOpen((prev) => !prev), []);
-  const openTreatmentPlanCopilot = useCallback(() => { if (typeof window !== 'undefined') (useAppStore.getState().setCurrentView("pipeline"), (window.location.hash = "treatment-plans")); }, []);
+  const openTreatmentPlanCopilot = useCallback(() => {
+    if (typeof window !== 'undefined') {
+      useAppStore.getState().setCurrentView("pipeline");
+      navigateClinicHash({ view: "pipeline", preserveParams: true });
+    }
+  }, []);
   const closeTreatmentPlanCopilot = useCallback(() => {}, []);
 
   const handleOpenCatalog = useCallback((tooth?: number, category?: SpecialtyCategoryKey) => {

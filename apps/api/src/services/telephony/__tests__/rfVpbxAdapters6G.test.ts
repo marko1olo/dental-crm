@@ -11,6 +11,10 @@ import { withTenantReadCtx, withTenantWriteCtx } from "../../../db/rls.js";
 import { communicationEvents, crmLeads, organizations, patients } from "../../../db/schema.js";
 import { clinicEncryptedSecrets, clinicSettingsV2 } from "../../../db/schema/settingsV2.js";
 import { withCrossTenantInfra } from "../../../security/publicTokenResolver.js";
+import {
+	fixtureUuid,
+	purgeFixtureOrganizations,
+} from "../../../tests/support/fixtureOrganizations.js";
 import { telephonyRoutes } from "../../../routes/telephony/index.js";
 import { createDenteApiApp } from "../../../serverModules/index.js";
 import {
@@ -49,6 +53,26 @@ const SIPUNI_USER = "sipuni_clinic_1";
 const SIPUNI_SECRET = "test-sipuni-secret-88f4";
 const RTK_CLIENT_ID = "rtk-client-clinic-01";
 const RTK_SIGN_KEY = "test-rtk-sign-key-22c9";
+const VPBX_FIXTURE_NS = "rfVpbxAdapters6G";
+const VPBX_TEST_PATIENT_ID = fixtureUuid(VPBX_FIXTURE_NS, 1);
+const VPBX_ORG_PLAIN = fixtureUuid(VPBX_FIXTURE_NS, 101);
+const VPBX_ORG_RTK_A = fixtureUuid(VPBX_FIXTURE_NS, 102);
+const VPBX_ORG_RTK_B = fixtureUuid(VPBX_FIXTURE_NS, 103);
+const VPBX_ORG_SIPUNI_A = fixtureUuid(VPBX_FIXTURE_NS, 104);
+const VPBX_ORG_SIPUNI_B = fixtureUuid(VPBX_FIXTURE_NS, 105);
+const VPBX_ORG_LEGACY_MF = fixtureUuid(VPBX_FIXTURE_NS, 106);
+const VPBX_ORG_CORRUPT = fixtureUuid(VPBX_FIXTURE_NS, 107);
+const VPBX_ORG_MISSING = fixtureUuid(VPBX_FIXTURE_NS, 108);
+const VPBX_ALL_FIXTURE_ORG_IDS = [
+	VPBX_ORG_PLAIN,
+	VPBX_ORG_RTK_A,
+	VPBX_ORG_RTK_B,
+	VPBX_ORG_SIPUNI_A,
+	VPBX_ORG_SIPUNI_B,
+	VPBX_ORG_LEGACY_MF,
+	VPBX_ORG_CORRUPT,
+	VPBX_ORG_MISSING,
+] as const;
 
 describe("W49B / H-22: RF Cloud VPBX Adapters 6G Suite (Megafon, Beeline, MTS Exolve, Sipuni, Rostelecom)", () => {
 	let stubServer: http.Server;
@@ -60,6 +84,18 @@ describe("W49B / H-22: RF Cloud VPBX Adapters 6G Suite (Megafon, Beeline, MTS Ex
 	const createdLeadPhones: string[] = [];
 
 	before(async () => {
+		await purgeFixtureOrganizations(VPBX_ALL_FIXTURE_ORG_IDS);
+		await withTenantWriteCtx(DEMO_SHOWCASE_ORG_ID, async (tx) => {
+			await tx
+				.delete(patients)
+				.where(
+					and(
+						eq(patients.organizationId, DEMO_SHOWCASE_ORG_ID),
+						eq(patients.id, VPBX_TEST_PATIENT_ID),
+					),
+				);
+		});
+
 		stubServer = http.createServer((req, res) => {
 			const chunks: Buffer[] = [];
 			req.on("data", (chunk: Buffer) => chunks.push(chunk));
@@ -205,6 +241,7 @@ describe("W49B / H-22: RF Cloud VPBX Adapters 6G Suite (Megafon, Beeline, MTS Ex
 					);
 			}
 		});
+		await purgeFixtureOrganizations(VPBX_ALL_FIXTURE_ORG_IDS);
 		void db;
 	});
 
@@ -956,7 +993,7 @@ describe("W49B / H-22: RF Cloud VPBX Adapters 6G Suite (Megafon, Beeline, MTS Ex
 	});
 
 	test("8. End-to-End Fastify Routes + PG18: zero PG TX on HTTP, Megafon cmd=contact, idempotency, Pre-STT < 8s filter", async () => {
-		const patientId = randomUUID();
+		const patientId = VPBX_TEST_PATIENT_ID;
 		const uniquePhone = "+79169012345";
 		createdPatientIds.push(patientId);
 
@@ -1235,12 +1272,12 @@ describe("W49B / H-22: RF Cloud VPBX Adapters 6G Suite (Megafon, Beeline, MTS Ex
 	});
 
 	test("10. Eliminates O(N_orgs) VPBX webhook DoS: PG18 pre-filter, Rostelecom X-Client-ID & Sipuni user narrowing, legacy flags UNION, invalid UUID 400", async () => {
-		const orgPlain = randomUUID();
-		const orgRtkA = randomUUID();
-		const orgRtkB = randomUUID();
-		const orgSipuniA = randomUUID();
-		const orgSipuniB = randomUUID();
-		const orgLegacyMf = randomUUID();
+		const orgPlain = VPBX_ORG_PLAIN;
+		const orgRtkA = VPBX_ORG_RTK_A;
+		const orgRtkB = VPBX_ORG_RTK_B;
+		const orgSipuniA = VPBX_ORG_SIPUNI_A;
+		const orgSipuniB = VPBX_ORG_SIPUNI_B;
+		const orgLegacyMf = VPBX_ORG_LEGACY_MF;
 		const tempOrgIds = [
 			orgPlain,
 			orgRtkA,
@@ -1501,22 +1538,13 @@ describe("W49B / H-22: RF Cloud VPBX Adapters 6G Suite (Megafon, Beeline, MTS Ex
 			assert.equal(probedOrgs.includes(orgPlain), false, "Org without Megafon secret must not be probed");
 			assert.equal(probedOrgs.includes(orgLegacyMf), true, "Org with legacy workspace_feature_flags secret must be probed");
 		} finally {
-			for (const id of tempOrgIds) {
-				await withTenantWriteCtx(id, async (tx) => {
-					await tx.delete(communicationEvents).where(eq(communicationEvents.organizationId, id));
-					await tx.delete(clinicSettingsV2).where(eq(clinicSettingsV2.organizationId, id));
-					await tx
-						.delete(clinicEncryptedSecrets)
-						.where(eq(clinicEncryptedSecrets.organizationId, id));
-					await tx.delete(organizations).where(eq(organizations.id, id));
-				});
-			}
+			await purgeFixtureOrganizations(tempOrgIds);
 		}
 	});
 
 	test("11. readOptionalVaultSecret is fail-closed on decrypt error (no legacy/env fallback), while missing row still falls back", async () => {
-		const orgCorrupt = randomUUID();
-		const orgMissing = randomUUID();
+		const orgCorrupt = VPBX_ORG_CORRUPT;
+		const orgMissing = VPBX_ORG_MISSING;
 		const prevMfEnv = process.env.MEGAFON_VPBX_CRM_TOKEN;
 		const legacySecret = "legacy-flag-should-not-bypass-decrypt-error";
 		const envSecret = "global-env-should-not-bypass-decrypt-error";
@@ -1585,14 +1613,7 @@ describe("W49B / H-22: RF Cloud VPBX Adapters 6G Suite (Megafon, Beeline, MTS Ex
 		} finally {
 			if (prevMfEnv !== undefined) process.env.MEGAFON_VPBX_CRM_TOKEN = prevMfEnv;
 			else delete process.env.MEGAFON_VPBX_CRM_TOKEN;
-			for (const id of [orgCorrupt, orgMissing]) {
-				await withTenantWriteCtx(id, async (tx) => {
-					await tx
-						.delete(clinicEncryptedSecrets)
-						.where(eq(clinicEncryptedSecrets.organizationId, id));
-					await tx.delete(organizations).where(eq(organizations.id, id));
-				});
-			}
+			await purgeFixtureOrganizations([orgCorrupt, orgMissing]);
 		}
 	});
 });
