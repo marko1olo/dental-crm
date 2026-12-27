@@ -35,10 +35,7 @@ export function resolveStatutoryBomForService(
 				name: mat.name,
 				quantity: mat.quantityToDeduct * srvQty,
 				unit: mat.unit,
-				defaultCostRub:
-					mat.defaultUnitCostKopecks != null
-						? kopecksToRubles(mat.defaultUnitCostKopecks)
-						: mat.defaultUnitCostRub,
+				defaultCostRub: kopecksToRubles(mat.defaultUnitCostKopecks),
 			});
 		}
 		return materials;
@@ -82,10 +79,7 @@ export function resolveStatutoryBomForService(
 				name: mat.name,
 				quantity: mat.quantityToDeduct * srvQty,
 				unit: mat.unit,
-				defaultCostRub:
-					mat.defaultUnitCostKopecks != null
-						? kopecksToRubles(mat.defaultUnitCostKopecks)
-						: mat.defaultUnitCostRub,
+				defaultCostRub: kopecksToRubles(mat.defaultUnitCostKopecks),
 			});
 		}
 		return materials;

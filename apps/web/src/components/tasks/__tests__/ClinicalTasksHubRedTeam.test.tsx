@@ -10,6 +10,7 @@ import {
 	getTaskDeadlineCategory,
 } from "../clinicalTasksPresets";
 import type { ClinicalTask } from "../clinicalTasksTypes";
+import { hasDisabledButtonAttr } from "../../../tests/helpers/htmlButtonAssertions.js";
 
 describe("ClinicalTasksHubRedTeam — Ergonomic Clinical Tasks Hub, Apple HIG & Doctor Autonomy", () => {
 	const now = new Date();
@@ -129,8 +130,8 @@ describe("ClinicalTasksHubRedTeam — Ergonomic Clinical Tasks Hub, Apple HIG & 
 		assert.ok(html.includes('data-testid="btn-complete-task-task-overdue-1"'), "Must render 1-click complete button");
 		assert.ok(html.includes("Выполнено"), "Must render 'Выполнено' action label");
 
-		// Mandate 8e: Zero disabled buttons
-		assert.ok(!html.includes('disabled=""'), "No button must be disabled");
+		// Mandate 8e: Zero disabled buttons (parses real boolean disabled attr outside quoted class/data values)
+		assert.equal(hasDisabledButtonAttr(html), false, "No button must be disabled");
 	});
 
 	it("4. Complies with Apple HIG for mobile view: Grouped List Cards and 44x44px touch targets", () => {

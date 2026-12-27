@@ -16,7 +16,7 @@ describe("Clinical Writeoff: FEFO & Financial Calculation", () => {
 		const testBatches: CabinetStockBatch[] = [
 			{
 				batchId: "batch_future",
-				materialId: "mat_filtek_ultimate",
+				materialId: "mat_composite_nanohybrid",
 				cabinetId: "cab_01_therapy",
 				cabinetNameRu: "Кабинет №1",
 				lotNumber: "LOT-2028-FUTURE",
@@ -25,11 +25,11 @@ describe("Clinical Writeoff: FEFO & Financial Calculation", () => {
 				quantityAvailable: 10,
 				criticalThreshold: 2,
 				unitCostKopecks: 135000,
-				supplierNameRu: "3M",
+				supplierNameRu: "Поставщик",
 			},
 			{
 				batchId: "batch_soon",
-				materialId: "mat_filtek_ultimate",
+				materialId: "mat_composite_nanohybrid",
 				cabinetId: "cab_01_therapy",
 				cabinetNameRu: "Кабинет №1",
 				lotNumber: "LOT-2026-SOON",
@@ -38,12 +38,12 @@ describe("Clinical Writeoff: FEFO & Financial Calculation", () => {
 				quantityAvailable: 2,
 				criticalThreshold: 2,
 				unitCostKopecks: 135000,
-				supplierNameRu: "3M",
+				supplierNameRu: "Поставщик",
 			},
 		];
 
 		const result = findBestBatchFefo(
-			"mat_filtek_ultimate",
+			"mat_composite_nanohybrid",
 			0.3,
 			testBatches,
 			"cab_01_therapy",
@@ -75,7 +75,7 @@ describe("Clinical Writeoff: FEFO & Financial Calculation", () => {
 			[{ serviceCode: "B01.003.004.002", serviceTitle: "Анестезия" }],
 			DENTAL_CABINET_STOCK_PRESETS,
 		);
-		const anesLine = baseLines.find((l) => l.materialId === "mat_articaine_ultracain");
+		const anesLine = baseLines.find((l) => l.materialId === "mat_articaine_1_100000");
 		assert.ok(anesLine);
 
 		const updated = updateLineActualQuantity(

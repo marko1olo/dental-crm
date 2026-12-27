@@ -9,8 +9,7 @@ export interface DefaultBomMaterialSeed {
 	readonly unit: string;
 	readonly quantityToDeduct: number;
 	readonly requiredQty?: number | undefined;
-	readonly defaultUnitCostRub: number;
-	readonly defaultUnitCostKopecks?: number | undefined;
+	readonly defaultUnitCostKopecks: number;
 	readonly defaultStockQty: number;
 	readonly criticalThreshold: number;
 }
@@ -40,7 +39,7 @@ export interface DefaultBomProcedureSeed {
 		| "implantologist"
 		| "radiologist"
 		| "universal";
-	readonly basePriceRub: number;
+	readonly basePriceKopecks: number;
 	readonly durationMinutes: number;
 	readonly materials: readonly DefaultBomMaterialSeed[];
 }

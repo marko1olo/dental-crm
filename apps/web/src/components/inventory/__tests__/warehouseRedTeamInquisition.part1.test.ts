@@ -59,7 +59,7 @@ describe("RED TEAM INQUISITOR: Auto-BOM & Soft Overdraft (Part 1)", () => {
 				},
 			],
 			currentStockMap: {
-				"mat-composite-filtek": 5,
+				"mat-composite-nanohybrid": 5,
 				"mat-adhesive-single": 10,
 				"mat-nitrile-gloves": 50,
 				"mat-saliva-ejector": 100,

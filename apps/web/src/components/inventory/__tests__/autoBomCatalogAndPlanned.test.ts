@@ -12,12 +12,16 @@ describe("BOM Deduction: Canonical 804n Catalog & Planned Calculation", () => {
 		assert.ok(DEFAULT_804N_CONSUMABLE_LINKS.length >= 20);
 
 		const serviceCodes = new Set(DEFAULT_804N_CONSUMABLE_LINKS.map((l) => l.service804nCode));
-		assert.ok(serviceCodes.has("A11.07.012"), "Анестезия должна быть в каталоге");
+		assert.ok(serviceCodes.has("B01.003.004.005"), "Анестезия должна быть в каталоге");
+		assert.ok(!serviceCodes.has("A11.07.012"), "A11.07.012 — глубокое фторирование, не анестезия");
+		assert.ok(!serviceCodes.has("A16.07.006"), "A16.07.006 — протезирование на имплантате, не сложное удаление");
+		assert.ok(serviceCodes.has("A16.07.001.003"), "Сложное удаление с разъединением корней должно быть в каталоге");
 		assert.ok(serviceCodes.has("A16.07.002"), "Лечение кариеса должно быть в каталоге");
 		assert.ok(serviceCodes.has("A16.07.030"), "Эндодонтия должна быть в каталоге");
 		assert.ok(serviceCodes.has("A16.07.001"), "Удаление зуба должно быть в каталоге");
 		assert.ok(serviceCodes.has("A16.07.051"), "Профгигиена должна быть в каталоге");
-		assert.ok(serviceCodes.has("A16.07.002.009"), "Коффердам должен быть в каталоге");
+		assert.ok(serviceCodes.has("A16.07.002"), "Базовое восстановление и коффердам должны быть в каталоге");
+		assert.ok(!serviceCodes.has("A16.07.002.009"), "A16.07.002.009 — временная пломба, не коффердам");
 		assert.ok(serviceCodes.has("B01.065.001"), "Базовый СИЗ приёма должен быть в каталоге");
 	});
 
@@ -33,8 +37,8 @@ describe("BOM Deduction: Canonical 804n Catalog & Planned Calculation", () => {
 		}
 	});
 
-	it("анестезия A11.07.012 включает карпулу артикаина 1.7 мл со стеклом и иглу 30G", () => {
-		const anesthLinks = DEFAULT_804N_CONSUMABLE_LINKS.filter((l) => l.service804nCode === "A11.07.012");
+	it("анестезия B01.003.004.005 включает карпулу артикаина 1.7 мл со стеклом и иглу 30G", () => {
+		const anesthLinks = DEFAULT_804N_CONSUMABLE_LINKS.filter((l) => l.service804nCode === "B01.003.004.005");
 		assert.ok(anesthLinks.length >= 3);
 
 		const carpule = anesthLinks.find((l) => l.category === "anesthetic");
@@ -64,7 +68,7 @@ describe("BOM Deduction: Canonical 804n Catalog & Planned Calculation", () => {
 
 	it("корректно масштабирует количество расходников при оказании нескольких услуг", () => {
 		const rendered = [
-			{ serviceCode: "A11.07.012", serviceTitle: "Проводниковая анестезия", quantity: 2, toothNumber: 46 },
+			{ serviceCode: "B01.003.004.005", serviceTitle: "Проводниковая анестезия", quantity: 2, toothNumber: 46 },
 		];
 
 		const planned = calculateAutoVisitConsumables(rendered, { includeStandardPpe: false });
@@ -79,7 +83,17 @@ describe("BOM Deduction: Canonical 804n Catalog & Planned Calculation", () => {
 		];
 
 		const planned = calculateAutoVisitConsumables(rendered, { includeStandardPpe: false });
-		assert.ok(planned.length >= 4);
-		assert.ok(planned.some((p) => p.itemName.includes("нанокомпозит") || p.itemName.includes("Filtek")));
+		assert.equal(planned.length, 3);
+		assert.ok(planned.some((p) => p.itemName.includes("нанокомпозит")));
+		assert.ok(planned.some((p) => p.itemName.toLowerCase().includes("коффердам")));
+	});
+
+	it("для кода A16.07.002.010 возвращает полную техкарту фотополимерной пломбы (4 позиции)", () => {
+		const planned = calculateAutoVisitConsumables(
+			[{ serviceCode: "A16.07.002.010", serviceTitle: "Восстановление зуба пломбой I, V, VI класс", quantity: 1, toothNumber: 24 }],
+			{ includeStandardPpe: false },
+		);
+		assert.equal(planned.length, 4);
+		assert.ok(planned.some((p) => p.itemName.includes("нанокомпозит")));
 	});
 });

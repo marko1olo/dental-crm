@@ -27,12 +27,17 @@ describe("Red Team: Warehouse & Procedure Catalog Write-off Invariants (Part 1)"
 			"ORDER_804N_SERVICE_NORMS должен быть идентичен PROCEDURE_CATALOG_SERVICE_NORMS",
 		);
 
-		const cariesNorm = getProcedureCatalogServiceNorm("A16.07.002.001");
-		assert.ok(cariesNorm, "Должен находить норму пломбирования по коду услуги");
+		const cariesNorm = getProcedureCatalogServiceNorm("A16.07.002.010");
+		assert.ok(cariesNorm, "Должен находить норму пломбирования фотополимером по коду услуги");
 		assert.equal(
 			cariesNorm,
-			getOrder804nServiceNorm("A16.07.002.001"),
+			getOrder804nServiceNorm("A16.07.002.010"),
 			"Обратная совместимость getOrder804nServiceNorm должна возвращать тот же объект",
+		);
+		assert.equal(
+			getProcedureCatalogServiceNorm("A16.07.002.001"),
+			undefined,
+			"Код A16.07.002.001 (цементы) не должен подменять фотополимерную норму A16.07.002.010",
 		);
 	});
 
@@ -40,7 +45,7 @@ describe("Red Team: Warehouse & Procedure Catalog Write-off Invariants (Part 1)"
 		const zeroStockBatches = [
 			{
 				batchId: "batch_zero_1",
-				materialId: "mat_articaine_ultracain",
+				materialId: "mat_articaine_1_100000",
 				cabinetId: "cab_01_therapy",
 				cabinetNameRu: "Кабинет №1 (Терапия)",
 				lotNumber: "LOT-ZERO-01",
@@ -67,8 +72,8 @@ describe("Red Team: Warehouse & Procedure Catalog Write-off Invariants (Part 1)"
 			"При дефиците обязана рендериться кнопка 1-клик формирования заказа поставщику",
 		);
 		assert.ok(
-			html.includes("мягкий овердрафт") || html.includes("дефицитом"),
-			"Должно отображаться разъяснение о мягком овердрафте без блокировки врача",
+			html.includes("списаны в минус") || html.includes("дефицит"),
+			"Должно отображаться разъяснение о списании в минус без блокировки врача",
 		);
 	});
 });

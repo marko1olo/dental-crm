@@ -3,7 +3,6 @@
  * Идемпотентный сидер дефолтных технологических карт (BOM) расхода материалов (Мандат 8b).
  */
 
-import { rublesToKopecks } from "@dental/shared";
 import { eq } from "drizzle-orm";
 import { withTenantWriteCtx, type TenantDb } from "../../../db/rls.js";
 import {
@@ -38,8 +37,8 @@ export async function seedDefaultProcedureMaterialRules(
 						title: proto.serviceTitle,
 						category: proto.serviceCategory,
 						specialty: proto.specialty,
-						basePriceKopecks: BigInt(rublesToKopecks(proto.basePriceRub)),
-						priceKopecks: BigInt(rublesToKopecks(proto.basePriceRub)),
+						basePriceKopecks: BigInt(proto.basePriceKopecks),
+						priceKopecks: BigInt(proto.basePriceKopecks),
 						durationMinutes: proto.durationMinutes,
 						taxDeductible: true,
 						order804nCode: proto.serviceCode,
@@ -61,6 +60,7 @@ export async function seedDefaultProcedureMaterialRules(
 				let item = itemMap.get(matKey);
 
 				if (!item) {
+					const unitCostKopecks = BigInt(mat.defaultUnitCostKopecks);
 					const [newItem] = await tx
 						.insert(inventoryItems)
 						.values({
@@ -68,8 +68,8 @@ export async function seedDefaultProcedureMaterialRules(
 							name: mat.name,
 							category: mat.category,
 							unit: mat.unit,
-							unitCostKopecks: BigInt(rublesToKopecks(mat.defaultUnitCostRub)),
-							pricePerUnitKopecks: BigInt(rublesToKopecks(mat.defaultUnitCostRub)),
+							unitCostKopecks,
+							pricePerUnitKopecks: unitCostKopecks,
 							stockQuantity: String(mat.defaultStockQty),
 							currentQty: String(mat.defaultStockQty),
 							criticalThreshold: String(mat.criticalThreshold),

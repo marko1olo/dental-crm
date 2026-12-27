@@ -11,7 +11,10 @@ import {
 	purgeFixtureOrganizations,
 } from "../tests/support/fixtureOrganizations.js";
 import { runWithAiPrivacyContext } from "./privacy/index.js";
-import { personalizeTreatmentPlan } from "./treatmentPlanPersonalize.js";
+import {
+	buildDeterministicClinicalScenarios,
+	personalizeTreatmentPlan,
+} from "./treatmentPlanPersonalize.js";
 
 const TP_TEST_ORG_ID = fixtureUuid("treatmentPlanPersonalizeTest", 1);
 
@@ -337,6 +340,39 @@ test("personalizeTreatmentPlan tests", async (t) => {
 				/rf_only/,
 			);
 			assert.strictEqual(fetchMock.mock.callCount(), 0);
+		},
+	);
+
+	await t.test(
+		"deterministic scenarios and fallback hygiene guidelines contain zero commercial brands",
+		async () => {
+			process.env.DENTAL_AI_NEURAL_DRAFT = "false";
+			const brandRe =
+				/Katana|Estelite|Duceram|Filtek|Ivoclar|E\.max|Prettau|Vita\s*VM9|Straumann|Nobel|Roxolid|SLActive|Harmonize|Enamel\s*Plus|Charisma|Gradia|ROCS|Tooth\s*Mousse|Lacalut|President|Colgate|Splat|Sensodyne|Parodontax|Холисал|Метрогил/i;
+
+			const therapyOnly = buildDeterministicClinicalScenarios(20000, {
+				hasTherapy: true,
+			});
+			const orthoSurgery = buildDeterministicClinicalScenarios(120000, {
+				hasOrtho: true,
+				hasSurgery: true,
+			});
+			const fallback = await personalizeTreatmentPlan(basePayload);
+
+			const serialized = JSON.stringify({
+				therapyOnly,
+				orthoSurgery,
+				explanation: fallback.patientFriendlyExplanation,
+				hygiene: fallback.patientHygieneAdvice,
+			});
+			assert.equal(
+				brandRe.test(serialized),
+				false,
+				`Commercial brand leaked into treatmentPlanPersonalize output: ${serialized.match(brandRe)?.[0] ?? ""}`,
+			);
+			assert.equal(therapyOnly.optimum.estimatedTotalRub, 20000);
+			assert.equal(orthoSurgery.economy.estimatedTotalRub, 84000);
+			assert.equal(orthoSurgery.premium.estimatedTotalRub, 180000);
 		},
 	);
 });

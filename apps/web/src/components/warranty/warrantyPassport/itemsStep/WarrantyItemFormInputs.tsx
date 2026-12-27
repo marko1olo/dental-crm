@@ -39,7 +39,7 @@ export const WarrantyItemFormInputs: React.FC<WarrantyItemFormInputsProps> = ({
 						className="min-h-[52px] py-1.5 text-sm leading-snug"
 						value={currentWorkTitle}
 						onChange={(e) => onWorkTitleChange(e.target.value)}
-						placeholder="Например: Пломбирование нанокомпозитом Filtek Ultimate"
+						placeholder="Например: Пломбирование нанокомпозитом"
 					/>
 				</div>
 				<div className="warranty-form-group">
@@ -48,7 +48,7 @@ export const WarrantyItemFormInputs: React.FC<WarrantyItemFormInputsProps> = ({
 						type="text"
 						value={currentMaterial}
 						onChange={(e) => onMaterialChange(e.target.value)}
-						placeholder="IPS e.max Press, Katana Zirconia..."
+						placeholder="Стеклокерамика, диоксид циркония..."
 					/>
 				</div>
 				{showAdvanced ? (
@@ -59,7 +59,7 @@ export const WarrantyItemFormInputs: React.FC<WarrantyItemFormInputsProps> = ({
 								type="text"
 								value={currentManufacturer}
 								onChange={(e) => onManufacturerChange(e.target.value)}
-								placeholder="Ivoclar Vivadent (Лихтенштейн)"
+								placeholder="Указан в паспорте материала"
 							/>
 						</div>
 						<div className="warranty-form-group">

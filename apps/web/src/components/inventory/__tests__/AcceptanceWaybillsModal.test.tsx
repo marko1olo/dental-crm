@@ -43,7 +43,7 @@ describe("AcceptanceWaybillsModal — React Presentation & Ergonomics", () => {
 					inventoryItems={[
 						{
 							id: "item_anesthetic_1",
-							name: "Септанест с адреналином 1:100 000 (50 карпул/уп)",
+							name: "Артикаин 4% с эпинефрином 1:100 000 (50 карпул/уп)",
 							stockQuantity: -4, // Мягкий овердрафт после списания у кресла
 							unitCostRub: "5400",
 							unit: "упак",
@@ -63,15 +63,15 @@ describe("AcceptanceWaybillsModal — React Presentation & Ergonomics", () => {
 		assert.ok(html.includes("Стомторг"), "Стомторг должен быть в списке");
 		assert.ok(html.includes("ВладМиВа"), "ВладМиВа должна быть в списке");
 
-		// 1-клик пресеты стоматологических материалов
-		assert.ok(html.includes("Септанест"), "Шаблон Септанеста должен присутствовать в пресетах");
-		assert.ok(html.includes("Filtek"), "Шаблон Filtek должен присутствовать в пресетах");
-		assert.ok(html.includes("OptiBond"), "Шаблон OptiBond должен присутствовать в пресетах");
-		assert.ok(html.includes("ProTaper"), "Шаблон ProTaper должен присутствовать в пресетах");
+		// Шаблоны стоматологических материалов без торговых марок
+		assert.ok(html.includes("Артикаин"), "Шаблон артикаина должен присутствовать в пресетах");
+		assert.ok(html.includes("Композит универсальный"), "Шаблон композита должен присутствовать в пресетах");
+		assert.ok(html.includes("Адгезивная система"), "Шаблон адгезивной системы должен присутствовать в пресетах");
+		assert.ok(html.includes("NiTi-файлы"), "Шаблон NiTi-файлов должен присутствовать в пресетах");
 
 		// FEFO индикация и партии
 		assert.ok(html.includes("FEFO"), "FEFO статус должен отображаться");
-		assert.ok(html.includes("FLTK-") || html.includes("SEPT-"), "Номер партии должен отображаться");
+		assert.ok(html.includes("COMP-") || html.includes("ART-"), "Номер партии должен отображаться");
 
 		// Мандат 8n: индикация мягкого овердрафта (дефицит -4)
 		assert.ok(html.includes("Дефицит у кресла") || html.includes("овердрафт") || html.includes("-4"), "Индикатор овердрафта должен отображаться");

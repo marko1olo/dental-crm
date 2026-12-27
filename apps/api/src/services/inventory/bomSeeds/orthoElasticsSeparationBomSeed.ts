@@ -7,11 +7,11 @@ import type { DefaultBomProcedureSeed } from "./types.js";
 
 export const ORTHO_ELASTICS_SEPARATION_BOM_SEEDS: readonly DefaultBomProcedureSeed[] = [
 	{
-		serviceCode: "A16.07.049",
+		serviceCode: "A16.07.048.007",
 		serviceTitle: "Наложение эластической межчелюстной тяги (эластики)",
 		serviceCategory: "orthodontics",
 		specialty: "orthodontist",
-		basePriceRub: 1200,
+		basePriceKopecks: 120000,
 		durationMinutes: 15,
 		materials: [
 			{
@@ -19,7 +19,7 @@ export const ORTHO_ELASTICS_SEPARATION_BOM_SEEDS: readonly DefaultBomProcedureSe
 				category: "other",
 				unit: "упак.",
 				quantityToDeduct: 1,
-				defaultUnitCostRub: 450,
+				defaultUnitCostKopecks: 45000,
 				defaultStockQty: 100,
 				criticalThreshold: 15,
 			},
@@ -28,18 +28,18 @@ export const ORTHO_ELASTICS_SEPARATION_BOM_SEEDS: readonly DefaultBomProcedureSe
 				category: "ppe",
 				unit: "пары",
 				quantityToDeduct: 2,
-				defaultUnitCostRub: 35,
+				defaultUnitCostKopecks: 3500,
 				defaultStockQty: 500,
 				criticalThreshold: 50,
 			},
 		],
 	},
 	{
-		serviceCode: "A16.07.050",
+		serviceCode: "A16.07.048.008",
 		serviceTitle: "Сепарация межзубная ортодонтическая / установка сепарационных колец",
 		serviceCategory: "orthodontics",
 		specialty: "orthodontist",
-		basePriceRub: 1500,
+		basePriceKopecks: 150000,
 		durationMinutes: 20,
 		materials: [
 			{
@@ -47,7 +47,7 @@ export const ORTHO_ELASTICS_SEPARATION_BOM_SEEDS: readonly DefaultBomProcedureSe
 				category: "other",
 				unit: "шт.",
 				quantityToDeduct: 4,
-				defaultUnitCostRub: 25,
+				defaultUnitCostKopecks: 2500,
 				defaultStockQty: 200,
 				criticalThreshold: 30,
 			},
@@ -56,7 +56,7 @@ export const ORTHO_ELASTICS_SEPARATION_BOM_SEEDS: readonly DefaultBomProcedureSe
 				category: "ppe",
 				unit: "пары",
 				quantityToDeduct: 2,
-				defaultUnitCostRub: 35,
+				defaultUnitCostKopecks: 3500,
 				defaultStockQty: 500,
 				criticalThreshold: 50,
 			},

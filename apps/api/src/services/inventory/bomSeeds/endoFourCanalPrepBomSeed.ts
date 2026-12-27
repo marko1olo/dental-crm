@@ -1,6 +1,6 @@
 /**
  * @file endoFourCanalPrepBomSeed.ts
- * Механическая и медикаментозная обработка 4-канального зуба (Мандат 8b, Минздрав 804н).
+ * Механическая и медикаментозная обработка 4-канального зуба.
  */
 
 import type { DefaultBomProcedureSeed } from "./types.js";
@@ -10,7 +10,7 @@ export const ENDO_FOUR_CANAL_PREP_BOM_SEED: DefaultBomProcedureSeed = {
 	serviceTitle: "Инструментальная и медикаментозная обработка корневых каналов (4-канальный зуб)",
 	serviceCategory: "therapy",
 	specialty: "therapist",
-	basePriceRub: 9800,
+	basePriceKopecks: 980000,
 	durationMinutes: 75,
 	materials: [
 		{
@@ -18,7 +18,7 @@ export const ENDO_FOUR_CANAL_PREP_BOM_SEED: DefaultBomProcedureSeed = {
 			category: "endo",
 			unit: "мл",
 			quantityToDeduct: 40,
-			defaultUnitCostRub: 8,
+			defaultUnitCostKopecks: 800,
 			defaultStockQty: 1000,
 			criticalThreshold: 100,
 		},
@@ -27,7 +27,7 @@ export const ENDO_FOUR_CANAL_PREP_BOM_SEED: DefaultBomProcedureSeed = {
 			category: "endo",
 			unit: "мл",
 			quantityToDeduct: 2.0,
-			defaultUnitCostRub: 240,
+			defaultUnitCostKopecks: 24000,
 			defaultStockQty: 50,
 			criticalThreshold: 5,
 		},
@@ -36,7 +36,7 @@ export const ENDO_FOUR_CANAL_PREP_BOM_SEED: DefaultBomProcedureSeed = {
 			category: "endo",
 			unit: "мл",
 			quantityToDeduct: 1.2,
-			defaultUnitCostRub: 190,
+			defaultUnitCostKopecks: 19000,
 			defaultStockQty: 40,
 			criticalThreshold: 5,
 		},
@@ -45,7 +45,7 @@ export const ENDO_FOUR_CANAL_PREP_BOM_SEED: DefaultBomProcedureSeed = {
 			category: "endo",
 			unit: "шт.",
 			quantityToDeduct: 3,
-			defaultUnitCostRub: 850,
+			defaultUnitCostKopecks: 85000,
 			defaultStockQty: 60,
 			criticalThreshold: 10,
 		},
@@ -54,7 +54,7 @@ export const ENDO_FOUR_CANAL_PREP_BOM_SEED: DefaultBomProcedureSeed = {
 			category: "endo",
 			unit: "шт.",
 			quantityToDeduct: 12,
-			defaultUnitCostRub: 15,
+			defaultUnitCostKopecks: 1500,
 			defaultStockQty: 400,
 			criticalThreshold: 50,
 		},
@@ -63,7 +63,7 @@ export const ENDO_FOUR_CANAL_PREP_BOM_SEED: DefaultBomProcedureSeed = {
 			category: "anesthesia",
 			unit: "карп.",
 			quantityToDeduct: 1,
-			defaultUnitCostRub: 220,
+			defaultUnitCostKopecks: 22000,
 			defaultStockQty: 150,
 			criticalThreshold: 20,
 		},
@@ -72,7 +72,7 @@ export const ENDO_FOUR_CANAL_PREP_BOM_SEED: DefaultBomProcedureSeed = {
 			category: "ppe",
 			unit: "пары",
 			quantityToDeduct: 2,
-			defaultUnitCostRub: 35,
+			defaultUnitCostKopecks: 3500,
 			defaultStockQty: 500,
 			criticalThreshold: 50,
 		},

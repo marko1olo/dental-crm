@@ -1,16 +1,16 @@
 /**
  * @file endoTwoCanalObturationBomSeed.ts
- * Пломбирование корневых каналов двухканального зуба (2 канала) (Мандат 8b, Минздрав 804н).
+ * Техкарта расходных материалов для пломбирования корневых каналов (2 канала).
  */
 
 import type { DefaultBomProcedureSeed } from "./types.js";
 
 export const ENDO_TWO_CANAL_OBTURATING_BOM_SEED: DefaultBomProcedureSeed = {
 	serviceCode: "A16.07.008.002",
-	serviceTitle: "Пломбирование корневых каналов двухканального зуба (2 канала)",
+	serviceTitle: "Пломбирование корневого канала зуба гуттаперчевыми штифтами",
 	serviceCategory: "therapy",
 	specialty: "therapist",
-	basePriceRub: 7200,
+	basePriceKopecks: 720000,
 	durationMinutes: 35,
 	materials: [
 		{
@@ -18,7 +18,7 @@ export const ENDO_TWO_CANAL_OBTURATING_BOM_SEED: DefaultBomProcedureSeed = {
 			category: "endo",
 			unit: "г",
 			quantityToDeduct: 0.2,
-			defaultUnitCostRub: 4800,
+			defaultUnitCostKopecks: 480000,
 			defaultStockQty: 20,
 			criticalThreshold: 2,
 		},
@@ -27,7 +27,7 @@ export const ENDO_TWO_CANAL_OBTURATING_BOM_SEED: DefaultBomProcedureSeed = {
 			category: "endo",
 			unit: "шт.",
 			quantityToDeduct: 2,
-			defaultUnitCostRub: 60,
+			defaultUnitCostKopecks: 6000,
 			defaultStockQty: 300,
 			criticalThreshold: 30,
 		},
@@ -36,7 +36,7 @@ export const ENDO_TWO_CANAL_OBTURATING_BOM_SEED: DefaultBomProcedureSeed = {
 			category: "endo",
 			unit: "шт.",
 			quantityToDeduct: 6,
-			defaultUnitCostRub: 15,
+			defaultUnitCostKopecks: 1500,
 			defaultStockQty: 400,
 			criticalThreshold: 50,
 		},
@@ -45,7 +45,7 @@ export const ENDO_TWO_CANAL_OBTURATING_BOM_SEED: DefaultBomProcedureSeed = {
 			category: "ppe",
 			unit: "пары",
 			quantityToDeduct: 2,
-			defaultUnitCostRub: 35,
+			defaultUnitCostKopecks: 3500,
 			defaultStockQty: 500,
 			criticalThreshold: 50,
 		},

@@ -373,7 +373,7 @@ describe("SanPiN 3.3686-21 & Expensive Materials Inventory Reconciliation Daemon
 		assert.strictEqual(alert.billedOrInstalled.brand, "Straumann SLActive");
 		assert.ok(alert.message.includes("ПЕРЕСОРТ / НЕСООТВЕТСТВИЕ ТМЦ"));
 		assert.ok(alert.message.includes("Straumann SLActive"));
-		assert.ok(alert.message.includes("Osstem TS III"));
+		assert.ok(alert.message.includes("OSS-TS3-4010") || alert.message.includes("Osstem"));
 		assert.strictEqual(
 			alert.suggestedAction.actionId,
 			"investigate_inventory_trail",
@@ -510,6 +510,34 @@ describe("SanPiN 3.3686-21 & Expensive Materials Inventory Reconciliation Daemon
 			"straumann",
 		);
 		assert.strictEqual(
+			reconcileSurgicalActWithInventory(
+				{
+					visitId: "visit-false-graft",
+					organizationId: orgId,
+					patientId: "patient-fg",
+					patientFullName: "Тестов Фальш Графт",
+					doctorName: "",
+					shiftDate: "01.09.2026",
+					implantInstallations: [
+						{
+							id: "imp-fg",
+							implantBrand: "Astra Tech",
+							toothNumberFdi: 16,
+							boneGraftMaterial: "Ксенографт 0.5 г",
+						},
+					],
+				},
+				[
+					{
+						id: "tx-astr-bad",
+						itemName: "Астрал-гель дезинфекция",
+						quantityChanged: -1,
+					},
+				],
+			).some((a) => a.discrepancyType === "missing_writeoff"),
+			true,
+		);
+		assert.strictEqual(
 			extractRecognizedBrand("Osstem TS III SA Fixture"),
 			"osstem",
 		);
@@ -523,6 +551,19 @@ describe("SanPiN 3.3686-21 & Expensive Materials Inventory Reconciliation Daemon
 			extractRecognizedBrand("Astra Tech EV 4.2"),
 			"astra_tech",
 		);
+		// Негативные проверки границ слов (аналог пол[игла]ктин!)
+		assert.strictEqual(extractRecognizedBrand("Астральное тело"), null);
+		assert.strictEqual(extractRecognizedBrand("Растрата материалов на складе"), null);
+		assert.strictEqual(extractRecognizedBrand("Inactive implant status"), null);
+		assert.strictEqual(extractRecognizedBrand("Reactive tissue healing"), null);
+		assert.strictEqual(extractRecognizedBrand("Replaced battery in sensor"), null);
+		assert.strictEqual(extractRecognizedBrand("Active patient subscription"), null);
+		assert.strictEqual(extractRecognizedBrand("Replace cartridge"), null);
+		assert.strictEqual(extractRecognizedBrand("Имплантат Active 4.3"), "nobel");
+		assert.strictEqual(extractRecognizedBrand("Кастрация файла"), null);
+		assert.strictEqual(extractRecognizedBrand("Анкилозирующий процесс"), null);
+		assert.strictEqual(extractRecognizedBrand("BLX-shaped box"), "straumann");
+		assert.strictEqual(extractRecognizedBrand("sublx test"), null);
 		assert.strictEqual(
 			extractRecognizedBrand("Пломбировочный материал световой"),
 			null,

@@ -86,10 +86,10 @@ export type CanonicalProcedureRecipe = z.infer<typeof canonicalProcedureRecipeSc
 // ============================================================================
 
 export const CANONICAL_PROCEDURE_RECIPES: readonly CanonicalProcedureRecipe[] = [
-	// 1. АНЕСТЕЗИЯ МЕСТНАЯ (A11.07.012, A16.07.004)
+	// 1. АНЕСТЕЗИЯ МЕСТНАЯ (B01.003.004.005 / B01.003.004.002)
 	{
-		code804n: "A11.07.012",
-		aliases804n: ["A16.07.004", "A11.07.012.001", "A11.07.012.002", "ANES_LOCAL"],
+		code804n: "B01.003.004.005",
+		aliases804n: ["B01.003.004.002", "B01.003.004.004", "ANES_LOCAL"],
 		titleRu: "Анестезия инфильтрационная / проводниковая артикаиновая",
 		category: "anesthetic",
 		estimatedDurationMinutes: 15,
@@ -99,46 +99,46 @@ export const CANONICAL_PROCEDURE_RECIPES: readonly CanonicalProcedureRecipe[] = 
 			{ id: "recipe-anes-needle-1", inventoryItemId: "mat-anes-needle-30g", nameRu: "Игла карпульная стоматологическая 30G евростандарт (25 мм)", category: "anesthetic", unit: "pcs", standardQuantity: 1, estimatedUnitCostKopecks: 2500, isMandatory: true, isClassBWaste: true, classBWasteType: "sharp", notes: "Остроконечные отходы Класса Б, утилизация в желтый контейнер" },
 		],
 	},
-	// 2. ТЕРАПИЯ / ПЛОМБИРОВАНИЕ КАРИЕСА (A16.07.002, A16.07.002.001, A16.07.002.011)
+	// 2. ТЕРАПИЯ / ПЛОМБИРОВАНИЕ КАРИЕСА (A16.07.002.011 / .010 / .012)
 	{
 		code804n: "A16.07.002.011",
-		aliases804n: ["A16.07.002", "A16.07.002.001", "CARIES_FILTEK"],
+		aliases804n: ["A16.07.002", "A16.07.002.010", "A16.07.002.012", "CARIES_COMPOSITE"],
 		titleRu: "Препарирование и пломбирование нанокомпозитом светового отверждения",
 		category: "composite",
 		estimatedDurationMinutes: 45,
 		notes: "Норма расхода на 1 класс кариозной полости",
 		items: [
 			{ id: "recipe-caries-anes", inventoryItemId: "mat-anes-art-100k", nameRu: "Артикаин 4% с эпинефрином 1:100 000 (1.7 мл)", category: "anesthetic", unit: "carpule", standardQuantity: 1, estimatedUnitCostKopecks: 14500, isMandatory: false, isClassBWaste: true, classBWasteType: "pharmaceutical", notes: "Обезболивание при витальном зубе" },
-			{ id: "recipe-caries-composite", inventoryItemId: "mat-composite-filtek", nameRu: "Светоотверждаемый нанокомпозит (Filtek Ultimate / Estelite Asteria)", category: "composite", unit: "syringe_g", standardQuantity: 0.2, estimatedUnitCostKopecks: 38000, isMandatory: true, isClassBWaste: false, classBWasteType: "none", notes: "Норма расхода 0.2 г на 1 поверхность" },
-			{ id: "recipe-caries-adhesive", inventoryItemId: "mat-adhesive-single", nameRu: "Адгезивная система самопротравливающая (7 пок. / Single Bond)", category: "composite", unit: "dose", standardQuantity: 1, estimatedUnitCostKopecks: 12000, isMandatory: true, isClassBWaste: false, classBWasteType: "none", notes: "Разовая доза адгезива" },
+			{ id: "recipe-caries-composite", inventoryItemId: "mat-composite-nanohybrid", nameRu: "Светоотверждаемый нанокомпозит", category: "composite", unit: "syringe_g", standardQuantity: 0.2, estimatedUnitCostKopecks: 38000, isMandatory: true, isClassBWaste: false, classBWasteType: "none", notes: "Норма расхода 0.2 г на 1 поверхность" },
+			{ id: "recipe-caries-adhesive", inventoryItemId: "mat-adhesive-single", nameRu: "Адгезивная система самопротравливающая универсальная", category: "composite", unit: "dose", standardQuantity: 1, estimatedUnitCostKopecks: 12000, isMandatory: true, isClassBWaste: false, classBWasteType: "none", notes: "Разовая доза адгезива" },
 			{ id: "recipe-caries-etch", inventoryItemId: "mat-etch-gel", nameRu: "Протравочный гель ортофосфорной кислоты 37%", category: "composite", unit: "ml", standardQuantity: 0.1, estimatedUnitCostKopecks: 2500, isMandatory: true, isClassBWaste: false, classBWasteType: "none", notes: "Селективное протравливание эмали" },
 			{ id: "recipe-caries-matrix", inventoryItemId: "mat-matrix-torvm", nameRu: "Матрица секционная контурная с фиксирующим клином", category: "composite", unit: "pcs", standardQuantity: 1, estimatedUnitCostKopecks: 4500, isMandatory: false, isClassBWaste: true, classBWasteType: "biological", notes: "Восстановление контактного пункта" },
-			{ id: "recipe-caries-polishing", inventoryItemId: "mat-polish-disc", nameRu: "Диск шлифовально-полировочный гибкий (Sof-Lex)", category: "composite", unit: "pcs", standardQuantity: 1, estimatedUnitCostKopecks: 6500, isMandatory: true, isClassBWaste: true, classBWasteType: "biological", notes: "Финишная полировка реставрации" },
+			{ id: "recipe-caries-polishing", inventoryItemId: "mat-polish-disc", nameRu: "Диск шлифовально-полировочный гибкий", category: "composite", unit: "pcs", standardQuantity: 1, estimatedUnitCostKopecks: 6500, isMandatory: true, isClassBWaste: true, classBWasteType: "biological", notes: "Финишная полировка реставрации" },
 		],
 	},
-	// 3. ЭНДОДОНТИЯ PROTAPER (A16.07.030, A16.07.008, A16.07.008.001)
+	// 3. ЭНДОДОНТИЯ (A16.07.030, A16.07.008)
 	{
 		code804n: "A16.07.030",
-		aliases804n: ["A16.07.008", "A16.07.008.001", "A16.07.008.002", "ENDO_PROTAPER"],
-		titleRu: "Инструментальная и медикаментозная обработка корневого канала (ProTaper / WaveOne)",
+		aliases804n: ["A16.07.030.001", "A16.07.030.002", "A16.07.008", "A16.07.008.001", "A16.07.008.002", "ENDO_CANAL"],
+		titleRu: "Инструментальная и медикаментозная обработка корневого канала",
 		category: "endo",
 		estimatedDurationMinutes: 60,
-		notes: "Протокол механической и ирригационной обработки канала по SanPiN",
+		notes: "Протокол механической и ирригационной обработки канала",
 		items: [
 			{ id: "recipe-endo-anes", inventoryItemId: "mat-anes-art-100k", nameRu: "Артикаин 4% с эпинефрином 1:100 000 (1.7 мл)", category: "anesthetic", unit: "carpule", standardQuantity: 1, estimatedUnitCostKopecks: 14500, isMandatory: true, isClassBWaste: true, classBWasteType: "pharmaceutical", notes: "Обезболивание пульпы" },
 			{ id: "recipe-endo-cofferdam", inventoryItemId: "mat-cofferdam-sheet", nameRu: "Платок коффердама / раббердама латексный с кламмером", category: "endo", unit: "pcs", standardQuantity: 1, estimatedUnitCostKopecks: 9500, isMandatory: true, isClassBWaste: true, classBWasteType: "biological", notes: "Асептическая изоляция рабочего поля" },
-			{ id: "recipe-endo-protaper-file", inventoryItemId: "mat-niti-protaper", nameRu: "NiTi ротационный машинный файл (ProTaper Gold / Next)", category: "endo", unit: "pcs", standardQuantity: 1, estimatedUnitCostKopecks: 65000, isMandatory: true, isClassBWaste: true, classBWasteType: "sharp", notes: "Машинный эндоинструмент (амортизация / одноразовый)" },
+			{ id: "recipe-endo-protaper-file", inventoryItemId: "mat-niti-rotary-file", nameRu: "NiTi ротационный машинный файл", category: "endo", unit: "pcs", standardQuantity: 1, estimatedUnitCostKopecks: 65000, isMandatory: true, isClassBWaste: true, classBWasteType: "sharp", notes: "Машинный эндоинструмент (амортизация / одноразовый)" },
 			{ id: "recipe-endo-naocl", inventoryItemId: "mat-naocl-3pct", nameRu: "Раствор гипохлорита натрия NaOCl 3% стабилизированный", category: "endo", unit: "ml", standardQuantity: 5, estimatedUnitCostKopecks: 2400, isMandatory: true, isClassBWaste: true, classBWasteType: "fluid_soaked", notes: "Ирригация 5 мл на 1 канал" },
 			{ id: "recipe-endo-edta", inventoryItemId: "mat-edta-gel", nameRu: "ЭДТА гель 17% для расширения каналов (эндолубрикант)", category: "endo", unit: "ml", standardQuantity: 0.5, estimatedUnitCostKopecks: 3500, isMandatory: true, isClassBWaste: false, classBWasteType: "none", notes: "Хелатирование смазанного слоя" },
 			{ id: "recipe-endo-paper-points", inventoryItemId: "mat-paper-points", nameRu: "Пины бумажные абсорбирующие стерильные калиброванные (3 шт)", category: "endo", unit: "pcs", standardQuantity: 3, estimatedUnitCostKopecks: 1800, isMandatory: true, isClassBWaste: true, classBWasteType: "biological", notes: "Осушение корневого канала" },
 			{ id: "recipe-endo-guttapercha", inventoryItemId: "mat-gutta-percha", nameRu: "Штифт гуттаперчевый конусный машинный (калибр по мастер-файлу)", category: "endo", unit: "pcs", standardQuantity: 1, estimatedUnitCostKopecks: 4500, isMandatory: true, isClassBWaste: false, classBWasteType: "none", notes: "Мастер-штифт обтурации" },
-			{ id: "recipe-endo-ah-plus", inventoryItemId: "mat-sealer-ah-plus", nameRu: "Эпоксидно-аминовый силер для обтурации (AH Plus Jet)", category: "endo", unit: "dose", standardQuantity: 1, estimatedUnitCostKopecks: 42000, isMandatory: true, isClassBWaste: false, classBWasteType: "none", notes: "Герметизация канала" },
+			{ id: "recipe-endo-ah-plus", inventoryItemId: "mat-endo-sealer-epoxy", nameRu: "Эпоксидно-аминовый силер для обтурации корневых каналов", category: "endo", unit: "dose", standardQuantity: 1, estimatedUnitCostKopecks: 42000, isMandatory: true, isClassBWaste: false, classBWasteType: "none", notes: "Герметизация канала" },
 		],
 	},
-	// 4. ХИРУРГИЧЕСКОЕ УДАЛЕНИЕ ЗУБА (A16.07.001, A16.07.006)
+	// 4. ХИРУРГИЧЕСКОЕ УДАЛЕНИЕ ЗУБА (A16.07.001, A16.07.024)
 	{
 		code804n: "A16.07.001",
-		aliases804n: ["A16.07.001.001", "A16.07.001.002", "A16.07.006", "EXTRACTION_SIMPLE", "EXTRACTION_COMPLEX"],
+		aliases804n: ["A16.07.001.001", "A16.07.001.002", "A16.07.001.003", "A16.07.024", "EXTRACTION_SIMPLE", "EXTRACTION_COMPLEX"],
 		titleRu: "Удаление постоянного зуба (простое / сложное с альвеолотомией)",
 		category: "surgery",
 		estimatedDurationMinutes: 30,
@@ -147,8 +147,8 @@ export const CANONICAL_PROCEDURE_RECIPES: readonly CanonicalProcedureRecipe[] = 
 			{ id: "recipe-surg-anes", inventoryItemId: "mat-anes-art-100k", nameRu: "Артикаин 4% с эпинефрином 1:100 000 (1.7 мл)", category: "anesthetic", unit: "carpule", standardQuantity: 2, estimatedUnitCostKopecks: 29000, isMandatory: true, isClassBWaste: true, classBWasteType: "pharmaceutical", notes: "Инфильтрация + мандибулярная/резцовая анестезия" },
 			{ id: "recipe-surg-needle", inventoryItemId: "mat-anes-needle-30g", nameRu: "Игла карпульная стоматологическая 30G евростандарт (25 мм)", category: "anesthetic", unit: "pcs", standardQuantity: 1, estimatedUnitCostKopecks: 2500, isMandatory: true, isClassBWaste: true, classBWasteType: "sharp", notes: "Остроконечные отходы Класса Б" },
 			{ id: "recipe-surg-scalpel", inventoryItemId: "mat-scalpel-15c", nameRu: "Лезвие скальпеля хирургическое стерильное 15C", category: "surgery", unit: "pcs", standardQuantity: 1, estimatedUnitCostKopecks: 3800, isMandatory: false, isClassBWaste: true, classBWasteType: "sharp", notes: "Рассечение круговой связки зуба" },
-			{ id: "recipe-surg-alvostaz", inventoryItemId: "mat-hemo-alvostaz", nameRu: "Гемостатическая коллагеновая губка (Альвостаз / Спонгостан)", category: "surgery", unit: "pcs", standardQuantity: 1, estimatedUnitCostKopecks: 8500, isMandatory: true, isClassBWaste: true, classBWasteType: "biological", notes: "Гемостаз и профилактика альвеолита лунки" },
-			{ id: "recipe-surg-suture", inventoryItemId: "mat-suture-vicryl-40", nameRu: "Шовный материал рассасывающийся с иглой (Викрил / ПГА 4-0)", category: "surgery", unit: "pcs", standardQuantity: 1, estimatedUnitCostKopecks: 32000, isMandatory: false, isClassBWaste: true, classBWasteType: "sharp", notes: "Сближение краев лунки при сложном удалении" },
+			{ id: "recipe-surg-alvostaz", inventoryItemId: "mat-hemostatic-sponge", nameRu: "Гемостатическая коллагеновая губка", category: "surgery", unit: "pcs", standardQuantity: 1, estimatedUnitCostKopecks: 8500, isMandatory: true, isClassBWaste: true, classBWasteType: "biological", notes: "Гемостаз и профилактика альвеолита лунки" },
+			{ id: "recipe-surg-suture", inventoryItemId: "mat-suture-polyglactin-40", nameRu: "Шовный материал рассасывающийся полиглактин 4-0 с иглой", category: "surgery", unit: "pcs", standardQuantity: 1, estimatedUnitCostKopecks: 32000, isMandatory: false, isClassBWaste: true, classBWasteType: "sharp", notes: "Сближение краев лунки при сложном удалении" },
 			{ id: "recipe-surg-antiseptic", inventoryItemId: "mat-chx-005", nameRu: "Раствор хлоргексидина биглюконата 0.05% водный", category: "disinfectant", unit: "ml", standardQuantity: 20, estimatedUnitCostKopecks: 1200, isMandatory: true, isClassBWaste: true, classBWasteType: "fluid_soaked", notes: "Антисептическая обработка операционного поля" },
 		],
 	},
@@ -168,20 +168,20 @@ export const CANONICAL_PROCEDURE_RECIPES: readonly CanonicalProcedureRecipe[] = 
 			{ id: "recipe-imp-saline", inventoryItemId: "mat-sterile-saline-250", nameRu: "Раствор натрия хлорида 0.9% стерильный для физиодиспенсера (250 мл)", category: "surgery", unit: "ml", standardQuantity: 250, estimatedUnitCostKopecks: 14000, isMandatory: true, isClassBWaste: true, classBWasteType: "fluid_soaked", notes: "Охлаждение костного ложа при остеотомии" },
 		],
 	},
-	// 6. ПРОФЕССИОНАЛЬНАЯ ГИГИЕНА ПОЛОСТИ РТА (A16.07.051, A16.07.051.001)
+	// 6. ПРОФЕССИОНАЛЬНАЯ ГИГИЕНА ПОЛОСТИ РТА (A16.07.051)
 	{
 		code804n: "A16.07.051",
-		aliases804n: ["A16.07.051.001", "HYGIENE_AIRFLOW"],
-		titleRu: "Профессиональная гигиена полости рта и зубов (Air-Flow + УЗ-скейлинг + полировка)",
+		aliases804n: ["A16.07.051.001", "HYGIENE_COMPLEX"],
+		titleRu: "Профессиональная гигиена полости рта и зубов (порошкоструйная чистка, УЗ-скейлинг, полировка)",
 		category: "hygiene",
 		estimatedDurationMinutes: 40,
 		notes: "Комплекс гигиенической чистки и реминерализующей терапии",
 		items: [
-			{ id: "recipe-hyg-airflow-powder", inventoryItemId: "mat-airflow-powder-glycine", nameRu: "Порошок для воздушно-абразивной обработки Air-Flow (глицин/эритритол)", category: "hygiene", unit: "gram", standardQuantity: 25, estimatedUnitCostKopecks: 45000, isMandatory: true, isClassBWaste: false, classBWasteType: "none", notes: "25 грамм порошка на полную санацию двух челюстей" },
-			{ id: "recipe-hyg-prophy-paste", inventoryItemId: "mat-prophy-paste-cleanic", nameRu: "Паста полировочная профилактическая (Cleanic / Detartrine)", category: "hygiene", unit: "dose", standardQuantity: 1, estimatedUnitCostKopecks: 6500, isMandatory: true, isClassBWaste: false, classBWasteType: "none", notes: "Унидоза полировочной пасты" },
-			{ id: "recipe-hyg-optragate", inventoryItemId: "mat-optragate-regular", nameRu: "Ретрактор губ и щек эластичный (OptraGate Regular / Small)", category: "hygiene", unit: "pcs", standardQuantity: 1, estimatedUnitCostKopecks: 24000, isMandatory: true, isClassBWaste: true, classBWasteType: "biological", notes: "Круговой обзор и защита мягких тканей" },
+			{ id: "recipe-hyg-glycine-powder", inventoryItemId: "mat-glycine-powder", nameRu: "Порошок глициновый для воздушно-абразивной обработки", category: "hygiene", unit: "gram", standardQuantity: 25, estimatedUnitCostKopecks: 45000, isMandatory: true, isClassBWaste: false, classBWasteType: "none", notes: "25 грамм порошка на полную санацию двух челюстей" },
+			{ id: "recipe-hyg-prophy-paste", inventoryItemId: "mat-prophy-paste", nameRu: "Паста полировочная профилактическая", category: "hygiene", unit: "dose", standardQuantity: 1, estimatedUnitCostKopecks: 6500, isMandatory: true, isClassBWaste: false, classBWasteType: "none", notes: "Унидоза полировочной пасты" },
+			{ id: "recipe-hyg-optragate", inventoryItemId: "mat-lip-cheek-retractor", nameRu: "Ретрактор губ и щек эластичный", category: "hygiene", unit: "pcs", standardQuantity: 1, estimatedUnitCostKopecks: 24000, isMandatory: true, isClassBWaste: true, classBWasteType: "biological", notes: "Круговой обзор и защита мягких тканей" },
 			{ id: "recipe-hyg-brush", inventoryItemId: "mat-prophy-brush", nameRu: "Щеточка полировочная нейлоновая угловая одноразовая", category: "hygiene", unit: "pcs", standardQuantity: 1, estimatedUnitCostKopecks: 3500, isMandatory: true, isClassBWaste: true, classBWasteType: "biological", notes: "Полировка окклюзионных и гладких поверхностей" },
-			{ id: "recipe-hyg-fluoride", inventoryItemId: "mat-fluoride-varnish", nameRu: "Фторлак / реминерализующий гель глубокого фторирования (Fluor Protector)", category: "hygiene", unit: "dose", standardQuantity: 1, estimatedUnitCostKopecks: 12000, isMandatory: true, isClassBWaste: false, classBWasteType: "none", notes: "Завершающая реминерализация эмали" },
+			{ id: "recipe-hyg-fluoride", inventoryItemId: "mat-fluoride-varnish", nameRu: "Фторлак защитный для глубокого фторирования", category: "hygiene", unit: "dose", standardQuantity: 1, estimatedUnitCostKopecks: 12000, isMandatory: true, isClassBWaste: false, classBWasteType: "none", notes: "Завершающая реминерализация эмали" },
 		],
 	},
 ];
@@ -203,6 +203,21 @@ export function getCanonicalProcedureRecipe(
 			normalizeService804nCode(r.code804n) === normalized ||
 			r.aliases804n.some((a) => normalizeService804nCode(a) === normalized),
 	);
+}
+
+const LEGACY_INVENTORY_ITEM_ID_ALIASES: Readonly<Record<string, string>> = {
+	"mat-composite-filtek": "mat-composite-nanohybrid",
+	"mat-niti-protaper": "mat-niti-rotary-file",
+	"mat-sealer-ah-plus": "mat-endo-sealer-epoxy",
+	"mat-hemo-alvostaz": "mat-hemostatic-sponge",
+	"mat-suture-vicryl-40": "mat-suture-polyglactin-40",
+	"mat-prophy-paste-cleanic": "mat-prophy-paste",
+	"mat-optragate-regular": "mat-lip-cheek-retractor",
+};
+
+export function normalizeInventoryMaterialId(rawId: string): string {
+	const key = rawId.trim().toLowerCase();
+	return LEGACY_INVENTORY_ITEM_ID_ALIASES[key] ?? rawId.trim();
 }
 
 export function resolveProcedureDeductionItems(
@@ -227,17 +242,17 @@ export function resolveProcedureDeductionItems(
 			if (
 				recipe.category === "endo" &&
 				[
-					"mat-niti-protaper",
+					"mat-niti-rotary-file",
 					"mat-naocl-3pct",
 					"mat-edta-gel",
 					"mat-paper-points",
 					"mat-gutta-percha",
-					"mat-sealer-ah-plus",
+					"mat-endo-sealer-epoxy",
 				].includes(item.inventoryItemId)
 			) {
 				multiplier = canals;
 			}
-			if (item.inventoryItemId === "mat-composite-filtek" && surfaces > 1) {
+			if (item.inventoryItemId === "mat-composite-nanohybrid" && surfaces > 1) {
 				multiplier = surfaces;
 			}
 
@@ -347,9 +362,9 @@ export function calculateProcedureDeductionSummary(
 	let softWarningMessageRu: string | undefined;
 	if (hasOverdraft) {
 		const names = overdraftLines
-			.map((l) => `${l.nameRu} (дефицит: ${formatInventoryQuantityWithUnitRu(l.overdraftDeficitQuantity, l.unit)})`)
+			.map((l) => `${l.nameRu} (не хватает ${formatInventoryQuantityWithUnitRu(l.overdraftDeficitQuantity, l.unit)})`)
 			.join(", ");
-		softWarningMessageRu = `Внимание: по ${overdraftLines.length} позициям зафиксирован мягкий овердрафт склада (${names}). Списание подтверждено, операция зафиксирована в журнале аварийных остатков.`;
+		softWarningMessageRu = `Недостаточно остатков на складе (${overdraftLines.length} поз.: ${names}) — списание пройдёт в минус, работу можно продолжать.`;
 	}
 
 	return {

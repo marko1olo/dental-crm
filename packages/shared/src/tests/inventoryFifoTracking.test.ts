@@ -28,18 +28,18 @@ describe("Transparent Consumable FIFO & Strict Lot/MDLP Tracking Policy", () => 
 		// Composites
 		assert.equal(
 			isStrictLotTrackingRequired({
-				id: "mat_filtek_ultimate",
-				nameRu: "Нанокомпозит Filtek Ultimate",
+				id: "mat_composite_nanohybrid",
+				nameRu: "Нанокомпозит светоотверждаемый",
 				category: "composite",
 			}),
 			false,
-			"Filtek composite must NOT require strict lot tracking",
+			"Composite must NOT require strict lot tracking",
 		);
 
 		assert.equal(
 			isStrictLotTrackingRequired({
-				id: "mat_gradia_direct",
-				nameRu: "Композит Gradia Direct",
+				id: "mat_composite_microhybrid",
+				nameRu: "Композит микронаполненный гибридный",
 				category: "composite",
 			}),
 			false,
@@ -47,8 +47,8 @@ describe("Transparent Consumable FIFO & Strict Lot/MDLP Tracking Policy", () => 
 
 		assert.equal(
 			isStrictLotTrackingRequired({
-				id: "mat_estelite_asteria",
-				nameRu: "Нанокомпозит Estelite Asteria",
+				id: "mat_composite_aesthetic",
+				nameRu: "Нанокомпозит универсальный",
 				category: "composite",
 			}),
 			false,
@@ -57,8 +57,8 @@ describe("Transparent Consumable FIFO & Strict Lot/MDLP Tracking Policy", () => 
 		// Adhesives & Etching Gel
 		assert.equal(
 			isStrictLotTrackingRequired({
-				id: "mat_single_bond_universal",
-				nameRu: "Адгезив Single Bond Universal",
+				id: "mat_adhesive_universal",
+				nameRu: "Адгезив универсальный самопротравливающий",
 				category: "adhesive",
 			}),
 			false,
@@ -122,8 +122,8 @@ describe("Transparent Consumable FIFO & Strict Lot/MDLP Tracking Policy", () => 
 
 		assert.equal(
 			isStrictLotTrackingRequired({
-				id: "mat_sealer_ah_plus",
-				nameRu: "Силер AH Plus",
+				id: "mat_endo_sealer_epoxy",
+				nameRu: "Силер эпоксидный",
 				category: "endo",
 			}),
 			false,
@@ -140,8 +140,8 @@ describe("Transparent Consumable FIFO & Strict Lot/MDLP Tracking Policy", () => 
 
 		assert.equal(
 			isStrictLotTrackingRequired({
-				id: "mat_air_flow_powder",
-				nameRu: "Порошок Air-Flow Clinpro",
+				id: "mat_glycine_prophy_powder",
+				nameRu: "Порошок глициновый для профилактической чистки",
 				category: "hygiene",
 			}),
 			false,
@@ -152,8 +152,8 @@ describe("Transparent Consumable FIFO & Strict Lot/MDLP Tracking Policy", () => 
 		// Anesthesia carpules
 		assert.equal(
 			isStrictLotTrackingRequired({
-				id: "mat_articaine_ultracain",
-				nameRu: "Ультракаин Д-С 1:100000",
+				id: "mat_articaine_1_100000",
+				nameRu: "Анестетик артикаиновый 4% 1:100 000",
 				category: "anesthesia",
 			}),
 			true,
@@ -172,8 +172,8 @@ describe("Transparent Consumable FIFO & Strict Lot/MDLP Tracking Policy", () => 
 		// Implants & components
 		assert.equal(
 			isStrictLotTrackingRequired({
-				id: "mat_implant_osstem_ts3",
-				nameRu: "Дентальный имплантат Osstem TS III",
+				id: "mat_implant_titanium",
+				nameRu: "Дентальный имплантат титановый",
 				category: "implant",
 			}),
 			true,
@@ -192,22 +192,32 @@ describe("Transparent Consumable FIFO & Strict Lot/MDLP Tracking Policy", () => 
 		// Bone graft & barrier membranes
 		assert.equal(
 			isStrictLotTrackingRequired({
-				id: "mat_bio_oss_graft",
-				nameRu: "Костнозамещающий графт Geistlich Bio-Oss",
+				id: "mat_bone_graft_granules",
+				nameRu: "Костнозамещающий графт гранулы 0.5 г",
 				category: "surgery",
 			}),
 			true,
-			"Bio-Oss bone graft MUST require strict lot tracking",
+			"Bone graft MUST require strict lot tracking",
 		);
 
 		assert.equal(
 			isStrictLotTrackingRequired({
-				id: "mat_bio_gide_membrane",
-				nameRu: "Барьерная мембрана Geistlich Bio-Gide",
+				id: "mat_bone_graft_granules",
+				nameRu: "",
 				category: "surgery",
 			}),
 			true,
-			"Bio-Gide membrane MUST require strict lot tracking",
+			"Neutral bone graft ID alone MUST require strict lot tracking",
+		);
+
+		assert.equal(
+			isStrictLotTrackingRequired({
+				id: "mat_collagen_membrane",
+				nameRu: "Барьерная мембрана коллагеновая",
+				category: "surgery",
+			}),
+			true,
+			"Collagen membrane MUST require strict lot tracking",
 		);
 	});
 
@@ -215,18 +225,18 @@ describe("Transparent Consumable FIFO & Strict Lot/MDLP Tracking Policy", () => 
 		// Implants (UDI serial)
 		assert.equal(
 			isChestnyZnakMdlpRequired({
-				id: "mat_implant_osstem_ts3",
-				nameRu: "Имплантат Osstem",
+				id: "mat_implant_titanium",
+				nameRu: "Дентальный имплантат титановый",
 				category: "implant",
 			}),
 			true,
 		);
 
-		// Bone graft (Bio-Oss)
+		// Bone graft
 		assert.equal(
 			isChestnyZnakMdlpRequired({
-				id: "mat_bio_oss_graft",
-				nameRu: "Графт Geistlich Bio-Oss",
+				id: "mat_bone_graft_granules",
+				nameRu: "Графт костнозамещающий",
 				category: "surgery",
 			}),
 			true,
@@ -235,8 +245,8 @@ describe("Transparent Consumable FIFO & Strict Lot/MDLP Tracking Policy", () => 
 		// Anesthesia carpule (MDLP DataMatrix)
 		assert.equal(
 			isChestnyZnakMdlpRequired({
-				id: "mat_articaine_ultracain",
-				nameRu: "Анестетик Ультракаин",
+				id: "mat_articaine_1_100000",
+				nameRu: "Анестетик артикаиновый",
 				category: "anesthesia",
 			}),
 			true,
@@ -255,8 +265,8 @@ describe("Transparent Consumable FIFO & Strict Lot/MDLP Tracking Policy", () => 
 		// Regular composites do NOT require MDLP
 		assert.equal(
 			isChestnyZnakMdlpRequired({
-				id: "mat_filtek_ultimate",
-				nameRu: "Filtek Ultimate",
+				id: "mat_composite_nanohybrid",
+				nameRu: "Нанокомпозит светоотверждаемый",
 				category: "composite",
 			}),
 			false,
@@ -391,6 +401,7 @@ describe("Transparent Consumable FIFO & Strict Lot/MDLP Tracking Policy", () => 
 		// Soft warning emitted
 		assert.ok(result.warning);
 		assert.equal(result.warning?.type, "out_of_stock");
-		assert.ok(result.warning?.message.includes("Мягкий овердрафт"));
+		assert.ok(result.warning?.message.includes("списание 3 ед. пройдёт в минус"));
+		assert.ok(!/мягкий овердрафт/i.test(result.warning?.message ?? ""));
 	});
 });

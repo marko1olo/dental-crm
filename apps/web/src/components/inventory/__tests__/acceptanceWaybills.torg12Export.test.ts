@@ -14,11 +14,11 @@ describe("AcceptanceWaybills: Waybill Print Form & CSV Export", () => {
 		assert.ok(html.includes("Приходная накладная материалов клиники"));
 		assert.ok(html.includes("ПРИХОДНАЯ НАКЛАДНАЯ МАТЕРИАЛОВ"));
 		assert.ok(!html.includes("Госкомстата России"));
-		assert.ok(html.includes(waybill.supplier.name));
+		assert.ok(html.includes(waybill.supplier.name.replace(/&/g, "&amp;").replace(/"/g, "&quot;")));
 		assert.ok(html.includes(waybill.supplier.inn));
 		assert.ok(html.includes(waybill.waybillNumber));
-		assert.ok(html.includes("Септанест") || html.includes("Filtek"));
-		assert.ok(html.includes("FLTK-") || html.includes("SEPT-") || html.includes("PROT-"));
+		assert.ok(html.includes("Артикаин") || html.includes("Композит универсальный"));
+		assert.ok(html.includes("COMP-") || html.includes("ART-") || html.includes("ENDO-"));
 
 		assert.ok(!html.includes("начмед"));
 		assert.ok(!html.includes("зам. главного врача"));

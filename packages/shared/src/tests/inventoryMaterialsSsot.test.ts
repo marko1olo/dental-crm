@@ -14,9 +14,9 @@ import {
 describe("Inventory Materials SSOT & Auto-Deduction Engine (materialsAutoDeductionSsot.ts)", () => {
 	it("1. Canonical procedure recipes cover all core dental procedures with 804n codes", () => {
 		const codes = CANONICAL_PROCEDURE_RECIPES.map((r) => r.code804n);
-		assert.ok(codes.includes("A11.07.012"), "Local anesthesia must be present");
+		assert.ok(codes.includes("B01.003.004.005"), "Local anesthesia must be present");
 		assert.ok(codes.includes("A16.07.002.011"), "Composite restoration must be present");
-		assert.ok(codes.includes("A16.07.030"), "Endodontics ProTaper must be present");
+		assert.ok(codes.includes("A16.07.030"), "Endodontics must be present");
 		assert.ok(codes.includes("A16.07.001"), "Surgical extraction must be present");
 		assert.ok(codes.includes("A16.07.054"), "Implant placement must be present");
 		assert.ok(codes.includes("A16.07.051"), "Oral hygiene must be present");
@@ -24,14 +24,14 @@ describe("Inventory Materials SSOT & Auto-Deduction Engine (materialsAutoDeducti
 
 	it("2. Resolves recipes by 804n codes and aliases case-insensitively", () => {
 		// Exact code
-		const recipe1 = getCanonicalProcedureRecipe("A11.07.012");
+		const recipe1 = getCanonicalProcedureRecipe("B01.003.004.005");
 		assert.ok(recipe1);
 		assert.equal(recipe1.category, "anesthetic");
 
 		// Alias
 		const recipeAlias = getCanonicalProcedureRecipe("anes_local");
 		assert.ok(recipeAlias);
-		assert.equal(recipeAlias.code804n, "A11.07.012");
+		assert.equal(recipeAlias.code804n, "B01.003.004.005");
 
 		// Case-insensitive lookup for composite caries
 		const recipeCaries = getCanonicalProcedureRecipe("a16.07.002");
@@ -47,14 +47,14 @@ describe("Inventory Materials SSOT & Auto-Deduction Engine (materialsAutoDeducti
 	it("3. Resolves endodontic procedure items with multi-canal scaling", () => {
 		// Single canal
 		const items1Canal = resolveProcedureDeductionItems("A16.07.030", { canalsCount: 1 });
-		const nitiItem1 = items1Canal.find((i) => i.inventoryItemId === "mat-niti-protaper");
+		const nitiItem1 = items1Canal.find((i) => i.inventoryItemId === "mat-niti-rotary-file");
 		assert.ok(nitiItem1);
 		assert.equal(nitiItem1.standardQuantity, 1);
 		assert.equal(nitiItem1.estimatedUnitCostKopecks, 65000);
 
 		// 3 canals (Molar endo)
 		const items3Canals = resolveProcedureDeductionItems("A16.07.030", { canalsCount: 3 });
-		const nitiItem3 = items3Canals.find((i) => i.inventoryItemId === "mat-niti-protaper");
+		const nitiItem3 = items3Canals.find((i) => i.inventoryItemId === "mat-niti-rotary-file");
 		assert.ok(nitiItem3);
 		assert.equal(nitiItem3.standardQuantity, 3);
 		assert.equal(nitiItem3.estimatedUnitCostKopecks, 195000); // 650.00 * 3 = 1950.00 ₽
@@ -67,13 +67,13 @@ describe("Inventory Materials SSOT & Auto-Deduction Engine (materialsAutoDeducti
 	it("4. Resolves composite restoration scaling with multi-surface volume", () => {
 		// 1 surface
 		const items1Surf = resolveProcedureDeductionItems("A16.07.002.011", { surfaceCount: 1 });
-		const comp1 = items1Surf.find((i) => i.inventoryItemId === "mat-composite-filtek");
+		const comp1 = items1Surf.find((i) => i.inventoryItemId === "mat-composite-nanohybrid");
 		assert.ok(comp1);
 		assert.equal(comp1.standardQuantity, 0.2);
 
 		// 3 surfaces (MOD cavity)
 		const items3Surf = resolveProcedureDeductionItems("A16.07.002.011", { surfaceCount: 3 });
-		const comp3 = items3Surf.find((i) => i.inventoryItemId === "mat-composite-filtek");
+		const comp3 = items3Surf.find((i) => i.inventoryItemId === "mat-composite-nanohybrid");
 		assert.ok(comp3);
 		assert.equal(comp3.standardQuantity, 0.6); // 0.2g * 3
 	});
@@ -108,7 +108,8 @@ describe("Inventory Materials SSOT & Auto-Deduction Engine (materialsAutoDeducti
 		assert.equal(summary.overdraftLines[0]!.inventoryItemId, "mat-anes-art-100k");
 		assert.equal(summary.overdraftLines[0]!.overdraftDeficitQuantity, 2);
 		assert.ok(summary.softWarningMessageRu);
-		assert.ok(summary.softWarningMessageRu.includes("мягкий овердрафт"));
+		assert.ok(summary.softWarningMessageRu.includes("списание пройдёт в минус"));
+		assert.ok(!/мягкий овердрафт/i.test(summary.softWarningMessageRu));
 	});
 
 	it("6. Generates SanPiN Class B hazardous medical waste records", () => {
@@ -130,8 +131,8 @@ describe("Inventory Materials SSOT & Auto-Deduction Engine (materialsAutoDeducti
 				classBWasteType: "pharmaceutical" as const,
 			},
 			{
-				inventoryItemId: "mat-composite-filtek",
-				nameRu: "Композит Filtek",
+				inventoryItemId: "mat-composite-nanohybrid",
+				nameRu: "Композит светоотверждаемый",
 				deductedQuantity: 0.2,
 				unit: "шприц_гр",
 				isClassBWaste: false,

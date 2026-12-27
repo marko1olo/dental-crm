@@ -109,7 +109,7 @@ export const WarrantyCategoryPresetsBar: React.FC<WarrantyCategoryPresetsBarProp
 							onSelectCategory("composite_restoration");
 							onApplyStarQuickPreset(compositeQp);
 						}}
-						title="Пломба из светоотверждаемого композита (Filtek / Estelite) • 1 год гарантии"
+						title="Пломба из светоотверждаемого композита • 1 год гарантии"
 					>
 						<div className="card-top">
 							<span className="card-tag">Терапия</span>
@@ -126,12 +126,15 @@ export const WarrantyCategoryPresetsBar: React.FC<WarrantyCategoryPresetsBarProp
 					<DenteButton
 						variant="secondary"
 						size="md"
-						className={cardBtnClass(activeCategory === "ceramic_crown_veneer" && currentWorkTitle.includes("E.max"))}
+						className={cardBtnClass(
+							activeCategory === "ceramic_crown_veneer" &&
+								(currentWorkTitle.includes("Стеклокерамик") || currentWorkTitle.includes("дисиликат")),
+						)}
 						onClick={() => {
 							onSelectCategory("ceramic_crown_veneer");
 							onApplyStarQuickPreset(emaxQp);
 						}}
-						title="Коронка или винир E.max Press • 2 года гарантии"
+						title="Коронка или винир из стеклокерамики (дисиликат лития) • 2 года гарантии"
 					>
 						<div className="card-top">
 							<span className="card-tag">Ортопедия</span>
@@ -153,7 +156,7 @@ export const WarrantyCategoryPresetsBar: React.FC<WarrantyCategoryPresetsBarProp
 							onSelectCategory("ceramic_crown_veneer");
 							onApplyStarQuickPreset(zirconiaQp);
 						}}
-						title="Коронка из диоксида циркония (Katana / Prettau) • 3 года гарантии"
+						title="Коронка из многослойного диоксида циркония • 3 года гарантии"
 					>
 						<div className="card-top">
 							<span className="card-tag">Ортопедия</span>

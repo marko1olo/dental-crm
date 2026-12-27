@@ -334,6 +334,48 @@ describe("Wave AiAgentAndDecisionsSettings — integrationSetupMatrix & readines
 		assert.equal(inlineScan.redactedText.includes("eyJhbGciOiJIUzI1NiJ9"), false);
 	});
 
+	it("6. handles mobile-admin without VPBX and refuses to guess taxationSystem when uncertain", async () => {
+		const noVpbx = await inspectIntegrationSetupReadiness(
+			{
+				actor: { organizationId: ORG_A, userId: USER_A, userRole: "owner" },
+				targetArea: "telephony_vpbx",
+				naturalRequest: "У нас нет ВАТС, админ с мобильного телефона",
+			},
+			{
+				loadSnapshotFn: async () => ({
+					configuredSettingKeys: new Set(),
+					settingValues: new Map(),
+					configuredSecretKeys: new Set(),
+				}),
+			},
+		);
+		assert.equal(noVpbx.providers.length, 0, "Must NOT ask for VPBX tokens when clinic works without VPBX");
+		assert.equal(noVpbx.requireSecretVaultForm, false);
+		assert.ok(noVpbx.guidanceRu.includes("integrations.telephony.provider"));
+		assert.ok(noVpbx.guidanceRu.includes("\"none\""));
+
+		const uncertainSno = await inspectIntegrationSetupReadiness(
+			{
+				actor: { organizationId: ORG_A, userId: USER_A, userRole: "owner" },
+				targetArea: "general_settings",
+				naturalRequest: "СНО ещё не выбрана, мы не знаем какую систему налогообложения указать",
+			},
+			{
+				loadSnapshotFn: async () => ({
+					configuredSettingKeys: new Set(),
+					settingValues: new Map(),
+					configuredSecretKeys: new Set(),
+				}),
+			},
+		);
+		assert.ok(uncertainSno.guidanceRu.includes("нельзя подставлять автоматически"));
+		assert.ok(uncertainSno.guidanceRu.includes("finance.tax.system"));
+		assert.equal(
+			/подставим\s+usn_income|по\s+умолчанию\s+усн/i.test(uncertainSno.guidanceRu),
+			false,
+		);
+	});
+
 	it("5. blocks secret keys in apply_clinic_settings_batch and previewSettingsDiff with redirect to request_secret_input", async () => {
 		const secretKeys = [
 			"acquiring.sberbank.webhook_secret",

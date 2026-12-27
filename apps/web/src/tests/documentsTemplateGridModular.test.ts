@@ -18,6 +18,11 @@ import {
 	CANONICAL_TEMPLATES,
 	DocumentsTemplateGrid,
 } from "../documentsView/DocumentsTemplateGrid";
+import {
+	findButtonTags,
+	hasDisabledAttrOnTag,
+	hasDisabledButtonAttr,
+} from "./helpers/htmlButtonAssertions.js";
 
 const EMOJI_REGEX =
 	/[\u{1F300}-\u{1F6FF}\u{1F900}-\u{1F9FF}\u{2600}-\u{26FF}\u{2700}-\u{27BF}]/u;
@@ -77,14 +82,20 @@ describe("DocumentsTemplateGrid Modular Red Team Suite", () => {
 			}),
 		);
 
-		// Button anchor must NOT be disabled
-		assert.ok(
-			html.includes('data-testid="btn-create-selected-document"'),
-			"Must include btn-create-selected-document",
+		// Button anchor must exist and must NOT carry a real disabled attribute
+		const createBtnTag = findButtonTags(html).find((tag) =>
+			tag.includes('data-testid="btn-create-selected-document"'),
 		);
-		assert.ok(
-			!html.includes('disabled="" data-testid="btn-create-selected-document"'),
+		assert.ok(createBtnTag, "Must include btn-create-selected-document button tag");
+		assert.equal(
+			hasDisabledAttrOnTag(createBtnTag),
+			false,
 			"Anchor button must never be disabled",
+		);
+		assert.equal(
+			hasDisabledButtonAttr(html),
+			false,
+			"No button in DocumentsTemplateGrid must be disabled",
 		);
 
 		// Zero cartoon emojis
@@ -127,21 +138,40 @@ describe("DocumentsTemplateGrid Modular Red Team Suite", () => {
 	});
 
 	it("4. Filtering by category and search query narrows rendered document templates accurately", () => {
-		const html = renderToStaticMarkup(
+		const intakeHtml = renderToStaticMarkup(
 			createElement(DocumentsTemplateGrid, {
 				selectedDocumentKind: "informed_consent_therapy",
 				onSelectDocumentKind: () => {},
 				onCreateDocument: () => {},
 				onOpenFocusEditor: () => {},
-				activeCategoryTab: "consents",
+				activeCategoryTab: "intake",
 				searchQuery: "ИДС",
 			}),
 		);
 
-		assert.ok(html.includes("informed_consent") || html.includes("ИДС"), "Consent search must render consent templates");
+		// Count rendered desktop article cards (excludes always-mounted hidden DenteSelect options)
+		const intakeCardMatches = intakeHtml.match(/<article[^>]*class="document-template-card\b/g) ?? [];
+		assert.ok(intakeCardMatches.length > 0, "Expected matching intake ИДС cards to render");
+		assert.equal(intakeHtml.includes("ничего не найдено"), false, "Matching query must not show empty state");
+
+		const financeHtml = renderToStaticMarkup(
+			createElement(DocumentsTemplateGrid, {
+				selectedDocumentKind: "informed_consent_therapy",
+				onSelectDocumentKind: () => {},
+				onCreateDocument: () => {},
+				onOpenFocusEditor: () => {},
+				activeCategoryTab: "finance_tax",
+				searchQuery: "ИДС",
+			}),
+		);
+		const financeCardMatches = financeHtml.match(/<article[^>]*class="document-template-card\b/g) ?? [];
+		assert.equal(financeCardMatches.length, 0, "finance_tax must exclude ИДС consent cards");
+		assert.equal(financeHtml.includes("ничего не найдено"), true, "Non-matching category/query must show empty state");
+
 		const categories = new Set(CANONICAL_TEMPLATES.map((t) => t.category));
-		assert.equal(categories.has("consents"), true);
+		assert.equal(categories.has("intake"), true);
 		assert.equal(categories.has("clinical"), true);
-		assert.equal(categories.has("contracts"), true);
+		assert.equal(categories.has("finance_tax"), true);
+		assert.equal(categories.has("certificates_sanpin"), true);
 	});
 });

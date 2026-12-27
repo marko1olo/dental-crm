@@ -18,6 +18,7 @@ import {
 	calculateProcedureDeductionSummary,
 	generateSanpinClassBWasteRecords,
 	getCanonicalProcedureRecipe,
+	normalizeInventoryMaterialId,
 	resolveProcedureDeductionItems,
 } from "../materialsAutoDeductionSsot.js";
 
@@ -101,15 +102,27 @@ describe("Materials Auto-Deduction SSOT (Order 804n & SanPiN 2.1.3684-21)", () =
 	it("содержит исчерпывающие рецепты ключевых стоматологических процедур", () => {
 		assert.ok(CANONICAL_PROCEDURE_RECIPES.length >= 6);
 
-		const anes = getCanonicalProcedureRecipe("A11.07.012");
-		assert.ok(anes, "Должен быть рецепт анестезии A11.07.012");
+		const anes = getCanonicalProcedureRecipe("B01.003.004.005");
+		assert.ok(anes, "Должен быть рецепт инфильтрационной анестезии B01.003.004.005");
 		assert.equal(anes.category, "anesthetic");
 		assert.ok(anes.items.some((i) => i.inventoryItemId === "mat-anes-art-100k"));
 		assert.ok(anes.items.some((i) => i.inventoryItemId === "mat-anes-needle-30g"));
+		assert.equal(getCanonicalProcedureRecipe("A11.07.012"), undefined, "A11.07.012 — глубокое фторирование, не анестезия");
+		assert.equal(getCanonicalProcedureRecipe("A16.07.004"), undefined, "A16.07.004 — коронка, не анестезия");
+		assert.equal(getCanonicalProcedureRecipe("A16.07.006"), undefined, "A16.07.006 — протезирование на имплантате, не удаление");
+		assert.equal(getCanonicalProcedureRecipe("A16.07.002.001"), undefined, "A16.07.002.001 — цементная пломба, не нанокомпозит");
+
+		const brandRe = /\b(Filtek|Estelite|Single Bond|Sof-Lex|ProTaper|WaveOne|AH Plus|Альвостаз|Спонгостан|Викрил|Air-Flow|Cleanic|Detartrine|OptraGate|Fluor Protector)\b/i;
+		for (const recipe of CANONICAL_PROCEDURE_RECIPES) {
+			assert.ok(!brandRe.test(recipe.titleRu), `Бренд в названии рецепта ${recipe.code804n}: ${recipe.titleRu}`);
+			for (const item of recipe.items) {
+				assert.ok(!brandRe.test(item.nameRu), `Бренд в материале ${recipe.code804n}: ${item.nameRu}`);
+			}
+		}
 
 		const caries = getCanonicalProcedureRecipe("A16.07.002.011");
 		assert.ok(caries, "Должен быть рецепт пломбирования A16.07.002.011");
-		assert.ok(caries.items.some((i) => i.inventoryItemId === "mat-composite-filtek"));
+		assert.ok(caries.items.some((i) => i.inventoryItemId === "mat-composite-nanohybrid"));
 
 		const endo = getCanonicalProcedureRecipe("A16.07.030");
 		assert.ok(endo, "Должен быть рецепт эндодонтии A16.07.030");
@@ -117,7 +130,16 @@ describe("Materials Auto-Deduction SSOT (Order 804n & SanPiN 2.1.3684-21)", () =
 
 		const extraction = getCanonicalProcedureRecipe("A16.07.001");
 		assert.ok(extraction, "Должен быть рецепт удаления A16.07.001");
-		assert.ok(extraction.items.some((i) => i.inventoryItemId === "mat-hemo-alvostaz"));
+		assert.ok(extraction.items.some((i) => i.inventoryItemId === "mat-hemostatic-sponge"));
+
+		assert.equal(normalizeInventoryMaterialId("mat-composite-filtek"), "mat-composite-nanohybrid");
+		assert.equal(normalizeInventoryMaterialId("mat-niti-protaper"), "mat-niti-rotary-file");
+		assert.equal(normalizeInventoryMaterialId("mat-sealer-ah-plus"), "mat-endo-sealer-epoxy");
+		assert.equal(normalizeInventoryMaterialId("mat-hemo-alvostaz"), "mat-hemostatic-sponge");
+		assert.equal(normalizeInventoryMaterialId("mat-suture-vicryl-40"), "mat-suture-polyglactin-40");
+		assert.equal(normalizeInventoryMaterialId("mat-prophy-paste-cleanic"), "mat-prophy-paste");
+		assert.equal(normalizeInventoryMaterialId("mat-optragate-regular"), "mat-lip-cheek-retractor");
+		assert.equal(normalizeInventoryMaterialId("mat-custom-item"), "mat-custom-item");
 
 		const implant = getCanonicalProcedureRecipe("A16.07.054");
 		assert.ok(implant, "Должен быть рецепт имплантации A16.07.054");
@@ -137,7 +159,7 @@ describe("Materials Auto-Deduction SSOT (Order 804n & SanPiN 2.1.3684-21)", () =
 
 		// 2 поверхности при кариесе
 		const cariesItems = resolveProcedureDeductionItems("A16.07.002.011", { surfaceCount: 2 });
-		const composite = cariesItems.find((i) => i.inventoryItemId === "mat-composite-filtek");
+		const composite = cariesItems.find((i) => i.inventoryItemId === "mat-composite-nanohybrid");
 		assert.ok(composite);
 		assert.equal(composite.standardQuantity, 0.4); // 0.2г * 2 поверхности = 0.4г
 	});
@@ -170,7 +192,8 @@ describe("Materials Auto-Deduction SSOT (Order 804n & SanPiN 2.1.3684-21)", () =
 		assert.equal(summary.overdraftItemCount, 1);
 		assert.equal(summary.overdraftLines[0]?.inventoryItemId, "mat-anes-art-100k");
 		assert.equal(summary.overdraftLines[0]?.overdraftDeficitQuantity, 1);
-		assert.ok(summary.softWarningMessageRu?.includes("мягкий овердрафт"));
+		assert.ok(summary.softWarningMessageRu?.includes("списание пройдёт в минус"));
+		assert.ok(!/мягкий овердрафт/i.test(summary.softWarningMessageRu ?? ""));
 		assert.equal(summary.totalCostKopecks, 18000);
 		assert.equal(summary.totalCostRub, 180);
 	});
@@ -196,7 +219,7 @@ describe("Materials Auto-Deduction SSOT (Order 804n & SanPiN 2.1.3684-21)", () =
 				},
 			],
 			{
-				procedureCode804n: "A11.07.012",
+				procedureCode804n: "B01.003.004.005",
 				procedureTitleRu: "Анестезия инфильтрационная",
 				doctorName: "Д-р Иванов А.С.",
 				patientName: "Сидоров В.П.",

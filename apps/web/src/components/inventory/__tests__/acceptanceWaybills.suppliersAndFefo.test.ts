@@ -46,13 +46,13 @@ describe("AcceptanceWaybills: Canonical Suppliers & Templates", () => {
 	it("содержит стоматологические материалы с правильными ставками НДС", () => {
 		assert.ok(CANONICAL_DENTAL_MATERIAL_TEMPLATES.length >= 6);
 
-		const septanest = CANONICAL_DENTAL_MATERIAL_TEMPLATES.find((t) => t.name.includes("Септанест"));
-		assert.ok(septanest);
-		assert.equal(septanest.vatRate, 0);
+		const articaine = CANONICAL_DENTAL_MATERIAL_TEMPLATES.find((t) => t.name.includes("Артикаин"));
+		assert.ok(articaine);
+		assert.equal(articaine.vatRate, 0);
 
-		const filtek = CANONICAL_DENTAL_MATERIAL_TEMPLATES.find((t) => t.name.includes("Filtek"));
-		assert.ok(filtek);
-		assert.equal(filtek.vatRate, 0);
+		const composite = CANONICAL_DENTAL_MATERIAL_TEMPLATES.find((t) => t.name.includes("Композит универсальный"));
+		assert.ok(composite);
+		assert.equal(composite.vatRate, 0);
 
 		const gloves = CANONICAL_DENTAL_MATERIAL_TEMPLATES.find((t) => t.name.includes("Перчатки"));
 		assert.ok(gloves);

@@ -9,6 +9,7 @@ import assert from "node:assert/strict";
 import React from "react";
 import { renderToString } from "react-dom/server";
 import { describe, it } from "node:test";
+import { hasDisabledButtonAttr } from "../../../tests/helpers/htmlButtonAssertions.js";
 
 const expect = (actual: unknown) => ({
 	toBe: (expected: unknown) => assert.strictEqual(actual, expected),
@@ -55,9 +56,8 @@ describe("TelephonyStudioModal & SSOT Architecture", () => {
 	it("MANDATE 8e (Doctor Autonomy): ZERO disabled buttons on active studio view", () => {
 		const html = renderToString(<TelephonyStudioModal isOpen={true} onClose={() => {}} />);
 
-		// Check for disabled="" or disabled attribute on buttons
-		const disabledMatches = html.match(/<button[^>]*\sdisabled(?:=""|=|\s|>)[^>]*>/gi);
-		expect(disabledMatches).toBeNull();
+		// Parses real boolean disabled attribute outside quoted attribute values (e.g., Tailwind disabled:opacity-45)
+		expect(hasDisabledButtonAttr(html)).toBe(false);
 	});
 
 	it("MANDATE 8am (Single CTA Law): Exactly ONE primary CTA button with var(--teal) styling", () => {

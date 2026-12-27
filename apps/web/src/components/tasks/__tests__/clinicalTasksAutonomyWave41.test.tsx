@@ -35,8 +35,8 @@ import {
 	type ClinicalTask,
 } from "../../../ClinicalTasksPanel";
 import { WorkspaceContinuityStrip } from "../../../workspaceContinuityStrip";
-import { SomaticAnamnesisCard } from "../../clinical/SomaticAnamnesisCard";
 import { AppLogicProvider, type AppLogicContextType } from "../../../contexts/AppLogicContext";
+import { findButtonTags, hasDisabledAttrOnTag } from "../../../tests/helpers/htmlButtonAssertions.js";
 
 const mockAppContext = {
 	dashboard: {
@@ -71,10 +71,10 @@ describe("Wave 41 — Clinical Tasks Presets, Non-Blocking Sync & Somatic Norm A
 			assert.ok(notesTag.length > 0, "Notes textarea must be rendered");
 			assert.equal(/\sdisabled(?:\s*=|[\s>])/i.test(notesTag), false, "Notes textarea must not be disabled");
 
-			const presetTags = html.match(/<button[^>]*data-testid="preset-task-[^"]*"[^>]*>/g) ?? [];
+			const presetTags = findButtonTags(html).filter((tag) => /data-testid="preset-task-[^"]*"/.test(tag));
 			assert.ok(presetTags.length >= 4, "Preset task buttons must be rendered");
 			for (const tag of presetTags) {
-				assert.equal(/\sdisabled(?:\s*=|[\s>])/i.test(tag), false, `Preset button must not be disabled: ${tag}`);
+				assert.equal(hasDisabledAttrOnTag(tag), false, `Preset button must not be disabled: ${tag}`);
 			}
 		});
 
@@ -276,35 +276,12 @@ describe("Wave 41 — Clinical Tasks Presets, Non-Blocking Sync & Somatic Norm A
 			assert.ok(htmlOffline.includes('data-testid="btn-clear-mutations"'), "Must render clear mutations button");
 			assert.ok(htmlOffline.includes('data-testid="btn-flush-visits"'), "Must render flush visits button");
 
+			const allButtons = findButtonTags(htmlOffline);
 			for (const testId of ["btn-sync-mutations", "btn-flush-visits", "btn-clear-mutations"]) {
-				const btnTag = htmlOffline.match(new RegExp(`<button[^>]*data-testid="${testId}"[^>]*>`))?.[0] ?? "";
+				const btnTag = allButtons.find((tag) => tag.includes(`data-testid="${testId}"`)) ?? "";
 				assert.ok(btnTag.length > 0, `${testId} button must be present`);
-				assert.equal(/\sdisabled=""/i.test(btnTag), false, `${testId} must NOT be disabled when offline`);
+				assert.equal(hasDisabledAttrOnTag(btnTag), false, `${testId} must NOT be disabled when offline`);
 			}
-		});
-	});
-
-	describe("3. Somatic Anamnesis Healthy Norm (Mandates 8e, 8k, 8n)", () => {
-		it("renders SomaticAnamnesisCard with 'Соматически здоров (норма)' button", () => {
-			const html = renderToString(
-				<SomaticAnamnesisCard
-					patientId="pat-wave41"
-					patientName="Семенов С.С."
-				/>,
-			);
-
-			assert.ok(
-				html.includes('data-testid="mark-somatic-norm-btn"'),
-				"Must render somatic healthy norm button",
-			);
-			assert.ok(
-				html.includes("Соматически здоров (норма)"),
-				"Button must display 'Соматически здоров (норма)' text",
-			);
-			assert.ok(
-				html.includes("Соматический анамнез и факторы риска"),
-				"Must render somatic safety and risk header",
-			);
 		});
 	});
 

@@ -15,6 +15,7 @@ import { TelephonyHeaderCapsule } from "../../telephony/headerCapsule/TelephonyH
 import { AudioStreamManager } from "../../audio/AudioStreamManager";
 import { UnifiedAudioClient } from "../../../services/voice/UnifiedAudioClient";
 import { useAppStore } from "../../../store/appStore";
+import { hasDisabledButtonAttr } from "../../../tests/helpers/htmlButtonAssertions.js";
 
 describe("Voice Assistant & Telephony Autonomy Inquisition (Mandates 8c, 8d, 8e, 8i, 8k, 8s)", () => {
 	describe("1. Solo Doctor Autonomy & Clinical Diary Notes (Mandates 8e, 8s)", () => {
@@ -67,7 +68,7 @@ describe("Voice Assistant & Telephony Autonomy Inquisition (Mandates 8c, 8d, 8e,
 			assert.ok(html.includes("Зуб 36"));
 			assert.equal(html.includes("Раздел: complaint"), false, "Сырой английский enum не должен утекать в UI");
 			assert.equal(html.includes("Раздел: treatmentPlan"), false, "Сырой английский enum не должен утекать в UI");
-			assert.equal(html.includes('disabled=""'), false, "Primary CTA врача не должен быть disabled");
+			assert.equal(hasDisabledButtonAttr(html), false, "Primary CTA врача не должен быть disabled");
 		});
 	});
 

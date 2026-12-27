@@ -1,6 +1,6 @@
 /**
  * @file endoBomSeeds.ts
- * Агрегатор техкарт эндодонтии (1-, 2-, 3- и 4-канальные зубы, Минздрав 804н) (Мандат 8b).
+ * Агрегатор техкарт эндодонтии (1-, 2-, 3- и 4-канальные зубы).
  */
 
 import { ENDO_SINGLE_CANAL_BOM_SEEDS } from "./endoSingleCanalBomSeeds.js";

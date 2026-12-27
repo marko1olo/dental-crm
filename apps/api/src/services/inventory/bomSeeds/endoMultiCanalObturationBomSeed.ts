@@ -7,10 +7,10 @@ import type { DefaultBomProcedureSeed } from "./types.js";
 
 export const ENDO_MULTI_CANAL_OBTURATING_BOM_SEED: DefaultBomProcedureSeed = {
 	serviceCode: "A16.07.008.003",
-	serviceTitle: "Пломбирование корневых каналов трехканального зуба (3 канала)",
+	serviceTitle: "Закрытие перфорации стенки корневого канала зуба",
 	serviceCategory: "therapy",
 	specialty: "therapist",
-	basePriceRub: 9500,
+	basePriceKopecks: 950000,
 	durationMinutes: 45,
 	materials: [
 		{
@@ -18,7 +18,7 @@ export const ENDO_MULTI_CANAL_OBTURATING_BOM_SEED: DefaultBomProcedureSeed = {
 			category: "endo",
 			unit: "г",
 			quantityToDeduct: 0.3,
-			defaultUnitCostRub: 4800,
+			defaultUnitCostKopecks: 480000,
 			defaultStockQty: 20,
 			criticalThreshold: 2,
 		},
@@ -27,7 +27,7 @@ export const ENDO_MULTI_CANAL_OBTURATING_BOM_SEED: DefaultBomProcedureSeed = {
 			category: "endo",
 			unit: "шт.",
 			quantityToDeduct: 3,
-			defaultUnitCostRub: 60,
+			defaultUnitCostKopecks: 6000,
 			defaultStockQty: 300,
 			criticalThreshold: 30,
 		},
@@ -36,7 +36,7 @@ export const ENDO_MULTI_CANAL_OBTURATING_BOM_SEED: DefaultBomProcedureSeed = {
 			category: "endo",
 			unit: "шт.",
 			quantityToDeduct: 9,
-			defaultUnitCostRub: 15,
+			defaultUnitCostKopecks: 1500,
 			defaultStockQty: 400,
 			criticalThreshold: 50,
 		},
@@ -45,7 +45,7 @@ export const ENDO_MULTI_CANAL_OBTURATING_BOM_SEED: DefaultBomProcedureSeed = {
 			category: "ppe",
 			unit: "пары",
 			quantityToDeduct: 2,
-			defaultUnitCostRub: 35,
+			defaultUnitCostKopecks: 3500,
 			defaultStockQty: 500,
 			criticalThreshold: 50,
 		},

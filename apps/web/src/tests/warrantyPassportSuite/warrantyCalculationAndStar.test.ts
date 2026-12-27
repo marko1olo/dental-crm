@@ -136,15 +136,31 @@ test("Dental Materials Catalog & VITA Shades: completeness and references", () =
 	assert.ok(VITA_SHADES.includes("BL1"));
 	assert.ok(VITA_SHADES.includes("Universal / Omnichroma"));
 
-	const emax = DENTAL_MATERIALS_CATALOG.find((m) => m.name.includes("e.max"));
-	assert.ok(emax);
-	assert.equal(emax.requiresLotNumber, true);
-	assert.equal(emax.category, "ceramic_crown_veneer");
+	const ceramic = DENTAL_MATERIALS_CATALOG.find((m) => m.name.includes("дисиликат лития"));
+	assert.ok(ceramic);
+	assert.equal(ceramic.requiresLotNumber, true);
+	assert.equal(ceramic.category, "ceramic_crown_veneer");
 
-	const straumann = DENTAL_MATERIALS_CATALOG.find((m) => m.name.includes("Straumann"));
-	assert.ok(straumann);
-	assert.equal(straumann.requiresLotNumber, true);
-	assert.equal(straumann.category, "implant_fixture");
+	const implant = DENTAL_MATERIALS_CATALOG.find((m) => m.category === "implant_fixture");
+	assert.ok(implant);
+	assert.equal(implant.requiresLotNumber, true);
+	assert.equal(implant.category, "implant_fixture");
+
+	const brandRe = /\b(Filtek|Estelite|AH Plus|3M ESPE|Straumann|Osstem|Dentium|Katana|E\.max|Ivoclar|Tokuyama|Dentsply|Protemp|Luxatemp|Ribbond|Ormco|Invisalign|Damon)\b/i;
+	for (const preset of getAllWarrantyPresets()) {
+		assert.ok(!brandRe.test(preset.title), `Бренд в заголовке пресета ${preset.category}: ${preset.title}`);
+		assert.ok(!brandRe.test(preset.shortTitle), `Бренд в коротком заголовке ${preset.category}: ${preset.shortTitle}`);
+		for (const mat of preset.recommendedMaterials) {
+			assert.ok(!brandRe.test(mat), `Бренд в recommendedMaterials ${preset.category}: ${mat}`);
+		}
+		for (const maker of preset.popularManufacturers) {
+			assert.ok(!brandRe.test(maker), `Бренд в popularManufacturers ${preset.category}: ${maker}`);
+		}
+	}
+	for (const mat of DENTAL_MATERIALS_CATALOG) {
+		assert.ok(!brandRe.test(mat.name), `Бренд в каталоге материалов ${mat.id}: ${mat.name}`);
+		assert.ok(!brandRe.test(mat.manufacturer), `Бренд в производителе ${mat.id}: ${mat.manufacturer}`);
+	}
 });
 
 test("Date Calculations: Month additions, leap years and Russian formatting", () => {

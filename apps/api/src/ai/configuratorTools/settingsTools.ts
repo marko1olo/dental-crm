@@ -489,11 +489,24 @@ export async function inspectIntegrationSetupReadiness(
 		explicitSpec?.area ??
 		"general_settings";
 
-	const selectedProviders = selectProvidersForInspection({
-		providerSlug: effectiveSlug,
-		targetArea: effectiveArea,
-		includeAllProviders: input.includeAllProviders === true,
-	});
+	const loweredEarly = (input.naturalRequest ?? "").toLowerCase();
+	const wantsMobileAdminNoVpbx =
+		/(?:без\s+(?:ватс|атс|ip[- ]?телефон)|нет\s+(?:ватс|атс|телефони)|мобил[аеуоыь]|смартфон|обычн\p{L}*\s+телефон)/iu.test(
+			loweredEarly,
+		) &&
+		/(?:ватс|атс|телефон|звонк|админ|мобил|смартфон)/iu.test(loweredEarly);
+	const wantsUncertainTaxation =
+		/(?:сно|налог|усн|осно|патент)/i.test(loweredEarly) &&
+		/(?:не\s+(?:выбран|знаем|определ|уверен)|пока\s+не|уточн|какую|не\s+задан)/i.test(
+			loweredEarly,
+		);
+	const selectedProviders = wantsMobileAdminNoVpbx
+		? []
+		: selectProvidersForInspection({
+				providerSlug: effectiveSlug,
+				targetArea: effectiveArea,
+				includeAllProviders: input.includeAllProviders === true,
+			});
 
 	const settingKeysToRead = new Set<string>();
 	for (const spec of selectedProviders) {
@@ -512,6 +525,12 @@ export async function inspectIntegrationSetupReadiness(
 		for (const key of REMINDERS_CADENCE_SETTING_KEYS) {
 			settingKeysToRead.add(key);
 		}
+	}
+	if (wantsUncertainTaxation) {
+		settingKeysToRead.add("finance.tax.system");
+	}
+	if (wantsMobileAdminNoVpbx) {
+		settingKeysToRead.add("integrations.telephony.provider");
 	}
 	const includeMedflex = selectedProviders.some(
 		(spec) => spec.storageKind === "medflex_table",
@@ -549,20 +568,27 @@ export async function inspectIntegrationSetupReadiness(
 	const containsInlineSecret = Boolean(decisionIntent?.containsInlineSecret);
 	const requireSecretVaultForm = Boolean(
 		containsInlineSecret ||
-			decisionIntent?.requireSecretVaultForm ||
-			providers.some((p) => p.missingSecretKeys.length > 0),
+			(!wantsMobileAdminNoVpbx &&
+				(decisionIntent?.requireSecretVaultForm ||
+					providers.some((p) => p.missingSecretKeys.length > 0))),
 	);
 	const requireHardLock = Boolean(
 		containsInlineSecret ||
 			requireSecretVaultForm ||
-			decisionIntent?.requireHardLock !== false ||
-			providers.length > 0,
+			(!wantsMobileAdminNoVpbx &&
+				(decisionIntent?.requireHardLock !== false || providers.length > 0)),
 	);
 
 	let guidanceRu = "Готов чеклист настроек.";
 	if (containsInlineSecret) {
 		guidanceRu =
 			"Обнаружен ключ или пароль прямо в тексте запроса — во внешнюю проверку строка не отправлялась. Откройте защищённую форму request_secret_input, чтобы сохранить секрет в шифрованном сейфе.";
+	} else if (wantsMobileAdminNoVpbx) {
+		guidanceRu =
+			"Режим работы администратора с мобильного телефона без ВАТС поддерживается: оставьте параметр «integrations.telephony.provider» в значении \"none\" (ключи ВАТС не нужны). Записывайте пациентов вручную и ведите напоминания в мессенджерах или по SMS.";
+	} else if (wantsUncertainTaxation) {
+		guidanceRu =
+			"Систему налогообложения клиники нельзя подставлять автоматически. Уточните у владельца или бухгалтера точный режим («usn_income», «usn_income_expense», «osn» или «psn») и ставку НДС перед настройкой «finance.tax.system» и пробитием чеков.";
 	} else if (providers.length === 1 && providers[0]) {
 		const p = providers[0];
 		if (p.specStatus === "unsupported_local_protocol" || p.specStatus === "closed_partner_spec") {

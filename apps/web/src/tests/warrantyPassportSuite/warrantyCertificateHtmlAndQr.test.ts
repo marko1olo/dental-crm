@@ -194,7 +194,7 @@ test("Mandate 8e: Warranty Defect Templates completeness & clinical presets", ()
 	// 1. Выпадение / скол пломбы
 	const fillingLoss = WARRANTY_DEFECT_TEMPLATES.filling_loss;
 	assert.ok(fillingLoss.title.includes("пломб"));
-	assert.ok(fillingLoss.defaultMaterials.some((m) => m.name.includes("Filtek") || m.name.includes("композит")));
+	assert.ok(fillingLoss.defaultMaterials.some((m) => m.name.toLowerCase().includes("композит")));
 
 	// 2. Расцементировка коронки
 	const crownDecem = WARRANTY_DEFECT_TEMPLATES.crown_decementation;

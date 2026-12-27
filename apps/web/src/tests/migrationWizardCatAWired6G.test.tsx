@@ -12,9 +12,10 @@ import type {
 	MigrationQuarantineItem,
 	MigrationRunSummary,
 } from "@dental/shared";
+import assert from "node:assert/strict";
+import { afterEach, describe, it } from "node:test";
 import React from "react";
 import { renderToStaticMarkup } from "react-dom/server";
-import { afterEach, describe, expect, it, vi } from "vitest";
 import { MigrationWizard } from "../components/settings/MigrationWizard";
 import {
 	MigrationRunHistoryPanel,
@@ -43,6 +44,7 @@ import {
 	persistActiveMigrationBundleId,
 	readStoredActiveMigrationBundleId,
 } from "../components/settings/migrationModules/useMigrationHistoryState";
+import { hasDisabledButtonAttr } from "./helpers/htmlButtonAssertions.js";
 
 const FORBIDDEN_COPY_PATTERNS = [
 	/\bUUID\b/i,
@@ -67,9 +69,9 @@ function assertCleanCopy(html: string): void {
 		.replace(/\s+/g, " ")
 		.trim();
 	for (const pattern of FORBIDDEN_COPY_PATTERNS) {
-		expect(visibleText).not.toMatch(pattern);
+		assert.doesNotMatch(visibleText, pattern);
 	}
-	expect(html).not.toContain('disabled=""');
+	assert.equal(hasDisabledButtonAttr(html), false);
 }
 
 const VALID_BUNDLE_ID = "0195a000-0000-7000-8000-000000000099";
@@ -182,13 +184,12 @@ const originalFetch = globalThis.fetch;
 
 afterEach(() => {
 	globalThis.fetch = originalFetch;
-	vi.restoreAllMocks();
 });
 
 describe("Category-A migration API clients & Zod contracts", () => {
 	it("fetches worker status and rejects malformed payloads or HTTP errors", async () => {
 		const requestedUrls: string[] = [];
-		globalThis.fetch = vi.fn(async (input) => {
+		globalThis.fetch = async (input) => {
 			requestedUrls.push(String(input));
 			return new Response(
 				JSON.stringify({
@@ -202,76 +203,77 @@ describe("Category-A migration API clients & Zod contracts", () => {
 				}),
 				{ status: 200, headers: { "Content-Type": "application/json" } },
 			);
-		});
+		};
 
 		const status = await getMigrationWorkerStatusApi();
-		expect(requestedUrls[0]).toContain("/api/migration/worker/status");
-		expect(status.running).toBe(true);
-		expect(status.activeRunId).toBeNull();
-		expect(status.processed).toBe(4);
+		assert.ok(requestedUrls[0]?.includes("/api/migration/worker/status"));
+		assert.equal(status.running, true);
+		assert.equal(status.activeRunId, null);
+		assert.equal(status.processed, 4);
 
-		globalThis.fetch = vi.fn(
-			async () =>
-				new Response(JSON.stringify({ message: "Временно недоступно" }), {
-					status: 503,
-					headers: { "Content-Type": "application/json" },
-				}),
+		globalThis.fetch = async () =>
+			new Response(JSON.stringify({ message: "Временно недоступно" }), {
+				status: 503,
+				headers: { "Content-Type": "application/json" },
+			});
+		await assert.rejects(
+			async () => await getMigrationWorkerStatusApi(),
+			(err: unknown) => {
+				assert.ok(err instanceof MigrationHttpError);
+				assert.equal(err.name, "MigrationHttpError");
+				assert.equal(err.status, 503);
+				return true;
+			},
 		);
-		await expect(getMigrationWorkerStatusApi()).rejects.toMatchObject({
-			name: "MigrationHttpError",
-			status: 503,
-		});
 
-		globalThis.fetch = vi.fn(
-			async () =>
-				new Response(JSON.stringify({ worker: { running: "yes" } }), {
-					status: 200,
-					headers: { "Content-Type": "application/json" },
-				}),
-		);
-		await expect(getMigrationWorkerStatusApi()).rejects.toThrow(
-			"некорректный формат",
+		globalThis.fetch = async () =>
+			new Response(JSON.stringify({ worker: { running: "yes" } }), {
+				status: 200,
+				headers: { "Content-Type": "application/json" },
+			});
+		await assert.rejects(
+			async () => await getMigrationWorkerStatusApi(),
+			/некорректный формат/,
 		);
 	});
 
 	it("fetches runs history and handles empty and populated responses", async () => {
-		globalThis.fetch = vi.fn(
-			async () =>
-				new Response(JSON.stringify({ runs: sampleRuns }), {
-					status: 200,
-					headers: { "Content-Type": "application/json" },
-				}),
-		);
+		globalThis.fetch = async () =>
+			new Response(JSON.stringify({ runs: sampleRuns }), {
+				status: 200,
+				headers: { "Content-Type": "application/json" },
+			});
 		const runs = await listMigrationRunsApi();
-		expect(runs).toHaveLength(2);
-		expect(runs[0]?.runId).toBe(VALID_RUN_ID);
-		expect(runs[0]?.quarantinedRows).toBe(3);
+		assert.equal(runs.length, 2);
+		assert.equal(runs[0]?.runId, VALID_RUN_ID);
+		assert.equal(runs[0]?.quarantinedRows, 3);
 
-		globalThis.fetch = vi.fn(
-			async () =>
-				new Response(JSON.stringify({ runs: [] }), {
-					status: 200,
-					headers: { "Content-Type": "application/json" },
-				}),
-		);
-		expect(await listMigrationRunsApi()).toEqual([]);
+		globalThis.fetch = async () =>
+			new Response(JSON.stringify({ runs: [] }), {
+				status: 200,
+				headers: { "Content-Type": "application/json" },
+			});
+		assert.deepEqual(await listMigrationRunsApi(), []);
 
-		globalThis.fetch = vi.fn(
-			async () =>
-				new Response(JSON.stringify({ message: "Требуется вход в систему" }), {
-					status: 401,
-					headers: { "Content-Type": "application/json" },
-				}),
+		globalThis.fetch = async () =>
+			new Response(JSON.stringify({ message: "Требуется вход в систему" }), {
+				status: 401,
+				headers: { "Content-Type": "application/json" },
+			});
+		await assert.rejects(
+			async () => await listMigrationRunsApi(),
+			(err: unknown) => {
+				assert.ok(err instanceof MigrationHttpError);
+				assert.equal(err.name, "MigrationHttpError");
+				assert.equal(err.status, 401);
+				return true;
+			},
 		);
-		await expect(listMigrationRunsApi()).rejects.toMatchObject({
-			name: "MigrationHttpError",
-			status: 401,
-		});
 	});
 
 	it("fetches run quarantine rows, encodes cursor/limit, and surfaces 404 via MigrationHttpError", async () => {
 		const requestedUrls: string[] = [];
-		globalThis.fetch = vi.fn(async (input) => {
+		globalThis.fetch = async (input) => {
 			requestedUrls.push(String(input));
 			return new Response(
 				JSON.stringify({
@@ -281,75 +283,76 @@ describe("Category-A migration API clients & Zod contracts", () => {
 				}),
 				{ status: 200, headers: { "Content-Type": "application/json" } },
 			);
-		});
+		};
 		const page = await getMigrationRunQuarantineApi(VALID_RUN_ID, {
 			limit: 50,
 			cursor: "cur-1",
 		});
-		expect(requestedUrls[0]).toContain(
-			`/api/migration/runs/${VALID_RUN_ID}/quarantine?limit=50&cursor=cur-1`,
+		assert.ok(
+			requestedUrls[0]?.includes(
+				`/api/migration/runs/${VALID_RUN_ID}/quarantine?limit=50&cursor=cur-1`,
+			),
 		);
-		expect(page.items).toHaveLength(1);
-		expect(page.cursor).toBe("cur-2");
+		assert.equal(page.items.length, 1);
+		assert.equal(page.cursor, "cur-2");
 
-		globalThis.fetch = vi.fn(
-			async () =>
-				new Response(JSON.stringify({ message: "Прогон переноса не найден." }), {
-					status: 404,
-					headers: { "Content-Type": "application/json" },
-				}),
-		);
+		globalThis.fetch = async () =>
+			new Response(JSON.stringify({ message: "Прогон переноса не найден." }), {
+				status: 404,
+				headers: { "Content-Type": "application/json" },
+			});
 		let caught: unknown = null;
 		try {
 			await getMigrationRunQuarantineApi(VALID_RUN_ID);
 		} catch (err: unknown) {
 			caught = err;
 		}
-		expect(caught).toBeInstanceOf(MigrationHttpError);
-		expect((caught as MigrationHttpError).status).toBe(404);
+		assert.ok(caught instanceof MigrationHttpError);
+		assert.equal(caught.status, 404);
 	});
 
 	it("restores bundle detail and surfaces 404 when saved bundle no longer exists", async () => {
-		globalThis.fetch = vi.fn(
-			async () =>
-				new Response(JSON.stringify(sampleBundleDetail), {
-					status: 200,
-					headers: { "Content-Type": "application/json" },
-				}),
-		);
+		globalThis.fetch = async () =>
+			new Response(JSON.stringify(sampleBundleDetail), {
+				status: 200,
+				headers: { "Content-Type": "application/json" },
+			});
 		const detail = await getMigrationBundleDetailApi(VALID_BUNDLE_ID);
-		expect(detail.bundle.id).toBe(VALID_BUNDLE_ID);
-		expect(detail.watermarks).toHaveLength(2);
+		assert.equal(detail.bundle.id, VALID_BUNDLE_ID);
+		assert.equal(detail.watermarks.length, 2);
 
-		globalThis.fetch = vi.fn(
-			async () =>
-				new Response(JSON.stringify({ message: "Пакет не найден." }), {
-					status: 404,
-					headers: { "Content-Type": "application/json" },
-				}),
+		globalThis.fetch = async () =>
+			new Response(JSON.stringify({ message: "Пакет не найден." }), {
+				status: 404,
+				headers: { "Content-Type": "application/json" },
+			});
+		await assert.rejects(
+			async () => await getMigrationBundleDetailApi(VALID_BUNDLE_ID),
+			(err: unknown) => {
+				assert.ok(err instanceof MigrationHttpError);
+				assert.equal(err.status, 404);
+				return true;
+			},
 		);
-		await expect(
-			getMigrationBundleDetailApi(VALID_BUNDLE_ID),
-		).rejects.toMatchObject({ status: 404 });
 	});
 
 	it("fetches watermarks with optional sourceSystem filter and handles empty list", async () => {
 		const requestedUrls: string[] = [];
-		globalThis.fetch = vi.fn(async (input) => {
+		globalThis.fetch = async (input) => {
 			requestedUrls.push(String(input));
 			return new Response(JSON.stringify({ watermarks: sampleWatermarks }), {
 				status: 200,
 				headers: { "Content-Type": "application/json" },
 			});
-		});
+		};
 		const list = await listMigrationWatermarksApi("ident");
-		expect(requestedUrls[0]).toContain("/api/migration/watermarks?sourceSystem=ident");
-		expect(list).toHaveLength(2);
+		assert.ok(requestedUrls[0]?.includes("/api/migration/watermarks?sourceSystem=ident"));
+		assert.equal(list.length, 2);
 	});
 
 	it("inspects server-side imaging file metadata and surfaces 403/422 errors", async () => {
 		const calls: Array<{ url: string; body: string }> = [];
-		globalThis.fetch = vi.fn(async (input, init) => {
+		globalThis.fetch = async (input, init) => {
 			calls.push({
 				url: String(input),
 				body: typeof init?.body === "string" ? init.body : "",
@@ -382,15 +385,15 @@ describe("Category-A migration API clients & Zod contracts", () => {
 				}),
 				{ status: 200, headers: { "Content-Type": "application/json" } },
 			);
-		});
+		};
 
 		const inspected = await inspectMigrationDicomApi("/data/images/study-01.dcm");
-		expect(calls[0]?.url).toContain("/api/migration/dicom/inspect");
-		expect(JSON.parse(calls[0]?.body ?? "{}")).toEqual({
+		assert.ok(calls[0]?.url.includes("/api/migration/dicom/inspect"));
+		assert.deepEqual(JSON.parse(calls[0]?.body ?? "{}"), {
 			filePath: "/data/images/study-01.dcm",
 		});
-		expect(inspected.metadata.patientName).toBe("Петров Сергей Николаевич");
-		expect(inspected.metadata.modality).toBe("CT");
+		assert.equal(inspected.metadata.patientName, "Петров Сергей Николаевич");
+		assert.equal(inspected.metadata.modality, "CT");
 	});
 });
 
@@ -417,14 +420,15 @@ describe("F5 bundle storage helpers and clinicTimezone formatting", () => {
 
 		try {
 			persistActiveMigrationBundleId(VALID_BUNDLE_ID);
-			expect(storageMap.get(ACTIVE_MIGRATION_BUNDLE_STORAGE_KEY)).toBe(
+			assert.equal(
+				storageMap.get(ACTIVE_MIGRATION_BUNDLE_STORAGE_KEY),
 				VALID_BUNDLE_ID,
 			);
-			expect(readStoredActiveMigrationBundleId()).toBe(VALID_BUNDLE_ID);
+			assert.equal(readStoredActiveMigrationBundleId(), VALID_BUNDLE_ID);
 
 			fakeStorage.setItem(ACTIVE_MIGRATION_BUNDLE_STORAGE_KEY, "not-a-uuid");
-			expect(readStoredActiveMigrationBundleId()).toBeNull();
-			expect(storageMap.has(ACTIVE_MIGRATION_BUNDLE_STORAGE_KEY)).toBe(false);
+			assert.equal(readStoredActiveMigrationBundleId(), null);
+			assert.equal(storageMap.has(ACTIVE_MIGRATION_BUNDLE_STORAGE_KEY), false);
 
 			const urlBundleId = "0195a000-0000-7000-8000-000000000077";
 			persistActiveMigrationBundleId(VALID_BUNDLE_ID);
@@ -435,10 +439,10 @@ describe("F5 bundle storage helpers and clinicTimezone formatting", () => {
 					sessionStorage: fakeStorage,
 				},
 			});
-			expect(readStoredActiveMigrationBundleId()).toBe(urlBundleId);
+			assert.equal(readStoredActiveMigrationBundleId(), urlBundleId);
 
 			clearStoredActiveMigrationBundleId();
-			expect(storageMap.has(ACTIVE_MIGRATION_BUNDLE_STORAGE_KEY)).toBe(false);
+			assert.equal(storageMap.has(ACTIVE_MIGRATION_BUNDLE_STORAGE_KEY), false);
 		} finally {
 			Object.defineProperty(globalThis, "window", {
 				configurable: true,
@@ -448,17 +452,19 @@ describe("F5 bundle storage helpers and clinicTimezone formatting", () => {
 	});
 
 	it("formats migration and watermark dates across UTC midnight in clinicTimezone", () => {
-		expect(
+		assert.equal(
 			formatMigrationDate("2026-04-01T22:30:00.000Z", "Europe/Moscow"),
-		).toBe("02.04.2026 01:30");
-		expect(
+			"02.04.2026 01:30",
+		);
+		assert.equal(
 			formatMigrationDate("2026-04-01T22:30:00.000Z", "Asia/Vladivostok"),
-		).toBe("02.04.2026 08:30");
-		expect(formatMigrationDate(null, "Europe/Moscow")).toBe("Дата не указана");
+			"02.04.2026 08:30",
+		);
+		assert.equal(formatMigrationDate(null, "Europe/Moscow"), "Дата не указана");
 
-		expect(computeWatermarkSummary([], "Europe/Moscow")).toBeNull();
+		assert.equal(computeWatermarkSummary([], "Europe/Moscow"), null);
 		const summary = computeWatermarkSummary(sampleWatermarks, "Europe/Moscow");
-		expect(summary).toEqual({
+		assert.deepEqual(summary, {
 			formattedDate: "02.04.2026 01:30",
 			tablesCount: 2,
 			syncedRows: 200,
@@ -471,8 +477,8 @@ describe("Migration UI panels SSR states & clinical copy purity", () => {
 		const html = renderToStaticMarkup(
 			<MigrationWizard clinicTimezone="Europe/Moscow" />,
 		);
-		expect(html).toContain("Перенос базы клиники");
-		expect(html).toContain("История переносов");
+		assert.ok(html.includes("Перенос базы клиники"));
+		assert.ok(html.includes("История переносов"));
 		assertCleanCopy(html);
 	});
 
@@ -488,7 +494,7 @@ describe("Migration UI panels SSR states & clinical copy purity", () => {
 				onInspectQuarantine={() => undefined}
 			/>,
 		);
-		expect(emptyHtml).toContain("Переносов пока не было");
+		assert.ok(emptyHtml.includes("Переносов пока не было"));
 		assertCleanCopy(emptyHtml);
 
 		const errorHtml = renderToStaticMarkup(
@@ -502,7 +508,7 @@ describe("Migration UI panels SSR states & clinical copy purity", () => {
 				onInspectQuarantine={() => undefined}
 			/>,
 		);
-		expect(errorHtml).toContain("Повторить");
+		assert.ok(errorHtml.includes("Повторить"));
 		assertCleanCopy(errorHtml);
 
 		const populatedHtml = renderToStaticMarkup(
@@ -516,12 +522,12 @@ describe("Migration UI panels SSR states & clinical copy purity", () => {
 				onInspectQuarantine={() => undefined}
 			/>,
 		);
-		expect(populatedHtml).toContain("Выгрузка iDent — пациенты");
-		expect(populatedHtml).toContain("02.04.2026");
-		expect(populatedHtml).toContain("08:30");
-		expect(populatedHtml).toContain("Есть замечания");
-		expect(populatedHtml).toContain("К правке (3)");
-		expect(populatedHtml).toContain("Журнал");
+		assert.ok(populatedHtml.includes("Выгрузка iDent — пациенты"));
+		assert.ok(populatedHtml.includes("02.04.2026"));
+		assert.ok(populatedHtml.includes("08:30"));
+		assert.ok(populatedHtml.includes("Есть замечания"));
+		assert.ok(populatedHtml.includes("К правке (3)"));
+		assert.ok(populatedHtml.includes("Журнал"));
 		assertCleanCopy(populatedHtml);
 	});
 
@@ -540,7 +546,7 @@ describe("Migration UI panels SSR states & clinical copy purity", () => {
 				onLoadMore={() => undefined}
 			/>,
 		);
-		expect(emptyHtml).toContain("Все строки перенесены без замечаний");
+		assert.ok(emptyHtml.includes("Все строки перенесены без замечаний"));
 		assertCleanCopy(emptyHtml);
 
 		const notFoundHtml = renderToStaticMarkup(
@@ -557,8 +563,8 @@ describe("Migration UI panels SSR states & clinical copy purity", () => {
 				onLoadMore={() => undefined}
 			/>,
 		);
-		expect(notFoundHtml).toContain("Этот перенос не найден или был удалён.");
-		expect(notFoundHtml).not.toContain("Повторить");
+		assert.ok(notFoundHtml.includes("Этот перенос не найден или был удалён."));
+		assert.equal(notFoundHtml.includes("Повторить"), false);
 		assertCleanCopy(notFoundHtml);
 
 		const rowsHtml = renderToStaticMarkup(
@@ -592,16 +598,16 @@ describe("Migration UI panels SSR states & clinical copy purity", () => {
 				onLoadMore={() => undefined}
 			/>,
 		);
-		expect(rowsHtml).toContain("Нет обязательного поля");
-		expect(rowsHtml).toContain("Не указан номер телефона пациента");
-		expect(rowsHtml).toContain("Не перенесено: 1 · С замечанием: 1");
-		expect(rowsHtml).toContain("Не перенесена");
-		expect(rowsHtml).toContain("С замечанием");
-		expect(rowsHtml).toContain("text-[var(--bad-fg)]");
-		expect(rowsHtml).toContain("Повреждена кодировка");
-		expect(rowsHtml).toContain("Скачать список (CSV)");
-		expect(rowsHtml).toContain("Показать ещё");
-		expect(rowsHtml).toContain("overflow-wrap:anywhere");
+		assert.ok(rowsHtml.includes("Нет обязательного поля"));
+		assert.ok(rowsHtml.includes("Не указан номер телефона пациента"));
+		assert.ok(rowsHtml.includes("Не перенесено: 1 · С замечанием: 1"));
+		assert.ok(rowsHtml.includes("Не перенесена"));
+		assert.ok(rowsHtml.includes("С замечанием"));
+		assert.ok(rowsHtml.includes("text-[var(--bad-fg)]"));
+		assert.ok(rowsHtml.includes("Повреждена кодировка"));
+		assert.ok(rowsHtml.includes("Скачать список (CSV)"));
+		assert.ok(rowsHtml.includes("Показать ещё"));
+		assert.ok(rowsHtml.includes("overflow-wrap:anywhere"));
 		assertCleanCopy(rowsHtml);
 	});
 
@@ -656,12 +662,12 @@ describe("Migration UI panels SSR states & clinical copy purity", () => {
 				onLoadMore={() => undefined}
 			/>,
 		);
-		expect(readOnlyHtml).toContain("«ФИО пациента»");
-		expect(readOnlyHtml).toContain("Скачайте список, исправьте колонку");
-		expect(readOnlyHtml).toContain("Скачать список (CSV)");
-		expect(readOnlyHtml).not.toContain("Исправить записи");
-		expect(readOnlyHtml).not.toContain("fullName");
-		expect(readOnlyHtml).not.toContain("карантин");
+		assert.ok(readOnlyHtml.includes("«ФИО пациента»"));
+		assert.ok(readOnlyHtml.includes("Скачайте список, исправьте колонку"));
+		assert.ok(readOnlyHtml.includes("Скачать список (CSV)"));
+		assert.equal(readOnlyHtml.includes("Исправить записи"), false);
+		assert.equal(readOnlyHtml.includes("fullName"), false);
+		assert.equal(readOnlyHtml.includes("карантин"), false);
 		assertCleanCopy(readOnlyHtml);
 
 		const interactiveHtml = renderToStaticMarkup(
@@ -682,18 +688,18 @@ describe("Migration UI panels SSR states & clinical copy purity", () => {
 				onOpenInteractiveResolver={() => undefined}
 			/>,
 		);
-		expect(interactiveHtml).toContain("Исправить записи");
-		expect(interactiveHtml).toContain("из списка проверки");
+		assert.ok(interactiveHtml.includes("Исправить записи"));
+		assert.ok(interactiveHtml.includes("из списка проверки"));
 		assertCleanCopy(interactiveHtml);
 
 		const csv = buildQuarantineCsv(serverItems, { readOnly: true });
-		expect(csv.startsWith("\uFEFF")).toBe(true);
-		expect(csv).toContain("Не перенесена");
-		expect(csv).toContain("С замечанием");
-		expect(csv).toContain("«ФИО пациента»");
-		expect(csv).not.toContain("fullName");
-		expect(csv).not.toContain("карантин");
-		expect(csv).toContain("\"'=HYPERLINK");
+		assert.equal(csv.startsWith("\uFEFF"), true);
+		assert.ok(csv.includes("Не перенесена"));
+		assert.ok(csv.includes("С замечанием"));
+		assert.ok(csv.includes("«ФИО пациента»"));
+		assert.equal(csv.includes("fullName"), false);
+		assert.equal(csv.includes("карантин"), false);
+		assert.ok(csv.includes("\"'=HYPERLINK"));
 	});
 
 	it("keeps watermark row 0px when empty and renders watermark indicator + inspect toggle when present", () => {
@@ -720,7 +726,7 @@ describe("Migration UI panels SSR states & clinical copy purity", () => {
 		const emptyWatermarkHtml = renderToStaticMarkup(
 			<MigrationSourceChannelPanel {...baseProps} watermarks={[]} />,
 		);
-		expect(emptyWatermarkHtml).not.toContain("migration-watermark-indicator");
+		assert.equal(emptyWatermarkHtml.includes("migration-watermark-indicator"), false);
 		assertCleanCopy(emptyWatermarkHtml);
 
 		const withWatermarkHtml = renderToStaticMarkup(
@@ -729,8 +735,8 @@ describe("Migration UI panels SSR states & clinical copy purity", () => {
 				watermarks={sampleWatermarks}
 			/>,
 		);
-		expect(withWatermarkHtml).toContain("Последняя дозагрузка: 02.04.2026 01:30");
-		expect(withWatermarkHtml).toContain("таблиц: 2");
+		assert.ok(withWatermarkHtml.includes("Последняя дозагрузка: 02.04.2026 01:30"));
+		assert.ok(withWatermarkHtml.includes("таблиц: 2"));
 		assertCleanCopy(withWatermarkHtml);
 
 		const localDbHtml = renderToStaticMarkup(
@@ -740,7 +746,7 @@ describe("Migration UI panels SSR states & clinical copy purity", () => {
 				watermarks={sampleWatermarks}
 			/>,
 		);
-		expect(localDbHtml).toContain("Проверить снимок перед переносом");
+		assert.ok(localDbHtml.includes("Проверить снимок перед переносом"));
 		assertCleanCopy(localDbHtml);
 	});
 });

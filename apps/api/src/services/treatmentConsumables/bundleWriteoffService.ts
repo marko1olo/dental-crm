@@ -68,7 +68,7 @@ export async function quickWriteoffVisitBundle(
 		...item,
 		qty: Number((item.qty * multiplier).toFixed(4)),
 	}));
-	const visitNameRu = VISIT_BUNDLE_NAMES[visitType] || "Терапевтический прием";
+	const visitNameRu = VISIT_BUNDLE_NAMES[visitType] || "Терапевтический приём";
 	const multSuffix = multiplier !== 1 ? ` ×${multiplier}` : "";
 
 	return executeUnifiedStockDeduction(tx, {
@@ -81,8 +81,31 @@ export async function quickWriteoffVisitBundle(
 		idempotencyKey: params.idempotencyKey,
 		reasonPrefix: `Списание клинического набора «${visitNameRu}»${multSuffix}`,
 		successMessageTemplate: (count) =>
-			`Клинический набор «${visitNameRu}»${multSuffix} успешно списан (${count} поз.).`,
+			`Клинический набор «${visitNameRu}»${multSuffix} списан (${count} поз.).`,
 	});
+}
+
+export function resolveOrthopedicVisitType(protocolId: string): QuickWriteoffVisitBundleType {
+	const tokens = new Set(
+		protocolId
+			.toLowerCase()
+			.split(/[^a-zа-яё0-9]+/iu)
+			.filter(Boolean),
+	);
+	if (candidatesMatch(tokens, ["impression", "impressions", "scan", "scans", "opticscan", "оттиск", "скан"])) {
+		return "orthopedics_impression";
+	}
+	if (candidatesMatch(tokens, ["temp", "temporary", "provisional", "luxatemp", "protemp", "временная", "временной"])) {
+		return "orthopedics_temporary";
+	}
+	if (candidatesMatch(tokens, ["cement", "cementation", "permanent", "fixation", "цемент", "фиксация"])) {
+		return "orthopedics_cementation";
+	}
+	return "orthopedics_prep";
+}
+
+function candidatesMatch(tokens: Set<string>, candidates: readonly string[]): boolean {
+	return candidates.some((c) => tokens.has(c));
 }
 
 export async function quickWriteoffOrthopedicProtocol(
@@ -98,15 +121,7 @@ export async function quickWriteoffOrthopedicProtocol(
 	},
 ) {
 	const { protocolId, toothNumber, notes } = params;
-	let visitType: QuickWriteoffVisitBundleType = "orthopedics_prep";
-
-	if (protocolId.includes("impression") || protocolId.includes("scan")) {
-		visitType = "orthopedics_impression";
-	} else if (protocolId.includes("temp") || protocolId.includes("luxatemp") || protocolId.includes("protemp")) {
-		visitType = "orthopedics_temporary";
-	} else if (protocolId.includes("cement") || protocolId.includes("permanent") || protocolId.includes("fixation")) {
-		visitType = "orthopedics_cementation";
-	}
+	const visitType = resolveOrthopedicVisitType(protocolId);
 
 	const toothSuffix = toothNumber ? ` (зуб ${toothNumber})` : "";
 	const combinedNotes = notes

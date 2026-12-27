@@ -4,9 +4,9 @@ import type { ClinicalMaterialDefinition } from "./clinicalWriteoffPresets.js";
 export const CLINICAL_MATERIALS_CATALOG: readonly ClinicalMaterialDefinition[] = [
 	// Анестезия
 	{
-		id: "mat_articaine_ultracain",
-		sku: "ANES-ULTRA-DS",
-		nameRu: "Анестетик артикаиновый 4% с эпинефрином 1:100 000 (Ультракаин Д-С) 1.7 мл",
+		id: "mat_articaine_1_100000",
+		sku: "ANES-ART-100",
+		nameRu: "Анестетик артикаиновый 4% с эпинефрином 1:100 000, 1.7 мл",
 		category: "anesthesia",
 		unit: "карп",
 		okeiCode: "796",
@@ -32,7 +32,7 @@ export const CLINICAL_MATERIALS_CATALOG: readonly ClinicalMaterialDefinition[] =
 	{
 		id: "mat_topical_anesthesia_gel",
 		sku: "ANES-TOPICAL-GEL",
-		nameRu: "Гель для аппликационной анестезии Джен-Релиф / Топикал",
+		nameRu: "Гель для аппликационной анестезии",
 		category: "anesthesia",
 		unit: "мл",
 		okeiCode: "111",
@@ -57,8 +57,8 @@ export const CLINICAL_MATERIALS_CATALOG: readonly ClinicalMaterialDefinition[] =
 	},
 	{
 		id: "mat_articaine_1_200000",
-		sku: "ANES-ULTRA-DS-200",
-		nameRu: "Анестетик артикаиновый 4% с эпинефрином 1:200 000 (Ультракаин Д-С) 1.7 мл",
+		sku: "ANES-ART-200",
+		nameRu: "Анестетик артикаиновый 4% с эпинефрином 1:200 000, 1.7 мл",
 		category: "anesthesia",
 		unit: "карп",
 		okeiCode: "796",
@@ -71,9 +71,9 @@ export const CLINICAL_MATERIALS_CATALOG: readonly ClinicalMaterialDefinition[] =
 
 	// Композиты и терапия
 	{
-		id: "mat_filtek_ultimate",
-		sku: "COMP-FILT-ULT",
-		nameRu: "Нанокомпозит Filtek Ultimate (шприц 4 г, 3M ESPE)",
+		id: "mat_composite_nanohybrid",
+		sku: "COMP-NANO-UNIV",
+		nameRu: "Нанокомпозит светоотверждаемый универсальный (шприц 4 г)",
 		category: "composite",
 		unit: "г",
 		okeiCode: "166",
@@ -84,9 +84,9 @@ export const CLINICAL_MATERIALS_CATALOG: readonly ClinicalMaterialDefinition[] =
 		descriptionRu: "Универсальный наногибридный реставрационный композит (прямое списание FIFO)",
 	},
 	{
-		id: "mat_gradia_direct",
-		sku: "COMP-GRAD-DIR",
-		nameRu: "Композит светового отверждения Gradia Direct (шприц 4 г, GC)",
+		id: "mat_composite_microhybrid",
+		sku: "COMP-MICRO-HYB",
+		nameRu: "Композит светового отверждения микронаполненный (шприц 4 г)",
 		category: "composite",
 		unit: "г",
 		okeiCode: "166",
@@ -97,9 +97,9 @@ export const CLINICAL_MATERIALS_CATALOG: readonly ClinicalMaterialDefinition[] =
 		descriptionRu: "Светоотверждаемый микронаполненный гибридный композит (прямое списание FIFO)",
 	},
 	{
-		id: "mat_estelite_asteria",
-		sku: "COMP-ESTEL-AST",
-		nameRu: "Светоотверждаемый нанокомпозит Estelite Asteria (шприц 4 г, Tokuyama Dental)",
+		id: "mat_composite_aesthetic",
+		sku: "COMP-SUBMICRO-AESTH",
+		nameRu: "Светоотверждаемый нанокомпозит эстетический (шприц 4 г)",
 		category: "composite",
 		unit: "г",
 		okeiCode: "166",
@@ -107,12 +107,12 @@ export const CLINICAL_MATERIALS_CATALOG: readonly ClinicalMaterialDefinition[] =
 		requiresLotTracking: false,
 		requiresSerialNumber: false,
 		standardPackagingRu: "шприц 4 г",
-		descriptionRu: "Высокоэстетичный светоотверждаемый нанокомпозит с эффектом хамелеона (прямое списание FIFO)",
+		descriptionRu: "Высокоэстетичный светоотверждаемый нанокомпозит с адаптивным оттенком (прямое списание FIFO)",
 	},
 	{
-		id: "mat_single_bond_universal",
-		sku: "ADH-SBU-5ML",
-		nameRu: "Адгезив Single Bond Universal (флакон 5 мл, 3M)",
+		id: "mat_adhesive_universal",
+		sku: "ADH-UNIV-5ML",
+		nameRu: "Адгезив универсальный самопротравливающий (флакон 5 мл)",
 		category: "adhesive",
 		unit: "мл",
 		okeiCode: "111",
@@ -137,8 +137,8 @@ export const CLINICAL_MATERIALS_CATALOG: readonly ClinicalMaterialDefinition[] =
 	},
 	{
 		id: "mat_cofferdam_sheet",
-		sku: "COFF-SANC-BLUE",
-		nameRu: "Платок коффердама латексный Sanctuary Dental Dam (комплект с клампом)",
+		sku: "COFF-SHEET-BLUE",
+		nameRu: "Платок коффердама латексный (комплект с клампом)",
 		category: "auxiliary",
 		unit: "шт",
 		okeiCode: "796",
@@ -150,8 +150,8 @@ export const CLINICAL_MATERIALS_CATALOG: readonly ClinicalMaterialDefinition[] =
 	},
 	{
 		id: "mat_matrix_sectional_system",
-		sku: "MATR-TOR-3D",
-		nameRu: "Секционная матричная система контурная 3D + деревянный клин Tor VM",
+		sku: "MATR-SECT-3D",
+		nameRu: "Секционная матричная система контурная 3D и деревянный клин",
 		category: "auxiliary",
 		unit: "компл",
 		okeiCode: "839",
@@ -163,8 +163,8 @@ export const CLINICAL_MATERIALS_CATALOG: readonly ClinicalMaterialDefinition[] =
 	},
 	{
 		id: "mat_dental_burs_set",
-		sku: "BURS-NTI-SET",
-		nameRu: "Бор алмазный турбинный терапевтический (NTI / Komet)",
+		sku: "BURS-DIAM-SET",
+		nameRu: "Бор алмазный турбинный терапевтический",
 		category: "auxiliary",
 		unit: "шт",
 		okeiCode: "796",
@@ -175,9 +175,9 @@ export const CLINICAL_MATERIALS_CATALOG: readonly ClinicalMaterialDefinition[] =
 		descriptionRu: "Препарирование твердых тканей зуба и формирование полости",
 	},
 	{
-		id: "mat_polishing_enhance",
-		sku: "POL-ENHANCE-01",
-		nameRu: "Полировочная силиконовая головка Enhance / паста Prisma Gloss",
+		id: "mat_polishing_head",
+		sku: "POL-HEAD-01",
+		nameRu: "Полировочная силиконовая головка и финишная паста",
 		category: "auxiliary",
 		unit: "шт",
 		okeiCode: "796",
@@ -283,22 +283,22 @@ export const CLINICAL_MATERIALS_CATALOG: readonly ClinicalMaterialDefinition[] =
 		descriptionRu: "Трехмерная обтурация корневого канала методом латеральной/вертикальной компакции",
 	},
 	{
-		id: "mat_sealer_ah_plus",
-		sku: "ENDO-SEALER-AH",
-		nameRu: "Силер эпоксидный AH Plus (Dentsply Sirona)",
+		id: "mat_endo_sealer_epoxy",
+		sku: "ENDO-SEALER-EPOXY",
+		nameRu: "Силер эпоксидный для постоянной обтурации",
 		category: "endo",
 		unit: "г",
 		okeiCode: "166",
 		defaultUnitCostKopecks: parseKopecks("480.00"),
 		requiresLotTracking: false,
 		requiresSerialNumber: false,
-		standardPackagingRu: "шприц Automix 4 мл",
+		standardPackagingRu: "шприц 4 мл",
 		descriptionRu: "Герметизация корневых каналов с минимальной усадкой и рентгеноконтрастностью",
 	},
 	{
 		id: "mat_hypochlorite_na_3",
 		sku: "ENDO-HYPO-3",
-		nameRu: "Раствор гипохлорита натрия 3% стабилизированный (Parcan / Омега)",
+		nameRu: "Раствор гипохлорита натрия 3% стабилизированный",
 		category: "endo",
 		unit: "мл",
 		okeiCode: "111",
@@ -311,7 +311,7 @@ export const CLINICAL_MATERIALS_CATALOG: readonly ClinicalMaterialDefinition[] =
 	{
 		id: "mat_edta_gel_17",
 		sku: "ENDO-EDTA-17",
-		nameRu: "Гель для расширения корневых каналов 17% ЭДТА (Endo-Prep / Canal+",
+		nameRu: "Гель для расширения корневых каналов 17% ЭДТА",
 		category: "endo",
 		unit: "мл",
 		okeiCode: "111",
@@ -348,9 +348,9 @@ export const CLINICAL_MATERIALS_CATALOG: readonly ClinicalMaterialDefinition[] =
 		descriptionRu: "Высушивание корневого канала перед этапом пломбирования силером",
 	},
 	{
-		id: "mat_air_flow_powder",
-		sku: "HYG-AIRFLOW-POWDER",
-		nameRu: "Порошок для Air-Flow полирующий мелкодисперсный (Clinpro Prophy Powder)",
+		id: "mat_glycine_prophy_powder",
+		sku: "HYG-GLYCINE-POWDER",
+		nameRu: "Порошок глициновый мелкодисперсный для воздушно-абразивной чистки",
 		category: "hygiene",
 		unit: "г",
 		okeiCode: "166",
@@ -363,7 +363,7 @@ export const CLINICAL_MATERIALS_CATALOG: readonly ClinicalMaterialDefinition[] =
 	{
 		id: "mat_prophy_paste",
 		sku: "HYG-PROPHY-PASTE",
-		nameRu: "Паста полировочная абразивная Cleanic / Detartrine",
+		nameRu: "Паста полировочная профилактическая",
 		category: "hygiene",
 		unit: "г",
 		okeiCode: "166",
@@ -374,9 +374,9 @@ export const CLINICAL_MATERIALS_CATALOG: readonly ClinicalMaterialDefinition[] =
 		descriptionRu: "Механическая чистка и полировка эмали циркулярной щеткой",
 	},
 	{
-		id: "mat_optragate",
-		sku: "HYG-OPTRAGATE",
-		nameRu: "Ретрактор губ и щек мягкий OptraGate (Ivoclar)",
+		id: "mat_lip_cheek_retractor",
+		sku: "HYG-RETRACTOR-SOFT",
+		nameRu: "Ретрактор губ и щек мягкий безлатексный",
 		category: "hygiene",
 		unit: "шт",
 		okeiCode: "796",
@@ -389,7 +389,7 @@ export const CLINICAL_MATERIALS_CATALOG: readonly ClinicalMaterialDefinition[] =
 	{
 		id: "mat_fluoride_varnish",
 		sku: "HYG-FLUOR-VARNISH",
-		nameRu: "Фторсодержащий защитный лак Clinpro White Varnish (флакон 0.5 мл)",
+		nameRu: "Фторсодержащий защитный лак (флакон 0.5 мл)",
 		category: "hygiene",
 		unit: "мл",
 		okeiCode: "111",
@@ -402,9 +402,9 @@ export const CLINICAL_MATERIALS_CATALOG: readonly ClinicalMaterialDefinition[] =
 
 	// Хирургия и имплантация
 	{
-		id: "mat_implant_osstem_ts3",
-		sku: "IMP-OSST-TS3",
-		nameRu: "Дентальный имплантат Osstem TS III SA (Ø4.0 x 10 мм)",
+		id: "mat_implant_titanium",
+		sku: "IMP-TI-4010",
+		nameRu: "Дентальный титановый имплантат (Ø4.0 x 10 мм)",
 		category: "implant",
 		unit: "шт",
 		okeiCode: "796",
@@ -441,9 +441,9 @@ export const CLINICAL_MATERIALS_CATALOG: readonly ClinicalMaterialDefinition[] =
 		descriptionRu: "Стерильное операционное накрытие",
 	},
 	{
-		id: "mat_suture_vicryl_40",
-		sku: "SUT-VICRYL-40",
-		nameRu: "Шовный материал рассасывающийся Викрил (Vicryl) 4-0 с иглой",
+		id: "mat_suture_polyglactin_40",
+		sku: "SUT-PGA-40",
+		nameRu: "Шовный материал рассасывающийся полиглактин 4-0 с иглой",
 		category: "suture",
 		unit: "шт",
 		okeiCode: "796",
@@ -456,7 +456,7 @@ export const CLINICAL_MATERIALS_CATALOG: readonly ClinicalMaterialDefinition[] =
 	{
 		id: "mat_surg_blade_15",
 		sku: "SURG-BLADE-15",
-		nameRu: "Лезвие скальпеля хирургическое стерильное №15 (Swann-Morton)",
+		nameRu: "Лезвие скальпеля хирургическое стерильное №15",
 		category: "surgery",
 		unit: "шт",
 		okeiCode: "796",
@@ -482,7 +482,7 @@ export const CLINICAL_MATERIALS_CATALOG: readonly ClinicalMaterialDefinition[] =
 	{
 		id: "mat_hemostatic_sponge",
 		sku: "SURG-HEMO-SPONGE",
-		nameRu: "Губка гемостатическая коллагеновая Альвостаз (губка) 10×10 мм",
+		nameRu: "Губка гемостатическая коллагеновая 10×10 мм",
 		category: "surgery",
 		unit: "шт",
 		okeiCode: "796",
@@ -493,9 +493,9 @@ export const CLINICAL_MATERIALS_CATALOG: readonly ClinicalMaterialDefinition[] =
 		descriptionRu: "Местный гемостаз и стимуляция кровяного сгустка в лунке удаленного зуба",
 	},
 	{
-		id: "mat_bio_oss_graft",
-		sku: "SURG-BIO-OSS-05",
-		nameRu: "Костнозамещающий натуральный графт Geistlich Bio-Oss (гранулы 0.5 г / 1.0 г)",
+		id: "mat_bone_graft_granules",
+		sku: "SURG-BONE-GRAFT-05",
+		nameRu: "Костнозамещающий натуральный графт (гранулы 0.5 г / 1.0 г)",
 		category: "surgery",
 		unit: "упак",
 		okeiCode: "796",
@@ -503,12 +503,12 @@ export const CLINICAL_MATERIALS_CATALOG: readonly ClinicalMaterialDefinition[] =
 		requiresLotTracking: true,
 		requiresSerialNumber: true,
 		standardPackagingRu: "стерильный флакон 0.5 г",
-		descriptionRu: "Натуральный остеокондуктивный костнозамещающий материал (Швейцария)",
+		descriptionRu: "Натуральный остеокондуктивный костнозамещающий материал",
 	},
 	{
-		id: "mat_bio_gide_membrane",
-		sku: "SURG-BIO-GIDE-25",
-		nameRu: "Коллагеновая резорбируемая барьерная мембрана Geistlich Bio-Gide 25×25 мм",
+		id: "mat_collagen_membrane",
+		sku: "SURG-COLL-MEMB-25",
+		nameRu: "Коллагеновая резорбируемая барьерная мембрана 25×25 мм",
 		category: "surgery",
 		unit: "шт",
 		okeiCode: "796",
@@ -516,12 +516,12 @@ export const CLINICAL_MATERIALS_CATALOG: readonly ClinicalMaterialDefinition[] =
 		requiresLotTracking: true,
 		requiresSerialNumber: true,
 		standardPackagingRu: "стерильный блистер",
-		descriptionRu: "Двухслойная свиная коллагеновая мембрана для направленной костной регенерации",
+		descriptionRu: "Двухслойная коллагеновая мембрана для направленной костной регенерации",
 	},
 	{
-		id: "mat_prolene_50",
-		sku: "SUT-PROL-50",
-		nameRu: "Шовный материал монофиламентный Пролен (Prolene) 5-0 с атравматической иглой",
+		id: "mat_suture_polypropylene_50",
+		sku: "SUT-POLYPROP-50",
+		nameRu: "Шовный материал монофиламентный полипропилен 5-0 с атравматической иглой",
 		category: "suture",
 		unit: "шт",
 		okeiCode: "796",
@@ -533,6 +533,23 @@ export const CLINICAL_MATERIALS_CATALOG: readonly ClinicalMaterialDefinition[] =
 	},
 ];
 
+const LEGACY_CLINICAL_MATERIAL_ID_ALIASES: Readonly<Record<string, string>> = {
+	mat_filtek_ultimate: "mat_composite_nanohybrid",
+	mat_articaine_ultracain: "mat_articaine_1_100000",
+	mat_gradia_direct: "mat_composite_microhybrid",
+	mat_estelite_asteria: "mat_composite_aesthetic",
+	mat_single_bond_universal: "mat_adhesive_universal",
+	mat_polishing_enhance: "mat_polishing_head",
+	mat_sealer_ah_plus: "mat_endo_sealer_epoxy",
+	mat_air_flow_powder: "mat_glycine_prophy_powder",
+	mat_optragate: "mat_lip_cheek_retractor",
+	mat_suture_vicryl_40: "mat_suture_polyglactin_40",
+	mat_bio_oss_graft: "mat_bone_graft_granules",
+	mat_bio_gide_membrane: "mat_collagen_membrane",
+	mat_prolene_50: "mat_suture_polypropylene_50",
+};
+
 export function getClinicalMaterialById(materialId: string): ClinicalMaterialDefinition | undefined {
-	return CLINICAL_MATERIALS_CATALOG.find((m) => m.id === materialId);
+	const canonicalId = LEGACY_CLINICAL_MATERIAL_ID_ALIASES[materialId] ?? materialId;
+	return CLINICAL_MATERIALS_CATALOG.find((m) => m.id === canonicalId);
 }

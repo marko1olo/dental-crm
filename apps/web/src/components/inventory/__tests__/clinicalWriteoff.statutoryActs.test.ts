@@ -26,9 +26,9 @@ const sampleDoc: ClinicalWriteoffDocument = {
 			serviceCode: "A16.07.002.001",
 			serviceTitle: "Лечение кариеса",
 			toothNumber: 16,
-			materialId: "mat_filtek_ultimate",
-			sku: "COMP-FILT-ULT",
-			nameRu: "Композит Filtek Ultimate",
+			materialId: "mat_composite_nanohybrid",
+			sku: "COMP-NANO-UNIV",
+			nameRu: "Нанокомпозит светоотверждаемый универсальный",
 			category: "composite",
 			unit: "г",
 			okeiCode: "166",
@@ -77,13 +77,13 @@ describe("Commercial Clean Print Forms (Акт списания материал
 		assert.ok(html.includes("Иванов Иван Иванович"));
 		assert.ok(html.includes("Кузнецов М.С."));
 		assert.ok(html.includes("405.00"));
-		assert.ok(html.includes("Filtek Ultimate"));
+		assert.ok(html.includes("Нанокомпозит светоотверждаемый"));
 	});
 
 	it("generateMaterialWaybillHtml формирует понятную Накладную прихода и перемещения", () => {
 		const html = generateMaterialWaybillHtml(sampleDoc);
 		assert.ok(html.includes("НАКЛАДНАЯ ПРИХОДА И ПЕРЕМЕЩЕНИЯ МАТЕРИАЛОВ"));
-		assert.ok(html.includes("Filtek Ultimate"));
+		assert.ok(html.includes("Нанокомпозит светоотверждаемый"));
 		assert.ok(html.includes("405.00"));
 		assert.ok(html.includes("Центральный склад клиники"));
 	});
@@ -91,7 +91,7 @@ describe("Commercial Clean Print Forms (Акт списания материал
 	it("generateDisposalActHtml формирует канонический Акт списания материалов", () => {
 		const html = generateDisposalActHtml(sampleDoc);
 		assert.ok(html.includes("АКТ СПИСАНИЯ МАТЕРИАЛОВ"));
-		assert.ok(html.includes("Filtek Ultimate"));
+		assert.ok(html.includes("Нанокомпозит светоотверждаемый"));
 		assert.ok(html.includes("405.00"));
 	});
 

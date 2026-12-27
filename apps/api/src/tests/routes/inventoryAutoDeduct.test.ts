@@ -8,8 +8,8 @@ describe("Inventory Clinical Material BOM Auto-Deduction Engine", () => {
 	it("содержит валидные нормы расхода материалов для ключевых клинических процедур", () => {
 		assert.ok(DEFAULT_SERVICE_BOM_SEEDS.length >= 7, "Должно быть не менее 7 базовых процедур");
 
-		const filling = DEFAULT_SERVICE_BOM_SEEDS.find((s) => s.serviceCode === "A16.07.002.001");
-		assert.ok(filling, "Должна присутствовать процедура пломбирования A16.07.002.001");
+		const filling = DEFAULT_SERVICE_BOM_SEEDS.find((s) => s.serviceCode === "A16.07.002.010");
+		assert.ok(filling, "Должна присутствовать процедура пломбирования A16.07.002.010");
 		assert.equal(filling.specialty, "therapist");
 
 		// Проверяем наличие композита с нормой 0.35 г
@@ -24,19 +24,52 @@ describe("Inventory Clinical Material BOM Auto-Deduction Engine", () => {
 		assert.equal(anesthetic.quantityToDeduct, 1);
 		assert.equal(anesthetic.unit, "карп.");
 
-		// Проверяем эндодонтию 3-канального зуба (A16.07.030.003)
+		// Проверяем эндодонтию (A16.07.030.003 — временное пломбирование лекарственным препаратом)
 		const endo3 = DEFAULT_SERVICE_BOM_SEEDS.find((s) => s.serviceCode === "A16.07.030.003");
 		assert.ok(endo3);
+		assert.ok(endo3.serviceTitle.includes("Временное пломбирование"));
 		const naocl = endo3.materials.find((m) => m.name.toLowerCase().includes("гипохлорит"));
 		assert.ok(naocl);
-		assert.equal(naocl.quantityToDeduct, 30, "Для 3 каналов должно быть 30 мл NaOCl");
+		assert.equal(naocl.quantityToDeduct, 30, "Для обработки должно быть 30 мл NaOCl");
 
-		// Проверяем хирургическое удаление зуба (A16.07.001.001)
-		const surgery = DEFAULT_SERVICE_BOM_SEEDS.find((s) => s.serviceCode === "A16.07.001.001");
-		assert.ok(surgery);
-		const alvostaz = surgery.materials.find((m) => m.name.toLowerCase().includes("альвостаз"));
-		assert.ok(alvostaz);
-		assert.equal(alvostaz.quantityToDeduct, 1);
+		const extraction = DEFAULT_SERVICE_BOM_SEEDS.find((s) => s.serviceCode === "A16.07.001.003");
+		assert.ok(extraction, "Должна присутствовать процедура сложного удаления A16.07.001.003");
+		const collagenSponge = extraction.materials.find((m) => m.name.toLowerCase().includes("коллагеновая губка"));
+		assert.ok(collagenSponge);
+		assert.equal(collagenSponge.quantityToDeduct, 1);
+
+		const simpleExtraction = DEFAULT_SERVICE_BOM_SEEDS.find((s) => s.serviceCode === "A16.07.001.002");
+		assert.ok(simpleExtraction, "Должна присутствовать процедура простого удаления постоянного зуба A16.07.001.002");
+
+		const retainedExtraction = DEFAULT_SERVICE_BOM_SEEDS.find((s) => s.serviceCode === "A16.07.024");
+		assert.ok(retainedExtraction, "Должна присутствовать процедура удаления ретинированного зуба A16.07.024");
+
+		const sinusLift = DEFAULT_SERVICE_BOM_SEEDS.find((s) => s.serviceCode === "A16.07.055");
+		assert.ok(sinusLift, "Должна присутствовать процедура синус-лифтинга A16.07.055");
+
+		const boneGraft = DEFAULT_SERVICE_BOM_SEEDS.find((s) => s.serviceCode === "A16.07.041.001");
+		assert.ok(boneGraft, "Должна присутствовать процедура костной пластики A16.07.041.001");
+
+		const impression = DEFAULT_SERVICE_BOM_SEEDS.find((s) => s.serviceCode === "A02.07.010.001");
+		assert.ok(impression, "Должна присутствовать процедура снятия оттиска A02.07.010.001");
+
+		const reFixation = DEFAULT_SERVICE_BOM_SEEDS.find((s) => s.serviceCode === "A16.07.049");
+		assert.ok(reFixation, "Должна присутствовать процедура повторной фиксации коронки A16.07.049");
+
+		const bracketArch = DEFAULT_SERVICE_BOM_SEEDS.find((s) => s.serviceCode === "A16.07.048.001");
+		assert.ok(bracketArch, "Должна присутствовать процедура фиксации брекет-системы A16.07.048.001");
+
+		const uniqueCodes = new Set(DEFAULT_SERVICE_BOM_SEEDS.map((s) => s.serviceCode));
+		assert.equal(uniqueCodes.size, DEFAULT_SERVICE_BOM_SEEDS.length, "Все serviceCode в DEFAULT_SERVICE_BOM_SEEDS обязаны быть уникальными");
+
+		// Проверяем отсутствие чужих торговых марок в сид-названиях
+		const brandRegex = /\b(Filtek|Estelite|Osstem|Straumann|Dentium|Prolene|Vicryl|Викрил|Пролен|Swann-Morton|Lindemann|Parasorb|Spongostan|Спонгостан|Альвостаз|Альвожил|Alvogyl|Bio-Oss|Bio-Gide|Geistlich|Air-Flow|EMS|Cleanic|Detartrine|OptraGate|Ivoclar|Clinpro|Express XT|Elite HD|Fuji Plus|RelyX|Ultrapak|Damon|Roth|Transbond|Enhance|Power Chain)\b/i;
+		for (const seed of DEFAULT_SERVICE_BOM_SEEDS) {
+			assert.ok(!brandRegex.test(seed.serviceTitle), `Бренд в названии услуги ${seed.serviceCode}: ${seed.serviceTitle}`);
+			for (const mat of seed.materials) {
+				assert.ok(!brandRegex.test(mat.name), `Бренд в материале ${seed.serviceCode}: ${mat.name}`);
+			}
+		}
 
 		// Проверяем дентальную имплантацию (A16.07.054)
 		const implant = DEFAULT_SERVICE_BOM_SEEDS.find((s) => s.serviceCode === "A16.07.054");
@@ -56,19 +89,19 @@ describe("Inventory Clinical Material BOM Auto-Deduction Engine", () => {
 			for (const mat of procedure.materials) {
 				assert.ok(Number.isFinite(mat.quantityToDeduct) && mat.quantityToDeduct > 0, `Некорректное количество ${mat.quantityToDeduct} для ${mat.name}`);
 				assert.ok(mat.unit && mat.unit.length > 0, `Отсутствует единица измерения для ${mat.name}`);
-				assert.ok(Number.isFinite(mat.defaultUnitCostRub) && mat.defaultUnitCostRub >= 0, `Некорректная цена для ${mat.name}`);
+				assert.ok(Number.isInteger(mat.defaultUnitCostKopecks) && mat.defaultUnitCostKopecks >= 0, `Некорректная цена в копейках для ${mat.name}`);
 			}
 		}
 	});
 
 	it("корректно рассчитывает суммарную плановую себестоимость расходников на процедуру", () => {
-		const filling = DEFAULT_SERVICE_BOM_SEEDS.find((s) => s.serviceCode === "A16.07.002.001");
+		const filling = DEFAULT_SERVICE_BOM_SEEDS.find((s) => s.serviceCode === "A16.07.002.010");
 		assert.ok(filling, "Должна присутствовать процедура пломбирования");
-		let totalPrimeCost = 0;
+		let totalPrimeCostKopecks = 0;
 		for (const mat of filling.materials) {
-			totalPrimeCost += mat.quantityToDeduct * mat.defaultUnitCostRub;
+			totalPrimeCostKopecks += Math.round(mat.quantityToDeduct * mat.defaultUnitCostKopecks);
 		}
 
-		assert.ok(totalPrimeCost > 300 && totalPrimeCost < 3000, `Себестоимость пломбирования ${totalPrimeCost} должна быть в разумных пределах`);
+		assert.ok(totalPrimeCostKopecks > 30000 && totalPrimeCostKopecks < 300000, `Себестоимость пломбирования ${totalPrimeCostKopecks} коп. должна быть в разумных пределах`);
 	});
 });

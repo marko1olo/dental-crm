@@ -955,7 +955,7 @@ const FROZEN_LIST_BY_MODE: Readonly<Record<AgentRuntimeMode, readonly OpenAITool
 
 /**
  * Возвращает неизменяемый список определений Frozen Core для заданного профиля среды:
- * web_browser = 24, android_capacitor = 25, desktop_native = 32.
+ * web_browser = 24, android_capacitor = 25, desktop_native = 38.
  */
 export function getFrozenCoreTools(
 	runtimeMode: AgentRuntimeMode = "web_browser",

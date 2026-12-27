@@ -548,6 +548,8 @@ export function isStrictLotTrackingRequired(
 	if (
 		id.includes("bio_oss") ||
 		id.includes("bio_gide") ||
+		id.includes("bone_graft") ||
+		id.includes("collagen_membrane") ||
 		name.includes("bio-oss") ||
 		name.includes("bio-gide") ||
 		name.includes("костнозамещающ") ||
@@ -584,10 +586,12 @@ export function isChestnyZnakMdlpRequired(
 		return true;
 	}
 
-	// 2. Bone graft & collagen membranes (Bio-Oss / Bio-Gide)
+	// 2. Bone graft & collagen membranes
 	if (
 		id.includes("bio_oss") ||
 		id.includes("bio_gide") ||
+		id.includes("bone_graft") ||
+		id.includes("collagen_membrane") ||
 		name.includes("bio-oss") ||
 		name.includes("bio-gide") ||
 		name.includes("костнозамещающ")
@@ -795,7 +799,7 @@ export function deductBatchStockWithSoftOverdraft<T extends GenericStockBatch>(
 		type: "out_of_stock",
 		itemId: options?.itemId ?? "unknown_item",
 		itemName: options?.itemName ?? "Расходный материал",
-		message: `Мягкий овердрафт: списание ${overdraftQuantity} ед. зафиксировано при нулевом/недостаточном остатке (накладная в пути). Операция не заблокирована.`,
+		message: `Недостаточно остатков на складе: списание ${overdraftQuantity} ед. пройдёт в минус (поставка в пути). Приём продолжается без блокировки.`,
 		currentStock: 0,
 	};
 

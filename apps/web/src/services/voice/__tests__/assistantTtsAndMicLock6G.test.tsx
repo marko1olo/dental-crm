@@ -36,6 +36,7 @@ import { VoiceOfflineQueue } from "../VoiceOfflineQueue";
 import { HttpResponseError } from "../../../lib/apiResponseHandler";
 import { DEFAULT_SETTINGS, useCopilotStore } from "../../../store/copilotStore";
 import { DentaAssistantDrawer } from "../../../components/copilot/DentaAssistantDrawer";
+import { hasDisabledButtonAttr } from "../../../tests/helpers/htmlButtonAssertions.js";
 
 class FakeTtsAudioElement implements AssistantTtsAudioElementLike {
 	src = "";
@@ -462,7 +463,7 @@ describe("Wave LLM-4 Assistant TTS, Mic-Lock, MA-3 Ducking & UI (6G)", () => {
 			1,
 			`Expected strictly 1 Primary CTA in drawer, found ${primaryCtaMatches.length}`,
 		);
-		assert.equal(html.includes('disabled=""'), false, "Speak/send buttons must never be disabled");
+		assert.equal(hasDisabledButtonAttr(html), false, "Speak/send buttons must never be disabled");
 		// Verify visible UI text (stripping HTML attributes like data-testid) has zero banned jargon
 		const visibleText = html.replace(/<[^>]+>/g, " ");
 		assert.equal(

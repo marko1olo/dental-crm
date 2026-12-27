@@ -44,8 +44,8 @@ export function useWarrantyItemsSelection({ isOpen, initialCategory, initialTeet
 		} else if (initialTeeth.length > 0) {
 			setItems(initialTeeth.map((tooth) => ({
 				id: generateUuidV7(), toothNumber: tooth, category: initialCategory, clinicalWorkTitle: preset.title,
-				materialName: mat?.name ?? preset.recommendedMaterials[0] ?? "Композит", manufacturer: mat?.manufacturer ?? preset.popularManufacturers[0] ?? "3M ESPE",
-				country: mat?.country ?? "США", vitaShade: mat?.popularShades?.[0] ?? undefined, serviceCode804n: preset.serviceCode804n,
+				materialName: mat?.name ?? preset.recommendedMaterials[0] ?? "Композит", manufacturer: mat?.manufacturer ?? preset.popularManufacturers[0] ?? "Сертифицированный производитель",
+				country: mat?.country ?? "Указана в паспорте", vitaShade: mat?.popularShades?.[0] ?? undefined, serviceCode804n: preset.serviceCode804n,
 				baseWarrantyMonths: preset.baseWarrantyMonths, baseServiceLifeMonths: preset.baseServiceLifeMonths,
 			})));
 		} else {

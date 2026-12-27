@@ -4,6 +4,37 @@
 
 import type { UnifiedStockItemDefinition } from "../unifiedStockDeductionTypes.js";
 
+const NO_SUTURE_RE = /(?:^|[^а-яёa-z0-9])без\s+(?:швов|ушивания)(?:$|[^а-яёa-z0-9])/iu;
+const SUTURE_WORD_RE = /(?:^|[^а-яёa-z0-9])(?:suture|sutures|шов|швы|швов)(?:$|[^а-яёa-z0-9])/iu;
+const PROLENE_WORD_RE = /(?:^|[^а-яёa-z0-9])(?:пролен[а-яё]*|prolene|полипропилен[а-яё]*|polypropylene)(?:$|[^а-яёa-z0-9])/iu;
+const MICRO_SUTURE_RE = /(?:^|[^0-9a-zа-яё])(?:6-0|7-0)(?:$|[^0-9a-zа-яё])/iu;
+const POLYGLACTIN_WORD_RE = /(?:^|[^а-яёa-z0-9])(?:викрил[а-яё]*|vicryl|полиглактин[а-яё]*|polyglactin)(?:$|[^а-яёa-z0-9])/iu;
+const CONE_WORD_RE = /(?:^|[^а-яёa-z0-9])(?:cone|конус[а-яё]*|parasorb)(?:$|[^а-яёa-z0-9])/iu;
+const SPONGE_WORD_RE = /(?:^|[^а-яёa-z0-9])(?:sponge|губк[а-яё]*|альвостаз[а-яё]*|гемогубк[а-яё]*)(?:$|[^а-яёa-z0-9])/iu;
+const TAMPON_WORD_RE = /(?:^|[^а-яёa-z0-9])(?:tampon|tampons|тампон[а-яё]*|шарик[а-яё]*|марлев[а-яё]*)(?:$|[^а-яёa-z0-9])/iu;
+const ALVEOLITIS_DRESSING_RE = /(?:^|[^а-яёa-z0-9])(?:альвожил[а-яё]*|alvogyl|паст[аы]|компресс[а-яё]*)(?:$|[^а-яёa-z0-9])/iu;
+const NO_GRAFT_RE = /(?:^|[^а-яёa-z0-9])без\s+графта(?:$|[^а-яёa-z0-9])/iu;
+const CERABONE_WORD_RE = /(?:^|[^а-яёa-z0-9])(?:cerabone|церабон[а-яё]*)(?:$|[^а-яёa-z0-9])/iu;
+const SUREOSS_WORD_RE = /(?:^|[^а-яёa-z0-9])(?:sureoss|шуросс[а-яё]*|аллографт[а-яё]*)(?:$|[^а-яёa-z0-9])/iu;
+const AUTOGRAFT_WORD_RE = /(?:^|[^а-яёa-z0-9])(?:аутокост[а-яё]*|autograft|скребок|скребк[а-яё]*)(?:$|[^а-яёa-z0-9])/iu;
+const NO_MEMBRANE_RE = /(?:^|[^а-яёa-z0-9])без\s+мембраны(?:$|[^а-яёa-z0-9])/iu;
+const JASON_WORD_RE = /(?:^|[^а-яёa-z0-9])(?:jason|джейсон[а-яё]*)(?:$|[^а-яёa-z0-9])/iu;
+const PTFE_MEMBRANE_RE = /(?:^|[^а-яёa-z0-9])(?:cytoplast|цитопласт[а-яё]*|ptfe)(?:$|[^а-яёa-z0-9])/iu;
+
+function tokenizeProtocol(protocolId: string | undefined): Set<string> {
+	if (!protocolId) return new Set();
+	return new Set(
+		protocolId
+			.toLowerCase()
+			.split(/[^a-zа-яё0-9]+/iu)
+			.filter(Boolean),
+	);
+}
+
+function hasAnyToken(tokens: Set<string>, candidates: readonly string[]): boolean {
+	return candidates.some((c) => tokens.has(c));
+}
+
 export interface BuildSurgeryMaterialsOptions {
 	category?: string;
 	protocolId?: string;
@@ -30,7 +61,10 @@ export function buildSurgeryMaterials(opts: BuildSurgeryMaterialsOptions): Unifi
 
 	const list: UnifiedStockItemDefinition[] = [];
 	const cat = opts.category || "extraction";
-	const isComplex = cat === "sinus_gbr" || opts.protocolId?.includes("complex") || opts.protocolId?.includes("atypical");
+	const protocolTokens = tokenizeProtocol(opts.protocolId);
+	const isComplex =
+		cat === "sinus_gbr" ||
+		hasAnyToken(protocolTokens, ["complex", "atypical"]);
 
 	// Anesthetic
 	list.push({
@@ -44,8 +78,12 @@ export function buildSurgeryMaterials(opts: BuildSurgeryMaterialsOptions): Unifi
 
 	// Sutures: простое щипцовое удаление не требует наложения швов
 	const sutureOption = opts.sutureMaterial?.toLowerCase() || "";
-	const isSutureExcluded = sutureOption === "none" || sutureOption.includes("без швов") || sutureOption.includes("без ушивания");
-	const isPreservation = opts.protocolId?.includes("preservation") || opts.protocolId?.includes("конус");
+	const isSutureExcluded =
+		sutureOption === "none" ||
+		NO_SUTURE_RE.test(sutureOption);
+	const isPreservation =
+		hasAnyToken(protocolTokens, ["preservation"]) ||
+		CONE_WORD_RE.test(opts.protocolId || "");
 	const shouldDeductSuture =
 		!isSutureExcluded &&
 		(Boolean(opts.sutureMaterial) ||
@@ -54,49 +92,49 @@ export function buildSurgeryMaterials(opts: BuildSurgeryMaterialsOptions): Unifi
 			cat === "perio_surgery" ||
 			isComplex ||
 			isPreservation ||
-			opts.hemostatics?.some((h) => h.toLowerCase().includes("suture") || h.toLowerCase().includes("шов")));
+			opts.hemostatics?.some((h) => SUTURE_WORD_RE.test(h)));
 
 	if (shouldDeductSuture) {
 		const suture = (opts.sutureMaterial || (cat === "implant" ? "Полипропилен 4-0" : cat === "sinus_gbr" ? "ПГА 4-0" : cat === "perio_surgery" ? "Полипропилен 6-0" : "Полиглактин 4-0")).toLowerCase();
-		if (suture.includes("пролен") || suture.includes("prolene") || suture.includes("полипропилен") || suture.includes("polypropylene")) {
-			const isMicro = suture.includes("6-0") || suture.includes("7-0");
+		if (PROLENE_WORD_RE.test(suture)) {
+			const isMicro = MICRO_SUTURE_RE.test(suture);
 			const defaultName = isMicro
 				? "Шовный материал полипропилен 6-0 с микрохирургической иглой"
 				: "Шовный материал полипропилен 4-0 с иглой";
 			const defaultCost = isMicro ? "450.00" : "350.00";
 			list.push({ patterns: ["полипропилен", "пролен", "prolene"], defaultName, category: "Шовный материал", unit: "шт.", qty: 1, defaultCost });
-		} else if (suture.includes("викрил") || suture.includes("vicryl") || suture.includes("полиглактин")) {
+		} else if (POLYGLACTIN_WORD_RE.test(suture)) {
 			list.push({ patterns: ["полиглактин", "викрил", "vicryl"], defaultName: "Шовный материал полиглактин 4-0 с атравматической иглой", category: "Шовный материал", unit: "шт.", qty: 1, defaultCost: "250.00" });
 		} else {
 			list.push({ patterns: ["пга", "pga"], defaultName: "Шовный материал рассасывающийся ПГА 4-0 с иглой", category: "Шовный материал", unit: "шт.", qty: 1, defaultCost: "220.00" });
 		}
 	}
 
-	// Hemostatics & Socket Management: дифференцированное списание губки, конуса Parasorb, Альвожиля и тампонов
-	const isAlveolitis = opts.protocolId?.includes("alveolit") || (opts.category === "emergency" && opts.protocolId?.includes("alveolit"));
+	// Hemostatics & Socket Management: дифференцированное списание губки, коллагенового конуса, антисептического компресса и тампонов
+	const isAlveolitis = hasAnyToken(protocolTokens, ["alveolit", "alveolitis"]);
 
 	if (opts.hemostatics && opts.hemostatics.length > 0) {
 		for (const h of opts.hemostatics) {
 			const low = h.toLowerCase();
-			if (low.includes("cone") || low.includes("конус") || low.includes("parasorb")) {
+			if (CONE_WORD_RE.test(low)) {
 				list.push({
 					patterns: ["коллагеновый конус", "parasorb", "конус"],
-					defaultName: "Коллагеновый конус Parasorb Cone",
+					defaultName: "Коллагеновый конус гемостатический",
 					category: "Хирургические материалы",
 					unit: "шт.",
 					qty: 1,
 					defaultCost: "1600.00",
 				});
-			} else if (low.includes("sponge") || low.includes("губка") || low.includes("альвостаз") || low.includes("гемогубка")) {
+			} else if (SPONGE_WORD_RE.test(low)) {
 				list.push({
 					patterns: ["губка гемостатическая", "альвостаз"],
-					defaultName: "Губка гемостатическая коллагеновая Альвостаз",
+					defaultName: "Губка гемостатическая коллагеновая",
 					category: "Хирургические материалы",
 					unit: "доза",
 					qty: 1,
 					defaultCost: "110.00",
 				});
-			} else if (low.includes("tampon") || low.includes("тампон") || low.includes("шарик") || low.includes("марл")) {
+			} else if (TAMPON_WORD_RE.test(low)) {
 				list.push({
 					patterns: ["марлевые тампоны", "тампон"],
 					defaultName: "Марлевые тампоны стерильные для лунки",
@@ -105,10 +143,10 @@ export function buildSurgeryMaterials(opts: BuildSurgeryMaterialsOptions): Unifi
 					qty: 2,
 					defaultCost: "15.00",
 				});
-			} else if (low.includes("альвожил") || low.includes("alvogyl") || low.includes("паста")) {
+			} else if (ALVEOLITIS_DRESSING_RE.test(low)) {
 				list.push({
-					patterns: ["альвожил", "alvogyl"],
-					defaultName: "Антисептический компресс Альвожил (паста/губка)",
+					patterns: ["антисептический компресс для лунки", "альвожил", "alvogyl"],
+					defaultName: "Антисептический компресс для лунки (паста/губка)",
 					category: "Хирургические материалы",
 					unit: "доза",
 					qty: 1,
@@ -119,7 +157,7 @@ export function buildSurgeryMaterials(opts: BuildSurgeryMaterialsOptions): Unifi
 	} else if (isPreservation) {
 		list.push({
 			patterns: ["коллагеновый конус", "parasorb", "конус"],
-			defaultName: "Коллагеновый конус Parasorb Cone",
+			defaultName: "Коллагеновый конус гемостатический",
 			category: "Хирургические материалы",
 			unit: "шт.",
 			qty: 1,
@@ -135,8 +173,8 @@ export function buildSurgeryMaterials(opts: BuildSurgeryMaterialsOptions): Unifi
 		});
 	} else if (isAlveolitis) {
 		list.push({
-			patterns: ["альвожил", "alvogyl"],
-			defaultName: "Антисептический компресс Альвожил (паста/губка)",
+			patterns: ["антисептический компресс для лунки", "альвожил", "alvogyl"],
+			defaultName: "Антисептический компресс для лунки (паста/губка)",
 			category: "Хирургические материалы",
 			unit: "доза",
 			qty: 1,
@@ -153,7 +191,7 @@ export function buildSurgeryMaterials(opts: BuildSurgeryMaterialsOptions): Unifi
 	} else if (cat === "extraction") {
 		list.push({
 			patterns: ["губка гемостатическая", "альвостаз"],
-			defaultName: "Губка гемостатическая коллагеновая Альвостаз",
+			defaultName: "Губка гемостатическая коллагеновая",
 			category: "Хирургические материалы",
 			unit: "доза",
 			qty: 1,
@@ -169,31 +207,33 @@ export function buildSurgeryMaterials(opts: BuildSurgeryMaterialsOptions): Unifi
 		});
 	}
 
-	// Bone graft (учитываем реальный выбор врача: Cerabone, SureOss, Аутокость, Bio-Oss)
+	// Bone graft (ксенографт гранулы, аллографт, аутокость, базовый остеопластический материал)
 	const isClosedSinus = opts.protocolId === "surgery_sinus_lift_closed";
 	const graftLower = opts.graft?.toLowerCase() || "";
-	const isGraftExcluded = graftLower === "none" || graftLower.includes("без графта");
+	const isGraftExcluded =
+		graftLower === "none" ||
+		NO_GRAFT_RE.test(graftLower);
 
 	if ((cat === "sinus_gbr" || opts.graft) && !isGraftExcluded) {
-		if (graftLower.includes("cerabone") || graftLower.includes("церабон")) {
+		if (CERABONE_WORD_RE.test(graftLower)) {
 			list.push({
-				patterns: ["cerabone", "церабон"],
-				defaultName: "Костный графт Botiss Cerabone гранулят 0.5 г",
+				patterns: ["cerabone", "церабон", "костный графт"],
+				defaultName: "Костный графт ксеногенный гранулят 0.5 г",
 				category: "Костная пластика",
 				unit: "шт.",
 				qty: 1,
 				defaultCost: "7800.00",
 			});
-		} else if (graftLower.includes("sureoss") || graftLower.includes("шуросс") || graftLower.includes("аллографт")) {
+		} else if (SUREOSS_WORD_RE.test(graftLower)) {
 			list.push({
 				patterns: ["sureoss", "шуросс", "аллографт"],
-				defaultName: "Костный аллографт SureOss HansBiomed 0.5 см³",
+				defaultName: "Костный аллографт гранулят 0.5 см³",
 				category: "Костная пластика",
 				unit: "шт.",
 				qty: 1,
 				defaultCost: "8900.00",
 			});
-		} else if (graftLower.includes("аутокость") || graftLower.includes("autograft") || graftLower.includes("скребок")) {
+		} else if (AUTOGRAFT_WORD_RE.test(graftLower)) {
 			list.push({
 				patterns: ["костный скребок", "аутокость", "safescraper", "micross"],
 				defaultName: "Одноразовый костный скребок для забора аутокости",
@@ -204,8 +244,8 @@ export function buildSurgeryMaterials(opts: BuildSurgeryMaterialsOptions): Unifi
 			});
 		} else {
 			list.push({
-				patterns: ["bio-oss", "био-осс"],
-				defaultName: "Остеопластический костный материал Geistlich Bio-Oss 0.5 г",
+				patterns: ["bio-oss", "био-осс", "остеопластический костный материал"],
+				defaultName: "Остеопластический костный материал 0.5 г",
 				category: "Костная пластика",
 				unit: "шт.",
 				qty: 1,
@@ -214,30 +254,30 @@ export function buildSurgeryMaterials(opts: BuildSurgeryMaterialsOptions): Unifi
 		}
 	}
 
-	// Barrier membranes (SEV-2: если «Без мембраны», 'none' или закрытый синус без мембраны — НЕ списывать Bio-Gide 25 за 14 500 ₽)
+	// Barrier membranes (если «Без мембраны», 'none' или закрытый синус без мембраны — не списывать мембрану)
 	const membraneLower = opts.membrane?.toLowerCase() || "";
 	const isMembraneExcluded =
 		membraneLower === "none" ||
-		membraneLower.includes("без мембраны") ||
+		NO_MEMBRANE_RE.test(membraneLower) ||
 		(isClosedSinus && !opts.membrane);
 
 	const shouldDeductMembrane =
 		!isMembraneExcluded && (Boolean(opts.membrane) || (cat === "sinus_gbr" && !isClosedSinus));
 
 	if (shouldDeductMembrane) {
-		if (membraneLower.includes("jason") || membraneLower.includes("джейсон")) {
+		if (JASON_WORD_RE.test(membraneLower)) {
 			list.push({
-				patterns: ["jason", "джейсон"],
-				defaultName: "Мембрана коллагеновая перикардиальная Botiss Jason 15x20 мм",
+				patterns: ["jason", "джейсон", "перикардиальная мембрана"],
+				defaultName: "Мембрана коллагеновая перикардиальная 15×20 мм",
 				category: "Костная пластика",
 				unit: "шт.",
 				qty: 1,
 				defaultCost: "11200.00",
 			});
-		} else if (membraneLower.includes("cytoplast") || membraneLower.includes("цитопласт") || membraneLower.includes("ptfe")) {
+		} else if (PTFE_MEMBRANE_RE.test(membraneLower)) {
 			list.push({
 				patterns: ["cytoplast", "цитопласт", "ptfe"],
-				defaultName: "Мембрана нерезорбируемая PTFE Osteogenics Cytoplast TXT-200",
+				defaultName: "Мембрана нерезорбируемая PTFE барьерная",
 				category: "Костная пластика",
 				unit: "шт.",
 				qty: 1,
@@ -245,8 +285,8 @@ export function buildSurgeryMaterials(opts: BuildSurgeryMaterialsOptions): Unifi
 			});
 		} else {
 			list.push({
-				patterns: ["bio-gide", "био-гайд"],
-				defaultName: "Мембрана коллагеновая резорбируемая Geistlich Bio-Gide 25x25 мм",
+				patterns: ["bio-gide", "био-гайд", "мембрана коллагеновая резорбируемая"],
+				defaultName: "Мембрана коллагеновая резорбируемая 25×25 мм",
 				category: "Костная пластика",
 				unit: "шт.",
 				qty: 1,
@@ -268,12 +308,13 @@ export function buildSurgeryMaterials(opts: BuildSurgeryMaterialsOptions): Unifi
 
 	// Perio surgery & Mucogingival soft tissue instruments
 	if (cat === "perio_surgery") {
-		const isSoftTissueGraft =
-			opts.protocolId?.includes("ctg") ||
-			opts.protocolId?.includes("fgg") ||
-			opts.protocolId?.includes("caf") ||
-			opts.protocolId?.includes("mucogingival") ||
-			opts.protocolId?.includes("recession");
+		const isSoftTissueGraft = hasAnyToken(protocolTokens, [
+			"ctg",
+			"fgg",
+			"caf",
+			"mucogingival",
+			"recession",
+		]);
 
 		if (isSoftTissueGraft) {
 			list.push({
@@ -301,7 +342,17 @@ export function buildSurgeryMaterials(opts: BuildSurgeryMaterialsOptions): Unifi
 
 	// Dental implant
 	if (cat === "implant") {
-		list.push({ patterns: ["имплантат", "implant"], defaultName: `Дентальный имплантат титановый ${opts.implantBrand || "Dentium"}`, category: "Имплантология", unit: "шт.", qty: 1, defaultCost: "14000.00" });
+		const brandSuffix = opts.implantBrand?.trim();
+		list.push({
+			patterns: ["имплантат", "implant"],
+			defaultName: brandSuffix
+				? `Дентальный имплантат титановый ${brandSuffix}`
+				: "Дентальный имплантат титановый",
+			category: "Имплантология",
+			unit: "шт.",
+			qty: 1,
+			defaultCost: "14000.00",
+		});
 		list.push({ patterns: ["формировател", "винт-заглушк"], defaultName: "Формирователь десны / винт-заглушка", category: "Имплантология", unit: "шт.", qty: 1, defaultCost: "2500.00" });
 	}
 

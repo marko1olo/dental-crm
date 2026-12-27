@@ -164,7 +164,7 @@ export const MANDATORY_WARRANTY_CONDITIONS: WarrantyMaintenanceCondition[] = [
 		number: 4,
 		title: "Бережное отношение к конструкциям и зубам",
 		description:
-			"Исключите разгрызание твёрдых предметов: скорлупы орехов, костей, сухарей, семечек, не открывайте зубами упаковки и пробки во избежание механических сколов.",
+			"Исключите разгрызание твёрдых предметов: скорлупы орехов, костей, сухарей, семечек, не открывайте зубами упаковки и пробки, чтобы избежать механических сколов.",
 		statutoryRef: "Правила безопасной эксплуатации конструкций",
 		isMandatory: true,
 		penaltyDescription: "Механические сколы керамики от запредельных нагрузок (орехи, кости) не относятся к дефектам изготовления.",
@@ -245,13 +245,12 @@ export const COMPOSITE_RESTORATION_PRESET: WarrantyPreset = {
 		"Отсутствие парафункций жевательных мышц (бруксизма) без защитной каппы",
 	],
 	recommendedMaterials: [
-		"3M Filtek Ultimate / Z350 XT (США)",
-		"Tokuyama Estelite Asteria / Sigma Quick (Япония)",
-		"GC Gradia Direct / G-aenial / Essentia (Япония)",
-		"Kerr Harmonize / Herculite Ultra (США)",
-		"Micerium Enamel Plus HRi (Италия)",
+		"Наногибридный универсальный светоотверждаемый композит",
+		"Субмикрофильный эстетический композит",
+		"Микронаполненный гибридный композит",
+		"Адаптивный текучий композит для базового слоя",
 	],
-	popularManufacturers: ["3M ESPE", "Tokuyama Dental", "GC Corporation", "Kerr", "Micerium", "Dentsply Sirona"],
+	popularManufacturers: ["Сертифицированный производитель (указан в паспорте материала)"],
 	standardCheckupIntervalMonths: 6,
 };
 
@@ -276,12 +275,12 @@ export const ENDODONTIC_TREATMENT_PRESET: WarrantyPreset = {
 		"Исключение жевательной нагрузки на временную пломбу до постоянного восстановления коронки",
 	],
 	recommendedMaterials: [
-		"Dentsply Sirona AH Plus Jet (Германия)",
-		"Septodont BioRoot RCS (Франция)",
-		"FKG Dentaire TotalFill BC Sealer (Швейцария)",
-		"VDW Reciproc Blue / VDW.Rotate (Германия)",
+		"Эпоксидно-аминовый силер для корневых каналов",
+		"Биокерамический силер на основе силиката кальция",
+		"Гуттаперчевые конусные штифты",
+		"Никель-титановые ротационные эндодонтические файлы",
 	],
-	popularManufacturers: ["Dentsply Sirona", "Septodont", "FKG Dentaire", "VDW Dental", "Meta Biomed"],
+	popularManufacturers: ["Сертифицированный производитель (указан в паспорте материала)"],
 	standardCheckupIntervalMonths: 6,
 };
 
@@ -307,11 +306,11 @@ export const PERIODONTAL_SPLINTING_PRESET: WarrantyPreset = {
 		"Купирование острой фазы генерализованного пародонтита",
 	],
 	recommendedMaterials: [
-		"Ribbond THM / Ultra (США)",
-		"Stick Tech GC everStick PERIO (Финляндия/Япония)",
-		"Kerr Construct (США)",
+		"Армирующая стекловолоконная лента",
+		"Высокомодульный волоконный композитный каркас",
+		"Светоотверждаемый текучий композит для фиксации шины",
 	],
-	popularManufacturers: ["Ribbond", "GC Corporation (Stick Tech)", "Kerr", "Angelus"],
+	popularManufacturers: ["Сертифицированный производитель (указан в паспорте материала)"],
 	standardCheckupIntervalMonths: 3,
 };
 
@@ -326,9 +325,9 @@ export const STAR_COMPOSITE_QUICK_PRESET: StarQuickPreset = {
 	title: "Световая пломба",
 	subtitle: "1 год (12 мес.) • Срок сл. 3 г.",
 	category: "composite_restoration",
-	materialName: "Filtek Ultimate (3M ESPE)",
-	manufacturer: "3M ESPE",
-	country: "США",
+	materialName: "Нанокомпозит универсальный светового отверждения",
+	manufacturer: "Сертифицированный производитель",
+	country: "Указана в паспорте",
 	warrantyMonths: 12,
 	serviceLifeMonths: 36,
 	serviceCode804n: "A16.07.002.010",
@@ -344,8 +343,8 @@ export const FILLING_LOSS_DEFECT_TEMPLATE: WarrantyDefectTemplate = {
 	recommendedAction: "Некрэктомия по краю, адгезивная подготовка и повторное пломбирование нанокомпозитом",
 	clinicalDescription: "Частичная или полная утрата пломбы, скол композитного материала, нарушение краевой адаптации.",
 	defaultMaterials: [
-		{ name: "Композит светового отверждения (Filtek / Estelite)", quantity: 1, unit: "доз." },
-		{ name: "Адгезивная система Single Bond Universal", quantity: 1, unit: "доз." },
+		{ name: "Композит светового отверждения наногибридный", quantity: 1, unit: "доз." },
+		{ name: "Адгезивная система универсальная", quantity: 1, unit: "доз." },
 		{ name: "Травильный гель 37% ортофосфорной кислоты", quantity: 1, unit: "доз." },
 		{ name: "Полировочные диски и щетки", quantity: 1, unit: "компл." },
 	],
@@ -358,11 +357,11 @@ export const OCCLUSAL_DISCOMFORT_DEFECT_TEMPLATE: WarrantyDefectTemplate = {
 	title: "Окклюзионный дискомфорт / пришлифовка суперконтакта (0 ₽)",
 	shortTitle: "Пришлифовка окклюзии (0 ₽)",
 	category: "composite_restoration",
-	recommendedAction: "Артикуляционная проба (Bausch 40 мкм), избирательное микропришлифовывание суперконтакта и полировка",
+	recommendedAction: "Артикуляционная проба (40 мкм), избирательное микропришлифовывание суперконтакта и полировка",
 	clinicalDescription: "Преждевременный окклюзионный контакт при смыкании зубных рядов, дискомфорт при жевании.",
 	defaultMaterials: [
-		{ name: "Артикуляционная бумага Bausch 40 мкм", quantity: 1, unit: "полоска" },
-		{ name: "Полировочная головка Enhance / PoGo", quantity: 1, unit: "шт" },
+		{ name: "Артикуляционная бумага 40 мкм", quantity: 1, unit: "полоска" },
+		{ name: "Полировочная силиконовая головка", quantity: 1, unit: "шт" },
 	],
 	statutoryBasis: "Положение СтАР разд. 2 (Коррекция окклюзионных взаимоотношений по гарантии)",
 };
@@ -389,10 +388,10 @@ export const THERAPEUTIC_DEFECT_TEMPLATES = {
 
 export const THERAPEUTIC_MATERIALS: DentalMaterialMeta[] = [
 	{
-		id: "mat_filtek_ultimate",
+		id: "mat_composite_nanohybrid",
 		category: "composite_restoration",
-		name: "Filtek Ultimate (3M ESPE)",
-		manufacturer: "3M ESPE",
+		name: "Нанокомпозит универсальный светового отверждения",
+		manufacturer: "Сертифицированный производитель",
 		country: "США",
 		type: "Нанокомпозит универсальный светового отверждения",
 		warrantyMonthsDefault: 12,
@@ -401,10 +400,10 @@ export const THERAPEUTIC_MATERIALS: DentalMaterialMeta[] = [
 		popularShades: ["A1", "A2", "A3", "A3.5", "B1", "B2"],
 	},
 	{
-		id: "mat_estelite_asteria",
+		id: "mat_composite_aesthetic",
 		category: "composite_restoration",
-		name: "Estelite Asteria (Tokuyama Dental)",
-		manufacturer: "Tokuyama Dental",
+		name: "Субмикрофильный реставрационный композит",
+		manufacturer: "Сертифицированный производитель",
 		country: "Япония",
 		type: "Субмикрофильный реставрационный композит",
 		warrantyMonthsDefault: 24,
@@ -413,10 +412,10 @@ export const THERAPEUTIC_MATERIALS: DentalMaterialMeta[] = [
 		popularShades: ["A1B", "A2B", "A3B", "NE", "OcE"],
 	},
 	{
-		id: "mat_ah_plus_endo",
+		id: "mat_endo_sealer_epoxy",
 		category: "endodontic_treatment",
-		name: "AH Plus Jet & Gutta-Percha",
-		manufacturer: "Dentsply Sirona",
+		name: "Эпоксидный силер и гуттаперчевые штифты",
+		manufacturer: "Сертифицированный производитель",
 		country: "Германия",
 		type: "Эпоксидно-аминовый эндодонтический герметик",
 		warrantyMonthsDefault: 12,
@@ -431,8 +430,8 @@ export const CERAMIC_CROWN_VENEER_PRESET: WarrantyPreset = {
 	category: "ceramic_crown_veneer",
 	code: "WAR-CERAM-02",
 	serviceCode804n: "A16.07.004.002",
-	title: "Керамические коронки, виниры E.max, вкладки Inlay/Onlay и диоксид циркония",
-	shortTitle: "Коронки & Виниры E.max",
+	title: "Керамические коронки, виниры, вкладки и диоксид циркония",
+	shortTitle: "Коронки и виниры",
 	description:
 		"Несъемное микропротезирование и ортопедическое восстановление зубов высокопрочной керамикой дисиликата лития и многослойным диоксидом циркония.",
 	statutoryBasis: "Закон РФ № 2300-1, ГК РФ ст. 720–724, Положение СтАР разд. 3",
@@ -449,13 +448,12 @@ export const CERAMIC_CROWN_VENEER_PRESET: WarrantyPreset = {
 		"Прохождение контрольной профессиональной гигиены каждые 6 месяцев",
 	],
 	recommendedMaterials: [
-		"IPS e.max Press / CAD (Ivoclar Vivadent, Лихтенштейн)",
-		"Noritake Katana Zirconia HTML / UTML / STML (Япония)",
-		"Vita Suprinity / Vita Enamic (Германия)",
-		"Zirkonzahn Prettau Anterior / Dispersive (Италия)",
-		"Dentsply Sirona Cercon ht ML (Германия)",
+		"Стеклокерамика на основе дисиликата лития",
+		"Многослойный высокотранслюцентный диоксид циркония",
+		"Усиленная литий-силикатная / гибридная керамика",
+		"Фрезерованный монолитный диоксид циркония",
 	],
-	popularManufacturers: ["Ivoclar Vivadent", "Kuraray Noritake", "Vita Zahnfabrik", "Zirkonzahn", "Dentsply Sirona"],
+	popularManufacturers: ["Зуботехническая лаборатория (паспорт конструкции)"],
 	standardCheckupIntervalMonths: 6,
 };
 
@@ -481,12 +479,12 @@ export const REMOVABLE_PROSTHESIS_PRESET: WarrantyPreset = {
 		"Контроль равномерности окклюзионного распределения нагрузки раз в 6 мес",
 	],
 	recommendedMaterials: [
-		"Акрил Vertex Implacryl / Rapid Simplified (Нидерланды)",
-		"Lucitone 199 High Impact (Dentsply Sirona)",
-		"Кобальт-хромовый сплав Bego Wironit / Heraeus Kulzer (Германия)",
-		"Термопласт Bredent Bio Dentaplast / Valplast (Германия/США)",
+		"Акриловый базисный полимер повышенной прочности",
+		"Ударопрочный термополимеризуемый базисный материал",
+		"Литой кобальт-хромовый каркас (бюгельный протез)",
+		"Гипоаллергенный термопластичный полимер",
 	],
-	popularManufacturers: ["Vertex-Dental", "Dentsply Sirona", "Bredent", "BEGO", "Kulzer", "Valplast"],
+	popularManufacturers: ["Зуботехническая лаборатория (паспорт конструкции)"],
 	standardCheckupIntervalMonths: 6,
 };
 
@@ -511,11 +509,11 @@ export const TEMPORARY_PROSTHESIS_PRESET: WarrantyPreset = {
 		"Немедленный визит в клинику при расцементировке для повторной фиксации",
 	],
 	recommendedMaterials: [
-		"3M Protemp 4 (США)",
-		"DMG Luxatemp Star / Automix (Германия)",
-		"PMMA фрезерованный CAD/CAM (Yamahachi, Япония)",
+		"Бисакриловый материал для временных коронок",
+		"Полиметилметакрилат (PMMA) фрезерованный",
+		"Светоотверждаемый провизорный композит",
 	],
-	popularManufacturers: ["3M ESPE", "DMG", "GC Corporation", "Dentsply Sirona"],
+	popularManufacturers: ["Сертифицированный производитель (указан в паспорте материала)"],
 	standardCheckupIntervalMonths: 1,
 };
 
@@ -527,16 +525,16 @@ export const ORTHOPEDIC_WARRANTY_PRESETS = {
 
 export const STAR_EMAX_QUICK_PRESET: StarQuickPreset = {
 	id: "star_emax_2y",
-	title: "Керамика E.max",
+	title: "Стеклокерамика",
 	subtitle: "2 года (24 мес.) • Срок сл. 10 лет",
 	category: "ceramic_crown_veneer",
-	materialName: "IPS e.max Press (дисиликат лития)",
-	manufacturer: "Ivoclar Vivadent",
-	country: "Лихтенштейн",
+	materialName: "Стеклокерамика (дисиликат лития)",
+	manufacturer: "Сертифицированный производитель",
+	country: "Указана в паспорте",
 	warrantyMonths: 24,
 	serviceLifeMonths: 120,
 	serviceCode804n: "A16.07.004.002",
-	statutoryNote: "Положение СтАР разд. 3 (безметалловая керамика E.max)",
+	statutoryNote: "Положение СтАР разд. 3 (безметалловая керамика)",
 };
 
 export const STAR_ZIRCONIA_QUICK_PRESET: StarQuickPreset = {
@@ -544,9 +542,9 @@ export const STAR_ZIRCONIA_QUICK_PRESET: StarQuickPreset = {
 	title: "Диоксид циркония",
 	subtitle: "3 года (36 мес.) • Срок сл. 15 лет",
 	category: "ceramic_crown_veneer",
-	materialName: "Katana Zirconia HTML/UTML",
-	manufacturer: "Kuraray Noritake",
-	country: "Япония",
+	materialName: "Многослойный диоксид циркония",
+	manufacturer: "Сертифицированный производитель",
+	country: "Указана в паспорте",
 	warrantyMonths: 36,
 	serviceLifeMonths: 180,
 	serviceCode804n: "A16.07.004.002",
@@ -567,9 +565,9 @@ export const CROWN_DECEMENTATION_DEFECT_TEMPLATE: WarrantyDefectTemplate = {
 	recommendedAction: "Ультразвуковая и пескоструйная очистка реставрации, антисептическая обработка культи и повторная адгезивная фиксация",
 	clinicalDescription: "Подвижность или самопроизвольное снятие коронки вследствие вымывания фиксирующего цемента.",
 	defaultMaterials: [
-		{ name: "Композитный фиксирующий цемент RelyX U200 / Fuji Plus", quantity: 1, unit: "доз." },
+		{ name: "Композитный или стеклоиономерный фиксирующий цемент", quantity: 1, unit: "доз." },
 		{ name: "Раствор хлоргексидина биглюконата 2%", quantity: 5, unit: "мл" },
-		{ name: "Праймер для керамики / металла", quantity: 1, unit: "доз." },
+		{ name: "Праймер для керамики или металла", quantity: 1, unit: "доз." },
 	],
 	statutoryBasis: "Закон РФ № 2300-1 ст. 29, ГК РФ ст. 720–724 (Гарантийное восстановление фиксации)",
 };
@@ -583,9 +581,9 @@ export const CERAMIC_CHIP_DEFECT_TEMPLATE: WarrantyDefectTemplate = {
 	recommendedAction: "Клиническая шлифовка скола, силанизация керамики и послойное моделирование нанокомпозитом",
 	clinicalDescription: "Поверхностный или краевой скол керамической массы без нарушения целостности каркаса.",
 	defaultMaterials: [
-		{ name: "Керамический праймер Monobond Plus / Silane", quantity: 1, unit: "доз." },
+		{ name: "Керамический праймер (силан)", quantity: 1, unit: "доз." },
 		{ name: "Светоотверждаемый нанокомпозит эмалевый / опаковый", quantity: 1, unit: "доз." },
-		{ name: "Алмазная полировочная паста Diamond Polish", quantity: 1, unit: "доз." },
+		{ name: "Алмазная полировочная паста", quantity: 1, unit: "доз." },
 	],
 	statutoryBasis: "Закон РФ № 2300-1 ст. 29 (Устранение дефекта ортопедической конструкции)",
 };
@@ -599,7 +597,7 @@ export const DENTURE_FRACTURE_DEFECT_TEMPLATE: WarrantyDefectTemplate = {
 	recommendedAction: "Снятие контрольного оттиска с протезом, лабораторная сварка/починка базиса пластмассой холодной полимеризации",
 	clinicalDescription: "Линейная трещина или перелом акрилового базиса частичного/полного съемного протеза.",
 	defaultMaterials: [
-		{ name: "Базисная пластмасса холодной полимеризации (Vertex Castapress)", quantity: 1, unit: "порция" },
+		{ name: "Базисная пластмасса холодной полимеризации", quantity: 1, unit: "порция" },
 		{ name: "Оттискная альгинатная масса", quantity: 1, unit: "порция" },
 	],
 	statutoryBasis: "Закон РФ № 2300-1 ст. 29, Положение СтАР разд. 4",
@@ -613,11 +611,11 @@ export const ORTHOPEDIC_DEFECT_TEMPLATES = {
 
 export const ORTHOPEDIC_MATERIALS: DentalMaterialMeta[] = [
 	{
-		id: "mat_emax_press",
+		id: "mat_lithium_disilicate_ceramic",
 		category: "ceramic_crown_veneer",
-		name: "IPS e.max Press (Ivoclar Vivadent)",
-		manufacturer: "Ivoclar Vivadent",
-		country: "Лихтенштейн",
+		name: "Стеклокерамика (дисиликат лития)",
+		manufacturer: "Сертифицированный производитель",
+		country: "Указана в паспорте",
 		type: "Стеклокерамика на основе дисиликата лития",
 		warrantyMonthsDefault: 24,
 		serviceLifeMonthsDefault: 120,
@@ -625,11 +623,11 @@ export const ORTHOPEDIC_MATERIALS: DentalMaterialMeta[] = [
 		popularShades: ["BL1", "BL2", "A1", "A2", "A3", "B1"],
 	},
 	{
-		id: "mat_katana_zirconia",
+		id: "mat_zirconia_multilayer",
 		category: "ceramic_crown_veneer",
-		name: "Katana Zirconia HTML/UTML (Kuraray Noritake)",
-		manufacturer: "Kuraray Noritake",
-		country: "Япония",
+		name: "Многослойный диоксид циркония",
+		manufacturer: "Сертифицированный производитель",
+		country: "Указана в паспорте",
 		type: "Многослойный высокотранслюцентный диоксид циркония",
 		warrantyMonthsDefault: 36,
 		serviceLifeMonthsDefault: 180,
@@ -637,11 +635,11 @@ export const ORTHOPEDIC_MATERIALS: DentalMaterialMeta[] = [
 		popularShades: ["A1", "A2", "A3", "B1", "NW"],
 	},
 	{
-		id: "mat_vertex_implacryl",
+		id: "mat_removable_acrylic_cocr",
 		category: "removable_prosthesis",
-		name: "Vertex Implacryl / Castavest Bego",
-		manufacturer: "Vertex-Dental / BEGO",
-		country: "Нидерланды / Германия",
+		name: "Бюгельный протез (литой Co-Cr базис и акриловая гарнитура)",
+		manufacturer: "Зуботехническая лаборатория",
+		country: "Указана в паспорте",
 		type: "Бюгельный протез с литым Co-Cr базисом и акриловой гарнитурой",
 		warrantyMonthsDefault: 12,
 		serviceLifeMonthsDefault: 36,
@@ -674,14 +672,11 @@ export const IMPLANT_FIXTURE_PRESET: WarrantyPreset = {
 		"Отказ от курения (или не более 5 сигарет/сутки) и компенсация сахарного диабета (HbA1c < 7.0%)",
 	],
 	recommendedMaterials: [
-		"Straumann SLActive / Roxolid (Швейцария)",
-		"Nobel Biocare TiUnite / Replace Select / Conical (Швейцария/США)",
-		"Astra Tech Implant System OsseoSpeed TX (Швеция/США)",
-		"Osstem Implant TS III SA / CA (Южная Корея)",
-		"Dentium SuperLine / Implantium (Южная Корея)",
-		"Ankylos C/X SynCone (Германия)",
+		"Титано-циркониевый имплантат с гидрофильной поверхностью",
+		"Титановый имплантат Grade 4 (коническое соединение)",
+		"Титановый имплантат с микрошероховатой SLA-поверхностью",
 	],
-	popularManufacturers: ["Straumann", "Nobel Biocare", "Astra Tech", "Osstem", "Dentium", "Dentsply Sirona (Ankylos)", "Medentika", "MIS"],
+	popularManufacturers: ["Производитель системы (указан в паспорте имплантата)"],
 	standardCheckupIntervalMonths: 6,
 };
 
@@ -711,22 +706,22 @@ export const SURGICAL_IMPLANT_DEFECT_TEMPLATES = {
 
 export const SURGICAL_IMPLANT_MATERIALS: DentalMaterialMeta[] = [
 	{
-		id: "mat_straumann_slactive",
+		id: "mat_implant_tizr_hydrophilic",
 		category: "implant_fixture",
-		name: "Straumann BLX / BLT SLActive Roxolid",
-		manufacturer: "Straumann",
-		country: "Швейцария",
+		name: "Титано-циркониевый имплантат с гидрофильной поверхностью",
+		manufacturer: "Сертифицированный производитель",
+		country: "Указана в паспорте",
 		type: "Титано-циркониевый имплантат с гидрофильной поверхностью",
 		warrantyMonthsDefault: 24,
 		serviceLifeMonthsDefault: 240,
 		requiresLotNumber: true,
 	},
 	{
-		id: "mat_osstem_ts3",
+		id: "mat_implant_titanium_grade4",
 		category: "implant_fixture",
-		name: "Osstem TS III SA / CA",
-		manufacturer: "Osstem Implant",
-		country: "Южная Корея",
+		name: "Дентальный титановый имплантат Grade 4",
+		manufacturer: "Сертифицированный производитель",
+		country: "Указана в паспорте",
 		type: "Дентальный титановый имплантат Grade 4",
 		warrantyMonthsDefault: 24,
 		serviceLifeMonthsDefault: 240,
@@ -739,9 +734,9 @@ export const STAR_IMPLANT_QUICK_PRESET: StarQuickPreset = {
 	title: "Имплантация",
 	subtitle: "Пожизненная завода • 10–20 лет",
 	category: "implant_fixture",
-	materialName: "Straumann BLX / BLT SLActive Roxolid",
-	manufacturer: "Straumann",
-	country: "Швейцария",
+	materialName: "Дентальный титановый имплантат",
+	manufacturer: "Сертифицированный производитель",
+	country: "Указана в паспорте",
 	warrantyMonths: 24,
 	serviceLifeMonths: 240,
 	serviceCode804n: "A16.07.006.002",
@@ -772,12 +767,11 @@ export const ORTHODONTIC_ALIGNERS_PRESET: WarrantyPreset = {
 		"Своевременная замена элайнеров строго по индивидуальному клиническому сетапу",
 	],
 	recommendedMaterials: [
-		"Многослойный биополимер SmartTrack / Zendura FLX",
-		"Брекеты Damon Q2 / Damon Clear (Ormco, США)",
-		"Брекеты 3M Clarity Advanced / Ultra (3M Unitek, США)",
-		"Ретенционная проволока Respond / Dentaurum Rematitan",
+		"Многослойный ортодонтический биополимер (элайнеры)",
+		"Самолигирующая металлическая или керамическая брекет-система",
+		"Ортодонтическая ретенционная проволока",
 	],
-	popularManufacturers: ["Spark / Ormco", "Invisalign / Align Tech", "Eurokappa", "Star Smile", "3M Unitek", "Dentaurum"],
+	popularManufacturers: ["Сертифицированный производитель (указан в паспорте аппарата)"],
 	standardCheckupIntervalMonths: 4,
 };
 
@@ -794,7 +788,7 @@ export const RETAINER_DEBONDING_DEFECT_TEMPLATE: WarrantyDefectTemplate = {
 	recommendedAction: "Пескоструйная очистка эмали, нанесение праймера и повторная фиксация звена ретейнера текучим композитом",
 	clinicalDescription: "Отрыв фиксирующего композитного замка несъемного ретейнера от поверхности одного или нескольких зубов.",
 	defaultMaterials: [
-		{ name: "Ортодонтический текучий светоотверждаемый композит Transbond LR", quantity: 1, unit: "доз." },
+		{ name: "Ортодонтический текучий светоотверждаемый композит", quantity: 1, unit: "доз." },
 		{ name: "Травильный гель 37%", quantity: 1, unit: "доз." },
 	],
 	statutoryBasis: "Клинические рекомендации Минздрава РФ по ортодонтии, ст. 29 Закона РФ № 2300-1",
@@ -806,11 +800,11 @@ export const ORTHODONTIC_DEFECT_TEMPLATES = {
 
 export const ORTHODONTIC_MATERIALS: DentalMaterialMeta[] = [
 	{
-		id: "mat_spark_aligners",
+		id: "mat_clear_aligners",
 		category: "orthodontic_aligners",
-		name: "Spark Aligners TruGEN Material",
-		manufacturer: "Ormco",
-		country: "США",
+		name: "Прозрачные ортодонтические элайнеры из биополимера",
+		manufacturer: "Сертифицированный производитель",
+		country: "Указана в паспорте",
 		type: "Прозрачные ортодонтические элайнеры из биополимера",
 		warrantyMonthsDefault: 12,
 		serviceLifeMonthsDefault: 120,

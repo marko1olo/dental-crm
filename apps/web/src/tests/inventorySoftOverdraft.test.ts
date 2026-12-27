@@ -241,15 +241,15 @@ describe("Soft Overdraft & Doctor Autonomy (Mandates 8e, 8n)", () => {
 		// 2. Резолв позиций
 		const resolvedItems = resolveProcedureDeductionItems("A16.07.002.011", { surfaceCount: 2 });
 		assert.ok(resolvedItems.length > 0);
-		const compositeItem = resolvedItems.find((i) => i.inventoryItemId === "mat-composite-filtek");
+		const compositeItem = resolvedItems.find((i) => i.inventoryItemId === "mat-composite-nanohybrid");
 		assert.ok(compositeItem);
 		assert.equal(compositeItem.standardQuantity, 0.4); // 0.2 * 2 поверхности
 
 		// 3. Мягкий овердрафт при дефиците склада (Мандат 8e, 8n)
 		const summary = calculateProcedureDeductionSummary([
 			{
-				inventoryItemId: "mat-composite-filtek",
-				nameRu: "Композит Filtek",
+				inventoryItemId: "mat-composite-nanohybrid",
+				nameRu: "Композит светоотверждаемый",
 				standardQuantity: 0.4,
 				deductedQuantity: 0.4,
 				currentStock: 0, // нулевой остаток!
@@ -259,7 +259,8 @@ describe("Soft Overdraft & Doctor Autonomy (Mandates 8e, 8n)", () => {
 
 		assert.equal(summary.hasOverdraft, true);
 		assert.equal(summary.overdraftItemCount, 1);
-		assert.ok(summary.softWarningMessageRu?.includes("мягкий овердрафт склада"));
+		assert.ok(summary.softWarningMessageRu?.includes("списание пройдёт в минус"));
+		assert.ok(!/мягкий овердрафт/i.test(summary.softWarningMessageRu ?? ""));
 		assert.equal(summary.totalCostKopecks, 15200);
 
 		// 4. СанПиН отходы Класса Б
@@ -274,7 +275,7 @@ describe("Soft Overdraft & Doctor Autonomy (Mandates 8e, 8n)", () => {
 				},
 			],
 			{
-				procedureCode804n: "A11.07.012",
+				procedureCode804n: "B01.003.004.005",
 				procedureTitleRu: "Анестезия",
 				doctorName: "Кузнецов А.В.",
 				visitId: "test-visit-1",
@@ -299,7 +300,7 @@ describe("Soft Overdraft & Doctor Autonomy (Mandates 8e, 8n)", () => {
 				onClose: () => {},
 				procedureTitle: "Лечение кариеса дентина",
 				service804nCode: "A16.07.002.011",
-				currentStockMap: { "mat-composite-filtek": 0 }, // Дефицит!
+				currentStockMap: { "mat-composite-nanohybrid": 0 }, // Дефицит!
 			}),
 		);
 

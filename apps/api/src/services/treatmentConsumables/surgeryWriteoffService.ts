@@ -55,8 +55,8 @@ export async function quickWriteoffSurgery(tx: DbExecutor, params: QuickWriteoff
 		idempotencyKey,
 		reasonPrefix: `Списание материалов хирургического протокола «${opTitle}»${toothSuffix}`,
 		successMessageTemplate: (count, hasOverdraft) =>
-			`Материалы операции «${opTitle}»${toothSuffix} (${count} поз.) успешно списаны со склада${
-				hasOverdraft ? " (мягкий овердрафт)" : ""
+			`Материалы операции «${opTitle}»${toothSuffix} (${count} поз.) списаны со склада${
+				hasOverdraft ? " (остаток ушёл в минус)" : ""
 			}.`,
 	});
 }

@@ -18,7 +18,7 @@ describe("Single-Signatory Quick Anesthesia Package Writeoff", () => {
 		assert.ok(doc.isQuickCarpuleWriteoff);
 
 		const materialIds = doc.lines.map((l) => l.materialId);
-		assert.ok(materialIds.includes("mat_articaine_ultracain"));
+		assert.ok(materialIds.includes("mat_articaine_1_100000"));
 		assert.ok(materialIds.includes("mat_dental_needle_30g"));
 		assert.ok(materialIds.includes("mat_antiseptic_chlorhexidine"));
 

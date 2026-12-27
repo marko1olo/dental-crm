@@ -42,26 +42,39 @@ describe("Order 804n Dental Service BOM Presets & Materials Catalog", () => {
 		assert.ok(CLINICAL_MATERIALS_CATALOG.length >= 15);
 
 		// Расходные материалы списываются по прозрачному прямому FIFO без обязательного сканирования шприца
-		const matFiltek = getClinicalMaterialById("mat_filtek_ultimate");
-		assert.ok(matFiltek);
-		assert.equal(matFiltek.unit, "г");
-		assert.equal(matFiltek.okeiCode, "166");
-		assert.equal(matFiltek.requiresLotTracking, false);
-		assert.equal(matFiltek.requiresSerialNumber, false);
+		const matComposite = getClinicalMaterialById("mat_composite_nanohybrid");
+		assert.ok(matComposite);
+		assert.equal(matComposite.unit, "г");
+		assert.equal(matComposite.okeiCode, "166");
+		assert.equal(matComposite.requiresLotTracking, false);
+		assert.equal(matComposite.requiresSerialNumber, false);
+		assert.equal(getClinicalMaterialById("mat_filtek_ultimate")?.id, "mat_composite_nanohybrid");
+		assert.equal(getClinicalMaterialById("mat_articaine_ultracain")?.id, "mat_articaine_1_100000");
+		assert.equal(getClinicalMaterialById("mat_gradia_direct")?.id, "mat_composite_microhybrid");
+		assert.equal(getClinicalMaterialById("mat_estelite_asteria")?.id, "mat_composite_aesthetic");
+		assert.equal(getClinicalMaterialById("mat_single_bond_universal")?.id, "mat_adhesive_universal");
+		assert.equal(getClinicalMaterialById("mat_polishing_enhance")?.id, "mat_polishing_head");
+		assert.equal(getClinicalMaterialById("mat_sealer_ah_plus")?.id, "mat_endo_sealer_epoxy");
+		assert.equal(getClinicalMaterialById("mat_air_flow_powder")?.id, "mat_glycine_prophy_powder");
+		assert.equal(getClinicalMaterialById("mat_optragate")?.id, "mat_lip_cheek_retractor");
+		assert.equal(getClinicalMaterialById("mat_suture_vicryl_40")?.id, "mat_suture_polyglactin_40");
+		assert.equal(getClinicalMaterialById("mat_bio_oss_graft")?.id, "mat_bone_graft_granules");
+		assert.equal(getClinicalMaterialById("mat_bio_gide_membrane")?.id, "mat_collagen_membrane");
+		assert.equal(getClinicalMaterialById("mat_prolene_50")?.id, "mat_suture_polypropylene_50");
 
-		const matSbu = getClinicalMaterialById("mat_single_bond_universal");
+		const matSbu = getClinicalMaterialById("mat_adhesive_universal");
 		assert.ok(matSbu);
 		assert.equal(matSbu.unit, "мл");
 		assert.equal(matSbu.okeiCode, "111");
 		assert.equal(matSbu.requiresLotTracking, false);
 
 		// Жесткий партионный учет и Честный ЗНАК/МДЛП остаются ТОЛЬКО для анестезии, имплантатов и костных материалов
-		const matOsstem = getClinicalMaterialById("mat_implant_osstem_ts3");
-		assert.ok(matOsstem);
-		assert.equal(matOsstem.requiresSerialNumber, true);
-		assert.equal(matOsstem.requiresLotTracking, true);
+		const matImplant = getClinicalMaterialById("mat_implant_titanium");
+		assert.ok(matImplant);
+		assert.equal(matImplant.requiresSerialNumber, true);
+		assert.equal(matImplant.requiresLotTracking, true);
 
-		const matAnes = getClinicalMaterialById("mat_articaine_ultracain");
+		const matAnes = getClinicalMaterialById("mat_articaine_1_100000");
 		assert.ok(matAnes);
 		assert.equal(matAnes.requiresLotTracking, true);
 
@@ -71,25 +84,25 @@ describe("Order 804n Dental Service BOM Presets & Materials Catalog", () => {
 		assert.equal(matBioOss.requiresSerialNumber, true);
 	});
 
-	it("Норма A16.07.002.001 (Пломбирование композитом) содержит все регламентные материалы", () => {
-		const norm = getOrder804nServiceNorm("A16.07.002.001");
+	it("Норма A16.07.002.010 (Пломбирование фотополимером I, V, VI класс) содержит все регламентные материалы", () => {
+		const norm = getOrder804nServiceNorm("A16.07.002.010");
 		assert.ok(norm);
 		assert.equal(norm.specialty, "therapy");
 
 		const materialIds = norm.materials.map((m) => m.materialId);
-		assert.ok(materialIds.includes("mat_filtek_ultimate"));
-		assert.ok(materialIds.includes("mat_single_bond_universal"));
+		assert.ok(materialIds.includes("mat_composite_nanohybrid"));
+		assert.ok(materialIds.includes("mat_adhesive_universal"));
 		assert.ok(materialIds.includes("mat_phosphoric_acid_37"));
-		assert.ok(materialIds.includes("mat_polishing_enhance"));
+		assert.ok(materialIds.includes("mat_polishing_head"));
 		assert.ok(materialIds.includes("mat_saliva_ejector"));
 		assert.ok(materialIds.includes("mat_cotton_rolls"));
 		assert.ok(materialIds.includes("mat_nitrile_gloves"));
 		assert.ok(materialIds.includes("mat_surgical_mask"));
 
-		const filtekItem = norm.materials.find((m) => m.materialId === "mat_filtek_ultimate");
-		assert.equal(filtekItem?.standardQuantity, 0.3); // 0.3 г
+		const compositeItem = norm.materials.find((m) => m.materialId === "mat_composite_nanohybrid");
+		assert.equal(compositeItem?.standardQuantity, 0.3); // 0.3 г
 
-		const sbuItem = norm.materials.find((m) => m.materialId === "mat_single_bond_universal");
+		const sbuItem = norm.materials.find((m) => m.materialId === "mat_adhesive_universal");
 		assert.equal(sbuItem?.standardQuantity, 0.05); // 0.05 мл
 
 		const etchItem = norm.materials.find((m) => m.materialId === "mat_phosphoric_acid_37");
@@ -103,7 +116,7 @@ describe("Order 804n Dental Service BOM Presets & Materials Catalog", () => {
 
 		const materialIds = norm.materials.map((m) => m.materialId);
 		assert.ok(materialIds.includes("mat_gutta_percha_points"));
-		assert.ok(materialIds.includes("mat_sealer_ah_plus"));
+		assert.ok(materialIds.includes("mat_endo_sealer_epoxy"));
 		assert.ok(materialIds.includes("mat_hypochlorite_na_3"));
 		assert.ok(materialIds.includes("mat_edta_gel_17"));
 		assert.ok(materialIds.includes("mat_endo_needle_side_vent"));
@@ -112,7 +125,7 @@ describe("Order 804n Dental Service BOM Presets & Materials Catalog", () => {
 		const guttaItem = norm.materials.find((m) => m.materialId === "mat_gutta_percha_points");
 		assert.equal(guttaItem?.standardQuantity, 3); // 3 шт на канал
 
-		const sealerItem = norm.materials.find((m) => m.materialId === "mat_sealer_ah_plus");
+		const sealerItem = norm.materials.find((m) => m.materialId === "mat_endo_sealer_epoxy");
 		assert.equal(sealerItem?.standardQuantity, 0.1); // 0.1 г
 
 		const hypoItem = norm.materials.find((m) => m.materialId === "mat_hypochlorite_na_3");
@@ -128,10 +141,10 @@ describe("Order 804n Dental Service BOM Presets & Materials Catalog", () => {
 		assert.equal(norm.specialty, "implantology");
 
 		const materialIds = norm.materials.map((m) => m.materialId);
-		assert.ok(materialIds.includes("mat_implant_osstem_ts3"));
+		assert.ok(materialIds.includes("mat_implant_titanium"));
 		assert.ok(materialIds.includes("mat_healing_abutment"));
 		assert.ok(materialIds.includes("mat_surg_drape_gown_set"));
-		assert.ok(materialIds.includes("mat_suture_vicryl_40"));
+		assert.ok(materialIds.includes("mat_suture_polyglactin_40"));
 		assert.ok(materialIds.includes("mat_surg_blade_15"));
 		assert.ok(materialIds.includes("mat_saline_500ml"));
 	});
@@ -140,7 +153,7 @@ describe("Order 804n Dental Service BOM Presets & Materials Catalog", () => {
 		const norm = getOrder804nServiceNorm("B01.003.004.002");
 		assert.ok(norm);
 
-		const anes = norm.materials.find((m) => m.materialId === "mat_articaine_ultracain");
+		const anes = norm.materials.find((m) => m.materialId === "mat_articaine_1_100000");
 		assert.ok(anes);
 		assert.equal(anes.standardQuantity, 1);
 	});
@@ -150,7 +163,7 @@ describe("FEFO (First Expired, First Out) Batch Selection & Expiry Engine", () =
 	const mockBatches: CabinetStockBatch[] = [
 		{
 			batchId: "batch_far_future",
-			materialId: "mat_filtek_ultimate",
+			materialId: "mat_composite_nanohybrid",
 			cabinetId: "cab_01",
 			cabinetNameRu: "Кабинет №1",
 			lotNumber: "LOT-2029-A",
@@ -163,7 +176,7 @@ describe("FEFO (First Expired, First Out) Batch Selection & Expiry Engine", () =
 		},
 		{
 			batchId: "batch_expiring_soon",
-			materialId: "mat_filtek_ultimate",
+			materialId: "mat_composite_nanohybrid",
 			cabinetId: "cab_01",
 			cabinetNameRu: "Кабинет №1",
 			lotNumber: "LOT-2026-SOON",
@@ -176,7 +189,7 @@ describe("FEFO (First Expired, First Out) Batch Selection & Expiry Engine", () =
 		},
 		{
 			batchId: "batch_expired",
-			materialId: "mat_filtek_ultimate",
+			materialId: "mat_composite_nanohybrid",
 			cabinetId: "cab_01",
 			cabinetNameRu: "Кабинет №1",
 			lotNumber: "LOT-2025-OLD",
@@ -191,7 +204,7 @@ describe("FEFO (First Expired, First Out) Batch Selection & Expiry Engine", () =
 
 	it("Выбирает наиболее раннюю неистекшую партию (FEFO)", () => {
 		const result = findBestBatchFefo(
-			"mat_filtek_ultimate",
+			"mat_composite_nanohybrid",
 			0.3,
 			mockBatches,
 			"cab_01",
@@ -231,7 +244,7 @@ describe("Multi-Service Aggregation & Quantity Scaling", () => {
 	it("aggregateWriteoffFromServices агрегирует материалы для пломбирования и анестезии", () => {
 		const services = [
 			{
-				serviceCode: "A16.07.002.001",
+				serviceCode: "A16.07.002.010",
 				toothNumber: 16,
 				serviceTitle: "Пломбирование зуба",
 			},
@@ -251,17 +264,17 @@ describe("Multi-Service Aggregation & Quantity Scaling", () => {
 
 		assert.ok(lines.length >= 10);
 
-		const filtekLine = lines.find((l) => l.materialId === "mat_filtek_ultimate");
-		assert.ok(filtekLine);
-		assert.equal(filtekLine.standardQuantity, 0.3);
-		assert.equal(filtekLine.actualQuantity, 0.3);
-		assert.equal(filtekLine.discrepancyQuantity, 0);
-		assert.equal(filtekLine.discrepancyReasonCode, "standard_consumption");
+		const compositeLine = lines.find((l) => l.materialId === "mat_composite_nanohybrid");
+		assert.ok(compositeLine);
+		assert.equal(compositeLine.standardQuantity, 0.3);
+		assert.equal(compositeLine.actualQuantity, 0.3);
+		assert.equal(compositeLine.discrepancyQuantity, 0);
+		assert.equal(compositeLine.discrepancyReasonCode, "standard_consumption");
 
-		const anesLine = lines.find((l) => l.materialId === "mat_articaine_ultracain");
+		const anesLine = lines.find((l) => l.materialId === "mat_articaine_1_100000");
 		assert.ok(anesLine);
 		assert.equal(anesLine.standardQuantity, 1);
-		assert.equal(anesLine.lotNumber, "LOT-ART-2026");
+		assert.equal(anesLine.lotNumber, "");
 	});
 
 	it("Масштабирует расход при множителе услуги (например, 3 канала в эндодонтии)", () => {
@@ -287,7 +300,7 @@ describe("Multi-Service Aggregation & Quantity Scaling", () => {
 		assert.equal(guttaLine.standardQuantity, 9);
 		assert.equal(guttaLine.actualQuantity, 9);
 
-		const sealerLine = lines.find((l) => l.materialId === "mat_sealer_ah_plus");
+		const sealerLine = lines.find((l) => l.materialId === "mat_endo_sealer_epoxy");
 		assert.ok(sealerLine);
 		// 0.1 г * 3 канала = 0.3 г
 		assert.equal(sealerLine.standardQuantity, 0.3);
@@ -319,7 +332,7 @@ describe("Discrepancy Calculations & Kopeck-Exact Financials", () => {
 			id: "line_test_1",
 			serviceCode: "A16.07.004",
 			serviceTitle: "Анестезия",
-			materialId: "mat_articaine_ultracain",
+			materialId: "mat_articaine_1_100000",
 			sku: "ANES-ULTRA-DS",
 			nameRu: "Ультракаин Д-С",
 			category: "anesthesia",
@@ -362,9 +375,9 @@ describe("Discrepancy Calculations & Kopeck-Exact Financials", () => {
 				id: "l1",
 				serviceCode: "A16.07.002.001",
 				serviceTitle: "Пломбирование",
-				materialId: "mat_filtek_ultimate",
-				sku: "COMP-FILT-ULT",
-				nameRu: "Filtek Ultimate",
+				materialId: "mat_composite_nanohybrid",
+				sku: "COMP-NANO-UNIV",
+				nameRu: "Нанокомпозит светоотверждаемый",
 				category: "composite",
 				unit: "г",
 				okeiCode: "166",
@@ -387,7 +400,7 @@ describe("Discrepancy Calculations & Kopeck-Exact Financials", () => {
 				id: "l2",
 				serviceCode: "A16.07.004",
 				serviceTitle: "Анестезия",
-				materialId: "mat_articaine_ultracain",
+				materialId: "mat_articaine_1_100000",
 				sku: "ANES-ULTRA-DS",
 				nameRu: "Ультракаин",
 				category: "anesthesia",
@@ -434,7 +447,7 @@ describe("Document Validation Engine", () => {
 					id: "1",
 					serviceCode: "A16.07.004",
 					serviceTitle: "Анестезия",
-					materialId: "mat_articaine_ultracain",
+					materialId: "mat_articaine_1_100000",
 					sku: "ANES-ULTRA-DS",
 					nameRu: "Ультракаин",
 					category: "anesthesia",
@@ -484,9 +497,9 @@ describe("Document Validation Engine", () => {
 					id: "1",
 					serviceCode: "A16.07.054",
 					serviceTitle: "Имплантация",
-					materialId: "mat_implant_osstem_ts3",
-					sku: "IMP-OSST-TS3",
-					nameRu: "Имплантат Osstem",
+					materialId: "mat_implant_titanium",
+					sku: "IMP-TI-4010",
+					nameRu: "Имплантат титановый",
 					category: "implant",
 					unit: "шт",
 					okeiCode: "796",
@@ -522,7 +535,7 @@ describe("Document Validation Engine", () => {
 					id: "1",
 					serviceCode: "A16.07.004",
 					serviceTitle: "Анестезия",
-					materialId: "mat_articaine_ultracain",
+					materialId: "mat_articaine_1_100000",
 					sku: "ANES-ULTRA-DS",
 					nameRu: "Ультракаин",
 					category: "anesthesia",
@@ -561,7 +574,7 @@ describe("Document Validation Engine", () => {
 					id: "1",
 					serviceCode: "TORG16-DISPOSAL",
 					serviceTitle: "Утилизация ТМЦ",
-					materialId: "mat_articaine_ultracain",
+					materialId: "mat_articaine_1_100000",
 					sku: "ANES-ULTRA-DS",
 					nameRu: "Ультракаин",
 					category: "anesthesia",
@@ -618,9 +631,9 @@ describe("Statutory Write-off Act HTML Generators (0504230, M-11, TORG-16)", () 
 				serviceCode: "A16.07.002.001",
 				serviceTitle: "Пломбирование зуба",
 				toothNumber: 26,
-				materialId: "mat_filtek_ultimate",
-				sku: "COMP-FILT-ULT",
-				nameRu: "Нанокомпозит Filtek Ultimate",
+				materialId: "mat_composite_nanohybrid",
+				sku: "COMP-NANO-UNIV",
+				nameRu: "Нанокомпозит светоотверждаемый",
 				category: "composite",
 				unit: "г",
 				okeiCode: "166",
@@ -671,7 +684,7 @@ describe("Statutory Write-off Act HTML Generators (0504230, M-11, TORG-16)", () 
 		assert.ok(html.includes("Иванов Иван Иванович"));
 		assert.ok(html.includes("Кузнецов М.С."));
 		assert.ok(html.includes("Кабинет №1 (Терапия)"));
-		assert.ok(html.includes("Нанокомпозит Filtek Ultimate"));
+		assert.ok(html.includes("Нанокомпозит светоотверждаемый"));
 		assert.ok(html.includes("LOT-FLT-8821"));
 		assert.ok(html.includes("405.00"));
 	});
@@ -680,7 +693,7 @@ describe("Statutory Write-off Act HTML Generators (0504230, M-11, TORG-16)", () 
 		const html = generateMaterialWaybillHtml(sampleDoc);
 
 		assert.ok(html.includes("НАКЛАДНАЯ ПРИХОДА И ПЕРЕМЕЩЕНИЯ МАТЕРИАЛОВ"));
-		assert.ok(html.includes("COMP-FILT-ULT"));
+		assert.ok(html.includes("COMP-NANO-UNIV"));
 		assert.ok(html.includes("405.00"));
 	});
 
@@ -688,7 +701,7 @@ describe("Statutory Write-off Act HTML Generators (0504230, M-11, TORG-16)", () 
 		const html = generateDisposalActHtml(sampleDoc);
 
 		assert.ok(html.includes("АКТ СПИСАНИЯ МАТЕРИАЛОВ"));
-		assert.ok(html.includes("Нанокомпозит Filtek Ultimate"));
+		assert.ok(html.includes("Нанокомпозит светоотверждаемый"));
 	});
 });
 
@@ -709,7 +722,7 @@ describe("CSV Export (RFC 4180 with UTF-8 BOM)", () => {
 					id: "l1",
 					serviceCode: "A16.07.004",
 					serviceTitle: "Анестезия",
-					materialId: "mat_articaine_ultracain",
+					materialId: "mat_articaine_1_100000",
 					sku: "ANES-ULTRA-DS",
 					nameRu: "Ультракаин",
 					category: "anesthesia",

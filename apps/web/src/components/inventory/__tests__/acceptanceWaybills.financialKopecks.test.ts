@@ -47,13 +47,13 @@ describe("AcceptanceWaybills: Integer Kopecks & Financial Calculations", () => {
 
 	it("рассчитывает медицинские изделия без НДС (0%)", () => {
 		const item = createWaybillItem({
-			name: "Септанест с адреналином 1:100 000",
+			name: "Артикаин 4% с эпинефрином 1:100 000",
 			category: "Анестетики",
 			unit: "уп (50 карпул)",
 			quantity: 2,
 			unitPriceKopecks: 580000,
 			vatRate: 0,
-			batchNumber: "B2409-SEP",
+			batchNumber: "B2409-ART",
 			expirationDate: "2027-06-30",
 		});
 
@@ -64,7 +64,7 @@ describe("AcceptanceWaybills: Integer Kopecks & Financial Calculations", () => {
 
 	it("рассчитывает итоговые суммы по всей накладной со смешанными ставками НДС", () => {
 		const itemVat0 = createWaybillItem({
-			name: "Септанест",
+			name: "Артикаин 4%",
 			category: "Анестетики",
 			unit: "уп",
 			quantity: 1,

@@ -80,20 +80,20 @@ export const mapCompletedStagesToWarrantyItems = (stages: CompletedTreatmentStag
 		let warrantyMonths = preset.baseWarrantyMonths;
 
 		const lower = st.serviceTitle.toLowerCase();
-		if (lower.includes("e.max") || lower.includes("emax")) {
-			if (!st.materialName) matName = "IPS e.max Press (дисиликат лития)";
-			if (!st.manufacturer) manufacturer = "Ivoclar Vivadent";
-			country = "Лихтенштейн";
+		if (lower.includes("e.max") || lower.includes("emax") || lower.includes("дисиликат")) {
+			if (!st.materialName) matName = "Стеклокерамика (дисиликат лития)";
+			if (!st.manufacturer) manufacturer = "Сертифицированный производитель";
+			country = "Указана в паспорте";
 			warrantyMonths = 24;
 		} else if (lower.includes("циркон") || lower.includes("zircon")) {
-			if (!st.materialName) matName = "Katana Zirconia HTML/UTML";
-			if (!st.manufacturer) manufacturer = "Kuraray Noritake";
-			country = "Япония";
+			if (!st.materialName) matName = "Многослойный диоксид циркония";
+			if (!st.manufacturer) manufacturer = "Сертифицированный производитель";
+			country = "Указана в паспорте";
 			warrantyMonths = 36;
-		} else if (lower.includes("straumann")) {
-			if (!st.materialName) matName = "Straumann BLX / BLT SLActive Roxolid";
-			if (!st.manufacturer) manufacturer = "Straumann";
-			country = "Швейцария";
+		} else if (lower.includes("имплант") || lower.includes("implant")) {
+			if (!st.materialName) matName = "Дентальный титановый имплантат";
+			if (!st.manufacturer) manufacturer = "Сертифицированный производитель";
+			country = "Указана в паспорте";
 			warrantyMonths = 24;
 		}
 

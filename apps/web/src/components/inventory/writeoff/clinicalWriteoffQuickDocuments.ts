@@ -15,25 +15,6 @@ import {
 	generateDocumentRowId,
 } from "./clinicalWriteoffEngine.js";
 
-export interface QuickCarpuleWriteoffParams {
-	readonly cabinetId?: string | undefined;
-	readonly cabinetNameRu?: string | undefined;
-	readonly doctorFullName?: string | undefined;
-	readonly doctorSpecialty?: string | undefined;
-	readonly nurseFullName?: string | undefined;
-	readonly nurseRole?: string | undefined;
-	readonly patientName?: string | undefined;
-	readonly patientId?: string | undefined;
-	readonly count?: number | undefined;
-	readonly materialId?: string | undefined;
-	readonly lotNumber?: string | undefined;
-	readonly notes?: string | undefined;
-	readonly stockBatches?: readonly CabinetStockBatch[] | undefined;
-	readonly actDate?: string | undefined;
-	readonly statutoryFormType?: "material_writeoff" | "waybill" | "disposal_act" | undefined;
-	readonly includePackage?: boolean | undefined;
-}
-
 export interface QuickAnesthesiaPackageWriteoffParams {
 	readonly carpuleCount?: number | undefined;
 	readonly carpuleMaterialId?: string | undefined;
@@ -81,7 +62,7 @@ interface VisitMaterialConfigItem {
 
 export const VISIT_CONFIGS: Record<"therapy" | "surgery", readonly VisitMaterialConfigItem[]> = {
 	therapy: [
-		{ materialId: "mat_articaine_ultracain", quantity: 1, fallbackName: "Анестетик артикаиновый 4% 1.7 мл", fallbackCategory: "anesthesia", fallbackUnit: "карп", fallbackCostKopecks: 23000 },
+		{ materialId: "mat_articaine_1_100000", quantity: 1, fallbackName: "Анестетик артикаиновый 4% 1.7 мл", fallbackCategory: "anesthesia", fallbackUnit: "карп", fallbackCostKopecks: 23000 },
 		{ materialId: "mat_dental_needle_30g", quantity: 1, fallbackName: "Игла карпульная 30G", fallbackCategory: "anesthesia", fallbackUnit: "шт", fallbackCostKopecks: 3000 },
 		{ materialId: "mat_nitrile_gloves", quantity: 2, fallbackName: "Перчатки нитриловые (пара)", fallbackCategory: "ppe", fallbackUnit: "пар", fallbackCostKopecks: 3800 },
 		{ materialId: "mat_saliva_ejector", quantity: 1, fallbackName: "Слюноотсос одноразовый", fallbackCategory: "ppe", fallbackUnit: "шт", fallbackCostKopecks: 1400 },
@@ -89,17 +70,17 @@ export const VISIT_CONFIGS: Record<"therapy" | "surgery", readonly VisitMaterial
 		{ materialId: "mat_patient_bib", quantity: 1, fallbackName: "Салфетка нагрудная", fallbackCategory: "ppe", fallbackUnit: "шт", fallbackCostKopecks: 800 },
 	],
 	surgery: [
-		{ materialId: "mat_articaine_ultracain", quantity: 1, fallbackName: "Анестетик артикаиновый 4% 1.7 мл", fallbackCategory: "anesthesia", fallbackUnit: "карп", fallbackCostKopecks: 23000 },
+		{ materialId: "mat_articaine_1_100000", quantity: 1, fallbackName: "Анестетик артикаиновый 4% 1.7 мл", fallbackCategory: "anesthesia", fallbackUnit: "карп", fallbackCostKopecks: 23000 },
 		{ materialId: "mat_dental_needle_30g", quantity: 1, fallbackName: "Игла карпульная 30G", fallbackCategory: "anesthesia", fallbackUnit: "шт", fallbackCostKopecks: 3000 },
 		{ materialId: "mat_surg_blade_15", quantity: 1, fallbackName: "Лезвие скальпеля №15", fallbackCategory: "surgery", fallbackUnit: "шт", fallbackCostKopecks: 8500 },
-		{ materialId: "mat_suture_vicryl_40", quantity: 1, fallbackName: "Шовный материал Викрил 4-0", fallbackCategory: "suture", fallbackUnit: "шт", fallbackCostKopecks: 38000 },
+		{ materialId: "mat_suture_polyglactin_40", quantity: 1, fallbackName: "Шовный материал полиглактин 4-0", fallbackCategory: "suture", fallbackUnit: "шт", fallbackCostKopecks: 38000 },
 		{ materialId: "mat_hemostatic_sponge", quantity: 1, fallbackName: "Гемостатическая губка", fallbackCategory: "surgery", fallbackUnit: "шт", fallbackCostKopecks: 32000 },
 	],
 };
 
 function resolveAnesthesiaMaterial(materialId?: string): ClinicalMaterialDefinition {
 	const found =
-		getClinicalMaterialById(materialId || "mat_articaine_ultracain") ||
+		getClinicalMaterialById(materialId || "mat_articaine_1_100000") ||
 		CLINICAL_MATERIALS_CATALOG.find((m) => m.category === "anesthesia") ||
 		CLINICAL_MATERIALS_CATALOG[0];
 	if (!found) {
@@ -225,7 +206,7 @@ export function createQuickVisitWriteoffDocument(params: QuickVisitWriteoffParam
 
 		return {
 			id: `line_visit_${Date.now()}_${generateDocumentRowId()}`,
-			serviceCode: visitType === "surgery" ? "A16.07.001.001" : "A16.07.002.001",
+			serviceCode: visitType === "surgery" ? "A16.07.001.002" : "A16.07.002.010",
 			serviceTitle: visitType === "surgery" ? "Хирургический приём" : "Терапевтический приём",
 			materialId: item.materialId,
 			sku: matDef?.sku || `SKU-${item.materialId.toUpperCase()}`,
@@ -239,8 +220,8 @@ export function createQuickVisitWriteoffDocument(params: QuickVisitWriteoffParam
 			discrepancyReasonCode: "standard_consumption" as const,
 			discrepancyNotes: params.notes || `Типовой визит (${visitType === "surgery" ? "Хирургия" : "Терапия"})`,
 			batchId: fefoResult.batch?.batchId,
-			lotNumber: fefoResult.batch?.lotNumber || "LOT-VISIT-2026",
-			expirationDate: fefoResult.batch?.expirationDate || "2027-12-31",
+			lotNumber: fefoResult.batch?.lotNumber ?? "",
+			expirationDate: fefoResult.batch?.expirationDate ?? "",
 			daysUntilExpiration: fefoResult.daysUntilExpiration,
 			isExpiringSoon: fefoResult.isExpiringSoon,
 			isExpired: false,
@@ -268,7 +249,7 @@ export function createQuickVisitWriteoffDocument(params: QuickVisitWriteoffParam
 		assistantFullName: params.assistantFullName || doctorFullName,
 		cabinetId,
 		cabinetNameRu,
-		completedServices: [{ serviceCode: visitType === "surgery" ? "A16.07.001.001" : "A16.07.002.001", serviceTitle: "Клинический приём", quantityMultiplier: 1 }],
+		completedServices: [{ serviceCode: visitType === "surgery" ? "A16.07.001.002" : "A16.07.002.010", serviceTitle: "Клинический приём", quantityMultiplier: 1 }],
 		lines,
 		totals,
 		statutoryFormType: params.statutoryFormType || "material_writeoff",

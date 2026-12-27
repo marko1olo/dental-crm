@@ -1,6 +1,6 @@
 /**
  * @file endoFourCanalObturationBomSeed.ts
- * Пломбирование корневых каналов четырехканального зуба (4 канала) (Мандат 8b, Минздрав 804н).
+ * Техкарта расходных материалов для пломбирования корневых каналов (4 канала).
  */
 
 import type { DefaultBomProcedureSeed } from "./types.js";
@@ -10,7 +10,7 @@ export const ENDO_FOUR_CANAL_OBTURATING_BOM_SEED: DefaultBomProcedureSeed = {
 	serviceTitle: "Пломбирование корневых каналов четырехканального зуба (4 канала)",
 	serviceCategory: "therapy",
 	specialty: "therapist",
-	basePriceRub: 11500,
+	basePriceKopecks: 1150000,
 	durationMinutes: 55,
 	materials: [
 		{
@@ -18,7 +18,7 @@ export const ENDO_FOUR_CANAL_OBTURATING_BOM_SEED: DefaultBomProcedureSeed = {
 			category: "endo",
 			unit: "г",
 			quantityToDeduct: 0.4,
-			defaultUnitCostRub: 4800,
+			defaultUnitCostKopecks: 480000,
 			defaultStockQty: 20,
 			criticalThreshold: 2,
 		},
@@ -27,7 +27,7 @@ export const ENDO_FOUR_CANAL_OBTURATING_BOM_SEED: DefaultBomProcedureSeed = {
 			category: "endo",
 			unit: "шт.",
 			quantityToDeduct: 4,
-			defaultUnitCostRub: 60,
+			defaultUnitCostKopecks: 6000,
 			defaultStockQty: 300,
 			criticalThreshold: 30,
 		},
@@ -36,7 +36,7 @@ export const ENDO_FOUR_CANAL_OBTURATING_BOM_SEED: DefaultBomProcedureSeed = {
 			category: "endo",
 			unit: "шт.",
 			quantityToDeduct: 12,
-			defaultUnitCostRub: 15,
+			defaultUnitCostKopecks: 1500,
 			defaultStockQty: 400,
 			criticalThreshold: 50,
 		},
@@ -45,7 +45,7 @@ export const ENDO_FOUR_CANAL_OBTURATING_BOM_SEED: DefaultBomProcedureSeed = {
 			category: "ppe",
 			unit: "пары",
 			quantityToDeduct: 2,
-			defaultUnitCostRub: 35,
+			defaultUnitCostKopecks: 3500,
 			defaultStockQty: 500,
 			criticalThreshold: 50,
 		},
