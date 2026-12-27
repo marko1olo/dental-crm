@@ -10,9 +10,11 @@ import {
 } from "../../db/schema.js";
 import { isValidUuid } from "../../plugins/idempotencyModules/idempotencyHeaderParser.js";
 import {
-	SberbankClient,
-	SberbankNotConfiguredError,
-} from "../../services/sberbankClient.js";
+	AcquiringConfigError,
+	loadSberbankEcomAdapterForOrganization,
+	SberbankEcomAdapter,
+	SberbankEcomConfigError,
+} from "../../services/acquiring/index.js";
 import { applyAcquiringCashboxLedgerInTx } from "../cashbox/cashlessAcquiringLedger.js";
 import { reconcileInvoiceBalanceInDb } from "../billingRoutes/invoiceBalanceReconciler.js";
 import {
@@ -75,11 +77,14 @@ export async function registerSberbankCancelReconcileRoute(app: FastifyInstance)
 				});
 			}
 
-			let client: SberbankClient;
+			let client: SberbankEcomAdapter;
 			try {
-				client = await SberbankClient.forOrganization(orgId);
+				client = await loadSberbankEcomAdapterForOrganization(orgId);
 			} catch (error) {
-				if (error instanceof SberbankNotConfiguredError) {
+				if (
+					error instanceof AcquiringConfigError ||
+					error instanceof SberbankEcomConfigError
+				) {
 					request.log.warn(
 						{ organizationId: orgId, orderId },
 						"Sberbank gateway credentials are not configured for organization",
@@ -94,15 +99,22 @@ export async function registerSberbankCancelReconcileRoute(app: FastifyInstance)
 			}
 
 			try {
-				const sberStatus = await client.getOrderStatusExtended(orderId);
-				const code = sberStatus.orderStatus;
+				const sberStatus = await client.checkPaymentStatus({
+					organizationId: orgId,
+					providerPaymentId: orderId,
+				});
+				const parsedCode = Number.parseInt(sberStatus.rawStatus ?? "", 10);
+				const code = Number.isFinite(parsedCode) ? parsedCode : undefined;
 
 				const shouldReverseExternally =
 					code === 0 || code === 1 || (code !== 2 && code !== 4 && Boolean(forceReverse));
 				let externalReversalConfirmed = false;
 				if (shouldReverseExternally) {
 					try {
-						await client.reverseOrder(orderId);
+						await client.reversePayment({
+							organizationId: orgId,
+							providerPaymentId: orderId,
+						});
 						externalReversalConfirmed = true;
 					} catch (reverseErr) {
 						// P1-3 (S03): a failed bank reversal must NOT be persisted as

@@ -2,12 +2,24 @@ import type { Patient } from "@dental/shared";
 
 export interface PatientKeysetCursor {
 	createdAt: Date | string;
+	tsIsoUs?: string | undefined;
 	id: string;
 }
 
 export interface PatientUpdatedAtCursor {
 	updatedAt: Date | string;
+	tsIsoUs?: string | undefined;
 	id: string;
+}
+
+export interface PatientCursorTimestampsUs {
+	readonly createdAtUs: string;
+	readonly updatedAtUs: string;
+}
+
+export interface PatientsKeysetPage {
+	readonly patients: Patient[];
+	readonly cursorsById: Map<string, PatientCursorTimestampsUs>;
 }
 
 export interface GetPatientsOptions {

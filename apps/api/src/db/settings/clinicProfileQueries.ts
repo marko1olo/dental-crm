@@ -116,16 +116,6 @@ function normalizeOrgFractionDigits3(value: number): 0 | 2 | 3 {
 	return 2;
 }
 
-export interface ClinicProfileWithMinorDigits3
-	extends Omit<ClinicProfile, "minorUnitDigits" | "displayFractionDigits"> {
-	minorUnitDigits: 0 | 2 | 3;
-	displayFractionDigits: 0 | 2 | 3;
-}
-
-export interface ClinicSettingsWithMinorDigits3 extends Omit<ClinicSettings, "profile"> {
-	profile: ClinicProfileWithMinorDigits3;
-}
-
 function narrowEmail(value: string | null | undefined): string | null {
 	if (!value) return null;
 	const trimmed = value.trim();
@@ -141,7 +131,7 @@ function narrowLicenseDate(value: string | null | undefined): string | null {
 export async function getClinicSettingsFromDb(
 	organizationId: string,
 	externalTx?: TenantDb | undefined,
-): Promise<ClinicSettingsWithMinorDigits3> {
+): Promise<ClinicSettings> {
 	if (useInMemory()) {
 		const mem = getClinicSettingsInMemory();
 		return {
@@ -156,7 +146,7 @@ export async function getClinicSettingsFromDb(
 		};
 	}
 
-	const run = async (tx: TenantDb): Promise<ClinicSettingsWithMinorDigits3> => {
+	const run = async (tx: TenantDb): Promise<ClinicSettings> => {
 		const [org] = await tx
 			.select()
 			.from(schema.organizations)
@@ -199,7 +189,7 @@ export async function getClinicSettingsFromDb(
 		const resolvedMode = narrowClinicMode(org.clinicMode);
 
 		const parsedCisCurrency = cisCurrencyCodeSchema.safeParse(org.currencyCode);
-		const profile: ClinicProfileWithMinorDigits3 = {
+		const profile: ClinicProfile = {
 			organizationId: org.id,
 			clinicName: clinic?.name || org.name,
 			legalName: org.name,

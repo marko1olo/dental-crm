@@ -3,7 +3,7 @@
  *
  * Protocols:
  * 1. DualConnector (COM / TCP / HTTP bridge for Sberbank smart terminals)
- * 2. Pilot-NT (TCP 127.0.0.1:4000 / COM port direct protocol)
+ * 2. Pilot-NT (sb_pilot / COM port via local bridge 127.0.0.1:4190)
  * 3. Arcus-D / TTK (Integrated banking POS terminal)
  * 4. SmartPOS (Sber SmartPOS Android / TCP / REST interface)
  * 5. SberPay QR & FacePay Biometry direct APIs

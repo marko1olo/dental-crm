@@ -8,7 +8,11 @@ import {
 } from "@dental/shared";
 import { and, desc, eq, inArray, or, sql } from "drizzle-orm";
 import type { FastifyReply, FastifyRequest } from "fastify";
-import { buildDescTimestampIdKeysetCondition } from "../../../db/keysetPagination.js";
+import {
+	buildDescTimestampIdKeysetCondition,
+	parseIsoTimestampCursor,
+	pgTimestampUtcMicrosExpr,
+} from "../../../db/keysetPagination.js";
 import type { TenantDb } from "../../../db/client.js";
 import { requireClinicalReadContext } from "../../../security/tenantContext.js";
 import { withTenantReadCtx } from "../../../db/rls.js";
@@ -41,7 +45,13 @@ export async function handleListInvoices(
 		});
 	}
 	const { patientId, status, limit = 100, cursorUpdatedAt, cursorId, sortBy } = parsedQuery.data;
-	const parsedCursorTs = cursorUpdatedAt ? new Date(cursorUpdatedAt) : null;
+	const parsedCursorTs = cursorUpdatedAt ? parseIsoTimestampCursor(cursorUpdatedAt) : null;
+	if (cursorUpdatedAt && !parsedCursorTs) {
+		return reply.code(400).send({
+			error: "ValidationError",
+			message: "Некорректный формат даты cursorUpdatedAt.",
+		});
+	}
 	const useUpdatedAtKeyset =
 		(parsedCursorTs !== null && Boolean(cursorId)) || sortBy === "updatedAt";
 	const keysetCondition =
@@ -49,7 +59,7 @@ export async function handleListInvoices(
 			? buildDescTimestampIdKeysetCondition(
 					patientInvoices.updatedAt,
 					patientInvoices.id,
-					{ ts: parsedCursorTs, id: cursorId },
+					{ ts: parsedCursorTs.ts, tsIsoUs: parsedCursorTs.tsIsoUs, id: cursorId },
 				)
 			: undefined;
 
@@ -71,6 +81,7 @@ export async function handleListInvoices(
 				issuedAt: patientInvoices.issuedAt,
 				paidAt: patientInvoices.paidAt,
 				updatedAt: patientInvoices.updatedAt,
+				cursorUpdatedAtUs: pgTimestampUtcMicrosExpr(patientInvoices.updatedAt),
 				createdAt: patientInvoices.createdAt,
 				patientName: patients.fullName,
 				patientPhone: patients.phone,
@@ -288,9 +299,9 @@ export async function handleListInvoices(
 	});
 
 	const hasMore = rawFetchedRows.length > limit;
-	const lastInvoice = invoices[invoices.length - 1];
-	const nextCursorUpdatedAt = hasMore && lastInvoice ? lastInvoice.updatedAt : null;
-	const nextCursorId = hasMore && lastInvoice ? lastInvoice.id : null;
+	const lastInvoiceRow = pageInvoiceRows[pageInvoiceRows.length - 1];
+	const nextCursorUpdatedAt = hasMore && lastInvoiceRow ? lastInvoiceRow.cursorUpdatedAtUs : null;
+	const nextCursorId = hasMore && lastInvoiceRow ? lastInvoiceRow.id : null;
 
 	reply.header("X-Has-More", String(hasMore));
 	if (nextCursorUpdatedAt && nextCursorId) {

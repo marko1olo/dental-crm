@@ -1,4 +1,4 @@
-import { createHash } from "node:crypto";
+import { createHash, randomUUID } from "node:crypto";
 import { formatShortEntityCode, isValidUuid, kopecksToRubles, rublesToKopecks } from "@dental/shared";
 import { and, asc, desc, eq, inArray, or, sql } from "drizzle-orm";
 import type { FastifyInstance } from "fastify";
@@ -13,11 +13,20 @@ import {
 	payments,
 	sberbankTransactions,
 } from "../../db/schema.js";
-import { normalizeTaxationSystem } from "../../db/settings/clinicFiscalQueries.js";
 import { toPlainRecord } from "../../lib/safeHttpJson.js";
 import { FiscalReceiptFactory } from "../../services/kkt/FiscalReceiptFactory.js";
-import { SberbankClient } from "../../services/sberbankClient.js";
+import {
+	AcquiringConfigError,
+	AcquiringGatewayError,
+	loadSberbankEcomAdapterForOrganization,
+	SberbankEcomAdapter,
+	SberbankEcomConfigError,
+} from "../../services/acquiring/index.js";
 import { wsBroker } from "../../services/websocketBroker.js";
+import {
+	resolveAcquiringFiscalTaxationInTx,
+	resolveAcquiringOrderFiscalContextInTx,
+} from "../sberbankRoutes/fiscalTaxation.js";
 import { resolveSberReturnUrl } from "../sberbankRoutes/sberbankUtils.js";
 import { extractPortalPatient } from "./portalAuthStore.js";
 import { generateDeterministicQrSvg } from "./portalUtils.js";
@@ -409,7 +418,22 @@ export async function registerPortalPaymentsRoutes(
 						message: "Сумма к оплате должна быть больше нуля.",
 					};
 				}
-				return { ok: true as const, invoice: inv, amountKopecks };
+				const fiscalCtx = await resolveAcquiringOrderFiscalContextInTx(tx, {
+					organizationId: auth.organizationId,
+					clinicId: inv.clinicId ?? null,
+					invoiceId: inv.id,
+					patientId: auth.patientId,
+					amountKopecks: BigInt(amountKopecks),
+				});
+				if (!fiscalCtx.ok) {
+					return {
+						ok: false as const,
+						status: fiscalCtx.status,
+						error: fiscalCtx.error,
+						message: fiscalCtx.message,
+					};
+				}
+				return { ok: true as const, invoice: inv, amountKopecks, fiscalCtx };
 			});
 
 			if (!invoiceCheck.ok) {
@@ -432,29 +456,61 @@ export async function registerPortalPaymentsRoutes(
 				});
 			}
 
-			let client: SberbankClient;
+			let client: SberbankEcomAdapter;
 			try {
-				client = new SberbankClient();
-			} catch {
-				return reply.status(501).send({
-					error: "PaymentGatewayNotConfigured",
-					message: "Интернет-эквайринг для оплаты картой не подключён. Доступна оплата по СБП.",
-				});
+				client = await loadSberbankEcomAdapterForOrganization(auth.organizationId);
+			} catch (err) {
+				if (err instanceof AcquiringConfigError || err instanceof SberbankEcomConfigError) {
+					return reply.status(501).send({
+						error: "PaymentGatewayNotConfigured",
+						message: "Интернет-эквайринг для оплаты картой не подключён. Доступна оплата по СБП.",
+					});
+				}
+				throw err;
 			}
 
 			const orderNumber = idempotencyKey
 				? `CARD-${createHash("sha256").update(idempotencyKey).digest("hex").slice(0, 20).toUpperCase()}`
 				: `CARD-${formatShortEntityCode(invoiceCheck.invoice.id, 8)}-${Date.now().toString(36).toUpperCase()}`;
 
-			const reg = await client.registerOrder(orderNumber, invoiceCheck.amountKopecks, returnUrl);
-			if (reg.errorCode && reg.errorCode !== "0") {
-				return reply.status(502).send({
-					error: "PaymentGatewayError",
-					message: reg.errorMessage || "Платёжный шлюз отклонил регистрацию оплаты.",
+			let orderId: string;
+			let formUrl: string;
+			try {
+				const reg = await client.createPaymentLink({
+					organizationId: auth.organizationId,
+					patientId: auth.patientId,
+					invoiceId: invoiceCheck.invoice.id,
+					idempotencyKeyUuidV7: idempotencyKey ?? randomUUID(),
+					orderNumber,
+					amountKopecks: BigInt(invoiceCheck.amountKopecks),
+					currencyCode: invoiceCheck.fiscalCtx.currencyCode,
+					fiscalizationOwner: invoiceCheck.fiscalCtx.fiscalizationOwner,
+					taxSystem: invoiceCheck.fiscalCtx.taxSystem,
+					description: `Оплата счёта № ${formatShortEntityCode(invoiceCheck.invoice.id, 8)}`,
+					returnUrl,
+					receiptLines: invoiceCheck.fiscalCtx.receiptLines,
+					...(invoiceCheck.fiscalCtx.customerEmail
+						? { customerEmail: invoiceCheck.fiscalCtx.customerEmail }
+						: {}),
+					...(invoiceCheck.fiscalCtx.customerPhone
+						? { customerPhone: invoiceCheck.fiscalCtx.customerPhone }
+						: {}),
 				});
+				orderId = reg.providerPaymentId;
+				formUrl = reg.confirmationUrl;
+			} catch (err) {
+				if (err instanceof AcquiringGatewayError) {
+					request.log.error(
+						{ err, organizationId: auth.organizationId, invoiceId: invoiceCheck.invoice.id },
+						"Sberbank createPaymentLink rejected payment registration",
+					);
+					return reply.status(502).send({
+						error: "PaymentGatewayError",
+						message: "Платёжный шлюз отклонил регистрацию оплаты. Сумма по счёту не списана — оплатите по СБП или нажмите «Повторить».",
+					});
+				}
+				throw err;
 			}
-			const orderId = reg.orderId;
-			const formUrl = reg.formUrl;
 			if (!orderId || !formUrl) {
 				return reply.status(502).send({
 					error: "PaymentGatewayError",
@@ -578,21 +634,29 @@ export async function registerPortalPaymentsRoutes(
 			}
 
 			// External bank gateway check runs BEFORE opening the write transaction (after ownership check)
-			const sberUser = process.env.SBERBANK_TERMINAL_USER?.trim();
-			const sberToken = process.env.SBERBANK_TERMINAL_TOKEN?.trim();
 			let externalBankConfirmed = false;
 			let externalBankAmountKopecks: number | undefined;
-			if (sberUser || sberToken) {
-				try {
-					const bankStatus = await new SberbankClient().getOrderStatusExtended(sbpTxId);
-					if (bankStatus.orderStatus === 2) {
-						externalBankConfirmed = true;
-						if (typeof bankStatus.amount === "number" && Number.isFinite(bankStatus.amount)) {
-							externalBankAmountKopecks = Math.round(bankStatus.amount);
-						}
+			try {
+				const sberAdapter = await loadSberbankEcomAdapterForOrganization(auth.organizationId);
+				const bankStatus = await sberAdapter.checkPaymentStatus({
+					organizationId: auth.organizationId,
+					providerPaymentId: sbpTxId,
+				});
+				if (bankStatus.status === "succeeded") {
+					externalBankConfirmed = true;
+					if (bankStatus.paidKopecks > 0n) {
+						externalBankAmountKopecks = Number(bankStatus.paidKopecks);
 					}
-				} catch (bankErr) {
-					request.log.warn({ err: bankErr, sbpTxId }, "Failed to query bank gateway for SBP transaction status");
+				}
+			} catch (bankErr) {
+				if (
+					!(bankErr instanceof AcquiringConfigError) &&
+					!(bankErr instanceof SberbankEcomConfigError)
+				) {
+					request.log.warn(
+						{ err: bankErr, sbpTxId },
+						"Failed to query bank gateway for SBP transaction status",
+					);
 				}
 			}
 
@@ -792,13 +856,11 @@ export async function registerPortalPaymentsRoutes(
 					.where(and(eq(patientInvoices.id, inv.id), eq(patientInvoices.organizationId, auth.organizationId)));
 
 				// 8. Enqueue fiscal receipt into fiscalReceiptQueue within the same transaction
-				const [orgFiscalRow] = await tx
-					.select({ workspaceFeatureFlags: organizations.workspaceFeatureFlags })
-					.from(organizations)
-					.where(eq(organizations.id, auth.organizationId))
-					.limit(1);
-				const orgFlags = toPlainRecord(orgFiscalRow?.workspaceFeatureFlags);
-				const resolvedTaxationSystem = normalizeTaxationSystem(orgFlags.taxationSystem);
+				const sbpTaxation = await resolveAcquiringFiscalTaxationInTx(
+					tx,
+					auth.organizationId,
+					inv.clinicId ?? null,
+				);
 
 				const ffdPayload = FiscalReceiptFactory.buildFfd12Receipt({
 					patientId: auth.patientId,
@@ -806,7 +868,7 @@ export async function registerPortalPaymentsRoutes(
 					visitId: inv.visitId ?? null,
 					clientMutationId,
 					operationType: "income",
-					taxationSystem: resolvedTaxationSystem,
+					taxationSystem: sbpTaxation.taxationSystem,
 					cashierFullName: "Онлайн-оплата СБП (Портал)",
 					sbpKopecks: paidKopecksNow,
 					totalKopecks: paidKopecksNow,
@@ -818,7 +880,7 @@ export async function registerPortalPaymentsRoutes(
 							amountKopecks: paidKopecksNow,
 							subject: "service",
 							method: "full_payment",
-							vatRate: "vat_none",
+							vatRate: sbpTaxation.vatRate,
 							measure: "piece",
 						},
 					],

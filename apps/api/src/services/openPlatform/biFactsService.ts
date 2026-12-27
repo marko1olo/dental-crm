@@ -10,6 +10,7 @@ import {
 	buildAscTimestampIdKeysetCondition,
 	decodeTimestampIdCursor,
 	encodeTimestampIdCursor,
+	pgTimestampUtcMicrosExpr,
 } from "../../db/keysetPagination.js";
 import { payments, visits, visitUnitEconomics } from "../../db/schema.js";
 import { stripDiagnosisPayload } from "../../security/medicalSecrecyWarden.js";
@@ -69,6 +70,7 @@ export async function queryBiVisitFactsInTx(
 			diagnosis: visits.diagnosis,
 			signedAt: visits.signedAt,
 			updatedAt: visits.updatedAt,
+			cursorUpdatedAtUs: pgTimestampUtcMicrosExpr(visits.updatedAt),
 			createdAt: visits.createdAt,
 		})
 		.from(visits)
@@ -100,9 +102,9 @@ export async function queryBiVisitFactsInTx(
 	const nextCursor =
 		hasMore && last
 			? {
-					cursorUpdatedAt: last.updatedAt.toISOString(),
+					cursorUpdatedAt: last.cursorUpdatedAtUs,
 					cursorId: last.id,
-					token: encodeTimestampIdCursor(last.updatedAt, last.id),
+					token: encodeTimestampIdCursor(last.cursorUpdatedAtUs, last.id),
 			  }
 			: null;
 
@@ -146,6 +148,7 @@ export async function queryBiPaymentFactsInTx(
 			status: payments.status,
 			paidAt: payments.paidAt,
 			updatedAt: payments.updatedAt,
+			cursorUpdatedAtUs: pgTimestampUtcMicrosExpr(payments.updatedAt),
 		})
 		.from(payments)
 		.where(and(...conditions))
@@ -173,9 +176,9 @@ export async function queryBiPaymentFactsInTx(
 	const nextCursor =
 		hasMore && last
 			? {
-					cursorUpdatedAt: last.updatedAt.toISOString(),
+					cursorUpdatedAt: last.cursorUpdatedAtUs,
 					cursorId: last.id,
-					token: encodeTimestampIdCursor(last.updatedAt, last.id),
+					token: encodeTimestampIdCursor(last.cursorUpdatedAtUs, last.id),
 			  }
 			: null;
 
@@ -229,6 +232,7 @@ export async function queryBiUnitEconomicsFactsInTx(
 			netContributionKopecks: visitUnitEconomics.netContributionKopecks,
 			marginBps: visitUnitEconomics.marginBps,
 			recomputedAt: visitUnitEconomics.recomputedAt,
+			cursorUpdatedAtUs: pgTimestampUtcMicrosExpr(visitUnitEconomics.recomputedAt),
 		})
 		.from(visitUnitEconomics)
 		.where(and(...conditions))
@@ -264,9 +268,9 @@ export async function queryBiUnitEconomicsFactsInTx(
 	const nextCursor =
 		hasMore && last
 			? {
-					cursorUpdatedAt: last.recomputedAt.toISOString(),
+					cursorUpdatedAt: last.cursorUpdatedAtUs,
 					cursorId: last.visitId,
-					token: encodeTimestampIdCursor(last.recomputedAt, last.visitId),
+					token: encodeTimestampIdCursor(last.cursorUpdatedAtUs, last.visitId),
 			  }
 			: null;
 

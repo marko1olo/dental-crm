@@ -15,7 +15,7 @@ export const initiateSberPosPaymentSchema = z
 			.number()
 			.int()
 			.positive("Сумма оплаты должна быть строго больше нуля в копейках"),
-		terminalId: z.string().trim().min(1).default("POS-TERM-01"),
+		terminalId: z.string().trim().min(1).optional(),
 		paymentMethodType: z.enum(["pos_card", "sberpay_qr"]).default("pos_card"),
 		visitId: z.string().uuid().optional().nullable(),
 		documentId: z.string().uuid().optional().nullable(),
@@ -32,7 +32,7 @@ export type InitiateSberPosPaymentInput = z.infer<
 
 export const executeSberPosTransactionSchema = z
 	.object({
-		terminalId: z.string().trim().min(1).default("POS-TERM-01"),
+		terminalId: z.string().trim().min(1).optional(),
 		operation: z.enum(["sale", "refund", "void"]).default("sale"),
 		amountKopecks: z.number().int().min(0).default(0),
 		orderId: z.string().trim().optional(),

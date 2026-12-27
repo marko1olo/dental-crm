@@ -9,7 +9,6 @@ import {
 	treatmentItems,
 } from "../../db/schema.js";
 import { isValidUuid } from "../../plugins/idempotencyModules/idempotencyHeaderParser.js";
-import { explicitProductionModeActive } from "../../security/bypass.js";
 import { FiscalReceiptFactory } from "../../services/kkt/FiscalReceiptFactory.js";
 import {
 	resolveAcquiringFiscalTaxationInTx,
@@ -72,9 +71,7 @@ export function resolveSberReturnUrl(
 	if (configuredBase && /^https?:\/\/[^/\s]+/i.test(configuredBase)) {
 		return `${configuredBase.replace(/\/+$/, "")}/cabinet`;
 	}
-	const allowLocalhostFallback =
-		options?.allowLocalhostFallback ?? !explicitProductionModeActive();
-	if (!allowLocalhostFallback) {
+	if (options?.allowLocalhostFallback !== true) {
 		return null;
 	}
 	return "http://localhost:3000/cabinet";

@@ -200,7 +200,7 @@ export const initiateSberPosPaymentHandler = async (
 			success: true,
 			isDuplicate: false,
 			orderId,
-			terminalId: input.terminalId,
+			...(input.terminalId ? { terminalId: input.terminalId } : {}),
 			paymentMethodType: input.paymentMethodType,
 			amountKopecks: input.amountKopecks,
 			amountRub: kopecksToRubles(input.amountKopecks),
@@ -992,10 +992,10 @@ export const sberPosTransactionHandler = async (
 			.limit(1);
 
 		const config = {
-			terminalId: input.terminalId || "POS-TERM-01",
-			merchantId: process.env.SBER_MERCHANT_ID || input.terminalId || "SBER_MERCHANT",
+			terminalId: input.terminalId ?? "",
+			merchantId: process.env.SBER_MERCHANT_ID?.trim() || "",
 			hostIp: "127.0.0.1",
-			hostPort: 4000,
+			hostPort: 4190,
 			protocol: "pilot_nt" as const,
 			hardwareModel: "sber_smartpos" as const,
 			timeoutMs: 60000,
@@ -1034,7 +1034,7 @@ export const sberPosTransactionHandler = async (
 			success: true,
 			responseCode: "00",
 			responseMessageRu: "Одобрено",
-			terminalId: input.terminalId,
+			terminalId: input.terminalId ?? "",
 			merchantId: config.merchantId,
 			rrn,
 			authCode,

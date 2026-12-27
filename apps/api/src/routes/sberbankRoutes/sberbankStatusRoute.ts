@@ -1,9 +1,10 @@
 import type { FastifyInstance } from "fastify";
 import { defineStreamRoute } from "../../core/routeFactories.js";
 import {
-	SberbankClient,
-	SberbankNotConfiguredError,
-} from "../../services/sberbankClient.js";
+	AcquiringConfigError,
+	loadSberbankEcomAdapterForOrganization,
+	SberbankEcomConfigError,
+} from "../../services/acquiring/index.js";
 import {
 	findUniqueSberbankTxInTenant,
 	mapSberbankOrderStatus,
@@ -64,11 +65,28 @@ export async function registerSberbankStatusRoutes(
 
 			let client: SberbankStatusGatewayClient;
 			try {
-				client = options?.createClient
-					? options.createClient()
-					: await SberbankClient.forOrganization(orgId);
+				if (options?.createClient) {
+					client = options.createClient();
+				} else {
+					const adapter = await loadSberbankEcomAdapterForOrganization(orgId);
+					client = {
+						getOrderStatusExtended: async (ordId) => {
+							const st = await adapter.checkPaymentStatus({
+								organizationId: orgId,
+								providerPaymentId: ordId,
+							});
+							const numeric = Number.parseInt(st.rawStatus ?? "", 10);
+							return {
+								orderStatus: Number.isFinite(numeric) ? numeric : undefined,
+							};
+						},
+					};
+				}
 			} catch (error) {
-				if (error instanceof SberbankNotConfiguredError) {
+				if (
+					error instanceof AcquiringConfigError ||
+					error instanceof SberbankEcomConfigError
+				) {
 					request.log.warn(
 						{ organizationId: orgId, orderId },
 						"Sberbank gateway credentials are not configured for organization",

@@ -12,9 +12,11 @@ import {
 } from "../../db/schema.js";
 import { isValidUuid } from "../../plugins/idempotencyModules/idempotencyHeaderParser.js";
 import {
-	SberbankClient,
-	SberbankNotConfiguredError,
-} from "../../services/sberbankClient.js";
+	AcquiringConfigError,
+	loadSberbankEcomAdapterForOrganization,
+	SberbankEcomConfigError,
+} from "../../services/acquiring/index.js";
+import { resolveAcquiringOrderFiscalContextInTx } from "./fiscalTaxation.js";
 import {
 	acquireSberTxAdvisoryLock,
 	resolveSberReturnUrl,
@@ -97,8 +99,8 @@ export async function registerSberbankPayRoute(
 				});
 			}
 
-			// Validate patient and linked clinical/billing entities BEFORE contacting external acquiring gateway
-			const preflightError = await runReadTx(async (tx) => {
+			// Validate patient and linked clinical/billing entities + load fiscal context BEFORE contacting external acquiring gateway
+			const preflight = await runReadTx(async (tx) => {
 				const [patient] = await tx
 					.select({ id: patients.id })
 					.from(patients)
@@ -106,17 +108,20 @@ export async function registerSberbankPayRoute(
 					.limit(1);
 				if (!patient) {
 					return {
+						ok: false as const,
 						status: 404 as const,
 						error: "PatientNotFound",
 						message: "Пациент не найден в вашей клинике.",
 					};
 				}
 
+				let resolvedClinicId: string | null = null;
 				if (invoiceId) {
 					const [inv] = await tx
 						.select({
 							id: patientInvoices.id,
 							patientId: patientInvoices.patientId,
+							clinicId: patientInvoices.clinicId,
 							status: patientInvoices.status,
 						})
 						.from(patientInvoices)
@@ -129,6 +134,7 @@ export async function registerSberbankPayRoute(
 						.limit(1);
 					if (!inv || inv.patientId !== patientId) {
 						return {
+							ok: false as const,
 							status: 404 as const,
 							error: "InvoiceNotFound",
 							message: "Счёт не найден или принадлежит другому пациенту.",
@@ -141,11 +147,13 @@ export async function registerSberbankPayRoute(
 						inv.status === "cancelled"
 					) {
 						return {
+							ok: false as const,
 							status: 409 as const,
 							error: "InvoiceAlreadyPaid",
 							message: "Счёт уже оплачен или аннулирован.",
 						};
 					}
+					resolvedClinicId = inv.clinicId ?? null;
 				}
 
 				if (documentId) {
@@ -161,6 +169,7 @@ export async function registerSberbankPayRoute(
 						.limit(1);
 					if (!doc || doc.patientId !== patientId) {
 						return {
+							ok: false as const,
 							status: 404 as const,
 							error: "DocumentNotFound",
 							message: "Документ не найден или принадлежит другому пациенту.",
@@ -176,6 +185,7 @@ export async function registerSberbankPayRoute(
 						.limit(1);
 					if (!visit || visit.patientId !== patientId) {
 						return {
+							ok: false as const,
 							status: 404 as const,
 							error: "VisitNotFound",
 							message: "Приём не найден или принадлежит другому пациенту.",
@@ -183,23 +193,73 @@ export async function registerSberbankPayRoute(
 					}
 				}
 
-				return null;
+				const fiscalCtx = await resolveAcquiringOrderFiscalContextInTx(tx, {
+					organizationId,
+					clinicId: resolvedClinicId,
+					invoiceId: invoiceId ?? null,
+					patientId,
+					amountKopecks: BigInt(amountKopecks),
+				});
+				if (!fiscalCtx.ok) {
+					return {
+						ok: false as const,
+						status: fiscalCtx.status,
+						error: fiscalCtx.error,
+						message: fiscalCtx.message,
+					};
+				}
+
+				return { ok: true as const, fiscalCtx };
 			});
 
-			if (preflightError) {
-				return reply.status(preflightError.status).send({
-					error: preflightError.error,
-					message: preflightError.message,
+			if (!preflight.ok) {
+				return reply.status(preflight.status).send({
+					error: preflight.error,
+					message: preflight.message,
 				});
 			}
 
 			let client: SberbankPayGatewayClient;
 			try {
-				client = options?.createClient
-					? options.createClient()
-					: await SberbankClient.forOrganization(organizationId);
+				if (options?.createClient) {
+					client = options.createClient();
+				} else {
+					const adapter = await loadSberbankEcomAdapterForOrganization(organizationId);
+					const { fiscalCtx } = preflight;
+					client = {
+						registerOrder: async (ordNum, amtKop, retUrl) => {
+							const created = await adapter.createPaymentLink({
+								organizationId,
+								patientId,
+								...(invoiceId ? { invoiceId } : {}),
+								idempotencyKeyUuidV7: idempotencyKey,
+								orderNumber: ordNum,
+								amountKopecks: BigInt(amtKop),
+								currencyCode: fiscalCtx.currencyCode,
+								fiscalizationOwner: fiscalCtx.fiscalizationOwner,
+								taxSystem: fiscalCtx.taxSystem,
+								description: `Оплата заказа ${ordNum}`,
+								returnUrl: retUrl,
+								receiptLines: fiscalCtx.receiptLines,
+								...(fiscalCtx.customerEmail
+									? { customerEmail: fiscalCtx.customerEmail }
+									: {}),
+								...(fiscalCtx.customerPhone
+									? { customerPhone: fiscalCtx.customerPhone }
+									: {}),
+							});
+							return {
+								orderId: created.providerPaymentId,
+								formUrl: created.confirmationUrl,
+							};
+						},
+					};
+				}
 			} catch (error) {
-				if (error instanceof SberbankNotConfiguredError) {
+				if (
+					error instanceof AcquiringConfigError ||
+					error instanceof SberbankEcomConfigError
+				) {
 					request.log.warn(
 						{ organizationId },
 						"Sberbank gateway credentials are not configured for organization",

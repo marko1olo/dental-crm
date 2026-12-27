@@ -7,9 +7,13 @@ import {
 	type UpdatePatientAdministrativeProfileInput,
 	type UpdatePatientInput,
 } from "@dental/shared";
-import { and, desc, eq, isNull, or, sql } from "drizzle-orm";
+import { and, desc, eq, getTableColumns, isNull, or, sql } from "drizzle-orm";
 import { escapeLikePattern } from "../../lib/sqlLike.js";
-import { buildDescTimestampIdKeysetCondition } from "../keysetPagination.js";
+import {
+	buildDescTimestampIdKeysetCondition,
+	parseIsoTimestampCursor,
+	pgTimestampUtcMicrosExpr,
+} from "../keysetPagination.js";
 import { isPlainRecord, toPlainRecord, toPlainRecordOrNull } from "../../lib/safeHttpJson.js";
 import {
 	convertQwertyMistype,
@@ -27,7 +31,7 @@ import { dbRaw, type TenantDb, transactionStorage } from "../client.js";
 import { withTenantReadCtx, withTenantWriteCtx } from "../rls.js";
 import * as schema from "../schema.js";
 import { patientAccountBalancesRub } from "./patientBalanceAndDebtsQuery.js";
-import type { GetPatientsOptions } from "./types.js";
+import type { GetPatientsOptions, PatientsKeysetPage } from "./types.js";
 import { explicitProductionModeActive } from "../../security/bypass.js";
 
 export function useInMemory(): boolean {
@@ -261,11 +265,11 @@ const PATIENT_SEARCH_TEXT_EXPR = sql`(
 	cast(${schema.patients.id} as text)
 )`;
 
-export async function getPatientsFromDb(
+export async function getPatientsPageFromDb(
 	organizationId: string,
 	options: GetPatientsOptions = {},
 	tx?: TenantDb,
-): Promise<Patient[]> {
+): Promise<PatientsKeysetPage> {
 	if (useInMemory()) {
 		let list: Patient[] = inMemoryPatients;
 		if (!options.includeMerged) {
@@ -373,7 +377,11 @@ export async function getPatientsFromDb(
 				? Math.min(options.limit, 1000)
 				: 1000;
 		list = list.slice(0, effectiveInMemoryLimit);
-		return list;
+		const cursorsById = new Map<string, { createdAtUs: string; updatedAtUs: string }>();
+		for (const p of list) {
+			cursorsById.set(p.id, { createdAtUs: p.createdAt, updatedAtUs: p.updatedAt });
+		}
+		return { patients: list, cursorsById };
 	}
 	try {
 		const baseFilter = eq(schema.patients.organizationId, organizationId);
@@ -385,30 +393,40 @@ export async function getPatientsFromDb(
 			conditions.push(sql`${schema.patients.status} <> 'archived'`);
 		}
 		if (options.updatedAtCursor) {
+			const parsedRaw =
+				typeof options.updatedAtCursor.updatedAt === "string"
+					? parseIsoTimestampCursor(options.updatedAtCursor.updatedAt)
+					: null;
 			const cursorTs =
 				options.updatedAtCursor.updatedAt instanceof Date
 					? options.updatedAtCursor.updatedAt
-					: new Date(options.updatedAtCursor.updatedAt);
+					: (parsedRaw?.ts ?? new Date(options.updatedAtCursor.updatedAt));
+			const tsIsoUs = options.updatedAtCursor.tsIsoUs ?? parsedRaw?.tsIsoUs;
 			if (!Number.isNaN(cursorTs.getTime())) {
 				const cursorCond = buildDescTimestampIdKeysetCondition(
 					schema.patients.updatedAt,
 					schema.patients.id,
-					{ ts: cursorTs, id: options.updatedAtCursor.id },
+					{ ts: cursorTs, tsIsoUs, id: options.updatedAtCursor.id },
 				);
 				if (cursorCond) {
 					conditions.push(cursorCond);
 				}
 			}
 		} else if (options.cursor) {
+			const parsedRaw =
+				typeof options.cursor.createdAt === "string"
+					? parseIsoTimestampCursor(options.cursor.createdAt)
+					: null;
 			const cursorTs =
 				options.cursor.createdAt instanceof Date
 					? options.cursor.createdAt
-					: new Date(options.cursor.createdAt);
+					: (parsedRaw?.ts ?? new Date(options.cursor.createdAt));
+			const tsIsoUs = options.cursor.tsIsoUs ?? parsedRaw?.tsIsoUs;
 			if (!Number.isNaN(cursorTs.getTime())) {
 				const cursorCond = buildDescTimestampIdKeysetCondition(
 					schema.patients.createdAt,
 					schema.patients.id,
-					{ ts: cursorTs, id: options.cursor.id },
+					{ ts: cursorTs, tsIsoUs, id: options.cursor.id },
 				);
 				if (cursorCond) {
 					conditions.push(cursorCond);
@@ -461,7 +479,11 @@ export async function getPatientsFromDb(
 		const whereClause = and(...conditions);
 		return await withPatientTenantExecutor(organizationId, "read", tx, async (executor) => {
 			let ptsQuery = executor
-				.select()
+				.select({
+					...getTableColumns(schema.patients),
+					cursorCreatedAtUs: pgTimestampUtcMicrosExpr(schema.patients.createdAt),
+					cursorUpdatedAtUs: pgTimestampUtcMicrosExpr(schema.patients.updatedAt),
+				})
 				.from(schema.patients)
 				.where(whereClause)
 				.$dynamic();
@@ -490,7 +512,22 @@ export async function getPatientsFromDb(
 				pts.map((p) => p.id),
 				executor,
 			);
-			return pts.map((p) => rowToPatient(p, balances.get(p.id) ?? null));
+			const cursorsById = new Map<string, { createdAtUs: string; updatedAtUs: string }>();
+			const mappedPatients = pts.map((p) => {
+				const patient = rowToPatient(p, balances.get(p.id) ?? null);
+				cursorsById.set(p.id, {
+					createdAtUs:
+						typeof p.cursorCreatedAtUs === "string"
+							? p.cursorCreatedAtUs
+							: patient.createdAt,
+					updatedAtUs:
+						typeof p.cursorUpdatedAtUs === "string"
+							? p.cursorUpdatedAtUs
+							: patient.updatedAt,
+				});
+				return patient;
+			});
+			return { patients: mappedPatients, cursorsById };
 		});
 	} catch (error) {
 		/* БЫЛО: при сбое базы возвращался глобальный массив-образец
@@ -503,6 +540,15 @@ export async function getPatientsFromDb(
 		   ошибки. Режим работы без базы задаётся выше, в useInMemory(). */
 		throw error;
 	}
+}
+
+export async function getPatientsFromDb(
+	organizationId: string,
+	options: GetPatientsOptions = {},
+	tx?: TenantDb,
+): Promise<Patient[]> {
+	const page = await getPatientsPageFromDb(organizationId, options, tx);
+	return page.patients;
 }
 
 export async function createPatientInDb(

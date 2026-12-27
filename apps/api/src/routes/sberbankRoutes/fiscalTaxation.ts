@@ -10,9 +10,26 @@
  * для медицинской услуги.
  */
 import type { Ffd12TaxationSystem, Ffd12VatRate, MixedVatTaxSystem } from "@dental/shared";
-import { and, eq } from "drizzle-orm";
+import { splitMixedVatReceiptBigInt } from "@dental/shared/finance";
+import { and, asc, eq, inArray } from "drizzle-orm";
 import type { TenantDb } from "../../db/rls.js";
-import { patients } from "../../db/schema.js";
+import {
+	invoiceItems,
+	organizations,
+	patients,
+	serviceCatalogItems,
+} from "../../db/schema.js";
+import { clinicSettingsV2 } from "../../db/schema/settingsV2.js";
+import {
+	acquiringCurrencyCodeSchema,
+	fromHamiltonMixedLines,
+	isAcquirerFiscalizing,
+	normalizeFiscalizationOwner,
+	type AcquiringCurrencyCode,
+	type AcquiringReceiptLineInput,
+	type AcquiringTaxSystem,
+	type FiscalizationOwner,
+} from "../../services/acquiring/acquiringProviderAdapter.js";
 import {
 	resolveClinicTaxProfile,
 	resolvePositionTaxation,
@@ -97,4 +114,310 @@ export async function resolvePatientFiscalContactInTx(
 	if (phone) return phone;
 	const email = row?.email?.trim();
 	return email || null;
+}
+
+export function mapFfd12ToAcquiringTaxSystem(
+	raw: Ffd12TaxationSystem,
+): AcquiringTaxSystem {
+	switch (raw) {
+		case "osn":
+			return "osn";
+		case "usn_income":
+			return "usn_income";
+		case "usn_income_expense":
+			return "usn_income_expense";
+		case "esxn":
+			return "eshn";
+		case "psn":
+			return "patent";
+		default: {
+			const exhaustive: never = raw;
+			return exhaustive;
+		}
+	}
+}
+
+function toKopecksBigInt(value: unknown): bigint {
+	if (typeof value === "bigint") return value;
+	if (typeof value === "number" && Number.isFinite(value)) {
+		return BigInt(Math.trunc(value));
+	}
+	if (typeof value === "string" && /^-?\d+$/.test(value.trim())) {
+		return BigInt(value.trim());
+	}
+	return 0n;
+}
+
+function narrowAcquiringVatOverride(
+	raw: string | null | undefined,
+):
+	| "vat_none"
+	| "vat_0"
+	| "vat_5"
+	| "vat_7"
+	| "vat_10"
+	| "vat_20"
+	| "vat_22"
+	| null {
+	switch (raw) {
+		case "vat_none":
+		case "vat_0":
+		case "vat_5":
+		case "vat_7":
+		case "vat_10":
+		case "vat_20":
+		case "vat_22":
+			return raw;
+		default:
+			return null;
+	}
+}
+
+export type ResolvedAcquiringOrderFiscalContext =
+	| {
+			readonly ok: true;
+			readonly currencyCode: AcquiringCurrencyCode;
+			readonly fiscalizationOwner: FiscalizationOwner;
+			readonly taxSystem: AcquiringTaxSystem;
+			readonly taxationSystem: Ffd12TaxationSystem;
+			readonly vatRate: Ffd12VatRate;
+			readonly receiptLines: readonly AcquiringReceiptLineInput[];
+			readonly customerEmail?: string | undefined;
+			readonly customerPhone?: string | undefined;
+	  }
+	| {
+			readonly ok: false;
+			readonly status: 422;
+			readonly error: "FiscalReceiptLinesRequired" | "UnsupportedAcquiringCurrency";
+			readonly message: string;
+	  };
+
+/**
+ * Resolves real acquiring fiscal context inside a short READ TX (never during
+ * external gateway HTTP calls): taxSystem via `resolveAcquiringFiscalTaxationInTx`,
+ * `finance.acquiring.fiscalization_owner` from `clinic_settings_v2` (defaulting to
+ * `"local_kkt"` only when unset), `organizations.currency_code`, and real invoice
+ * receipt lines when `fiscalizationOwner === "acquirer_cloud_kkt"`.
+ */
+export async function resolveAcquiringOrderFiscalContextInTx(
+	tx: TenantDb,
+	params: {
+		readonly organizationId: string;
+		readonly clinicId?: string | null | undefined;
+		readonly invoiceId?: string | null | undefined;
+		readonly patientId?: string | null | undefined;
+		readonly amountKopecks: bigint;
+	},
+): Promise<ResolvedAcquiringOrderFiscalContext> {
+	const taxation = await resolveAcquiringFiscalTaxationInTx(
+		tx,
+		params.organizationId,
+		params.clinicId ?? null,
+	);
+	const taxSystem = mapFfd12ToAcquiringTaxSystem(taxation.taxationSystem);
+
+	const settingRows = await tx
+		.select({
+			scopeType: clinicSettingsV2.scopeType,
+			valueJson: clinicSettingsV2.valueJson,
+		})
+		.from(clinicSettingsV2)
+		.where(
+			and(
+				eq(clinicSettingsV2.organizationId, params.organizationId),
+				inArray(clinicSettingsV2.settingKey, ["finance.acquiring.fiscalization_owner"]),
+			),
+		);
+
+	let configuredOwner: string | undefined;
+	for (const scope of ["org", "branch", "workstation", "user"] as const) {
+		for (const row of settingRows) {
+			if (
+				row.scopeType === scope &&
+				typeof row.valueJson === "string" &&
+				row.valueJson.trim().length > 0
+			) {
+				configuredOwner = row.valueJson.trim();
+			}
+		}
+	}
+	const fiscalizationOwner = normalizeFiscalizationOwner(configuredOwner);
+
+	const [orgRow] = await tx
+		.select({ currencyCode: organizations.currencyCode })
+		.from(organizations)
+		.where(eq(organizations.id, params.organizationId))
+		.limit(1);
+	const rawCurrency = orgRow?.currencyCode?.trim().toUpperCase();
+	let currencyCode: AcquiringCurrencyCode = "RUB";
+	if (rawCurrency) {
+		const parsedCurrency = acquiringCurrencyCodeSchema.safeParse(rawCurrency);
+		if (!parsedCurrency.success) {
+			return {
+				ok: false,
+				status: 422,
+				error: "UnsupportedAcquiringCurrency",
+				message: `Валюта клиники «${rawCurrency}» не поддерживается для онлайн-оплаты через эквайринг.`,
+			};
+		}
+		currencyCode = parsedCurrency.data;
+	}
+
+	let customerEmail: string | undefined;
+	let customerPhone: string | undefined;
+	if (params.patientId) {
+		const [patientRow] = await tx
+			.select({ email: patients.email, phone: patients.phone })
+			.from(patients)
+			.where(
+				and(
+					eq(patients.organizationId, params.organizationId),
+					eq(patients.id, params.patientId),
+				),
+			)
+			.limit(1);
+		customerEmail = patientRow?.email?.trim() || undefined;
+		customerPhone = patientRow?.phone?.trim() || undefined;
+	}
+
+	let receiptLines: readonly AcquiringReceiptLineInput[] = [];
+	if (isAcquirerFiscalizing(fiscalizationOwner)) {
+		if (!params.invoiceId) {
+			return {
+				ok: false,
+				status: 422,
+				error: "FiscalReceiptLinesRequired",
+				message:
+					"Для облачной фискализации на стороне эквайера укажите счёт с позициями услуг — пустой чек отправить нельзя.",
+			};
+		}
+
+		const rawInvoiceRows = await tx
+			.select({
+				id: invoiceItems.id,
+				name: invoiceItems.name,
+				quantity: invoiceItems.quantity,
+				unitPriceKopecks: invoiceItems.unitPriceKopecks,
+				totalPriceKopecks: invoiceItems.totalPriceKopecks,
+				fiscalCategory: invoiceItems.fiscalCategory,
+				allowCheckDiscount: invoiceItems.allowCheckDiscount,
+				catalogFiscalCategory: serviceCatalogItems.fiscalCategory,
+				catalogVatOverride: serviceCatalogItems.vatRateOverride,
+			})
+			.from(invoiceItems)
+			.leftJoin(
+				serviceCatalogItems,
+				and(
+					eq(invoiceItems.priceListItemId, serviceCatalogItems.id),
+					eq(serviceCatalogItems.organizationId, params.organizationId),
+				),
+			)
+			.where(
+				and(
+					eq(invoiceItems.organizationId, params.organizationId),
+					eq(invoiceItems.invoiceId, params.invoiceId),
+				),
+			)
+			.orderBy(asc(invoiceItems.id));
+
+		if (rawInvoiceRows.length === 0) {
+			return {
+				ok: false,
+				status: 422,
+				error: "FiscalReceiptLinesRequired",
+				message:
+					"В счёте нет позиций услуг для формирования чека эквайера — добавьте позиции или переключите фискализацию на кассу клиники.",
+			};
+		}
+
+		const profile = await resolveClinicTaxProfile(
+			tx,
+			params.organizationId,
+			params.clinicId ?? null,
+		);
+		const mixedItems = rawInvoiceRows.map((row) => {
+			const qtyNum = Number.parseInt(String(row.quantity ?? 1), 10);
+			const safeQty =
+				Number.isFinite(qtyNum) && qtyNum > 0 ? BigInt(qtyNum) : 1n;
+			const totalPriceKop = toKopecksBigInt(row.totalPriceKopecks);
+			const unitPriceKop = toKopecksBigInt(row.unitPriceKopecks);
+			const unitKop =
+				totalPriceKop > 0n && totalPriceKop % safeQty === 0n
+					? totalPriceKop / safeQty
+					: unitPriceKop > 0n
+						? unitPriceKop
+						: 0n;
+			const effectiveQty =
+				totalPriceKop > 0n && totalPriceKop % safeQty === 0n ? safeQty : 1n;
+			const effectiveUnit =
+				totalPriceKop > 0n && effectiveQty === 1n ? totalPriceKop : unitKop;
+
+			const categoryRaw =
+				row.fiscalCategory !== "medical_service"
+					? row.fiscalCategory
+					: (row.catalogFiscalCategory ?? row.fiscalCategory);
+			const resolvedTax = resolvePositionTaxation(profile, {
+				fiscalCategory:
+					categoryRaw === "retail_goods" ||
+					categoryRaw === "marked_goods" ||
+					categoryRaw === "advance_deposit" ||
+					categoryRaw === "lab_work"
+						? categoryRaw
+						: "medical_service",
+				vatRateOverride: narrowAcquiringVatOverride(row.catalogVatOverride),
+			});
+
+			return {
+				lineId: row.id,
+				name: row.name,
+				unitPriceKopecks: effectiveUnit,
+				quantity: effectiveQty,
+				allowCheckDiscount: row.allowCheckDiscount,
+				vatRate: resolvedTax.vatRate,
+				isMedicalArt149: resolvedTax.vatRate === "vat_none",
+			};
+		});
+
+		const mixedSplit = splitMixedVatReceiptBigInt({
+			items: mixedItems,
+			partialPaymentTargetKopecks: params.amountKopecks,
+			tenders: {
+				cashKopecks: 0n,
+				cardKopecks: params.amountKopecks,
+				sbpKopecks: 0n,
+				advanceKopecks: 0n,
+				creditKopecks: 0n,
+			},
+		});
+		const allocatedLines = fromHamiltonMixedLines(mixedSplit.lines, {
+			paymentMethod: "full_payment",
+			paymentSubject: "service",
+		});
+		const allocatedSum = allocatedLines.reduce(
+			(acc, line) => acc + line.netKopecks,
+			0n,
+		);
+		if (allocatedLines.length === 0 || allocatedSum !== params.amountKopecks) {
+			return {
+				ok: false,
+				status: 422,
+				error: "FiscalReceiptLinesRequired",
+				message:
+					"Не удалось распределить позиции счёта на сумму оплаты для чека эквайера — проверьте цены позиций или переключите фискализацию на кассу клиники.",
+			};
+		}
+		receiptLines = allocatedLines;
+	}
+
+	return {
+		ok: true,
+		currencyCode,
+		fiscalizationOwner,
+		taxSystem,
+		taxationSystem: taxation.taxationSystem,
+		vatRate: taxation.vatRate,
+		receiptLines,
+		...(customerEmail ? { customerEmail } : {}),
+		...(customerPhone ? { customerPhone } : {}),
+	};
 }

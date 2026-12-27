@@ -14,8 +14,12 @@ import fs from "node:fs/promises";
 import path from "node:path";
 import { pipeline } from "node:stream/promises";
 import { deflateSync } from "node:zlib";
-import { and, desc, eq, lt, or, type SQL } from "drizzle-orm";
+import { and, desc, eq, getTableColumns, lt, or, sql, type SQL } from "drizzle-orm";
 import { z } from "zod";
+import {
+	parseIsoTimestampCursor,
+	pgTimestampUtcMicrosExpr,
+} from "../../db/keysetPagination.js";
 import { browserRenderableImageMimeType } from "../../imaging/previewFormats.js";
 import { type TenantDb, withTenantReadCtx, withTenantWriteCtx } from "../../db/rls.js";
 import {
@@ -781,23 +785,23 @@ export async function enqueueColdMediaBackfillJob(params: {
 	return withTenantWriteCtx(params.organizationId, run);
 }
 
-function encodeBackfillListCursor(createdAt: Date, jobId: string): string {
-	return `${createdAt.toISOString()}|${jobId}`;
+function encodeBackfillListCursor(createdAtUs: string, jobId: string): string {
+	return `${createdAtUs}|${jobId}`;
 }
 
 function decodeBackfillListCursor(
 	cursor: string | undefined,
-): { createdAt: Date; jobId: string } | null {
+): { createdAtUs: string; jobId: string } | null {
 	if (!cursor) return null;
 	const sep = cursor.lastIndexOf("|");
 	if (sep <= 0) return null;
 	const isoPart = cursor.slice(0, sep);
 	const idPart = cursor.slice(sep + 1);
-	const dt = new Date(isoPart);
-	if (Number.isNaN(dt.getTime()) || !/^[0-9a-f-]{36}$/i.test(idPart)) {
+	const parsed = parseIsoTimestampCursor(isoPart);
+	if (!parsed || !/^[0-9a-f-]{36}$/i.test(idPart)) {
 		return null;
 	}
-	return { createdAt: dt, jobId: idPart };
+	return { createdAtUs: parsed.tsIsoUs, jobId: idPart };
 }
 
 export async function listColdBackfillQueueJobsInTx(
@@ -821,10 +825,12 @@ export async function listColdBackfillQueueJobsInTx(
 	}
 	const parsedCursor = decodeBackfillListCursor(options.cursor);
 	if (parsedCursor) {
+		// Preserve PG18 microsecond precision across keyset pages (JS Date truncates to ms).
+		const cursorTs = sql<Date>`${parsedCursor.createdAtUs}::timestamptz`;
 		const cursorCond = or(
-			lt(migrationMediaBackfillQueue.createdAt, parsedCursor.createdAt),
+			lt(migrationMediaBackfillQueue.createdAt, cursorTs),
 			and(
-				eq(migrationMediaBackfillQueue.createdAt, parsedCursor.createdAt),
+				eq(migrationMediaBackfillQueue.createdAt, cursorTs),
 				lt(migrationMediaBackfillQueue.jobId, parsedCursor.jobId),
 			),
 		);
@@ -832,7 +838,10 @@ export async function listColdBackfillQueueJobsInTx(
 	}
 
 	const rows = await tx
-		.select()
+		.select({
+			...getTableColumns(migrationMediaBackfillQueue),
+			cursorCreatedAtUs: pgTimestampUtcMicrosExpr(migrationMediaBackfillQueue.createdAt),
+		})
 		.from(migrationMediaBackfillQueue)
 		.where(and(...conditions))
 		.orderBy(
@@ -887,7 +896,7 @@ export async function listColdBackfillQueueJobsInTx(
 	const lastRow = pageRows[pageRows.length - 1];
 	const nextCursor =
 		hasMore && lastRow
-			? encodeBackfillListCursor(lastRow.createdAt, lastRow.jobId)
+			? encodeBackfillListCursor(lastRow.cursorCreatedAtUs, lastRow.jobId)
 			: null;
 
 	return { items, nextCursor };

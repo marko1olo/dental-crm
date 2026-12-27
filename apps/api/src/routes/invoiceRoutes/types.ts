@@ -121,7 +121,14 @@ export const invoiceListQuerySchema = z
 				message: "cursorUpdatedAt и cursorId должны передаваться вместе.",
 			});
 		}
-		if (hasTs && val.cursorUpdatedAt && Number.isNaN(Date.parse(val.cursorUpdatedAt))) {
+		if (
+			hasTs &&
+			val.cursorUpdatedAt &&
+			(!/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d{1,6})?(?:Z|[+-]\d{2}:?\d{2})$/i.test(
+				val.cursorUpdatedAt,
+			) ||
+				Number.isNaN(Date.parse(val.cursorUpdatedAt)))
+		) {
 			ctx.addIssue({
 				code: z.ZodIssueCode.custom,
 				path: ["cursorUpdatedAt"],
