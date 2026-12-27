@@ -381,7 +381,7 @@ export async function debitAdvanceOp(tx: TenantDb, params: DebitAdvanceParams) {
 				amountKopecks,
 				subject: "service",
 				method: "full_payment",
-				vatRate: "vat_none",
+				vatRate: taxation.vatRate,
 				measure: "piece",
 			},
 		],

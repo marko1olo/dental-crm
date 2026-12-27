@@ -19,7 +19,8 @@ export type CanonicalTaxationSystem =
 	| "usn_income"
 	| "usn_income_expense"
 	| "psn"
-	| "osn";
+	| "osn"
+	| "eshn";
 
 export type CanonicalOfdProvider =
 	| "platforma_ofd"
@@ -86,7 +87,35 @@ export function normalizeTaxationSystem(
 	if (normalized === "osn" || normalized === "osno") {
 		return "osn";
 	}
+	if (normalized === "eshn" || normalized === "esxn") {
+		return "eshn";
+	}
 	return "usn_income";
+}
+
+export function normalizeTaxationSystemStrict(
+	raw: unknown,
+): CanonicalTaxationSystem {
+	if (typeof raw !== "string" || raw.trim().length === 0) {
+		throw new RangeError("Не указана система налогообложения клиники.");
+	}
+	const normalized = raw.trim().toLowerCase();
+	if (normalized === "usn_income" || normalized === "usn6") {
+		return "usn_income";
+	}
+	if (normalized === "usn_income_expense" || normalized === "usn15") {
+		return "usn_income_expense";
+	}
+	if (normalized === "psn" || normalized === "patent") {
+		return "psn";
+	}
+	if (normalized === "osn" || normalized === "osno") {
+		return "osn";
+	}
+	if (normalized === "eshn" || normalized === "esxn") {
+		return "eshn";
+	}
+	throw new RangeError(`Неизвестная система налогообложения: «${raw.trim()}».`);
 }
 
 export function normalizeOfdProvider(raw: unknown): CanonicalOfdProvider {
@@ -262,7 +291,7 @@ export async function updateClinicFiscalSettingsInDb(
 			...current,
 			taxationSystem:
 				input.taxationSystem !== undefined
-					? normalizeTaxationSystem(input.taxationSystem)
+					? normalizeTaxationSystemStrict(input.taxationSystem)
 					: current.taxationSystem,
 			ofdProvider:
 				input.ofdProvider !== undefined
@@ -319,7 +348,7 @@ export async function updateClinicFiscalSettingsInDb(
 		const nextFlags: Record<string, unknown> = { ...existingFlags };
 
 		if (input.taxationSystem !== undefined) {
-			nextFlags.taxationSystem = normalizeTaxationSystem(input.taxationSystem);
+			nextFlags.taxationSystem = normalizeTaxationSystemStrict(input.taxationSystem);
 		}
 		if (input.ofdProvider !== undefined) {
 			nextFlags.ofdProvider = normalizeOfdProvider(input.ofdProvider);

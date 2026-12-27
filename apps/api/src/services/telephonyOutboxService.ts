@@ -37,7 +37,7 @@ import { telephonyWebhookPayloadSchema } from "../routes/telephony/types.js";
 import { handleEndedEvent } from "../routes/telephony/telephonyWebhookEndedService.js";
 import { TaskQueueService } from "./tasks/TaskQueueService.js";
 import { MissedCallService } from "./telephony/missedCallService.js";
-import {
+import { TelephonySecretDecryptError,
 	authenticatePbxWebhook,
 	detectMarketingAttribution,
 	normalizePhoneNumber,
@@ -406,15 +406,31 @@ export class TelephonyOutboxService {
 				isDuplicate: ack.isDuplicate,
 			});
 		} catch (err: unknown) {
-			const statusCode =
-				(isPlainRecord(err) && typeof err.statusCode === "number"
+			if (err instanceof TelephonySecretDecryptError) {
+				request.log.error(
+					{ err },
+					"Telephony secret decryption failed in handleInstantAck",
+				);
+				return reply.code(500).send({
+					error: "TELEPHONY_SECRET_DECRYPT_FAILED",
+					message: "Не удалось расшифровать ключ телефонии из хранилища клиники. Сохраните его заново в настройках.",
+				});
+			}
+			const rawStatusCode =
+				isPlainRecord(err) && typeof err.statusCode === "number" && Number.isInteger(err.statusCode)
 					? err.statusCode
-					: 400) || 400;
+					: 400;
+			const statusCode = rawStatusCode >= 100 && rawStatusCode <= 599 ? rawStatusCode : 400;
 			const code =
-				(isPlainRecord(err) && typeof err.code === "string"
+				isPlainRecord(err) && typeof err.code === "string" && err.code.length > 0
 					? err.code
-					: "TelephonyWebhookError") || "TelephonyWebhookError";
-			const msg = err instanceof Error ? err.message : String(err);
+					: "TelephonyWebhookError";
+			const msg =
+				statusCode >= 500
+					? "Внутренняя ошибка обработки уведомления телефонии."
+					: err instanceof Error
+						? err.message
+						: String(err);
 
 			return reply.code(statusCode).send({
 				error: code,

@@ -44,7 +44,19 @@ describe("Surgery Autonomy & 1-Click Operation Norms (DENTE CRM)", () => {
 			assert.ok(norm.icd10.length > 0, `Norm ${norm.id} must have valid ICD-10 code`);
 			assert.ok(norm.standardProtocolTextRu.length > 50, `Norm ${norm.id} must have complete clinical text`);
 			assert.ok(norm.requiredMaterials.length > 0, `Norm ${norm.id} must declare required materials`);
+			assert.equal(
+				/Цифран|Амоксиклав|Мирамистин|Нимесил|Кетанов|Тизин|Називин/i.test(norm.postOpRecommendationsRu),
+				false,
+				`Norm ${norm.id} postOpRecommendationsRu must not contain drug brands`,
+			);
+			for (const svc of norm.order804nServices) {
+				assert.notEqual(svc.code, "A16.07.011.001", `Norm ${norm.id} must not use unofficial A16.07.011.001`);
+			}
 		}
+		const periostotomy = SURGICAL_OPERATION_NORMS.find((n) => n.id === "surgery_periostotomy");
+		assert.ok(periostotomy);
+		assert.equal(periostotomy.code804n, "A16.07.011");
+		assert.ok(periostotomy.order804nServices.some((s) => s.code === "A16.07.012"));
 	});
 
 	it("3. Soft warehouse overdraft NEVER blocks surgery (canProceed is always true)", () => {
@@ -82,28 +94,197 @@ describe("Surgery Autonomy & 1-Click Operation Norms (DENTE CRM)", () => {
 		assert.ok(overdraftStatus.detailsRu.includes("Операция не блокируется"));
 	});
 
-	it("5. quickDeductSurgicalMaterials provides 1-click write-off with soft overdraft guarantee", async () => {
+	it("5. quickDeductSurgicalMaterials reflects real server status, soft overdraft, and honest failures", async () => {
+		const origFetch = globalThis.fetch;
 		const materials = [
 			{ name: "Имплантат Osstem TS III", unit: "шт", quantity: 1, isWarehouseCritical: true },
 			{ name: "Шовный материал ПГА 4-0", unit: "шт", quantity: 1, isWarehouseCritical: false },
 		];
+		const capturedRequests: Array<{ url: string; headers: Headers; body: Record<string, unknown> }> = [];
+		const sampleUuid = "01945000-0000-7000-8000-000000000501";
+		const stableKey = "01945000-0000-7000-8000-000000000999";
 
-		const normalResult = await quickDeductSurgicalMaterials({
-			materials,
-			hasWarehouseDelay: false,
-			operationTitle: "Дентальная имплантация",
-		});
-		assert.equal(normalResult.success, true);
-		assert.equal(normalResult.isOverdraft, false);
-		assert.equal(normalResult.deductedItems.length, 2);
+		try {
+			// (a) HTTP 200 normal deduction + strict body contract + caller idempotencyKey
+			globalThis.fetch = (async (input: RequestInfo | URL, init?: RequestInit) => {
+				const url = typeof input === "string" ? input : input instanceof URL ? input.toString() : input.url;
+				const parsed = JSON.parse(typeof init?.body === "string" ? init.body : "{}") as Record<string, unknown>;
+				capturedRequests.push({ url, headers: new Headers(init?.headers), body: parsed });
+				return new Response(JSON.stringify({ success: true, isOverdraft: false }), {
+					status: 200,
+					headers: { "Content-Type": "application/json" },
+				});
+			}) as typeof fetch;
 
-		const overdraftResult = await quickDeductSurgicalMaterials({
-			materials,
-			hasWarehouseDelay: true,
-			operationTitle: "Дентальная имплантация",
-		});
-		assert.equal(overdraftResult.success, true);
-		assert.equal(overdraftResult.isOverdraft, true);
-		assert.ok(overdraftResult.messageRu.includes("мягкий овердрафт"));
+			const normalResult = await quickDeductSurgicalMaterials({
+				materials,
+				hasWarehouseDelay: false,
+				operationTitle: "Дентальная имплантация",
+				organizationId: "org-must-not-be-sent",
+				protocolId: "surgery_implant_standard",
+				implantBrand: "Straumann",
+				sutureMaterial: "ПГА 4-0",
+				toothNumber: 0,
+				visitId: "   ",
+				idempotencyKey: stableKey,
+			});
+			assert.equal(normalResult.success, true);
+			assert.equal(normalResult.status, "synced");
+			assert.equal(normalResult.isOverdraft, false);
+			assert.equal(normalResult.deductedItems.length, 2);
+			assert.equal(capturedRequests.length, 1);
+			const req0 = capturedRequests[0]!;
+			assert.equal(req0.url, "/api/surgery/materials/quick-deduct");
+			assert.equal(req0.headers.get("Idempotency-Key"), stableKey);
+			assert.equal(req0.body.bundleType, "implant");
+			assert.equal("organizationId" in req0.body, false, "Strict server schema rejects organizationId");
+			assert.equal("protocolId" in req0.body, false, "Strict server schema rejects top-level protocolId");
+			assert.equal("implantBrand" in req0.body, false, "Strict server schema rejects top-level implantBrand");
+			assert.equal("sutureMaterial" in req0.body, false, "Strict server schema rejects top-level sutureMaterial");
+			assert.equal("toothNumberFdi" in req0.body, false, "Invalid toothNumber=0 must be omitted");
+			assert.equal("visitId" in req0.body, false, "Blank visitId must be omitted");
+			assert.ok(String(req0.body.notes).includes("Straumann"));
+			assert.ok(String(req0.body.notes).includes("ПГА 4-0"));
+			assert.ok(String(req0.body.notes).includes("surgery_implant_standard"));
+
+			// (b) HTTP 200 with Soft Negative Stock (isOverdraft: true) -> honest success + overdraft
+			globalThis.fetch = (async () =>
+				new Response(
+					JSON.stringify({
+						success: true,
+						isOverdraft: true,
+						deductedItems: [
+							{ itemName: "Имплантат", unit: "шт.", quantity: 1, isOverdraft: true },
+							{ itemName: "ПГА 4-0", unit: "шт.", quantity: 1, isOverdraft: true },
+						],
+					}),
+					{ status: 200, headers: { "Content-Type": "application/json" } },
+				)) as typeof fetch;
+
+			const overdraftResult = await quickDeductSurgicalMaterials({
+				materials,
+				hasWarehouseDelay: false,
+				operationTitle: "Дентальная имплантация",
+				toothNumber: 36,
+				visitId: sampleUuid,
+			});
+			assert.equal(overdraftResult.success, true);
+			assert.equal(overdraftResult.status, "overdraft");
+			assert.equal(overdraftResult.isOverdraft, true);
+			assert.equal(overdraftResult.deductedItems.length, 2);
+			assert.ok(overdraftResult.messageRu.includes("мягкий овердрафт"));
+
+			// (c) HTTP 200 with empty server deductedItems list must NOT invent phantom deducted items
+			globalThis.fetch = (async () =>
+				new Response(JSON.stringify({ success: true, isOverdraft: false, deductedItems: [] }), {
+					status: 200,
+					headers: { "Content-Type": "application/json" },
+				})) as typeof fetch;
+			const emptyServerResult = await quickDeductSurgicalMaterials({
+				materials,
+				operationTitle: "Дентальная имплантация",
+			});
+			assert.equal(emptyServerResult.success, true);
+			assert.equal(emptyServerResult.deductedItems.length, 0);
+			assert.equal(emptyServerResult.messageRu.includes("не найдены"), true);
+
+			// (d) HTTP 500 -> honest failure, zero false success
+			globalThis.fetch = (async () =>
+				new Response(JSON.stringify({ error: "InternalServerError", message: "SQL constraint" }), {
+					status: 500,
+					headers: { "Content-Type": "application/json" },
+				})) as typeof fetch;
+			const server500 = await quickDeductSurgicalMaterials({
+				materials,
+				hasWarehouseDelay: true,
+				operationTitle: "Дентальная имплантация",
+			});
+			assert.equal(server500.success, false);
+			assert.equal(server500.status, "failed");
+			assert.equal(server500.httpStatus, 500);
+			assert.equal(server500.isOverdraft, false);
+			assert.deepEqual(server500.deductedItems, []);
+			assert.equal(server500.messageRu.includes("успешно"), false);
+			assert.equal(server500.messageRu.includes("списаны"), false);
+			assert.equal(server500.messageRu.includes("SQL"), false);
+			assert.equal(server500.messageRu.includes("500"), false);
+
+			// (e) HTTP 401 and 403 -> honest failure
+			for (const status of [401, 403] as const) {
+				globalThis.fetch = (async () =>
+					new Response(JSON.stringify({ error: status === 401 ? "Unauthorized" : "Forbidden" }), {
+						status,
+						headers: { "Content-Type": "application/json" },
+					})) as typeof fetch;
+				const authFail = await quickDeductSurgicalMaterials({
+					materials,
+					operationTitle: "Дентальная имплантация",
+				});
+				assert.equal(authFail.success, false, `HTTP ${status} must return success: false`);
+				assert.equal(authFail.status, "failed");
+				assert.equal(authFail.httpStatus, status);
+				assert.deepEqual(authFail.deductedItems, []);
+				assert.equal(authFail.messageRu.includes("списаны"), false);
+				assert.equal(authFail.messageRu.includes("успешно"), false);
+			}
+
+			// (f) Network failure (fetch throws) -> honest failure
+			globalThis.fetch = (async () => {
+				throw new TypeError("fetch failed");
+			}) as typeof fetch;
+			const networkFail = await quickDeductSurgicalMaterials({
+				materials,
+				hasWarehouseDelay: true,
+				operationTitle: "Дентальная имплантация",
+			});
+			assert.equal(networkFail.success, false);
+			assert.equal(networkFail.status, "failed");
+			assert.equal(networkFail.errorCode, "NETWORK_ERROR");
+			assert.deepEqual(networkFail.deductedItems, []);
+			assert.equal(networkFail.messageRu.includes("списаны"), false);
+			assert.equal(networkFail.messageRu.includes("успешно"), false);
+
+			// (g) Malformed JSON on HTTP 200 -> honest failure
+			globalThis.fetch = (async () => new Response("not-json", { status: 200 })) as typeof fetch;
+			const badJson = await quickDeductSurgicalMaterials({
+				materials,
+				operationTitle: "Дентальная имплантация",
+			});
+			assert.equal(badJson.success, false);
+			assert.equal(badJson.status, "failed");
+			assert.equal(badJson.errorCode, "INVALID_RESPONSE_JSON");
+			assert.deepEqual(badJson.deductedItems, []);
+
+			// (h) HTTP 200 with success: false -> honest failure
+			globalThis.fetch = (async () =>
+				new Response(JSON.stringify({ success: false, messageRu: "Склад временно недоступен." }), {
+					status: 200,
+					headers: { "Content-Type": "application/json" },
+				})) as typeof fetch;
+			const declined = await quickDeductSurgicalMaterials({
+				materials,
+				operationTitle: "Дентальная имплантация",
+			});
+			assert.equal(declined.success, false);
+			assert.equal(declined.status, "failed");
+			assert.equal(declined.errorCode, "DEDUCTION_DECLINED");
+			assert.equal(declined.messageRu, "Склад временно недоступен.");
+			assert.deepEqual(declined.deductedItems, []);
+
+			// (i) Unavailable fetch -> honest failure
+			// @ts-expect-error simulating environment without global fetch
+			globalThis.fetch = undefined;
+			const noFetch = await quickDeductSurgicalMaterials({
+				materials,
+				operationTitle: "Дентальная имплантация",
+			});
+			assert.equal(noFetch.success, false);
+			assert.equal(noFetch.status, "failed");
+			assert.equal(noFetch.errorCode, "FETCH_UNAVAILABLE");
+			assert.deepEqual(noFetch.deductedItems, []);
+			assert.equal(noFetch.messageRu.includes("списаны"), false);
+		} finally {
+			globalThis.fetch = origFetch;
+		}
 	});
 });

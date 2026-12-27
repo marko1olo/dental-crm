@@ -75,7 +75,7 @@ const createAcquiringReceiptLineSchema = z
 				"vat20",
 				"vat10",
 			])
-			.default("vat_none"),
+			.optional(),
 		ikpuCode17: z.string().trim().max(32).optional(),
 		packageCode: z.string().trim().max(64).optional(),
 	})
@@ -224,9 +224,8 @@ export async function registerAcquiringRoutes(
 							quantity: BigInt(line.quantity),
 							unitPriceKopecks: BigInt(line.unitPriceKopecks),
 							netKopecks: BigInt(line.netKopecks),
-							// P1-5 (S03): pass the client-provided VAT rate through — silently
-							// downgrading it to vat_none distorts the 54-FZ receipt.
-							vatRate: line.vatRate,
+							// W5: omitted vatRate resolves from clinic_tax_profiles inside TX — never default to vat_none.
+							...(line.vatRate !== undefined ? { vatRate: line.vatRate } : {}),
 							...(line.ikpuCode17 !== undefined
 								? { ikpuCode17: line.ikpuCode17 }
 								: {}),

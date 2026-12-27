@@ -259,7 +259,7 @@ export async function creditPersonalAdvanceOp(
 				amountKopecks,
 				subject: "payment",
 				method: "advance",
-				vatRate: "vat_none",
+				vatRate: taxation.advanceVatRate,
 				measure: "piece",
 			},
 		],

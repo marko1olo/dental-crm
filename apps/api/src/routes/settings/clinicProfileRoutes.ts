@@ -31,7 +31,7 @@ import {
 
 const updateClinicFiscalSettingsSchema = z.object({
 	taxationSystem: z
-		.enum(["usn_income", "usn_income_expense", "psn", "osn", "patent", "osno"])
+		.enum(["usn_income", "usn_income_expense", "psn", "osn", "patent", "osno", "eshn", "esxn"])
 		.optional(),
 	ofdProvider: z
 		.enum(["platforma_ofd", "taxcom", "sbis", "first_ofd", "kontur_ofd"])

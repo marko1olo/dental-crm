@@ -236,7 +236,7 @@ export async function refundPersonalAdvanceOp(
 				amountKopecks,
 				subject: "payment",
 				method: "advance",
-				vatRate: "vat_none",
+				vatRate: taxation.advanceVatRate,
 				measure: "piece",
 			},
 		],

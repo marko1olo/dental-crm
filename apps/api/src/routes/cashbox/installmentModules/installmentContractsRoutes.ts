@@ -447,7 +447,7 @@ export function registerInstallmentContractsRoutes(app: FastifyInstance): void {
 								amountKopecks: downPaymentKop,
 								subject: "payment",
 								method: "prepayment",
-								vatRate: "vat_none",
+								vatRate: taxation.advanceVatRate,
 								measure: "piece",
 							},
 						],

@@ -38,6 +38,8 @@ import {
 export interface ResolvedAcquiringFiscalTaxation {
 	readonly taxationSystem: Ffd12TaxationSystem;
 	readonly vatRate: Ffd12VatRate;
+	/** Расчётная ставка НДС для аванса/предоплаты (advance_deposit) из профиля клиники. */
+	readonly advanceVatRate: Ffd12VatRate;
 	/** НДС-сумма (копейки) для ставки профиля — 0 при vat_none. */
 	readonly vatLabelRu: string;
 }
@@ -74,6 +76,7 @@ export async function resolveAcquiringFiscalTaxationInTx(
 	const profile = await resolveClinicTaxProfile(tx, organizationId, clinicId ?? null);
 	// Эквайринговый чек — оплата медицинской услуги (subject "service").
 	const resolved = resolvePositionTaxation(profile, { fiscalCategory: "medical_service" });
+	const resolvedAdvance = resolvePositionTaxation(profile, { fiscalCategory: "advance_deposit" });
 	const vatLabels: Record<Ffd12VatRate, string> = {
 		vat_none: "Без НДС",
 		vat_0: "НДС 0%",
@@ -91,6 +94,7 @@ export async function resolveAcquiringFiscalTaxationInTx(
 	return {
 		taxationSystem: mapMixedToFFd12TaxationSystem(profile.taxSystem),
 		vatRate: resolved.vatRate,
+		advanceVatRate: resolvedAdvance.vatRate,
 		vatLabelRu: vatLabels[resolved.vatRate],
 	};
 }
@@ -374,7 +378,7 @@ export async function resolveAcquiringOrderFiscalContextInTx(
 				quantity: effectiveQty,
 				allowCheckDiscount: row.allowCheckDiscount,
 				vatRate: resolvedTax.vatRate,
-				isMedicalArt149: resolvedTax.vatRate === "vat_none",
+				isMedicalArt149: resolvedTax.isMedicalTaxDeductible && resolvedTax.vatRate === "vat_none",
 			};
 		});
 

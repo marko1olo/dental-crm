@@ -64,8 +64,15 @@ describe("54-FZ FiscalResilienceService Modular Decomposition & Anti-Double-Char
 						if (parsed && typeof parsed === "object" && !Array.isArray(parsed)) {
 							if ("uuid" in parsed && typeof parsed.uuid === "string") reqUuid = parsed.uuid;
 							const inner = "request" in parsed ? parsed.request : undefined;
-							if (inner && typeof inner === "object" && !Array.isArray(inner) && "type" in inner && typeof inner.type === "string") {
-								reqType = inner.type;
+							const firstTask = Array.isArray(inner) ? inner[0] : inner;
+							if (
+								firstTask &&
+								typeof firstTask === "object" &&
+								!Array.isArray(firstTask) &&
+								"type" in firstTask &&
+								typeof firstTask.type === "string"
+							) {
+								reqType = firstTask.type;
 							} else if ("type" in parsed && typeof parsed.type === "string") {
 								reqType = parsed.type;
 							}

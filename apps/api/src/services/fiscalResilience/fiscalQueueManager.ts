@@ -12,9 +12,7 @@
 
 import { randomUUID } from "node:crypto";
 import {
-	ffd12TaxationSystemSchema,
 	ffd12VatRateSchema,
-	type Ffd12TaxationSystem,
 	type Ffd12VatRate,
 	kopecksToRub,
 	rublesToKopecks,
@@ -25,13 +23,13 @@ import { and, eq, sql } from "drizzle-orm";
 import { withTenantWriteCtx } from "../../db/rls.js";
 import {
 	fiscalReceiptQueue,
-	organizations,
 	payments,
 } from "../../db/schema.js";
 import {
 	FiscalReceiptFactory,
 	type Ffd12ReceiptPayload,
 } from "../kkt/FiscalReceiptFactory.js";
+import { resolveAcquiringFiscalTaxationInTx } from "../../routes/sberbankRoutes/fiscalTaxation.js";
 import { resolveEffectiveCashierFullName } from "../kkt/resolveCashierFullName.js";
 import { LanKktDriverService } from "../hardware/lanKktDriverService.js";
 import { FiscalQueueRetryWorker } from "../hardware/queueModules/fiscalQueueWorker.js";
@@ -47,16 +45,6 @@ function isPlainObject(value: unknown): value is Record<string, unknown> {
 function readOwnField(source: unknown, key: string): unknown {
 	if (!isPlainObject(source)) return undefined;
 	return Object.getOwnPropertyDescriptor(source, key)?.value;
-}
-
-function extractOrgTaxationSystem(workspaceFeatureFlags: unknown): Ffd12TaxationSystem {
-	if (!isPlainObject(workspaceFeatureFlags)) return "usn_income";
-	const fiscalBranch = readOwnField(workspaceFeatureFlags, "fiscal");
-	const rawCandidate =
-		(isPlainObject(fiscalBranch) ? readOwnField(fiscalBranch, "taxationSystem") : undefined) ??
-		readOwnField(workspaceFeatureFlags, "taxationSystem");
-	const parsed = ffd12TaxationSystemSchema.safeParse(rawCandidate);
-	return parsed.success ? parsed.data : "usn_income";
 }
 
 function readOptionalString(source: unknown, key: string): string | undefined {
@@ -146,12 +134,8 @@ export class FiscalQueueManager {
 
 			let receiptPayload: Ffd12ReceiptPayload | undefined = input.receiptPayload;
 			if (!receiptPayload) {
-				const [orgRow] = await tx
-					.select({ workspaceFeatureFlags: organizations.workspaceFeatureFlags })
-					.from(organizations)
-					.where(eq(organizations.id, organizationId))
-					.limit(1);
-				const taxationSystem = extractOrgTaxationSystem(orgRow?.workspaceFeatureFlags);
+				const resolvedTax = await resolveAcquiringFiscalTaxationInTx(tx, organizationId, null);
+				const taxationSystem = resolvedTax.taxationSystem;
 
 				const paymentMethodMap: Record<
 					string,
@@ -185,10 +169,11 @@ export class FiscalQueueManager {
 								amountKopecks: it.amountKopecks,
 								method: "full_payment" as const,
 								subject: "service" as const,
-								vatRate: parseFfd12VatRateOrDefault(it.vatRate),
+								vatRate: it.vatRate
+									? parseFfd12VatRateOrDefault(it.vatRate)
+									: resolvedTax.vatRate,
 								measure: "piece" as const,
 								taxDeductionCode: parseTaxDeductionCategoryOrDefault(it.taxDeductionCode),
-								medicalServiceCode804n: "A16.07.001",
 								isUpsell: false,
 								requiresAddendum: false,
 								addendumConfirmed: false,
@@ -201,10 +186,9 @@ export class FiscalQueueManager {
 									amountKopecks: totalKopecks,
 									method: "full_payment" as const,
 									subject: "service" as const,
-									vatRate: "vat_none" as const,
+									vatRate: resolvedTax.vatRate,
 									measure: "piece" as const,
 									taxDeductionCode: "code_1_standard" as const,
-									medicalServiceCode804n: "A16.07.001",
 									isUpsell: false,
 									requiresAddendum: false,
 									addendumConfirmed: false,

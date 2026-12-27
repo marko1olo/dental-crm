@@ -514,7 +514,7 @@ export function registerInstallmentTranchePayRoutes(app: FastifyInstance): void 
 						amountKopecks: paymentKop,
 						subject: "payment",
 						method: "credit_payment",
-						vatRate: "vat_none",
+						vatRate: taxation.advanceVatRate,
 						measure: "piece",
 					},
 				],

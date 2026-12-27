@@ -119,7 +119,9 @@ export interface CreateAcquiringPaymentInput {
 	readonly fiscalizationOwnerOverride?: FiscalizationOwner | undefined;
 	readonly idempotencyKeyUuidV7: string;
 	readonly originHeader?: string | undefined;
-	readonly receiptLinesOverride?: readonly AcquiringReceiptLineInput[] | undefined;
+	readonly receiptLinesOverride?: readonly (Omit<AcquiringReceiptLineInput, "vatRate"> & {
+		readonly vatRate?: AcquiringReceiptLineInput["vatRate"] | undefined;
+	})[] | undefined;
 }
 
 export interface CreateAcquiringPaymentOutput {
@@ -759,27 +761,36 @@ export async function createAcquiringPaymentLinkService(
 							quantity: effectiveQty,
 							allowCheckDiscount: row.allowCheckDiscount,
 							vatRate: resolvedTax.vatRate,
-							isMedicalArt149: resolvedTax.vatRate === "vat_none",
+							isMedicalArt149: resolvedTax.isMedicalTaxDeductible && resolvedTax.vatRate === "vat_none",
 							uzFiscalCode: row.uzFiscalCode ?? undefined,
 							uzPackageCode: row.uzPackageCode ?? undefined,
 						};
 					})
 				: [
-						{
-							lineId: input.idempotencyKeyUuidV7,
-							name:
-								input.description?.trim() ||
-								(input.isAdvanceDeposit
-									? "Аванс за стоматологические услуги"
-									: "Стоматологические медицинские услуги"),
-							unitPriceKopecks: input.amountKopecks,
-							quantity: 1n,
-							allowCheckDiscount: true,
-							vatRate: "vat_none" as const,
-							isMedicalArt149: true,
-							uzFiscalCode: undefined,
-							uzPackageCode: undefined,
-						},
+						(() => {
+							const fallbackTax = resolvePositionTaxation(profile, {
+								fiscalCategory: input.isAdvanceDeposit
+									? "advance_deposit"
+									: "medical_service",
+							});
+							return {
+								lineId: input.idempotencyKeyUuidV7,
+								name:
+									input.description?.trim() ||
+									(input.isAdvanceDeposit
+										? "Аванс за стоматологические услуги"
+										: "Стоматологические медицинские услуги"),
+								unitPriceKopecks: input.amountKopecks,
+								quantity: 1n,
+								allowCheckDiscount: true,
+								vatRate: fallbackTax.vatRate,
+								isMedicalArt149:
+									fallbackTax.isMedicalTaxDeductible &&
+									fallbackTax.vatRate === "vat_none",
+								uzFiscalCode: undefined,
+								uzPackageCode: undefined,
+							};
+						})(),
 					];
 
 		const uzByLineId = new Map<
@@ -823,7 +834,17 @@ export async function createAcquiringPaymentLinkService(
 
 		const receiptLines: AcquiringReceiptLineInput[] =
 			input.receiptLinesOverride && input.receiptLinesOverride.length > 0
-				? [...input.receiptLinesOverride]
+				? input.receiptLinesOverride.map((line) => {
+						if (line.vatRate !== undefined) {
+							return { ...line, vatRate: line.vatRate };
+						}
+						const fallbackPos = resolvePositionTaxation(profile, {
+							fiscalCategory: input.isAdvanceDeposit
+								? "advance_deposit"
+								: "medical_service",
+						});
+						return { ...line, vatRate: fallbackPos.vatRate };
+					})
 				: baseReceiptLines;
 
 		return {
@@ -1156,7 +1177,7 @@ export async function refundAcquiringPaymentService(
 			[
 				{
 					lineId: origPayment?.id ?? compositeOrderId,
-					vatRate: "vat_none",
+					vatRate: taxPosition.vatRate,
 					paidTenders: {
 						cashKopecks: 0n,
 						cardKopecks: origPayment?.method === "online" ? 0n : origAmountKop,

@@ -93,6 +93,24 @@ describe("clinicalSoapPresets — Практичный клинический с
 		const glycine = preset.materialsToDeduct?.find((m) => m.name.includes("глицин"));
 		assert.ok(glycine, "Должно быть списание глицинового порошка");
 		assert.equal(glycine.quantity, 25, "Норма списания порошка 25 г");
+
+		assert.equal(preset.additionalServices804n?.[0]?.code804n, "A16.07.039");
+		assert.notEqual(preset.additionalServices804n?.[0]?.code804n, "A16.07.011");
+
+		const pedExt = getPresetById("pediatric_primary_tooth_extraction");
+		assert.ok(pedExt);
+		assert.equal(pedExt.service804n?.code804n, "A16.07.001.001");
+		assert.notEqual(pedExt.service804n?.code804n, "A16.07.007.002");
+
+		const pedAdapt = getPresetById("pediatric_adaptation");
+		assert.ok(pedAdapt);
+		assert.equal(pedAdapt.service804n?.code804n, "B01.064.003");
+		assert.notEqual(pedAdapt.service804n?.code804n, "A01.07.001");
+
+		const pedCaries = getPresetById("pediatric_caries_twinky");
+		assert.ok(pedCaries);
+		assert.equal(pedCaries.service804n?.code804n, "A16.07.002.010");
+		assert.notEqual(pedCaries.service804n?.code804n, "A16.07.002.001");
 	});
 
 	// ── ТЕСТ 6: Валидация протокола K01.1 Ретинированный зуб / Удаление (Элеватор + Альвожель/Губка) ──

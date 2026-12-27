@@ -42,6 +42,9 @@ import { authTokenSecret } from "../../security/authSecret.js";
 import { generateFnsTaxCertificatesForFamilyLogic } from "../../services/familyWallet/familyFnsTaxService.js";
 import { processFamilyRefund } from "../../services/familyWallet/modules/familyRefundOperation.js";
 import { formatAtolJsonTask } from "../../services/hardware/kktModules/kktProtocolFraming.js";
+import { resolveAcquiringFiscalTaxationInTx } from "../../routes/sberbankRoutes/fiscalTaxation.js";
+import { normalizeTaxationSystem, normalizeTaxationSystemStrict } from "../../db/settings/clinicFiscalQueries.js";
+import { upsertClinicTaxProfileInTx } from "../../services/fiscal/taxProfileResolver.js";
 import { parseFfd12Payload } from "../../services/hardware/queueModules/queuePayloadUtils.js";
 import { FiscalReceiptFactory } from "../../services/kkt/FiscalReceiptFactory.js";
 import { signToken } from "../../utils/cryptoHelper.js";
@@ -247,6 +250,7 @@ describe("Wave 9 Red Team Integrity: Fiscal SSOT, SBP BOLA, Sber State Machine, 
 		const canonical = FiscalReceiptFactory.buildFfd12Receipt({
 			patientId: PATIENT_A1_ID,
 			operationType: "income",
+			taxationSystem: "usn_income",
 			totalKopecks: 350000,
 			sbpKopecks: 350000,
 			items: [
@@ -586,5 +590,95 @@ describe("Wave 9 Red Team Integrity: Fiscal SSOT, SBP BOLA, Sber State Machine, 
 		});
 		assert.equal(pgPortRes.statusCode, 400);
 		assert.equal(pgPortRes.json().error, "InvalidKktTarget");
+	});
+
+	test("W5: taxation normalization handles eshn/esxn, strict rejects typos, and advance/family refund receipts use OSN + vat_20_120", async () => {
+		assert.equal(normalizeTaxationSystem("eshn"), "eshn");
+		assert.equal(normalizeTaxationSystem("esxn"), "eshn");
+		assert.equal(normalizeTaxationSystemStrict("osno"), "osn");
+		assert.equal(normalizeTaxationSystemStrict("esxn"), "eshn");
+		assert.throws(() => normalizeTaxationSystemStrict("invalid_typo_tax"), RangeError);
+
+		const osnOrgId = fixtureUuid(TEST_NS, 77);
+		const osnPatientId = fixtureUuid(TEST_NS, 78);
+		const osnFamilyId = fixtureUuid(TEST_NS, 79);
+		await purgeFixtureOrganizations([osnOrgId]);
+		try {
+			await withFixtureTenant(osnOrgId, async (tx) => {
+				await tx.insert(organizations).values({
+					id: osnOrgId,
+					name: "W5 OSN Family Advance Clinic",
+					workspaceFeatureFlags: { taxationSystem: "osn" },
+				});
+				await tx.insert(patients).values({
+					id: osnPatientId,
+					organizationId: osnOrgId,
+					fullName: "Авансов Пётр Ильич",
+					phone: "+79007778899",
+				});
+				await upsertClinicTaxProfileInTx(tx, osnOrgId, {
+					taxSystem: "osn",
+					usnVatRegime: "standard_10_20",
+					medicalVatExempt: false,
+					retailDefaultVatRate: "vat_20",
+					effectiveFrom: "2020-01-01",
+				});
+				await tx.insert(familyGroups).values({
+					id: osnFamilyId,
+					organizationId: osnOrgId,
+					name: "Семья ОСН",
+					headPatientId: osnPatientId,
+					balance: "5000.00",
+					balanceKopecks: 500000n,
+				});
+				await ensureOrganizationCashBoxes(tx, osnOrgId);
+				const [mainBox] = await tx
+					.select()
+					.from(cashBoxes)
+					.where(and(eq(cashBoxes.organizationId, osnOrgId), eq(cashBoxes.type, "main")));
+				if (mainBox) {
+					await tx
+						.update(cashBoxes)
+						.set({ balanceKopecks: 500000n })
+						.where(eq(cashBoxes.id, mainBox.id));
+				}
+
+				const resolved = await resolveAcquiringFiscalTaxationInTx(tx, osnOrgId, null);
+				assert.equal(resolved.taxationSystem, "osn");
+				assert.equal(resolved.vatRate, "vat_20");
+				assert.equal(resolved.advanceVatRate, "vat_20_120");
+			});
+
+			const mutId = crypto.randomUUID();
+			const refundRes = await processFamilyRefund({
+				organizationId: osnOrgId,
+				familyGroupId: osnFamilyId,
+				amountKopecks: 100000,
+				method: "cash",
+				clientMutationId: mutId,
+				reasonText: "Возврат аванса ОСН",
+			});
+			assert.equal(refundRes.success, true);
+
+			const [qRow] = await withFixtureTenant(osnOrgId, (tx) =>
+				tx
+					.select({ payloadJson: fiscalReceiptQueue.payloadJson })
+					.from(fiscalReceiptQueue)
+					.where(
+						and(
+							eq(fiscalReceiptQueue.organizationId, osnOrgId),
+							eq(fiscalReceiptQueue.paymentId, refundRes.payment.id),
+						),
+					),
+			);
+			const payload = qRow?.payloadJson as {
+				tag1055_taxationSystem?: number;
+				items?: Array<{ tag1199_vatRate?: number }>;
+			};
+			assert.equal(payload.tag1055_taxationSystem, 1);
+			assert.equal(payload.items?.[0]?.tag1199_vatRate, 3);
+		} finally {
+			await purgeFixtureOrganizations([osnOrgId]);
+		}
 	});
 });

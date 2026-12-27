@@ -200,6 +200,15 @@ describe("Single Source of Truth (SSOT) Clinical SOAP Protocols Catalog", () => 
 			assert.ok(mats.some((n) => n.includes("имплантат")));
 			assert.ok(mats.some((n) => n.includes("винт-заглушка")));
 			assert.ok(mats.some((n) => n.includes("физраствор")));
+
+			const periostotomy = findSoapProtocolById("surgery_periostotomy");
+			assert.ok(periostotomy);
+			assert.equal(periostotomy.service804n?.code804n, "A16.07.011");
+			assert.notEqual(periostotomy.service804n?.code804n, "A16.07.013");
+
+			const complexExt = findSoapProtocolById("surgery_extraction_complex");
+			assert.ok(complexExt);
+			assert.equal(/мирамистин/i.test(complexExt.treatmentDescription), false);
 		});
 	});
 

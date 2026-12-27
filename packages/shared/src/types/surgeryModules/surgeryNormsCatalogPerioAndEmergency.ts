@@ -27,7 +27,7 @@ export const PERIO_AND_EMERGENCY_SURGICAL_NORMS: readonly SurgicalOperationNorm[
 		standardProtocolTextRu: PERIOSTOTOMY_NORM_TEXT,
 		anesthesiaDefaultRu: "Инфильтрационная анестезия Sol. Articaini 4% 1:100 000 — 1.7 мл",
 		postOpRecommendationsRu:
-			"Не вытаскивать резиновый дренаж самостоятельно! Ротовые ванночки с 0.05% хлоргексидином 4-5 раз в день. Антибиотикотерапия (Цифран СТ / Амоксиклав). Обязательная явка завтра на перевязку.",
+			"Не удаляйте резиновый дренаж самостоятельно. Ротовые ванночки с 0.05% хлоргексидином 4–5 раз в день. Антибиотикотерапия — по назначению врача. Явка завтра на перевязку.",
 		order804nServices: [
 			{
 				code: "A16.07.011",
@@ -41,9 +41,9 @@ export const PERIO_AND_EMERGENCY_SURGICAL_NORMS: readonly SurgicalOperationNorm[
 				isPrimary: true,
 			},
 			{
-				code: "A16.07.011.001",
-				nameRu: "Дренирование очага воспаления резиновым выпускником",
-				name: "Дренирование очага воспаления резиновым выпускником",
+				code: "A16.07.012",
+				nameRu: "Дренирование одонтогенного очага воспаления (резиновый выпускник)",
+				name: "Дренирование одонтогенного очага воспаления (резиновый выпускник)",
 				priceRub: 800,
 				priceKopecks: 80000n,
 				quantity: 1,
@@ -80,7 +80,7 @@ export const PERIO_AND_EMERGENCY_SURGICAL_NORMS: readonly SurgicalOperationNorm[
 		standardProtocolTextRu: APICOECTOMY_NORM_TEXT,
 		anesthesiaDefaultRu: "Инфильтрационная анестезия Sol. Articaini 4% 1:100 000 — 1.7 мл",
 		postOpRecommendationsRu:
-			"Холод на верхнюю губу 2 часа с интервалами. Ванночки с Мирамистином. Исключить откусывание передними зубами твердой пищи 2 недели. Снятие швов через 8 дней.",
+			"Холод на верхнюю губу 2 часа с интервалами. Ротовые ванночки с 0.05% хлоргексидином. Исключить откусывание передними зубами твердой пищи 2 недели. Снятие швов через 8 дней.",
 		order804nServices: [
 			{
 				code: "A16.07.007",
@@ -420,7 +420,7 @@ export const PERIO_AND_EMERGENCY_SURGICAL_NORMS: readonly SurgicalOperationNorm[
 		standardProtocolTextRu: FRENULOPLASTY_NORM_TEXT,
 		anesthesiaDefaultRu: "Инфильтрационная анестезия Sol. Articaini 4% 1:100 000 — 0.8 мл",
 		postOpRecommendationsRu:
-			"Гимнастика языка/губы со 2 дня. Ванночки с Мирамистином. Исключить жесткую пищу. Осмотр через 7 дней.",
+			"Гимнастика языка и губы со 2 дня. Ротовые ванночки с 0.05% хлоргексидином. Исключить жесткую пищу. Осмотр через 7 дней.",
 		order804nServices: [
 			{
 				code: "A16.07.044",
@@ -578,7 +578,7 @@ export const PERIO_AND_EMERGENCY_SURGICAL_NORMS: readonly SurgicalOperationNorm[
 		standardProtocolTextRu: PERICORONITIS_NORM_TEXT,
 		anesthesiaDefaultRu: "Инфильтрационная анестезия Sol. Articaini 4% 1:100 000 — 1.7 мл",
 		postOpRecommendationsRu:
-			"Ротовые ванночки с 0.05% хлоргексидином 4-5 раз в день. Не греть щеку! При болях — Нимесил. Осмотр через 2 дня.",
+			"Ротовые ванночки с 0.05% хлоргексидином 4–5 раз в день. Не грейте щёку. При болях — обезболивающий препарат по назначению врача. Осмотр через 2 дня.",
 		order804nServices: [
 			{
 				code: "A16.07.058",

@@ -9,23 +9,14 @@ import {
 	cashOperations,
 	familyGroups,
 	fiscalReceiptQueue,
-	organizations,
 	patients,
 	payments,
 } from "../../../db/schema.js";
 import { serializeBigIntsForJson } from "../../../lib/moneyBigint.js";
-import { normalizeTaxationSystem } from "../../../db/settings/clinicFiscalQueries.js";
-import { createApiLogger } from "../../../observability/logger.js";
+import { resolveAcquiringFiscalTaxationInTx } from "../../../routes/sberbankRoutes/fiscalTaxation.js";
 import { FiscalReceiptFactory } from "../../kkt/FiscalReceiptFactory.js";
 import { wsBroker } from "../../websocketBroker.js";
 import { FamilyWalletError, resolveFamilyBalanceKopecks, type FamilyRefundParams, type FamilyRefundResult } from "../familyWalletTypes.js";
-
-const familyRefundLogger = createApiLogger("familyRefundOperation");
-
-function readTaxationSystemFromFlags(flags: unknown): unknown {
-	if (!flags || typeof flags !== "object") return undefined;
-	return Reflect.get(flags, "taxationSystem");
-}
 
 export async function processFamilyRefund(params: FamilyRefundParams): Promise<FamilyRefundResult> {
 	const { organizationId, familyGroupId, amountRub, amountKopecks, cashBoxId, operatorId, method = "cash", clientMutationId, reasonText } = params;
@@ -223,22 +214,7 @@ export async function processFamilyRefund(params: FamilyRefundParams): Promise<F
 		}).returning();
 		if (!payment) throw new FamilyWalletError("Не удалось создать запись возврата", 500, "REFUND_PAYMENT_CREATION_FAILED");
 
-		const [orgRow] = await tx
-			.select({ workspaceFeatureFlags: organizations.workspaceFeatureFlags })
-			.from(organizations)
-			.where(eq(organizations.id, organizationId))
-			.limit(1);
-		const rawTaxationSystem = readTaxationSystemFromFlags(orgRow?.workspaceFeatureFlags);
-		if (typeof rawTaxationSystem !== "string" || rawTaxationSystem.trim().length === 0) {
-			familyRefundLogger.warn(
-				{ organizationId },
-				"Organization taxationSystem not configured; falling back to usn_income for family refund receipt",
-			);
-		}
-		const taxationSystem = normalizeTaxationSystem(
-			typeof rawTaxationSystem === "string" ? rawTaxationSystem : undefined,
-		);
-
+		const taxation = await resolveAcquiringFiscalTaxationInTx(tx, organizationId, null);
 		const ffdRefundPayload = FiscalReceiptFactory.buildFfd12Receipt({
 			patientId: targetPatientId,
 			documentId: familyGroupId,
@@ -246,7 +222,7 @@ export async function processFamilyRefund(params: FamilyRefundParams): Promise<F
 			customerContact,
 			cashierFullName: "Кассир-администратор",
 			operationType: "income_return",
-			taxationSystem,
+			taxationSystem: taxation.taxationSystem,
 			cashKopecks: method === "cash" ? refundKopecks : 0,
 			electronicCardKopecks: method !== "cash" ? refundKopecks : 0,
 			sbpKopecks: 0,
@@ -259,7 +235,7 @@ export async function processFamilyRefund(params: FamilyRefundParams): Promise<F
 					amountKopecks: refundKopecks,
 					subject: "payment",
 					method: "advance",
-					vatRate: "vat_none",
+					vatRate: taxation.advanceVatRate,
 					measure: "piece",
 				},
 			],

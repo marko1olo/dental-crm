@@ -263,7 +263,10 @@ function evalDrizzlePredicate(
 	return true;
 }
 
-function createInMemoryTxHarness(store: InMemoryAcquiringStore): AcquiringTxRunner {
+function createInMemoryTxHarness(
+	store: InMemoryAcquiringStore,
+	taxProfileOverride?: Record<string, unknown>,
+): AcquiringTxRunner {
 	const makeTx = (): TenantDb => {
 		const resolveTableRows = (table: unknown): Array<Record<string, unknown>> => {
 			if (table === sberbankTransactions) return store.sberbankTransactions;
@@ -327,7 +330,7 @@ function createInMemoryTxHarness(store: InMemoryAcquiringStore): AcquiringTxRunn
 					}
 					if (table === clinicTaxProfiles) {
 						return buildChain([
-							{
+							taxProfileOverride ?? {
 								id: "55555555-5555-7555-8555-555555555501",
 								organizationId: ORG_ID,
 								clinicId: null,
@@ -1521,5 +1524,75 @@ describe("W49A / H-21: RF Acquiring Bus (T-Bank, YooKassa, Alfa, Tochka) + Fisca
 		assert.equal(duplicateValid.body.processed, false);
 		assert.equal(duplicateValid.body.reason, "already_processed");
 		assert.equal(store.payments.length, 1, "Duplicate CONFIRMED webhook must not create a second payment row");
+	});
+
+	it("W5: acquiringRoutes omits default vat_none and resolves OSN + vat_20 from clinic tax profile", async () => {
+		let capturedVatRate: string | undefined;
+		const store = createStore();
+		const txRunner = createInMemoryTxHarness(store, {
+			id: "55555555-5555-7555-8555-555555555555",
+			organizationId: ORG_ID,
+			clinicId: null,
+			taxSystem: "osn",
+			usnVatRegime: "standard_10_20",
+			medicalVatExempt: false,
+			retailDefaultVatRate: "vat_20",
+			roundingPolicy: "hamilton_hare_kopecks",
+			effectiveFrom: "2020-01-01",
+			effectiveTo: null,
+			createdAt: new Date("2020-01-01T00:00:00Z"),
+		});
+		const prevFetch = globalThis.fetch;
+		globalThis.fetch = (async (_url, init) => {
+			const parsed = JSON.parse(String(init?.body ?? "{}")) as {
+				Receipt?: { Items?: Array<{ Tax?: string }> };
+			};
+			capturedVatRate = parsed.Receipt?.Items?.[0]?.Tax;
+			return new Response(
+				JSON.stringify({
+					Success: true,
+					ErrorCode: "0",
+					PaymentId: "999001",
+					PaymentURL: "https://pay.tbank.ru/w5",
+				}),
+				{ status: 200, headers: { "Content-Type": "application/json" } },
+			);
+		}) as typeof fetch;
+		try {
+			await createAcquiringPaymentLinkService(
+				txRunner,
+				{
+					organizationId: ORG_ID,
+					provider: "tbank",
+					patientId: PATIENT_ID,
+					amountKopecks: 200_000n,
+					idempotencyKeyUuidV7: generateUuidV7(),
+					receiptLinesOverride: [
+						{
+							lineId: "line-w5-1",
+							name: "Услуга без явного vatRate",
+							quantity: 1n,
+							unitPriceKopecks: 200_000n,
+							netKopecks: 200_000n,
+						},
+					],
+				},
+				{
+					resolveClinicContext: async () => ({
+						providerCode: "tbank",
+						fiscalizationOwner: "acquirer_cloud_kkt",
+						currencyCode: "RUB",
+						providerConfig: {
+							providerCode: "tbank",
+							terminalKey: "term-w5",
+							password: "pass-w5-synthetic",
+						},
+					}),
+				},
+			);
+			assert.equal(capturedVatRate, "vat20");
+		} finally {
+			globalThis.fetch = prevFetch;
+		}
 	});
 });

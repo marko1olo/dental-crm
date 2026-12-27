@@ -94,7 +94,7 @@ export const IMPLANT_AND_EXTRACTION_SURGICAL_NORMS: readonly SurgicalOperationNo
 		standardProtocolTextRu: SIMPLE_EXTRACTION_NORM_TEXT,
 		anesthesiaDefaultRu: "Инфильтрационная анестезия Sol. Articaini 4% 1:100 000 — 1.7 мл",
 		postOpRecommendationsRu:
-			"Марлевый тампон сплюнуть через 20 минут. Не полоскать рот 24 часа. Не принимать горячую ванну и острую пищу 3 дня. При болях — Нимесил 1 пак.",
+			"Марлевый тампон сплюнуть через 20 минут. Не полоскать рот 24 часа. Не принимать горячую ванну и острую пищу 3 дня. При болях — обезболивающий препарат по назначению врача.",
 		order804nServices: [
 			{
 				code: "A16.07.001.002",
@@ -314,7 +314,7 @@ export const IMPLANT_AND_EXTRACTION_SURGICAL_NORMS: readonly SurgicalOperationNo
 		standardProtocolTextRu: ATYPICAL_EXTRACTION_NORM_TEXT,
 		anesthesiaDefaultRu: "Проводниковая торусальная и инфильтрационная Sol. Articaini 4% 1:100 000 — 3.4 мл",
 		postOpRecommendationsRu:
-			"Холод на щеку по 15 минут в первые 3 часа. Ванночки с антисептиком со 2-х суток. Не греть! Антибиотикотерапия (Амоксиклав 1000 мг 2 р/д 5 дней), НПВП (Кетанов/Нимесил). Явка на осмотр и снятие швов через 7–8 дней.",
+			"Холод на щеку по 15 минут в первые 3 часа. Ванночки с антисептиком со 2-х суток. Не грейте щёку. Антибиотикотерапия и НПВП — по назначению врача. Явка на осмотр и снятие швов через 7–8 дней.",
 		order804nServices: [
 			{
 				code: "A16.07.024",
@@ -378,7 +378,7 @@ export const IMPLANT_AND_EXTRACTION_SURGICAL_NORMS: readonly SurgicalOperationNo
 		standardProtocolTextRu: SINUS_LIFT_GBR_NORM_TEXT,
 		anesthesiaDefaultRu: "Инфильтрационная анестезия Sol. Articaini 4% 1:100 000 — 1.7 мл",
 		postOpRecommendationsRu:
-			"Категорический запрет: не сморкаться, чихать с открытым ртом, не летать самолетом и не нырять 3 недели! Сосудосуживающие капли в нос (Тизин/Називин 5 дней). Антибиотики и НПВП строго по схеме. Контрольный осмотр через 3 и 10 дней.",
+			"3 недели не сморкайтесь, чихайте с открытым ртом, воздержитесь от перелётов и ныряния. Сосудосуживающие капли в нос — 5 дней по назначению врача. Антибиотики и НПВП — по схеме врача. Контрольный осмотр через 3 и 10 дней.",
 		order804nServices: [
 			{
 				code: "A16.07.041",
@@ -508,7 +508,7 @@ export const IMPLANT_AND_EXTRACTION_SURGICAL_NORMS: readonly SurgicalOperationNo
 		standardProtocolTextRu: COMPLEX_EXTRACTION_NORM_TEXT,
 		anesthesiaDefaultRu: "Инфильтрационная и проводниковая Sol. Articaini 4% 1:100 000 — 3.4 мл",
 		postOpRecommendationsRu:
-			"Марлевый тампон сплюнуть через 20 минут. Не полоскать, не греть 3 дня. Прием НПВП при болях (Нимесил/Кетанов). Явка на осмотр и снятие швов через 7-8 дней.",
+			"Марлевый тампон сплюнуть через 20 минут. Не полоскать, не греть 3 дня. При болях — НПВП по назначению врача. Явка на осмотр и снятие швов через 7–8 дней.",
 		order804nServices: [
 			{
 				code: "A16.07.001.003",

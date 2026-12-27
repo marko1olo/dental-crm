@@ -21,6 +21,7 @@ import {
 	purgeFixtureOrganizations,
 	withFixtureTenant,
 } from "../../../tests/support/fixtureOrganizations.js";
+import { upsertClinicTaxProfileInTx } from "../taxProfileResolver.js";
 import {
 	buildAndPersistMixedPaymentFiscalPayloadInTx,
 	buildAndPersistMixedRefundFiscalPayloadInTx,
@@ -344,6 +345,60 @@ describe("invoiceMixedFiscalBuilder monotonic refund item guard (PG18 6G)", () =
 						err instanceof RangeError &&
 						err.message.includes("REFUND_ITEMS_ALREADY_REFUNDED_OR_NOT_FOUND"),
 				);
+			});
+		} finally {
+			await purgeFixtureOrganizations([orgId]);
+		}
+	});
+
+	it("W5: fallback refund ignores spoofed fallbackTaxationSystem and uses OSN + vat_20 from clinic_tax_profiles", async () => {
+		const orgId = fixtureUuid("mixRefOsn", 1);
+		const patientId = fixtureUuid("mixRefOsn", 2);
+		const refundPayId = fixtureUuid("mixRefOsn", 3);
+
+		await purgeFixtureOrganizations([orgId]);
+		try {
+			await withFixtureTenant(orgId, async (tx) => {
+				await tx.insert(organizations).values({ id: orgId, name: "OSN Fallback Refund Clinic" });
+				await tx.insert(patients).values({
+					id: patientId,
+					organizationId: orgId,
+					fullName: "Налогов Олег Сергеевич",
+					phone: "+79005553303",
+				});
+				await upsertClinicTaxProfileInTx(tx, orgId, {
+					taxSystem: "osn",
+					usnVatRegime: "standard_10_20",
+					medicalVatExempt: false,
+					retailDefaultVatRate: "vat_20",
+					effectiveFrom: "2020-01-01",
+				});
+				await tx.insert(payments).values({
+					id: refundPayId,
+					organizationId: orgId,
+					patientId,
+					amountKopecks: -300000n,
+					method: "card",
+					status: "refunded",
+					clientMutationId: randomUUID(),
+				});
+
+				const refundRes = await buildAndPersistMixedRefundFiscalPayloadInTx(tx, {
+					organizationId: orgId,
+					patientId,
+					patientName: "Налогов Олег Сергеевич",
+					refundPaymentId: refundPayId,
+					originalPaymentId: null,
+					cashierFullName: "Админ",
+					totalRefundKopecks: 300000,
+					cashKopecks: 0,
+					cardKopecks: 300000,
+					sbpKopecks: 0,
+					reasonText: "Возврат без привязки к позиции",
+					fallbackTaxationSystem: "usn_income",
+				});
+				assert.equal(refundRes.ffdPayload.tag1055_taxationSystem, 1);
+				assert.equal(refundRes.ffdPayload.items[0]?.tag1199_vatRate, 1);
 			});
 		} finally {
 			await purgeFixtureOrganizations([orgId]);

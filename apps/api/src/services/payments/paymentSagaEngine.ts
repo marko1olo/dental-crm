@@ -21,6 +21,7 @@ import { type TenantDb, withTenantWriteCtx } from "../../db/rls.js";
 import * as schema from "../../db/schema.js";
 import { toBigIntKopecks } from "../../lib/moneyBigint.js";
 import { buildAndPersistMixedPaymentFiscalPayloadInTx } from "../fiscal/invoiceMixedFiscalBuilder.js";
+import { resolveAcquiringFiscalTaxationInTx } from "../../routes/sberbankRoutes/fiscalTaxation.js";
 import { closeKktShift, openKktShift } from "../hardware/kktModules/kktShiftOperations.js";
 import { checkKktDeviceStatus } from "../hardware/kktModules/kktStatusChecker.js";
 import { FiscalQueueRetryWorker } from "../hardware/queueModules/fiscalQueueWorker.js";
@@ -270,11 +271,30 @@ async function commitLedgerAndEnqueueFiscalInTx(
 				});
 				receiptPayload = mixed.ffdPayload;
 			} else {
+				let sagaClinicId: string | null = null;
+				if (saga.invoiceId) {
+					const [invRow] = await tx
+						.select({ clinicId: schema.patientInvoices.clinicId })
+						.from(schema.patientInvoices)
+						.where(
+							and(
+								eq(schema.patientInvoices.id, saga.invoiceId),
+								eq(schema.patientInvoices.organizationId, organizationId),
+							),
+						)
+						.limit(1);
+					sagaClinicId = invRow?.clinicId ?? null;
+				}
+				const taxation = await resolveAcquiringFiscalTaxationInTx(
+					tx,
+					organizationId,
+					sagaClinicId,
+				);
 				receiptPayload = FiscalReceiptFactory.buildFfd12Receipt({
 					patientId: saga.patientId,
 					payerType: "individual",
 					operationType: isRefundOp ? "income_return" : "income",
-					taxationSystem: "usn_income",
+					taxationSystem: taxation.taxationSystem,
 					cashierFullName: "Кассир",
 					cashKopecks: cashKop,
 					electronicCardKopecks: cardKop,
@@ -293,10 +313,9 @@ async function commitLedgerAndEnqueueFiscalInTx(
 							amountKopecks: sagaAmountKopNum,
 							method: "full_payment",
 							subject: "service",
-							vatRate: "vat_none",
+							vatRate: taxation.vatRate,
 							measure: "piece",
 							taxDeductionCode: "code_1_standard",
-							medicalServiceCode804n: "A16.07.001",
 							isUpsell: false,
 							requiresAddendum: false,
 							addendumConfirmed: false,

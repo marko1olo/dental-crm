@@ -20,7 +20,6 @@ import {
 	cashOperations,
 	familyGroups,
 	fiscalReceiptQueue,
-	organizations,
 	patientInvoices,
 	patientRelationships,
 	patients,
@@ -35,7 +34,6 @@ import {
 	recordAuditWithMetaInTx,
 	serializeAuditMetaKopecks,
 } from "../../../db/auditQuery.js";
-import { normalizeTaxationSystem } from "../../../db/settings/clinicFiscalQueries.js";
 import { ensureOrganizationCashBoxes } from "../../../db/seeds/seed_cash_and_reasons.js";
 import { createApiLogger } from "../../../observability/logger.js";
 import { buildAndPersistMixedRefundFiscalPayloadInTx } from "../../../services/fiscal/invoiceMixedFiscalBuilder.js";
@@ -57,11 +55,6 @@ import { revertTreatmentItemsOnFullRefundTx } from "../../billingRoutes/invoiceB
 import type { CashRefundTxResult, ExecuteCashRefundParams } from "./types.js";
 
 const refundLogger = createApiLogger("refundExecutionEngine");
-
-function readTaxationSystemFromFlags(flags: unknown): unknown {
-	if (!flags || typeof flags !== "object") return undefined;
-	return Reflect.get(flags, "taxationSystem");
-}
 
 export async function executeCashRefundTransaction(
 	orgId: string,
@@ -575,22 +568,6 @@ export async function executeCashRefundTransaction(
 					}
 				}
 				if (!isDepositRefund && !isAcquirerFiscalizedOriginal) {
-					const [orgRow] = await tx
-						.select({ workspaceFeatureFlags: organizations.workspaceFeatureFlags })
-						.from(organizations)
-						.where(eq(organizations.id, orgId))
-						.limit(1);
-					const rawTaxationSystem = readTaxationSystemFromFlags(orgRow?.workspaceFeatureFlags);
-					if (typeof rawTaxationSystem !== "string" || rawTaxationSystem.trim().length === 0) {
-						refundLogger.warn(
-							{ orgId },
-							"Organization taxationSystem not configured; using default usn_income for refund fiscal receipt",
-						);
-					}
-					const taxationSystem = normalizeTaxationSystem(
-						typeof rawTaxationSystem === "string" ? rawTaxationSystem : undefined,
-					);
-
 					const mixedRefund = await buildAndPersistMixedRefundFiscalPayloadInTx(tx, {
 						organizationId: orgId,
 						clinicId: effectivePayment?.clinicId ?? linkedInvoice?.clinicId ?? null,
@@ -606,7 +583,6 @@ export async function executeCashRefundTransaction(
 							isCashlessOfd && refundMethod !== "online" ? refundKop : 0,
 						sbpKopecks: isCashlessOfd && refundMethod === "online" ? refundKop : 0,
 						reasonText: reasonText || "Возврат денежных средств покупателю",
-						fallbackTaxationSystem: taxationSystem,
 					});
 					const refundFfdPayload = mixedRefund.ffdPayload;
 

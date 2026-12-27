@@ -5,7 +5,11 @@ import assert from "node:assert/strict";
 import { createHash, createHmac } from "node:crypto";
 import * as net from "node:net";
 import { withTenantReadCtx, withTenantWriteCtx } from "../../db/rls.js";
-import { communicationEvents } from "../../db/schema.js";
+import {
+	clinicEncryptedSecrets,
+	communicationEvents,
+} from "../../db/schema.js";
+import { TelephonySecretDecryptError } from "../../services/telephony/telephonySecurity.js";
 import {
 	cleanupStaleRingingCalls,
 	telephonyCallLifecycleRoutes,
@@ -540,5 +544,91 @@ describe("Red Team Fixer Proof: Telephony Defect Fixes", () => {
 		assert.strictEqual(res2.success, true);
 		assert.strictEqual(res2.isDuplicate, true);
 		assert.strictEqual(res2.eventId, res1.eventId);
+	});
+
+	it("DEFECT 14 (W5): handleInstantAck preserves 500 TELEPHONY_SECRET_DECRYPT_FAILED when Vault secret is corrupted", async () => {
+		const secretKey = "telephony.webhook_secret";
+		const app = Fastify();
+		app.post("/webhook/:organizationId", async (req, reply) => {
+			await telephonyOutboxService.handleInstantAck(req, reply);
+		});
+		await app.ready();
+
+		await withTenantWriteCtx(DEMO_SHOWCASE_ORG_ID, async (tx) => {
+			await tx
+				.insert(clinicEncryptedSecrets)
+				.values({
+					organizationId: DEMO_SHOWCASE_ORG_ID,
+					scopeType: "org",
+					scopeId: DEMO_SHOWCASE_ORG_ID,
+					secretKey,
+					providerGroup: "telephony",
+					encryptedPayload: "enc:v1:corrupted-telephony-cipher",
+					encryptionKid: "corrupt-kid",
+					maskedHint: "***",
+				})
+				.onConflictDoNothing();
+		});
+
+		try {
+			const res = await app.inject({
+				method: "POST",
+				url: `/webhook/${DEMO_SHOWCASE_ORG_ID}`,
+				payload: {
+					call_id: `corrupt-vault-${Date.now()}`,
+					from: "+79998881122",
+					to: "+74950009988",
+					event: "ringing",
+				},
+			});
+			assert.strictEqual(res.statusCode, 500, res.body);
+			assert.strictEqual(res.json().error, "TELEPHONY_SECRET_DECRYPT_FAILED");
+			assert.strictEqual(res.body.includes(secretKey), false);
+
+			// Also prove catch branch preserves TelephonySecretDecryptError(500) via real Fastify inject (no double-cast)
+			const origEnqueue = telephonyOutboxService.enqueuePbxWebhook.bind(telephonyOutboxService);
+			await withTenantWriteCtx(DEMO_SHOWCASE_ORG_ID, async (tx) => {
+				await tx
+					.delete(clinicEncryptedSecrets)
+					.where(
+						and(
+							eq(clinicEncryptedSecrets.organizationId, DEMO_SHOWCASE_ORG_ID),
+							eq(clinicEncryptedSecrets.secretKey, secretKey),
+						),
+					);
+			});
+			const prevGlobalSecret = process.env.TELEPHONY_WEBHOOK_SECRET;
+			process.env.TELEPHONY_WEBHOOK_SECRET = "w5-test-telephony-secret";
+			telephonyOutboxService.enqueuePbxWebhook = async () => {
+				throw new TelephonySecretDecryptError("Сбой расшифровки ключа телефонии.");
+			};
+			try {
+				const catchRes = await app.inject({
+					method: "POST",
+					url: `/webhook/${DEMO_SHOWCASE_ORG_ID}`,
+					headers: { "x-webhook-secret": "w5-test-telephony-secret" },
+					payload: { from: "+79998881122", to: "+74950009988", event: "ringing" },
+				});
+				assert.strictEqual(catchRes.statusCode, 500, catchRes.body);
+				assert.strictEqual(catchRes.json().error, "TELEPHONY_SECRET_DECRYPT_FAILED");
+				assert.strictEqual(catchRes.body.includes("Сбой расшифровки ключа телефонии."), false);
+			} finally {
+				telephonyOutboxService.enqueuePbxWebhook = origEnqueue;
+				if (prevGlobalSecret === undefined) delete process.env.TELEPHONY_WEBHOOK_SECRET;
+				else process.env.TELEPHONY_WEBHOOK_SECRET = prevGlobalSecret;
+			}
+		} finally {
+			await app.close();
+			await withTenantWriteCtx(DEMO_SHOWCASE_ORG_ID, async (tx) => {
+				await tx
+					.delete(clinicEncryptedSecrets)
+					.where(
+						and(
+							eq(clinicEncryptedSecrets.organizationId, DEMO_SHOWCASE_ORG_ID),
+							eq(clinicEncryptedSecrets.secretKey, secretKey),
+						),
+					);
+			});
+		}
 	});
 });

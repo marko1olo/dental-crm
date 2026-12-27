@@ -36,18 +36,29 @@ export interface UpsertClinicTaxProfileParams {
 }
 
 function normalizeTaxSystemFromLegacy(raw: string | null | undefined): MixedVatTaxSystem {
-	switch (raw) {
+	if (raw === null || raw === undefined || raw.trim().length === 0) {
+		return "usn_income";
+	}
+	switch (raw.trim().toLowerCase()) {
 		case "osn":
+		case "osno":
 			return "osn";
 		case "usn_income_expense":
+		case "usn15":
 			return "usn_income_expense";
 		case "eshn":
+		case "esxn":
 			return "eshn";
 		case "patent":
+		case "psn":
 			return "patent";
 		case "usn_income":
-		default:
+		case "usn6":
 			return "usn_income";
+		default:
+			throw new RangeError(
+				`Неизвестная система налогообложения организации: «${raw}».`,
+			);
 	}
 }
 
@@ -81,13 +92,22 @@ function isFiscalCategory(value: string | null | undefined): value is FiscalCate
 function normalizeTaxSystem(value: string): MixedVatTaxSystem {
 	switch (value) {
 		case "osn":
+		case "osno":
+			return "osn";
 		case "usn_income":
-		case "usn_income_expense":
-		case "eshn":
-		case "patent":
-			return value;
-		default:
 			return "usn_income";
+		case "usn_income_expense":
+			return "usn_income_expense";
+		case "eshn":
+		case "esxn":
+			return "eshn";
+		case "patent":
+		case "psn":
+			return "patent";
+		default:
+			throw new RangeError(
+				`Неизвестная система налогообложения в профиле клиники: «${value}».`,
+			);
 	}
 }
 
@@ -100,7 +120,9 @@ function normalizeUsnVatRegime(value: string): UsnVatRegime {
 		case "standard_10_20":
 			return value;
 		default:
-			return "exempt";
+			throw new RangeError(
+				`Неизвестный режим НДС в профиле клиники: «${value}».`,
+			);
 	}
 }
 

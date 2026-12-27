@@ -459,7 +459,7 @@ export async function buildAndPersistMixedRefundFiscalPayloadInTx(
 		params.clinicId ?? null,
 	);
 	const taxationSystem =
-		params.fallbackTaxationSystem ?? mapTaxSystemToFfd12(profile.taxSystem);
+		mapTaxSystemToFfd12(profile.taxSystem);
 
 	const sourceAllocs = params.originalPaymentId
 		? await tx
@@ -701,6 +701,9 @@ export async function buildAndPersistMixedRefundFiscalPayloadInTx(
 		};
 	}
 
+	const fallbackTax = resolvePositionTaxation(profile, {
+		fiscalCategory: "medical_service",
+	});
 	const fallbackPayload = FiscalReceiptFactory.buildFfd12Receipt({
 		patientId: params.patientId,
 		operationType: "income_return",
@@ -722,7 +725,7 @@ export async function buildAndPersistMixedRefundFiscalPayloadInTx(
 				amountKopecks: params.totalRefundKopecks,
 				subject: "service",
 				method: "full_payment",
-				vatRate: "vat_none",
+				vatRate: fallbackTax.vatRate,
 				measure: "piece",
 			},
 		],

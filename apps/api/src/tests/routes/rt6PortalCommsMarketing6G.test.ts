@@ -5,6 +5,7 @@ import { after, before, describe, test } from "node:test";
 import { and, eq } from "drizzle-orm";
 import type { FastifyInstance } from "fastify";
 import {
+	clinicEncryptedSecrets,
 	messengerInboundEvents,
 	organizations,
 	patientInvoices,
@@ -337,6 +338,58 @@ describe("RT-6 Red-Team Security Hardening 6G (Portal, Communications, Bridges, 
 		});
 		assert.equal(res.statusCode, 404, res.body);
 		assert.equal(res.json().error, "SbpTransactionNotFound");
+	});
+
+	test("portalPaymentsRoutes confirm-sbp fails closed with 500 ACQUIRING_SECRET_DECRYPT_FAILED on corrupted Vault secret", async () => {
+		const corruptSecretKey = "acquiring.sberbank.token";
+		const prevSberEnvToken = process.env.SBERBANK_TERMINAL_TOKEN;
+		process.env.SBERBANK_TERMINAL_TOKEN = "legacy-env-must-not-resurrect";
+		await withFixtureTenant(ORG_A, async (tx) => {
+			await tx
+				.insert(clinicEncryptedSecrets)
+				.values({
+					organizationId: ORG_A,
+					scopeType: "org",
+					scopeId: ORG_A,
+					secretKey: corruptSecretKey,
+					providerGroup: "acquiring",
+					encryptedPayload: "enc:v1:corrupted-ciphertext-not-valid",
+					encryptionKid: "corrupt-kid",
+					maskedHint: "***",
+				})
+				.onConflictDoNothing();
+		});
+		try {
+			const res = await app.inject({
+				method: "POST",
+				url: "/payments/confirm-sbp",
+				headers: {
+					authorization: `Bearer ${portalTokenA1}`,
+					"idempotency-key": randomUUID(),
+				},
+				payload: {
+					invoiceId: INVOICE_A1,
+					sbpTransactionId: `missing-tx-${randomUUID().slice(0, 8)}`,
+				},
+			});
+			assert.equal(res.statusCode, 500, res.body);
+			assert.equal(res.json().error, "ACQUIRING_SECRET_DECRYPT_FAILED");
+			assert.equal(res.body.includes("legacy-env-must-not-resurrect"), false);
+			assert.equal(res.body.includes(corruptSecretKey), false);
+		} finally {
+			if (prevSberEnvToken === undefined) delete process.env.SBERBANK_TERMINAL_TOKEN;
+			else process.env.SBERBANK_TERMINAL_TOKEN = prevSberEnvToken;
+			await withFixtureTenant(ORG_A, async (tx) => {
+				await tx
+					.delete(clinicEncryptedSecrets)
+					.where(
+						and(
+							eq(clinicEncryptedSecrets.organizationId, ORG_A),
+							eq(clinicEncryptedSecrets.secretKey, corruptSecretKey),
+						),
+					);
+			});
+		}
 	});
 
 	test("messengerBridgeRoutes rejects >1 MiB webhook bodies with 413 PayloadTooLarge", async () => {

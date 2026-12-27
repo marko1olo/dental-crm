@@ -466,6 +466,16 @@ export async function registerPortalPaymentsRoutes(
 						message: "Интернет-эквайринг для оплаты картой не подключён. Доступна оплата по СБП.",
 					});
 				}
+				if (err instanceof AcquiringGatewayError && err.code === "ACQUIRING_SECRET_DECRYPT_FAILED") {
+					request.log.error(
+						{ err, organizationId: auth.organizationId, invoiceId: invoiceCheck.invoice.id },
+						"Acquiring secret decryption failed during card order creation",
+					);
+					return reply.status(500).send({
+						error: "ACQUIRING_SECRET_DECRYPT_FAILED",
+						message: "Не удалось расшифровать ключ эквайринга из хранилища клиники. Сохраните его заново в настройках.",
+					});
+				}
 				throw err;
 			}
 
@@ -649,6 +659,19 @@ export async function registerPortalPaymentsRoutes(
 					}
 				}
 			} catch (bankErr) {
+				if (
+					bankErr instanceof AcquiringGatewayError &&
+					bankErr.code === "ACQUIRING_SECRET_DECRYPT_FAILED"
+				) {
+					request.log.error(
+						{ err: bankErr, organizationId: auth.organizationId, sbpTxId },
+						"Acquiring secret decryption failed during SBP payment confirmation",
+					);
+					return reply.code(500).send({
+						error: "ACQUIRING_SECRET_DECRYPT_FAILED",
+						message: "Не удалось расшифровать ключ эквайринга из хранилища клиники. Сохраните его заново в настройках.",
+					});
+				}
 				if (
 					!(bankErr instanceof AcquiringConfigError) &&
 					!(bankErr instanceof SberbankEcomConfigError)
