@@ -2,6 +2,7 @@ import { test, describe } from "node:test";
 import assert from "node:assert/strict";
 import React from "react";
 import { renderToStaticMarkup } from "react-dom/server";
+import { hasDisabledButtonAttr } from "../../../tests/helpers/htmlButtonAssertions.js";
 import { clamp } from "../photoProtocolMath";
 import { transferVitaShadeToLab, VitaShadeSelector } from "../VitaShadeSelector";
 import { getStratificationPreset } from "../../lab/labShadesData";
@@ -13,7 +14,7 @@ import { CLINICAL_PROTOCOLS_REGISTRY } from "../photoGridPresets";
 import { onClinicEvent } from "../../../lib/clinicEventBus";
 
 describe("Photo Protocol Chairside Autonomy & Dental Lab (ZTL) Bridge (6G Live SUT)", () => {
-	test("1. VitaShadeSelector renders ZTL transfer CTA and transferVitaShadeToLab dispatches lab:apply-shade & persists localStorage preset", () => {
+	test("1. VitaShadeSelector renders ZTL transfer CTA and transferVitaShadeToLab dispatches lab:apply-shade without leaking localStorage", async () => {
 		const html = renderToStaticMarkup(
 			React.createElement(VitaShadeSelector, {
 				beforeShadeCode: "A3",
@@ -23,7 +24,7 @@ describe("Photo Protocol Chairside Autonomy & Dental Lab (ZTL) Bridge (6G Live S
 			}),
 		);
 		assert.ok(html.includes('data-testid="btn-transfer-vita-to-lab"'), "btn-transfer-vita-to-lab must render");
-		assert.strictEqual(html.includes('disabled=""'), false, "transfer CTA must stay enabled");
+		assert.strictEqual(hasDisabledButtonAttr(html), false, "transfer CTA must stay enabled");
 
 		const prevLocal = Object.getOwnPropertyDescriptor(globalThis, "localStorage");
 		const storage = new Map<string, string>();
@@ -60,11 +61,17 @@ describe("Photo Protocol Chairside Autonomy & Dental Lab (ZTL) Bridge (6G Live S
 			assert.strictEqual(emitted.beforeShade, "A3");
 			assert.strictEqual(emitted.afterShade, "A1");
 
-			const savedRaw = storage.get("dente_active_lab_shade_preset");
-			assert.ok(savedRaw, "VITA preset must be written to localStorage");
-			const parsed = JSON.parse(savedRaw) as { afterShade?: string; beforeShade?: string };
-			assert.strictEqual(parsed.beforeShade, "A3");
-			assert.strictEqual(parsed.afterShade, "A1");
+			assert.strictEqual(
+				storage.get("dente_active_lab_shade_preset"),
+				undefined,
+				"VITA preset must NOT leak into localStorage across patients/sessions",
+			);
+
+			const { consumePendingLabShadePreset } = await import("../../lab/labStorageKeys");
+			const pending = consumePendingLabShadePreset();
+			assert.strictEqual(pending?.beforeShade, "A3");
+			assert.strictEqual(pending?.afterShade, "A1");
+			assert.strictEqual(consumePendingLabShadePreset(), null, "handoff must be consume-once");
 
 			const labEvent = dispatched.find((e) => e.type === "lab:apply-shade");
 			assert.ok(labEvent, "lab:apply-shade event must be emitted via clinicEventBus");
@@ -89,7 +96,7 @@ describe("Photo Protocol Chairside Autonomy & Dental Lab (ZTL) Bridge (6G Live S
 		);
 		assert.ok(html.includes('class="photo-mobile-drag-handle"'));
 		assert.ok(html.includes('data-testid="clinical-photo-protocol-modal"'));
-		assert.strictEqual(html.includes('disabled=""'), false);
+		assert.strictEqual(hasDisabledButtonAttr(html), false);
 	});
 
 	test("3. Comparison & Split Slider live rendering + clamp math boundaries", () => {
@@ -114,7 +121,7 @@ describe("Photo Protocol Chairside Autonomy & Dental Lab (ZTL) Bridge (6G Live S
 			}),
 		);
 		assert.ok(splitHtml.includes("Сплит До/После: 60%"));
-		assert.strictEqual(splitHtml.includes('disabled=""'), false);
+		assert.strictEqual(hasDisabledButtonAttr(splitHtml), false);
 
 		assert.equal(clamp(0.2, 0.5, 4.0), 0.5);
 		assert.equal(clamp(5.0, 0.5, 4.0), 4.0);
@@ -134,6 +141,6 @@ describe("Photo Protocol Chairside Autonomy & Dental Lab (ZTL) Bridge (6G Live S
 		assert.ok(html.includes('data-testid="btn-transfer-vita-to-lab"'));
 		assert.ok(html.includes('data-testid="btn-export-lab-png"'));
 		assert.ok(html.includes('data-testid="btn-export-lab-pdf"'));
-		assert.strictEqual(html.includes('disabled=""'), false);
+		assert.strictEqual(hasDisabledButtonAttr(html), false);
 	});
 });

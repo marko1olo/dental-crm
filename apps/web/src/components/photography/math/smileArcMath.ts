@@ -13,7 +13,7 @@ export function calculateSmileLineCurvature(
 	incisalEdges: Point2D[]
 ): SmileArcResult {
 	if (!incisalEdges || incisalEdges.length === 0) {
-		return { curvatureType: 'flat', symmetryScore: 100, curvatureDepthPx: 0, descriptionRu: 'Нет данных о режущих краях' };
+		return { curvatureType: 'flat', symmetryScore: 100, curvatureDepthPx: 0, descriptionRu: 'Отметьте режущие края на снимке, чтобы оценить дугу улыбки' };
 	}
 
 	let sumSignedDist = 0;

@@ -72,6 +72,10 @@ describe("Digital Smile Design (DSD) Studio Integration Suite [PHO-02..05]", () 
 			}),
 		);
 		assert.equal(overlayHtml.includes("<svg"), true, "DsdCanvasOverlay must render interactive SVG landmarks");
+		assert.equal(overlayHtml.includes("<text"), false, "DsdCanvasOverlay must render crisp HTML badges instead of shrinking SVG <text>");
+		assert.equal(overlayHtml.includes("10 мм"), true, "Calibration label must render as HTML overlay");
+		assert.equal(overlayHtml.includes("Зона улыбки:"), true, "Tooth zone legend must render as HTML overlay");
+		assert.equal(overlayHtml.includes("DSD"), false, "Canvas overlay must not show raw DSD abbreviation");
 
 		const protocolHtml = renderToStaticMarkup(
 			React.createElement(ClinicalPhotoProtocolModal, {
@@ -150,9 +154,12 @@ describe("Digital Smile Design (DSD) Studio Integration Suite [PHO-02..05]", () 
 		);
 
 		assert.equal(sidebarHtml.includes('data-testid="btn-apply-dsd-to-plan-and-lab"'), true);
-		assert.equal(sidebarHtml.includes("min-h-[44px]"), true, "Sidebar Primary CTA button must have min-h-[44px]");
+		assert.equal(sidebarHtml.includes("max-md:min-h-[44px]"), true, "Sidebar Primary CTA button must preserve >=44px mobile target");
 		assert.equal(sidebarHtml.includes("bg-[var(--primary)]") || sidebarHtml.includes("bg-[var(--primary,#0d9488)]"), true, "Primary CTA must use brand primary token");
-		assert.equal(sidebarHtml.includes("Применить к плану лечения и ЗТЛ"), true);
+		assert.equal(sidebarHtml.includes("Передать в план и наряд"), true);
+		assert.equal(sidebarHtml.includes("ЗТЛ"), false, "Sidebar must use unified 'наряд' instead of ЗТЛ");
+		assert.equal(sidebarHtml.includes("+0.0°"), false, "Zero tilt must not render redundant plus sign");
+		assert.equal(sidebarHtml.includes("0.0°"), true);
 	});
 
 	test("6. Intraoral DSD Guard: hides interpupillary line & facial tilt controls when showInterpupillary=false / isIntraoralMode=true", () => {
@@ -222,7 +229,7 @@ describe("Digital Smile Design (DSD) Studio Integration Suite [PHO-02..05]", () 
 		);
 		assert.equal(intraoralSidebarHtml.includes("Зрачковая линия"), false, "Intraoral sidebar hides Зрачковая линия toggle");
 		assert.equal(intraoralSidebarHtml.includes("Выровнять по зрачкам"), false, "Intraoral sidebar hides Выровнять по зрачкам action");
-		assert.equal(intraoralSidebarHtml.includes("Зрачковый крен"), false, "Intraoral sidebar hides Зрачковый крен card");
+		assert.equal(intraoralSidebarHtml.includes("Наклон зрачковой линии"), false, "Intraoral sidebar hides Наклон зрачковой линии card");
 		assert.equal(intraoralSidebarHtml.includes("Интраоральный кадр"), true, "Intraoral sidebar informs doctor that facial pupil axis is disabled");
 
 		const emptySidebarHtml = renderToStaticMarkup(
@@ -246,8 +253,17 @@ describe("Digital Smile Design (DSD) Studio Integration Suite [PHO-02..05]", () 
 				onResetToNorm: () => {},
 			}),
 		);
-		assert.equal(emptySidebarHtml.includes("Зрачковая линия"), false, "Empty DSD sidebar must not show active pupil guide toggle");
+		assert.equal(emptySidebarHtml.includes("Зрачковая линия"), true, "Empty DSD sidebar must keep all 4 guide buttons visible in muted inactive state");
+		assert.equal(emptySidebarHtml.includes('aria-pressed="true"'), false, "Empty DSD sidebar must not mark any guide active before photo load");
 		assert.equal(emptySidebarHtml.includes("Выровнять по зрачкам"), false, "Empty DSD sidebar must not show pupil alignment button");
+		assert.equal(emptySidebarHtml.includes("Сбросить разметку"), false, "Empty DSD sidebar must hide reset action before photo load");
+		assert.equal(emptySidebarHtml.includes("Копировать замеры"), false, "Empty DSD sidebar must hide copy action before photo load");
+		assert.equal(emptySidebarHtml.includes("Передать в план и наряд"), false, "Empty DSD sidebar must hide lab transfer CTA on empty metrics tab");
+		assert.equal(emptySidebarHtml.includes("0.0°"), false, "Empty DSD sidebar must show em-dash instead of phantom 0.0° orientation");
+		assert.equal(emptySidebarHtml.includes("—"), true, "Empty DSD sidebar orientation must render —");
+		assert.equal(emptySidebarHtml.includes("После загрузки снимка разметьте линии и калибровку"), true, "Empty DSD sidebar must explain what to do next");
+		assert.equal(emptySidebarHtml.includes("8.5 мм"), false, "Empty DSD sidebar must never show phantom 8.5 mm tooth width");
+		assert.equal(emptySidebarHtml.includes("Консонантная"), false, "Empty DSD sidebar must never show phantom consonant arc without photo");
 	});
 
 	test("7. Before/After Split Clip Isolation & Mobile Header Doctor Name Integrity", () => {

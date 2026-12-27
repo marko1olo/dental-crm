@@ -80,8 +80,8 @@ export const ClinicalPhotoProtocolHeader: React.FC<ClinicalPhotoProtocolHeaderPr
 								</span>
 								<span className="sm:hidden">
 									{compactDoctorName && !/^лечащий\s+врач$/i.test(compactDoctorName)
-										? ` • Врач: ${compactDoctorName}`
-										: ' • Фотопротокол'}
+										? ` · ${compactDoctorName}`
+										: ''}
 								</span>
 							</>
 						) : (
@@ -92,8 +92,8 @@ export const ClinicalPhotoProtocolHeader: React.FC<ClinicalPhotoProtocolHeaderPr
 								{trimmedDoctor ? <span className="max-sm:hidden"> • Врач: {trimmedDoctor}</span> : null}
 								<span className="sm:hidden">
 									{compactDoctorName && !/^лечащий\s+врач$/i.test(compactDoctorName)
-										? ` • Врач: ${compactDoctorName}`
-										: ' • Фотопротокол'}
+										? ` · ${compactDoctorName}`
+										: ''}
 								</span>
 							</>
 						)}
@@ -104,7 +104,7 @@ export const ClinicalPhotoProtocolHeader: React.FC<ClinicalPhotoProtocolHeaderPr
 				<DenteButton type="button" variant="ghost" size="sm" className={`photo-protocol-tab-btn ${activeViewMode === 'grid' ? 'active' : ''}`} onClick={() => setActiveViewMode('grid')} leftIcon={<Grid size={14} />}>Сетка</DenteButton>
 				<DenteButton type="button" variant="ghost" size="sm" className={`photo-protocol-tab-btn ${activeViewMode === 'comparison' ? 'active' : ''}`} onClick={() => setActiveViewMode('comparison')} leftIcon={<MoveHorizontal size={14} />}>До/После</DenteButton>
 				<DenteButton type="button" variant="ghost" size="sm" className={`photo-protocol-tab-btn ${activeViewMode === 'dsd' ? 'active' : ''}`} onClick={() => setActiveViewMode('dsd')} data-testid="tab-dsd-aesthetic" leftIcon={<Sparkles size={14} />}>Эстетика</DenteButton>
-				<DenteButton type="button" variant="ghost" size="sm" className={`photo-protocol-tab-btn ${activeViewMode === 'export' ? 'active' : ''}`} onClick={() => setActiveViewMode('export')} leftIcon={<FileText size={14} />}>ЗТЛ</DenteButton>
+				<DenteButton type="button" variant="ghost" size="sm" className={`photo-protocol-tab-btn ${activeViewMode === 'export' ? 'active' : ''}`} onClick={() => setActiveViewMode('export')} leftIcon={<FileText size={14} />}>Экспорт</DenteButton>
 			</div>
 			<div className="photo-protocol-actions">
 				{onOpenQrBridge && (
@@ -114,21 +114,42 @@ export const ClinicalPhotoProtocolHeader: React.FC<ClinicalPhotoProtocolHeaderPr
 						size="sm"
 						className="photo-touch-btn photo-action-qr"
 						onClick={onOpenQrBridge}
-						title="Загрузка фото со смартфона врача через QR-код"
+						title="Снять фото со смартфона по QR-коду"
 						data-testid="btn-open-photo-qr-bridge"
 						leftIcon={<QrCode size={15} />}
 					>
-						Телефон (QR)
+						Снять с телефона
 					</DenteButton>
 				)}
-				<DenteButton type="button" variant="secondary" size="sm" className="photo-touch-btn photo-action-screen" data-testid="btn-patient-presentation-popout" onClick={() => openPatientPresentationWindow({ clinicName, patientName, mode: 'split' })} title="Экран пациента" leftIcon={<ExternalLink size={15} />}>Экран</DenteButton>
+				<DenteButton type="button" variant="secondary" size="sm" className="photo-touch-btn photo-action-screen" data-testid="btn-patient-presentation-popout" onClick={() => openPatientPresentationWindow({ clinicName, patientName, mode: 'split' })} title="Показать на весь экран пациента" leftIcon={<ExternalLink size={15} />}>На весь экран</DenteButton>
 				{showSaveInHeader && (
 					<DenteButton type="button" variant="primary" size="sm" className="photo-touch-btn primary photo-action-save" onClick={() => onSaveProtocol(slotsData, activePresetId)} data-testid="btn-save-photo-protocol" title={hasActiveUploads ? 'Идет фоновая загрузка снимков' : 'Сохранить клинический фотопротокол'} leftIcon={isSaving ? <Loader2 size={15} className="animate-spin" /> : <CheckCircle size={15} />}>
 						{isSaving ? 'Сохранение...' : 'Сохранить'}
 					</DenteButton>
 				)}
 			</div>
-			<DenteButton type="button" variant="ghost" size="sm" className="photo-touch-btn photo-protocol-close-btn" onClick={onClose} title="Закрыть" aria-label="Закрыть"><X size={18} /></DenteButton>
+			<div className="photo-protocol-header-right-mobile">
+				<DenteButton
+					type="button"
+					variant="ghost"
+					size="sm"
+					className="sm:hidden min-w-[44px] min-h-[44px] p-0"
+					onClick={() => openPatientPresentationWindow({ clinicName, patientName, mode: 'split' })}
+					title="На весь экран"
+					aria-label="На весь экран"
+					leftIcon={<ExternalLink size={16} />}
+				/>
+				<DenteButton
+					type="button"
+					variant="ghost"
+					size="sm"
+					className="photo-touch-btn photo-protocol-close-btn"
+					onClick={onClose}
+					title="Закрыть"
+					aria-label="Закрыть"
+					leftIcon={<X size={18} />}
+				/>
+			</div>
 		</div>
 	);
 };

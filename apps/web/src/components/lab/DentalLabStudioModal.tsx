@@ -8,7 +8,7 @@
 
 import React from "react";
 if (typeof document !== "undefined") { void import("./styles/dentalLabStudio.css"); }
-import { shiftCalendarDay, todayDateKeyInTimeZone } from "@dental/shared";
+import { shiftCalendarDay, todayDateKeyInTimeZone, type DsdAnalysisData } from "@dental/shared";
 import { SEED_LAB_ORDERS, type DentalLabOrderEntry } from "./dentalLabCatalogData";
 import { DentalLabStudioPrintTab } from "./printBlankModules/DentalLabStudioPrintTab";
 import { DentalLabCreateOrderSection } from "./DentalLabCreateOrderSection";
@@ -45,6 +45,8 @@ export interface DentalLabStudioModalProps {
 	readonly treatmentPlanId?: string | undefined; readonly stageId?: string | undefined;
 	readonly stageNumber?: number | undefined; readonly stageTitle?: string | undefined;
 	readonly stageTotalRub?: number | undefined; readonly initialTeeth?: number[] | undefined;
+	readonly initialMaterial?: string | undefined; readonly initialShade?: string | undefined;
+	readonly initialNotes?: string | undefined; readonly dsdAnalysis?: Partial<DsdAnalysisData> | undefined;
 	readonly scheduledVisitDate?: string | undefined; readonly patientChartNumber?: string | undefined;
 	readonly currentToothNumber?: string | number | undefined;
 }
@@ -112,7 +114,7 @@ export const DentalLabStudioModal: React.FC<DentalLabStudioModalProps> = (props)
 					batchCode: `LOT-${fixationDateKey.slice(0, 4)}-${state.targetOrder.id ? state.targetOrder.id.slice(0, 6).toUpperCase() : "0001"}`,
 					patientFullName: state.currentPatientName, clinicName: isDemoShowcaseMode() ? "Стоматологическая клиника «DENTE»" : "Наименование клиники не указано", doctorFullName: state.effectiveDoctorName, technicianLabName: state.selectedLab,
 					toothFdi: Array.isArray(state.selectedTeeth) && state.selectedTeeth.length > 0 ? state.selectedTeeth.join(", ") : (currentToothNumber ? String(currentToothNumber) : "—"),
-					restorationType: state.selectedMaterial.titleRu, frameworkMaterial: state.selectedMaterial.titleRu, shade: state.selectedShade, shadeStump: null,
+					restorationType: state.selectedMaterial?.titleRu || "Материал не выбран", frameworkMaterial: state.selectedMaterial?.titleRu || "Материал не выбран", shade: state.selectedShade, shadeStump: null,
 					cementationProtocol: "Адгезивный протокол двойного отверждения (композитный цемент)", warrantyYears: 2,
 					fixationDate: fixationDateKey, expirationDate: shiftCalendarDay(fixationDateKey, 730),
 					gostStandard: "ГОСТ Р 51087-97 / ГОСТ 31576-2012 / Клинические рекомендации СтАР",

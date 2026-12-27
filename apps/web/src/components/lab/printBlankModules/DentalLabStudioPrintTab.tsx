@@ -10,7 +10,7 @@ import type { DentalLabOrderEntry, OrthopedicMaterialMeta } from "../dentalLabCa
 
 export interface DentalLabStudioPrintTabProps {
 	readonly currentPrintOrder: DentalLabOrderEntry;
-	readonly printMaterial: OrthopedicMaterialMeta;
+	readonly printMaterial: OrthopedicMaterialMeta | null;
 	readonly onBackToRegistry: () => void;
 }
 
@@ -38,8 +38,8 @@ export const DentalLabStudioPrintTab: React.FC<DentalLabStudioPrintTabProps> = (
 					<div><span className="text-[var(--ink-muted)] block text-[11px]">Лаборатория:</span><strong className="text-[var(--primary)] text-sm">{currentPrintOrder.laboratoryName}</strong></div>
 				</div>
 				<div className="grid grid-cols-2 sm:grid-cols-4 gap-3 border-b border-[var(--line)] pb-3">
-					<div><span className="text-[var(--ink-muted)] block text-[11px]">Зубы (FDI):</span><strong className="text-[var(--ink)]">{currentPrintOrder.teeth.join(", ")}</strong></div>
-					<div><span className="text-[var(--ink-muted)] block text-[11px]">Конструкция:</span><strong className="text-[var(--ink)]">{printMaterial.titleRu}</strong></div>
+					<div><span className="text-[var(--ink-muted)] block text-[11px]">Зубы:</span><strong className="text-[var(--ink)]">{currentPrintOrder.teeth.join(", ")}</strong></div>
+					<div><span className="text-[var(--ink-muted)] block text-[11px]">Конструкция:</span><strong className="text-[var(--ink)]">{printMaterial?.titleRu || "Материал не выбран"}</strong></div>
 					<div><span className="text-[var(--ink-muted)] block text-[11px]">Цвет VITA:</span><strong className="text-[var(--ink)]">{currentPrintOrder.shadeCode}</strong></div>
 					<div><span className="text-[var(--ink-muted)] block text-[11px]">Срок сдачи:</span><strong className="text-[var(--ink)]">{currentPrintOrder.dueDate.split("T")[0]}</strong></div>
 				</div>

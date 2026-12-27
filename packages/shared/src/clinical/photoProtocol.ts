@@ -549,20 +549,20 @@ export type DsdAestheticMaterial = z.infer<typeof dsdAestheticMaterialSchema>;
 export interface DsdAnalysisData {
 	id: string;
 	photoUrl: string;
-	slotId?: string;
+	slotId?: string | undefined;
 	calibratedMmPerPx: number;
 	calibrationDistancePx: number;
 	calibrationKnownMm: number;
-	bipupillaryTiltDegrees: number;
-	facialMidlineOffsetMm: number;
-	incisalCantingDegrees: number;
-	smileArcCurvature: "consonant" | "flat" | "reverse";
-	smileArcSymmetryPercent: number;
+	bipupillaryTiltDegrees?: number | null | undefined;
+	facialMidlineOffsetMm?: number | null | undefined;
+	incisalCantingDegrees?: number | null | undefined;
+	smileArcCurvature?: "consonant" | "flat" | "reverse" | null | undefined;
+	smileArcSymmetryPercent?: number | null | undefined;
 	teethMetrics: DsdToothMetric[];
-	recommendedMaterial: DsdAestheticMaterial;
-	recommendedVitaShade: string;
-	translucencyLevel: "HT" | "LT" | "MO" | "HO";
-	doctorNotes?: string;
+	recommendedMaterial?: DsdAestheticMaterial | null | undefined;
+	recommendedVitaShade?: string | null | undefined;
+	translucencyLevel?: "HT" | "LT" | "MO" | "HO" | null | undefined;
+	doctorNotes?: string | undefined;
 	createdAt: string;
 }
 
@@ -570,18 +570,18 @@ export const dsdAnalysisDataSchema = z.object({
 	id: z.string().min(1),
 	photoUrl: z.string().min(1),
 	slotId: z.string().optional(),
-	calibratedMmPerPx: z.number().positive().default(0.05),
-	calibrationDistancePx: z.number().positive().default(200),
-	calibrationKnownMm: z.number().positive().default(10),
-	bipupillaryTiltDegrees: z.number().default(0),
-	facialMidlineOffsetMm: z.number().default(0),
-	incisalCantingDegrees: z.number().default(0),
-	smileArcCurvature: z.enum(["consonant", "flat", "reverse"]).default("consonant"),
-	smileArcSymmetryPercent: z.number().min(0).max(100).default(95),
+	calibratedMmPerPx: z.number().positive(),
+	calibrationDistancePx: z.number().positive(),
+	calibrationKnownMm: z.number().positive(),
+	bipupillaryTiltDegrees: z.number().min(-90).max(90).nullable().optional(),
+	facialMidlineOffsetMm: z.number().min(-50).max(50).nullable().optional(),
+	incisalCantingDegrees: z.number().min(-90).max(90).nullable().optional(),
+	smileArcCurvature: z.enum(["consonant", "flat", "reverse"]).nullable().optional(),
+	smileArcSymmetryPercent: z.number().min(0).max(100).nullable().optional(),
 	teethMetrics: z.array(dsdToothMetricSchema).default([]),
-	recommendedMaterial: dsdAestheticMaterialSchema.default("emax_lithium_disilicate"),
-	recommendedVitaShade: z.string().default("A2"),
-	translucencyLevel: z.enum(["HT", "LT", "MO", "HO"]).default("HT"),
+	recommendedMaterial: dsdAestheticMaterialSchema.nullable().optional(),
+	recommendedVitaShade: z.string().trim().min(1).nullable().optional(),
+	translucencyLevel: z.enum(["HT", "LT", "MO", "HO"]).nullable().optional(),
 	doctorNotes: z.string().optional(),
 	createdAt: z.string().default(() => new Date().toISOString()),
 });
@@ -606,10 +606,23 @@ export function calculateWheelerToothMetrics(
 	teethArchHeightPx: number,
 	mmPerPx: number,
 ): DsdToothMetric[] {
+	if (
+		!Number.isFinite(teethArchWidthPx) ||
+		teethArchWidthPx <= 0 ||
+		!Number.isFinite(teethArchHeightPx) ||
+		teethArchHeightPx <= 0 ||
+		!Number.isFinite(mmPerPx) ||
+		mmPerPx <= 0
+	) {
+		return [];
+	}
 	const centralWidthMm = Math.round(teethArchWidthPx * 0.25 * mmPerPx * 10) / 10;
 	const lateralWidthMm = Math.round((centralWidthMm / 1.618) * 10) / 10;
 	const canineWidthMm = Math.round((lateralWidthMm / 1.618) * 10) / 10;
 	const centralHeightMm = Math.round(teethArchHeightPx * mmPerPx * 10) / 10;
+	if (centralWidthMm <= 0 || centralHeightMm <= 0) {
+		return [];
+	}
 	const lateralHeightMm = Math.round(centralHeightMm * 0.85 * 10) / 10;
 	const canineHeightMm = Math.round(centralHeightMm * 0.95 * 10) / 10;
 

@@ -338,6 +338,7 @@ describe("Zero Phantom Clinical Defaults 6G (visit, store, shift, anesthesia, od
 		);
 		assert.equal(radialNoTooth.includes("зуб 16"), false, "Radial footer must NOT inject phantom зуб 16");
 		assert.equal(radialNoTooth.includes("#46"), false, "Radial footer must NOT inject phantom #46");
+		assert.equal(radialNoTooth.includes("Katana STML"), false, "Radial footer must NOT render trade brand Katana STML");
 
 		const perioHookNoTooth = renderPerioHook({ patientId: "pat-perio-zero-phantom" });
 		assert.equal(perioHookNoTooth.selectedToothNum, null, "usePerioStudioState must NOT default to tooth 16");

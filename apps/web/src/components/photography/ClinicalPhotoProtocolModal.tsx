@@ -1,6 +1,6 @@
 import React, { useRef, useEffect, useState, useCallback } from 'react';
 import { createPortal } from 'react-dom';
-import { Camera, CheckCircle, Loader2, QrCode } from 'lucide-react';
+import { Camera, Check, CheckCircle, Loader2, QrCode } from 'lucide-react';
 import { PhotoSlotRecord, getSlotDefinitionById } from './photoGridPresets';
 import { PhotoGridSixSlots } from './PhotoGridSixSlots';
 import { BeforeAfterComparisonView } from './BeforeAfterComparisonView';
@@ -84,7 +84,16 @@ export const ClinicalPhotoProtocolModal: React.FC<ClinicalPhotoProtocolModalProp
 	useEffect(() => () => { createdBlobUrlsRef.current.forEach((u) => URL.revokeObjectURL(u)); }, []);
 
 	const [isQrBridgeOpen, setIsQrBridgeOpen] = useState(false);
-	const [dsdMobileTab, setDsdMobileTab] = useState<'canvas' | 'metrics'>('canvas');
+	const [dsdMobileTab, setDsdMobileTab] = useState<'canvas' | 'metrics' | 'lab'>('canvas');
+	const [isCompactMobile, setIsCompactMobile] = useState(false);
+	useEffect(() => {
+		if (typeof window === 'undefined' || typeof window.matchMedia !== 'function') return;
+		const mq = window.matchMedia('(max-width: 639px)');
+		const apply = () => setIsCompactMobile(mq.matches);
+		apply();
+		mq.addEventListener('change', apply);
+		return () => mq.removeEventListener('change', apply);
+	}, []);
 
 	// DSD Состояние (единый SSOT Мандат 8bf)
 	const [dsdGuides, setDsdGuides] = useState<DsdCanvasGuideFlags>({
@@ -129,21 +138,30 @@ export const ClinicalPhotoProtocolModal: React.FC<ClinicalPhotoProtocolModalProp
 			});
 
 			if (typeof window !== 'undefined') {
+				const smileArcLabels: Record<'consonant' | 'flat' | 'reverse', string> = {
+					consonant: 'консонантная',
+					flat: 'прямая',
+					reverse: 'обратная',
+				};
+				const arcLabel = analysis.smileArcCurvature ? smileArcLabels[analysis.smileArcCurvature] : 'не размечена';
+				const measuredTeeth = Array.isArray(analysis.teethMetrics)
+					? Array.from(new Set(analysis.teethMetrics.map((t) => t.toothFdi)))
+					: [];
 				const labDetail = {
 					patientId,
 					patientName,
 					doctorName: effectiveDoctorName,
-					teeth: [13, 12, 11, 21, 22, 23],
-					toothFdi: 11,
-					material: analysis.recommendedMaterial,
-					colorVita: analysis.recommendedVitaShade,
-					notes: `[DSD Эстетика из фотопротокола]: Цвет ${analysis.recommendedVitaShade}, дуга ${analysis.smileArcCurvature}. ${analysis.doctorNotes || ''}`,
+					teeth: measuredTeeth,
+					...(measuredTeeth[0] !== undefined ? { toothFdi: measuredTeeth[0] } : {}),
+					...(analysis.recommendedMaterial ? { material: analysis.recommendedMaterial } : {}),
+					...(analysis.recommendedVitaShade ? { colorVita: analysis.recommendedVitaShade } : {}),
+					notes: `[Анализ улыбки из фотопротокола]: Цвет ${analysis.recommendedVitaShade || 'не выбран'}, дуга ${arcLabel}.${analysis.doctorNotes ? ` ${analysis.doctorNotes}` : ''}`,
 					dsdAnalysis: analysis,
 				};
 				useModalOrchestratorStore.getState().open({ kind: "lab_order", payload: labDetail });
 				emitClinicEvent("treatment-plan:apply-dsd", labDetail);
 			}
-			showToast('Параметры DSD успешно перенесены в заказ-наряд лаборатории и план лечения!', 'success');
+			showToast('Замеры перенесены в наряд лаборатории и план лечения', 'success');
 		},
 		[slotsData, updateSlotRecord, patientId, patientName, effectiveDoctorName],
 	);
@@ -422,19 +440,6 @@ export const ClinicalPhotoProtocolModal: React.FC<ClinicalPhotoProtocolModalProp
 
 						return (
 							<div className="w-full flex-1 min-h-0 h-full flex flex-col overflow-hidden bg-[var(--paper-soft)]">
-								<div className="sm:hidden px-3 py-1.5 border-b border-[var(--line)] bg-[var(--paper)] shrink-0">
-									<DenteSegmented
-										fullWidth
-										size="sm"
-										ariaLabel="Раздел эстетического анализа"
-										value={dsdMobileTab}
-										onChange={setDsdMobileTab}
-										options={[
-											{ value: 'canvas', label: 'Холст' },
-											{ value: 'metrics', label: 'Замеры и ЗТЛ' },
-										]}
-									/>
-								</div>
 								<div className="flex-1 min-h-0 flex max-sm:flex-col overflow-hidden">
 									<div className={`flex-1 min-w-0 min-h-0 relative flex items-center justify-center p-3 sm:p-4 overflow-hidden ${dsdMobileTab === 'canvas' ? 'flex' : 'max-sm:hidden'}`}>
 										{!effectiveDsdImage ? (
@@ -446,19 +451,20 @@ export const ClinicalPhotoProtocolModal: React.FC<ClinicalPhotoProtocolModalProp
 													<Camera size={32} />
 												</div>
 												<div className="text-base font-semibold text-[var(--ink)]">
-													Портретное фото улыбки не загружено
+													Нет фото улыбки
 												</div>
 												<div className="text-xs text-[var(--ink-muted)] max-w-sm">
-													Загрузите портретное фото анфас с улыбкой (слот «Анфас улыбка») или снимок фронтальной окклюзии для DSD-анализа.
+													Добавьте снимок анфас с улыбкой или фронтальной окклюзии в сетке, чтобы разметить оси и пропорции.
 												</div>
 												<DenteButton
 													type="button"
-													variant="secondary"
+													variant="primary"
 													size="md"
 													onClick={() => setActiveViewMode('grid')}
 													className="mt-2 rounded-xl text-xs font-semibold"
+													data-testid="btn-dsd-empty-upload"
 												>
-													Перейти к загрузке фото
+													Загрузить фото
 												</DenteButton>
 											</div>
 										) : (
@@ -480,7 +486,7 @@ export const ClinicalPhotoProtocolModal: React.FC<ClinicalPhotoProtocolModalProp
 											/>
 										)}
 									</div>
-									<div className={`w-full sm:w-[320px] lg:w-[340px] shrink-0 h-full min-h-0 border-l border-[var(--line)] ${dsdMobileTab === 'metrics' ? 'flex flex-col flex-1 overflow-hidden' : 'max-sm:hidden'}`}>
+									<div className={`w-full sm:w-[320px] lg:w-[340px] shrink-0 h-full min-h-0 border-l border-[var(--line)] ${dsdMobileTab !== 'canvas' ? 'flex flex-col flex-1 overflow-hidden' : 'max-sm:hidden'}`}>
 										<DsdMetricsSidebar
 											landmarks={activeLandmarks}
 											calibration={activeCalibration}
@@ -489,6 +495,13 @@ export const ClinicalPhotoProtocolModal: React.FC<ClinicalPhotoProtocolModalProp
 											hasPhoto={Boolean(effectiveDsdImage)}
 											isIntraoralMode={isIntraoralDsd}
 											primaryActionVariant="secondary"
+											{...(isCompactMobile
+												? {
+														controlledSection: dsdMobileTab === 'lab' ? 'lab' : 'metrics',
+														onSectionChange: (sec: 'metrics' | 'lab') => setDsdMobileTab(sec),
+														hideInternalHeader: true,
+													}
+												: {})}
 											onToggleGuide={(k) => setDsdGuides((prev) => ({ ...prev, [k]: !prev[k] }))}
 											onRotatePhoto={(d) => setDsdRotation((prev) => (prev + d) % 360)}
 											onAutoLevel={() => {
@@ -508,17 +521,120 @@ export const ClinicalPhotoProtocolModal: React.FC<ClinicalPhotoProtocolModalProp
 										/>
 									</div>
 								</div>
+								{effectiveDsdImage && dsdMobileTab === 'canvas' && (
+									<div className="sm:hidden relative border-t border-[var(--line)] bg-[var(--paper)] shrink-0">
+										<div
+											data-testid="dsd-mobile-guide-strip"
+											className="flex items-center gap-1.5 px-2.5 pr-8 py-1.5 overflow-x-auto"
+										>
+											{!isIntraoralDsd && (
+												<DenteButton
+													type="button"
+													variant="secondary"
+													size="sm"
+													aria-pressed={activeGuides.bipupillary}
+													leftIcon={activeGuides.bipupillary ? <Check className="w-3.5 h-3.5" /> : undefined}
+													onClick={() => setDsdGuides((prev) => ({ ...prev, bipupillary: !prev.bipupillary }))}
+													className={`shrink-0 text-xs ${activeGuides.bipupillary ? 'bg-[var(--primary-soft)] border-[var(--primary)] text-[var(--primary)] font-semibold' : 'opacity-70 font-medium'}`}
+												>
+													Зрачки
+												</DenteButton>
+											)}
+											<DenteButton
+												type="button"
+												variant="secondary"
+												size="sm"
+												aria-pressed={activeGuides.midline}
+												leftIcon={activeGuides.midline ? <Check className="w-3.5 h-3.5" /> : undefined}
+												onClick={() => setDsdGuides((prev) => ({ ...prev, midline: !prev.midline }))}
+												className={`shrink-0 text-xs ${activeGuides.midline ? 'bg-[var(--primary-soft)] border-[var(--primary)] text-[var(--primary)] font-semibold' : 'opacity-70 font-medium'}`}
+											>
+												Средняя
+											</DenteButton>
+											<DenteButton
+												type="button"
+												variant="secondary"
+												size="sm"
+												aria-pressed={activeGuides.smileArc}
+												leftIcon={activeGuides.smileArc ? <Check className="w-3.5 h-3.5" /> : undefined}
+												onClick={() => setDsdGuides((prev) => ({ ...prev, smileArc: !prev.smileArc }))}
+												className={`shrink-0 text-xs ${activeGuides.smileArc ? 'bg-[var(--primary-soft)] border-[var(--primary)] text-[var(--primary)] font-semibold' : 'opacity-70 font-medium'}`}
+											>
+												Дуга
+											</DenteButton>
+											<DenteButton
+												type="button"
+												variant="secondary"
+												size="sm"
+												aria-pressed={activeGuides.goldenRatio}
+												leftIcon={activeGuides.goldenRatio ? <Check className="w-3.5 h-3.5" /> : undefined}
+												onClick={() => setDsdGuides((prev) => ({ ...prev, goldenRatio: !prev.goldenRatio }))}
+												className={`shrink-0 text-xs ${activeGuides.goldenRatio ? 'bg-[var(--primary-soft)] border-[var(--primary)] text-[var(--primary)] font-semibold' : 'opacity-70 font-medium'}`}
+											>
+												Пропорции
+											</DenteButton>
+											<DenteButton
+												type="button"
+												variant="secondary"
+												size="sm"
+												aria-pressed={activeGuides.calibration}
+												leftIcon={activeGuides.calibration ? <Check className="w-3.5 h-3.5" /> : undefined}
+												onClick={() => setDsdGuides((prev) => ({ ...prev, calibration: !prev.calibration }))}
+												className={`shrink-0 text-xs ${activeGuides.calibration ? 'bg-[var(--primary-soft)] border-[var(--primary)] text-[var(--primary)] font-semibold' : 'opacity-70 font-medium'}`}
+											>
+												Линейка
+											</DenteButton>
+											{!isIntraoralDsd && (
+												<DenteButton
+													type="button"
+													variant="secondary"
+													size="sm"
+													onClick={() => {
+														const dx = activeLandmarks.rightPupil.x - activeLandmarks.leftPupil.x;
+														const dy = activeLandmarks.rightPupil.y - activeLandmarks.leftPupil.y;
+														const angle = (Math.atan2(dy, dx) * 180) / Math.PI;
+														setDsdRotation(-angle);
+													}}
+													className="shrink-0 text-xs font-semibold"
+												>
+													Выровнять
+												</DenteButton>
+											)}
+										</div>
+										<div
+											aria-hidden="true"
+											className="pointer-events-none absolute right-0 top-0 bottom-0 w-9"
+											style={{
+												background: 'linear-gradient(to left, var(--paper) 18%, transparent 100%)',
+											}}
+										/>
+									</div>
+								)}
+								<div className="sm:hidden px-3 py-1 border-t border-[var(--line)] bg-[var(--paper)] shrink-0">
+									<DenteSegmented
+										fullWidth
+										size="sm"
+										ariaLabel="Раздел анализа улыбки"
+										value={dsdMobileTab}
+										onChange={setDsdMobileTab}
+										options={[
+											{ value: 'canvas', label: 'Холст' },
+											{ value: 'metrics', label: 'Замеры' },
+											{ value: 'lab', label: 'Наряд' },
+										]}
+									/>
+								</div>
 							</div>
 						);
 					})()}
 				</div>
 				<div className="photo-protocol-footer">
-					<div className="flex items-center gap-2">
+					<div className="flex items-center gap-1.5 sm:gap-2 shrink-0">
 						<DenteButton
 							type="button"
 							variant="secondary"
 							size="md"
-							className="max-md:min-h-[44px] shrink-0"
+							className="max-md:min-h-[44px] max-md:!px-2.5 max-md:!text-[13px] shrink-0"
 							onClick={onClose}
 							data-testid="btn-cancel-photo-protocol"
 						>
@@ -528,19 +644,31 @@ export const ClinicalPhotoProtocolModal: React.FC<ClinicalPhotoProtocolModalProp
 							type="button"
 							variant="secondary"
 							size="md"
-							className="sm:hidden min-h-[44px] min-w-[44px] !px-2.5 shrink-0"
+							className="sm:hidden min-h-[44px] !px-2.5 !text-[13px] font-medium shrink-0"
 							onClick={() => setIsQrBridgeOpen(true)}
-							aria-label="Передача фото по QR"
+							aria-label="Снять с телефона по QR"
 							leftIcon={<QrCode size={16} />}
 						>
-							<span className="sr-only">QR</span>
+							С телефона
 						</DenteButton>
 					</div>
 					<DenteButton
 						type="button"
-						variant="primary"
+						variant={
+							activeViewMode === 'dsd' &&
+							!(
+								slotsData['portrait_smile']?.previewUrl ||
+								slotsData['portrait_smile']?.imageUrl ||
+								slotsData['portrait_rest']?.previewUrl ||
+								slotsData['portrait_rest']?.imageUrl ||
+								slotsData['intraoral_frontal_occlusion']?.previewUrl ||
+								slotsData['intraoral_frontal_occlusion']?.imageUrl
+							)
+								? 'secondary'
+								: 'primary'
+						}
 						size="md"
-						className="max-md:flex-1 max-md:min-w-0 max-md:min-h-[48px]"
+						className="max-md:min-h-[44px] max-md:!px-3 max-md:!text-[13px] shrink-0"
 						onClick={() => void handleSaveProtocol()}
 						data-testid="btn-save-photo-protocol"
 						leftIcon={isSaving ? <Loader2 size={16} className="animate-spin" /> : <CheckCircle size={16} />}

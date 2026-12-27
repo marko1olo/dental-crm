@@ -7,6 +7,7 @@ import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 import React from "react";
 import { renderToStaticMarkup } from "react-dom/server";
+import { hasDisabledButtonAttr } from "../../../tests/helpers/htmlButtonAssertions.js";
 import { IntraoralCameraModal } from "../IntraoralCameraModal";
 import { BeforeAfterSplitter } from "../../visit/BeforeAfterSplitter";
 import { VisitDiaryPhotoUpload } from "../../visit/photoUpload/VisitDiaryPhotoUpload";
@@ -39,7 +40,7 @@ describe("Chairside Fast Photo Capture & Before/After Splitter (6G Live SUT)", (
 			}),
 		);
 		assert.ok(open.length > 50);
-		assert.equal(open.includes('disabled=""'), false);
+		assert.equal(hasDisabledButtonAttr(open), false);
 		assert.equal(EMOJI_REGEX.test(open), false);
 	});
 
@@ -50,7 +51,7 @@ describe("Chairside Fast Photo Capture & Before/After Splitter (6G Live SUT)", (
 			}),
 		);
 		assert.ok(emptyHtml.includes('data-testid="before-after-empty-state"'));
-		assert.equal(emptyHtml.includes('disabled=""'), false);
+		assert.equal(hasDisabledButtonAttr(emptyHtml), false);
 		assert.equal(EMOJI_REGEX.test(emptyHtml), false);
 
 		const activeHtml = renderToStaticMarkup(
@@ -87,7 +88,7 @@ describe("Chairside Fast Photo Capture & Before/After Splitter (6G Live SUT)", (
 		assert.ok(html.includes("До / После"));
 		assert.ok(html.includes('data-testid="btn-visit-diary-qr-bridge"'));
 		assert.ok(html.includes('data-testid="btn-visit-diary-open-dsd"'));
-		assert.equal(html.includes('disabled=""'), false);
+		assert.equal(hasDisabledButtonAttr(html), false);
 		assert.equal(EMOJI_REGEX.test(html), false);
 	});
 
@@ -103,7 +104,7 @@ describe("Chairside Fast Photo Capture & Before/After Splitter (6G Live SUT)", (
 		);
 		assert.ok(uploadHtml.includes("Вложения (Фотографии)"));
 		assert.ok(uploadHtml.includes("Ctrl+V: вставить"));
-		assert.equal(uploadHtml.includes('disabled=""'), false);
+		assert.equal(hasDisabledButtonAttr(uploadHtml), false);
 		assert.equal(EMOJI_REGEX.test(uploadHtml), false);
 
 		const gridHtml = renderToStaticMarkup(

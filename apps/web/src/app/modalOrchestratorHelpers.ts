@@ -5,7 +5,7 @@
  * Устраняют blind `as` касты на границах URL/store payload.
  */
 
-import { rublesToKopecks, type DentalSpecialty } from "@dental/shared";
+import { dsdAnalysisDataSchema, rublesToKopecks, type DentalSpecialty, type DsdAnalysisData } from "@dental/shared";
 import { DEFAULT_CLINIC_TIMEZONE, getClinicTodayYmd } from "@dental/shared/time/clinicTime";
 import {
 	ORCHESTRATED_PRIMARY_MODAL_IDS,
@@ -40,22 +40,89 @@ export function readPayloadNumber(payload: unknown, key: string): number | undef
 	return typeof value === "number" && Number.isFinite(value) ? value : undefined;
 }
 
+function readPayloadTeeth(payload: Record<string, unknown>, keys: readonly string[]): number[] | undefined {
+	for (const key of keys) {
+		const raw = Reflect.get(payload, key);
+		if (!Array.isArray(raw)) continue;
+		const parsed = raw
+			.map((item) => (typeof item === "number" ? item : typeof item === "string" && item.trim() ? Number(item.trim()) : Number.NaN))
+			.filter((n) => Number.isInteger(n) && n >= 11 && n <= 85);
+		if (parsed.length > 0) return parsed;
+	}
+	return undefined;
+}
+
+function readPayloadToothFdi(payload: Record<string, unknown>, keys: readonly string[]): string | undefined {
+	for (const key of keys) {
+		const raw = Reflect.get(payload, key);
+		if (typeof raw === "string" && raw.trim()) return raw.trim();
+		if (typeof raw === "number" && Number.isInteger(raw) && raw >= 11 && raw <= 85) return String(raw);
+	}
+	return undefined;
+}
+
+function readDsdAnalysis(payload: Record<string, unknown>): Partial<DsdAnalysisData> | undefined {
+	const raw = Reflect.get(payload, "dsdAnalysis");
+	if (!isRecord(raw)) return undefined;
+	const parsed = dsdAnalysisDataSchema.partial().safeParse(raw);
+	if (!parsed.success) return undefined;
+	const data = parsed.data;
+	const hasOwn = (key: string) => Object.prototype.hasOwnProperty.call(raw, key) && Reflect.get(raw, key) !== undefined;
+	return {
+		...(hasOwn("id") && data.id !== undefined ? { id: data.id } : {}),
+		...(hasOwn("photoUrl") && data.photoUrl !== undefined ? { photoUrl: data.photoUrl } : {}),
+		...(hasOwn("slotId") && data.slotId !== undefined ? { slotId: data.slotId } : {}),
+		...(hasOwn("calibratedMmPerPx") && data.calibratedMmPerPx !== undefined ? { calibratedMmPerPx: data.calibratedMmPerPx } : {}),
+		...(hasOwn("calibrationDistancePx") && data.calibrationDistancePx !== undefined ? { calibrationDistancePx: data.calibrationDistancePx } : {}),
+		...(hasOwn("calibrationKnownMm") && data.calibrationKnownMm !== undefined ? { calibrationKnownMm: data.calibrationKnownMm } : {}),
+		...(hasOwn("bipupillaryTiltDegrees") && data.bipupillaryTiltDegrees !== undefined ? { bipupillaryTiltDegrees: data.bipupillaryTiltDegrees } : {}),
+		...(hasOwn("facialMidlineOffsetMm") && data.facialMidlineOffsetMm !== undefined ? { facialMidlineOffsetMm: data.facialMidlineOffsetMm } : {}),
+		...(hasOwn("incisalCantingDegrees") && data.incisalCantingDegrees !== undefined ? { incisalCantingDegrees: data.incisalCantingDegrees } : {}),
+		...(hasOwn("smileArcCurvature") && data.smileArcCurvature !== undefined ? { smileArcCurvature: data.smileArcCurvature } : {}),
+		...(hasOwn("smileArcSymmetryPercent") && data.smileArcSymmetryPercent !== undefined ? { smileArcSymmetryPercent: data.smileArcSymmetryPercent } : {}),
+		...(hasOwn("teethMetrics") && data.teethMetrics !== undefined ? { teethMetrics: data.teethMetrics } : {}),
+		...(hasOwn("recommendedMaterial") && data.recommendedMaterial !== undefined ? { recommendedMaterial: data.recommendedMaterial } : {}),
+		...(hasOwn("recommendedVitaShade") && data.recommendedVitaShade !== undefined ? { recommendedVitaShade: data.recommendedVitaShade } : {}),
+		...(hasOwn("translucencyLevel") && data.translucencyLevel !== undefined ? { translucencyLevel: data.translucencyLevel } : {}),
+		...(hasOwn("doctorNotes") && data.doctorNotes !== undefined ? { doctorNotes: data.doctorNotes } : {}),
+		...(hasOwn("createdAt") && data.createdAt !== undefined ? { createdAt: data.createdAt } : {}),
+	};
+}
+
 export function extractLabOrderPayload(payload: unknown): LabOrderModalPayload | undefined {
 	if (!isRecord(payload)) return undefined;
-	const rawTeeth = Reflect.get(payload, "initialTeeth");
-	const initialTeeth = Array.isArray(rawTeeth)
-		? rawTeeth.filter((t): t is number => typeof t === "number" && Number.isFinite(t))
-		: undefined;
+	const initialTeeth = readPayloadTeeth(payload, ["initialTeeth", "teeth", "selectedTeeth"]);
+	const teeth = readPayloadTeeth(payload, ["teeth", "initialTeeth", "selectedTeeth"]);
+	const initialToothFdi = readPayloadToothFdi(payload, ["initialToothFdi", "toothFdi", "toothNumber"]);
+	const toothFdi = readPayloadToothFdi(payload, ["toothFdi", "initialToothFdi", "toothNumber"]);
+	const materialId = readPayloadString(payload, "materialId");
+	const material = readPayloadString(payload, "material");
+	const shadeCode = readPayloadString(payload, "shadeCode");
+	const colorVita = readPayloadString(payload, "colorVita");
+	const notes = readPayloadString(payload, "notes");
+	const clinicalNotes = readPayloadString(payload, "clinicalNotes");
+	const dsdAnalysis = readDsdAnalysis(payload);
 	return {
 		...payload,
 		orderId: readPayloadString(payload, "orderId"),
 		patientId: readPayloadString(payload, "patientId"),
 		patientName: readPayloadString(payload, "patientName"),
-		initialToothFdi: readPayloadString(payload, "initialToothFdi"),
+		doctorId: readPayloadString(payload, "doctorId"),
+		doctorName: readPayloadString(payload, "doctorName"),
+		toothFdi,
+		initialToothFdi,
+		teeth,
 		treatmentPlanId: readPayloadString(payload, "treatmentPlanId"),
 		stageNumber: readPayloadNumber(payload, "stageNumber"),
 		stageTitle: readPayloadString(payload, "stageTitle"),
 		initialTeeth,
+		material,
+		materialId,
+		colorVita,
+		shadeCode,
+		notes,
+		clinicalNotes,
+		dsdAnalysis,
 		initialTab: readPayloadString(payload, "initialTab"),
 	};
 }
@@ -77,14 +144,36 @@ export function extractDentalLabModalProps(
 			: tab === "new" || tab === "create"
 				? "new_order"
 				: undefined;
+	const resolvedToothFdi =
+		payload.initialToothFdi?.trim() ||
+		(typeof payload.toothFdi === "string" && payload.toothFdi.trim()
+			? payload.toothFdi.trim()
+			: typeof payload.toothFdi === "number" && Number.isFinite(payload.toothFdi)
+				? String(payload.toothFdi)
+				: undefined);
+	const resolvedTeeth =
+		payload.initialTeeth && payload.initialTeeth.length > 0
+			? [...payload.initialTeeth]
+			: payload.teeth && payload.teeth.length > 0
+				? [...payload.teeth]
+				: undefined;
+	const resolvedMaterial = payload.materialId?.trim() || payload.material?.trim() || undefined;
+	const resolvedShade = payload.shadeCode?.trim() || payload.colorVita?.trim() || undefined;
+	const resolvedNotes = payload.notes?.trim() || payload.clinicalNotes?.trim() || undefined;
 	return {
 		...(payload.patientId !== undefined ? { patientId: payload.patientId } : {}),
 		...(payload.patientName !== undefined ? { patientName: payload.patientName } : {}),
-		...(payload.initialToothFdi !== undefined ? { initialToothFdi: payload.initialToothFdi } : {}),
+		...(payload.doctorId !== undefined ? { doctorId: payload.doctorId } : {}),
+		...(payload.doctorName !== undefined ? { doctorName: payload.doctorName } : {}),
+		...(resolvedToothFdi !== undefined ? { initialToothFdi: resolvedToothFdi } : {}),
 		...(payload.treatmentPlanId !== undefined ? { treatmentPlanId: payload.treatmentPlanId } : {}),
 		...(payload.stageNumber !== undefined ? { stageNumber: payload.stageNumber } : {}),
 		...(payload.stageTitle !== undefined ? { stageTitle: payload.stageTitle } : {}),
-		...(payload.initialTeeth ? { initialTeeth: [...payload.initialTeeth] } : {}),
+		...(resolvedTeeth !== undefined ? { initialTeeth: resolvedTeeth } : {}),
+		...(resolvedMaterial !== undefined ? { initialMaterial: resolvedMaterial } : {}),
+		...(resolvedShade !== undefined ? { initialShade: resolvedShade } : {}),
+		...(resolvedNotes !== undefined ? { initialNotes: resolvedNotes } : {}),
+		...(payload.dsdAnalysis !== undefined ? { dsdAnalysis: payload.dsdAnalysis } : {}),
 		...(validInitialTab ? { initialTab: validInitialTab } : {}),
 	};
 }
@@ -369,6 +458,8 @@ export function buildDoctorPayrollDetailProps(detail: DoctorPayrollPayload | und
 					id: doc.doctorUserId || "",
 					name: doc.doctorName || "Врач",
 					specialtyId: doc.specialtyId || (doc.role === "doctor" ? "solo-doctor" : doc.role || "doctor"),
+					commissionPercent: doc.commissionPct,
+					commissionRateConfigured: doc.state !== "rate_missing" && doc.commissionPct !== null,
 				},
 		  ].filter((d) => Boolean(d.id && d.name))
 		: undefined;

@@ -31,13 +31,10 @@ export const DsdStudioHeader: React.FC<DsdStudioHeaderProps> = ({
 				<div>
 					<div className="flex items-center gap-2">
 						<h2 className="text-sm sm:text-base font-bold text-[var(--ink)] m-0">
-							Digital Smile Design (DSD)
+							Анализ улыбки
 						</h2>
-						<span className="hidden sm:inline-flex text-[11px] font-bold px-2 py-0.5 rounded-full bg-[var(--primary-soft)] text-[var(--primary)] border border-[var(--primary)]/25">
-							Wheeler 2.5D
-						</span>
 					</div>
-					<div className="text-xs text-[var(--muted)] truncate">
+					<div className="text-xs text-[var(--ink-muted)] truncate">
 						{patientName.trim() && patientName.trim() !== 'Пациент' ? (
 							<>
 								Пациент: <strong className="text-[var(--ink)]">{patientName}</strong>
@@ -45,7 +42,7 @@ export const DsdStudioHeader: React.FC<DsdStudioHeaderProps> = ({
 							</>
 						) : (
 							<>
-								Цифровое моделирование улыбки
+								Разметка осей и пропорций
 								{doctorName.trim() ? ` • Врач: ${doctorName}` : ''}
 							</>
 						)}
@@ -96,13 +93,12 @@ export const DsdStudioHeader: React.FC<DsdStudioHeaderProps> = ({
 					variant="secondary"
 					size="sm"
 					onClick={onClose}
-					className="px-2 min-w-[36px] text-[var(--muted)] hover:text-[var(--ink)]"
-					title="Закрыть студию DSD"
-					aria-label="Закрыть студию DSD"
+					className="px-2 min-w-[36px] text-[var(--ink-muted)] hover:text-[var(--ink)]"
+					title="Закрыть анализ улыбки"
+					aria-label="Закрыть анализ улыбки"
 					data-testid="btn-close-dsd-modal"
-				>
-					<X className="w-5 h-5" />
-				</DenteButton>
+					leftIcon={<X className="w-5 h-5" />}
+				/>
 			</div>
 		</header>
 	);

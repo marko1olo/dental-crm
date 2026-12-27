@@ -1,0 +1,576 @@
+{
+  "baseUrl": "http://127.0.0.1:5173/?demo=true#photo-protocol?patientId=01a00000-0000-0000-0000-000000000001",
+  "fixtureUrlType": "data:image/svg+xml;c",
+  "results": [
+    {
+      "mode": "empty",
+      "file": "dsd_empty_pc_light_1440x900.png",
+      "sizeBytes": 79522,
+      "md5": "67c2a926a110ac90d1c5afde388dc779",
+      "xrayPassed": true,
+      "topChromeHeightPx": 0,
+      "realModalHeaderBottomPx": 126,
+      "footerHeightPx": 57,
+      "footerTopPx": 788,
+      "primaryCtaCount": 1,
+      "primaryButtons": [
+        {
+          "text": "Загрузить фото",
+          "bg": "rgb(15, 118, 110)",
+          "testId": "btn-dsd-empty-upload"
+        }
+      ],
+      "sidebarFooterBtnMetrics": [],
+      "themeProbe": {
+        "dataTheme": "light",
+        "bodyBg": "rgba(0, 0, 0, 0)",
+        "modalBg": "rgb(255, 255, 255)",
+        "canvasBg": null,
+        "sidebarBg": "rgb(255, 255, 255)"
+      },
+      "sidebarScroll": {
+        "scrollHeight": 557,
+        "clientHeight": 557,
+        "clippedBottomPx": 0,
+        "visibleBottom": 788
+      },
+      "rowStatuses": [
+        {
+          "label": "11 / 21",
+          "found": false
+        },
+        {
+          "label": "12 / 22",
+          "found": false
+        },
+        {
+          "label": "13 / 23",
+          "found": false
+        }
+      ],
+      "visibleMobileGuideChips": [],
+      "unreadableSvgTextCount": 0,
+      "xOverflow": 0,
+      "blockers": [],
+      "consoleErrors": [],
+      "pageErrors": [],
+      "http4xx5xx": []
+    },
+    {
+      "mode": "filled",
+      "file": "dsd_filled_pc_light_1440x900.png",
+      "sizeBytes": 177163,
+      "md5": "d70febde87aeaf72b2c327628daadcd6",
+      "xrayPassed": true,
+      "topChromeHeightPx": 0,
+      "realModalHeaderBottomPx": 126,
+      "footerHeightPx": 57,
+      "footerTopPx": 788,
+      "primaryCtaCount": 1,
+      "primaryButtons": [
+        {
+          "text": "Сохранить",
+          "bg": "rgb(15, 118, 110)",
+          "testId": "btn-save-photo-protocol"
+        }
+      ],
+      "sidebarFooterBtnMetrics": [
+        {
+          "text": "Копировать замеры",
+          "scrollW": 114,
+          "clientW": 114,
+          "truncated": false
+        },
+        {
+          "text": "Передать в план и наряд",
+          "scrollW": 165,
+          "clientW": 165,
+          "truncated": false
+        }
+      ],
+      "themeProbe": {
+        "dataTheme": "light",
+        "bodyBg": "rgba(0, 0, 0, 0)",
+        "modalBg": "rgb(255, 255, 255)",
+        "canvasBg": "rgb(246, 250, 248)",
+        "sidebarBg": "rgb(255, 255, 255)"
+      },
+      "sidebarScroll": {
+        "scrollHeight": 470,
+        "clientHeight": 470,
+        "clippedBottomPx": 0,
+        "visibleBottom": 701
+      },
+      "rowStatuses": [
+        {
+          "label": "11 / 21",
+          "found": true,
+          "top": 597,
+          "bottom": 617,
+          "fullyVisible": true
+        },
+        {
+          "label": "12 / 22",
+          "found": true,
+          "top": 617,
+          "bottom": 636,
+          "fullyVisible": true
+        },
+        {
+          "label": "13 / 23",
+          "found": true,
+          "top": 636,
+          "bottom": 655,
+          "fullyVisible": true
+        }
+      ],
+      "visibleMobileGuideChips": [],
+      "unreadableSvgTextCount": 0,
+      "xOverflow": 0,
+      "blockers": [],
+      "consoleErrors": [],
+      "pageErrors": [],
+      "http4xx5xx": []
+    },
+    {
+      "mode": "empty",
+      "file": "dsd_empty_pc_dark_1440x900.png",
+      "sizeBytes": 77892,
+      "md5": "d64b2d8d9837b9b937c37af191aa590d",
+      "xrayPassed": true,
+      "topChromeHeightPx": 0,
+      "realModalHeaderBottomPx": 126,
+      "footerHeightPx": 57,
+      "footerTopPx": 788,
+      "primaryCtaCount": 1,
+      "primaryButtons": [
+        {
+          "text": "Загрузить фото",
+          "bg": "rgb(15, 118, 110)",
+          "testId": "btn-dsd-empty-upload"
+        }
+      ],
+      "sidebarFooterBtnMetrics": [],
+      "themeProbe": {
+        "dataTheme": "dark",
+        "bodyBg": "rgba(0, 0, 0, 0)",
+        "modalBg": "rgb(21, 33, 31)",
+        "canvasBg": null,
+        "sidebarBg": "rgb(17, 25, 24)"
+      },
+      "sidebarScroll": {
+        "scrollHeight": 557,
+        "clientHeight": 557,
+        "clippedBottomPx": 0,
+        "visibleBottom": 788
+      },
+      "rowStatuses": [
+        {
+          "label": "11 / 21",
+          "found": false
+        },
+        {
+          "label": "12 / 22",
+          "found": false
+        },
+        {
+          "label": "13 / 23",
+          "found": false
+        }
+      ],
+      "visibleMobileGuideChips": [],
+      "unreadableSvgTextCount": 0,
+      "xOverflow": 0,
+      "blockers": [],
+      "consoleErrors": [],
+      "pageErrors": [],
+      "http4xx5xx": []
+    },
+    {
+      "mode": "filled",
+      "file": "dsd_filled_pc_dark_1440x900.png",
+      "sizeBytes": 176206,
+      "md5": "73a2afe0bfd73506decb6497bafa1ff9",
+      "xrayPassed": true,
+      "topChromeHeightPx": 0,
+      "realModalHeaderBottomPx": 126,
+      "footerHeightPx": 57,
+      "footerTopPx": 788,
+      "primaryCtaCount": 1,
+      "primaryButtons": [
+        {
+          "text": "Сохранить",
+          "bg": "rgb(15, 118, 110)",
+          "testId": "btn-save-photo-protocol"
+        }
+      ],
+      "sidebarFooterBtnMetrics": [
+        {
+          "text": "Копировать замеры",
+          "scrollW": 114,
+          "clientW": 114,
+          "truncated": false
+        },
+        {
+          "text": "Передать в план и наряд",
+          "scrollW": 165,
+          "clientW": 165,
+          "truncated": false
+        }
+      ],
+      "themeProbe": {
+        "dataTheme": "dark",
+        "bodyBg": "rgba(0, 0, 0, 0)",
+        "modalBg": "rgb(21, 33, 31)",
+        "canvasBg": "rgb(23, 34, 32)",
+        "sidebarBg": "rgb(17, 25, 24)"
+      },
+      "sidebarScroll": {
+        "scrollHeight": 470,
+        "clientHeight": 470,
+        "clippedBottomPx": 0,
+        "visibleBottom": 701
+      },
+      "rowStatuses": [
+        {
+          "label": "11 / 21",
+          "found": true,
+          "top": 597,
+          "bottom": 617,
+          "fullyVisible": true
+        },
+        {
+          "label": "12 / 22",
+          "found": true,
+          "top": 617,
+          "bottom": 636,
+          "fullyVisible": true
+        },
+        {
+          "label": "13 / 23",
+          "found": true,
+          "top": 636,
+          "bottom": 655,
+          "fullyVisible": true
+        }
+      ],
+      "visibleMobileGuideChips": [],
+      "unreadableSvgTextCount": 0,
+      "xOverflow": 0,
+      "blockers": [],
+      "consoleErrors": [],
+      "pageErrors": [],
+      "http4xx5xx": []
+    },
+    {
+      "mode": "empty",
+      "file": "dsd_empty_mobile_light_390x844.png",
+      "sizeBytes": 74144,
+      "md5": "a646bcd04c569275335a523df8fb473f",
+      "xrayPassed": true,
+      "topChromeHeightPx": 0,
+      "realModalHeaderBottomPx": 107,
+      "footerHeightPx": 57,
+      "footerTopPx": 787,
+      "primaryCtaCount": 1,
+      "primaryButtons": [
+        {
+          "text": "Загрузить фото",
+          "bg": "rgb(15, 118, 110)",
+          "testId": "btn-dsd-empty-upload"
+        }
+      ],
+      "sidebarFooterBtnMetrics": [],
+      "themeProbe": {
+        "dataTheme": "light",
+        "bodyBg": "rgba(0, 0, 0, 0)",
+        "modalBg": "rgb(255, 255, 255)",
+        "canvasBg": null,
+        "sidebarBg": null
+      },
+      "sidebarScroll": null,
+      "rowStatuses": [],
+      "visibleMobileGuideChips": [],
+      "unreadableSvgTextCount": 0,
+      "xOverflow": 0,
+      "blockers": [],
+      "consoleErrors": [],
+      "pageErrors": [],
+      "http4xx5xx": []
+    },
+    {
+      "mode": "filled",
+      "file": "dsd_filled_mobile_light_390x844.png",
+      "sizeBytes": 157979,
+      "md5": "6bced4d93f61f613f7dfb74428bf359c",
+      "xrayPassed": true,
+      "topChromeHeightPx": 0,
+      "realModalHeaderBottomPx": 107,
+      "footerHeightPx": 57,
+      "footerTopPx": 787,
+      "primaryCtaCount": 1,
+      "primaryButtons": [
+        {
+          "text": "Сохранить",
+          "bg": "rgb(15, 118, 110)",
+          "testId": "btn-save-photo-protocol"
+        }
+      ],
+      "sidebarFooterBtnMetrics": [],
+      "themeProbe": {
+        "dataTheme": "light",
+        "bodyBg": "rgba(0, 0, 0, 0)",
+        "modalBg": "rgb(255, 255, 255)",
+        "canvasBg": "rgb(246, 250, 248)",
+        "sidebarBg": null
+      },
+      "sidebarScroll": null,
+      "rowStatuses": [],
+      "visibleMobileGuideChips": [
+        "Зрачки",
+        "Средняя",
+        "Дуга",
+        "Пропорции",
+        "Линейка",
+        "Выровнять"
+      ],
+      "unreadableSvgTextCount": 0,
+      "xOverflow": 0,
+      "blockers": [],
+      "consoleErrors": [],
+      "pageErrors": [],
+      "http4xx5xx": []
+    },
+    {
+      "mode": "metrics_tab",
+      "file": "dsd_metrics_mobile_light_390x844.png",
+      "sizeBytes": 145848,
+      "md5": "c6ec7ff22008f36ab49465eb64152cf8",
+      "xrayPassed": true,
+      "topChromeHeightPx": 0,
+      "realModalHeaderBottomPx": 107,
+      "footerHeightPx": 57,
+      "footerTopPx": 787,
+      "primaryCtaCount": 1,
+      "primaryButtons": [
+        {
+          "text": "Сохранить",
+          "bg": "rgb(15, 118, 110)",
+          "testId": "btn-save-photo-protocol"
+        }
+      ],
+      "sidebarFooterBtnMetrics": [
+        {
+          "text": "Копировать замеры",
+          "scrollW": 133,
+          "clientW": 133,
+          "truncated": false
+        },
+        {
+          "text": "В план и наряд",
+          "scrollW": 93,
+          "clientW": 93,
+          "truncated": false
+        }
+      ],
+      "themeProbe": {
+        "dataTheme": "light",
+        "bodyBg": "rgba(0, 0, 0, 0)",
+        "modalBg": "rgb(255, 255, 255)",
+        "canvasBg": "rgb(246, 250, 248)",
+        "sidebarBg": "rgb(255, 255, 255)"
+      },
+      "sidebarScroll": {
+        "scrollHeight": 560,
+        "clientHeight": 560,
+        "clippedBottomPx": 0,
+        "visibleBottom": 667
+      },
+      "rowStatuses": [
+        {
+          "label": "11 / 21",
+          "found": true,
+          "top": 549,
+          "bottom": 569,
+          "fullyVisible": true
+        },
+        {
+          "label": "12 / 22",
+          "found": true,
+          "top": 569,
+          "bottom": 588,
+          "fullyVisible": true
+        },
+        {
+          "label": "13 / 23",
+          "found": true,
+          "top": 588,
+          "bottom": 607,
+          "fullyVisible": true
+        }
+      ],
+      "visibleMobileGuideChips": [],
+      "unreadableSvgTextCount": 0,
+      "xOverflow": 0,
+      "blockers": [],
+      "consoleErrors": [],
+      "pageErrors": [],
+      "http4xx5xx": []
+    },
+    {
+      "mode": "empty",
+      "file": "dsd_empty_mobile_dark_390x844.png",
+      "sizeBytes": 73416,
+      "md5": "169d9eb9b1177f5ba28e780f3e6364a5",
+      "xrayPassed": true,
+      "topChromeHeightPx": 0,
+      "realModalHeaderBottomPx": 107,
+      "footerHeightPx": 57,
+      "footerTopPx": 787,
+      "primaryCtaCount": 1,
+      "primaryButtons": [
+        {
+          "text": "Загрузить фото",
+          "bg": "rgb(15, 118, 110)",
+          "testId": "btn-dsd-empty-upload"
+        }
+      ],
+      "sidebarFooterBtnMetrics": [],
+      "themeProbe": {
+        "dataTheme": "dark",
+        "bodyBg": "rgba(0, 0, 0, 0)",
+        "modalBg": "rgb(21, 33, 31)",
+        "canvasBg": null,
+        "sidebarBg": null
+      },
+      "sidebarScroll": null,
+      "rowStatuses": [],
+      "visibleMobileGuideChips": [],
+      "unreadableSvgTextCount": 0,
+      "xOverflow": 0,
+      "blockers": [],
+      "consoleErrors": [],
+      "pageErrors": [],
+      "http4xx5xx": []
+    },
+    {
+      "mode": "filled",
+      "file": "dsd_filled_mobile_dark_390x844.png",
+      "sizeBytes": 159416,
+      "md5": "7cf9e0f421f1c3800faa55441d85c546",
+      "xrayPassed": true,
+      "topChromeHeightPx": 0,
+      "realModalHeaderBottomPx": 107,
+      "footerHeightPx": 57,
+      "footerTopPx": 787,
+      "primaryCtaCount": 1,
+      "primaryButtons": [
+        {
+          "text": "Сохранить",
+          "bg": "rgb(15, 118, 110)",
+          "testId": "btn-save-photo-protocol"
+        }
+      ],
+      "sidebarFooterBtnMetrics": [],
+      "themeProbe": {
+        "dataTheme": "dark",
+        "bodyBg": "rgba(0, 0, 0, 0)",
+        "modalBg": "rgb(21, 33, 31)",
+        "canvasBg": "rgb(23, 34, 32)",
+        "sidebarBg": null
+      },
+      "sidebarScroll": null,
+      "rowStatuses": [],
+      "visibleMobileGuideChips": [
+        "Зрачки",
+        "Средняя",
+        "Дуга",
+        "Пропорции",
+        "Линейка",
+        "Выровнять"
+      ],
+      "unreadableSvgTextCount": 0,
+      "xOverflow": 0,
+      "blockers": [],
+      "consoleErrors": [],
+      "pageErrors": [],
+      "http4xx5xx": []
+    },
+    {
+      "mode": "metrics_tab",
+      "file": "dsd_metrics_mobile_dark_390x844.png",
+      "sizeBytes": 143141,
+      "md5": "0b025bda89455db57b2c972448045f0d",
+      "xrayPassed": true,
+      "topChromeHeightPx": 0,
+      "realModalHeaderBottomPx": 107,
+      "footerHeightPx": 57,
+      "footerTopPx": 787,
+      "primaryCtaCount": 1,
+      "primaryButtons": [
+        {
+          "text": "Сохранить",
+          "bg": "rgb(15, 118, 110)",
+          "testId": "btn-save-photo-protocol"
+        }
+      ],
+      "sidebarFooterBtnMetrics": [
+        {
+          "text": "Копировать замеры",
+          "scrollW": 133,
+          "clientW": 133,
+          "truncated": false
+        },
+        {
+          "text": "В план и наряд",
+          "scrollW": 93,
+          "clientW": 93,
+          "truncated": false
+        }
+      ],
+      "themeProbe": {
+        "dataTheme": "dark",
+        "bodyBg": "rgba(0, 0, 0, 0)",
+        "modalBg": "rgb(21, 33, 31)",
+        "canvasBg": "rgb(23, 34, 32)",
+        "sidebarBg": "rgb(17, 25, 24)"
+      },
+      "sidebarScroll": {
+        "scrollHeight": 560,
+        "clientHeight": 560,
+        "clippedBottomPx": 0,
+        "visibleBottom": 667
+      },
+      "rowStatuses": [
+        {
+          "label": "11 / 21",
+          "found": true,
+          "top": 549,
+          "bottom": 569,
+          "fullyVisible": true
+        },
+        {
+          "label": "12 / 22",
+          "found": true,
+          "top": 569,
+          "bottom": 588,
+          "fullyVisible": true
+        },
+        {
+          "label": "13 / 23",
+          "found": true,
+          "top": 588,
+          "bottom": 607,
+          "fullyVisible": true
+        }
+      ],
+      "visibleMobileGuideChips": [],
+      "unreadableSvgTextCount": 0,
+      "xOverflow": 0,
+      "blockers": [],
+      "consoleErrors": [],
+      "pageErrors": [],
+      "http4xx5xx": []
+    }
+  ]
+}

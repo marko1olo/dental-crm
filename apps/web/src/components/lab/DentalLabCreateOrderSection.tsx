@@ -293,17 +293,20 @@ export const DentalLabCreateOrderSection: React.FC<DentalLabCreateOrderSectionPr
 					testId="lab-material-select"
 					value={selectedMaterialId}
 					onChange={setSelectedMaterialId}
-					options={CANONICAL_LAB_MATERIALS.map((mat) => ({
-						value: mat.id,
-						label: `${mat.titleRu.split(" (")[0]} (${mat.defaultDurationDays} раб. дн.)`,
-					}))}
+					options={[
+						{ value: "", label: "Выберите материал" },
+						...CANONICAL_LAB_MATERIALS.map((mat) => ({
+							value: mat.id,
+							label: `${mat.titleRu.split(" (")[0]} (${mat.defaultDurationDays} раб. дн.)`,
+						})),
+					]}
 				/>
 
 				{/* Оттенок VITA: 5 ходовых оттенков в 1 строку + раскрытие только VitaShadePicker */}
 				<div className="space-y-1.5">
 					<div className="flex items-center justify-between gap-2">
 						<span className="text-xs font-semibold text-[var(--ink)]">
-							Оттенок: <strong className="text-[var(--primary)]">{selectedShade}</strong>
+							Оттенок: <strong className="text-[var(--primary)]">{selectedShade || "не выбран"}</strong>
 						</span>
 						<DenteButton
 							type="button"

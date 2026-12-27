@@ -8,6 +8,7 @@ import { DenteTextarea } from '../ui/DenteTextarea';
 import { VitaShadeSelector } from './VitaShadeSelector';
 import { clientLogger } from '../../services/logging/clientLogger';
 import { emitClinicEvent } from "../../lib/clinicEventBus";
+import { setPendingLabShadePreset } from "../lab/labStorageKeys";
 
 export interface LabPhotoExportDrawerProps {
 	preset: PhotoProtocolPreset;
@@ -34,7 +35,7 @@ export const LabPhotoExportDrawer: React.FC<LabPhotoExportDrawerProps> = ({
 
 	const handleTransferToLab = () => {
 		const payload = { shade: selectedShade, comment: labComment, date: new Date().toISOString() };
-		localStorage.setItem('dente_active_lab_shade_preset', JSON.stringify(payload));
+		setPendingLabShadePreset(payload);
 		emitClinicEvent("lab:apply-shade", payload);
 		showToast(
 			selectedShade
@@ -67,7 +68,7 @@ export const LabPhotoExportDrawer: React.FC<LabPhotoExportDrawerProps> = ({
 			link.download = `dente-collage-${selectedShade || 'no-shade'}-${Date.now()}.png`;
 			document.body.appendChild(link);
 			link.click();
-			showToast('Коллаж успешно сохранен в PNG', 'success');
+			showToast('Коллаж сохранён в PNG', 'success');
 		} catch (err) {
 			clientLogger.warn('[LabPhotoExportDrawer] Failed to export collage PNG', err, {
 				module: 'Photography',

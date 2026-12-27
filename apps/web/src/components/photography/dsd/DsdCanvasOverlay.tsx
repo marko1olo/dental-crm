@@ -140,6 +140,8 @@ export const DsdCanvasOverlay: React.FC<DsdCanvasOverlayProps> = ({
 		const dy = landmarks.rightPupil.y - landmarks.leftPupil.y;
 		return (Math.atan2(dy, dx) * 180) / Math.PI;
 	}, [landmarks.leftPupil, landmarks.rightPupil]);
+	const normalizedBipupillaryAngle = Math.abs(bipupillaryAngle) < 0.05 ? 0 : bipupillaryAngle;
+	const formattedBipupillaryAngle = `${normalizedBipupillaryAngle > 0 ? '+' : ''}${normalizedBipupillaryAngle.toFixed(1)}°`;
 
 	// Золотая пропорция Wheeler: 1.618 : 1.0 : 0.618
 	// Полная полудуга для 3 зубов (клык, боковой, центральный) = 0.618 + 1.0 + 1.618 = 3.236
@@ -184,9 +186,14 @@ export const DsdCanvasOverlay: React.FC<DsdCanvasOverlayProps> = ({
 		return `M ${left.x} ${left.y} Q ${ctrlX} ${ctrlY} ${right.x} ${right.y}`;
 	}, [landmarks.commissureLeft, landmarks.commissureRight, landmarks.smileArcCenter]);
 
+	const smileArcBottomY = useMemo(() => {
+		const midEdgeY = (landmarks.commissureLeft.y + landmarks.commissureRight.y) / 2;
+		return Math.max(midEdgeY, landmarks.smileArcCenter.y, landmarks.teethArchOrigin.y + landmarks.teethArchHeight);
+	}, [landmarks.commissureLeft.y, landmarks.commissureRight.y, landmarks.smileArcCenter.y, landmarks.teethArchOrigin.y, landmarks.teethArchHeight]);
+
 	return (
 		<div
-			className="relative w-full h-full flex items-center justify-center bg-slate-950 overflow-hidden select-none rounded-xl"
+			className="relative w-full h-full flex items-center justify-center bg-[var(--paper-soft)] border border-[var(--line)] overflow-hidden select-none rounded-xl"
 			onPointerMove={handlePointerMove}
 			onPointerUp={handlePointerUp}
 			data-testid="dsd-canvas-container"
@@ -194,7 +201,7 @@ export const DsdCanvasOverlay: React.FC<DsdCanvasOverlayProps> = ({
 			{/* Базовое клиническое изображение пациента */}
 			<img
 				src={imageUrl}
-				alt="Клинический фотопротокол DSD"
+				alt="Снимок для анализа улыбки"
 				className="w-full h-full object-contain pointer-events-none transition-transform duration-100 ease-out"
 				style={{ transform: `rotate(${rotationDegrees}deg)` }}
 			/>
@@ -250,30 +257,6 @@ export const DsdCanvasOverlay: React.FC<DsdCanvasOverlayProps> = ({
 							<circle r="12" fill="none" stroke="#06b6d4" strokeWidth="2.5" />
 							<circle r="4" fill="#06b6d4" />
 						</g>
-
-						{/* Плашка значения угла */}
-						<rect
-							x={(landmarks.leftPupil.x + landmarks.rightPupil.x) / 2 - 90}
-							y={(landmarks.leftPupil.y + landmarks.rightPupil.y) / 2 - 32}
-							width="180"
-							height="24"
-							rx="6"
-							fill="rgba(15, 23, 42, 0.85)"
-							stroke="#06b6d4"
-							strokeWidth="1"
-						/>
-						<text
-							x={(landmarks.leftPupil.x + landmarks.rightPupil.x) / 2}
-							y={(landmarks.leftPupil.y + landmarks.rightPupil.y) / 2 - 16}
-							textAnchor="middle"
-							fill="#38bdf8"
-							fontSize="12"
-							fontWeight="700"
-							letterSpacing="0.05em"
-						>
-							Зрачки: {bipupillaryAngle >= 0 ? '+' : ''}
-							{bipupillaryAngle.toFixed(1)}°
-						</text>
 					</g>
 				)}
 
@@ -375,25 +358,6 @@ export const DsdCanvasOverlay: React.FC<DsdCanvasOverlayProps> = ({
 									strokeWidth="1.8"
 									strokeDasharray="4 2"
 								/>
-								{/* Подпись зуба */}
-								<rect
-									x={seg.x + 2}
-									y={landmarks.teethArchOrigin.y + 4}
-									width={seg.width - 4}
-									height="16"
-									rx="3"
-									fill="rgba(15, 23, 42, 0.85)"
-								/>
-								<text
-									x={seg.x + seg.width / 2}
-									y={landmarks.teethArchOrigin.y + 16}
-									textAnchor="middle"
-									fill="#facc15"
-									fontSize="10"
-									fontWeight="700"
-								>
-									{seg.id}
-								</text>
 							</g>
 						))}
 
@@ -405,10 +369,7 @@ export const DsdCanvasOverlay: React.FC<DsdCanvasOverlayProps> = ({
 							data-testid="handle-teeth-origin"
 						>
 							<circle r="24" fill="transparent" />
-							<circle r="12" fill="#eab308" stroke="#ffffff" strokeWidth="2" />
-							<text x="0" y="4" textAnchor="middle" fill="#0f172a" fontSize="9" fontWeight="900">
-								DSD
-							</text>
+							<circle r="8" fill="#eab308" stroke="#ffffff" strokeWidth="2" />
 						</g>
 					</g>
 				)}
@@ -446,31 +407,56 @@ export const DsdCanvasOverlay: React.FC<DsdCanvasOverlayProps> = ({
 							<circle r="22" fill="transparent" />
 							<circle r="9" fill="#a855f7" stroke="#ffffff" strokeWidth="2" />
 						</g>
-
-						{/* Лейбл калибровки */}
-						<rect
-							x={(calibration.p1.x + calibration.p2.x) / 2 - 50}
-							y={(calibration.p1.y + calibration.p2.y) / 2 - 28}
-							width="100"
-							height="22"
-							rx="4"
-							fill="rgba(15, 23, 42, 0.9)"
-							stroke="#c084fc"
-							strokeWidth="1"
-						/>
-						<text
-							x={(calibration.p1.x + calibration.p2.x) / 2}
-							y={(calibration.p1.y + calibration.p2.y) / 2 - 13}
-							textAnchor="middle"
-							fill="#e9d5ff"
-							fontSize="11"
-							fontWeight="700"
-						>
-							{calibration.knownMm} мм
-						</text>
 					</g>
 				)}
 			</svg>
+
+			{/* Чёткие HTML-подписи поверх SVG (0 мыла, без наездов на дугу улыбки и губы) */}
+			{guides.bipupillary && showInterpupillary && (
+				<div
+					className="absolute pointer-events-none inline-flex items-center gap-1.5 px-2 py-0.5 rounded-md border border-[var(--line-strong)] bg-[var(--paper-strong)]/95 text-[var(--ink)] text-[11px] leading-tight font-semibold whitespace-nowrap shadow-xs"
+					style={{
+						left: `${Math.max(18, Math.min(82, (landmarks.leftPupil.x + landmarks.rightPupil.x) / 20))}%`,
+						top: `${Math.max(4, Math.min(86, (landmarks.leftPupil.y + landmarks.rightPupil.y) / 20 - 6))}%`,
+						transform: 'translate(-50%, -100%)',
+					}}
+				>
+					<span className="w-2 h-2 rounded-full bg-cyan-500 shrink-0" aria-hidden="true" />
+					<span>Зрачки: {formattedBipupillaryAngle}</span>
+				</div>
+			)}
+
+			{guides.calibration && (
+				<div
+					className="absolute pointer-events-none inline-flex items-center gap-1 px-2 py-0.5 rounded-md border border-[var(--line-strong)] bg-[var(--paper-strong)]/95 text-[var(--ink)] text-[11px] leading-tight font-semibold whitespace-nowrap shadow-xs"
+					style={{
+						left: `${Math.max(14, Math.min(86, (calibration.p1.x + calibration.p2.x) / 20))}%`,
+						top: `${Math.max(6, Math.min(86, (calibration.p1.y + calibration.p2.y) / 20 - 4))}%`,
+						transform: 'translate(-50%, -100%)',
+					}}
+				>
+					<span className="w-2 h-2 rounded-full bg-purple-500 shrink-0" aria-hidden="true" />
+					<span>{calibration.knownMm} мм</span>
+				</div>
+			)}
+
+			{guides.goldenRatio && (
+				<div
+					data-testid="dsd-tooth-zone-legend"
+					className="absolute pointer-events-none left-1/2 -translate-x-1/2 inline-flex items-center gap-1 px-2 py-1 rounded-lg border border-[var(--line-strong)] bg-[var(--paper-strong)]/95 text-[var(--ink)] text-[11px] leading-tight font-semibold whitespace-nowrap shadow-xs"
+					style={{
+						top: `${Math.max(72, Math.min(92, smileArcBottomY / 10 + 4))}%`,
+					}}
+				>
+					<span className="w-2 h-2 rounded-full bg-amber-500 shrink-0" aria-hidden="true" />
+					<span>Зона улыбки:</span>
+					{archSegments.map((seg) => (
+						<span key={`label-${seg.id}`} className="font-mono text-[11px] leading-tight px-1 py-0.5 rounded bg-[var(--paper-soft)] text-[var(--ink)]">
+							{seg.id}
+						</span>
+					))}
+				</div>
+			)}
 		</div>
 	);
 };

@@ -12,6 +12,7 @@ import { VitaStratificationPanel } from './VitaStratificationPanel';
 import { VitaShadeSwatches } from './VitaShadeSwatches';
 import { showToast } from '../GlobalToast';
 import { emitClinicEvent } from "../../lib/clinicEventBus";
+import { setPendingLabShadePreset } from "../lab/labStorageKeys";
 import { DenteButton } from '../ui/DenteButton';
 import { DenteInput } from '../ui/DenteInput';
 
@@ -56,9 +57,7 @@ export function transferVitaShadeToLab({
 		stratification,
 		date: new Date().toISOString(),
 	};
-	if (typeof localStorage !== "undefined") {
-		localStorage.setItem("dente_active_lab_shade_preset", JSON.stringify(payload));
-	}
+	setPendingLabShadePreset(payload);
 	emitClinicEvent("lab:apply-shade", payload);
 	showToast(
 		afterShadeCode

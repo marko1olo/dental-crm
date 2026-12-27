@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 import React from "react";
 import { renderToStaticMarkup } from "react-dom/server";
+import { hasDisabledButtonAttr } from "../../../tests/helpers/htmlButtonAssertions.js";
 
 import {
 	ALL_VITA_SHADES,
@@ -117,7 +118,7 @@ describe("Red Team Inquisition: Dental Photography, VITA Scale SSOT & Live UI (6
 			}),
 		);
 		assert.ok(modalHtml.includes('data-testid="clinical-photo-protocol-modal"'));
-		assert.strictEqual(modalHtml.includes('disabled=""'), false);
+		assert.strictEqual(hasDisabledButtonAttr(modalHtml), false);
 		assert.strictEqual(EMOJI_REGEX.test(modalHtml), false);
 
 		const compHtml = renderToStaticMarkup(
@@ -129,7 +130,7 @@ describe("Red Team Inquisition: Dental Photography, VITA Scale SSOT & Live UI (6
 			}),
 		);
 		assert.ok(compHtml.includes('data-testid="btn-patient-presentation-popout"'));
-		assert.strictEqual(compHtml.includes('disabled=""'), false);
+		assert.strictEqual(hasDisabledButtonAttr(compHtml), false);
 		assert.strictEqual(EMOJI_REGEX.test(compHtml), false);
 	});
 
@@ -143,7 +144,7 @@ describe("Red Team Inquisition: Dental Photography, VITA Scale SSOT & Live UI (6
 			}),
 		);
 		assert.ok(vitaHtml.includes('data-testid="btn-transfer-vita-to-lab"'));
-		assert.strictEqual(vitaHtml.includes('disabled=""'), false);
+		assert.strictEqual(hasDisabledButtonAttr(vitaHtml), false);
 		assert.strictEqual(EMOJI_REGEX.test(vitaHtml), false);
 
 		const preset = CLINICAL_PROTOCOLS_REGISTRY[0];
@@ -163,7 +164,7 @@ describe("Red Team Inquisition: Dental Photography, VITA Scale SSOT & Live UI (6
 			}),
 		);
 		assert.ok(slotHtml.includes(slotDef.shortLabelRu));
-		assert.strictEqual(slotHtml.includes('disabled=""'), false);
+		assert.strictEqual(hasDisabledButtonAttr(slotHtml), false);
 		assert.strictEqual(EMOJI_REGEX.test(slotHtml), false);
 	});
 

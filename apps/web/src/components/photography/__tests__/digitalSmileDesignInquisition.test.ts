@@ -107,6 +107,59 @@ describe('Digital Smile Design (DSD) Inquisition Suite [PHO-02]', () => {
 
 		const parsed = dsdAnalysisDataSchema.safeParse(validPayload);
 		assert.strictEqual(parsed.success, true);
+
+		const minimalParsed = dsdAnalysisDataSchema.safeParse({
+			id: 'dsd_minimal_01',
+			photoUrl: 'https://cdn.dente.clinic/photos/smile.jpg',
+			calibratedMmPerPx: 0.05,
+			calibrationDistancePx: 200,
+			calibrationKnownMm: 10,
+		});
+		assert.strictEqual(minimalParsed.success, true);
+		if (minimalParsed.success) {
+			assert.strictEqual(minimalParsed.data.bipupillaryTiltDegrees ?? null, null, 'bipupillaryTiltDegrees must not default to phantom 0');
+			assert.strictEqual(minimalParsed.data.facialMidlineOffsetMm ?? null, null, 'facialMidlineOffsetMm must not default to phantom 0');
+			assert.strictEqual(minimalParsed.data.incisalCantingDegrees ?? null, null, 'incisalCantingDegrees must not default to phantom 0');
+			assert.strictEqual(minimalParsed.data.smileArcCurvature ?? null, null, 'smileArcCurvature must not default to phantom consonant');
+			assert.strictEqual(minimalParsed.data.smileArcSymmetryPercent ?? null, null, 'smileArcSymmetryPercent must not default to phantom 95');
+			assert.strictEqual(minimalParsed.data.recommendedMaterial ?? null, null, 'recommendedMaterial must not default to phantom E.max');
+			assert.strictEqual(minimalParsed.data.recommendedVitaShade ?? null, null, 'recommendedVitaShade must not default to phantom A2');
+			assert.strictEqual(minimalParsed.data.translucencyLevel ?? null, null, 'translucencyLevel must not default to phantom HT');
+		}
+		const measuredZeroParsed = dsdAnalysisDataSchema.safeParse({
+			id: 'dsd_measured_zero_01',
+			photoUrl: 'https://cdn.dente.clinic/photos/smile.jpg',
+			calibratedMmPerPx: 0.05,
+			calibrationDistancePx: 200,
+			calibrationKnownMm: 10,
+			bipupillaryTiltDegrees: 0,
+			facialMidlineOffsetMm: 0,
+			incisalCantingDegrees: 0,
+			smileArcCurvature: 'flat',
+			smileArcSymmetryPercent: 0,
+		});
+		assert.strictEqual(measuredZeroParsed.success, true, 'Explicitly measured zero values must remain valid');
+		if (measuredZeroParsed.success) {
+			assert.strictEqual(measuredZeroParsed.data.bipupillaryTiltDegrees, 0, 'Measured 0° tilt must be preserved as 0 (not coerced to null)');
+			assert.strictEqual(measuredZeroParsed.data.facialMidlineOffsetMm, 0, 'Measured 0 mm midline offset must be preserved as 0');
+			assert.strictEqual(measuredZeroParsed.data.incisalCantingDegrees, 0, 'Measured 0° incisal canting must be preserved as 0');
+			assert.strictEqual(measuredZeroParsed.data.smileArcCurvature, 'flat', 'Explicit flat curvature must be preserved');
+			assert.strictEqual(measuredZeroParsed.data.smileArcSymmetryPercent, 0, 'Measured 0% symmetry must be preserved as 0');
+		}
+		const outOfRangeTilt = dsdAnalysisDataSchema.safeParse({
+			id: 'dsd_out_of_range_tilt',
+			photoUrl: 'https://cdn.dente.clinic/photos/smile.jpg',
+			calibratedMmPerPx: 0.05,
+			calibrationDistancePx: 200,
+			calibrationKnownMm: 10,
+			bipupillaryTiltDegrees: 120,
+		});
+		assert.strictEqual(outOfRangeTilt.success, false, 'Out-of-bounds tilt (>90°) must fail validation');
+		const missingCalibration = dsdAnalysisDataSchema.safeParse({
+			id: 'dsd_missing_cal',
+			photoUrl: 'https://cdn.dente.clinic/photos/smile.jpg',
+		});
+		assert.strictEqual(missingCalibration.success, false, 'Missing calibration metrics must fail validation instead of fabricating defaults');
 	});
 
 	test('4. DsdCanvasOverlay & DsdMetricsSidebar Runtime Contracts', () => {
@@ -124,6 +177,8 @@ describe('Digital Smile Design (DSD) Inquisition Suite [PHO-02]', () => {
 		assert.ok(central, 'Tooth 11 must be calculated');
 		assert.ok(lateral, 'Tooth 12 must be calculated');
 		assert.ok(central.widthMm > lateral.widthMm, 'Central incisor must be wider than lateral');
+		assert.deepEqual(calculateWheelerToothMetrics(360, 0, 0.09), [], 'Zero arch height must return [] instead of phantom ratios');
+		assert.deepEqual(calculateWheelerToothMetrics(360, 100, 0), [], 'Zero mmPerPx must return []');
 	});
 
 	test('5. Doctor Autonomy (Mandate 8e) & Clinical Mathematical Calculations', () => {

@@ -48,7 +48,6 @@ export const ToothRadialFooterActions: React.FC<ToothRadialFooterActionsProps> =
 			useModalOrchestratorStore.getState().open({ kind: "lab_order", payload: {
 						toothFdi: String(toothNumber),
 						toothNumber: String(toothNumber),
-						material: "Katana STML",
 					} });
 		}
 		onClose();
@@ -102,7 +101,7 @@ export const ToothRadialFooterActions: React.FC<ToothRadialFooterActionsProps> =
 					variant="secondary"
 					onClick={handleOrderLab}
 					className={secondaryBtnCls}
-					title={toothNumber !== undefined ? `Заказать в ЗТЛ (Katana STML): зуб ${toothNumber}` : "Заказать в ЗТЛ (Katana STML)"}
+					title={toothNumber !== undefined ? `Заказать в ЗТЛ: зуб ${toothNumber}` : "Заказать в ЗТЛ"}
 					data-testid="radial-menu-footer-order-lab-btn"
 					leftIcon={<FlaskConical size={13} className="shrink-0 text-[var(--ink-muted,#64748b)]" />}
 				>

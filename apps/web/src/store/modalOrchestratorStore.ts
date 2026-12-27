@@ -10,7 +10,7 @@
  */
 
 import { create } from "zustand";
-import type { WorkspaceOverlayStudio } from "@dental/shared";
+import type { DsdAnalysisData, PrimaryWorkspaceView, WorkspaceOverlayStudio } from "@dental/shared";
 import { onClinicEvent, emitClinicEvent } from "../lib/clinicEventBus.js";
 import {
 	clearStudioFromBrowserUrl,
@@ -37,11 +37,22 @@ export interface LabOrderModalPayload {
 	readonly orderId?: string | undefined;
 	readonly patientId?: string | undefined;
 	readonly patientName?: string | undefined;
+	readonly doctorId?: string | undefined;
+	readonly doctorName?: string | undefined;
+	readonly toothFdi?: string | number | undefined;
 	readonly initialToothFdi?: string | undefined;
+	readonly teeth?: readonly number[] | undefined;
 	readonly treatmentPlanId?: string | undefined;
 	readonly stageNumber?: number | undefined;
 	readonly stageTitle?: string | undefined;
 	readonly initialTeeth?: readonly number[] | undefined;
+	readonly material?: string | undefined;
+	readonly materialId?: string | undefined;
+	readonly colorVita?: string | undefined;
+	readonly shadeCode?: string | undefined;
+	readonly notes?: string | undefined;
+	readonly clinicalNotes?: string | undefined;
+	readonly dsdAnalysis?: Partial<DsdAnalysisData> | undefined;
 	readonly initialTab?: string | undefined;
 	readonly [key: string]: unknown;
 }
@@ -81,6 +92,8 @@ export interface DoctorPayrollPayload {
 		readonly doctorName?: string | undefined;
 		readonly role?: string | undefined;
 		readonly specialtyId?: string | undefined;
+		readonly commissionPct?: number | null | undefined;
+		readonly state?: string | undefined;
 		readonly visits?: readonly DoctorPayrollVisitSummary[] | undefined;
 	} | undefined;
 	readonly orders?: readonly unknown[] | undefined;

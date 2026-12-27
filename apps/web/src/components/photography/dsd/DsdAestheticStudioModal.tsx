@@ -289,7 +289,7 @@ export const DsdAestheticStudioModal: React.FC<DsdAestheticStudioModalProps> = (
 		setCalibration(nextCalibration);
 		setRotationDegrees(0);
 		scheduleServerSave(nextLandmarks, nextCalibration);
-		showToast('Направляющие DSD возвращены к канонической норме Wheeler', 'info');
+		showToast('Разметка опорных линий сброшена', 'info');
 	}, [isIntraoralSource, scheduleServerSave]);
 
 	// Загрузка собственного фото пациента с WebP сжатием до 1920x1080 (PHO-04)
@@ -315,7 +315,7 @@ export const DsdAestheticStudioModal: React.FC<DsdAestheticStudioModalProps> = (
 			pendingBlobFilesRef.current.set(blobUrl, { blob: uploadBlob, fileName: uploadName });
 
 			setActivePhotoUrl(blobUrl);
-			showToast('Фото пациента сжато в WebP и загружено в студию DSD', 'success');
+			showToast('Фото загружено для анализа улыбки', 'success');
 		} catch (err) {
 			clientLogger.error('Upload compression failed', err, { module: 'DsdAestheticStudioModal' });
 			const fallbackUrl = URL.createObjectURL(file);
@@ -359,49 +359,96 @@ export const DsdAestheticStudioModal: React.FC<DsdAestheticStudioModalProps> = (
 					persistedPhotoUrl = uploadedUrl;
 				} catch (uploadErr: unknown) {
 					showToast(
-						uploadErr instanceof Error ? uploadErr.message : 'Сетевой сбой при загрузке фото DSD',
+						uploadErr instanceof Error ? uploadErr.message : 'Не удалось загрузить фото. Проверьте связь и повторите.',
 						'error',
 					);
 					return;
 				}
 			}
 
-			const fullAnalysisPayload: DsdAnalysisData = {
-				id: `dsd_${Date.now()}`,
-				photoUrl: persistedPhotoUrl,
-				slotId,
-				calibratedMmPerPx: analysis.calibratedMmPerPx ?? 0.05,
-				calibrationDistancePx: analysis.calibrationDistancePx ?? 200,
-				calibrationKnownMm: analysis.calibrationKnownMm ?? 10,
-				bipupillaryTiltDegrees: analysis.bipupillaryTiltDegrees ?? 0,
-				facialMidlineOffsetMm: analysis.facialMidlineOffsetMm ?? 0,
-				incisalCantingDegrees: analysis.incisalCantingDegrees ?? 0,
-				smileArcCurvature: analysis.smileArcCurvature ?? 'consonant',
-				smileArcSymmetryPercent: analysis.smileArcSymmetryPercent ?? 95,
-				teethMetrics: analysis.teethMetrics ?? [],
-				recommendedMaterial: analysis.recommendedMaterial ?? 'emax_lithium_disilicate',
-				recommendedVitaShade: analysis.recommendedVitaShade ?? '',
-				translucencyLevel: analysis.translucencyLevel ?? 'HT',
-				...(analysis.doctorNotes ? { doctorNotes: analysis.doctorNotes } : {}),
-				createdAt: new Date().toISOString(),
+			const smileArcLabels: Record<'consonant' | 'flat' | 'reverse', string> = {
+				consonant: 'консонантная',
+				flat: 'прямая',
+				reverse: 'обратная',
 			};
+			const measuredCentral = analysis.teethMetrics?.find((t) => t.toothFdi === 11 || t.toothFdi === 21);
+			const centralWidthMm =
+				typeof measuredCentral?.widthMm === 'number' && Number.isFinite(measuredCentral.widthMm) && measuredCentral.widthMm > 0
+					? measuredCentral.widthMm
+					: null;
+			const centralHeightMm =
+				typeof measuredCentral?.heightMm === 'number' && Number.isFinite(measuredCentral.heightMm) && measuredCentral.heightMm > 0
+					? measuredCentral.heightMm
+					: null;
+			const centralRatioPct =
+				centralWidthMm !== null && centralHeightMm !== null
+					? Math.round((centralWidthMm / centralHeightMm) * 100)
+					: null;
 
-			// Сохраняем в кэш пациента для реактивной гидратации
-			if (typeof window !== 'undefined') {
-				try {
-					localStorage.setItem(`dente_dsd_analysis_${patientId}`, JSON.stringify(fullAnalysisPayload));
-					if (visitId) {
-						localStorage.setItem(`dente_visit_dsd_${visitId}`, JSON.stringify(fullAnalysisPayload));
-					}
-				} catch (storageErr) {
-					clientLogger.warn('Failed caching analysis', storageErr, { module: 'DsdAestheticStudioModal' });
-				}
-			}
+			const hasValidCalibration =
+				typeof analysis.calibratedMmPerPx === 'number' &&
+				Number.isFinite(analysis.calibratedMmPerPx) &&
+				analysis.calibratedMmPerPx > 0 &&
+				typeof analysis.calibrationDistancePx === 'number' &&
+				Number.isFinite(analysis.calibrationDistancePx) &&
+				analysis.calibrationDistancePx > 0 &&
+				typeof analysis.calibrationKnownMm === 'number' &&
+				Number.isFinite(analysis.calibrationKnownMm) &&
+				analysis.calibrationKnownMm > 0;
 
-			const shadeLabel = fullAnalysisPayload.recommendedVitaShade || 'не выбран';
+			const fullAnalysisPayload: DsdAnalysisData | null =
+				hasValidCalibration &&
+				analysis.calibratedMmPerPx !== undefined &&
+				analysis.calibrationDistancePx !== undefined &&
+				analysis.calibrationKnownMm !== undefined
+					? {
+							id: `dsd_${Date.now()}`,
+							photoUrl: persistedPhotoUrl,
+							slotId,
+							calibratedMmPerPx: analysis.calibratedMmPerPx,
+							calibrationDistancePx: analysis.calibrationDistancePx,
+							calibrationKnownMm: analysis.calibrationKnownMm,
+							bipupillaryTiltDegrees: analysis.bipupillaryTiltDegrees ?? null,
+							facialMidlineOffsetMm: analysis.facialMidlineOffsetMm ?? null,
+							incisalCantingDegrees: analysis.incisalCantingDegrees ?? null,
+							smileArcCurvature: analysis.smileArcCurvature ?? null,
+							smileArcSymmetryPercent: analysis.smileArcSymmetryPercent ?? null,
+							teethMetrics: analysis.teethMetrics ?? [],
+							recommendedMaterial: analysis.recommendedMaterial ?? null,
+							recommendedVitaShade: analysis.recommendedVitaShade?.trim() ? analysis.recommendedVitaShade.trim() : null,
+							translucencyLevel: analysis.translucencyLevel ?? null,
+							...(analysis.doctorNotes ? { doctorNotes: analysis.doctorNotes } : {}),
+							createdAt: new Date().toISOString(),
+						}
+					: null;
+
+			// Данные DSD сохраняются через persistDsdLandmarksToServerOrOutbox (PG18 / dsd outbox) без дубля в localStorage.
+
+			const selectedMaterial = fullAnalysisPayload
+				? fullAnalysisPayload.recommendedMaterial ?? null
+				: analysis.recommendedMaterial ?? null;
+			const selectedShade = fullAnalysisPayload
+				? fullAnalysisPayload.recommendedVitaShade ?? null
+				: analysis.recommendedVitaShade?.trim() || null;
+			const selectedTranslucency = fullAnalysisPayload
+				? fullAnalysisPayload.translucencyLevel ?? null
+				: analysis.translucencyLevel ?? null;
+			const selectedSmileArc = fullAnalysisPayload
+				? fullAnalysisPayload.smileArcCurvature ?? null
+				: analysis.smileArcCurvature ?? null;
+			const doctorNotesText = fullAnalysisPayload?.doctorNotes ?? analysis.doctorNotes ?? '';
+
+			const shadeLabel = selectedShade || 'не выбран';
+			const materialLabel = selectedMaterial || 'не выбран';
+			const translucencySuffix = selectedTranslucency ? ` (${selectedTranslucency})` : '';
+			const smileArcLabel = selectedSmileArc ? smileArcLabels[selectedSmileArc] : 'не размечена';
+			const incisorSummary =
+				centralWidthMm !== null
+					? `Резцы 11/21 ширина ${centralWidthMm} мм${centralRatioPct !== null ? ` (Ширина/высота: ${centralRatioPct}%)` : ''}`
+					: 'Разметка резцов не выполнена';
 
 			// 1. Отправляем на бэкенд в фотопротокол пациента (с офлайн-очередью при сбое сети)
-			if (patientId && patientId !== 'chairside') {
+			if (patientId && patientId !== 'chairside' && fullAnalysisPayload) {
 				const syncRes = await persistDsdLandmarksToServerOrOutbox({
 					patientId,
 					slotId,
@@ -409,7 +456,7 @@ export const DsdAestheticStudioModal: React.FC<DsdAestheticStudioModalProps> = (
 					landmarks,
 					calibration,
 					dsdAnalysis: fullAnalysisPayload,
-					notes: `DSD анализ: материал ${fullAnalysisPayload.recommendedMaterial}, оттенок ${shadeLabel}, дуга ${fullAnalysisPayload.smileArcCurvature}`,
+					notes: `Анализ улыбки: материал ${materialLabel}, оттенок ${shadeLabel}, дуга ${smileArcLabel}`,
 				});
 				if (syncRes.mode === 'outbox') {
 					showToast('Нет сети — анализ сохранён в очередь и отправится автоматически', 'info');
@@ -418,27 +465,47 @@ export const DsdAestheticStudioModal: React.FC<DsdAestheticStudioModalProps> = (
 
 			// 2. Диспатчим канонические события в CRM (наряд ЗТЛ + план лечения)
 			if (typeof window !== 'undefined') {
+				const measuredTeeth = fullAnalysisPayload
+					? Array.from(new Set(fullAnalysisPayload.teethMetrics.map((t) => t.toothFdi)))
+					: [];
 				const labDetail = {
 					patientId,
 					patientName,
 					doctorName,
-					teeth: [13, 12, 11, 21, 22, 23],
-					toothFdi: 11,
-					material: fullAnalysisPayload.recommendedMaterial,
-					colorVita: fullAnalysisPayload.recommendedVitaShade,
-					notes: `[DSD Эстетический дизайн]: Резцы 11/21 ширина ${analysis.teethMetrics?.[2]?.widthMm ?? 8.5} мм (W/L: 80%), оттенок ${shadeLabel} (${fullAnalysisPayload.translucencyLevel}). ${fullAnalysisPayload.doctorNotes || ''}`,
-					dsdAnalysis: fullAnalysisPayload,
+					teeth: measuredTeeth,
+					...(measuredTeeth[0] !== undefined ? { toothFdi: measuredTeeth[0] } : {}),
+					...(selectedMaterial ? { material: selectedMaterial } : {}),
+					...(selectedShade ? { colorVita: selectedShade } : {}),
+					notes: `[Анализ улыбки]: ${incisorSummary}, оттенок ${shadeLabel}${translucencySuffix}, дуга ${smileArcLabel}.${doctorNotesText ? ` ${doctorNotesText}` : ''}`,
+					...(fullAnalysisPayload ? { dsdAnalysis: fullAnalysisPayload } : {}),
 				};
 
 				useModalOrchestratorStore.getState().open({ kind: "lab_order", payload: labDetail });
 				emitClinicEvent("treatment-plan:apply-dsd", labDetail);
 			}
 
-			showToast('Параметры DSD успешно перенесены в заказ-наряд лаборатории и план лечения', 'success');
-			onApplySuccess?.(fullAnalysisPayload);
+			showToast(
+				fullAnalysisPayload
+					? 'Замеры перенесены в наряд лаборатории и план лечения'
+					: 'Наряд лаборатории открыт без замеров',
+				'success',
+			);
+			onApplySuccess?.(
+				fullAnalysisPayload ?? {
+					recommendedMaterial: selectedMaterial,
+					recommendedVitaShade: selectedShade,
+					translucencyLevel: selectedTranslucency,
+					bipupillaryTiltDegrees: null,
+					facialMidlineOffsetMm: null,
+					incisalCantingDegrees: null,
+					smileArcCurvature: null,
+					smileArcSymmetryPercent: null,
+					...(doctorNotesText ? { doctorNotes: doctorNotesText } : {}),
+				},
+			);
 			onClose();
 		},
-		[activePhotoUrl, slotId, patientId, patientName, doctorName, visitId, landmarks, onApplySuccess, onClose],
+		[activePhotoUrl, slotId, patientId, patientName, doctorName, visitId, landmarks, calibration, onApplySuccess, onClose],
 	);
 
 	if (!isOpen) return null;
@@ -452,7 +519,7 @@ export const DsdAestheticStudioModal: React.FC<DsdAestheticStudioModalProps> = (
 			data-testid="digital-smile-design-modal"
 			data-qa="dsd-aesthetic-studio-modal"
 		>
-			<div className="relative w-full h-full max-w-[95vw] xl:max-w-[1380px] max-h-[96vh] max-sm:max-h-full bg-[var(--paper)] border border-[var(--line)] rounded-none sm:rounded-2xl shadow-2xl flex flex-col overflow-hidden text-[var(--ink)]">
+			<div className="relative w-full h-full max-w-[95vw] xl:max-w-[1380px] max-h-[88dvh] bg-[var(--paper)] border border-[var(--line)] rounded-none sm:rounded-2xl shadow-2xl flex flex-col overflow-hidden text-[var(--ink)]">
 				{/* Apple HIG: Mobile Drag Handle */}
 				<div
 					className="sm:hidden w-9 h-1.5 bg-[var(--line)] rounded-full mx-auto my-2 shrink-0"
@@ -497,7 +564,7 @@ export const DsdAestheticStudioModal: React.FC<DsdAestheticStudioModalProps> = (
 									: 'text-[var(--muted)]'
 							}`}
 						>
-							Замеры и ЗТЛ
+							Замеры и наряд
 						</DenteButton>
 					</div>
 				</div>

@@ -33,7 +33,7 @@ export const DsdEmptyState: React.FC<DsdEmptyStateProps> = ({
 					Снимок не загружен
 				</h4>
 				<p className="text-xs text-[var(--ink-muted)] m-0 leading-relaxed">
-					Перетащите фото анфас с улыбкой или откройте QR-код для съемки со смартфона
+					Загрузите фото анфас с улыбкой или откройте QR-код для съёмки со смартфона — затем разметьте опорные линии.
 				</p>
 			</div>
 			<div className="flex items-center gap-2 flex-wrap justify-center pt-2">
@@ -46,7 +46,7 @@ export const DsdEmptyState: React.FC<DsdEmptyStateProps> = ({
 					className="text-xs font-bold rounded-xl border-[var(--primary)] bg-[var(--primary-soft)] text-[var(--primary)]"
 					data-testid="btn-upload-dsd-from-empty"
 				>
-					Выбрать фотографию
+					Загрузить фото
 				</DenteButton>
 				<DenteButton
 					type="button"
