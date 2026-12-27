@@ -2,11 +2,12 @@ import {
 	MEDICAL_REFUSAL_COMPLICATIONS_PRESET,
 } from "../../legal/legalContractsAndConsents.js";
 import {
-	DEFAULT_CLINIC_LICENSE_NUMBER,
 	DEFAULT_REFUSAL_ALTERNATIVES,
 	DEFAULT_REFUSAL_RISKS,
 	DEFAULT_REFUSAL_WARNING_SIGNS,
 	escapeHtml,
+	formatClinicLicenseLine,
+	resolveClinicLicense,
 } from "./constants.js";
 import type {
 	MedicalInterventionRefusal1051nOptions,
@@ -83,7 +84,7 @@ export function generateStatutoryRefusal1051nPayload(params: {
 		clinicAddress: c?.address || "",
 		clinicOgrn: c?.ogrn || "",
 		clinicInn: c?.inn || "",
-		medicalLicenseNumber: c?.medicalLicenseNumber || DEFAULT_CLINIC_LICENSE_NUMBER,
+		medicalLicenseNumber: resolveClinicLicense(c).medicalLicenseNumber,
 		representativeFullName: rep?.fullName || null,
 		representativePassport: rep?.passport || null,
 		representativeRelation: rep?.relation || null,
@@ -101,8 +102,8 @@ export function generateStatutoryRefusal1051nPayload(params: {
 export function generateMedicalInterventionRefusal1051nText(
 	options: MedicalInterventionRefusal1051nOptions,
 ): string {
-	const clinic = options.clinicName || "Стоматологическая клиника «DENTE» (ООО «ДЕНТЕ МЕДИКАЛ ГРУПП»)";
-	const license = options.clinicLicense || "№ ЛО41-01137-77/00368421 от 14.02.2023 г. выдана Департаментом здравоохранения города Москвы";
+	const clinic = options.clinicName?.trim() || "________________________________________";
+	const license = formatClinicLicenseLine(options, options.clinicLicense);
 	const patient = options.patientFullName || "________________________________________";
 	const birthDate = options.patientBirthDate || "____.____.________";
 	const passport = options.patientPassport || "документ, удостоверяющий личность: ____________________";
@@ -144,8 +145,8 @@ export function generateMedicalInterventionRefusal1051nText(
 export function generateMedicalInterventionRefusal1051nHtml(
 	options: MedicalInterventionRefusal1051nOptions,
 ): string {
-	const clinic = options.clinicName || "Стоматологическая клиника «DENTE» (ООО «ДЕНТЕ МЕДИКАЛ ГРУПП»)";
-	const license = options.clinicLicense || "№ ЛО41-01137-77/00368421 от 14.02.2023 г.";
+	const clinic = options.clinicName?.trim() || "________________________________________";
+	const license = formatClinicLicenseLine(options, options.clinicLicense);
 	const patient = options.patientFullName || "—";
 	const birthDate = options.patientBirthDate || "—";
 	const passport = options.patientPassport || "_________________________";

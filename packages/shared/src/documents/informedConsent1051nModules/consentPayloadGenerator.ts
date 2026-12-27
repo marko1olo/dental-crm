@@ -2,11 +2,7 @@ import {
 	BASE_INFORMED_CONSENT_PRESET,
 	CLINICAL_CONSENT_PRESETS,
 } from "../../legal/legalContractsAndConsents.js";
-import {
-	DEFAULT_CLINIC_LICENSE_DATE,
-	DEFAULT_CLINIC_LICENSE_NUMBER,
-	resolveClinicLicense,
-} from "./constants.js";
+import { resolveClinicLicense } from "./constants.js";
 import type {
 	InformedConsent1051nPayload,
 	InformedConsentType,
@@ -75,6 +71,8 @@ export function generateStatutoryConsent1051nPayload(params: {
 		aftercare = preset.aftercareAndLimits;
 	}
 
+	const resolvedLicense = resolveClinicLicense(c);
+
 	return {
 		consentType: params.consentType,
 		consentTitle: title,
@@ -82,8 +80,9 @@ export function generateStatutoryConsent1051nPayload(params: {
 		clinicAddress: c?.address || "",
 		clinicOgrn: c?.ogrn || "",
 		clinicInn: c?.inn || "",
-		medicalLicenseNumber: resolveClinicLicense(c).medicalLicenseNumber,
-		medicalLicenseDate: resolveClinicLicense(c).medicalLicenseDate,
+		medicalLicenseNumber: resolvedLicense.medicalLicenseNumber,
+		medicalLicenseDate: resolvedLicense.medicalLicenseDate,
+		medicalLicenseIssuer: resolvedLicense.medicalLicenseIssuer,
 		patientFullName: p.fullName,
 		patientBirthDate: p.birthDate,
 		patientPassport: p.passport || "",

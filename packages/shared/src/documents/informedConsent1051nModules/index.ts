@@ -13,6 +13,7 @@ export {
 	FALLBACK_CLINIC_LICENSE_DATE,
 	FALLBACK_CLINIC_LICENSE_ISSUER,
 	resolveClinicLicense,
+	formatClinicLicenseLine,
 	type ClinicLicenseContext,
 	STATUTORY_DENTAL_INTERVENTIONS_1051N,
 	DEFAULT_REFUSAL_RISKS,

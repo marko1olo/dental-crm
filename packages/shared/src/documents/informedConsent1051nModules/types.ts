@@ -25,6 +25,9 @@ export interface InformedConsent1051nOptions {
 	readonly doctorSpecialty?: string | null | undefined;
 	readonly clinicName?: string | null | undefined;
 	readonly clinicLicense?: string | null | undefined;
+	readonly medicalLicenseNumber?: string | null | undefined;
+	readonly medicalLicenseDate?: string | null | undefined;
+	readonly medicalLicenseIssuer?: string | null | undefined;
 	readonly clinicAddress?: string | null | undefined;
 	readonly clinicPhone?: string | null | undefined;
 	readonly clinicOgrn?: string | null | undefined;
@@ -55,6 +58,9 @@ export interface MedicalInterventionRefusal1051nOptions {
 	readonly doctorSpecialty?: string | null | undefined;
 	readonly clinicName?: string | null | undefined;
 	readonly clinicLicense?: string | null | undefined;
+	readonly medicalLicenseNumber?: string | null | undefined;
+	readonly medicalLicenseDate?: string | null | undefined;
+	readonly medicalLicenseIssuer?: string | null | undefined;
 	readonly clinicAddress?: string | null | undefined;
 	readonly clinicOgrn?: string | null | undefined;
 	readonly clinicInn?: string | null | undefined;

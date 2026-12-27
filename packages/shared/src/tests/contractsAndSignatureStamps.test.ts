@@ -24,6 +24,9 @@ describe("Red Team Inquisitor: Patient Contracts, Medical Agreements & Digital S
 			assert.equal(parsed.patientBirthDate, "");
 			assert.equal(parsed.clinicLegalName, 'ООО "Денте Клиник"');
 			assert.equal(parsed.medicalLicenseNumber, DEFAULT_CLINIC_LICENSE_NUMBER);
+			assert.equal(parsed.medicalLicenseNumber, "");
+			assert.equal(parsed.medicalLicenseDate, "");
+			assert.equal(parsed.medicalLicenseIssuer, "");
 		});
 
 		it("рендерит бланк договора с аккуратными линиями подчеркивания для ручного заполнения", () => {

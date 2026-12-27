@@ -1,9 +1,9 @@
 import { CLINICAL_DOCUMENT_PRINT_STYLES } from "../renderers/sharedStyles.js";
 import { formatInClinicTz, resolveClinicTimeZone } from "../../time/clinicTime.js";
 import {
-	DEFAULT_CLINIC_LICENSE_DATE,
-	DEFAULT_CLINIC_LICENSE_NUMBER,
 	escapeHtml,
+	formatClinicLicenseLine,
+	resolveClinicLicense,
 } from "./constants.js";
 import type {
 	InformedConsent1051nOptions,
@@ -16,11 +16,8 @@ import type {
 export function generateInformedConsent1051nText(
 	options: InformedConsent1051nOptions,
 ): string {
-	const clinic =
-		options.clinicName || "Стоматологическая клиника «DENTE» (ООО «ДЕНТЕ МЕДИКАЛ ГРУПП»)";
-	const license =
-		options.clinicLicense ||
-		"№ ЛО41-01137-77/00368421 от 14.02.2023 г. выдана Департаментом здравоохранения города Москвы";
+	const clinic = options.clinicName?.trim() || "________________________________________";
+	const license = formatClinicLicenseLine(options, options.clinicLicense);
 	const patient = options.patientFullName || "________________________________________";
 	const birthDate = options.patientBirthDate || "____.____.________";
 	const passport = options.patientPassport || "документ, удостоверяющий личность: ____________________";
@@ -64,11 +61,9 @@ export function generateInformedConsent1051nText(
 export function generateInformedConsent1051nHtml(
 	options: InformedConsent1051nOptions,
 ): string {
-	const clinic =
-		options.clinicName || "Стоматологическая клиника «DENTE» (ООО «ДЕНТЕ МЕДИКАЛ ГРУПП»)";
-	const license =
-		options.clinicLicense ||
-		"№ ЛО41-01137-77/00368421 от 14.02.2023 г. выдана Департаментом здравоохранения города Москвы";
+	const rawClinicName = options.clinicName?.trim() || "";
+	const clinic = rawClinicName || "________________________________________";
+	const license = formatClinicLicenseLine(options, options.clinicLicense);
 	const clinicAddress = options.clinicAddress || "";
 	const clinicPhone = options.clinicPhone || "";
 	const clinicContactLine = [clinicAddress, clinicPhone ? `Тел: ${clinicPhone}` : ""].filter(Boolean).join(" • ");
@@ -149,7 +144,7 @@ export function generateInformedConsent1051nHtml(
 
 	<div style="text-align: justify; font-size: 11px; color: #1e293b; max-width: 68ch; margin: 0 auto; page-break-inside: avoid; break-inside: avoid;">
 		<p style="margin: 0 0 8px 0;">
-			<strong>1.</strong> Я, вышеуказанный(ая) пациент(ка) (или законный представитель), даю информированное добровольное согласие на проведение стоматологического медицинского вмешательства${teeth}${diagnosis} врачу ${doctor} в клинике «${escapeHtml(clinic)}».
+			<strong>1.</strong> Я, вышеуказанный(ая) пациент(ка) (или законный представитель), даю информированное добровольное согласие на проведение стоматологического медицинского вмешательства${teeth}${diagnosis} врачу ${doctor} ${rawClinicName ? `в клинике «${escapeHtml(rawClinicName)}»` : "в медицинской организации ________________________"}.
 		</p>
 		<p style="margin: 0 0 8px 0;">
 			<strong>2.</strong> Мне в доступной форме разъяснены цели, методы оказания медицинской помощи, связанный с ними риск, возможные варианты медицинских вмешательств, их последствия, в том числе вероятность развития осложнений, а также предполагаемые результаты оказания медицинской помощи.
@@ -225,8 +220,17 @@ export function renderInformedConsent1051nHtml(
 	const clinicAddress = payload.clinicAddress || payload.organization?.address || "";
 	const clinicOgrn = payload.clinicOgrn || payload.organization?.ogrn || "—";
 	const clinicInn = payload.clinicInn || payload.organization?.inn || "—";
-	const medLic = payload.medicalLicenseNumber || payload.clinicLicense || DEFAULT_CLINIC_LICENSE_NUMBER;
-	const medLicDate = payload.medicalLicenseDate || DEFAULT_CLINIC_LICENSE_DATE;
+	const resolvedLicense = resolveClinicLicense({
+		medicalLicenseNumber: payload.medicalLicenseNumber || payload.clinicLicense,
+		medicalLicenseDate: payload.medicalLicenseDate,
+		medicalLicenseIssuer: payload.medicalLicenseIssuer,
+	});
+	const medLic = resolvedLicense.medicalLicenseNumber;
+	const medLicDate = resolvedLicense.medicalLicenseDate;
+	const medLicIssuer = resolvedLicense.medicalLicenseIssuer;
+	const licenseHeaderHtml = medLic
+		? `<strong>№ ${escapeHtml(medLic)}</strong>${medLicDate ? ` от ${escapeHtml(medLicDate)} г.` : ""}${medLicIssuer ? `, выдана: ${escapeHtml(medLicIssuer)}` : ""}`
+		: "________________________";
 
 	const patientName = payload.patientFullName || payload.patient?.fullName || "—";
 	const patientBirth = payload.patientBirthDate || payload.patient?.birthDate || "—";
@@ -318,7 +322,7 @@ ${CLINICAL_DOCUMENT_PRINT_STYLES}
     <div class="clinic-info">
       <div class="clinic-title">${escapeHtml(clinicName)}</div>
       <div>Адрес: ${escapeHtml(clinicAddress)} | ОГРН: ${escapeHtml(clinicOgrn)} | ИНН: ${escapeHtml(clinicInn)}</div>
-      <div>Лицензия на осуществление медицинской деятельности: <strong>№ ${escapeHtml(medLic)}</strong> от ${escapeHtml(medLicDate)} г.</div>
+      <div>Лицензия на осуществление медицинской деятельности: ${licenseHeaderHtml}</div>
     </div>
     <div class="doc-requisites">
       <div class="form-badge">МИНЗДРАВ РОССИИ</div>

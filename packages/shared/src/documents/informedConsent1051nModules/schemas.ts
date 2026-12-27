@@ -33,6 +33,7 @@ export const informedConsent1051nPayloadSchema = z.object({
 	clinicInn: z.string().trim().max(16).default(""),
 	medicalLicenseNumber: z.string().trim().max(64).default(DEFAULT_CLINIC_LICENSE_NUMBER),
 	medicalLicenseDate: z.string().trim().max(32).default(DEFAULT_CLINIC_LICENSE_DATE),
+	medicalLicenseIssuer: z.string().trim().max(160).default(""),
 	patientFullName: z.string().trim().min(1).max(160),
 	patientBirthDate: z.string().trim().min(10).max(32),
 	patientPassport: z.string().trim().max(120).default(""),

@@ -17,10 +17,14 @@ import { withTenantReadCtx } from "../../../db/rls.js";
 import { organizations } from "../../../db/schema.js";
 import { clinicTaxProfiles } from "../../../db/schema/v3F1F2FiscalAndFleet.js";
 import { isPlainRecord, toPlainRecord } from "../../../lib/safeHttpJson.js";
+import { createApiLogger, safeLogError } from "../../../observability/logger.js";
 import { resolveAcquiringFiscalTaxationInTx } from "../../../routes/sberbankRoutes/fiscalTaxation.js";
 import { LanKktDriverService } from "../../../services/hardware/lanKktDriverService.js";
 import { FiscalReceiptFactory } from "../../../services/kkt/FiscalReceiptFactory.js";
+import { resolveEffectiveCashierFullName } from "../../../services/kkt/resolveCashierFullName.js";
 import type { DentalToolContext } from "../types.js";
+
+const logger = createApiLogger("mcpFiscalHandlers");
 
 const VALID_EXPLICIT_TAX_SYSTEMS = new Set<string>([
 	"osn",
@@ -296,6 +300,47 @@ export interface FiscalReceiptRawItem {
 
 export interface FiscalMcpHandlerDeps {
 	readonly printFiscalReceiptFn?: typeof LanKktDriverService.printFiscalReceipt | undefined;
+	readonly resolveCashierFullNameFn?:
+		| ((orgId: string, explicitFullName?: string) => Promise<string>)
+		| undefined;
+}
+
+type CashierResolution =
+	| { readonly ok: true; readonly cashierFullName: string }
+	| { readonly ok: false; readonly status: "CASHIER_RESOLUTION_FAILED"; readonly error: string };
+
+async function resolveMcpCashierFullName(
+	args: Record<string, unknown>,
+	context?: DentalToolContext,
+	deps?: FiscalMcpHandlerDeps,
+): Promise<CashierResolution> {
+	const explicit = optionalString(args.cashierName)?.trim();
+	if (explicit) {
+		return { ok: true, cashierFullName: explicit };
+	}
+	const orgId = context?.organizationId?.trim();
+	if (!isUuidLike(orgId)) {
+		return { ok: true, cashierFullName: "" };
+	}
+	try {
+		const resolved = deps?.resolveCashierFullNameFn
+			? await deps.resolveCashierFullNameFn(orgId, undefined)
+			: await withTenantReadCtx(orgId, (tx) =>
+					resolveEffectiveCashierFullName(tx, orgId, undefined),
+				);
+		return { ok: true, cashierFullName: resolved.trim() };
+	} catch (err: unknown) {
+		logger.warn(
+			{ err: safeLogError(err), organizationId: orgId },
+			"[mcpFiscalHandlers] Failed to resolve cashier full name from PG18",
+		);
+		return {
+			ok: false,
+			status: "CASHIER_RESOLUTION_FAILED",
+			error:
+				"Не удалось определить кассира из списка сотрудников. Укажите ФИО кассира вручную или повторите попытку.",
+		};
+	}
 }
 
 export async function handleAtolCall(
@@ -339,7 +384,11 @@ export async function handleAtolCall(
 	}
 
 	if (toolName === "open_shift") {
-		const cashierName = optionalString(args.cashierName) ?? "";
+		const cashier = await resolveMcpCashierFullName(args, context, deps);
+		if (!cashier.ok) {
+			return { success: false, status: cashier.status, error: cashier.error };
+		}
+		const cashierName = cashier.cashierFullName;
 		const cashierInn = optionalString(args.cashierInn);
 		const shiftResult = await LanKktDriverService.openShift({
 			cashierName,
@@ -416,13 +465,21 @@ export async function handleAtolCall(
 				error: taxation.error,
 			};
 		}
+		const cashier = await resolveMcpCashierFullName(args, context, deps);
+		if (!cashier.ok) {
+			return {
+				success: false,
+				status: cashier.status,
+				error: cashier.error,
+			};
+		}
 		const payload = FiscalReceiptFactory.buildFfd12Receipt({
 			operationType: "income",
 			taxationSystem: taxation.taxationSystem,
 			patientId: resolvedPatientId,
 			payerType: "physical_person",
 			addendumConfirmed: true,
-			cashierFullName: optionalString(args.cashierName) ?? "Кассир",
+			cashierFullName: cashier.cashierFullName,
 			cashierInn: optionalString(args.cashierInn),
 			customerContact,
 			totalKopecks,
@@ -493,8 +550,12 @@ export async function handleAtolCall(
 	}
 
 	if (toolName === "close_z_report") {
+		const cashier = await resolveMcpCashierFullName(args, context, deps);
+		if (!cashier.ok) {
+			return { success: false, status: cashier.status, error: cashier.error };
+		}
 		const shiftResult = await LanKktDriverService.closeShift({
-			cashierName: optionalString(args.cashierName) ?? "",
+			cashierName: cashier.cashierFullName,
 		});
 		if (!shiftResult.success) {
 			return {
@@ -581,13 +642,21 @@ export async function handleShtrihCall(
 				error: shtrikhTaxation.error,
 			};
 		}
+		const shtrikhCashier = await resolveMcpCashierFullName(args, context, deps);
+		if (!shtrikhCashier.ok) {
+			return {
+				success: false,
+				status: shtrikhCashier.status,
+				error: shtrikhCashier.error,
+			};
+		}
 		const shtrikhPayload = FiscalReceiptFactory.buildFfd12Receipt({
 			operationType: "income",
 			taxationSystem: shtrikhTaxation.taxationSystem,
 			patientId: resolvedPatientId,
 			payerType: "physical_person",
 			addendumConfirmed: true,
-			cashierFullName: optionalString(args.cashierName) ?? "Кассир",
+			cashierFullName: shtrikhCashier.cashierFullName,
 			customerContact,
 			totalKopecks,
 			cashKopecks: totalKopecks,

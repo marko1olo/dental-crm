@@ -12,14 +12,14 @@ export interface ClinicLicenseContext {
 }
 
 /**
- * Безопасный фоллбэк лицензии при отсутствии данных в профиле клиники.
+ * Пустой безопасный фоллбэк: чужая или вымышленная лицензия никогда не подставляется.
  */
-export const FALLBACK_CLINIC_LICENSE_NUMBER = "ЛО41-01137-77/00368421";
-export const FALLBACK_CLINIC_LICENSE_DATE = "12.10.2021";
-export const FALLBACK_CLINIC_LICENSE_ISSUER = "Департамент здравоохранения города Москвы";
+export const FALLBACK_CLINIC_LICENSE_NUMBER = "";
+export const FALLBACK_CLINIC_LICENSE_DATE = "";
+export const FALLBACK_CLINIC_LICENSE_ISSUER = "";
 
 /**
- * Динамическое чтение реквизитов медицинской лицензии из профиля клиники с безопасным фоллбэком.
+ * Динамическое чтение реквизитов медицинской лицензии из профиля клиники без подставных реквизитов.
  */
 export function resolveClinicLicense(clinic?: ClinicLicenseContext | null | undefined): {
 	readonly medicalLicenseNumber: string;
@@ -31,6 +31,23 @@ export function resolveClinicLicense(clinic?: ClinicLicenseContext | null | unde
 		medicalLicenseDate: clinic?.medicalLicenseDate?.trim() || FALLBACK_CLINIC_LICENSE_DATE,
 		medicalLicenseIssuer: clinic?.medicalLicenseIssuer?.trim() || FALLBACK_CLINIC_LICENSE_ISSUER,
 	};
+}
+
+/**
+ * Форматирует строку лицензии для бланков ИДС/отказа.
+ * При отсутствии данных возвращает строку пропуска для ручного заполнения.
+ */
+export function formatClinicLicenseLine(
+	clinic?: ClinicLicenseContext | null | undefined,
+	explicitLicense?: string | null | undefined,
+): string {
+	const explicit = explicitLicense?.trim();
+	if (explicit) return explicit;
+	const resolved = resolveClinicLicense(clinic);
+	if (!resolved.medicalLicenseNumber) return "________________";
+	const datePart = resolved.medicalLicenseDate ? ` от ${resolved.medicalLicenseDate} г.` : "";
+	const issuerPart = resolved.medicalLicenseIssuer ? ` выдана ${resolved.medicalLicenseIssuer}` : "";
+	return `№ ${resolved.medicalLicenseNumber}${datePart}${issuerPart}`;
 }
 
 const defaultResolved = resolveClinicLicense();

@@ -8,6 +8,21 @@ import { DEFAULT_CLINIC_LEGAL } from "../sanpin/engine/sanpinNorms.js";
 import { DEFAULT_CLINIC_LEGAL_REQUISITES } from "../treatment-plans/engine/contracts/documentContracts.js";
 import { paidServiceContract736PayloadSchema } from "../documents/formsContractAndConsents.js";
 import {
+	FALLBACK_CLINIC_LICENSE_NUMBER,
+	FALLBACK_CLINIC_LICENSE_DATE,
+	FALLBACK_CLINIC_LICENSE_ISSUER,
+} from "../documents/informedConsent1051nModules/constants.js";
+import { generateFnsNdflPrintHtml } from "../documents/ndfl/xmlBuilderCore.js";
+import { renderUkepDigitalSignatureBlock } from "../documents/renderers/sharedStyles.js";
+import {
+	createDemonstrationGostSignature,
+	generateXadesXmlSignatureBlock,
+} from "../cda/signature.js";
+import {
+	createDeterministicGostCmsTestSignature,
+	buildDeterministicGostCmsTestContainer,
+} from "../crypto/cadespluginFacade.js";
+import {
 	initiateBatchEmrSigningSha256,
 	verifyAndSignBatchEmrSha256,
 } from "../doctor/cockpit/pepSigning.js";
@@ -133,5 +148,80 @@ describe("Wave 8: packages/shared zero fake requisites, SNILS, addresses & phant
 			signerRole: "DOCTOR",
 		});
 		assert.equal(doctorSchemaCheck.success, false);
+	});
+
+	it("never fabricates MinTsifry CA, cert validity dates, or Moscow 1051n license when omitted", () => {
+		assert.equal(FALLBACK_CLINIC_LICENSE_NUMBER, "");
+		assert.equal(FALLBACK_CLINIC_LICENSE_DATE, "");
+		assert.equal(FALLBACK_CLINIC_LICENSE_ISSUER, "");
+
+		const demoSig = createDemonstrationGostSignature({
+			doctorName: "Тестов Врач",
+			doctorSnils: "11223344595",
+			clinicName: "Клиника Тест",
+		});
+		const demoIssuer = demoSig.certificateIssuer ?? "";
+		assert.equal(demoIssuer.includes("Минцифры"), false);
+		assert.equal(demoIssuer.includes("Головной Удостоверяющий"), false);
+
+		const xadesWithoutIssuer = generateXadesXmlSignatureBlock({
+			...demoSig,
+			certificateIssuer: "",
+		});
+		assert.equal(xadesWithoutIssuer.includes("Минцифры"), false);
+		assert.equal(xadesWithoutIssuer.includes("X509IssuerSerial"), false);
+		assert.equal(xadesWithoutIssuer.includes("X509IssuerName"), false);
+
+		const cmsTestSig = createDeterministicGostCmsTestSignature({
+			documentId: "doc-1",
+			documentKind: "043u",
+			documentHashHex: "a".repeat(64),
+			doctorFullName: "Тестов Врач",
+		});
+		assert.equal(cmsTestSig.certificateIssuer.includes("Минцифры"), false);
+
+		const rawDer = buildDeterministicGostCmsTestContainer({
+			documentHashSha256Hex: "b".repeat(64),
+			doctorFullName: "Тестов Врач",
+			certificateSerialNumber: "00AA11BB",
+			validFromIso: "2026-01-01",
+			validToIso: "2027-01-01",
+		});
+		assert.equal(rawDer.toString("utf8").includes("Минцифры"), false);
+
+		const ukepBlock = renderUkepDigitalSignatureBlock({
+			certificateSerialNumber: "00AA11BB",
+		});
+		for (const forbidden of [
+			"Минцифры",
+			"Головной УЦ",
+			"Врач-специалист",
+			"Удостоверяющий центр:",
+			"Срок действия:",
+			"Дата и время подписания:",
+			"Алгоритм ЭП:",
+		]) {
+			assert.equal(ukepBlock.includes(forbidden), false, `renderUkepDigitalSignatureBlock leaked "${forbidden}"`);
+		}
+
+		const ndflHtml = generateFnsNdflPrintHtml(
+			{
+				documentNumber: "1",
+				documentDate: "2026-03-01",
+				taxYear: 2025,
+				taxInspectionCode: "7701",
+				clinic: { name: "ООО Тест", inn: "7701234560", ogrn: "1027700132195" },
+				payer: {
+					fullName: { family: "Иванов", given: "Иван" },
+					birthDate: "1990-01-01",
+				},
+				patient: { patientKinshipCode: "1" },
+				expenses: { code1AmountRub: 10000, code2AmountRub: 0 },
+			},
+			{ certificateSerialNumber: "00AA11BB" },
+		);
+		for (const forbidden of ["Минцифры", "Головной УЦ", "Кем выдан:", "Действителен:"]) {
+			assert.equal(ndflHtml.includes(forbidden), false, `generateFnsNdflPrintHtml leaked "${forbidden}"`);
+		}
 	});
 });

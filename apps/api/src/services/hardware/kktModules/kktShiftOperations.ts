@@ -150,7 +150,7 @@ async function executeShiftAction(
 		}
 
 		if (cfg.model === "emulator") {
-			const fnSerial = fallbackFn || "9960440302145896";
+			const fnSerial = fallbackFn?.trim() || "";
 			const shiftNumber = params?.shiftNumber ?? 1;
 			if (action === "reportX") {
 				return {
@@ -166,16 +166,17 @@ async function executeShiftAction(
 			const fiscalSign = String(
 				1000000000 + ((shiftNumber * (isClose ? 7654321 : 1234567)) % 900000000),
 			);
-			const qrString = isClose
-				? Fiscal54FzService.generate54FzQrString({
-						issuedAt: now,
-						totalRub: 0,
-						fnSerial,
-						fiscalDocNumber,
-						fiscalSign,
-						operationType: 1,
-					})
-				: undefined;
+			const qrString =
+				isClose && fnSerial
+					? Fiscal54FzService.generate54FzQrString({
+							issuedAt: now,
+							totalRub: 0,
+							fnSerial,
+							fiscalDocNumber,
+							fiscalSign,
+							operationType: 1,
+						})
+					: undefined;
 
 			return {
 				success: true,

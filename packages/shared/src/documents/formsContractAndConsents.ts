@@ -22,8 +22,6 @@ import {
  * 1. Информированное добровольное согласие (ИДС, Приказ МЗ РФ № 1051н, ст. 20 323-ФЗ)
  * 2. Договор на оказание платных медицинских услуг (ПП РФ № 736 от 11.05.2023)
  * 3. Акт сдачи-приемки оказанных медицинских услуг (Номенклатура МЗ РФ № 804н)
- * 
- * Лицензия клиники по умолчанию: № ЛО41-01137-77/00368421
  * ═══════════════════════════════════════════════════════════════════════════
  */
 
@@ -126,9 +124,15 @@ export function renderPaidServiceContract736Html(payload: PaidServiceContract736
 	const clinicOgrn = payload.clinicOgrn || "—";
 	const clinicInn = payload.clinicInn || "_______________";
 	const clinicKpp = payload.clinicKpp || "";
-	const medLic = payload.medicalLicenseNumber || DEFAULT_CLINIC_LICENSE_NUMBER;
-	const medLicDate = payload.medicalLicenseDate || DEFAULT_CLINIC_LICENSE_DATE;
-	const medLicIssuer = payload.medicalLicenseIssuer || DEFAULT_CLINIC_LICENSE_ISSUER;
+	const medLic = (payload.medicalLicenseNumber || DEFAULT_CLINIC_LICENSE_NUMBER).trim();
+	const medLicDate = (payload.medicalLicenseDate || DEFAULT_CLINIC_LICENSE_DATE).trim();
+	const medLicIssuer = (payload.medicalLicenseIssuer || DEFAULT_CLINIC_LICENSE_ISSUER).trim();
+	const contractLicenseHeaderHtml = medLic
+		? `<strong>№ ${escapeHtml(medLic)}</strong>${medLicDate ? ` от ${escapeHtml(medLicDate)} г.` : ""}${medLicIssuer ? `, выданная: ${escapeHtml(medLicIssuer)}` : ""}.`
+		: "________________________";
+	const contractLicenseInlineText = medLic
+		? `№ ${escapeHtml(medLic)}${medLicDate ? ` от ${escapeHtml(medLicDate)} г.` : ""}`
+		: "________________________";
 	const clinicPhone = payload.clinicPhone || "";
 	const clinicWebsite = payload.clinicWebsite || "";
 	const clinicCity =
@@ -189,7 +193,7 @@ ${CLINICAL_DOCUMENT_PRINT_STYLES}
       <div class="clinic-title">${escapeHtml(clinicName)}</div>
       <div>Адрес: ${escapeHtml(clinicAddress)} | Тел: ${escapeHtml(clinicPhone)} | Сайт: ${escapeHtml(clinicWebsite)}</div>
       <div>ОГРН: ${escapeHtml(clinicOgrn)} | ИНН: ${escapeHtml(clinicInn)} | КПП: ${escapeHtml(clinicKpp)}</div>
-      <div>Лицензия на медицинскую деятельность: <strong>№ ${escapeHtml(medLic)}</strong> от ${escapeHtml(medLicDate)} г., выданная: ${escapeHtml(medLicIssuer)}.</div>
+      <div>Лицензия на медицинскую деятельность: ${contractLicenseHeaderHtml}</div>
     </div>
     <div class="doc-requisites">
       <div class="form-badge">ПП РФ № 736</div>
@@ -205,7 +209,7 @@ ${CLINICAL_DOCUMENT_PRINT_STYLES}
   </div>
 
   <p class="contract-p">
-    <strong>${escapeHtml(clinicName)}</strong>, именуемое в дальнейшем «Исполнитель», в лице генерального директора / уполномоченного лица, действующего на основании Устава и лицензии на осуществление медицинской деятельности № ${escapeHtml(medLic)} от ${escapeHtml(medLicDate)} г., с одной стороны, и гражданин(ка) <strong>${escapeHtml(customerName)}</strong>, дата рождения: ${escapeHtml(patientBirth)}, паспорт: ${escapeHtml(customerPassport)}, адрес: ${escapeHtml(customerAddress)}, именуемый(ая) в дальнейшем «Заказчик» (он же «Пациент»${customerName !== patientName ? `, действующий в пользу Пациента: ${escapeHtml(patientName)}` : ""}), с другой стороны, совместно именуемые «Стороны», заключили настоящий Договор о нижеследующем:
+    <strong>${escapeHtml(clinicName)}</strong>, именуемое в дальнейшем «Исполнитель», в лице генерального директора / уполномоченного лица, действующего на основании Устава и лицензии на осуществление медицинской деятельности ${contractLicenseInlineText}, с одной стороны, и гражданин(ка) <strong>${escapeHtml(customerName)}</strong>, дата рождения: ${escapeHtml(patientBirth)}, паспорт: ${escapeHtml(customerPassport)}, адрес: ${escapeHtml(customerAddress)}, именуемый(ая) в дальнейшем «Заказчик» (он же «Пациент»${customerName !== patientName ? `, действующий в пользу Пациента: ${escapeHtml(patientName)}` : ""}), с другой стороны, совместно именуемые «Стороны», заключили настоящий Договор о нижеследующем:
   </p>
 
   <div class="contract-section-title">1. Предмет договора и уведомление о государственных гарантиях</div>
@@ -256,7 +260,7 @@ ${CLINICAL_DOCUMENT_PRINT_STYLES}
         <strong>${escapeHtml(clinicName)}</strong><br>
         Юр. адрес: ${escapeHtml(clinicAddress)}<br>
         ОГРН: ${escapeHtml(clinicOgrn)} | ИНН: ${escapeHtml(clinicInn)} | КПП: ${escapeHtml(clinicKpp)}<br>
-        Лицензия: № ${escapeHtml(medLic)}<br>
+        Лицензия: ${medLic ? `№ ${escapeHtml(medLic)}` : "________________"}<br>
         Тел: ${escapeHtml(clinicPhone)}<br><br>
         Руководитель клиники / Врач:<br><br>
         ___________________ / ${escapeHtml(payload.doctorFullName || "")} / <span class="stamp-seal">М.П.</span>
@@ -331,7 +335,9 @@ export function renderActOfCompletedWorksHtml(payload: ActOfCompletedWorksRender
 	const clinicAddress = payload.clinicAddress || "";
 	const clinicOgrn = payload.clinicOgrn || "—";
 	const clinicInn = payload.clinicInn || "_______________";
-	const medLic = payload.medicalLicenseNumber || DEFAULT_CLINIC_LICENSE_NUMBER;
+	const medLic = (payload.medicalLicenseNumber || DEFAULT_CLINIC_LICENSE_NUMBER).trim();
+	const actLicenseHtml = medLic ? `<strong>№ ${escapeHtml(medLic)}</strong>` : "________________";
+	const actLicenseInlineText = medLic ? `№ ${escapeHtml(medLic)}` : "________________";
 
 	const customerName = payload.customerFullName?.trim() || payload.patientFullName?.trim() || "_________________________________";
 	const patientName = payload.patientFullName?.trim() || customerName;
@@ -378,7 +384,7 @@ ${CLINICAL_DOCUMENT_PRINT_STYLES}
     <div class="clinic-info">
       <div class="clinic-title">${escapeHtml(clinicName)}</div>
       <div>Адрес: ${escapeHtml(clinicAddress)} | ОГРН: ${escapeHtml(clinicOgrn)} | ИНН: ${escapeHtml(clinicInn)}</div>
-      <div>Лицензия на медицинскую деятельность: <strong>№ ${escapeHtml(medLic)}</strong></div>
+      <div>Лицензия на медицинскую деятельность: ${actLicenseHtml}</div>
     </div>
     <div class="doc-requisites">
       <div class="form-badge">АКТ ПРИЕМКИ</div>
@@ -396,7 +402,7 @@ ${CLINICAL_DOCUMENT_PRINT_STYLES}
   <table class="data-table" style="margin-bottom:6px; font-size:8.5pt;">
     <tr>
       <td style="width:25%; font-weight:bold; background:#f8fafc;">Исполнитель:</td>
-      <td style="width:75%;">${escapeHtml(clinicName)} (Лицензия: № ${escapeHtml(medLic)})</td>
+      <td style="width:75%;">${escapeHtml(clinicName)} (Лицензия: ${actLicenseInlineText})</td>
     </tr>
     <tr>
       <td style="font-weight:bold; background:#f8fafc;">Заказчик / Пациент:</td>

@@ -47,6 +47,18 @@ describe("EGISZ Modular Architecture — Unit & Integration Tests", () => {
 		});
 		assert.equal(validRes.valid, true);
 		assert.ok(validRes.certificateInfo);
+		assert.equal(validRes.certificateInfo?.issuerName, "");
+		assert.equal(validRes.certificateInfo?.serialNumber, "");
+
+		const minimalRes = validateGostCertificate({
+			thumbprint: "a1b2c3d4e5f678901234567890abcdef12345678",
+		});
+		assert.equal(minimalRes.valid, true);
+		assert.equal(minimalRes.certificateInfo?.subjectName, "");
+		assert.equal(minimalRes.certificateInfo?.issuerName, "");
+		assert.equal(minimalRes.certificateInfo?.validFrom, "");
+		assert.equal(minimalRes.certificateInfo?.validTo, "");
+		assert.equal(minimalRes.certificateInfo?.serialNumber, "");
 
 		const expiredRes = validateGostCertificate({
 			thumbprint: "a1b2c3d4e5f678901234567890abcdef12345678",

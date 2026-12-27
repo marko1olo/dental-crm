@@ -229,7 +229,7 @@ function extractDmftStats(raw: unknown): DmftStatsLike | undefined {
     <div class="clinic-info">
       <div class="clinic-title">${escapeHtml(clinicName)}</div>
       <div>${escapeHtml(clinicAddress)}</div>
-      <div>ОГРН: ${escapeHtml(clinicOgrn)} | ИНН: ${escapeHtml(clinicInn)} | Лицензия: № ${escapeHtml(payload.organization?.medicalLicenseNumber || payload.clinicMedicalLicenseNumber || payload.medicalLicenseNumber || "ЛО41-01137-77/00368421")}</div>
+      <div>ОГРН: ${escapeHtml(clinicOgrn)} | ИНН: ${escapeHtml(clinicInn)} | Лицензия: ${(payload.organization?.medicalLicenseNumber || payload.clinicMedicalLicenseNumber || payload.medicalLicenseNumber || "").trim() ? `№ ${escapeHtml((payload.organization?.medicalLicenseNumber || payload.clinicMedicalLicenseNumber || payload.medicalLicenseNumber || "").trim())}` : "________________"}</div>
     </div>
     <div class="doc-requisites">
       <div class="form-badge">МИНЗДРАВ РОССИИ</div>

@@ -772,22 +772,18 @@ export function generateFnsNdflPrintHtml(
 				clinic.name ||
 				clinic.directorName ||
 				"Медицинская организация";
-			const validFrom =
-				opts.validFrom ||
-				(typeof payload.documentDate === "string"
-					? payload.documentDate
-					: new Date().toISOString());
-			const validToDate = new Date(validFrom);
-			validToDate.setFullYear(validToDate.getFullYear() + 1);
+			const certIssuer = opts.certificateIssuer?.trim() || "";
+			const validFrom = opts.validFrom?.trim() || "";
+			const validTo = opts.validTo?.trim() || "";
+			const signedAt = opts.signedAt?.trim() || "";
 
 			const stampHtml = renderDigitalSignatureStampHtml({
 				certificateSerialNumber: certSerial,
 				certificateSubject: certSubject,
-				certificateIssuer:
-					opts.certificateIssuer || "Головной УЦ Минцифры России (ГОСТ Р 34.10-2012)",
-				validFrom,
-				validTo: opts.validTo || validToDate.toISOString(),
-				signedAt: opts.signedAt || validFrom,
+				...(certIssuer ? { certificateIssuer: certIssuer } : {}),
+				...(validFrom ? { validFrom } : {}),
+				...(validTo ? { validTo } : {}),
+				...(signedAt ? { signedAt } : {}),
 				signatureType: opts.signatureType || "ukep",
 				documentId: payload.documentNumber || undefined,
 			});

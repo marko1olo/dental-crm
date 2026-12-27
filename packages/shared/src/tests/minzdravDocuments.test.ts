@@ -38,7 +38,13 @@ import {
 
 	// Реквизиты
 	DEFAULT_CLINIC_LICENSE_NUMBER,
+	resolveClinicLicense,
+	formatClinicLicenseLine,
+	generateInformedConsent1051nText,
+	generateInformedConsent1051nHtml,
 } from "../index.js";
+
+const TEST_CLINIC_LICENSE_NUMBER = "ЛО41-TEST-00/00000001";
 
 describe("Унифицированные медицинские бланки Минздрава РФ (834н, 1094н, 1051н, 804н, ПП РФ 736)", () => {
 	const MOCK_CLINIC = {
@@ -48,7 +54,7 @@ describe("Унифицированные медицинские бланки М�
 		ogrn: "1234567890123",
 		inn: "7701234567",
 		phone: "+7 (495) 123-45-67",
-		medicalLicenseNumber: DEFAULT_CLINIC_LICENSE_NUMBER,
+		medicalLicenseNumber: TEST_CLINIC_LICENSE_NUMBER,
 	};
 
 	const MOCK_PATIENT = {
@@ -102,7 +108,7 @@ describe("Унифицированные медицинские бланки М�
 					address: MOCK_CLINIC.address,
 					ogrn: MOCK_CLINIC.ogrn,
 					inn: MOCK_CLINIC.inn,
-					medicalLicenseNumber: DEFAULT_CLINIC_LICENSE_NUMBER,
+					medicalLicenseNumber: TEST_CLINIC_LICENSE_NUMBER,
 				},
 				patient: {
 					fullName: MOCK_PATIENT.fullName,
@@ -142,7 +148,7 @@ describe("Унифицированные медицинские бланки М�
 
 			const html = renderForm043uHtml(payload);
 			assert.ok(html.includes("043/у"), "Содержит код формы 043/у");
-			assert.ok(html.includes(DEFAULT_CLINIC_LICENSE_NUMBER), "Содержит номер лицензии ЛО41-01137-77/00368421");
+			assert.ok(html.includes(TEST_CLINIC_LICENSE_NUMBER), "Содержит явный номер лицензии клиники");
 			assert.ok(html.includes(MOCK_PATIENT.fullName), "Содержит ФИО пациента");
 			assert.ok(html.includes("М.П."), "Содержит место печати М.П.");
 			assert.ok(html.includes("A16.07.002.001"), "Содержит код номенклатуры 804н в дневнике");
@@ -157,7 +163,7 @@ describe("Унифицированные медицинские бланки М�
 					address: MOCK_CLINIC.address,
 					ogrn: MOCK_CLINIC.ogrn,
 					inn: MOCK_CLINIC.inn,
-					medicalLicenseNumber: DEFAULT_CLINIC_LICENSE_NUMBER,
+					medicalLicenseNumber: TEST_CLINIC_LICENSE_NUMBER,
 				},
 				patient: {
 					fullName: MOCK_PATIENT.fullName,
@@ -264,7 +270,7 @@ describe("Унифицированные медицинские бланки М�
 				const html = renderInformedConsent1051nHtml(validated);
 				assert.ok(html.includes("1051н"), "Содержит ссылку на Приказ Минздрава № 1051н");
 				assert.ok(html.includes("323-ФЗ"), "Содержит ссылку на 323-ФЗ ст. 20");
-				assert.ok(html.includes(DEFAULT_CLINIC_LICENSE_NUMBER), "Содержит номер лицензии");
+				assert.ok(html.includes(TEST_CLINIC_LICENSE_NUMBER), "Содержит номер лицензии");
 				assert.ok(html.includes(MOCK_PATIENT.fullName), "Содержит ФИО пациента");
 				assert.ok(html.includes("М.П."), "Содержит место печати М.П.");
 			});
@@ -290,7 +296,7 @@ describe("Унифицированные медицинские бланки М�
 			const text = generateMedicalInterventionRefusal1051nText({
 				...refusalPayload,
 				clinicName: MOCK_CLINIC.legalName,
-				clinicLicense: DEFAULT_CLINIC_LICENSE_NUMBER,
+				clinicLicense: TEST_CLINIC_LICENSE_NUMBER,
 			});
 			assert.ok(text.includes("ОТКАЗ ОТ МЕДИЦИНСКОГО ВМЕШАТЕЛЬСТВА"), "Заголовок отказа");
 			assert.ok(text.includes("1051н, Приложение № 2"), "Нормативное основание Приказ 1051н");
@@ -300,7 +306,7 @@ describe("Унифицированные медицинские бланки М�
 			const html = generateMedicalInterventionRefusal1051nHtml({
 				...refusalPayload,
 				clinicName: MOCK_CLINIC.legalName,
-				clinicLicense: DEFAULT_CLINIC_LICENSE_NUMBER,
+				clinicLicense: TEST_CLINIC_LICENSE_NUMBER,
 				status: "completed",
 			});
 			assert.ok(html.includes("Отказ от медицинского вмешательства"), "Заголовок в HTML");
@@ -333,6 +339,56 @@ describe("Унифицированные медицинские бланки М�
 				assert.ok(payload.urgentWarningSigns.length >= 1, `Тревожные признаки для ${spec}`);
 			}
 		});
+		test("не подставляет чужую московскую лицензию или название при пустом профиле клиники", () => {
+			assert.strictEqual(DEFAULT_CLINIC_LICENSE_NUMBER, "");
+			assert.deepStrictEqual(resolveClinicLicense(), {
+				medicalLicenseNumber: "",
+				medicalLicenseDate: "",
+				medicalLicenseIssuer: "",
+			});
+			assert.strictEqual(formatClinicLicenseLine(), "________________");
+			assert.strictEqual(
+				formatClinicLicenseLine({
+					medicalLicenseNumber: "ЛО41-99999-01/12345678",
+					medicalLicenseDate: "01.03.2025",
+				}),
+				"№ ЛО41-99999-01/12345678 от 01.03.2025 г.",
+			);
+
+			const consentText = generateInformedConsent1051nText({ patientFullName: "Тестов Тест" });
+			const consentHtml = generateInformedConsent1051nHtml({ patientFullName: "Тестов Тест" });
+			const fullConsentHtml = renderInformedConsent1051nHtml({
+				patientFullName: "Тестов Тест",
+				explainedRisks: ["Риск"],
+			});
+			const refusalText = generateMedicalInterventionRefusal1051nText({ patientFullName: "Тестов Тест" });
+			const refusalHtml = generateMedicalInterventionRefusal1051nHtml({ patientFullName: "Тестов Тест" });
+			const contractHtml = renderPaidServiceContract736Html({ contractNumber: "ДОГ-ПУСТОЙ" });
+			const actHtml = renderActOfCompletedWorksHtml({ actNumber: "АКТ-ПУСТОЙ", items: [] });
+			const cardHtml = renderForm043uHtml({ patient: { fullName: "Тестов Тест" }, diaries: [] });
+
+			for (const [label, doc] of [
+				["consentText", consentText],
+				["consentHtml", consentHtml],
+				["fullConsentHtml", fullConsentHtml],
+				["refusalText", refusalText],
+				["refusalHtml", refusalHtml],
+				["contractHtml", contractHtml],
+				["actHtml", actHtml],
+				["cardHtml", cardHtml],
+			] as const) {
+				assert.ok(doc.includes("________________"), `${label} must render blank underline when license is absent`);
+				for (const forbidden of [
+					"ЛО41-01137-77",
+					"00368421",
+					"Департамент здравоохранения города Москвы",
+					"ДЕНТЕ МЕДИКАЛ ГРУПП",
+					"№  от",
+				]) {
+					assert.strictEqual(doc.includes(forbidden), false, `${label} must not leak "${forbidden}"`);
+				}
+			}
+		});
 	});
 
 	// ─── 4. ДОГОВОР НА ПЛАТНЫЕ УСЛУГИ (ПП РФ № 736) И АКТ (804н) ──────────────
@@ -345,7 +401,7 @@ describe("Унифицированные медицинские бланки М�
 				clinicAddress: MOCK_CLINIC.address,
 				clinicOgrn: MOCK_CLINIC.ogrn,
 				clinicInn: MOCK_CLINIC.inn,
-				medicalLicenseNumber: DEFAULT_CLINIC_LICENSE_NUMBER,
+				medicalLicenseNumber: TEST_CLINIC_LICENSE_NUMBER,
 				patientFullName: MOCK_PATIENT.fullName,
 				patientBirthDate: MOCK_PATIENT.birthDate,
 				patientPassport: MOCK_PATIENT.passport,
@@ -378,7 +434,7 @@ describe("Унифицированные медицинские бланки М�
 				clinicAddress: MOCK_CLINIC.address,
 				clinicOgrn: MOCK_CLINIC.ogrn,
 				clinicInn: MOCK_CLINIC.inn,
-				medicalLicenseNumber: DEFAULT_CLINIC_LICENSE_NUMBER,
+				medicalLicenseNumber: TEST_CLINIC_LICENSE_NUMBER,
 				customerFullName: MOCK_PATIENT.fullName,
 				customerPassport: MOCK_PATIENT.passport,
 				patientFullName: MOCK_PATIENT.fullName,

@@ -209,7 +209,7 @@ describe("DesktopModules Red-Team Hardening & OS Tools", () => {
 		assert.strictEqual(unconfiguredSnoRes.success, false);
 		assert.ok(String(unconfiguredSnoRes.error ?? "").includes("TAXATION_SYSTEM_NOT_CONFIGURED"));
 
-		const capturedAtolPayloads: Array<{ tag1055: number; tag1199: number | undefined }> = [];
+		const capturedAtolPayloads: Array<{ tag1055: number; tag1199: number | undefined; tag1021: string }> = [];
 		const atolOsnDiRes = await handleAtolCall(
 			"print_receipt",
 			{
@@ -225,6 +225,7 @@ describe("DesktopModules Red-Team Hardening & OS Tools", () => {
 					capturedAtolPayloads.push({
 						tag1055: payload.tag1055_taxationSystem,
 						tag1199: payload.items[0]?.tag1199_vatRate,
+						tag1021: payload.tag1021_cashierName,
 					});
 					return {
 						success: true,
@@ -239,10 +240,10 @@ describe("DesktopModules Red-Team Hardening & OS Tools", () => {
 			},
 		);
 		assert.strictEqual(atolOsnDiRes?.success, true);
-		// FFD 1.2 Table 15/16: tag 1055 OSN = 1, tag 1199 VAT 20% = 1
-		assert.deepStrictEqual(capturedAtolPayloads, [{ tag1055: 1, tag1199: 1 }]);
+		// FFD 1.2 Table 15/16: tag 1055 OSN = 1, tag 1199 VAT 20% = 1; empty cashier when omitted (never "Кассир")
+		assert.deepStrictEqual(capturedAtolPayloads, [{ tag1055: 1, tag1199: 1, tag1021: "" }]);
 
-		const capturedShtrihPayloads: Array<{ tag1055: number; tag1199: number | undefined }> = [];
+		const capturedShtrihPayloads: Array<{ tag1055: number; tag1199: number | undefined; tag1021: string }> = [];
 		const shtrikhOsnDiRes = await handleShtrihCall(
 			"fiscal_sale",
 			{ totalKopecks: 150000, taxationSystem: "osn", vatRate: "vat_20" },
@@ -252,6 +253,7 @@ describe("DesktopModules Red-Team Hardening & OS Tools", () => {
 					capturedShtrihPayloads.push({
 						tag1055: payload.tag1055_taxationSystem,
 						tag1199: payload.items[0]?.tag1199_vatRate,
+						tag1021: payload.tag1021_cashierName,
 					});
 					return {
 						success: true,
@@ -266,7 +268,92 @@ describe("DesktopModules Red-Team Hardening & OS Tools", () => {
 			},
 		);
 		assert.strictEqual(shtrikhOsnDiRes?.success, true);
-		assert.deepStrictEqual(capturedShtrihPayloads, [{ tag1055: 1, tag1199: 1 }]);
+		assert.deepStrictEqual(capturedShtrihPayloads, [{ tag1055: 1, tag1199: 1, tag1021: "" }]);
+
+		// UUID org resolves real cashier via SSOT resolver and fails closed if resolver throws (never "Кассир")
+		const uuidCtx: DentalToolContext = {
+			...DESKTOP_CTX,
+			organizationId: "aaaaaaaa-bbbb-4ccc-8ddd-eeeeeeeeeeee",
+		};
+		const resolvedNames: string[] = [];
+		const atolResolvedCashier = await handleAtolCall(
+			"print_receipt",
+			{
+				totalKopecks: 150000,
+				paymentType: "cash",
+				taxationSystem: "usn_income",
+				vatRate: "vat_none",
+				items: [{ name: "Услуга", priceKopecks: 150000, quantity: 1 }],
+			},
+			uuidCtx,
+			{
+				resolveCashierFullNameFn: async () => "Орлова Ольга Петровна",
+				printFiscalReceiptFn: async (payload) => {
+					resolvedNames.push(payload.tag1021_cashierName);
+					return {
+						success: true,
+						status: "printed",
+						fnSerial: "9999078900001234",
+						fiscalDocumentNumber: "1002",
+						fiscalSign: "1234567891",
+						ofdVerificationUrl: "https://check.ofd.test/1002",
+						receiptIssuedAt: new Date().toISOString(),
+					};
+				},
+			},
+		);
+		assert.strictEqual(atolResolvedCashier?.success, true);
+		assert.deepStrictEqual(resolvedNames, ["Орлова Ольга Петровна"]);
+
+		const shtrikhCashierFail = await handleShtrihCall(
+			"fiscal_sale",
+			{ totalKopecks: 150000, taxationSystem: "usn_income", vatRate: "vat_none" },
+			uuidCtx,
+			{
+				resolveCashierFullNameFn: async () => {
+					throw new Error("DB unavailable");
+				},
+				printFiscalReceiptFn: async () => {
+					throw new Error("Must not print when cashier resolution fails");
+				},
+			},
+		);
+		assert.strictEqual(shtrikhCashierFail?.success, false);
+		assert.strictEqual(shtrikhCashierFail?.status, "CASHIER_RESOLUTION_FAILED");
+
+		let resolverCalledWhenExplicit = false;
+		const shtrikhExplicitNames: string[] = [];
+		const shtrikhExplicitRes = await handleShtrihCall(
+			"fiscal_sale",
+			{
+				totalKopecks: 150000,
+				taxationSystem: "usn_income",
+				vatRate: "vat_none",
+				cashierName: "  Петров Сергей  ",
+			},
+			uuidCtx,
+			{
+				resolveCashierFullNameFn: async () => {
+					resolverCalledWhenExplicit = true;
+					return "НЕ ДОЛЖЕН ВЫЗЫВАТЬСЯ";
+				},
+				printFiscalReceiptFn: async (payload) => {
+					shtrikhExplicitNames.push(payload.tag1021_cashierName);
+					return {
+						success: true,
+						status: "printed",
+						fnSerial: "9999078900005678",
+						fiscalDocumentNumber: "2003",
+						fiscalSign: "0987654322",
+						ofdVerificationUrl: "https://check.ofd.test/2003",
+						receiptIssuedAt: new Date().toISOString(),
+					};
+				},
+			},
+		);
+		assert.strictEqual(shtrikhExplicitRes?.success, true);
+		assert.strictEqual(resolverCalledWhenExplicit, false);
+		assert.deepStrictEqual(shtrikhExplicitNames, ["Петров Сергей"]);
 
 		const osnRes = await handleCallLocalMcpTool(
 			{

@@ -162,8 +162,8 @@ export function buildDeterministicGostCmsTestContainer(
 
 	// 3. X.509 Certificate Mock Fragment (valid ASN.1 sequence representing the cert)
 	const certIssuerStr =
-		params.certificateIssuer ??
-		"CN=Головной Удостоверяющий Центр Минцифры РФ, C=RU";
+		params.certificateIssuer?.trim() ||
+		"CN=TEST-ONLY Local Fixture CA, C=RU";
 	const certSubjectStr = `CN=${params.doctorFullName}, O=Медицинская организация, C=RU`;
 	const certSerialBuf = Buffer.from(
 		params.certificateSerialNumber.replace(/[^a-fA-F0-9]/g, ""),

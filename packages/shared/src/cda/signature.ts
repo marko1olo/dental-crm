@@ -14,6 +14,7 @@ import {
 	validateGostCmsPkcs7Signature,
 } from "../crypto/index.js";
 import { getClinicYear } from "../time/clinicTime.js";
+import { escapeHtml } from "../utils/strings.js";
 
 /**
  * Validates detached CMS PKCS#7 / CAdES-BES signature structure against GOST R 34.10-2012.
@@ -167,6 +168,7 @@ export function createDemonstrationGostSignature(params: {
 	doctorName: string;
 	doctorSnils: string;
 	clinicName: string;
+	certificateIssuer?: string | undefined;
 	isMoSignature?: boolean | undefined;
 	clinicTimezone?: string | undefined;
 	referenceDate?: Date | string | undefined;
@@ -191,7 +193,8 @@ export function createDemonstrationGostSignature(params: {
 		: `CN=${params.doctorName}, SNILS=${params.doctorSnils}, O=${params.clinicName}, C=RU`;
 
 	const issuer =
-		"CN=Головной Удостоверяющий Центр Минцифры РФ (Квалифицированный), O=Минцифры России, C=RU";
+		params.certificateIssuer?.trim() ||
+		"CN=TEST-ONLY Demonstration CA (not for production), O=DENTE Test Sandbox, C=RU";
 
 	const docHash = computeCdaSha256Hex(subject + serialHex + now.toISOString());
 
@@ -265,7 +268,7 @@ export function generateXadesXmlSignatureBlock(
 	sig: DetachedSignature,
 	referenceUri = "",
 ): string {
-	const certIssuer = sig.certificateIssuer || "CN=Головной Удостоверяющий Центр Минцифры РФ, C=RU";
+	const certIssuer = sig.certificateIssuer?.trim() || "";
 	const digestAlg = sig.digestAlgorithmOid || EGISZ_OIDS.GOST_3411_2012_256;
 	const signAlg = sig.algorithmOid || EGISZ_OIDS.GOST_3410_2012_256;
 
@@ -291,12 +294,15 @@ export function generateXadesXmlSignatureBlock(
 	const x509CertTag = certBase64
 		? `\n\t\t\t<ds:X509Certificate>${certBase64}</ds:X509Certificate>`
 		: "";
+	const issuerSerialBlock = certIssuer
+		? `\n\t\t\t<ds:X509IssuerSerial>\n\t\t\t\t<ds:X509IssuerName>${escapeHtml(certIssuer)}</ds:X509IssuerName>\n\t\t\t\t<ds:X509SerialNumber>${escapeHtml(sig.certificateSerialNumber)}</ds:X509SerialNumber>\n\t\t\t</ds:X509IssuerSerial>`
+		: "";
 
-	return `<ds:Signature xmlns:ds="http://www.w3.org/2000/09/xmldsig#" Id="Signature-${sig.certificateSerialNumber}">
+	return `<ds:Signature xmlns:ds="http://www.w3.org/2000/09/xmldsig#" Id="Signature-${escapeHtml(sig.certificateSerialNumber)}">
 	<ds:SignedInfo>
 		<ds:CanonicalizationMethod Algorithm="http://www.w3.org/2001/10/xml-exc-c14n#"/>
 		<ds:SignatureMethod Algorithm="urn:ietf:params:xml:ns:cpxmlsec:algorithms:gostr34102012-gostr34112012-256"/>
-		<ds:Reference URI="${referenceUri}">
+		<ds:Reference URI="${escapeHtml(referenceUri)}">
 			<ds:Transforms>
 				<ds:Transform Algorithm="http://www.w3.org/2000/09/xmldsig#enveloped-signature"/>
 				<ds:Transform Algorithm="http://www.w3.org/2001/10/xml-exc-c14n#"/>
@@ -307,16 +313,12 @@ export function generateXadesXmlSignatureBlock(
 	</ds:SignedInfo>
 	<ds:SignatureValue>${sig.signatureBase64}</ds:SignatureValue>
 	<ds:KeyInfo>
-		<ds:X509Data>${x509CertTag}
-			<ds:X509IssuerSerial>
-				<ds:X509IssuerName>${certIssuer}</ds:X509IssuerName>
-				<ds:X509SerialNumber>${sig.certificateSerialNumber}</ds:X509SerialNumber>
-			</ds:X509IssuerSerial>
-			<ds:X509SubjectName>${sig.certificateSubject}</ds:X509SubjectName>
+		<ds:X509Data>${x509CertTag}${issuerSerialBlock}
+			<ds:X509SubjectName>${escapeHtml(sig.certificateSubject)}</ds:X509SubjectName>
 		</ds:X509Data>
 	</ds:KeyInfo>
 	<ds:Object>
-		<xades:QualifyingProperties xmlns:xades="http://uri.etsi.org/01903/v1.3.2#" Target="#Signature-${sig.certificateSerialNumber}">
+		<xades:QualifyingProperties xmlns:xades="http://uri.etsi.org/01903/v1.3.2#" Target="#Signature-${escapeHtml(sig.certificateSerialNumber)}">
 			<xades:SignedProperties>
 				<xades:SignedSignatureProperties>
 					<xades:SigningTime>${sig.signedAt}</xades:SigningTime>

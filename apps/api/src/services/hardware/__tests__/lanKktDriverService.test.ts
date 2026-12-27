@@ -130,41 +130,118 @@ describe("LanKktDriverService — Statutory Framing, Error Codes & Network Diagn
 		assert.equal(xPacket[2], 0x20); // X-report command code
 	});
 
-	it("should open and close shift with Z-report and X-report on emulator with valid 54-FZ data", async () => {
-		const openRes = await LanKktDriverService.openShift(
-			{ cashierName: "Иванова А. С.", shiftNumber: 42 },
-			{ model: "emulator" },
-		);
-		assert.equal(openRes.success, true);
-		assert.equal(openRes.status, "opened");
-		assert.equal(openRes.shiftNumber, 42);
-		assert.ok(openRes.fiscalDocumentNumber);
+	it("should open and close shift with Z-report and X-report on emulator with explicit FN", async () => {
+		const prevFn = process.env.KKT_FN_SERIAL;
+		process.env.KKT_FN_SERIAL = "0000000000000001";
+		try {
+			const openRes = await LanKktDriverService.openShift(
+				{ cashierName: "Иванова А. С.", shiftNumber: 42 },
+				{ model: "emulator" },
+			);
+			assert.equal(openRes.success, true);
+			assert.equal(openRes.status, "opened");
+			assert.equal(openRes.shiftNumber, 42);
+			assert.equal(openRes.fnSerial, "0000000000000001");
+			assert.ok(openRes.fiscalDocumentNumber);
 
-		const xRes = await LanKktDriverService.printXReport(
-			{ cashierName: "Иванова А. С.", shiftNumber: 42 },
-			{ model: "emulator" },
-		);
-		assert.equal(xRes.success, true);
-		assert.equal(xRes.status, "printed");
+			const xRes = await LanKktDriverService.printXReport(
+				{ cashierName: "Иванова А. С.", shiftNumber: 42 },
+				{ model: "emulator" },
+			);
+			assert.equal(xRes.success, true);
+			assert.equal(xRes.status, "printed");
+			assert.equal(xRes.fnSerial, "0000000000000001");
 
-		const closeRes = await LanKktDriverService.closeShift(
-			{ cashierName: "Иванова А. С.", shiftNumber: 42 },
-			{ model: "emulator" },
-		);
-		assert.equal(closeRes.success, true);
-		assert.equal(closeRes.status, "closed");
-		assert.equal(closeRes.shiftNumber, 42);
-		assert.ok(closeRes.fiscalDocumentNumber);
-		assert.ok(closeRes.fiscalSign);
-		assert.ok(closeRes.qrString?.startsWith("t="));
+			const closeRes = await LanKktDriverService.closeShift(
+				{ cashierName: "Иванова А. С.", shiftNumber: 42 },
+				{ model: "emulator" },
+			);
+			assert.equal(closeRes.success, true);
+			assert.equal(closeRes.status, "closed");
+			assert.equal(closeRes.shiftNumber, 42);
+			assert.equal(closeRes.fnSerial, "0000000000000001");
+			assert.ok(closeRes.fiscalDocumentNumber);
+			assert.ok(closeRes.fiscalSign);
+			assert.ok(closeRes.qrString?.startsWith("t="));
+			assert.ok(closeRes.qrString?.includes("fn=0000000000000001"));
 
-		const zRes = await LanKktDriverService.printZReport(
-			{ cashierName: "Иванова А. С.", shiftNumber: 43 },
-			{ model: "emulator" },
-		);
-		assert.equal(zRes.success, true);
-		assert.equal(zRes.status, "closed");
-		assert.equal(zRes.shiftNumber, 43);
+			const zRes = await LanKktDriverService.printZReport(
+				{ cashierName: "Иванова А. С.", shiftNumber: 43 },
+				{ model: "emulator" },
+			);
+			assert.equal(zRes.success, true);
+			assert.equal(zRes.status, "closed");
+			assert.equal(zRes.shiftNumber, 43);
+		} finally {
+			if (prevFn === undefined) delete process.env.KKT_FN_SERIAL;
+			else process.env.KKT_FN_SERIAL = prevFn;
+		}
+	});
+
+	it("never fabricates phantom FN 9960440302145896 or kktSerialNumber when KKT_FN_SERIAL is unset", async () => {
+		const prevFn = process.env.KKT_FN_SERIAL;
+		const prevOffline = process.env.KKM_FORCE_OFFLINE;
+		const prevPaper = process.env.KKM_OUT_OF_PAPER;
+		delete process.env.KKT_FN_SERIAL;
+		delete process.env.KKM_FORCE_OFFLINE;
+		delete process.env.KKM_OUT_OF_PAPER;
+		try {
+			const status = await LanKktDriverService.checkDeviceStatus({ model: "emulator" });
+			assert.equal(status.fnSerial, "");
+			assert.equal(status.kktSerialNumber, "");
+
+			process.env.KKM_FORCE_OFFLINE = "1";
+			const offlineStatus = await LanKktDriverService.checkDeviceStatus({ model: "emulator" });
+			assert.equal(offlineStatus.fnSerial, "");
+			assert.equal(offlineStatus.kktSerialNumber, "");
+			delete process.env.KKM_FORCE_OFFLINE;
+
+			process.env.KKM_OUT_OF_PAPER = "1";
+			const noPaperStatus = await LanKktDriverService.checkDeviceStatus({ model: "emulator" });
+			assert.equal(noPaperStatus.fnSerial, "");
+			assert.equal(noPaperStatus.kktSerialNumber, "");
+			delete process.env.KKM_OUT_OF_PAPER;
+
+			const openRes = await LanKktDriverService.openShift({ cashierName: "Иванова А. С." }, { model: "emulator" });
+			assert.equal(openRes.fnSerial, "");
+			assert.equal(openRes.qrString, undefined);
+
+			const closeRes = await LanKktDriverService.closeShift({ cashierName: "Иванова А. С." }, { model: "emulator" });
+			assert.equal(closeRes.fnSerial, "");
+			assert.equal(closeRes.qrString, undefined);
+
+			const sampleReceipt = FiscalReceiptFactory.buildFfd12Receipt({
+				patientId: "11111111-1111-1111-1111-111111111111",
+				operationType: "income",
+				taxationSystem: "usn_income",
+				cashierFullName: "Иванова А. С.",
+				totalKopecks: 100000,
+				cashKopecks: 100000,
+				items: [
+					{
+						name: "Консультация",
+						priceKopecks: 100000,
+						quantity: 1,
+						amountKopecks: 100000,
+						method: "full_payment",
+						subject: "service",
+						vatRate: "vat_none",
+						measure: "piece",
+					},
+				],
+			});
+			const printRes = await LanKktDriverService.printFiscalReceipt(sampleReceipt, { model: "emulator" });
+			assert.equal(printRes.fnSerial, "");
+			assert.equal(printRes.ofdVerificationUrl, "");
+			assert.equal(printRes.qrString, undefined);
+		} finally {
+			if (prevFn === undefined) delete process.env.KKT_FN_SERIAL;
+			else process.env.KKT_FN_SERIAL = prevFn;
+			if (prevOffline === undefined) delete process.env.KKM_FORCE_OFFLINE;
+			else process.env.KKM_FORCE_OFFLINE = prevOffline;
+			if (prevPaper === undefined) delete process.env.KKM_OUT_OF_PAPER;
+			else process.env.KKM_OUT_OF_PAPER = prevPaper;
+		}
 	});
 
 	it("encodes Shtrikh-M 0x80/0x82 department byte separately from Table 6 tax1 byte and rejects unknown VAT", () => {

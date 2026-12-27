@@ -169,7 +169,9 @@ describe("Clinical SOAP Revisions, Audit & Print Protocols (clinicalSoapRevision
 			});
 
 			assert.ok(html.includes("informed-consent-a4-sheet"));
-			assert.ok(html.includes("№ ЛО41-01137-77/00368421"));
+			assert.ok(html.includes("________________"));
+			assert.equal(html.includes("ЛО41-01137-77"), false);
+			assert.equal(html.includes("ДЕНТЕ МЕДИКАЛ ГРУПП"), false);
 			assert.ok(html.includes("Иванова Мария Петровна"));
 			assert.ok(html.includes("Прохоров Константин Игоревич"));
 			assert.ok(html.includes("K04.0 Пульпит"));

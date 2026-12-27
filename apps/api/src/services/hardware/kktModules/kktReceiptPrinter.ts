@@ -361,7 +361,7 @@ export async function printKktFiscalReceipt(
 		}
 
 		if (cfg.model === "emulator") {
-			const fnSerial = fallbackFn || "9960440302145896";
+			const fnSerial = fallbackFn?.trim() || "";
 			const fiscalDocNumber = "1001";
 			const fiscalSign = "1234567890";
 			return {
@@ -370,21 +370,27 @@ export async function printKktFiscalReceipt(
 				fnSerial,
 				fiscalDocumentNumber: fiscalDocNumber,
 				fiscalSign,
-				ofdVerificationUrl: FiscalReceiptFactory.buildOfdUrl({
-					fn: fnSerial,
-					fd: fiscalDocNumber,
-					fpd: fiscalSign,
-					amountKopecks: receipt.totalKopecks,
-					operationType: receipt.tag1054_operationType === 2 ? "income_return" : "income",
-				}),
-				qrString: Fiscal54FzService.generate54FzQrString({
-					issuedAt: now,
-					totalRub: kopecksToRubles(receipt.totalKopecks),
-					fnSerial,
-					fiscalDocNumber,
-					fiscalSign,
-					operationType: receipt.tag1054_operationType,
-				}),
+				ofdVerificationUrl: fnSerial
+					? FiscalReceiptFactory.buildOfdUrl({
+							fn: fnSerial,
+							fd: fiscalDocNumber,
+							fpd: fiscalSign,
+							amountKopecks: receipt.totalKopecks,
+							operationType: receipt.tag1054_operationType === 2 ? "income_return" : "income",
+						})
+					: "",
+				...(fnSerial
+					? {
+							qrString: Fiscal54FzService.generate54FzQrString({
+								issuedAt: now,
+								totalRub: kopecksToRubles(receipt.totalKopecks),
+								fnSerial,
+								fiscalDocNumber,
+								fiscalSign,
+								operationType: receipt.tag1054_operationType,
+							}),
+						}
+					: {}),
 				receiptIssuedAt: now.toISOString(),
 			};
 		}

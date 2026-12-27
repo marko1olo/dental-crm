@@ -458,6 +458,7 @@ export function createDeterministicGostCmsTestSignature(params: {
 	doctorFullName: string;
 	doctorSnils?: string | undefined;
 	clinicName?: string | undefined;
+	certificateIssuer?: string | undefined;
 	signatureType?: DigitalSignatureType | undefined;
 	signedAtIso?: string | undefined;
 	clinicTimezone?: string | null | undefined;
@@ -479,7 +480,8 @@ export function createDeterministicGostCmsTestSignature(params: {
 			.toUpperCase();
 
 	const issuer =
-		"CN=Головной Удостоверяющий Центр Минцифры РФ (Квалифицированный), O=Минцифры России, C=RU";
+		params.certificateIssuer?.trim() ||
+		"CN=TEST-ONLY Local Fixture CA (not for production), O=DENTE Test Sandbox, C=RU";
 	const subject = `CN=${params.doctorFullName}, O=${params.clinicName ?? "Стоматологическая клиника ДЕНТЕ"}, C=RU`;
 
 	const derBuf = buildDeterministicGostCmsTestContainer({

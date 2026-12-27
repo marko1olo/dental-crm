@@ -543,14 +543,14 @@ export function renderUkepDigitalSignatureBlock(ukep: UkepDigitalSignaturePayloa
 	if (!ukep || (!ukep.cryptoSignaturePkcs7 && !ukep.certificateSerialNumber && !ukep.certificateThumbprint)) {
 		return "";
 	}
-	const doctor = escapeHtml(ukep.doctorFullName || "Врач-специалист");
-	const serial = escapeHtml(ukep.certificateSerialNumber || (ukep.certificateThumbprint ? String(ukep.certificateThumbprint).slice(0, 16).toUpperCase() : ""));
-	const issuer = escapeHtml(ukep.certificateIssuer || "Головной УЦ Минцифры России (ГОСТ Р 34.10-2012)");
-	const validFrom = escapeHtml(ukep.certificateValidFrom || "");
-	const validTo = escapeHtml(ukep.certificateValidTo || "");
-	const signedAt = escapeHtml(ukep.signedAt || new Date().toISOString());
-	const algorithm = escapeHtml(ukep.signatureAlgorithm || "ГОСТ Р 34.10-2012 (256 бит)");
-	const docId = escapeHtml(ukep.egiszDocumentId || "");
+	const doctor = escapeHtml(ukep.doctorFullName?.trim() || "—");
+	const serial = escapeHtml(ukep.certificateSerialNumber?.trim() || (ukep.certificateThumbprint ? String(ukep.certificateThumbprint).slice(0, 16).toUpperCase() : ""));
+	const issuer = escapeHtml(ukep.certificateIssuer?.trim() || "");
+	const validFrom = escapeHtml(ukep.certificateValidFrom?.trim() || "");
+	const validTo = escapeHtml(ukep.certificateValidTo?.trim() || "");
+	const signedAt = escapeHtml(ukep.signedAt?.trim() || "");
+	const algorithm = escapeHtml(ukep.signatureAlgorithm?.trim() || "");
+	const docId = escapeHtml(ukep.egiszDocumentId?.trim() || "");
 
 	return `
     <div style="margin-top:10px; border:1.5px solid #0284c7; background:#f0f9ff; border-radius:4px; padding:6px 8px; font-family:'PT Astra Sans', Arial, sans-serif; font-size:7pt; color:#0f172a; line-height:1.25; display:flex; justify-content:space-between; align-items:center; gap:8px;">
@@ -564,10 +564,10 @@ export function renderUkepDigitalSignatureBlock(ukep: UkepDigitalSignaturePayloa
         <div style="display:grid; grid-template-columns:1fr 1fr; gap:3px;">
           <div>Владелец сертификата: <strong>${doctor}</strong> ${ukep.doctorSnils ? `(СНИЛС: ${escapeHtml(ukep.doctorSnils)})` : ""}</div>
           <div>Сертификат: <strong>${serial}</strong></div>
-          <div>Удостоверяющий центр: <strong>${issuer}</strong></div>
-          <div>Срок действия: с <strong>${validFrom}</strong> по <strong>${validTo}</strong></div>
-          <div>Дата и время подписания: <strong>${signedAt}</strong></div>
-          <div>Алгоритм ЭП: <strong>${algorithm}</strong> (ID РЭМД: ${docId})</div>
+          ${issuer ? `<div>Удостоверяющий центр: <strong>${issuer}</strong></div>` : ""}
+          ${validFrom && validTo ? `<div>Срок действия: с <strong>${validFrom}</strong> по <strong>${validTo}</strong></div>` : ""}
+          ${signedAt ? `<div>Дата и время подписания: <strong>${signedAt}</strong></div>` : ""}
+          ${algorithm || docId ? `<div>${algorithm ? `Алгоритм ЭП: <strong>${algorithm}</strong>` : ""}${docId ? `${algorithm ? " " : ""}(ID РЭМД: ${docId})` : ""}</div>` : ""}
         </div>
       </div>
       <div style="width:58px; height:58px; border:1px solid #0284c7; background:#ffffff; border-radius:3px; padding:2px; display:flex; flex-direction:column; align-items:center; justify-content:center; text-align:center; flex-shrink:0;">
