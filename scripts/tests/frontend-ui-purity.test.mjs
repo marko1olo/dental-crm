@@ -13,8 +13,10 @@ import { dirname, join, resolve } from "node:path";
 import test from "node:test";
 import { fileURLToPath } from "node:url";
 import { scanWebUiTree } from "../check-ui-purity.mjs";
+import { FORBIDDEN_CLINICAL_UI_PATTERNS } from "../check-i18n.mjs";
 import {
 	ALL_UI_PURITY_RULE_KEYS,
+	EXTENDED_HARDCODED_BRAND_UI_RE,
 	scanApiDtoZeroFallbackMissingField,
 	scanCockpitPatientPropMismatch,
 	scanCssTealDarkTextWithoutDarkOverride,
@@ -22,6 +24,7 @@ import {
 	scanDarkWatermarkOverrideCss,
 	scanDenteButtonGhostWithBg,
 	scanDenteButtonHAutoWithoutMultiline,
+	scanExtendedHardcodedBrandUi,
 	scanHardcodedRuPluralNoun,
 	scanHookInlineArrowFallbackInDeps,
 	scanJsxColonMissingSpace,
@@ -1204,4 +1207,125 @@ test("Guard-Hardener V13: primary_text_on_primary_bg and hidden_money_label_mobi
 			.filter((h) => h.rule === "hidden_money_label_mobile"),
 		[],
 	);
+});
+
+test("Guard-Hardener V16: ui_hardcoded_brand_extended + check-i18n brand guard catch brands with 0 FP on *.max*, matchers, aliases, speech dicts, comments & tests", () => {
+	// 1. Positives across all extended brands & visible JSX/prop surfaces
+	const dirtyBrandUi = `
+		export const CATALOG = [
+			{ nameRu: "Коронка Prettau", desc: "Цирконий Katana ML" },
+			{ label: "Керамика IPS e.max", subtitle: "Фиксация на Variolink Esthetic" },
+			{ description: "Временная конструкция Protemp 4", stageName: "Элайнеры Spark Aligners" },
+			{ clinicalDescription: "Цельнокерамическая вкладка e.max Press" },
+		];
+		export const View = () => (
+			<div>
+				<span>Цирконий и E-max</span>
+				<button title="Выбрать e.max" aria-label="Коронка Katana" placeholder="Например: Protemp">Выбрать</button>
+			</div>
+		);
+	`;
+	const posHits = scanExtendedHardcodedBrandUi("apps/web/src/components/lab/DirtyBrand.tsx", dirtyBrandUi);
+	const matchedBrands = new Set(posHits.map((h) => h.brand.toLowerCase()));
+	for (const expected of ["prettau", "katana ml", "ips e.max", "variolink", "protemp", "spark aligners", "e.max", "e-max"]) {
+		assert.ok(matchedBrands.has(expected), `Expected brand "${expected}" in ${JSON.stringify([...matchedBrands])}`);
+	}
+	assert.equal(posHits.length, 11, `Expected 11 distinct visible brand hits, got: ${JSON.stringify(posHits)}`);
+
+	// 2. Template literal & string concat catch brand text without matching JS member expressions
+	const tplHits = scanExtendedHardcodedBrandUi(
+		"apps/web/src/components/treatment-plans/Auto.ts",
+		'export const mk = (num: number, lease: { maxOfflineReceipts: number }) => ({ customTitle: "Коронка Prettau " + num, title: `Лимит ${lease.maxOfflineReceipts} · винир e.max` });',
+	);
+	assert.equal(tplHits.length, 2, `Expected 2 concat/template brand hits, got: ${JSON.stringify(tplHits)}`);
+
+	// 3. Negatives: JS member properties, .includes/.test matchers, aliases/keywords (incl. nested label descriptors), comments, tests, speech dicts
+	const cleanCode = `
+		// Prettau, Katana ML, IPS e.max, e.max, e-max, Spark Aligners, Variolink, Protemp
+		/* E.max комментарий не считается UI */
+		export const MATCHERS = {
+			aliases: ["e.max", "IPS e.max", "Katana", "Spark Aligners", { label: "e.max", text: "Prettau" }],
+			keywords: ["prettau", "e.max", "katana", "variolink"],
+			patterns: ["protemp", "e-max"],
+			synonyms: ["Prettau"],
+		};
+		export function checkState(
+			lease: { maxOfflineReceipts: number },
+			filterState: { maxSharpness: boolean },
+			estimatedIsqScore: { maxIsq: number },
+			state: { maximizedViewport: string },
+			raw: string,
+		) {
+			const matched = raw.includes("e.max") || raw.includes("e-max") || /prettau/i.test(raw);
+			const logMatch = raw.includes({ title: "e.max" }.title);
+			const limit = lease.maxOfflineReceipts + estimatedIsqScore.maxIsq;
+			const sharp = filterState.maxSharpness;
+			const vp = state.maximizedViewport;
+			return (
+				<div data-ok={matched && logMatch} title={raw.includes("e.max") ? "Керамика" : "Цирконий"}>
+					<span>{limit}</span>
+					<span>{String(sharp)}</span>
+					<span>{vp}</span>
+					<span>{\`Лимит чеков: \${lease.maxOfflineReceipts}\`}</span>
+					<span>{raw.includes("Katana") ? "Цирконий" : "Керамика"}</span>
+					<span>Диоксид циркония и прессованная керамика</span>
+				</div>
+			);
+		}
+	`;
+	assert.deepEqual(
+		scanExtendedHardcodedBrandUi("apps/web/src/components/lab/CleanBrand.tsx", cleanCode),
+		[],
+	);
+	for (const exemptPath of [
+		"apps/web/src/components/lab/__tests__/DirtyBrand.test.tsx",
+		"apps/api/src/speech/dentalSpeechPostProcessor.ts",
+		"apps/api/src/speech/dentalStylesAndPhonetics.ts",
+		"packages/shared/src/ai/dentalSpeechPostProcessor.ts",
+		"apps/web/src/components/catalog/pricelist/servicePricelist/clinicalSynonymsSurgery.ts",
+	]) {
+		assert.deepEqual(
+			scanExtendedHardcodedBrandUi(exemptPath, dirtyBrandUi),
+			[],
+			`Exempt path ${exemptPath} must produce 0 findings`,
+		);
+	}
+
+	// 4. Regex unit check on the 4 exact *.max* JS property patterns
+	for (const expr of [
+		"lease.maxOfflineReceipts",
+		"filterState.maxSharpness",
+		"estimatedIsqScore.maxIsq",
+		"state.maximizedViewport",
+		"example.max",
+		"e.max_score",
+	]) {
+		assert.equal(EXTENDED_HARDCODED_BRAND_UI_RE.test(expr), false, `Must NOT match JS identifier "${expr}"`);
+	}
+
+	// 5. check-i18n.mjs dictionary brand rule parity (pos + neg)
+	const i18nBrandRule = FORBIDDEN_CLINICAL_UI_PATTERNS.find((p) => p.id === "hardcoded_implant_brand");
+	assert.ok(i18nBrandRule, "Missing hardcoded_implant_brand in FORBIDDEN_CLINICAL_UI_PATTERNS");
+	for (const badVal of [
+		"Коронка Prettau",
+		"Диоксид циркония Katana",
+		"Цирконий Katana ML",
+		"Керамика IPS e.max",
+		"Вкладка e.max",
+		"Винир E-max",
+		"Элайнеры Spark Aligners",
+		"Цемент Variolink Esthetic",
+		"Временная коронка Protemp 4",
+	]) {
+		assert.equal(i18nBrandRule.regex.test(badVal), true, `check-i18n must catch "${badVal}"`);
+	}
+	for (const cleanVal of [
+		"Диоксид циркония",
+		"Прессованная керамика",
+		"lease.maxOfflineReceipts",
+		"state.maximizedViewport",
+		"example.max",
+	]) {
+		assert.equal(i18nBrandRule.regex.test(cleanVal), false, `check-i18n must NOT false-positive on "${cleanVal}"`);
+	}
 });

@@ -75,6 +75,7 @@ import {
 	scanDarkWatermarkOverrideCss,
 	scanDenteButtonGhostWithBg,
 	scanDenteButtonHAutoWithoutMultiline,
+	scanExtendedHardcodedBrandUi,
 	scanHardcodedRuPluralNoun,
 	scanHookInlineArrowFallbackInDeps,
 	scanJsxColonMissingSpace,
@@ -4202,6 +4203,7 @@ const ROT058_RULE_META = {
 	unscoped_dente_localstorage_key: { rule: "ANTI_BLIND_UNSCOPED_DENTE_LOCALSTORAGE_KEY", severity: "HIGH", gateKey: "SECURITY_AND_MED_REDLINES" },
 	hardcoded_fiscal_owner_or_tax_system: { rule: "ANTI_BLIND_HARDCODED_FISCAL_OWNER_OR_TAX_SYSTEM", severity: "HIGH", gateKey: "BACKEND_ROT_INQUISITION" },
 	local_brand_preset_clone_outside_shared: { rule: "ANTI_BLIND_LOCAL_BRAND_PRESET_CLONE", severity: "HIGH", gateKey: "UI_COPY_AND_BUTTON_PURITY" },
+	ui_hardcoded_brand_extended: { rule: "ANTI_BLIND_HARDCODED_BRAND_UI", severity: "HIGH", gateKey: "UI_COPY_AND_BUTTON_PURITY" },
 	// Guard-Hardener Wave 9 Order 804n Semantic Rules
 	order_804n_fake_subcode: { rule: "ANTI_BLIND_ORDER_804N_FAKE_SUBCODE", severity: "CRITICAL", gateKey: "MOCK_DEFAULTS" },
 	order_804n_semantic_mismatch: { rule: "ANTI_BLIND_ORDER_804N_SEMANTIC_MISMATCH", severity: "HIGH", gateKey: "MOCK_DEFAULTS" },
@@ -4386,6 +4388,9 @@ export function checkRot058AstDiffGuards(diffText, io = {}) {
 			rawFindings.push(...scanFetchManualContentLengthWithoutDuplex(file, scanText));
 			rawFindings.push(...scanMetaGraphApiSunsetV21(scanText, file));
 			rawFindings.push(...scanOrder804nSemanticErrors(scanText, file));
+			if (file.startsWith("packages/shared/src/")) {
+				rawFindings.push(...scanExtendedHardcodedBrandUi(file, scanText));
+			}
 			if (file.startsWith("apps/api/src/")) {
 				rawFindings.push(...scanUnboundedHotTableSelect(file, scanText));
 				rawFindings.push(...scanDrizzleUnaliasedCorrelatedSubquery(file, scanText));
@@ -4435,6 +4440,7 @@ export function checkRot058AstDiffGuards(diffText, io = {}) {
 				rawFindings.push(...scanZodSafeParseSilentEmptyFallback(file, scanText));
 				rawFindings.push(...scanUnscopedDenteLocalStorageKey(file, scanText));
 				rawFindings.push(...scanLocalBrandPresetCloneOutsideShared(scanText, file));
+				rawFindings.push(...scanExtendedHardcodedBrandUi(file, scanText));
 				rawFindings.push(...scanOrder804nSemanticErrors(scanText, file));
 				if (scanText.includes("secretKey") || scanText.includes("settingKey")) {
 					rawFindings.push(...scanVaultSecretKeySplitBrain(file, scanText, loadVaultContext()));
@@ -6488,6 +6494,9 @@ export function runSelfTest() {
 		["hardcoded_fiscal_owner_or_tax_system neg", checkRot058AstDiffGuards(mkDiff("apps/api/src/services/pay.ts", ['export const cfg = { fiscalizationOwner: resolved.owner, taxSystem: resolved.taxSystem };']), noDiskIo).length === 0],
 		["local_brand_preset_clone_outside_shared pos", checkRot058AstDiffGuards(mkDiff("apps/web/src/components/visit/Preset.ts", ['export const P = { name: "Имплантат Osstem TS III" };']), noDiskIo).some((v) => v.pattern.rule === "ANTI_BLIND_LOCAL_BRAND_PRESET_CLONE")],
 		["local_brand_preset_clone_outside_shared neg", checkRot058AstDiffGuards(mkDiff("apps/web/src/components/visit/Preset.ts", ['export const P = { name: "Имплантат титановый SLA" };']), noDiskIo).length === 0],
+		// Guard-Hardener V16 self-test checks
+		["ui_hardcoded_brand_extended pos", checkRot058AstDiffGuards(mkDiff("apps/web/src/components/lab/NewCard.tsx", ['export const C = () => <span>Коронка Prettau e.max</span>;']), noDiskIo).some((v) => v.pattern.rule === "ANTI_BLIND_HARDCODED_BRAND_UI")],
+		["ui_hardcoded_brand_extended neg", checkRot058AstDiffGuards(mkDiff("apps/web/src/components/lab/NewCard.tsx", ['export const C = (s: { maxIsq: number; raw: string }) => s.raw.includes("e.max") ? <span>{s.maxIsq}</span> : null;']), noDiskIo).length === 0],
 		// Wave 9 Order 804n self-test checks
 		["order_804n_fake_subcode pos", checkRot058AstDiffGuards(mkDiff("apps/api/src/services/inventory/bomSeeds/bad.ts", ['export const B = { serviceCode: "A16.07.030.004" };']), noDiskIo).some((v) => v.pattern.rule === "ANTI_BLIND_ORDER_804N_FAKE_SUBCODE")],
 		["order_804n_semantic_mismatch pos", checkRot058AstDiffGuards(mkDiff("apps/web/src/components/visit/Bad.ts", ['export const S = { code: "A11.07.012", title: "Анестезия инфильтрационная" };']), noDiskIo).some((v) => v.pattern.rule === "ANTI_BLIND_ORDER_804N_SEMANTIC_MISMATCH")],

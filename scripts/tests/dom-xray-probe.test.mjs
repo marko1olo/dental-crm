@@ -1193,3 +1193,191 @@ test("Guard-Hardener V15: DenteInput nested absolute onClear/onVoice (0 FP + rea
 		await browser.close();
 	}
 });
+
+test("Guard-Hardener V16: bare SVG button (Sparkles / close [X] / aria-hidden svg) blocks X-Ray via ICON_BUTTON_NO_LABEL while aria-label, title, and aria-labelledby pass", async () => {
+	const executablePath = resolveBrowserBin();
+	const browser = await chromium.launch({
+		headless: true,
+		...(executablePath ? { executablePath } : {}),
+		args: ["--no-sandbox", "--disable-setuid-sandbox", "--disable-gpu"],
+	});
+
+	try {
+		const page = await browser.newPage({ viewport: { width: 390, height: 844 } });
+		await page.setContent(`
+			<!doctype html>
+			<html lang="ru">
+			<body style="margin:0;padding:16px;background:#ffffff;color:#0f172a;font-family:sans-serif;">
+				<main>
+					<span id="copilot-lbl">Спросить ассистента</span>
+					<button id="bare-sparkles" type="button" style="width:44px;height:44px;display:inline-flex;align-items:center;justify-content:center;">
+						<svg width="16" height="16" viewBox="0 0 16 16"><path d="M8 1l2 5 5 2-5 2-2 5-2-5-5-2 5-2z" fill="#0f766e" /></svg>
+					</button>
+					<button id="bare-close" type="button" data-testid="modal-close" style="width:44px;height:44px;display:inline-flex;align-items:center;justify-content:center;">
+						<svg aria-hidden="true" width="16" height="16" viewBox="0 0 16 16"><path d="M3 3l10 10M13 3l-10 10" stroke="#0f172a" stroke-width="1.5" /></svg>
+					</button>
+					<button id="ok-aria" type="button" aria-label="Спросить ассистента" style="width:44px;height:44px;display:inline-flex;align-items:center;justify-content:center;">
+						<svg width="16" height="16" viewBox="0 0 16 16"><circle cx="8" cy="8" r="5" fill="#0f766e" /></svg>
+					</button>
+					<button id="ok-title" type="button" title="Закрыть" style="width:44px;height:44px;display:inline-flex;align-items:center;justify-content:center;">
+						<svg width="16" height="16" viewBox="0 0 16 16"><circle cx="8" cy="8" r="5" fill="#0f172a" /></svg>
+					</button>
+					<button id="ok-labelledby" type="button" aria-labelledby="copilot-lbl" style="width:44px;height:44px;display:inline-flex;align-items:center;justify-content:center;">
+						<svg width="16" height="16" viewBox="0 0 16 16"><circle cx="8" cy="8" r="5" fill="#0f766e" /></svg>
+					</button>
+					<input id="chk-ok" type="checkbox" />
+				</main>
+			</body>
+			</html>
+		`);
+		const dirty = await page.evaluate(runDomXrayProbeInPage, { isMobile: true, theme: "light" });
+		const badSelectors = dirty.iconButtonsMissingLabel.map((b) => b.selector);
+		assert.equal(dirty.iconButtonsMissingLabelCount, 2, `Expected ONLY #bare-sparkles and #bare-close to fail, got: ${JSON.stringify(badSelectors)}`);
+		assert.ok(badSelectors.some((s) => s.includes("#bare-sparkles")));
+		assert.ok(badSelectors.some((s) => s.includes("#bare-close")));
+		const report = evaluateDomXrayReport(dirty, { state: "lab_390_light" });
+		assert.equal(report.passed, false);
+		assert.ok(report.blockers.some((b) => b.code === "ICON_BUTTON_NO_LABEL"));
+
+		await page.setContent(`
+			<!doctype html>
+			<html lang="ru">
+			<body style="margin:0;padding:16px;background:#ffffff;color:#0f172a;font-family:sans-serif;">
+				<main>
+					<span id="copilot-lbl-clean">Спросить ассистента</span>
+					<button id="ok-aria-2" type="button" aria-label="Спросить ассистента" style="width:44px;height:44px;display:inline-flex;align-items:center;justify-content:center;">
+						<svg width="16" height="16" viewBox="0 0 16 16"><circle cx="8" cy="8" r="5" fill="#0f766e" /></svg>
+					</button>
+					<button id="ok-title-2" type="button" title="Закрыть" style="width:44px;height:44px;display:inline-flex;align-items:center;justify-content:center;">
+						<svg width="16" height="16" viewBox="0 0 16 16"><circle cx="8" cy="8" r="5" fill="#0f766e" /></svg>
+					</button>
+					<button id="ok-labelledby-2" type="button" aria-labelledby="copilot-lbl-clean" style="width:44px;height:44px;display:inline-flex;align-items:center;justify-content:center;">
+						<svg width="16" height="16" viewBox="0 0 16 16"><circle cx="8" cy="8" r="5" fill="#0f766e" /></svg>
+					</button>
+					<input id="chk-ok-2" type="checkbox" />
+				</main>
+			</body>
+			</html>
+		`);
+		const clean = await page.evaluate(runDomXrayProbeInPage, { isMobile: true, theme: "light" });
+		assert.equal(clean.iconButtonsMissingLabelCount, 0);
+		const cleanReport = evaluateDomXrayReport(clean, { state: "lab_390_light" });
+		assert.equal(cleanReport.blockers.some((b) => b.code === "ICON_BUTTON_NO_LABEL"), false);
+	} finally {
+		await browser.close();
+	}
+});
+
+test("Guard-Hardener V16: input innerW must NOT double-subtract pl-10/pr-10 padding on DenteInput (pos + neg in Chromium)", async () => {
+	const executablePath = resolveBrowserBin();
+	const browser = await chromium.launch({
+		headless: true,
+		...(executablePath ? { executablePath } : {}),
+		args: ["--no-sandbox", "--disable-setuid-sandbox", "--disable-gpu"],
+	});
+
+	try {
+		const page = await browser.newPage({ viewport: { width: 1280, height: 720 } });
+		await page.setContent(`
+			<!doctype html>
+			<html lang="ru">
+			<body style="margin:0;padding:16px;background:#ffffff;color:#0f172a;font-family:sans-serif;">
+				<main>
+					<input id="dente-fit" type="text" placeholder="Поиск" style="width:213px;height:36px;padding:0 40px;border:1px solid #cbd5e1;box-sizing:border-box;font-size:14px;" />
+					<input id="dente-fit-val" type="text" value="Иванов И." style="width:213px;height:36px;padding:0 40px;border:1px solid #cbd5e1;box-sizing:border-box;font-size:14px;" />
+					<input id="dente-clip-ph" type="text" placeholder="Очень длинная подсказка поля" style="width:213px;height:36px;padding:0 40px;border:1px solid #cbd5e1;box-sizing:border-box;font-size:14px;" />
+					<input id="dente-clip-val" type="text" value="Слишком длинное значение поля" style="width:213px;height:36px;padding:0 40px;border:1px solid #cbd5e1;box-sizing:border-box;font-size:14px;" />
+					<input id="dente-date-clip" type="date" placeholder="Очень длинная подсказка даты" style="width:213px;height:36px;padding:0 40px;border:1px solid #cbd5e1;box-sizing:border-box;font-size:14px;" />
+				</main>
+			</body>
+			</html>
+		`);
+		const metrics = await page.evaluate(runDomXrayProbeInPage, { isMobile: false, theme: "light" });
+		assert.equal(
+			metrics.placeholderClipping.some((p) => p.selector.includes("#dente-fit")),
+			false,
+			`Fitting placeholder on 213px pl-10/pr-10 DenteInput must NOT false-positive (old bug computed 51px!): ${JSON.stringify(metrics.placeholderClipping)}`,
+		);
+		assert.equal(
+			metrics.inputValueClipped.some((p) => p.selector.includes("#dente-fit-val")),
+			false,
+			`Fitting value on 213px pl-10/pr-10 DenteInput must NOT false-positive: ${JSON.stringify(metrics.inputValueClipped)}`,
+		);
+		const clippedPh = metrics.placeholderClipping.find((p) => p.selector.includes("#dente-clip-ph"));
+		assert.ok(clippedPh, `Long placeholder on 213px pl-10/pr-10 DenteInput MUST fail, got: ${JSON.stringify(metrics.placeholderClipping)}`);
+		assert.equal(clippedPh.availableWidthPx, 131, `Expected true availableWidthPx=131 (213-2-80), got ${clippedPh.availableWidthPx}`);
+		const clippedVal = metrics.inputValueClipped.find((p) => p.selector.includes("#dente-clip-val"));
+		assert.ok(clippedVal, `Long value on 213px pl-10/pr-10 DenteInput MUST fail, got: ${JSON.stringify(metrics.inputValueClipped)}`);
+		assert.equal(clippedVal.availableWidthPx, 131, `Expected true availableWidthPx=131 (213-2-80), got ${clippedVal.availableWidthPx}`);
+		const clippedDate = metrics.placeholderClipping.find((p) => p.selector.includes("#dente-date-clip"));
+		assert.ok(clippedDate, "Long placeholder on padded date input must still be caught");
+		assert.equal(clippedDate.availableWidthPx, 131, `Expected date availableWidthPx=131 (213-2-80), got ${clippedDate.availableWidthPx}`);
+	} finally {
+		await browser.close();
+	}
+});
+
+test("Guard-Hardener V16: glassmorphic .topbar (rgba 0.7 + backdrop-filter) slicing scrolled search input and mobile subheader (pos + neg in Chromium)", async () => {
+	const executablePath = resolveBrowserBin();
+	const browser = await chromium.launch({
+		headless: true,
+		...(executablePath ? { executablePath } : {}),
+		args: ["--no-sandbox", "--disable-setuid-sandbox", "--disable-gpu"],
+	});
+
+	try {
+		const page = await browser.newPage({ viewport: { width: 1440, height: 900 } });
+		await page.setContent(`
+			<!doctype html>
+			<html lang="ru">
+			<body style="margin:0;background:#ffffff;color:#0f172a;font-family:sans-serif;">
+				<header class="topbar" style="position:fixed;top:36px;left:280px;width:1160px;height:48px;background:rgba(255,255,255,0.72);backdrop-filter:blur(12px);z-index:25;border-bottom:1px solid #e2e8f0;box-sizing:border-box;">Topbar</header>
+				<main style="margin-left:280px;padding-top:63px;height:1400px;">
+					<input id="settings-search-sliced" type="text" placeholder="Поиск настроек" style="width:360px;height:36px;box-sizing:border-box;padding:0 12px;" />
+				</main>
+			</body>
+			</html>
+		`);
+		const pcDirty = await page.evaluate(runDomXrayProbeInPage, { isMobile: false, theme: "light" });
+		assert.ok(
+			pcDirty.stickyHeaderSlices.some((s) => s.reason === "HEADER_SLICES_CONTENT" && s.targetSelector.includes("#settings-search-sliced")),
+			`Glassmorphic header.topbar must catch sliced search input (top=63 < bottom=84), got: ${JSON.stringify(pcDirty.stickyHeaderSlices)}`,
+		);
+		const pcReport = evaluateDomXrayReport(pcDirty, { state: "clinic_inn_empty_1440" });
+		assert.ok(pcReport.blockers.some((b) => b.code === "STICKY_HEADER_SLICES_CONTENT"));
+
+		await page.setViewportSize({ width: 390, height: 844 });
+		await page.setContent(`
+			<!doctype html>
+			<html lang="ru">
+			<body style="margin:0;background:#ffffff;color:#0f172a;font-family:sans-serif;">
+				<header class="topbar" style="position:fixed;top:0;left:0;width:390px;height:52px;background:rgba(255,255,255,0.65);backdrop-filter:blur(12px);z-index:25;border-bottom:1px solid #e2e8f0;box-sizing:border-box;">Topbar</header>
+				<div data-testid="mobile-settings-detail-subheader" style="position:relative;margin-top:17px;width:390px;height:53px;background:#fff;border-bottom:1px solid #e2e8f0;z-index:20;display:flex;align-items:center;justify-content:space-between;box-sizing:border-box;">
+					<span>Назад</span><span>Клиника</span>
+				</div>
+			</body>
+			</html>
+		`);
+		const mobDirty = await page.evaluate(runDomXrayProbeInPage, { isMobile: true, theme: "light" });
+		assert.ok(
+			mobDirty.stickyHeaderSlices.some((s) => s.targetSelector.includes("mobile-settings-detail-subheader")),
+			`Glassmorphic header.topbar must catch sliced mobile-settings-detail-subheader (top=17 < bottom=52), got: ${JSON.stringify(mobDirty.stickyHeaderSlices)}`,
+		);
+
+		await page.setContent(`
+			<!doctype html>
+			<html lang="ru">
+			<body style="margin:0;background:#ffffff;color:#0f172a;font-family:sans-serif;">
+				<header class="topbar" style="position:fixed;top:0;left:0;width:390px;height:52px;background:rgba(255,255,255,0.65);backdrop-filter:blur(12px);z-index:25;border-bottom:1px solid #e2e8f0;box-sizing:border-box;">Topbar</header>
+				<div data-testid="mobile-settings-detail-subheader" style="position:relative;margin-top:52px;width:390px;height:53px;background:#fff;border-bottom:1px solid #e2e8f0;z-index:20;display:flex;align-items:center;justify-content:space-between;box-sizing:border-box;">
+					<span>Назад</span><span>Клиника</span>
+				</div>
+			</body>
+			</html>
+		`);
+		const mobClean = await page.evaluate(runDomXrayProbeInPage, { isMobile: true, theme: "light" });
+		assert.equal(mobClean.stickyHeaderSlicesCount, 0, `Clean subheader below glassmorphic topbar must have 0 FP, got: ${JSON.stringify(mobClean.stickyHeaderSlices)}`);
+	} finally {
+		await browser.close();
+	}
+});

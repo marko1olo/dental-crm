@@ -235,7 +235,7 @@ export const FORBIDDEN_CLINICAL_UI_PATTERNS = [
 	},
 	{
 		id: "hardcoded_implant_brand",
-		regex: /(?<![\p{L}\p{N}_])(?:Osstem|Straumann|Bio-Oss|Articaini|Katana\s*ML)(?![\p{L}\p{N}_])/iu,
+		regex: /(?<![\p{L}\p{N}_.])(?:Osstem|Straumann|Bio-Oss|Articaini|Prettau|Katana(?:\s*ML)?|IPS\s+e[.\-]?max|e[.\-]max|Spark\s+Aligners|Variolink|Protemp)(?![\p{L}\p{N}_])/iu,
 		reason: "Запрещённый зашитый бренд импланта/материала в словаре UI",
 	},
 	{

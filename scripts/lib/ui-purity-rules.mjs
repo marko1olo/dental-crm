@@ -201,6 +201,9 @@ export const UI_PURITY_GUIDANCE = {
 	hidden_money_label_mobile:
 		"[ЧТО НАРУШЕНО] Критический финансовый показатель («Себестоимость», «Маржа», «Итого», «Цена», «Долг», «Выручка») скрыт на мобильном через `hidden sm:inline` / `hidden md:inline` без мобильного дубля `sm:hidden`/`md:hidden`! -> " +
 		"[КАК ЧИНИТЬ] Покажи показатель в компактной строке на 390×844 (например, flex-wrap) вместо скрытия.",
+	ui_hardcoded_brand_extended:
+		"[ЧТО НАРУШЕНО] В видимой UI/UX-строке найден зашитый коммерческий бренд материала/системы (`Prettau`, `Katana`, `IPS e.max`, `e.max`, `e-max`, `Spark Aligners`, `Variolink`, `Protemp`) (Мандат 8x/8ap). -> " +
+		"[КАК ЧИНИТЬ] Используй брендонезависимое клиническое описание («Диоксид циркония», «Прессованная керамика», «Дисиликат лития», «Прозрачные элайнеры», «Композитный цемент», «Бис-акриловый композит») либо выноси бренд в каталог клиники/данные БД. Внутренние `.includes()`, `aliases`, `keywords`, словари речи и JS-свойства (`lease.maxOfflineReceipts`) не затрагиваются.",
 };
 
 function extractStaticStringsFromExpr(node, out = []) {
@@ -4027,6 +4030,191 @@ export function scanUnscopedDenteLocalStorageKey(filePath, content) {
 		}
 		ts.forEachChild(node, walk);
 	};
+	walk(sf);
+	return findings;
+}
+
+/**
+ * Guard-Hardener V16 (`ui_hardcoded_brand_extended`):
+ * Strict word-boundary regex for commercial restorative/ortho material brands missed by legacy
+ * `HARDCODED_BRAND_UI_RE`. Lookbehind excludes `.` and `\w` so JS member accesses like
+ * `lease.maxOfflineReceipts`, `filterState.maxSharpness`, `estimatedIsqScore.maxIsq`, and
+ * `state.maximizedViewport` produce 0 false positives.
+ */
+export const EXTENDED_HARDCODED_BRAND_UI_RE =
+	/(?<![.\w])(?:Prettau|Katana(?:\s*ML)?|IPS\s+e[.\-]?max|e[.\-]max|Spark\s+Aligners|Variolink|Protemp)(?!\w)/i;
+
+const EXTENDED_BRAND_EXEMPT_PATH_RE =
+	/(?:^|\/)(?:__tests__|tests|migrations|drizzle|speech|grammar|pricelist\/analyzer)(?:\/|$)|\.(?:test|spec)\.[cm]?[jt]sx?$|dentalSpeechPostProcessor\.ts$|dentalStylesAndPhonetics\.ts$|dentalVocabulary\.ts$|dentalPrompt\.ts$|dentalSpeechPhrasesSchemas\.ts$|prostheticsDictionary\.ts$|icd10RulesRestoration\.ts$|clinicalSynonyms|clinicalRuleParserEngine\.ts$|anesthesiaAndProceduresParser\.ts$|diagnosisSpeechParser\.ts$/i;
+
+const VISIBLE_BRAND_JSX_ATTRS = new Set([
+	"title",
+	"aria-label",
+	"placeholder",
+	"label",
+	"subtitle",
+	"description",
+	"helperText",
+	"tooltip",
+	"hint",
+	"caption",
+	"emptyText",
+	"emptyDescription",
+	"error",
+	"errorMessage",
+	"message",
+	"alt",
+]);
+
+const VISIBLE_BRAND_PROP_RE =
+	/^(?:label|title|subtitle|description|heading|placeholder|cta|actionLabel|badge|desc|nameRu|titleRu|subtitleRu|descriptionRu|shortNameRu|badgeRu|categoryNameRu|serviceNameRu|clinicalDescription|treatmentProtocol|doctorNotesRu|customTitle|reason|serviceTitle|reasonRu|defaultMaterialsHeadlineRu|materialsAndSystems|materialsOrSystems|notes|clinicalNotes|messageRu|text|body|caption|tooltip|hint|stageName)$/i;
+
+const NON_VISIBLE_MATCHER_PROP_RE =
+	/^(?:aliases|keywords|patterns|synonyms|matchTokens|searchTerms)$/i;
+
+const NON_VISIBLE_CALL_RE =
+	/(?:^|\.)(?:includes|startsWith|endsWith|test|match|search|replace|replaceAll|ilike|like)$|^(?:console|logger|clientLogger|request\.log|fastify\.log)\./;
+
+function extractBrandStringsFromExpr(expr, sf, out = []) {
+	if (!expr) return out;
+	if (ts.isParenthesizedExpression(expr) || ts.isAsExpression(expr) || ts.isSatisfiesExpression(expr)) {
+		return extractBrandStringsFromExpr(expr.expression, sf, out);
+	}
+	if (ts.isStringLiteralLike(expr) || ts.isNoSubstitutionTemplateLiteral(expr)) {
+		out.push({ text: expr.text, pos: expr.getStart(sf) });
+		return out;
+	}
+	if (ts.isTemplateExpression(expr)) {
+		if (expr.head.text) out.push({ text: expr.head.text, pos: expr.head.getStart(sf) });
+		for (const span of expr.templateSpans) {
+			if (span.literal.text) out.push({ text: span.literal.text, pos: span.literal.getStart(sf) });
+		}
+		return out;
+	}
+	if (ts.isConditionalExpression(expr)) {
+		extractBrandStringsFromExpr(expr.whenTrue, sf, out);
+		extractBrandStringsFromExpr(expr.whenFalse, sf, out);
+		return out;
+	}
+	if (ts.isBinaryExpression(expr)) {
+		if (
+			expr.operatorToken.kind === ts.SyntaxKind.PlusToken ||
+			expr.operatorToken.kind === ts.SyntaxKind.BarBarToken ||
+			expr.operatorToken.kind === ts.SyntaxKind.QuestionQuestionToken ||
+			expr.operatorToken.kind === ts.SyntaxKind.AmpersandAmpersandToken
+		) {
+			extractBrandStringsFromExpr(expr.left, sf, out);
+			extractBrandStringsFromExpr(expr.right, sf, out);
+		}
+		return out;
+	}
+	if (ts.isArrayLiteralExpression(expr)) {
+		for (const el of expr.elements) {
+			extractBrandStringsFromExpr(el, sf, out);
+		}
+		return out;
+	}
+	return out;
+}
+
+/**
+ * AST-scans visible UI/UX copy (`JsxText`, visible JSX attrs, visible string children,
+ * and user-facing object props like `label|title|placeholder|description|nameRu`) for
+ * extended commercial brands (`Prettau`, `Katana`, `IPS e.max`, `e.max`, `e-max`,
+ * `Spark Aligners`, `Variolink`, `Protemp`).
+ * Zero false positives on JS member accesses, `.includes()` matchers, `aliases`/`keywords`
+ * arrays, speech dictionaries, comments, and test files.
+ */
+export function scanExtendedHardcodedBrandUi(filePath, content) {
+	const norm = String(filePath || "").replace(/\\/g, "/");
+	if (
+		!content ||
+		!/\.(?:tsx?|jsx?|mjs)$/.test(norm) ||
+		EXTENDED_BRAND_EXEMPT_PATH_RE.test(norm) ||
+		!EXTENDED_HARDCODED_BRAND_UI_RE.test(content)
+	) {
+		return [];
+	}
+
+	const sf = ts.createSourceFile(norm, content, ts.ScriptTarget.Latest, true, rotScriptKindFor(norm));
+	const findings = [];
+	const seen = new Set();
+	const lineOf = (pos) => sf.getLineAndCharacterOfPosition(pos).line + 1;
+
+	const checkText = (text, pos, element) => {
+		if (!text) return;
+		const match = text.match(EXTENDED_HARDCODED_BRAND_UI_RE);
+		if (!match) return;
+		const line = lineOf(pos);
+		const dedupKey = `${line}:${match[0].toLowerCase()}`;
+		if (seen.has(dedupKey)) return;
+		seen.add(dedupKey);
+		findings.push({
+			rule: "ui_hardcoded_brand_extended",
+			file: norm,
+			line,
+			element,
+			brand: match[0],
+			snippet: text.replace(/\s+/g, " ").trim().slice(0, 140),
+			message:
+				`Зашитый коммерческий бренд "${match[0]}" в видимом тексте (${element}). Замени на брендонезависимое описание (диоксид циркония, прессованная керамика, элайнеры, композитный цемент) или данные каталога клиники.`,
+		});
+	};
+
+	const walk = (node) => {
+		if (ts.isPropertyAssignment(node)) {
+			const propName = ts.isIdentifier(node.name)
+				? node.name.text
+				: ts.isStringLiteral(node.name)
+					? node.name.text
+					: "";
+			if (NON_VISIBLE_MATCHER_PROP_RE.test(propName)) {
+				return;
+			}
+			if (VISIBLE_BRAND_PROP_RE.test(propName)) {
+				for (const item of extractBrandStringsFromExpr(node.initializer, sf)) {
+					checkText(item.text, item.pos, `{${propName}}`);
+				}
+				return;
+			}
+		}
+		if (ts.isJsxAttribute(node) && ts.isIdentifier(node.name)) {
+			const attrName = node.name.text;
+			if (VISIBLE_BRAND_JSX_ATTRS.has(attrName) && node.initializer) {
+				if (ts.isStringLiteral(node.initializer)) {
+					checkText(node.initializer.text, node.initializer.getStart(sf), `<attr ${attrName}>`);
+				} else if (ts.isJsxExpression(node.initializer) && node.initializer.expression) {
+					for (const item of extractBrandStringsFromExpr(node.initializer.expression, sf)) {
+						checkText(item.text, item.pos, `<attr ${attrName}>`);
+					}
+				}
+				return;
+			}
+		}
+		if (ts.isJsxText(node)) {
+			const txt = node.getText(sf).replace(/\s+/g, " ").trim();
+			if (txt.length >= 2) checkText(txt, node.getStart(sf), "#text");
+			return;
+		}
+		if (
+			ts.isJsxExpression(node) &&
+			node.expression &&
+			node.parent &&
+			(ts.isJsxElement(node.parent) || ts.isJsxFragment(node.parent))
+		) {
+			for (const item of extractBrandStringsFromExpr(node.expression, sf)) {
+				checkText(item.text, item.pos, "#jsx-expr");
+			}
+		}
+		if (ts.isCallExpression(node)) {
+			const calleeText = node.expression.getText(sf).replace(/\s+/g, "");
+			if (NON_VISIBLE_CALL_RE.test(calleeText)) {
+				return;
+			}
+		}
+		ts.forEachChild(node, walk);
+	};
+
 	walk(sf);
 	return findings;
 }

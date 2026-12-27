@@ -368,3 +368,28 @@ test("evaluateDomXrayReport enforces VERTICAL_TEXT_CRUSH with hint and passes cl
 	const clean = evaluateDomXrayReport({ ...makeCleanMetrics(), verticalTextCrushCount: 0, verticalTextCrush: [] }, { state: "pc_light" });
 	assert.equal(clean.blockers.some((b) => b.code === "VERTICAL_TEXT_CRUSH"), false);
 });
+
+test("Guard-Hardener V16: ICON_BUTTON_NO_LABEL is a blocking defect (not a warning) for bare SVG icon buttons", () => {
+	const dirty = {
+		...makeCleanMetrics(),
+		iconButtonsMissingLabelCount: 1,
+		iconButtonsMissingLabel: [{ selector: "button[data-testid=\"btn-lab-ask-copilot\"]" }],
+	};
+	const report = evaluateDomXrayReport(dirty, { state: "lab_390_light" });
+	assert.equal(report.passed, false, "Bare SVG button without label must fail report.passed");
+	const blocker = report.blockers.find((b) => b.code === "ICON_BUTTON_NO_LABEL");
+	assert.ok(blocker, "ICON_BUTTON_NO_LABEL must be promoted to blockers");
+	assert.equal(
+		report.warnings.some((w) => w.code === "ICON_BUTTON_NO_LABEL"),
+		false,
+		"ICON_BUTTON_NO_LABEL must not stay duplicated in warnings",
+	);
+	assert.match(blocker.hint, /aria-label/);
+
+	const clean = evaluateDomXrayReport(
+		{ ...makeCleanMetrics(), iconButtonsMissingLabelCount: 0, iconButtonsMissingLabel: [] },
+		{ state: "lab_390_light" },
+	);
+	assert.equal(clean.passed, true);
+	assert.equal(clean.blockers.some((b) => b.code === "ICON_BUTTON_NO_LABEL"), false);
+});

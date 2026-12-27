@@ -357,7 +357,13 @@ export function runDomXrayProbeInPage({ isMobile, theme }) {
 		}
 		const padL = parseFloat(is.paddingLeft || "0") || 0;
 		const padR = parseFloat(is.paddingRight || "0") || 0;
-		return { ctx: measureCtx, innerW: Math.max(0, inputEl.clientWidth - padL - padR) };
+		const borderL = parseFloat(is.borderLeftWidth || "0") || 0;
+		const borderR = parseFloat(is.borderRightWidth || "0") || 0;
+		// Chromium excludes horizontal padding from input.clientWidth on text/search inputs
+		// (unlike type="date" and generic elements), so subtracting padL+padR from clientWidth
+		// double-subtracts padding on DenteInput with pl-10/pr-10. Use border-box width instead.
+		const innerW = Math.max(0, inputEl.getBoundingClientRect().width - borderL - borderR - padL - padR);
+		return { ctx: measureCtx, innerW };
 	};
 	for (const input of document.querySelectorAll("input[placeholder]")) {
 		if (placeholderClipping.length >= 20) break;
@@ -1867,7 +1873,7 @@ export function runDomXrayProbeInPage({ isMobile, theme }) {
 		}
 	}
 
-	// 12g. Guard-Hardener V15: Sticky/fixed top bar slicing a sticky panel or heading/control below it
+	// 12g. Guard-Hardener V15/V16: Sticky/fixed top bar slicing a sticky panel or heading/control/subheader below it
 	const stickyHeaderSlices = [];
 	const barCandidates = [...document.querySelectorAll("header, nav, [role='banner'], div, section, aside")].filter((el) => {
 		if (!isVisibleInActiveSurface(el)) return false;
@@ -1875,7 +1881,11 @@ export function runDomXrayProbeInPage({ isMobile, theme }) {
 		const st = window.getComputedStyle(el);
 		if (st.position !== "fixed" && st.position !== "sticky") return false;
 		const bg = parseRgba(st.backgroundColor);
-		if (!bg || bg.a < 0.85) return false;
+		const isSemanticChromeBar =
+			el.matches("header, .topbar, .app-topbar, [role='banner']") &&
+			(Boolean(bg && bg.a >= 0.45) || (Boolean(st.backdropFilter) && st.backdropFilter !== "none"));
+		// Glassmorphic `.topbar` uses semi-transparent `var(--glass-bg)` + `backdrop-filter`; requiring alpha>=0.85 missed it!
+		if ((!bg || bg.a < 0.85) && !isSemanticChromeBar) return false;
 		const r = el.getBoundingClientRect();
 		const hostWidth = activeAriaModal ? activeAriaModal.getBoundingClientRect().width : vw;
 		const minBarWidth = activeAriaModal ? Math.max(200, hostWidth * 0.75) : vw * 0.45;
@@ -1938,7 +1948,7 @@ export function runDomXrayProbeInPage({ isMobile, theme }) {
 			}
 		}
 
-		const sliceTargets = [...document.querySelectorAll("h1, h2, h3, h4, select, [role='combobox'], input, textarea, button, [role='button']")].filter((el) => {
+		const sliceTargets = [...document.querySelectorAll("h1, h2, h3, h4, select, [role='combobox'], input, textarea, button, [role='button'], [data-testid='mobile-settings-detail-subheader'], [data-testid*='-subheader']")].filter((el) => {
 			if (!isVisibleInActiveSurface(el)) return false;
 			if (el.closest("thead, th, tr, .dente-popover-panel, [role='listbox'], [role='menu']")) return false;
 			if ((el.tagName.toLowerCase() === "button" || el.getAttribute("role") === "button") && !el.closest("main, form, section, article, [data-dente-modal-body='true']")) {

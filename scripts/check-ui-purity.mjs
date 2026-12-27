@@ -24,7 +24,9 @@ import { fileURLToPath } from "node:url";
 import { printFailureManifesto } from "./manifests/failure-manifestos.mjs";
 import {
 	ALL_UI_PURITY_RULE_KEYS,
+	EXTENDED_HARDCODED_BRAND_UI_RE,
 	scanCssUiPurity,
+	scanExtendedHardcodedBrandUi,
 	scanTsxUiPurity,
 	scanUnsafeDangerouslySetInnerHtml,
 	UI_KIT_MIGRATION_RULE_KEYS,
@@ -69,11 +71,15 @@ export function scanWebUiTree(targetWebRoot = webSrcRoot, baseRoot = repoRoot) {
 	const cssFiles = collectUiFiles(targetWebRoot, [".css"]);
 
 	const findings = [];
+	const extendedBrandFindings = [];
 	for (const file of tsxFiles) {
 		const rel = relative(baseRoot, file).replace(/\\/g, "/");
 		const content = readFileSync(file, "utf8");
 		findings.push(...scanTsxUiPurity(rel, content));
 		findings.push(...scanUnsafeDangerouslySetInnerHtml(rel, content));
+		if (EXTENDED_HARDCODED_BRAND_UI_RE.test(content)) {
+			extendedBrandFindings.push(...scanExtendedHardcodedBrandUi(rel, content));
+		}
 	}
 	for (const file of tsClientFiles) {
 		const rel = relative(baseRoot, file).replace(/\\/g, "/");
@@ -93,6 +99,9 @@ export function scanWebUiTree(targetWebRoot = webSrcRoot, baseRoot = repoRoot) {
 			}
 		}
 		findings.push(...scanUnsafeDangerouslySetInnerHtml(rel, content));
+		if (EXTENDED_HARDCODED_BRAND_UI_RE.test(content)) {
+			extendedBrandFindings.push(...scanExtendedHardcodedBrandUi(rel, content));
+		}
 	}
 	for (const file of cssFiles) {
 		const rel = relative(baseRoot, file).replace(/\\/g, "/");
@@ -110,6 +119,7 @@ export function scanWebUiTree(targetWebRoot = webSrcRoot, baseRoot = repoRoot) {
 		scannedCss: cssFiles.length,
 		counts,
 		findings,
+		extendedBrandFindings,
 	};
 }
 
@@ -147,7 +157,10 @@ function main() {
 	}
 
 	if (listRule) {
-		const matching = scan.findings.filter((f) => f.rule === listRule);
+		const matching =
+			listRule === "ui_hardcoded_brand_extended"
+				? scan.extendedBrandFindings
+				: scan.findings.filter((f) => f.rule === listRule);
 		console.log(`\n=== UI PURITY FINDINGS FOR RULE: ${listRule} (${matching.length}) ===`);
 		if (UI_PURITY_GUIDANCE[listRule]) {
 			console.log(`🏛️  АРХИТЕКТУРНЫЙ РАЗБОР: ${UI_PURITY_GUIDANCE[listRule]}\n`);
@@ -196,6 +209,11 @@ function main() {
 		const limit = ruleLimit(rule);
 		const tag = actual > limit ? "❌ REGRESS" : actual === 0 ? "✅ 0" : `⚠️ ${actual}/${limit}`;
 		console.log(`  ${rule.padEnd(26)} ${tag}`);
+	}
+	if (scan.extendedBrandFindings.length > 0) {
+		console.log(
+			`  ${"ui_hardcoded_brand_extended".padEnd(26)} ⚠️ ${scan.extendedBrandFindings.length} legacy (diff-blocked in check-staged-safety; --list ui_hardcoded_brand_extended)`,
+		);
 	}
 	console.log(`================================================================`);
 

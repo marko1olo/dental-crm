@@ -62,7 +62,7 @@ export const XRAY_REMEDIATION_HINTS = {
 	RUNTIME_CONSOLE_OR_HTTP_ERROR:
 		"Во время рендера живого экрана браузер поймал JS исключение (pageerror/console.error) или API ответил HTTP 5xx! Нельзя прятать рантайм-падение за красивой картинкой.",
 	ICON_BUTTON_NO_LABEL:
-		"Иконочная кнопка не имеет ни видимого текста, ни aria-label, ни title — врач и скринридер не понимают, что она делает. Добавь осмысленный aria-label.",
+		"Иконочная кнопка (голый <svg>/<img>, включая кнопку закрытия [X] и кнопку ассистента) не имеет ни видимого текста, ни aria-label, ни title, ни валидного aria-labelledby — врач и скринридер не понимают, что она делает. Добавь осмысленный aria-label (например «Закрыть» или «Спросить ассистента»).",
 	CONTAINER_OVERFLOW_CONTROLS:
 		"Кнопка, бейдж или текст физически вылезли за пределы своей карточки/панели (el.right > card.right). Убери whitespace-nowrap/shrink-0 у длинных кнопок, сократи подпись до сути (1–2 слова) или разреши перенос.",
 	TEXT_COLLISION_OVERLAP:
@@ -344,11 +344,10 @@ export function evaluateDomXrayReport(domMetrics, context = {}) {
 	}
 	if ((domMetrics.iconButtonsMissingLabelCount ?? 0) > 0) {
 		const samples = (domMetrics.iconButtonsMissingLabel || []).slice(0, 4).map((b) => b.selector).join(", ");
-		warnings.push({
-			code: "ICON_BUTTON_NO_LABEL",
-			message: `[${stateLabel}] Немые иконочные кнопки без aria-label/title (${domMetrics.iconButtonsMissingLabelCount} шт.): ${samples}.`,
-			hint: XRAY_REMEDIATION_HINTS.ICON_BUTTON_NO_LABEL,
-		});
+		addBlocker(
+			"ICON_BUTTON_NO_LABEL",
+			`[${stateLabel}] Немые иконочные кнопки без текста/aria-label/title/aria-labelledby (${domMetrics.iconButtonsMissingLabelCount} шт.): ${samples}.`,
+		);
 	}
 	if ((domMetrics.toolbarHeightMismatchesCount ?? 0) > 0) {
 		const samples = (domMetrics.toolbarHeightMismatches || []).map((m) => `${m.selector} (${m.minH}px vs ${m.maxH}px)`).join(", ");
