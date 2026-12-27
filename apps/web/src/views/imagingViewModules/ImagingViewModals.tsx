@@ -140,7 +140,7 @@ export function ImagingViewModals(props: ImagingViewModalsProps) {
 			)}
 
 			{(isPanoramicWindowOpen || isRadiologyModuleOpen || isExportModalOpen || isComparisonOpen) && (
-				<Suspense fallback={<OverlayLoadingFallback label="Открытие модуля снимков…" />}>
+				<Suspense fallback={<OverlayLoadingFallback label="Открытие раздела снимков…" />}>
 					<ImagingAuxiliaryModals
 						isPanoramicWindowOpen={isPanoramicWindowOpen}
 						setIsPanoramicWindowOpen={setIsPanoramicWindowOpen}

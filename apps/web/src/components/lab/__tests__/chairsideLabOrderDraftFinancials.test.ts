@@ -56,7 +56,7 @@ describe("chairsideLabOrder — Order Draft & Financials", () => {
 		assert.equal(appointmentDraft.serviceCode, "A16.07.004");
 		assert.equal(appointmentDraft.stageKind, "stage_3_orthopedics");
 		assert.equal(appointmentDraft.scheduledDate, "2026-10-13");
-		assert.match(appointmentDraft.serviceTitle, /Примерка и фиксация: Коронка e.max Press/);
+		assert.match(appointmentDraft.serviceTitle, /Примерка и фиксация: Дисиликат лития \(пресс-керамика\)/);
 	});
 
 	test("calculateZtlWageFinancials исключает себестоимость ЗТЛ и переделка 0 ₽", () => {

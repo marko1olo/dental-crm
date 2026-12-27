@@ -54,8 +54,8 @@ export const FIXED_ORTHOPEDIC_WORK_TYPES: Record<
 > = {
 	crown_emax: {
 		id: "crown_emax",
-		nameRu: "Коронка из дисиликата лития (Press / CAD)",
-		shortNameRu: "Дисиликат лития (Press)",
+		nameRu: "Коронка из дисиликата лития (пресс-керамика / CAD)",
+		shortNameRu: "Дисиликат лития (пресс-керамика)",
 		categoryRu: "Несъемное протезирование",
 		descriptionRu:
 			"Цельнокерамическая коронка из дисиликата лития — пропускает свет как живая эмаль.",

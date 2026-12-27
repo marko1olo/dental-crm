@@ -595,8 +595,8 @@ export const SAMPLE_LAB_ORDERS = SEED_LAB_ORDERS;
 export type LabStageDef = DentalLabStageMeta;
 
 export const CHAIRSIDE_EXPRESS_PRESETS = [
-	{ id: "zirconia_prettau", title: "Коронка из диоксида циркония (многослойная)", shortTitle: "Коронка ZrO2 (многослойная)", mat: "zirconia_multilayer", type: "single_crown", days: 5, shade: "A2" },
-	{ id: "emax_press", title: "Коронка из дисиликата лития прессованная", shortTitle: "Дисиликат лития (Press)", mat: "emax_lithium_disilicate", type: "single_crown", days: 5, shade: "A2" },
+	{ id: "zirconia_prettau", title: "Коронка из диоксида циркония (многослойная)", shortTitle: "Циркониевая коронка (многослойная)", mat: "zirconia_multilayer", type: "single_crown", days: 5, shade: "A2" },
+	{ id: "emax_press", title: "Коронка из дисиликата лития прессованная", shortTitle: "Дисиликат лития (пресс-керамика)", mat: "emax_lithium_disilicate", type: "single_crown", days: 5, shade: "A2" },
 	{ id: "pfm_cocr", title: "Металлокерамика", shortTitle: "Металлокерамика CoCr", mat: "pfm_cocr", type: "single_crown", days: 5, shade: "A3" },
 	{ id: "pmma_cadcam", title: "Временная PMMA CAD/CAM", shortTitle: "Временная PMMA CAD/CAM", mat: "pmma_temporary", type: "single_crown", days: 2, shade: "A2" },
 	{ id: "buegel_clasp", title: "Съемный бюгельный протез", shortTitle: "Съемный бюгельный протез", mat: "buegel_cocr_clasp", type: "clasp_denture", days: 7, shade: "A3" },

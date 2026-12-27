@@ -227,28 +227,28 @@ describe("ModalOrchestrator & clinicEventBus Behavioral Suite (Wave F1-B)", () =
 		const clinicalHtml = renderToStaticMarkup(
 			<ModalOrchestrator surfaceOverride={useModalOrchestratorStore.getState().active} />,
 		);
-		assert.ok(clinicalHtml.includes("Открытие модуля"));
+		assert.ok(clinicalHtml.includes("Открытие раздела"));
 
 		// Imaging / Lab domain
 		store.open({ kind: "cbct_direct", patientId: "pat-42" });
 		const imagingHtml = renderToStaticMarkup(
 			<ModalOrchestrator surfaceOverride={useModalOrchestratorStore.getState().active} />,
 		);
-		assert.ok(imagingHtml.includes("Открытие модуля"));
+		assert.ok(imagingHtml.includes("Открытие раздела"));
 
 		// Finance / Schedule domain
 		store.open({ kind: "cashbox", mode: "studio", amountKopecks: 450000 });
 		const financeHtml = renderToStaticMarkup(
 			<ModalOrchestrator surfaceOverride={useModalOrchestratorStore.getState().active} />,
 		);
-		assert.ok(financeHtml.includes("Открытие модуля"));
+		assert.ok(financeHtml.includes("Открытие раздела"));
 
 		// Documents / System domain
 		store.open({ kind: "consents", patientId: "pat-42", docId: "tax_deduction" });
 		const docsHtml = renderToStaticMarkup(
 			<ModalOrchestrator surfaceOverride={useModalOrchestratorStore.getState().active} />,
 		);
-		assert.ok(docsHtml.includes("Открытие модуля"));
+		assert.ok(docsHtml.includes("Открытие раздела"));
 	});
 
 	it("7. syncFromLocation closes active studio overlay and bumps draftResetNonce when leaving studio routes (#copilot -> #warehouse/#marketing/#portal) without wiping URL or inline modals on same route", () => {

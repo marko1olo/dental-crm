@@ -28,8 +28,8 @@ export const DEMO_SHOWCASE_SEED_LEADS = [
 		source: "ПроДокторов",
 		status: "contacted" as const,
 		expectedRevenue: "220000",
-		notes: "Эстетическая реабилитация (виниры E.max в зоне улыбки), согласует дату",
-		clinicalTags: ["Ортопедия E.max"],
+		notes: "Эстетическая реабилитация (виниры из пресс-керамики в зоне улыбки), согласует дату",
+		clinicalTags: ["Ортопедия"],
 	},
 	{
 		name: "Захаров Павел Андреевич",
@@ -64,7 +64,7 @@ export const DEMO_SHOWCASE_SEED_LEADS = [
 		source: "ПроДокторов",
 		status: "showed_up" as const,
 		expectedRevenue: "310000",
-		notes: "План лечения согласован (2 премиум-имплантата + коронки ZrO2), внесён аванс",
+		notes: "План лечения согласован (2 премиум-имплантата + коронки из диоксида циркония), внесён аванс",
 		clinicalTags: ["Имплантация", "План согласован"],
 	},
 	{

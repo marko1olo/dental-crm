@@ -156,7 +156,7 @@ export async function seedDemoFinanceAndPayments(
 		createdPayment0?.id ?? (isCanonicalDemo ? DEMO_PAYMENT_1_ID : undefined);
 	if (primaryPaymentId) allPaymentIds.push(primaryPaymentId);
 
-	// 3.2. Пациент 1 (Смирнова Елена, Ортопедия) — выставленный счет за коронку ZrO2 (ожидает оплаты при сдаче)
+	// 3.2. Пациент 1 (Смирнова Елена, Ортопедия) — выставленный счет за коронку из диоксида циркония (ожидает оплаты при сдаче)
 	if (p1Id) {
 		const [createdInvoice1] = await tx
 			.insert(patientInvoices)
