@@ -179,7 +179,7 @@
 ## 7. Склад, СанПиН 3.3686-21, Стерилизация и МДЛП Честный ЗНАК
 
 > Обработчики: [`apps/api/src/routes/inventory.ts`](file:///C:/Clinic_MVP/dental-crm/apps/api/src/routes/inventory.ts), [`warehouse.ts`](file:///C:/Clinic_MVP/dental-crm/apps/api/src/routes/warehouse.ts), [`sanpin.ts`](file:///C:/Clinic_MVP/dental-crm/apps/api/src/routes/sanpin.ts), [`sterilization.ts`](file:///C:/Clinic_MVP/dental-crm/apps/api/src/routes/sterilization.ts), [`mdlp.ts`](file:///C:/Clinic_MVP/dental-crm/apps/api/src/routes/mdlp.ts).  
-> Таблицы БД: `inventory_items`, `warehouses`, `stock_batches`, `inventory_transactions`, `sterilizer_equipments`, `sterilization_logs`, `bactericidal_irradiator_logs`, `mdlp_items`.
+> Таблицы БД: `inventory_items`, `warehouses`, `stock_batches`, `inventory_transactions`, `sterilizer_equipments`, `sterilization_logs`, `mdlp_items`. *(Таблица `bactericidal_irradiator_logs` удалена в DDL `0357_drop_simulator_tables_and_fix_intl_check.sql`.)*
 
 | Метод | Эндпоинт | Назначение | RBAC / Доступ | Ключевые параметры и схемы |
 | :--- | :--- | :--- | :--- | :--- |
@@ -187,7 +187,7 @@
 | `POST` | `/api/warehouse/:orgId/quick-carpule-disposal` | **1-клик списание пустых карпул анестетиков** медсестрой без комиссии | Клиника / Медсестра | `params: { orgId }, body: { carpuleCount, anestheticItemId }` |
 | `POST` | `/api/warehouse/:orgId/soft-overdraft-deduct` | **Мягкий овердрафт склада**: списание материалов при задержке накладной | Клиника / Врач | `params: { orgId }, body: { itemsToDeduct[] }` (200 OK) |
 | `POST` | `/api/inventory/write-off` | Списание расходников на визит по технологической карте услуги 804н | Клиника / Ассистент | `body: { visitId, serviceCatalogId }` |
-| `POST` | `/api/sanpin/bactericidal/log` | Журнал учета работы бактерицидных облучателей и рециркуляторов | Клиника / Медсестра | `body: { equipmentId, hoursOperated, date }` |
+| `POST` | ~~`/api/sanpin/bactericidal/log`~~ | Удалён вместе с таблицами `bactericidal_irradiator_logs` / `bactericidal_equipments` в DDL `0357_drop_simulator_tables_and_fix_intl_check.sql` (см. актуальные маршруты `/api/sanpin/sterilization*` и `/api/registers/*`) | — | — |
 | `POST` | `/api/sanpin/general-cleaning/log` | Журнал проведения генеральных уборок по графику СанПиН 3.3686-21 | Клиника / Медсестра | `body: { roomName, disinfectantUsed, concentrationPercent }` |
 | `POST` | `/api/sterilization/pso/quick-norm` | Фиксация предстерилизационной очистки (азопирам — норма в 1 клик) | Клиника / Медсестра | `body: { batchNumber, instrumentsCount }` |
 | `POST` | `/api/sterilization/daily-tests` | Журнал контроля работы автоклавов (Бови-Дик, вакуум-тест, тест-полоски) | Клиника / Медсестра | `body: { autoclaveId, testType, result }` |

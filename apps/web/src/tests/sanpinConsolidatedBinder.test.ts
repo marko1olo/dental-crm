@@ -1,209 +1,217 @@
 /**
  * ============================================================================
- * SANPIN CONSOLIDATED INSPECTION BINDER & LIVE REGISTERS TEST SUITE
- * Verifies live data binding, statutory empty state rendering, equipment fleet
- * inclusion, absence of mock data, and canonical print HTML generation.
+ * SANPIN AUTOCLAVE JOURNAL & EQUIPMENT DOSSIER TEST SUITE (POST-DDL-0357)
+ * Verifies live autoclave records, equipment fleet rendering, XSS escaping,
+ * statutory empty states, and absence of dropped simulator journals/brands.
  * ============================================================================
  */
 
 import assert from "node:assert/strict";
-import test, { describe, it } from "node:test";
+import { describe, it } from "node:test";
 import {
 	exportSanpinConsolidatedArchiveToCsv,
-	generateGeneralCleaningJournalPrintHtml,
 	generateSanpinConsolidatedInspectionHtml,
+	type AutoclaveCycleRecord,
 	type ConsolidatedSanpinJournalData,
-	type GeneralCleaningJournalRecord,
 } from "@dental/shared";
 
-describe("SanPiN Consolidated Inspection Binder & Statutory Registers", () => {
+describe("SanPiN Autoclave Journal & Equipment Dossier (post-DDL-0357)", () => {
 	const mockClinicLegal = {
 		name: "ООО Стоматология ДЕНТЕ",
 		licenseNumber: "ЛО-77-01-018920",
 		address: "г. Москва, ул. Клиническая, д. 10",
 		chiefDoctor: "Иванов И.И.",
-		headNurse: "Смирнова А.В.",
+		headNurse: "Петрова А.В.",
 		ogrn: "1027700123456",
 		inn: "7701234567",
 		volumeNumber: 1,
 	};
 
-	describe("1. Statutory Empty State Handling (Zero Fake Mocks)", () => {
-		it("renders statutory empty notices and equipment fleet when logs are empty", () => {
-			const emptyConsolidatedData: ConsolidatedSanpinJournalData = {
+	const baseFleet: NonNullable<ConsolidatedSanpinJournalData["sterilizerEquipments"]> = [
+		{
+			id: "ster-01",
+			name: "Паровой стерилизатор №1",
+			brandModel: "Класс B, 22 л",
+			serialNumber: "SN-2026-AUT-001",
+			deviceType: "steam_autoclave",
+			deviceClass: "B",
+			chamberVolumeLiters: 22,
+			locationRoom: "Стерилизационная",
+			verificationExpiryDate: "2026-12-10",
+			status: "active",
+		},
+	];
+
+	describe("1. Empty State Handling (Zero Fake Mocks & Zero Dropped Simulator Sections)", () => {
+		it("renders empty cycle notice and sterilizer fleet without dropped simulator registers or brands", () => {
+			const emptyData: ConsolidatedSanpinJournalData = {
 				clinicInfo: mockClinicLegal,
 				periodLabelRu: "с 01.09.2026 по 04.09.2026",
-				totalPagesCount: 7,
-				psoRecords: [],
+				totalPagesCount: 3,
 				form257Records: [],
-				bactericidalSessions: [],
-				generalCleanings: [],
-				temperatureLogs: [],
-				sterilizerEquipments: [
-					{
-						id: "ster-01",
-						name: "Автоклав Melag Vacuklav 23B+",
-						brandModel: "Melag Vacuklav 23B+",
-						serialNumber: "SN-2024-MEL-9921",
-						deviceType: "steam_autoclave",
-						chamberVolumeLiters: 22,
-						inventoryNumber: "ИНВ-MELAG-01",
-						lastMaintenanceDate: "2026-06-10",
-						nextMaintenanceDate: "2026-12-10",
-						status: "active",
-					},
-				],
-				bactericidalEquipments: [
-					{
-						id: "bac-01",
-						roomName: "Кабинет №1 (Терапия)",
-						roomVolumeM3: 60,
-						deviceBrand: "Дезар-4",
-						serialNumber: "DZ-2023-4412",
-						deviceType: "recirculator_closed",
-						lampType: "TUV 15W Philips",
-						lampCount: 3,
-						maxLampHours: 9000,
-						totalOperatingHours: 1240,
-						remainingLampHours: 7760,
-						remainingLampPercent: 86,
-						lampStatus: "normal",
-						isLampCritical: false,
-					},
-				],
+				sterilizerEquipments: baseFleet,
 			};
 
-			const html = generateSanpinConsolidatedInspectionHtml(emptyConsolidatedData);
+			const html = generateSanpinConsolidatedInspectionHtml(emptyData);
 
-			// Must contain clinic legal info
+			// Real clinic legal info and period
 			assert.ok(html.includes("ООО Стоматология ДЕНТЕ"));
 			assert.ok(html.includes("ЛО-77-01-018920"));
 			assert.ok(html.includes("с 01.09.2026 по 04.09.2026"));
 
-			// Must render equipment fleet tables even if logs are empty
-			assert.ok(html.includes("Melag Vacuklav 23B+"));
-			assert.ok(html.includes("SN-2024-MEL-9921"));
-			assert.ok(html.includes("Дезар-4"));
-			assert.ok(html.includes("DZ-2023-4412"));
+			// Real sterilizer fleet rendered even when logs are empty
+			assert.ok(html.includes("Паровой стерилизатор №1"));
+			assert.ok(html.includes("SN-2026-AUT-001"));
+			assert.ok(html.includes("Стерилизационная"));
+			assert.ok(html.includes("В работе"));
 
-			// Must render statutory empty banners for logs
-			assert.ok(html.includes("Записи предстерилизационной очистки за отчетный период отсутствуют"));
-			assert.ok(html.includes("Записи циклов стерилизации за отчетный период отсутствуют"));
-			assert.ok(html.includes("Сеансы работы установок за отчетный период отсутствуют"));
-			assert.ok(html.includes("Записи проведения генеральных уборок за отчетный период отсутствуют"));
-			assert.ok(html.includes("Записи контроля температурного режима за отчетный период отсутствуют"));
+			// Empty autoclave cycles notice
+			assert.ok(html.includes("Записи циклов за период отсутствуют"));
 
-			// Must NOT contain any hardcoded August 2026 mock IDs
-			assert.ok(!html.includes("PSO-20260822-0101"));
-			assert.ok(!html.includes("F257-20260822-01"));
-			assert.ok(!html.includes("clean-01"));
-			assert.ok(!html.includes("temp-01"));
+			// Zero hardcoded mock IDs, brands, or dropped DDL-0357 simulator journals
+			for (const forbidden of [
+				"PSO-20260822-0101",
+				"F257-20260822-01",
+				"clean-01",
+				"temp-01",
+				"Melag",
+				"Дезар",
+				"ЦСО",
+				"предстерилизационной очистки",
+				"бактерицидн",
+				"генеральных уборок",
+				"температурного режима",
+			]) {
+				assert.equal(
+					html.toLowerCase().includes(forbidden.toLowerCase()),
+					false,
+					`HTML must not emit "${forbidden}" after DDL 0357`,
+				);
+			}
 		});
 
-		it("exports statutory empty notices and equipment fleet to CSV without throwing", () => {
-			const emptyConsolidatedData: ConsolidatedSanpinJournalData = {
+		it("exports empty autoclave notice and sterilizer fleet to UTF-8 BOM CSV without simulator sections", () => {
+			const emptyData: ConsolidatedSanpinJournalData = {
 				clinicInfo: mockClinicLegal,
 				periodLabelRu: "с 01.09.2026 по 04.09.2026",
-				totalPagesCount: 7,
-				psoRecords: [],
+				totalPagesCount: 3,
 				form257Records: [],
-				bactericidalSessions: [],
-				generalCleanings: [],
-				temperatureLogs: [],
-				sterilizerEquipments: [
-					{
-						id: "ster-01",
-						name: "Автоклав Melag Vacuklav 23B+",
-						brandModel: "Melag Vacuklav 23B+",
-						serialNumber: "SN-2024-MEL-9921",
-						deviceType: "steam_autoclave",
-						chamberVolumeLiters: 22,
-						inventoryNumber: "ИНВ-MELAG-01",
-						status: "active",
-					},
-				],
-				bactericidalEquipments: [
-					{
-						id: "bac-01",
-						roomName: "Кабинет №1 (Терапия)",
-						roomVolumeM3: 60,
-						deviceBrand: "Дезар-4",
-						serialNumber: "DZ-2023-4412",
-						deviceType: "recirculator_closed",
-						lampType: "TUV 15W Philips",
-						lampCount: 3,
-						maxLampHours: 9000,
-						totalOperatingHours: 1240,
-						remainingLampHours: 7760,
-						remainingLampPercent: 86,
-						lampStatus: "normal",
-						isLampCritical: false,
-					},
-				],
+				sterilizerEquipments: baseFleet,
 			};
 
-			const csv = exportSanpinConsolidatedArchiveToCsv(emptyConsolidatedData);
+			const csv = exportSanpinConsolidatedArchiveToCsv(emptyData);
 
-			assert.ok(csv.startsWith("\uFEFF")); // UTF-8 BOM
-			assert.ok(csv.includes("Melag Vacuklav 23B+"));
-			assert.ok(csv.includes("Дезар-4"));
-			assert.ok(csv.includes("Записи за отчетный период отсутствуют"));
+			assert.ok(csv.startsWith("\uFEFF"));
+			assert.ok(csv.includes("Журнал автоклавирования и оборудования стерилизации"));
+			assert.ok(csv.includes("Паровой стерилизатор №1"));
+			assert.ok(csv.includes("SN-2026-AUT-001"));
 			assert.ok(csv.includes("Записи циклов стерилизации отсутствуют"));
-			assert.ok(csv.includes("Сеансы работы установок отсутствуют"));
-			assert.ok(csv.includes("Записи генеральных уборок отсутствуют"));
-			assert.ok(csv.includes("Записи температурного режима отсутствуют"));
 
-			// Absence of mock records
-			assert.ok(!csv.includes("PSO-20260822-0101"));
-			assert.ok(!csv.includes("F257-20260822-01"));
+			for (const forbidden of [
+				"PSO-20260822-0101",
+				"F257-20260822-01",
+				"Дезар",
+				"БАКТЕРИЦИД",
+				"ГЕНЕРАЛЬНЫХ УБОРОК",
+				"ПРЕДСТЕРИЛИЗАЦИОННОЙ",
+				"ТЕМПЕРАТУРНОГО РЕЖИМА",
+			]) {
+				assert.equal(csv.includes(forbidden), false, `CSV must not emit "${forbidden}" after DDL 0357`);
+			}
 		});
 	});
 
-	describe("2. General Cleaning Statutory Print HTML", () => {
-		it("generates statutory SanPiN 3.3686-21 print HTML for general cleaning register", () => {
-			const cleanings: GeneralCleaningJournalRecord[] = [
+	describe("2. Populated Autoclave Cycles & XSS Safety", () => {
+		it("renders passed and rejected autoclave cycles and escapes untrusted payloads in HTML", () => {
+			const records: AutoclaveCycleRecord[] = [
 				{
-					id: "gc-101",
-					scheduledDate: "2026-09-01",
-					actualDateTime: "2026-09-01T10:00:00Z",
-					roomName: "Кабинет №1 (Терапия)",
-					roomType: "surgical",
-					treatedAreaM2: 24,
-					disinfectantName: "Аламинол",
-					activeIngredient: "ЧАС + Амины",
-					solutionConcentrationPercent: 5,
-					applicationMethodRu: "Двукратное протирание",
-					exposureTimeMinutes: 60,
-					uvIrradiationMinutes: 120,
-					ventilationMinutes: 15,
-					operatorStaffFullName: "Смирнова А.В.",
-					isInspectorVerified: true,
-					inspectorStaffFullName: "Иванов И.И.",
-					status: "verified_by_inspector",
+					id: "cyc-pass-1",
+					date: "2026-09-02",
+					cycleNumber: 1,
+					sterilizerId: "ster-01",
+					sterilizerCode: "АВТ-1",
+					sterilizerBrandModel: "Класс B, 22 л",
+					sterilizerSerialNumber: "SN-2026-AUT-001",
+					regimeId: "steam_134_5min",
+					regimeNameRu: "134°C / 5 мин",
+					targetTemperatureCelsius: 134,
+					targetPressureBar: 2.1,
+					targetExposureMinutes: 5,
+					actualTemperatureCelsius: 135,
+					actualPressureBar: 2.1,
+					actualExposureMinutes: 5,
+					itemsDescriptionRu: "Наборы терапевтические",
+					packsCount: 12,
+					packagingType: "kraft_pouch",
+					packagingNameRu: "Крафт-пакет",
+					shelfLifeDays: 50,
+					chamberPoints: [],
+					areAllPointsPassed: true,
+					chemicalIndicatorNameRu: "Химический индикатор класса 4",
+					isCyclePassed: true,
+					status: "sterile_passed",
+					operatorStaffFullName: "Петрова А.В.",
+					operatorStaffPosition: "Старшая медсестра",
+					isHeadNurseVerified: true,
+					digitalStampHash: "abc123",
+					createdAt: "2026-09-02T08:00:00Z",
+				},
+				{
+					id: "cyc-fail-2",
+					date: "2026-09-02",
+					cycleNumber: 2,
+					sterilizerId: "ster-01",
+					sterilizerCode: "АВТ-1",
+					sterilizerBrandModel: "Класс B, 22 л",
+					sterilizerSerialNumber: "SN-2026-AUT-001",
+					regimeId: "steam_134_5min",
+					regimeNameRu: "134°C / 5 мин",
+					targetTemperatureCelsius: 134,
+					targetPressureBar: 2.1,
+					targetExposureMinutes: 5,
+					actualTemperatureCelsius: 129,
+					actualPressureBar: 1.7,
+					actualExposureMinutes: 3,
+					itemsDescriptionRu: "<script>alert(1)</script> Наборы хирургические",
+					packsCount: 4,
+					packagingType: "kraft_pouch",
+					packagingNameRu: "Крафт-пакет",
+					shelfLifeDays: 50,
+					chamberPoints: [],
+					areAllPointsPassed: false,
+					chemicalIndicatorNameRu: "Химический индикатор класса 4",
+					isCyclePassed: false,
+					status: "rejected_defect",
+					rejectionReason: "Недогрев камеры",
+					operatorStaffFullName: "Петрова А.В.",
+					operatorStaffPosition: "Старшая медсестра",
+					isHeadNurseVerified: false,
+					digitalStampHash: "def456",
+					createdAt: "2026-09-02T11:00:00Z",
 				},
 			];
 
-			const printHtml = generateGeneralCleaningJournalPrintHtml({
-				records: cleanings,
+			const data: ConsolidatedSanpinJournalData = {
 				clinicInfo: mockClinicLegal,
-			});
+				dateRange: { from: "2026-09-01", to: "2026-09-04" },
+				form257Records: records,
+				sterilizerEquipments: baseFleet,
+			};
 
-			assert.ok(printHtml.includes("ЖУРНАЛ ПРОВЕДЕНИЯ ГЕНЕРАЛЬНЫХ УБОРОК"));
-			assert.ok(printHtml.includes("СанПиН 3.3686-21"));
-			assert.ok(printHtml.includes("ООО Стоматология ДЕНТЕ"));
-			assert.ok(printHtml.includes("Кабинет №1 (Терапия)"));
-			assert.ok(printHtml.includes("Аламинол"));
-			assert.ok(printHtml.includes("Смирнова А.В."));
-		});
+			const html = generateSanpinConsolidatedInspectionHtml(data);
+			assert.ok(html.includes("с 2026-09-01 по 2026-09-04"));
+			assert.ok(html.includes("Наборы терапевтические"));
+			assert.ok(html.includes("Пройден"));
+			assert.ok(html.includes("Брак"));
+			assert.ok(html.includes("Недогрев камеры"));
+			assert.equal(html.includes("<script>alert(1)</script>"), false);
+			assert.ok(html.includes("&lt;script&gt;alert(1)&lt;/script&gt;"));
 
-		it("generates statutory empty notice when no cleanings are recorded", () => {
-			const printHtml = generateGeneralCleaningJournalPrintHtml({
-				records: [],
-				clinicInfo: mockClinicLegal,
-			});
-
-			assert.ok(printHtml.includes("ЖУРНАЛ ПРОВЕДЕНИЯ ГЕНЕРАЛЬНЫХ УБОРОК"));
-			assert.ok(printHtml.includes("Записи за выбранный период отсутствуют"));
+			const csv = exportSanpinConsolidatedArchiveToCsv(data);
+			assert.ok(csv.includes("Пройден"));
+			assert.ok(csv.includes("Брак"));
+			assert.ok(csv.includes("Недогрев камеры"));
+			assert.equal(csv.includes("Записи циклов стерилизации отсутствуют"), false);
 		});
 	});
 });

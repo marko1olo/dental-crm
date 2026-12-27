@@ -205,8 +205,8 @@ export const UI_PURITY_GUIDANCE = {
 		"[ЧТО НАРУШЕНО] Критический финансовый показатель («Себестоимость», «Маржа», «Итого», «Цена», «Долг», «Выручка») скрыт на мобильном через `hidden sm:inline` / `hidden md:inline` без мобильного дубля `sm:hidden`/`md:hidden`! -> " +
 		"[КАК ЧИНИТЬ] Покажи показатель в компактной строке на 390×844 (например, flex-wrap) вместо скрытия.",
 	ui_hardcoded_brand_extended:
-		"[ЧТО НАРУШЕНО] В видимой UI/UX-строке найден зашитый коммерческий бренд материала/системы (`Prettau`, `Katana`, `IPS e.max`, `e.max`, `e-max`, `Spark Aligners`, `Variolink`, `Protemp`) (Мандат 8x/8ap). -> " +
-		"[КАК ЧИНИТЬ] Используй брендонезависимое клиническое описание («Диоксид циркония», «Прессованная керамика», «Дисиликат лития», «Прозрачные элайнеры», «Композитный цемент», «Бис-акриловый композит») либо выноси бренд в каталог клиники/данные БД. Внутренние `.includes()`, `aliases`, `keywords`, словари речи и JS-свойства (`lease.maxOfflineReceipts`) не затрагиваются.",
+		"[ЧТО НАРУШЕНО] В видимой UI/UX-строке найден зашитый коммерческий бренд материала/системы (`ZrO2`, `ZrO₂`, `Prettau`, `Katana`, `IPS e.max`, `e.max`, `e-max`, `Spark Aligners`, `Variolink`, `Protemp`, `Bio-Oss`, `Bio-Gide`, `Prolene`, `Vicryl`, `Air-Flow`, `AirFlow`) (Мандат 8x/8ap). -> " +
+		"[КАК ЧИНИТЬ] Используй брендонезависимое клиническое описание («Диоксид циркония», «Прессованная керамика», «Дисиликат лития», «Прозрачные элайнеры», «Композитный цемент», «Бис-акриловый композит», «Костнозамещающий материал», «Коллагеновая мембрана», «Шовный материал (полипропилен / полиглактин)», «Воздушно-абразивная чистка») либо выноси бренд в каталог клиники/данные БД. Внутренние `.includes()`, `.replace()` санитайзеры, `aliases`, `keywords`, словари речи и JS-свойства (`lease.maxOfflineReceipts`) не затрагиваются.",
 	web_font_mono_money_slashed_zero:
 		"[ЧТО НАРУШЕНО] На денежной сумме (`₽` / `formatKopecks*` / `formatSupplyUnitCostRu` / `formatSupplyMoneyRu` / `formatDisplayRub`) использован `font-mono` (создаёт monospace-разрыв перед `₽` и перечёркнутый ноль `0̶` на Windows, подтверждено R5 flash-критиком и `checkoutLayout.css:102-108`). -> " +
 		"[КАК ЧИНИТЬ] Убери `font-mono` и оставь пропорциональный `var(--font-sans)` + `tabular-nums` (класс `.dente-money`). `font-mono` оставляй только для кодов, ИНН, UUID, штрихкодов, артикулов и номеров документов.",
@@ -4143,14 +4143,15 @@ export function scanUnscopedDenteLocalStorageKey(filePath, content) {
 }
 
 /**
- * Guard-Hardener V16 (`ui_hardcoded_brand_extended`):
- * Strict word-boundary regex for commercial restorative/ortho material brands missed by legacy
- * `HARDCODED_BRAND_UI_RE`. Lookbehind excludes `.` and `\w` so JS member accesses like
+ * Guard-Hardener V16/V21 (`ui_hardcoded_brand_extended`):
+ * Strict Unicode word-boundary regex (`\p{L}\p{N}_` + `/iu`, ROT-058) for commercial
+ * restorative/ortho/surgical/hygiene material brands missed by legacy `HARDCODED_BRAND_UI_RE`.
+ * Lookbehind excludes `.` and identifier chars so JS member accesses like
  * `lease.maxOfflineReceipts`, `filterState.maxSharpness`, `estimatedIsqScore.maxIsq`, and
  * `state.maximizedViewport` produce 0 false positives.
  */
 export const EXTENDED_HARDCODED_BRAND_UI_RE =
-	/(?<![.\w])(?:Prettau|Katana(?:\s*ML)?|IPS\s+e[.\-]?max|e[.\-]max|Spark\s+Aligners|Variolink|Protemp)(?!\w)/i;
+	/(?<![\p{L}\p{N}_.])(?:ZrO[2₂]|Prettau|Katana(?:\s*ML)?|IPS\s+e[.\-]?max|e[.\-]max|Spark\s+Aligners|Variolink|Protemp|Bio-?Oss|Bio-?Gide|Prolene|Vicryl|Air-?Flow)(?![\p{L}\p{N}_])/iu;
 
 const EXTENDED_BRAND_EXEMPT_PATH_RE =
 	/(?:^|\/)(?:__tests__|tests|migrations|drizzle|speech|grammar|pricelist\/analyzer)(?:\/|$)|\.(?:test|spec)\.[cm]?[jt]sx?$|dentalSpeechPostProcessor\.ts$|dentalStylesAndPhonetics\.ts$|dentalVocabulary\.ts$|dentalPrompt\.ts$|dentalSpeechPhrasesSchemas\.ts$|prostheticsDictionary\.ts$|icd10RulesRestoration\.ts$|clinicalSynonyms|clinicalRuleParserEngine\.ts$|anesthesiaAndProceduresParser\.ts$|diagnosisSpeechParser\.ts$/i;
@@ -4228,10 +4229,11 @@ function extractBrandStringsFromExpr(expr, sf, out = []) {
 /**
  * AST-scans visible UI/UX copy (`JsxText`, visible JSX attrs, visible string children,
  * and user-facing object props like `label|title|placeholder|description|nameRu`) for
- * extended commercial brands (`Prettau`, `Katana`, `IPS e.max`, `e.max`, `e-max`,
- * `Spark Aligners`, `Variolink`, `Protemp`).
- * Zero false positives on JS member accesses, `.includes()` matchers, `aliases`/`keywords`
- * arrays, speech dictionaries, comments, and test files.
+ * extended commercial brands (`ZrO2`, `ZrO₂`, `Prettau`, `Katana`, `IPS e.max`, `e.max`,
+ * `e-max`, `Spark Aligners`, `Variolink`, `Protemp`, `Bio-Oss`, `Bio-Gide`, `Prolene`,
+ * `Vicryl`, `Air-Flow`, `AirFlow`).
+ * Zero false positives on JS member accesses, `.includes()`/`.replace()` matchers & sanitizers,
+ * `aliases`/`keywords` arrays, speech dictionaries, comments, CSS, and test files.
  */
 export function scanExtendedHardcodedBrandUi(filePath, content) {
 	const norm = String(filePath || "").replace(/\\/g, "/");
@@ -4265,7 +4267,7 @@ export function scanExtendedHardcodedBrandUi(filePath, content) {
 			brand: match[0],
 			snippet: text.replace(/\s+/g, " ").trim().slice(0, 140),
 			message:
-				`Зашитый коммерческий бренд "${match[0]}" в видимом тексте (${element}). Замени на брендонезависимое описание (диоксид циркония, прессованная керамика, элайнеры, композитный цемент) или данные каталога клиники.`,
+				`Зашитый коммерческий бренд "${match[0]}" в видимом тексте (${element}). Замени на брендонезависимое описание (диоксид циркония, прессованная керамика, элайнеры, композитный цемент, костнозамещающий материал, коллагеновая мембрана, шовный материал, воздушно-абразивная чистка) или данные каталога клиники.`,
 		});
 	};
 

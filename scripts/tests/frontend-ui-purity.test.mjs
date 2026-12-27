@@ -1573,3 +1573,94 @@ test("Guard-Hardener V20: web_tailwind_max_768_trap, web_dead_tailwind_rtl_varia
 		["apps/web/src/components/LegacySame.tsx:web_font_mono_money_slashed_zero:1->1"],
 	);
 });
+
+test("Guard-Hardener V21: EXTENDED_HARDCODED_BRAND_UI_RE & check-i18n catch ZrO2/ZrO₂/Bio-Oss/Bio-Gide/Prolene/Vicryl/Air-Flow/AirFlow with 0 FP on sanitizers, Cyrillic boundaries, CSS & speech dicts", () => {
+	// 1. Positives across all newly added V21 brands + existing V16 brands, including adjacent Cyrillic copy
+	const dirtyV21 = `
+		export const ITEMS = [
+			{ titleRu: "Коронка ZrO2", descriptionRu: "Фрезерование ZrO₂" },
+			{ nameRu: "Графт Bio-Oss 0.5 г", subtitle: "Вариант BioOss без дефиса" },
+			{ nameRu: "Мембрана Bio-Gide 25×25 мм", desc: "Вариант BioGide" },
+			{ label: "Швы Vicryl 4-0", notes: "Чистка Air-Flow и полировка" },
+			{ serviceTitle: "Комплексная гигиена AirFlow, дёсны" },
+			{ customTitle: "Коронка из диоксида циркония Prettau и e.max" },
+		];
+		export const View = () => (
+			<div>
+				<span>ФДМ · Prolene 4-0</span>
+				<button title="Записать на E.max">Выбрать</button>
+			</div>
+		);
+	`;
+	const v21Hits = scanExtendedHardcodedBrandUi("apps/web/src/components/lab/DirtyV21.tsx", dirtyV21);
+	const v21Brands = new Set(v21Hits.map((h) => h.brand.toLowerCase()));
+	for (const expected of [
+		"zro2",
+		"zro₂",
+		"bio-oss",
+		"biooss",
+		"bio-gide",
+		"biogide",
+		"vicryl",
+		"air-flow",
+		"airflow",
+		"prettau",
+		"prolene",
+		"e.max",
+	]) {
+		assert.ok(v21Brands.has(expected), `Expected V21 brand "${expected}" in ${JSON.stringify([...v21Brands])}`);
+	}
+	assert.equal(v21Hits.length, 12, `Expected 12 distinct V21 brand hits, got: ${JSON.stringify(v21Hits)}`);
+
+	// 2. Sanitizer helper (same pattern as dentalLabOrderHelpers.ts) must pass WITHOUT path-exempting the file
+	const sanitizerCode = `
+		export function sanitizeLabDisplayText(raw: string): string {
+			let text = raw
+				.replace(/Коронка\\s+ZrO[2₂](?:\\s+Prettau)?/gi, "Циркониевая коронка")
+				.replace(/\\bBio-?Oss\\b/gi, "костнозамещающий материал")
+				.replace(/\\bAir-?Flow\\b/gi, "воздушно-абразивная чистка")
+				.replace(/\\bPrettau\\b/gi, "");
+			if (/prettau/i.test(raw)) return "Диоксид циркония";
+			return text;
+		}
+		export function formatLabel() {
+			return { label: "Диоксид циркония и пресс-керамика" };
+		}
+	`;
+	assert.deepEqual(
+		scanExtendedHardcodedBrandUi("apps/web/src/components/lab/definitions/dentalLabOrderHelpers.ts", sanitizerCode),
+		[],
+	);
+
+	// 3. Negatives: comments, Unicode/Cyrillic word boundaries (ROT-058), speech dicts, tests, CSS file extension
+	const gluedAndClean = `
+		// ZrO2 ZrO₂ Bio-Oss Bio-Gide Prolene Vicryl Air-Flow AirFlow Prettau E.max
+		export const CLEAN = {
+			aliases: ["ZrO2", "Bio-Oss", "AirFlow", "Prolene"],
+			label: "потокAirFlow без границы не ловится, как и ZrO2X и мойVicryl",
+			description: "Диоксид циркония, костнозамещающий материал, коллагеновая мембрана, шовный материал, воздушно-абразивная чистка",
+		};
+	`;
+	assert.deepEqual(
+		scanExtendedHardcodedBrandUi("apps/web/src/components/lab/CleanV21.tsx", gluedAndClean),
+		[],
+	);
+	for (const exempt of [
+		"apps/web/src/components/lab/__tests__/DirtyV21.test.tsx",
+		"apps/api/src/speech/dentalSpeechPostProcessor.ts",
+		"apps/api/src/speech/dentalStylesAndPhonetics.ts",
+		"apps/web/src/styles/layers/01-tokens.css",
+	]) {
+		assert.deepEqual(scanExtendedHardcodedBrandUi(exempt, dirtyV21), [], `Expected 0 hits for ${exempt}`);
+	}
+
+	// 4. check-i18n parity for all V21 brands + negatives
+	const i18nBrandRule = FORBIDDEN_CLINICAL_UI_PATTERNS.find((p) => p.id === "hardcoded_implant_brand");
+	assert.ok(i18nBrandRule, "Missing hardcoded_implant_brand in FORBIDDEN_CLINICAL_UI_PATTERNS");
+	for (const bad of ["ZrO2", "ZrO₂", "Bio-Oss", "BioOss", "Bio-Gide", "BioGide", "Prolene 4-0", "Vicryl 4-0", "Air-Flow", "AirFlow", "Prettau", "e.max"]) {
+		assert.equal(i18nBrandRule.regex.test(bad), true, `check-i18n must catch "${bad}"`);
+	}
+	for (const ok of ["Диоксид циркония", "потокAirFlow", "ZrO2X", "мойVicryl", "lease.maxOfflineReceipts"]) {
+		assert.equal(i18nBrandRule.regex.test(ok), false, `check-i18n must NOT catch "${ok}"`);
+	}
+});
