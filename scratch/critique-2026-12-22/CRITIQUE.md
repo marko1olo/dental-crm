@@ -1144,3 +1144,23 @@ CSS-долг — override-слои. z-index и TODO — образцово.
 - Замечание о файле: батч 2 продублирован в хвосте документа (строки
   ~1094-1126) — дубль на месте, данные не потеряны; архивация по
   протоколу >700L закроет и дубль, и объём.
+
+## Батч 36 — route-сироты по смыслу: проводка мимо (L1, 2026-12-27)
+
+- **treatment-consumables**: клиент inventoryApi.ts ходит в
+  /api/treatment-consumables (+ :id, /apply-deduction) — базовый CRUD
+  с вызывающим, а writeoff-семейство (deduct/visit, check-availability,
+  alerts, emergency-writeoff, quick-writeoff-carpules/visit-bundle/
+  emergency-antishock) вызывающего не имеет при 81 сыром упоминании
+  quick-writeoff по дереву (строки/тесты). Т.е. операции списания
+  существуют на бэкенде, UI их не зовёт — либо проводка потеряна
+  в purge-волнах, либо фичи не доведены. След. агенту: найти следы
+  в git log по visitWriteOffHandlers и решить delete-vs-wire.
+- **postQuickCarpuleWriteoff**: rg по всему web src — **пуст**:
+  функция списания карпулы не вызывается никем (импортёры из батча 25
+  мертвы вместе с модулем). Подтверждает: restore нужен не ради
+  «симулятора», а с одновременной проводкой в visit/emk.
+- **fiscal tax-profiles**: UI-компонент FiscalTaxProfilesSection.tsx
+  существует, сервисов-вызывающих (rg по services) не нашлось —
+  экран есть, клиентского API нет. Та же формула: построить мост
+  или удалить секцию.
