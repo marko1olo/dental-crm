@@ -4,6 +4,8 @@
  */
 
 import type React from "react";
+import type { StaffRole } from "@dental/shared";
+import type { InventoryItemLookup } from "../materialEngine/inventoryMatching.js";
 import type {
 	TreatmentPlanStage,
 	TreatmentPlanTier,
@@ -100,5 +102,8 @@ export interface TreatmentPlanRoadmapProps {
 	onSelectStage?: ((stage: RoadmapStageData) => void) | undefined;
 	onBookStageSlot?: ((stageNumber: number, stage: RoadmapStageData) => void) | undefined;
 	onRequestTaxCertificate?: (() => void) | undefined;
+	userRole?: StaffRole | undefined;
+	canViewMaterialsEconomics?: boolean | undefined;
+	inventoryItems?: readonly InventoryItemLookup[] | undefined;
 	className?: string | undefined;
 }

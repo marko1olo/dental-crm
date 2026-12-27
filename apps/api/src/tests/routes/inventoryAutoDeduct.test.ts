@@ -24,13 +24,23 @@ describe("Inventory Clinical Material BOM Auto-Deduction Engine", () => {
 		assert.equal(anesthetic.quantityToDeduct, 1);
 		assert.equal(anesthetic.unit, "карп.");
 
-		// Проверяем эндодонтию (A16.07.030.003 — временное пломбирование лекарственным препаратом)
+		// Проверяем временное лекарственное пломбирование канала (A16.07.030.003 — Ca(OH)2, не 3-канальный зуб!)
 		const endo3 = DEFAULT_SERVICE_BOM_SEEDS.find((s) => s.serviceCode === "A16.07.030.003");
 		assert.ok(endo3);
 		assert.ok(endo3.serviceTitle.includes("Временное пломбирование"));
-		const naocl = endo3.materials.find((m) => m.name.toLowerCase().includes("гипохлорит"));
-		assert.ok(naocl);
-		assert.equal(naocl.quantityToDeduct, 30, "Для обработки должно быть 30 мл NaOCl");
+		assert.ok(endo3.materials.some((m) => m.name.toLowerCase().includes("гидроксида кальция")));
+		assert.equal(endo3.materials.some((m) => m.name.toLowerCase().includes("гипохлорит")), false, "Ca(OH)2 seed must not carry 3-canal NaOCl prep materials");
+
+		// Проверяем закрытие перфорации стенки корневого канала (A16.07.008.003 — биокерамика, не 3-канальная гуттаперча!)
+		const perf3 = DEFAULT_SERVICE_BOM_SEEDS.find((s) => s.serviceCode === "A16.07.008.003");
+		assert.ok(perf3);
+		assert.ok(perf3.serviceTitle.includes("перфорац"));
+		assert.ok(perf3.materials.some((m) => m.name.toLowerCase().includes("биокерамический цемент")));
+		assert.equal(perf3.materials.some((m) => m.name.toLowerCase().includes("гуттаперч")), false, "Perforation closure seed must not carry gutta-percha cones");
+
+		// Несуществующих кодов .030.004 / .008.004 быть не должно
+		assert.equal(DEFAULT_SERVICE_BOM_SEEDS.some((s) => s.serviceCode === "A16.07.030.004"), false);
+		assert.equal(DEFAULT_SERVICE_BOM_SEEDS.some((s) => s.serviceCode === "A16.07.008.004"), false);
 
 		const extraction = DEFAULT_SERVICE_BOM_SEEDS.find((s) => s.serviceCode === "A16.07.001.003");
 		assert.ok(extraction, "Должна присутствовать процедура сложного удаления A16.07.001.003");

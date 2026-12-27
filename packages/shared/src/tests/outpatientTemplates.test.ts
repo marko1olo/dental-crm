@@ -82,7 +82,7 @@ describe("StomX Outpatient Templates 043/у (448 Protocols Catalog)", () => {
 		const names = orthoProtocols.map((p) => p.name);
 
 		assert.ok(names.some((n) => n.includes("Керамическая вкладка")));
-		assert.ok(names.some((n) => n.includes("Emax / CAD-CAM")));
+		assert.ok(names.some((n) => n.includes("Керамическая вкладка CAD-CAM")));
 		assert.ok(names.some((n) => n.includes("Металлокерамическая коронка")));
 		assert.ok(names.some((n) => n.includes("Диоксид-циркониевая коронка")));
 		assert.ok(names.some((n) => n.includes("мостовидный протез")));
@@ -91,6 +91,10 @@ describe("StomX Outpatient Templates 043/у (448 Protocols Catalog)", () => {
 		assert.ok(names.some((n) => n.includes("Полный съемный")));
 		assert.ok(names.some((n) => n.includes("Частичный съемный")));
 		assert.ok(names.some((n) => n.includes("Керамический винир")));
+		for (const protocol of orthoProtocols) {
+			const haystack = [protocol.name, protocol.treatmentProtocol, protocol.recommendations, ...protocol.tags].join(" ");
+			assert.doesNotMatch(haystack, /\bemax\b|\be\.max\b/i, `Найден бренд E.max в ортопедическом протоколе ${protocol.id}`);
+		}
 	});
 
 	it("Хирургия (Surgery): покрыты простое/сложное удаление, ретенция, альвеолит, периостит, цистэктомия", () => {

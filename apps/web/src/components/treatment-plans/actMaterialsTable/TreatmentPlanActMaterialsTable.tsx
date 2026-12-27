@@ -83,7 +83,7 @@ export const TreatmentPlanActMaterialsTable: React.FC<TreatmentPlanActMaterialsT
 								{formatMoneyExact(netMaterialRub, netMaterialKopecks)}
 							</td>
 							<td className="border border-slate-300 p-2.5 text-center text-[11px] font-bold text-slate-600">
-								{hasDeficit ? "Мягкий овердрафт разрешен" : "Склад обеспечен"}
+								{hasDeficit ? "Списание в минус разрешено" : "Склад обеспечен"}
 							</td>
 						</tr>
 					</tbody>

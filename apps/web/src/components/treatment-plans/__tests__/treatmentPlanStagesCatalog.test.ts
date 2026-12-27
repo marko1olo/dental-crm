@@ -16,12 +16,12 @@ import {
 describe("treatmentPlanStagesEngine: Service Catalog & Clinical Anatomy", () => {
 	test("Все процедуры каталога услуг имеют валидный код, категорию, этап и материалы", () => {
 		const expectedCodes: Record<string, string> = {
-			DiagnosticsCT: "A06.07.004",
-			HygieneComplex: "A16.07.050",
+			DiagnosticsCT: "A06.07.013",
+			HygieneComplex: "A16.07.051",
 			PeriodontalScalingSRP: "A16.07.051",
 			PeriodontalClosedCurettage: "A16.07.039",
 			PeriodontalSplinting: "A16.07.019",
-			CariesTherapy: "A16.07.002.001",
+			CariesTherapy: "A16.07.002.010",
 			PulpitisEndo: "A16.07.008.002",
 			PeriodontitisTherapy: "A16.07.009.001",
 			PediatricCariesTherapy: "A16.07.002.001",

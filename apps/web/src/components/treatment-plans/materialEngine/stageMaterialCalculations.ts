@@ -69,6 +69,13 @@ export function resolveMatchedUnitCostKopecks(
 	return toExactKopecks(fallbackNormKopecks);
 }
 
+function resolveEffectiveNormQuantity(
+	rawQuantity: number,
+	scalingMode: "per_canal" | "per_tooth" | undefined,
+): number {
+	return scalingMode === "per_tooth" && rawQuantity > 1 ? 1 : rawQuantity;
+}
+
 export function calculateStageMaterialRequirements(
 	stage: TreatmentPlanStage,
 	inventoryItems?: readonly InventoryItemLookup[],
@@ -81,7 +88,8 @@ export function calculateStageMaterialRequirements(
 		const norms = (code ? ORDER_804N_MATERIAL_NORMS_MAP[code] : undefined) ?? [];
 		const qty = resolveProcedureQuantity(proc.quantity);
 		for (const norm of norms) {
-			const reqQty = roundQuantity(norm.quantityPerProcedure * qty);
+			const effectiveQty = resolveEffectiveNormQuantity(qty, norm.scalingMode);
+			const reqQty = roundQuantity(norm.quantityPerProcedure * effectiveQty);
 			const current = stageTotalRequiredByMaterial.get(norm.materialName) ?? 0;
 			stageTotalRequiredByMaterial.set(norm.materialName, roundQuantity(current + reqQty));
 		}
@@ -93,7 +101,8 @@ export function calculateStageMaterialRequirements(
 		const qty = resolveProcedureQuantity(proc.quantity);
 
 		for (const norm of norms) {
-			const reqQty = roundQuantity(norm.quantityPerProcedure * qty);
+			const effectiveQty = resolveEffectiveNormQuantity(qty, norm.scalingMode);
+			const reqQty = roundQuantity(norm.quantityPerProcedure * effectiveQty);
 			const matchedInv = matchMaterialToInventoryItem(norm.materialName, inventoryItems);
 			const unitCostKopecks = resolveMatchedUnitCostKopecks(
 				matchedInv,
@@ -144,6 +153,13 @@ export function calculateStageMaterialRequirements(
 	const grossMarginRub = Math.round(kopecksToRubles(grossMarginKopecks));
 	const marginPercent = calculateKopecksSharePercent(grossMarginKopecks, serviceRevenueKopecks, 0);
 	const deficitCount = resultItems.filter((i) => i.isDeficit).length;
+	const unpricedCount = resultItems.filter(
+		(i) =>
+			(typeof i.unitCostKopecks !== "number" && typeof i.unitCostKopecks !== "bigint") ||
+			(typeof i.unitCostKopecks === "number" && !Number.isFinite(i.unitCostKopecks)) ||
+			(typeof i.totalCostKopecks !== "number" && typeof i.totalCostKopecks !== "bigint") ||
+			(typeof i.totalCostKopecks === "number" && !Number.isFinite(i.totalCostKopecks)),
+	).length;
 
 	return {
 		stageNumber: stage.stageNumber,
@@ -158,5 +174,6 @@ export function calculateStageMaterialRequirements(
 		marginPercent,
 		hasDeficit: deficitCount > 0,
 		deficitCount,
+		unpricedCount,
 	};
 }

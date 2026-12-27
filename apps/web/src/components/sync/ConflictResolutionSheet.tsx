@@ -66,6 +66,7 @@ export interface ConflictAppointmentSnapshot {
 export interface ConflictResolutionPayload {
 	readonly conflictId?: string | undefined;
 	readonly mutationId?: string | undefined;
+	readonly organizationId?: string | undefined;
 	readonly entityKind: ConflictDomainKind;
 	readonly entityId: string;
 	readonly patientName?: string | undefined;
@@ -399,6 +400,9 @@ export const ConflictResolutionSheet: React.FC<ConflictResolutionSheetProps> = (
 					entityKind: mapDomainKindToAuditEntity(conflict.entityKind),
 					entityId: conflict.entityId,
 					mutationId: conflict.mutationId ?? `manual-${conflict.entityId}-${Date.now()}`,
+					...(conflict.organizationId !== undefined
+						? { organizationId: conflict.organizationId }
+						: {}),
 					conflicts: conflictDetails,
 				});
 				await flushConflictAuditTrailPersistence();

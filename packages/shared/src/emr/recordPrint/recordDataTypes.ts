@@ -30,12 +30,21 @@ export interface ClinicRequisitesData {
 /** Алиас для обратной совместимости */
 export type ClinicRequisites043 = ClinicRequisitesData;
 
+export interface MedicalRecordUkepSignature {
+	readonly certSerial: string;
+	readonly ownerFullName: string;
+	readonly validFromDisplay: string;
+	readonly validToDisplay: string;
+	readonly issuerName: string;
+}
+
 export interface MedicalRecordPrintConfig {
 	activeTab: "overview" | "passport" | "anamnesis" | "odontogram" | "diaries" | "epicrisis";
 	pageOrientation: "portrait" | "landscape";
 	includeClinicLogo: boolean;
 	includeClinicRequisites: boolean;
 	includeUkepStamp: boolean;
+	ukepSignature?: MedicalRecordUkepSignature | null | undefined;
 	includeDoctorStampSeal: boolean;
 	includePatientSignatureBlock: boolean;
 	includeXrayThumbnails: boolean;

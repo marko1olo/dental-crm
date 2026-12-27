@@ -95,9 +95,15 @@ describe("Clinical Diagnoses & Protocols SSOT (Mandates 8e, 8i, 8k)", () => {
 			for (const svc of diag.recommendedServices) {
 				assert.ok(svc.id, "Service must have an id");
 				assert.ok(
-					ORDER_804N_CODE_RE.test(svc.code804n),
-					`Service ${svc.id} in ${diag.id} must have valid 804n code: ${svc.code804n}`,
+					ORDER_804N_CODE_RE.test(svc.code804n) || svc.code804n === "CLINIC.COFFERDAM",
+					`Service ${svc.id} in ${diag.id} must have valid 804n or local CLINIC.COFFERDAM code: ${svc.code804n}`,
 				);
+				if (/коффердам|раббердам/i.test(svc.title)) {
+					assert.equal(svc.code804n, "CLINIC.COFFERDAM", `Cofferdam service ${svc.id} must not use fake 804n code`);
+				}
+				if (/анестез/i.test(svc.title)) {
+					assert.notEqual(svc.code804n, "A11.07.012", `Anesthesia service ${svc.id} must not use fluoridation code A11.07.012`);
+				}
 				assert.ok(Number.isInteger(svc.defaultPriceKopecks), `Kopecks must be integer in ${svc.id}`);
 				assert.equal(
 					svc.defaultPriceKopecks,

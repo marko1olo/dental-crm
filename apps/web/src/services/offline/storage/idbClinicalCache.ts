@@ -12,6 +12,7 @@ import {
 	PATIENTS_CACHE_STORE_NAME,
 	resolveActiveOfflineOrgScope,
 	SCHEDULES_CACHE_STORE_NAME,
+	UNSCOPED_OFFLINE_ORG_SCOPE,
 } from "./constants";
 import { queueBatchedStorePut } from "./idbBatchBuffer";
 import { deleteCachedPriceListItems } from "./idbCatalogsCache";
@@ -64,6 +65,17 @@ registerOfflineMemoryResetter(() => {
 
 function isRecord(value: unknown): value is Record<string, unknown> {
 	return typeof value === "object" && value !== null && !Array.isArray(value);
+}
+
+function matchesExactOrganizationId(
+	itemOrgId: string | undefined,
+	requestedOrgId: string | undefined,
+): boolean {
+	if (requestedOrgId === undefined) return true;
+	const req = requestedOrgId.trim();
+	if (!req || req === UNSCOPED_OFFLINE_ORG_SCOPE) return false;
+	const item = typeof itemOrgId === "string" ? itemOrgId.trim() : "";
+	return item === req;
 }
 
 function isCachedActiveSchedule(value: unknown): value is CachedActiveSchedule {
@@ -265,7 +277,7 @@ export async function listPatientClinicalCache<T = unknown>(
 
 	return all.filter((item) => {
 		if (entityKind && item.entityKind !== entityKind) return false;
-		if (organizationId && item.organizationId && item.organizationId !== organizationId) return false;
+		if (!matchesExactOrganizationId(item.organizationId, organizationId)) return false;
 		return true;
 	});
 }
@@ -380,10 +392,8 @@ export async function getCachedActiveSchedule(
 
 	// 1. Fast L1 In-Memory RAM hit (0 ms, zero 5400 RPM HDD seek)
 	const mem = inMemorySchedulesMap.get(scheduleKey);
-	if (mem) {
-		if (!organizationId || !mem.organizationId || mem.organizationId === organizationId) {
-			return mem;
-		}
+	if (mem && matchesExactOrganizationId(mem.organizationId, organizationId)) {
+		return mem;
 	}
 
 	let idbResult: CachedActiveSchedule | null = null;
@@ -405,7 +415,7 @@ export async function getCachedActiveSchedule(
 		logger.warn("[OfflineStorage] Failed to read cached schedule from IDB:", err);
 	}
 
-	if (idbResult) {
+	if (idbResult && matchesExactOrganizationId(idbResult.organizationId, organizationId)) {
 		setBoundedInMemoryMap(inMemorySchedulesMap, scheduleKey, idbResult);
 		return idbResult;
 	}
@@ -414,7 +424,10 @@ export async function getCachedActiveSchedule(
 	if (rawLocal) {
 		try {
 			const parsed: unknown = await parseJsonNonBlocking(rawLocal);
-			if (isCachedActiveSchedule(parsed)) {
+			if (
+				isCachedActiveSchedule(parsed) &&
+				matchesExactOrganizationId(parsed.organizationId, organizationId)
+			) {
 				setBoundedInMemoryMap(inMemorySchedulesMap, scheduleKey, parsed);
 				return parsed;
 			}
@@ -453,10 +466,7 @@ export async function listCachedActiveSchedules(
 		list = Array.from(inMemorySchedulesMap.values());
 	}
 
-	return list.filter((item) => {
-		if (organizationId && item.organizationId && item.organizationId !== organizationId) return false;
-		return true;
-	});
+	return list.filter((item) => matchesExactOrganizationId(item.organizationId, organizationId));
 }
 
 export async function clearCachedActiveSchedules(
@@ -698,10 +708,8 @@ export async function getCachedPatientCard(
 ): Promise<CachedPatientCard | null> {
 	// 1. Fast L1 In-Memory RAM hit (0 ms, zero 5400 RPM HDD seek)
 	const mem = inMemoryPatientsMap.get(patientId);
-	if (mem) {
-		if (!organizationId || !mem.organizationId || mem.organizationId === organizationId) {
-			return mem;
-		}
+	if (mem && matchesExactOrganizationId(mem.organizationId, organizationId)) {
+		return mem;
 	}
 
 	let idbResult: CachedPatientCard | null = null;
@@ -723,22 +731,21 @@ export async function getCachedPatientCard(
 		logger.warn(`[OfflineStorage] Failed to read cached patient card from IDB for ${patientId}:`, err);
 	}
 
-	if (idbResult) {
-		if (!organizationId || !idbResult.organizationId || idbResult.organizationId === organizationId) {
-			setBoundedInMemoryMap(inMemoryPatientsMap, patientId, idbResult);
-			return idbResult;
-		}
+	if (idbResult && matchesExactOrganizationId(idbResult.organizationId, organizationId)) {
+		setBoundedInMemoryMap(inMemoryPatientsMap, patientId, idbResult);
+		return idbResult;
 	}
 
 	const rawLocal = getFromLocalStorageSafe(`${LOCAL_STORAGE_PATIENTS_PREFIX}${patientId}`);
 	if (rawLocal) {
 		try {
 			const parsed: unknown = await parseJsonNonBlocking<CachedPatientCard>(rawLocal);
-			if (isCachedPatientCard(parsed)) {
-				if (!organizationId || !parsed.organizationId || parsed.organizationId === organizationId) {
-					setBoundedInMemoryMap(inMemoryPatientsMap, patientId, parsed);
-					return parsed;
-				}
+			if (
+				isCachedPatientCard(parsed) &&
+				matchesExactOrganizationId(parsed.organizationId, organizationId)
+			) {
+				setBoundedInMemoryMap(inMemoryPatientsMap, patientId, parsed);
+				return parsed;
 			}
 		} catch (err: unknown) {
 			logger.warn(`[OfflineStorage] Failed to parse cached patient card from local storage for ${patientId}:`, err);
@@ -775,10 +782,7 @@ export async function listCachedPatientCards(
 		list = Array.from(inMemoryPatientsMap.values());
 	}
 
-	return list.filter((item) => {
-		if (organizationId && item.organizationId && item.organizationId !== organizationId) return false;
-		return true;
-	});
+	return list.filter((item) => matchesExactOrganizationId(item.organizationId, organizationId));
 }
 
 export async function deleteCachedPatientCard(

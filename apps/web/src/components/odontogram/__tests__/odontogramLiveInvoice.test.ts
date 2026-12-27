@@ -18,13 +18,13 @@ describe("OdontogramLiveInvoice — Order 804n Nomenclature & Endodontic Anatomi
 			Caries: "A16.07.002.010",
 			Crown: "A16.07.004.001",
 			EndoPrep1Canal: "A16.07.030.001",
-			EndoPrep2Canals: "A16.07.030.002",
-			EndoPrep3Canals: "A16.07.030.003",
-			EndoPrep4Canals: "A16.07.030.004",
-			EndoObturation1Canal: "A16.07.008.001",
+			EndoPrep2Canals: "A16.07.030.001",
+			EndoPrep3Canals: "A16.07.030.001",
+			EndoPrep4Canals: "A16.07.030.001",
+			EndoObturation1Canal: "A16.07.008.002",
 			EndoObturation2Canals: "A16.07.008.002",
-			EndoObturation3Canals: "A16.07.008.003",
-			EndoObturation4Canals: "A16.07.008.004",
+			EndoObturation3Canals: "A16.07.008.002",
+			EndoObturation4Canals: "A16.07.008.002",
 			EndoMedicationCaOH2: "A16.07.030.003",
 			EndoUnsealing: "A16.07.082",
 			Implant: "A16.07.054.001",
@@ -44,6 +44,9 @@ describe("OdontogramLiveInvoice — Order 804n Nomenclature & Endodontic Anatomi
 		};
 
 		assert.notEqual(ORDER_804N_PROCEDURES.PeriodontalHygiene?.code, "A16.07.050");
+		assert.notEqual(ORDER_804N_PROCEDURES.EndoPrep3Canals?.code, ORDER_804N_PROCEDURES.EndoMedicationCaOH2?.code, "EndoPrep3 must not collide with Ca(OH)2 A16.07.030.003");
+		assert.notEqual(ORDER_804N_PROCEDURES.EndoPrep4Canals?.code, "A16.07.030.004");
+		assert.notEqual(ORDER_804N_PROCEDURES.EndoObturation4Canals?.code, "A16.07.008.004");
 		for (const [key, expectedCode] of Object.entries(expectedCodes)) {
 			const proc = ORDER_804N_PROCEDURES[key];
 			assert.ok(proc, `Процедура для ${key} должна быть определена в ORDER_804N_PROCEDURES`);
@@ -94,71 +97,70 @@ describe("OdontogramLiveInvoice — Order 804n Nomenclature & Endodontic Anatomi
 		assert.equal(getAnatomicalRootCanalCount(11, 2), 2, "Редкая анатомия резца с 2 каналами");
 	});
 
-	test("Эндодонтическая смета пульпита (Pulpitis) с детализацией Order 804n по каналам", () => {
-		// 1. Резец (11): 1 канал -> A16.07.030.001 (3500) + A16.07.008.001 (3000) = 6500 ₽
+	test("Эндодонтическая смета пульпита (Pulpitis) масштабирует quantity по каналам на канонических кодах 804н", () => {
+		// 1. Резец (11): 1 канал -> A16.07.030.001 (3500×1) + A16.07.008.002 (3000×1) = 6500 ₽
 		const incisorItems = calculateLiveInvoiceItems([{ toothNumber: 11, state: "Pulpitis" }]);
 		assert.equal(incisorItems.length, 2);
 		assert.equal(incisorItems[0]?.code, "A16.07.030.001");
-		assert.equal(incisorItems[0]?.price, 3500);
-		assert.equal(incisorItems[1]?.code, "A16.07.008.001");
-		assert.equal(incisorItems[1]?.price, 3000);
-		const incisorTotal = incisorItems.reduce((acc, it) => acc + it.price, 0);
-		assert.equal(incisorTotal, 6500);
+		assert.equal(incisorItems[0]?.quantity, 1);
+		assert.equal(incisorItems[0]?.amountKopecks, 350000);
+		assert.equal(incisorItems[1]?.code, "A16.07.008.002");
+		assert.equal(incisorItems[1]?.quantity, 1);
+		assert.equal(incisorItems[1]?.amountKopecks, 300000);
+		assert.equal(incisorItems.reduce((acc, it) => acc + it.amountKopecks, 0), 650000);
 
-		// 2. Верхний премоляр (24): 2 канала -> A16.07.030.002 (5500) + A16.07.008.002 (5000) = 10500 ₽
+		// 2. Верхний премоляр (24): 2 канала -> A16.07.030.001 × 2 (7000) + A16.07.008.002 × 2 (6000) = 13000 ₽
 		const premolarItems = calculateLiveInvoiceItems([{ toothNumber: 24, state: "Pulpitis" }]);
 		assert.equal(premolarItems.length, 2);
-		assert.equal(premolarItems[0]?.code, "A16.07.030.002");
-		assert.equal(premolarItems[0]?.price, 5500);
+		assert.equal(premolarItems[0]?.code, "A16.07.030.001");
+		assert.equal(premolarItems[0]?.quantity, 2);
+		assert.equal(premolarItems[0]?.amountKopecks, 700000);
 		assert.equal(premolarItems[1]?.code, "A16.07.008.002");
-		assert.equal(premolarItems[1]?.price, 5000);
-		const premolarTotal = premolarItems.reduce((acc, it) => acc + it.price, 0);
-		assert.equal(premolarTotal, 10500);
+		assert.equal(premolarItems[1]?.quantity, 2);
+		assert.equal(premolarItems[1]?.amountKopecks, 600000);
+		assert.equal(premolarItems.reduce((acc, it) => acc + it.amountKopecks, 0), 1300000);
 
-		// 3. Нижний моляр (46): 3 канала -> A16.07.030.003 (7500) + A16.07.008.003 (7000) = 14500 ₽
+		// 3. Нижний моляр (46): 3 канала -> A16.07.030.001 × 3 (10500) + A16.07.008.002 × 3 (9000) = 19500 ₽
 		const lowerMolarItems = calculateLiveInvoiceItems([{ toothNumber: 46, state: "Pulpitis" }]);
 		assert.equal(lowerMolarItems.length, 2);
-		assert.equal(lowerMolarItems[0]?.code, "A16.07.030.003");
-		assert.equal(lowerMolarItems[0]?.price, 7500);
-		assert.equal(lowerMolarItems[1]?.code, "A16.07.008.003");
-		assert.equal(lowerMolarItems[1]?.price, 7000);
-		const lowerMolarTotal = lowerMolarItems.reduce((acc, it) => acc + it.price, 0);
-		assert.equal(lowerMolarTotal, 14500);
+		assert.equal(lowerMolarItems[0]?.code, "A16.07.030.001");
+		assert.equal(lowerMolarItems[0]?.quantity, 3);
+		assert.equal(lowerMolarItems[0]?.amountKopecks, 1050000);
+		assert.equal(lowerMolarItems[1]?.code, "A16.07.008.002");
+		assert.equal(lowerMolarItems[1]?.quantity, 3);
+		assert.equal(lowerMolarItems[1]?.amountKopecks, 900000);
 
-		// 4. Верхний моляр (16): 4 канала по умолчанию -> A16.07.030.004 (9500) + A16.07.008.004 (9000) = 18500 ₽
+		// 4. Верхний моляр (16): 4 канала по умолчанию -> A16.07.030.001 × 4 + A16.07.008.002 × 4 = 26000 ₽
 		const upperMolarItems = calculateLiveInvoiceItems([{ toothNumber: 16, state: "Pulpitis" }]);
 		assert.equal(upperMolarItems.length, 2);
-		assert.equal(upperMolarItems[0]?.code, "A16.07.030.004");
-		assert.equal(upperMolarItems[0]?.price, 9500);
-		assert.equal(upperMolarItems[1]?.code, "A16.07.008.004");
-		assert.equal(upperMolarItems[1]?.price, 9000);
-		const upperMolarTotal = upperMolarItems.reduce((acc, it) => acc + it.price, 0);
-		assert.equal(upperMolarTotal, 18500);
+		assert.equal(upperMolarItems[0]?.code, "A16.07.030.001");
+		assert.equal(upperMolarItems[0]?.quantity, 4);
+		assert.equal(upperMolarItems[0]?.amountKopecks, 1400000);
+		assert.equal(upperMolarItems[1]?.code, "A16.07.008.002");
+		assert.equal(upperMolarItems[1]?.quantity, 4);
+		assert.equal(upperMolarItems[1]?.amountKopecks, 1200000);
+		assert.equal(upperMolarItems.some((i) => i.code === "A16.07.030.004" || i.code === "A16.07.008.004"), false);
 
-		// 5. Верхний моляр (16) с клиническим 3-канальным переопределением через clinicalData -> A16.07.030.003 + A16.07.008.003 = 14500 ₽
+		// 5. Верхний моляр (16) с клиническим 3-канальным переопределением через clinicalData -> qty = 3
 		const threeCanalItems = calculateLiveInvoiceItems([
 			{ toothNumber: 16, state: "Pulpitis", clinicalData: { canals: [1, 2, 3] } },
 		]);
 		assert.equal(threeCanalItems.length, 2);
-		assert.equal(threeCanalItems[0]?.code, "A16.07.030.003");
-		assert.equal(threeCanalItems[0]?.price, 7500);
-		assert.equal(threeCanalItems[1]?.code, "A16.07.008.003");
-		assert.equal(threeCanalItems[1]?.price, 7000);
-		const threeCanalTotal = threeCanalItems.reduce((acc, it) => acc + it.price, 0);
-		assert.equal(threeCanalTotal, 14500);
+		assert.equal(threeCanalItems[0]?.code, "A16.07.030.001");
+		assert.equal(threeCanalItems[0]?.quantity, 3);
+		assert.equal(threeCanalItems[1]?.code, "A16.07.008.002");
+		assert.equal(threeCanalItems[1]?.quantity, 3);
 	});
 
 	test("Эндодонтическая смета периодонтита (Periodontitis) строится на процедурах каталога без навязывания симуляций", () => {
-		// Нижний моляр (36): 3 канала -> Обработка A16.07.030.003 (7500) + Обтурация A16.07.008.003 (7000) = 14500 ₽ (без псевдонаучного Ca(OH)2)
+		// Нижний моляр (36): 3 канала -> Обработка A16.07.030.001 × 3 (10500) + Обтурация A16.07.008.002 × 3 (9000) = 19500 ₽
 		const perioItems = calculateLiveInvoiceItems([{ toothNumber: 36, state: "Periodontitis" }]);
 		assert.equal(perioItems.length, 2);
-		assert.equal(perioItems[0]?.code, "A16.07.030.003");
-		assert.equal(perioItems[0]?.price, 7500);
-		assert.equal(perioItems[1]?.code, "A16.07.008.003");
-		assert.equal(perioItems[1]?.price, 7000);
-
-		const perioTotal = perioItems.reduce((acc, it) => acc + it.price, 0);
-		assert.equal(perioTotal, 14500);
+		assert.equal(perioItems[0]?.code, "A16.07.030.001");
+		assert.equal(perioItems[0]?.quantity, 3);
+		assert.equal(perioItems[1]?.code, "A16.07.008.002");
+		assert.equal(perioItems[1]?.quantity, 3);
+		assert.equal(perioItems.reduce((acc, it) => acc + it.amountKopecks, 0), 1950000);
 	});
 
 	test("Клиническое переопределение числа каналов через clinicalData.canals", () => {
@@ -167,7 +169,6 @@ describe("OdontogramLiveInvoice — Order 804n Nomenclature & Endodontic Anatomi
 			state: "Pulpitis",
 			clinicalData: {
 				canals: [
-					// 4 канала зафиксировано на КЛКТ
 					{ id: "c1", canalName: "MB", referencePoint: "", workingLengthMm: 21, masterApicalFile: "", taper: "", obturationTechnique: "" },
 					{ id: "c2", canalName: "ML", referencePoint: "", workingLengthMm: 21, masterApicalFile: "", taper: "", obturationTechnique: "" },
 					{ id: "c3", canalName: "DB", referencePoint: "", workingLengthMm: 21, masterApicalFile: "", taper: "", obturationTechnique: "" },
@@ -178,10 +179,12 @@ describe("OdontogramLiveInvoice — Order 804n Nomenclature & Endodontic Anatomi
 
 		const items = calculateLiveInvoiceItems([customTooth]);
 		assert.equal(items.length, 2);
-		assert.equal(items[0]?.code, "A16.07.030.004", "Должен быть выбран код для 4-канальной обработки");
-		assert.equal(items[1]?.code, "A16.07.008.004", "Должен быть выбран код для 4-канальной обтурации");
-		assert.equal(items[0]?.price, 9500);
-		assert.equal(items[1]?.price, 9000);
+		assert.equal(items[0]?.code, "A16.07.030.001");
+		assert.equal(items[0]?.quantity, 4);
+		assert.equal(items[1]?.code, "A16.07.008.002");
+		assert.equal(items[1]?.quantity, 4);
+		assert.equal(items[0]?.amountKopecks, 1400000);
+		assert.equal(items[1]?.amountKopecks, 1200000);
 	});
 
 	test("Автоматический расчет для детской стоматологии (молочные зубы 51..85)", () => {
@@ -207,8 +210,8 @@ describe("OdontogramLiveInvoice — Order 804n Nomenclature & Endodontic Anatomi
 			{ toothNumber: 14, state: "Pulpitis" },
 		];
 
-		// Исключаем обтурацию каналов для 14 зуба, оставляем только инструментальную обработку
-		const prepCode = "A16.07.030.002";
+		// Исключаем обтурацию каналов для 14 зуба, оставляем только инструментальную обработку (2 канала × 3500 = 7000)
+		const prepCode = "A16.07.030.001";
 		const obtCode = "A16.07.008.002";
 		const excludedKeys = new Set<string>([`14-${obtCode}`]);
 
@@ -222,7 +225,7 @@ describe("OdontogramLiveInvoice — Order 804n Nomenclature & Endodontic Anatomi
 			discountPercent: 10,
 		});
 
-		// Должно быть 2 позиции: Caries (qty: 2) и EndoPrep 14 (qty: 1, obturation excluded)
+		// Должно быть 2 позиции: Caries (qty: 2) и EndoPrep 14 (qty: 2, obturation excluded)
 		assert.equal(items.length, 2);
 
 		const cariesItem = items.find((i) => i.toothNumber === 11);
@@ -234,8 +237,9 @@ describe("OdontogramLiveInvoice — Order 804n Nomenclature & Endodontic Anatomi
 		const endoItem = items.find((i) => i.toothNumber === 14);
 		assert.ok(endoItem);
 		assert.equal(endoItem.code, prepCode);
-		assert.equal(endoItem.price, 5500);
-		assert.equal(endoItem.discountRub, 550); // 10% от 5500
+		assert.equal(endoItem.quantity, 2);
+		assert.equal(endoItem.price, 3500);
+		assert.equal(endoItem.discountRub, 700); // 10% от 7000
 	});
 
 	test("Интактные зубы (Healthy) и пломбированные (Filled) не генерируют смету", () => {
@@ -249,22 +253,15 @@ describe("OdontogramLiveInvoice — Order 804n Nomenclature & Endodontic Anatomi
 		assert.equal(items.length, 0, "Для интактных и санированных зубов смета пуста");
 	});
 
-	test("getEndoPreparationProcedure и getEndoObturationProcedure корректно зажимают (clamp) каналы в диапазон 1..4", () => {
-		// Ниже 1 зажимается в 1
-		const prep0 = getEndoPreparationProcedure(0);
-		assert.equal(prep0.code, "A16.07.030.001");
-		const obt0 = getEndoObturationProcedure(-2);
-		assert.equal(obt0.code, "A16.07.008.001");
-
-		// Выше 4 зажимается в 4
-		const prep5 = getEndoPreparationProcedure(5);
-		assert.equal(prep5.code, "A16.07.030.004");
-		const obt6 = getEndoObturationProcedure(10);
-		assert.equal(obt6.code, "A16.07.008.004");
-
-		// Дробные значения округляются
-		const prep2_8 = getEndoPreparationProcedure(2.8);
-		assert.equal(prep2_8.code, "A16.07.030.003");
+	test("getEndoPreparationProcedure и getEndoObturationProcedure возвращают канонические базовые коды 1 канала без .004", () => {
+		for (const count of [-2, 0, 2.8, 5, 10]) {
+			const prep = getEndoPreparationProcedure(count);
+			const obt = getEndoObturationProcedure(count);
+			assert.equal(prep.code, "A16.07.030.001");
+			assert.equal(obt.code, "A16.07.008.002");
+			assert.notEqual(prep.code, "A16.07.030.004");
+			assert.notEqual(obt.code, "A16.07.008.004");
+		}
 	});
 
 	test("Формирование комплексной сметы с пародонтологией, костной пластикой и имплантацией", () => {

@@ -243,7 +243,7 @@ interface ManipulationRule {
 
 const CANONICAL_MANIPULATIONS: readonly ManipulationRule[] = [
 	{
-		serviceCode: "A16.07.002.001",
+		serviceCode: "A16.07.002",
 		name: "Наложение коффердама (раббердама) / Оптрагейт",
 		category: "isolation",
 		patterns: [

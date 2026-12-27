@@ -181,14 +181,14 @@ export function applyEconomyScenarioToPlan(
 						stageNumber: stage.stageNumber,
 						oldPriceRub: item.priceRub,
 						newPriceRub: economyPrice,
-						code804n: "A16.07.002.001",
+						code804n: "A16.07.002.010",
 						...(item.toothNumber !== undefined ? { toothNumber: item.toothNumber } : {}),
 					});
 				}
 
 				return {
 					...item,
-					code804n: "A16.07.002.001",
+					code804n: "A16.07.002.010",
 					name: item.toothNumber
 						? `Восстановление зуба ${item.toothNumber} пломбой световой полимеризации стандарт`
 						: "Восстановление зуба пломбой световой полимеризации стандарт",
@@ -322,14 +322,14 @@ export function applyOptimumScenarioToPlan(
 						stageNumber: stage.stageNumber,
 						oldPriceRub: item.priceRub,
 						newPriceRub: optimumPrice,
-						code804n: "A16.07.002.001",
+						code804n: "A16.07.002.010",
 						...(item.toothNumber !== undefined ? { toothNumber: item.toothNumber } : {}),
 					});
 				}
 
 				return {
 					...item,
-					code804n: "A16.07.002.001",
+					code804n: "A16.07.002.010",
 					name: item.toothNumber
 						? `Эстетическая реставрация зуба ${item.toothNumber} нанокомпозитом под коффердамом`
 						: "Эстетическая реставрация зуба нанокомпозитом под коффердамом",

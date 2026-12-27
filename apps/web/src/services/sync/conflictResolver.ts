@@ -23,6 +23,8 @@ import { logger } from "../../utils/logger";
 import {
 	CLINICAL_CACHE_STORE_NAME,
 	LOCAL_STORAGE_CLINICAL_CACHE_PREFIX,
+	UNSCOPED_OFFLINE_ORG_SCOPE,
+	resolveActiveOfflineOrgScope,
 } from "../offline/storage/constants";
 import {
 	cancelBatchedStorePut,
@@ -102,11 +104,16 @@ function parseConflictAuditRecord(raw: unknown): ConflictAuditRecord | null {
 	) {
 		return null;
 	}
+	const rawOrgId =
+		typeof raw.organizationId === "string" && raw.organizationId.trim().length > 0
+			? raw.organizationId.trim()
+			: undefined;
 	return {
 		conflictId: raw.conflictId,
 		entityKind: raw.entityKind,
 		entityId: raw.entityId,
 		mutationId: raw.mutationId,
+		...(rawOrgId !== undefined ? { organizationId: rawOrgId } : {}),
 		field: raw.field,
 		clientValue: raw.clientValue,
 		serverValue: raw.serverValue,
@@ -274,12 +281,23 @@ function filterAuditRecords(
 	filter?: {
 		entityKind?: SyncMutationEntityKind | undefined;
 		entityId?: string | undefined;
+		organizationId?: string | undefined;
 	},
 ): ConflictAuditRecord[] {
 	if (!filter) return [...records];
+	const hasOrgFilter = filter.organizationId !== undefined;
+	const requestedOrg =
+		typeof filter.organizationId === "string" ? filter.organizationId.trim() : "";
+	if (hasOrgFilter && (!requestedOrg || requestedOrg === UNSCOPED_OFFLINE_ORG_SCOPE)) {
+		return [];
+	}
 	return records.filter((r) => {
 		if (filter.entityKind && r.entityKind !== filter.entityKind) return false;
 		if (filter.entityId && r.entityId !== filter.entityId) return false;
+		if (hasOrgFilter) {
+			const recOrg = typeof r.organizationId === "string" ? r.organizationId.trim() : "";
+			if (!recOrg || recOrg !== requestedOrg) return false;
+		}
 		return true;
 	});
 }
@@ -306,6 +324,7 @@ function mergeIntoRamAuditTrail(loaded: readonly ConflictAuditRecord[]): void {
 export async function loadConflictAuditTrailFromIdb(filter?: {
 	entityKind?: SyncMutationEntityKind | undefined;
 	entityId?: string | undefined;
+	organizationId?: string | undefined;
 }): Promise<ConflictAuditRecord[]> {
 	const loaded: ConflictAuditRecord[] = [];
 
@@ -381,9 +400,15 @@ export function recordConflictAudit(params: {
 	entityKind: SyncMutationEntityKind;
 	entityId: string;
 	mutationId: string;
+	organizationId?: string | undefined;
 	conflicts: FieldConflictDetail[];
 }): ConflictAuditRecord[] {
 	const nowIso = new Date().toISOString();
+	const explicitOrg =
+		typeof params.organizationId === "string" ? params.organizationId.trim() : "";
+	const resolvedOrg = explicitOrg || resolveActiveOfflineOrgScope();
+	const scopedOrgId =
+		resolvedOrg && resolvedOrg !== UNSCOPED_OFFLINE_ORG_SCOPE ? resolvedOrg : undefined;
 	const records: ConflictAuditRecord[] = [];
 
 	for (const c of params.conflicts) {
@@ -392,6 +417,7 @@ export function recordConflictAudit(params: {
 			entityKind: params.entityKind,
 			entityId: params.entityId,
 			mutationId: params.mutationId,
+			...(scopedOrgId !== undefined ? { organizationId: scopedOrgId } : {}),
 			field: c.field,
 			clientValue: c.clientValue,
 			serverValue: c.serverValue,
@@ -419,6 +445,7 @@ export function recordConflictAudit(params: {
 export function getConflictAuditTrail(filter?: {
 	entityKind?: SyncMutationEntityKind | undefined;
 	entityId?: string | undefined;
+	organizationId?: string | undefined;
 }): ConflictAuditRecord[] {
 	return filterAuditRecords(conflictAuditTrail, filter);
 }
@@ -492,6 +519,7 @@ export interface ResolveEntityConflictOptions<T extends Record<string, unknown> 
 	clientVector?: MutationVector | undefined;
 	clientId?: string | undefined;
 	authorUserId?: string | undefined;
+	organizationId?: string | undefined;
 }
 
 export function resolveEntityConflict<T extends Record<string, unknown> = Record<string, unknown>>(
@@ -527,6 +555,9 @@ export function resolveEntityConflict<T extends Record<string, unknown> = Record
 			entityKind: options.entityKind,
 			entityId: options.entityId,
 			mutationId: `local-${options.entityId}`,
+			...(options.organizationId !== undefined
+				? { organizationId: options.organizationId }
+				: {}),
 			conflicts: res.conflicts,
 		});
 	}
@@ -578,7 +609,7 @@ export const CLINICAL_043_SECTIONS: Array<{ field: string; labelRu: string }> = 
 	{ field: "icd10Code", labelRu: "Код МКБ-10" },
 	{ field: "treatment", labelRu: "Проведенное лечение и протокол манипуляций" },
 	{ field: "recommendations", labelRu: "Рекомендации, назначения и уход" },
-	{ field: "toothNumbers", labelRu: "Формула зубов (FDI)" },
+	{ field: "toothNumbers", labelRu: "Формула зубов" },
 	{ field: "serviceCodes804n", labelRu: "Оказанные услуги" },
 ];
 

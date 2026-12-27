@@ -1,23 +1,23 @@
 /**
  * @file endoTwoCanalPrepBomSeed.ts
- * Механическая и медикаментозная обработка 2-канального зуба.
+ * Инструментальная и медикаментозная обработка плохо проходимого корневого канала (1 канал).
  */
 
 import type { DefaultBomProcedureSeed } from "./types.js";
 
 export const ENDO_TWO_CANAL_PREP_BOM_SEED: DefaultBomProcedureSeed = {
 	serviceCode: "A16.07.030.002",
-	serviceTitle: "Инструментальная и медикаментозная обработка плохо проходимого корневого канала (2-канальный зуб)",
+	serviceTitle: "Инструментальная и медикаментозная обработка плохо проходимого корневого канала",
 	serviceCategory: "therapy",
 	specialty: "therapist",
-	basePriceKopecks: 640000,
+	basePriceKopecks: 450000,
 	durationMinutes: 45,
 	materials: [
 		{
 			name: "Раствор натрия гипохлорита 3% для ирригации",
 			category: "endo",
 			unit: "мл",
-			quantityToDeduct: 20,
+			quantityToDeduct: 15,
 			defaultUnitCostKopecks: 800,
 			defaultStockQty: 1000,
 			criticalThreshold: 100,
@@ -26,7 +26,7 @@ export const ENDO_TWO_CANAL_PREP_BOM_SEED: DefaultBomProcedureSeed = {
 			name: "Гель ЭДТА 17% для химического расширения каналов",
 			category: "endo",
 			unit: "мл",
-			quantityToDeduct: 1.0,
+			quantityToDeduct: 0.5,
 			defaultUnitCostKopecks: 24000,
 			defaultStockQty: 50,
 			criticalThreshold: 5,
@@ -35,7 +35,7 @@ export const ENDO_TWO_CANAL_PREP_BOM_SEED: DefaultBomProcedureSeed = {
 			name: "Эндолубрикант водорастворимый с ЭДТА",
 			category: "endo",
 			unit: "мл",
-			quantityToDeduct: 0.8,
+			quantityToDeduct: 0.5,
 			defaultUnitCostKopecks: 19000,
 			defaultStockQty: 40,
 			criticalThreshold: 5,
@@ -44,7 +44,7 @@ export const ENDO_TWO_CANAL_PREP_BOM_SEED: DefaultBomProcedureSeed = {
 			name: "Машинный Ni-Ti ротационный файл",
 			category: "endo",
 			unit: "шт.",
-			quantityToDeduct: 2,
+			quantityToDeduct: 1,
 			defaultUnitCostKopecks: 85000,
 			defaultStockQty: 60,
 			criticalThreshold: 10,
@@ -53,7 +53,7 @@ export const ENDO_TWO_CANAL_PREP_BOM_SEED: DefaultBomProcedureSeed = {
 			name: "Штифты бумажные абсорбирующие стерильные (пины)",
 			category: "endo",
 			unit: "шт.",
-			quantityToDeduct: 6,
+			quantityToDeduct: 3,
 			defaultUnitCostKopecks: 1500,
 			defaultStockQty: 400,
 			criticalThreshold: 50,

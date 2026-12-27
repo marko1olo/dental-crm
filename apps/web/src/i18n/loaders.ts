@@ -87,6 +87,18 @@ const LOCALE_NAMESPACE_LOADERS: Readonly<Record<SupportedUiLocale, LocaleNamespa
 		print: () => import("./dictionaries/de-DE/print").then((m) => m.deDePrint),
 		settings: () => import("./dictionaries/de-DE/settings").then((m) => m.deDeSettings),
 	},
+	"es-ES": {
+		common: () => import("./dictionaries/es-ES/common").then((m) => m.esEsCommon),
+		nav: () => import("./dictionaries/es-ES/nav").then((m) => m.esEsNav),
+		auth: () => import("./dictionaries/es-ES/auth").then((m) => m.esEsAuth),
+		schedule: () => import("./dictionaries/es-ES/schedule").then((m) => m.esEsSchedule),
+		patients: () => import("./dictionaries/es-ES/patients").then((m) => m.esEsPatients),
+		clinical: () => import("./dictionaries/es-ES/clinical").then((m) => m.esEsClinical),
+		billing: () => import("./dictionaries/es-ES/billing").then((m) => m.esEsBilling),
+		portal: () => import("./dictionaries/es-ES/portal").then((m) => m.esEsPortal),
+		print: () => import("./dictionaries/es-ES/print").then((m) => m.esEsPrint),
+		settings: () => import("./dictionaries/es-ES/settings").then((m) => m.esEsSettings),
+	},
 	"ar-AE": {
 		common: () => import("./dictionaries/ar-AE/common").then((m) => m.arAeCommon),
 		nav: () => import("./dictionaries/ar-AE/nav").then((m) => m.arAeNav),

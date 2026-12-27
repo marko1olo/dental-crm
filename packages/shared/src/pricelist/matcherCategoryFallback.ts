@@ -34,13 +34,13 @@ export function resolveCategoryFallback(
 		fallbackCat = "hygiene";
 		fallbackSpec = "hygienist";
 	} else if (categoryHint.includes("пародонт") || categoryHint === "periodontology") {
-		fallbackCode = "A16.07.018";
-		fallbackTitle = "Закрытый кюретаж при заболеваниях пародонта";
+		fallbackCode = "A16.07.039";
+		fallbackTitle = "Закрытый кюретаж при заболеваниях пародонта в области зуба";
 		fallbackCat = "periodontology";
 		fallbackSpec = "periodontist";
 	} else if (categoryHint.includes("диагност") || categoryHint.includes("рентген") || categoryHint === "imaging") {
-		fallbackCode = "A06.07.007";
-		fallbackTitle = "Внутриротовая рентгенография";
+		fallbackCode = "A06.07.003";
+		fallbackTitle = "Прицельная внутриротовая контактная рентгенография";
 		fallbackCat = "imaging";
 		fallbackSpec = "radiologist";
 	} else if (categoryHint.includes("консульт") || categoryHint === "consultation") {

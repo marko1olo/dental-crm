@@ -77,7 +77,7 @@ export const THERAPY_ENDO_804N_CATALOG: readonly StatutoryNomenclatureEntry[] = 
 		taxDeductible: true,
 	},
 	{
-		code: "A16.07.091",
+		code: "A16.07.030.003",
 		title: "Временное пломбирование лекарственным препаратом корневого канала",
 		category: "therapy",
 		specialty: "therapist",

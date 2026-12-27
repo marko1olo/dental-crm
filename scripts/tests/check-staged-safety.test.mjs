@@ -1102,6 +1102,49 @@ test("checkOrphanProdModulesAndDuplicates blocks unwired new engines (test-only 
 	assert.equal(dupHits[0].pattern.rule, "ANTI_DUPLICATE_FILENAME_IN_NEW_FILE");
 	assert.match(dupHits[0].pattern.message, /botZipGenerator\.ts/);
 
+	// Parallel i18n locale dictionaries (<locale>/<ns>.ts) are NOT duplicate twins -> MUST PASS!
+	const i18nDictDiff = [
+		"diff --git a/apps/web/src/i18n/dictionaries/es-ES/clinical.ts b/apps/web/src/i18n/dictionaries/es-ES/clinical.ts",
+		"new file mode 100644",
+		"--- /dev/null",
+		"+++ b/apps/web/src/i18n/dictionaries/es-ES/clinical.ts",
+		"@@ -0,0 +1,2 @@",
+		'+export const clinicalDict = { title: "Clínico" };',
+	].join("\n");
+	const i18nDictHits = checkOrphanProdModulesAndDuplicates(i18nDictDiff, {
+		silentBoyScoutHint: true,
+		listProdFiles: () => [
+			"apps/web/src/i18n/dictionaries/es-ES/clinical.ts",
+			"apps/web/src/i18n/dictionaries/ru-RU/clinical.ts",
+			"apps/web/src/i18n/loaders.ts",
+		],
+		readProdFile: (f) =>
+			f.endsWith("loaders.ts") ? 'export const load = () => import("./dictionaries/es-ES/clinical");' : "",
+	});
+	assert.deepEqual(i18nDictHits, []);
+
+	// Non-dict duplicate named clinical.ts outside dictionaries/<locale>/ MUST STILL FAIL!
+	const nonDictTwinDiff = [
+		"diff --git a/apps/web/src/features/demo/clinical.ts b/apps/web/src/features/demo/clinical.ts",
+		"new file mode 100644",
+		"--- /dev/null",
+		"+++ b/apps/web/src/features/demo/clinical.ts",
+		"@@ -0,0 +1,2 @@",
+		"+export const clinical = {};",
+	].join("\n");
+	const nonDictTwinHits = checkOrphanProdModulesAndDuplicates(nonDictTwinDiff, {
+		silentBoyScoutHint: true,
+		listProdFiles: () => [
+			"apps/web/src/features/demo/clinical.ts",
+			"apps/web/src/i18n/dictionaries/ru-RU/clinical.ts",
+			"apps/web/src/features/demo/Panel.tsx",
+		],
+		readProdFile: (f) =>
+			f.endsWith("Panel.tsx") ? 'import { clinical } from "./clinical"; export { clinical };' : "",
+	});
+	assert.equal(nonDictTwinHits.length, 1);
+	assert.equal(nonDictTwinHits[0].pattern.rule, "ANTI_DUPLICATE_FILENAME_IN_NEW_FILE");
+
 	// Coaching routes new rules cleanly
 	const coaching = buildAdaptiveDiffCoaching([
 		{ pattern: { gateKey: "ORPHAN_ROUTES", rule: "ANTI_ORPHAN_NEW_PROD_MODULE" } },
@@ -4039,6 +4082,18 @@ test("Guard-Hardener Wave 9: Order 804n fake subcodes (Class A) and semantic mis
 		diffWith("packages/shared/src/clinical/endo/localMicro.ts", 'export const M = { code: "A16.07.030.005" /* 804N_LOCAL_CLINIC_CODE */, title: "Операционный микроскоп" };'),
 		diffWith("packages/shared/src/clinical/toothCanalsBilling/legacy.ts", 'export const LEGACY_804N_MAP = { "A16.07.030.004": "A16.07.030.003" };'),
 		diffWith("packages/shared/src/documents/templates/okHtml.ts", 'export const TPL = `<table><tr><td>A16.07.051</td><td>ГИГИЕНА</td></tr><tr><td>A16.07.006</td><td>Коронка на имплантате</td></tr></table>`;'),
+		diffWith("apps/web/src/components/visit/OkBranch.ts", 'export function ok(t: string, c?: string) { if (t.includes("анестези") || c?.startsWith("B01.003.004")) return true; return false; }'),
+		diffWith("apps/web/src/components/visit/OkBranch2.ts", 'export function ok(t: string, c?: string) { if (t.includes("фторирован") || c?.startsWith("A11.07.012")) return true; return false; }'),
 	].join("\n");
 	assert.deepEqual(checkRot058AstDiffGuards(validDiff, noDiskIo), []);
+
+	// Wave 10: startsWith("A...") semantic branch mismatch + fake subcode
+	const startsWithBad = [
+		diffWith("apps/web/src/components/visit/BadBom.ts", 'export function f(t: string, c?: string) { if (t.includes("анестези") || c?.startsWith("A11.07.012")) return 1; return 0; }'),
+		diffWith("apps/web/src/components/visit/BadFake.ts", 'export function f(c?: string) { if (c?.startsWith("A16.07.030.004")) return 1; return 0; }'),
+		diffWith("apps/web/src/components/visit/BadHyg.ts", 'export function f(t: string, c?: string) { if (t.includes("чистк") || c?.startsWith("A16.07.050")) return 1; return 0; }'),
+	].join("\n");
+	const swRules = checkRot058AstDiffGuards(startsWithBad, noDiskIo).map((v) => v.pattern.rule);
+	assert.equal(swRules.filter((r) => r === "ANTI_BLIND_ORDER_804N_SEMANTIC_MISMATCH").length, 2);
+	assert.equal(swRules.filter((r) => r === "ANTI_BLIND_ORDER_804N_FAKE_SUBCODE").length, 1);
 });

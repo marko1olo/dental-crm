@@ -48,7 +48,7 @@ export const THERAPY_EMR_PROTOCOL_CATALOG: Record<string, ClinicalProtocolTempla
 		statutoryOrderRef: "Приказ Минздрава РФ № 834н / Клинические рекомендации СтАР «Кариес зубов»",
 		order804nServices: [
 			{ code: "A11.07.012", nameRu: "Глубокое фторирование эмали зуба", isMandatory: true },
-			{ code: "A16.07.002.001", nameRu: "Восстановление зуба пломбой I, V, VI класс по Блэку с использованием материалов из фотополимеров", isMandatory: true },
+			{ code: "A16.07.002.010", nameRu: "Восстановление зуба пломбой I, V, VI класс по Блэку с использованием материалов из фотополимеров", isMandatory: true },
 			{ code: "A16.07.025", nameRu: "Избирательное пришлифовывание и полирование твердых тканей зуба", isMandatory: false },
 		],
 	},
@@ -100,7 +100,7 @@ export const THERAPY_EMR_PROTOCOL_CATALOG: Record<string, ClinicalProtocolTempla
 		requiresApexLocatorRvg: false,
 		statutoryOrderRef: "Приказ Минздрава РФ № 834н / Клинические рекомендации СтАР «Кариес зубов»",
 		order804nServices: [
-			{ code: "A16.07.002.001", nameRu: "Восстановление зуба пломбой I, V, VI класс по Блэку с использованием материалов из фотополимеров", isMandatory: true },
+			{ code: "A16.07.002.010", nameRu: "Восстановление зуба пломбой I, V, VI класс по Блэку с использованием материалов из фотополимеров", isMandatory: true },
 			{ code: "A16.07.031", nameRu: "Препарирование твердых тканей зуба при лечении кариеса", isMandatory: true },
 			{ code: "A11.07.012", nameRu: "Глубокое фторирование эмали зуба", isMandatory: false },
 		],
@@ -205,7 +205,7 @@ export const THERAPY_EMR_PROTOCOL_CATALOG: Record<string, ClinicalProtocolTempla
 		requiresApexLocatorRvg: false,
 		statutoryOrderRef: "Приказ Минздрава РФ № 834н / Клинические рекомендации СтАР «Кариес зубов»",
 		order804nServices: [
-			{ code: "A16.07.002.001", nameRu: "Восстановление зуба пломбой I, V, VI класс по Блэку с использованием материалов из фотополимеров", isMandatory: true },
+			{ code: "A16.07.002.010", nameRu: "Восстановление зуба пломбой I, V, VI класс по Блэку с использованием материалов из фотополимеров", isMandatory: true },
 			{ code: "A16.07.031", nameRu: "Препарирование твердых тканей зуба при лечении кариеса", isMandatory: true },
 			{ code: "A11.07.012", nameRu: "Глубокое фторирование эмали зуба", isMandatory: true },
 		],
@@ -263,10 +263,10 @@ export const THERAPY_EMR_PROTOCOL_CATALOG: Record<string, ClinicalProtocolTempla
 		requiresApexLocatorRvg: true,
 		statutoryOrderRef: "Приказ Минздрава РФ № 834н / Клинические рекомендации СтАР «Пульпит зуба»",
 		order804nServices: [
-			{ code: "A16.07.030.003", nameRu: "Инструментальная и медикаментозная обработка корневого канала (3-канальный зуб)", isMandatory: true },
-			{ code: "A16.07.008.003", nameRu: "Пломбирование корневого канала зуба гуттаперчей / биокерамикой (3 канала)", isMandatory: true },
+			{ code: "A16.07.030.001", nameRu: "Инструментальная и медикаментозная обработка хорошо проходимого корневого канала", isMandatory: true },
+			{ code: "A16.07.008.002", nameRu: "Пломбирование корневого канала зуба гуттаперчивыми штифтами", isMandatory: true },
 			{ code: "A16.07.002", nameRu: "Восстановление зуба пломбой (наложение пломбы)", isMandatory: true },
-			{ code: "A06.07.007", nameRu: "Внутриротовая рентгенография (радиовизиография)", isMandatory: true },
+			{ code: "A06.07.003", nameRu: "Прицельная внутриротовая контактная рентгенография (радиовизиография)", isMandatory: true },
 		],
 	},
 
@@ -316,9 +316,9 @@ export const THERAPY_EMR_PROTOCOL_CATALOG: Record<string, ClinicalProtocolTempla
 		requiresApexLocatorRvg: true,
 		statutoryOrderRef: "Приказ Минздрава РФ № 834н / Клинические рекомендации СтАР «Периодонтит»",
 		order804nServices: [
-			{ code: "A16.07.030", nameRu: "Инструментальная и медикаментозная обработка корневого канала", isMandatory: true },
-			{ code: "A16.07.091", nameRu: "Временное пломбирование лекарственным препаратом корневого канала (Ca(OH)2)", isMandatory: true },
-			{ code: "A06.07.007", nameRu: "Внутриротовая рентгенография (RVG)", isMandatory: true },
+			{ code: "A16.07.030.001", nameRu: "Инструментальная и медикаментозная обработка хорошо проходимого корневого канала", isMandatory: true },
+			{ code: "A16.07.030.003", nameRu: "Временное пломбирование лекарственным препаратом корневого канала", isMandatory: true },
+			{ code: "A06.07.003", nameRu: "Прицельная внутриротовая контактная рентгенография (радиовизиография)", isMandatory: true },
 		],
 	},
 
@@ -369,9 +369,9 @@ export const THERAPY_EMR_PROTOCOL_CATALOG: Record<string, ClinicalProtocolTempla
 		requiresApexLocatorRvg: true,
 		statutoryOrderRef: "Приказ Минздрава РФ № 834н / Клинические рекомендации СтАР «Периодонтит»",
 		order804nServices: [
-			{ code: "A16.07.030", nameRu: "Инструментальная и медикаментозная обработка корневого канала", isMandatory: true },
-			{ code: "A16.07.091", nameRu: "Временное пломбирование лекарственным препаратом корневого канала (Ca(OH)2)", isMandatory: true },
-			{ code: "A06.07.007", nameRu: "Внутриротовая рентгенография (RVG)", isMandatory: true },
+			{ code: "A16.07.030.001", nameRu: "Инструментальная и медикаментозная обработка хорошо проходимого корневого канала", isMandatory: true },
+			{ code: "A16.07.030.003", nameRu: "Временное пломбирование лекарственным препаратом корневого канала", isMandatory: true },
+			{ code: "A06.07.003", nameRu: "Прицельная внутриротовая контактная рентгенография (радиовизиография)", isMandatory: true },
 		],
 	},
 
@@ -424,9 +424,9 @@ export const THERAPY_EMR_PROTOCOL_CATALOG: Record<string, ClinicalProtocolTempla
 		statutoryOrderRef: "Приказ Минздрава РФ № 834н / Клинические рекомендации СтАР «Периодонтит»",
 		order804nServices: [
 			{ code: "A16.07.082", nameRu: "Распломбирование корневого канала зуба", isMandatory: true },
-			{ code: "A16.07.030", nameRu: "Инструментальная и медикаментозная обработка корневого канала", isMandatory: true },
-			{ code: "A16.07.091", nameRu: "Временное пломбирование лекарственным препаратом корневого канала (Ca(OH)2)", isMandatory: true },
-			{ code: "A06.07.007", nameRu: "Внутриротовая рентгенография (RVG)", isMandatory: true },
+			{ code: "A16.07.030.001", nameRu: "Инструментальная и медикаментозная обработка хорошо проходимого корневого канала", isMandatory: true },
+			{ code: "A16.07.030.003", nameRu: "Временное пломбирование лекарственным препаратом корневого канала", isMandatory: true },
+			{ code: "A06.07.003", nameRu: "Прицельная внутриротовая контактная рентгенография (радиовизиография)", isMandatory: true },
 		],
 	},
 

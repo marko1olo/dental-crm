@@ -31,11 +31,12 @@ export function handleEndoTooth(
 			catalog,
 			validDiscountPct,
 			{
+				quantity: canalCount,
 				customTitle:
 					tierId === "premium"
 						? "Сложная эндодонтия зуба №" + num + " под операционным микроскопом (" + canalCount + " кан.)"
 						: tierId === "optimum"
-							? "Обработка корневых каналов зуба №" + num + " под микроскопом Zeiss (" + canalCount + " кан.)"
+							? "Обработка корневых каналов зуба №" + num + " под микроскопом (" + canalCount + " кан.)"
 							: "Инструментальная обработка каналов зуба №" + num + " (" + canalCount + " кан.)",
 				isDemoMode: isDemo,
 			},
@@ -53,6 +54,7 @@ export function handleEndoTooth(
 			catalog,
 			validDiscountPct,
 			{
+				quantity: canalCount,
 				customTitle: "3D-обтурация каналов зуба №" + num + " горячей гуттаперчей (" + canalCount + " кан.)",
 				isDemoMode: isDemo,
 			},

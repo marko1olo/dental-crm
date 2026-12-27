@@ -6,15 +6,15 @@ import { rublesToKopecks, kopecksToRubles } from "@dental/shared";
  * Цены рассчитываются строго через канонические копейки без возврата 0 ₽ в боевом режиме.
  */
 const CATALOG_ANESTHESIA: StandardPriceItem = {
-	code: "A11.07.012",
+	code: "B01.003.004.005",
 	name: "Анестезия инфильтрационная / проводниковая (Артикаин / Мепивакаин)",
 	priceRub: kopecksToRubles(rublesToKopecks(800)),
 	category: "anesthesia",
 };
 
 const CATALOG_CARIES: StandardPriceItem = {
-	code: "A16.07.002.001",
-	name: "Препарирование и пломбирование кариозной полости композитом светового отверждения (Estelite / Filtek)",
+	code: "A16.07.002.010",
+	name: "Препарирование и пломбирование кариозной полости композитом светового отверждения",
 	priceRub: kopecksToRubles(rublesToKopecks(4500)),
 	category: "therapy",
 };
@@ -35,7 +35,7 @@ const CATALOG_EXTRACTION: StandardPriceItem = {
 
 const CATALOG_HYGIENE: StandardPriceItem = {
 	code: "A16.07.051",
-	name: "Комплексная профессиональная гигиена полости рта (Air-Flow + УЗ-скейлинг)",
+	name: "Комплексная профессиональная гигиена полости рта (воздушно-абразивная чистка + УЗ-скейлинг)",
 	priceRub: kopecksToRubles(rublesToKopecks(4000)),
 	category: "hygiene",
 };
@@ -48,7 +48,7 @@ const CATALOG_RADIOVISIOGRAPHY: StandardPriceItem = {
 };
 
 const CATALOG_COFFERDAM: StandardPriceItem = {
-	code: "A16.07.002.009",
+	code: "A16.07.002",
 	name: "Изоляция операционного поля системой коффердам / раббердам",
 	priceRub: kopecksToRubles(rublesToKopecks(600)),
 	category: "isolation",

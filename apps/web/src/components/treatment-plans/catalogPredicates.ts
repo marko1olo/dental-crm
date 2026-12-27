@@ -34,45 +34,46 @@ export function extractCanalCount(tooth: ToothData): number {
 }
 
 export function getEndoPreparationProcedure(canalsCount: number): ClinicalProcedureDefinition {
-	const clamped = Math.min(4, Math.max(1, Math.round(canalsCount)));
+	void canalsCount;
 	return {
-		code: "A16.07.030.00" + clamped,
-		title: "Инструментальная и медикаментозная обработка корневых каналов (" + clamped + "-канальный зуб)",
+		code: "A16.07.030.001",
+		title: "Инструментальная и медикаментозная обработка хорошо проходимого корневого канала",
 		category: "Эндодонтия",
-		defaultPriceRub: 3500 + (clamped - 1) * 2000,
+		defaultPriceRub: 3500,
 		stageKind: "stage_1_therapy",
 		stageNumber: 1,
 		keywords: ["обработка каналов", "инструментальная"],
 		materialsDefault: "Никель-титановые ротационные файлы, NaOCl 3%, EDTA 17%",
-		uetDoctor: 2.0 + clamped * 0.5,
-		uetNurse: 1.5 + clamped * 0.5,
+		uetDoctor: 2.0,
+		uetNurse: 1.5,
 	};
 }
 
 export function getEndoObturationProcedure(canalsCount: number): ClinicalProcedureDefinition {
-	const clamped = Math.min(4, Math.max(1, Math.round(canalsCount)));
+	void canalsCount;
 	return {
-		code: "A16.07.008.00" + clamped,
-		title: "Пломбирование корневых каналов зуба (" + clamped + "-канальный зуб)",
+		code: "A16.07.008.002",
+		title: "Пломбирование корневого канала зуба гуттаперчивыми штифтами",
 		category: "Эндодонтия",
-		defaultPriceRub: 3000 + (clamped - 1) * 2000,
+		defaultPriceRub: 3000,
 		stageKind: "stage_1_therapy",
 		stageNumber: 1,
 		keywords: ["пломбирование каналов", "обтурация"],
 		materialsDefault: "Гуттаперчевые конусные штифты, биокерамический силер",
-		uetDoctor: 2.0 + clamped * 0.5,
-		uetNurse: 1.5 + clamped * 0.5,
+		uetDoctor: 2.0,
+		uetNurse: 1.5,
 	};
 }
 
 export function getEndodonticServicesPair(canalsCount: number) {
-	const prep = getEndoPreparationProcedure(canalsCount);
-	const obt = getEndoObturationProcedure(canalsCount);
+	const count = Math.min(4, Math.max(1, Math.round(canalsCount)));
+	const prep = getEndoPreparationProcedure(count);
+	const obt = getEndoObturationProcedure(count);
 	return {
-		canalCount: Math.min(4, Math.max(1, Math.round(canalsCount))),
+		canalCount: count,
 		instrumentation: prep,
 		obturation: obt,
-		combinedPriceRub: prep.defaultPriceRub + obt.defaultPriceRub,
+		combinedPriceRub: (prep.defaultPriceRub + obt.defaultPriceRub) * count,
 	};
 }
 

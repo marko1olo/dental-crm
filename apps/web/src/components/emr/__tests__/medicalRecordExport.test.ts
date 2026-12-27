@@ -302,7 +302,22 @@ describe("Medical Record Document Generators", () => {
 		assert.ok(html.includes("Индекс КПУ(з)"), "Contains DMFT index");
 		assert.ok(html.includes("Ceram.x Spectra ST"), "Contains protocol materials");
 		assert.ok(html.includes("@media print"), "Contains print media styles");
-		assert.ok(html.includes("ДОКУМЕНТ ПОДПИСАН УСИЛЕННОЙ КВАЛИФИЦИРОВАННОЙ ЭЛЕКТРОННОЙ ПОДПИСЬЮ"), "Contains UKEP stamp");
+		assert.equal(html.includes("00E103503"), false, "Unsigned record must not forge certificate serial");
+		assert.equal(/Документ подписан усиленной квалифицированной/i.test(html), false, "Unsigned record must not claim UKEP");
+		assert.ok(html.includes("Электронная подпись не прикреплена"), "Unsigned record states honest status");
+
+		const signedHtml = generateMedicalRecordPrintHtml(MOCK_CARD_DATA, {
+			includeUkepStamp: true,
+			ukepSignature: {
+				certSerial: "TEST-CERT-834N",
+				ownerFullName: "Волкова Екатерина Сергеевна",
+				validFromDisplay: "2026-02-01",
+				validToDisplay: "2027-02-01",
+				issuerName: "Тестовый УЦ",
+			},
+		});
+		assert.ok(signedHtml.includes("Документ подписан усиленной квалифицированной электронной подписью (УКЭП)"), "Contains real UKEP stamp when signed");
+		assert.ok(signedHtml.includes("TEST-CERT-834N"));
 	});
 
 	it("generates valid HL7 CDA R2 XML for EGISZ", () => {
@@ -338,9 +353,19 @@ describe("Medical Record Document Generators", () => {
 		assert.ok(text.includes("5. ЭПИКРИЗ И КОНТРОЛЬНОЕ НАБЛЮДЕНИЕ"));
 	});
 
-	it("escapes HTML and XML special characters safely", () => {
+	it("escapes HTML and XML special characters safely", async () => {
 		assert.equal(escapeHtml("<script>alert('XSS')&\"test\"</script>"), "&lt;script&gt;alert(&#39;XSS&#39;)&amp;&quot;test&quot;&lt;/script&gt;");
 		assert.equal(escapeXml("<tag attr=\"val\" & 'x'>"), "&lt;tag attr=&quot;val&quot; &amp; &apos;x&apos;&gt;");
+		const { generateMedicalRecordPrintHtml } = await import("../clinicalDiaryMath");
+		const unsignedHtml = generateMedicalRecordPrintHtml(MOCK_CARD_DATA, {
+			isDraft: false,
+			isLocked: true,
+			includeUkepStamp: true,
+		});
+		assert.equal(unsignedHtml.includes("00E103503"), false);
+		assert.equal(unsignedHtml.includes("ИнфоТеКС"), false);
+		assert.equal(/Документ подписан усиленной квалифицированной/i.test(unsignedHtml), false);
+		assert.ok(unsignedHtml.includes("Электронная подпись не прикреплена"));
 	});
 });
 

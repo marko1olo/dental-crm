@@ -26,6 +26,7 @@ export const PATIENT_LOCALE_QUICK_OPTIONS: readonly PatientLocaleQuickOption[] =
 	{ value: "kk-KZ", label: "KK", nativeLabel: "Қазақша" },
 	{ value: "uz-Latn-UZ", label: "UZ", nativeLabel: "Oʻzbekcha" },
 	{ value: "de-DE", label: "DE", nativeLabel: "Deutsch" },
+	{ value: "es-ES", label: "ES", nativeLabel: "Español" },
 	{ value: "ar-AE", label: "AR", nativeLabel: "العربية" },
 ] as const;
 
@@ -43,7 +44,7 @@ export interface DentePatientLocaleQuickSwitcherProps {
 }
 
 /**
- * One-tap patient document language switcher (`RU | EN | KK | UZ | DE | AR`) for
+ * One-tap patient document language switcher (`RU | EN | KK | UZ | DE | ES | AR`) for
  * treatment estimate & clinical print previews. Updates `patientPreferredLocale`
  * without altering the clinician's `staffUiLocale`, and optionally offers a quiet
  * inline save control when a patient card is active.

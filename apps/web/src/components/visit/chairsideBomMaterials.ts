@@ -38,22 +38,22 @@ export function getServiceBomMaterials(
 
 	if (lowTitle.includes("кариес") || lowTitle.includes("пломб") || lowTitle.includes("композит") || lowTitle.includes("реставрац") || code804n?.startsWith("A16.07.002")) {
 		return [
-			{ name: "Светоотверждаемый нанокомпозит (Filtek / Estelite)", quantity: Number((0.4 * qty).toFixed(1)), unit: "г" },
+			{ name: "Светоотверждаемый нанокомпозит", quantity: Number((0.4 * qty).toFixed(1)), unit: "г" },
 			{ name: "Адгезивная система самопротравливающая (7 пок.)", quantity: 1 * qty, unit: "доза" },
-			{ name: "Полировочные головки и диски (Sof-Lex / Enhance)", quantity: 1 * qty, unit: "шт." },
+			{ name: "Полировочные головки и диски", quantity: 1 * qty, unit: "шт." },
 		];
 	}
 
-	if (lowTitle.includes("анестези") || lowTitle.includes("ультракаин") || lowTitle.includes("артикаин") || lowTitle.includes("септонест") || code804n?.startsWith("A11.07.012") || code804n?.startsWith("B01.003.004")) {
+	if (lowTitle.includes("анестези") || lowTitle.includes("артикаин") || lowTitle.includes("мепивакаин") || code804n?.startsWith("B01.003.004")) {
 		return [
 			{ name: "Анестетик артикаиновый 4% с эпинефрином 1:100000", quantity: 1 * qty, unit: "карп." },
 			{ name: "Игла карпульная стоматологическая 30G", quantity: 1 * qty, unit: "шт." },
 		];
 	}
 
-	if (lowTitle.includes("гигиен") || lowTitle.includes("airflow") || lowTitle.includes("air-flow") || lowTitle.includes("чистк") || code804n?.startsWith("A16.07.051")) {
+	if (lowTitle.includes("гигиен") || lowTitle.includes("воздушно-абразив") || lowTitle.includes("чистк") || code804n?.startsWith("A16.07.051")) {
 		return [
-			{ name: "Порошок Air-Flow профилактический", quantity: 25 * qty, unit: "г" },
+			{ name: "Порошок профилактический для воздушно-абразивной чистки", quantity: 25 * qty, unit: "г" },
 			{ name: "Паста полировочная абразивная", quantity: 2 * qty, unit: "г" },
 		];
 	}
@@ -62,7 +62,7 @@ export function getServiceBomMaterials(
 		return [
 			{ name: "Гипохлорит натрия 3% для ирригации", quantity: 10 * qty, unit: "мл" },
 			{ name: "Гуттаперчевые штифты конусные", quantity: 3 * qty, unit: "шт." },
-			{ name: "Силер эндодонтический (AH Plus)", quantity: Number((0.2 * qty).toFixed(1)), unit: "г" },
+			{ name: "Силер эндодонтический эпоксидный", quantity: Number((0.2 * qty).toFixed(1)), unit: "г" },
 		];
 	}
 

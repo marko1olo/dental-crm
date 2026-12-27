@@ -1,6 +1,6 @@
 /**
  * @file endoMultiCanalObturationBomSeed.ts
- * Пломбирование корневых каналов трехканального зуба (3 канала) (Мандат 8b).
+ * Закрытие перфорации стенки корневого канала зуба (код 804н A16.07.008.003).
  */
 
 import type { DefaultBomProcedureSeed } from "./types.js";
@@ -10,32 +10,23 @@ export const ENDO_MULTI_CANAL_OBTURATING_BOM_SEED: DefaultBomProcedureSeed = {
 	serviceTitle: "Закрытие перфорации стенки корневого канала зуба",
 	serviceCategory: "therapy",
 	specialty: "therapist",
-	basePriceKopecks: 950000,
+	basePriceKopecks: 450000,
 	durationMinutes: 45,
 	materials: [
 		{
-			name: "Эпоксидный полимерный силер для постоянной обтурации",
+			name: "Биокерамический цемент на основе силиката кальция для закрытия перфорации",
 			category: "endo",
-			unit: "г",
-			quantityToDeduct: 0.3,
-			defaultUnitCostKopecks: 480000,
+			unit: "порц.",
+			quantityToDeduct: 1,
+			defaultUnitCostKopecks: 145000,
 			defaultStockQty: 20,
-			criticalThreshold: 2,
-		},
-		{
-			name: "Гуттаперчевые конусные штифты 0.04/0.06 калиброванные",
-			category: "endo",
-			unit: "шт.",
-			quantityToDeduct: 3,
-			defaultUnitCostKopecks: 6000,
-			defaultStockQty: 300,
-			criticalThreshold: 30,
+			criticalThreshold: 3,
 		},
 		{
 			name: "Штифты бумажные абсорбирующие стерильные (пины)",
 			category: "endo",
 			unit: "шт.",
-			quantityToDeduct: 9,
+			quantityToDeduct: 3,
 			defaultUnitCostKopecks: 1500,
 			defaultStockQty: 400,
 			criticalThreshold: 50,

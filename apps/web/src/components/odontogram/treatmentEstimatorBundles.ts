@@ -111,7 +111,7 @@ export function createChairsideCariesBundle(
 			catalog,
 			["коффердам", "раббердам", "изоляци", "препарирован"],
 			"терап",
-			["A16.07.002.001", "A16.07.002"],
+			["A16.07.002"],
 		);
 		if (isolSvc) {
 			items.push({
@@ -196,7 +196,7 @@ export function createChairsideCariesBundle(
 
 /**
  * Формирует клинический пакет эндодонтического лечения пульпита у кресла (K04.0).
- * Номенклатура 804н: B01.003.004.005, B01.003.004.002, A16.07.002.001, A16.07.030.001, A16.07.030.002, A16.07.030.004.
+ * Номенклатура 804н: B01.003.004.005, B01.003.004.002, A16.07.002, A16.07.030.001, A16.07.030.002.
  */
 export function createChairsideEndoBundle(
 	toothNumber: number,
@@ -235,7 +235,7 @@ export function createChairsideEndoBundle(
 			catalog,
 			["коффердам", "раббердам", "изоляци"],
 			"терап",
-			["A16.07.002.001", "A16.07.002"],
+			["A16.07.002"],
 		);
 		if (isolSvc) {
 			items.push({

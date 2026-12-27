@@ -25,10 +25,12 @@ describe("endoBillingAndMaterials — 804n Billing & Warehouse Materials SSOT", 
 		assert.equal(result.services804n.length, 2);
 		assert.equal(result.services804n[0]?.code804n, "A16.07.030.001");
 		assert.equal(result.services804n[0]?.priceRub, 3500);
+		assert.equal(result.services804n[0]?.quantity, 1);
 		assert.equal(result.services804n[0]?.totalPriceKopecks, 350000n);
 
-		assert.equal(result.services804n[1]?.code804n, "A16.07.008.001");
+		assert.equal(result.services804n[1]?.code804n, "A16.07.008.002");
 		assert.equal(result.services804n[1]?.priceRub, 4000);
+		assert.equal(result.services804n[1]?.quantity, 1);
 		assert.equal(result.services804n[1]?.totalPriceKopecks, 400000n);
 
 		assert.equal(result.totalServicesPriceRub, 7500);
@@ -73,10 +75,17 @@ describe("endoBillingAndMaterials — 804n Billing & Warehouse Materials SSOT", 
 		});
 
 		assert.equal(res4.canalCount, 4);
-		assert.equal(res4.services804n[0]?.code804n, "A16.07.030.004");
-		assert.equal(res4.services804n[0]?.priceRub, 10500);
-		assert.equal(res4.services804n[1]?.code804n, "A16.07.008.004");
-		assert.equal(res4.services804n[1]?.priceRub, 12000);
+		assert.equal(res4.services804n[0]?.code804n, "A16.07.030.001");
+		assert.equal(res4.services804n[0]?.quantity, 4);
+		assert.equal(res4.services804n[0]?.priceRub, 3500);
+		assert.equal(res4.services804n[0]?.totalPriceRub, 14000);
+		assert.equal(res4.services804n[0]?.totalPriceKopecks, 1_400_000n);
+		assert.equal(res4.services804n[1]?.code804n, "A16.07.008.002");
+		assert.equal(res4.services804n[1]?.quantity, 4);
+		assert.equal(res4.services804n[1]?.priceRub, 4000);
+		assert.equal(res4.services804n[1]?.totalPriceRub, 16000);
+		assert.equal(res4.services804n[1]?.totalPriceKopecks, 1_600_000n);
+		assert.equal(res4.services804n.some((s) => s.code804n === "A16.07.030.004" || s.code804n === "A16.07.008.004"), false);
 
 		const niti4 = res4.materials.find((m) => m.itemId === "mat-niti-rotary-file");
 		assert.ok(niti4);
@@ -109,9 +118,12 @@ describe("endoBillingAndMaterials — 804n Billing & Warehouse Materials SSOT", 
 		assert.equal(resTemp.stage, "TEMP_CAOH2");
 		assert.equal(resTemp.canalCount, 3); // Зуб 46 анатомически 3 канала (MB, ML, D)
 
-		// Услуги: мехобработка + временный кальций (A16.07.091 до атомарной миграции ROT-804N-ENDO-BILLING-MATCHER)
-		const medService = resTemp.services804n.find((s) => s.code804n === "A16.07.091" || s.code804n === "A16.07.030.002");
+		// Услуги: мехобработка A16.07.030.001 + временный кальций A16.07.030.003 (не A16.07.091!)
+		const medService = resTemp.services804n.find((s) => s.code804n === "A16.07.030.003");
 		assert.ok(medService);
+		assert.equal(resTemp.services804n.some((s) => s.code804n === "A16.07.091"), false);
+		assert.equal(resTemp.services804n[0]?.code804n, "A16.07.030.001");
+		assert.equal(resTemp.services804n[0]?.quantity, 3);
 		assert.equal(medService.quantity, 3);
 		assert.equal(medService.totalPriceRub, 2000 * 3);
 
@@ -197,8 +209,9 @@ describe("endoBillingAndMaterials — 804n Billing & Warehouse Materials SSOT", 
 		assert.ok(cost.totalKopecks > 0n);
 		assert.equal(typeof cost.totalRubles, "number");
 		assert.ok(cost.services.length >= 3);
-		// Проверяем наличие RVG и микроскопа
+		// Проверяем наличие RVG и микроскопа (CLINIC.MICROSCOPE — локальная опция клиники, не федеральный код 804н)
 		assert.ok(cost.services.some((s) => s.code === "A06.07.003"));
-		assert.ok(cost.services.some((s) => s.code === "A16.07.030.005"));
+		assert.ok(cost.services.some((s) => s.code === "CLINIC.MICROSCOPE"));
+		assert.equal(cost.services.some((s) => s.code === "A16.07.030.005"), false);
 	});
 });

@@ -194,6 +194,7 @@ export const REQUIRED_LOCALES = [
 	"kk-KZ",
 	"uz-Latn-UZ",
 	"de-DE",
+	"es-ES",
 	"ar-AE",
 ];
 export const REQUIRED_NAMESPACES = [
@@ -214,27 +215,27 @@ export const ICU_TEST_COUNTS = [0, 1, 2, 5, 11, 21];
 export const FORBIDDEN_CLINICAL_UI_PATTERNS = [
 	{
 		id: "reg_code_043u",
-		regex: /(?:043\/у|043-1\/у|003\/у|804н|54-ФЗ|257\/у|ФФД\s*1\.2|(?<![а-яё])ПСО(?![а-яё]))/i,
+		regex: /(?:043\/у|043-1\/у|003\/у|804н|54-ФЗ|257\/у|ФФД\s*1\.2|(?<![\p{L}\p{N}_])ПСО(?![\p{L}\p{N}_]))/iu,
 		reason: "Запрещённый ведомственный шифр (043/у, 804н, 54-ФЗ, 257/у, ФФД 1.2, ПСО) в UI-словаре (Мандат 8x)",
 	},
 	{
 		id: "dev_jargon_1click",
-		regex: /(?:в\s*1\s*(?:клик|тап)|1-(?:клик|тап)|\b1\s*(?:клик|тап)(?![а-яё])|\bmodeFit\b|\b3-Tier\b|\bSOAP\b)/i,
+		regex: /(?:в\s*1\s*(?:клик|тап)|1-(?:клик|тап)|(?<![\p{L}\p{N}_])1\s*(?:клик|тап)(?![\p{L}\p{N}_])|(?<![\p{L}\p{N}_])(?:modeFit|3-Tier|SOAP)(?![\p{L}\p{N}_]))/iu,
 		reason: "Запрещённый дев-жаргон ('1 клик'/'1 тап', modeFit, 3-Tier, SOAP) в UI-словаре (Мандат 8zg)",
 	},
 	{
 		id: "hostile_patient_tone",
-		regex: /уважаем(?:ый|ая)\s+(?:клиент|пациент|пользователь)(?![а-яё])/i,
+		regex: /уважаем(?:ый|ая)\s+(?:клиент|пациент|пользователь)(?![\p{L}\p{N}_])/iu,
 		reason: "Штамп «Уважаемый клиент/пациент» в UI-словаре — обращайся спокойно и по имени",
 	},
 	{
 		id: "dev_jargon_tech",
-		regex: /(?:\bindexeddb\b|\bUUID\b|\bAPI\b|\bLLM\b|\bRAG\b|\bReAct\b|\bBiDi\b|\bWebSocket\b|\bGemini\b|<50\s*мс|<300\s*мс|копеечн(?:ая|ой|ую|ые)?\s+точност|идемпотентност)/i,
+		regex: /(?:(?<![\p{L}\p{N}_])(?:indexeddb|UUID|API|LLM|RAG|ReAct|BiDi|WebSocket|Gemini)(?![\p{L}\p{N}_])|<50\s*мс|<300\s*мс|копеечн(?:ая|ой|ую|ые)?\s+точност|идемпотентност)/iu,
 		reason: "Запрещённая техническая внутрянка (UUID, indexeddb, API, LLM, BiDi, <50мс, Gemini) в UI-словаре (Мандат 8zg)",
 	},
 	{
 		id: "hardcoded_implant_brand",
-		regex: /(?:\bOsstem\b|\bStraumann\b|\bBio-Oss\b|\bArticaini\b|\bKatana\s*ML\b)/i,
+		regex: /(?<![\p{L}\p{N}_])(?:Osstem|Straumann|Bio-Oss|Articaini|Katana\s*ML)(?![\p{L}\p{N}_])/iu,
 		reason: "Запрещённый зашитый бренд импланта/материала в словаре UI",
 	},
 	{

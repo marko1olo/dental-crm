@@ -18,6 +18,7 @@ import { clientLogger } from "../services/logging/clientLogger.js";
 import { UNSCOPED_OFFLINE_ORG_SCOPE } from "../services/offline/storage/constants.js";
 import { resetOfflineDbConnection } from "../services/offline/storage/idbDatabase.js";
 import { clearInMemoryOfflineStorage } from "../services/offline/storage/idbMemory.js";
+import { clearConflictAuditTrailAsync } from "../services/sync/conflictResolver.js";
 import { syncEngine } from "../services/sync/syncEngine.js";
 import {
 	cacheActiveStaffUser,
@@ -625,6 +626,7 @@ export async function executeStaffLogoutBarrier(options?: {
 	syncEngine.resetCursors(organizationId);
 	if (!options?.preserveClinicToken) {
 		clearInMemoryOfflineStorage();
+		await clearConflictAuditTrailAsync();
 	}
 	await clearClinicQueryCache(undefined, options?.queryClient ?? denteQueryClient);
 	if (!options?.preserveClinicToken) {

@@ -90,63 +90,63 @@ export const ORDER_804N_PROCEDURES: Record<
 		category: "Ортопедия",
 	},
 
-	// Эндодонтия 804н — Инструментальная и медикаментозная обработка корневых каналов (A16.07.030.001..004)
+	// Эндодонтия 804н — Инструментальная и медикаментозная обработка корневого канала (A16.07.030.001 за 1 канал; qty = canalCount)
 	EndoPrep1Canal: {
 		code: "A16.07.030.001",
-		title: "Инструментальная и медикаментозная обработка корневого канала (1-канальный зуб)",
+		title: "Инструментальная и медикаментозная обработка хорошо проходимого корневого канала",
 		price: 3500,
 		amountKopecks: 350000,
 		category: "Эндодонтия",
 	},
 	EndoPrep2Canals: {
-		code: "A16.07.030.002",
-		title: "Инструментальная и медикаментозная обработка корневых каналов (2-канальный зуб)",
-		price: 5500,
-		amountKopecks: 550000,
+		code: "A16.07.030.001",
+		title: "Инструментальная и медикаментозная обработка хорошо проходимого корневого канала",
+		price: 3500,
+		amountKopecks: 350000,
 		category: "Эндодонтия",
 	},
 	EndoPrep3Canals: {
-		code: "A16.07.030.003",
-		title: "Инструментальная и медикаментозная обработка корневых каналов (3-канальный зуб)",
-		price: 7500,
-		amountKopecks: 750000,
+		code: "A16.07.030.001",
+		title: "Инструментальная и медикаментозная обработка хорошо проходимого корневого канала",
+		price: 3500,
+		amountKopecks: 350000,
 		category: "Эндодонтия",
 	},
 	EndoPrep4Canals: {
-		code: "A16.07.030.004",
-		title: "Инструментальная и медикаментозная обработка корневых каналов (4-канальный зуб)",
-		price: 9500,
-		amountKopecks: 950000,
+		code: "A16.07.030.001",
+		title: "Инструментальная и медикаментозная обработка хорошо проходимого корневого канала",
+		price: 3500,
+		amountKopecks: 350000,
 		category: "Эндодонтия",
 	},
 
-	// Эндодонтия 804н — Пломбирование / обтурация корневых каналов (A16.07.008.001..004)
+	// Эндодонтия 804н — Пломбирование корневого канала гуттаперчивыми штифтами (A16.07.008.002 за 1 канал; qty = canalCount)
 	EndoObturation1Canal: {
-		code: "A16.07.008.001",
-		title: "Пломбирование корневого канала зуба (1-канальный зуб)",
+		code: "A16.07.008.002",
+		title: "Пломбирование корневого канала зуба гуттаперчивыми штифтами",
 		price: 3000,
 		amountKopecks: 300000,
 		category: "Эндодонтия",
 	},
 	EndoObturation2Canals: {
 		code: "A16.07.008.002",
-		title: "Пломбирование корневых каналов зуба (2-канальный зуб)",
-		price: 5000,
-		amountKopecks: 500000,
+		title: "Пломбирование корневого канала зуба гуттаперчивыми штифтами",
+		price: 3000,
+		amountKopecks: 300000,
 		category: "Эндодонтия",
 	},
 	EndoObturation3Canals: {
-		code: "A16.07.008.003",
-		title: "Пломбирование корневых каналов зуба (3-канальный зуб)",
-		price: 7000,
-		amountKopecks: 700000,
+		code: "A16.07.008.002",
+		title: "Пломбирование корневого канала зуба гуттаперчивыми штифтами",
+		price: 3000,
+		amountKopecks: 300000,
 		category: "Эндодонтия",
 	},
 	EndoObturation4Canals: {
-		code: "A16.07.008.004",
-		title: "Пломбирование корневых каналов зуба (4-канальный зуб)",
-		price: 9000,
-		amountKopecks: 900000,
+		code: "A16.07.008.002",
+		title: "Пломбирование корневого канала зуба гуттаперчивыми штифтами",
+		price: 3000,
+		amountKopecks: 300000,
 		category: "Эндодонтия",
 	},
 
@@ -384,7 +384,8 @@ export function isMultiRootedTooth(toothNumber: number): boolean {
 }
 
 /**
- * Получить услугу инструментальной и медикаментозной обработки каналов (A16.07.030.001..004)
+ * Получить базовую услугу инструментальной и медикаментозной обработки 1 канала (A16.07.030.001).
+ * Число каналов передаётся вызывающей стороной через quantity = canalsCount.
  */
 export function getEndoPreparationProcedure(canalsCount: number): {
 	code: string;
@@ -393,23 +394,21 @@ export function getEndoPreparationProcedure(canalsCount: number): {
 	amountKopecks: number;
 	category: string;
 } {
-	const clamped = Math.min(4, Math.max(1, Math.round(canalsCount)));
-	const key = `EndoPrep${clamped}Canal${clamped > 1 ? "s" : ""}`;
-	const base = ORDER_804N_PROCEDURES[key];
+	void canalsCount;
+	const base = ORDER_804N_PROCEDURES.EndoPrep1Canal;
 	if (base) return base;
-
-	const price = 3500 + (clamped - 1) * 2000;
 	return {
-		code: `A16.07.030.00${clamped}`,
-		title: `Инструментальная и медикаментозная обработка корневых каналов (${clamped}-канальный зуб)`,
-		price,
-		amountKopecks: rublesToKopecks(price),
+		code: "A16.07.030.001",
+		title: "Инструментальная и медикаментозная обработка хорошо проходимого корневого канала",
+		price: 3500,
+		amountKopecks: rublesToKopecks(3500),
 		category: "Эндодонтия",
 	};
 }
 
 /**
- * Получить услугу пломбирования / обтурации корневых каналов (A16.07.008.001..004)
+ * Получить базовую услугу пломбирования 1 корневого канала гуттаперчивыми штифтами (A16.07.008.002).
+ * Число каналов передаётся вызывающей стороной через quantity = canalsCount.
  */
 export function getEndoObturationProcedure(canalsCount: number): {
 	code: string;
@@ -418,17 +417,14 @@ export function getEndoObturationProcedure(canalsCount: number): {
 	amountKopecks: number;
 	category: string;
 } {
-	const clamped = Math.min(4, Math.max(1, Math.round(canalsCount)));
-	const key = `EndoObturation${clamped}Canal${clamped > 1 ? "s" : ""}`;
-	const base = ORDER_804N_PROCEDURES[key];
+	void canalsCount;
+	const base = ORDER_804N_PROCEDURES.EndoObturation1Canal;
 	if (base) return base;
-
-	const price = 3000 + (clamped - 1) * 2000;
 	return {
-		code: `A16.07.008.00${clamped}`,
-		title: `Пломбирование корневых каналов зуба (${clamped}-канальный зуб)`,
-		price,
-		amountKopecks: rublesToKopecks(price),
+		code: "A16.07.008.002",
+		title: "Пломбирование корневого канала зуба гуттаперчивыми штифтами",
+		price: 3000,
+		amountKopecks: rublesToKopecks(3000),
 		category: "Эндодонтия",
 	};
 }
@@ -701,10 +697,10 @@ export function calculateLiveInvoiceItems(
 			const prepProc = resolveProc(getEndoPreparationProcedure(canalsCount));
 			const obtProc = resolveProc(getEndoObturationProcedure(canalsCount));
 
-			// 3a. Инструментальная и медикаментозная обработка корневых каналов (A16.07.030.001..004)
+			// 3a. Инструментальная и медикаментозная обработка корневого канала (A16.07.030.001 × canalsCount)
 			const prepKey = `${num}-${prepProc.code}`;
 			if (!excludedKeys.has(prepKey)) {
-				const qty = quantities[prepKey] ?? 1;
+				const qty = quantities[prepKey] ?? canalsCount;
 				const grossKopecks = prepProc.amountKopecks * qty;
 				const discKopecks =
 					discountPercent > 0
@@ -715,7 +711,7 @@ export function calculateLiveInvoiceItems(
 				items.push({
 					toothNumber: num,
 					code: prepProc.code,
-					title: `Зуб ${num}: ${prepProc.title}`,
+					title: `Зуб ${num}: ${prepProc.title} (${qty} кан.)`,
 					category: prepProc.category,
 					price: prepProc.price,
 					amountKopecks: netKopecks,
@@ -724,10 +720,10 @@ export function calculateLiveInvoiceItems(
 				});
 			}
 
-			// 3b. Пломбирование / обтурация корневых каналов
+			// 3b. Пломбирование корневого канала гуттаперчивыми штифтами (A16.07.008.002 × canalsCount)
 			const obtKey = `${num}-${obtProc.code}`;
 			if (!excludedKeys.has(obtKey)) {
-				const qty = quantities[obtKey] ?? 1;
+				const qty = quantities[obtKey] ?? canalsCount;
 				const grossKopecks = obtProc.amountKopecks * qty;
 				const discKopecks =
 					discountPercent > 0
@@ -738,7 +734,7 @@ export function calculateLiveInvoiceItems(
 				items.push({
 					toothNumber: num,
 					code: obtProc.code,
-					title: `Зуб ${num}: ${obtProc.title}`,
+					title: `Зуб ${num}: ${obtProc.title} (${qty} кан.)`,
 					category: obtProc.category,
 					price: obtProc.price,
 					amountKopecks: netKopecks,

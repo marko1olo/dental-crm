@@ -282,6 +282,7 @@ export const QuickExpenseModal: React.FC<QuickExpenseModalProps> = ({
 					<DenteSelect
 						id="quick-expense-reason"
 						label="Подставить из справочника статей"
+						hint="Подставляется только в описание расхода"
 						value={selectedReasonId}
 						onChange={(val) => {
 							setSelectedReasonId(val);

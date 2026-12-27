@@ -132,25 +132,25 @@ export function calculateEndoBillingAndMaterialsEstimate(
 		});
 	}
 
-	// 2. Механическая и медикаментозная обработка корневых каналов (A16.07.030)
+	// 2. Механическая и медикаментозная обработка корневых каналов (A16.07.030.001 × canalCount)
 	const instItem = ORDER_804N_INSTRUMENTATION[canalCount];
 	const instPriceKopecks = BigInt(Math.round(rublesToKopecks(instItem.price)));
 	services804n.push({
 		serviceCode: instItem.code,
 		code804n: instItem.code,
-		title: instItem.title,
+		title: `${instItem.title} (${canalCount} ${getCanalPluralRu(canalCount)})`,
 		category: "Эндодонтия",
 		priceRub: instItem.price,
 		priceKopecks: instPriceKopecks,
-		quantity: 1, // Каталожная позиция уже рассчитана на canalCount
-		totalPriceRub: instItem.price,
-		totalPriceKopecks: instPriceKopecks,
+		quantity: canalCount,
+		totalPriceRub: instItem.price * canalCount,
+		totalPriceKopecks: instPriceKopecks * BigInt(canalCount),
 		toothNumber,
 		canalCount,
 		isMandatory: true,
 	});
 
-	// 3. Обтурация (постоянная или временная Ca(OH)2)
+	// 3. Обтурация (постоянная гуттаперчей A16.07.008.002 × canalCount или временная Ca(OH)2 A16.07.030.003 × canalCount)
 	if (stage === "TEMP_CAOH2") {
 		const medPriceRub = ORDER_804N_MEDICATION_CAOH2.price;
 		const medPriceKopecks = BigInt(Math.round(rublesToKopecks(medPriceRub)));
@@ -174,13 +174,13 @@ export function calculateEndoBillingAndMaterialsEstimate(
 		services804n.push({
 			serviceCode: obtItem.code,
 			code804n: obtItem.code,
-			title: obtItem.title,
+			title: `${obtItem.title} (${canalCount} ${getCanalPluralRu(canalCount)})`,
 			category: "Эндодонтия",
 			priceRub: obtItem.price,
 			priceKopecks: obtPriceKopecks,
-			quantity: 1, // Каталожная позиция уже рассчитана на canalCount
-			totalPriceRub: obtItem.price,
-			totalPriceKopecks: obtPriceKopecks,
+			quantity: canalCount,
+			totalPriceRub: obtItem.price * canalCount,
+			totalPriceKopecks: obtPriceKopecks * BigInt(canalCount),
 			toothNumber,
 			canalCount,
 			isMandatory: true,
@@ -460,7 +460,7 @@ export function calculateEndoTreatmentCostKopecks(params: {
 
 	if (params.withMicroscope) {
 		services.push({
-			code: "A16.07.030.005",
+			code: "CLINIC.MICROSCOPE",
 			title: "Использование операционного микроскопа в эндодонтии",
 			priceKopecks: DEFAULT_ENDO_MICROSCOPE_PRICE_KOPECKS,
 			quantity: 1,
@@ -643,13 +643,13 @@ export function calculateEndoTreatmentPriceKopecks(
 		lineItems.push(unsealingItem);
 	}
 
-	// 4. Инструментальная и медикаментозная обработка
+	// 4. Инструментальная и медикаментозная обработка (A16.07.030.001 × canalCount)
 	const instCatalog = ORDER_804N_INSTRUMENTATION[canalCount];
-	const instItem = createLineItem(instCatalog, 1, canalCount);
+	const instItem = createLineItem(instCatalog, canalCount, canalCount);
 	const instrumentationPriceKopecks = instItem.totalKopecks;
 	lineItems.push(instItem);
 
-	// 5. Временное лекарственное пломбирование Ca(OH)2
+	// 5. Временное лекарственное пломбирование Ca(OH)2 (A16.07.030.003)
 	let medicationKopecks: Kopecks = toExactKopecks(0);
 	if (options.includeMedicationCaOH2) {
 		const medItem = createLineItem(ORDER_804N_MEDICATION_CAOH2, 1, canalCount);
@@ -657,9 +657,9 @@ export function calculateEndoTreatmentPriceKopecks(
 		lineItems.push(medItem);
 	}
 
-	// 6. Обтурация каналов
+	// 6. Обтурация каналов гуттаперчей (A16.07.008.002 × canalCount)
 	const obtCatalog = ORDER_804N_OBTURATIONS[canalCount];
-	const obtItem = createLineItem(obtCatalog, 1, canalCount);
+	const obtItem = createLineItem(obtCatalog, canalCount, canalCount);
 	const obturationPriceKopecks = obtItem.totalKopecks;
 	lineItems.push(obtItem);
 
@@ -757,19 +757,19 @@ export function getOrder804nServicesForClinicalCase(
 			items.push(createItem(ORDER_804N_UNSEALING, true, canalCount, canalCount));
 		}
 
-		// Инструментальная обработка каналов по числу анатомических каналов (1..4)
+		// Инструментальная обработка каналов (A16.07.030.001 × canalCount)
 		const instItem = ORDER_804N_INSTRUMENTATION[canalCount];
-		items.push(createItem(instItem, true, 1, canalCount));
+		items.push(createItem(instItem, true, canalCount, canalCount));
 
 		if (options.endoVisitStage === "access_instrumentation_temporary_calcium") {
-			// Временная лечебная обтурация Ca(OH)2
+			// Временная лечебная обтурация Ca(OH)2 (A16.07.030.003)
 			items.push(createItem(ORDER_804N_MEDICATION_CAOH2, true, 1, canalCount));
 			// Временная пломба
 			items.push(createItem(ORDER_804N_THERAPY_CATALOG.compositeFilling1Surface, true));
 		} else if (options.endoVisitStage === "final_obturation_restoration") {
-			// Трехмерная обтурация каналов
+			// Трехмерная обтурация каналов гуттаперчей (A16.07.008.002 × canalCount)
 			const obtItem = ORDER_804N_OBTURATIONS[canalCount];
-			items.push(createItem(obtItem, true, 1, canalCount));
+			items.push(createItem(obtItem, true, canalCount, canalCount));
 			// Постоянная композитная реставрация
 			items.push(
 				createItem(
@@ -780,9 +780,9 @@ export function getOrder804nServicesForClinicalCase(
 				),
 			);
 		} else {
-			// Одноэтапное полное эндодонтическое лечение
+			// Одноэтапное полное эндодонтическое лечение (A16.07.008.002 × canalCount)
 			const obtItem = ORDER_804N_OBTURATIONS[canalCount];
-			items.push(createItem(obtItem, true, 1, canalCount));
+			items.push(createItem(obtItem, true, canalCount, canalCount));
 
 			if (icd === "K04.4" || icd === "K04.5" || icd === "K04.8") {
 				// Включение лечебной противовоспалительной пасты при периодонтите

@@ -77,14 +77,16 @@ describe("1-Click EMR Autopilot & Nomenclature 804n Engine", () => {
 			});
 
 			const codes = services.map((s) => s.code);
-			assert.ok(codes.includes("A16.07.030.001"), "Expected A16.07.030.001 (1 canal instrumentation)");
-			assert.ok(codes.includes("A16.07.008.001"), "Expected A16.07.008.001 (1 canal obturation)");
+			assert.ok(codes.includes("A16.07.030.001"), "Expected A16.07.030.001 (per-canal instrumentation)");
+			assert.equal(services.find((s) => s.code === "A16.07.030.001")?.quantity, 1);
+			assert.ok(codes.includes("A16.07.008.002"), "Expected A16.07.008.002 (gutta-percha obturation)");
+			assert.equal(services.find((s) => s.code === "A16.07.008.002")?.quantity, 1);
 			assert.ok(codes.includes("B01.003.004.005"), "Expected B01.003.004.005 (Infiltration anesthesia)");
 			assert.ok(codes.includes("A06.07.003"), "Expected A06.07.003 (Periapical RVG)");
 			assert.ok(codes.includes("A16.07.002.010"), "Expected A16.07.002.010 (Class I photopolymer restoration)");
 		});
 
-		it("should map 2-canal endodontics (tooth 14, K04.0) to 2-canal 804n codes", () => {
+		it("should map 2-canal endodontics (tooth 14, K04.0) to per-canal codes with quantity=2", () => {
 			const services = getOrder804nServicesForClinicalCase({
 				toothNumber: "14",
 				icd10Code: "K04.0",
@@ -94,8 +96,10 @@ describe("1-Click EMR Autopilot & Nomenclature 804n Engine", () => {
 			});
 
 			const codes = services.map((s) => s.code);
-			assert.ok(codes.includes("A16.07.030.002"), "Expected A16.07.030.002 (2 canal instrumentation)");
-			assert.ok(codes.includes("A16.07.008.002"), "Expected A16.07.008.002 (2 canal obturation)");
+			assert.equal(services.find((s) => s.code === "A16.07.030.001")?.quantity, 2, "Expected 2x A16.07.030.001 instrumentation");
+			assert.equal(services.find((s) => s.code === "A16.07.008.002")?.quantity, 2, "Expected 2x A16.07.008.002 obturation");
+			assert.equal(services.find((s) => s.code === "B01.003.004.005")?.quantity, 1, "Anesthesia must remain 1x per tooth");
+			assert.equal(codes.includes("A16.07.030.002"), false, "Must not use difficult-canal code A16.07.030.002 as 2-canal tier");
 		});
 
 		it("should map 3-canal and 4-canal molars (tooth 16, 46) to respective 804n codes", () => {
@@ -104,18 +108,23 @@ describe("1-Click EMR Autopilot & Nomenclature 804n Engine", () => {
 				icd10Code: "K04.0",
 				canalCount: 3,
 			});
-			const codes3 = services3.map((s) => s.code);
-			assert.ok(codes3.includes("A16.07.030.003"), "Expected 3-canal instrumentation");
-			assert.ok(codes3.includes("A16.07.008.003"), "Expected 3-canal obturation");
+			const inst3 = services3.find((s) => s.code === "A16.07.030.001");
+			const obt3 = services3.find((s) => s.code === "A16.07.008.002");
+			assert.equal(inst3?.quantity, 3, "Expected 3-canal instrumentation quantity");
+			assert.equal(obt3?.quantity, 3, "Expected 3-canal obturation quantity");
 
 			const services4 = getOrder804nServicesForClinicalCase({
 				toothNumber: "46",
 				icd10Code: "K04.0",
 				canalCount: 4,
 			});
+			const inst4 = services4.find((s) => s.code === "A16.07.030.001");
+			const obt4 = services4.find((s) => s.code === "A16.07.008.002");
 			const codes4 = services4.map((s) => s.code);
-			assert.ok(codes4.includes("A16.07.030.004"), "Expected 4-canal instrumentation");
-			assert.ok(codes4.includes("A16.07.008.004"), "Expected 4-canal obturation");
+			assert.equal(inst4?.quantity, 4, "Expected 4-canal instrumentation quantity");
+			assert.equal(obt4?.quantity, 4, "Expected 4-canal obturation quantity");
+			assert.equal(codes4.includes("A16.07.030.004"), false, "Must not emit nonexistent A16.07.030.004");
+			assert.equal(codes4.includes("A16.07.008.004"), false, "Must not emit nonexistent A16.07.008.004");
 			assert.ok(codes4.includes("B01.003.004.002"), "Expected conduction mandibular anesthesia B01.003.004.002");
 		});
 
@@ -267,8 +276,12 @@ describe("1-Click EMR Autopilot & Nomenclature 804n Engine", () => {
 
 			// 804n verification
 			const serviceCodes = result.order804nServices.map((s) => s.code);
-			assert.ok(serviceCodes.includes("A16.07.030.004"));
-			assert.ok(serviceCodes.includes("A16.07.008.004"));
+			assert.ok(serviceCodes.includes("A16.07.030.001"));
+			assert.ok(serviceCodes.includes("A16.07.008.002"));
+			assert.equal(serviceCodes.includes("A16.07.030.004"), false);
+			assert.equal(serviceCodes.includes("A16.07.008.004"), false);
+			assert.equal(result.order804nServices.find((s) => s.code === "A16.07.030.001")?.quantity, 4);
+			assert.equal(result.order804nServices.find((s) => s.code === "A16.07.008.002")?.quantity, 4);
 
 			// Compliance check
 			assert.strictEqual(result.complianceAudit.isCompliant, true);

@@ -56,7 +56,7 @@ export const CARIES_DENTIN_K021: CanonicalClinicalDiagnosis = {
 	recommendedServices: [
 		{
 			id: "srv_k021_anesth",
-			code804n: "A11.07.012",
+			code804n: "B01.003.004.005",
 			title: "Анестезия инфильтрационная / проводниковая",
 			defaultPriceRub: 1200,
 			defaultPriceKopecks: 120000,
@@ -65,7 +65,7 @@ export const CARIES_DENTIN_K021: CanonicalClinicalDiagnosis = {
 		},
 		{
 			id: "srv_k021_cofferdam",
-			code804n: "A16.07.002.001",
+			code804n: "CLINIC.COFFERDAM",
 			title: "Наложение коффердама (раббердама)",
 			defaultPriceRub: 800,
 			defaultPriceKopecks: 80000,
@@ -121,7 +121,7 @@ export const CARIES_CEMENTUM_K022: CanonicalClinicalDiagnosis = {
 	recommendedServices: [
 		{
 			id: "srv_k022_anesth",
-			code804n: "A11.07.012",
+			code804n: "B01.003.004.005",
 			title: "Анестезия инфильтрационная",
 			defaultPriceRub: 1200,
 			defaultPriceKopecks: 120000,
@@ -188,7 +188,7 @@ export const CARIES_OTHER_K028: CanonicalClinicalDiagnosis = {
 	recommendedServices: [
 		{
 			id: "srv_k028_anesth",
-			code804n: "A11.07.012",
+			code804n: "B01.003.004.005",
 			title: "Анестезия инфильтрационная",
 			defaultPriceRub: 1200,
 			defaultPriceKopecks: 120000,
@@ -255,7 +255,7 @@ export const PULPITIS_ACUTE_K040: CanonicalClinicalDiagnosis = {
 	recommendedServices: [
 		{
 			id: "srv_k040_anesth",
-			code804n: "A11.07.012",
+			code804n: "B01.003.004.005",
 			title: "Анестезия инфильтрационная / проводниковая",
 			defaultPriceRub: 1200,
 			defaultPriceKopecks: 120000,
@@ -264,7 +264,7 @@ export const PULPITIS_ACUTE_K040: CanonicalClinicalDiagnosis = {
 		},
 		{
 			id: "srv_k040_cofferdam",
-			code804n: "A16.07.002.001",
+			code804n: "CLINIC.COFFERDAM",
 			title: "Наложение коффердама",
 			defaultPriceRub: 800,
 			defaultPriceKopecks: 80000,
@@ -291,8 +291,8 @@ export const PULPITIS_ACUTE_K040: CanonicalClinicalDiagnosis = {
 		},
 		{
 			id: "srv_k040_temp_fill",
-			code804n: "A16.07.030.004",
-			title: "Временное пломбирование корневого канала лекарственным препаратом / Временная пломба",
+			code804n: "A16.07.030.003",
+			title: "Временное пломбирование корневого канала лекарственным препаратом",
 			defaultPriceRub: 1500,
 			defaultPriceKopecks: 150000,
 			category: "Эндодонтия",
@@ -320,7 +320,7 @@ export const PULPITIS_CHRONIC_K0403: CanonicalClinicalDiagnosis = {
 	recommendedServices: [
 		{
 			id: "srv_k0403_anesth",
-			code804n: "A11.07.012",
+			code804n: "B01.003.004.005",
 			title: "Анестезия инфильтрационная / проводниковая",
 			defaultPriceRub: 1200,
 			defaultPriceKopecks: 120000,

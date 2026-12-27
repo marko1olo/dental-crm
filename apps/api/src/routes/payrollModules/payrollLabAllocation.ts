@@ -2,7 +2,12 @@
  * payrollLabAllocation.ts — Service & dental lab (ZTL) cost allocation for doctor payroll.
  */
 
-import { formatShortEntityCode, rublesToKopecks, type DoctorCompletedServiceItem } from "@dental/shared";
+import {
+	formatShortEntityCode,
+	multiplyKopecksFractional,
+	rublesToKopecks,
+	type DoctorCompletedServiceItem,
+} from "@dental/shared";
 import { isPlainRecord } from "../../lib/safeHttpJson.js";
 import {
 	CATEGORY_LABELS_RU,
@@ -164,12 +169,21 @@ export function buildPayrollServicesAndAllocateLabOrders(params: {
 			(orderCodeKey && salaryRuleByServiceKey?.get(orderCodeKey)) ||
 			(titleKey && salaryRuleByServiceKey?.get(titleKey)) ||
 			undefined;
+		const parsedQty = Number(t.quantity ?? 1);
+		const qty = Number.isFinite(parsedQty) && parsedQty > 0 ? parsedQty : 1;
 		const catalogSalaryPriceKop =
 			t.salaryPriceKopecks !== null && t.salaryPriceKopecks !== undefined
 				? Math.max(0, Math.round(Number(t.salaryPriceKopecks)))
 				: undefined;
 		const tierSalaryPriceKop = resolveTierSalaryPriceKop(t.tierPrices);
-		const salaryPriceKop = matchedRule?.salaryPriceKop ?? catalogSalaryPriceKop ?? tierSalaryPriceKop;
+		// salary_price_kopecks / pricelist rule / tier_prices are per-unit catalog rates:
+		// scale by treatment item quantity (e.g. 1/2/3/4 root canals) so a 4-canal tooth
+		// never receives a 1-canal salary base against 4x grossRevenueKop!
+		const unitSalaryPriceKop = matchedRule?.salaryPriceKop ?? catalogSalaryPriceKop ?? tierSalaryPriceKop;
+		const salaryPriceKop =
+			unitSalaryPriceKop !== undefined
+				? multiplyKopecksFractional(unitSalaryPriceKop, qty)
+				: undefined;
 
 		const isPaid = actuallyPaidGrossKop > 0;
 		const isDebt = actuallyPaidGrossKop <= 0 && grossKop > 0;

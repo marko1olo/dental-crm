@@ -13,7 +13,7 @@ export type { ClinicalProcedureDefinition, Order804nProcedureDefinition };
 export const DENTAL_SERVICES_CATALOG = {
 	// Диагностика и профилактика
 	DiagnosticsCT: {
-		code: "A06.07.004",
+		code: "A06.07.013",
 		title: "Компьютерная томография челюстно-лицевой области (КЛКТ 3D)",
 		category: "Диагностика",
 		defaultPriceRub: 3500,
@@ -25,7 +25,7 @@ export const DENTAL_SERVICES_CATALOG = {
 		uetNurse: 1.5,
 	},
 	HygieneComplex: {
-		code: "A16.07.050",
+		code: "A16.07.051",
 		title: "Профессиональная гигиена полости рта и зубов (воздушно-абразивная чистка, УЗ-скейлинг, реминерализация)",
 		category: "Гигиена",
 		defaultPriceRub: 5500,
@@ -87,7 +87,7 @@ export const DENTAL_SERVICES_CATALOG = {
 		uetNurse: 1.5,
 	},
 	CariesTherapy: {
-		code: "A16.07.002.001",
+		code: "A16.07.002.010",
 		title: "Восстановление зуба пломбой (лечение кариеса нанокомпозитом)",
 		category: "Терапия",
 		defaultPriceRub: 4800,

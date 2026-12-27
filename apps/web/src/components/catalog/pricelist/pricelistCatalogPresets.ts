@@ -74,9 +74,9 @@ export const CANONICAL_PRICELIST_PRESETS: readonly PricelistStudioItem[] = [
 	{
 		id: "srv-diag-03",
 		code: "ДИАГ-03",
-		serviceCode: "A06.07.004",
-		code804n: "A06.07.004",
-		statutoryCode: "A06.07.004",
+		serviceCode: "A06.07.013",
+		code804n: "A06.07.013",
+		statutoryCode: "A06.07.013",
 		title: "Компьютерная томография (КЛКТ обеих челюстей)",
 		commercialTitle: "Компьютерная томография (КЛКТ обеих челюстей)",
 		category: "diagnostics",

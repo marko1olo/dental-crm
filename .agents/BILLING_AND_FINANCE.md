@@ -1,8 +1,9 @@
 # 💰 Billing, 54-FZ Fiscal Cashiering & Integrations Highway
 
-> **Срез синхронизации `2026-12-27 (15:55)` (`HEAD = 2f0e33561c` + `5a0406dd` W8 на диске):**
-> - **Политика имени кассира (тег 1021):** SSOT `apps/api/src/services/kkt/resolveCashierFullName.ts` (`resolveEffectiveCashierFullName`). **`"Кассир-администратор"` = `0`** и **`"Кассир / Администратор"` = `0`** во всём `apps/api/src`, **`"Кассир"` = `0`** во всём `apps/api/src/routes/cashbox/**` (`shiftReconciliationRoutes.ts`, `shiftCloseHandler.ts`, `cashboxLedgerStage.ts`, `fiscalQueueStage.ts` — 1 SQL-запрос через `ctx.resolvedCashierFullName`, `""` при пустом штате). Остаток `4` файлов: `v3F1F2FiscalAndFleetRoutes.ts:189`, `paymentSagaEngine.ts:263,298`, `kktProtocolFraming.ts:353` (+ `lanKktDriverService.test.ts:116`), `mcpFiscalHandlers.ts:425,590`.
-> - **СНО и НДС:** `cloudKktFactory.ts` → строгий `normalizeTaxSystem`, `mcpFiscalHandlers.ts` → `0` молчаливых `"vat_none"` (`VAT_RATE_NOT_CONFIGURED`). В очереди на проверку грязные пиры `cloudFiscalProviders.ts:315-321`, `orthoCourseService.ts:555`, `sberbankClient.ts`.
+> **Срез синхронизации `2026-12-27 (16:20)` (`83dc6e08` W9+W10 + `5a0406dd` W8 + `52039f52` W11):**
+> - **P0 ЗП IDENT (`salaryPriceKop × qty`):** в `apps/api/src/routes/payrollModules/payrollLabAllocation.ts:173-187` единичная `salaryPriceKopecks` теперь умножается на `t.quantity` (`multiplyKopecksFractional`) — устранено 4× занижение базы ЗП врача на 4-канальных молярах (`840 ₽ → 3 360 ₽` при `30%`, `doctorPayroll.test.ts 15/15 ×2`!).
+> - **Эндодонтическое кодирование (`perCanal` vs `perTooth`, `zdravmedinform.ru`):** база 1 канала = `A16.07.030.001` (мехобработка, `quantity = canalCount`, `3 500 ₽`) + `A16.07.008.002` (обтурация гуттаперчей, `quantity = canalCount`, `4 000 ₽ shared / 3 000 ₽ web`); `A16.07.030.003` = Ca(OH)2, `A16.07.008.003` = закрытие перфорации, `A16.07.091` = снятие временной пломбы, `A16.07.011` = периостотомия (не `.017`!). Микроскоп и коффердам переведены на локальные `CLINIC.MICROSCOPE` и `CLINIC.COFFERDAM`. Несуществующие `.030.004`/`.008.004` вычищены (в т.ч. 2FP `git rm endoFourCanal*BomSeed.ts`).
+> - **Политика имени кассира (тег 1021):** SSOT `apps/api/src/services/kkt/resolveCashierFullName.ts`. **`"Кассир-администратор"` = `0`** и **`"Кассир / Администратор"` = `0`** в `apps/api/src`, **`"Кассир"` = `0`** в `routes/cashbox/**`. Остаток `4` файлов и `cloudFiscalProviders` 8/8 fail-closed — у `5a0406dd` W9; `fiscalReconciliationStatement` (`clinicTimezone` + фантомные реквизиты `:28-44`) и `receiptCompiler.ts:54` (нечётный суррогат) — частичные правки W12 на диске.
 
 
 > 🧭 **Navigation:** [🗺️ Master Documentation Index (.agents/INDEX.md)](file:///C:/Clinic_MVP/dental-crm/.agents/INDEX.md) | [📚 Documentation Knowledge Hub (docs/README.md)](file:///C:/Clinic_MVP/dental-crm/docs/README.md)
@@ -223,7 +224,7 @@ export function classifyTaxDeduction804n(code804n: string): "1" | "2" {
 
 ### 5.3. Эндпоинты интеграции (`apps/api/src/routes/commerceMl.ts`):
 * `GET /api/v1/integrations/1c/commerceml/export` — выгрузка XML-пакета CommerceML 2.09.
-* `POST /api/v1/integrations/1c/commerceml/check-double-posting` — проверка SHA-256 хэша пакета во избежание повторного проведения в 1С.
+* `POST /api/v1/integrations/1c/commerceml/check-double-posting` — проверка SHA-256 хэша пакета, чтобы избежать повторного проведения в 1С.
 * `POST /api/v1/integrations/1c/commerceml/sync` — прием входящих остатков номенклатуры и статусов проводок из 1С.
 
 ---

@@ -518,8 +518,8 @@ export const DEMO_CLINICAL_CASES: Record<string, DemoClinicalCase> = {
 				patientSavingsRub: 0,
 			},
 			{
-				code: "B01.065.007",
-				name: "Анестезия инфильтрационная (Ubistesin Forte)",
+				code: "B01.003.004.005",
+				name: "Анестезия инфильтрационная",
 				toothNumber: 16,
 				quantity: 1,
 				unitPriceRub: 1300,
@@ -528,7 +528,7 @@ export const DEMO_CLINICAL_CASES: Record<string, DemoClinicalCase> = {
 				patientSavingsRub: 0,
 			},
 			{
-				code: "A16.07.091",
+				code: "CLINIC.COFFERDAM",
 				name: "Использование коффердама (раббердама)",
 				toothNumber: 16,
 				quantity: 1,

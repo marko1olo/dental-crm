@@ -252,7 +252,7 @@ describe("Red Team Inquisition: Dental Clinical Voice Dictation Parser (Mandate 
 		it("recognizes Cofferdam, Necrectomy, and Gradia Direct light composite", () => {
 			const procs = extractDentalProcedures("коффердам, препарирование, пломба световая Градиа а2", 36);
 			assert.strictEqual(procs.length, 3);
-			assert.ok(procs.some((p) => p.serviceCode === "A16.07.002.001" || p.code804n === "A16.07.002.001")); // Cofferdam
+			assert.ok(procs.some((p) => p.serviceCode === "A16.07.002" || p.code804n === "A16.07.002")); // Cofferdam
 			assert.ok(procs.some((p) => p.serviceCode === "A16.07.002" || p.code804n === "A16.07.002")); // Necrectomy
 			assert.ok(procs.some((p) => p.serviceCode === "A16.07.002.010" || p.code804n === "A16.07.002.010")); // Composite restoration
 			assert.strictEqual(procs.find((p) => (p.serviceCode || p.code804n) === "A16.07.002.010")?.shade, "A2");

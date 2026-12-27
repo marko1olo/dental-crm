@@ -38,6 +38,7 @@ export function buildEndodonticTherapyItems(
 	const canalSuffix = canalCount === 1 ? " канал" : canalCount < 5 ? " канала" : " каналов";
 	stage1.push(
 		createPlanItem("s1-endo-prep-" + num, 1, "stage_1_therapy", defPrep, num, catalog, validDiscountPct, {
+			quantity: canalCount,
 			customTitle: `Инструментальная и медикаментозная обработка корневых каналов зуба №${num} (${canalCount}${canalSuffix})`,
 			isDemoMode: isDemo,
 		}),
@@ -46,6 +47,7 @@ export function buildEndodonticTherapyItems(
 	const defObt = getEndoObturationProcedure(canalCount);
 	stage1.push(
 		createPlanItem("s1-endo-obt-" + num, 1, "stage_1_therapy", defObt, num, catalog, validDiscountPct, {
+			quantity: canalCount,
 			customTitle: `3D-обтурация корневых каналов зуба №${num} горячей гуттаперчей с биокерамикой (${canalCount}${canalSuffix})`,
 			isDemoMode: isDemo,
 		}),

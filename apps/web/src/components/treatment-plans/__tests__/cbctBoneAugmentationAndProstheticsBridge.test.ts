@@ -81,8 +81,14 @@ describe("cbctAutoPlanIntegrationBridge — Остеопластика и орт
 		assert.ok(result.orthoItems.length >= 3);
 
 		const therapyCodes = result.therapyItems.map((i) => i.code804n);
-		assert.ok(therapyCodes.includes("A16.07.030.003"), "Обработка 3 каналов A16.07.030.003");
-		assert.ok(therapyCodes.includes("A16.07.008.003"), "3D-обтурация 3 каналов A16.07.008.003");
+		const prepItem = result.therapyItems.find((i) => i.code804n === "A16.07.030.001");
+		const obtItem = result.therapyItems.find((i) => i.code804n === "A16.07.008.002");
+		assert.equal(prepItem?.quantity, 3, "Обработка 3 каналов A16.07.030.001 qty=3");
+		assert.equal(obtItem?.quantity, 3, "3D-обтурация 3 каналов A16.07.008.002 qty=3");
+		assert.equal(prepItem?.unitPriceRub, 3500);
+		assert.equal(prepItem?.priceRub, 10500);
+		assert.equal(obtItem?.unitPriceRub, 2900);
+		assert.equal(obtItem?.priceRub, 8700);
 		assert.ok(therapyCodes.includes("A16.07.031"), "Культевой билд-ап со штифтом A16.07.031");
 
 		const orthoCodes = result.orthoItems.map((i) => i.code804n);

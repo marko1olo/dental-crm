@@ -26,6 +26,7 @@ export interface ProcedureMaterialNorm {
 	readonly unitOfMeasure: MaterialUnitOfMeasure;
 	readonly defaultUnitCostKopecks: Kopecks;
 	readonly mandatory: boolean;
+	readonly scalingMode?: "per_canal" | "per_tooth" | undefined;
 	readonly lotTrackingRequired?: boolean | undefined;
 	readonly hideInPatientPresentation?: boolean | undefined;
 }
@@ -63,4 +64,5 @@ export interface StageMaterialCostSummary {
 	readonly marginPercent: number;
 	readonly hasDeficit: boolean;
 	readonly deficitCount: number;
+	readonly unpricedCount?: number | undefined;
 }

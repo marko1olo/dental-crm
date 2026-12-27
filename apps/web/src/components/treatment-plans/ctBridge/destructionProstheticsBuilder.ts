@@ -28,11 +28,13 @@ function buildTherapyAndExtractionItems(
 		);
 	} else if (finding.destructionLevel === "pulpitis" || finding.destructionLevel === "periodontitis_periapical") {
 		const canals = finding.rootCanalCount ?? (toothFdi % 10 >= 6 ? 3 : toothFdi % 10 >= 4 ? 2 : 1);
-		const prepPrice = resolveCatalogPrice(canals >= 3 ? "A16.07.030.003" : "A16.07.030.001", canals >= 3 ? 7500 : 3500, catalog);
-		const obtPrice = resolveCatalogPrice(canals >= 3 ? "A16.07.008.003" : "A16.07.008.001", canals >= 3 ? 6000 : 2900, catalog);
+		const prepUnitPrice = resolveCatalogPrice("A16.07.030.001", 3500, catalog);
+		const obtUnitPrice = resolveCatalogPrice("A16.07.008.002", 2900, catalog);
+		const prepItem = makePlanItem(`cbct-prep-${toothFdi}-${now}`, toothFdi, "A16.07.030.001", `${prefix}Машинная обработка ${canals} корневых каналов`, "Эндодонтия", prepUnitPrice * canals, 2, "stage_1_therapy", "Ротационные никель-титановые файлы, гипохлорит натрия 3.25%", `КЛКТ-контроль: обработка ${canals} каналов`);
+		const obtItem = makePlanItem(`cbct-obt-${toothFdi}-${now}`, toothFdi, "A16.07.008.002", `${prefix}3D-обтурация ${canals} корневых каналов гуттаперчей`, "Эндодонтия", obtUnitPrice * canals, 2, "stage_1_therapy", "Гуттаперчевые штифты, эпоксидный силер", "Трехмерная герметизация апекса");
 		therapyItems.push(
-			makePlanItem(`cbct-prep-${toothFdi}-${now}`, toothFdi, canals >= 3 ? "A16.07.030.003" : "A16.07.030.001", `${prefix}Машинная обработка ${canals} корневых каналов`, "Эндодонтия", prepPrice, 2, "stage_1_therapy", "Ротационные никель-титановые файлы, гипохлорит натрия 3.25%", `КЛКТ-контроль: обработка ${canals} каналов`),
-			makePlanItem(`cbct-obt-${toothFdi}-${now}`, toothFdi, canals >= 3 ? "A16.07.008.003" : "A16.07.008.001", `${prefix}3D-обтурация ${canals} корневых каналов гуттаперчей`, "Эндодонтия", obtPrice, 2, "stage_1_therapy", "Гуттаперчевые штифты, эпоксидный силер", "Трехмерная герметизация апекса"),
+			{ ...prepItem, unitPriceRub: prepUnitPrice, quantity: canals },
+			{ ...obtItem, unitPriceRub: obtUnitPrice, quantity: canals },
 			makePlanItem(`cbct-bld-${toothFdi}-${now}`, toothFdi, "A16.07.031", `${prefix}Восстановление культи зуба (билд-ап со штифтом)`, "Терапия", resolveCatalogPrice("A16.07.031", 4800, catalog), 2, "stage_1_therapy", "Стекловолоконный штифт, композит двойного отверждения", "Культевая опора под коронку"),
 		);
 	} else if (finding.destructionLevel === "caries") {

@@ -129,6 +129,12 @@ describe("Schedule Free Slots Drilldown & Tomorrow Reminders Patient Locale Suit
 					administrativeProfile: { preferredLocale: "ar-AE" },
 				},
 				{
+					id: "pat-es",
+					fullName: "Carlos Navarro",
+					phone: "+34612345678",
+					administrativeProfile: { preferredLocale: "es-ES" },
+				},
+				{
 					id: "pat-ru",
 					fullName: "Петров Иван",
 					phone: "+79001112233",
@@ -156,6 +162,16 @@ describe("Schedule Free Slots Drilldown & Tomorrow Reminders Patient Locale Suit
 					reason: "Лечение кариеса",
 				},
 				{
+					id: "appt-es",
+					patientId: "pat-es",
+					doctorUserId: "doc-1",
+					chairId: "chair-1",
+					startsAt: "2026-12-10T12:15:00.000Z",
+					endsAt: "2026-12-10T13:00:00.000Z",
+					status: "planned",
+					reason: "Удаление зуба",
+				},
+				{
 					id: "appt-ru",
 					patientId: "pat-ru",
 					doctorUserId: "doc-1",
@@ -169,7 +185,7 @@ describe("Schedule Free Slots Drilldown & Tomorrow Reminders Patient Locale Suit
 		});
 
 		const summary = compileTomorrowReminders(dashboard, targetDate);
-		assert.equal(summary.reminders.length, 3);
+		assert.equal(summary.reminders.length, 4);
 
 		const enReminder = summary.reminders.find((r) => r.patientId === "pat-en");
 		assert.equal(enReminder?.preferredLocale, "en-US");
@@ -182,6 +198,23 @@ describe("Schedule Free Slots Drilldown & Tomorrow Reminders Patient Locale Suit
 		assert.equal(arReminder?.preferredLocale, "ar-AE");
 		assert.ok(arReminder?.reminderText.includes("مرحباً أحمد المنصور!"));
 		assert.ok(arReminder?.reminderText.includes("[تأكيد]:"));
+
+		const esReminder = summary.reminders.find((r) => r.patientId === "pat-es");
+		assert.equal(esReminder?.preferredLocale, "es-ES");
+		assert.ok(esReminder?.reminderText.includes("Hola, Carlos Navarro."));
+		assert.ok(esReminder?.reminderText.includes("Le recordamos su cita"));
+		assert.ok(esReminder?.reminderText.includes("evite aspirina"));
+		assert.ok(esReminder?.reminderText.includes("[Confirmar]:"));
+		assert.ok(esReminder?.reminderText.includes("[Cambiar hora]:"));
+		assert.equal(/₽|043\/у|1\s*clic/i.test(esReminder?.reminderText ?? ""), false);
+		assert.equal(
+			/[А-Яа-яЁё]/.test(
+				(esReminder?.reminderText ?? "")
+					.replace("Соколова А. В.", "")
+					.replace("Кабинет 1", ""),
+			),
+			false,
+		);
 
 		const ruReminder = summary.reminders.find((r) => r.patientId === "pat-ru");
 		assert.equal(ruReminder?.preferredLocale, "ru-RU");
@@ -197,6 +230,7 @@ describe("Schedule Free Slots Drilldown & Tomorrow Reminders Patient Locale Suit
 		);
 		assert.ok(modalHtml.includes(">EN<"));
 		assert.ok(modalHtml.includes(">AR<"));
+		assert.ok(modalHtml.includes(">ES<"));
 		assert.ok(modalHtml.includes('dir="rtl"'));
 		assert.ok(!modalHtml.includes(">RU<"));
 	});

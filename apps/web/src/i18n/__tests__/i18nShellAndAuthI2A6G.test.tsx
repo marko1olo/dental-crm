@@ -163,6 +163,31 @@ const SAMPLE_STATUS_BY_LOCALE: Record<SupportedUiLocale, ClinicSystemStatus> = {
 		switchLine: () => {},
 		toggleMute: () => {},
 	},
+	"es-ES": {
+		isOnline: true,
+		isReconnecting: false,
+		connectionLabel: "Clínica en línea",
+		syncLatencyMs: 22,
+		isSyncing: false,
+		lastSyncTime: new Date("2026-12-26T10:00:00Z"),
+		formattedLastSync: "11:00:00",
+		pendingMutationCount: 0,
+		l2PatientSnapshotsCount: 5,
+		isShiftOpen: true,
+		shiftNumber: 4,
+		shiftDurationSeconds: 7200,
+		formattedShiftTime: "02:00",
+		activeCall: null,
+		agentState: "online",
+		agentStateLabel: "En línea",
+		activeLineId: 1,
+		isMuted: false,
+		handleManualSync: async () => {},
+		handleToggleShift: async () => {},
+		setAgentState: () => {},
+		switchLine: () => {},
+		toggleMute: () => {},
+	},
 	"ar-AE": {
 		isOnline: true,
 		isReconnecting: false,
@@ -205,12 +230,13 @@ async function createLoadedStore(locale: SupportedUiLocale) {
 		loadLocaleDictionary("ru-RU"),
 		loadLocaleDictionary(locale),
 	]);
-	const countryByLocale: Record<SupportedUiLocale, "RU" | "US" | "KZ" | "UZ" | "DE" | "AE"> = {
+	const countryByLocale: Record<SupportedUiLocale, "RU" | "US" | "KZ" | "UZ" | "DE" | "ES" | "AE"> = {
 		"ru-RU": "RU",
 		"en-US": "US",
 		"kk-KZ": "KZ",
 		"uz-Latn-UZ": "UZ",
 		"de-DE": "DE",
+		"es-ES": "ES",
 		"ar-AE": "AE",
 	};
 	const currencyByLocale: Record<SupportedUiLocale, "RUB" | "USD" | "KZT" | "UZS" | "EUR" | "AED"> = {
@@ -219,6 +245,7 @@ async function createLoadedStore(locale: SupportedUiLocale) {
 		"kk-KZ": "KZT",
 		"uz-Latn-UZ": "UZS",
 		"de-DE": "EUR",
+		"es-ES": "EUR",
 		"ar-AE": "AED",
 	};
 	return createI18nStore({
@@ -238,15 +265,16 @@ afterEach(() => {
 	defaultClinicI18nStore.resetToDefaults();
 });
 
-describe("ROT-060 / I2-A1: Shell + Nav + Auth live 6-locale rendering, RTL & multiline safety", () => {
-	it("1. Shell + Sidebar + TopBar + MobileTabBar + Control Center switch cleanly across all 6 locales with 0 raw Cyrillic in non-Cyrillic locales", async () => {
-		const locales: readonly SupportedUiLocale[] = ["ru-RU", "en-US", "kk-KZ", "uz-Latn-UZ", "de-DE", "ar-AE"];
+describe("ROT-060 / I2-A1: Shell + Nav + Auth live 7-locale rendering, RTL & multiline safety", () => {
+	it("1. Shell + Sidebar + TopBar + MobileTabBar + Control Center switch cleanly across all 7 locales with 0 raw Cyrillic in non-Cyrillic locales", async () => {
+		const locales: readonly SupportedUiLocale[] = ["ru-RU", "en-US", "kk-KZ", "uz-Latn-UZ", "de-DE", "es-ES", "ar-AE"];
 		const expectedTokens: Record<SupportedUiLocale, readonly string[]> = {
 			"ru-RU": ["Расписание", "Пациенты", "Касса", "Поиск или команда", "Пульт клиники", "Все филиалы (HQ)"],
 			"en-US": ["Schedule", "Patients", "Cashbox", "Search or command", "Control center", "All branches (HQ)"],
 			"kk-KZ": ["Кесте", "Пациенттер", "Касса", "Іздеу немесе пәрмен", "Клиника пульті", "Барлық филиалдар (HQ)"],
 			"uz-Latn-UZ": ["Jadval", "Bemorlar", "Kassa", "Qidiruv yoki buyruq", "Klinika pulti", "Barcha filiallar (HQ)"],
 			"de-DE": ["Terminplan", "Patienten", "Kasse", "Suche oder Befehl", "Praxispult", "Alle Standorte (HQ)"],
+			"es-ES": ["Agenda", "Pacientes", "Caja", "Buscar o comando", "Centro de control", "Todas las sedes (HQ)"],
 			"ar-AE": ["جدول المواعيد", "المرضى", "الصندوق", "بحث أو أمر", "مركز التحكم", "جميع الفروع (HQ)"],
 		};
 
@@ -334,7 +362,7 @@ describe("ROT-060 / I2-A1: Shell + Nav + Auth live 6-locale rendering, RTL & mul
 					assert.ok(html.includes('dir="rtl"'), "ar-AE root must declare dir=rtl");
 					assert.ok(html.includes("border-e"), "WorkspaceSidebar must use logical border-e for RTL");
 				}
-				if (locale === "en-US" || locale === "uz-Latn-UZ" || locale === "de-DE" || locale === "ar-AE") {
+				if (locale === "en-US" || locale === "uz-Latn-UZ" || locale === "de-DE" || locale === "es-ES" || locale === "ar-AE") {
 					const visibleText = stripNonTextHtml(html);
 					assert.equal(
 						CYRILLIC_RE.test(visibleText),
@@ -349,14 +377,15 @@ describe("ROT-060 / I2-A1: Shell + Nav + Auth live 6-locale rendering, RTL & mul
 		}
 	});
 
-	it("2. Auth suite (AuthHub, Login, ClinicLogin, Register, DemoTour, StaffPinPad, QuickSwitch, PrivacyShield, Reauth, MustChange, Recovery, AcceptInvite) switches cleanly across all 6 locales with LTR immunity on PIN/phone/email/BIP-39", async () => {
-		const locales: readonly SupportedUiLocale[] = ["ru-RU", "en-US", "kk-KZ", "uz-Latn-UZ", "de-DE", "ar-AE"];
+	it("2. Auth suite (AuthHub, Login, ClinicLogin, Register, DemoTour, StaffPinPad, QuickSwitch, PrivacyShield, Reauth, MustChange, Recovery, AcceptInvite) switches cleanly across all 7 locales with LTR immunity on PIN/phone/email/BIP-39", async () => {
+		const locales: readonly SupportedUiLocale[] = ["ru-RU", "en-US", "kk-KZ", "uz-Latn-UZ", "de-DE", "es-ES", "ar-AE"];
 		const expectedAuthTokens: Record<SupportedUiLocale, readonly string[]> = {
 			"ru-RU": ["Войти в клинику", "Частная практика", "Смена врача у кресла", "Сессия истекла", "Задайте свой личный пароль", "Восстановление доступа", "Активировать профиль"],
 			"en-US": ["Sign in", "Solo practice", "Chairside staff switch", "Session expired", "Set your personal password", "Account recovery", "Activate profile"],
 			"kk-KZ": ["Жүйеге кіру", "Жеке практика", "Креслода дәрігерді ауыстыру", "Сеанс мерзімі бітті", "Жеке құпиясөзіңізді орнатыңыз", "Қолжетімділікті қалпына келтіру", "Профильді іске қосу"],
 			"uz-Latn-UZ": ["Tizimga kirish", "Yakka amaliyot", "Kresloda shifokorni almashtirish", "Sessiya muddati tugadi", "Shaxsiy parolingizni oʻrnating", "Kirishni tiklash", "Profilni faollashtirish"],
 			"de-DE": ["Anmelden", "Einzelpraxis", "Behandlerwechsel am Stuhl", "Sitzung abgelaufen", "Persönliches Passwort festlegen", "Zugang wiederherstellen", "Profil aktivieren"],
+			"es-ES": ["Iniciar sesión", "Consulta individual", "Cambio de doctor en sillón", "Sesión caducada", "Defina su contraseña personal", "Recuperación de acceso", "Activar perfil"],
 			"ar-AE": ["تسجيل الدخول", "عيادة فردية", "تبديل الطبيب عند الكرسي", "انتهت الجلسة", "تعيين كلمة المرور الشخصية", "استعادة الوصول", "تفعيل الملف"],
 		};
 
@@ -451,7 +480,7 @@ describe("ROT-060 / I2-A1: Shell + Nav + Auth live 6-locale rendering, RTL & mul
 					);
 				}
 
-				if (locale === "en-US" || locale === "uz-Latn-UZ" || locale === "de-DE" || locale === "ar-AE") {
+				if (locale === "en-US" || locale === "uz-Latn-UZ" || locale === "de-DE" || locale === "es-ES" || locale === "ar-AE") {
 					const visibleText = stripNonTextHtml(html);
 					assert.equal(
 						CYRILLIC_RE.test(visibleText),
@@ -507,6 +536,7 @@ describe("ROT-060 / I2-A1: Shell + Nav + Auth live 6-locale rendering, RTL & mul
 		assert.ok(getSamplePhoneForCountry("KZ").startsWith("+7"));
 		assert.ok(getSamplePhoneForCountry("US").startsWith("+1"));
 		assert.ok(getSamplePhoneForCountry("DE").startsWith("+49"));
+		assert.ok(getSamplePhoneForCountry("ES").startsWith("+34"));
 		assert.ok(getSamplePhoneForCountry("AE").startsWith("+971"));
 		assert.ok(getSamplePhoneForCountry("UZ").startsWith("+998"));
 	});

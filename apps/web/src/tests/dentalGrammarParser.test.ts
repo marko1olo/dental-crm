@@ -177,7 +177,7 @@ describe("Voice AI Dental STT Grammar Parser (dentalGrammarParser.ts)", () => {
 
 			assert.strictEqual(procs.length >= 3, true);
 
-			const cofferdam = procs.find((p) => p.code804n === "A16.07.002.001");
+			const cofferdam = procs.find((p) => p.code804n === "CLINIC.COFFERDAM");
 			assert.ok(cofferdam);
 			assert.strictEqual(cofferdam.category, "isolation");
 

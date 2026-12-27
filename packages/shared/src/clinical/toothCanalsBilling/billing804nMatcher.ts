@@ -9,7 +9,7 @@ import type {
 	Order804nEndoItem,
 	Order804nNomenclatureCategory,
 } from "./types.js";
-import { kopecksAdd, toExactKopecks, type Kopecks } from "../../money.js";
+import { kopecksAdd, multiplyKopecks, toExactKopecks } from "../../money.js";
 import {
 	isOrder804nCode,
 	ORDER_804N_CODE_RE,
@@ -26,50 +26,52 @@ function clampCanalCount(canalCount: number): AnatomicalCanalCount {
 }
 
 /**
- * Standard Order 804n line items for root canal instrumentation and medication (A16.07.030)
+ * Standard Order 804n line items for root canal instrumentation and medication (A16.07.030.001, per-canal unit).
+ * Multi-canal teeth emit quantity = canalCount instead of bogus .002/.003/.004 subcodes.
  */
 export const ORDER_804N_INSTRUMENTATION: Record<AnatomicalCanalCount, Order804nEndoItem> = {
 	1: {
 		code: "A16.07.030.001",
-		title: "Инструментальная и медикаментозная обработка корневого канала (1-канальный зуб)",
+		title: "Инструментальная и медикаментозная обработка хорошо проходимого корневого канала",
 		category: "Эндодонтия",
 		price: 3500,
 		priceKopecks: toExactKopecks(350_000),
 		canalCount: 1,
 	},
 	2: {
-		code: "A16.07.030.002",
-		title: "Инструментальная и медикаментозная обработка корневых каналов (2-канальный зуб)",
+		code: "A16.07.030.001",
+		title: "Инструментальная и медикаментозная обработка хорошо проходимого корневого канала",
 		category: "Эндодонтия",
-		price: 5800,
-		priceKopecks: toExactKopecks(580_000),
+		price: 3500,
+		priceKopecks: toExactKopecks(350_000),
 		canalCount: 2,
 	},
 	3: {
-		code: "A16.07.030.003",
-		title: "Инструментальная и медикаментозная обработка корневых каналов (3-канальный зуб)",
+		code: "A16.07.030.001",
+		title: "Инструментальная и медикаментозная обработка хорошо проходимого корневого канала",
 		category: "Эндодонтия",
-		price: 8200,
-		priceKopecks: toExactKopecks(820_000),
+		price: 3500,
+		priceKopecks: toExactKopecks(350_000),
 		canalCount: 3,
 	},
 	4: {
-		code: "A16.07.030.004",
-		title: "Инструментальная и медикаментозная обработка корневых каналов (4-канальный зуб)",
+		code: "A16.07.030.001",
+		title: "Инструментальная и медикаментозная обработка хорошо проходимого корневого канала",
 		category: "Эндодонтия",
-		price: 10500,
-		priceKopecks: toExactKopecks(1_050_000),
+		price: 3500,
+		priceKopecks: toExactKopecks(350_000),
 		canalCount: 4,
 	},
 };
 
 /**
- * Standard Order 804n line items for root canal obturation and filling (A16.07.008)
+ * Standard Order 804n line items for root canal obturation with gutta-percha pins (A16.07.008.002, per-canal unit).
+ * A16.07.008.001 = paste filling, A16.07.008.003 = perforation closure; .004 does not exist in Order 804n.
  */
 export const ORDER_804N_OBTURATIONS: Record<AnatomicalCanalCount, Order804nEndoItem> = {
 	1: {
-		code: "A16.07.008.001",
-		title: "Пломбирование корневого канала зуба гуттаперчей / биокерамикой (1 канал)",
+		code: "A16.07.008.002",
+		title: "Пломбирование корневого канала зуба гуттаперчивыми штифтами",
 		category: "Эндодонтия",
 		price: 4000,
 		priceKopecks: toExactKopecks(400_000),
@@ -77,37 +79,37 @@ export const ORDER_804N_OBTURATIONS: Record<AnatomicalCanalCount, Order804nEndoI
 	},
 	2: {
 		code: "A16.07.008.002",
-		title: "Пломбирование корневых каналов двухканального зуба (2 канала)",
+		title: "Пломбирование корневого канала зуба гуттаперчивыми штифтами",
 		category: "Эндодонтия",
-		price: 6700,
-		priceKopecks: toExactKopecks(670_000),
+		price: 4000,
+		priceKopecks: toExactKopecks(400_000),
 		canalCount: 2,
 	},
 	3: {
-		code: "A16.07.008.003",
-		title: "Пломбирование корневых каналов трехканального зуба (3 канала)",
+		code: "A16.07.008.002",
+		title: "Пломбирование корневого канала зуба гуттаперчивыми штифтами",
 		category: "Эндодонтия",
-		price: 9500,
-		priceKopecks: toExactKopecks(950_000),
+		price: 4000,
+		priceKopecks: toExactKopecks(400_000),
 		canalCount: 3,
 	},
 	4: {
-		code: "A16.07.008.004",
-		title: "Пломбирование корневых каналов четырехканального зуба (4 канала)",
+		code: "A16.07.008.002",
+		title: "Пломбирование корневого канала зуба гуттаперчивыми штифтами",
 		category: "Эндодонтия",
-		price: 12000,
-		priceKopecks: toExactKopecks(1_200_000),
+		price: 4000,
+		priceKopecks: toExactKopecks(400_000),
 		canalCount: 4,
 	},
 };
 
 /**
- * Combined single-package Order 804n line items for pulpitis / endodontics
+ * Combined single-package Order 804n line items for pulpitis / endodontics (per-canal unit A16.07.008.002).
  */
 export const ORDER_804N_ENDODONTIC_PACKAGES: Record<AnatomicalCanalCount, Order804nEndoItem> = {
 	1: {
-		code: "A16.07.008.001",
-		title: "Эндодонтическое лечение 1-канального зуба (обработка и обтурация)",
+		code: "A16.07.008.002",
+		title: "Пломбирование корневого канала зуба гуттаперчивыми штифтами (обработка и обтурация)",
 		category: "Эндодонтия",
 		price: 7500,
 		priceKopecks: toExactKopecks(750_000),
@@ -115,26 +117,26 @@ export const ORDER_804N_ENDODONTIC_PACKAGES: Record<AnatomicalCanalCount, Order8
 	},
 	2: {
 		code: "A16.07.008.002",
-		title: "Эндодонтическое лечение 2-канального зуба (обработка и обтурация)",
+		title: "Пломбирование корневого канала зуба гуттаперчивыми штифтами (обработка и обтурация)",
 		category: "Эндодонтия",
-		price: 12500,
-		priceKopecks: toExactKopecks(1_250_000),
+		price: 7500,
+		priceKopecks: toExactKopecks(750_000),
 		canalCount: 2,
 	},
 	3: {
-		code: "A16.07.008.003",
-		title: "Эндодонтическое лечение 3-канального зуба (обработка и обтурация)",
+		code: "A16.07.008.002",
+		title: "Пломбирование корневого канала зуба гуттаперчивыми штифтами (обработка и обтурация)",
 		category: "Эндодонтия",
-		price: 17700,
-		priceKopecks: toExactKopecks(1_770_000),
+		price: 7500,
+		priceKopecks: toExactKopecks(750_000),
 		canalCount: 3,
 	},
 	4: {
-		code: "A16.07.008.004",
-		title: "Эндодонтическое лечение 4-канального зуба (обработка и обтурация)",
+		code: "A16.07.008.002",
+		title: "Пломбирование корневого канала зуба гуттаперчивыми штифтами (обработка и обтурация)",
 		category: "Эндодонтия",
-		price: 22500,
-		priceKopecks: toExactKopecks(2_250_000),
+		price: 7500,
+		priceKopecks: toExactKopecks(750_000),
 		canalCount: 4,
 	},
 };
@@ -143,8 +145,7 @@ export const ORDER_804N_ENDODONTIC_PACKAGES: Record<AnatomicalCanalCount, Order8
  * Additional standard Order 804n line items for endodontic care
  */
 export const ORDER_804N_MEDICATION_CAOH2: Order804nEndoItem = {
-	// Kept temporarily until atomic ROT-804N-ENDO-BILLING-MATCHER migration with ORDER_804N_INSTRUMENTATION[3] and bomSeeds/* (otherwise collides with A16.07.030.003 on 3-canal teeth).
-	code: "A16.07.091",
+	code: "A16.07.030.003",
 	title: "Временное пломбирование лекарственным препаратом корневого канала (Ca(OH)2)",
 	category: "Эндодонтия",
 	price: 2000,
@@ -239,8 +240,8 @@ export const ORDER_804N_SURGERY_CATALOG = {
 		price: 1500,
 	},
 	periostotomy: {
-		code: "A16.07.017",
-		title: "Вскрытие поднадкостничного очага воспаления (периостотомия)",
+		code: "A16.07.011",
+		title: "Вскрытие подслизистого или поднадкостничного очага воспаления в полости рта (периостотомия)",
 		category: "Хирургическая стоматология",
 		price: 3000,
 	},
@@ -373,8 +374,11 @@ export function getEndodonticOrder804nPair(canalCount: AnatomicalCanalCount): En
 	const count = clampCanalCount(canalCount);
 	const instrumentation = ORDER_804N_INSTRUMENTATION[count];
 	const obturation = ORDER_804N_OBTURATIONS[count];
-	const combinedPrice = instrumentation.price + obturation.price;
-	const combinedPriceKopecks = kopecksAdd(instrumentation.priceKopecks, obturation.priceKopecks);
+	const combinedPrice = (instrumentation.price + obturation.price) * count;
+	const combinedPriceKopecks = multiplyKopecks(
+		kopecksAdd(instrumentation.priceKopecks, obturation.priceKopecks),
+		count,
+	);
 	return {
 		canalCount: count,
 		instrumentation,

@@ -6,7 +6,7 @@
 
 import { useState, useMemo, useCallback, useEffect, useRef } from "react";
 import { z } from "zod";
-import { generateUuidV7, kopecksToRubles, formatDateKeyInTimeZone, shiftCalendarDay, todayDateKeyInTimeZone } from "@dental/shared";
+import { generateUuidV7, kopecksToRubles, formatDateKeyInTimeZone, shiftCalendarDay, todayDateKeyInTimeZone, type DsdAnalysisData } from "@dental/shared";
 import { parseStrictFiniteNumber, parseStrictRublesToKopecks } from "../../../utils/strictNumberParsing";
 import {
 	CANONICAL_LAB_STAGES,
@@ -28,6 +28,11 @@ import { denteClinicalMutationHeaders, denteClinicalReadHeaders } from "../../..
 import { isDemoShowcaseMode } from "../../../lib/demoMode";
 import { useWorkspaceProfile } from "../../../hooks/useWorkspaceProfile";
 import { clientLogger } from "../../../services/logging/clientLogger";
+import {
+	consumePendingLabShadePreset,
+	resolveCustomLabNamesStorageKey,
+	resolveDefaultLabNameStorageKey,
+} from "../labStorageKeys";
 import {
 	fetchLabOrdersRequest,
 	patchLabOrderStatusRequest,
@@ -62,6 +67,10 @@ export interface UseDentalLabStudioParams {
 	readonly initialOrder?: DentalLabOrderData | DentalLabOrderEntry | null | undefined;
 	readonly editingOrder?: DentalLabOrderData | DentalLabOrderEntry | null | undefined;
 	readonly initialTeeth?: number[] | undefined;
+	readonly initialMaterial?: string | undefined;
+	readonly initialShade?: string | undefined;
+	readonly initialNotes?: string | undefined;
+	readonly dsdAnalysis?: Partial<DsdAnalysisData> | undefined;
 	readonly currentToothNumber?: string | number | undefined;
 }
 
@@ -158,6 +167,7 @@ export function useDentalLabStudioState(params: UseDentalLabStudioParams) {
 	const {
 		isOpen, onClose, initialToothFdi, patientName, doctorName, patientId, doctorId,
 		initialTab = "new_order", onOrderCreated, onOrderSaved, onSaveOrder, initialTeeth,
+		initialMaterial, initialShade, initialNotes,
 		currentToothNumber, initialOrder, editingOrder,
 	} = params;
 
@@ -223,8 +233,9 @@ export function useDentalLabStudioState(params: UseDentalLabStudioParams) {
 	const [customLabs, setCustomLabs] = useState<string[]>(() => {
 		if (typeof window === "undefined" || typeof localStorage === "undefined") return [];
 		try {
-			const saved = localStorage.getItem("dente_custom_lab_names");
-			return saved ? JSON.parse(saved) : [];
+			const saved = localStorage.getItem(resolveCustomLabNamesStorageKey(dashboard?.clinicSettings?.profile?.organizationId));
+			const parsed: unknown = saved ? JSON.parse(saved) : [];
+			return Array.isArray(parsed) ? parsed.filter((v): v is string => typeof v === "string") : [];
 		} catch (err) {
 			clientLogger.warn("[DentalLabStudioModal] Failed to parse custom labs from localStorage", err, { module: "DentalLab" });
 			return [];
@@ -294,21 +305,29 @@ export function useDentalLabStudioState(params: UseDentalLabStudioParams) {
 		if (initialTeeth && Array.isArray(initialTeeth) && initialTeeth.length > 0) return initialTeeth;
 		return initialToothNum ? [initialToothNum] : [];
 	});
-	const [selectedMaterialId, setSelectedMaterialId] = useState<string>(() => resolveOrderMaterialId(targetOrder) || "zirconia_multilayer");
-	const [selectedShade, setSelectedShade] = useState<string>(() => resolveOrderShade(targetOrder) || "");
+	const [selectedMaterialId, setSelectedMaterialId] = useState<string>(() => {
+		const fromOrder = resolveOrderMaterialId(targetOrder);
+		if (fromOrder) return fromOrder;
+		const trimmedInitialMaterial = initialMaterial?.trim();
+		if (trimmedInitialMaterial) {
+			return resolveOrderMaterialId({ material: trimmedInitialMaterial }) || "";
+		}
+		return "";
+	});
+	const [selectedShade, setSelectedShade] = useState<string>(() => resolveOrderShade(targetOrder) || initialShade?.trim() || "");
 	const [selectedLab, setSelectedLab] = useState<string>(() => {
 		const orderLab = resolveOrderLab(targetOrder);
 		if (orderLab) return orderLab;
-		if (typeof window !== "undefined" && typeof localStorage !== "undefined") {
-			try {
-				const savedDefault = localStorage.getItem("dente_default_lab_name");
-				if (savedDefault) return savedDefault;
-			} catch (storageErr) {
-				clientLogger.warn("[DentalLabStudioModal] Could not read default lab from storage", storageErr, { module: "DentalLab" });
-			}
-		}
 		const defaultClinicLabs = getClinicLaboratories();
-		return defaultClinicLabs.length > 0 ? (defaultClinicLabs[0] ?? "") : "";
+		const fallbackLab = defaultClinicLabs.length > 0 ? (defaultClinicLabs[0] ?? "") : "";
+		if (typeof window === "undefined" || typeof localStorage === "undefined") return fallbackLab;
+		try {
+			const savedDefault = localStorage.getItem(resolveDefaultLabNameStorageKey(dashboard?.clinicSettings?.profile?.organizationId));
+			if (savedDefault) return savedDefault;
+		} catch (storageErr) {
+			clientLogger.warn("[DentalLabStudioModal] Could not read default lab from storage", storageErr, { module: "DentalLab" });
+		}
+		return fallbackLab;
 	});
 
 	useEffect(() => {
@@ -357,11 +376,29 @@ export function useDentalLabStudioState(params: UseDentalLabStudioParams) {
 	const [isReadyInClinicOpen, setIsReadyInClinicOpen] = useState(false);
 	const [is3DViewerOpen, setIs3DViewerOpen] = useState(false);
 	const [scanViewerOrder, setScanViewerOrder] = useState<DentalLabOrderEntry | null>(null);
-	const [notes, setNotes] = useState(() => resolveOrderNotes(targetOrder) || "");
+	const [notes, setNotes] = useState(() => {
+		const fromOrder = resolveOrderNotes(targetOrder);
+		if (fromOrder !== null) return fromOrder;
+		const baseNotes = initialNotes?.trim() ?? "";
+		const trimmedInitialMaterial = initialMaterial?.trim() ?? "";
+		if (!trimmedInitialMaterial || resolveOrderMaterialId({ material: trimmedInitialMaterial })) {
+			return baseNotes;
+		}
+		const unmappedMaterialLabels: Record<string, string> = {
+			feldspathic_ceramic: "Полевошпатовая керамика",
+			composite: "Композит (макет)",
+		};
+		const label = unmappedMaterialLabels[trimmedInitialMaterial] ?? trimmedInitialMaterial;
+		const prefix = `[Материал из DSD: ${label}]`;
+		return baseNotes.includes(label) ? baseNotes : (baseNotes ? `${prefix} ${baseNotes}` : prefix);
+	});
 
-	const selectedMaterial = useMemo(() => getMaterialMeta(selectedMaterialId), [selectedMaterialId]);
+	const selectedMaterial = useMemo(
+		() => (selectedMaterialId ? getMaterialMeta(selectedMaterialId) : null),
+		[selectedMaterialId],
+	);
 	const calculatedDueDate = useMemo(
-		() => formatDateKeyInTimeZone(addWorkingDaysRu(new Date(), selectedMaterial.defaultDurationDays), clinicTimezone),
+		() => formatDateKeyInTimeZone(addWorkingDaysRu(new Date(), selectedMaterial?.defaultDurationDays ?? 5), clinicTimezone),
 		[selectedMaterial, clinicTimezone],
 	);
 	const [customDueDate, setCustomDueDate] = useState<string>(() => resolveOrderDueDate(targetOrder, clinicTimezone) || "");
@@ -388,16 +425,11 @@ export function useDentalLabStudioState(params: UseDentalLabStudioParams) {
 	}, [targetOrder]);
 
 	useEffect(() => {
-		if (typeof window === "undefined" || typeof localStorage === "undefined") return;
-		try {
-			const saved = localStorage.getItem("dente_active_lab_shade_preset");
-			if (saved) {
-				const p = JSON.parse(saved);
-				const s = p?.shade || p?.afterShade || p?.shadeCode || p?.color;
-				if (s) setSelectedShade(String(s));
-			}
-		} catch (err) {
-			clientLogger.warn("[DentalLabStudioModal] Ошибка разбора сохраненного пресета оттенка", err, { module: "DentalLab" });
+		if (typeof window === "undefined") return;
+		const pending = consumePendingLabShadePreset();
+		if (pending) {
+			const s = pending.shade || pending.afterShade || pending.shadeCode || pending.color;
+			if (s) setSelectedShade(String(s));
 		}
 		return onClinicEvent("lab:apply-shade", (detail) => {
 			if (!detail || typeof detail !== "object") return;
@@ -412,8 +444,8 @@ export function useDentalLabStudioState(params: UseDentalLabStudioParams) {
 
 	const effectiveDueDate = customDueDate || calculatedDueDate;
 	const teethCount = selectedTeeth.length > 0 ? selectedTeeth.length : 1;
-	const totalLabCostKopecks = selectedMaterial.baseLabCostKopecks * teethCount;
-	const rawPatientPriceKopecks = selectedMaterial.defaultPatientPriceKopecks * teethCount;
+	const totalLabCostKopecks = selectedMaterial ? selectedMaterial.baseLabCostKopecks * teethCount : 0;
+	const rawPatientPriceKopecks = selectedMaterial ? selectedMaterial.defaultPatientPriceKopecks * teethCount : 0;
 	const totalPatientPriceKopecks = isWarrantyRework ? 0 : rawPatientPriceKopecks;
 	const netClinicRevenueKopecks = calcNetRevenueKopecks(totalPatientPriceKopecks, totalLabCostKopecks);
 
@@ -518,7 +550,7 @@ export function useDentalLabStudioState(params: UseDentalLabStudioParams) {
 	const resetDraftFields = useCallback(() => {
 		setPatientInput("");
 		setSelectedTeeth([]);
-		setSelectedMaterialId("zirconia_multilayer");
+		setSelectedMaterialId("");
 		setSelectedShade("");
 		setNotes("");
 		setCustomDueDate("");
@@ -547,6 +579,19 @@ export function useDentalLabStudioState(params: UseDentalLabStudioParams) {
 	}, [isOpen, isReadyInClinicOpen, readyInClinicOrder, is3DViewerOpen, isPassportModalOpen, targetOrder, handleCloseModal]);
 
 	const handleCreateOrder = useCallback(async () => {
+		if (!selectedMaterialId.trim()) {
+			const msg = "Выберите материал реставрации";
+			showTimedFeedback(msg, 3500);
+			showToast(msg, "warning");
+			if (typeof document !== "undefined") {
+				const selectTrigger = document.getElementById("lab-material-select");
+				if (selectTrigger instanceof HTMLElement) {
+					selectTrigger.scrollIntoView({ block: "center", behavior: "smooth" });
+					selectTrigger.focus({ preventScroll: true });
+				}
+			}
+			return;
+		}
 		const teethToSave = selectedTeeth.length > 0 ? selectedTeeth : [];
 		const isEditMode = Boolean(targetOrder?.id);
 		const effectiveOrderNumber = isEditMode && targetOrder?.orderNumber ? String(targetOrder.orderNumber) : `ЗТЛ-${100 + orders.length + 1}`;
@@ -619,11 +664,12 @@ export function useDentalLabStudioState(params: UseDentalLabStudioParams) {
 				setSelectedOrderForPrint(confirmedEntry);
 				if (selectedLab && selectedLab.trim() && typeof window !== "undefined" && typeof localStorage !== "undefined") {
 					try {
-						localStorage.setItem("dente_default_lab_name", selectedLab.trim());
+						const labOrgId = dashboard?.clinicSettings?.profile?.organizationId;
+						localStorage.setItem(resolveDefaultLabNameStorageKey(labOrgId), selectedLab.trim());
 						if (!customLabs.includes(selectedLab.trim())) {
 							const updated = [...customLabs, selectedLab.trim()];
 							setCustomLabs(updated);
-							localStorage.setItem("dente_custom_lab_names", JSON.stringify(updated));
+							localStorage.setItem(resolveCustomLabNamesStorageKey(labOrgId), JSON.stringify(updated));
 						}
 					} catch (storageErr) {
 						clientLogger.warn("[DentalLabStudioModal] Could not save default lab to storage", storageErr, { module: "DentalLab" });
@@ -634,7 +680,7 @@ export function useDentalLabStudioState(params: UseDentalLabStudioParams) {
 				onSaveOrder?.(confirmedEntry);
 				if (typeof window !== "undefined") {
 					const eventDetail = { ...(resPayload ?? {}), id: effectiveSavedId };
-					window.dispatchEvent(new CustomEvent(isEditMode ? "dente:lab:order-status-changed" : "dente:lab:order-created", { detail: eventDetail }));
+					emitClinicEvent(isEditMode ? "lab:order-status-changed" : "lab:order-created", eventDetail);
 				}
 				showTimedFeedback(`Заказ-наряд ${confirmedEntry.orderNumber} ${isEditMode ? "обновлён" : "создан"}`, 3500);
 			} else {
@@ -757,7 +803,7 @@ export function useDentalLabStudioState(params: UseDentalLabStudioParams) {
 	}, [clinicTimezone, currentPatientName, effectiveDoctorName, selectedLab, selectedTeeth, selectedMaterialId, selectedShade, totalLabCostKopecks, totalPatientPriceKopecks, notes, isUrgent]);
 
 	const currentPrintOrder: DentalLabOrderEntry = selectedOrderForPrint || orders[0] || (isDemoShowcaseMode() && SEED_LAB_ORDERS[0] ? SEED_LAB_ORDERS[0] : fallbackDraftOrder);
-	const printMaterial = getMaterialMeta(currentPrintOrder.materialId);
+	const printMaterial = currentPrintOrder.materialId ? getMaterialMeta(currentPrintOrder.materialId) : null;
 
 	return {
 		hasDentalLab, targetOrder, clinicTimezone, currentPatientName, effectiveDoctorName, currentToothNumber,

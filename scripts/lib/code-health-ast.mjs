@@ -2865,11 +2865,49 @@ export function scanOrder804nSemanticErrors(text, fileName = "file.ts") {
 		}
 	};
 
+	const handleCodePrefixCheck = (node) => {
+		if (!ts.isCallExpression(node) || !ts.isPropertyAccessExpression(node.expression)) return;
+		if (node.expression.name.text !== "startsWith" || node.arguments.length !== 1) return;
+		const argText = stringLiteralText(node.arguments[0]);
+		if (!argText || !ORDER_804N_CODE_ANY_RE.test(argText)) return;
+		const ln = lineOf(sf, node.getStart(sf));
+		const nearComments = lines.slice(Math.max(0, ln - 3), Math.min(lines.length, ln + 1)).join("\n");
+		if (ORDER_804N_MIGRATION_RE.test(nearComments)) return;
+		// Class A fake subcodes are already caught by checkLiteral on the string literal argument;
+		// only emit here for semantic branch mismatches in if / variable / return conditions.
+		const condRoot = (() => {
+			let cur = node.parent;
+			for (let d = 0; d < 8 && cur; d++) {
+				if (ts.isIfStatement(cur)) return cur.expression.getText(sf);
+				if (ts.isVariableDeclaration(cur)) return cur.name.getText(sf);
+				if (ts.isReturnStatement(cur)) return cur.expression?.getText(sf) ?? "";
+				cur = cur.parent;
+			}
+			return "";
+		})();
+		if (!condRoot || ORDER_804N_MIGRATION_RE.test(condRoot)) return;
+		for (const rule of ORDER_804N_SEMANTIC_RULES) {
+			const cm = argText.match(rule.codeRe);
+			if (!cm) continue;
+			if (rule.badRe.test(condRoot)) {
+				const bm = condRoot.match(rule.badRe);
+				pushHit(
+					"order_804n_semantic_mismatch",
+					node,
+					`startsWith("${cm[0]}") <-> ${bm?.[0] ?? ""}`,
+					`Перекос кода 804н \`${cm[0]}\` (${rule.meaning}) в ветке \`startsWith(...)\` с контекстом «${bm?.[0] ?? ""}»! ${rule.hint}.`,
+				);
+			}
+		}
+	};
+
 	walk(sf, (node) => {
 		if (ts.isStringLiteralLike(node) || ts.isNoSubstitutionTemplateLiteral(node)) {
 			checkLiteral(node, node.text);
 		} else if (ts.isTemplateExpression(node)) {
 			checkLiteral(node, node.getText(sf));
+		} else if (ts.isCallExpression(node)) {
+			handleCodePrefixCheck(node);
 		}
 	});
 	return findings;

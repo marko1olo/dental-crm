@@ -66,6 +66,14 @@ const INVOICE_HEADING_BY_LOCALE: Record<
 		totalDueLabel: "Gesamtbetrag",
 		actTotalLabel: "Gesamtleistungswert",
 	},
+	"es-ES": {
+		invoiceHeading: "FACTURA",
+		actHeading: "CERTIFICADO DE SERVICIOS REALIZADOS",
+		serviceCodeCol: "Código",
+		warrantyFreeNote: "100 % descuento de garantía",
+		totalDueLabel: "Total a pagar",
+		actTotalLabel: "Total de servicios prestados",
+	},
 	"ar-AE": {
 		invoiceHeading: "فاتورة سداد",
 		actHeading: "محضر إتمام الخدمات الطبية",

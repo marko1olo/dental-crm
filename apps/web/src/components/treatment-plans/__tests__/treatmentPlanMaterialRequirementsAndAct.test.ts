@@ -163,4 +163,30 @@ describe("treatmentPlanMaterialEngine — Потребности материа�
 		assert.equal(Number.isNaN(summary.totalMaterialsCostKopecks), false);
 		assert.equal(Number.isInteger(summary.grossMarginKopecks), true);
 	});
+
+	test("4-канальный зуб: per_canal материалы умножаются ×4, а per_tooth (анестезия/файлы) остаются строго 1×", () => {
+		const teeth4: ToothData[] = [{ toothNumber: 16, state: "Pulpitis" }];
+		const stages = generateTreatmentPlanStages(teeth4, undefined, 0, { isDemoMode: true });
+		const stage1 = stages[0]!;
+		const prepItem = stage1.items.find((i) => i.toothNumber === 16 && i.code804n === "A16.07.030.001");
+		const obtItem = stage1.items.find((i) => i.toothNumber === 16 && i.code804n === "A16.07.008.002");
+		assert.equal(prepItem?.quantity, 4, "Обработка 4-канального моляра обязана иметь quantity=4");
+		assert.equal(obtItem?.quantity, 4, "Обтурация 4-канального моляра обязана иметь quantity=4");
+		assert.equal(stage1.items.some((i) => i.code804n === "A16.07.030.004" || i.code804n === "A16.07.008.004"), false);
+
+		const summary = calculateStageMaterialRequirements(stage1);
+		const prepAnesth = summary.items.find((i) => i.id.endsWith("norm-prep1-anesthesia"));
+		const prepFiles = summary.items.find((i) => i.id.endsWith("norm-prep1-files"));
+		const prepHypo = summary.items.find((i) => i.id.endsWith("norm-prep1-hypochlorite"));
+		const prepPins = summary.items.find((i) => i.id.endsWith("norm-prep1-paper-points"));
+		const obtAnesth = summary.items.find((i) => i.id.endsWith("norm-endo-anesthesia"));
+		const obtGutta = summary.items.find((i) => i.id.endsWith("norm-endo-gutta"));
+
+		assert.equal(prepAnesth?.quantityRequired, 1, "Анестезия на обработке обязана быть 1× на зуб, не 4×");
+		assert.equal(prepFiles?.quantityRequired, 1, "Ni-Ti файл на обработке обязан быть 1× на зуб, не 4×");
+		assert.equal(prepHypo?.quantityRequired, 60, "Гипохлорит 15 мл × 4 канала = 60 мл");
+		assert.equal(prepPins?.quantityRequired, 12, "Бумажные штифты 3 × 4 канала = 12 шт.");
+		assert.equal(obtAnesth?.quantityRequired, 1, "Анестезия на обтурации обязана быть 1× на зуб, не 4×");
+		assert.equal(obtGutta?.quantityRequired, 4, "Гуттаперча 1 × 4 канала = 4 шт.");
+	});
 });

@@ -31,7 +31,7 @@ export const STOMX_ORTHOPEDICS_PROTOCOLS: readonly OutpatientProtocolTemplate[] 
 		{
 			id: "ortho_inlay_emax",
 			stomxId: 68,
-			name: "Вкладка Emax / CAD-CAM",
+			name: "Керамическая вкладка CAD-CAM",
 			specialty: "orthopedics",
 			subcategory: "Вкладки",
 			mkbCode: "K02.1",

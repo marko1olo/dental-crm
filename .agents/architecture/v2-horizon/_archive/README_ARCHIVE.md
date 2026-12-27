@@ -76,3 +76,16 @@
 4. **Повторный 4-State Flash-аудит (`>= 9.5/10`) всех починенных экранов + отдельный Zero-Seed Flash-аудит «День 1 пустой новой клиники» (`ROT-040`).**
 5. **Тихое окно (`CPU < 45%`, остановить `:4100`/`:5173`):** `npm run build -w @dental/shared` → `npm run typecheck` (`0/0/0`) → `sanitary-baseline.json` (`floors.prodFiles` + лимиты) → `scripts/generate-openapi.mjs` → **`codebase-memory` `index_repository(mode:"fast", async:true)`**.
 6. **Продуктово-релизный финиш:** `DDL 0356` (`clinical_tasks`) + DDL-перевод `public_route_index` (`0316` `IMP-PASSPORT-*`/`WP-*`, `ROT-037`) + `bone_density_class DROP NOT NULL` + `clinics.timezone DEFAULT 'Europe/Moscow'` → `apps/website` A/B маркетинг-сайт (структура по лидерам рынка + явные плейсхолдеры) → `W78–W80` (`08T`) → `W30/W31` 70-Screen E2E & 15 DoD.
+
+## 5. Архив вынесенных разделов и устаревших таблиц (W10–W11, `2026-12-27`, `HEAD = 5e86eafbb8`)
+
+| Архивный файл | Живой источник | Перенесено дословно 1:1 | Волна |
+|---|---|---|---|
+| `CLINICAL_AI_BRAIN_AND_DENTAL_VISION_BLUEPRINT_ARCHIVE.md` (`965L`) | `../CLINICAL_AI_BRAIN_AND_DENTAL_VISION_BLUEPRINT.md` (`1540 → 627L`) | Разделы 1 (`03.12.2026`), `2.2–2.6`, `3.6–3.7`, 4, `9.2–9.3` (SQL DDL `0327` и TS/Zod/IPC листинги) — `930L`, `missing=0` | `W10` |
+| `DENTE_LAB_OS_FRANCHISE_AND_B2B_NETWORK_BLUEPRINT_ARCHIVE.md` (`635L`) | `../DENTE_LAB_OS_FRANCHISE_AND_B2B_NETWORK_BLUEPRINT.md` (`1090 → 471L`) | Подразделы `5.1–5.3` (SQL DDL `0341`, `0342`, `dente_control_plane`) — `624L`, `missing=0` | `W10` |
+| `PLATFORM_SCALE_5000_CLINICS_ACADEMY_AND_SRE_BLUEPRINT_ARCHIVE.md` (`306L`) | `../PLATFORM_SCALE_5000_CLINICS_ACADEMY_AND_SRE_BLUEPRINT.md` (`889 → 599L`) | Подразделы `5.1–5.2` (SQL DDL `dente_control_plane` и `0343`) — `295L`, `missing=0` | `W10` |
+| `CLINIC_OPERATIONS_REVENUE_MOAT_AND_NEXTGEN_WORKFLOWS_BLUEPRINT_ARCHIVE.md` (`318L`) | `../CLINIC_OPERATIONS_REVENUE_MOAT_AND_NEXTGEN_WORKFLOWS_BLUEPRINT.md` (`805 → 503L`) | Подраздел `7.1` (SQL DDL `0336..0339`) — `307L`, `missing=0` | `W10` |
+| `../../_archive/API_ROUTES_CATALOG_ARCHIVE.md` (`897L`) | `../../API_ROUTES_CATALOG.md` (`996 → 117L`) | Исторические ручные таблицы 14 разделов API (срез `2026-09-04`, `771` маршрут) — `886L`, `missing=0` | `W11` |
+| `08P_AUTO_IMAGING_INGEST_AND_ROLE_ACTION_TASKS_BLUEPRINT_ARCHIVE.md` (`282L`) | `../08P_AUTO_IMAGING_INGEST_AND_ROLE_ACTION_TASKS_BLUEPRINT.md` (`660 → 406L`) | SQL-листинги `DDL 0372` (`1.6`) и `DDL 0373` (`2.4`) — `265L`, `missing=0` *(сами таблицы в `schema/` ещё не созданы)* | `W11` |
+| `AESTHETIC_ORTHO_PERIO_AND_VISUAL_CASE_ACCEPTANCE_BLUEPRINT_ARCHIVE.md` (`237L`) | `../AESTHETIC_ORTHO_PERIO_AND_VISUAL_CASE_ACCEPTANCE_BLUEPRINT.md` (`656 → 437L`) | SQL-листинг `DDL 0340` (`5.1`, миграция уже в `apps/api/drizzle/`) — `226L`, `missing=0` | `W11` |
+| `08R_SEALED_VPS_AI_GATEWAY_ARCHITECTURE_AND_RUNBOOK_ARCHIVE.md` (`102L`) | `../08R_SEALED_VPS_AI_GATEWAY_ARCHITECTURE_AND_RUNBOOK.md` (`637 → 563L`) | Предреализационная карта обходов (`1.2`) и факт-досье Батчей 1–5 (`5`) — `85L`, `missing=0` *(живой runbook сохранён)* | `W11` |

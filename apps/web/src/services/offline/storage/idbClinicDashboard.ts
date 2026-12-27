@@ -33,6 +33,7 @@ import {
 	DENTE_CACHED_DASHBOARD_KEY,
 	DENTE_CACHED_STAFF_LIST_KEY,
 	DENTE_OFFLINE_AUTONOMY_MODE_KEY,
+	LOCAL_STORAGE_CLINICAL_CACHE_PREFIX,
 	LOCAL_STORAGE_DRAFTS_PREFIX,
 } from "./constants";
 import { inMemoryDraftsMap } from "./idbMemory";
@@ -369,18 +370,23 @@ export function createOfflineFallbackDashboard(
 }
 
 const OFFLINE_DRAFT_CHUNK_MANIFEST_PREFIX = `__chunk_manifest__${LOCAL_STORAGE_DRAFTS_PREFIX}`;
+const CONFLICT_AUDIT_LOCAL_KEY_PREFIX = `${LOCAL_STORAGE_CLINICAL_CACHE_PREFIX}conflict_audit_trail:`;
+const CONFLICT_AUDIT_CHUNK_MANIFEST_PREFIX = `__chunk_manifest__${CONFLICT_AUDIT_LOCAL_KEY_PREFIX}`;
 
-function isOfflineDraftStorageKey(key: string): boolean {
+function isOfflineLogoutPurgeKey(key: string): boolean {
 	return (
 		key.startsWith(LOCAL_STORAGE_DRAFTS_PREFIX) ||
-		key.startsWith(OFFLINE_DRAFT_CHUNK_MANIFEST_PREFIX)
+		key.startsWith(OFFLINE_DRAFT_CHUNK_MANIFEST_PREFIX) ||
+		key.startsWith(CONFLICT_AUDIT_LOCAL_KEY_PREFIX) ||
+		key.startsWith(CONFLICT_AUDIT_CHUNK_MANIFEST_PREFIX)
 	);
 }
 
 /**
  * Полная очистка локальных кэшей клиники при явном выходе (Clinic Logout).
- * Удаляет как новые `:`-scoped, так и legacy ключи `dente_offline_draft_v1:*`
- * (включая чанки и отложенные записи в RAM-буфере).
+ * Удаляет как новые `:`-scoped, так и legacy ключи `dente_offline_draft_v1:*`,
+ * а также чанки журнала конфликтов `dente_clinical_cache_v1:conflict_audit_trail:*`
+ * (включая `__chunk_manifest__` и отложенные записи в RAM-буфере).
  */
 export function clearOfflineClinicCaches(): void {
 	safeLocalStorageRemoveItem(DENTE_CACHED_DASHBOARD_KEY);
@@ -389,34 +395,34 @@ export function clearOfflineClinicCaches(): void {
 	safeLocalStorageRemoveItem(DENTE_CACHED_ACTIVE_STAFF_USER_KEY);
 	safeLocalStorageRemoveItem(DENTE_OFFLINE_AUTONOMY_MODE_KEY);
 
-	const draftKeysToRemove = new Set<string>();
+	const keysToRemove = new Set<string>();
 	const storage = getUnderlyingLocalStorage();
 	if (storage) {
 		try {
 			const len = storage.length;
 			for (let i = 0; i < len; i++) {
 				const key = storage.key(i);
-				if (key && isOfflineDraftStorageKey(key)) {
-					draftKeysToRemove.add(key);
+				if (key && isOfflineLogoutPurgeKey(key)) {
+					keysToRemove.add(key);
 				}
 			}
 		} catch (err) {
-			logger.warn("[OfflineStorage] Failed to scan offline draft keys during logout", err);
+			logger.warn("[OfflineStorage] Failed to scan offline draft/audit keys during logout", err);
 		}
 	}
 
 	for (const key of storageState.inMemoryStorageCache.keys()) {
-		if (isOfflineDraftStorageKey(key)) {
-			draftKeysToRemove.add(key);
+		if (isOfflineLogoutPurgeKey(key)) {
+			keysToRemove.add(key);
 		}
 	}
 	for (const key of storageState.pendingDiskWrites.keys()) {
-		if (isOfflineDraftStorageKey(key)) {
-			draftKeysToRemove.add(key);
+		if (isOfflineLogoutPurgeKey(key)) {
+			keysToRemove.add(key);
 		}
 	}
 
-	for (const key of draftKeysToRemove) {
+	for (const key of keysToRemove) {
 		safeLocalStorageRemoveItem(key);
 	}
 	inMemoryDraftsMap.clear();

@@ -6,6 +6,7 @@ import {
 } from "@dental/shared";
 import { inventoryItemFromServer } from "../inventoryDataMappers.js";
 import { getFefoTrafficLight } from "../fefoTrafficLight.js";
+import { escapeHtmlText } from "../clinicDateHelpers.js";
 import {
 	reconcileOverdraftOnReceipt,
 	generateAcceptanceWaybillHtml,
@@ -17,7 +18,7 @@ import {
 describe("Warehouse Suite: Overdraft & FEFO & Waybills", () => {
 	it("разрешает отрицательный остаток (дефицит) в маппере сервера и BOM-списании без блокировок", () => {
 		const renderedServices = [
-			{ serviceCode: "A11.07.012", serviceTitle: "Инфильтрационная анестезия", quantity: 2 },
+			{ serviceCode: "B01.003.004.005", serviceTitle: "Инфильтрационная анестезия", quantity: 2 },
 		];
 		const planned = calculateAutoVisitConsumables(renderedServices, { includeStandardPpe: false });
 		const plannedAnesthetic = planned.find((p) =>
@@ -113,6 +114,7 @@ describe("Warehouse Suite: Overdraft & FEFO & Waybills", () => {
 		const html = generateAcceptanceWaybillHtml(sampleWaybill);
 		assert.ok(html.includes("Приходная накладная") || html.includes("ПРИХОДНАЯ НАКЛАДНАЯ"));
 		assert.ok(html.includes(sampleWaybill.waybillNumber));
-		assert.ok(html.includes(sampleWaybill.supplier.name));
+		assert.ok(html.includes(escapeHtmlText(sampleWaybill.supplier.name)));
+		assert.equal(html.includes(sampleWaybill.supplier.name), false, "HTML must escape quotes in supplier name");
 	});
 });

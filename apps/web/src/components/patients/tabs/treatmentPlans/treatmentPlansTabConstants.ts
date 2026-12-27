@@ -104,7 +104,7 @@ export const DEMO_CANONICAL_TREATMENT_PLAN: PatientTreatmentPlanDto = {
 		{
 			id: "item-demo-3",
 			toothNumber: 25,
-			priceId: "A16.07.002.001",
+			priceId: "A16.07.002.010",
 			name: "Пломбирование кариозной полости современным светоотверждаемым композитом",
 			price: 5200,
 			quantity: 1,

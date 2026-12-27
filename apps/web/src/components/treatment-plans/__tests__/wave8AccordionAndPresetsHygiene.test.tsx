@@ -147,8 +147,8 @@ describe("Wave 8 — TreatmentPlanStageMaterialsAccordion kopecks formatting", (
 			/>,
 		);
 		assert.ok(html.includes("Цена не указана"));
-		assert.ok(html.includes("без учёта позиций без цены"));
-		assert.ok(html.includes("(неполная)"));
+		assert.ok(html.includes("не указана закупочная цена у 1 поз."));
+		assert.ok(html.includes("(неполная, без цены: 1 поз.)"));
 		assert.equal(html.includes("NaN"), false);
 		assert.equal(html.includes("999"), false);
 	});

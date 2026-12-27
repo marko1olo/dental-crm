@@ -399,6 +399,9 @@ export class SyncEngine {
 						entityKind: "patient",
 						entityId: "sync-batch",
 						mutationId: generateUuidV7(),
+						...(mergedOpts.organizationId !== undefined
+							? { organizationId: mergedOpts.organizationId }
+							: {}),
 						conflicts: [c],
 					});
 				}

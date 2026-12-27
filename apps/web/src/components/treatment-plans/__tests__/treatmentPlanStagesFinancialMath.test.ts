@@ -68,7 +68,7 @@ describe("treatmentPlanStagesEngine: Endodontic & Orthopedic Laboratory Precisio
 		assert.equal(getAnatomicalRootCanalCount(16), 4);
 	});
 
-	test("Авто-генерация этапов назначает точные коды A16.07.008.001..004", () => {
+	test("Авто-генерация этапов назначает канонический A16.07.008.002 с quantity=число каналов", () => {
 		const teeth: ToothData[] = [
 			{ toothNumber: 11, state: "Pulpitis" },
 			{ toothNumber: 24, state: "Pulpitis" },
@@ -79,10 +79,11 @@ describe("treatmentPlanStagesEngine: Endodontic & Orthopedic Laboratory Precisio
 		const stages = generateTreatmentPlanStages(teeth, undefined, 0, { isDemoMode: true });
 		const stage1 = stages[0]!;
 
-		assert.ok(stage1.items.some((i) => i.toothNumber === 11 && i.code804n === "A16.07.008.001"));
-		assert.ok(stage1.items.some((i) => i.toothNumber === 24 && i.code804n === "A16.07.008.002"));
-		assert.ok(stage1.items.some((i) => i.toothNumber === 36 && i.code804n === "A16.07.008.003"));
-		assert.ok(stage1.items.some((i) => i.toothNumber === 16 && i.code804n === "A16.07.008.004"));
+		assert.equal(stage1.items.find((i) => i.toothNumber === 11 && i.code804n === "A16.07.008.002")?.quantity, 1);
+		assert.equal(stage1.items.find((i) => i.toothNumber === 24 && i.code804n === "A16.07.008.002")?.quantity, 2);
+		assert.equal(stage1.items.find((i) => i.toothNumber === 36 && i.code804n === "A16.07.008.002")?.quantity, 3);
+		assert.equal(stage1.items.find((i) => i.toothNumber === 16 && i.code804n === "A16.07.008.002")?.quantity, 4);
+		assert.equal(stage1.items.some((i) => i.code804n === "A16.07.008.004" || i.code804n === "A16.07.030.004"), false);
 	});
 
 	test("Извлекает ортопедические зубы для наряд-заказа в лабораторию при коронках и мостах", () => {

@@ -70,78 +70,58 @@ describe("toothCanalsAndBilling804n — Root Canals & Minzdrav Order 804n Billin
 		}
 	});
 
-	test("Order 804n codes strictly correspond to 1..4 canal tiers", () => {
-		// Instrumentation (A16.07.030)
-		assert.equal(ORDER_804N_INSTRUMENTATION[1].code, "A16.07.030.001");
-		assert.equal(ORDER_804N_INSTRUMENTATION[2].code, "A16.07.030.002");
-		assert.equal(ORDER_804N_INSTRUMENTATION[3].code, "A16.07.030.003");
-		assert.equal(ORDER_804N_INSTRUMENTATION[4].code, "A16.07.030.004");
-
-		// Obturation (A16.07.008)
-		assert.equal(ORDER_804N_OBTURATIONS[1].code, "A16.07.008.001");
-		assert.equal(ORDER_804N_OBTURATIONS[2].code, "A16.07.008.002");
-		assert.equal(ORDER_804N_OBTURATIONS[3].code, "A16.07.008.003");
-		assert.equal(ORDER_804N_OBTURATIONS[4].code, "A16.07.008.004");
-
-		// Package
-		assert.equal(ORDER_804N_ENDODONTIC_PACKAGES[1].code, "A16.07.008.001");
-		assert.equal(ORDER_804N_ENDODONTIC_PACKAGES[2].code, "A16.07.008.002");
-		assert.equal(ORDER_804N_ENDODONTIC_PACKAGES[3].code, "A16.07.008.003");
-		assert.equal(ORDER_804N_ENDODONTIC_PACKAGES[4].code, "A16.07.008.004");
+	test("Order 804n codes use canonical per-canal codes without nonexistent .004 subcodes or collisions", () => {
+		// Instrumentation: A16.07.030.001 (per canal unit)
+		for (const count of [1, 2, 3, 4] as const) {
+			assert.equal(ORDER_804N_INSTRUMENTATION[count].code, "A16.07.030.001");
+			assert.equal(ORDER_804N_INSTRUMENTATION[count].price, 3500);
+			assert.equal(ORDER_804N_OBTURATIONS[count].code, "A16.07.008.002");
+			assert.equal(ORDER_804N_OBTURATIONS[count].price, 4000);
+			assert.equal(ORDER_804N_ENDODONTIC_PACKAGES[count].code, "A16.07.008.002");
+			assert.notEqual(ORDER_804N_INSTRUMENTATION[count].code, "A16.07.030.004");
+			assert.notEqual(ORDER_804N_OBTURATIONS[count].code, "A16.07.008.004");
+			assert.notEqual(ORDER_804N_OBTURATIONS[count].code, "A16.07.008.003");
+		}
+		assert.equal(ModularToothCanalsBilling.ORDER_804N_MEDICATION_CAOH2.code, "A16.07.030.003");
+		assert.notEqual(ModularToothCanalsBilling.ORDER_804N_MEDICATION_CAOH2.code, "A16.07.091");
+		assert.equal(ModularToothCanalsBilling.ORDER_804N_SURGERY_CATALOG.periostotomy.code, "A16.07.011");
+		assert.notEqual(ModularToothCanalsBilling.ORDER_804N_SURGERY_CATALOG.periostotomy.code, "A16.07.017");
 	});
 
-	test("getEndodonticOrder804nPair computes combined pricing for multi-canal teeth", () => {
-		const pair1 = getEndodonticOrder804nPair(1);
-		assert.equal(pair1.instrumentation.code, "A16.07.030.001");
-		assert.equal(pair1.obturation.code, "A16.07.008.001");
-		assert.equal(pair1.combinedPrice, 3500 + 4000);
-
-		const pair2 = getEndodonticOrder804nPair(2);
-		assert.equal(pair2.instrumentation.code, "A16.07.030.002");
-		assert.equal(pair2.obturation.code, "A16.07.008.002");
-		assert.equal(pair2.combinedPrice, 5800 + 6700);
-
-		const pair3 = getEndodonticOrder804nPair(3);
-		assert.equal(pair3.instrumentation.code, "A16.07.030.003");
-		assert.equal(pair3.obturation.code, "A16.07.008.003");
-		assert.equal(pair3.combinedPrice, 8200 + 9500);
-
-		const pair4 = getEndodonticOrder804nPair(4);
-		assert.equal(pair4.instrumentation.code, "A16.07.030.004");
-		assert.equal(pair4.obturation.code, "A16.07.008.004");
-		assert.equal(pair4.combinedPrice, 10500 + 12000);
+	test("getEndodonticOrder804nPair computes per-canal combined pricing for multi-canal teeth", () => {
+		for (const count of [1, 2, 3, 4] as const) {
+			const pair = getEndodonticOrder804nPair(count);
+			assert.equal(pair.instrumentation.code, "A16.07.030.001");
+			assert.equal(pair.obturation.code, "A16.07.008.002");
+			assert.equal(pair.combinedPrice, (3500 + 4000) * count);
+			assert.equal(pair.combinedPriceKopecks, (350_000 + 400_000) * count);
+		}
 	});
 
-	test("getOrder804nEndoProcedureForTooth returns correct procedure based on tooth morphology", () => {
-		// Tooth 11 (Incisor): 1 canal
+	test("getOrder804nEndoProcedureForTooth returns canonical code and anatomical canalCount", () => {
 		const p11 = getOrder804nEndoProcedureForTooth(11);
 		assert.equal(p11.canalCount, 1);
-		assert.equal(p11.code, "A16.07.008.001");
+		assert.equal(p11.code, "A16.07.008.002");
 
-		// Tooth 14 (Premolar): 2 canals
 		const p14 = getOrder804nEndoProcedureForTooth(14);
 		assert.equal(p14.canalCount, 2);
 		assert.equal(p14.code, "A16.07.008.002");
 
-		// Tooth 16 (Molar baseline): 3 canals
 		const p16 = getOrder804nEndoProcedureForTooth(16);
 		assert.equal(p16.canalCount, 3);
-		assert.equal(p16.code, "A16.07.008.003");
+		assert.equal(p16.code, "A16.07.008.002");
 
-		// Tooth 16 with explicit MB2 override: 4 canals
 		const p16_mb2 = getOrder804nEndoProcedureForTooth(16, 4);
 		assert.equal(p16_mb2.canalCount, 4);
-		assert.equal(p16_mb2.code, "A16.07.008.004");
+		assert.equal(p16_mb2.code, "A16.07.008.002");
 
-		// Tooth 46 (Lower Molar): 3 canals
 		const p46 = getOrder804nEndoProcedureForTooth(46);
 		assert.equal(p46.canalCount, 3);
-		assert.equal(p46.code, "A16.07.008.003");
+		assert.equal(p46.code, "A16.07.008.002");
 
-		// Tooth 46 with explicit 4 canals override (e.g. radix entomolaris / 2 distal canals)
 		const p46_4c = getOrder804nEndoProcedureForTooth(46, 4);
 		assert.equal(p46_4c.canalCount, 4);
-		assert.equal(p46_4c.code, "A16.07.008.004");
+		assert.equal(p46_4c.code, "A16.07.008.002");
 	});
 
 	test("isValidOrder804nCode validates statutory codes and rejects non-standard strings", () => {
@@ -188,11 +168,11 @@ describe("toothCanalsAndBilling804n — Root Canals & Minzdrav Order 804n Billin
 
 		assert.equal(mapCanalsTo804nCode(1, "instrumentation"), "A16.07.030.001");
 		assert.equal(mapCanalsTo804nCode(2, "obturation"), "A16.07.008.002");
-		assert.equal(mapCanalsTo804nCode(3, "package"), "A16.07.008.003");
-		assert.equal(mapCanalsTo804nCode(4, "instrumentation"), "A16.07.030.004");
+		assert.equal(mapCanalsTo804nCode(3, "package"), "A16.07.008.002");
+		assert.equal(mapCanalsTo804nCode(4, "instrumentation"), "A16.07.030.001");
 	});
 
-	test("calculateEndoTreatmentPriceKopecks calculates exact integer kopecks with anesthesia and cofferdam", () => {
+	test("calculateEndoTreatmentPriceKopecks keeps anesthesia/cofferdam 1x per tooth and scales per-canal items", () => {
 		// 1-canal upper central incisor (11): infiltration (800) + cofferdam (800) + inst (3500) + obt (4000) = 9100 RUB (910_000 kopecks)
 		const res11 = calculateEndoTreatmentPriceKopecks({ fdiNumber: 11 });
 		assert.equal(res11.canalCount, 1);
@@ -204,7 +184,7 @@ describe("toothCanalsAndBilling804n — Root Canals & Minzdrav Order 804n Billin
 		assert.equal(res11.totalRub, 9100);
 
 		// 3-canal lower molar (36) with retreatment & Ca(OH)2 & multi-surface restoration:
-		// conduction (950) + cofferdam (800) + unsealing 3x2500 (7500) + inst 3c (8200) + Ca(OH)2 (2000) + obt 3c (9500) + filling II class (5500) = 34450 RUB (3_445_000 kopecks)
+		// conduction (950, 1x) + cofferdam (800, 1x) + unsealing 3x2500 (7500) + inst 3x3500 (10500) + Ca(OH)2 (2000) + obt 3x4000 (12000) + filling II class (5500) = 39250 RUB (3_925_000 kopecks)
 		const res36 = calculateEndoTreatmentPriceKopecks({
 			fdiNumber: 36,
 			isRetreatment: true,
@@ -214,11 +194,28 @@ describe("toothCanalsAndBilling804n — Root Canals & Minzdrav Order 804n Billin
 		});
 		assert.equal(res36.canalCount, 3);
 		assert.equal(res36.anesthesiaPriceKopecks, 95_000);
+		assert.equal(res36.cofferdamPriceKopecks, 80_000);
 		assert.equal(res36.unsealingPriceKopecks, 750_000);
+		assert.equal(res36.instrumentationPriceKopecks, 1_050_000);
 		assert.equal(res36.medicationPriceKopecks, 200_000);
+		assert.equal(res36.obturationPriceKopecks, 1_200_000);
 		assert.equal(res36.restorationPriceKopecks, 550_000);
-		assert.equal(res36.totalPriceKopecks, 3_445_000);
-		assert.equal(res36.totalRub, 34450);
+		assert.equal(res36.totalPriceKopecks, 3_925_000);
+		assert.equal(res36.totalRub, 39250);
+		const anesthLine = res36.lineItems.find((l) => l.code === "B01.003.004.002");
+		const damLine = res36.lineItems.find((l) => l.code === "CLINIC.COFFERDAM");
+		const caLine = res36.lineItems.find((l) => l.code === "A16.07.030.003");
+		assert.equal(anesthLine?.quantity, 1, "Anesthesia must stay 1x per tooth");
+		assert.equal(damLine?.quantity, 1, "Cofferdam must stay 1x per tooth");
+		assert.ok(caLine, "Ca(OH)2 medication must use A16.07.030.003");
+
+		// 4-canal upper molar (16): per-canal items = 4x, per-tooth anesthesia/cofferdam = 1x
+		const res16_4 = calculateEndoTreatmentPriceKopecks({ fdiNumber: 16, canalCount: 4 });
+		assert.equal(res16_4.anesthesiaPriceKopecks, 80_000);
+		assert.equal(res16_4.cofferdamPriceKopecks, 80_000);
+		assert.equal(res16_4.instrumentationPriceKopecks, 1_400_000);
+		assert.equal(res16_4.obturationPriceKopecks, 1_600_000);
+		assert.equal(res16_4.totalPriceKopecks, 3_160_000);
 
 		// Direct module reference equality with facade
 		assert.equal(ModularToothCanalsBilling.getAnatomicalRootCanalCount, getAnatomicalRootCanalCount);

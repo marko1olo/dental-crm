@@ -71,6 +71,7 @@ test("RTL direction switches cleanly for ar-AE while ClinicalLtrBoundary preserv
 	assert.equal(isRtlLocale("he-IL"), true);
 	assert.equal(getLocaleDirection("he-IL"), "rtl");
 	assert.equal(resolveSupportedUiLocale("ar-SA"), "ar-AE");
+	assert.equal(resolveSupportedUiLocale("es-MX"), "es-ES");
 
 	const html = renderToStaticMarkup(
 		React.createElement(
@@ -194,10 +195,11 @@ test("Multi-currency minor units (KWD 3-dec, JPY 0-dec, KZT, RUB), timezones, pe
 	assert.equal(store.getWeekStartDay(), 1);
 });
 
-test("ICU pluralization handles ru-RU, en-US, and ar-AE across 0, 1, 2, 5, 11, 21 without hardcoded suffixes", async () => {
-	const [ruDict, enDict, arDict] = await Promise.all([
+test("ICU pluralization handles ru-RU, en-US, es-ES, and ar-AE across 0, 1, 2, 5, 11, 21 without hardcoded suffixes", async () => {
+	const [ruDict, enDict, esDict, arDict] = await Promise.all([
 		loadLocaleDictionary("ru-RU"),
 		loadLocaleDictionary("en-US"),
+		loadLocaleDictionary("es-ES"),
 		loadLocaleDictionary("ar-AE"),
 	]);
 
@@ -207,6 +209,7 @@ test("ICU pluralization handles ru-RU, en-US, and ar-AE across 0, 1, 2, 5, 11, 2
 		initialDictionaries: {
 			"ru-RU": ruDict,
 			"en-US": enDict,
+			"es-ES": esDict,
 			"ar-AE": arDict,
 		},
 	});
@@ -220,6 +223,13 @@ test("ICU pluralization handles ru-RU, en-US, and ar-AE across 0, 1, 2, 5, 11, 2
 
 	assert.equal(store.t("patients.teethAffected", { count: 1 }, "en-US"), "1 tooth");
 	assert.equal(store.t("patients.teethAffected", { count: 2 }, "en-US"), "2 teeth");
+
+	assert.equal(store.t("patients.teethAffected", { count: 0 }, "es-ES"), "Sin piezas afectadas");
+	assert.equal(store.t("patients.teethAffected", { count: 1 }, "es-ES"), "1 diente");
+	assert.equal(store.t("patients.teethAffected", { count: 2 }, "es-ES"), "2 dientes");
+	assert.equal(store.t("patients.teethAffected", { count: 5 }, "es-ES"), "5 dientes");
+	assert.equal(store.t("nav.inventoryReorderTitle", { count: 1 }, "es-ES"), "Reposición necesaria: 1 artículo");
+	assert.equal(store.t("nav.inventoryReorderTitle", { count: 3 }, "es-ES"), "Reposición necesaria: 3 artículos");
 
 	assert.equal(store.tPatient("patients.teethAffected", { count: 2 }), "سنان");
 	assert.ok(store.tPatient("patients.teethAffected", { count: 5 }).includes("أسنان"));
@@ -281,6 +291,57 @@ test("check-i18n CI gate passes on real dictionaries and catches missing key, pl
 		brokenIcuRes.errors.some(
 			(e: { code: string; locale: string }) =>
 				e.code === "INVALID_ICU_SYNTAX" && e.locale === "kk-KZ",
+		),
+	);
+
+	// Mutation 5: Spanish UI locale missing key, API jargon, and brand/SOAP Unicode boundary checks
+	const esMissingDicts = structuredClone(realDictionaries);
+	delete esMissingDicts["es-ES"].billing.checkoutPrimary;
+	esMissingDicts["es-ES"].nav.clinical = "Historia API clínica";
+	esMissingDicts["es-ES"].nav.patients = "Modelo Straumannñ";
+	esMissingDicts["es-ES"].nav.billing = "Implant Straumann demo";
+	esMissingDicts["es-ES"].nav.schedule = "Soapbox clínica";
+	esMissingDicts["es-ES"].nav.portal = "Nota SOAP clínica";
+	const esMissingRes = await auditI18nDictionaries(esMissingDicts);
+	assert.equal(esMissingRes.ok, false);
+	assert.ok(
+		esMissingRes.errors.some(
+			(e: { code: string; locale: string; key: string }) =>
+				e.code === "MISSING_TRANSLATION_KEY" &&
+				e.locale === "es-ES" &&
+				e.key === "billing.checkoutPrimary",
+		),
+	);
+	assert.ok(
+		esMissingRes.errors.some(
+			(e: { code: string; locale: string; key: string }) =>
+				e.code === "FORBIDDEN_CLINICAL_COPY" &&
+				e.locale === "es-ES" &&
+				e.key === "nav.clinical",
+		),
+	);
+	assert.equal(
+		esMissingRes.errors.some(
+			(e: { key: string }) => e.key === "nav.patients",
+		),
+		false,
+		"Unicode boundary must not split on ñ inside Straumannñ",
+	);
+	assert.ok(
+		esMissingRes.errors.some(
+			(e: { code: string; locale: string; key: string }) =>
+				e.code === "FORBIDDEN_CLINICAL_COPY" && e.key === "nav.billing",
+		),
+	);
+	assert.equal(
+		esMissingRes.errors.some((e: { key: string }) => e.key === "nav.schedule"),
+		false,
+		"Unicode boundary must not falsely match SOAP inside Soapbox",
+	);
+	assert.ok(
+		esMissingRes.errors.some(
+			(e: { code: string; locale: string; key: string }) =>
+				e.code === "FORBIDDEN_CLINICAL_COPY" && e.key === "nav.portal",
 		),
 	);
 });

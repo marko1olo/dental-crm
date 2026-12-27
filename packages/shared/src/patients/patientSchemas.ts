@@ -33,6 +33,7 @@ export const CLINIC_LOCALE_CODES = [
 	"kk-KZ",
 	"uz-Latn-UZ",
 	"de-DE",
+	"es-ES",
 	"ar-AE",
 ] as const;
 

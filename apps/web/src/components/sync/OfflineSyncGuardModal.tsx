@@ -154,7 +154,7 @@ export async function loadEmergencyBackupDumpForOrg(params: {
 		listDraftsFn({ organizationId: orgScope }),
 		listSchedulesFn(orgScope),
 		listPatientsFn(orgScope),
-		loadAuditTrailFn(),
+		loadAuditTrailFn({ organizationId: orgScope }),
 	]);
 
 	const scopedMutations = params.pendingMutations.filter((mut) =>
@@ -167,6 +167,9 @@ export async function loadEmergencyBackupDumpForOrg(params: {
 	const scopedPatients = patients.filter((patient) =>
 		hasExactOrganizationId(patient, orgScope),
 	);
+	const scopedAuditTrail = trail.filter((record) =>
+		hasExactOrganizationId(record, orgScope),
+	);
 
 	return {
 		exportedAtIso: new Date().toISOString(),
@@ -178,7 +181,7 @@ export async function loadEmergencyBackupDumpForOrg(params: {
 			drafts: scopedDrafts,
 			schedules: scopedSchedules,
 			patients: scopedPatients,
-			conflictAuditTrail: trail,
+			conflictAuditTrail: scopedAuditTrail,
 		},
 	};
 }
@@ -362,6 +365,7 @@ function buildConflictPayloadFromMutation(mut: OfflineMutation): ConflictResolut
 
 	return {
 		mutationId: mut.mutationId,
+		...(mut.organizationId !== undefined ? { organizationId: mut.organizationId } : {}),
 		entityKind: mapEntityTypeToConflictDomain(mut.entityType),
 		entityId: mut.entityId,
 		...(patientName !== undefined ? { patientName } : {}),
@@ -410,9 +414,11 @@ export const OfflineSyncGuardModal: React.FC<OfflineSyncGuardModalProps> = ({
 	);
 	const [cachedSchedulesCount, setCachedSchedulesCount] = useState(0);
 	const [cachedPatientsCount, setCachedPatientsCount] = useState(0);
-	const [auditRecords, setAuditRecords] = useState<ConflictAuditRecord[]>(() =>
-		getConflictAuditTrail(),
-	);
+	const [auditRecords, setAuditRecords] = useState<ConflictAuditRecord[]>(() => {
+		const initialOrg = resolveActiveOfflineOrgScope(activeOrgId);
+		if (!initialOrg || initialOrg === UNSCOPED_OFFLINE_ORG_SCOPE) return [];
+		return getConflictAuditTrail({ organizationId: initialOrg });
+	});
 	const [activeConflict, setActiveConflict] = useState<ActiveConflictState | null>(null);
 	const [isResolvingConflict, setIsResolvingConflict] = useState(false);
 	const [internalStorageGuard, setInternalStorageGuard] =
@@ -435,7 +441,9 @@ export const OfflineSyncGuardModal: React.FC<OfflineSyncGuardModalProps> = ({
 				getStorageEstimate(),
 				hasResolvedOrg ? listCachedActiveSchedules(orgScope) : Promise.resolve([]),
 				hasResolvedOrg ? listCachedPatientCards(orgScope) : Promise.resolve([]),
-				loadConflictAuditTrailFromIdb(),
+				hasResolvedOrg
+					? loadConflictAuditTrailFromIdb({ organizationId: orgScope })
+					: Promise.resolve([]),
 			]);
 			setMetrics(nextMetrics);
 			setStorageEstimate(nextStorage);
@@ -449,7 +457,11 @@ export const OfflineSyncGuardModal: React.FC<OfflineSyncGuardModalProps> = ({
 					? nextPatients.filter((item) => hasExactOrganizationId(item, orgScope)).length
 					: 0,
 			);
-			setAuditRecords(nextAudit);
+			setAuditRecords(
+				hasResolvedOrg
+					? nextAudit.filter((item) => hasExactOrganizationId(item, orgScope))
+					: [],
+			);
 		} catch (err: unknown) {
 			clientLogger.warn("[OfflineSyncGuardModal] Failed to refresh unified outbox metrics", err, {
 				module: "OfflineSync",

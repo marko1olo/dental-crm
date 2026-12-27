@@ -117,7 +117,12 @@ describe("Nomenclature Matcher & Decomposed Modules Test Suite (6G Live SUT)", (
 
 	it("6. Registry alias parity, clinical keyword matcher & empty/unmatched fallback", () => {
 		assert.deepEqual(SERVICE_NOMENCLATURE_REGISTRY, ORDER_804N_STATUTORY_REGISTRY);
-		assert.equal(SERVICE_NOMENCLATURE_REGISTRY.length, 40);
+		assert.equal(SERVICE_NOMENCLATURE_REGISTRY.length, 41);
+
+		const medFill = matchOrder804nNomenclature("Временное пломбирование канала гидроокисью кальция", "Временное пломбирование канала гидроокисью кальция");
+		assert.equal(medFill.code804n, "A16.07.030.003");
+		const removeTemp = matchOrder804nNomenclature("Снятие временной пломбы", "Снятие временной пломбы");
+		assert.equal(removeTemp.code804n, "A16.07.091");
 
 		const keywordMatch = matchClinicalKeywords("Удаление зуба под местной анестезией");
 		assert.ok(keywordMatch.bestEntry);

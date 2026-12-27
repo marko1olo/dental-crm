@@ -8,6 +8,7 @@
 
 import { z } from "zod";
 import { formatDateRu } from "../datetime/index.js";
+import { DEFAULT_CLINIC_TIMEZONE, resolveClinicTimeZone } from "../time/clinicTime.js";
 
 const dateLikeSchema = z
 	.union([z.string(), z.date()])
@@ -34,6 +35,7 @@ export const visualSignatureStampParamsSchema = z.object({
 	signatureType: z.enum(["ukep", "unep", "simple", "draft"]).default("ukep"),
 	organizationName: z.string().trim().optional(),
 	documentId: z.string().trim().optional(),
+	timeZone: z.string().trim().optional(),
 }).strict();
 export type VisualSignatureStampParams = z.input<typeof visualSignatureStampParamsSchema>;
 export type VisualSignatureStampOutput = z.infer<typeof visualSignatureStampParamsSchema>;
@@ -47,16 +49,31 @@ function escapeXml(value: string): string {
 		.replaceAll("'", "&#039;");
 }
 
-function formatStampDateRu(isoString: string): string {
-	const formatted = formatDateRu(isoString);
+function formatStampDateRu(isoString: string, timeZone?: string | undefined): string {
+	const formatted = formatDateRu(isoString, timeZone);
 	return formatted === "—" ? isoString : formatted;
 }
 
-function formatDateTimeRu(isoString: string): string {
+const SHORT_TZ_LABELS_RU: Readonly<Record<string, string>> = {
+	"Europe/Kaliningrad": "КЛГ",
+	"Europe/Moscow": "МСК",
+	"Europe/Samara": "САМ",
+	"Asia/Yekaterinburg": "ЕКТ",
+	"Asia/Omsk": "ОМС",
+	"Asia/Krasnoyarsk": "КРС",
+	"Asia/Irkutsk": "ИРК",
+	"Asia/Yakutsk": "ЯКТ",
+	"Asia/Vladivostok": "ВЛД",
+	"Asia/Magadan": "МГД",
+	"Asia/Kamchatka": "КАМ",
+};
+
+function formatDateTimeRu(isoString: string, timeZone?: string | undefined): string {
 	const d = new Date(isoString);
 	if (Number.isNaN(d.getTime())) return isoString;
+	const resolvedTz = resolveClinicTimeZone(timeZone ?? DEFAULT_CLINIC_TIMEZONE);
 	const formatter = new Intl.DateTimeFormat("ru-RU", {
-		timeZone: "Europe/Moscow",
+		timeZone: resolvedTz,
 		year: "numeric",
 		month: "2-digit",
 		day: "2-digit",
@@ -67,7 +84,9 @@ function formatDateTimeRu(isoString: string): string {
 	});
 	const parts = formatter.formatToParts(d);
 	const map = Object.fromEntries(parts.map((p) => [p.type, p.value]));
-	return `${map.day}.${map.month}.${map.year} ${map.hour}:${map.minute}:${map.second} (МСК)`;
+	const hour = map.hour === "24" ? "00" : map.hour;
+	const tzSuffix = SHORT_TZ_LABELS_RU[resolvedTz] ?? resolvedTz;
+	return `${map.day}.${map.month}.${map.year} ${hour}:${map.minute}:${map.second} (${tzSuffix})`;
 }
 
 /**
@@ -78,9 +97,9 @@ function formatDateTimeRu(isoString: string): string {
 export function renderDigitalSignatureStampHtml(params: VisualSignatureStampParams): string {
 	const parsed = visualSignatureStampParamsSchema.parse(params);
 
-	const validFromRu = parsed.validFrom ? formatStampDateRu(parsed.validFrom) : null;
-	const validToRu = parsed.validTo ? formatStampDateRu(parsed.validTo) : null;
-	const signedAtRu = parsed.signedAt ? formatDateTimeRu(parsed.signedAt) : null;
+	const validFromRu = parsed.validFrom ? formatStampDateRu(parsed.validFrom, parsed.timeZone) : null;
+	const validToRu = parsed.validTo ? formatStampDateRu(parsed.validTo, parsed.timeZone) : null;
+	const signedAtRu = parsed.signedAt ? formatDateTimeRu(parsed.signedAt, parsed.timeZone) : null;
 
 	if (parsed.signatureType === "draft") {
 		return `<!-- BEGIN_GOST_SIGNATURE_STAMP -->

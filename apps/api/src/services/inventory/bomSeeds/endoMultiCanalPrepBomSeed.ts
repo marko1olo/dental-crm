@@ -1,6 +1,6 @@
 /**
  * @file endoMultiCanalPrepBomSeed.ts
- * Механическая и медикаментозная обработка 3-канального зуба (Мандат 8b).
+ * Временное пломбирование лекарственным препаратом корневого канала (Ca(OH)2, код 804н A16.07.030.003).
  */
 
 import type { DefaultBomProcedureSeed } from "./types.js";
@@ -10,62 +10,35 @@ export const ENDO_MULTI_CANAL_PREP_BOM_SEED: DefaultBomProcedureSeed = {
 	serviceTitle: "Временное пломбирование лекарственным препаратом корневого канала",
 	serviceCategory: "therapy",
 	specialty: "therapist",
-	basePriceKopecks: 820000,
-	durationMinutes: 60,
+	basePriceKopecks: 200000,
+	durationMinutes: 25,
 	materials: [
 		{
-			name: "Раствор натрия гипохлорита 3% для ирригации",
+			name: "Лечебная паста гидроксида кальция с рентгеноконтрастным наполнителем",
 			category: "endo",
 			unit: "мл",
-			quantityToDeduct: 30,
-			defaultUnitCostKopecks: 800,
-			defaultStockQty: 1000,
-			criticalThreshold: 100,
+			quantityToDeduct: 0.5,
+			defaultUnitCostKopecks: 76000,
+			defaultStockQty: 20,
+			criticalThreshold: 2,
 		},
 		{
-			name: "Гель ЭДТА 17% для химического расширения каналов",
-			category: "endo",
-			unit: "мл",
-			quantityToDeduct: 1.5,
-			defaultUnitCostKopecks: 24000,
-			defaultStockQty: 50,
-			criticalThreshold: 5,
-		},
-		{
-			name: "Эндолубрикант водорастворимый с ЭДТА",
-			category: "endo",
-			unit: "мл",
-			quantityToDeduct: 1.0,
-			defaultUnitCostKopecks: 19000,
-			defaultStockQty: 40,
-			criticalThreshold: 5,
-		},
-		{
-			name: "Машинный Ni-Ti ротационный файл",
-			category: "endo",
-			unit: "шт.",
-			quantityToDeduct: 2,
-			defaultUnitCostKopecks: 85000,
-			defaultStockQty: 60,
-			criticalThreshold: 10,
+			name: "Временный пломбировочный материал безэвгенольный (дентин-паста)",
+			category: "therapy",
+			unit: "г",
+			quantityToDeduct: 0.3,
+			defaultUnitCostKopecks: 26000,
+			defaultStockQty: 30,
+			criticalThreshold: 3,
 		},
 		{
 			name: "Штифты бумажные абсорбирующие стерильные (пины)",
 			category: "endo",
 			unit: "шт.",
-			quantityToDeduct: 9,
+			quantityToDeduct: 3,
 			defaultUnitCostKopecks: 1500,
 			defaultStockQty: 400,
 			criticalThreshold: 50,
-		},
-		{
-			name: "Анестетик артикаиновый 4% с эпинефрином 1:100000 1.7 мл",
-			category: "anesthesia",
-			unit: "карп.",
-			quantityToDeduct: 1,
-			defaultUnitCostKopecks: 22000,
-			defaultStockQty: 150,
-			criticalThreshold: 20,
 		},
 		{
 			name: "Перчатки нитриловые неопудренные (пара)",

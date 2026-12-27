@@ -139,20 +139,39 @@ describe("1. Statutory 54-FZ FFD 1.2 Fiscal Tags & Split Engine Unit Tests", () 
 		const capped = Fiscal54FzService.formatTag1030SubjectName(veryLongName, "B01.065.001");
 		assert.ok(capped.length <= 128);
 		assert.ok(capped.endsWith("..."));
+
+		// Test odd UTF-16 prefix with surrogate-pair emoji (must never split surrogate or exceed 128 chars)
+		const emojiName = "A" + "😀".repeat(70);
+		const emojiCapped = Fiscal54FzService.formatTag1030SubjectName(emojiName);
+		assert.ok(emojiCapped.length <= 128, `Expected <=128 UTF-16 units, got ${emojiCapped.length}`);
+		assert.ok(emojiCapped.endsWith("..."));
+		assert.equal(
+			/[\uD800-\uDBFF](?![\uDC00-\uDFFF])|(?<![\uD800-\uDBFF])[\uDC00-\uDFFF]/.test(emojiCapped),
+			false,
+			"Truncated Tag 1030 must not contain lone UTF-16 surrogates",
+		);
+
+		// Pre-existing lone surrogate must also be stripped
+		const dirtySurrogate = Fiscal54FzService.formatTag1030SubjectName("Услуга\uD83D тест");
+		assert.equal(
+			/[\uD800-\uDBFF](?![\uDC00-\uDFFF])|(?<![\uD800-\uDBFF])[\uDC00-\uDFFF]/.test(dirtySurrogate),
+			false,
+		);
 	});
 
 	test("f. Endodontic 804n automatic canal procedure resolver", () => {
-		// Molar 16 (3 canals)
+		// Molar 16 (3 canals) -> canonical per-canal A16.07.008.002 (not perforation closure .003)
 		const molar16 = Fiscal54FzService.resolveEndodonticOrder804nItem(16);
 		assert.equal(molar16.canalCount, 3);
 		assert.equal(molar16.isMultiRooted, true);
-		assert.equal(molar16.packageItem.code, "A16.07.008.003");
+		assert.equal(molar16.packageItem.code, "A16.07.008.002");
+		assert.notEqual(molar16.packageItem.code, "A16.07.008.003");
 
-		// Incisor 11 (1 canal)
+		// Incisor 11 (1 canal) -> canonical gutta-percha code A16.07.008.002 (not paste .001)
 		const incisor11 = Fiscal54FzService.resolveEndodonticOrder804nItem(11);
 		assert.equal(incisor11.canalCount, 1);
 		assert.equal(incisor11.isMultiRooted, false);
-		assert.equal(incisor11.packageItem.code, "A16.07.008.001");
+		assert.equal(incisor11.packageItem.code, "A16.07.008.002");
 
 		// Upper 1st Premolar 14 (2 canals)
 		const premolar14 = Fiscal54FzService.resolveEndodonticOrder804nItem(14);

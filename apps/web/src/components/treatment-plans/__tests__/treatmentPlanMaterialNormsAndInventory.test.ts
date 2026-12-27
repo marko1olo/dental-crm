@@ -46,22 +46,33 @@ describe("treatmentPlanMaterialEngine — Нормы расхода матери
 		assert.equal(noMatch, undefined);
 	});
 
-	test("Нормы расхода ТМЦ для эндодонтии пропорциональны числу каналов", () => {
-		for (let canals = 1; canals <= 4; canals++) {
-			const prepCode = `A16.07.030.00${canals}`;
-			const prepNorms = ORDER_804N_MATERIAL_NORMS_MAP[prepCode]!;
-			assert.ok(prepNorms.length >= 3);
-			const paperPoints = prepNorms.find((n) => n.materialName.includes("бумажные"));
-			assert.equal(paperPoints?.quantityPerProcedure, canals * 3);
+	test("Нормы расхода ТМЦ для эндодонтии строго разделяют per_canal и per_tooth без коллизий и .004", () => {
+		assert.equal(ORDER_804N_MATERIAL_NORMS_MAP["A16.07.030.004"], undefined);
+		assert.equal(ORDER_804N_MATERIAL_NORMS_MAP["A16.07.008.004"], undefined);
+		assert.equal(ORDER_804N_MATERIAL_NORMS_MAP["A16.07.091"], undefined);
 
-			const obtCode = `A16.07.008.00${canals}`;
-			const obtNorms = ORDER_804N_MATERIAL_NORMS_MAP[obtCode]!;
-			const gutta = obtNorms.find((n) => n.materialName.includes("Гуттаперчевые"));
-			assert.equal(gutta?.quantityPerProcedure, canals);
-		}
+		const prepNorms = ORDER_804N_MATERIAL_NORMS_MAP["A16.07.030.001"]!;
+		assert.equal(prepNorms.find((n) => n.id === "norm-prep1-files")?.scalingMode, "per_tooth");
+		assert.equal(prepNorms.find((n) => n.id === "norm-prep1-anesthesia")?.scalingMode, "per_tooth");
+		assert.equal(prepNorms.find((n) => n.id === "norm-prep1-hypochlorite")?.scalingMode, "per_canal");
+		assert.equal(prepNorms.find((n) => n.id === "norm-prep1-edta")?.scalingMode, "per_canal");
+		assert.equal(prepNorms.find((n) => n.id === "norm-prep1-paper-points")?.scalingMode, "per_canal");
 
+		const obtNorms = ORDER_804N_MATERIAL_NORMS_MAP["A16.07.008.002"]!;
+		assert.equal(obtNorms.find((n) => n.id === "norm-endo-files")?.scalingMode, "per_tooth");
+		assert.equal(obtNorms.find((n) => n.id === "norm-endo-anesthesia")?.scalingMode, "per_tooth");
+		assert.equal(obtNorms.find((n) => n.id === "norm-endo-gutta")?.scalingMode, "per_canal");
+		assert.equal(obtNorms.find((n) => n.id === "norm-endo-sealer")?.scalingMode, "per_canal");
+
+		const caOh2 = ORDER_804N_MATERIAL_NORMS_MAP["A16.07.030.003"]!;
+		assert.ok(caOh2.some((n) => n.materialName.includes("гидроксида кальция")));
+		assert.equal(caOh2.some((n) => n.materialName.includes("гипохлорита")), false);
 		assert.ok(ENDO_CAOH2_MEDICATION_NORMS.some((n) => n.materialName.includes("гидроксида кальция")));
-		assert.ok(ORDER_804N_MATERIAL_NORMS_MAP["A16.07.091"]?.some((n) => n.materialName.includes("гидроксида кальция")));
+
+		const perf = ORDER_804N_MATERIAL_NORMS_MAP["A16.07.008.003"]!;
+		assert.ok(perf.some((n) => n.materialName.includes("Биокерамический цемент")));
+		assert.equal(perf.some((n) => n.materialName.includes("Гуттаперчевые")), false);
+
 		assert.ok(ORDER_804N_MATERIAL_NORMS_MAP["A16.07.082"]?.some((n) => n.materialName.includes("растворитель гуттаперчи")));
 		for (const photopolymerCode of ["A16.07.002.010", "A16.07.002.011", "A16.07.002.012", "A16.07.002.001"]) {
 			const cariesNorms = ORDER_804N_MATERIAL_NORMS_MAP[photopolymerCode];

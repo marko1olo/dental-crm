@@ -75,7 +75,7 @@ export const PERIODONTITIS_CHRONIC_K045: CanonicalClinicalDiagnosis = {
 		},
 		{
 			id: "srv_k045_cofferdam",
-			code804n: "A16.07.002.001",
+			code804n: "CLINIC.COFFERDAM",
 			title: "Наложение коффердама",
 			defaultPriceRub: 800,
 			defaultPriceKopecks: 80000,

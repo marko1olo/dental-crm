@@ -1400,4 +1400,94 @@ describe("Doctor Payroll SSOT & DbQueries Integration", () => {
 			await purgeFixtureOrganizations([orgId]);
 		}
 	});
+
+	it("Масштабирует единичную salaryPriceKopecks на quantity (1/2/3/4 канала) без занижения ЗП врача и без ложного списания ЗТЛ при 0/null", async () => {
+		const { buildPayrollServicesAndAllocateLabOrders } = await import("../../routes/payrollModules/payrollLabAllocation.js");
+		const docId = fixtureUuid("doctorPayrollTest", 201);
+		const patId = fixtureUuid("doctorPayrollTest", 202);
+		const apptId = fixtureUuid("doctorPayrollTest", 203);
+		const visitId = fixtureUuid("doctorPayrollTest", 204);
+		const unitPriceKop = 350_000n; // 3 500 ₽ за 1 канал
+		const unitSalaryKop = 280_000n; // 2 800 ₽ база ЗП за 1 канал
+
+		for (const canals of [1, 2, 3, 4] as const) {
+			const grossKop = Number(unitPriceKop) * canals;
+			const built = buildPayrollServicesAndAllocateLabOrders({
+				treats: [
+					{
+						id: `treat-endo-${canals}c`,
+						visitId,
+						toothCode: canals === 1 ? "11" : canals === 2 ? "14" : canals === 3 ? "36" : "16",
+						priceKopecks: BigInt(grossKop),
+						unitPriceKopecks: unitPriceKop,
+						discountKopecks: 0n,
+						quantity: String(canals),
+						title: `Обработка корневого канала (${canals} кан.)`,
+						category: "therapy",
+						specialty: "therapist",
+						code: "A16.07.030.001",
+						order804nCode: "A16.07.030.001",
+						salaryPriceKopecks: unitSalaryKop,
+					},
+				],
+				appts: [
+					{
+						id: apptId,
+						patientId: patId,
+						status: "completed",
+						startsAt: new Date("2026-11-15T10:00:00Z"),
+						patientName: "Пациент Каналов",
+						cardNumber: "К-1",
+					},
+				],
+				visitToAppt: new Map([[visitId, apptId]]),
+				totalGrossByVisit: new Map([[visitId, grossKop]]),
+				paidKopByVisit: new Map([[visitId, grossKop]]),
+				remainingPaidKopByVisit: new Map([[visitId, grossKop]]),
+				fiscalReceiptByVisit: new Map([[visitId, `ЧЕК-${canals}C`]]),
+				trackedLabOrders: [
+					{
+						id: `lab-zero-${canals}`,
+						patientId: patId,
+						toothFdi: null,
+						appointmentId: apptId,
+						treatmentPlanId: null,
+						remainingCostKop: 0,
+					},
+				],
+				matCostByTreatmentId: new Map(),
+				resolvedDocId: docId,
+				fromStr: "2026-11-01",
+				toStr: "2026-11-30",
+				clinicTimeZone: "Europe/Moscow",
+			});
+
+			const svc = built.completedServices[0];
+			const ord = built.orders[0];
+			assert.ok(svc && ord);
+			assert.equal(svc.grossRevenueKop, grossKop);
+			assert.equal(
+				svc.salaryPriceKop,
+				Number(unitSalaryKop) * canals,
+				`salaryPriceKop обязан масштабироваться ×${canals} для ${canals}-канального зуба`,
+			);
+			assert.equal(ord.salaryPriceKopecks, Number(unitSalaryKop) * canals);
+			assert.equal(svc.labCostKop, 0, "ЗТЛ с remainingCostKop=0 не должен списываться с терапии");
+
+			const payroll = calculateDoctorPeriodPayroll({
+				doctorId: docId,
+				doctorName: "Врач Эндодонт",
+				specialtyId: "therapist",
+				periodStartIso: "2026-11-01",
+				periodEndIso: "2026-11-30",
+				services: built.completedServices,
+				customBasePercentage: 30,
+				taxRegime: "self_employed",
+				identSalaryModel: "net_proportional_discount",
+				cashAdvancePolicy: "proportional",
+			});
+			assert.equal(payroll.earnedBaseCommissionKop, Math.round(Number(unitSalaryKop) * canals * 0.3));
+			assert.equal(payroll.negativeCarryOverKop, 0);
+		}
+	});
 });

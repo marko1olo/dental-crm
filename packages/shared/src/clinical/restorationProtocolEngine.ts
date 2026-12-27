@@ -401,7 +401,7 @@ export function resolve804nServicesForRestoration(
 		});
 	} else {
 		services.push({
-			code: "A16.07.002.001",
+			code: "A16.07.002.010",
 			nameRu: "Восстановление зуба пломбой I, V, VI класс по Блэку с использованием материалов из фотополимеров",
 			isMandatory: true,
 		});

@@ -5618,11 +5618,13 @@ export function checkOrphanProdModulesAndDuplicates(diffText, io = {}) {
 		byWsAndBase.get(key).push(f);
 	}
 
+	const isI18nLocaleDictFile = (f) => /^apps\/web\/src\/i18n\/dictionaries\/[a-z]{2,3}(?:-[A-Za-z0-9]+)*\/[a-z][a-z0-9_-]*\.ts$/.test(f);
 	const duplicateHints = [];
 	for (const file of newProdFiles) {
 		const ws = workspaceOf(file);
 		const stem = stripCodeExt(path.posix.basename(file)).toLowerCase();
-		const twins = (byWsAndBase.get(`${ws}:${stem}`) ?? []).filter((p) => p !== file);
+		const isDict = isI18nLocaleDictFile(file);
+		const twins = (byWsAndBase.get(`${ws}:${stem}`) ?? []).filter((p) => p !== file && !(isDict && isI18nLocaleDictFile(p)));
 		if (twins.length > 0) {
 			violations.push({
 				file,
@@ -6394,6 +6396,9 @@ export function runSelfTest() {
 		["order_804n_fake_subcode pos", checkRot058AstDiffGuards(mkDiff("apps/api/src/services/inventory/bomSeeds/bad.ts", ['export const B = { serviceCode: "A16.07.030.004" };']), noDiskIo).some((v) => v.pattern.rule === "ANTI_BLIND_ORDER_804N_FAKE_SUBCODE")],
 		["order_804n_semantic_mismatch pos", checkRot058AstDiffGuards(mkDiff("apps/web/src/components/visit/Bad.ts", ['export const S = { code: "A11.07.012", title: "Анестезия инфильтрационная" };']), noDiskIo).some((v) => v.pattern.rule === "ANTI_BLIND_ORDER_804N_SEMANTIC_MISMATCH")],
 		["order_804n_semantic_mismatch neg cement", checkRot058AstDiffGuards(mkDiff("apps/web/src/components/visit/Ok.ts", ['export const S = { code: "A16.07.002.001", title: "Пломба из стоматологического цемента" };']), noDiskIo).length === 0],
+		["order_804n_startswith_mismatch pos", checkRot058AstDiffGuards(mkDiff("apps/web/src/components/visit/Bad.ts", ['export const f = (t: string, c?: string) => { if (t.includes("анестези") || c?.startsWith("A11.07.012")) return 1; return 0; };']), noDiskIo).some((v) => v.pattern.rule === "ANTI_BLIND_ORDER_804N_SEMANTIC_MISMATCH")],
+		["order_804n_startswith_fake pos", checkRot058AstDiffGuards(mkDiff("apps/web/src/components/visit/Bad.ts", ['export const f = (c?: string) => { if (c?.startsWith("A16.07.030.004")) return 1; return 0; };']), noDiskIo).some((v) => v.pattern.rule === "ANTI_BLIND_ORDER_804N_FAKE_SUBCODE")],
+		["order_804n_startswith_mismatch neg", checkRot058AstDiffGuards(mkDiff("apps/web/src/components/visit/Ok.ts", ['export const f = (t: string, c?: string) => { if (t.includes("анестези") || c?.startsWith("B01.003.004")) return 1; return 0; };']), noDiskIo).length === 0],
 	];
 	const failed = checks.filter(([, ok]) => !ok);
 	if (failed.length > 0) {

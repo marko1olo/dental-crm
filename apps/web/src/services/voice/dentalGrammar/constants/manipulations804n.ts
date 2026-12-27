@@ -6,7 +6,7 @@ import type { ManipulationRule } from "../types";
 
 export const KNOWN_MANIPULATIONS_804N: readonly ManipulationRule[] = [
 	{
-		code804n: "A16.07.002.001",
+		code804n: "CLINIC.COFFERDAM", // 804N_LOCAL_CLINIC_CODE
 		name: "Наложение коффердама (раббердама) / Оптрагейт",
 		category: "isolation",
 		priceRub: 850,

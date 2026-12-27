@@ -61,6 +61,12 @@ test("resolvePatientPreferredLocale reads administrativeProfile.preferredLocale 
 	);
 	assert.equal(
 		resolvePatientPreferredLocale({
+			administrativeProfile: { preferredLocale: "es-ES" },
+		}),
+		"es-ES",
+	);
+	assert.equal(
+		resolvePatientPreferredLocale({
 			preferredLocale: "kk-KZ",
 		}),
 		"kk-KZ",
@@ -246,6 +252,7 @@ test("patientAdministrativeProfileDraftFromPatient preserves preferredLocale rou
 
 test("generateA4PrintHtml, buildInvoicePrintHtml, and buildActPrintHtml honor patient locale and RTL direction", async () => {
 	await defaultClinicI18nStore.preloadNamespace("en-US", "print");
+	await defaultClinicI18nStore.preloadNamespace("es-ES", "print");
 	await defaultClinicI18nStore.preloadNamespace("ar-AE", "print");
 	const prevLocale = defaultClinicI18nStore.getSnapshot().patientPreferredLocale;
 
@@ -282,6 +289,51 @@ test("generateA4PrintHtml, buildInvoicePrintHtml, and buildActPrintHtml honor pa
 		assert.ok(enInvoiceHtml.includes('<html lang="en-US" dir="ltr">'));
 		assert.ok(enInvoiceHtml.includes("INVOICE № 2026-041"));
 		assert.ok(enInvoiceHtml.includes("Total due:"));
+
+		await defaultClinicI18nStore.setPatientPreferredLocale("es-ES", {
+			syncFormatDefaults: false,
+		});
+		const esInvoiceHtml = buildInvoicePrintHtml(sampleInvoice, "DENTE Clinic", {
+			locale: "es-ES",
+			direction: "ltr",
+			translatePatient: defaultClinicI18nStore.tPatient,
+		});
+		assert.ok(esInvoiceHtml.includes('<html lang="es-ES" dir="ltr">'));
+		assert.ok(esInvoiceHtml.includes("FACTURA № 2026-041"));
+		assert.ok(esInvoiceHtml.includes("Total a pagar:"));
+		const esAct = buildActPrintHtml(sampleInvoice, "DENTE Clinic", {
+			locale: "es-ES",
+			direction: "ltr",
+			translatePatient: defaultClinicI18nStore.tPatient,
+		});
+		assert.ok(esAct.html.includes("CERTIFICADO DE SERVICIOS REALIZADOS"));
+		const esA4Html = generateA4PrintHtml({
+			clinic: {
+				name: "DENTE Clinic",
+				inn: "7700000000",
+				license: "LO-77-01",
+				address: "Madrid",
+				phone: "+34612345678",
+			},
+			patient: {
+				fullName: "Carlos Navarro",
+				birthDate: "1990-01-01",
+				phone: "+34612345678",
+				address: "Madrid",
+				passportSeriesNumber: "P123",
+				passportIssuedBy: "DGP",
+				inn: "",
+			},
+			doctorFullName: "Dra. Serrano",
+			currentDate: "09/12/2026",
+			totalAmountKopecks: 1_250_000,
+			documentText: "ИНФОРМИРОВАННОЕ ДОБРОВОЛЬНОЕ СОГЛАСИЕ\nТерапия",
+			locale: "es-ES",
+			direction: "ltr",
+			translatePatient: defaultClinicI18nStore.tPatient,
+		});
+		assert.ok(esA4Html.includes('<html lang="es-ES" dir="ltr">'));
+		assert.ok(esA4Html.includes("Consentimiento informado para odontología conservadora"));
 
 		await defaultClinicI18nStore.setPatientPreferredLocale("ar-AE", {
 			syncFormatDefaults: false,

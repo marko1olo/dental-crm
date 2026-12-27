@@ -208,6 +208,48 @@ const LOCALIZED_COPY: Record<
 				"Bitte essen Sie vor dem Termin ausreichend und bringen Sie ggf. Ihren Zahnersatz mit.",
 		},
 	},
+	"es-ES": {
+		patientFallback: "Paciente",
+		clinicFallback: "Clínica dental DENTE",
+		dateTimeJoiner: "a las",
+		addressPrefix: ", dirección: ",
+		doctorWithSpec: (specialty, name) => ` con ${specialty} ${name}`,
+		doctorSimple: (name) => ` con el Dr. ${name}`,
+		phonePrefix: (phone) => ` o llamando al ${phone}`,
+		prepPrefix: (instruction) => `\n\n[Nota] Preparación: ${instruction}`,
+		shiftedLabel: (minutes) => `(+${minutes} min)`,
+		templates: {
+			reminder_24h:
+				"Hola, {patientName}. Le recordamos su cita en {clinicName}{addressTitle}: {dateTime}{doctorTitle}{cabinetTitle}.{prepInstruction}\n\nPor favor, confirme su asistencia respondiendo SÍ{phoneTitle}. ¡Le esperamos!",
+			confirmation:
+				"Hola, {patientName}. Su cita en {clinicName} está confirmada: {dateTime}{doctorTitle}{cabinetTitle}. Dirección: {address}{phoneTitle}. ¡Le esperamos!",
+			time_shift:
+				"Hola, {patientName}. El horario de su cita en {clinicName} se ha actualizado a las {newTime}{doctorTitle}. Gracias por su comprensión.",
+			sms_concise:
+				"{patientName}, cita en {clinicName}: {date} a las {time}.{doctorTitle}{cabinetTitle} {clinicPhone}",
+		},
+		confirmHeader: "Confirme su visita:",
+		confirmButton: "[Confirmar]",
+		rescheduleButton: "[Cambiar hora]",
+		prepByCategory: {
+			pediatric:
+				"Procure que el niño descanse y haya comido 1 hora antes de la visita. Puede traer su juguete favorito.",
+			consult:
+				"Si dispone de radiografías o pruebas CBCT/OPG previas, tráigalas consigo.",
+			surgery:
+				"Coma bien antes de la visita y evite aspirina o anticoagulantes durante las 24 horas previas salvo indicación médica.",
+			hygiene:
+				"Evite fumar y tomar café, té o alimentos con colorantes 2 horas antes y después de la limpieza.",
+			therapy:
+				"Recomendamos tomar algo ligero 1–1,5 horas antes de la cita, ya que tras la anestesia local conviene esperar 2 horas para comer.",
+			perio:
+				"Cepíllese suavemente y realice una comida ligera 1 hora antes de la cita.",
+			ortho:
+				"Cepíllese bien los dientes y traiga sus alineadores o retenedores actuales con su funda.",
+			prostho:
+				"Coma bien antes de la cita. Si lleva prótesis removible, tráigala consigo.",
+		},
+	},
 	"ar-AE": {
 		patientFallback: "المريض",
 		clinicFallback: "عيادة DENTE لطب الأسنان",

@@ -1,11 +1,16 @@
 import { useEffect, useState } from "react";
 import {
+	findCurrencySpec,
 	formatKopecksRu,
 	formatKopecksToRub,
+	formatMinorMoney,
 	RU_MONEY_MINUS,
 	RU_MONEY_NBSP,
 	toExactKopecks,
+	type WorldCurrencyCode,
 } from "@dental/shared";
+import { activeStaffUiLocaleState } from "../../../i18n/activeLocaleState";
+import type { SupportedUiLocale } from "../../../i18n/types";
 import {
 	isLowSpecDevice,
 	onCtActiveChange,
@@ -13,6 +18,108 @@ import {
 	onPerfStateChange,
 } from "../../../lib/hardwareCapabilities";
 import { prefersReducedMotion } from "../../../motionPreference";
+
+export interface ChartMoneyFormatOptions {
+	readonly showKopecks?: boolean | undefined;
+	readonly showSign?: boolean | undefined;
+	readonly currencyCode?: WorldCurrencyCode | undefined;
+	readonly locale?: SupportedUiLocale | string | undefined;
+}
+
+const PREFIX_SYMBOL_CURRENCIES: ReadonlySet<WorldCurrencyCode> = new Set([
+	"USD",
+	"GBP",
+	"JPY",
+	"KRW",
+	"CAD",
+	"ILS",
+]);
+
+function resolveActiveChartLocaleAndCurrency(options?: {
+	readonly currencyCode?: WorldCurrencyCode | undefined;
+	readonly locale?: SupportedUiLocale | string | undefined;
+}): {
+	readonly locale: string;
+	readonly currencyCode: WorldCurrencyCode;
+	readonly isDefaultRuRub: boolean;
+} {
+	const locale = options?.locale?.trim() || activeStaffUiLocaleState.current || "ru-RU";
+	const currencyCode = options?.currencyCode ?? activeStaffUiLocaleState.currencyCode ?? "RUB";
+	return {
+		locale,
+		currencyCode,
+		isDefaultRuRub: locale === "ru-RU" && currencyCode === "RUB",
+	};
+}
+
+function usesCommaDecimal(locale: string): boolean {
+	const lower = locale.toLowerCase();
+	return (
+		lower.startsWith("ru") ||
+		lower.startsWith("kk") ||
+		lower.startsWith("de") ||
+		lower.startsWith("es") ||
+		lower.startsWith("uz")
+	);
+}
+
+function usesCyrillicCompactSuffix(locale: string): boolean {
+	const lower = locale.toLowerCase();
+	return lower.startsWith("ru") || lower.startsWith("kk");
+}
+
+function attachCompactCurrencySymbol(
+	signedNumberWithSuffix: string,
+	currencyCode: WorldCurrencyCode,
+	locale: string,
+): string {
+	const spec = findCurrencySpec(currencyCode);
+	const symbol = spec?.symbol ?? "₽";
+	const isNegative = signedNumberWithSuffix.startsWith(RU_MONEY_MINUS);
+	const unsigned = isNegative
+		? signedNumberWithSuffix.slice(RU_MONEY_MINUS.length)
+		: signedNumberWithSuffix;
+	const sign = isNegative ? RU_MONEY_MINUS : "";
+
+	if (PREFIX_SYMBOL_CURRENCIES.has(currencyCode) && locale.toLowerCase().startsWith("en")) {
+		return `${sign}${symbol}${unsigned}`;
+	}
+	return `${sign}${unsigned}${RU_MONEY_NBSP}${symbol}`;
+}
+
+function resolveAverageUnitWords(locale: string): {
+	readonly thousand: string;
+	readonly million: string;
+	readonly compactAttached: boolean;
+} {
+	const lower = locale.toLowerCase();
+	if (lower.startsWith("kk")) {
+		return { thousand: "мың", million: "млн", compactAttached: false };
+	}
+	if (lower.startsWith("uz")) {
+		return { thousand: "ming", million: "mln", compactAttached: false };
+	}
+	if (lower.startsWith("de")) {
+		return { thousand: "Tsd.", million: "Mio.", compactAttached: false };
+	}
+	if (lower.startsWith("es")) {
+		return { thousand: "mil", million: "mill.", compactAttached: false };
+	}
+	if (lower.startsWith("ar")) {
+		return { thousand: "ألف", million: "مليون", compactAttached: false };
+	}
+	if (lower.startsWith("en")) {
+		return { thousand: "K", million: "M", compactAttached: true };
+	}
+	return { thousand: "тыс.", million: "млн", compactAttached: false };
+}
+
+function minorDivisorForCurrency(currencyCode: WorldCurrencyCode): bigint {
+	const digits = findCurrencySpec(currencyCode)?.minorUnitDigits ?? 2;
+	if (digits === 0) return 1n;
+	if (digits === 3) return 1_000n;
+	return 100n;
+}
 
 export const CHART_SERIES_VARS: readonly string[] = [
 	"var(--chart-series-1)",
@@ -28,13 +135,15 @@ export function resolveSeriesColor(index: number, explicitColor?: string | undef
 }
 
 /**
- * Formats integer/bigint kopecks strictly via @dental/shared money engine.
- * Preserves ",XX" when fractional kopecks are non-zero or `showKopecks` is true;
+ * Formats integer/bigint minor units strictly via @dental/shared money engine.
+ * Respects active clinic currency & UI locale from `activeStaffUiLocaleState`
+ * (100% identical to Russian ruble formatting for default `ru-RU + RUB`).
+ * Preserves fractional digits when non-zero or `showKopecks` is true;
  * renders "—" for null/undefined/NaN.
  */
 export function formatChartKopecks(
 	kopecks: number | bigint | null | undefined,
-	options: { readonly showKopecks?: boolean | undefined; readonly showSign?: boolean | undefined } = {},
+	options: ChartMoneyFormatOptions = {},
 ): string {
 	const { showKopecks = false, showSign = false } = options;
 	if (kopecks === null || kopecks === undefined) return "—";
@@ -42,8 +151,46 @@ export function formatChartKopecks(
 		return "—";
 	}
 
+	const { locale, currencyCode, isDefaultRuRub } = resolveActiveChartLocaleAndCurrency(options);
 	const isPositive = typeof kopecks === "bigint" ? kopecks > 0n : kopecks > 0;
 	const exact = typeof kopecks === "bigint" ? kopecks : toExactKopecks(Math.round(kopecks));
+
+	if (!isDefaultRuRub) {
+		const spec = findCurrencySpec(currencyCode);
+		if (spec) {
+			const minorBig = typeof exact === "bigint" ? exact : BigInt(Math.round(exact));
+			let displayFractionDigits = spec.defaultDisplayFractionDigits;
+			if (showKopecks) {
+				displayFractionDigits = spec.minorUnitDigits;
+			} else if (spec.minorUnitDigits === 0) {
+				displayFractionDigits = 0;
+			} else {
+				const divisor = spec.minorUnitDigits === 3 ? 1_000n : 100n;
+				if (minorBig % divisor === 0n) {
+					displayFractionDigits = 0;
+				} else {
+					displayFractionDigits = spec.minorUnitDigits;
+				}
+			}
+			const formattedIntl = formatMinorMoney(minorBig, {
+				currencyCode: spec.code,
+				locale,
+				displayFractionDigits,
+				currencyDisplay: spec.symbol === spec.code ? "code" : "symbol",
+			});
+			if (
+				showSign &&
+				isPositive &&
+				!formattedIntl.startsWith("+") &&
+				!formattedIntl.startsWith(RU_MONEY_MINUS) &&
+				!formattedIntl.startsWith("-")
+			) {
+				return `+${formattedIntl}`;
+			}
+			return formattedIntl;
+		}
+	}
+
 	const formatted =
 		typeof exact === "bigint" ? formatKopecksToRub(exact) : formatKopecksRu(exact);
 
@@ -58,77 +205,165 @@ export function formatChartKopecks(
 }
 
 /**
- * Compact axis formatter from BIGINT/integer kopecks ("0", "250К ₽", "1,2М ₽")
+ * Compact axis formatter from BIGINT/integer minor units ("0", "250К ₽", "1,5М ₽", "$250K", "250К ₸")
  * using exact integer division without IEEE-754 float `/ 100`.
  */
-export function formatAxisKopecks(kopecks: number | bigint): string {
+export function formatAxisKopecks(
+	kopecks: number | bigint,
+	options?: {
+		readonly currencyCode?: WorldCurrencyCode | undefined;
+		readonly locale?: SupportedUiLocale | string | undefined;
+	},
+): string {
 	if (typeof kopecks === "number" && !Number.isFinite(kopecks)) return "0";
-	const bigKop =
+	const bigMinor =
 		typeof kopecks === "bigint" ? kopecks : BigInt(Math.round(kopecks));
-	if (bigKop === 0n) return "0";
+	if (bigMinor === 0n) return "0";
 
-	const isNegative = bigKop < 0n;
-	const absKop = isNegative ? -bigKop : bigKop;
+	const { locale, currencyCode } = resolveActiveChartLocaleAndCurrency(options);
+	const isNegative = bigMinor < 0n;
+	const absMinor = isNegative ? -bigMinor : bigMinor;
 	const sign = isNegative ? RU_MONEY_MINUS : "";
-	const kopDigits = absKop.toString();
-	const wholeRub = kopDigits.length > 2 ? BigInt(kopDigits.slice(0, -2)) : 0n;
+	const wholeMajor = absMinor / minorDivisorForCurrency(currencyCode);
+	const decSep = usesCommaDecimal(locale) ? "," : ".";
+	const kSuffix = usesCyrillicCompactSuffix(locale) ? "К" : "K";
+	const mSuffix = usesCyrillicCompactSuffix(locale) ? "М" : "M";
 
-	if (wholeRub >= 1_000_000n) {
-		const tenthsM = (wholeRub * 10n) / 1_000_000n;
+	if (wholeMajor >= 1_000_000n) {
+		const tenthsM = (wholeMajor * 10n) / 1_000_000n;
 		const intPart = tenthsM / 10n;
 		const decPart = tenthsM % 10n;
-		return decPart === 0n
-			? `${sign}${intPart}М${RU_MONEY_NBSP}₽`
-			: `${sign}${intPart},${decPart}М${RU_MONEY_NBSP}₽`;
+		const body =
+			decPart === 0n
+				? `${sign}${intPart}${mSuffix}`
+				: `${sign}${intPart}${decSep}${decPart}${mSuffix}`;
+		return attachCompactCurrencySymbol(body, currencyCode, locale);
 	}
-	if (wholeRub >= 1_000n) {
-		const wholeK = wholeRub / 1_000n;
-		return `${sign}${wholeK}К${RU_MONEY_NBSP}₽`;
+	if (wholeMajor >= 1_000n) {
+		const wholeK = wholeMajor / 1_000n;
+		return attachCompactCurrencySymbol(`${sign}${wholeK}${kSuffix}`, currencyCode, locale);
 	}
-	return `${sign}${wholeRub}${RU_MONEY_NBSP}₽`;
+	return attachCompactCurrencySymbol(`${sign}${wholeMajor}`, currencyCode, locale);
 }
 
 /**
- * Compact bar value label formatter from BIGINT/integer kopecks ("34,4К", "-12,7К", "1,5М").
- * Keeps labels readable above/below narrow bars on both 1440px and 390px viewports.
+ * Formats integer/bigint minor units in natural localized words
+ * ("57 тыс. ₽", "1,5 млн ₽", "57 мың ₸", "$57K", "57 ألف AED") for average/reference pills.
  */
-export function formatCompactBarKopecks(kopecks: number | bigint): string {
-	if (typeof kopecks === "number" && !Number.isFinite(kopecks)) return "0";
-	const bigKop =
+export function formatAverageReferenceKopecks(
+	kopecks: number | bigint,
+	options?: {
+		readonly currencyCode?: WorldCurrencyCode | undefined;
+		readonly locale?: SupportedUiLocale | string | undefined;
+	},
+): string {
+	const { locale, currencyCode } = resolveActiveChartLocaleAndCurrency(options);
+	if (typeof kopecks === "number" && !Number.isFinite(kopecks)) {
+		return attachCompactCurrencySymbol("0", currencyCode, locale);
+	}
+	const bigMinor =
 		typeof kopecks === "bigint" ? kopecks : BigInt(Math.round(kopecks));
-	if (bigKop === 0n) return "0";
+	if (bigMinor === 0n) {
+		return attachCompactCurrencySymbol("0", currencyCode, locale);
+	}
 
-	const isNegative = bigKop < 0n;
-	const absKop = isNegative ? -bigKop : bigKop;
+	const isNegative = bigMinor < 0n;
+	const absMinor = isNegative ? -bigMinor : bigMinor;
 	const sign = isNegative ? RU_MONEY_MINUS : "";
-	const kopDigits = absKop.toString();
-	const wholeRub = kopDigits.length > 2 ? BigInt(kopDigits.slice(0, -2)) : 0n;
+	const wholeMajor = absMinor / minorDivisorForCurrency(currencyCode);
+	const decSep = usesCommaDecimal(locale) ? "," : ".";
+	const units = resolveAverageUnitWords(locale);
 
-	if (wholeRub >= 1_000_000n) {
-		const tenthsM = (wholeRub * 10n + 500_000n) / 1_000_000n;
+	if (wholeMajor >= 1_000_000n) {
+		const tenthsM = (wholeMajor * 10n + 500_000n) / 1_000_000n;
 		const intPart = tenthsM / 10n;
 		const decPart = tenthsM % 10n;
-		return decPart === 0n ? `${sign}${intPart}М` : `${sign}${intPart},${decPart}М`;
+		const numStr = decPart === 0n ? `${sign}${intPart}` : `${sign}${intPart}${decSep}${decPart}`;
+		const withUnit = units.compactAttached
+			? `${numStr}${units.million}`
+			: `${numStr}${RU_MONEY_NBSP}${units.million}`;
+		return attachCompactCurrencySymbol(withUnit, currencyCode, locale);
 	}
-	if (wholeRub >= 100_000n) {
-		const roundedK = (wholeRub + 500n) / 1_000n;
-		return `${sign}${roundedK}К`;
+	if (wholeMajor >= 1_000n) {
+		const roundedK = (wholeMajor + 500n) / 1_000n;
+		const withUnit = units.compactAttached
+			? `${sign}${roundedK}${units.thousand}`
+			: `${sign}${roundedK}${RU_MONEY_NBSP}${units.thousand}`;
+		return attachCompactCurrencySymbol(withUnit, currencyCode, locale);
 	}
-	if (wholeRub >= 1_000n) {
-		const tenthsK = (wholeRub * 10n + 500n) / 1_000n;
+	return attachCompactCurrencySymbol(`${sign}${wholeMajor}`, currencyCode, locale);
+}
+
+/**
+ * Formats a major-unit number in natural localized compact words ("57 тыс. ₽", "1,5 млн ₽").
+ */
+export function formatCompactRublesRu(rubles: number): string {
+	const { locale, currencyCode } = resolveActiveChartLocaleAndCurrency();
+	if (!Number.isFinite(rubles)) {
+		return attachCompactCurrencySymbol("0", currencyCode, locale);
+	}
+	const divisor = minorDivisorForCurrency(currencyCode);
+	return formatAverageReferenceKopecks(BigInt(Math.round(rubles)) * divisor, {
+		currencyCode,
+		locale,
+	});
+}
+
+/**
+ * Compact bar value label formatter from BIGINT/integer minor units ("34,4К", "−12,7К", "1,5М", "34.4K").
+ * Keeps labels readable above/below narrow bars on both 1440px and 390px viewports.
+ */
+export function formatCompactBarKopecks(
+	kopecks: number | bigint,
+	options?: {
+		readonly currencyCode?: WorldCurrencyCode | undefined;
+		readonly locale?: SupportedUiLocale | string | undefined;
+	},
+): string {
+	if (typeof kopecks === "number" && !Number.isFinite(kopecks)) return "0";
+	const bigMinor =
+		typeof kopecks === "bigint" ? kopecks : BigInt(Math.round(kopecks));
+	if (bigMinor === 0n) return "0";
+
+	const { locale, currencyCode } = resolveActiveChartLocaleAndCurrency(options);
+	const isNegative = bigMinor < 0n;
+	const absMinor = isNegative ? -bigMinor : bigMinor;
+	const sign = isNegative ? RU_MONEY_MINUS : "";
+	const wholeMajor = absMinor / minorDivisorForCurrency(currencyCode);
+	const decSep = usesCommaDecimal(locale) ? "," : ".";
+	const kSuffix = usesCyrillicCompactSuffix(locale) ? "К" : "K";
+	const mSuffix = usesCyrillicCompactSuffix(locale) ? "М" : "M";
+
+	if (wholeMajor >= 1_000_000n) {
+		const tenthsM = (wholeMajor * 10n + 500_000n) / 1_000_000n;
+		const intPart = tenthsM / 10n;
+		const decPart = tenthsM % 10n;
+		return decPart === 0n
+			? `${sign}${intPart}${mSuffix}`
+			: `${sign}${intPart}${decSep}${decPart}${mSuffix}`;
+	}
+	if (wholeMajor >= 100_000n) {
+		const roundedK = (wholeMajor + 500n) / 1_000n;
+		return `${sign}${roundedK}${kSuffix}`;
+	}
+	if (wholeMajor >= 1_000n) {
+		const tenthsK = (wholeMajor * 10n + 500n) / 1_000n;
 		const intPart = tenthsK / 10n;
 		const decPart = tenthsK % 10n;
-		return decPart === 0n ? `${sign}${intPart}К` : `${sign}${intPart},${decPart}К`;
+		return decPart === 0n
+			? `${sign}${intPart}${kSuffix}`
+			: `${sign}${intPart}${decSep}${decPart}${kSuffix}`;
 	}
-	return `${sign}${wholeRub}`;
+	return `${sign}${wholeMajor}`;
 }
 
 export function formatChartPercent(valuePct: number): string {
 	if (!Number.isFinite(valuePct)) return "0%";
 	const rounded = Math.round(valuePct * 10) / 10;
+	const decSep = usesCommaDecimal(activeStaffUiLocaleState.current) ? "," : ".";
 	const formatted = Number.isInteger(rounded)
 		? String(rounded)
-		: rounded.toFixed(1).replace(".", ",");
+		: rounded.toFixed(1).replace(".", decSep);
 	return `${formatted}%`;
 }
 

@@ -99,6 +99,7 @@ export interface ConflictAuditRecord {
 	entityKind: SyncMutationEntityKind;
 	entityId: string;
 	mutationId: string;
+	organizationId?: string | undefined;
 	field: string;
 	clientValue: unknown;
 	serverValue: unknown;

@@ -406,6 +406,16 @@ describe("ROT-060 / I2-0: Multi-currency chartFormatting & DenteMoney reactive t
 			assert.equal(formatCompactBarKopecks(3_440_000), "34.4K");
 			assert.equal(formatChartPercent(12.4), "12.4%");
 
+			// Switch to Spain (es-ES + EUR: comma decimal + "mil"/"mill." compact words)
+			await defaultClinicI18nStore.applyCountryCompliancePreset("ES");
+			const esChart = formatChartKopecks(150050n);
+			assert.ok(esChart.includes("€"), `Expected € in es-ES chart money, got: ${esChart}`);
+			assert.equal(formatAxisKopecks(150_000_000n), "1,5M\u00a0€");
+			assert.equal(formatAverageReferenceKopecks(5_700_000n), "57\u00a0mil\u00a0€");
+			assert.equal(formatAverageReferenceKopecks(150_000_000n), "1,5\u00a0mill.\u00a0€");
+			assert.equal(formatCompactBarKopecks(3_440_000), "34,4K");
+			assert.equal(formatChartPercent(12.4), "12,4%");
+
 			// Switch to UAE (ar-AE + AED)
 			await defaultClinicI18nStore.applyCountryCompliancePreset("AE");
 			const aeChart = formatChartKopecks(150050n);

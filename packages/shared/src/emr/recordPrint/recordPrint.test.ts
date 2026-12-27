@@ -174,6 +174,51 @@ describe("Печатная цепь ЭМК 043/у из @dental/shared (D3 / S21-
 		const signed = generateMedicalRecordPrintHtml(data, { isDraft: false, isLocked: true });
 		assert.ok(signed.includes("ПОДПИСАНО ВРАЧОМ"));
 		assert.ok(!signed.includes('<div class="watermark-draft" aria-hidden="true">ЧЕРНОВИК</div>'));
+
+		// P0 63-FZ / 323-FZ: includeUkepStamp=true without real ukepSignature must NEVER forge a certificate
+		assert.equal(signed.includes("00E103503"), false, "Фейковый серийный номер УКЭП запрещён");
+		assert.equal(signed.includes("ИнфоТеКС"), false, "Фейковый УЦ ИнфоТеКС запрещён");
+		assert.equal(signed.includes("Федеральное казначейство РФ"), false, "Фейковый УЦ запрещён");
+		assert.equal(/Документ подписан усиленной квалифицированной/i.test(signed), false);
+		assert.ok(signed.includes("Электронная подпись не прикреплена"));
+
+		// Incomplete ukepSignature (blank issuer) also refuses to print fake/partial signature
+		const partialSig = generateMedicalRecordPrintHtml(data, {
+			isDraft: false,
+			isLocked: true,
+			includeUkepStamp: true,
+			ukepSignature: {
+				certSerial: "CERT-TEST-1",
+				ownerFullName: "Врач Тест",
+				validFromDisplay: "2026-02-01",
+				validToDisplay: "2027-02-01",
+				issuerName: "   ",
+			},
+		});
+		assert.equal(/Документ подписан усиленной квалифицированной/i.test(partialSig), false);
+		assert.ok(partialSig.includes("Электронная подпись не прикреплена"));
+
+		// Real ukepSignature renders formatted dates and escapes XSS
+		const withRealSig = generateMedicalRecordPrintHtml(data, {
+			isDraft: false,
+			isLocked: true,
+			includeUkepStamp: true,
+			ukepSignature: {
+				certSerial: "CERT-<script>1</script>",
+				ownerFullName: "Смирнов К. И.",
+				validFromDisplay: "2026-02-01",
+				validToDisplay: "2027-02-01",
+				issuerName: "УЦ <img src=x>",
+			},
+		});
+		assert.ok(withRealSig.includes("Документ подписан усиленной квалифицированной электронной подписью (УКЭП)"));
+		assert.ok(withRealSig.includes("CERT-&lt;script&gt;1&lt;/script&gt;"));
+		assert.ok(withRealSig.includes("УЦ &lt;img src=x&gt;"));
+		assert.equal(withRealSig.includes("<script>1</script>"), false);
+		assert.equal(withRealSig.includes("<img src=x>"), false);
+		assert.ok(withRealSig.includes("01.02.2026"));
+		assert.ok(withRealSig.includes("01.02.2027"));
+		assert.equal(withRealSig.includes("2026-02-01"), false);
 	});
 
 	it("бланк экранирует пользовательские данные (паспорт с апострофом не ломает разметку)", () => {

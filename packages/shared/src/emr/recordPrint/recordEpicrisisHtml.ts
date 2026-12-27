@@ -1,6 +1,19 @@
 import type { ClinicalEpicrisisData, ClinicalPassportData, MedicalRecordPrintConfig } from "./recordDataTypes.js";
 import { escapeHtml, formatRecordDateDisplay } from "./recordMathFormatting.js";
 
+function hasRealUkepSignature(
+	sig: MedicalRecordPrintConfig["ukepSignature"],
+): sig is NonNullable<MedicalRecordPrintConfig["ukepSignature"]> {
+	return Boolean(
+		sig &&
+			sig.certSerial.trim().length > 0 &&
+			sig.ownerFullName.trim().length > 0 &&
+			sig.validFromDisplay.trim().length > 0 &&
+			sig.validToDisplay.trim().length > 0 &&
+			sig.issuerName.trim().length > 0,
+	);
+}
+
 /** Рендерер 5-й секции: Эпикриз, план наблюдения, УКЭП и подписи */
 export function renderEpicrisisAndSignaturesHtml(
 	epicrisis: ClinicalEpicrisisData,
@@ -8,6 +21,24 @@ export function renderEpicrisisAndSignaturesHtml(
 	generalTreatmentPlan: string,
 	cfg: MedicalRecordPrintConfig,
 ): string {
+	const ukepBlockHtml = !cfg.includeUkepStamp
+		? ""
+		: hasRealUkepSignature(cfg.ukepSignature)
+			? `
+    <div class="ukep-stamp-card">
+      <div style="font-weight:800; letter-spacing:0.02em; margin-bottom:2px;">
+        Документ подписан усиленной квалифицированной электронной подписью (УКЭП)
+      </div>
+      <div>Сертификат: <strong>${escapeHtml(cfg.ukepSignature.certSerial.trim())}</strong> | Владелец: <strong>${escapeHtml(cfg.ukepSignature.ownerFullName.trim())}</strong></div>
+      <div>Действителен: с ${escapeHtml(formatRecordDateDisplay(cfg.ukepSignature.validFromDisplay))} по ${escapeHtml(formatRecordDateDisplay(cfg.ukepSignature.validToDisplay))} | УЦ: ${escapeHtml(cfg.ukepSignature.issuerName.trim())}</div>
+    </div>
+  `
+			: `
+    <div class="ukep-unsigned-note" style="margin-top:8px; padding:5pt 7pt; border:0.75pt dashed #64748b; border-radius:4px; font-size:8pt; color:#475569; page-break-inside:avoid; break-inside:avoid;">
+      Электронная подпись не прикреплена — при необходимости документ подписывается вручную.
+    </div>
+  `;
+
 	return `
   <!-- Общий план лечения -->
   <div class="section-title">План обследования и комплексного лечения</div>
@@ -41,19 +72,7 @@ export function renderEpicrisisAndSignaturesHtml(
   </table>
 
   <!-- Электронная цифровая подпись УКЭП / ЕГИСЗ отметка -->
-  ${
-		cfg.includeUkepStamp
-			? `
-    <div class="ukep-stamp-card">
-      <div style="font-weight:800; text-transform:uppercase; letter-spacing:0.02em; margin-bottom:2px;">
-        ДОКУМЕНТ ПОДПИСАН УСИЛЕННОЙ КВАЛИФИЦИРОВАННОЙ ЭЛЕКТРОННОЙ ПОДПИСЬЮ (УКЭП)
-      </div>
-      <div>Сертификат: <strong>00E103503B8F2026DENTE043U834N</strong> | Владелец: <strong>${escapeHtml(passport.attendingDoctorFullName)}</strong></div>
-      <div>Действителен: с 01.01.2026 по 01.01.2027 | Аккредитованный УЦ: АО «ИнфоТеКС» / Федеральное казначейство РФ</div>
-    </div>
-  `
-			: ""
-	}
+  ${ukepBlockHtml}
 
   <!-- Блок подписей сторон -->
   <div class="signature-row">

@@ -33,13 +33,15 @@ export const TreatmentPlanStageMaterialsAccordion: React.FC<TreatmentPlanStageMa
 	presentationMaterials,
 	materialSummary,
 }) => {
-	const hasUnpricedItems = useMemo(
+	const unpricedCount = useMemo(
 		() =>
-			presentationMaterials.some(
+			presentationMaterials.filter(
 				(mat) => !isValidKopecksValue(mat.unitCostKopecks) || !isValidKopecksValue(mat.totalCostKopecks),
-			),
+			).length,
 		[presentationMaterials],
 	);
+	const effectiveUnpricedCount = Math.max(unpricedCount, materialSummary.unpricedCount ?? 0);
+	const hasUnpricedItems = effectiveUnpricedCount > 0;
 
 	const columns = useMemo<readonly DenteVirtualColumn<PlanStageMaterialRequirement>[]>(() => [
 		{
@@ -119,9 +121,9 @@ export const TreatmentPlanStageMaterialsAccordion: React.FC<TreatmentPlanStageMa
 					<span className="truncate">Нормы расхода ТМЦ и себестоимость этапа ({presentationMaterials.length} поз.)</span>
 				</div>
 				<div className="flex items-center gap-2 sm:gap-3 shrink-0">
-					<span className="font-mono tabular-nums text-[var(--ink-muted)] text-[11px] hidden sm:inline">
+						<span className="font-mono tabular-nums text-[var(--ink-muted)] text-[11px] hidden sm:inline">
 						Себестоимость: <strong className="text-[var(--ink)]">{renderOptionalMoneyLabel(materialSummary.totalMaterialsCostKopecks)}</strong>
-						{hasUnpricedItems ? " (неполная)" : ""}
+						{hasUnpricedItems ? ` (неполная, без цены: ${effectiveUnpricedCount} поз.)` : ""}
 					</span>
 					<span className="font-mono tabular-nums text-emerald-600 dark:text-emerald-400 text-[11px]">
 						Маржа: <strong>{renderOptionalPercentLabel(materialSummary.marginPercent)}</strong>
@@ -159,7 +161,11 @@ export const TreatmentPlanStageMaterialsAccordion: React.FC<TreatmentPlanStageMa
 						<div>
 							<span className="text-[var(--ink-muted)]">Себестоимость ТМЦ: </span>
 							<strong className="font-mono tabular-nums text-[var(--ink)]">{renderOptionalMoneyLabel(materialSummary.totalMaterialsCostKopecks)}</strong>
-							{hasUnpricedItems && <span className="text-[var(--ink-muted)]"> (без учёта позиций без цены)</span>}
+							{hasUnpricedItems && (
+								<span className="text-[var(--ink-muted)]">
+									{` (не указана закупочная цена у ${effectiveUnpricedCount} поз.)`}
+								</span>
+							)}
 						</div>
 						<div className="text-emerald-600 dark:text-emerald-400 font-bold flex items-center gap-1">
 							<TrendingUp size={13} />

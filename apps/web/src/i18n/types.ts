@@ -24,6 +24,7 @@ export const SUPPORTED_UI_LOCALES = [
 	"kk-KZ",
 	"uz-Latn-UZ",
 	"de-DE",
+	"es-ES",
 	"ar-AE",
 ] as const;
 
@@ -155,6 +156,19 @@ export const UI_LOCALE_METADATA: Readonly<Record<SupportedUiLocale, UiLocaleMeta
 		dateFormatStyle: "dmy_dot",
 		timeFormatStyle: "24h",
 	},
+	"es-ES": {
+		locale: "es-ES",
+		nativeLabel: "Español (España)",
+		shortCode: "ES",
+		countryCode: "ES",
+		direction: "ltr",
+		defaultCurrency: "EUR",
+		defaultTimeZone: "Europe/Madrid",
+		defaultToothNotation: "fdi",
+		nameOrderStyle: "given_first",
+		dateFormatStyle: "dmy_slash",
+		timeFormatStyle: "24h",
+	},
 	"ar-AE": {
 		locale: "ar-AE",
 		nativeLabel: "العربية",
@@ -188,6 +202,7 @@ export function resolveSupportedUiLocale(
 	if (lower.startsWith("kk")) return "kk-KZ";
 	if (lower.startsWith("uz")) return "uz-Latn-UZ";
 	if (lower.startsWith("de")) return "de-DE";
+	if (lower.startsWith("es")) return "es-ES";
 	if (lower.startsWith("ar")) return "ar-AE";
 	return fallback;
 }

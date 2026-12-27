@@ -145,10 +145,11 @@ describe("🏛️ DENTE Endodontics Canonical SSOT & Root Canal Protocols Suite"
 			assert.ok(unsealService, "Must include unsealing service");
 			assert.equal(unsealService?.priceKopecks, 750_000n);
 
-			// Микроскоп
-			const microscopeService = retreatBreakdown.services.find((s) => s.code === "A16.07.030.005");
+			// Микроскоп (локальный код клиники CLINIC.MICROSCOPE, без подделки 804н .030.005)
+			const microscopeService = retreatBreakdown.services.find((s) => s.code === "CLINIC.MICROSCOPE");
 			assert.ok(microscopeService, "Must include dental microscope service");
 			assert.equal(microscopeService?.priceKopecks, 300_000n);
+			assert.equal(retreatBreakdown.services.some((s) => s.code === "A16.07.030.005"), false);
 		});
 	});
 

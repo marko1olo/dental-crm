@@ -42,7 +42,7 @@ export const THERAPY_STATUTORY_REGISTRY: readonly StatutoryNomenclatureEntry[] =
 		defaultPriceRub: 1200,
 	},
 	{
-		code: "A16.07.091", title: "Временное пломбирование лекарственным препаратом корневого канала",
+		code: "A16.07.030.003", title: "Временное пломбирование лекарственным препаратом корневого канала",
 		category: "therapy", specialty: "therapist",
 		primaryKeywords: [
 			/временн.*пломбирован.*канал/i, /каласепт/i, /метапекс/i,
@@ -50,6 +50,13 @@ export const THERAPY_STATUTORY_REGISTRY: readonly StatutoryNomenclatureEntry[] =
 		],
 		secondaryKeywords: [/паста.*канал/i],
 		defaultPriceRub: 2000,
+	},
+	{
+		code: "A16.07.091", title: "Снятие временной пломбы",
+		category: "therapy", specialty: "therapist",
+		primaryKeywords: [/снятие.*временн.*пломб/i, /удаление.*временн.*пломб/i],
+		secondaryKeywords: [/временн.*пломб/i],
+		defaultPriceRub: 500,
 	},
 	{
 		code: "A16.07.082", title: "Распломбирование корневого канала",

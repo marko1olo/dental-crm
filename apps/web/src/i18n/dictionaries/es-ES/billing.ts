@@ -1,0 +1,20 @@
+export const esEsBilling = {
+	title: "Caja y facturación",
+	checkoutPrimary: "Cobrar",
+	printEstimate: "Imprimir presupuesto",
+	totalDue: "Total a pagar",
+	paidAmount: "Pagado",
+	debtBalance: "Saldo pendiente",
+	refundAction: "Emitir reembolso",
+	statusDraft: "Borrador",
+	statusIssued: "Emitido",
+	statusPaid: "Pagado",
+	statusRefunded: "Reembolsado",
+	paymentCash: "Efectivo",
+	paymentCard: "Tarjeta",
+	paymentTransfer: "Transferencia",
+	paymentDeposit: "Saldo a favor",
+	proceduresCount:
+		"{count, plural, =0 {Sin procedimientos en el presupuesto} one {# procedimiento} other {# procedimientos}}",
+	estimateForPatient: "Presupuesto para {patientName}: {amount}",
+} as const;

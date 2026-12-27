@@ -237,5 +237,35 @@ describe("Red Team Inquisitor: Patient Contracts, Medical Agreements & Digital S
 			const count = (secondPass.match(/BEGIN_GOST_SIGNATURE_STAMP/g) || []).length;
 			assert.equal(count, 1, "Штамп не должен дублироваться при повторном внедрении");
 		});
+
+		it("учитывает часовой пояс клиники в штампе на границе полночи и Нового года (3 таймзоны)", () => {
+			// 2026-12-31T20:30:00Z = 23:30 MSK (31.12) | 00:30 SAM (01.01) | 06:30 VLD (01.01)
+			const nyeInstant = "2026-12-31T20:30:00Z";
+			const msk = renderDigitalSignatureStampHtml({
+				...sampleUKEP,
+				signedAt: nyeInstant,
+				validFrom: nyeInstant,
+				timeZone: "Europe/Moscow",
+			});
+			const sam = renderDigitalSignatureStampHtml({
+				...sampleUKEP,
+				signedAt: nyeInstant,
+				validFrom: nyeInstant,
+				timeZone: "Europe/Samara",
+			});
+			const vld = renderDigitalSignatureStampHtml({
+				...sampleUKEP,
+				signedAt: nyeInstant,
+				validFrom: nyeInstant,
+				timeZone: "Asia/Vladivostok",
+			});
+
+			assert.ok(msk.includes("31.12.2026 23:30:00 (МСК)"));
+			assert.ok(msk.includes("с 31.12.2026"));
+			assert.ok(sam.includes("01.01.2027 00:30:00 (САМ)"));
+			assert.ok(sam.includes("с 01.01.2027"));
+			assert.ok(vld.includes("01.01.2027 06:30:00 (ВЛД)"));
+			assert.ok(vld.includes("с 01.01.2027"));
+		});
 	});
 });

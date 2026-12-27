@@ -28,7 +28,7 @@ export interface LocalizedA4BodyParams {
 
 /**
  * Projects Russian clinical document studio templates onto the selected patient
- * print locale (`en-US`, `ar-AE`, `de-DE`, `kk-KZ`, `uz-Latn-UZ`) so the A4 body
+ * print locale (`en-US`, `ar-AE`, `de-DE`, `es-ES`, `kk-KZ`, `uz-Latn-UZ`) so the A4 body
  * never mixes Russian legal boilerplate with Arabic/English headers and footers.
  */
 export function buildLocalizedA4DocumentBodyLines(

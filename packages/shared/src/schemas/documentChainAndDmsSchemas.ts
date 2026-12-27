@@ -671,7 +671,7 @@ export type DashboardSchemaData = {
 			dmsGuaranteeLetterNumber?: string | null | undefined;
 			dmsCoverageLimitKopecks?: number | null | undefined;
 			familyRelation?: string | null | undefined;
-			preferredLocale?: "ru-RU" | "en-US" | "kk-KZ" | "uz-Latn-UZ" | "de-DE" | "ar-AE" | null | undefined;
+			preferredLocale?: "ru-RU" | "en-US" | "kk-KZ" | "uz-Latn-UZ" | "de-DE" | "es-ES" | "ar-AE" | null | undefined;
 			consentSignatures?: Record<string, unknown> | null | undefined;
 			clinicalSafetyProfile?: Record<string, unknown> | null | undefined;
 			utmSource?: string | null | undefined;
@@ -1099,7 +1099,7 @@ export type DashboardSchemaDataInput = {
 			legalRepresentativePhone?: string | null | undefined;
 			familyRelation?: string | null | undefined;
 			preferredDocumentRecipient?: string | null | undefined;
-			preferredLocale?: "ru-RU" | "en-US" | "kk-KZ" | "uz-Latn-UZ" | "de-DE" | "ar-AE" | null | undefined;
+			preferredLocale?: "ru-RU" | "en-US" | "kk-KZ" | "uz-Latn-UZ" | "de-DE" | "es-ES" | "ar-AE" | null | undefined;
 			preferredAppointmentWeekdays?: number[] | undefined;
 			preferredAppointmentStart?: string | null | undefined;
 			preferredAppointmentEnd?: string | null | undefined;
