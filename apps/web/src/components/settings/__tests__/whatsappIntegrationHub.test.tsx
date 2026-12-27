@@ -8,6 +8,8 @@ import {
 	WhatsappSettingsPanel,
 } from "../WhatsappSettingsPanel.js";
 import { WhatsappInstanceConnectionCard } from "../whatsapp/WhatsappInstanceConnectionCard.js";
+import { WhatsappCloudApiSection } from "../whatsapp/WhatsappCloudApiSection.js";
+import { buildWhatsappWebhookUrl } from "../../../services/communicationsApi.js";
 import { onClinicEvent } from "../../../lib/clinicEventBus.js";
 import type { ToastEventDetail } from "../../GlobalToast.js";
 import type {
@@ -225,5 +227,92 @@ describe("WhatsappIntegrationHub UI Component Tests", () => {
 				Object.defineProperty(globalThis, "navigator", origDesc);
 			}
 		}
+	});
+
+	it("builds canonical WhatsApp webhook URL without clinic.example.com fallback and renders honest 503 QR not-configured state", () => {
+		const origWindow = (globalThis as Record<string, unknown>).window;
+		try {
+			delete (globalThis as Record<string, unknown>).window;
+			const relativeUrl = buildWhatsappWebhookUrl();
+			assert.equal(relativeUrl, "/api/whatsapp/webhook");
+			assert.equal(relativeUrl.includes("clinic.example.com"), false);
+			assert.equal(buildWhatsappWebhookUrl("https://my-clinic.ru///"), "https://my-clinic.ru/api/whatsapp/webhook");
+			(globalThis as Record<string, unknown>).window = { location: { origin: "https://app.dente.local" } };
+			assert.equal(buildWhatsappWebhookUrl(), "https://app.dente.local/api/whatsapp/webhook");
+		} finally {
+			if (origWindow === undefined) {
+				delete (globalThis as Record<string, unknown>).window;
+			} else {
+				(globalThis as Record<string, unknown>).window = origWindow;
+			}
+		}
+
+		const notCfgHtml = renderToStaticMarkup(
+			<WhatsappInstanceConnectionCard
+				connectedPhone={null}
+				deviceModel={null}
+				qrDataUrl={null}
+				pairingCode={null}
+				secondsLeft={0}
+				isPairingCodeMode={false}
+				phoneInput=""
+				isQrLoading={false}
+				qrNotConfiguredMessage="Подключение по QR не настроено — используйте Wazzup24, Green-API или официальный WhatsApp Business."
+				openQrStep={null}
+				onRefreshQr={() => {}}
+				onSwitchToCloudApi={() => {}}
+				onTogglePairingMode={() => {}}
+				onPhoneInputChange={() => {}}
+				onDisconnectQr={() => {}}
+				onToggleQrStep={() => {}}
+			/>,
+		);
+		assert.ok(notCfgHtml.includes('data-testid="whatsapp-qr-not-configured"'));
+		assert.ok(notCfgHtml.includes("Wazzup24"));
+		assert.ok(notCfgHtml.includes("Green-API"));
+		assert.ok(notCfgHtml.includes("Открыть официальный WhatsApp Business"));
+		assert.equal(notCfgHtml.includes("Обновление через 60 сек"), false);
+
+		const errHtml = renderToStaticMarkup(
+			<WhatsappInstanceConnectionCard
+				connectedPhone={null}
+				deviceModel={null}
+				qrDataUrl={null}
+				pairingCode={null}
+				secondsLeft={0}
+				isPairingCodeMode={false}
+				phoneInput=""
+				isQrLoading={false}
+				qrError="Временный сбой шлюза"
+				openQrStep={null}
+				onRefreshQr={() => {}}
+				onTogglePairingMode={() => {}}
+				onPhoneInputChange={() => {}}
+				onDisconnectQr={() => {}}
+				onToggleQrStep={() => {}}
+			/>,
+		);
+		assert.ok(errHtml.includes('data-testid="whatsapp-qr-error"'));
+		assert.ok(errHtml.includes("Повторить"));
+
+		const cloudHtml = renderToStaticMarkup(
+			<WhatsappCloudApiSection
+				phoneNumberIdDraft=""
+				onPhoneNumberIdChange={() => {}}
+				accessTokenDraft=""
+				onAccessTokenChange={() => {}}
+				wabaAccountIdDraft=""
+				onWabaAccountIdChange={() => {}}
+				webhookVerifyTokenDraft=""
+				onWebhookVerifyTokenChange={() => {}}
+				webhookUrl="https://my-clinic.ru/api/whatsapp/webhook"
+				onCopyWebhook={() => {}}
+				isTestingWaba={false}
+				wabaTestResult={null}
+				onTestWaba={() => {}}
+			/>,
+		);
+		assert.ok(cloudHtml.includes("Адрес входящих событий"));
+		assert.equal(cloudHtml.includes("Webhook URL"), false);
 	});
 });

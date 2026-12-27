@@ -7,6 +7,7 @@ import {
 	CIS_CURRENCY_CODES,
 	CIS_CURRENCY_CONFIGS,
 	type CisCurrencyCode,
+	type MinorUnitDigits,
 	type RegulatoryProfile,
 } from "@dental/shared";
 import { isPlainRecord } from "../../../../lib/apiResponseHandler";
@@ -111,8 +112,8 @@ export function isCisCountryCodeUi(val: string): val is CisCountryCodeUi {
 
 export interface ClinicCurrencySettingsDto {
 	readonly currencyCode: CisCurrencyCode;
-	readonly minorUnitDigits: 0 | 2;
-	readonly displayFractionDigits: 0 | 2;
+	readonly minorUnitDigits: MinorUnitDigits;
+	readonly displayFractionDigits: MinorUnitDigits;
 	readonly regulatoryProfile: RegulatoryProfile;
 	readonly currencyLocked: boolean;
 	readonly symbol: string;
@@ -174,8 +175,10 @@ export function parseClinicCurrencySettings(
 	const regulatoryProfile: RegulatoryProfile = isRegulatoryProfile(rawProfile)
 		? rawProfile
 		: cfg.defaultRegulatoryProfile;
-	const minorUnitDigits: 0 | 2 = raw.minorUnitDigits === 0 ? 0 : 2;
-	const displayFractionDigits: 0 | 2 = raw.displayFractionDigits === 0 ? 0 : 2;
+	const minorUnitDigits: MinorUnitDigits =
+		raw.minorUnitDigits === 0 ? 0 : raw.minorUnitDigits === 3 ? 3 : 2;
+	const displayFractionDigits: MinorUnitDigits =
+		raw.displayFractionDigits === 0 ? 0 : raw.displayFractionDigits === 3 ? 3 : 2;
 	return {
 		currencyCode,
 		minorUnitDigits,

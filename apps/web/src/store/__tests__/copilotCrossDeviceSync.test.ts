@@ -490,4 +490,38 @@ describe("08S-SYNC Web Cross-Device Copilot Sync & Offline Outbox", () => {
 			Reflect.set(globalThis, "localStorage", originalLocalStorage);
 		}
 	});
+
+	it("6. saveCopilotThreadsCapped and saveCopilotThreadMessagesCapped keep in-memory items when storage is unavailable or blocked", () => {
+		const originalLocalStorage = Reflect.get(globalThis, "localStorage");
+		const blockedStorage = {
+			get length() { return 0; },
+			key: () => null,
+			getItem: () => null,
+			setItem: () => {
+				const err = new Error("SecurityError: storage blocked");
+				err.name = "SecurityError";
+				throw err;
+			},
+			removeItem: () => {},
+		};
+		try {
+			Reflect.set(globalThis, "localStorage", undefined);
+			const t1 = { id: "t-1", title: "Первый", updatedAt: "10:00", messageCount: 0, pinned: false };
+			const t2 = { id: "t-2", title: "Второй", updatedAt: "10:01", messageCount: 0, pinned: false };
+			const keptNoStorage = saveCopilotThreadsCapped([t2, t1], { immediate: true, preserveThreadIds: ["t-2"] });
+			assert.equal(keptNoStorage.length, 2, "Unavailable storage must not drop unpinned threads from RAM");
+			const msgsKeptNoStorage = saveCopilotThreadMessagesCapped(
+				{ "t-1": [{ id: "m1", role: "user", text: "hi" }], "t-2": [{ id: "m2", role: "user", text: "yo" }] },
+				[t2, t1],
+				{ immediate: true, preserveThreadIds: ["t-2"] },
+			);
+			assert.equal(Object.keys(msgsKeptNoStorage).length, 2);
+
+			Reflect.set(globalThis, "localStorage", blockedStorage);
+			const keptBlocked = saveCopilotThreadsCapped([t2, t1], { immediate: true, preserveThreadIds: ["t-2"] });
+			assert.equal(keptBlocked.length, 2, "Blocked storage (SecurityError) must not drop unpinned threads from RAM");
+		} finally {
+			Reflect.set(globalThis, "localStorage", originalLocalStorage);
+		}
+	});
 });

@@ -107,7 +107,7 @@ export const AiAndVoiceSection: React.FC<AiAndVoiceSectionProps> = ({
 	const stripPhiRaw =
 		getEffectiveSettingValue?.("ai.privacy.mask_patient_phi") ??
 		getEffectiveSettingValue?.("ai.privacy.strip_phi");
-	const stripPhi = typeof stripPhiRaw === "boolean" ? stripPhiRaw : true;
+	const stripPhi = typeof stripPhiRaw === "boolean" ? stripPhiRaw : false;
 	const sttPriority = parseSttPriority(
 		getEffectiveSettingValue?.("ai.voice.stt_provider") ??
 			getEffectiveSettingValue?.("ai.voice.stt_priority"),
@@ -416,6 +416,8 @@ export const AiAndVoiceSection: React.FC<AiAndVoiceSectionProps> = ({
 						<div className="dente-ai-tabs-bar">
 							<DenteSegmented
 								size="sm"
+								fullWidth
+								mobileLayout="grid3"
 								ariaLabel="Уровень самостоятельности ассистента"
 								value={trustLevel}
 								onChange={handleTrustChange}

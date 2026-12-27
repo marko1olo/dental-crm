@@ -42,14 +42,18 @@ export const IncomingCallerFinancialStatus: React.FC<IncomingCallerFinancialStat
 						}`}
 					>
 						{hasDebt
-							? `-${financialSummary.formattedDebt || `${Math.abs(financialSummary.debtRub || financialSummary.balanceRub || 0)} ₽`}`
+							? financialSummary.formattedDebt
+								? `-${financialSummary.formattedDebt}`
+								: financialSummary.debtRub && financialSummary.debtRub > 0
+									? `-${Math.abs(financialSummary.debtRub)} ₽`
+									: "Есть задолженность"
 							: (financialSummary.formattedBalance || `${financialSummary.balanceRub || 0} ₽`)}
 					</span>
 				</div>
 				<div className="p-2.5 rounded-lg bg-[var(--paper-strong,var(--paper,#ffffff))] border border-[var(--line,#e2e8f0)]">
 					<span className="text-[10px] text-[var(--muted,#64748b)] block">Статус договора</span>
 					<span className="text-sm font-bold text-[var(--ink,#0f172a)]">
-						{isKnownPatient ? "Договор заключен" : "Без договора"}
+						{isKnownPatient ? "Проверьте в карте" : "Не оформлен"}
 					</span>
 				</div>
 			</div>

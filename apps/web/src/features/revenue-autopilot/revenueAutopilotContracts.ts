@@ -1,5 +1,9 @@
 import { z } from "zod";
 import {
+	getClinicWallClockParts,
+	resolveClinicTimeZone,
+} from "@dental/shared/time/clinicTime";
+import {
 	autopilotSequenceKindSchema,
 	autopilotSequenceStatusSchema,
 	callAiOutcomeSchema,
@@ -204,8 +208,29 @@ export const curatorBriefResponseSchema = z.object({
 	brief: curatorBriefDtoSchema,
 });
 
+export const messengerOverviewStatusSchema = z.enum([
+	"connected",
+	"pending_qr",
+	"configured",
+	"unconfigured",
+	"disabled",
+	"error",
+]);
+
 export const messengerOverviewChannelSchema = z.object({
-	id: z.string(),
+	id: z.string().min(1),
+	// Canonical GET /api/messengers/overview DTO fields
+	title: z.string().optional(),
+	shortBadge: z.string().optional(),
+	channel: z.string().optional(),
+	type: z.string().optional(),
+	status: messengerOverviewStatusSchema.optional(),
+	statusText: z.string().optional(),
+	statusColor: z.string().optional(),
+	details: z.string().optional(),
+	configTab: z.string().optional(),
+	updatedAt: z.string().nullable().optional(),
+	// Legacy test/client compatibility fields
 	label: z.string().optional(),
 	configured: z.boolean().optional(),
 	connected: z.boolean().optional(),
@@ -213,6 +238,113 @@ export const messengerOverviewChannelSchema = z.object({
 });
 
 export type MessengerOverviewChannelDto = z.infer<typeof messengerOverviewChannelSchema>;
+
+export type NormalizedMessengerChannelState = "connected" | "configured" | "error" | "disabled";
+
+export interface NormalizedMessengerChannelView {
+	readonly id: string;
+	readonly title: string;
+	readonly state: NormalizedMessengerChannelState;
+	readonly badgeLabel: string;
+	readonly badgeTone: "success" | "warning" | "danger" | "neutral";
+	readonly subtitle: string;
+}
+
+const CANONICAL_MESSENGER_TITLES_BY_ID: Readonly<Record<string, string>> = {
+	tg_bot: "Telegram-бот",
+	tg_account: "Telegram-аккаунт",
+	vk_group: "ВКонтакте (сообщество)",
+	vk_account: "ВКонтакте (личный)",
+	wa_phone: "WhatsApp (телефон)",
+	wa_waba: "WhatsApp Business",
+	max_bot: "MAX-бот",
+};
+
+function sanitizeMessengerSubtitle(raw: string | undefined): string {
+	if (!raw) return "";
+	return raw
+		.replace(/\bCallback\s+API\b/gi, "подтверждение сервера")
+		.replace(/\bMeta\s+Business\s+API\b/gi, "бизнес-канал WhatsApp")
+		.replace(/\bWABA\s*\(Cloud\)/gi, "WhatsApp Business")
+		.replace(/\bCloud\s+API\b/gi, "облачное подключение")
+		.replace(/\bGreen-?API\b/gi, "телефонный шлюз")
+		.replace(/\bBotFather\b/gi, "настройках бота")
+		.replace(/\bWebhooks?\b/gi, "адрес уведомлений")
+		.replace(/\bAPI\b/g, "подключение")
+		.replace(/\bTokens?\b/gi, "ключ доступа")
+		.replace(/Нужен\s+токен\s+бота/gi, "Нужен ключ подключения бота")
+		.replace(/Токен\s+привязан/gi, "Бот подключён")
+		.replace(/Ожидает\s+токен/gi, "Ожидает ключ доступа")
+		.replace(/(?<![\p{L}\p{N}_])токены?(?![\p{L}\p{N}_])/giu, "ключ доступа")
+		.replace(/\s{2,}/g, " ")
+		.trim();
+}
+
+export function normalizeMessengerOverviewChannel(
+	raw: MessengerOverviewChannelDto,
+): NormalizedMessengerChannelView {
+	const canonicalTitle = CANONICAL_MESSENGER_TITLES_BY_ID[raw.id];
+	const title =
+		canonicalTitle ??
+		(raw.label?.trim() || raw.title?.trim() || formatChannelRu(raw.channel || raw.id));
+
+	let state: NormalizedMessengerChannelState;
+	if (raw.status === "connected" || raw.connected === true) {
+		state = "connected";
+	} else if (raw.status === "error") {
+		state = "error";
+	} else if (
+		raw.status === "pending_qr" ||
+		raw.status === "configured" ||
+		raw.configured === true
+	) {
+		state = "configured";
+	} else {
+		state = "disabled";
+	}
+
+	const badgeLabel =
+		state === "connected"
+			? "Подключён"
+			: state === "error"
+				? "Ошибка"
+				: state === "configured"
+					? "Ожидает"
+					: "Не настроен";
+
+	const badgeTone: NormalizedMessengerChannelView["badgeTone"] =
+		state === "connected"
+			? "success"
+			: state === "error"
+				? "danger"
+				: state === "configured"
+					? "warning"
+					: "neutral";
+
+	const cleanStatusText = sanitizeMessengerSubtitle(raw.statusText);
+	const cleanDetails = sanitizeMessengerSubtitle(raw.details);
+	const cleanSummary = sanitizeMessengerSubtitle(raw.summary);
+	const subtitle =
+		cleanDetails ||
+		cleanSummary ||
+		cleanStatusText ||
+		(state === "connected"
+			? "Канал активен"
+			: state === "error"
+				? "Проверьте ключ и подключение"
+				: state === "configured"
+					? "Завершите подключение в настройках"
+					: "Не настроен");
+
+	return {
+		id: raw.id,
+		title,
+		state,
+		badgeLabel,
+		badgeTone,
+		subtitle,
+	};
+}
 
 export const resolvedAutopilotSettingsSchema = z.object({
 	ok: z.boolean().optional(),
@@ -308,6 +440,7 @@ export function formatHandoffStatusRu(status: ClinicalHandoffDto["status"] | str
 export interface PatientAutopilotContextDto {
 	readonly activeSequence: AutopilotSequenceDto | null;
 	readonly serviceConsentGranted: boolean;
+	readonly serviceConsentStatus?: "granted" | "revoked" | "unknown" | undefined;
 	readonly marketingConsentGranted: boolean;
 }
 
@@ -588,7 +721,10 @@ export function formatAttributionChannelRu(channel: string): string {
 	}
 }
 
-export function formatDateRu(iso: string | null | undefined): string {
+export function formatDateRu(
+	iso: string | null | undefined,
+	clinicTimezone?: string | null,
+): string {
 	if (!iso) return "—";
 	const parsed = Date.parse(iso);
 	if (!Number.isFinite(parsed)) return "—";
@@ -596,10 +732,14 @@ export function formatDateRu(iso: string | null | undefined): string {
 		day: "2-digit",
 		month: "2-digit",
 		year: "numeric",
+		timeZone: resolveClinicTimeZone(clinicTimezone),
 	});
 }
 
-export function formatDateTimeRu(iso: string | null | undefined): string {
+export function formatDateTimeRu(
+	iso: string | null | undefined,
+	clinicTimezone?: string | null,
+): string {
 	if (!iso) return "—";
 	const parsed = Date.parse(iso);
 	if (!Number.isFinite(parsed)) return "—";
@@ -608,26 +748,35 @@ export function formatDateTimeRu(iso: string | null | undefined): string {
 		month: "2-digit",
 		hour: "2-digit",
 		minute: "2-digit",
+		timeZone: resolveClinicTimeZone(clinicTimezone),
 	});
 }
 
-export function formatTimeSlotRangeRu(startsAt: string, endsAt: string): string {
+export function formatTimeSlotRangeRu(
+	startsAt: string,
+	endsAt: string,
+	clinicTimezone?: string | null,
+): string {
 	const startMs = Date.parse(startsAt);
 	const endMs = Date.parse(endsAt);
 	if (!Number.isFinite(startMs)) return "—";
+	const timeZone = resolveClinicTimeZone(clinicTimezone);
 	const startDate = new Date(startMs);
 	const dayStr = startDate.toLocaleDateString("ru-RU", {
 		day: "2-digit",
 		month: "2-digit",
+		timeZone,
 	});
 	const startTime = startDate.toLocaleTimeString("ru-RU", {
 		hour: "2-digit",
 		minute: "2-digit",
+		timeZone,
 	});
 	if (!Number.isFinite(endMs)) return `${dayStr}, ${startTime}`;
 	const endTime = new Date(endMs).toLocaleTimeString("ru-RU", {
 		hour: "2-digit",
 		minute: "2-digit",
+		timeZone,
 	});
 	return `${dayStr}, ${startTime}–${endTime}`;
 }
@@ -655,8 +804,10 @@ export function isWithinQuietHours(
 	quietStart: string,
 	quietEnd: string,
 	now = new Date(),
+	clinicTimezone?: string | null,
 ): boolean {
-	const currentMinutes = now.getHours() * 60 + now.getMinutes();
+	const wallClock = getClinicWallClockParts(now, resolveClinicTimeZone(clinicTimezone));
+	const currentMinutes = wallClock.hour * 60 + wallClock.minute;
 	const startMin = parseMinutesOfDay(quietStart, 21 * 60);
 	const endMin = parseMinutesOfDay(quietEnd, 9 * 60);
 	if (startMin === endMin) return false;
@@ -671,6 +822,7 @@ export function resolveAutopilotMasterStatus(params: {
 	readonly quietHoursStart: string;
 	readonly quietHoursEnd: string;
 	readonly now?: Date | undefined;
+	readonly clinicTimezone?: string | null | undefined;
 }): {
 	readonly state: "active" | "quiet" | "paused";
 	readonly label: string;
@@ -683,7 +835,14 @@ export function resolveAutopilotMasterStatus(params: {
 			tone: "neutral",
 		};
 	}
-	if (isWithinQuietHours(params.quietHoursStart, params.quietHoursEnd, params.now)) {
+	if (
+		isWithinQuietHours(
+			params.quietHoursStart,
+			params.quietHoursEnd,
+			params.now,
+			params.clinicTimezone,
+		)
+	) {
 		return {
 			state: "quiet",
 			label: `Тихие часы (до ${params.quietHoursEnd})`,
@@ -710,5 +869,27 @@ export function formatPortalStatusRu(status: string | null | undefined): string 
 			return "Ссылка отправлена, ещё не открыта";
 		default:
 			return "Смета на портал не отправлялась";
+	}
+}
+
+export function formatOutboxStatusRu(status: string | null | undefined): string {
+	switch (status) {
+		case "queued":
+		case "pending":
+			return "в очереди";
+		case "sending":
+			return "отправляется";
+		case "sent":
+			return "отправлено";
+		case "delivered":
+			return "доставлено";
+		case "failed":
+			return "ошибка отправки";
+		case "cancelled":
+			return "отменено";
+		case "suppressed":
+			return "пропущено";
+		default:
+			return "в работе";
 	}
 }

@@ -1,5 +1,5 @@
 import React from "react";
-import { Check, RefreshCw, Send, Shield } from "lucide-react";
+import { Check, RefreshCw, Shield } from "lucide-react";
 import { DenteButton } from "../../ui";
 import { isWhatsappSettingsSaveDisabled } from "./utils.js";
 
@@ -124,98 +124,11 @@ export function WhatsappActionsBar({
 			<div className="messenger-setup-guide">
 				<Shield size={14} aria-hidden="true" />
 				<p>
-					<strong>Как подключить WhatsApp:</strong> Зайдите в{" "}
-					<a
-						href="https://business.facebook.com"
-						target="_blank"
-						rel="noopener noreferrer"
-					>
-						Meta Business Console
-					</a>{" "}
-					→ WhatsApp → API Setup. Скопируйте Phone Number ID и System User
-					Token. Вставьте Webhook URL выше в поле Callback URL в Meta. Укажите
-					Verify Token — тот же, что вы ввели выше.
+					<strong>Как подключить WhatsApp:</strong> откройте кабинет Meta для бизнеса,
+					перейдите в раздел настроек WhatsApp и скопируйте идентификатор номера телефона
+					и постоянный ключ доступа. Вставьте адрес входящих событий выше в поле адреса
+					уведомлений и укажите тот же проверочный ключ.
 				</p>
-			</div>
-
-			{/* Telegram Bot Reference Section */}
-			<div
-				className="telegram-bot-reference-card"
-				data-testid="telegram-bot-card"
-				style={{
-					display: "flex",
-					flexDirection: "column",
-					gap: "8px",
-					padding: "12px 14px",
-					background: "var(--paper-soft)",
-					border: "1px solid var(--line)",
-					borderRadius: "8px",
-					fontSize: "12px",
-					marginTop: "16px",
-				}}
-			>
-				<div
-					style={{
-						display: "flex",
-						alignItems: "center",
-						justifyContent: "space-between",
-					}}
-				>
-					<div
-						style={{
-							display: "flex",
-							alignItems: "center",
-							gap: "8px",
-							fontWeight: 600,
-						}}
-					>
-						<Send size={15} className="text-sky-600" />
-						<span>Telegram Bot клиники (Уведомления и вызов персонала)</span>
-					</div>
-					<span
-						style={{
-							padding: "2px 8px",
-							borderRadius: "10px",
-							fontSize: "11px",
-							fontWeight: 500,
-							background: "rgba(16, 185, 129, 0.1)",
-							color: "var(--success, green)",
-							border: "1px solid rgba(16, 185, 129, 0.3)",
-						}}
-					>
-						Вебхук активен
-					</span>
-				</div>
-
-				<div
-					style={{
-						display: "grid",
-						gridTemplateColumns: "repeat(auto-fit, minmax(200px, 1fr))",
-						gap: "8px",
-					}}
-				>
-					<div>
-						<span style={{ color: "var(--muted)", fontSize: "11px" }}>
-							Имя бота (@username):
-						</span>
-						<div style={{ fontWeight: 600, color: "var(--ink)" }}>
-							@DenteClinicBot
-						</div>
-					</div>
-					<div>
-						<span style={{ color: "var(--muted)", fontSize: "11px" }}>
-							Токен доступа (BotFather):
-						</span>
-						<div style={{ fontFamily: "monospace", fontSize: "11px" }}>
-							7189402914:AAHq_...configured
-						</div>
-					</div>
-				</div>
-
-				<div style={{ fontSize: "11px", color: "var(--muted)" }}>
-					Используется для мгновенных push-уведомлений докторам у кресла, экстренных
-					вызовов ассистента и отправки фискальных чеков пациентам.
-				</div>
 			</div>
 		</div>
 	);

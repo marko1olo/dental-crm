@@ -233,6 +233,7 @@ describe("Revenue Autopilot Cockpit (R6) UI & API contracts", () => {
 				isRefreshing: false,
 				onToggleMaster: noop,
 				onRefresh: noop,
+				onRunGrowthTick: noop,
 			}),
 		);
 		const kpiHtml = renderToStaticMarkup(
@@ -274,7 +275,7 @@ describe("Revenue Autopilot Cockpit (R6) UI & API contracts", () => {
 			) ?? []
 		).length;
 		assert.equal(primaryCount, 1, "На экране должен быть ровно 1 Primary CTA");
-		assert.ok(combined.includes("Заработано в кассе"));
+		assert.ok(combined.includes("В кассе"));
 		assert.ok(combined.includes("Потенциал в работе"));
 		assert.ok(combined.includes("Фактические оплаты за вычетом возвратов"));
 		assert.ok(combined.includes("Закрыто окон отмен"));
@@ -461,9 +462,52 @@ describe("Revenue Autopilot Cockpit (R6) UI & API contracts", () => {
 
 		assert.ok(paneHtml.includes('data-testid="chat-context-autopilot-card"'));
 		assert.ok(paneHtml.includes("Автопилот и согласия"));
+		assert.ok(paneHtml.includes("Сервис: Не проверено"));
+		assert.equal(paneHtml.includes("Сервис: Разрешён"), false);
 		assert.ok(paneHtml.includes('data-testid="chat-context-reply-hint-card"'));
 		assert.ok(paneHtml.includes("Вставить в ответ"));
 		assertNoDevJargon(paneHtml);
+	});
+
+	it("6b. 152-FZ fail-closed: 403 and malformed consents never mark serviceConsentGranted=true", async () => {
+		const originalFetch = globalThis.fetch;
+		try {
+			globalThis.fetch = async (input) => {
+				const url = typeof input === "string" ? input : input.toString();
+				if (url.includes("/api/revenue/autopilot/sequences")) {
+					return new Response(JSON.stringify({ items: [] }), {
+						status: 200,
+						headers: { "Content-Type": "application/json" },
+					});
+				}
+				return new Response(JSON.stringify({ message: "Forbidden" }), {
+					status: 403,
+					headers: { "Content-Type": "application/json" },
+				});
+			};
+			const ctx403 = await fetchPatientAutopilotContext("pat-403");
+			assert.equal(ctx403.serviceConsentGranted, false);
+			assert.equal(ctx403.serviceConsentStatus, "unknown");
+
+			globalThis.fetch = async (input) => {
+				const url = typeof input === "string" ? input : input.toString();
+				if (url.includes("/api/revenue/autopilot/sequences")) {
+					return new Response(JSON.stringify({ items: [] }), {
+						status: 200,
+						headers: { "Content-Type": "application/json" },
+					});
+				}
+				return new Response(JSON.stringify({ consents: "broken-not-array" }), {
+					status: 200,
+					headers: { "Content-Type": "application/json" },
+				});
+			};
+			const ctxBad = await fetchPatientAutopilotContext("pat-bad");
+			assert.equal(ctxBad.serviceConsentGranted, false);
+			assert.equal(ctxBad.serviceConsentStatus, "unknown");
+		} finally {
+			globalThis.fetch = originalFetch;
+		}
 	});
 
 	it("7. IntegrationsSection mounts autopilot tab and routes SETTINGS_REGISTRY filter cleanly", () => {

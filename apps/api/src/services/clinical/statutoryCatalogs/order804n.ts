@@ -106,7 +106,7 @@ export const STATUTORY_804N_CATALOG: readonly Statutory804nItem[] = [
 		requiresXrayProof: true,
 	},
 	{
-		code: "A16.07.004",
+		code: "A11.07.027",
 		name: "Наложение девитализирующей пасты (неотложная помощь при пульпите)",
 		category: "therapy",
 		defaultPriceRub: 1500,

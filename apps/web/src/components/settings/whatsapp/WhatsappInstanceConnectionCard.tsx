@@ -9,7 +9,7 @@ import {
 	Unlink,
 } from "lucide-react";
 import { showToast } from "../../GlobalToast.js";
-import { copyToClinicClipboard, DenteButton, DenteInput } from "../../ui";
+import { copyToClinicClipboard, DenteButton, DenteInput, DenteStatusBanner } from "../../ui";
 import { WhatsappQrInstructionsAccordion } from "./WhatsappQrInstructionsAccordion.js";
 import type { QrProvider } from "./types.js";
 
@@ -22,9 +22,12 @@ export interface WhatsappInstanceConnectionCardProps {
 	isPairingCodeMode: boolean;
 	phoneInput: string;
 	isQrLoading: boolean;
+	qrNotConfiguredMessage?: string | null | undefined;
+	qrError?: string | null | undefined;
 	openQrStep: number | null;
 	qrProvider?: QrProvider;
 	onRefreshQr: () => void;
+	onSwitchToCloudApi?: (() => void) | undefined;
 	onTogglePairingMode: (enabled: boolean) => void;
 	onPhoneInputChange: (phone: string) => void;
 	onDisconnectQr: () => void;
@@ -42,9 +45,12 @@ export function WhatsappInstanceConnectionCard({
 	isPairingCodeMode,
 	phoneInput,
 	isQrLoading,
+	qrNotConfiguredMessage = null,
+	qrError = null,
 	openQrStep,
 	qrProvider = "green_api",
 	onRefreshQr,
+	onSwitchToCloudApi,
 	onTogglePairingMode,
 	onPhoneInputChange,
 	onDisconnectQr,
@@ -105,6 +111,18 @@ export function WhatsappInstanceConnectionCard({
 						<Check size={16} />
 						<span>Подключено: {connectedPhone}</span>
 					</div>
+				) : qrNotConfiguredMessage ? (
+					<div
+						style={{
+							display: "flex",
+							alignItems: "center",
+							gap: "6px",
+							color: "var(--muted)",
+							fontSize: "12px",
+						}}
+					>
+						<span>QR-шлюз не настроен</span>
+					</div>
 				) : (
 					<div
 						style={{
@@ -124,7 +142,7 @@ export function WhatsappInstanceConnectionCard({
 								display: "inline-block",
 							}}
 						/>
-						<span>Ожидание сканирования...</span>
+						<span>{qrError ? "Ошибка загрузки QR" : "Ожидание сканирования"}</span>
 					</div>
 				)}
 			</div>
@@ -178,6 +196,56 @@ export function WhatsappInstanceConnectionCard({
 					>
 						<span>Отвязать устройство</span>
 					</DenteButton>
+				</div>
+			) : qrNotConfiguredMessage ? (
+				<div className="space-y-3" data-testid="whatsapp-qr-not-configured">
+					<DenteStatusBanner
+						tone="info"
+						message="Подключение по QR не настроено"
+						detail={qrNotConfiguredMessage}
+					/>
+					<div className="flex flex-wrap gap-2">
+						{onSwitchToCloudApi ? (
+							<DenteButton
+								type="button"
+								variant="secondary"
+								size="sm"
+								onClick={onSwitchToCloudApi}
+							>
+								<span>Открыть официальный WhatsApp Business</span>
+							</DenteButton>
+						) : null}
+						<DenteButton
+							type="button"
+							variant="ghost"
+							size="sm"
+							onClick={onRefreshQr}
+							loading={isQrLoading}
+							leftIcon={<RefreshCw size={12} />}
+						>
+							<span>Проверить снова</span>
+						</DenteButton>
+					</div>
+				</div>
+			) : qrError ? (
+				<div className="space-y-3" data-testid="whatsapp-qr-error">
+					<DenteStatusBanner
+						tone="warning"
+						message="Не удалось получить QR-код"
+						detail={qrError}
+					/>
+					<div className="flex flex-wrap gap-2">
+						<DenteButton
+							type="button"
+							variant="secondary"
+							size="sm"
+							onClick={onRefreshQr}
+							loading={isQrLoading}
+							leftIcon={<RefreshCw size={12} />}
+						>
+							<span>Повторить</span>
+						</DenteButton>
+					</div>
 				</div>
 			) : (
 				/* Сетка QR и инструкций */

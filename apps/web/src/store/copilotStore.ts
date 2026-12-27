@@ -108,7 +108,6 @@ export function saveCopilotThreadMessagesCapped(
 		return pruned;
 	}
 
-	logger.warn("[copilotStore] Storage quota reached saving copilot thread messages, trimming oldest unpinned histories");
 	const dropOrder = [...keptThreads]
 		.reverse()
 		.map((t) => t.id)
@@ -117,21 +116,28 @@ export function saveCopilotThreadMessagesCapped(
 	for (const id of dropOrder) {
 		delete working[id];
 		if (safeLocalStorageSetJson(COPILOT_THREAD_MESSAGES_STORAGE_KEY, working, immediate)) {
+			logger.warn("[copilotStore] Storage quota reached saving copilot thread messages, trimmed oldest unpinned histories");
 			return working;
 		}
 	}
-	const pinnedOrActive: Record<string, CopilotMessage[]> = {};
-	for (const [id, msgs] of Object.entries(working)) {
-		if (pinnedSet.has(id) || preserveSet.has(id)) {
-			pinnedOrActive[id] = msgs;
+	if (dropOrder.length === 0) {
+		const pinnedOrActive: Record<string, CopilotMessage[]> = {};
+		for (const [id, msgs] of Object.entries(working)) {
+			if (pinnedSet.has(id) || preserveSet.has(id)) {
+				pinnedOrActive[id] = msgs;
+			}
+		}
+		if (safeLocalStorageSetJson(COPILOT_THREAD_MESSAGES_STORAGE_KEY, pinnedOrActive, immediate)) {
+			logger.warn("[copilotStore] Storage quota reached saving copilot thread messages, kept pinned/active histories only", {
+				count: Object.keys(pinnedOrActive).length,
+			});
+			return pinnedOrActive;
 		}
 	}
-	if (!safeLocalStorageSetJson(COPILOT_THREAD_MESSAGES_STORAGE_KEY, pinnedOrActive, immediate)) {
-		logger.warn("[copilotStore] Failed persisting pinned/active copilot thread messages", {
-			count: Object.keys(pinnedOrActive).length,
-		});
-	}
-	return pinnedOrActive;
+	logger.warn("[copilotStore] Failed persisting copilot thread messages (storage unavailable/full); keeping in-memory histories", {
+		count: Object.keys(pruned).length,
+	});
+	return pruned;
 }
 
 export function saveCopilotThreadsCapped(
@@ -147,26 +153,38 @@ export function saveCopilotThreadsCapped(
 	const preserveThreadIds = options?.preserveThreadIds ?? [];
 	const preserveSet = new Set(preserveThreadIds.filter(Boolean));
 	const nextThreads = capCopilotThreads(threads, maxUnpinned, preserveThreadIds);
-	const saved = safeLocalStorageSetJson(COPILOT_THREADS_STORAGE_KEY, nextThreads, immediate);
-	if (saved) return nextThreads;
+	if (safeLocalStorageSetJson(COPILOT_THREADS_STORAGE_KEY, nextThreads, immediate)) {
+		return nextThreads;
+	}
 
-	// If even safeLocalStorageSetJson failed (e.g. strict quota / unserializable / blocked storage),
-	// progressively drop the oldest unpinned, non-preserved threads while keeping pinned & active threads intact.
-	logger.warn("[copilotStore] Storage quota reached saving copilot threads, trimming unpinned threads");
+	// Trim in-memory list ONLY when persistence succeeds with a smaller snapshot;
+	// if storage is unavailable/blocked, preserve all in-memory threads for the session.
 	const protectedThreads = nextThreads.filter((t) => t.pinned || preserveSet.has(t.id));
 	let unpinned = nextThreads.filter((t) => !t.pinned && !preserveSet.has(t.id));
+	let triedProtectedOnly = unpinned.length === 0;
 	while (unpinned.length > 0) {
 		unpinned = unpinned.slice(0, Math.floor(unpinned.length / 2));
+		if (unpinned.length === 0) triedProtectedOnly = true;
 		const candidate = [...protectedThreads, ...unpinned];
 		if (safeLocalStorageSetJson(COPILOT_THREADS_STORAGE_KEY, candidate, immediate)) {
+			logger.warn("[copilotStore] Storage quota reached saving copilot threads, trimmed unpinned threads", {
+				before: nextThreads.length,
+				after: candidate.length,
+			});
 			return candidate;
 		}
 	}
-	const protectedSaved = safeLocalStorageSetJson(COPILOT_THREADS_STORAGE_KEY, protectedThreads, immediate);
-	if (!protectedSaved) {
-		logger.warn("[copilotStore] Failed persisting protected copilot threads", { count: protectedThreads.length });
+	if (!triedProtectedOnly && safeLocalStorageSetJson(COPILOT_THREADS_STORAGE_KEY, protectedThreads, immediate)) {
+		logger.warn("[copilotStore] Storage quota reached saving copilot threads, kept protected threads only", {
+			before: nextThreads.length,
+			after: protectedThreads.length,
+		});
+		return protectedThreads;
 	}
-	return protectedThreads;
+	logger.warn("[copilotStore] Failed persisting copilot threads (storage unavailable/full); keeping in-memory threads", {
+		count: nextThreads.length,
+	});
+	return nextThreads;
 }
 
 function resolveCopilotClinicTimezone(): string {

@@ -70,6 +70,26 @@ export async function fetchCuratorQueueFromServer(
 	}
 }
 
+function patchCuratorStageRaw(
+	body: {
+		readonly patientId: string;
+		readonly treatmentPlanId: string;
+		readonly stage: CuratorFunnelStage;
+		readonly notes?: string | undefined;
+	},
+	fetchImpl: typeof fetch = fetch,
+): Promise<Response> {
+	return fetchImpl("/api/analytics/curators/stage", {
+		method: "PATCH",
+		headers: {
+			"Content-Type": "application/json",
+			"Idempotency-Key": generateUuidV7(),
+			...denteClinicalMutationHeaders(),
+		},
+		body: JSON.stringify(body),
+	});
+}
+
 export async function persistCuratorNoteToServer(
 	params: {
 		readonly patientId: string;
@@ -81,20 +101,15 @@ export async function persistCuratorNoteToServer(
 ): Promise<{ readonly ok: boolean; readonly trimmedNotes: string }> {
 	const trimmedNotes = params.notes.trim();
 	try {
-		const res = await fetchImpl("/api/analytics/curators/stage", {
-			method: "PATCH",
-			headers: {
-				"Content-Type": "application/json",
-				"Idempotency-Key": generateUuidV7(),
-				...denteClinicalMutationHeaders(),
-			},
-			body: JSON.stringify({
+		const res = await patchCuratorStageRaw(
+			{
 				patientId: params.patientId,
 				treatmentPlanId: params.treatmentPlanId,
 				stage: params.stage,
 				notes: trimmedNotes,
-			}),
-		});
+			},
+			fetchImpl,
+		);
 		if (!res.ok) {
 			throw new Error(`Note persistence rejected (${res.status})`);
 		}
@@ -153,14 +168,10 @@ export function useCuratorDashboardData(initialError?: string | null) {
 
 	const advanceStage = useCallback(async (patientId: string, treatmentPlanId: string, nextStage: CuratorFunnelStage) => {
 		try {
-			const res = await fetch("/api/analytics/curators/stage", {
-				method: "PATCH",
-				headers: {
-					"Content-Type": "application/json",
-					"Idempotency-Key": generateUuidV7(),
-					...denteClinicalMutationHeaders(),
-				},
-				body: JSON.stringify({ patientId, treatmentPlanId, stage: nextStage }),
+			const res = await patchCuratorStageRaw({
+				patientId,
+				treatmentPlanId,
+				stage: nextStage,
 			});
 			if (!res.ok) {
 				const fallbackRes = await updatePatientAdministrativeProfileRawRequest(

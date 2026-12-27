@@ -6,6 +6,7 @@ import { TelephonyHeaderCapsule } from "../headerCapsule/TelephonyHeaderCapsule"
 import { TelephonySoftphonePopover } from "../headerCapsule/TelephonySoftphonePopover";
 import { IncomingCallCapsuleBar } from "../incomingCallPopupModules/IncomingCallCapsuleBar";
 import { IncomingCallerCardCompact } from "../incomingCallerCard/IncomingCallerCardCompact";
+import { IncomingCallerFinancialStatus } from "../incomingCallerCard/IncomingCallerFinancialStatus";
 import { useTelephonyStore } from "../../../store/telephonyStore";
 
 import { createMockIncomingCallController } from "./telephonyTestFixtures";
@@ -130,5 +131,48 @@ describe("Telephony Ambient Header Capsule & Dynamic Island Suite (Mandates 8e, 
 		assert.ok(html.includes("Аванс:"), "Must render advance label");
 		assert.ok(html.includes("+15") && html.includes("₽"), "Must render single plus with advance balance");
 		assert.ok(!html.includes("++"), "Must strictly prevent double plus ++");
+	});
+
+	it("8. IncomingCallerCard never paints positive advance balanceRub as debt and never fakes signed contract", () => {
+		const summary = {
+			balanceRub: 20000,
+			formattedBalance: "+20 000 ₽",
+			hasDebt: true,
+			debtRub: 0,
+			formattedDebt: "",
+			hasInsurance: false,
+			insuranceName: null,
+			policyNumber: null,
+		};
+		const compactHtml = renderToString(
+			<IncomingCallerCardCompact
+				callerName="Петрова Мария"
+				formattedPhone="+7 (916) 000-00-01"
+				initials="ПМ"
+				avatarColors={{ bg: "#0d9488", text: "#ffffff" }}
+				isKnownPatient={true}
+				resolvedCategory="Постоянный"
+				hasDebt={true}
+				hasDms={false}
+				financialSummary={summary}
+				somaticAlerts={[]}
+				allergyAlerts={[]}
+				acutePainAlerts={[]}
+			/>,
+		);
+		assert.equal(compactHtml.includes("20000"), false, "Must NOT display positive advance as debt");
+		assert.ok(compactHtml.includes("уточните в карте"));
+
+		const statusHtml = renderToString(
+			<IncomingCallerFinancialStatus
+				financialSummary={summary}
+				isKnownPatient={true}
+				hasDebt={true}
+				hasDms={false}
+			/>,
+		);
+		assert.equal(statusHtml.includes("-20000"), false, "Must NOT render negative advance as debt");
+		assert.equal(statusHtml.includes("Договор заключен"), false, "Must NOT fake contract status from isKnownPatient");
+		assert.ok(statusHtml.includes("Проверьте в карте"));
 	});
 });

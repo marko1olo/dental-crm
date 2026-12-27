@@ -594,11 +594,28 @@ export const PatientChatContextPane: React.FC<PatientChatContextPaneProps> = ({
 					</div>
 
 					<div className="flex flex-wrap gap-1.5">
-						<DenteBadge
-							tone={autopilotContext?.serviceConsentGranted === false ? "warning" : "success"}
-						>
-							Сервис: {autopilotContext?.serviceConsentGranted === false ? "Отозвано" : "Разрешён"}
-						</DenteBadge>
+						{(() => {
+							const consentState =
+								autopilotContext?.serviceConsentStatus ??
+								(autopilotContext
+									? autopilotContext.serviceConsentGranted
+										? "granted"
+										: "revoked"
+									: "unknown");
+							const tone =
+								consentState === "granted"
+									? "success"
+									: consentState === "revoked"
+										? "warning"
+										: "neutral";
+							const label =
+								consentState === "granted"
+									? "Сервис: Согласие есть"
+									: consentState === "revoked"
+										? "Сервис: Отозвано"
+										: "Сервис: Не проверено";
+							return <DenteBadge tone={tone}>{label}</DenteBadge>;
+						})()}
 						<DenteBadge
 							tone={autopilotContext?.marketingConsentGranted ? "success" : "neutral"}
 						>

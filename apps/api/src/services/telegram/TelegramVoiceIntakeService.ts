@@ -22,6 +22,7 @@ import {
 	patients,
 } from "../../db/schema.js";
 import {
+	MAX_TELEGRAM_FILE_BYTES,
 	downloadTelegramFile,
 	getTelegramFile,
 	sendTelegramTextMessage,
@@ -288,9 +289,8 @@ export class TelegramVoiceIntakeService {
 			};
 		}
 
-		// Защита от переполнения памяти и DoS: ограничение размера голосового файла до 25 МБ
-		const MAX_VOICE_FILE_SIZE = 25 * 1024 * 1024;
-		if (fileInfo.fileSize && fileInfo.fileSize > MAX_VOICE_FILE_SIZE) {
+		// Защита от переполнения памяти и лимита публичного Telegram Bot API (getFile = 20 МБ; больше — только на собственном Bot API Server).
+		if (fileInfo.fileSize && fileInfo.fileSize > MAX_TELEGRAM_FILE_BYTES) {
 			return {
 				ok: false,
 				symptoms: { categories: [], keywordsFound: [], hasSymptomSignal: false },
@@ -303,7 +303,7 @@ export class TelegramVoiceIntakeService {
 				},
 				isEmergency: false,
 				responseScreen: {
-					text: "Голосовое сообщение превышает допустимый размер (25 МБ). Пожалуйста, запишите более короткое сообщение или напишите нам текстом.",
+					text: "Голосовое сообщение больше 20 МБ — запишите более короткое или напишите текстом.",
 					replyMarkup: {
 						inline_keyboard: [
 							[{ text: "📞 Позвонить администратору", callback_data: "triage:human_request" }],
@@ -320,7 +320,10 @@ export class TelegramVoiceIntakeService {
 			filePath: fileInfo.filePath,
 		});
 
-		if (downloadResult.ok && downloadResult.buffer.length > MAX_VOICE_FILE_SIZE) {
+		if (
+			(!downloadResult.ok && downloadResult.error.includes("20 МБ")) ||
+			(downloadResult.ok && downloadResult.buffer.length > MAX_TELEGRAM_FILE_BYTES)
+		) {
 			return {
 				ok: false,
 				symptoms: { categories: [], keywordsFound: [], hasSymptomSignal: false },
@@ -333,7 +336,7 @@ export class TelegramVoiceIntakeService {
 				},
 				isEmergency: false,
 				responseScreen: {
-					text: "Голосовое сообщение превышает допустимый размер (25 МБ). Пожалуйста, запишите более короткое сообщение или напишите нам текстом.",
+					text: "Голосовое сообщение больше 20 МБ — запишите более короткое или напишите текстом.",
 					replyMarkup: {
 						inline_keyboard: [
 							[{ text: "📞 Позвонить администратору", callback_data: "triage:human_request" }],

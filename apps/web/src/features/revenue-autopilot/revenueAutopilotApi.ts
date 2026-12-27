@@ -9,6 +9,7 @@ import {
 	denteClinicalReadHeaders,
 } from "../../lib/denteRequestHeaders";
 import { fetchPatientConsents } from "../../components/documents/services/documentsApiClient";
+import { clientLogger } from "../../services/logging/clientLogger";
 import { saveSettingsBatchRawRequest } from "../../services/settingsApi";
 import {
 	AUTOPILOT_SETTINGS_KEYS,
@@ -635,6 +636,10 @@ export async function fetchPatientAutopilotContext(
 			if (consentErr instanceof HttpResponseError && consentErr.status >= 500) {
 				throw new HttpResponseError("Сервис согласий временно недоступен", consentErr.status);
 			}
+			clientLogger.warn("[revenueAutopilotApi] fetchPatientConsents failed; marking service consent unknown", {
+				patientId,
+				error: consentErr instanceof Error ? consentErr.message : String(consentErr),
+			});
 			return null;
 		}),
 	]);
@@ -648,23 +653,34 @@ export async function fetchPatientAutopilotContext(
 	const activeSequence =
 		sequencesData.items.find((seq) => seq.patientId === patientId) ?? null;
 
-	let serviceConsentGranted = true;
+	// Fail-closed (152-ФЗ): отсутствие ответа или невалидная схема согласий не считаются разрешением.
+	let serviceConsentGranted = false;
+	let serviceConsentStatus: "granted" | "revoked" | "unknown" = "unknown";
 	let marketingConsentGranted = false;
 	if (consentsResult) {
 		const consentsParsed = patientConsentsResponseSchema.safeParse(consentsResult);
-		const items = consentsParsed.success ? consentsParsed.data.consents : [];
-		for (const item of items) {
-			const kind = (item.kind ?? item.consentKind ?? "").toLowerCase();
-			const scope = (item.scope ?? "").toLowerCase();
-			const status = (item.status ?? item.state ?? "").toLowerCase();
-			const isGranted = status === "granted" || status === "signed" || status === "active";
-			const isRevoked = status === "revoked" || status === "declined" || status === "withdrawn";
-			if (kind.includes("marketing") || scope === "marketing") {
-				if (isGranted) marketingConsentGranted = true;
-				if (isRevoked) marketingConsentGranted = false;
-			}
-			if (scope === "service" && isRevoked) {
-				serviceConsentGranted = false;
+		if (!consentsParsed.success) {
+			clientLogger.warn("[revenueAutopilotApi] Invalid patient consents payload; marking consent unknown", {
+				patientId,
+				issues: consentsParsed.error.issues.length,
+			});
+		} else {
+			serviceConsentStatus = "granted";
+			serviceConsentGranted = true;
+			for (const item of consentsParsed.data.consents) {
+				const kind = (item.kind ?? item.consentKind ?? "").toLowerCase();
+				const scope = (item.scope ?? "").toLowerCase();
+				const status = (item.status ?? item.state ?? "").toLowerCase();
+				const isGranted = status === "granted" || status === "signed" || status === "active";
+				const isRevoked = status === "revoked" || status === "declined" || status === "withdrawn";
+				if (kind.includes("marketing") || scope === "marketing") {
+					if (isGranted) marketingConsentGranted = true;
+					if (isRevoked) marketingConsentGranted = false;
+				}
+				if (scope === "service" && isRevoked) {
+					serviceConsentStatus = "revoked";
+					serviceConsentGranted = false;
+				}
 			}
 		}
 	}
@@ -672,6 +688,7 @@ export async function fetchPatientAutopilotContext(
 	return {
 		activeSequence,
 		serviceConsentGranted,
+		serviceConsentStatus,
 		marketingConsentGranted,
 	};
 }

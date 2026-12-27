@@ -329,8 +329,25 @@ export async function uploadAndProbeBundleApi(input: {
 	}
 
 	input.onProgressLabel("Определяем поля и сверяем таблицы...");
-	const probed = await fetchMigrationJsonValidated({
-		url: `/api/migration/bundles/${bundleId}/probe`,
+	const probed = await probeMigrationBundle({
+		bundleId,
+		allowSmartAssist: input.allowSmartAssist,
+		preferredVendorCode: input.preferredVendorCode,
+	});
+
+	return {
+		detail: { ...latestDetail, bundle: probed.bundle },
+		probed,
+	};
+}
+
+function probeMigrationBundle(input: {
+	bundleId: string;
+	allowSmartAssist: boolean;
+	preferredVendorCode?: string | null | undefined;
+}): Promise<BundleProbeResponse> {
+	return fetchMigrationJsonValidated({
+		url: `/api/migration/bundles/${input.bundleId}/probe`,
 		method: "POST",
 		body: {
 			allowLlm: input.allowSmartAssist,
@@ -340,11 +357,16 @@ export async function uploadAndProbeBundleApi(input: {
 		},
 		parse: (d) => bundleProbeResponseSchema.safeParse(d),
 	});
+}
 
-	return {
-		detail: { ...latestDetail, bundle: probed.bundle },
-		probed,
-	};
+function fetchBundleReconciliation(
+	bundleId: string,
+): Promise<BundleReconciliationResponse> {
+	return fetchMigrationJsonValidated({
+		url: `/api/migration/bundles/${bundleId}/reconciliation`,
+		method: "GET",
+		parse: (d) => bundleReconciliationResponseSchema.safeParse(d),
+	});
 }
 
 export function clarifyAnswerApi(input: {
@@ -396,14 +418,10 @@ export async function saveExpertSpecApi(input: {
 		},
 	});
 
-	return fetchMigrationJsonValidated({
-		url: `/api/migration/bundles/${input.bundleId}/probe`,
-		method: "POST",
-		body: {
-			allowLlm: input.allowSmartAssist,
-			...(input.vendorCode ? { preferredVendorCode: input.vendorCode } : {}),
-		},
-		parse: (d) => bundleProbeResponseSchema.safeParse(d),
+	return probeMigrationBundle({
+		bundleId: input.bundleId,
+		allowSmartAssist: input.allowSmartAssist,
+		preferredVendorCode: input.vendorCode,
 	});
 }
 
@@ -437,11 +455,7 @@ export async function executeBundleApi(input: {
 		},
 		parse: (d) => executeBundleResponseSchema.safeParse(d),
 	});
-	const recReport = await fetchMigrationJsonValidated({
-		url: `/api/migration/bundles/${input.bundleId}/reconciliation`,
-		method: "GET",
-		parse: (d) => bundleReconciliationResponseSchema.safeParse(d),
-	});
+	const recReport = await fetchBundleReconciliation(input.bundleId);
 	return {
 		detail: {
 			bundle: execResult.bundle,
@@ -465,11 +479,7 @@ export async function resolveQuarantineApi(input: {
 		body: { items: input.items },
 		parse: (d) => bundleQuarantineResolveResponseSchema.safeParse(d),
 	});
-	const reconciliation = await fetchMigrationJsonValidated({
-		url: `/api/migration/bundles/${input.bundleId}/reconciliation`,
-		method: "GET",
-		parse: (d) => bundleReconciliationResponseSchema.safeParse(d),
-	});
+	const reconciliation = await fetchBundleReconciliation(input.bundleId);
 	return { resolution, reconciliation };
 }
 

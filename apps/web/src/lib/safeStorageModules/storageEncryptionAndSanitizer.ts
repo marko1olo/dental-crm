@@ -129,7 +129,18 @@ export function safeLocalStorageSetItem(key: string, value: string, immediate = 
 		void removeIdbStorageFallback(DENTE_CLINIC_TOKEN_KEY);
 	}
 
-	// 1. Проверка на идентичность: исключаем паразитный дисковый I/O на HDD 5400 RPM, если значение не изменилось
+	const storage = getUnderlyingLocalStorage();
+	syncLocalStorageRef(storage);
+	if (!storage) {
+		putInMemoryStorageCache(key, value);
+		if (isIdbStorageFallbackAvailable()) {
+			void saveIdbStorageFallback(key, value);
+			return true;
+		}
+		return false;
+	}
+
+	// 1. Проверка на идентичность: исключаем паразитный дисковый I/O на HDD 5400 RPM, если значение уже записано/в очереди
 	const currentCached = storageState.inMemoryStorageCache.get(key);
 	const hasPending = storageState.pendingDiskWrites.has(key);
 	if (storageState.inMemoryStorageCache.has(key) && currentCached === value) {
@@ -140,16 +151,6 @@ export function safeLocalStorageSetItem(key: string, value: string, immediate = 
 
 	// Мгновенное обновление памяти: последующие чтения сразу видят новое значение
 	putInMemoryStorageCache(key, value);
-
-	const storage = getUnderlyingLocalStorage();
-	syncLocalStorageRef(storage);
-	if (!storage) {
-		if (isIdbStorageFallbackAvailable()) {
-			void saveIdbStorageFallback(key, value);
-			return true;
-		}
-		return false;
-	}
 
 	ensureTokenStorageListener();
 
@@ -308,6 +309,12 @@ export function safeSessionStorageGetItem(key: string): string | null {
 }
 
 export function safeSessionStorageSetItem(key: string, value: string, immediate = false): boolean {
+	const storage = getUnderlyingSessionStorage();
+	syncSessionStorageRef(storage);
+	if (!storage) {
+		putInMemorySessionStorageCache(key, value);
+		return false;
+	}
 	// 1. Проверка на идентичность: исключаем паразитный дисковый I/O на медленных накопителях
 	const currentCached = storageState.inMemorySessionStorageCache.get(key);
 	const hasPending = storageState.pendingSessionDiskWrites.has(key);
@@ -318,9 +325,6 @@ export function safeSessionStorageSetItem(key: string, value: string, immediate 
 	}
 
 	putInMemorySessionStorageCache(key, value);
-	const storage = getUnderlyingSessionStorage();
-	syncSessionStorageRef(storage);
-	if (!storage) return false;
 	if (immediate) {
 		storageState.pendingSessionDiskWrites.delete(key);
 		try {

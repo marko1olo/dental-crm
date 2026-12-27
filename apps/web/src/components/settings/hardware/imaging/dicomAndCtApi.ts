@@ -190,7 +190,7 @@ export async function fetchWorkstationOptions(
 	const raw: unknown = await res.json();
 	const parsed = workstationsListSchema.safeParse(unwrapApiEnvelope(raw));
 	if (!parsed.success) {
-		return [];
+		throw new Error("Некорректный ответ сервера со списком рабочих станций");
 	}
 	return parsed.data.workstations;
 }

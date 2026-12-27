@@ -120,6 +120,8 @@ export function WhatsappSettingsPanel({
 			phoneInput={panelState.phoneInput}
 			setPhoneInput={panelState.setPhoneInput}
 			isQrLoading={panelState.isQrLoading}
+			qrNotConfiguredMessage={panelState.qrNotConfiguredMessage}
+			qrError={panelState.qrError}
 			wabaAccountIdDraft={panelState.wabaAccountIdDraft}
 			setWabaAccountIdDraft={panelState.setWabaAccountIdDraft}
 			isTestingWaba={panelState.isTestingWaba}

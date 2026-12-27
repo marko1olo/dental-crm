@@ -133,7 +133,7 @@ export const BASELINE_804N_PRICELIST_SERVICES: readonly Baseline804nServiceDefin
 	// ─── 2. ОРТОПЕДИЯ И ПРОТЕЗИРОВАНИЕ ───────────────────────────────────
 	{
 		code: "A16.07.006.004",
-		title: "Восстановление зуба коронкой из диоксида циркония",
+		title: "Восстановление зуба коронкой из диоксида циркония на имплантате",
 		category: "prosthetics",
 		specialty: "orthopedist",
 		basePriceRub: 25000,
@@ -247,7 +247,7 @@ export const BASELINE_804N_PRICELIST_SERVICES: readonly Baseline804nServiceDefin
 	},
 	{
 		code: "A16.07.051",
-		title: "Снятие пигментированного зубного налета аппаратом Air-Flow",
+		title: "Снятие пигментированного зубного налёта",
 		category: "hygiene",
 		specialty: "hygienist",
 		basePriceRub: 2500,

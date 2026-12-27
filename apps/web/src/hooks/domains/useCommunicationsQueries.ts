@@ -46,10 +46,19 @@ export function useCommunicationsQueries(
 		fetchWithHandling("/api/communications/gateway-status", {
 			headers: getReadHeaders(),
 		});
-	const getTemplates = async () =>
+	const getCampaignsTemplates = async (
+		authObj?: CommunicationsAuthOptions | null | undefined,
+	) =>
 		fetchWithHandling("/api/communications/templates", {
-			headers: getReadHeaders(),
+			headers: getReadHeaders(authObj),
 		});
+	const getCampaignsVariables = async (
+		authObj?: CommunicationsAuthOptions | null | undefined,
+	) =>
+		fetchWithHandling("/api/communications/variables", {
+			headers: getReadHeaders(authObj),
+		});
+	const getTemplates = async () => getCampaignsTemplates();
 	const getOutbox = async (query = "") =>
 		fetchWithHandling(`/api/communications/outbox${query}`, {
 			headers: getReadHeaders(),
@@ -58,10 +67,7 @@ export function useCommunicationsQueries(
 		fetchWithHandling("/api/communications/settings", {
 			headers: getReadHeaders(),
 		});
-	const getVariables = async () =>
-		fetchWithHandling("/api/communications/variables", {
-			headers: getReadHeaders(),
-		});
+	const getVariables = async () => getCampaignsVariables();
 	const getChatQuota = async () =>
 		fetchWithHandling("/api/chat/quota", {
 			headers: getReadHeaders(),
@@ -149,18 +155,6 @@ export function useCommunicationsQueries(
 		authObj?: CommunicationsAuthOptions | null | undefined,
 	) =>
 		fetchWithHandling("/api/communications/campaigns", {
-			headers: getReadHeaders(authObj),
-		});
-	const getCampaignsTemplates = async (
-		authObj?: CommunicationsAuthOptions | null | undefined,
-	) =>
-		fetchWithHandling("/api/communications/templates", {
-			headers: getReadHeaders(authObj),
-		});
-	const getCampaignsVariables = async (
-		authObj?: CommunicationsAuthOptions | null | undefined,
-	) =>
-		fetchWithHandling("/api/communications/variables", {
 			headers: getReadHeaders(authObj),
 		});
 

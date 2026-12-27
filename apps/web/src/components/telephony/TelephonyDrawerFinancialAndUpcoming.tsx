@@ -56,7 +56,7 @@ export function TelephonyDrawerFinancialAndUpcoming({
 					</div>
 					<div className="p-2.5 rounded-lg bg-[var(--paper-strong)] border border-[var(--line)]">
 						<span className="text-[10px] text-[var(--muted)] block">Статус договора</span>
-						<span className="text-sm font-bold text-[var(--ink)]">{isKnownPatient ? "Договор заключен" : "Без договора"}</span>
+						<span className="text-sm font-bold text-[var(--ink)]">{isKnownPatient ? "Проверьте в карте" : "Не оформлен"}</span>
 					</div>
 				</div>
 			</div>

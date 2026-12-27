@@ -105,7 +105,11 @@ export const IncomingCallerCardCompact: React.FC<CompactProps> = ({
 						<div className="pt-0.5">
 							{hasDebt ? (
 								<span className="text-xs font-bold text-[var(--danger)]">
-									Долг: {financialSummary.formattedDebt || `${Math.abs(financialSummary.debtRub || financialSummary.balanceRub || 0)} ₽`}
+									Долг:{" "}
+									{financialSummary.formattedDebt ||
+										(financialSummary.debtRub && financialSummary.debtRub > 0
+											? `${Math.abs(financialSummary.debtRub)} ₽`
+											: "уточните в карте")}
 								</span>
 							) : (
 								<span className="text-xs font-bold text-[var(--success)]">

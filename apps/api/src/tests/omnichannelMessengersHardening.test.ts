@@ -5,7 +5,7 @@
  * 1. Webhook Authentication (Telegram X-Telegram-Bot-Api-Secret-Token & Meta hub.verify_token)
  * 2. Multi-Tenant Outbox discovery and tenant isolation
  * 3. Inbound event deduplication via onConflictDoNothing
- * 4. Voice Intake 25MB boundary defense
+ * 4. Voice Intake 20MB boundary defense (public Telegram Bot API getFile limit)
  */
 
 import assert from "node:assert/strict";
@@ -97,7 +97,7 @@ describe("Omnichannel & Messengers Hardening Verification Suite", () => {
 	});
 
 	// =========================================================================
-	// 4. VOICE INTAKE 25MB DEFENSE
+	// 4. VOICE INTAKE 20MB DEFENSE
 	// =========================================================================
 	it("TelegramVoiceIntakeService extracts dental symptoms without crash", () => {
 		const symptoms = TelegramVoiceIntakeService.extractSymptoms(
@@ -109,6 +109,49 @@ describe("Omnichannel & Messengers Hardening Verification Suite", () => {
 		assert.ok(symptoms.categories.includes("tooth"));
 		assert.ok(symptoms.categories.includes("swelling"));
 		assert.ok(symptoms.categories.includes("fever"));
+	});
+
+	it("TelegramVoiceIntakeService rejects voice files over 20 MB before downloading", async () => {
+		const originalFetch = globalThis.fetch;
+		let downloadCalled = false;
+		try {
+			globalThis.fetch = (async (input: RequestInfo | URL) => {
+				const url = String(input);
+				if (url.includes("/getFile")) {
+					return new Response(
+						JSON.stringify({
+							ok: true,
+							result: {
+								file_id: "voice-too-big",
+								file_unique_id: "uniq-too-big",
+								file_size: 20 * 1024 * 1024 + 1,
+								file_path: "voice/big.oga",
+							},
+						}),
+						{ status: 200, headers: { "Content-Type": "application/json" } },
+					);
+				}
+				if (url.includes("/file/bot")) {
+					downloadCalled = true;
+				}
+				return new Response(JSON.stringify({ ok: false }), { status: 400 });
+			}) as typeof fetch;
+
+			const res = await TelegramVoiceIntakeService.handleVoiceIntake({
+				botToken: "test-bot-token",
+				organizationId: "00000000-0000-0000-0000-000000000001",
+				chatId: "chat_20mb",
+				fileId: "voice-too-big",
+				updateId: 9001,
+			});
+
+			assert.equal(res.ok, false);
+			assert.equal(downloadCalled, false, "Must abort before calling /file/bot download endpoint");
+			assert.match(res.responseScreen.text, /20 МБ/);
+			assert.doesNotMatch(res.responseScreen.text, /25 МБ/);
+		} finally {
+			globalThis.fetch = originalFetch;
+		}
 	});
 
 	// =========================================================================

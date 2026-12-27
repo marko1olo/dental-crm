@@ -879,6 +879,15 @@ const whatsappTemplatesSyncResponseSchema = z
 	})
 	.passthrough();
 
+export function buildWhatsappWebhookUrl(serverBaseUrl?: string | undefined): string {
+	const base =
+		serverBaseUrl?.trim().replace(/\/+$/, "") ||
+		(typeof window !== "undefined" && window.location?.origin
+			? window.location.origin.replace(/\/+$/, "")
+			: "");
+	return `${base}/api/whatsapp/webhook`;
+}
+
 export async function fetchWhatsappWabaStatusApi(
 	options?: CommunicationsRequestOptions,
 ): Promise<Record<string, unknown>> {

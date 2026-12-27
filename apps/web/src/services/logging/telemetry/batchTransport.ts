@@ -194,6 +194,26 @@ export function serializeAuditEventForServer(entry: StaffActionAuditEntry): Reco
 	return sanitized;
 }
 
+function postAuditEventsBatch(
+	events: StaffActionAuditEntry[],
+	fetchImpl: typeof fetch,
+	keepalive = false,
+): Promise<Response> {
+	const correlationId = generateCorrelationId("staff_audit");
+	const payloadEvents = events.map(serializeAuditEventForServer);
+	return fetchImpl("/api/audit/events/batch", {
+		method: "POST",
+		...(keepalive ? { keepalive: true } : {}),
+		credentials: "include",
+		headers: denteClinicalMutationHeaders({
+			"Content-Type": "application/json",
+			[CORRELATION_ID_HEADER]: correlationId,
+			"Idempotency-Key": generateUuidV7(),
+		}),
+		body: JSON.stringify({ events: payloadEvents }),
+	});
+}
+
 /**
  * Пакетная отправка событий телеметрии на сервер
  */
@@ -207,18 +227,7 @@ export async function sendTelemetryBatch(
 	}
 
 	try {
-		const correlationId = generateCorrelationId("staff_audit");
-		const payloadEvents = events.map(serializeAuditEventForServer);
-		const response = await fetchImpl("/api/audit/events/batch", {
-			method: "POST",
-			headers: denteClinicalMutationHeaders({
-				"Content-Type": "application/json",
-				[CORRELATION_ID_HEADER]: correlationId,
-				"Idempotency-Key": generateUuidV7(),
-			}),
-			credentials: "include",
-			body: JSON.stringify({ events: payloadEvents }),
-		});
+		const response = await postAuditEventsBatch(events, fetchImpl);
 
 		if (response.ok) {
 			return true;
@@ -262,21 +271,9 @@ export function sendTelemetryBeaconFallback(
 		return false;
 	}
 	try {
-		const correlationId = generateCorrelationId("staff_audit");
-		const payload = JSON.stringify({ events: events.map(serializeAuditEventForServer) });
 		void (async () => {
 			try {
-				const res = await fetchImpl("/api/audit/events/batch", {
-					method: "POST",
-					keepalive: true,
-					credentials: "include",
-					headers: denteClinicalMutationHeaders({
-						"Content-Type": "application/json",
-						[CORRELATION_ID_HEADER]: correlationId,
-						"Idempotency-Key": generateUuidV7(),
-					}),
-					body: payload,
-				});
+				const res = await postAuditEventsBatch(events, fetchImpl, true);
 				if (!res.ok) {
 					telemetryLoggerBridgeState.current?.warn(
 						"[StaffTelemetry] Keepalive dispatch returned HTTP error",

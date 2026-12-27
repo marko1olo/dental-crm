@@ -71,6 +71,8 @@ export interface WhatsappSettingsPanelContentProps {
 	phoneInput: string;
 	setPhoneInput: (val: string) => void;
 	isQrLoading: boolean;
+	qrNotConfiguredMessage?: string | null | undefined;
+	qrError?: string | null | undefined;
 	wabaAccountIdDraft: string;
 	setWabaAccountIdDraft: (val: string) => void;
 	isTestingWaba: boolean;
@@ -127,6 +129,8 @@ export function WhatsappSettingsPanelContent({
 	phoneInput,
 	setPhoneInput,
 	isQrLoading,
+	qrNotConfiguredMessage = null,
+	qrError = null,
 	wabaAccountIdDraft,
 	setWabaAccountIdDraft,
 	isTestingWaba,
@@ -256,9 +260,12 @@ export function WhatsappSettingsPanelContent({
 						isPairingCodeMode={isPairingCodeMode}
 						phoneInput={phoneInput}
 						isQrLoading={isQrLoading}
+						qrNotConfiguredMessage={qrNotConfiguredMessage}
+						qrError={qrError}
 						openQrStep={openQrStep}
 						qrProvider={qrProvider}
 						onRefreshQr={() => void startQrSession(true)}
+						onSwitchToCloudApi={() => setGatewayMode("cloud_api")}
 						onTogglePairingMode={setIsPairingCodeMode}
 						onPhoneInputChange={setPhoneInput}
 						onDisconnectQr={handleDisconnectQr}
@@ -318,7 +325,7 @@ export function WhatsappSettingsPanelContent({
 					staffOptions={staffOptions}
 				/>
 
-				{/* Нижняя панель действий и Telegram Bot справочник */}
+				{/* Нижняя панель действий */}
 				<WhatsappActionsBar
 					dirty={dirty}
 					cleanSavedNotice={cleanSavedNotice}

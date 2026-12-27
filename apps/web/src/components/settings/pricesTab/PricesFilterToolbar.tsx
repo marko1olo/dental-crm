@@ -2,6 +2,7 @@ import {
 	ChevronDown,
 	Download,
 	Loader2,
+	MoreHorizontal,
 	Percent,
 	Plus,
 	Printer,
@@ -10,13 +11,28 @@ import {
 	Tag,
 	UploadCloud,
 } from "lucide-react";
-import type React from "react";
+import React, { useEffect, useRef, useState } from "react";
+import { createPortal } from "react-dom";
 import {
 	CATEGORY_TABS,
 	QUICK_CLINICAL_CHIPS,
 } from "../pricelistEditorHelpers";
 import type { PricesFilterToolbarProps } from "./types";
 import { DenteButton, DenteInput } from "../../ui";
+
+export function computeClampedPopoverPosition(
+	rect: { readonly bottom: number; readonly right: number; readonly left: number },
+	viewportWidth: number,
+	popoverWidth = 272,
+	margin = 12,
+): { readonly top: number; readonly left: number; readonly width: number } {
+	const safeViewportWidth = Number.isFinite(viewportWidth) && viewportWidth > 0 ? viewportWidth : 390;
+	const width = Math.min(popoverWidth, Math.max(200, safeViewportWidth - margin * 2));
+	const desiredLeft = rect.right - width;
+	const maxLeft = Math.max(margin, safeViewportWidth - width - margin);
+	const left = Math.max(margin, Math.min(desiredLeft, maxLeft));
+	return { top: rect.bottom + 6, left, width };
+}
 
 export function PricesFilterToolbar({
 	selectedCategoryFilter,
@@ -42,93 +58,239 @@ export function PricesFilterToolbar({
 	onOpenNewServiceModal,
 }: PricesFilterToolbarProps) {
 	const isMenuOpen = isCodesMenuOpen ?? is804nCodesMenuOpen ?? false;
-	const toggleMenu = () => {
-		if (setIsCodesMenuOpen) setIsCodesMenuOpen((prev) => !prev);
-		else if (setIs804nCodesMenuOpen) setIs804nCodesMenuOpen((prev) => !prev);
-	};
 	const closeMenu = () => {
 		if (setIsCodesMenuOpen) setIsCodesMenuOpen(false);
 		if (setIs804nCodesMenuOpen) setIs804nCodesMenuOpen(false);
 	};
+	const toggleMenu = () => {
+		if (setIsCodesMenuOpen) setIsCodesMenuOpen((prev) => !prev);
+		else if (setIs804nCodesMenuOpen) setIs804nCodesMenuOpen((prev) => !prev);
+	};
 	const menuRef = codesMenuRef ?? codes804nMenuRef;
 	const seedCatalog = onSeedStandardCatalog ?? onSeedBaseline804n;
 
-	return (
-		<>
-			{/* Category Quick Filter Strip — Canonical Apple-style Filter Chips (Mandate 8zf) */}
-			<div className="dente-filter-chips !flex-wrap gap-1.5 pb-1 mb-1 border-b border-[var(--line)]">
-				{CATEGORY_TABS.map((cat) => (
-					<DenteButton
-						key={cat.id}
-						type="button"
-						variant={selectedCategoryFilter === cat.id ? "secondary" : "ghost"}
-						size="sm"
-						onClick={() => onSelectCategoryFilter(cat.id)}
-						className={`dente-filter-chip max-md:min-h-[44px] max-md:h-11 max-md:px-2.5 ${
-							selectedCategoryFilter === cat.id
-								? "active text-[var(--ink)] dark:text-white font-semibold"
-								: "text-[var(--ink-2)]"
-						}`}
-						data-active={selectedCategoryFilter === cat.id ? "true" : undefined}
-					>
-						{cat.label}
-					</DenteButton>
-				))}
-			</div>
+	const [isMoreOpen, setIsMoreOpen] = useState(false);
+	const moreTriggerRef = useRef<HTMLButtonElement | null>(null);
+	const morePopoverRef = useRef<HTMLDivElement | null>(null);
+	const [moreCoords, setMoreCoords] = useState<{ top: number; left: number; width: number } | null>(null);
 
-			{/* FLEX-WRAP TOOLBAR (never crushes search icon against action buttons) */}
-			<div className="pricelist-monolithic-toolbar min-h-[44px] flex flex-wrap items-center justify-between gap-2 px-2.5 py-1.5 border border-[var(--line)] bg-[var(--paper)] rounded-xl shadow-xs mb-1 overflow-visible shrink-0 select-none">
-				{/* Left: Canonical Dente Search Input (Zero overlap with search icon!) */}
-				<div className="min-w-[200px] w-full sm:w-auto flex-1 max-w-full sm:max-w-[280px]">
+	useEffect(() => {
+		if (!isMoreOpen) return;
+		const updatePos = () => {
+			const rect = moreTriggerRef.current?.getBoundingClientRect();
+			if (!rect) return;
+			setMoreCoords(computeClampedPopoverPosition(rect, window.innerWidth, 272, 12));
+		};
+		updatePos();
+		const handleOutside = (e: MouseEvent) => {
+			const target = e.target as Node | null;
+			if (
+				target &&
+				!moreTriggerRef.current?.contains(target) &&
+				!morePopoverRef.current?.contains(target)
+			) {
+				setIsMoreOpen(false);
+			}
+		};
+		const handleKey = (e: KeyboardEvent) => {
+			if (e.key === "Escape") setIsMoreOpen(false);
+		};
+		window.addEventListener("resize", updatePos);
+		window.addEventListener("scroll", updatePos, true);
+		document.addEventListener("mousedown", handleOutside);
+		document.addEventListener("keydown", handleKey);
+		return () => {
+			window.removeEventListener("resize", updatePos);
+			window.removeEventListener("scroll", updatePos, true);
+			document.removeEventListener("mousedown", handleOutside);
+			document.removeEventListener("keydown", handleKey);
+		};
+	}, [isMoreOpen]);
+
+	return (
+		<div className="space-y-1.5 mb-1.5 shrink-0 select-none">
+			{/* Mobile: Search on its own full row so "+ Добавить" never clips past 390px; Desktop: single compact row */}
+			<div className="pricelist-monolithic-toolbar flex flex-wrap sm:flex-nowrap items-center justify-between gap-1.5 px-2 py-1.5 sm:py-1 border border-[var(--line)] bg-[var(--paper)] rounded-xl shadow-xs overflow-visible">
+				<div className="min-w-0 w-full sm:w-auto sm:flex-1 sm:max-w-[340px]">
 					<DenteInput
 						type="text"
-						placeholder="Поиск по услугам или коду..."
+						placeholder="Услуга или код, например A11.07"
 						value={searchQuery}
 						onChange={(e) => onSearchChange(e.target.value)}
 						onClear={() => onSearchChange("")}
 						leftIcon={<Search size={14} />}
 						aria-label="Поиск по услугам или коду"
-						className="sm:h-9"
+						className="h-9 max-md:min-h-[44px] max-md:h-11"
 					/>
 				</div>
 
-				{/* Right Actions & Codes Menu Group */}
-				<div className="pricelist-toolbar-actions grid grid-cols-3 sm:flex sm:flex-wrap items-center gap-1.5 w-full sm:w-auto">
-					{/* Standard Codes Dropdown Menu — Mandates 8e, 8x */}
-					<div
-						className="relative inline-flex items-center shrink-0 w-full sm:w-auto"
-						ref={menuRef}
-					>
+				<div className="pricelist-toolbar-actions flex items-center justify-end sm:justify-start gap-1.5 w-full sm:w-auto shrink-0">
+					{/* Inline bulk adjustment when rows are checked (0px noise when nothing selected) */}
+					{onOpenBulkAdjust && selectedCount > 0 && (
 						<DenteButton
 							type="button"
 							variant="secondary"
 							size="sm"
-							onClick={toggleMenu}
-							className={`shrink-0 max-md:px-2.5 ${
-								isMenuOpen ||
-								(searchQuery && searchQuery.startsWith("A"))
-									? "border-[var(--primary)] bg-[var(--teal-soft)]"
-									: ""
-							}`}
-							title="Выбрать типовую услугу из каталога процедур"
-							aria-expanded={isMenuOpen}
-							leftIcon={<Tag size={13} className="text-[var(--teal)] shrink-0" />}
-							rightIcon={<ChevronDown
-								size={11}
-								className={`shrink-0 transition-transform ${isMenuOpen ? "rotate-180" : ""}`}
-							/>}
+							onClick={onOpenBulkAdjust}
+							data-testid="btn-bulk-price-adjust"
+							className="shrink-0 whitespace-nowrap max-md:min-h-[44px] max-md:h-11 max-md:px-2.5"
+							leftIcon={<Percent size={14} className="text-[var(--primary)] shrink-0" />}
 						>
-							<span className="hidden sm:inline">Справочник услуг</span>
-							<span className="sm:hidden">Услуги</span>
+							{`Индексация (${selectedCount})`}
 						</DenteButton>
+					)}
+					{/* Secondary tools collapsed cleanly into portal "Ещё" menu (Mandate 8am / 8d) */}
+					<div className="relative inline-flex items-center shrink-0" ref={menuRef}>
+						<DenteButton
+							ref={moreTriggerRef}
+							type="button"
+							variant="secondary"
+							size="sm"
+							onClick={() => setIsMoreOpen((prev) => !prev)}
+							className="shrink-0 max-md:min-h-[44px] max-md:h-11 max-md:px-2.5"
+							title="Импорт, экспорт, печать, индексация и справочник процедур"
+							aria-expanded={isMoreOpen}
+							aria-haspopup="menu"
+							data-testid="pricelist-more-actions-btn"
+							leftIcon={<MoreHorizontal size={15} className="shrink-0" />}
+						>
+							<span className="inline">Ещё</span>
+						</DenteButton>
+
+						{isMoreOpen &&
+							moreCoords &&
+							typeof document !== "undefined" &&
+							createPortal(
+								<div
+									ref={morePopoverRef}
+									style={{
+										position: "fixed",
+										top: moreCoords.top,
+										left: moreCoords.left,
+										width: moreCoords.width,
+										zIndex: 140,
+									}}
+									className="max-w-[calc(100vw-24px)] p-1.5 rounded-xl bg-[var(--paper)] border border-[var(--line)] shadow-xl flex flex-col gap-1 text-xs"
+									role="menu"
+									data-testid="pricelist-more-actions-menu"
+								>
+									<DenteButton
+										type="button"
+										variant="ghost"
+										size="sm"
+										multiline
+										onClick={() => {
+											setIsMoreOpen(false);
+											toggleMenu();
+										}}
+										className="w-full justify-start text-left"
+										role="menuitem"
+										leftIcon={<Tag size={14} className="text-[var(--primary)] shrink-0" />}
+									>
+										Справочник типовых услуг
+									</DenteButton>
+									<DenteButton
+										type="button"
+										variant="ghost"
+										size="sm"
+										multiline
+										onClick={() => {
+											setIsMoreOpen(false);
+											onToggleNativeScannerDropzone();
+										}}
+										data-testid="btn-native-pricelist-import"
+										className="w-full justify-start text-left"
+										role="menuitem"
+										leftIcon={<UploadCloud size={14} className="text-[var(--primary)] shrink-0" />}
+									>
+										Импорт из Excel / CSV
+									</DenteButton>
+									<DenteButton
+										type="button"
+										variant="ghost"
+										size="sm"
+										multiline
+										onClick={() => {
+											setIsMoreOpen(false);
+											onExportCsv();
+										}}
+										data-testid="export-pricelist-csv-btn"
+										className="w-full justify-start text-left"
+										role="menuitem"
+										leftIcon={<Download size={14} className="text-[var(--primary)] shrink-0" />}
+									>
+										Экспорт в CSV
+									</DenteButton>
+									<DenteButton
+										type="button"
+										variant="ghost"
+										size="sm"
+										multiline
+										onClick={() => {
+											setIsMoreOpen(false);
+											(onPrintPricelist ?? onOpenServicePricelistModal)();
+										}}
+										data-testid="open-service-pricelist-modal-btn"
+										className="w-full justify-start text-left"
+										role="menuitem"
+										leftIcon={<Printer size={14} className="text-[var(--primary)] shrink-0" />}
+									>
+										Печать прейскуранта (А4)
+									</DenteButton>
+									{onOpenBulkAdjust && selectedCount === 0 && (
+										<DenteButton
+											type="button"
+											variant="ghost"
+											size="sm"
+											multiline
+											onClick={() => {
+												setIsMoreOpen(false);
+												onOpenBulkAdjust();
+											}}
+											data-testid="btn-bulk-price-adjust"
+											className="w-full justify-start text-left"
+											role="menuitem"
+											leftIcon={<Percent size={14} className="text-[var(--primary)] shrink-0" />}
+										>
+											Индексация цен
+										</DenteButton>
+									)}
+									<div className="my-0.5 border-t border-[var(--line)]" />
+									<DenteButton
+										type="button"
+										variant="ghost"
+										size="sm"
+										multiline
+										data-testid="pricelist-seed-standard-catalog-btn"
+										data-testid-alias="pricelist-seed-baseline-804n-btn"
+										onClick={() => {
+											setIsMoreOpen(false);
+											if (!isSeedingBaseline) seedCatalog?.(false);
+										}}
+										className="w-full justify-start text-left text-[var(--primary)]"
+										role="menuitem"
+										leftIcon={
+											isSeedingBaseline ? (
+												<Loader2 size={14} className="animate-spin shrink-0" />
+											) : (
+												<Sparkles size={14} className="shrink-0" />
+											)
+										}
+									>
+										{isSeedingBaseline ? "Наполнение..." : "Базовый прайс (30 услуг)"}
+									</DenteButton>
+								</div>,
+								document.body,
+							)}
 
 						{isMenuOpen && (
 							<div
-								className="absolute left-0 sm:left-auto sm:right-0 top-full mt-1.5 z-50 flex flex-col gap-1 p-2 bg-[var(--paper)] border border-[var(--line)] rounded-xl shadow-xl min-w-[240px] max-w-[340px] animate-in fade-in zoom-in-95 duration-100 text-xs"
+								className="absolute right-0 top-full mt-1.5 z-50 flex flex-col gap-1 p-2 bg-[var(--paper)] border border-[var(--line)] rounded-xl shadow-xl min-w-[240px] max-w-[340px] text-xs"
 								role="menu"
 							>
-								<div className="px-2 py-1 text-xs font-semibold text-[var(--muted)] border-b border-[var(--line)] mb-1">
-									Быстрый выбор процедур
+								<div className="px-2 py-1 text-xs font-semibold text-[var(--muted)] border-b border-[var(--line)] mb-1 flex items-center justify-between">
+									<span>Быстрый выбор процедур</span>
+									<ChevronDown size={12} className="rotate-180" />
 								</div>
 								<div className="grid grid-cols-1 sm:grid-cols-2 gap-1">
 									{QUICK_CLINICAL_CHIPS.map((chip) => (
@@ -155,39 +317,6 @@ export function PricesFilterToolbar({
 										</DenteButton>
 									))}
 								</div>
-								<div className="mt-1.5 pt-1.5 border-t border-[var(--line)]">
-									<DenteButton
-										type="button"
-										variant="secondary"
-										size="sm"
-										data-testid="pricelist-seed-standard-catalog-btn"
-										data-testid-alias="pricelist-seed-baseline-804n-btn"
-										onClick={() => {
-											if (!isSeedingBaseline) seedCatalog?.(false);
-										}}
-										className={`w-full h-auto py-1.5 justify-start text-left text-[var(--primary)] ${
-											isSeedingBaseline ? "pointer-events-none opacity-70" : ""
-										}`}
-										leftIcon={isSeedingBaseline ? <Loader2
-												size={14}
-												className="shrink-0 text-[var(--primary)] animate-spin"
-											/> : <Sparkles
-												size={14}
-												className="shrink-0 text-[var(--primary)]"
-											/>}
-									>
-										<div className="flex flex-col min-w-0">
-											<span className="font-bold truncate">
-												{isSeedingBaseline
-													? "Наполнение каталога..."
-													: "Базовый прейскурант клиники (30 услуг)"}
-											</span>
-											<span className="text-xs opacity-80 truncate">
-												Добавить недостающие типовые услуги с рекомендованными ценами
-											</span>
-										</div>
-									</DenteButton>
-								</div>
 								{searchQuery && (
 									<DenteButton
 										type="button"
@@ -205,85 +334,43 @@ export function PricesFilterToolbar({
 							</div>
 						)}
 					</div>
-				{/* Actions moved cleanly inside the wrapped actions flex group */}
-					<DenteButton
-						type="button"
-						variant="secondary"
-						size="sm"
-						className="shrink-0 max-md:px-2.5"
-						onClick={onExportCsv}
-						data-testid="export-pricelist-csv-btn"
-						title="Экспортировать прайс-лист в Excel CSV (RFC 4180)"
-						leftIcon={<Download size={13} className="text-[var(--teal)] shrink-0" />}
-					>
-						<span className="hidden lg:inline">Экспорт CSV</span>
-						<span className="lg:hidden">CSV</span>
-					</DenteButton>
-					<DenteButton
-						type="button"
-						variant="secondary"
-						size="sm"
-						className={`shrink-0 max-md:px-2.5 ${
-							isNativeScannerDropzoneOpen ? "border-[var(--primary)] bg-[var(--teal-soft)]" : ""
-						}`}
-						onClick={onToggleNativeScannerDropzone}
-						data-testid="btn-native-pricelist-import"
-						title="Импорт прейскуранта клиники (Excel / CSV / Текст) со сканером номенклатуры услуг"
-						leftIcon={<UploadCloud size={13} className="text-[var(--teal)] shrink-0" />}
-					>
-						<span className="hidden 2xl:inline">
-							Импорт прейскуранта (Excel/CSV/Текст)
-						</span>
-						<span className="hidden sm:inline 2xl:hidden">Импорт</span>
-						<span className="sm:hidden">Импорт</span>
-					</DenteButton>
-					<DenteButton
-						type="button"
-						variant="secondary"
-						size="sm"
-						className="shrink-0 max-md:px-2.5"
-						onClick={onPrintPricelist ?? onOpenServicePricelistModal}
-						data-testid="open-service-pricelist-modal-btn"
-						title="Печать официального прейскуранта клиники (А4)"
-						leftIcon={<Printer size={14} className="text-[var(--teal)] shrink-0" />}
-					>
-						<span className="hidden sm:inline">Печать А4</span>
-						<span className="sm:hidden">Печать</span>
-					</DenteButton>
-					{onOpenBulkAdjust && (
-						<DenteButton
-							type="button"
-							variant="secondary"
-							size="sm"
-							className="shrink-0 max-md:px-2.5"
-							onClick={onOpenBulkAdjust}
-							data-testid="btn-bulk-price-adjust"
-							title="Массовая индексация цен"
-							leftIcon={<Percent size={13} className="text-[var(--teal)] shrink-0" />}
-						>
-							<span className="hidden sm:inline">
-								{selectedCount > 0 ? `Индексация (${selectedCount})` : "Индексация"}
-							</span>
-							<span className="sm:hidden">
-								{selectedCount > 0 ? `Цены (${selectedCount})` : "Цены"}
-							</span>
-						</DenteButton>
-					)}
+
 					<DenteButton
 						type="button"
 						variant="primary"
 						size="sm"
-						className="shrink-0 max-md:px-2.5"
+						className="flex-1 sm:flex-initial shrink-0 max-md:min-h-[44px] max-md:h-11 max-md:px-3"
 						onClick={onOpenNewServiceModal}
 						data-testid="btn-add-service-catalog"
 						title="Добавить услугу в прейскурант клиники"
 						leftIcon={<Plus size={15} className="shrink-0" />}
 					>
 						<span className="hidden sm:inline">Добавить услугу</span>
-						<span className="sm:hidden">Услуга</span>
+						<span className="sm:hidden">Добавить</span>
 					</DenteButton>
 				</div>
 			</div>
-		</>
+
+			{/* Single-row horizontal scrollable category strip (zero multi-row wrapping!) */}
+			<div className="dente-filter-chips flex flex-nowrap items-center gap-1 overflow-x-auto no-scrollbar pb-1 border-b border-[var(--line)]">
+				{CATEGORY_TABS.map((cat) => (
+					<DenteButton
+						key={cat.id}
+						type="button"
+						variant={selectedCategoryFilter === cat.id ? "secondary" : "ghost"}
+						size="sm"
+						onClick={() => onSelectCategoryFilter(cat.id)}
+						className={`dente-filter-chip shrink-0 whitespace-nowrap max-md:min-h-[44px] max-md:h-11 max-md:px-2.5 ${
+							selectedCategoryFilter === cat.id
+								? "active text-[var(--ink)] dark:text-white font-semibold"
+								: "text-[var(--ink-2)]"
+						}`}
+						data-active={selectedCategoryFilter === cat.id ? "true" : undefined}
+					>
+						{cat.label}
+					</DenteButton>
+				))}
+			</div>
+		</div>
 	);
 }

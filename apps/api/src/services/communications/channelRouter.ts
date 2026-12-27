@@ -354,7 +354,7 @@ export async function resolveChannelCredentials(
 			const waPhoneId = await safeVaultSecretWithFallback(organizationId, "integrations.whatsapp.phone_number_id", "whatsapp.phone_number_id", tx);
 			const waAccessToken = await safeVaultSecretWithFallback(organizationId, "integrations.whatsapp.api_token", "whatsapp.access_token", tx);
 			const maxVaultToken = await safeVaultSecret(organizationId, "integrations.max.bot_token", tx);
-			const vkVaultToken = await safeVaultSecret(organizationId, "integrations.vk.group_token", tx);
+			const vkVaultToken = await safeVaultSecretWithFallback(organizationId, "integrations.vk.group_token", "integrations.vk.community_token", tx);
 
 			return {
 				whatsappConfig: wa,

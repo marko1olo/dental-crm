@@ -1,5 +1,6 @@
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { isPlainRecord } from "../../../lib/apiResponseHandler.js";
+import { buildWhatsappWebhookUrl } from "../../../services/communicationsApi.js";
 import { clientLogger } from "../../../services/logging/clientLogger.js";
 import {
 	settingsRequestRawResult,
@@ -12,6 +13,22 @@ import {
 import { showToast } from "../../GlobalToast.js";
 import { copyToClinicClipboard } from "../../ui";
 import type { GatewayMode, QrProvider, WabaTestResult } from "./types.js";
+
+export const DEFAULT_WA_QR_NOT_CONFIGURED_MESSAGE =
+	"Подключение по QR не настроено — используйте Wazzup24, Green-API или официальный WhatsApp Business.";
+
+function extractQrNotConfiguredMessage(status: number, data: unknown): string | null {
+	const rec = isPlainRecord(data) ? data : null;
+	const isNotConfigured =
+		status === 503 ||
+		rec?.error === "WHATSAPP_QR_GATEWAY_NOT_CONFIGURED" ||
+		rec?.status === "not_configured";
+	if (!isNotConfigured) return null;
+	if (rec && typeof rec.message === "string" && rec.message.trim().length > 0) {
+		return rec.message.trim();
+	}
+	return DEFAULT_WA_QR_NOT_CONFIGURED_MESSAGE;
+}
 
 export interface UseWhatsappPanelStateParams {
 	phoneNumberIdDraft: string;
@@ -32,119 +49,203 @@ export function useWhatsappPanelState({
 	// QR Hub States
 	const [qrDataUrl, setQrDataUrl] = useState<string | null>(null);
 	const [pairingCode, setPairingCode] = useState<string | null>(null);
-	const [secondsLeft, setSecondsLeft] = useState<number>(60);
+	const [secondsLeft, setSecondsLeft] = useState<number>(0);
 	const [connectedPhone, setConnectedPhone] = useState<string | null>(null);
 	const [deviceModel, setDeviceModel] = useState<string | null>(null);
 	const [isPairingCodeMode, setIsPairingCodeMode] = useState(false);
 	const [phoneInput, setPhoneInput] = useState("");
 	const [isQrLoading, setIsQrLoading] = useState(false);
+	const [qrNotConfiguredMessage, setQrNotConfiguredMessage] = useState<string | null>(null);
+	const [qrError, setQrError] = useState<string | null>(null);
+
+	const isPairingCodeModeRef = useRef(isPairingCodeMode);
+	const phoneInputRef = useRef(phoneInput);
+	const cleanSavedTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+	const hasInitializedQrRef = useRef(false);
+
+	useEffect(() => {
+		isPairingCodeModeRef.current = isPairingCodeMode;
+	}, [isPairingCodeMode]);
+
+	useEffect(() => {
+		phoneInputRef.current = phoneInput;
+	}, [phoneInput]);
+
+	useEffect(() => {
+		return () => {
+			if (cleanSavedTimerRef.current) {
+				clearTimeout(cleanSavedTimerRef.current);
+				cleanSavedTimerRef.current = null;
+			}
+		};
+	}, []);
 
 	// WABA State
 	const [wabaAccountIdDraft, setWabaAccountIdDraft] = useState("");
 	const [isTestingWaba, setIsTestingWaba] = useState(false);
 	const [wabaTestResult, setWabaTestResult] = useState<WabaTestResult | null>(null);
 
-	// Webhook URL
-	const webhookUrl = serverBaseUrl
-		? `${serverBaseUrl}/api/whatsapp/webhook`
-		: typeof window !== "undefined"
-			? `${window.location.origin}/api/whatsapp/webhook`
-			: "https://clinic.example.com/api/whatsapp/webhook";
+	// Адрес входящих событий
+	const webhookUrl = buildWhatsappWebhookUrl(serverBaseUrl);
 
 	const copyWebhook = useCallback(() => {
 		void copyToClinicClipboard(webhookUrl).then((copied) => {
 			showToast(
-				copied ? "Webhook URL скопирован" : "Не удалось скопировать Webhook URL",
+				copied
+					? "Адрес входящих событий скопирован"
+					: "Не удалось скопировать адрес входящих событий",
 				copied ? "info" : "warning",
 			);
 		});
 	}, [webhookUrl]);
 
-	// Запуск / Обновление QR-сессии
-	const startQrSession = useCallback(
-		async (force = false) => {
-			setIsQrLoading(true);
-			try {
-				const res = await startWhatsappQrSessionRaw({
-					phone: isPairingCodeMode ? phoneInput : null,
-					forceRefresh: force,
-				});
+	// Запуск / обновление QR-сессии (без автоповторов при 503 not_configured)
+	const startQrSession = useCallback(async (force = false) => {
+		setIsQrLoading(true);
+		setQrError(null);
+		try {
+			const res = await startWhatsappQrSessionRaw({
+				phone: isPairingCodeModeRef.current ? phoneInputRef.current : null,
+				forceRefresh: force,
+			});
 
-				if (res.ok && isPlainRecord(res.data)) {
-					const data = res.data;
-					if (typeof data.qrDataUrl === "string") setQrDataUrl(data.qrDataUrl);
-					if (typeof data.pairingCode === "string" || data.pairingCode === null) {
-						setPairingCode(data.pairingCode);
-					}
-					setSecondsLeft(typeof data.expiresInSeconds === "number" ? data.expiresInSeconds : 60);
-					if (data.status === "authenticated" && typeof data.connectedPhone === "string") {
-						setConnectedPhone(data.connectedPhone);
-					}
-				}
-			} catch (err) {
-				clientLogger.warn("[useWhatsappPanelState] startQrSession failed", err);
-				setSecondsLeft(60);
-			} finally {
-				setIsQrLoading(false);
+			const notConfiguredMsg = extractQrNotConfiguredMessage(res.status, res.data);
+			if (notConfiguredMsg) {
+				setQrDataUrl(null);
+				setPairingCode(null);
+				setSecondsLeft(0);
+				setQrNotConfiguredMessage(notConfiguredMsg);
+				return;
 			}
-		},
-		[isPairingCodeMode, phoneInput],
-	);
+
+			if (res.ok && isPlainRecord(res.data)) {
+				const data = res.data;
+				setQrNotConfiguredMessage(null);
+				if (typeof data.qrDataUrl === "string") setQrDataUrl(data.qrDataUrl);
+				if (typeof data.pairingCode === "string" || data.pairingCode === null) {
+					setPairingCode(data.pairingCode);
+				}
+				setSecondsLeft(
+					typeof data.expiresInSeconds === "number" && data.expiresInSeconds > 0
+						? data.expiresInSeconds
+						: 0,
+				);
+				if (data.status === "authenticated" && typeof data.connectedPhone === "string") {
+					setConnectedPhone(data.connectedPhone);
+				}
+				return;
+			}
+
+			const errMsg =
+				isPlainRecord(res.data) && typeof res.data.message === "string" && res.data.message.trim()
+					? res.data.message.trim()
+					: "Не удалось получить QR-код — попробуйте позже или выберите официальный WhatsApp Business.";
+			clientLogger.warn("[useWhatsappPanelState] startQrSession returned non-OK", {
+				status: res.status,
+			});
+			setQrDataUrl(null);
+			setSecondsLeft(0);
+			setQrError(errMsg);
+		} catch (err) {
+			clientLogger.warn("[useWhatsappPanelState] startQrSession failed", err);
+			setQrDataUrl(null);
+			setSecondsLeft(0);
+			setQrError("Не удалось связаться с сервером WhatsApp. Проверьте соединение и нажмите «Повторить».");
+		} finally {
+			setIsQrLoading(false);
+		}
+	}, []);
 
 	// Проверка статуса QR-сессии
-	const fetchQrStatus = useCallback(async () => {
+	const fetchQrStatus = useCallback(async (): Promise<"authenticated" | "qr_ready" | "not_configured" | "other"> => {
 		try {
 			const res = await fetchWhatsappQrStatusRaw();
+			const notConfiguredMsg = extractQrNotConfiguredMessage(res.status, res.data);
+			if (notConfiguredMsg) {
+				setQrDataUrl(null);
+				setPairingCode(null);
+				setSecondsLeft(0);
+				setQrError(null);
+				setQrNotConfiguredMessage(notConfiguredMsg);
+				return "not_configured";
+			}
 			if (res.ok && isPlainRecord(res.data)) {
 				const data = res.data;
 				if (data.status === "authenticated" && typeof data.connectedPhone === "string") {
+					setQrNotConfiguredMessage(null);
+					setQrError(null);
 					setConnectedPhone(data.connectedPhone);
 					setDeviceModel(
 						typeof data.deviceModel === "string"
 							? data.deviceModel
 							: "WhatsApp Web Multi-Device",
 					);
-				} else if (data.status === "qr_ready") {
+					return "authenticated";
+				}
+				if (data.status === "qr_ready") {
+					setQrNotConfiguredMessage(null);
+					setQrError(null);
 					if (typeof data.secondsLeft === "number") setSecondsLeft(data.secondsLeft);
 					if (typeof data.qrDataUrl === "string") setQrDataUrl(data.qrDataUrl);
 					if (typeof data.pairingCode === "string") setPairingCode(data.pairingCode);
+					return "qr_ready";
 				}
 			}
 		} catch (err) {
 			clientLogger.warn("[useWhatsappPanelState] fetchQrStatus failed", err);
 		}
+		return "other";
 	}, []);
 
 	useEffect(() => {
 		void fetchQrStatus();
-		void startQrSession();
-	}, [fetchQrStatus, startQrSession]);
+	}, [fetchQrStatus]);
 
 	useEffect(() => {
-		if (connectedPhone) return;
+		if (gatewayMode !== "qr_gateway" || hasInitializedQrRef.current) return;
+		hasInitializedQrRef.current = true;
+		void (async () => {
+			const status = await fetchQrStatus();
+			if (status === "other") {
+				await startQrSession();
+			}
+		})();
+	}, [gatewayMode, fetchQrStatus, startQrSession]);
+
+	useEffect(() => {
+		if (
+			gatewayMode !== "qr_gateway" ||
+			connectedPhone ||
+			qrNotConfiguredMessage ||
+			qrError ||
+			!qrDataUrl
+		) {
+			return;
+		}
 		const timer = setInterval(() => {
 			setSecondsLeft((prev) => {
 				if (prev <= 1) {
 					void startQrSession(true);
-					return 60;
+					return 0;
 				}
 				return prev - 1;
 			});
 		}, 1000);
 		return () => clearInterval(timer);
-	}, [connectedPhone, startQrSession]);
+	}, [gatewayMode, connectedPhone, qrNotConfiguredMessage, qrError, qrDataUrl, startQrSession]);
 
 	const handleDisconnectQr = useCallback(async () => {
 		try {
 			await disconnectWhatsappQrSession();
 			setConnectedPhone(null);
 			setDeviceModel(null);
+			setQrDataUrl(null);
+			setSecondsLeft(0);
 			showToast("Рабочий телефон отвязан от клиники", "info");
-			void startQrSession(true);
+			await startQrSession(true);
 		} catch (err) {
 			clientLogger.warn("[useWhatsappPanelState] disconnect QR failed", err);
-			setConnectedPhone(null);
-			void startQrSession(true);
+			showToast("Не удалось отвязать рабочий телефон. Проверьте связь и повторите.", "warning");
 		}
 	}, [startQrSession]);
 
@@ -199,7 +300,11 @@ export function useWhatsappPanelState({
 
 	const triggerCleanSavedToast = useCallback(() => {
 		setCleanSavedNotice(true);
-		setTimeout(() => {
+		if (cleanSavedTimerRef.current) {
+			clearTimeout(cleanSavedTimerRef.current);
+		}
+		cleanSavedTimerRef.current = setTimeout(() => {
+			cleanSavedTimerRef.current = null;
 			setCleanSavedNotice(false);
 		}, 2500);
 	}, []);
@@ -221,6 +326,8 @@ export function useWhatsappPanelState({
 		phoneInput,
 		setPhoneInput,
 		isQrLoading,
+		qrNotConfiguredMessage,
+		qrError,
 		wabaAccountIdDraft,
 		setWabaAccountIdDraft,
 		isTestingWaba,

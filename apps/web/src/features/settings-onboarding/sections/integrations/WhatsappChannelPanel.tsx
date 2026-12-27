@@ -10,10 +10,12 @@ import {
 	DenteStatusBanner,
 } from "../../../../components/ui";
 import {
+	buildWhatsappWebhookUrl,
 	connectWhatsappWabaApi,
 	fetchWhatsappWabaStatusApi,
 	syncWhatsappTemplatesApi,
 } from "../../../../services/communicationsApi";
+import { HttpResponseError } from "../../../../lib/apiResponseHandler";
 import { clientLogger } from "../../../../services/logging/clientLogger";
 import {
 	ClinicSecretVaultInput,
@@ -41,6 +43,7 @@ export const WhatsappChannelPanel: React.FC<WhatsappChannelPanelProps> = ({
 	const [loading, setLoading] = useState(false);
 	const [startingQr, setStartingQr] = useState(false);
 	const [errorText, setErrorText] = useState<string | null>(null);
+	const [qrNotice, setQrNotice] = useState<string | null>(null);
 	const [phoneNumberId, setPhoneNumberId] = useState("");
 	const [wabaAccountId, setWabaAccountId] = useState("");
 	const [wabaAccessToken, setWabaAccessToken] = useState("");
@@ -93,6 +96,14 @@ export const WhatsappChannelPanel: React.FC<WhatsappChannelPanelProps> = ({
 			}
 
 			setGateway({ ...nextGateway, wabaConnected });
+			if (nextGateway.qrState === "not_configured") {
+				setQrNotice(
+					nextGateway.detail?.trim() ||
+						"Подключение по QR не настроено — используйте Wazzup24, Green-API или официальный WhatsApp Business.",
+				);
+			} else {
+				setQrNotice(null);
+			}
 
 			if (qrResult.status === "rejected" && wabaResult.status === "rejected") {
 				const err = qrResult.reason;
@@ -167,6 +178,7 @@ export const WhatsappChannelPanel: React.FC<WhatsappChannelPanelProps> = ({
 
 	const handleStartQr = async () => {
 		setStartingQr(true);
+		setQrNotice(null);
 		try {
 			const next = await startWhatsappQrSession();
 			setGateway(next);
@@ -177,6 +189,14 @@ export const WhatsappChannelPanel: React.FC<WhatsappChannelPanelProps> = ({
 				"success",
 			);
 		} catch (err: unknown) {
+			if (err instanceof HttpResponseError && err.status === 503) {
+				const msg =
+					err.message.trim() ||
+					"Подключение по QR не настроено — используйте Wazzup24, Green-API или официальный WhatsApp Business.";
+				setQrNotice(msg);
+				showToast("Подключение по QR не настроено", "info");
+				return;
+			}
 			showToast(
 				err instanceof Error ? err.message : "Ошибка запуска QR-сессии",
 				"error",
@@ -199,11 +219,7 @@ export const WhatsappChannelPanel: React.FC<WhatsappChannelPanelProps> = ({
 		}
 	};
 
-	const webhookUrl = publicWebhookBaseUrl.trim()
-		? `${publicWebhookBaseUrl.trim().replace(/\/+$/, "")}/api/whatsapp/webhook`
-		: typeof window !== "undefined"
-			? `${window.location.origin}/api/whatsapp/webhook`
-			: "/api/whatsapp/webhook";
+	const webhookUrl = buildWhatsappWebhookUrl(publicWebhookBaseUrl);
 
 	const handleCopyWebhook = () => {
 		void copyToClinicClipboard(webhookUrl).then((copied) => {
@@ -295,6 +311,14 @@ export const WhatsappChannelPanel: React.FC<WhatsappChannelPanelProps> = ({
 							) : null}
 						</div>
 					</div>
+
+					{qrNotice ? (
+						<DenteStatusBanner
+							tone="info"
+							message="Подключение по QR не настроено"
+							detail={qrNotice}
+						/>
+					) : null}
 
 					{gateway.qrCodeDataUrl ? (
 						<div className="flex justify-center p-3 rounded-lg bg-[var(--paper)] border border-[var(--line)]">

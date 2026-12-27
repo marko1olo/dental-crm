@@ -297,24 +297,31 @@ describe("ROT-060 / I2-0: PG18 SettingsV2 localization persistence, DDL 0343 mir
 			assert.equal(orgRow.displayFractionDigits, tc.expectedDisplayDigits);
 		}
 
-		// Post-DDL-0358: 3-decimal currencies (KWD/BHD/OMR) persist minor_unit_digits = 3 & display_fraction_digits = 3
-		// (countryCode stays AE because packages/shared countryCodeSchema enum does not yet include KW/BH/OM)
-		for (const currencyCode of ["KWD", "BHD", "OMR"] as const) {
+		// Post-DDL-0358 + COUNTRY_CODES KW/BH/OM: 3-decimal GCC countries & currencies persist end-to-end
+		for (const [countryCode, currencyCode, locale] of [
+			["KW", "KWD", "ar-KW"],
+			["BH", "BHD", "ar-BH"],
+			["OM", "OMR", "ar-OM"],
+		] as const) {
 			const res = await app.inject({
 				method: "PUT",
 				url: "/api/settings/v2/batch",
 				headers: bearerHeaders(ownerToken, crypto.randomUUID()),
 				payload: {
 					items: [
+						{ scopeType: "org", key: "clinic.localization.country_code", value: countryCode },
+						{ scopeType: "org", key: "clinic.localization.default_locale", value: locale },
 						{ scopeType: "org", key: "clinic.localization.currency_code", value: currencyCode },
 					],
 					changeSource: "ui",
 				},
 			});
-			assert.equal(res.statusCode, 200, `Expected 200 for ${currencyCode}: ${res.body}`);
+			assert.equal(res.statusCode, 200, `Expected 200 for ${countryCode}/${currencyCode}: ${res.body}`);
 			const [orgRow] = await withTenantReadCtx(ORG_ID, (tx) =>
 				tx
 					.select({
+						countryCode: organizations.countryCode,
+						defaultLocale: organizations.defaultLocale,
 						currencyCode: organizations.currencyCode,
 						minorUnitDigits: organizations.minorUnitDigits,
 						displayFractionDigits: organizations.displayFractionDigits,
@@ -323,6 +330,8 @@ describe("ROT-060 / I2-0: PG18 SettingsV2 localization persistence, DDL 0343 mir
 					.where(eq(organizations.id, ORG_ID))
 					.limit(1),
 			);
+			assert.equal(orgRow?.countryCode, countryCode);
+			assert.equal(orgRow?.defaultLocale, locale);
 			assert.equal(orgRow?.currencyCode, currencyCode);
 			assert.equal(orgRow?.minorUnitDigits, 3);
 			assert.equal(orgRow?.displayFractionDigits, 3);

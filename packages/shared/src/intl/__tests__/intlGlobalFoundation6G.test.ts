@@ -186,8 +186,8 @@ describe("Phase I1.1 — Multi-Currency Minor Units Engine (0 / 2 / 3 decimal pl
 });
 
 describe("Phase I1.2 — Country Compliance Packs Registry & ID Validators", () => {
-	it("registers all 18 target countries and preserves RU as non-blocking default", () => {
-		assert.equal(COUNTRY_CODES.length, 18);
+	it("registers all 21 target countries (including KW/BH/OM) and preserves RU as non-blocking default", () => {
+		assert.equal(COUNTRY_CODES.length, 21);
 		for (const code of COUNTRY_CODES) {
 			assert.equal(isSupportedCountryCode(code), true);
 			const pack = COUNTRY_COMPLIANCE_PACKS[code];
@@ -196,6 +196,35 @@ describe("Phase I1.2 — Country Compliance Packs Registry & ID Validators", () 
 			assert.ok(pack.defaultTaxRatesBps.length >= 1);
 			assert.ok(pack.statutoryRetentionYears.medicalRecord >= 5);
 		}
+
+		const kw = getCountryCompliancePack("KW");
+		assert.equal(kw.defaultCurrency, "KWD");
+		assert.equal(kw.direction, "rtl");
+		assert.equal(kw.phoneCallingCode, "+965");
+		assert.equal(kw.taxMode, "none");
+		assert.deepEqual(kw.defaultTaxRatesBps, [0]);
+		assert.equal(normalizePhoneToE164("51234567", "KW"), "+96551234567");
+		assert.equal(validateCountryIdentityId("KW", "patient_gov_id", "290010112345", { strict: true }).valid, true);
+		assert.equal(validateCountryIdentityId("KW", "org_tax_id", "123456", { strict: true }).valid, true);
+
+		const bh = getCountryCompliancePack("BH");
+		assert.equal(bh.defaultCurrency, "BHD");
+		assert.equal(bh.direction, "rtl");
+		assert.equal(bh.phoneCallingCode, "+973");
+		assert.deepEqual(bh.defaultTaxRatesBps, [0, 1000]);
+		assert.equal(normalizePhoneToE164("36123456", "BH"), "+97336123456");
+		assert.equal(validateCountryIdentityId("BH", "patient_gov_id", "900112345", { strict: true }).valid, true);
+		assert.equal(validateCountryIdentityId("BH", "org_tax_id", "200000000000002", { strict: true }).valid, true);
+
+		const om = getCountryCompliancePack("OM");
+		assert.equal(om.defaultCurrency, "OMR");
+		assert.equal(om.direction, "rtl");
+		assert.equal(om.phoneCallingCode, "+968");
+		assert.deepEqual(om.defaultTaxRatesBps, [0, 500]);
+		assert.equal(normalizePhoneToE164("91234567", "OM"), "+96891234567");
+		assert.equal(validateCountryIdentityId("OM", "patient_gov_id", "12345678", { strict: true }).valid, true);
+		assert.equal(validateCountryIdentityId("OM", "org_tax_id", "OM1100123456", { strict: true }).valid, true);
+		assert.equal(validateCountryIdentityId("OM", "org_tax_id", "1100123456", { strict: true }).valid, false);
 
 		const ru = getCountryCompliancePack("RU");
 		assert.equal(ru.regulatoryProfile, "rf_323fz");

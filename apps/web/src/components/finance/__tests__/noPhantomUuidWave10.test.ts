@@ -30,6 +30,65 @@ describe("Wave 10: No phantom UUIDs in curator queue and 1C export UI", () => {
 		assert.equal(queue.some((q) => q.patientId === PHANTOM_ZERO_UUID), false);
 	});
 
+	it("mapDashboardContextToQueue не смешивает общий баланс пациента с оплатой плана и считает остаток в копейках", () => {
+		const queue = mapDashboardContextToQueue(
+			[
+				{
+					id: "plan-unpaid-with-deposit",
+					patientId: "patient-deposit-1",
+					title: "Имплантация",
+					totalPriceRub: "100 000,50",
+					paidAmountRub: 0,
+					status: "Approved",
+					createdAt: "invalid-date",
+				},
+				{
+					id: "plan-exact-kopecks",
+					patientId: "patient-deposit-1",
+					title: "Профгигиена",
+					totalPriceKopecks: 1_000_010n,
+					paidAmountKopecks: 333_320n,
+					status: "Draft",
+				},
+				{
+					id: "plan-garbage-amount",
+					patientId: "patient-deposit-1",
+					title: "Осмотр",
+					totalPriceRub: "not-a-number",
+					paidAmountRub: "Infinity",
+					status: "Draft",
+				},
+			],
+			[
+				{ id: "patient-deposit-1", fullName: "Климов Олег", balanceRub: 50_000 },
+			],
+			[],
+			[],
+		);
+
+		assert.equal(queue.length, 3);
+		const unpaid = queue[0];
+		assert.equal(unpaid?.planTotalPriceKopecks, 10_000_050);
+		assert.equal(unpaid?.paidAmountKopecks, 0, "Депозит пациента не должен засчитываться как оплата плана");
+		assert.equal(unpaid?.paidAmountRub, 0);
+		assert.equal(unpaid?.remainingAmountKopecks, 10_000_050);
+		assert.equal(unpaid?.funnelStage, "plan_negotiation", "Неоплаченный план не должен прыгать в prepayment из-за balanceRub");
+		assert.equal(Number.isFinite(unpaid?.daysInStage), true);
+		assert.equal(unpaid?.doctorFullName, null);
+
+		const exact = queue[1];
+		assert.equal(exact?.planTotalPriceKopecks, 1_000_010);
+		assert.equal(exact?.paidAmountKopecks, 333_320);
+		assert.equal(exact?.remainingAmountKopecks, 666_690);
+		assert.equal(exact?.remainingAmountRub, 6666.9);
+		assert.equal(exact?.funnelStage, "prepayment");
+
+		const garbage = queue[2];
+		assert.equal(garbage?.planTotalPriceKopecks, 0);
+		assert.equal(garbage?.paidAmountKopecks, 0);
+		assert.equal(garbage?.remainingAmountKopecks, 0);
+	});
+
 	it("Billing1CExportModal и OneCExportButton не подставляют фантомный UUID при пустом patientId", () => {
 		const modalHtml = renderToStaticMarkup(
 			React.createElement(Billing1CExportModal, {

@@ -4,7 +4,7 @@
  */
 
 import React, { useState } from "react";
-import { generateUuidV7, rublesToKopecks } from "@dental/shared";
+import { formatKopecksToRub, generateUuidV7 } from "@dental/shared";
 import { getClinicDayBoundsUtc, resolveClinicTimeZone } from "@dental/shared/time/clinicTime";
 import { CalendarClock, FileText, MapPin, QrCode, RefreshCw } from "lucide-react";
 import { useOptionalAppLogicContext } from "../../../contexts/AppLogicContext";
@@ -13,6 +13,7 @@ import { getDenteAuthHeaders } from "../../../lib/denteRequestHeaders";
 import { clientLogger } from "../../../services/logging/clientLogger";
 import { createPlanBudgetPublicLinkApi } from "../../../services/treatmentPlansApi";
 import { fetchNextFreeAppointmentSlotsApi } from "../../../services/visitApi";
+import { parseStrictRublesToKopecks } from "../../../utils/strictNumberParsing";
 import { showToast } from "../../GlobalToast";
 import { DenteButton } from "../../ui/DenteButton";
 import { DenteInput } from "../../ui/DenteInput";
@@ -184,8 +185,8 @@ export const QuickClinicalInsertBar: React.FC<QuickClinicalInsertBarProps> = ({
 	};
 
 	const handleGenerateSbp = async (close: () => void) => {
-		const amountRub = Number(sbpAmountRubInput.replace(",", "."));
-		if (!Number.isFinite(amountRub) || amountRub <= 0) {
+		const amountKopecks = parseStrictRublesToKopecks(sbpAmountRubInput);
+		if (amountKopecks === null || amountKopecks <= 0) {
 			setSbpError("Укажите сумму больше нуля");
 			return;
 		}
@@ -199,7 +200,7 @@ export const QuickClinicalInsertBar: React.FC<QuickClinicalInsertBarProps> = ({
 					"Idempotency-Key": generateUuidV7(),
 				},
 				body: JSON.stringify({
-					amountKopecks: rublesToKopecks(amountRub),
+					amountKopecks,
 					patientId: patientId ?? undefined,
 					purpose: "Оплата стоматологических услуг",
 				}),
@@ -225,7 +226,7 @@ export const QuickClinicalInsertBar: React.FC<QuickClinicalInsertBarProps> = ({
 				setSbpError("Платёжная ссылка СБП не получена");
 				return;
 			}
-			onInsertText(`Ссылка для быстрой оплаты по СБП (${Math.round(amountRub)} ₽): ${payUrl}`);
+			onInsertText(`Ссылка для быстрой оплаты по СБП (${formatKopecksToRub(amountKopecks)}): ${payUrl}`);
 			close();
 		} catch (err) {
 			const message = err instanceof Error ? err.message : "Сбой при запросе СБП";
@@ -246,8 +247,9 @@ export const QuickClinicalInsertBar: React.FC<QuickClinicalInsertBarProps> = ({
 		onInsertText(`${parts.join(". ")}. Будем рады видеть вас!`);
 	};
 
-	const parsedSbpKopecks = Number.isFinite(Number(sbpAmountRubInput)) && Number(sbpAmountRubInput) > 0
-		? rublesToKopecks(Number(sbpAmountRubInput))
+	const parsedSbpRawKopecks = parseStrictRublesToKopecks(sbpAmountRubInput);
+	const parsedSbpKopecks = parsedSbpRawKopecks !== null && parsedSbpRawKopecks > 0
+		? parsedSbpRawKopecks
 		: null;
 
 	return (

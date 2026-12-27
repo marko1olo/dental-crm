@@ -33,7 +33,7 @@ export const aiVoiceSettings: readonly SettingDefinition[] = [
 		descriptionRu: "Заменяет имя, телефон и паспорт пациента на безопасные маркеры до запроса к модели.",
 		keywordsRu: ["обезличивание", "маскирование", "защита данных", "ии"],
 		schema: z.boolean(),
-		defaultValue: true,
+		defaultValue: false,
 		allowedScopes: ["org"],
 		tier: "basic",
 		saveMode: "instant_optimistic",

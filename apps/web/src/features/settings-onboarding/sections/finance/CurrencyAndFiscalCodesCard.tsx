@@ -19,6 +19,7 @@ import {
 	formatMinorUnits,
 	todayDateKeyInTimeZone,
 	type CisCurrencyCode,
+	type MinorUnitDigits,
 	type RegulatoryProfile,
 } from "@dental/shared";
 import { showToast } from "../../../../components/GlobalToast";
@@ -31,6 +32,7 @@ import { DenteSelect } from "../../../../components/ui/DenteSelect";
 import { DenteStatusBanner } from "../../../../components/ui/DenteStatusBanner";
 import { HttpResponseError } from "../../../../lib/apiResponseHandler";
 import { useIsMobile } from "../../../../hooks/useIsMobile";
+import { defaultClinicI18nStore } from "../../../../i18n/i18nStore";
 import {
 	fetchCisFiscalCodesApi,
 	upsertCisFiscalCodeApi,
@@ -110,7 +112,7 @@ export const CurrencyAndFiscalCodesCard: React.FC<CurrencyAndFiscalCodesCardProp
 	const [currencySettings, setCurrencySettings] = useState<ClinicCurrencySettingsDto | null>(null);
 	const [draftCurrency, setDraftCurrency] = useState<CisCurrencyCode>("RUB");
 	const [draftProfile, setDraftProfile] = useState<RegulatoryProfile>("rf_323fz");
-	const [draftDisplayDigits, setDraftDisplayDigits] = useState<0 | 2>(2);
+	const [draftDisplayDigits, setDraftDisplayDigits] = useState<MinorUnitDigits>(2);
 	const [isCurrencyDirty, setIsCurrencyDirty] = useState(false);
 	const isCurrencyDirtyRef = useRef(false);
 	const [isSavingCurrency, setIsSavingCurrency] = useState(false);
@@ -268,6 +270,8 @@ export const CurrencyAndFiscalCodesCard: React.FC<CurrencyAndFiscalCodesCardProp
 			});
 			const parsed = parseClinicCurrencySettings(updatedRaw);
 			setCurrencySettings(parsed);
+			defaultClinicI18nStore.setCurrencyCode(parsed.currencyCode);
+			defaultClinicI18nStore.setPatientCurrencyCode(parsed.currencyCode);
 			isCurrencyDirtyRef.current = false;
 			setIsCurrencyDirty(false);
 			showToast(`Настройки валюты (${parsed.currencyCode}) сохранены`, "success");
@@ -571,10 +575,11 @@ export const CurrencyAndFiscalCodesCard: React.FC<CurrencyAndFiscalCodesCardProp
 									onChange={(val) => {
 										isCurrencyDirtyRef.current = true;
 										setIsCurrencyDirty(true);
-										setDraftDisplayDigits(val === "0" ? 0 : 2);
+										setDraftDisplayDigits(val === "0" ? 0 : val === "3" ? 3 : 2);
 									}}
 									options={[
 										{ value: "2", label: "2 знака (например 1 250,00)" },
+										{ value: "3", label: "3 знака (например 1 250,000)" },
 										{ value: "0", label: "Без дробной части (1 250)" },
 									]}
 								/>
