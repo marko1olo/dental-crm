@@ -263,7 +263,7 @@ export const BookingChannelsSettingsCard: React.FC<BookingChannelsSettingsCardPr
 							Каналы онлайн-записи и выгрузка слотов
 						</h3>
 						<p className="text-xs text-[var(--ink-muted)] m-0">
-							Единый шлюз входящих броней и синхронизация свободных окон по филиалам
+							Приём заявок с площадок и обновление свободных окон по филиалам
 						</p>
 					</div>
 				</div>

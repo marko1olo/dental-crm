@@ -18,8 +18,15 @@ import {
 	switchDemoRole,
 	restoreLiveStaffSessionAfterDemo,
 	DEMO_CLINICAL_ROLE_PROFILES,
+	DENTE_LIVE_CLINIC_TOKEN_BACKUP_KEY,
+	DENTE_LIVE_STAFF_TOKEN_BACKUP_KEY,
+	getSimulationStorage,
 	type DemoRoleProfile,
 } from "../../utils/demo/demoInteractiveSimulation.js";
+import {
+	executeClearDemoSession,
+	type ClearDemoSessionDeps,
+} from "../../lib/demoSessionExit.js";
 import { syncAuthTokensFromStorage } from "../../lib/apiAuthFetch.js";
 import { isAppView } from "../../utils/routeUtils.js";
 import { DemoCaseViewerModal } from "./DemoCaseViewerModal.js";
@@ -30,7 +37,74 @@ import { onClinicEvent } from "../../lib/clinicEventBus.js";
 import { logger } from "../../utils/logger.js";
 import { showToast } from "../GlobalToast.js";
 import { useTranslation } from "../../i18n";
-import { DenteButton } from "../ui";
+import { DenteButton, DenteSelect } from "../ui";
+
+export type CrossTabDemoBannerAction = "disable" | "enable" | "ignore";
+
+export function resolveCrossTabDemoBannerState(event: {
+	readonly key: string | null;
+	readonly newValue: string | null;
+}): CrossTabDemoBannerAction {
+	if (event.key === null) return "disable";
+	if (event.key !== "dente_demo_showcase") return "ignore";
+	if (event.newValue === "true") return "enable";
+	return "disable";
+}
+
+export interface DemoBannerExitDeps {
+	readonly hasLiveBackup?: (() => boolean) | undefined;
+	readonly restoreLiveSession?: (() => boolean) | undefined;
+	readonly disableDemo?: (() => void) | undefined;
+	readonly syncTokens?: (() => void) | undefined;
+	readonly clearDemoSession?: ((redirectUrl?: string, deps?: ClearDemoSessionDeps) => Promise<void>) | undefined;
+}
+
+function defaultHasLiveBackup(): boolean {
+	const storage = getSimulationStorage();
+	if (!storage) return false;
+	try {
+		return Boolean(
+			storage.getItem(DENTE_LIVE_CLINIC_TOKEN_BACKUP_KEY) ||
+				storage.getItem(DENTE_LIVE_STAFF_TOKEN_BACKUP_KEY),
+		);
+	} catch (err: unknown) {
+		logger.warn("[DemoModeBanner] Failed to read live token backup flag:", err);
+		return false;
+	}
+}
+
+export function executeDemoBannerExit(
+	onExitDemo?: () => void,
+	deps?: DemoBannerExitDeps,
+): void {
+	const hasBackup = (deps?.hasLiveBackup ?? defaultHasLiveBackup)();
+	const restored = (deps?.restoreLiveSession ?? restoreLiveStaffSessionAfterDemo)();
+	(deps?.syncTokens ?? syncAuthTokensFromStorage)();
+	if (hasBackup && restored) {
+		void (deps?.clearDemoSession ?? executeClearDemoSession)(undefined, {
+			preserveRestoredLiveTokens: true,
+		});
+		return;
+	}
+	if (onExitDemo) {
+		(deps?.disableDemo ?? disableDemoShowcaseMode)();
+		onExitDemo();
+		return;
+	}
+	void (deps?.clearDemoSession ?? executeClearDemoSession)("#/auth/login");
+}
+
+export function executeDemoBannerRegister(
+	onRegisterClinic?: () => void,
+	deps?: DemoBannerExitDeps,
+): void {
+	if (onRegisterClinic) {
+		(deps?.disableDemo ?? disableDemoShowcaseMode)();
+		onRegisterClinic();
+		return;
+	}
+	void (deps?.clearDemoSession ?? executeClearDemoSession)("#/auth/register");
+}
 
 export interface DemoModeBannerProps {
 	readonly onExitDemo?: () => void;
@@ -42,7 +116,7 @@ export const DemoModeBanner: React.FC<DemoModeBannerProps> = ({
 	onRegisterClinic,
 }) => {
 	const { t } = useTranslation("nav");
-	const isDemo = isDemoShowcaseMode();
+	const [isDemo, setIsDemo] = useState(() => isDemoShowcaseMode());
 	const [isDismissed, setIsDismissed] = useState(() => {
 		if (typeof window !== "undefined") {
 			try {
@@ -59,6 +133,17 @@ export const DemoModeBanner: React.FC<DemoModeBannerProps> = ({
 	const clinicMode = useSettingsStore((s) => s.clinicMode);
 	const setClinicMode = useSettingsStore((s) => s.setClinicMode);
 	const isSoloScale = clinicMode === "solo_doctor" || clinicMode === "one_chair";
+
+	useEffect(() => {
+		if (typeof window === "undefined") return;
+		const handleStorage = (ev: StorageEvent) => {
+			const action = resolveCrossTabDemoBannerState({ key: ev.key, newValue: ev.newValue });
+			if (action === "disable") setIsDemo(false);
+			else if (action === "enable") setIsDemo(true);
+		};
+		window.addEventListener("storage", handleStorage);
+		return () => window.removeEventListener("storage", handleStorage);
+	}, []);
 
 	useEffect(() => {
 		if (typeof window !== "undefined") {
@@ -98,44 +183,11 @@ export const DemoModeBanner: React.FC<DemoModeBannerProps> = ({
 	);
 
 	const handleExitDemo = useCallback(() => {
-		disableDemoShowcaseMode();
-		restoreLiveStaffSessionAfterDemo();
-		syncAuthTokensFromStorage();
-		if (onExitDemo) {
-			onExitDemo();
-		} else if (typeof window !== "undefined") {
-			const url = new URL(window.location.href);
-			url.searchParams.delete("demo");
-			url.searchParams.delete("showcase");
-			if (url.hash.includes("demo")) {
-				url.hash = "";
-			}
-			window.location.href = url.pathname + (url.search ? url.search : "");
-		}
+		executeDemoBannerExit(onExitDemo);
 	}, [onExitDemo]);
 
 	const handleRegisterClinic = useCallback(() => {
-		disableDemoShowcaseMode();
-		restoreLiveStaffSessionAfterDemo();
-		if (onRegisterClinic) {
-			onRegisterClinic();
-		} else if (typeof window !== "undefined") {
-			try {
-				localStorage.removeItem("dente_clinic_token");
-				localStorage.removeItem("dente_staff_token");
-				localStorage.removeItem("dente_demo_showcase");
-				localStorage.removeItem("dente_demo_active_role");
-			} catch (err: unknown) {
-				logger.warn("[DemoModeBanner] Failed to clear demo storage keys:", err);
-			}
-			syncAuthTokensFromStorage();
-			const url = new URL(window.location.href);
-			url.searchParams.delete("demo");
-			url.searchParams.delete("showcase");
-			url.hash = "#/auth/register";
-			window.location.href = url.pathname + (url.search ? url.search : "") + url.hash;
-			window.location.reload();
-		}
+		executeDemoBannerRegister(onRegisterClinic);
 	}, [onRegisterClinic]);
 
 	const handleRoleSwitch = useCallback((roleKey: string) => {
@@ -280,19 +332,18 @@ export const DemoModeBanner: React.FC<DemoModeBannerProps> = ({
 					</DenteButton>
 				</div>
 
+				<div className="flex xl:hidden items-center shrink-0 min-w-0 w-[132px]">
+					<DenteSelect
+						value={activeRoleKey}
+						onChange={handleRoleSwitch}
+						aria-label={t("nav.demoBannerRolePrefix")}
+						options={roleButtons.map((r) => ({ value: r.key, label: r.label }))}
+						className="h-7 min-h-[28px] text-xs"
+					/>
+				</div>
+
 				<div
-					className="demo-role-quick-switcher dente-tabs-scroll"
-					style={{
-						display: "flex",
-						alignItems: "center",
-						gap: "2px",
-						background: "var(--paper-strong, #ffffff)",
-						padding: "1px 3px",
-						borderRadius: "6px",
-						border: "1px solid var(--line, #cbd5e1)",
-						minWidth: 0,
-						overflowX: "auto",
-					}}
+					className="demo-role-quick-switcher dente-tabs-scroll hidden xl:flex items-center gap-0.5 bg-[var(--paper-strong,#ffffff)] px-1 py-0.5 rounded-md border border-[var(--line,#cbd5e1)] min-w-0 shrink overflow-x-auto"
 				>
 					<span
 						style={{
@@ -317,7 +368,7 @@ export const DemoModeBanner: React.FC<DemoModeBannerProps> = ({
 								size="sm"
 								data-testid={`demo-role-btn-${r.key}`}
 								onClick={() => handleRoleSwitch(r.key)}
-								className={`md:h-7 md:min-h-[28px] md:px-2 md:text-xs ${
+								className={`md:h-7 md:min-h-[28px] md:px-1.5 md:text-xs shrink-0 ${
 									isSelected
 										? "md:bg-[var(--teal-surface)] md:border-[var(--primary-border,var(--teal-border,var(--primary)))] md:text-[var(--primary-text,var(--accent-text))] font-semibold"
 										: ""
