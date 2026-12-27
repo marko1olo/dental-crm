@@ -107,52 +107,33 @@ const HARDENED_PROBES: readonly RouteProbe[] = [
 	{ label: "inventory overdraft-alert", method: "POST", url: "/overdraft-alert", payload: {} },
 	{ label: "inventory storno org", method: "POST", url: `/${ORG_ID}/storno`, payload: {} },
 	{ label: "inventory storno", method: "POST", url: "/storno", payload: {} },
-	// inventory/stockLedgerRoutes.ts (1 flag)
+	// inventory/stockLedgerRoutes.ts (only /:organizationId/* routes remain after a067383d51)
 	{ label: "inventory batch-adjust org", method: "POST", url: `/${ORG_ID}/stock/batch-adjust`, payload: {} },
-	{ label: "inventory batch-adjust", method: "POST", url: "/stock/batch-adjust", payload: {} },
 	{ label: "inventory item stock org", method: "PATCH", url: `/${ORG_ID}/${DUMMY_UUID}/stock`, payload: {} },
-	{ label: "inventory item stock", method: "PATCH", url: `/${DUMMY_UUID}/stock`, payload: {} },
-	// inventory/writeOffModules/writeOffBatchDeduction.ts (2 flags)
-	{ label: "inventory shift-batch-deduct org", method: "POST", url: `/${ORG_ID}/shift-batch-deduct`, payload: {} },
+	// inventory/writeOffModules/writeOffBatchDeduction.ts
 	{ label: "inventory shift-batch-deduct", method: "POST", url: "/shift-batch-deduct", payload: {} },
-	{ label: "inventory batch-writeoff", method: "POST", url: "/batch-writeoff", payload: {} },
-	{ label: "inventory shift-summary org", method: "GET", url: `/${ORG_ID}/shift-summary` },
 	{ label: "inventory shift-summary", method: "GET", url: "/shift-summary" },
 	{ label: "inventory quick-writeoff-standard-kit", method: "POST", url: `/${ORG_ID}/quick-writeoff-standard-kit`, payload: {} },
-	{ label: "inventory quick-writeoff-sterilization-kit org", method: "POST", url: `/${ORG_ID}/quick-writeoff-sterilization-kit`, payload: {} },
-	{ label: "inventory quick-writeoff-sterilization-kit", method: "POST", url: "/quick-writeoff-sterilization-kit", payload: {} },
 	{ label: "inventory quick-writeoff-carpules org", method: "POST", url: `/${ORG_ID}/quick-writeoff-carpules`, payload: {} },
 	{ label: "inventory quick-writeoff-carpules", method: "POST", url: "/quick-writeoff-carpules", payload: {} },
 	{ label: "inventory quick-writeoff-shift-bundle", method: "POST", url: `/${ORG_ID}/quick-writeoff-shift-bundle`, payload: {} },
 	{ label: "inventory quick-writeoff-visit-bundle org", method: "POST", url: `/${ORG_ID}/quick-writeoff-visit-bundle`, payload: {} },
 	{ label: "inventory quick-writeoff-visit-bundle", method: "POST", url: "/quick-writeoff-visit-bundle", payload: {} },
-	{ label: "inventory quick-writeoff-orthopedic", method: "POST", url: `/${ORG_ID}/quick-writeoff-orthopedic`, payload: {} },
-	{ label: "inventory quick-writeoff-surgery org", method: "POST", url: `/${ORG_ID}/quick-writeoff-surgery`, payload: {} },
 	{ label: "inventory quick-writeoff-surgery", method: "POST", url: "/quick-writeoff-surgery", payload: {} },
-	{ label: "inventory quick-writeoff-hygiene org", method: "POST", url: `/${ORG_ID}/quick-writeoff-hygiene`, payload: {} },
 	{ label: "inventory quick-writeoff-hygiene", method: "POST", url: "/quick-writeoff-hygiene", payload: {} },
 	{ label: "inventory quick-writeoff-package org", method: "POST", url: `/${ORG_ID}/quick-writeoff-package`, payload: {} },
 	{ label: "inventory quick-writeoff-package", method: "POST", url: "/quick-writeoff-package", payload: {} },
-	{ label: "inventory quick-writeoff-emergency-antishock org", method: "POST", url: `/${ORG_ID}/quick-writeoff-emergency-antishock`, payload: {} },
 	{ label: "inventory quick-writeoff-emergency-antishock", method: "POST", url: "/quick-writeoff-emergency-antishock", payload: {} },
-	// inventory/consumables/visitWriteOffHandlers.ts (2 flags)
+	// inventory/consumables/visitWriteOffHandlers.ts (canonical live route only)
 	{ label: "consumables apply-deduction", method: "POST", url: "/consumables/apply-deduction", payload: {} },
-	{ label: "consumables deduct visit", method: "POST", url: `/consumables/${ORG_ID}/deduct/visit`, payload: {} },
-	{ label: "consumables check-availability", method: "POST", url: `/consumables/${ORG_ID}/check-availability`, payload: {} },
-	{ label: "consumables alerts", method: "GET", url: `/consumables/${ORG_ID}/alerts` },
-	{ label: "consumables emergency-writeoff", method: "POST", url: `/consumables/${ORG_ID}/deduct/emergency-writeoff`, payload: {} },
-	{ label: "consumables quick-writeoff-carpules", method: "POST", url: `/consumables/${ORG_ID}/quick-writeoff-carpules`, payload: {} },
-	{ label: "consumables quick-writeoff-visit-bundle", method: "POST", url: `/consumables/${ORG_ID}/quick-writeoff-visit-bundle`, payload: {} },
-	{ label: "consumables quick-writeoff-emergency-antishock", method: "POST", url: `/consumables/${ORG_ID}/quick-writeoff-emergency-antishock`, payload: {} },
 ];
 
 const FOREIGN_ORG_SCOPED_PROBES: readonly RouteProbe[] = [
 	{ label: "foreign storno", method: "POST", url: `/${FOREIGN_ORG_ID}/storno`, payload: {} },
 	{ label: "foreign stock batch-adjust", method: "POST", url: `/${FOREIGN_ORG_ID}/stock/batch-adjust`, payload: {} },
 	{ label: "foreign stock patch", method: "PATCH", url: `/${FOREIGN_ORG_ID}/${DUMMY_UUID}/stock`, payload: {} },
-	{ label: "foreign shift-summary", method: "GET", url: `/${FOREIGN_ORG_ID}/shift-summary` },
-	{ label: "foreign consumables alerts", method: "GET", url: `/consumables/${FOREIGN_ORG_ID}/alerts` },
-	{ label: "foreign consumables deduct", method: "POST", url: `/consumables/${FOREIGN_ORG_ID}/deduct/visit`, payload: {} },
+	{ label: "foreign quick-writeoff-carpules", method: "POST", url: `/${FOREIGN_ORG_ID}/quick-writeoff-carpules`, payload: {} },
+	{ label: "foreign quick-writeoff-visit-bundle", method: "POST", url: `/${FOREIGN_ORG_ID}/quick-writeoff-visit-bundle`, payload: {} },
 ];
 
 describe("Helium-206 allowAdminSecretBypass Batch 2 regression (PG18)", () => {
@@ -415,6 +396,38 @@ describe("Helium-206 allowAdminSecretBypass Batch 2 regression (PG18)", () => {
 				res.body.includes("AuthRequired"),
 				false,
 				`${probe.label}: valid active staffToken hit AuthRequired`,
+			);
+		}
+	});
+
+	test("NODE_ENV=production: removed duplicate /consumables/:orgId/* and unparameterized inventory aliases return 404 while canonical routes stay live", async () => {
+		const removedProbes: readonly RouteProbe[] = [
+			{ label: "consumables deduct visit", method: "POST", url: `/consumables/${ORG_ID}/deduct/visit`, payload: { visitId: DUMMY_UUID } },
+			{ label: "consumables check-availability", method: "POST", url: `/consumables/${ORG_ID}/check-availability`, payload: { items: [] } },
+			{ label: "consumables alerts", method: "GET", url: `/consumables/${ORG_ID}/alerts` },
+			{ label: "consumables emergency-writeoff", method: "POST", url: `/consumables/${ORG_ID}/deduct/emergency-writeoff`, payload: { items: [] } },
+			{ label: "consumables quick-writeoff-carpules", method: "POST", url: `/consumables/${ORG_ID}/quick-writeoff-carpules`, payload: { carpulesCount: 1 } },
+			{ label: "consumables quick-writeoff-visit-bundle", method: "POST", url: `/consumables/${ORG_ID}/quick-writeoff-visit-bundle`, payload: { visitType: "therapy" } },
+			{ label: "consumables quick-writeoff-emergency-antishock", method: "POST", url: `/consumables/${ORG_ID}/quick-writeoff-emergency-antishock`, payload: {} },
+			{ label: "inventory unparameterized batch-adjust", method: "POST", url: "/stock/batch-adjust", payload: {} },
+			{ label: "inventory unparameterized item stock", method: "PATCH", url: `/${DUMMY_UUID}/stock`, payload: {} },
+		];
+		for (const probe of removedProbes) {
+			const res = await app.inject({
+				method: probe.method,
+				url: probe.url,
+				headers: {
+					...(probe.payload ? { "content-type": "application/json" } : {}),
+					[CLINIC_TOKEN_HEADER]: clinicToken,
+					[STAFF_TOKEN_HEADER]: staffToken,
+					"idempotency-key": "01940000-0000-7000-8000-000000000209",
+				},
+				...(probe.payload ? { payload: probe.payload } : {}),
+			});
+			assert.equal(
+				res.statusCode,
+				404,
+				`Expected removed duplicate ${probe.label} (${probe.method} ${probe.url}) to return 404, got ${res.statusCode}`,
 			);
 		}
 	});

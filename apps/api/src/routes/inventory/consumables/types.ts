@@ -91,57 +91,6 @@ export const linkOptionsQuerySchema = z.object({
 export type LinkOptionsQuery = z.infer<typeof linkOptionsQuerySchema>;
 
 /**
- * Query parameters for warehouse low-stock & expiration alerts.
- */
-export const alertsQuerySchema = z.object({
-	expiringWithinDays: z.coerce.number().int().min(1).max(365).default(30).optional(),
-}).strict();
-
-export type AlertsQuery = z.infer<typeof alertsQuerySchema>;
-
-/**
- * Request body schema for emergency write-off with guaranteed soft overdraft (Mandate 8e).
- */
-export const emergencyWriteoffSchema = z.object({
-	items: z
-		.array(
-			z.object({
-				inventoryItemId: z.string().min(1, "Идентификатор материала обязателен"),
-				quantity: z.number().positive("Количество должно быть больше 0"),
-				reason: z.string().nullable().optional(),
-			}).strict(),
-		)
-		.min(1, { message: "Список позиций для списания не может быть пустым" }),
-	visitId: z.string().nullable().optional(),
-	userId: z.string().nullable().optional(),
-	notes: z.string().nullable().optional(),
-}).strict();
-
-export const quickWriteoffCarpulesSchema = z.object({
-	carpulesCount: z.number().finite().positive().optional(),
-	drugName: z.string().optional(),
-	visitId: z.string().nullable().optional(),
-	userId: z.string().nullable().optional(),
-	notes: z.string().nullable().optional(),
-}).strict();
-
-export const quickWriteoffVisitBundleSchema = z.object({
-	visitType: z.enum(["therapy", "surgery", "implant", "sinus_gbr"]).optional(),
-	visitId: z.string().nullable().optional(),
-	userId: z.string().nullable().optional(),
-	notes: z.string().nullable().optional(),
-}).strict();
-
-export const quickWriteoffEmergencyAntishockSchema = z.object({
-	visitId: z.string().nullable().optional(),
-	userId: z.string().nullable().optional(),
-	scenarioId: z.string().nullable().optional(),
-	notes: z.string().nullable().optional(),
-}).strict();
-
-export type EmergencyWriteoffRequest = z.infer<typeof emergencyWriteoffSchema>;
-
-/**
  * Candidate batch for FEFO (First Expired, First Out) allocation.
  */
 export interface FefoBatchCandidate {

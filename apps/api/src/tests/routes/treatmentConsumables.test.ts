@@ -416,7 +416,7 @@ describe("Treatment Consumables & Predictive Reorder Engine API", () => {
 		}
 	});
 
-	test("5. Removed /:organizationId/links returns 404 (F9 S66 D-1) and active /deduct, /check-availability validate inputs", async () => {
+	test("5. Removed /:organizationId/* treatment-consumables aliases return 404 and canonical /api/inventory/* routes enforce org isolation and validation", async () => {
 		// 5.1 Removed CRUD /links endpoints return 404 after F9 (S66 D-1) cleanup
 		const removedPostRes = await app.inject({
 			method: "POST",
@@ -442,7 +442,29 @@ describe("Treatment Consumables & Predictive Reorder Engine API", () => {
 		});
 		assert.strictEqual(removedGetRes.statusCode, 404);
 
-		// 5.2 Active route rejects mismatched organization token (401/403 — fail-closed when unknown org/user session or org mismatch)
+		// 5.2 Removed 2FP duplicate aliases under /api/treatment-consumables/:orgId/* return 404
+		for (const [method, url] of [
+			["POST", `/api/treatment-consumables/${ORG_ID}/deduct/visit`],
+			["POST", `/api/treatment-consumables/${ORG_ID}/check-availability`],
+			["GET", `/api/treatment-consumables/${ORG_ID}/alerts`],
+			["POST", `/api/treatment-consumables/${ORG_ID}/deduct/emergency-writeoff`],
+			["POST", `/api/treatment-consumables/${ORG_ID}/quick-writeoff-carpules`],
+			["POST", `/api/treatment-consumables/${ORG_ID}/quick-writeoff-visit-bundle`],
+			["POST", `/api/treatment-consumables/${ORG_ID}/quick-writeoff-emergency-antishock`],
+		] as const) {
+			const res = await app.inject({
+				method,
+				url,
+				headers: {
+					"x-dente-staff-token": staffToken,
+					...(method === "POST" ? { "content-type": "application/json" } : {}),
+				},
+				...(method === "POST" ? { payload: {} } : {}),
+			});
+			assert.strictEqual(res.statusCode, 404, `Expected ${method} ${url} to return 404`);
+		}
+
+		// 5.3 Canonical /api/inventory/:orgId/alerts rejects mismatched organization token (403)
 		const otherOrgId = fixtureUuid(NAMESPACE, 99);
 		const otherStaffId = fixtureUuid(NAMESPACE, 98);
 		await withFixtureTenant(otherOrgId, async (tx) => {
@@ -470,7 +492,7 @@ describe("Treatment Consumables & Predictive Reorder Engine API", () => {
 			);
 			const res2 = await app.inject({
 				method: "GET",
-				url: `/api/treatment-consumables/${ORG_ID}/alerts`,
+				url: `/api/inventory/${ORG_ID}/alerts`,
 				headers: {
 					"x-dente-staff-token": otherOrgToken,
 				},
@@ -480,10 +502,10 @@ describe("Treatment Consumables & Predictive Reorder Engine API", () => {
 			await purgeFixtureOrganizations([otherOrgId]);
 		}
 
-		// 5.3 Rejects invalid deduct payload with 400
+		// 5.4 Canonical /api/inventory/:orgId/auto-bom-deduct rejects invalid payload with 400
 		const res3 = await app.inject({
 			method: "POST",
-			url: `/api/treatment-consumables/${ORG_ID}/deduct/visit`,
+			url: `/api/inventory/${ORG_ID}/auto-bom-deduct`,
 			headers: {
 				"x-dente-staff-token": staffToken,
 				"content-type": "application/json",
@@ -495,21 +517,5 @@ describe("Treatment Consumables & Predictive Reorder Engine API", () => {
 		assert.strictEqual(res3.statusCode, 400);
 		const body3 = JSON.parse(res3.payload);
 		assert.strictEqual(body3.error, "ValidationError");
-
-		// 5.4 Rejects invalid check-availability payload with 400
-		const res4 = await app.inject({
-			method: "POST",
-			url: `/api/treatment-consumables/${ORG_ID}/check-availability`,
-			headers: {
-				"x-dente-staff-token": staffToken,
-				"content-type": "application/json",
-			},
-			payload: {
-				items: [],
-			},
-		});
-		assert.strictEqual(res4.statusCode, 400);
-		const body4 = JSON.parse(res4.payload);
-		assert.strictEqual(body4.error, "ValidationError");
 	});
 });
