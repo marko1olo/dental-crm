@@ -20,6 +20,7 @@
  * Mandate 8d item 7: Strictly 0 cartoon emojis in clinical / statutory records.
  */
 
+import { isOrder804nCode } from "../../pricelist/order804n/order804nCodeValidation.js";
 import { THERAPY_SOAP_PROTOCOLS } from "./soapTherapyProtocols.js";
 import { SURGERY_SOAP_PROTOCOLS } from "./soapSurgeryProtocols.js";
 import { ORTHOPEDICS_SOAP_PROTOCOLS } from "./soapOrthopedicsProtocols.js";
@@ -234,7 +235,7 @@ export function validateSoapProtocol(protocol: ClinicalSoapMasterProtocol): {
 	}
 
 	if (protocol.service804n) {
-		if (!protocol.service804n.code804n || !/^[A-B]\d{2}\.\d{2,3}(?:\.\d{2,3}){1,2}$/i.test(protocol.service804n.code804n)) {
+		if (!protocol.service804n.code804n || !isOrder804nCode(protocol.service804n.code804n)) {
 			errors.push(`Некорректный код услуги: «${protocol.service804n.code804n}»`);
 		}
 		if (protocol.service804n.basePriceRub < 0) {

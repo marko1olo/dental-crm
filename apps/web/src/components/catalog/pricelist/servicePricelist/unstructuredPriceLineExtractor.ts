@@ -4,7 +4,7 @@
  * Unstructured Price Text: Line Filtering, Code Extraction, Price Extraction & Title Cleaning
  */
 
-import { findOrder804nCode, normalize804nCode } from "@dental/shared";
+import { findOrder804nCode } from "@dental/shared";
 
 export function isSkippablePriceLine(line: string): boolean {
 	if (!line || line.length < 3) return true;
@@ -30,11 +30,7 @@ export function isSkippablePriceLine(line: string): boolean {
 
 export function extractCodeFromLine(line: string): string | null {
 	const fullMatch = findOrder804nCode(line);
-	if (fullMatch) return fullMatch.normalizedCode;
-	const shortMatch = line.match(
-		/(?<![\p{L}\p{N}_])([ABАВ]\d{2}\.\d{3}(?:\.\d{3})?)(?![\p{L}\p{N}_]|\.\d)/iu,
-	);
-	return shortMatch?.[1] ? normalize804nCode(shortMatch[1]) : null;
+	return fullMatch ? fullMatch.normalizedCode : null;
 }
 
 export function extractPriceFromLine(line: string): { priceRub: number; lineWithoutPrice: string } {

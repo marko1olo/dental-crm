@@ -2,23 +2,23 @@ import type { OrthopedicProtocolPreset, OrthopedicServiceItem } from "./orthoped
 
 const STANDARD_CROWN_SERVICES: readonly OrthopedicServiceItem[] = [
 	{ code: "A16.07.004", nameRu: "Восстановление зуба коронкой (препарирование зуба под искусственную коронку)", stageKind: "stage_3_orthopedics", suggestedPriceRub: 4000, priceRub: 4000 },
-	{ code: "A16.07.031.001", nameRu: "Снятие двухслойного оттиска прецизионным А-силиконом", stageKind: "stage_3_orthopedics", suggestedPriceRub: 3500, priceRub: 3500 },
+	{ code: "A02.07.010.001", nameRu: "Снятие двухслойного оттиска прецизионным А-силиконом", stageKind: "stage_3_orthopedics", suggestedPriceRub: 3500, priceRub: 3500 },
 	{ code: "A02.07.010", nameRu: "Определение и фиксация центрального соотношения челюстей", stageKind: "stage_3_orthopedics", suggestedPriceRub: 2000, priceRub: 2000 },
 	{ code: "A16.07.004.001", nameRu: "Изготовление и фиксация временной коронки PMMA прямым методом", stageKind: "stage_3_orthopedics", suggestedPriceRub: 2500, priceRub: 2500 },
 	{ code: "A16.07.025", nameRu: "Примерка ортопедической конструкции (коронки, каркаса, мостовидного протеза)", stageKind: "stage_3_orthopedics", suggestedPriceRub: 1500, priceRub: 1500 },
 	{ code: "A16.07.004.002", nameRu: "Постоянная фиксация коронки на цемент двойного отверждения / СИЦ", stageKind: "stage_3_orthopedics", suggestedPriceRub: 3000, priceRub: 3000 },
-	{ code: "A06.07.007", nameRu: "Внутриротовой прицельный радиовизиографический снимок", stageKind: "stage_3_orthopedics", suggestedPriceRub: 750, priceRub: 750 },
+	{ code: "A06.07.003", nameRu: "Внутриротовой прицельный радиовизиографический снимок", stageKind: "stage_3_orthopedics", suggestedPriceRub: 750, priceRub: 750 },
 ];
 
 const PREP_SERVICES: readonly OrthopedicServiceItem[] = [
 	{ code: "A16.07.004", nameRu: "Восстановление зуба коронкой (препарирование зуба под искусственную коронку)", stageKind: "stage_3_orthopedics", suggestedPriceRub: 4000, priceRub: 4000 },
-	{ code: "A16.07.031.001", nameRu: "Снятие двухслойного оттиска / Интраоральное сканирование", stageKind: "stage_3_orthopedics", suggestedPriceRub: 3500, priceRub: 3500 },
+	{ code: "A02.07.010.001", nameRu: "Снятие двухслойного оттиска / Интраоральное сканирование", stageKind: "stage_3_orthopedics", suggestedPriceRub: 3500, priceRub: 3500 },
 	{ code: "A02.07.010", nameRu: "Определение и фиксация центрального соотношения челюстей", stageKind: "stage_3_orthopedics", suggestedPriceRub: 2000, priceRub: 2000 },
 	{ code: "A16.07.004.001", nameRu: "Изготовление и фиксация временной провизорной коронки прямым методом", stageKind: "stage_3_orthopedics", suggestedPriceRub: 2500, priceRub: 2500 },
 ];
 
 const IMPRESSION_SERVICES: readonly OrthopedicServiceItem[] = [
-	{ code: "A16.07.031.001", nameRu: "Снятие двухслойного оттиска / Интраоральное сканирование", stageKind: "stage_3_orthopedics", suggestedPriceRub: 3500, priceRub: 3500 },
+	{ code: "A02.07.010.001", nameRu: "Снятие двухслойного оттиска / Интраоральное сканирование", stageKind: "stage_3_orthopedics", suggestedPriceRub: 3500, priceRub: 3500 },
 	{ code: "A02.07.010", nameRu: "Определение и фиксация центрального соотношения челюстей", stageKind: "stage_3_orthopedics", suggestedPriceRub: 2000, priceRub: 2000 },
 ];
 

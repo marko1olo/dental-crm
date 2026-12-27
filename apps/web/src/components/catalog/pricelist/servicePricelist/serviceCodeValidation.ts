@@ -3,14 +3,14 @@
  * Service Code Validation Rules & Clinic Package Identifiers
  */
 
-const STATUTORY_CODE_REGEX = /^[AB]\d{2}\.\d{2,3}\.\d{2,3}(?:\.\d{2,3})?$/i;
+import { isOrder804nCode } from "@dental/shared";
 
 /**
  * Validates whether a code conforms to statutory syntax (e.g. A16.07.002.001 or B01.065.001).
  */
 export function isValidStatutoryCode(code: string): boolean {
 	if (!code || typeof code !== "string") return false;
-	return STATUTORY_CODE_REGEX.test(code.trim());
+	return isOrder804nCode(code);
 }
 
 /** Backwards-compatible alias */

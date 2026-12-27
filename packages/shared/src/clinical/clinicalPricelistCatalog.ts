@@ -16,6 +16,7 @@ import {
 	kopecksToRubles,
 	rublesToKopecks,
 } from "../money.js";
+import { isOrder804nCode } from "../pricelist/order804n/order804nCodeValidation.js";
 import { STOMX_THERAPY_PROCEDURES } from "./clinicalPricelistTherapyData.js";
 import { STOMX_SURGERY_PROCEDURES } from "./clinicalPricelistSurgeryData.js";
 import { STOMX_ORTHOPEDICS_PROCEDURES } from "./clinicalPricelistOrthopedicsData.js";
@@ -190,9 +191,9 @@ export function mapProcedureTo804nCode(procedureNameOrCode: string): string | un
 	const trimmed = procedureNameOrCode.trim();
 	if (!trimmed) return undefined;
 
-	// Check if already an 804n code pattern (e.g. A16.07.002, B01.065.007)
+	// Check if already a valid 804n code (e.g. A16.07.002, B01.065.007)
 	const norm = normalizeCodeKey(trimmed);
-	if (/^[AB]\d{2}\.\d{2,3}\.\d{3}/.test(norm)) {
+	if (isOrder804nCode(norm)) {
 		return norm;
 	}
 

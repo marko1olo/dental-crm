@@ -316,12 +316,12 @@ describe("Orthopedic Protocols & Dental Lab Chairside Engine (Mandate 8e, 8i, 8k
 
 		const serviceCodes = masterProto.order804nServices.map((s) => s.code);
 		assert.ok(serviceCodes.includes("A16.07.004"), "A16.07.004 (коронка)");
-		assert.ok(serviceCodes.includes("A16.07.031.001"), "A16.07.031.001 (слепок А-силикон)");
+		assert.ok(serviceCodes.includes("A02.07.010.001"), "A02.07.010.001 (слепок А-силикон)");
 		assert.ok(serviceCodes.includes("A02.07.010"), "A02.07.010 (регистрация прикуса)");
 		assert.ok(serviceCodes.includes("A16.07.004.001"), "A16.07.004.001 (временная коронка)");
 		assert.ok(serviceCodes.includes("A16.07.025"), "A16.07.025 (примерка каркаса)");
 		assert.ok(serviceCodes.includes("A16.07.004.002"), "A16.07.004.002 (постоянная цементировка)");
-		assert.ok(serviceCodes.includes("A06.07.007"), "A06.07.007 (рентген-контроль)");
+		assert.ok(serviceCodes.includes("A06.07.003"), "A06.07.003 (прицельный рентген-контроль)");
 	});
 
 	test("calculateOrthopedicEconomics считает экономику нарядов строго в копейках без float-дрейфа", () => {

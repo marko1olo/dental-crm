@@ -4,6 +4,7 @@
  * Мандат 8b: Единый чистый канонический файл без псевдонаучного оверинжиниринга.
  */
 
+import { isOrder804nCode } from "@dental/shared";
 import type { TreatmentPlanItem, TreatmentPlanStage } from "./types";
 
 export type StarProtocolSeverity = "pass" | "warning" | "error";
@@ -56,8 +57,7 @@ export type ConflictToothGroup = MutuallyExclusiveToothConflict;
 
 export function isValidServiceCatalogCodeFormat(code?: string): boolean {
 	if (!code) return false;
-	const trimmed = code.trim().toUpperCase();
-	return /^[AB]\d{2}\.\d{2,3}\.\d{3}(\.\d{3})?$/i.test(trimmed);
+	return isOrder804nCode(code);
 }
 
 export const isValidOrder804nCodeFormat = isValidServiceCatalogCodeFormat;

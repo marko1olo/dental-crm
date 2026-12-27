@@ -3,7 +3,7 @@
  * Validation of SOAP presets and material deduction receipt generation.
  */
 
-import { kopecksToRubles, rublesToKopecks } from "@dental/shared";
+import { isOrder804nCode, kopecksToRubles, rublesToKopecks } from "@dental/shared";
 import type { ClinicalSoapPreset } from "./clinicalSoapTypes.js";
 
 export function calculatePresetMaterialsCost(preset: ClinicalSoapPreset): number {
@@ -47,7 +47,7 @@ export function validateSoapPreset(preset: ClinicalSoapPreset): {
 	if (!preset.anamnesis || preset.anamnesis.trim().length < 10) errors.push("Анамнез должен содержать развернутый клинический текст");
 	if (!preset.statusLocalis || preset.statusLocalis.trim().length < 10) errors.push("Осмотр и зубная формула должны содержать объективное описание осмотра");
 	if (!preset.treatmentDescription || preset.treatmentDescription.trim().length < 15) errors.push("Протокол лечения должен содержать описание вмешательства");
-	if (preset.service804n && !/^[AB]\d{2}\.\d{2,3}\.\d{2,3}(?:\.\d{2,3})?$/i.test(preset.service804n.code804n)) {
+	if (preset.service804n && !isOrder804nCode(preset.service804n.code804n)) {
 		errors.push(`Некорректный код услуги прейскуранта: ${preset.service804n.code804n}`);
 	}
 	if (preset.materialsToDeduct) {

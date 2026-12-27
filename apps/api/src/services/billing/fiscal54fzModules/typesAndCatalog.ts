@@ -13,6 +13,7 @@ import {
 	FFD12_TAG_1214_METHOD_CODES,
 	FFD12_TAG_1222_AGENT_CODES,
 	FFD12_TAG_2108_MEASURE_CODES,
+	ORDER_804N_CODE_REGEX,
 	type Ffd12AgentSign,
 	type Ffd12CorrectionType,
 	type Ffd12OperationType,
@@ -185,7 +186,7 @@ export class Fiscal54FzValidationError extends Error {
 	}
 }
 
-export const MINZDRAV_804N_CODE_REGEX = /^[A-B]\d{2}\.\d{2,3}\.\d{3}(\.\d{3})?$/i;
+export { ORDER_804N_CODE_REGEX as MINZDRAV_804N_CODE_REGEX };
 
 export const MINZDRAV_804N_COMMON_CATALOG: Record<string, { title: string; category: string; expensiveCode2?: boolean }> = {
 	"B01.065.001": { title: "Прием (осмотр, консультация) врача-стоматолога-терапевта первичный", category: "Консультация" },

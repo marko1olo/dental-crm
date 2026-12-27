@@ -93,6 +93,6 @@ export const PERIODONTITIS_DIAGNOSIS_BUNDLE: CanonicalDiagnosisBundle = {
 		createCanonicalService({ id: "perio_cofferdam", serviceCode: "A16.07.002", title: "Наложение коффердама", defaultPriceKopecks: 80000, defaultPriceRub: 800, requiredByDefault: true, category: "Терапия" }),
 		createCanonicalService({ id: "perio_unsealing", serviceCode: "A16.07.082", title: "Распломбирование корневого канала", defaultPriceKopecks: 250000, defaultPriceRub: 2500, requiredByDefault: true, category: "Эндодонтия" }),
 		createCanonicalService({ id: "perio_prep_canals", serviceCode: "A16.07.030.002", title: "Механическая и медикаментозная обработка корневого канала", defaultPriceKopecks: 330000, defaultPriceRub: 3300, requiredByDefault: true, category: "Эндодонтия" }),
-		createCanonicalService({ id: "perio_caoh2", serviceCode: "A16.07.091", title: "Временная обтурация корневого канала гидроксидом кальция (Ca(OH)2)", defaultPriceKopecks: 180000, defaultPriceRub: 1800, requiredByDefault: true, category: "Эндодонтия" }),
+		createCanonicalService({ id: "perio_caoh2", serviceCode: "A16.07.030.003", title: "Временная обтурация корневого канала гидроксидом кальция (Ca(OH)2)", defaultPriceKopecks: 180000, defaultPriceRub: 1800, requiredByDefault: true, category: "Эндодонтия" }),
 	],
 };

@@ -100,12 +100,16 @@ describe("clinicalDiaryTemplatesEngine — 3. 1-Click Synthesis of Core Protocol
 		assert.match(res.procedureProtocol, /Sof-Lex.*Enhance.*Prisma Gloss/i);
 		assert.equal(res.totalEstimatedKopecks, 480000); // 350000 + 80000 + 50000
 
-		// Unified text checks
-		assert.match(res.unifiedSoapText, /ЖАЛОБЫ \(S\):/);
-		assert.match(res.unifiedSoapText, /АНАМНЕЗ ЗАБОЛЕВАНИЯ \(S\):/);
-		assert.match(res.unifiedSoapText, /ОБЪЕКТИВНЫЙ СТАТУС \/ STATUS LOCALIS \(O\):/);
-		assert.match(res.unifiedSoapText, /КЛИНИЧЕСКИЙ ДИАГНОЗ ПО МКБ-10 \(A\):/);
-		assert.match(res.unifiedSoapText, /ПРОТОКОЛ ЛЕЧЕНИЯ \(P\):/);
+		// Unified text checks (clean clinical headings without SOAP dev jargon)
+		assert.match(res.unifiedSoapText, /ЖАЛОБЫ:/);
+		assert.match(res.unifiedSoapText, /АНАМНЕЗ ЗАБОЛЕВАНИЯ:/);
+		assert.match(res.unifiedSoapText, /ОБЪЕКТИВНЫЙ СТАТУС:/);
+		assert.match(res.unifiedSoapText, /КЛИНИЧЕСКИЙ ДИАГНОЗ ПО МКБ-10:/);
+		assert.match(res.unifiedSoapText, /ПРОТОКОЛ ЛЕЧЕНИЯ:/);
+		assert.equal(res.unifiedSoapText.includes("(S)"), false);
+		assert.equal(res.unifiedSoapText.includes("(O)"), false);
+		assert.equal(res.unifiedSoapText.includes("(A)"), false);
+		assert.equal(res.unifiedSoapText.includes("(P)"), false);
 		assert.match(res.unifiedSoapText, /ОКАЗАННЫЕ УСЛУГИ:/);
 		assert.match(res.unifiedSoapText, /A16\.07\.002\.001.*3\s500(,00)?\s₽/);
 		assert.match(res.unifiedSoapText, /A16\.07\.031.*800(,00)?\s₽/);
@@ -143,7 +147,8 @@ describe("clinicalDiaryTemplatesEngine — 3. 1-Click Synthesis of Core Protocol
 		assert.match(res.assessmentDiagnosisText, /Хронический апикальный периодонтит/);
 		assert.match(res.procedureProtocol, /Кальсепт|Metapex/i);
 		assert.match(res.procedureProtocol, /герметич.*повязк/i);
-		assert.match(res.homeCareRecommendations, /Нимесил/);
+		assert.match(res.homeCareRecommendations, /обезболивающий препарат по назначению лечащего врача/i);
+		assert.equal(res.homeCareRecommendations.includes("Нимесил"), false);
 		assert.ok(typeof res.totalEstimatedKopecks === "number" && res.totalEstimatedKopecks > 0);
 		assert.ok(res.order804nServices.some((s) => s.code === "A16.07.091"));
 	});
@@ -169,7 +174,8 @@ describe("clinicalDiaryTemplatesEngine — 3. 1-Click Synthesis of Core Protocol
 		assert.equal(res.icd10Code, "K08.1");
 		assert.match(res.procedureProtocol, /Внутрикостная дентальная имплантация|торк/i);
 		assert.match(res.procedureProtocol, /0\.9% NaCl/);
-		assert.match(res.homeCareRecommendations, /Амоксиклав/);
+		assert.match(res.homeCareRecommendations, /Антибактериальная и обезболивающая терапия — по назначению лечащего врача/i);
+		assert.equal(res.homeCareRecommendations.includes("Амоксиклав"), false);
 		assert.ok(res.order804nServices.some((s) => s.code === "A16.07.054"));
 	});
 

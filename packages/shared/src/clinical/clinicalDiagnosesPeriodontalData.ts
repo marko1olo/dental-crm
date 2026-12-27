@@ -19,7 +19,7 @@ export const PERIODONTITIS_ACUTE_K044: CanonicalClinicalDiagnosis = {
 	recommendedServices: [
 		{
 			id: "srv_k044_anesth",
-			code804n: "A11.07.012",
+			code804n: "B01.003.004.005",
 			title: "Анестезия инфильтрационная / проводниковая",
 			defaultPriceRub: 1200,
 			defaultPriceKopecks: 120000,
@@ -37,7 +37,7 @@ export const PERIODONTITIS_ACUTE_K044: CanonicalClinicalDiagnosis = {
 		},
 		{
 			id: "srv_k044_caoh2",
-			code804n: "A16.07.091",
+			code804n: "A16.07.030.003",
 			title: "Временная обтурация корневого канала гидроксидом кальция",
 			defaultPriceRub: 1800,
 			defaultPriceKopecks: 180000,
@@ -66,7 +66,7 @@ export const PERIODONTITIS_CHRONIC_K045: CanonicalClinicalDiagnosis = {
 	recommendedServices: [
 		{
 			id: "srv_k045_anesth",
-			code804n: "A11.07.012",
+			code804n: "B01.003.004.005",
 			title: "Анестезия инфильтрационная / проводниковая",
 			defaultPriceRub: 1200,
 			defaultPriceKopecks: 120000,
@@ -93,7 +93,7 @@ export const PERIODONTITIS_CHRONIC_K045: CanonicalClinicalDiagnosis = {
 		},
 		{
 			id: "srv_k045_caoh2",
-			code804n: "A16.07.091",
+			code804n: "A16.07.030.003",
 			title: "Временная обтурация корневого канала гидроксидом кальция (Ca(OH)2)",
 			defaultPriceRub: 1800,
 			defaultPriceKopecks: 180000,
@@ -122,7 +122,7 @@ export const GINGIVITIS_ACUTE_K050: CanonicalClinicalDiagnosis = {
 	recommendedServices: [
 		{
 			id: "srv_k050_hyg",
-			code804n: "A16.07.050.001",
+			code804n: "A16.07.020",
 			title: "Ультразвуковое удаление зубных отложений (скейлинг)",
 			defaultPriceRub: 2500,
 			defaultPriceKopecks: 250000,
@@ -131,8 +131,8 @@ export const GINGIVITIS_ACUTE_K050: CanonicalClinicalDiagnosis = {
 		},
 		{
 			id: "srv_k050_antisept",
-			code804n: "A11.07.012",
-			title: "Антисептическая обработка пародонтальных карманов и аппликация геля",
+			code804n: "A11.07.010",
+			title: "Введение лекарственных препаратов в пародонтальный карман",
 			defaultPriceRub: 800,
 			defaultPriceKopecks: 80000,
 			category: "Пародонтология",
@@ -160,7 +160,7 @@ export const GINGIVITIS_CHRONIC_K051: CanonicalClinicalDiagnosis = {
 	recommendedServices: [
 		{
 			id: "srv_k051_ultrasound",
-			code804n: "A16.07.050.001",
+			code804n: "A16.07.020",
 			title: "Ультразвуковое удаление зубных отложений (скейлинг)",
 			defaultPriceRub: 2500,
 			defaultPriceKopecks: 250000,
@@ -169,8 +169,8 @@ export const GINGIVITIS_CHRONIC_K051: CanonicalClinicalDiagnosis = {
 		},
 		{
 			id: "srv_k051_airflow",
-			code804n: "A16.07.050.002",
-			title: "Удаление пигментированного налета аппаратом Air-Flow",
+			code804n: "A16.07.051",
+			title: "Удаление пигментированного налета воздушно-абразивным методом",
 			defaultPriceRub: 2200,
 			defaultPriceKopecks: 220000,
 			category: "Гигиена",
@@ -182,7 +182,7 @@ export const GINGIVITIS_CHRONIC_K051: CanonicalClinicalDiagnosis = {
 		anamnesis: "Кровоточивость в течение нескольких месяцев/лет.",
 		objective: "Десна застойной гиперемии, отечна. Обильные наддесневые и поддесневые зубные отложения. Глубина бороздки до 2 мм.",
 		diagnosisText: "K05.1 Хронический гингивит",
-		treatmentPlan: "Профессиональная гигиена (УЗ-скейлинг + Air-Flow), полировка абразивными пастами, обучение гигиене.",
+		treatmentPlan: "Профессиональная гигиена (УЗ-скейлинг и воздушно-абразивная обработка), полировка абразивными пастами, обучение гигиене.",
 		recommendations: "Контрольный осмотр через 10-14 дней. Профгигиена каждые 6 месяцев.",
 	},
 };
@@ -198,7 +198,7 @@ export const PERIODONTITIS_CHRONIC_K053: CanonicalClinicalDiagnosis = {
 	recommendedServices: [
 		{
 			id: "srv_k053_ultrasound",
-			code804n: "A16.07.050.001",
+			code804n: "A16.07.020",
 			title: "Ультразвуковое удаление зубных отложений (скейлинг)",
 			defaultPriceRub: 2500,
 			defaultPriceKopecks: 250000,
@@ -216,7 +216,7 @@ export const PERIODONTITIS_CHRONIC_K053: CanonicalClinicalDiagnosis = {
 		},
 		{
 			id: "srv_k053_polish",
-			code804n: "A16.07.050.003",
+			code804n: "A16.07.025.001",
 			title: "Полировка корней зубов и антисептическая обработка карманов",
 			defaultPriceRub: 1200,
 			defaultPriceKopecks: 120000,
@@ -245,8 +245,8 @@ export const STOMATITIS_APHTHOUS_K120: CanonicalClinicalDiagnosis = {
 	recommendedServices: [
 		{
 			id: "srv_k120_mucosa",
-			code804n: "A16.07.050",
-			title: "Медикаментозная обработка патологических элементов слизистой оболочки рта",
+			code804n: "A11.07.022",
+			title: "Аппликация лекарственного препарата на слизистую оболочку полости рта",
 			defaultPriceRub: 1200,
 			defaultPriceKopecks: 120000,
 			category: "Терапия",
@@ -274,8 +274,8 @@ export const STOMATITIS_CATARRHAL_K121: CanonicalClinicalDiagnosis = {
 	recommendedServices: [
 		{
 			id: "srv_k121_antisept",
-			code804n: "A11.07.012",
-			title: "Антисептическая санация слизистой оболочки рта",
+			code804n: "A11.07.022",
+			title: "Аппликация лекарственного препарата на слизистую оболочку полости рта",
 			defaultPriceRub: 900,
 			defaultPriceKopecks: 90000,
 			category: "Терапия",

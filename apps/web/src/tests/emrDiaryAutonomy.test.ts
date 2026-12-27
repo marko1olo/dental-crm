@@ -248,14 +248,14 @@ describe("EMR SOAP Diary & Doctor Autonomy Suite (Mandates 8e, 8i, 8n, 8zi)", ()
 			assert.ok(result.totalNetRub > 0, "Итоговая сумма должна быть > 0");
 		});
 
-		it("2.6. applyFastCariesK021Protocol: Генерирует регламентный протокол 043/у и услугу A16.07.002.001", () => {
+		it("2.6. applyFastCariesK021Protocol: Генерирует протокол осмотра и услугу A16.07.002.010", () => {
 			const protocol = applyFastCariesK021Protocol(16);
 			assert.ok(protocol.statusLocalis.includes("16"), "Status localis должен содержать номер зуба 16");
 			assert.ok(protocol.statusLocalis.includes("кариозная полость"), "Status localis должен описывать кариозную полость");
 			assert.ok(protocol.diagnosis.includes("K02.1"), "Диагноз должен содержать код МКБ K02.1");
 			assert.ok(protocol.treatment.includes("Артикаин"), "Лечение должно содержать протокол анестезии");
 			assert.ok(protocol.treatment.includes("композит"), "Лечение должно содержать пломбирование композитом");
-			assert.equal(protocol.serviceCode, "A16.07.002.001", "Код услуги Номенклатуры 804н должен быть A16.07.002.001");
+			assert.equal(protocol.serviceCode, "A16.07.002.010", "Код услуги прайса должен быть A16.07.002.010 (фотополимер I, V, VI класс по Блэку)");
 			assert.equal(protocol.price, 4500, "Стоимость пломбы должна быть 4500 руб.");
 		});
 	});

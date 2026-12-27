@@ -1,6 +1,8 @@
 import { randomUUID } from "node:crypto";
 import {
+	createOrder804nCodeRegex,
 	type DmsCoverageRuleInput,
+	normalize804nCode,
 	type ParseDmsGuaranteeDocumentInput,
 	resolveValidIanaTimeZone,
 	shiftCalendarDay,
@@ -198,9 +200,9 @@ export function parseDmsGuaranteeDocumentContent(
 		const isExclude = clause.mode === "exclude";
 
 		for (const match of clause.content.matchAll(
-			/\b([AB]\d{2}\.\d{2}(?:\.\d{3}(?:\.\d{3})?)?)\b/gi,
+			createOrder804nCodeRegex({ global: true }),
 		)) {
-			const code = match[1]?.toUpperCase();
+			const code = match[1] ? normalize804nCode(match[1]) : "";
 			if (!code) continue;
 			const key = `${isExclude ? "ex" : "al"}:${code}`;
 			if (seen804n.has(key)) continue;

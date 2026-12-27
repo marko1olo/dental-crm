@@ -6,6 +6,7 @@
  * визита и расчет итогового кассового счета для карты приёма и 54-ФЗ.
  */
 
+import { normalize804nCode, ORDER_804N_CODE_PATTERN } from "@dental/shared";
 import { money } from "../../utils/financeUtils";
 import { isPlainRecord } from "../../utils/typeGuards";
 import {
@@ -260,9 +261,13 @@ export function parseCompletedServiceLine(
 
 	// 2. Извлекаем код 804н: в квадратных скобках [A06.07.001] или без скобок A16.07.002.001
 	let code804n: string | undefined;
-	const codeMatch = headPart.match(/^(?:\[([A-Za-z0-9.]+)\]|([AB]\d{2}(?:\.\d{2,3})*(?:\.\d{3})?))\s*/i);
+	const codePatternRe = new RegExp(
+		`^(?:\\[([A-Za-z0-9.]+)\\]|(${ORDER_804N_CODE_PATTERN})(?![\\p{L}\\p{N}_]|\\.\\d))\\s*`,
+		"iu",
+	);
+	const codeMatch = headPart.match(codePatternRe);
 	if (codeMatch) {
-		code804n = codeMatch[1] || codeMatch[2];
+		code804n = codeMatch[1] || (codeMatch[2] ? normalize804nCode(codeMatch[2]) : undefined);
 		headPart = headPart.slice(codeMatch[0].length).trim();
 	}
 
