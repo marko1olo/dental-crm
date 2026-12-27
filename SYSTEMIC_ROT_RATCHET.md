@@ -91,6 +91,15 @@
 
 ---
 
+## 🧭 `ROT-BRANDING-EMBED-SPLIT` (`2026-12-27`, `HEAD = 17636c9f4f`, чертёж [`WHITE_LABEL_BRANDING_PWA_AND_WEBSITE_EMBED_BLUEPRINT.md`](file:///C:/Clinic_MVP/dental-crm/.agents/architecture/v2-horizon/WHITE_LABEL_BRANDING_PWA_AND_WEBSITE_EMBED_BLUEPRINT.md))
+
+- **3 разорванных хранилища бренда:** `F10-B` (`organizations.workspace_feature_flags.brandingV1` + зеркало `clinics` + `clinic_settings_v2` `clinic.brand.*`, **0** вызовов `saveClinicBrandingSettingsApi` в `apps/web/src/components/settings/`) ↔ `G1` (`clinic_mobile_apps`, `ClinicMobileAppAndLicenseCard.tsx:314-315` фиксирует `#0D9488`/`#F8FAFC`) ↔ `documentBrandingStore.ts:135` (`localStorage`).
+- **P1 заблокированный `<iframe>`:** `BookingLinkShareCard.tsx:53` выдаёт клинике `<iframe>`, но `lifecycleHooks.ts:127,207`, `apps/web/nginx.conf:16,26,48,55` и `deploy/rf-prod/Caddyfile:21,23` ставят `X-Frame-Options: DENY` + `frame-ancestors 'none'`. В `bookingEmbedDispatchUtils.ts:125` — `postMessage(..., "*")` без `ResizeObserver` авто-высоты; `:36-46` показывает слаг, но копирует сырой UUID.
+- **P1 мёртвый `/p/:clinicSlug/` + `lang`/`dir`:** `manifestBuilderService.ts:44,55-56` и `contracts.ts:111-112` держат `/p/${slug}/`, `z.literal("ru")`, `z.literal("ltr")`, а `publicPortalRoute.ts` / `TopLevelSurfaceRouters.tsx` / `routeResolver.ts` не разбирают `/p/:slug/`; `whitelabelRoutes.ts:659` запускает `enqueueClinicApkBuild` без `externalRunner` (`0` воркеров `queued`); `on_demand_tls` / `custom_domain` = `0` совпадений по репо.
+- **P1 логотип/контраст/хардкод:** `ClinicBrandingUploadCard.tsx:28,148` жмёт до `1950` симв. (принимает SVG, хотя `clinicBrandingService.ts:89,100` режет `2000` и отвергает `data:image/svg+xml`); `iconSlicerService.ts:35-38,165` пишет в `os.tmpdir()` и рисует белый текст без WCAG-проверки; утечка `"Стоматологическая клиника «DENTE»"` вне `isDemo` в `useConsentContextBuilder.ts:32` (+ `:48` `ЛО41-`, `:51` без `clinicTimezone`); `"receipt@clinic.local"` в 4 адаптерах эквайринга (`alfaBank:138`, `tbankEacq:216`, `tochkaBank:319`, `yookassaV3:157`). План закрытия: волны `BL-1..BL-5` (`DDL 0360+`).
+
+---
+
 ## 🚨 СВЕЖИЕ P0/P1 НАХОДКИ `2026-12-27` (ИЗ `RT-7/8`, `B2B-Wave1`, `Website R2`, `ZeroAts R3`, `CFO R1`)
 
 1. **P0 Секрет (на владельце):** пароль SOCKS5-прокси `80.85.247.137:1080` был в git-истории до `dca61c2593` → **срочная ротация на сервере** (в git/чат не писать!).

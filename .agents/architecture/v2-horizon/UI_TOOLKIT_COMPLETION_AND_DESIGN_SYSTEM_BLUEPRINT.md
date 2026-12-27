@@ -1,6 +1,7 @@
 # 🧩 UI TOOLKIT 2.0 & DESIGN SYSTEM COMPLETION — ЕДИНАЯ БИБЛИЯ ПРИМИТИВОВ, BACKEND-СВЯЗНОСТИ И ТОТАЛЬНОЙ МИГРАЦИИ (`UK-1 → UK-5`)
 
-> **Статус документа:** Мастер-спецификация доработки и полного раскатывания централизованного UI Toolkit (`@/components/ui`) по всей платформе DENTE CRM (поверх волны `F2-B/C`, синхронизировано с `I1 i18n/l10n` и `MA Ambient Audio`).
+> **Статус документа:** Мастер-спецификация доработки и полного раскатывания централизованного UI Toolkit (`@/components/ui`) по всей платформе DENTE CRM (поверх волны `F2-B/C`, синхронизировано с `I1/I2 i18n/l10n` и `MA Ambient Audio`).
+> **Обновление `2026-12-27` (`HEAD = 17636c9f4f`, `DDL 0359`):** базовый аудит ниже (`07.12.2026`) оставлен как ориентир миграции контролов; актуальные хвосты после `UK-1 ✅`, `7` локалей (`ru-RU`, `en-US`, `de-DE`, `kk-KZ`, `uz-Latn-UZ`, `ar-AE`, `es-ES`), `0/0` `804н` AST, `8/8` облачных ККТ fail-closed и `dente-migrate.cjs` отслеживаются в [`00_MASTER_EXECUTION_ORDER.md`](./00_MASTER_EXECUTION_ORDER.md) и [`SYSTEMIC_ROT_RATCHET.md`](file:///C:/Clinic_MVP/dental-crm/SYSTEMIC_ROT_RATCHET.md). Тема единых контролов фирменного стиля, цвета и превью под брендом клиники связана с [`WHITE_LABEL_BRANDING_PWA_AND_WEBSITE_EMBED_BLUEPRINT.md`](./WHITE_LABEL_BRANDING_PWA_AND_WEBSITE_EMBED_BLUEPRINT.md).
 > **Основание и живой аудит (`07.12.2026`):** прямой AST/JSX скан **3 644** `.tsx` продакшен-файлов `apps/web/src/**` (вне `components/ui/**` и тестов) + прогон `node scripts/check-ui-purity.mjs --ratchet --no-tighten`.
 > **Связанные документы SSOT:**
 > - [`00_MASTER_EXECUTION_ORDER.md`](file:///C:/Clinic_MVP/dental-crm/.agents/architecture/v2-horizon/00_MASTER_EXECUTION_ORDER.md) — диспетчер эшелонов и очередь слотов

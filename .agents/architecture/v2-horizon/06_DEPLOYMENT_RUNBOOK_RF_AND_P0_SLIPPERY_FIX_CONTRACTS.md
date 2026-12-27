@@ -1,6 +1,7 @@
 # 🛠️ DENTE CRM — Боевой Runbook Развёртывания РФ (`<= 25 000 ₽/мес`) и Инженерные Контракты Закрытия P0-Бомб (`FE/BE/DB/i18n`)
 
-> **Дата составления:** `2026-12-09` (`HEAD = c0655accd9`, ветка `main`)
+> **Дата составления:** `2026-12-09` | **Актуализация среза:** `2026-12-27` (`HEAD = 17636c9f4f`, ветка `main`, `DDL 0359 APPLIED`)
+> **Свежий статус продакшн-готовности (`2026-12-27`):** `8/8` облачных ККТ и `26/26` Vault переведены в fail-closed; готов потоковый `electron/bin/dente-migrate.cjs`; подключено `7` локалей включая `es-ES`; `0/0` `804н` AST. **Важно для Caddy/Nginx/Fastify при встраивании виджетов и своих доменов клиник (`lk.myclinic.ru`):** сейчас все 3 слоя жёстко ставят `frame-ancestors 'none'` и `X-Frame-Options: DENY`, а `on_demand_tls` отсутствует (`0` совпадений) — полные контракты безопасного `allowlist` и проверки `TXT/CNAME` см. в [`WHITE_LABEL_BRANDING_PWA_AND_WEBSITE_EMBED_BLUEPRINT.md`](./WHITE_LABEL_BRANDING_PWA_AND_WEBSITE_EMBED_BLUEPRINT.md).
 > **Назначение:** Перевести стратегию из [`04_HORIZON_V4_STRATEGIC_ARCHITECTURE_AND_FUTURE_ROADMAP.md`](file:///C:/Clinic_MVP/dental-crm/.agents/architecture/v2-horizon/04_HORIZON_V4_STRATEGIC_ARCHITECTURE_AND_FUTURE_ROADMAP.md) и [`05_DEEP_SLIPPERY_EDGES_I18N_AND_SYSTEM_BLINDSPOTS_AUDIT.md`](file:///C:/Clinic_MVP/dental-crm/.agents/architecture/v2-horizon/05_DEEP_SLIPPERY_EDGES_I18N_AND_SYSTEM_BLINDSPOTS_AUDIT.md) в **точные, готовые к немедленному исполнению инженерные контракты и операционный Runbook запуска первых 5–50 клиник РФ + первого экспортного рынка (`KZ`)**.
 
 ---
@@ -35,7 +36,7 @@
    - `Ring 0 (Internal / Dev ПК)` → 24ч soak;
    - `Ring 1 (1% / 2–3 дружественные клиники)` → 48ч мониторинга `crash_rate` и `kkt_error_rate`;
    - `Ring 2 (10%)` → `Ring 3 (100%)`. При росте `crash_rate > 1%` или `kkt_error_rate > 0.5%` — **автоматический стоп раскатки** и автооткат на `slot_a` (`zeroBrickFleetGuard.cjs`).
-3. **Android `.apk`:** сборка release keystore + `RuStore Push SDK` primary + публикация в **RuStore** (базовое приложение + фабрика White-Label APK для клиник).
+3. **Android `.apk`:** сборка release keystore + `RuStore Push SDK` primary + публикация в **RuStore** (базовое приложение; для собственных приложений клиник/сетей — строго в developer-аккаунтах самих клиник по правилам Apple `4.2.6`/`4.3`, см. [`WHITE_LABEL_BRANDING_PWA_AND_WEBSITE_EMBED_BLUEPRINT.md`](./WHITE_LABEL_BRANDING_PWA_AND_WEBSITE_EMBED_BLUEPRINT.md)).
 
 ### 1.4. Аварийный Runbook «Суббота 10:00 Утра» (5 Критических Сценариев)
 | Сценарий | Автоматическая реакция системы (`0` звонков!) | Ручной Runbook если не помогло (`RTO <= 15 мин`) |
