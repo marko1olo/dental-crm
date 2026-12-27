@@ -1,10 +1,14 @@
 # 🧭 DENTE CRM — Единый Мастер-Диспетчер Исполнения (`Master Sequencer v3 → v4`, Live `2026-12-28`)
 
-> **Срез L1 `2026-12-28` (`HEAD = origin/main = 9707f69294`, `DDL 0359 APPLIED`, next free `0360`, `api tsc = 0`):**
-> - **🔬 АКТИВНОЕ НЕЗАКРЫВАЕМОЕ ИССЛЕДОВАНИЕ:** [`CBCT_VLM_COLLAGE_AND_MODULAR_PLANNING_LAB.md`](./CBCT_VLM_COLLAGE_AND_MODULAR_PLANNING_LAB.md) (`EXP-01/02/03` завершены — `INVERT_NEG`/`MIP`/автоподписи `~#47`/обрезанный `CS` доказаны как вредные для слабых VLM; **в работе `Slot #3` `Pack A–E` A/B генератор + `f74e1375` blind root-count**!).
+> **Срез L1 `2026-12-28` (`HEAD = origin/main = 0521e2abc7`, `DDL 0359 APPLIED`, next free `0360`, `api tsc = 0`):**
+> - **🔬 АКТИВНОЕ НЕЗАКРЫВАЕМОЕ ИССЛЕДОВАНИЕ:** [`CBCT_VLM_COLLAGE_AND_MODULAR_PLANNING_LAB.md`](./CBCT_VLM_COLLAGE_AND_MODULAR_PLANNING_LAB.md) (`EXP-01..08`, **`Pack A–F` `51` JPEG**, **`multi_vendor_preview` `CT3/CT4/CT9/CT10`**, `C08 film_opg 51/60`, `C09 invert_neg 29/60 KILL`, `28×66 мм 3×2 CS` без обрезки, **замок на платный AgentRouter `DeepSeek 4.1` high** до `~100%` на `flash` И `flash_lite` ×2+; `3` спора эталона `CT1` в работе у `#3` `pack_g_ground_truth_audit`, `cbctVlmSanityGuard.ts` — у `#6`!).
 > - **Закрытые и запушенные волны (`2026-12-28`, `PASSED WITH SKIPS: gitleaks`):**
 >   | Коммит | Волна / Скоуп | Статус | Ключевой пруф |
 >   |---|---|---|---|
+>   | `0521e2abc7` | `leadsMetrics` `TenantDb`, `seedTemplates` aliases, `0357`/`helium192` тесты, `ZrO2`/`E.max`/`Press`/бренды, `<OverlayLoadingFallback />` (`21` ф.) | **✅ DONE** | `5/5+4/4+3/3+15/15+49/49 ×2`, `copy-slop 0/0` |
+>   | `b30018a738` | `24` KB WebP (`1280×800`, `1.68 MB`), `32` выноски, `sanpin_cycle`, `cashbox` #2, 3-тарифный `odontogram_plans` (`28` ф.) | **✅ DONE** | **`ACCEPT 9.6/10` (`Copy 10/10`)**, `0/0/0` ошибок |
+>   | `877f1adf77` | `Verbatim 5` + замок AgentRouter `DeepSeek 4.1` + `Pack F+` (`1` ф.) | **✅ DONE** | `pure-docs` |
+>   | `7a706c3aa0` | `CBCT_VLM_COLLAGE_AND_MODULAR_PLANNING_LAB.md` (`EXP-01..03`) + sync `08J/08N/08P/08T/RATCHET/00_MASTER` (`7` ф.) | **✅ DONE** | `pure-docs` |
 >   | `9707f69294` | `quickDeduct` честные ошибки, KB test `:136` double-path, `speech/live/status` schema, `selectedWorkspaceRole` sync (`14` ф.) | **✅ DONE** | `11/11 ×2` из корня/`apps/web`, `5/5+11/11+32/32+17/17+5/5 ×2` |
 >   | `e6d81b4b5b` | Остатки `ZrO2`/`Prettau`/`e.max`/`Press`, `ЗТЛ-001004` `VITA A1`, `OverlayLoadingFallback` (`11` ф.) | **✅ DONE** | `71/71` API + `53/53` Web `×2`, `API/WEB TSC=0` |
 >   | `705fb285e8` | `OPG/V3.1 → 3D CBCT` (`cbctPanoProjectionMath`), V3.1 prompt, split `1367L→143L`, клыки `5/10` (`17` ф.) | **✅ DONE** | **`<= 1.0 мм` round-trip `demo_cbct`**, `9/9 ×2`, `API/WEB TSC=0` |
