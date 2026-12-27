@@ -36,12 +36,15 @@ import {
 import { registerBackupRoutes } from "../routes/settings/backupRoutes.js";
 import { issueStaffSession } from "../security/staffSessionService.js";
 import { invalidateStaffSessionCache } from "../security/unifiedAuthPerimeter.js";
+import { upsertClinicSecret } from "../services/settings/clinicSecretVaultService.js";
+import { clinicSettingsV2 } from "../db/schema/settingsV2.js";
 import {
 	buildOffsiteWatermarkClientId,
 	decryptOffsiteDeltaContainer,
 	deriveDeterministicBackupMnemonic,
 	pushOffsiteEncryptedSnapshot,
 	pushOffsiteSyncDelta,
+	resolveOffsiteBackupTarget,
 } from "../services/backup/offsiteDeltaPushService.js";
 import {
 	LocalMockS3Adapter,
@@ -605,5 +608,107 @@ describe("08V §6 Master-PC Offsite Backup & Incremental Delta Push (Live PG18 +
 				.where(eq(syncDeviceWatermarks.organizationId, ORG_A));
 			assert.equal(leakedWatermarks.length, 0, "Clinic B must see 0 offsite watermarks of Clinic A under FORCE RLS");
 		});
+	});
+
+	test("5. Vault S3 split-brain fix: resolves tenant data.backup.s3_access_key + s3_secret_key and reports honest reason for yandex_disk", async () => {
+		const yandexTarget = resolveOffsiteBackupTarget({
+			env: {},
+			vaultState: {
+				cloudTarget: "yandex_disk",
+				s3EndpointUrl: "",
+				s3AccessKey: "oauth-token-only",
+				s3SecretKey: "",
+			},
+		});
+		assert.equal(yandexTarget.kind, "not_configured");
+		assert.ok(yandexTarget.reasonRu?.includes("Яндекс Диск"));
+
+		const incompleteS3 = resolveOffsiteBackupTarget({
+			env: {},
+			vaultState: {
+				cloudTarget: "s3_ru",
+				s3EndpointUrl: "https://storage.yandexcloud.net",
+				s3AccessKey: "YCAJE-TEST-KEY",
+				s3SecretKey: "",
+			},
+		});
+		assert.equal(incompleteS3.kind, "not_configured");
+		assert.ok(incompleteS3.reasonRu?.includes("секретный ключ S3"));
+
+		await withTenantWriteCtx(ORG_A, async (tx) => {
+			await tx
+				.insert(clinicSettingsV2)
+				.values([
+					{
+						organizationId: ORG_A,
+						scopeType: "org",
+						scopeId: ORG_A,
+						settingKey: "data.backup.cloud_target",
+						valueJson: "s3_ru",
+					},
+					{
+						organizationId: ORG_A,
+						scopeType: "org",
+						scopeId: ORG_A,
+						settingKey: "data.backup.s3_endpoint_url",
+						valueJson: "https://storage.yandexcloud.net",
+					},
+				])
+				.onConflictDoNothing();
+			await upsertClinicSecret({
+				organizationId: ORG_A,
+				scopeType: "org",
+				scopeId: ORG_A,
+				secretKey: "data.backup.s3_access_key",
+				providerGroup: "backup",
+				plaintextValue: "YCAJE_VAULT_ACCESS_KEY",
+				actorUserId: OWNER_A,
+				tx,
+			});
+			await upsertClinicSecret({
+				organizationId: ORG_A,
+				scopeType: "org",
+				scopeId: ORG_A,
+				secretKey: "data.backup.s3_secret_key",
+				providerGroup: "backup",
+				plaintextValue: "YCN_VAULT_SECRET_KEY",
+				actorUserId: OWNER_A,
+				tx,
+			});
+		});
+
+		const envOnlyEmpty = { ...process.env };
+		delete envOnlyEmpty.S3_ENDPOINT;
+		delete envOnlyEmpty.SELECTEL_S3_ENDPOINT;
+		delete envOnlyEmpty.S3_BUCKET;
+		delete envOnlyEmpty.DENTE_CLOUD_BACKUP_BUCKET;
+		delete envOnlyEmpty.S3_ACCESS_KEY_ID;
+		delete envOnlyEmpty.AWS_ACCESS_KEY_ID;
+		delete envOnlyEmpty.S3_SECRET_ACCESS_KEY;
+		delete envOnlyEmpty.AWS_SECRET_ACCESS_KEY;
+		delete envOnlyEmpty.DENTE_OFFSITE_BACKUP_URL;
+
+		const missingBucketRes = await pushOffsiteSyncDelta({
+			organizationId: ORG_A,
+			nodeId: "vault-s3-check",
+			env: envOnlyEmpty,
+		});
+		assert.equal(missingBucketRes.status, "not_configured");
+		assert.ok(missingBucketRes.error?.includes("S3_BUCKET"));
+
+		const completeTarget = await pushOffsiteSyncDelta({
+			organizationId: ORG_A,
+			nodeId: "vault-s3-check-2",
+			env: {
+				...envOnlyEmpty,
+				S3_BUCKET: "dente-test-bucket",
+			},
+			s3Config: {
+				endpoint: "http://127.0.0.1:1",
+				requestTimeoutMs: 1000,
+			},
+		});
+		assert.equal(completeTarget.transport, "s3_vault");
+		assert.equal(completeTarget.status, "deferred_offline");
 	});
 });

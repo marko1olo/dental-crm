@@ -217,7 +217,7 @@ export const OffsiteCloudBackupCard: React.FC<OffsiteCloudBackupCardProps> = ({
 				{lastResult && lastResult.response.status === "not_configured" ? (
 					<DenteStatusBanner
 						tone="info"
-						message="Облачный сейф ещё не настроен. Укажите ключ хранилища в поле ниже, затем повторите отправку."
+						message="Облачный сейф ещё не настроен. Укажите ключи хранилища ниже, затем повторите отправку."
 					/>
 				) : null}
 

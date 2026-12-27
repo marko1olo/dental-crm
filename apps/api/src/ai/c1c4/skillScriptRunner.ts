@@ -109,6 +109,56 @@ function scrubResolvedSecrets(
 	return out;
 }
 
+export function detectHttpResponseCharset(
+	contentTypeHeader: string | null | undefined,
+	rawBytes: Uint8Array,
+): string {
+	if (typeof contentTypeHeader === "string" && contentTypeHeader.length > 0) {
+		const headerMatch = /charset\s*=\s*["']?([a-zA-Z0-9._-]+)["']?/i.exec(
+			contentTypeHeader,
+		);
+		if (headerMatch?.[1]) {
+			return headerMatch[1].trim().toLowerCase();
+		}
+	}
+	const probeLen = Math.min(rawBytes.byteLength, 256);
+	let asciiPrefix = "";
+	for (let i = 0; i < probeLen; i += 1) {
+		const byte = rawBytes[i];
+		if (byte === undefined) break;
+		asciiPrefix += byte >= 0x20 && byte <= 0x7e ? String.fromCharCode(byte) : " ";
+	}
+	const xmlDeclMatch = /<\?xml[^>]*encoding\s*=\s*["']([a-zA-Z0-9._-]+)["']/i.exec(
+		asciiPrefix,
+	);
+	if (xmlDeclMatch?.[1]) {
+		return xmlDeclMatch[1].trim().toLowerCase();
+	}
+	return "utf-8";
+}
+
+export function decodeHttpResponseText(
+	rawBytes: Uint8Array,
+	contentTypeHeader?: string | null | undefined,
+): { text: string; charset: string } {
+	const charset = detectHttpResponseCharset(contentTypeHeader, rawBytes);
+	try {
+		return {
+			text: new TextDecoder(charset).decode(rawBytes),
+			charset,
+		};
+	} catch (err: unknown) {
+		logger.warn(
+			{ err: safeLogError(err), charset },
+			"Unsupported HTTP response charset; falling back to utf-8 decoding",
+		);
+		return {
+			text: new TextDecoder("utf-8").decode(rawBytes),
+			charset: "utf-8",
+		};
+	}
+}
+
 export async function killChildProcessTree(pid: number | undefined): Promise<void> {
 	if (!pid || pid <= 0) {
 		return;
@@ -386,9 +436,11 @@ export async function runBuiltinSkillScript(
 					);
 				}
 
-				const rawText = await response.text();
+				const contentType = response.headers.get("content-type") ?? "";
+				const rawBytes = new Uint8Array(await response.arrayBuffer());
+				const decoded = decodeHttpResponseText(rawBytes, contentType);
 				const scrubbedText = scrubResolvedSecrets(
-					rawText,
+					decoded.text,
 					resolvedSecretValues,
 				);
 				markSessionUntrustedTainted(
@@ -397,18 +449,23 @@ export async function runBuiltinSkillScript(
 				);
 
 				let parsedJson: unknown = null;
-				try {
-					parsedJson = JSON.parse(scrubbedText);
-				} catch (err: unknown) {
-					logger.debug(
-						{ err: safeLogError(err), skillSlug: input.skillSlug },
-						"Skill fetch response body is not JSON; falling back to text",
-					);
-					parsedJson = null;
+				const isXmlContent = /xml|html/i.test(contentType) || scrubbedText.trimStart().startsWith("<");
+				if (!isXmlContent) {
+					try {
+						parsedJson = JSON.parse(scrubbedText);
+					} catch (err: unknown) {
+						logger.debug(
+							{ err: safeLogError(err), skillSlug: input.skillSlug },
+							"Skill fetch response body is not JSON; falling back to text",
+						);
+						parsedJson = null;
+					}
 				}
 				return {
 					ok: response.ok,
 					status: response.status,
+					contentType,
+					charset: decoded.charset,
 					text: scrubbedText,
 					json: parsedJson,
 				};

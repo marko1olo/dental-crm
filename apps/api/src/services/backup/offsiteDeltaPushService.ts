@@ -31,11 +31,13 @@ import { createApiLogger, safeLogError } from "../../observability/logger.js";
 import {
 	createCloudBackup,
 	generateMnemonic,
+	loadTenantBackupVaultStateInTx,
 	NativeS3Adapter,
 	validateMnemonic,
 	type CloudBackupType,
 	type IS3StorageAdapter,
 	type S3StorageConfig,
+	type TenantBackupVaultState,
 } from "../cloudBackupEngine.js";
 import { SyncQueueManager } from "../sync/syncGateway/syncQueueManager.js";
 import { SyncStreamTransport } from "../sync/syncGateway/syncStreamTransport.js";
@@ -176,7 +178,7 @@ export type ResolvedOffsiteTarget =
 			readonly ingestUrl: string;
 			readonly authToken?: string | undefined;
 	  }
-	| { readonly kind: "not_configured" };
+	| { readonly kind: "not_configured"; readonly reasonRu?: string | undefined };
 
 export function sanitizeOffsiteNodeId(rawNodeId?: string | undefined): string {
 	const cleaned = String(rawNodeId ?? "master-primary")
@@ -228,6 +230,7 @@ export function resolveOffsiteIngestUrl(rawUrl: string): string {
 export function resolveOffsiteBackupTarget(options?: {
 	readonly storage?: IS3StorageAdapter | undefined;
 	readonly s3Config?: Partial<S3StorageConfig> | undefined;
+	readonly vaultState?: TenantBackupVaultState | undefined;
 	readonly offsiteBackupUrl?: string | undefined;
 	readonly offsiteAuthToken?: string | undefined;
 	readonly env?: NodeJS.ProcessEnv | undefined;
@@ -236,9 +239,14 @@ export function resolveOffsiteBackupTarget(options?: {
 		return { kind: "s3_vault", storage: options.storage };
 	}
 	const env = options?.env ?? process.env;
+	const vault = options?.vaultState;
+	const isYandexDisk = vault?.cloudTarget === "yandex_disk";
+	const isVaultDisabled = vault?.cloudTarget === "none";
+	const useVaultS3 = Boolean(vault && !isYandexDisk && !isVaultDisabled);
 
 	const endpoint =
 		options?.s3Config?.endpoint?.trim() ||
+		(useVaultS3 ? vault?.s3EndpointUrl : "") ||
 		env.S3_ENDPOINT?.trim() ||
 		env.SELECTEL_S3_ENDPOINT?.trim() ||
 		"";
@@ -249,11 +257,13 @@ export function resolveOffsiteBackupTarget(options?: {
 		"";
 	const accessKeyId =
 		options?.s3Config?.accessKeyId?.trim() ||
+		(useVaultS3 ? vault?.s3AccessKey : "") ||
 		env.S3_ACCESS_KEY_ID?.trim() ||
 		env.AWS_ACCESS_KEY_ID?.trim() ||
 		"";
 	const secretAccessKey =
 		options?.s3Config?.secretAccessKey?.trim() ||
+		(useVaultS3 ? vault?.s3SecretKey : "") ||
 		env.S3_SECRET_ACCESS_KEY?.trim() ||
 		env.AWS_SECRET_ACCESS_KEY?.trim() ||
 		"";
@@ -287,6 +297,28 @@ export function resolveOffsiteBackupTarget(options?: {
 			ingestUrl: resolveOffsiteIngestUrl(rawUrl),
 			...(token ? { authToken: token } : {}),
 		};
+	}
+
+	if (isYandexDisk) {
+		return {
+			kind: "not_configured",
+			reasonRu:
+				"Автоматическая выгрузка в Яндекс Диск пока не поддерживается — сейчас Яндекс Диск работает только в проверке подключения. Для отправки копий настройте S3-хранилище или облачный шлюз.",
+		};
+	}
+
+	if (useVaultS3 && (vault?.s3AccessKey || vault?.s3SecretKey || vault?.s3EndpointUrl)) {
+		const missingParts: string[] = [];
+		if (!endpoint) missingParts.push("адрес хранилища");
+		if (!bucket) missingParts.push("имя бакета S3 (переменная S3_BUCKET)");
+		if (!accessKeyId) missingParts.push("ключ доступа S3");
+		if (!secretAccessKey) missingParts.push("секретный ключ S3");
+		if (missingParts.length > 0) {
+			return {
+				kind: "not_configured",
+				reasonRu: `Для выгрузки в S3 не хватает: ${missingParts.join(", ")}.`,
+			};
+		}
 	}
 
 	return { kind: "not_configured" };
@@ -648,15 +680,7 @@ export async function pushOffsiteSyncDelta(
 		};
 	}
 
-	const target = resolveOffsiteBackupTarget({
-		storage: options.storage,
-		s3Config: options.s3Config,
-		offsiteBackupUrl: options.offsiteBackupUrl,
-		offsiteAuthToken: options.offsiteAuthToken,
-		env: options.env,
-	});
-
-	const initialWatermark = await runReadTx(async (tx) => {
+	const { initialWatermark, vaultState } = await runReadTx(async (tx) => {
 		const [wm] = await tx
 			.select({ lastSyncedSeqId: syncDeviceWatermarks.lastSyncedSeqId })
 			.from(syncDeviceWatermarks)
@@ -667,7 +691,22 @@ export async function pushOffsiteSyncDelta(
 				),
 			)
 			.limit(1);
-		return wm?.lastSyncedSeqId ?? 0n;
+		const loadedVault = options.storage
+			? undefined
+			: await loadTenantBackupVaultStateInTx(tx, organizationId);
+		return {
+			initialWatermark: wm?.lastSyncedSeqId ?? 0n,
+			vaultState: loadedVault,
+		};
+	});
+
+	const target = resolveOffsiteBackupTarget({
+		storage: options.storage,
+		s3Config: options.s3Config,
+		vaultState,
+		offsiteBackupUrl: options.offsiteBackupUrl,
+		offsiteAuthToken: options.offsiteAuthToken,
+		env: options.env,
 	});
 
 	if (target.kind === "not_configured") {
@@ -683,6 +722,7 @@ export async function pushOffsiteSyncDelta(
 			uploadedRows: 0,
 			hasMore: false,
 			batches: [],
+			...(target.reasonRu ? { error: target.reasonRu } : {}),
 		};
 	}
 
@@ -973,9 +1013,23 @@ export async function pushOffsiteEncryptedSnapshot(
 		};
 	}
 
+	const runReadTx: OffsitePushTxRunner =
+		options.runReadTx ?? ((fn) => withTenantReadCtx(organizationId, fn));
+	const { orgMeta, vaultState } = await runReadTx(async (tx) => {
+		const [org] = await tx
+			.select({ ogrn: organizations.ogrn, inn: organizations.inn })
+			.from(organizations)
+			.where(eq(organizations.id, organizationId))
+			.limit(1);
+		const loadedVault = options.storage
+			? undefined
+			: await loadTenantBackupVaultStateInTx(tx, organizationId);
+		return { orgMeta: org ?? null, vaultState: loadedVault };
+	});
 	const target = resolveOffsiteBackupTarget({
 		storage: options.storage,
 		s3Config: options.s3Config,
+		vaultState,
 		offsiteBackupUrl: options.offsiteBackupUrl,
 		offsiteAuthToken: options.offsiteAuthToken,
 		env: options.env,
@@ -984,19 +1038,9 @@ export async function pushOffsiteEncryptedSnapshot(
 		return {
 			status: "not_configured",
 			transport: "none",
+			...(target.reasonRu ? { error: target.reasonRu } : {}),
 		};
 	}
-
-	const runReadTx: OffsitePushTxRunner =
-		options.runReadTx ?? ((fn) => withTenantReadCtx(organizationId, fn));
-	const orgMeta = await runReadTx(async (tx) => {
-		const [org] = await tx
-			.select({ ogrn: organizations.ogrn, inn: organizations.inn })
-			.from(organizations)
-			.where(eq(organizations.id, organizationId))
-			.limit(1);
-		return org ?? null;
-	});
 	const ogrn = orgMeta?.ogrn?.trim() || orgMeta?.inn?.trim() || organizationId;
 
 	const localSnapshot = await createTenantEncryptedBackup(organizationId, {

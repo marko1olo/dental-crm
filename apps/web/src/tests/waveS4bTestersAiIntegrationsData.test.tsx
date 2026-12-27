@@ -400,6 +400,8 @@ describe("Horizon-S4B: 10 Live Testers, Vault Secrets, Integrations, AI Center &
 		);
 		assert.ok(backupHtml.includes('data-testid="settings-domain-data-backup"'));
 		assert.ok(backupHtml.includes('data-testid="connection-tester-card-backup_storage"'));
+		assert.ok(backupHtml.includes('data-testid="secret-vault-field-data.backup.s3_access_key"'));
+		assert.ok(backupHtml.includes('data-testid="secret-vault-field-data.backup.s3_secret_key"'));
 		assert.ok(backupHtml.includes('data-testid="persistence-panel"'));
 		const vaultOccurrences = backupHtml.match(/data-testid="offline-vault-modal"/g) ?? [];
 		assert.equal(vaultOccurrences.length, 1, "OfflineBackupVaultPanel не должен дублироваться");

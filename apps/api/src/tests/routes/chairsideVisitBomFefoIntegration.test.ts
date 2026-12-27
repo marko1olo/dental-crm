@@ -240,7 +240,7 @@ describe("Chairside Clinical Protocol & Inventory Pipeline E2E Integration (FEFO
 				visitId: VISIT_ID,
 				services: [
 					{ serviceId: "A16.07.002.001", quantity: 1 },
-					{ serviceId: "A11.07.012", quantity: 1 },
+					{ serviceId: "B01.003.004.005", quantity: 1 },
 				],
 				carpulesCount: 3, // Doctor used 3 carpules of anesthetic
 				paperJournalAcknowledged: true,

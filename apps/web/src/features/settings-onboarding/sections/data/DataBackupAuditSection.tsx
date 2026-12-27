@@ -155,10 +155,18 @@ export const DataBackupAuditSection: React.FC<DataBackupAuditSectionProps> = ({
 					clinicTimezone={clinicTimezone}
 				/>
 				<ClinicSecretVaultInput
+					secretKey="data.backup.s3_access_key"
+					providerGroup="backup"
+					label="Ключ доступа (Access Key ID для S3 / OAuth-токен Яндекс Диска)"
+					description="Для Яндекс Диска укажите OAuth-токен; для S3-совместимого хранилища — идентификатор ключа доступа."
+					placeholder="Введите ключ доступа или OAuth-токен"
+				/>
+				<ClinicSecretVaultInput
 					secretKey="data.backup.s3_secret_key"
 					providerGroup="backup"
-					label="Ключ облачного хранилища резервных копий (S3 / Яндекс Диск)"
-					description="Используется для автоматического шифрованного дублирования снимков базы за пределы клиники."
+					label="Секретный ключ S3 (Secret Access Key)"
+					description="Используется вместе с ключом доступа для подписи запросов при выгрузке в S3-хранилище. Для Яндекс Диска оставляйте пустым."
+					placeholder="Введите секретный ключ S3"
 				/>
 				<AuditPersistencePanel
 					hideVaultPanel={true}

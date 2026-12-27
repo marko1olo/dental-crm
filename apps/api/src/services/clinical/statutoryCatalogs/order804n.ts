@@ -7,7 +7,7 @@ export const STATUTORY_804N_CATALOG: readonly Statutory804nItem[] = [
 	// Терапия и кариесология
 	{
 		code: "A16.07.002.001",
-		name: "Восстановление зуба пломбой I, V, VI класс по Блэку (светоотверждаемый композит)",
+		name: "Восстановление зуба пломбой I, II, III, V, VI класс по Блэку с использованием стоматологических цементов",
 		category: "therapy",
 		defaultPriceRub: 3800,
 		defaultPriceKopecks: 380000,
@@ -17,7 +17,7 @@ export const STATUTORY_804N_CATALOG: readonly Statutory804nItem[] = [
 	},
 	{
 		code: "A16.07.002.002",
-		name: "Восстановление зуба пломбой II, III класс по Блэку (лечение глубокого кариеса)",
+		name: "Восстановление зуба пломбой I, II, III, V, VI класс по Блэку с использованием материалов химического отверждения",
 		category: "therapy",
 		defaultPriceRub: 4500,
 		defaultPriceKopecks: 450000,
@@ -27,7 +27,7 @@ export const STATUTORY_804N_CATALOG: readonly Statutory804nItem[] = [
 	},
 	{
 		code: "A16.07.002.003",
-		name: "Восстановление зуба пломбой IV класс по Блэку (реставрация фронтальной группы)",
+		name: "Восстановление зуба пломбой с нарушением контактного пункта II, III класс по Блэку с использованием стоматологических цементов",
 		category: "therapy",
 		defaultPriceRub: 5600,
 		defaultPriceKopecks: 560000,
@@ -37,7 +37,7 @@ export const STATUTORY_804N_CATALOG: readonly Statutory804nItem[] = [
 	},
 	{
 		code: "A16.07.002.005",
-		name: "Наложение пломбы при клиновидных дефектах и эрозии эмали (светоотверждаемый композит)",
+		name: "Восстановление зуба пломбой IV класс по Блэку с использованием стеклоиономерных цементов",
 		category: "therapy",
 		defaultPriceRub: 3800,
 		defaultPriceKopecks: 380000,

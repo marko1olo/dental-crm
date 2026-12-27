@@ -45,9 +45,6 @@ export const THERAPY_BASELINE_PART1: readonly ServicePricelistItem[] = [
 	},
 	{
 		id: "srv-base-03",
-		code804n: "A16.07.002.009",
-		statutoryTitle804n:
-			"Изоляция операционного поля (наложение коффердама / раббердама)",
 		commercialTitle: "Изоляция зуба системой коффердам (раббердам)",
 		category: "therapy",
 		specialty: "therapist",

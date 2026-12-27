@@ -20,7 +20,7 @@ export const STANDARD_INITIAL_SERVICES: readonly InitialClinicService[] = [
 	{ code: "B01.003.004.005", title: "Инфильтрационная анестезия препаратом артикаина", category: "therapy", specialty: "therapist", priceKopecks: 65_000, durationMinutes: 10 },
 	{ code: "B01.003.004.002", title: "Проводниковая анестезия", category: "therapy", specialty: "therapist", priceKopecks: 75_000, durationMinutes: 10 },
 	{ code: "A16.07.002", title: "Лечение поверхностного и среднего кариеса с постановкой пломбы", category: "therapy", specialty: "therapist", priceKopecks: 350_000, durationMinutes: 40 },
-	{ code: "A16.07.002.001", title: "Изоляция операционного поля (коффердам / раббердам)", category: "therapy", specialty: "therapist", priceKopecks: 50_000, durationMinutes: 15 },
+	{ code: "A16.07.002.009", title: "Наложение временной пломбы", category: "therapy", specialty: "therapist", priceKopecks: 50_000, durationMinutes: 15 },
 	{ code: "A16.07.002.010", title: "Эстетическая реставрация зуба светоотверждаемым нанокомпозитом", category: "therapy", specialty: "therapist", priceKopecks: 520_000, durationMinutes: 60 },
 	{ code: "A16.07.030", title: "Механическая и медикаментозная обработка корневого канала", category: "therapy", specialty: "therapist", priceKopecks: 220_000, durationMinutes: 35 },
 	{ code: "A16.07.008", title: "Пломбирование корневого канала методом вертикальной конденсации", category: "therapy", specialty: "therapist", priceKopecks: 190_000, durationMinutes: 30 },

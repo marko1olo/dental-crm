@@ -4,6 +4,11 @@ import fsPromises from "node:fs/promises";
 import path from "node:path";
 import { Readable, Transform } from "node:stream";
 import { pipeline } from "node:stream/promises";
+import { and, eq, inArray } from "drizzle-orm";
+import type { TenantDb } from "../../db/client.js";
+import { withTenantReadCtx } from "../../db/rls.js";
+import { clinicSettingsV2 } from "../../db/schema/settingsV2.js";
+import { resolveOperationalVaultSecret } from "../settings/clinicSecretVaultService.js";
 import type {
 	CloudBackupObjectInfo,
 	CloudBackupType,
@@ -455,6 +460,111 @@ export class LocalMockS3Adapter implements IS3StorageAdapter {
 	async exists(key: string): Promise<boolean> {
 		return fs.existsSync(this.resolvePath(key));
 	}
+}
+
+export interface TenantBackupVaultState {
+	readonly cloudTarget: string;
+	readonly s3EndpointUrl: string;
+	readonly s3AccessKey: string;
+	readonly s3SecretKey: string;
+}
+
+const TENANT_BACKUP_SETTING_KEYS = [
+	"data.backup.cloud_target",
+	"data.backup.s3_endpoint_url",
+] as const;
+
+export async function loadTenantBackupVaultStateInTx(
+	tx: TenantDb,
+	organizationId: string,
+): Promise<TenantBackupVaultState> {
+	const settingRows = await tx
+		.select({
+			scopeType: clinicSettingsV2.scopeType,
+			settingKey: clinicSettingsV2.settingKey,
+			valueJson: clinicSettingsV2.valueJson,
+		})
+		.from(clinicSettingsV2)
+		.where(
+			and(
+				eq(clinicSettingsV2.organizationId, organizationId),
+				inArray(clinicSettingsV2.settingKey, [...TENANT_BACKUP_SETTING_KEYS]),
+			),
+		);
+
+	const settingsMap = new Map<string, string>();
+	for (const scope of ["org", "branch", "workstation", "user"] as const) {
+		for (const row of settingRows) {
+			if (row.scopeType === scope && typeof row.valueJson === "string") {
+				settingsMap.set(row.settingKey, row.valueJson.trim());
+			}
+		}
+	}
+
+	const accessKeySecret = await resolveOperationalVaultSecret(
+		organizationId,
+		"data.backup.s3_access_key",
+		{ tx },
+	);
+	const secretKeySecret = await resolveOperationalVaultSecret(
+		organizationId,
+		"data.backup.s3_secret_key",
+		{ tx },
+	);
+
+	return {
+		cloudTarget: settingsMap.get("data.backup.cloud_target") ?? "",
+		s3EndpointUrl: settingsMap.get("data.backup.s3_endpoint_url") ?? "",
+		s3AccessKey: accessKeySecret?.plaintext.trim() ?? "",
+		s3SecretKey: secretKeySecret?.plaintext.trim() ?? "",
+	};
+}
+
+export async function resolveS3StorageForTenant(
+	organizationId: string,
+	options?: {
+		readonly tx?: TenantDb | undefined;
+		readonly config?: Partial<S3StorageConfig> | undefined;
+		readonly env?: NodeJS.ProcessEnv | undefined;
+	},
+): Promise<IS3StorageAdapter> {
+	const env = options?.env ?? process.env;
+	const vaultState = options?.tx
+		? await loadTenantBackupVaultStateInTx(options.tx, organizationId)
+		: await withTenantReadCtx(organizationId, (tx) =>
+				loadTenantBackupVaultStateInTx(tx, organizationId),
+			);
+	const isYandexDisk = vaultState.cloudTarget === "yandex_disk";
+	const isExplicitlyDisabled = vaultState.cloudTarget === "none";
+	const useVaultS3 = !isYandexDisk && !isExplicitlyDisabled;
+
+	return resolveS3Storage({
+		...options?.config,
+		endpoint:
+			options?.config?.endpoint?.trim() ||
+			(useVaultS3 ? vaultState.s3EndpointUrl : "") ||
+			env.S3_ENDPOINT?.trim() ||
+			env.SELECTEL_S3_ENDPOINT?.trim() ||
+			"",
+		bucket:
+			options?.config?.bucket?.trim() ||
+			env.S3_BUCKET?.trim() ||
+			env.DENTE_CLOUD_BACKUP_BUCKET?.trim() ||
+			"",
+		accessKeyId:
+			options?.config?.accessKeyId?.trim() ||
+			(useVaultS3 ? vaultState.s3AccessKey : "") ||
+			env.S3_ACCESS_KEY_ID?.trim() ||
+			env.AWS_ACCESS_KEY_ID?.trim() ||
+			"",
+		secretAccessKey:
+			options?.config?.secretAccessKey?.trim() ||
+			(useVaultS3 ? vaultState.s3SecretKey : "") ||
+			env.S3_SECRET_ACCESS_KEY?.trim() ||
+			env.AWS_SECRET_ACCESS_KEY?.trim() ||
+			"",
+		region: options?.config?.region?.trim() || env.S3_REGION?.trim() || "ru-1",
+	});
 }
 
 export function resolveS3Storage(

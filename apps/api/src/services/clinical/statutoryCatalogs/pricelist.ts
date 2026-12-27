@@ -32,7 +32,7 @@ export const BASELINE_804N_PRICELIST_SERVICES: readonly Baseline804nServiceDefin
 	},
 	{
 		code: "A16.07.002.009",
-		title: "Изоляция операционного поля (наложение коффердама / раббердама)",
+		title: "Наложение временной пломбы",
 		category: "therapy",
 		specialty: "therapist",
 		basePriceRub: 650,
