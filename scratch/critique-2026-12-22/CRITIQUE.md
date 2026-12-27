@@ -888,6 +888,20 @@ MD-долг 40 файлов >700L, PG-кластеры в git выросли д�
   Это и есть кластер анестезии/соматики/Педиатрии из батча 21.
   Утверждение коммита: «shared tsc=0, dynamic-imports=0, route-callers=0» —
   но web-потребители purge не обновлены (151 ошибка — следствие).
+
+## Батч 23 — потребители purge в живом дереве (L1, 2026-12-27)
+
+- PrescriptionStudioModal: файла нет; замена по shrink-волне —
+  PrescriptionModal.tsx (+DrugList/Footer/PrintSheet/QuickSets) в той же
+  папке. Оркестратор renderDocumentsAndSystemSurface.tsx:16-18,126
+  по-прежнему импортирует удалённое имя — фикс: точечно переключить
+  lazy-импорт на PrescriptionModal (проверить экспорты перед правкой).
+- anesthesiaEngine: потребителей 6 файлов (toothDrawerTypes,
+  ChairsideProtocolsSection, VisitEmkInteractiveStage + 2 теста и
+  phantomActors тест). Файла нет ни в дереве, ни в origin —
+  WIP параллельного контура дыру НЕ закрывает, чинить надо здесь.
+- BOM deductionModules: calculator на месте, а classBWaste* модули
+  отсутствуют в дереве — тот же паттерн (удалённое убрано, импорты нет).
 - **9a78f2f057 (2026-12-26)** «shrink 109->15 files (−9474L), single clean
   A5 modal» (ROT-061 W3): удалён PrescriptionStudioModal.tsx, который
   оркестратор импортирует по старому пути.
