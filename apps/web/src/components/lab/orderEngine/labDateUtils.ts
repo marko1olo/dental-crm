@@ -40,12 +40,31 @@ export function calculateLabReadinessDate(
 	return toIsoDate(d);
 }
 
+const LAB_COMPLETED_OR_READY_STATUSES = new Set<string>([
+	"ready",
+	"ready_in_clinic",
+	"in_clinic",
+	"received",
+	"completed",
+	"delivered_to_patient",
+	"installed_completed",
+]);
+
+export function isLabOrderCompletedOrReadyStatus(status?: string | null): boolean {
+	if (!status) return false;
+	return LAB_COMPLETED_OR_READY_STATUSES.has(status.trim().toLowerCase());
+}
+
 export function isLabOrderOverdueByClinicDate(
 	order: { readonly dueDate?: string | null | undefined; readonly status?: string | null | undefined },
 	clinicTimezone?: string | null,
 	referenceDate: Date | string | number = new Date(),
 ): boolean {
-	if (!order.dueDate || order.status === "completed" || order.status === "cancelled") {
+	if (
+		!order.dueDate ||
+		order.status === "cancelled" ||
+		isLabOrderCompletedOrReadyStatus(order.status)
+	) {
 		return false;
 	}
 	const candidate = clinicTimezone?.trim();

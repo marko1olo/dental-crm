@@ -4,6 +4,26 @@ import type { GeneratedDocumentSummary, PatientCabinetFamilyMember, PatientDiagn
 
 export * from "./patientCabinetConsentAndDocTypes.js";
 
+export interface PatientCabinetSomaticProfile {
+	readonly hasCardiovascularRisk?: boolean;
+	readonly hasSulfiteAllergy?: boolean;
+	readonly hasLocalAnestheticsAllergy?: boolean;
+	readonly hasBronchialAsthma?: boolean;
+	readonly hasBleedingDisorder?: boolean;
+	readonly hasDiabetes?: boolean;
+	readonly isPregnantOrLactating?: boolean;
+	readonly customNotes?: string | undefined;
+}
+
+export interface PatientCabinetSomaticAlert {
+	readonly id: string;
+	readonly severity: "danger" | "warning" | "caution" | "info";
+	readonly title: string;
+	readonly message: string;
+	readonly recommendedAction: string;
+	readonly category: string;
+}
+
 export interface PatientPersonalCabinetData {
 	readonly patientId: string;
 	readonly organizationId?: string | undefined;
@@ -70,24 +90,8 @@ export interface PatientPersonalCabinetData {
 	readonly familyMembers?: readonly PatientCabinetFamilyMember[] | undefined;
 	readonly diagnosticScans?: readonly PatientDiagnosticScan[] | undefined;
 	readonly scans?: readonly PatientDiagnosticScan[] | undefined;
-	readonly somaticRiskProfile?: {
-		readonly hasCardiovascularRisk?: boolean;
-		readonly hasSulfiteAllergy?: boolean;
-		readonly hasLocalAnestheticsAllergy?: boolean;
-		readonly hasBronchialAsthma?: boolean;
-		readonly hasBleedingDisorder?: boolean;
-		readonly hasDiabetes?: boolean;
-		readonly isPregnantOrLactating?: boolean;
-		readonly customNotes?: string | undefined;
-	} | undefined;
-	readonly somaticAlerts?: ReadonlyArray<{
-		readonly id: string;
-		readonly severity: "danger" | "warning" | "caution" | "info";
-		readonly title: string;
-		readonly message: string;
-		readonly recommendedAction: string;
-		readonly category: string;
-	}> | undefined;
+	readonly somaticRiskProfile?: PatientCabinetSomaticProfile | undefined;
+	readonly somaticAlerts?: readonly PatientCabinetSomaticAlert[] | undefined;
 	readonly somaticRiskLevel?: "high" | "moderate" | "low" | undefined;
 }
 
