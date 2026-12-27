@@ -96,8 +96,7 @@ export const stornoRoutes: FastifyPluginAsync = async (
 	registerOverdraftRoute("/:organizationId/overdraft-alert");
 	registerOverdraftRoute("/overdraft-alert");
 
-	// 2. Автоматическое сторно при отмене услуг / визита (Мандаты 8e, 8n)
-	registerStornoRoute("/:organizationId/storno");
+	// 2. Автоматическое сторно при отмене услуг / визита (Мандаты 8e, 8n; /:organizationId/storno удалён по 2FP)
 	registerStornoRoute("/storno");
 };
 

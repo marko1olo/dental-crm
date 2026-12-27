@@ -9,29 +9,12 @@ import { z } from "zod";
 import {
 	isValidUuid,
 	kopecksToNumericString,
-	rublesToKopecks,
 	toExactKopecks,
 } from "@dental/shared";
-
-const orgUuidParamsSchema = z
-	.object({
-		organizationId: z.string().uuid(),
-	})
-	.strict();
-
-const orgServiceUuidParamsSchema = z
-	.object({
-		organizationId: z.string().uuid(),
-		serviceId: z.string().uuid(),
-	})
-	.strict();
-
-const reorderSuggestionsQuerySchema = z
-	.object({
-		onlyNeedingReorder: z.union([z.boolean(), z.literal("true"), z.literal("false")]).optional(),
-	})
-	.strict();
-import { defineTenantMutation, defineTenantQuery } from "../../../core/routeFactories.js";
+import {
+	defineTenantMutation,
+	defineTenantQuery,
+} from "../../../core/routeFactories.js";
 import {
 	inventoryItems,
 	procedureTechCardItems,
@@ -39,11 +22,6 @@ import {
 	serviceCatalogItems,
 	treatmentConsumables,
 } from "../../../db/schema.js";
-import { ReorderSuggestionService } from "../../../services/reorderSuggestionService.js";
-import {
-	TreatmentConsumablesService,
-	TreatmentConsumablesServiceError,
-} from "../../../services/treatmentConsumablesService.js";
 import {
 	treatmentConsumableLinkCreateSchema,
 } from "./types.js";
@@ -356,66 +334,10 @@ export async function registerTechCardNormHandlers(
 		},
 	});
 
-	// GET /reorder-suggestions — Predictive reorder point calculation
-	defineTenantQuery(server, {
-		path: "/reorder-suggestions",
-		permission: "inventory.read",
-		authOptions: INVENTORY_READ_AUTH,
-		handler: async ({ tx, organizationId: orgId, request, reply }) => {
-			const parsedQuery = reorderSuggestionsQuerySchema.safeParse(request.query ?? {});
-			if (!parsedQuery.success) {
-				return reply.status(400).send({
-					error: "ValidationError",
-					message: parsedQuery.error.issues[0]?.message ?? "Неверные параметры запроса рекомендаций",
-				});
-			}
-			const query = parsedQuery.data;
-			const onlyNeedingReorder =
-				query.onlyNeedingReorder === "true" ||
-				query.onlyNeedingReorder === true;
-
-			const suggestions = await ReorderSuggestionService.getSuggestions(orgId, {
-				onlyNeedingReorder,
-				tx,
-			});
-			return reply.status(200).send(suggestions);
-		},
-	});
-
 	// F9 (S66 D-1): routes /links, /links/:linkId (GET/POST/PUT/DELETE) и /options снесены —
 	// полный CRUD без единого клиента (Потемкинская деревня). Сервисный слой
  	// TreatmentConsumablesService сохранён для будущей привязки UI.
-	// GET /:organizationId/service/:serviceId — Get full BOM recipe for service
-	defineTenantQuery(server, {
-		path: "/:organizationId/service/:serviceId",
-		permission: "inventory.read",
-		authOptions: INVENTORY_READ_AUTH,
-		handler: async ({ tx, organizationId: resolvedOrgId, request, reply }) => {
-			const parsedParams = orgServiceUuidParamsSchema.safeParse(request.params ?? {});
-			if (!parsedParams.success) {
-				return reply.status(400).send({ error: "ValidationError", message: "Некорректный UUID параметра" });
-			}
-			const { organizationId, serviceId } = parsedParams.data;
-			if (resolvedOrgId !== organizationId) {
-				return reply.code(403).send({ error: "Forbidden" });
-			}
-
-			try {
-				return await TreatmentConsumablesService.getRecipeForService(
-					tx,
-					organizationId,
-					serviceId,
-				);
-			} catch (err) {
-				if (err instanceof TreatmentConsumablesServiceError) {
-					return reply.status(err.statusCode).send({
-						error: err.code,
-						message: err.message,
-					});
-				}
-				throw err;
-			}
-		},
-	});
+	// GET /reorder-suggestions удалён по 2FP: канон GET /api/inventory/reorder-suggestions (itemCatalogQueries.ts).
+	// GET /:organizationId/service/:serviceId — удалён по 2FP (0 живых вызовов, канон: /api/inventory/:orgId/rules/:serviceId)
 
 }

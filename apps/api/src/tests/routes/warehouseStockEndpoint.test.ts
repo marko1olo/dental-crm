@@ -220,7 +220,7 @@ describe("Warehouse & Inventory Endpoints SSOT & Tenant Isolation", () => {
 		assert.strictEqual(expiring[0].batchNumber, "LOT-EXP-A");
 	});
 
-	test("GET /api/inventory/:orgId & /items: отдает номенклатуру через inventoryQuery SSOT", async () => {
+	test("GET /api/inventory/:orgId отдаёт номенклатуру; удалённый алиас /:orgId/items возвращает 404", async () => {
 		const resA = await app.inject({
 			method: "GET",
 			url: `/api/inventory/${ORG_A}`,
@@ -236,22 +236,16 @@ describe("Warehouse & Inventory Endpoints SSOT & Tenant Isolation", () => {
 			url: `/api/inventory/${ORG_A}/items`,
 			headers: ORG_A_HEADERS,
 		});
-		assert.strictEqual(resAlias.statusCode, 200);
-		const itemsAlias = JSON.parse(resAlias.body);
-		assert.strictEqual(itemsAlias.length, 1);
-		assert.strictEqual(itemsAlias[0].id, "item-a-1");
+		assert.strictEqual(resAlias.statusCode, 404);
 	});
 
-	test("GET /api/inventory/:orgId/batches & /batches: отдает партии через inventoryQuery", async () => {
+	test("GET /api/inventory/batches отдаёт партии через inventoryQuery; удалённый /:orgId/batches возвращает 404", async () => {
 		const resParam = await app.inject({
 			method: "GET",
 			url: `/api/inventory/${ORG_A}/batches`,
 			headers: ORG_A_HEADERS,
 		});
-		assert.strictEqual(resParam.statusCode, 200);
-		const batchesParam = JSON.parse(resParam.body);
-		assert.strictEqual(batchesParam.length, 1);
-		assert.strictEqual(batchesParam[0].id, "batch-a-1");
+		assert.strictEqual(resParam.statusCode, 404);
 
 		const resAuto = await app.inject({
 			method: "GET",

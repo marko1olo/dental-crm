@@ -440,6 +440,7 @@ export function calculateRecipeEstimatedCost(
 export function categorizeInventoryExpiry(
 	expirationDate: string | null | undefined,
 	referenceDate: Date = new Date(),
+	expiringWithinDays: number = 30,
 ): {
 	status: "valid" | "expiring_soon" | "expired" | "no_date";
 	daysRemaining: number | null;
@@ -458,11 +459,15 @@ export function categorizeInventoryExpiry(
 	const todayTime = new Date(`${todayStr}T00:00:00Z`).getTime();
 
 	const diffDays = Math.round((expTime - todayTime) / (1000 * 60 * 60 * 24));
+	const safeWindowDays =
+		Number.isFinite(expiringWithinDays) && expiringWithinDays >= 0
+			? Math.trunc(expiringWithinDays)
+			: 30;
 
 	if (diffDays < 0) {
 		return { status: "expired", daysRemaining: diffDays };
 	}
-	if (diffDays <= 30) {
+	if (diffDays <= safeWindowDays) {
 		return { status: "expiring_soon", daysRemaining: diffDays };
 	}
 	return { status: "valid", daysRemaining: diffDays };

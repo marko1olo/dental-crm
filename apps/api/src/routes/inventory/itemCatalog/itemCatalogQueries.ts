@@ -103,7 +103,26 @@ const reorderQuerySchema = z
 	.strict();
 
 export const registerItemCatalogQueries = (server: FastifyInstance): void => {
-	// GET all inventory items for an organization (authenticated, Dual-Route Parity & "current" support)
+	// GET /reorder-suggestions — Предиктивные рекомендации к закупкам (DentalPin Reorder Point)
+	defineTenantQuery(server, {
+		path: "/reorder-suggestions",
+		permission: "inventory.read",
+		authOptions: INVENTORY_READ_AUTH,
+		querySchema: reorderQuerySchema,
+		handler: async ({ tx, organizationId: resolvedOrgId, query, reply }) => {
+			const onlyNeedingReorder =
+				query.onlyNeedingReorder === "true" ||
+				query.onlyNeedingReorder === true;
+
+			const suggestions = await ReorderSuggestionService.getSuggestions(
+				resolvedOrgId,
+				{ onlyNeedingReorder, tx },
+			);
+			return reply.status(200).send(suggestions);
+		},
+	});
+
+	// GET /:organizationId — основной список номенклатуры (после статических /reorder-suggestions и /alerts)
 	defineTenantQuery(server, {
 		path: "/:organizationId",
 		permission: "inventory.read",
@@ -125,127 +144,6 @@ export const registerItemCatalogQueries = (server: FastifyInstance): void => {
 				items.map(serializeInventoryItem),
 				tx,
 			);
-		},
-	});
-
-	// GET /:organizationId/items — alias for inventory read
-	defineTenantQuery(server, {
-		path: "/:organizationId/items",
-		permission: "inventory.read",
-		authOptions: INVENTORY_READ_AUTH,
-		paramsSchema: orgParamSchema,
-		handler: async ({ tx, organizationId: resolvedOrgId, params, reply }) => {
-			const { organizationId } = params;
-			const effectiveOrgId =
-				organizationId === "current" || organizationId === "items"
-					? resolvedOrgId
-					: organizationId;
-			if (resolvedOrgId !== effectiveOrgId) {
-				return reply.code(403).send({ error: "Forbidden" });
-			}
-
-			const items = await inventoryQuery.getInventoryItems(effectiveOrgId, tx);
-			return reply.send(
-				await inventoryQuery.attachWarehouseLocationScopes(
-					effectiveOrgId,
-					items.map(serializeInventoryItem),
-					tx,
-				),
-			);
-		},
-	});
-
-	// GET /items — автоопределение orgId из сессии (Zero Dead-Ends SSOT)
-	defineTenantQuery(server, {
-		path: "/items",
-		permission: "inventory.read",
-		authOptions: INVENTORY_READ_AUTH,
-		handler: async ({ tx, organizationId: resolvedOrgId, reply }) => {
-			const items = await inventoryQuery.getInventoryItems(resolvedOrgId, tx);
-			return reply.send(
-				await inventoryQuery.attachWarehouseLocationScopes(
-					resolvedOrgId,
-					items.map(serializeInventoryItem),
-					tx,
-				),
-			);
-		},
-	});
-
-	// GET /:organizationId/stock — алиас реестра остатков для складского модуля
-	defineTenantQuery(server, {
-		path: "/:organizationId/stock",
-		permission: "inventory.read",
-		authOptions: INVENTORY_READ_AUTH,
-		paramsSchema: orgParamSchema,
-		handler: async ({ tx, organizationId: resolvedOrgId, params, reply }) => {
-			const { organizationId } = params;
-			if (resolvedOrgId !== organizationId) {
-				return reply.code(403).send({ error: "Forbidden" });
-			}
-
-			const items = await inventoryQuery.getInventoryItems(organizationId, tx);
-			return inventoryQuery.attachWarehouseLocationScopes(
-				organizationId,
-				items.map(serializeInventoryItem),
-				tx,
-			);
-		},
-	});
-
-	// GET /stock — автоопределение orgId
-	defineTenantQuery(server, {
-		path: "/stock",
-		permission: "inventory.read",
-		authOptions: INVENTORY_READ_AUTH,
-		handler: async ({ tx, organizationId: resolvedOrgId }) => {
-			const items = await inventoryQuery.getInventoryItems(resolvedOrgId, tx);
-			return inventoryQuery.attachWarehouseLocationScopes(
-				resolvedOrgId,
-				items.map(serializeInventoryItem),
-				tx,
-			);
-		},
-	});
-
-	// GET /reorder-suggestions — Предиктивные рекомендации к закупкам (DentalPin Reorder Point)
-	defineTenantQuery(server, {
-		path: "/reorder-suggestions",
-		permission: "inventory.read",
-		authOptions: INVENTORY_READ_AUTH,
-		querySchema: reorderQuerySchema,
-		handler: async ({ tx, organizationId: resolvedOrgId, query, reply }) => {
-			const onlyNeedingReorder =
-				query.onlyNeedingReorder === "true" ||
-				query.onlyNeedingReorder === true;
-
-			const suggestions = await ReorderSuggestionService.getSuggestions(
-				resolvedOrgId,
-				{ onlyNeedingReorder, tx },
-			);
-			return reply.status(200).send(suggestions);
-		},
-	});
-
-	// GET /:organizationId/alerts — сводка по дефициту и срокам годности материалов
-	defineTenantQuery(server, {
-		path: "/:organizationId/alerts",
-		permission: "inventory.read",
-		authOptions: INVENTORY_READ_AUTH,
-		paramsSchema: orgParamSchema,
-		handler: async ({ tx, organizationId: resolvedOrgId, params, reply }) => {
-			const { organizationId } = params;
-			const effectiveOrgId =
-				organizationId === "current" || organizationId === "alerts"
-					? resolvedOrgId
-					: organizationId;
-			if (resolvedOrgId !== effectiveOrgId) {
-				return reply.code(403).send({ error: "Forbidden" });
-			}
-
-			const items = await inventoryQuery.getInventoryItems(effectiveOrgId, tx);
-			const timeZone = await resolveClinicTimeZone(tx, effectiveOrgId);
-			return calculateAlertsFromItems(items, timeZone);
 		},
 	});
 

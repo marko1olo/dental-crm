@@ -542,6 +542,7 @@ export function reconcileSurgicalActWithInventory(
 }
 
 export const MAX_VISITS_PER_AUDIT_BATCH = 200;
+export const MAX_CHILD_ROWS_PER_AUDIT_BATCH = 5000;
 
 export interface ImplantAttributionRow {
 	visitId: string | null;
@@ -694,7 +695,8 @@ export async function runExpensiveMaterialsInventoryAudit(options?: ExpensiveMat
 							),
 						),
 					),
-				);
+				)
+				.limit(MAX_CHILD_ROWS_PER_AUDIT_BATCH);
 
 			// Query 3/4: batch billed treatment items
 			const allBilledItems = await tx
@@ -716,7 +718,8 @@ export async function runExpensiveMaterialsInventoryAudit(options?: ExpensiveMat
 						eq(treatmentItems.organizationId, scopeOrgId),
 						inArray(treatmentItems.visitId, visitIds),
 					),
-				);
+				)
+				.limit(MAX_CHILD_ROWS_PER_AUDIT_BATCH);
 
 			// Query 4/4: batch warehouse stock movement transactions
 			const allWarehouseTx = await tx
@@ -748,7 +751,8 @@ export async function runExpensiveMaterialsInventoryAudit(options?: ExpensiveMat
 						eq(inventoryTransactions.organizationId, scopeOrgId),
 						inArray(inventoryTransactions.visitId, visitIds),
 					),
-				);
+				)
+				.limit(MAX_CHILD_ROWS_PER_AUDIT_BATCH);
 
 			const implantsByVisit = groupImplantInstallationsByVisit(
 				eligibleVisits,

@@ -198,7 +198,7 @@ describe("TreatmentConsumablesService Unit Tests", () => {
 										stockQuantity: "20",
 										currentQty: "20",
 										criticalThreshold: "5",
-										unitCostRub: "200",
+										pricePerUnit: "200",
 										unitCostKopecks: 0n,
 										pricePerUnitKopecks: 0n,
 										expirationDate: "2025-01-01",
@@ -223,6 +223,65 @@ describe("TreatmentConsumablesService Unit Tests", () => {
 			assert.strictEqual(alerts.outOfStockItems[0]!.name, "Закончился");
 			assert.strictEqual(alerts.expiredItems[0]!.name, "Просроченный анестетик");
 			assert.strictEqual(alerts.expiredItems[0]!.unitCostRub, 200);
+		});
+
+		it("getInventoryAlerts respects expiringWithinDays window", async () => {
+			const futureIso = (days: number) => {
+				const d = new Date();
+				d.setUTCDate(d.getUTCDate() + days);
+				return d.toISOString().slice(0, 10);
+			};
+			const mockDb: any = {
+				select: () => ({
+					from: () => ({
+						where: () => ({
+							orderBy: () => ({
+								limit: async () => [
+									{
+										id: "item-soon-7",
+										name: "Срок 7 дней",
+										category: "composite",
+										unit: "шт",
+										stockQuantity: "5",
+										currentQty: "5",
+										criticalThreshold: "1",
+										pricePerUnit: "100",
+										unitCostKopecks: 0n,
+										pricePerUnitKopecks: 0n,
+										expirationDate: futureIso(7),
+									},
+									{
+										id: "item-soon-45",
+										name: "Срок 45 дней",
+										category: "composite",
+										unit: "шт",
+										stockQuantity: "5",
+										currentQty: "5",
+										criticalThreshold: "1",
+										pricePerUnit: "100",
+										unitCostKopecks: 0n,
+										pricePerUnitKopecks: 0n,
+										expirationDate: futureIso(45),
+									},
+								],
+							}),
+						}),
+					}),
+				}),
+			};
+			const defaultAlerts = await TreatmentConsumablesService.getInventoryAlerts(mockDb, "org-1");
+			assert.strictEqual(defaultAlerts.summary.expiringSoonCount, 1);
+			assert.strictEqual(defaultAlerts.expiringSoonItems[0]!.id, "item-soon-7");
+
+			const wideAlerts = await TreatmentConsumablesService.getInventoryAlerts(mockDb, "org-1", {
+				expiringWithinDays: 60,
+			});
+			assert.strictEqual(wideAlerts.summary.expiringSoonCount, 2);
+
+			const narrowAlerts = await TreatmentConsumablesService.getInventoryAlerts(mockDb, "org-1", {
+				expiringWithinDays: 3,
+			});
+			assert.strictEqual(narrowAlerts.summary.expiringSoonCount, 0);
 		});
 	});
 

@@ -42,6 +42,7 @@ import { registerChunkedUploadRoutes } from "../../routes/imaging/chunkedUploadR
 import { registerDiagnocatRoutes } from "../../routes/integrations/diagnocat.js";
 import { batchTrackingRoutes } from "../../routes/inventory/batchTrackingRoutes.js";
 import { registerTechCardNormHandlers } from "../../routes/inventory/consumables/techCardNormHandlers.js";
+import { registerItemCatalogQueries } from "../../routes/inventory/itemCatalog/itemCatalogQueries.js";
 import { procedureRuleRoutes } from "../../routes/inventory/procedureRuleRoutes.js";
 import { registerMarketingRoutes } from "../../routes/marketing.js";
 import { registerPublicAppointmentActionRoutes } from "../../routes/publicAppointmentActions.js";
@@ -268,6 +269,12 @@ describe(
 			await registerChunkedUploadRoutes(app);
 			await app.register(batchTrackingRoutes, { prefix: "/api/inventory" });
 			await app.register(procedureRuleRoutes, { prefix: "/api/inventory" });
+			await app.register(
+				async (scoped) => {
+					registerItemCatalogQueries(scoped);
+				},
+				{ prefix: "/api/inventory" },
+			);
 			await app.register(
 				async (scoped) => {
 					await registerTechCardNormHandlers(scoped);
@@ -535,9 +542,9 @@ describe(
 					headers: authHeaders,
 				},
 				{
-					name: "GET /api/treatment-consumables/reorder-suggestions",
+					name: "GET /api/inventory/reorder-suggestions",
 					method: "GET",
-					url: `/api/treatment-consumables/reorder-suggestions?onlyNeedingReorder=true&organizationId=${ORG_B}`,
+					url: `/api/inventory/reorder-suggestions?onlyNeedingReorder=true&organizationId=${ORG_B}`,
 					headers: authHeaders,
 				},
 				{

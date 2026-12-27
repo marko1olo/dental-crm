@@ -62,7 +62,7 @@ export const CROWN_PRESETS: CrownTypePreset[] = [
 export const CARIES_PRESETS: CariesPreset[] = [
 	{
 		code: "medium",
-		label: "Средний кариес (световая пломба Estelite/Filtek)",
+		label: "Средний кариес (светоотверждаемый композит)",
 		priceRub: 5500,
 	},
 	{
@@ -81,17 +81,17 @@ export const CARIES_PRESETS: CariesPreset[] = [
 export const WHITENING_PRESETS: WhiteningPreset[] = [
 	{
 		code: "flash",
-		label: "Холодное аппаратное отбеливание FLASH (Германия)",
+		label: "Холодное светодиодное отбеливание",
 		priceRub: 28000,
 	},
 	{
 		code: "zoom4",
-		label: "Клиническое отбеливание Philips Zoom 4",
+		label: "Аппаратное фотоотбеливание (до 8 тонов)",
 		priceRub: 34000,
 	},
 	{
 		code: "home_kit",
-		label: "Домашнее отбеливание с индивидуальными каппами",
+		label: "Домашнее отбеливание с индивидуальными капами",
 		priceRub: 14000,
 	},
 ];

@@ -227,12 +227,12 @@ describe("POST /api/v1/inventory/batch-writeoff & PATCH items (Mandates 8e, 8n)"
 		assert.equal(Number(body.pricePerUnit), 2550);
 	});
 
-	it("4. PATCH /api/inventory/:orgId/items/:itemId alias parity", async () => {
+	it("4. PATCH /api/inventory/items/:itemId updates sku via canonical unparameterized route", async () => {
 		assert.ok(databaseReady, "PostgreSQL 18 должна быть доступна для inventoryBatchWriteoffAndPatch");
 
 		const res = await app.inject({
 			method: "PATCH",
-			url: `/api/inventory/${ORG_ID}/items/${ITEM_COMPOSITE_ID}`,
+			url: `/api/inventory/items/${ITEM_COMPOSITE_ID}`,
 			headers: authHeaders(),
 			payload: {
 				sku: "FILTEK-A2-UP",
@@ -299,12 +299,12 @@ describe("POST /api/v1/inventory/batch-writeoff & PATCH items (Mandates 8e, 8n)"
 		assert.equal(Number(body.pricePerUnit), 3800);
 	});
 
-	it("7. PATCH /api/inventory/:orgId/items/:itemId обновляет unit на 'шт' и purchasePriceKopecks", async () => {
+	it("7. PATCH /api/inventory/items/:itemId обновляет unit на 'шт' и purchasePriceKopecks", async () => {
 		assert.ok(databaseReady, "PostgreSQL 18 должна быть доступна для inventoryBatchWriteoffAndPatch");
 
 		const res = await app.inject({
 			method: "PATCH",
-			url: `/api/inventory/${ORG_ID}/items/${ITEM_COMPOSITE_ID}`,
+			url: `/api/inventory/items/${ITEM_COMPOSITE_ID}`,
 			headers: authHeaders(),
 			payload: {
 				unit: "шт",

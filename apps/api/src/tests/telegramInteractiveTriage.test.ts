@@ -153,7 +153,7 @@ describe("TelegramInteractiveTriageService & Clinical Triage Engine Suite", () =
 			assert.ok(buttons.some((b) => b.callback_data === "triage:human_request"));
 		});
 
-		it("provides aesthetic dentistry branches: whitening, E.max veneers, orthodontics", () => {
+		it("provides aesthetic dentistry branches: whitening, ceramic veneers, orthodontics", () => {
 			// Root aesthetic
 			const root = TelegramInteractiveTriageService.getAestheticScreen();
 			const buttons = root.replyMarkup.inline_keyboard.flat();
@@ -163,19 +163,22 @@ describe("TelegramInteractiveTriageService & Clinical Triage Engine Suite", () =
 
 			// Whitening substep
 			const color = TelegramInteractiveTriageService.getAestheticScreen("color");
-			assert.match(color.text, /FLASH/);
-			assert.match(color.text, /Zoom 4/);
+			assert.match(color.text, /светодиодное отбеливание/i);
+			assert.match(color.text, /фотоотбеливание/i);
+			assert.equal(/\b(?:FLASH|Zoom\s*4|Philips)\b/i.test(color.text), false);
 			assert.match(color.text, /профессиональная гигиена/);
 
 			// Veneers substep
 			const veneers = TelegramInteractiveTriageService.getAestheticScreen("veneers");
-			assert.match(veneers.text, /E\.max/);
+			assert.match(veneers.text, /дисиликат лития/i);
+			assert.equal(/E\.max/i.test(veneers.text), false);
 			assert.match(veneers.text, /0\.3-0\.5 мм/);
 
 			// Orthodontics substep
 			const ortho = TelegramInteractiveTriageService.getAestheticScreen("ortho");
 			assert.match(ortho.text, /Элайнеры/);
-			assert.match(ortho.text, /Damon/);
+			assert.match(ortho.text, /самолигирующие системы/i);
+			assert.equal(/\bDamon\b/i.test(ortho.text), false);
 			assert.match(ortho.text, /3D-моделирование/);
 		});
 

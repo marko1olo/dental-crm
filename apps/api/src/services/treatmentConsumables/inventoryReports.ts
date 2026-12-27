@@ -79,7 +79,7 @@ export async function getInventoryAlerts(
 		}
 
 		if (item.expirationDate) {
-			const expiry = categorizeInventoryExpiry(item.expirationDate, now);
+			const expiry = categorizeInventoryExpiry(item.expirationDate, now, daysAhead);
 			alertItem.daysUntilExpiration = expiry.daysRemaining;
 
 			if (expiry.status === "expired") {

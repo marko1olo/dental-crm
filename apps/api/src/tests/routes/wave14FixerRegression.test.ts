@@ -262,14 +262,14 @@ describe("Wave 14 Fixer Surgeon Regression Guard", () => {
 
 			const badDaysAheadRes = await app.inject({
 				method: "GET",
-				url: `/api/inventory/${ORG_A}/batches/expiring?daysAhead=NaN`,
+				url: "/api/inventory/batches/expiring?daysAhead=NaN",
 				headers: makeClinicAndStaffHeaders(ORG_A),
 			});
 			assert.equal(badDaysAheadRes.statusCode, 400);
 
 			const badBatchItemRes = await app.inject({
 				method: "GET",
-				url: `/api/inventory/${ORG_A}/batches?itemId=not-a-uuid`,
+				url: "/api/inventory/batches?itemId=not-a-uuid",
 				headers: makeClinicAndStaffHeaders(ORG_A),
 			});
 			assert.equal(badBatchItemRes.statusCode, 400);

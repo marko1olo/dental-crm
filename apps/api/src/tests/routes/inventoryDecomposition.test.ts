@@ -146,7 +146,7 @@ describe("Inventory Routes Behavioral & Valuation Contracts (Mandates 8b, 8e, 8n
 
 			const unauthStorno = await app.inject({
 				method: "POST",
-				url: `/api/inventory/${orgId}/storno`,
+				url: "/api/inventory/storno",
 				payload: { reason: "test" },
 			});
 			assert.equal(unauthStorno.statusCode, 401);
@@ -165,7 +165,7 @@ describe("Inventory Routes Behavioral & Valuation Contracts (Mandates 8b, 8e, 8n
 
 			const badStorno = await app.inject({
 				method: "POST",
-				url: `/api/inventory/${orgId}/storno`,
+				url: "/api/inventory/storno",
 				headers: {
 					"x-dente-staff-token": staffToken,
 					"content-type": "application/json",

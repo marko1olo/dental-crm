@@ -47,48 +47,7 @@ const INVENTORY_WRITE_AUTH = {
 export const batchTrackingRoutes: FastifyPluginAsync = async (
 	server: FastifyInstance,
 ) => {
-	// GET /:organizationId/batches — Получение партий FEFO со сроками годности (inventoryQuery SSOT)
-	defineTenantQuery(server, {
-		path: "/:organizationId/batches",
-		permission: "inventory.read",
-		authOptions: INVENTORY_READ_AUTH,
-		handler: async ({ tx, organizationId: resolvedOrgId, request, reply }) => {
-			const orgParamParsed = organizationIdParamSchema.safeParse(request.params);
-			if (!orgParamParsed.success) {
-				return reply.status(400).send({
-					error: "ValidationError",
-					message: orgParamParsed.error.issues[0]?.message ?? "Некорректный UUID организации",
-				});
-			}
-			const { organizationId } = orgParamParsed.data;
-			if (resolvedOrgId !== organizationId) {
-				return reply.code(403).send({ error: "Forbidden" });
-			}
-
-			const queryParsed = batchListQuerySchema.safeParse(request.query ?? {});
-			if (!queryParsed.success) {
-				return reply.status(400).send({
-					error: "ValidationError",
-					message: queryParsed.error.issues[0]?.message ?? "Некорректные параметры запроса партий",
-					details: queryParsed.error.issues,
-				});
-			}
-
-			return inventoryQuery.getStockBatches(
-				organizationId,
-				{
-					itemId: queryParsed.data.itemId,
-					status: queryParsed.data.status,
-					warehouseId: queryParsed.data.warehouseId,
-					limit: queryParsed.data.limit,
-					cursor: queryParsed.data.cursor,
-				},
-				tx,
-			);
-		},
-	});
-
-	// GET /batches — Получение партий FEFO с автоопределением организации (Zero Dead-Ends)
+	// GET /batches — Получение партий FEFO с автоопределением организации (SSOT, без /:organizationId дублей)
 	defineTenantQuery(server, {
 		path: "/batches",
 		permission: "inventory.read",
@@ -117,42 +76,7 @@ export const batchTrackingRoutes: FastifyPluginAsync = async (
 		},
 	});
 
-	// GET /:organizationId/batches/expiring — Мониторинг истекающих партий (Shelf-Life Monitor)
-	defineTenantQuery(server, {
-		path: "/:organizationId/batches/expiring",
-		permission: "inventory.read",
-		authOptions: INVENTORY_READ_AUTH,
-		handler: async ({ tx, organizationId: resolvedOrgId, request, reply }) => {
-			const orgParamParsed = organizationIdParamSchema.safeParse(request.params);
-			if (!orgParamParsed.success) {
-				return reply.status(400).send({
-					error: "ValidationError",
-					message: orgParamParsed.error.issues[0]?.message ?? "Некорректный UUID организации",
-				});
-			}
-			const { organizationId } = orgParamParsed.data;
-			if (resolvedOrgId !== organizationId) {
-				return reply.code(403).send({ error: "Forbidden" });
-			}
-
-			const queryParsed = expiringBatchesQuerySchema.safeParse(request.query ?? {});
-			if (!queryParsed.success) {
-				return reply.status(400).send({
-					error: "ValidationError",
-					message: queryParsed.error.issues[0]?.message ?? "Некорректный параметр daysAhead",
-					details: queryParsed.error.issues,
-				});
-			}
-
-			return inventoryQuery.getExpiringBatches(
-				organizationId,
-				queryParsed.data.daysAhead,
-				tx,
-			);
-		},
-	});
-
-	// GET /batches/expiring — Мониторинг истекающих партий с автоопределением организации
+	// GET /batches/expiring — Мониторинг истекающих партий с автоопределением организации (SSOT)
 	defineTenantQuery(server, {
 		path: "/batches/expiring",
 		permission: "inventory.read",
@@ -242,31 +166,7 @@ export const batchTrackingRoutes: FastifyPluginAsync = async (
 		}
 	};
 
-	// POST /:organizationId/receive-batch
-	defineTenantMutation(server, {
-		method: "POST",
-		path: "/:organizationId/receive-batch",
-		permission: "inventory.write",
-		authOptions: INVENTORY_WRITE_AUTH,
-		idempotency: "optional_header",
-		handler: async ({ tx, organizationId: resolvedOrgId, request, reply }) => {
-			const orgParamParsed = organizationIdParamSchema.safeParse(request.params);
-			if (!orgParamParsed.success) {
-				return reply.status(400).send({
-					error: "ValidationError",
-					message: orgParamParsed.error.issues[0]?.message ?? "Некорректный UUID организации",
-				});
-			}
-			const { organizationId } = orgParamParsed.data;
-			if (resolvedOrgId !== organizationId) {
-				return reply.code(403).send({ error: "Forbidden" });
-			}
-
-			return handleReceiveBatchRequest(tx, organizationId, request.body, request, reply);
-		},
-	});
-
-	// POST /receive-batch
+	// POST /receive-batch — канонический приход партии с orgId из сессии (/:organizationId/receive-batch удалён по 2FP)
 	defineTenantMutation(server, {
 		method: "POST",
 		path: "/receive-batch",
