@@ -64,7 +64,7 @@ export function WorkspaceEmergencyBar({
 					className="text-[var(--primary)]"
 					title={t("nav.topbarEmergencyProtocolTitle")}
 					leftIcon={<HeartPulse className="w-3.5 h-3.5 text-[var(--primary)]" aria-hidden="true" />}
-					rightIcon={<ChevronRight className="w-3 h-3 opacity-60" aria-hidden="true" />}
+					rightIcon={<ChevronRight className="w-3 h-3 opacity-60 dente-rtl-mirror-icon" aria-hidden="true" />}
 				>
 					{t("nav.topbarEmergencyProtocolBtn")}
 				</DenteButton>

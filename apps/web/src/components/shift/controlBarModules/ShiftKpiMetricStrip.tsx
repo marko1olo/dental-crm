@@ -32,11 +32,13 @@ export const ShiftKpiMetricStrip: React.FC<ShiftKpiMetricStripProps> = React.mem
 	>
 		<ShiftKpiItem label="Пациенты за смену">
 			<div style={{ display: "flex", alignItems: "baseline", gap: "4px" }}>
-				<strong style={{ fontSize: "14px", fontWeight: 800, color: "var(--ink)", fontVariantNumeric: "tabular-nums" }}>
-					{shiftStats.completedCount}
-				</strong>
-				<span style={{ fontSize: "11px", color: "var(--muted)" }}>
-					из {shiftStats.totalAppointments}
+				<span dir="ltr" className="inline-flex items-baseline gap-1">
+					<strong style={{ fontSize: "14px", fontWeight: 800, color: "var(--ink)", fontVariantNumeric: "tabular-nums" }}>
+						{shiftStats.completedCount}
+					</strong>
+					<span style={{ fontSize: "11px", color: "var(--muted)" }}>
+						из {shiftStats.totalAppointments}
+					</span>
 				</span>
 			</div>
 		</ShiftKpiItem>
@@ -85,7 +87,7 @@ export const ShiftKpiMetricStrip: React.FC<ShiftKpiMetricStripProps> = React.mem
 								className="w-8 h-8 min-w-[32px] min-h-[32px] p-0 text-[var(--primary-text,var(--accent-text))]"
 								title={isChairRental ? "Акт сверки субаренды" : "Открыть зарплатную ведомость"}
 								aria-label={isChairRental ? "Акт сверки субаренды" : "Открыть зарплатную ведомость"}
-								leftIcon={<ChevronRight className="w-4 h-4 shrink-0 text-current" aria-hidden="true" />}
+								leftIcon={<ChevronRight className="w-4 h-4 shrink-0 text-current dente-rtl-mirror-icon" aria-hidden="true" />}
 							/>
 						)}
 					</div>

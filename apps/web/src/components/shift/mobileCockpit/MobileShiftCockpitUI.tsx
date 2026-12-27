@@ -17,6 +17,7 @@ export interface MobileShiftCockpitUIProps extends MobileShiftCockpitProps {
 
 export const MobileShiftCockpitUI: React.FC<MobileShiftCockpitUIProps> = ({
 	isShiftOpen,
+	appointments = [],
 	totalAppointmentsCount = 6,
 	completedCount = 4,
 	inChairCount = 1,
@@ -31,12 +32,17 @@ export const MobileShiftCockpitUI: React.FC<MobileShiftCockpitUIProps> = ({
 	userRole,
 }) => {
 	const showPaymentTab =
+		userRole === "owner" ||
 		userRole === "solo_doctor" ||
 		userRole === "administrator" ||
 		userRole === "senior_admin" ||
 		userRole === "registrar" ||
 		userRole === "cashier" ||
 		userRole === "accountant";
+	const waitingCount = appointments.filter((apt) => apt.statusKey === "waiting").length;
+	const paymentCount = appointments.filter(
+		(apt) => apt.statusKey === "payment" || apt.statusKey === "completed",
+	).length;
 
 	return (
 		<div
@@ -54,6 +60,8 @@ export const MobileShiftCockpitUI: React.FC<MobileShiftCockpitUIProps> = ({
 				totalAppointmentsCount={totalAppointmentsCount}
 				completedCount={completedCount}
 				inChairCount={inChairCount}
+				waitingCount={waitingCount}
+				paymentCount={paymentCount}
 				activePatientFilter={activePatientFilter}
 				setActivePatientFilter={setActivePatientFilter}
 				filteredAppointments={filteredAppointments}

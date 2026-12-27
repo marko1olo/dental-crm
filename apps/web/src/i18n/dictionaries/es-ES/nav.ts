@@ -102,7 +102,7 @@ export const esEsNav = {
 	mobileSettingsSubtitle: "Tarifas, integraciones y perfil",
 	mobileThemeTitle: "Apariencia",
 	mobileThemeSubtitle: "Paleta de la interfaz y escenas de fondo",
-	topbarBook: "Citar",
+	topbarBook: "Cita",
 	topbarBookTitle: "Citar paciente — abrir agenda",
 	topbarVisit: "Visita",
 	topbarVisitTitle: "Abrir visita y activar el dictado por voz",

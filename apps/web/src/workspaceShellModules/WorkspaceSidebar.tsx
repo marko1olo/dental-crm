@@ -140,7 +140,12 @@ export function WorkspaceSidebar({
 						title={collapsed ? t("nav.expandMenu") : t("nav.collapseMenu")}
 						aria-pressed={collapsed}
 						onClick={onToggleCollapsed}
-						leftIcon={<ChevronsLeft aria-hidden="true" className={collapsed ? "rotate-180" : ""} />}
+						leftIcon={
+							<ChevronsLeft
+								aria-hidden="true"
+								className={collapsed ? "rotate-180 dente-rtl-mirror-icon dente-rtl-unflip" : "dente-rtl-mirror-icon"}
+							/>
+						}
 					/>
 				</div>
 				<div className="sidebar-footer-tier sidebar-footer-tier--bottom flex items-center justify-center w-full">

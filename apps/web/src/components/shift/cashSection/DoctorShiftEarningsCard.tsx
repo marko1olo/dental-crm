@@ -126,7 +126,7 @@ export const DoctorShiftEarningsCard: React.FC<DoctorShiftEarningsCardProps> = (
 						</div>
 						<div className="min-w-0">
 							<h3 className="m-0 text-sm font-semibold text-[var(--ink)] leading-snug">
-								Выработка и доход за смену
+								Выработка за день
 							</h3>
 							{doctorFullName ? (
 								<p className="m-0 mt-0.5 text-xs text-[var(--ink-muted)] leading-snug">
@@ -187,7 +187,7 @@ export const DoctorShiftEarningsCard: React.FC<DoctorShiftEarningsCardProps> = (
 								<span className="text-[11px] font-semibold text-[var(--ink-muted)]">
 									Пациенты за смену
 								</span>
-								<div className="flex items-baseline gap-1 font-mono tabular-nums">
+								<div dir="ltr" className="inline-flex items-baseline gap-1 font-mono tabular-nums">
 									<strong className="text-lg font-extrabold text-[var(--ink)]">
 										{completedPatientsCount}
 									</strong>

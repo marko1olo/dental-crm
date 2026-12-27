@@ -8,6 +8,8 @@ export interface MobileShiftQueueSectionProps {
 	readonly totalAppointmentsCount: number;
 	readonly completedCount: number;
 	readonly inChairCount: number;
+	readonly waitingCount?: number | undefined;
+	readonly paymentCount?: number | undefined;
 	readonly activePatientFilter: "all" | "in_chair" | "waiting" | "payment";
 	readonly setActivePatientFilter: (f: "all" | "in_chair" | "waiting" | "payment") => void;
 	readonly filteredAppointments: readonly MobileShiftAppointmentSummary[];
@@ -23,6 +25,8 @@ export const MobileShiftQueueSection: React.FC<MobileShiftQueueSectionProps> = (
 	totalAppointmentsCount,
 	completedCount,
 	inChairCount,
+	waitingCount,
+	paymentCount,
 	activePatientFilter,
 	setActivePatientFilter,
 	filteredAppointments,
@@ -37,18 +41,26 @@ export const MobileShiftQueueSection: React.FC<MobileShiftQueueSectionProps> = (
 		return null;
 	}
 
+	const derivedWaitingCount =
+		waitingCount ?? filteredAppointments.filter((apt) => apt.statusKey === "waiting").length;
+	const derivedPaymentCount =
+		paymentCount ??
+		filteredAppointments.filter(
+			(apt) => apt.statusKey === "payment" || apt.statusKey === "completed",
+		).length;
+
 	const tabs = [
 		{ id: "all" as const, label: `Все (${totalAppointmentsCount})` },
 		{ id: "in_chair" as const, label: `В кресле (${inChairCount})` },
-		{ id: "waiting" as const, label: "Ожидают" },
-		...(showPaymentTab ? [{ id: "payment" as const, label: "Оплата" }] : []),
+		{ id: "waiting" as const, label: `Ожидают (${derivedWaitingCount})` },
+		...(showPaymentTab ? [{ id: "payment" as const, label: `Оплата (${derivedPaymentCount})` }] : []),
 	];
 
 	return (
-		<section aria-label="Пациенты смены" className="flex flex-col gap-2">
+		<section aria-label="Пациенты сегодня" className="flex flex-col gap-2">
 			<div className="mobile-shift-section-title">
-				<span>Пациенты смены ({totalAppointmentsCount})</span>
-				<span className="text-xs font-semibold">
+				<span>Пациенты сегодня ({totalAppointmentsCount})</span>
+				<span dir="ltr" className="inline-block text-xs font-semibold">
 					Принято: {completedCount} из {totalAppointmentsCount}
 				</span>
 			</div>
@@ -78,62 +90,74 @@ export const MobileShiftQueueSection: React.FC<MobileShiftQueueSectionProps> = (
 					<DenteSegmented<"all" | "in_chair" | "waiting" | "payment">
 						size="sm"
 						fullWidth
+						mobileLayout={tabs.length >= 4 ? "grid2" : "default"}
 						value={activePatientFilter}
 						onChange={setActivePatientFilter}
-						ariaLabel="Фильтр пациентов смены"
-						className="w-full overflow-x-auto"
+						ariaLabel="Фильтр пациентов сегодня"
+						className="w-full"
 						options={tabs.map((tab) => ({ value: tab.id, label: tab.label }))}
 					/>
 
 					<div className="mobile-shift-consumables-card">
 						{filteredAppointments.length > 0 ? (
 							filteredAppointments.map((apt) => (
-								<div key={apt.id} className="mobile-shift-consumable-item" onClick={() => onSelectAppointment?.(apt.id)} role="button" tabIndex={0}>
-									<div className="mobile-shift-consumable-left">
-										<div
-											className="w-9 h-9 rounded-lg flex items-center justify-center font-bold text-xs shrink-0"
-											style={{
-												background: apt.statusKey === "in_chair" ? "var(--teal-surface)" : apt.statusKey === "completed" ? "var(--ok-bg)" : "var(--paper-soft)",
-												color: apt.statusKey === "in_chair" ? "var(--primary-text,var(--primary))" : apt.statusKey === "completed" ? "var(--ok-fg)" : "var(--ink)",
-											}}
-										>
-											{apt.timeStart}
+								<div
+									key={apt.id}
+									className="mobile-shift-consumable-item flex-col items-stretch gap-2"
+									onClick={() => onSelectAppointment?.(apt.id)}
+									role="button"
+									tabIndex={0}
+								>
+									<div className="flex items-center justify-between gap-2 min-w-0">
+										<div className="mobile-shift-consumable-left">
+											<div
+												dir="ltr"
+												className="w-11 h-9 rounded-lg flex items-center justify-center font-mono tabular-nums font-bold text-xs shrink-0"
+												style={{
+													background: apt.statusKey === "in_chair" ? "var(--teal-surface)" : apt.statusKey === "completed" ? "var(--ok-bg)" : "var(--paper-soft)",
+													color: apt.statusKey === "in_chair" ? "var(--primary-text,var(--primary))" : apt.statusKey === "completed" ? "var(--ok-fg)" : "var(--ink)",
+												}}
+											>
+												{apt.timeStart}
+											</div>
+											<div className="mobile-shift-consumable-text">
+												<span className="mobile-shift-consumable-name">{apt.patientName}</span>
+												<span className="mobile-shift-consumable-sub">
+													{apt.serviceTitle}
+													{apt.priceRub > 0 ? ` · ${money(apt.priceRub)}` : ""}
+												</span>
+											</div>
 										</div>
-										<div className="mobile-shift-consumable-text">
-											<span className="mobile-shift-consumable-name">{apt.patientName}</span>
-											<span className="mobile-shift-consumable-sub">
-												{apt.serviceTitle}
-												{apt.priceRub > 0 ? ` · ${money(apt.priceRub)}` : ""}
-											</span>
-										</div>
+										<span className="px-2 py-0.5 rounded-md text-xs font-semibold bg-[var(--paper-soft)] text-[var(--muted)] border border-[var(--line)] whitespace-nowrap shrink-0">
+											{apt.statusLabel}
+										</span>
 									</div>
 
-									<div className="flex items-center gap-1.5 shrink-0">
-										{apt.statusKey === "in_chair" ? (
+									<div className="flex flex-wrap items-center gap-2">
+										{(apt.statusKey === "completed" || apt.statusKey === "payment") && onOpenCashCheckout ? (
 											<DenteButton
 												type="button"
 												variant="secondary"
 												size="sm"
-												onClick={(e) => { e.stopPropagation(); onOpenPatientEmk?.(apt.patientId); }}
-												leftIcon={<FileText className="w-4 h-4 shrink-0" aria-hidden="true" />}
-											>
-												<span>ЭМК</span>
-											</DenteButton>
-										) : apt.statusKey === "payment" && onOpenCashCheckout ? (
-											<DenteButton
-												type="button"
-												variant="secondary"
-												size="sm"
+												multiline
+												className="min-h-[44px] h-11 py-0 px-2.5 max-md:px-2.5 gap-1.5 rounded-xl flex-1 min-w-[126px] whitespace-nowrap text-[13.5px] max-md:text-[13.5px]"
 												onClick={(e) => { e.stopPropagation(); onOpenCashCheckout(apt.patientId); }}
 												leftIcon={<CreditCard className="w-4 h-4 shrink-0" aria-hidden="true" />}
 											>
-												<span>Чек</span>
+												<span>На кассу</span>
 											</DenteButton>
-										) : (
-											<span className="px-2 py-0.5 rounded-md text-xs font-semibold bg-[var(--paper-soft)] text-[var(--muted)] border border-[var(--line)] whitespace-nowrap">
-												{apt.statusLabel}
-											</span>
-										)}
+										) : null}
+										<DenteButton
+											type="button"
+											variant="secondary"
+											size="sm"
+											multiline
+											className="min-h-[44px] h-11 py-0 px-2.5 max-md:px-2.5 gap-1.5 rounded-xl flex-1 min-w-[126px] whitespace-nowrap text-[13.5px] max-md:text-[13.5px]"
+											onClick={(e) => { e.stopPropagation(); onOpenPatientEmk?.(apt.patientId); }}
+											leftIcon={<FileText className="w-4 h-4 shrink-0" aria-hidden="true" />}
+										>
+											<span>Медкарта</span>
+										</DenteButton>
 									</div>
 								</div>
 							))

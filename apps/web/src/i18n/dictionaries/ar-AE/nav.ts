@@ -115,7 +115,7 @@ export const arAeNav = {
 	topbarKnowledgeBase: "قاعدة المعرفة والمساعدة",
 	topbarKnowledgeBaseAria: "قاعدة المعرفة والمساعدة (F1)",
 	topbarKnowledgeBaseTitle: "أدلة مصورة للقسم الحالي (F1)",
-	topbarProfile: "الملف",
+	topbarProfile: "الملف الشخصي",
 	topbarProfileTitle: "ملف الطبيب والقائمة السريعة",
 	topbarProfileMenu: "قائمة الملف الشخصي",
 	topbarDoctorCockpit: "لوحة الطبيب",

@@ -59,6 +59,9 @@ export function useMobileShiftCockpit(props: MobileShiftCockpitProps) {
 
 	const filteredAppointments = useMemo(() => {
 		if (activePatientFilter === "all") return appointments;
+		if (activePatientFilter === "payment") {
+			return appointments.filter((apt) => apt.statusKey === "payment" || apt.statusKey === "completed");
+		}
 		return appointments.filter((apt) => apt.statusKey === activePatientFilter);
 	}, [appointments, activePatientFilter]);
 

@@ -1,5 +1,5 @@
 import React, { useState } from "react";
-import { Calendar, ChevronDown, ClipboardCheck, Unlock } from "lucide-react";
+import { Calendar, ChevronDown, ClipboardCheck, Zap } from "lucide-react";
 import "../../../styles/modules/mobile-shift.css";
 import { money } from "../../../AppHelpers";
 import { DenteButton } from "../../ui";
@@ -67,7 +67,7 @@ export const MobileShiftCockpit: React.FC<MobileShiftCockpitProps> = (props) => 
 										Подготовка к смене
 									</span>
 									{heroAppt && (
-										<span className="text-xs font-mono tabular-nums font-semibold text-[var(--primary-text,var(--primary))]">
+										<span dir="ltr" className="inline-block text-xs font-mono tabular-nums font-semibold text-[var(--primary-text,var(--primary))]">
 											{heroAppt.timeStart}–{heroAppt.timeEnd}
 										</span>
 									)}
@@ -96,7 +96,7 @@ export const MobileShiftCockpit: React.FC<MobileShiftCockpitProps> = (props) => 
 									fullWidth
 									className="min-h-[48px] h-12 rounded-xl text-[15px] font-semibold"
 									onClick={props.onToggleShift}
-									leftIcon={<Unlock className="w-4 h-4 shrink-0" aria-hidden="true" />}
+									leftIcon={<Zap className="w-4 h-4 shrink-0" aria-hidden="true" />}
 									data-testid="btn-mobile-hero-primary-cta"
 								>
 									<span>Открыть смену</span>
@@ -123,7 +123,7 @@ export const MobileShiftCockpit: React.FC<MobileShiftCockpitProps> = (props) => 
 									<span className="text-xs font-semibold text-[var(--ink-muted)]">
 										{heroAppt.statusKey === "in_chair" ? "Сейчас в кресле" : "Ближайший приём"}
 									</span>
-									<span className="text-xs font-mono tabular-nums font-semibold text-[var(--primary-text,var(--primary))]">
+									<span dir="ltr" className="inline-block text-xs font-mono tabular-nums font-semibold text-[var(--primary-text,var(--primary))]">
 										{heroAppt.timeStart}–{heroAppt.timeEnd}
 									</span>
 								</div>

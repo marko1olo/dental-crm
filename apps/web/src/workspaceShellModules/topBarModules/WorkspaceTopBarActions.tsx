@@ -283,7 +283,7 @@ export function WorkspaceTopBarActions({
 
 			{/* 2.6. Единая Ambient Header Capsule телефонии и софтфона (Zero Floating Blobs) */}
 			{/* topbar-chairside-telephony-btn min-h-[32px] h-8 */}
-			<TelephonyHeaderCapsule id="topbar-chairside-telephony-btn" className="h-8 min-h-[32px]" />
+			<TelephonyHeaderCapsule id="topbar-telephony-btn" className="h-8 min-h-[32px]" />
 
 			{/* 3. Тихий статус уведомлений */}
 			<NotificationBell staffRole={selectedWorkspaceRole} />

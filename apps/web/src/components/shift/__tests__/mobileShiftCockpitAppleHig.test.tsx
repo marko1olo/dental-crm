@@ -164,7 +164,7 @@ describe("MobileShiftCockpit Apple iOS HIG & Anti-Desktop-Squeeze Invariants", (
 		);
 		assert.ok(rawHtml.includes("mobile-shift-ui-container"));
 		assert.strictEqual(rawHtml.includes("Субаренда"), false, "Mobile shift cockpit must NOT contain chair rental");
-		assert.ok(rawHtml.includes("Пациенты смены"), "Must render mobile patient queue directly");
+		assert.ok(rawHtml.includes("Пациенты сегодня"), "Must render mobile patient queue directly");
 	});
 
 	it("4. Round 106: MobileShiftCockpit open+empty renders exactly 1 'Открыть расписание' CTA and DoctorShiftControlLeft avoids 'Д-р Лечащий врач'", () => {

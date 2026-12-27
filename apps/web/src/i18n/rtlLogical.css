@@ -62,4 +62,8 @@
 	[dir="rtl"] .dente-rtl-mirror-icon {
 		transform: scaleX(-1);
 	}
+
+	[dir="rtl"] .dente-rtl-mirror-icon.dente-rtl-unflip {
+		transform: none;
+	}
 }

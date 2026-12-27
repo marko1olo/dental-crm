@@ -56,7 +56,7 @@ export function ThemeQuickAccessWidget({
 	collapsed = false,
 	variant = "sidebar",
 }: ThemeQuickAccessWidgetProps) {
-	const { t } = useTranslation("nav");
+	const { t } = useTranslation("common");
 	const currentMode = useThemeStore((state) => state.themeMode);
 	const [isModalOpen, setIsModalOpen] = useState(false);
 
@@ -72,8 +72,18 @@ export function ThemeQuickAccessWidget({
 	);
 	const Icon = THEME_ICONS[currentMode] || Palette;
 	const dotColor = currentMeta?.primaryDot || "#0d9488";
-	const label = currentMeta?.name || t("nav.themeAutoFallback");
-	const shortDisplayLabel = currentMeta?.shortLabel || t("nav.themeAutoFallback");
+	const label =
+		currentMode === "light"
+			? t("common.themeLight")
+			: currentMode === "dark"
+				? t("common.themeDark")
+				: currentMeta?.name || t("nav.themeAutoFallback");
+	const shortDisplayLabel =
+		currentMode === "light"
+			? t("common.themeLight")
+			: currentMode === "dark"
+				? t("common.themeDark")
+				: currentMeta?.shortLabel || t("nav.themeAutoFallback");
 	const badgeLabel = currentMeta?.badge || t("nav.themeBadgeFallback");
 	const pickerAria = t("nav.themePickerAria", { name: label });
 	const pickerTitle = t("nav.themePickerTitle", { name: label, badge: badgeLabel });
@@ -153,7 +163,7 @@ export function ThemeQuickAccessWidget({
 						/>
 						<Icon size={14} className="shrink-0 opacity-75" aria-hidden="true" />
 						<span className="truncate" style={{ fontSize: "12px", fontWeight: 600 }}>
-							{currentMeta?.shortLabel || label}
+							{shortDisplayLabel}
 						</span>
 						<ChevronDown
 							size={12}
@@ -237,7 +247,7 @@ export function ThemeQuickAccessWidget({
 						/>
 						<Icon size={14} className="shrink-0 opacity-70" aria-hidden="true" />
 						<span className="truncate" style={{ fontSize: "12px", fontWeight: 600 }}>
-							{currentMeta?.shortLabel || label}
+							{shortDisplayLabel}
 						</span>
 					</span>
 

@@ -303,7 +303,7 @@ export const NotificationBell: React.FC<NotificationBellProps> = ({
 			/>
 			{unreadCount > 0 && (
 				<span
-					className="pointer-events-none absolute -top-1.5 -end-1.5 min-w-[18px] h-[18px] px-1 rounded-full text-[11px] font-bold bg-rose-500 text-white flex items-center justify-center leading-[1.15] ring-2 ring-[var(--paper,#ffffff)] shadow-xs"
+					className="pointer-events-none absolute top-0 end-0 sm:-top-1 sm:-end-1 min-w-[18px] h-[18px] px-1 rounded-full text-[11px] font-bold bg-rose-500 text-white flex items-center justify-center leading-[1.15] ring-2 ring-[var(--paper,#ffffff)] shadow-xs"
 					data-testid="notification-bell-badge"
 				>
 					{unreadCount > 99 ? "99+" : unreadCount}
