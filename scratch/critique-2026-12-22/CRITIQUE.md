@@ -1225,3 +1225,17 @@ CSS-долг — override-слои. z-index и TODO — образцово.
   составу — dead code). Удаление этого файла след. агентом одним
   действием снимает два красных гейта; монтирование — потребует
   замены хардкода года на clinicTimezone SSOT.
+
+## Батч 41 — i18n и med-device гейты (L1 прогоны)
+
+- **check:encoding ✅0, check:stub-overrides ✅0, check:model-licenses ✅0**
+  (PASS: 0 violations, 18 catalog models).
+- **check:i18n: Exit 1 — 63 регрессии LOCALIZED_DOMAINS**: файлы без
+  подключения useTranslation при сыром кириллическом JSX (TabletPatientHandoff
+  ×16, AppNavigationShell ×2, AppBootScreens, весь appLayout топбар-кластер…).
+  Инфраструктура локализации цела (7 локалей, 6664 ключа, 7434 ICU);
+  краснеет потребительский слой. След. агенту: переподключить хук в каркасе
+  (AppNavigationShell — точка входа) и пройтись по списку гейта.
+- **check:med-device-redlines: Exit 1** — ratchet-concrete-drug-dosage 1>0:
+  surgicalPackagePrintEngine.ts:462 — конкретная дозировка в печатной форме
+  («Нимесил 100 мг, Нурофен 400 мг») вместо назначенной дозы.
