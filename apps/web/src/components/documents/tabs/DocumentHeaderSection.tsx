@@ -1,8 +1,8 @@
 import React, { useState } from "react";
-import { FileText, Layers, MoreHorizontal, PenTool, Printer, Stethoscope, UserRound } from "lucide-react";
+import { formatInitials } from "@dental/shared";
+import { Award, FileCheck, FileText, Layers, MoreHorizontal, PenTool, Printer, Stethoscope, UserRound } from "lucide-react";
 import { formatShortDate } from "../../../AppHelpers";
 import { DenteButton, DentePopover } from "../../ui/index.js";
-import { CopilotContextActionButton } from "../../copilot/CopilotContextActionButton";
 import type { DocumentHeaderSectionProps } from "./header/documentHeaderTypes";
 import { handlePrintBlankContract } from "./header/printBlankHelper";
 import { SCENARIO_ITEMS } from "../roleScenarios/scenarioData";
@@ -12,11 +12,13 @@ export type { DocumentHeaderSectionProps };
 export const DocumentHeaderSection: React.FC<DocumentHeaderSectionProps> = React.memo(
 	function DocumentHeaderSection(props) {
 		const {
+			modeSwitcher,
 			activePatient, clinicProfileDraft,
-			patientIssuedDocsCount, patientDraftDocsCount, activeUsableDocuments,
+			activeUsableDocuments,
 			latestDocumentOpenGuidanceId, handleOpenLatestDocument, handleDirectPrintPrimaryIntake,
 			setIsPrimaryIntakeOpen, setIsSurgicalPackageOpen, setIsClinicalVisitOpen,
 			setIsTaxAccountingOpen, setIsSanpinRegistryOpen, setIsSickLeaveElnOpen,
+			setIsAutoclaveLogOpen, setIsDiplomaModalOpen,
 			setIsA4PrintPreviewOpen, setIsPatientConsentSignDrawerOpen, onSelectDocumentKind,
 		} = props;
 
@@ -35,32 +37,42 @@ export const DocumentHeaderSection: React.FC<DocumentHeaderSectionProps> = React
 		};
 
 		return (
-			<div className="flex items-center justify-between gap-2 pb-1.5 mb-1.5 border-b border-[var(--line)] flex-wrap">
-				<div className="flex items-center gap-2 min-w-0 flex-wrap">
-					<h2 className="text-base font-semibold text-[var(--ink)] m-0 shrink-0">
-						Документы и реестр
-					</h2>
+			<div className="flex items-center justify-between gap-2 pb-1.5 mb-1.5 border-b border-[var(--line)] flex-nowrap min-w-0 max-w-full">
+				<div className="flex items-center gap-2 min-w-0 flex-1">
+					{modeSwitcher ? (
+						<>
+							<h2 className="sr-only">Документы и реестр</h2>
+							<div className="shrink-0 min-w-0">{modeSwitcher}</div>
+						</>
+					) : (
+						<h2 className="text-base font-semibold text-[var(--ink)] m-0 shrink-0">
+							Документы и реестр
+						</h2>
+					)}
 					<div
-						className="inline-flex items-center gap-1.5 h-7 px-2.5 rounded-full bg-[var(--paper-soft)] border border-[var(--line)] text-xs text-[var(--ink-2)] min-w-0 max-w-full xl:max-w-[520px]"
+						className="inline-flex items-center gap-1.5 h-8 px-2.5 rounded-full bg-[var(--paper-soft)] border border-[var(--line)] text-xs text-[var(--ink-2)] shrink-0"
 						title={activePatient ? activePatient.fullName : "Все пациенты клиники"}
 					>
 						<UserRound className="w-3.5 h-3.5 text-[var(--ink-muted)] shrink-0" aria-hidden="true" />
 						<span className="font-medium text-[var(--ink)] whitespace-nowrap">
-							{activePatient ? activePatient.fullName : "Все пациенты клиники"}
+							{activePatient ? (
+								<>
+									<span className="hidden 2xl:inline">{activePatient.fullName}</span>
+									<span className="2xl:hidden">{formatInitials(activePatient.fullName)}</span>
+								</>
+							) : (
+								"Все пациенты"
+							)}
 						</span>
 						{activePatient?.birthDate && (
-							<span className="text-[var(--ink-muted)] shrink-0">
+							<span className="hidden 2xl:inline text-[var(--ink-muted)] shrink-0">
 								· {formatShortDate(activePatient.birthDate)}
 							</span>
 						)}
-						<span className="text-[var(--ink-muted)] shrink-0 tabular-nums">
-							· Выдано: {patientIssuedDocsCount}
-							{patientDraftDocsCount > 0 ? ` · Черновиков: ${patientDraftDocsCount}` : ""}
-						</span>
 					</div>
 				</div>
 
-				<div className="flex items-center gap-1.5 shrink-0 flex-wrap">
+				<div className="flex items-center gap-1.5 shrink-0 flex-nowrap justify-end">
 					<DenteButton
 						type="button"
 						variant="primary"
@@ -68,63 +80,47 @@ export const DocumentHeaderSection: React.FC<DocumentHeaderSectionProps> = React
 						data-tour="print-contract-btn"
 						onClick={handleDirectPrintPrimaryIntake}
 						data-testid="btn-quick-print-primary-intake-package"
+						title="Распечатать пакет первичного приёма"
 						leftIcon={<Printer className="w-3.5 h-3.5" aria-hidden="true" />}
 					>
-						Печать первичного пакета
+						Пакет приёма
 					</DenteButton>
-					{setIsA4PrintPreviewOpen && (
+					<div className="hidden min-[1380px]:flex items-center gap-1.5 shrink-0">
+						{setIsA4PrintPreviewOpen && (
+							<DenteButton
+								type="button"
+								variant="secondary"
+								size="sm"
+								onClick={() => setIsA4PrintPreviewOpen(true)}
+								data-testid="btn-open-pro-a4-modal"
+								leftIcon={<Printer className="w-3.5 h-3.5 text-[var(--ink-muted)]" aria-hidden="true" />}
+							>
+								Бланки А4
+							</DenteButton>
+						)}
 						<DenteButton
 							type="button"
 							variant="secondary"
 							size="sm"
-							onClick={() => setIsA4PrintPreviewOpen(true)}
-							data-testid="btn-open-pro-a4-modal"
-							leftIcon={<Printer className="w-3.5 h-3.5 text-[var(--ink-muted)]" aria-hidden="true" />}
+							data-testid="open-sick-leave-eln-modal-btn"
+							title="Оформить больничный лист"
+							onClick={() => setIsSickLeaveElnOpen?.(true)}
+							leftIcon={<Stethoscope className="w-3.5 h-3.5 text-[var(--ink-muted)]" aria-hidden="true" />}
 						>
-							Бланки А4
+							Больничный
 						</DenteButton>
-					)}
-					<DenteButton
-						type="button"
-						variant="secondary"
-						size="sm"
-						data-testid="open-sick-leave-eln-modal-btn"
-						onClick={() => setIsSickLeaveElnOpen?.(true)}
-						leftIcon={<Stethoscope className="w-3.5 h-3.5 text-[var(--ink-muted)]" aria-hidden="true" />}
-					>
-						Больничный лист
-					</DenteButton>
-					<DenteButton
-						type="button"
-						variant="secondary"
-						size="sm"
-						data-testid="btn-open-latest-document"
-						aria-describedby={!activeUsableDocuments?.[0] ? latestDocumentOpenGuidanceId : undefined}
-						onClick={handleOpenLatestDocument}
-					>
-						Открыть последний
-					</DenteButton>
-					<CopilotContextActionButton
-						variant="secondary"
-						size="sm"
-						label="Подобрать бланки"
-						shortLabel="Ассистент"
-						iconOnlyOnMobile
-						title="Спросить ассистента, какие документы оформить пациенту"
-						prompt={
-							activePatient?.fullName
-								? `Подскажи, какие документы нужно оформить и подписать пациенту ${activePatient.fullName} перед приёмом (выдано: ${patientIssuedDocsCount}, черновиков: ${patientDraftDocsCount}).`
-								: `Подскажи, какие документы нужно оформить и подписать пациенту перед приёмом (выдано в реестре: ${patientIssuedDocsCount}, черновиков: ${patientDraftDocsCount}).`
-						}
-						sourceView="documents"
-						focusedEntity={{
-							kind: "document",
-							id: activePatient?.id ?? null,
-							label: activePatient?.fullName ? `Документы: ${activePatient.fullName}` : "Реестр документов",
-							summary: `Выдано: ${patientIssuedDocsCount}, черновиков: ${patientDraftDocsCount}`,
-						}}
-						data-testid="btn-documents-ask-copilot"
-					/>
+						<DenteButton
+							type="button"
+							variant="secondary"
+							size="sm"
+							data-testid="btn-open-latest-document"
+							title="Открыть последний документ"
+							aria-describedby={!activeUsableDocuments?.[0] ? latestDocumentOpenGuidanceId : undefined}
+							onClick={handleOpenLatestDocument}
+						>
+							Последний бланк
+						</DenteButton>
+					</div>
 					<DentePopover
 						open={isIntakeMoreOpen}
 						onOpenChange={setIsIntakeMoreOpen}
@@ -144,6 +140,90 @@ export const DocumentHeaderSection: React.FC<DocumentHeaderSectionProps> = React
 						}
 					>
 						<div className="flex flex-col gap-1">
+							<div className="flex flex-col gap-1 min-[1380px]:hidden">
+								{setIsA4PrintPreviewOpen && (
+									<DenteButton
+										type="button"
+										variant="ghost"
+										size="sm"
+										fullWidth
+										className="justify-start"
+										onClick={() => {
+											setIsIntakeMoreOpen(false);
+											setIsA4PrintPreviewOpen(true);
+										}}
+										data-testid="header-more-a4-btn"
+										leftIcon={<Printer className="w-3.5 h-3.5 text-[var(--ink-muted)]" aria-hidden="true" />}
+									>
+										Бланки А4
+									</DenteButton>
+								)}
+								<DenteButton
+									type="button"
+									variant="ghost"
+									size="sm"
+									fullWidth
+									className="justify-start"
+									onClick={() => {
+										setIsIntakeMoreOpen(false);
+										setIsSickLeaveElnOpen?.(true);
+									}}
+									data-testid="header-more-eln-btn"
+									leftIcon={<Stethoscope className="w-3.5 h-3.5 text-[var(--ink-muted)]" aria-hidden="true" />}
+								>
+									Больничный
+								</DenteButton>
+								<DenteButton
+									type="button"
+									variant="ghost"
+									size="sm"
+									fullWidth
+									className="justify-start"
+									onClick={() => {
+										setIsIntakeMoreOpen(false);
+										handleOpenLatestDocument();
+									}}
+									data-testid="header-more-latest-btn"
+									leftIcon={<FileText className="w-3.5 h-3.5 text-[var(--ink-muted)]" aria-hidden="true" />}
+								>
+									Последний бланк
+								</DenteButton>
+								{setIsAutoclaveLogOpen && (
+									<DenteButton
+										type="button"
+										variant="ghost"
+										size="sm"
+										fullWidth
+										className="justify-start"
+										onClick={() => {
+											setIsIntakeMoreOpen(false);
+											setIsAutoclaveLogOpen(true);
+										}}
+										data-testid="header-more-autoclave-btn"
+										leftIcon={<FileCheck className="w-3.5 h-3.5 text-[var(--ink-muted)]" aria-hidden="true" />}
+									>
+										Автоклав
+									</DenteButton>
+								)}
+								{setIsDiplomaModalOpen && (
+									<DenteButton
+										type="button"
+										variant="ghost"
+										size="sm"
+										fullWidth
+										className="justify-start"
+										onClick={() => {
+											setIsIntakeMoreOpen(false);
+											setIsDiplomaModalOpen(true);
+										}}
+										data-testid="header-more-diploma-btn"
+										leftIcon={<Award className="w-3.5 h-3.5 text-[var(--ink-muted)]" aria-hidden="true" />}
+									>
+										Грамота
+									</DenteButton>
+								)}
+								<div className="my-1 border-t border-[var(--line)]" />
+							</div>
 							<DenteButton
 								type="button"
 								variant="ghost"

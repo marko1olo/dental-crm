@@ -185,7 +185,7 @@ export const CopilotContextActionButton: React.FC<CopilotContextActionButtonProp
 				className={[
 					"shrink-0 whitespace-nowrap",
 					iconOnlyOnMobile ? "max-sm:w-11 max-sm:min-w-[44px] max-sm:px-0 max-sm:gap-0" : "",
-					iconOnlyBelowDesktopWide ? "max-[1399px]:w-9 max-[1399px]:min-w-[36px] max-[1399px]:px-0 max-[1399px]:gap-0 max-[768px]:w-11 max-[768px]:min-w-[44px]" : "",
+					iconOnlyBelowDesktopWide ? "max-[1399px]:w-9 max-[1399px]:min-w-[36px] max-[1399px]:px-0 max-[1399px]:gap-0 max-[769px]:w-11 max-[769px]:min-w-[44px] max-[769px]:h-11 max-[769px]:min-h-[44px]" : "",
 					className,
 				]
 					.filter(Boolean)

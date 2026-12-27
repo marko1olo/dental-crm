@@ -82,21 +82,28 @@ describe("MobileDocumentsHub & Share Sheet (Apple HIG 390x844)", () => {
 				activePatient={activeMockPatient}
 				onDownloadPdf={() => {}}
 				onOpenHtml={() => {}}
+				onOpenA4PrintPreview={() => {}}
+				onOpenSickLeaveEln={() => {}}
+				onOpenLatestDocument={() => {}}
+				onOpenAutoclaveLog={() => {}}
+				onOpenDiplomaModal={() => {}}
 			/>,
 		);
 
 		// Container
 		assert.ok(html.includes('data-testid="mobile-documents-hub"'));
 
-		// 1-Row search input
+		// 1-Row search input + More button
 		assert.ok(html.includes('data-testid="mobile-documents-search-input"'));
+		assert.ok(html.includes('data-testid="mobile-documents-more-btn"'));
 
-		// Category chips
+		// Category chips (single control, no duplicate count badge on "all")
 		assert.ok(html.includes('data-testid="mobile-chip-all"'));
 		assert.ok(html.includes('data-testid="mobile-chip-contracts"'));
 		assert.ok(html.includes('data-testid="mobile-chip-consents"'));
 		assert.ok(html.includes('data-testid="mobile-chip-acts"'));
 		assert.ok(html.includes('data-testid="mobile-chip-fns"'));
+		assert.ok(html.includes("Пакет приёма"));
 
 		// Grouped items
 		assert.ok(html.includes("mobile-doc-item-doc-1111-2222-3333-444455556666"));
@@ -104,10 +111,12 @@ describe("MobileDocumentsHub & Share Sheet (Apple HIG 390x844)", () => {
 		assert.ok(html.includes("mobile-doc-item-doc-3333-4444-5555-666677778888"));
 		assert.ok(html.includes("mobile-doc-item-doc-4444-5555-6666-777788889999"));
 
-		// SMS signature status badge
-		assert.ok(html.includes("СМС-подпись"));
-		// Draft status badge
-		assert.ok(html.includes("Требует подписи"));
+		// Compact mobile header without duplicate status select or repeated totals
+		assert.equal(html.includes('data-testid="mobile-status-select"'), false);
+
+		// Status badges on document cards
+		assert.ok(html.includes("Подписан"));
+		assert.ok(html.includes("Черновик"));
 
 		// Money formatting in ₽
 		assert.ok(html.includes("12"));

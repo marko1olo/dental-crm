@@ -34,7 +34,7 @@ export function renderContractServicesTable(contract: PaidContractData): string 
       <tr>
         <th style="width:25px;">№</th>
         <th>Наименование медицинской услуги</th>
-        <th style="width:65px;">Зуб (FDI)</th>
+        <th style="width:65px;">Зуб</th>
         <th style="width:35px;">Кол.</th>
         <th style="width:80px;">Цена</th>
         <th style="width:85px;">Сумма</th>

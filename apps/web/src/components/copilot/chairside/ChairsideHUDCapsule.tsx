@@ -146,7 +146,7 @@ export const ChairsideHUDCapsule: React.FC<ChairsideHUDCapsuleProps> = ({
         )}
         {servicesProposal.length > 0 && !isDrawerOpen && (
           <div className="chairside-live-pill chairside-live-pill--services live-pill-services" data-testid="live-pill-services">
-            <span className="chairside-live-pill-text font-mono">{formatKopecksToRub(servicesTotalKopecks ?? rublesToKopecks(servicesTotalPrice))}</span>
+            <span className="chairside-live-pill-text dente-money font-sans tabular-nums">{formatKopecksToRub(servicesTotalKopecks ?? rublesToKopecks(servicesTotalPrice))}</span>
             <DenteButton type="button" variant="ghost" size="sm" onClick={onRemoveServices} className="btn-remove-pill-services h-5 min-h-0 w-5 px-0 shrink-0" aria-label="Удалить услуги" data-testid="btn-remove-pill-services" leftIcon={<X size={10} />} />
           </div>
         )}

@@ -137,6 +137,7 @@ export function useDocumentsViewController(rawProps?: Partial<DocumentsViewProps
 	const [isEgiszRemdOpen, setIsEgiszRemdOpen] = useState(false);
 	const [isSickLeaveElnOpen, setIsSickLeaveElnOpen] = useState(false);
 	const [isA4PrintPreviewOpen, setIsA4PrintPreviewOpen] = useState(false);
+	const [isDiplomaModalOpen, setIsDiplomaModalOpen] = useState(false);
 	const [isPatientConsentSignDrawerOpen, setIsPatientConsentSignDrawerOpen] = useState(false);
 
 	const selectedDocumentCreateGuidanceId = "document-create-selected-guidance";
@@ -333,6 +334,10 @@ export function useDocumentsViewController(rawProps?: Partial<DocumentsViewProps
 			onDirectPrintPrimaryIntake: handleDirectPrintPrimaryIntake,
 			onOpenPrimaryIntakeModal: () => setIsPrimaryIntakeOpen(true),
 			onOpenAutoclaveLog: () => setIsAutoclaveLogOpen(true),
+			onOpenA4PrintPreview: () => setIsA4PrintPreviewOpen(true),
+			onOpenSickLeaveEln: () => setIsSickLeaveElnOpen(true),
+			onOpenLatestDocument: handleOpenLatestDocument,
+			onOpenDiplomaModal: () => setIsDiplomaModalOpen(true),
 			onOpenCreateDocumentModal: (kind: DocumentKind) => {
 				if (kind === "orthodontic_medical_card_043_1u") {
 					openOrthodonticStudioFromDocument(activePatient?.id);
@@ -348,7 +353,10 @@ export function useDocumentsViewController(rawProps?: Partial<DocumentsViewProps
 			latestDocumentOpenGuidanceId, handleOpenLatestDocument, setIsAutoclaveLogOpen,
 			handleDirectPrintPrimaryIntake, setIsPrimaryIntakeOpen, setIsSurgicalPackageOpen,
 			setIsClinicalVisitOpen, setIsTaxAccountingOpen, setIsSanpinRegistryOpen,
-			setIsA4PrintPreviewOpen, setIsPatientConsentSignDrawerOpen, onSelectDocumentKind: setSelectedDocumentKind,
+			setIsA4PrintPreviewOpen, setIsPatientConsentSignDrawerOpen,
+			setIsDiplomaModalOpen,
+			setIsSickLeaveElnOpen,
+			onSelectDocumentKind: setSelectedDocumentKind,
 		},
 		focusPreviewProps: {
 			isEditingInFocus, onCloseFocus: () => setIsEditingInFocus(false),
@@ -389,7 +397,7 @@ export function useDocumentsViewController(rawProps?: Partial<DocumentsViewProps
 			},
 			onOpenPrimaryIntakePackage: () => setIsPrimaryIntakeOpen(true),
 			onOpenAutoclaveLog: () => setIsAutoclaveLogOpen(true),
-			className: "my-3",
+			className: "my-1",
 		},
 		recentListProps: {
 			activePatient, activeDoctor, typedActiveDocuments, filteredActiveDocuments,
@@ -448,6 +456,7 @@ export function useDocumentsViewController(rawProps?: Partial<DocumentsViewProps
 			onOpenAutoclaveLog: () => setIsAutoclaveLogOpen(true),
 			isFnsNdflXmlOpen, setIsFnsNdflXmlOpen, isEgiszRemdOpen, setIsEgiszRemdOpen,
 			isSickLeaveElnOpen, setIsSickLeaveElnOpen, isA4PrintPreviewOpen, setIsA4PrintPreviewOpen,
+			isDiplomaModalOpen, setIsDiplomaModalOpen,
 			isPatientConsentSignDrawerOpen, setIsPatientConsentSignDrawerOpen,
 			activePatient, activeDoctor, clinicProfileDraft, typedActiveDocuments, createDocument,
 			openIssuedDocumentHtml, setSelectedDocumentKind, taxDocumentYear, setTaxDocumentYear,

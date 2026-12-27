@@ -1,4 +1,4 @@
-import React from "react";
+import React, { useCallback, useEffect, useRef, useState } from "react";
 import { FileCheck, FileText, Receipt, ShieldCheck } from "lucide-react";
 import { DenteButton } from "../../ui/index.js";
 import { DentalForm043 } from "../../icons/DentalIcons";
@@ -18,6 +18,28 @@ export function MobileCategoryChips({
 	onSelectCategory,
 	triggerTactile,
 }: MobileCategoryChipsProps) {
+	const scrollerRef = useRef<HTMLDivElement | null>(null);
+	const [canScrollRight, setCanScrollRight] = useState(true);
+
+	const updateScrollFade = useCallback(() => {
+		const el = scrollerRef.current;
+		if (!el) return;
+		setCanScrollRight(el.scrollWidth - el.clientWidth - el.scrollLeft > 4);
+	}, []);
+
+	useEffect(() => {
+		updateScrollFade();
+		const el = scrollerRef.current;
+		if (!el) return;
+		const observer = typeof ResizeObserver !== "undefined" ? new ResizeObserver(updateScrollFade) : null;
+		observer?.observe(el);
+		window.addEventListener("resize", updateScrollFade);
+		return () => {
+			observer?.disconnect();
+			window.removeEventListener("resize", updateScrollFade);
+		};
+	}, [updateScrollFade, categoryCounts.all]);
+
 	const renderCategoryIcon = (iconName: string) => {
 		switch (iconName) {
 			case "contract":
@@ -37,8 +59,18 @@ export function MobileCategoryChips({
 
 	return (
 		<div
-			className="flex flex-wrap items-center gap-1 px-3 py-0.5 w-full min-w-0 max-w-full"
-			role="tablist"
+			ref={scrollerRef}
+			onScroll={updateScrollFade}
+			className="flex flex-nowrap items-center gap-1.5 px-3 py-0.5 w-full min-w-0 max-w-full overflow-x-auto overscroll-x-contain no-scrollbar"
+			style={
+				canScrollRight
+					? {
+							maskImage: "linear-gradient(to right, #000 0%, #000 calc(100% - 28px), transparent 100%)",
+							WebkitMaskImage: "linear-gradient(to right, #000 0%, #000 calc(100% - 28px), transparent 100%)",
+						}
+					: undefined
+			}
+			role="group"
 			aria-label="Категории документов"
 		>
 			{MOBILE_CATEGORIES.map((cat) => {
@@ -50,31 +82,35 @@ export function MobileCategoryChips({
 						type="button"
 						variant="secondary"
 						size="md"
-						role="tab"
-						aria-selected={isActive}
+						aria-pressed={isActive}
 						onClick={() => {
 							triggerTactile();
 							onSelectCategory(cat.id);
 						}}
 						leftIcon={<span className="hidden min-[420px]:inline-flex">{renderCategoryIcon(cat.iconName)}</span>}
-						className={`[&.dente-ui-btn]:min-h-[44px] [&.dente-ui-btn]:h-11 [&.dente-ui-btn]:px-2 [&.dente-ui-btn]:py-1 rounded-[12px] text-xs font-semibold whitespace-nowrap shrink-0 gap-1 ${
+						className={`[&.dente-ui-btn]:min-h-[44px] [&.dente-ui-btn]:h-11 [&.dente-ui-btn]:px-3 [&.dente-ui-btn]:py-1 rounded-[12px] text-xs font-semibold whitespace-nowrap shrink-0 gap-1.5 ${
 							isActive
-								? "[&.dente-ui-btn]:bg-[var(--paper-soft)] [&.dente-ui-btn]:text-[var(--primary)] [&.dente-ui-btn]:border-[var(--primary)] shadow-2xs"
+								? "[&.dente-ui-btn]:bg-[var(--paper-soft)] [&.dente-ui-btn]:text-[var(--primary-text)] [&.dente-ui-btn]:border-[var(--primary)] shadow-2xs"
 								: "bg-[var(--paper)] text-[var(--ink)] border-[var(--line)] hover:border-[var(--line-strong)]"
 						}`}
 						data-testid={`mobile-chip-${cat.id}`}
 					>
-						<span className="inline-flex items-center gap-1">
+						<span className="inline-flex items-center gap-1.5">
 							<span>{cat.label}</span>
-							<span
-								className={`text-xs px-1 py-0.2 rounded-full font-bold tabular-nums ${
-									isActive
-										? "bg-[var(--primary)]/15 text-[var(--primary)]"
-										: "bg-[var(--paper-soft)] text-[var(--ink-muted)]"
-								}`}
-							>
-								{count}
-							</span>
+							{cat.id !== "all" ? (
+								<>
+									{" "}
+									<span
+										className={`text-xs px-1.5 py-0.5 rounded-full font-bold tabular-nums leading-none ${
+											isActive
+												? "bg-[var(--primary)]/15 text-[var(--primary-text)]"
+												: "bg-[var(--paper-soft)] text-[var(--ink-muted)]"
+										}`}
+									>
+										{count}
+									</span>
+								</>
+							) : null}
 						</span>
 					</DenteButton>
 				);

@@ -403,9 +403,9 @@ export const CopilotVisitClinicalDigest: React.FC<CopilotVisitClinicalDigestProp
 			<div className="w-10 h-10 rounded-2xl bg-[var(--primary-soft)] border border-[var(--primary)]/25 flex items-center justify-center text-[var(--primary)] mb-2 shrink-0">
 				<Sparkles size={20} />
 			</div>
-			<h3 className="text-sm font-bold text-[var(--ink)] m-0">Клинический диалог пуст</h3>
+			<h3 className="text-sm font-bold text-[var(--ink)] m-0">Начните диалог с ассистентом</h3>
 			<p className="text-xs text-[var(--muted)] max-w-[340px] mt-1 mb-3 leading-relaxed text-balance">
-				Задайте клинический вопрос или начните диктовку приёма — либо выберите готовый шаблон ниже.
+				Задайте вопрос или начните диктовку — либо выберите готовый шаблон ниже.
 			</p>
 
 			<div className="grid grid-cols-1 sm:grid-cols-2 gap-2 w-full max-w-[440px]" data-testid="copilot-empty-starters">

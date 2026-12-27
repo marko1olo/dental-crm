@@ -4,7 +4,7 @@
  * Mandate 8b SSOT <= 120 lines
  */
 
-@media (max-width: 768px) {
+@media (max-width: 767.98px) {
 	.doc-dropdown-item {
 		min-height: 44px;
 	}

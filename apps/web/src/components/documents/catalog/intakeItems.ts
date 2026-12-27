@@ -16,7 +16,7 @@ export function getIntakeItems(h: IntakeActionHandlers): DocumentCatalogItem[] {
 			titleRu: "Информированное согласие на лечение",
 			category: "intake",
 			descriptionRu:
-				"Согласие на медицинское вмешательство: добровольное согласие пациента на осмотр, диагностику и анестезию",
+				"Добровольное согласие на осмотр, диагностику и анестезию",
 			badgeRu: "Стандарт Минздрава",
 			regulationRu: "Согласие на лечение · Стандарт",
 			icon: ShieldCheck,
@@ -44,7 +44,7 @@ export function getIntakeItems(h: IntakeActionHandlers): DocumentCatalogItem[] {
 			titleRu: "Согласие на обработку персональных данных",
 			category: "intake",
 			descriptionRu:
-				"Правовое основание для ведения медкарты, связи и оповещений",
+				"Разрешение пациента вести карту, звонить и присылать напоминания",
 			badgeRu: "Персональные данные",
 			regulationRu: "Персональные данные · Конфиденциальность",
 			icon: UserCheck,
@@ -55,10 +55,10 @@ export function getIntakeItems(h: IntakeActionHandlers): DocumentCatalogItem[] {
 		{
 			id: "patient_intake_questionnaire",
 			kind: "patient_intake_questionnaire",
-			titleRu: "Анкета первичного пациента о здоровье",
+			titleRu: "Первичная анкета о здоровье",
 			category: "intake",
 			descriptionRu:
-				"Сбор аллергоанамнеза, хронических патологий и реакций на анестетики",
+				"Вопросы об аллергии, хронических болезнях и реакции на анестезию",
 			badgeRu: "Анкета здоровья",
 			regulationRu: "Анкета здоровья · Аллергоанамнез",
 			icon: ClipboardList,
@@ -67,7 +67,7 @@ export function getIntakeItems(h: IntakeActionHandlers): DocumentCatalogItem[] {
 			onQuickAction: () =>
 				h.handleOpenKind(
 					"patient_intake_questionnaire",
-					"Анкета первичного пациента о здоровье",
+					"Первичная анкета о здоровье",
 				),
 		},
 	];

@@ -11,9 +11,13 @@
 	margin: 6px 0;
 }
 
+.document-factory-toolbar:not(.hidden),
+.document-factory-selected-kind:not(.hidden) {
+	display: flex;
+}
+
 .document-factory-toolbar,
 .document-factory-selected-kind {
-	display: flex;
 	flex-direction: row;
 	align-items: center;
 	justify-content: space-between;

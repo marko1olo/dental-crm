@@ -13,7 +13,7 @@ export function renderInlineMarkdown(str: string): React.ReactNode {
     if (boldMatch && boldMatch[0] && boldMatch[1] !== undefined) {
       parts.push(
         <strong key={`b-${keyIdx++}`} className="font-semibold text-[var(--ink)]">
-          {boldMatch[1]}
+          {renderInlineMarkdown(boldMatch[1])}
         </strong>
       );
       remaining = remaining.slice(boldMatch[0].length);

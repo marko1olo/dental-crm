@@ -70,8 +70,8 @@
 	height: 34px;
 	padding-top: 4px;
 	padding-bottom: 4px;
-	padding-left: 38px !important;
-	padding-right: 36px !important;
+	padding-left: 38px;
+	padding-right: 10px;
 	font-size: 13px;
 	border: 1px solid var(--line-strong, var(--line));
 	border-radius: 8px;

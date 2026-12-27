@@ -33,6 +33,12 @@ export interface MobileDocumentsHubProps {
 	readonly onDirectPrintPrimaryIntake?: (() => void) | undefined;
 	readonly onOpenPrimaryIntakeModal?: (() => void) | undefined;
 	readonly onOpenCreateDocumentModal?: ((kind: DocumentKind) => void) | undefined;
+	readonly onOpenAutoclaveLog?: (() => void) | undefined;
+	readonly onOpenA4PrintPreview?: (() => void) | undefined;
+	readonly onOpenSickLeaveEln?: (() => void) | undefined;
+	readonly onOpenLatestDocument?: (() => void) | undefined;
+	readonly onOpenDiplomaModal?: (() => void) | undefined;
+	readonly hideTitle?: boolean | undefined;
 }
 
 export interface MobileCategoryConfig {

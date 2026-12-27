@@ -175,13 +175,13 @@ export const DocumentsPackageSelector: React.FC<DocumentsPackageSelectorProps> =
 									>
 										<div className="rounded-lg border border-[var(--line)] bg-[var(--paper-soft)] px-2 py-1">
 											<div className="text-[var(--ink-muted)]">Код 1 (до 150 000 ₽)</div>
-											<div className="font-semibold font-mono tabular-nums text-[var(--ink)]">
+											<div className="font-semibold dente-money font-sans tabular-nums text-[var(--ink)]">
 												{formatKopecksToRubles(taxCode01Kopecks)}
 											</div>
 										</div>
 										<div className="rounded-lg border border-[var(--line)] bg-[var(--paper-soft)] px-2 py-1">
 											<div className="text-[var(--ink-muted)]">Код 2 (без лимита)</div>
-											<div className="font-semibold font-mono tabular-nums text-[var(--ink)]">
+											<div className="font-semibold dente-money font-sans tabular-nums text-[var(--ink)]">
 												{formatKopecksToRubles(taxCode02Kopecks)}
 											</div>
 										</div>

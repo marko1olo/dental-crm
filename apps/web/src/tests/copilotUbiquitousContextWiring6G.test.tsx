@@ -328,7 +328,7 @@ describe("Copilot Ubiquitous Context Wiring (6G): Atomic Bridge, Core Bug Fixes 
 		assert.equal(hiddenMarkup, "");
 	});
 
-	it("5. All 10 wired CRM screens + Knowledge Base render non-Primary context buttons and trigger launchCopilotWithContext", () => {
+	it("5. All 9 inline-wired CRM screens + Knowledge Base render non-Primary context buttons and trigger launchCopilotWithContext (Documents uses global topbar Assistant)", () => {
 		const openedPrompts: string[] = [];
 		const unsub = onClinicEvent("copilot:open", (detail) => {
 			if (detail && typeof detail === "object" && "prompt" in detail && typeof detail.prompt === "string") {
@@ -550,31 +550,44 @@ describe("Copilot Ubiquitous Context Wiring (6G): Atomic Bridge, Core Bug Fixes 
 				"Смирнова Анна Петровна",
 			);
 
-			// 5. DocumentHeaderSection
-			verifyScreenRenderAndLaunch(
-				React.createElement(DocumentHeaderSection, {
-					activePatient: {
-						id: "pat-002",
-						fullName: "Козлов Дмитрий Игоревич",
-						phone: "+79995556677",
-					} as Parameters<typeof DocumentHeaderSection>[0]["activePatient"],
-					clinicProfileDraft: {} as Parameters<typeof DocumentHeaderSection>[0]["clinicProfileDraft"],
-					patientIssuedDocsCount: 3,
-					patientDraftDocsCount: 1,
-					activeUsableDocuments: [],
-					latestDocumentOpenGuidanceId: "doc-guidance",
-					handleOpenLatestDocument: noop,
-					handleDirectPrintPrimaryIntake: noop,
-					setIsPrimaryIntakeOpen: noop,
-					setIsSurgicalPackageOpen: noop,
-					setIsClinicalVisitOpen: noop,
-					setIsTaxAccountingOpen: noop,
-					setIsSanpinRegistryOpen: noop,
-					setIsSickLeaveElnOpen: noop,
-				}),
-				"btn-documents-ask-copilot",
-				"document",
-				"Козлов Дмитрий Игоревич",
+			// 5. DocumentHeaderSection intentionally removed duplicate btn-documents-ask-copilot (R2 FlashCritic: global topbar Assistant sits right above #documents)
+			const qcDocs = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+			const docsHeaderHtml = renderToStaticMarkup(
+				React.createElement(
+					QueryClientProvider,
+					{ client: qcDocs },
+					React.createElement(DocumentHeaderSection, {
+						activePatient: {
+							id: "pat-002",
+							fullName: "Козлов Дмитрий Игоревич",
+							phone: "+79995556677",
+						} as Parameters<typeof DocumentHeaderSection>[0]["activePatient"],
+						clinicProfileDraft: {} as Parameters<typeof DocumentHeaderSection>[0]["clinicProfileDraft"],
+						typedActiveDocuments: [],
+						patientIssuedDocsCount: 3,
+						patientDraftDocsCount: 1,
+						activeUsableDocuments: [],
+						latestDocumentOpenGuidanceId: "doc-guidance",
+						handleOpenLatestDocument: noop,
+						handleDirectPrintPrimaryIntake: noop,
+						setIsPrimaryIntakeOpen: noop,
+						setIsSurgicalPackageOpen: noop,
+						setIsClinicalVisitOpen: noop,
+						setIsTaxAccountingOpen: noop,
+						setIsSanpinRegistryOpen: noop,
+						setIsSickLeaveElnOpen: noop,
+					}),
+				),
+			);
+			assert.equal(
+				docsHeaderHtml.includes('data-testid="btn-documents-ask-copilot"'),
+				false,
+				"DocumentHeaderSection must not duplicate the global topbar Assistant button",
+			);
+			assert.equal(
+				docsHeaderHtml.includes("Пакет приёма"),
+				true,
+				"DocumentHeaderSection must render the unified primary CTA Пакет приёма",
 			);
 
 			// 6. LeadsKanbanHeaderToolbar

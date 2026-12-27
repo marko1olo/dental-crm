@@ -31,9 +31,9 @@ export function CatalogToolbar({
 	setIsDiplomaModalOpen,
 }: CatalogToolbarProps): React.JSX.Element {
 	return (
-		<div className="flex items-center justify-between gap-2 pb-2.5 border-b border-[var(--line)] min-w-0 flex-wrap xl:flex-nowrap">
+		<div className="flex items-center justify-between gap-2 pb-2 border-b border-[var(--line)] min-w-0 max-w-full flex-nowrap">
 			<div
-				className="relative shrink-0 w-[185px] min-w-[185px]"
+				className="relative shrink-0 w-[160px] xl:w-[174px]"
 			>
 				<DenteInput
 					type="text"
@@ -41,8 +41,9 @@ export function CatalogToolbar({
 					onChange={(e) => setSearchQuery(e.target.value)}
 					onClear={searchQuery ? () => setSearchQuery("") : undefined}
 					leftIcon={<Search className="w-4 h-4" aria-hidden="true" />}
-					placeholder="Поиск по бланкам..."
-					style={{ paddingLeft: "38px" }}
+					placeholder="Поиск бланков"
+					aria-label="Поиск бланков"
+					style={{ paddingLeft: "38px", paddingRight: searchQuery ? "32px" : "10px" }}
 					className="document-search-input h-8 text-xs"
 					data-testid="input-documents-catalog-search"
 				/>

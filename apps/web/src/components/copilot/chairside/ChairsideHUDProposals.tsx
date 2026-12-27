@@ -122,7 +122,7 @@ export const ChairsideHUDProposals: React.FC<ChairsideHUDProposalsProps> = ({
             <Check size={14} className="text-[var(--primary-text,var(--primary))] shrink-0" />
             <span className="text-xs font-medium text-[var(--ink)]">Пакетное оформление приёма</span>
           </div>
-          <span className="text-xs font-mono text-[var(--muted)] shrink-0">
+          <span className="text-xs dente-money font-sans tabular-nums text-[var(--muted)] shrink-0">
             {servicesProposal.length > 0
               ? formatKopecksToRub(servicesTotalKopecks ?? rublesToKopecks(servicesTotalPrice))
               : "Готово"}
@@ -158,14 +158,14 @@ export const ChairsideHUDProposals: React.FC<ChairsideHUDProposalsProps> = ({
         <div className="chairside-hud-card chairside-card-services" data-testid="chairside-card-services">
           <div className="flex items-center justify-between mb-1.5">
             <span className="font-semibold text-xs text-[var(--ink)]">Смета услуг ({servicesProposal.length})</span>
-            <span className="text-xs font-bold font-mono"><span className="text-[var(--primary)]">{formatKopecksToRub(servicesTotalKopecks ?? rublesToKopecks(servicesTotalPrice))}</span></span>
+            <span className="text-xs font-bold dente-money font-sans tabular-nums"><span className="text-[var(--primary)]">{formatKopecksToRub(servicesTotalKopecks ?? rublesToKopecks(servicesTotalPrice))}</span></span>
           </div>
           <ul className="text-xs space-y-1 text-[var(--muted)] mb-2">
             {servicesProposal.map((s) => (
               <li key={s.id} className="flex justify-between items-start py-0.5 gap-2">
                 <span className="shrink-0 font-mono text-[11px] text-[var(--muted)]">{s.serviceCode || s.regulatoryCode || s.code804n}</span>
                 <span className="flex-1 text-xs text-[var(--ink)] break-words leading-tight">{s.title}</span>
-                <span className="shrink-0 font-medium whitespace-nowrap font-mono">{formatKopecksToRub(s.priceKopecks ?? rublesToKopecks(s.priceRub ?? 0))}</span>
+                <span className="shrink-0 font-medium whitespace-nowrap dente-money font-sans tabular-nums">{formatKopecksToRub(s.priceKopecks ?? rublesToKopecks(s.priceRub ?? 0))}</span>
               </li>
             ))}
           </ul>

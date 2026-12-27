@@ -13,7 +13,7 @@ export function CatalogToolbarActions({
 	setIsDiplomaModalOpen,
 }: CatalogToolbarActionsProps): React.JSX.Element {
 	return (
-		<div className="flex items-center gap-1.5 shrink-0">
+		<div className="hidden lg:flex items-center gap-1.5 shrink-0">
 			{onOpenAutoclaveLog && (
 				<DenteButton
 					type="button"
@@ -26,7 +26,7 @@ export function CatalogToolbarActions({
 					data-legacy-testid="documents-open-autoclave-log-257-btn"
 					title="Журнал автоклавирования"
 				>
-					Автоклав
+					Журнал автоклава
 				</DenteButton>
 			)}
 			<DenteButton

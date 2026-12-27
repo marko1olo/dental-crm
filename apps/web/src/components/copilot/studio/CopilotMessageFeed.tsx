@@ -11,6 +11,7 @@ import { ActiveDiffCard } from "../cards/ActiveDiffCard";
 import { ConfigDiffPreviewCard } from "../ConfigDiffPreviewCard";
 import { CopilotResultCard } from "../CopilotResultCard";
 import { CopilotExecutedStepsSummary } from "../CopilotExecutedStepsSummary";
+import { CopilotMarkdown } from "../CopilotMarkdown";
 import { CopilotStudioToolProposalCard } from "../CopilotStudioToolProposalCard";
 import { CopilotThinkingIndicator } from "../CopilotThinkingIndicator";
 import { CopilotTurnSummaryCard } from "../CopilotTurnSummaryCard";
@@ -162,12 +163,20 @@ export const CopilotMessageFeed: React.FC<CopilotMessageFeedProps> = ({
                   onDeepLinkClick={handleDeepLink}
                 />
               )}
-            <p className="whitespace-pre-wrap m-0">
-              {formatVisibleAssistantText(m.text) || (isStreaming ? "Формирование ответа..." : "")}
-              {isStreaming && showTypingAnimation !== false && m.id === lastMsgId && m.role === "assistant" && (
-                <span className="copilot-typing-cursor inline-block w-1.5 h-3 bg-[var(--primary)] animate-pulse ml-1 align-middle" />
-              )}
-            </p>
+            {m.role === "assistant" ? (
+              <div className="copilot-message-markdown">
+                {formatVisibleAssistantText(m.text) ? (
+                  <CopilotMarkdown text={formatVisibleAssistantText(m.text)} />
+                ) : isStreaming ? (
+                  <p className="m-0 text-xs text-[var(--ink)]">Формирование ответа...</p>
+                ) : null}
+                {isStreaming && showTypingAnimation !== false && m.id === lastMsgId && (
+                  <span className="copilot-typing-cursor inline-block w-1.5 h-3 bg-[var(--primary)] animate-pulse ml-1 align-middle" />
+                )}
+              </div>
+            ) : (
+              <p className="whitespace-pre-wrap m-0">{m.text}</p>
+            )}
             {m.role === "assistant" &&
               m.turnSummary &&
               !(isStreaming && m.id === lastMsgId) && (

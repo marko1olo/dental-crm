@@ -8,15 +8,39 @@ export interface CopilotMarkdownProps {
 export const CopilotMarkdown: React.FC<CopilotMarkdownProps> = ({ text }) => {
   if (!text) return null;
 
-  const lines = text.split('\n');
+  const lines = text.replace(/\r\n?/g, '\n').split('\n');
   const elements: React.ReactNode[] = [];
   let inCodeBlock = false;
   let codeBlockLines: string[] = [];
+  let listType: 'ul' | 'ol' | null = null;
+  let listItems: React.ReactNode[] = [];
+  let listKeyStart = 0;
+
+  const flushList = () => {
+    if (!listType || listItems.length === 0) return;
+    if (listType === 'ul') {
+      elements.push(
+        <ul key={`ul-${listKeyStart}`} className="my-1 space-y-0.5 list-disc">
+          {listItems}
+        </ul>
+      );
+    } else {
+      elements.push(
+        <ol key={`ol-${listKeyStart}`} className="my-1 space-y-0.5 list-decimal">
+          {listItems}
+        </ol>
+      );
+    }
+    listType = null;
+    listItems = [];
+  };
 
   for (let i = 0; i < lines.length; i++) {
-    const line = lines[i] || '';
+    const line = lines[i] ?? '';
+    const trimmed = line.trim();
 
-    if (line.startsWith('```')) {
+    if (trimmed.startsWith('```')) {
+      flushList();
       if (inCodeBlock) {
         elements.push(
           <pre
@@ -39,40 +63,82 @@ export const CopilotMarkdown: React.FC<CopilotMarkdownProps> = ({ text }) => {
       continue;
     }
 
-    if (line.startsWith('### ')) {
+    if (/^([-*_])(?:\s*\1){2,}$/.test(trimmed)) {
+      flushList();
       elements.push(
-        <h4 key={`h3-${i}`} className="text-sm font-bold text-[var(--ink)] mt-3 mb-1">
-          {renderInlineMarkdown(line.slice(4))}
-        </h4>
+        <hr key={`hr-${i}`} className="my-2 border-0 border-t border-[var(--line)]" />
       );
-    } else if (line.startsWith('## ')) {
-      elements.push(
-        <h3 key={`h2-${i}`} className="text-base font-bold text-[var(--ink)] mt-3 mb-1">
-          {renderInlineMarkdown(line.slice(3))}
-        </h3>
-      );
-    } else if (line.startsWith('# ')) {
-      elements.push(
-        <h2 key={`h1-${i}`} className="text-lg font-bold text-[var(--ink)] mt-3 mb-1">
-          {renderInlineMarkdown(line.slice(2))}
-        </h2>
-      );
-    } else if (line.startsWith('- ') || line.startsWith('* ')) {
-      elements.push(
-        <li key={`li-${i}`} className="ml-4 list-disc text-xs text-[var(--ink)] my-0.5">
-          {renderInlineMarkdown(line.slice(2))}
-        </li>
-      );
-    } else if (/^\d+\.\s/.test(line)) {
-      const match = line.match(/^(\d+)\.\s(.*)$/);
-      if (match && match[2] !== undefined) {
+      continue;
+    }
+
+    const headingMatch = trimmed.match(/^(#{1,4})\s+(.*)$/);
+    if (headingMatch && headingMatch[1] && headingMatch[2] !== undefined) {
+      flushList();
+      const level = headingMatch[1].length;
+      const content = renderInlineMarkdown(headingMatch[2]);
+      if (level === 4) {
         elements.push(
-          <li key={`oli-${i}`} className="ml-4 list-decimal text-xs text-[var(--ink)] my-0.5">
-            {renderInlineMarkdown(match[2])}
-          </li>
+          <h5 key={`h4-${i}`} className="text-xs font-bold text-[var(--ink)] mt-2.5 mb-1">
+            {content}
+          </h5>
+        );
+      } else if (level === 3) {
+        elements.push(
+          <h4 key={`h3-${i}`} className="text-sm font-bold text-[var(--ink)] mt-3 mb-1">
+            {content}
+          </h4>
+        );
+      } else if (level === 2) {
+        elements.push(
+          <h3 key={`h2-${i}`} className="text-base font-bold text-[var(--ink)] mt-3 mb-1">
+            {content}
+          </h3>
+        );
+      } else {
+        elements.push(
+          <h2 key={`h1-${i}`} className="text-lg font-bold text-[var(--ink)] mt-3 mb-1">
+            {content}
+          </h2>
         );
       }
-    } else if (line.trim() === '') {
+      continue;
+    }
+
+    const bulletMatch = line.match(/^(\s*)[-*]\s+(.*)$/);
+    if (bulletMatch && bulletMatch[1] !== undefined && bulletMatch[2] !== undefined) {
+      if (listType !== 'ul') {
+        flushList();
+        listType = 'ul';
+        listKeyStart = i;
+      }
+      const indentClass = bulletMatch[1].length >= 2 ? 'ml-8' : 'ml-4';
+      listItems.push(
+        <li key={`li-${i}`} className={`${indentClass} text-xs text-[var(--ink)] leading-relaxed`}>
+          {renderInlineMarkdown(bulletMatch[2])}
+        </li>
+      );
+      continue;
+    }
+
+    const orderedMatch = line.match(/^(\s*)\d+\.\s+(.*)$/);
+    if (orderedMatch && orderedMatch[1] !== undefined && orderedMatch[2] !== undefined) {
+      if (listType !== 'ol') {
+        flushList();
+        listType = 'ol';
+        listKeyStart = i;
+      }
+      const indentClass = orderedMatch[1].length >= 2 ? 'ml-8' : 'ml-4';
+      listItems.push(
+        <li key={`oli-${i}`} className={`${indentClass} text-xs text-[var(--ink)] leading-relaxed`}>
+          {renderInlineMarkdown(orderedMatch[2])}
+        </li>
+      );
+      continue;
+    }
+
+    flushList();
+
+    if (trimmed === '') {
       elements.push(<div key={`space-${i}`} className="h-1.5" />);
     } else {
       elements.push(
@@ -82,6 +148,8 @@ export const CopilotMarkdown: React.FC<CopilotMarkdownProps> = ({ text }) => {
       );
     }
   }
+
+  flushList();
 
   if (inCodeBlock && codeBlockLines.length > 0) {
     elements.push(
@@ -94,5 +162,5 @@ export const CopilotMarkdown: React.FC<CopilotMarkdownProps> = ({ text }) => {
     );
   }
 
-  return <div className="space-y-0.5">{elements}</div>;
+  return <div className="space-y-0.5 break-words">{elements}</div>;
 };

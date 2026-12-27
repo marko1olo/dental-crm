@@ -61,9 +61,9 @@ export function getClinicalItems(
 			kind: "post_visit_recommendations",
 			titleRu: "Рекомендации пациенту после приёма",
 			category: "clinical",
-			descriptionRu: "Памятка по уходу и режиму после проведённого лечения",
-			badgeRu: "Памятка ухода",
-			regulationRu: "Памятка ухода · Реабилитация",
+			descriptionRu: "Как вести себя и ухаживать за полостью рта после приёма",
+			badgeRu: "Памятка по уходу",
+			regulationRu: "Памятка по уходу · Реабилитация",
 			icon: Sparkles,
 			printSupported: true,
 			onQuickAction: () =>

@@ -26,7 +26,7 @@ export function getFinanceItems(
 			titleRu: "Справка для налогового вычета 13%",
 			category: "finance_tax",
 			descriptionRu:
-				"Справка об оплате медуслуг по кодам 1 и 2 для возврата 13% НДФЛ",
+				"Справка об оплате лечения (коды 1 и 2) для возврата 13% налога",
 			badgeRu: "Справка ФНС",
 			regulationRu: "Справка для налоговой (13%)",
 			icon: Zap,

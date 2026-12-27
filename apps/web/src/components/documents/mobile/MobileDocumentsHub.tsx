@@ -11,7 +11,6 @@ import { useMobileDocumentsFilter } from "./useMobileDocumentsFilter";
 import { MobileDocumentsHeader } from "./MobileDocumentsHeader";
 import { MobileDocumentsSearch } from "./MobileDocumentsSearch";
 import { MobileCategoryChips } from "./MobileCategoryChips";
-import { MobileStatusSegmentedBar } from "./MobileStatusSegmentedBar";
 import { MobileDocumentItemCard } from "./MobileDocumentItemCard";
 import { MobileDocumentsFloatingBar } from "./MobileDocumentsFloatingBar";
 import { clientLogger } from "../../../services/logging/clientLogger.js";
@@ -71,8 +70,6 @@ export function MobileDocumentsHub(props: MobileDocumentsHubProps): React.JSX.El
 	}, [filter.effectiveDocuments.length, filter.categoryCounts, catalogTemplates]);
 
 	const showCatalogFallback = filter.effectiveDocuments.length === 0 && filter.activeStatus === "all";
-	const displayTotalCount =
-		filter.effectiveDocuments.length > 0 ? filter.filteredDocs.length : filteredTemplates.length;
 
 	const triggerTactile = () => {
 		try {
@@ -98,39 +95,35 @@ export function MobileDocumentsHub(props: MobileDocumentsHubProps): React.JSX.El
 
 	return (
 		<div
-			className="w-full flex flex-col space-y-1.5 pb-[calc(140px+env(safe-area-inset-bottom,0px))] overflow-x-clip"
+			className="w-full flex flex-col h-[calc(100dvh-184px)] min-h-0"
 			data-testid="mobile-documents-hub"
 			style={{ maxWidth: "100vw" }}
 		>
-			<MobileDocumentsHeader
-				totalCount={filter.effectiveDocuments.length > 0 ? filter.effectiveDocuments.length : catalogTemplates.length}
-				activePatient={props.activePatient}
-				onDirectPrintPrimaryIntake={props.onDirectPrintPrimaryIntake}
-				triggerTactile={triggerTactile}
-			/>
-			<MobileDocumentsSearch
-				searchQuery={filter.searchQuery}
-				onSearchChange={filter.setSearchQuery}
-				onClear={() => filter.setSearchQuery("")}
-			/>
-			<MobileCategoryChips
-				activeCategory={filter.activeCategory}
-				categoryCounts={effectiveCategoryCounts}
-				onSelectCategory={filter.setActiveCategory}
-				triggerTactile={triggerTactile}
-			/>
-			<MobileStatusSegmentedBar
-				activeStatus={filter.activeStatus}
-				totalCount={displayTotalCount}
-				onStatusChange={filter.setActiveStatus}
-			/>
-			<MobileDocumentsFloatingBar
-				onDirectPrintPrimaryIntake={props.onDirectPrintPrimaryIntake}
-				onOpenPrimaryIntakeModal={props.onOpenPrimaryIntakeModal}
-				onOpenCreateDocumentModal={props.onOpenCreateDocumentModal}
-				triggerTactile={triggerTactile}
-			/>
-			<div className="px-4 pb-20">
+			<div className="flex flex-col space-y-1 flex-1 min-h-0">
+				<MobileDocumentsHeader
+					activePatient={props.activePatient}
+					searchSlot={
+						<MobileDocumentsSearch
+							inline
+							searchQuery={filter.searchQuery}
+							onSearchChange={filter.setSearchQuery}
+							onClear={() => filter.setSearchQuery("")}
+						/>
+					}
+					onOpenA4PrintPreview={props.onOpenA4PrintPreview}
+					onOpenSickLeaveEln={props.onOpenSickLeaveEln}
+					onOpenLatestDocument={props.onOpenLatestDocument}
+					onOpenAutoclaveLog={props.onOpenAutoclaveLog}
+					onOpenDiplomaModal={props.onOpenDiplomaModal}
+					hideTitle={props.hideTitle}
+				/>
+				<MobileCategoryChips
+					activeCategory={filter.activeCategory}
+					categoryCounts={effectiveCategoryCounts}
+					onSelectCategory={filter.setActiveCategory}
+					triggerTactile={triggerTactile}
+				/>
+				<div className="px-3 pt-2 pb-3 flex-1 min-h-0 overflow-y-auto overscroll-y-contain">
 				{filter.filteredDocs.length > 0 ? (
 					<div
 						className="rounded-[18px] bg-[var(--paper)] border border-[var(--line)] shadow-sm overflow-hidden divide-y divide-[var(--line-subtle)]"
@@ -149,9 +142,9 @@ export function MobileDocumentsHub(props: MobileDocumentsHubProps): React.JSX.El
 						))}
 					</div>
 				) : showCatalogFallback && filteredTemplates.length > 0 ? (
-					<div className="space-y-2">
-						<div className="text-xs font-medium text-[var(--ink-muted)] px-1">
-							Доступные бланки ({filteredTemplates.length})
+					<div className="space-y-1">
+						<div className="text-xs font-medium text-[var(--ink-muted)] px-1 leading-tight">
+							Доступные бланки
 						</div>
 						<div
 							className="rounded-[18px] bg-[var(--paper)] border border-[var(--line)] shadow-sm overflow-hidden divide-y divide-[var(--line-subtle)]"
@@ -202,7 +195,14 @@ export function MobileDocumentsHub(props: MobileDocumentsHubProps): React.JSX.El
 						className="my-4 py-8"
 					/>
 				)}
+				</div>
 			</div>
+			<MobileDocumentsFloatingBar
+				onDirectPrintPrimaryIntake={props.onDirectPrintPrimaryIntake}
+				onOpenPrimaryIntakeModal={props.onOpenPrimaryIntakeModal}
+				onOpenCreateDocumentModal={props.onOpenCreateDocumentModal}
+				triggerTactile={triggerTactile}
+			/>
 			<MobileDocumentPreviewSheet
 				document={previewDoc}
 				isOpen={Boolean(previewDoc)}

@@ -10,6 +10,8 @@ import type { ProfessionalA4DocumentTab } from "../../types";
 export interface DocumentModalsContainerProps {
 	isA4PrintPreviewOpen?: boolean | undefined;
 	setIsA4PrintPreviewOpen?: ((open: boolean) => void) | undefined;
+	isDiplomaModalOpen?: boolean | undefined;
+	setIsDiplomaModalOpen?: ((open: boolean) => void) | undefined;
 	a4InitialTab?: ProfessionalA4DocumentTab | undefined;
 	isPrimaryIntakeOpen: boolean;
 	setIsPrimaryIntakeOpen: (open: boolean) => void;

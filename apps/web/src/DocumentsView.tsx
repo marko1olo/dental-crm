@@ -69,47 +69,54 @@ export function DocumentsView(rawProps?: Partial<DocumentsViewProps>) {
 		setSelectedDocumentKind("dental_medical_card");
 	}, [selectedDocumentKind, setSelectedDocumentKind]);
 
+	const modeSwitcher = showShieldTab ? (
+		<DenteSegmented<"registry" | "shield">
+			value={documentsMode}
+			onChange={setDocumentsMode}
+			size="sm"
+			mobileLayout="grid2"
+			className="w-full md:w-auto shrink-0"
+			ariaLabel="Режим раздела документов"
+			options={[
+				{
+					value: "registry",
+					label: "Документы",
+				},
+				{
+					value: "shield",
+					label: "Юридический щит",
+				},
+			]}
+		/>
+	) : null;
+
 	return (
 		<div className="panel documents-panel" id="documents">
-			{showShieldTab ? (
-				<div className="mb-1.5 max-w-xl w-full min-w-0">
-					<DenteSegmented<"registry" | "shield">
-						value={documentsMode}
-						onChange={setDocumentsMode}
-						mobileLayout="grid2"
-						className="w-full sm:w-auto"
-						options={[
-							{
-								value: "registry",
-								label: "Документы и реестр",
-								shortLabel: "Документы",
-							},
-							{
-								value: "shield",
-								label: "Юридический щит и проверки",
-								shortLabel: "Юридический щит",
-							},
-						]}
-					/>
-				</div>
-			) : null}
-
 			{showShieldTab && documentsMode === "shield" ? (
-				<Suspense fallback={<InlinePanelLoadingFallback label="Загрузка юридического модуля…" />}>
-					<MedLegalShieldStudio
-						userRole={effectiveRole}
-						clinicMode={clinicMode}
-						initialPatientId={activePatient?.id}
-					/>
-				</Suspense>
+				<>
+					<div className="mb-1 max-w-xl w-full min-w-0">{modeSwitcher}</div>
+					<Suspense fallback={<InlinePanelLoadingFallback label="Загрузка юридического модуля…" />}>
+						<MedLegalShieldStudio
+							userRole={effectiveRole}
+							clinicMode={clinicMode}
+							initialPatientId={activePatient?.id}
+						/>
+					</Suspense>
+				</>
 			) : (
 				<>
 					<div className="mobile-documents-hub-wrapper md:hidden w-full">
-						<MobileDocumentsHub {...vm.mobileHubProps} />
+						{showShieldTab ? (
+							<div className="mb-1.5 w-full min-w-0">{modeSwitcher}</div>
+						) : null}
+						<MobileDocumentsHub {...vm.mobileHubProps} hideTitle={showShieldTab} />
 					</div>
 
 					<div className="desktop-documents-experience hidden md:block w-full">
-						<DocumentHeaderSection {...vm.legacyHeaderProps} />
+						<DocumentHeaderSection
+							{...vm.legacyHeaderProps}
+							modeSwitcher={showShieldTab ? modeSwitcher : undefined}
+						/>
 
 						{vm.isEditingInFocus ? (
 							<DocumentsA4PrintPreview {...vm.focusPreviewProps} />

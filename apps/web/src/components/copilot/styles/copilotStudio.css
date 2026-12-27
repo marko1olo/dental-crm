@@ -8,7 +8,7 @@
   position: fixed; inset: 0; z-index: 100;
   display: flex; justify-content: flex-end; pointer-events: auto;
 }
-@media (max-width: 768px) {
+@media (max-width: 767.98px) {
   .copilot-studio-overlay { align-items: flex-end; }
 }
 @media (max-width: 840px) {
@@ -35,14 +35,19 @@
   box-shadow: 0 20px 25px -5px rgba(0, 0, 0, 0.1), 0 8px 10px -6px rgba(0, 0, 0, 0.1);
   transition: transform 0.25s cubic-bezier(0.16, 1, 0.3, 1);
 }
-@media (min-width: 769px) {
+@media (min-width: 768px) {
   .copilot-studio-panel {
-    width: 620px; height: 100dvh; max-height: 100dvh;
+    width: 580px; height: 100dvh; max-height: 100dvh;
     border-left: 1px solid var(--line, rgba(15, 118, 110, 0.15));
     border-radius: 0;
   }
 }
-@media (max-width: 768px) {
+@media (min-width: 1024px) {
+  .copilot-studio-panel {
+    width: 620px;
+  }
+}
+@media (max-width: 767.98px) {
   .copilot-studio-panel {
     height: 100vh; height: 100dvh;
     max-height: 100dvh;
@@ -61,12 +66,11 @@
 }
 
 /* Apple HIG тактильный хэндл для мобильного Bottom Sheet (36x6px) */
-.copilot-studio-drag-handle-wrap {
-  display: none; justify-content: center;
-  padding-top: 10px; padding-bottom: 8px; touch-action: none;
-}
-@media (max-width: 768px) {
-  .copilot-studio-drag-handle-wrap { display: flex; }
+@layer components {
+  .copilot-studio-drag-handle-wrap {
+    justify-content: center;
+    padding-top: 10px; padding-bottom: 8px; touch-action: none;
+  }
 }
 .copilot-studio-drag-handle {
   width: 36px; height: 6px; border-radius: 9999px;
@@ -81,7 +85,7 @@
   border-bottom: 1px solid var(--line, rgba(15, 118, 110, 0.15));
   flex-shrink: 0;
 }
-@media (min-width: 769px) {
+@media (min-width: 768px) {
   .copilot-studio-header {
     gap: 12px;
     padding: 10px max(24px, env(safe-area-inset-right, 24px)) 10px 20px;
@@ -109,14 +113,12 @@
   background-color: var(--emerald, #10b981);
   box-shadow: 0 0 0 2px rgba(16, 185, 129, 0.2);
 }
-.copilot-studio-submeta {
-  display: none;
-  align-items: center; gap: 6px;
-  font-size: 12px; color: var(--muted, #64748b);
-  white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
-}
-@media (min-width: 640px) {
-  .copilot-studio-submeta { display: flex; }
+@layer components {
+  .copilot-studio-submeta {
+    align-items: center; gap: 6px;
+    font-size: 12px; color: var(--muted, #64748b);
+    white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+  }
 }
 .copilot-engine-badge {
   padding: 1px 6px; border-radius: 4px; font-size: 10px; font-weight: 500;
@@ -139,7 +141,7 @@
   background-color: var(--line, rgba(15, 118, 110, 0.2));
   color: var(--ink, #0f172a);
 }
-@media (min-width: 769px) {
+@media (min-width: 768px) {
   .copilot-studio-header .icon-button,
   .copilot-close-btn {
     width: 36px; height: 36px; min-width: 36px; min-height: 36px;
@@ -151,7 +153,7 @@
 .copilot-studio-collapse-btn {
   display: none !important;
 }
-@media (min-width: 769px) {
+@media (min-width: 768px) {
   .copilot-studio-collapse-btn {
     display: flex !important;
   }
@@ -164,7 +166,7 @@
   border-bottom: 1px solid var(--line, rgba(15, 118, 110, 0.15));
   flex-shrink: 0;
 }
-@media (min-width: 769px) {
+@media (min-width: 768px) {
   .copilot-tabs-segmented-wrapper {
     padding: 8px 16px;
   }
@@ -253,7 +255,7 @@
   background-color: var(--paper, #ffffff);
   flex-shrink: 0; display: flex; flex-direction: column; gap: 8px;
 }
-@media (max-width: 768px) {
+@media (max-width: 767.98px) {
   .copilot-bottom-composer {
     padding-bottom: calc(20px + env(safe-area-inset-bottom, 0px));
   }
@@ -322,7 +324,7 @@ body:has(.copilot-studio-overlay) .copilot-trigger-btn {
 .copilot-send-btn.copilot-send-btn--secondary:hover {
   background-color: var(--paper-soft, #f4f7f6);
 }
-@media (max-width: 768px) {
+@media (max-width: 767.98px) {
   .copilot-send-btn {
     width: 48px; height: 48px; min-width: 48px; min-height: 48px;
     padding: 0;
@@ -391,7 +393,7 @@ body:has(.copilot-studio-overlay) .copilot-trigger-btn {
 .copilot-smart-reply-chip:active { transform: translateY(0); }
 
 /* Нативная touch-эргономика для мобильных экранов и планшетов (Apple HIG) */
-@media (max-width: 768px) {
+@media (max-width: 767.98px) {
   .copilot-smart-reply-chip { min-height: 40px; padding: 8px 14px; font-size: 12px; }
   .copilot-chat-messages-container { padding: 10px 12px; gap: 8px; }
   .copilot-message-bubble { padding: 10px 12px; }

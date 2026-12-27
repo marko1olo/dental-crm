@@ -7,8 +7,9 @@
 .documents-panel {
 	display: flex;
 	flex-direction: column;
-	gap: 12px;
+	gap: 8px;
 	width: 100%;
+	padding: 10px 14px;
 	color: var(--ink);
 }
 

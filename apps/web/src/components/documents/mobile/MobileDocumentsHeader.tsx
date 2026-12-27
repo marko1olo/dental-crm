@@ -1,54 +1,160 @@
-import React from "react";
+import React, { useState } from "react";
+import { formatInitials } from "@dental/shared";
+import { Award, FileCheck, MoreHorizontal, Printer, Stethoscope, FileText } from "lucide-react";
 import type { Patient } from "@dental/shared";
-import { CopilotContextActionButton } from "../../copilot/CopilotContextActionButton";
+import { DenteButton, DentePopover } from "../../ui/index.js";
 
 interface MobileDocumentsHeaderProps {
-	totalCount: number;
 	activePatient?: Patient | null | undefined;
-	onDirectPrintPrimaryIntake?: (() => void) | undefined;
-	triggerTactile: () => void;
+	searchSlot?: React.ReactNode | undefined;
+	onOpenA4PrintPreview?: (() => void) | undefined;
+	onOpenSickLeaveEln?: (() => void) | undefined;
+	onOpenLatestDocument?: (() => void) | undefined;
+	onOpenAutoclaveLog?: (() => void) | undefined;
+	onOpenDiplomaModal?: (() => void) | undefined;
+	hideTitle?: boolean | undefined;
 }
 
 export function MobileDocumentsHeader({
-	totalCount,
 	activePatient,
+	searchSlot,
+	onOpenA4PrintPreview,
+	onOpenSickLeaveEln,
+	onOpenLatestDocument,
+	onOpenAutoclaveLog,
+	onOpenDiplomaModal,
+	hideTitle = false,
 }: MobileDocumentsHeaderProps) {
+	const [isMoreOpen, setIsMoreOpen] = useState(false);
+	const patientLabel = activePatient ? formatInitials(activePatient.fullName) : "Все пациенты";
+	const hasMoreActions = Boolean(
+		onOpenA4PrintPreview || onOpenSickLeaveEln || onOpenLatestDocument || onOpenAutoclaveLog || onOpenDiplomaModal,
+	);
+
 	return (
-		<div className="px-4 pt-0.5 flex items-center justify-between gap-2">
-			<h2 className="text-[18px] font-bold text-[var(--ink)] tracking-tight flex items-center gap-1.5 m-0 shrink-0">
-				<span>Документы</span>
-				<span className="text-xs font-semibold px-2 py-0.5 rounded-full bg-[var(--paper-soft)] text-[var(--ink-muted)] border border-[var(--line-subtle)] tabular-nums">
-					{totalCount}
-				</span>
-			</h2>
-			<div className="flex items-center gap-2 min-w-0">
-				<div
-					className="text-xs text-[var(--ink-muted)] truncate min-w-0 text-right"
-					title={activePatient ? activePatient.fullName : "Все пациенты клиники"}
-				>
-					{activePatient ? activePatient.fullName : "Все пациенты клиники"}
-				</div>
-				<CopilotContextActionButton
-					variant="secondary"
-					size="sm"
-					label="Подобрать бланки"
-					iconOnlyOnMobile
-					title="Спросить ассистента по документам перед приёмом"
-					prompt={
-						activePatient?.fullName
-							? `Подскажи, какие документы нужно оформить и подписать пациенту ${activePatient.fullName} перед приёмом.`
-							: "Подскажи, какие документы нужно оформить и подписать пациенту перед приёмом."
-					}
-					sourceView="documents"
-					focusedEntity={{
-						kind: "document",
-						id: activePatient?.id ?? null,
-						label: activePatient?.fullName ? `Документы: ${activePatient.fullName}` : "Документы",
-						summary: `Документов в списке: ${totalCount}`,
-					}}
-					data-testid="mobile-documents-ask-copilot-btn"
-				/>
+		<div className="px-3 pt-0.5 flex items-center gap-1.5 min-w-0">
+			{!hideTitle ? (
+				<h2 className="sr-only">Документы</h2>
+			) : null}
+			<div className="flex-1 min-w-0">
+				{searchSlot}
 			</div>
+			{hasMoreActions ? (
+				<DentePopover
+					open={isMoreOpen}
+					onOpenChange={setIsMoreOpen}
+					side="bottom"
+					align="end"
+					widthPx={260}
+					trigger={
+						<DenteButton
+							type="button"
+							variant="secondary"
+							size="sm"
+							className="shrink-0"
+							leftIcon={<MoreHorizontal className="w-4 h-4 text-[var(--ink-muted)]" aria-hidden="true" />}
+							data-testid="mobile-documents-more-btn"
+							aria-label="Ещё действия"
+						>
+							Ещё
+						</DenteButton>
+					}
+				>
+					<div className="flex flex-col gap-1">
+						<div
+							className="px-3 py-1.5 text-xs font-medium text-[var(--ink-muted)] border-b border-[var(--line-subtle)] truncate"
+							title={activePatient ? activePatient.fullName : "Все пациенты клиники"}
+						>
+							{patientLabel}
+						</div>
+						{onOpenA4PrintPreview && (
+							<DenteButton
+								type="button"
+								variant="ghost"
+								size="md"
+								fullWidth
+								className="justify-start"
+								data-testid="mobile-documents-a4-btn"
+								leftIcon={<Printer className="w-4 h-4 text-[var(--ink-muted)]" aria-hidden="true" />}
+								onClick={() => {
+									setIsMoreOpen(false);
+									onOpenA4PrintPreview();
+								}}
+							>
+								Бланки А4
+							</DenteButton>
+						)}
+						{onOpenSickLeaveEln && (
+							<DenteButton
+								type="button"
+								variant="ghost"
+								size="md"
+								fullWidth
+								className="justify-start"
+								data-testid="mobile-documents-eln-btn"
+								leftIcon={<Stethoscope className="w-4 h-4 text-[var(--ink-muted)]" aria-hidden="true" />}
+								onClick={() => {
+									setIsMoreOpen(false);
+									onOpenSickLeaveEln();
+								}}
+							>
+								Больничный
+							</DenteButton>
+						)}
+						{onOpenLatestDocument && (
+							<DenteButton
+								type="button"
+								variant="ghost"
+								size="md"
+								fullWidth
+								className="justify-start"
+								data-testid="mobile-documents-latest-btn"
+								leftIcon={<FileText className="w-4 h-4 text-[var(--ink-muted)]" aria-hidden="true" />}
+								onClick={() => {
+									setIsMoreOpen(false);
+									onOpenLatestDocument();
+								}}
+							>
+								Последний бланк
+							</DenteButton>
+						)}
+						{onOpenAutoclaveLog && (
+							<DenteButton
+								type="button"
+								variant="ghost"
+								size="md"
+								fullWidth
+								className="justify-start"
+								data-testid="mobile-documents-autoclave-btn"
+								leftIcon={<FileCheck className="w-4 h-4 text-[var(--ink-muted)]" aria-hidden="true" />}
+								onClick={() => {
+									setIsMoreOpen(false);
+									onOpenAutoclaveLog();
+								}}
+							>
+								Автоклав
+							</DenteButton>
+						)}
+						{onOpenDiplomaModal && (
+							<DenteButton
+								type="button"
+								variant="ghost"
+								size="md"
+								fullWidth
+								className="justify-start"
+								data-testid="mobile-documents-diploma-btn"
+								leftIcon={<Award className="w-4 h-4 text-[var(--ink-muted)]" aria-hidden="true" />}
+								onClick={() => {
+									setIsMoreOpen(false);
+									onOpenDiplomaModal();
+								}}
+							>
+								Грамота
+							</DenteButton>
+						)}
+					</div>
+				</DentePopover>
+			) : null}
 		</div>
 	);
 }
