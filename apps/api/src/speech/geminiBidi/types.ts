@@ -12,8 +12,19 @@ import type { AiPrivacyMode } from "../../ai/privacy/index.js";
 export const DEFAULT_GEMINI_BIDI_ENDPOINT =
 	"wss://generativelanguage.googleapis.com/ws/google.ai.generativelanguage.v1beta.GenerativeService.BidiGenerateContent";
 
-/** Canonical Gemini Live transcription model */
-export const DEFAULT_GEMINI_BIDI_MODEL = "models/gemini-3.5-transcribe-live";
+/**
+ * Canonical Gemini Live transcription model cascade (verified live against Google AI Studio v1beta/models):
+ * Primary: `models/gemini-transcribe-live-1` (50K TPM, Unlimited RPM/RPD, setupComplete verified live)
+ * Fallback: `models/gemini-3.5-transcribe-live` (20K TPM, used on 404/unsupported model)
+ */
+export const GEMINI_BIDI_MODEL_CASCADE: readonly string[] = [
+	"models/gemini-transcribe-live-1",
+	"models/gemini-3.5-transcribe-live",
+];
+
+/** Primary Gemini Live transcription model */
+export const DEFAULT_GEMINI_BIDI_MODEL = "models/gemini-transcribe-live-1";
+export const FALLBACK_GEMINI_BIDI_MODEL = "models/gemini-3.5-transcribe-live";
 
 export const DEFAULT_SAMPLE_RATE = 16000;
 export const DEFAULT_MIME_TYPE = "audio/pcm;rate=16000";

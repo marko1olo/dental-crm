@@ -35,8 +35,10 @@ import {
 	type PreparedAiOutboundGuard,
 } from "../ai/privacy/index.js";
 import {
+	DEFAULT_GEMINI_BIDI_MODEL,
 	GeminiBidiBridge,
 	MANDATORY_DENTAL_BIDI_TERMS,
+	formatBidiErrorRu,
 	type GeminiBidiTranscriptEvent,
 } from "../speech/geminiBidiBridge.js";
 import {
@@ -305,7 +307,8 @@ export async function registerSpeechLiveRoutes(
 				provider: "gemini_transcribe_live",
 				model:
 					process.env.GEMINI_BIDI_MODEL ||
-					"models/gemini-3.5-transcribe-live",
+					process.env.GEMINI_LIVE_STT_MODEL ||
+					DEFAULT_GEMINI_BIDI_MODEL,
 				keyPool: {
 					configuredKeyCount: keyPool.configuredKeyCount,
 					availableKeyCount: keyPool.availableKeyCount,
@@ -387,7 +390,8 @@ export async function registerSpeechLiveRoutes(
 					model:
 						parsedBody.data.model ??
 						process.env.GEMINI_BIDI_MODEL ??
-						"models/gemini-3.5-transcribe-live",
+						process.env.GEMINI_LIVE_STT_MODEL ??
+						DEFAULT_GEMINI_BIDI_MODEL,
 					baseUrl: geminiEndpoint,
 					feature: "speech_live_ticket",
 					isByok: hasByokKey,
@@ -622,7 +626,10 @@ export async function registerSpeechLiveRoutes(
 				const customTerms = overrides?.customTerms ?? baseCustomTerms;
 				const model = overrides?.model ?? baseModel;
 				const effectiveModel =
-					model || process.env.GEMINI_BIDI_MODEL || "models/gemini-3.5-transcribe-live";
+					model ||
+					process.env.GEMINI_BIDI_MODEL ||
+					process.env.GEMINI_LIVE_STT_MODEL ||
+					DEFAULT_GEMINI_BIDI_MODEL;
 				const hasByokKey = Boolean(apiKey);
 				const liveRoute = resolveSpeechGeminiLiveWsEndpoint({
 					explicitEndpoint: process.env.GEMINI_BIDI_WS_ENDPOINT,
@@ -791,6 +798,7 @@ export async function registerSpeechLiveRoutes(
 				);
 
 				activeBridge.on("error", (err: Error) => {
+					const safeMessage = formatBidiErrorRu(err.message);
 					request.log.error(
 						{ err: err.message },
 						"[speechLive] Gemini BiDi Bridge error",
@@ -799,15 +807,32 @@ export async function registerSpeechLiveRoutes(
 						clientSocket.send(
 							JSON.stringify({
 								type: "error",
-								message: err.message,
+								message: safeMessage,
 								timestampMs: Date.now(),
 							}),
 						);
 					}
 				});
 
+				activeBridge.on(
+					"model_fallback",
+					(info: { previousModel: string; nextModel: string; reason: string; timestampMs: number }) => {
+						request.log.warn(info, "[speechLive] Switched Live STT model fallback");
+						if (clientSocket.readyState === clientSocket.OPEN) {
+							clientSocket.send(
+								JSON.stringify({
+									type: "model_fallback",
+									previousModel: info.previousModel,
+									nextModel: info.nextModel,
+									timestampMs: info.timestampMs,
+								}),
+							);
+						}
+					},
+				);
+
 				activeBridge.on("close", (code: number, reason: string) => {
-					finalizeBridgeQuotaAndUsage(effectiveModel);
+					finalizeBridgeQuotaAndUsage(activeBridge.activeModel || effectiveModel);
 					request.log.info(
 						{ code, reason },
 						"[speechLive] Gemini BiDi Bridge closed",
@@ -816,9 +841,10 @@ export async function registerSpeechLiveRoutes(
 				});
 
 				activeBridge.connect().catch((connectErr: unknown) => {
-					finalizeBridgeQuotaAndUsage(effectiveModel);
+					finalizeBridgeQuotaAndUsage(activeBridge.activeModel || effectiveModel);
 					const connectMsg =
 						connectErr instanceof Error ? connectErr.message : String(connectErr);
+					const safeMessage = formatBidiErrorRu(connectMsg);
 					request.log.error(
 						{ err: connectMsg },
 						"[speechLive] Failed to initiate Gemini BiDi Bridge connection",
@@ -827,7 +853,7 @@ export async function registerSpeechLiveRoutes(
 						clientSocket.send(
 							JSON.stringify({
 								type: "error",
-								message: `Connection failed: ${connectMsg}`,
+								message: safeMessage,
 								timestampMs: Date.now(),
 							}),
 						);
@@ -1046,7 +1072,11 @@ export async function registerSpeechLiveRoutes(
 				clientClosed = true;
 				clearAuthTimer();
 				finalizeBridgeQuotaAndUsage(
-					baseModel || process.env.GEMINI_BIDI_MODEL || "models/gemini-3.5-transcribe-live",
+					bridge?.activeModel ||
+						baseModel ||
+						process.env.GEMINI_BIDI_MODEL ||
+						process.env.GEMINI_LIVE_STT_MODEL ||
+						DEFAULT_GEMINI_BIDI_MODEL,
 				);
 				request.log.info(
 					{ code, reason: reason.toString("utf8") },
@@ -1062,7 +1092,11 @@ export async function registerSpeechLiveRoutes(
 				clientClosed = true;
 				clearAuthTimer();
 				finalizeBridgeQuotaAndUsage(
-					baseModel || process.env.GEMINI_BIDI_MODEL || "models/gemini-3.5-transcribe-live",
+					bridge?.activeModel ||
+						baseModel ||
+						process.env.GEMINI_BIDI_MODEL ||
+						process.env.GEMINI_LIVE_STT_MODEL ||
+						DEFAULT_GEMINI_BIDI_MODEL,
 				);
 				request.log.error(
 					{ err: err.message },

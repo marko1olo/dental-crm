@@ -39,6 +39,7 @@ export interface RelayKeyPoolFailureInput {
 	readonly key: string;
 	readonly statusCode?: number | undefined;
 	readonly retryAfterHeader?: string | null | undefined;
+	readonly errorMessage?: string | undefined;
 	readonly networkError?: boolean | undefined;
 }
 
@@ -52,9 +53,26 @@ const DEFAULT_RATE_LIMIT_COOLDOWN_MS = 60_000;
 const DEFAULT_TTS_RATE_LIMIT_COOLDOWN_MS = 120_000;
 const DEFAULT_MAX_COOLDOWN_MS = 600_000;
 const AUTH_401_COOLDOWN_MS = 600_000;
+const DAILY_BUDGET_403_COOLDOWN_MS = 60 * 60_000;
 const CREDIT_402_COOLDOWN_MS = 24 * 60 * 60_000;
 const CLOPTIMA_ALLOWLIST_NEGATIVE_TTL_MS = 30 * 60_000;
 const TRANSIENT_5XX_OR_NET_COOLDOWN_MS = 30_000;
+
+const BUDGET_OR_QUOTA_403_RE =
+	/(?:daily\s+budget|workspace\s+(?:daily\s+)?budget|budget\s+(?:of\s+[^.!?\n]{0,32}\s+)?exceeded|insufficient[_\s]+(?:quota|credits?|balance|funds)|spend[_\s]+limit\s+(?:exceeded|reached)|quota\s+(?:exceeded|exhausted)|billing\s+(?:hard\s+)?limit|credit\s+balance)/i;
+
+/**
+ * Distinguishes HTTP 403 budget/quota exhaustion (e.g. LiteLLM/OpenRouter
+ * "Workspace daily budget of $7000.00 exceeded") from temporary 429 RPM limits
+ * and Cloptima per-model allowlist misses so dead keys cool down immediately.
+ */
+export function isBudgetOrQuotaExceeded403(
+	statusCode: number | undefined,
+	errorMessage?: string | null | undefined,
+): boolean {
+	if (statusCode !== 403 || !errorMessage) return false;
+	return BUDGET_OR_QUOTA_403_RE.test(errorMessage);
+}
 
 export function fnv1aHash32(input: string): number {
 	let hash = 0x811c9dc5;
@@ -110,11 +128,13 @@ export function resolveRelayKeyContour(
 	kind: AiGatewayRequestKind,
 	model: string,
 ): RelayKeyContour {
+	const lowerModel = model.trim().toLowerCase();
 	if (kind === "decisions") return "decisions";
 	if (kind === "audio") return "audio";
 	if (kind === "embeddings") return "embeddings";
-	if (kind === "gemini_native" && model.trim().toLowerCase().includes("-tts")) {
-		return "tts";
+	if (kind === "gemini_native") {
+		if (lowerModel.includes("-tts")) return "tts";
+		if (lowerModel.includes("transcribe")) return "audio";
 	}
 	return "text_vision";
 }
@@ -499,12 +519,16 @@ export class RelayProviderKeyPool {
 			return;
 		}
 
-		// 402 = exhausted credit balance on this specific key (24h, NEVER bans model!)
-		if (status === 402) {
+		// 402 or 403 budget/quota exhaustion (e.g. OpenRouter "Workspace daily budget exceeded") =
+		// immediately cool down this key globally to prevent retry-storms across models/contours
+		// (must precede Cloptima allowlist check so exhausted keys never churn other models).
+		if (status === 402 || isBudgetOrQuotaExceeded403(status, input.errorMessage)) {
+			const isDailyBudget = status === 403 && /daily/i.test(input.errorMessage ?? "");
+			const cdMs = isDailyBudget ? DAILY_BUDGET_403_COOLDOWN_MS : CREDIT_402_COOLDOWN_MS;
 			this.globalKeyCooldowns.set(
 				`${input.provider}::${keyHash}`,
-				nowMs + CREDIT_402_COOLDOWN_MS,
-				CREDIT_402_COOLDOWN_MS,
+				nowMs + cdMs,
+				cdMs,
 			);
 			return;
 		}

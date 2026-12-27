@@ -180,7 +180,7 @@ describe("loadAdditionalServerEnv", () => {
 		assert.strictEqual(loaded.filter((f) => f === path.resolve(envB)).length, 1);
 	});
 
-	test("blocks MODULAR_/CLOPTIMA_/DL_NEW_/KEENABLE_/TAVILY_/AGENTROUTER_ keys when isolateProviderKeys is enabled", () => {
+	test("blocks MODULAR_/CLOPTIMA_/DL_NEW_/KEENABLE_/TAVILY_/AGENTROUTER_ and RF provider keys when isolateProviderKeys is enabled", () => {
 		delete process.env.DENTE_ALLOW_TEST_ENV_FILES;
 		const envFile = path.join(TEST_DIR, ".env.isolated-check");
 		fs.writeFileSync(
@@ -192,6 +192,15 @@ describe("loadAdditionalServerEnv", () => {
 				"KEENABLE_API_KEYS=keen_blocked_001",
 				"TAVILY_API_KEY=tvly-blocked-001",
 				"AGENTROUTER_API_KEYS=sk-ar-blocked-001",
+				"YANDEX_API_KEY=yandex-blocked-001",
+				"GIGACHAT_API_KEY=gigachat-blocked-001",
+				"SALUTESPEECH_API_KEY=salute-blocked-001",
+				"GROQ_API_KEY=gsk_blocked_001",
+				"OPENROUTER_API_KEY=sk-or-v1-blocked-001",
+				"DENTAL_DADATA_API_KEY=dadata-blocked-001",
+				"DENTAL_SPEECH_POLISH_API_KEY=polish-blocked-001",
+				"DENTAL_LOCAL_WHISPER_API_KEY=local-whisper-blocked-001",
+				"DENTAL_VOSK_API_KEY=vosk-blocked-001",
 				"SAFE_APP_FLAG=allowed_val",
 			].join("\n"),
 		);
@@ -204,7 +213,43 @@ describe("loadAdditionalServerEnv", () => {
 		assert.strictEqual(process.env.KEENABLE_API_KEYS, undefined);
 		assert.strictEqual(process.env.TAVILY_API_KEY, undefined);
 		assert.strictEqual(process.env.AGENTROUTER_API_KEYS, undefined);
+		assert.strictEqual(process.env.YANDEX_API_KEY, undefined);
+		assert.strictEqual(process.env.GIGACHAT_API_KEY, undefined);
+		assert.strictEqual(process.env.SALUTESPEECH_API_KEY, undefined);
+		assert.strictEqual(process.env.GROQ_API_KEY, undefined);
+		assert.strictEqual(process.env.OPENROUTER_API_KEY, undefined);
+		assert.strictEqual(process.env.DENTAL_DADATA_API_KEY, undefined);
+		assert.strictEqual(process.env.DENTAL_SPEECH_POLISH_API_KEY, undefined);
+		assert.strictEqual(process.env.DENTAL_LOCAL_WHISPER_API_KEY, undefined);
+		assert.strictEqual(process.env.DENTAL_VOSK_API_KEY, undefined);
 		assert.strictEqual(process.env.SAFE_APP_FLAG, "allowed_val");
+	});
+
+	test("merges MODULAR_/CLOPTIMA_/DL_NEW_/KEENABLE_/AGENTROUTER_ list env aliases", () => {
+		process.env.MODULAR_API_KEYS = "sk-mod-1";
+		process.env.CLOPTIMA_AI_TOKENS = "clop_vk_1";
+		process.env.DL_NEW_API_KEYS = "dl_sk_1";
+		process.env.KEENABLE_API_KEYS = "keen_1";
+		process.env.AGENTROUTER_API_KEYS = "sk-ar-1";
+		const envFile = path.join(TEST_DIR, ".env.merge-aliases");
+		fs.writeFileSync(
+			envFile,
+			[
+				"MODULAR_API_KEYS=sk-mod-2,sk-mod-1",
+				"CLOPTIMA_AI_TOKENS=clop_vk_2",
+				"DL_NEW_API_KEYS=dl_sk_2",
+				"KEENABLE_API_KEYS=keen_2",
+				"AGENTROUTER_API_KEYS=sk-ar-2",
+			].join("\n"),
+		);
+		process.env.DENTAL_ENV_FILE = envFile;
+		loadAdditionalServerEnv();
+
+		assert.strictEqual(process.env.MODULAR_API_KEYS, "sk-mod-1,sk-mod-2");
+		assert.strictEqual(process.env.CLOPTIMA_AI_TOKENS, "clop_vk_1,clop_vk_2");
+		assert.strictEqual(process.env.DL_NEW_API_KEYS, "dl_sk_1,dl_sk_2");
+		assert.strictEqual(process.env.KEENABLE_API_KEYS, "keen_1,keen_2");
+		assert.strictEqual(process.env.AGENTROUTER_API_KEYS, "sk-ar-1,sk-ar-2");
 	});
 });
 

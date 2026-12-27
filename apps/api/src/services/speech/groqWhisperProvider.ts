@@ -96,6 +96,15 @@ export async function transcribeWithGroqWhisper(options: GroqWhisperOptions): Pr
 		};
 	}
 
+	// Groq Whisper hard limit is 25 MB (24 MB safety cap per 08S §1.1)
+	const maxGroqAudioBytes = 24 * 1024 * 1024;
+	if (audioBuf.byteLength > maxGroqAudioBytes) {
+		throw new SpeechProviderRequestError(
+			`Аудиозапись (${Math.ceil(audioBuf.byteLength / 1024 / 1024)} МБ) превышает лимит Groq Whisper (24 МБ).`,
+			{ statusCode: 413, retryable: false },
+		);
+	}
+
 	const mimeType = options.mimeType || "audio/wav";
 	const language = options.language || "ru";
 	const model =

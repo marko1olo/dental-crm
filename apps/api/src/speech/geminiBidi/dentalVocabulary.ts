@@ -111,6 +111,7 @@ export const DENTAL_804N_TERMS: readonly string[] = [
 
 /**
  * Builds the dental system instruction with mandatory and specialized speech biasing terms.
+ * Clean Russian clinical copy (no Order 804n/043/y jargon leaking into user-facing transcript context).
  */
 export function buildDentalBidiSystemInstruction(
 	specialty?: DentalSpecialty | null,

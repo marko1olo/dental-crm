@@ -435,7 +435,7 @@ export async function synthesizeWithGeminiTts(
 					cooldownPool.recordHttpStatusFailure(model, "sealed-relay", 404);
 					continue;
 				}
-				if (res.status === 401 || res.status === 403 || res.status === 429) {
+				if (res.status === 401 || res.status === 402 || res.status === 403 || res.status === 429) {
 					if (res.status === 429) {
 						cooldownPool.tripGlobalCooldown();
 						return {

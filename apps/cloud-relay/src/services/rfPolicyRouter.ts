@@ -194,6 +194,8 @@ export const DEFAULT_ALLOWED_MODELS: ReadonlySet<string> = new Set<string>([
 	"gemini-3.7-flash",
 	"gemini-3.5-transcribe",
 	"gemini-3.5-transcribe-live",
+	"gemini-transcribe-1",
+	"gemini-transcribe-live-1",
 	"gemini-decision-2",
 	"gemini-decision-1",
 	"gemini-3.8-flash-tts",

@@ -407,11 +407,11 @@ describe("Wave LLM-4 Clinical TTS Backend (6G)", () => {
 		// Generic phrase -> 1st call fetches, 2nd call hits cache
 		const g1 = await synthesizeClinicalSpeech(
 			{ text: "План лечения обновлён.", privacyMode: "anonymized_cloud" },
-			{ keys: TEST_KEYS, cooldownPool: pool, cache, fetchFn: okFetch },
+			{ keys: TEST_KEYS, cooldownPool: pool, cache, fetchFn: okFetch, allowDirectFallback: true },
 		);
 		const g2 = await synthesizeClinicalSpeech(
 			{ text: "План лечения обновлён.", privacyMode: "anonymized_cloud" },
-			{ keys: TEST_KEYS, cooldownPool: pool, cache, fetchFn: okFetch },
+			{ keys: TEST_KEYS, cooldownPool: pool, cache, fetchFn: okFetch, allowDirectFallback: true },
 		);
 		assert.equal(g1.kind, "audio");
 		assert.equal(g2.kind, "audio");
@@ -421,14 +421,25 @@ describe("Wave LLM-4 Clinical TTS Backend (6G)", () => {
 		}
 		assert.equal(fetchCount, 1, "Generic phrase must be served from BoundedTtlMap cache on 2nd call");
 
+		// rf_only MUST NOT serve foreign Gemini TTS cache entry even for the exact same generic phrase!
+		const rfCacheAttempt = await synthesizeClinicalSpeech(
+			{ text: "План лечения обновлён.", privacyMode: "rf_only" },
+			{ keys: TEST_KEYS, cooldownPool: pool, cache, fetchFn: okFetch, allowDirectFallback: true },
+		);
+		assert.equal(rfCacheAttempt.kind, "client_synthesis");
+		if (rfCacheAttempt.kind === "client_synthesis") {
+			assert.equal(rfCacheAttempt.reason, "rf_only_mode");
+		}
+		assert.equal(fetchCount, 1, "rf_only must not trigger any outbound Google fetch");
+
 		// PHI phrase -> NEVER cached (both calls fetch, cache size stays 1)
 		const p1 = await synthesizeClinicalSpeech(
 			{ text: "Записал пациента Иванов Иван Петрович на осмотр.", privacyMode: "anonymized_cloud" },
-			{ keys: TEST_KEYS, cooldownPool: pool, cache, fetchFn: okFetch },
+			{ keys: TEST_KEYS, cooldownPool: pool, cache, fetchFn: okFetch, allowDirectFallback: true },
 		);
 		const p2 = await synthesizeClinicalSpeech(
 			{ text: "Записал пациента Иванов Иван Петрович на осмотр.", privacyMode: "anonymized_cloud" },
-			{ keys: TEST_KEYS, cooldownPool: pool, cache, fetchFn: okFetch },
+			{ keys: TEST_KEYS, cooldownPool: pool, cache, fetchFn: okFetch, allowDirectFallback: true },
 		);
 		assert.equal(p1.kind, "audio");
 		assert.equal(p2.kind, "audio");

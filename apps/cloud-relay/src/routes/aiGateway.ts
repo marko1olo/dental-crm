@@ -31,6 +31,7 @@ import {
 import {
 	buildProviderAuthHeader,
 	collectRelayProviderKeys,
+	isBudgetOrQuotaExceeded403,
 	normalizeCloptimaModelName,
 	RelayProviderKeyPool,
 	resolveRelayKeyContour,
@@ -1511,6 +1512,7 @@ export class AiGatewayRouter {
 								status >= 500 ||
 								isCloptimaAllowlistMiss;
 
+							const errText = errBuf.toString("utf8");
 							if (attempt.key && isRetryableKeyStatus) {
 								this.keyPool.noteFailure({
 									provider: attempt.provider,
@@ -1519,6 +1521,7 @@ export class AiGatewayRouter {
 									key: attempt.key,
 									statusCode: status,
 									retryAfterHeader,
+									errorMessage: errText.slice(0, 1024),
 								});
 							}
 
@@ -1550,9 +1553,40 @@ export class AiGatewayRouter {
 								continue;
 							}
 
+							const isBudgetErr =
+								status === 402 || isBudgetOrQuotaExceeded403(status, errText);
+							const leaksInternalVendor =
+								/litellm|openrouterexception|traceback \(most recent call last\)/i.test(
+									errText,
+								);
+							const maskedErrText = maskKeysInText(errText);
+							const shouldSanitizeBody =
+								isBudgetErr || leaksInternalVendor || maskedErrText !== errText;
+							const outgoingErrBuf = shouldSanitizeBody
+								? Buffer.from(
+										JSON.stringify({
+											ok: false,
+											error: {
+												code: isBudgetErr
+													? "UPSTREAM_BUDGET_EXCEEDED"
+													: "UPSTREAM_ERROR",
+												message: isBudgetErr
+													? "Лимит бюджета внешнего провайдера ИИ исчерпан. Повторите запрос позже или переключите модель."
+													: "Внешний сервис ИИ временно недоступен. Повторите запрос.",
+												serverNowIso: authResult.serverNowIso,
+												retryable: status === 429 || status >= 500,
+											},
+										}),
+										"utf8",
+									)
+								: errBuf;
+							const outgoingContentType = shouldSanitizeBody
+								? "application/json; charset=utf-8"
+								: upstreamCt;
+
 							const extraRespHeaders: Record<string, string> = {
-								"content-type": upstreamCt,
-								"content-length": String(errBuf.byteLength),
+								"content-type": outgoingContentType,
+								"content-length": String(outgoingErrBuf.byteLength),
 								"x-dente-server-time": authResult.serverNowIso,
 								"x-dente-upstream-provider": attempt.provider,
 								"cache-control": "no-store",
@@ -1562,7 +1596,7 @@ export class AiGatewayRouter {
 							}
 							if (!res.headersSent && !res.destroyed) {
 								res.writeHead(status, extraRespHeaders);
-								res.end(errBuf);
+								res.end(outgoingErrBuf);
 							}
 							this.logger.warn(
 								{

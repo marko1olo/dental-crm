@@ -41,7 +41,7 @@ describe("SpeechLive Fastify Routes (/api/v1/speech/live)", () => {
 			assert.equal(body.routing, undefined, "Non-admin role must not see internal routing");
 			assert.equal(body.endpoint, undefined, "Non-admin role must not see internal endpoint");
 			assert.equal(body.proxy, undefined, "Non-admin role must not see proxy topology");
-			assert.ok(body.model.includes("gemini-3.5-transcribe-live"));
+			assert.ok(body.model.includes("gemini-transcribe-live-1"));
 			assert.ok(typeof body.keyPool === "object");
 			assert.ok(body.dentalVocabularyTermsCount > 20);
 

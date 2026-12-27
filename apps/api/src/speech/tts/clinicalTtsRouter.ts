@@ -255,8 +255,14 @@ export async function synthesizeClinicalSpeech(
 		};
 	}
 
+	// Do NOT emit a phantom `local_piper` claim when no local synthesizer is actually wired.
+	// When cloud relay cannot synthesize audio (or clinic runs rf_only/disabled), return an
+	// honest structured client_synthesis fallback so client uses native speechSynthesis only as last resort.
 	const cache = deps.cache ?? sharedZeroPhiTtsCache;
-	const cacheEligible = isTtsCacheEligible(input.text, spokenText);
+	// 152-FZ Hard Gate: in `rf_only`, foreign Gemini TTS cache entries and API calls MUST NEVER be used.
+	// Return cached audio only for anonymized_cloud mode unless an explicit RF/local synthesizer is injected.
+	const cacheEligible =
+		input.privacyMode !== "rf_only" && isTtsCacheEligible(input.text, spokenText);
 	const cacheKey = cacheEligible
 		? buildTtsCacheKey({ voice, lang, speed, spokenText })
 		: null;
@@ -270,7 +276,7 @@ export async function synthesizeClinicalSpeech(
 				audioBuffer: hit,
 				mimeType: "audio/wav",
 				spokenText,
-				provider: input.privacyMode === "rf_only" ? "local_piper" : "gemini_tts",
+				provider: "gemini_tts",
 				model: "cache",
 				voice,
 				cached: true,
@@ -278,7 +284,8 @@ export async function synthesizeClinicalSpeech(
 		}
 	}
 
-	// Stage 1 (local offline synthesizer via AsyncMutex — also sole allowed engine in rf_only)
+	// Optional injected synthesizer (kept purely for DI / future RF server TTS adapter;
+	// never advertised or promised in rf_only responses when absent)
 	const localSynth = deps.localSynthesizer;
 	if (localSynth && input.privacyMode === "rf_only") {
 		const mutex = deps.localMutex ?? sharedLocalTtsMutex;

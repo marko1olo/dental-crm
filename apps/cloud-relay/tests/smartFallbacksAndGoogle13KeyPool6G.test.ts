@@ -785,4 +785,121 @@ describe("Smart Fallbacks, 13-Key Google Pool & Cloptima Asymmetry (6G)", () => 
 			await server.stop();
 		}
 	});
+
+	it("9. Classifies OpenRouter HTTP 403 daily budget exceeded as global key cooldown and strips raw litellm/OpenrouterException JSON", async () => {
+		const clinicKeys = generateEd25519KeyPair();
+		const orK1 = "sk-or-v1-synthBudgetExhaustedKey0000111122223333";
+		const server = createCloudRelayServer({
+			controlPlaneEnabled: false,
+			silentLogs: true,
+			aiGateway: {
+				auth: {
+					licenses: [
+						{
+							licenseId: "lic-or-budget",
+							orgId: "org-or-budget",
+							publicKeyPem: clinicKeys.publicKeyPem,
+							planTier: "clinic_pro",
+							dataResidency: "standard",
+						},
+					],
+				},
+				providerKeys: {
+					openrouterApiKey: orK1,
+				},
+				upstreamFetch: async () =>
+					new Response(
+						JSON.stringify({
+							error: {
+								message: `litellm.APIError: OpenrouterException - Workspace daily budget of $7000.00 exceeded. key=${orK1}`,
+							},
+						}),
+						{ status: 403, headers: { "content-type": "application/json" } },
+					),
+			},
+		});
+		const addr = await server.start();
+		try {
+			const buf = Buffer.from(
+				JSON.stringify({
+					model: "qwen/qwen3.5-flash",
+					provider: "openrouter",
+					messages: [{ role: "user", content: "Тест бюджета" }],
+				}),
+				"utf8",
+			);
+			const sig = signAiGatewayHttpRequest({
+				licenseId: "lic-or-budget",
+				privateKeyPem: clinicKeys.privateKeyPem,
+				method: "POST",
+				path: "/ai-gateway/v1/chat/completions",
+				bodyBuffer: buf,
+			});
+			const res = await fetch(`http://${addr.host}:${addr.port}/ai-gateway/v1/chat/completions`, {
+				method: "POST",
+				headers: { "content-type": "application/json", ...sig },
+				body: buf,
+			});
+			assert.equal(res.status, 403);
+			const bodyText = await res.text();
+			assert.equal(/litellm|openrouterexception|synthBudgetExhaustedKey/i.test(bodyText), false);
+			const parsed = JSON.parse(bodyText) as { error?: { code?: string; message?: string } };
+			assert.equal(parsed.error?.code, "UPSTREAM_BUDGET_EXCEEDED");
+			assert.equal(
+				server.aiGateway.keyPool.isKeyCoolingDown("openrouter", "text_vision", "moonshotai/kimi-k2", orK1),
+				true,
+				"HTTP 403 daily budget exceeded must cool down the key across ALL models/contours",
+			);
+		} finally {
+			await server.stop();
+		}
+	});
+
+	it("10. Rejects disallowed model IDs on /ws/gemini-live with close 1008 MODEL_NOT_ALLOWED before opening upstream WS", async () => {
+		const sessionKeys = generateEd25519KeyPair();
+		let upstreamConnections = 0;
+		const server = createCloudRelayServer({
+			controlPlaneEnabled: false,
+			silentLogs: true,
+			aiGateway: {
+				auth: { sessionTokenPublicKeys: { k1: sessionKeys.publicKeyPem } },
+				providerKeys: { geminiApiKeys: [SYNTH_GOOGLE_13[0] ?? ""] },
+			},
+			geminiLive: {
+				createUpstreamWs: () => {
+					upstreamConnections += 1;
+					throw new Error("Must never open upstream WS for disallowed model");
+				},
+			},
+		});
+		const addr = await server.start();
+		try {
+			const token = signGatewaySessionToken({
+				claims: {
+					sub: "doc-ws-allow",
+					orgId: "org-ws-allow",
+					licenseId: "lic-ws-allow",
+					deviceId: "dev-1",
+					planTier: "clinic_pro",
+					dataResidency: "standard",
+					kid: "k1",
+				},
+				privateKeyPem: sessionKeys.privateKeyPem,
+				ttlSec: 60,
+			});
+			const closeEvent = await new Promise<{ code: number; reason: string }>((resolve, reject) => {
+				const ws = new WebSocket(
+					`ws://${addr.host}:${addr.port}/ws/gemini-live?model=gemini-unlisted-bad-model`,
+					{ headers: { authorization: `Bearer ${token}` } },
+				);
+				ws.once("close", (code, reason) => resolve({ code, reason: reason.toString("utf8") }));
+				ws.once("error", reject);
+			});
+			assert.equal(closeEvent.code, 1008);
+			assert.equal(closeEvent.reason, "MODEL_NOT_ALLOWED");
+			assert.equal(upstreamConnections, 0);
+		} finally {
+			await server.stop();
+		}
+	});
 });

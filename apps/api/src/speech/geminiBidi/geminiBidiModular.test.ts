@@ -38,11 +38,11 @@ describe("geminiBidi Modular Domain Architecture", () => {
 				DEFAULT_GEMINI_BIDI_ENDPOINT,
 				"wss://generativelanguage.googleapis.com/ws/google.ai.generativelanguage.v1beta.GenerativeService.BidiGenerateContent",
 			);
-			assert.equal(
-				DEFAULT_GEMINI_BIDI_MODEL,
-				"models/gemini-3.5-transcribe-live",
-			);
-			assert.equal(DEFAULT_SAMPLE_RATE, 16000);
+		assert.equal(
+			DEFAULT_GEMINI_BIDI_MODEL,
+			"models/gemini-transcribe-live-1",
+		);
+		assert.equal(DEFAULT_SAMPLE_RATE, 16000);
 			assert.equal(DEFAULT_MIME_TYPE, "audio/pcm;rate=16000");
 			assert.equal(DEFAULT_MAX_BIDI_BUFFER_BYTES, 8 * 1024 * 1024);
 			assert.equal(MAX_SINGLE_AUDIO_CHUNK_BYTES, 2 * 1024 * 1024);
@@ -414,6 +414,119 @@ describe("geminiBidi Modular Domain Architecture", () => {
 			bridge.close();
 			await new Promise<void>((resolve) => setImmediate(resolve));
 			assert.equal(releaseCalled, 1);
+		});
+		it("falls back automatically from Transcribe Live 1 to gemini-3.5-transcribe-live on 404/unsupported error, ignores thought:true, and emits safe Russian errors", async () => {
+			const createdSockets: Array<{
+				socket: EventEmitter & SpeechWebSocketLike;
+				sentFrames: string[];
+			}> = [];
+			const createFakeSocket = (): SpeechWebSocketLike => {
+				const emitter = new EventEmitter();
+				const sentFrames: string[] = [];
+				const sock = Object.assign(emitter, {
+					readyState: 1,
+					send(data: string, cb?: (err?: Error) => void) {
+						sentFrames.push(data);
+						cb?.();
+					},
+					close() {
+						sock.readyState = 3;
+					},
+					removeAllListeners: () => {
+						emitter.removeAllListeners();
+						return sock;
+					},
+				}) as EventEmitter & SpeechWebSocketLike;
+				createdSockets.push({ socket: sock, sentFrames });
+				return sock;
+			};
+
+			const bridge = new GeminiBidiBridge({
+				apiKey: "AQ.SynthFallbackKey0000111122223333444455556666",
+				skipOutboundGuard: true,
+				maxRetryAttempts: 0,
+				wsFactory: () => createFakeSocket(),
+			});
+			const fallbackEvents: Array<{ previousModel: string; nextModel: string }> = [];
+			const errorMessages: string[] = [];
+			bridge.on("model_fallback", (ev: { previousModel: string; nextModel: string }) => {
+				fallbackEvents.push(ev);
+			});
+			bridge.on("error", (err: Error) => {
+				errorMessages.push(err.message);
+			});
+
+			const connPromise = bridge.connect();
+			const first = createdSockets[0];
+			assert.ok(first);
+			first.socket.emit("open");
+			await connPromise;
+
+			const setup1 = JSON.parse(first.sentFrames[0] ?? "{}") as { setup?: { model?: string } };
+			assert.equal(setup1.setup?.model, "models/gemini-transcribe-live-1");
+
+			// Simulate 404 unsupported model error from server -> must fall back to gemini-3.5-transcribe-live
+			first.socket.emit(
+				"message",
+				JSON.stringify({
+					error: {
+						code: 404,
+						status: "NOT_FOUND",
+						message: "models/gemini-transcribe-live-1 is not found for BidiGenerateContent",
+					},
+				}),
+			);
+			await new Promise<void>((resolve) => setImmediate(resolve));
+
+			assert.equal(fallbackEvents.length, 1);
+			assert.equal(fallbackEvents[0]?.previousModel, "models/gemini-transcribe-live-1");
+			assert.equal(fallbackEvents[0]?.nextModel, "models/gemini-3.5-transcribe-live");
+			assert.equal(bridge.activeModel, "models/gemini-3.5-transcribe-live");
+			assert.equal(createdSockets.length, 2);
+
+			const second = createdSockets[1];
+			assert.ok(second);
+			second.socket.emit("open");
+			await new Promise<void>((resolve) => setImmediate(resolve));
+			const setup2 = JSON.parse(second.sentFrames[0] ?? "{}") as { setup?: { model?: string } };
+			assert.equal(setup2.setup?.model, "models/gemini-3.5-transcribe-live");
+			second.socket.emit("message", JSON.stringify({ setupComplete: {} }));
+
+			// Verify thought:true transcripts and modelTurn.parts are strictly ignored
+			const thoughtsParsed = parseBidiServerMessage(
+				JSON.stringify({
+					serverContent: {
+						inputTranscription: { text: "internal reasoning", thought: true },
+					},
+				}),
+			);
+			assert.equal(thoughtsParsed?.transcript, undefined);
+
+			const modelTurnParsed = parseBidiServerMessage(
+				JSON.stringify({
+					serverContent: {
+						modelTurn: { parts: [{ text: "internal", thought: true }] },
+					},
+				}),
+			);
+			assert.equal(modelTurnParsed, null);
+
+			// Non-model error must be emitted as safe Russian message without raw secrets/ECONNREFUSED
+			second.socket.emit(
+				"message",
+				JSON.stringify({
+					error: {
+						code: 500,
+						status: "INTERNAL",
+						message: "ECONNREFUSED key=AQ.SynthFallbackKey0000111122223333444455556666",
+					},
+				}),
+			);
+			assert.equal(errorMessages.length, 1);
+			assert.equal(errorMessages[0]?.includes("AQ."), false);
+			assert.equal(errorMessages[0]?.includes("ECONNREFUSED"), false);
+			assert.match(errorMessages[0] ?? "", /Нет устойчивого соединения/);
+			bridge.close();
 		});
 	});
 });

@@ -36,6 +36,7 @@ import {
 	DEFAULT_GEMINI_BIDI_MODEL,
 	DEFAULT_MAX_BIDI_BUFFER_BYTES,
 	DEFAULT_SAMPLE_RATE,
+	GEMINI_BIDI_MODEL_CASCADE,
 	type GeminiBidiBridgeOptions,
 	type GeminiBidiGoAwayEvent,
 	type GeminiBidiParsedMessage,
@@ -47,6 +48,7 @@ import {
 	buildSealedSpeechAuthHeaders,
 	resolveSpeechGeminiLiveWsEndpoint,
 } from "../speechGatewayResolver.js";
+import { sanitizeProviderErrorMessage } from "../keys/keyHashing.js";
 import { createApiLogger, safeLogError } from "../../observability/logger.js";
 
 const logger = createApiLogger("geminiBidiBridge");
@@ -97,6 +99,21 @@ const bidiServerMessageSchema = z
 			.object({
 				turnComplete: z.boolean().optional(),
 				interrupted: z.boolean().optional(),
+				modelTurn: z
+					.object({
+						parts: z
+							.array(
+								z
+									.object({
+										text: z.string().optional(),
+										thought: z.boolean().optional(),
+									})
+									.passthrough(),
+							)
+							.optional(),
+					})
+					.passthrough()
+					.optional(),
 				interimInputTranscription: z
 					.object({ text: z.string().optional() })
 					.passthrough()
@@ -203,10 +220,11 @@ export function parseBidiServerMessage(
 			const isTurnComplete = Boolean(serverContent.turnComplete);
 			const isInterrupted = serverContent.interrupted === true;
 
-			// 1. Interim user input transcription
+			// 1. Interim user input transcription (ignore thought: true payloads)
 			if (
 				serverContent.interimInputTranscription &&
-				typeof serverContent.interimInputTranscription.text === "string"
+				typeof serverContent.interimInputTranscription.text === "string" &&
+				Reflect.get(serverContent.interimInputTranscription, "thought") !== true
 			) {
 				const text = serverContent.interimInputTranscription.text;
 				return {
@@ -223,10 +241,11 @@ export function parseBidiServerMessage(
 				};
 			}
 
-			// 2. Finalized user input transcription
+			// 2. Finalized user input transcription (ignore thought: true payloads)
 			if (
 				serverContent.inputTranscription &&
-				typeof serverContent.inputTranscription.text === "string"
+				typeof serverContent.inputTranscription.text === "string" &&
+				Reflect.get(serverContent.inputTranscription, "thought") !== true
 			) {
 				const text = serverContent.inputTranscription.text;
 				return {
@@ -310,11 +329,66 @@ export function isBidiKeyRotationError(
 }
 
 /**
- * GeminiBidiBridge manages a resilient, live bidirectional connection to Google Gemini 3.5 Transcribe Live,
+ * Checks if a close code or error indicates unsupported/deprecated model (triggers Live 1 -> 3.5 fallback).
+ */
+export function isBidiModelUnsupportedError(
+	codeOrError:
+		| number
+		| {
+				code?: number | undefined;
+				status?: string | undefined;
+				message?: string | undefined;
+		  },
+): boolean {
+	if (typeof codeOrError === "number") {
+		return codeOrError === 404 || codeOrError === 410;
+	}
+	const code = codeOrError.code;
+	const status = (codeOrError.status || "").toUpperCase();
+	const msg = (codeOrError.message || "").toLowerCase();
+	if (code === 404 || code === 410 || status === "NOT_FOUND") {
+		return true;
+	}
+	if (code === 1008 || code === 1007 || code === 400 || status === "INVALID_ARGUMENT") {
+		return /not found|unsupported|unknown model|model.*not.*available|does not exist|not supported for bidi/i.test(
+			msg,
+		);
+	}
+	return /model.*(?:not found|not supported|unsupported|does not exist|not available)|publishers\/google\/models.*404/i.test(
+		msg,
+	);
+}
+
+/**
+ * Formats provider/network errors into safe Russian clinician-friendly messages (no secrets, URLs, or ECONNREFUSED).
+ */
+export function formatBidiErrorRu(rawMessage: string): string {
+	const scrubbed = sanitizeProviderErrorMessage(rawMessage);
+	const lower = scrubbed.toLowerCase();
+	if (/429|quota|resource_exhausted|rate limit/.test(lower)) {
+		return "Сервис распознавания речи временно перегружен. Повторите диктовку через минуту.";
+	}
+	if (/401|403|unauthenticated|permission_denied|invalid api key|key not valid/.test(lower)) {
+		return "Не удалось подтвердить доступ к сервису распознавания речи. Проверьте настройки подключения.";
+	}
+	if (/404|not found|unsupported|unknown model/.test(lower)) {
+		return "Выбранная модель потокового распознавания недоступна. Пробуем резервный режим.";
+	}
+	if (/econnrefused|enotfound|etimedout|timeout|socket|network|1006|1011|503|502/.test(lower)) {
+		return "Нет устойчивого соединения с сервисом распознавания речи. Повторите попытку.";
+	}
+	return "Сбой потокового распознавания речи. Проверьте микрофон и повторите попытку.";
+}
+
+/**
+ * GeminiBidiBridge manages a resilient, live bidirectional connection to Google Gemini Transcribe Live
+ * (`gemini-transcribe-live-1` with automatic 404/unsupported fallback to `gemini-3.5-transcribe-live`),
  * handling audio streaming, transcript dispatching, SOCKS5 proxy tunneling, and automatic key rotation.
  */
 export class GeminiBidiBridge extends EventEmitter {
 	private readonly options: GeminiBidiBridgeOptions;
+	private readonly modelCascade: readonly string[];
+	private modelCascadeIndex = 0;
 	private currentKey: SpeechProviderKeyCandidate | null = null;
 	private readonly triedFingerprints = new Set<string>();
 	private ws: SpeechWebSocketLike | null = null;
@@ -334,15 +408,20 @@ export class GeminiBidiBridge extends EventEmitter {
 	private sessionResumeHandle: string | null = null;
 	private lastUsageMetadata: GeminiBidiUsageMetadata | null = null;
 	private isResumingFromGoAway = false;
+	private isFallingBackModel = false;
 
 	constructor(options: GeminiBidiBridgeOptions = {}) {
 		super();
+		const explicitModel =
+			options.model ||
+			process.env.GEMINI_BIDI_MODEL ||
+			process.env.GEMINI_LIVE_STT_MODEL ||
+			"";
+		this.modelCascade = explicitModel
+			? Array.from(new Set([explicitModel, ...GEMINI_BIDI_MODEL_CASCADE]))
+			: [...GEMINI_BIDI_MODEL_CASCADE];
+		const initialModel = this.modelCascade[0] ?? DEFAULT_GEMINI_BIDI_MODEL;
 		this.options = {
-			model:
-				options.model ||
-				process.env.GEMINI_BIDI_MODEL ||
-				process.env.GEMINI_LIVE_STT_MODEL ||
-				DEFAULT_GEMINI_BIDI_MODEL,
 			endpoint:
 				options.endpoint ||
 				process.env.GEMINI_BIDI_WS_ENDPOINT ||
@@ -350,6 +429,7 @@ export class GeminiBidiBridge extends EventEmitter {
 			sampleRate: options.sampleRate || DEFAULT_SAMPLE_RATE,
 			providerId: options.providerId || "google_speech",
 			...options,
+			model: initialModel,
 		};
 
 		const provider = this.options.providerId || "google_speech";
@@ -360,6 +440,10 @@ export class GeminiBidiBridge extends EventEmitter {
 		const maxBufferBytes =
 			options.maxBufferSizeBytes ?? DEFAULT_MAX_BIDI_BUFFER_BYTES;
 		this.streamer = new BidiAudioStreamer(maxBufferBytes);
+	}
+
+	public get activeModel(): string {
+		return this.modelCascade[this.modelCascadeIndex] ?? this.options.model ?? DEFAULT_GEMINI_BIDI_MODEL;
 	}
 
 	public get activeKeyFingerprint(): string | null {
@@ -416,7 +500,7 @@ export class GeminiBidiBridge extends EventEmitter {
 					organizationId: orgId,
 					userId: this.options.userId ?? null,
 					provider: "google",
-					model: this.options.model || DEFAULT_GEMINI_BIDI_MODEL,
+					model: this.activeModel,
 					baseUrl: endpointStr,
 					feature: "speech_live_bidi",
 					privacyModeOverride: this.options.privacyModeOverride,
@@ -465,7 +549,7 @@ export class GeminiBidiBridge extends EventEmitter {
 					organizationId: guard.organizationId,
 					userId: guard.userId,
 					provider: "google",
-					model: this.options.model || DEFAULT_GEMINI_BIDI_MODEL,
+					model: this.activeModel,
 					feature: "speech_live_bidi",
 					privacyMode: guard.policy.privacyMode,
 					isByok: guard.isByok,
@@ -562,7 +646,7 @@ export class GeminiBidiBridge extends EventEmitter {
 				// Send Setup Frame immediately upon opening
 				try {
 					const setupPayload = buildBidiSetupFrame({
-						model: this.options.model,
+						model: this.activeModel,
 						specialty: this.options.specialty,
 						customTerms: this.options.customTerms,
 						resumeHandle: this.sessionResumeHandle,
@@ -619,15 +703,22 @@ export class GeminiBidiBridge extends EventEmitter {
 
 		if (parsed.error) {
 			const { code, message, status } = parsed.error;
+			if (isBidiModelUnsupportedError({ code, message, status })) {
+				if (this.fallbackToNextModel(sanitizeProviderErrorMessage(message))) {
+					return;
+				}
+			}
 			if (isBidiKeyRotationError({ code, message, status })) {
 				this.rotateKeyAndReconnect(
 					new Error(
-						`Gemini Live Error ${code} (${status || "UNKNOWN"}): ${message}`,
+						sanitizeProviderErrorMessage(
+							`Gemini Live Error ${code} (${status || "UNKNOWN"}): ${message}`,
+						),
 					),
 				);
 				return;
 			}
-			this.safeEmitError(new Error(`[Gemini Live STT ${code}]: ${message}`));
+			this.safeEmitError(new Error(formatBidiErrorRu(`${code} ${message}`)));
 			return;
 		}
 
@@ -740,11 +831,22 @@ export class GeminiBidiBridge extends EventEmitter {
 			return;
 		}
 
+		// Fallback from Transcribe Live 1 -> gemini-3.5-transcribe-live when server closes with 404/unsupported
+		if (
+			!this.isSetupDone &&
+			isBidiModelUnsupportedError({ code, message: reason }) &&
+			this.fallbackToNextModel(sanitizeProviderErrorMessage(reason))
+		) {
+			return;
+		}
+
 		// Check if close code indicates key rejection (e.g. 1008 policy violation / auth)
 		if (isBidiKeyRotationError(code)) {
 			this.rotateKeyAndReconnect(
 				new Error(
-					`WebSocket closed with auth/quota rejection code ${code}: ${reason}`,
+					sanitizeProviderErrorMessage(
+						`WebSocket closed with auth/quota rejection code ${code}: ${reason}`,
+					),
 				),
 			);
 			return;
@@ -845,6 +947,60 @@ export class GeminiBidiBridge extends EventEmitter {
 			}
 		}, 800);
 		this.reconnectTimer.unref?.();
+	}
+
+	private fallbackToNextModel(reason: string): boolean {
+		if (this.isClosed || this.isFallingBackModel) return false;
+		const nextIndex = this.modelCascadeIndex + 1;
+		const nextModel = this.modelCascade[nextIndex];
+		if (!nextModel) return false;
+
+		const previousModel = this.activeModel;
+		this.modelCascadeIndex = nextIndex;
+		this.isFallingBackModel = true;
+		this.sessionResumeHandle = null;
+		this.isConnected = false;
+		this.isSetupDone = false;
+		this.clearReconnectTimer();
+
+		const oldSocket = this.ws;
+		this.ws = null;
+		if (oldSocket) {
+			try {
+				this.detachSocketListeners(oldSocket);
+				oldSocket.on("error", (err) => {
+					logger.debug({ err: safeLogError(err) }, "Ignored error on closing socket during Live STT model fallback");
+				});
+				oldSocket.close(1000, "Model Fallback");
+			} catch (err) {
+				logger.debug({ err: safeLogError(err) }, "Failed to close previous Bidi socket during model fallback");
+			}
+		}
+
+		const safeReason = sanitizeProviderErrorMessage(reason);
+		logger.warn(
+			{ previousModel, nextModel, reason: safeReason },
+			"Gemini Live BiDi falling back to secondary transcription model",
+		);
+		this.emit("model_fallback", {
+			previousModel,
+			nextModel,
+			reason: safeReason,
+			timestampMs: Date.now(),
+		});
+
+		this.initiateSocketConnection()
+			.catch((err) => {
+				this.safeEmitError(
+					new Error(
+						formatBidiErrorRu(err instanceof Error ? err.message : String(err)),
+					),
+				);
+			})
+			.finally(() => {
+				this.isFallingBackModel = false;
+			});
+		return true;
 	}
 
 	private safeEmitError(error: Error): void {

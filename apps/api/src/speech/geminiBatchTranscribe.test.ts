@@ -347,6 +347,69 @@ describe("geminiBatchTranscribe", () => {
 		});
 	});
 
+	it("falls back from gemini-transcribe-1 to gemini-3.5-transcribe -> gemini-3.5-flash-lite and omits JSON mode for dedicated transcribe models", async () => {
+		const seenModels: Array<{ model: string; hasJsonMime: boolean; hasMaxOutputTokens: boolean }> = [];
+		globalThis.fetch = async (input, init) => {
+			const url = String(input);
+			const modelMatch = /\/models\/([^:?]+):generateContent/.exec(url);
+			const model = decodeURIComponent(modelMatch?.[1] ?? "");
+			const parsedBody = JSON.parse(String(init?.body || "{}")) as {
+				generationConfig?: { responseMimeType?: string; maxOutputTokens?: number };
+			};
+			seenModels.push({
+				model,
+				hasJsonMime: Boolean(parsedBody.generationConfig?.responseMimeType),
+				hasMaxOutputTokens: parsedBody.generationConfig?.maxOutputTokens !== undefined,
+			});
+			if (model === "gemini-transcribe-1") {
+				return new Response(
+					JSON.stringify({ error: { code: 404, message: "Model not found" } }),
+					{ status: 404, headers: { "Content-Type": "application/json" } },
+				);
+			}
+			if (model === "gemini-3.5-transcribe") {
+				return new Response(
+					JSON.stringify({ error: { code: 400, message: "JSON mode is not enabled for this model" } }),
+					{ status: 400, headers: { "Content-Type": "application/json" } },
+				);
+			}
+			return new Response(
+				JSON.stringify({
+					candidates: [
+						{
+							content: {
+								parts: [
+									{
+										text: JSON.stringify({
+											text: "Консультация завершена, зуб 16.",
+											language: "ru",
+											segments: [],
+										}),
+									},
+								],
+							},
+						},
+					],
+				}),
+				{ status: 200, headers: { "Content-Type": "application/json" } },
+			);
+		};
+
+		const result = await transcribeGeminiBatch({
+			audio: Buffer.from("RIFFtest"),
+			apiKey: "synth-batch-key",
+		});
+
+		assert.equal(result.model, "gemini-3.5-flash-lite");
+		assert.equal(result.text, "Консультация завершена, зуб 16.");
+		assert.deepEqual(seenModels, [
+			{ model: "gemini-transcribe-1", hasJsonMime: false, hasMaxOutputTokens: false },
+			{ model: "gemini-3.5-transcribe", hasJsonMime: false, hasMaxOutputTokens: false },
+			{ model: "gemini-3.5-flash-lite", hasJsonMime: true, hasMaxOutputTokens: false },
+		]);
+		assert.ok(result.warnings.some((w) => w.includes("gemini-3.5-flash-lite")));
+	});
+
 	describe("Zero-Downtime Key Pool integration & rotation (Direct Fallback)", () => {
 		it("rotates to backup key on 429 Rate Limit and succeeds", async () => {
 			process.env.DENTE_AI_ALLOW_DIRECT_FALLBACK = "1";

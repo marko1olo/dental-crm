@@ -19,7 +19,10 @@ import {
 	collectRelayProviderKeys,
 	RelayProviderKeyPool,
 } from "../services/providerKeyPool.js";
-import type { AiGatewayCostGuard } from "../services/rfPolicyRouter.js";
+import {
+	DEFAULT_ALLOWED_MODELS,
+	type AiGatewayCostGuard,
+} from "../services/rfPolicyRouter.js";
 
 export interface GeminiLiveProxyConfig {
 	readonly geminiApiKey?: string | undefined;
@@ -41,7 +44,7 @@ export interface GeminiLiveProxyConfig {
 
 const DEFAULT_GEMINI_LIVE_URL =
 	"wss://generativelanguage.googleapis.com/ws/google.ai.generativelanguage.v1beta.GenerativeService.BidiGenerateContent";
-const DEFAULT_GEMINI_LIVE_MODEL = "gemini-3.5-transcribe-live";
+const DEFAULT_GEMINI_LIVE_MODEL = "gemini-transcribe-live-1";
 const VALID_LIVE_MODEL_RE = /^(?:models\/)?([a-zA-Z0-9._-]{1,120})$/;
 
 function normalizeLiveModelId(raw: unknown): string | null {
@@ -439,14 +442,17 @@ export class GeminiLiveProxy {
 		let pausePollClient: NodeJS.Timeout | null = null;
 		let pausePollUpstream: NodeJS.Timeout | null = null;
 
-		const orderedKeys = this.keyPool.orderCandidateKeys("gemini", this.geminiApiKeys, {
-			sessionId: `${auth.orgId}:${auth.deviceId}`,
-			contour: "live",
-			model: sessionModelId,
-		});
+		const orderedKeys = DEFAULT_ALLOWED_MODELS.has(sessionModelId)
+			? this.keyPool.orderCandidateKeys("gemini", this.geminiApiKeys, {
+					sessionId: `${auth.orgId}:${auth.deviceId}`,
+					contour: "live",
+					model: sessionModelId,
+				})
+			: [];
 		let keyAttemptIdx = 0;
 
 		const flushSessionUsage = (isFinal: boolean): void => {
+			if (!upstreamOpened) return;
 			const elapsedSeconds = Math.floor((Date.now() - startedAtMs) / 1000);
 			const targetSeconds = isFinal ? Math.max(1, elapsedSeconds) : elapsedSeconds;
 			const deltaSeconds = targetSeconds - billedSeconds;
@@ -510,12 +516,16 @@ export class GeminiLiveProxy {
 			const safeReason = this.geminiApiKeys.some((k) => maskedReason.includes(k))
 				? "Upstream session closed"
 				: maskedReason.slice(0, 120);
+			clientWs.removeAllListeners("message");
 			if (clientWs.readyState === WebSocket.OPEN || clientWs.readyState === WebSocket.CONNECTING) {
 				try {
 					clientWs.close(closeCode, safeReason);
 				} catch {
 					clientWs.terminate();
 				}
+			}
+			if (upstreamWs) {
+				upstreamWs.removeAllListeners("message");
 			}
 			if (upstreamWs && (upstreamWs.readyState === WebSocket.OPEN || upstreamWs.readyState === WebSocket.CONNECTING)) {
 				try {
@@ -572,6 +582,10 @@ export class GeminiLiveProxy {
 			if (setupModel) sessionModelId = setupModel;
 			pendingClientFrames.push(initialFrame);
 			pendingBytes += rawDataToByteLength(initialFrame.data);
+		}
+		if (!DEFAULT_ALLOWED_MODELS.has(sessionModelId)) {
+			teardown(1008, "MODEL_NOT_ALLOWED");
+			return;
 		}
 
 		const forwardToUpstream = (data: Buffer | ArrayBuffer | Buffer[], isBinary: boolean): void => {
@@ -728,6 +742,10 @@ export class GeminiLiveProxy {
 				setupModelInspected = true;
 				const setupModel = extractModelIdFromSetupFrame(data, isBinary, this.logger);
 				if (setupModel) {
+					if (!DEFAULT_ALLOWED_MODELS.has(setupModel)) {
+						teardown(1008, "MODEL_NOT_ALLOWED");
+						return;
+					}
 					sessionModelId = setupModel;
 				}
 			}

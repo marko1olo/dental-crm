@@ -36,7 +36,7 @@ import {
 export const DEFAULT_GEMINI_LIVE_WS_ENDPOINT =
 	"wss://generativelanguage.googleapis.com/ws/google.ai.generativelanguage.v1beta.GenerativeService.BidiGenerateContent";
 
-export const DEFAULT_GEMINI_LIVE_MODEL = "models/gemini-3.5-transcribe-live";
+export const DEFAULT_GEMINI_LIVE_MODEL = "models/gemini-transcribe-live-1";
 export const DEFAULT_SAMPLE_RATE = 16000;
 export const DEFAULT_VOICE_NAME = "Puck";
 export const DEFAULT_MIME_TYPE = "audio/pcm;rate=16000";
@@ -292,16 +292,22 @@ export class GeminiLiveSession extends EventEmitter {
 	private finishTimeoutTimer: NodeJS.Timeout | null = null;
 
 	private usingSealedGateway = false;
+	private readonly modelCascade: readonly string[];
+	private modelCascadeIndex = 0;
 
 	constructor(config: GeminiLiveSessionConfig = {}) {
 		super();
+		const explicitModel = config.model || process.env.GEMINI_BIDI_MODEL || process.env.GEMINI_LIVE_STT_MODEL || "";
+		this.modelCascade = explicitModel
+			? Array.from(new Set([explicitModel, "models/gemini-transcribe-live-1", "models/gemini-3.5-transcribe-live"]))
+			: ["models/gemini-transcribe-live-1", "models/gemini-3.5-transcribe-live"];
 		this.config = {
-			model: process.env.GEMINI_LIVE_STT_MODEL || DEFAULT_GEMINI_LIVE_MODEL,
 			endpoint: process.env.GEMINI_LIVE_WS_ENDPOINT,
 			sampleRate: DEFAULT_SAMPLE_RATE,
 			voiceName: DEFAULT_VOICE_NAME,
 			providerId: config.providerId || "google_speech",
 			...config,
+			model: this.modelCascade[0] ?? DEFAULT_GEMINI_LIVE_MODEL,
 		};
 		const provider = this.config.providerId || "google_speech";
 		this.maxRetries =
@@ -463,7 +469,7 @@ export class GeminiLiveSession extends EventEmitter {
 		if (!this.ws || this.ws.readyState !== WebSocket.OPEN) return;
 
 		const setupFrame = buildGeminiLiveSetupFrame({
-			model: this.config.model,
+			model: this.modelCascade[this.modelCascadeIndex] ?? this.config.model,
 			voiceName: this.config.voiceName,
 			specialty: this.config.specialty,
 			customTerms: this.config.customTerms,
@@ -499,6 +505,18 @@ export class GeminiLiveSession extends EventEmitter {
 
 			if (isQuotaOrAuth) {
 				this.handleSocketFailure(err);
+			} else if (
+				(parsed.error.code === 404 ||
+					parsed.error.code === 410 ||
+					parsed.error.status === "NOT_FOUND" ||
+					/not found|unsupported|unknown model/i.test(parsed.error.message)) &&
+				this.modelCascadeIndex + 1 < this.modelCascade.length
+			) {
+				this.modelCascadeIndex += 1;
+				this.cleanupCurrentSocket();
+				this.initiateConnection().catch((reconnErr) => {
+					this.emit("error", reconnErr);
+				});
 			} else {
 				this.emit("error", err);
 			}

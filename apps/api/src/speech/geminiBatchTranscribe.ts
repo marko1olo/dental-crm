@@ -108,13 +108,40 @@ export function normalizeAudioMimeType(mimeType?: string | undefined): string {
 	return "audio/wav";
 }
 
-function getGeminiBatchModel(): string {
-	return (
+function getGeminiBatchModelCascade(): readonly string[] {
+	const explicit =
 		process.env.GOOGLE_SPEECH_BATCH_MODEL?.trim() ||
 		process.env.GEMINI_BATCH_MODEL?.trim() ||
 		process.env.GOOGLE_SPEECH_MODEL?.trim() ||
-		"gemini-3.5-transcribe"
-	);
+		"";
+	const defaults = [
+		"gemini-transcribe-1",
+		"gemini-3.5-transcribe",
+		"gemini-3.5-flash-lite",
+	];
+	return explicit ? Array.from(new Set([explicit, ...defaults])) : defaults;
+}
+
+function getGeminiBatchModel(): string {
+	return getGeminiBatchModelCascade()[0] ?? "gemini-transcribe-1";
+}
+
+function isDedicatedTranscribeModel(model: string): boolean {
+	const lower = model.trim().toLowerCase();
+	return lower === "gemini-transcribe-1" || lower === "gemini-3.5-transcribe";
+}
+
+function isBatchModelUnsupportedError(err: unknown): boolean {
+	if (err instanceof SpeechProviderRequestError) {
+		if (err.statusCode === 404 || err.statusCode === 410) return true;
+		if (err.statusCode === 400 && /not found|unsupported|json mode|unknown model/i.test(err.message)) {
+			return true;
+		}
+	}
+	if (err instanceof Error) {
+		return /404|not found|unsupported model|json mode is not enabled/i.test(err.message);
+	}
+	return false;
 }
 
 function geminiBatchTimeoutMs(): number {
@@ -455,9 +482,10 @@ export async function transcribeGeminiBatch(
 		);
 	}
 
-	const model = getGeminiBatchModel();
+	const modelCascade = getGeminiBatchModelCascade();
+	const primaryModel = modelCascade[0] ?? getGeminiBatchModel();
 	const isByok = Boolean(input.apiKey?.trim());
-	const route = resolveSpeechGeminiBatchEndpoint({ model, isByok });
+	const route = resolveSpeechGeminiBatchEndpoint({ model: primaryModel, isByok });
 	const privacyEndpoint = route.url;
 	if (input.skipOutboundGuard !== true) {
 		const orgId = resolveCurrentOrganizationId(input.organizationId);
@@ -467,7 +495,7 @@ export async function transcribeGeminiBatch(
 					organizationId: orgId,
 					userId: input.userId ?? null,
 					provider: "google",
-					model,
+					model: primaryModel,
 					baseUrl: privacyEndpoint,
 					feature: "speech_batch_transcribe",
 					isByok,
@@ -476,12 +504,12 @@ export async function transcribeGeminiBatch(
 					reserve: true,
 				},
 				async (guard) => {
-					const result = await executeGeminiBatchRequest(input, model);
+					const result = await executeGeminiBatchCascade(input, modelCascade);
 					await recordAiUsage({
 						organizationId: orgId,
 						userId: input.userId ?? null,
 						provider: "google",
-						model,
+						model: result.model,
 						feature: "speech_batch_transcribe",
 						privacyMode: guard.policy.privacyMode,
 						isByok: guard.isByok,
@@ -501,7 +529,43 @@ export async function transcribeGeminiBatch(
 		}
 	}
 
-	return executeGeminiBatchRequest(input, model);
+	return executeGeminiBatchCascade(input, modelCascade);
+}
+
+async function executeGeminiBatchCascade(
+	input: GeminiBatchTranscribeInput,
+	modelCascade: readonly string[],
+): Promise<GeminiBatchTranscribeResult> {
+	let lastError: unknown = null;
+	for (let i = 0; i < modelCascade.length; i += 1) {
+		const model = modelCascade[i];
+		if (!model) continue;
+		try {
+			const res = await executeGeminiBatchRequest(input, model);
+			if (i > 0) {
+				res.warnings.push(`Использована резервная модель распознавания ${model}.`);
+			}
+			return res;
+		} catch (err: unknown) {
+			lastError = err;
+			const hasNext = i + 1 < modelCascade.length;
+			if (hasNext && isBatchModelUnsupportedError(err)) {
+				logger.warn(
+					{ model, nextModel: modelCascade[i + 1], err: safeLogError(err) },
+					"Gemini batch STT model rejected request; falling back to next cascade model",
+				);
+				continue;
+			}
+			throw err;
+		}
+	}
+	if (lastError instanceof SpeechProviderRequestError) {
+		throw lastError;
+	}
+	throw new SpeechProviderRequestError(
+		`Не удалось расшифровать аудиозапись: ${lastError instanceof Error ? lastError.message : "все модели недоступны"}`,
+		{ statusCode: 503, retryable: true },
+	);
 }
 
 async function executeGeminiBatchRequest(
@@ -546,6 +610,10 @@ async function executeGeminiBatchRequest(
 		});
 	}
 
+	// Live Google API probe verified: dedicated `gemini-transcribe-1` and `gemini-3.5-transcribe`
+	// reject `responseMimeType: "application/json"` with HTTP 400 ("JSON mode is not enabled for this model").
+	// Never set `maxOutputTokens` ceiling in Gemini STT (08S §2 table 6).
+	const dedicatedTranscribe = isDedicatedTranscribeModel(model);
 	const requestBody = {
 		contents: [
 			{
@@ -553,10 +621,14 @@ async function executeGeminiBatchRequest(
 				parts: contentParts,
 			},
 		],
-		generationConfig: {
-			temperature: 0.0,
-			responseMimeType: "application/json",
-		},
+		generationConfig: dedicatedTranscribe
+			? {
+					temperature: 0.0,
+				}
+			: {
+					temperature: 0.0,
+					responseMimeType: "application/json",
+				},
 	};
 
 	const isByok = Boolean(input.apiKey?.trim());

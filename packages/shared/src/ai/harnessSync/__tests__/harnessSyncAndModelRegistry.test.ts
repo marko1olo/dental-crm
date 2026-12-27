@@ -624,7 +624,7 @@ describe("harnessSync — modelCapabilitiesRegistry & normalizeProviderUsage", (
 		}
 		assert.equal(checkModelResidencyPolicy("deepseek/deepseek-flash", "standard").allowed, true);
 		assert.equal(getModelCapabilities("DeepSeek-Flash")?.provider, "deepseek");
-		assert.equal(MODEL_CAPABILITIES_LIST.length, 41);
+		assert.equal(MODEL_CAPABILITIES_LIST.length, 43);
 		for (const activeModel of [
 			"deepseek-v4.1-flash",
 			"deepseek/deepseek-v4.1-flash-1214",
@@ -646,6 +646,8 @@ describe("harnessSync — modelCapabilitiesRegistry & normalizeProviderUsage", (
 			"gemini-2.5-pro",
 			"gemini-2.5-flash",
 			"gemini-2.5-flash-image",
+			"gemini-transcribe-live-1",
+			"gemini-transcribe-1",
 			"gemini-3.5-transcribe-live",
 			"gemini-3.5-transcribe",
 			"qwen2.5-vl:7b",

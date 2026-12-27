@@ -265,6 +265,13 @@ async function callGroqWhisper(
 	timeoutMs: number,
 	options?: { readonly isByok?: boolean | undefined; readonly privacyMode?: AiPrivacyMode | undefined },
 ): Promise<{ text: string; confidence: number | null; keyFingerprint?: string | undefined }> {
+	// Groq Whisper API rejects uploads > 24-25 MB; fail over cleanly to next cascade provider instead of wasting a roundtrip.
+	if (audio.byteLength > 24 * 1024 * 1024) {
+		throw new SpeechProviderRequestError(
+			`Аудиозапись (${Math.ceil(audio.byteLength / 1024 / 1024)} МБ) превышает лимит Groq Whisper (24 МБ).`,
+			{ statusCode: 413, retryable: false },
+		);
+	}
 	const model =
 		process.env.GROQ_WHISPER_MODEL?.trim() || "whisper-large-v3-turbo";
 	const route = resolveSpeechAudioTranscriptionsEndpoint({

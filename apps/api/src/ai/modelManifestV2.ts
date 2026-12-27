@@ -172,9 +172,11 @@ export const SEED_MODEL_MANIFEST_V2: ModelManifestV2 = Object.freeze({
 		},
 		stt_cloud_live: {
 			models: [
-				"gemini-3.8-flash",
+				"gemini-transcribe-live-1",
+				"gemini-transcribe-1",
 				"gemini-3.5-transcribe-live",
 				"gemini-3.5-transcribe",
+				"gemini-3.8-flash",
 				"gemini-2.5-flash",
 			],
 			provider: "gemini",
