@@ -163,6 +163,9 @@
 | 19 | **`PATCH /api/appointments/:param`** | **5 → 2** *(ч.1 ✅)* | `PendingOnlineBookingsModal`, `useQuickBookingSubmit`, `useAppointmentMutations`, `scheduleApi` (`communicationsApi` вне скоупа) | **`services/scheduleApi.ts` (`patchAppointment`)** ✅ |
 | 20 | **`GET /api/lab/orders` & `PATCH .../status`** | **5** / **5** (`4–5` / `0–1`) | `DentalLabOrdersView`, `useLabOrdersData`, `useDentalLabStudioState`, `patientsApi`, `scheduleApi` | **`services/labOrdersApi.ts`** |
 
+> **Сверка `PATCH` vs `PUT /api/lab/orders/:id` (`2026-12-28`, `#5 f37a3186`):** гипотеза `PATCH 409` на `in_progress → cancelled` **опровергнута на живой PG18** (оба возвращают `200`). Выровнены 4 реальных расхождения контракта: `cancelled → cancelled` (`200` на обоих), `cancelled → isWarranty:true` (`409` на обоих вместо тихого обнуления `priceKopecks` в `PUT`), неизвестный `bogus_status` (`409` вместо тихого фолбэка в `"sent"`), и `PUT → completed` ставит `isLockedInstalled = true` / `installedAt`. Остаток расхождения: при гарантийной переделке на `completed` `PATCH` создаёт сателлитный наряд (`labOrderPatchDb.ts:78-246`), а `PUT` (`labOrderMutateDb.ts:119-121`) разблокирует исходный (плюс разные коды `LabOrderLockedInstalled` vs `locked_installed`).
+> **Диагноз `403 GET /api/medlegal/visits/:visitId/evidence-score` (`2026-12-28`, `#5 f37a3186`):** `checkDoctorVisitOwnershipInTx` (`medlegalRbac.ts:650-748`) **исправен** (не-соло врач в `small_clinic` не должен видеть чужой визит `...0137` владельца `...0004`); шторм `×4` на `#visit` создаётся двойным монтированием `ClinicalEvidenceChip` (`VisitViewHeader.tsx:40` + `MobileChairsideVisitWorkspace.tsx:87` + StrictMode) без проверки владельца и без dedupe/тихого `return null` на `403 PermissionDenied` в `ClinicalEvidenceChip.tsx:53-70`.
+
 ---
 
 ### Класс E — Вскрытые архитектурные дефекты роутинга и безопасности

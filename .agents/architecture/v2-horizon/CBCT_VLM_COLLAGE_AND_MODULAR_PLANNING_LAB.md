@@ -256,3 +256,20 @@ flowchart LR
 4. **Стабильность + Мульти-вендор:** `>= 2` подряд независимых слепых прогона `CT1` (~`100%` на `flash` И `flash_lite`), затем слепые прогоны на **`CT4` (`RAYSCAN`), `CT9` (`hemi_jaw_left`), `CT10` (`HDXWILL`), `CT3` (`NNT HYBPLUS`)** — помня, что `CT2` и `CT3` делят `midHash ad7facb2586f`.
 5. **Гейт AgentRouter (`STRICT LOCK`):** ТОЛЬКО ПОСЛЕ выполнения п. 4 разрешено аккуратно тестировать **`DeepSeek 4.1` high reasoning** через платные ключи AgentRouter.
 6. **Прод-интеграция (после победы в A/B):** `packages/shared/src/radiology/cbctVlmSanityGuard.ts` (**✅ ГОТОВ, `6` проверок + `23/23 ×2` тестов + экспорт из `@dental/shared`, `818L`; при 7-й проверке вынести парсер кодов в `cbctVlmCodeParser.ts`!**; *доподключить* в `opgMultimodalBatchService.ts` + `cbctV3DiagnosticPackBuilder.ts` с обязательным UI-рендером бейджей из enum, НЕ из свободного RU `flash_lite`!), `packages/shared/src/radiology/cbctModularAnalysisContracts.ts`, перевод `opgMultimodalBatchService.ts` с V3.1 на победивший промпт/пакет, фикс `cbctLutMath.ts` / `cbctPanoramicCpuEngine.ts` (`airCutoffHU`) и живая UI-кнопка → оверлей `worldPointMm`. *(Заметка: `ECHO_BANNER_MISMATCH` пока проверяет латиницу `RIGHT`/`LEFT`/`Q1..Q4` — при переходе на кириллицу добавить `/u` + `\p{L}`!)*
+
+---
+
+## 9. `multi_vendor_pass_a_v4/` + Адаптивные 5 FOV-классов (`#3 13597f82`, `2026-12-28`)
+
+- **Зафиксированные прод-фиксы (`0` `if (vendor/scanId === ...)`!):**
+  1. **`CT5` Z-промах (`cbctAutoArchTypes.ts:156`):** игнорировались `affineGain=0.3044` / `affineOffsetHu=-698.3` (подбородок давал ложный эмалевый пик `1.74M`) → переведено на SSOT `applyHuCalibration(raw, cal)`! В `occlusalZPlaneDetector.ts` внедрён не-цепляющийся NMS `4.2 мм`, квадратичное затухание безвоздушного кортикала (`minAir < 2.8%` vs `maxAir >= 12%`) и штраф плоского плато (`valleyDepth < 0.05`). Результат `CT5`: `zMand=-29.13 / zMax=-18.95` → **`zMandCentroid=-4.24 / zMaxCentroid=+5.90`**, `zAxMax=+11.40 / zAxMand=-12.74`, `pctZero=0%, pctClip255=0%`.
+  2. **`ridgeViterbiArchSolver.ts` (`cbctAutoArchEngine.test.ts:616`, `15/16 → 16/16 ×2`):** добавлен физический критерий изолированных дистальных коронок `highEnamelWidthMm >= 2.0 && boneWidthMm <= highEnamelWidthMm + 2.0` (`48/38` на `7000 HU` не сжимаются в `±22.3`).
+  3. **Адаптивность 5 FOV-классов (`cbctAutoArchEngine.ts` + `archOrientationDetector.ts`):** `inferSingleJawPresenceFromVolume` (3D-физика: `boneZ - enamZ` + верхний воздух) честно ставит `maxilla_only` (`skip 03_axial_mandible`) / `mandible_only` (`skip 02_axial_maxilla`), `local_pca_chord` для `Q2`/`Q4` `44×44` (`arc 32.7/45.2 мм`, не растягивается в 140 мм), AP-выход по эмали относительно мягких тканей (починил `CT1_hemi_jaw_left`!).
+- **Плотный авто-кроп `02/03` (`toothBandFill` `v3 → v4`) + `0°` гориз. угловые плашки (`51` файл, `7801.2 KB`, `manifest_mv_pass_a_v4.json`):**
+  * `CT1` `16.5/16.8% → 81.0/81.2%` | `CT3` `16.5/21.4% → 79.1/80.9%` | `CT4` `23.0/42.4% → 76.4/82.3%` | `CT5` `53.1/52.6% → 84.9/81.9%` | `CT6` `27.0/41.3% → 79.2/82.9%` | `CT9` (`hemi_jaw_right`) `37.3/36.8% → 75.1/72.4%` | `CT10` `14.4/16.1% → 80.0/81.3%` | `CT1_Q2` `47.2% → 93.3%` | `CT1_Q4` `69.6% → 97.0%`.
+- **Честные открытые риски `v4` (до слепых прогонов!):**
+  * **`Pass B MIP` `C07b` (`WL=1400/WW=2100, autoExposure=false`):** `pctClip255 = 2.06% (CT1), 13.52% (CT3), 13.60% (CT4), 19.40% (CT5), 22.11% (CT6), 14.14% (CT9), 33.07% (CT10)` — возможно потребуется адаптивное окно `WW=2800..3400` / `autoExposure: true`.
+  * **`CT10` `04_coronal`:** `24.52%` нулей (углы цилиндра `160 мм`).
+  * **Не тестировано на полностью беззубой челюсти (`edentulous`) с толстым подбородком и affine-шкалой.**
+  * **Замок AgentRouter (`DeepSeek 4.1` high): СТРОГО ЗАКРЫТ** до успешных слепых прогонов `v4` на `flash` (все 7 вендоров + 5 FOV-классов) И `flash_lite` (`CT1 ×2`, `CT10`, `CT6` `0` гэпов)!
+- **Тесты (`×2`):** `cbctAutoArchEngine 16/16`, `cbctUniversalArchV3 10/10`, `v3f7CbctAutoArchV2StressPhantoms 11/11` (+3 новых фантома!), `cbctPanoramicFilmGrade 21/21`, `cbctArchStressEdgeCases 5/5`, `cbctV3DiagnosticPackBuilder 3/3`.
