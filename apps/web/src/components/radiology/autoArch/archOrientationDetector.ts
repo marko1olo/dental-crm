@@ -327,10 +327,10 @@ export function detectAnteriorSignY(
 		else if (lowMidRatio > highMidRatio + 0.08) voteNeg += 1.2;
 	}
 
-	// Narrow / tight single-quadrant crop (spanU < 48 && spanV < 52): bilateral parabola concavity
+	// Narrow / tight single-quadrant crop (spanU < 48 && spanV < 64): bilateral parabola concavity
 	// and widest-slice votes are invalid on a single diagonal quadrant; keep canonical DICOM LPS (-1)
 	// unless strong enamel-vs-soft-tissue displacement (checked above, |deltaSoft| >= 10 mm) proved flip.
-	const isTightCropAmbiguous = spanU < 48 && spanV < 52;
+	const isTightCropAmbiguous = spanU < 48 && spanV < 64;
 	if (isTightCropAmbiguous) {
 		return -1;
 	}

@@ -440,7 +440,9 @@ describe("CBCT Film-Grade Panoramic OPG Algorithm", () => {
 			assert.ok(src.includes("u_projectionMode == 1 || u_projectionMode == 4 || u_projectionMode == 5"), `${label} shader must apply soft film tone to slice mode too`);
 			assert.ok(src.includes("u_projectionMode == 5"), `${label} shader must support 1-tap thin curved slice mode`);
 			assert.ok(src.includes("0.65 * beerHU + 0.35 * tissueAvg"), `${label} shader must keep ray_sum at 0% MIP`);
-			assert.ok(src.includes("0.60 * beerHU + 0.25 * tissueAvg + 0.15 * gPeakHU"), `${label} shader must cap film_opg at 15% hybrid peak`);
+			assert.ok(src.includes("metalBlend = smoothstep(2150.0, 3200.0, rayMaxRawHu)"), `${label} shader must blend metal transition smoothly`);
+			assert.ok(src.includes("float peakW = 0.15 - 0.10 * metalBlend;"), `${label} shader must smoothly taper peak weight 0.15 -> 0.05`);
+			assert.ok(src.includes("beerW * beerHU + tissueW * tissueAvg + peakW * gPeakHU"), `${label} shader must use continuous film_opg weights`);
 			assert.ok(src.includes("log(1.0 + 4.0 * tAir) / log(5.0)"), `${label} shader must include strictly monotonic soft air/sinus toe`);
 			assert.ok(src.includes("coringThresh = 22.0"), `${label} shader must apply coring dead-zone matching CPU (22 HU)`);
 			assert.ok(src.includes("metalFade"), `${label} shader must apply metal sharpening guard`);
@@ -1118,7 +1120,162 @@ describe("CBCT Film-Grade Panoramic OPG Algorithm", () => {
 		// Clean sinus cavity (no metal) must remain dark radiolucent air (< 35)
 		assert.ok(sideLuma < 35, `Clean maxillary sinus without metal must remain radiolucent (got ${sideLuma})`);
 		for (const sh of [CBCT_PANORAMIC_CURVED_FRAGMENT_SHADER, CBCT_PANORAMIC_CURVED_FRAGMENT_SHADER_R16F]) {
-			assert.ok(sh.includes("rayHasMetal"), "WebGL2 shaders must include MAR-lite rayHasMetal path");
+			assert.ok(sh.includes("metalBlend"), "WebGL2 shaders must include smooth MAR-lite metalBlend path");
+			assert.ok(!sh.includes("bool rayHasMetal"), "WebGL2 shaders must not retain discontinuous boolean rayHasMetal step");
+		}
+	});
+
+	it("transitions smoothly without step discontinuity across 2390 -> 2410 HU in film_opg and ray_sum", () => {
+		const sampleAtPeakHu = (mode: "film_opg" | "ray_sum", peakHu: number): number => {
+			const vol = createEmptyCbctVolume(48, 48, 24, 1.0, 400);
+			(vol as { originMm: { x: number; y: number; z: number } }).originMm = { x: -24, y: -60, z: -12 };
+			const arch = buildDentalArchCurve(
+				[
+					{ id: "a45", toothFdi: "45", positionMm: { x: -12, y: -36 }, labelRu: "45", isQuadrantRight: true },
+					{ id: "a41", toothFdi: "41", positionMm: { x: 0, y: -36 }, labelRu: "41", isQuadrantRight: true },
+					{ id: "a35", toothFdi: "35", positionMm: { x: 12, y: -36 }, labelRu: "35", isQuadrantRight: false },
+				],
+				"mandible",
+				10.0,
+				0,
+			);
+			const data = vol.data;
+			if (!data) throw new Error("Expected voxel buffer");
+			// Paint a crown bar across the center column (x=0, y=-38..-34, z=-2..+2) at peakHu
+			for (let z = 10; z <= 14; z++) {
+				for (let y = 22; y <= 26; y++) {
+					for (let x = 22; x <= 26; x++) {
+						data[z * 48 * 48 + y * 48 + x] = peakHu;
+					}
+				}
+			}
+			const pano = reconstructPanoramicView(vol, arch, {
+				widthPx: 41,
+				heightPx: 25,
+				heightMm: 20,
+				centerZMm: 0,
+				focalTroughThicknessMm: 10.0,
+				projectionMode: mode,
+				autoExposure: false,
+				windowWidth: 2600,
+				windowLevel: 700,
+				gamma: 1.0,
+				localContrastAmount: 0,
+				opgExtendRetromolarMm: 0,
+			});
+			return pano.pixelData[(12 * 41 + 20) * 4] ?? 0;
+		};
+
+		for (const mode of ["film_opg", "ray_sum"] as const) {
+			const v2390 = sampleAtPeakHu(mode, 2390);
+			const v2400 = sampleAtPeakHu(mode, 2400);
+			const v2410 = sampleAtPeakHu(mode, 2410);
+			const stepDiff = Math.abs(v2410 - v2390);
+			assert.ok(
+				stepDiff <= 2,
+				`${mode} must not jump across 2390->2410 HU (got ${v2390}->${v2400}->${v2410}, Δ=${stepDiff})`,
+			);
+			assert.ok(
+				v2410 >= v2390 && v2400 >= v2390,
+				`${mode} must remain monotonic across 2390->2410 HU (got ${v2390}->${v2400}->${v2410})`,
+			);
+		}
+	});
+
+	it("preserves bright crowns adjacent to air without dark drop-out holes when display mode disables metal suppression", async () => {
+		const { extractAxialMIPSlab } = await import("../autoArch/axialMipExtractor");
+		const w = 64;
+		const h = 64;
+		const d = 16;
+		const vol = createEmptyCbctVolume(w, h, d, 0.5, -1000);
+		(vol as { originMm: { x: number; y: number; z: number } }).originMm = { x: -16, y: -16, z: -4 };
+		const data = vol.data;
+		if (!data) throw new Error("Expected voxel buffer");
+		// Bright metal crown / bridge (+5200 HU) sitting directly next to air (-1000 HU)
+		for (let z = 5; z <= 10; z++) {
+			for (let y = 26; y <= 36; y++) {
+				for (let x = 26; x <= 36; x++) {
+					data[z * w * h + y * w + x] = 5200;
+				}
+			}
+		}
+		// Add a thin enamel bridge margin (+2100 HU) bordering air
+		for (let z = 5; z <= 10; z++) {
+			for (let y = 25; y <= 37; y++) {
+				data[z * w * h + y * w + 25] = 2100;
+				data[z * w * h + y * w + 37] = 2100;
+			}
+		}
+		const displaySlab = extractAxialMIPSlab(vol, 0, 3.2, "mip", { suppressMetalArtifacts: false });
+		const workingSlab = extractAxialMIPSlab(vol, 0, 3.2, "mip", { suppressMetalArtifacts: true });
+		let displayDarkHoles = 0;
+		let workingMaxHu = -1000;
+		for (let y = 26; y <= 36; y++) {
+			for (let x = 26; x <= 36; x++) {
+				const dVal = displaySlab.data[y * w + x] ?? -1000;
+				if (dVal < 2500) displayDarkHoles++;
+			}
+		}
+		for (let i = 0; i < workingSlab.data.length; i++) {
+			const wVal = workingSlab.data[i] ?? -1000;
+			if (wVal > workingMaxHu) workingMaxHu = wVal;
+		}
+		assert.equal(displayDarkHoles, 0, `Display axial MIP must have 0 dark holes inside bright crown (got ${displayDarkHoles})`);
+		assert.ok(workingMaxHu <= 2800, `Working spline slab must still suppress spikes <= 2800 HU (got ${workingMaxHu})`);
+	});
+
+	it("preserves terminal molars on asymmetric full-arch and quadrant local_pca_chord curves in buildExtendedOpgArchCurve", () => {
+		// Asymmetric full arch: short right wing stops at (-22, -10), long left wing reaches (+29, +8)
+		const fullVol = createEmptyCbctVolume(160, 160, 80, 1.0, -1000);
+		(fullVol as { originMm: { x: number; y: number; z: number } }).originMm = { x: -80, y: -80, z: -40 };
+		const asymAnchors = [
+			{ id: "a46", toothFdi: "46", positionMm: { x: -22, y: -10 }, labelRu: "46", isQuadrantRight: true },
+			{ id: "a44", toothFdi: "44", positionMm: { x: -20, y: -24 }, labelRu: "44", isQuadrantRight: true },
+			{ id: "a42", toothFdi: "42", positionMm: { x: -10, y: -38 }, labelRu: "42", isQuadrantRight: true },
+			{ id: "a41", toothFdi: "41", positionMm: { x: 0, y: -42 }, labelRu: "41", isQuadrantRight: true },
+			{ id: "a32", toothFdi: "32", positionMm: { x: 10, y: -38 }, labelRu: "32", isQuadrantRight: false },
+			{ id: "a34", toothFdi: "34", positionMm: { x: 20, y: -24 }, labelRu: "34", isQuadrantRight: false },
+			{ id: "a36", toothFdi: "36", positionMm: { x: 26, y: -8 }, labelRu: "36", isQuadrantRight: false },
+			{ id: "a38", toothFdi: "38", positionMm: { x: 29, y: 8 }, labelRu: "38", isQuadrantRight: false },
+		];
+		const asymArch = {
+			...buildDentalArchCurve(asymAnchors, "mandible", 10.0, 0),
+			recommendedStrategy: "full_arch_u_fit" as const,
+		};
+		const asymExt = buildExtendedOpgArchCurve(fullVol, asymArch, 14.0);
+		assert.ok(asymExt.startExtendMm >= 10.0 && asymExt.endExtendMm >= 10.0, `Asymmetric wings must both extend cleanly (start=${asymExt.startExtendMm}, end=${asymExt.endExtendMm})`);
+		const termAnchor = asymAnchors[asymAnchors.length - 1];
+		if (!termAnchor) throw new Error("Missing terminal anchor");
+		const termLeft = termAnchor.positionMm;
+		let minDistTerm = Number.POSITIVE_INFINITY;
+		for (const p of asymExt.curve.splinePointsMm) {
+			minDistTerm = Math.min(minDistTerm, Math.hypot(p.x - termLeft.x, p.y - termLeft.y));
+		}
+		assert.ok(minDistTerm <= 0.5, `Extended asymmetric arch must pass directly through terminal molar #38 (dist=${minDistTerm.toFixed(2)} mm)`);
+
+		// Single-quadrant local_pca_chord (44x54 mm crop) must extend gently without stepping out of FOV bounds
+		const quadVol = createEmptyCbctVolume(88, 108, 72, 0.5, -1000);
+		(quadVol as { originMm: { x: number; y: number; z: number } }).originMm = { x: 2, y: -50, z: -18 };
+		const qAnchors = [
+			{ id: "q21", toothFdi: "21", positionMm: { x: 6, y: -44 }, labelRu: "21", isQuadrantRight: false },
+			{ id: "q22", toothFdi: "22", positionMm: { x: 11, y: -42 }, labelRu: "22", isQuadrantRight: false },
+			{ id: "q23", toothFdi: "23", positionMm: { x: 16, y: -38 }, labelRu: "23", isQuadrantRight: false },
+			{ id: "q24", toothFdi: "24", positionMm: { x: 20, y: -32 }, labelRu: "24", isQuadrantRight: false },
+			{ id: "q25", toothFdi: "25", positionMm: { x: 22, y: -24 }, labelRu: "25", isQuadrantRight: false },
+			{ id: "q27", toothFdi: "27", positionMm: { x: 24, y: -8 }, labelRu: "27", isQuadrantRight: false },
+		];
+		const qArch = {
+			...buildDentalArchCurve(qAnchors, "maxilla", 10.0, 0),
+			recommendedStrategy: "local_pca_chord" as const,
+		};
+		const qExt = buildExtendedOpgArchCurve(quadVol, qArch, 10.0);
+		assert.ok(qExt.endExtendMm >= 4.0, `Quadrant local_pca_chord must extend distally toward terminal molar (end=${qExt.endExtendMm})`);
+		for (const p of qExt.curve.splinePointsMm) {
+			assert.ok(
+				p.x >= quadVol.originMm.x && p.x <= quadVol.originMm.x + quadVol.physicalSizeMm.x &&
+				p.y >= quadVol.originMm.y && p.y <= quadVol.originMm.y + quadVol.physicalSizeMm.y,
+				`Extended quadrant spline point (${p.x},${p.y}) escaped FOV bounds`,
+			);
 		}
 	});
 });

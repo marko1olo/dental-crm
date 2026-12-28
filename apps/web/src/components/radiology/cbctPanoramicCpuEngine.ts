@@ -668,17 +668,18 @@ export function reconstructPanoramicView(
 				rayRawHu[s] = rawHu;
 				if (rawHu > rayMaxRawHu) rayMaxRawHu = rawHu;
 			}
-			// MAR-lite (strictly on rays intersecting real metal > 2400 HU; 0% effect on clean teeth/sinuses!):
-			// lifts beam-hardening photon-starvation cavitations (< -200 HU) on the metal ray toward soft-tissue
-			// floor (-140 HU) so dark horizontal occlusion streaks vanish without touching maxillary sinuses.
-			const rayHasMetal = isRaySum && rayMaxRawHu > 2400;
-			const peakCapHu = rayHasMetal ? 2120 : 32767;
+			// MAR-lite with smooth metalBlend ramp [2150..3200 HU] (zero cliff at 2400 HU -> prevents enamel posterization;
+			// 0% effect on clean teeth/sinuses <= 2150 HU, full suppression on real metal >= 3200 HU):
+			// smoothly lifts beam-hardening photon-starvation cavitations (< -200 HU) on metal-bearing rays.
+			const metalBlend = isRaySum ? smoothstepVal(2150, 3200, rayMaxRawHu) : 0;
+			const peakCapHu = 2350 + (2120 - 2350) * metalBlend;
 
 			for (let s = 0; s < numSlab; s++) {
 				const rawHu = rayRawHu[s] ?? -1000;
 				let effRawHu = rawHu;
-				if (rayHasMetal && rawHu > -999 && rawHu < -200) {
-					effRawHu = -140 + (rawHu + 200) * 0.15;
+				if (metalBlend > 0 && rawHu > -999 && rawHu < -200) {
+					const marLift = -140 + (rawHu + 200) * 0.15;
+					effRawHu = rawHu + (marLift - rawHu) * metalBlend;
 				}
 				const hu = isRaySum ? compressMetalHuForOpg(effRawHu) : effRawHu;
 				const gWeight = gaussWeights[s] ?? 1.0;
@@ -718,12 +719,13 @@ export function reconstructPanoramicView(
 					const beerTransmit = 1.0 - Math.exp(-0.58 * meanMu);
 					const beerHU = -600 + (beerTransmit / 0.55) * 3200;
 					const tissueAvg = tissueWSum > 0 ? huTissueWSum / tissueWSum : gPeakHU;
-					// ray_sum = pure radiographic Beer-Lambert (0% MIP); film_opg = soft 15% hybrid (preserves cysts!),
-					// reduced to 4% peak weight on metal-bearing rays so one titanium post cannot wash out the ray.
+					// ray_sum = pure radiographic Beer-Lambert (0% MIP); film_opg = smooth hybrid (peak weight 0.15 -> 0.05
+					// over metalBlend [2150..3200 HU]) so bright crowns never jump to flat gray bands.
+					const peakW = 0.15 - 0.10 * metalBlend;
+					const beerW = 0.60 + 0.05 * metalBlend;
+					const tissueW = 0.25 + 0.05 * metalBlend;
 					const rawHybrid = isFilmOpg
-						? rayHasMetal
-							? 0.66 * beerHU + 0.30 * tissueAvg + 0.04 * gPeakHU
-							: 0.60 * beerHU + 0.25 * tissueAvg + 0.15 * gPeakHU
+						? beerW * beerHU + tissueW * tissueAvg + peakW * gPeakHU
 						: 0.65 * beerHU + 0.35 * tissueAvg;
 					const hybridBlend = smoothstepVal(softVacHU + 100, airCutoffVal + 80, gPeakHU);
 					finalHU = gPeakHU + (rawHybrid - gPeakHU) * hybridBlend;

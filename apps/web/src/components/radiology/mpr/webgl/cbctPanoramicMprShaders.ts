@@ -277,19 +277,19 @@ void main() {
         int centerIdx = safeSlabSamples / 2;
         const float invTwoSigmaSq = 1.0 / (2.0 * 0.62 * 0.62); // Gaussian trough sigma = 0.62
         bool isRadioMode = (u_projectionMode == 1 || u_projectionMode == 4);
-        bool rayHasMetal = false;
+        float metalBlend = 0.0;
         if (isRadioMode) {
+            float rayMaxRawHu = -32768.0;
             for (int i = 0; i < safeSlabSamples; i++) {
                 float factor = (safeSlabSamples <= 1) ? 0.0 : (float(i) / float(safeSlabSamples - 1) * 2.0 - 1.0);
                 vec2 sampleMm = ptMm + norm * (factor * focalRadius);
                 vec3 vox = vec3((sampleMm.x - u_originMm.x) * u_invSpacingMm.x, (sampleMm.y - u_originMm.y) * u_invSpacingMm.y, vz);
-                if (samplePanoramicHU(vox) > 2400.0) {
-                    rayHasMetal = true;
-                    break;
-                }
+                float sHu = samplePanoramicHU(vox);
+                if (sHu > rayMaxRawHu) rayMaxRawHu = sHu;
             }
+            metalBlend = smoothstep(2150.0, 3200.0, rayMaxRawHu);
         }
-        float peakCapHu = rayHasMetal ? 2120.0 : 32767.0;
+        float peakCapHu = mix(2350.0, 2120.0, metalBlend);
         // 3. Step along focal trough normal with Gaussian weighting (suppresses edge ghosting)
         for (int i = 0; i < safeSlabSamples; i++) {
             float factor = (safeSlabSamples <= 1) ? 0.0 : (float(i) / float(safeSlabSamples - 1) * 2.0 - 1.0);
@@ -303,8 +303,9 @@ void main() {
             vec3 vox = vec3(vx, vy, vz);
             float rawHu = samplePanoramicHU(vox);
             float effRawHu = rawHu;
-            if (rayHasMetal && rawHu > -999.0 && rawHu < -200.0) {
-                effRawHu = -140.0 + (rawHu + 200.0) * 0.15;
+            if (metalBlend > 0.0 && rawHu > -999.0 && rawHu < -200.0) {
+                float marLift = -140.0 + (rawHu + 200.0) * 0.15;
+                effRawHu = mix(rawHu, marLift, metalBlend);
             }
             float hu = isRadioMode ? compressMetalHuForOpg(effRawHu) : effRawHu;
             if (i == centerIdx) centerHU = hu;
@@ -340,9 +341,12 @@ void main() {
                     float beerTransmit = 1.0 - exp(-0.58 * meanMu);
                     float beerHU = -600.0 + (beerTransmit / 0.55) * 3200.0;
                     float tissueAvg = (wTissueSum > 0.0) ? (huTissueWSum / wTissueSum) : gPeakHU;
+                    float peakW = 0.15 - 0.10 * metalBlend;
+                    float beerW = 0.60 + 0.05 * metalBlend;
+                    float tissueW = 0.25 + 0.05 * metalBlend;
                     float rawHybrid = (u_projectionMode == 1)
                         ? (0.65 * beerHU + 0.35 * tissueAvg)
-                        : (rayHasMetal ? (0.66 * beerHU + 0.30 * tissueAvg + 0.04 * gPeakHU) : (0.60 * beerHU + 0.25 * tissueAvg + 0.15 * gPeakHU));
+                        : (beerW * beerHU + tissueW * tissueAvg + peakW * gPeakHU);
                     float hybridBlend = smoothstep(softVacHU + 100.0, u_airCutoffHU + 80.0, gPeakHU);
                     finalHU = gPeakHU + (rawHybrid - gPeakHU) * hybridBlend;
                 }

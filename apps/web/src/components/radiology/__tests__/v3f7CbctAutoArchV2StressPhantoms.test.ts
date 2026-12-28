@@ -5,6 +5,7 @@ import {
 	extractAxialMIPSlab,
 	findOcclusalZPlane,
 } from "../cbctAutoArchEngine";
+import { detectAnteriorSignY } from "../autoArch/archOrientationDetector";
 import {
 	createEmptyCbctVolume,
 	worldMmToVoxel,
@@ -414,5 +415,72 @@ describe("V3-F7 CBCT Auto-Arch v2 — 5 Real-World Voxel Stress Phantoms", () =>
 		assert.equal(q2.jawGeometryClass, "hemi_jaw_left", `Q2 must stay hemi_jaw_left, got ${q2.jawGeometryClass}`);
 		assert.equal(q4.recommendedStrategy, "local_pca_chord");
 		assert.equal(q4.jawGeometryClass, "hemi_jaw_right", `Q4 must stay hemi_jaw_right, got ${q4.jawGeometryClass}`);
+	});
+
+	it("Tall 44x56 mm single-quadrant Q2 crop with posterior molar #27 stays hemi_jaw_left (no parabola AP flip)", () => {
+		const v = createEmptyCbctVolume(88, 114, 72, 0.5, -1000);
+		(v as { originMm: { x: number; y: number; z: number } }).originMm = { x: 2, y: -52, z: -3 };
+		const data = v.data;
+		if (!data) throw new Error("Expected voxel buffer");
+		const sliceVox = 88 * 114;
+		// Uniform cheek/palate soft tissue across full 44x57 mm crop (|deltaSoft| < 10 mm -> must stay canonical LPS -Y anterior)
+		for (let z = 0; z < 72; z++) {
+			for (let y = 0; y < 114; y++) {
+				for (let x = 0; x < 88; x++) {
+					data[z * sliceVox + y * 88 + x] = 45;
+				}
+			}
+		}
+		// Paint Q2 arch spanning anterior incisors (-49) through posterior molar #27 (+2.5) so bone spanV >= 54 mm (> 52 mm!)
+		// and concave/posterior-wider bone mass tricks bilateral parabola voting if the tight-crop guard regresses to < 52.
+		const q2Pts = [
+			{ x: 6, y: -49 },
+			{ x: 13, y: -45 },
+			{ x: 19, y: -38 },
+			{ x: 22, y: -27 },
+			{ x: 25, y: -12 },
+			{ x: 27, y: 2.5 },
+		];
+		for (const pt of q2Pts) {
+			paintSphereHU(v, pt.x, pt.y, 1.5, 2.8, 2250);
+			paintSphereHU(v, pt.x, pt.y, 9.5, 3.0, 950);
+		}
+		// Extra cortical palatal/tuberosity mass near +Y so bilateral parabola/widest-slice votes favor +1 on a < 52 guard
+		paintSphereHU(v, 36, -48, 1.5, 4.0, 900);
+		paintSphereHU(v, 36, -48, 9.5, 4.0, 900);
+		paintSphereHU(v, 42, -48, 1.5, 3.5, 900);
+		paintSphereHU(v, 14, 2.5, 1.5, 3.2, 1200);
+		const arch = autoDetectDentalArch(v, "maxilla");
+		assert.equal(arch.recommendedStrategy, "local_pca_chord");
+		assert.equal(arch.anatomicalSpan, "hemi_left", `Expected hemi_left on 44x57 Q2, got ${arch.anatomicalSpan}`);
+		assert.equal(arch.jawGeometryClass, "hemi_jaw_left", `Expected hemi_jaw_left on 44x57 Q2, got ${arch.jawGeometryClass}`);
+	});
+
+	it("detectAnteriorSignY keeps canonical LPS (-1) on 44x56 mm unilateral slab even when parabola/widest-slice votes favor +1", () => {
+		const w = 88;
+		const h = 114;
+		const data = new Float32Array(w * h).fill(45);
+		// Build a concave-down (wide near -Y, narrow near +Y) bone pattern spanning spanU = 43.5 mm (<48), spanV = 54.0 mm (>52, <64)
+		// yielding votePos = 7.4 vs voteNeg = 0 if the tight-crop guard regresses to spanV < 52.
+		for (let y = 0; y < h; y++) {
+			const wy = -52 + y * 0.5;
+			for (let x = 0; x < w; x++) {
+				const wx = 2 + x * 0.5;
+				const isWidePost = wy >= -51.5 && wy <= -40 && (wx <= 12 || wx >= 37);
+				const isArm = wy > -40 && wy <= -6 && Math.abs(Math.abs(wx - 24.5) - (16 - (wy + 40) * 0.42)) <= 3.0;
+				const isAntTip = wy > -6 && wy <= 2.5 && Math.abs(wx - 24.5) <= 6.0;
+				if (isWidePost || isArm || isAntTip) {
+					data[y * w + x] = 950;
+				}
+			}
+		}
+		const sign = detectAnteriorSignY({
+			data,
+			width: w,
+			height: h,
+			originMm: { x: 2, y: -52 },
+			spacingMm: { x: 0.5, y: 0.5 },
+		});
+		assert.equal(sign, -1, `Expected canonical LPS anteriorSignY=-1 on 44x56 mm tight slab, got ${sign}`);
 	});
 });
