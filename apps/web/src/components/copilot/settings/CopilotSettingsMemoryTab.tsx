@@ -111,7 +111,7 @@ export function CopilotSettingsMemoryTab({ onOpenFullMemory }: CopilotSettingsMe
 				<div className="flex items-center justify-between">
 					<span className="font-bold text-[var(--ink)]">Сохранённые правила ({memoryFacts.length})</span>
 				</div>
-				<div className="space-y-1.5 max-h-56 overflow-y-auto pr-1">
+				<div className={memoryFacts.length > 6 ? "space-y-1.5 max-h-[34rem] overflow-y-auto pr-1" : "space-y-1.5"}>
 					{memoryFacts.length === 0 ? (
 						<div className="p-4 text-center text-[var(--muted)] text-xs border border-dashed border-[var(--line)] rounded-xl">
 							Клиническая память пока пуста. Добавьте любимые материалы или анестетики.
@@ -124,7 +124,7 @@ export function CopilotSettingsMemoryTab({ onOpenFullMemory }: CopilotSettingsMe
 							>
 								<div className="min-w-0">
 									<div className="flex items-center gap-2">
-										<span className="text-xs font-medium px-2 py-0.5 rounded-full bg-[var(--primary)]/12 text-[var(--primary)]">
+										<span className="text-xs font-medium px-2 py-0.5 rounded-full bg-[var(--primary)]/12 text-[var(--primary-text)]">
 											{MEMORY_CATEGORY_LABELS[fact.category] ?? fact.category}
 										</span>
 										<span className="text-xs text-[var(--muted)]">{isoDateLabel(fact.createdAt)}</span>

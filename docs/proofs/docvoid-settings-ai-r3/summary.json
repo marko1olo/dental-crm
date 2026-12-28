@@ -1,0 +1,362 @@
+{
+  "route": "http://127.0.0.1:5173/?demo=1&role=owner#settings/ai",
+  "capturedAt": "2026-12-28T18:46:59.695Z",
+  "pcStyleLightDarkDistinctMd5": true,
+  "pcRulesLightDarkDistinctMd5": true,
+  "mobStyleLightDarkDistinctMd5": true,
+  "mobRulesLightDarkDistinctMd5": true,
+  "results": [
+    {
+      "state": "pc_light",
+      "styleFile": "settings_ai_style_pc_light_1440x900.png",
+      "styleBytes": 165086,
+      "styleMd5": "dfe3aa40da46a24d371244cbc1cf6837",
+      "rulesFile": "settings_ai_rules_pc_light_1440x900.png",
+      "rulesBytes": 148352,
+      "rulesMd5": "2413f3cb182c43fb381f1bf5bb9d9f10",
+      "topChromeHeightPx": 99,
+      "topHeaderStackOverflowCount": 0,
+      "topBlockers": [],
+      "scrolledBlockers": [],
+      "xOverflow": 0,
+      "pCTA": 1,
+      "styleCheck": {
+        "cardFound": true,
+        "viewportHeight": 900,
+        "subheaderBottomPx": null,
+        "mobileNavTopPx": null,
+        "inputs": [
+          {
+            "testId": "style-anesthesia-input",
+            "found": true,
+            "placeholder": "Например: артикаин 4%, 1:200 000",
+            "topPx": 521,
+            "bottomPx": 557,
+            "fullyInViewport": true,
+            "textWidthPx": 223,
+            "availableWidthPx": 257,
+            "clipped": false
+          },
+          {
+            "testId": "style-composite-input",
+            "found": true,
+            "placeholder": "Например: композит и адгезив",
+            "topPx": 521,
+            "bottomPx": 557,
+            "fullyInViewport": true,
+            "textWidthPx": 200,
+            "availableWidthPx": 257,
+            "clipped": false
+          },
+          {
+            "testId": "style-implant-input",
+            "found": true,
+            "placeholder": "Например: конический имплантат",
+            "topPx": 521,
+            "bottomPx": 557,
+            "fullyInViewport": true,
+            "textWidthPx": 221,
+            "availableWidthPx": 257,
+            "clipped": false
+          },
+          {
+            "testId": "style-pin-fact-input",
+            "found": true,
+            "placeholder": "Например: изоляция коффердамом",
+            "topPx": 637,
+            "bottomPx": 673,
+            "fullyInViewport": true,
+            "textWidthPx": 231,
+            "availableWidthPx": 679,
+            "clipped": false
+          }
+        ]
+      },
+      "topBtnsCheck": {
+        "freezeWidthPx": 173,
+        "recomputeWidthPx": 259,
+        "cardInnerWidthPx": 872
+      },
+      "memoryCheck": {
+        "found": true,
+        "headingText": "Сохранённые правила (4)",
+        "newRuleHeadingTopPx": 132,
+        "stickySubheaderBottomPx": 103,
+        "headingClippedByHeader": false,
+        "cardCount": 4,
+        "clippedCards": 0,
+        "hasInnerScroll": false,
+        "containerScrollH": 328,
+        "containerClientH": 328,
+        "overflowYStyle": "visible"
+      },
+      "consoleErrors": [],
+      "pageErrors": [],
+      "http4xx5xx": []
+    },
+    {
+      "state": "pc_dark",
+      "styleFile": "settings_ai_style_pc_dark_1440x900.png",
+      "styleBytes": 165901,
+      "styleMd5": "9fe27d3d451e104ab261a67dc24e89d5",
+      "rulesFile": "settings_ai_rules_pc_dark_1440x900.png",
+      "rulesBytes": 146270,
+      "rulesMd5": "d13e0d9924b58baf3618ccc9945b22f4",
+      "topChromeHeightPx": 99,
+      "topHeaderStackOverflowCount": 0,
+      "topBlockers": [],
+      "scrolledBlockers": [],
+      "xOverflow": 0,
+      "pCTA": 1,
+      "styleCheck": {
+        "cardFound": true,
+        "viewportHeight": 900,
+        "subheaderBottomPx": null,
+        "mobileNavTopPx": null,
+        "inputs": [
+          {
+            "testId": "style-anesthesia-input",
+            "found": true,
+            "placeholder": "Например: артикаин 4%, 1:200 000",
+            "topPx": 521,
+            "bottomPx": 557,
+            "fullyInViewport": true,
+            "textWidthPx": 223,
+            "availableWidthPx": 257,
+            "clipped": false
+          },
+          {
+            "testId": "style-composite-input",
+            "found": true,
+            "placeholder": "Например: композит и адгезив",
+            "topPx": 521,
+            "bottomPx": 557,
+            "fullyInViewport": true,
+            "textWidthPx": 200,
+            "availableWidthPx": 257,
+            "clipped": false
+          },
+          {
+            "testId": "style-implant-input",
+            "found": true,
+            "placeholder": "Например: конический имплантат",
+            "topPx": 521,
+            "bottomPx": 557,
+            "fullyInViewport": true,
+            "textWidthPx": 221,
+            "availableWidthPx": 257,
+            "clipped": false
+          },
+          {
+            "testId": "style-pin-fact-input",
+            "found": true,
+            "placeholder": "Например: изоляция коффердамом",
+            "topPx": 637,
+            "bottomPx": 673,
+            "fullyInViewport": true,
+            "textWidthPx": 231,
+            "availableWidthPx": 679,
+            "clipped": false
+          }
+        ]
+      },
+      "topBtnsCheck": {
+        "freezeWidthPx": 173,
+        "recomputeWidthPx": 259,
+        "cardInnerWidthPx": 872
+      },
+      "memoryCheck": {
+        "found": true,
+        "headingText": "Сохранённые правила (4)",
+        "newRuleHeadingTopPx": 132,
+        "stickySubheaderBottomPx": 103,
+        "headingClippedByHeader": false,
+        "cardCount": 4,
+        "clippedCards": 0,
+        "hasInnerScroll": false,
+        "containerScrollH": 328,
+        "containerClientH": 328,
+        "overflowYStyle": "visible"
+      },
+      "consoleErrors": [],
+      "pageErrors": [],
+      "http4xx5xx": []
+    },
+    {
+      "state": "mobile_light",
+      "styleFile": "settings_ai_style_mobile_light_390x844.png",
+      "styleBytes": 146403,
+      "styleMd5": "629ce30f439fea50012c44f449c9cbde",
+      "rulesFile": "settings_ai_rules_mobile_light_390x844.png",
+      "rulesBytes": 136442,
+      "rulesMd5": "bffbaab535085c09d3b3bc033062c096",
+      "topChromeHeightPx": 105,
+      "topHeaderStackOverflowCount": 0,
+      "topBlockers": [],
+      "scrolledBlockers": [],
+      "xOverflow": 0,
+      "pCTA": 1,
+      "styleCheck": {
+        "cardFound": true,
+        "viewportHeight": 844,
+        "subheaderBottomPx": 105,
+        "mobileNavTopPx": null,
+        "inputs": [
+          {
+            "testId": "style-anesthesia-input",
+            "found": true,
+            "placeholder": "Например: артикаин 4%, 1:200 000",
+            "topPx": 201,
+            "bottomPx": 245,
+            "fullyInViewport": true,
+            "textWidthPx": 255,
+            "availableWidthPx": 318,
+            "clipped": false
+          },
+          {
+            "testId": "style-composite-input",
+            "found": true,
+            "placeholder": "Например: композит и адгезив",
+            "topPx": 277,
+            "bottomPx": 321,
+            "fullyInViewport": true,
+            "textWidthPx": 229,
+            "availableWidthPx": 318,
+            "clipped": false
+          },
+          {
+            "testId": "style-implant-input",
+            "found": true,
+            "placeholder": "Например: конический имплантат",
+            "topPx": 353,
+            "bottomPx": 397,
+            "fullyInViewport": true,
+            "textWidthPx": 253,
+            "availableWidthPx": 318,
+            "clipped": false
+          },
+          {
+            "testId": "style-pin-fact-input",
+            "found": true,
+            "placeholder": "Например: изоляция коффердамом",
+            "topPx": 492,
+            "bottomPx": 536,
+            "fullyInViewport": true,
+            "textWidthPx": 264,
+            "availableWidthPx": 318,
+            "clipped": false
+          }
+        ]
+      },
+      "topBtnsCheck": {
+        "freezeWidthPx": 344,
+        "recomputeWidthPx": 344,
+        "cardInnerWidthPx": 346
+      },
+      "memoryCheck": {
+        "found": true,
+        "headingText": "Сохранённые правила (4)",
+        "newRuleHeadingTopPx": 130,
+        "stickySubheaderBottomPx": 105,
+        "headingClippedByHeader": false,
+        "cardCount": 4,
+        "clippedCards": 0,
+        "hasInnerScroll": false,
+        "containerScrollH": 426,
+        "containerClientH": 426,
+        "overflowYStyle": "visible"
+      },
+      "consoleErrors": [],
+      "pageErrors": [],
+      "http4xx5xx": []
+    },
+    {
+      "state": "mobile_dark",
+      "styleFile": "settings_ai_style_mobile_dark_390x844.png",
+      "styleBytes": 149341,
+      "styleMd5": "95eb5cf9521f1139a1c8934eff8c468b",
+      "rulesFile": "settings_ai_rules_mobile_dark_390x844.png",
+      "rulesBytes": 138874,
+      "rulesMd5": "7a75ba1806c9c7a723b0c8c6335aa42c",
+      "topChromeHeightPx": 105,
+      "topHeaderStackOverflowCount": 0,
+      "topBlockers": [],
+      "scrolledBlockers": [],
+      "xOverflow": 0,
+      "pCTA": 1,
+      "styleCheck": {
+        "cardFound": true,
+        "viewportHeight": 844,
+        "subheaderBottomPx": 105,
+        "mobileNavTopPx": null,
+        "inputs": [
+          {
+            "testId": "style-anesthesia-input",
+            "found": true,
+            "placeholder": "Например: артикаин 4%, 1:200 000",
+            "topPx": 201,
+            "bottomPx": 245,
+            "fullyInViewport": true,
+            "textWidthPx": 255,
+            "availableWidthPx": 318,
+            "clipped": false
+          },
+          {
+            "testId": "style-composite-input",
+            "found": true,
+            "placeholder": "Например: композит и адгезив",
+            "topPx": 277,
+            "bottomPx": 321,
+            "fullyInViewport": true,
+            "textWidthPx": 229,
+            "availableWidthPx": 318,
+            "clipped": false
+          },
+          {
+            "testId": "style-implant-input",
+            "found": true,
+            "placeholder": "Например: конический имплантат",
+            "topPx": 353,
+            "bottomPx": 397,
+            "fullyInViewport": true,
+            "textWidthPx": 253,
+            "availableWidthPx": 318,
+            "clipped": false
+          },
+          {
+            "testId": "style-pin-fact-input",
+            "found": true,
+            "placeholder": "Например: изоляция коффердамом",
+            "topPx": 492,
+            "bottomPx": 536,
+            "fullyInViewport": true,
+            "textWidthPx": 264,
+            "availableWidthPx": 318,
+            "clipped": false
+          }
+        ]
+      },
+      "topBtnsCheck": {
+        "freezeWidthPx": 344,
+        "recomputeWidthPx": 344,
+        "cardInnerWidthPx": 346
+      },
+      "memoryCheck": {
+        "found": true,
+        "headingText": "Сохранённые правила (4)",
+        "newRuleHeadingTopPx": 130,
+        "stickySubheaderBottomPx": 105,
+        "headingClippedByHeader": false,
+        "cardCount": 4,
+        "clippedCards": 0,
+        "hasInnerScroll": false,
+        "containerScrollH": 426,
+        "containerClientH": 426,
+        "overflowYStyle": "visible"
+      },
+      "consoleErrors": [],
+      "pageErrors": [],
+      "http4xx5xx": []
+    }
+  ]
+}

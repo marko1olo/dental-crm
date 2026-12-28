@@ -59,7 +59,7 @@
 	color: var(--shift-ink);
 	box-shadow: 0 25px 50px -12px rgba(0, 0, 0, 0.25);
 	overflow: hidden;
-	max-height: 92dvh;
+	max-height: 88dvh;
 	border-top: 1px solid var(--shift-line);
 	border-radius: 24px 24px 0 0;
 	animation: shiftStudioSlideUp 0.25s cubic-bezier(0.16, 1, 0.3, 1) forwards;
@@ -68,7 +68,7 @@
 @media (min-width: 768px) {
 	.shift-studio-modal {
 		max-width: 840px;
-		max-height: 88vh;
+		max-height: 88dvh;
 		border-radius: var(--shift-radius-modal);
 		border: 1px solid var(--shift-line);
 		animation: shiftStudioFadeScale 0.2s cubic-bezier(0.16, 1, 0.3, 1) forwards;

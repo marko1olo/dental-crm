@@ -227,39 +227,58 @@ test("runAgentHarness: Universal workstation aliases (write_file, read_file, sea
 			messages: [{ role: "user", content: "Проверь файловый харнесс" }],
 			context: desktopContext,
 			client: mockClient,
+			trustLevel: "autonomous",
 		});
 
 		assert.equal(result.iterations, 5);
 		assert.equal(result.toolCalls.length, 4);
 
-		// 1. write_file
+		// 1. write_file (allowed under autonomous trustLevel -> real file write)
 		assert.equal(result.toolCalls[0]?.tool, "write_file");
-		assert.equal(
-			(result.toolCalls[0]?.result as { success: boolean }).success,
-			true,
-		);
+		const writeRes = result.toolCalls[0]?.result as {
+			success?: boolean;
+			bytesWritten?: number;
+			totalFileSizeBytes?: number;
+			action?: string;
+			targetFile?: string;
+		};
+		assert.equal(writeRes.success, true);
+		assert.equal(writeRes.action, "written");
+		assert.equal(writeRes.targetFile, path.normalize(testFilePath));
+		assert.equal(writeRes.bytesWritten, Buffer.byteLength("CLINICAL_TEST_DATA_ALIAS", "utf8"));
+		assert.equal(writeRes.totalFileSizeBytes, Buffer.byteLength("CLINICAL_TEST_DATA_ALIAS", "utf8"));
+		assert.equal(fs.existsSync(testFilePath), true, "write_file alias must create file on disk");
 
 		// 2. read_file
 		assert.equal(result.toolCalls[1]?.tool, "read_file");
 		const readRes = result.toolCalls[1]?.result as {
-			success: boolean;
-			content: string;
+			success?: boolean;
+			content?: string;
 		};
 		assert.equal(readRes.success, true);
-		assert.ok(readRes.content.includes("CLINICAL_TEST_DATA_ALIAS"));
+		assert.ok(readRes.content?.includes("CLINICAL_TEST_DATA_ALIAS"));
 
 		// 3. search_files
 		assert.equal(result.toolCalls[2]?.tool, "search_files");
 		assert.equal(
-			(result.toolCalls[2]?.result as { success: boolean }).success,
+			(result.toolCalls[2]?.result as { success?: boolean }).success,
 			true,
 		);
 
-		// 4. run_command
+		// 4. run_command -> run_workstation_command (remains HARD_LOCKed even in autonomous mode per MINE-06)
 		assert.equal(result.toolCalls[3]?.tool, "run_command");
-		assert.equal(
-			(result.toolCalls[3]?.result as { success: boolean }).success,
-			true,
+		const cmdRes = result.toolCalls[3]?.result as {
+			status?: string;
+			code?: string;
+			destructive?: boolean;
+			message?: string;
+		};
+		assert.equal(cmdRes.status, "confirmation_required");
+		assert.equal(cmdRes.code, "CONFIRMATION_REQUIRED");
+		assert.equal(cmdRes.destructive, true);
+		assert.ok(
+			cmdRes.message?.includes("Выполнение системной команды на ПК"),
+			`run_command alias must normalize to run_workstation_command before HARD_LOCK, got: ${cmdRes.message}`,
 		);
 
 		assert.ok(
@@ -285,5 +304,79 @@ test("runAgentHarness: Universal workstation aliases (write_file, read_file, sea
 				// ignore cleanup error
 			}
 		}
+	}
+});
+
+test("runAgentHarness: write_file alias still requires confirmation under default balanced trustLevel", async () => {
+	const testDir = path.resolve(os.tmpdir(), `dente_test_alias_balanced_${Date.now()}`);
+	fs.mkdirSync(testDir, { recursive: true });
+	const testFilePath = path.resolve(testDir, "blocked_write.txt");
+
+	const mockClient = createMockClient([
+		{
+			id: "resp-b1",
+			object: "chat.completion",
+			created: Date.now(),
+			model: "gemini-2.5-flash",
+			choices: [
+				{
+					index: 0,
+					message: {
+						role: "assistant",
+						content: null,
+						tool_calls: [
+							{
+								id: "call-write-balanced",
+								type: "function",
+								function: {
+									name: "write_file",
+									arguments: JSON.stringify({
+										targetFile: testFilePath,
+										content: "MUST_NOT_WRITE",
+										overwrite: true,
+									}),
+								},
+							},
+						],
+					},
+					finish_reason: "tool_calls",
+				},
+			],
+		},
+		{
+			id: "resp-b2",
+			object: "chat.completion",
+			created: Date.now(),
+			model: "gemini-2.5-flash",
+			choices: [
+				{
+					index: 0,
+					message: { role: "assistant", content: "Требуется подтверждение." },
+					finish_reason: "stop",
+				},
+			],
+		},
+	]);
+
+	const prevIsDesktopExe = process.env.IS_DESKTOP_EXE;
+	process.env.IS_DESKTOP_EXE = "true";
+	try {
+		const result = await runAgentHarness({
+			messages: [{ role: "user", content: "Запиши файл" }],
+			context: {
+				organizationId: "11111111-1111-1111-1111-111111111111",
+				runtimeMode: "desktop_native",
+				allowLocalExecution: true,
+			},
+			client: mockClient,
+		});
+		const writeRes = result.toolCalls[0]?.result as { status?: string; code?: string };
+		assert.equal(writeRes.status, "confirmation_required");
+		assert.equal(writeRes.code, "CONFIRMATION_REQUIRED");
+		assert.equal(fs.existsSync(testFilePath), false, "balanced mode must not write before approval");
+	} finally {
+		if (prevIsDesktopExe === undefined) delete process.env.IS_DESKTOP_EXE;
+		else process.env.IS_DESKTOP_EXE = prevIsDesktopExe;
+		if (fs.existsSync(testDir)) fs.rmSync(testDir, { recursive: true, force: true });
 	}
 });

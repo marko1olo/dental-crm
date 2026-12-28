@@ -290,7 +290,7 @@ export const DoctorVoiceStyleCard: React.FC<DoctorVoiceStyleCardProps> = ({
 				</div>
 
 				{profile && (
-					<div className="flex flex-wrap items-center gap-2 shrink-0">
+					<div className="flex flex-col md:flex-row md:flex-wrap items-stretch md:items-center gap-2 shrink-0">
 						<DenteButton
 							type="button"
 							variant="secondary"
@@ -298,7 +298,7 @@ export const DoctorVoiceStyleCard: React.FC<DoctorVoiceStyleCardProps> = ({
 							loading={isSaving}
 							onClick={handleToggleFreeze}
 							data-testid="style-freeze-toggle-btn"
-							className="max-[769px]:min-h-[44px] max-[769px]:h-11"
+							className="max-md:w-full max-[769px]:min-h-[44px] max-[769px]:h-11"
 							leftIcon={
 								profile.isFrozenByDoctor ? (
 									<Unlock className="w-3.5 h-3.5 shrink-0" />
@@ -317,7 +317,7 @@ export const DoctorVoiceStyleCard: React.FC<DoctorVoiceStyleCardProps> = ({
 							loading={isRecomputing}
 							onClick={() => void handleRecompute()}
 							data-testid="style-recompute-btn"
-							className="max-[769px]:min-h-[44px] max-[769px]:h-11"
+							className="max-md:w-full max-[769px]:min-h-[44px] max-[769px]:h-11"
 							leftIcon={<RefreshCw className="w-3.5 h-3.5 shrink-0" />}
 						>
 							Обновить из истории приёмов
@@ -418,7 +418,7 @@ export const DoctorVoiceStyleCard: React.FC<DoctorVoiceStyleCardProps> = ({
 								value={anesthesiaDraft}
 								onChange={(e) => setAnesthesiaDraft(e.target.value)}
 								onBlur={handleSavePreferredMaterials}
-								placeholder="Например: артикаин 4% с адреналином 1:200 000"
+								placeholder="Например: артикаин 4%, 1:200 000"
 								data-testid="style-anesthesia-input"
 							/>
 							<DenteInput
@@ -434,7 +434,7 @@ export const DoctorVoiceStyleCard: React.FC<DoctorVoiceStyleCardProps> = ({
 								value={implantDraft}
 								onChange={(e) => setImplantDraft(e.target.value)}
 								onBlur={handleSavePreferredMaterials}
-								placeholder="Например: имплантат с коническим соединением"
+								placeholder="Например: конический имплантат"
 								data-testid="style-implant-input"
 							/>
 						</div>
@@ -461,7 +461,7 @@ export const DoctorVoiceStyleCard: React.FC<DoctorVoiceStyleCardProps> = ({
 										handleAddCustomFact();
 									}
 								}}
-								placeholder="Например: Всегда отмечать изоляцию коффердамом в терапевтическом приёме"
+								placeholder="Например: изоляция коффердамом"
 								data-testid="style-pin-fact-input"
 							/>
 							<DenteButton

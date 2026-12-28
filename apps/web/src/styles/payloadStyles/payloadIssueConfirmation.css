@@ -5,20 +5,23 @@
  */
 
 .document-issue-confirmation {
-	background: #fff8ef;
-	border: 1px solid #e7c68e;
-	border-left: 5px solid var(--amber);
+	background: color-mix(in srgb, var(--warn-bg) 38%, var(--paper));
+	border: 1px solid var(--warn-border);
+	border-left: 5px solid var(--warn-fg);
 	border-radius: 8px;
+	color: var(--ink);
 	display: grid;
 	gap: 10px;
+	max-height: 88dvh;
+	overflow-y: auto;
 	padding: 12px;
 }
 
-.document-issue-confirmation span {
-	color: #744d18;
+.document-issue-confirmation > div > span {
+	color: var(--warn-fg);
 	display: block;
 	font-size: 12px;
-	font-weight: 950;
+	font-weight: 700;
 	margin-bottom: 3px;
 }
 
@@ -42,22 +45,22 @@
 }
 
 .document-confirmation-missing {
-	background: #fff;
-	border: 1px solid #e5b95d;
+	background: var(--paper);
+	border: 1px solid var(--warn-border);
 	border-radius: 8px;
-	color: #6f4410;
+	color: var(--warn-fg);
 	display: grid;
 	gap: 6px;
 	padding: 10px 12px;
 }
 
 .document-confirmation-missing strong {
-	color: #6f4410;
+	color: var(--warn-fg);
 	font-size: 13px;
 }
 
 .document-confirmation-missing ul {
-	color: #7a4c16;
+	color: var(--ink-2);
 	font-size: 13px;
 	margin: 0;
 }

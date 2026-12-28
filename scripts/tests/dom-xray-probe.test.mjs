@@ -1538,6 +1538,142 @@ test("Guard-Hardener V18: opaque sticky z-20 filters false TEXT_OVERLAP without 
 	}
 });
 
+test("Non-sticky [role='tablist'] inside [role='tabpanel'] avoids false HEADER_STACK_OVERFLOW while sticky tablist is still caught", async () => {
+	const executablePath = resolveBrowserBin();
+	const browser = await chromium.launch({
+		headless: true,
+		...(executablePath ? { executablePath } : {}),
+		args: ["--no-sandbox", "--disable-setuid-sandbox", "--disable-gpu"],
+	});
+
+	try {
+		const page = await browser.newPage({ viewport: { width: 1440, height: 900 } });
+
+		// Negative (0 FP): #settings/ai structure with non-sticky [role='tablist'] inside scrolling [role='tabpanel']
+		await page.setContent(`
+			<!doctype html>
+			<html lang="ru">
+			<body style="margin:0;background:#ffffff;color:#0f172a;font-family:sans-serif;">
+				<header class="topbar" style="box-sizing:border-box;height:48px;background:#fff;border-bottom:1px solid #e2e8f0;">Верхняя панель</header>
+				<header class="page-header" style="box-sizing:border-box;height:56px;background:#fff;border-bottom:1px solid #e2e8f0;">Настройки клиники</header>
+				<div role="tabpanel" aria-label="Ассистент и голос" style="height:600px;overflow-y:auto;padding:100px 24px 24px 24px;box-sizing:border-box;">
+					<section style="border:1px solid #e2e8f0;border-radius:12px;padding:16px;">
+						<div role="tablist" aria-label="Подразделы центра ассистента" style="box-sizing:border-box;display:flex;gap:16px;height:40px;align-items:center;border-bottom:1px solid #e2e8f0;">
+							<button role="tab" type="button" style="height:36px;padding:0 8px;">Основные</button>
+							<button role="tab" type="button" style="height:36px;padding:0 8px;">Навыки и правила</button>
+						</div>
+						<div style="height:900px;">Прокручиваемый контент настроек</div>
+					</section>
+				</div>
+			</body>
+			</html>
+		`);
+		const nonStickyMetrics = await page.evaluate(runDomXrayProbeInPage, { isMobile: false, theme: "light" });
+		assert.equal(
+			nonStickyMetrics.topChromeHeightPx,
+			104,
+			`Non-sticky [role='tablist'] inside [role='tabpanel'] must NOT inflate topChromeHeightPx (got ${nonStickyMetrics.topChromeHeightPx}: ${JSON.stringify(nonStickyMetrics.topChromeElements)})`,
+		);
+		const nonStickyReport = evaluateDomXrayReport(nonStickyMetrics, { state: "settings_ai_1440x900_light" });
+		assert.equal(
+			nonStickyReport.blockers.some((b) => b.code === "HEADER_STACK_OVERFLOW"),
+			false,
+			"Non-sticky [role='tablist'] inside [role='tabpanel'] must NOT trigger false HEADER_STACK_OVERFLOW",
+		);
+
+		// Positive (real catch): sticky [role='tablist'] (or inside sticky wrapper) inside [role='tabpanel'] MUST still fail!
+		await page.setContent(`
+			<!doctype html>
+			<html lang="ru">
+			<body style="margin:0;background:#ffffff;color:#0f172a;font-family:sans-serif;">
+				<header class="topbar" style="box-sizing:border-box;height:48px;background:#fff;border-bottom:1px solid #e2e8f0;">Верхняя панель</header>
+				<header class="page-header" style="box-sizing:border-box;height:56px;background:#fff;border-bottom:1px solid #e2e8f0;">Настройки клиники</header>
+				<div role="tabpanel" aria-label="Ассистент и голос" style="height:600px;overflow-y:auto;padding:100px 24px 24px 24px;box-sizing:border-box;">
+					<div style="position:sticky;top:0;background:#fff;">
+						<div role="tablist" aria-label="Липкие вкладки" style="box-sizing:border-box;display:flex;gap:16px;height:40px;align-items:center;border-bottom:1px solid #e2e8f0;">
+							<button role="tab" type="button" style="height:36px;padding:0 8px;">Основные</button>
+							<button role="tab" type="button" style="height:36px;padding:0 8px;">Навыки и правила</button>
+						</div>
+					</div>
+					<div style="height:900px;">Прокручиваемый контент настроек</div>
+				</div>
+			</body>
+			</html>
+		`);
+		const stickyMetrics = await page.evaluate(runDomXrayProbeInPage, { isMobile: false, theme: "light" });
+		assert.equal(
+			stickyMetrics.topChromeHeightPx,
+			244,
+			`Sticky-wrapped [role='tablist'] inside [role='tabpanel'] MUST still count toward topChromeHeightPx (got ${stickyMetrics.topChromeHeightPx})`,
+		);
+		const stickyReport = evaluateDomXrayReport(stickyMetrics, { state: "settings_ai_sticky_1440x900_light" });
+		assert.ok(
+			stickyReport.blockers.some((b) => b.code === "HEADER_STACK_OVERFLOW"),
+			"Sticky [role='tablist'] inside [role='tabpanel'] pushing chrome to 244px MUST trigger HEADER_STACK_OVERFLOW",
+		);
+
+		// Bottom-sheet 88dvh modal (backdrop offset top=101px + header 60px = bottom 161px) MUST measure 60px, not 161px!
+		// While a genuinely bloated 3-tier header inside that same bottom-sheet (60+52+48=160px > 125px) MUST still fail!
+		await page.setViewportSize({ width: 390, height: 844 });
+		await page.setContent(`
+			<!doctype html>
+			<html lang="ru">
+			<body style="margin:0;background:#ffffff;color:#0f172a;font-family:sans-serif;">
+				<div class="dente-modal-backdrop" style="position:fixed;inset:0;z-index:100;display:flex;align-items:flex-end;justify-content:center;background:rgba(0,0,0,0.6);">
+					<div role="dialog" aria-modal="true" data-dente-modal-surface="true" style="width:100%;height:743px;max-height:88dvh;background:#fff;border-radius:24px 24px 0 0;overflow:hidden;display:flex;flex-direction:column;">
+						<header style="box-sizing:border-box;height:60px;flex-shrink:0;display:flex;align-items:center;padding:0 16px;border-bottom:1px solid #e2e8f0;">
+							<h2 style="margin:0;font-size:16px;">Кассовая смена</h2>
+						</header>
+						<div style="flex:1;padding:16px;">Контент смены</div>
+					</div>
+				</div>
+			</body>
+			</html>
+		`);
+		const sheetCleanMetrics = await page.evaluate(runDomXrayProbeInPage, { isMobile: true, theme: "light" });
+		assert.equal(
+			sheetCleanMetrics.topChromeHeightPx,
+			60,
+			`88dvh bottom-sheet header (top=101, h=60) must report 60px chrome, not backdrop-offset 161px (got ${sheetCleanMetrics.topChromeHeightPx})`,
+		);
+		const sheetCleanReport = evaluateDomXrayReport(sheetCleanMetrics, { state: "sheet_390x844_light", viewport: { isMobile: true } });
+		assert.equal(
+			sheetCleanReport.blockers.some((b) => b.code === "HEADER_STACK_OVERFLOW"),
+			false,
+			"Clean 60px header in 88dvh bottom-sheet must NOT trigger HEADER_STACK_OVERFLOW",
+		);
+
+		await page.setContent(`
+			<!doctype html>
+			<html lang="ru">
+			<body style="margin:0;background:#ffffff;color:#0f172a;font-family:sans-serif;">
+				<div class="dente-modal-backdrop" style="position:fixed;inset:0;z-index:100;display:flex;align-items:flex-end;justify-content:center;background:rgba(0,0,0,0.6);">
+					<div role="dialog" aria-modal="true" data-dente-modal-surface="true" style="width:100%;height:743px;max-height:88dvh;background:#fff;border-radius:24px 24px 0 0;overflow:hidden;display:flex;flex-direction:column;">
+						<header style="box-sizing:border-box;height:60px;flex-shrink:0;border-bottom:1px solid #e2e8f0;">Шапка 1</header>
+						<div class="page-header" style="box-sizing:border-box;height:52px;flex-shrink:0;border-bottom:1px solid #e2e8f0;">Шапка 2</div>
+						<div class="toolbar" style="box-sizing:border-box;height:48px;flex-shrink:0;border-bottom:1px solid #e2e8f0;">Шапка 3</div>
+						<div style="flex:1;padding:16px;">Контент смены</div>
+					</div>
+				</div>
+			</body>
+			</html>
+		`);
+		const sheetDirtyMetrics = await page.evaluate(runDomXrayProbeInPage, { isMobile: true, theme: "light" });
+		assert.equal(
+			sheetDirtyMetrics.topChromeHeightPx,
+			160,
+			`Bloated 3-tier header (60+52+48=160px) inside 88dvh bottom-sheet MUST report 160px (got ${sheetDirtyMetrics.topChromeHeightPx})`,
+		);
+		const sheetDirtyReport = evaluateDomXrayReport(sheetDirtyMetrics, { state: "sheet_bloated_390x844_light", viewport: { isMobile: true } });
+		assert.ok(
+			sheetDirtyReport.blockers.some((b) => b.code === "HEADER_STACK_OVERFLOW"),
+			"Bloated 160px header stack inside 88dvh bottom-sheet MUST still trigger HEADER_STACK_OVERFLOW",
+		);
+	} finally {
+		await browser.close();
+	}
+});
+
 test("Modal tablist exclusion and inert/aria-hidden occlusion protect HEADER_STACK_OVERFLOW without blinding real checks", async () => {
 	const executablePath = resolveBrowserBin();
 	const browser = await chromium.launch({

@@ -263,12 +263,24 @@ export function runDomXrayProbeInPage(options = {}) {
 	const mainChromeHost = document.querySelector("main, section.workspace, .workspace");
 	const mainChromeRect = mainChromeHost && isVisibleInActiveSurface(mainChromeHost) ? mainChromeHost.getBoundingClientRect() : null;
 	let maxTopChromeBottom = 0;
+	let minTopChromeTop = Number.POSITIVE_INFINITY;
+	const isPinnedWithinAncestor = (node, stopAt) => {
+		let cur = node;
+		while (cur && cur !== stopAt && cur instanceof Element) {
+			const pos = window.getComputedStyle(cur).position;
+			if (pos === "sticky" || pos === "fixed") return true;
+			cur = cur.parentElement;
+		}
+		return false;
+	};
 	for (const el of headerCandidates) {
 		if (!isVisibleInActiveSurface(el)) continue;
+		const tabpanelAncestor = el.matches("[role='tablist']") ? el.closest("[role='tabpanel']") : null;
 		if (
 			el.matches("th, tr, thead, tbody, tfoot, [class*='card-header'], .column-header, .col-header, .kanban-column-header, .patient-top-header") ||
 			el.closest("table, thead, tbody, tfoot, tr, th, .patient-admin-panel, [data-testid='patient-details-panel'], [class*='details-panel'], [class*='detail-panel']") ||
-			(el.matches("[role='tablist']") && el.closest("[role='dialog'], [aria-modal='true'], .modal-card, .studio-modal, .bottom-sheet-surface"))
+			(el.matches("[role='tablist']") && el.closest("[role='dialog'], [aria-modal='true'], .modal-card, .studio-modal, .bottom-sheet-surface")) ||
+			(tabpanelAncestor && !isPinnedWithinAncestor(el, tabpanelAncestor))
 		) {
 			continue;
 		}
@@ -285,9 +297,13 @@ export function runDomXrayProbeInPage(options = {}) {
 				top: Math.round(rect.top),
 				height: Math.round(rect.height),
 			});
+			minTopChromeTop = Math.min(minTopChromeTop, Math.round(rect.top));
 			maxTopChromeBottom = Math.max(maxTopChromeBottom, Math.round(rect.bottom));
 		}
 	}
+	const topChromeHeightPx = activeAriaModal
+		? (topChromeElements.length > 0 ? Math.max(0, maxTopChromeBottom - minTopChromeTop) : 0)
+		: maxTopChromeBottom;
 
 	// 2. Clipped texts (ellipsis / horizontal truncation) & right/left viewport clipping
 	const clippedTexts = [];
@@ -2225,7 +2241,7 @@ export function runDomXrayProbeInPage(options = {}) {
 		splashScreenDetected,
 		emptyMainDetected,
 		horizontalOverflowPx,
-		topChromeHeightPx: maxTopChromeBottom,
+		topChromeHeightPx,
 		topChromeElements: topChromeElements.slice(0, 8),
 		navLastItemVisible,
 		navLastItemBottom,

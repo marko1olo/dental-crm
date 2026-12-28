@@ -244,7 +244,9 @@ describe("F27: deterministic fallback executes no clinical actions", () => {
 			false,
 		);
 		assert.equal(result.toolCalls.length, 0);
-		assert.ok(result.text.includes("НЕ выполнял клинических действий"));
+		assert.ok(result.text.includes("Данные визита не изменены"));
+		assert.ok(result.text.includes("статус зубов и счета не тронуты"));
+		assert.equal(result.text.includes("Копилот"), false);
 		assert.ok(
 			!events.some((e) => e.type === "tool_start" || e.type === "tool_end"),
 			"fallback must not emit tool events",
