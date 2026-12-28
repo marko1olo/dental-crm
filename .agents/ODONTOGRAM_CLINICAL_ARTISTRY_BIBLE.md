@@ -2,7 +2,7 @@
 # (БИБЛИЯ ХУДОЖЕСТВЕННОЙ И АНАТОМИЧЕСКОЙ ОЦИФРОВКИ ОДОНТОГРАММЫ DENTE)
 
 > ⚠️ СТАТУС ДОКУМЕНТА: ВЫСШИЙ КАНОНИЧЕСКИЙ СТАНДАРТ ДЛЯ ОДОНТОГРАММЫ DENTE.
-> - **Срез `2026-12-27 (Wave 3, HEAD = a9b0f39be8)`:** проверена изоляция брендов/RTL: `3592eedcd2` (`.dente-rtl-mirror-icon` в `rtlLogical.css`, `dir="ltr"` BiDi), `00a6a84584` (`V20` `--iron-gate 5→8`, Tailwind v4 `rtl:` separate `rotate`/`scale` vs `transform: scaleX(-1)`), `fd0dbf0517` (`extractRecognizedBrand`, снят `E.max` в `dsdGeometry.ts`). Анатомия Wheeler 2.5D (`100x218`, `48/54/60/68px`, `archUid`) без изменений.  
+> - **Срез `2026-12-28` (`WebPolish R2 ACCEPT` `f158ebd6`):** `ImplantGridToolbar.tsx:58-73` переведён на `hidden xl:flex` (без вложенного `.inline-flex > .hidden`, `apps/web tsc = 0`). *(Ранее `2026-12-27`, Wave 3, `HEAD = a9b0f39be8`:)* `3592eedcd2` (`.dente-rtl-mirror-icon`, `dir="ltr"` BiDi), `00a6a84584` (`V20` `--iron-gate 5→8`), `fd0dbf0517` (`extractRecognizedBrand`, снят `E.max` в `dsdGeometry.ts`). Анатомия Wheeler 2.5D (`100x218`, `48/54/60/68px`, `archUid`) без изменений.  
 > Любой компонент, SVG-контур, градиент, патологический оверлей или экран зубной формулы ОБЯЗАНЫ на 100% подчиняться требованиям этого документа.  
 > Никаких компромиссов, детских кружочков, карикатурных розовых полосок, плоских заплаток и архаичных частоколов.
 
