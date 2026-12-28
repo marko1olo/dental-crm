@@ -5,7 +5,15 @@ import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import test from "node:test";
-import { CYRILLIC_MKB_K_RATCHET_CEILING, checkShowcaseSync, scanHtml, scanMarkdown, scanSvg, scanUiAst } from "../check-copy-slop.mjs";
+import {
+	CYRILLIC_MKB_K_RATCHET_CEILING,
+	checkShowcaseSync,
+	scanHtml,
+	scanMarkdown,
+	scanSvg,
+	scanUiAst,
+	validateExplicitCopySlopPaths,
+} from "../check-copy-slop.mjs";
 
 const linterPath = resolve(import.meta.dirname, "..", "check-copy-slop.mjs");
 
@@ -944,4 +952,58 @@ test("Guard-Hardener V19: VISIBLE_PROP_KEYS code/full catch Cyrillic MKB and ai_
 		),
 		[],
 	);
+});
+
+test("Guard-Hardener V24: explicit CLI paths fail-fast (Exit 2) on comma-joined or missing paths while allowing git-deleted tracked files", () => {
+	const tmp = mkdtempSync(join(tmpdir(), "dente-copy-slop-v24-"));
+	try {
+		const git = (args) => execFileSync("git", args, { cwd: tmp, encoding: "utf8" });
+		git(["init"]);
+		git(["config", "user.email", "test@example.com"]);
+		git(["config", "user.name", "DENTE Test"]);
+		writeFileSync(join(tmp, "a.tsx"), `export const A = () => <p>Ждём вас завтра.</p>;\n`, "utf8");
+		writeFileSync(join(tmp, "b.tsx"), `export const B = () => <p>Запись создана.</p>;\n`, "utf8");
+		writeFileSync(join(tmp, "deleted.tsx"), `export const D = () => <p>Удалено.</p>;\n`, "utf8");
+		writeFileSync(join(tmp, "ok,comma.tsx"), `export const C = () => <p>Готово.</p>;\n`, "utf8");
+		git(["add", "."]);
+		git(["commit", "-m", "init"]);
+		rmSync(join(tmp, "deleted.tsx"));
+
+		// Unit checks
+		assert.equal(validateExplicitCopySlopPaths(["ok,comma.tsx"], { cwd: tmp, rootDir: tmp }).ok, true);
+		const delCheck = validateExplicitCopySlopPaths(["deleted.tsx"], { cwd: tmp, rootDir: tmp });
+		assert.equal(delCheck.ok, true);
+		assert.deepEqual(delCheck.deleted, ["deleted.tsx"]);
+		const badComma = validateExplicitCopySlopPaths(["a.tsx,b.tsx"], { cwd: tmp, rootDir: tmp });
+		assert.equal(badComma.ok, false);
+		assert.equal(badComma.missing[0].hasComma, true);
+
+		// CLI: comma-joined -> Exit 2
+		let commaStatus = 0;
+		let commaStderr = "";
+		try {
+			execFileSync(process.execPath, [linterPath, "a.tsx,b.tsx"], { cwd: tmp, encoding: "utf8", stdio: ["ignore", "pipe", "pipe"] });
+		} catch (e) {
+			commaStatus = e.status ?? 1;
+			commaStderr = e.stderr || "";
+		}
+		assert.equal(commaStatus, 2, `Expected exit 2 for comma-joined paths, got ${commaStatus}`);
+		assert.match(commaStderr, /запятой/);
+		assert.match(commaStderr, /пробел/);
+
+		// CLI: missing file -> Exit 2
+		let missingStatus = 0;
+		try {
+			execFileSync(process.execPath, [linterPath, "missing.tsx"], { cwd: tmp, encoding: "utf8", stdio: ["ignore", "pipe", "pipe"] });
+		} catch (e) {
+			missingStatus = e.status ?? 1;
+		}
+		assert.equal(missingStatus, 2, `Expected exit 2 for missing path, got ${missingStatus}`);
+
+		// CLI: space-separated existing + deleted tracked -> Exit 0
+		const okOut = execFileSync(process.execPath, [linterPath, "a.tsx", "b.tsx", "deleted.tsx"], { cwd: tmp, encoding: "utf8" });
+		assert.match(okOut, /scanned=2 \| errors=0/);
+	} finally {
+		rmSync(tmp, { recursive: true, force: true });
+	}
 });

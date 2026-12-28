@@ -1018,6 +1018,77 @@ export function scanFiles(files) {
 	return findings;
 }
 
+function resolveGitRoot(dir) {
+	try {
+		return execFileSync("git", ["rev-parse", "--show-toplevel"], {
+			cwd: dir,
+			encoding: "utf8",
+			stdio: ["ignore", "pipe", "ignore"],
+		}).trim();
+	} catch {
+		return null;
+	}
+}
+
+function collectHeadDiffPaths(rootDir = repoRoot) {
+	try {
+		const out = execFileSync("git", ["-c", "core.quotepath=false", "diff", "--name-only", "HEAD", "-z"], {
+			cwd: rootDir,
+			encoding: "utf8",
+			maxBuffer: 32 * 1024 * 1024,
+		});
+		return new Set(
+			out
+				.split("\0")
+				.filter(Boolean)
+				.map((p) => p.replace(/\\/g, "/").replace(/^\.\//, "")),
+		);
+	} catch (err) {
+		process.stderr.write(
+			`[check-copy-slop] warn: git diff --name-only HEAD failed: ${err instanceof Error ? err.message : String(err)}\n`,
+		);
+		return new Set();
+	}
+}
+
+export function validateExplicitCopySlopPaths(explicitArgs, options = {}) {
+	const cwd = resolve(options.cwd ?? process.cwd());
+	const explicitRoot = options.rootDir !== undefined ? resolve(options.rootDir) : null;
+	const headDiffCache = new Map();
+	const getHeadDiff = (dir) => {
+		if (options.headDiffPaths !== undefined) {
+			return { gitRoot: explicitRoot ?? cwd, paths: options.headDiffPaths };
+		}
+		const key = explicitRoot ?? dir;
+		if (headDiffCache.has(key)) return headDiffCache.get(key);
+		const gitRoot = explicitRoot ?? resolveGitRoot(dir) ?? repoRoot;
+		const entry = { gitRoot, paths: collectHeadDiffPaths(gitRoot) };
+		headDiffCache.set(key, entry);
+		return entry;
+	};
+	const existing = [];
+	const deleted = [];
+	const missing = [];
+	for (const raw of explicitArgs) {
+		const absPath = resolve(cwd, raw);
+		if (existsSync(absPath)) {
+			existing.push(absPath);
+			continue;
+		}
+		const { gitRoot, paths } = getHeadDiff(cwd);
+		const relNorm = relative(gitRoot, absPath).replace(/\\/g, "/").replace(/^\.\//, "");
+		if (paths.has(relNorm)) {
+			deleted.push(raw);
+			continue;
+		}
+		missing.push({
+			raw,
+			hasComma: raw.includes(","),
+		});
+	}
+	return { ok: missing.length === 0, existing, deleted, missing };
+}
+
 function main() {
 	const args = process.argv.slice(2);
 	const isStrict = args.includes("--strict");
@@ -1030,9 +1101,17 @@ function main() {
 
 	let files = [];
 	if (explicit.length > 0) {
-		const resolvedExplicit = explicit.map((f) => resolve(process.cwd(), f)).filter((p) => existsSync(p));
+		const validation = validateExplicitCopySlopPaths(explicit, { cwd: process.cwd() });
+		if (!validation.ok) {
+			console.error("DENTE COPY-SLOP LINT: переданы несуществующие пути (и их нет в git diff HEAD):");
+			for (const entry of validation.missing) {
+				const commaHint = entry.hasComma ? " (похоже, пути склеены запятой — передавайте их через пробел!)" : "";
+				console.error(`  - ${entry.raw}${commaHint}`);
+			}
+			process.exit(2);
+		}
 		const collected = [];
-		for (const p of resolvedExplicit) {
+		for (const p of validation.existing) {
 			if (statSync(p).isDirectory()) {
 				collected.push(...collectFiles(p));
 			} else {

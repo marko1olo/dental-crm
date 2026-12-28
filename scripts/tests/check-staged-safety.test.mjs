@@ -43,12 +43,15 @@ import {
 	FORBIDDEN_DIFF_PATTERNS,
 	FORBIDDEN_TEST_PATTERNS,
 	getDiff,
+	hasEmptyFilesFlag,
 	maskSecretSnippet,
 	NON_NULL_RE,
 	RAW_MONEY_MATH_RE,
 	resolveDiffModeFlags,
 	resolveUseStagedMode,
+	runDiffSafetyAudit,
 	stripCommentsKeepStrings,
+	validateExplicitFiles,
 } from "../check-staged-safety.mjs";
 import { detectMatchingManifestoKeys } from "../manifests/failure-manifestos.mjs";
 import { scanBackendRotAst } from "../lib/backend-rot-rules.mjs";
@@ -4533,4 +4536,107 @@ test("Guard-Hardener V22: css_nav_animation_both, scripts cyrillic_word_boundary
 		checkCaseCollisionFilenames(renameClean, { existingFiles: ["apps/web/src/components/fooCard.tsx"] }),
 		[],
 	);
+});
+
+test("Guard-Hardener V24: --files strict fail-fast (comma-joined, missing, empty flag, deleted tracked allowed, space-separated pass)", () => {
+	const scriptAbs = path.resolve(process.cwd(), "scripts/check-staged-safety.mjs");
+	const tmp = mkdtempSync(path.join(tmpdir(), "dente-v24-files-guard-"));
+	try {
+		const git = (args) => execFileSync("git", args, { cwd: tmp, encoding: "utf8" });
+		git(["init"]);
+		git(["config", "user.email", "test@example.com"]);
+		git(["config", "user.name", "DENTE Test"]);
+		mkdirSync(path.join(tmp, "apps/web/src"), { recursive: true });
+		writeFileSync(path.join(tmp, "apps/web/src/a.ts"), "export const a = 1;\n", "utf8");
+		writeFileSync(path.join(tmp, "apps/web/src/b.ts"), "export const b = 2;\n", "utf8");
+		writeFileSync(path.join(tmp, "apps/web/src/deletedStaged.ts"), "export const d1 = 1;\n", "utf8");
+		writeFileSync(path.join(tmp, "apps/web/src/deletedUnstaged.ts"), "export const d2 = 2;\n", "utf8");
+		writeFileSync(path.join(tmp, "apps/web/src/ok,comma.ts"), "export const c = 3;\n", "utf8");
+		git(["add", "."]);
+		git(["commit", "-m", "init"]);
+
+		// Delete one tracked file staged and one unstaged
+		git(["rm", "apps/web/src/deletedStaged.ts"]);
+		rmSync(path.join(tmp, "apps/web/src/deletedUnstaged.ts"));
+
+		// Unit checks for validateExplicitFiles & hasEmptyFilesFlag
+		assert.equal(hasEmptyFilesFlag(["--files"]), true);
+		assert.equal(hasEmptyFilesFlag(["--files", "--all"]), true);
+		assert.equal(hasEmptyFilesFlag(["--files="]), true);
+		assert.equal(hasEmptyFilesFlag(["--files", "apps/web/src/a.ts"]), false);
+		assert.equal(hasEmptyFilesFlag(["--files=apps/web/src/a.ts"]), false);
+		assert.equal(hasEmptyFilesFlag(["--all"]), false);
+
+		assert.deepEqual(validateExplicitFiles(["apps/web/src/ok,comma.ts"], { rootDir: tmp }), { ok: true, missing: [] });
+		assert.deepEqual(validateExplicitFiles(["./apps/web/src/a.ts"], { rootDir: tmp }), { ok: true, missing: [] });
+		const commaRes = validateExplicitFiles(["apps/web/src/a.ts,apps/web/src/b.ts"], { rootDir: tmp });
+		assert.equal(commaRes.ok, false);
+		assert.equal(commaRes.missing.length, 1);
+		assert.equal(commaRes.missing[0].hasComma, true);
+
+		assert.equal(runDiffSafetyAudit({ rootDir: tmp, explicitFiles: [], emptyFilesFlag: true }), 2);
+
+		// CLI: comma-joined -> Exit 2 (never false-green!)
+		const cliComma = spawnSync(
+			process.execPath,
+			[scriptAbs, "--files", "apps/web/src/a.ts,apps/web/src/b.ts"],
+			{ cwd: tmp, encoding: "utf8" },
+		);
+		assert.equal(cliComma.status, 2, `Expected exit 2 for comma-joined --files, got ${cliComma.status}: ${cliComma.stdout} ${cliComma.stderr}`);
+		assert.match(cliComma.stderr, /запятой/);
+		assert.match(cliComma.stderr, /пробел/);
+		assert.doesNotMatch(cliComma.stdout, /DIFF SAFETY PASSED/);
+
+		// CLI: --files=a.ts,b.ts -> Exit 2
+		const cliEqComma = spawnSync(
+			process.execPath,
+			[scriptAbs, "--files=apps/web/src/a.ts,apps/web/src/b.ts"],
+			{ cwd: tmp, encoding: "utf8" },
+		);
+		assert.equal(cliEqComma.status, 2, `Expected exit 2 for --files=comma, got ${cliEqComma.status}`);
+		assert.match(cliEqComma.stderr, /a\.ts,apps\/web\/src\/b\.ts/);
+
+		// CLI: nonexistent file -> Exit 2
+		const cliMissing = spawnSync(
+			process.execPath,
+			[scriptAbs, "--files", "apps/web/src/nonexistent.ts"],
+			{ cwd: tmp, encoding: "utf8" },
+		);
+		assert.equal(cliMissing.status, 2, `Expected exit 2 for missing --files, got ${cliMissing.status}`);
+		assert.match(cliMissing.stderr, /nonexistent\.ts/);
+
+		// CLI: mixed valid + missing -> Exit 2
+		const cliMixed = spawnSync(
+			process.execPath,
+			[scriptAbs, "--files", "apps/web/src/a.ts", "apps/web/src/missing.ts"],
+			{ cwd: tmp, encoding: "utf8" },
+		);
+		assert.equal(cliMixed.status, 2, `Expected exit 2 for mixed valid+missing --files, got ${cliMixed.status}`);
+		assert.doesNotMatch(cliMixed.stdout, /DIFF SAFETY PASSED/);
+
+		// CLI: empty --files and --files --all -> Exit 2
+		for (const args of [["--files"], ["--files", "--all"]]) {
+			const res = spawnSync(process.execPath, [scriptAbs, ...args], { cwd: tmp, encoding: "utf8" });
+			assert.equal(res.status, 2, `Expected exit 2 for ${args.join(" ")}, got ${res.status}`);
+		}
+
+		// CLI: real deleted tracked files (staged & unstaged) -> allowed (Exit 0)
+		const cliDeleted = spawnSync(
+			process.execPath,
+			[scriptAbs, "--files", "apps/web/src/deletedStaged.ts", "apps/web/src/deletedUnstaged.ts"],
+			{ cwd: tmp, encoding: "utf8" },
+		);
+		assert.equal(cliDeleted.status, 0, `Expected exit 0 for deleted tracked files, got ${cliDeleted.status}: ${cliDeleted.stderr}`);
+
+		// CLI: space-separated existing files -> Exit 0 + DIFF SAFETY PASSED
+		const cliOk = spawnSync(
+			process.execPath,
+			[scriptAbs, "--files", "apps/web/src/a.ts", "apps/web/src/b.ts"],
+			{ cwd: tmp, encoding: "utf8" },
+		);
+		assert.equal(cliOk.status, 0, `Expected exit 0 for space-separated files, got ${cliOk.status}: ${cliOk.stderr}`);
+		assert.match(cliOk.stdout, /DIFF SAFETY PASSED/);
+	} finally {
+		rmSync(tmp, { recursive: true, force: true });
+	}
 });

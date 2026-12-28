@@ -13,6 +13,7 @@ import {
 	auditPostmasterPid,
 	checkDatabase,
 	checkDiskSpace,
+	checkIndexBloat,
 	checkMigrations,
 	checkPort,
 	checkPorts,
@@ -302,4 +303,88 @@ test("runDoctor, runPreflight & runInfo: end-to-end execution without throwing",
 	assert.ok(infoRes.localUrl.includes("localhost"));
 	assert.ok(infoRes.networkUrl.startsWith("http://"));
 	assert.ok(loggedInfo.length > 5);
+});
+
+test("checkIndexBloat: detects high index-to-heap ratio, passes healthy tables, and reports DB errors", async () => {
+	const healthyCalls = [];
+	const mockPgHealthy = {
+		Client: class {
+			async connect() {}
+			async query(_sql, params) {
+				healthyCalls.push(params);
+				return { rows: [] };
+			}
+			async end() {}
+		},
+	};
+	const okRes = await checkIndexBloat({ databaseUrl: "postgres://u:p@127.0.0.1:5432/db" }, mockPgHealthy);
+	assert.equal(okRes.status, "OK");
+	assert.deepEqual(okRes.bloatedTables, []);
+	assert.deepEqual(healthyCalls[0], [1024 * 1024, 20, 10]);
+
+	const mockPgBloated = {
+		Client: class {
+			async connect() {}
+			async query() {
+				return {
+					rows: [
+						{
+							table_name: "migration_staging_records",
+							heap_bytes: "229376",
+							indexes_bytes: "197033984",
+							ratio: 859,
+						},
+					],
+				};
+			}
+			async end() {}
+		},
+	};
+	const warnRes = await checkIndexBloat({ databaseUrl: "postgres://u:p@127.0.0.1:5432/db" }, mockPgBloated);
+	assert.equal(warnRes.status, "WARN");
+	assert.equal(warnRes.bloatedTables.length, 1);
+	assert.equal(warnRes.bloatedTables[0].table, "migration_staging_records");
+	assert.match(warnRes.message, /migration_staging_records/);
+	assert.match(warnRes.message, /859x/);
+	assert.match(warnRes.message, /REINDEX TABLE CONCURRENTLY/);
+
+	const mockPgErr = {
+		Client: class {
+			async connect() {
+				throw new Error("connection terminated");
+			}
+			async end() {}
+		},
+	};
+	const errRes = await checkIndexBloat({ databaseUrl: "postgres://u:p@127.0.0.1:5432/db" }, mockPgErr);
+	assert.equal(errRes.status, "WARN");
+	assert.match(errRes.message, /connection terminated/);
+
+	// runDoctor surfaces PG Index Bloat when DB is connected
+	const docLogs = [];
+	const mockPgDoctor = {
+		Client: class {
+			async connect() {}
+			async query(sqlText) {
+				if (sqlText.includes("current_database")) {
+					return { rows: [{ current_database: "dental_crm", version: "PostgreSQL 18.4" }] };
+				}
+				return {
+					rows: [
+						{ table_name: "migration_entity_links", heap_bytes: "32768", indexes_bytes: "30324736", ratio: 925.5 },
+					],
+				};
+			}
+			async end() {}
+		},
+	};
+	const docRes = await runDoctor({
+		logger: (m) => docLogs.push(m),
+		pgModule: mockPgDoctor,
+		dbOptions: { databaseUrl: "postgres://u:p@127.0.0.1:5432/db" },
+	});
+	const bloatItem = docRes.items.find((it) => it.label === "PG Index Bloat");
+	assert.ok(bloatItem, "Expected PG Index Bloat item in runDoctor output");
+	assert.equal(bloatItem.result.status, "WARN");
+	assert.match(bloatItem.result.message, /migration_entity_links/);
 });

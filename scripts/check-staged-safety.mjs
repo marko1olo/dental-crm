@@ -132,15 +132,74 @@ export function resolveDiffModeFlags(argv = process.argv.slice(2)) {
 const { isAll, isWorktree, includeUntracked, explicitFiles } = resolveDiffModeFlags();
 
 function parseExplicitFilesArg(argv = process.argv.slice(2)) {
-	const idx = argv.indexOf("--files");
-	if (idx === -1) return [];
 	const files = [];
-	for (let i = idx + 1; i < argv.length; i++) {
+	for (let i = 0; i < argv.length; i++) {
 		const a = argv[i];
-		if (a.startsWith("-")) break;
-		files.push(a.replace(/\\/g, "/"));
+		if (a.startsWith("--files=")) {
+			const val = a.slice("--files=".length);
+			if (val.length > 0) files.push(val.replace(/\\/g, "/"));
+			continue;
+		}
+		if (a === "--files") {
+			for (let j = i + 1; j < argv.length; j++) {
+				const next = argv[j];
+				if (next.startsWith("-")) break;
+				files.push(next.replace(/\\/g, "/"));
+				i = j;
+			}
+		}
 	}
 	return files;
+}
+
+export function hasEmptyFilesFlag(argv = process.argv.slice(2)) {
+	const hasFlag = argv.some((a) => a === "--files" || a.startsWith("--files="));
+	return hasFlag && parseExplicitFilesArg(argv).length === 0;
+}
+
+export function collectHeadDiffPaths(rootDir = process.cwd()) {
+	try {
+		const out = execFileSync("git", ["-c", "core.quotepath=false", "diff", "--name-only", "HEAD", "-z"], {
+			cwd: path.resolve(rootDir),
+			encoding: "utf8",
+			maxBuffer: 32 * 1024 * 1024,
+		});
+		return new Set(
+			out
+				.split("\0")
+				.filter(Boolean)
+				.map((p) => p.replace(/\\/g, "/").replace(/^\.\//, "")),
+		);
+	} catch (err) {
+		process.stderr.write(
+			`[check-staged-safety] warn: git diff --name-only HEAD failed: ${err instanceof Error ? err.message : String(err)}\n`,
+		);
+		return new Set();
+	}
+}
+
+export function validateExplicitFiles(filesArg, options = {}) {
+	const rootDir = path.resolve(options.rootDir ?? process.cwd());
+	let headDiffPaths = options.headDiffPaths ?? null;
+	const missing = [];
+	for (const raw of filesArg) {
+		const normalizedRaw = String(raw ?? "").replace(/\\/g, "/");
+		const absPath = path.resolve(rootDir, normalizedRaw);
+		if (existsSync(absPath)) continue;
+		const relNorm = path.isAbsolute(normalizedRaw)
+			? path.relative(rootDir, absPath).replace(/\\/g, "/").replace(/^\.\//, "")
+			: normalizedRaw.replace(/^\.\//, "");
+		if (headDiffPaths === null) {
+			headDiffPaths = collectHeadDiffPaths(rootDir);
+		}
+		if (headDiffPaths.has(relNorm)) continue;
+		missing.push({
+			raw: normalizedRaw,
+			relNorm,
+			hasComma: normalizedRaw.includes(","),
+		});
+	}
+	return { ok: missing.length === 0, missing };
 }
 
 /**
@@ -244,10 +303,14 @@ export function getDiff(options = {}) {
 			const seen = extractDiffedFilePaths(gitDiff);
 			if (gitDiff.trim().length > 0) parts.push(gitDiff);
 			for (const f of filesArg) {
-				if (!seen.has(f.replace(/\\/g, "/"))) {
-					const syn = buildSyntheticDiffForFile(f, {
+				const rawNorm = f.replace(/\\/g, "/");
+				const relNorm = path.isAbsolute(rawNorm)
+					? path.relative(rootDir, path.resolve(rootDir, rawNorm)).replace(/\\/g, "/").replace(/^\.\//, "")
+					: rawNorm.replace(/^\.\//, "");
+				if (!seen.has(relNorm)) {
+					const syn = buildSyntheticDiffForFile(relNorm, {
 						rootDir,
-						isNewFile: !isTrackedFile(f, rootDir),
+						isNewFile: !isTrackedFile(relNorm, rootDir),
 					});
 					if (syn) parts.push(syn);
 				}
@@ -6810,10 +6873,34 @@ export function checkTimelessModelHardcodeWarnings(diffText) {
 	return warnings;
 }
 
-export function runDiffSafetyAudit() {
+export function runDiffSafetyAudit(options = {}) {
+	const rootDir = path.resolve(options.rootDir ?? process.cwd());
+	const filesArg = options.explicitFiles ?? explicitFiles;
+	const emptyFilesFlag = options.emptyFilesFlag ?? hasEmptyFilesFlag();
+	if (emptyFilesFlag) {
+		console.error(
+			"\n❌ [DIFF SAFETY ERROR] Указан флаг --files без путей. Передайте один или несколько путей через пробел (не через запятую).\n",
+		);
+		return 2;
+	}
+	if (filesArg.length > 0) {
+		const validation = validateExplicitFiles(filesArg, {
+			rootDir,
+			...(options.headDiffPaths !== undefined ? { headDiffPaths: options.headDiffPaths } : {}),
+		});
+		if (!validation.ok) {
+			console.error("\n❌ [DIFF SAFETY ERROR] Переданы несуществующие пути в --files (и их нет в git diff HEAD):");
+			for (const entry of validation.missing) {
+				const commaHint = entry.hasComma ? " (похоже, пути склеены запятой — передавайте их через пробел!)" : "";
+				console.error(`   - ${entry.raw}${commaHint}`);
+			}
+			console.error("Передайте существующие пути (или удалённые tracked-файлы из git diff HEAD) через пробел.\n");
+			return 2;
+		}
+	}
 	const modeLabel =
-		explicitFiles.length > 0
-			? `(--files: ${explicitFiles.length} шт.)`
+		filesArg.length > 0
+			? `(--files: ${filesArg.length} шт.)`
 			: isWorktree
 				? "(worktree: tracked + untracked code)"
 				: isAll
@@ -6822,7 +6909,7 @@ export function runDiffSafetyAudit() {
 						: "(все незакоммиченные файлы)"
 					: "(staged diff)";
 	console.log(`\n🔎 [DIFF SAFETY GUARD] Инспекция изменений ${modeLabel}...`);
-	const diffText = getDiff();
+	const diffText = getDiff({ rootDir, explicitFiles: filesArg });
 
 	if (!diffText || diffText.trim().length === 0) {
 		console.log("ℹ️  Изменений для инспекции не обнаружено. Дифф чист.\n");

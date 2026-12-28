@@ -469,6 +469,87 @@ export async function checkDatabase(options = {}, pgModule = null, netModule = n
 	return { connected: false, status: "WARN", database: parsedDb, message: `PostgreSQL is not reachable on ${parsedHost}:${parsedPort}` };
 }
 
+export async function checkIndexBloat(options = {}, pgModule = null) {
+	const minIndexesBytes = options.minIndexesBytes ?? 1024 * 1024;
+	const warnRatio = options.warnRatio ?? 20;
+	const limit = options.limit ?? 10;
+	const rawUrl = options.databaseUrl || resolveDatabaseUrl(options.env, options.rootDir);
+	const targetUrl = normalizeDatabaseUrl(rawUrl, options.env);
+
+	let pg = pgModule;
+	if (!pg) {
+		try {
+			const loaded = await import("pg");
+			pg = loaded.default || loaded;
+		} catch (err) {
+			return {
+				status: "WARN",
+				bloatedTables: [],
+				message: `Index bloat check skipped (pg driver unavailable: ${err instanceof Error ? err.message : String(err)})`,
+			};
+		}
+	}
+	if (!pg || !pg.Client) {
+		return { status: "WARN", bloatedTables: [], message: "Index bloat check skipped (pg.Client unavailable)" };
+	}
+
+	const client = new pg.Client({ connectionString: targetUrl, connectionTimeoutMillis: options.timeoutMs || 2500 });
+	try {
+		await client.connect();
+		const res = await client.query(
+			`SELECT
+				c.relname AS table_name,
+				pg_relation_size(c.oid)::bigint AS heap_bytes,
+				pg_indexes_size(c.oid)::bigint AS indexes_bytes,
+				round(pg_indexes_size(c.oid)::numeric / GREATEST(pg_relation_size(c.oid), 8192), 2)::float8 AS ratio
+			FROM pg_class c
+			JOIN pg_namespace n ON n.oid = c.relnamespace
+			WHERE n.nspname = 'public'
+			  AND c.relkind = 'r'
+			  AND pg_indexes_size(c.oid) >= $1
+			  AND (pg_indexes_size(c.oid)::numeric / GREATEST(pg_relation_size(c.oid), 8192)) >= $2
+			ORDER BY (pg_indexes_size(c.oid)::numeric / GREATEST(pg_relation_size(c.oid), 8192)) DESC
+			LIMIT $3`,
+			[minIndexesBytes, warnRatio, limit],
+		);
+		const bloatedTables = (res.rows || []).map((r) => ({
+			table: String(r.table_name),
+			heapBytes: Number(r.heap_bytes),
+			indexesBytes: Number(r.indexes_bytes),
+			ratio: Number(r.ratio),
+		}));
+		if (bloatedTables.length === 0) {
+			return {
+				status: "OK",
+				bloatedTables: [],
+				message: `No bloated public tables (threshold: indexes >= ${(minIndexesBytes / (1024 * 1024)).toFixed(0)} MiB and ratio >= ${warnRatio}x)`,
+			};
+		}
+		const summary = bloatedTables
+			.slice(0, 5)
+			.map((t) => `${t.table} (${t.ratio}x: ${(t.indexesBytes / (1024 * 1024)).toFixed(2)} MiB idx / ${(t.heapBytes / 1024).toFixed(0)} KiB heap)`)
+			.join(", ");
+		return {
+			status: "WARN",
+			bloatedTables,
+			message: `Index bloat detected on ${bloatedTables.length} table(s): ${summary}. Run REINDEX TABLE CONCURRENTLY <table>; outside a transaction.`,
+		};
+	} catch (err) {
+		return {
+			status: "WARN",
+			bloatedTables: [],
+			error: err instanceof Error ? err.message : String(err),
+			message: `Index bloat check failed: ${err instanceof Error ? err.message : String(err)}`,
+		};
+	} finally {
+		if (typeof client.end === "function") {
+			await client.end().catch((endErr) => {
+				console.warn("[dente-cli] pg client.end warning:", endErr instanceof Error ? endErr.message : String(endErr));
+			});
+		}
+	}
+}
+
 // ============================================================================
 // 3. PREFLIGHT & RECOVERY HELPERS
 // ============================================================================
@@ -583,6 +664,9 @@ export async function runDoctor(options = {}) {
 	const lanIp = detectLanIp((options.osModule || os).networkInterfaces());
 	const diskDiag = checkDiskSpace(options.targetDir || ".", options.statfsFn || fs.statfsSync);
 	const dbDiag = await checkDatabase(options.dbOptions || {}, options.pgModule, options.netModule || net);
+	const bloatDiag = dbDiag.connected
+		? await checkIndexBloat(options.bloatOptions || options.dbOptions || {}, options.pgModule)
+		: null;
 
 	const items = [
 		{ label: "OS Platform", result: osDiag },
@@ -593,6 +677,7 @@ export async function runDoctor(options = {}) {
 		{ label: "LAN Network IP", result: { status: lanIp !== "127.0.0.1" ? "OK" : "WARN", message: `${lanIp} (Tablet access endpoint)` } },
 		{ label: "Disk Space (>2 GB)", result: diskDiag },
 		{ label: "Database Connection", result: dbDiag },
+		...(bloatDiag ? [{ label: "PG Index Bloat", result: bloatDiag }] : []),
 	];
 
 	let passed = 0;
