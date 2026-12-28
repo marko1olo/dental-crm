@@ -381,7 +381,7 @@ describe("ROT-060 / I2-0: Multi-currency chartFormatting & DenteMoney reactive t
 		try {
 			// Default ru-RU + RUB must stay 100% byte-for-byte identical
 			assert.equal(formatChartKopecks(150050n), "1\u00a0500,50\u00a0₽");
-			assert.equal(formatAxisKopecks(25_000_000n), "250К\u00a0₽");
+			assert.equal(formatAxisKopecks(25_000_000n), "250\u00a0тыс.\u00a0₽");
 			assert.equal(formatAverageReferenceKopecks(5_700_000n), "57\u00a0тыс.\u00a0₽");
 			assert.equal(formatCompactBarKopecks(3_440_000), "34,4К");
 			assert.equal(formatChartPercent(12.4), "12,4%");

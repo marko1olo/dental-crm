@@ -26,7 +26,7 @@ export function VisitViewHeader(props: VisitViewHeaderProps) {
 			? dashboardActiveVisit.id
 			: undefined);
 	return (
-		<div className="min-h-[44px] h-[44px] flex items-center justify-between gap-1 px-2 py-1 border-b border-[var(--line)] flex-nowrap min-w-0 max-w-full">
+		<div className="min-h-[44px] h-auto flex flex-wrap min-[1180px]:flex-nowrap items-center justify-between gap-x-2 gap-y-1 px-2 py-1 border-b border-[var(--line)] min-w-0 max-w-full">
 			<PatientAvatarAndInfoSection
 				activePatient={props.activePatient}
 				patientAge={props.patientAge}

@@ -173,10 +173,10 @@ describe("ClinicalAiPersonalizePanel Safe Decomposition (6G Live SUT)", () => {
 		assert.ok(modalHtml.includes('data-testid="clinical-ai-personalize-modal"'));
 		assert.ok(modalHtml.includes("Пациенту простым языком"));
 		assert.ok(modalHtml.includes("Отмена"));
-		assert.ok(modalHtml.includes("Сохранить стиль"));
+		assert.ok(modalHtml.includes("Сохранить шаблон"));
 		assert.ok(html.includes("Объяснить план пациенту"));
 		assert.ok(html.includes("Памятка после приёма"));
-		assert.ok(html.includes("Сохранить стиль"));
+		assert.ok(html.includes("Сохранить шаблон"));
 		assert.ok(html.includes("Сбросить стиль"));
 		assert.equal(hasDisabledButtonAttr(html), false);
 		assert.equal(hasDisabledButtonAttr(modalHtml), false);

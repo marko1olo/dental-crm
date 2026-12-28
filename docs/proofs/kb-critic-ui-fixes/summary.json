@@ -1,0 +1,1365 @@
+{
+  "capturedAt": "2026-12-28T05:26:06.910Z",
+  "role": "owner",
+  "staffName": "Д-р Воронов М. С.",
+  "shots": [
+    {
+      "fileName": "analytics_1440x900_light.png",
+      "route": "analytics",
+      "viewport": "1440x900",
+      "theme": "light",
+      "bytes": 175924,
+      "sizeOk": true,
+      "md5": "b1d8e8846b1da1a103ab35deccece7eb",
+      "consoleErrors": [],
+      "pageErrors": [],
+      "http4xx5xx": [],
+      "xOverflow": 0,
+      "pCTA": 1,
+      "pCtaTexts": [
+        "Отчёт о прибыли"
+      ],
+      "hash": "#analytics?subTab=reports",
+      "scrollY": 0,
+      "hasUpdatedAvgCheckHint": true,
+      "propBarCount": 0,
+      "donutCount": 1,
+      "hasCashKasLabel": false,
+      "chartFileName": "analytics_1440x900_light_chart.png",
+      "chartBytes": 131190,
+      "chartMd5": "8c73726bb1f2395a85632da0e99a6490",
+      "avgPillKind": "outsideRight",
+      "avgPillText": "Ср. 30 тыс. ₽",
+      "avgPillClearsCurves": true,
+      "avgPillInsideSvg": true,
+      "yTicks": [
+        "0",
+        "20 тыс. ₽",
+        "40 тыс. ₽",
+        "60 тыс. ₽",
+        "80 тыс. ₽"
+      ],
+      "donutLegendVisibleAboveTabBar": true
+    },
+    {
+      "fileName": "visit_1440x900_light.png",
+      "route": "visit",
+      "viewport": "1440x900",
+      "theme": "light",
+      "bytes": 296708,
+      "sizeOk": true,
+      "md5": "6f4f77203d93812106177490f0fca848",
+      "consoleErrors": [],
+      "pageErrors": [],
+      "http4xx5xx": [],
+      "xOverflow": 0,
+      "pCTA": 1,
+      "pCtaTexts": [
+        "Завершить приём"
+      ],
+      "hash": "#visit",
+      "windowScrollY": 0,
+      "sidebarScrollTop": 0,
+      "brandLogoTopPx": 8,
+      "allergyText": null,
+      "hasUnknownAllergyNoise": false,
+      "allergyRole": null,
+      "allergyClass": null,
+      "evidenceText": "Полнота 30%",
+      "allergyEvidenceOverlap": false,
+      "allergyClipped": false,
+      "odontMoreClipped": false,
+      "odontScrollOverflow": 0,
+      "odontStatusBarBottomPx": 817,
+      "odontQuickChipsBottomMaxPx": 811,
+      "toothFocusColor": null,
+      "visibleAssistantBtns": [
+        {
+          "id": "topbar-ai-agent-btn",
+          "top": 8
+        }
+      ],
+      "visibleVoiceBtns": [
+        "Диктовка"
+      ],
+      "softPresenceText": "В карте: Воронов М. С.В карте: Воронов",
+      "patientHeaderText": "Ковалева Е. П.\nВ карте: Воронов М. С.\nАллергии не выявлены\nАллергий нет\nПолнота 30%\nЗаполнить нормой\nЗТЛ\nАссистент\nОчередь\nАптечка\nЗавершить"
+    },
+    {
+      "fileName": "schedule_1440x900_light.png",
+      "route": "schedule",
+      "viewport": "1440x900",
+      "theme": "light",
+      "bytes": 166025,
+      "sizeOk": true,
+      "md5": "8e68ac612a8393ef55ab60e28fe66f89",
+      "consoleErrors": [],
+      "pageErrors": [],
+      "http4xx5xx": [],
+      "xOverflow": 0,
+      "pCTA": 1,
+      "pCtaTexts": [
+        "Запись"
+      ],
+      "hash": "#schedule",
+      "windowScrollY": 0,
+      "sidebarScrollTop": 0,
+      "brandLogoTopPx": 8,
+      "chairs": [
+        {
+          "title": "Кабинет 1",
+          "titleClipped": false,
+          "sub": "Терапия",
+          "subClipped": false
+        },
+        {
+          "title": "Кабинет 2",
+          "titleClipped": false,
+          "sub": "Ортопедия / Хирургия",
+          "subClipped": false
+        },
+        {
+          "title": "Кабинет 3",
+          "titleClipped": false,
+          "sub": "Ортодонтия",
+          "subClipped": false
+        }
+      ],
+      "doctorFilterChips": [
+        "Громов К. Д.",
+        "Воронов М. С.",
+        "Орлов А. В.",
+        "Соколов А. В.",
+        "Морозова Е. И."
+      ],
+      "chairDutyNames": [
+        "Соколов А. В.",
+        "Орлов А. В. / Громов К. Д.",
+        "Морозова Е. И."
+      ],
+      "warnBtns": [
+        {
+          "text": "Долг по плану",
+          "clipped": false,
+          "insideScrollTrack": false,
+          "clippedByTrack": false
+        }
+      ],
+      "cards": [
+        {
+          "h": 46,
+          "w": 337,
+          "patient": "Смирнова А.",
+          "patientClipped": false,
+          "procedureText": "Пломба",
+          "procedureClipped": false,
+          "allergy": "Лидокаин",
+          "allergyPillClipped": false,
+          "allergyToBtnGapPx": 4,
+          "debt": null,
+          "debtWidthPx": null,
+          "debtPillClipped": false,
+          "sigOverlap": false,
+          "minBtnBottomClearancePx": 4
+        },
+        {
+          "h": 46,
+          "w": 337,
+          "patient": "Воронов Д.",
+          "patientClipped": false,
+          "procedureText": "Коронка",
+          "procedureClipped": false,
+          "allergy": null,
+          "allergyPillClipped": false,
+          "allergyToBtnGapPx": null,
+          "debt": "−29 000 ₽",
+          "debtWidthPx": 61,
+          "debtPillClipped": false,
+          "sigOverlap": false,
+          "minBtnBottomClearancePx": 4
+        },
+        {
+          "h": 46,
+          "w": 337,
+          "patient": "Ковалева Е.",
+          "patientClipped": false,
+          "procedureText": "Гигиена",
+          "procedureClipped": false,
+          "allergy": null,
+          "allergyPillClipped": false,
+          "allergyToBtnGapPx": null,
+          "debt": null,
+          "debtWidthPx": null,
+          "debtPillClipped": false,
+          "sigOverlap": false,
+          "minBtnBottomClearancePx": 4
+        },
+        {
+          "h": 59,
+          "w": 337,
+          "patient": "Смирнова А.",
+          "patientClipped": false,
+          "procedureText": "Реставрация",
+          "procedureClipped": false,
+          "allergy": "Лидокаин",
+          "allergyPillClipped": false,
+          "allergyToBtnGapPx": 4,
+          "debt": null,
+          "debtWidthPx": null,
+          "debtPillClipped": false,
+          "sigOverlap": false,
+          "minBtnBottomClearancePx": 11
+        },
+        {
+          "h": 80,
+          "w": 337,
+          "patient": "Воронов Д.",
+          "patientClipped": false,
+          "procedureText": "Примерка коронки",
+          "procedureClipped": false,
+          "allergy": null,
+          "allergyPillClipped": false,
+          "allergyToBtnGapPx": null,
+          "debt": "−29 000 ₽",
+          "debtWidthPx": 69,
+          "debtPillClipped": false,
+          "sigOverlap": false,
+          "minBtnBottomClearancePx": 4
+        },
+        {
+          "h": 80,
+          "w": 337,
+          "patient": "Ковалева Елена П.",
+          "patientClipped": false,
+          "procedureText": "Профгигиена",
+          "procedureClipped": false,
+          "allergy": null,
+          "allergyPillClipped": false,
+          "allergyToBtnGapPx": null,
+          "debt": null,
+          "debtWidthPx": null,
+          "debtPillClipped": false,
+          "sigOverlap": false,
+          "minBtnBottomClearancePx": 5
+        },
+        {
+          "h": 122,
+          "w": 337,
+          "patient": "Кузнецов Михаил В.",
+          "patientClipped": false,
+          "procedureText": "Хирургическая установка имплантата",
+          "procedureClipped": false,
+          "allergy": null,
+          "allergyPillClipped": false,
+          "allergyToBtnGapPx": null,
+          "debt": "−80 500 ₽",
+          "debtWidthPx": 69,
+          "debtPillClipped": false,
+          "sigOverlap": false,
+          "minBtnBottomClearancePx": null
+        }
+      ],
+      "mobileCards": [],
+      "hintDismissBtns": [
+        "contextual-hint-more-schedule",
+        "contextual-hint-ok-schedule"
+      ]
+    },
+    {
+      "fileName": "analytics_1440x900_dark.png",
+      "route": "analytics",
+      "viewport": "1440x900",
+      "theme": "dark",
+      "bytes": 175434,
+      "sizeOk": true,
+      "md5": "65345751e8058e1498ad141699022573",
+      "consoleErrors": [],
+      "pageErrors": [],
+      "http4xx5xx": [],
+      "xOverflow": 0,
+      "pCTA": 1,
+      "pCtaTexts": [
+        "Отчёт о прибыли"
+      ],
+      "hash": "#analytics?subTab=reports",
+      "scrollY": 0,
+      "hasUpdatedAvgCheckHint": true,
+      "propBarCount": 0,
+      "donutCount": 1,
+      "hasCashKasLabel": false,
+      "chartFileName": "analytics_1440x900_dark_chart.png",
+      "chartBytes": 130840,
+      "chartMd5": "56bb482fbfc8a761a9b034e809f7d8c0",
+      "avgPillKind": "outsideRight",
+      "avgPillText": "Ср. 30 тыс. ₽",
+      "avgPillClearsCurves": true,
+      "avgPillInsideSvg": true,
+      "yTicks": [],
+      "donutLegendVisibleAboveTabBar": true
+    },
+    {
+      "fileName": "visit_1440x900_dark.png",
+      "route": "visit",
+      "viewport": "1440x900",
+      "theme": "dark",
+      "bytes": 304350,
+      "sizeOk": true,
+      "md5": "2785cc91a62a9660c147584ae8fa014f",
+      "consoleErrors": [],
+      "pageErrors": [],
+      "http4xx5xx": [],
+      "xOverflow": 0,
+      "pCTA": 1,
+      "pCtaTexts": [
+        "Завершить приём"
+      ],
+      "hash": "#visit",
+      "windowScrollY": 0,
+      "sidebarScrollTop": 0,
+      "brandLogoTopPx": 8,
+      "allergyText": null,
+      "hasUnknownAllergyNoise": false,
+      "allergyRole": null,
+      "allergyClass": null,
+      "evidenceText": "Полнота 30%",
+      "allergyEvidenceOverlap": false,
+      "allergyClipped": false,
+      "odontMoreClipped": false,
+      "odontScrollOverflow": 0,
+      "odontStatusBarBottomPx": 818,
+      "odontQuickChipsBottomMaxPx": 812,
+      "toothFocusColor": null,
+      "visibleAssistantBtns": [
+        {
+          "id": "topbar-ai-agent-btn",
+          "top": 8
+        }
+      ],
+      "visibleVoiceBtns": [
+        "Диктовка"
+      ],
+      "softPresenceText": "В карте: Воронов М. С.В карте: Воронов",
+      "patientHeaderText": "Ковалева Е. П.\nВ карте: Воронов М. С.\nАллергии не выявлены\nАллергий нет\nПолнота 30%\nЗаполнить нормой\nЗТЛ\nАссистент\nОчередь\nАптечка\nЗавершить"
+    },
+    {
+      "fileName": "schedule_1440x900_dark.png",
+      "route": "schedule",
+      "viewport": "1440x900",
+      "theme": "dark",
+      "bytes": 156910,
+      "sizeOk": true,
+      "md5": "c72d5c1154beaf0412f52b1f7208679f",
+      "consoleErrors": [],
+      "pageErrors": [],
+      "http4xx5xx": [],
+      "xOverflow": 0,
+      "pCTA": 1,
+      "pCtaTexts": [
+        "Запись"
+      ],
+      "hash": "#schedule",
+      "windowScrollY": 0,
+      "sidebarScrollTop": 0,
+      "brandLogoTopPx": 8,
+      "chairs": [
+        {
+          "title": "Кабинет 1",
+          "titleClipped": false,
+          "sub": "Терапия",
+          "subClipped": false
+        },
+        {
+          "title": "Кабинет 2",
+          "titleClipped": false,
+          "sub": "Ортопедия / Хирургия",
+          "subClipped": false
+        },
+        {
+          "title": "Кабинет 3",
+          "titleClipped": false,
+          "sub": "Ортодонтия",
+          "subClipped": false
+        }
+      ],
+      "doctorFilterChips": [
+        "Громов К. Д.",
+        "Воронов М. С.",
+        "Орлов А. В.",
+        "Соколов А. В.",
+        "Морозова Е. И."
+      ],
+      "chairDutyNames": [
+        "Соколов А. В.",
+        "Орлов А. В. / Громов К. Д.",
+        "Морозова Е. И."
+      ],
+      "warnBtns": [
+        {
+          "text": "Долг по плану",
+          "clipped": false,
+          "insideScrollTrack": false,
+          "clippedByTrack": false
+        }
+      ],
+      "cards": [
+        {
+          "h": 46,
+          "w": 337,
+          "patient": "Смирнова А.",
+          "patientClipped": false,
+          "procedureText": "Пломба",
+          "procedureClipped": false,
+          "allergy": "Лидокаин",
+          "allergyPillClipped": false,
+          "allergyToBtnGapPx": 4,
+          "debt": null,
+          "debtWidthPx": null,
+          "debtPillClipped": false,
+          "sigOverlap": false,
+          "minBtnBottomClearancePx": 4
+        },
+        {
+          "h": 46,
+          "w": 337,
+          "patient": "Воронов Д.",
+          "patientClipped": false,
+          "procedureText": "Коронка",
+          "procedureClipped": false,
+          "allergy": null,
+          "allergyPillClipped": false,
+          "allergyToBtnGapPx": null,
+          "debt": "−29 000 ₽",
+          "debtWidthPx": 61,
+          "debtPillClipped": false,
+          "sigOverlap": false,
+          "minBtnBottomClearancePx": 4
+        },
+        {
+          "h": 46,
+          "w": 337,
+          "patient": "Ковалева Е.",
+          "patientClipped": false,
+          "procedureText": "Гигиена",
+          "procedureClipped": false,
+          "allergy": null,
+          "allergyPillClipped": false,
+          "allergyToBtnGapPx": null,
+          "debt": null,
+          "debtWidthPx": null,
+          "debtPillClipped": false,
+          "sigOverlap": false,
+          "minBtnBottomClearancePx": 4
+        },
+        {
+          "h": 59,
+          "w": 337,
+          "patient": "Смирнова А.",
+          "patientClipped": false,
+          "procedureText": "Реставрация",
+          "procedureClipped": false,
+          "allergy": "Лидокаин",
+          "allergyPillClipped": false,
+          "allergyToBtnGapPx": 4,
+          "debt": null,
+          "debtWidthPx": null,
+          "debtPillClipped": false,
+          "sigOverlap": false,
+          "minBtnBottomClearancePx": 11
+        },
+        {
+          "h": 80,
+          "w": 337,
+          "patient": "Воронов Д.",
+          "patientClipped": false,
+          "procedureText": "Примерка коронки",
+          "procedureClipped": false,
+          "allergy": null,
+          "allergyPillClipped": false,
+          "allergyToBtnGapPx": null,
+          "debt": "−29 000 ₽",
+          "debtWidthPx": 69,
+          "debtPillClipped": false,
+          "sigOverlap": false,
+          "minBtnBottomClearancePx": 4
+        },
+        {
+          "h": 80,
+          "w": 337,
+          "patient": "Ковалева Е.",
+          "patientClipped": false,
+          "procedureText": "Профгигиена",
+          "procedureClipped": false,
+          "allergy": null,
+          "allergyPillClipped": false,
+          "allergyToBtnGapPx": null,
+          "debt": null,
+          "debtWidthPx": null,
+          "debtPillClipped": false,
+          "sigOverlap": false,
+          "minBtnBottomClearancePx": 5
+        },
+        {
+          "h": 122,
+          "w": 337,
+          "patient": "Кузнецов Михаил В.",
+          "patientClipped": false,
+          "procedureText": "Хирургическая установка имплантата",
+          "procedureClipped": false,
+          "allergy": null,
+          "allergyPillClipped": false,
+          "allergyToBtnGapPx": null,
+          "debt": "−80 500 ₽",
+          "debtWidthPx": 69,
+          "debtPillClipped": false,
+          "sigOverlap": false,
+          "minBtnBottomClearancePx": null
+        }
+      ],
+      "mobileCards": [],
+      "hintDismissBtns": []
+    },
+    {
+      "fileName": "analytics_1280x800_light.png",
+      "route": "analytics",
+      "viewport": "1280x800",
+      "theme": "light",
+      "bytes": 161234,
+      "sizeOk": true,
+      "md5": "a9b397e26e263e62012f5ee121a98939",
+      "consoleErrors": [],
+      "pageErrors": [],
+      "http4xx5xx": [],
+      "xOverflow": 0,
+      "pCTA": 1,
+      "pCtaTexts": [
+        "Отчёт о прибыли"
+      ],
+      "hash": "#analytics?subTab=reports",
+      "scrollY": 0,
+      "hasUpdatedAvgCheckHint": true,
+      "propBarCount": 0,
+      "donutCount": 1,
+      "hasCashKasLabel": false,
+      "chartFileName": "analytics_1280x800_light_chart.png",
+      "chartBytes": 94062,
+      "chartMd5": "6a722a2528aeac726ba0305aebf22f53",
+      "avgPillKind": "outsideRight",
+      "avgPillText": "Ср. 30 тыс. ₽",
+      "avgPillClearsCurves": true,
+      "avgPillInsideSvg": true,
+      "yTicks": [],
+      "donutLegendVisibleAboveTabBar": true
+    },
+    {
+      "fileName": "visit_1280x800_light.png",
+      "route": "visit",
+      "viewport": "1280x800",
+      "theme": "light",
+      "bytes": 282745,
+      "sizeOk": true,
+      "md5": "9f3306de52d214fcafbed40daaba0f5b",
+      "consoleErrors": [],
+      "pageErrors": [],
+      "http4xx5xx": [],
+      "xOverflow": 0,
+      "pCTA": 1,
+      "pCtaTexts": [
+        "Завершить приём"
+      ],
+      "hash": "#visit",
+      "windowScrollY": 0,
+      "sidebarScrollTop": 0,
+      "brandLogoTopPx": 6,
+      "allergyText": null,
+      "hasUnknownAllergyNoise": false,
+      "allergyRole": null,
+      "allergyClass": null,
+      "evidenceText": "Полнота 30%",
+      "allergyEvidenceOverlap": false,
+      "allergyClipped": false,
+      "odontMoreClipped": false,
+      "odontScrollOverflow": 0,
+      "odontStatusBarBottomPx": 773,
+      "odontQuickChipsBottomMaxPx": 771,
+      "toothFocusColor": null,
+      "visibleAssistantBtns": [
+        {
+          "id": "topbar-ai-agent-btn",
+          "top": 8
+        }
+      ],
+      "visibleVoiceBtns": [
+        "Диктовка"
+      ],
+      "softPresenceText": "В карте: Воронов М. С.В карте: Воронов",
+      "patientHeaderText": "Ковалева Е. П.\nВ карте: Воронов\nАллергии не выявлены\nАллергий нет\nПолнота 30%\nЗаполнить нормой\nАссистент\nАптечка\nЗавершить приём\n1. Зубная ф"
+    },
+    {
+      "fileName": "schedule_1280x800_light.png",
+      "route": "schedule",
+      "viewport": "1280x800",
+      "theme": "light",
+      "bytes": 146768,
+      "sizeOk": true,
+      "md5": "6cbf536762be57bbd78e279fc5545325",
+      "consoleErrors": [],
+      "pageErrors": [],
+      "http4xx5xx": [],
+      "xOverflow": 0,
+      "pCTA": 1,
+      "pCtaTexts": [
+        "Запись"
+      ],
+      "hash": "#schedule",
+      "windowScrollY": 0,
+      "sidebarScrollTop": 0,
+      "brandLogoTopPx": 6,
+      "chairs": [
+        {
+          "title": "Кабинет 1",
+          "titleClipped": false,
+          "sub": "Терапия",
+          "subClipped": false
+        },
+        {
+          "title": "Кабинет 2",
+          "titleClipped": false,
+          "sub": "Ортопедия / Хирургия",
+          "subClipped": false
+        },
+        {
+          "title": "Кабинет 3",
+          "titleClipped": false,
+          "sub": "Ортодонтия",
+          "subClipped": false
+        }
+      ],
+      "doctorFilterChips": [
+        "Громов",
+        "Воронов",
+        "Орлов",
+        "Соколов",
+        "Морозова"
+      ],
+      "chairDutyNames": [
+        "Соколов А. В.",
+        "Орлов А. В. / Громов К. Д.",
+        "Морозова Е. И."
+      ],
+      "warnBtns": [
+        {
+          "text": "Долг по плану",
+          "clipped": false,
+          "insideScrollTrack": false,
+          "clippedByTrack": false
+        }
+      ],
+      "cards": [
+        {
+          "h": 46,
+          "w": 283,
+          "patient": "Смирнова А.",
+          "patientClipped": false,
+          "procedureText": "Пломба",
+          "procedureClipped": false,
+          "allergy": "Лидокаин",
+          "allergyPillClipped": false,
+          "allergyToBtnGapPx": 4,
+          "debt": null,
+          "debtWidthPx": null,
+          "debtPillClipped": false,
+          "sigOverlap": false,
+          "minBtnBottomClearancePx": 4
+        },
+        {
+          "h": 46,
+          "w": 283,
+          "patient": "Воронов Д.",
+          "patientClipped": false,
+          "procedureText": "Коронка",
+          "procedureClipped": false,
+          "allergy": null,
+          "allergyPillClipped": false,
+          "allergyToBtnGapPx": null,
+          "debt": "−29 000 ₽",
+          "debtWidthPx": 61,
+          "debtPillClipped": false,
+          "sigOverlap": false,
+          "minBtnBottomClearancePx": 4
+        },
+        {
+          "h": 46,
+          "w": 283,
+          "patient": "Ковалева Е.",
+          "patientClipped": false,
+          "procedureText": "Гигиена",
+          "procedureClipped": false,
+          "allergy": null,
+          "allergyPillClipped": false,
+          "allergyToBtnGapPx": null,
+          "debt": null,
+          "debtWidthPx": null,
+          "debtPillClipped": false,
+          "sigOverlap": false,
+          "minBtnBottomClearancePx": 4
+        },
+        {
+          "h": 59,
+          "w": 283,
+          "patient": "Смирнова А.",
+          "patientClipped": false,
+          "procedureText": "Реставрация",
+          "procedureClipped": false,
+          "allergy": "Лидокаин",
+          "allergyPillClipped": false,
+          "allergyToBtnGapPx": 4,
+          "debt": null,
+          "debtWidthPx": null,
+          "debtPillClipped": false,
+          "sigOverlap": false,
+          "minBtnBottomClearancePx": 11
+        },
+        {
+          "h": 80,
+          "w": 283,
+          "patient": "Воронов Д.",
+          "patientClipped": false,
+          "procedureText": "Примерка коронки",
+          "procedureClipped": false,
+          "allergy": null,
+          "allergyPillClipped": false,
+          "allergyToBtnGapPx": null,
+          "debt": "−29 000 ₽",
+          "debtWidthPx": 69,
+          "debtPillClipped": false,
+          "sigOverlap": false,
+          "minBtnBottomClearancePx": 4
+        },
+        {
+          "h": 80,
+          "w": 283,
+          "patient": "Ковалева Е.",
+          "patientClipped": false,
+          "procedureText": "Профгигиена",
+          "procedureClipped": false,
+          "allergy": null,
+          "allergyPillClipped": false,
+          "allergyToBtnGapPx": null,
+          "debt": null,
+          "debtWidthPx": null,
+          "debtPillClipped": false,
+          "sigOverlap": false,
+          "minBtnBottomClearancePx": 5
+        },
+        {
+          "h": 122,
+          "w": 283,
+          "patient": "Кузнецов Михаил В.",
+          "patientClipped": false,
+          "procedureText": "Хирургическая установка имплантата",
+          "procedureClipped": true,
+          "allergy": null,
+          "allergyPillClipped": false,
+          "allergyToBtnGapPx": null,
+          "debt": "−80 500 ₽",
+          "debtWidthPx": 69,
+          "debtPillClipped": false,
+          "sigOverlap": false,
+          "minBtnBottomClearancePx": null
+        }
+      ],
+      "mobileCards": [],
+      "hintDismissBtns": [
+        "contextual-hint-more-schedule",
+        "contextual-hint-ok-schedule"
+      ]
+    },
+    {
+      "fileName": "analytics_1280x800_dark.png",
+      "route": "analytics",
+      "viewport": "1280x800",
+      "theme": "dark",
+      "bytes": 160349,
+      "sizeOk": true,
+      "md5": "163ed4b2a5dcf329b0129653bd4b159e",
+      "consoleErrors": [],
+      "pageErrors": [],
+      "http4xx5xx": [],
+      "xOverflow": 0,
+      "pCTA": 1,
+      "pCtaTexts": [
+        "Отчёт о прибыли"
+      ],
+      "hash": "#analytics?subTab=reports",
+      "scrollY": 0,
+      "hasUpdatedAvgCheckHint": true,
+      "propBarCount": 0,
+      "donutCount": 1,
+      "hasCashKasLabel": false,
+      "chartFileName": "analytics_1280x800_dark_chart.png",
+      "chartBytes": 93351,
+      "chartMd5": "8f30cd9fd361f22452ea1665eef4808f",
+      "avgPillKind": "outsideRight",
+      "avgPillText": "Ср. 30 тыс. ₽",
+      "avgPillClearsCurves": true,
+      "avgPillInsideSvg": true,
+      "yTicks": [],
+      "donutLegendVisibleAboveTabBar": true
+    },
+    {
+      "fileName": "visit_1280x800_dark.png",
+      "route": "visit",
+      "viewport": "1280x800",
+      "theme": "dark",
+      "bytes": 289597,
+      "sizeOk": true,
+      "md5": "ef2cb20007b531575c6546b0e0058363",
+      "consoleErrors": [],
+      "pageErrors": [],
+      "http4xx5xx": [],
+      "xOverflow": 0,
+      "pCTA": 1,
+      "pCtaTexts": [
+        "Завершить приём"
+      ],
+      "hash": "#visit",
+      "windowScrollY": 0,
+      "sidebarScrollTop": 0,
+      "brandLogoTopPx": 6,
+      "allergyText": null,
+      "hasUnknownAllergyNoise": false,
+      "allergyRole": null,
+      "allergyClass": null,
+      "evidenceText": "Полнота 30%",
+      "allergyEvidenceOverlap": false,
+      "allergyClipped": false,
+      "odontMoreClipped": false,
+      "odontScrollOverflow": 0,
+      "odontStatusBarBottomPx": 774,
+      "odontQuickChipsBottomMaxPx": 772,
+      "toothFocusColor": null,
+      "visibleAssistantBtns": [
+        {
+          "id": "topbar-ai-agent-btn",
+          "top": 8
+        }
+      ],
+      "visibleVoiceBtns": [
+        "Диктовка"
+      ],
+      "softPresenceText": "В карте: Воронов М. С.В карте: Воронов",
+      "patientHeaderText": "Ковалева Е. П.\nВ карте: Воронов\nАллергии не выявлены\nАллергий нет\nПолнота 30%\nЗаполнить нормой\nАссистент\nАптечка\nЗавершить приём\n1. Зубная ф"
+    },
+    {
+      "fileName": "schedule_1280x800_dark.png",
+      "route": "schedule",
+      "viewport": "1280x800",
+      "theme": "dark",
+      "bytes": 147137,
+      "sizeOk": true,
+      "md5": "89aa327aa18015a4f09c2cc10d20c38e",
+      "consoleErrors": [],
+      "pageErrors": [],
+      "http4xx5xx": [],
+      "xOverflow": 0,
+      "pCTA": 1,
+      "pCtaTexts": [
+        "Запись"
+      ],
+      "hash": "#schedule",
+      "windowScrollY": 0,
+      "sidebarScrollTop": 0,
+      "brandLogoTopPx": 6,
+      "chairs": [
+        {
+          "title": "Кабинет 1",
+          "titleClipped": false,
+          "sub": "Терапия",
+          "subClipped": false
+        },
+        {
+          "title": "Кабинет 2",
+          "titleClipped": false,
+          "sub": "Ортопедия / Хирургия",
+          "subClipped": false
+        },
+        {
+          "title": "Кабинет 3",
+          "titleClipped": false,
+          "sub": "Ортодонтия",
+          "subClipped": false
+        }
+      ],
+      "doctorFilterChips": [
+        "Громов",
+        "Воронов",
+        "Орлов",
+        "Соколов",
+        "Морозова"
+      ],
+      "chairDutyNames": [
+        "Соколов А. В.",
+        "Орлов А. В. / Громов К. Д.",
+        "Морозова Е. И."
+      ],
+      "warnBtns": [
+        {
+          "text": "Долг по плану",
+          "clipped": false,
+          "insideScrollTrack": false,
+          "clippedByTrack": false
+        }
+      ],
+      "cards": [
+        {
+          "h": 46,
+          "w": 283,
+          "patient": "Смирнова А.",
+          "patientClipped": false,
+          "procedureText": "Пломба",
+          "procedureClipped": false,
+          "allergy": "Лидокаин",
+          "allergyPillClipped": false,
+          "allergyToBtnGapPx": 4,
+          "debt": null,
+          "debtWidthPx": null,
+          "debtPillClipped": false,
+          "sigOverlap": false,
+          "minBtnBottomClearancePx": 4
+        },
+        {
+          "h": 46,
+          "w": 283,
+          "patient": "Воронов Д.",
+          "patientClipped": false,
+          "procedureText": "Коронка",
+          "procedureClipped": false,
+          "allergy": null,
+          "allergyPillClipped": false,
+          "allergyToBtnGapPx": null,
+          "debt": "−29 000 ₽",
+          "debtWidthPx": 61,
+          "debtPillClipped": false,
+          "sigOverlap": false,
+          "minBtnBottomClearancePx": 4
+        },
+        {
+          "h": 46,
+          "w": 283,
+          "patient": "Ковалева Е.",
+          "patientClipped": false,
+          "procedureText": "Гигиена",
+          "procedureClipped": false,
+          "allergy": null,
+          "allergyPillClipped": false,
+          "allergyToBtnGapPx": null,
+          "debt": null,
+          "debtWidthPx": null,
+          "debtPillClipped": false,
+          "sigOverlap": false,
+          "minBtnBottomClearancePx": 4
+        },
+        {
+          "h": 59,
+          "w": 283,
+          "patient": "Смирнова А.",
+          "patientClipped": false,
+          "procedureText": "Реставрация",
+          "procedureClipped": false,
+          "allergy": "Лидокаин",
+          "allergyPillClipped": false,
+          "allergyToBtnGapPx": 4,
+          "debt": null,
+          "debtWidthPx": null,
+          "debtPillClipped": false,
+          "sigOverlap": false,
+          "minBtnBottomClearancePx": 11
+        },
+        {
+          "h": 80,
+          "w": 283,
+          "patient": "Воронов Д.",
+          "patientClipped": false,
+          "procedureText": "Примерка коронки",
+          "procedureClipped": false,
+          "allergy": null,
+          "allergyPillClipped": false,
+          "allergyToBtnGapPx": null,
+          "debt": "−29 000 ₽",
+          "debtWidthPx": 69,
+          "debtPillClipped": false,
+          "sigOverlap": false,
+          "minBtnBottomClearancePx": 4
+        },
+        {
+          "h": 80,
+          "w": 283,
+          "patient": "Ковалева Е.",
+          "patientClipped": false,
+          "procedureText": "Профгигиена",
+          "procedureClipped": false,
+          "allergy": null,
+          "allergyPillClipped": false,
+          "allergyToBtnGapPx": null,
+          "debt": null,
+          "debtWidthPx": null,
+          "debtPillClipped": false,
+          "sigOverlap": false,
+          "minBtnBottomClearancePx": 5
+        },
+        {
+          "h": 122,
+          "w": 283,
+          "patient": "Кузнецов Михаил В.",
+          "patientClipped": false,
+          "procedureText": "Хирургическая установка имплантата",
+          "procedureClipped": true,
+          "allergy": null,
+          "allergyPillClipped": false,
+          "allergyToBtnGapPx": null,
+          "debt": "−80 500 ₽",
+          "debtWidthPx": 69,
+          "debtPillClipped": false,
+          "sigOverlap": false,
+          "minBtnBottomClearancePx": null
+        }
+      ],
+      "mobileCards": [],
+      "hintDismissBtns": [
+        "contextual-hint-more-schedule",
+        "contextual-hint-ok-schedule"
+      ]
+    },
+    {
+      "fileName": "analytics_390x844_light.png",
+      "route": "analytics",
+      "viewport": "390x844",
+      "theme": "light",
+      "bytes": 56014,
+      "sizeOk": true,
+      "md5": "f92cd734c391dbede29f1ad08044aa6c",
+      "consoleErrors": [],
+      "pageErrors": [],
+      "http4xx5xx": [],
+      "xOverflow": 0,
+      "pCTA": 1,
+      "pCtaTexts": [
+        "Отчёт о прибыли"
+      ],
+      "hash": "#analytics?subTab=reports",
+      "scrollY": 0,
+      "hasUpdatedAvgCheckHint": true,
+      "propBarCount": 0,
+      "donutCount": 1,
+      "hasCashKasLabel": false,
+      "chartFileName": "analytics_390x844_light_chart.png",
+      "chartBytes": 52615,
+      "chartMd5": "483277c602c9cbc88a83a224129b270c",
+      "avgPillKind": "inlineHeader",
+      "avgPillText": "Ср. 30 тыс. ₽",
+      "avgPillClearsCurves": true,
+      "avgPillInsideSvg": true,
+      "yTicks": [
+        "0",
+        "20 тыс. ₽",
+        "40 тыс. ₽",
+        "60 тыс. ₽",
+        "80 тыс. ₽"
+      ],
+      "donutLegendVisibleAboveTabBar": true
+    },
+    {
+      "fileName": "visit_390x844_light.png",
+      "route": "visit",
+      "viewport": "390x844",
+      "theme": "light",
+      "bytes": 68891,
+      "sizeOk": true,
+      "md5": "94cf8779777f102234e390679f261620",
+      "consoleErrors": [],
+      "pageErrors": [],
+      "http4xx5xx": [],
+      "xOverflow": 0,
+      "pCTA": 1,
+      "pCtaTexts": [
+        "Далее: 2. Осмотр"
+      ],
+      "hash": "#visit",
+      "windowScrollY": 0,
+      "sidebarScrollTop": 0,
+      "brandLogoTopPx": null,
+      "allergyText": null,
+      "hasUnknownAllergyNoise": false,
+      "allergyRole": null,
+      "allergyClass": null,
+      "evidenceText": "Полнота 30%",
+      "allergyEvidenceOverlap": false,
+      "allergyClipped": false,
+      "odontMoreClipped": false,
+      "odontScrollOverflow": 0,
+      "odontStatusBarBottomPx": null,
+      "odontQuickChipsBottomMaxPx": null,
+      "toothFocusColor": null,
+      "visibleAssistantBtns": [],
+      "visibleVoiceBtns": [
+        "Диктовка"
+      ],
+      "softPresenceText": null,
+      "patientHeaderText": null
+    },
+    {
+      "fileName": "schedule_390x844_light.png",
+      "route": "schedule",
+      "viewport": "390x844",
+      "theme": "light",
+      "bytes": 66799,
+      "sizeOk": true,
+      "md5": "f1dfb56413f2154d46ef84314ea8dcdd",
+      "consoleErrors": [],
+      "pageErrors": [],
+      "http4xx5xx": [],
+      "xOverflow": 0,
+      "pCTA": 1,
+      "pCtaTexts": [
+        "Новая запись"
+      ],
+      "hash": "#schedule",
+      "windowScrollY": 0,
+      "sidebarScrollTop": 0,
+      "brandLogoTopPx": null,
+      "chairs": [],
+      "doctorFilterChips": [],
+      "chairDutyNames": [],
+      "warnBtns": [],
+      "cards": [],
+      "mobileCards": [
+        {
+          "text": "08:00–08:35 · 35 мин Ожидает оплаты Смирнова Анна С. Восстановление зуба пломбой I, V, VI класс по Блэку с использование",
+          "allergy": "Лидокаин",
+          "footerDoctor": "Соколов А. В. · Кабинет 1 Оплатить"
+        },
+        {
+          "text": "08:40–09:15 · 35 мин Ожидает оплаты Воронов Дмитрий И. Зуб 11 Восстановление зуба коронкой металлокерамической −29 000 ₽",
+          "allergy": null,
+          "footerDoctor": "Орлов А. В. · Кабинет 2 Оплатить"
+        },
+        {
+          "text": "09:20–09:55 · 35 мин Ожидает оплаты Ковалева Елена П. Снятие пигментированного зубного налёта Воронов М. С. · Кабинет 3 ",
+          "allergy": null,
+          "footerDoctor": "Воронов М. С. · Кабинет 3 Оплатить"
+        },
+        {
+          "text": "10:00–10:45 · 45 мин В кресле Смирнова Анна С. Эстетическая реставрация и эндодонтия Лидокаин +7 900 ₽ Соколов А. В. · К",
+          "allergy": "Лидокаин",
+          "footerDoctor": "Соколов А. В. · Кабинет 1 В приём"
+        },
+        {
+          "text": "11:30–12:30 · 1 ч Запланирован Воронов Дмитрий И. Зуб 11 Примерка циркониевой коронки на винтовой фиксации −29 000 ₽ В р",
+          "allergy": null,
+          "footerDoctor": "Орлов А. В. · Кабинет 2 Прибыл"
+        },
+        {
+          "text": "14:00–15:00 · 1 ч Запланирован Ковалева Елена П. Комплексная профгигиена и реминерализация Соколов А. В. · Кабинет 3 При",
+          "allergy": null,
+          "footerDoctor": "Соколов А. В. · Кабинет 3 Прибыл"
+        }
+      ],
+      "hintDismissBtns": []
+    },
+    {
+      "fileName": "analytics_390x844_dark.png",
+      "route": "analytics",
+      "viewport": "390x844",
+      "theme": "dark",
+      "bytes": 57485,
+      "sizeOk": true,
+      "md5": "05c6d54d9c6322b215729759fcd220ef",
+      "consoleErrors": [],
+      "pageErrors": [],
+      "http4xx5xx": [],
+      "xOverflow": 0,
+      "pCTA": 1,
+      "pCtaTexts": [
+        "Отчёт о прибыли"
+      ],
+      "hash": "#analytics?subTab=reports",
+      "scrollY": 0,
+      "hasUpdatedAvgCheckHint": true,
+      "propBarCount": 0,
+      "donutCount": 1,
+      "hasCashKasLabel": false,
+      "chartFileName": "analytics_390x844_dark_chart.png",
+      "chartBytes": 52956,
+      "chartMd5": "e220c06e23b3115cfb32264b17306920",
+      "avgPillKind": "inlineHeader",
+      "avgPillText": "Ср. 30 тыс. ₽",
+      "avgPillClearsCurves": true,
+      "avgPillInsideSvg": true,
+      "yTicks": [],
+      "donutLegendVisibleAboveTabBar": true
+    },
+    {
+      "fileName": "visit_390x844_dark.png",
+      "route": "visit",
+      "viewport": "390x844",
+      "theme": "dark",
+      "bytes": 66729,
+      "sizeOk": true,
+      "md5": "18f81430593a37160ad5d8a9bb5c7795",
+      "consoleErrors": [],
+      "pageErrors": [],
+      "http4xx5xx": [],
+      "xOverflow": 0,
+      "pCTA": 1,
+      "pCtaTexts": [
+        "Далее: 2. Осмотр"
+      ],
+      "hash": "#visit",
+      "windowScrollY": 0,
+      "sidebarScrollTop": 0,
+      "brandLogoTopPx": null,
+      "allergyText": null,
+      "hasUnknownAllergyNoise": false,
+      "allergyRole": null,
+      "allergyClass": null,
+      "evidenceText": "Полнота 30%",
+      "allergyEvidenceOverlap": false,
+      "allergyClipped": false,
+      "odontMoreClipped": false,
+      "odontScrollOverflow": 0,
+      "odontStatusBarBottomPx": null,
+      "odontQuickChipsBottomMaxPx": null,
+      "toothFocusColor": null,
+      "visibleAssistantBtns": [],
+      "visibleVoiceBtns": [
+        "Диктовка"
+      ],
+      "softPresenceText": null,
+      "patientHeaderText": null
+    },
+    {
+      "fileName": "schedule_390x844_dark.png",
+      "route": "schedule",
+      "viewport": "390x844",
+      "theme": "dark",
+      "bytes": 66091,
+      "sizeOk": true,
+      "md5": "9dcb8b9300562e289d71ae78fef2bd04",
+      "consoleErrors": [],
+      "pageErrors": [],
+      "http4xx5xx": [],
+      "xOverflow": 0,
+      "pCTA": 1,
+      "pCtaTexts": [
+        "Новая запись"
+      ],
+      "hash": "#schedule",
+      "windowScrollY": 0,
+      "sidebarScrollTop": 0,
+      "brandLogoTopPx": null,
+      "chairs": [],
+      "doctorFilterChips": [],
+      "chairDutyNames": [],
+      "warnBtns": [],
+      "cards": [],
+      "mobileCards": [
+        {
+          "text": "08:00–08:35 · 35 мин Ожидает оплаты Смирнова Анна С. Восстановление зуба пломбой I, V, VI класс по Блэку с использование",
+          "allergy": "Лидокаин",
+          "footerDoctor": "Соколов А. В. · Кабинет 1 Оплатить"
+        },
+        {
+          "text": "08:40–09:15 · 35 мин Ожидает оплаты Воронов Дмитрий И. Зуб 11 Восстановление зуба коронкой металлокерамической −29 000 ₽",
+          "allergy": null,
+          "footerDoctor": "Орлов А. В. · Кабинет 2 Оплатить"
+        },
+        {
+          "text": "09:20–09:55 · 35 мин Ожидает оплаты Ковалева Елена П. Снятие пигментированного зубного налёта Воронов М. С. · Кабинет 3 ",
+          "allergy": null,
+          "footerDoctor": "Воронов М. С. · Кабинет 3 Оплатить"
+        },
+        {
+          "text": "10:00–10:45 · 45 мин В кресле Смирнова Анна С. Эстетическая реставрация и эндодонтия Лидокаин +7 900 ₽ Соколов А. В. · К",
+          "allergy": "Лидокаин",
+          "footerDoctor": "Соколов А. В. · Кабинет 1 В приём"
+        },
+        {
+          "text": "11:30–12:30 · 1 ч Запланирован Воронов Дмитрий И. Зуб 11 Примерка циркониевой коронки на винтовой фиксации −29 000 ₽ В р",
+          "allergy": null,
+          "footerDoctor": "Орлов А. В. · Кабинет 2 Прибыл"
+        },
+        {
+          "text": "14:00–15:00 · 1 ч Запланирован Ковалева Елена П. Комплексная профгигиена и реминерализация Соколов А. В. · Кабинет 3 При",
+          "allergy": null,
+          "footerDoctor": "Соколов А. В. · Кабинет 3 Прибыл"
+        }
+      ],
+      "hintDismissBtns": []
+    }
+  ],
+  "themeMd5Pairs": [
+    {
+      "route": "analytics",
+      "viewport": "1440x900",
+      "lightMd5": "b1d8e8846b1da1a103ab35deccece7eb",
+      "darkMd5": "65345751e8058e1498ad141699022573",
+      "distinct": true
+    },
+    {
+      "route": "analytics",
+      "viewport": "1280x800",
+      "lightMd5": "a9b397e26e263e62012f5ee121a98939",
+      "darkMd5": "163ed4b2a5dcf329b0129653bd4b159e",
+      "distinct": true
+    },
+    {
+      "route": "analytics",
+      "viewport": "390x844",
+      "lightMd5": "f92cd734c391dbede29f1ad08044aa6c",
+      "darkMd5": "05c6d54d9c6322b215729759fcd220ef",
+      "distinct": true
+    },
+    {
+      "route": "visit",
+      "viewport": "1440x900",
+      "lightMd5": "6f4f77203d93812106177490f0fca848",
+      "darkMd5": "2785cc91a62a9660c147584ae8fa014f",
+      "distinct": true
+    },
+    {
+      "route": "visit",
+      "viewport": "1280x800",
+      "lightMd5": "9f3306de52d214fcafbed40daaba0f5b",
+      "darkMd5": "ef2cb20007b531575c6546b0e0058363",
+      "distinct": true
+    },
+    {
+      "route": "visit",
+      "viewport": "390x844",
+      "lightMd5": "94cf8779777f102234e390679f261620",
+      "darkMd5": "18f81430593a37160ad5d8a9bb5c7795",
+      "distinct": true
+    },
+    {
+      "route": "schedule",
+      "viewport": "1440x900",
+      "lightMd5": "8e68ac612a8393ef55ab60e28fe66f89",
+      "darkMd5": "c72d5c1154beaf0412f52b1f7208679f",
+      "distinct": true
+    },
+    {
+      "route": "schedule",
+      "viewport": "1280x800",
+      "lightMd5": "6cbf536762be57bbd78e279fc5545325",
+      "darkMd5": "89aa327aa18015a4f09c2cc10d20c38e",
+      "distinct": true
+    },
+    {
+      "route": "schedule",
+      "viewport": "390x844",
+      "lightMd5": "f1dfb56413f2154d46ef84314ea8dcdd",
+      "darkMd5": "9dcb8b9300562e289d71ae78fef2bd04",
+      "distinct": true
+    }
+  ]
+}

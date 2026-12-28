@@ -87,6 +87,7 @@ export interface AppointmentStatusMarkerProps {
 	appointmentLabels: Record<Appointment["status"], string>;
 	isStatusPickerOpen: boolean;
 	pName: string;
+	compact?: boolean | undefined;
 	onToggleStatusPicker: (apptId: string) => void;
 	onCloseStatusPicker: () => void;
 	onQuickStatusChange?: ((id: string, status: Appointment["status"]) => void) | undefined;

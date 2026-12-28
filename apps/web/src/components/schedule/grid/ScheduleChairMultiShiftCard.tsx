@@ -92,7 +92,7 @@ export function ScheduleChairMultiShiftCard({
                 aria-hidden="true"
               />
               <span className="font-semibold text-[var(--ink)] truncate text-[11px]">
-                {formatDoctorShortName(mornSub?.doctorName || "")}
+                {formatDoctorShortName(mornSub?.doctorName || "").replace(/\.([А-ЯЁA-Z]\.)/gu, ". $1")}
               </span>
               <span className="text-[11px] text-[var(--ink-muted)] truncate hidden @[310px]:inline @[440px]:hidden">
                 · {mornSub?.doctorSpecialty || "Утро"}
@@ -134,7 +134,7 @@ export function ScheduleChairMultiShiftCard({
                 aria-hidden="true"
               />
               <span className="font-semibold text-[var(--ink)] truncate text-[11px]">
-                {formatDoctorShortName(eveSub?.doctorName || "")}
+                {formatDoctorShortName(eveSub?.doctorName || "").replace(/\.([А-ЯЁA-Z]\.)/gu, ". $1")}
               </span>
               <span className="text-[11px] text-[var(--ink-muted)] truncate hidden @[310px]:inline @[440px]:hidden">
                 · {eveSub?.doctorSpecialty || "Вечер"}

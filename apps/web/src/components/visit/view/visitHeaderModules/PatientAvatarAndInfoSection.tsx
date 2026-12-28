@@ -36,15 +36,16 @@ export function PatientAvatarAndInfoSection({
 	consolidatedSomaticChip,
 }: PatientAvatarAndInfoSectionProps) {
 	const formatShortName = (raw: string) => {
-		const p = raw.trim().split(/\s+/).filter(Boolean);
-		if (p.length < 2) return raw;
+		const cleaned = raw.trim().replace(/^(доктор|д-р|врач|dr\.?|د\.?)\.?\s+/iu, "").trim();
+		const p = cleaned.split(/\s+/).filter(Boolean);
+		if (p.length < 2) return cleaned || raw;
 		const initials = p.slice(1).map((part) => (part[0] ? `${part[0]}.` : "")).join(" ");
 		return `${p[0]} ${initials}`.trim();
 	};
 	const fullName = activePatient?.fullName || activePatient?.name || "";
 	const parts = fullName.trim().split(/\s+/);
 	const shortName = parts.length >= 2
-		? `${parts[0]} ${parts.slice(1).map((p) => (p[0] ? `${p[0]}.` : "")).join("")}`
+		? `${parts[0]} ${parts.slice(1).map((p) => (p[0] ? `${p[0]}.` : "")).join(" ")}`
 		: fullName;
 	const compactPeers = activePeers.map((peer) => ({
 		...peer,
@@ -55,10 +56,11 @@ export function PatientAvatarAndInfoSection({
 	const somaticBadges = activePatientCriticalBadges.filter((b) => SOMATIC_BADGE_IDS.has(b.id));
 	const hasAllergy = Boolean(consolidatedAllergyChip || allergyBadges.length > 0);
 	const allergyText = consolidatedAllergyChip || (allergyBadges[0] ? `Аллергия: ${allergyBadges[0].shortLabel}` : "Аллергия");
+	const isUnknownAllergy = allergyText.startsWith("Аллергия не уточнена");
 	const somaticText = consolidatedSomaticChip || (somaticBadges[0] ? `Риск: ${somaticBadges[0].shortLabel}` : null);
 
 	return (
-		<div className="flex items-center gap-1.5 flex-1 min-w-0 overflow-hidden">
+		<div className="flex flex-wrap min-[1440px]:flex-nowrap items-center gap-x-1.5 gap-y-1 flex-1 min-w-0">
 			<PatientAvatar
 				fullName={activePatient?.fullName}
 				size={22}
@@ -76,19 +78,18 @@ export function PatientAvatarAndInfoSection({
 					return raw instanceof Date ? raw.toISOString() : String(raw);
 				})()} />
 			</span>
-			<SoftPresenceIndicator activePeers={compactPeers} summaryText={summaryText ?? null} className="hidden sm:inline-flex min-w-0 shrink-0" />
+			<SoftPresenceIndicator activePeers={compactPeers} summaryText={summaryText ?? null} className="hidden sm:inline-flex shrink-0" />
 
-			{/* 1. Суверенный бейдж аллергии: ТОЛЬКО реальные аллергены */}
-			{hasAllergy ? (
+			{/* 1. Суверенный бейдж аллергии: 0px шума при пустом/неуточнённом статусе (8y), спокойный янтарный при реальном аллергене */}
+			{hasAllergy && !isUnknownAllergy ? (
 				<span
-					className="inline-flex items-center gap-1 px-1.5 sm:px-2 py-0.5 rounded-lg bg-amber-500/10 border border-amber-500/30 text-amber-900 dark:text-amber-200 font-medium text-xs shadow-xs min-w-0 shrink-0 whitespace-nowrap"
+					className="inline-flex items-center gap-1 px-1.5 sm:px-2 py-0.5 rounded-lg bg-amber-500/10 border border-amber-500/30 text-amber-900 dark:text-amber-200 font-medium text-xs shadow-xs min-w-0 shrink-0 max-w-full"
 					data-testid="visit-focus-allergy-alert"
 					role="alert"
-					title={allergyBadges.map((b) => b.title).join(" | ") || "Отягощенный аллергоанамнез"}
+					title={allergyBadges.map((b) => b.title).join(" | ") || allergyText}
 				>
 					<AlertTriangle size={13} className="text-amber-600 dark:text-amber-400 shrink-0" aria-hidden="true" />
-					<span className="sm:hidden text-[10px] whitespace-nowrap truncate max-w-[90px]">{allergyText.replace(/^Аллергия:\s*/i, "")}</span>
-					<span className="hidden sm:inline-block whitespace-nowrap truncate max-w-[240px] align-bottom">{allergyText}</span>
+					<span className="whitespace-nowrap truncate max-w-[260px]">{allergyText}</span>
 				</span>
 			) : (
 				<span

@@ -82,7 +82,7 @@ export const ChairsidePatientSummaryCard: React.FC<
 	return (
 		<section className="mobile-chairside-grouped-card px-3 py-1 space-y-0.5" aria-label="Сведения о пациенте приёма">
 			{hasTopMeta && (
-				<div className="flex items-center justify-between gap-2 min-w-0">
+				<div className="flex flex-wrap items-center justify-between gap-x-2 gap-y-1 min-w-0">
 					<div className="mobile-chairside-patient-subtext min-w-0 flex-1">
 						{patientAge && <span>{patientAge}</span>}
 						{Boolean(patientAge && activePatient?.phone) && <span className="opacity-40">·</span>}

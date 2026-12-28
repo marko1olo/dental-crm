@@ -96,6 +96,11 @@
 	font-size: 12px;
 	touch-action: manipulation;
 }
+@media (max-width: 1360px) {
+	.odontogram-toolbar { padding: 2px 6px; gap: 4px; }
+	.odontogram-toolbar__island { gap: 3px; }
+	.odontogram-toolbar__segment-btn { padding: 0 6px; }
+}
 @media (max-width: 768px) {
 	.odontogram-toolbar {
 		flex-direction: column;

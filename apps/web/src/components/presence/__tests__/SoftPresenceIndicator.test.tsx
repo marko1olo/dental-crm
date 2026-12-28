@@ -54,8 +54,8 @@ describe("SoftPresenceIndicator & Doctor Autonomy Invariants", () => {
 			"Must render container element with testid",
 		);
 		assert.ok(
-			markup.includes("Регистратор: Иванова А. В."),
-			"Must display role and name of observing peer",
+			markup.includes("В карте: Иванова А. В."),
+			"Must display concise observing peer badge",
 		);
 	});
 

@@ -20,11 +20,19 @@ function getStatusDotColorClass(status: string): string {
 	return "bg-sky-500";
 }
 
+function getCompactStatusLabel(normalizedLabel: string): string {
+	const lower = normalizedLabel.trim().toLowerCase();
+	if (lower === "запланирован" || lower === "запланировано") return "План";
+	if (lower === "не явился" || lower === "не пришёл") return "Неявка";
+	return normalizedLabel;
+}
+
 export const AppointmentStatusMarker: React.FC<AppointmentStatusMarkerProps> = ({
 	appointment: a,
 	appointmentLabels,
 	isStatusPickerOpen,
 	pName,
+	compact = false,
 	onToggleStatusPicker,
 	onCloseStatusPicker,
 	onQuickStatusChange,
@@ -83,7 +91,14 @@ export const AppointmentStatusMarker: React.FC<AppointmentStatusMarkerProps> = (
 						) : undefined
 					}
 				>
-					{normalizedLabel}
+					{compact ? (
+						<>
+							<span className="@[340px]:hidden">{getCompactStatusLabel(normalizedLabel)}</span>
+							<span className="hidden @[340px]:inline">{normalizedLabel}</span>
+						</>
+					) : (
+						normalizedLabel
+					)}
 				</DenteButton>
 
 				{/* Status Picker Popover */}

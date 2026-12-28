@@ -68,7 +68,7 @@ export function findBestClinicalProtocol(
 	const targetTooth = options.toothNumber ?? extractFdiToothFromText(text);
 	const lower = text.toLowerCase();
 	const cleanPrompt = lower
-		.replace(/\b(дента|пожалуйста|заполни|поставь|примени|выбери|протокол|протоколы|шаблон|дневник|карту|приёма|приема|соап|soap|зуб|зуба|зубе|зубов|на|для|в|по|с|со|области)\b/gi, " ")
+		.replace(/(?<![\p{L}\p{N}_])(дента|пожалуйста|заполни|поставь|примени|выбери|протокол|протоколы|шаблон|дневник|карту|приёма|приема|соап|soap|зуб|зуба|зубе|зубов|на|для|в|по|с|со|области)(?![\p{L}\p{N}_])/giu, " ")
 		.replace(/\b\d{2}\b/g, " ").replace(/[.,:;!?"'(){}[\]-]/g, " ").replace(/\s+/g, " ").trim();
 
 	const inferredCategory = inferCategoryFromQuery(lower, targetTooth, options.specialty ?? "all");

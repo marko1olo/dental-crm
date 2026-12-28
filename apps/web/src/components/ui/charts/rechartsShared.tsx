@@ -506,6 +506,8 @@ export interface ReferencePillLabelProps {
 	readonly text: string;
 	readonly tone?: ReferencePillTone | undefined;
 	readonly align?: "left" | "right" | undefined;
+	/** Places the pill cleanly in the right chart gutter outside plotted curves. */
+	readonly outsideRight?: boolean | undefined;
 }
 
 const REFERENCE_PILL_TONE_COLORS: Record<
@@ -524,6 +526,7 @@ export const ReferencePillLabel: React.FC<ReferencePillLabelProps> = ({
 	text,
 	tone = "neutral",
 	align = "right",
+	outsideRight = false,
 }) => {
 	const trimmed = text.trim();
 	if (!trimmed) return null;
@@ -537,15 +540,22 @@ export const ReferencePillLabel: React.FC<ReferencePillLabelProps> = ({
 	const pillH = 20;
 	const estTextW = Math.ceil(trimmed.length * 6.2);
 	const rawPillW = estTextW + padX * 2;
-	const pillW = vbW > 0 ? Math.min(rawPillW, Math.max(24, vbW - 8)) : rawPillW;
+	const pillW =
+		!outsideRight && vbW > 0 ? Math.min(rawPillW, Math.max(24, vbW - 8)) : rawPillW;
 
-	const rawX = align === "left" ? vbX + 4 : vbW > 0 ? vbX + vbW - pillW - 4 : vbX + 4;
+	const rawX = outsideRight
+		? vbX + vbW + 6
+		: align === "left"
+			? vbX + 4
+			: vbW > 0
+				? vbX + vbW - pillW - 4
+				: vbX + 4;
 	const maxClampedX = vbW > 0 ? Math.max(vbX, vbX + vbW - pillW) : rawX;
-	const clampedX = Math.min(Math.max(rawX, vbX), maxClampedX);
+	const clampedX = outsideRight ? rawX : Math.min(Math.max(rawX, vbX), maxClampedX);
 
 	const rawY = vbY - pillH / 2;
 	const maxClampedY = vbH > 0 ? Math.max(vbY, vbY + vbH - pillH) : rawY;
-	const clampedY = Math.min(Math.max(rawY, vbY), maxClampedY);
+	const clampedY = outsideRight ? rawY : Math.min(Math.max(rawY, vbY), maxClampedY);
 
 	const palette = REFERENCE_PILL_TONE_COLORS[tone];
 

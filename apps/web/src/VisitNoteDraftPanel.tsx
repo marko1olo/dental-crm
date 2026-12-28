@@ -383,7 +383,7 @@ export const VisitNoteDraftPanel: React.FC<VisitNoteDraftPanelProps> = ({
 								Норма
 							</DenteButton>
 							<DenteButton
-								variant="primary"
+								variant="secondary"
 								size="lg"
 								type="button"
 								data-testid="visit-note-draft-run"

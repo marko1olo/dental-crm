@@ -1,7 +1,7 @@
 import type { Appointment, Dashboard } from "@dental/shared";
 import { isPlainRecord } from "../../../lib/apiResponseHandler";
 import type { QuickBookingSlotInfo } from "../QuickBookingDrawer";
-import { isNegativeAllergyStatement } from "../../../utils/somaticNorm";
+import { getPatientAllergyAlert } from "../appointmentCard/patientAlerts";
 import { extractTeethList, formatTeethCompactLabel } from "../appointmentCard/nameFormatters";
 import { getNormalizedAppointmentStatusLabel } from "../appointmentCard/statusHelpers";
 
@@ -61,19 +61,23 @@ function readRecordProp(obj: unknown, key: string): unknown {
 
 export const resolveMobileAllergyBadge = (appt: Appointment, pat: Dashboard["patients"][number] | null | undefined): string | null => {
   const anamnesisVal = readRecordProp(pat, "anamnesis");
-  const patAllergies = readRecordProp(pat, "allergies");
-  const anamnesisAllergies = readRecordProp(anamnesisVal, "allergies");
-  const rawAllergies =
-    (typeof patAllergies === "string" ? patAllergies : undefined) ||
-    (typeof anamnesisAllergies === "string" ? anamnesisAllergies : undefined);
-  if (rawAllergies && typeof rawAllergies === "string" && rawAllergies.trim() && !isNegativeAllergyStatement(rawAllergies)) {
-    return rawAllergies.replace(/^аллерги[яи][: \t-]*/i, "").replace(/^на\s+/i, "").trim();
-  }
-  const reason = appt.reason || "";
-  if ((/лидокаин/i.test(reason) || /аллерги/i.test(reason)) && !isNegativeAllergyStatement(reason)) {
-    return "Лидокаин";
-  }
-  return null;
+  const anamnesisObj = isPlainRecord(anamnesisVal)
+    ? {
+        allergies: readRecordProp(anamnesisVal, "allergies"),
+      }
+    : null;
+  const rawAllergies = readRecordProp(pat, "allergies");
+  const rawNotes = readRecordProp(pat, "notes");
+  return getPatientAllergyAlert(
+    pat
+      ? {
+          allergies: rawAllergies,
+          anamnesis: anamnesisObj,
+          notes: typeof rawNotes === "string" ? rawNotes : null,
+        }
+      : null,
+    appt.reason,
+  );
 };
 
 export type StatusTheme = ReturnType<typeof getStatusTheme>;

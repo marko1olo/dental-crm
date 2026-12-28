@@ -8,6 +8,7 @@
  */
 
 import { useMemo, useCallback } from "react";
+import { formatAgeRu } from "../../../patients/mobile/patientFormatters";
 import { showToast } from "../../../GlobalToast";
 import { isPlainRecord } from "../../../../utils/typeGuards";
 import { calculateActivePatientCriticalBadges } from "../visitCriticalBadges";
@@ -49,7 +50,7 @@ export function useVisitFastPrintState({
 		if (!activePatient?.birthDate) return null;
 		const diff = Date.now() - new Date(activePatient.birthDate).getTime();
 		const years = Math.floor(diff / (365.25 * 24 * 3600 * 1000));
-		return `${years} лет`;
+		return Number.isFinite(years) && years >= 0 ? formatAgeRu(years) : null;
 	}, [activePatient?.birthDate]);
 
 	// Tier 1 Critical Badges & Autonomy (Mandates 8e, 8i, 8y)

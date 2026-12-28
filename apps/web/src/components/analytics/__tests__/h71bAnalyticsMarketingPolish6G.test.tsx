@@ -219,7 +219,7 @@ describe("H-71B Analytics & Marketing Polish (08K / ZG-NEON-07)", () => {
 
 		const summaryHtml = renderToStaticMarkup(React.createElement(ExecutiveFinancialSummary, { period: "month" }));
 		assert.ok(summaryHtml.includes("Средний чек"));
-		assert.ok(summaryHtml.includes("Выручка на один завершённый наряд"));
+		assert.ok(summaryHtml.includes("Выручка на один завершённый приём"));
 	});
 
 	test("deriveRecallCohorts returns zero estimated revenue outside demo showcase mode and LostPatientCard renders clickable patient card button", () => {

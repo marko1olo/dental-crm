@@ -32,6 +32,7 @@ export interface AppointmentCardChipProps {
 	readonly testId?: string | undefined;
 	readonly tabularNums?: boolean | undefined;
 	readonly className?: string | undefined;
+	readonly wrapperClassName?: string | undefined;
 	readonly children: React.ReactNode;
 }
 
@@ -49,6 +50,7 @@ export const AppointmentCardChip: React.FC<AppointmentCardChipProps> = ({
 	testId,
 	tabularNums = false,
 	className = "",
+	wrapperClassName = "shrink-0 min-w-0 max-w-full",
 	children,
 }) => {
 	return (
@@ -56,7 +58,7 @@ export const AppointmentCardChip: React.FC<AppointmentCardChipProps> = ({
 			title={title}
 			aria-label={ariaLabel}
 			data-testid={testId}
-			className="inline-flex items-center shrink-0 min-w-0 max-w-full"
+			className={`inline-flex items-center ${wrapperClassName}`}
 		>
 			<DenteBadge
 				tone={tone}
@@ -99,6 +101,7 @@ export const AppointmentToothChip: React.FC<AppointmentToothChipProps> = ({
 			title={fullTeethTitle}
 			ariaLabel={formatTeethCompactLabel(teethList) || fullTeethTitle}
 			testId={`appointment-teeth-badge-${appointmentId}`}
+			wrapperClassName="shrink-0 whitespace-nowrap"
 		>
 			{numericLabel}
 		</AppointmentCardChip>
@@ -138,7 +141,7 @@ export const AppointmentLabChip: React.FC<AppointmentLabChipProps> = ({
 	const isReady = labStatus.state === "ready_in_clinic";
 	const isOverdue = labStatus.state === "overdue";
 	const tone: DenteBadgeTone = isReady ? "success" : isOverdue ? "danger" : "warning";
-	const label = isReady ? "ЗТЛ ✓" : "ЗТЛ !";
+	const label = isReady ? "ЗТЛ ✓" : "ЗТЛ";
 	const tooltip = labStatus.readinessText || labStatus.labelRu;
 
 	return (
@@ -148,6 +151,7 @@ export const AppointmentLabChip: React.FC<AppointmentLabChipProps> = ({
 				title={tooltip}
 				ariaLabel={tooltip}
 				testId={`appointment-lab-badge-${appointmentId}`}
+				wrapperClassName="shrink-0 whitespace-nowrap"
 				className="font-semibold tracking-tight whitespace-nowrap"
 			>
 				{label}
@@ -183,8 +187,12 @@ function formatCompactAllergyLabel(rawAlert: string): string {
 		.trim()
 		.replace(/^внимание\s*:\s*/iu, "")
 		.replace(/^аллерги[яеи](?:\s+на)?\s*[:\s]*/iu, "")
-		.trim();
+		.split(/\s+[—–-]\s+|\s*;\s*/u)[0]
+		?.trim() ?? "";
 	if (!cleaned) return rawAlert.trim();
+	if (/^аллергоанамнез\s+не\s+уточн/iu.test(cleaned)) {
+		return "Аллергия не уточнена";
+	}
 	return cleaned.charAt(0).toUpperCase() + cleaned.slice(1);
 }
 
@@ -193,7 +201,17 @@ export const AppointmentAllergyChip: React.FC<AppointmentAllergyChipProps> = ({
 	appointmentId,
 }) => {
 	const compactLabel = formatCompactAllergyLabel(allergyAlert);
-	const fullTitle = `Аллергия: ${compactLabel}`;
+	const isUnknownAllergy = compactLabel === "Аллергия не уточнена";
+	if (isUnknownAllergy) {
+		return null;
+	}
+	const fullTitle = compactLabel.startsWith("Аллергия")
+		? compactLabel
+		: `Аллергия: ${allergyAlert
+				.trim()
+				.replace(/^внимание\s*:\s*/iu, "")
+				.replace(/^аллерги[яеи](?:\s+на)?\s*[:\s]*/iu, "")
+				.trim()}`;
 	return (
 		<AppointmentCardChip
 			tone="warning"
@@ -201,9 +219,10 @@ export const AppointmentAllergyChip: React.FC<AppointmentAllergyChipProps> = ({
 			title={fullTitle}
 			ariaLabel={fullTitle}
 			testId={`appointment-allergy-badge-${appointmentId}`}
-			className="max-w-full"
+			wrapperClassName="shrink-0 whitespace-nowrap"
+			className="shrink-0 whitespace-nowrap"
 		>
-			<span className="truncate block max-w-[260px]">{compactLabel}</span>
+			<span className={compactLabel.length > 28 ? "truncate block max-w-[200px]" : "whitespace-nowrap"}>{compactLabel}</span>
 		</AppointmentCardChip>
 	);
 };
@@ -224,7 +243,8 @@ export const AppointmentDebtChip: React.FC<AppointmentDebtChipProps> = ({
 			tabularNums
 			title={`Долг пациента: ${absFormatted} ₽`}
 			testId={`appointment-debt-badge-${appointmentId}`}
-			className="text-[var(--ink)] border-[var(--line-strong,var(--line))] no-underline"
+			wrapperClassName="shrink-0 whitespace-nowrap"
+			className="text-[var(--ink)] border-[var(--line-strong,var(--line))] no-underline shrink-0 whitespace-nowrap"
 		>
 			−{absFormatted} ₽
 		</AppointmentCardChip>
@@ -247,7 +267,8 @@ export const AppointmentAdvanceChip: React.FC<AppointmentAdvanceChipProps> = ({
 			tabularNums
 			title={`Аванс пациента: ${absFormatted} ₽`}
 			testId={`appointment-advance-badge-${appointmentId}`}
-			className="no-underline"
+			wrapperClassName="shrink-0 whitespace-nowrap"
+			className="no-underline shrink-0 whitespace-nowrap"
 		>
 			+{absFormatted} ₽
 		</AppointmentCardChip>

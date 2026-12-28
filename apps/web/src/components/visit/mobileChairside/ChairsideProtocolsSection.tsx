@@ -89,7 +89,7 @@ export const ChairsideProtocolsSection: React.FC<ChairsideProtocolsSectionProps>
                   <div className="text-[14px] font-semibold text-[var(--ink)]">
                     Острая боль от температурных раздражителей
                   </div>
-                  <div className="text-[12px] text-[var(--muted)]">Типовой шаблон жалоб</div>
+                  <div className="text-[12px] text-[var(--muted)]">Шаблон жалоб</div>
                 </div>
               </div>
               <ArrowRight size={16} className="text-[var(--muted)]" />

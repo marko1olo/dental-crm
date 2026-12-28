@@ -50,8 +50,8 @@ export const OdontogramQuickBar: React.FC<OdontogramQuickBarProps> = React.memo(
 									title={option.tooltip}
 									data-testid={`odontogram-mode-btn-${option.mode}`}
 									onClick={() => props.handleModeSwitch(option.mode)}
-									leftIcon={<span className="max-md:hidden inline-flex items-center shrink-0">{option.icon}</span>}
-									className={`odontogram-toolbar__segment-btn h-7 min-h-[28px] max-md:!h-11 max-md:!min-h-[44px] px-2 max-md:px-2 text-xs max-md:text-xs ${isActive ? "odontogram-toolbar__segment-btn--active" : ""}`}
+									leftIcon={<span className="max-[1399px]:hidden inline-flex items-center shrink-0">{option.icon}</span>}
+									className={`odontogram-toolbar__segment-btn h-7 min-h-[28px] max-md:!h-11 max-md:!min-h-[44px] px-2 max-[1399px]:px-1.5 max-md:px-2 text-xs max-md:text-xs ${isActive ? "odontogram-toolbar__segment-btn--active" : ""}`}
 								>
 									<span>{option.compactLabel || option.shortLabel}</span>
 								</DenteButton>
@@ -110,13 +110,13 @@ export const OdontogramQuickBar: React.FC<OdontogramQuickBarProps> = React.memo(
 							variant="secondary"
 							size="sm"
 							onClick={props.handleMarkIntactDentition}
-							className="odontogram-toolbar__btn h-7 min-h-[28px] max-md:!h-11 max-md:!min-h-[44px] px-2.5 max-md:px-3 text-xs"
+							className="odontogram-toolbar__btn h-7 min-h-[28px] max-md:!h-11 max-md:!min-h-[44px] px-2.5 max-[1399px]:px-2 max-md:px-3 text-xs whitespace-nowrap"
 							leftIcon={<ShieldCheck className="w-3.5 h-3.5 text-[var(--primary)] shrink-0" aria-hidden="true" />}
 							title="Физиологическая норма: вся зубная формула отмечается интактной"
 							data-testid="mark-intact-dentition-btn"
 						>
 							<span className="sm:hidden">Норма</span>
-							<span className="hidden sm:inline">Физиологическая норма</span>
+							<span className="hidden sm:inline">Заполнить нормой</span>
 						</DenteButton>
 					)}
 
@@ -126,7 +126,7 @@ export const OdontogramQuickBar: React.FC<OdontogramQuickBarProps> = React.memo(
 						variant="secondary"
 						size="sm"
 						onClick={() => props.setIsLiveInvoiceOpen((prev) => !prev)}
-						className={`odontogram-tools-trigger-btn h-7 min-h-[28px] max-md:!h-11 max-md:!min-h-[44px] px-2.5 max-md:px-2.5 text-xs ${
+						className={`odontogram-tools-trigger-btn h-7 min-h-[28px] max-md:!h-11 max-md:!min-h-[44px] px-2.5 max-[1399px]:px-2 max-md:px-2.5 text-xs [&>span.truncate]:inline-flex [&>span.truncate]:items-center [&>span.truncate]:gap-1.5 ${
 							props.isLiveInvoiceOpen
 								? "odontogram-tools-trigger-btn--active"
 								: ""

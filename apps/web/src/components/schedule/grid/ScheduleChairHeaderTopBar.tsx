@@ -29,95 +29,102 @@ export const ScheduleChairHeaderTopBar: React.FC<ScheduleChairHeaderTopBarProps>
     setActiveHeaderDoctorPopoverChairId, onEditChair,
   } = props;
 
+  const rawName = chair.name;
+  const match = rawName.match(/^(.*?)\s*\((.*?)\)$/);
+  const baseTitle = match ? match[1] : rawName;
+  const subTitle = match ? match[2] : null;
+
   return (
-    <div className="flex items-center justify-between gap-1.5 w-full min-w-0 min-h-[24px]">
-      <div className="flex items-center gap-2 min-w-0 flex-1 overflow-hidden">
-        <span
-          className="w-2.5 h-2.5 rounded-full shrink-0"
-          style={{ backgroundColor: chairAccentColor }}
-          data-testid={`chair-accent-bar-${chair.id}`}
-          aria-hidden="true"
-        />
-        {(() => {
-          const rawName = chair.name;
-          const match = rawName.match(/^(.*?)\s*\((.*?)\)$/);
-          const baseTitle = match ? match[1] : rawName;
-          const subTitle = match ? match[2] : null;
-          return (
-            <div className="flex items-baseline gap-1.5 min-w-0 flex-1 overflow-hidden">
-              <span className="truncate text-[13px] font-semibold text-[var(--ink)] tracking-tight" title={chair.name} data-testid={`chair-title-${chair.id}`}>
-                {baseTitle}
-              </span>
-              {subTitle ? (
-                <span className="truncate text-xs text-[var(--ink-muted)] font-normal" title={subTitle}>
-                  · {subTitle}
-                </span>
-              ) : null}
-            </div>
-          );
-        })()}
-      </div>
-
-      <div className="flex items-center gap-1 shrink-0">
-        {chairLoad && chairLoad.appointmentsCount > 0 && (
+    <div className="flex flex-col gap-0.5 w-full min-w-0">
+      <div className="flex items-center justify-between gap-1.5 w-full min-w-0 min-h-[24px]">
+        <div className="flex items-center gap-2 min-w-0 flex-1 overflow-hidden">
           <span
-            className="hidden sm:inline-flex items-center px-1.5 py-0.5 rounded-md text-[11px] font-medium tabular-nums text-[var(--ink-muted)] bg-[var(--paper)] border border-[var(--line)]/70 whitespace-nowrap"
-            data-testid={`chair-load-badge-${chair.id}`}
-            title={`Загрузка кресла: ${chairLoad.occupancyPercent}%`}
-          >
-            {`${countLabel(chairLoad.appointmentsCount, "запись", "записи", "записей")} · ${chairLoad.occupancyPercent}%`}
-          </span>
-        )}
-        <DenteButton
-          variant="ghost"
-          size="sm"
-          onClick={(e) => {
-            e.stopPropagation();
-            setActiveHeaderDoctorPopoverChairId(
-              activeHeaderDoctorPopoverChairId === chair.id ? null : chair.id,
-            );
-          }}
-          className={
-            hasDoctor
-              ? "max-md:min-h-[44px] max-md:min-w-[44px] md:h-6 md:w-6 md:min-h-[24px] md:min-w-[24px] p-0 text-[var(--ink-muted)] hover:text-[var(--primary)]"
-              : "sr-only"
-          }
-          tabIndex={hasDoctor ? 0 : -1}
-          aria-hidden={!hasDoctor}
-          title={`Быстрый выбор врача для ${chair.name}`}
-          aria-label={`Быстрый выбор врача для ${chair.name}`}
-          data-testid={`btn-chair-doctor-popover-${chair.id}`}
-          leftIcon={<UserPlus />}
-        >
-          {!hasDoctor ? (
-            <span data-testid={`chair-grid-unstaffed-badge-${chair.id}`}>+ Врач</span>
-          ) : null}
-        </DenteButton>
+            className="w-2.5 h-2.5 rounded-full shrink-0"
+            style={{ backgroundColor: chairAccentColor }}
+            data-testid={`chair-accent-bar-${chair.id}`}
+            aria-hidden="true"
+          />
+          <div className="flex items-baseline gap-1.5 min-w-0 flex-1 overflow-hidden leading-tight">
+            <span className="shrink-0 whitespace-nowrap text-[13px] font-semibold text-[var(--ink)] tracking-tight" title={chair.name} data-testid={`chair-title-${chair.id}`}>
+              {baseTitle}
+            </span>
+            {subTitle ? (
+              <span className="hidden @[360px]:inline truncate text-xs text-[var(--ink-muted)] font-normal" title={subTitle}>
+                · {subTitle}
+              </span>
+            ) : null}
+          </div>
+        </div>
 
-        {onEditChair && chair.id !== DEFAULT_SOLO_CHAIR.id && (
+        <div className="flex items-center gap-1 shrink-0">
+          {chairLoad && chairLoad.appointmentsCount > 0 && (
+            <span
+              className="hidden sm:inline-flex items-center px-1.5 py-0.5 rounded-md text-[11px] font-medium tabular-nums text-[var(--ink-muted)] bg-[var(--paper)] border border-[var(--line)]/70 whitespace-nowrap"
+              data-testid={`chair-load-badge-${chair.id}`}
+              title={`Загрузка кресла: ${chairLoad.occupancyPercent}%`}
+            >
+              {`${countLabel(chairLoad.appointmentsCount, "запись", "записи", "записей")} · ${chairLoad.occupancyPercent}%`}
+            </span>
+          )}
           <DenteButton
             variant="ghost"
             size="sm"
             onClick={(e) => {
               e.stopPropagation();
-              onEditChair({
-                id: chair.id,
-                name: chair.name,
-                roomNumber: chair.roomNumber || chair.room || "",
-                branchId: chair.branchId || undefined,
-                color: chair.color || "var(--teal, #0d9488)",
-                specialization: chair.specialization || undefined,
-                isActive: chair.active ?? chair.isActive ?? true,
-              });
+              setActiveHeaderDoctorPopoverChairId(
+                activeHeaderDoctorPopoverChairId === chair.id ? null : chair.id,
+              );
             }}
-            className="max-md:min-h-[44px] max-md:min-w-[44px] md:h-6 md:w-6 md:min-h-[24px] md:min-w-[24px] p-0 text-[var(--ink-muted)] hover:text-[var(--ink)]"
-            title={`Редактировать параметры кресла «${chair.name}»`}
-            aria-label={`Редактировать параметры кресла ${chair.name}`}
-            data-testid={`btn-edit-chair-${chair.id}`}
-            leftIcon={<Settings />}
-          />
-        )}
+            className={
+              hasDoctor
+                ? "max-md:min-h-[44px] max-md:min-w-[44px] md:h-6 md:w-6 md:min-h-[24px] md:min-w-[24px] p-0 text-[var(--ink-muted)] hover:text-[var(--primary)]"
+                : "sr-only"
+            }
+            tabIndex={hasDoctor ? 0 : -1}
+            aria-hidden={!hasDoctor}
+            title={`Быстрый выбор врача для ${chair.name}`}
+            aria-label={`Быстрый выбор врача для ${chair.name}`}
+            data-testid={`btn-chair-doctor-popover-${chair.id}`}
+            leftIcon={<UserPlus />}
+          >
+            {!hasDoctor ? (
+              <span data-testid={`chair-grid-unstaffed-badge-${chair.id}`}>+ Врач</span>
+            ) : null}
+          </DenteButton>
+
+          {onEditChair && chair.id !== DEFAULT_SOLO_CHAIR.id && (
+            <DenteButton
+              variant="ghost"
+              size="sm"
+              onClick={(e) => {
+                e.stopPropagation();
+                onEditChair({
+                  id: chair.id,
+                  name: chair.name,
+                  roomNumber: chair.roomNumber || chair.room || "",
+                  branchId: chair.branchId || undefined,
+                  color: chair.color || "var(--teal, #0d9488)",
+                  specialization: chair.specialization || undefined,
+                  isActive: chair.active ?? chair.isActive ?? true,
+                });
+              }}
+              className="max-md:min-h-[44px] max-md:min-w-[44px] md:h-6 md:w-6 md:min-h-[24px] md:min-w-[24px] p-0 text-[var(--ink-muted)] hover:text-[var(--ink)]"
+              title={`Редактировать параметры кресла «${chair.name}»`}
+              aria-label={`Редактировать параметры кресла ${chair.name}`}
+              data-testid={`btn-edit-chair-${chair.id}`}
+              leftIcon={<Settings />}
+            />
+          )}
+        </div>
       </div>
+      {subTitle ? (
+        <div
+          className="@[360px]:hidden pl-[18px] text-[11px] leading-tight text-[var(--ink-muted)] font-normal whitespace-nowrap overflow-hidden text-ellipsis"
+          title={subTitle}
+        >
+          {subTitle}
+        </div>
+      ) : null}
     </div>
   );
 };

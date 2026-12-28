@@ -94,13 +94,15 @@ export const MobileChairsideVisitWorkspace: React.FC<MobileChairsideVisitWorkspa
         />
         <div className="space-y-1.5 mb-0">
           <VisitSpecialtyFocus compact activePatient={activePatient} activeDoctor={props.activeDoctor} />
-          <AmbientVisitBar
-            compactMobile
-            patientId={activePatient?.id}
-            visitId={activeAppointment?.id}
-            updateVisitNoteField={updateVisitNoteField}
-            setToothState={setToothState}
-          />
+          {ws.currentStep === "checkout" && (
+            <AmbientVisitBar
+              compactMobile
+              patientId={activePatient?.id}
+              visitId={activeAppointment?.id}
+              updateVisitNoteField={updateVisitNoteField}
+              setToothState={setToothState}
+            />
+          )}
         </div>
         {ws.currentStep !== "checkout" && (
           <DenteButton
@@ -114,7 +116,7 @@ export const MobileChairsideVisitWorkspace: React.FC<MobileChairsideVisitWorkspa
             <span className="flex items-center gap-2 min-w-0">
               <CheckCircle2 className="w-4 h-4 shrink-0 text-current" />
               <span className="text-[13px] font-semibold">
-                {ws.isNormApplied ? "Норма внесена" : "Норма в карту"}
+                {ws.isNormApplied ? "Норма внесена" : "Заполнить нормой"}
               </span>
             </span>
           </DenteButton>

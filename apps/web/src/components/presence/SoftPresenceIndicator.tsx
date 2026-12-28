@@ -8,7 +8,7 @@
  * 3. 44x44px touch target доступность при клике на подробности.
  */
 
-import React, { useCallback, useEffect, useId, useLayoutEffect, useMemo, useRef, useState } from "react";
+import React, { useCallback, useEffect, useId, useLayoutEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { Eye, Users, Info } from "lucide-react";
 import { DenteButton } from "../ui";
@@ -75,6 +75,7 @@ export const SoftPresenceIndicator: React.FC<SoftPresenceIndicatorProps> = ({
 	const tooltipId = `soft-presence-tooltip-${useId().replace(/:/g, "")}`;
 	const primaryPeer = activePeers?.[0];
 	const primaryRole = primaryPeer?.role;
+	void primaryRole;
 
 	const updateTooltipCoords = useCallback(() => {
 		const el = containerRef.current;
@@ -153,34 +154,6 @@ export const SoftPresenceIndicator: React.FC<SoftPresenceIndicatorProps> = ({
 		};
 	}, [isTooltipOpen, updateTooltipCoords]);
 
-	const roleLabelRu = useMemo(() => {
-		switch (primaryRole) {
-			case "doctor":
-				return "Врач";
-			case "head_doctor":
-				return "Главный врач";
-			case "curator":
-				return "Координатор";
-			case "nurse":
-			case "assistant":
-				return "Ассистент";
-			case "senior_nurse":
-				return "Старшая медсестра";
-			case "admin":
-			case "senior_admin":
-			case "registrar":
-				return "Регистратор";
-			case "accountant":
-				return "Бухгалтер";
-			case "call_center":
-				return "Контакт-центр";
-			case "marketer":
-				return "Маркетолог";
-			default:
-				return "Коллега";
-		}
-	}, [primaryRole]);
-
 	if (!activePeers || activePeers.length === 0 || !primaryPeer) {
 		return null;
 	}
@@ -217,10 +190,17 @@ export const SoftPresenceIndicator: React.FC<SoftPresenceIndicatorProps> = ({
 		</div>
 	) : null;
 
+	const cleanPeerName = (primaryPeer.staffName || "")
+		.trim()
+		.replace(/^(доктор|д-р|врач|dr\.?|د\.?)\.?\s+/iu, "")
+		.trim();
+	const peerSurname = cleanPeerName.split(/\s+/).filter(Boolean)[0] || cleanPeerName || "Коллега";
+	const peerTitle = summaryText || `В карте: ${cleanPeerName}`;
+
 	return (
 		<div
 			ref={containerRef}
-			className={`relative inline-flex items-center min-w-0 shrink max-w-full ${className}`}
+			className={`relative inline-flex items-center min-w-0 shrink-0 max-w-full ${className}`}
 			data-testid="soft-presence-indicator"
 		>
 			<DenteButton
@@ -233,24 +213,24 @@ export const SoftPresenceIndicator: React.FC<SoftPresenceIndicatorProps> = ({
 				aria-expanded={isTooltipOpen}
 				aria-pressed={tooltipState.isPinned}
 				aria-describedby={isTooltipOpen ? tooltipId : undefined}
-				className="h-7 min-h-[28px] max-md:h-11 max-md:min-h-[44px] max-sm:min-w-[44px] max-sm:px-2 px-2.5 rounded-full border border-[var(--line)] bg-[var(--paper-soft)] text-[var(--ink)] hover:bg-[var(--paper)]"
+				className="h-7 min-h-[28px] max-md:h-11 max-md:min-h-[44px] max-sm:min-w-[44px] max-sm:px-2 px-2 rounded-full border border-[var(--line)] bg-[var(--paper-soft)] text-[var(--ink)] hover:bg-[var(--paper)] shrink-0 whitespace-nowrap"
 				leftIcon={
-					<span className="inline-flex items-center gap-1.5 shrink-0">
+					<span className="inline-flex items-center gap-1 shrink-0">
 						<span className="relative inline-flex rounded-full h-2 w-2 bg-[var(--primary)]" />
 						<Eye className="w-3.5 h-3.5 text-[var(--primary)] shrink-0" aria-hidden="true" />
 					</span>
 				}
-				aria-label={summaryText || "Коллега просматривает эту карту"}
-				title={summaryText || "Коллега просматривает эту карту"}
+				aria-label={peerTitle}
+				title={peerTitle}
 			>
-				<span className={showLabelOnMobile ? "inline truncate max-w-[240px] sm:max-w-[220px]" : "hidden sm:inline truncate max-w-[220px]"}>
+				<span className={showLabelOnMobile ? "inline whitespace-nowrap" : "hidden min-[1400px]:inline whitespace-nowrap"}>
 					{activePeers.length === 1
-						? `${roleLabelRu}: ${primaryPeer.staffName}`
-						: `${roleLabelRu}: ${primaryPeer.staffName} +${activePeers.length - 1}`}
+						? `В карте: ${cleanPeerName}`
+						: `В карте: ${cleanPeerName} +${activePeers.length - 1}`}
 				</span>
-				{!showLabelOnMobile && activePeers.length > 1 ? (
-					<span className="sm:hidden text-xs font-semibold tabular-nums">
-						+{activePeers.length - 1}
+				{!showLabelOnMobile ? (
+					<span className="min-[1400px]:hidden text-xs font-semibold whitespace-nowrap">
+						{activePeers.length === 1 ? `В карте: ${peerSurname}` : `В карте: ${peerSurname} +${activePeers.length - 1}`}
 					</span>
 				) : null}
 			</DenteButton>

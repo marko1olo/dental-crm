@@ -79,8 +79,9 @@ export function calculateActivePatientCriticalBadges(
 	}
 
 	const hasNegativeAllergy = isNegativeAllergyStatement(allergyText);
+	const isUnknownAllergy = /^аллергоанамнез\s+не\s+уточн/i.test(allergyText.trim());
 
-	if (allergyText.trim() && !hasNegativeAllergy) {
+	if (allergyText.trim() && !hasNegativeAllergy && !isUnknownAllergy) {
 		const cleanBadgeText = allergyText
 			.replace(/\s*\([^)]*\)/g, "")
 			.replace(/^аллерги[яи][: \t-]*/i, "")

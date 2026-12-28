@@ -341,14 +341,14 @@ export function VisitSecondaryPanelsInner({
 					>
 						<DenteButton
 							type="button"
-							variant="primary"
+							variant="secondary"
 							data-testid="price-validator-trigger-btn"
 							className="max-md:min-h-[44px] font-semibold"
 							onClick={() => setIsPriceValidatorModalOpen(true)}
-							title="Проверить актуальность цен прайса / Price Lock"
+							title="Проверить цены прейскуранта"
 							leftIcon={<ShieldCheck className="w-4 h-4 shrink-0" />}
 						>
-							<span>Проверить актуальность цен прайса / Price Lock</span>
+							<span>Проверить цены прейскуранта</span>
 						</DenteButton>
 
 						<DenteButton

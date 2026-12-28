@@ -1,4 +1,4 @@
-import React, { useId, useMemo } from "react";
+import React, { useEffect, useId, useMemo, useRef, useState } from "react";
 import {
 	Area,
 	AreaChart,
@@ -12,7 +12,7 @@ import {
 	YAxis,
 } from "recharts";
 import { DenteRechartsTooltipAdapter } from "./DenteChartTooltip";
-import { resolveSeriesColor } from "./chartFormatting";
+import { formatAverageReferenceKopecks, formatChartPercent, resolveSeriesColor } from "./chartFormatting";
 import {
 	type ChartDataRow,
 	type ChartSeriesSpec,
@@ -20,6 +20,7 @@ import {
 	DoubleRingActiveDot,
 	formatTickByMode,
 	mapTooltipPayload,
+	ReferencePillLabel,
 	resolveMutableData,
 	toHiddenSet,
 } from "./rechartsShared";
@@ -49,6 +50,56 @@ export interface DenteAreaChartProps {
 	readonly className?: string | undefined;
 }
 
+export function formatAreaAverageValue(
+	value: number,
+	valueMode: "kopecks" | "number" | "percent",
+): string {
+	if (!Number.isFinite(value)) return "0";
+	if (valueMode === "kopecks") return formatAverageReferenceKopecks(value);
+	if (valueMode === "percent") return formatChartPercent(value);
+	return value.toLocaleString("ru-RU");
+}
+
+export function shouldInlineAveragePill(plotWidthPx: number): boolean {
+	return plotWidthPx > 0 && plotWidthPx < 360;
+}
+
+export function resolveAveragePillPlacement(
+	data: readonly ChartDataRow[],
+	seriesKeys: readonly string[],
+	averageValue: number,
+): { readonly align: "left" | "center" | "right"; readonly verticalPlacement: "above" | "below" } {
+	if (data.length === 0 || seriesKeys.length === 0) {
+		return { align: "right", verticalPlacement: "above" };
+	}
+	const buckets: Array<{ align: "left" | "center" | "right"; maxVal: number }> = [
+		{ align: "left", maxVal: -Infinity },
+		{ align: "center", maxVal: -Infinity },
+		{ align: "right", maxVal: -Infinity },
+	];
+	for (let i = 0; i < data.length; i++) {
+		const row = data[i];
+		if (!row) continue;
+		const bucketIdx = i < data.length / 3 ? 0 : i < (data.length * 2) / 3 ? 1 : 2;
+		const bucket = buckets[bucketIdx];
+		if (!bucket) continue;
+		for (const key of seriesKeys) {
+			const raw = row[key];
+			const num = typeof raw === "number" ? raw : Number(raw);
+			if (Number.isFinite(num) && num > bucket.maxVal) {
+				bucket.maxVal = num;
+			}
+		}
+	}
+	const firstBucket = buckets[0];
+	if (!firstBucket) {
+		return { align: "right", verticalPlacement: "above" };
+	}
+	const best = buckets.reduce((acc, cur) => (cur.maxVal < acc.maxVal ? cur : acc), firstBucket);
+	const verticalPlacement = best.maxVal > averageValue ? "below" : "above";
+	return { align: best.align, verticalPlacement };
+}
+
 export const DenteAreaChartInner: React.FC<DenteAreaChartProps> = ({
 	data,
 	xKey,
@@ -71,6 +122,22 @@ export const DenteAreaChartInner: React.FC<DenteAreaChartProps> = ({
 	className = "",
 }) => {
 	const uid = useId().replace(/:/g, "");
+	const containerRef = useRef<HTMLDivElement | null>(null);
+	const [containerWidthPx, setContainerWidthPx] = useState<number>(0);
+
+	useEffect(() => {
+		const el = containerRef.current;
+		if (!el) return;
+		const measure = () => {
+			setContainerWidthPx(Math.round(el.getBoundingClientRect().width));
+		};
+		measure();
+		if (typeof ResizeObserver !== "function") return;
+		const ro = new ResizeObserver(measure);
+		ro.observe(el);
+		return () => ro.disconnect();
+	}, []);
+
 	const hidden = toHiddenSet(hiddenKeys);
 	const chartData = resolveMutableData(data);
 	const curveType = smooth ? "monotone" : "linear";
@@ -85,24 +152,50 @@ export const DenteAreaChartInner: React.FC<DenteAreaChartProps> = ({
 		[chartData, primarySeries?.dataKey, showAverageLine],
 	);
 
+	const avgLabelText =
+		averageValue !== null
+			? (averageLabel ?? `Ср. ${formatAreaAverageValue(averageValue, valueMode)}`)
+			: "";
+	const inlineAverage = averageValue !== null && shouldInlineAveragePill(containerWidthPx);
+	const rightMarginPx =
+		averageValue !== null && !inlineAverage
+			? Math.max(96, Math.min(148, Math.ceil(avgLabelText.length * 6.4) + 28))
+			: 12;
+	const plotHeight = inlineAverage ? Math.max(120, height - 24) : height;
+
 	const ChartContainer = isLineOnly ? ComposedChart : AreaChart;
 
 	return (
 		<div
+			ref={containerRef}
 			style={{ height }}
 			data-chart-variant={variant}
 			data-chart-smooth={String(smooth)}
-			className={`w-full min-w-0 ${className}`}
+			className={`w-full min-w-0 flex flex-col ${className}`}
 		>
+			{inlineAverage ? (
+				<div
+					className="flex items-center justify-end h-5 mb-1 shrink-0"
+					data-testid="chart-average-inline-pill"
+				>
+					<span className="inline-flex items-center gap-1.5 px-2 py-0.5 rounded-full bg-[var(--paper)] border border-[var(--line-strong,var(--line))] text-[11px] font-semibold text-[var(--chart-axis)] tabular-nums leading-none">
+						<span
+							aria-hidden="true"
+							className="w-3 border-t border-dashed border-[var(--chart-axis)] shrink-0"
+						/>
+						<span>{avgLabelText}</span>
+					</span>
+				</div>
+			) : null}
 			<ResponsiveContainer
 				width="100%"
-				height={height}
+				height={plotHeight}
 				minWidth={0}
-				initialDimension={{ width: 480, height }}
+				initialDimension={{ width: 480, height: plotHeight }}
 			>
 				<ChartContainer
 					data={chartData}
-					margin={{ top: 14, right: 12, left: 0, bottom: 4 }}
+					margin={{ top: 14, right: rightMarginPx, left: 0, bottom: 4 }}
 					{...(onPointClick
 						? {
 								onClick: (state) => {
@@ -153,7 +246,7 @@ export const DenteAreaChartInner: React.FC<DenteAreaChartProps> = ({
 						axisLine={false}
 						tickLine={false}
 						tickMargin={6}
-						width={60}
+						width={74}
 						tick={{ fill: "var(--chart-axis)", fontSize: 11 }}
 						tickFormatter={(val) => formatTickByMode(val, valueMode)}
 					/>
@@ -197,13 +290,25 @@ export const DenteAreaChartInner: React.FC<DenteAreaChartProps> = ({
 							stroke="var(--chart-axis)"
 							strokeOpacity={0.6}
 							strokeDasharray="3 4"
-							label={{
-								value: averageLabel ?? `Ср. ${formatTickByMode(averageValue, valueMode)}`,
-								position: "insideTopLeft",
-								dx: 6,
-								fill: "var(--chart-axis)",
-								fontSize: 11,
-							}}
+							{...(!inlineAverage
+								? {
+										label: (labelProps: {
+											readonly viewBox?: {
+												readonly x?: number | undefined;
+												readonly y?: number | undefined;
+												readonly width?: number | undefined;
+												readonly height?: number | undefined;
+											} | undefined;
+										}) => (
+											<ReferencePillLabel
+												viewBox={labelProps.viewBox}
+												text={avgLabelText}
+												tone="neutral"
+												outsideRight
+											/>
+										),
+									}
+								: {})}
 						/>
 					) : null}
 					{series.map((s, idx) => {

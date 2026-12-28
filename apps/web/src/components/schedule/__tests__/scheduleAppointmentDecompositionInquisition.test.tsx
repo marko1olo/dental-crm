@@ -231,7 +231,7 @@ describe("Red Team Schedule Appointment Card Decomposed Architecture (Mandates 8
 		);
 
 		assert.ok(htmlFooter.includes("appointment-action-pay-appt-test-101"));
-		assert.ok(htmlFooter.includes("К оплате"));
+		assert.ok(htmlFooter.includes("Оплатить"));
 	});
 
 	it("7. GridAppointmentCard facade renders monolithic progressive card with CLS=0 layout containment", () => {

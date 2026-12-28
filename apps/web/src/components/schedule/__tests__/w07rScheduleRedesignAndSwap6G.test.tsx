@@ -496,7 +496,7 @@ describe("Wave W07-R & W62: Schedule Artisan Redesign, Swap Preview & Toolbar Cl
 			/>,
 		);
 		assert.ok(mobHtml.includes("Зуб 16"), "Mobile grid card must render Зуб 16 badge");
-		assert.ok(mobHtml.includes("Орлов А.В."), "Mobile grid card must render doctor short name");
+		assert.ok(mobHtml.includes("Орлов А. В."), "Mobile grid card must render doctor short name");
 		assert.ok(mobHtml.includes("bg-emerald-500"), "Mobile grid card must render unified status stripe");
 		assert.ok(!mobHtml.includes("Лечение кариеса 16"), "Mobile grid card must strip duplicate trailing tooth number");
 	});

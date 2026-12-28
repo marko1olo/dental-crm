@@ -378,7 +378,7 @@ export const DenteChartCard: React.FC<DenteChartCardProps> = ({
 		canExportCsv ||
 		(period !== undefined && onPeriodChange) ||
 		(selectedRange && onRangeSelect) ? (
-			<div className="flex flex-row flex-wrap items-center justify-start sm:justify-end gap-1.5 sm:gap-2 max-w-full min-w-0">
+			<div className="flex flex-row flex-wrap items-center justify-start sm:justify-end gap-1 sm:gap-2 max-w-full min-w-0">
 				{selectedRange && onRangeSelect ? (
 					<DenteButton
 						variant="ghost"
@@ -471,8 +471,8 @@ export const DenteChartCard: React.FC<DenteChartCardProps> = ({
 		Boolean(legend && legend.length > 0);
 
 	return (
-		<DenteCard className={`max-w-full overflow-hidden min-w-0 ${className}`}>
-			<div className="flex flex-col sm:flex-row sm:items-start sm:justify-between gap-2 mb-2 sm:mb-3 min-w-0">
+		<DenteCard className={`max-w-full overflow-hidden min-w-0 max-sm:!p-3 ${className}`}>
+			<div className="flex flex-col sm:flex-row sm:items-start sm:justify-between gap-1.5 sm:gap-2 mb-1.5 sm:mb-3 min-w-0">
 				<div className="min-w-0 flex-1">
 					<h2 className="m-0 text-sm sm:text-base font-semibold leading-snug text-[var(--ink)] break-words">
 						{title}
@@ -500,7 +500,7 @@ export const DenteChartCard: React.FC<DenteChartCardProps> = ({
 			</div>
 
 			{showKpiRow ? (
-				<div className="flex flex-wrap items-baseline justify-between gap-2 pb-2 mb-2 sm:pb-3 sm:mb-3 border-b border-[var(--line)] min-w-0">
+				<div className="flex flex-wrap items-baseline justify-between gap-1.5 sm:gap-2 pb-1.5 mb-1.5 sm:pb-3 sm:mb-3 border-b border-[var(--line)] min-w-0">
 					<div className="flex flex-wrap items-baseline gap-2.5 min-w-0">
 						{displayFormatted !== undefined ? (
 							<span

@@ -274,7 +274,7 @@ describe("Schedule Grid & Mobile Agenda View SSOT (Apple HIG & Anti-Desktop-Sque
 			assert.ok(html.includes("В приём"), "Active visit must offer direct entry to diary");
 		});
 
-		it("Completed appointment displays 'К оплате' 1-tap CTA to navigate to cashier checkout", () => {
+		it("Completed appointment displays 'Оплатить' 1-tap CTA to navigate to cashier checkout", () => {
 			const appt = getAppt(2);
 			const html = renderToStaticMarkup(
 				React.createElement(ScheduleMobileTimelineRow, {
@@ -296,7 +296,7 @@ describe("Schedule Grid & Mobile Agenda View SSOT (Apple HIG & Anti-Desktop-Sque
 			);
 
 			assert.ok(html.includes("data-testid=\"mobile-pay-btn-appt-completed-1\""));
-			assert.ok(html.includes("К оплате"), "Completed visit must render canonical 'К оплате' button");
+			assert.ok(html.includes("Оплатить"), "Completed visit must render canonical 'Оплатить' button");
 		});
 
 		it("ScheduleMobileBottomBar is anchored in Natural Thumb Zone with 52px height and safe area padding", () => {

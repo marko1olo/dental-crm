@@ -65,7 +65,7 @@ export function ScheduleChairSingleShiftCard({
             title={isOnDuty ? "На смене" : "Не на смене"}
           />
           <span className="font-medium text-[var(--ink)] truncate text-xs">
-            {formatDoctorShortName(assignment.doctorName)}
+            {formatDoctorShortName(assignment.doctorName).replace(/\.([А-ЯЁA-Z]\.)/gu, ". $1")}
           </span>
         </span>
       </DenteButton>

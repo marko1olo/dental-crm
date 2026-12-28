@@ -30,12 +30,12 @@ describe("Executive SSOT Analytics Screens", () => {
 
 		assert.ok(html.includes("executive-financial-summary"), "Содержит testid");
 		assert.ok(html.includes("Выручка кассы"), "Отображает блок выручки");
-		assert.ok(html.includes("Оформлено нарядов"), "Отображает блок нарядов");
+		assert.ok(html.includes("Счетов за месяц"), "Отображает блок счетов");
 		assert.ok(html.includes("Средний чек"), "Отображает средний чек");
-		assert.ok(html.includes("Наличные (Касса)"), "Отображает наличные");
-		assert.ok(html.includes("Банковские карты"), "Отображает карты");
-		assert.ok(html.includes("Оплата по QR (СБП)"), "Отображает СБП");
-		assert.ok(html.includes("Авансы и депозиты"), "Отображает списание авансов");
+		assert.ok(html.includes("Наличные"), "Отображает наличные");
+		assert.ok(html.includes("Карты"), "Отображает карты");
+		assert.ok(html.includes("СБП"), "Отображает СБП");
+		assert.ok(html.includes("Авансы"), "Отображает списание авансов");
 		assert.ok(!(/\sdisabled(?==|[\s>])/.test(html)), "Кнопки никогда не disabled (Мандат 8e)");
 		assert.ok(!html.includes("NaN"), "Не содержит утечек NaN");
 		assert.ok(!html.includes("undefined"), "Не содержит утечек undefined");

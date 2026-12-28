@@ -215,7 +215,7 @@ describe("Schedule Mobile Agenda Apple HIG & Ergonomics", () => {
     assert.ok(html.includes("В приём"));
   });
 
-  it("renders 1-tap 'К оплате' CTA on completed appointment timeline row", async () => {
+  it("renders 1-tap 'Оплатить' CTA on completed appointment timeline row", async () => {
     const React = await import("react");
     const { renderToStaticMarkup } = await import("react-dom/server");
     const { ScheduleMobileTimelineRow } = await import("../components/schedule/mobile/ScheduleMobileTimelineRow");
@@ -248,7 +248,7 @@ describe("Schedule Mobile Agenda Apple HIG & Ergonomics", () => {
     );
 
     assert.ok(html.includes('data-testid="mobile-pay-btn-a-completed-1"'));
-    assert.ok(html.includes("К оплате"));
+    assert.ok(html.includes("Оплатить"));
   });
 
   it("renders floating bottom bar with '+ Записать визит' CTA conforming to Apple HIG", async () => {

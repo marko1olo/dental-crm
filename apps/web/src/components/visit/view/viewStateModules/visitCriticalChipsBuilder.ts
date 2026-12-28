@@ -33,8 +33,11 @@ export function buildConsolidatedAllergyChip(
 		!allergyStr.toLowerCase().includes("не выявлен") &&
 		!allergyStr.toLowerCase().includes("нет аллерг")
 	) {
-		const cleaned = allergyStr
-			.trim()
+		const normalizedRaw = allergyStr.trim();
+		if (/^аллергоанамнез\s+не\s+уточн/i.test(normalizedRaw)) {
+			return parts.length > 0 ? `Аллергия: ${parts.join(", ")}` : null;
+		}
+		const cleaned = normalizedRaw
 			.replace(/^аллерги[яи][: \t-]*/i, "")
 			.replace(/^на\s+/i, "")
 			.replace(/\s*\([^)]*\)/g, "")

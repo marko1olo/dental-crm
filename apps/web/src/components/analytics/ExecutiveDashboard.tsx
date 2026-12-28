@@ -681,32 +681,14 @@ const ExecutiveDashboardContent: React.FC<ExecutiveDashboardProps> = (props) => 
 									size="sm"
 									className="min-h-[44px] h-11 min-w-[44px] w-11 px-0 shrink-0"
 									clinicalAutonomy
-									title="Экспорт и печать отчёта"
-									aria-label="Экспорт и печать отчёта"
-									leftIcon={<MoreHorizontal className="w-4 h-4 shrink-0" />}
+									title="Скачать и распечатать отчёт"
+									aria-label="Скачать"
+									leftIcon={<Download className="w-4 h-4 shrink-0" />}
 								/>
 							}
 						>
 							{(close) => (
 								<div className="flex flex-col gap-1">
-									{showPnlButton && (
-										<DenteButton
-											variant="ghost"
-											size="sm"
-											fullWidth
-											className="justify-start min-h-[44px] font-semibold text-[var(--primary-text)]"
-											clinicalAutonomy
-											leftIcon={<Calculator className="w-4 h-4 text-[var(--primary-text)]" />}
-											onClick={() => {
-												close();
-												if (onOpenFinancialAnalytics) onOpenFinancialAnalytics();
-												else if (onNavigateToSection) onNavigateToSection("financial_analytics");
-												else setIsPnlModalOpen(true);
-											}}
-										>
-											Прибыль и отчёт
-										</DenteButton>
-									)}
 									{showFinancialTab && (
 										<>
 											<DenteButton
@@ -721,7 +703,7 @@ const ExecutiveDashboardContent: React.FC<ExecutiveDashboardProps> = (props) => 
 													void handleExportCsv();
 												}}
 											>
-												Экспорт CSV
+												Скачать CSV
 											</DenteButton>
 											<DenteButton
 												variant="ghost"
@@ -759,6 +741,25 @@ const ExecutiveDashboardContent: React.FC<ExecutiveDashboardProps> = (props) => 
 					)}
 				</div>
 
+				{activeTab !== "payroll" && showPnlButton && (
+					<DenteButton
+						variant="primary"
+						size="md"
+						fullWidth
+						className="md:hidden min-h-[44px] h-11 rounded-xl font-semibold"
+						clinicalAutonomy
+						data-testid="executive-mobile-pnl-cta"
+						leftIcon={<Calculator className="w-4 h-4 shrink-0" />}
+						onClick={() => {
+							if (onOpenFinancialAnalytics) onOpenFinancialAnalytics();
+							else if (onNavigateToSection) onNavigateToSection("financial_analytics");
+							else setIsPnlModalOpen(true);
+						}}
+					>
+						<span>Отчёт о прибыли</span>
+					</DenteButton>
+				)}
+
 				{activeTab !== "payroll" && (
 					<div className="hidden md:flex md:flex-row md:items-center md:justify-end gap-2 w-auto ml-auto">
 						<div className="hidden md:block w-[138px]">
@@ -789,7 +790,7 @@ const ExecutiveDashboardContent: React.FC<ExecutiveDashboardProps> = (props) => 
 										leftIcon={<Download className="w-3.5 h-3.5 shrink-0" />}
 										title="Выгрузить сводный отчёт в CSV"
 									>
-										<span>Экспорт CSV</span>
+										<span>Скачать CSV</span>
 									</DenteButton>
 
 									<DenteButton

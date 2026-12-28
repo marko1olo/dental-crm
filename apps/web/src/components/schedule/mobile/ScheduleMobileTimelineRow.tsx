@@ -344,7 +344,7 @@ export const ScheduleMobileTimelineRow: React.FC<
 							{doc && (
 								<span className="inline-flex items-center gap-1 font-medium text-[var(--ink)] truncate">
 									<User size={11} className="shrink-0 text-[var(--teal,#0d9488)]" />
-									<span className="truncate">{formatDoctorShortName(doc.fullName)}</span>
+									<span className="truncate">{formatDoctorShortName(doc.fullName).replace(/\.([А-ЯЁA-Z]\.)/gu, ". $1")}</span>
 								</span>
 							)}
 							{chair && (

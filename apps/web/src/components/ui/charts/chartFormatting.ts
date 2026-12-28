@@ -226,8 +226,9 @@ export function formatAxisKopecks(
 	const sign = isNegative ? RU_MONEY_MINUS : "";
 	const wholeMajor = absMinor / minorDivisorForCurrency(currencyCode);
 	const decSep = usesCommaDecimal(locale) ? "," : ".";
-	const kSuffix = usesCyrillicCompactSuffix(locale) ? "К" : "K";
-	const mSuffix = usesCyrillicCompactSuffix(locale) ? "М" : "M";
+	const isRuRub = locale.toLowerCase().startsWith("ru") && currencyCode === "RUB";
+	const kSuffix = isRuRub ? `${RU_MONEY_NBSP}тыс.` : usesCyrillicCompactSuffix(locale) ? "К" : "K";
+	const mSuffix = isRuRub ? `${RU_MONEY_NBSP}млн` : usesCyrillicCompactSuffix(locale) ? "М" : "M";
 
 	if (wholeMajor >= 1_000_000n) {
 		const tenthsM = (wholeMajor * 10n) / 1_000_000n;

@@ -148,7 +148,7 @@ export const ScheduleMobileGridMode: React.FC<ScheduleMobileGridModeProps> = ({
 											? dashboard?.clinicSettings?.staff?.find((s) => s.id === a.doctorUserId)
 											: undefined;
 										const docShort = docObj?.fullName
-											? formatDoctorShortName(docObj.fullName)
+											? formatDoctorShortName(docObj.fullName).replace(/\.([А-ЯЁA-Z]\.)/gu, ". $1")
 											: null;
 										const fullPatName = patientName(
 											dashboard?.patients ?? [],

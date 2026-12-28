@@ -132,14 +132,8 @@ export function EmkPatientSummaryHeader({
 					)}
 					{allergies && allergies.length > 0 && (
 						<span
-							style={{
-								fontSize: "11px",
-								fontWeight: 700,
-								padding: "2px 6px",
-								borderRadius: "4px",
-								background: "rgba(239, 68, 68, 0.12)",
-								color: "var(--bad, #ef4444)",
-							}}
+							className="inline-flex items-center gap-1 rounded-md px-2 py-0.5 text-[11px] font-medium bg-amber-500/10 border border-amber-500/30 text-amber-900 dark:text-amber-200 max-w-full"
+							style={{ overflowWrap: "anywhere" }}
 						>
 							Аллергия: {allergies.join(", ")}
 						</span>
@@ -189,6 +183,7 @@ export function EmkPatientSummaryHeader({
 						borderRadius: "8px",
 						background: "var(--paper-strong, #f8fafc)",
 						border: "1px solid var(--line, #e2e8f0)",
+						flexShrink: 0,
 					}}
 				>
 					<div

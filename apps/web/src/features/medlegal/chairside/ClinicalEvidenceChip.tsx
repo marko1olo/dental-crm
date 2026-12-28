@@ -162,19 +162,12 @@ export const ClinicalEvidenceChip: React.FC<ClinicalEvidenceChipProps> = ({
 				}
 				title="Неблокирующий контроль полноты документации приёма"
 			>
-				<span className="sm:hidden">
-					{error
-						? "Проверка"
-						: evaluation?.refusalOverrideApplied
-							? `Отказ ${scorePercent}%`
-							: `Полнота ${scorePercent}%`}
-				</span>
-				<span className="hidden sm:inline">
+				<span>
 					{error
 						? "Проверка карты"
 						: evaluation?.refusalOverrideApplied
-							? `Отказ оформлен (${scorePercent}%)`
-							: `Полнота карты ${scorePercent}%`}
+							? `Отказ ${scorePercent}%`
+							: `Полнота ${scorePercent}%`}
 				</span>
 			</DenteButton>
 

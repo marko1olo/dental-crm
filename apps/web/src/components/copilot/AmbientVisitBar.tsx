@@ -415,7 +415,7 @@ export const AmbientVisitBar: React.FC<AmbientVisitBarProps> = ({
 						title={`${activeEngineLabel} — для формулы, дневника и сметы`}
 						leftIcon={isRecording ? <MicOff size={14} /> : <Mic size={14} />}
 					>
-						{isRecording ? "Стоп записи" : isReconnecting ? "Переподключаю…" : isConnecting ? "Подключаю…" : "Голос приёма"}
+						{isRecording ? "Стоп записи" : isReconnecting ? "Переподключаю…" : isConnecting ? "Подключаю…" : "Диктовка"}
 					</DenteButton>
 				</div>
 
@@ -540,7 +540,7 @@ export const AmbientVisitBar: React.FC<AmbientVisitBarProps> = ({
 					data-testid="ambient-voice-toggle-btn"
 					leftIcon={isRecording ? <MicOff size={15} /> : <Mic size={15} />}
 				>
-					{isRecording ? "Стоп записи" : isReconnecting ? "Переподключаю…" : isConnecting ? "Подключаю…" : "Голос приёма"}
+					{isRecording ? "Стоп записи" : isReconnecting ? "Переподключаю…" : isConnecting ? "Подключаю…" : "Диктовка"}
 				</DenteButton>
 
 				{(!compactMobile ||

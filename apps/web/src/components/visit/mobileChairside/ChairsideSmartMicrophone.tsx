@@ -33,7 +33,7 @@ export const ChairsideSmartMicrophone: React.FC<ChairsideSmartMicrophoneProps> =
           }
           data-testid={`${testId}-mic-toggle-btn`}
         >
-          <span>{isRecording ? "Идёт запись диктовки" : "Голосовая диктовка"}</span>
+          <span>{isRecording ? "Идёт запись диктовки" : "Диктовка"}</span>
         </DenteButton>
       </div>
 
@@ -45,16 +45,16 @@ export const ChairsideSmartMicrophone: React.FC<ChairsideSmartMicrophoneProps> =
           className="mobile-smart-mic-chip"
           onClick={() => onAppendPhrase("Перкуссия безболезненна")}
         >
-          Перкуссия норм
+          Перкуссия без боли
         </DenteButton>
         <DenteButton
           type="button"
           variant="secondary"
           size="sm"
           className="mobile-smart-mic-chip"
-          onClick={() => onAppendPhrase("Анестезия Артикаин 1.7мл")}
+          onClick={() => onAppendPhrase("Анестезия Артикаин 1,7 мл")}
         >
-          Анестезия 1.7мл
+          Анестезия 1,7 мл
         </DenteButton>
         <DenteButton
           type="button"
@@ -63,7 +63,7 @@ export const ChairsideSmartMicrophone: React.FC<ChairsideSmartMicrophoneProps> =
           className="mobile-smart-mic-chip"
           onClick={() => onAppendPhrase("Слизистая бледно-розовая, чистая")}
         >
-          Слизистая норм
+          Слизистая в норме
         </DenteButton>
         <DenteButton
           type="button"
@@ -72,7 +72,7 @@ export const ChairsideSmartMicrophone: React.FC<ChairsideSmartMicrophoneProps> =
           className="mobile-smart-mic-chip"
           onClick={() => onAppendPhrase("Пломба световой полимеризации")}
         >
-          Пломба композит
+          Композитная пломба
         </DenteButton>
       </div>
 

@@ -59,13 +59,16 @@ export const AppointmentFooterQuickActions: React.FC<
 
 	const quickAction = getCanonicalScheduleQuickAction(a.status, canOpenFinance);
 
+	const compactActionBtnClass =
+		"!gap-0 @[320px]:!gap-1 !px-1.5 @[320px]:!px-2 [&>span[aria-hidden=true]]:hidden @[320px]:[&>span[aria-hidden=true]]:inline-flex";
+
 	const actionBtn =
 		quickAction.kind === "pay" ? (
 			<DenteButton
 				variant="secondary"
 				size="sm"
 				onClick={handleCheckoutClick}
-				className={`appointment-action-pay ${SCHEDULE_CARD_CONTROL_CLASS}`}
+				className={`appointment-action-pay ${SCHEDULE_CARD_CONTROL_CLASS} ${compactActionBtnClass}`}
 				title={`${quickAction.title}: ${pName}`}
 				aria-label={`${quickAction.title} ${pName}`}
 				data-testid={`appointment-action-pay-${a.id}`}
@@ -78,7 +81,7 @@ export const AppointmentFooterQuickActions: React.FC<
 				variant="secondary"
 				size="sm"
 				onClick={handleArrivedClick}
-				className={`appointment-action-arrived ${SCHEDULE_CARD_CONTROL_CLASS}`}
+				className={`appointment-action-arrived ${SCHEDULE_CARD_CONTROL_CLASS} ${compactActionBtnClass}`}
 				title={`${quickAction.title}: ${pName}`}
 				aria-label={`${quickAction.title} ${pName}`}
 				data-testid={`appointment-action-arrived-${a.id}`}
@@ -91,7 +94,7 @@ export const AppointmentFooterQuickActions: React.FC<
 				variant="secondary"
 				size="sm"
 				onClick={handleOpenVisitClick}
-				className={`appointment-action-visit ${SCHEDULE_CARD_CONTROL_CLASS}`}
+				className={`appointment-action-visit ${SCHEDULE_CARD_CONTROL_CLASS} ${compactActionBtnClass}`}
 				title={`${quickAction.title}: ${pName}`}
 				aria-label={`${quickAction.title} ${pName}`}
 				data-testid={`appointment-action-start-${a.id}`}
@@ -103,10 +106,10 @@ export const AppointmentFooterQuickActions: React.FC<
 
 	return (
 		<div
-			className="appointment-card-row-footer flex items-center justify-between gap-1.5 w-full min-w-0"
+			className="appointment-card-row-footer flex items-center justify-between gap-1 @[320px]:gap-1.5 w-full min-w-0 [&_.dente-ui-btn]:!h-[22px] [&_.dente-ui-btn]:!min-h-[22px] [&_.dente-ui-btn]:!max-h-[22px] [&_.dente-ui-btn]:!text-[11px] [&_.dente-ui-btn]:!leading-none"
 			data-testid={`appointment-card-footer-${a.id}`}
 		>
-			<div className="flex items-center gap-1.5 text-xs text-[var(--muted)] font-normal min-w-0 flex-1 overflow-hidden">
+			<div className="flex items-center gap-1 @[320px]:gap-1.5 text-xs text-[var(--muted)] font-normal min-w-0 flex-1 overflow-hidden">
 				{leftSlot ??
 					(docObj ? (
 						<span className="truncate whitespace-nowrap" title={`Врач: ${docObj.fullName}`}>

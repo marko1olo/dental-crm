@@ -126,9 +126,9 @@ export function buildChartSummaryStats(params: {
 	if (params.valueMode === "kopecks") {
 		const normalize = params.showKopecks === false ? roundKopecksToWholeRubles : Math.round;
 		const stats: DenteChartSummaryStat[] = [
-			{ key: "min", label: "Мин.", valueKopecks: normalize(min) },
+			{ key: "min", label: "Минимум", valueKopecks: normalize(min) },
 			{ key: "avg", label: "Среднее", valueKopecks: normalize(avg) },
-			{ key: "max", label: "Макс.", valueKopecks: normalize(max) },
+			{ key: "max", label: "Максимум", valueKopecks: normalize(max) },
 		];
 		if (params.includeTotal ?? true) {
 			stats.push({ key: "total", label: "Итого", valueKopecks: normalize(sum), tone: "positive" });
@@ -138,16 +138,16 @@ export function buildChartSummaryStats(params: {
 
 	if (params.valueMode === "percent") {
 		return [
-			{ key: "min", label: "Мин.", valueFormatted: formatChartPercent(min) },
+			{ key: "min", label: "Минимум", valueFormatted: formatChartPercent(min) },
 			{ key: "avg", label: "Среднее", valueFormatted: formatChartPercent(avg) },
-			{ key: "max", label: "Макс.", valueFormatted: formatChartPercent(max) },
+			{ key: "max", label: "Максимум", valueFormatted: formatChartPercent(max) },
 		];
 	}
 
 	const stats: DenteChartSummaryStat[] = [
-		{ key: "min", label: "Мин.", valueFormatted: Math.round(min).toLocaleString("ru-RU") },
+		{ key: "min", label: "Минимум", valueFormatted: Math.round(min).toLocaleString("ru-RU") },
 		{ key: "avg", label: "Среднее", valueFormatted: Math.round(avg).toLocaleString("ru-RU") },
-		{ key: "max", label: "Макс.", valueFormatted: Math.round(max).toLocaleString("ru-RU") },
+		{ key: "max", label: "Максимум", valueFormatted: Math.round(max).toLocaleString("ru-RU") },
 	];
 	if (params.includeTotal ?? true) {
 		stats.push({ key: "total", label: "Итого", valueFormatted: Math.round(sum).toLocaleString("ru-RU") });

@@ -90,7 +90,7 @@ test("Sovereign Mobile Chairside Visit Workspace Suite (Apple HIG)", async (t) =
     assert.ok(html.includes("mobile-chairside-norm-btn"), "Must render norm button class");
     assert.ok(html.includes('data-testid="mobile-chairside-workspace-norm-btn"'), "Must expose stable norm button testId");
     assert.ok(html.includes("!min-h-[44px]"), "Must enforce Apple HIG >=44px touch height");
-    assert.ok(html.includes("Норма в карту"), "Must render clinical Russian norm CTA");
+    assert.ok(html.includes("Заполнить нормой"), "Must render clinical Russian norm CTA");
     assert.equal(html.includes("1 клик"), false, "Must never expose forbidden '1 клик' copy-slop");
     assert.equal(
       /<button[^>]*data-testid="mobile-chairside-workspace-norm-btn"[^>]*\sdisabled(?:=|[\s>])/.test(html),
@@ -112,11 +112,11 @@ test("Sovereign Mobile Chairside Visit Workspace Suite (Apple HIG)", async (t) =
     assert.ok(html.includes("mobile-smart-mic-card"), "Must render smart microphone card");
     assert.ok(html.includes('data-testid="mobile-chairside-workspace-smart-mic"'), "Must expose smart mic testId");
     assert.ok(html.includes('data-testid="mobile-chairside-workspace-mic-toggle-btn"'), "Must expose dictation toggle testId");
-    assert.ok(html.includes("Голосовая диктовка"), "Must offer voice dictation CTA");
-    assert.ok(html.includes("Перкуссия норм"), "Must render quick percussion phrase chip");
-    assert.ok(html.includes("Анестезия 1.7мл"), "Must render quick anesthesia phrase chip");
-    assert.ok(html.includes("Слизистая норм"), "Must render quick mucosa phrase chip");
-    assert.ok(html.includes("Пломба композит"), "Must render quick composite phrase chip");
+    assert.ok(html.includes("Диктовка"), "Must offer voice dictation CTA");
+    assert.ok(html.includes("Перкуссия без боли"), "Must render quick percussion phrase chip");
+    assert.ok(html.includes("Анестезия 1,7 мл"), "Must render quick anesthesia phrase chip");
+    assert.ok(html.includes("Слизистая в норме"), "Must render quick mucosa phrase chip");
+    assert.ok(html.includes("Композитная пломба"), "Must render quick composite phrase chip");
   });
 
   await t.test("5. Natural Thumb Zone Floating Bottom Bar with 52px CTA is rendered", () => {

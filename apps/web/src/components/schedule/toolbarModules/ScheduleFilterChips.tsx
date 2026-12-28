@@ -196,7 +196,7 @@ export function ScheduleFilterChips({
 							type="button"
 							variant="secondary"
 							size="sm"
-							className={`secondary-button quick-chip${isActive ? " active" : ""} dente-filter-chip schedule-doctor-chip rounded-lg md:h-7 md:min-h-[28px] md:px-2.5 ${
+							className={`secondary-button quick-chip${isActive ? " active" : ""} dente-filter-chip schedule-doctor-chip rounded-lg md:h-7 md:min-h-[28px] md:px-2.5 max-[1360px]:!px-2 max-[1360px]:!text-[11.5px] ${
 								isActive
 									? "font-semibold bg-[var(--paper)] text-[var(--ink)] border-[var(--primary)]/50 shadow-2xs"
 									: "bg-[var(--paper-soft)] text-[var(--muted)] hover:text-[var(--ink)] hover:bg-[var(--paper)]"
@@ -204,7 +204,14 @@ export function ScheduleFilterChips({
 							onClick={() => onSelectDoctor(isActive ? null : doc.id)}
 							title={`Фильтр по врачу: ${doc.fullName}`}
 						>
-							{shortDocName}
+							<span className="max-[1360px]:hidden">{shortDocName}</span>
+							<span className="hidden max-[1360px]:inline">
+								{(doc.fullName || "Врач")
+									.trim()
+									.replace(/^(доктор|д-р|врач|dr\.?|د\.?)\.?\s+/iu, "")
+									.trim()
+									.split(/\s+/)[0] || "Врач"}
+							</span>
 						</DenteButton>
 					);
 				})}
@@ -233,20 +240,20 @@ export function ScheduleFilterChips({
 				);
 			})()}
 
-			{activeFilterSummary}
 				</div>
 			</div>
 
-			{/* Закреплённая правая зона: «+ Кресло» и счётчик дня (без дубля «Свободно» при 0 записях!) */}
-			{(hasMultipleChairs || (daySummaryText && daySummaryText !== "Свободно")) && (
+			{/* Закреплённая правая зона: сводка/предупреждения, «+ Кресло» и счётчик дня (вне маски скролла!) */}
+			{(Boolean(activeFilterSummary) || hasMultipleChairs || (daySummaryText && daySummaryText !== "Свободно")) && (
 				<div className="flex items-center gap-2 shrink-0 pl-2 border-l border-[var(--line-subtle,var(--line))]/60">
+					{activeFilterSummary}
 					{hasMultipleChairs && (
 						<DenteButton
 							type="button"
 							variant="ghost"
 							size="sm"
 							onClick={onOpenAddChair}
-							className="secondary-button schedule-add-chair-chip-btn dente-filter-chip rounded-lg border border-dashed border-[var(--line)] min-h-[44px] min-w-[44px] md:min-h-[28px] md:h-7 md:px-2.5 bg-transparent hover:bg-[var(--paper-soft)] text-[var(--muted)] hover:text-[var(--ink)]"
+							className="secondary-button schedule-add-chair-chip-btn dente-filter-chip rounded-lg border border-dashed border-[var(--line)] min-h-[44px] min-w-[44px] md:min-h-[28px] md:h-7 md:px-2.5 max-[1360px]:!px-2 bg-transparent hover:bg-[var(--paper-soft)] text-[var(--muted)] hover:text-[var(--ink)]"
 							title="Добавить кресло в расписание"
 							aria-label="Добавить кресло в расписание"
 							data-testid="schedule-add-chair-btn"

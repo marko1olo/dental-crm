@@ -109,9 +109,9 @@ describe("F9-B Analytics Charts (6G Verification)", () => {
 			totalInvoicedKopecks: 130_000_00,
 			averageCheckKopecks: 8_928_57,
 			paymentBreakdown: {
-				cash: { method: "cash", label: "Наличные (Касса)", amountKopecks: 35_000_00, percent: 28, count: 4 },
+				cash: { method: "cash", label: "Наличные", amountKopecks: 35_000_00, percent: 28, count: 4 },
 				card: { method: "card", label: "Банковские карты", amountKopecks: 60_000_00, percent: 48, count: 7 },
-				sbp: { method: "sbp", label: "Оплата по QR (СБП)", amountKopecks: 20_000_00, percent: 16, count: 2 },
+				sbp: { method: "sbp", label: "Оплата по СБП", amountKopecks: 20_000_00, percent: 16, count: 2 },
 				deposit: { method: "deposit", label: "Авансы и депозиты", amountKopecks: 10_000_00, percent: 8, count: 1 },
 			},
 			granularity: "day",
@@ -144,7 +144,7 @@ describe("F9-B Analytics Charts (6G Verification)", () => {
 		const html = renderToString(<ExecutiveFinancialSummary period="month" />);
 		assert.ok(html.includes("executive-financial-summary"));
 		assert.ok(html.includes("Динамика выручки"), "Рендерит карточку графика выручки");
-		assert.ok(html.includes("Разбивка оплат по способам расчёта"), "Рендерит заголовок DenteProportionBar");
+		assert.ok(html.includes("Способы оплаты"), "Рендерит заголовок способов оплаты");
 		assert.ok(!html.includes("284"), "Нет фейковых сумм вне демо-режима");
 		assert.ok(!(/\sdisabled(?==|[\s>])/.test(html)), "CTA не disabled");
 	});

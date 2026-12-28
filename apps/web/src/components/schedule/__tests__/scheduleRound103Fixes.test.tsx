@@ -408,7 +408,8 @@ describe("Round 103 Schedule UI/UX Fixes (SCH-02..SCH-09)", () => {
 		);
 		assert.ok(html60.includes('data-testid="appointment-allergy-badge-a-60"'), "Allergy signal must show when present");
 		assert.ok(html60.includes('data-testid="appointment-debt-badge-a-60"'), "Debt signal must show when balance < 0");
-		assert.ok(html60.includes("60 мин"), "60m card must show procedure duration");
+		assert.ok(/\d{2}:\d{2}–\d{2}:\d{2}/.test(html60), "60m card shows full time range in header");
+		assert.equal(html60.includes("60 мин"), false, "60m card omits redundant duration when header shows time range and procedure is present");
 		assert.ok(html60.includes("bg-teal-50/65"), "In-chair status must apply subtle teal tint");
 
 		const html15 = renderToStaticMarkup(

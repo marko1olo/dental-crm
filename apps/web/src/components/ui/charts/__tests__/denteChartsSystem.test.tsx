@@ -106,8 +106,8 @@ test("Chart money formatters format BIGINT kopecks accurately without float divi
 	assert.equal(formatChartKopecks(Number.NaN), "—");
 
 	assert.equal(formatAxisKopecks(0n), "0");
-	assert.equal(formatAxisKopecks(25_000_000n), "250К\u00a0₽");
-	assert.equal(formatAxisKopecks(150_000_000n), "1,5М\u00a0₽");
+	assert.equal(formatAxisKopecks(25_000_000n), "250\u00a0тыс.\u00a0₽");
+	assert.equal(formatAxisKopecks(150_000_000n), "1,5\u00a0млн\u00a0₽");
 	assert.equal(formatAxisKopecks(-50_000n), "−500\u00a0₽");
 
 	const tooltipHtml = renderToStaticMarkup(
@@ -1042,7 +1042,7 @@ test("08U W84: DenteSparkline 2.0 interactive & referenceValue, DenteFunnelChart
 
 test("08U edge cases: empty arrays, all zeros, single point, large 14.85M RUB amounts, and negative returns produce zero NaN/Infinity", () => {
 	// Large amount formatting without overflow or float drift
-	assert.equal(formatAxisKopecks(1_485_000_000n), "14,8М\u00a0₽");
+	assert.equal(formatAxisKopecks(1_485_000_000n), "14,8\u00a0млн\u00a0₽");
 	assert.equal(formatChartKopecks(1_485_000_000n), "14\u00a0850\u00a0000\u00a0₽");
 
 	// Empty and all-zero summary stats

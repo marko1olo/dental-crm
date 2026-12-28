@@ -103,15 +103,14 @@ export const AiPersonalizeFooter: React.FC<AiPersonalizeFooterProps> = ({
 				) : null}
 
 				<DenteButton
-					variant="primary"
+					variant="secondary"
 					size="md"
 					clinicalAutonomy
 					onClick={onSaveSettings}
 					data-testid="ai-save-style-btn"
 					className={onClose ? "max-md:flex-1 max-md:px-3" : ""}
 				>
-					<span className="hidden md:inline">Сохранить стиль</span>
-					<span className="md:hidden">Сохранить</span>
+					Сохранить шаблон
 				</DenteButton>
 			</div>
 		</div>

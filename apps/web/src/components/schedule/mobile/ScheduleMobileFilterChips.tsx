@@ -60,7 +60,7 @@ export const ScheduleMobileFilterChips: React.FC<ScheduleMobileFilterChipsProps>
               leftIcon={<User />}
               className="shrink-0"
             >
-              {formatDoctorShortName(doc.fullName)}
+              {formatDoctorShortName(doc.fullName).replace(/\.([А-ЯЁA-Z]\.)/gu, ". $1")}
             </DenteButton>
           );
         })}

@@ -358,7 +358,7 @@ export function VisitActionFooter({
 						outline: "none",
 					}}
 				>
-					Вспомогательные панели приёма (шаблоны, задачи, контроль цен, памятка)
+					Шаблоны, задачи, контроль цен и памятка
 				</summary>
 				<div style={{ padding: "0.75rem 1rem" }}>
 					<VisitSecondaryPanelsInner

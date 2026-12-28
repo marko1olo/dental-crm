@@ -27,9 +27,11 @@ export function SpecialtyFocusBarCompact({
 				<span className="text-xs font-semibold text-[var(--ink)] whitespace-nowrap">
 					{specialtyName}
 				</span>
-				<span className="text-xs font-mono text-[var(--teal)] font-bold shrink-0">
-					· Зуб {activeTooth || "—"}
-				</span>
+				{activeTooth ? (
+					<span className="text-xs font-mono text-[var(--primary-text,var(--ink-2))] font-bold shrink-0">
+						· Зуб {activeTooth}
+					</span>
+				) : null}
 			</div>
 
 			<div className="flex items-center shrink-0">

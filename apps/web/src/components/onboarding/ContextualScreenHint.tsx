@@ -13,7 +13,7 @@
 
 import React, { useEffect, useState } from "react";
 import { createPortal } from "react-dom";
-import { BookOpen, Lightbulb, X } from "lucide-react";
+import { BookOpen, Lightbulb } from "lucide-react";
 import { safeLocalStorageGetItem, safeLocalStorageSetItem } from "../../lib/safeLocalStorage";
 import { clientLogger } from "../../services/logging/clientLogger";
 import { useModalOrchestratorStore } from "../../store/modalOrchestratorStore";
@@ -36,7 +36,7 @@ export const CONTEXTUAL_SCREEN_HINTS: Readonly<Partial<Record<AppView, Contextua
 	schedule: {
 		view: "schedule",
 		title: "Быстрая работа с расписанием",
-		body: "Нажмите на свободный слот, чтобы создать запись, или перетащите карточку на другое время.",
+		body: "Нажмите на свободное время, чтобы создать запись, или перетащите карточку на другой час.",
 		articleId: "schedule",
 	},
 	finance: {
@@ -292,16 +292,6 @@ export const ContextualScreenHint: React.FC<ContextualScreenHintProps> = React.m
 				>
 					Понятно
 				</DenteButton>
-				<DenteButton
-					type="button"
-					variant="ghost"
-					size="sm"
-					onClick={handleDismiss}
-					aria-label="Скрыть подсказку"
-					className="max-[769px]:min-h-[44px] max-[769px]:h-11 max-[769px]:min-w-[44px] max-[769px]:w-11"
-					data-testid={`contextual-hint-close-${activeView}`}
-					leftIcon={<X className="w-3.5 h-3.5 shrink-0" />}
-				/>
 			</div>
 		</aside>
 	);

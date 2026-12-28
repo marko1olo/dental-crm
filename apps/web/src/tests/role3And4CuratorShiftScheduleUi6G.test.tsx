@@ -497,7 +497,7 @@ describe("Role 3 & 4 UI Contracts: Curator Error/Retry & Quick Actions, Shift Is
 		const noLabHtml = renderCard([]);
 		assert.equal(noLabHtml.includes("appointment-lab-badge-appt-ztl-1"), false, "0px lab badge when no order");
 		assert.equal(noLabHtml.includes("ЗТЛ ✓"), false);
-		assert.equal(noLabHtml.includes("ЗТЛ !"), false);
+		assert.equal(noLabHtml.includes(">ЗТЛ<"), false);
 
 		// 0px when lab order belongs to ANOTHER appointment of the SAME patient (no bleeding onto hygiene/caries)
 		const otherApptLabHtml = renderCard([
@@ -550,7 +550,7 @@ describe("Role 3 & 4 UI Contracts: Curator Error/Retry & Quick Actions, Shift Is
 		assert.ok(procRowIdx >= 0 && labBadgeIdx > procRowIdx, "ZTL badge must sit in procedure row, never squeezing header FIO");
 		assert.ok(tightReadyHtml.includes("ЗТЛ ✓"));
 
-		// Passive "ЗТЛ !" when lab order is overdue on visit date
+		// Passive "ЗТЛ" when lab order is overdue on visit date
 		const overdueLabHtml = renderCard([
 			{
 				id: "lab-overdue-1",
@@ -564,7 +564,7 @@ describe("Role 3 & 4 UI Contracts: Curator Error/Retry & Quick Actions, Shift Is
 		]);
 		assert.ok(overdueLabHtml.includes('data-testid="appointment-lab-badge-appt-ztl-1"'));
 		assert.ok(overdueLabHtml.includes('data-lab-state="overdue"'));
-		assert.ok(overdueLabHtml.includes("ЗТЛ !"));
+		assert.ok(overdueLabHtml.includes(">ЗТЛ<"));
 
 		// Context menu RBAC: assistant hides checkout AND reschedule/status traps; non-solo doctor hides checkout; solo_doctor keeps checkout
 		const assistantPerms = resolveAppointmentCardContextPermissions({

@@ -119,20 +119,25 @@ export function useScheduleFilterSummary(props: ScheduleFilterSummaryProps) {
             Наложений: {scheduleOverlapCount}
           </span>
         ) : null}
-        {(shiftWarnings || []).map((warning) => (
-          <DenteButton
-            key={warning.id}
-            variant={warning.severity === "critical" ? "destructive" : "secondary"}
-            size="sm"
-            className="max-w-[220px] h-7 min-h-[28px] px-2 shrink-0"
-            onClick={() => openScheduleWarning?.(warning)}
-            title={`${warning.title}: ${warning.detail}`}
-          >
-            <span className="truncate">
-              {warning.title} — {warning.actionLabel.toLowerCase()}
-            </span>
-          </DenteButton>
-        ))}
+        {(shiftWarnings || []).map((warning) => {
+          const compactTitle = warning.id === "billing-due"
+            ? "Долг по плану"
+            : warning.title.replace(/^есть\s+/iu, "");
+          const label = compactTitle.charAt(0).toUpperCase() + compactTitle.slice(1);
+          return (
+            <DenteButton
+              key={warning.id}
+              variant={warning.severity === "critical" ? "destructive" : "secondary"}
+              size="sm"
+              className="h-7 min-h-[28px] px-2.5 shrink-0 whitespace-nowrap max-w-none"
+              onClick={() => openScheduleWarning?.(warning)}
+              title={`${warning.title}: ${warning.detail} (${warning.actionLabel})`}
+              aria-label={`${warning.title} — ${warning.actionLabel}`}
+            >
+              <span>{label}</span>
+            </DenteButton>
+          );
+        })}
       </div>
     );
   }, [

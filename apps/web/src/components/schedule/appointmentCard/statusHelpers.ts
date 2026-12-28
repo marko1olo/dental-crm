@@ -75,7 +75,7 @@ export function getCanonicalScheduleQuickAction(
 		if (canOpenFinance) {
 			return {
 				kind: "pay",
-				label: "К оплате",
+				label: "Оплатить",
 				title: "Перейти к оплате на кассе",
 			};
 		}

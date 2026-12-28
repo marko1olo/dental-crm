@@ -1,5 +1,5 @@
 import React from "react";
-import { FlaskConical, Sparkles, UserCheck } from "lucide-react";
+import { FlaskConical, UserCheck } from "lucide-react";
 import type { VisitPatientEntity } from "../VisitViewProps";
 import { emitClinicEvent } from "../../../../lib/clinicEventBus";
 import { DenteButton } from "../../../ui";
@@ -42,7 +42,7 @@ export function VisitHeaderQuickTools({
 				aria-label="Наряд в ЗТЛ"
 				leftIcon={<FlaskConical className="w-4 h-4 text-[var(--ink-muted)] shrink-0" aria-hidden="true" />}
 			>
-				<span className="hidden lg:inline">ЗТЛ</span>
+				<span className="hidden min-[1400px]:inline">ЗТЛ</span>
 			</DenteButton>
 
 			<DenteButton
@@ -52,12 +52,11 @@ export function VisitHeaderQuickTools({
 				onClick={() => emitClinicEvent("copilot:open", { patientId: activePatient?.id })}
 				id="btn-visit-ai-agent-cockpit"
 				data-testid="btn-visit-ai-agent-cockpit"
-				className="h-9 min-h-[36px] px-2 2xl:px-2.5 rounded-none text-xs font-semibold text-[var(--ink)] whitespace-nowrap"
-				title="Открыть клинический ассистент у кресла"
-				aria-label="Ассистент у кресла"
-				leftIcon={<Sparkles className="w-4 h-4 text-[var(--ink-muted)] shrink-0" aria-hidden="true" />}
+				className="sr-only !absolute !w-px !h-px !min-w-0 !min-h-0 !max-w-px !max-h-px !p-0 !m-[-1px] !border-0 overflow-hidden"
+				aria-hidden="true"
+				tabIndex={-1}
 			>
-				<span className="hidden lg:inline">Ассистент</span>
+				Ассистент
 			</DenteButton>
 
 			<DenteButton
@@ -72,7 +71,7 @@ export function VisitHeaderQuickTools({
 				aria-label="Очередь смены"
 				leftIcon={<UserCheck className="w-4 h-4 text-[var(--ink-muted)] shrink-0" aria-hidden="true" />}
 			>
-				<span className="hidden lg:inline">Очередь</span>
+				<span className="hidden min-[1400px]:inline">Очередь</span>
 			</DenteButton>
 		</div>
 	);
