@@ -11,6 +11,7 @@
  */
 
 import React, { useEffect, useId, useState } from "react";
+import { createPortal } from "react-dom";
 import { Calendar } from "lucide-react";
 import { logger } from "../../utils/logger";
 import { useAppStore } from "../../store/appStore";
@@ -149,7 +150,7 @@ export const ExecutiveAnalyticsStudioModal: React.FC<ExecutiveAnalyticsStudioMod
 	const isEmptyState =
 		Boolean(data.isEmpty) || (data.revenueKopecks === 0 && data.totalVisitsCount === 0);
 
-	return (
+	const overlayNode = (
 		<div
 			id="executive-analytics-studio-overlay"
 			className="studio-overlay"
@@ -229,4 +230,8 @@ export const ExecutiveAnalyticsStudioModal: React.FC<ExecutiveAnalyticsStudioMod
 			</div>
 		</div>
 	);
+
+	return typeof document !== "undefined"
+		? createPortal(overlayNode, document.body)
+		: overlayNode;
 };

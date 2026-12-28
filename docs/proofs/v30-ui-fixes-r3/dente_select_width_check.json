@@ -1,0 +1,373 @@
+{
+  "summaryCount": 3,
+  "screenshot": "docs/proofs/v30-ui-fixes-r3/03_dente_select_width_pc_light_1440x900.png",
+  "sizeBytes": 155862,
+  "md5": "d6de77a5088c4c64003468cb0562ef5d",
+  "url": "http://127.0.0.1:5173/?demo=1&role=owner#settings/clinic",
+  "totalListboxTriggers": 49,
+  "narrowDenteSelects": [
+    {
+      "testId": "chair-day-start-01a00000-0000-0000-0002-000000000001-1",
+      "ariaLabel": "Пн, начало кресла",
+      "wrapperClassName": "flex flex-col gap-1.5 min-w-0 w-[88px] shrink-0 text-xs",
+      "hasConflictingWFull": false,
+      "expectedWidthPx": 88,
+      "computedWidthPx": 88,
+      "computedButtonWidthPx": 88,
+      "matchesExpected": true
+    },
+    {
+      "testId": "chair-day-end-01a00000-0000-0000-0002-000000000001-1",
+      "ariaLabel": "Пн, конец кресла",
+      "wrapperClassName": "flex flex-col gap-1.5 min-w-0 w-[88px] shrink-0 text-xs",
+      "hasConflictingWFull": false,
+      "expectedWidthPx": 88,
+      "computedWidthPx": 88,
+      "computedButtonWidthPx": 88,
+      "matchesExpected": true
+    },
+    {
+      "testId": "chair-day-start-01a00000-0000-0000-0002-000000000001-2",
+      "ariaLabel": "Вт, начало кресла",
+      "wrapperClassName": "flex flex-col gap-1.5 min-w-0 w-[88px] shrink-0 text-xs",
+      "hasConflictingWFull": false,
+      "expectedWidthPx": 88,
+      "computedWidthPx": 88,
+      "computedButtonWidthPx": 88,
+      "matchesExpected": true
+    },
+    {
+      "testId": "chair-day-end-01a00000-0000-0000-0002-000000000001-2",
+      "ariaLabel": "Вт, конец кресла",
+      "wrapperClassName": "flex flex-col gap-1.5 min-w-0 w-[88px] shrink-0 text-xs",
+      "hasConflictingWFull": false,
+      "expectedWidthPx": 88,
+      "computedWidthPx": 88,
+      "computedButtonWidthPx": 88,
+      "matchesExpected": true
+    },
+    {
+      "testId": "chair-day-start-01a00000-0000-0000-0002-000000000001-3",
+      "ariaLabel": "Ср, начало кресла",
+      "wrapperClassName": "flex flex-col gap-1.5 min-w-0 w-[88px] shrink-0 text-xs",
+      "hasConflictingWFull": false,
+      "expectedWidthPx": 88,
+      "computedWidthPx": 88,
+      "computedButtonWidthPx": 88,
+      "matchesExpected": true
+    },
+    {
+      "testId": "chair-day-end-01a00000-0000-0000-0002-000000000001-3",
+      "ariaLabel": "Ср, конец кресла",
+      "wrapperClassName": "flex flex-col gap-1.5 min-w-0 w-[88px] shrink-0 text-xs",
+      "hasConflictingWFull": false,
+      "expectedWidthPx": 88,
+      "computedWidthPx": 88,
+      "computedButtonWidthPx": 88,
+      "matchesExpected": true
+    },
+    {
+      "testId": "chair-day-start-01a00000-0000-0000-0002-000000000001-4",
+      "ariaLabel": "Чт, начало кресла",
+      "wrapperClassName": "flex flex-col gap-1.5 min-w-0 w-[88px] shrink-0 text-xs",
+      "hasConflictingWFull": false,
+      "expectedWidthPx": 88,
+      "computedWidthPx": 88,
+      "computedButtonWidthPx": 88,
+      "matchesExpected": true
+    },
+    {
+      "testId": "chair-day-end-01a00000-0000-0000-0002-000000000001-4",
+      "ariaLabel": "Чт, конец кресла",
+      "wrapperClassName": "flex flex-col gap-1.5 min-w-0 w-[88px] shrink-0 text-xs",
+      "hasConflictingWFull": false,
+      "expectedWidthPx": 88,
+      "computedWidthPx": 88,
+      "computedButtonWidthPx": 88,
+      "matchesExpected": true
+    },
+    {
+      "testId": "chair-day-start-01a00000-0000-0000-0002-000000000001-5",
+      "ariaLabel": "Пт, начало кресла",
+      "wrapperClassName": "flex flex-col gap-1.5 min-w-0 w-[88px] shrink-0 text-xs",
+      "hasConflictingWFull": false,
+      "expectedWidthPx": 88,
+      "computedWidthPx": 88,
+      "computedButtonWidthPx": 88,
+      "matchesExpected": true
+    },
+    {
+      "testId": "chair-day-end-01a00000-0000-0000-0002-000000000001-5",
+      "ariaLabel": "Пт, конец кресла",
+      "wrapperClassName": "flex flex-col gap-1.5 min-w-0 w-[88px] shrink-0 text-xs",
+      "hasConflictingWFull": false,
+      "expectedWidthPx": 88,
+      "computedWidthPx": 88,
+      "computedButtonWidthPx": 88,
+      "matchesExpected": true
+    },
+    {
+      "testId": "chair-day-start-01a00000-0000-0000-0002-000000000001-6",
+      "ariaLabel": "Сб, начало кресла",
+      "wrapperClassName": "flex flex-col gap-1.5 min-w-0 w-[88px] shrink-0 text-xs",
+      "hasConflictingWFull": false,
+      "expectedWidthPx": 88,
+      "computedWidthPx": 88,
+      "computedButtonWidthPx": 88,
+      "matchesExpected": true
+    },
+    {
+      "testId": "chair-day-end-01a00000-0000-0000-0002-000000000001-6",
+      "ariaLabel": "Сб, конец кресла",
+      "wrapperClassName": "flex flex-col gap-1.5 min-w-0 w-[88px] shrink-0 text-xs",
+      "hasConflictingWFull": false,
+      "expectedWidthPx": 88,
+      "computedWidthPx": 88,
+      "computedButtonWidthPx": 88,
+      "matchesExpected": true
+    },
+    {
+      "testId": "chair-day-start-01a00000-0000-0000-0002-000000000002-1",
+      "ariaLabel": "Пн, начало кресла",
+      "wrapperClassName": "flex flex-col gap-1.5 min-w-0 w-[88px] shrink-0 text-xs",
+      "hasConflictingWFull": false,
+      "expectedWidthPx": 88,
+      "computedWidthPx": 88,
+      "computedButtonWidthPx": 88,
+      "matchesExpected": true
+    },
+    {
+      "testId": "chair-day-end-01a00000-0000-0000-0002-000000000002-1",
+      "ariaLabel": "Пн, конец кресла",
+      "wrapperClassName": "flex flex-col gap-1.5 min-w-0 w-[88px] shrink-0 text-xs",
+      "hasConflictingWFull": false,
+      "expectedWidthPx": 88,
+      "computedWidthPx": 88,
+      "computedButtonWidthPx": 88,
+      "matchesExpected": true
+    },
+    {
+      "testId": "chair-day-start-01a00000-0000-0000-0002-000000000002-2",
+      "ariaLabel": "Вт, начало кресла",
+      "wrapperClassName": "flex flex-col gap-1.5 min-w-0 w-[88px] shrink-0 text-xs",
+      "hasConflictingWFull": false,
+      "expectedWidthPx": 88,
+      "computedWidthPx": 88,
+      "computedButtonWidthPx": 88,
+      "matchesExpected": true
+    },
+    {
+      "testId": "chair-day-end-01a00000-0000-0000-0002-000000000002-2",
+      "ariaLabel": "Вт, конец кресла",
+      "wrapperClassName": "flex flex-col gap-1.5 min-w-0 w-[88px] shrink-0 text-xs",
+      "hasConflictingWFull": false,
+      "expectedWidthPx": 88,
+      "computedWidthPx": 88,
+      "computedButtonWidthPx": 88,
+      "matchesExpected": true
+    },
+    {
+      "testId": "chair-day-start-01a00000-0000-0000-0002-000000000002-3",
+      "ariaLabel": "Ср, начало кресла",
+      "wrapperClassName": "flex flex-col gap-1.5 min-w-0 w-[88px] shrink-0 text-xs",
+      "hasConflictingWFull": false,
+      "expectedWidthPx": 88,
+      "computedWidthPx": 88,
+      "computedButtonWidthPx": 88,
+      "matchesExpected": true
+    },
+    {
+      "testId": "chair-day-end-01a00000-0000-0000-0002-000000000002-3",
+      "ariaLabel": "Ср, конец кресла",
+      "wrapperClassName": "flex flex-col gap-1.5 min-w-0 w-[88px] shrink-0 text-xs",
+      "hasConflictingWFull": false,
+      "expectedWidthPx": 88,
+      "computedWidthPx": 88,
+      "computedButtonWidthPx": 88,
+      "matchesExpected": true
+    },
+    {
+      "testId": "chair-day-start-01a00000-0000-0000-0002-000000000002-4",
+      "ariaLabel": "Чт, начало кресла",
+      "wrapperClassName": "flex flex-col gap-1.5 min-w-0 w-[88px] shrink-0 text-xs",
+      "hasConflictingWFull": false,
+      "expectedWidthPx": 88,
+      "computedWidthPx": 88,
+      "computedButtonWidthPx": 88,
+      "matchesExpected": true
+    },
+    {
+      "testId": "chair-day-end-01a00000-0000-0000-0002-000000000002-4",
+      "ariaLabel": "Чт, конец кресла",
+      "wrapperClassName": "flex flex-col gap-1.5 min-w-0 w-[88px] shrink-0 text-xs",
+      "hasConflictingWFull": false,
+      "expectedWidthPx": 88,
+      "computedWidthPx": 88,
+      "computedButtonWidthPx": 88,
+      "matchesExpected": true
+    },
+    {
+      "testId": "chair-day-start-01a00000-0000-0000-0002-000000000002-5",
+      "ariaLabel": "Пт, начало кресла",
+      "wrapperClassName": "flex flex-col gap-1.5 min-w-0 w-[88px] shrink-0 text-xs",
+      "hasConflictingWFull": false,
+      "expectedWidthPx": 88,
+      "computedWidthPx": 88,
+      "computedButtonWidthPx": 88,
+      "matchesExpected": true
+    },
+    {
+      "testId": "chair-day-end-01a00000-0000-0000-0002-000000000002-5",
+      "ariaLabel": "Пт, конец кресла",
+      "wrapperClassName": "flex flex-col gap-1.5 min-w-0 w-[88px] shrink-0 text-xs",
+      "hasConflictingWFull": false,
+      "expectedWidthPx": 88,
+      "computedWidthPx": 88,
+      "computedButtonWidthPx": 88,
+      "matchesExpected": true
+    },
+    {
+      "testId": "chair-day-start-01a00000-0000-0000-0002-000000000002-6",
+      "ariaLabel": "Сб, начало кресла",
+      "wrapperClassName": "flex flex-col gap-1.5 min-w-0 w-[88px] shrink-0 text-xs",
+      "hasConflictingWFull": false,
+      "expectedWidthPx": 88,
+      "computedWidthPx": 88,
+      "computedButtonWidthPx": 88,
+      "matchesExpected": true
+    },
+    {
+      "testId": "chair-day-end-01a00000-0000-0000-0002-000000000002-6",
+      "ariaLabel": "Сб, конец кресла",
+      "wrapperClassName": "flex flex-col gap-1.5 min-w-0 w-[88px] shrink-0 text-xs",
+      "hasConflictingWFull": false,
+      "expectedWidthPx": 88,
+      "computedWidthPx": 88,
+      "computedButtonWidthPx": 88,
+      "matchesExpected": true
+    },
+    {
+      "testId": "chair-day-start-01a00000-0000-0000-0002-000000000003-1",
+      "ariaLabel": "Пн, начало кресла",
+      "wrapperClassName": "flex flex-col gap-1.5 min-w-0 w-[88px] shrink-0 text-xs",
+      "hasConflictingWFull": false,
+      "expectedWidthPx": 88,
+      "computedWidthPx": 88,
+      "computedButtonWidthPx": 88,
+      "matchesExpected": true
+    },
+    {
+      "testId": "chair-day-end-01a00000-0000-0000-0002-000000000003-1",
+      "ariaLabel": "Пн, конец кресла",
+      "wrapperClassName": "flex flex-col gap-1.5 min-w-0 w-[88px] shrink-0 text-xs",
+      "hasConflictingWFull": false,
+      "expectedWidthPx": 88,
+      "computedWidthPx": 88,
+      "computedButtonWidthPx": 88,
+      "matchesExpected": true
+    },
+    {
+      "testId": "chair-day-start-01a00000-0000-0000-0002-000000000003-2",
+      "ariaLabel": "Вт, начало кресла",
+      "wrapperClassName": "flex flex-col gap-1.5 min-w-0 w-[88px] shrink-0 text-xs",
+      "hasConflictingWFull": false,
+      "expectedWidthPx": 88,
+      "computedWidthPx": 88,
+      "computedButtonWidthPx": 88,
+      "matchesExpected": true
+    },
+    {
+      "testId": "chair-day-end-01a00000-0000-0000-0002-000000000003-2",
+      "ariaLabel": "Вт, конец кресла",
+      "wrapperClassName": "flex flex-col gap-1.5 min-w-0 w-[88px] shrink-0 text-xs",
+      "hasConflictingWFull": false,
+      "expectedWidthPx": 88,
+      "computedWidthPx": 88,
+      "computedButtonWidthPx": 88,
+      "matchesExpected": true
+    },
+    {
+      "testId": "chair-day-start-01a00000-0000-0000-0002-000000000003-3",
+      "ariaLabel": "Ср, начало кресла",
+      "wrapperClassName": "flex flex-col gap-1.5 min-w-0 w-[88px] shrink-0 text-xs",
+      "hasConflictingWFull": false,
+      "expectedWidthPx": 88,
+      "computedWidthPx": 88,
+      "computedButtonWidthPx": 88,
+      "matchesExpected": true
+    },
+    {
+      "testId": "chair-day-end-01a00000-0000-0000-0002-000000000003-3",
+      "ariaLabel": "Ср, конец кресла",
+      "wrapperClassName": "flex flex-col gap-1.5 min-w-0 w-[88px] shrink-0 text-xs",
+      "hasConflictingWFull": false,
+      "expectedWidthPx": 88,
+      "computedWidthPx": 88,
+      "computedButtonWidthPx": 88,
+      "matchesExpected": true
+    },
+    {
+      "testId": "chair-day-start-01a00000-0000-0000-0002-000000000003-4",
+      "ariaLabel": "Чт, начало кресла",
+      "wrapperClassName": "flex flex-col gap-1.5 min-w-0 w-[88px] shrink-0 text-xs",
+      "hasConflictingWFull": false,
+      "expectedWidthPx": 88,
+      "computedWidthPx": 88,
+      "computedButtonWidthPx": 88,
+      "matchesExpected": true
+    },
+    {
+      "testId": "chair-day-end-01a00000-0000-0000-0002-000000000003-4",
+      "ariaLabel": "Чт, конец кресла",
+      "wrapperClassName": "flex flex-col gap-1.5 min-w-0 w-[88px] shrink-0 text-xs",
+      "hasConflictingWFull": false,
+      "expectedWidthPx": 88,
+      "computedWidthPx": 88,
+      "computedButtonWidthPx": 88,
+      "matchesExpected": true
+    },
+    {
+      "testId": "chair-day-start-01a00000-0000-0000-0002-000000000003-5",
+      "ariaLabel": "Пт, начало кресла",
+      "wrapperClassName": "flex flex-col gap-1.5 min-w-0 w-[88px] shrink-0 text-xs",
+      "hasConflictingWFull": false,
+      "expectedWidthPx": 88,
+      "computedWidthPx": 88,
+      "computedButtonWidthPx": 88,
+      "matchesExpected": true
+    },
+    {
+      "testId": "chair-day-end-01a00000-0000-0000-0002-000000000003-5",
+      "ariaLabel": "Пт, конец кресла",
+      "wrapperClassName": "flex flex-col gap-1.5 min-w-0 w-[88px] shrink-0 text-xs",
+      "hasConflictingWFull": false,
+      "expectedWidthPx": 88,
+      "computedWidthPx": 88,
+      "computedButtonWidthPx": 88,
+      "matchesExpected": true
+    },
+    {
+      "testId": "chair-day-start-01a00000-0000-0000-0002-000000000003-6",
+      "ariaLabel": "Сб, начало кресла",
+      "wrapperClassName": "flex flex-col gap-1.5 min-w-0 w-[88px] shrink-0 text-xs",
+      "hasConflictingWFull": false,
+      "expectedWidthPx": 88,
+      "computedWidthPx": 88,
+      "computedButtonWidthPx": 88,
+      "matchesExpected": true
+    },
+    {
+      "testId": "chair-day-end-01a00000-0000-0000-0002-000000000003-6",
+      "ariaLabel": "Сб, конец кресла",
+      "wrapperClassName": "flex flex-col gap-1.5 min-w-0 w-[88px] shrink-0 text-xs",
+      "hasConflictingWFull": false,
+      "expectedWidthPx": 88,
+      "computedWidthPx": 88,
+      "computedButtonWidthPx": 88,
+      "matchesExpected": true
+    }
+  ],
+  "consoleErrors": [],
+  "pageErrors": [],
+  "http4xx5xx": []
+}

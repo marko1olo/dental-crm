@@ -13,6 +13,12 @@ export interface ExecutiveAnalyticsKpiGridProps {
 	readonly data: ClinicAnalyticsSSOT;
 }
 
+const RU_PCT_FORMATTER = new Intl.NumberFormat("ru-RU", { maximumFractionDigits: 1 });
+
+export function formatRuPercent(value: number): string {
+	return `${RU_PCT_FORMATTER.format(Number.isFinite(value) ? value : 0)}%`;
+}
+
 export const ExecutiveAnalyticsKpiGrid: React.FC<ExecutiveAnalyticsKpiGridProps> = ({ data }) => {
 	const chairBadgeClass =
 		data.chairOccupancyStatus === "optimal"
@@ -29,11 +35,13 @@ export const ExecutiveAnalyticsKpiGrid: React.FC<ExecutiveAnalyticsKpiGridProps>
 				: "Резерв";
 
 	const rebookingBadgeClass =
-		data.rebookingStatus === "healthy"
-			? "studio-badge-norm-optimal"
-			: data.rebookingStatus === "warning"
-				? "studio-badge-norm-reserve"
-				: "studio-badge-norm-overload";
+		data.rebookingRatePercent <= 0
+			? "bg-[var(--paper)] border border-[var(--line)] text-[var(--ink-muted)]"
+			: data.rebookingStatus === "healthy"
+				? "studio-badge-norm-optimal"
+				: data.rebookingStatus === "warning"
+					? "studio-badge-norm-reserve"
+					: "studio-badge-norm-overload";
 
 	return (
 		<section
@@ -73,7 +81,7 @@ export const ExecutiveAnalyticsKpiGrid: React.FC<ExecutiveAnalyticsKpiGridProps>
 						</span>
 					</div>
 					<div className="studio-kpi-value mb-2">
-						{data.chairOccupancyPercent}%
+						{formatRuPercent(data.chairOccupancyPercent)}
 					</div>
 				</div>
 				<div>
@@ -99,8 +107,8 @@ export const ExecutiveAnalyticsKpiGrid: React.FC<ExecutiveAnalyticsKpiGridProps>
 						</span>
 						<span className={`text-[11px] font-semibold px-2 py-0.5 rounded-md ${rebookingBadgeClass}`}>
 							{data.rebookingStatus === "healthy"
-								? `✓ Возврат ${data.rebookingRatePercent}%`
-								: `Возврат ${data.rebookingRatePercent}%`}
+								? `✓ Возврат ${formatRuPercent(data.rebookingRatePercent)}`
+								: `Возврат ${formatRuPercent(data.rebookingRatePercent)}`}
 						</span>
 					</div>
 					<div className="studio-kpi-value mb-2">

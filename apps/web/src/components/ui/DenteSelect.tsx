@@ -2,6 +2,7 @@ import React, { useCallback, useEffect, useId, useLayoutEffect, useMemo, useRef,
 import { createPortal } from "react-dom";
 import { Check, ChevronDown, Search } from "lucide-react";
 import { OVERLAY_PRIORITY, pushModalBackHandler } from "../../native/mobile/modalBackStack";
+import { hasExplicitBaseWidth } from "./DenteInput";
 import "./uiPrimitives.css";
 
 export interface DenteSelectOption {
@@ -298,8 +299,10 @@ export const DenteSelect: React.FC<DenteSelectProps> = ({
 			</div>
 		) : null;
 
+	const wrapperWidthClass = hasExplicitBaseWidth(className) ? "" : "w-full";
+
 	return (
-		<div className={`flex flex-col gap-1.5 min-w-0 w-full ${className}`}>
+		<div className={`flex flex-col gap-1.5 min-w-0 ${wrapperWidthClass} ${className}`.replace(/\s+/g, " ").trim()}>
 			{label ? (
 				<label
 					htmlFor={triggerId}

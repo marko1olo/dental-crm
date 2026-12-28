@@ -13,12 +13,16 @@
 .studio-overlay {
 	position: fixed;
 	inset: 0;
+	width: 100vw;
+	height: 100vh;
+	height: 100dvh;
+	max-height: none;
 	z-index: var(--z-studio, 100);
 	display: flex;
 	flex-direction: column;
 	align-items: center;
 	justify-content: center;
-	background: #020617;
+	background: rgba(2, 6, 23, 0.72);
 	overflow-y: auto;
 	overflow-x: clip;
 	padding: 0.75rem 1rem;
@@ -41,8 +45,8 @@
 	transition: transform 0.2s cubic-bezier(0.16, 1, 0.3, 1);
 }
 
-/* 2. НА ТЕЛЕФОНАХ (APPLE HIG BOTTOM SHEET <= 640px) */
-@media (max-width: 640px) {
+/* 2. НА ТЕЛЕФОНАХ (APPLE HIG BOTTOM SHEET <= 767.98px) */
+@media (max-width: 767.98px) {
 	.studio-overlay {
 		padding: 0;
 		justify-content: flex-end;
@@ -57,7 +61,7 @@
 		border-right: none;
 		margin: auto 0 0 0;
 		max-height: 88dvh;
-		overflow-x: clip;
+		overflow: hidden;
 	}
 
 	.studio-drag-handle {
@@ -80,7 +84,7 @@
 	}
 }
 
-@media (min-width: 641px) {
+@media (min-width: 768px) {
 	.studio-drag-handle {
 		display: none;
 	}

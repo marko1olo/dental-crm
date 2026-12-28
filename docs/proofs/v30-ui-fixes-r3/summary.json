@@ -1,0 +1,922 @@
+{
+  "capturedAt": "2026-12-28T16:55:15.165Z",
+  "baseUrl": "http://127.0.0.1:5173",
+  "outDir": "docs/proofs/v30-ui-fixes-r3",
+  "md5Pairs": {
+    "execLightDarkPcDiff": true,
+    "execLightDarkMobDiff": true,
+    "medLegalLightDarkPcDiff": true,
+    "medLegalLightDarkMobDiff": true
+  },
+  "shots": [
+    {
+      "file": "docs/proofs/v30-ui-fixes-r3/01_exec_analytics_pc_light_1440x900.png",
+      "screen": "ExecutiveAnalyticsStudio",
+      "state": "pc_light",
+      "viewport": {
+        "width": 1440,
+        "height": 900
+      },
+      "theme": "light",
+      "sizeBytes": 174783,
+      "md5": "17af484aef40889ee282a9c7448e2e5b",
+      "xOverflow": 0,
+      "pCTA": 1,
+      "backgroundCoveredPrimaryCta": 1,
+      "ellipsisCount": 0,
+      "xrayBlockers": [],
+      "xrayBlockerCount": 0,
+      "xrayWarnings": 0,
+      "checks": {
+        "overlayParentTag": "BODY",
+        "viewportH": 900,
+        "overlayRect": {
+          "top": 0,
+          "bottom": 900,
+          "h": 900,
+          "w": 1440
+        },
+        "boxRect": {
+          "top": 54,
+          "bottom": 846,
+          "h": 792
+        },
+        "footerRect": {
+          "top": 781,
+          "bottom": 845,
+          "h": 64
+        },
+        "totalPeriodTablists": 2,
+        "visiblePeriodTablists": 1,
+        "desktopWrapperDisplay": "flex",
+        "pdfVisibleText": "Скачать PDF",
+        "pdfWidth": 112,
+        "pdfClipped": false,
+        "pdfAriaLabel": "Скачать управленческий отчёт в PDF",
+        "modalPrimaryCta": 1,
+        "footerOverflow": 0,
+        "pctStrings": [
+          "66,9%",
+          "42,5%",
+          "26,4%",
+          "28,9%",
+          "18,2%",
+          "6,9%",
+          "41,4%",
+          "30,2%",
+          "25,7%",
+          "2,6%"
+        ],
+        "hourStrings": []
+      },
+      "consoleErrors": [],
+      "pageErrors": [],
+      "http4xx5xx": []
+    },
+    {
+      "file": "docs/proofs/v30-ui-fixes-r3/01_exec_analytics_pc_dark_1440x900.png",
+      "screen": "ExecutiveAnalyticsStudio",
+      "state": "pc_dark",
+      "viewport": {
+        "width": 1440,
+        "height": 900
+      },
+      "theme": "dark",
+      "sizeBytes": 171449,
+      "md5": "175f26fde8670f93df966d26821b4b66",
+      "xOverflow": 0,
+      "pCTA": 1,
+      "backgroundCoveredPrimaryCta": 1,
+      "ellipsisCount": 0,
+      "xrayBlockers": [],
+      "xrayBlockerCount": 0,
+      "xrayWarnings": 0,
+      "checks": {
+        "overlayParentTag": "BODY",
+        "viewportH": 900,
+        "overlayRect": {
+          "top": 0,
+          "bottom": 900,
+          "h": 900,
+          "w": 1440
+        },
+        "boxRect": {
+          "top": 54,
+          "bottom": 846,
+          "h": 792
+        },
+        "footerRect": {
+          "top": 781,
+          "bottom": 845,
+          "h": 64
+        },
+        "totalPeriodTablists": 2,
+        "visiblePeriodTablists": 1,
+        "desktopWrapperDisplay": "flex",
+        "pdfVisibleText": "Скачать PDF",
+        "pdfWidth": 112,
+        "pdfClipped": false,
+        "pdfAriaLabel": "Скачать управленческий отчёт в PDF",
+        "modalPrimaryCta": 1,
+        "footerOverflow": 0,
+        "pctStrings": [
+          "66,9%",
+          "42,5%",
+          "26,4%",
+          "28,9%",
+          "18,2%",
+          "6,9%",
+          "41,4%",
+          "30,2%",
+          "25,7%",
+          "2,6%"
+        ],
+        "hourStrings": []
+      },
+      "consoleErrors": [],
+      "pageErrors": [],
+      "http4xx5xx": []
+    },
+    {
+      "file": "docs/proofs/v30-ui-fixes-r3/01_exec_analytics_mobile_light_390x844.png",
+      "screen": "ExecutiveAnalyticsStudio",
+      "state": "mobile_light",
+      "viewport": {
+        "width": 390,
+        "height": 844
+      },
+      "theme": "light",
+      "sizeBytes": 125809,
+      "md5": "55ba14f5e3d6d1d7e2cbb0e41674089a",
+      "xOverflow": 0,
+      "pCTA": 1,
+      "backgroundCoveredPrimaryCta": 1,
+      "ellipsisCount": 0,
+      "xrayBlockers": [
+        {
+          "code": "HEADER_STACK_OVERFLOW",
+          "message": "[390x844_light] Многоэтажная шапка сверху 175px (лимит <= 125px).",
+          "hint": "Сверху экрана нагромождено >=3 этажей шапок/фильтров (>195px ПК / >125px Mobile), съедающих рабочее пространство. Сожми верхнюю зону до <=2 чистых строк с ровным ритмом и воздухом."
+        }
+      ],
+      "xrayBlockerCount": 1,
+      "xrayWarnings": 0,
+      "checks": {
+        "overlayParentTag": "BODY",
+        "viewportH": 844,
+        "overlayRect": {
+          "top": 0,
+          "bottom": 844,
+          "h": 844,
+          "w": 390
+        },
+        "boxRect": {
+          "top": 101,
+          "bottom": 844,
+          "h": 743
+        },
+        "footerRect": {
+          "top": 779,
+          "bottom": 844,
+          "h": 65
+        },
+        "totalPeriodTablists": 2,
+        "visiblePeriodTablists": 1,
+        "desktopWrapperDisplay": "none",
+        "pdfVisibleText": "PDF",
+        "pdfWidth": 75,
+        "pdfClipped": false,
+        "pdfAriaLabel": "Скачать управленческий отчёт в PDF",
+        "modalPrimaryCta": 1,
+        "footerOverflow": 0,
+        "pctStrings": [
+          "66,9%",
+          "42,5%",
+          "26,4%",
+          "41,4%",
+          "30,2%",
+          "28,9%",
+          "25,7%",
+          "18,2%",
+          "6,9%",
+          "2,6%"
+        ],
+        "hourStrings": []
+      },
+      "consoleErrors": [],
+      "pageErrors": [],
+      "http4xx5xx": []
+    },
+    {
+      "file": "docs/proofs/v30-ui-fixes-r3/01_exec_analytics_mobile_dark_390x844.png",
+      "screen": "ExecutiveAnalyticsStudio",
+      "state": "mobile_dark",
+      "viewport": {
+        "width": 390,
+        "height": 844
+      },
+      "theme": "dark",
+      "sizeBytes": 126725,
+      "md5": "1e2e3f0514334373f331f6401f8bbc43",
+      "xOverflow": 0,
+      "pCTA": 1,
+      "backgroundCoveredPrimaryCta": 1,
+      "ellipsisCount": 0,
+      "xrayBlockers": [
+        {
+          "code": "HEADER_STACK_OVERFLOW",
+          "message": "[390x844_dark] Многоэтажная шапка сверху 175px (лимит <= 125px).",
+          "hint": "Сверху экрана нагромождено >=3 этажей шапок/фильтров (>195px ПК / >125px Mobile), съедающих рабочее пространство. Сожми верхнюю зону до <=2 чистых строк с ровным ритмом и воздухом."
+        }
+      ],
+      "xrayBlockerCount": 1,
+      "xrayWarnings": 0,
+      "checks": {
+        "overlayParentTag": "BODY",
+        "viewportH": 844,
+        "overlayRect": {
+          "top": 0,
+          "bottom": 844,
+          "h": 844,
+          "w": 390
+        },
+        "boxRect": {
+          "top": 101,
+          "bottom": 844,
+          "h": 743
+        },
+        "footerRect": {
+          "top": 779,
+          "bottom": 844,
+          "h": 65
+        },
+        "totalPeriodTablists": 2,
+        "visiblePeriodTablists": 1,
+        "desktopWrapperDisplay": "none",
+        "pdfVisibleText": "PDF",
+        "pdfWidth": 75,
+        "pdfClipped": false,
+        "pdfAriaLabel": "Скачать управленческий отчёт в PDF",
+        "modalPrimaryCta": 1,
+        "footerOverflow": 0,
+        "pctStrings": [
+          "66,9%",
+          "42,5%",
+          "26,4%",
+          "41,4%",
+          "30,2%",
+          "28,9%",
+          "25,7%",
+          "18,2%",
+          "6,9%",
+          "2,6%"
+        ],
+        "hourStrings": []
+      },
+      "consoleErrors": [],
+      "pageErrors": [],
+      "http4xx5xx": []
+    },
+    {
+      "file": "docs/proofs/v30-ui-fixes-r3/02_medlegal_risks_pc_light_1440x900.png",
+      "screen": "MedLegalRisksTab",
+      "state": "pc_light",
+      "viewport": {
+        "width": 1440,
+        "height": 900
+      },
+      "theme": "light",
+      "sizeBytes": 128313,
+      "md5": "397dfcbf01f88dffef1d768ca34f0e88",
+      "xOverflow": 0,
+      "pCTA": 1,
+      "backgroundCoveredPrimaryCta": 0,
+      "ellipsisCount": 0,
+      "xrayBlockers": [],
+      "xrayBlockerCount": 0,
+      "xrayWarnings": 0,
+      "checks": {
+        "ruDateText": "28.12.2026",
+        "isRuDateFormat": true,
+        "tablistOverflow": 0,
+        "checkShiftBtnHeight": 36,
+        "mobileTabSelectHeight": 0,
+        "openCardBtns": 8,
+        "tabs": [
+          {
+            "ariaLabel": "Риски смены",
+            "visibleText": "Риски смены",
+            "width": 221,
+            "height": 32,
+            "scrollOverflow": 0
+          },
+          {
+            "ariaLabel": "Сейф и копии",
+            "visibleText": "Сейф и копии",
+            "width": 221,
+            "height": 32,
+            "scrollOverflow": 0
+          },
+          {
+            "ariaLabel": null,
+            "visibleText": "Гарантии",
+            "width": 221,
+            "height": 32,
+            "scrollOverflow": 0
+          },
+          {
+            "ariaLabel": "Налоги и очереди",
+            "visibleText": "Налоги и очереди",
+            "width": 221,
+            "height": 32,
+            "scrollOverflow": 0
+          },
+          {
+            "ariaLabel": "Защита данных",
+            "visibleText": "Защита данных",
+            "width": 221,
+            "height": 32,
+            "scrollOverflow": 0
+          }
+        ]
+      },
+      "consoleErrors": [],
+      "pageErrors": [],
+      "http4xx5xx": []
+    },
+    {
+      "file": "docs/proofs/v30-ui-fixes-r3/02_medlegal_risks_pc_dark_1440x900.png",
+      "screen": "MedLegalRisksTab",
+      "state": "pc_dark",
+      "viewport": {
+        "width": 1440,
+        "height": 900
+      },
+      "theme": "dark",
+      "sizeBytes": 128725,
+      "md5": "b3435ea4823c5321bebb5c41d3b5a3b8",
+      "xOverflow": 0,
+      "pCTA": 1,
+      "backgroundCoveredPrimaryCta": 0,
+      "ellipsisCount": 0,
+      "xrayBlockers": [],
+      "xrayBlockerCount": 0,
+      "xrayWarnings": 0,
+      "checks": {
+        "ruDateText": "28.12.2026",
+        "isRuDateFormat": true,
+        "tablistOverflow": 0,
+        "checkShiftBtnHeight": 36,
+        "mobileTabSelectHeight": 0,
+        "openCardBtns": 8,
+        "tabs": [
+          {
+            "ariaLabel": "Риски смены",
+            "visibleText": "Риски смены",
+            "width": 221,
+            "height": 32,
+            "scrollOverflow": 0
+          },
+          {
+            "ariaLabel": "Сейф и копии",
+            "visibleText": "Сейф и копии",
+            "width": 221,
+            "height": 32,
+            "scrollOverflow": 0
+          },
+          {
+            "ariaLabel": null,
+            "visibleText": "Гарантии",
+            "width": 221,
+            "height": 32,
+            "scrollOverflow": 0
+          },
+          {
+            "ariaLabel": "Налоги и очереди",
+            "visibleText": "Налоги и очереди",
+            "width": 221,
+            "height": 32,
+            "scrollOverflow": 0
+          },
+          {
+            "ariaLabel": "Защита данных",
+            "visibleText": "Защита данных",
+            "width": 221,
+            "height": 32,
+            "scrollOverflow": 0
+          }
+        ]
+      },
+      "consoleErrors": [],
+      "pageErrors": [],
+      "http4xx5xx": []
+    },
+    {
+      "file": "docs/proofs/v30-ui-fixes-r3/02_medlegal_risks_mobile_light_390x844.png",
+      "screen": "MedLegalRisksTab",
+      "state": "mobile_light",
+      "viewport": {
+        "width": 390,
+        "height": 844
+      },
+      "theme": "light",
+      "sizeBytes": 162568,
+      "md5": "2edd7f18b65470f58246845e2eaff4ea",
+      "xOverflow": 0,
+      "pCTA": 1,
+      "backgroundCoveredPrimaryCta": 0,
+      "ellipsisCount": 0,
+      "xrayBlockers": [],
+      "xrayBlockerCount": 0,
+      "xrayWarnings": 0,
+      "checks": {
+        "ruDateText": "28.12.2026",
+        "isRuDateFormat": true,
+        "tablistOverflow": 0,
+        "checkShiftBtnHeight": 44,
+        "mobileTabSelectHeight": 44,
+        "openCardBtns": 8,
+        "tabs": [
+          {
+            "ariaLabel": "Риски смены",
+            "visibleText": "Риски",
+            "width": 0,
+            "height": 0,
+            "scrollOverflow": 0
+          },
+          {
+            "ariaLabel": "Сейф и копии",
+            "visibleText": "Сейф",
+            "width": 0,
+            "height": 0,
+            "scrollOverflow": 0
+          },
+          {
+            "ariaLabel": null,
+            "visibleText": "Гарантии",
+            "width": 0,
+            "height": 0,
+            "scrollOverflow": 0
+          },
+          {
+            "ariaLabel": "Налоги и очереди",
+            "visibleText": "Налоги",
+            "width": 0,
+            "height": 0,
+            "scrollOverflow": 0
+          },
+          {
+            "ariaLabel": "Защита данных",
+            "visibleText": "Данные",
+            "width": 0,
+            "height": 0,
+            "scrollOverflow": 0
+          }
+        ]
+      },
+      "consoleErrors": [],
+      "pageErrors": [],
+      "http4xx5xx": []
+    },
+    {
+      "file": "docs/proofs/v30-ui-fixes-r3/02_medlegal_risks_mobile_dark_390x844.png",
+      "screen": "MedLegalRisksTab",
+      "state": "mobile_dark",
+      "viewport": {
+        "width": 390,
+        "height": 844
+      },
+      "theme": "dark",
+      "sizeBytes": 165984,
+      "md5": "bb380347c50496280b6b6e71f4ce92a2",
+      "xOverflow": 0,
+      "pCTA": 1,
+      "backgroundCoveredPrimaryCta": 0,
+      "ellipsisCount": 0,
+      "xrayBlockers": [],
+      "xrayBlockerCount": 0,
+      "xrayWarnings": 0,
+      "checks": {
+        "ruDateText": "28.12.2026",
+        "isRuDateFormat": true,
+        "tablistOverflow": 0,
+        "checkShiftBtnHeight": 44,
+        "mobileTabSelectHeight": 44,
+        "openCardBtns": 8,
+        "tabs": [
+          {
+            "ariaLabel": "Риски смены",
+            "visibleText": "Риски",
+            "width": 0,
+            "height": 0,
+            "scrollOverflow": 0
+          },
+          {
+            "ariaLabel": "Сейф и копии",
+            "visibleText": "Сейф",
+            "width": 0,
+            "height": 0,
+            "scrollOverflow": 0
+          },
+          {
+            "ariaLabel": null,
+            "visibleText": "Гарантии",
+            "width": 0,
+            "height": 0,
+            "scrollOverflow": 0
+          },
+          {
+            "ariaLabel": "Налоги и очереди",
+            "visibleText": "Налоги",
+            "width": 0,
+            "height": 0,
+            "scrollOverflow": 0
+          },
+          {
+            "ariaLabel": "Защита данных",
+            "visibleText": "Данные",
+            "width": 0,
+            "height": 0,
+            "scrollOverflow": 0
+          }
+        ]
+      },
+      "consoleErrors": [],
+      "pageErrors": [],
+      "http4xx5xx": []
+    }
+  ],
+  "denteSelectWidthCheck": {
+    "summaryCount": 3,
+    "screenshot": "docs/proofs/v30-ui-fixes-r3/03_dente_select_width_pc_light_1440x900.png",
+    "sizeBytes": 155862,
+    "md5": "d6de77a5088c4c64003468cb0562ef5d",
+    "url": "http://127.0.0.1:5173/?demo=1&role=owner#settings/clinic",
+    "totalListboxTriggers": 49,
+    "narrowDenteSelects": [
+      {
+        "testId": "chair-day-start-01a00000-0000-0000-0002-000000000001-1",
+        "ariaLabel": "Пн, начало кресла",
+        "wrapperClassName": "flex flex-col gap-1.5 min-w-0 w-[88px] shrink-0 text-xs",
+        "hasConflictingWFull": false,
+        "expectedWidthPx": 88,
+        "computedWidthPx": 88,
+        "computedButtonWidthPx": 88,
+        "matchesExpected": true
+      },
+      {
+        "testId": "chair-day-end-01a00000-0000-0000-0002-000000000001-1",
+        "ariaLabel": "Пн, конец кресла",
+        "wrapperClassName": "flex flex-col gap-1.5 min-w-0 w-[88px] shrink-0 text-xs",
+        "hasConflictingWFull": false,
+        "expectedWidthPx": 88,
+        "computedWidthPx": 88,
+        "computedButtonWidthPx": 88,
+        "matchesExpected": true
+      },
+      {
+        "testId": "chair-day-start-01a00000-0000-0000-0002-000000000001-2",
+        "ariaLabel": "Вт, начало кресла",
+        "wrapperClassName": "flex flex-col gap-1.5 min-w-0 w-[88px] shrink-0 text-xs",
+        "hasConflictingWFull": false,
+        "expectedWidthPx": 88,
+        "computedWidthPx": 88,
+        "computedButtonWidthPx": 88,
+        "matchesExpected": true
+      },
+      {
+        "testId": "chair-day-end-01a00000-0000-0000-0002-000000000001-2",
+        "ariaLabel": "Вт, конец кресла",
+        "wrapperClassName": "flex flex-col gap-1.5 min-w-0 w-[88px] shrink-0 text-xs",
+        "hasConflictingWFull": false,
+        "expectedWidthPx": 88,
+        "computedWidthPx": 88,
+        "computedButtonWidthPx": 88,
+        "matchesExpected": true
+      },
+      {
+        "testId": "chair-day-start-01a00000-0000-0000-0002-000000000001-3",
+        "ariaLabel": "Ср, начало кресла",
+        "wrapperClassName": "flex flex-col gap-1.5 min-w-0 w-[88px] shrink-0 text-xs",
+        "hasConflictingWFull": false,
+        "expectedWidthPx": 88,
+        "computedWidthPx": 88,
+        "computedButtonWidthPx": 88,
+        "matchesExpected": true
+      },
+      {
+        "testId": "chair-day-end-01a00000-0000-0000-0002-000000000001-3",
+        "ariaLabel": "Ср, конец кресла",
+        "wrapperClassName": "flex flex-col gap-1.5 min-w-0 w-[88px] shrink-0 text-xs",
+        "hasConflictingWFull": false,
+        "expectedWidthPx": 88,
+        "computedWidthPx": 88,
+        "computedButtonWidthPx": 88,
+        "matchesExpected": true
+      },
+      {
+        "testId": "chair-day-start-01a00000-0000-0000-0002-000000000001-4",
+        "ariaLabel": "Чт, начало кресла",
+        "wrapperClassName": "flex flex-col gap-1.5 min-w-0 w-[88px] shrink-0 text-xs",
+        "hasConflictingWFull": false,
+        "expectedWidthPx": 88,
+        "computedWidthPx": 88,
+        "computedButtonWidthPx": 88,
+        "matchesExpected": true
+      },
+      {
+        "testId": "chair-day-end-01a00000-0000-0000-0002-000000000001-4",
+        "ariaLabel": "Чт, конец кресла",
+        "wrapperClassName": "flex flex-col gap-1.5 min-w-0 w-[88px] shrink-0 text-xs",
+        "hasConflictingWFull": false,
+        "expectedWidthPx": 88,
+        "computedWidthPx": 88,
+        "computedButtonWidthPx": 88,
+        "matchesExpected": true
+      },
+      {
+        "testId": "chair-day-start-01a00000-0000-0000-0002-000000000001-5",
+        "ariaLabel": "Пт, начало кресла",
+        "wrapperClassName": "flex flex-col gap-1.5 min-w-0 w-[88px] shrink-0 text-xs",
+        "hasConflictingWFull": false,
+        "expectedWidthPx": 88,
+        "computedWidthPx": 88,
+        "computedButtonWidthPx": 88,
+        "matchesExpected": true
+      },
+      {
+        "testId": "chair-day-end-01a00000-0000-0000-0002-000000000001-5",
+        "ariaLabel": "Пт, конец кресла",
+        "wrapperClassName": "flex flex-col gap-1.5 min-w-0 w-[88px] shrink-0 text-xs",
+        "hasConflictingWFull": false,
+        "expectedWidthPx": 88,
+        "computedWidthPx": 88,
+        "computedButtonWidthPx": 88,
+        "matchesExpected": true
+      },
+      {
+        "testId": "chair-day-start-01a00000-0000-0000-0002-000000000001-6",
+        "ariaLabel": "Сб, начало кресла",
+        "wrapperClassName": "flex flex-col gap-1.5 min-w-0 w-[88px] shrink-0 text-xs",
+        "hasConflictingWFull": false,
+        "expectedWidthPx": 88,
+        "computedWidthPx": 88,
+        "computedButtonWidthPx": 88,
+        "matchesExpected": true
+      },
+      {
+        "testId": "chair-day-end-01a00000-0000-0000-0002-000000000001-6",
+        "ariaLabel": "Сб, конец кресла",
+        "wrapperClassName": "flex flex-col gap-1.5 min-w-0 w-[88px] shrink-0 text-xs",
+        "hasConflictingWFull": false,
+        "expectedWidthPx": 88,
+        "computedWidthPx": 88,
+        "computedButtonWidthPx": 88,
+        "matchesExpected": true
+      },
+      {
+        "testId": "chair-day-start-01a00000-0000-0000-0002-000000000002-1",
+        "ariaLabel": "Пн, начало кресла",
+        "wrapperClassName": "flex flex-col gap-1.5 min-w-0 w-[88px] shrink-0 text-xs",
+        "hasConflictingWFull": false,
+        "expectedWidthPx": 88,
+        "computedWidthPx": 88,
+        "computedButtonWidthPx": 88,
+        "matchesExpected": true
+      },
+      {
+        "testId": "chair-day-end-01a00000-0000-0000-0002-000000000002-1",
+        "ariaLabel": "Пн, конец кресла",
+        "wrapperClassName": "flex flex-col gap-1.5 min-w-0 w-[88px] shrink-0 text-xs",
+        "hasConflictingWFull": false,
+        "expectedWidthPx": 88,
+        "computedWidthPx": 88,
+        "computedButtonWidthPx": 88,
+        "matchesExpected": true
+      },
+      {
+        "testId": "chair-day-start-01a00000-0000-0000-0002-000000000002-2",
+        "ariaLabel": "Вт, начало кресла",
+        "wrapperClassName": "flex flex-col gap-1.5 min-w-0 w-[88px] shrink-0 text-xs",
+        "hasConflictingWFull": false,
+        "expectedWidthPx": 88,
+        "computedWidthPx": 88,
+        "computedButtonWidthPx": 88,
+        "matchesExpected": true
+      },
+      {
+        "testId": "chair-day-end-01a00000-0000-0000-0002-000000000002-2",
+        "ariaLabel": "Вт, конец кресла",
+        "wrapperClassName": "flex flex-col gap-1.5 min-w-0 w-[88px] shrink-0 text-xs",
+        "hasConflictingWFull": false,
+        "expectedWidthPx": 88,
+        "computedWidthPx": 88,
+        "computedButtonWidthPx": 88,
+        "matchesExpected": true
+      },
+      {
+        "testId": "chair-day-start-01a00000-0000-0000-0002-000000000002-3",
+        "ariaLabel": "Ср, начало кресла",
+        "wrapperClassName": "flex flex-col gap-1.5 min-w-0 w-[88px] shrink-0 text-xs",
+        "hasConflictingWFull": false,
+        "expectedWidthPx": 88,
+        "computedWidthPx": 88,
+        "computedButtonWidthPx": 88,
+        "matchesExpected": true
+      },
+      {
+        "testId": "chair-day-end-01a00000-0000-0000-0002-000000000002-3",
+        "ariaLabel": "Ср, конец кресла",
+        "wrapperClassName": "flex flex-col gap-1.5 min-w-0 w-[88px] shrink-0 text-xs",
+        "hasConflictingWFull": false,
+        "expectedWidthPx": 88,
+        "computedWidthPx": 88,
+        "computedButtonWidthPx": 88,
+        "matchesExpected": true
+      },
+      {
+        "testId": "chair-day-start-01a00000-0000-0000-0002-000000000002-4",
+        "ariaLabel": "Чт, начало кресла",
+        "wrapperClassName": "flex flex-col gap-1.5 min-w-0 w-[88px] shrink-0 text-xs",
+        "hasConflictingWFull": false,
+        "expectedWidthPx": 88,
+        "computedWidthPx": 88,
+        "computedButtonWidthPx": 88,
+        "matchesExpected": true
+      },
+      {
+        "testId": "chair-day-end-01a00000-0000-0000-0002-000000000002-4",
+        "ariaLabel": "Чт, конец кресла",
+        "wrapperClassName": "flex flex-col gap-1.5 min-w-0 w-[88px] shrink-0 text-xs",
+        "hasConflictingWFull": false,
+        "expectedWidthPx": 88,
+        "computedWidthPx": 88,
+        "computedButtonWidthPx": 88,
+        "matchesExpected": true
+      },
+      {
+        "testId": "chair-day-start-01a00000-0000-0000-0002-000000000002-5",
+        "ariaLabel": "Пт, начало кресла",
+        "wrapperClassName": "flex flex-col gap-1.5 min-w-0 w-[88px] shrink-0 text-xs",
+        "hasConflictingWFull": false,
+        "expectedWidthPx": 88,
+        "computedWidthPx": 88,
+        "computedButtonWidthPx": 88,
+        "matchesExpected": true
+      },
+      {
+        "testId": "chair-day-end-01a00000-0000-0000-0002-000000000002-5",
+        "ariaLabel": "Пт, конец кресла",
+        "wrapperClassName": "flex flex-col gap-1.5 min-w-0 w-[88px] shrink-0 text-xs",
+        "hasConflictingWFull": false,
+        "expectedWidthPx": 88,
+        "computedWidthPx": 88,
+        "computedButtonWidthPx": 88,
+        "matchesExpected": true
+      },
+      {
+        "testId": "chair-day-start-01a00000-0000-0000-0002-000000000002-6",
+        "ariaLabel": "Сб, начало кресла",
+        "wrapperClassName": "flex flex-col gap-1.5 min-w-0 w-[88px] shrink-0 text-xs",
+        "hasConflictingWFull": false,
+        "expectedWidthPx": 88,
+        "computedWidthPx": 88,
+        "computedButtonWidthPx": 88,
+        "matchesExpected": true
+      },
+      {
+        "testId": "chair-day-end-01a00000-0000-0000-0002-000000000002-6",
+        "ariaLabel": "Сб, конец кресла",
+        "wrapperClassName": "flex flex-col gap-1.5 min-w-0 w-[88px] shrink-0 text-xs",
+        "hasConflictingWFull": false,
+        "expectedWidthPx": 88,
+        "computedWidthPx": 88,
+        "computedButtonWidthPx": 88,
+        "matchesExpected": true
+      },
+      {
+        "testId": "chair-day-start-01a00000-0000-0000-0002-000000000003-1",
+        "ariaLabel": "Пн, начало кресла",
+        "wrapperClassName": "flex flex-col gap-1.5 min-w-0 w-[88px] shrink-0 text-xs",
+        "hasConflictingWFull": false,
+        "expectedWidthPx": 88,
+        "computedWidthPx": 88,
+        "computedButtonWidthPx": 88,
+        "matchesExpected": true
+      },
+      {
+        "testId": "chair-day-end-01a00000-0000-0000-0002-000000000003-1",
+        "ariaLabel": "Пн, конец кресла",
+        "wrapperClassName": "flex flex-col gap-1.5 min-w-0 w-[88px] shrink-0 text-xs",
+        "hasConflictingWFull": false,
+        "expectedWidthPx": 88,
+        "computedWidthPx": 88,
+        "computedButtonWidthPx": 88,
+        "matchesExpected": true
+      },
+      {
+        "testId": "chair-day-start-01a00000-0000-0000-0002-000000000003-2",
+        "ariaLabel": "Вт, начало кресла",
+        "wrapperClassName": "flex flex-col gap-1.5 min-w-0 w-[88px] shrink-0 text-xs",
+        "hasConflictingWFull": false,
+        "expectedWidthPx": 88,
+        "computedWidthPx": 88,
+        "computedButtonWidthPx": 88,
+        "matchesExpected": true
+      },
+      {
+        "testId": "chair-day-end-01a00000-0000-0000-0002-000000000003-2",
+        "ariaLabel": "Вт, конец кресла",
+        "wrapperClassName": "flex flex-col gap-1.5 min-w-0 w-[88px] shrink-0 text-xs",
+        "hasConflictingWFull": false,
+        "expectedWidthPx": 88,
+        "computedWidthPx": 88,
+        "computedButtonWidthPx": 88,
+        "matchesExpected": true
+      },
+      {
+        "testId": "chair-day-start-01a00000-0000-0000-0002-000000000003-3",
+        "ariaLabel": "Ср, начало кресла",
+        "wrapperClassName": "flex flex-col gap-1.5 min-w-0 w-[88px] shrink-0 text-xs",
+        "hasConflictingWFull": false,
+        "expectedWidthPx": 88,
+        "computedWidthPx": 88,
+        "computedButtonWidthPx": 88,
+        "matchesExpected": true
+      },
+      {
+        "testId": "chair-day-end-01a00000-0000-0000-0002-000000000003-3",
+        "ariaLabel": "Ср, конец кресла",
+        "wrapperClassName": "flex flex-col gap-1.5 min-w-0 w-[88px] shrink-0 text-xs",
+        "hasConflictingWFull": false,
+        "expectedWidthPx": 88,
+        "computedWidthPx": 88,
+        "computedButtonWidthPx": 88,
+        "matchesExpected": true
+      },
+      {
+        "testId": "chair-day-start-01a00000-0000-0000-0002-000000000003-4",
+        "ariaLabel": "Чт, начало кресла",
+        "wrapperClassName": "flex flex-col gap-1.5 min-w-0 w-[88px] shrink-0 text-xs",
+        "hasConflictingWFull": false,
+        "expectedWidthPx": 88,
+        "computedWidthPx": 88,
+        "computedButtonWidthPx": 88,
+        "matchesExpected": true
+      },
+      {
+        "testId": "chair-day-end-01a00000-0000-0000-0002-000000000003-4",
+        "ariaLabel": "Чт, конец кресла",
+        "wrapperClassName": "flex flex-col gap-1.5 min-w-0 w-[88px] shrink-0 text-xs",
+        "hasConflictingWFull": false,
+        "expectedWidthPx": 88,
+        "computedWidthPx": 88,
+        "computedButtonWidthPx": 88,
+        "matchesExpected": true
+      },
+      {
+        "testId": "chair-day-start-01a00000-0000-0000-0002-000000000003-5",
+        "ariaLabel": "Пт, начало кресла",
+        "wrapperClassName": "flex flex-col gap-1.5 min-w-0 w-[88px] shrink-0 text-xs",
+        "hasConflictingWFull": false,
+        "expectedWidthPx": 88,
+        "computedWidthPx": 88,
+        "computedButtonWidthPx": 88,
+        "matchesExpected": true
+      },
+      {
+        "testId": "chair-day-end-01a00000-0000-0000-0002-000000000003-5",
+        "ariaLabel": "Пт, конец кресла",
+        "wrapperClassName": "flex flex-col gap-1.5 min-w-0 w-[88px] shrink-0 text-xs",
+        "hasConflictingWFull": false,
+        "expectedWidthPx": 88,
+        "computedWidthPx": 88,
+        "computedButtonWidthPx": 88,
+        "matchesExpected": true
+      },
+      {
+        "testId": "chair-day-start-01a00000-0000-0000-0002-000000000003-6",
+        "ariaLabel": "Сб, начало кресла",
+        "wrapperClassName": "flex flex-col gap-1.5 min-w-0 w-[88px] shrink-0 text-xs",
+        "hasConflictingWFull": false,
+        "expectedWidthPx": 88,
+        "computedWidthPx": 88,
+        "computedButtonWidthPx": 88,
+        "matchesExpected": true
+      },
+      {
+        "testId": "chair-day-end-01a00000-0000-0000-0002-000000000003-6",
+        "ariaLabel": "Сб, конец кресла",
+        "wrapperClassName": "flex flex-col gap-1.5 min-w-0 w-[88px] shrink-0 text-xs",
+        "hasConflictingWFull": false,
+        "expectedWidthPx": 88,
+        "computedWidthPx": 88,
+        "computedButtonWidthPx": 88,
+        "matchesExpected": true
+      }
+    ],
+    "consoleErrors": [],
+    "pageErrors": [],
+    "http4xx5xx": []
+  }
+}

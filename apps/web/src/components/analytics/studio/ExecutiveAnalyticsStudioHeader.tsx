@@ -49,17 +49,18 @@ export const ExecutiveAnalyticsStudioHeader: React.FC<ExecutiveAnalyticsStudioHe
 				</div>
 
 				<div className="flex items-center gap-2 shrink-0">
-					<DenteSegmented
-						options={ANALYTICS_PERIOD_OPTIONS.map((opt) => ({
-							value: opt.key,
-							label: opt.label,
-						}))}
-						value={period}
-						onChange={onPeriodChange}
-						size="sm"
-						ariaLabel="Выбор периода аналитики"
-						className="hidden sm:inline-flex"
-					/>
+					<div className="hidden sm:flex">
+						<DenteSegmented
+							options={ANALYTICS_PERIOD_OPTIONS.map((opt) => ({
+								value: opt.key,
+								label: opt.label,
+							}))}
+							value={period}
+							onChange={onPeriodChange}
+							size="sm"
+							ariaLabel="Выбор периода аналитики"
+						/>
+					</div>
 
 					<DenteButton
 						variant="ghost"

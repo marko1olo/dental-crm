@@ -73,6 +73,7 @@ export function sanitizeClinicalEvidenceItemTitle(rawTitle: string): string {
 	return rawTitle
 		.replace(/\s*\(\d+-ФЗ\)/gi, "")
 		.replace(/\s*\(ИДС\)/gi, "")
+		.replace(/Договор\s+платных\s+медуслуг/gi, "Договор на лечение")
 		.replace(/Согласие\s+о\s+применении\s+ПЭП/gi, "Согласие на электронную подпись")
 		.replace(/Согласие\s+на\s+обработку\s+ПДн/gi, "Согласие на обработку персональных данных")
 		.replace(/(?<![\p{L}\p{N}_])ПЭП(?![\p{L}\p{N}_])/gu, "электронной подписи")

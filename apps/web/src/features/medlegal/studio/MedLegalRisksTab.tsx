@@ -5,8 +5,8 @@ import {
 	DenteBadge,
 	DenteButton,
 	DenteCard,
+	DenteDateInput,
 	DenteEmptyState,
-	DenteInput,
 	DenteSelect,
 	DenteVirtualTable,
 	type DenteVirtualColumn,
@@ -169,17 +169,24 @@ export const MedLegalRisksTab: React.FC<MedLegalRisksTabProps> = ({
 		},
 	];
 
+	const incompleteVisits = digest?.incompleteVisits ?? [];
+	const tableHeightPx =
+		incompleteVisits.length > 0 && incompleteVisits.length <= 8
+			? Math.max(460, incompleteVisits.length * 168)
+			: 460;
+
 	return (
-		<div className="space-y-2.5 sm:space-y-4">
+		<div className="space-y-2 sm:space-y-3">
 			<DenteCard
-				title="Ежедневный контроль полноты документации"
-				subtitle="Незаполненные согласия и диагнозы по приёмам"
+				padding="sm"
+				title="Проверка документов за смену"
 				headerActions={
 					<DenteButton
 						type="button"
 						variant="primary"
-						size="sm"
+						size="md"
 						loading={loading}
+						className="max-md:min-h-[44px] max-md:h-11"
 						leftIcon={<RefreshCw className="w-4 h-4" />}
 						onClick={() => void loadDigest()}
 					>
@@ -187,15 +194,15 @@ export const MedLegalRisksTab: React.FC<MedLegalRisksTabProps> = ({
 					</DenteButton>
 				}
 			>
-				<div className="grid grid-cols-2 sm:grid-cols-3 gap-2.5 sm:gap-3">
-					<DenteInput
+				<div className="grid grid-cols-2 sm:grid-cols-3 gap-2 sm:gap-3">
+					<DenteDateInput
 						label="Дата приёмов"
-						type="date"
 						value={dateYmd}
-						onChange={(e) => setDateYmd(e.target.value)}
+						clinicTimezone={clinicTimezone ?? undefined}
+						onChange={setDateYmd}
 					/>
 					<DenteSelect
-						label="Порог полноты"
+						label="Полнота карты"
 						value={threshold}
 						onChange={setThreshold}
 						options={[
@@ -213,7 +220,7 @@ export const MedLegalRisksTab: React.FC<MedLegalRisksTabProps> = ({
 								</strong>
 							</span>
 							<span className="text-[var(--ink-muted)] mt-0.5">
-								Требуют дооформления:{" "}
+								Нужно заполнить:{" "}
 								<strong className="text-[var(--warn-fg)]">
 									{digest.incompleteCount}
 								</strong>
@@ -237,11 +244,59 @@ export const MedLegalRisksTab: React.FC<MedLegalRisksTabProps> = ({
 				</div>
 			) : (
 				<DenteVirtualTable<DailyDigestIncompleteVisit>
-					rows={digest?.incompleteVisits ?? []}
+					rows={incompleteVisits}
 					columns={columns}
 					getRowKey={(row) => row.visitId}
-					containerHeightPx={115}
+					containerHeightPx={tableHeightPx}
 					ariaLabel="Список приёмов с незавершённым оформлением"
+					renderMobileCard={(row) => {
+						const cleanTitles = row.missingRequiredTitlesRu.map(sanitizeClinicalEvidenceItemTitle);
+						const missingPreview =
+							cleanTitles.length === 0
+								? "Все обязательные поля заполнены"
+								: cleanTitles.length > 2
+									? `${cleanTitles.slice(0, 2).join(", ")} (+${cleanTitles.length - 2})`
+									: cleanTitles.join(", ");
+						return (
+							<div className="flex flex-col gap-1.5 min-w-0">
+								<div className="flex items-start justify-between gap-2 min-w-0">
+									<div className="min-w-0 flex-1">
+										<div className="text-sm font-semibold text-[var(--ink)] truncate">
+											{row.patientName ?? patientNameById.get(row.patientId) ?? "—"}
+										</div>
+										<div className="text-xs text-[var(--ink-muted)] truncate">
+											{row.doctorName
+												? `Врач: ${row.doctorName}`
+												: formatProfileLabelRu(row.profile)}
+										</div>
+									</div>
+									<div className="flex items-center gap-1 shrink-0">
+										<DenteBadge tone={row.scorePercent < 60 ? "danger" : "warning"} dot>
+											{row.scorePercent}%
+										</DenteBadge>
+										{row.refusalOverrideApplied ? (
+											<DenteBadge tone="success">Отказ</DenteBadge>
+										) : null}
+									</div>
+								</div>
+								<div className="text-xs text-[var(--ink-2)] leading-snug break-words">
+									{missingPreview}
+								</div>
+								{onOpenPatientCard ? (
+									<div className="flex justify-end pt-0.5">
+										<DenteButton
+											type="button"
+											variant="secondary"
+											size="sm"
+											onClick={() => onOpenPatientCard(row.patientId)}
+										>
+											Открыть карту
+										</DenteButton>
+									</div>
+								) : null}
+							</div>
+						);
+					}}
 					emptyState={
 						<DenteEmptyState
 							icon={<ShieldAlert className="w-8 h-8" />}

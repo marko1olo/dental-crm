@@ -1,6 +1,6 @@
 import React, { useEffect, useMemo, useState } from "react";
 import { ShieldCheck } from "lucide-react";
-import { DenteSegmented } from "../../../components/ui";
+import { DenteSegmented, DenteSelect } from "../../../components/ui";
 import { useAppStore } from "../../../store/appStore";
 import { canAccessMedLegalShield } from "../medlegalSchemas";
 import {
@@ -26,7 +26,20 @@ export interface MedLegalShieldStudioProps {
 	readonly initialPatientId?: string | undefined;
 	readonly initialTab?: MedLegalStudioTabId | undefined;
 	readonly onOpenPatientCard?: ((patientId: string) => void) | undefined;
+	readonly hideHeader?: boolean | undefined;
 }
+
+const MEDLEGAL_STUDIO_TABS: readonly {
+	readonly value: MedLegalStudioTabId;
+	readonly label: string;
+	readonly shortLabel?: string | undefined;
+}[] = [
+	{ value: "risks", label: "Риски смены", shortLabel: "Риски" },
+	{ value: "claims_vault", label: "Сейф и копии", shortLabel: "Сейф" },
+	{ value: "warranties", label: "Гарантии" },
+	{ value: "tax_gateways", label: "Налоги и очереди", shortLabel: "Налоги" },
+	{ value: "compliance_vkk", label: "Защита данных", shortLabel: "Данные" },
+];
 
 export const MedLegalShieldStudio: React.FC<MedLegalShieldStudioProps> = ({
 	userRole,
@@ -35,6 +48,7 @@ export const MedLegalShieldStudio: React.FC<MedLegalShieldStudioProps> = ({
 	initialPatientId,
 	initialTab = "risks",
 	onOpenPatientCard,
+	hideHeader = false,
 }) => {
 	const [activeTab, setActiveTab] = useState<MedLegalStudioTabId>(initialTab);
 	const storePatients = useAppStore((s) => s.dashboard?.patients);
@@ -55,39 +69,46 @@ export const MedLegalShieldStudio: React.FC<MedLegalShieldStudioProps> = ({
 
 	return (
 		<section
-			className="space-y-3 sm:space-y-4 min-w-0 max-md:pb-28"
+			className="space-y-2 sm:space-y-2.5 min-w-0 max-md:pb-28"
 			data-testid="medlegal-shield-studio"
 			aria-label="Юридический щит и проверки"
 		>
-			<div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-				<div className="flex items-start gap-2.5 min-w-0">
-					<div className="w-9 h-9 rounded-xl bg-[var(--teal-surface)] text-[var(--accent-text)] flex items-center justify-center shrink-0">
-						<ShieldCheck className="w-5 h-5" />
+			{hideHeader ? (
+				<h2 className="sr-only">Юридический щит и проверки</h2>
+			) : (
+				<div className="flex items-center gap-2 min-w-0">
+					<div className="w-7 h-7 rounded-lg bg-[var(--teal-surface)] text-[var(--accent-text)] flex items-center justify-center shrink-0">
+						<ShieldCheck className="w-4 h-4" />
 					</div>
-					<div className="min-w-0">
-						<h2 className="m-0 text-base sm:text-lg font-semibold text-[var(--ink)]">
-							Юридический щит и проверки
-						</h2>
-						<p className="m-0 text-xs text-[var(--ink-muted)] hidden sm:block">
-							Контроль полноты медкарт, архив проверок, гарантии, налоговые справки и защита данных
-						</p>
-					</div>
+					<h2 className="m-0 text-sm sm:text-base font-semibold text-[var(--ink)] truncate">
+						Юридический щит и проверки
+					</h2>
 				</div>
-			</div>
+			)}
 
-			<DenteSegmented<MedLegalStudioTabId>
-				value={activeTab}
-				onChange={setActiveTab}
-				fullWidth
-				className="[&>button]:max-sm:px-2 [&>button]:max-sm:text-[12px]"
-				options={[
-					{ value: "risks", label: "Риски смены", shortLabel: "Риски" },
-					{ value: "claims_vault", label: "Сейф и копии", shortLabel: "Сейф" },
-					{ value: "warranties", label: "Гарантии", shortLabel: "Гарантия" },
-					{ value: "tax_gateways", label: "Налоги и очереди", shortLabel: "Налоги" },
-					{ value: "compliance_vkk", label: "Защита данных", shortLabel: "Данные" },
-				]}
-			/>
+			<div className="hidden md:block">
+				<DenteSegmented<MedLegalStudioTabId>
+					value={activeTab}
+					onChange={setActiveTab}
+					fullWidth
+					options={MEDLEGAL_STUDIO_TABS}
+				/>
+			</div>
+			<div className="md:hidden">
+				<DenteSelect
+					testId="medlegal-mobile-tab-select"
+					ariaLabel="Раздел юридического щита"
+					value={activeTab}
+					onChange={(next) => {
+						const matched = MEDLEGAL_STUDIO_TABS.find((t) => t.value === next);
+						if (matched) setActiveTab(matched.value);
+					}}
+					options={MEDLEGAL_STUDIO_TABS.map((t) => ({
+						value: t.value,
+						label: t.label,
+					}))}
+				/>
+			</div>
 
 			{activeTab === "risks" ? (
 				<MedLegalRisksTab

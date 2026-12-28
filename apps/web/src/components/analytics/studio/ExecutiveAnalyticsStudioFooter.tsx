@@ -59,14 +59,16 @@ export const ExecutiveAnalyticsStudioFooter: React.FC<ExecutiveAnalyticsStudioFo
 						clinicalAutonomy
 						leftIcon={<FileDown className="w-4 h-4 shrink-0" />}
 						title="Скачать управленческий отчёт в PDF"
+						aria-label="Скачать управленческий отчёт в PDF"
 						data-testid="studio-export-pdf-btn"
 					>
-						<span>Скачать PDF</span>
+						<span aria-hidden="true" className="hidden sm:inline">Скачать PDF</span>
+						<span aria-hidden="true" className="sm:hidden">PDF</span>
 					</DenteButton>
 				) : null}
 
 				<span className="text-[11px] text-[var(--ink-muted)] truncate hidden md:inline">
-					Данные синхронизированы с кассой
+					Данные из кассы актуальны
 				</span>
 			</div>
 
@@ -75,6 +77,7 @@ export const ExecutiveAnalyticsStudioFooter: React.FC<ExecutiveAnalyticsStudioFo
 				size="md"
 				onClick={onExport}
 				clinicalAutonomy
+				aria-label={exportSuccess ? "Отчёт сохранён" : "Скачать отчёт"}
 				className="primary-button studio-primary-cta"
 				data-testid="studio-primary-export-btn"
 				leftIcon={
@@ -86,11 +89,11 @@ export const ExecutiveAnalyticsStudioFooter: React.FC<ExecutiveAnalyticsStudioFo
 				}
 			>
 				{exportSuccess ? (
-					<span>Отчет сохранен!</span>
+					<span>Отчёт сохранён</span>
 				) : (
 					<>
-						<span className="hidden sm:inline">Экспорт управленческого отчёта</span>
-						<span className="sm:hidden">Экспорт отчёта</span>
+						<span aria-hidden="true" className="hidden sm:inline">Скачать отчёт</span>
+						<span aria-hidden="true" className="sm:hidden">Отчёт</span>
 					</>
 				)}
 			</DenteButton>

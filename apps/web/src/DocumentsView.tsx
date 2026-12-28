@@ -5,6 +5,7 @@ import { canAccessMedLegalShield } from "./features/medlegal/medlegalSchemas";
 import { useAppSessionBridgeStore } from "./store/appSessionBridgeStore";
 import { useAppStore } from "./store/appStore";
 import { useSettingsStore } from "./store/settingsStore";
+import { navigateClinicHash } from "./router/hashRouteBus";
 import { InlinePanelLoadingFallback } from "./app/orchestratorModules/OverlayLoadingFallback";
 import { DocumentsCatalogView } from "./components/documents/DocumentsCatalogView";
 
@@ -100,6 +101,10 @@ export function DocumentsView(rawProps?: Partial<DocumentsViewProps>) {
 							userRole={effectiveRole}
 							clinicMode={clinicMode}
 							initialPatientId={activePatient?.id}
+							hideHeader
+							onOpenPatientCard={(patientId) =>
+								navigateClinicHash({ view: "patients", patientId, preserveParams: true })
+							}
 						/>
 					</Suspense>
 				</>

@@ -55,6 +55,8 @@ export interface ClinicCashflowSankeyModel {
 
 const MAX_SERVICE_SANKEY_NODES = 5;
 
+const RU_HOURS_FORMATTER = new Intl.NumberFormat("ru-RU", { maximumFractionDigits: 1 });
+
 function toPositiveBigIntKop(raw: number): bigint {
 	if (!Number.isFinite(raw) || raw <= 0) return 0n;
 	return BigInt(Math.round(raw));
@@ -407,7 +409,7 @@ export const ExecutiveAnalyticsChartsSection: React.FC<ExecutiveAnalyticsChartsS
 										<div className="flex items-center justify-between gap-2 text-[11px] text-[var(--ink-muted)] pl-7">
 											<span className="truncate">{doc.specialty}</span>
 											<span className="shrink-0 font-mono tabular-nums">
-												{visitsText} ({doc.chairHours} ч)
+												{visitsText} ({RU_HOURS_FORMATTER.format(Number.isFinite(doc.chairHours) ? doc.chairHours : 0)} ч)
 											</span>
 										</div>
 										<div className="pl-7">
