@@ -13,6 +13,8 @@ import {
 	scoutDetectedToothSchema,
 	scoutNormToWorldMm,
 	triangulateNormalOffsetFromPairedViews,
+	type CbctVlmSanityFlag,
+	type CbctVlmSanityReport,
 	type HuSamplerAtWorldMm,
 	type OpgMultimodalBatchRequestV1,
 	type ScoutDetectedTooth,
@@ -40,8 +42,24 @@ import {
 	runCascade,
 } from "./visionCascadeClient.js";
 import { sanitizeVisionClinicalText } from "./visionTypes.js";
+import {
+	buildDeidentifiedOpgPrompt,
+	buildEffectiveSanityPayload,
+	resolveOpgConfidenceScore,
+} from "./opgPassAPromptAndSanity.js";
 
 const logger = createApiLogger("opgMultimodalBatchService");
+
+export const cbctVlmSanityFlagSchema = z.enum([
+	"CONTRADICTION_NEEDS_REVIEW",
+	"LR_INVERSION_DETECTED",
+	"COORD_SCALE_UNIT_FLOAT",
+	"COORD_SCALE_MIXED_INVALID",
+	"COORD_OUT_OF_RANGE",
+	"INVALID_FDI_CODE",
+	"QUADRANT_COUNT_MISMATCH",
+	"ECHO_BANNER_MISMATCH",
+]) satisfies z.ZodType<CbctVlmSanityFlag>;
 
 export const opgMultimodalAnalysisResponseSchema = z.object({
 	findingId: z.string().uuid().nullable(),
@@ -53,6 +71,10 @@ export const opgMultimodalAnalysisResponseSchema = z.object({
 	detectedTeeth: z.array(scoutDetectedToothSchema).max(40),
 	edentulousZonesRu: z.array(z.string()),
 	clinicalSummaryRu: z.string(),
+	sanityFlags: z.array(cbctVlmSanityFlagSchema).optional(),
+	needsDoctorReview: z.boolean().optional(),
+	requiresDoctor3dMeasurement: z.literal(true).optional(),
+	sanityNotesRu: z.array(z.string()).optional(),
 	isAdvisoryOnly: z.literal(true),
 	clinicalDisclaimerRu: z.string(),
 });
@@ -106,55 +128,6 @@ const PANORAMIC_VIEW_IDS = new Set([
 	"V3_OPG_MULTIWINDOW",
 	"V3_OPG_BUCC_LING",
 ]);
-
-const vlmOpgPayloadSchema = z.object({
-	detectedTeeth: z.array(scoutDetectedToothSchema).max(40).default([]),
-	edentulousZonesRu: z.array(z.string()).max(12).default([]),
-	clinicalSummaryRu: z.string().min(1).max(1000),
-}).strict();
-
-function buildDeidentifiedOpgPrompt(req: OpgMultimodalBatchRequestV1): string {
-	const frameMeta = req.frames
-		.map(
-			(f, idx) =>
-				`0${idx + 1}:${f.viewId} (${f.jawFocus}, ${f.widthPx}x${f.heightPx}px, ${f.mmPerPx}mm/px, Z=${f.centerZMm}mm, offset=${f.offsetMm}mm, trough=${f.troughThicknessMm}mm, grid=0..1000)`,
-		)
-		.join("; ");
-	const v3Guide = [
-		"V3.1 diagnostic sheets guide (fast_4 = 01..04, deep_6 = 01..06):",
-		"- 01 V3_OPG_MULTIWINDOW: 2x2 aligned OPG windows (STD 16mm, METAL/ENDO MIP, HIGH_BONE, INVERT_NEG) sharing one 0..1000 grid.",
-		"- 02 V3_OPG_BUCC_LING: 2x2 aligned OPG slices (V2+BUCC +3.5mm, V3-LING -3.5mm, V1 MIP, SOFT_SINUS_14MM).",
-		"- 03 V3_AXIAL_ZSTACK: 4x2 axial slab stack (3.2mm) cropped to dental arch ROI.",
-		"- 04 V3_CORONAL_STACK: 2x2 isotropic coronal stack (front, premolars, molars/sinuses, distal).",
-		"- 05 V3_CROSS_SECTIONS (deep_6 only): 4x4 (16) orthogonal arch cross-sections CS#01..16 (B=buccal left, L=lingual right).",
-		"- 06 V3_ARCH_MAP (deep_6 only): 1x1 axial arch map with numbered ticks #01..16 matching sheet 05.",
-	].join("\n");
-	const extraLines: string[] = [];
-	if (req.axialLevelsMm && req.axialLevelsMm.length > 0) {
-		extraLines.push(`Axial Z levels (mm): ${req.axialLevelsMm.join(", ")}.`);
-	}
-	if (req.coronalLevelsMm && req.coronalLevelsMm.length > 0) {
-		extraLines.push(`Coronal Y levels (mm): ${req.coronalLevelsMm.join(", ")}.`);
-	}
-	if (req.crossSectionStations && req.crossSectionStations.length > 0) {
-		const stationText = req.crossSectionStations
-			.map((s) => `#${String(s.idx).padStart(2, "0")}(s=${s.sMm}mm${s.toothFdiHint ? `,~${s.toothFdiHint}` : ""})`)
-			.join(", ");
-		extraLines.push(`Cross-section stations: ${stationText}.`);
-	}
-	return [
-		"You are an expert dental radiologist analyzing a shifted CBCT panoramic (OPG) or V3.1 diagnostic sheet batch with a 0..1000 dashed coordinate grid.",
-		`Jaw topology hint: ${req.jawTopologyHint}. Edentulous hint: ${req.isEdentulousHint}.`,
-		`Frames (${req.frames.length}): ${frameMeta}.`,
-		v3Guide,
-		...extraLines,
-		"Rules:",
-		"1) Return strictly valid JSON with keys: detectedTeeth (array of {fdiCode, jaw, presenceStatus, confidence, xNorm, yNorm, viewId, bboxNorm, normalOffsetMm, findingsRu, needsHighResSlicer}), edentulousZonesRu (string[]), clinicalSummaryRu (calm clinical Russian, zero technical/model jargon).",
-		"2) Always include viewId (exact frame ID where coordinates were measured), bboxNorm as [x1, y1, x2, y2] in 0..1000 around the tooth or lesion, and normalOffsetMm (+buccal / -lingual mm, 0 if centered or uncertain).",
-		"3) If an arch or zone is edentulous (no crowns/roots visible), DO NOT hallucinate teeth there — mark missing or put zone in edentulousZonesRu.",
-		"4) Set needsHighResSlicer=true only on teeth/sites needing orthogonal 1-2mm cross-sections (bone defects, implants, root lesions).",
-	].join("\n");
-}
 
 function projectOpgFindingsToWorld3D(
 	teeth: readonly ScoutDetectedTooth[],
@@ -286,6 +259,11 @@ export async function runOpgMultimodalBatchAnalysis(
 	let usedModel = "deterministic_opg_batch";
 	let isLocal = true;
 	let parsedOutput = buildDeterministicOpgFallback(parsed);
+	let sanityReport: CbctVlmSanityReport | null = null;
+	let sanityFlags: CbctVlmSanityFlag[] | undefined;
+	let sanityNotesRu: string[] | undefined;
+	let needsDoctorReview: boolean | undefined;
+	let hasSevereSanityFlag = false;
 
 	if (policy.privacyMode === "disabled") {
 		degradedFallback = true;
@@ -475,30 +453,40 @@ export async function runOpgMultimodalBatchAnalysis(
 
 					if (!degradedFallback) {
 						const jsonObj = extractJson(rawText);
-						const pickedPayload =
-							jsonObj && typeof jsonObj === "object"
-								? {
-										...("detectedTeeth" in jsonObj ? { detectedTeeth: jsonObj.detectedTeeth } : {}),
-										...("edentulousZonesRu" in jsonObj ? { edentulousZonesRu: jsonObj.edentulousZonesRu } : {}),
-										...("clinicalSummaryRu" in jsonObj ? { clinicalSummaryRu: jsonObj.clinicalSummaryRu } : {}),
-								  }
-								: jsonObj;
-						const validated = vlmOpgPayloadSchema.safeParse(pickedPayload);
-						if (validated.success) {
-							const sanitizedTeeth = validated.data.detectedTeeth.map((t) => ({
-								...t,
-								findingsRu: t.findingsRu.map((s) => sanitizeVisionClinicalText(s)),
-							}));
+						const guarded =
+							jsonObj && typeof jsonObj === "object" && !Array.isArray(jsonObj)
+								? buildEffectiveSanityPayload(jsonObj, parsed)
+								: null;
+						if (guarded !== null) {
+							sanityReport = guarded.sanityReport;
+							sanityFlags = [...guarded.sanityReport.flags];
+							sanityNotesRu = guarded.sanityNotesRu;
+							needsDoctorReview = guarded.needsDoctorReview;
+							hasSevereSanityFlag = guarded.hasSevereFlag;
+
+							const projectedTeeth = guarded.invalidCoordScale
+								? guarded.teeth
+								: projectOpgFindingsToWorld3D(
+										guarded.teeth,
+										parsed,
+										deps?.huSampler,
+									);
+							if (guarded.invalidCoordScale) {
+								degradedFallback = true;
+								degradedReasonRu =
+									guarded.sanityReport.coordScaleDetected === "mixed_invalid"
+										? "Обнаружены смешанные шкалы координат — 3D-проекция пропущена, требуется проверка врачом."
+										: "Обнаружены координаты вне диапазона 0–1000 — 3D-проекция пропущена, требуется проверка врачом.";
+							}
+
 							parsedOutput = {
-								detectedTeeth: projectOpgFindingsToWorld3D(
-									sanitizedTeeth,
-									parsed,
-									deps?.huSampler,
-								),
-								edentulousZonesRu: validated.data.edentulousZonesRu.map((s) =>
+								detectedTeeth: projectedTeeth,
+								edentulousZonesRu: guarded.envelope.edentulousZonesRu.map((s) =>
 									sanitizeVisionClinicalText(s),
 								),
-								clinicalSummaryRu: sanitizeVisionClinicalText(validated.data.clinicalSummaryRu),
+								clinicalSummaryRu: sanitizeVisionClinicalText(
+									guarded.envelope.clinicalSummaryRu,
+								),
 							};
 						} else {
 							degradedFallback = true;
@@ -516,6 +504,12 @@ export async function runOpgMultimodalBatchAnalysis(
 		}
 	}
 
+	const confidenceScore = resolveOpgConfidenceScore({
+		degradedFallback,
+		hasSevereSanityFlag,
+		needsDoctorReview: Boolean(needsDoctorReview),
+	});
+
 	const findingId = await withTenantWriteCtx(input.organizationId, async (tx) => {
 		const [row] = await tx
 			.insert(radiologyAiFindings)
@@ -528,8 +522,17 @@ export async function runOpgMultimodalBatchAnalysis(
 					frameCount: parsed.frames.length,
 					...parsedOutput,
 					degradedFallback,
+					requiresDoctor3dMeasurement: true,
+					...(sanityReport !== null
+						? {
+								sanityFlags: sanityFlags ?? [],
+								needsDoctorReview: Boolean(needsDoctorReview),
+								sanityNotesRu: sanityNotesRu ?? [],
+								sanityReport,
+							}
+						: {}),
 				},
-				confidenceScore: degradedFallback ? "0.550" : "0.860",
+				confidenceScore,
 				source: isLocal ? "vlm_local_ollama" : "vlm_cloud",
 				criticModality: "radiograph_2d",
 				modelVersion: usedModel,
@@ -550,6 +553,10 @@ export async function runOpgMultimodalBatchAnalysis(
 		detectedTeeth: parsedOutput.detectedTeeth,
 		edentulousZonesRu: parsedOutput.edentulousZonesRu,
 		clinicalSummaryRu: parsedOutput.clinicalSummaryRu,
+		...(sanityFlags !== undefined ? { sanityFlags } : {}),
+		...(needsDoctorReview !== undefined ? { needsDoctorReview } : {}),
+		requiresDoctor3dMeasurement: true,
+		...(sanityNotesRu !== undefined ? { sanityNotesRu } : {}),
 		isAdvisoryOnly: true,
 		clinicalDisclaimerRu: DEFAULT_CBCT_SCOUT_DISCLAIMER_RU,
 	});

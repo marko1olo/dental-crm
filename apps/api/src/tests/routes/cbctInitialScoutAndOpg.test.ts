@@ -5,7 +5,7 @@ import { eq } from "drizzle-orm";
 import Fastify, { type FastifyInstance } from "fastify";
 import sharp from "sharp";
 import { z } from "zod";
-import { DEFAULT_CBCT_SCOUT_DISCLAIMER_RU, scoutDetectedToothSchema } from "@dental/shared";
+import { DEFAULT_CBCT_SCOUT_DISCLAIMER_RU, opgMultimodalViewIdSchema, scoutDetectedToothSchema } from "@dental/shared";
 import {
 	recordModelCallOutcome,
 	resetModelAvailabilityOutcomes,
@@ -1182,5 +1182,539 @@ describe("CBCT Initial Scout, 4-6 OPG Multimodal Batch & Background Slicer Propo
 		assert.equal(saved41?.snapConfidence, "hu_snapped");
 		assert.deepEqual(saved41?.bboxNorm, [470, 440, 530, 580]);
 		assert.ok(saved41?.worldPointMm !== undefined);
+		assert.equal(res.requiresDoctor3dMeasurement, true);
+		assert.equal(res.needsDoctorReview, false);
+		assert.deepEqual(res.sanityFlags, []);
+	});
+
+	it("8. Sanity Guard: contradiction with lying selfCheck=true overrides confidenceScore, sets needsDoctorReview=true & persists sanityReport", async () => {
+		const frames = (["V3_OPG_MULTIWINDOW", "V3_AXIAL_ZSTACK", "V3_CORONAL_STACK", "V3_OPG_BUCC_LING"] as const).map(
+			(viewId, idx) => ({
+				viewId,
+				labelRu: viewId,
+				jawFocus: "both" as const,
+				troughThicknessMm: 12,
+				centerZMm: idx * 2 - 2,
+				offsetMm: 0,
+				widthPx: 640,
+				heightPx: 320,
+				mmPerPx: 0.25,
+				gridSpec: { xMin: 0 as const, xMax: 1000 as const, yMin: 0 as const, yMax: 1000 as const, cols: 10, rows: 10 },
+				imageBase64: TINY_PNG_BASE64,
+			}),
+		);
+
+		const res = await runOpgMultimodalBatchAnalysis(
+			{
+				organizationId: ORG_A,
+				doctorId: DOCTOR_A,
+				request: {
+					studyId: STUDY_A,
+					frames,
+					jawTopologyHint: "full_both_jaws",
+					isEdentulousHint: false,
+					pixelSpacingMm: 0.25,
+				},
+			},
+			{
+				privacyModeOverride: "anonymized_cloud",
+				bypassOutboundGateForDi: true,
+				externalVisionCall: async () => ({
+					rawJsonText: JSON.stringify({
+						echoBanners: {
+							leftBanner: "PATIENT RIGHT · Q1/Q4",
+							rightBanner: "PATIENT LEFT · Q2/Q3",
+						},
+						selfCheckNoContradictions: true,
+						quadrants: {
+							Q3: { declaredCount: 2, teeth: [36] },
+						},
+						edentulousZones: ["35-37"],
+						detectedTeeth: [
+							{
+								fdiCode: 36,
+								jaw: "mandible",
+								presenceStatus: "present",
+								confidence: 0.96,
+								xNorm: 700,
+								yNorm: 640,
+								viewId: "V3_OPG_MULTIWINDOW",
+								panelId: "STD_16MM",
+								findingsRu: ["Пломба"],
+								needsHighResSlicer: false,
+							},
+						],
+						edentulousZonesRu: ["Область 35–37"],
+						clinicalSummaryRu: "Выявлено противоречие для проверки врачом.",
+						requiresDoctor3dMeasurement: true,
+					}),
+					provider: "custom_cloud",
+					model: "custom-pass-a",
+					promptTokens: 500,
+					completionTokens: 120,
+					isLocal: false,
+				}),
+			},
+		);
+
+		assert.equal(res.degradedFallback, false);
+		assert.equal(res.needsDoctorReview, true);
+		assert.equal(res.requiresDoctor3dMeasurement, true);
+		assert.ok(res.sanityFlags?.includes("CONTRADICTION_NEEDS_REVIEW"));
+		assert.ok(res.sanityFlags?.includes("QUADRANT_COUNT_MISMATCH"));
+		assert.ok((res.sanityNotesRu?.length ?? 0) >= 2);
+		assert.ok(res.findingId);
+
+		const findingId = res.findingId;
+		const [row] = await withTenantReadCtx(ORG_A, async (tx) =>
+			tx.select().from(radiologyAiFindings).where(eq(radiologyAiFindings.id, findingId)),
+		);
+		assert.equal(row?.confidenceScore, "0.45");
+		const stored = z
+			.object({
+				needsDoctorReview: z.boolean(),
+				requiresDoctor3dMeasurement: z.literal(true),
+				sanityReport: z.object({
+					selfCheckOverridden: z.boolean(),
+					flags: z.array(z.string()),
+					contradictions: z.array(z.object({ numericFdi: z.number(), zoneLabel: z.string() })),
+				}),
+			})
+			.safeParse(row?.findingsJson);
+		assert.equal(stored.success, true);
+		if (stored.success) {
+			assert.equal(stored.data.needsDoctorReview, true);
+			assert.equal(stored.data.sanityReport.selfCheckOverridden, true);
+			assert.equal(stored.data.sanityReport.contradictions[0]?.numericFdi, 36);
+			assert.equal(stored.data.sanityReport.contradictions[0]?.zoneLabel, "35-37");
+		}
+	});
+
+	it("9. Sanity Guard: flags LR_INVERSION_DETECTED (16 at xNorm=800) and lowers confidenceScore", async () => {
+		const frames = (["V1_CORE", "V2_ANT_PLUS", "V3_POST_MINUS", "V4_MAXILLA_OPT"] as const).map(
+			(viewId, idx) => ({
+				viewId,
+				labelRu: viewId,
+				jawFocus: "both" as const,
+				troughThicknessMm: 12,
+				centerZMm: idx,
+				offsetMm: 0,
+				widthPx: 640,
+				heightPx: 320,
+				mmPerPx: 0.3,
+				gridSpec: { xMin: 0 as const, xMax: 1000 as const, yMin: 0 as const, yMax: 1000 as const, cols: 10, rows: 6 },
+				imageBase64: TINY_PNG_BASE64,
+			}),
+		);
+
+		const res = await runOpgMultimodalBatchAnalysis(
+			{
+				organizationId: ORG_A,
+				doctorId: DOCTOR_A,
+				request: {
+					studyId: STUDY_A,
+					frames,
+					jawTopologyHint: "full_both_jaws",
+					isEdentulousHint: false,
+					pixelSpacingMm: 0.3,
+				},
+			},
+			{
+				privacyModeOverride: "anonymized_cloud",
+				bypassOutboundGateForDi: true,
+				externalVisionCall: async () => ({
+					rawJsonText: JSON.stringify({
+						detectedTeeth: [
+							{
+								fdiCode: 16,
+								jaw: "maxilla",
+								presenceStatus: "present",
+								confidence: 0.94,
+								xNorm: 800,
+								yNorm: 380,
+								viewId: "V1_CORE",
+								findingsRu: ["Без видимых особенностей"],
+							},
+						],
+						edentulousZones: [],
+						edentulousZonesRu: [],
+						clinicalSummaryRu: "Тест инверсии сторон.",
+					}),
+					provider: "custom_cloud",
+					model: "custom-pass-a",
+					promptTokens: 320,
+					completionTokens: 80,
+					isLocal: false,
+				}),
+			},
+		);
+
+		assert.equal(res.needsDoctorReview, true);
+		assert.ok(res.sanityFlags?.includes("LR_INVERSION_DETECTED"));
+		assert.ok(res.findingId);
+		const findingId = res.findingId;
+		const [row] = await withTenantReadCtx(ORG_A, async (tx) =>
+			tx.select().from(radiologyAiFindings).where(eq(radiologyAiFindings.id, findingId)),
+		);
+		assert.equal(row?.confidenceScore, "0.45");
+	});
+
+	it("10. Sanity Guard: normalizes 0..1 unit-float coordinates to 0..1000 BEFORE projectOpgFindingsToWorld3D, and guards mixed_invalid", async () => {
+		const axialFrames = (["V3_OPG_MULTIWINDOW", "V3_AXIAL_ZSTACK", "V3_CORONAL_STACK", "V3_OPG_BUCC_LING"] as const).map(
+			(viewId) => ({
+				viewId,
+				labelRu: viewId,
+				jawFocus: "both" as const,
+				troughThicknessMm: 12,
+				centerZMm: -8.5,
+				offsetMm: 0,
+				widthPx: 640,
+				heightPx: 320,
+				mmPerPx: 0.25,
+				gridSpec: { xMin: 0 as const, xMax: 1000 as const, yMin: 0 as const, yMax: 1000 as const, cols: 10, rows: 10 },
+				imageBase64: TINY_PNG_BASE64,
+				...(viewId === "V3_AXIAL_ZSTACK"
+					? { boundsMm: { minXMm: -50, maxXMm: 50, minYMm: -60, maxYMm: 40, zPlaneMm: -8.5 } }
+					: {}),
+			}),
+		);
+
+		const unitFloatRes = await runOpgMultimodalBatchAnalysis(
+			{
+				organizationId: ORG_A,
+				doctorId: DOCTOR_A,
+				request: {
+					studyId: STUDY_A,
+					frames: axialFrames,
+					jawTopologyHint: "full_both_jaws",
+					isEdentulousHint: false,
+					pixelSpacingMm: 0.25,
+				},
+			},
+			{
+				privacyModeOverride: "anonymized_cloud",
+				bypassOutboundGateForDi: true,
+				externalVisionCall: async () => ({
+					rawJsonText: JSON.stringify({
+						detectedTeeth: [
+							{
+								fdiCode: 26,
+								jaw: "maxilla",
+								presenceStatus: "present",
+								confidence: 0.91,
+								xNorm: 0.72,
+								yNorm: 0.45,
+								viewId: "V3_AXIAL_ZSTACK",
+								bboxNorm: [0.68, 0.4, 0.76, 0.5],
+								findingsRu: ["Интактный моляр"],
+							},
+						],
+						edentulousZones: [],
+						edentulousZonesRu: [],
+						clinicalSummaryRu: "Координаты в долях единицы.",
+					}),
+					provider: "custom_cloud",
+					model: "custom-pass-a",
+					promptTokens: 320,
+					completionTokens: 80,
+					isLocal: false,
+				}),
+			},
+		);
+
+		assert.equal(unitFloatRes.degradedFallback, false);
+		assert.equal(unitFloatRes.needsDoctorReview, true);
+		assert.ok(unitFloatRes.sanityFlags?.includes("COORD_SCALE_UNIT_FLOAT"));
+		const t26 = unitFloatRes.detectedTeeth.find((t) => t.fdiCode === 26);
+		assert.equal(t26?.xNorm, 720);
+		assert.equal(t26?.yNorm, 450);
+		assert.deepEqual(t26?.bboxNorm, [680, 400, 760, 500]);
+		// scoutNormToWorldMm(720, 450, [-50..50, -60..40]) => (22, -15, -8.5)
+		assert.deepEqual(t26?.worldPointMm, { xMm: 22, yMm: -15, zMm: -8.5 });
+		assert.equal(t26?.snapConfidence, "exact_3d");
+		assert.ok(unitFloatRes.findingId);
+		const [unitRow] = await withTenantReadCtx(ORG_A, async (tx) =>
+			tx.select().from(radiologyAiFindings).where(eq(radiologyAiFindings.id, unitFloatRes.findingId ?? "")),
+		);
+		assert.equal(unitRow?.confidenceScore, "0.62");
+
+		// mixed_invalid MUST NOT project ambiguous coords into worldPointMm and MUST degrade safely
+		const mixedRes = await runOpgMultimodalBatchAnalysis(
+			{
+				organizationId: ORG_A,
+				doctorId: DOCTOR_A,
+				request: {
+					studyId: STUDY_A,
+					frames: axialFrames,
+					jawTopologyHint: "full_both_jaws",
+					isEdentulousHint: false,
+					pixelSpacingMm: 0.25,
+				},
+			},
+			{
+				privacyModeOverride: "anonymized_cloud",
+				bypassOutboundGateForDi: true,
+				externalVisionCall: async () => ({
+					rawJsonText: JSON.stringify({
+						detectedTeeth: [
+							{
+								fdiCode: 46,
+								jaw: "mandible",
+								presenceStatus: "present",
+								confidence: 0.9,
+								xNorm: 0.32,
+								yNorm: 0.6,
+								viewId: "V3_AXIAL_ZSTACK",
+							},
+							{
+								fdiCode: 36,
+								jaw: "mandible",
+								presenceStatus: "present",
+								confidence: 0.9,
+								xNorm: 700,
+								yNorm: 620,
+								viewId: "V3_AXIAL_ZSTACK",
+							},
+						],
+						edentulousZones: [],
+						edentulousZonesRu: [],
+						clinicalSummaryRu: "Смешанные шкалы.",
+					}),
+					provider: "custom_cloud",
+					model: "custom-pass-a",
+					promptTokens: 320,
+					completionTokens: 80,
+					isLocal: false,
+				}),
+			},
+		);
+
+		assert.equal(mixedRes.degradedFallback, true);
+		assert.equal(mixedRes.needsDoctorReview, true);
+		assert.ok(mixedRes.sanityFlags?.includes("COORD_SCALE_MIXED_INVALID"));
+		for (const tooth of mixedRes.detectedTeeth) {
+			assert.equal(tooth.worldPointMm, undefined, "mixed_invalid must skip 3D world projection");
+		}
+		assert.ok(mixedRes.findingId);
+		const [mixedRow] = await withTenantReadCtx(ORG_A, async (tx) =>
+			tx.select().from(radiologyAiFindings).where(eq(radiologyAiFindings.id, mixedRes.findingId ?? "")),
+		);
+		assert.equal(mixedRow?.confidenceScore, "0.45");
+	});
+
+	it("11. Sanity Guard: ECHO_BANNER_MISMATCH preserves valid xNorm; supernumerary & invalid FDI do not crash batch", async () => {
+		const frames = (["V3_OPG_MULTIWINDOW", "V3_AXIAL_ZSTACK", "V3_CORONAL_STACK", "V3_OPG_BUCC_LING"] as const).map(
+			(viewId) => ({
+				viewId,
+				labelRu: viewId,
+				jawFocus: "both" as const,
+				troughThicknessMm: 12,
+				centerZMm: 0,
+				offsetMm: 0,
+				widthPx: 640,
+				heightPx: 320,
+				mmPerPx: 0.25,
+				gridSpec: { xMin: 0 as const, xMax: 1000 as const, yMin: 0 as const, yMax: 1000 as const, cols: 10, rows: 10 },
+				imageBase64: TINY_PNG_BASE64,
+			}),
+		);
+
+		const res = await runOpgMultimodalBatchAnalysis(
+			{
+				organizationId: ORG_A,
+				doctorId: DOCTOR_A,
+				request: {
+					studyId: STUDY_A,
+					frames,
+					jawTopologyHint: "full_both_jaws",
+					isEdentulousHint: false,
+					pixelSpacingMm: 0.25,
+				},
+			},
+			{
+				privacyModeOverride: "anonymized_cloud",
+				bypassOutboundGateForDi: true,
+				externalVisionCall: async () => ({
+					rawJsonText: JSON.stringify({
+						echoBanners: {
+							leftBanner: "PATIENT LEFT • Q2/Q3",
+							rightBanner: "PATIENT RIGHT • Q1/Q4",
+						},
+						detectedTeeth: [
+							{
+								fdiCode: 18,
+								jaw: "maxilla",
+								presenceStatus: "present",
+								confidence: 0.88,
+								xNorm: 200,
+								yNorm: 400,
+								viewId: "V3_OPG_MULTIWINDOW",
+							},
+							{
+								fdiCode: "45_SUPERNUMERARY_Q4",
+								jaw: "mandible",
+								presenceStatus: "present",
+								confidence: 0.82,
+								xNorm: 350,
+								yNorm: 620,
+								viewId: "V3_OPG_MULTIWINDOW",
+							},
+							{
+								fdiCode: 19,
+								jaw: "maxilla",
+								presenceStatus: "present",
+								confidence: 0.7,
+								xNorm: 180,
+								yNorm: 400,
+								viewId: "V3_OPG_MULTIWINDOW",
+							},
+							{
+								fdiCode: 28,
+								jaw: "maxilla",
+								presenceStatus: "present",
+								confidence: 0.89,
+								xNorm: 820,
+								yNorm: 400,
+								viewId: "V3_OPG_MULTIWINDOW",
+							},
+						],
+						edentulousZones: [],
+						edentulousZonesRu: [],
+						clinicalSummaryRu: "Перевёрнуты подписи сторон, сверхкомплектный элемент и некорректный номер 19.",
+					}),
+					provider: "custom_cloud",
+					model: "custom-pass-a",
+					promptTokens: 380,
+					completionTokens: 110,
+					isLocal: false,
+				}),
+			},
+		);
+
+		assert.equal(res.degradedFallback, false);
+		assert.equal(res.needsDoctorReview, true);
+		assert.ok(res.sanityFlags?.includes("ECHO_BANNER_MISMATCH"));
+		assert.ok(res.sanityFlags?.includes("INVALID_FDI_CODE"));
+		assert.equal(res.sanityFlags?.includes("LR_INVERSION_DETECTED"), false, "Valid xNorm must not trigger LR_INVERSION_DETECTED");
+		assert.equal(res.detectedTeeth.length, 3, "18, supernumerary 45, and 28 preserved; impossible 19 dropped");
+		assert.equal(res.detectedTeeth.find((t) => t.fdiCode === 18)?.xNorm, 200);
+		assert.equal(res.detectedTeeth.find((t) => t.fdiCode === 28)?.xNorm, 820);
+		const superTooth = res.detectedTeeth.find((t) => t.fdiCode === 45);
+		assert.ok(superTooth, "45_SUPERNUMERARY_Q4 must be softly parsed as numericFdi 45");
+		assert.ok(superTooth?.findingsRu.some((n) => n.toLowerCase().includes("сверхкомплект")));
+
+		// hemi_jaw_left must not emit false full-arch midline LR_INVERSION_DETECTED
+		const hemiRes = await runOpgMultimodalBatchAnalysis(
+			{
+				organizationId: ORG_A,
+				doctorId: DOCTOR_A,
+				request: {
+					studyId: STUDY_A,
+					frames,
+					jawTopologyHint: "hemi_jaw_left",
+					isEdentulousHint: false,
+					pixelSpacingMm: 0.25,
+				},
+			},
+			{
+				privacyModeOverride: "anonymized_cloud",
+				bypassOutboundGateForDi: true,
+				externalVisionCall: async () => ({
+					rawJsonText: JSON.stringify({
+						echoBanners: { leftBanner: "PATIENT LEFT • Q2/Q3" },
+						detectedTeeth: [
+							{
+								fdiCode: 24,
+								jaw: "maxilla",
+								presenceStatus: "present",
+								confidence: 0.9,
+								xNorm: 260,
+								yNorm: 420,
+								viewId: "V3_OPG_MULTIWINDOW",
+							},
+						],
+						edentulousZones: [],
+						edentulousZonesRu: [],
+						clinicalSummaryRu: "Сегмент левой половины челюсти.",
+					}),
+					provider: "custom_cloud",
+					model: "custom-pass-a",
+					promptTokens: 300,
+					completionTokens: 70,
+					isLocal: false,
+				}),
+			},
+		);
+		assert.equal(hemiRes.sanityFlags?.includes("LR_INVERSION_DETECTED"), false);
+		assert.equal(hemiRes.sanityFlags?.includes("ECHO_BANNER_MISMATCH"), false);
+		assert.equal(hemiRes.needsDoctorReview, false);
+	});
+
+	it("12. Pass A / V4.4 prompt includes Echo-First, xNorm<500, INTERCALATED_GAP, no-ruler-mm, polarity warning & zero model names", async () => {
+		const captured: string[] = [];
+		const frames = (["V3_OPG_MULTIWINDOW", "V3_AXIAL_ZSTACK", "V3_CORONAL_STACK", "V3_OPG_BUCC_LING"] as const).map(
+			(viewId) => ({
+				viewId: opgMultimodalViewIdSchema.parse(viewId),
+				labelRu: viewId,
+				jawFocus: "both" as const,
+				troughThicknessMm: 12,
+				centerZMm: 0,
+				offsetMm: 0,
+				widthPx: 640,
+				heightPx: 320,
+				mmPerPx: 0.25,
+				gridSpec: { xMin: 0 as const, xMax: 1000 as const, yMin: 0 as const, yMax: 1000 as const, cols: 10, rows: 10 },
+				imageBase64: TINY_PNG_BASE64,
+			}),
+		);
+
+		await runOpgMultimodalBatchAnalysis(
+			{
+				organizationId: ORG_A,
+				doctorId: DOCTOR_A,
+				request: {
+					studyId: STUDY_A,
+					frames,
+					jawTopologyHint: "full_both_jaws",
+					isEdentulousHint: false,
+					pixelSpacingMm: 0.25,
+				},
+			},
+			{
+				privacyModeOverride: "anonymized_cloud",
+				bypassOutboundGateForDi: true,
+				externalVisionCall: async (input) => {
+					captured.push(input.prompt);
+					return {
+						rawJsonText: JSON.stringify({
+							detectedTeeth: [],
+							edentulousZones: [],
+							edentulousZonesRu: [],
+							clinicalSummaryRu: "Промпт проверен.",
+						}),
+						provider: "custom_cloud",
+						model: "custom-pass-a",
+						promptTokens: 200,
+						completionTokens: 40,
+						isLocal: false,
+					};
+				},
+			},
+		);
+
+		const prompt = captured.join("\n");
+		assert.ok(prompt.includes("Echo-First"));
+		assert.ok(prompt.includes("echoBanners"));
+		assert.ok(prompt.includes("xNorm < 500"));
+		assert.ok(prompt.includes("xNorm > 500"));
+		assert.ok(prompt.includes("INTERCALATED_GAP"));
+		assert.ok(prompt.includes("requiresDoctor3dMeasurement"));
+		assert.ok(prompt.includes("beam hardening"));
+		assert.ok(prompt.toLowerCase().includes("partial volume"));
+		assert.ok(prompt.toLowerCase().includes("never estimate millimeter"));
+		assert.ok(prompt.toLowerCase().includes("inverted-negative"));
+		assert.ok(!/INVERT_NEG\s*\)/i.test(prompt), "INVERT_NEG must not be listed as a useful window");
+		assert.ok(!/(?:gemini|deepseek|gpt|claude|qwen|llama|whisper)[-\s_0-9]/i.test(prompt), "Zero hardcoded model names allowed");
+		assert.ok(!/\b(?:gemini|deepseek|gpt|claude)\b/i.test(prompt), "Zero hardcoded vendor/model identifiers allowed");
 	});
 });
