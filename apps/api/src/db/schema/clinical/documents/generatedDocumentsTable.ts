@@ -112,6 +112,9 @@ export const generatedDocuments = pgTable(
 			visitIdIdx: index("generated_documents_visit_id_idx").on(
 				table.visitId,
 			),
+			visitPatientOrgIdx: index(
+				"generated_documents_visit_patient_org_idx",
+			).on(table.visitId, table.patientId, table.organizationId),
 			idxOrgPatientCreated: index(
 				"idx_generated_documents_org_patient_created",
 			).on(table.organizationId, table.patientId, table.createdAt),

@@ -729,6 +729,13 @@
       "when": 1798928000000,
       "tag": "0359_rls_nullif_validate_checks_and_drop_defaults",
       "breakpoints": true
+    },
+    {
+      "idx": 104,
+      "version": "7",
+      "when": 1798929000000,
+      "tag": "0360_fk_indexes_appointments_visits_and_dedup",
+      "breakpoints": true
     }
   ]
 }
