@@ -65,6 +65,18 @@ export function registerProtocolTemplatesRoutes(app: FastifyInstance): void {
 		permission: protocolWritePermission,
 		authOptions: protocolWriteAuth,
 		idempotency: "optional_header",
+		onHandlerError: async (error, reply) => {
+			await reply.send(
+				protocolTemplateMutationRejection(
+					reply,
+					error,
+					protocolTemplateCreateNotFoundMessage,
+					protocolTemplateCreateValidationMessage,
+					"ProtocolTemplateCreate",
+				),
+			);
+			return true;
+		},
 		handler: async ({ tx, organizationId: orgId, request, reply }) => {
 			const input = parseSettingsPayload<CreateProtocolTemplateInput>(
 				createProtocolTemplateSchema,
@@ -77,19 +89,9 @@ export function registerProtocolTemplatesRoutes(app: FastifyInstance): void {
 					message: protocolTemplateCreateValidationMessage,
 				};
 			}
-			try {
-				const created = await createProtocolTemplateInDb(orgId, input, tx);
-				reply.code(201);
-				return created;
-			} catch (error) {
-				return protocolTemplateMutationRejection(
-					reply,
-					error,
-					protocolTemplateCreateNotFoundMessage,
-					protocolTemplateCreateValidationMessage,
-					"ProtocolTemplateCreate",
-				);
-			}
+			const created = await createProtocolTemplateInDb(orgId, input, tx);
+			reply.code(201);
+			return created;
 		},
 	});
 
@@ -99,6 +101,18 @@ export function registerProtocolTemplatesRoutes(app: FastifyInstance): void {
 		permission: protocolWritePermission,
 		authOptions: protocolWriteAuth,
 		idempotency: "exempt_idempotent_put_or_delete",
+		onHandlerError: async (error, reply) => {
+			await reply.send(
+				protocolTemplateMutationRejection(
+					reply,
+					error,
+					protocolTemplateUpdateNotFoundMessage,
+					protocolTemplateUpdateValidationMessage,
+					"ProtocolTemplateUpdate",
+				),
+			);
+			return true;
+		},
 		handler: async ({ tx, organizationId: orgId, request, reply }) => {
 			const paramsParsed = protocolTemplateIdParamsSchema.safeParse(
 				request.params,
@@ -129,23 +143,13 @@ export function registerProtocolTemplatesRoutes(app: FastifyInstance): void {
 					message: protocolTemplateEmptyUpdateMessage,
 				};
 			}
-			try {
-				const updated = await updateProtocolTemplateInDb(
-					orgId,
-					templateId,
-					input,
-					tx,
-				);
-				return updated;
-			} catch (error) {
-				return protocolTemplateMutationRejection(
-					reply,
-					error,
-					protocolTemplateUpdateNotFoundMessage,
-					protocolTemplateUpdateValidationMessage,
-					"ProtocolTemplateUpdate",
-				);
-			}
+			const updated = await updateProtocolTemplateInDb(
+				orgId,
+				templateId,
+				input,
+				tx,
+			);
+			return updated;
 		},
 	});
 
@@ -155,6 +159,18 @@ export function registerProtocolTemplatesRoutes(app: FastifyInstance): void {
 		permission: protocolWritePermission,
 		authOptions: protocolWriteAuth,
 		idempotency: "exempt_idempotent_put_or_delete",
+		onHandlerError: async (error, reply) => {
+			await reply.send(
+				protocolTemplateMutationRejection(
+					reply,
+					error,
+					protocolTemplateDeleteNotFoundMessage,
+					protocolTemplateDeleteRejectedMessage,
+					"ProtocolTemplateDelete",
+				),
+			);
+			return true;
+		},
 		handler: async ({ tx, organizationId: orgId, request, reply }) => {
 			const paramsParsed = protocolTemplateIdParamsSchema.safeParse(
 				request.params,
@@ -166,22 +182,12 @@ export function registerProtocolTemplatesRoutes(app: FastifyInstance): void {
 					message: protocolTemplateRouteValidationMessage,
 				};
 			}
-			try {
-				const deleted = await deleteProtocolTemplateInDb(
-					orgId,
-					paramsParsed.data.templateId,
-					tx,
-				);
-				return deleted;
-			} catch (error) {
-				return protocolTemplateMutationRejection(
-					reply,
-					error,
-					protocolTemplateDeleteNotFoundMessage,
-					protocolTemplateDeleteRejectedMessage,
-					"ProtocolTemplateDelete",
-				);
-			}
+			const deleted = await deleteProtocolTemplateInDb(
+				orgId,
+				paramsParsed.data.templateId,
+				tx,
+			);
+			return deleted;
 		},
 	});
 }

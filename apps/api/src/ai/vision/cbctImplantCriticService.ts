@@ -8,6 +8,7 @@ import {
 	type ImplantCriticRiskLevel,
 	type ImplantCriticVerdict,
 } from "@dental/shared";
+import { SAFETY_HALO_NERVE_CLEARANCE_MM } from "@dental/shared/radiology";
 import {
 	imagingStudies,
 	radiologyAiFindings,
@@ -122,10 +123,10 @@ export function buildDeterministicGeometricVerdict(
 	const buccal = req.measuredBuccalPlateMm ?? null;
 	const lingual = req.measuredLingualPlateMm ?? null;
 
-	if (canalDist !== null && canalDist < 2.0) {
+	if (canalDist !== null && canalDist < SAFETY_HALO_NERVE_CLEARANCE_MM) {
 		verdict = "critical_proximity";
 		cautionPoints.push(
-			`Расстояние до нижнечелюстного канала составляет ${canalDist.toFixed(1)} мм (меньше безопасного отступа 2.0 мм).`,
+			`Расстояние до нижнечелюстного канала составляет ${canalDist.toFixed(1)} мм (меньше безопасного отступа ${SAFETY_HALO_NERVE_CLEARANCE_MM.toFixed(1)} мм).`,
 		);
 	} else if (canalDist !== null && canalDist < 3.0) {
 		if (verdict === "safe_zone") verdict = "caution";
@@ -134,6 +135,9 @@ export function buildDeterministicGeometricVerdict(
 		);
 	}
 
+	// Intentionally conservative advisory warning threshold (< 1.5 mm) for the
+	// navigation critic to flag sinus-lift evaluation earlier than the hard
+	// geometric Safety Halo clearance (SAFETY_HALO_SINUS_CLEARANCE_MM = 1.0 mm).
 	if (sinusDist !== null && sinusDist < 1.5) {
 		verdict = "critical_proximity";
 		cautionPoints.push(
@@ -167,11 +171,11 @@ export function buildDeterministicGeometricVerdict(
 			? {
 					deltaMesioDistalMm: 0,
 					deltaBuccoLingualMm: buccal !== null && buccal < 1.5 ? -0.4 : 0,
-					deltaCoronoApicalMm: canalDist !== null && canalDist < 2.0 ? 1.5 : 0,
+					deltaCoronoApicalMm: canalDist !== null && canalDist < SAFETY_HALO_NERVE_CLEARANCE_MM ? 1.5 : 0,
 					deltaTiltDeg: 0,
 					recommendedDiameterMm: req.implantDiameterMm ?? null,
 					recommendedLengthMm:
-						canalDist !== null && canalDist < 2.0 && req.implantLengthMm
+						canalDist !== null && canalDist < SAFETY_HALO_NERVE_CLEARANCE_MM && req.implantLengthMm
 							? Math.max(6, Number((req.implantLengthMm - 1.5).toFixed(1)))
 							: (req.implantLengthMm ?? null),
 				}

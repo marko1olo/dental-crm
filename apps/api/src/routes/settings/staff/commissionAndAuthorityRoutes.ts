@@ -213,6 +213,28 @@ export function registerStaffCommissionAndAuthorityRoutes(app: FastifyInstance):
 		permission: staffWritePermission,
 		authOptions: staffSettingsAuth,
 		idempotency: "exempt_idempotent_put_or_delete",
+		onHandlerError: async (error, reply) => {
+			const message = settingsDomainMessage(error);
+			if (message.includes("DENTAL_STATE_PERSISTENCE")) {
+				await reply.code(503).send({
+					error: "DoctorCommissionStorageUnavailable",
+					reason: "state_persistence_off",
+					message,
+				});
+				return true;
+			}
+			reply.log.error({ err: error }, "[настройки] ставка врача не сохранена");
+			await reply.send(
+				staffMutationRejection(
+					reply,
+					error,
+					doctorCommissionNotFoundMessage,
+					doctorCommissionRejectedMessage,
+					"DoctorCommission",
+				),
+			);
+			return true;
+		},
 		handler: async ({ tx, principal, organizationId: orgId, request, reply }) => {
 			const commissionStaffIdParam = extractRouteParam(request.params, "staffId");
 			if (!commissionStaffIdParam || !isValidUuid(commissionStaffIdParam)) {
@@ -231,115 +253,95 @@ export function registerStaffCommissionAndAuthorityRoutes(app: FastifyInstance):
 					message: doctorCommissionValidationMessage,
 				};
 			}
+			await tx
+				.select({ id: schema.users.id })
+				.from(schema.users)
+				.where(
+					and(
+						eq(schema.users.id, staffId),
+						eq(schema.users.organizationId, orgId),
+					),
+				)
+				.orderBy(asc(schema.users.id))
+				.for("no key update")
+				.limit(1);
+
+			const [prevRow] = await tx
+				.select({
+					commissionPct: schema.doctorCommissions.commissionPct,
+					commissionPercent: schema.doctorCommissions.commissionPercent,
+					materialCostDeductionPct:
+						schema.doctorCommissions.materialCostDeductionPct,
+					labCostDeductionPct: schema.doctorCommissions.labCostDeductionPct,
+				})
+				.from(schema.doctorCommissions)
+				.where(
+					and(
+						eq(schema.doctorCommissions.organizationId, orgId),
+						or(
+							eq(schema.doctorCommissions.userId, staffId),
+							eq(schema.doctorCommissions.doctorId, staffId),
+						),
+						eq(schema.doctorCommissions.isActive, true),
+					),
+				)
+				.orderBy(
+					desc(schema.doctorCommissions.effectiveFrom),
+					desc(schema.doctorCommissions.createdAt),
+				)
+				.limit(1);
+
+			const prevCommissionPct =
+				prevRow?.commissionPct?.trim() ||
+				prevRow?.commissionPercent?.trim() ||
+				null;
+			const oldState = prevRow
+				? {
+						commissionPct: prevCommissionPct,
+						materialCostDeductionPct: prevRow.materialCostDeductionPct ?? "0",
+						labCostDeductionPct: prevRow.labCostDeductionPct ?? "0",
+					}
+				: null;
+
+			const rate = await setDoctorCommissionRateInDb(
+				orgId,
+				staffId,
+				input.commissionPct,
+				{
+					materialCostDeductionPct: input.materialCostDeductionPct,
+					labCostDeductionPct: input.labCostDeductionPct,
+				},
+				tx,
+			);
+			const newState = {
+				commissionPct: rate.commissionPct,
+				materialCostDeductionPct: rate.materialCostDeductionPct,
+				labCostDeductionPct: rate.labCostDeductionPct,
+			};
+			const diffReason = oldState
+				? `${oldState.commissionPct ?? "не задана"}% → ${newState.commissionPct}% (материалы: ${oldState.materialCostDeductionPct}% → ${newState.materialCostDeductionPct}%, ЗТЛ: ${oldState.labCostDeductionPct}% → ${newState.labCostDeductionPct}%)`
+				: `не задана → ${newState.commissionPct}% (материалы: ${newState.materialCostDeductionPct}%, ЗТЛ: ${newState.labCostDeductionPct}%)`;
+
 			try {
-				await tx
-					.select({ id: schema.users.id })
-					.from(schema.users)
-					.where(
-						and(
-							eq(schema.users.id, staffId),
-							eq(schema.users.organizationId, orgId),
-						),
-					)
-					.orderBy(asc(schema.users.id))
-					.for("no key update")
-					.limit(1);
-
-				const [prevRow] = await tx
-					.select({
-						commissionPct: schema.doctorCommissions.commissionPct,
-						commissionPercent: schema.doctorCommissions.commissionPercent,
-						materialCostDeductionPct:
-							schema.doctorCommissions.materialCostDeductionPct,
-						labCostDeductionPct: schema.doctorCommissions.labCostDeductionPct,
-					})
-					.from(schema.doctorCommissions)
-					.where(
-						and(
-							eq(schema.doctorCommissions.organizationId, orgId),
-							or(
-								eq(schema.doctorCommissions.userId, staffId),
-								eq(schema.doctorCommissions.doctorId, staffId),
-							),
-							eq(schema.doctorCommissions.isActive, true),
-						),
-					)
-					.orderBy(
-						desc(schema.doctorCommissions.effectiveFrom),
-						desc(schema.doctorCommissions.createdAt),
-					)
-					.limit(1);
-
-				const prevCommissionPct =
-					prevRow?.commissionPct?.trim() ||
-					prevRow?.commissionPercent?.trim() ||
-					null;
-				const oldState = prevRow
-					? {
-							commissionPct: prevCommissionPct,
-							materialCostDeductionPct: prevRow.materialCostDeductionPct ?? "0",
-							labCostDeductionPct: prevRow.labCostDeductionPct ?? "0",
-						}
-					: null;
-
-				const rate = await setDoctorCommissionRateInDb(
-					orgId,
-					staffId,
-					input.commissionPct,
-					{
-						materialCostDeductionPct: input.materialCostDeductionPct,
-						labCostDeductionPct: input.labCostDeductionPct,
+				await recordAuditWithMetaInTx(tx, orgId, {
+					entityType: "doctor_commission",
+					entityId: staffId,
+					action: "STAFF_COMMISSION_UPDATED",
+					actorUserId: principal.userId ?? null,
+					reason: diffReason,
+					ipAddress: request.ip ?? null,
+					meta: {
+						oldState,
+						newState,
 					},
-					tx,
-				);
-				const newState = {
-					commissionPct: rate.commissionPct,
-					materialCostDeductionPct: rate.materialCostDeductionPct,
-					labCostDeductionPct: rate.labCostDeductionPct,
-				};
-				const diffReason = oldState
-					? `${oldState.commissionPct ?? "не задана"}% → ${newState.commissionPct}% (материалы: ${oldState.materialCostDeductionPct}% → ${newState.materialCostDeductionPct}%, ЗТЛ: ${oldState.labCostDeductionPct}% → ${newState.labCostDeductionPct}%)`
-					: `не задана → ${newState.commissionPct}% (материалы: ${newState.materialCostDeductionPct}%, ЗТЛ: ${newState.labCostDeductionPct}%)`;
-
-				try {
-					await recordAuditWithMetaInTx(tx, orgId, {
-						entityType: "doctor_commission",
-						entityId: staffId,
-						action: "STAFF_COMMISSION_UPDATED",
-						actorUserId: principal.userId ?? null,
-						reason: diffReason,
-						ipAddress: request.ip ?? null,
-						meta: {
-							oldState,
-							newState,
-						},
-					});
-				} catch (auditErr) {
-					request.log.warn(
-						{ error: auditErr },
-						"Не удалось записать аудит комиссии врача",
-					);
-				}
-				return rate;
-			} catch (error) {
-				const message = settingsDomainMessage(error);
-				if (message.includes("DENTAL_STATE_PERSISTENCE")) {
-					reply.code(503);
-					return {
-						error: "DoctorCommissionStorageUnavailable",
-						reason: "state_persistence_off",
-						message,
-					};
-				}
-				request.log.error({ err: error }, "[настройки] ставка врача не сохранена");
-				return staffMutationRejection(
-					reply,
-					error,
-					doctorCommissionNotFoundMessage,
-					doctorCommissionRejectedMessage,
-					"DoctorCommission",
+				});
+			} catch (auditErr) {
+				request.log.warn(
+					{ error: auditErr },
+					"Не удалось записать аудит комиссии врача",
 				);
 			}
+			return rate;
 		},
 	});
 
@@ -349,6 +351,10 @@ export function registerStaffCommissionAndAuthorityRoutes(app: FastifyInstance):
 		permission: "settings.write",
 		authOptions: staffSettingsAuth,
 		idempotency: "exempt_idempotent_put_or_delete",
+		onHandlerError: async (error, reply) => {
+			await reply.send(staffAuthorityMutationRejection(reply, error));
+			return true;
+		},
 		handler: async ({ tx, request, reply }) => {
 			if (!getRequestIdentity(request).verified) {
 				reply.code(401);
@@ -408,70 +414,66 @@ export function registerStaffCommissionAndAuthorityRoutes(app: FastifyInstance):
 					};
 				}
 			}
-			try {
-				const [prevUser] = await tx
-					.select({
-						role: schema.users.role,
-						canSignMedicalRecords: schema.users.canSignMedicalRecords,
-						canManageMoney: schema.users.canManageMoney,
-						canManageImports: schema.users.canManageImports,
-					})
-					.from(schema.users)
-					.where(
-						and(
-							eq(schema.users.id, authorityStaffIdParam),
-							eq(schema.users.organizationId, granter.organizationId),
-						),
-					)
-					.orderBy(asc(schema.users.id))
-					.for("no key update")
-					.limit(1);
-				const oldState = prevUser
-					? {
-							role: prevUser.role,
-							canSignMedicalRecords: prevUser.canSignMedicalRecords,
-							canManageMoney: prevUser.canManageMoney,
-							canManageImports: prevUser.canManageImports,
-						}
-					: null;
+			const [prevUser] = await tx
+				.select({
+					role: schema.users.role,
+					canSignMedicalRecords: schema.users.canSignMedicalRecords,
+					canManageMoney: schema.users.canManageMoney,
+					canManageImports: schema.users.canManageImports,
+				})
+				.from(schema.users)
+				.where(
+					and(
+						eq(schema.users.id, authorityStaffIdParam),
+						eq(schema.users.organizationId, granter.organizationId),
+					),
+				)
+				.orderBy(asc(schema.users.id))
+				.for("no key update")
+				.limit(1);
+			const oldState = prevUser
+				? {
+						role: prevUser.role,
+						canSignMedicalRecords: prevUser.canSignMedicalRecords,
+						canManageMoney: prevUser.canManageMoney,
+						canManageImports: prevUser.canManageImports,
+					}
+				: null;
 
-				const state = await grantStaffAuthorityInDb(
-					granter.organizationId,
-					authorityStaffIdParam,
-					input,
-					tx,
-				);
-				try {
-					await recordAuditWithMetaInTx(tx, granter.organizationId, {
-						entityType: "staff_authority",
-						entityId: authorityStaffIdParam,
-						action: "STAFF_AUTHORITY_UPDATED",
-						actorUserId: granter.userId,
-						ipAddress: request.ip ?? null,
-						reason: JSON.stringify(input),
-						meta: {
-							oldState,
-							newState: {
-								role: state.role,
-								canSignMedicalRecords: state.grants.canSignMedicalRecords,
-								canManageMoney: state.grants.canManageMoney,
-								canManageImports: state.grants.canManageImports,
-							},
+			const state = await grantStaffAuthorityInDb(
+				granter.organizationId,
+				authorityStaffIdParam,
+				input,
+				tx,
+			);
+			try {
+				await recordAuditWithMetaInTx(tx, granter.organizationId, {
+					entityType: "staff_authority",
+					entityId: authorityStaffIdParam,
+					action: "STAFF_AUTHORITY_UPDATED",
+					actorUserId: granter.userId,
+					ipAddress: request.ip ?? null,
+					reason: JSON.stringify(input),
+					meta: {
+						oldState,
+						newState: {
+							role: state.role,
+							canSignMedicalRecords: state.grants.canSignMedicalRecords,
+							canManageMoney: state.grants.canManageMoney,
+							canManageImports: state.grants.canManageImports,
 						},
-					});
-				} catch (auditErr) {
-					request.log.warn(
-						{ error: auditErr },
-						"Не удалось записать аудит полномочий сотрудника",
-					);
-				}
-				onTenantTxCommit(() => {
-					invalidateStaffSessionCache(authorityStaffIdParam, granter.organizationId);
+					},
 				});
-				return staffAuthorityStateSchema.parse(state);
-			} catch (error) {
-				return staffAuthorityMutationRejection(reply, error);
+			} catch (auditErr) {
+				request.log.warn(
+					{ error: auditErr },
+					"Не удалось записать аудит полномочий сотрудника",
+				);
 			}
+			onTenantTxCommit(() => {
+				invalidateStaffSessionCache(authorityStaffIdParam, granter.organizationId);
+			});
+			return staffAuthorityStateSchema.parse(state);
 		},
 	});
 

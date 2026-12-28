@@ -135,6 +135,16 @@ export interface TenantMutationRouteSpec<
 		| string
 		| ((issues: ReadonlyArray<z.ZodIssue>) => string)
 		| undefined;
+	/**
+	 * Вызывается строго ПОСЛЕ отката транзакции PG18 (`withTenantWriteCtx`) и
+	 * очистки in-memory записи идемпотентности.
+	 * Ошибки, требующие `ROLLBACK` (включая доменные `400`/`404`/`409`/`422`),
+	 * ОБЯЗАНЫ выбрасываться из `handler`/`execute` и обрабатываться здесь через
+	 * `await reply.code(...).send(...)` + `return true`.
+	 * Не перехватывайте исключения с `return reply.code(4xx)` внутри `handler`,
+	 * если до этого были записи в `tx` (исключение — намеренная фиксация
+	 * статуса ошибки/повторной авторизации вроде `yandexCalendar.ts:569-649`).
+	 */
 	onHandlerError?:
 		| ((err: unknown, reply: FastifyReply) => boolean | Promise<boolean>)
 		| undefined;

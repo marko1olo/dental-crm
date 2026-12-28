@@ -581,7 +581,6 @@ const DOMAIN_ACTION_LABELS: Readonly<Record<string, LabelEntry>> = {
 	"lab.update_lab_order_status": { inProgressRu: "Обновляю статус наряда лаборатории...", doneRu: "Статус наряда обновлён", category: "clinical" },
 	"sanpin.list_sterilization_logs": { inProgressRu: "Открываю журналы автоклавирования...", doneRu: "Журналы автоклавирования загружены", category: "settings" },
 	"sanpin.log_autoclave_batch": { inProgressRu: "Записываю цикл автоклава...", doneRu: "Цикл автоклава записан", category: "settings" },
-	"sanpin.log_pso_batch": { inProgressRu: "Записываю предстерилизационную очистку...", doneRu: "Очистка записана в журнал", category: "settings" },
 
 	// comms, leads, imaging, specialties, staff_payroll, analytics, settings_ops
 	"comms.get_patient_history": { inProgressRu: "Загружаю переписку и звонки пациента...", doneRu: "История связи загружена", category: "system" },

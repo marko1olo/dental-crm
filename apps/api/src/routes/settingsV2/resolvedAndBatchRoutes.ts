@@ -109,31 +109,30 @@ export function registerResolvedAndBatchRoutes(app: FastifyInstance): void {
 		},
 		idempotency: "optional_header",
 		bodySchema: batchUpdateBodySchema,
-		handler: async ({ tx, principal, organizationId, body, reply }) => {
-			try {
-				const result = await applySettingsBatchUpdate({
-					organizationId,
-					items: body.items,
-					changeSource: body.changeSource ?? "ui",
-					actorUserId: principal.userId,
-					actorDisplayName: principal.fullName,
-					reason: body.reason,
-					tx,
+		onHandlerError: async (err, reply) => {
+			if (err instanceof SettingsEngineValidationError) {
+				await reply.code(400).send({
+					error: "SettingsValidationError",
+					message: err.message,
 				});
-				return {
-					ok: true,
-					...result,
-				};
-			} catch (err) {
-				if (err instanceof SettingsEngineValidationError) {
-					reply.code(400);
-					return {
-						error: "SettingsValidationError",
-						message: err.message,
-					};
-				}
-				throw err;
+				return true;
 			}
+			return false;
+		},
+		handler: async ({ tx, principal, organizationId, body }) => {
+			const result = await applySettingsBatchUpdate({
+				organizationId,
+				items: body.items,
+				changeSource: body.changeSource ?? "ui",
+				actorUserId: principal.userId,
+				actorDisplayName: principal.fullName,
+				reason: body.reason,
+				tx,
+			});
+			return {
+				ok: true,
+				...result,
+			};
 		},
 	});
 }

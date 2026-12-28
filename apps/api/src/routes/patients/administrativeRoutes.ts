@@ -85,6 +85,19 @@ export function patientArchiveRowsBlockBooking(
 	return rows.some((row) => row.isBookingBlocked === true);
 }
 
+class PatientArchiveStatusSaveError extends Error {
+	readonly kind: "block" | "unblock";
+	constructor(kind: "block" | "unblock") {
+		super(
+			kind === "block"
+				? "PATIENT_ARCHIVE_STATUS_NOT_SAVED_BLOCK"
+				: "PATIENT_ARCHIVE_STATUS_NOT_SAVED_UNBLOCK",
+		);
+		this.name = "PatientArchiveStatusSaveError";
+		this.kind = kind;
+	}
+}
+
 export function registerPatientAdministrativeRoutes(app: FastifyInstance) {
 	defineTenantMutation(app, {
 		method: "PUT",
@@ -92,6 +105,18 @@ export function registerPatientAdministrativeRoutes(app: FastifyInstance) {
 		permission: "patients.write",
 		idempotency: "optional_header",
 		authOptions: PATIENT_CLINIC_AUTH_OPTIONS,
+		onHandlerError: async (e, reply) => {
+			reply.log.error(
+				{ err: e },
+				"[Patients] Ошибка обновления профиля пациента",
+			);
+			await reply.code(500).send({
+				error: "PatientProfileUpdateFailed",
+				message:
+					"Не удалось сохранить профиль — изменения отменены. Повторите попытку.",
+			});
+			return true;
+		},
 		handler: async ({ organizationId: orgId, tx, req, reply }) => {
 			const patientId = readPatientRouteParam(req.params, "patientId");
 			if (!patientId || !PATIENT_ID_UUID_PATTERN.test(patientId)) {
@@ -128,63 +153,51 @@ export function registerPatientAdministrativeRoutes(app: FastifyInstance) {
 				input.identityDocument = input.identityDocument.trim().slice(0, 240);
 			}
 
-			try {
-				const existingPatient = await getPatientByIdFromDb(
-					orgId,
-					patientId,
-					tx,
-				);
-				if (!existingPatient) return sendPatientNotFound(reply);
-				const rawProfile = existingPatient.administrativeProfile;
-				const existingProfile =
-					typeof rawProfile === "object" && rawProfile !== null && !Array.isArray(rawProfile)
-						? rawProfile
-						: {};
-				const mergedProfile = { ...existingProfile, ...input };
+			const existingPatient = await getPatientByIdFromDb(
+				orgId,
+				patientId,
+				tx,
+			);
+			if (!existingPatient) return sendPatientNotFound(reply);
+			const rawProfile = existingPatient.administrativeProfile;
+			const existingProfile =
+				typeof rawProfile === "object" && rawProfile !== null && !Array.isArray(rawProfile)
+					? rawProfile
+					: {};
+			const mergedProfile = { ...existingProfile, ...input };
 
-				if (hasIncompleteRepresentativeIdentity(mergedProfile)) {
-					return reply.code(400).send({
-						error: "PatientValidationError",
-						message: patientRepresentativeValidationMessage,
-					});
-				}
-
-				const isAnonProfile =
-					mergedProfile.isAnonymous === true ||
-					Boolean(existingPatient.fullName?.startsWith("UUID_ANON")) ||
-					Boolean(existingPatient.fullName?.toLowerCase().includes("аноним"));
-				const rawPolicy = Reflect.get(mergedProfile, "insurancePolicyNumber");
-				const policyProfile =
-					typeof rawPolicy === "string"
-						? rawPolicy.trim()
-						: "";
-				if (isAnonProfile && policyProfile.length > 0) {
-					return reply.code(422).send({
-						error: "PatientValidationError",
-						message:
-							"Привязка полиса ОМС к анонимной карте не допускается. Для использования полиса ОМС требуется деанонимизация пациента с указанием паспортных данных и СНИЛС.",
-					});
-				}
-
-				const patient = await updatePatientAdministrativeProfileInDb(
-					orgId,
-					patientId,
-					mergedProfile,
-					tx,
-				);
-				if (!patient) return sendPatientNotFound(reply);
-				return patientSchema.parse(patient);
-			} catch (e: unknown) {
-				req.log.error(
-					{ err: e },
-					"[Patients] Ошибка обновления профиля пациента",
-				);
-				return reply.code(500).send({
-					error: "PatientProfileUpdateFailed",
-					message:
-						"Не удалось сохранить профиль. Данные могли быть записаны — обновите карточку перед повторным вводом.",
+			if (hasIncompleteRepresentativeIdentity(mergedProfile)) {
+				return reply.code(400).send({
+					error: "PatientValidationError",
+					message: patientRepresentativeValidationMessage,
 				});
 			}
+
+			const isAnonProfile =
+				mergedProfile.isAnonymous === true ||
+				Boolean(existingPatient.fullName?.startsWith("UUID_ANON")) ||
+				Boolean(existingPatient.fullName?.toLowerCase().includes("аноним"));
+			const rawPolicy = Reflect.get(mergedProfile, "insurancePolicyNumber");
+			const policyProfile =
+				typeof rawPolicy === "string"
+					? rawPolicy.trim()
+					: "";
+			if (isAnonProfile && policyProfile.length > 0) {
+				return reply.code(422).send({
+					error: "PatientValidationError",
+					message:
+						"Привязка полиса ОМС к анонимной карте не допускается. Для использования полиса ОМС требуется деанонимизация пациента с указанием паспортных данных и СНИЛС.",
+				});
+			}
+
+			const patient = await updatePatientAdministrativeProfileInDb(
+				orgId,
+				patientId,
+				mergedProfile,
+				tx,
+			);
+			if (!patient) return sendPatientNotFound(reply);
+			return patientSchema.parse(patient);
 		},
 	});
 
@@ -268,97 +281,82 @@ export function registerPatientAdministrativeRoutes(app: FastifyInstance) {
 		}
 		const requestedBlacklisted = parsedBody.data.isBlacklisted;
 
-		try {
-			const {
-				getPatientArchiveReasonsAndBlacklistsFromDb,
-				setPatientArchiveStatusInDb,
-			} = await import("../../db/patientArchiveReasonsAndBlacklistsQuery.js");
+		const {
+			getPatientArchiveReasonsAndBlacklistsFromDb,
+			setPatientArchiveStatusInDb,
+		} = await import("../../db/patientArchiveReasonsAndBlacklistsQuery.js");
 
-			await tx.execute(
-				sql`SELECT pg_advisory_xact_lock(hashtext(${`${orgId}:patient_archive_status:${patientId}`}))`,
-			);
-			const [patient] = await tx
-				.select({ id: patients.id, fullName: patients.fullName })
-				.from(patients)
-				.where(and(eq(patients.id, patientId), eq(patients.organizationId, orgId)))
-				.orderBy(asc(patients.id))
-				.for("no key update")
-				.limit(1);
+		await tx.execute(
+			sql`SELECT pg_advisory_xact_lock(hashtext(${`${orgId}:patient_archive_status:${patientId}`}))`,
+		);
+		const [patient] = await tx
+			.select({ id: patients.id, fullName: patients.fullName })
+			.from(patients)
+			.where(and(eq(patients.id, patientId), eq(patients.organizationId, orgId)))
+			.orderBy(asc(patients.id))
+			.for("no key update")
+			.limit(1);
 
-			if (!patient) {
-				return sendPatientNotFound(reply);
+		if (!patient) {
+			return sendPatientNotFound(reply);
+		}
+
+		const rowsBefore = selectPatientArchiveRows(
+			await getPatientArchiveReasonsAndBlacklistsFromDb(orgId, patientId, tx),
+			patientId,
+			patient.fullName,
+		);
+		const wasBlacklisted = patientArchiveRowsBlockBooking(rowsBefore);
+		if (wasBlacklisted === requestedBlacklisted) {
+			if (!requestedBlacklisted) {
+				await tx
+					.update(patients)
+					.set({ status: "active", updatedAt: new Date() })
+					.where(and(eq(patients.id, patientId), eq(patients.organizationId, orgId)));
 			}
-
-			const rowsBefore = selectPatientArchiveRows(
-				await getPatientArchiveReasonsAndBlacklistsFromDb(orgId, patientId, tx),
-				patientId,
-				patient.fullName,
-			);
-			const wasBlacklisted = patientArchiveRowsBlockBooking(rowsBefore);
-			if (wasBlacklisted === requestedBlacklisted) {
-				if (!requestedBlacklisted) {
-					await tx
-						.update(patients)
-						.set({ status: "active", updatedAt: new Date() })
-						.where(and(eq(patients.id, patientId), eq(patients.organizationId, orgId)));
-				}
-				return reply
-					.status(200)
-					.send({ success: true, isBlacklisted: requestedBlacklisted });
-			}
-
-			await setPatientArchiveStatusInDb(
-				orgId,
-				patientId,
-				requestedBlacklisted,
-				patient.fullName,
-				tx,
-			);
-
-			const rowsAfter = selectPatientArchiveRows(
-				await getPatientArchiveReasonsAndBlacklistsFromDb(orgId, patientId, tx),
-				patientId,
-				patient.fullName,
-			);
-			if (patientArchiveRowsBlockBooking(rowsAfter) !== requestedBlacklisted) {
-				return reply.code(500).send({
-					error: "PatientArchiveStatusNotSaved",
-					message: requestedBlacklisted
-						? "Запрет записи не сохранён в базе. Пациент по-прежнему доступен для записи на приём — повторите действие."
-						: "Снятие запрета не сохранено в базе. Пациенту по-прежнему запрещена запись на приём — повторите действие.",
-				});
-			}
-
-			await recordAuditWithMetaInTx(tx, orgId, {
-				entityType: "patient",
-				entityId: patientId,
-				patientId,
-				action: "patient_blacklist_update",
-				actorUserId: principal?.userId ?? null,
-				ipAddress: req.ip ?? null,
-				reason: requestedBlacklisted
-					? "Внесение пациента в чёрный список"
-					: "Снятие запрета записи пациента",
-				meta: {
-					oldState: { isBlacklisted: wasBlacklisted },
-					newState: { isBlacklisted: requestedBlacklisted },
-				},
-			});
-
 			return reply
 				.status(200)
 				.send({ success: true, isBlacklisted: requestedBlacklisted });
-		} catch (e: unknown) {
-			req.log.error(
-				{ err: e },
-				"[Patients] Ошибка сохранения запрета записи",
-			);
-			return reply.code(500).send({
-				error: "PatientArchiveStatusNotSaved",
-				message:
-					"Не удалось сохранить запрет записи. Откройте карту заново и проверьте текущий запрет перед повторной попыткой.",
-			});
 		}
+
+		await setPatientArchiveStatusInDb(
+			orgId,
+			patientId,
+			requestedBlacklisted,
+			patient.fullName,
+			tx,
+		);
+
+		const rowsAfter = selectPatientArchiveRows(
+			await getPatientArchiveReasonsAndBlacklistsFromDb(orgId, patientId, tx),
+			patientId,
+			patient.fullName,
+		);
+		if (patientArchiveRowsBlockBooking(rowsAfter) !== requestedBlacklisted) {
+			throw new PatientArchiveStatusSaveError(
+				requestedBlacklisted ? "block" : "unblock",
+			);
+		}
+
+		await recordAuditWithMetaInTx(tx, orgId, {
+			entityType: "patient",
+			entityId: patientId,
+			patientId,
+			action: "patient_blacklist_update",
+			actorUserId: principal?.userId ?? null,
+			ipAddress: req.ip ?? null,
+			reason: requestedBlacklisted
+				? "Внесение пациента в чёрный список"
+				: "Снятие запрета записи пациента",
+			meta: {
+				oldState: { isBlacklisted: wasBlacklisted },
+				newState: { isBlacklisted: requestedBlacklisted },
+			},
+		});
+
+		return reply
+			.status(200)
+			.send({ success: true, isBlacklisted: requestedBlacklisted });
 	};
 
 	defineTenantMutation(app, {
@@ -367,6 +365,28 @@ export function registerPatientAdministrativeRoutes(app: FastifyInstance) {
 		permission: "patients.write",
 		idempotency: "optional_header",
 		authOptions: PATIENT_CLINIC_AUTH_OPTIONS,
+		onHandlerError: async (e, reply) => {
+			if (e instanceof PatientArchiveStatusSaveError) {
+				await reply.code(500).send({
+					error: "PatientArchiveStatusNotSaved",
+					message:
+						e.kind === "block"
+							? "Запрет записи не сохранён в базе. Пациент по-прежнему доступен для записи на приём — повторите действие."
+							: "Снятие запрета не сохранено в базе. Пациенту по-прежнему запрещена запись на приём — повторите действие.",
+				});
+				return true;
+			}
+			reply.log.error(
+				{ err: e },
+				"[Patients] Ошибка сохранения запрета записи",
+			);
+			await reply.code(500).send({
+				error: "PatientArchiveStatusNotSaved",
+				message:
+					"Не удалось сохранить запрет записи — изменения отменены. Повторите попытку.",
+			});
+			return true;
+		},
 		handler: handleArchiveStatus,
 	});
 
@@ -376,6 +396,33 @@ export function registerPatientAdministrativeRoutes(app: FastifyInstance) {
 		permission: "patients.write",
 		idempotency: "optional_header",
 		authOptions: PATIENT_CLINIC_AUTH_OPTIONS,
+		onHandlerError: async (e, reply) => {
+			const {
+				PatientArchiveNotFoundError,
+				PatientArchivePreconditionError,
+			} = await import(
+				"../../services/patients/PatientArchiveReasonService.js"
+			);
+			if (e instanceof PatientArchivePreconditionError) {
+				await reply.code(409).send({
+					error: e.code,
+					message: e.message,
+					blockers: e.preconditions,
+					canForceArchive: true,
+				});
+				return true;
+			}
+			if (e instanceof PatientArchiveNotFoundError) {
+				await sendPatientNotFound(reply);
+				return true;
+			}
+			reply.log.error({ err: e }, "[Patients] Ошибка при архивации пациента");
+			await reply.code(500).send({
+				error: "PatientArchiveError",
+				message: "Не удалось архивировать пациента. Повторите попытку.",
+			});
+			return true;
+		},
 		handler: async ({ principal, organizationId: orgId, tx, req, reply }) => {
 		if (!principal?.userId) {
 			return reply.code(401).send({
@@ -429,86 +476,54 @@ export function registerPatientAdministrativeRoutes(app: FastifyInstance) {
 
 		const userId = principal.userId;
 
-		try {
-			const {
-				PatientArchiveNotFoundError,
-				PatientArchivePreconditionError,
-				PatientArchiveReasonService,
-			} = await import(
-				"../../services/patients/PatientArchiveReasonService.js"
-			);
-			const [patientBefore] = await tx
-				.select({ status: patients.status })
-				.from(patients)
-				.where(and(eq(patients.id, patientId), eq(patients.organizationId, orgId)))
-				.limit(1);
-			const result = await PatientArchiveReasonService.archivePatient(
-				orgId,
-				{
-					patientId,
-					reasonCode: reasonCode ?? undefined,
-					archiveReason: archiveReason ?? undefined,
-					isBlacklisted,
-					blacklistReason: blacklistReason ?? undefined,
-					notes: notes ?? undefined,
-					forceArchive,
-					actorUserId: userId ?? null,
-					tx,
-				},
-			);
-			await recordAuditWithMetaInTx(tx, orgId, {
-				entityType: "patient",
-				entityId: patientId,
+		const { PatientArchiveReasonService } = await import(
+			"../../services/patients/PatientArchiveReasonService.js"
+		);
+		const [patientBefore] = await tx
+			.select({ status: patients.status })
+			.from(patients)
+			.where(and(eq(patients.id, patientId), eq(patients.organizationId, orgId)))
+			.limit(1);
+		const result = await PatientArchiveReasonService.archivePatient(
+			orgId,
+			{
 				patientId,
-				action: "patient_archive",
+				reasonCode: reasonCode ?? undefined,
+				archiveReason: archiveReason ?? undefined,
+				isBlacklisted,
+				blacklistReason: blacklistReason ?? undefined,
+				notes: notes ?? undefined,
+				forceArchive,
 				actorUserId: userId ?? null,
-				ipAddress: req.ip ?? null,
-				reason: result.reasonName,
-				meta: {
-					oldState: patientBefore ? { status: patientBefore.status } : null,
-					newState: {
-						status: "archived",
-						isBlacklisted: Boolean(isBlacklisted),
-						isBookingBlocked: result.isBookingBlocked,
-						reasonCode: reasonCode ?? "OTHER",
-					},
+				tx,
+			},
+		);
+		await recordAuditWithMetaInTx(tx, orgId, {
+			entityType: "patient",
+			entityId: patientId,
+			patientId,
+			action: "patient_archive",
+			actorUserId: userId ?? null,
+			ipAddress: req.ip ?? null,
+			reason: result.reasonName,
+			meta: {
+				oldState: patientBefore ? { status: patientBefore.status } : null,
+				newState: {
+					status: "archived",
+					isBlacklisted: Boolean(isBlacklisted),
+					isBookingBlocked: result.isBookingBlocked,
+					reasonCode: reasonCode ?? "OTHER",
 				},
-			});
+			},
+		});
 
-			return reply.status(200).send({
-				success: true,
-				isBookingBlocked: result.isBookingBlocked,
-				legalBasis: result.legalBasis,
-				reasonName: result.reasonName,
-				preconditions: result.preconditions,
-			});
-		} catch (e: unknown) {
-			const {
-				PatientArchiveNotFoundError,
-				PatientArchivePreconditionError,
-			} = await import(
-				"../../services/patients/PatientArchiveReasonService.js"
-			);
-			if (e instanceof PatientArchivePreconditionError) {
-				return reply.code(409).send({
-					error: e.code,
-					message: e.message,
-					blockers: e.preconditions,
-					canForceArchive: true,
-				});
-			}
-			if (e instanceof PatientArchiveNotFoundError) {
-				return sendPatientNotFound(reply);
-			}
-			req.log.error({ err: e }, "[Patients] Ошибка при архивации пациента");
-			return reply.code(500).send({
-				error: "PatientArchiveError",
-				message:
-					e instanceof Error
-						? e.message
-						: "Не удалось архивировать пациента. Пожалуйста, попробуйте еще раз.",
-			});
-		}
+		return reply.status(200).send({
+			success: true,
+			isBookingBlocked: result.isBookingBlocked,
+			legalBasis: result.legalBasis,
+			reasonName: result.reasonName,
+			preconditions: result.preconditions,
+		});
 		},
 	});
 

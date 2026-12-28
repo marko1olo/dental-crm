@@ -37,7 +37,11 @@ import {
 import { idempotencyPlugin } from "../../plugins/idempotencyPlugin.js";
 import { registerAgentV2V5BrainRoutes } from "../../routes/agent/agentV2V5BrainRoutes.js";
 import { registerCbctCriticAndFeedbackRoutes } from "../../routes/imaging/cbctCriticAndFeedbackRoutes.js";
-import { runCbctImplantCritic } from "../../ai/vision/cbctImplantCriticService.js";
+import {
+	buildDeterministicGeometricVerdict,
+	runCbctImplantCritic,
+} from "../../ai/vision/cbctImplantCriticService.js";
+import { SAFETY_HALO_NERVE_CLEARANCE_MM } from "@dental/shared/radiology";
 import { runCascade } from "../../ai/vision/visionCascadeClient.js";
 import { runCephCollageCritic } from "../../services/aesthetic/cephAnalysisAndCriticService.js";
 import { runEndoCbctCritic } from "../../services/radiology3d/radiology3dCriticService.js";
@@ -1336,5 +1340,52 @@ describe("Horizon V2-V5 Clinical AI Brain, Critic, Style, Undo Ledger & Ambient 
 		assert.equal(rfDecision.provider, "gigachat");
 		assert.equal(rfDecision.usedSealedRelay, true);
 		assert.equal(rfDecision.isByok, false);
+	});
+
+	it("CBCT critic binds nerve critical threshold to SAFETY_HALO_NERVE_CLEARANCE_MM and keeps conservative sinus 1.5mm warning", () => {
+		const baseReq = {
+			studyId: STUDY_A,
+			modality: "cbct_implant" as const,
+			toothFdi: "46",
+			implantLengthMm: 10,
+		};
+
+		const nerveBelow = buildDeterministicGeometricVerdict({
+			...baseReq,
+			measuredDistanceToCanalMm: SAFETY_HALO_NERVE_CLEARANCE_MM - 0.01,
+		});
+		assert.equal(nerveBelow.verdict, "critical_proximity");
+		assert.equal(nerveBelow.ghostCorrection?.recommendedLengthMm, 8.5);
+		assert.ok(
+			nerveBelow.cautionPointsRu.some((p) =>
+				p.includes(`${SAFETY_HALO_NERVE_CLEARANCE_MM.toFixed(1)} мм`),
+			),
+		);
+
+		const nerveAtBoundary = buildDeterministicGeometricVerdict({
+			...baseReq,
+			measuredDistanceToCanalMm: SAFETY_HALO_NERVE_CLEARANCE_MM,
+		});
+		assert.equal(nerveAtBoundary.verdict, "caution");
+
+		const nerveSafe = buildDeterministicGeometricVerdict({
+			...baseReq,
+			measuredDistanceToCanalMm: 3.0,
+		});
+		assert.equal(nerveSafe.verdict, "safe_zone");
+
+		const sinusBelow = buildDeterministicGeometricVerdict({
+			...baseReq,
+			toothFdi: "16",
+			measuredSinusFloorMm: 1.49,
+		});
+		assert.equal(sinusBelow.verdict, "critical_proximity");
+
+		const sinusAtBoundary = buildDeterministicGeometricVerdict({
+			...baseReq,
+			toothFdi: "16",
+			measuredSinusFloorMm: 1.5,
+		});
+		assert.equal(sinusAtBoundary.verdict, "safe_zone");
 	});
 });

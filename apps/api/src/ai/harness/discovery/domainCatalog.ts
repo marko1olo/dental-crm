@@ -220,7 +220,7 @@ export const CRM_DOMAINS: readonly CrmDomainMeta[] = Object.freeze([
 	{
 		id: "sanpin",
 		titleRu: "Стерилизация",
-		shortMapRu: "пакетные журналы автоклавирования, предстерилизационной очистки, отходов",
+		shortMapRu: "пакетные журналы автоклавирования",
 		soloDoctorVisible: true,
 		defaultPermission: "inventory.read",
 		routeModuleTokens: ["registerSanpinRoutes"],

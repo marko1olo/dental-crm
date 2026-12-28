@@ -16,11 +16,14 @@ import {
 	clinicEncryptedSecrets,
 	clinics,
 	clinicSettingsV2,
+	idempotencyKeys,
 	organizations,
 	patients,
 	settingsAuditLog,
 	users,
 } from "../../db/schema.js";
+import { defineTenantMutation } from "../../core/routeFactories.js";
+import { onTenantTxCommit } from "../../db/rls.js";
 import { registerAuditRoutes } from "../../routes/audit.js";
 import { registerSettingsV2Routes } from "../../routes/settingsV2/index.js";
 import { issueStaffSession } from "../../security/staffSessionService.js";
@@ -28,6 +31,10 @@ import {
 	applySettingsBatchUpdate,
 	resolveEffectiveSettings,
 } from "../../services/settings/clinicSettingsEngine.js";
+import {
+	applyConfigBundleInTx,
+	ConfigBundleValidationError,
+} from "../../services/settings/configBundleService.js";
 import { upsertClinicSecret } from "../../services/settings/clinicSecretVaultService.js";
 import {
 	fixtureUuid,
@@ -826,5 +833,249 @@ describe("Wave S5-B + S6: Config-as-Code & Branch Clone (PG18 + routeFactories)"
 			.parse(listAfterRollbackRes.json())
 			.snapshots.find((s) => s.batchId === applied.batchId);
 		assert.ok(snapAfterRollback?.revertedAt);
+	});
+
+	test("6. Config-bundle apply откатывает TX при невалидной roleMatrixOverrides (HTTP 400, 0 записей в clinic_settings_v2 / settings_audit_log / idempotency_keys)", async () => {
+		const auditBefore = await withTenantReadCtx(ORG_A_ID, (tx) =>
+			tx
+				.select({ id: settingsAuditLog.id })
+				.from(settingsAuditLog)
+				.where(eq(settingsAuditLog.organizationId, ORG_A_ID)),
+		);
+		const beforeResolved = await resolveEffectiveSettings(ORG_A_ID);
+		assert.equal(
+			beforeResolved["finance.cashbox.enable_family_wallet"]?.value,
+			false,
+		);
+
+		const idemKey = crypto.randomUUID();
+		const invalidMatrixBundle = {
+			schemaVersion: 2 as const,
+			exportedAt: new Date().toISOString(),
+			sourceOrganizationName: "Источник Ошибки",
+			sourceBranchName: null,
+			scope: "org" as const,
+			settings: {
+				"finance.cashbox.enable_family_wallet": true,
+			},
+			roleMatrixOverrides: {
+				doctor: {
+					"clinical.records.write": "BOGUS_LEVEL",
+				},
+			},
+			requiredSecretKeys: [],
+		};
+
+		const applyRes = await app.inject({
+			method: "POST",
+			url: "/api/settings/v2/config-bundle/apply",
+			headers: bearerHeaders(ownerAToken, idemKey),
+			payload: {
+				targetClinicId: null,
+				selectedKeys: ["finance.cashbox.enable_family_wallet"],
+				bundle: invalidMatrixBundle,
+				applyRoleMatrix: true,
+			},
+		});
+		assert.equal(applyRes.statusCode, 400);
+		const errBody = z
+			.object({ error: z.string(), message: z.string() })
+			.parse(applyRes.json());
+		assert.equal(errBody.error, "ConfigBundleValidationError");
+
+		const afterResolved = await resolveEffectiveSettings(ORG_A_ID);
+		assert.equal(
+			afterResolved["finance.cashbox.enable_family_wallet"]?.value,
+			false,
+			"Setting #1 must NOT commit when roleMatrixOverrides validation fails",
+		);
+
+		const [auditAfter, idemRows] = await withTenantReadCtx(
+			ORG_A_ID,
+			async (tx) => {
+				const aRows = await tx
+					.select({ id: settingsAuditLog.id })
+					.from(settingsAuditLog)
+					.where(eq(settingsAuditLog.organizationId, ORG_A_ID));
+				const iRows = await tx
+					.select({ id: idempotencyKeys.id })
+					.from(idempotencyKeys)
+					.where(
+						and(
+							eq(idempotencyKeys.clinicId, ORG_A_ID),
+							eq(idempotencyKeys.key, idemKey),
+						),
+					);
+				return [aRows, iRows] as const;
+			},
+		);
+		assert.equal(auditAfter.length, auditBefore.length);
+		assert.equal(idemRows.length, 0);
+
+		// Defense-in-depth: direct service call inside caller TX that catches error must leave 0 writes
+		await withTenantWriteCtx(ORG_A_ID, async (tx) => {
+			let caught: unknown = null;
+			try {
+				await applyConfigBundleInTx({
+					organizationId: ORG_A_ID,
+					targetClinicId: null,
+					selectedKeys: ["finance.cashbox.enable_family_wallet"],
+					bundle: invalidMatrixBundle,
+					applyRoleMatrix: true,
+					tx,
+				});
+			} catch (err) {
+				caught = err;
+			}
+			assert.ok(caught instanceof ConfigBundleValidationError);
+		});
+		const afterDirect = await resolveEffectiveSettings(ORG_A_ID);
+		assert.equal(
+			afterDirect["finance.cashbox.enable_family_wallet"]?.value,
+			false,
+		);
+	});
+
+	test("7. PUT /api/settings/v2/batch не коммитит запись #1 при ошибке валидации записи #2", async () => {
+		const auditBefore = await withTenantReadCtx(ORG_A_ID, (tx) =>
+			tx
+				.select({ id: settingsAuditLog.id })
+				.from(settingsAuditLog)
+				.where(eq(settingsAuditLog.organizationId, ORG_A_ID)),
+		);
+		const idemKey = crypto.randomUUID();
+		const res = await app.inject({
+			method: "PUT",
+			url: "/api/settings/v2/batch",
+			headers: bearerHeaders(ownerAToken, idemKey),
+			payload: {
+				items: [
+					{
+						scopeType: "org",
+						key: "finance.cashbox.enable_family_wallet",
+						value: true,
+					},
+					{
+						scopeType: "branch",
+						scopeId: crypto.randomUUID(),
+						key: "schedule.workday.start_time",
+						value: "07:30",
+					},
+				],
+			},
+		});
+		assert.equal(res.statusCode, 400);
+		const errBody = z
+			.object({ error: z.string(), message: z.string() })
+			.parse(res.json());
+		assert.equal(errBody.error, "SettingsValidationError");
+
+		const afterResolved = await resolveEffectiveSettings(ORG_A_ID);
+		assert.equal(
+			afterResolved["finance.cashbox.enable_family_wallet"]?.value,
+			false,
+		);
+
+		const [auditAfter, idemRows] = await withTenantReadCtx(
+			ORG_A_ID,
+			async (tx) => {
+				const aRows = await tx
+					.select({ id: settingsAuditLog.id })
+					.from(settingsAuditLog)
+					.where(eq(settingsAuditLog.organizationId, ORG_A_ID));
+				const iRows = await tx
+					.select({ id: idempotencyKeys.id })
+					.from(idempotencyKeys)
+					.where(
+						and(
+							eq(idempotencyKeys.clinicId, ORG_A_ID),
+							eq(idempotencyKeys.key, idemKey),
+						),
+					);
+				return [aRows, iRows] as const;
+			},
+		);
+		assert.equal(auditAfter.length, auditBefore.length);
+		assert.equal(idemRows.length, 0);
+	});
+
+	test("8. defineTenantMutation + onHandlerError откатывает уже выполненный INSERT и подавляет onTenantTxCommit при 400", async () => {
+		const probeApp = await createIdempotentTenantTestApp();
+		let postCommitCalls = 0;
+		const probeKey = `test.rollback.probe.${crypto.randomUUID()}`;
+
+		defineTenantMutation(probeApp, {
+			method: "POST",
+			path: "/api/settings/v2/test-rollback-probe",
+			permission: "system.it_admin",
+			authOptions: { requireStaffToken: true },
+			idempotency: "required_header",
+			onHandlerError: async (err, reply) => {
+				if (err instanceof ConfigBundleValidationError) {
+					await reply.code(400).send({
+						error: "ConfigBundleValidationError",
+						message: err.message,
+					});
+					return true;
+				}
+				return false;
+			},
+			handler: async ({ tx, organizationId }) => {
+				await tx.insert(clinicSettingsV2).values({
+					organizationId,
+					scopeType: "org",
+					scopeId: organizationId,
+					settingKey: probeKey,
+					valueJson: { writtenBeforeError: true },
+					valueVersion: 1,
+				});
+				onTenantTxCommit(() => {
+					postCommitCalls += 1;
+				});
+				throw new ConfigBundleValidationError("Simulated failure after write #1");
+			},
+		});
+		await probeApp.ready();
+
+		try {
+			const idemKey = crypto.randomUUID();
+			const res = await probeApp.inject({
+				method: "POST",
+				url: "/api/settings/v2/test-rollback-probe",
+				headers: bearerHeaders(ownerAToken, idemKey),
+				payload: {},
+			});
+			assert.equal(res.statusCode, 400);
+			assert.equal(postCommitCalls, 0);
+
+			const [probeRows, idemRows] = await withTenantReadCtx(
+				ORG_A_ID,
+				async (tx) => {
+					const sRows = await tx
+						.select({ id: clinicSettingsV2.id })
+						.from(clinicSettingsV2)
+						.where(
+							and(
+								eq(clinicSettingsV2.organizationId, ORG_A_ID),
+								eq(clinicSettingsV2.settingKey, probeKey),
+							),
+						);
+					const iRows = await tx
+						.select({ id: idempotencyKeys.id })
+						.from(idempotencyKeys)
+						.where(
+							and(
+								eq(idempotencyKeys.clinicId, ORG_A_ID),
+								eq(idempotencyKeys.key, idemKey),
+							),
+						);
+					return [sRows, iRows] as const;
+				},
+			);
+			assert.equal(probeRows.length, 0, "Write #1 MUST roll back before onHandlerError sends 400");
+			assert.equal(idemRows.length, 0, "idempotency_keys row MUST roll back on thrown error");
+		} finally {
+			await probeApp.close();
+		}
 	});
 });

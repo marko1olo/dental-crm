@@ -84,6 +84,20 @@ export async function applyConfigBundleInTx(input: {
 			targetScope === "org" &&
 			Boolean(input.bundle.roleMatrixOverrides);
 
+		// Phase 1 (defense in depth): validate role matrix BEFORE any DB write in applySettingsBatchUpdate
+		let validatedRoleMatrix: Record<string, Record<string, unknown>> | null = null;
+		if (willAttemptRoleMatrix) {
+			const parsedMatrix = roleMatrixOverridesSchema.safeParse(
+				input.bundle.roleMatrixOverrides,
+			);
+			if (!parsedMatrix.success) {
+				throw new ConfigBundleValidationError(
+					"Некорректная структура матрицы прав доступа в конфигурационном пакете.",
+				);
+			}
+			validatedRoleMatrix = parsedMatrix.data;
+		}
+
 		const batchId =
 			items.length > 0 || willAttemptRoleMatrix ? crypto.randomUUID() : null;
 		const resolvedReason =
@@ -110,24 +124,11 @@ export async function applyConfigBundleInTx(input: {
 		}
 
 		let roleMatrixUpdated = false;
-		if (
-			input.applyRoleMatrix === true &&
-			targetScope === "org" &&
-			input.bundle.roleMatrixOverrides &&
-			batchId
-		) {
-			const parsedMatrix = roleMatrixOverridesSchema.safeParse(
-				input.bundle.roleMatrixOverrides,
-			);
-			if (!parsedMatrix.success) {
-				throw new ConfigBundleValidationError(
-					"Некорректная структура матрицы прав доступа в конфигурационном пакете.",
-				);
-			}
+		if (validatedRoleMatrix && batchId) {
 			roleMatrixUpdated = await persistRoleMatrixOverrideInTx(tx, {
 				organizationId: input.organizationId,
 				batchId,
-				nextMatrix: parsedMatrix.data,
+				nextMatrix: validatedRoleMatrix,
 				actorUserId: input.actorUserId,
 				actorDisplayName: input.actorDisplayName,
 				reason: resolvedReason,

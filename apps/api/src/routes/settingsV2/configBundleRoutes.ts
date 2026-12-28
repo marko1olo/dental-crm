@@ -155,34 +155,39 @@ export function registerConfigBundleRoutes(app: FastifyInstance): void {
 		bodySchema: applyBundleBodySchema,
 		validationErrorCode: "ConfigBundleValidationError",
 		validationErrorMessage: "Некорректные параметры применения конфигурации.",
-		handler: async ({ tx, principal, organizationId, body, reply }) => {
-			try {
-				const result = await applyConfigBundleInTx({
-					organizationId,
-					targetClinicId: body.targetClinicId,
-					selectedKeys: body.selectedKeys,
-					bundle: body.bundle,
-					applyRoleMatrix: body.applyRoleMatrix,
-					reason: body.reason,
-					actorUserId: principal.userId,
-					actorDisplayName: principal.fullName,
-					tx,
+		onHandlerError: async (err, reply) => {
+			if (err instanceof ConfigBundleNotFoundError) {
+				await reply.code(404).send({
+					error: "BranchNotFound",
+					message: err.message,
 				});
-				return { ok: true, ...result };
-			} catch (err) {
-				if (err instanceof ConfigBundleNotFoundError) {
-					reply.code(404);
-					return { error: "BranchNotFound", message: err.message };
-				}
-				if (
-					err instanceof ConfigBundleValidationError ||
-					err instanceof SettingsEngineValidationError
-				) {
-					reply.code(400);
-					return { error: "ConfigBundleValidationError", message: err.message };
-				}
-				throw err;
+				return true;
 			}
+			if (
+				err instanceof ConfigBundleValidationError ||
+				err instanceof SettingsEngineValidationError
+			) {
+				await reply.code(400).send({
+					error: "ConfigBundleValidationError",
+					message: err.message,
+				});
+				return true;
+			}
+			return false;
+		},
+		handler: async ({ tx, principal, organizationId, body }) => {
+			const result = await applyConfigBundleInTx({
+				organizationId,
+				targetClinicId: body.targetClinicId,
+				selectedKeys: body.selectedKeys,
+				bundle: body.bundle,
+				applyRoleMatrix: body.applyRoleMatrix,
+				reason: body.reason,
+				actorUserId: principal.userId,
+				actorDisplayName: principal.fullName,
+				tx,
+			});
+			return { ok: true, ...result };
 		},
 	});
 

@@ -116,6 +116,10 @@ export function registerChairsRoutes(app: FastifyInstance): void {
 		permission: chairWritePermission,
 		authOptions: chairAuthOptions,
 		idempotency: "exempt_idempotent_put_or_delete",
+		onHandlerError: async (error, reply) => {
+			await reply.send(chairWorkingHoursRejection(reply, error));
+			return true;
+		},
 		handler: async ({ tx, principal, organizationId: orgId, request, reply }) => {
 			const chairIdParam = extractRouteParam(request.params, "chairId");
 			if (!chairIdParam || !isValidUuid(chairIdParam)) {
@@ -137,34 +141,30 @@ export function registerChairsRoutes(app: FastifyInstance): void {
 					message: chairWorkingHoursValidationMessage,
 				};
 			}
+			await updateChairWorkingHoursWithTx(tx, orgId, chairId, input);
+			const settings = await getClinicSettingsFromDb(orgId, tx);
+			const found = settings.chairs.find((c) => c.id === chairId);
+			if (!found) throw new Error("Кресло не найдено.");
 			try {
-				await updateChairWorkingHoursWithTx(tx, orgId, chairId, input);
-				const settings = await getClinicSettingsFromDb(orgId, tx);
-				const found = settings.chairs.find((c) => c.id === chairId);
-				if (!found) throw new Error("Кресло не найдено.");
-				try {
-					await withSavepoint(tx, (spTx) =>
-						recordAuditEventInDb(
-							orgId,
-							{
-								entityType: "chair",
-								entityId: chairId,
-								action: "CHAIR_WORKING_HOURS_UPDATED",
-								actorUserId: principal.userId ?? null,
-							},
-							spTx,
-						),
-					);
-				} catch (auditErr) {
-					request.log.warn(
-						{ error: auditErr },
-						"Не удалось записать аудит расписания кресла",
-					);
-				}
-				return chairSchema.parse(found);
-			} catch (error) {
-				return chairWorkingHoursRejection(reply, error);
+				await withSavepoint(tx, (spTx) =>
+					recordAuditEventInDb(
+						orgId,
+						{
+							entityType: "chair",
+							entityId: chairId,
+							action: "CHAIR_WORKING_HOURS_UPDATED",
+							actorUserId: principal.userId ?? null,
+						},
+						spTx,
+					),
+				);
+			} catch (auditErr) {
+				request.log.warn(
+					{ error: auditErr },
+					"Не удалось записать аудит расписания кресла",
+				);
 			}
+			return chairSchema.parse(found);
 		},
 	});
 
@@ -174,6 +174,18 @@ export function registerChairsRoutes(app: FastifyInstance): void {
 		permission: chairWritePermission,
 		authOptions: chairAuthOptions,
 		idempotency: "exempt_idempotent_put_or_delete",
+		onHandlerError: async (error, reply) => {
+			await reply.send(
+				chairMutationRejection(
+					reply,
+					error,
+					chairProfileNotFoundMessage,
+					chairProfileRejectedMessage,
+					"ChairProfile",
+				),
+			);
+			return true;
+		},
 		handler: async ({ tx, principal, organizationId: orgId, request, reply }) => {
 			const chairIdParam = extractRouteParam(request.params, "chairId");
 			if (!chairIdParam || !isValidUuid(chairIdParam)) {
@@ -199,40 +211,30 @@ export function registerChairsRoutes(app: FastifyInstance): void {
 					message: chairProfileEmptyUpdateMessage,
 				};
 			}
+			await updateChairProfileWithTx(tx, orgId, chairId, input);
+			const settings = await getClinicSettingsFromDb(orgId, tx);
+			const found = settings.chairs.find((c) => c.id === chairId);
+			if (!found) throw new Error("Кресло не найдено.");
 			try {
-				await updateChairProfileWithTx(tx, orgId, chairId, input);
-				const settings = await getClinicSettingsFromDb(orgId, tx);
-				const found = settings.chairs.find((c) => c.id === chairId);
-				if (!found) throw new Error("Кресло не найдено.");
-				try {
-					await withSavepoint(tx, (spTx) =>
-						recordAuditEventInDb(
-							orgId,
-							{
-								entityType: "chair",
-								entityId: chairId,
-								action: "CHAIR_PROFILE_UPDATED",
-								actorUserId: principal.userId ?? null,
-							},
-							spTx,
-						),
-					);
-				} catch (auditErr) {
-					request.log.warn(
-						{ error: auditErr },
-						"Не удалось записать аудит профиля кресла",
-					);
-				}
-				return chairSchema.parse(found);
-			} catch (error) {
-				return chairMutationRejection(
-					reply,
-					error,
-					chairProfileNotFoundMessage,
-					chairProfileRejectedMessage,
-					"ChairProfile",
+				await withSavepoint(tx, (spTx) =>
+					recordAuditEventInDb(
+						orgId,
+						{
+							entityType: "chair",
+							entityId: chairId,
+							action: "CHAIR_PROFILE_UPDATED",
+							actorUserId: principal.userId ?? null,
+						},
+						spTx,
+					),
+				);
+			} catch (auditErr) {
+				request.log.warn(
+					{ error: auditErr },
+					"Не удалось записать аудит профиля кресла",
 				);
 			}
+			return chairSchema.parse(found);
 		},
 	});
 
@@ -242,6 +244,18 @@ export function registerChairsRoutes(app: FastifyInstance): void {
 		permission: chairWritePermission,
 		authOptions: chairAuthOptions,
 		idempotency: "exempt_idempotent_put_or_delete",
+		onHandlerError: async (error, reply) => {
+			await reply.send(
+				chairMutationRejection(
+					reply,
+					error,
+					chairDeactivateNotFoundMessage,
+					chairDeactivateRejectedMessage,
+					"ChairDeactivate",
+				),
+			);
+			return true;
+		},
 		handler: async ({ tx, principal, organizationId: orgId, request, reply }) => {
 			const chairIdParam = extractRouteParam(request.params, "chairId");
 			if (!chairIdParam || !isValidUuid(chairIdParam)) {
@@ -252,40 +266,30 @@ export function registerChairsRoutes(app: FastifyInstance): void {
 				};
 			}
 			const chairId = chairIdParam;
+			await deactivateChairWithTx(tx, orgId, chairId);
+			const settings = await getClinicSettingsFromDb(orgId, tx);
+			const found = settings.chairs.find((c) => c.id === chairId);
+			if (!found) throw new Error("Кресло не найдено.");
 			try {
-				await deactivateChairWithTx(tx, orgId, chairId);
-				const settings = await getClinicSettingsFromDb(orgId, tx);
-				const found = settings.chairs.find((c) => c.id === chairId);
-				if (!found) throw new Error("Кресло не найдено.");
-				try {
-					await withSavepoint(tx, (spTx) =>
-						recordAuditEventInDb(
-							orgId,
-							{
-								entityType: "chair",
-								entityId: chairId,
-								action: "CHAIR_DEACTIVATED",
-								actorUserId: principal.userId ?? null,
-							},
-							spTx,
-						),
-					);
-				} catch (auditErr) {
-					request.log.warn(
-						{ error: auditErr },
-						"Не удалось записать аудит деактивации кресла",
-					);
-				}
-				return chairSchema.parse(found);
-			} catch (error) {
-				return chairMutationRejection(
-					reply,
-					error,
-					chairDeactivateNotFoundMessage,
-					chairDeactivateRejectedMessage,
-					"ChairDeactivate",
+				await withSavepoint(tx, (spTx) =>
+					recordAuditEventInDb(
+						orgId,
+						{
+							entityType: "chair",
+							entityId: chairId,
+							action: "CHAIR_DEACTIVATED",
+							actorUserId: principal.userId ?? null,
+						},
+						spTx,
+					),
+				);
+			} catch (auditErr) {
+				request.log.warn(
+					{ error: auditErr },
+					"Не удалось записать аудит деактивации кресла",
 				);
 			}
+			return chairSchema.parse(found);
 		},
 	});
 }
