@@ -1278,4 +1278,94 @@ describe("CBCT Film-Grade Panoramic OPG Algorithm", () => {
 			);
 		}
 	});
+
+	it("repairs dark photon-starvation streaks adjacent to metal while preserving bright crowns and clean air sinuses", async () => {
+		const { repairDisplayPhotonStarvation } = await import("../autoArch/axialMipExtractor");
+		const w = 64;
+		const h = 64;
+		const data = new Float32Array(w * h).fill(220);
+		for (let y = 20; y <= 26; y++) {
+			for (let x = 20; x <= 26; x++) data[y * w + x] = 4200;
+		}
+		data[23 * w + 27] = -820;
+		data[24 * w + 27] = -760;
+		// Isolated 1-px pinhole strictly inside solid metal crown (must repair cleanly)
+		data[23 * w + 23] = 480;
+		// Non-metal pulp chamber inside dense enamel (+2150 HU, still <2600 metal threshold — must stay untouched!)
+		for (let y = 8; y <= 14; y++) {
+			for (let x = 8; x <= 14; x++) data[y * w + x] = 2150;
+		}
+		data[11 * w + 11] = 320;
+		for (let y = 44; y <= 56; y++) {
+			for (let x = 44; x <= 56; x++) data[y * w + x] = -850;
+		}
+		const res = repairDisplayPhotonStarvation(data, w, h, 0.5, 0.5, 2600);
+		assert.ok(res.repairedCount >= 2, `Expected >=2 photon-starvation pixels repaired, got ${res.repairedCount}`);
+		assert.ok(res.pinholesRepaired >= 1, `Expected >=1 enclosed metal pinhole repaired, got ${res.pinholesRepaired}`);
+		assert.ok((res.repaired[23 * w + 27] ?? -1000) >= -40, `Dark streak next to metal must lift cleanly (got ${res.repaired[23 * w + 27]})`);
+		assert.ok((res.repaired[23 * w + 23] ?? 0) >= 2600, `Enclosed pinhole inside metal must lift to metal median (got ${res.repaired[23 * w + 23]})`);
+		assert.equal(res.repaired[22 * w + 22], 4200, "Bright metal crown must stay untouched (no holes!)");
+		assert.equal(res.repaired[11 * w + 11], 320, "Non-metal pulp chamber inside dentin must stay untouched");
+		assert.equal(res.repaired[50 * w + 50], -850, "Clean air sinus must stay untouched");
+	});
+
+	it("percentile-normalizes MIP with autoExposure=true without white-washing bone or clipping highlights", () => {
+		const buildDenseVol = (shiftHu: number, postHu: number) => {
+			const v = createEmptyCbctVolume(64, 48, 28, 1.0, -1000);
+			(v as { originMm: { x: number; y: number; z: number } }).originMm = { x: -32, y: -56, z: -14 };
+			const d = v.data;
+			if (!d) throw new Error("Expected voxel buffer");
+			for (let z = 3; z < 25; z++) {
+				for (let y = 10; y < 38; y++) {
+					for (let x = 8; x < 56; x++) {
+						// Realistic stratified anatomy: sinus/mucosa top -> trabecular body -> cortical chin -> enamel band
+						let hu: number;
+						if (z >= 19) hu = -200 + ((x * 7 + z * 13) % 6) * 90 + Math.round(shiftHu * 0.25);
+						else if (z >= 12) hu = 350 + ((x * 3 + y * 5 + z * 7) % 10) * 85 + Math.round(shiftHu * 0.55);
+						else if (z >= 8) hu = 1150 + ((x + z) % 4) * 140 + Math.round(shiftHu * 0.7);
+						else hu = 1550 + ((x + z) % 3) * 180 + shiftHu;
+						d[z * 64 * 48 + y * 64 + x] = hu;
+					}
+				}
+			}
+			for (let z = 9; z <= 18; z++) {
+				d[z * 64 * 48 + 20 * 64 + 32] = postHu;
+				d[z * 64 * 48 + 20 * 64 + 33] = postHu;
+			}
+			const arch = buildDentalArchCurve(
+				[
+					{ id: "m45", toothFdi: "45", positionMm: { x: -16, y: -36 }, labelRu: "45", isQuadrantRight: true },
+					{ id: "m41", toothFdi: "41", positionMm: { x: 0, y: -36 }, labelRu: "41", isQuadrantRight: true },
+					{ id: "m35", toothFdi: "35", positionMm: { x: 16, y: -36 }, labelRu: "35", isQuadrantRight: false },
+				],
+				"mandible",
+				10.0,
+				0,
+			);
+			return reconstructPanoramicView(v, arch, {
+				widthPx: 60,
+				heightPx: 28,
+				heightMm: 22,
+				centerZMm: 0,
+				focalTroughThicknessMm: 10.0,
+				projectionMode: "mip",
+				autoExposure: true,
+				opgExtendRetromolarMm: 0,
+			});
+		};
+		const lightVol = buildDenseVol(0, 3200);
+		const heavyVol = buildDenseVol(900, 6800);
+		const measure = (px: Uint8ClampedArray) => {
+			let clip = 0; let sum = 0; let mx = 0; let nz = 0; const n = px.length / 4;
+			for (let i = 0; i < px.length; i += 4) { const g = px[i] ?? 0; if (g >= 250) clip++; if (g > mx) mx = g; if (g > 0) { sum += g; nz++; } }
+			return { mean: sum / Math.max(1, nz), max: mx, clipPct: (clip * 100) / n };
+		};
+		const sL = measure(lightVol.pixelData);
+		const sH = measure(heavyVol.pixelData);
+		assert.equal(sL.clipPct, 0, `Light MIP must have 0% clip (got ${sL.clipPct})`);
+		assert.equal(sH.clipPct, 0, `Dense MIP must have 0% clip (got ${sH.clipPct})`);
+		assert.ok(sH.mean < 110 && sL.mean > 45, `Adaptive MIP non-air mean must stay dark-balanced (light=${sL.mean.toFixed(1)}, dense=${sH.mean.toFixed(1)})`);
+		assert.ok(Math.abs(sH.mean - sL.mean) <= 16, `Light vs dense MIP mean must converge across scanners (${sL.mean.toFixed(1)} vs ${sH.mean.toFixed(1)})`);
+		assert.ok(sH.max >= 205, `Endo post must still pop crisp bright (max=${sH.max})`);
+	});
 });

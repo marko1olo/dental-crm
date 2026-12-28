@@ -543,6 +543,7 @@ export function reconstructPanoramicView(
 	const isRaySum = isFilmOpg || projectionMode === "ray_sum" || projectionMode === "raysum" || projectionMode === "blend";
 	const isMinIp = projectionMode === "minip";
 	const isAverage = projectionMode === "average";
+	const isMipAutoExposure = projectionMode === "mip" && options.autoExposure === true && !invert;
 	const hasExplicitSoftKnee =
 		options.useSoftKnee === true ||
 		options.softKnee === true ||
@@ -585,7 +586,7 @@ export function reconstructPanoramicView(
 	const softVacHU = Math.min(-950, airCutoffVal - 450);
 	const gaussWeights = computeGaussianTroughWeights(numSlab, 0.62);
 	let filmHuField: Float32Array | null = null;
-	if (isRaySum || isSingleSlice) {
+	if (isRaySum || isSingleSlice || isMipAutoExposure) {
 		panoScratchFilmHuField = acquireFloat32Scratch(panoScratchFilmHuField, outW * outH);
 		filmHuField = panoScratchFilmHuField;
 	}
@@ -759,7 +760,57 @@ export function reconstructPanoramicView(
 		}
 	}
 
-	if (filmHuField) {
+	if (filmHuField && isMipAutoExposure) {
+		// Percentile-adaptive endo/sinus MIP tone (0% white wash across OP300..HDXWILL densities):
+		// anchors sinus/tissue floor (p08) -> 8, trabecular median (p55) -> 48,
+		// dense cortical/chin plate (p85) -> 102, enamel (p95) -> 166,
+		// rolling endo posts & sinus calcifications smoothly -> 246/255.
+		const totalPx = outW * outH;
+		const stride = Math.max(1, Math.floor(totalPx / 20_000));
+		const samples: number[] = [];
+		for (let i = 0; i < totalPx; i += stride) {
+			const v = filmHuField[i] ?? -1000;
+			if (v > -600 && Number.isFinite(v)) samples.push(v);
+		}
+		samples.sort((a, b) => a - b);
+		const qAt = (f: number, fallback: number): number =>
+			samples.length >= 32
+				? (samples[Math.min(samples.length - 1, Math.floor(samples.length * f))] ?? fallback)
+				: fallback;
+		const p08 = qAt(0.08, -100);
+		const p55 = Math.max(p08 + 120, qAt(0.55, 1100));
+		const p85 = Math.max(p55 + 160, qAt(0.85, 1650));
+		const p95 = Math.max(p85 + 180, qAt(0.95, 2050));
+		const hiSpan = Math.max(250, p95 - p85);
+		const mipCeil = 246;
+		for (let i = 0; i < totalPx; i++) {
+			const hu = filmHuField[i] ?? -1000;
+			let gray: number;
+			if (hu <= -950) {
+				gray = 0;
+			} else if (hu <= p08) {
+				const t = clampVal((hu + 950) / Math.max(1, p08 + 950), 0, 1);
+				gray = Math.round(t * 8);
+			} else if (hu <= p55) {
+				const t = (hu - p08) / Math.max(1, p55 - p08);
+				gray = Math.round(8 + t * 40);
+			} else if (hu <= p85) {
+				const t = (hu - p55) / Math.max(1, p85 - p55);
+				gray = Math.round(48 + t * 54);
+			} else if (hu <= p95) {
+				const t = (hu - p85) / Math.max(1, p95 - p85);
+				gray = Math.round(102 + t * 64);
+			} else {
+				const dt = (hu - p95) / hiSpan;
+				gray = Math.min(mipCeil, Math.round(166 + (mipCeil - 166) * (dt / (dt + 0.45))));
+			}
+			const idx = i * 4;
+			pixelBuffer[idx] = gray;
+			pixelBuffer[idx + 1] = gray;
+			pixelBuffer[idx + 2] = gray;
+			pixelBuffer[idx + 3] = 255;
+		}
+	} else if (filmHuField) {
 		const autoMode: PanoramicAutoExposureMode = isSingleSlice ? "slice" : isFilmOpg ? "film_opg" : "ray_sum";
 		const autoExp =
 			options.autoExposure !== false && !invert && !hasExplicitSoftKnee
