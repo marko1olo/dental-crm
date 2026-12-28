@@ -52,6 +52,7 @@ test("Doctor CBCT Defaults — canonical fallback when storage empty or malforme
 		assert.strictEqual(defaults.mprThicknessMm, teethPreset.slabThicknessMm);
 		assert.strictEqual(defaults.panoThicknessMm, teethPreset.panoThicknessMm);
 		assert.strictEqual(defaults.interpolationMethod, "catmull_rom", "Canonical Interpolation Method must be catmull_rom");
+		assert.strictEqual(defaults.preferredImplantBrand, undefined, "Canonical defaults must not hardcode a commercial implant brand");
 
 		storage.set(DOCTOR_CBCT_SETTINGS_STORAGE_KEY, "{not-valid-json");
 		const corruptedFallback = loadDoctorCbctSettings();
@@ -98,6 +99,13 @@ test("Doctor CBCT Defaults — saves and reloads personal preferences with DOM d
 		const loaded = loadDoctorCbctSettings();
 		assert.deepStrictEqual(loaded, updated, "Loaded settings must match saved settings");
 		assert.ok(dispatchedEvent, "A clinicEventBus event must be emitted on save");
+
+		const withBrand = saveDoctorCbctSettings({ preferredImplantBrand: "straumann" });
+		assert.strictEqual(withBrand.preferredImplantBrand, "straumann");
+		assert.strictEqual(loadDoctorCbctSettings().preferredImplantBrand, "straumann");
+		const clearedBrand = saveDoctorCbctSettings({ preferredImplantBrand: "" });
+		assert.strictEqual(clearedBrand.preferredImplantBrand, undefined);
+		assert.strictEqual(loadDoctorCbctSettings().preferredImplantBrand, undefined);
 	} finally {
 		unsubscribe();
 		(globalThis as { window?: unknown }).window = prevWindow;

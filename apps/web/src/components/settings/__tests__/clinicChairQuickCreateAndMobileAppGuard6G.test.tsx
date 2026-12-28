@@ -21,7 +21,9 @@ import { SettingsClinicScheduleSection } from "../clinic/SettingsClinicScheduleS
 import { ClinicChairCardHeader } from "../clinic/chairsModules/ClinicChairCardHeader";
 import { ClinicEgiszAutonomousRow } from "../clinic/legalModules/ClinicEgiszAutonomousRow";
 import { DoctorCbctCardHeader } from "../cbct/DoctorCbctCardHeader";
+import { DoctorCbctHardwareBar } from "../cbct/DoctorCbctHardwareBar";
 import { DoctorCbctInterpolationSelector } from "../cbct/DoctorCbctInterpolationSelector";
+import { DoctorCbctMetricsGrid } from "../cbct/DoctorCbctMetricsGrid";
 import { ClinicBrandingAndSaveBar } from "../clinic/legalModules/ClinicBrandingAndSaveBar";
 import { SettingsClinicChairsSection } from "../clinic/SettingsClinicChairsSection";
 import {
@@ -496,8 +498,67 @@ describe("ROT-048 Settings Chair QuickCreate, MobileApp Read Guard & Modal Heigh
 				onSelect: () => {},
 			}),
 		);
-		assert.ok(cbctInterpHtml.includes("Золотой стандарт для всех исследований"));
-		assert.equal(cbctInterpHtml.includes("Золотой стандарт клиники / все виды исследований"), false);
+		assert.ok(cbctInterpHtml.includes("подходит для большинства исследований"));
+		assert.equal(cbctInterpHtml.includes("Рекомендовано: <strong class=\"text-[var(--ink)]\">Подходит"), false);
+		assert.equal(cbctInterpHtml.includes("Золотой стандарт"), false);
+		assert.ok(cbctInterpHtml.includes("flex flex-col gap-1"), "Recommended line must sit below heading on desktop");
+		assert.ok(cbctInterpHtml.includes("text-[#115e59] dark:text-[var(--primary-text)]"), "Selected chip text must keep >=4.5:1 contrast in Light mode");
+
+		const cbctMetricsHtml = renderToStaticMarkup(
+			React.createElement(DoctorCbctMetricsGrid, {
+				settings: {
+					windowWidth: 2600,
+					windowLevel: 720,
+					gamma: 1.0,
+					airCutoffHU: -600,
+					mprThicknessMm: 0.5,
+					panoThicknessMm: 10,
+					interpolationMethod: "catmull_rom",
+				},
+				interpolationLabel: "Catmull-Rom",
+			}),
+		);
+		assert.ok(cbctMetricsHtml.includes("col-span-2 sm:col-span-3 lg:col-span-2"), "Interpolation tile must fill remaining columns on tablet and desktop");
+
+		const cbctHardwareLowHtml = renderToStaticMarkup(
+			React.createElement(DoctorCbctHardwareBar, {
+				hwProfile: {
+					tier: "low",
+					score: 40,
+					gpuType: "integrated",
+					gpuRenderer: "Software",
+					isHybridGraphics: false,
+					discreteGpuRenderer: null,
+					isBatterySaving: true,
+					ramGb: 4,
+					cpuCores: 4,
+					isLowSpec: true,
+					isMobile: false,
+					hasWebGL2: true,
+					maxTextureSize: 4096,
+					detectedAt: "2026-12-28T00:00:00.000Z",
+				},
+				hwAdaptive: {
+					ctDownsampleFactor: 2,
+					ctSliceBatchSize: 16,
+					enableBlur: false,
+					maxConcurrentUploads: 1,
+					enableHeavyAnimations: false,
+					useLightweightShadows: true,
+					chartAnimationMs: 0,
+					targetFps: 30,
+				},
+				overrideTier: null,
+				isReevaluating: false,
+				onReevaluate: () => {},
+				onSelectTier: () => {},
+			}),
+		);
+		assert.ok(cbctHardwareLowHtml.includes("bg-[var(--info-bg)] text-[var(--info-fg)]"), "Low tier badge must use theme-safe info tokens");
+		assert.ok(cbctHardwareLowHtml.includes("bg-[var(--warn-bg)] text-[var(--warn-fg)]"), "Battery badge must use theme-safe warn tokens");
+		assert.equal(cbctHardwareLowHtml.includes("bg-blue-500/15"), false, "Must avoid raw Tailwind blue badge class");
+		assert.ok(cbctHardwareLowHtml.includes("lucide-chevron-right"), "Hardware details summary must use ChevronRight icon");
+		assert.ok(cbctHardwareLowHtml.includes("list-none"), "Hardware details summary must hide native triangle marker");
 
 		const chairHeaderHtml = renderToStaticMarkup(
 			React.createElement(ClinicChairCardHeader, {

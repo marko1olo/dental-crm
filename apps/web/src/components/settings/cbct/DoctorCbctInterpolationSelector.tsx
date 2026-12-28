@@ -21,7 +21,7 @@ const INTERPOLATION_DISPLAY_RU: Readonly<
 		title: "Высокая чёткость",
 		subtitle: "По умолчанию · Максимум деталей",
 		desc: "Точные контуры эмали и корней для всех типов исследований.",
-		recommendedFor: "Золотой стандарт для всех исследований",
+		recommendedFor: "Подходит для большинства исследований",
 	},
 	b_spline: {
 		title: "Плавное сглаживание",
@@ -53,15 +53,18 @@ export function DoctorCbctInterpolationSelector({
 			className="p-3 rounded-xl bg-[var(--paper)] space-y-2.5"
 			data-testid="cbct-interpolation-selector-section"
 		>
-			<div className="flex flex-col sm:flex-row sm:items-center justify-between gap-1.5">
+			<div className="flex flex-col gap-1">
 				<div className="flex items-center gap-2">
-					<div className="w-5 h-5 rounded-md bg-teal-500/15 text-[var(--teal)] flex items-center justify-center shrink-0">
+					<div className="w-5 h-5 rounded-md bg-[var(--primary-soft)] text-[var(--primary-text)] flex items-center justify-center shrink-0">
 						<Layers size={13} />
 					</div>
 					<span className="text-xs font-bold text-[var(--ink)]">Сглаживание срезов КТ</span>
 				</div>
 				<span className="text-[11px] text-[var(--muted)]">
-					Рекомендовано: <strong className="text-[var(--ink)]">{activeDisplay.recommendedFor}</strong>
+					Рекомендовано:{" "}
+					<strong className="text-[var(--ink)]">
+						{activeDisplay.recommendedFor.charAt(0).toLowerCase() + activeDisplay.recommendedFor.slice(1)}
+					</strong>
 				</span>
 			</div>
 
@@ -81,7 +84,7 @@ export function DoctorCbctInterpolationSelector({
 							onClick={() => onSelect(method.id)}
 							className={`w-full px-3 py-2 rounded-lg text-xs font-semibold justify-start text-left ${
 								isSelected
-									? "border-[var(--primary)] bg-[var(--primary-soft)] text-[var(--primary-text)] hover:bg-[var(--primary-soft)] shadow-xs"
+									? "border-[var(--primary)] bg-[var(--primary-soft)] text-[#115e59] dark:text-[var(--primary-text)] hover:bg-[var(--primary-soft)] shadow-xs"
 									: "text-[var(--muted)] hover:text-[var(--ink)] hover:bg-[var(--paper)]"
 							}`}
 							data-testid={`cbct-interp-btn-${method.id}`}
@@ -93,7 +96,7 @@ export function DoctorCbctInterpolationSelector({
 								<span className="font-bold text-xs">{INTERPOLATION_DISPLAY_RU[method.id].title}</span>
 								<span
 									className={`text-[11px] leading-snug ${
-										isSelected ? "text-[var(--primary-text)]" : "text-[var(--muted)]"
+										isSelected ? "text-[#115e59] dark:text-[var(--primary-text)]" : "text-[var(--muted)]"
 									}`}
 								>
 									{INTERPOLATION_DISPLAY_RU[method.id].subtitle}

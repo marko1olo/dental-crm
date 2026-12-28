@@ -477,10 +477,10 @@ export const CBCT_INTERPOLATION_METHODS: readonly CbctInterpolationMeta[] = [
 	{
 		id: "catmull_rom",
 		labelRu: "Кубический сплайн (Catmull-Rom)",
-		shortLabel: "Catmull-Rom (Золотой стандарт)",
-		descriptionRu: "Непрерывный C1-сплайн строго через узлы вокселей: бритвенный контур эмали и корней",
+		shortLabel: "Catmull-Rom (Высокая чёткость)",
+		descriptionRu: "Непрерывный сплайн через узлы вокселей: чёткий контур эмали и корней",
 		isHardwareAccelerated: true,
-		recommendedFor: "Золотой стандарт клиники / все виды исследований",
+		recommendedFor: "Подходит для большинства исследований",
 	},
 	{
 		id: "b_spline",
@@ -571,7 +571,6 @@ export const CANONICAL_CBCT_SETTINGS: DoctorCbctDefaultSettings = {
 	sharpenAmount: 0.25,
 	crossSectionCount: 9,
 	crossSectionStepMm: 1.5,
-	preferredImplantBrand: "osstem",
 	implantSafetyMarginMm: 2.0,
 	showOverlays: true,
 	showScaleRulers: true,
@@ -654,7 +653,7 @@ export function loadDoctorCbctSettings(): DoctorCbctDefaultSettings {
 		const rawSharpen = getNum("sharpenAmount");
 		const rawCsCount = "crossSectionCount" in rawParsed ? Reflect.get(rawParsed, "crossSectionCount") : undefined;
 		const rawCsStep = "crossSectionStepMm" in rawParsed ? Reflect.get(rawParsed, "crossSectionStepMm") : undefined;
-		const rawBrand = getStr("preferredImplantBrand");
+		const rawBrand = getStr("preferredImplantBrand")?.trim();
 		const rawMargin = getNum("implantSafetyMarginMm");
 		const rawOverlays = getBool("showOverlays");
 		const rawRulers = getBool("showScaleRulers");
@@ -696,10 +695,7 @@ export function loadDoctorCbctSettings(): DoctorCbctDefaultSettings {
 					: CANONICAL_CBCT_SETTINGS.sharpenAmount,
 			crossSectionCount: resolveValidCrossSectionCount(rawCsCount),
 			crossSectionStepMm: resolveValidCrossSectionStep(rawCsStep),
-			preferredImplantBrand:
-				rawBrand && rawBrand.length > 0
-					? rawBrand
-					: CANONICAL_CBCT_SETTINGS.preferredImplantBrand,
+			...(rawBrand && rawBrand.length > 0 ? { preferredImplantBrand: rawBrand } : {}),
 			implantSafetyMarginMm:
 				rawMargin !== undefined && rawMargin >= 1.0 && rawMargin <= 4.0
 					? Number(rawMargin.toFixed(1))
@@ -726,6 +722,13 @@ export function saveDoctorCbctSettings(
 ): DoctorCbctDefaultSettings {
 	const current = loadDoctorCbctSettings();
 	const nextTooth = settings.defaultToothFdi ?? current.defaultToothFdi;
+	const rawNextBrand = settings.preferredImplantBrand;
+	const nextBrand =
+		rawNextBrand === ""
+			? undefined
+			: typeof rawNextBrand === "string" && rawNextBrand.trim().length > 0
+				? rawNextBrand.trim()
+				: current.preferredImplantBrand;
 	const merged: DoctorCbctDefaultSettings = {
 		windowWidth:
 			typeof settings.windowWidth === "number" && settings.windowWidth >= 400 && settings.windowWidth <= 6000
@@ -767,10 +770,7 @@ export function saveDoctorCbctSettings(
 		crossSectionStepMm: settings.crossSectionStepMm
 			? resolveValidCrossSectionStep(settings.crossSectionStepMm)
 			: (current.crossSectionStepMm ?? 1.5),
-		preferredImplantBrand:
-			typeof settings.preferredImplantBrand === "string" && settings.preferredImplantBrand.length > 0
-				? settings.preferredImplantBrand
-				: (current.preferredImplantBrand ?? "osstem"),
+		...(nextBrand ? { preferredImplantBrand: nextBrand } : {}),
 		implantSafetyMarginMm:
 			typeof settings.implantSafetyMarginMm === "number" &&
 			settings.implantSafetyMarginMm >= 1.0 &&

@@ -54,7 +54,7 @@ export const STANDARD_12_SLOT_PROTOCOL: PhotoProtocolPreset = {
 	id: 'standard_12_ortho_aesthetic',
 	nameRu: 'Полный ортодонтический и эстетический фотопротокол (12 кадров)',
 	shortNameRu: 'Стандарт 12 кадров',
-	descriptionRu: 'Золотой стандарт: 6 портретных + 6 внутриротовых снимков.',
+	descriptionRu: 'Полный набор: 6 портретных и 6 внутриротовых снимков.',
 	slots: [
 		portrait_rest,
 		portrait_smile,

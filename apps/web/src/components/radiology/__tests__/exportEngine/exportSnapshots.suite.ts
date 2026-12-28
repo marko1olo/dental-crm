@@ -71,7 +71,7 @@ export function runExportSnapshotsTests() {
 		assert.equal(reportData.patient.doctorName, "Д-р Иванов А.И.");
 		assert.equal(reportData.targetToothFdi, 46);
 
-		assert.equal(reportData.implant.brandName, "Osstem");
+		assert.equal(reportData.implant.brandName, "Универсальный");
 		assert.equal(reportData.implant.diameterMm, 4.0);
 		assert.equal(reportData.implant.lengthMm, 10.0);
 		assert.equal(reportData.implant.angulationDeg, 3.5);
@@ -139,7 +139,7 @@ export function runExportSnapshotsTests() {
 		assert.ok(html.includes(`${mockHuSampling.coronalCrestalHU} HU`));
 		assert.ok(html.includes(`${mockHuSampling.overallMeanHU} HU`));
 
-		assert.ok(html.includes("Osstem (TS III SA)"));
+		assert.ok(html.includes("Универсальный (Стандарт SA)"));
 		assert.ok(html.includes("Ø4.0"));
 		assert.ok(html.includes("40 Н·см"));
 		assert.ok(html.includes("75 ISQ"));
@@ -291,8 +291,8 @@ export function runExportSnapshotsTests() {
 		const row = reportData.implantsTable[0]!;
 
 		assert.equal(row.toothFdi, 46);
-		assert.equal(row.brandName, "Osstem");
-		assert.equal(row.lineName, "TS III SA");
+		assert.equal(row.brandName, "Универсальный");
+		assert.equal(row.lineName, "Стандарт SA");
 		assert.equal(row.diameterMm, 4.0);
 		assert.equal(row.lengthMm, 10.0);
 		assert.equal(row.mischClass, "D2");

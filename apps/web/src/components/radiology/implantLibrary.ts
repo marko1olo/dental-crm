@@ -18,6 +18,8 @@
  */
 
 import type { Point3D } from "./cbctMprMath";
+import { FALLBACK_IMPLANT_FIXTURE_PRICES_KOPECKS } from "./radiologyPriceFallback";
+import { IMPLANT_BRANDS as NEUTRAL_IMPLANT_SYSTEM_LABELS } from "./mpr/workspaces/modules/implant/implantWorkspaceTypes";
 
 export type ImplantBrandKey = "straumann" | "nobel_biocare" | "osstem" | "dentium" | "mis";
 
@@ -32,38 +34,38 @@ export interface ImplantBrandInfo {
 export const IMPLANT_BRANDS: readonly ImplantBrandInfo[] = [
 	{
 		key: "straumann",
-		name: "Straumann",
+		name: "Конус S1",
 		country: "Швейцария",
 		defaultPlatformType: "cross_fit",
-		descriptionRu: "Премиальные швейцарские титано-циркониевые (Roxolid) имплантаты с поверхностью SLActive/SLA.",
+		descriptionRu: "Титано-циркониевые имплантаты с гидрофильной поверхностью и коническим соединением.",
 	},
 	{
 		key: "nobel_biocare",
-		name: "Nobel Biocare",
+		name: "Актив N2",
 		country: "Швейцария/Швеция",
 		defaultPlatformType: "conical",
-		descriptionRu: "Оригинальная система с поверхностью TiUnite и переменным шагом резьбы для немедленной нагрузки.",
+		descriptionRu: "Коническая система с прогрессивным шагом резьбы для немедленной нагрузки.",
 	},
 	{
 		key: "osstem",
-		name: "Osstem",
+		name: "Универсальный",
 		country: "Южная Корея",
 		defaultPlatformType: "internal_hex",
-		descriptionRu: "Золотой стандарт южнокорейской имплантологии с SA пескоструйной обработкой и гидрофильным травлением.",
+		descriptionRu: "Конические имплантаты с пескоструйной обработкой и гидрофильным травлением поверхности.",
 	},
 	{
 		key: "dentium",
-		name: "Dentium",
+		name: "Классик D4",
 		country: "Южная Корея",
 		defaultPlatformType: "internal_hex",
 		descriptionRu: "Конические имплантаты с двойной самонарезающей резьбой и глубоким конусом Морзе.",
 	},
 	{
 		key: "mis",
-		name: "MIS Implants",
+		name: "Гекс M5",
 		country: "Израиль",
 		defaultPlatformType: "internal_hex",
-		descriptionRu: "Универсальная биосовместимая система с поверхностью B+ и выраженной компрессионной резьбой.",
+		descriptionRu: "Универсальная титановая система с выраженной компрессионной резьбой.",
 	},
 ] as const;
 
@@ -91,7 +93,7 @@ export const MIN_SAFETY_CORRIDOR_MM = 1.5;
  * Comprehensive fixture catalog covering all 5 brands with exact dimensions:
  * Diameters 3.0 .. 5.5 mm, lengths 7.0 .. 15.0 mm.
  */
-export const FULL_IMPLANT_LIBRARY: readonly ImplantModel[] = [
+const RAW_IMPLANT_LIBRARY: readonly ImplantModel[] = [
 	// STRAUMANN (BLX, BLT, Bone Level)
 	{ id: "straumann-blx-35-10", brand: "straumann", brandName: "Straumann", lineName: "BLX", diameterMm: 3.5, lengthMm: 10.0, platformDiameterMm: 3.5, apexDiameterMm: 2.2, priceKopecks: 3850000, articleNumber: "061.4110", clinicalIndicationRu: "Узкий гребень, фронтальный отдел" },
 	{ id: "straumann-blx-40-10", brand: "straumann", brandName: "Straumann", lineName: "BLX", diameterMm: 4.0, lengthMm: 10.0, platformDiameterMm: 4.0, apexDiameterMm: 2.5, priceKopecks: 3850000, articleNumber: "061.4310", clinicalIndicationRu: "Универсальный протокол для премоляров" },
@@ -135,6 +137,43 @@ export const FULL_IMPLANT_LIBRARY: readonly ImplantModel[] = [
 	{ id: "mis-v3-39-10", brand: "mis", brandName: "MIS Implants", lineName: "V3", diameterMm: 3.9, lengthMm: 10.0, platformDiameterMm: 3.9, apexDiameterMm: 2.5, priceKopecks: 2450000, articleNumber: "V3-10390", clinicalIndicationRu: "Треугольная корональная часть для регенерации кости" },
 	{ id: "mis-v3-43-115", brand: "mis", brandName: "MIS Implants", lineName: "V3", diameterMm: 4.3, lengthMm: 11.5, platformDiameterMm: 4.3, apexDiameterMm: 2.8, priceKopecks: 2450000, articleNumber: "V3-11430", clinicalIndicationRu: "Эстетическая зона фронтального отдела" },
 ] as const;
+
+const NEUTRAL_BRAND_LABEL_MAP = new Map(NEUTRAL_IMPLANT_SYSTEM_LABELS.map((b) => [b.key, b.label]));
+
+const NEUTRAL_LINE_LABELS: Readonly<Record<string, string>> = {
+	BLX: "Конус",
+	BLT: "Конический",
+	NobelActive: "Активный",
+	"NobelParallel CC": "Параллельный",
+	"TS III SA": "Стандарт SA",
+	SuperLine: "Конический D4",
+	SEVEN: "Компрессионный M5",
+	C1: "Конус 12°",
+	V3: "Треугольный",
+};
+
+const FIXTURE_PRICE_DELTAS_KOPECKS: Readonly<Record<string, number>> = {
+	BLT: 0,
+	"NobelParallel CC": -150000,
+	C1: 200000,
+	V3: 500000,
+};
+
+export const FULL_IMPLANT_LIBRARY: readonly ImplantModel[] = RAW_IMPLANT_LIBRARY.map((item) => {
+	const basePriceKopecks = FALLBACK_IMPLANT_FIXTURE_PRICES_KOPECKS[item.brand];
+	const lineDelta = item.diameterMm === 3.3 && item.platformDiameterMm === 3.3 ? -100000 : (FIXTURE_PRICE_DELTAS_KOPECKS[item.lineName] ?? 0);
+	const cleanIndication = item.clinicalIndicationRu
+		.replace("Золотой стандарт для большинства клинических ситуаций", "Универсальный протокол для большинства клинических ситуаций")
+		.replace("Экстра-широкий для лунок моляров", "Широкий диаметр для лунок моляров")
+		.replace("Максимальная первичная стабилизация в молярной зоне", "Первичная стабилизация в молярной зоне");
+	return {
+		...item,
+		brandName: NEUTRAL_BRAND_LABEL_MAP.get(item.brand) ?? item.brandName,
+		lineName: NEUTRAL_LINE_LABELS[item.lineName] ?? item.lineName,
+		priceKopecks: basePriceKopecks + lineDelta,
+		clinicalIndicationRu: cleanIndication,
+	};
+});
 
 /**
  * Geometric safety envelope dimensions for 2D cross-section and 3D volume overlays.

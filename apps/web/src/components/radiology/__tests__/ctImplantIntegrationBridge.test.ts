@@ -450,8 +450,8 @@ describe("Wave 28 Domain 2 — CT Implant Engine Integration Bridge", () => {
 		it("correctly matches brand-specific companion abutments (Straumann, Osstem, Dentium, Nobel, MIS)", () => {
 			const straumannSpec = { ...MOCK_IMPLANT_PARAMS.implantSpec, brand: "straumann" as const, brandName: "Straumann", priceKopecks: 3850000 };
 			const straumannSuite = buildImplantProstheticSuite(straumannSpec, 16);
-			assert.match(straumannSuite.healingAbutment.nameRu, /Straumann/);
-			assert.match(straumannSuite.abutment.nameRu, /Straumann/);
+			assert.match(straumannSuite.healingAbutment.nameRu, /Конус S1/);
+			assert.match(straumannSuite.abutment.nameRu, /Конус S1/);
 			assert.equal(straumannSuite.healingAbutment.priceKopecks, 650000);
 			assert.equal(straumannSuite.abutment.priceKopecks, 1250000);
 			assert.equal(straumannSuite.totalPriceKopecks, 3850000 + 650000 + 1250000);

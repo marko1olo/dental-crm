@@ -287,7 +287,13 @@ export function useCbctStudioModalState({
 
 	const [selectedBrand, setSelectedBrand] = useState<ImplantBrandKey>(() => {
 		const b = doctorDefaults.preferredImplantBrand;
-		return b && b in STANDARD_IMPLANT_CATALOG ? (b as ImplantBrandKey) : "osstem";
+		const matched = b ? STANDARD_IMPLANT_CATALOG.find((item) => item.brand === b) : undefined;
+		if (matched) return matched.brand;
+		const fallback = STANDARD_IMPLANT_CATALOG[0]?.brand;
+		if (!fallback) {
+			throw new Error("STANDARD_IMPLANT_CATALOG must not be empty");
+		}
+		return fallback;
 	});
 	const [selectedDiameterMm, setSelectedDiameterMm] = useState<number>(4.0);
 	const [selectedLengthMm, setSelectedLengthMm] = useState<number>(10.0);

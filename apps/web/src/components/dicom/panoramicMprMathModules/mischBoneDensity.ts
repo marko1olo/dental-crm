@@ -26,7 +26,7 @@ export function classifyMischBoneDensity(hu: number): BoneDensityRecommendation 
 			label: "Дефект / Воздушная полость / Мягкие ткани (<0 HU)",
 			description: "Плотность соответствует воздуху (-1000 HU), синусу или дефекту.", drillingRpm: "—",
 			torqueNcm: "0 N·cm", irrigation: false, corticalTap: false, underDrilling: false, underDrillingMm: 0,
-			osteotomeCondensation: false, clinicalAdvice: "Имплантация без костной пластики НЕВОЗМОЖНА! Показан синус-лифтинг или НКР.",
+			osteotomeCondensation: false, clinicalAdvice: "Имплантация без костной пластики не показана. Требуется синус-лифтинг или направленная костная регенерация.",
 		};
 	}
 	if (hu > MISCH_THRESHOLDS.D1_MIN) {
@@ -34,7 +34,7 @@ export function classifyMischBoneDensity(hu: number): BoneDensityRecommendation 
 			mischClass: "D1", huRange: ">1250 HU", label: "D1 — Плотная кортикальная кость (Oak-like)",
 			description: "Гомогенная плотная кортикальная пластинка, минимальная васкуляризация.", drillingRpm: "400–600 RPM",
 			torqueNcm: "40–45 N·cm", irrigation: true, corticalTap: true, underDrilling: false, underDrillingMm: 0,
-			osteotomeCondensation: false, clinicalAdvice: "ОБЯЗАТЕЛЕН кортикальный метчик (Cortical Tap) на 100% длины. Обильное охлаждение!",
+			osteotomeCondensation: false, clinicalAdvice: "Требуется кортикальный метчик на всю длину ложа и обильное охлаждение.",
 		};
 	}
 	if (hu >= MISCH_THRESHOLDS.D2_MIN) {
@@ -42,7 +42,7 @@ export function classifyMischBoneDensity(hu: number): BoneDensityRecommendation 
 			mischClass: "D2", huRange: "850–1250 HU", label: "D2 — Плотная кортикальная и губчатая кость (Pine-like)",
 			description: "Плотный наружный кортикал и плотные трабекулы губчатого вещества.", drillingRpm: "800–1000 RPM",
 			torqueNcm: "35–45 N·cm", irrigation: true, corticalTap: false, underDrilling: false, underDrillingMm: 0,
-			osteotomeCondensation: false, clinicalAdvice: "Золотой стандарт: отличный прогноз первичной стабильности (ISQ 75+).",
+			osteotomeCondensation: false, clinicalAdvice: "Благоприятный прогноз первичной стабильности (ISQ 75+).",
 		};
 	}
 	if (hu >= MISCH_THRESHOLDS.D3_MIN) {

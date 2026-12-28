@@ -97,7 +97,7 @@ describe("Wave 224 Inquisition: Real Diagnostic Engines, DICOM P10 & Outpatient 
 
 			const misPreset = SURGEON_IMPLANT_PRESETS.find((p) => p.brand === "mis");
 			assert.ok(misPreset, "SURGEON_IMPLANT_PRESETS must include MIS");
-			assert.equal(misPreset?.shortLabel, "MIS SEVEN 3.75x10");
+			assert.equal(misPreset?.shortLabel, "Гекс M5 3.75x10");
 		});
 	});
 

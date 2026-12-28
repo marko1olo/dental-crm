@@ -24,13 +24,25 @@ export const FALLBACK_CBCT_RUB = 3500;
 /** Прицельный снимок визиографа A06.07.012 (радиовизиография) — 450 ₽ (45000 коп, VisiographHotFolderToast). */
 export const FALLBACK_RVG_RUB = 450;
 
-/** Внутрикостная дентальная имплантация A16.07.054(.001) по брендам. */
+/** Внутрикостная дентальная имплантация A16.07.054(.001) — цена хирургического этапа (услуга + имплантат).
+ * Отличие от FALLBACK_IMPLANT_FIXTURE_PRICES_KOPECKS (напр. 48 000 ₽ vs 38 500 ₽ = 9 500 ₽ для straumann)
+ * отражает стоимость хирургического этапа поверх одного имплантата. */
 export const FALLBACK_IMPLANT_PRICES_RUB: Record<ImplantBrandKey, number> = {
 	straumann: 48000,
 	nobel_biocare: 45000,
 	osstem: 24000,
 	dentium: 26000,
 	mis: 22000,
+};
+
+/** FALLBACK_UNTIL_PRICEBOOK: базовая цена самого имплантата (без хирургического этапа,
+ * единый источник для implantLibrary, implantSafetyEngine и implantClinicalGeometry). */
+export const FALLBACK_IMPLANT_FIXTURE_PRICES_KOPECKS: Record<ImplantBrandKey, number> = {
+	straumann: 3850000,
+	nobel_biocare: 3950000,
+	osstem: 1850000,
+	dentium: 1900000,
+	mis: 1950000,
 };
 
 /** Имплантация — нейтральный потолок, если бренд неизвестен (implantPlanBuilder). */

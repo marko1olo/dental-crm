@@ -29,7 +29,12 @@ export * from './implant/canonicalCatalog/index.js';
 export * from './implantCorticalAndSleeveEngine.js';
 
 import { kopecksToRubles } from '@dental/shared';
-import { FALLBACK_HEALING_ABUTMENT_PRICES_KOPECKS, FALLBACK_PROSTHETIC_ABUTMENT_PRICES_KOPECKS } from './radiologyPriceFallback';
+import {
+	FALLBACK_HEALING_ABUTMENT_PRICES_KOPECKS,
+	FALLBACK_IMPLANT_FIXTURE_PRICES_KOPECKS,
+	FALLBACK_PROSTHETIC_ABUTMENT_PRICES_KOPECKS,
+} from './radiologyPriceFallback';
+import { IMPLANT_BRANDS as NEUTRAL_IMPLANT_SYSTEM_LABELS } from './mpr/workspaces/modules/implant/implantWorkspaceTypes';
 import type { Point3D, CbctVoxelVolume } from './cbctMprMath.js';
 import {
   type CrossSectionImplantPose,
@@ -54,7 +59,7 @@ const MAPPED_CANONICAL_CATALOG: readonly VirtualImplantSpec[] = CANONICAL_IMPLAN
 	articleNumber: f.articleNumber,
 }));
 
-export const STANDARD_IMPLANT_CATALOG: readonly VirtualImplantSpec[] = [
+const RAW_STANDARD_IMPLANT_CATALOG: readonly VirtualImplantSpec[] = [
 	// STRAUMANN (BLX & Bone Level)
 	{ id: "st-35-10", brand: "straumann", brandName: "Straumann", lineName: "BLX", diameterMm: 3.5, lengthMm: 10.0, platformDiameterMm: 3.5, apexDiameterMm: 2.2, priceKopecks: 3850000, articleNumber: "061.4110" },
 	{ id: "st-40-10", brand: "straumann", brandName: "Straumann", lineName: "BLX", diameterMm: 4.0, lengthMm: 10.0, platformDiameterMm: 4.0, apexDiameterMm: 2.5, priceKopecks: 3850000, articleNumber: "061.4310" },
@@ -93,6 +98,37 @@ export const STANDARD_IMPLANT_CATALOG: readonly VirtualImplantSpec[] = [
 	...MAPPED_CANONICAL_CATALOG,
 ];
 
+const NEUTRAL_SYSTEM_LABEL_MAP = new Map(NEUTRAL_IMPLANT_SYSTEM_LABELS.map((b) => [b.key, b.label]));
+
+const NEUTRAL_LINE_NAME_MAP: Readonly<Record<string, string>> = {
+	BLX: "Конус",
+	BLT: "Конический",
+	NobelActive: "Активный",
+	"TS III SA": "Стандарт SA",
+	SuperLine: "Конический D4",
+	SEVEN: "Компрессионный M5",
+	C1: "Конус 12°",
+	V3: "Треугольный",
+};
+
+const CORE_FIXTURE_PRICE_DELTAS: Readonly<Record<string, number>> = {
+	"mis-c1-375-10": 200000,
+	"mis-v3-39-10": 500000,
+};
+
+export const STANDARD_IMPLANT_CATALOG: readonly VirtualImplantSpec[] = RAW_STANDARD_IMPLANT_CATALOG.map((item) => {
+	const neutralBrandName = NEUTRAL_SYSTEM_LABEL_MAP.get(item.brand);
+	const isCoreBrand = neutralBrandName !== undefined && Object.hasOwn(FALLBACK_IMPLANT_FIXTURE_PRICES_KOPECKS, item.brand);
+	if (!isCoreBrand) return item;
+	const basePriceKopecks = FALLBACK_IMPLANT_FIXTURE_PRICES_KOPECKS[item.brand];
+	return {
+		...item,
+		brandName: neutralBrandName,
+		lineName: NEUTRAL_LINE_NAME_MAP[item.lineName] ?? item.lineName,
+		priceKopecks: basePriceKopecks + (CORE_FIXTURE_PRICE_DELTAS[item.id] ?? 0),
+	};
+});
+
 export interface SurgeonImplantPreset {
 	readonly id: string;
 	readonly title: string;
@@ -108,58 +144,58 @@ export interface SurgeonImplantPreset {
 export const SURGEON_IMPLANT_PRESETS: readonly SurgeonImplantPreset[] = [
 	{
 		id: "osstem_ts3_regular",
-		title: "Osstem TSIII Regular (4.0 x 10 мм)",
-		shortLabel: "Osstem TSIII 4.0x10",
+		title: "Универсальный стандарт (4.0 × 10 мм)",
+		shortLabel: "Универсальный 4.0x10",
 		brand: "osstem",
-		brandName: "Osstem",
-		lineName: "TS III SA",
+		brandName: "Универсальный",
+		lineName: "Стандарт SA",
 		diameterMm: 4.0,
 		lengthMm: 10.0,
-		clinicalIndicationRu: "Золотой стандарт для премоляров и фронтальных отделов",
+		clinicalIndicationRu: "Универсальный выбор для премоляров и фронтальных отделов",
 	},
 	{
 		id: "osstem_ts3_wide_molar",
-		title: "Osstem TSIII Wide / Моляр (4.5 x 8.5 мм)",
-		shortLabel: "Osstem Wide 4.5x8.5",
+		title: "Универсальный широкий / моляр (4.5 × 8.5 мм)",
+		shortLabel: "Универсальный 4.5x8.5",
 		brand: "osstem",
-		brandName: "Osstem",
-		lineName: "TS III SA",
+		brandName: "Универсальный",
+		lineName: "Стандарт SA",
 		diameterMm: 4.5,
 		lengthMm: 8.5,
 		clinicalIndicationRu: "Широкая платформа для моляров при дефиците высоты до канала",
 	},
 	{
 		id: "straumann_blt_41",
-		title: "Straumann BLT (4.1 x 10 мм)",
-		shortLabel: "Straumann BLT 4.1x10",
+		title: "Конус S1 (4.1 × 10 мм)",
+		shortLabel: "Конус S1 4.1x10",
 		brand: "straumann",
-		brandName: "Straumann",
-		lineName: "BLT",
+		brandName: "Конус S1",
+		lineName: "Конический",
 		diameterMm: 4.1,
 		lengthMm: 10.0,
-		clinicalIndicationRu: "Премиум конический дизайн Roxolid SLA для немедленной нагрузки",
+		clinicalIndicationRu: "Конический титан-циркониевый дизайн с гидрофильной поверхностью для немедленной нагрузки",
 	},
 	{
 		id: "dentium_superline_40",
-		title: "Dentium SuperLine (4.0 x 10 мм)",
-		shortLabel: "Dentium SuperLine 4.0x10",
+		title: "Классик D4 (4.0 × 10 мм)",
+		shortLabel: "Классик D4 4.0x10",
 		brand: "dentium",
-		brandName: "Dentium",
-		lineName: "SuperLine",
+		brandName: "Классик D4",
+		lineName: "Конический D4",
 		diameterMm: 4.0,
 		lengthMm: 10.0,
-		clinicalIndicationRu: "Агрессивная самонарезающая резьба для кости D2-D3",
+		clinicalIndicationRu: "Самонарезающая резьба для кости D2–D3",
 	},
 	{
 		id: "mis_seven_regular",
-		title: "MIS SEVEN Regular (3.75 x 10 мм)",
-		shortLabel: "MIS SEVEN 3.75x10",
+		title: "Гекс M5 (3.75 × 10 мм)",
+		shortLabel: "Гекс M5 3.75x10",
 		brand: "mis",
-		brandName: "MIS Implants",
-		lineName: "SEVEN",
+		brandName: "Гекс M5",
+		lineName: "Компрессионный M5",
 		diameterMm: 3.75,
 		lengthMm: 10.0,
-		clinicalIndicationRu: "Универсальный конический дизайн с двойной резьбой для кости любого типа",
+		clinicalIndicationRu: "Универсальный конический дизайн с двойной резьбой для разных типов кости",
 	},
 ] as const;
 
@@ -431,7 +467,7 @@ export function checkImplantSliceIntersection(
 	};
 }
 
-// ─── COMPANION SURGICAL & PROSTHETIC FIXTURES (1-CLICK ESTIMATE SUITE) ──────
+// ─── COMPANION SURGICAL & PROSTHETIC FIXTURES (ESTIMATE SUITE) ─────────────
 
 export interface HealingAbutmentSpec {
 	readonly id: string;
@@ -460,7 +496,7 @@ export const STANDARD_HEALING_ABUTMENTS: Record<ImplantBrandKey, HealingAbutment
 	straumann: {
 		id: "ha-straumann-blx",
 		brand: "straumann",
-		nameRu: "Формирователь десны Straumann BLX / BLT",
+		nameRu: "Формирователь десны (система Конус S1)",
 		code804n: "A16.07.054.005",
 		diameterMm: 4.5,
 		heightMm: 4.0,
@@ -470,7 +506,7 @@ export const STANDARD_HEALING_ABUTMENTS: Record<ImplantBrandKey, HealingAbutment
 	nobel_biocare: {
 		id: "ha-nobel-active",
 		brand: "nobel_biocare",
-		nameRu: "Формирователь десны NobelActive Regular",
+		nameRu: "Формирователь десны (система Актив N2)",
 		code804n: "A16.07.054.005",
 		diameterMm: 4.3,
 		heightMm: 4.0,
@@ -480,7 +516,7 @@ export const STANDARD_HEALING_ABUTMENTS: Record<ImplantBrandKey, HealingAbutment
 	osstem: {
 		id: "ha-osstem-ts3",
 		brand: "osstem",
-		nameRu: "Формирователь десны Osstem TS III (Regular)",
+		nameRu: "Формирователь десны (система Универсальный)",
 		code804n: "A16.07.054.005",
 		diameterMm: 4.5,
 		heightMm: 4.0,
@@ -490,7 +526,7 @@ export const STANDARD_HEALING_ABUTMENTS: Record<ImplantBrandKey, HealingAbutment
 	dentium: {
 		id: "ha-dentium-superline",
 		brand: "dentium",
-		nameRu: "Формирователь десны Dentium SuperLine",
+		nameRu: "Формирователь десны (система Классик D4)",
 		code804n: "A16.07.054.005",
 		diameterMm: 4.5,
 		heightMm: 4.0,
@@ -500,7 +536,7 @@ export const STANDARD_HEALING_ABUTMENTS: Record<ImplantBrandKey, HealingAbutment
 	mis: {
 		id: "ha-mis-seven",
 		brand: "mis",
-		nameRu: "Формирователь десны MIS V3 / SEVEN",
+		nameRu: "Формирователь десны (система Гекс M5)",
 		code804n: "A16.07.054.005",
 		diameterMm: 4.5,
 		heightMm: 4.0,
@@ -515,45 +551,45 @@ export const STANDARD_PROSTHETIC_ABUTMENTS: Record<ImplantBrandKey, AbutmentSpec
 	straumann: {
 		id: "ab-straumann-tibase",
 		brand: "straumann",
-		nameRu: "Индивидуальный титановый абатмент CAD/CAM Straumann Roxolid",
+		nameRu: "Индивидуальный титановый абатмент (система Конус S1)",
 		code804n: "A16.07.054.006",
-		materialRu: "Ti-Base Grade 5 (Ti-Zr)",
+		materialRu: "Титановый сплав Grade 5 (Ti-Zr)",
 		priceKopecks: FALLBACK_PROSTHETIC_ABUTMENT_PRICES_KOPECKS.straumann,
 		priceRub: kopecksToRubles(FALLBACK_PROSTHETIC_ABUTMENT_PRICES_KOPECKS.straumann),
 	},
 	nobel_biocare: {
 		id: "ab-nobel-procera",
 		brand: "nobel_biocare",
-		nameRu: "Индивидуальный титановый абатмент NobelProcera Ti-Base",
+		nameRu: "Индивидуальный титановый абатмент (система Актив N2)",
 		code804n: "A16.07.054.006",
-		materialRu: "Titanium Grade 5 ELI",
+		materialRu: "Титановый сплав Grade 5 ELI",
 		priceKopecks: FALLBACK_PROSTHETIC_ABUTMENT_PRICES_KOPECKS.nobel_biocare,
 		priceRub: kopecksToRubles(FALLBACK_PROSTHETIC_ABUTMENT_PRICES_KOPECKS.nobel_biocare),
 	},
 	osstem: {
 		id: "ab-osstem-custom",
 		brand: "osstem",
-		nameRu: "Индивидуальный титановый абатмент Osstem Custom Ti-Base",
+		nameRu: "Индивидуальный титановый абатмент (система Универсальный)",
 		code804n: "A16.07.054.006",
-		materialRu: "Medical Titanium Grade 4/5",
+		materialRu: "Медицинский титан Grade 4/5",
 		priceKopecks: FALLBACK_PROSTHETIC_ABUTMENT_PRICES_KOPECKS.osstem,
 		priceRub: kopecksToRubles(FALLBACK_PROSTHETIC_ABUTMENT_PRICES_KOPECKS.osstem),
 	},
 	dentium: {
 		id: "ab-dentium-custom",
 		brand: "dentium",
-		nameRu: "Индивидуальный титановый абатмент Dentium Dual / Ti-Base",
+		nameRu: "Индивидуальный титановый абатмент (система Классик D4)",
 		code804n: "A16.07.054.006",
-		materialRu: "Medical Titanium Ti-6Al-4V",
+		materialRu: "Медицинский титан Ti-6Al-4V",
 		priceKopecks: FALLBACK_PROSTHETIC_ABUTMENT_PRICES_KOPECKS.dentium,
 		priceRub: kopecksToRubles(FALLBACK_PROSTHETIC_ABUTMENT_PRICES_KOPECKS.dentium),
 	},
 	mis: {
 		id: "ab-mis-connect",
 		brand: "mis",
-		nameRu: "Индивидуальный титановый абатмент MIS Connect / Ti-Base",
+		nameRu: "Индивидуальный титановый абатмент (система Гекс M5)",
 		code804n: "A16.07.054.006",
-		materialRu: "Medical Titanium Grade 5",
+		materialRu: "Медицинский титан Grade 5",
 		priceKopecks: FALLBACK_PROSTHETIC_ABUTMENT_PRICES_KOPECKS.mis,
 		priceRub: kopecksToRubles(FALLBACK_PROSTHETIC_ABUTMENT_PRICES_KOPECKS.mis),
 	},

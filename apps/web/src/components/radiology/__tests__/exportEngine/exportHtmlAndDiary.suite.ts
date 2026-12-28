@@ -76,7 +76,7 @@ export function runExportHtmlAndDiaryTests() {
 		assert.ok(html.includes("Безопасность"));
 
 		assert.ok(html.includes("FDI #46"));
-		assert.ok(html.includes("Osstem"));
+		assert.ok(html.includes("Универсальный"));
 		assert.ok(html.includes("Ø4.0 × 10.0 мм"));
 		assert.ok(html.includes("40 Н·см"));
 		assert.ok(html.includes("4.0 мм"));

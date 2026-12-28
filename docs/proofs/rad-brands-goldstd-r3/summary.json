@@ -1,0 +1,522 @@
+{
+  "capturedAt": "2026-12-28T18:37:32.355Z",
+  "apiStatus": 200,
+  "webStatus": 200,
+  "hashesDistinct": {
+    "desktop": true,
+    "mobile": true,
+    "mobileBottom": true,
+    "mobileLightTopVsBottom": true,
+    "mobileDarkTopVsBottom": true
+  },
+  "checks": {
+    "allAbove20kb": true,
+    "allNeutralRecommended": true,
+    "allLowercaseRecommended": true,
+    "zeroGoldStandard": true,
+    "allNeuterTierBadge": true,
+    "allChevronIcon": true,
+    "allContrastGe4_5": true,
+    "desktopRow2GridFilled": true,
+    "mobileBottomBarInViewport": true,
+    "allInterpSingleLine": true,
+    "zeroXOverflow": true,
+    "zeroConsoleErrors": true,
+    "zeroPageErrors": true,
+    "zeroHttp4xx5xx": true
+  },
+  "tierMatrixContrast": {
+    "light": {
+      "potato": {
+        "text": "Минимальное",
+        "ratio": 6.37,
+        "fgRgb": {
+          "r": 146,
+          "g": 64,
+          "b": 14,
+          "a": 1
+        },
+        "bgRgb": {
+          "r": 254,
+          "g": 243,
+          "b": 199,
+          "a": 1
+        },
+        "bgRaw": "rgb(254, 243, 199)",
+        "fgRaw": "rgb(146, 64, 14)"
+      },
+      "low": {
+        "text": "Базовое",
+        "ratio": 5.17,
+        "fgRgb": {
+          "r": 3,
+          "g": 105,
+          "b": 161,
+          "a": 1
+        },
+        "bgRgb": {
+          "r": 224,
+          "g": 242,
+          "b": 254,
+          "a": 1
+        },
+        "bgRaw": "rgb(224, 242, 254)",
+        "fgRaw": "rgb(3, 105, 161)"
+      },
+      "balanced": {
+        "text": "Сбалансированное",
+        "ratio": 6.73,
+        "fgRgb": {
+          "r": 17,
+          "g": 94,
+          "b": 89,
+          "a": 1
+        },
+        "bgRgb": {
+          "r": 204,
+          "g": 251,
+          "b": 241,
+          "a": 1
+        },
+        "bgRaw": "rgb(204, 251, 241)",
+        "fgRaw": "rgb(17, 94, 89)"
+      },
+      "ultra": {
+        "text": "Максимальное",
+        "ratio": 6.48,
+        "fgRgb": {
+          "r": 109,
+          "g": 40,
+          "b": 217,
+          "a": 1
+        },
+        "bgRgb": {
+          "r": 245,
+          "g": 243,
+          "b": 255,
+          "a": 1
+        },
+        "bgRaw": "rgb(245, 243, 255)",
+        "fgRaw": "rgb(109, 40, 217)"
+      }
+    },
+    "dark": {
+      "potato": {
+        "text": "Минимальное",
+        "ratio": 7.19,
+        "fgRgb": {
+          "r": 251,
+          "g": 191,
+          "b": 36,
+          "a": 1
+        },
+        "bgRgb": {
+          "r": 55,
+          "g": 56,
+          "b": 32,
+          "a": 1
+        },
+        "bgRaw": "rgba(251, 191, 36, 0.14)",
+        "fgRaw": "rgb(251, 191, 36)"
+      },
+      "low": {
+        "text": "Базовое",
+        "ratio": 5.82,
+        "fgRgb": {
+          "r": 56,
+          "g": 189,
+          "b": 248,
+          "a": 1
+        },
+        "bgRgb": {
+          "r": 28,
+          "g": 56,
+          "b": 62,
+          "a": 1
+        },
+        "bgRaw": "rgba(56, 189, 248, 0.14)",
+        "fgRaw": "rgb(56, 189, 248)"
+      },
+      "balanced": {
+        "text": "Сбалансированное",
+        "ratio": 6.29,
+        "fgRgb": {
+          "r": 45,
+          "g": 212,
+          "b": 191,
+          "a": 1
+        },
+        "bgRgb": {
+          "r": 26,
+          "g": 62,
+          "b": 58,
+          "a": 1
+        },
+        "bgRaw": "rgba(45, 212, 191, 0.16)",
+        "fgRaw": "rgb(45, 212, 191)"
+      },
+      "ultra": {
+        "text": "Максимальное",
+        "ratio": 7.04,
+        "fgRgb": {
+          "r": 196,
+          "g": 181,
+          "b": 253,
+          "a": 1
+        },
+        "bgRgb": {
+          "r": 44,
+          "g": 49,
+          "b": 62,
+          "a": 1
+        },
+        "bgRaw": "rgba(167, 139, 250, 0.14)",
+        "fgRaw": "rgb(196, 181, 253)"
+      }
+    }
+  },
+  "shots": {
+    "cbct_desktop_light": {
+      "file": "C:\\Clinic_MVP\\dental-crm\\docs\\proofs\\rad-brands-goldstd-r3\\cbct_desktop_light.png",
+      "bytes": 167853,
+      "md5": "22669912bd7ebae3bc7e91444e3ef6f4",
+      "consoleErrors": [],
+      "pageErrors": [],
+      "http4xx5xx": [],
+      "pCTA": 0,
+      "xOverflow": 0,
+      "touchUnder44Count": 0,
+      "ellipsisCount": 0,
+      "checks": {
+        "hasNeutralRecommended": true,
+        "hasLowercaseRecommended": true,
+        "hasGoldStandard": false,
+        "hasNeuterTierBadge": true,
+        "tierBadgeText": "Сбалансированное",
+        "selectedBtnContrast": 15.25,
+        "standardBadgeContrast": 6.73,
+        "tierBadgeContrast": 6.73,
+        "tierBadgeColors": {
+          "ratio": 6.73,
+          "fgRaw": "rgb(17, 94, 89)",
+          "bgRaw": "rgb(204, 251, 241)",
+          "borderRaw": "color(srgb 0.0588235 0.462745 0.431373 / 0.3)",
+          "fgRgb": {
+            "r": 17,
+            "g": 94,
+            "b": 89,
+            "a": 1
+          },
+          "bgRgb": {
+            "r": 204,
+            "g": 251,
+            "b": 241,
+            "a": 1
+          }
+        },
+        "hasChevronIcon": true,
+        "summaryListStyle": "none",
+        "interpMetricLabel": "2D-интерполяция",
+        "interpMetricText": "Catmull-Rom",
+        "interpClientRects": 1,
+        "row2GridFilled": true,
+        "gridTemplateCols": "92px 92px 92px 92px",
+        "interpGridColumn": "span 2 / span 2",
+        "tierBarInViewport": true,
+        "hwBarRect": {
+          "top": 767,
+          "bottom": 974
+        },
+        "reevalRect": {
+          "top": 856,
+          "bottom": 888
+        }
+      }
+    },
+    "cbct_desktop_dark": {
+      "file": "C:\\Clinic_MVP\\dental-crm\\docs\\proofs\\rad-brands-goldstd-r3\\cbct_desktop_dark.png",
+      "bytes": 166867,
+      "md5": "8034b9e6e51289c3217c6f47a14faf59",
+      "consoleErrors": [],
+      "pageErrors": [],
+      "http4xx5xx": [],
+      "pCTA": 0,
+      "xOverflow": 0,
+      "touchUnder44Count": 0,
+      "ellipsisCount": 0,
+      "checks": {
+        "hasNeutralRecommended": true,
+        "hasLowercaseRecommended": true,
+        "hasGoldStandard": false,
+        "hasNeuterTierBadge": true,
+        "tierBadgeText": "Сбалансированное",
+        "selectedBtnContrast": 6.29,
+        "standardBadgeContrast": 6.29,
+        "tierBadgeContrast": 6.29,
+        "tierBadgeColors": {
+          "ratio": 6.29,
+          "fgRaw": "rgb(45, 212, 191)",
+          "bgRaw": "rgba(45, 212, 191, 0.16)",
+          "borderRaw": "color(srgb 0.0588235 0.462745 0.431373 / 0.3)",
+          "fgRgb": {
+            "r": 45,
+            "g": 212,
+            "b": 191,
+            "a": 1
+          },
+          "bgRgb": {
+            "r": 26,
+            "g": 62,
+            "b": 58,
+            "a": 1
+          }
+        },
+        "hasChevronIcon": true,
+        "summaryListStyle": "none",
+        "interpMetricLabel": "2D-интерполяция",
+        "interpMetricText": "Catmull-Rom",
+        "interpClientRects": 1,
+        "row2GridFilled": true,
+        "gridTemplateCols": "92px 92px 92px 92px",
+        "interpGridColumn": "span 2 / span 2",
+        "tierBarInViewport": true,
+        "hwBarRect": {
+          "top": 767,
+          "bottom": 974
+        },
+        "reevalRect": {
+          "top": 856,
+          "bottom": 888
+        }
+      }
+    },
+    "cbct_mobile_light": {
+      "file": "C:\\Clinic_MVP\\dental-crm\\docs\\proofs\\rad-brands-goldstd-r3\\cbct_mobile_light.png",
+      "bytes": 46455,
+      "md5": "10118bb3393ad0087c85198f46701928",
+      "consoleErrors": [],
+      "pageErrors": [],
+      "http4xx5xx": [],
+      "pCTA": 0,
+      "xOverflow": 0,
+      "touchUnder44Count": 0,
+      "ellipsisCount": 0,
+      "checks": {
+        "hasNeutralRecommended": true,
+        "hasLowercaseRecommended": true,
+        "hasGoldStandard": false,
+        "hasNeuterTierBadge": true,
+        "tierBadgeText": "Сбалансированное",
+        "selectedBtnContrast": 15.25,
+        "standardBadgeContrast": 6.73,
+        "tierBadgeContrast": 6.73,
+        "tierBadgeColors": {
+          "ratio": 6.73,
+          "fgRaw": "rgb(17, 94, 89)",
+          "bgRaw": "rgb(204, 251, 241)",
+          "borderRaw": "color(srgb 0.0588235 0.462745 0.431373 / 0.3)",
+          "fgRgb": {
+            "r": 17,
+            "g": 94,
+            "b": 89,
+            "a": 1
+          },
+          "bgRgb": {
+            "r": 204,
+            "g": 251,
+            "b": 241,
+            "a": 1
+          }
+        },
+        "hasChevronIcon": true,
+        "summaryListStyle": "none",
+        "interpMetricLabel": "2D-интерполяция",
+        "interpMetricText": "Catmull-Rom",
+        "interpClientRects": 1,
+        "row2GridFilled": false,
+        "gridTemplateCols": "167px 167px",
+        "interpGridColumn": "span 2 / span 2",
+        "tierBarInViewport": false,
+        "hwBarRect": {
+          "top": 952,
+          "bottom": 1221
+        },
+        "reevalRect": {
+          "top": 1067,
+          "bottom": 1111
+        }
+      }
+    },
+    "cbct_mobile_light_bottom": {
+      "file": "C:\\Clinic_MVP\\dental-crm\\docs\\proofs\\rad-brands-goldstd-r3\\cbct_mobile_light_bottom.png",
+      "bytes": 47529,
+      "md5": "95d5b8ba549544b2e59d541f70db0d83",
+      "consoleErrors": [],
+      "pageErrors": [],
+      "http4xx5xx": [],
+      "pCTA": 0,
+      "xOverflow": 0,
+      "touchUnder44Count": 0,
+      "ellipsisCount": 0,
+      "checks": {
+        "hasNeutralRecommended": true,
+        "hasLowercaseRecommended": true,
+        "hasGoldStandard": false,
+        "hasNeuterTierBadge": true,
+        "tierBadgeText": "Сбалансированное",
+        "selectedBtnContrast": 15.25,
+        "standardBadgeContrast": 6.73,
+        "tierBadgeContrast": 6.73,
+        "tierBadgeColors": {
+          "ratio": 6.73,
+          "fgRaw": "rgb(17, 94, 89)",
+          "bgRaw": "rgb(204, 251, 241)",
+          "borderRaw": "color(srgb 0.0588235 0.462745 0.431373 / 0.3)",
+          "fgRgb": {
+            "r": 17,
+            "g": 94,
+            "b": 89,
+            "a": 1
+          },
+          "bgRgb": {
+            "r": 204,
+            "g": 251,
+            "b": 241,
+            "a": 1
+          }
+        },
+        "hasChevronIcon": true,
+        "summaryListStyle": "none",
+        "interpMetricLabel": "2D-интерполяция",
+        "interpMetricText": "Catmull-Rom",
+        "interpClientRects": 1,
+        "row2GridFilled": false,
+        "gridTemplateCols": "167px 167px",
+        "interpGridColumn": "span 2 / span 2",
+        "tierBarInViewport": true,
+        "hwBarRect": {
+          "top": 559,
+          "bottom": 828
+        },
+        "reevalRect": {
+          "top": 674,
+          "bottom": 718
+        }
+      }
+    },
+    "cbct_mobile_dark": {
+      "file": "C:\\Clinic_MVP\\dental-crm\\docs\\proofs\\rad-brands-goldstd-r3\\cbct_mobile_dark.png",
+      "bytes": 46673,
+      "md5": "49d29cfb58166e24574e9c07d021d5df",
+      "consoleErrors": [],
+      "pageErrors": [],
+      "http4xx5xx": [],
+      "pCTA": 0,
+      "xOverflow": 0,
+      "touchUnder44Count": 0,
+      "ellipsisCount": 0,
+      "checks": {
+        "hasNeutralRecommended": true,
+        "hasLowercaseRecommended": true,
+        "hasGoldStandard": false,
+        "hasNeuterTierBadge": true,
+        "tierBadgeText": "Сбалансированное",
+        "selectedBtnContrast": 6.29,
+        "standardBadgeContrast": 6.29,
+        "tierBadgeContrast": 6.29,
+        "tierBadgeColors": {
+          "ratio": 6.29,
+          "fgRaw": "rgb(45, 212, 191)",
+          "bgRaw": "rgba(45, 212, 191, 0.16)",
+          "borderRaw": "color(srgb 0.0588235 0.462745 0.431373 / 0.3)",
+          "fgRgb": {
+            "r": 45,
+            "g": 212,
+            "b": 191,
+            "a": 1
+          },
+          "bgRgb": {
+            "r": 26,
+            "g": 62,
+            "b": 58,
+            "a": 1
+          }
+        },
+        "hasChevronIcon": true,
+        "summaryListStyle": "none",
+        "interpMetricLabel": "2D-интерполяция",
+        "interpMetricText": "Catmull-Rom",
+        "interpClientRects": 1,
+        "row2GridFilled": false,
+        "gridTemplateCols": "167px 167px",
+        "interpGridColumn": "span 2 / span 2",
+        "tierBarInViewport": false,
+        "hwBarRect": {
+          "top": 952,
+          "bottom": 1221
+        },
+        "reevalRect": {
+          "top": 1067,
+          "bottom": 1111
+        }
+      }
+    },
+    "cbct_mobile_dark_bottom": {
+      "file": "C:\\Clinic_MVP\\dental-crm\\docs\\proofs\\rad-brands-goldstd-r3\\cbct_mobile_dark_bottom.png",
+      "bytes": 47587,
+      "md5": "0c1b0ba5307483a0372556886acb2c6d",
+      "consoleErrors": [],
+      "pageErrors": [],
+      "http4xx5xx": [],
+      "pCTA": 0,
+      "xOverflow": 0,
+      "touchUnder44Count": 0,
+      "ellipsisCount": 0,
+      "checks": {
+        "hasNeutralRecommended": true,
+        "hasLowercaseRecommended": true,
+        "hasGoldStandard": false,
+        "hasNeuterTierBadge": true,
+        "tierBadgeText": "Сбалансированное",
+        "selectedBtnContrast": 6.29,
+        "standardBadgeContrast": 6.29,
+        "tierBadgeContrast": 6.29,
+        "tierBadgeColors": {
+          "ratio": 6.29,
+          "fgRaw": "rgb(45, 212, 191)",
+          "bgRaw": "rgba(45, 212, 191, 0.16)",
+          "borderRaw": "color(srgb 0.0588235 0.462745 0.431373 / 0.3)",
+          "fgRgb": {
+            "r": 45,
+            "g": 212,
+            "b": 191,
+            "a": 1
+          },
+          "bgRgb": {
+            "r": 26,
+            "g": 62,
+            "b": 58,
+            "a": 1
+          }
+        },
+        "hasChevronIcon": true,
+        "summaryListStyle": "none",
+        "interpMetricLabel": "2D-интерполяция",
+        "interpMetricText": "Catmull-Rom",
+        "interpClientRects": 1,
+        "row2GridFilled": false,
+        "gridTemplateCols": "167px 167px",
+        "interpGridColumn": "span 2 / span 2",
+        "tierBarInViewport": true,
+        "hwBarRect": {
+          "top": 559,
+          "bottom": 828
+        },
+        "reevalRect": {
+          "top": 674,
+          "bottom": 718
+        }
+      }
+    }
+  }
+}

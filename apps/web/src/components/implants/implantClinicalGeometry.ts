@@ -3,6 +3,8 @@
  * Декомпозирован из implantCatalogData.ts по Мандатам 8b и 8zi.
  */
 
+import { FALLBACK_IMPLANT_FIXTURE_PRICES_KOPECKS } from "../radiology/radiologyPriceFallback";
+
 export type ClinicalImplantBrandKey = "osstem" | "straumann" | "nobel_biocare" | "dentium" | "mis";
 
 export interface ClinicalImplantBrandMeta {
@@ -17,41 +19,41 @@ export interface ClinicalImplantBrandMeta {
 export const CLINICAL_IMPLANT_BRANDS: readonly ClinicalImplantBrandMeta[] = [
 	{
 		key: "osstem",
-		name: "Osstem",
+		name: "Универсальный",
 		country: "Южная Корея",
-		systemFamily: "TS III SA / TS IV SA",
-		descriptionRu: "Золотой стандарт с SA гидрофильной поверхностью и двойной микрорезьбой.",
+		systemFamily: "Стандартный конус",
+		descriptionRu: "Гидрофильная поверхность и двойная микрорезьба для стандартных протоколов.",
 		defaultPlatformType: "internal_hex",
 	},
 	{
 		key: "straumann",
-		name: "Straumann",
+		name: "Конус S1",
 		country: "Швейцария",
-		systemFamily: "BLX / BLT / Bone Level",
-		descriptionRu: "Премиальный швейцарский сплав Roxolid с поверхностью SLActive/SLA.",
+		systemFamily: "Конический / уровень кости",
+		descriptionRu: "Титан-циркониевый сплав с гидрофильной поверхностью и коническим соединением.",
 		defaultPlatformType: "cross_fit",
 	},
 	{
 		key: "nobel_biocare",
-		name: "Nobel Biocare",
+		name: "Актив N2",
 		country: "Швейцария",
-		systemFamily: "NobelActive / NobelParallel",
+		systemFamily: "Активный конус",
 		descriptionRu: "Высокая первичная стабильность в кости D3–D4 для немедленной нагрузки.",
 		defaultPlatformType: "conical",
 	},
 	{
 		key: "dentium",
-		name: "Dentium",
+		name: "Классик D4",
 		country: "Южная Корея",
-		systemFamily: "SuperLine / SimpleLine",
-		descriptionRu: "Коническая форма с глубоким конусом Морзе и агрессивной самонарезающей резьбой.",
+		systemFamily: "Двойная резьба",
+		descriptionRu: "Коническая форма с глубоким конусом Морзе и самонарезающей резьбой.",
 		defaultPlatformType: "internal_hex",
 	},
 	{
 		key: "mis",
-		name: "MIS Implants",
+		name: "Гекс M5",
 		country: "Израиль",
-		systemFamily: "SEVEN / C1 / V3",
+		systemFamily: "Компрессионный",
 		descriptionRu: "Универсальный конический макродизайн с выраженной компрессионной резьбой.",
 		defaultPlatformType: "internal_hex",
 	},
@@ -94,10 +96,10 @@ export function buildClinicalImplantSpec(
 ): ClinicalImplantSpec {
 	const defaultBrandMeta: ClinicalImplantBrandMeta = CLINICAL_IMPLANT_BRANDS[0] ?? {
 		key: "osstem",
-		name: "Osstem",
+		name: "Универсальный",
 		country: "Южная Корея",
-		systemFamily: "TS III SA / TS IV SA",
-		descriptionRu: "Золотой стандарт с SA гидрофильной поверхностью и двойной микрорезьбой.",
+		systemFamily: "Стандартный конус",
+		descriptionRu: "Гидрофильная поверхность и двойная микрорезьба для стандартных протоколов.",
 		defaultPlatformType: "internal_hex",
 	};
 	const brandMeta = CLINICAL_IMPLANT_BRANDS.find((b) => b.key === brand) ?? defaultBrandMeta;
@@ -106,13 +108,7 @@ export function buildClinicalImplantSpec(
 	const apexDiameterMm = Number((diameterMm * 0.68).toFixed(1));
 	const apicalTaperLengthMm = Math.min(3.0, Number((lengthMm * 0.28).toFixed(1)));
 
-	const basePriceKopecks: Record<ClinicalImplantBrandKey, number> = {
-		osstem: 1850000,
-		straumann: 3850000,
-		nobel_biocare: 3950000,
-		dentium: 1900000,
-		mis: 1950000,
-	};
+	const basePriceKopecks: Record<ClinicalImplantBrandKey, number> = FALLBACK_IMPLANT_FIXTURE_PRICES_KOPECKS;
 
 	const prefix: Record<ClinicalImplantBrandKey, string> = {
 		osstem: "TS3S",

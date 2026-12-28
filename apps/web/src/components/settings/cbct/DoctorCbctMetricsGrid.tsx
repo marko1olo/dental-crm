@@ -13,7 +13,7 @@ export function DoctorCbctMetricsGrid({
 	interpolationTooltip,
 }: DoctorCbctMetricsGridProps) {
 	return (
-		<div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 2xl:grid-cols-7 gap-2.5">
+		<div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-2.5">
 			<div className="p-2.5 rounded-xl bg-[var(--paper)] border border-[var(--line)] flex flex-col justify-between">
 				<span className="text-[10px] font-semibold text-[var(--muted)]">Ширина окна (WW)</span>
 				<span className="text-xs font-mono font-bold text-[var(--ink)] mt-0.5">
@@ -57,12 +57,12 @@ export function DoctorCbctMetricsGrid({
 			</div>
 
 			<div
-				className="p-2.5 rounded-xl bg-[var(--paper)] border border-[var(--line)] flex flex-col justify-between"
+				className="p-2.5 rounded-xl bg-[var(--paper)] border border-[var(--line)] flex flex-col justify-between col-span-2 sm:col-span-3 lg:col-span-2"
 				data-testid="cbct-metric-interpolation"
 			>
-				<span className="text-[10px] font-semibold text-[var(--muted)]">2D-Интерполяция</span>
+				<span className="text-[10px] font-semibold text-[var(--muted)]">2D-интерполяция</span>
 				<span
-					className="text-xs font-semibold text-[var(--teal)] mt-0.5"
+					className="text-xs font-semibold text-[#115e59] dark:text-[var(--primary-text)] whitespace-nowrap mt-0.5"
 					title={interpolationTooltip}
 				>
 					{interpolationLabel.replace(/\s*\(.*\)/, "")}

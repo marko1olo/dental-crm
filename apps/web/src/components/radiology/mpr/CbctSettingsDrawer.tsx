@@ -250,7 +250,8 @@ export const CbctSettingsDrawer: React.FC<CbctSettingsDrawerProps> = ({
 					<div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
 						<DenteSelect
 							label="Предпочитаемая система имплантатов"
-							value={draft.preferredImplantBrand ?? "osstem"}
+							value={draft.preferredImplantBrand ?? ""}
+							placeholder="Не выбрана"
 							options={implantBrandOptions}
 							onChange={(val) => setDraft((p) => ({ ...p, preferredImplantBrand: val }))}
 						/>

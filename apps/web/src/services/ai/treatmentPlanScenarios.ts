@@ -1,7 +1,7 @@
 /**
  * treatmentPlanScenarios.ts — 3 Clinical Scenarios for Treatment Plan Copilot:
  * 1. Эконом (Economy) — Functional base rehabilitation (metal-ceramic crowns, standard composites, standard implants).
- * 2. Оптимум (Optimum) — Gold standard evidence-based dentistry (multi-layer zirconia, lithium disilicate CAD, micro-endo).
+ * 2. Оптимум (Optimum) — Balanced evidence-based dentistry (multi-layer zirconia, lithium disilicate CAD, micro-endo).
  * 3. Премиум (Premium) — High aesthetics & digital navigation (pressed lithium disilicate, custom abutments, 3D templates).
  *
  * Strict Integer rubles & kopecks without float drift.
@@ -36,7 +36,7 @@ export const COPILOT_SCENARIO_ACTIONS: readonly CopilotScenarioAction[] = [
 	{
 		id: "tier_optimum",
 		title: "Оптимум",
-		badge: "Золотой стандарт",
+		badge: "Рекомендуемый вариант",
 		description: "Многослойный диоксид циркония, керамика CAD/CAM, нанокомпозиты под изоляцией",
 	},
 	{
@@ -72,7 +72,7 @@ export function resolveScenarioUnitPrice(
 				? Math.round(item.priceRub / qty)
 				: fallbackDefaultPrice;
 
-	// 3. Тариф «Оптимум» — золотой стандарт базового прейскуранта клиники (1.0x)
+	// 3. Тариф «Оптимум» — базовый прейскурант клиники (1.0x)
 	if (tier === "optimum") {
 		return baseUnitPrice > 0 ? baseUnitPrice : fallbackDefaultPrice;
 	}
@@ -131,7 +131,7 @@ export function applyEconomyScenarioToPlan(
 				};
 			}
 
-			// Хирургия: имплантаты -> Osstem (0.75x от базы клиники)
+			// Хирургия: базовые титановые имплантаты (0.75x от базы клиники)
 			if (
 				item.category === "Хирургия" &&
 				((item.code804n || "").startsWith("A16.07.054") || /имплант/i.test(item.name))
@@ -227,7 +227,7 @@ export function applyEconomyScenarioToPlan(
 }
 
 /**
- * 2. Сценарий «Оптимум»: Золотой стандарт доказательной стоматологии
+ * 2. Сценарий «Оптимум»: Сбалансированная доказательная стоматология
  */
 export function applyOptimumScenarioToPlan(
 	stages: readonly TreatmentPlanStage[],
@@ -272,7 +272,7 @@ export function applyOptimumScenarioToPlan(
 				};
 			}
 
-			// Хирургия: имплантаты Osstem/Dentium SLA (1.0x базовая цена клиники)
+			// Хирургия: имплантаты с гидрофильной поверхностью (1.0x базовая цена клиники)
 			if (
 				item.category === "Хирургия" &&
 				((item.code804n || "").startsWith("A16.07.054") || /имплант/i.test(item.name))
@@ -306,7 +306,7 @@ export function applyOptimumScenarioToPlan(
 				};
 			}
 
-			// Терапия: высокоэстетичный нанокомпозит Estelite Asteria (1.0x базовая цена клиники)
+			// Терапия: эстетичный нанокомпозит (1.0x базовая цена клиники)
 			if (
 				item.category === "Терапия" &&
 				((item.code804n || "").startsWith("A16.07.002") || /кариес|пломб|реставрац/i.test(item.name)) &&
@@ -413,7 +413,7 @@ export function applyPremiumScenarioToPlan(
 				};
 			}
 
-			// Хирургия: имплантаты Straumann BLX / Nobel Active (1.4x от базы клиники)
+			// Хирургия: имплантаты из титан-циркониевого сплава (1.4x от базы клиники)
 			if (
 				item.category === "Хирургия" &&
 				((item.code804n || "").startsWith("A16.07.054") || /имплант/i.test(item.name))
@@ -447,7 +447,7 @@ export function applyPremiumScenarioToPlan(
 				};
 			}
 
-			// Терапия: художественная реставрация под микроскопом Leica (1.4x от базы клиники)
+			// Терапия: художественная реставрация под микроскопом (1.4x от базы клиники)
 			if (
 				item.category === "Терапия" &&
 				((item.code804n || "").startsWith("A16.07.002") || /кариес|пломб|реставрац/i.test(item.name)) &&

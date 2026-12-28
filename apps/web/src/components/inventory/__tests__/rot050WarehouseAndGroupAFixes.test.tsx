@@ -838,8 +838,8 @@ describe("ROT-050 Warehouse & Group A regression guards", () => {
 				onSelectTier={() => {}}
 			/>,
 		);
-		assert.ok(cbctBarHtml.includes("Сбалансированный"));
-		assert.ok(cbctBarHtml.includes("Минимальный"));
+		assert.ok(cbctBarHtml.includes("Сбалансированное"));
+		assert.ok(cbctBarHtml.includes("Минимальное"));
 		assert.ok(cbctBarHtml.includes("Качество объёма"));
 		assert.ok(cbctBarHtml.includes("Подробнее о видеокарте"));
 		assert.ok(cbctBarHtml.includes("<details"));

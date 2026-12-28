@@ -25,7 +25,7 @@ export const useBankInstallmentLogic = (props: BankInstallmentQrModalProps) => {
 		patientId = "",
 		patientName = "",
 		patientPhone = "",
-		clinicName = "ООО «ДЕНТЕ СТОМАТОЛОГИЯ»",
+		clinicName = "",
 		clinicInn = "",
 		planId,
 	} = props;

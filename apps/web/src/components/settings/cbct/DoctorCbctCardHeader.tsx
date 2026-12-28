@@ -17,7 +17,7 @@ export function DoctorCbctCardHeader({
 	return (
 		<div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3 pb-3 border-b border-[var(--line)]">
 			<div className="flex items-center gap-2.5 min-w-0 flex-1">
-				<div className="w-8 h-8 rounded-lg bg-teal-500/15 text-[var(--teal)] flex items-center justify-center shrink-0">
+				<div className="w-8 h-8 rounded-lg bg-[var(--primary-soft)] text-[#115e59] dark:text-[var(--primary-text)] flex items-center justify-center shrink-0">
 					<Scan size={18} />
 				</div>
 				<div className="min-w-0">
@@ -26,7 +26,7 @@ export function DoctorCbctCardHeader({
 							Параметры КЛКТ по умолчанию
 						</h4>
 						{isCanonical ? (
-							<span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-emerald-500/15 text-emerald-800 dark:text-emerald-300 border border-emerald-500/30 whitespace-nowrap">
+							<span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-[var(--primary-soft)] text-[#115e59] dark:text-[var(--primary-text)] border border-[var(--primary)]/30 whitespace-nowrap">
 								{`Стандарт (${CANONICAL_CBCT_SETTINGS.windowWidth}/${CANONICAL_CBCT_SETTINGS.windowLevel})`}
 							</span>
 						) : (

@@ -135,13 +135,16 @@ describe("Panoramic Reconstruction, CPR Math & Implant Safety Engine (Mandates 8
 		assert.equal(d1.corticalTap, true);
 		assert.equal(d1.underDrilling, false);
 		assert.ok(d1.clinicalAdvice.includes("кортикальный метчик"));
+		assert.equal(d1.clinicalAdvice.includes("ОБЯЗАТЕЛЕН"), false);
+		assert.equal(d1.clinicalAdvice.includes("!"), false);
 
 		// D2 (850-1250 HU): Ideal cancellous & cortical, standard protocol
 		const d2 = classifyMischBoneDensity(1000);
 		assert.equal(d2.mischClass, "D2");
 		assert.equal(d2.corticalTap, false);
 		assert.equal(d2.underDrilling, false);
-		assert.ok(d2.clinicalAdvice.includes("Золотой стандарт"));
+		assert.ok(d2.clinicalAdvice.includes("Благоприятный прогноз первичной стабильности"));
+		assert.equal(d2.clinicalAdvice.includes("Золотой стандарт"), false);
 
 		// D3 (350-850 HU): Moderate density porous bone
 		const d3 = classifyMischBoneDensity(550);
@@ -172,6 +175,8 @@ describe("Panoramic Reconstruction, CPR Math & Implant Safety Engine (Mandates 8
 		assert.equal(airDefect.underDrilling, false);
 		assert.ok(airDefect.label.includes("<0 HU"));
 		assert.ok(airDefect.clinicalAdvice.includes("костной пластики"));
+		assert.equal(airDefect.clinicalAdvice.includes("НЕВОЗМОЖНА"), false);
+		assert.equal(airDefect.clinicalAdvice.includes("!"), false);
 
 		// NaN / non-finite fallback
 		const nanResult = classifyMischBoneDensity(Number.NaN);
@@ -683,7 +688,7 @@ describe("Panoramic Reconstruction, CPR Math & Implant Safety Engine (Mandates 8
 		assert.equal(IMPLANT_PLATFORM_COLORS[4.0]?.hex, "#10b981");
 		assert.equal(IMPLANT_PLATFORM_COLORS[5.0]?.hex, "#a855f7");
 		const clinicalSpec = buildClinicalImplantSpec("osstem", 4.0, 10.0);
-		assert.equal(clinicalSpec.brandName, "Osstem");
+		assert.equal(clinicalSpec.brandName, "Универсальный");
 		assert.equal(clinicalSpec.diameterMm, 4.0);
 		assert.equal(clinicalSpec.lengthMm, 10.0);
 		assert.equal(clinicalSpec.platformColorHex, "#10b981");
