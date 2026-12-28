@@ -533,5 +533,98 @@ describe("cbctVlmSanityGuard — EXP-01..08 deterministic sanity checks", () => 
 			});
 			assert.equal(mirroredValid.ok, true);
 		});
+
+		it("catches Cyrillic echo banner swaps (ПРАВАЯ/ЛЕВАЯ, справа/слева, ПРАВ./ЛЕВ., КВ1–КВ4) without FP on ordinary words", () => {
+			const swappedFull = evaluateCbctVlmSanity({
+				patientRightIsImageLeft: true,
+				echoBanners: {
+					leftBanner: "ПАЦИЕНТ ЛЕВАЯ • КВ2/КВ3",
+					rightBanner: "ПАЦИЕНТ ПРАВАЯ • КВ1/КВ4",
+				},
+			});
+			assert.equal(swappedFull.ok, false);
+			assert.deepEqual(swappedFull.flags, ["ECHO_BANNER_MISMATCH"]);
+			assert.deepEqual(
+				swappedFull.echoBannerMismatches.map((m) => [m.side, m.expectedSide, m.unexpectedTokens]),
+				[
+					["left", "patient_right", ["ЛЕВАЯ", "КВ2", "КВ3"]],
+					["right", "patient_left", ["ПРАВАЯ", "КВ1", "КВ4"]],
+				],
+			);
+
+			const swappedShort = evaluateCbctVlmSanity({
+				patientRightIsImageLeft: true,
+				echoBanners: {
+					leftBanner: "слева · лев.",
+					rightBanner: "справа · прав.",
+				},
+			});
+			assert.equal(swappedShort.ok, false);
+			assert.deepEqual(
+				swappedShort.echoBannerMismatches.map((m) => [m.side, m.unexpectedTokens]),
+				[
+					["left", ["СЛЕВА", "ЛЕВ."]],
+					["right", ["СПРАВА", "ПРАВ."]],
+				],
+			);
+
+			const swappedNeuter = evaluateCbctVlmSanity({
+				patientRightIsImageLeft: true,
+				echoBanners: {
+					leftBanner: "ЛЕВО",
+					rightBanner: "ПРАВО",
+				},
+			});
+			assert.equal(swappedNeuter.ok, false);
+			assert.equal(swappedNeuter.echoBannerMismatches.length, 2);
+
+			const validCyrillic = evaluateCbctVlmSanity({
+				patientRightIsImageLeft: true,
+				echoBanners: {
+					leftBanner: "ПРАВАЯ · КВ1/КВ4 (не левая)",
+					rightBanner: "ЛЕВАЯ · КВ2/КВ3 (не правая)",
+				},
+			});
+			assert.equal(validCyrillic.ok, true);
+			assert.equal(validCyrillic.echoBannerMismatches.length, 0);
+
+			// Ordinary Russian words containing "прав"/"лев" substrings must NEVER trigger ECHO_BANNER_MISMATCH.
+			const ordinaryWords = evaluateCbctVlmSanity({
+				patientRightIsImageLeft: true,
+				echoBanners: {
+					leftBanner: "направление среза, правее, лечение, квалификация КВ12",
+					rightBanner: "исправление проекции, правило, правовой, влево, вправо",
+				},
+			});
+			assert.equal(ordinaryWords.ok, true);
+			assert.equal(ordinaryWords.echoBannerMismatches.length, 0);
+
+			// Mixed EN+RU banners on correct and swapped sides
+			const mixedValid = evaluateCbctVlmSanity({
+				patientRightIsImageLeft: true,
+				echoBanners: {
+					leftBanner: "RIGHT · ПРАВАЯ",
+					rightBanner: "LEFT · ЛЕВАЯ",
+				},
+			});
+			assert.equal(mixedValid.ok, true);
+			assert.equal(mixedValid.echoBannerMismatches.length, 0);
+
+			const mixedSwapped = evaluateCbctVlmSanity({
+				patientRightIsImageLeft: true,
+				echoBanners: {
+					leftBanner: "LEFT · ЛЕВАЯ",
+					rightBanner: "RIGHT · ПРАВАЯ",
+				},
+			});
+			assert.equal(mixedSwapped.ok, false);
+			assert.deepEqual(
+				mixedSwapped.echoBannerMismatches.map((m) => [m.side, m.unexpectedTokens]),
+				[
+					["left", ["LEFT", "ЛЕВАЯ"]],
+					["right", ["RIGHT", "ПРАВАЯ"]],
+				],
+			);
+		});
 	});
 });

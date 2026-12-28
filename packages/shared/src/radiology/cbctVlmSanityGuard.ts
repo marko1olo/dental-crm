@@ -474,10 +474,14 @@ function isConflictingPresenceStatus(status: string | undefined): boolean {
 	return CONFLICTING_PRESENCE_STATUSES.has(normalized);
 }
 
-const BANNER_RIGHT_SIDE_RE = /\bRIGHT\b/i;
-const BANNER_LEFT_SIDE_RE = /\bLEFT\b/i;
-const BANNER_RIGHT_TOKENS_RE = /\b(?:RIGHT|Q1|Q4)\b/gi;
-const BANNER_LEFT_TOKENS_RE = /\b(?:LEFT|Q2|Q3)\b/gi;
+const BANNER_RIGHT_SIDE_RE =
+	/(?<![\p{L}\p{N}_])(?:RIGHT|ПРАВАЯ|ПРАВО|ПРАВЫЙ|ПРАВОЙ|СПРАВА|ПРАВ(?:\.|(?![\p{L}\p{N}_])))(?![\p{L}\p{N}_])/iu;
+const BANNER_LEFT_SIDE_RE =
+	/(?<![\p{L}\p{N}_])(?:LEFT|ЛЕВАЯ|ЛЕВО|ЛЕВЫЙ|ЛЕВОЙ|СЛЕВА|ЛЕВ(?:\.|(?![\p{L}\p{N}_])))(?![\p{L}\p{N}_])/iu;
+const BANNER_RIGHT_TOKENS_RE =
+	/(?<![\p{L}\p{N}_])(?:RIGHT|Q1|Q4|ПРАВАЯ|ПРАВО|ПРАВЫЙ|ПРАВОЙ|СПРАВА|КВ\.?\s*[14]|ПРАВ(?:\.|(?![\p{L}\p{N}_])))(?![\p{L}\p{N}_])/giu;
+const BANNER_LEFT_TOKENS_RE =
+	/(?<![\p{L}\p{N}_])(?:LEFT|Q2|Q3|ЛЕВАЯ|ЛЕВО|ЛЕВЫЙ|ЛЕВОЙ|СЛЕВА|КВ\.?\s*[23]|ЛЕВ(?:\.|(?![\p{L}\p{N}_])))(?![\p{L}\p{N}_])/giu;
 
 function checkEchoBannerSide(
 	side: "left" | "right",
