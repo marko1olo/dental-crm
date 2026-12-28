@@ -215,9 +215,12 @@ export class WebGl2PanoramicEngine {
 		}
 		const uniforms = this.uniforms;
 		if (!this.program || !this.vao || !uniforms) return null;
-		const defaultHeightMm = volume?.physicalSizeMm?.z ? Math.min(78.0, Math.max(55.0, volume.physicalSizeMm.z * 0.98)) : 74.0;
+		const coverage = resolvePanoramicVerticalCoverage(volume, {
+			minHeightMm: 55.0,
+			...(options.heightMm !== undefined ? { heightMm: options.heightMm } : {}),
+		});
 		const {
-			heightMm = defaultHeightMm,
+			heightMm = coverage.heightMm,
 			heightPx,
 			widthPx,
 			windowWidth = 4025,

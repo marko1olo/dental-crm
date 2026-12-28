@@ -596,6 +596,20 @@ describe("CBCT Film-Grade Panoramic OPG Algorithm", () => {
 		const clampedHigh = resolvePanoramicVerticalCoverage(tallVol, { preferredCenterZMm: 65 });
 		assert.equal(clampedHigh.centerZMm, 22.0);
 
+		// Shifted arch on 90 mm FOV (preferredCenterZ=+5.71) must recover full 90 mm height with 0 mm clipping
+		const v90 = createEmptyCbctVolume(24, 24, 45, 2.0, 200);
+		v90.originMm = { x: -24, y: -24, z: -45 };
+		v90.physicalSizeMm = { x: 48, y: 48, z: 90 };
+		const cov90 = resolvePanoramicVerticalCoverage(v90, {
+			minHeightMm: 28,
+			preferredCenterZMm: 5.71,
+			clampCenterToVolume: true,
+		});
+		assert.equal(cov90.heightMm, 90.0);
+		assert.equal(cov90.centerZMm, 0.0);
+		assert.equal(cov90.centerZMm - cov90.heightMm * 0.5, -45.0);
+		assert.equal(cov90.centerZMm + cov90.heightMm * 0.5, 45.0);
+
 		// Narrow single-jaw FOV (40 mm) must stay centered inside volume bounds without leaving [minZ, maxZ]
 		const narrowVol = createEmptyCbctVolume(24, 24, 20, 2.0, 200);
 		narrowVol.originMm = { x: -24, y: -24, z: -20 };
