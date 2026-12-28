@@ -5,6 +5,15 @@ import { countLabel } from "../../../../lib/russianPlural";
 import { DenteBadge, DenteMoney } from "../../../ui";
 import { PnlChairEconomicsTable } from "./PnlChairEconomicsTable";
 
+export function formatHoursRu(value: number): string {
+	if (!Number.isFinite(value)) return "0";
+	const rounded = Math.round(value * 10) / 10;
+	const normalized = Object.is(rounded, -0) || rounded === 0 ? 0 : rounded;
+	return Number.isInteger(normalized)
+		? String(normalized)
+		: normalized.toFixed(1).replace(".", ",");
+}
+
 export interface PnlIndirectCostsSectionProps {
 	readonly report: ManagerialPnlReport;
 }
@@ -85,12 +94,12 @@ export const PnlIndirectCostsSection: React.FC<PnlIndirectCostsSectionProps> = (
 						<div className="pnl-kpi-card">
 							<span className="pnl-kpi-label">Активных установок</span>
 							<span className="pnl-kpi-val font-mono tabular-nums text-[var(--primary-text,var(--primary))]">{countLabel(ce.activeChairsCount, "кресло", "кресла", "кресел")}</span>
-							<span className="pnl-kpi-sub">Фонд часов: {ce.totalOperatingHours} ч</span>
+							<span className="pnl-kpi-sub">Фонд часов: {formatHoursRu(ce.totalOperatingHours)} ч</span>
 						</div>
 						<div className="pnl-kpi-card">
 							<span className="pnl-kpi-label">Загрузка фонда кресел</span>
 							<span className="pnl-kpi-val font-mono tabular-nums">{ce.chairOccupancyRatePct}%</span>
-							<span className="pnl-kpi-sub">Отработано: {ce.totalOccupiedHours} ч</span>
+							<span className="pnl-kpi-sub">Отработано: {formatHoursRu(ce.totalOccupiedHours)} ч</span>
 						</div>
 						<div className="pnl-kpi-card">
 							<span className="pnl-kpi-label">Себестоимость часа доступности</span>

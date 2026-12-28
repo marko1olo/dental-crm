@@ -1,5 +1,4 @@
 import React, { useState } from "react";
-import { formatInitials } from "@dental/shared";
 import { Award, FileCheck, MoreHorizontal, Printer, Stethoscope, FileText } from "lucide-react";
 import type { Patient } from "@dental/shared";
 import { DenteButton, DentePopover } from "../../ui/index.js";
@@ -26,7 +25,7 @@ export function MobileDocumentsHeader({
 	hideTitle = false,
 }: MobileDocumentsHeaderProps) {
 	const [isMoreOpen, setIsMoreOpen] = useState(false);
-	const patientLabel = activePatient ? formatInitials(activePatient.fullName) : "Все пациенты";
+	const patientLabel = activePatient ? activePatient.fullName : "Все пациенты";
 	const hasMoreActions = Boolean(
 		onOpenA4PrintPreview || onOpenSickLeaveEln || onOpenLatestDocument || onOpenAutoclaveLog || onOpenDiplomaModal,
 	);
@@ -62,7 +61,8 @@ export function MobileDocumentsHeader({
 				>
 					<div className="flex flex-col gap-1">
 						<div
-							className="px-3 py-1.5 text-xs font-medium text-[var(--ink-muted)] border-b border-[var(--line-subtle)] truncate"
+							data-testid="mobile-documents-patient-name"
+							className="px-3 py-1.5 text-xs font-medium text-[var(--ink-muted)] border-b border-[var(--line-subtle)] break-words"
 							title={activePatient ? activePatient.fullName : "Все пациенты клиники"}
 						>
 							{patientLabel}

@@ -16,9 +16,16 @@ import {
 	parseStrictFiniteNumber,
 	resolveCostKopecks,
 } from "@dental/shared";
-import { and, eq, gte, sql } from "drizzle-orm";
+import { eq } from "drizzle-orm";
 import { withTenantReadCtx, type TenantDb } from "../db/rls.js";
-import { inventoryItems, inventoryTransactions } from "../db/schema.js";
+import { inventoryItems } from "../db/schema.js";
+import {
+	DEFAULT_LEAD_TIME_DAYS,
+	aggregateNetInventoryConsumption,
+	aggregateOpenPurchaseOrderUnits,
+	loadSupplierProcurementContext,
+	resolveInventorySafetyStock,
+} from "./inventory/inventoryConsumptionSql.js";
 
 export class ReorderSuggestionService {
 	/**
@@ -58,36 +65,32 @@ export class ReorderSuggestionService {
 				.limit(2000);
 
 			if (fetchedItems.length === 0) {
-				const emptyConsumptionRows: Array<{ itemId: string; totalConsumed: string }> = [];
 				return {
 					items: fetchedItems,
-					consumptionRows: emptyConsumptionRows,
+					consumptionMap: new Map<string, number>(),
+					onOrderByItemId: new Map<string, number>(),
+					supplierById: new Map<string, { id: string; name: string; leadTimeDays: number }>(),
+					mappingByItemId: new Map<string, { supplierId: string; lastUnitCostKopecks: bigint }>(),
 				};
 			}
 
-			// 2. Fetch 90-day historical consumption
-			// Sum negative movements (consumption / auto-deductions)
-			const fetchedConsumptionRows = await tx
-				.select({
-					itemId: sql<string>`coalesce(${inventoryTransactions.inventoryItemId}, ${inventoryTransactions.itemId})`,
-					totalConsumed: sql<string>`sum(abs(cast(coalesce(${inventoryTransactions.qty}, ${inventoryTransactions.quantityChanged}, 0) as numeric)))`,
-				})
-				.from(inventoryTransactions)
-				.where(
-					and(
-						eq(inventoryTransactions.organizationId, organizationId),
-						gte(inventoryTransactions.createdAt, cutoffDate),
-						sql`(cast(coalesce(${inventoryTransactions.qty}, ${inventoryTransactions.quantityChanged}, 0) as numeric) < 0 or ${inventoryTransactions.transactionType} in ('auto_deduct', 'consumption', 'writeoff', 'manual_writeoff'))`,
-					),
-				)
-				.groupBy(
-					sql`coalesce(${inventoryTransactions.inventoryItemId}, ${inventoryTransactions.itemId})`,
-				);
+			// 2. Fetch net historical consumption (storno subtracted, SQL GROUP BY), open POs, and supplier lead times sequentially inside single PG18 tx
+			const { primaryByItemId } = await aggregateNetInventoryConsumption(tx, organizationId, {
+				primaryCutoffDate: cutoffDate,
+			});
+			const onOrderByItemId = await aggregateOpenPurchaseOrderUnits(tx, organizationId);
+			const supplierContext = await loadSupplierProcurementContext(tx, organizationId);
 
-			return { items: fetchedItems, consumptionRows: fetchedConsumptionRows };
+			return {
+				items: fetchedItems,
+				consumptionMap: primaryByItemId,
+				onOrderByItemId,
+				supplierById: supplierContext.supplierById,
+				mappingByItemId: supplierContext.mappingByItemId,
+			};
 		};
 
-		const { items, consumptionRows } = options.tx
+		const { items, consumptionMap, onOrderByItemId, supplierById, mappingByItemId } = options.tx
 			? await loadData(options.tx)
 			: await withTenantReadCtx(organizationId, loadData);
 
@@ -104,33 +107,25 @@ export class ReorderSuggestionService {
 			};
 		}
 
-		const consumptionMap = new Map<string, number>();
-		for (const row of consumptionRows) {
-			if (row.itemId) {
-				const parsedConsumed =
-					row.totalConsumed === null || row.totalConsumed === undefined
-						? 0
-						: parseStrictFiniteNumber(row.totalConsumed);
-				if (parsedConsumed === null) {
-					throw new RangeError(`Invalid totalConsumed for item ${row.itemId}: ${String(row.totalConsumed)}`);
-				}
-				consumptionMap.set(row.itemId, parsedConsumed);
-			}
-		}
-
 		// 3. Build reorder inputs
 		const inputs: ReorderItemInput[] = items.map((item) => {
-			const stockQty = Number(item.stockQuantity ?? item.currentQty ?? 0);
-			const minQty = Number(item.minQty ?? item.criticalThreshold ?? 0);
+			const stockQty = parseStrictFiniteNumber(item.currentQty ?? item.stockQuantity) ?? 0;
+			const minQty = resolveInventorySafetyStock(item.criticalThreshold, item.minQty);
 			const usage90d = consumptionMap.get(item.id) ?? 0;
-			const unitCostRub = Number(item.pricePerUnit ?? 0);
-			const resolvedCostKop = resolveCostKopecks(
-				item.unitCostKopecks,
-				undefined,
-				item.pricePerUnitKopecks,
-				item.pricePerUnit,
-			);
-			const unitCostKopecks = resolvedCostKop > 0n ? Number(resolvedCostKop) : undefined;
+			const onOrder = onOrderByItemId.get(item.id) ?? 0;
+			const mapping = mappingByItemId.get(item.id);
+			const supplier = mapping ? supplierById.get(mapping.supplierId) : undefined;
+			const leadTimeDays = supplier?.leadTimeDays ?? DEFAULT_LEAD_TIME_DAYS;
+			const resolvedCostKop =
+				mapping && mapping.lastUnitCostKopecks > 0n
+					? mapping.lastUnitCostKopecks
+					: resolveCostKopecks(
+							item.unitCostKopecks,
+							undefined,
+							item.pricePerUnitKopecks,
+							item.pricePerUnit,
+						);
+			const unitCostKopecks = resolvedCostKop > 0n ? Number(resolvedCostKop) : 0;
 
 			return {
 				inventoryItemId: item.id,
@@ -140,12 +135,12 @@ export class ReorderSuggestionService {
 				stockQuantity: stockQty,
 				minQuantity: minQty,
 				usage90d,
-				onOrder: 0, // open POs if supported
-				leadTimeDays: 5, // default 5 days lead time
-				supplierId: null,
-				supplierName: null,
-				unitPriceRub: unitCostRub,
-				...(unitCostKopecks !== undefined ? { unitPriceKopecks: unitCostKopecks } : {}),
+				onOrder,
+				leadTimeDays,
+				supplierId: supplier?.id ?? null,
+				supplierName: supplier?.name ?? null,
+				unitPriceRub: 0,
+				unitPriceKopecks: unitCostKopecks,
 			};
 		});
 

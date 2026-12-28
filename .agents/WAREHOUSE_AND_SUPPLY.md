@@ -1,6 +1,10 @@
 # 📦 Warehouse, Supply Chain & Clinical Consumables Highway
 
-> **Срез синхронизации `2026-12-27 (Wave 3, HEAD = 00f41f7d16 → a9b0f39be8)`:** **`fd0dbf0517`** (**`61.55×`** `inventoryDeductionRunner`, снят `Ультракаин Д-С` default); **`00f41f7d16`** (сняты `Osstem` в `v33dContracts.ts` и `quickWriteoffCarpulesApi` из `inventoryApi.ts`). **Slot #6:** `waveF1OutsideZeroUiAndSanpinHygiene.test.ts` очищен от 8 удалённых симуляторов `875a8a1f18` (`PASS ×2`).
+> **Срез синхронизации `2026-12-28` (`HEAD = 6a65d074fb`):**
+> - **`65b94f565e` (`ACCEPT 9.6/9.6/9.6`, `warehouse-storno-invoices` R5):** запушены операции `storno` в `InventoryView`/`InventoryStockAdjustModal`/`useInventoryAdjustOperations` (`inventoryStornoOperations.test.tsx`, `4` PNG `1440×900` + `390×844` Light/Dark).
+> - **2FP `patchInventoryItemApi`:** `0` UI-вызывающих в `apps/web/src` и `apps/api/src`; маршрут `PATCH /api/inventory/items/:itemId` покрывается `5` API-тестами (`/inventory/items/`).
+> - **SSOT прогноза и дозаказа (в работе `--only`):** `apps/api/src/services/inventory/inventoryConsumptionSql.ts` подключён в `reorderSuggestionService.ts` и `supplyEdo/procurementForecastService.ts` (SQL `GROUP BY`/`FILTER`, вычет `storno`, единый `DEFAULT_LEAD_TIME_DAYS = 5`, `onOrder`, общий `computeInventoryReorderSuggestion`).
+> *Ранее `2026-12-27 (Wave 3, HEAD = 00f41f7d16 → a9b0f39be8)`:* **`fd0dbf0517`** (**`61.55×`** `inventoryDeductionRunner`, снят `Ультракаин Д-С` default); **`00f41f7d16`** (сняты `Osstem` в `v33dContracts.ts` и `quickWriteoffCarpulesApi` из `inventoryApi.ts`). **Slot #6:** `waveF1OutsideZeroUiAndSanpinHygiene.test.ts` очищен от 8 удалённых симуляторов `875a8a1f18` (`PASS ×2`).
 > *Ранее (`Wave 2, HEAD = 63b015aa4e`):*
 > - **✅ `4a9d971bed`:** выровнены BOM-коды `A16.07.003`/`A16.07.006` (вместе с `14/14` VAT mapper SSOT и `API_TSC_OK`). **✅ `82c103c3a6`:** `escapeHtml` SSOT (`SurgicalDrillProtocolA4Sheet.ts:18`, `renderTypographyAndCss.ts:13`), `findComponentKnowledge` **`19.2×`**.
 > *Ранее (`21:18`, `HEAD = d6b246a825`, `2e066974ac`, `d7a5c39509`, `6faa19747d`, `8d37b87cdf`, `83dc6e08` W9; отчёт `bd911261` коммитится L1 `--only`):*

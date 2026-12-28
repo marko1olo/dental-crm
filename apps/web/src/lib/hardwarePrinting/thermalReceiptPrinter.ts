@@ -60,8 +60,14 @@ export async function printThermalReceipt(payload: FiscalReceiptPrintPayload, op
 	if (!payload || !payload.cashierFullName?.trim() || !Array.isArray(payload.items) || payload.items.length === 0) {
 		return { success: false, method: "browser_dialog", error: "Отсутствуют реквизиты кассового чека" };
 	}
-	if (payload.totalRub <= 0) {
-		return { success: true, method: isDesktopExecutable() ? "desktop_silent" : "browser_dialog", fiscalSign: "0000000000", fiscalDocNum: "0" };
+	if (!Number.isFinite(payload.totalRub)) {
+		return { success: false, method: "browser_dialog", error: "Некорректная сумма кассового чека" };
+	}
+	if (payload.totalRub < 0) {
+		return { success: false, method: "browser_dialog", error: "Для отрицательной суммы используйте чек возврата" };
+	}
+	if (payload.totalRub === 0) {
+		return { success: true, method: isDesktopExecutable() ? "desktop_silent" : "browser_dialog" };
 	}
 
 	const paperWidth = opt.paperWidthMm ?? 58;

@@ -104,8 +104,47 @@ export function resolveFinanceModalCheckoutTarget(
 	};
 }
 
+export type FinanceModalsHostState = Pick<
+	FinanceViewState,
+	| "paymentAmount"
+	| "pendingCheckout"
+	| "effectiveBillingSummary"
+	| "activePatient"
+	| "documentPatient"
+	| "effectivePatient"
+	| "dashboard"
+	| "taxDeductionPayments"
+	| "isPnlOpen"
+	| "setIsPnlOpen"
+	| "isInvoicesOpen"
+	| "setIsInvoicesOpen"
+	| "isCashboxOpen"
+	| "setIsCashboxOpen"
+	| "isShiftOpen"
+	| "paymentFiscalCashierName"
+	| "handleCloseShift"
+	| "markCheckoutSettled"
+	| "loadDashboard"
+	| "isQuickExpenseOpen"
+	| "setIsQuickExpenseOpen"
+	| "isSplitPaymentOpen"
+	| "setIsSplitPaymentOpen"
+	| "isAccountingExportOpen"
+	| "setIsAccountingExportOpen"
+	| "isBillingActOpen"
+	| "setIsBillingActOpen"
+	| "isFamilyBillingOpen"
+	| "setIsFamilyBillingOpen"
+	| "isTaxModalOpen"
+	| "setIsTaxModalOpen"
+	| "isShiftTimesheetOpen"
+	| "setIsShiftTimesheetOpen"
+	| "isTimesheetT13Open"
+	| "setIsTimesheetT13Open"
+>;
+
 export interface FinanceModalsHostProps {
-	readonly s: FinanceViewState;
+	readonly s: FinanceModalsHostState;
 	readonly isDoctorPayrollOpen?: boolean;
 	readonly onCloseDoctorPayroll?: () => void;
 }

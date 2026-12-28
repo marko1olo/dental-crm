@@ -12,11 +12,129 @@ import {
 	type FacialProfileType,
 	type OrthodonticAppliancePlan,
 	type Patient,
+	type PontIndexResult,
+	type TonnIndexResult,
 } from "@dental/shared";
 import { loadLatestCephalometricStudy } from "../../orthodontics/cephalometricPersistence";
 import { parseStrictFiniteNumber } from "../../../utils/strictNumberParsing";
 
 type LipCompetenceType = "competent_closed" | "incompetent_open" | "closed_with_strain";
+
+export interface BuildOrthodonticCardPayloadInput {
+	readonly initialPayload?: Partial<OrthodonticCard043_1uPayload> | undefined;
+	readonly resolvedClinicTz: string;
+	readonly snaAngle: number | null;
+	readonly snbAngle: number | null;
+	readonly anbAngle: number | null;
+	readonly fmaAngle: number | null;
+	readonly profileType: FacialProfileType | null;
+	readonly lipCompetence: LipCompetenceType | null;
+	readonly applianceType: OrthodonticAppliancePlan["applianceType"];
+	readonly durationMonths: number | null;
+	readonly tonnResult: TonnIndexResult | null;
+	readonly pontResult: PontIndexResult | null;
+}
+
+export function buildOrthodonticCardPayload(
+	input: BuildOrthodonticCardPayloadInput,
+): OrthodonticCard043_1uPayload {
+	const {
+		initialPayload,
+		resolvedClinicTz,
+		snaAngle,
+		snbAngle,
+		anbAngle,
+		fmaAngle,
+		profileType,
+		lipCompetence,
+		applianceType,
+		durationMonths,
+		tonnResult,
+		pontResult,
+	} = input;
+
+	const skeletalClass =
+		anbAngle !== null
+			? anbAngle > 4
+				? "class_2_sub_1"
+				: anbAngle < 0
+					? "class_3"
+					: "class_1"
+			: (initialPayload?.cephalometry?.skeletalClass ?? null);
+
+	return {
+		formNumber: "ortho_card",
+		clinicLegalName: initialPayload?.clinicLegalName ?? "",
+		clinicAddress: initialPayload?.clinicAddress ?? null,
+		clinicOgrn: initialPayload?.clinicOgrn ?? null,
+		clinicInn: initialPayload?.clinicInn ?? null,
+		clinicLicenseNumber: initialPayload?.clinicLicenseNumber ?? null,
+		clinicLicenseDate: initialPayload?.clinicLicenseDate ?? null,
+		clinicLicenseIssuer: initialPayload?.clinicLicenseIssuer ?? null,
+		medicalCardNumber: initialPayload?.medicalCardNumber ?? "",
+		cardOpenedDate: initialPayload?.cardOpenedDate ?? getClinicTodayYmd(resolvedClinicTz),
+		patientFullName: initialPayload?.patientFullName ?? "",
+		patientBirthDate: initialPayload?.patientBirthDate ?? "",
+		patientSex: initialPayload?.patientSex ?? null,
+		patientPhone: initialPayload?.patientPhone ?? null,
+		patientAddress: initialPayload?.patientAddress ?? null,
+		legalRepresentativeFullName: initialPayload?.legalRepresentativeFullName ?? null,
+		orthodontistFullName: initialPayload?.orthodontistFullName ?? "",
+		orthodonticDiagnosis: initialPayload?.orthodonticDiagnosis ?? "",
+		icd10DiagnosisCode: initialPayload?.icd10DiagnosisCode ?? "",
+		angleMolarClassRight: initialPayload?.angleMolarClassRight ?? null,
+		angleMolarClassLeft: initialPayload?.angleMolarClassLeft ?? null,
+		angleCanineClassRight: initialPayload?.angleCanineClassRight ?? null,
+		angleCanineClassLeft: initialPayload?.angleCanineClassLeft ?? null,
+		anthropometry: {
+			facialType: initialPayload?.anthropometry?.facialType ?? null,
+			profileType,
+			facialSymmetry: initialPayload?.anthropometry?.facialSymmetry ?? null,
+			chinDeviationMm: initialPayload?.anthropometry?.chinDeviationMm ?? null,
+			nasolabialAngleDegrees: initialPayload?.anthropometry?.nasolabialAngleDegrees ?? null,
+			mentolabialSulcus: initialPayload?.anthropometry?.mentolabialSulcus ?? null,
+			lipCompetenceAtRest: lipCompetence,
+			incisalDisplayAtSmileMm: initialPayload?.anthropometry?.incisalDisplayAtSmileMm ?? null,
+			gummySmileMm: initialPayload?.anthropometry?.gummySmileMm ?? null,
+			photoProtocolCompleted: initialPayload?.anthropometry?.photoProtocolCompleted ?? false,
+		},
+		cephalometry: {
+			snaAngle,
+			snbAngle,
+			anbAngle,
+			witsAppraisalMm: initialPayload?.cephalometry?.witsAppraisalMm ?? null,
+			fmaAngle,
+			snGoGnAngle: initialPayload?.cephalometry?.snGoGnAngle ?? null,
+			upperIncisorToNaAngle: initialPayload?.cephalometry?.upperIncisorToNaAngle ?? null,
+			upperIncisorToNaMm: initialPayload?.cephalometry?.upperIncisorToNaMm ?? null,
+			lowerIncisorToNbAngle: initialPayload?.cephalometry?.lowerIncisorToNbAngle ?? null,
+			lowerIncisorToNbMm: initialPayload?.cephalometry?.lowerIncisorToNbMm ?? null,
+			interincisalAngle: initialPayload?.cephalometry?.interincisalAngle ?? null,
+			growthPattern: initialPayload?.cephalometry?.growthPattern ?? null,
+			skeletalClass,
+		},
+		tonnIndexNotes:
+			tonnResult && tonnResult.discrepancyType !== "insufficient_data"
+				? `Индекс Тона: SI/Si = ${tonnResult.ratio.toFixed(2)} (Норма: ${tonnResult.normReference.toFixed(2)}) — ${tonnResult.interpretation}`
+				: (initialPayload?.tonnIndexNotes ?? ""),
+		pontIndexNotes:
+			pontResult &&
+			pontResult.premolars.status !== "insufficient_data" &&
+			pontResult.molars.status !== "insufficient_data"
+				? pontResult.interpretation
+				: (initialPayload?.pontIndexNotes ?? ""),
+		boltonIndexNotes: initialPayload?.boltonIndexNotes ?? "",
+		korkhausIndexNotes: initialPayload?.korkhausIndexNotes ?? "",
+		appliancePlan: {
+			applianceType,
+			alignerStepsCount: initialPayload?.appliancePlan?.alignerStepsCount ?? null,
+			extractionPlan: initialPayload?.appliancePlan?.extractionPlan ?? null,
+			treatmentStages: initialPayload?.appliancePlan?.treatmentStages ?? [],
+			estimatedDurationMonths: durationMonths,
+			retentionProtocol: initialPayload?.appliancePlan?.retentionProtocol ?? "",
+		},
+	};
+}
 
 export interface OrthodonticPatientCandidate {
 	readonly id?: string | undefined;
@@ -81,36 +199,36 @@ export const OrthodonticPatientCardForm: React.FC<OrthodonticPatientCardFormProp
 		const resolvedClinicTz = resolveClinicTimeZone(clinicTimezone);
 		const [activeSection, setActiveSection] = useState<"indices" | "cephalometry" | "anthropometry" | "plan">("indices");
 
-		// Tooth crown width inputs (in mm)
-		const [upperIncisors, setUpperIncisors] = useState({
-			t12: 7.0,
-			t11: 8.5,
-			t21: 8.5,
-			t22: 7.0,
+		// Tooth crown width inputs (in mm) — empty until clinician enters real measurements
+		const [upperIncisors, setUpperIncisors] = useState<Record<"t12" | "t11" | "t21" | "t22", number | null>>({
+			t12: null,
+			t11: null,
+			t21: null,
+			t22: null,
 		});
-		const [lowerIncisors, setLowerIncisors] = useState({
-			t42: 6.0,
-			t41: 5.5,
-			t31: 5.5,
-			t32: 6.0,
+		const [lowerIncisors, setLowerIncisors] = useState<Record<"t42" | "t41" | "t31" | "t32", number | null>>({
+			t42: null,
+			t41: null,
+			t31: null,
+			t32: null,
 		});
 
 		// Pont measurements (in mm)
-		const [premolarWidthActual, setPremolarWidthActual] = useState<number>(35.0);
-		const [molarWidthActual, setMolarWidthActual] = useState<number>(45.0);
+		const [premolarWidthActual, setPremolarWidthActual] = useState<number | null>(null);
+		const [molarWidthActual, setMolarWidthActual] = useState<number | null>(null);
 
 		// TRG Angles
-		const [snaAngle, setSnaAngle] = useState<number>(
-			initialPayload?.cephalometry?.snaAngle ?? 82.0,
+		const [snaAngle, setSnaAngle] = useState<number | null>(
+			initialPayload?.cephalometry?.snaAngle ?? null,
 		);
-		const [snbAngle, setSnbAngle] = useState<number>(
-			initialPayload?.cephalometry?.snbAngle ?? 80.0,
+		const [snbAngle, setSnbAngle] = useState<number | null>(
+			initialPayload?.cephalometry?.snbAngle ?? null,
 		);
-		const [anbAngle, setAnbAngle] = useState<number>(
-			initialPayload?.cephalometry?.anbAngle ?? 2.0,
+		const [anbAngle, setAnbAngle] = useState<number | null>(
+			initialPayload?.cephalometry?.anbAngle ?? null,
 		);
-		const [fmaAngle, setFmaAngle] = useState<number>(
-			initialPayload?.cephalometry?.fmaAngle ?? 25.0,
+		const [fmaAngle, setFmaAngle] = useState<number | null>(
+			initialPayload?.cephalometry?.fmaAngle ?? null,
 		);
 
 		const [syncedCephStudy, setSyncedCephStudy] = useState<{
@@ -152,33 +270,50 @@ export const OrthodonticPatientCardForm: React.FC<OrthodonticPatientCardFormProp
 		}, [syncFromCephStudy, initialPayload?.cephalometry?.snaAngle]);
 
 		// Facial anthropometry
-		const [profileType, setProfileType] = useState<FacialProfileType>(
-			initialPayload?.anthropometry?.profileType ?? "straight",
+		const [profileType, setProfileType] = useState<FacialProfileType | null>(
+			initialPayload?.anthropometry?.profileType ?? null,
 		);
-		const [lipCompetence, setLipCompetence] = useState<
-			"competent_closed" | "incompetent_open" | "closed_with_strain"
-		>(initialPayload?.anthropometry?.lipCompetenceAtRest ?? "competent_closed");
+		const [lipCompetence, setLipCompetence] = useState<LipCompetenceType | null>(
+			initialPayload?.anthropometry?.lipCompetenceAtRest ?? null,
+		);
 
 		// Appliance plan
 		const [applianceType, setApplianceType] = useState<OrthodonticAppliancePlan["applianceType"]>(
-			initialPayload?.appliancePlan?.applianceType ?? "metal_braces_self_ligating",
+			initialPayload?.appliancePlan?.applianceType ?? null,
 		);
-		const [durationMonths, setDurationMonths] = useState<number>(
-			initialPayload?.appliancePlan?.estimatedDurationMonths ?? 18,
+		const [durationMonths, setDurationMonths] = useState<number | null>(
+			initialPayload?.appliancePlan?.estimatedDurationMonths ?? null,
 		);
 
-		// Calculate Tonn
+		const allUpperFilled =
+			upperIncisors.t12 !== null &&
+			upperIncisors.t11 !== null &&
+			upperIncisors.t21 !== null &&
+			upperIncisors.t22 !== null;
+		const allLowerFilled =
+			lowerIncisors.t42 !== null &&
+			lowerIncisors.t41 !== null &&
+			lowerIncisors.t31 !== null &&
+			lowerIncisors.t32 !== null;
+
+		const sumUpper = allUpperFilled
+			? (upperIncisors.t12 ?? 0) + (upperIncisors.t11 ?? 0) + (upperIncisors.t21 ?? 0) + (upperIncisors.t22 ?? 0)
+			: 0;
+		const sumLower = allLowerFilled
+			? (lowerIncisors.t42 ?? 0) + (lowerIncisors.t41 ?? 0) + (lowerIncisors.t31 ?? 0) + (lowerIncisors.t32 ?? 0)
+			: 0;
+
+		// Calculate Tonn only when all 8 incisors are entered
 		const tonnResult = useMemo(() => {
-			const sumUpper = upperIncisors.t12 + upperIncisors.t11 + upperIncisors.t21 + upperIncisors.t22;
-			const sumLower = lowerIncisors.t42 + lowerIncisors.t41 + lowerIncisors.t31 + lowerIncisors.t32;
+			if (!allUpperFilled || !allLowerFilled) return null;
 			return calculateTonnIndex(sumUpper, sumLower);
-		}, [upperIncisors, lowerIncisors]);
+		}, [allUpperFilled, allLowerFilled, sumUpper, sumLower]);
 
-		// Calculate Pont
+		// Calculate Pont only when upper incisors and actual widths are entered
 		const pontResult = useMemo(() => {
-			const sumUpper = upperIncisors.t12 + upperIncisors.t11 + upperIncisors.t21 + upperIncisors.t22;
-			return calculatePontIndex(sumUpper, premolarWidthActual, molarWidthActual);
-		}, [upperIncisors, premolarWidthActual, molarWidthActual]);
+			if (!allUpperFilled || (premolarWidthActual === null && molarWidthActual === null)) return null;
+			return calculatePontIndex(sumUpper, premolarWidthActual ?? 0, molarWidthActual ?? 0);
+		}, [allUpperFilled, sumUpper, premolarWidthActual, molarWidthActual]);
 
 		// Bidirectional data binding: call onChange when inputs change
 		const onChangeRef = useRef(onChange);
@@ -186,85 +321,24 @@ export const OrthodonticPatientCardForm: React.FC<OrthodonticPatientCardFormProp
 
 		useEffect(() => {
 			if (!onChangeRef.current) return;
-
-			const payload: OrthodonticCard043_1uPayload = {
-				formNumber: "ortho_card",
-				clinicLegalName: initialPayload?.clinicLegalName ?? "",
-				clinicAddress: initialPayload?.clinicAddress ?? null,
-				clinicOgrn: initialPayload?.clinicOgrn ?? null,
-				clinicInn: initialPayload?.clinicInn ?? null,
-				clinicLicenseNumber: initialPayload?.clinicLicenseNumber ?? null,
-				clinicLicenseDate: initialPayload?.clinicLicenseDate ?? null,
-				clinicLicenseIssuer: initialPayload?.clinicLicenseIssuer ?? null,
-				medicalCardNumber: initialPayload?.medicalCardNumber ?? "",
-				cardOpenedDate: initialPayload?.cardOpenedDate ?? getClinicTodayYmd(resolvedClinicTz),
-				patientFullName: initialPayload?.patientFullName ?? "",
-				patientBirthDate: initialPayload?.patientBirthDate ?? "",
-				patientSex: initialPayload?.patientSex ?? "female",
-				patientPhone: initialPayload?.patientPhone ?? null,
-				patientAddress: initialPayload?.patientAddress ?? null,
-				legalRepresentativeFullName: initialPayload?.legalRepresentativeFullName ?? null,
-				orthodontistFullName: initialPayload?.orthodontistFullName ?? "",
-				orthodonticDiagnosis: initialPayload?.orthodonticDiagnosis ?? "Скученное положение зубов фронтального отдела",
-				icd10DiagnosisCode: initialPayload?.icd10DiagnosisCode ?? "K07.2",
-				angleMolarClassRight: initialPayload?.angleMolarClassRight ?? "class_1",
-				angleMolarClassLeft: initialPayload?.angleMolarClassLeft ?? "class_1",
-				angleCanineClassRight: initialPayload?.angleCanineClassRight ?? "class_1",
-				angleCanineClassLeft: initialPayload?.angleCanineClassLeft ?? "class_1",
-				anthropometry: {
-					facialType: initialPayload?.anthropometry?.facialType ?? "mesoprosopic",
-					profileType,
-					facialSymmetry: initialPayload?.anthropometry?.facialSymmetry ?? "symmetric",
-					chinDeviationMm: initialPayload?.anthropometry?.chinDeviationMm ?? 0,
-					nasolabialAngleDegrees: initialPayload?.anthropometry?.nasolabialAngleDegrees ?? 102,
-					mentolabialSulcus: initialPayload?.anthropometry?.mentolabialSulcus ?? "normal",
-					lipCompetenceAtRest: lipCompetence,
-					incisalDisplayAtSmileMm: initialPayload?.anthropometry?.incisalDisplayAtSmileMm ?? 3,
-					gummySmileMm: initialPayload?.anthropometry?.gummySmileMm ?? 0,
-					photoProtocolCompleted: true,
-				},
-				cephalometry: {
-					snaAngle,
-					snbAngle,
-					anbAngle,
-					witsAppraisalMm: initialPayload?.cephalometry?.witsAppraisalMm ?? 0,
-					fmaAngle,
-					snGoGnAngle: initialPayload?.cephalometry?.snGoGnAngle ?? 32,
-					upperIncisorToNaAngle: initialPayload?.cephalometry?.upperIncisorToNaAngle ?? 22,
-					upperIncisorToNaMm: initialPayload?.cephalometry?.upperIncisorToNaMm ?? 4,
-					lowerIncisorToNbAngle: initialPayload?.cephalometry?.lowerIncisorToNbAngle ?? 25,
-					lowerIncisorToNbMm: initialPayload?.cephalometry?.lowerIncisorToNbMm ?? 4,
-					interincisalAngle: initialPayload?.cephalometry?.interincisalAngle ?? 130,
-					growthPattern: initialPayload?.cephalometry?.growthPattern ?? "normodivergent",
-					skeletalClass: anbAngle > 4 ? "class_2_sub_1" : anbAngle < 0 ? "class_3" : "class_1",
-				},
-				tonnIndexNotes: `Индекс Тона: SI/Si = ${tonnResult.ratio.toFixed(2)} (Норма: ${tonnResult.normReference.toFixed(2)}) — ${tonnResult.interpretation}`,
-				pontIndexNotes: pontResult.interpretation,
-				boltonIndexNotes: initialPayload?.boltonIndexNotes ?? "Индекс Болтона: переднее соотношение 77.2%, общее 91.3% (гармонично).",
-				korkhausIndexNotes: initialPayload?.korkhausIndexNotes ?? "Индекс Коркхауза: длина переднего отрезка верхней зубной дуги соответствует норме.",
-				appliancePlan: {
-					applianceType,
-					alignerStepsCount: initialPayload?.appliancePlan?.alignerStepsCount ?? 0,
-					extractionPlan: initialPayload?.appliancePlan?.extractionPlan ?? "non_extraction",
-					treatmentStages: initialPayload?.appliancePlan?.treatmentStages ?? [
-						"1. Подготовительный этап: санация полости рта, профессиональная гигиена",
-						"2. Этап нивелирования и выравнивания зубных рядов",
-						"3. Этап коррекции сагиттального и трансверзального соотношения",
-						"4. Финишная детализация окклюзионных контактов",
-						"5. Ретенционный период: несъемные ретейнеры + капы",
-					],
-					estimatedDurationMonths: durationMonths,
-					retentionProtocol: initialPayload?.appliancePlan?.retentionProtocol ?? "Несъемный ретейнер 33-43, 13-23 + ретенционная капа",
-				},
-			};
-
+			const payload = buildOrthodonticCardPayload({
+				initialPayload,
+				resolvedClinicTz,
+				snaAngle,
+				snbAngle,
+				anbAngle,
+				fmaAngle,
+				profileType,
+				lipCompetence,
+				applianceType,
+				durationMonths,
+				tonnResult,
+				pontResult,
+			});
 			onChangeRef.current(payload);
 		}, [
 			initialPayload,
-			upperIncisors,
-			lowerIncisors,
-			premolarWidthActual,
-			molarWidthActual,
+			resolvedClinicTz,
 			snaAngle,
 			snbAngle,
 			anbAngle,
@@ -327,10 +401,18 @@ export const OrthodonticPatientCardForm: React.FC<OrthodonticPatientCardFormProp
 							<div className="alert alert-info" style={{ marginBottom: "14px", padding: "10px" }}>
 								<div style={{ fontWeight: 700, marginBottom: "4px" }}>Результаты биометрического анализа моделей:</div>
 								<div>
-									<strong>Индекс Тона:</strong> SI/Si = {tonnResult.ratio.toFixed(2)} (Норма: {tonnResult.normReference.toFixed(2)}) — {tonnResult.interpretation}
+									<strong>Индекс Тона:</strong>{" "}
+									{tonnResult && tonnResult.discrepancyType !== "insufficient_data"
+										? `SI/Si = ${tonnResult.ratio.toFixed(2)} (Норма: ${tonnResult.normReference.toFixed(2)}) — ${tonnResult.interpretation}`
+										: "не рассчитан — введите ширину всех 8 резцов"}
 								</div>
 								<div>
-									<strong>Индекс Пона:</strong> Премолярная ширина {pontResult.premolars.actualWidthMm} мм (Норма: {pontResult.premolars.expectedWidthMm} мм, Δ: {pontResult.premolars.discrepancyMm > 0 ? `+${pontResult.premolars.discrepancyMm}` : pontResult.premolars.discrepancyMm} мм) | Молярная ширина {pontResult.molars.actualWidthMm} мм (Норма: {pontResult.molars.expectedWidthMm} мм, Δ: {pontResult.molars.discrepancyMm > 0 ? `+${pontResult.molars.discrepancyMm}` : pontResult.molars.discrepancyMm} мм)
+									<strong>Индекс Пона:</strong>{" "}
+									{pontResult &&
+									pontResult.premolars.status !== "insufficient_data" &&
+									pontResult.molars.status !== "insufficient_data"
+										? `Премолярная ширина ${pontResult.premolars.actualWidthMm} мм (Норма: ${pontResult.premolars.expectedWidthMm} мм, Δ: ${pontResult.premolars.discrepancyMm > 0 ? `+${pontResult.premolars.discrepancyMm}` : pontResult.premolars.discrepancyMm} мм) | Молярная ширина ${pontResult.molars.actualWidthMm} мм (Норма: ${pontResult.molars.expectedWidthMm} мм, Δ: ${pontResult.molars.discrepancyMm > 0 ? `+${pontResult.molars.discrepancyMm}` : pontResult.molars.discrepancyMm} мм)`
+										: "не рассчитан — введите ширину верхних резцов и зубных рядов"}
 								</div>
 							</div>
 
@@ -345,9 +427,14 @@ export const OrthodonticPatientCardForm: React.FC<OrthodonticPatientCardFormProp
 												label={k.toUpperCase()}
 												type="number"
 												step="0.1"
-												value={upperIncisors[k]}
+												value={upperIncisors[k] ?? ""}
 												onChange={(e) => {
-													const parsed = parseStrictFiniteNumber(e.target.value);
+													const raw = e.target.value.trim();
+													if (!raw) {
+														setUpperIncisors((prev) => ({ ...prev, [k]: null }));
+														return;
+													}
+													const parsed = parseStrictFiniteNumber(raw);
 													if (parsed !== null) setUpperIncisors((prev) => ({ ...prev, [k]: parsed }));
 												}}
 											/>
@@ -364,9 +451,14 @@ export const OrthodonticPatientCardForm: React.FC<OrthodonticPatientCardFormProp
 												label={k.toUpperCase()}
 												type="number"
 												step="0.1"
-												value={lowerIncisors[k]}
+												value={lowerIncisors[k] ?? ""}
 												onChange={(e) => {
-													const parsed = parseStrictFiniteNumber(e.target.value);
+													const raw = e.target.value.trim();
+													if (!raw) {
+														setLowerIncisors((prev) => ({ ...prev, [k]: null }));
+														return;
+													}
+													const parsed = parseStrictFiniteNumber(raw);
 													if (parsed !== null) setLowerIncisors((prev) => ({ ...prev, [k]: parsed }));
 												}}
 											/>
@@ -381,9 +473,14 @@ export const OrthodonticPatientCardForm: React.FC<OrthodonticPatientCardFormProp
 									label="Премолярная ширина (между 14-24 / 44-34)"
 									type="number"
 									step="0.5"
-									value={premolarWidthActual}
+									value={premolarWidthActual ?? ""}
 									onChange={(e) => {
-										const parsed = parseStrictFiniteNumber(e.target.value);
+										const raw = e.target.value.trim();
+										if (!raw) {
+											setPremolarWidthActual(null);
+											return;
+										}
+										const parsed = parseStrictFiniteNumber(raw);
 										if (parsed !== null) setPremolarWidthActual(parsed);
 									}}
 								/>
@@ -391,9 +488,14 @@ export const OrthodonticPatientCardForm: React.FC<OrthodonticPatientCardFormProp
 									label="Молярная ширина (между 16-26 / 46-36)"
 									type="number"
 									step="0.5"
-									value={molarWidthActual}
+									value={molarWidthActual ?? ""}
 									onChange={(e) => {
-										const parsed = parseStrictFiniteNumber(e.target.value);
+										const raw = e.target.value.trim();
+										if (!raw) {
+											setMolarWidthActual(null);
+											return;
+										}
+										const parsed = parseStrictFiniteNumber(raw);
 										if (parsed !== null) setMolarWidthActual(parsed);
 									}}
 								/>
@@ -429,9 +531,14 @@ export const OrthodonticPatientCardForm: React.FC<OrthodonticPatientCardFormProp
 									label="Угол SNA (Норма: 82° ± 2°)"
 									type="number"
 									step="0.5"
-									value={snaAngle}
+									value={snaAngle ?? ""}
 									onChange={(e) => {
-										const parsed = parseStrictFiniteNumber(e.target.value);
+										const raw = e.target.value.trim();
+										if (!raw) {
+											setSnaAngle(null);
+											return;
+										}
+										const parsed = parseStrictFiniteNumber(raw);
 										if (parsed !== null) setSnaAngle(parsed);
 									}}
 								/>
@@ -439,9 +546,14 @@ export const OrthodonticPatientCardForm: React.FC<OrthodonticPatientCardFormProp
 									label="Угол SNB (Норма: 80° ± 2°)"
 									type="number"
 									step="0.5"
-									value={snbAngle}
+									value={snbAngle ?? ""}
 									onChange={(e) => {
-										const parsed = parseStrictFiniteNumber(e.target.value);
+										const raw = e.target.value.trim();
+										if (!raw) {
+											setSnbAngle(null);
+											return;
+										}
+										const parsed = parseStrictFiniteNumber(raw);
 										if (parsed !== null) setSnbAngle(parsed);
 									}}
 								/>
@@ -449,15 +561,29 @@ export const OrthodonticPatientCardForm: React.FC<OrthodonticPatientCardFormProp
 									label="Угол ANB (Норма: 2° ± 2°)"
 									type="number"
 									step="0.5"
-									value={anbAngle}
+									value={anbAngle ?? ""}
 									onChange={(e) => {
-										const parsed = parseStrictFiniteNumber(e.target.value);
+										const raw = e.target.value.trim();
+										if (!raw) {
+											setAnbAngle(null);
+											return;
+										}
+										const parsed = parseStrictFiniteNumber(raw);
 										if (parsed !== null) setAnbAngle(parsed);
 									}}
 								/>
 							</div>
 							<div style={{ fontSize: "13px", color: "var(--muted)" }}>
-								Скелетный класс: <strong>{anbAngle > 4 ? "II Скелетный класс (прогнатия в/ч или микрогнатия н/ч)" : anbAngle < 0 ? "III Скелетный класс (прогения н/ч или ретрогнатия в/ч)" : "I Скелетный класс (ортогнатическое соотношение челюстей)"}</strong>
+								Скелетный класс:{" "}
+								<strong>
+									{anbAngle === null
+										? "не определён — введите угол ANB"
+										: anbAngle > 4
+											? "II Скелетный класс (прогнатия в/ч или микрогнатия н/ч)"
+											: anbAngle < 0
+												? "III Скелетный класс (прогения н/ч или ретрогнатия в/ч)"
+												: "I Скелетный класс (ортогнатическое соотношение челюстей)"}
+								</strong>
 							</div>
 						</div>
 					)}
@@ -469,13 +595,15 @@ export const OrthodonticPatientCardForm: React.FC<OrthodonticPatientCardFormProp
 								<DenteSelect
 									label="Тип профиля лица"
 									options={[
+										{ value: "", label: "Не указан" },
 										{ value: "straight", label: "Прямой гармоничный" },
 										{ value: "convex", label: "Выпуклый (ретрогнатия н/ч / прогнатия в/ч)" },
 										{ value: "concave", label: "Вогнутый (прогнатия н/ч / ретрогнатия в/ч)" },
 									]}
-									value={profileType}
+									value={profileType ?? ""}
 									onChange={(val) => {
-										if (val === "straight" || val === "convex" || val === "concave") {
+										if (val === "") setProfileType(null);
+										else if (val === "straight" || val === "convex" || val === "concave") {
 											setProfileType(val);
 										}
 									}}
@@ -483,13 +611,15 @@ export const OrthodonticPatientCardForm: React.FC<OrthodonticPatientCardFormProp
 								<DenteSelect
 									label="Смыкание губ"
 									options={[
+										{ value: "", label: "Не указано" },
 										{ value: "competent_closed", label: "Сомкнуты в покое без напряжения" },
 										{ value: "incompetent_open", label: "Не смыкаются (зияние ротовой щели)" },
 										{ value: "closed_with_strain", label: "Смыкаются с напряжением подбородочной мышцы" },
 									]}
-									value={lipCompetence}
+									value={lipCompetence ?? ""}
 									onChange={(val) => {
-										if (val === "competent_closed" || val === "incompetent_open" || val === "closed_with_strain") {
+										if (val === "") setLipCompetence(null);
+										else if (val === "competent_closed" || val === "incompetent_open" || val === "closed_with_strain") {
 											setLipCompetence(val);
 										}
 									}}
@@ -505,6 +635,7 @@ export const OrthodonticPatientCardForm: React.FC<OrthodonticPatientCardFormProp
 								<DenteSelect
 									label="Выбранная аппаратура"
 									options={[
+										{ value: "", label: "Не выбрана" },
 										{ value: "metal_braces_self_ligating", label: "Брекет-система металлическая самолигирующая" },
 										{ value: "metal_braces_standard", label: "Брекет-система металлическая лигатурная" },
 										{ value: "ceramic_braces_aesthetic", label: "Брекет-система керамическая эстетическая" },
@@ -515,9 +646,13 @@ export const OrthodonticPatientCardForm: React.FC<OrthodonticPatientCardFormProp
 										{ value: "plate_removable_orthodontic", label: "Пластиночный съемный аппарат" },
 										{ value: "skeletal_anchorage_miniscrews", label: "Микроимпланты / скелетный анкораж" },
 									]}
-									value={applianceType}
+									value={applianceType ?? ""}
 									onChange={(val) => {
-										const allowed: readonly OrthodonticAppliancePlan["applianceType"][] = [
+										if (val === "") {
+											setApplianceType(null);
+											return;
+										}
+										const allowed: readonly NonNullable<OrthodonticAppliancePlan["applianceType"]>[] = [
 											"metal_braces_self_ligating",
 											"metal_braces_standard",
 											"ceramic_braces_aesthetic",
@@ -539,9 +674,14 @@ export const OrthodonticPatientCardForm: React.FC<OrthodonticPatientCardFormProp
 									type="number"
 									min={1}
 									max={60}
-									value={durationMonths}
+									value={durationMonths ?? ""}
 									onChange={(e) => {
-										const parsed = parseStrictFiniteNumber(e.target.value);
+										const raw = e.target.value.trim();
+										if (!raw) {
+											setDurationMonths(null);
+											return;
+										}
+										const parsed = parseStrictFiniteNumber(raw);
 										if (parsed !== null) setDurationMonths(parsed);
 									}}
 								/>

@@ -1,22 +1,30 @@
 import {
-	computeRopSuggestedOrderQuantity,
+	REORDER_COVER_DAYS,
+	REORDER_LOOKBACK_DAYS,
+	computeInventoryReorderSuggestion,
 	formatDateKeyInTimeZone,
 	parseStrictFiniteNumber,
+	resolveCostKopecks,
 	type GenerateSuggestedPurchaseOrdersInput,
 } from "@dental/shared";
-import { and, asc, desc, eq, gte, inArray, isNull, lte } from "drizzle-orm";
+import { and, asc, eq, gte, inArray, isNull, lte } from "drizzle-orm";
 import type { TenantDb } from "../../db/client.js";
 import {
 	appointments,
 	clinics,
 	inventoryItems,
 	inventorySuppliers,
-	inventoryTransactions,
 	purchaseOrderItems,
 	purchaseOrders,
-	supplierSkuMappings,
 	treatmentItems,
 } from "../../db/schema.js";
+import {
+	DEFAULT_LEAD_TIME_DAYS,
+	aggregateNetInventoryConsumption,
+	aggregateOpenPurchaseOrderUnits,
+	loadSupplierProcurementContext,
+	resolveInventorySafetyStock,
+} from "../inventory/inventoryConsumptionSql.js";
 import {
 	findDbProcedureItems,
 	resolveServiceMeta,
@@ -27,7 +35,6 @@ import { SupplyEdoDomainError } from "./supplyEdoErrors.js";
 
 const USAGE_LOOKBACK_DAYS = 30;
 const UPCOMING_BOM_HORIZON_DAYS = 14;
-const DEFAULT_LEAD_TIME_DAYS = 3;
 
 export interface ProcurementForecastRow {
 	inventoryItemId: string;
@@ -68,50 +75,38 @@ export async function computeProcurementForecast(
 		.select()
 		.from(inventoryItems)
 		.where(eq(inventoryItems.organizationId, organizationId))
-		.orderBy(asc(inventoryItems.name));
+		.orderBy(asc(inventoryItems.name))
+		.limit(2000);
 
 	if (items.length === 0) {
 		return { generatedAtIso: new Date().toISOString(), items: [] };
 	}
 
 	const now = new Date();
-	const lookbackFrom = new Date(
+	const primaryLookbackFrom = new Date(
+		now.getTime() - REORDER_LOOKBACK_DAYS * 24 * 60 * 60 * 1000,
+	);
+	const secondaryLookbackFrom = new Date(
 		now.getTime() - USAGE_LOOKBACK_DAYS * 24 * 60 * 60 * 1000,
 	);
 	const upcomingTo = new Date(
 		now.getTime() + UPCOMING_BOM_HORIZON_DAYS * 24 * 60 * 60 * 1000,
 	);
 
-	// 1. Исторический расход за последние 30 дней
-	const usageTxs = await tx
-		.select({
-			itemId: inventoryTransactions.itemId,
-			inventoryItemId: inventoryTransactions.inventoryItemId,
-			qty: inventoryTransactions.qty,
-			quantityChanged: inventoryTransactions.quantityChanged,
-		})
-		.from(inventoryTransactions)
-		.where(
-			and(
-				eq(inventoryTransactions.organizationId, organizationId),
-				inArray(inventoryTransactions.transactionType, [
-					"auto_deduct",
-					"manual_writeoff",
-					"emergency_overdraft",
-					"shift_batch_deduction",
-				]),
-				gte(inventoryTransactions.createdAt, lookbackFrom),
-			),
-		);
-
-	const usageByItemId = new Map<string, number>();
-	for (const u of usageTxs) {
-		const targetId = u.inventoryItemId ?? u.itemId;
-		if (!targetId) continue;
-		const parsedQty = parseStrictFiniteNumber(u.qty ?? u.quantityChanged);
-		const absQty = parsedQty !== null ? Math.abs(parsedQty) : 0;
-		usageByItemId.set(targetId, (usageByItemId.get(targetId) ?? 0) + absQty);
-	}
+	// 1. Исторический нетто-расход (90 дн. + срез 30 дн. внутри PG18 через GROUP BY / FILTER, с учётом сторно) — строго последовательно внутри одной TX
+	const { primaryByItemId: usage90dByItemId, secondaryByItemId: usage30dByItemId } =
+		await aggregateNetInventoryConsumption(tx, organizationId, {
+			primaryCutoffDate: primaryLookbackFrom,
+			secondaryCutoffDate: secondaryLookbackFrom,
+		});
+	const onOrderByItemId = await aggregateOpenPurchaseOrderUnits(tx, organizationId);
+	const { supplierById, mappingByItemId } = await loadSupplierProcurementContext(
+		tx,
+		organizationId,
+		{
+			supplierIdFilter: filters.supplierId,
+		},
+	);
 
 	// 2. Подтверждённые записи на ближайшие 14 дней + BOM запланированных услуг
 	const upcomingAppts = await tx
@@ -193,31 +188,7 @@ export async function computeProcurementForecast(
 		}
 	}
 
-	// 3. Предпочтительные поставщики и упаковка из supplier_sku_mappings
-	const suppliers = await tx
-		.select()
-		.from(inventorySuppliers)
-		.where(
-			and(
-				eq(inventorySuppliers.organizationId, organizationId),
-				eq(inventorySuppliers.isActive, true),
-			),
-		);
-	const mappings = await tx
-		.select()
-		.from(supplierSkuMappings)
-		.where(eq(supplierSkuMappings.organizationId, organizationId))
-		.orderBy(desc(supplierSkuMappings.lastMatchedAt));
-
-	const supplierById = new Map(suppliers.map((s) => [s.id, s]));
-	const mappingByItemId = new Map<string, typeof supplierSkuMappings.$inferSelect>();
-	for (const m of mappings) {
-		if (filters.supplierId && m.supplierId !== filters.supplierId) continue;
-		if (!mappingByItemId.has(m.inventoryItemId)) {
-			mappingByItemId.set(m.inventoryItemId, m);
-		}
-	}
-
+	// 3. Предпочтительные поставщики, упаковка и расчёт ROP по единому SSOT (@dental/shared + inventoryConsumptionSql)
 	const rows: ProcurementForecastRow[] = [];
 	for (const item of items) {
 		const mapping = mappingByItemId.get(item.id);
@@ -230,36 +201,61 @@ export async function computeProcurementForecast(
 
 		const safeCurrentStock =
 			parseStrictFiniteNumber(item.currentQty ?? item.stockQuantity) ?? 0;
-		const threshold = Number(item.criticalThreshold ?? 0);
-		const safetyStock = Number.isFinite(threshold) && threshold >= 0 ? threshold : 0;
+		const safetyStock = resolveInventorySafetyStock(item.criticalThreshold, item.minQty);
 
-		const total30d = usageByItemId.get(item.id) ?? 0;
+		const total90d = usage90dByItemId.get(item.id) ?? 0;
+		const total30d = usage30dByItemId.get(item.id) ?? 0;
 		const avgDailyUsage30d = Number((total30d / USAGE_LOOKBACK_DAYS).toFixed(4));
-		const upcomingBom14d = upcomingBomByItemId.get(item.id) ?? 0;
+		const upcomingBom14d = Math.max(0, Math.ceil(upcomingBomByItemId.get(item.id) ?? 0));
+		const onOrder = onOrderByItemId.get(item.id) ?? 0;
 
-		const rop = computeRopSuggestedOrderQuantity({
-			currentStock: safeCurrentStock,
-			avgDailyUsage30d,
-			leadTimeDays,
-			upcomingBom14d,
-			safetyStock,
-			packMultiplier,
-		});
+		const resolvedCostKop =
+			mapping && mapping.lastUnitCostKopecks > 0n
+				? mapping.lastUnitCostKopecks
+				: resolveCostKopecks(
+						item.unitCostKopecks,
+						undefined,
+						item.pricePerUnitKopecks,
+						item.pricePerUnit,
+					);
+		const estimatedUnitCostKopecks = Math.max(0, toSafeKopecksNumber(resolvedCostKop));
 
-		if (filters.onlyDeficit && rop.deficitBaseUnits <= 0) {
+		const suggestion = computeInventoryReorderSuggestion(
+			{
+				inventoryItemId: item.id,
+				itemName: item.name,
+				category: item.category ?? "material",
+				unit: item.unit ?? "шт.",
+				stockQuantity: safeCurrentStock,
+				minQuantity: safetyStock + upcomingBom14d,
+				usage90d: total90d,
+				onOrder,
+				leadTimeDays,
+				supplierId: supplier?.id ?? null,
+				supplierName: supplier?.name ?? null,
+				unitPriceRub: 0,
+				unitPriceKopecks: estimatedUnitCostKopecks,
+			},
+			{
+				lookbackDays: REORDER_LOOKBACK_DAYS,
+				coverDays: REORDER_COVER_DAYS,
+			},
+		);
+
+		const deficitBaseUnits = Math.max(0, Math.ceil(suggestion.reorderPoint - suggestion.availableQuantity));
+		const suggestedOrderPacks =
+			suggestion.suggestedQuantity <= 0
+				? 0
+				: Math.max(1, Math.ceil(suggestion.suggestedQuantity / packMultiplier));
+		const suggestedOrderBaseUnits =
+			suggestedOrderPacks <= 0 ? 0 : Math.ceil(suggestedOrderPacks * packMultiplier);
+
+		if (filters.onlyDeficit && !suggestion.needsReorder && deficitBaseUnits <= 0) {
 			continue;
 		}
 
-		const estimatedUnitCostKopecks =
-			mapping && mapping.lastUnitCostKopecks > 0n
-				? toSafeKopecksNumber(mapping.lastUnitCostKopecks)
-				: Math.max(
-						0,
-						toSafeKopecksNumber(item.unitCostKopecks || item.pricePerUnitKopecks || 0n),
-					);
-
 		const estimatedLineTotalKopecks =
-			rop.suggestedOrderBaseUnits * estimatedUnitCostKopecks;
+			suggestedOrderBaseUnits * estimatedUnitCostKopecks;
 
 		rows.push({
 			inventoryItemId: item.id,
@@ -271,10 +267,10 @@ export async function computeProcurementForecast(
 			avgDailyUsage30d,
 			upcomingBom14d,
 			leadTimeDays,
-			reorderPointUnits: rop.reorderPointUnits,
-			deficitBaseUnits: rop.deficitBaseUnits,
-			suggestedOrderPacks: rop.suggestedOrderPacks,
-			suggestedOrderBaseUnits: rop.suggestedOrderBaseUnits,
+			reorderPointUnits: suggestion.reorderPoint,
+			deficitBaseUnits,
+			suggestedOrderPacks,
+			suggestedOrderBaseUnits,
 			preferredSupplierId: supplier?.id ?? null,
 			preferredSupplierName: supplier?.name ?? null,
 			preferredSupplierSku: mapping?.supplierSku ?? null,

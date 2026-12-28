@@ -1,12 +1,10 @@
 import assert from "node:assert/strict";
 import React from "react";
 import { renderToString } from "react-dom/server";
-import { describe, it } from "vitest";
+import { describe, it } from "node:test";
 import {
 	buildConsolidatedAllergyChip,
 	buildConsolidatedSomaticChip,
-	ALLERGY_BADGE_IDS,
-	SOMATIC_BADGE_IDS,
 } from "../visitCriticalChipsBuilder";
 import { calculateActivePatientCriticalBadges } from "../../visitCriticalBadges";
 import { PatientAvatarAndInfoSection } from "../../visitHeaderModules/PatientAvatarAndInfoSection";

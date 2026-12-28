@@ -28,6 +28,24 @@ export function getClinicalItems(
 			onQuickAction: () => h.setSelectedA4Tab("medical_card"),
 		},
 		{
+			id: "orthodontic_medical_card",
+			kind: "orthodontic_medical_card_043_1u",
+			titleRu: "Ортодонтическая карта",
+			category: "clinical",
+			descriptionRu:
+				"Антропометрия, расчёт индексов, анализ ТРГ и план ортодонтического лечения",
+			badgeRu: "Ортодонтия",
+			regulationRu: "Ортодонтическая карта · ТРГ",
+			icon: DentalMedicalCard,
+			isStatutory: true,
+			printSupported: true,
+			onQuickAction: () =>
+				h.handleOpenKind(
+					"orthodontic_medical_card_043_1u",
+					"Ортодонтическая карта",
+				),
+		},
+		{
 			id: "treatment_plan",
 			kind: "treatment_plan",
 			titleRu: "План стоматологического лечения",

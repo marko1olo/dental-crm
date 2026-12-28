@@ -7,6 +7,7 @@ import { useSettingsStore } from "../../../../store/settingsStore";
 import { ConnectionTesterCard } from "../../shared";
 import { BranchesCrudCard } from "./BranchesCrudCard";
 import { ClinicBrandingUploadCard } from "./ClinicBrandingUploadCard";
+import { ClinicLocalizationSettingsCard } from "./ClinicLocalizationSettingsCard";
 
 export interface ClinicAndBranchesSectionProps {
 	readonly resolvedSubTab: string;
@@ -69,6 +70,7 @@ export const ClinicAndBranchesSection: React.FC<ClinicAndBranchesSectionProps> =
 	return (
 		<div className="space-y-6" data-testid="settings-domain-clinic">
 			<SovereignScalePresetsCard compactMode={false} hideHeader={false} />
+			<ClinicLocalizationSettingsCard organizationId={orgId} />
 			{!effectiveSoloDoctor && <BranchesCrudCard organizationId={orgId} />}
 			<ConnectionTesterCard target="dadata" compact />
 			<ClinicBrandingUploadCard

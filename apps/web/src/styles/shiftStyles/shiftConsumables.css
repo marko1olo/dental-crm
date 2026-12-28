@@ -18,7 +18,10 @@
 	box-shadow: var(--shadow-sm, 0 2px 8px rgba(0, 0, 0, 0.03));
 	display: flex;
 	flex-direction: column;
-	divide-y: 1px solid var(--line);
+}
+
+.mobile-shift-consumables-card > * + * {
+	border-top: 1px solid var(--line);
 }
 
 .mobile-shift-consumable-item {

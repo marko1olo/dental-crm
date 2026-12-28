@@ -61,6 +61,13 @@ export function formatInstantForDateInput(
 	return `${dateKey}T${hour}:${minute}`;
 }
 
+export function formatIsoDateKeyRu(value?: string | null): string | null {
+	if (typeof value !== "string") return null;
+	const trimmed = value.trim();
+	if (!/^\d{4}-\d{2}-\d{2}$/.test(trimmed)) return null;
+	return trimmed.split("-").reverse().join(".");
+}
+
 export function getTodayForDateInput(
 	clinicTimezone?: string | null,
 	mode: DenteDateInputMode = "date",
@@ -98,14 +105,9 @@ export const DenteDateInput = React.forwardRef<HTMLInputElement, DenteDateInputP
 		const quickText = todayLabel ?? (mode === "date" ? "Сегодня" : "Сейчас");
 		const wrapperWidthClass = hasExplicitBaseWidth(containerClassName) ? "" : "w-full";
 		const safeValue = typeof value === "string" ? value : "";
-		const trimmedValue = safeValue.trim();
-		const ruDateOverlay =
-			mode === "date"
-				? /^\d{4}-\d{2}-\d{2}$/.test(trimmedValue)
-					? trimmedValue.split("-").reverse().join(".")
-					: "ДД.ММ.ГГГГ"
-				: null;
-		const isEmptyDateOverlay = mode === "date" && !/^\d{4}-\d{2}-\d{2}$/.test(trimmedValue);
+		const formattedRuDate = mode === "date" ? formatIsoDateKeyRu(safeValue) : null;
+		const ruDateOverlay = mode === "date" ? (formattedRuDate ?? "ДД.ММ.ГГГГ") : null;
+		const isEmptyDateOverlay = mode === "date" && formattedRuDate === null;
 
 		return (
 			<div className={`flex flex-col gap-1.5 min-w-0 ${wrapperWidthClass} ${containerClassName}`.replace(/\s+/g, " ").trim()}>

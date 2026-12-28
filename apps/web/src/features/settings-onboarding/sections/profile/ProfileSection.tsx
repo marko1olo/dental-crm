@@ -2,6 +2,7 @@ import React from "react";
 import { SettingsProfileTab } from "../../../../components/settings/SettingsProfileTab";
 import type { SettingsVisibilityContext } from "../../shell/types.js";
 import { ProfileAppearanceScaleCard } from "./ProfileAppearanceScaleCard";
+import { ProfileLanguageSettingsCard } from "./ProfileLanguageSettingsCard";
 import { ProfileSecuritySessionsCard } from "./ProfileSecuritySessionsCard";
 
 export interface ProfileSectionProps {
@@ -29,6 +30,7 @@ export const ProfileSection: React.FC<ProfileSectionProps> = ({
 	if (resolvedSubTab === "parameters") {
 		return (
 			<div className="space-y-6">
+				<ProfileLanguageSettingsCard />
 				<ProfileAppearanceScaleCard
 					tableDensity={tableDensity}
 					reducedMotion={reducedMotion}
@@ -41,6 +43,7 @@ export const ProfileSection: React.FC<ProfileSectionProps> = ({
 	return (
 		<div className="space-y-6" data-testid="settings-domain-profile">
 			<SettingsProfileTab props={{ ...settingsProps, ...(clinicTimezone ? { clinicTimezone } : {}) }} />
+			<ProfileLanguageSettingsCard />
 			<ProfileSecuritySessionsCard
 				visibility={visibility}
 				settingsProps={settingsProps}

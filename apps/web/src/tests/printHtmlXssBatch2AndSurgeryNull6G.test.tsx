@@ -21,7 +21,7 @@ import {
 	type KraftPackageRecord,
 	type SterilizationLogRecord,
 } from "@dental/shared";
-import { generatePatientMemoPrintHtml } from "../components/prescriptions/prescriptionPatientMemoHtml";
+import { generatePatientMemoPrintHtml } from "../components/prescriptions/prescriptionPrintHtml";
 import { handlePrintBatchPouches } from "../components/sanpin/autoclaveBatchPouchesPrint";
 import { generateGeneralCleaningPrintHtml } from "../components/sanpin/disinfection/generalCleaningPrintHtml";
 import { generatePsoAzopyramPrintHtml as generatePsoAzopyramLandscapeHtml } from "../components/sanpin/pso/psoAzopyramPrintHtml";

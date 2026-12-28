@@ -3,7 +3,7 @@ import { rublesToKopecks } from "@dental/shared";
 import { CashRegisterStudioModal } from "../../../components/cashbox/CashRegisterStudioModal";
 import { TaxDeductionCertificateModal } from "../../../components/documents/DocumentsStudioModal";
 import { DoctorPayrollStudioModal } from "../../../components/payroll/DoctorPayrollStudioModal";
-import type { FinanceViewState } from "../useFinanceView";
+import type { FinanceModalsHostState } from "./FinanceModalsHost";
 
 function resolvePatientDeposit(patient: unknown): number {
 	if (!patient || typeof patient !== "object") return 0;
@@ -62,7 +62,7 @@ function resolvePatientAddress(patient: unknown): string | null {
 }
 
 export interface FinancePatientModalsSubhostProps {
-	readonly s: FinanceViewState;
+	readonly s: FinanceModalsHostState;
 	readonly isDoctorPayrollOpen?: boolean | undefined;
 	readonly onCloseDoctorPayroll?: (() => void) | undefined;
 }
