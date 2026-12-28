@@ -17,6 +17,7 @@ import {
 	scanCyrillicAsciiWordBoundary,
 	scanCyrillicFollowedByAsciiWordClass,
 	scanDrizzleUnaliasedCorrelatedSubquery,
+	scanEqUuidColUnvalidatedNonUuid,
 	scanFetchManualContentLengthWithoutDuplex,
 	scanHardcodedFiscalOwnerOrTaxSystem,
 	scanPgTxConcurrentPromiseAll,
@@ -1103,4 +1104,53 @@ test("Guard-Hardener V22: scanCyrillicAsciiWordBoundary covers scripts/, electro
 	assert.deepEqual(scanCyrillicAsciiWordBoundary("scripts/tests/bad.test.mjs", badScript), []);
 	assert.deepEqual(scanCyrillicAsciiWordBoundary("scripts/check-copy-slop.mjs", badScript), []);
 	assert.deepEqual(scanCyrillicAsciiWordBoundary("scripts/lib/ui-purity-rules.mjs", badScript), []);
+});
+
+test("Guard-Hardener V30: eq_uuid_col_unvalidated_non_uuid catches PG18 22P02 non-UUID literals, concat, fallback empty strings, and unguarded seed/link IDs with 0 FP", () => {
+	const badEqSrc = `
+		export async function badQueries(tx: any, orgId: string, slug: string, resolvedPatientId?: string) {
+			await tx.select().from(inventoryItems).where(eq(inventoryItems.id, "mat-rvg-sensor-sleeve"));
+			await tx.select().from(inventoryItems).where(eq(inventoryItems.id, \`mat-\${slug}\`));
+			await tx.select().from(patients).where(and(eq(patients.organizationId, orgId), eq(patients.id, resolvedPatientId ?? "")));
+			for (const link of DEFAULT_804N_CONSUMABLE_LINKS) {
+				await tx.select().from(inventoryItems).where(eq(inventoryItems.id, link.inventoryItemId));
+			}
+			for (const x of DEFAULT_SERVICE_BOM_SEEDS) {
+				await tx.select().from(inventoryItems).where(eq(inventoryItems.id, x.itemId));
+			}
+		}
+	`;
+	const badHits = scanEqUuidColUnvalidatedNonUuid("apps/api/src/services/inventory/fefoModules/badFallback.ts", badEqSrc);
+	assert.equal(badHits.length, 5, `Expected 5 eq_uuid_col_unvalidated_non_uuid hits, got ${JSON.stringify(badHits)}`);
+	assert.ok(badHits.every((h) => h.rule === "eq_uuid_col_unvalidated_non_uuid"));
+
+	const cleanEqSrc = `
+		const UUID_REGEX = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+		export async function cleanQueries(tx: any, orgId: string, slug: string) {
+			await tx.select().from(inventoryItems).where(eq(inventoryItems.id, "01a00000-0000-4000-8000-000000000001"));
+			await tx.select().from(orders).where(eq(orders.externalId, \`ext-\${slug}\`));
+			await tx.select().from(payments).where(eq(schema.payments.clientMutationId, \`\${slug}:card\`));
+			await tx.select().from(mkbCategories).where(eq(mkbCategories.id, "K00-K14"));
+			await tx.select().from(mkbCategories).where(eq(mkbCategories.parentId, "K00-K14"));
+			for (const link of DEFAULT_804N_CONSUMABLE_LINKS) {
+				const isLinkUuid = UUID_REGEX.test(link.inventoryItemId);
+				const nameMatch = sql\`lower(name) = lower(\${link.itemName})\`;
+				await tx.select().from(inventoryItems).where(isLinkUuid ? or(eq(inventoryItems.id, link.inventoryItemId), nameMatch) : nameMatch);
+			}
+			for (const seed of DEFAULT_SERVICE_BOM_SEEDS) {
+				if (isUuid(seed.itemId)) {
+					await tx.select().from(inventoryItems).where(eq(inventoryItems.id, seed.itemId));
+				}
+			}
+			// eq(inventoryItems.id, "mat-rvg-sensor-sleeve") — comment ignored
+		}
+	`;
+	assert.deepEqual(
+		scanEqUuidColUnvalidatedNonUuid("apps/api/src/services/inventory/fefoModules/procedureBomDefaultFallback.ts", cleanEqSrc),
+		[],
+	);
+	assert.deepEqual(
+		scanEqUuidColUnvalidatedNonUuid("apps/api/src/services/inventory/__tests__/bad.test.ts", badEqSrc),
+		[],
+	);
 });

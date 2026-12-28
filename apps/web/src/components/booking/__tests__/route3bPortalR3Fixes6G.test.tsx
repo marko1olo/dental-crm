@@ -13,7 +13,6 @@ import {
 } from "../../schedule/quickBookingService/QuickDoctorSelector";
 import { BookingDaysRibbon } from "../BookingDaysRibbon";
 import { BookingSlotGrid, buildClosedDayCopy } from "../BookingSlotGrid";
-import { BookingSlotsEmptyState } from "../BookingSlotsEmptyState";
 import {
 	formatBookingShortDate,
 	shiftBookingYmd,
@@ -262,12 +261,19 @@ describe("Route 3B Portal R3 Fixes (6G)", () => {
 			"Closed-day phrase must appear exactly once",
 		);
 
-		const tree = BookingSlotsEmptyState({
+		const tree = BookingSlotGrid({
+			slotsLoading: false,
+			filteredSlots: [],
+			activePeriodFilter: "all",
+			morningSlots: [],
+			afternoonSlots: [],
+			eveningSlots: [],
+			selectedSlot: null,
+			onSelectSlot: noop,
 			onJoinWaitlist: noop,
 			nextOpenDate: { dateStr: "2026-12-28", label: "Пн, 28 дек" },
 			onSelectDate,
-			title: "В этот день клиника не работает",
-			description: "Ближайший рабочий день — Пн, 28 дек.",
+			closedDayMessage: "В этот день клиника не работает. Выберите другую дату.",
 		});
 		const jumpButtons = collectElementsWithProp(
 			tree,

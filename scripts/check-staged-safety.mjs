@@ -47,6 +47,7 @@ import {
 	scanCyrillicAsciiWordBoundary,
 	scanCyrillicFollowedByAsciiWordClass,
 	scanDrizzleUnaliasedCorrelatedSubquery,
+	scanEqUuidColUnvalidatedNonUuid,
 	scanFetchManualContentLengthWithoutDuplex,
 	scanHardcodedFiscalOwnerOrTaxSystem,
 	scanPgTxConcurrentPromiseAll,
@@ -631,7 +632,7 @@ const LEFT_MONEY_MATH = `\\b${MONEY_IDENTIFIER_PATTERN}(?:\\s*[\\*\\/]\\s*\\(?\\
 const RIGHT_MONEY_MATH = `${RAW_MONEY_NUM_PATTERN}\\s*[\\*\\/]\\s*\\(?(?:\\s*[\\w$.]+\\s*[\\*\\/]\\s*\\(?)*\\s*${MONEY_IDENTIFIER_PATTERN}\\b`;
 
 export const ZOD_BRAND_DEFAULT_RE =
-	/\.default\s*\(\s*["'`][^"'`]*(?:\b(?:Osstem|Straumann|Nobel|Dentium|Implantium|MegaGen|AnyRidge|Bio-?Oss|Geistlich|Filtek|Estelite|Prettau|Katana|Variolink|Protemp|Spark|Damon|Ultracain|Melag|Euronda|Pozis|Air-?Flow|Invisalign|Fuji\s*IX|Twinky\s*Star|Ketac|OptiBond|Biodentine|Pulpotec|Fissurit|Helioseal|Clinpro|Ankylos|Alpha-?Bio|Bicon|Zimmer)\b|(?<![.\w])e[.\-]max(?!\w)|Ультракаин|Септанест|Убистезин|Дезар|W&H)[^"'`]*["'`]/i;
+	/\.default\s*\(\s*["'`][^"'`]*(?:\b(?:Osstem|Straumann|Nobel|Dentium|Implantium|MegaGen|AnyRidge|Bio-?Oss|Geistlich|Filtek|Estelite|Prettau|Katana|Variolink|Protemp|Spark|Damon|Ultracain|Septanest|Melag|Euronda|Pozis|Air-?Flow|Invisalign|Fuji\s*IX|Twinky\s*Star|Ketac|OptiBond|Biodentine|Pulpotec|Fissurit|Helioseal|Clinpro|Ankylos|Alpha-?Bio|Bicon|Zimmer)\b|(?<![.\w])e[.\-]max(?!\w)|Ультракаин|Септанест|Убистезин|Дезар|W&H)[^"'`]*["'`]/i;
 
 export const RAW_MONEY_MATH_RE = new RegExp(`(?:${LEFT_MONEY_MATH}|${RIGHT_MONEY_MATH})`);
 
@@ -4538,6 +4539,7 @@ export function checkRot058AstDiffGuards(diffText, io = {}) {
 			}
 			if (file.startsWith("apps/api/src/")) {
 				rawFindings.push(...scanCrptMdlpBearerAuth(file, scanText));
+				rawFindings.push(...scanEqUuidColUnvalidatedNonUuid(file, scanText));
 				rawFindings.push(...scanUnboundedHotTableSelect(file, scanText));
 				rawFindings.push(...scanDrizzleUnaliasedCorrelatedSubquery(file, scanText));
 				rawFindings.push(...scanPgTxConcurrentPromiseAll(file, scanText));

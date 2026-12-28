@@ -240,6 +240,10 @@ export const BACKEND_ROT_GUIDANCE = {
 		"[ЧТО НАРУШЕНО] В адаптере эквайринга (`apps/api/src/services/acquiring/*.ts`) результат `readBigIntProp(..., \"amount\"|\"amountTiyn\"|\"amount_received\"|\"amount_total\"|\"Amount\")` или `readYookassaAmountKopecks(..., \"amount\")` молча подменяется `?? 0n`. -> " +
 		"[ПОЧЕМУ СМЕРТЕЛЬНО В БОЮ] Битый или неполный ответ/вебхук банка превращается в нулевой платёж `0n` вместо честного fail-closed `ACQUIRING_INVALID_RESPONSE` / `ACQUIRING_AMOUNT_MISMATCH` (ловили вручную в 6+1 адаптерах!). -> " +
 		"[КАК ЧИНИТЬ] Проверь `parsed === undefined || parsed < 0n` (и `=== 0n` для оплаченных/возвращённых статусов) и бросай `AcquiringGatewayError` / `AcquiringWebhookVerificationError`.",
+	eq_uuid_col_unvalidated_non_uuid:
+		"[ЧТО НАРУШЕНО] В Drizzle `eq(<table.uuidCol>, <expr>)` передаётся не-UUID литерал, интерполяция/конкатенация строк, fallback `?? \"\"`/`|| \"...\"` либо невалидированный ID из каталога/сида (`DEFAULT_*`, `*SEEDS`, `*LINKS`, `link.*`, `seed.*`, `mat.*`) без проверки `UUID_REGEX.test(...)` / `isUuid(...)`. -> " +
+		"[ПОЧЕМУ СМЕРТЕЛЬНО В БОЮ] PostgreSQL 18 мгновенно падает с `22P02 invalid input syntax for type uuid` (живой прод-краш в `procedureBomDefaultFallback.ts:80-90` на `\"mat-rvg-sensor-sleeve\"`), роняя списание/приём/поиск! -> " +
+		"[КАК ЧИНИТЬ] Перед `eq(table.id, val)` проверь `UUID_REGEX.test(val)` (и если `false` — ищи по имени/коду или пропускай условие) либо сужай переменную локальным `if (!id) continue;` вместо `id ?? \"\"`.",
 };
 
 function hasTxParameter(node) {
@@ -3146,5 +3150,202 @@ export function scanAcquiringAmountSilentZeroFallback(filePath, content) {
 	};
 
 	walk(sf, null, new Set());
+	return findings;
+}
+
+const PG_UUID_LITERAL_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+const NON_UUID_STRING_ID_COLS = new Set([
+	"externalId",
+	"sourceId",
+	"legacyId",
+	"telegramId",
+	"chatId",
+	"vkId",
+	"waId",
+	"clientOrderId",
+	"providerOrderId",
+	"providerPaymentId",
+	"providerRefundId",
+	"providerId",
+	"paymentGatewayId",
+	"messageId",
+	"threadId",
+	"traceId",
+	"correlationId",
+	"eventId",
+	"deviceId",
+	"scannerId",
+	"serialId",
+	"kktId",
+	"terminalId",
+	"merchantId",
+	"skuId",
+	"codeId",
+	"keyId",
+	"fiasId",
+	"aoId",
+	"vendorId",
+	"jobId",
+	"remoteId",
+	"clientMutationId",
+]);
+const NON_UUID_STRING_ID_TABLES = new Set([
+	"mkbCategories",
+]);
+const CATALOG_SEED_OBJ_NAME_RE = /^(?:link|seed|preset|proto|mat|bomLink|defaultLink|defaultSeed|catalogSeed|consumableLink|seedItem|catalogItem)$/i;
+const CATALOG_SEED_ARRAY_NAME_RE = /(?:^DEFAULT_|_SEEDS$|_LINKS$|_PRESETS$|_CATALOG$)/;
+const EQ_UUID_EXEMPT_PATH_RE = /(?:^|\/)(?:__tests__|tests|migrations|drizzle|seeds?|sampleData)(?:\/|$)|\.(?:test|spec|d)\.[cm]?[jt]s$/i;
+
+function isUuidValidatedInScope(node, rhsTxt, fnTxt, sf) {
+	const safeRhs = rhsTxt.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+	if (new RegExp(`(?:UUID_REGEX|UUID_RE|uuidRegex|uuidRe|PG_UUID_RE)\\.test\\(\\s*${safeRhs}\\s*\\)`).test(fnTxt)) {
+		return true;
+	}
+	if (new RegExp(`\\b(?:isUuid|isValidUuid|parseUuid|assertUuid|isCanonicalUuid|looksLikeUuid)\\s*\\(\\s*${safeRhs}\\b`).test(fnTxt)) {
+		return true;
+	}
+	const flagMatch = fnTxt.match(new RegExp(`(?:const|let)\\s+([A-Za-z0-9_$]+)\\s*=\\s*[^;\\n]*(?:UUID|uuid|Uuid)[^;\\n]*\\.test\\(\\s*${safeRhs}\\s*\\)`));
+	if (flagMatch) {
+		const flagName = flagMatch[1];
+		let cur = node.parent;
+		while (cur && !ts.isFunctionLike(cur) && !ts.isSourceFile(cur)) {
+			if (ts.isConditionalExpression(cur) && cur.condition.getText(sf).includes(flagName)) return true;
+			if (ts.isIfStatement(cur) && cur.expression.getText(sf).includes(flagName)) return true;
+			if (ts.isBinaryExpression(cur) && cur.operatorToken.kind === ts.SyntaxKind.AmpersandAmpersandToken && cur.left.getText(sf).includes(flagName)) return true;
+			cur = cur.parent;
+		}
+	}
+	return false;
+}
+
+/**
+ * Guard-Hardener V30 (`eq_uuid_col_unvalidated_non_uuid`):
+ * Catches Drizzle `eq(<table.id | table.*Id>, <rhs>)` patterns that crash PG18 with `22P02 invalid input syntax for type uuid`:
+ *  1) String literal not matching canonical 8-4-4-4-12 hex UUID (e.g. `"mat-rvg-sensor-sleeve"`, `""`).
+ *  2) Template literal interpolation or string `+` concatenation (e.g. `` `mat-${slug}` ``).
+ *  3) Nullish/OR fallback to a non-UUID string literal (e.g. `resolvedId ?? ""`).
+ *  4) Catalog/seed/link item ID (`link.inventoryItemId`, `seed.*`, or loop variable over `DEFAULT_*`/`*_SEEDS`/`*_LINKS`/`*_PRESETS`)
+ *     without an enclosing `UUID_REGEX.test(...)` / `isUuid(...)` guard (live crash in `procedureBomDefaultFallback.ts:80-90`).
+ */
+export function scanEqUuidColUnvalidatedNonUuid(filePath, content) {
+	const norm = String(filePath || "").replace(/\\/g, "/");
+	if (
+		!norm.startsWith("apps/api/src/") ||
+		!/\.(?:[cm]?[jt]s)$/.test(norm) ||
+		EQ_UUID_EXEMPT_PATH_RE.test(norm) ||
+		!content ||
+		!content.includes("eq(")
+	) {
+		return [];
+	}
+
+	const sf = ts.createSourceFile(norm, content, ts.ScriptTarget.Latest, true, ts.ScriptKind.TS);
+	const findings = [];
+	const lineOf = (pos) => sf.getLineAndCharacterOfPosition(pos).line + 1;
+
+	const emit = (node, detail) => {
+		findings.push({
+			rule: "eq_uuid_col_unvalidated_non_uuid",
+			file: norm,
+			line: lineOf(node.getStart(sf)),
+			snippet: `${node.getText(sf).replace(/\s+/g, " ").trim().slice(0, 120)} (${detail})`,
+			message: BACKEND_ROT_GUIDANCE.eq_uuid_col_unvalidated_non_uuid,
+		});
+	};
+
+	const walk = (node, seedLoopVars) => {
+		let curSeedVars = seedLoopVars;
+		if (ts.isFunctionLike(node) || ts.isBlock(node)) {
+			curSeedVars = new Set(seedLoopVars);
+		}
+		if (ts.isForOfStatement(node) && ts.isVariableDeclarationList(node.initializer)) {
+			const exprTxt = node.expression.getText(sf);
+			if (CATALOG_SEED_ARRAY_NAME_RE.test(exprTxt)) {
+				for (const d of node.initializer.declarations) {
+					if (ts.isIdentifier(d.name)) {
+						curSeedVars = new Set(curSeedVars);
+						curSeedVars.add(d.name.text);
+					}
+				}
+			}
+		} else if (
+			ts.isVariableDeclaration(node) &&
+			ts.isIdentifier(node.name) &&
+			node.initializer &&
+			/\.find\s*\(/.test(node.initializer.getText(sf)) &&
+			CATALOG_SEED_ARRAY_NAME_RE.test(node.initializer.getText(sf))
+		) {
+			curSeedVars.add(node.name.text);
+		}
+
+		if (
+			ts.isCallExpression(node) &&
+			ts.isIdentifier(node.expression) &&
+			node.expression.text === "eq" &&
+			node.arguments.length === 2
+		) {
+			const a0 = unwrapExprNode(node.arguments[0]);
+			const a1 = unwrapExprNode(node.arguments[1]);
+			if (a0 && ts.isPropertyAccessExpression(a0) && a1) {
+				const tblExpr = unwrapExprNode(a0.expression);
+				const tblName = tblExpr
+					? ts.isIdentifier(tblExpr)
+						? tblExpr.text
+						: ts.isPropertyAccessExpression(tblExpr)
+							? tblExpr.name.text
+							: ""
+					: "";
+				const col = a0.name.text;
+				const isUuidColCandidate =
+					(col === "id" || col.endsWith("Id")) &&
+					!NON_UUID_STRING_ID_COLS.has(col) &&
+					!NON_UUID_STRING_ID_TABLES.has(tblName);
+				if (isUuidColCandidate) {
+					if (ts.isStringLiteralLike(a1) || ts.isNoSubstitutionTemplateLiteral(a1)) {
+						if (!PG_UUID_LITERAL_RE.test(a1.text)) {
+							emit(node, `не-UUID литерал ${JSON.stringify(a1.text)}`);
+						}
+					} else if (
+						ts.isTemplateExpression(a1) ||
+						(ts.isBinaryExpression(a1) && a1.operatorToken.kind === ts.SyntaxKind.PlusToken)
+					) {
+						emit(node, "интерполяция/конкатенация строк в UUID-колонке");
+					} else if (
+						ts.isBinaryExpression(a1) &&
+						(a1.operatorToken.kind === ts.SyntaxKind.QuestionQuestionToken ||
+							a1.operatorToken.kind === ts.SyntaxKind.BarBarToken)
+					) {
+						const rhs = unwrapExprNode(a1.right);
+						if (
+							rhs &&
+							(ts.isStringLiteralLike(rhs) || ts.isNoSubstitutionTemplateLiteral(rhs)) &&
+							!PG_UUID_LITERAL_RE.test(rhs.text)
+						) {
+							emit(node, `fallback ${JSON.stringify(rhs.text)} в UUID-колонке`);
+						}
+					} else if (ts.isPropertyAccessExpression(a1)) {
+						const objNode = unwrapExprNode(a1.expression);
+						const objName = objNode && ts.isIdentifier(objNode) ? objNode.text : "";
+						const propName = a1.name.text;
+						const isSeedObj =
+							(CATALOG_SEED_OBJ_NAME_RE.test(objName) || curSeedVars.has(objName)) &&
+							propName !== "organizationId" &&
+							(propName === "id" || propName.endsWith("Id"));
+						if (isSeedObj) {
+							const fnTxt = getEnclosingFunctionText(node, sf, false);
+							const rhsTxt = a1.getText(sf).replace(/\s+/g, " ");
+							if (!isUuidValidatedInScope(node, rhsTxt, fnTxt, sf)) {
+								emit(node, "ID из каталога/сида без UUID_REGEX");
+							}
+						}
+					}
+				}
+			}
+		}
+
+		ts.forEachChild(node, (child) => walk(child, curSeedVars));
+	};
+
+	walk(sf, new Set());
 	return findings;
 }

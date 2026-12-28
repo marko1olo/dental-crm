@@ -4858,3 +4858,39 @@ test("Guard-Hardener V29: UNTRACKED_IMPORTED_BY_TRACKED catches clean-clone brea
 		rmSync(tmp, { recursive: true, force: true });
 	}
 });
+
+test("Guard-Hardener V30: Latin Septanest in ZOD_BRAND_DEFAULT_RE + diff-scoped eq_uuid_col_unvalidated_non_uuid wiring", () => {
+	// 1. Septanest (Latin) blocked in Zod .default(...) while sparing comments, tests, and neutral INN defaults
+	const septanestBad = [
+		diffWith("packages/shared/src/schemas/anesthesia.ts", 'drugBrandName: z.string().default("Septanest 1:100 000"),'),
+		diffWith("packages/shared/src/schemas/anesthesia.ts", 'anesthetic: z.string().default("Sol. Septanest"),'),
+	].join("\n");
+	assert.equal(
+		analyzeDiff(septanestBad, { readFileText: () => null }).filter((v) => v.pattern.rule === "ANTI_BLIND_ZOD_BRAND_DEFAULT").length,
+		2,
+	);
+	const septanestClean = [
+		diffWith("packages/shared/src/schemas/anesthesia.ts", 'drugBrandName: z.string().default("Артикаин 4%"),'),
+		diffWith("packages/shared/src/schemas/anesthesia.ts", '// drugBrandName: z.string().default("Septanest"),'),
+		diffWith("packages/shared/src/schemas/__tests__/anesthesia.test.ts", 'drugBrandName: z.string().default("Septanest"),'),
+	].join("\n");
+	assert.deepEqual(
+		analyzeDiff(septanestClean, { readFileText: () => null }).filter((v) => v.pattern.rule === "ANTI_BLIND_ZOD_BRAND_DEFAULT"),
+		[],
+	);
+
+	// 2. eq_uuid_col_unvalidated_non_uuid diff-scoped wiring in checkRot058AstDiffGuards
+	const eqBad = diffWith(
+		"apps/api/src/services/inventory/bomLookup.ts",
+		'export const q = (tx: any) => tx.select().from(inventoryItems).where(eq(inventoryItems.id, "mat-rvg-sensor-sleeve"));',
+	);
+	assert.deepEqual(
+		checkRot058AstDiffGuards(eqBad, { readFileText: () => null }).map((v) => v.pattern.rule),
+		["ANTI_BLIND_EQ_UUID_COL_UNVALIDATED_NON_UUID"],
+	);
+	const eqClean = diffWith(
+		"apps/api/src/services/inventory/bomLookup.ts",
+		'export const q = (tx: any) => tx.select().from(inventoryItems).where(eq(inventoryItems.id, "01a00000-0000-4000-8000-000000000001"));',
+	);
+	assert.deepEqual(checkRot058AstDiffGuards(eqClean, { readFileText: () => null }), []);
+});

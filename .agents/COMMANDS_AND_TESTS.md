@@ -1,6 +1,11 @@
 # 💻 CLI Commands, Smoke Tests & Test Suite Architecture
 
-> **Срез синхронизации `2026-12-28` (`HEAD = origin/main = 4b37493ec1`):**
+> **Срез синхронизации `2026-12-28` (`HEAD = origin/main = 9d2160c606` + `V30` guards):**
+> - **✅ `GuardHardener V30` (`0b7b01c9`, `scripts/` `205/205`, `--self-test 99/99`, `backend-rot 23/23 ×2`, `96/96 ×2`, `M2/M3 KILLED`):**
+>   * **`eq_uuid_col_unvalidated_non_uuid`** — встроен в `scripts/lib/backend-rot-rules.mjs`, diff-блок в `check-staged-safety.mjs` (`ANTI_BLIND_EQ_UUID_COL_UNVALIDATED_NON_UUID`), `3` legacy `?? ""` в `check-backend-rot.mjs` (`--list eq_uuid_col_unvalidated_non_uuid`; исключены `text clientMutationId` и `varchar(32) mkbCategories`).
+>   * **`ZOD_BRAND_DEFAULT_RE`** (`check-staged-safety.mjs:633`) — добавлен латинский **`Septanest`** (`0` FP).
+>   * **`route3bPortalR3Fixes6G.test.tsx:265`** — обновлён под живой `BookingSlotGrid` (`8/8 ×2`, дрифт после `491f872110`). *(4 UI-файла `V30`: `DenteSelect` width SSOT + `ExecutiveAnalyticsStudio*` + `MedLegalRisksTab` ждут 4-State PNG `docs/proofs/v30-ui-fixes-r1/`!)*
+>   * **Pre-existing блокер `check-backend-rot.mjs`:** `apps/api/src/routes/imaging/fioBinding/bindingOrchestrator.ts:63` (`duplicate_escape_like_pattern_clone: 1/0`).
 > - **✅ `GuardHardener V29` (`a808c84880`, `scripts/` `205/205`, `--self-test 99/99`, `103/103 ×2`, `3/3` мут. `KILLED`):**
 >   * **`node scripts/check-staged-safety.mjs --check-clean-clone`** — строгий `Exit 1` при любом `tracked → untracked` импорте в прод-коде (default staged блокирует только newly-staged `+import` к незастейдженному untracked).
 >   * **`.agents/skills/visual-audit-pipeline/scripts/dom-xray-probe.mjs`** — починен вызов `runDomXrayProbeInPage()` без аргументов (раньше бросал `TypeError`, который маскировался как `xrayBlockersCount: 0`), `overflow-x: clip`, 3-дочерние кнопки, не-обрезанные flex-`<span>`, `::placeholder` и возвращается `ellipsisCount` (dedup).

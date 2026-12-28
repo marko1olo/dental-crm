@@ -35,6 +35,7 @@ import {
 	BACKEND_ROT_RULE_KEYS,
 	scanAcquiringAmountSilentZeroFallback,
 	scanBackendRotAst,
+	scanEqUuidColUnvalidatedNonUuid,
 } from "./lib/backend-rot-rules.mjs";
 import { printFailureManifesto } from "./manifests/failure-manifestos.mjs";
 
@@ -66,6 +67,7 @@ export function scanBackendRotTree(targetDirs = SCAN_DIRS, baseRoot = repoRoot) 
 	const files = targetDirs.flatMap((d) => collectBackendFiles(d));
 	const findings = [];
 	const acquiringSilentZeroFindings = [];
+	const eqUuidFindings = [];
 	for (const file of files) {
 		const rel = relative(baseRoot, file).replace(/\\/g, "/");
 		const content = readFileSync(file, "utf8");
@@ -73,12 +75,15 @@ export function scanBackendRotTree(targetDirs = SCAN_DIRS, baseRoot = repoRoot) 
 		if (rel.startsWith("apps/api/src/services/acquiring/")) {
 			acquiringSilentZeroFindings.push(...scanAcquiringAmountSilentZeroFallback(rel, content));
 		}
+		if (rel.startsWith("apps/api/src/")) {
+			eqUuidFindings.push(...scanEqUuidColUnvalidatedNonUuid(rel, content));
+		}
 	}
 	const counts = Object.fromEntries(BACKEND_ROT_RULE_KEYS.map((k) => [k, 0]));
 	for (const f of findings) {
 		counts[f.rule] = (counts[f.rule] || 0) + 1;
 	}
-	return { scannedFiles: files.length, counts, findings, acquiringSilentZeroFindings };
+	return { scannedFiles: files.length, counts, findings, acquiringSilentZeroFindings, eqUuidFindings };
 }
 
 function buildBaselineLimits(counts) {
@@ -153,7 +158,9 @@ function main() {
 		const matching =
 			listRule === "acquiring_amount_silent_zero_fallback"
 				? scan.acquiringSilentZeroFindings
-				: scan.findings.filter((f) => f.rule === listRule);
+				: listRule === "eq_uuid_col_unvalidated_non_uuid"
+					? scan.eqUuidFindings
+					: scan.findings.filter((f) => f.rule === listRule);
 		console.log(`\n=== BACKEND ROT FINDINGS: ${listRule} (${matching.length}) ===`);
 		console.log(`РАЗБОР И РЕЦЕПТ ФИКСА: ${BACKEND_ROT_GUIDANCE[listRule] || ""}\n`);
 		for (const f of matching) {
@@ -213,6 +220,11 @@ function main() {
 	if (scan.acquiringSilentZeroFindings.length > 0) {
 		console.log(
 			`  ${"acquiring_amount_silent_zero_fallback".padEnd(36)} ⚠️ ${scan.acquiringSilentZeroFindings.length} legacy (diff-blocked in check-staged-safety; --list acquiring_amount_silent_zero_fallback)`,
+		);
+	}
+	if (scan.eqUuidFindings.length > 0) {
+		console.log(
+			`  ${"eq_uuid_col_unvalidated_non_uuid".padEnd(36)} ⚠️ ${scan.eqUuidFindings.length} legacy (diff-blocked in check-staged-safety; --list eq_uuid_col_unvalidated_non_uuid)`,
 		);
 	}
 	console.log(`================================================================`);
