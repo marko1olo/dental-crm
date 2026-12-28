@@ -1,5 +1,4 @@
 import { z } from "zod";
-import type { LabOrderStatus } from "../../../db/labQuery.js";
 import { mapStageToLabOrderStatus } from "../types.js";
 
 export const labOrderPatchSchema = z.object({
@@ -23,10 +22,10 @@ export const labOrderPatchSchema = z.object({
 
 export type LabOrderPatchBody = z.infer<typeof labOrderPatchSchema>;
 
-export function resolveTargetLabStatus(body: LabOrderPatchBody): LabOrderStatus | undefined {
+export function resolveTargetLabStatus(body: LabOrderPatchBody): string | undefined {
 	if (body.status) {
 		const mapped = mapStageToLabOrderStatus(body.status);
-		return mapped ?? (body.status as LabOrderStatus);
+		return mapped ?? body.status;
 	}
 	if (body.stage) {
 		const mapped = mapStageToLabOrderStatus(body.stage);

@@ -47,9 +47,18 @@ export async function updateLabOrderInDb(
 	if (!currentOrder) return { kind: "not_found" as const };
 
 	let targetStatus: LabOrderStatus | undefined = undefined;
-	if (updateData.status) {
-		const mapped = mapStageToLabOrderStatus(updateData.status);
-		targetStatus = mapped ?? CANONICAL_PG_LAB_STATUSES.find((candidate) => candidate === updateData.status);
+	if (updateData.status !== undefined && updateData.status.trim().length > 0) {
+		const mapped =
+			mapStageToLabOrderStatus(updateData.status) ??
+			CANONICAL_PG_LAB_STATUSES.find((candidate) => candidate === updateData.status);
+		if (!mapped) {
+			return {
+				kind: "invalid_transition" as const,
+				currentStatus: toLabOrderStatus(currentOrder.status),
+				targetStatus: updateData.status,
+			};
+		}
+		targetStatus = mapped;
 	}
 	if (!targetStatus && updateData.stage) {
 		const mapped = mapStageToLabOrderStatus(updateData.stage);
@@ -63,6 +72,23 @@ export async function updateLabOrderInDb(
 		updateData.stage === "correction_required" ||
 		updateData.stage === "refitting" ||
 		targetStatus === "refitting";
+
+	if (currentOrder.status === "cancelled") {
+		const requestedStageStatus =
+			typeof updateData.stage === "string" && updateData.stage.trim().length > 0
+				? toLabOrderStatus(updateData.stage)
+				: undefined;
+		const isConflictingStatus = targetStatus !== undefined && targetStatus !== "cancelled";
+		const isConflictingStage =
+			requestedStageStatus !== undefined && requestedStageStatus !== "cancelled";
+		if (isWarranty || isConflictingStatus || isConflictingStage) {
+			return {
+				kind: "invalid_transition" as const,
+				currentStatus: "cancelled" as const,
+				targetStatus: targetStatus ?? updateData.stage ?? "refitting",
+			};
+		}
+	}
 
 	// Автономия врача у кресла (Мандаты 8e, 8n): после фиксации конструкции блокируется изменение
 	// критических параметров (номера наряда, зубов, материала, стоимости), но разрешено вносить
@@ -206,6 +232,12 @@ export async function updateLabOrderInDb(
 	}
 
 	if (targetStatus !== undefined) updatePayload.status = toLabOrderStatus(targetStatus);
+	if (targetStatus === "completed" && !isWarranty) {
+		updatePayload.isLockedInstalled = true;
+		if (!currentOrder.installedAt) {
+			updatePayload.installedAt = now;
+		}
+	}
 	if (updateData.stage !== undefined) updatePayload.stage = updateData.stage;
 	else if (updateData.techStage !== undefined) updatePayload.stage = updateData.techStage;
 	if (updateData.labComments !== undefined) updatePayload.labComments = updateData.labComments;

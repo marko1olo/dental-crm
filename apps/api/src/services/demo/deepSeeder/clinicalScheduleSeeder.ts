@@ -254,7 +254,7 @@ export async function seedClinicalSchedule(
 				status: "planned",
 				startsAt: today1400,
 				endsAt: today1500,
-				reason: "Комплексная профгигиена AirFlow и реминерализация",
+				reason: "Комплексная профгигиена и реминерализация",
 				comment: "Чувствительность эмали в области шеек",
 			},
 			{
@@ -266,8 +266,8 @@ export async function seedClinicalSchedule(
 				status: "planned",
 				startsAt: today1600,
 				endsAt: today1730,
-				reason: "Хирургическая имплантация Osstem TS III",
-				comment: "Установка формирователя десны, анестезия Ubistesin 4%",
+				reason: "Хирургическая установка имплантата",
+				comment: "Установка формирователя десны, анестезия артикаин 4%",
 			},
 			{
 				...(isCanonicalDemoOrg ? { id: DEMO_APPOINTMENT_5_ID } : {}),
@@ -291,7 +291,7 @@ export async function seedClinicalSchedule(
 				startsAt: tomorrow12,
 				endsAt: tomorrow13,
 				reason: "Постоянная фиксация мостовидного протеза",
-				comment: "Адгезивный протокол, композитный цемент RelyX U200",
+				comment: "Адгезивный протокол, самоадгезивный композитный цемент",
 			},
 		])
 		.onConflictDoUpdate({

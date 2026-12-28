@@ -54,7 +54,7 @@ export const cbctBundles: readonly ClinicalBundleDefinition[] = [
 	bundle({
 		id: "crown_implant_zirconia_turnkey",
 		title: "Пакет: Коронка из диоксида циркония на имплантате с винтовой фиксацией",
-		shortTitle: "Коронка на импланте ZrO2",
+		shortTitle: "Коронка на имплантате (цирконий)",
 		description: "Ортопедическая реабилитация на дентальном имплантате: 3D интраоральное сканирование со скан-боди, индивидуальное основание Ti-Base, фрезерованный диоксид циркония и винтовая фиксация.",
 		category: "orthopedics",
 		categoryLabel: "Ортопедия",

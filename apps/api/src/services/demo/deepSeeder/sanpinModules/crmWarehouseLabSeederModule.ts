@@ -609,7 +609,7 @@ export async function seedCrmLeads(
 			expectedRevenue: "12000.00",
 			priority: "normal",
 			clinicalTags: ["терапия", "гигиена"],
-			notes: "Звонила по поводу профгигиены AirFlow и осмотра терапевта.",
+			notes: "Звонила по поводу профгигиены и осмотра терапевта.",
 		},
 		{
 			organizationId,

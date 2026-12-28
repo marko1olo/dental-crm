@@ -15,7 +15,7 @@ import {
 	generateLabGuestPortalToken,
 	type LabPortalTokenSecurityDeps,
 } from "../portalModules/labPortalTokenSecurity.js";
-import { mapStageOrStatusToMilestone } from "../types.js";
+import { mapStageOrStatusToMilestone, mapStageToLabOrderStatus } from "../types.js";
 import type { LabOrderPatchBody } from "./labOrderPatchSchema.js";
 
 const VALID_LAB_ORDER_STATUSES: ReadonlyMap<string, LabOrderStatus> = new Map(
@@ -25,6 +25,10 @@ const VALID_LAB_ORDER_STATUSES: ReadonlyMap<string, LabOrderStatus> = new Map(
 function toLabOrderStatus(status: string): LabOrderStatus | null {
 	const canonical = mapStageToCanonicalPgStatus(status);
 	return VALID_LAB_ORDER_STATUSES.get(canonical) ?? null;
+}
+
+function resolveStrictLabOrderStatus(status: string): LabOrderStatus | null {
+	return mapStageToLabOrderStatus(status) ?? VALID_LAB_ORDER_STATUSES.get(status.trim().toLowerCase()) ?? null;
 }
 
 export type PatchDbResult =
@@ -38,7 +42,7 @@ export async function executeLabOrderPatchTx(
 	orgId: string,
 	id: string,
 	body: LabOrderPatchBody,
-	targetStatus: LabOrderStatus | undefined,
+	targetStatus: string | undefined,
 	securityDeps?: LabPortalTokenSecurityDeps,
 ): Promise<PatchDbResult> {
 	const [currentOrder] = await tx
@@ -60,13 +64,24 @@ export async function executeLabOrderPatchTx(
 		Boolean(body.isWarranty) ||
 		Boolean(body.isRemake);
 
-	if (currentOrder.status === "cancelled" && (targetStatus !== undefined || body.stage !== undefined || isWarrantyRequest)) {
-		const currentStatus = toLabOrderStatus(currentOrder.status) ?? "cancelled";
-		return {
-			kind: "invalid_transition",
-			currentStatus,
-			targetStatus: targetStatus ?? body.stage ?? "refitting",
-		};
+	if (currentOrder.status === "cancelled") {
+		const requestedStatus =
+			targetStatus !== undefined ? resolveStrictLabOrderStatus(targetStatus) : undefined;
+		const requestedStageStatus =
+			body.stage !== undefined && body.stage.trim().length > 0
+				? toLabOrderStatus(body.stage)
+				: undefined;
+		const isConflictingStatus =
+			requestedStatus !== undefined && requestedStatus !== "cancelled";
+		const isConflictingStage =
+			requestedStageStatus !== undefined && requestedStageStatus !== "cancelled";
+		if (isWarrantyRequest || isConflictingStatus || isConflictingStage) {
+			return {
+				kind: "invalid_transition",
+				currentStatus: "cancelled",
+				targetStatus: targetStatus ?? body.stage ?? "refitting",
+			};
+		}
 	}
 
 	const now = new Date();
@@ -267,7 +282,7 @@ export async function executeLabOrderPatchTx(
 
 	let canonicalTarget: LabOrderStatus | undefined = undefined;
 	if (targetStatus) {
-		const resolved = toLabOrderStatus(targetStatus);
+		const resolved = resolveStrictLabOrderStatus(targetStatus);
 		if (!resolved) {
 			const currentStatus = toLabOrderStatus(currentOrder.status) ?? "draft";
 			return { kind: "invalid_transition", currentStatus, targetStatus };
@@ -429,7 +444,7 @@ export async function executeLabOrderPatch(
 	orgId: string,
 	id: string,
 	body: LabOrderPatchBody,
-	targetStatus: LabOrderStatus | undefined,
+	targetStatus: string | undefined,
 ): Promise<PatchDbResult> {
 	return await withTenantWriteCtx(orgId, async (tx) => {
 		return executeLabOrderPatchTx(tx, orgId, id, body, targetStatus);

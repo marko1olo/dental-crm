@@ -178,12 +178,12 @@ export function translateMedicalTermToFriendly(
 		lower.includes("a16.07.051")
 	) {
 		return {
-			friendlyName: "Комплексная профессиональная чистка (Air-Flow + УЗ)",
+			friendlyName: "Комплексная профессиональная чистка (УЗ + воздушно-абразивная обработка)",
 			categoryGroup: "hygiene",
 			categoryGroupRu: "Профессиональная чистка и гигиена",
 			groupIcon: "Sparkles",
 			plainDescriptionRu:
-				"Удаление твердого зубного камня ультразвуком, снятие пигментного налета Air-Flow и укрепление эмали минеральным комплексом",
+				"Удаление твердого зубного камня ультразвуком, снятие пигментного налета воздушно-абразивным аппаратом и укрепление эмали минеральным комплексом",
 		};
 	}
 
@@ -377,7 +377,7 @@ export function groupServicesIntoFriendlyBlocks(
 			} else if (cat === "xray") {
 				summaryRu = "Контроль качества: цифровой прицельный снимок до и после лечения";
 			} else if (cat === "hygiene") {
-				summaryRu = "Профилактика: бережная гигиена Air-Flow и полировка";
+				summaryRu = "Профилактика: бережная гигиена и полировка";
 			} else if (cat === "implant") {
 				summaryRu = "Хирургический этап: установка имплантата с пожизненной гарантией";
 			} else if (cat === "crowns") {

@@ -448,4 +448,158 @@ describe("цена заказа ЗТЛ — деньги с точностью д
 			"Паспорт должен содержать пометку о черновике",
 		);
 	});
+
+	test("Паритет контракта PATCH и PUT: in_progress->cancelled, idempotent cancelled, запрет warranty/reopen/bogus и блокировка completed", async () => {
+		const authHeaders = {
+			"x-dente-clinic-token": staffToken,
+			"x-dente-staff-token": staffToken,
+		};
+
+		// 1. Both PATCH and PUT allow cancelling in_progress orders and set cancelled_at
+		const orderForPatchCancel = await createOrder({
+			patientId: PATIENT_ID,
+			doctorId: DOCTOR_ID,
+			toothFdi: "14",
+			material: "Диоксид циркония",
+			priceRub: 15000,
+			status: "in_progress",
+		});
+		const orderForPutCancel = await createOrder({
+			patientId: PATIENT_ID,
+			doctorId: DOCTOR_ID,
+			toothFdi: "15",
+			material: "Диоксид циркония",
+			priceRub: 16000,
+			status: "in_progress",
+		});
+		assert.equal(orderForPatchCancel.statusCode, 201);
+		assert.equal(orderForPutCancel.statusCode, 201);
+		const patchCancelId = String(orderForPatchCancel.json.id);
+		const putCancelId = String(orderForPutCancel.json.id);
+
+		const patchCancelRes = await app.inject({
+			method: "PATCH",
+			url: `/api/lab/orders/${patchCancelId}`,
+			headers: authHeaders,
+			payload: { status: "cancelled" },
+		});
+		const putCancelRes = await app.inject({
+			method: "PUT",
+			url: `/api/lab/orders/${putCancelId}`,
+			headers: authHeaders,
+			payload: { status: "cancelled" },
+		});
+		assert.equal(patchCancelRes.statusCode, 200, patchCancelRes.body);
+		assert.equal(putCancelRes.statusCode, 200, putCancelRes.body);
+
+		// 2. Both PATCH and PUT treat cancelled -> cancelled idempotently (200)
+		assert.equal(
+			(await app.inject({
+				method: "PATCH",
+				url: `/api/lab/orders/${patchCancelId}`,
+				headers: authHeaders,
+				payload: { status: "cancelled" },
+			})).statusCode,
+			200,
+		);
+		assert.equal(
+			(await app.inject({
+				method: "PUT",
+				url: `/api/lab/orders/${putCancelId}`,
+				headers: authHeaders,
+				payload: { status: "cancelled" },
+			})).statusCode,
+			200,
+		);
+
+		// 3. Both PATCH and PUT block reopen, stage jump, and warranty on cancelled orders (409)
+		for (const payload of [
+			{ status: "sent" },
+			{ stage: "cad_modeling" },
+			{ isWarranty: true },
+		]) {
+			const pRes = await app.inject({
+				method: "PATCH",
+				url: `/api/lab/orders/${patchCancelId}`,
+				headers: authHeaders,
+				payload,
+			});
+			const uRes = await app.inject({
+				method: "PUT",
+				url: `/api/lab/orders/${putCancelId}`,
+				headers: authHeaders,
+				payload,
+			});
+			assert.equal(pRes.statusCode, 409, `PATCH cancelled ${JSON.stringify(payload)} must be 409, got ${pRes.statusCode}`);
+			assert.equal(uRes.statusCode, 409, `PUT cancelled ${JSON.stringify(payload)} must be 409, got ${uRes.statusCode}`);
+		}
+
+		const dbCancelled = await withFixtureTenant(ORGANIZATION_ID, async (tx) =>
+			tx.execute<{ status: string; is_warranty: boolean; price_kopecks: string; cancelled_at: Date | null }>(sql`
+				select status, is_warranty, price_kopecks::text, cancelled_at
+				  from lab_orders
+				 where id = ${putCancelId}::uuid
+			`),
+		);
+		assert.equal(dbCancelled.rows[0]?.status, "cancelled");
+		assert.equal(dbCancelled.rows[0]?.is_warranty, false, "PUT warranty on cancelled order must not flip is_warranty");
+		assert.equal(dbCancelled.rows[0]?.price_kopecks, "1600000", "PUT warranty on cancelled order must preserve price_kopecks");
+		assert.ok(dbCancelled.rows[0]?.cancelled_at, "cancelled_at must be stamped");
+
+		// 4. Both PATCH and PUT reject bogus status (409) without silently rewriting status
+		const activeOrder = await createOrder({
+			patientId: PATIENT_ID,
+			doctorId: DOCTOR_ID,
+			toothFdi: "25",
+			material: "Диоксид циркония",
+			priceRub: 17000,
+			status: "in_progress",
+		});
+		const activeId = String(activeOrder.json.id);
+		assert.equal(
+			(await app.inject({
+				method: "PATCH",
+				url: `/api/lab/orders/${activeId}`,
+				headers: authHeaders,
+				payload: { status: "bogus_status" },
+			})).statusCode,
+			409,
+		);
+		assert.equal(
+			(await app.inject({
+				method: "PUT",
+				url: `/api/lab/orders/${activeId}`,
+				headers: authHeaders,
+				payload: { status: "bogus_status" },
+			})).statusCode,
+			409,
+		);
+
+		// 5. PUT transition to completed locks is_locked_installed = true (parity with PATCH)
+		const completeRes = await app.inject({
+			method: "PUT",
+			url: `/api/lab/orders/${activeId}`,
+			headers: authHeaders,
+			payload: { status: "completed" },
+		});
+		assert.equal(completeRes.statusCode, 200, completeRes.body);
+		const dbCompleted = await withFixtureTenant(ORGANIZATION_ID, async (tx) =>
+			tx.execute<{ status: string; is_locked_installed: boolean; installed_at: Date | null }>(sql`
+				select status, is_locked_installed, installed_at
+				  from lab_orders
+				 where id = ${activeId}::uuid
+			`),
+		);
+		assert.equal(dbCompleted.rows[0]?.status, "completed");
+		assert.equal(dbCompleted.rows[0]?.is_locked_installed, true, "PUT completed must lock is_locked_installed");
+		assert.ok(dbCompleted.rows[0]?.installed_at, "PUT completed must stamp installed_at");
+
+		const blockedAfterComplete = await app.inject({
+			method: "PUT",
+			url: `/api/lab/orders/${activeId}`,
+			headers: authHeaders,
+			payload: { status: "cancelled" },
+		});
+		assert.equal(blockedAfterComplete.statusCode, 409);
+	});
 });

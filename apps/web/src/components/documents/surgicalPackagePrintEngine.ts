@@ -439,8 +439,8 @@ export function renderSurgicalMemoSheet(ctx: SurgicalRequisitesContext): string 
       <div class="sheet-subtitle">Правила режима и ухода для скорейшего заживления и предотвращения послеоперационных осложнений</div>
 
       <div class="parties-block">
-        Уважаемый(ая) <strong>${ptName}</strong>!<br>
-        Вам проведена хирургическая операция: <strong>${opType} в области ${opTooth}</strong>.<br>
+        <strong>${ptName}</strong>,<br>
+        вам проведена хирургическая операция: <strong>${opType} в области ${opTooth}</strong>.<br>
         Лечащий хирург: <strong>${docDoctorName}</strong>. Дата операции: <strong>${todayFormatted}</strong>.
       </div>
 
