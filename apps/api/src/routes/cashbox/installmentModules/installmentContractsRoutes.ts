@@ -12,7 +12,7 @@ import {
 	rublesToKopecks,
 } from "@dental/shared";
 import { and, asc, desc, eq, inArray, sql } from "drizzle-orm";
-import type { FastifyInstance } from "fastify";
+import type { FastifyInstance, FastifyReply } from "fastify";
 import { randomInt } from "node:crypto";
 import { z } from "zod";
 import {
@@ -84,6 +84,40 @@ const listContractsQuerySchema = z
 const contractIdParamsSchema = z
 	.object({ id: z.string().uuid("Идентификатор договора рассрочки должен быть корректным UUID") })
 	.strict();
+
+class InstallmentDomainError extends Error {
+	readonly statusCode: number;
+	readonly code: string;
+
+	constructor(statusCode: number, code: string, message: string) {
+		super(message);
+		this.name = "InstallmentDomainError";
+		this.statusCode = statusCode;
+		this.code = code;
+	}
+}
+
+function handleInstallmentMutationError(err: unknown, reply: FastifyReply): boolean {
+	if (err instanceof InstallmentDomainError) {
+		reply.code(err.statusCode).send({
+			error: err.code,
+			message: err.message,
+		});
+		return true;
+	}
+	if (err instanceof RangeError) {
+		reply.request.log.warn(
+			{ err },
+			"Rejected installment contract creation due to invalid startDateIso",
+		);
+		reply.code(400).send({
+			error: "ValidationError",
+			message: err.message || "Некорректная дата начала графика рассрочки.",
+		});
+		return true;
+	}
+	return false;
+}
 
 export function registerInstallmentContractsRoutes(app: FastifyInstance): void {
 	const handleCreateContract = async ({
@@ -192,28 +226,13 @@ export function registerInstallmentContractsRoutes(app: FastifyInstance): void {
 				};
 			}
 
-			let schedule: ReturnType<typeof buildClinicTzInstallmentSchedule>;
-			try {
-				schedule = buildClinicTzInstallmentSchedule(
-					BigInt(remainingKop),
-					monthsCount,
-					clinicTz,
-					startDateIso,
-					now,
-				);
-			} catch (err: unknown) {
-				request.log.warn(
-					{ err, orgId, startDateIso },
-					"Rejected installment contract creation due to invalid startDateIso",
-				);
-				return {
-					kind: "invalid_start_date" as const,
-					message:
-						err instanceof Error
-							? err.message
-							: "Некорректная дата начала графика рассрочки.",
-				};
-			}
+		const schedule = buildClinicTzInstallmentSchedule(
+			BigInt(remainingKop),
+			monthsCount,
+			clinicTz,
+			startDateIso,
+			now,
+		);
 
 			const [patient] = await tx
 				.select()
@@ -508,48 +527,40 @@ export function registerInstallmentContractsRoutes(app: FastifyInstance): void {
 			};
 		})();
 
-		if (result.kind === "invalid_start_date") {
-			reply.code(400);
-			return {
-				error: "ValidationError",
-				message: result.message,
-			};
-		}
-
 		if (result.kind === "patient_not_found") {
-			reply.code(404);
-			return {
-				error: "PatientNotFound",
-				message: "Пациент для оформления рассрочки не найден.",
-			};
+			throw new InstallmentDomainError(
+				404,
+				"PatientNotFound",
+				"Пациент для оформления рассрочки не найден.",
+			);
 		}
 		if (result.kind === "invoice_not_found") {
-			reply.code(404);
-			return {
-				error: "InvoiceNotFound",
-				message: `Счёт (${result.invoiceId}) для привязки рассрочки не найден.`,
-			};
+			throw new InstallmentDomainError(
+				404,
+				"InvoiceNotFound",
+				`Счёт (${result.invoiceId}) для привязки рассрочки не найден.`,
+			);
 		}
 		if (result.kind === "invoice_already_settled") {
-			reply.code(409);
-			return {
-				error: "InvoiceAlreadySettled",
-				message: `Невозможно оформить рассрочку на счёт со статусом «${result.status}».`,
-			};
+			throw new InstallmentDomainError(
+				409,
+				"InvoiceAlreadySettled",
+				`Невозможно оформить рассрочку на счёт со статусом «${result.status}».`,
+			);
 		}
 		if (result.kind === "explicit_box_not_found" || result.kind === "no_cash_box") {
-			reply.code(404);
-			return {
-				error: "CashBoxNotFound",
-				message: "Указанный кассовый счет для первоначального взноса не найден.",
-			};
+			throw new InstallmentDomainError(
+				404,
+				"CashBoxNotFound",
+				"Указанный кассовый счет для первоначального взноса не найден.",
+			);
 		}
 		if (result.kind !== "ok") {
-			reply.code(500);
-			return {
-				error: "InstallmentCreateError",
-				message: "Не удалось оформить договор рассрочки.",
-			};
+			throw new InstallmentDomainError(
+				500,
+				"InstallmentCreateError",
+				"Не удалось оформить договор рассрочки.",
+			);
 		}
 
 		if (result.isDuplicate) {
@@ -586,6 +597,7 @@ export function registerInstallmentContractsRoutes(app: FastifyInstance): void {
 		bodySchema: createContractBodySchema,
 		validationErrorCode: "ValidationError",
 		validationErrorMessage: "Некорректные параметры договора рассрочки.",
+		onHandlerError: handleInstallmentMutationError,
 		handler: async (ctx) => {
 			const out = await handleCreateContract(ctx);
 			if (!ctx.reply.sent && out !== undefined) {

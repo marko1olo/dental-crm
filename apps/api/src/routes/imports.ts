@@ -13,7 +13,7 @@ import {
 	splitLine,
 } from "@dental/shared";
 import { and, eq, inArray, sql } from "drizzle-orm";
-import type { FastifyInstance } from "fastify";
+import type { FastifyInstance, FastifyReply } from "fastify";
 import {
 	requireClinicalMutationContext,
 	requireClinicalReadContext,
@@ -379,6 +379,50 @@ export async function buildPatientImportPreview(
 	});
 }
 
+class ImportValidationDomainError extends Error {
+	readonly payload: { error: string; message: string };
+
+	constructor(payload: { error: string; message: string }) {
+		super(payload.message);
+		this.name = "ImportValidationDomainError";
+		this.payload = payload;
+	}
+}
+
+function handlePatientImportError(err: unknown, reply: FastifyReply): boolean {
+	if (err instanceof ImportValidationDomainError) {
+		reply.code(400).send(err.payload);
+		return true;
+	}
+	if (
+		typeof err === "object" &&
+		err !== null &&
+		Reflect.get(err, "code") === "ImportRowLimitExceeded"
+	) {
+		reply.code(413).send({
+			error: "ImportRowLimitExceeded",
+			message:
+				err instanceof Error ? err.message : "Превышен лимит строк импорта.",
+		});
+		return true;
+	}
+	if (
+		typeof err === "object" &&
+		err !== null &&
+		Reflect.get(err, "code") === "MigrationEncodingError"
+	) {
+		reply.code(422).send({
+			error: "MigrationEncodingError",
+			message:
+				err instanceof Error
+					? err.message
+					: "Повреждена кодировка файла импорта.",
+		});
+		return true;
+	}
+	return false;
+}
+
 export async function registerImportRoutes(app: FastifyInstance) {
 	const importAuthOptions = {
 		allowClinicTokenWithoutStaff: false,
@@ -391,6 +435,7 @@ export async function registerImportRoutes(app: FastifyInstance) {
 		path: "/api/imports/patients/intake",
 		permission: { anyOf: ["patients.read", "patients.write", "settings.write"] },
 		authOptions: importAuthOptions,
+		onHandlerError: handlePatientImportError,
 		handler: async ({ tx, organizationId, request, reply }) => {
 			const context = await requireClinicalReadContext(
 				request,
@@ -404,32 +449,10 @@ export async function registerImportRoutes(app: FastifyInstance) {
 				request.body,
 				"Импорт пациентов не проверен: передайте текст, таблицу или распознанную диктовку с названием источника.",
 			);
-			if (!parsed.ok) return reply.code(400).send(parsed.response);
-			try {
-				return await buildPatientImportIntake(organizationId, parsed.data, tx);
-			} catch (err: unknown) {
-				if (
-					typeof err === "object" &&
-					err !== null &&
-					Reflect.get(err, "code") === "ImportRowLimitExceeded"
-				) {
-					return reply.code(413).send({
-						error: "ImportRowLimitExceeded",
-						message: err instanceof Error ? err.message : "Превышен лимит строк импорта.",
-					});
-				}
-				if (
-					typeof err === "object" &&
-					err !== null &&
-					Reflect.get(err, "code") === "MigrationEncodingError"
-				) {
-					return reply.code(422).send({
-						error: "MigrationEncodingError",
-						message: err instanceof Error ? err.message : "Повреждена кодировка файла импорта.",
-					});
-				}
-				throw err;
+			if (!parsed.ok) {
+				throw new ImportValidationDomainError(parsed.response);
 			}
+			return await buildPatientImportIntake(organizationId, parsed.data, tx);
 		},
 	});
 
@@ -443,6 +466,7 @@ export async function registerImportRoutes(app: FastifyInstance) {
 		authOptions: importAuthOptions,
 		bodyLimit: importMaxBodyBytes,
 		idempotency: "optional_header",
+		onHandlerError: handlePatientImportError,
 		handler: async ({ tx, organizationId, request, reply }) => {
 			const context = await requireClinicalMutationContext(
 				request,
@@ -456,32 +480,10 @@ export async function registerImportRoutes(app: FastifyInstance) {
 				request.body,
 				"Импорт пациентов не выполнен: повторно передайте ту же непустую выгрузку перед записью.",
 			);
-			if (!parsed.ok) return reply.code(400).send(parsed.response);
-			try {
-				return await commitPatientImport(organizationId, parsed.data, tx);
-			} catch (err: unknown) {
-				if (
-					typeof err === "object" &&
-					err !== null &&
-					Reflect.get(err, "code") === "ImportRowLimitExceeded"
-				) {
-					return reply.code(413).send({
-						error: "ImportRowLimitExceeded",
-						message: err instanceof Error ? err.message : "Превышен лимит строк импорта.",
-					});
-				}
-				if (
-					typeof err === "object" &&
-					err !== null &&
-					Reflect.get(err, "code") === "MigrationEncodingError"
-				) {
-					return reply.code(422).send({
-						error: "MigrationEncodingError",
-						message: err instanceof Error ? err.message : "Повреждена кодировка файла импорта.",
-					});
-				}
-				throw err;
+			if (!parsed.ok) {
+				throw new ImportValidationDomainError(parsed.response);
 			}
+			return await commitPatientImport(organizationId, parsed.data, tx);
 		},
 	});
 }

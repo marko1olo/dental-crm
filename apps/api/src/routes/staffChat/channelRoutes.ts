@@ -1,6 +1,6 @@
 import type { StaffMemberPresenceItem } from "@dental/shared";
 import { safeLogError } from "../../observability/logger.js";
-import type { FastifyInstance } from "fastify";
+import type { FastifyInstance, FastifyReply } from "fastify";
 import {
 	defineStreamRoute,
 	defineTenantMutation,
@@ -11,9 +11,40 @@ import {
 	listClinicIntercomLocations,
 	listStaffChannels,
 	listStaffMembersForChat,
+	StaffChatAccessDeniedError,
+	StaffChatChannelNotFoundError,
+	StaffChatEntityNotFoundError,
+	StaffChatValidationError,
 } from "../../db/staffChatQuery.js";
 import { wsBroker } from "../../services/websocketBroker.js";
-import { directChannelSchema, sendMappedStaffChatError } from "./schemasAndErrors.js";
+import { directChannelSchema } from "./schemasAndErrors.js";
+
+function handleStaffChatDirectMutationError(
+	err: unknown,
+	reply: FastifyReply,
+): boolean {
+	if (
+		err instanceof StaffChatChannelNotFoundError ||
+		err instanceof StaffChatAccessDeniedError ||
+		err instanceof StaffChatValidationError ||
+		err instanceof StaffChatEntityNotFoundError
+	) {
+		reply.code(err.statusCode).send({
+			error: err.code,
+			message: err.message,
+		});
+		return true;
+	}
+	reply.request.log.error(
+		{ err: safeLogError(err) },
+		"Ошибка при создании личного чата.",
+	);
+	reply.status(500).send({
+		error: "InternalServerError",
+		message: "Ошибка при создании личного чата.",
+	});
+	return true;
+}
 
 const STAFF_CHAT_AUTH = {
 	allowClinicTokenWithoutStaff: true,
@@ -64,38 +95,26 @@ export function registerStaffChatChannelRoutes(app: FastifyInstance): void {
 		permission: STAFF_CHAT_PERMISSION,
 		authOptions: STAFF_CHAT_WRITE_AUTH,
 		idempotency: "optional_header",
-		handler: async ({ tx, organizationId, principal, request, reply }) => {
-			try {
-				if (!principal.userId) {
-					return reply.code(400).send({
-						error: "UserRequired",
-						message: "Для открытия личного диалога требуется сессия сотрудника.",
-					});
-				}
-
-				const parsed = directChannelSchema.safeParse(request.body);
-				if (!parsed.success) {
-					return reply.code(400).send({
-						error: "ValidationError",
-						message: "Неверный ID сотрудника.",
-					});
-				}
-
-				const channel = await getOrCreateDirectStaffChannel(
-					organizationId,
-					principal.userId,
-					parsed.data.targetUserId,
-					tx,
-				);
-				return { channel };
-			} catch (error: unknown) {
-				return sendMappedStaffChatError(
-					request,
-					reply,
-					error,
-					"Ошибка при создании личного чата.",
+		onHandlerError: handleStaffChatDirectMutationError,
+		handler: async ({ tx, organizationId, principal, request }) => {
+			if (!principal.userId) {
+				throw new StaffChatValidationError(
+					"Для открытия личного диалога требуется сессия сотрудника.",
 				);
 			}
+
+			const parsed = directChannelSchema.safeParse(request.body);
+			if (!parsed.success) {
+				throw new StaffChatValidationError("Неверный ID сотрудника.");
+			}
+
+			const channel = await getOrCreateDirectStaffChannel(
+				organizationId,
+				principal.userId,
+				parsed.data.targetUserId,
+				tx,
+			);
+			return { channel };
 		},
 	});
 

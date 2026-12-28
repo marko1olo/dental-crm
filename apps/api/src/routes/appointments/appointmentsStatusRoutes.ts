@@ -339,6 +339,10 @@ export function registerAppointmentStatusRoutes(
 		reply: FastifyReply,
 		externalCtx?: { organizationId: string; tx: TenantDb },
 	) => Promise<unknown>,
+	onHandlerError?: (
+		err: unknown,
+		reply: FastifyReply,
+	) => boolean | Promise<boolean>,
 ) {
 	const authOptions = {
 		requireStaffToken: true,
@@ -351,6 +355,7 @@ export function registerAppointmentStatusRoutes(
 		permission: "schedule.write",
 		authOptions,
 		idempotency: "required_header",
+		...(onHandlerError ? { onHandlerError } : {}),
 		handler: async ({ organizationId, tx, request, reply }) =>
 			statusHandler(request, reply, { organizationId, tx }),
 	});

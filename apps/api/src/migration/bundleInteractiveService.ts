@@ -25,7 +25,11 @@ import {
 import { and, eq, inArray } from "drizzle-orm";
 import { type TenantDb, withTenantReadCtx, withTenantWriteCtx } from "../db/rls.js";
 import { migrationBundles, migrationRuns } from "../db/schema.js";
-import { getMigrationBundleDetail } from "./bundleEngine.js";
+import {
+	MigrationBundleNotFoundError,
+	getMigrationBundleDetail,
+} from "./bundleEngine.js";
+import { MigrationBundleValidationError } from "./bundleQuarantineService.js";
 import { toRunEntityKind } from "./bundleDependencyGraph.js";
 import {
 	buildSignalsForBundleSource,
@@ -43,6 +47,7 @@ import { matchBundleVendorProfile } from "./vendorProfiles/bundleMatcher.js";
 import { VENDOR_PROFILES } from "./vendorProfiles/profiles/allProfiles.js";
 
 export {
+	MigrationBundleValidationError,
 	listBundleQuarantine,
 	resolveBundleQuarantine,
 } from "./bundleQuarantineService.js";
@@ -58,7 +63,9 @@ export async function probeMigrationBundle(input: {
 		input.organizationId,
 	);
 	if (!initialDetail) {
-		throw new Error("Пакет миграции не найден в этой организации.");
+		throw new MigrationBundleNotFoundError(
+			"Пакет миграции не найден в этой организации.",
+		);
 	}
 
 	const existingSpec = await withTenantReadCtx(
@@ -246,7 +253,9 @@ export async function probeMigrationBundle(input: {
 		input.organizationId,
 	);
 	if (!refreshedDetail) {
-		throw new Error("Пакет миграции не найден после анализа.");
+		throw new MigrationBundleNotFoundError(
+			"Пакет миграции не найден после анализа.",
+		);
 	}
 
 	return {
@@ -278,14 +287,16 @@ export async function clarifyMigrationBundle(input: {
 				),
 			);
 		if (!bundleRow) {
-			throw new Error("Пакет миграции не найден.");
+			throw new MigrationBundleNotFoundError("Пакет миграции не найден.");
 		}
 
 		const spec = bundleRow.specJson;
 		const prevSession: ClarificationSessionState | undefined =
 			spec?.clarificationSession;
 		if (!prevSession || !spec) {
-			throw new Error("Сессия уточнений для этого пакета ещё не сформирована.");
+			throw new MigrationBundleValidationError(
+				"Сессия уточнений для этого пакета ещё не сформирована.",
+			);
 		}
 
 		const answeredCard = prevSession.pendingQuestions.find(
@@ -377,7 +388,9 @@ export async function clarifyMigrationBundle(input: {
 			tx,
 		);
 		if (!detail) {
-			throw new Error("Пакет миграции не найден после сохранения ответа.");
+			throw new MigrationBundleNotFoundError(
+				"Пакет миграции не найден после сохранения ответа.",
+			);
 		}
 
 		return {
@@ -412,7 +425,7 @@ export async function updateBundleExpertSpec(input: {
 				),
 			);
 		if (!existing) {
-			throw new Error("Пакет миграции не найден.");
+			throw new MigrationBundleNotFoundError("Пакет миграции не найден.");
 		}
 
 		const nextVendor =
@@ -465,7 +478,9 @@ export async function updateBundleExpertSpec(input: {
 			tx,
 		);
 		if (!detail) {
-			throw new Error("Пакет миграции не найден после сохранения карты полей.");
+			throw new MigrationBundleNotFoundError(
+				"Пакет миграции не найден после сохранения карты полей.",
+			);
 		}
 		return { detail, spec: nextSpec };
 	};

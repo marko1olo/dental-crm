@@ -1,6 +1,7 @@
 import type { FastifyInstance, FastifyReply, FastifyRequest } from "fastify";
 import { and, eq, notInArray, sql } from "drizzle-orm";
 import { defineTenantMutation, defineTenantQuery } from "../../core/routeFactories.js";
+import { getPgErrorCode } from "../../db/resilientTransaction.js";
 import {
 	createAppointmentInDb,
 	getAppointmentByIdInDb,
@@ -57,6 +58,7 @@ import {
 	sendAppointmentRejection,
 	updateAppointmentSchema,
 } from "./appointmentsSchemas.js";
+import { classifyAppointmentRejection } from "../appointmentErrors.js";
 import {
 	applyAppointmentStatusTransitions,
 	dispatchPatientArrivedIntercom,
@@ -67,6 +69,74 @@ import {
 	assertAppointmentStatusTransition,
 	AppointmentStatusTransitionError,
 } from "./appointmentStatusTransitions.js";
+
+class AppointmentRouteOutcomeError extends Error {
+	readonly statusCode: number;
+	readonly payload: Record<string, unknown>;
+
+	constructor(statusCode: number, payload: Record<string, unknown>) {
+		super(typeof payload.message === "string" ? payload.message : "Appointment mutation rejected");
+		this.name = "AppointmentRouteOutcomeError";
+		this.statusCode = statusCode;
+		this.payload = payload;
+	}
+}
+
+interface AppointmentRejectionCtx {
+	readonly operation: "create" | "update";
+	readonly conflictContext: ReturnType<typeof buildConflictContext> | undefined;
+}
+
+const appointmentRejectionCtxByReply = new WeakMap<FastifyReply, AppointmentRejectionCtx>();
+
+async function handleAppointmentMutationError(
+	err: unknown,
+	reply: FastifyReply,
+): Promise<boolean> {
+	const rejectionCtx = appointmentRejectionCtxByReply.get(reply);
+	appointmentRejectionCtxByReply.delete(reply);
+
+	if (err instanceof AppointmentRouteOutcomeError) {
+		await reply.code(err.statusCode).send(err.payload);
+		return true;
+	}
+	if (err instanceof InvalidAppointmentStatusError) {
+		await reply.code(400).send({
+			code: "AppointmentStatusUnknown",
+			message: `Неизвестный статус приёма: «${err.rawStatus}» не входит в перечень статусов расписания. Приём не изменён.`,
+		});
+		return true;
+	}
+	if (err instanceof AppointmentStatusTransitionError) {
+		await reply.code(409).send({
+			code: "AppointmentStatusTransitionForbidden",
+			message: err.message,
+			fromStatus: err.from,
+			toStatus: err.to,
+			...(err.reasonRequired ? { reasonRequired: true } : {}),
+		});
+		return true;
+	}
+	if (rejectionCtx) {
+		const pgCode = getPgErrorCode(err);
+		// Не маскируем системные PG-ошибки (23503/23505/22P02/...) под доменный 409;
+		// только exclusion constraint 23P01 является конфликтом расписания.
+		if (pgCode && pgCode !== "23P01") {
+			return false;
+		}
+		if (classifyAppointmentRejection(err) === "mutation_rejected") {
+			return false;
+		}
+		const rejection = await appointmentRejectionResponse(
+			rejectionCtx.operation,
+			err,
+			rejectionCtx.conflictContext,
+		);
+		sendAppointmentRejection(reply, rejection);
+		return true;
+	}
+	return false;
+}
 
 function schedulePostCommitRecallSync(
 	request: FastifyRequest,
@@ -170,8 +240,7 @@ export const createAppointmentHandler = async (
 	type CreateOutcome =
 		| { kind: "validation_error" }
 		| { kind: "lab_conflict"; dueIso: string | undefined; dueRu: string | undefined; orderId: string }
-		| { kind: "created"; created: Awaited<ReturnType<typeof createAppointmentInDb>> }
-		| { kind: "rejected"; rejection: Awaited<ReturnType<typeof appointmentRejectionResponse>> };
+		| { kind: "created"; created: Awaited<ReturnType<typeof createAppointmentInDb>> };
 
 	const runWrite = async (tx: TenantDb): Promise<CreateOutcome> => {
 		const zone = (await clinicTimeZone(orgId, tx)) || DEFAULT_SCHEDULE_TIMEZONE;
@@ -218,83 +287,77 @@ export const createAppointmentHandler = async (
 			};
 		}
 
+		const identity = getRequestIdentity(request);
+		const conflictContext =
+			input && orgId ? buildConflictContext(orgId, input) : undefined;
+		appointmentRejectionCtxByReply.set(reply, {
+			operation: "create",
+			conflictContext,
+		});
+		const created = await createAppointmentInDb(
+			orgId,
+			{
+				...input,
+				creatorUserId: identity.userId ?? null,
+			},
+			tx,
+		);
+		appointmentRejectionCtxByReply.delete(reply);
+
 		try {
-			const identity = getRequestIdentity(request);
-			const created = await withSavepoint(tx, async (spTx) => {
-				const createdRow = await createAppointmentInDb(
+			await withSavepoint(tx, async (auditTx) => {
+				await recordAuditEventInDb(
 					orgId,
 					{
-						...input,
-						creatorUserId: identity.userId ?? null,
+						entityType: "appointment",
+						entityId: created.id,
+						action: "appointment_create",
+						reason: input.reason ?? null,
+						actorUserId: identity.userId ?? created.doctorUserId ?? null,
 					},
-					spTx,
+					auditTx,
 				);
-
-				try {
-					await withSavepoint(spTx, async (auditTx) => {
-						await recordAuditEventInDb(
-							orgId,
-							{
-								entityType: "appointment",
-								entityId: createdRow.id,
-								action: "appointment_create",
-								reason: input.reason ?? null,
-								actorUserId: identity.userId ?? createdRow.doctorUserId ?? null,
-							},
-							auditTx,
-						);
-					});
-				} catch (auditErr) {
-					request.log.warn(
-						{ err: auditErr, appointmentId: createdRow.id, orgId },
-						"[appointments] Не удалось записать событие создания приёма в журнал аудита",
-					);
-				}
-
-				return createdRow;
 			});
+		} catch (auditErr) {
+			request.log.warn(
+				{ err: auditErr, appointmentId: created.id, orgId },
+				"[appointments] Не удалось записать событие создания приёма в журнал аудита",
+			);
+		}
 
-			onTenantTxCommit(() => {
-				wsBroker.broadcastToOrganization(orgId, {
-					type: "APPOINTMENT_CREATED",
-					payload: {
-						appointmentId: created.id,
-						patientId: created.patientId,
-						doctorUserId: created.doctorUserId,
-						chairId: created.chairId,
-						startsAt: created.startsAt,
-						endsAt: created.endsAt,
-						status: created.status,
-						treatmentPlanId: created.treatmentPlanId ?? undefined,
-						stageId: created.stageId ?? undefined,
-					},
-				});
-				void enqueuePushSlotDelta(orgId, {
+		onTenantTxCommit(() => {
+			wsBroker.broadcastToOrganization(orgId, {
+				type: "APPOINTMENT_CREATED",
+				payload: {
 					appointmentId: created.id,
-					doctorUserId: created.doctorUserId ?? null,
-					chairId: created.chairId ?? null,
+					patientId: created.patientId,
+					doctorUserId: created.doctorUserId,
+					chairId: created.chairId,
 					startsAt: created.startsAt,
 					endsAt: created.endsAt,
-					event: "booked",
-				});
+					status: created.status,
+					treatmentPlanId: created.treatmentPlanId ?? undefined,
+					stageId: created.stageId ?? undefined,
+				},
 			});
-
-			schedulePostCommitRecallSync(request, orgId, {
-				id: created.id,
-				patientId: created.patientId,
-				doctorUserId: created.doctorUserId,
-				reason: input.reason,
+			void enqueuePushSlotDelta(orgId, {
+				appointmentId: created.id,
+				doctorUserId: created.doctorUserId ?? null,
+				chairId: created.chairId ?? null,
+				startsAt: created.startsAt,
+				endsAt: created.endsAt,
+				event: "booked",
 			});
+		});
 
-			return { kind: "created" as const, created };
-		} catch (error) {
-			const conflictContext =
-				input && orgId ? buildConflictContext(orgId, input) : undefined;
-			return {
-				kind: "rejected" as const,
-				rejection: await appointmentRejectionResponse("create", error, conflictContext),
-			};
-		}
+		schedulePostCommitRecallSync(request, orgId, {
+			id: created.id,
+			patientId: created.patientId,
+			doctorUserId: created.doctorUserId,
+			reason: input.reason,
+		});
+
+		return { kind: "created" as const, created };
 	};
 
 	const txOutcome = externalCtx
@@ -302,22 +365,19 @@ export const createAppointmentHandler = async (
 		: await withTenantWriteCtx(orgId, runWrite);
 
 	if (txOutcome.kind === "validation_error") {
-		return reply.code(400).send({
+		throw new AppointmentRouteOutcomeError(400, {
 			code: "AppointmentValidationError",
 			message: appointmentCreateValidationMessage,
 		});
 	}
 	if (txOutcome.kind === "lab_conflict") {
-		return reply.code(409).send({
+		throw new AppointmentRouteOutcomeError(409, {
 			code: "AppointmentLabOrderConflict",
 			conflictType: "lab_order_not_ready",
 			message: `Заказ-наряд ЗТЛ еще не готов: плановый срок сдачи ${txOutcome.dueRu}. Выберите время позже готовности или подтвердите приём с наложением.`,
 			suggestedStartsAt: txOutcome.dueIso,
 			orderId: txOutcome.orderId,
 		});
-	}
-	if (txOutcome.kind === "rejected") {
-		return sendAppointmentRejection(reply, txOutcome.rejection);
 	}
 
 	return await sendDashboardResponseAfterCreate(
@@ -374,16 +434,7 @@ export const updateAppointmentHandler = async (
 		| { kind: "validation_error" }
 		| { kind: "not_found" }
 		| { kind: "lab_conflict"; dueIso: string | undefined; dueRu: string | undefined; orderId: string }
-		| { kind: "invalid_status"; rawStatus: string }
-		| {
-				kind: "invalid_transition";
-				from: string;
-				to: string;
-				reasonRequired: boolean;
-				message: string;
-		  }
-		| { kind: "updated"; updatedAppt: Awaited<ReturnType<typeof updateAppointmentInDb>> }
-		| { kind: "rejected"; rejection: Awaited<ReturnType<typeof appointmentRejectionResponse>> };
+		| { kind: "updated"; updatedAppt: Awaited<ReturnType<typeof updateAppointmentInDb>> };
 
 	const runWrite = async (tx: TenantDb): Promise<UpdateOutcome> => {
 		const zone = (await clinicTimeZone(orgId, tx)) || DEFAULT_SCHEDULE_TIMEZONE;
@@ -410,27 +461,11 @@ export const updateAppointmentHandler = async (
 		// неизвестный статус записи коэрсировался в "planned". Back-переход
 		// разрешён только с явным reason — его же записывает аудит ниже.
 		if (input.status && input.status !== previousStatus) {
-			try {
-				assertAppointmentStatusTransition(
-					previousStatus,
-					input.status,
-					input.reason ?? null,
-				);
-			} catch (transitionErr) {
-				if (transitionErr instanceof InvalidAppointmentStatusError) {
-					return { kind: "invalid_status" as const, rawStatus: previousStatus };
-				}
-				if (transitionErr instanceof AppointmentStatusTransitionError) {
-					return {
-						kind: "invalid_transition" as const,
-						from: transitionErr.from,
-						to: transitionErr.to,
-						reasonRequired: transitionErr.reasonRequired,
-						message: transitionErr.message,
-					};
-				}
-				throw transitionErr;
-			}
+			assertAppointmentStatusTransition(
+				previousStatus,
+				input.status,
+				input.reason ?? null,
+			);
 		}
 
 		if (input.startsAt) {
@@ -462,160 +497,152 @@ export const updateAppointmentHandler = async (
 			}
 		}
 
+		const conflictContext =
+			input && orgId ? buildConflictContext(orgId, input) : undefined;
+		appointmentRejectionCtxByReply.set(reply, {
+			operation: "update",
+			conflictContext,
+		});
+		const updatedAppt = await updateAppointmentInDb(
+			orgId,
+			appointmentId,
+			input,
+			tx,
+		);
+		appointmentRejectionCtxByReply.delete(reply);
+
+		await applyAppointmentStatusTransitions(
+			tx,
+			request,
+			orgId,
+			appointmentId,
+			input.status,
+			previousStatus,
+		);
+		const identity = getRequestIdentity(request);
+
 		try {
-			const updatedAppt = await withSavepoint(tx, async (spTx) => {
-				const updated = await updateAppointmentInDb(
-					orgId,
-					appointmentId,
-					input,
-					spTx,
-				);
-				await applyAppointmentStatusTransitions(
+			const auditAction = resolveUpdateAuditAction(input);
+			const reasonStr =
+				"reason" in input && typeof input.reason === "string"
+					? input.reason
+					: "cancelReason" in input && typeof input.cancelReason === "string"
+						? input.cancelReason
+						: null;
+			const doctorUserIdStr =
+				"doctorUserId" in input && typeof input.doctorUserId === "string"
+					? input.doctorUserId
+					: null;
+			await recordAuditWithMetaInTx(tx, orgId, {
+				entityType: "appointment",
+				entityId: appointmentId,
+				action: auditAction,
+				reason: reasonStr,
+				actorUserId: identity.userId ?? doctorUserIdStr,
+				patientId: updatedAppt?.patientId ?? existingAppt.patientId ?? null,
+				ipAddress: request.ip ?? null,
+				meta: {
+					oldState: {
+						startsAt:
+							existingAppt.startsAt instanceof Date
+								? existingAppt.startsAt.toISOString()
+								: existingAppt.startsAt ?? null,
+						endsAt:
+							existingAppt.endsAt instanceof Date
+								? existingAppt.endsAt.toISOString()
+								: existingAppt.endsAt ?? null,
+						doctorUserId: existingAppt.doctorUserId ?? null,
+						chairId: existingAppt.chairId ?? null,
+						status: existingAppt.status,
+					},
+					newState: updatedAppt
+						? {
+								startsAt: updatedAppt.startsAt ?? null,
+								endsAt: updatedAppt.endsAt ?? null,
+								doctorUserId: updatedAppt.doctorUserId ?? null,
+								chairId: updatedAppt.chairId ?? null,
+								status: updatedAppt.status,
+							}
+						: null,
+				},
+			});
+		} catch (auditErr) {
+			request.log.warn(
+				{ err: auditErr, appointmentId, orgId },
+				"[appointments] Не удалось записать событие обновления приёма в журнал аудита",
+			);
+		}
+
+		// Realtime Schedule Bar: при прибытии пациента ("arrived") шлем сигнал в #ресепшен и #интерком-ассистенты
+		// только при ПЕРВИЧНОМ переходе в статус arrived, исключая спам-шторм интеркома
+		if (input.status === "arrived" && previousStatus !== "arrived") {
+			await withSavepoint(tx, async (spTx) => {
+				await dispatchPatientArrivedIntercom(
 					spTx,
 					request,
 					orgId,
 					appointmentId,
-					input.status,
-					previousStatus,
+					updatedAppt,
+					identity,
 				);
-				return updated;
 			});
-			const identity = getRequestIdentity(request);
-
-			try {
-				const auditAction = resolveUpdateAuditAction(input);
-				const reasonStr =
-					"reason" in input && typeof input.reason === "string"
-						? input.reason
-						: "cancelReason" in input && typeof input.cancelReason === "string"
-							? input.cancelReason
-							: null;
-				const doctorUserIdStr =
-					"doctorUserId" in input && typeof input.doctorUserId === "string"
-						? input.doctorUserId
-						: null;
-				await recordAuditWithMetaInTx(tx, orgId, {
-					entityType: "appointment",
-					entityId: appointmentId,
-					action: auditAction,
-					reason: reasonStr,
-					actorUserId: identity.userId ?? doctorUserIdStr,
-					patientId: updatedAppt?.patientId ?? existingAppt.patientId ?? null,
-					ipAddress: request.ip ?? null,
-					meta: {
-						oldState: {
-							startsAt:
-								existingAppt.startsAt instanceof Date
-									? existingAppt.startsAt.toISOString()
-									: existingAppt.startsAt ?? null,
-							endsAt:
-								existingAppt.endsAt instanceof Date
-									? existingAppt.endsAt.toISOString()
-									: existingAppt.endsAt ?? null,
-							doctorUserId: existingAppt.doctorUserId ?? null,
-							chairId: existingAppt.chairId ?? null,
-							status: existingAppt.status,
-						},
-						newState: updatedAppt
-							? {
-									startsAt: updatedAppt.startsAt ?? null,
-									endsAt: updatedAppt.endsAt ?? null,
-									doctorUserId: updatedAppt.doctorUserId ?? null,
-									chairId: updatedAppt.chairId ?? null,
-									status: updatedAppt.status,
-								}
-							: null,
-					},
-				});
-			} catch (auditErr) {
-				request.log.warn(
-					{ err: auditErr, appointmentId, orgId },
-					"[appointments] Не удалось записать событие обновления приёма в журнал аудита",
-				);
-			}
-
-			// Realtime Schedule Bar: при прибытии пациента ("arrived") шлем сигнал в #ресепшен и #интерком-ассистенты
-			// только при ПЕРВИЧНОМ переходе в статус arrived, исключая спам-шторм интеркома
-			if (input.status === "arrived" && previousStatus !== "arrived") {
-				await withSavepoint(tx, async (spTx) => {
-					await dispatchPatientArrivedIntercom(
-						spTx,
-						request,
-						orgId,
-						appointmentId,
-						updatedAppt,
-						identity,
-					);
-				});
-			}
-
-			try {
-				await withSavepoint(tx, async (spTx) => {
-					await invalidateAppointmentReminders(
-						orgId,
-						appointmentId,
-						"Приём изменён администратором",
-						spTx,
-					);
-				});
-			} catch (error: unknown) {
-				request.log.error(
-					{ err: error },
-					"Не удалось снять устаревшие напоминания о приёме",
-				);
-			}
-
-			onTenantTxCommit(() => {
-				wsBroker.broadcastToOrganization(orgId, {
-					type: "APPOINTMENT_UPDATED",
-					payload: {
-						appointmentId,
-						...(input.status ? { status: input.status } : {}),
-					},
-				});
-				if (updatedAppt) {
-					const deltaEvent =
-						input.status === "cancelled" || input.status === "no_show"
-							? "cancelled"
-							: "rescheduled";
-					void enqueuePushSlotDelta(orgId, {
-						appointmentId,
-						doctorUserId: updatedAppt.doctorUserId ?? null,
-						chairId: updatedAppt.chairId ?? null,
-						startsAt: updatedAppt.startsAt,
-						endsAt: updatedAppt.endsAt,
-						event: deltaEvent,
-					});
-				}
-			});
-
-			if (input.status === "cancelled" || input.status === "no_show") {
-				scheduleOnAppointmentSlotFreedInTx({
-					organizationId: orgId,
-					appointmentId,
-					previousStatus,
-					nextStatus: input.status,
-					source: "crm_mutation",
-				});
-				await reverseAbonementUsageOnVisitCancel(tx, orgId, {
-					appointmentId,
-					reason: `appointment_${input.status}`,
-				});
-			}
-
-			return { kind: "updated" as const, updatedAppt };
-		} catch (error) {
-			if (error instanceof InvalidAppointmentStatusError) {
-				// Порченая строка с не-enum статусом: честный 400, а не молчание.
-				return { kind: "invalid_status" as const, rawStatus: error.rawStatus };
-			}
-			const conflictContext =
-				input && orgId ? buildConflictContext(orgId, input) : undefined;
-			return {
-				kind: "rejected" as const,
-				rejection: await appointmentRejectionResponse("update", error, conflictContext),
-			};
 		}
+
+		try {
+			await withSavepoint(tx, async (spTx) => {
+				await invalidateAppointmentReminders(
+					orgId,
+					appointmentId,
+					"Приём изменён администратором",
+					spTx,
+				);
+			});
+		} catch (error: unknown) {
+			request.log.error(
+				{ err: error },
+				"Не удалось снять устаревшие напоминания о приёме",
+			);
+		}
+
+		onTenantTxCommit(() => {
+			wsBroker.broadcastToOrganization(orgId, {
+				type: "APPOINTMENT_UPDATED",
+				payload: {
+					appointmentId,
+					...(input.status ? { status: input.status } : {}),
+				},
+			});
+			if (updatedAppt) {
+				const deltaEvent =
+					input.status === "cancelled" || input.status === "no_show"
+						? "cancelled"
+						: "rescheduled";
+				void enqueuePushSlotDelta(orgId, {
+					appointmentId,
+					doctorUserId: updatedAppt.doctorUserId ?? null,
+					chairId: updatedAppt.chairId ?? null,
+					startsAt: updatedAppt.startsAt,
+					endsAt: updatedAppt.endsAt,
+					event: deltaEvent,
+				});
+			}
+		});
+
+		if (input.status === "cancelled" || input.status === "no_show") {
+			scheduleOnAppointmentSlotFreedInTx({
+				organizationId: orgId,
+				appointmentId,
+				previousStatus,
+				nextStatus: input.status,
+				source: "crm_mutation",
+			});
+			await reverseAbonementUsageOnVisitCancel(tx, orgId, {
+				appointmentId,
+				reason: `appointment_${input.status}`,
+			});
+		}
+
+		return { kind: "updated" as const, updatedAppt };
 	};
 
 	const txOutcome = externalCtx
@@ -623,44 +650,25 @@ export const updateAppointmentHandler = async (
 		: await withTenantWriteCtx(orgId, runWrite);
 
 	if (txOutcome.kind === "validation_error") {
-		return reply.code(400).send({
+		throw new AppointmentRouteOutcomeError(400, {
 			code: "AppointmentValidationError",
 			message: appointmentUpdateValidationMessage,
 		});
 	}
 	if (txOutcome.kind === "not_found") {
-		return reply.code(404).send({
+		throw new AppointmentRouteOutcomeError(404, {
 			code: "AppointmentNotFound",
 			message: "Запись расписания не найдена.",
 		});
 	}
-	if (txOutcome.kind === "invalid_status") {
-		// Честный 4xx вместо молчаливого "planned" (досье R16, P0).
-		return reply.code(400).send({
-			code: "AppointmentStatusUnknown",
-			message: `Неизвестный статус приёма: «${txOutcome.rawStatus}» не входит в перечень статусов расписания. Приём не изменён.`,
-		});
-	}
-	if (txOutcome.kind === "invalid_transition") {
-		return reply.code(409).send({
-			code: "AppointmentStatusTransitionForbidden",
-			message: txOutcome.message,
-			fromStatus: txOutcome.from,
-			toStatus: txOutcome.to,
-			...(txOutcome.reasonRequired ? { reasonRequired: true } : {}),
-		});
-	}
 	if (txOutcome.kind === "lab_conflict") {
-		return reply.code(409).send({
+		throw new AppointmentRouteOutcomeError(409, {
 			code: "AppointmentLabOrderConflict",
 			conflictType: "lab_order_not_ready",
 			message: `Заказ-наряд ЗТЛ еще не готов: плановый срок сдачи ${txOutcome.dueRu}. Выберите время позже готовности или подтвердите приём с наложением.`,
 			suggestedStartsAt: txOutcome.dueIso,
 			orderId: txOutcome.orderId,
 		});
-	}
-	if (txOutcome.kind === "rejected") {
-		return sendAppointmentRejection(reply, txOutcome.rejection);
 	}
 
 	return await buildDashboardResponseAfterUpdate(
@@ -692,8 +700,7 @@ export const createNextStageAppointmentHandler = async (
 		| { kind: "parent_not_found" }
 		| { kind: "validation_error" }
 		| { kind: "lab_conflict"; dueIso: string | undefined; dueRu: string | undefined; orderId: string }
-		| { kind: "created"; created: Awaited<ReturnType<typeof createAppointmentInDb>> }
-		| { kind: "rejected"; rejection: Awaited<ReturnType<typeof appointmentRejectionResponse>> };
+		| { kind: "created"; created: Awaited<ReturnType<typeof createAppointmentInDb>> };
 
 	const runWrite = async (tx: TenantDb): Promise<NextStageOutcome> => {
 		const appointmentId = readAppointmentIdFromParams(request.params);
@@ -756,77 +763,71 @@ export const createNextStageAppointmentHandler = async (
 			};
 		}
 
+		const identity = getRequestIdentity(request);
+		const conflictContext = buildConflictContext(orgId, input);
+		appointmentRejectionCtxByReply.set(reply, {
+			operation: "create",
+			conflictContext,
+		});
+		const created = await createAppointmentInDb(
+			orgId,
+			{
+				...input,
+				creatorUserId: identity.userId ?? null,
+			},
+			tx,
+		);
+		appointmentRejectionCtxByReply.delete(reply);
+
 		try {
-			const identity = getRequestIdentity(request);
-			const created = await withSavepoint(tx, async (spTx) => {
-				const createdRow = await createAppointmentInDb(
+			await withSavepoint(tx, async (auditTx) => {
+				await recordAuditEventInDb(
 					orgId,
 					{
-						...input,
-						creatorUserId: identity.userId ?? null,
+						entityType: "appointment",
+						entityId: created.id,
+						action: "appointment_create_next_stage",
+						reason: input.reason ?? null,
+						actorUserId: identity.userId ?? created.doctorUserId ?? null,
 					},
-					spTx,
+					auditTx,
 				);
-
-				try {
-					await withSavepoint(spTx, async (auditTx) => {
-						await recordAuditEventInDb(
-							orgId,
-							{
-								entityType: "appointment",
-								entityId: createdRow.id,
-								action: "appointment_create_next_stage",
-								reason: input.reason ?? null,
-								actorUserId: identity.userId ?? createdRow.doctorUserId ?? null,
-							},
-							auditTx,
-						);
-					});
-				} catch (auditErr) {
-					request.log.warn(
-						{ err: auditErr, appointmentId: createdRow.id, orgId },
-						"[appointments] Не удалось записать событие создания след. этапа в журнал аудита",
-					);
-				}
-
-				return createdRow;
 			});
-
-			onTenantTxCommit(() => {
-				wsBroker.broadcastToOrganization(orgId, {
-					type: "APPOINTMENT_CREATED",
-					payload: {
-						appointmentId: created.id,
-						patientId: created.patientId,
-						doctorUserId: created.doctorUserId,
-						chairId: created.chairId,
-						startsAt: created.startsAt,
-						endsAt: created.endsAt,
-						status: created.status,
-						parentAppointmentId: created.parentAppointmentId,
-						stageIndex: created.stageIndex,
-						clinicalStage: created.clinicalStage,
-						treatmentPlanId: created.treatmentPlanId ?? undefined,
-						stageId: created.stageId ?? undefined,
-					},
-				});
-			});
-
-			schedulePostCommitRecallSync(request, orgId, {
-				id: created.id,
-				patientId: created.patientId,
-				doctorUserId: created.doctorUserId,
-				reason: input.reason,
-			});
-
-			return { kind: "created" as const, created };
-		} catch (error) {
-			const conflictContext = buildConflictContext(orgId, input);
-			return {
-				kind: "rejected" as const,
-				rejection: await appointmentRejectionResponse("create", error, conflictContext),
-			};
+		} catch (auditErr) {
+			request.log.warn(
+				{ err: auditErr, appointmentId: created.id, orgId },
+				"[appointments] Не удалось записать событие создания след. этапа в журнал аудита",
+			);
 		}
+
+		onTenantTxCommit(() => {
+			wsBroker.broadcastToOrganization(orgId, {
+				type: "APPOINTMENT_CREATED",
+				payload: {
+					appointmentId: created.id,
+					patientId: created.patientId,
+					doctorUserId: created.doctorUserId,
+					chairId: created.chairId,
+					startsAt: created.startsAt,
+					endsAt: created.endsAt,
+					status: created.status,
+					parentAppointmentId: created.parentAppointmentId,
+					stageIndex: created.stageIndex,
+					clinicalStage: created.clinicalStage,
+					treatmentPlanId: created.treatmentPlanId ?? undefined,
+					stageId: created.stageId ?? undefined,
+				},
+			});
+		});
+
+		schedulePostCommitRecallSync(request, orgId, {
+			id: created.id,
+			patientId: created.patientId,
+			doctorUserId: created.doctorUserId,
+			reason: input.reason,
+		});
+
+		return { kind: "created" as const, created };
 	};
 
 	const txOutcome = externalCtx
@@ -834,34 +835,31 @@ export const createNextStageAppointmentHandler = async (
 		: await withTenantWriteCtx(orgId, runWrite);
 
 	if (txOutcome.kind === "missing_parent_id") {
-		return reply.code(400).send({
+		throw new AppointmentRouteOutcomeError(400, {
 			code: "AppointmentValidationError",
 			message: "Не указан ID родительского приёма",
 		});
 	}
 	if (txOutcome.kind === "parent_not_found") {
-		return reply.code(404).send({
+		throw new AppointmentRouteOutcomeError(404, {
 			code: "AppointmentNotFound",
 			message: "Родительский приём не найден",
 		});
 	}
 	if (txOutcome.kind === "validation_error") {
-		return reply.code(400).send({
+		throw new AppointmentRouteOutcomeError(400, {
 			code: "AppointmentValidationError",
 			message: appointmentCreateValidationMessage,
 		});
 	}
 	if (txOutcome.kind === "lab_conflict") {
-		return reply.code(409).send({
+		throw new AppointmentRouteOutcomeError(409, {
 			code: "AppointmentLabOrderConflict",
 			conflictType: "lab_order_not_ready",
 			message: `Заказ-наряд ЗТЛ еще не готов: плановый срок сдачи ${txOutcome.dueRu}. Выберите время позже готовности или подтвердите приём с наложением.`,
 			suggestedStartsAt: txOutcome.dueIso,
 			orderId: txOutcome.orderId,
 		});
-	}
-	if (txOutcome.kind === "rejected") {
-		return sendAppointmentRejection(reply, txOutcome.rejection);
 	}
 
 	const dashboard = await fetchDashboardAfterNextStage(
@@ -915,6 +913,7 @@ export async function registerAppointmentsRoutes(app: FastifyInstance) {
 		permission: "schedule.write",
 		authOptions,
 		idempotency: "required_header",
+		onHandlerError: handleAppointmentMutationError,
 		handler: async ({ organizationId, tx, request, reply }) =>
 			createAppointmentHandler(request, reply, { organizationId, tx }),
 	});
@@ -924,6 +923,7 @@ export async function registerAppointmentsRoutes(app: FastifyInstance) {
 		permission: "schedule.write",
 		authOptions,
 		idempotency: "required_header",
+		onHandlerError: handleAppointmentMutationError,
 		handler: async ({ organizationId, tx, request, reply }) =>
 			createNextStageAppointmentHandler(request, reply, { organizationId, tx }),
 	});
@@ -933,9 +933,14 @@ export async function registerAppointmentsRoutes(app: FastifyInstance) {
 		permission: "schedule.write",
 		authOptions,
 		idempotency: "required_header",
+		onHandlerError: handleAppointmentMutationError,
 		handler: async ({ organizationId, tx, request, reply }) =>
 			updateAppointmentHandler(request, reply, { organizationId, tx }),
 	});
 
-	registerAppointmentStatusRoutes(app, updateAppointmentHandler);
+	registerAppointmentStatusRoutes(
+		app,
+		updateAppointmentHandler,
+		handleAppointmentMutationError,
+	);
 }

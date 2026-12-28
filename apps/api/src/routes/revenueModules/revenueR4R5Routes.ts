@@ -240,25 +240,26 @@ export async function registerRevenueR4R5Routes(
 		permission: { anyOf: ["clinical.write", "schedule.write"] },
 		idempotency: "required_header",
 		bodySchema: createClinicalHandoffBodySchema,
-		handler: async ({ organizationId, tx, body, reply }) => {
-			try {
-				const handoff = await createClinicalHandoffInTx(tx, organizationId, body);
-				return reply.code(201).send({ ok: true, handoff });
-			} catch (err) {
-				if (err instanceof GrowthLoopDomainError) {
-					return reply.code(err.statusCode).send({
-						error: err.code,
-						message: err.message,
-					});
-				}
-				if (err instanceof Error && err.message === "SOLO_DOCTOR_HANDOFFS_DISABLED") {
-					return reply.code(403).send({
-						error: "SoloDoctorModeRestriction",
-						message: "Межврачебные эстафеты недоступны в режиме соло-практики",
-					});
-				}
-				throw err;
+		onHandlerError: (err, reply) => {
+			if (err instanceof GrowthLoopDomainError) {
+				reply.code(err.statusCode).send({
+					error: err.code,
+					message: err.message,
+				});
+				return true;
 			}
+			if (err instanceof Error && err.message === "SOLO_DOCTOR_HANDOFFS_DISABLED") {
+				reply.code(403).send({
+					error: "SoloDoctorModeRestriction",
+					message: "Межврачебные эстафеты недоступны в режиме соло-практики",
+				});
+				return true;
+			}
+			return false;
+		},
+		handler: async ({ organizationId, tx, body, reply }) => {
+			const handoff = await createClinicalHandoffInTx(tx, organizationId, body);
+			return reply.code(201).send({ ok: true, handoff });
 		},
 	});
 

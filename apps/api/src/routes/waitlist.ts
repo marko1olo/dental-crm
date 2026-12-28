@@ -6,10 +6,11 @@ import {
 	waitlistUpdateSchema,
 } from "@dental/shared";
 import { and, desc, eq, ilike, inArray, or } from "drizzle-orm";
-import type { FastifyInstance } from "fastify";
+import type { FastifyInstance, FastifyReply } from "fastify";
 import { defineTenantMutation, defineTenantQuery } from "../core/routeFactories.js";
 import { onTenantTxCommit, withSavepoint } from "../db/rls.js";
 import { appointmentWaitlists, organizations, patients, users } from "../db/schema.js";
+import { safeLogError } from "../observability/logger.js";
 import { wsBroker } from "../services/websocketBroker.js";
 import { createCrmLeadFromPublicIntake } from "./publicBooking/bookingModules/publicBookingMutations.js";
 import { normalizePhoneDigits } from "./publicBooking/slotAvailabilityEngine.js";
@@ -17,6 +18,36 @@ import {
 	applyDlpMaskingToPatientPhoneItems,
 	resolveListPhoneMasking,
 } from "../services/sec6/index.js";
+
+class WaitlistDomainError extends Error {
+	readonly statusCode: number;
+	readonly code: string;
+
+	constructor(statusCode: number, code: string, message: string) {
+		super(message);
+		this.name = "WaitlistDomainError";
+		this.statusCode = statusCode;
+		this.code = code;
+	}
+}
+
+function makeWaitlistMutationErrorHandler(fallbackMessage: string) {
+	return (err: unknown, reply: FastifyReply): boolean => {
+		if (err instanceof WaitlistDomainError) {
+			reply.code(err.statusCode).send({
+				error: err.code,
+				message: err.message,
+			});
+			return true;
+		}
+		reply.request.log.error({ err: safeLogError(err) }, fallbackMessage);
+		reply.status(500).send({
+			error: "InternalServerError",
+			message: fallbackMessage,
+		});
+		return true;
+	};
+}
 
 function extractWaitlistMetadata(preferredTimeRanges: unknown): {
 	notes: string;
@@ -135,8 +166,10 @@ export async function registerWaitlistRoutes(
 				const maskPhones = await resolveListPhoneMasking(orgId, principal, tx);
 				return applyDlpMaskingToPatientPhoneItems(mapped, maskPhones);
 			} catch (error: unknown) {
-				const msg = error instanceof Error ? error.message : String(error);
-				request.log.error({ error: msg }, "Ошибка при получении записей листа ожидания");
+				request.log.error(
+					{ err: safeLogError(error) },
+					"Ошибка при получении записей листа ожидания",
+				);
 				reply.status(500);
 				return {
 					error: "InternalServerError",
@@ -156,224 +189,217 @@ export async function registerWaitlistRoutes(
 		permission: "schedule.write",
 		authOptions,
 		idempotency: "optional_header",
-		handler: async ({ tx, organizationId: orgId, request, reply }) => {
-			try {
-				const parsed = waitlistCreateSchema.safeParse(request.body);
-				if (!parsed.success) {
-					reply.code(400);
-					return {
-						error: "ValidationError",
-						message: "Проверьте корректность введенных данных листа ожидания.",
-					};
-				}
+		onHandlerError: makeWaitlistMutationErrorHandler(
+			"Ошибка при добавлении пациента в лист ожидания.",
+		),
+		handler: async ({ tx, organizationId: orgId, request }) => {
+			const parsed = waitlistCreateSchema.safeParse(request.body);
+			if (!parsed.success) {
+				throw new WaitlistDomainError(
+					400,
+					"ValidationError",
+					"Проверьте корректность введенных данных листа ожидания.",
+				);
+			}
 
-				const data = parsed.data;
-				const rawPhone = data.patientPhone?.trim();
-				const normalizedPhone = rawPhone ? (normalizePhone(rawPhone) ?? rawPhone) : undefined;
-				const phoneDigits = rawPhone ? normalizePhoneDigits(rawPhone) : "";
-				const cleanName = data.patientName?.trim();
+			const data = parsed.data;
+			const rawPhone = data.patientPhone?.trim();
+			const normalizedPhone = rawPhone ? (normalizePhone(rawPhone) ?? rawPhone) : undefined;
+			const phoneDigits = rawPhone ? normalizePhoneDigits(rawPhone) : "";
+			const cleanName = data.patientName?.trim();
 
-				let patient: typeof patients.$inferSelect | undefined;
-
-				// 1. Поиск по валидному patientId
-				if (data.patientId && /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(data.patientId)) {
-					const [found] = await tx
-						.select()
-						.from(patients)
-						.where(
-							and(
-								eq(patients.id, data.patientId),
-								eq(patients.organizationId, orgId),
-							),
-						)
-						.limit(1);
-					patient = found;
-				}
-
-				// 2. Если patientId пустой или не найден — пробуем найти по нормализованному телефону в организации
-				if (!patient && rawPhone && rawPhone.length > 0) {
-					const last10 = phoneDigits.length >= 10 ? phoneDigits.slice(-10) : "";
-					const phoneConds = [
-						eq(patients.phone, rawPhone),
-						...(normalizedPhone && normalizedPhone !== rawPhone ? [eq(patients.phone, normalizedPhone)] : []),
-						...(phoneDigits.length >= 5 ? [eq(patients.phone, phoneDigits)] : []),
-						...(last10 ? [ilike(patients.phone, `%${last10}%`)] : []),
-					];
-					const candidatesByPhone = await tx
-						.select()
-						.from(patients)
-						.where(
-							and(
-								eq(patients.organizationId, orgId),
-								or(...phoneConds),
-							),
-						)
-						.limit(10);
-					patient =
-						candidatesByPhone.find((c) => {
-							const cDigits = normalizePhoneDigits(c.phone ?? "");
-							return phoneDigits.length >= 10 && cDigits.length >= 10
-								? cDigits.slice(-10) === phoneDigits.slice(-10)
-								: c.phone === rawPhone || c.phone === normalizedPhone;
-						}) ?? candidatesByPhone[0];
-				}
-
-				// 3. Если всё ещё не найден, но указано имя — создаем легкого пациента-кандидата (Lightweight Patient)
-				if (!patient && cleanName && cleanName.length > 0) {
-					const [newPatient] = await tx
-						.insert(patients)
-						.values({
-							organizationId: orgId,
-							fullName: cleanName,
-							phone: normalizedPhone || null,
-						})
-						.returning();
-					patient = newPatient;
-				}
-
-				if (!patient) {
-					reply.code(400);
-					return {
-						error: "PatientRequired",
-						message: "Необходимо выбрать пациента или указать ФИО для добавления в лист ожидания.",
-					};
-				}
-
-				if (data.preferredDoctorId) {
-					const [doctor] = await tx
-						.select({ id: users.id })
-						.from(users)
-						.where(
-							and(
-								eq(users.id, data.preferredDoctorId),
-								eq(users.organizationId, orgId),
-							),
-						)
-						.limit(1);
-					if (!doctor) {
-						reply.code(404);
-						return {
-							error: "DoctorNotFound",
-							message: "Выбранный врач не найден в вашей клинике.",
-						};
-					}
-				}
-
-				const normalizedTimeRanges =
-					data.preferredTimeRanges && data.preferredTimeRanges.length > 0
-						? data.preferredTimeRanges.map((tr, index) =>
-								index === 0
-									? {
-											...tr,
-											...(data.notes !== undefined && !tr.notes
-												? { notes: data.notes }
-												: {}),
-											...(data.urgency !== undefined && !tr.urgency
-												? { urgency: data.urgency }
-												: {}),
-											...(data.treatmentCategory !== undefined &&
-											!tr.treatmentCategory
-												? { treatmentCategory: data.treatmentCategory }
-												: {}),
-										}
-									: tr,
-							)
-						: data.notes || data.urgency || data.treatmentCategory
-							? [
-									{
-										day: "Любой",
-										slot: "any",
-										...(data.notes ? { notes: data.notes } : {}),
-										...(data.urgency ? { urgency: data.urgency } : {}),
-										...(data.treatmentCategory
-											? { treatmentCategory: data.treatmentCategory }
-											: {}),
-									},
-								]
-							: [];
-
-				const [newItem] = await tx
-					.insert(appointmentWaitlists)
-					.values({
-						organizationId: orgId,
-						patientId: patient.id,
-						patientName: patient.fullName,
-						patientPhone: patient.phone,
-						preferredDoctorId: data.preferredDoctorId ?? null,
-						priorityLevel: data.priorityLevel,
-						preferredTimeRanges: normalizedTimeRanges,
-						status: "active",
-					})
-					.returning();
-
-				if (!newItem) {
-					reply.code(500);
-					return {
-						error: "WaitlistNotSaved",
-						message:
-							"Пациент не добавлен в лист ожидания: сервер не сохранил запись. Проверьте данные и повторите; если снова не выйдет — сообщите администратору клиники.",
-					};
-				}
-
-				const meta = extractWaitlistMetadata(newItem.preferredTimeRanges);
-				const responseItem = {
-					...newItem,
-					patientName: patient.fullName,
-					patientPhone: patient.phone,
-					notes: meta.notes,
-					...(meta.urgency ? { urgency: meta.urgency } : {}),
-					...(meta.treatmentCategory
-						? { treatmentCategory: meta.treatmentCategory }
-						: {}),
-				};
-
-				// Create CRM Lead for the waitlist addition in SAVEPOINT (gated off in solo_doctor)
-				try {
-					const [orgMeta] = await tx
-						.select({ clinicMode: organizations.clinicMode })
-						.from(organizations)
-						.where(eq(organizations.id, orgId))
-						.limit(1);
-					if (orgMeta?.clinicMode !== "solo_doctor") {
-						const patientFullName = patient.fullName;
-						const patientPhone = patient.phone || "";
-						await withSavepoint(tx, (spTx) =>
-							createCrmLeadFromPublicIntake(spTx, {
-								organizationId: orgId,
-								patientId: patient.id,
-								patientName: patientFullName,
-								patientPhone,
-								source: "waitlist",
-								receiptStatus: "WAITLIST",
-								comment: `Лист ожидания: ${meta.notes || ""}`.trim(),
-								doctorId: data.preferredDoctorId || undefined,
-							}),
-						);
-					}
-				} catch (leadErr: unknown) {
-					request.log.warn(
-						{ err: leadErr, orgId, waitlistId: newItem.id },
-						"[waitlist] Не удалось создать CRM-лид для записи листа ожидания",
+			// Проверяем врача ДО возможного создания лёгкого пациента-кандидата.
+			if (data.preferredDoctorId) {
+				const [doctor] = await tx
+					.select({ id: users.id })
+					.from(users)
+					.where(
+						and(
+							eq(users.id, data.preferredDoctorId),
+							eq(users.organizationId, orgId),
+						),
+					)
+					.limit(1);
+				if (!doctor) {
+					throw new WaitlistDomainError(
+						404,
+						"DoctorNotFound",
+						"Выбранный врач не найден в вашей клинике.",
 					);
 				}
-
-				onTenantTxCommit(() => {
-					wsBroker.broadcastToOrganization(orgId, {
-						type: "WAITLIST_UPDATED",
-						payload: responseItem,
-					});
-				});
-
-				return responseItem;
-			} catch (error: unknown) {
-				const msg = error instanceof Error ? error.message : String(error);
-				request.log.error({ error: msg }, "Ошибка при добавлении пациента в лист ожидания");
-				reply.status(500);
-				return {
-					error: "InternalServerError",
-					message: "Ошибка при добавлении пациента в лист ожидания.",
-				};
 			}
+
+			let patient: typeof patients.$inferSelect | undefined;
+
+			// 1. Поиск по валидному patientId
+			if (data.patientId && /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(data.patientId)) {
+				const [found] = await tx
+					.select()
+					.from(patients)
+					.where(
+						and(
+							eq(patients.id, data.patientId),
+							eq(patients.organizationId, orgId),
+						),
+					)
+					.limit(1);
+				patient = found;
+			}
+
+			// 2. Если patientId пустой или не найден — пробуем найти по нормализованному телефону в организации
+			if (!patient && rawPhone && rawPhone.length > 0) {
+				const last10 = phoneDigits.length >= 10 ? phoneDigits.slice(-10) : "";
+				const phoneConds = [
+					eq(patients.phone, rawPhone),
+					...(normalizedPhone && normalizedPhone !== rawPhone ? [eq(patients.phone, normalizedPhone)] : []),
+					...(phoneDigits.length >= 5 ? [eq(patients.phone, phoneDigits)] : []),
+					...(last10 ? [ilike(patients.phone, `%${last10}%`)] : []),
+				];
+				const candidatesByPhone = await tx
+					.select()
+					.from(patients)
+					.where(
+						and(
+							eq(patients.organizationId, orgId),
+							or(...phoneConds),
+						),
+					)
+					.limit(10);
+				patient =
+					candidatesByPhone.find((c) => {
+						const cDigits = normalizePhoneDigits(c.phone ?? "");
+						return phoneDigits.length >= 10 && cDigits.length >= 10
+							? cDigits.slice(-10) === phoneDigits.slice(-10)
+							: c.phone === rawPhone || c.phone === normalizedPhone;
+					}) ?? candidatesByPhone[0];
+			}
+
+			// 3. Если всё ещё не найден, но указано имя — создаем легкого пациента-кандидата (Lightweight Patient)
+			if (!patient && cleanName && cleanName.length > 0) {
+				const [newPatient] = await tx
+					.insert(patients)
+					.values({
+						organizationId: orgId,
+						fullName: cleanName,
+						phone: normalizedPhone || null,
+					})
+					.returning();
+				patient = newPatient;
+			}
+
+			if (!patient) {
+				throw new WaitlistDomainError(
+					400,
+					"PatientRequired",
+					"Необходимо выбрать пациента или указать ФИО для добавления в лист ожидания.",
+				);
+			}
+
+			const normalizedTimeRanges =
+				data.preferredTimeRanges && data.preferredTimeRanges.length > 0
+					? data.preferredTimeRanges.map((tr, index) =>
+							index === 0
+								? {
+										...tr,
+										...(data.notes !== undefined && !tr.notes
+											? { notes: data.notes }
+											: {}),
+										...(data.urgency !== undefined && !tr.urgency
+											? { urgency: data.urgency }
+											: {}),
+										...(data.treatmentCategory !== undefined &&
+										!tr.treatmentCategory
+											? { treatmentCategory: data.treatmentCategory }
+											: {}),
+									}
+								: tr,
+						)
+					: data.notes || data.urgency || data.treatmentCategory
+						? [
+								{
+									day: "Любой",
+									slot: "any",
+									...(data.notes ? { notes: data.notes } : {}),
+									...(data.urgency ? { urgency: data.urgency } : {}),
+									...(data.treatmentCategory
+										? { treatmentCategory: data.treatmentCategory }
+										: {}),
+								},
+							]
+						: [];
+
+			const [newItem] = await tx
+				.insert(appointmentWaitlists)
+				.values({
+					organizationId: orgId,
+					patientId: patient.id,
+					patientName: patient.fullName,
+					patientPhone: patient.phone,
+					preferredDoctorId: data.preferredDoctorId ?? null,
+					priorityLevel: data.priorityLevel,
+					preferredTimeRanges: normalizedTimeRanges,
+					status: "active",
+				})
+				.returning();
+
+			if (!newItem) {
+				throw new WaitlistDomainError(
+					500,
+					"WaitlistNotSaved",
+					"Пациент не добавлен в лист ожидания: сервер не сохранил запись. Проверьте данные и повторите; если снова не выйдет — сообщите администратору клиники.",
+				);
+			}
+
+			const meta = extractWaitlistMetadata(newItem.preferredTimeRanges);
+			const responseItem = {
+				...newItem,
+				patientName: patient.fullName,
+				patientPhone: patient.phone,
+				notes: meta.notes,
+				...(meta.urgency ? { urgency: meta.urgency } : {}),
+				...(meta.treatmentCategory
+					? { treatmentCategory: meta.treatmentCategory }
+					: {}),
+			};
+
+			// Create CRM Lead for the waitlist addition in SAVEPOINT (gated off in solo_doctor)
+			try {
+				const [orgMeta] = await tx
+					.select({ clinicMode: organizations.clinicMode })
+					.from(organizations)
+					.where(eq(organizations.id, orgId))
+					.limit(1);
+				if (orgMeta?.clinicMode !== "solo_doctor") {
+					const patientFullName = patient.fullName;
+					const patientPhone = patient.phone || "";
+					await withSavepoint(tx, (spTx) =>
+						createCrmLeadFromPublicIntake(spTx, {
+							organizationId: orgId,
+							patientId: patient.id,
+							patientName: patientFullName,
+							patientPhone,
+							source: "waitlist",
+							receiptStatus: "WAITLIST",
+							comment: `Лист ожидания: ${meta.notes || ""}`.trim(),
+							doctorId: data.preferredDoctorId || undefined,
+						}),
+					);
+				}
+			} catch (leadErr: unknown) {
+				request.log.warn(
+					{ err: leadErr, orgId, waitlistId: newItem.id },
+					"[waitlist] Не удалось создать CRM-лид для записи листа ожидания",
+				);
+			}
+
+			onTenantTxCommit(() => {
+				wsBroker.broadcastToOrganization(orgId, {
+					type: "WAITLIST_UPDATED",
+					payload: responseItem,
+				});
+			});
+
+			return responseItem;
 		},
 	});
 
@@ -387,122 +413,115 @@ export async function registerWaitlistRoutes(
 		permission: "schedule.write",
 		authOptions,
 		idempotency: "exempt_idempotent_put_or_delete",
-		handler: async ({ tx, organizationId: orgId, request, reply }) => {
-			try {
-				const parsedParams = waitlistParamsSchema.safeParse(request.params);
-				if (!parsedParams.success) {
-					reply.code(400);
-					return {
-						error: "ValidationError",
-						message: "Некорректный ID записи листа ожидания.",
-					};
-				}
-				const { id } = parsedParams.data;
+		onHandlerError: makeWaitlistMutationErrorHandler(
+			"Ошибка при обновлении записи листа ожидания.",
+		),
+		handler: async ({ tx, organizationId: orgId, request }) => {
+			const parsedParams = waitlistParamsSchema.safeParse(request.params);
+			if (!parsedParams.success) {
+				throw new WaitlistDomainError(
+					400,
+					"ValidationError",
+					"Некорректный ID записи листа ожидания.",
+				);
+			}
+			const { id } = parsedParams.data;
 
-				const parsed = waitlistUpdateSchema.safeParse(request.body);
-				if (!parsed.success) {
-					reply.code(400);
-					return {
-						error: "ValidationError",
-						message: "Проверьте параметры обновления листа ожидания.",
-					};
-				}
+			const parsed = waitlistUpdateSchema.safeParse(request.body);
+			if (!parsed.success) {
+				throw new WaitlistDomainError(
+					400,
+					"ValidationError",
+					"Проверьте параметры обновления листа ожидания.",
+				);
+			}
 
-				const { notes, urgency, treatmentCategory, preferredTimeRanges, ...restUpdate } = parsed.data;
+			const { notes, urgency, treatmentCategory, preferredTimeRanges, ...restUpdate } = parsed.data;
 
-				if (restUpdate.preferredDoctorId) {
-					const [doctor] = await tx
-						.select({ id: users.id })
-						.from(users)
-						.where(
-							and(
-								eq(users.id, restUpdate.preferredDoctorId),
-								eq(users.organizationId, orgId),
-							),
-						)
-						.limit(1);
-					if (!doctor) {
-						reply.code(404);
-						return {
-							error: "DoctorNotFound",
-							message: "Выбранный врач не найден в вашей клинике.",
-						};
-					}
-				}
-
-				let mergedTimeRanges = preferredTimeRanges;
-				if (
-					mergedTimeRanges &&
-					mergedTimeRanges.length > 0 &&
-					(notes !== undefined || urgency !== undefined || treatmentCategory !== undefined)
-				) {
-					mergedTimeRanges = mergedTimeRanges.map((tr, idx) =>
-						idx === 0
-							? {
-									...tr,
-									...(notes !== undefined && !tr.notes ? { notes } : {}),
-									...(urgency !== undefined && !tr.urgency ? { urgency } : {}),
-									...(treatmentCategory !== undefined && !tr.treatmentCategory
-										? { treatmentCategory }
-										: {}),
-								}
-							: tr,
-					);
-				} else if (
-					!mergedTimeRanges &&
-					(notes !== undefined || urgency !== undefined || treatmentCategory !== undefined)
-				) {
-					mergedTimeRanges = [
-						{
-							day: "Любой",
-							slot: "any",
-							...(notes !== undefined ? { notes } : {}),
-							...(urgency !== undefined ? { urgency } : {}),
-							...(treatmentCategory !== undefined ? { treatmentCategory } : {}),
-						},
-					];
-				}
-
-				const [updated] = await tx
-					.update(appointmentWaitlists)
-					.set({
-						...restUpdate,
-						...(mergedTimeRanges !== undefined ? { preferredTimeRanges: mergedTimeRanges } : {}),
-						updatedAt: new Date(),
-					})
+			if (restUpdate.preferredDoctorId) {
+				const [doctor] = await tx
+					.select({ id: users.id })
+					.from(users)
 					.where(
 						and(
-							eq(appointmentWaitlists.id, id),
-							eq(appointmentWaitlists.organizationId, orgId),
+							eq(users.id, restUpdate.preferredDoctorId),
+							eq(users.organizationId, orgId),
 						),
 					)
-					.returning();
-
-				if (!updated) {
-					reply.code(404);
-					return {
-						error: "WaitlistItemNotFound",
-						message: "Запись листа ожидания не найдена.",
-					};
+					.limit(1);
+				if (!doctor) {
+					throw new WaitlistDomainError(
+						404,
+						"DoctorNotFound",
+						"Выбранный врач не найден в вашей клинике.",
+					);
 				}
-
-				onTenantTxCommit(() => {
-					wsBroker.broadcastToOrganization(orgId, {
-						type: "WAITLIST_UPDATED",
-						payload: updated,
-					});
-				});
-
-				return updated;
-			} catch (error: unknown) {
-				const msg = error instanceof Error ? error.message : String(error);
-				request.log.error({ error: msg }, "Ошибка при обновлении записи листа ожидания");
-				reply.status(500);
-				return {
-					error: "InternalServerError",
-					message: "Ошибка при обновлении записи листа ожидания.",
-				};
 			}
+
+			let mergedTimeRanges = preferredTimeRanges;
+			if (
+				mergedTimeRanges &&
+				mergedTimeRanges.length > 0 &&
+				(notes !== undefined || urgency !== undefined || treatmentCategory !== undefined)
+			) {
+				mergedTimeRanges = mergedTimeRanges.map((tr, idx) =>
+					idx === 0
+						? {
+								...tr,
+								...(notes !== undefined && !tr.notes ? { notes } : {}),
+								...(urgency !== undefined && !tr.urgency ? { urgency } : {}),
+								...(treatmentCategory !== undefined && !tr.treatmentCategory
+									? { treatmentCategory }
+									: {}),
+							}
+						: tr,
+				);
+			} else if (
+				!mergedTimeRanges &&
+				(notes !== undefined || urgency !== undefined || treatmentCategory !== undefined)
+			) {
+				mergedTimeRanges = [
+					{
+						day: "Любой",
+						slot: "any",
+						...(notes !== undefined ? { notes } : {}),
+						...(urgency !== undefined ? { urgency } : {}),
+						...(treatmentCategory !== undefined ? { treatmentCategory } : {}),
+					},
+				];
+			}
+
+			const [updated] = await tx
+				.update(appointmentWaitlists)
+				.set({
+					...restUpdate,
+					...(mergedTimeRanges !== undefined ? { preferredTimeRanges: mergedTimeRanges } : {}),
+					updatedAt: new Date(),
+				})
+				.where(
+					and(
+						eq(appointmentWaitlists.id, id),
+						eq(appointmentWaitlists.organizationId, orgId),
+					),
+				)
+				.returning();
+
+			if (!updated) {
+				throw new WaitlistDomainError(
+					404,
+					"WaitlistItemNotFound",
+					"Запись листа ожидания не найдена.",
+				);
+			}
+
+			onTenantTxCommit(() => {
+				wsBroker.broadcastToOrganization(orgId, {
+					type: "WAITLIST_UPDATED",
+					payload: updated,
+				});
+			});
+
+			return updated;
 		},
 	});
 
@@ -516,66 +535,59 @@ export async function registerWaitlistRoutes(
 		permission: "schedule.write",
 		authOptions,
 		idempotency: "optional_header",
-		handler: async ({ tx, organizationId: orgId, request, reply }) => {
-			try {
-				const parsedParams = waitlistParamsSchema.safeParse(request.params);
-				if (!parsedParams.success) {
-					reply.code(400);
-					return {
-						error: "ValidationError",
-						message: "Некорректный ID записи листа ожидания.",
-					};
-				}
-				const { id } = parsedParams.data;
-
-				const parsed = waitlistStatusSchema.safeParse(request.body);
-				if (!parsed.success) {
-					reply.code(400);
-					return {
-						error: "ValidationError",
-						message: "Некорректный статус записи листа ожидания.",
-					};
-				}
-
-				const [updated] = await tx
-					.update(appointmentWaitlists)
-					.set({
-						status: parsed.data.status,
-						updatedAt: new Date(),
-					})
-					.where(
-						and(
-							eq(appointmentWaitlists.id, id),
-							eq(appointmentWaitlists.organizationId, orgId),
-						),
-					)
-					.returning();
-
-				if (!updated) {
-					reply.code(404);
-					return {
-						error: "WaitlistItemNotFound",
-						message: "Запись листа ожидания не найдена.",
-					};
-				}
-
-				onTenantTxCommit(() => {
-					wsBroker.broadcastToOrganization(orgId, {
-						type: "WAITLIST_UPDATED",
-						payload: updated,
-					});
-				});
-
-				return updated;
-			} catch (error: unknown) {
-				const msg = error instanceof Error ? error.message : String(error);
-				request.log.error({ error: msg }, "Ошибка при обновлении статуса листа ожидания");
-				reply.status(500);
-				return {
-					error: "InternalServerError",
-					message: "Ошибка при обновлении статуса листа ожидания.",
-				};
+		onHandlerError: makeWaitlistMutationErrorHandler(
+			"Ошибка при обновлении статуса листа ожидания.",
+		),
+		handler: async ({ tx, organizationId: orgId, request }) => {
+			const parsedParams = waitlistParamsSchema.safeParse(request.params);
+			if (!parsedParams.success) {
+				throw new WaitlistDomainError(
+					400,
+					"ValidationError",
+					"Некорректный ID записи листа ожидания.",
+				);
 			}
+			const { id } = parsedParams.data;
+
+			const parsed = waitlistStatusSchema.safeParse(request.body);
+			if (!parsed.success) {
+				throw new WaitlistDomainError(
+					400,
+					"ValidationError",
+					"Некорректный статус записи листа ожидания.",
+				);
+			}
+
+			const [updated] = await tx
+				.update(appointmentWaitlists)
+				.set({
+					status: parsed.data.status,
+					updatedAt: new Date(),
+				})
+				.where(
+					and(
+						eq(appointmentWaitlists.id, id),
+						eq(appointmentWaitlists.organizationId, orgId),
+					),
+				)
+				.returning();
+
+			if (!updated) {
+				throw new WaitlistDomainError(
+					404,
+					"WaitlistItemNotFound",
+					"Запись листа ожидания не найдена.",
+				);
+			}
+
+			onTenantTxCommit(() => {
+				wsBroker.broadcastToOrganization(orgId, {
+					type: "WAITLIST_UPDATED",
+					payload: updated,
+				});
+			});
+
+			return updated;
 		},
 	});
 
@@ -589,53 +601,46 @@ export async function registerWaitlistRoutes(
 		permission: "schedule.write",
 		authOptions,
 		idempotency: "exempt_idempotent_put_or_delete",
-		handler: async ({ tx, organizationId: orgId, request, reply }) => {
-			try {
-				const parsedParams = waitlistParamsSchema.safeParse(request.params);
-				if (!parsedParams.success) {
-					reply.code(400);
-					return {
-						error: "ValidationError",
-						message: "Некорректный ID записи листа ожидания.",
-					};
-				}
-				const { id } = parsedParams.data;
-
-				const [deleted] = await tx
-					.delete(appointmentWaitlists)
-					.where(
-						and(
-							eq(appointmentWaitlists.id, id),
-							eq(appointmentWaitlists.organizationId, orgId),
-						),
-					)
-					.returning();
-
-				if (!deleted) {
-					reply.code(404);
-					return {
-						error: "WaitlistItemNotFound",
-						message: "Запись листа ожидания не найдена.",
-					};
-				}
-
-				onTenantTxCommit(() => {
-					wsBroker.broadcastToOrganization(orgId, {
-						type: "WAITLIST_DELETED",
-						payload: { id },
-					});
-				});
-
-				return { success: true };
-			} catch (error: unknown) {
-				const msg = error instanceof Error ? error.message : String(error);
-				request.log.error({ error: msg }, "Ошибка при удалении записи листа ожидания");
-				reply.status(500);
-				return {
-					error: "InternalServerError",
-					message: "Ошибка при удалении записи листа ожидания.",
-				};
+		onHandlerError: makeWaitlistMutationErrorHandler(
+			"Ошибка при удалении записи листа ожидания.",
+		),
+		handler: async ({ tx, organizationId: orgId, request }) => {
+			const parsedParams = waitlistParamsSchema.safeParse(request.params);
+			if (!parsedParams.success) {
+				throw new WaitlistDomainError(
+					400,
+					"ValidationError",
+					"Некорректный ID записи листа ожидания.",
+				);
 			}
+			const { id } = parsedParams.data;
+
+			const [deleted] = await tx
+				.delete(appointmentWaitlists)
+				.where(
+					and(
+						eq(appointmentWaitlists.id, id),
+						eq(appointmentWaitlists.organizationId, orgId),
+					),
+				)
+				.returning();
+
+			if (!deleted) {
+				throw new WaitlistDomainError(
+					404,
+					"WaitlistItemNotFound",
+					"Запись листа ожидания не найдена.",
+				);
+			}
+
+			onTenantTxCommit(() => {
+				wsBroker.broadcastToOrganization(orgId, {
+					type: "WAITLIST_DELETED",
+					payload: { id },
+				});
+			});
+
+			return { success: true };
 		},
 	});
 }

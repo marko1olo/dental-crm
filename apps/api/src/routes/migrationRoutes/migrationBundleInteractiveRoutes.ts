@@ -19,15 +19,19 @@ import {
 	bundleSpecUpdateBodySchema,
 	migrationBundleIdParamsSchema,
 } from "@dental/shared";
-import type { FastifyInstance } from "fastify";
+import type { FastifyInstance, FastifyReply } from "fastify";
 import { z } from "zod";
 import {
 	defineStreamRoute,
 	defineTenantMutation,
 	defineTenantQuery,
 } from "../../core/routeFactories.js";
-import { getMigrationBundleDetail } from "../../migration/bundleEngine.js";
 import {
+	MigrationBundleNotFoundError,
+	getMigrationBundleDetail,
+} from "../../migration/bundleEngine.js";
+import {
+	MigrationBundleValidationError,
 	clarifyMigrationBundle,
 	listBundleQuarantine,
 	probeMigrationBundle,
@@ -44,7 +48,38 @@ import {
 } from "../../migration/reconcile.js";
 import { VENDOR_PROFILES } from "../../migration/vendorProfiles/profiles/allProfiles.js";
 import { safeLogError } from "../../observability/logger.js";
-import { errorMessageOf } from "./migrationTypesAndHelpers.js";
+
+function handleBundleInteractiveError(
+	err: unknown,
+	reply: FastifyReply,
+	validationErrorCode: string,
+	logLabel: string,
+	bundleId?: string | undefined,
+): boolean {
+	if (err instanceof MigrationBundleNotFoundError) {
+		reply.request.log.warn(
+			{ err: safeLogError(err), ...(bundleId ? { bundleId } : {}) },
+			logLabel,
+		);
+		reply.code(404).send({
+			error: "MigrationBundleNotFound",
+			message: err.message,
+		});
+		return true;
+	}
+	if (err instanceof MigrationBundleValidationError) {
+		reply.request.log.warn(
+			{ err: safeLogError(err), ...(bundleId ? { bundleId } : {}) },
+			logLabel,
+		);
+		reply.code(400).send({
+			error: validationErrorCode,
+			message: err.message,
+		});
+		return true;
+	}
+	return false;
+}
 
 const MIGRATION_READ_AUTH_OPTIONS = {
 	allowClinicTokenWithoutStaff: true,
@@ -108,17 +143,18 @@ export async function registerMigrationBundleInteractiveRoutes(
 				});
 				return reply.code(200).send(result);
 			} catch (error) {
-				const msg = errorMessageOf(error);
-				const statusCode = msg.includes("не найден") ? 404 : 400;
-				request.log.warn(
-					{ err: safeLogError(error), bundleId: params.bundleId },
-					"[migrationBundleInteractiveRoutes] Bundle probe failed",
-				);
-				return reply.code(statusCode).send({
-					error:
-						statusCode === 404 ? "MigrationBundleNotFound" : "BundleProbeError",
-					message: msg,
-				});
+				if (
+					handleBundleInteractiveError(
+						error,
+						reply,
+						"BundleProbeError",
+						"[migrationBundleInteractiveRoutes] Bundle probe failed",
+						params.bundleId,
+					)
+				) {
+					return reply;
+				}
+				throw error;
 			}
 		},
 	});
@@ -130,36 +166,27 @@ export async function registerMigrationBundleInteractiveRoutes(
 		authOptions: MIGRATION_WRITE_AUTH_OPTIONS,
 		paramsSchema: migrationBundleIdParamsSchema,
 		bodySchema: bundleClarifyBodySchema,
-		handler: async ({ tx, organizationId, params, body, request, reply }) => {
+		onHandlerError: (err, reply) =>
+			handleBundleInteractiveError(
+				err,
+				reply,
+				"BundleClarifyError",
+				"[migrationBundleInteractiveRoutes] Bundle clarify failed",
+			),
+		handler: async ({ tx, organizationId, params, body, reply }) => {
 			if (!organizationId) {
 				return reply.code(401).send({
 					error: "AuthRequired",
 					message: "Требуется контекст клиники.",
 				});
 			}
-			try {
-				const result = await clarifyMigrationBundle({
-					bundleId: params.bundleId,
-					organizationId,
-					answer: body.answer,
-					tx,
-				});
-				return reply.code(200).send(result);
-			} catch (error) {
-				const msg = errorMessageOf(error);
-				const statusCode = msg.includes("не найден") ? 404 : 400;
-				request.log.warn(
-					{ err: safeLogError(error), bundleId: params.bundleId },
-					"[migrationBundleInteractiveRoutes] Bundle clarify failed",
-				);
-				return reply.code(statusCode).send({
-					error:
-						statusCode === 404
-							? "MigrationBundleNotFound"
-							: "BundleClarifyError",
-					message: msg,
-				});
-			}
+			const result = await clarifyMigrationBundle({
+				bundleId: params.bundleId,
+				organizationId,
+				answer: body.answer,
+				tx,
+			});
+			return reply.code(200).send(result);
 		},
 	});
 
@@ -170,34 +197,27 @@ export async function registerMigrationBundleInteractiveRoutes(
 		authOptions: MIGRATION_WRITE_AUTH_OPTIONS,
 		paramsSchema: migrationBundleIdParamsSchema,
 		bodySchema: bundleSpecUpdateBodySchema,
-		handler: async ({ tx, organizationId, params, body, request, reply }) => {
+		onHandlerError: (err, reply) =>
+			handleBundleInteractiveError(
+				err,
+				reply,
+				"BundleSpecError",
+				"[migrationBundleInteractiveRoutes] Bundle spec update failed",
+			),
+		handler: async ({ tx, organizationId, params, body, reply }) => {
 			if (!organizationId) {
 				return reply.code(401).send({
 					error: "AuthRequired",
 					message: "Требуется контекст клиники.",
 				});
 			}
-			try {
-				const result = await updateBundleExpertSpec({
-					bundleId: params.bundleId,
-					organizationId,
-					body,
-					tx,
-				});
-				return reply.code(200).send(result);
-			} catch (error) {
-				const msg = errorMessageOf(error);
-				const statusCode = msg.includes("не найден") ? 404 : 400;
-				request.log.warn(
-					{ err: safeLogError(error), bundleId: params.bundleId },
-					"[migrationBundleInteractiveRoutes] Bundle spec update failed",
-				);
-				return reply.code(statusCode).send({
-					error:
-						statusCode === 404 ? "MigrationBundleNotFound" : "BundleSpecError",
-					message: msg,
-				});
-			}
+			const result = await updateBundleExpertSpec({
+				bundleId: params.bundleId,
+				organizationId,
+				body,
+				tx,
+			});
+			return reply.code(200).send(result);
 		},
 	});
 
@@ -441,35 +461,26 @@ export async function registerMigrationBundleInteractiveRoutes(
 		authOptions: MIGRATION_READ_AUTH_OPTIONS,
 		paramsSchema: migrationBundleIdParamsSchema,
 		querySchema: bundleQuarantineListQuerySchema,
-		handler: async ({ tx, organizationId, params, query, request, reply }) => {
+		onHandlerError: (err, reply) =>
+			handleBundleInteractiveError(
+				err,
+				reply,
+				"BundleQuarantineError",
+				"[migrationBundleInteractiveRoutes] Bundle quarantine list failed",
+			),
+		handler: async ({ tx, organizationId, params, query, reply }) => {
 			if (!organizationId) {
 				return reply.code(401).send({
 					error: "AuthRequired",
 					message: "Требуется контекст клиники.",
 				});
 			}
-			try {
-				return await listBundleQuarantine({
-					bundleId: params.bundleId,
-					organizationId,
-					query,
-					tx,
-				});
-			} catch (error) {
-				const msg = errorMessageOf(error);
-				const statusCode = msg.includes("не найден") ? 404 : 400;
-				request.log.warn(
-					{ err: safeLogError(error), bundleId: params.bundleId },
-					"[migrationBundleInteractiveRoutes] Bundle quarantine list failed",
-				);
-				return reply.code(statusCode).send({
-					error:
-						statusCode === 404
-							? "MigrationBundleNotFound"
-							: "BundleQuarantineError",
-					message: msg,
-				});
-			}
+			return await listBundleQuarantine({
+				bundleId: params.bundleId,
+				organizationId,
+				query,
+				tx,
+			});
 		},
 	});
 
@@ -485,7 +496,6 @@ export async function registerMigrationBundleInteractiveRoutes(
 			principal,
 			params,
 			body,
-			request,
 			reply,
 		}) => {
 			if (!organizationId) {
@@ -503,19 +513,18 @@ export async function registerMigrationBundleInteractiveRoutes(
 				});
 				return reply.code(200).send(result);
 			} catch (error) {
-				const msg = errorMessageOf(error);
-				const statusCode = msg.includes("не найден") ? 404 : 400;
-				request.log.warn(
-					{ err: safeLogError(error), bundleId: params.bundleId },
-					"[migrationBundleInteractiveRoutes] Bundle quarantine resolve failed",
-				);
-				return reply.code(statusCode).send({
-					error:
-						statusCode === 404
-							? "MigrationBundleNotFound"
-							: "BundleQuarantineResolveError",
-					message: msg,
-				});
+				if (
+					handleBundleInteractiveError(
+						error,
+						reply,
+						"BundleQuarantineResolveError",
+						"[migrationBundleInteractiveRoutes] Bundle quarantine resolve failed",
+						params.bundleId,
+					)
+				) {
+					return reply;
+				}
+				throw error;
 			}
 		},
 	});

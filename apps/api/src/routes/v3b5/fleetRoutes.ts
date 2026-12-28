@@ -58,21 +58,23 @@ export async function registerV3B5FleetRoutes(
 		},
 		idempotency: "optional_header",
 		bodySchema: registerFleetNodeSchema,
-		handler: async ({ tx, organizationId, body, reply }) => {
-			try {
-				const node = await registerOrUpdateFleetNodeInTx(
-					tx,
-					organizationId,
-					body,
-				);
-				return { node };
-			} catch (err: unknown) {
-				if (err instanceof FleetAuthError) {
-					reply.code(err.statusCode);
-					return { error: err.errorCode, message: err.message };
-				}
-				throw err;
+		onHandlerError: (err, reply) => {
+			if (err instanceof FleetAuthError) {
+				reply.code(err.statusCode).send({
+					error: err.errorCode,
+					message: err.message,
+				});
+				return true;
 			}
+			return false;
+		},
+		handler: async ({ tx, organizationId, body }) => {
+			const node = await registerOrUpdateFleetNodeInTx(
+				tx,
+				organizationId,
+				body,
+			);
+			return { node };
 		},
 	});
 

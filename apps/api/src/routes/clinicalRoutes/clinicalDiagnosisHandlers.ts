@@ -2,12 +2,25 @@ import type { FastifyInstance, FastifyReply, FastifyRequest } from "fastify";
 import { safeLogError } from "../../observability/logger.js";
 import { z } from "zod";
 import { definePublicRoute, defineTenantMutation, defineTenantQuery } from "../../core/routeFactories.js";
+import { isValidUuid } from "../../plugins/idempotencyModules/idempotencyHeaderParser.js";
 import { evaluateClinicalAccess } from "../../security/medicalSecrecyWarden.js";
 import { recentPatientViewBodySchema } from "./types.js";
 
 const CLINICAL_DIAGNOSIS_AUTH = {
 	requireStaffToken: true,
 } as const;
+
+class ClinicalDiagnosisRouteError extends Error {
+	readonly statusCode: number;
+	readonly code: string;
+
+	constructor(statusCode: number, code: string, message: string) {
+		super(message);
+		this.name = "ClinicalDiagnosisRouteError";
+		this.statusCode = statusCode;
+		this.code = code;
+	}
+}
 
 const catalog804nQuerySchema = z
 	.object({
@@ -120,52 +133,70 @@ export async function registerClinicalDiagnosisRoutes(app: FastifyInstance) {
 		permission: { anyOf: ["clinical.read", "patients.read", "patients.write"] },
 		authOptions: { requireStaffToken: true },
 		idempotency: "required_header",
-		handler: async ({ principal, organizationId, tx, request, reply }) => {
-			try {
-				const userId = principal?.userId;
-				if (!organizationId || !userId) {
-					return reply.status(401).send({
-						error: "Unauthorized",
-						message: "Не удалось определить организацию или идентификатор сотрудника.",
-					});
-				}
-				const parsedBody = recentPatientViewBodySchema.safeParse(
-					request.body ?? {},
-				);
-				if (!parsedBody.success) {
-					return reply.status(400).send({
-						error: "PatientIdRequired",
-						message: "Не указан пациент, карточку которого открыли.",
-					});
-				}
-				const patientId =
-					typeof parsedBody.data.patientId === "string"
-						? parsedBody.data.patientId
-						: "";
-				if (!patientId) {
-					return reply.status(400).send({
-						error: "PatientIdRequired",
-						message: "Не указан пациент, карточку которого открыли.",
-					});
-				}
-				const { recordPatientViewInDb } = await import(
-					"../../db/recentPatientHistoryQuery.js"
-				);
-				const result = await recordPatientViewInDb(organizationId, userId, patientId, tx);
-				if (!result.recorded) {
-					return reply.status(404).send({
-						error: "PatientNotFound",
-						message: "Пациент не найден в этой клинике.",
-					});
-				}
-				return reply.status(200).send({ recorded: true });
-			} catch (error: unknown) {
-				request.log.error({ err: safeLogError(error) }, "Raw DB error sanitized");
-				return reply.status(500).send({
-					error: "InternalServerError",
-					message: "Внутренняя ошибка сервера при записи открытия карточки пациента.",
+		onHandlerError: (err, reply) => {
+			if (err instanceof ClinicalDiagnosisRouteError) {
+				reply.status(err.statusCode).send({
+					error: err.code,
+					message: err.message,
 				});
+				return true;
 			}
+			reply.request.log.error({ err: safeLogError(err) }, "Raw DB error sanitized");
+			reply.status(500).send({
+				error: "InternalServerError",
+				message: "Внутренняя ошибка сервера при записи открытия карточки пациента.",
+			});
+			return true;
+		},
+		handler: async ({ principal, organizationId, tx, request, reply }) => {
+			const userId = principal?.userId;
+			if (!organizationId || !userId) {
+				throw new ClinicalDiagnosisRouteError(
+					401,
+					"Unauthorized",
+					"Не удалось определить организацию или идентификатор сотрудника.",
+				);
+			}
+			const parsedBody = recentPatientViewBodySchema.safeParse(
+				request.body ?? {},
+			);
+			if (!parsedBody.success) {
+				throw new ClinicalDiagnosisRouteError(
+					400,
+					"PatientIdRequired",
+					"Не указан пациент, карточку которого открыли.",
+				);
+			}
+			const patientId =
+				typeof parsedBody.data.patientId === "string"
+					? parsedBody.data.patientId.trim()
+					: "";
+			if (!patientId) {
+				throw new ClinicalDiagnosisRouteError(
+					400,
+					"PatientIdRequired",
+					"Не указан пациент, карточку которого открыли.",
+				);
+			}
+			if (!isValidUuid(patientId)) {
+				throw new ClinicalDiagnosisRouteError(
+					400,
+					"ValidationError",
+					"Идентификатор пациента должен быть корректным UUID.",
+				);
+			}
+			const { recordPatientViewInDb } = await import(
+				"../../db/recentPatientHistoryQuery.js"
+			);
+			const result = await recordPatientViewInDb(organizationId, userId, patientId, tx);
+			if (!result.recorded) {
+				throw new ClinicalDiagnosisRouteError(
+					404,
+					"PatientNotFound",
+					"Пациент не найден в этой клинике.",
+				);
+			}
+			return reply.status(200).send({ recorded: true });
 		},
 	});
 

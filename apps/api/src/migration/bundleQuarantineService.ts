@@ -26,7 +26,20 @@ import {
 	migrationRuns,
 	migrationStagingRecords,
 } from "../db/schema.js";
-import { getMigrationBundleDetail } from "./bundleEngine.js";
+import {
+	MigrationBundleNotFoundError,
+	getMigrationBundleDetail,
+} from "./bundleEngine.js";
+
+export class MigrationBundleValidationError extends Error {
+	readonly statusCode = 400;
+	readonly code = "MIGRATION_BUNDLE_VALIDATION_ERROR";
+
+	constructor(message: string) {
+		super(message);
+		this.name = "MigrationBundleValidationError";
+	}
+}
 import { executeRunPhase, finishRunPhase } from "./phases.js";
 import { transformRow } from "./rowTransform.js";
 
@@ -58,7 +71,7 @@ export async function listBundleQuarantine(input: {
 			tx,
 		);
 		if (!detail) {
-			throw new Error("Пакет миграции не найден.");
+			throw new MigrationBundleNotFoundError("Пакет миграции не найден.");
 		}
 		const runIds = detail.sources
 			.map((s) => s.runId)
@@ -194,13 +207,15 @@ export async function resolveBundleQuarantine(input: {
 		input.organizationId,
 	);
 	if (!detail) {
-		throw new Error("Пакет миграции не найден.");
+		throw new MigrationBundleNotFoundError("Пакет миграции не найден.");
 	}
 	const runIds = detail.sources
 		.map((s) => s.runId)
 		.filter((id): id is string => Boolean(id));
 	if (runIds.length === 0) {
-		throw new Error("В пакете нет таблиц с записями для разбора.");
+		throw new MigrationBundleValidationError(
+			"В пакете нет таблиц с записями для разбора.",
+		);
 	}
 
 	const quarantineIds = input.body.items.map((item) => item.quarantineId);
