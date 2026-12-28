@@ -4,13 +4,18 @@ import {
 	type DisputeDomainId,
 	type PublicReviewPlatform,
 } from "@dental/shared";
+import { getApiCacheScope } from "../../lib/apiCache/index";
 import { parseJsonEnvelope, readApiErrorMessage } from "../../lib/apiResponseHandler";
+import { onClinicEvent } from "../../lib/clinicEventBus";
 import {
 	denteClinicalMutationHeaders,
 	denteClinicalReadHeaders,
+	extractStaffTokenClaims,
 } from "../../lib/denteRequestHeaders";
+import { readDenteClinicToken, readDenteStaffToken } from "../../lib/safeLocalStorage";
 import { createClinicDocument } from "../../services/documentsApi";
 import { clientLogger } from "../../services/logging/clientLogger";
+import { MemoryLruCache } from "../../utils/lowSpecHdd/lruCache";
 import {
 	clinicalEvidenceEvaluationSchema,
 	dailyEvidenceDigestSchema,
@@ -193,6 +198,80 @@ export class VisitNotReadyError extends Error {
 	}
 }
 
+export class VisitEvidenceAccessDeniedError extends Error {
+	constructor(message: string) {
+		super(message);
+		this.name = "VisitEvidenceAccessDeniedError";
+	}
+}
+
+const EVIDENCE_SCORE_CACHE_MAX_ENTRIES = 100;
+const EVIDENCE_SCORE_CACHE_TTL_MS = 30_000;
+const EVIDENCE_SCORE_CACHE_MAX_BYTES = 2 * 1024 * 1024;
+
+type EvidenceScoreCacheOutcome =
+	| { readonly kind: "ok"; readonly evaluation: ClinicalEvidenceEvaluation }
+	| { readonly kind: "forbidden"; readonly message: string }
+	| { readonly kind: "not_ready"; readonly message: string };
+
+const evidenceScoreCache = new MemoryLruCache<string, EvidenceScoreCacheOutcome>({
+	maxEntries: EVIDENCE_SCORE_CACHE_MAX_ENTRIES,
+	defaultTtlMs: EVIDENCE_SCORE_CACHE_TTL_MS,
+	maxBytes: EVIDENCE_SCORE_CACHE_MAX_BYTES,
+	sizeCalculator: (entry) => (entry.kind === "ok" ? 4096 : 256),
+});
+
+const evidenceScoreInFlight = new Map<string, Promise<ClinicalEvidenceEvaluation>>();
+let evidenceScoreCacheEpoch = 0;
+
+function hashActorFingerprint(raw: string): string {
+	let h1 = 0x811c9dc5;
+	let h2 = 0x01000193;
+	for (let i = 0; i < raw.length; i++) {
+		const code = raw.charCodeAt(i);
+		h1 ^= code;
+		h1 = Math.imul(h1, 0x01000193);
+		h2 ^= code + i;
+		h2 = Math.imul(h2, 0x85ebca6b);
+	}
+	return `${(h1 >>> 0).toString(16).padStart(8, "0")}${(h2 >>> 0).toString(16).padStart(8, "0")}`;
+}
+
+function buildEvidenceScoreCacheKey(visitId: string): string {
+	const staffToken = readDenteStaffToken() ?? "";
+	const clinicToken = readDenteClinicToken() ?? "";
+	const apiScope = getApiCacheScope() ?? "";
+	const claims = extractStaffTokenClaims(staffToken || undefined);
+	const actorFingerprint = hashActorFingerprint(`${staffToken}\0${clinicToken}\0${apiScope}`);
+	const actorKey = `${claims.userId ?? "anon"}:${claims.role ?? "none"}:${apiScope}:${actorFingerprint}`;
+	return `${actorKey}:${visitId.trim().toLowerCase()}`;
+}
+
+function clearVisitEvidenceScoreCache(): void {
+	evidenceScoreCacheEpoch += 1;
+	evidenceScoreCache.clear();
+	evidenceScoreInFlight.clear();
+}
+
+function invalidateVisitEvidenceScoreCache(visitId: string): void {
+	const suffix = `:${visitId.trim().toLowerCase()}`;
+	evidenceScoreCacheEpoch += 1;
+	for (const key of evidenceScoreCache.keys()) {
+		if (key.endsWith(suffix)) {
+			evidenceScoreCache.delete(key);
+		}
+	}
+	for (const key of evidenceScoreInFlight.keys()) {
+		if (key.endsWith(suffix)) {
+			evidenceScoreInFlight.delete(key);
+		}
+	}
+}
+
+onClinicEvent("auth:changed", clearVisitEvidenceScoreCache);
+onClinicEvent("staff:switched", clearVisitEvidenceScoreCache);
+onClinicEvent("branch:changed", clearVisitEvidenceScoreCache);
+
 export async function fetchVisitEvidenceScore(
 	visitId: string,
 	signal?: AbortSignal | undefined,
@@ -206,6 +285,14 @@ export async function fetchVisitEvidenceScore(
 			...(signal !== undefined ? { signal } : {}),
 		},
 	);
+	if (res.status === 403) {
+		throw new VisitEvidenceAccessDeniedError(
+			await readApiErrorMessage(
+				res,
+				"Доступ к оценке полноты чужого приёма ограничен.",
+			),
+		);
+	}
 	if (res.status === 404) {
 		throw new VisitNotReadyError(
 			await readApiErrorMessage(res, "Приём ещё не открыт для оценки полноты."),
@@ -225,6 +312,75 @@ export async function fetchVisitEvidenceScore(
 		clinicalEvidenceEvaluationSchema,
 		"Не удалось проверить полноту документации приёма.",
 	);
+}
+
+export interface FetchVisitEvidenceScoreCachedOptions {
+	readonly forceRefresh?: boolean | undefined;
+}
+
+/**
+ * Deduplicates concurrent evidence-score requests (e.g. StrictMode double-mount,
+ * viewport switches) and caches terminal outcomes (200 / 403 / 404) for 30s per
+ * `(actorKey, visitId)` with a bounded LRU cap (<= 100 entries).
+ * Transient 5xx / network / schema errors are never cached so retries always hit the server.
+ * Deliberately does not attach a caller-specific AbortSignal to the shared fetch promise.
+ */
+export async function fetchVisitEvidenceScoreCached(
+	visitId: string,
+	options?: FetchVisitEvidenceScoreCachedOptions | undefined,
+): Promise<ClinicalEvidenceEvaluation> {
+	const cacheKey = buildEvidenceScoreCacheKey(visitId);
+	if (options?.forceRefresh) {
+		invalidateVisitEvidenceScoreCache(visitId);
+	} else {
+		const cached = evidenceScoreCache.get(cacheKey);
+		if (cached) {
+			if (cached.kind === "ok") {
+				return cached.evaluation;
+			}
+			if (cached.kind === "forbidden") {
+				throw new VisitEvidenceAccessDeniedError(cached.message);
+			}
+			throw new VisitNotReadyError(cached.message);
+		}
+		const inFlight = evidenceScoreInFlight.get(cacheKey);
+		if (inFlight) {
+			return inFlight;
+		}
+	}
+
+	const requestEpoch = evidenceScoreCacheEpoch;
+	const pending = fetchVisitEvidenceScore(visitId)
+		.then((evaluation) => {
+			if (evidenceScoreCacheEpoch === requestEpoch) {
+				evidenceScoreCache.set(cacheKey, { kind: "ok", evaluation });
+			}
+			return evaluation;
+		})
+		.catch((err: unknown) => {
+			if (evidenceScoreCacheEpoch === requestEpoch) {
+				if (err instanceof VisitEvidenceAccessDeniedError) {
+					evidenceScoreCache.set(cacheKey, {
+						kind: "forbidden",
+						message: err.message,
+					});
+				} else if (err instanceof VisitNotReadyError) {
+					evidenceScoreCache.set(cacheKey, {
+						kind: "not_ready",
+						message: err.message,
+					});
+				}
+			}
+			throw err;
+		})
+		.finally(() => {
+			if (evidenceScoreInFlight.get(cacheKey) === pending) {
+				evidenceScoreInFlight.delete(cacheKey);
+			}
+		});
+
+	evidenceScoreInFlight.set(cacheKey, pending);
+	return pending;
 }
 
 export async function fetchDailyEvidenceDigest(
@@ -336,6 +492,7 @@ export async function recordVisitRefusalOverride(body: {
 			recordedAt: new Date().toISOString(),
 		},
 	});
+	invalidateVisitEvidenceScoreCache(body.visitId);
 }
 
 export async function fetchDiaryRevisions(

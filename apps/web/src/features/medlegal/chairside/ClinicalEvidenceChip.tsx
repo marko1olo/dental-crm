@@ -1,4 +1,4 @@
-import React, { useCallback, useEffect, useState } from "react";
+import React, { useCallback, useEffect, useRef, useState } from "react";
 import { AlertTriangle, CheckCircle2, FileWarning, RefreshCw, ShieldCheck } from "lucide-react";
 import {
 	DenteBadge,
@@ -8,12 +8,57 @@ import {
 	ResponsiveModalSurface,
 } from "../../../components/ui";
 import {
-	fetchVisitEvidenceScore,
+	fetchVisitEvidenceScoreCached,
 	recordVisitRefusalOverride,
+	VisitEvidenceAccessDeniedError,
 	VisitNotReadyError,
 } from "../medlegalApi";
 import { formatAgeRegimeLabel, isUuidString, sanitizeClinicalEvidenceItemTitle } from "../medlegalCopyHelpers";
 import type { ClinicalEvidenceEvaluation } from "../medlegalSchemas";
+
+export type ClassifiedEvidenceScoreError =
+	| { readonly kind: "access_denied" }
+	| { readonly kind: "not_ready" }
+	| { readonly kind: "error"; readonly message: string };
+
+export function classifyEvidenceScoreError(err: unknown): ClassifiedEvidenceScoreError {
+	if (err instanceof VisitEvidenceAccessDeniedError) {
+		return { kind: "access_denied" };
+	}
+	if (err instanceof VisitNotReadyError) {
+		return { kind: "not_ready" };
+	}
+	return {
+		kind: "error",
+		message:
+			err instanceof Error
+				? err.message
+				: "Не удалось загрузить оценку полноты карты.",
+	};
+}
+
+export function shouldRenderClinicalEvidenceChip(params: {
+	readonly visitId?: string | null | undefined;
+	readonly open: boolean;
+	readonly error: string | null;
+	readonly evaluation: ClinicalEvidenceEvaluation | null;
+}): boolean {
+	if (!isUuidString(params.visitId)) {
+		return false;
+	}
+	if (!params.open && !params.error && !params.evaluation) {
+		return false;
+	}
+	if (
+		!params.error &&
+		params.evaluation &&
+		params.evaluation.scorePercent >= 100 &&
+		!params.evaluation.refusalOverrideApplied
+	) {
+		return false;
+	}
+	return true;
+}
 
 export interface ClinicalEvidenceChipProps {
 	readonly visitId?: string | null | undefined;
@@ -40,34 +85,47 @@ export const ClinicalEvidenceChip: React.FC<ClinicalEvidenceChipProps> = ({
 	const [refusalError, setRefusalError] = useState<string | null>(null);
 	const [refusalSuccess, setRefusalSuccess] = useState<string | null>(null);
 
+	const isMountedRef = useRef(true);
+	const activeRequestIdRef = useRef(0);
+
+	useEffect(() => {
+		isMountedRef.current = true;
+		return () => {
+			isMountedRef.current = false;
+		};
+	}, []);
+
 	const loadScore = useCallback(
-		async (signal?: AbortSignal) => {
+		async (options?: { readonly forceRefresh?: boolean | undefined }) => {
+			const requestId = ++activeRequestIdRef.current;
 			if (!isUuidString(visitId)) {
 				setEvaluation(null);
 				setError(null);
+				setLoading(false);
 				return;
 			}
 			setLoading(true);
 			setError(null);
 			try {
-				const result = await fetchVisitEvidenceScore(visitId, signal);
-				if (!signal?.aborted) {
-					setEvaluation(result);
-				}
-			} catch (err) {
-				if (signal?.aborted) return;
-				if (err instanceof VisitNotReadyError) {
-					setEvaluation(null);
-					setError(null);
+				const result = await fetchVisitEvidenceScoreCached(visitId, options);
+				if (!isMountedRef.current || activeRequestIdRef.current !== requestId) {
 					return;
 				}
-				setError(
-					err instanceof Error
-						? err.message
-						: "Не удалось загрузить оценку полноты карты.",
-				);
+				setEvaluation(result);
+			} catch (err) {
+				if (!isMountedRef.current || activeRequestIdRef.current !== requestId) {
+					return;
+				}
+				const classified = classifyEvidenceScoreError(err);
+				if (classified.kind === "access_denied" || classified.kind === "not_ready") {
+					setEvaluation(null);
+					setError(null);
+					setOpen(false);
+					return;
+				}
+				setError(classified.message);
 			} finally {
-				if (!signal?.aborted) {
+				if (isMountedRef.current && activeRequestIdRef.current === requestId) {
 					setLoading(false);
 				}
 			}
@@ -76,20 +134,23 @@ export const ClinicalEvidenceChip: React.FC<ClinicalEvidenceChipProps> = ({
 	);
 
 	useEffect(() => {
-		const controller = new AbortController();
-		void loadScore(controller.signal);
-		return () => controller.abort();
+		setEvaluation(null);
+		setError(null);
+		void loadScore();
+		return () => {
+			activeRequestIdRef.current += 1;
+		};
 	}, [loadScore]);
 
-	if (!isUuidString(visitId)) {
-		return null;
-	}
-
-	if (!loading && !error && evaluation && evaluation.scorePercent >= 100 && !evaluation.refusalOverrideApplied) {
-		return null;
-	}
-
-	if (!loading && !error && !evaluation) {
+	if (
+		!isUuidString(visitId) ||
+		!shouldRenderClinicalEvidenceChip({
+			visitId,
+			open,
+			error,
+			evaluation,
+		})
+	) {
 		return null;
 	}
 
@@ -116,7 +177,7 @@ export const ClinicalEvidenceChip: React.FC<ClinicalEvidenceChipProps> = ({
 			});
 			setRefusalSuccess("Отказ зафиксирован в карте пациента.");
 			setShowRefusalForm(false);
-			await loadScore();
+			await loadScore({ forceRefresh: true });
 		} catch (err) {
 			setRefusalError(
 				err instanceof Error
@@ -185,7 +246,7 @@ export const ClinicalEvidenceChip: React.FC<ClinicalEvidenceChipProps> = ({
 						size="sm"
 						leftIcon={<RefreshCw className="w-3.5 h-3.5" />}
 						loading={loading}
-						onClick={() => void loadScore()}
+						onClick={() => void loadScore({ forceRefresh: true })}
 					>
 						Обновить
 					</DenteButton>
@@ -200,7 +261,7 @@ export const ClinicalEvidenceChip: React.FC<ClinicalEvidenceChipProps> = ({
 								type="button"
 								variant="secondary"
 								size="sm"
-								onClick={() => void loadScore()}
+								onClick={() => void loadScore({ forceRefresh: true })}
 							>
 								Повторить
 							</DenteButton>
