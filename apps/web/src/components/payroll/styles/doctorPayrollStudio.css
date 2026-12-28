@@ -88,6 +88,7 @@
 }
 @media (min-width: 640px) {
 	.payroll-studio-kpi-grid { grid-template-columns: repeat(4, 1fr); gap: 14px; }
+	.payroll-studio-kpi-grid--six { grid-template-columns: repeat(3, 1fr); }
 }
 .payroll-studio-kpi-card {
 	padding: 8px 10px;

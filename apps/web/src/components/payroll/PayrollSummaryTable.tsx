@@ -58,7 +58,7 @@ export const PayrollSummaryTable: React.FC<PayrollSummaryTableProps> = ({
 				align: "right",
 				render: ({ summary }) =>
 					summary.totalLabCostKopecks > 0 ? (
-						<span className="inline-flex items-center gap-0.5 text-[var(--danger)]">
+						<span className="inline-flex items-center gap-0.5 text-rose-600 dark:text-rose-400">
 							<span>−</span>
 							<DenteMoney kopecks={summary.totalLabCostKopecks} size="xs" emphasize="debt" />
 						</span>
@@ -72,7 +72,7 @@ export const PayrollSummaryTable: React.FC<PayrollSummaryTableProps> = ({
 				align: "right",
 				render: ({ summary }) =>
 					summary.totalMaterialCostKopecks > 0 ? (
-						<span className="inline-flex items-center gap-0.5 text-[var(--danger)]">
+						<span className="inline-flex items-center gap-0.5 text-rose-600 dark:text-rose-400">
 							<span>−</span>
 							<DenteMoney kopecks={summary.totalMaterialCostKopecks} size="xs" emphasize="debt" />
 						</span>
@@ -185,12 +185,16 @@ export const PayrollSummaryTable: React.FC<PayrollSummaryTableProps> = ({
 						<span className="inline-flex items-center gap-1">
 							Выручка: <DenteMoney kopecks={summary.totalGrossKopecks} size="xs" />
 						</span>
-						<span className="inline-flex items-center gap-1">
-							ЗТЛ: −<DenteMoney kopecks={summary.totalLabCostKopecks} size="xs" />
-						</span>
-						<span className="inline-flex items-center gap-1">
-							Мат.: −<DenteMoney kopecks={summary.totalMaterialCostKopecks} size="xs" />
-						</span>
+						{summary.totalLabCostKopecks > 0 && (
+							<span className="inline-flex items-center gap-1 text-rose-600 dark:text-rose-400">
+								ЗТЛ: −<DenteMoney kopecks={summary.totalLabCostKopecks} size="xs" />
+							</span>
+						)}
+						{summary.totalMaterialCostKopecks > 0 && (
+							<span className="inline-flex items-center gap-1 text-rose-600 dark:text-rose-400">
+								Мат.: −<DenteMoney kopecks={summary.totalMaterialCostKopecks} size="xs" />
+							</span>
+						)}
 						<DenteButton
 							variant="secondary"
 							size="sm"

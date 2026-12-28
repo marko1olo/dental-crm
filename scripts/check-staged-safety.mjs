@@ -80,6 +80,7 @@ import {
 	scanDeadTailwindRtlVariant,
 	scanDenteButtonGhostWithBg,
 	scanDenteButtonHAutoWithoutMultiline,
+	scanDuplicateResponsiveSpanText,
 	scanExtendedHardcodedBrandUi,
 	scanHardcodedRuPluralNoun,
 	scanHookInlineArrowFallbackInDeps,
@@ -4480,6 +4481,7 @@ export function checkRot058AstDiffGuards(diffText, io = {}) {
 			rawFindings.push(...scanOverflowHiddenWrapsSticky(file, scanText));
 			rawFindings.push(...scanTailwindMax768Trap(file, scanText));
 			rawFindings.push(...scanDeadTailwindRtlVariant(file, scanText));
+			rawFindings.push(...scanDuplicateResponsiveSpanText(file, scanText));
 			if (file.startsWith("apps/web/src/")) {
 				rawFindings.push(...scanCockpitPatientPropMismatch(file, scanText));
 				rawFindings.push(...scanUiRoleSwitcherGatesApi(file, scanText));

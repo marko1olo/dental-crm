@@ -241,6 +241,7 @@ export const ChairsideSurgeryHubModal: React.FC<ChairsideSurgeryHubModalProps> =
 							capType={state.capType}
 							selectedSuture={state.selectedSuture}
 							selectedTeeth={state.selectedTeeth}
+							toothValidationHint={state.toothValidationHint}
 							onSelectTooth={state.handleSelectTooth}
 							activeEditingTooth={state.activeEditingTooth}
 							onSelectActiveEditingTooth={state.handleSelectActiveEditingTooth}

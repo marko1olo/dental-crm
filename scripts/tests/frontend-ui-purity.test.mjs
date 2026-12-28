@@ -26,6 +26,7 @@ import {
 	scanDeadTailwindRtlVariant,
 	scanDenteButtonGhostWithBg,
 	scanDenteButtonHAutoWithoutMultiline,
+	scanDuplicateResponsiveSpanText,
 	scanExtendedHardcodedBrandUi,
 	scanFontMonoMoneySlashedZero,
 	scanHardcodedRuPluralNoun,
@@ -1687,4 +1688,87 @@ test("Guard-Hardener V22: scanCssNavAnimationBoth catches both/backwards on .nav
 	`;
 	assert.deepEqual(scanCssNavAnimationBoth("apps/web/src/styles/modules/clean-nav.css", cleanCss), []);
 	assert.deepEqual(scanCssNavAnimationBoth("apps/web/src/styles/__tests__/bad-nav.test.css", badCss), []);
+});
+
+test("Guard-Hardener V23: VISIBLE_BRAND_PROP_RE covers materialsHeadline/name (exempting dentalGrammar) and scanDuplicateResponsiveSpanText catches doubled responsive <span> text", () => {
+	// 1. Rule A positives: materialsHeadline (tierMetas.ts class) & name (StudioWarrantyPassportTab / EmkPerioSummary / stomtProtocolsOrthopedics class)
+	const dirtyBrandProps = `
+		export const TIER = {
+			materialsHeadline: "Коронки из ZrO2 и прессованной керамики",
+		};
+		export const SERVICE = {
+			name: "Профессиональная гигиена Air-Flow и ультразвук",
+		};
+	`;
+	const propHits = scanExtendedHardcodedBrandUi("apps/web/src/components/treatment-plans/TierSample.ts", dirtyBrandProps);
+	assert.equal(propHits.length, 2, `Expected 2 brand prop hits (materialsHeadline + name), got ${JSON.stringify(propHits)}`);
+	assert.equal(propHits[0].element, "{materialsHeadline}");
+	assert.equal(propHits[0].brand.toLowerCase(), "zro2");
+	assert.equal(propHits[1].element, "{name}");
+	assert.equal(propHits[1].brand.toLowerCase(), "air-flow");
+
+	// Rule A negatives: dentalGrammar speech dictionary, test files, matchers, clean generic names
+	assert.deepEqual(
+		scanExtendedHardcodedBrandUi("apps/web/src/services/voice/dentalGrammar/constants/manipulations804n.ts", dirtyBrandProps),
+		[],
+	);
+	assert.deepEqual(
+		scanExtendedHardcodedBrandUi("apps/web/src/components/catalog/__tests__/clinicalMarketMaterialsCatalog.test.ts", dirtyBrandProps),
+		[],
+	);
+	assert.deepEqual(
+		scanExtendedHardcodedBrandUi(
+			"apps/web/src/components/treatment-plans/CleanTier.ts",
+			`export const OK = { materialsHeadline: "Многослойный диоксид циркония", name: "Воздушно-абразивная чистка" };`,
+		),
+		[],
+	);
+
+	// 2. Rule B positives: hidden sm:inline + sm:hidden, hidden lg:inline + lg:hidden, 3-tier 2xl/sm
+	const badSpans = `
+		export const Buttons = () => (
+			<div>
+				<button type="button">
+					<span className="hidden sm:inline">Распечатать паспорт (А5)</span>
+					<span className="sm:hidden">Печать А5</span>
+				</button>
+				<button type="button">
+					<span className="hidden lg:inline">Сводная ведомость врачей</span>
+					<span className="lg:hidden">Сводная</span>
+				</button>
+				<button type="button">
+					<span className="hidden 2xl:inline">Полная подпись</span>
+					<span className="hidden sm:inline 2xl:hidden">Средняя</span>
+					<span className="sm:hidden">Кратко</span>
+				</button>
+			</div>
+		);
+	`;
+	const spanHits = scanDuplicateResponsiveSpanText("apps/web/src/components/SampleButtons.tsx", badSpans);
+	assert.equal(spanHits.length, 4, `Expected 4 duplicate responsive span hits (sm, lg, sm+2xl), got ${JSON.stringify(spanHits)}`);
+	assert.ok(spanHits.every((h) => h.rule === "duplicate_responsive_span_text"));
+
+	// Rule B negatives: aria-hidden="true", parent aria-label (DenteSegmented pattern), sr-only, layout <div> SVG vs grid, icon-only spans, tests
+	const cleanSpans = `
+		export const CleanButtons = ({ opt }: { opt: { label: string; shortLabel: string } }) => (
+			<div>
+				<button type="button" aria-label={opt.label}>
+					<span aria-hidden="true" className="hidden lg:inline">{opt.label}</span>
+					<span aria-hidden="true" className="lg:hidden">{opt.shortLabel}</span>
+				</button>
+				<button type="button">
+					<span className="hidden sm:inline">Печать паспорта</span>
+					<span aria-hidden="true" className="sm:hidden">Печать</span>
+				</button>
+				<button type="button">
+					<span className="hidden sm:inline"><Printer /></span>
+					<span className="sm:hidden"><Copy /></span>
+				</button>
+				<div className="hidden sm:block"><span>Десктопная SVG-схема</span></div>
+				<div className="sm:hidden"><span>Мобильная сетка</span></div>
+			</div>
+		);
+	`;
+	assert.deepEqual(scanDuplicateResponsiveSpanText("apps/web/src/components/CleanButtons.tsx", cleanSpans), []);
+	assert.deepEqual(scanDuplicateResponsiveSpanText("apps/web/src/components/__tests__/SampleButtons.test.tsx", badSpans), []);
 });

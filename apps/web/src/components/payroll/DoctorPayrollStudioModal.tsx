@@ -2,7 +2,7 @@
  * DENTE Dental CRM — Canonical Doctor Payroll Studio Modal (Mandates 8b <= 430 lines, 8e, 8n, 8am #0d9488, 8wy).
  */
 import React, { useCallback, useEffect, useMemo, useState } from "react";
-import { Check, FileCheck, History, ListFilter, Users, X } from "lucide-react";
+import { Check, FileCheck, History, ListFilter, RefreshCw, Users, X } from "lucide-react";
 import {
 	kopecksToRubles,
 	type CashAdvanceAllocationPolicy,
@@ -608,6 +608,9 @@ export const DoctorPayrollStudioModal: React.FC<DoctorPayrollStudioModalProps> =
 		</DenteButton>
 	);
 
+	const isSummaryEmpty =
+		activeTab === "summary" && effectiveOrders.length === 0 && clinicTotals.payout === 0;
+
 	const payrollFooter = (
 		<div className="w-full flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
 			<div className="text-xs text-[var(--ink-muted)] flex items-center justify-between sm:justify-start gap-2">
@@ -633,17 +636,25 @@ export const DoctorPayrollStudioModal: React.FC<DoctorPayrollStudioModalProps> =
 				<DenteButton
 					variant="primary"
 					size="md"
-					onClick={() => void handleCommitPayout()}
+					onClick={() => {
+						if (isSummaryEmpty) {
+							setReloadNonce((n) => n + 1);
+							return;
+						}
+						void handleCommitPayout();
+					}}
 					clinicalAutonomy
 					className="w-full sm:w-auto"
 					data-testid="payroll-studio-primary-cta"
-					leftIcon={<Check className="w-4 h-4" />}
+					leftIcon={isSummaryEmpty ? <RefreshCw className="w-4 h-4" /> : <Check className="w-4 h-4" />}
 				>
 					{isSaving
 						? "Сохраняем"
-						: activeTab === "summary"
-							? "Утвердить ведомости клиники"
-							: "Закрыть расчётный период"}
+						: isSummaryEmpty
+							? "Обновить расчёт"
+							: activeTab === "summary"
+								? "Утвердить ведомости клиники"
+								: "Закрыть расчётный период"}
 				</DenteButton>
 			</div>
 		</div>
@@ -814,7 +825,7 @@ export const DoctorPayrollStudioModal: React.FC<DoctorPayrollStudioModalProps> =
 
 				{activeTab === "summary" && (
 					<div className="flex flex-col gap-4">
-						<div className="payroll-studio-kpi-grid">
+						<div className="payroll-studio-kpi-grid payroll-studio-kpi-grid--six">
 							<div className="payroll-studio-kpi-card">
 								<span className="payroll-studio-kpi-label">Выручка клиники (касса)</span>
 								<span className="payroll-studio-kpi-value">

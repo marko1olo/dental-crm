@@ -483,7 +483,11 @@ describe("Block B: Surgery activeTooth=null & zero phantom actor fallbacks (8e)"
 		const promptCount = (html.match(/Выберите зуб/g) ?? []).length;
 		assert.equal(promptCount, 1, `Expected single 'Выберите зуб' prompt (no duplicate header badge), got ${promptCount}`);
 		assert.ok(html.includes("scroll-mt-20"), "Tab section must declare scroll-mt-20 under sticky patient header");
-		assert.ok(html.includes("flex flex-wrap items-center gap-2 max-w-full"), "Header action buttons must wrap on 390px");
+		const headerWrapMatch = html.match(/<header[^>]*class="[^"]*visit-surgery-header[^"]*"[^>]*>[\s\S]*?<div class="([^"]*flex-wrap[^"]*)"/);
+		assert.ok(headerWrapMatch, "Header action buttons must wrap on 390px");
+		for (const cls of ["flex", "flex-wrap", "items-center", "gap-2", "max-w-full"]) {
+			assert.ok(headerWrapMatch[1].split(/\s+/).includes(cls), `Header actions container missing class ${cls}: ${headerWrapMatch[1]}`);
+		}
 		assert.equal(html.includes("sterile-glove-active"), false, "Sterile glove mode must default to false");
 		assert.equal(html.includes("#46"), false, "Must NOT leak phantom tooth #46");
 		assert.equal(html.includes("#null"), false, "Must NOT render #null");
@@ -518,7 +522,8 @@ describe("Block B: Surgery activeTooth=null & zero phantom actor fallbacks (8e)"
 				onOpenImplantModal={() => {}}
 			/>,
 		);
-		assert.ok(headerToothHtml.includes("Зуб FDI #36"));
+		assert.ok(headerToothHtml.includes("Зуб #36"));
+		assert.equal(headerToothHtml.includes("Зуб FDI #36"), false, "UI header badge must omit FDI jargon");
 		assert.equal(headerToothHtml.includes("bg-[var(--primary)]"), false, "Tooth badge and sterile toggle must NOT be solid primary");
 		assert.ok(headerToothHtml.includes('aria-pressed="true"'));
 
@@ -529,7 +534,8 @@ describe("Block B: Surgery activeTooth=null & zero phantom actor fallbacks (8e)"
 				onSelectTooth={() => {}}
 			/>,
 		);
-		assert.ok(selectorHtml.includes("Выберите зуб (FDI):"));
+		assert.ok(selectorHtml.includes("Выберите зуб:"));
+		assert.equal(selectorHtml.includes("(FDI)"), false, "UI tooth selector must omit FDI jargon");
 		assert.ok(selectorHtml.includes("justify-start"), "Selector must keep prompt adjacent to FDI buttons");
 		assert.equal(selectorHtml.includes("justify-between"), false, "Must NOT stretch empty void between label and FDI buttons");
 		assert.equal(selectorHtml.includes("#null"), false);
@@ -582,17 +588,20 @@ describe("Block B: Surgery activeTooth=null & zero phantom actor fallbacks (8e)"
 
 	it("VisitSurgeryProtocolTab cleanly handles #36 -> null -> #46 transitions without leaking stale tooth", () => {
 		const html36 = renderToString(<VisitSurgeryProtocolTab activeTooth={36} />);
-		assert.ok(html36.includes("Зуб FDI #36"));
+		assert.ok(html36.includes("Зуб #36"));
+		assert.equal(html36.includes("Зуб FDI #"), false, "UI header badge must omit FDI jargon");
 		assert.ok(html36.includes('data-testid="btn-select-tooth-36"'));
 
 		const htmlNull = renderToString(<VisitSurgeryProtocolTab activeTooth={null} />);
-		assert.equal(htmlNull.includes("Зуб FDI #36"), false);
-		assert.equal(htmlNull.includes("Зуб FDI #46"), false);
+		assert.equal(htmlNull.includes("Зуб #36"), false);
+		assert.equal(htmlNull.includes("Зуб #46"), false);
+		assert.equal(htmlNull.includes("Зуб FDI #"), false);
 		assert.equal((htmlNull.match(/Выберите зуб/g) ?? []).length, 1);
 
 		const html46 = renderToString(<VisitSurgeryProtocolTab activeTooth={46} />);
-		assert.ok(html46.includes("Зуб FDI #46"));
-		assert.equal(html46.includes("Зуб FDI #36"), false);
+		assert.ok(html46.includes("Зуб #46"));
+		assert.equal(html46.includes("Зуб #36"), false);
+		assert.equal(html46.includes("Зуб FDI #"), false);
 	});
 
 	it("executePrintProtocol forwards null toothNumber without substituting phantom 46", () => {
@@ -718,7 +727,7 @@ describe("Block B: Surgery activeTooth=null & zero phantom actor fallbacks (8e)"
 			capType: "fdm",
 			selectedSuture: "",
 		});
-		assert.ok(diary.includes("область не указана"));
+		assert.ok(diary.includes("Зуб не выбран"));
 		assert.equal(diary.includes("#46"), false);
 		assert.equal(diary.includes("#null"), false);
 
@@ -762,8 +771,7 @@ describe("Block B: Surgery activeTooth=null & zero phantom actor fallbacks (8e)"
 		assert.equal(passport.lotNumber, "");
 		assert.equal(passport.osteointegrationExpectedDate, "");
 		assert.equal(passport.isqDay0, undefined, "Zero isqValue must be omitted from passportData rather than sent as 0");
-		assert.equal(passport.passportId?.includes("-46-"), false);
-		assert.equal(passport.passportId?.includes("null"), false);
+		assert.equal(passport.passportId, undefined, "Blank passport must NOT fabricate synthetic passportId with -46- or null");
 	});
 
 	it("ChairsideSurgeryHubModal passport tab (initialTooth=null) renders zero false ISQ 0 alerts, Ø 0 × 0 мм, empty parens, or duplicate Primary CTA", () => {
@@ -783,10 +791,11 @@ describe("Block B: Surgery activeTooth=null & zero phantom actor fallbacks (8e)"
 		assert.equal(html.includes("Ø 0 × 0 мм"), false, "Must NOT render Ø 0 × 0 мм");
 		assert.equal(html.includes("Имплантат #— ()"), false, "Must NOT render empty parens");
 		assert.equal(html.includes("bg-[var(--primary)] text-white"), false, "Tooth badge must NOT use solid primary fill");
-		const printBtnMatch = html.match(/<button[^>]*data-testid="btn-print-passport-card"[^>]*>/);
-		assert.ok(printBtnMatch, "Passport print button must be rendered");
-		assert.equal(printBtnMatch[0].includes("bg-[var(--primary)]"), false, "Passport print button must NOT use primary solid fill");
-		assert.ok(printBtnMatch[0].includes("bg-[var(--paper)]"), "Passport print button must use secondary variant");
+		assert.equal(html.includes('data-testid="btn-print-passport-card"'), false, "Passport card inside SurgeryHub must NOT duplicate footer print button");
+		const footerPrintMatch = html.match(/<button[^>]*data-testid="btn-print-surgery-hub-footer"[^>]*>/);
+		assert.ok(footerPrintMatch, "SurgeryHub footer print button must be rendered");
+		assert.equal(footerPrintMatch[0].includes("bg-[var(--primary)]"), false, "Footer print button must NOT use primary solid fill");
+		assert.ok(footerPrintMatch[0].includes("bg-[var(--paper)]"), "Footer print button must use secondary variant");
 		const primaryButtons = html.match(/<button[^>]*bg-\[var\(--primary\)\][^>]*>/g) ?? [];
 		assert.equal(primaryButtons.length, 1, `Expected strictly 1 Primary CTA button in ChairsideSurgeryHubModal passport tab, got ${primaryButtons.length}`);
 	});

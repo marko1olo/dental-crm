@@ -216,6 +216,10 @@ export const UI_PURITY_GUIDANCE = {
 	web_dead_tailwind_rtl_variant:
 		"[ЧТО НАРУШЕНО] Использован Tailwind v4 вариант `rtl:` для трансформации/отражения (`rtl:rotate-*`, `rtl:-scale-x-*`, `rtl:translate-*`, `rtl:skew-*`). Tailwind v4 компилирует его в отдельные CSS-свойства `rotate`/`scale`/`translate`, оставляя `transform: none`, что конфликтует с проектным `.dente-rtl-mirror-icon` (`transform: scaleX(-1)`) и проверками `getComputedStyle(el).transform`. -> " +
 		"[КАК ЧИНИТЬ] Для зеркалирования иконок используй `.dente-rtl-mirror-icon` (и `.dente-rtl-unflip` при совместном `rotate-180`) из `apps/web/src/i18n/rtlLogical.css:62`. Логические варианты вроде `rtl:space-x-reverse`, `rtl:flex-row-reverse`, `rtl:text-right` разрешены.",
+	duplicate_responsive_span_text:
+		"[ЧТО НАРУШЕНО] Соседние `<span>` дублируют текст для ПК и мобильного (`hidden <bp>:inline` + `<bp>:hidden`) без `aria-hidden=\"true\"` / `sr-only` и без `aria-label` на родительской кнопке/ссылке/заголовке. -> " +
+		"[ПОЧЕМУ ОПАСНО ДЛЯ КЛИНИКИ] Скринридеры склеивают обе подписи подряд («Распечатать паспортПечать А5»), а DOM-текст кнопки удваивается. -> " +
+		"[КАК ЧИНИТЬ] Оставь одну короткую универсальную подпись (`<span>Печать паспорта</span>`) либо задай `aria-label` на родителе и `aria-hidden=\"true\"` на дублирующих `<span>` (как в `DenteSegmented.tsx`).",
 };
 
 function extractStaticStringsFromExpr(node, out = []) {
@@ -4154,7 +4158,7 @@ export const EXTENDED_HARDCODED_BRAND_UI_RE =
 	/(?<![\p{L}\p{N}_.])(?:ZrO[2₂]|Prettau|Katana(?:\s*ML)?|IPS\s+e[.\-]?max|e[.\-]max|Spark\s+Aligners|Variolink|Protemp|Bio-?Oss|Bio-?Gide|Prolene|Vicryl|Air-?Flow)(?![\p{L}\p{N}_])/iu;
 
 const EXTENDED_BRAND_EXEMPT_PATH_RE =
-	/(?:^|\/)(?:__tests__|tests|migrations|drizzle|speech|grammar|pricelist\/analyzer)(?:\/|$)|\.(?:test|spec)\.[cm]?[jt]sx?$|dentalSpeechPostProcessor\.ts$|dentalStylesAndPhonetics\.ts$|dentalVocabulary\.ts$|dentalPrompt\.ts$|dentalSpeechPhrasesSchemas\.ts$|prostheticsDictionary\.ts$|icd10RulesRestoration\.ts$|clinicalSynonyms|clinicalRuleParserEngine\.ts$|anesthesiaAndProceduresParser\.ts$|diagnosisSpeechParser\.ts$/i;
+	/(?:^|\/)(?:__tests__|tests|migrations|drizzle|speech|grammar|dentalGrammar|pricelist\/analyzer)(?:\/|$)|\.(?:test|spec)\.[cm]?[jt]sx?$|dentalSpeechPostProcessor\.ts$|dentalStylesAndPhonetics\.ts$|dentalVocabulary\.ts$|dentalPrompt\.ts$|dentalSpeechPhrasesSchemas\.ts$|prostheticsDictionary\.ts$|icd10RulesRestoration\.ts$|clinicalSynonyms|clinicalRuleParserEngine\.ts$|anesthesiaAndProceduresParser\.ts$|diagnosisSpeechParser\.ts$/i;
 
 const VISIBLE_BRAND_JSX_ATTRS = new Set([
 	"title",
@@ -4176,7 +4180,7 @@ const VISIBLE_BRAND_JSX_ATTRS = new Set([
 ]);
 
 const VISIBLE_BRAND_PROP_RE =
-	/^(?:label|title|subtitle|description|heading|placeholder|cta|actionLabel|badge|desc|nameRu|titleRu|subtitleRu|descriptionRu|shortNameRu|badgeRu|categoryNameRu|serviceNameRu|clinicalDescription|treatmentProtocol|doctorNotesRu|customTitle|reason|serviceTitle|reasonRu|defaultMaterialsHeadlineRu|materialsAndSystems|materialsOrSystems|notes|clinicalNotes|messageRu|text|body|caption|tooltip|hint|stageName)$/i;
+	/^(?:label|title|subtitle|description|heading|placeholder|cta|actionLabel|badge|desc|name|nameRu|titleRu|subtitleRu|descriptionRu|shortNameRu|badgeRu|categoryNameRu|serviceNameRu|clinicalDescription|treatmentProtocol|doctorNotesRu|customTitle|reason|serviceTitle|reasonRu|materialsHeadline|defaultMaterialsHeadlineRu|materialsAndSystems|materialsOrSystems|notes|clinicalNotes|messageRu|text|body|caption|tooltip|hint|stageName)$/i;
 
 const NON_VISIBLE_MATCHER_PROP_RE =
 	/^(?:aliases|keywords|patterns|synonyms|matchTokens|searchTerms)$/i;
@@ -4742,5 +4746,138 @@ export function scanCssNavAnimationBoth(filePath, content) {
 			buf += ch;
 		}
 	}
+	return findings;
+}
+
+const RESPONSIVE_SPAN_BPS = ["sm", "md", "lg", "xl", "2xl"];
+const RESPONSIVE_SPAN_SHOW_RES = RESPONSIVE_SPAN_BPS.map((bp) => ({
+	bp,
+	showRe: new RegExp(
+		`(?:^|[\\s'"\`])hidden(?:[\\s'"\`]+[^\\s'"\`]+)*?[\\s'"\`]+${bp}:(?:inline-flex|inline-block|inline|flex|block|grid)(?:$|[\\s'"\`])`,
+	),
+	hideRe: new RegExp(`(?:^|[\\s'"\`])${bp}:hidden(?:$|[\\s'"\`])`),
+}));
+
+function getJsxAttrRaw(opening, attrName, sf) {
+	const props = opening?.attributes?.properties || [];
+	for (const a of props) {
+		if (!ts.isJsxAttribute(a) || !ts.isIdentifier(a.name) || a.name.text !== attrName || !a.initializer) continue;
+		if (ts.isStringLiteral(a.initializer)) return a.initializer.text;
+		if (ts.isJsxExpression(a.initializer) && a.initializer.expression) return a.initializer.expression.getText(sf);
+	}
+	return null;
+}
+
+function isJsxHiddenFromAt(opening, sf) {
+	const ah = getJsxAttrRaw(opening, "aria-hidden", sf);
+	if (ah === "true" || ah === '"true"' || ah === "'true'") return true;
+	const cls = getJsxAttrRaw(opening, "className", sf) || "";
+	return /(?:^|[\s'"`])sr-only(?:$|[\s'"`])/.test(cls);
+}
+
+function hasVisibleSpanText(el, sf) {
+	if (!ts.isJsxElement(el)) return false;
+	return el.children.some((c) => {
+		if (ts.isJsxText(c)) return c.getText(sf).trim().length > 0;
+		if (ts.isJsxExpression(c) && c.expression) {
+			const e = c.expression;
+			if (ts.isJsxElement(e) || ts.isJsxSelfClosingElement(e) || ts.isJsxFragment(e)) return false;
+			return !/^(?:null|undefined|false|true)$/.test(e.getText(sf).trim());
+		}
+		if (ts.isJsxElement(c)) return hasVisibleSpanText(c, sf);
+		return false;
+	});
+}
+
+/**
+ * Guard-Hardener V23 (`duplicate_responsive_span_text`):
+ * Catches sibling `<span>` elements pairing `hidden <bp>:inline*` with `<bp>:hidden` for the same
+ * breakpoint (`sm|md|lg|xl|2xl`) without `aria-hidden="true"` / `sr-only` on at least one branch
+ * and without `aria-label` / `aria-labelledby` on the enclosing control/label/element.
+ * Precedent: `ImplantPassportCard.tsx:432-433` and `DenteSegmented.tsx:199-206`.
+ * Exempts test files, layout `<div>` pairs (e.g. desktop SVG vs mobile grid), icon-only spans,
+ * and properly labelled controls (`aria-label` + `aria-hidden="true"`).
+ */
+export function scanDuplicateResponsiveSpanText(filePath, content, preParsedSf = null) {
+	const norm = String(filePath || "").replace(/\\/g, "/");
+	if (
+		!content ||
+		!/\.(?:tsx|jsx)$/.test(norm) ||
+		V20_TW_EXEMPT_PATH_RE.test(norm) ||
+		!content.includes(":hidden") ||
+		!content.includes("hidden")
+	) {
+		return [];
+	}
+
+	const sf = preParsedSf ?? ts.createSourceFile(norm, content, ts.ScriptTarget.Latest, true, rotScriptKindFor(norm));
+	const findings = [];
+	const lineOf = (pos) => sf.getLineAndCharacterOfPosition(pos).line + 1;
+
+	const checkChildren = (children, ancestorLabeled) => {
+		if (ancestorLabeled) return;
+		const spans = children.filter(
+			(c) =>
+				ts.isJsxElement(c) &&
+				ts.isIdentifier(c.openingElement.tagName) &&
+				c.openingElement.tagName.text === "span" &&
+				hasVisibleSpanText(c, sf),
+		);
+		if (spans.length < 2) return;
+
+		for (const { bp, showRe, hideRe } of RESPONSIVE_SPAN_SHOW_RES) {
+			const desktops = [];
+			const mobiles = [];
+			for (const el of spans) {
+				const op = el.openingElement;
+				const cls = getJsxAttrRaw(op, "className", sf) || "";
+				if (!cls) continue;
+				if (showRe.test(cls)) desktops.push({ el, op });
+				else if (hideRe.test(cls)) mobiles.push({ el, op });
+			}
+			if (desktops.length === 0 || mobiles.length === 0) continue;
+			const exposedDesktops = desktops.filter((d) => !isJsxHiddenFromAt(d.op, sf));
+			const exposedMobiles = mobiles.filter((m) => !isJsxHiddenFromAt(m.op, sf));
+			if (exposedDesktops.length === 0 || exposedMobiles.length === 0) continue;
+
+			const dEl = exposedDesktops[0].el;
+			const mEl = exposedMobiles[0].el;
+			findings.push({
+				rule: "duplicate_responsive_span_text",
+				file: norm,
+				line: lineOf(exposedDesktops[0].op.getStart(sf)),
+				element: `span[${bp}]`,
+				snippet: `${dEl.getText(sf).replace(/\s+/g, " ").trim().slice(0, 60)} || ${mEl.getText(sf).replace(/\s+/g, " ").trim().slice(0, 60)}`,
+				message:
+					`Удвоенный DOM/скринридер-текст в соседних responsive \`<span>\` (\`hidden ${bp}:*\` и \`${bp}:hidden\`) без \`aria-hidden="true"\` и без \`aria-label\` на родителе! Оставь одну короткую подпись либо поставь \`aria-label\` на кнопку и \`aria-hidden="true"\` на дублирующие \`<span>\`.`,
+			});
+		}
+	};
+
+	const walk = (node, labeled) => {
+		let curLabeled = labeled;
+		if (ts.isJsxElement(node)) {
+			const op = node.openingElement;
+			const tag = op.tagName.getText(sf);
+			const hasLabel = Boolean(
+				(getJsxAttrRaw(op, "aria-label", sf) || getJsxAttrRaw(op, "aria-labelledby", sf) || "").trim(),
+			);
+			if (hasLabel) curLabeled = true;
+			checkChildren(node.children, curLabeled);
+			const passLabel = /^(?:span|div|p|strong|em|b|small|button|DenteButton|a|Link|label|h[1-6])$/.test(tag)
+				? curLabeled
+				: false;
+			for (const ch of node.children) walk(ch, passLabel);
+			return;
+		}
+		if (ts.isJsxFragment(node)) {
+			checkChildren(node.children, labeled);
+			for (const ch of node.children) walk(ch, labeled);
+			return;
+		}
+		ts.forEachChild(node, (ch) => walk(ch, labeled));
+	};
+
+	walk(sf, false);
 	return findings;
 }

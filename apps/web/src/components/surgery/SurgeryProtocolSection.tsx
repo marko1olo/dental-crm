@@ -63,6 +63,7 @@ export interface SurgeryProtocolSectionProps {
 	readonly capType: SurgeryCapType;
 	readonly selectedSuture: string;
 	readonly selectedTeeth: readonly number[];
+	readonly toothValidationHint?: string | null | undefined;
 	readonly onSelectTooth: (t: number) => void;
 	readonly activeEditingTooth: number | null;
 	readonly onSelectActiveEditingTooth: (t: number) => void;
@@ -122,6 +123,7 @@ export const SurgeryProtocolSection: React.FC<SurgeryProtocolSectionProps> = ({
 	capType,
 	selectedSuture,
 	selectedTeeth,
+	toothValidationHint,
 	onSelectTooth,
 	activeEditingTooth,
 	onSelectActiveEditingTooth,
@@ -383,14 +385,35 @@ export const SurgeryProtocolSection: React.FC<SurgeryProtocolSectionProps> = ({
 			)}
 
 			<div className="flex flex-col gap-1.5">
-				<div className="text-xs font-bold text-[var(--ink)] flex items-center justify-between">
+				<div className="text-xs font-bold text-[var(--ink)] flex items-center justify-between gap-2 flex-wrap">
 					<span>Зуб по формуле FDI:</span>
-					{selectedTeeth.length > 1 && (
+					{selectedTeeth.length > 1 ? (
 						<span className="text-xs font-semibold text-[var(--primary)]">
 							{`Выбрано: ${selectedTeeth.join(", ")}`}
 						</span>
-					)}
+					) : selectedTeeth.some((t) => t >= 51 && t <= 85) ? (
+						<span className="text-xs font-semibold text-[var(--primary)]">
+							{`Молочный зуб: #${selectedTeeth.filter((t) => t >= 51 && t <= 85).join(", #")}`}
+						</span>
+					) : null}
 				</div>
+				{toothValidationHint ? (
+					<div
+						role="status"
+						data-testid="surgery-tooth-validation-hint"
+						className="text-xs text-[var(--amber,#d97706)] font-medium"
+					>
+						{toothValidationHint}
+					</div>
+				) : activeScenario === "implant" && selectedTeeth.length === 0 ? (
+					<div
+						role="status"
+						data-testid="surgery-tooth-validation-hint"
+						className="text-xs text-[var(--ink-muted)]"
+					>
+						Для имплантации выберите постоянный зуб от 11 до 48
+					</div>
+				) : null}
 				<div className="flex items-center gap-1.5 overflow-x-auto pb-1 scrollbar-none">
 					{FREQUENT_SURGERY_TEETH.map((t) => {
 						const isSelected = selectedTeeth.includes(t);

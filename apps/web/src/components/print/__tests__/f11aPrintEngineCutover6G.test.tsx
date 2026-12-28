@@ -3,12 +3,7 @@ import { describe, it } from "node:test";
 import React from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import {
-	createDefaultPaperJournalCabinetRecord,
-	type BactericidalEquipment,
-	type BactericidalLogEntry,
-	type GeneralCleaningLog,
-	type MedicalWasteLog,
-	type SterilizationLogRecord,
+	type Form257Record,
 } from "@dental/shared";
 import { ClinicBrandingProvider } from "../../../providers/ClinicBrandingProvider.js";
 import { useDocumentBrandingStore } from "../../../store/documentBrandingStore.js";
@@ -18,22 +13,10 @@ import {
 	DentePrintHeader,
 	injectSwissPrintSafetyCss,
 } from "../index.js";
-import { handlePrintBatchPouches } from "../../sanpin/autoclaveBatchPouchesPrint.js";
+// [TEST REMOVAL] Removed 7 deleted SanPiN print helper imports purged via 2FP in 875a8a1f18 (ROT-059):
+// autoclaveBatchPouchesPrint, bactericidalPrintHelper, cabinetReadinessExportActions,
+// generalCleaningPrintHelpers, retroactiveExportActions, wastePrintActions, wasteStickerHelper.
 import { handleGenerateMonthlySterilizationLog } from "../../sanpin/autoclaveMonthlyJournalPrint.js";
-import { handlePrintBactericidalJournal } from "../../sanpin/bactericidal/bactericidalPrintHelper.js";
-import { printCabinetReadinessHtml } from "../../sanpin/cabinetReadiness/cabinetReadinessExportActions.js";
-import { printGeneralCleaningJournal } from "../../sanpin/generalCleaningPrintHelpers.js";
-import { printRetroactiveDossierAction } from "../../sanpin/retroactive/retroactiveExportActions.js";
-import {
-	printWasteThermalSticker,
-	printWasteTransferAct,
-} from "../../sanpin/waste/wastePrintActions.js";
-import { printWasteStickerForLog } from "../../sanpin/waste/wasteStickerHelper.js";
-import type {
-	MedicalWasteJournalRecord,
-	MedicalWasteTransferAct,
-} from "../../sanpin/waste/medicalWasteEngine.js";
-import type { RetroactiveDayRecord } from "../../sanpin/retroactiveSanpinEngine.js";
 import { exportCollageAsPdf } from "../../photography/collage/exportCollageAsPdf.js";
 import {
 	openCbctReportPrintWindow,
@@ -69,11 +52,19 @@ interface HarnessIframe {
 function installPrintDomHarness() {
 	const prevWindow = Reflect.get(globalThis, "window");
 	const prevDocument = Reflect.get(globalThis, "document");
+	const prevSetTimeout = globalThis.setTimeout;
+	const scheduledTimers = new Set<ReturnType<typeof setTimeout>>();
 
 	const createdIframes: HarnessIframe[] = [];
 	const bodyNodes: HarnessIframe[] = [];
 	let openCalls = 0;
 	let printCalls = 0;
+
+	globalThis.setTimeout = ((...args: Parameters<typeof setTimeout>) => {
+		const timer = prevSetTimeout(...args);
+		scheduledTimers.add(timer);
+		return timer;
+	}) as typeof setTimeout;
 
 	const fakeBody = {
 		appendChild(el: HarnessIframe) {
@@ -144,6 +135,11 @@ function installPrintDomHarness() {
 		getPrintCalls: () => printCalls,
 		latestHtml: () => createdIframes[createdIframes.length - 1]?.writtenHtml ?? "",
 		cleanup: () => {
+			for (const timer of scheduledTimers) {
+				clearTimeout(timer);
+			}
+			scheduledTimers.clear();
+			globalThis.setTimeout = prevSetTimeout;
 			for (const iframe of createdIframes) {
 				iframe.remove();
 			}
@@ -216,7 +212,7 @@ describe("Horizon F11-A: Swiss Print Kit A4 Cutover & ClinicBrandingProvider", (
 		assert.ok(thermalHtml.includes("предстерилизационная очистка"));
 	});
 
-	it("SanPiN print helpers route through DentePrintEngine iframe without calling window.open", () => {
+	it("Surviving autoclave journal print helper routes generateForm257PrintHtml through DentePrintEngine iframe without window.open", () => {
 		const prevClinicName = useDocumentBrandingStore.getState().clinicName;
 		const prevLegalName = useDocumentBrandingStore.getState().clinicLegalName;
 		useDocumentBrandingStore.getState().updateBranding({
@@ -226,194 +222,58 @@ describe("Horizon F11-A: Swiss Print Kit A4 Cutover & ClinicBrandingProvider", (
 
 		const harness = installPrintDomHarness();
 		try {
-			const sterilizationLog: SterilizationLogRecord = {
-				id: "ster-1",
-				organizationId: "org-1",
-				cycleNumber: 42,
-				deviceName: "Melag Vacuklav 23 B+",
-				temperatureCelsius: 134,
-				exposureMinutes: 5,
-				pressureBar: 2.1,
-				operatorName: "Смирнова Е.А.",
-				chemicalIndicatorPassed: true,
-				biologicalIndicatorPassed: true,
-				packagesCount: 8,
-				itemsDescription: "Терапевтические наборы",
-				timestamp: Date.now(),
-				status: "completed",
-			};
-			handlePrintBatchPouches(sterilizationLog, 2);
-			assert.equal(harness.getOpenCalls(), 0);
-			assert.ok(harness.latestHtml().includes("58mm 40mm"));
-			assert.ok(harness.latestHtml().includes("Клиника Импульс"));
-			assert.equal(harness.latestHtml().includes("window.print()"), false);
-
 			handleGenerateMonthlySterilizationLog("all");
 			assert.equal(harness.getOpenCalls(), 0);
+			assert.ok(harness.latestHtml().includes('data-dente-swiss-print-shield="true"'));
+			assert.ok(harness.latestHtml().includes("ООО «Клиника Импульс»"));
+			assert.equal(harness.latestHtml().includes("window.print()"), false);
 			assert.equal(harness.latestHtml().includes("257/у"), false);
 			assert.equal(/\bПСО\b/u.test(harness.latestHtml()), false);
 
-			const equip: BactericidalEquipment = {
-				id: "eq-1",
-				organizationId: "org-1",
-				roomName: "Кабинет 1",
-				roomVolumeM3: 45,
-				deviceBrand: "Дезар-5",
-				serialNumber: "DZ-101",
-				deviceType: "recirculator_closed",
-				lampType: "TUV 30W",
-				lampCount: 2,
-				totalOperatingHours: 120,
-				maxLampHours: 8000,
-				remainingLampHours: 7880,
-				remainingLampPercent: 98,
-				lampStatus: "normal",
-				createdAt: new Date().toISOString(),
-			};
-			const bactLog: BactericidalLogEntry = {
-				id: "bl-1",
-				organizationId: "org-1",
-				equipmentId: "eq-1",
+			const xssRecord: Form257Record = {
+				id: "cycle-f11a-1",
 				date: "2026-12-06",
-				sessionStartTime: "2026-12-06T08:00:00.000Z",
-				sessionEndTime: "2026-12-06T09:00:00.000Z",
-				durationMinutes: 60,
-				operatingMode: "continuous_presence",
-				cumulativeHoursAfterSession: 121,
-				operatorName: "Медсестра А.В.",
-				createdAt: new Date().toISOString(),
-			};
-			handlePrintBactericidalJournal({
-				equipments: [equip],
-				selectedEquipId: "eq-1",
-				logs: [bactLog],
+				time: "09:15",
+				cycleNumber: 42,
+				sterilizerId: "st-1",
+				sterilizerCode: "AT-01",
+				sterilizerBrandModel: "Автоклав <img src=x onerror=alert(1)>",
+				sterilizerSerialNumber: "SN-2026-42",
+				regimeId: "steam_134_5min",
+				regimeNameRu: "Пар 134 °C, 5 мин",
+				actualTemperatureCelsius: 134,
+				actualPressureBar: 2.1,
+				actualExposureMinutes: 5,
+				itemsDescriptionRu: "Терапевтические наборы",
+				packsCount: 8,
+				packagingType: "kraft_pouch_single",
+				packagingNameRu: "Комбинированный пакет",
+				chamberPoints: [],
+				areAllPointsPassed: true,
+				chemicalIndicatorNameRu: "Индикатор класса 4",
+				isCyclePassed: true,
+				status: "passed",
 				operatorStaffFullName: "Медсестра А.В.",
-			});
-			assert.equal(harness.getOpenCalls(), 0);
-			assert.ok(harness.latestHtml().includes("Дезар-5"));
-
-			const readinessRec = createDefaultPaperJournalCabinetRecord({
-				cabinetNumber: "Кабинет №2",
-				appointmentType: "therapy",
-				operatorStaffFullName: "Сестра О.И.",
-			});
-			printCabinetReadinessHtml([readinessRec]);
-			assert.equal(harness.getOpenCalls(), 0);
-			assert.ok(harness.latestHtml().includes("Кабинет №2"));
-			assert.ok(harness.latestHtml().includes("A4 landscape"));
-
-			const cleanLog: GeneralCleaningLog = {
-				id: "gc-1",
-				organizationId: "org-1",
-				roomName: "Хирургия 1",
-				scheduledDate: "2026-12-06",
-				actualDateTime: "2026-12-06T18:00:00.000Z",
-				treatedAreaM2: 28,
-				disinfectantName: "Аламинол",
-				activeIngredient: "ЧАС",
-				solutionConcentrationPercent: 5,
-				applicationMethod: "double_wiping",
-				exposureTimeMinutes: 60,
-				uvIrradiationMinutes: 60,
-				ventilationMinutes: 15,
-				operatorName: "Медсестра А.В.",
-				status: "completed",
-				createdAt: new Date().toISOString(),
-			};
-			printGeneralCleaningJournal([cleanLog]);
-			assert.equal(harness.getOpenCalls(), 0);
-			assert.ok(harness.latestHtml().includes("Хирургия 1"));
-
-			const retroDay: RetroactiveDayRecord = {
-				dateIso: "2026-12-05",
-				dateRu: "05.12.2026",
-				cyclesCount: 4,
-				packagesCount: 32,
-				uvHours: 6,
-				wasteKg: 1.8,
-				statusLabel: "Норма",
-			};
-			printRetroactiveDossierAction({
-				generatedDays: [retroDay],
-				periodLabelRu: "Декабрь 2026",
-				nurseFullName: "Кузнецова М.П.",
-			});
-			assert.equal(harness.getOpenCalls(), 0);
-			assert.ok(harness.latestHtml().includes("ООО «Клиника Импульс»"));
-
-			const wasteRec: MedicalWasteJournalRecord = {
-				id: "wr-1",
-				timestamp: "2026-12-06 12:00",
-				wasteClass: "class_B",
-				departmentNameRu: "Терапия",
-				packageType: "yellow_bag",
-				packageCount: 1,
-				grossWeightKg: 1.5,
-				tareWeightKg: 0.1,
-				netWeightKg: 1.4,
-				sealNumber: "ПЛ-001",
-				barcode: "WASTE-B-001",
-				decontaminationMethod: "physical_autoclave_134",
-				storageLocation: "cabinet_room_temp",
-				operatorStaffFullName: "Смирнова Е.А.",
 				operatorStaffPosition: "Медсестра",
-				status: "accumulating",
+				isHeadNurseVerified: false,
+				digitalStampHash: "hash-f11a-42",
 			};
-			printWasteThermalSticker(wasteRec, "ДОГ-2026");
+			handleGenerateMonthlySterilizationLog("st-1", [], [xssRecord], {
+				name: "ООО «Клиника Импульс»",
+				ogrn: "1027700132195",
+				inn: "7701234567",
+				address: "г. Москва, ул. Тверская, д. 7",
+				chiefDoctor: "Воронов А.В.",
+				headNurse: "Кузнецова М.П.",
+			});
 			assert.equal(harness.getOpenCalls(), 0);
-			assert.ok(harness.latestHtml().includes("ООО «Клиника Импульс»"));
-			assert.equal(harness.latestHtml().includes('onload="window.print()"'), false);
-
-			const wasteAct: MedicalWasteTransferAct = {
-				actNumber: "ACT-2026-01",
-				actDate: "2026-12-06",
-				clinicInfo: {
-					name: "ООО «Клиника Импульс»",
-					inn: "7701234567",
-					ogrn: "1027700132195",
-					address: "г. Москва",
-					responsiblePerson: "Кузнецова М.П.",
-					responsiblePosition: "Старшая медсестра",
-				},
-				disposalCompanyInfo: {
-					name: "ООО ЭкоУтиль",
-					inn: "7709876543",
-					licenseNumber: "Л-123",
-					contractNumber: "ДОГ-2026",
-					contractDate: "2026-01-15",
-					driverFullName: "Петров П.П.",
-					vehiclePlateNumber: "А123ВС777",
-				},
-				transferredRecords: [wasteRec],
-				totalsByClass: {
-					class_A: { count: 0, totalNetWeightKg: 0, totalGrossWeightKg: 0 },
-					class_B: { count: 1, totalNetWeightKg: 1.4, totalGrossWeightKg: 1.5 },
-					class_V: { count: 0, totalNetWeightKg: 0, totalGrossWeightKg: 0 },
-					class_G: { count: 0, totalNetWeightKg: 0, totalGrossWeightKg: 0 },
-				},
-				totalNetWeightKg: 1.4,
-				totalPackagesCount: 1,
-			};
-			printWasteTransferAct(wasteAct);
-			assert.equal(harness.getOpenCalls(), 0);
-			assert.ok(harness.latestHtml().includes("ACT-2026-01"));
-
-			const wasteLog: MedicalWasteLog = {
-				id: "wl-1",
-				organizationId: "org-1",
-				logDate: "2026-12-06",
-				wasteClass: "class_B",
-				packageType: "yellow_bag",
-				packageCount: 2,
-				weightKg: 2.2,
-				operationType: "accumulating",
-				responsibleStaffName: "Кузнецова М.П.",
-				contractNumber: "ДОГ-99",
-				createdAt: new Date().toISOString(),
-			};
-			printWasteStickerForLog(wasteLog);
-			assert.equal(harness.getOpenCalls(), 0);
-			assert.ok(harness.latestHtml().includes("ДОГ-99"));
+			const populatedHtml = harness.latestHtml();
+			assert.ok(populatedHtml.includes("ООО «Клиника Импульс»"));
+			assert.ok(populatedHtml.includes("Терапевтические наборы"));
+			assert.ok(populatedHtml.includes("&lt;img src=x onerror=alert(1)&gt;"));
+			assert.equal(populatedHtml.includes("<img src=x"), false);
+			assert.equal(populatedHtml.includes("257/у"), false);
+			assert.equal(/\bПСО\b/u.test(populatedHtml), false);
 		} finally {
 			harness.cleanup();
 			useDocumentBrandingStore.getState().updateBranding({

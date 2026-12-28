@@ -27,6 +27,7 @@ import {
 	ALL_UI_PURITY_RULE_KEYS,
 	EXTENDED_HARDCODED_BRAND_UI_RE,
 	scanCssUiPurity,
+	scanDuplicateResponsiveSpanText,
 	scanExtendedHardcodedBrandUi,
 	scanMobileBreakpoint768TrapCss,
 	scanMobileBreakpoint768TrapTs,
@@ -182,6 +183,7 @@ export function scanWebUiTree(targetWebRoot = webSrcRoot, baseRoot = repoRoot) {
 	const findings = [];
 	const extendedBrandFindings = [];
 	const mobileBreakpoint768Findings = [];
+	const duplicateResponsiveSpanFindings = [];
 	for (const file of tsxFiles) {
 		const rel = relative(baseRoot, file).replace(/\\/g, "/");
 		const content = readFileSync(file, "utf8");
@@ -191,6 +193,9 @@ export function scanWebUiTree(targetWebRoot = webSrcRoot, baseRoot = repoRoot) {
 		}
 		if (content.includes("768")) {
 			mobileBreakpoint768Findings.push(...scanMobileBreakpoint768TrapTs(rel, content));
+		}
+		if (content.includes(":hidden") && content.includes("hidden")) {
+			duplicateResponsiveSpanFindings.push(...scanDuplicateResponsiveSpanText(rel, content));
 		}
 	}
 	for (const file of tsClientFiles) {
@@ -225,6 +230,7 @@ export function scanWebUiTree(targetWebRoot = webSrcRoot, baseRoot = repoRoot) {
 		findings,
 		extendedBrandFindings,
 		mobileBreakpoint768Findings,
+		duplicateResponsiveSpanFindings,
 	};
 }
 
@@ -302,7 +308,9 @@ function main() {
 				? scan.extendedBrandFindings
 				: listRule === "mobile_breakpoint_768_1px_trap"
 					? scan.mobileBreakpoint768Findings
-					: scan.findings.filter((f) => f.rule === listRule);
+					: listRule === "duplicate_responsive_span_text"
+						? scan.duplicateResponsiveSpanFindings
+						: scan.findings.filter((f) => f.rule === listRule);
 		console.log(`\n=== UI PURITY FINDINGS FOR RULE: ${listRule} (${matching.length}) ===`);
 		if (UI_PURITY_GUIDANCE[listRule]) {
 			console.log(`🏛️  АРХИТЕКТУРНЫЙ РАЗБОР: ${UI_PURITY_GUIDANCE[listRule]}\n`);
@@ -361,6 +369,12 @@ function main() {
 		const fileCount768 = new Set(scan.mobileBreakpoint768Findings.map((f) => f.file)).size;
 		console.log(
 			`  ${"mobile_breakpoint_768_1px_trap".padEnd(26)} ⚠️ ${scan.mobileBreakpoint768Findings.length} legacy in ${fileCount768} files (diff-blocked in check-staged-safety; --list mobile_breakpoint_768_1px_trap)`,
+		);
+	}
+	if (scan.duplicateResponsiveSpanFindings.length > 0) {
+		const fileCountSpan = new Set(scan.duplicateResponsiveSpanFindings.map((f) => f.file)).size;
+		console.log(
+			`  ${"duplicate_responsive_span_text".padEnd(26)} ⚠️ ${scan.duplicateResponsiveSpanFindings.length} legacy in ${fileCountSpan} files (diff-blocked in check-staged-safety; --list duplicate_responsive_span_text)`,
 		);
 	}
 	console.log(`================================================================`);

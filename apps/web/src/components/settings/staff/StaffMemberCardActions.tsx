@@ -30,7 +30,7 @@ export const StaffMemberCardActions: React.FC<StaffMemberCardActionsProps> = ({
 				type="button"
 				variant="secondary"
 				size="sm"
-				className="flex-1 border-[var(--primary)]/40 bg-[var(--primary-soft)] text-[var(--primary-text)]"
+				className="flex-1"
 				onClick={() => onOpenProfile(member)}
 				leftIcon={<UserPlus size={14} />}
 			>
@@ -51,11 +51,11 @@ export const StaffMemberCardActions: React.FC<StaffMemberCardActionsProps> = ({
 					type="button"
 					variant="ghost"
 					size="sm"
+					className="max-md:min-h-[44px] max-md:min-w-[44px]"
 					onClick={() => setMenuOpen(!menuOpen)}
 					aria-label="Меню доступов"
-				>
-					<MoreVertical size={14} />
-				</DenteButton>
+					leftIcon={<MoreVertical size={14} />}
+				/>
 				{menuOpen && (
 					<div className="absolute right-0 bottom-full mb-1 w-32 py-1 bg-[var(--paper-card)] rounded-xl shadow-lg border border-[var(--line)] z-40 flex flex-col text-xs">
 						<DenteButton
