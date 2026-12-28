@@ -14,9 +14,26 @@ import {
 	aggregateImplantSafetyAssessment,
 	classifyMischBoneDensity,
 	getMischClassConfig,
+	DEFAULT_SAFETY_THRESHOLDS,
+	MANDIBULAR_NERVE_SAFETY_THRESHOLD_MM,
+	SINUS_FLOOR_SAFETY_THRESHOLD_MM,
+	NEIGHBOR_IMPLANT_SAFETY_THRESHOLD_MM,
+	SAFETY_HALO_NERVE_CLEARANCE_MM,
+	SAFETY_HALO_SINUS_CLEARANCE_MM,
+	SAFETY_HALO_IMPLANT_CLEARANCE_MM,
+	SAFETY_HALO_ROOT_CLEARANCE_MM,
+	validateImplantNerveSafety,
+	validatePlanSafety,
 	type Vec3,
 	type MischBoneClass,
 } from "../radiology/index.js";
+import {
+	MANDIBULAR_CANAL_SAFETY_MARGIN_MM,
+	MAXILLARY_SINUS_SAFETY_MARGIN_MM,
+	MENTAL_FORAMEN_SAFETY_MARGIN_MM,
+	MISCH_BONE_CONFIGS,
+	evaluateNerveAndSinusRisk,
+} from "../radiology/boneQuality/index.js";
 
 describe("Wave 118: Carl Misch D1–D5 Bone Classification & 3D Implant Safety Clearance", () => {
 	describe("1. Pure 3D Analytical Vector Math", () => {
@@ -201,6 +218,118 @@ describe("Wave 118: Carl Misch D1–D5 Bone Classification & 3D Implant Safety C
 			assert.equal(combined.isCollision, false);
 			assert.equal(combined.minClearanceMm, warnTooth.surfaceClearanceMm);
 		});
+
+		it("enforces exact SSOT boundaries across all safety evaluators and constants", () => {
+			// SSOT equality across implantAxisContracts, boneQuality, ctPlanningSafety, cbctSafetyEngine
+			assert.equal(SAFETY_HALO_NERVE_CLEARANCE_MM, 2.0);
+			assert.equal(SAFETY_HALO_SINUS_CLEARANCE_MM, 1.0);
+			assert.equal(SAFETY_HALO_IMPLANT_CLEARANCE_MM, 3.0);
+			assert.equal(SAFETY_HALO_ROOT_CLEARANCE_MM, 1.5);
+			assert.equal(MANDIBULAR_CANAL_SAFETY_MARGIN_MM, SAFETY_HALO_NERVE_CLEARANCE_MM);
+			assert.equal(MENTAL_FORAMEN_SAFETY_MARGIN_MM, SAFETY_HALO_NERVE_CLEARANCE_MM);
+			assert.equal(MANDIBULAR_NERVE_SAFETY_THRESHOLD_MM, SAFETY_HALO_NERVE_CLEARANCE_MM);
+			assert.equal(DEFAULT_SAFETY_THRESHOLDS.nerve, SAFETY_HALO_NERVE_CLEARANCE_MM);
+			assert.equal(MAXILLARY_SINUS_SAFETY_MARGIN_MM, SAFETY_HALO_SINUS_CLEARANCE_MM);
+			assert.equal(SINUS_FLOOR_SAFETY_THRESHOLD_MM, SAFETY_HALO_SINUS_CLEARANCE_MM);
+			assert.equal(DEFAULT_SAFETY_THRESHOLDS.sinus, SAFETY_HALO_SINUS_CLEARANCE_MM);
+			assert.equal(NEIGHBOR_IMPLANT_SAFETY_THRESHOLD_MM, SAFETY_HALO_IMPLANT_CLEARANCE_MM);
+			assert.equal(DEFAULT_SAFETY_THRESHOLDS.neighbor, SAFETY_HALO_IMPLANT_CLEARANCE_MM);
+
+			// Exact nerve boundaries: 1.9 warning, 2.0 safe, 0.0 collision (implantR=2.0, nerveR=1.5 -> sum=3.5)
+			const n19 = evaluateNerveClearance(entry, apex, diameterMm, [[15, 15.4, 0]], 1.5);
+			assert.equal(n19.surfaceClearanceMm, 1.9);
+			assert.equal(n19.thresholdMm, SAFETY_HALO_NERVE_CLEARANCE_MM);
+			assert.equal(n19.status, "warning");
+			const n20 = evaluateNerveClearance(entry, apex, diameterMm, [[15, 15.5, 0]], 1.5);
+			assert.equal(n20.surfaceClearanceMm, 2.0);
+			assert.equal(n20.status, "safe");
+			const n00 = evaluateNerveClearance(entry, apex, diameterMm, [[15, 13.5, 0]], 1.5);
+			assert.equal(n00.surfaceClearanceMm, 0);
+			assert.equal(n00.status, "collision");
+
+			// Exact sinus boundaries: 0.9 warning, 1.0 safe, 0.0 collision (implantR=2.0)
+			const s09 = evaluateSinusClearance(entry, apex, diameterMm, [[10, 12.9, 0], [20, 12.9, 0]]);
+			assert.equal(s09.surfaceClearanceMm, 0.9);
+			assert.equal(s09.thresholdMm, SAFETY_HALO_SINUS_CLEARANCE_MM);
+			assert.equal(s09.status, "warning");
+			const s10 = evaluateSinusClearance(entry, apex, diameterMm, [[10, 13.0, 0], [20, 13.0, 0]]);
+			assert.equal(s10.surfaceClearanceMm, 1.0);
+			assert.equal(s10.status, "safe");
+			const s00 = evaluateSinusClearance(entry, apex, diameterMm, [[10, 12.0, 0], [20, 12.0, 0]]);
+			assert.equal(s00.surfaceClearanceMm, 0);
+			assert.equal(s00.status, "collision");
+
+			// Exact inter-implant boundaries: 2.9 warning, 3.0 safe (2.0 + 2.0 = 4.0)
+			const i29 = evaluateNeighborImplantClearance(entry, apex, 4.0, [21.9, 0, 0], [21.9, 10, 0], 4.0);
+			assert.equal(i29.surfaceClearanceMm, 2.9);
+			assert.equal(i29.thresholdMm, SAFETY_HALO_IMPLANT_CLEARANCE_MM);
+			assert.equal(i29.status, "warning");
+			const i30 = evaluateNeighborImplantClearance(entry, apex, 4.0, [22.0, 0, 0], [22.0, 10, 0], 4.0);
+			assert.equal(i30.surfaceClearanceMm, 3.0);
+			assert.equal(i30.status, "safe");
+
+			// boneQuality evaluateNerveAndSinusRisk respects 2.0 mm mandibular & 1.0 mm sinus SSOT
+			const riskNerveWarn = evaluateNerveAndSinusRisk(46, 1.5, 1.9);
+			assert.equal(riskNerveWarn.isSafeDistance, false);
+			assert.ok(riskNerveWarn.clinicalWarningRu?.includes("2.0 мм"));
+			const riskNerveSafe = evaluateNerveAndSinusRisk(46, 1.5, 2.0);
+			assert.equal(riskNerveSafe.isSafeDistance, true);
+
+			const riskSinusWarn = evaluateNerveAndSinusRisk(26, 1.5, undefined, 0.9);
+			assert.equal(riskSinusWarn.isSafeDistance, false);
+			assert.ok(riskSinusWarn.clinicalWarningRu?.includes("1.0 мм"));
+			const riskSinusSafe = evaluateNerveAndSinusRisk(26, 1.5, undefined, 1.0);
+			assert.equal(riskSinusSafe.isSafeDistance, true);
+
+			// ctPlanningSafety validateImplantNerveSafety & validatePlanSafety boundary checks
+			const nervePts = [{ x: 15, y: 15, z: 0 }];
+			const imp19 = {
+				id: "imp-19",
+				fdiCode: "46",
+				diameter: 4.0,
+				startWorld: [15, 0, 0] as const,
+				endWorld: [15, 11.1, 0] as const, // center dist = 3.9 - r(2.0) = 1.9 mm
+			};
+			const imp20 = {
+				id: "imp-20",
+				fdiCode: "47",
+				diameter: 4.0,
+				startWorld: [15, 0, 0] as const,
+				endWorld: [15, 11.0, 0] as const, // center dist = 4.0 - r(2.0) = 2.0 mm
+			};
+			const imp00 = {
+				id: "imp-00",
+				fdiCode: "45",
+				diameter: 4.0,
+				startWorld: [15, 0, 0] as const,
+				endWorld: [15, 13.0, 0] as const, // center dist = 2.0 - r(2.0) = 0.0 mm
+			};
+			const eval19 = validateImplantNerveSafety(imp19, nervePts);
+			assert.ok(eval19);
+			assert.equal(eval19.status, "warning");
+			assert.equal(eval19.isSafe, false);
+			assert.equal(eval19.thresholdMm, 2.0);
+			const eval20 = validateImplantNerveSafety(imp20, nervePts);
+			assert.ok(eval20);
+			assert.equal(eval20.status, "safe");
+			assert.equal(eval20.isSafe, true);
+			const eval00 = validateImplantNerveSafety(imp00, nervePts);
+			assert.ok(eval00);
+			assert.equal(eval00.status, "collision");
+			assert.equal(eval00.isSafe, false);
+
+			const planWarn = validatePlanSafety({ nervePoints: nervePts, implants: [imp19] });
+			assert.equal(planWarn.isSafe, false);
+			assert.equal(planWarn.worstStatus, "warning");
+			assert.ok(planWarn.summaryRu.includes("<2.0 мм"));
+			const planSafe = validatePlanSafety({ nervePoints: nervePts, implants: [imp20] });
+			assert.equal(planSafe.isSafe, true);
+			assert.equal(planSafe.worstStatus, "safe");
+			assert.ok(planSafe.summaryRu.includes(">=2.0 мм"));
+			const planCustom = validatePlanSafety({ nervePoints: nervePts, implants: [imp20] }, { thresholdMm: 2.5 });
+			assert.equal(planCustom.isSafe, false);
+			assert.ok(planCustom.summaryRu.includes("<2.5 мм"));
+		});
 	});
 
 	describe("3. Carl Misch D1–D5 Bone Classification", () => {
@@ -263,7 +392,9 @@ describe("Wave 118: Carl Misch D1–D5 Bone Classification & 3D Implant Safety C
 				assert.ok(cfg.recommendedTorqueNcm.target > 0);
 				assert.ok(cfg.healingMonths.mandible > 0);
 				assert.ok(cfg.healingMonths.maxilla > 0);
+				assert.equal(/osstem|straumann/i.test(cfg.surgicalPreparationProtocolRu), false, `Commercial brand leaked in ${c} protocol`);
 			}
+			assert.equal(/osstem|straumann/i.test(MISCH_BONE_CONFIGS.D4.surgicalPreparationProtocolRu), false);
 		});
 	});
 });

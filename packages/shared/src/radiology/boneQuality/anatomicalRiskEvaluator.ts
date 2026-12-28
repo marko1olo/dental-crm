@@ -104,7 +104,7 @@ export function evaluateNerveAndSinusRisk(
 				...(isSafe
 					? {}
 					: {
-							clinicalWarningRu: `Внимание: Дистанция до нижнеальвеолярного нерва (${distanceToCanalMm.toFixed(1)} мм) менее безопасного порога ${MANDIBULAR_CANAL_SAFETY_MARGIN_MM} мм! Риск нейропатии/парестезии.`,
+							clinicalWarningRu: `Внимание: Дистанция до нижнеальвеолярного нерва (${distanceToCanalMm.toFixed(1)} мм) менее безопасного порога ${MANDIBULAR_CANAL_SAFETY_MARGIN_MM.toFixed(1)} мм! Риск нейропатии/парестезии.`,
 						}),
 			};
 		}
@@ -129,7 +129,7 @@ export function evaluateNerveAndSinusRisk(
 				...(isSafe
 					? {}
 					: {
-							clinicalWarningRu: `Внимание: Дистанция до дна верхнечелюстного синуса (${distanceToSinusMm.toFixed(1)} мм) менее безопасного порога ${MAXILLARY_SINUS_SAFETY_MARGIN_MM} мм! Показан синус-лифтинг.`,
+							clinicalWarningRu: `Внимание: Дистанция до дна верхнечелюстного синуса (${distanceToSinusMm.toFixed(1)} мм) менее безопасного порога ${MAXILLARY_SINUS_SAFETY_MARGIN_MM.toFixed(1)} мм! Показан синус-лифтинг.`,
 						}),
 			};
 		}

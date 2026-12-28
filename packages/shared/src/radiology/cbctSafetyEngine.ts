@@ -40,6 +40,11 @@ import {
   implantAxis,
   implantWorldAxis,
 } from "./implantGeometryEngine.js";
+import {
+  SAFETY_HALO_IMPLANT_CLEARANCE_MM,
+  SAFETY_HALO_NERVE_CLEARANCE_MM,
+  SAFETY_HALO_SINUS_CLEARANCE_MM,
+} from "./implantAxisContracts.js";
 
 export type { Vec3, PlaneFrame, ImplantBody, SleeveSpec, ArchFrame };
 export {
@@ -104,9 +109,9 @@ export interface SafetyThresholds {
  * - Neighbouring implant: >= 3.0 mm (preserves interimplant bone peak & biological width)
  */
 export const DEFAULT_SAFETY_THRESHOLDS: SafetyThresholds = {
-  nerve: 2.0,
-  sinus: 1.0,
-  neighbor: 3.0,
+  nerve: SAFETY_HALO_NERVE_CLEARANCE_MM,
+  sinus: SAFETY_HALO_SINUS_CLEARANCE_MM,
+  neighbor: SAFETY_HALO_IMPLANT_CLEARANCE_MM,
 };
 
 export interface ImplantSafety {

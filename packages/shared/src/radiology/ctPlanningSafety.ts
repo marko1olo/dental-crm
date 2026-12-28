@@ -3,8 +3,8 @@
  * CLINICAL CBCT IMPLANT SAFETY & NERVE CLEARANCE ENGINE (SSOT)
  * ═══════════════════════════════════════════════════════════════════════════
  * Unified canonical implementation of 3D implant safety assessment against:
- * 1. Mandibular nerve canal (Inferior Alveolar Nerve / IAN >= 1.5 mm).
- * 2. Maxillary sinus floor (Sinus floor >= 1.5 mm).
+ * 1. Mandibular nerve canal (Inferior Alveolar Nerve / IAN >= 2.0 mm).
+ * 2. Maxillary sinus floor (Sinus floor >= 1.0 mm).
  * 3. Adjacent dental implants (Inter-implant distance >= 3.0 mm).
  *
  * 100% pure TypeScript, zero DOM/UI dependencies, strictly unit-testable.
@@ -16,10 +16,15 @@ import {
 	distPointToPolyline3,
 	distSegmentToPolyline3,
 } from "./implantGeometryEngine.js";
+import {
+	SAFETY_HALO_IMPLANT_CLEARANCE_MM,
+	SAFETY_HALO_NERVE_CLEARANCE_MM,
+	SAFETY_HALO_SINUS_CLEARANCE_MM,
+} from "./implantAxisContracts.js";
 
-export const MANDIBULAR_NERVE_SAFETY_THRESHOLD_MM = 1.5;
-export const SINUS_FLOOR_SAFETY_THRESHOLD_MM = 1.5;
-export const NEIGHBOR_IMPLANT_SAFETY_THRESHOLD_MM = 3.0;
+export const MANDIBULAR_NERVE_SAFETY_THRESHOLD_MM = SAFETY_HALO_NERVE_CLEARANCE_MM;
+export const SINUS_FLOOR_SAFETY_THRESHOLD_MM = SAFETY_HALO_SINUS_CLEARANCE_MM;
+export const NEIGHBOR_IMPLANT_SAFETY_THRESHOLD_MM = SAFETY_HALO_IMPLANT_CLEARANCE_MM;
 
 export interface WorldPoint3Like {
 	readonly x: number;
@@ -78,7 +83,7 @@ export function pluralizeRu(
 
 /**
  * Validates surface-to-surface clearance of a planned implant against the mandibular nerve canal.
- * Clinical standard: minimum 1.5 mm clearance required to avoid compression neuropathy / paresthesia.
+ * Clinical standard: minimum 2.0 mm clearance required to avoid compression neuropathy / paresthesia.
  */
 export function validateImplantNerveSafety(
 	implant: StoredImplantLike,
@@ -165,6 +170,8 @@ export function validatePlanSafety(
 	}
 
 	const warnings: ImplantSafetyWarning[] = [];
+	const threshold =
+		options?.thresholdMm ?? MANDIBULAR_NERVE_SAFETY_THRESHOLD_MM;
 	let hasCollision = false;
 	let hasWarning = false;
 
@@ -197,8 +204,8 @@ export function validatePlanSafety(
 	const summaryRu = hasCollision
 		? `В плане обнаружены критические коллизии с нижнечелюстным каналом (${pluralizeRu(collisionCount, "имплантат", "имплантата", "имплантатов")}).`
 		: hasWarning
-			? `Внимание: обнаружено опасное сближение с нижнечелюстным каналом (<1.5 мм) у ${pluralizeRu(warnings.length, "имплантата", "имплантатов", "имплантатов")}.`
-			: "Все имплантаты установлены с соблюдением порога безопасности (>=1.5 мм от нервного канала).";
+			? `Внимание: обнаружено опасное сближение с нижнечелюстным каналом (<${threshold.toFixed(1)} мм) у ${pluralizeRu(warnings.length, "имплантата", "имплантатов", "имплантатов")}.`
+			: `Все имплантаты установлены с соблюдением порога безопасности (>=${threshold.toFixed(1)} мм от нервного канала).`;
 
 	return {
 		isSafe,

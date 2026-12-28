@@ -19,11 +19,16 @@ import type {
 	LekholmZarbInfo,
 } from "./types.js";
 
+import {
+	SAFETY_HALO_NERVE_CLEARANCE_MM,
+	SAFETY_HALO_SINUS_CLEARANCE_MM,
+} from "../implantAxisContracts.js";
+
 // ── Anatomical Safety Distances & Threshold Constants ──────────
 
-export const MANDIBULAR_CANAL_SAFETY_MARGIN_MM = 1.5;
-export const MAXILLARY_SINUS_SAFETY_MARGIN_MM = 1.0;
-export const MENTAL_FORAMEN_SAFETY_MARGIN_MM = 2.0;
+export const MANDIBULAR_CANAL_SAFETY_MARGIN_MM = SAFETY_HALO_NERVE_CLEARANCE_MM;
+export const MAXILLARY_SINUS_SAFETY_MARGIN_MM = SAFETY_HALO_SINUS_CLEARANCE_MM;
+export const MENTAL_FORAMEN_SAFETY_MARGIN_MM = SAFETY_HALO_NERVE_CLEARANCE_MM;
 export const DEFAULT_CORTICAL_THRESHOLD_HU = 700;
 
 // ── Carl E. Misch Classification Metadata ──────────────────────
@@ -316,7 +321,7 @@ export const MISCH_BONE_CONFIGS: Record<MischBoneClass, MischBoneConfig> = {
 		clinicalDescriptionRu:
 			"Очень тонкая кортикальная пластинка или ее отсутствие, крупнопористая губчатая ткань с низкой минерализацией. Высокий риск первичной нестабильности и провала имплантата при стандартном протоколе сверления.",
 		surgicalPreparationProtocolRu:
-			"Максимальное сохранение костного вещества: остеоконденсация (ручные или моторные остеотомы вместо фрез), препарирование только тонким пилотным сверлом 2.0 мм с последующим раздвижением трабекул остеотомами. Применение имплантатов с агрессивной самонарезающей резьбой (например, Osstem TSIII SA/CA, Straumann BLX). Протокол недопрепарирования ложа на 1–2 размера фрез. Бикортикальная фиксация в дно пазухи или небный кортекс.",
+			"Максимальное сохранение костного вещества: остеоконденсация (ручные или моторные остеотомы вместо фрез), препарирование только тонким пилотным сверлом 2.0 мм с последующим раздвижением трабекул остеотомами. Применение имплантатов с агрессивной самонарезающей конической резьбой и гидрофильной/шероховатой поверхностью. Протокол недопрепарирования ложа на 1–2 размера фрез. Бикортикальная фиксация в дно пазухи или небный кортекс.",
 		recommendedTorqueNcm: { min: 20, max: 35, target: 25 },
 		healingMonths: { mandible: 4, maxilla: 6 },
 	},

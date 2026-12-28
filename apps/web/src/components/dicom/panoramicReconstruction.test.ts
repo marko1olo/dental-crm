@@ -317,7 +317,7 @@ describe("Panoramic Reconstruction, CPR Math & Implant Safety Engine (Mandates 8
 		assert.equal(cprSlice.width, 10);
 	});
 
-	it("8. Validates 3D implant safety clearance against mandibular nerve canal (threshold 1.5 mm)", () => {
+	it("8. Validates 3D implant safety clearance against mandibular nerve canal (threshold 2.0 mm)", () => {
 		// Model a mandibular nerve canal along Y from Y=0 to Y=40 at Z=-30, X=20
 		const nervePoints: WorldPoint3[] = [
 			{ x: 20, y: 0, z: -30 },
@@ -327,7 +327,7 @@ describe("Panoramic Reconstruction, CPR Math & Implant Safety Engine (Mandates 8
 
 		// Case A: Safe implant positioned at X=20, Y=20, Z=-15 to -25 (apex at Z=-25, cylinder radius=2.0)
 		// Distance from apex (Z=-25) to nerve (Z=-30) is 5.0 mm.
-		// Surface clearance: 5.0 - radius(2.0) = 3.0 mm (safe >= 1.5 mm)
+		// Surface clearance: 5.0 - radius(2.0) = 3.0 mm (safe >= 2.0 mm)
 		const safeImplant: StoredImplant = {
 			id: "imp-safe",
 			fdiCode: "46",
@@ -348,15 +348,31 @@ describe("Panoramic Reconstruction, CPR Math & Implant Safety Engine (Mandates 8
 		);
 		assert.ok(Math.abs(safeResult.distanceToNerveMm - 3.0) < 1e-2);
 
-		// Case B: Dangerous proximity implant (apex at Z=-27.2, radius=2.0)
-		// Centerline dist = 2.8 mm -> Surface clearance = 2.8 - 2.0 = 0.8 mm (< 1.5 mm)
+		// Case A2: Exact 2.0 mm boundary -> safe (Z=-26.0, dist=4.0, r=2.0 -> 2.0 mm)
+		const boundarySafeImplant: StoredImplant = {
+			id: "imp-boundary-safe",
+			fdiCode: "46",
+			diameter: 4.0,
+			length: 11.0,
+			startWorld: [20, 20, -15],
+			endWorld: [20, 20, -26.0],
+			boneDensity: { averageHU: 900, classification: "D2" },
+			distanceToNerve: null,
+		};
+		const boundarySafeResult = validateImplantNerveSafety(boundarySafeImplant, nervePoints);
+		assert.ok(boundarySafeResult !== null);
+		assert.equal(boundarySafeResult.status, "safe");
+		assert.equal(boundarySafeResult.isSafe, true);
+		assert.equal(boundarySafeResult.distanceToNerveMm, 2.0);
+
+		// Case B: Boundary warning at 1.9 mm (< 2.0 mm) (Z=-26.1, dist=3.9, r=2.0 -> 1.9 mm)
 		const warningImplant: StoredImplant = {
 			id: "imp-warn",
 			fdiCode: "47",
 			diameter: 4.0,
-			length: 11.5,
-			startWorld: [20, 10, -15.7],
-			endWorld: [20, 10, -27.2],
+			length: 11.1,
+			startWorld: [20, 10, -15.0],
+			endWorld: [20, 10, -26.1],
 			boneDensity: { averageHU: 800, classification: "D2" },
 			distanceToNerve: null,
 		};
@@ -365,7 +381,8 @@ describe("Panoramic Reconstruction, CPR Math & Implant Safety Engine (Mandates 8
 		assert.ok(warnResult !== null);
 		assert.equal(warnResult.status, "warning");
 		assert.equal(warnResult.isSafe, false);
-		assert.ok(warnResult.distanceToNerveMm < 1.5);
+		assert.equal(warnResult.distanceToNerveMm, 1.9);
+		assert.ok(warnResult.distanceToNerveMm < MANDIBULAR_NERVE_SAFETY_THRESHOLD_MM);
 		assert.ok(warnResult.messageRu.includes("ОПАСНОЕ ПРИБЛИЖЕНИЕ"));
 		assert.ok(warnResult.messageRu.includes("зуб #47"));
 
@@ -405,8 +422,26 @@ describe("Panoramic Reconstruction, CPR Math & Implant Safety Engine (Mandates 8
 		assert.ok(
 			safeImplant.distanceToNerve !== null &&
 				safeImplant.distanceToNerve !== undefined &&
-				safeImplant.distanceToNerve >= 1.5,
+				safeImplant.distanceToNerve >= MANDIBULAR_NERVE_SAFETY_THRESHOLD_MM,
 		);
+
+		const warnOnlyPlan = validatePlanSafety({
+			splinePoints: [],
+			nervePoints,
+			implants: [warningImplant],
+		});
+		assert.equal(warnOnlyPlan.isSafe, false);
+		assert.equal(warnOnlyPlan.worstStatus, "warning");
+		assert.ok(warnOnlyPlan.summaryRu.includes("<2.0 мм"));
+
+		const safeOnlyPlan = validatePlanSafety({
+			splinePoints: [],
+			nervePoints,
+			implants: [boundarySafeImplant],
+		});
+		assert.equal(safeOnlyPlan.isSafe, true);
+		assert.equal(safeOnlyPlan.worstStatus, "safe");
+		assert.ok(safeOnlyPlan.summaryRu.includes(">=2.0 мм"));
 	});
 
 	it("9. autoDetectDentalArch and autoDetectPanoramicArch adapt MIP ray-tracing with Zero Dead-Ends fallback", () => {

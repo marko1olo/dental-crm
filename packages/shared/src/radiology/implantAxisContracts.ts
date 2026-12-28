@@ -25,6 +25,7 @@ export const MAX_IMPLANT_HISTORY_STEPS = 50;
 export const SAFETY_HALO_ROOT_CLEARANCE_MM = 1.5;
 export const SAFETY_HALO_IMPLANT_CLEARANCE_MM = 3.0;
 export const SAFETY_HALO_NERVE_CLEARANCE_MM = 2.0;
+export const SAFETY_HALO_SINUS_CLEARANCE_MM = 1.0;
 export const SAFETY_HALO_CORTICAL_MIN_MM = 1.0;
 
 export const implantViewFocusModeSchema = z.enum(["arch_normal", "implant_centric_360"]);

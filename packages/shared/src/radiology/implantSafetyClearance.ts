@@ -16,6 +16,12 @@ import {
 	distSegmentToSegment3,
 	distSegmentToPolyline3,
 } from "./implantGeometryEngine.js";
+import {
+	SAFETY_HALO_IMPLANT_CLEARANCE_MM,
+	SAFETY_HALO_NERVE_CLEARANCE_MM,
+	SAFETY_HALO_ROOT_CLEARANCE_MM,
+	SAFETY_HALO_SINUS_CLEARANCE_MM,
+} from "./implantAxisContracts.js";
 
 export type { Vec3 };
 export {
@@ -71,17 +77,17 @@ export function evaluateNerveClearance(
 	const implantRadius = implantDiameterMm / 2;
 	const centerline = distSegmentToPolyline3(entry, apex, nervePoints);
 	const surfaceClearanceMm = centerline - implantRadius - nerveRadiusMm;
-	const thresholdMm = 2.0;
+	const thresholdMm = SAFETY_HALO_NERVE_CLEARANCE_MM;
 
 	let status: SafetyClearanceStatus = "safe";
-	let clinicalRecommendationRu = "Безопасный коридор до нижнечелюстного нерва (зазор >= 2.0 мм соблюден). Зона безопасности IAN интактна.";
+	let clinicalRecommendationRu = `Безопасный коридор до нижнечелюстного нерва (зазор >= ${thresholdMm.toFixed(1)} мм соблюден). Зона безопасности IAN интактна.`;
 
 	if (surfaceClearanceMm <= 0) {
 		status = "collision";
 		clinicalRecommendationRu = "Критическое повреждение нижнечелюстного канала (IAN)! Высокий риск необратимой парестезии и неврита тройничного нерва. Требуется укорочение имплантата или изменение оси/позиции.";
 	} else if (surfaceClearanceMm < thresholdMm) {
 		status = "warning";
-		clinicalRecommendationRu = `Внимание: зазор до нижнечелюстного нерва ${surfaceClearanceMm.toFixed(1)} мм (менее порога 2.0 мм). Риск ишемической нейропатии при компрессии. Рекомендуется уменьшить длину имплантата минимум на ${(thresholdMm - surfaceClearanceMm).toFixed(1)} мм.`;
+		clinicalRecommendationRu = `Внимание: зазор до нижнечелюстного нерва ${surfaceClearanceMm.toFixed(1)} мм (менее порога ${thresholdMm.toFixed(1)} мм). Риск ишемической нейропатии при компрессии. Рекомендуется уменьшить длину имплантата минимум на ${(thresholdMm - surfaceClearanceMm).toFixed(1)} мм.`;
 	}
 
 	return {
@@ -110,17 +116,17 @@ export function evaluateSinusClearance(
 	const implantRadius = implantDiameterMm / 2;
 	const centerline = distSegmentToPolyline3(entry, apex, sinusFloorPoints);
 	const surfaceClearanceMm = centerline - implantRadius;
-	const thresholdMm = 1.0;
+	const thresholdMm = SAFETY_HALO_SINUS_CLEARANCE_MM;
 
 	let status: SafetyClearanceStatus = "safe";
-	let clinicalRecommendationRu = "Безопасное расстояние до дна верхнечелюстной пазухи (зазор >= 1.0 мм). Субантральный костный объем достаточен для первичной стабильности.";
+	let clinicalRecommendationRu = `Безопасное расстояние до дна верхнечелюстной пазухи (зазор >= ${thresholdMm.toFixed(1)} мм). Субантральный костный объем достаточен для первичной стабильности.`;
 
 	if (surfaceClearanceMm <= 0) {
 		status = "collision";
 		clinicalRecommendationRu = "Перфорация дна гайморовой пазухи. Показан открытый синус-лифтинг (латеральное окно) с субантральной костной аугментацией.";
 	} else if (surfaceClearanceMm < thresholdMm) {
 		status = "warning";
-		clinicalRecommendationRu = `Близкое прилегание к дну гайморовой пазухи (${surfaceClearanceMm.toFixed(1)} мм < 1.0 мм). Рекомендуется закрытый синус-лифтинг (остеотомная методика Саммерса) с внесением остеопластического материала.`;
+		clinicalRecommendationRu = `Близкое прилегание к дну гайморовой пазухи (${surfaceClearanceMm.toFixed(1)} мм < ${thresholdMm.toFixed(1)} мм). Рекомендуется закрытый синус-лифтинг (остеотомная методика Саммерса) с внесением остеопластического материала.`;
 	}
 
 	return {
@@ -150,17 +156,17 @@ export function evaluateNeighborImplantClearance(
 	const radiusB = diameterB / 2;
 	const centerline = distSegmentToSegment3(entryA, apexA, entryB, apexB);
 	const surfaceClearanceMm = centerline - radiusA - radiusB;
-	const thresholdMm = 3.0;
+	const thresholdMm = SAFETY_HALO_IMPLANT_CLEARANCE_MM;
 
 	let status: SafetyClearanceStatus = "safe";
-	let clinicalRecommendationRu = "Оптимальное межимплантатное расстояние (>= 3.0 мм). Условия для сохранения межзубного костного гребня соблюдены.";
+	let clinicalRecommendationRu = `Оптимальное межимплантатное расстояние (>= ${thresholdMm.toFixed(1)} мм). Условия для сохранения межзубного костного гребня соблюдены.`;
 
 	if (surfaceClearanceMm <= 0) {
 		status = "collision";
 		clinicalRecommendationRu = "Конфликт позиций с соседним имплантатом (пересечение тел). Установка невозможна.";
 	} else if (surfaceClearanceMm < thresholdMm) {
 		status = "warning";
-		clinicalRecommendationRu = `Межимплантатное расстояние ${surfaceClearanceMm.toFixed(1)} мм (менее 3.0 мм). Риск резорбции межимплантатного костного пика и десневого сосочка. Увеличьте межимплантатный интервал.`;
+		clinicalRecommendationRu = `Межимплантатное расстояние ${surfaceClearanceMm.toFixed(1)} мм (менее ${thresholdMm.toFixed(1)} мм). Риск резорбции межимплантатного костного пика и десневого сосочка. Увеличьте межимплантатный интервал.`;
 	}
 
 	return {
@@ -189,17 +195,17 @@ export function evaluateToothRootClearance(
 	const implantRadius = implantDiameterMm / 2;
 	const centerline = distSegmentToSegment3(entry, apex, rootCervical, rootApex);
 	const surfaceClearanceMm = centerline - implantRadius - rootRadiusMm;
-	const thresholdMm = 1.5;
+	const thresholdMm = SAFETY_HALO_ROOT_CLEARANCE_MM;
 
 	let status: SafetyClearanceStatus = "safe";
-	let clinicalRecommendationRu = "Корректный зазор безопасности до периодонта соседнего зуба (>= 1.5 мм).";
+	let clinicalRecommendationRu = `Корректный зазор безопасности до периодонта соседнего зуба (>= ${thresholdMm.toFixed(1)} мм).`;
 
 	if (surfaceClearanceMm <= 0) {
 		status = "collision";
 		clinicalRecommendationRu = "Травма корня соседнего зуба! Пересечение с периодонтальной связкой и цементом корня. Высокий риск гибели пульпы и зуба.";
 	} else if (surfaceClearanceMm < thresholdMm) {
 		status = "warning";
-		clinicalRecommendationRu = `Расстояние до корня соседнего зуба ${surfaceClearanceMm.toFixed(1)} мм (менее 1.5 мм). Риск повреждения периодонта и резорбции корня. Скорректируйте мезио-дистальный наклон.`;
+		clinicalRecommendationRu = `Расстояние до корня соседнего зуба ${surfaceClearanceMm.toFixed(1)} мм (менее ${thresholdMm.toFixed(1)} мм). Риск повреждения периодонта и резорбции корня. Скорректируйте мезио-дистальный наклон.`;
 	}
 
 	return {
