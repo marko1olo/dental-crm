@@ -17,6 +17,7 @@ import { WarehouseAuditFooter } from "./auditTab/WarehouseAuditFooter.js";
 import { WarehouseAuditModalHeader } from "./auditTab/WarehouseAuditModalHeader.js";
 import { WarehouseAuditToolbar } from "./auditTab/WarehouseAuditToolbar.js";
 import { useWarehouseAuditState, type InventoryCategoryFilter } from "./auditTab/useWarehouseAuditState.js";
+import "./warehouseInventory.css";
 import { WarehouseInventoryAuditTable } from "./WarehouseInventoryAuditTable.js";
 import { WarehouseInventoryKpisGrid } from "./WarehouseInventoryKpisGrid.js";
 
@@ -66,33 +67,44 @@ export const WarehouseInventoryAuditModal: React.FC<WarehouseInventoryAuditModal
 					onClose={onClose}
 				/>
 
-				<WarehouseInventoryKpisGrid totals={state.totals} />
+				<div className="warehouse-inventory-scroll-body">
+					<div className="md:hidden text-xs text-[var(--ink-muted)] leading-snug px-4 pt-2 pb-1">
+						{state.molFullName.trim() && state.molFullName.trim() !== "Ответственный сотрудник" && state.molFullName.trim() !== state.molPosition.trim()
+							? `Ответственный: ${state.molFullName.trim()}${state.molPosition.trim() ? ` (${state.molPosition.trim()})` : ""}`
+							: `Ответственный: ${state.molPosition.trim() || "не указан"}`}
+						{state.commission.length > 1 ? ` · Комиссия: ${state.commission.length} чел.` : ""}
+					</div>
+					<WarehouseInventoryKpisGrid totals={state.totals} />
 
-				<WarehouseAuditCategoryBar
-					categoryFilter={state.categoryFilter}
-					onSelectCategory={state.setCategoryFilter}
-					categoryCounts={state.categoryCounts}
-				/>
+					<WarehouseAuditCategoryBar
+						categoryFilter={state.categoryFilter}
+						onSelectCategory={state.setCategoryFilter}
+						categoryCounts={state.categoryCounts}
+					/>
 
-				<WarehouseAuditToolbar
-					searchQuery={state.searchQuery}
-					onSearchChange={state.setSearchQuery}
-					filterTab={state.filterTab}
-					onFilterTabChange={state.setFilterTab}
-					totalItemsCount={state.items.length}
-					totals={state.totals}
-					sortOrder={state.sortOrder}
-					onSortOrderChange={state.setSortOrder}
-					onAutofillFactByBook={state.handleAutofillFactByBook}
-					onCreateWriteoffAct={state.handleCreateAuditWriteoffAct}
-					onCreateAuditWriteoffAct={state.handleCreateAuditWriteoffAct}
-					onCreateTorg16={state.handleCreateTorg16}
-				/>
+					<WarehouseAuditToolbar
+						searchQuery={state.searchQuery}
+						onSearchChange={state.setSearchQuery}
+						filterTab={state.filterTab}
+						onFilterTabChange={state.setFilterTab}
+						totalItemsCount={state.items.length}
+						totals={state.totals}
+						sortOrder={state.sortOrder}
+						onSortOrderChange={state.setSortOrder}
+						onAutofillFactByBook={state.handleAutofillFactByBook}
+						onCreateWriteoffAct={state.handleCreateAuditWriteoffAct}
+						onCreateAuditWriteoffAct={state.handleCreateAuditWriteoffAct}
+						onCreateTorg16={state.handleCreateTorg16}
+						onExportCsv={state.handleExportCsv}
+						onExportDiscrepanciesCsv={state.handleExportDiscrepanciesCsv}
+						onExport1C={state.handleExport1C}
+					/>
 
-				<WarehouseInventoryAuditTable
-					filteredItems={state.filteredItems}
-					onQuantityChange={state.handleQuantityChange}
-				/>
+					<WarehouseInventoryAuditTable
+						filteredItems={state.filteredItems}
+						onQuantityChange={state.handleQuantityChange}
+					/>
+				</div>
 
 				<WarehouseAuditFooter
 					toastMessage={state.toastMessage}

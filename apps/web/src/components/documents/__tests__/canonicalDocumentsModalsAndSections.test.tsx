@@ -78,7 +78,7 @@ describe("Canonical Documents Modals and Sections (Red Team Inquisition)", () =>
 
 		assert.ok(html.includes("consent-studio-modal"), "Must render modal container");
 		assert.ok(html.includes("Студия информированных согласий") || html.includes("Согласия и договоры"), "Must reference statutory consent");
-		assert.ok(html.includes("Печать бланка А4"), "Must render print button");
+		assert.ok(html.includes("Печать чистого бланка А4") || html.includes("Печать бланка А4"), "Must render print button");
 		assert.ok(html.includes("Чистый бланк"), "Must render blank print button");
 	});
 

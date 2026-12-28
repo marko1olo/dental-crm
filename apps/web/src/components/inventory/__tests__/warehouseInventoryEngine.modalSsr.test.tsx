@@ -15,7 +15,7 @@ describe("WarehouseInventoryAuditModal React Component Rendering", () => {
 		);
 
 		assert.ok(markup.includes("Складская инвентаризация и контроль сроков"));
-		assert.ok(markup.includes("Книжный остаток"));
+		assert.ok(markup.includes("Учётный остаток"));
 		assert.ok(markup.includes("Фактический остаток"));
 		assert.ok(markup.includes("Сальдо сличительной сверки"));
 		assert.ok(markup.includes("Контроль сроков годности"));

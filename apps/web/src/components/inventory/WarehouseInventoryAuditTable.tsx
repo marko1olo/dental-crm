@@ -7,6 +7,8 @@ import {
 	type DenteVirtualColumn,
 } from "../ui/index.js";
 import { WarehouseAuditRowStepper } from "./auditTab/WarehouseAuditRowStepper.js";
+import { formatExpDate } from "./formatExpDate.js";
+import { getCategoryBadge } from "./inventoryCategoryBadges.js";
 import type { WarehouseAuditItemLine } from "./warehouseInventoryEngine.js";
 
 export interface WarehouseInventoryAuditTableProps {
@@ -30,7 +32,7 @@ export const WarehouseInventoryAuditTable: React.FC<WarehouseInventoryAuditTable
 			{
 				key: "index",
 				header: "№",
-				widthClass: "w-10",
+				widthClass: "w-9",
 				align: "center",
 				render: (_it, idx) => (
 					<span className="text-xs text-[var(--ink-muted)] tabular-nums">{idx + 1}</span>
@@ -38,35 +40,36 @@ export const WarehouseInventoryAuditTable: React.FC<WarehouseInventoryAuditTable
 			},
 			{
 				key: "name",
-				header: "Наименование материала / Артикул",
-				render: (it) => (
-					<div className="min-w-0 max-w-[260px]">
-						<div className="truncate font-semibold text-[var(--ink)]" title={it.nameRu}>
-							{it.nameRu}
+				header: "Материал, категория и артикул",
+				widthClass: "min-w-[230px] max-w-[290px]",
+				render: (it) => {
+					const catLabel = getCategoryBadge(it.category).label;
+					return (
+						<div className="min-w-0 max-w-[280px] py-0.5">
+							<div className="font-semibold text-xs leading-snug text-[var(--ink)] line-clamp-2 break-words" title={it.nameRu}>
+								{it.nameRu}
+							</div>
+							<div className="text-[11px] leading-tight text-[var(--ink-muted)] break-words">
+								{catLabel} · {it.sku}
+							</div>
 						</div>
-						<div className="truncate text-xs text-[var(--ink-muted)]">
-							SKU: {it.sku} · {it.storageLocationRu}
-						</div>
-					</div>
-				),
-			},
-			{
-				key: "category",
-				header: "Категория",
-				render: (it) => <span className="text-xs text-[var(--ink-muted)]">{it.category}</span>,
+					);
+				},
 			},
 			{
 				key: "lot",
-				header: "Серия (LOT)",
+				header: "Серия",
 				align: "center",
+				widthClass: "w-[96px]",
 				render: (it) => (
-					<span className="font-mono font-semibold text-xs">{it.batchNumber}</span>
+					<span className="font-mono font-semibold text-xs whitespace-nowrap">{it.batchNumber}</span>
 				),
 			},
 			{
 				key: "expiry",
-				header: "Срок годности",
+				header: "Срок",
 				align: "center",
+				widthClass: "w-[138px]",
 				render: (it) => {
 					const tone =
 						it.fefoStatus === "expired"
@@ -76,38 +79,36 @@ export const WarehouseInventoryAuditTable: React.FC<WarehouseInventoryAuditTable
 								: "success";
 					return (
 						<DenteBadge tone={tone}>
-							{it.expiryDate} ({FEFO_LABELS[it.fefoStatus]})
+							{formatExpDate(it.expiryDate)} ({FEFO_LABELS[it.fefoStatus]})
 						</DenteBadge>
 					);
 				},
 			},
 			{
-				key: "unit",
-				header: "Ед.",
-				align: "center",
-				render: (it) => <span className="text-xs text-[var(--ink-muted)]">{it.unitRu}</span>,
-			},
-			{
 				key: "bookQty",
-				header: "Учет (книжн.)",
+				header: "Учёт",
 				align: "right",
+				widthClass: "w-[68px]",
 				render: (it) => (
-					<span className="font-mono tabular-nums font-semibold">{it.bookQuantity}</span>
+					<span className="font-mono tabular-nums font-semibold text-xs whitespace-nowrap">
+						{it.bookQuantity} <span className="font-sans font-normal text-[var(--ink-muted)]">{it.unitRu}</span>
+					</span>
 				),
 			},
 			{
 				key: "actualStepper",
-				header: "Факт (наличие)",
+				header: "Факт",
 				align: "center",
-				widthClass: "w-[220px]",
+				widthClass: "w-[168px]",
 				render: (it) => (
 					<WarehouseAuditRowStepper it={it} onQuantityChange={onQuantityChange} />
 				),
 			},
 			{
 				key: "diffQty",
-				header: "Разница",
+				header: "Разн.",
 				align: "center",
+				widthClass: "w-[56px]",
 				render: (it) => {
 					const tone =
 						it.discrepancyQuantity < 0
@@ -128,26 +129,30 @@ export const WarehouseInventoryAuditTable: React.FC<WarehouseInventoryAuditTable
 				key: "unitCost",
 				header: "Цена",
 				align: "right",
+				widthClass: "w-[88px]",
 				render: (it) => <DenteMoney kopecks={it.unitCostKopecks} showKopecks size="xs" />,
 			},
 			{
 				key: "bookSum",
-				header: "Сумма учета",
+				header: "Сумма учёта",
 				align: "right",
+				widthClass: "w-[100px]",
 				render: (it) => <DenteMoney kopecks={it.bookTotalKopecks} showKopecks size="xs" />,
 			},
 			{
 				key: "actualSum",
 				header: "Сумма факта",
 				align: "right",
+				widthClass: "w-[102px]",
 				render: (it) => (
-					<DenteMoney kopecks={it.actualTotalKopecks} showKopecks size="sm" />
+					<DenteMoney kopecks={it.actualTotalKopecks} showKopecks size="xs" />
 				),
 			},
 			{
 				key: "diffCost",
 				header: "Расхождение",
 				align: "right",
+				widthClass: "w-[104px]",
 				render: (it) => (
 					<DenteMoney
 						kopecks={it.discrepancyCostKopecks}
@@ -160,7 +165,7 @@ export const WarehouseInventoryAuditTable: React.FC<WarehouseInventoryAuditTable
 									? "debt"
 									: "muted"
 						}
-						size="sm"
+						size="xs"
 					/>
 				),
 			},
@@ -174,8 +179,8 @@ export const WarehouseInventoryAuditTable: React.FC<WarehouseInventoryAuditTable
 				rows={filteredItems}
 				columns={columns}
 				getRowKey={(it) => it.itemId}
-				rowHeightPx={56}
-				containerHeightPx={420}
+				rowHeightPx={62}
+				containerHeightPx={430}
 				ariaLabel="Ведомость инвентаризации"
 				emptyState={
 					<DenteEmptyState
@@ -191,22 +196,22 @@ export const WarehouseInventoryAuditTable: React.FC<WarehouseInventoryAuditTable
 									{it.nameRu}
 								</div>
 								<div className="text-xs text-[var(--ink-muted)] font-mono">
-									{it.sku} · {it.batchNumber} · {it.expiryDate}
+									{getCategoryBadge(it.category).label} · {it.sku} · {formatExpDate(it.expiryDate)}
 								</div>
 							</div>
-							<DenteBadge
-								tone={
-									it.discrepancyQuantity < 0
-										? "danger"
-										: it.discrepancyQuantity > 0
-											? "success"
-											: "neutral"
-								}
-							>
-								{it.discrepancyQuantity > 0
-									? `+${it.discrepancyQuantity} ${it.unitRu}`
-									: `${it.discrepancyQuantity} ${it.unitRu}`}
-							</DenteBadge>
+							{it.discrepancyQuantity !== 0 ? (
+								<DenteBadge
+									tone={
+										it.discrepancyQuantity < 0
+											? "danger"
+											: "success"
+									}
+								>
+									{it.discrepancyQuantity > 0
+										? `+${it.discrepancyQuantity} ${it.unitRu}`
+										: `${it.discrepancyQuantity} ${it.unitRu}`}
+								</DenteBadge>
+							) : null}
 						</div>
 						<div className="flex items-center justify-between gap-2 pt-1.5 border-t border-[var(--line)]">
 							<span className="text-xs text-[var(--ink-muted)] tabular-nums">

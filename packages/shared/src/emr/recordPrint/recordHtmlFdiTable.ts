@@ -23,10 +23,10 @@ function renderVectorArchSvgHtml(teethMap: Map<number, FdiToothRecord>): string 
 	const renderTooth = (num: number, x: number, isUpper: boolean) => {
 		const rec = teethMap.get(num);
 		const { symbol, isMissing, isCrown, isImplant } = resolvePrintIndex(rec?.statusCode || "healthy");
-		const yCrown = isUpper ? 54 : 113;
-		const yRoot = isUpper ? 32 : 158;
-		const yNum = isUpper ? 84 : 107;
-		const yIndex = isUpper ? 66 : 125;
+		const yCrown = isUpper ? 52 : 124;
+		const yRoot = isUpper ? 32 : 170;
+		const yNum = isUpper ? 83 : 118;
+		const yIndex = isUpper ? 65 : 137;
 
 		const rootPath = !isMissing && !isImplant
 			? isUpper
@@ -53,15 +53,15 @@ function renderVectorArchSvgHtml(teethMap: Map<number, FdiToothRecord>): string 
 	const lowerSvg = lower.map((t, i) => renderTooth(t, i < 8 ? startX + i * step : startX + i * step + 10, false)).join("");
 
 	return `
-		<div style="width:100%; margin:4px 0; text-align:center;">
-			<svg viewBox="0 0 760 192" style="width:100%; max-width:100%; height:auto; display:block; margin:0 auto;" class="a4-print-vector-arch">
-				<rect x="8" y="4" width="744" height="184" fill="#ffffff" stroke="#000000" stroke-width="1"/>
-				<line x1="380" y1="24" x2="380" y2="168" stroke="#000000" stroke-width="1.2" stroke-dasharray="3 2"/>
-				<line x1="8" y1="96" x2="752" y2="96" stroke="#000000" stroke-width="1.2"/>
-				<text x="22" y="93" font-size="7" font-weight="bold" fill="#000000">ПРАВО (R)</text>
-				<text x="704" y="93" font-size="7" font-weight="bold" fill="#000000">ЛЕВО (L)</text>
-				<text x="380" y="16" font-size="7.5" font-weight="bold" text-anchor="middle" fill="#000000">Верхняя челюсть (Maxilla 18–28)</text>
-				<text x="380" y="180" font-size="7.5" font-weight="bold" text-anchor="middle" fill="#000000">Нижняя челюсть (Mandible 48–38)</text>
+		<div style="width:100%; margin:4px 0 10px 0; padding-bottom:6px; text-align:center;">
+			<svg viewBox="0 0 760 210" style="width:100%; max-width:100%; height:auto; display:block; margin:0 auto;" class="a4-print-vector-arch">
+				<rect x="8" y="4" width="744" height="202" fill="#ffffff" stroke="#000000" stroke-width="1"/>
+				<line x1="380" y1="24" x2="380" y2="184" stroke="#000000" stroke-width="1.2" stroke-dasharray="3 2"/>
+				<line x1="8" y1="106" x2="752" y2="106" stroke="#000000" stroke-width="1.2"/>
+				<text x="14" y="100" font-size="7" font-weight="bold" fill="#000000">ПРАВО (R)</text>
+				<text x="746" y="100" font-size="7" font-weight="bold" text-anchor="end" fill="#000000">ЛЕВО (L)</text>
+				<text x="380" y="18" font-size="7.5" font-weight="bold" text-anchor="middle" fill="#000000">Верхняя челюсть (Maxilla 18–28)</text>
+				<text x="380" y="196" font-size="7.5" font-weight="bold" text-anchor="middle" fill="#000000">Нижняя челюсть (Mandible 48–38)</text>
 				${upperSvg}
 				${lowerSvg}
 			</svg>

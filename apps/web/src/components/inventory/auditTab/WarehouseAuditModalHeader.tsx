@@ -1,6 +1,7 @@
 import { Boxes, FileSpreadsheet, Printer, X } from "lucide-react";
 import type React from "react";
 import { DenteBadge, DenteButton } from "../../ui/index.js";
+import { formatClinicDateRu } from "../clinicDateHelpers.js";
 import {
 	generateInventoryAuditStatementHtml,
 	generateInventoryDiscrepancyStatementHtml,
@@ -37,24 +38,38 @@ export const WarehouseAuditModalHeader: React.FC<WarehouseAuditModalHeaderProps>
 				: status === "reconciliation"
 					? "Сверка расхождений"
 					: "Черновик";
+	const mobileStatusLabel =
+		status === "reconciliation" ? "Сверка" : statusLabel;
+	const formattedOrderDate = formatClinicDateRu(orderDate);
+	const subtitleParts = [
+		orderNumber.trim()
+			? `Опись № ${docNumber} · Приказ № ${orderNumber.trim()} от ${formattedOrderDate}`
+			: `Опись № ${docNumber} от ${formattedOrderDate}`,
+		warehouseNameRu,
+	].filter(Boolean);
 
 	return (
 		<header className="warehouse-inventory-header">
 			<div className="warehouse-inventory-title-group">
-				<div className="warehouse-inventory-icon-box">
+				<div className="warehouse-inventory-icon-box max-md:hidden">
 					<Boxes size={20} strokeWidth={1.75} />
 				</div>
 				<div className="min-w-0">
-					<div className="flex items-center gap-2">
-						<h2 className="warehouse-inventory-title truncate">
-							Складская инвентаризация и контроль сроков
+					<div className="flex flex-wrap items-center gap-1.5 sm:gap-2">
+						<h2 className="warehouse-inventory-title md:truncate max-md:text-sm max-md:leading-tight">
+							<span className="max-md:hidden">Складская инвентаризация и контроль сроков</span>
+							<span className="md:hidden">Инвентаризация склада</span>
 						</h2>
-						<DenteBadge tone={status === "applied" ? "success" : "info"}>
-							{statusLabel}
+						<DenteBadge
+							tone={status === "applied" ? "success" : "neutral"}
+							aria-label={statusLabel}
+						>
+							<span className="max-md:hidden" aria-hidden="true">{statusLabel}</span>
+							<span className="md:hidden" aria-hidden="true">{mobileStatusLabel}</span>
 						</DenteBadge>
 					</div>
-					<p className="warehouse-inventory-subtitle truncate">
-						Опись № {docNumber} · Приказ № {orderNumber} от {orderDate} · {warehouseNameRu}
+					<p className="warehouse-inventory-subtitle truncate max-md:hidden">
+						{subtitleParts.join(" · ")}
 					</p>
 				</div>
 			</div>

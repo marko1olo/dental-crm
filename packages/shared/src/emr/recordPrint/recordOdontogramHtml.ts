@@ -15,17 +15,17 @@ export function renderOdontogramSectionHtml(dental: ClinicalDentalStatusData): s
 
   <table class="data-table">
     <tr>
-      <td style="width:33%;">
+      <td class="emr-col-33">
         <strong>Индекс КПУ(з): </strong>
         <span style="font-size:9.5pt; font-weight:800; color:#0369a1;">${dmft.totalDmft}</span> (К=${dmft.decayed}, П=${dmft.filled}, У=${dmft.missing})
         <br/><span style="font-size:7pt; color:#64748b;">Интенсивность: <strong>${escapeHtml(dmft.intensityLevelLabel)}</strong></span>
       </td>
-      <td style="width:34%;">
+      <td class="emr-col-34">
         <strong>Пародонтальный индекс CPITN: </strong>
         <br/><span style="font-weight:700;">${escapeHtml(cpitn.treatmentNeedLabel)}</span>
         <br/><span style="font-size:7pt; color:#64748b;">${escapeHtml(cpitn.maxCodeText)}</span>
       </td>
-      <td style="width:33%;">
+      <td class="emr-col-33">
         <strong>Индекс гигиены: </strong>
         <br/><span>${escapeHtml(dental.hygieneIndexOhiS?.ratingText || "OHI-S = 0.8 (удовл.)")}</span>
         <br/><strong>Прикус: </strong><span>${escapeHtml(dentalBiteTypeLabels[dental.biteType] || dental.biteDescription || "Ортогнатический")}</span>

@@ -57,6 +57,7 @@ export interface MedicalRecordPrintConfig {
 	isDraft?: boolean;
 	status?: "draft" | "signed" | string;
 	revisionCount?: number;
+	hideInlineDraftBadge?: boolean | undefined;
 }
 
 /** Алиас для обратной совместимости */

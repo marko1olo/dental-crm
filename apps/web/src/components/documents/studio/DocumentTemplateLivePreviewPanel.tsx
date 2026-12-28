@@ -125,7 +125,7 @@ export const DocumentTemplateLivePreviewPanel: React.FC<DocumentTemplateLivePrev
 			<div className="flex items-center justify-between gap-2">
 				<span className="text-xs font-semibold text-[var(--ink)] flex items-center gap-1.5">
 					<FileCode2 size={14} className="text-[var(--primary)] shrink-0" />
-					<span>Шаблон и поля подстановки</span>
+					<span>Реквизиты и текст бланка</span>
 				</span>
 				<DenteButton
 					type="button"

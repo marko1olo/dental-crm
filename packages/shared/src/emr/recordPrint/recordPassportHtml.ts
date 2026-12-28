@@ -13,6 +13,11 @@ export function renderClinicHeaderHtml(clinic: ClinicRequisitesData, formOrderNa
 		clinic.licenseIssuer?.trim() ? `(${escapeHtml(clinic.licenseIssuer)})` : "",
 	].filter(Boolean);
 
+	const cleanOrderName = formOrderName?.trim() ?? "";
+	const showOrderLine =
+		cleanOrderName.length > 0 &&
+		!/^медицинская карта стоматологического пациента$/i.test(cleanOrderName);
+
 	return `
   <div class="header-grid">
     <div class="clinic-info">
@@ -23,19 +28,25 @@ export function renderClinicHeaderHtml(clinic: ClinicRequisitesData, formOrderNa
     </div>
     <div class="doc-requisites">
       <div class="form-badge">Медицинская документация</div>
-      <div><strong>Медицинская карта приёма</strong></div>
-      <div>${escapeHtml(formOrderName || "Медицинская карта стоматологического пациента")}</div>
+      ${showOrderLine ? `<div>${escapeHtml(cleanOrderName)}</div>` : ""}
     </div>
   </div>`;
 }
 
 /** Рендерер заголовка документа и статуса подписания */
-export function renderCardTitleBlockHtml(passport: ClinicalPassportData, isDocDraft: boolean, revisionCount = 0): string {
-	const statusBadge = isDocDraft
-		? '<span style="display:inline-block; border: 1pt dashed #d97706; background: #fffbeb; color: #b45309; font-weight: 700; font-size: 9pt; padding: 2pt 6pt; border-radius: 3pt;">Черновик (приём не закрыт)</span>'
-		: revisionCount > 0
-			? `<span style="display:inline-block; border: 1pt solid #059669; background: #ecfdf5; color: #065f46; font-weight: 700; font-size: 9pt; padding: 2pt 6pt; border-radius: 3pt;">Исправленному верить (редакция ${revisionCount + 1})</span>`
-			: '<span style="display:inline-block; border: 1pt solid #059669; background: #ecfdf5; color: #065f46; font-weight: 700; font-size: 9pt; padding: 2pt 6pt; border-radius: 3pt;">Подписано врачом</span>';
+export function renderCardTitleBlockHtml(
+	passport: ClinicalPassportData,
+	isDocDraft: boolean,
+	revisionCount = 0,
+	hideInlineDraftBadge = false,
+): string {
+	const statusBadge = hideInlineDraftBadge
+		? ""
+		: isDocDraft
+			? '<span style="display:inline-block; border: 1pt dashed #d97706; background: #fffbeb; color: #b45309; font-weight: 700; font-size: 9pt; padding: 2pt 6pt; border-radius: 3pt;">Черновик (приём не закрыт)</span>'
+			: revisionCount > 0
+				? `<span style="display:inline-block; border: 1pt solid #059669; background: #ecfdf5; color: #065f46; font-weight: 700; font-size: 9pt; padding: 2pt 6pt; border-radius: 3pt;">Исправленному верить (редакция ${revisionCount + 1})</span>`
+				: '<span style="display:inline-block; border: 1pt solid #059669; background: #ecfdf5; color: #065f46; font-weight: 700; font-size: 9pt; padding: 2pt 6pt; border-radius: 3pt;">Подписано врачом</span>';
 
 	const cardNum = passport.medicalCardNumber?.trim();
 	const titleText = cardNum
@@ -56,7 +67,7 @@ export function renderCardTitleBlockHtml(passport: ClinicalPassportData, isDocDr
 	return `
   <div class="doc-title-block">
     <h1 class="doc-main-title">${titleText}</h1>
-    <div style="margin: 4px 0 2px 0;">${statusBadge}</div>
+    ${statusBadge ? `<div style="margin: 4px 0 2px 0;">${statusBadge}</div>` : ""}
     ${metaParts.length > 0 ? `<p class="doc-sub-title">${metaParts.join(" · ")}</p>` : ""}
   </div>`;
 }
@@ -81,10 +92,10 @@ export function renderPassportSectionHtml(passport: ClinicalPassportData): strin
   <div class="section-title">1. Паспортная часть (Титульный лист)</div>
   <table class="data-table">
     <tr>
-      <td style="width:20%;"><strong>Пациент (ФИО):</strong></td>
-      <td style="width:45%;"><strong>${escapeHtml(passport.patientFullName || "—")}</strong></td>
-      <td style="width:15%;"><strong>Пол / Возраст:</strong></td>
-      <td style="width:20%;">${sexLabel} / ${escapeHtml(ageFormatted)}${birthSuffix}</td>
+      <td class="emr-col-20"><strong>Пациент (ФИО):</strong></td>
+      <td class="emr-col-45"><strong>${escapeHtml(passport.patientFullName || "—")}</strong></td>
+      <td class="emr-col-15"><strong>Пол / Возраст:</strong></td>
+      <td class="emr-col-20">${sexLabel} / ${escapeHtml(ageFormatted)}${birthSuffix}</td>
     </tr>
     <tr>
       <td><strong>Документ (Паспорт):</strong></td>

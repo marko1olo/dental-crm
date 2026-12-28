@@ -1,6 +1,6 @@
-import { Check, Download, FileCode, FileSpreadsheet, PackageCheck } from "lucide-react";
+import { Check, ChevronDown, Download, FileCode, FileSpreadsheet, PackageCheck } from "lucide-react";
 import type React from "react";
-import { DenteButton } from "../../ui/index.js";
+import { DenteButton, DenteDropdownMenu } from "../../ui/index.js";
 import type { WarehouseInventoryCommissionMember, WarehouseInventoryStatus } from "../warehouseInventoryEngine.js";
 
 export interface WarehouseAuditFooterProps {
@@ -30,9 +30,42 @@ export const WarehouseAuditFooter: React.FC<WarehouseAuditFooterProps> = ({
 	onSave,
 	onApply,
 }) => {
+	const cleanName = molFullName.trim();
+	const cleanPos = molPosition.trim();
+	const isGenericName = !cleanName || cleanName === "Ответственный сотрудник" || cleanName === cleanPos;
+	const responsibleText = isGenericName
+		? `Ответственный: ${cleanPos || "не указан"}`
+		: `Ответственный: ${cleanName}${cleanPos ? ` (${cleanPos})` : ""}`;
+	const commissionText =
+		commission.length > 1 ? `Комиссия: ${commission.length} чел.` : "";
+
+	const exportItems = [
+		{
+			id: "csv-full",
+			label: "CSV (Опись)",
+			description: "Полная ведомость остатков",
+			icon: <Download className="w-4 h-4" strokeWidth={1.75} />,
+			onSelect: onExportCsv,
+		},
+		{
+			id: "csv-diff",
+			label: "CSV (Расхождения)",
+			description: "Сличительная ведомость",
+			icon: <FileSpreadsheet className="w-4 h-4" strokeWidth={1.75} />,
+			onSelect: onExportDiscrepanciesCsv ?? onExportInv19Csv,
+		},
+		{
+			id: "xml-1c",
+			label: "CommerceML XML",
+			description: "Выгрузка для учётной системы",
+			icon: <FileCode className="w-4 h-4" strokeWidth={1.75} />,
+			onSelect: onExport1C,
+		},
+	];
+
 	return (
-		<footer className="warehouse-inventory-footer">
-			<div className="warehouse-inventory-footer-left">
+		<footer className="warehouse-inventory-footer" data-status={status}>
+			<div className="warehouse-inventory-footer-left max-md:hidden">
 				{toastMessage ? (
 					<div className="text-[var(--info-fg)] font-semibold flex items-center gap-1.5">
 						<Check className="w-4 h-4 shrink-0" strokeWidth={1.75} />
@@ -40,46 +73,35 @@ export const WarehouseAuditFooter: React.FC<WarehouseAuditFooterProps> = ({
 					</div>
 				) : (
 					<span>
-						Ответственный сотрудник: <b>{molFullName}</b> ({molPosition}) · {commission.length === 1 ? "Комиссия: Единолично (Соло-врач)" : `Комиссия: ${commission.length} чел.`} · Статус: <b>{status}</b>
+						{commissionText ? `${responsibleText} · ${commissionText}` : responsibleText}
 					</span>
 				)}
 			</div>
 
-			<div className="warehouse-inventory-footer-right flex flex-wrap items-center gap-2">
-				<DenteButton
-					variant="secondary"
-					size="sm"
-					leftIcon={<Download strokeWidth={1.75} />}
-					onClick={onExportCsv}
-					title="Выгрузить полную опись в CSV (UTF-8 BOM)"
-				>
-					CSV (Опись)
-				</DenteButton>
+			<div className="warehouse-inventory-footer-right flex items-center gap-2 max-md:w-full">
+				<div className="hidden md:flex items-center">
+					<DenteDropdownMenu
+						title="Выгрузка описи"
+						align="end"
+						items={exportItems}
+						trigger={
+							<DenteButton
+								variant="secondary"
+								size="md"
+								rightIcon={<ChevronDown className="w-4 h-4 shrink-0" strokeWidth={1.75} />}
+								title="Экспортировать опись или сличительную ведомость"
+							>
+								Экспорт
+							</DenteButton>
+						}
+					/>
+				</div>
 
 				<DenteButton
 					variant="secondary"
-					size="sm"
-					leftIcon={<FileSpreadsheet strokeWidth={1.75} />}
-					onClick={onExportDiscrepanciesCsv ?? onExportInv19Csv}
-					title="Выгрузить сличительную ведомость расхождений в CSV"
-				>
-					CSV (Расхождения)
-				</DenteButton>
-
-				<DenteButton
-					variant="secondary"
-					size="sm"
-					leftIcon={<FileCode strokeWidth={1.75} />}
-					onClick={onExport1C}
-					title="Выгрузить документ инвентаризации в формате CommerceML XML"
-				>
-					CommerceML XML
-				</DenteButton>
-
-				<DenteButton
-					variant="secondary"
-					size="sm"
-					leftIcon={<Check strokeWidth={1.75} />}
+					size="md"
+					className="max-md:min-h-[44px] max-md:h-11 max-md:flex-1"
+					leftIcon={<Check className="w-4 h-4 shrink-0" strokeWidth={1.75} />}
 					onClick={onSave}
 					title="Сохранить черновик описи"
 				>
@@ -88,12 +110,14 @@ export const WarehouseAuditFooter: React.FC<WarehouseAuditFooterProps> = ({
 
 				<DenteButton
 					variant="primary"
-					size="sm"
-					leftIcon={<PackageCheck strokeWidth={1.75} />}
+					size="md"
+					className="max-md:min-h-[44px] max-md:h-11 max-md:flex-1 whitespace-nowrap"
+					leftIcon={<PackageCheck className="w-4 h-4 shrink-0" strokeWidth={1.75} />}
 					onClick={onApply}
 					title="Утвердить результаты и провести инвентаризацию"
 				>
-					Провести инвентаризацию
+					<span className="max-md:hidden">Провести инвентаризацию</span>
+					<span className="md:hidden">Провести</span>
 				</DenteButton>
 			</div>
 		</footer>

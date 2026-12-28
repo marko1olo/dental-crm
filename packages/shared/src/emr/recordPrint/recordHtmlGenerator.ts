@@ -51,7 +51,7 @@ export function generateMedicalRecordPrintHtml(data: MedicalRecordData, config?:
 <div class="doc-container print-paper-sheet pro-a4-physical-sheet" data-paper-sheet="true" data-preserve-white="true">
   ${watermarkHtml}
   ${renderClinicHeaderHtml(data.clinic, data.formOrderName)}
-  ${renderCardTitleBlockHtml(data.passport, isDocDraft, revisionCount)}
+  ${renderCardTitleBlockHtml(data.passport, isDocDraft, revisionCount, Boolean(cfg.hideInlineDraftBadge))}
   ${renderPassportSectionHtml(data.passport)}
   ${renderAnamnesisSectionHtml(data.anamnesis)}
   ${renderOdontogramSectionHtml(data.dentalStatus)}

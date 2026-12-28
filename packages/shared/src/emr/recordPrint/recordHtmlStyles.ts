@@ -20,7 +20,7 @@ export function getMedicalRecordPrintStyles(fontSizePt = 8.5): string {
       width: 100%;
       max-width: 185mm;
       margin: 0 auto;
-      padding: 0;
+      padding: 16px 14px;
       font-family: "PT Astra Serif", "Times New Roman", "PT Astra Sans", Arial, serif;
       font-size: ${Math.max(fontSizePt, 9)}pt;
       line-height: 1.3;
@@ -46,6 +46,11 @@ export function getMedicalRecordPrintStyles(fontSizePt = 8.5): string {
     }
     table.data-table { width: 100%; border-collapse: collapse; margin: 3px 0 6px 0; font-size: 9pt; line-height: 1.3; }
     table.data-table th, table.data-table td { border: 0.5pt solid #94a3b8; padding: 3.5pt 5pt; vertical-align: top; }
+    .emr-col-15 { width: 15%; }
+    .emr-col-20 { width: 20%; }
+    .emr-col-33 { width: 33%; }
+    .emr-col-34 { width: 34%; }
+    .emr-col-45 { width: 45%; }
     table.data-table th { background: #f1f5f9; color: #0f172a; font-family: "PT Astra Sans", Arial, sans-serif; font-weight: 700; text-align: center; }
     table.data-table tr:nth-child(even) td { background: #f8fafc; }
     .signature-row { display: flex; justify-content: space-between; margin-top: 10px; page-break-inside: avoid; break-inside: avoid; }
@@ -59,8 +64,24 @@ export function getMedicalRecordPrintStyles(fontSizePt = 8.5): string {
       font-size: 64pt; font-weight: 900; color: rgba(239, 68, 68, 0.55); opacity: 0.08;
       letter-spacing: 0.08em; pointer-events: none; z-index: 1; white-space: nowrap; user-select: none;
     }
+    @media screen and (max-width: 600px) {
+      .header-grid { flex-direction: column; gap: 6px; }
+      .clinic-info, .doc-requisites { width: 100%; text-align: left; }
+      table.data-table, table.data-table tbody, table.data-table tr { display: block; width: 100%; }
+      table.data-table tr { border-bottom: 0.5pt solid #cbd5e1; }
+      table.data-table th, table.data-table td { display: block; width: 100%; border: none; border-bottom: 0.5pt solid #e2e8f0; text-align: left; padding: 3pt 4pt; }
+      table.data-table .emr-col-15,
+      table.data-table .emr-col-20,
+      table.data-table .emr-col-33,
+      table.data-table .emr-col-34,
+      table.data-table .emr-col-45 { width: 100%; }
+      table.data-table td:last-child { border-bottom: none; }
+      .signature-row { flex-direction: column; gap: 10px; }
+      .sig-box { width: 100%; }
+    }
     @media print {
       body { font-family: "PT Astra Serif", "Times New Roman", "PT Astra Sans", Arial, serif; font-size: ${fontSizePt}pt; color: #000 !important; background: #fff !important; margin: 0; padding: 0; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+      .doc-container { padding: 0; }
       .watermark-draft { position: fixed; color: rgba(0, 0, 0, 0.08) !important; opacity: 1 !important; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
       .section-title { background: #f1f5f9 !important; color: #0f172a !important; border-left-color: #0f172a !important; page-break-after: avoid; break-after: avoid; }
       table.data-table th, table.data-table-dense th { background: #f1f5f9 !important; color: #0f172a !important; }

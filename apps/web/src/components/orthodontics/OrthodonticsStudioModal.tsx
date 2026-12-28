@@ -10,10 +10,10 @@
 
 import React, { useState, useCallback, useMemo, useEffect, useRef } from "react";
 import { createPortal } from "react-dom";
-import { Activity, X, Check, Layers, Clock, Smile, FileText, Camera, Calculator, Film, Inbox, CalendarPlus } from "lucide-react";
+import { Activity, X, Check, Layers, Smile, FileText, Camera, Calculator, Film, Inbox, CalendarPlus } from "lucide-react";
 import {
-	APPLIANCES_CATALOG, ORTHO_ACTIVATION_PRESETS, createDefaultOrthoProtocolState,
-	calculateSkeletalClassFromAnb, formatOrthoProtocolSoapEntry, getOrthoPatientMemoText,
+	createDefaultOrthoProtocolState,
+	calculateSkeletalClassFromAnb, formatOrthoProtocolSoapEntry,
 	type OrthoProtocolState, type OrthoActivationPreset, ELASTICS_CATALOG,
 } from "./orthodonticsCatalogData";
 import { formatOrthodonticPatientMemo } from "./orthodonticPatientMemo";
@@ -26,7 +26,6 @@ import { useModalOrchestratorStore } from "../../store/modalOrchestratorStore";
 import { showToast } from "../GlobalToast";
 import { DenteButton } from "../ui/DenteButton";
 import { copyToClinicClipboard } from "../ui/CopyableValue";
-import { DenteSelect } from "../ui/DenteSelect";
 
 export { formatOrthodonticPatientMemo, type OrthodonticPatientMemoParams } from "./orthodonticPatientMemo";
 
@@ -266,12 +265,15 @@ export const OrthodonticsStudioModal: React.FC<OrthodonticsStudioModalProps> = (
 								Ортодонтическая студия
 							</h2>
 							<p className="m-0 text-xs leading-4 text-[var(--ink-muted)] truncate">
-								{patientName}
-								{doctorName || visitId ? (
-									<span className="hidden sm:inline">
-										{[doctorName ? ` · ${doctorName}` : "", visitId ? ` · #${visitId}` : ""].join("")}
-									</span>
-								) : null}
+								<span>{patientName}</span>
+								<span className="max-sm:hidden">
+									{" · "}
+									{[
+										protocol.currentMonth > 0 ? `Месяц ${protocol.currentMonth} из ${protocol.totalMonths}` : "Первичный этап",
+										`${skeletalClassInfo.skeletalClass} класс`,
+										`визит через ${protocol.nextVisitWeeks} нед.`,
+									].join(" · ")}
+								</span>
 							</p>
 						</div>
 					</div>
@@ -279,50 +281,6 @@ export const OrthodonticsStudioModal: React.FC<OrthodonticsStudioModalProps> = (
 						<X className="w-5 h-5" />
 					</DenteButton>
 				</header>
-
-				{(activeTab === "brackets" || activeTab === "aligners" || activeTab === "diary") && (
-					<div className="ortho-subbar">
-						<div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-1.5 sm:gap-2 text-xs min-w-0">
-							<div className="grid grid-cols-1 sm:flex sm:flex-wrap items-center gap-1.5 sm:gap-2 min-w-0 max-w-full">
-								<DenteSelect
-									ariaLabel="Ортодонтический аппарат"
-									value={protocol.applianceId}
-									options={APPLIANCES_CATALOG.map((app) => ({
-										value: app.id,
-										label: app.name.replace("брекет-система (пропись ", "(").replace(", паз ", " "),
-									}))}
-									onChange={(val) => {
-										const item = APPLIANCES_CATALOG.find((a) => a.id === val);
-										if (item) setProtocol((p) => ({ ...p, applianceId: item.id, applianceCategory: item.category, applianceName: item.name }));
-									}}
-									className="w-full sm:w-auto max-w-full min-w-0 sm:min-w-[200px]"
-								/>
-								<DenteSelect
-									ariaLabel="Шаблон активации"
-									placeholder="Шаблон активации"
-									value=""
-									options={ORTHO_ACTIVATION_PRESETS.map((preset) => ({
-										value: preset.id,
-										label: preset.title,
-									}))}
-									onChange={(val) => {
-										const preset = ORTHO_ACTIVATION_PRESETS.find((p) => p.id === val);
-										if (preset) handleApplyPreset(preset);
-									}}
-									className="w-full sm:w-auto max-w-full min-w-0 sm:min-w-[170px]"
-								/>
-								<div className="flex items-center gap-1.5 flex-wrap">
-									<span className="px-2 py-0.5 rounded-lg bg-[var(--paper-soft)] text-[var(--ink-muted)] font-medium whitespace-nowrap">Месяц {protocol.currentMonth} из {protocol.totalMonths}</span>
-									<span className="px-2 py-0.5 rounded-lg bg-[var(--primary-soft)] text-[var(--primary-text)] font-semibold whitespace-nowrap">{skeletalClassInfo.skeletalClass} класс</span>
-								</div>
-							</div>
-							<div className="hidden sm:flex items-center gap-1.5 text-[var(--ink-muted)] shrink-0">
-								<Clock className="w-3.5 h-3.5" />
-								<span>Визит через {protocol.nextVisitWeeks} нед.</span>
-							</div>
-						</div>
-					</div>
-				)}
 
 				<div className="ortho-tabs-bar">
 					<div className="ortho-tabs-scroll flex-nowrap overflow-x-auto no-scrollbar whitespace-nowrap">
@@ -332,8 +290,9 @@ export const OrthodonticsStudioModal: React.FC<OrthodonticsStudioModalProps> = (
 						<DenteButton type="button" variant="ghost" size="sm" onClick={() => setActiveTab("aligners")} leftIcon={<Smile className="w-3.5 h-3.5 shrink-0" />} className={`ortho-tab-btn h-auto ${activeTab === "aligners" ? "active" : ""}`}>
 							Элайнеры
 						</DenteButton>
-						<DenteButton type="button" variant="ghost" size="sm" onClick={() => setActiveTab("remote_inbox")} leftIcon={<Inbox className="w-3.5 h-3.5 shrink-0" />} className={`ortho-tab-btn h-auto ${activeTab === "remote_inbox" ? "active" : ""}`}>
-							Фотоконтроль
+						<DenteButton type="button" variant="ghost" size="sm" onClick={() => setActiveTab("remote_inbox")} aria-label="Фотоконтроль" leftIcon={<Inbox className="w-3.5 h-3.5 shrink-0" />} className={`ortho-tab-btn ${activeTab === "remote_inbox" ? "active" : ""}`}>
+							<span className="max-sm:hidden" aria-hidden="true">Фотоконтроль</span>
+							<span className="sm:hidden" aria-hidden="true">Фото</span>
 						</DenteButton>
 						<DenteButton type="button" variant="ghost" size="sm" onClick={() => setActiveTab("photo_trg")} leftIcon={<Camera className="w-3.5 h-3.5 shrink-0" />} className={`ortho-tab-btn h-auto ${activeTab === "photo_trg" ? "active" : ""}`}>
 							Фото и ТРГ
@@ -368,6 +327,7 @@ export const OrthodonticsStudioModal: React.FC<OrthodonticsStudioModalProps> = (
 					handleSyncUpperToLower={handleSyncUpperToLower}
 					handleAdvanceAlignerStep={handleAdvanceAlignerStep}
 					handleTogglePhotoSlot={handleTogglePhotoSlot}
+					handleApplyPreset={handleApplyPreset}
 					handleCopyText={handleCopyText}
 					soapSummary={soapSummary}
 					memoText={memoText}

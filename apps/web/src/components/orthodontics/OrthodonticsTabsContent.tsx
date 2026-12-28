@@ -15,10 +15,11 @@ import {
 	calculateSnaginaIndex,
 } from "@dental/shared";
 import {
+	APPLIANCES_CATALOG, ORTHO_ACTIVATION_PRESETS,
 	ARCHWIRE_ALLOYS_SSOT, ARCHWIRE_SECTIONS_SSOT, ELASTICS_CATALOG,
 	CHAIRSIDE_ACTIONS_CATALOG, ANGLE_CLASSES_CATALOG, ORTHO_PHOTO_SLOTS_SSOT,
 	TRG_ANGLES_NORMS_SSOT, ORTHO_PATIENT_MEMO_SECTIONS, evaluateTrgAngleStatus,
-	type ArchwireAlloy, type ArchwireSection, type OrthoProtocolState,
+	type ArchwireAlloy, type ArchwireSection, type OrthoActivationPreset, type OrthoProtocolState,
 } from "./orthodonticsCatalogData";
 import { AlignerCaseTracker } from "./AlignerCaseTracker";
 import { BiteClassificationCard } from "./BiteClassificationCard";
@@ -57,6 +58,7 @@ export interface OrthodonticsTabsContentProps {
 	readonly handleSyncUpperToLower: () => void;
 	readonly handleAdvanceAlignerStep: () => void;
 	readonly handleTogglePhotoSlot: (slotId: string) => void;
+	readonly handleApplyPreset?: ((preset: OrthoActivationPreset) => void) | undefined;
 	readonly handleCopyText: (textToCopy: string, successMsg: string) => void;
 	readonly soapSummary: string;
 	readonly memoText: string;
@@ -158,6 +160,7 @@ export const OrthodonticsTabsContent: React.FC<OrthodonticsTabsContentProps> = (
 	handleSyncUpperToLower,
 	handleAdvanceAlignerStep,
 	handleTogglePhotoSlot,
+	handleApplyPreset,
 	handleCopyText,
 	soapSummary,
 	memoText,
@@ -338,9 +341,46 @@ export const OrthodonticsTabsContent: React.FC<OrthodonticsTabsContentProps> = (
 	const selectedElastic = ELASTICS_CATALOG.find((e) => e.id === protocol.selectedElasticId);
 
 	return (
-		<div className="ortho-content-body">
+		<div className="ortho-content-body pb-4">
 			{activeTab === "brackets" && (
 				<div className="grid grid-cols-1 lg:grid-cols-2 gap-3">
+					<div className="sm:hidden text-xs text-[var(--ink-muted)] px-1">
+						{[
+							protocol.currentMonth > 0 ? `Месяц ${protocol.currentMonth} из ${protocol.totalMonths}` : "Первичный этап",
+							`визит через ${protocol.nextVisitWeeks} нед.`,
+						].join(" · ")}
+					</div>
+					<div className="lg:col-span-2 grid grid-cols-1 sm:grid-cols-2 gap-2.5 p-2.5 rounded-xl border border-[var(--line)] bg-[var(--paper)]">
+						<DenteSelect
+							label="Ортодонтический аппарат"
+							ariaLabel="Ортодонтический аппарат"
+							value={protocol.applianceId}
+							options={APPLIANCES_CATALOG.map((app) => ({
+								value: app.id,
+								label: app.name.replace("брекет-система (пропись ", "(").replace(", паз ", " "),
+							}))}
+							onChange={(val) => {
+								const item = APPLIANCES_CATALOG.find((a) => a.id === val);
+								if (item) setProtocol((p) => ({ ...p, applianceId: item.id, applianceCategory: item.category, applianceName: item.name }));
+							}}
+							className="w-full min-w-0"
+						/>
+						<DenteSelect
+							label="Шаблон активации"
+							ariaLabel="Шаблон активации"
+							placeholder="Без шаблона"
+							value=""
+							options={ORTHO_ACTIVATION_PRESETS.map((preset) => ({
+								value: preset.id,
+								label: preset.title,
+							}))}
+							onChange={(val) => {
+								const preset = ORTHO_ACTIVATION_PRESETS.find((p) => p.id === val);
+								if (preset && handleApplyPreset) handleApplyPreset(preset);
+							}}
+							className="w-full min-w-0"
+						/>
+					</div>
 					<div className="grid grid-cols-2 gap-1 p-1 rounded-xl bg-[var(--paper-soft)] border border-[var(--line)] sm:hidden" role="radiogroup" aria-label="Выбор челюсти">
 						<DenteButton
 							type="button"

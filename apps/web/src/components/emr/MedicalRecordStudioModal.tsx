@@ -50,7 +50,7 @@ import "./emrStudioStyles.css";
 
 const RECORD_TABS: Array<{ id: RecordTabType; label: string; icon: React.FC<{ className?: string }> }> = [
 	{ id: "overview", label: "Обзор и печать A4", icon: FileText }, { id: "passport", label: "1. Паспортная часть", icon: User },
-	{ id: "anamnesis", label: "2. Жалобы и Анамнез", icon: HeartPulse }, { id: "odontogram", label: "3. Зубная формула", icon: Activity },
+	{ id: "anamnesis", label: "2. Жалобы и анамнез", icon: HeartPulse }, { id: "odontogram", label: "3. Зубная формула", icon: Activity },
 	{ id: "diaries", label: "4. Дневники визитов", icon: Calendar }, { id: "epicrisis", label: "5. Эпикриз и наблюдение", icon: Award },
 ];
 
@@ -103,10 +103,22 @@ export const MedicalRecordStudioModal: React.FC<MedicalRecordStudioModalProps> =
 			!(isLocked || initialIsLocked || status === "signed" || initialStatus === "signed"),
 		);
 
-		const resolvedClinic = useMemo(
-			() => resolveClinicRequisites(initialData?.clinic, profile, staff),
-			[initialData?.clinic, profile, staff],
-		);
+		const resolvedClinic = useMemo(() => {
+			const base = resolveClinicRequisites(initialData?.clinic, profile, staff);
+			const dashName = dashboard?.clinicName?.trim();
+			const isGenericCabinet =
+				!base.clinicName.trim() ||
+				/^Автономный кабинет врача\s+DENTE$/i.test(base.clinicName.trim());
+			const isGenericLegal =
+				!base.clinicLegalName.trim() ||
+				/^Автономный кабинет врача\s+DENTE$/i.test(base.clinicLegalName.trim()) ||
+				base.clinicLegalName === DEFAULT_MEDICAL_CARD_DATA.clinic.clinicLegalName;
+			return {
+				...base,
+				...(isGenericCabinet && dashName ? { clinicName: dashName } : {}),
+				...(isGenericLegal && dashName ? { clinicLegalName: dashName } : {}),
+			};
+		}, [initialData?.clinic, profile, staff, dashboard?.clinicName]);
 
 		const buildInitialFormData = useCallback((): MedicalRecordData => {
 			let draft: Partial<MedicalRecordData> | null = null;
@@ -211,6 +223,7 @@ export const MedicalRecordStudioModal: React.FC<MedicalRecordStudioModalProps> =
 							isLocked: !effectiveIsDraft,
 							isDraft: effectiveIsDraft,
 							status: effectiveIsDraft ? "draft" : "signed",
+							hideInlineDraftBadge: true,
 					  })
 					: "",
 			[isOpen, activeTab, formData, effectiveIsDraft],
@@ -315,7 +328,9 @@ export const MedicalRecordStudioModal: React.FC<MedicalRecordStudioModalProps> =
 							<div className="w-full max-w-full flex-1 min-w-0 flex flex-col gap-0.5">
 								<div className="flex items-center gap-2 flex-wrap min-w-0">
 									<h2 className="emr-studio-title truncate">
-										Медицинская карта приёма № {formData.passport.medicalCardNumber || "—"}
+										{formData.passport.medicalCardNumber.trim()
+											? `Медицинская карта приёма № ${formData.passport.medicalCardNumber.trim()}`
+											: "Медицинская карта приёма"}
 									</h2>
 									<span
 										data-testid="badge-emr-draft-status"
@@ -327,12 +342,13 @@ export const MedicalRecordStudioModal: React.FC<MedicalRecordStudioModalProps> =
 										}`}
 									>
 										{effectiveIsDraft ? <FileText className="w-3 h-3 text-current shrink-0" /> : <Check className="w-3 h-3 text-current shrink-0" />}
-										{effectiveIsDraft ? "Черновик (приём не закрыт)" : "Подписано врачом"}
+										<span className="max-md:hidden">{effectiveIsDraft ? "Черновик (приём не закрыт)" : "Подписано врачом"}</span>
+										<span className="md:hidden">{effectiveIsDraft ? "Черновик" : "Подписано"}</span>
 									</span>
 									<span
 										data-testid="badge-emr-completeness"
 										title={validation.missingFields.length > 0 ? `Рекомендации: ${validation.missingFields.map((m) => m.label).join(", ")}` : "Карта заполнена полностью"}
-										className={`px-2 py-0.5 rounded-full border text-xs font-medium inline-flex items-center gap-1 shrink-0 ${
+										className={`max-md:hidden px-2 py-0.5 rounded-full border text-xs font-medium inline-flex items-center gap-1 shrink-0 ${
 											validation.completenessScore >= 80
 												? "border-[var(--success-line)] bg-[var(--success-soft)] text-[var(--success-ink)]"
 												: "border-[var(--warning-line)] bg-[var(--warning-soft)] text-[var(--warning-ink)]"
@@ -341,11 +357,16 @@ export const MedicalRecordStudioModal: React.FC<MedicalRecordStudioModalProps> =
 										<ShieldCheck className="w-3 h-3 text-current shrink-0" />
 										<span className="tabular-nums font-semibold">{validation.completenessScore}%</span>
 									</span>
-									<EmrVerificationStatusBadge visitId={visitId} patientId={effectivePatientId} />
 								</div>
-								<div className="w-full max-w-full max-md:whitespace-normal max-md:break-words md:truncate leading-snug text-xs text-[var(--muted,#64748b)]">
-									Пациент: <strong>{formData.passport.patientFullName.trim() || "—"}</strong> ({ageText}) • Врач:{" "}
-									<strong>{formData.passport.attendingDoctorFullName.trim() || "—"}</strong>
+								<div className="w-full max-w-full truncate leading-snug text-xs text-[var(--muted,#64748b)]">
+									{[
+										formData.passport.patientFullName.trim()
+											? `${formData.passport.patientFullName.trim()}${ageText && ageText !== "—" ? ` (${ageText})` : ""}`
+											: "",
+										formData.passport.attendingDoctorFullName.trim()
+											? `Врач: ${formData.passport.attendingDoctorFullName.trim()}`
+											: "",
+									].filter(Boolean).join(" · ")}
 								</div>
 							</div>
 						</div>
@@ -422,6 +443,9 @@ export const MedicalRecordStudioModal: React.FC<MedicalRecordStudioModalProps> =
 								</DenteButton>
 							);
 						})}
+						<div className="ml-auto shrink-0 flex items-center">
+							<EmrVerificationStatusBadge visitId={visitId} patientId={effectivePatientId} />
+						</div>
 					</nav>
 
 					{/* Тело активной вкладки + встроенный боковой каталог протоколов без двойного дравера */}
@@ -454,6 +478,7 @@ export const MedicalRecordStudioModal: React.FC<MedicalRecordStudioModalProps> =
 									<div className="emr-studio-preview-iframe-wrap">
 										<iframe
 											title="Предпросмотр медицинской карты приёма"
+											data-preserve-white="true"
 											srcDoc={sanitizePrintHtml(medicalRecordPrintHtml)}
 											className="w-full h-[58dvh] border-0 bg-[var(--paper-strong)] block"
 										/>
@@ -488,10 +513,10 @@ export const MedicalRecordStudioModal: React.FC<MedicalRecordStudioModalProps> =
 					{/* Мобильная нижняя плашка в Natural Thumb Zone (Apple HIG) */}
 					{!isProtocolGeneratorOpen && (
 						<footer className="emr-studio-bottom-bar sm:hidden">
-							<DenteButton type="button" variant="secondary" size="md" className="dente-btn dente-btn-secondary emr-studio-btn emr-studio-btn-secondary flex-1" onClick={handleApplyNorm} title="Физиологическая норма" leftIcon={<Sparkles className="w-4 h-4 shrink-0" />}>
+							<DenteButton type="button" variant="secondary" size="md" className="dente-btn dente-btn-secondary emr-studio-btn emr-studio-btn-secondary flex-1 max-md:min-h-[44px] max-md:h-11" onClick={handleApplyNorm} title="Физиологическая норма" leftIcon={<Sparkles className="w-4 h-4 shrink-0" />}>
 								<span>Норма</span>
 							</DenteButton>
-							<DenteButton type="button" variant="primary" size="md" clinicalAutonomy className="dente-btn dente-btn-primary emr-studio-btn emr-studio-btn-primary flex-[2]" onClick={handleSaveForm} title="Сохранить и подписать карту приёма" leftIcon={isSaving ? <Loader2 className="w-4 h-4 shrink-0 animate-spin" /> : <Check className="w-4 h-4 shrink-0" />}>
+							<DenteButton type="button" variant="primary" size="md" clinicalAutonomy className="dente-btn dente-btn-primary emr-studio-btn emr-studio-btn-primary flex-[2] max-md:min-h-[44px] max-md:h-11" onClick={handleSaveForm} title="Сохранить и подписать карту приёма" leftIcon={isSaving ? <Loader2 className="w-4 h-4 shrink-0 animate-spin" /> : <Check className="w-4 h-4 shrink-0" />}>
 								<span>{isSaving ? "Сохранение..." : "Подписать карту"}</span>
 							</DenteButton>
 						</footer>

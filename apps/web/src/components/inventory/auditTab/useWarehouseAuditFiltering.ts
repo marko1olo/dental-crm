@@ -3,6 +3,7 @@ import {
 	type WarehouseAuditItemLine,
 	sortAuditItemsByFefo,
 } from "../warehouseInventoryEngine.js";
+import { getCategoryBadge } from "../inventoryCategoryBadges.js";
 
 export type InventoryCategoryFilter =
 	| "all"
@@ -20,7 +21,7 @@ export function useWarehouseAuditFiltering(items: readonly WarehouseAuditItemLin
 	const categoryCounts = useMemo(() => {
 		const counts = { all: items.length, anesthetics: 0, filling: 0, sterilization: 0, disposables: 0 };
 		for (const it of items) {
-			const cat = it.category.toLowerCase();
+			const cat = getCategoryBadge(it.category).label.toLowerCase();
 			if (cat.includes("анест")) counts.anesthetics++;
 			else if (cat.includes("терап") || cat.includes("пломб") || cat.includes("композ")) counts.filling++;
 			else if (cat.includes("стерил") || cat.includes("дезинф")) counts.sterilization++;
@@ -43,11 +44,11 @@ export function useWarehouseAuditFiltering(items: readonly WarehouseAuditItemLin
 
 		if (categoryFilter !== "all") {
 			result = result.filter((it) => {
-				const cat = it.category.toLowerCase();
+				const cat = getCategoryBadge(it.category).label.toLowerCase();
 				if (categoryFilter === "anesthetics") return cat.includes("анест");
 				if (categoryFilter === "filling") return cat.includes("терап") || cat.includes("пломб") || cat.includes("композ");
 				if (categoryFilter === "sterilization") return cat.includes("стерил") || cat.includes("дезинф");
-				return !cat.includes("анест") && !cat.includes("терап") && !cat.includes("пломб") && !cat.includes("стерил");
+				return !cat.includes("анест") && !cat.includes("терап") && !cat.includes("пломб") && !cat.includes("композ") && !cat.includes("стерил") && !cat.includes("дезинф");
 			});
 		}
 

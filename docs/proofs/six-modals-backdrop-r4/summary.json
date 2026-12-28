@@ -1,0 +1,1348 @@
+{
+  "generatedAt": "2026-12-28T18:36:58.995Z",
+  "baseUrl": "http://127.0.0.1:5173",
+  "outDir": "C:\\Clinic_MVP\\dental-crm\\docs\\proofs\\six-modals-backdrop-r4",
+  "note": "dom-xray-probe.mjs is untouched (stop-zone f091417d): on mobile 88dvh bottom sheets, xrayTopChromeHeightPx adds sheet top offset (97..111px) to the actual modal header height (50..66px).",
+  "modals": {
+    "warehouse_audit": {
+      "states": {
+        "pc_light": {
+          "file": "warehouse_audit__pc_light_1440x900.png",
+          "sizeBytes": 170350,
+          "md5": "2634c3a4389bed579f7eb4c7d269b300",
+          "resizedFromPc": false,
+          "metrics": {
+            "id": "warehouse_audit",
+            "vw": 1440,
+            "vh": 900,
+            "isMobile": false,
+            "dialogFound": true,
+            "overlayClass": "warehouse-inventory-overlay",
+            "backdropHeight": 900,
+            "backdropCutoffPx": 0,
+            "modalHeight": 768,
+            "modalHeightPctVh": 85,
+            "xOverflow": 0,
+            "closeButtons": 1,
+            "primaryButtons": 1,
+            "details": {
+              "headerHeight": 72,
+              "footerHeight": 61,
+              "kpiHeight": 105,
+              "responsibleLeftPx": null,
+              "catBtns": [
+                {
+                  "text": "Все категории(6)",
+                  "left": 201,
+                  "right": 326,
+                  "top": 252,
+                  "h": 32,
+                  "fitsVw": true
+                },
+                {
+                  "text": "Анестетики(1)",
+                  "left": 332,
+                  "right": 443,
+                  "top": 252,
+                  "h": 32,
+                  "fitsVw": true
+                },
+                {
+                  "text": "Пломбировочные(0)",
+                  "left": 449,
+                  "right": 598,
+                  "top": 252,
+                  "h": 32,
+                  "fitsVw": true
+                },
+                {
+                  "text": "Стерилизация(0)",
+                  "left": 604,
+                  "right": 730,
+                  "top": 252,
+                  "h": 32,
+                  "fitsVw": true
+                },
+                {
+                  "text": "Одноразовые(5)",
+                  "left": 736,
+                  "right": 860,
+                  "top": 252,
+                  "h": 32,
+                  "fitsVw": true
+                }
+              ],
+              "allCategoriesFitVw": true,
+              "segTabs": [
+                {
+                  "text": "Все 6",
+                  "left": 297,
+                  "right": 403,
+                  "top": 305,
+                  "h": 28,
+                  "fitsBar": true
+                },
+                {
+                  "text": "Расхождения 0",
+                  "left": 407,
+                  "right": 513,
+                  "top": 305,
+                  "h": 28,
+                  "fitsBar": true
+                },
+                {
+                  "text": "Просрочено 0",
+                  "left": 517,
+                  "right": 623,
+                  "top": 305,
+                  "h": 28,
+                  "fitsBar": true
+                },
+                {
+                  "text": "Риск < 60 дн. 0",
+                  "left": 627,
+                  "right": 733,
+                  "top": 305,
+                  "h": 28,
+                  "fitsBar": true
+                }
+              ],
+              "allSegTabsFitBar": true,
+              "hasOldBookBalance": false,
+              "hasNewAccountingBalance": true,
+              "subtitle": "Опись № АКТ-ИНВ-2026/12-001 от 28.12.2026 · Главный склад расходных материалов",
+              "hasDotBeforeOt": false,
+              "hasZeroDiffBadge": false
+            }
+          },
+          "xrayTopChromeHeightPx": 72,
+          "xrayTopChromeElements": [
+            {
+              "selector": "header.warehouse-inventory-header",
+              "top": 67,
+              "height": 72
+            }
+          ],
+          "xrayBlockers": [],
+          "consoleErrors": [],
+          "pageErrors": [],
+          "http4xx5xx": []
+        },
+        "pc_dark": {
+          "file": "warehouse_audit__pc_dark_1440x900.png",
+          "sizeBytes": 170181,
+          "md5": "89071f6c54b4b7f3e5836d5a9e19be66",
+          "resizedFromPc": false,
+          "metrics": {
+            "id": "warehouse_audit",
+            "vw": 1440,
+            "vh": 900,
+            "isMobile": false,
+            "dialogFound": true,
+            "overlayClass": "warehouse-inventory-overlay",
+            "backdropHeight": 900,
+            "backdropCutoffPx": 0,
+            "modalHeight": 768,
+            "modalHeightPctVh": 85,
+            "xOverflow": 0,
+            "closeButtons": 1,
+            "primaryButtons": 1,
+            "details": {
+              "headerHeight": 72,
+              "footerHeight": 61,
+              "kpiHeight": 105,
+              "responsibleLeftPx": null,
+              "catBtns": [
+                {
+                  "text": "Все категории(6)",
+                  "left": 201,
+                  "right": 326,
+                  "top": 252,
+                  "h": 32,
+                  "fitsVw": true
+                },
+                {
+                  "text": "Анестетики(1)",
+                  "left": 332,
+                  "right": 443,
+                  "top": 252,
+                  "h": 32,
+                  "fitsVw": true
+                },
+                {
+                  "text": "Пломбировочные(0)",
+                  "left": 449,
+                  "right": 598,
+                  "top": 252,
+                  "h": 32,
+                  "fitsVw": true
+                },
+                {
+                  "text": "Стерилизация(0)",
+                  "left": 604,
+                  "right": 730,
+                  "top": 252,
+                  "h": 32,
+                  "fitsVw": true
+                },
+                {
+                  "text": "Одноразовые(5)",
+                  "left": 736,
+                  "right": 860,
+                  "top": 252,
+                  "h": 32,
+                  "fitsVw": true
+                }
+              ],
+              "allCategoriesFitVw": true,
+              "segTabs": [
+                {
+                  "text": "Все 6",
+                  "left": 297,
+                  "right": 403,
+                  "top": 305,
+                  "h": 28,
+                  "fitsBar": true
+                },
+                {
+                  "text": "Расхождения 0",
+                  "left": 407,
+                  "right": 513,
+                  "top": 305,
+                  "h": 28,
+                  "fitsBar": true
+                },
+                {
+                  "text": "Просрочено 0",
+                  "left": 517,
+                  "right": 623,
+                  "top": 305,
+                  "h": 28,
+                  "fitsBar": true
+                },
+                {
+                  "text": "Риск < 60 дн. 0",
+                  "left": 627,
+                  "right": 733,
+                  "top": 305,
+                  "h": 28,
+                  "fitsBar": true
+                }
+              ],
+              "allSegTabsFitBar": true,
+              "hasOldBookBalance": false,
+              "hasNewAccountingBalance": true,
+              "subtitle": "Опись № АКТ-ИНВ-2026/12-001 от 28.12.2026 · Главный склад расходных материалов",
+              "hasDotBeforeOt": false,
+              "hasZeroDiffBadge": false
+            }
+          },
+          "xrayTopChromeHeightPx": 72,
+          "xrayTopChromeElements": [
+            {
+              "selector": "header.warehouse-inventory-header",
+              "top": 67,
+              "height": 72
+            }
+          ],
+          "xrayBlockers": [],
+          "consoleErrors": [],
+          "pageErrors": [],
+          "http4xx5xx": []
+        },
+        "mobile_light": {
+          "file": "warehouse_audit__mobile_light_390x844.png",
+          "sizeBytes": 159711,
+          "md5": "0f040309e5e3f185c8932928d1a03468",
+          "resizedFromPc": true,
+          "metrics": {
+            "id": "warehouse_audit",
+            "vw": 390,
+            "vh": 844,
+            "isMobile": true,
+            "dialogFound": true,
+            "overlayClass": "warehouse-inventory-overlay",
+            "backdropHeight": 844,
+            "backdropCutoffPx": 0,
+            "modalHeight": 743,
+            "modalHeightPctVh": 88,
+            "xOverflow": 0,
+            "closeButtons": 1,
+            "primaryButtons": 1,
+            "details": {
+              "headerHeight": 66,
+              "footerHeight": 61,
+              "kpiHeight": 168,
+              "responsibleLeftPx": 0,
+              "catBtns": [
+                {
+                  "text": "Все(6)",
+                  "left": 20,
+                  "right": 96,
+                  "top": 372,
+                  "h": 44,
+                  "fitsVw": true
+                },
+                {
+                  "text": "Анестетики(1)",
+                  "left": 102,
+                  "right": 231,
+                  "top": 372,
+                  "h": 44,
+                  "fitsVw": true
+                },
+                {
+                  "text": "Пломбы(0)",
+                  "left": 237,
+                  "right": 347,
+                  "top": 372,
+                  "h": 44,
+                  "fitsVw": true
+                },
+                {
+                  "text": "Стерилизация(0)",
+                  "left": 20,
+                  "right": 167,
+                  "top": 422,
+                  "h": 44,
+                  "fitsVw": true
+                },
+                {
+                  "text": "Одноразовые(5)",
+                  "left": 173,
+                  "right": 318,
+                  "top": 422,
+                  "h": 44,
+                  "fitsVw": true
+                }
+              ],
+              "allCategoriesFitVw": true,
+              "segTabs": [
+                {
+                  "text": "Все 6",
+                  "left": 22,
+                  "right": 193,
+                  "top": 539,
+                  "h": 44,
+                  "fitsBar": true
+                },
+                {
+                  "text": "Расхождения 0",
+                  "left": 197,
+                  "right": 368,
+                  "top": 539,
+                  "h": 44,
+                  "fitsBar": true
+                },
+                {
+                  "text": "Просрочено 0",
+                  "left": 22,
+                  "right": 193,
+                  "top": 587,
+                  "h": 44,
+                  "fitsBar": true
+                },
+                {
+                  "text": "Риск < 60 дн. 0",
+                  "left": 197,
+                  "right": 368,
+                  "top": 587,
+                  "h": 44,
+                  "fitsBar": true
+                }
+              ],
+              "allSegTabsFitBar": true,
+              "hasOldBookBalance": false,
+              "hasNewAccountingBalance": true,
+              "subtitle": "Опись № АКТ-ИНВ-2026/12-001 от 28.12.2026 · Главный склад расходных материалов",
+              "hasDotBeforeOt": false,
+              "hasZeroDiffBadge": false
+            }
+          },
+          "xrayTopChromeHeightPx": 66,
+          "xrayTopChromeElements": [
+            {
+              "selector": "header.warehouse-inventory-header",
+              "top": 102,
+              "height": 66
+            }
+          ],
+          "xrayBlockers": [],
+          "consoleErrors": [],
+          "pageErrors": [],
+          "http4xx5xx": []
+        },
+        "mobile_dark": {
+          "file": "warehouse_audit__mobile_dark_390x844.png",
+          "sizeBytes": 163472,
+          "md5": "b7007825a1cdf6df991422732f046889",
+          "resizedFromPc": true,
+          "metrics": {
+            "id": "warehouse_audit",
+            "vw": 390,
+            "vh": 844,
+            "isMobile": true,
+            "dialogFound": true,
+            "overlayClass": "warehouse-inventory-overlay",
+            "backdropHeight": 844,
+            "backdropCutoffPx": 0,
+            "modalHeight": 743,
+            "modalHeightPctVh": 88,
+            "xOverflow": 0,
+            "closeButtons": 1,
+            "primaryButtons": 1,
+            "details": {
+              "headerHeight": 66,
+              "footerHeight": 61,
+              "kpiHeight": 168,
+              "responsibleLeftPx": 0,
+              "catBtns": [
+                {
+                  "text": "Все(6)",
+                  "left": 20,
+                  "right": 96,
+                  "top": 372,
+                  "h": 44,
+                  "fitsVw": true
+                },
+                {
+                  "text": "Анестетики(1)",
+                  "left": 102,
+                  "right": 231,
+                  "top": 372,
+                  "h": 44,
+                  "fitsVw": true
+                },
+                {
+                  "text": "Пломбы(0)",
+                  "left": 237,
+                  "right": 347,
+                  "top": 372,
+                  "h": 44,
+                  "fitsVw": true
+                },
+                {
+                  "text": "Стерилизация(0)",
+                  "left": 20,
+                  "right": 167,
+                  "top": 422,
+                  "h": 44,
+                  "fitsVw": true
+                },
+                {
+                  "text": "Одноразовые(5)",
+                  "left": 173,
+                  "right": 318,
+                  "top": 422,
+                  "h": 44,
+                  "fitsVw": true
+                }
+              ],
+              "allCategoriesFitVw": true,
+              "segTabs": [
+                {
+                  "text": "Все 6",
+                  "left": 22,
+                  "right": 193,
+                  "top": 539,
+                  "h": 44,
+                  "fitsBar": true
+                },
+                {
+                  "text": "Расхождения 0",
+                  "left": 197,
+                  "right": 368,
+                  "top": 539,
+                  "h": 44,
+                  "fitsBar": true
+                },
+                {
+                  "text": "Просрочено 0",
+                  "left": 22,
+                  "right": 193,
+                  "top": 587,
+                  "h": 44,
+                  "fitsBar": true
+                },
+                {
+                  "text": "Риск < 60 дн. 0",
+                  "left": 197,
+                  "right": 368,
+                  "top": 587,
+                  "h": 44,
+                  "fitsBar": true
+                }
+              ],
+              "allSegTabsFitBar": true,
+              "hasOldBookBalance": false,
+              "hasNewAccountingBalance": true,
+              "subtitle": "Опись № АКТ-ИНВ-2026/12-001 от 28.12.2026 · Главный склад расходных материалов",
+              "hasDotBeforeOt": false,
+              "hasZeroDiffBadge": false
+            }
+          },
+          "xrayTopChromeHeightPx": 66,
+          "xrayTopChromeElements": [
+            {
+              "selector": "header.warehouse-inventory-header",
+              "top": 102,
+              "height": 66
+            }
+          ],
+          "xrayBlockers": [],
+          "consoleErrors": [],
+          "pageErrors": [],
+          "http4xx5xx": []
+        }
+      },
+      "md5": {
+        "pc_light": "2634c3a4389bed579f7eb4c7d269b300",
+        "pc_dark": "89071f6c54b4b7f3e5836d5a9e19be66",
+        "mobile_light": "0f040309e5e3f185c8932928d1a03468",
+        "mobile_dark": "b7007825a1cdf6df991422732f046889"
+      },
+      "hashesDistinct": {
+        "pc": true,
+        "mobile": true
+      }
+    },
+    "medical_record": {
+      "states": {
+        "pc_light": {
+          "file": "medical_record__pc_light_1440x900.png",
+          "sizeBytes": 109438,
+          "md5": "520b43ef9e6079d84dae46a45c13e5e5",
+          "resizedFromPc": false,
+          "metrics": {
+            "id": "medical_record",
+            "vw": 1440,
+            "vh": 900,
+            "isMobile": false,
+            "dialogFound": true,
+            "overlayClass": "emr-studio-backdrop",
+            "backdropHeight": 900,
+            "backdropCutoffPx": 0,
+            "modalHeight": 792,
+            "modalHeightPctVh": 88,
+            "xOverflow": 0,
+            "closeButtons": 1,
+            "primaryButtons": 1,
+            "details": {
+              "headerHeight": 58,
+              "hasOldAnamnesisCaps": false,
+              "hasNewAnamnesisSentence": true,
+              "passportCells": [
+                {
+                  "text": "Пациент (ФИО):",
+                  "w": 0,
+                  "tableW": 0,
+                  "fullWidth": null,
+                  "inlineWidth": ""
+                },
+                {
+                  "text": "Смирнова Анна Сергеевна",
+                  "w": 0,
+                  "tableW": 0,
+                  "fullWidth": null,
+                  "inlineWidth": ""
+                },
+                {
+                  "text": "Пол / Возраст:",
+                  "w": 0,
+                  "tableW": 0,
+                  "fullWidth": null,
+                  "inlineWidth": ""
+                },
+                {
+                  "text": "Женский / 38 лет (12.04.1988",
+                  "w": 0,
+                  "tableW": 0,
+                  "fullWidth": null,
+                  "inlineWidth": ""
+                }
+              ],
+              "svgViewBox": "0 0 760 210",
+              "rightLabelPos": {
+                "x": "14",
+                "y": "100"
+              }
+            }
+          },
+          "xrayTopChromeHeightPx": 99,
+          "xrayTopChromeElements": [
+            {
+              "selector": "header.emr-studio-header",
+              "top": 55,
+              "height": 58
+            },
+            {
+              "selector": "nav.emr-studio-nav.max-md:hidden",
+              "top": 113,
+              "height": 41
+            }
+          ],
+          "xrayBlockers": [],
+          "consoleErrors": [],
+          "pageErrors": [],
+          "http4xx5xx": []
+        },
+        "pc_dark": {
+          "file": "medical_record__pc_dark_1440x900.png",
+          "sizeBytes": 97737,
+          "md5": "a7256305d2d1404d99468f0415defaff",
+          "resizedFromPc": false,
+          "metrics": {
+            "id": "medical_record",
+            "vw": 1440,
+            "vh": 900,
+            "isMobile": false,
+            "dialogFound": true,
+            "overlayClass": "emr-studio-backdrop",
+            "backdropHeight": 900,
+            "backdropCutoffPx": 0,
+            "modalHeight": 792,
+            "modalHeightPctVh": 88,
+            "xOverflow": 0,
+            "closeButtons": 1,
+            "primaryButtons": 1,
+            "details": {
+              "headerHeight": 58,
+              "hasOldAnamnesisCaps": false,
+              "hasNewAnamnesisSentence": true,
+              "passportCells": [
+                {
+                  "text": "Пациент (ФИО):",
+                  "w": 0,
+                  "tableW": 0,
+                  "fullWidth": null,
+                  "inlineWidth": ""
+                },
+                {
+                  "text": "Смирнова Анна Сергеевна",
+                  "w": 0,
+                  "tableW": 0,
+                  "fullWidth": null,
+                  "inlineWidth": ""
+                },
+                {
+                  "text": "Пол / Возраст:",
+                  "w": 0,
+                  "tableW": 0,
+                  "fullWidth": null,
+                  "inlineWidth": ""
+                },
+                {
+                  "text": "Женский / 38 лет (12.04.1988",
+                  "w": 0,
+                  "tableW": 0,
+                  "fullWidth": null,
+                  "inlineWidth": ""
+                }
+              ],
+              "svgViewBox": "0 0 760 210",
+              "rightLabelPos": {
+                "x": "14",
+                "y": "100"
+              }
+            }
+          },
+          "xrayTopChromeHeightPx": 99,
+          "xrayTopChromeElements": [
+            {
+              "selector": "header.emr-studio-header",
+              "top": 55,
+              "height": 58
+            },
+            {
+              "selector": "nav.emr-studio-nav.max-md:hidden",
+              "top": 113,
+              "height": 41
+            }
+          ],
+          "xrayBlockers": [],
+          "consoleErrors": [],
+          "pageErrors": [],
+          "http4xx5xx": []
+        },
+        "mobile_light": {
+          "file": "medical_record__mobile_light_390x844.png",
+          "sizeBytes": 98286,
+          "md5": "b99e2159c4e59ab5294d3662fdc05518",
+          "resizedFromPc": false,
+          "metrics": {
+            "id": "medical_record",
+            "vw": 390,
+            "vh": 844,
+            "isMobile": true,
+            "dialogFound": true,
+            "overlayClass": "emr-studio-backdrop",
+            "backdropHeight": 844,
+            "backdropCutoffPx": 0,
+            "modalHeight": 743,
+            "modalHeightPctVh": 88,
+            "xOverflow": 0,
+            "closeButtons": 1,
+            "primaryButtons": 1,
+            "details": {
+              "headerHeight": 57,
+              "hasOldAnamnesisCaps": false,
+              "hasNewAnamnesisSentence": false,
+              "passportCells": [],
+              "svgViewBox": null,
+              "rightLabelPos": null
+            }
+          },
+          "xrayTopChromeHeightPx": 57,
+          "xrayTopChromeElements": [
+            {
+              "selector": "header.emr-studio-header",
+              "top": 114,
+              "height": 57
+            }
+          ],
+          "xrayBlockers": [],
+          "consoleErrors": [],
+          "pageErrors": [],
+          "http4xx5xx": []
+        },
+        "mobile_dark": {
+          "file": "medical_record__mobile_dark_390x844.png",
+          "sizeBytes": 98800,
+          "md5": "951dc05a820daa0a2b59f90daff3c49a",
+          "resizedFromPc": false,
+          "metrics": {
+            "id": "medical_record",
+            "vw": 390,
+            "vh": 844,
+            "isMobile": true,
+            "dialogFound": true,
+            "overlayClass": "emr-studio-backdrop",
+            "backdropHeight": 844,
+            "backdropCutoffPx": 0,
+            "modalHeight": 743,
+            "modalHeightPctVh": 88,
+            "xOverflow": 0,
+            "closeButtons": 1,
+            "primaryButtons": 1,
+            "details": {
+              "headerHeight": 57,
+              "hasOldAnamnesisCaps": false,
+              "hasNewAnamnesisSentence": false,
+              "passportCells": [],
+              "svgViewBox": null,
+              "rightLabelPos": null
+            }
+          },
+          "xrayTopChromeHeightPx": 57,
+          "xrayTopChromeElements": [
+            {
+              "selector": "header.emr-studio-header",
+              "top": 114,
+              "height": 57
+            }
+          ],
+          "xrayBlockers": [],
+          "consoleErrors": [],
+          "pageErrors": [],
+          "http4xx5xx": []
+        }
+      },
+      "md5": {
+        "pc_light": "520b43ef9e6079d84dae46a45c13e5e5",
+        "pc_dark": "a7256305d2d1404d99468f0415defaff",
+        "mobile_light": "b99e2159c4e59ab5294d3662fdc05518",
+        "mobile_dark": "951dc05a820daa0a2b59f90daff3c49a"
+      },
+      "hashesDistinct": {
+        "pc": true,
+        "mobile": true
+      }
+    },
+    "orthodontics": {
+      "states": {
+        "pc_light": {
+          "file": "orthodontics__pc_light_1440x900.png",
+          "sizeBytes": 116606,
+          "md5": "0d34e7b5a0df30914f87fd7a75f2d7c4",
+          "resizedFromPc": false,
+          "metrics": {
+            "id": "orthodontics",
+            "vw": 1440,
+            "vh": 900,
+            "isMobile": false,
+            "dialogFound": true,
+            "overlayClass": "ortho-studio-backdrop",
+            "backdropHeight": 900,
+            "backdropCutoffPx": 0,
+            "modalHeight": 680,
+            "modalHeightPctVh": 76,
+            "xOverflow": 0,
+            "closeButtons": 1,
+            "primaryButtons": 1,
+            "details": {
+              "headerHeight": 61,
+              "subtitleText": "Смирнова Анна Сергеевна · Первичный этап · I класс · визит через 4 нед.",
+              "footerText": "Первичный этап · визит через 4 нед. Отмена Сохранить активацию",
+              "tabsFadeWidth": "auto",
+              "tabsFadeBg": "none",
+              "tabsScrollPadInline": "4px 28px",
+              "tabBtns": [
+                {
+                  "text": "Брекеты",
+                  "right": 291,
+                  "h": 36,
+                  "fits": true
+                },
+                {
+                  "text": "Элайнеры",
+                  "right": 398,
+                  "h": 36,
+                  "fits": true
+                },
+                {
+                  "text": "Фотоконтроль",
+                  "right": 530,
+                  "h": 36,
+                  "fits": true
+                },
+                {
+                  "text": "Фото и ТРГ",
+                  "right": 642,
+                  "h": 36,
+                  "fits": true
+                },
+                {
+                  "text": "Таймлапс",
+                  "right": 745,
+                  "h": 36,
+                  "fits": true
+                },
+                {
+                  "text": "Биометрия",
+                  "right": 858,
+                  "h": 36,
+                  "fits": true
+                },
+                {
+                  "text": "Дневник",
+                  "right": 957,
+                  "h": 36,
+                  "fits": true
+                }
+              ],
+              "hasUppercaseVizit": false
+            }
+          },
+          "xrayTopChromeHeightPx": 61,
+          "xrayTopChromeElements": [
+            {
+              "selector": "header.ortho-header",
+              "top": 111,
+              "height": 61
+            }
+          ],
+          "xrayBlockers": [],
+          "consoleErrors": [],
+          "pageErrors": [],
+          "http4xx5xx": []
+        },
+        "pc_dark": {
+          "file": "orthodontics__pc_dark_1440x900.png",
+          "sizeBytes": 113608,
+          "md5": "4f8ff930acef28e88e3d222bc403b8dc",
+          "resizedFromPc": false,
+          "metrics": {
+            "id": "orthodontics",
+            "vw": 1440,
+            "vh": 900,
+            "isMobile": false,
+            "dialogFound": true,
+            "overlayClass": "ortho-studio-backdrop",
+            "backdropHeight": 900,
+            "backdropCutoffPx": 0,
+            "modalHeight": 680,
+            "modalHeightPctVh": 76,
+            "xOverflow": 0,
+            "closeButtons": 1,
+            "primaryButtons": 1,
+            "details": {
+              "headerHeight": 61,
+              "subtitleText": "Смирнова Анна Сергеевна · Первичный этап · I класс · визит через 4 нед.",
+              "footerText": "Первичный этап · визит через 4 нед. Отмена Сохранить активацию",
+              "tabsFadeWidth": "auto",
+              "tabsFadeBg": "none",
+              "tabsScrollPadInline": "4px 28px",
+              "tabBtns": [
+                {
+                  "text": "Брекеты",
+                  "right": 291,
+                  "h": 36,
+                  "fits": true
+                },
+                {
+                  "text": "Элайнеры",
+                  "right": 398,
+                  "h": 36,
+                  "fits": true
+                },
+                {
+                  "text": "Фотоконтроль",
+                  "right": 530,
+                  "h": 36,
+                  "fits": true
+                },
+                {
+                  "text": "Фото и ТРГ",
+                  "right": 642,
+                  "h": 36,
+                  "fits": true
+                },
+                {
+                  "text": "Таймлапс",
+                  "right": 745,
+                  "h": 36,
+                  "fits": true
+                },
+                {
+                  "text": "Биометрия",
+                  "right": 858,
+                  "h": 36,
+                  "fits": true
+                },
+                {
+                  "text": "Дневник",
+                  "right": 957,
+                  "h": 36,
+                  "fits": true
+                }
+              ],
+              "hasUppercaseVizit": false
+            }
+          },
+          "xrayTopChromeHeightPx": 61,
+          "xrayTopChromeElements": [
+            {
+              "selector": "header.ortho-header",
+              "top": 111,
+              "height": 61
+            }
+          ],
+          "xrayBlockers": [],
+          "consoleErrors": [],
+          "pageErrors": [],
+          "http4xx5xx": []
+        },
+        "mobile_light": {
+          "file": "orthodontics__mobile_light_390x844.png",
+          "sizeBytes": 112420,
+          "md5": "c7765d4030575d82f042aa822730b4dc",
+          "resizedFromPc": false,
+          "metrics": {
+            "id": "orthodontics",
+            "vw": 390,
+            "vh": 844,
+            "isMobile": true,
+            "dialogFound": true,
+            "overlayClass": "ortho-studio-backdrop",
+            "backdropHeight": 844,
+            "backdropCutoffPx": 0,
+            "modalHeight": 743,
+            "modalHeightPctVh": 88,
+            "xOverflow": 0,
+            "closeButtons": 1,
+            "primaryButtons": 1,
+            "details": {
+              "headerHeight": 61,
+              "subtitleText": "Смирнова Анна Сергеевна · Первичный этап · I класс · визит через 4 нед.",
+              "footerText": "Отмена Сохранить активацию",
+              "tabsFadeWidth": "28px",
+              "tabsFadeBg": "linear-gradient(to left, rgb(255, 255, 255) 0%, rgba(0, 0, 0, 0) 100%)",
+              "tabsScrollPadInline": "4px 28px",
+              "tabBtns": [
+                {
+                  "text": "Брекеты",
+                  "right": 71,
+                  "h": 44,
+                  "fits": true
+                },
+                {
+                  "text": "Элайнеры",
+                  "right": 138,
+                  "h": 44,
+                  "fits": true
+                },
+                {
+                  "text": "Фото",
+                  "right": 184,
+                  "h": 44,
+                  "fits": true
+                },
+                {
+                  "text": "Фото и ТРГ",
+                  "right": 254,
+                  "h": 44,
+                  "fits": true
+                },
+                {
+                  "text": "Таймлапс",
+                  "right": 318,
+                  "h": 44,
+                  "fits": true
+                },
+                {
+                  "text": "Биометрия",
+                  "right": 389,
+                  "h": 44,
+                  "fits": false
+                },
+                {
+                  "text": "Дневник",
+                  "right": 449,
+                  "h": 44,
+                  "fits": false
+                }
+              ],
+              "hasUppercaseVizit": false
+            }
+          },
+          "xrayTopChromeHeightPx": 61,
+          "xrayTopChromeElements": [
+            {
+              "selector": "header.ortho-header",
+              "top": 102,
+              "height": 61
+            }
+          ],
+          "xrayBlockers": [],
+          "consoleErrors": [],
+          "pageErrors": [],
+          "http4xx5xx": []
+        },
+        "mobile_dark": {
+          "file": "orthodontics__mobile_dark_390x844.png",
+          "sizeBytes": 114161,
+          "md5": "e1dc7c3338d65a5270cb0f45596a426b",
+          "resizedFromPc": false,
+          "metrics": {
+            "id": "orthodontics",
+            "vw": 390,
+            "vh": 844,
+            "isMobile": true,
+            "dialogFound": true,
+            "overlayClass": "ortho-studio-backdrop",
+            "backdropHeight": 844,
+            "backdropCutoffPx": 0,
+            "modalHeight": 743,
+            "modalHeightPctVh": 88,
+            "xOverflow": 0,
+            "closeButtons": 1,
+            "primaryButtons": 1,
+            "details": {
+              "headerHeight": 61,
+              "subtitleText": "Смирнова Анна Сергеевна · Первичный этап · I класс · визит через 4 нед.",
+              "footerText": "Отмена Сохранить активацию",
+              "tabsFadeWidth": "28px",
+              "tabsFadeBg": "linear-gradient(to left, rgb(21, 33, 31) 0%, rgba(0, 0, 0, 0) 100%)",
+              "tabsScrollPadInline": "4px 28px",
+              "tabBtns": [
+                {
+                  "text": "Брекеты",
+                  "right": 71,
+                  "h": 44,
+                  "fits": true
+                },
+                {
+                  "text": "Элайнеры",
+                  "right": 138,
+                  "h": 44,
+                  "fits": true
+                },
+                {
+                  "text": "Фото",
+                  "right": 184,
+                  "h": 44,
+                  "fits": true
+                },
+                {
+                  "text": "Фото и ТРГ",
+                  "right": 254,
+                  "h": 44,
+                  "fits": true
+                },
+                {
+                  "text": "Таймлапс",
+                  "right": 318,
+                  "h": 44,
+                  "fits": true
+                },
+                {
+                  "text": "Биометрия",
+                  "right": 389,
+                  "h": 44,
+                  "fits": false
+                },
+                {
+                  "text": "Дневник",
+                  "right": 449,
+                  "h": 44,
+                  "fits": false
+                }
+              ],
+              "hasUppercaseVizit": false
+            }
+          },
+          "xrayTopChromeHeightPx": 61,
+          "xrayTopChromeElements": [
+            {
+              "selector": "header.ortho-header",
+              "top": 102,
+              "height": 61
+            }
+          ],
+          "xrayBlockers": [],
+          "consoleErrors": [],
+          "pageErrors": [],
+          "http4xx5xx": []
+        }
+      },
+      "md5": {
+        "pc_light": "0d34e7b5a0df30914f87fd7a75f2d7c4",
+        "pc_dark": "4f8ff930acef28e88e3d222bc403b8dc",
+        "mobile_light": "c7765d4030575d82f042aa822730b4dc",
+        "mobile_dark": "e1dc7c3338d65a5270cb0f45596a426b"
+      },
+      "hashesDistinct": {
+        "pc": true,
+        "mobile": true
+      }
+    },
+    "documents_studio": {
+      "states": {
+        "pc_light": {
+          "file": "documents_studio__pc_light_1440x900.png",
+          "sizeBytes": 191399,
+          "md5": "8ba3dfe13c603b0ab977abd1ecddfc94",
+          "resizedFromPc": false,
+          "metrics": {
+            "id": "documents_studio",
+            "vw": 1440,
+            "vh": 900,
+            "isMobile": false,
+            "dialogFound": true,
+            "overlayClass": "dente-docs-studio-backdrop",
+            "backdropHeight": 900,
+            "backdropCutoffPx": 0,
+            "modalHeight": 792,
+            "modalHeightPctVh": 88,
+            "xOverflow": 0,
+            "closeButtons": 1,
+            "primaryButtons": 1,
+            "details": {
+              "headerHeight": 44,
+              "footerHeight": 69,
+              "clinicName": "Стоматологическая клиника DENTE",
+              "hasDemoSuffix": false,
+              "hasOldOsvedom": false,
+              "hasNewOsvedomYo": true,
+              "bodyHasDuplicateDoctorLine": false,
+              "dateCountInA4": 1,
+              "hasDoubleSignLabel": false
+            }
+          },
+          "xrayTopChromeHeightPx": 138,
+          "xrayTopChromeElements": [
+            {
+              "selector": "header.dente-docs-studio-header",
+              "top": 55,
+              "height": 44
+            },
+            {
+              "selector": "div.dente-a4-sheet-header.gap-3",
+              "top": 123,
+              "height": 70
+            }
+          ],
+          "xrayBlockers": [],
+          "consoleErrors": [],
+          "pageErrors": [],
+          "http4xx5xx": []
+        },
+        "pc_dark": {
+          "file": "documents_studio__pc_dark_1440x900.png",
+          "sizeBytes": 187324,
+          "md5": "c60518d22ea277f6c0e915d4ff397385",
+          "resizedFromPc": false,
+          "metrics": {
+            "id": "documents_studio",
+            "vw": 1440,
+            "vh": 900,
+            "isMobile": false,
+            "dialogFound": true,
+            "overlayClass": "dente-docs-studio-backdrop",
+            "backdropHeight": 900,
+            "backdropCutoffPx": 0,
+            "modalHeight": 792,
+            "modalHeightPctVh": 88,
+            "xOverflow": 0,
+            "closeButtons": 1,
+            "primaryButtons": 1,
+            "details": {
+              "headerHeight": 44,
+              "footerHeight": 69,
+              "clinicName": "Стоматологическая клиника DENTE",
+              "hasDemoSuffix": false,
+              "hasOldOsvedom": false,
+              "hasNewOsvedomYo": true,
+              "bodyHasDuplicateDoctorLine": false,
+              "dateCountInA4": 1,
+              "hasDoubleSignLabel": false
+            }
+          },
+          "xrayTopChromeHeightPx": 139,
+          "xrayTopChromeElements": [
+            {
+              "selector": "header.dente-docs-studio-header",
+              "top": 55,
+              "height": 44
+            },
+            {
+              "selector": "div.dente-a4-sheet-header.gap-3",
+              "top": 124,
+              "height": 70
+            }
+          ],
+          "xrayBlockers": [],
+          "consoleErrors": [],
+          "pageErrors": [],
+          "http4xx5xx": []
+        },
+        "mobile_light": {
+          "file": "documents_studio__mobile_light_390x844.png",
+          "sizeBytes": 129874,
+          "md5": "44fec66e59b9cef8bef78ad6b98faa96",
+          "resizedFromPc": false,
+          "metrics": {
+            "id": "documents_studio",
+            "vw": 390,
+            "vh": 844,
+            "isMobile": true,
+            "dialogFound": true,
+            "overlayClass": "dente-docs-studio-backdrop",
+            "backdropHeight": 844,
+            "backdropCutoffPx": 0,
+            "modalHeight": 743,
+            "modalHeightPctVh": 88,
+            "xOverflow": 0,
+            "closeButtons": 1,
+            "primaryButtons": 1,
+            "details": {
+              "headerHeight": 50,
+              "footerHeight": 65,
+              "clinicName": "Стоматологическая клиника DENTE",
+              "hasDemoSuffix": false,
+              "hasOldOsvedom": false,
+              "hasNewOsvedomYo": true,
+              "bodyHasDuplicateDoctorLine": false,
+              "dateCountInA4": 1,
+              "hasDoubleSignLabel": false
+            }
+          },
+          "xrayTopChromeHeightPx": 50,
+          "xrayTopChromeElements": [
+            {
+              "selector": "header.dente-docs-studio-header",
+              "top": 111,
+              "height": 50
+            },
+            {
+              "selector": "div.dente-docs-header-branding",
+              "top": 113,
+              "height": 45
+            },
+            {
+              "selector": "div.dente-docs-header-badge-wrap.inline-flex.shrink-0",
+              "top": 124,
+              "height": 24
+            }
+          ],
+          "xrayBlockers": [],
+          "consoleErrors": [],
+          "pageErrors": [],
+          "http4xx5xx": []
+        },
+        "mobile_dark": {
+          "file": "documents_studio__mobile_dark_390x844.png",
+          "sizeBytes": 126916,
+          "md5": "645cc108a012948970d0cab50858f078",
+          "resizedFromPc": false,
+          "metrics": {
+            "id": "documents_studio",
+            "vw": 390,
+            "vh": 844,
+            "isMobile": true,
+            "dialogFound": true,
+            "overlayClass": "dente-docs-studio-backdrop",
+            "backdropHeight": 844,
+            "backdropCutoffPx": 0,
+            "modalHeight": 743,
+            "modalHeightPctVh": 88,
+            "xOverflow": 0,
+            "closeButtons": 1,
+            "primaryButtons": 1,
+            "details": {
+              "headerHeight": 50,
+              "footerHeight": 65,
+              "clinicName": "Стоматологическая клиника DENTE",
+              "hasDemoSuffix": false,
+              "hasOldOsvedom": false,
+              "hasNewOsvedomYo": true,
+              "bodyHasDuplicateDoctorLine": false,
+              "dateCountInA4": 1,
+              "hasDoubleSignLabel": false
+            }
+          },
+          "xrayTopChromeHeightPx": 50,
+          "xrayTopChromeElements": [
+            {
+              "selector": "header.dente-docs-studio-header",
+              "top": 111,
+              "height": 50
+            },
+            {
+              "selector": "div.dente-docs-header-branding",
+              "top": 113,
+              "height": 45
+            },
+            {
+              "selector": "div.dente-docs-header-badge-wrap.inline-flex.shrink-0",
+              "top": 124,
+              "height": 24
+            }
+          ],
+          "xrayBlockers": [],
+          "consoleErrors": [],
+          "pageErrors": [],
+          "http4xx5xx": []
+        }
+      },
+      "md5": {
+        "pc_light": "8ba3dfe13c603b0ab977abd1ecddfc94",
+        "pc_dark": "c60518d22ea277f6c0e915d4ff397385",
+        "mobile_light": "44fec66e59b9cef8bef78ad6b98faa96",
+        "mobile_dark": "645cc108a012948970d0cab50858f078"
+      },
+      "hashesDistinct": {
+        "pc": true,
+        "mobile": true
+      }
+    }
+  },
+  "totals": {
+    "pngCount": 16,
+    "consoleErrors": 0,
+    "pageErrors": 0,
+    "http4xx5xx": 0,
+    "backdropCutoffs": 0,
+    "xOverflows": 0
+  }
+}

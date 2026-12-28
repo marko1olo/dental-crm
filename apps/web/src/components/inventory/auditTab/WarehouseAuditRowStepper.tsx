@@ -40,12 +40,13 @@ export const WarehouseAuditRowStepper: React.FC<WarehouseAuditRowStepperProps> =
 	};
 
 	return (
-		<div className="flex items-center justify-center gap-1.5 flex-nowrap">
+		<div className="flex items-center justify-center gap-1 flex-nowrap">
 			<div className="inline-flex items-center gap-1 shrink-0">
 				<DenteButton
 					variant="secondary"
 					size="sm"
-					leftIcon={<Minus strokeWidth={1.75} />}
+					className="w-7 min-w-[28px] px-0 max-md:min-w-[44px] max-md:min-h-[44px]"
+					leftIcon={<Minus strokeWidth={1.75} className="w-3.5 h-3.5" />}
 					onClick={() => applyPresetQty(Math.max(0, it.actualQuantity - 1))}
 					aria-label="Уменьшить фактическое количество"
 				/>
@@ -55,14 +56,15 @@ export const WarehouseAuditRowStepper: React.FC<WarehouseAuditRowStepperProps> =
 					value={rawDraft ?? String(it.actualQuantity)}
 					error={inputError ?? undefined}
 					onChange={handleInputChange}
-					containerClassName="!w-16 shrink-0"
-					className="font-mono font-bold text-center h-8 min-h-[32px] px-1"
+					containerClassName="!w-12 shrink-0"
+					className="font-mono font-bold text-center h-8 min-h-[32px] max-md:min-h-[44px] px-1"
 					data-testid={`input-audit-actual-${it.itemId}`}
 				/>
 				<DenteButton
 					variant="secondary"
 					size="sm"
-					leftIcon={<Plus strokeWidth={1.75} />}
+					className="w-7 min-w-[28px] px-0 max-md:min-w-[44px] max-md:min-h-[44px]"
+					leftIcon={<Plus strokeWidth={1.75} className="w-3.5 h-3.5" />}
 					onClick={() => applyPresetQty(it.actualQuantity + 1)}
 					aria-label="Увеличить фактическое количество"
 				/>
@@ -70,13 +72,13 @@ export const WarehouseAuditRowStepper: React.FC<WarehouseAuditRowStepperProps> =
 			<DenteButton
 				variant={it.actualQuantity === it.bookQuantity ? "secondary" : "ghost"}
 				size="sm"
-				leftIcon={<Check strokeWidth={1.75} />}
+				className="w-7 min-w-[28px] px-0 max-md:min-w-[44px] max-md:min-h-[44px]"
+				leftIcon={<Check strokeWidth={1.75} className="w-3.5 h-3.5" />}
 				onClick={() => applyPresetQty(it.bookQuantity)}
-				title="Приравнять факт к учету"
+				title="Приравнять факт к учёту"
+				aria-label="Совпадает с учётом"
 				data-testid={`btn-audit-match-${it.itemId}`}
-			>
-				Совпадает
-			</DenteButton>
+			/>
 		</div>
 	);
 };

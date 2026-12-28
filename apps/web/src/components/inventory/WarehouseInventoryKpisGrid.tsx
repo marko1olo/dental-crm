@@ -40,7 +40,7 @@ export const WarehouseInventoryKpisGrid: React.FC<WarehouseInventoryKpisGridProp
 			</div>
 
 			<div className="warehouse-kpi-card">
-				<span className="warehouse-kpi-label">Книжный остаток (учет)</span>
+				<span className="warehouse-kpi-label">Учётный остаток</span>
 				<div className="warehouse-kpi-value">{formatRubCurrency(totals.totalBookCostRubles)}</div>
 				<div className="warehouse-kpi-sub">Всего: {totals.totalBookQuantity} ед. материалов</div>
 			</div>
@@ -67,7 +67,7 @@ export const WarehouseInventoryKpisGrid: React.FC<WarehouseInventoryKpisGridProp
 				</div>
 				<div className="warehouse-kpi-sub">
 					{totals.netDiscrepancyCostRubles === 0
-						? "100% баланс"
+						? "Расхождений нет"
 						: totals.netDiscrepancyCostRubles > 0
 							? "Суммарный излишек"
 							: "Суммарная недостача"}

@@ -48,7 +48,7 @@ export const ConsentSignersRow: React.FC<ConsentSignersRowProps> = ({
 	toastNotice,
 	toastType = "info",
 }) => {
-	const currentStatusLabel = signedStatusText || (hasSigned ? "Подписано" : "Ожидает росписи");
+	const currentStatusLabel = signedStatusText || (hasSigned ? "Подписано" : "Ждёт подписи");
 	const padBoxRef = React.useRef<HTMLDivElement | null>(null);
 
 	React.useEffect(() => {
@@ -127,11 +127,26 @@ export const ConsentSignersRow: React.FC<ConsentSignersRowProps> = ({
 					<span className="truncate">{clinicName.trim() || "Реквизиты клиники не заполнены"}</span>
 				</div>
 				<div className="flex flex-wrap items-center gap-x-3 gap-y-0.5">
-					{clinicLicense ? <span>Лицензия: {clinicLicense}</span> : null}
-					<span className="inline-flex items-center gap-1">
-						<User size={13} className="shrink-0" />
-						<span>Врач: {doctorFullName || "—"}</span>
-					</span>
+					{clinicLicense && !clinicLicense.startsWith("[") ? (
+						<span>Лицензия: {clinicLicense}</span>
+					) : onOpenClinicSettings ? (
+						<DenteButton
+							type="button"
+							variant="ghost"
+							size="sm"
+							multiline
+							onClick={onOpenClinicSettings}
+							className="h-auto p-0 text-xs text-[var(--primary)] hover:underline"
+						>
+							Указать лицензию в настройках
+						</DenteButton>
+					) : null}
+					{doctorFullName.trim() ? (
+						<span className="inline-flex items-center gap-1">
+							<User size={13} className="shrink-0" />
+							<span>Врач: {doctorFullName}</span>
+						</span>
+					) : null}
 				</div>
 				{!isDemoShowcaseMode() && hasMissingClinicRequisites && (
 					<div

@@ -31,6 +31,11 @@
 .document-package-modal-overlay {
 	position: fixed;
 	inset: 0;
+	width: 100%;
+	height: 100vh;
+	height: 100dvh;
+	max-height: none;
+	box-sizing: border-box;
 	background: rgba(0, 0, 0, 0.65);
 	backdrop-filter: blur(6px);
 	display: flex;

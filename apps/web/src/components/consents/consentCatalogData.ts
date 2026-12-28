@@ -537,12 +537,12 @@ export function extractCityFromAddress(address?: string | null): string {
 }
 
 export const DEFAULT_CLINIC_REQUISITES: ClinicRequisites = {
-	name: 'Стоматологическая клиника',
-	inn: "[ИНН не указан в профиле]",
-	ogrn: "[ОГРН не указан в профиле]",
-	address: "[Адрес не указан в профиле]",
+	name: "Стоматологическая клиника",
+	inn: "",
+	ogrn: "",
+	address: "",
 	phone: "",
-	license: "[Лицензия не указана в профиле]",
+	license: "",
 };
 
 /**
@@ -587,7 +587,7 @@ export const CANONICAL_CLINIC_PACKAGES: readonly ClinicalPackageMeta[] = [
 	{
 		id: "informed_consent",
 		titleRu: "Информированное согласие на лечение",
-		badgeRu: "Клиническое ИДС",
+		badgeRu: "ИДС",
 		descriptionRu: "Добровольное согласие на терапию, хирургию, имплантацию, ортопедию и анестезию",
 		includes: ["План терапевтического / хирургического вмешательства", "Информирование о возможных рисках и гарантиях", "Согласие на местное обезболивание"],
 	},
@@ -614,7 +614,7 @@ export function generateContractTemplate(ctx: DocumentLegalContext): string {
 	const patientPhone = ctx.patient.phone.trim() || "+7 (___) ___-__-__";
 	const patientAddress = ctx.patient.address.trim() || "________________________________________________";
 	const city = extractCityFromAddress(ctx.clinic.address);
-	const clinicLicense = ctx.clinic.license?.trim() || "[Лицензия не указана в профиле]";
+	const clinicLicense = ctx.clinic.license?.trim() || "________________";
 	const capacity = resolveMinorLegalCapacity(
 		ctx.patient.birthDate,
 		ctx.clinicTimezone ?? DEFAULT_CLINIC_TIMEZONE,
@@ -644,7 +644,7 @@ export function generateContractTemplate(ctx: DocumentLegalContext): string {
 ${city ? `${city}                                                              ` : ""}Дата: ${ctx.documentDate}
 
 1. СТОРОНЫ ДОГОВОРА
-Исполнитель: ${ctx.clinic.name}, ОГРН ${ctx.clinic.ogrn}, ИНН ${ctx.clinic.inn}, адрес: ${ctx.clinic.address}, лицензия: ${clinicLicense}.
+Исполнитель: ${ctx.clinic.name}${ctx.clinic.ogrn ? `, ОГРН ${ctx.clinic.ogrn}` : ""}${ctx.clinic.inn ? `, ИНН ${ctx.clinic.inn}` : ""}${ctx.clinic.address ? `, адрес: ${ctx.clinic.address}` : ""}${ctx.clinic.license?.trim() ? `, лицензия: ${clinicLicense}` : ""}.
 ${partyLine}
 
 2. ПРЕДМЕТ ДОГОВОРА
@@ -673,8 +673,14 @@ export function generateInformedConsentTemplate(
 	const cur = titles[subKind] || titles.therapy;
 	const city = extractCityFromAddress(ctx.clinic.address);
 	const patientName = ctx.patient.fullName?.trim() || "________________________________________________";
+	const hasPatientName = Boolean(ctx.patient.fullName?.trim());
 	const birthDate = ctx.patient.birthDate?.trim() || "____.____.________";
-	const address = ctx.patient.address?.trim() || "________________________________________________";
+	const rawAddress = ctx.patient.address?.trim() || "";
+	const addressClause = rawAddress
+		? `, адрес проживания: ${rawAddress}`
+		: hasPatientName
+			? ""
+			: ", адрес проживания: ________________________________________________";
 	const clinicName = ctx.clinic.name?.trim() || "________________________________________";
 	const doctorName = ctx.doctor.fullName?.trim() || "______________________";
 	const capacity = resolveMinorLegalCapacity(
@@ -687,8 +693,8 @@ export function generateInformedConsentTemplate(
 	const repRelation = ctx.patient.legalRepresentativeRelation?.trim() || "родитель / опекун";
 
 	const introLine = requiresRepForConsent
-		? `Я, ${repName}, являясь законным представителем (${repRelation}, ст. 20 323-ФЗ) несовершеннолетнего пациента ${patientName}, ${birthDate} г.р., проживающего по адресу: ${address},`
-		: `Я, ${patientName}, ${birthDate} г.р., проживающий по адресу: ${address},`;
+		? `Я, ${repName}, являясь законным представителем (${repRelation}, ст. 20 323-ФЗ) несовершеннолетнего пациента ${patientName}, ${birthDate} г.р.${addressClause},`
+		: `Я, ${patientName}, ${birthDate} г.р.${addressClause},`;
 	const signLine = requiresRepForConsent
 		? `Врач: _________________ / ${doctorName} /          Законный представитель: _________________ / ${repName} /`
 		: `Врач: _________________ / ${doctorName} /          Пациент: _________________ / ${patientName} /`;
@@ -701,12 +707,12 @@ export function generateInformedConsentTemplate(
 ${city ? `${city}                                                              ` : ""}Дата: ${ctx.documentDate}
 
 ${introLine}
-уполномочиваю клинику ${clinicDisplayName} и лечащего врача ${doctorName} провести стоматологическое вмешательство.
+уполномочиваю клинику ${clinicDisplayName} и врача: ${doctorName} провести стоматологическое вмешательство.
 
 1. СУТЬ И ЦЕЛЬ ВМЕШАТЕЛЬСТВА:
 ${cur.desc}
 
-2. ОСВЕДОМЛЕННОСТЬ О ВОЗМОЖНЫХ РИСКАХ И РЕАКЦИЯХ:
+2. Осведомлённость о возможных рисках и реакциях:
 ${cur.risks}
 
 3. ОБЯЗАТЕЛЬСТВА ПАЦИЕНТА:
@@ -844,8 +850,17 @@ export function generateTaxCertificateTemplate(ctx: DocumentLegalContext): strin
 
 	const split = calculateNdflDeductionSplitBigInt(splitLines, year);
 	const code01LimitRubStr = formatKopecksCompactSpacedRu(split.code1LimitKopecks);
-	const clinicPhoneDisplay = ctx.clinic.phone.trim() || "[Телефон не указан в профиле]";
-	const clinicLicense = ctx.clinic.license?.trim() || "[Лицензия не указана в профиле]";
+	const clinicPhoneDisplay = ctx.clinic.phone.trim() || "________________";
+	const clinicLicense = ctx.clinic.license?.trim() || "________________";
+	const clinicOrgParts = [
+		`Наименование: ${ctx.clinic.name}`,
+		ctx.clinic.inn.trim() ? `ИНН: ${ctx.clinic.inn.trim()}` : "",
+		ctx.clinic.ogrn.trim() ? `ОГРН: ${ctx.clinic.ogrn.trim()}` : "",
+	].filter(Boolean);
+	const clinicAddressParts = [
+		ctx.clinic.address.trim() ? `Адрес местонахождения: ${ctx.clinic.address.trim()}` : "",
+		`Телефон: ${clinicPhoneDisplay}`,
+	].filter(Boolean);
 
 	return `СПРАВКА ОБ ОПЛАТЕ МЕДИЦИНСКИХ УСЛУГ ДЛЯ НАЛОГОВОГО ВЫЧЕТА (13% НДФЛ)
 Номер справки: ${ctx.documentNumber}
@@ -853,9 +868,9 @@ export function generateTaxCertificateTemplate(ctx: DocumentLegalContext): strin
 Штрихкод формы: 1151156 | В соответствии с Приказом ФНС России от 08.11.2023 № ЕА-7-11/824@
 
 1. Сведения о медицинской организации:
-Наименование: ${ctx.clinic.name} | ИНН: ${ctx.clinic.inn} | ОГРН: ${ctx.clinic.ogrn}
+${clinicOrgParts.join(" | ")}
 Лицензия на медицинскую деятельность: ${clinicLicense}
-Адрес местонахождения: ${ctx.clinic.address} · Телефон: ${clinicPhoneDisplay}
+${clinicAddressParts.join(" · ")}
 
 2. Сведения о налогоплательщике и пациенте:
 Пациент: ${ctx.patient.fullName || "________________________________________________"}, дата рождения: ${ctx.patient.birthDate || "«___» _________ _____ г."}
@@ -1040,7 +1055,7 @@ export const DEMO_SAMPLE_PATIENT: PatientRequisites = {
 	fullName: "Демо-пациент",
 	birthDate: "12.04.1988",
 	passport: "45 12 654321 выдан ОВД г. Москвы",
-	address: "[Адрес регистрации не указан]",
+	address: "",
 	phone: "+7 (916) 123-45-67",
 };
 

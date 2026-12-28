@@ -1,6 +1,6 @@
 import React, { useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
-import { Check, Copy, Download, MoreHorizontal } from "lucide-react";
+import { Check, ChevronDown, Copy, Download } from "lucide-react";
 import { DenteButton } from "../../ui";
 import { OVERLAY_PRIORITY, useOverlayEscapeStack } from "../../../hooks/useOverlayEscapeStack";
 
@@ -64,15 +64,16 @@ export const RecordHeaderMoreMenu: React.FC<RecordHeaderMoreMenuProps> = React.m
 					type="button"
 					variant="secondary"
 					size="sm"
-					className="dente-btn dente-btn-secondary emr-studio-btn emr-studio-btn-secondary emr-studio-btn-icon-only !p-0 !gap-0"
+					className="dente-btn dente-btn-secondary emr-studio-btn emr-studio-btn-secondary"
 					onClick={handleToggle}
 					aria-expanded={isOpen}
 					aria-haspopup="menu"
 					title="Дополнительные действия"
 					aria-label="Дополнительные действия"
 					data-testid="btn-emr-more-actions"
+					rightIcon={<ChevronDown className="w-3.5 h-3.5 shrink-0 text-current" />}
 				>
-					<MoreHorizontal className="w-4 h-4 shrink-0 text-current" />
+					Ещё
 				</DenteButton>
 				{isOpen && typeof document !== "undefined" && document.body &&
 					createPortal(

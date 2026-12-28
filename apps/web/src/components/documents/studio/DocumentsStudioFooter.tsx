@@ -9,7 +9,7 @@
 
 import React, { useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
-import { Download, MoreHorizontal, Printer, Send, Zap, FileText, CheckCircle2 } from "lucide-react";
+import { ChevronUp, Download, Printer, Send, Zap, FileText, CheckCircle2 } from "lucide-react";
 import { DenteButton } from "../../ui/index.js";
 import type { DocumentPackageKey } from "../../consents/consentCatalogData";
 
@@ -48,7 +48,7 @@ export const DocumentsStudioFooter: React.FC<DocumentsStudioFooterProps> = ({
 	const moreMenuRef = useRef<HTMLDivElement | null>(null);
 
 	const hasMobileMoreActions = Boolean(
-		onDownloadTxt || onSendMessenger || (isTax && (onDownloadXml || onDownloadNoMedopl)),
+		onDownloadTxt || onSendMessenger || (isConsent && (onPrintBlank || onConfirmPaper)) || (isTax && (onDownloadXml || onDownloadNoMedopl)),
 	);
 
 	useEffect(() => {
@@ -141,14 +141,14 @@ export const DocumentsStudioFooter: React.FC<DocumentsStudioFooterProps> = ({
 						type="button"
 						variant="secondary"
 						size="md"
-						className="max-md:min-h-[44px] max-md:h-11"
+						className="max-md:hidden"
 						data-testid="btn-print-blank-consent"
 						onClick={onPrintBlank}
 						leftIcon={<FileText className="w-4 h-4 text-[var(--ink-muted)]" />}
 						title="Распечатать чистый бланк согласия"
+						aria-label="Печать чистого бланка А4"
 					>
-						<span className="hidden sm:inline">Печать бланка А4 (Чистый бланк)</span>
-						<span className="sm:hidden">Чистый бланк</span>
+						Печать чистого бланка А4
 					</DenteButton>
 				)}
 
@@ -157,14 +157,13 @@ export const DocumentsStudioFooter: React.FC<DocumentsStudioFooterProps> = ({
 						type="button"
 						variant="secondary"
 						size="md"
-						className="max-md:min-h-[44px] max-md:h-11"
+						className="max-md:hidden"
 						data-testid="btn-confirm-paper-signed"
 						onClick={onConfirmPaper}
 						leftIcon={<CheckCircle2 className="w-4 h-4 text-[var(--ink-muted)]" />}
 						title="Подтвердить наличие физического бумажного оригинала с подписью"
 					>
-						<span className="hidden sm:inline">Подпись на бумаге</span>
-						<span className="sm:hidden">На бумаге</span>
+						Подпись на бумаге
 					</DenteButton>
 				)}
 
@@ -179,7 +178,7 @@ export const DocumentsStudioFooter: React.FC<DocumentsStudioFooterProps> = ({
 						aria-haspopup="menu"
 						aria-expanded={isMoreOpen}
 						onClick={handleToggleMore}
-						leftIcon={<MoreHorizontal className="w-4 h-4" />}
+						leftIcon={<ChevronUp className="w-4 h-4" />}
 						title="Дополнительные действия"
 					>
 						Ещё
@@ -201,6 +200,38 @@ export const DocumentsStudioFooter: React.FC<DocumentsStudioFooterProps> = ({
 							right: `${menuAnchorRect.right}px`,
 						}}
 					>
+						{isConsent && onPrintBlank && (
+							<DenteButton
+								type="button"
+								variant="ghost"
+								size="md"
+								role="menuitem"
+								className="md:hidden w-full justify-start min-h-[44px]"
+								leftIcon={<FileText className="w-4 h-4" />}
+								onClick={() => {
+									setIsMoreOpen(false);
+									onPrintBlank();
+								}}
+							>
+								Печать чистого бланка А4
+							</DenteButton>
+						)}
+						{isConsent && onConfirmPaper && (
+							<DenteButton
+								type="button"
+								variant="ghost"
+								size="md"
+								role="menuitem"
+								className="md:hidden w-full justify-start min-h-[44px]"
+								leftIcon={<CheckCircle2 className="w-4 h-4" />}
+								onClick={() => {
+									setIsMoreOpen(false);
+									onConfirmPaper();
+								}}
+							>
+								Подпись на бумаге
+							</DenteButton>
+						)}
 						{onDownloadTxt && (
 							<DenteButton
 								type="button"

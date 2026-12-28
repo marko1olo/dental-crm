@@ -166,8 +166,8 @@ describe("Red Team Inquisition: Consents & Legal Documents SSOT", () => {
 			"СЛОМАНО: в ConsentStudioModal отсутствует главный CTA «Подписать пакет согласий». Врач не сможет подписать пакет бланков перед приёмом. Проверь DocumentsStudioModal.tsx.",
 		);
 		assert.ok(
-			html.includes("Печать бланка А4"),
-			"СЛОМАНО: в ConsentStudioModal отсутствует кнопка «Печать бланка А4». В клинике без планшета врач обязан напечатать бумажный бланк. Проверь DocumentsStudioModal.tsx.",
+			html.includes("Печать чистого бланка А4") || html.includes("Печать бланка А4"),
+			"СЛОМАНО: в ConsentStudioModal отсутствует кнопка «Печать чистого бланка А4». В клинике без планшета врач обязан напечатать бумажный бланк. Проверь DocumentsStudioModal.tsx.",
 		);
 	});
 
