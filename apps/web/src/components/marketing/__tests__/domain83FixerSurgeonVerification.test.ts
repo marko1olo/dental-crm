@@ -225,6 +225,8 @@ describe("Domain 83 Fixer Surgeon Master Verification", () => {
 		assert.ok(promoCodes.includes("CHECKUP19"));
 		assert.ok(promoCodes.includes("BIRTHDAY10"));
 		assert.ok(promoCodes.includes("FAMILY5000"));
+		const promoSerialized = JSON.stringify([...DEFAULT_ACTIVE_PROMOS, ...DEFAULT_MARKETING_PROMOS]);
+		assert.equal(/Air-?Flow|Osstem|Damon/i.test(promoSerialized), false, "Marketing promos must not hardcode commercial brands");
 
 		// Recalls catalog, calling scripts, and real behavioral checks on validateRecallInviteSafety
 		assert.ok(Object.keys(RECALL_CYCLE_CATALOG).length >= 6);

@@ -139,7 +139,7 @@ export const BRACKET_SYSTEMS: BracketSystemOption[] = [
 	{ id: "ceramic_aesthetic", label: "Керамическая / сапфировая эстетическая система", desc: "Керамика / сапфир · Эстетическое самолигирование", category: "brackets" },
 	{ id: "metal_ligating", label: "Металлическая лигатурная система", desc: "Классическая фиксация лигатурами", category: "brackets" },
 	{ id: "lingual_system", label: "Лингвальная брекет-система", desc: "Индивидуализированная язычная фиксация", category: "brackets" },
-	{ id: "damon_q2", label: "Металлическая самолигирующая (пропись Damon / Roth)", desc: "Металл · Пассивное самолигирование", category: "brackets" },
+	{ id: "damon_q2", label: "Металлическая самолигирующая (пропись пассивного самолигирования / Roth)", desc: "Металл · Пассивное самолигирование", category: "brackets" },
 	{ id: "damon_clear", label: "Керамическая самолигирующая (эстетическая)", desc: "Керамика / сапфир · Эстетическое самолигирование", category: "brackets" },
 	{ id: "clarity_adv", label: "Керамические эстетические брекеты", desc: "Керамические эстетические брекеты", category: "brackets" },
 	{ id: "clarity_advanced", label: "Керамические эстетические брекеты", desc: "Керамические эстетические брекеты", category: "brackets" },

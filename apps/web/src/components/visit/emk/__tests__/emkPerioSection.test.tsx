@@ -57,6 +57,7 @@ describe("RED TEAM INQUISITION: Periodontal Screening & Prophylaxis in EMK", () 
 		assert.ok(html.includes('data-testid="emk-hygiene-poor-btn"'));
 		assert.ok(html.includes('data-testid="emk-hygiene-prophy-btn"'));
 		assert.equal(html.includes("Форма 043/у"), false);
+		assert.equal(/Air-?Flow/i.test(html), false, "EmkPerioSummary must not hardcode Air-Flow");
 		assert.equal(/<button[^>]*\sdisabled(?==|[\s>])/i.test(html), false);
 	});
 

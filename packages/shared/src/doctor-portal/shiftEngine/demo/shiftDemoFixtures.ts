@@ -25,7 +25,7 @@ export const SAMPLE_DOCTOR_SHIFT_APPOINTMENTS: readonly DoctorShiftAppointment[]
 		chairName: "Кресло 1 (Терапия)",
 		diagnosisIcd10: "K04.0",
 		diagnosisTooth: "16",
-		treatmentDescription: "Лечение глубокого кариеса жевательной поверхности зуба 1.6, световая пломба Ceram.x Spectra ST.",
+		treatmentDescription: "Лечение глубокого кариеса жевательной поверхности зуба 1.6, светоотверждаемый нанокомпозит.",
 		emrCard043uStatus: "signed",
 		emrSignedAtIso: "2026-08-29T10:02:15.000Z",
 		emrPepProtocolHash: "RU-PEP-EMR-9FA41B20",
@@ -33,7 +33,7 @@ export const SAMPLE_DOCTOR_SHIFT_APPOINTMENTS: readonly DoctorShiftAppointment[]
 			{
 				id: "srv-01-1",
 				code804n: "A16.07.002.001",
-				nameRu: "Наложение пломбы Ceram.x Spectra ST (Кариес дентина 1.6)",
+				nameRu: "Наложение пломбы из нанокомпозита (кариес дентина 1.6)",
 				category: "therapy",
 				quantity: 1,
 				unitPriceKop: 650000,
@@ -48,7 +48,7 @@ export const SAMPLE_DOCTOR_SHIFT_APPOINTMENTS: readonly DoctorShiftAppointment[]
 			{
 				id: "srv-01-2",
 				code804n: "A11.07.027",
-				nameRu: "Инфильтрационная анестезия (Ультракаин Д-С форте)",
+				nameRu: "Инфильтрационная анестезия (артикаин 4% с эпинефрином 1:100 000)",
 				category: "therapy",
 				quantity: 1,
 				unitPriceKop: 120000,
@@ -122,7 +122,7 @@ export const SAMPLE_DOCTOR_SHIFT_APPOINTMENTS: readonly DoctorShiftAppointment[]
 			{
 				id: "srv-03-1",
 				code804n: "A16.07.030.002",
-				nameRu: "Механическая и антисептическая обработка 3 каналов (Reciproc Blue)",
+				nameRu: "Механическая и антисептическая обработка 3 каналов (реципрокными NiTi-файлами)",
 				category: "therapy",
 				quantity: 3,
 				unitPriceKop: 350000,
@@ -137,7 +137,7 @@ export const SAMPLE_DOCTOR_SHIFT_APPOINTMENTS: readonly DoctorShiftAppointment[]
 			{
 				id: "srv-03-2",
 				code804n: "A16.07.008",
-				nameRu: "Пломбирование каналов термопластифицированной гуттаперчей GuttaCore",
+				nameRu: "Пломбирование каналов термопластифицированной гуттаперчей",
 				category: "therapy",
 				quantity: 3,
 				unitPriceKop: 280000,

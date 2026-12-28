@@ -1056,7 +1056,7 @@ export const CLASS_A_BRAND_ALLOWLIST = [
 	{
 		id: "clinical_market_materials_selector",
 		category: "implant_catalog",
-		pattern: /(?:^|\/)packages\/shared\/src\/clinical\/materials\/(?:therapyMaterialsData|implantAndBoneMaterialsData)\.ts$/i,
+		pattern: /(?:^|\/)packages\/shared\/src\/clinical\/materials\/(?:therapyMaterialsData|implantAndBoneMaterialsData|endoAndOrthoMaterialsData|surgerySutureAndHemostaticsData)\.ts$/i,
 		reason: "Рыночный каталог выбора реальных материалов для `ClinicMaterialStack` / `MaterialBomsQuickCatalogModal` (не дефолтный UI-спам).",
 	},
 	{
@@ -1083,7 +1083,7 @@ const BRAND_CLASS_B_SKIP_JSON_RE = /(?:^|\/)(?:i18n|__tests__|tests|migrations|d
 const BRAND_CLASS_B_PROP_RE =
 	/^(?:commercialTitle|label|name|title|subtitle|description|summary|template|legacyName|canonicalName|heading|placeholder|text|body|note|notes|clinicalNotes|nameRu|titleRu|subtitleRu|descriptionRu|shortNameRu|summaryRu|labelRu|textRu|procedureName|categoryName|materialsHeadline|defaultMaterialsHeadlineRu|materialsAndSystems|materialsOrSystems|material|materialName|serviceTitle|serviceNameRu|categoryNameRu|customTitle|badge|badgeRu|desc|cta|actionLabel|tooltip|hint|caption|clinicalDescription|treatmentProtocol|doctorNotesRu|reason|reasonRu|message|messageRu|stageName|kitName)$/i;
 const BRAND_CLASS_B_NON_VISIBLE_PROP_RE =
-	/^(?:id|key|slug|code|code804n|icd10|category|specialty|aliases|keywords|patterns|synonyms|matchTokens|searchTerms|tags|brandKey|systemKey|url|href|path|icon|className)$/i;
+	/^(?:id|key|slug|code|code804n|icd10|category|specialty|aliases|keywords|patterns|synonyms|matchTokens|searchTerms|tags|tradeNames|brandKey|systemKey|url|href|path|icon|className)$/i;
 const BRAND_CLASS_B_PRESET_DECL_RE =
 	/(?:PRESETS?|TEMPLATES?|CATALOG|SEEDS?|FIXTURES?|DEFAULTS|DEFAULT_(?:ITEMS|OPTIONS|SERVICES|MATERIALS|LIST|VALUES|PROTOCOLS|PROCEDURES|PLANS|CARDS|ENTRIES|ROWS|DATA))$/i;
 const BRAND_CLASS_B_ATTR_SET = new Set([

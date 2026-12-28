@@ -327,7 +327,7 @@ export const PROMO_CODE_PRESETS: readonly PromoCodePreset[] = [
 	{ code: "HYGIENE15", titleRu: "Сезонная гигиена -15%", discountType: "percentage", value: 15, minInvoiceAmountKop: 400000, applicableCategories: ["hygiene"], excludedServiceCodes: ["A16.07.051"], descriptionRu: "Скидка 15% на комплексную чистку зубов ультразвуком и воздушно-абразивным аппаратом.", validityLabelRu: "Действует до конца текущего месяца" },
 	{ code: "FIRST20", titleRu: "Первичный прием терапевта -20%", discountType: "percentage", value: 20, minInvoiceAmountKop: 300000, applicableCategories: ["therapy", "consultation"], excludedServiceCodes: [], descriptionRu: "Скидка 20% на первичную консультацию и первое лечение кариеса новому пациенту.", validityLabelRu: "Только для новых пациентов клиники" },
 	{ code: "BIRTHDAY1000", titleRu: "День рождения (+1 000 бонусов)", discountType: "welcome_bonus_points", value: 1000, minInvoiceAmountKop: 0, applicableCategories: ["all"], excludedServiceCodes: [], descriptionRu: "Подарок 1 000 бонусных рублей к дню рождения пациента (активны 30 дней).", validityLabelRu: "Начисляется за 7 дней до ДР, действует 30 дней" },
-	{ code: "IMPLANT5000", titleRu: "Имплантация Nobel/Osstem (-5 000 ₽)", discountType: "fixed_rub", value: 5000, minInvoiceAmountKop: 4500000, applicableCategories: ["surgery", "implantology"], excludedServiceCodes: [], descriptionRu: "Фиксированная скидка 5 000 ₽ при установке дентального имплантата.", validityLabelRu: "При установке от 1 имплантата" },
+	{ code: "IMPLANT5000", titleRu: "Дентальная имплантация (-5 000 ₽)", discountType: "fixed_rub", value: 5000, minInvoiceAmountKop: 4500000, applicableCategories: ["surgery", "implantology"], excludedServiceCodes: [], descriptionRu: "Фиксированная скидка 5 000 ₽ при установке дентального имплантата.", validityLabelRu: "При установке от 1 имплантата" },
 ];
 
 export function evaluatePromoCode(
@@ -356,9 +356,9 @@ export interface LoyaltyExclusionRule {
 
 export const LOYALTY_EXCLUSION_RULES: readonly LoyaltyExclusionRule[] = [
 	{ id: "excl_lab", categoryNameRu: "Лабораторные расходы зуботехника (CAD/CAM, цирконий, керамика)", isExcludedFromBonusRedemption: true, isExcludedFromBonusAccrual: false, reasonRu: "Прямые затраты на стороннюю лабораторию не могут компенсироваться бонусами клиники." },
-	{ id: "excl_implant_hardware", categoryNameRu: "Титановые имплантаты и абатменты (Nobel, Straumann, Osstem)", isExcludedFromBonusRedemption: true, isExcludedFromBonusAccrual: false, reasonRu: "Стоимость закупки титанового винта и формирователя десны исключается из базы списания баллов." },
+	{ id: "excl_implant_hardware", categoryNameRu: "Титановые имплантаты и формирователи десны", isExcludedFromBonusRedemption: true, isExcludedFromBonusAccrual: false, reasonRu: "Стоимость закупки титанового винта и формирователя десны исключается из базы списания баллов." },
 	{ id: "excl_promo_bundle", categoryNameRu: "Услуги по спецпредложениям и акционным пакетам", isExcludedFromBonusRedemption: true, isExcludedFromBonusAccrual: false, reasonRu: "Скидка по акции и оплата бонусами не суммируются на одну и ту же позицию прейскуранта." },
-	{ id: "excl_retail_oral_care", categoryNameRu: "Аптечная витрина и товары для домашней гигиены (Curaprox, Marvis)", isExcludedFromBonusRedemption: false, isExcludedFromBonusAccrual: true, reasonRu: "За покупку зубных щеток и паст бонусы не начисляются ввиду минимальной торговой наценки." },
+	{ id: "excl_retail_oral_care", categoryNameRu: "Аптечная витрина и товары для домашней гигиены", isExcludedFromBonusRedemption: false, isExcludedFromBonusAccrual: true, reasonRu: "За покупку зубных щеток и паст бонусы не начисляются ввиду минимальной торговой наценки." },
 ];
 
 export const QUICK_REDEMPTION_PRESETS_RUB: readonly number[] = [500, 1000, 2000, 5000];

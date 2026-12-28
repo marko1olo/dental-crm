@@ -26,22 +26,22 @@ export const SAMPLE_PORTAL_TREATMENT_PLAN: PortalTreatmentPlan = {
 			procedures: [
 				{
 					id: "proc-1-1", serviceCode: "A16.07.030.002", toothFdi: "1.6",
-					nameRu: "Инструментальная и медикаментозная обработка 3 каналов (Reciproc Blue)",
+					nameRu: "Инструментальная и медикаментозная обработка 3 каналов (реципрокными NiTi-файлами)",
 					priceRub: 8500, status: "completed", doctorName: "Д-р Смирнов А. П.",
 				},
 				{
 					id: "proc-1-2", serviceCode: "A16.07.008", toothFdi: "1.6",
-					nameRu: "Трехмерная обтурация каналов термопластичной гуттаперчей GuttaCore",
+					nameRu: "Трехмерная обтурация каналов термопластичной гуттаперчей",
 					priceRub: 4800, status: "completed", doctorName: "Д-р Смирнов А. П.",
 				},
 				{
 					id: "proc-1-3", serviceCode: "A16.07.002.002", toothFdi: "2.4",
-					nameRu: "Эстетическая реставрация зуба 2.4 нанокомпозитом Estelite Asteria",
+					nameRu: "Эстетическая реставрация зуба 2.4 нанокомпозитом",
 					priceRub: 6800, status: "completed", doctorName: "Д-р Смирнов А. П.",
 				},
 				{
 					id: "proc-1-4", serviceCode: "A16.07.002.001", toothFdi: "1.6, 2.4",
-					nameRu: "Анестезия инфильтрационная Sol. Ultracaini DS Forte (2 карпулы)",
+					nameRu: "Анестезия инфильтрационная (артикаин 4%, 2 карпулы)",
 					priceRub: 1200, status: "completed", doctorName: "Д-р Смирнов А. П.",
 				},
 			],
@@ -60,7 +60,7 @@ export const SAMPLE_PORTAL_TREATMENT_PLAN: PortalTreatmentPlan = {
 			procedures: [
 				{
 					id: "proc-2-1", serviceCode: "A16.07.004.002", toothFdi: "1.6",
-					nameRu: "Оптический 3D-скан челюстей iTero Element",
+					nameRu: "Оптический 3D-скан челюстей",
 					priceRub: 3000, status: "in_progress", doctorName: "Д-р Миронова Е. С.",
 				},
 				{

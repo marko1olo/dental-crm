@@ -64,7 +64,7 @@ export const DEMO_MORNING_APPOINTMENTS: readonly DigestAppointmentView[] = [
 		time: "14:30",
 		patientName: "Васильев Петр Алексеевич",
 		chairName: "Кабинет 2",
-		notes: "Имплантация Nobel Biocare, позиция 36",
+		notes: "Дентальная имплантация, позиция 36",
 	},
 	{
 		id: "app-4",

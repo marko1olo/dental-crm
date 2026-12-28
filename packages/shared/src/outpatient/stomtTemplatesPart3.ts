@@ -305,7 +305,7 @@ export const STOMX_TEMPLATES_PART_3: readonly StomxOutpatientTemplateMetadata[] 
 		{
 			id: 184,
 			categoryId: 16,
-			name: "Лечение пульпита методом витальной ампутации (препарат Пульпотек, препарат кальция ___________________)",
+			name: "Лечение пульпита методом витальной ампутации (препарат для витальной ампутации, препарат кальция ___________________)",
 			categoryName: "Терапия",
 			specialty: "therapy",
 			mkbCode: "K04.0",
@@ -479,7 +479,7 @@ export const STOMX_TEMPLATES_PART_3: readonly StomxOutpatientTemplateMetadata[] 
 		{
 			id: 202,
 			categoryId: 60,
-			name: "Лечение кариеса дентина материалом «Биодентин» в 2 посещения.",
+			name: "Лечение кариеса дентина биокерамическим материалом в 2 посещения.",
 			categoryName: "Кариес",
 			specialty: "therapy",
 			mkbCode: "K02",
@@ -506,7 +506,7 @@ export const STOMX_TEMPLATES_PART_3: readonly StomxOutpatientTemplateMetadata[] 
 		{
 			id: 205,
 			categoryId: 60,
-			name: "Лечение кариеса дентина Biodentine  1 посещение ",
+			name: "Лечение кариеса дентина биокерамическим материалом, 1 посещение",
 			categoryName: "Кариес",
 			specialty: "therapy",
 			mkbCode: "K02",

@@ -129,8 +129,8 @@ export const QUICK_APPOINTMENT_REASONS: readonly QuickAppointmentReason[] = [
   },
   {
     label: "Профгигиена",
-    fullLabel: "Профгигиена / AirFlow (60 мин)",
-    reason: "Комплексная гигиена полости рта (AirFlow + УЗ)",
+    fullLabel: "Профгигиена (60 мин)",
+    reason: "Комплексная гигиена полости рта (ультразвук и воздушно-абразивная чистка)",
     durationMinutes: 60,
     tone: "standard",
   },

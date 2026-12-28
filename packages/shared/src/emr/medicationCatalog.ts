@@ -182,7 +182,7 @@ export const DENTAL_MEDICATION_FORMULARY: readonly DentalMedicationItem[] = [
 	// --- 3. Local Anesthetics ---
 	{
 		id: "med_art_epi_100k",
-		nameRu: "Артикаин 4% + Эпинефрин 1:100 000 (Ультракаин Д-С форте)",
+		nameRu: "Артикаин 4% + Эпинефрин 1:100 000",
 		nameInt: "Articaine 4% + Epinephrine 1:100,000",
 		therapeuticClass: "local_anesthetic",
 		defaultDose: "1.7",
@@ -197,7 +197,7 @@ export const DENTAL_MEDICATION_FORMULARY: readonly DentalMedicationItem[] = [
 	},
 	{
 		id: "med_mepivacaine_3",
-		nameRu: "Мепивакаин 3% без вазоконстриктора (Скандонест)",
+		nameRu: "Мепивакаин 3% без вазоконстриктора",
 		nameInt: "Mepivacaine 3%",
 		therapeuticClass: "local_anesthetic",
 		defaultDose: "1.7",
@@ -300,7 +300,7 @@ export const DENTAL_DRUG_INTERACTIONS: readonly DentalDrugInteractionRule[] = [
 		drugBId: "asthma_sulfite_allergy",
 		severity: "critical",
 		riskDescriptionRu: "Анестетики с эпинефрином содержат натрия дисульфит (метабисульфит), вызывающий острый бронхоспазм и анафилаксию у пациентов с БА",
-		clinicalRecommendationRu: "Использовать местный анестетик без сульфитов и вазоконстрикторов (Мепивакаин 3% Скандонест plain).",
+		clinicalRecommendationRu: "Использовать местный анестетик без сульфитов и вазоконстрикторов (мепивакаин 3%).",
 	},
 	{
 		drugAId: "med_ibu_400",

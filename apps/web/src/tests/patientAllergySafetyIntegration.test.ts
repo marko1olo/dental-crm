@@ -88,6 +88,7 @@ describe("Red Team: Patient Allergy Guard & Medical Safety Inquisitor Suite", ()
 			assert.equal(lidoBadge.testId, "visit-focus-lidocaine-alert");
 			assert.equal(lidoBadge.shortLabel, "ЛИДОКАИН");
 			assert.ok(lidoBadge.fullLabel.includes("Лидокаин"));
+			assert.equal(/Ультракаин|Септанест|Убистезин|Скандонест/i.test(JSON.stringify(badges)), false, "Critical badges must use INN, not commercial brands");
 		});
 
 		it("generates Lidocaine alert badge when allergy is in structured clinicalSafetyProfile or administrativeProfile", () => {

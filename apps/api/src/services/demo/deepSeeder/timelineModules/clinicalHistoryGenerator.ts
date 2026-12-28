@@ -142,7 +142,7 @@ export function buildPatientVisitDiaryValues(params: {
 		diagnosisIcd10: "K02.1 Кариес дентина",
 		diagnosisTooth: "16",
 		treatmentDescription:
-			"Инфильтрационная анестезия Sol. Articaini 4% 1.7 мл. Изоляция системой коффердам. " +
+			"Инфильтрационная анестезия артикаином 4%, 1,7 мл. Изоляция системой коффердам. " +
 			"Препарирование полости зуба 1.6, некрэктомия. Медикаментозная обработка 2% р-ром хлоргексидина. " +
 			"Лечебная подкладка МТА, изолирующая прокладка СИЦ. Адгезивный протокол IV поколения. " +
 			"Послойная анатомическая реставрация наногибридным композитом A2, A3. Полировка дисками.",
@@ -345,7 +345,7 @@ export function buildDeterministicTreatmentItems(
 			status: "completed" as const,
 			plannedDoctorUserId: doctorUserId,
 			plannedChairId: chair1Id,
-			notes: "Sol. Articaini 4% 1.7 ml с эпинефрином 1:100 000",
+			notes: "Артикаин 4%, 1,7 мл с эпинефрином 1:100 000",
 		},
 		{
 			...(isCanonicalDemo ? { id: DEMO_TREATMENT_ITEM_3_ID } : {}),

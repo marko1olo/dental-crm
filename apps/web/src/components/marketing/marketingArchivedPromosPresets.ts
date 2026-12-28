@@ -8,7 +8,7 @@ import type { MarketingPromo } from "./marketingTypes";
 export const DEFAULT_ARCHIVED_PROMOS: readonly MarketingPromo[] = [
 	{
 		id: "promo-summer-2026",
-		title: "Летний имплант Osstem (-15%)",
+		title: "Летняя акция на имплантацию (-15%)",
 		badge: "Архив",
 		status: "archived",
 		category: "Имплантация",
@@ -33,7 +33,7 @@ export const DEFAULT_ARCHIVED_PROMOS: readonly MarketingPromo[] = [
 		promoCode: "SPRING-SMILE",
 		validUntil: "31.05.2026",
 		minInvoiceRub: 80000,
-		description: "Беспроцентная рассрочка на самолигирующие брекет-системы Damon Q.",
+		description: "Беспроцентная рассрочка на самолигирующие брекет-системы.",
 		conditions: ["Акция завершена 31.05.2026"],
 		stats: { reach: 0, delivered: 0, deliveredPercent: 0, visits: 0, conversionPercent: 0, revenueRub: 0, budgetSpentRub: 0, romiPercent: 0 },
 		templates: { sms: "Акция завершена.", whatsapp: "Акция завершена.", telegram: "Акция завершена." },

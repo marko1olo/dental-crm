@@ -30,7 +30,7 @@ const ANESTHETICS_KEYWORDS = [
 
 export const DEMO_INVENTORY_SHORTAGES: readonly InventoryShortageItem[] = [
 	{
-		name: "Артикаин 1:100 000 (Септанест)",
+		name: "Артикаин 4% с эпинефрином 1:100 000",
 		category: "anesthesia",
 		currentQty: 5,
 		minQty: 20,

@@ -37,7 +37,7 @@ export const SAMPLE_BOOKING_SERVICES: BookingService[] = [
 	{
 		id: "srv-caries-restoration",
 		code804n: "A16.07.002",
-		titleRu: "Лечение кариеса с анатомической реставрацией Estelite Asteria",
+		titleRu: "Лечение кариеса с анатомической реставрацией нанокомпозитом",
 		specialtyCategory: "therapy",
 		durationMinutes: 60,
 		priceRub: 4800,
@@ -52,7 +52,7 @@ export const SAMPLE_BOOKING_SERVICES: BookingService[] = [
 		durationMinutes: 45,
 		priceRub: 1500,
 		isFreeConsultation: false,
-		descriptionRu: "Анализ КЛКТ томограммы, подбор имплантационной системы (Osstem/Straumann), расчет хирургического шаблона.",
+		descriptionRu: "Анализ КЛКТ-снимка, подбор имплантационной системы и расчёт хирургического шаблона.",
 	},
 	{
 		id: "srv-ortho-aligners",

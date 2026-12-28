@@ -28,7 +28,7 @@ export function buildImplantSurgicalPackageItems(
 		finding.isNerveWarning ||
 		(typeof finding.nerveClearanceMm === "number" && finding.nerveClearanceMm < 2.0);
 	const nerve = isNerveCritical
-		? `ВНИМАНИЕ: зазор до нижнечелюстного нерва (${finding.nerveClearanceMm !== null && finding.nerveClearanceMm !== undefined ? finding.nerveClearanceMm.toFixed(1) : "< 2"} мм) критический!`
+		? `Критический зазор до нижнечелюстного нерва: ${finding.nerveClearanceMm !== null && finding.nerveClearanceMm !== undefined ? finding.nerveClearanceMm.toFixed(1) : "< 2"} мм — проверьте позицию имплантата.`
 		: finding.nerveClearanceMm !== null && finding.nerveClearanceMm !== undefined
 			? `Зазор до канала/синуса: ${finding.nerveClearanceMm.toFixed(1)} мм`
 			: "Безопасная зона";

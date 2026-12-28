@@ -17,8 +17,8 @@ import {
 } from "../components/catalog/pricelist/BulkPriceAdjusterSheet";
 import { tryParseVoiceFallback } from "../components/copilot/chairside/executor/agentVoiceFallbackParser";
 import { handleClinicalSpeechOrText } from "../components/copilot/copilotDictationHandler";
-import { buildCdaXml, validateCdaSemanticRules } from "../components/egisz/egiszCdaValidator";
-import { XmlClinicalContentSections } from "../components/egisz/tabs/xmlPreview/XmlClinicalContentSections";
+import { generateEgiszDentalCdaXml, runEgiszPreflight } from "../components/egisz/egiszRemdEngine";
+import { EgiszXmlPreviewTab } from "../components/egisz/tabs/EgiszXmlPreviewTab";
 import { buildImplantSurgicalPackageItems } from "../components/treatment-plans/ctBridge/implantPackageBuilder";
 import { generateSoapFromOdontogramStates } from "../lib/protocols/odontogramSoapAggregator";
 import { generateTherapySoap } from "../lib/protocols/therapyProtocols";
@@ -33,60 +33,123 @@ describe("Phantom Clinical Default Elimination (Zero K02.1/K04.0/D2 Fabrication)
 		});
 	});
 
-	it("EGISZ CDA builder & semantic validator never fabricate K02.1 when icd10Code is absent, and preserve K05.1", () => {
-		const baseData = {
-			docTypeCode: "302" as const,
-			visitId: "d072e59d-648b-4bf4-bb37-7ef9cf5b99a1",
-			patientId: "a183f982-1234-4567-890a-bcdef0123456",
-			patientFullName: "Иванов Иван Иванович",
-			patientSnils: "112-233-445 95",
-			patientBirthDate: "1985-05-12",
-			patientGender: "male" as const,
+	it("EGISZ CDA builder & preflight engine never fabricate K02.1 when icd10Code is absent, and preserve K05.1", () => {
+		const baseClinic = {
 			clinicName: "Стоматология ДЕНТЕ",
 			clinicOid: "1.2.643.5.1.13.13.12.2.77.9999",
 			clinicOgrn: "1027700132195",
 			clinicInn: "7701234567",
+			clinicAddress: "г. Москва",
+			clinicPhone: "+7 (000) 000-00-00",
+		};
+		const baseDoctor = {
 			doctorFullName: "Смирнова Елена Владимировна",
 			doctorSnils: "112-233-445 95",
 			doctorPosition: "Врач-стоматолог-терапевт",
 			doctorPositionCode: "18",
 		};
+		const basePatient = {
+			patientId: "a183f982-1234-4567-890a-bcdef0123456",
+			cardNumber: "МК-001",
+			patientFullName: "Иванов Иван Иванович",
+			patientSnils: "112-233-445 95",
+			patientBirthDate: "1985-05-12",
+			patientGender: "male" as const,
+		};
+		const basePayload = {
+			docTypeCode: "302" as const,
+			documentUuid: "d072e59d-648b-4bf4-bb37-7ef9cf5b99a1",
+			clinic: baseClinic,
+			doctor: baseDoctor,
+			patient: basePatient,
+			complaints: "",
+			toothStates: {},
+			procedures: [],
+			recommendations: "",
+		};
 
-		const emptyXml = buildCdaXml({ ...baseData, icd10Code: "", diagnosisText: "" });
+		const emptyXml = generateEgiszDentalCdaXml({
+			...basePayload,
+			diagnoses: [{ icd10Code: "", icd10Name: "", isPrimary: true }],
+		});
 		assert.equal(emptyXml.includes("K02.1"), false, "Must never fabricate K02.1 in CDA XML");
 		assert.equal(emptyXml.includes("K04.0"), false, "Must never fabricate K04.0 in CDA XML");
 		assert.equal(emptyXml.includes('code="undefined"'), false);
 		assert.equal(emptyXml.includes('code="null"'), false);
 		assert.ok(emptyXml.includes("Ошибка генерации CDA"), "Must surface explicit CDA diagnostic error");
 
-		const undefinedXml = buildCdaXml({ ...baseData, icd10Code: undefined, diagnosisText: undefined });
-		assert.equal(undefinedXml.includes("K02.1"), false, "Undefined icd10Code must never fabricate K02.1");
-		assert.equal(undefinedXml.includes('code="undefined"'), false);
-		assert.ok(undefinedXml.includes("Ошибка генерации CDA"));
+		const noDiagnosesXml = generateEgiszDentalCdaXml({ ...basePayload, diagnoses: [] });
+		assert.equal(noDiagnosesXml.includes("K02.1"), false, "Empty diagnoses must never fabricate K02.1");
+		assert.equal(noDiagnosesXml.includes("K04.0"), false, "Empty diagnoses must never fabricate K04.0");
+		assert.equal(noDiagnosesXml.includes('code="undefined"'), false);
 
-		const emptyReport = validateCdaSemanticRules({ ...baseData, icd10Code: "" }, emptyXml, false, false);
+		const emptyReport = runEgiszPreflight({ ...basePayload, diagnoses: [] });
 		assert.equal(
-			emptyReport.rules.find((r) => r.id === "RULE_ICD10_DIAGNOSIS")?.status,
+			emptyReport.checks.find((c) => c.id === "diag_missing")?.status,
 			"failed",
-			"Missing ICD-10 must fail RULE_ICD10_DIAGNOSIS",
+			"Missing ICD-10 must fail diag_missing preflight check",
+		);
+		const blankCodeReport = runEgiszPreflight({
+			...basePayload,
+			diagnoses: [{ icd10Code: "", icd10Name: "", isPrimary: true }],
+		});
+		assert.equal(
+			blankCodeReport.checks.find((c) => c.id === "diag_missing")?.status,
+			"failed",
+			"Blank ICD-10 must fail diag_missing preflight check",
 		);
 
-		const realXml = buildCdaXml({
-			...baseData,
-			icd10Code: "K05.1",
-			diagnosisText: "Хронический гингивит",
-		});
+		const realPayload = {
+			...basePayload,
+			diagnoses: [{ icd10Code: "K05.1", icd10Name: "Хронический гингивит", isPrimary: true }],
+		};
+		const realReport = runEgiszPreflight(realPayload);
+		assert.equal(realReport.checks.find((c) => c.id === "diag_ok")?.status, "passed");
+		const realXml = generateEgiszDentalCdaXml(realPayload);
 		assert.ok(realXml.includes('code="K05.1"'), "Real K05.1 diagnosis must be preserved 1:1");
 		assert.equal(realXml.includes("K02.1"), false);
 	});
 
-	it("XmlClinicalContentSections renders honest empty diagnosis instead of K02.1 and preserves K05.1", () => {
+	it("EgiszXmlPreviewTab renders honest empty diagnosis instead of K02.1 and preserves K05.1", () => {
+		const sharedPreviewProps = {
+			generatedXml: "",
+			xmlValidation: { tagCount: 0 },
+			onValidateCdaXml: () => {},
+			onDownloadXml: () => {},
+			onExportCurrentPackageZip: () => {},
+			onSendToRegistry: () => {},
+			onCopyXml: () => {},
+			isSending: false,
+			semdDocCode: "302" as const,
+			clinic: {
+				clinicName: "Стоматология ДЕНТЕ",
+				clinicOid: "1.2.643.5.1.13.13.12.2.77.9999",
+				clinicOgrn: "1027700132195",
+				clinicInn: "7701234567",
+				clinicAddress: "г. Москва",
+				clinicPhone: "+7 (000) 000-00-00",
+			},
+			doctor: {
+				doctorFullName: "Смирнова Елена Владимировна",
+				doctorSnils: "112-233-445 95",
+				doctorPosition: "Врач-стоматолог-терапевт",
+				doctorPositionCode: "18",
+			},
+			patient: {
+				patientId: "a183f982-1234-4567-890a-bcdef0123456",
+				cardNumber: "МК-001",
+				patientFullName: "Иванов Иван Иванович",
+				patientSnils: "112-233-445 95",
+				patientBirthDate: "1985-05-12",
+				patientGender: "male" as const,
+			},
+			procedures: [],
+		};
+
 		const emptyHtml = renderToStaticMarkup(
-			React.createElement(XmlClinicalContentSections, {
-				collapsedSections: {},
-				onToggleSection: () => {},
+			React.createElement(EgiszXmlPreviewTab, {
+				...sharedPreviewProps,
 				diagnoses: [],
-				procedures: [],
 			}),
 		);
 		assert.equal(emptyHtml.includes("K02.1"), false);
@@ -96,11 +159,9 @@ describe("Phantom Clinical Default Elimination (Zero K02.1/K04.0/D2 Fabrication)
 		assert.ok(emptyHtml.includes("Диагноз МКБ-10 не указан"));
 
 		const blankCodeHtml = renderToStaticMarkup(
-			React.createElement(XmlClinicalContentSections, {
-				collapsedSections: {},
-				onToggleSection: () => {},
-				diagnoses: [{ icd10Code: "", icd10Name: "" }],
-				procedures: [],
+			React.createElement(EgiszXmlPreviewTab, {
+				...sharedPreviewProps,
+				diagnoses: [{ icd10Code: "", icd10Name: "", isPrimary: true }],
 			}),
 		);
 		assert.equal(blankCodeHtml.includes("K02.1"), false);
@@ -108,11 +169,9 @@ describe("Phantom Clinical Default Elimination (Zero K02.1/K04.0/D2 Fabrication)
 		assert.ok(blankCodeHtml.includes("Диагноз МКБ-10 не указан"));
 
 		const filledHtml = renderToStaticMarkup(
-			React.createElement(XmlClinicalContentSections, {
-				collapsedSections: {},
-				onToggleSection: () => {},
-				diagnoses: [{ icd10Code: "K05.1", icd10Name: "Хронический гингивит" }],
-				procedures: [],
+			React.createElement(EgiszXmlPreviewTab, {
+				...sharedPreviewProps,
+				diagnoses: [{ icd10Code: "K05.1", icd10Name: "Хронический гингивит", isPrimary: true }],
 			}),
 		);
 		assert.ok(filledHtml.includes("K05.1"));

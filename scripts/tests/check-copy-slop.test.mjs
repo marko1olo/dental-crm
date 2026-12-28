@@ -1200,3 +1200,59 @@ test("Guard-Hardener V26: ZrO2/ZrO₂ formula exempt in check-copy-slop, PRESETS
 		"Must allowlist only triaged files in clinical/materials/, not arbitrary new files",
 	);
 });
+
+test("Guard-Hardener V27: tradeNames allergen synonyms exempt (visible fields caught) and triaged endo/surgery market catalogs allowlisted", () => {
+	// 1. Non-visible tradeNames array in somaticCatalog is exempt; visible tradeNamesHint & label inside CATALOG MUST still fire!
+	const allergenCatalogSrc = `
+		export const DENTAL_ALLERGEN_CATALOG = [
+			{
+				id: "articaine",
+				name: "Артикаин",
+				tradeNames: ["Ультракаин", "Септанест", "Убистезин", "Скандонест"],
+				tradeNamesHint: "4% растворы артикаина с эпинефрином",
+				keywords: ["артикаин", "ультракаин"],
+			},
+		];
+	`;
+	assert.deepEqual(
+		scanBrandClassB("packages/shared/src/clinical/somaticCatalog.ts", allergenCatalogSrc),
+		[],
+		"Non-visible tradeNames allergen synonym array must not trigger brand_class_b_leak",
+	);
+
+	const visibleAllergenLeak = `
+		export const DENTAL_ALLERGEN_CATALOG = [
+			{
+				id: "articaine",
+				name: "Артикаин",
+				tradeNames: ["Ультракаин"],
+				tradeNamesHint: "Ультракаин Д-С форте",
+				label: "Скандонест",
+			},
+		];
+	`;
+	const leakHits = scanBrandClassB("packages/shared/src/clinical/somaticCatalog.ts", visibleAllergenLeak);
+	assert.equal(leakHits.length, 2, `Visible tradeNamesHint and label must still fire, got: ${JSON.stringify(leakHits)}`);
+	assert.ok(leakHits.some((h) => h.brand === "Ультракаин" && h.element === "PRESET"));
+	assert.ok(leakHits.some((h) => h.brand === "Скандонест" && h.element === "{label}"));
+
+	// 2. Exactly 2 triaged market catalog files added to Class A allowlist (no wildcard clinical/materials/**)
+	const marketSample = `export const REG = [{ nameRu: "AH Plus", descriptionRu: "Vicryl Prolene Damon Q2 Invisalign" }];`;
+	for (const allowedPath of [
+		"packages/shared/src/clinical/materials/endoAndOrthoMaterialsData.ts",
+		"packages/shared/src/clinical/materials/surgerySutureAndHemostaticsData.ts",
+	]) {
+		assert.ok(findClassABrandAllowlistEntry(allowedPath), `V27 triaged catalog must be allowlisted: ${allowedPath}`);
+		assert.deepEqual(scanBrandClassB(allowedPath, marketSample), []);
+	}
+	assert.equal(
+		findClassABrandAllowlistEntry("packages/shared/src/clinical/materials/newVendorPresets.ts"),
+		null,
+		"Sibling file outside exact allowlist must NOT be exempted",
+	);
+	assert.equal(
+		scanBrandClassB("packages/shared/src/clinical/materials/newVendorPresets.ts", marketSample).length >= 1,
+		true,
+		"Unlisted sibling market file must still trigger brand_class_b_leak",
+	);
+});

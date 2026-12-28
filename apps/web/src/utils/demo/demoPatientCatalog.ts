@@ -62,7 +62,7 @@ export const DEMO_PATIENT_CATALOG: PatientCatalogItem[] = [
 		isSomaticNorm: true,
 		lastVisitDate: "15.10.2026",
 		nextAppointmentDate: "05.11.2026 11:30",
-		notes: "Имплантация Nobel Biocare 36, 37",
+		notes: "Дентальная имплантация 36, 37",
 		doctorName: "Д-р Белов К.И.",
 	},
 	{

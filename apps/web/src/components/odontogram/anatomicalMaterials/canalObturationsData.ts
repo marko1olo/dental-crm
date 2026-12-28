@@ -18,7 +18,7 @@ export const CANAL_OBTURATIONS: Record<
 	}
 > = {
 	gutta_percha: {
-		nameRu: "Гуттаперча + эпоксидный силер (AH Plus)",
+		nameRu: "Гуттаперча и эпоксидный силер",
 		shaderId: "gutta-percha-gradient",
 		shaderAliasId: "dente-shader-gutta-percha",
 		strokeColor: "#f43f5e",
@@ -27,7 +27,7 @@ export const CANAL_OBTURATIONS: Record<
 		apicalSealColor: "#be123c",
 	},
 	bioceramic: {
-		nameRu: "Биокерамический силер (BioRoot RCS / TotalFill)",
+		nameRu: "Биокерамический силер",
 		strokeColor: "#0d9488",
 		coreColor: "#ccfbf1",
 		glowId: "dente-glow-teal",
