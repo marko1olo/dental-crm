@@ -42,7 +42,7 @@ export function useExtractionBarState({
 		setSelectedHemostasis((prev) => {
 			const next = prev.includes(method) ? prev.filter((m) => m !== method) : [...prev, method];
 			onApplyProtocolText(buildStandardExtractionProtocolText({
-				toothFdi: effectiveTooth ?? undefined, complexity, hemostasis: next, sutureMaterial, postOpXray: true,
+				...(effectiveTooth !== null ? { toothFdi: effectiveTooth } : {}), complexity, hemostasis: next, sutureMaterial, postOpXray: true,
 			}));
 			return next;
 		});
@@ -51,10 +51,10 @@ export function useExtractionBarState({
 	const handleComplexityChange = useCallback((newComplexity: ExtractionComplexity) => {
 		setComplexity(newComplexity);
 		onApplyProtocolText(buildStandardExtractionProtocolText({
-			toothFdi: effectiveTooth ?? undefined, complexity: newComplexity, hemostasis: selectedHemostasis, sutureMaterial, postOpXray: true,
+			...(effectiveTooth !== null ? { toothFdi: effectiveTooth } : {}), complexity: newComplexity, hemostasis: selectedHemostasis, sutureMaterial, postOpXray: true,
 		}));
 		const services = getExtractionSurgicalServices({
-			complexity: newComplexity, toothFdi: effectiveTooth ?? undefined, hemostasis: selectedHemostasis, sutureMaterial,
+			complexity: newComplexity, ...(effectiveTooth !== null ? { toothFdi: effectiveTooth } : {}), hemostasis: selectedHemostasis, sutureMaterial,
 		});
 		dispatchSurgicalServicesToInvoice({ toothFdi: effectiveTooth, customServices: services, onAddToInvoice });
 		const titleLabel = newComplexity === "simple" ? "Простое (A16.07.001)" : newComplexity === "complex" ? "Сложное (A16.07.001.001)" : "Ретинированное (A16.07.001.002)";
@@ -63,7 +63,7 @@ export function useExtractionBarState({
 
 	const handleAddServicesToInvoice = useCallback(() => {
 		const services = getExtractionSurgicalServices({
-			complexity, toothFdi: effectiveTooth ?? undefined, hemostasis: selectedHemostasis, sutureMaterial,
+			complexity, ...(effectiveTooth !== null ? { toothFdi: effectiveTooth } : {}), hemostasis: selectedHemostasis, sutureMaterial,
 		});
 		dispatchSurgicalServicesToInvoice({ toothFdi: effectiveTooth, customServices: services, onAddToInvoice });
 		const totalRub = services.reduce((acc, s) => acc + (s.priceRub || 0) * (s.quantity || 1), 0);
@@ -78,12 +78,12 @@ export function useExtractionBarState({
 	const handleApplyUncomplicatedNorm = useCallback(() => {
 		const uncomplicatedHemo: SurgicalHemostasisMethod[] = ["alvogyl", "hemostatic_sponge", "vicryl_suture", "tampon"];
 		onApplyProtocolText(buildStandardExtractionProtocolText({
-			toothFdi: effectiveTooth ?? undefined, complexity, hemostasis: uncomplicatedHemo, sutureMaterial: "Викрил 4-0", postOpXray: true,
+			...(effectiveTooth !== null ? { toothFdi: effectiveTooth } : {}), complexity, hemostasis: uncomplicatedHemo, sutureMaterial: "Викрил 4-0", postOpXray: true,
 		}));
 		setSelectedHemostasis(uncomplicatedHemo);
 		setSutureMaterial("Викрил 4-0");
 		const services = getExtractionSurgicalServices({
-			complexity, toothFdi: effectiveTooth ?? undefined, hemostasis: uncomplicatedHemo, sutureMaterial: "Викрил 4-0",
+			complexity, ...(effectiveTooth !== null ? { toothFdi: effectiveTooth } : {}), hemostasis: uncomplicatedHemo, sutureMaterial: "Викрил 4-0",
 		});
 		dispatchSurgicalServicesToInvoice({ toothFdi: effectiveTooth, customServices: services, onAddToInvoice });
 		showToast("✓ Физиологическая норма: Протокол без осложнений / Лунка ушита / Гемостаз полный", "success");
@@ -106,7 +106,7 @@ export function useExtractionBarState({
 	const handleSelectSuture = useCallback((suture: string) => {
 		setSutureMaterial(suture);
 		onApplyProtocolText(buildStandardExtractionProtocolText({
-			toothFdi: effectiveTooth ?? undefined, complexity, hemostasis: selectedHemostasis, sutureMaterial: suture, postOpXray: true,
+			...(effectiveTooth !== null ? { toothFdi: effectiveTooth } : {}), complexity, hemostasis: selectedHemostasis, sutureMaterial: suture, postOpXray: true,
 		}));
 	}, [complexity, effectiveTooth, onApplyProtocolText, selectedHemostasis]);
 

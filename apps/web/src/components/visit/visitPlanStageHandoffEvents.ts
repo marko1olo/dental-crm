@@ -42,6 +42,17 @@ export function dispatchOpenLabOrderForStage(
 			.map((it: PlanStageItem) => it.toothNumber ?? it.toothCode)
 			.filter((t: unknown): t is number | string => t !== undefined && t !== null && t !== "");
 		const uniqueTeeth = Array.from(new Set(teeth));
+		const numericTeeth = uniqueTeeth
+			.map((t) =>
+				typeof t === "number"
+					? Number.isInteger(t) && t > 0
+						? t
+						: null
+					: /^\d+$/.test(t.trim())
+						? Number.parseInt(t.trim(), 10)
+						: null,
+			)
+			.filter((t): t is number => t !== null);
 		const teethStr = uniqueTeeth.join(", ");
 		const totalPriceKopecks = stageItems.reduce<number>(
 			(acc: number, it: PlanStageItem) => acc + resolvePlanStageItemKopecks(it).netTotalKopecks,
@@ -54,9 +65,9 @@ export function dispatchOpenLabOrderForStage(
 			stageNumber: stagePayload.stageNumber,
 			stageTitle: stagePayload.title,
 			items: stageItems,
-			teeth: uniqueTeeth,
-			selectedTeeth: uniqueTeeth,
-			toothNumber: uniqueTeeth[0],
+			teeth: numericTeeth,
+			selectedTeeth: numericTeeth,
+			toothNumber: numericTeeth[0] ?? uniqueTeeth[0],
 			toothFdi: teethStr || (uniqueTeeth[0] ? String(uniqueTeeth[0]) : undefined),
 			priceKopecks: totalPriceKopecks > 0 ? totalPriceKopecks : undefined,
 			priceRub: totalPriceRub > 0 ? totalPriceRub : undefined,

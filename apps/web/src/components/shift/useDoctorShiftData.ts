@@ -59,7 +59,7 @@ export function useDoctorShiftData({ dashboard }: UseDoctorShiftDataOptions) {
 	const isSoloMode =
 		dashboard?.clinicSettings?.profile?.mode === "solo_doctor" ||
 		storeClinicMode === "solo_doctor" ||
-		selectedWorkspaceRole === "solo_doctor";
+		String(selectedWorkspaceRole ?? "") === "solo_doctor";
 
 	const patientsById = useMemo(() => {
 		const index = new Map<string, ShiftDataPatient>();

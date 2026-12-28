@@ -75,7 +75,7 @@ export function useSinusGbrBarState({
 
 	const handleAddServicesToInvoice = useCallback(() => {
 		const services = getSinusGbrSurgicalServices({
-			isClosedSinus, toothFdi: effectiveTooth ?? undefined, membrane: selectedMembrane, hasPins,
+			isClosedSinus, ...(effectiveTooth !== null ? { toothFdi: effectiveTooth } : {}), membrane: selectedMembrane, hasPins,
 		});
 		dispatchSurgicalServicesToInvoice({ toothFdi: effectiveTooth, customServices: services, onAddToInvoice });
 		const totalRub = services.reduce((acc, s) => acc + (s.priceRub || 0) * (s.quantity || 1), 0);
@@ -101,7 +101,7 @@ export function useSinusGbrBarState({
 		onApplyProtocolText(text);
 
 		const services = getSinusGbrSurgicalServices({
-			isClosedSinus, toothFdi: effectiveTooth ?? undefined, membrane, hasPins: pins,
+			isClosedSinus, ...(effectiveTooth !== null ? { toothFdi: effectiveTooth } : {}), membrane, hasPins: pins,
 		});
 		dispatchSurgicalServicesToInvoice({ toothFdi: effectiveTooth, customServices: services, onAddToInvoice });
 		showToast("✓ Физиологическая норма: Субантральная аугментация выполнена, мембрана Шнайдера интактна, гемостаз полный", "success");

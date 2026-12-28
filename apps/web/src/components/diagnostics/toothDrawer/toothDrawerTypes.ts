@@ -50,8 +50,17 @@ export interface ToothContextDrawerProps {
 		readonly weightKg?: number | undefined;
 		readonly hasCardioRisk?: boolean | undefined;
 		readonly hasSulfiteAllergy?: boolean | undefined;
+		readonly hasLidocaineAllergy?: boolean | undefined;
+		readonly hasArticaineAllergy?: boolean | undefined;
+		readonly hasPenicillinAllergy?: boolean | undefined;
+		readonly hasLatexAllergy?: boolean | undefined;
+		readonly hasNsaidAllergy?: boolean | undefined;
+		readonly hasIodineAllergy?: boolean | undefined;
 		readonly hasAsthma?: boolean | undefined;
 		readonly isPregnant?: boolean | undefined;
+		readonly notes?: string | null | undefined;
+		readonly allergies?: string | readonly string[] | null | undefined;
+		readonly allergyHistory?: string | readonly string[] | null | undefined;
 	} | undefined;
 	readonly doctorName?: string | undefined;
 	readonly onUpdateTooth?: ((num: number, updates: Partial<ToothData>) => void) | undefined;

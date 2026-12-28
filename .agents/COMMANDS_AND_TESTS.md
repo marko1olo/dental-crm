@@ -1,7 +1,8 @@
 # 💻 CLI Commands, Smoke Tests & Test Suite Architecture
 
-> **Срез синхронизации `2026-12-28` (`HEAD = origin/main = 9d2160c606` + `V30` guards):**
-> - **✅ `GuardHardener V30` (`0b7b01c9`, `scripts/` `205/205`, `--self-test 99/99`, `backend-rot 23/23 ×2`, `96/96 ×2`, `M2/M3 KILLED`):**
+> **Срез синхронизации `2026-12-28` (`HEAD = origin/main = 52f9dec82f` + `web tsc 39→4`):**
+> - **✅ `WebTsc 39→4` + триаж `17` untracked тестов (`8d31c513`, `16` ф., `75/75 ×2 = 150/150 PASS`):** `apps/web tsc @ 4096 MB` снижен **`39 → 4`** (все 4 в стоп-зонах пиров); закоммичены `6` живых зелёных тестов (`noKeyUpdateDeadlock40p01`, `staffOffboardingIntegrityAndReassign6G`, `zeroCommissionNoPhantom25`, `showcaseHonesty`, `flashVisual5PackagesRegressions6G`, `flashVisualR2ChartsTriggersRecalls6G`). `7` `FIX/MIGRATE` (`rot058`, `wave08YPayrollUiAndTz6G`, `kioskModeLifecycle`, `useAnamnesisActions`, `trainingTourHeaderAndTracks`, `coreflowR3Fixes6G`, `coreflowR4FinalFixes6G`) вскрыли реальные прод-баги (список в `SYSTEMIC_ROT_RATCHET.md`). `4` `SKIP` (`tenantMutationRollbackBatch3` уже в `9d2160c606`, `route3bPortalR4Final6G`, `clinicChairQuickCreateAndMobileAppGuard6G`, `flashVisual5BlocksFix6G`).
+> - **✅ `GuardHardener V30` (`52f9dec82f`, `0b7b01c9`, `scripts/` `205/205`, `--self-test 99/99`, `backend-rot 23/23 ×2`, `96/96 ×2`, `M2/M3 KILLED`):**
 >   * **`eq_uuid_col_unvalidated_non_uuid`** — встроен в `scripts/lib/backend-rot-rules.mjs`, diff-блок в `check-staged-safety.mjs` (`ANTI_BLIND_EQ_UUID_COL_UNVALIDATED_NON_UUID`), `3` legacy `?? ""` в `check-backend-rot.mjs` (`--list eq_uuid_col_unvalidated_non_uuid`; исключены `text clientMutationId` и `varchar(32) mkbCategories`).
 >   * **`ZOD_BRAND_DEFAULT_RE`** (`check-staged-safety.mjs:633`) — добавлен латинский **`Septanest`** (`0` FP).
 >   * **`route3bPortalR3Fixes6G.test.tsx:265`** — обновлён под живой `BookingSlotGrid` (`8/8 ×2`, дрифт после `491f872110`). *(4 UI-файла `V30`: `DenteSelect` width SSOT + `ExecutiveAnalyticsStudio*` + `MedLegalRisksTab` ждут 4-State PNG `docs/proofs/v30-ui-fixes-r1/`!)*

@@ -63,11 +63,11 @@ export function buildA4ContractData(
 		},
 	];
 	const services =
-		customContractData?.services !== undefined
-			? customContractData.services
-			: isDemo
+		customContractData?.services === undefined
+			? isDemo
 				? demoServices
-				: [];
+				: []
+			: (customContractData.services ?? []);
 	const servicesSumRub =
 		services.length > 0
 			? kopecksToRubles(

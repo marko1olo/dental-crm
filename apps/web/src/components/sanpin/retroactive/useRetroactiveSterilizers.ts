@@ -31,7 +31,7 @@ export function useRetroactiveSterilizers() {
 			clientLogger.error("Failed to load sterilizers for batch tab", err);
 		}
 
-		const organizationId = useAppStore.getState().organizationId ?? useAppStore.getState().dashboard?.clinicSettings?.id ?? null;
+		const organizationId = useAppStore.getState().dashboard?.clinicSettings?.profile?.organizationId ?? null;
 		const localDevs = loadSavedClinicAutoclaves(organizationId);
 		if (localDevs.length > 0) {
 			const mapped = localDevs.map((d) => {

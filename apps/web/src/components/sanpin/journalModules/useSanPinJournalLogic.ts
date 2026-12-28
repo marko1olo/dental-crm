@@ -27,7 +27,7 @@ export function useSanPinJournalLogic({
 	const [period, setPeriod] = useState<SanPinJournalPeriod>("day");
 	const [selectedAutoclave, setSelectedAutoclave] = useState<string>(initialFilterAutoclave);
 	const [searchQuery, setSearchQuery] = useState("");
-	const organizationId = useAppStore((s) => s.organizationId ?? s.dashboard?.clinicSettings?.id ?? null);
+	const organizationId = useAppStore((s) => s.dashboard?.clinicSettings?.profile?.organizationId ?? null);
 
 	const devices = useMemo(() => {
 		try {
