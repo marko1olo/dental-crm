@@ -13,7 +13,7 @@ export const STANDARD_PROCEDURE_BOM_MAPS: Record<string, ProcedureBomMap> = {
 		materials: [
 			{
 				sku: "MAT-ANES-01",
-				nameRu: "Анестетик артикаиновый (Ультракаин Д-С 1:200 000, 1.7 мл)",
+				nameRu: "Анестетик артикаин 4% с эпинефрином 1:200 000 (1,7 мл)",
 				category: "Анестезия",
 				standardQuantity: 1,
 				unitOfMeasure: "carpule",
@@ -22,7 +22,7 @@ export const STANDARD_PROCEDURE_BOM_MAPS: Record<string, ProcedureBomMap> = {
 			},
 			{
 				sku: "MAT-COMP-01",
-				nameRu: "Светоотверждаемый нанокомпозит (Filtek Ultimate / Estelite Asteria)",
+				nameRu: "Светоотверждаемый наногибридный композит",
 				category: "Пломбировочные материалы",
 				standardQuantity: 0.2,
 				unitOfMeasure: "gram",
@@ -31,7 +31,7 @@ export const STANDARD_PROCEDURE_BOM_MAPS: Record<string, ProcedureBomMap> = {
 			},
 			{
 				sku: "MAT-MATR-01",
-				nameRu: "Секционная матрица контурная металлизированная (Tor VM)",
+				nameRu: "Секционная матрица контурная металлизированная",
 				category: "Матричные системы",
 				standardQuantity: 1,
 				unitOfMeasure: "pcs",
@@ -50,7 +50,7 @@ export const STANDARD_PROCEDURE_BOM_MAPS: Record<string, ProcedureBomMap> = {
 		materials: [
 			{
 				sku: "MAT-ANES-01",
-				nameRu: "Анестетик артикаиновый (Ультракаин Д-С 1:200 000, 1.7 мл)",
+				nameRu: "Анестетик артикаин 4% с эпинефрином 1:200 000 (1,7 мл)",
 				category: "Анестезия",
 				standardQuantity: 1,
 				unitOfMeasure: "carpule",
@@ -59,7 +59,7 @@ export const STANDARD_PROCEDURE_BOM_MAPS: Record<string, ProcedureBomMap> = {
 			},
 			{
 				sku: "MAT-COFF-01",
-				nameRu: "Платок раббердама латексный / бессиликоновый (Sanctuary)",
+				nameRu: "Платок коффердама латексный / безлатексный",
 				category: "Изоляция",
 				standardQuantity: 1,
 				unitOfMeasure: "pcs",
@@ -68,7 +68,7 @@ export const STANDARD_PROCEDURE_BOM_MAPS: Record<string, ProcedureBomMap> = {
 			},
 			{
 				sku: "MAT-NITI-01",
-				nameRu: "NiTi ротационный машинный файл (ProTaper Gold / WaveOne Gold)",
+				nameRu: "Никель-титановый ротационный машинный файл",
 				category: "Эндодонтия",
 				standardQuantity: 1,
 				unitOfMeasure: "pcs",
@@ -86,7 +86,7 @@ export const STANDARD_PROCEDURE_BOM_MAPS: Record<string, ProcedureBomMap> = {
 			},
 			{
 				sku: "MAT-SEAL-01",
-				nameRu: "Эпоксидный силер для постоянной обтурации (AH Plus Jet, 0.2г)",
+				nameRu: "Эпоксидный силер для постоянной обтурации (0,2 г)",
 				category: "Эндодонтия",
 				standardQuantity: 1,
 				unitOfMeasure: "dose",
@@ -114,7 +114,7 @@ export const STANDARD_PROCEDURE_BOM_MAPS: Record<string, ProcedureBomMap> = {
 		materials: [
 			{
 				sku: "MAT-ANES-01",
-				nameRu: "Анестетик артикаиновый (Ультракаин Д-С Форте 1:100 000, 1.7 мл)",
+				nameRu: "Анестетик артикаин 4% с эпинефрином 1:100 000 (1,7 мл)",
 				category: "Анестезия",
 				standardQuantity: 2,
 				unitOfMeasure: "carpule",
@@ -123,7 +123,7 @@ export const STANDARD_PROCEDURE_BOM_MAPS: Record<string, ProcedureBomMap> = {
 			},
 			{
 				sku: "MAT-SCALP-01",
-				nameRu: "Лезвие скальпеля хирургическое стерильное (№ 15C Swann-Morton)",
+				nameRu: "Лезвие скальпеля хирургическое стерильное № 15C",
 				category: "Хирургия",
 				standardQuantity: 1,
 				unitOfMeasure: "pcs",
@@ -141,7 +141,7 @@ export const STANDARD_PROCEDURE_BOM_MAPS: Record<string, ProcedureBomMap> = {
 			},
 			{
 				sku: "MAT-HEMO-01",
-				nameRu: "Гемостатическая антисептическая губка с хлоргексидином (Альвостаз)",
+				nameRu: "Гемостатическая антисептическая губка с хлоргексидином",
 				category: "Хирургия",
 				standardQuantity: 1,
 				unitOfMeasure: "pcs",
@@ -200,7 +200,7 @@ export const STANDARD_PROCEDURE_BOM_MAPS: Record<string, ProcedureBomMap> = {
 	// 5. A16.07.051 — Профессиональная гигиена полости рта (AirFlow + УЗ скейлинг)
 	"A16.07.051": {
 		code804n: "A16.07.051",
-		procedureTitleRu: "Профессиональная гигиена полости рта и удаление зубных отложений (AirFlow + УЗ)",
+		procedureTitleRu: "Профессиональная гигиена полости рта и удаление зубных отложений (воздушно-абразивная и ультразвуковая чистка)",
 		category: "hygiene",
 		defaultDurationMinutes: 60,
 		materials: [
@@ -215,7 +215,7 @@ export const STANDARD_PROCEDURE_BOM_MAPS: Record<string, ProcedureBomMap> = {
 			},
 			{
 				sku: "MAT-PAST-01",
-				nameRu: "Полировочная паста для финишной обработки (Cleanic Prophy Paste)",
+				nameRu: "Полировочная паста для финишной обработки",
 				category: "Профгигиена",
 				standardQuantity: 1,
 				unitOfMeasure: "dose",
@@ -233,7 +233,7 @@ export const STANDARD_PROCEDURE_BOM_MAPS: Record<string, ProcedureBomMap> = {
 			},
 			{
 				sku: "MAT-OPTR-01",
-				nameRu: "Роторасширитель эластичный OptraGate (Ivoclar Vivadent)",
+				nameRu: "Роторасширитель эластичный мягкий",
 				category: "Изоляция",
 				standardQuantity: 1,
 				unitOfMeasure: "pcs",
@@ -252,7 +252,7 @@ export const STANDARD_PROCEDURE_BOM_MAPS: Record<string, ProcedureBomMap> = {
 		materials: [
 			{
 				sku: "MAT-CORD-01",
-				nameRu: "Ретракционная нить пропитанная гемостатиком (Ultrapak №00/0)",
+				nameRu: "Ретракционная нить с гемостатической пропиткой (№ 00/0)",
 				category: "Ортопедия",
 				standardQuantity: 20,
 				unitOfMeasure: "cm",
@@ -261,7 +261,7 @@ export const STANDARD_PROCEDURE_BOM_MAPS: Record<string, ProcedureBomMap> = {
 			},
 			{
 				sku: "MAT-IMPR-01",
-				nameRu: "А-силиконовая оттискная масса корригирующий слой (Honigum/Express)",
+				nameRu: "А-силиконовая оттискная масса (корригирующий слой)",
 				category: "Ортопедия",
 				standardQuantity: 1,
 				unitOfMeasure: "dose",
@@ -270,7 +270,7 @@ export const STANDARD_PROCEDURE_BOM_MAPS: Record<string, ProcedureBomMap> = {
 			},
 			{
 				sku: "MAT-TCEM-01",
-				nameRu: "Безэвгенольный цемент для временной фиксации (Temp-Bond NE)",
+				nameRu: "Безэвгенольный цемент для временной фиксации",
 				category: "Ортопедия",
 				standardQuantity: 1,
 				unitOfMeasure: "dose",
@@ -283,13 +283,13 @@ export const STANDARD_PROCEDURE_BOM_MAPS: Record<string, ProcedureBomMap> = {
 	// 7. A16.07.082 — Шинирование подвижных зубов (Пародонтология)
 	"A16.07.082": {
 		code804n: "A16.07.082",
-		procedureTitleRu: "Шинирование зубов при заболеваниях пародонта (стекловолокно Ribbond)",
+		procedureTitleRu: "Шинирование зубов при заболеваниях пародонта (стекловолоконная лента)",
 		category: "perio",
 		defaultDurationMinutes: 60,
 		materials: [
 			{
 				sku: "MAT-RIBB-01",
-				nameRu: "Стекловолоконная биосовместимая лента (Ribbond THM 2mm / GrandTEC)",
+				nameRu: "Стекловолоконная биосовместимая лента (2 мм)",
 				category: "Пародонтология",
 				standardQuantity: 10,
 				unitOfMeasure: "cm",
@@ -298,7 +298,7 @@ export const STANDARD_PROCEDURE_BOM_MAPS: Record<string, ProcedureBomMap> = {
 			},
 			{
 				sku: "MAT-FLOW-01",
-				nameRu: "Текучий светоотверждаемый нанокомпозит (Filtek Supreme Flowable, 0.5г)",
+				nameRu: "Текучий светоотверждаемый нанокомпозит (0,5 г)",
 				category: "Пломбировочные материалы",
 				standardQuantity: 0.5,
 				unitOfMeasure: "gram",
@@ -320,13 +320,13 @@ export const STANDARD_PROCEDURE_BOM_MAPS: Record<string, ProcedureBomMap> = {
 	// 8. A16.07.050 — Профессиональное отбеливание зубов (Клиническое отбеливание)
 	"A16.07.050": {
 		code804n: "A16.07.050",
-		procedureTitleRu: "Профессиональное клиническое отбеливание зубов (Zoom / Opalescence Boost)",
+		procedureTitleRu: "Профессиональное клиническое отбеливание зубов",
 		category: "whitening",
 		defaultDurationMinutes: 90,
 		materials: [
 			{
 				sku: "MAT-DAM-01",
-				nameRu: "Жидкий коффердам светоотверждаемый светонепроницаемый (Liquid Dam)",
+				nameRu: "Жидкий коффердам светоотверждаемый",
 				category: "Отбеливание",
 				standardQuantity: 1,
 				unitOfMeasure: "pcs",
@@ -335,7 +335,7 @@ export const STANDARD_PROCEDURE_BOM_MAPS: Record<string, ProcedureBomMap> = {
 			},
 			{
 				sku: "MAT-BLEACH-01",
-				nameRu: "Гель для клинического отбеливания перекись водорода 38% (Opalescence Boost)",
+				nameRu: "Гель для клинического отбеливания (перекись водорода 38%)",
 				category: "Отбеливание",
 				standardQuantity: 1,
 				unitOfMeasure: "dose",
@@ -344,7 +344,7 @@ export const STANDARD_PROCEDURE_BOM_MAPS: Record<string, ProcedureBomMap> = {
 			},
 			{
 				sku: "MAT-OPTR-01",
-				nameRu: "Роторасширитель эластичный OptraGate (Ivoclar Vivadent)",
+				nameRu: "Роторасширитель эластичный мягкий",
 				category: "Изоляция",
 				standardQuantity: 1,
 				unitOfMeasure: "pcs",
@@ -372,7 +372,7 @@ export const STANDARD_PROCEDURE_BOM_MAPS: Record<string, ProcedureBomMap> = {
 			},
 			{
 				sku: "MAT-SCALP-01",
-				nameRu: "Лезвие скальпеля хирургическое стерильное № 15C Swann-Morton",
+				nameRu: "Лезвие скальпеля хирургическое стерильное № 15C",
 				category: "Хирургия",
 				standardQuantity: 1,
 				unitOfMeasure: "pcs",
@@ -390,7 +390,7 @@ export const STANDARD_PROCEDURE_BOM_MAPS: Record<string, ProcedureBomMap> = {
 			},
 			{
 				sku: "MAT-HEMO-01",
-				nameRu: "Гемостатическая антисептическая губка с хлоргексидином (Альвостаз)",
+				nameRu: "Гемостатическая антисептическая губка с хлоргексидином",
 				category: "Хирургия",
 				standardQuantity: 1,
 				unitOfMeasure: "pcs",
@@ -409,7 +409,7 @@ export const STANDARD_PROCEDURE_BOM_MAPS: Record<string, ProcedureBomMap> = {
 		materials: [
 			{
 				sku: "MAT-SEAL-01",
-				nameRu: "Эпоксидный силер для постоянной обтурации (AH Plus Jet, 0.2г)",
+				nameRu: "Эпоксидный силер для постоянной обтурации (0,2 г)",
 				category: "Эндодонтия",
 				standardQuantity: 1,
 				unitOfMeasure: "dose",
@@ -446,7 +446,7 @@ export const STANDARD_PROCEDURE_BOM_MAPS: Record<string, ProcedureBomMap> = {
 		materials: [
 			{
 				sku: "MAT-ANES-01",
-				nameRu: "Анестетик артикаиновый (Ультракаин Д-С 1:200 000, 1.7 мл)",
+				nameRu: "Анестетик артикаин 4% с эпинефрином 1:200 000 (1,7 мл)",
 				category: "Анестезия",
 				standardQuantity: 1,
 				unitOfMeasure: "carpule",
@@ -510,7 +510,7 @@ export const STANDARD_PROCEDURE_BOM_MAPS: Record<string, ProcedureBomMap> = {
 			},
 			{
 				sku: "MAT-ANES-02",
-				nameRu: "Анестетик артикаиновый 4% с эпинефрином 1:100 000 (Ультракаин Д-С Форте, 2 карпулы)",
+				nameRu: "Анестетик артикаин 4% с эпинефрином 1:100 000 (2 карпулы)",
 				category: "Анестезия",
 				standardQuantity: 2,
 				unitOfMeasure: "carpule",
@@ -556,7 +556,7 @@ export const STANDARD_PROCEDURE_BOM_MAPS: Record<string, ProcedureBomMap> = {
 			},
 			{
 				sku: "MAT-ANES-02",
-				nameRu: "Анестетик артикаиновый 4% с эпинефрином 1:100 000 (Ультракаин Д-С Форте, 2 карпулы)",
+				nameRu: "Анестетик артикаин 4% с эпинефрином 1:100 000 (2 карпулы)",
 				category: "Анестезия",
 				standardQuantity: 2,
 				unitOfMeasure: "carpule",

@@ -58,15 +58,17 @@ describe("CSV & 1C CommerceML Exports", () => {
 		const csv = exportInventoryToCsv(sampleDoc);
 		assert.ok(csv.startsWith("\uFEFF"));
 		assert.ok(csv.includes("№ п/п;Артикул;Наименование ТМЦ"));
-		assert.ok(csv.includes("Ультракаин Д-С Форте"));
-		assert.ok(csv.includes("Септанест с адреналином"));
+		assert.ok(csv.includes("Артикаин 4% с эпинефрином 1:100 000 (100 карпул/уп)"));
+		assert.ok(csv.includes("Артикаин 4% с адреналином 1:100 000 (50 карпул)"));
+		assert.equal(/Ультракаин|Септанест|Filtek/i.test(csv), false);
 	});
 
 	it("Экспортирует сличительную ведомость в CSV (только расхождения)", () => {
 		const csv = exportDiscrepanciesCsv(sampleDoc);
 		assert.ok(csv.startsWith("\uFEFF"));
 		assert.ok(csv.includes("Излишек (кол-во);Излишек (руб);Недостача (кол-во);Недостача (руб)"));
-		assert.ok(csv.includes("Filtek"));
+		assert.ok(csv.includes("Микрогибридный композит, шприц 4 г, оттенок A2"));
+		assert.equal(/Filtek/i.test(csv), false);
 	});
 
 	it("Экспортирует данные в XML-схему 1C CommerceML 2.09", () => {

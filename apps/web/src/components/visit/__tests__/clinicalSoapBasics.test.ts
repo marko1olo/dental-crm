@@ -54,7 +54,8 @@ describe("Clinical SOAP Diary & Medical Card Basics (clinicalSoapBasics)", () =>
 			assert.ok(ane, "ANESTHESIA_QUICK_PRESETS[0] must exist");
 			const updated = appendAnesthesiaToSoap(baseState, ane.textToInsert);
 
-			assert.match(updated.treatmentDescription, /Анестезия: Ультракаин Д-С/i);
+			assert.match(updated.treatmentDescription, /Анестезия: Артикаин 4% с эпинефрином 1:200 000/i);
+			assert.equal(/Ультракаин|Септанест|Убистезин|Скандонест/i.test(updated.treatmentDescription), false);
 			assert.match(updated.treatmentDescription, /Осмотр\./i);
 
 			// Calling again should not duplicate

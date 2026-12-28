@@ -69,7 +69,7 @@ export function GuestLabPortalTechnicalDetails({
 					}}
 				>
 					<span className="guest-portal-field-label" style={{ display: "flex", alignItems: "center", gap: "4px" }}>
-						<Clock size={14} /> Срок сдачи (дедлайн):
+						<Clock size={14} /> Срок сдачи:
 					</span>
 					<span
 						className="guest-portal-field-value"

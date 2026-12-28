@@ -82,44 +82,44 @@ export type AnestheticDrug = StatutoryAnestheticDrug;
 
 export const statutoryAnestheticDrugLabels: Record<StatutoryAnestheticDrug, { name: string; activeSubstance: string; carpuleVolumeMl: number; vasoconstrictor: string }> = {
 	septanest_1_100000: {
-		name: "Септанест с адреналином 1:100000",
+		name: "Артикаин 4% с адреналином 1:100 000",
 		activeSubstance: "Артикаина гидрохлорид 40 мг/мл (4%)",
 		carpuleVolumeMl: 1.7,
 		vasoconstrictor: "Эпинефрин 1:100000 (10 мкг/мл)",
 	},
 	septanest_1_200000: {
-		name: "Септанест с адреналином 1:200000",
+		name: "Артикаин 4% с адреналином 1:200 000",
 		activeSubstance: "Артикаина гидрохлорид 40 мг/мл (4%)",
 		carpuleVolumeMl: 1.7,
 		vasoconstrictor: "Эпинефрин 1:200000 (5 мкг/мл)",
 	},
 
 	ultracain_ds_forte: {
-		name: "Ультракаин Д-С форте 1:100000",
+		name: "Артикаин 4% с эпинефрином 1:100 000 (усиленный)",
 		activeSubstance: "Артикаина гидрохлорид 40 мг/мл (4%)",
 		carpuleVolumeMl: 1.7,
 		vasoconstrictor: "Эпинефрин 1:100000 (10 мкг/мл)",
 	},
 	ultracain_ds: {
-		name: "Ультракаин Д-С 1:200000",
+		name: "Артикаин 4% с эпинефрином 1:200 000 (стандарт)",
 		activeSubstance: "Артикаина гидрохлорид 40 мг/мл (4%)",
 		carpuleVolumeMl: 1.7,
 		vasoconstrictor: "Эпинефрин 1:200000 (5 мкг/мл)",
 	},
 	ubistesin_forte: {
-		name: "Убистезин форте 1:100000",
+		name: "Артикаин 4% с эпинефрином 1:100 000",
 		activeSubstance: "Артикаина гидрохлорид 40 мг/мл (4%)",
 		carpuleVolumeMl: 1.7,
 		vasoconstrictor: "Эпинефрин 1:100000 (10 мкг/мл)",
 	},
 	ubistesin: {
-		name: "Убистезин 1:200000",
+		name: "Артикаин 4% с эпинефрином 1:200 000",
 		activeSubstance: "Артикаина гидрохлорид 40 мг/мл (4%)",
 		carpuleVolumeMl: 1.7,
 		vasoconstrictor: "Эпинефрин 1:200000 (5 мкг/мл)",
 	},
 	scandonest_3_plain: {
-		name: "Скандонест 3% (без вазоконстриктора)",
+		name: "Мепивакаин 3% без вазоконстриктора",
 		activeSubstance: "Мепивакаина гидрохлорид 30 мг/мл (3%)",
 		carpuleVolumeMl: 1.8,
 		vasoconstrictor: "Без вазоконстриктора (кардио-безопасный)",
@@ -131,7 +131,7 @@ export const statutoryAnestheticDrugLabels: Record<StatutoryAnestheticDrug, { na
 		vasoconstrictor: "Эпинефрин 1:100000",
 	},
 	articaine_inibsa: {
-		name: "Артикаин Инибса 1:100000",
+		name: "Артикаин 4% с эпинефрином 1:100 000 (карпула 1,7 мл)",
 		activeSubstance: "Артикаина гидрохлорид 40 мг/мл (4%)",
 		carpuleVolumeMl: 1.7,
 		vasoconstrictor: "Эпинефрин 1:100000 (10 мкг/мл)",

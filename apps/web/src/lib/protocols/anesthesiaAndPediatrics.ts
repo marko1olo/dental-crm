@@ -22,11 +22,11 @@ export interface AnesthesiaQuickPreset {
 export const ANESTHESIA_QUICK_PRESETS: readonly AnesthesiaQuickPreset[] = [
 	{
 		id: "ultracain_ds",
-		label: "Ультракаин Д-С",
+		label: "Артикаин 1:200 000",
 		subLabel: "1.7 мл · 1:200 000",
 		volume: "1.7 мл",
 		textToInsert:
-			"Анестезия: Ультракаин Д-С (Артикаин 4% с эпинефрином 1:200 000) 1.7 мл.",
+			"Анестезия: Артикаин 4% с эпинефрином 1:200 000, 1.7 мл.",
 		isAdrenalineFree: false,
 		containsSulfites: true,
 		cardioSafe: false,
@@ -34,11 +34,11 @@ export const ANESTHESIA_QUICK_PRESETS: readonly AnesthesiaQuickPreset[] = [
 	},
 	{
 		id: "ultracain_ds_forte",
-		label: "Ультракаин Д-С Форте",
+		label: "Артикаин 1:100 000",
 		subLabel: "1.7 мл · 1:100 000",
 		volume: "1.7 мл",
 		textToInsert:
-			"Анестезия: Ультракаин Д-С Форте (Артикаин 4% с эпинефрином 1:100 000) 1.7 мл.",
+			"Анестезия: Артикаин 4% с эпинефрином 1:100 000, 1.7 мл.",
 		isAdrenalineFree: false,
 		containsSulfites: true,
 		cardioSafe: false,
@@ -46,11 +46,11 @@ export const ANESTHESIA_QUICK_PRESETS: readonly AnesthesiaQuickPreset[] = [
 	},
 	{
 		id: "septanest",
-		label: "Септанест",
+		label: "Артикаин 4% (адреналин 1:100 000)",
 		subLabel: "1.7 мл · 1:100 000",
 		volume: "1.7 мл",
 		textToInsert:
-			"Анестезия: Септанест (Артикаин 4% с адреналином 1:100 000) 1.7 мл.",
+			"Анестезия: Артикаин 4% с адреналином 1:100 000, 1.7 мл.",
 		isAdrenalineFree: false,
 		containsSulfites: true,
 		cardioSafe: false,
@@ -58,11 +58,11 @@ export const ANESTHESIA_QUICK_PRESETS: readonly AnesthesiaQuickPreset[] = [
 	},
 	{
 		id: "scandonest",
-		label: "Скандонест 3%",
+		label: "Мепивакаин 3%",
 		subLabel: "1.7 мл · без адреналина",
 		volume: "1.7 мл",
 		textToInsert:
-			"Анестезия: Скандонест 3% (Мепивакаин 3% без адреналина/вазоконстриктора) 1.7 мл.",
+			"Анестезия: Мепивакаин 3% без адреналина и вазоконстриктора, 1.7 мл.",
 		isAdrenalineFree: true,
 		containsSulfites: false,
 		cardioSafe: true,
@@ -143,8 +143,8 @@ export const CARPULE_ANESTHESIA_PRESETS: readonly CarpuleAnesthesiaPreset[] = [
 	},
 	{
 		key: "scandonest_mepivacaine_3",
-		title: "Мепивакаин (Скандонест) 3% без вазоконстриктора",
-		shortLabel: "Скандонест 3% (без адреналина)",
+		title: "Мепивакаин 3% без вазоконстриктора",
+		shortLabel: "Мепивакаин 3% (без адреналина)",
 		description: "Для гипертоников, ССЗ, глаукомы, аллергии на сульфиты, беременных",
 		text: "Анестезия инфильтрационная/проводниковая (Мепивакаин 3% без вазоконстриктора, 1.7 мл). Препарат выбора при сопутствующей кардиоваскулярной патологии и гипертонии. Обезболивание адекватное.",
 		hasAdrenaline: false,
@@ -206,7 +206,7 @@ export function evaluateAnesthesiaRisk(
 	const isWarningTriggered = hasHypertensionRisk && detectedAnestheticWithAdrenaline;
 
 	const warningMessage = isWarningTriggered
-		? "Внимание: У пациента в анамнезе зафиксирована гипертония / риск ССЗ. Применение анестетика с адреналином требует осторожности (макс. 0.04 мг адреналина / 2 карпулы). Рекомендуется Мепивакаин (Скандонест) 3% без вазоконстриктора."
+		? "Внимание: у пациента в анамнезе зафиксирована гипертония или сердечно-сосудистый риск. Применение анестетика с адреналином требует осторожности (максимум 0,04 мг адреналина / 2 карпулы). Рассмотрите мепивакаин 3% без вазоконстриктора."
 		: undefined;
 
 	return {

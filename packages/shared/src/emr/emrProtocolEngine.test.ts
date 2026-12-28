@@ -63,7 +63,8 @@ describe("Shared EMR Protocol Engine — FDI & Cavity Morphology", () => {
 
 	it("verifies statutory drug and cavity class labels mapping", () => {
 		assert.ok(Object.keys(statutoryAnestheticDrugLabels).length >= 4);
-		assert.ok(statutoryAnestheticDrugLabels.septanest_1_100000.name.includes("Септанест"));
+		assert.ok(statutoryAnestheticDrugLabels.septanest_1_100000.name.includes("Артикаин 4%"));
+		assert.equal(/Септанест|Ультракаин|Убистезин|Скандонест|Инибса/i.test(JSON.stringify(statutoryAnestheticDrugLabels)), false);
 		assert.ok(anestheticDrugLabels.septanest_1_100000.activeSubstance.includes("Артикаин"));
 		assert.equal(blackCavityClassLabels.class_I, "Класс I по Блэку (фиссуры, естественные ямки жевательных зубов)");
 		assert.equal(blackCavityClassLabels.class_II, "Класс II по Блэку (апроксимальные/контактные поверхности моляров и премоляров)");
@@ -89,9 +90,10 @@ describe("Shared EMR Protocol Engine — SOAP Diary Synthesis", () => {
 		assert.ok(diary.procedureProtocol.includes("коффердам"));
 		assert.ok(diary.procedureProtocol.includes("Адгезивный"));
 		assert.match(diary.procedureProtocol, /37%/);
-		assert.match(diary.procedureProtocol, /OptiBond/i);
-		assert.match(diary.procedureProtocol, /Filtek|Estelite/i);
-		assert.ok(diary.appliedMaterials!.includes("Septanest"));
+		assert.match(diary.procedureProtocol, /адгезивной системы/i);
+		assert.match(diary.procedureProtocol, /наногибридного светоотверждаемого композита/i);
+		assert.ok(diary.appliedMaterials!.includes("артикаин 4%"));
+		assert.equal(/Septanest|Септанест|OptiBond|Filtek|Estelite|Clinpro|Enhance|Sof-Lex|Bausch/i.test(diary.procedureProtocol + diary.appliedMaterials!), false);
 		assert.equal(diary.percussionVertical, "negative");
 		assert.equal(diary.thermalTestResponse, "transient_pain");
 	});
@@ -108,8 +110,8 @@ describe("Shared EMR Protocol Engine — SOAP Diary Synthesis", () => {
 		assert.strictEqual(diary.assessmentIcd10Code, "K02.1");
 		assert.match(diary.procedureProtocol, /коффердам/i);
 		assert.match(diary.procedureProtocol, /37%/);
-		assert.match(diary.procedureProtocol, /OptiBond/i);
-		assert.match(diary.procedureProtocol, /Filtek|Estelite/i);
+		assert.match(diary.procedureProtocol, /адгезивной системы/i);
+		assert.match(diary.procedureProtocol, /наногибридного светоотверждаемого композита/i);
 	});
 
 	it("synthesizes endodontic SOAP diary with rubber dam and apex locator for Pulpitis (K04.0)", () => {
@@ -141,9 +143,10 @@ describe("Shared EMR Protocol Engine — SOAP Diary Synthesis", () => {
 		assert.strictEqual(diary.assessmentIcd10Code, "K04.0");
 		assert.match(diary.procedureProtocol, /апекслокатор/i);
 		assert.match(diary.procedureProtocol, /RVG/i);
-		assert.match(diary.procedureProtocol, /WaveOne|ProTaper/i);
+		assert.match(diary.procedureProtocol, /никель-титановыми машинными/i);
 		assert.match(diary.procedureProtocol, /3% NaOCl/i);
-		assert.match(diary.procedureProtocol, /AH Plus/i);
+		assert.match(diary.procedureProtocol, /эпоксидным силером/i);
+		assert.equal(/WaveOne|ProTaper|AH Plus|Septanest|Септанест/i.test(diary.procedureProtocol), false);
 	});
 
 	it("synthesizes surgical extraction protocol for K08.1", () => {
