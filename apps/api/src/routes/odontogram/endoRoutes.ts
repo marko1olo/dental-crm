@@ -381,6 +381,7 @@ export function registerEndoRoutes(app: FastifyInstance): void {
 				patientId: params.patientId || "unknown",
 				action: "ACCESS_DENIED_ENDO_WRITE",
 				diagnosis: "Попытка анонимной записи эндодонтических данных (152-ФЗ)",
+				tx,
 			});
 			return reply.code(403).send({
 				error: "PermissionDenied",
@@ -401,6 +402,7 @@ export function registerEndoRoutes(app: FastifyInstance): void {
 				patientId: params.patientId || "unknown",
 				action: "ACCESS_DENIED_ENDO_WRITE",
 				diagnosis: "Попытка записи эндодонтических данных неклиническим персоналом",
+				tx,
 			});
 			return reply.code(403).send({
 				error: "PermissionDenied",

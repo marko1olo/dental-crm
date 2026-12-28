@@ -45,6 +45,18 @@ import {
 
 const idParamSchema = z.object({ id: z.string().uuid() }).strict();
 
+class RevenueAutopilotRouteError extends Error {
+	readonly statusCode: number;
+	readonly payload: Record<string, unknown>;
+
+	constructor(statusCode: number, payload: Record<string, unknown>) {
+		super(typeof payload.message === "string" ? payload.message : "Revenue autopilot mutation rejected");
+		this.name = "RevenueAutopilotRouteError";
+		this.statusCode = statusCode;
+		this.payload = payload;
+	}
+}
+
 const sequencesQuerySchema = z
 	.object({
 		status: autopilotSequenceStatusSchema.optional(),
@@ -322,6 +334,13 @@ export async function registerRevenueAutopilotRoutes(
 		idempotency: "optional_header",
 		paramsSchema: idParamSchema,
 		bodySchema: acknowledgeAlertBodySchema,
+		onHandlerError: async (err, reply) => {
+			if (err instanceof RevenueAutopilotRouteError) {
+				await reply.code(err.statusCode).send(err.payload);
+				return true;
+			}
+			return false;
+		},
 		handler: async ({ tx, principal, organizationId, params, body, reply }) => {
 			if (isMarketerRole(principal.role)) {
 				return reply.code(403).send({
@@ -364,6 +383,21 @@ export async function registerRevenueAutopilotRoutes(
 					message: "Действие с согласием на рассылки доступно только для оповещений об отписке.",
 				});
 			}
+			const updated = await acknowledgeProactiveClinicalAlertInTx(
+				tx,
+				organizationId,
+				params.id,
+				principal.userId ?? null,
+				{ allowedDomains: PATIENT_REPLY_ALERT_DOMAINS },
+			);
+			if (!updated) {
+				throw new RevenueAutopilotRouteError(404, {
+					success: false,
+					error: "NotFound",
+					message: "Оповещение об ответе пациента не найдено.",
+				});
+			}
+
 			if (resolution === "confirm_opt_out" && existingAlert.patientId) {
 				await revokePatientChannelConsents(tx, {
 					organizationId,
@@ -399,21 +433,6 @@ export async function registerRevenueAutopilotRoutes(
 							eq(patientCommunicationConsents.source, "inbound_stop_decisions"),
 						),
 					);
-			}
-
-			const updated = await acknowledgeProactiveClinicalAlertInTx(
-				tx,
-				organizationId,
-				params.id,
-				principal.userId ?? null,
-				{ allowedDomains: PATIENT_REPLY_ALERT_DOMAINS },
-			);
-			if (!updated) {
-				return reply.code(404).send({
-					success: false,
-					error: "NotFound",
-					message: "Оповещение об ответе пациента не найдено.",
-				});
 			}
 			return {
 				success: true,

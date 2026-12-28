@@ -47,6 +47,26 @@ function buildLeadUpdatePayload(
 
 const leadIdParamsSchema = z.object({ id: z.string().uuid() }).strict();
 
+class LeadRouteError extends Error {
+	readonly statusCode: number;
+	readonly payload: Record<string, unknown>;
+
+	constructor(statusCode: number, payload: Record<string, unknown>) {
+		super(typeof payload.message === "string" ? payload.message : typeof payload.error === "string" ? payload.error : "Lead mutation rejected");
+		this.name = "LeadRouteError";
+		this.statusCode = statusCode;
+		this.payload = payload;
+	}
+}
+
+async function handleLeadRouteError(err: unknown, reply: FastifyReply): Promise<boolean> {
+	if (err instanceof LeadRouteError) {
+		await reply.code(err.statusCode).send(err.payload);
+		return true;
+	}
+	return false;
+}
+
 async function applyLeadUpdate(params: {
 	tx: TenantDb;
 	principal: VerifiedPrincipal;
@@ -125,7 +145,7 @@ async function applyLeadUpdate(params: {
 		.where(and(eq(crmLeads.id, id), eq(crmLeads.organizationId, organizationId)))
 		.returning();
 
-	if (!lead) return reply.code(404).send({ error: "LeadNotFound" });
+	if (!lead) throw new LeadRouteError(404, { error: "LeadNotFound" });
 	const serializedLead = serializeLeadRow(lead);
 	onTenantTxCommit(() => {
 		wsBroker.broadcastToOrganization(organizationId, {
@@ -175,6 +195,7 @@ export function registerLeadCrudRoutes(app: FastifyInstance): void {
 		permission: leadMutationPermission,
 		authOptions: leadAuthOptions,
 		idempotency: "optional_header",
+		onHandlerError: handleLeadRouteError,
 		execute: async ({
 			tx,
 			principal,
@@ -226,6 +247,7 @@ export function registerLeadCrudRoutes(app: FastifyInstance): void {
 		permission: leadMutationPermission,
 		authOptions: leadAuthOptions,
 		idempotency: "optional_header",
+		onHandlerError: handleLeadRouteError,
 		execute: async ({
 			tx,
 			organizationId,
@@ -261,7 +283,7 @@ export function registerLeadCrudRoutes(app: FastifyInstance): void {
 				)
 				.returning();
 
-			if (!lead) return reply.code(404).send({ error: "LeadNotFound" });
+			if (!lead) throw new LeadRouteError(404, { error: "LeadNotFound" });
 			onTenantTxCommit(() => {
 				wsBroker.broadcastToOrganization(organizationId, {
 					type: "LEAD_DELETED",

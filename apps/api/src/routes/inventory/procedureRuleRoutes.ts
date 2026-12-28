@@ -4,7 +4,7 @@ import {
 	toExactKopecks,
 } from "@dental/shared";
 import { and, eq, inArray } from "drizzle-orm";
-import type { FastifyInstance, FastifyPluginAsync } from "fastify";
+import type { FastifyInstance, FastifyPluginAsync, FastifyReply } from "fastify";
 import { z } from "zod";
 import { defineTenantMutation, defineTenantQuery } from "../../core/routeFactories.js";
 
@@ -66,6 +66,29 @@ const INVENTORY_READ_AUTH = {
 const INVENTORY_WRITE_AUTH = {
 	allowClinicTokenWithoutStaff: true,
 } as const;
+
+class ProcedureRuleRouteError extends Error {
+	readonly statusCode: number;
+	readonly payload: Record<string, unknown>;
+
+	constructor(statusCode: number, payload: Record<string, unknown>) {
+		super(typeof payload.message === "string" ? payload.message : typeof payload.error === "string" ? payload.error : "Procedure rule mutation rejected");
+		this.name = "ProcedureRuleRouteError";
+		this.statusCode = statusCode;
+		this.payload = payload;
+	}
+}
+
+async function handleProcedureRuleRouteError(
+	err: unknown,
+	reply: FastifyReply,
+): Promise<boolean> {
+	if (err instanceof ProcedureRuleRouteError) {
+		await reply.code(err.statusCode).send(err.payload);
+		return true;
+	}
+	return false;
+}
 
 export const procedureRuleRoutes: FastifyPluginAsync = async (
 	server: FastifyInstance,
@@ -328,6 +351,7 @@ export const procedureRuleRoutes: FastifyPluginAsync = async (
 		permission: "inventory.write",
 		authOptions: INVENTORY_WRITE_AUTH,
 		idempotency: "optional_header",
+		onHandlerError: handleProcedureRuleRouteError,
 		handler: async ({ tx, organizationId: resolvedOrgId, request, reply }) => {
 			const parsedParams = orgUuidParamsSchema.safeParse(request.params ?? {});
 			if (!parsedParams.success) {
@@ -462,7 +486,7 @@ export const procedureRuleRoutes: FastifyPluginAsync = async (
 					)
 					.returning();
 				if (!updated) {
-					return reply.status(500).send({
+					throw new ProcedureRuleRouteError(500, {
 						error: "RuleNotSaved",
 						message:
 							"Правило списания не сохранено: сервер не записал изменение. Повторите; если снова не выйдет — сообщите администратору клиники.",
@@ -486,7 +510,7 @@ export const procedureRuleRoutes: FastifyPluginAsync = async (
 				.returning();
 
 			if (!newRule) {
-				return reply.status(500).send({
+				throw new ProcedureRuleRouteError(500, {
 					error: "RuleNotSaved",
 					message:
 						"Правило списания не создано: сервер не сохранил запись. Повторите; если снова не выйдет — сообщите администратору клиники.",
@@ -503,6 +527,7 @@ export const procedureRuleRoutes: FastifyPluginAsync = async (
 		permission: "inventory.write",
 		authOptions: INVENTORY_WRITE_AUTH,
 		idempotency: "exempt_idempotent_put_or_delete",
+		onHandlerError: handleProcedureRuleRouteError,
 		handler: async ({ tx, organizationId: resolvedOrgId, request, reply }) => {
 			const parsedParams = orgRuleUuidParamsSchema.safeParse(request.params ?? {});
 			if (!parsedParams.success) {
@@ -533,6 +558,21 @@ export const procedureRuleRoutes: FastifyPluginAsync = async (
 				)
 				.limit(1);
 			if (!rule) return reply.status(404).send({ error: "Rule not found" });
+
+			const [deleted] = await tx
+				.delete(procedureMaterialRules)
+				.where(
+					and(
+						eq(procedureMaterialRules.id, ruleId),
+						eq(procedureMaterialRules.organizationId, organizationId),
+					),
+				)
+				.returning({ id: procedureMaterialRules.id });
+
+			if (!deleted) {
+				throw new ProcedureRuleRouteError(404, { error: "Rule not found" });
+			}
+
 			if (rule.serviceId && rule.inventoryItemId) {
 				const [techCard] = await tx
 					.select({ id: procedureTechCards.id })
@@ -555,20 +595,6 @@ export const procedureRuleRoutes: FastifyPluginAsync = async (
 							),
 						);
 				}
-			}
-
-			const [deleted] = await tx
-				.delete(procedureMaterialRules)
-				.where(
-					and(
-						eq(procedureMaterialRules.id, ruleId),
-						eq(procedureMaterialRules.organizationId, organizationId),
-					),
-				)
-				.returning({ id: procedureMaterialRules.id });
-
-			if (!deleted) {
-				return reply.status(404).send({ error: "Rule not found" });
 			}
 			return { success: true };
 		},

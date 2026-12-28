@@ -3,9 +3,9 @@ import assert from "node:assert/strict";
 import Fastify from "fastify";
 import { registerEndoRoutes } from "../../routes/odontogram/endoRoutes.js";
 import { registerStatusRoutes } from "../../routes/odontogram/statusRoutes.js";
-import { dbRaw } from "../../db/client.js";
 import { withTenantReadCtx, withTenantWriteCtx } from "../../db/rls.js";
-import { organizations, patients, toothStates, toothStateHistory } from "../../db/schema.js";
+import { organizations, patients, staffSessions, toothStates, toothStateHistory, users } from "../../db/schema.js";
+import { issueStaffSession } from "../../security/staffSessionService.js";
 import { and, eq } from "drizzle-orm";
 
 describe("Red Team Endo JSONB & Wheeler Persistence [END-03..07]", () => {
@@ -14,38 +14,32 @@ describe("Red Team Endo JSONB & Wheeler Persistence [END-03..07]", () => {
 	const testPatientId = "b2222222-2222-4222-8222-222222222222";
 	const testDoctorId = "c3333333-3333-4333-8333-333333333333";
 	const testToothNumber = 16; // Верхний моляр Wheeler (4 канала: MB1, MB2, DB, P)
+	let doctorAuthHeaders: Record<string, string> = {};
 
 	before(async () => {
-		// Регистрация аутентификационного хука для эмуляции авторизованного врача (152-ФЗ)
-		app.addHook("onRequest", async (req) => {
-			Reflect.set(req, "__denteIdentity", {
-				organizationId: testOrgId,
-				userId: testDoctorId,
-				role: "doctor",
-				verified: true,
-				fullName: "Доктор Эндодонтист",
-			});
-			req.user = {
-				organizationId: testOrgId,
-				role: "doctor",
-				id: testDoctorId,
-				userId: testDoctorId,
-			};
-		});
-
 		registerEndoRoutes(app);
 		registerStatusRoutes(app);
 		await app.ready();
 
-		// Инициализация тестовой организации и пациента в БД
-		await dbRaw.insert(organizations).values({
-			id: testOrgId,
-			name: "Клиника Эндодонтии Red Team",
-			createdAt: new Date(),
-			updatedAt: new Date(),
-		}).onConflictDoNothing();
-
+		// Инициализация тестовой организации, врача и пациента в БД
 		await withTenantWriteCtx(testOrgId, async (tx) => {
+			await tx.insert(organizations).values({
+				id: testOrgId,
+				name: "Клиника Эндодонтии Red Team",
+				createdAt: new Date(),
+				updatedAt: new Date(),
+			}).onConflictDoNothing();
+
+			await tx.insert(users).values({
+				id: testDoctorId,
+				organizationId: testOrgId,
+				fullName: "Доктор Эндодонтист",
+				role: "doctor",
+				isMedicalWorker: true,
+				canSignMedicalRecords: true,
+				isActive: true,
+			}).onConflictDoNothing();
+
 			await tx.insert(patients).values({
 				id: testPatientId,
 				organizationId: testOrgId,
@@ -68,6 +62,20 @@ describe("Red Team Endo JSONB & Wheeler Persistence [END-03..07]", () => {
 				),
 			);
 		});
+
+		const doctorSession = await issueStaffSession({
+			organizationId: testOrgId,
+			user: {
+				id: testDoctorId,
+				fullName: "Доктор Эндодонтист",
+				role: "doctor",
+				isMedicalWorker: true,
+				canSignMedicalRecords: true,
+			},
+		});
+		doctorAuthHeaders = {
+			authorization: `Bearer ${doctorSession.staffToken}`,
+		};
 	});
 
 	after(async () => {
@@ -84,6 +92,12 @@ describe("Red Team Endo JSONB & Wheeler Persistence [END-03..07]", () => {
 					and(
 						eq(toothStateHistory.organizationId, testOrgId),
 						eq(toothStateHistory.patientId, testPatientId),
+					),
+				);
+				await tx.delete(staffSessions).where(
+					and(
+						eq(staffSessions.organizationId, testOrgId),
+						eq(staffSessions.userId, testDoctorId),
 					),
 				);
 			});
@@ -111,6 +125,7 @@ describe("Red Team Endo JSONB & Wheeler Persistence [END-03..07]", () => {
 		const postRes = await app.inject({
 			method: "POST",
 			url: `/api/patients/${testPatientId}/tooth-states/${testToothNumber}/endo`,
+			headers: doctorAuthHeaders,
 			payload,
 		});
 
@@ -125,6 +140,7 @@ describe("Red Team Endo JSONB & Wheeler Persistence [END-03..07]", () => {
 		const getRes = await app.inject({
 			method: "GET",
 			url: `/api/patients/${testPatientId}/tooth-states/${testToothNumber}/endo`,
+			headers: doctorAuthHeaders,
 		});
 
 		assert.equal(getRes.statusCode, 200);
@@ -178,6 +194,7 @@ describe("Red Team Endo JSONB & Wheeler Persistence [END-03..07]", () => {
 		const res = await app.inject({
 			method: "POST",
 			url: "/api/odontogram/status",
+			headers: doctorAuthHeaders,
 			payload: statusPayload,
 		});
 

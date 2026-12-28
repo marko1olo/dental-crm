@@ -6,7 +6,7 @@ import { and, eq } from "drizzle-orm";
 import { registerOdontogramRoutes } from "../../routes/odontogram.js";
 import { authTokenSecret } from "../../security/authSecret.js";
 import { signToken } from "../../utils/cryptoHelper.js";
-import { db } from "../../db/client.js";
+import { withTenantWriteCtx } from "../../db/rls.js";
 import { organizations, patients, toothStates, idempotencyKeys } from "../../db/schema.js";
 
 describe("RED TEAM INQUISITION: Endodontics & Canal Working Length Integrity", () => {
@@ -23,49 +23,55 @@ describe("RED TEAM INQUISITION: Endodontics & Canal Working Length Integrity", (
 	);
 
 	before(async () => {
-		await db.insert(organizations).values({
-			id: orgId,
-			name: "Test Org Endo Inquisition",
-			createdAt: new Date(),
-			updatedAt: new Date(),
-		}).onConflictDoNothing();
+		await withTenantWriteCtx(orgId, async (tx) => {
+			await tx.insert(organizations).values({
+				id: orgId,
+				name: "Test Org Endo Inquisition",
+				createdAt: new Date(),
+				updatedAt: new Date(),
+			}).onConflictDoNothing();
 
-		await db.insert(patients).values({
-			id: testPatientId,
-			organizationId: orgId,
-			fullName: "Тестовый Пациент Эндо",
-			phone: "+79991234567",
-			birthDate: "1990-01-01",
-			createdAt: new Date(),
-			updatedAt: new Date(),
-		}).onConflictDoNothing();
+			await tx.insert(patients).values({
+				id: testPatientId,
+				organizationId: orgId,
+				fullName: "Тестовый Пациент Эндо",
+				phone: "+79991234567",
+				birthDate: "1990-01-01",
+				createdAt: new Date(),
+				updatedAt: new Date(),
+			}).onConflictDoNothing();
 
-		await db.delete(toothStates).where(
-			and(
-				eq(toothStates.organizationId, orgId),
-				eq(toothStates.patientId, testPatientId),
-			),
-		);
-	});
-
-	after(async () => {
-		try {
-			await db.delete(toothStates).where(
+			await tx.delete(toothStates).where(
 				and(
 					eq(toothStates.organizationId, orgId),
 					eq(toothStates.patientId, testPatientId),
 				),
 			);
-			await db.delete(idempotencyKeys).where(
-				eq(idempotencyKeys.clinicId, orgId),
-			);
-			await db.delete(patients).where(
-				and(
-					eq(patients.organizationId, orgId),
-					eq(patients.id, testPatientId),
-				),
-			);
-		} catch { /* safe */ }
+		});
+	});
+
+	after(async () => {
+		try {
+			await withTenantWriteCtx(orgId, async (tx) => {
+				await tx.delete(toothStates).where(
+					and(
+						eq(toothStates.organizationId, orgId),
+						eq(toothStates.patientId, testPatientId),
+					),
+				);
+				await tx.delete(idempotencyKeys).where(
+					eq(idempotencyKeys.clinicId, orgId),
+				);
+				await tx.delete(patients).where(
+					and(
+						eq(patients.organizationId, orgId),
+						eq(patients.id, testPatientId),
+					),
+				);
+			});
+		} catch (cleanupErr) {
+			console.warn("endoRoutesInquisition cleanup warning:", cleanupErr);
+		}
 	});
 
 	it("1. 152-FZ Security Guard: Marketer attempting GET /endo is blocked with 403 Forbidden", async () => {
