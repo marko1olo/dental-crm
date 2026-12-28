@@ -36,10 +36,13 @@ describe("Audit Write-Off Act Generation for Expired Lots", () => {
 		const act = generateAuditWriteoffActFromInventory(sampleDoc);
 		assert.ok(act.actNumber.includes("АКТ-СПИС"));
 		assert.ok(act.items.length >= 2);
+		assert.equal(act.reasonRu.includes("FEFO"), false);
+		assert.ok(act.reasonRu.toLowerCase().includes("контроль сроков годности"));
 
 		for (const item of act.items) {
 			assert.ok(item.totalCostKopecks > 0);
 			assert.ok(item.defectDescriptionRu.includes("Истек срок годности"));
+			assert.equal(item.defectDescriptionRu.includes("FEFO"), false);
 		}
 
 		assert.equal(

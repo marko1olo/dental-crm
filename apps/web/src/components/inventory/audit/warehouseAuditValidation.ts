@@ -71,7 +71,7 @@ export function generateAuditWriteoffActFromInventory(
 			okeiCode: it.okeiCode, batchNumber: it.batchNumber, expiryDate: it.expiryDate,
 			quantity: qty, unitCostKopecks: it.unitCostKopecks, totalCostKopecks: lineCost,
 			totalCostRubles: kopecksToRubles(lineCost),
-			defectDescriptionRu: `Истек срок годности (${it.expiryDate}), выбытие по FEFO аудиту`,
+			defectDescriptionRu: `Истек срок годности (${it.expiryDate}), выбытие по контролю сроков годности`,
 		};
 	});
 
@@ -81,7 +81,7 @@ export function generateAuditWriteoffActFromInventory(
 		inventoryDocNumber: doc.documentNumber, organizationNameRu: doc.organizationNameRu,
 		organizationOkpo: doc.organizationOkpo, organizationInn: doc.organizationInn,
 		warehouseNameRu: doc.warehouseNameRu, molFullName: doc.molFullName, molPosition: doc.molPosition,
-		reasonRu: customReason || "Истечение гарантированного срока годности материалов (FEFO контроль)",
+		reasonRu: customReason || "Списание просроченной партии (контроль сроков годности)",
 		commission: doc.commission, items, totalQuantity, totalCostKopecks,
 		totalCostRubles: kopecksToRubles(totalCostKopecks),
 	};

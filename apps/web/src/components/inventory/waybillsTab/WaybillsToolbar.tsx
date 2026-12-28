@@ -44,7 +44,7 @@ export const WaybillsToolbar: React.FC<WaybillsToolbarProps> = ({
 					leftIcon={<Zap strokeWidth={1.75} />}
 					onClick={onOpenExpress}
 					data-testid="btn-express-waybill"
-					title="Быстрое оприходование накладной по 4 параметрам: Поставщик, Номер, Дата, Сумма"
+					title="Быстрый приём накладной: поставщик, номер, дата и сумма"
 				>
 					Экспресс-приход
 				</DenteButton>
@@ -56,7 +56,7 @@ export const WaybillsToolbar: React.FC<WaybillsToolbarProps> = ({
 					onClick={onStartCreateNew}
 					data-testid="btn-create-waybill"
 				>
-					Оприходовать накладную
+					Принять накладную
 				</DenteButton>
 			</div>
 		</div>

@@ -30,7 +30,7 @@ export const WaybillsListTable: React.FC<WaybillsListTableProps> = ({
 								}
 								description={
 									totalWaybillsCount === 0
-										? "В боевом режиме остатки и серии формируются на основании приходных накладных."
+										? "Остатки и серии появятся после приёма первой приходной накладной."
 										: "Попробуйте изменить поисковый запрос."
 								}
 							>
@@ -43,7 +43,7 @@ export const WaybillsListTable: React.FC<WaybillsListTableProps> = ({
 										onClick={onStartCreateNew}
 										data-testid="btn-empty-create-waybill"
 									>
-										Оприходовать накладную
+										Принять накладную
 									</DenteButton>
 								) : null}
 							</DenteEmptyState>

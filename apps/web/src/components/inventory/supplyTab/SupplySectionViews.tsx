@@ -208,7 +208,7 @@ export const SupplyForecastSection: React.FC<SupplyForecastSectionProps> = ({
 				visible={hasNegativeStock}
 				tone="warning"
 				message="Есть материалы с отрицательным остатком"
-				detail="Приём не блокируется, оприходуйте накладную после поставки"
+				detail="Приём не блокируется — примите накладную после поставки"
 				actionLabel={onOpenWaybills ? "Открыть накладные" : undefined}
 				onAction={onOpenWaybills}
 			/>
@@ -771,7 +771,7 @@ export const SupplySuppliersSection: React.FC<SupplySuppliersSectionProps> = ({
 				<DenteEmptyState
 					icon={<Building2 className="w-10 h-10" strokeWidth={1.5} />}
 					title="Список поставщиков пуст"
-					description="Добавьте поставщиков расходников, чтобы учитывать сроки доставки и формировать заказы. Оприходовать накладную можно и без заполненного справочника."
+					description="Добавьте поставщиков расходников, чтобы учитывать сроки доставки и формировать заказы. Принять накладную можно и без заполненного справочника."
 					actionLabel={onOpenWaybills ? "Открыть накладные" : undefined}
 					onAction={onOpenWaybills}
 					testId="supply-suppliers-empty"

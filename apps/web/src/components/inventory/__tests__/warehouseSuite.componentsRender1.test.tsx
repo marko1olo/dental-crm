@@ -7,6 +7,9 @@ import { renderToStaticMarkup } from "react-dom/server";
 import { WarehouseStockAlertsBar } from "../WarehouseStockAlertsBar.js";
 import { WarehouseStockTable } from "../WarehouseStockTable.js";
 import { WarehouseWaybillsTab } from "../WarehouseWaybillsTab.js";
+import { ExpressWaybillModal } from "../waybillsTab/ExpressWaybillModal.js";
+import { WaybillsListTable } from "../waybillsTab/WaybillsListTable.js";
+import { SupplySuppliersSection } from "../supplyTab/SupplySectionViews.js";
 import { WarehouseInventoryTab } from "../WarehouseInventoryTab.js";
 import type { InventoryItem } from "../useInventoryLogic.js";
 
@@ -90,7 +93,52 @@ describe("Warehouse Suite: Components Rendering (Part 1)", () => {
 		);
 		assert.ok(html.includes("warehouse-waybills-tab"));
 		assert.ok(html.includes("Поступление партий"));
-		assert.ok(html.includes("Оприходовать накладную"));
+		assert.ok(html.includes("Принять накладную"));
+		assert.equal(html.includes("Оприходовать накладную"), false);
+		assert.equal(html.includes("В боевом режиме"), false);
+
+		const expressHtml = renderToStaticMarkup(
+			<ExpressWaybillModal
+				isOpen={true}
+				supplierId=""
+				waybillNum=""
+				receiptDate="2026-12-28"
+				amountRub=""
+				amountError={null}
+				onSupplierIdChange={() => {}}
+				onWaybillNumChange={() => {}}
+				onReceiptDateChange={() => {}}
+				onAmountRubChange={() => {}}
+				onClose={() => {}}
+				onSubmit={() => {}}
+			/>,
+		);
+		assert.ok(expressHtml.includes("Принять накладную"));
+		assert.equal(expressHtml.includes("Оприходовать накладную"), false);
+
+		const listEmptyHtml = renderToStaticMarkup(
+			<WaybillsListTable
+				waybills={[]}
+				totalWaybillsCount={0}
+				selectedWaybillId={null}
+				isCreatingNew={false}
+				onSelectWaybill={() => {}}
+				onStartCreateNew={() => {}}
+			/>,
+		);
+		assert.ok(listEmptyHtml.includes("Принять накладную"));
+		assert.equal(listEmptyHtml.includes("Оприходовать накладную"), false);
+		assert.equal(listEmptyHtml.includes("В боевом режиме"), false);
+
+		const suppliersEmptyHtml = renderToStaticMarkup(
+			<SupplySuppliersSection
+				state={{ status: "ready", data: [] }}
+				onRetry={() => {}}
+				onOpenWaybills={() => {}}
+			/>,
+		);
+		assert.ok(suppliersEmptyHtml.includes("Принять накладную"));
+		assert.equal(suppliersEmptyHtml.includes("Оприходовать накладную"), false);
 	});
 
 	it("WarehouseInventoryTab рендерит сличительную ведомость", () => {

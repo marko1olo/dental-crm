@@ -1,4 +1,5 @@
 import type { CabinetStockBatch, ClinicalMaterialDefinition, MaterialMeasurementUnit } from "./clinicalWriteoffPresets.js";
+import { parseStrictFiniteNumber } from "../../../utils/strictNumberParsing.js";
 import { getInventoryClinicTodayYmd } from "../clinicDateHelpers.js";
 import {
 	DENTAL_CABINET_STOCK_PRESETS,
@@ -121,8 +122,10 @@ export function createQuickAnesthesiaPackageWriteoffDocument(
 	const lines: ClinicalWriteoffLine[] = itemsConfig.map((item, idx) => {
 		const fefoResult = findBestBatchFefo(item.material.id, item.count, batches, cabinetId, actDate);
 		const unitCostKopecks = fefoResult.batch?.unitCostKopecks ?? item.material.defaultUnitCostKopecks;
-		const stockAvailable = fefoResult.batch?.quantityAvailable ?? 100;
-		const criticalThreshold = fefoResult.batch?.criticalThreshold ?? 10;
+		const parsedStock = parseStrictFiniteNumber(fefoResult.batch?.quantityAvailable);
+		const parsedThreshold = parseStrictFiniteNumber(fefoResult.batch?.criticalThreshold);
+		const stockAvailable = parsedStock;
+		const criticalThreshold = parsedThreshold !== null && parsedThreshold >= 0 ? parsedThreshold : null;
 		const stockStatus = evaluateStockAvailability(stockAvailable, item.count, criticalThreshold);
 
 		return {
@@ -200,8 +203,10 @@ export function createQuickVisitWriteoffDocument(params: QuickVisitWriteoffParam
 		const matDef = getClinicalMaterialById(item.materialId);
 		const fefoResult = findBestBatchFefo(item.materialId, item.quantity, batches, cabinetId, actDate);
 		const unitCostKopecks = fefoResult.batch?.unitCostKopecks ?? matDef?.defaultUnitCostKopecks ?? item.fallbackCostKopecks;
-		const stockAvailable = fefoResult.batch?.quantityAvailable ?? 50;
-		const criticalThreshold = fefoResult.batch?.criticalThreshold ?? 5;
+		const parsedStock = parseStrictFiniteNumber(fefoResult.batch?.quantityAvailable);
+		const parsedThreshold = parseStrictFiniteNumber(fefoResult.batch?.criticalThreshold);
+		const stockAvailable = parsedStock;
+		const criticalThreshold = parsedThreshold !== null && parsedThreshold >= 0 ? parsedThreshold : null;
 		const stockStatus = evaluateStockAvailability(stockAvailable, item.quantity, criticalThreshold);
 
 		return {

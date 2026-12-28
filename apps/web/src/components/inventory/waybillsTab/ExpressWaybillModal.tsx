@@ -41,7 +41,7 @@ export const ExpressWaybillModal: React.FC<ExpressWaybillModalProps> = ({
 						onClick={onSubmit}
 						data-testid="btn-submit-express-wb"
 					>
-						Оприходовать накладную
+						Принять накладную
 					</DenteButton>
 				</div>
 			}

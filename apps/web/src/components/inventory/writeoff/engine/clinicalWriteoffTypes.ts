@@ -43,8 +43,8 @@ export interface ClinicalWriteoffLine {
 	isExpired: boolean;
 	cabinetId?: string | undefined;
 	cabinetNameRu?: string | undefined;
-	stockAvailable: number;
-	criticalThreshold: number;
+	stockAvailable: number | null;
+	criticalThreshold: number | null;
 	stockStatus: "ok" | "warning" | "deficit";
 	unitCostKopecks: Kopecks;
 	totalCostKopecks: Kopecks;

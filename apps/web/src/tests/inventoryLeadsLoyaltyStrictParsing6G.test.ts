@@ -180,6 +180,36 @@ describe("6G Strict Parsing: Inventory (Warehouse, FEFO, BOM, Alerts, Package Wr
 		assert.equal(metrics.hasAlerts, true);
 	});
 
+	it("calculateWarehouseStockAlertMetrics never invents phantom threshold 5 for missing/zero/invalid criticalThreshold and keeps Soft Negative Stock", () => {
+		const noThresholdMetrics = calculateWarehouseStockAlertMetrics(
+			[
+				{ id: "t-undef", name: "Без порога", stockQuantity: 2, unitCostRub: "100", updatedAt: "2026-12-24T00:00:00Z" },
+				{ id: "t-null", name: "Порог null", stockQuantity: 3, criticalThreshold: null, unitCostRub: "100", updatedAt: "2026-12-24T00:00:00Z" },
+				{ id: "t-zero", name: "Порог 0", stockQuantity: 2, criticalThreshold: 0, unitCostRub: "100", updatedAt: "2026-12-24T00:00:00Z" },
+				{ id: "t-empty", name: "Порог пустой", stockQuantity: 4, criticalThreshold: "", unitCostRub: "100", updatedAt: "2026-12-24T00:00:00Z" },
+				{ id: "t-bad", name: "Порог битый", stockQuantity: 1, criticalThreshold: "abc", unitCostRub: "100", updatedAt: "2026-12-24T00:00:00Z" },
+			],
+			"2026-12-24",
+		);
+		assert.equal(noThresholdMetrics.lowStockCount, 0);
+		assert.equal(noThresholdMetrics.zeroStockCount, 0);
+		assert.equal(noThresholdMetrics.overdraftCount, 0);
+		assert.equal(noThresholdMetrics.hasAlerts, false);
+
+		const activeMetrics = calculateWarehouseStockAlertMetrics(
+			[
+				{ id: "t-low", name: "Низкий запас", stockQuantity: 2, criticalThreshold: 3, unitCostRub: "100", updatedAt: "2026-12-24T00:00:00Z" },
+				{ id: "t-zero-qty", name: "Нулевой запас", stockQuantity: 0, criticalThreshold: 0, unitCostRub: "100", updatedAt: "2026-12-24T00:00:00Z" },
+				{ id: "t-neg-qty", name: "Минус", stockQuantity: -1, criticalThreshold: 3, unitCostRub: "100", updatedAt: "2026-12-24T00:00:00Z" },
+			],
+			"2026-12-24",
+		);
+		assert.equal(activeMetrics.lowStockCount, 1);
+		assert.equal(activeMetrics.zeroStockCount, 1);
+		assert.equal(activeMetrics.overdraftCount, 1);
+		assert.equal(activeMetrics.hasAlerts, true);
+	});
+
 	it("buildCabinetScopedStockMap preserves spaced quantities, NBSP decimals, Soft Negative Stock and ignores garbage", () => {
 		const map = buildCabinetScopedStockMap(
 			[

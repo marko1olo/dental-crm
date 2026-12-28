@@ -202,7 +202,7 @@ export const WarehouseStockTable: React.FC<WarehouseStockTableProps> = ({
 			const min = resolveItemMinStock(it);
 			const costRub = Number(it.averageCostRub ?? it.unitCostRub ?? 0);
 			if (qty < 0) overdraft++;
-			else if (min !== null && qty <= min) low++;
+			else if (qty > 0 && min !== null && min > 0 && qty <= min) low++;
 			if (qty > 0 && Number.isFinite(costRub)) {
 				totalKopecks += Math.round(qty * rublesToKopecks(costRub));
 			}
@@ -299,7 +299,7 @@ export const WarehouseStockTable: React.FC<WarehouseStockTableProps> = ({
 					const qty = Number(item.stockQuantity ?? item.currentStock ?? item.currentQty ?? 0);
 					const minStock = resolveItemMinStock(item);
 					const isOverdraft = qty < 0;
-					const isLow = minStock !== null && qty <= minStock && qty > 0;
+					const isLow = minStock !== null && minStock > 0 && qty <= minStock && qty > 0;
 					return (
 						<div className="flex flex-col items-end justify-center gap-0.5 leading-tight whitespace-nowrap">
 							<span
@@ -571,8 +571,9 @@ export const WarehouseStockTable: React.FC<WarehouseStockTableProps> = ({
 					const qty = Number(item.stockQuantity ?? item.currentStock ?? item.currentQty ?? 0);
 					const unit = item.unit || "шт.";
 					const isOverdraft = qty < 0;
+					const isZero = qty === 0;
 					const minStock = resolveItemMinStock(item);
-					const isLow = minStock !== null && qty <= minStock && qty >= 0;
+					const isLow = minStock !== null && minStock > 0 && qty <= minStock && qty > 0;
 					const sku = item.sku || item.barcode || item.lotNumber || "—";
 					const traffic = getExpiryTrafficLight(item.expirationDate);
 
@@ -595,12 +596,12 @@ export const WarehouseStockTable: React.FC<WarehouseStockTableProps> = ({
 										) : null}
 									</div>
 								</div>
-								{isOverdraft || isLow ? (
+								{isOverdraft || isZero || isLow ? (
 									<DenteBadge
 										tone="warning"
-										icon={isOverdraft ? <AlertTriangle strokeWidth={1.75} /> : undefined}
+										icon={isOverdraft || isZero ? <AlertTriangle strokeWidth={1.75} /> : undefined}
 									>
-										{isOverdraft ? `${qty} ${unit}` : `Мало (${qty})`}
+										{isOverdraft ? `${qty} ${unit}` : isZero ? "Остаток 0 · можно в минус" : `Мало (${qty})`}
 									</DenteBadge>
 								) : (
 									<span className="text-xs font-mono tabular-nums text-[var(--ink-muted)] shrink-0">

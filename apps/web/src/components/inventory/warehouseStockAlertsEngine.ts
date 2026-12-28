@@ -26,7 +26,7 @@ export type StockAlertCandidateItem = Omit<
 	"stockQuantity" | "criticalThreshold"
 > & {
 	readonly stockQuantity: number | string;
-	readonly criticalThreshold?: number | string | undefined;
+	readonly criticalThreshold?: number | string | null | undefined;
 };
 
 export function calculateWarehouseStockAlertMetrics(
@@ -43,7 +43,7 @@ export function calculateWarehouseStockAlertMetrics(
 		const qty = parseStrictFiniteNumber(item.stockQuantity);
 		const parsedThreshold = parseStrictFiniteNumber(item.criticalThreshold);
 		const threshold =
-			parsedThreshold !== null && parsedThreshold >= 0 ? parsedThreshold : 5;
+			parsedThreshold !== null && parsedThreshold > 0 ? parsedThreshold : null;
 
 		if (qty === null) {
 			if (
@@ -60,7 +60,7 @@ export function calculateWarehouseStockAlertMetrics(
 			overdraftCount++;
 		} else if (qty === 0) {
 			zeroStockCount++;
-		} else if (qty <= threshold) {
+		} else if (threshold !== null && qty <= threshold) {
 			lowStockCount++;
 		}
 

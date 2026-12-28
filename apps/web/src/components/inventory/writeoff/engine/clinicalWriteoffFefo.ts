@@ -59,15 +59,17 @@ export function findBestBatchFefo(
 }
 
 export function evaluateStockAvailability(
-	stockAvailable: number,
+	stockAvailable: number | null,
 	quantityToDeduct: number,
-	criticalThreshold: number = 0,
+	criticalThreshold: number | null = null,
 ): "ok" | "warning" | "deficit" {
-	const current = Number.isFinite(stockAvailable) ? stockAvailable : 0;
+	if (stockAvailable === null || !Number.isFinite(stockAvailable)) return "deficit";
 	const deduct = Number.isFinite(quantityToDeduct) ? quantityToDeduct : 0;
-	const remaining = current - deduct;
+	const remaining = stockAvailable - deduct;
 
-	if (remaining < 0 || current <= 0) return "deficit";
-	if (remaining <= criticalThreshold) return "warning";
+	if (remaining < 0 || stockAvailable <= 0) return "deficit";
+	if (criticalThreshold !== null && Number.isFinite(criticalThreshold) && criticalThreshold > 0 && remaining <= criticalThreshold) {
+		return "warning";
+	}
 	return "ok";
 }

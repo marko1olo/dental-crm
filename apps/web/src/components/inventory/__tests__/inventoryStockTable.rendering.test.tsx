@@ -147,4 +147,46 @@ describe("FEFO Smart Anesthesia & Expiry Traffic Light: Table Rendering", () => 
 		assert.equal(plain.includes("Мин. запас: 5 г"), false);
 		assert.equal(plain.includes(">Мало<"), false);
 	});
+
+	it("keeps desktop, mobile, and KPI low-stock counts consistent for zero stock, negative stock, and active threshold", () => {
+		const html = renderToString(
+			<InventoryStockTable
+				items={[
+					{
+						id: "item-zero-with-threshold",
+						name: "Позиция с нулём и порогом",
+						stockQuantity: 0,
+						criticalThreshold: 50,
+						unit: "шт.",
+						sku: "ZERO-50",
+						unitCostRub: "100.00",
+					},
+					{
+						id: "item-low-active",
+						name: "Позиция ниже порога",
+						stockQuantity: 2,
+						criticalThreshold: 3,
+						unit: "шт.",
+						sku: "LOW-3",
+						unitCostRub: "100.00",
+					},
+					{
+						id: "item-negative",
+						name: "Позиция в минусе",
+						stockQuantity: -1,
+						criticalThreshold: 3,
+						unit: "шт.",
+						sku: "NEG-1",
+						unitCostRub: "100.00",
+					},
+				]}
+			/>,
+		);
+		const plain = html.replace(/<!--.*?-->/g, "");
+		assert.ok(plain.includes("Мало на складе</span><span class=\"text-xl font-bold tabular-nums text-[var(--warn-fg)]\">1 поз."));
+		assert.ok(plain.includes("Отрицательный остаток</span><span class=\"text-xl font-bold tabular-nums text-[var(--warn-fg)]\">1 поз."));
+		assert.equal(plain.includes("Мало (0)"), false, "Mobile card must not show Мало (0) for zero stock");
+		assert.ok(plain.includes("Остаток 0 · можно в минус"));
+		assert.ok(plain.includes("Минус (-1)"));
+	});
 });

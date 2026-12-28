@@ -285,6 +285,10 @@ const LEGACY_INVENTORY_NAME_MAP: ReadonlyArray<{
 		legacyName: "Индикаторы стерилизации 5 класс интегратор (Винар МедИС / ИнТест)",
 		canonicalName: "Химические индикаторы стерилизации 5 класса",
 	},
+	{
+		legacyName: "Иглы стоматологические карпульные 0.3 x 25 мм",
+		canonicalName: "Иглы стоматологические карпульные 0,3 × 25 мм",
+	},
 ];
 
 async function reparentAndDeleteDuplicateInventoryItem(
@@ -452,7 +456,7 @@ export async function seedWarehouseAndInventory(
 		},
 		{
 			organizationId,
-			name: "Иглы стоматологические карпульные 0.3 x 25 мм",
+			name: "Иглы стоматологические карпульные 0,3 × 25 мм",
 			category: "material",
 			unit: "шт",
 			currentQty: "100.000",
