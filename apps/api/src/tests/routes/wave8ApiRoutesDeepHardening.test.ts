@@ -314,8 +314,18 @@ describe("Wave 8 Deep API Routes Hardening ([D1]..[D11])", { concurrency: 1 }, (
 			});
 		});
 		registerEgiszOutboxRoutes(routeApp);
-		// 7 canonical routes remain after removing duplicate 2FP route aliases
-		assert.equal(registeredRoutes.length, 7);
+		// 5 canonical routes remain after removing duplicate aliases (/api/clinical/egisz/outbox, /api/egisz/journal) in commit 36214c67d1 (ROT-061 W2)
+		assert.equal(registeredRoutes.length, 5);
+		assert.deepEqual(
+			registeredRoutes.map((r) => `${r.method} ${r.url}`).sort(),
+			[
+				"GET /api/egisz/outbox",
+				"GET /api/egisz/outbox/:outboxId/receipt",
+				"GET /api/egisz/outbox/status",
+				"POST /api/egisz/outbox/dispatch",
+				"POST /api/egisz/outbox/sync-status",
+			],
+		);
 		assert.equal(registeredRoutes.every((r) => r.tenantTxSelfManaged), true);
 		await routeApp.close();
 
@@ -325,7 +335,7 @@ describe("Wave 8 Deep API Routes Hardening ([D1]..[D11])", { concurrency: 1 }, (
 
 		const res = await app.inject({
 			method: "GET",
-			url: "/api/egisz/journal?unknownParam=1",
+			url: "/api/egisz/outbox?unknownParam=1",
 			headers: {
 				"x-dente-clinic-token": clinicTokenA,
 				"x-dente-staff-token": doctorTokenA,
@@ -334,11 +344,23 @@ describe("Wave 8 Deep API Routes Hardening ([D1]..[D11])", { concurrency: 1 }, (
 		assert.equal(res.statusCode, 400);
 		assert.equal(res.json().error, "ValidationError");
 
+		for (const removedAlias of ["/api/egisz/journal", "/api/clinical/egisz/outbox"]) {
+			const aliasRes = await app.inject({
+				method: "GET",
+				url: removedAlias,
+				headers: {
+					"x-dente-clinic-token": clinicTokenA,
+					"x-dente-staff-token": doctorTokenA,
+				},
+			});
+			assert.equal(aliasRes.statusCode, 404, `${removedAlias} must stay removed (404)`);
+		}
+
 		await app.close();
 	});
 
-	test("[D4] cryptoProNativeRoutes: all 4 routes set config.tenantTxSelfManaged = true", async () => {
-		const app = Fastify();
+	test("[D4] cryptoProNativeRoutes: all 3 canonical routes set config.tenantTxSelfManaged = true", async () => {
+		const app = createTenantTestApp();
 		const registeredRoutes: Array<{ method: string; url: string; tenantTxSelfManaged: boolean }> = [];
 		app.addHook("onRoute", (routeOptions) => {
 			if (routeOptions.method === "HEAD") return;
@@ -353,11 +375,29 @@ describe("Wave 8 Deep API Routes Hardening ([D1]..[D11])", { concurrency: 1 }, (
 			await registerCryptoProNativeRoutes(app);
 			await app.ready();
 
-			// 4 canonical routes remain after removing duplicate /api/crypto/{status,sign} 2FP aliases
-			assert.equal(registeredRoutes.length, 4);
+			// 3 canonical routes remain after removing /api/crypto/{status,sign} and /api/cryptopro/native/certificates/:thumbprint (commit 239c96d3b3)
+			assert.equal(registeredRoutes.length, 3);
+			assert.deepEqual(
+				registeredRoutes.map((r) => `${r.method} ${r.url}`).sort(),
+				[
+					"GET /api/cryptopro/native/certificates",
+					"GET /api/cryptopro/native/status",
+					"POST /api/cryptopro/native/sign",
+				],
+			);
 			for (const r of registeredRoutes) {
 				assert.equal(r.tenantTxSelfManaged, true, `${r.method} ${r.url} must set tenantTxSelfManaged: true`);
 			}
+
+			const removedAliasRes = await app.inject({
+				method: "GET",
+				url: `/api/cryptopro/native/certificates/${"0".repeat(40)}`,
+				headers: {
+					"x-dente-clinic-token": clinicTokenA,
+					"x-dente-staff-token": doctorTokenA,
+				},
+			});
+			assert.equal(removedAliasRes.statusCode, 404, "removed :thumbprint alias must stay 404");
 		} finally {
 			await app.close();
 		}

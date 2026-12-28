@@ -10,6 +10,7 @@
 
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
+import { generateUuidV7 } from "@dental/shared";
 import type { FastifyInstance } from "fastify";
 import { and, eq } from "drizzle-orm";
 import { db } from "../../db/client.js";
@@ -140,11 +141,23 @@ describe("DentalPRO expo26 Realtime Schedule Bar & Intercom Rails", () => {
 		try {
 		const headers = createStaffHeaders(ORG_ID, DOCTOR_ID, "admin", "Администратор Ресепшен");
 
+		// 0. Без Idempotency-Key мутация обязана отклоняться (400 IdempotencyKeyRequired)
+		const resNoKey = await app.inject({
+			method: "PATCH",
+			url: `/api/appointments/${APPOINTMENT_ID}`,
+			headers,
+			payload: {
+				status: "waiting",
+			},
+		});
+		assert.equal(resNoKey.statusCode, 400, `Expected 400 without Idempotency-Key, got: ${resNoKey.body}`);
+		assert.equal(resNoKey.json().error, "IdempotencyKeyRequired");
+
 		// 1. Пациент пришёл: администратор шлет статус "waiting" (алиас "arrived")
 		const resArrived = await app.inject({
 			method: "PATCH",
 			url: `/api/appointments/${APPOINTMENT_ID}`,
-			headers,
+			headers: { ...headers, "idempotency-key": generateUuidV7() },
 			payload: {
 				status: "waiting",
 			},
@@ -188,7 +201,7 @@ describe("DentalPRO expo26 Realtime Schedule Bar & Intercom Rails", () => {
 		const resChair = await app.inject({
 			method: "PATCH",
 			url: `/api/appointments/${APPOINTMENT_ID}`,
-			headers,
+			headers: { ...headers, "idempotency-key": generateUuidV7() },
 			payload: {
 				status: "in_chair",
 			},
@@ -221,7 +234,7 @@ describe("DentalPRO expo26 Realtime Schedule Bar & Intercom Rails", () => {
 		const resCompleted = await app.inject({
 			method: "PATCH",
 			url: `/api/appointments/${APPOINTMENT_ID}`,
-			headers,
+			headers: { ...headers, "idempotency-key": generateUuidV7() },
 			payload: {
 				status: "finished",
 			},

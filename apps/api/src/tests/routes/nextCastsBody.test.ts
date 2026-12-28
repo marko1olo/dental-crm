@@ -9,7 +9,9 @@
  */
 import assert from "node:assert/strict";
 import { after, before, describe, test } from "node:test";
+import { generateUuidV7 } from "@dental/shared";
 import Fastify, { type FastifyInstance } from "fastify";
+import { organizations, users } from "../../db/schema.js";
 import { registerClinicalRoutes } from "../../routes/clinical.js";
 import registerCommunicationReceiptRoutes from "../../routes/communicationReceipts.js";
 import registerCommunicationOutboxRoutes from "../../routes/communicationsOutbox.js";
@@ -18,13 +20,22 @@ import registerTemplateRoutes from "../../routes/templates.js";
 import { resetAuthSecretCacheForTests } from "../../security/authSecret.js";
 import {
 	CLINIC_TOKEN_HEADER,
+	invalidateStaffSessionCache,
 	STAFF_TOKEN_HEADER,
 } from "../../security/identity.js";
 import { signToken } from "../../utils/cryptoHelper.js";
+import {
+	fixtureUuid,
+	purgeFixtureOrganizations,
+	withFixtureTenant,
+} from "../support/fixtureOrganizations.js";
 
-const ORG_ID = "cc440000-0000-4000-8000-0000000000c1";
-const USER_ID = "cc440000-0000-4000-8000-0000000000u1";
-const ENTRY_ID = "cc440000-0000-4000-8000-0000000000e1";
+const ORG_ID = fixtureUuid("nextCastsBody", 1);
+const ADMIN_USER_ID = fixtureUuid("nextCastsBody", 10);
+const DOCTOR_USER_ID = fixtureUuid("nextCastsBody", 11);
+const ADMIN_SESSION_ID = fixtureUuid("nextCastsBody", 12);
+const DOCTOR_SESSION_ID = fixtureUuid("nextCastsBody", 13);
+const ENTRY_ID = fixtureUuid("nextCastsBody", 20);
 const TEST_SECRET = "jj4-next-casts-body-secret-".padEnd(48, "z");
 
 describe("next bare casts — Zod body (AUTH-first; empty → 400 ≠ 500)", () => {
@@ -32,6 +43,7 @@ describe("next bare casts — Zod body (AUTH-first; empty → 400 ≠ 500)", () 
 	let app: FastifyInstance;
 	let clinicToken = "";
 	let staffToken = "";
+	let doctorToken = "";
 
 	async function inject(
 		method: "POST" | "GET" | "PUT",
@@ -41,6 +53,7 @@ describe("next bare casts — Zod body (AUTH-first; empty → 400 ≠ 500)", () 
 			rawPayload?: string | Buffer | null;
 			withClinic?: boolean;
 			withStaff?: boolean;
+			withDoctor?: boolean;
 			extraHeaders?: Record<string, string>;
 		} = {},
 	) {
@@ -51,7 +64,9 @@ describe("next bare casts — Zod body (AUTH-first; empty → 400 ≠ 500)", () 
 		if (opts.withClinic !== false) {
 			headers[CLINIC_TOKEN_HEADER] = clinicToken;
 		}
-		if (opts.withStaff) {
+		if (opts.withDoctor) {
+			headers[STAFF_TOKEN_HEADER] = doctorToken;
+		} else if (opts.withStaff) {
 			headers[STAFF_TOKEN_HEADER] = staffToken;
 		}
 		const injectOpts: {
@@ -91,9 +106,53 @@ describe("next bare casts — Zod body (AUTH-first; empty → 400 ≠ 500)", () 
 		process.env.DENTE_COMMUNICATION_RECEIPT_SECRET = "receipt-test-secret-zz";
 		resetAuthSecretCacheForTests();
 
+		await purgeFixtureOrganizations([ORG_ID]);
+		await withFixtureTenant(ORG_ID, async (tx) => {
+			await tx
+				.insert(organizations)
+				.values({ id: ORG_ID, name: "NextCastsBody Fixture Clinic" })
+				.onConflictDoNothing();
+			await tx
+				.insert(users)
+				.values([
+					{
+						id: ADMIN_USER_ID,
+						organizationId: ORG_ID,
+						fullName: "Администратор NextCasts",
+						role: "admin",
+						currentSessionId: ADMIN_SESSION_ID,
+						isActive: true,
+					},
+					{
+						id: DOCTOR_USER_ID,
+						organizationId: ORG_ID,
+						fullName: "Врач NextCasts",
+						role: "doctor",
+						currentSessionId: DOCTOR_SESSION_ID,
+						isActive: true,
+					},
+				])
+				.onConflictDoNothing();
+		});
+
 		clinicToken = signToken({ organizationId: ORG_ID }, TEST_SECRET, 3600);
 		staffToken = signToken(
-			{ organizationId: ORG_ID, userId: USER_ID, role: "admin" },
+			{
+				organizationId: ORG_ID,
+				userId: ADMIN_USER_ID,
+				role: "admin",
+				sessionId: ADMIN_SESSION_ID,
+			},
+			TEST_SECRET,
+			3600,
+		);
+		doctorToken = signToken(
+			{
+				organizationId: ORG_ID,
+				userId: DOCTOR_USER_ID,
+				role: "doctor",
+				sessionId: DOCTOR_SESSION_ID,
+			},
 			TEST_SECRET,
 			3600,
 		);
@@ -108,7 +167,10 @@ describe("next bare casts — Zod body (AUTH-first; empty → 400 ≠ 500)", () 
 	});
 
 	after(async () => {
+		invalidateStaffSessionCache(ADMIN_USER_ID, ORG_ID);
+		invalidateStaffSessionCache(DOCTOR_USER_ID, ORG_ID);
 		await app?.close();
+		await purgeFixtureOrganizations([ORG_ID]);
 		process.env = originalEnv;
 		resetAuthSecretCacheForTests();
 	});
@@ -125,10 +187,20 @@ describe("next bare casts — Zod body (AUTH-first; empty → 400 ≠ 500)", () 
 		assert.notEqual(r.statusCode, 400);
 	});
 
+	test("POST /api/hr/recent-patients без Idempotency-Key → 400 IdempotencyKeyRequired", async () => {
+		const r = await inject("POST", "/api/hr/recent-patients", {
+			body: {},
+			withStaff: true,
+		});
+		assert.equal(r.statusCode, 400, r.body);
+		assert.equal(r.json.error, "IdempotencyKeyRequired");
+	});
+
 	test("POST /api/hr/recent-patients {} → 400 PatientIdRequired ≠ 500", async () => {
 		const r = await inject("POST", "/api/hr/recent-patients", {
 			body: {},
 			withStaff: true,
+			extraHeaders: { "idempotency-key": generateUuidV7() },
 		});
 		assert.equal(r.statusCode, 400, r.body);
 		assert.notEqual(r.statusCode, 500);
@@ -139,6 +211,7 @@ describe("next bare casts — Zod body (AUTH-first; empty → 400 ≠ 500)", () 
 		const r = await inject("POST", "/api/hr/recent-patients", {
 			body: [1, 2],
 			withStaff: true,
+			extraHeaders: { "idempotency-key": generateUuidV7() },
 		});
 		assert.equal(r.statusCode, 400, r.body);
 		assert.notEqual(r.statusCode, 500);
@@ -230,6 +303,7 @@ describe("next bare casts — Zod body (AUTH-first; empty → 400 ≠ 500)", () 
 			body: [],
 			withClinic: true,
 			withStaff: true,
+			extraHeaders: { "idempotency-key": generateUuidV7() },
 		});
 		assert.equal(r.statusCode, 400, r.body);
 		assert.notEqual(r.statusCode, 500);
@@ -241,6 +315,7 @@ describe("next bare casts — Zod body (AUTH-first; empty → 400 ≠ 500)", () 
 			body: [],
 			withClinic: true,
 			withStaff: true,
+			extraHeaders: { "idempotency-key": generateUuidV7() },
 		});
 		assert.equal(r.statusCode, 400, r.body);
 		assert.notEqual(r.statusCode, 500);
@@ -258,11 +333,23 @@ describe("next bare casts — Zod body (AUTH-first; empty → 400 ≠ 500)", () 
 		assert.ok(r.statusCode === 401 || r.statusCode === 403, r.body);
 	});
 
+	test("POST /api/templates от роли admin → 403 PermissionDenied", async () => {
+		const r = await inject("POST", "/api/templates", {
+			body: { title: "Попытка администратора" },
+			withClinic: true,
+			withStaff: true,
+			extraHeaders: { "idempotency-key": generateUuidV7() },
+		});
+		assert.equal(r.statusCode, 403, r.body);
+		assert.equal(r.json.error, "PermissionDenied");
+	});
+
 	test("POST /api/templates {} → 400 Title required ≠ 500", async () => {
 		const r = await inject("POST", "/api/templates", {
 			body: {},
 			withClinic: true,
-			withStaff: true,
+			withDoctor: true,
+			extraHeaders: { "idempotency-key": generateUuidV7() },
 		});
 		assert.equal(r.statusCode, 400, r.body);
 		assert.notEqual(r.statusCode, 500);
@@ -274,7 +361,8 @@ describe("next bare casts — Zod body (AUTH-first; empty → 400 ≠ 500)", () 
 		const r = await inject("POST", "/api/templates", {
 			body: { title: "   " },
 			withClinic: true,
-			withStaff: true,
+			withDoctor: true,
+			extraHeaders: { "idempotency-key": generateUuidV7() },
 		});
 		assert.equal(r.statusCode, 400, r.body);
 		assert.notEqual(r.statusCode, 500);
@@ -285,7 +373,8 @@ describe("next bare casts — Zod body (AUTH-first; empty → 400 ≠ 500)", () 
 		const r = await inject("POST", "/api/templates", {
 			body: [],
 			withClinic: true,
-			withStaff: true,
+			withDoctor: true,
+			extraHeaders: { "idempotency-key": generateUuidV7() },
 		});
 		assert.equal(r.statusCode, 400, r.body);
 		assert.notEqual(r.statusCode, 500);
