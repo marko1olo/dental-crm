@@ -23,7 +23,7 @@
 
 ### 3. Реальные API-ключи, каскады моделей и распознавание голоса (Voice-First CRM Architecture)
 - Живые API-ключи и боевой каскад моделей (Zero-Mock Production AI): 
-  * Единый источник правды (SSOT) — Ed25519-подписываемый обновляемый манифест `apps/api/src/ai/modelManifestV2.ts` (`SEED_MODEL_MANIFEST_V2`) + реестр возможностей `packages/shared/src/ai/harnessSync/modelCapabilitiesRegistry.ts`:
+  * Единый источник правды (SSOT) — Ed25519-подписываемый обновляемый манифест `apps/api/src/ai/modelManifestV2.ts` (опциональные `pricingKopecksPer1M?`, `decisionModels?`, `modelProviders?` — с `4504d5c379` `aiQuotaService.ts`, `clinicalModelRouter.ts` через `getActiveSotaSmartCascade()`/`getActiveSotaFastCascade()` и `googleDecisionsClient.ts` через `getActiveDecisionModels()` читают их динамически без рестарта!) + реестр возможностей `packages/shared/src/ai/harnessSync/modelCapabilitiesRegistry.ts`:
     1. Google Gemini Smart / Vision (`clinical_reasoning` / `clinical_vision` / `flagship_vision_critic`): `gemini-4-hydrogen`, `gemini-4-neon`, `gemini-4-carbon`, `gemini-4-argon`, `gemini-3.8-flash`, `gemini-3.6-flash`, `gpt-6.2-sol`.
     2. Ultra-Fast Triage (`POST /v1beta/decisions`, 0 выходных токенов): `gemini-decision-2` → `gemini-decision-1` (`googleDecisionsClient.ts`, изолированный пул кулдаунов).
     3. Speed & High-Throughput Tier (`chairside_fast`): `deepseek-v4.1-flash`, `openai/gpt-oss-120b`, `qwen/qwen3.8-27b`, `gemini-3.5-flash-lite`, `gemini-3.1-flash-lite`.
