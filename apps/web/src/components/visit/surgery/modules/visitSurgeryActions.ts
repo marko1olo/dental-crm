@@ -21,12 +21,12 @@ export interface PrintProtocolParams {
 	readonly protocolText: string;
 	readonly implantDetails?: {
 		readonly implantBrand: string;
-		readonly diameterMm: number;
-		readonly lengthMm: number;
-		readonly torqueNcm: number;
-		readonly isq: number;
-		readonly capType: "fdm" | "plug";
-		readonly sutureMaterial: string;
+		readonly diameterMm?: number | undefined;
+		readonly lengthMm?: number | undefined;
+		readonly torqueNcm?: number | undefined;
+		readonly isq?: number | undefined;
+		readonly capType?: "fdm" | "plug" | undefined;
+		readonly sutureMaterial?: string | undefined;
 	} | undefined;
 }
 
@@ -45,6 +45,7 @@ export interface ApplyToVisitDiaryOptions {
 	readonly idempotencyKey?: string | undefined;
 }
 
+const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
 const inFlightOrRegisteredInstallations = new Set<string>();
 
 export function getSurgeryInstallationIdempotencyKey(
@@ -56,20 +57,88 @@ export function getSurgeryInstallationIdempotencyKey(
 	return `idemp-surg-inst-${patientId}-${toothNumber}-${cleanVisit}`;
 }
 
-async function registerImplantInstallationOnce(payload: {
+export function createSurgeryDeductionAttemptKey(
+	patientId: string | undefined,
+	normId: string,
+	toothNumber: number | null | undefined,
+	attemptSeed: string,
+): string {
+	const cleanPatient = patientId?.trim() || "anon";
+	const cleanTooth =
+		typeof toothNumber === "number" && Number.isInteger(toothNumber) && toothNumber > 0
+			? String(toothNumber)
+			: "none";
+	const cleanSeed = attemptSeed.trim() || "attempt";
+	return `surg-deduct-${cleanPatient}-${normId}-${cleanTooth}-${cleanSeed}`;
+}
+
+interface ImplantRegistrationPayload {
 	readonly patientId: string;
 	readonly toothNumberFdi: number;
 	readonly implantBrand: string;
 	readonly implantDiameterMm: number;
 	readonly implantLengthMm: number;
 	readonly finalInsertionTorqueNcm: number;
-	readonly baselineIsqMesiodistal: number;
-	readonly baselineIsqBuccolingual: number;
-	readonly sutureMaterial: string;
+	readonly baselineIsqMesiodistal?: number | undefined;
+	readonly baselineIsqBuccolingual?: number | undefined;
+	readonly sutureMaterial?: string | undefined;
 	readonly visitId?: string | undefined;
 	readonly notes?: string | undefined;
 	readonly idempotencyKey?: string | undefined;
-}): Promise<boolean> {
+}
+
+function buildVerifiedImplantPayload(params: {
+	readonly patientId: string;
+	readonly toothNumberFdi: number;
+	readonly implantBrand?: string | undefined;
+	readonly implantDiameter?: number | undefined;
+	readonly implantLength?: number | undefined;
+	readonly implantTorque?: number | undefined;
+	readonly implantIsq?: number | undefined;
+	readonly implantSuture?: string | undefined;
+	readonly visitId?: string | undefined;
+	readonly notes?: string | undefined;
+	readonly idempotencyKey?: string | undefined;
+}): ImplantRegistrationPayload | null {
+	const brand = params.implantBrand?.trim() ?? "";
+	const diameterMm = typeof params.implantDiameter === "number" && Number.isFinite(params.implantDiameter) && params.implantDiameter > 0
+		? params.implantDiameter
+		: 0;
+	const lengthMm = typeof params.implantLength === "number" && Number.isFinite(params.implantLength) && params.implantLength > 0
+		? params.implantLength
+		: 0;
+	const torqueNcm = typeof params.implantTorque === "number" && Number.isFinite(params.implantTorque) && params.implantTorque > 0
+		? params.implantTorque
+		: 0;
+	if (!brand || diameterMm <= 0 || lengthMm <= 0 || torqueNcm <= 0) {
+		return null;
+	}
+	const validIsq =
+		typeof params.implantIsq === "number" && Number.isFinite(params.implantIsq) && params.implantIsq > 0
+			? params.implantIsq
+			: undefined;
+	const cleanSuture = params.implantSuture?.trim() || undefined;
+	return {
+		patientId: params.patientId,
+		toothNumberFdi: params.toothNumberFdi,
+		implantBrand: brand,
+		implantDiameterMm: diameterMm,
+		implantLengthMm: lengthMm,
+		finalInsertionTorqueNcm: torqueNcm,
+		...(validIsq !== undefined
+			? {
+					baselineIsqMesiodistal: validIsq,
+					baselineIsqBuccolingual: validIsq,
+				}
+			: {}),
+		...(cleanSuture ? { sutureMaterial: cleanSuture } : {}),
+		...(params.visitId ? { visitId: params.visitId } : {}),
+		...(params.notes !== undefined ? { notes: params.notes } : {}),
+		...(params.idempotencyKey ? { idempotencyKey: params.idempotencyKey } : {}),
+	};
+}
+
+async function registerImplantInstallationOnce(payload: ImplantRegistrationPayload): Promise<boolean> {
 	const idempKey =
 		payload.idempotencyKey ||
 		getSurgeryInstallationIdempotencyKey(payload.patientId, payload.toothNumberFdi, payload.visitId);
@@ -122,26 +191,30 @@ export function executeApplyToVisitDiary(
 		clientLogger.warn("Не удалось отправить событие dente-apply-soap-protocol", err, { module: "visitSurgeryActions" });
 	}
 
-	// Клиническая цепочка данных (Мандат 8e / DEFECT 3): единая дедуплицированная регистрация установки имплантата
-	if (options?.isImplant && options.patientId && /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(options.patientId)) {
+	// Клиническая цепочка данных (Мандат 8e / 8bi): регистрация имплантата только при реально заполненных параметрах
+	if (options?.isImplant && options.patientId && UUID_RE.test(options.patientId)) {
 		if (options.effectiveTooth === undefined) {
 			showToast("Протокол внесён в карту. Укажите номер зуба, чтобы зарегистрировать имплантат.", "warning", 4000);
 			return;
 		}
-		void registerImplantInstallationOnce({
+		const verifiedPayload = buildVerifiedImplantPayload({
 			patientId: options.patientId,
 			toothNumberFdi: options.effectiveTooth,
-			implantBrand: options.implantBrand || "Корейская конусная система 11° SLA",
-			implantDiameterMm: options.implantDiameter ?? 4.0,
-			implantLengthMm: options.implantLength ?? 10.0,
-			finalInsertionTorqueNcm: options.implantTorque ?? 35,
-			baselineIsqMesiodistal: options.implantIsq ?? 72,
-			baselineIsqBuccolingual: options.implantIsq ?? 72,
-			sutureMaterial: options.implantSuture || "Полигликолид / ПГА 4-0 (плетеный)",
+			implantBrand: options.implantBrand,
+			implantDiameter: options.implantDiameter,
+			implantLength: options.implantLength,
+			implantTorque: options.implantTorque,
+			implantIsq: options.implantIsq,
+			implantSuture: options.implantSuture,
 			visitId: options.visitId,
 			notes: protocolText,
 			idempotencyKey: options.idempotencyKey,
-		}).then((registered) => {
+		});
+		if (!verifiedPayload) {
+			showToast("Протокол внесён в карту. Укажите систему, диаметр, длину и торк, чтобы зарегистрировать имплантат.", "warning", 4000);
+			return;
+		}
+		void registerImplantInstallationOnce(verifiedPayload).then((registered) => {
 			if (registered && !hasLocalError) {
 				showToast("Хирургический протокол внесён в медицинскую карту", "success");
 			}
@@ -178,24 +251,27 @@ export function executePrintProtocolTab(
 ) {
 	if (first && typeof first === "object" && "currentNorm" in first && "protocolText" in first && !("patientName" in first)) {
 		const s = first as ReturnType<typeof useVisitSurgeryState>;
+		const cleanBrand = s.implantBrand?.trim() || "";
+		const cleanSuture = s.implantSuture?.trim() || undefined;
+		const implantDetails =
+			s.selectedNormId === "surgery_implant_standard" && cleanBrand
+				? {
+						implantBrand: cleanBrand,
+						...(s.implantDiameter > 0 ? { diameterMm: s.implantDiameter } : {}),
+						...(s.implantLength > 0 ? { lengthMm: s.implantLength } : {}),
+						...(s.implantTorque > 0 ? { torqueNcm: s.implantTorque } : {}),
+						...(s.implantIsq > 0 ? { isq: s.implantIsq } : {}),
+						...(s.implantCap ? { capType: s.implantCap } : {}),
+						...(cleanSuture ? { sutureMaterial: cleanSuture } : {}),
+					}
+				: undefined;
 		return executePrintProtocol({
 			patientName: second || "",
 			doctorName: third || "",
 			currentNorm: s.currentNorm,
 			effectiveTooth: s.effectiveTooth,
 			protocolText: s.protocolText || "",
-			implantDetails:
-				s.selectedNormId === "surgery_implant_standard"
-					? {
-							implantBrand: s.implantBrand || "Корейская конусная система 11° SLA",
-							diameterMm: s.implantDiameter || 4.0,
-							lengthMm: s.implantLength || 10.0,
-							torqueNcm: s.implantTorque || 35,
-							isq: s.implantIsq || 72,
-							capType: s.implantCap || "fdm",
-							sutureMaterial: s.implantSuture || "Полипропилен 4-0 (монофиламент)",
-						}
-					: undefined,
+			implantDetails,
 		});
 	}
 	return executePrintProtocol(first as PrintProtocolParams);
@@ -227,33 +303,36 @@ export interface ExecuteQuickDeductParams {
 	readonly implantTorque?: number | undefined;
 	readonly implantIsq?: number | undefined;
 	readonly implantCap?: "fdm" | "plug" | undefined;
+	readonly idempotencyKey?: string | undefined;
 }
 
-export async function executeQuickDeduct(params: ExecuteQuickDeductParams) {
+export async function executeQuickDeduct(params: ExecuteQuickDeductParams): Promise<boolean> {
 	try {
 		const isImplant =
 			params.currentNorm.category === "implant" ||
 			params.currentNorm.id === "surgery_implant_standard";
 
-		// Клиническая цепочка данных (Мандат 8e / DEFECT 3): единая дедуплицированная регистрация установки имплантата
+		// Клиническая цепочка данных (Мандат 8e / 8bi): регистрируем имплантат только при заполненных параметрах
 		if (
 			isImplant &&
 			params.effectiveTooth !== null &&
 			params.patientId &&
-			/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(params.patientId)
+			UUID_RE.test(params.patientId)
 		) {
-			void registerImplantInstallationOnce({
+			const verifiedPayload = buildVerifiedImplantPayload({
 				patientId: params.patientId,
 				toothNumberFdi: params.effectiveTooth,
-				implantBrand: params.implantBrand || "Корейская конусная система 11° SLA",
-				implantDiameterMm: params.implantDiameter ?? 4.0,
-				implantLengthMm: params.implantLength ?? 10.0,
-				finalInsertionTorqueNcm: params.implantTorque ?? 35,
-				baselineIsqMesiodistal: params.implantIsq ?? 72,
-				baselineIsqBuccolingual: params.implantIsq ?? 72,
-				sutureMaterial: params.implantSuture || "Полигликолид / ПГА 4-0 (плетеный)",
+				implantBrand: params.implantBrand,
+				implantDiameter: params.implantDiameter,
+				implantLength: params.implantLength,
+				implantTorque: params.implantTorque,
+				implantIsq: params.implantIsq,
+				implantSuture: params.implantSuture,
 				visitId: params.visitId,
 			});
+			if (verifiedPayload) {
+				void registerImplantInstallationOnce(verifiedPayload);
+			}
 		}
 
 		const result = await quickDeductSurgicalMaterials({
@@ -263,15 +342,20 @@ export async function executeQuickDeduct(params: ExecuteQuickDeductParams) {
 			category: params.currentNorm.category,
 			protocolId: params.currentNorm.id,
 			...(params.effectiveTooth !== null ? { toothNumber: params.effectiveTooth } : {}),
-			visitId: params.visitId,
-			...(isImplant && params.implantSuture ? { sutureMaterial: params.implantSuture } : {}),
-			...(isImplant && params.implantBrand ? { implantBrand: params.implantBrand } : {}),
+			...(params.visitId ? { visitId: params.visitId } : {}),
+			...(params.idempotencyKey ? { idempotencyKey: params.idempotencyKey } : {}),
+			...(isImplant && params.implantSuture?.trim() ? { sutureMaterial: params.implantSuture.trim() } : {}),
+			...(isImplant && params.implantBrand?.trim() ? { implantBrand: params.implantBrand.trim() } : {}),
 		});
+		if (!result.success) {
+			showToast(result.messageRu, "error", 4500);
+			return false;
+		}
 		showToast(result.messageRu, result.isOverdraft ? "info" : "success");
 		return true;
 	} catch (err) {
 		clientLogger.error("Failed to deduct surgery materials", err, { module: "visitSurgeryActions" });
-		showToast("Материалы списаны в минус — отложили до прихода накладной", "info");
-		return true;
+		showToast("Не удалось списать материалы — операцию можно продолжать. Повторите позже.", "error", 4500);
+		return false;
 	}
 }

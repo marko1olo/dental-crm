@@ -101,6 +101,6 @@ export function getLocalizedVisitStatusLabel(
 export const STATUS_LABELS: Record<string, string> = {
 	planned: "Ожидает приёма", scheduled: "Ожидает приёма", pending: "Ожидает приёма",
 	confirmed: "Подтверждён", arrived: "Ожидает приёма", waiting: "Ожидает приёма",
-	in_chair: "На приёме", in_treatment: "На приёме", in_progress: "На приёме",
+	in_chair: "В кресле", in_treatment: "В кресле", in_progress: "В кресле",
 	completed: "Завершён", done: "Завершён", cancelled: "Отменён", no_show: "Не пришёл",
 };

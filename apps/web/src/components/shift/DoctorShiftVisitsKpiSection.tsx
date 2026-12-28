@@ -1,4 +1,4 @@
-import React, { useMemo, useState } from "react";
+import React, { useEffect, useMemo, useRef, useState } from "react";
 import { useTranslation } from "../../i18n";
 import { DoctorShiftVisitItem } from "./visitsKpi/DoctorShiftVisitItem";
 import { DoctorShiftVisitsHeader } from "./visitsKpi/DoctorShiftVisitsHeader";
@@ -30,6 +30,7 @@ export const DoctorShiftVisitsKpiSection: React.FC<DoctorShiftVisitsKpiSectionPr
 }) => {
 	const { t } = useTranslation("nav");
 	const [queueFilter, setQueueFilter] = useState<QueueFilterId>("all");
+	const listRef = useRef<HTMLDivElement | null>(null);
 
 	const displayedAppointments = useMemo(() => {
 		if (queueFilter === "in_chair") return inChairAppointments;
@@ -37,6 +38,13 @@ export const DoctorShiftVisitsKpiSection: React.FC<DoctorShiftVisitsKpiSectionPr
 		if (queueFilter === "payment" && canOpenCashier) return awaitingPaymentAppointments;
 		return todayAppointments;
 	}, [queueFilter, todayAppointments, inChairAppointments, waitingAppointments, awaitingPaymentAppointments, canOpenCashier]);
+
+	useEffect(() => {
+		const activeEl = listRef.current?.querySelector<HTMLElement>(".today-schedule-item.current-active");
+		if (activeEl && typeof activeEl.scrollIntoView === "function") {
+			activeEl.scrollIntoView({ block: "nearest" });
+		}
+	}, [queueFilter, inChairAppointment?.id, displayedAppointments.length]);
 
 	return (
 		<div
@@ -66,13 +74,14 @@ export const DoctorShiftVisitsKpiSection: React.FC<DoctorShiftVisitsKpiSectionPr
 					/>
 
 					{displayedAppointments.length > 0 ? (
-						<div className="today-schedule-list">
+						<div ref={listRef} className="today-schedule-list">
 							{displayedAppointments.map((app: ShiftVisitAppointment) => {
 								const patient = app.patientId ? patientsById.get(app.patientId) : undefined;
 								const isCurrent = Boolean(
-									currentPatient &&
-										(currentPatient.id === app.patientId ||
-											(inChairAppointment && inChairAppointment.id === app.id)),
+									(inChairAppointment && inChairAppointment.id === app.id) ||
+										["in_chair", "in_treatment", "in_progress"].includes(
+											String(app.status || app.appointmentStatus || app.state || "").toLowerCase(),
+										),
 								);
 								const doctor = staffById.get(app.doctorUserId ?? app.doctorId ?? "");
 

@@ -206,10 +206,11 @@
 		display: flex;
 		align-items: center;
 		justify-content: center;
-		width: 28px;
-		height: 24px;
+		width: 48px;
+		height: 26px;
+		border-radius: 9999px;
 		position: relative;
-		transition: transform 0.18s cubic-bezier(0.4, 0, 0.2, 1);
+		transition: background-color 0.18s ease, transform 0.18s cubic-bezier(0.4, 0, 0.2, 1);
 	}
 
 	.mobile-tab-icon {
@@ -229,9 +230,13 @@
 		transition: color 0.18s ease, font-weight 0.18s ease;
 	}
 
-	/* Активное состояние таба (Active Tab State — нативный iOS HIG: тинт иконки и подписи без полосы поверх border-top) */
+	/* Активное состояние таба (Active Tab State — нативный iOS HIG: мягкая пилюля + тинт иконки и подписи без полосы поверх border-top) */
 	.mobile-tab-item.active {
 		color: var(--primary-text, var(--teal-text, #0f766e));
+	}
+
+	.mobile-tab-item.active .mobile-tab-icon-wrap {
+		background: var(--teal-surface, rgba(13, 148, 136, 0.14));
 	}
 
 	.mobile-tab-item.active .mobile-tab-label {
@@ -249,6 +254,13 @@
 	[data-theme="ocean"] .mobile-tab-item.active,
 	[data-theme="cyber_xray"] .mobile-tab-item.active {
 		color: var(--primary-text, var(--teal-text, #2dd4bf));
+	}
+
+	[data-theme="dark"] .mobile-tab-item.active .mobile-tab-icon-wrap,
+	[data-theme="night"] .mobile-tab-item.active .mobile-tab-icon-wrap,
+	[data-theme="ocean"] .mobile-tab-item.active .mobile-tab-icon-wrap,
+	[data-theme="cyber_xray"] .mobile-tab-item.active .mobile-tab-icon-wrap {
+		background: rgba(45, 212, 191, 0.18);
 	}
 
 	[data-theme="dark"] .mobile-tab-item.active .mobile-tab-label,

@@ -221,6 +221,12 @@ describe("ViewRouterContainer deep-link hydration guard", () => {
 			assert.equal(soloDoctorViews.includes("finance"), true);
 			assert.equal(soloDoctorViews.includes("analytics"), true);
 			assert.equal(soloDoctorViews.includes("settings"), true);
+			assert.equal(soloDoctorViews.includes("documents"), true);
+			assert.equal(soloDoctorViews.includes("inventory"), true);
+			assert.equal(soloDoctorViews.includes("scanner"), true);
+			assert.equal(soloDoctorViews.includes("pipeline"), false);
+			assert.equal(soloDoctorViews.includes("marketing"), false);
+			assert.equal(soloDoctorViews.includes("leads"), false);
 
 			const ownerViews = getVisibleRailViews("owner", "small_clinic");
 			assert.equal(ownerViews.includes("analytics"), true);

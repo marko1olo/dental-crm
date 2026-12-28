@@ -1,10 +1,10 @@
-import { useState } from "react";
+import { useRef, useState } from "react";
+import { generateUuidV7 } from "@dental/shared";
 import { showToast } from "../../../GlobalToast";
 import { copyToClinicClipboard } from "../../../ui/CopyableValue";
 import {
 	SURGICAL_OPERATION_NORMS,
 	FALLBACK_SURGICAL_NORM,
-	DENTAL_IMPLANTATION_NORM_TEXT,
 	evaluateWarehouseOverdraft,
 	buildStandardImplantationProtocolText,
 	buildStandardExtractionProtocolText,
@@ -14,6 +14,7 @@ import {
 } from "../../../surgery/surgeryCatalogData";
 import { useSurgerySyncDiary } from "./useSurgerySyncDiary";
 import {
+	createSurgeryDeductionAttemptKey,
 	executeApplyToVisitDiary,
 	executePrintProtocol,
 	executePrintIds,
@@ -37,19 +38,20 @@ export function useVisitSurgeryState(params: UseVisitSurgeryStateParams | number
 	const { activeTooth = null, onSelectActiveTooth, patientId, visitId, patientName = "", doctorName = "", onApplyToDiary } = normalizedParams;
 	const [selectedTooth, setSelectedTooth] = useState<number | null>(activeTooth ?? null);
 	const [selectedNormId, setSelectedNormId] = useState<string>("surgery_implant_standard");
-	const [protocolText, setProtocolText] = useState<string>(DENTAL_IMPLANTATION_NORM_TEXT);
-	const [isSterileGloveMode, setIsSterileGloveMode] = useState<boolean>(true);
+	const [protocolText, setProtocolText] = useState<string>("");
+	const [isSterileGloveMode, setIsSterileGloveMode] = useState<boolean>(false);
 	const [isImplantModalOpen, setIsImplantModalOpen] = useState<boolean>(false);
 	const [hasWarehouseDelay, setHasWarehouseDelay] = useState<boolean>(false);
 	const [isMaterialsDeducted, setIsMaterialsDeducted] = useState<boolean>(false);
 
-	const [implantBrand, setImplantBrand] = useState<string>("Корейская конусная система 11° SLA");
-	const [implantDiameter, setImplantDiameter] = useState<number>(4.0);
-	const [implantLength, setImplantLength] = useState<number>(10.0);
-	const [implantTorque, setImplantTorque] = useState<number>(35);
-	const [implantIsq, setImplantIsq] = useState<number>(72);
-	const [implantCap, setImplantCap] = useState<"fdm" | "plug">("fdm");
-	const [implantSuture, setImplantSuture] = useState<string>("Полипропилен 4-0 (монофиламент)");
+	const [implantBrand, setImplantBrand] = useState<string>("");
+	const [implantDiameter, setImplantDiameter] = useState<number>(0);
+	const [implantLength, setImplantLength] = useState<number>(0);
+	const [implantTorque, setImplantTorque] = useState<number>(0);
+	const [implantIsq, setImplantIsq] = useState<number>(0);
+	const [implantCap, setImplantCap] = useState<"fdm" | "plug" | "">("");
+	const [implantSuture, setImplantSuture] = useState<string>("");
+	const deductAttemptRef = useRef<{ scope: string; key: string } | null>(null);
 
 	const effectiveTooth = activeTooth ?? selectedTooth;
 	useSurgerySyncDiary(protocolText);
@@ -62,9 +64,15 @@ export function useVisitSurgeryState(params: UseVisitSurgeryStateParams | number
 		setSelectedNormId(norm.id);
 		if (norm.id === "surgery_implant_standard") {
 			setProtocolText(buildStandardImplantationProtocolText({
-				...(effectiveTooth !== null ? { toothFdi: effectiveTooth } : {}), brand: implantBrand, diameterMm: implantDiameter,
-				lengthMm: implantLength, torqueNcm: implantTorque, isq: implantIsq,
-				capType: implantCap, sutureMaterial: implantSuture, postOpXray: true,
+				...(effectiveTooth !== null ? { toothFdi: effectiveTooth } : {}),
+				...(implantBrand ? { brand: implantBrand } : {}),
+				...(implantDiameter > 0 ? { diameterMm: implantDiameter } : {}),
+				...(implantLength > 0 ? { lengthMm: implantLength } : {}),
+				...(implantTorque > 0 ? { torqueNcm: implantTorque } : {}),
+				...(implantIsq > 0 ? { isq: implantIsq } : {}),
+				...(implantCap ? { capType: implantCap } : {}),
+				...(implantSuture ? { sutureMaterial: implantSuture } : {}),
+				postOpXray: true,
 			}));
 		} else if (norm.category === "extraction") {
 			const complexity = norm.id === "surgery_extraction_complex" ? "complex" : norm.id === "surgery_extraction_atypical" ? "impacted_dystopic" : "simple";
@@ -96,9 +104,30 @@ export function useVisitSurgeryState(params: UseVisitSurgeryStateParams | number
 		if (overrides?.sutureMaterial) setImplantSuture(overrides.sutureMaterial);
 
 		setProtocolText(buildStandardImplantationProtocolText({
-			...(effectiveTooth !== null ? { toothFdi: effectiveTooth } : {}), brand, diameterMm: dia, lengthMm: len, torqueNcm: torque, isq, capType: cap, sutureMaterial: suture, postOpXray: true,
+			...(effectiveTooth !== null ? { toothFdi: effectiveTooth } : {}),
+			...(brand ? { brand } : {}),
+			...(dia > 0 ? { diameterMm: dia } : {}),
+			...(len > 0 ? { lengthMm: len } : {}),
+			...(torque > 0 ? { torqueNcm: torque } : {}),
+			...(isq > 0 ? { isq } : {}),
+			...(cap ? { capType: cap } : {}),
+			...(suture ? { sutureMaterial: suture } : {}),
+			postOpXray: true,
 		}));
-		showToast(`✓ Физиологическая норма: ${brand} Ø${dia}×${len} мм, 35 Н/см, ISQ ${isq}, ${cap === "fdm" ? "ФДМ" : "Заглушка"}, ${suture}`, "success");
+		const summaryParts = [
+			brand,
+			dia > 0 && len > 0 ? `Ø${dia}×${len} мм` : "",
+			torque > 0 ? `${torque} Н·см` : "",
+			isq > 0 ? `ISQ ${isq}` : "",
+			cap === "fdm" ? "ФДМ" : cap === "plug" ? "Заглушка" : "",
+			suture,
+		].filter(Boolean);
+		showToast(
+			summaryParts.length > 0
+				? `Параметры имплантации: ${summaryParts.join(", ")}`
+				: "Применён стандартный шаблон имплантации",
+			"success",
+		);
 	};
 
 	const handleApplyToVisitDiary = () => {
@@ -120,24 +149,51 @@ export function useVisitSurgeryState(params: UseVisitSurgeryStateParams | number
 	};
 	const handlePrintProtocol = () => executePrintProtocol({
 		patientName, doctorName, currentNorm, effectiveTooth, protocolText,
-		implantDetails: selectedNormId === "surgery_implant_standard" ? { implantBrand, diameterMm: implantDiameter, lengthMm: implantLength, torqueNcm: implantTorque, isq: implantIsq, capType: implantCap, sutureMaterial: implantSuture } : undefined,
+		implantDetails:
+			selectedNormId === "surgery_implant_standard" && implantBrand.trim()
+				? {
+						implantBrand: implantBrand.trim(),
+						...(implantDiameter > 0 ? { diameterMm: implantDiameter } : {}),
+						...(implantLength > 0 ? { lengthMm: implantLength } : {}),
+						...(implantTorque > 0 ? { torqueNcm: implantTorque } : {}),
+						...(implantIsq > 0 ? { isq: implantIsq } : {}),
+						...(implantCap ? { capType: implantCap } : {}),
+						...(implantSuture.trim() ? { sutureMaterial: implantSuture.trim() } : {}),
+					}
+				: undefined,
 	});
 	const handlePrintSurgicalIds = () => executePrintIds(patientName, doctorName, currentNorm.title, effectiveTooth);
 	const handleQuickDeductWarehouseMaterials = async () => {
+		const scope = `${patientId ?? ""}|${visitId ?? ""}|${currentNorm.id}|${effectiveTooth ?? ""}`;
+		if (!deductAttemptRef.current || deductAttemptRef.current.scope !== scope) {
+			deductAttemptRef.current = {
+				scope,
+				key: createSurgeryDeductionAttemptKey(
+					patientId,
+					currentNorm.id,
+					effectiveTooth,
+					generateUuidV7(),
+				),
+			};
+		}
 		const ok = await executeQuickDeduct({
 			currentNorm,
 			hasWarehouseDelay,
 			effectiveTooth,
 			patientId,
 			visitId,
+			idempotencyKey: deductAttemptRef.current.key,
 			implantDiameter,
 			implantLength,
 			implantTorque,
 			implantIsq,
-			implantCap,
+			...(implantCap ? { implantCap } : {}),
 			...(currentNorm.category === "implant" ? { implantBrand, implantSuture } : {}),
 		});
-		if (ok) setIsMaterialsDeducted(true);
+		if (ok) {
+			deductAttemptRef.current = null;
+			setIsMaterialsDeducted(true);
+		}
 	};
 	const handleCopy = () => {
 		void copyToClinicClipboard(protocolText).then((ok) => {

@@ -404,7 +404,7 @@ describe("Red Team: Admin Shift Flow & Batch Reminders Autonomy Suite", () => {
 				}),
 			);
 
-			assert.ok(html.includes("Рабочая смена врача открыта"), "Shows open doctor shift status");
+			assert.ok(html.includes("Смена открыта"), "Shows open doctor shift status");
 			assert.ok(html.includes("45\u00A0000") || html.includes("45 000"), "Shows total revenue");
 			assert.ok(html.includes("11\u00A0250") || html.includes("11 250"), "Shows doctor calculated payout");
 			assert.ok(

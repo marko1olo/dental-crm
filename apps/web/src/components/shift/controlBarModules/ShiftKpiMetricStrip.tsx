@@ -41,7 +41,7 @@ export const ShiftKpiMetricStrip: React.FC<ShiftKpiMetricStripProps> = React.mem
 					<strong style={{ fontSize: "14px", fontWeight: 800, color: "var(--ink)", fontVariantNumeric: "tabular-nums" }}>
 						<bdi dir="ltr">{shiftStats.completedCount}</bdi>
 					</strong>
-					<span style={{ fontSize: "11px", color: "var(--muted)" }}>
+					<span className="text-[11px] font-medium text-[var(--ink-2)]">
 						{t("nav.shiftKpiOfTotal", { total: shiftStats.totalAppointments })}
 					</span>
 				</span>
@@ -69,9 +69,7 @@ export const ShiftKpiMetricStrip: React.FC<ShiftKpiMetricStripProps> = React.mem
 							? t("nav.shiftKpiNetSublease")
 							: hidePayrollControls
 								? t("nav.shiftKpiPersonalIncome")
-								: shiftStats.doctorCommissionPct !== null && shiftStats.doctorCommissionPct > 0
-									? t("nav.shiftKpiHonorariumPct", { pct: shiftStats.doctorCommissionPct })
-									: t("nav.shiftKpiAccruedDoctor")
+								: t("nav.shiftKpiAccruedDoctor")
 					}
 					isHighlight
 				>

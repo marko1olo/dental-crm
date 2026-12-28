@@ -107,66 +107,64 @@ export const MobileShiftQueueSection: React.FC<MobileShiftQueueSectionProps> = (
 							filteredAppointments.map((apt) => (
 								<div
 									key={apt.id}
-									className="mobile-shift-consumable-item flex-col items-stretch gap-2"
+									className="mobile-shift-consumable-item flex-col items-stretch gap-1.5"
 									onClick={() => onSelectAppointment?.(apt.id)}
 									role="button"
 									tabIndex={0}
 								>
-									<div className="flex items-center justify-between gap-2 min-w-0">
-										<div className="mobile-shift-consumable-left">
-											<div
-												dir="ltr"
-												className="w-11 h-9 rounded-lg flex items-center justify-center font-mono tabular-nums font-bold text-xs shrink-0"
-												style={{
-													background: apt.statusKey === "in_chair" ? "var(--teal-surface)" : apt.statusKey === "completed" ? "var(--ok-bg)" : "var(--paper-soft)",
-													color: apt.statusKey === "in_chair" ? "var(--primary-text,var(--primary))" : apt.statusKey === "completed" ? "var(--ok-fg)" : "var(--ink)",
-												}}
-											>
-												{apt.timeStart}
-											</div>
-											<div className="mobile-shift-consumable-text">
-												<span className="mobile-shift-consumable-name">{apt.patientName}</span>
-												<span className="mobile-shift-consumable-sub">
-													{apt.serviceTitle}
-													{apt.priceRub > 0 ? (
-														<>
-															{" · "}
-															<bdi dir="ltr">{formatMoney(rublesToKopecks(apt.priceRub))}</bdi>
-														</>
-													) : null}
-												</span>
-											</div>
+									<div className="mobile-shift-consumable-left w-full items-start">
+										<div
+											dir="ltr"
+											className="w-11 h-9 rounded-lg flex items-center justify-center font-mono tabular-nums font-bold text-xs shrink-0"
+											style={{
+												background: apt.statusKey === "in_chair" ? "var(--teal-surface)" : apt.statusKey === "completed" ? "var(--ok-bg)" : "var(--paper-soft)",
+												color: apt.statusKey === "in_chair" ? "var(--primary-text,var(--primary))" : apt.statusKey === "completed" ? "var(--ok-fg)" : "var(--ink)",
+											}}
+										>
+											{apt.timeStart}
 										</div>
+										<div className="mobile-shift-consumable-text flex-1 min-w-0">
+											<span className="mobile-shift-consumable-name">{apt.patientName}</span>
+											<span className="mobile-shift-consumable-sub">
+												{apt.serviceTitle}
+												{apt.priceRub > 0 ? (
+													<>
+														{" · "}
+														<bdi dir="ltr">{formatMoney(rublesToKopecks(apt.priceRub))}</bdi>
+													</>
+												) : null}
+											</span>
+										</div>
+									</div>
+
+									<div className="flex flex-wrap items-center justify-between gap-2">
 										<span className="px-2 py-0.5 rounded-md text-xs font-semibold bg-[var(--paper-soft)] text-[var(--muted)] border border-[var(--line)] whitespace-nowrap shrink-0">
 											{apt.statusLabel}
 										</span>
-									</div>
-
-									<div className="flex flex-wrap items-center gap-2">
-										{(apt.statusKey === "completed" || apt.statusKey === "payment") && onOpenCashCheckout ? (
+										<div className="flex flex-wrap items-center gap-2 shrink-0">
+											{(apt.statusKey === "completed" || apt.statusKey === "payment") && onOpenCashCheckout ? (
+												<DenteButton
+													type="button"
+													variant="secondary"
+													size="sm"
+													className="min-h-[44px] h-11 px-3 max-md:px-3 gap-1.5 rounded-xl whitespace-nowrap text-[13px] max-md:text-[13px]"
+													onClick={(e) => { e.stopPropagation(); onOpenCashCheckout(apt.patientId); }}
+													leftIcon={<CreditCard className="w-4 h-4 shrink-0" aria-hidden="true" />}
+												>
+													<span>{t("nav.shiftVisitToCashierBtn")}</span>
+												</DenteButton>
+											) : null}
 											<DenteButton
 												type="button"
 												variant="secondary"
 												size="sm"
-												multiline
-												className="min-h-[44px] h-11 py-0 px-2.5 max-md:px-2.5 gap-1.5 rounded-xl flex-1 min-w-[126px] whitespace-nowrap text-[13.5px] max-md:text-[13.5px]"
-												onClick={(e) => { e.stopPropagation(); onOpenCashCheckout(apt.patientId); }}
-												leftIcon={<CreditCard className="w-4 h-4 shrink-0" aria-hidden="true" />}
+												className="min-h-[44px] h-11 px-3 max-md:px-3 gap-1.5 rounded-xl whitespace-nowrap text-[13px] max-md:text-[13px]"
+												onClick={(e) => { e.stopPropagation(); onOpenPatientEmk?.(apt.patientId); }}
+												leftIcon={<FileText className="w-4 h-4 shrink-0" aria-hidden="true" />}
 											>
-												<span>{t("nav.shiftVisitToCashierBtn")}</span>
+												<span>{t("nav.shiftVisitCardBtn")}</span>
 											</DenteButton>
-										) : null}
-										<DenteButton
-											type="button"
-											variant="secondary"
-											size="sm"
-											multiline
-											className="min-h-[44px] h-11 py-0 px-2.5 max-md:px-2.5 gap-1.5 rounded-xl flex-1 min-w-[126px] whitespace-nowrap text-[13.5px] max-md:text-[13.5px]"
-											onClick={(e) => { e.stopPropagation(); onOpenPatientEmk?.(apt.patientId); }}
-											leftIcon={<FileText className="w-4 h-4 shrink-0" aria-hidden="true" />}
-										>
-											<span>{t("nav.shiftVisitCardBtn")}</span>
-										</DenteButton>
+										</div>
 									</div>
 								</div>
 							))

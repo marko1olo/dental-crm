@@ -49,7 +49,7 @@ export const MobileShiftCockpit: React.FC<MobileShiftCockpitProps> = (props) => 
 				<div className="flex items-center justify-start gap-2 text-xs text-[var(--ink-muted)] px-0.5 -mt-1">
 					{props.doctorName?.trim() ? (
 						<span className="truncate font-medium text-[var(--ink)]">
-							{props.doctorName.trim()}
+							{props.doctorName.trim().replace(/^(доктор|д-р|врач|dr\.?|د\.?)\s+/i, "").trim()}
 						</span>
 					) : null}
 					<span className="shrink-0 px-2 py-0.5 rounded-md bg-[var(--paper-soft)] border border-[var(--line)] text-[11px] font-semibold text-[var(--ink)]">

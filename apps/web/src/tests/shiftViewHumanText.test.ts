@@ -26,23 +26,38 @@ describe("ShiftView & PatientCockpit: live Russian clinical language & rendering
 		assert.equal(/undefined|null|NaN|043\/у/i.test(html), false);
 	});
 
-	it("PatientCockpitInfoCard renders full patient demographics and tabular phone formatting", () => {
-		const patient: CockpitPatient = {
-			id: "pat-123456-abc",
+	it("PatientCockpitInfoCard renders full patient demographics and tabular phone formatting without leaking UUID prefixes", () => {
+		const patientWithCard = {
+			id: "01a00099-1234-5678-9012-abcdefabcdef",
 			fullName: "Смирнов Алексей Петрович",
 			birthDate: "1988-04-12",
 			phone: "+79991234567",
 			notes: "Аллергии не выявлены",
+			cardNumber: "МК-4082",
 		};
 		const html = renderToStaticMarkup(
-			React.createElement(PatientCockpitInfoCard, { activePatient: patient }),
+			React.createElement(PatientCockpitInfoCard, { activePatient: patientWithCard }),
 		);
 		assert.ok(html.includes("Смирнов Алексей Петрович"));
-		assert.ok(html.includes("карта № pat-12"));
+		assert.ok(html.includes("карта № МК-4082"));
+		assert.equal(html.includes("01a000"), false);
 		assert.ok(html.includes("Дата рождения:"));
 		assert.ok(html.includes("Телефон:"));
 		assert.ok(html.includes("Аллергии не выявлены"));
 		assert.ok(html.includes("tabular-nums"));
+
+		const patientWithoutCard: CockpitPatient = {
+			id: "01a00099-1234-5678-9012-abcdefabcdef",
+			fullName: "Иванова Мария Сергеевна",
+			birthDate: "1992-07-03",
+			phone: "+79997654321",
+			notes: "",
+		};
+		const htmlNoCard = renderToStaticMarkup(
+			React.createElement(PatientCockpitInfoCard, { activePatient: patientWithoutCard }),
+		);
+		assert.equal(htmlNoCard.includes("01a000"), false);
+		assert.equal(htmlNoCard.includes("карта №"), false);
 	});
 
 	it("PatientCockpitInsightPanel maps riskLevel to Russian clinical labels (срочно/контроль/спокойно)", () => {
@@ -67,8 +82,8 @@ describe("ShiftView & PatientCockpit: live Russian clinical language & rendering
 		assert.ok(htmlWatch.includes("Контроль"), "Insight watch badge must render in Sentence case (Контроль)");
 		assert.ok(htmlHigh.includes("Связаться по оплате и плану лечения"));
 		assert.ok(htmlHigh.includes("Долг"));
-		assert.ok(htmlHigh.includes("на связь"));
-		assert.ok(htmlHigh.includes("не хватает"));
+		assert.ok(htmlHigh.includes("Связаться с пациентом (2)"));
+		assert.ok(htmlHigh.includes("Не хватает"));
 		assert.equal(htmlHigh.includes("043/у"), false);
 
 		assert.strictEqual(patientInsightRiskLabels.low, "спокойно");

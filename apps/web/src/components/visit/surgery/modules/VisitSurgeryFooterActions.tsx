@@ -1,7 +1,9 @@
-import React from "react";
+import React, { useRef } from "react";
 import { FileCheck, Printer, PackageMinus, Plus, FileText } from "lucide-react";
+import { generateUuidV7 } from "@dental/shared";
 import { DentalImplant } from "../../../icons/DentalIcons";
 import {
+	createSurgeryDeductionAttemptKey,
 	executeApplyToVisitDiary,
 	executePrintProtocol,
 	executePrintIds,
@@ -18,36 +20,55 @@ interface VisitSurgeryFooterActionsProps {
 	patientName: string;
 	doctorName: string;
 	patientId?: string | undefined;
+	visitId?: string | undefined;
 	onAddToInvoice?: ((services: readonly SurgicalServiceItem[]) => void) | undefined;
 	onApplyToDiary?: ((text: string) => void) | undefined;
 }
-
-const BTN_BASE =
-	"px-3 py-1.5 rounded-xl text-xs font-bold border flex items-center gap-1.5 cursor-pointer min-h-[48px] touch-manipulation transition-all";
 
 export const VisitSurgeryFooterActions: React.FC<VisitSurgeryFooterActionsProps> = ({
 	s,
 	patientName,
 	doctorName,
 	patientId,
+	visitId,
 	onAddToInvoice,
 	onApplyToDiary,
 }) => {
+	const resolvedVisitId = visitId ?? s.visitId;
+	const deductAttemptRef = useRef<{ scope: string; key: string } | null>(null);
+
 	const handleDeduct = async () => {
-		await executeQuickDeduct({
+		const scope = `${patientId ?? ""}|${resolvedVisitId ?? ""}|${s.currentNorm.id}|${s.effectiveTooth ?? ""}`;
+		if (!deductAttemptRef.current || deductAttemptRef.current.scope !== scope) {
+			deductAttemptRef.current = {
+				scope,
+				key: createSurgeryDeductionAttemptKey(
+					patientId,
+					s.currentNorm.id,
+					s.effectiveTooth,
+					generateUuidV7(),
+				),
+			};
+		}
+		const ok = await executeQuickDeduct({
 			currentNorm: s.currentNorm,
 			hasWarehouseDelay: s.hasWarehouseDelay,
 			effectiveTooth: s.effectiveTooth,
 			implantBrand: s.implantBrand,
 			implantSuture: s.implantSuture,
 			patientId,
+			visitId: resolvedVisitId,
+			idempotencyKey: deductAttemptRef.current.key,
 			implantDiameter: s.implantDiameter,
 			implantLength: s.implantLength,
 			implantTorque: s.implantTorque,
 			implantIsq: s.implantIsq,
-			implantCap: s.implantCap,
+			...(s.implantCap ? { implantCap: s.implantCap } : {}),
 		});
-		s.setIsMaterialsDeducted(true);
+		if (ok) {
+			deductAttemptRef.current = null;
+			s.setIsMaterialsDeducted(true);
+		}
 	};
 
 	const handleAddServices = () => {
@@ -69,7 +90,9 @@ export const VisitSurgeryFooterActions: React.FC<VisitSurgeryFooterActionsProps>
 			<div className="text-xs text-[var(--muted)]">
 				<span>Диагноз: </span>
 				<strong className="text-[var(--ink)]">{s.currentNorm.icd10}</strong>
-				{s.currentNorm.category === "implant" ? " · Торк 35 Н/см" : ""}
+				{s.currentNorm.category === "implant" && s.implantTorque > 0
+					? ` · Торк ${s.implantTorque} Н·см`
+					: ""}
 			</div>
 
 			<div className="flex items-center gap-2 flex-wrap">
@@ -96,15 +119,15 @@ export const VisitSurgeryFooterActions: React.FC<VisitSurgeryFooterActionsProps>
 							effectiveTooth: s.effectiveTooth,
 							protocolText: s.protocolText,
 							implantDetails:
-								s.selectedNormId === "surgery_implant_standard"
+								s.selectedNormId === "surgery_implant_standard" && s.implantBrand.trim()
 									? {
-											implantBrand: s.implantBrand,
-											diameterMm: s.implantDiameter,
-											lengthMm: s.implantLength,
-											torqueNcm: s.implantTorque,
-											isq: s.implantIsq,
-											capType: s.implantCap,
-											sutureMaterial: s.implantSuture,
+											implantBrand: s.implantBrand.trim(),
+											...(s.implantDiameter > 0 ? { diameterMm: s.implantDiameter } : {}),
+											...(s.implantLength > 0 ? { lengthMm: s.implantLength } : {}),
+											...(s.implantTorque > 0 ? { torqueNcm: s.implantTorque } : {}),
+											...(s.implantIsq > 0 ? { isq: s.implantIsq } : {}),
+											...(s.implantCap ? { capType: s.implantCap } : {}),
+											...(s.implantSuture.trim() ? { sutureMaterial: s.implantSuture.trim() } : {}),
 										}
 									: undefined,
 						})
@@ -166,6 +189,7 @@ export const VisitSurgeryFooterActions: React.FC<VisitSurgeryFooterActionsProps>
 						executeApplyToVisitDiary(s.protocolText, {
 							onApplyToDiary,
 							patientId,
+							visitId: resolvedVisitId,
 							...(s.effectiveTooth !== null ? { effectiveTooth: s.effectiveTooth } : {}),
 							implantBrand: s.implantBrand,
 							implantDiameter: s.implantDiameter,

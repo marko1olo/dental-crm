@@ -1294,6 +1294,25 @@ describe("Block B: Surgery activeTooth=null & zero phantom actor fallbacks (8e)"
 			assert.ok(errToast, "executeQuickDeduct must show error toast on failure");
 			assert.equal(capturedToasts.some((t) => t.text.includes("списаны")), false, "Must NEVER claim materials were deducted on error");
 
+			// Case D2: quickDeduct returns { success: false, status: "failed" } -> returns false and shows error toast
+			capturedToasts.length = 0;
+			globalThis.fetch = (async () =>
+				new Response(JSON.stringify({ error: "InternalServerError" }), {
+					status: 500,
+					headers: { "Content-Type": "application/json" },
+				})) as typeof fetch;
+			const deduct500Ok = await executeQuickDeduct({
+				currentNorm: norm,
+				hasWarehouseDelay: true,
+				effectiveTooth: 36,
+				visitId: samplePatientUuid,
+			});
+			assert.equal(deduct500Ok, false, "executeQuickDeduct must return false on HTTP 500");
+			const err500Toast = capturedToasts.find((t) => t.type === "error");
+			assert.ok(err500Toast, "executeQuickDeduct must show error toast on HTTP 500");
+			assert.equal(capturedToasts.some((t) => t.type === "success"), false, "Must NOT show success toast on HTTP 500");
+			assert.equal(capturedToasts.some((t) => t.text.includes("списаны")), false, "Must NEVER claim materials were deducted on HTTP 500");
+
 			// Case E: fresh useVisitSurgeryState() initializes empty "" / 0 and sends ZERO phantom POST on apply
 			let freshState: ReturnType<typeof useVisitSurgeryState> | null = null;
 			function FreshStateProbe() {

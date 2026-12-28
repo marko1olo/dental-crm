@@ -37,9 +37,10 @@ describe("Mandate 8e & 8n: Doctor Shift Role Separation Invariant", () => {
 
 		// Must render the clinical earnings card
 		assert.ok(html.includes("doctor-shift-earnings-card"), "Must have doctor-shift-earnings-card testid");
-		assert.ok(html.includes("Выработка и доход за смену"), "Must have earnings card title");
-		assert.ok(html.includes("Врач: Д-р Иванов И.И."), "Must display doctor full name cleanly");
-		assert.ok(html.includes("35% гонорар"), "Must display honorarium rate");
+		assert.ok(html.includes("Выработка за день"), "Must have earnings card title");
+		assert.ok(html.includes("Врач: Иванов И.И."), "Must display doctor full name cleanly without redundant Д-р prefix");
+		assert.equal(html.includes("Врач: Д-р"), false, "Must never duplicate Врач: Д-р");
+		assert.ok(html.includes("Ставка 35%"), "Must display honorarium rate");
 		assert.ok(html.includes("52 500"), "Must display estimated doctor payout");
 		assert.ok(html.includes("150 000"), "Must display total service revenue");
 		assert.ok(html.includes("5"), "Must display completed patients");
@@ -181,7 +182,7 @@ describe("Mandate 8e & 8n: Doctor Shift Role Separation Invariant", () => {
 		const html = cleanSsrHtml(rawHtml);
 		assert.ok(html.includes("doctor-30d-earnings-sparkline"), "Must render 30d sparkline container");
 		assert.ok(html.includes("Личный доход за 30 дней"), "Must adapt copy for solo_doctor (Mandate 8n)");
-		assert.ok(html.includes("21 000 ₽"), "Must render exact 30d earned kopecks via DenteMoney");
+		assert.ok(html.includes("21 000,00 ₽"), "Must render exact 30d earned kopecks via DenteMoney");
 		assert.ok(html.includes("2 активных дня · 8 приёмов"), "Must use proper Russian pluralization");
 		assert.ok(html.includes('data-testid="doctor-shift-completion-ring"'), "Must render DenteRingGauge for shift appointment completion");
 		assert.ok(html.includes('aria-valuenow="67"'), "4 of 6 completed appointments should show 67%");
@@ -272,7 +273,7 @@ describe("Mandate 8e & 8n: Doctor Shift Role Separation Invariant", () => {
 		assert.equal(
 			expandedIntelHtml.includes("Загружаем журнал контроля качества медкарт…"),
 			false,
-			"Switching to Операционный контроль смены tab must swap tab content",
+			"Switching to Контроль смены tab must swap tab content",
 		);
 		assert.ok(expandedIntelHtml.includes('data-testid="tab-shift-secondary-intelligence"'));
 

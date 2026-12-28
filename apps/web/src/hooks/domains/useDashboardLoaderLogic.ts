@@ -18,7 +18,8 @@ import { getExplicitDemoScaleClinicMode, isDemoUrlActive } from "../../appModule
 import { resolveClinicMode } from "../../lib/clinicCapabilities";
 import { denteQueryClient } from "../../lib/queryClient";
 import { clinicQueryKeys, resolveActiveClinicQueryOrgId } from "../../lib/query/clinicQueryKeys";
-import { hasClinicalAuthToken } from "../../lib/denteRequestHeaders";
+import { extractStaffTokenClaims, hasClinicalAuthToken } from "../../lib/denteRequestHeaders";
+import { readDenteClinicToken, readDenteStaffToken } from "../../lib/safeLocalStorage";
 import { useSettingsStore } from "../../store/settingsStore";
 import { isPersistableVisitId } from "./visit/useVisitAutosave";
 
@@ -239,10 +240,17 @@ export function useDashboardLoaderLogic({
 				// этого добивались внешние .catch(), которые раньше не срабатывали.
 			}
 			if (hasClinicalAuthToken()) {
-				void loadPersistenceHealthRef.current?.({
-					silent: true,
-					...(options.adminSecret !== undefined ? { adminSecret: options.adminSecret } : {}),
-				});
+				const tokenRole = extractStaffTokenClaims(
+					readDenteStaffToken() || readDenteClinicToken(),
+				).role;
+				const canCheckPersistence =
+					options.adminSecret !== undefined || tokenRole === "superadmin";
+				if (canCheckPersistence) {
+					void loadPersistenceHealthRef.current?.({
+						silent: true,
+						...(options.adminSecret !== undefined ? { adminSecret: options.adminSecret } : {}),
+					});
+				}
 				void refreshSpeechRuntimeRef.current?.({ silent: true });
 			}
 		},

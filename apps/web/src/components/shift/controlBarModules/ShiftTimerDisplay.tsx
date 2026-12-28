@@ -82,9 +82,9 @@ export const ShiftTimerDisplay: React.FC<ShiftTimerDisplayProps> = React.memo(
 					gap: "5px",
 					fontSize: "11px",
 					fontWeight: 600,
-					color: "var(--teal)",
-					background: "var(--teal-soft, rgba(13, 148, 136, 0.08))",
-					border: "1px solid var(--teal-ring, rgba(13, 148, 136, 0.25))",
+					color: "var(--primary-text, var(--teal))",
+					background: "var(--teal-soft, rgba(13, 148, 136, 0.1))",
+					border: "1px solid var(--teal-ring, rgba(13, 148, 136, 0.3))",
 					borderRadius: "6px",
 					padding: "2px 7px",
 					fontVariantNumeric: "tabular-nums",
@@ -98,8 +98,8 @@ export const ShiftTimerDisplay: React.FC<ShiftTimerDisplayProps> = React.memo(
 						width: "6px",
 						height: "6px",
 						borderRadius: "50%",
-						background: "var(--teal)",
-						boxShadow: "0 0 0 2px rgba(13, 148, 136, 0.25)",
+						background: "var(--primary-text, var(--teal))",
+						boxShadow: "0 0 0 2px var(--teal-soft, rgba(13, 148, 136, 0.25))",
 						flexShrink: 0,
 					}}
 					aria-hidden="true"

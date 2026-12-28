@@ -11,6 +11,7 @@ import { loadStoredTeethData } from "../../odontogram/odontogramStorage";
 import type { AppViewRouterProps } from "../types";
 import { emitClinicEvent } from "../../../lib/clinicEventBus";
 import { getLocalizedViewLabel, useTranslation } from "../../../i18n";
+import { resolvePatientCockpitScope } from "../../../shiftViewModules/patientCockpitScope";
 
 const VisitView = lazyWithRetry(() =>
 	import("../../../VisitView").then((m) => ({ default: m.VisitView })),
@@ -73,6 +74,25 @@ export function ClinicalViewRouter({
 }: AppViewRouterProps) {
 	const { t } = useTranslation("nav");
 	if (currentView === "shift") {
+		const activeVisitStatus = String(dashboard?.activeVisit?.status ?? "").toLowerCase();
+		const isActiveVisitOpen =
+			Boolean(activeVisitStatus) && ["draft", "open", "in_progress"].includes(activeVisitStatus);
+		const inChairTodayAppt = (dashboard?.appointments ?? []).find((app) =>
+			["in_chair", "in_treatment", "in_progress"].includes(String(app.status ?? "").toLowerCase()),
+		);
+		const inChairPatient = inChairTodayAppt?.patientId
+			? (dashboard?.patients ?? []).find((p) => p.id === inChairTodayAppt.patientId) ?? null
+			: null;
+		const cockpitPatient = (isActiveVisitOpen ? activeVisitPatient : null) || inChairPatient || activeVisitPatient || activePatient;
+		const cockpitScope = resolvePatientCockpitScope({
+			cockpitPatient,
+			activePatient,
+			activePatientInsight,
+			dashboard,
+			activeCommunicationTasks,
+			activeImagingStudies,
+			activeUsableDocuments,
+		});
 		return (
 			<>
 				<WorkspaceRouteErrorBoundary view="shift" label={getLocalizedViewLabel("shift", t) || viewLabels.shift} panelClassName="shift-panel border-0 bg-transparent p-0 shadow-none" panelId="shift">
@@ -83,12 +103,13 @@ export function ClinicalViewRouter({
 				<WorkspaceRouteErrorBoundary view="shift" label={t("nav.workspacePatientCard")} panelClassName="patient-cockpit" panelId="patient-cockpit">
 					<Suspense fallback={<ClinicalViewSkeleton title={t("nav.workspacePatientCard")} />}>
 						<PatientCockpit
-							activePatient={activeVisitPatient || activePatient}
-							activePatientInsight={activePatientInsight}
+							key={cockpitPatient?.id ?? "empty"}
+							activePatient={cockpitPatient}
+							activePatientInsight={cockpitScope.cockpitPatientInsight}
 							dashboard={dashboard}
-							activeCommunicationTasks={activeCommunicationTasks ?? []}
-							activeImagingStudies={activeImagingStudies ?? []}
-							activeUsableDocuments={activeUsableDocuments ?? []}
+							activeCommunicationTasks={cockpitScope.cockpitCommunicationTasks}
+							activeImagingStudies={cockpitScope.cockpitImagingStudies}
+							activeUsableDocuments={cockpitScope.cockpitUsableDocuments}
 						/>
 					</Suspense>
 				</WorkspaceRouteErrorBoundary>

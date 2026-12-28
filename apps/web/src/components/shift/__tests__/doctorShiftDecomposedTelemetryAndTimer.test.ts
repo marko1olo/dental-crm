@@ -90,10 +90,10 @@ describe("Doctor Shift Realtime Telemetry, Timer & Chair Status (LOW-SPEC CHAIRS
 		);
 
 		assert.ok(html.includes("doctor-shift-control-bar"));
-		assert.ok(html.includes("Рабочая смена врача открыта"));
+		assert.ok(html.includes("Смена открыта"));
 		assert.ok(html.includes("Пациенты за смену"));
 		assert.ok(html.includes("52\u00A0000") || html.includes("52 000"));
-		assert.ok(html.includes("Гонорар врача (30%)"));
+		assert.ok(html.includes("Ваш гонорар"));
 		assert.ok(html.includes("15\u00A0600") || html.includes("15 600"));
 
 		// Verify 0 disabled buttons per Mandate 8e

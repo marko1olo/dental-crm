@@ -221,7 +221,8 @@ describe("MobileShiftCockpit Apple iOS HIG & Anti-Desktop-Squeeze Invariants", (
 				isOffline: false,
 			}),
 		));
-		assert.ok(namedDoctorHtml.includes("Д-р Смирнова Е.В. · Кабинет №1"), "Real doctor surname keeps 'Д-р ' prefix");
+		assert.equal(namedDoctorHtml.includes("Д-р Смирнова Е.В."), false, "Control bar shows surname without redundant 'Д-р ' prefix");
+		assert.ok(namedDoctorHtml.includes("Смирнова Е.В. · Кабинет №1"), "Real doctor surname renders cleanly with cabinet");
 	});
 
 	it("5. VC-24: ShiftMetricsHeader renders strictly 1 status pill (no duplicate 'Смена открыта') and MobileShiftCockpit exposes finance summary toggle button", () => {

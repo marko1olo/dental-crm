@@ -68,25 +68,25 @@ export const PatientCockpitInsightPanel: React.FC<PatientCockpitInsightPanelProp
 			</div>
 			<div style={{ display: "flex", flexWrap: "wrap", gap: "6px", fontSize: "11.5px", fontWeight: 600 }}>
 				{activePatientInsight.balanceDueRub ? (
-					<span className="bg-[var(--paper)] px-2 py-0.5 rounded-md border border-[var(--line)] text-[var(--ink)]">
+					<span className="bg-[var(--paper)] px-2.5 py-0.5 rounded-md text-[var(--ink)]">
 						<CreditCard size={13} className="inline me-1 text-amber-500" />{" "}
 						{t("nav.patientCockpitDebtLabel", { amount: debtAmount })}
 					</span>
 				) : null}
 				{activePatientInsight.openTasks > 0 ? (
-					<span className="bg-[var(--paper)] px-2 py-0.5 rounded-md border border-[var(--line)] text-[var(--ink)]">
+					<span className="bg-[var(--paper)] px-2.5 py-0.5 rounded-md text-[var(--ink)]">
 						<Phone size={13} className="inline me-1 text-[var(--teal)]" />{" "}
 						{t("nav.patientCockpitOpenTasks", { count: activePatientInsight.openTasks })}
 					</span>
 				) : null}
 				{(activePatientInsight.missingDocumentKinds?.length ?? 0) > 0 ? (
-					<span className="bg-[var(--paper)] px-2 py-0.5 rounded-md border border-[var(--line)] text-[var(--ink)]">
+					<span className="bg-[var(--paper)] px-2.5 py-0.5 rounded-md text-[var(--ink)]">
 						<FileText size={13} className="inline me-1 text-rose-500" />{" "}
 						{t("nav.patientCockpitMissingDocs", { count: activePatientInsight.missingDocumentKinds?.length ?? 0 })}
 					</span>
 				) : null}
 				{recallDate ? (
-					<span className="bg-[var(--paper)] px-2 py-0.5 rounded-md border border-[var(--line)] text-[var(--ink)]">
+					<span className="bg-[var(--paper)] px-2.5 py-0.5 rounded-md text-[var(--ink)]">
 						{t("nav.patientCockpitRecallDue", { date: recallDate })}
 					</span>
 				) : null}

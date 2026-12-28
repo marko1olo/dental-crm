@@ -37,30 +37,7 @@
 		color 0.15s ease,
 		transform 0.12s ease,
 		box-shadow 0.15s ease;
-	will-change: transform;
-	animation: slide-in-left 0.2s cubic-bezier(0.22, 1, 0.36, 1) both;
-}
-
-.sidebar nav .nav-item:nth-child(1) {
-	animation-delay: 0.04s;
-}
-.sidebar nav .nav-item:nth-child(2) {
-	animation-delay: 0.07s;
-}
-.sidebar nav .nav-item:nth-child(3) {
-	animation-delay: 0.1s;
-}
-.sidebar nav .nav-item:nth-child(4) {
-	animation-delay: 0.13s;
-}
-.sidebar nav .nav-item:nth-child(5) {
-	animation-delay: 0.16s;
-}
-.sidebar nav .nav-item:nth-child(6) {
-	animation-delay: 0.19s;
-}
-.sidebar nav .nav-item:nth-child(7) {
-	animation-delay: 0.22s;
+	opacity: 1;
 }
 
 .nav-item:hover {
@@ -204,9 +181,8 @@
    поэтому `forwards` в работающем браузере даёт ровно ту же картинку и меняет
    только сторону отказа: не тикнула анимация — список ВИДЕН.
 
-   Каскад .sidebar nav .nav-item ниже намеренно оставлен на `both`: там задержки
-   до 0,22 с, и с `forwards` пункты сначала показывались бы, а потом дёргались в
-   прозрачность. Их страхует блок prefers-reduced-motion (main.css:268). */
+   Навигация .sidebar nav .nav-item не использует `animation-fill-mode: both` и
+   `:nth-child(1..7)` задержки — все пункты меню сразу видимы (`opacity: 1`). */
 .role-switcher-options {
 	animation: fade-up 0.15s cubic-bezier(0.22, 1, 0.36, 1) forwards;
 }

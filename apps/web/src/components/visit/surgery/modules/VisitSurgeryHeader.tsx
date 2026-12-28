@@ -1,5 +1,5 @@
 import React from "react";
-import { Activity, Sparkles, Sliders } from "lucide-react";
+import { Activity, Sparkles } from "lucide-react";
 import { DenteButton } from "../../../ui";
 
 export interface VisitSurgeryHeaderProps {
@@ -13,7 +13,7 @@ export const VisitSurgeryHeader: React.FC<VisitSurgeryHeaderProps> = ({
 	effectiveTooth,
 	isSterileGloveMode,
 	onToggleSterileMode,
-	onOpenImplantModal,
+	onOpenImplantModal: _onOpenImplantModal,
 }) => {
 	return (
 		<header className="visit-surgery-header">
@@ -36,30 +36,19 @@ export const VisitSurgeryHeader: React.FC<VisitSurgeryHeaderProps> = ({
 				</div>
 			</div>
 
-			<div className="flex items-center gap-2">
+			<div className="flex items-center gap-2 flex-wrap max-w-full">
 				<DenteButton
 					type="button"
-					variant={isSterileGloveMode ? "primary" : "secondary"}
+					variant="secondary"
 					size="sm"
+					aria-pressed={isSterileGloveMode}
 					onClick={onToggleSterileMode}
-					className="visit-surgery-btn-action text-xs"
+					className={`visit-surgery-btn-action text-xs ${isSterileGloveMode ? "border-[var(--primary)] bg-[var(--primary-soft)] text-[var(--primary-text)]" : ""}`}
 					title="Переключить режим крупных кнопок для работы в стерильных перчатках"
 					data-testid="btn-toggle-visit-sterile-mode"
 					leftIcon={<Sparkles className="w-4 h-4 shrink-0" />}
 				>
 					<span>{isSterileGloveMode ? "Стерильный режим" : "Обычный режим"}</span>
-				</DenteButton>
-
-				<DenteButton
-					type="button"
-					variant="secondary"
-					size="sm"
-					onClick={onOpenImplantModal}
-					className="visit-surgery-btn-action text-xs hover:border-[var(--primary)]"
-					data-testid="btn-open-implant-passport-modal"
-					leftIcon={<Sliders className="w-4 h-4 shrink-0" />}
-				>
-					<span>Паспорт имплантата</span>
 				</DenteButton>
 			</div>
 		</header>

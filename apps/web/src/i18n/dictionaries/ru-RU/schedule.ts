@@ -8,7 +8,7 @@ export const ruRuSchedule = {
 	chairLabel: "Кресло {chairName}",
 	statusScheduled: "Запланирован",
 	statusConfirmed: "Подтверждён",
-	statusInChair: "На приёме",
+	statusInChair: "В кресле",
 	statusCompleted: "Завершён",
 	statusCancelled: "Отменён",
 	appointmentsCount:

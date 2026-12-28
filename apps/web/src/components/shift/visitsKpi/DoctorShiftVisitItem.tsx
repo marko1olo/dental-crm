@@ -31,8 +31,7 @@ export const DoctorShiftVisitItem: React.FC<DoctorShiftVisitItemProps> = ({
 	onOpenAppointmentEmk,
 	onOpenCashier,
 }) => {
-	const { t, staffUiLocale, clinicTimeZone, direction } = useClinicLocale();
-	const isRtl = direction === "rtl";
+	const { t, staffUiLocale, clinicTimeZone } = useClinicLocale();
 	const effectiveTimeZone = clinicTimezone ?? clinicTimeZone;
 	const timeStart = formatClockTime(app.startsAt, staffUiLocale, effectiveTimeZone);
 	const timeEnd = formatClockTime(app.endsAt, staffUiLocale, effectiveTimeZone);
@@ -40,13 +39,9 @@ export const DoctorShiftVisitItem: React.FC<DoctorShiftVisitItemProps> = ({
 	const isInChair = ["in_chair", "in_treatment", "in_progress"].includes(statusKey);
 	const isDone = ["completed", "done"].includes(statusKey);
 	const hasPatient = Boolean(patient?.id);
-	const localizedDoctorName = doctor?.fullName
-		? (() => {
-				const raw = doctor.fullName.trim();
-				const stripped = raw.replace(/^(доктор|д-р|врач|dr\.?|د\.?)\s+/i, "").trim();
-				return stripped && stripped !== raw ? { prefix: t("nav.shiftDoctorPrefix", { name: "" }).trim(), name: stripped, full: t("nav.shiftDoctorPrefix", { name: stripped }) } : { prefix: "", name: raw, full: raw };
-			})()
-		: null;
+	const doctorDisplayName = doctor?.fullName
+		? doctor.fullName.trim().replace(/^(доктор|д-р|врач|dr\.?|د\.?)\s+/i, "").trim()
+		: "";
 
 	return (
 		<div
@@ -75,16 +70,9 @@ export const DoctorShiftVisitItem: React.FC<DoctorShiftVisitItemProps> = ({
 					<span className="today-schedule-reason block max-w-full line-clamp-2 break-words leading-tight">
 						{app.reason?.trim() || t("nav.shiftVisitReasonFallback")}
 					</span>
-					{manyDoctors && localizedDoctorName ? (
+					{manyDoctors && doctorDisplayName ? (
 						<span className="block max-w-full text-xs text-[var(--ink-muted)] truncate leading-tight mt-0.5">
-							{isRtl ? (
-								<>
-									{localizedDoctorName.prefix ? `${localizedDoctorName.prefix} ` : null}
-									<bdi dir="ltr">{localizedDoctorName.name}</bdi>
-								</>
-							) : (
-								localizedDoctorName.full
-							)}
+							<bdi dir="ltr">{doctorDisplayName}</bdi>
 						</span>
 					) : null}
 				</div>
@@ -99,16 +87,9 @@ export const DoctorShiftVisitItem: React.FC<DoctorShiftVisitItemProps> = ({
 					<span className="today-schedule-reason block max-w-full line-clamp-2 break-words leading-tight">
 						{app.reason?.trim() || t("nav.shiftVisitReasonFallback")}
 					</span>
-					{manyDoctors && localizedDoctorName ? (
+					{manyDoctors && doctorDisplayName ? (
 						<span className="block max-w-full text-xs text-[var(--ink-muted)] truncate leading-tight mt-0.5">
-							{isRtl ? (
-								<>
-									{localizedDoctorName.prefix ? `${localizedDoctorName.prefix} ` : null}
-									<bdi dir="ltr">{localizedDoctorName.name}</bdi>
-								</>
-							) : (
-								localizedDoctorName.full
-							)}
+							<bdi dir="ltr">{doctorDisplayName}</bdi>
 						</span>
 					) : null}
 				</div>

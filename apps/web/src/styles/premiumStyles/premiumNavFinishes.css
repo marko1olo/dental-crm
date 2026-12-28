@@ -34,7 +34,7 @@
 .nav-item.active svg,
 .nav-item.active .nav-copy small {
 	color: #fff;
-	opacity: 0.9;
+	opacity: 1;
 }
 
 .nav-item:hover .nav-copy small {

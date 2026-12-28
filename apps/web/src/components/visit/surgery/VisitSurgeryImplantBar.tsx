@@ -16,8 +16,8 @@ export interface VisitSurgeryImplantBarProps {
 	readonly setImplantTorque: (t: number) => void;
 	readonly implantIsq: number;
 	readonly setImplantIsq: (i: number) => void;
-	readonly implantCap: "fdm" | "plug";
-	readonly setImplantCap: (c: "fdm" | "plug") => void;
+	readonly implantCap: "fdm" | "plug" | "";
+	readonly setImplantCap: (c: "fdm" | "plug" | "") => void;
 	readonly implantSuture: string;
 	readonly setImplantSuture: (s: string) => void;
 	readonly onApplyPreset: (overrides?: Partial<StandardImplantationParams>) => void;
@@ -52,7 +52,7 @@ export const VisitSurgeryImplantBar: React.FC<VisitSurgeryImplantBarProps> = ({
 				</div>
 				<DenteButton
 					type="button"
-					variant="primary"
+					variant="secondary"
 					onClick={() => onApplyPreset()}
 					className="max-md:min-h-[44px]"
 					data-testid="btn-preset-standard-implant-tab"
@@ -87,10 +87,16 @@ export const VisitSurgeryImplantBar: React.FC<VisitSurgeryImplantBarProps> = ({
 							type="number"
 							min={55}
 							max={85}
-							value={implantIsq || 72}
+							value={implantIsq > 0 ? implantIsq : ""}
+							placeholder="72"
 							onChange={(e) => {
-								const val = Number(e.target.value);
-								if (!Number.isNaN(val)) setImplantIsq(val);
+								const raw = e.target.value.trim();
+								if (!raw) {
+									setImplantIsq(0);
+									return;
+								}
+								const val = Number(raw);
+								if (Number.isFinite(val)) setImplantIsq(val);
 							}}
 							containerClassName="!w-16 shrink-0"
 							className="!h-8 !px-2 font-mono text-xs font-bold text-center"
@@ -121,22 +127,27 @@ export const VisitSurgeryImplantBar: React.FC<VisitSurgeryImplantBarProps> = ({
 							{ label: "Полигликолид / ПГА 4-0 (плетеный)", short: "ПГА 4-0 (плетеный)", id: "pga_4-0" },
 							{ label: "Шелк 3-0", short: "Шелк 3-0", id: "silk_3-0" },
 							{ label: "Полиамид 5-0", short: "Полиамид 5-0", id: "polyamide_5-0" },
-						].map((s) => (
-							<DenteButton
-								key={s.id}
-								type="button"
-								variant={
-									implantSuture === s.label || implantSuture === s.short || (implantSuture && implantSuture.includes(s.short))
-										? "primary"
-										: "secondary"
-								}
-								size="sm"
-								onClick={() => setImplantSuture(s.label)}
-								data-testid={`btn-suture-${s.id}`}
-							>
-								{s.short}
-							</DenteButton>
-						))}
+						].map((s) => {
+							const isSelected = Boolean(
+								implantSuture === s.label ||
+									implantSuture === s.short ||
+									(implantSuture && implantSuture.includes(s.short)),
+							);
+							return (
+								<DenteButton
+									key={s.id}
+									type="button"
+									variant="secondary"
+									aria-pressed={isSelected}
+									size="sm"
+									onClick={() => setImplantSuture(s.label)}
+									className={isSelected ? "border-[var(--primary)] bg-[var(--primary-soft)] text-[var(--primary-text)]" : ""}
+									data-testid={`btn-suture-${s.id}`}
+								>
+									{s.short}
+								</DenteButton>
+							);
+						})}
 					</div>
 				</div>
 			</div>

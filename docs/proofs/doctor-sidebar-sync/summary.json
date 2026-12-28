@@ -1,0 +1,648 @@
+{
+  "capturedAt": "2026-12-28T00:14:10.844Z",
+  "round": "R5",
+  "results": {
+    "light_1440x900": {
+      "file": "C:\\Clinic_MVP\\dental-crm\\docs\\proofs\\doctor-sidebar-sync\\doctor_login_light_1440x900.png",
+      "bytes": 241397,
+      "md5": "cf56b93e0923167367cb841dacbb4181",
+      "url": "http://127.0.0.1:5173/#shift",
+      "themeAttr": "light",
+      "hasDarkClass": false,
+      "docBg": "rgb(240, 245, 243)",
+      "bodyBg": "rgba(0, 0, 0, 0)",
+      "mainBg": "rgb(246, 250, 248)",
+      "asideBg": "rgb(248, 250, 252)",
+      "xOverflow": 0,
+      "themeButtonText": "Светлая",
+      "sidebarVisibilityAudit": [
+        {
+          "href": "#shift",
+          "text": "Смена",
+          "active": true,
+          "rect": {
+            "x": 10,
+            "y": 68,
+            "w": 195,
+            "h": 44
+          },
+          "opacity": "1",
+          "visibility": "visible",
+          "animationName": "none",
+          "color": "rgb(15, 30, 27)",
+          "labelColor": "rgb(15, 30, 27)",
+          "bg": "rgb(204, 251, 241)",
+          "hitTag": "SPAN",
+          "hitInsideNav": true
+        },
+        {
+          "href": "#schedule",
+          "text": "Расписание",
+          "active": false,
+          "rect": {
+            "x": 10,
+            "y": 113,
+            "w": 195,
+            "h": 44
+          },
+          "opacity": "1",
+          "visibility": "visible",
+          "animationName": "none",
+          "color": "rgb(63, 84, 79)",
+          "labelColor": "rgb(63, 84, 79)",
+          "bg": "rgba(0, 0, 0, 0)",
+          "hitTag": "SPAN",
+          "hitInsideNav": true
+        },
+        {
+          "href": "#patients",
+          "text": "Пациенты",
+          "active": false,
+          "rect": {
+            "x": 10,
+            "y": 159,
+            "w": 195,
+            "h": 44
+          },
+          "opacity": "1",
+          "visibility": "visible",
+          "animationName": "none",
+          "color": "rgb(63, 84, 79)",
+          "labelColor": "rgb(63, 84, 79)",
+          "bg": "rgba(0, 0, 0, 0)",
+          "hitTag": "SPAN",
+          "hitInsideNav": true
+        },
+        {
+          "href": "#pipeline",
+          "text": "Планы лечения",
+          "active": false,
+          "rect": {
+            "x": 10,
+            "y": 204,
+            "w": 195,
+            "h": 44
+          },
+          "opacity": "1",
+          "visibility": "visible",
+          "animationName": "none",
+          "color": "rgb(63, 84, 79)",
+          "labelColor": "rgb(63, 84, 79)",
+          "bg": "rgba(0, 0, 0, 0)",
+          "hitTag": "SPAN",
+          "hitInsideNav": true
+        },
+        {
+          "href": "#imaging",
+          "text": "Снимки",
+          "active": false,
+          "rect": {
+            "x": 10,
+            "y": 250,
+            "w": 195,
+            "h": 44
+          },
+          "opacity": "1",
+          "visibility": "visible",
+          "animationName": "none",
+          "color": "rgb(63, 84, 79)",
+          "labelColor": "rgb(63, 84, 79)",
+          "bg": "rgba(0, 0, 0, 0)",
+          "hitTag": "SPAN",
+          "hitInsideNav": true
+        },
+        {
+          "href": "#visit",
+          "text": "Приём",
+          "active": false,
+          "rect": {
+            "x": 10,
+            "y": 295,
+            "w": 195,
+            "h": 44
+          },
+          "opacity": "1",
+          "visibility": "visible",
+          "animationName": "none",
+          "color": "rgb(63, 84, 79)",
+          "labelColor": "rgb(63, 84, 79)",
+          "bg": "rgba(0, 0, 0, 0)",
+          "hitTag": "SPAN",
+          "hitInsideNav": true
+        },
+        {
+          "href": "#documents",
+          "text": "Документы",
+          "active": false,
+          "rect": {
+            "x": 10,
+            "y": 341,
+            "w": 195,
+            "h": 44
+          },
+          "opacity": "1",
+          "visibility": "visible",
+          "animationName": "none",
+          "color": "rgb(63, 84, 79)",
+          "labelColor": "rgb(63, 84, 79)",
+          "bg": "rgba(0, 0, 0, 0)",
+          "hitTag": "SPAN",
+          "hitInsideNav": true
+        },
+        {
+          "href": "#communications",
+          "text": "Связь",
+          "active": false,
+          "rect": {
+            "x": 10,
+            "y": 386,
+            "w": 195,
+            "h": 44
+          },
+          "opacity": "1",
+          "visibility": "visible",
+          "animationName": "none",
+          "color": "rgb(63, 84, 79)",
+          "labelColor": "rgb(63, 84, 79)",
+          "bg": "rgba(0, 0, 0, 0)",
+          "hitTag": "SPAN",
+          "hitInsideNav": true
+        },
+        {
+          "href": "#lab",
+          "text": "Лаборатория",
+          "active": false,
+          "rect": {
+            "x": 10,
+            "y": 432,
+            "w": 195,
+            "h": 44
+          },
+          "opacity": "1",
+          "visibility": "visible",
+          "animationName": "none",
+          "color": "rgb(63, 84, 79)",
+          "labelColor": "rgb(63, 84, 79)",
+          "bg": "rgba(0, 0, 0, 0)",
+          "hitTag": "SPAN",
+          "hitInsideNav": true
+        }
+      ],
+      "scheduleClipCheck": {
+        "listHeight": 688,
+        "listScrollHeight": 688,
+        "hasInnerOverflow": false,
+        "isActiveFullyVisible": true,
+        "allCardsFullyInside": true,
+        "cardsCount": 7
+      },
+      "heroName": "Смирнова Анна Сергеевна",
+      "cockpitName": "Смирнова Анна Сергеевна",
+      "cockpitInsightText": "КонтрольДобавить документы Связаться с пациентом (1) Не хватает 3 документов",
+      "insightInnerPillBorders": [
+        "0px",
+        "0px"
+      ],
+      "cockpitTilesText": [
+        "Медкарта",
+        "Документы",
+        "Связь",
+        "Снимки"
+      ],
+      "secondaryTabLabels": [
+        "Проверка медкарт",
+        "Контроль смены",
+        "Очередь приёмов"
+      ],
+      "mobileDoctorLine": null,
+      "commissionBadgeText": "Ставка 30%",
+      "tabBarTop": 0,
+      "moreTabActiveState": [],
+      "mobileQueueCardsCheck": [],
+      "hasDrPrefixMobileOrCard": false,
+      "hasNaPrieme": false,
+      "consoleErrors": [],
+      "pageErrors": [],
+      "http4xx5xx": []
+    },
+    "dark_1440x900": {
+      "file": "C:\\Clinic_MVP\\dental-crm\\docs\\proofs\\doctor-sidebar-sync\\doctor_login_dark_1440x900.png",
+      "bytes": 238496,
+      "md5": "4cef09e09dcf3576950ebbd9525e49b6",
+      "url": "http://127.0.0.1:5173/#shift",
+      "themeAttr": "dark",
+      "hasDarkClass": true,
+      "docBg": "rgb(11, 17, 16)",
+      "bodyBg": "rgba(0, 0, 0, 0)",
+      "mainBg": "rgb(23, 34, 32)",
+      "asideBg": "rgb(12, 21, 20)",
+      "xOverflow": 0,
+      "themeButtonText": "Тёмная",
+      "sidebarVisibilityAudit": [
+        {
+          "href": "#shift",
+          "text": "Смена",
+          "active": true,
+          "rect": {
+            "x": 10,
+            "y": 68,
+            "w": 195,
+            "h": 44
+          },
+          "opacity": "1",
+          "visibility": "visible",
+          "animationName": "none",
+          "color": "rgb(45, 212, 191)",
+          "labelColor": "rgb(255, 255, 255)",
+          "bg": "rgba(45, 212, 191, 0.16)",
+          "hitTag": "SPAN",
+          "hitInsideNav": true
+        },
+        {
+          "href": "#schedule",
+          "text": "Расписание",
+          "active": false,
+          "rect": {
+            "x": 10,
+            "y": 113,
+            "w": 195,
+            "h": 44
+          },
+          "opacity": "1",
+          "visibility": "visible",
+          "animationName": "none",
+          "color": "rgb(185, 201, 196)",
+          "labelColor": "rgb(185, 201, 196)",
+          "bg": "rgba(0, 0, 0, 0)",
+          "hitTag": "SPAN",
+          "hitInsideNav": true
+        },
+        {
+          "href": "#patients",
+          "text": "Пациенты",
+          "active": false,
+          "rect": {
+            "x": 10,
+            "y": 159,
+            "w": 195,
+            "h": 44
+          },
+          "opacity": "1",
+          "visibility": "visible",
+          "animationName": "none",
+          "color": "rgb(185, 201, 196)",
+          "labelColor": "rgb(185, 201, 196)",
+          "bg": "rgba(0, 0, 0, 0)",
+          "hitTag": "SPAN",
+          "hitInsideNav": true
+        },
+        {
+          "href": "#pipeline",
+          "text": "Планы лечения",
+          "active": false,
+          "rect": {
+            "x": 10,
+            "y": 204,
+            "w": 195,
+            "h": 44
+          },
+          "opacity": "1",
+          "visibility": "visible",
+          "animationName": "none",
+          "color": "rgb(185, 201, 196)",
+          "labelColor": "rgb(185, 201, 196)",
+          "bg": "rgba(0, 0, 0, 0)",
+          "hitTag": "SPAN",
+          "hitInsideNav": true
+        },
+        {
+          "href": "#imaging",
+          "text": "Снимки",
+          "active": false,
+          "rect": {
+            "x": 10,
+            "y": 250,
+            "w": 195,
+            "h": 44
+          },
+          "opacity": "1",
+          "visibility": "visible",
+          "animationName": "none",
+          "color": "rgb(185, 201, 196)",
+          "labelColor": "rgb(185, 201, 196)",
+          "bg": "rgba(0, 0, 0, 0)",
+          "hitTag": "SPAN",
+          "hitInsideNav": true
+        },
+        {
+          "href": "#visit",
+          "text": "Приём",
+          "active": false,
+          "rect": {
+            "x": 10,
+            "y": 295,
+            "w": 195,
+            "h": 44
+          },
+          "opacity": "1",
+          "visibility": "visible",
+          "animationName": "none",
+          "color": "rgb(185, 201, 196)",
+          "labelColor": "rgb(185, 201, 196)",
+          "bg": "rgba(0, 0, 0, 0)",
+          "hitTag": "SPAN",
+          "hitInsideNav": true
+        },
+        {
+          "href": "#documents",
+          "text": "Документы",
+          "active": false,
+          "rect": {
+            "x": 10,
+            "y": 341,
+            "w": 195,
+            "h": 44
+          },
+          "opacity": "1",
+          "visibility": "visible",
+          "animationName": "none",
+          "color": "rgb(185, 201, 196)",
+          "labelColor": "rgb(185, 201, 196)",
+          "bg": "rgba(0, 0, 0, 0)",
+          "hitTag": "SPAN",
+          "hitInsideNav": true
+        },
+        {
+          "href": "#communications",
+          "text": "Связь",
+          "active": false,
+          "rect": {
+            "x": 10,
+            "y": 386,
+            "w": 195,
+            "h": 44
+          },
+          "opacity": "1",
+          "visibility": "visible",
+          "animationName": "none",
+          "color": "rgb(185, 201, 196)",
+          "labelColor": "rgb(185, 201, 196)",
+          "bg": "rgba(0, 0, 0, 0)",
+          "hitTag": "SPAN",
+          "hitInsideNav": true
+        },
+        {
+          "href": "#lab",
+          "text": "Лаборатория",
+          "active": false,
+          "rect": {
+            "x": 10,
+            "y": 432,
+            "w": 195,
+            "h": 44
+          },
+          "opacity": "1",
+          "visibility": "visible",
+          "animationName": "none",
+          "color": "rgb(185, 201, 196)",
+          "labelColor": "rgb(185, 201, 196)",
+          "bg": "rgba(0, 0, 0, 0)",
+          "hitTag": "SPAN",
+          "hitInsideNav": true
+        }
+      ],
+      "scheduleClipCheck": {
+        "listHeight": 688,
+        "listScrollHeight": 688,
+        "hasInnerOverflow": false,
+        "isActiveFullyVisible": true,
+        "allCardsFullyInside": true,
+        "cardsCount": 7
+      },
+      "heroName": "Смирнова Анна Сергеевна",
+      "cockpitName": "Смирнова Анна Сергеевна",
+      "cockpitInsightText": "КонтрольДобавить документы Связаться с пациентом (1) Не хватает 3 документов",
+      "insightInnerPillBorders": [
+        "0px",
+        "0px"
+      ],
+      "cockpitTilesText": [
+        "Медкарта",
+        "Документы",
+        "Связь",
+        "Снимки"
+      ],
+      "secondaryTabLabels": [
+        "Проверка медкарт",
+        "Контроль смены",
+        "Очередь приёмов"
+      ],
+      "mobileDoctorLine": null,
+      "commissionBadgeText": "Ставка 30%",
+      "tabBarTop": 0,
+      "moreTabActiveState": [],
+      "mobileQueueCardsCheck": [],
+      "hasDrPrefixMobileOrCard": false,
+      "hasNaPrieme": false,
+      "consoleErrors": [],
+      "pageErrors": [],
+      "http4xx5xx": []
+    },
+    "light_390x844": {
+      "file": "C:\\Clinic_MVP\\dental-crm\\docs\\proofs\\doctor-sidebar-sync\\doctor_login_light_390x844.png",
+      "bytes": 55934,
+      "md5": "36fbdc8bf573475332f66b07ba7a78ea",
+      "url": "http://127.0.0.1:5173/#shift",
+      "themeAttr": "light",
+      "hasDarkClass": false,
+      "docBg": "rgb(240, 245, 243)",
+      "bodyBg": "rgba(0, 0, 0, 0)",
+      "mainBg": "rgb(246, 250, 248)",
+      "asideBg": "rgb(248, 250, 252)",
+      "xOverflow": 0,
+      "themeButtonText": "Светлая",
+      "sidebarVisibilityAudit": [],
+      "scheduleClipCheck": null,
+      "heroName": "Смирнова Анна Сергеевна",
+      "cockpitName": "Смирнова Анна Сергеевна",
+      "cockpitInsightText": "КонтрольДобавить документы Связаться с пациентом (1) Не хватает 3 документов",
+      "insightInnerPillBorders": [
+        "0px",
+        "0px"
+      ],
+      "cockpitTilesText": [
+        "Медкарта",
+        "Документы",
+        "Связь",
+        "Снимки"
+      ],
+      "secondaryTabLabels": [],
+      "mobileDoctorLine": "Смена врачаОткрыта",
+      "commissionBadgeText": null,
+      "tabBarTop": 788,
+      "moreTabActiveState": [
+        {
+          "label": "Расписание",
+          "active": false,
+          "color": "rgb(71, 85, 105)",
+          "pillBg": "rgba(0, 0, 0, 0)",
+          "labelWeight": "500"
+        },
+        {
+          "label": "Пациенты",
+          "active": false,
+          "color": "rgb(71, 85, 105)",
+          "pillBg": "rgba(0, 0, 0, 0)",
+          "labelWeight": "500"
+        },
+        {
+          "label": "Приём",
+          "active": false,
+          "color": "rgb(71, 85, 105)",
+          "pillBg": "rgba(0, 0, 0, 0)",
+          "labelWeight": "500"
+        },
+        {
+          "label": "Ещё",
+          "active": true,
+          "color": "rgb(15, 118, 110)",
+          "pillBg": "rgba(13, 148, 136, 0.07)",
+          "labelWeight": "600"
+        }
+      ],
+      "mobileQueueCardsCheck": [
+        {
+          "text": "08:00Смирнова Анна СергеевнаВосс",
+          "top": 401,
+          "bottom": 543,
+          "h": 141,
+          "clearsTabBar": true
+        },
+        {
+          "text": "08:40Воронов Дмитрий ИгоревичВос",
+          "top": 543,
+          "bottom": 669,
+          "h": 127,
+          "clearsTabBar": true
+        },
+        {
+          "text": "09:20Ковалева Елена ПавловнаСнят",
+          "top": 669,
+          "bottom": 783,
+          "h": 114,
+          "clearsTabBar": true
+        },
+        {
+          "text": "10:00Смирнова Анна СергеевнаЭсте",
+          "top": 783,
+          "bottom": 897,
+          "h": 114,
+          "clearsTabBar": false
+        }
+      ],
+      "hasDrPrefixMobileOrCard": false,
+      "hasNaPrieme": false,
+      "consoleErrors": [],
+      "pageErrors": [],
+      "http4xx5xx": []
+    },
+    "dark_390x844": {
+      "file": "C:\\Clinic_MVP\\dental-crm\\docs\\proofs\\doctor-sidebar-sync\\doctor_login_dark_390x844.png",
+      "bytes": 56550,
+      "md5": "7af1a7a52875a488d83ee870f0aff012",
+      "url": "http://127.0.0.1:5173/#shift",
+      "themeAttr": "dark",
+      "hasDarkClass": true,
+      "docBg": "rgb(11, 17, 16)",
+      "bodyBg": "rgba(0, 0, 0, 0)",
+      "mainBg": "rgb(23, 34, 32)",
+      "asideBg": "rgb(12, 21, 20)",
+      "xOverflow": 0,
+      "themeButtonText": "Тёмная",
+      "sidebarVisibilityAudit": [],
+      "scheduleClipCheck": null,
+      "heroName": "Смирнова Анна Сергеевна",
+      "cockpitName": "Смирнова Анна Сергеевна",
+      "cockpitInsightText": "КонтрольДобавить документы Связаться с пациентом (1) Не хватает 3 документов",
+      "insightInnerPillBorders": [
+        "0px",
+        "0px"
+      ],
+      "cockpitTilesText": [
+        "Медкарта",
+        "Документы",
+        "Связь",
+        "Снимки"
+      ],
+      "secondaryTabLabels": [],
+      "mobileDoctorLine": "Смена врачаОткрыта",
+      "commissionBadgeText": null,
+      "tabBarTop": 788,
+      "moreTabActiveState": [
+        {
+          "label": "Расписание",
+          "active": false,
+          "color": "rgb(158, 179, 173)",
+          "pillBg": "rgba(0, 0, 0, 0)",
+          "labelWeight": "500"
+        },
+        {
+          "label": "Пациенты",
+          "active": false,
+          "color": "rgb(158, 179, 173)",
+          "pillBg": "rgba(0, 0, 0, 0)",
+          "labelWeight": "500"
+        },
+        {
+          "label": "Приём",
+          "active": false,
+          "color": "rgb(158, 179, 173)",
+          "pillBg": "rgba(0, 0, 0, 0)",
+          "labelWeight": "500"
+        },
+        {
+          "label": "Ещё",
+          "active": true,
+          "color": "rgb(45, 212, 191)",
+          "pillBg": "rgba(45, 212, 191, 0.18)",
+          "labelWeight": "600"
+        }
+      ],
+      "mobileQueueCardsCheck": [
+        {
+          "text": "08:00Смирнова Анна СергеевнаВосс",
+          "top": 401,
+          "bottom": 543,
+          "h": 141,
+          "clearsTabBar": true
+        },
+        {
+          "text": "08:40Воронов Дмитрий ИгоревичВос",
+          "top": 543,
+          "bottom": 669,
+          "h": 127,
+          "clearsTabBar": true
+        },
+        {
+          "text": "09:20Ковалева Елена ПавловнаСнят",
+          "top": 669,
+          "bottom": 783,
+          "h": 114,
+          "clearsTabBar": true
+        },
+        {
+          "text": "10:00Смирнова Анна СергеевнаЭсте",
+          "top": 783,
+          "bottom": 897,
+          "h": 114,
+          "clearsTabBar": false
+        }
+      ],
+      "hasDrPrefixMobileOrCard": false,
+      "hasNaPrieme": false,
+      "consoleErrors": [],
+      "pageErrors": [],
+      "http4xx5xx": []
+    }
+  }
+}

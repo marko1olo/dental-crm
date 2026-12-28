@@ -41,9 +41,9 @@ describe("Doctor Shift Cockpit & Header Integration (6G Live SUT)", () => {
 		);
 
 		assert.ok(html.includes("doctor-shift-control-bar"));
-		assert.ok(html.includes("Рабочая смена врача открыта"));
+		assert.ok(html.includes("Смена открыта"));
 		assert.ok(html.includes("Пациенты за смену"));
-		assert.ok(html.includes("Гонорар врача"));
+		assert.ok(html.includes("Ваш гонорар"));
 
 		assert.equal(html.includes("🔥"), false);
 		assert.equal(html.includes("👑"), false);

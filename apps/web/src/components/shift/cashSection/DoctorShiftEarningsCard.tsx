@@ -130,7 +130,11 @@ export const DoctorShiftEarningsCard: React.FC<DoctorShiftEarningsCardProps> = (
 						</div>
 						<div className="min-w-0">
 							<h3 className="m-0 text-sm font-semibold text-[var(--ink)] leading-snug">
-								{t("nav.shiftEarningsTitle")}
+								{show30dBlock && hideDuplicateKpiGrid
+									? isSoloDoctor
+										? t("nav.shiftEarningsSolo30d")
+										: t("nav.shiftEarningsClinic30d")
+									: t("nav.shiftEarningsTitle")}
 							</h3>
 							{!isSoloDoctor && strippedDoc ? (
 								<p className="m-0 mt-0.5 text-xs text-[var(--ink-muted)] leading-snug">
@@ -242,12 +246,13 @@ export const DoctorShiftEarningsCard: React.FC<DoctorShiftEarningsCardProps> = (
 						data-testid="doctor-30d-earnings-sparkline"
 					>
 						<div className="min-w-0 space-y-1">
-							<div className="flex items-center gap-2">
-								<span className="text-xs font-semibold text-[var(--ink)]">
-									{isSoloDoctor ? t("nav.shiftEarningsSolo30d") : t("nav.shiftEarningsClinic30d")}
-								</span>
-								<DenteBadge tone="neutral">{t("nav.shiftEarnings30dBadge")}</DenteBadge>
-							</div>
+							{!hideDuplicateKpiGrid ? (
+								<div className="flex items-center gap-2">
+									<span className="text-xs font-semibold text-[var(--ink)]">
+										{isSoloDoctor ? t("nav.shiftEarningsSolo30d") : t("nav.shiftEarningsClinic30d")}
+									</span>
+								</div>
+							) : null}
 
 							{error ? (
 								<div className="flex flex-wrap items-center gap-2 text-xs text-[var(--bad-fg)]">
@@ -279,6 +284,7 @@ export const DoctorShiftEarningsCard: React.FC<DoctorShiftEarningsCardProps> = (
 										kopecks={stats.totalEarned30dKopecks}
 										currencyCode={currencyCode}
 										locale={staffUiLocale}
+										showKopecks={true}
 										size="md"
 										align="left"
 										className="!text-base !font-bold"

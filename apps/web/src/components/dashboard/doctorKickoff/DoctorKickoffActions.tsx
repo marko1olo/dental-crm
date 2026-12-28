@@ -31,8 +31,8 @@ export function DoctorKickoffActions({
 					className={`kickoff-action-btn max-md:min-h-[44px] ${isShiftOpen ? "btn-shift-active" : "btn-shift-open"}`}
 					title={
 						isShiftOpen
-							? "Рабочая смена врача активна (нажмите для завершения)"
-							: "Открыть смену врача"
+							? "Смена открыта (нажмите для завершения)"
+							: "Открыть смену"
 					}
 					leftIcon={<Zap size={15} aria-hidden="true" />}
 				>

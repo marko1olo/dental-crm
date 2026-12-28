@@ -10,10 +10,10 @@ export interface ImplantSystemSelectorProps {
 }
 
 const EXTENDED_SYSTEMS = [
-	{ id: "korean_conical_sla", brand: "Корейская конусная система 11° SLA", model: "SLA" },
-	{ id: "premium_active_cone", brand: "Премиальная конусная система активного типа", model: "Active" },
-	{ id: "cortical_microthread", brand: "Кортикальная система с микрорезьбой", model: "Microthread" },
-	{ id: "conical_platform_switch", brand: "Система с конусным переключением платформ", model: "Platform Switch" },
+	{ id: "korean_conical_sla", short: "Конусная 11° SLA", brand: "Корейская конусная система 11° SLA", model: "SLA" },
+	{ id: "premium_active_cone", short: "Активный конус", brand: "Премиальная конусная система активного типа", model: "Active" },
+	{ id: "cortical_microthread", short: "Кортикальная", brand: "Кортикальная система с микрорезьбой", model: "Microthread" },
+	{ id: "conical_platform_switch", short: "С переключением", brand: "Система с конусным переключением платформ", model: "Platform Switch" },
 ] as const;
 
 export const ImplantSystemSelector: React.FC<ImplantSystemSelectorProps> = ({
@@ -74,19 +74,24 @@ export const ImplantSystemSelector: React.FC<ImplantSystemSelectorProps> = ({
 				</div>
 			) : (
 				<div className="flex items-center gap-1 flex-wrap">
-					{EXTENDED_SYSTEMS.map((s) => (
-						<DenteButton
-							key={s.id}
-							type="button"
-							variant={implantBrand === s.brand || implantBrand === s.id ? "primary" : "secondary"}
-							size="sm"
-							onClick={() => onApplyPreset({ brand: s.brand, model: s.model })}
-							className="max-md:min-h-[44px]"
-							data-testid={`btn-implant-system-${s.id}`}
-						>
-							{s.brand}
-						</DenteButton>
-					))}
+					{EXTENDED_SYSTEMS.map((s) => {
+						const isSelected = implantBrand === s.brand || implantBrand === s.id;
+						return (
+							<DenteButton
+								key={s.id}
+								type="button"
+								variant="secondary"
+								aria-pressed={isSelected}
+								size="sm"
+								title={s.brand}
+								onClick={() => onApplyPreset({ brand: s.brand, model: s.model })}
+								className={`max-md:min-h-[44px] ${isSelected ? "border-[var(--primary)] bg-[var(--primary-soft)] text-[var(--primary-text)]" : ""}`}
+								data-testid={`btn-implant-system-${s.id}`}
+							>
+								{s.short}
+							</DenteButton>
+						);
+					})}
 				</div>
 			)}
 		</div>

@@ -47,13 +47,13 @@ export const VisitSurgeryProtocolTab: React.FC<VisitSurgeryProtocolTabProps> = (
 	const passportData: FastImplantPassportData = useMemo(() => {
 		return generateWarrantyPassportRecord({
 			toothFdi: s.effectiveTooth,
-			brand: s.implantBrand || "Dentium",
-			model: "SuperLine SLA",
-			diameterMm: s.implantDiameter || 4.0,
-			lengthMm: s.implantLength || 10.0,
-			torqueNcm: s.implantTorque || 35,
-			isqDay0: s.implantIsq || 72,
-			capType: s.implantCap === "plug" ? "plug" : "fdm",
+			brand: s.implantBrand,
+			model: "",
+			diameterMm: s.implantDiameter,
+			lengthMm: s.implantLength,
+			torqueNcm: s.implantTorque,
+			...(s.implantIsq > 0 ? { isqDay0: s.implantIsq } : {}),
+			...(s.implantCap ? { capType: s.implantCap } : {}),
 			boneDensity: "",
 			patientName,
 			patientId,
@@ -78,7 +78,7 @@ export const VisitSurgeryProtocolTab: React.FC<VisitSurgeryProtocolTabProps> = (
 
 	return (
 		<section
-			className={`visit-surgery-container max-w-full overflow-x-clip ${s.isSterileGloveMode ? "sterile-glove-active" : ""} ${className}`.trim()}
+			className={`visit-surgery-container scroll-mt-20 max-w-full overflow-x-clip max-md:pb-[calc(6rem+env(safe-area-inset-bottom,0px))] ${s.isSterileGloveMode ? "sterile-glove-active" : ""} ${className}`.trim()}
 			data-testid="visit-surgery-protocol-tab"
 			aria-label="Хирургический протокол и кокпит имплантолога"
 		>
@@ -107,6 +107,7 @@ export const VisitSurgeryProtocolTab: React.FC<VisitSurgeryProtocolTabProps> = (
 				patientName={patientName}
 				doctorName={doctorName}
 				patientId={patientId}
+				visitId={visitId}
 				onAddToInvoice={onAddToInvoice}
 				onApplyToDiary={onApplyToDiary}
 			/>

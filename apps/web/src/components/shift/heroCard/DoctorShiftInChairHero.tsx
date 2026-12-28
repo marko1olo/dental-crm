@@ -83,7 +83,6 @@ export const DoctorShiftInChairHero: React.FC<DoctorShiftInChairHeroProps> = ({
 		</div>
 
 		<div className="status-flow min-w-0" aria-label={t("nav.shiftHeroStagesAria")}>
-			<span className="status-flow-label shrink-0">{t("nav.shiftHeroStagesLabel")}</span>
 			<div className="status-flow-steps flex flex-wrap items-center gap-1.5 min-w-0">
 				<span className="status-flow-step done inline-flex items-center gap-1">
 					<Check size={12} aria-hidden="true" /> {t("nav.shiftHeroStageBooking")}
