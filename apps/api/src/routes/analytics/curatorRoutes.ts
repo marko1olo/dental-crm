@@ -128,6 +128,33 @@ function curatorPipelinePermission(mode: "read" | "write") {
 const CURATOR_PIPELINE_READ_PERMISSION = curatorPipelinePermission("read");
 const CURATOR_PIPELINE_WRITE_PERMISSION = curatorPipelinePermission("write");
 
+class CuratorRouteHttpError extends Error {
+	readonly statusCode: number;
+	readonly payload: Record<string, unknown>;
+
+	constructor(statusCode: number, payload: Record<string, unknown>) {
+		super(
+			typeof payload.message === "string"
+				? payload.message
+				: String(payload.error ?? "CuratorRouteError"),
+		);
+		this.name = "CuratorRouteHttpError";
+		this.statusCode = statusCode;
+		this.payload = payload;
+	}
+}
+
+async function handleCuratorMutationError(
+	err: unknown,
+	reply: FastifyReply,
+): Promise<boolean> {
+	if (err instanceof CuratorRouteHttpError) {
+		await reply.code(err.statusCode).send(err.payload);
+		return true;
+	}
+	return false;
+}
+
 /**
  * ФИЧА #27 — ВЫДЕЛЕННАЯ РОЛЬ «КУРАТОР ПАЦИЕНТОВ» И АНАЛИТИКА ВОРОНКИ
  */
@@ -159,10 +186,11 @@ export async function registerCuratorRoutes(app: FastifyInstance) {
 		permission: CURATOR_PIPELINE_WRITE_PERMISSION,
 		authOptions: CURATOR_WRITE_AUTH_OPTIONS,
 		idempotency: "required_header",
-		handler: async ({ tx, organizationId: orgId, request, reply }) => {
+		onHandlerError: handleCuratorMutationError,
+		handler: async ({ tx, organizationId: orgId, request }) => {
 			const parseResult = updateCuratorStagePayloadSchema.safeParse(request.body);
 			if (!parseResult.success) {
-				return reply.code(400).send({
+				throw new CuratorRouteHttpError(400, {
 					success: false,
 					error: "ValidationError",
 					message:
@@ -172,24 +200,15 @@ export async function registerCuratorRoutes(app: FastifyInstance) {
 			}
 			const body = parseResult.data;
 
-			try {
-				const result = await persistCuratorStageInDb(orgId, body, tx);
-				if (!result.success) {
-					return reply.code(404).send({
-						success: false,
-						error: result.error || "NotFound",
-						message: "Пациент не найден в организации",
-					});
-				}
-				return { success: true, message: "Этап воронки куратора обновлен" };
-			} catch (e) {
-				request.log.error({ err: e }, "Не удалось сохранить этап воронки куратора");
-				return reply.code(500).send({
+			const result = await persistCuratorStageInDb(orgId, body, tx);
+			if (!result.success) {
+				throw new CuratorRouteHttpError(404, {
 					success: false,
-					error: "CuratorStageUpdateFailed",
-					message: "Ошибка сохранения этапа воронки в базе данных",
+					error: result.error || "NotFound",
+					message: "Пациент не найден в организации",
 				});
 			}
+			return { success: true, message: "Этап воронки куратора обновлен" };
 		},
 	});
 }

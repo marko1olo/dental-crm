@@ -1,5 +1,5 @@
 import { and, eq } from "drizzle-orm";
-import type { FastifyInstance } from "fastify";
+import type { FastifyInstance, FastifyReply } from "fastify";
 import { defineTenantMutation, defineTenantQuery } from "../../core/routeFactories.js";
 import { getPatientByIdFromDb } from "../../db/patientsQuery.js";
 import { PatientReclamationReferenceError } from "../../db/patientReclamationsQuery.js";
@@ -9,6 +9,7 @@ import { MEDLEGAL_PERMISSIONS } from "../medlegal/medlegalRbac.js";
 import {
 	PATIENT_CLINIC_AUTH_OPTIONS,
 	PATIENT_ID_UUID_PATTERN,
+	patientMissingRouteMessage,
 	readPatientRouteParam,
 	sendPatientNotFound,
 	sendPatientRouteValidationError,
@@ -17,6 +18,40 @@ import {
 	patientReclamationCreateBodySchema,
 	patientReclamationStatusBodySchema,
 } from "./types.js";
+
+class PatientReclamationHttpError extends Error {
+	readonly statusCode: number;
+	readonly payload: Record<string, unknown>;
+
+	constructor(statusCode: number, payload: Record<string, unknown>) {
+		super(
+			typeof payload.message === "string"
+				? payload.message
+				: String(payload.error ?? "PatientReclamationError"),
+		);
+		this.name = "PatientReclamationHttpError";
+		this.statusCode = statusCode;
+		this.payload = payload;
+	}
+}
+
+async function handleReclamationMutationError(
+	err: unknown,
+	reply: FastifyReply,
+): Promise<boolean> {
+	if (err instanceof PatientReclamationHttpError) {
+		await reply.code(err.statusCode).send(err.payload);
+		return true;
+	}
+	if (err instanceof PatientReclamationReferenceError) {
+		await reply.code(err.statusCode).send({
+			error: err.errorCode,
+			message: err.message,
+		});
+		return true;
+	}
+	return false;
+}
 
 export function registerPatientReclamationRoutes(app: FastifyInstance) {
 	/**
@@ -83,27 +118,21 @@ export function registerPatientReclamationRoutes(app: FastifyInstance) {
 		permission: MEDLEGAL_PERMISSIONS.reclamationAdminAction,
 		idempotency: "optional_header",
 		authOptions: PATIENT_CLINIC_AUTH_OPTIONS,
-		onHandlerError: async (err, reply) => {
-			if (err instanceof PatientReclamationReferenceError) {
-				await reply.code(err.statusCode).send({
-					error: err.errorCode,
-					message: err.message,
-				});
-				return true;
-			}
-			return false;
-		},
+		onHandlerError: handleReclamationMutationError,
 		handler: async ({ principal, organizationId: orgId, tx, req, reply }) => {
 			const patientId = readPatientRouteParam(req.params, "patientId");
 			if (!patientId || !PATIENT_ID_UUID_PATTERN.test(patientId.trim())) {
-				return sendPatientRouteValidationError(reply);
+				throw new PatientReclamationHttpError(400, {
+					error: "PatientRouteValidationError",
+					message: patientMissingRouteMessage,
+				});
 			}
 
 			const parsedBody = patientReclamationCreateBodySchema.safeParse(
 				req.body ?? {},
 			);
 			if (!parsedBody.success) {
-				return reply.code(400).send({
+				throw new PatientReclamationHttpError(400, {
 					error: "ValidationError",
 					message:
 						"Не описана суть жалобы или осложнения — без этого запись в карте бесполезна.",
@@ -115,7 +144,7 @@ export function registerPatientReclamationRoutes(app: FastifyInstance) {
 					? body.complicationDetails.trim()
 					: "";
 			if (!details) {
-				return reply.code(400).send({
+				throw new PatientReclamationHttpError(400, {
 					error: "ValidationError",
 					message:
 						"Не описана суть жалобы или осложнения — без этого запись в карте бесполезна.",
@@ -130,7 +159,7 @@ export function registerPatientReclamationRoutes(app: FastifyInstance) {
 				doctorId = principal.userId;
 			}
 			if (!doctorId) {
-				return reply.code(400).send({
+				throw new PatientReclamationHttpError(400, {
 					error: "ValidationError",
 					message:
 						"Не выбран врач — автор работы. Без него разобрать рекламацию будет не с кем.",
@@ -221,6 +250,7 @@ export function registerPatientReclamationRoutes(app: FastifyInstance) {
 		permission: MEDLEGAL_PERMISSIONS.reclamationAdminAction,
 		idempotency: "optional_header",
 		authOptions: PATIENT_CLINIC_AUTH_OPTIONS,
+		onHandlerError: handleReclamationMutationError,
 		handler: async ({ organizationId: orgId, tx, req, reply }) => {
 			const patientId = readPatientRouteParam(req.params, "patientId");
 			const reclamationId = readPatientRouteParam(req.params, "reclamationId");
@@ -230,14 +260,17 @@ export function registerPatientReclamationRoutes(app: FastifyInstance) {
 				!reclamationId ||
 				!PATIENT_ID_UUID_PATTERN.test(reclamationId.trim())
 			) {
-				return sendPatientRouteValidationError(reply);
+				throw new PatientReclamationHttpError(400, {
+					error: "PatientRouteValidationError",
+					message: patientMissingRouteMessage,
+				});
 			}
 
 			const parsedBody = patientReclamationStatusBodySchema.safeParse(
 				req.body ?? {},
 			);
 			if (!parsedBody.success) {
-				return reply.code(400).send({
+				throw new PatientReclamationHttpError(400, {
 					error: "ValidationError",
 					message:
 						"Не указано новое состояние инцидента: урегулирован или возвращён в работу.",
@@ -251,7 +284,7 @@ export function registerPatientReclamationRoutes(app: FastifyInstance) {
 						? "under_review"
 						: null;
 			if (!status) {
-				return reply.code(400).send({
+				throw new PatientReclamationHttpError(400, {
 					error: "ValidationError",
 					message:
 						"Не указано новое состояние инцидента: урегулирован или возвращён в работу.",
@@ -269,7 +302,7 @@ export function registerPatientReclamationRoutes(app: FastifyInstance) {
 				tx,
 			);
 			if (!updated) {
-				return reply.code(404).send({
+				throw new PatientReclamationHttpError(404, {
 					error: "PatientReclamationNotFound",
 					message:
 						"Запись об инциденте не найдена в этой карте — возможно, её удалил кто-то другой. Обновите журнал.",
@@ -285,6 +318,7 @@ export function registerPatientReclamationRoutes(app: FastifyInstance) {
 		permission: MEDLEGAL_PERMISSIONS.reclamationAdminAction,
 		idempotency: "optional_header",
 		authOptions: PATIENT_CLINIC_AUTH_OPTIONS,
+		onHandlerError: handleReclamationMutationError,
 		handler: async ({ organizationId: orgId, tx, req, reply }) => {
 			const patientId = readPatientRouteParam(req.params, "patientId");
 			const reclamationId = readPatientRouteParam(req.params, "reclamationId");
@@ -294,7 +328,10 @@ export function registerPatientReclamationRoutes(app: FastifyInstance) {
 				!reclamationId ||
 				!PATIENT_ID_UUID_PATTERN.test(reclamationId.trim())
 			) {
-				return sendPatientRouteValidationError(reply);
+				throw new PatientReclamationHttpError(400, {
+					error: "PatientRouteValidationError",
+					message: patientMissingRouteMessage,
+				});
 			}
 
 			const { deletePatientReclamationFromDb } = await import(
@@ -307,7 +344,7 @@ export function registerPatientReclamationRoutes(app: FastifyInstance) {
 				tx,
 			);
 			if (!removed) {
-				return reply.code(404).send({
+				throw new PatientReclamationHttpError(404, {
 					error: "PatientReclamationNotFound",
 					message:
 						"Запись об инциденте не найдена в этой карте — возможно, её уже удалили. Обновите журнал.",

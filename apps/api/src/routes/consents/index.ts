@@ -1,4 +1,4 @@
-import type { FastifyInstance, FastifyRequest } from "fastify";
+import type { FastifyInstance, FastifyReply, FastifyRequest } from "fastify";
 import { and, eq } from "drizzle-orm";
 import { z } from "zod";
 import { definePublicRoute, defineTenantMutation, defineTenantQuery } from "../../core/routeFactories.js";
@@ -64,6 +64,54 @@ const CONSENTS_AUTH = {
 	requireStaffToken: true,
 } as const;
 
+class ConsentRouteHttpError extends Error {
+	readonly statusCode: number;
+	readonly payload: Record<string, unknown>;
+
+	constructor(statusCode: number, payload: Record<string, unknown>) {
+		super(
+			typeof payload.message === "string"
+				? payload.message
+				: String(payload.error ?? "ConsentRouteError"),
+		);
+		this.name = "ConsentRouteHttpError";
+		this.statusCode = statusCode;
+		this.payload = payload;
+	}
+}
+
+async function handleConsentMutationError(
+	error: unknown,
+	reply: FastifyReply,
+): Promise<boolean> {
+	if (error instanceof ConsentRouteHttpError) {
+		await reply.code(error.statusCode).send(error.payload);
+		return true;
+	}
+	if (error instanceof PatientNotFoundError) {
+		await reply.code(404).send({
+			error: "PatientNotFound",
+			message: error.message,
+		});
+		return true;
+	}
+	if (error instanceof ConsentDocumentNotFoundError) {
+		await reply.code(404).send({
+			error: "DocumentNotFound",
+			message: error.message,
+		});
+		return true;
+	}
+	if (error instanceof ConsentDocumentAlreadySignedError) {
+		await reply.code(409).send({
+			error: "DocumentAlreadySigned",
+			message: error.message,
+		});
+		return true;
+	}
+	return false;
+}
+
 export async function register(app: FastifyInstance) {
 	defineTenantQuery(app, {
 		method: "GET",
@@ -89,27 +137,11 @@ export async function register(app: FastifyInstance) {
 		permission: { anyOf: ["clinical.write", "patients.write"] },
 		authOptions: CONSENTS_AUTH,
 		idempotency: "required_header",
-		onHandlerError: (error, reply) => {
-			if (error instanceof PatientNotFoundError) {
-				reply.code(404).send({
-					error: "PatientNotFound",
-					message: error.message,
-				});
-				return true;
-			}
-			if (error instanceof ConsentDocumentNotFoundError) {
-				reply.code(404).send({
-					error: "DocumentNotFound",
-					message: error.message,
-				});
-				return true;
-			}
-			return false;
-		},
+		onHandlerError: handleConsentMutationError,
 		handler: async ({ organizationId: orgId, tx, request, reply }) => {
 			const parsedParams = consentPatientParamsSchema.safeParse(request.params);
 			if (!parsedParams.success) {
-				return reply.code(400).send({
+				throw new ConsentRouteHttpError(400, {
 					error: "ValidationError",
 					message: "Некорректный идентификатор пациента (ожидается UUID)",
 				});
@@ -117,7 +149,7 @@ export async function register(app: FastifyInstance) {
 			const { patientId } = parsedParams.data;
 			const parsed = saveConsentBodySchema.safeParse(request.body);
 			if (!parsed.success) {
-				return reply.code(400).send({
+				throw new ConsentRouteHttpError(400, {
 					error: "ValidationError",
 					message: "Некорректные данные согласия",
 					details: parsed.error.issues,
@@ -126,7 +158,7 @@ export async function register(app: FastifyInstance) {
 
 			const safeSvg = sanitizeConsentSignatureSvg(parsed.data.signatureSvg);
 			if (!safeSvg.ok) {
-				return reply.code(400).send({
+				throw new ConsentRouteHttpError(400, {
 					error: "ValidationError",
 					message: safeSvg.message,
 				});

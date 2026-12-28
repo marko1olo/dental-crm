@@ -16,6 +16,7 @@ import {
 	defineTenantQuery,
 } from "../../core/routeFactories.js";
 import { withTenantReadCtx } from "../../db/rls.js";
+import { getPgErrorCode } from "../../db/resilientTransaction.js";
 import { isTrustProxyEnabled } from "../../lib/trustProxy.js";
 import { clinicMobileApps, organizations } from "../../db/schema/index.js";
 import { safeLogError } from "../../observability/index.js";
@@ -87,6 +88,22 @@ function handleRouteError(err: unknown, reply: FastifyReply) {
 		});
 	}
 	throw err;
+}
+
+async function handleWhiteLabelMutationError(
+	err: unknown,
+	reply: FastifyReply,
+): Promise<boolean> {
+	if (err instanceof WhiteLabelDomainError) {
+		await reply.code(err.statusCode).send({
+			ok: false,
+			error: err.code,
+			message: err.message,
+			...(err.details ? { details: err.details } : {}),
+		});
+		return true;
+	}
+	return false;
 }
 
 function mapRowToConfig(row: typeof clinicMobileApps.$inferSelect): ClinicMobileAppConfig {
@@ -613,13 +630,7 @@ export async function registerWhiteLabelRoutes(app: FastifyInstance): Promise<vo
 						return mapRowToConfig(refreshed ?? row);
 					});
 				} catch (dbErr) {
-					const cause =
-						dbErr instanceof Error && "cause" in dbErr ? dbErr.cause : dbErr;
-					const pgCode =
-						cause !== null && typeof cause === "object" && "code" in cause
-							? Reflect.get(cause, "code")
-							: undefined;
-					if (pgCode === "23505") {
+					if (getPgErrorCode(dbErr) === "23505") {
 						throw new WhiteLabelDomainError(
 							409,
 							"CLINIC_SLUG_TAKEN",
@@ -647,19 +658,16 @@ export async function registerWhiteLabelRoutes(app: FastifyInstance): Promise<vo
 		permission: "settings.write",
 		idempotency: "optional_header",
 		bodySchema: KeystoreUploadBodySchema,
-		handler: async ({ tx, organizationId, body, reply }) => {
-			try {
-				const result = await saveClinicApkSigningKeystore({
-					tx,
-					organizationId,
-					keystoreBase64: body.keystoreBase64,
-					keyAlias: body.keyAlias,
-					keyPassword: body.keyPassword,
-				});
-				return { ok: true, data: result };
-			} catch (err) {
-				return handleRouteError(err, reply);
-			}
+		onHandlerError: handleWhiteLabelMutationError,
+		handler: async ({ tx, organizationId, body }) => {
+			const result = await saveClinicApkSigningKeystore({
+				tx,
+				organizationId,
+				keystoreBase64: body.keystoreBase64,
+				keyAlias: body.keyAlias,
+				keyPassword: body.keyPassword,
+			});
+			return { ok: true, data: result };
 		},
 	});
 

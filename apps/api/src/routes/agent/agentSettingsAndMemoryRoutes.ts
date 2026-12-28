@@ -4,7 +4,7 @@
  * Memory Contract SSOT: Fixes HTTP 400 by supporting both string and AiMemoryFact objects.
  */
 
-import type { FastifyInstance } from "fastify";
+import type { FastifyInstance, FastifyReply } from "fastify";
 import { z } from "zod";
 import {
 	defineStreamRoute,
@@ -116,6 +116,33 @@ const copilotSettingsPatchSchema = z
 	})
 	.strict();
 
+class AgentSettingsHttpError extends Error {
+	readonly statusCode: number;
+	readonly payload: Record<string, unknown>;
+
+	constructor(statusCode: number, payload: Record<string, unknown>) {
+		super(
+			typeof payload.message === "string"
+				? payload.message
+				: String(payload.error ?? "AgentSettingsError"),
+		);
+		this.name = "AgentSettingsHttpError";
+		this.statusCode = statusCode;
+		this.payload = payload;
+	}
+}
+
+async function handleAgentSettingsMutationError(
+	err: unknown,
+	reply: FastifyReply,
+): Promise<boolean> {
+	if (err instanceof AgentSettingsHttpError) {
+		await reply.code(err.statusCode).send(err.payload);
+		return true;
+	}
+	return false;
+}
+
 export async function registerAgentSettingsAndMemoryRoutes(
 	server: FastifyInstance,
 ): Promise<void> {
@@ -221,42 +248,35 @@ export async function registerAgentSettingsAndMemoryRoutes(
 			allowClinicTokenWithoutStaff: false,
 		},
 		idempotency: "required_header",
-		execute: async ({ tx, principal, request, reply }) => {
+		onHandlerError: handleAgentSettingsMutationError,
+		execute: async ({ tx, principal, request }) => {
 			const parseResult = memoryBodySchema.safeParse(request.body ?? {});
 			if (!parseResult.success) {
-				return reply.code(400).send({
+				throw new AgentSettingsHttpError(400, {
 					error: "ValidationError",
 					message: "Некорректный формат фактов клинической памяти",
 					details: parseResult.error.format(),
 				});
 			}
 
-			try {
-				const current = await getDoctorPreferencesFromDb(
-					principal.organizationId,
-					principal.userId || null,
-					tx,
-				);
-				const existingPrefs = toPlainRecord(current?.preferences);
-				const nextPrefs = {
-					...existingPrefs,
-					copilotMemoryFacts: parseResult.data.memoryFacts,
-				};
+			const current = await getDoctorPreferencesFromDb(
+				principal.organizationId,
+				principal.userId || null,
+				tx,
+			);
+			const existingPrefs = toPlainRecord(current?.preferences);
+			const nextPrefs = {
+				...existingPrefs,
+				copilotMemoryFacts: parseResult.data.memoryFacts,
+			};
 
-				await saveDoctorPreferencesInDb(
-					principal.organizationId,
-					principal.userId || null,
-					nextPrefs,
-					current?.specialty || "therapist",
-					tx,
-				);
-			} catch (err) {
-				request.log.error({ err }, "[agentSettingsAndMemoryRoutes] Failed to persist memory facts to DB");
-				return reply.code(500).send({
-					error: "InternalServerError",
-					message: "Не удалось сохранить память ИИ-ассистента.",
-				});
-			}
+			await saveDoctorPreferencesInDb(
+				principal.organizationId,
+				principal.userId || null,
+				nextPrefs,
+				current?.specialty || "therapist",
+				tx,
+			);
 
 			return {
 				success: true,
@@ -310,10 +330,11 @@ export async function registerAgentSettingsAndMemoryRoutes(
 			allowClinicTokenWithoutStaff: false,
 		},
 		idempotency: "required_header",
-		execute: async ({ tx, principal, request, reply }) => {
+		onHandlerError: handleAgentSettingsMutationError,
+		execute: async ({ tx, principal, request }) => {
 			const parseResult = settingsBodySchema.safeParse(request.body ?? {});
 			if (!parseResult.success) {
-				return reply.code(400).send({
+				throw new AgentSettingsHttpError(400, {
 					error: "ValidationError",
 					message: "Некорректный формат настроек копайлота",
 					details: parseResult.error.format(),
@@ -347,7 +368,7 @@ export async function registerAgentSettingsAndMemoryRoutes(
 					provider: ssrfProvider,
 				});
 				if (!ssrfCheck.valid) {
-					return reply.code(400).send({
+					throw new AgentSettingsHttpError(400, {
 						error: "ValidationError",
 						message: ssrfCheck.error ?? "Недопустимый URL провайдера ИИ",
 					});

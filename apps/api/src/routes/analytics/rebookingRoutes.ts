@@ -5,7 +5,7 @@ import {
 } from "@dental/shared";
 import { getClinicWallClockParts } from "@dental/shared/time/clinicTime";
 import { and, desc, eq, gte, inArray, lte, ne, or, sql } from "drizzle-orm";
-import type { FastifyInstance } from "fastify";
+import type { FastifyInstance, FastifyReply } from "fastify";
 import { z } from "zod";
 import { defineTenantMutation, defineTenantQuery } from "../../core/routeFactories.js";
 import { requireExecutiveAccess } from "./executiveAccessGuard.js";
@@ -60,6 +60,33 @@ const REBOOKING_MAX_RULES = 5000;
 const REBOOKING_MAX_VISITS = 100_000;
 const REBOOKING_MAX_CANDIDATES = 100_000;
 const REBOOKING_CANDIDATE_WINDOW_BEFORE_MS = 30 * 60 * 1000;
+
+class RebookingRouteHttpError extends Error {
+	readonly statusCode: number;
+	readonly payload: Record<string, unknown>;
+
+	constructor(statusCode: number, payload: Record<string, unknown>) {
+		super(
+			typeof payload.message === "string"
+				? payload.message
+				: String(payload.error ?? "RebookingRouteError"),
+		);
+		this.name = "RebookingRouteHttpError";
+		this.statusCode = statusCode;
+		this.payload = payload;
+	}
+}
+
+async function handleRebookingMutationError(
+	err: unknown,
+	reply: FastifyReply,
+): Promise<boolean> {
+	if (err instanceof RebookingRouteHttpError) {
+		await reply.code(err.statusCode).send(err.payload);
+		return true;
+	}
+	return false;
+}
 
 /**
  * ====================================================================
@@ -651,19 +678,19 @@ export async function registerRebookingRoutes(app: FastifyInstance) {
 		permission: executivePermission,
 		authOptions: executiveWriteAuthOptions,
 		idempotency: "required_header",
+		onHandlerError: handleRebookingMutationError,
 		handler: async ({ tx, organizationId: orgId, request, reply }) => {
-			try {
-				const parseRes = rebookingConversionBodySchema.safeParse(request.body);
-				if (!parseRes.success) {
-					return reply.code(400).send({
-						success: false,
-						error: "InvalidRequestBody",
-						message: "Некорректное тело запроса с данными о повторной записи.",
-						details: parseRes.error.flatten(),
-					});
-				}
+			const parseRes = rebookingConversionBodySchema.safeParse(request.body);
+			if (!parseRes.success) {
+				throw new RebookingRouteHttpError(400, {
+					success: false,
+					error: "InvalidRequestBody",
+					message: "Некорректное тело запроса с данными о повторной записи.",
+					details: parseRes.error.flatten(),
+				});
+			}
 
-				const body = parseRes.data;
+			const body = parseRes.data;
 
 				const patientName = body.patientName?.trim() || "";
 				const rebookedBy = body.rebookedBy?.trim() || "Сотрудник";
@@ -749,14 +776,6 @@ export async function registerRebookingRoutes(app: FastifyInstance) {
 
 				reply.code(201);
 				return responsePayload;
-			} catch (e) {
-				request.log.error({ err: e }, "Не удалось сохранить правило повторной записи");
-				return reply.code(500).send({
-					success: false,
-					error: "RebookingConversionSaveFailed",
-					message: "Не удалось сохранить правило повторной записи.",
-				});
-			}
 		},
 	});
 }

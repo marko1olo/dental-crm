@@ -1,6 +1,6 @@
 import { randomUUID } from "node:crypto";
 import { and, desc, eq, or } from "drizzle-orm";
-import type { FastifyInstance } from "fastify";
+import type { FastifyInstance, FastifyReply } from "fastify";
 import { z } from "zod";
 import { calculateAge, formatShortEntityCode } from "@dental/shared";
 import {
@@ -15,6 +15,34 @@ import {
 import { generatedDocuments, patientRelationships, patients } from "../../db/schema.js";
 import { clinicTimeZone } from "../../services/reports/managerReports/timezone.js";
 import { ensurePatientInOrganization } from "../odontogram/planHelpers.js";
+import { isValidUuid } from "../../utils/httpIdempotency.js";
+
+class PediatricRouteHttpError extends Error {
+	readonly statusCode: number;
+	readonly payload: Record<string, unknown>;
+
+	constructor(statusCode: number, payload: Record<string, unknown>) {
+		super(
+			typeof payload.message === "string"
+				? payload.message
+				: String(payload.error ?? "PediatricRouteError"),
+		);
+		this.name = "PediatricRouteHttpError";
+		this.statusCode = statusCode;
+		this.payload = payload;
+	}
+}
+
+async function handlePediatricMutationError(
+	err: unknown,
+	reply: FastifyReply,
+): Promise<boolean> {
+	if (err instanceof PediatricRouteHttpError) {
+		await reply.code(err.statusCode).send(err.payload);
+		return true;
+	}
+	return false;
+}
 
 function formatPediatricIssueDateRu(instant: Date, clinicTz: string): string {
 	const safeTz = isValidIanaTimeZone(clinicTz) ? clinicTz : DEFAULT_CLINIC_TIMEZONE;
@@ -25,8 +53,6 @@ function formatPediatricIssueDateRu(instant: Date, clinicTz: string): string {
 		timeZone: safeTz,
 	});
 }
-
-const UUID_SHAPE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 function readPatientIdParam(params: unknown): string {
 	return typeof params === "object" &&
@@ -162,7 +188,7 @@ export function registerPediatricDiplomaRoutes(app: FastifyInstance): void {
 		permission: { anyOf: ["clinical.read", "patients.read"] },
 		handler: async ({ tx, organizationId, request, reply }) => {
 			const patientId = readPatientIdParam(request.params);
-			if (!UUID_SHAPE.test(patientId)) return reply.code(400).send({ error: "InvalidPatientId" });
+			if (!isValidUuid(patientId)) return reply.code(400).send({ error: "InvalidPatientId" });
 
 			if (!(await ensurePatientInOrganization(patientId, organizationId, tx))) {
 				return reply.code(404).send({ error: "PatientNotFound", message: "Пациент не найден в клинике" });
@@ -229,16 +255,21 @@ export function registerPediatricDiplomaRoutes(app: FastifyInstance): void {
 		path: "/api/patients/:patientId/pediatric/bravery-diploma",
 		permission: { anyOf: ["clinical.write", "patients.write"] },
 		idempotency: "optional_header",
+		onHandlerError: handlePediatricMutationError,
 		handler: async ({ tx, organizationId, request, reply }) => {
 			const patientId = readPatientIdParam(request.params);
-			if (!UUID_SHAPE.test(patientId)) return reply.code(400).send({ error: "InvalidPatientId" });
+			if (!isValidUuid(patientId)) {
+				throw new PediatricRouteHttpError(400, { error: "InvalidPatientId" });
+			}
 
 			if (!(await ensurePatientInOrganization(patientId, organizationId, tx))) {
-				return reply.code(404).send({ error: "PatientNotFound", message: "Пациент не найден в клинике" });
+				throw new PediatricRouteHttpError(404, { error: "PatientNotFound", message: "Пациент не найден в клинике" });
 			}
 
 			const parsed = issueDiplomaSchema.safeParse(request.body ?? {});
-			if (!parsed.success) return reply.code(400).send({ error: "ValidationFailed", issues: parsed.error.issues });
+			if (!parsed.success) {
+				throw new PediatricRouteHttpError(400, { error: "ValidationFailed", issues: parsed.error.issues });
+			}
 
 			const now = new Date();
 			const rawTz = (await clinicTimeZone(organizationId, tx)) ?? DEFAULT_CLINIC_TIMEZONE;
@@ -248,8 +279,7 @@ export function registerPediatricDiplomaRoutes(app: FastifyInstance): void {
 			const issueDateRu = formatPediatricIssueDateRu(now, orgTz);
 			const diplomaId = randomUUID();
 
-			try {
-				const [patientRow] = await tx
+			const [patientRow] = await tx
 					.select({
 						fullName: patients.fullName,
 						birthDate: patients.birthDate,
@@ -296,10 +326,6 @@ export function registerPediatricDiplomaRoutes(app: FastifyInstance): void {
 				});
 
 				return reply.code(201).send({ success: true, diploma: diplomaRecord });
-		} catch (error) {
-			request.log.error({ error, patientId, diplomaId }, "Failed to persist bravery diploma into PostgreSQL 18");
-			return reply.code(500).send({ error: "DatabaseError", message: "Не удалось сохранить диплом за храбрость в базу данных" });
-		}
 		},
 	});
 
@@ -309,7 +335,7 @@ export function registerPediatricDiplomaRoutes(app: FastifyInstance): void {
 		permission: { anyOf: ["clinical.read", "patients.read"] },
 		handler: async ({ tx, organizationId, request, reply }) => {
 			const patientId = readPatientIdParam(request.params);
-			if (!UUID_SHAPE.test(patientId)) return reply.code(400).send({ error: "InvalidPatientId" });
+			if (!isValidUuid(patientId)) return reply.code(400).send({ error: "InvalidPatientId" });
 
 			if (!(await ensurePatientInOrganization(patientId, organizationId, tx))) {
 				return reply.code(404).send({ error: "PatientNotFound", message: "Пациент не найден в клинике" });
@@ -387,16 +413,21 @@ export function registerPediatricDiplomaRoutes(app: FastifyInstance): void {
 		path: "/api/patients/:patientId/pediatric/parent-memo",
 		permission: { anyOf: ["clinical.write", "patients.write"] },
 		idempotency: "optional_header",
+		onHandlerError: handlePediatricMutationError,
 		handler: async ({ tx, organizationId, request, reply }) => {
 			const patientId = readPatientIdParam(request.params);
-			if (!UUID_SHAPE.test(patientId)) return reply.code(400).send({ error: "InvalidPatientId" });
+			if (!isValidUuid(patientId)) {
+				throw new PediatricRouteHttpError(400, { error: "InvalidPatientId" });
+			}
 
 			if (!(await ensurePatientInOrganization(patientId, organizationId, tx))) {
-				return reply.code(404).send({ error: "PatientNotFound", message: "Пациент не найден в клинике" });
+				throw new PediatricRouteHttpError(404, { error: "PatientNotFound", message: "Пациент не найден в клинике" });
 			}
 
 			const parsed = issueParentMemoSchema.safeParse(request.body ?? {});
-			if (!parsed.success) return reply.code(400).send({ error: "ValidationFailed", issues: parsed.error.issues });
+			if (!parsed.success) {
+				throw new PediatricRouteHttpError(400, { error: "ValidationFailed", issues: parsed.error.issues });
+			}
 
 			const now = new Date();
 			const rawTz = (await clinicTimeZone(organizationId, tx)) ?? DEFAULT_CLINIC_TIMEZONE;
@@ -406,8 +437,7 @@ export function registerPediatricDiplomaRoutes(app: FastifyInstance): void {
 			const issueDateRu = formatPediatricIssueDateRu(now, orgTz);
 			const memoId = randomUUID();
 
-			try {
-				const [patientRow] = await tx
+			const [patientRow] = await tx
 					.select({
 						fullName: patients.fullName,
 						birthDate: patients.birthDate,
@@ -471,10 +501,6 @@ export function registerPediatricDiplomaRoutes(app: FastifyInstance): void {
 				});
 
 				return reply.code(201).send({ success: true, memo: memoRecord });
-		} catch (error) {
-			request.log.error({ error, patientId, memoId }, "Failed to persist parent memo into PostgreSQL 18");
-			return reply.code(500).send({ error: "DatabaseError", message: "Не удалось сохранить памятку родителям в базу данных" });
-		}
 		},
 	});
 
@@ -484,7 +510,7 @@ export function registerPediatricDiplomaRoutes(app: FastifyInstance): void {
 		permission: { anyOf: ["clinical.read", "patients.read"] },
 		handler: async ({ tx, organizationId, request, reply }) => {
 			const patientId = readPatientIdParam(request.params);
-			if (!UUID_SHAPE.test(patientId)) return reply.code(400).send({ error: "InvalidPatientId" });
+			if (!isValidUuid(patientId)) return reply.code(400).send({ error: "InvalidPatientId" });
 
 			if (!(await ensurePatientInOrganization(patientId, organizationId, tx))) {
 				return reply.code(404).send({ error: "PatientNotFound", message: "Пациент не найден в клинике" });
@@ -569,16 +595,21 @@ export function registerPediatricDiplomaRoutes(app: FastifyInstance): void {
 		path: "/api/patients/:patientId/pediatric/legal-representative",
 		permission: { anyOf: ["clinical.write", "patients.write"] },
 		idempotency: "optional_header",
+		onHandlerError: handlePediatricMutationError,
 		handler: async ({ tx, organizationId, request, reply }) => {
 			const patientId = readPatientIdParam(request.params);
-			if (!UUID_SHAPE.test(patientId)) return reply.code(400).send({ error: "InvalidPatientId" });
+			if (!isValidUuid(patientId)) {
+				throw new PediatricRouteHttpError(400, { error: "InvalidPatientId" });
+			}
 
 			if (!(await ensurePatientInOrganization(patientId, organizationId, tx))) {
-				return reply.code(404).send({ error: "PatientNotFound", message: "Пациент не найден в клинике" });
+				throw new PediatricRouteHttpError(404, { error: "PatientNotFound", message: "Пациент не найден в клинике" });
 			}
 
 			const parsed = syncLegalRepresentativeSchema.safeParse(request.body ?? {});
-			if (!parsed.success) return reply.code(400).send({ error: "ValidationFailed", issues: parsed.error.issues });
+			if (!parsed.success) {
+				throw new PediatricRouteHttpError(400, { error: "ValidationFailed", issues: parsed.error.issues });
+			}
 
 			const roleToDbKind: Record<string, string> = {
 				"Мать": "mother",
@@ -594,8 +625,7 @@ export function registerPediatricDiplomaRoutes(app: FastifyInstance): void {
 					? "Распоряжение органа опеки и попечительства"
 					: "Законный представитель (родитель / опекун)");
 
-			try {
-				const existingRels = await tx
+			const existingRels = await tx
 					.select()
 					.from(patientRelationships)
 					.where(
@@ -717,10 +747,6 @@ export function registerPediatricDiplomaRoutes(app: FastifyInstance): void {
 				};
 
 				return reply.code(200).send({ success: true, representative: representativeResult });
-		} catch (error) {
-			request.log.error({ error, patientId }, "Failed to sync legal representative into PostgreSQL 18");
-			return reply.code(500).send({ error: "DatabaseError", message: "Не удалось сохранить законного представителя в базу данных" });
-		}
 		},
 	});
 }

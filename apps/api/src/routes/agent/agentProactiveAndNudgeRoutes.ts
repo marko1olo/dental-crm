@@ -5,7 +5,7 @@
  * Zero Fake Streams: Potemkin SSE stream with empty ping loop eliminated.
  */
 
-import type { FastifyInstance } from "fastify";
+import type { FastifyInstance, FastifyReply } from "fastify";
 import { z } from "zod";
 import { and, desc, eq, sql } from "drizzle-orm";
 import { defineTenantMutation, defineTenantQuery } from "../../core/routeFactories.js";
@@ -58,6 +58,33 @@ const dismissAlertBodySchema = z
 const PROACTIVE_AUTH_OPTIONS = {
 	allowClinicTokenWithoutStaff: false,
 } as const;
+
+class ProactiveRouteHttpError extends Error {
+	readonly statusCode: number;
+	readonly payload: Record<string, unknown>;
+
+	constructor(statusCode: number, payload: Record<string, unknown>) {
+		super(
+			typeof payload.message === "string"
+				? payload.message
+				: String(payload.error ?? "ProactiveRouteError"),
+		);
+		this.name = "ProactiveRouteHttpError";
+		this.statusCode = statusCode;
+		this.payload = payload;
+	}
+}
+
+async function handleProactiveMutationError(
+	err: unknown,
+	reply: FastifyReply,
+): Promise<boolean> {
+	if (err instanceof ProactiveRouteHttpError) {
+		await reply.code(err.statusCode).send(err.payload);
+		return true;
+	}
+	return false;
+}
 
 function asPlainRecord(value: unknown): Record<string, unknown> {
 	if (!value || typeof value !== "object" || Array.isArray(value)) {
@@ -187,10 +214,11 @@ export async function registerAgentProactiveAndNudgeRoutes(
 			permission: "agent.write",
 			authOptions: PROACTIVE_AUTH_OPTIONS,
 			idempotency: "optional_header",
-			execute: async ({ tx, principal, organizationId, request, reply }) => {
+			onHandlerError: handleProactiveMutationError,
+			execute: async ({ tx, principal, organizationId, request }) => {
 				const parsedBody = dismissNudgeBodySchema.safeParse(request.body ?? {});
 				if (!parsedBody.success) {
-					return reply.code(400).send({
+					throw new ProactiveRouteHttpError(400, {
 						ok: false,
 						error: "ValidationError",
 						message: "Некорректный идентификатор подсказки",
@@ -199,28 +227,19 @@ export async function registerAgentProactiveAndNudgeRoutes(
 				}
 
 				const nudgeId = parsedBody.data.id;
-				try {
-					const prefRecord = await getDoctorPreferencesFromDb(organizationId, principal.userId || null, tx);
-					const doctorPrefs = asPlainRecord(prefRecord?.preferences);
-					const existingDismissed = readStringArrayProp(doctorPrefs, "copilotDismissedNudgeIds");
-					if (!existingDismissed.includes(nudgeId)) {
-						await saveDoctorPreferencesInDb(
-							organizationId,
-							principal.userId || null,
-							{ ...doctorPrefs, copilotDismissedNudgeIds: appendCappedUnique(existingDismissed, nudgeId) },
-							prefRecord?.specialty || "therapist",
-							tx,
-						);
-					}
-					return { ok: true, dismissedId: nudgeId };
-				} catch (err) {
-					request.log.error({ err, nudgeId }, "[agentProactiveAndNudgeRoutes] Failed to persist dismissed nudge");
-					return reply.code(500).send({
-						ok: false,
-						error: "InternalServerError",
-						message: "Не удалось скрыть подсказку",
-					});
+				const prefRecord = await getDoctorPreferencesFromDb(organizationId, principal.userId || null, tx);
+				const doctorPrefs = asPlainRecord(prefRecord?.preferences);
+				const existingDismissed = readStringArrayProp(doctorPrefs, "copilotDismissedNudgeIds");
+				if (!existingDismissed.includes(nudgeId)) {
+					await saveDoctorPreferencesInDb(
+						organizationId,
+						principal.userId || null,
+						{ ...doctorPrefs, copilotDismissedNudgeIds: appendCappedUnique(existingDismissed, nudgeId) },
+						prefRecord?.specialty || "therapist",
+						tx,
+					);
 				}
+				return { ok: true, dismissedId: nudgeId };
 			},
 		});
 
@@ -441,10 +460,11 @@ export async function registerAgentProactiveAndNudgeRoutes(
 			permission: "agent.write",
 			authOptions: PROACTIVE_AUTH_OPTIONS,
 			idempotency: "optional_header",
-			execute: async ({ tx, organizationId, request, reply }) => {
+			onHandlerError: handleProactiveMutationError,
+			execute: async ({ tx, organizationId, request }) => {
 				const parsedBody = approveProactiveBodySchema.safeParse(request.body ?? {});
 				if (!parsedBody.success) {
-					return reply.code(400).send({
+					throw new ProactiveRouteHttpError(400, {
 						ok: false,
 						error: "ValidationError",
 						message: "Некорректные параметры подтверждения карточки",
@@ -453,8 +473,7 @@ export async function registerAgentProactiveAndNudgeRoutes(
 				}
 
 				const { approvalId, modifiedReply, sendNow } = parsedBody.data;
-				try {
-					const [updatedCard] = await tx
+				const [updatedCard] = await tx
 						.update(copilotHitlCards)
 						.set({
 							status: "approved",
@@ -488,13 +507,13 @@ export async function registerAgentProactiveAndNudgeRoutes(
 							)
 							.limit(1);
 						if (existingCard) {
-							return reply.code(409).send({
+							throw new ProactiveRouteHttpError(409, {
 								ok: false,
 								error: "Conflict",
 								message: "Карточка уже обработана.",
 							});
 						}
-						return reply.code(404).send({
+						throw new ProactiveRouteHttpError(404, {
 							ok: false,
 							error: "NotFound",
 							message: "Карточка подтверждения не найдена",
@@ -605,14 +624,6 @@ export async function registerAgentProactiveAndNudgeRoutes(
 						outboxId: enqueueRes.outboxId,
 						duplicate: enqueueRes.duplicate,
 					};
-				} catch (err: unknown) {
-					request.log.error({ err, approvalId }, "[agentProactiveAndNudgeRoutes] Failed to update approved status");
-					return reply.code(500).send({
-						ok: false,
-						error: "InternalServerError",
-						message: "Не удалось подтвердить карточку",
-					});
-				}
 			},
 		});
 
@@ -622,10 +633,11 @@ export async function registerAgentProactiveAndNudgeRoutes(
 			permission: "agent.write",
 			authOptions: PROACTIVE_AUTH_OPTIONS,
 			idempotency: "optional_header",
-			execute: async ({ tx, organizationId, request, reply }) => {
+			onHandlerError: handleProactiveMutationError,
+			execute: async ({ tx, organizationId, request }) => {
 				const parsedBody = rejectProactiveBodySchema.safeParse(request.body ?? {});
 				if (!parsedBody.success) {
-					return reply.code(400).send({
+					throw new ProactiveRouteHttpError(400, {
 						ok: false,
 						error: "ValidationError",
 						message: "Некорректные параметры отклонения карточки",
@@ -634,8 +646,7 @@ export async function registerAgentProactiveAndNudgeRoutes(
 				}
 
 				const { approvalId, reason } = parsedBody.data;
-				try {
-					const updated = await tx
+				const updated = await tx
 						.update(copilotHitlCards)
 						.set({
 							status: "rejected",
@@ -663,13 +674,13 @@ export async function registerAgentProactiveAndNudgeRoutes(
 							)
 							.limit(1);
 						if (existingCard) {
-							return reply.code(409).send({
+							throw new ProactiveRouteHttpError(409, {
 								ok: false,
 								error: "Conflict",
 								message: "Карточка уже обработана.",
 							});
 						}
-						return reply.code(404).send({
+						throw new ProactiveRouteHttpError(404, {
 							ok: false,
 							error: "NotFound",
 							message: "Карточка подтверждения не найдена",
@@ -677,14 +688,6 @@ export async function registerAgentProactiveAndNudgeRoutes(
 					}
 
 					return { ok: true, rejected: true, approvalId };
-				} catch (err: unknown) {
-					request.log.error({ err, approvalId }, "[agentProactiveAndNudgeRoutes] Failed to update rejected status");
-					return reply.code(500).send({
-						ok: false,
-						error: "InternalServerError",
-						message: "Не удалось отклонить карточку",
-					});
-				}
 			},
 		});
 
@@ -694,10 +697,11 @@ export async function registerAgentProactiveAndNudgeRoutes(
 			permission: "agent.write",
 			authOptions: PROACTIVE_AUTH_OPTIONS,
 			idempotency: "optional_header",
-			execute: async ({ tx, principal, organizationId, request, reply }) => {
+			onHandlerError: handleProactiveMutationError,
+			execute: async ({ tx, principal, organizationId, request }) => {
 				const parsedBody = dismissAlertBodySchema.safeParse(request.body ?? {});
 				if (!parsedBody.success) {
-					return reply.code(400).send({
+					throw new ProactiveRouteHttpError(400, {
 						ok: false,
 						error: "ValidationError",
 						message: "Некорректный идентификатор уведомления",
@@ -706,8 +710,7 @@ export async function registerAgentProactiveAndNudgeRoutes(
 				}
 
 				const alertId = parsedBody.data.alertId;
-				try {
-					if (UUID_REGEX.test(alertId)) {
+				if (UUID_REGEX.test(alertId)) {
 						await tx
 							.update(copilotHitlCards)
 							.set({ status: "dismissed", resolvedAt: new Date() })
@@ -733,14 +736,6 @@ export async function registerAgentProactiveAndNudgeRoutes(
 						);
 					}
 					return { ok: true, alertId };
-				} catch (err) {
-					request.log.error({ err, alertId }, "[agentProactiveAndNudgeRoutes] Failed to persist dismissed alert");
-					return reply.code(500).send({
-						ok: false,
-						error: "InternalServerError",
-						message: "Не удалось скрыть уведомление",
-					});
-				}
 			},
 		});
 }

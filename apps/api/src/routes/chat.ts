@@ -1,4 +1,4 @@
-import type { FastifyInstance } from "fastify";
+import type { FastifyInstance, FastifyReply } from "fastify";
 import { safeLogError } from "../observability/logger.js";
 import { z } from "zod";
 import { and, eq, gt, or } from "drizzle-orm";
@@ -30,6 +30,33 @@ const CHAT_READ_AUTH = {
 	...CHAT_AUTH,
 } as const;
 
+class ChatRouteHttpError extends Error {
+	readonly statusCode: number;
+	readonly payload: Record<string, unknown>;
+
+	constructor(statusCode: number, payload: Record<string, unknown>) {
+		super(
+			typeof payload.message === "string"
+				? payload.message
+				: String(payload.error ?? "ChatRouteError"),
+		);
+		this.name = "ChatRouteHttpError";
+		this.statusCode = statusCode;
+		this.payload = payload;
+	}
+}
+
+async function handleChatMutationError(
+	err: unknown,
+	reply: FastifyReply,
+): Promise<boolean> {
+	if (err instanceof ChatRouteHttpError) {
+		await reply.code(err.statusCode).send(err.payload);
+		return true;
+	}
+	return false;
+}
+
 export async function registerChatRoutes(app: FastifyInstance) {
 	defineTenantQuery(app, {
 		method: "GET",
@@ -55,35 +82,35 @@ export async function registerChatRoutes(app: FastifyInstance) {
 		permission: { anyOf: ["communications.write", "clinical.write", "patients.write"] },
 		authOptions: CHAT_AUTH,
 		idempotency: "optional_header",
+		onHandlerError: handleChatMutationError,
 		execute: async ({ organizationId, tx, request, reply }) => {
-			try {
-				const parsed = chatSendSchema.safeParse(request.body);
-				if (!parsed.success) {
-					return reply.code(400).send({
-						error: "ValidationError",
-						message: "Неверный формат данных",
-					});
-				}
+			const parsed = chatSendSchema.safeParse(request.body);
+			if (!parsed.success) {
+				throw new ChatRouteHttpError(400, {
+					error: "ValidationError",
+					message: "Неверный формат данных",
+				});
+			}
 
-				const headerIdemKey = extractIdempotencyKey(request);
-				if (headerIdemKey && !isValidUuid(headerIdemKey)) {
-					return reply.code(400).send({
-						error: "ValidationError",
-						message: "Заголовок Idempotency-Key должен содержать валидный UUID.",
-					});
-				}
-				const effectiveIdempotencyKey =
-					headerIdemKey ?? parsed.data.idempotencyKey ?? null;
-				if (headerIdemKey) {
-					reply.header("Idempotency-Key", headerIdemKey);
-				}
+			const headerIdemKey = extractIdempotencyKey(request);
+			if (headerIdemKey && !isValidUuid(headerIdemKey)) {
+				throw new ChatRouteHttpError(400, {
+					error: "ValidationError",
+					message: "Заголовок Idempotency-Key должен содержать валидный UUID.",
+				});
+			}
+			const effectiveIdempotencyKey =
+				headerIdemKey ?? parsed.data.idempotencyKey ?? null;
+			if (headerIdemKey) {
+				reply.header("Idempotency-Key", headerIdemKey);
+			}
 
-				// 152-ФЗ / 323-ФЗ ст. 13: Запрет передачи сведений, составляющих врачебную тайну, в открытых SMS
-				const leakCheck = MessageTemplateEngine.detectMedicalSecrecyLeaks(
-					parsed.data.message,
-				);
+			// 152-ФЗ / 323-ФЗ ст. 13: Запрет передачи сведений, составляющих врачебную тайну, в открытых SMS
+			const leakCheck = MessageTemplateEngine.detectMedicalSecrecyLeaks(
+				parsed.data.message,
+			);
 
-				const txResult = await (async () => {
+			const txResult = await (async () => {
 				const quota = await ensureAndLockDailySmsQuota(organizationId, tx);
 				if (quota.remaining <= 0) {
 					return { kind: "quota_exceeded" as const, limit: quota.smsQuotaLimit };
@@ -210,29 +237,29 @@ export async function registerChatRoutes(app: FastifyInstance) {
 
 			switch (txResult.kind) {
 				case "quota_exceeded":
-					return reply.code(403).send({
+					throw new ChatRouteHttpError(403, {
 						error: "QuotaExceeded",
 						message: `Превышен дневной лимит SMS (${txResult.limit})`,
 					});
 				case "patient_not_found":
-					return reply.code(404).send({
+					throw new ChatRouteHttpError(404, {
 						error: "PatientNotFound",
 						message: "Пациент не найден в этой клинике.",
 					});
 				case "patient_archived":
-					return reply.code(403).send({
+					throw new ChatRouteHttpError(403, {
 						error: "PermissionDenied",
 						permission: "patients.archived.sms",
 						message:
 							"Отказ в отправке SMS архивированному пациенту (152-ФЗ / 323-ФЗ ст. 13): коммуникации с пациентом в архиве запрещены.",
 					});
 				case "missing_phone":
-					return reply.code(400).send({
+					throw new ChatRouteHttpError(400, {
 						error: "MissingPhone",
 						message: "У пациента не указан номер телефона",
 					});
 				case "medical_secrecy_leak":
-					return reply.code(422).send({
+					throw new ChatRouteHttpError(422, {
 						error: "MedicalSecrecyViolationError",
 						message: `Запрет передачи врачебной тайны по открытым SMS-каналам (323-ФЗ ст. 13, 152-ФЗ): обнаружены клинические данные (${leakCheck.reasons.join("; ")})`,
 						detectedTerms: leakCheck.detectedTerms,
@@ -253,7 +280,7 @@ export async function registerChatRoutes(app: FastifyInstance) {
 						message: "SMS уже отправлено (защита от повторной отправки)",
 					};
 				case "enqueue_failed":
-					return reply.code(400).send({
+					throw new ChatRouteHttpError(400, {
 						error: "EnqueueFailed",
 						message: txResult.reason || "Ошибка при постановке SMS в очередь отправки.",
 					});
@@ -264,13 +291,6 @@ export async function registerChatRoutes(app: FastifyInstance) {
 						remainingQuota: txResult.remainingQuota,
 					};
 			}
-		} catch (error: unknown) {
-			request.log.error({ err: safeLogError(error) }, "Raw DB error sanitized");
-			return reply.status(500).send({
-				error: "InternalServerError",
-				message: "Ошибка при отправке SMS пациенту.",
-			});
-		}
-	},
-});
+		},
+	});
 }

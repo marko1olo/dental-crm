@@ -136,26 +136,51 @@ function extractCampaignsPayload(rawBody: unknown): AdvertisingChannelInput[] | 
 	return null;
 }
 
-function rejectMalformedIdempotencyHeader(
+class MarketingChannelHttpError extends Error {
+	readonly statusCode: number;
+	readonly payload: Record<string, unknown>;
+
+	constructor(statusCode: number, payload: Record<string, unknown>) {
+		super(
+			typeof payload.message === "string"
+				? payload.message
+				: String(payload.error ?? "MarketingChannelError"),
+		);
+		this.name = "MarketingChannelHttpError";
+		this.statusCode = statusCode;
+		this.payload = payload;
+	}
+}
+
+async function handleMarketingChannelMutationError(
+	err: unknown,
+	reply: FastifyReply,
+): Promise<boolean> {
+	if (err instanceof MarketingChannelHttpError) {
+		await reply.code(err.statusCode).send(err.payload);
+		return true;
+	}
+	return false;
+}
+
+function assertValidIdempotencyHeader(
 	request: FastifyRequest,
 	reply: FastifyReply,
 	idempotencyKey: string | null,
-): boolean {
+): void {
 	const raw =
 		request.headers["idempotency-key"] ?? request.headers["x-idempotency-key"];
 	const hasNonEmpty =
 		typeof raw === "string" ? raw.trim().length > 0 : Array.isArray(raw) && raw.length > 0;
 	if (hasNonEmpty && idempotencyKey === null) {
-		reply.code(400).send({
+		throw new MarketingChannelHttpError(400, {
 			error: "ValidationError",
 			message: "Некорректный формат Idempotency-Key (ожидается UUID/UUIDv7)",
 		});
-		return true;
 	}
 	if (idempotencyKey) {
 		reply.header("Idempotency-Key", idempotencyKey);
 	}
-	return false;
 }
 
 export function registerMarketingChannelRoutes(app: FastifyInstance): void {
@@ -199,21 +224,19 @@ export function registerMarketingChannelRoutes(app: FastifyInstance): void {
 		permission: { customCheck: checkMarketingChannelWritePermission },
 		authOptions: marketingAuthOptions,
 		idempotency: "optional_header",
+		onHandlerError: handleMarketingChannelMutationError,
 		execute: async ({ tx, organizationId: orgId, idempotencyKey, request, reply }) => {
-			if (rejectMalformedIdempotencyHeader(request, reply, idempotencyKey)) {
-				return;
-			}
+			assertValidIdempotencyHeader(request, reply, idempotencyKey);
 
 			const rawList = extractCampaignsPayload(request.body);
 			if (!rawList) {
-				return reply.code(400).send({
+				throw new MarketingChannelHttpError(400, {
 					error: "ValidationError",
 					message: "Некорректная структура рекламных кампаний",
 				});
 			}
 
-			try {
-				const [org] = await tx
+			const [org] = await tx
 					.select()
 					.from(organizations)
 					.where(eq(organizations.id, orgId))
@@ -249,13 +272,6 @@ export function registerMarketingChannelRoutes(app: FastifyInstance): void {
 					campaigns: finalCampaigns,
 					channels: finalCampaigns,
 				});
-			} catch (err) {
-				request.log.error({ err }, "[Marketing] Failed to persist marketing campaigns in DB");
-				return reply.code(500).send({
-					error: "InternalServerError",
-					message: "Не удалось сохранить рекламные кампании в базе данных",
-				});
-			}
 		},
 	});
 
@@ -269,14 +285,13 @@ export function registerMarketingChannelRoutes(app: FastifyInstance): void {
 		permission: { customCheck: checkMarketingChannelWritePermission },
 		authOptions: marketingAuthOptions,
 		idempotency: "optional_header",
+		onHandlerError: handleMarketingChannelMutationError,
 		execute: async ({ tx, organizationId: orgId, idempotencyKey, request, reply }) => {
-			if (rejectMalformedIdempotencyHeader(request, reply, idempotencyKey)) {
-				return;
-			}
+			assertValidIdempotencyHeader(request, reply, idempotencyKey);
 
 			const parsedBody = romiChannelsBodySchema.safeParse(request.body);
 			if (!parsedBody.success) {
-				return reply.code(400).send({
+				throw new MarketingChannelHttpError(400, {
 					error: "ValidationError",
 					message: "Некорректная структура рекламных каналов",
 					details: parsedBody.error.issues,
@@ -287,8 +302,7 @@ export function registerMarketingChannelRoutes(app: FastifyInstance): void {
 				? parsedBody.data
 				: parsedBody.data.channels;
 
-			try {
-				const [org] = await tx
+			const [org] = await tx
 					.select()
 					.from(organizations)
 					.where(eq(organizations.id, orgId))
@@ -310,13 +324,6 @@ export function registerMarketingChannelRoutes(app: FastifyInstance): void {
 					organizationId: orgId,
 					channels: channelsList,
 				});
-			} catch (err) {
-				request.log.error({ err }, "[Marketing] Failed to persist ROMI channels in DB");
-				return reply.code(500).send({
-					error: "InternalServerError",
-					message: "Не удалось сохранить рекламные каналы в базе данных",
-				});
-			}
 		},
 	});
 
@@ -330,13 +337,11 @@ export function registerMarketingChannelRoutes(app: FastifyInstance): void {
 		permission: { customCheck: checkMarketingChannelWritePermission },
 		authOptions: marketingAuthOptions,
 		idempotency: "optional_header",
+		onHandlerError: handleMarketingChannelMutationError,
 		execute: async ({ tx, organizationId: orgId, idempotencyKey, request, reply }) => {
-			if (rejectMalformedIdempotencyHeader(request, reply, idempotencyKey)) {
-				return;
-			}
+			assertValidIdempotencyHeader(request, reply, idempotencyKey);
 
-			try {
-				const resetChannels = buildDenteDefaultAdvertisingChannels();
+			const resetChannels = buildDenteDefaultAdvertisingChannels();
 				const [org] = await tx
 					.select()
 					.from(organizations)
@@ -360,13 +365,6 @@ export function registerMarketingChannelRoutes(app: FastifyInstance): void {
 					organizationId: orgId,
 					channels: resetChannels,
 				});
-			} catch (err) {
-				request.log.error({ err }, "[Marketing] Failed to reset ROMI channels in DB");
-				return reply.code(500).send({
-					error: "InternalServerError",
-					message: "Не удалось сбросить рекламные каналы в базе данных",
-				});
-			}
 		},
 	});
 }

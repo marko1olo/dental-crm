@@ -113,26 +113,51 @@ const promoStatusUpdateSchema = z
 	})
 	.strict();
 
-function rejectMalformedIdempotencyHeader(
+class MarketingPromoHttpError extends Error {
+	readonly statusCode: number;
+	readonly payload: Record<string, unknown>;
+
+	constructor(statusCode: number, payload: Record<string, unknown>) {
+		super(
+			typeof payload.message === "string"
+				? payload.message
+				: String(payload.error ?? "MarketingPromoError"),
+		);
+		this.name = "MarketingPromoHttpError";
+		this.statusCode = statusCode;
+		this.payload = payload;
+	}
+}
+
+async function handleMarketingPromoMutationError(
+	err: unknown,
+	reply: FastifyReply,
+): Promise<boolean> {
+	if (err instanceof MarketingPromoHttpError) {
+		await reply.code(err.statusCode).send(err.payload);
+		return true;
+	}
+	return false;
+}
+
+function assertValidIdempotencyHeader(
 	request: FastifyRequest,
 	reply: FastifyReply,
 	idempotencyKey: string | null,
-): boolean {
+): void {
 	const raw =
 		request.headers["idempotency-key"] ?? request.headers["x-idempotency-key"];
 	const hasNonEmpty =
 		typeof raw === "string" ? raw.trim().length > 0 : Array.isArray(raw) && raw.length > 0;
 	if (hasNonEmpty && idempotencyKey === null) {
-		reply.code(400).send({
+		throw new MarketingPromoHttpError(400, {
 			error: "ValidationError",
 			message: "Некорректный формат Idempotency-Key (ожидается UUID/UUIDv7)",
 		});
-		return true;
 	}
 	if (idempotencyKey) {
 		reply.header("Idempotency-Key", idempotencyKey);
 	}
-	return false;
 }
 
 export async function registerMarketingPromosRoutes(app: FastifyInstance) {
@@ -176,22 +201,20 @@ export async function registerMarketingPromosRoutes(app: FastifyInstance) {
 		permission: { customCheck: checkMarketingWritePermission },
 		authOptions: marketingAuthOptions,
 		idempotency: "optional_header",
+		onHandlerError: handleMarketingPromoMutationError,
 		execute: async ({ tx, organizationId: orgId, idempotencyKey, request, reply }) => {
-			if (rejectMalformedIdempotencyHeader(request, reply, idempotencyKey)) {
-				return;
-			}
+			assertValidIdempotencyHeader(request, reply, idempotencyKey);
 
 			const parsed = marketingPromoSchema.safeParse(request.body);
 			if (!parsed.success) {
-				return reply.code(400).send({
+				throw new MarketingPromoHttpError(400, {
 					error: "ValidationError",
 					message: "Некорректные параметры акции",
 					details: parsed.error.issues,
 				});
 			}
 
-			try {
-				const [org] = await tx
+			const [org] = await tx
 					.select()
 					.from(organizations)
 					.where(eq(organizations.id, orgId))
@@ -218,13 +241,6 @@ export async function registerMarketingPromosRoutes(app: FastifyInstance) {
 					promo: parsed.data,
 					promos: nextPromos,
 				});
-			} catch (err) {
-				request.log.error({ err }, "[Marketing] Failed to save new promo in DB");
-				return reply.code(500).send({
-					error: "InternalServerError",
-					message: "Не удалось сохранить акцию в базе данных",
-				});
-			}
 		},
 	});
 
@@ -238,14 +254,13 @@ export async function registerMarketingPromosRoutes(app: FastifyInstance) {
 		permission: { customCheck: checkMarketingWritePermission },
 		authOptions: marketingAuthOptions,
 		idempotency: "optional_header",
+		onHandlerError: handleMarketingPromoMutationError,
 		execute: async ({ tx, organizationId: orgId, idempotencyKey, request, reply }) => {
-			if (rejectMalformedIdempotencyHeader(request, reply, idempotencyKey)) {
-				return;
-			}
+			assertValidIdempotencyHeader(request, reply, idempotencyKey);
 
 			const paramsParsed = promoIdParamsSchema.safeParse(request.params ?? {});
 			if (!paramsParsed.success) {
-				return reply.code(400).send({
+				throw new MarketingPromoHttpError(400, {
 					error: "ValidationError",
 					message: "Некорректный идентификатор акции",
 				});
@@ -254,7 +269,7 @@ export async function registerMarketingPromosRoutes(app: FastifyInstance) {
 
 			const parsedStatus = promoStatusUpdateSchema.safeParse(request.body ?? {});
 			if (!parsedStatus.success) {
-				return reply.code(400).send({
+				throw new MarketingPromoHttpError(400, {
 					error: "ValidationError",
 					message: "Некорректный статус акции",
 					details: parsedStatus.error.issues,
@@ -262,8 +277,7 @@ export async function registerMarketingPromosRoutes(app: FastifyInstance) {
 			}
 			const body = parsedStatus.data;
 
-			try {
-				const [org] = await tx
+			const [org] = await tx
 					.select()
 					.from(organizations)
 					.where(eq(organizations.id, orgId))
@@ -282,7 +296,7 @@ export async function registerMarketingPromosRoutes(app: FastifyInstance) {
 				});
 
 				if (!updatedPromo) {
-					return reply.code(404).send({
+					throw new MarketingPromoHttpError(404, {
 						error: "PromoNotFound",
 						message: "Акция не найдена",
 					});
@@ -303,13 +317,6 @@ export async function registerMarketingPromosRoutes(app: FastifyInstance) {
 					promo: updatedPromo,
 					promos: nextPromos,
 				});
-			} catch (err) {
-				request.log.error({ err }, "[Marketing] Failed to toggle promo status in DB");
-				return reply.code(500).send({
-					error: "InternalServerError",
-					message: "Не удалось обновить статус акции в базе данных",
-				});
-			}
 		},
 	});
 
