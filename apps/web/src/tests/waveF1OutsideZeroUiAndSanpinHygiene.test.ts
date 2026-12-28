@@ -137,9 +137,8 @@ describe("Wave F1 — 14 outsideZeroUi wiring & SanPiN UI hygiene behavioral tes
 		);
 		assert.ok(footerHtml.includes('data-testid="financial-privacy-note"'));
 		assert.ok(footerHtml.includes("Защита врачебной тайны: в отчёте только общие суммы без имён пациентов."));
-		assert.ok(footerHtml.includes('data-testid="pnl-export-pdf-btn"'));
-		assert.ok(footerHtml.includes("Скачать PDF"));
-		assert.ok(footerHtml.includes("Экспорт CSV"));
+		assert.ok(footerHtml.includes('data-testid="pnl-export-menu-btn"'));
+		assert.ok(footerHtml.includes("Экспорт"));
 		assert.ok(footerHtml.includes("Печать"));
 		assert.ok(footerHtml.includes("Внести расход"));
 		assert.equal(footerHtml.includes("P&amp;L"), false);

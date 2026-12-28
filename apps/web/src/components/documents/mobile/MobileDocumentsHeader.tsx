@@ -25,49 +25,42 @@ export function MobileDocumentsHeader({
 	hideTitle = false,
 }: MobileDocumentsHeaderProps) {
 	const [isMoreOpen, setIsMoreOpen] = useState(false);
-	const patientLabel = activePatient ? activePatient.fullName : "Все пациенты";
 	const hasMoreActions = Boolean(
 		onOpenA4PrintPreview || onOpenSickLeaveEln || onOpenLatestDocument || onOpenAutoclaveLog || onOpenDiplomaModal,
 	);
 
 	return (
-		<div className="px-3 pt-0.5 flex items-center gap-1.5 min-w-0">
-			{!hideTitle ? (
-				<h2 className="sr-only">Документы</h2>
-			) : null}
-			<div className="flex-1 min-w-0">
-				{searchSlot}
-			</div>
-			{hasMoreActions ? (
-				<DentePopover
-					open={isMoreOpen}
-					onOpenChange={setIsMoreOpen}
-					side="bottom"
-					align="end"
-					widthPx={260}
-					trigger={
-						<DenteButton
-							type="button"
-							variant="secondary"
-							size="sm"
-							className="shrink-0"
-							leftIcon={<MoreHorizontal className="w-4 h-4 text-[var(--ink-muted)]" aria-hidden="true" />}
-							data-testid="mobile-documents-more-btn"
-							aria-label="Ещё действия"
-						>
-							Ещё
-						</DenteButton>
-					}
-				>
-					<div className="flex flex-col gap-1">
-						<div
-							data-testid="mobile-documents-patient-name"
-							className="px-3 py-1.5 text-xs font-medium text-[var(--ink-muted)] border-b border-[var(--line-subtle)] break-words"
-							title={activePatient ? activePatient.fullName : "Все пациенты клиники"}
-						>
-							{patientLabel}
-						</div>
-						{onOpenA4PrintPreview && (
+		<div className="px-3 pt-0.5 flex flex-col gap-1 min-w-0">
+			<div className="flex items-center gap-1.5 min-w-0">
+				{!hideTitle ? (
+					<h2 className="sr-only">Документы</h2>
+				) : null}
+				<div className="flex-1 min-w-0">
+					{searchSlot}
+				</div>
+				{hasMoreActions ? (
+					<DentePopover
+						open={isMoreOpen}
+						onOpenChange={setIsMoreOpen}
+						side="bottom"
+						align="end"
+						widthPx={260}
+						trigger={
+							<DenteButton
+								type="button"
+								variant="secondary"
+								size="sm"
+								className="shrink-0"
+								leftIcon={<MoreHorizontal className="w-4 h-4 text-[var(--ink-muted)]" aria-hidden="true" />}
+								data-testid="mobile-documents-more-btn"
+								aria-label="Ещё действия"
+							>
+								Ещё
+							</DenteButton>
+						}
+					>
+						<div className="flex flex-col gap-1">
+							{onOpenA4PrintPreview && (
 							<DenteButton
 								type="button"
 								variant="ghost"
@@ -154,6 +147,16 @@ export function MobileDocumentsHeader({
 						)}
 					</div>
 				</DentePopover>
+				) : null}
+			</div>
+			{activePatient ? (
+				<div
+					data-testid="mobile-documents-patient-name"
+					className="px-0.5 text-xs font-medium text-[var(--ink-muted)] break-words leading-snug"
+					title={activePatient.fullName}
+				>
+					{activePatient.fullName}
+				</div>
 			) : null}
 		</div>
 	);

@@ -5,6 +5,7 @@ import type { PatientCockpitProps } from "./shiftViewTypes";
 import { PatientCockpitEmpty } from "./PatientCockpitEmpty";
 import { PatientCockpitInfoCard } from "./PatientCockpitInfoCard";
 import { PatientCockpitInsightPanel } from "./PatientCockpitInsightPanel";
+import { resolvePatientCockpitScope } from "./patientCockpitScope";
 
 export function PatientCockpit({
 	activePatient,
@@ -18,6 +19,16 @@ export function PatientCockpit({
 	if (!activePatient) {
 		return <PatientCockpitEmpty />;
 	}
+
+	const scoped = resolvePatientCockpitScope({
+		cockpitPatient: activePatient,
+		activePatient,
+		activePatientInsight,
+		dashboard,
+		activeCommunicationTasks,
+		activeImagingStudies,
+		activeUsableDocuments,
+	});
 
 	return (
 		<section className="patient-cockpit dnt-cockpit" aria-label={t("nav.patientCockpitEyebrow")}>
@@ -35,14 +46,14 @@ export function PatientCockpit({
 				</p>
 
 				<PatientCockpitInfoCard activePatient={activePatient} />
-				<PatientCockpitInsightPanel activePatientInsight={activePatientInsight} />
+				<PatientCockpitInsightPanel activePatientInsight={scoped.cockpitPatientInsight} />
 			</div>
 
 			<PatientCockpitFeatureGrid
-				activeUsableDocuments={activeUsableDocuments}
+				activeUsableDocuments={scoped.cockpitUsableDocuments}
 				dashboard={dashboard}
-				activeCommunicationTasks={activeCommunicationTasks}
-				activeImagingStudies={activeImagingStudies}
+				activeCommunicationTasks={scoped.cockpitCommunicationTasks}
+				activeImagingStudies={scoped.cockpitImagingStudies}
 			/>
 		</section>
 	);

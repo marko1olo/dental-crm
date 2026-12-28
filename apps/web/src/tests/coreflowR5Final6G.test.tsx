@@ -288,21 +288,26 @@ describe("CoreFlow R5 Surgical Fixes (6G — Allergy Isolation, Cockpit Patient 
 		});
 
 		// 2a. ClinicalViewRouter: activeVisitPatient=Smirnova while activePatient=Kuznetsov
-		// Inspect the exact props ClinicalViewRouter passes to <PatientCockpit> — catches any leak in ClinicalViewRouter.tsx!
-		const routerTree = ClinicalViewRouter({
-			currentView: "shift",
-			dashboard: fullDash,
-			activeStaffUser: null,
-			activeVisitPatient: smirnova,
-			activePatient: kuznetsov,
-			activePatientInsight: kuznetsovInsight,
-			activeCommunicationTasks: [kuzTask, { id: "untyped-kuz-task", title: "Без patientId задача Кузнецова" }],
-			activeImagingStudies: [kuzStudy],
-			activeUsableDocuments: [kuzDoc, { id: "untyped-kuz-doc", title: "Без patientId документ Кузнецова" }],
-			patientId: kuznetsov.id,
-			clinicProfileDraft: null,
-			appLogicValue: null,
-		});
+		// Render inside a React hook-safe probe component so useTranslation("nav") has a valid dispatcher.
+		let routerTree: React.ReactNode = null;
+		function ClinicalRouterProbe() {
+			routerTree = ClinicalViewRouter({
+				currentView: "shift",
+				dashboard: fullDash,
+				activeStaffUser: null,
+				activeVisitPatient: smirnova,
+				activePatient: kuznetsov,
+				activePatientInsight: kuznetsovInsight,
+				activeCommunicationTasks: [kuzTask, { id: "untyped-kuz-task", title: "Без patientId задача Кузнецова" }],
+				activeImagingStudies: [kuzStudy],
+				activeUsableDocuments: [kuzDoc, { id: "untyped-kuz-doc", title: "Без patientId документ Кузнецова" }],
+				patientId: kuznetsov.id,
+				clinicProfileDraft: null,
+				appLogicValue: null,
+			});
+			return null;
+		}
+		renderToStaticMarkup(React.createElement(ClinicalRouterProbe));
 		const findCockpitEl = (node: React.ReactNode): React.ReactElement<Record<string, unknown>> | null => {
 			if (!node || typeof node !== "object") return null;
 			if (Array.isArray(node)) {

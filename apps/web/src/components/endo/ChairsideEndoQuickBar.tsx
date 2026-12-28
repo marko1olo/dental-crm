@@ -364,7 +364,7 @@ export function ChairsideEndoQuickBar(props: ChairsideEndoQuickBarProps) {
 				<div className="flex items-center gap-1.5 flex-wrap">
 					<DenteButton variant="secondary" size="sm" onClick={applyPulpitis1Visit} className="btn-quick-pulpitis-1visit max-md:min-h-[44px]">Пульпит (1 визит)</DenteButton>
 					<DenteButton variant="secondary" size="sm" onClick={applyPeriodontitisAhPlus} className="btn-quick-periodontitis-ahplus max-md:min-h-[44px]" data-testid="btn-quick-periodontitis-ahplus">Периодонтит (эпоксидный)</DenteButton>
-					<DenteButton variant="secondary" size="sm" onClick={applyPeriodontitisBio} className="btn-quick-periodontitis-bio max-md:min-h-[44px]">Периодонтит (Био)</DenteButton>
+					<DenteButton variant="secondary" size="sm" onClick={applyPeriodontitisBio} className="btn-quick-periodontitis-bio max-md:min-h-[44px]">Периодонтит (биокерамика)</DenteButton>
 					<DenteButton variant="secondary" size="sm" onClick={applyCaOh2} className="btn-quick-caoh2 max-md:min-h-[44px]">Ca(OH)2</DenteButton>
 					<DenteButton variant="secondary" size="sm" onClick={applyNorm} className="btn-quick-norm max-md:min-h-[44px]" title="Восстановить анатомическую норму">Норма</DenteButton>
 					{props.onOpenFullModal && (

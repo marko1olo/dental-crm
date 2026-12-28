@@ -1,21 +1,88 @@
 import type React from "react";
-import { Download, FileDown, PlusCircle, Printer, ShieldCheck } from "lucide-react";
-import { escapeCsvCell, type ManagerialPnlReport } from "@dental/shared";
+import { useState } from "react";
+import { AlertTriangle, ChevronDown, Download, FileDown, PlusCircle, Printer, ShieldCheck } from "lucide-react";
+import {
+	escapeCsvCell,
+	formatDateKeyInTimeZone,
+	formatKopecksToRub,
+	resolveValidIanaTimeZone,
+	type ManagerialPnlReport,
+} from "@dental/shared";
+import type { LedgerIntegrityReport } from "../../../../lib/managerialPnlApi";
 import { exportManagerialPnlPdf } from "../../shared/financialReportPdfExporter";
 import { showToast } from "../../../GlobalToast";
-import { DenteButton } from "../../../ui";
+import { DenteButton, DentePopover } from "../../../ui";
+
+const UUID_INLINE_RE = /[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}/gi;
+
+function formatRublesNoTrailingZero(kopecks: number): string {
+	return formatKopecksToRub(kopecks).replace(/,00(?=\u00a0?₽)/, "");
+}
+
+function formatDateRuInTz(value: unknown, timeZone: string): string | null {
+	if (typeof value !== "string" && !(value instanceof Date)) return null;
+	const parsed = value instanceof Date ? value : new Date(value);
+	if (Number.isNaN(parsed.getTime())) return null;
+	const ymd = formatDateKeyInTimeZone(parsed, timeZone);
+	const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(ymd);
+	return m ? `${m[3]}.${m[2]}.${m[1]}` : ymd;
+}
+
+export function formatReconciliationDiscrepancyMessage(
+	discrepancy: LedgerIntegrityReport["discrepancies"][number],
+	clinicTimezone?: string,
+): string {
+	const tz = resolveValidIanaTimeZone(clinicTimezone);
+	const details = discrepancy.details;
+	const shiftNumber =
+		details && typeof details.shiftNumber === "number" && Number.isFinite(details.shiftNumber)
+			? details.shiftNumber
+			: null;
+	const openedDateRu = details ? formatDateRuInTz(details.openedAt, tz) : null;
+	const cashBoxName =
+		details && typeof details.cashBoxName === "string" && details.cashBoxName.trim().length > 0
+			? details.cashBoxName.trim()
+			: null;
+	const expectedFormatted = formatRublesNoTrailingZero(discrepancy.expectedKopecks);
+	const actualFormatted = formatRublesNoTrailingZero(discrepancy.actualKopecks);
+
+	if (discrepancy.code === "CLOSED_SHIFT_MUTATED_AFTER_CLOSE") {
+		const parts: string[] = [];
+		if (shiftNumber !== null) parts.push(`№${shiftNumber}`);
+		if (openedDateRu) parts.push(`от ${openedDateRu}`);
+		const shiftTitle = parts.length > 0 ? `Закрытая смена ${parts.join(" ")}` : "Закрытая смена";
+		const boxSuffix = cashBoxName ? ` (${cashBoxName})` : "";
+		return `${shiftTitle}${boxSuffix}: баланс ${actualFormatted} не сходится с расчётом ${expectedFormatted}.`;
+	}
+
+	const cleaned = discrepancy.message
+		.replace(UUID_INLINE_RE, "")
+		.replace(/\s*\(\s*-?\d+\s*коп\.?\s*\)/gi, "")
+		.replace(/\s+/g, " ")
+		.trim();
+	const deltaFormatted = formatRublesNoTrailingZero(Math.abs(discrepancy.deltaKopecks));
+	return cleaned
+		? `${cleaned} Ожидалось ${expectedFormatted}, фактически ${actualFormatted} (расхождение ${deltaFormatted}).`
+		: `Расхождение учёта: ожидалось ${expectedFormatted}, фактически ${actualFormatted} (разница ${deltaFormatted}).`;
+}
 
 export interface PnlActionFooterProps {
 	readonly report: ManagerialPnlReport | null;
 	readonly onOpenQuickExpense: () => void;
 	readonly periodLabel?: string | undefined;
+	readonly initialIntegrityReport?: LedgerIntegrityReport | null | undefined;
+	readonly clinicTimezone?: string | undefined;
 }
 
 export const PnlActionFooter: React.FC<PnlActionFooterProps> = ({
 	report,
 	onOpenQuickExpense,
 	periodLabel,
+	initialIntegrityReport = null,
+	clinicTimezone,
 }) => {
+	const [isExportOpen, setIsExportOpen] = useState(false);
+	const discrepancies = initialIntegrityReport?.discrepancies ?? [];
 	const handlePrint = () => {
 		if (typeof window !== "undefined") {
 			window.print();
@@ -67,58 +134,108 @@ export const PnlActionFooter: React.FC<PnlActionFooterProps> = ({
 	};
 
 	return (
-		<div className="pnl-footer">
-			<div className="pnl-footer-meta">
-				<div className="pnl-privacy-note" data-testid="financial-privacy-note">
-					<ShieldCheck className="w-3.5 h-3.5 text-[var(--primary)] shrink-0" aria-hidden="true" />
-					<span>Защита врачебной тайны: в отчёте только общие суммы без имён пациентов.</span>
+		<div className="pnl-footer flex-col gap-2">
+			{discrepancies.length > 0 && (
+				<div
+					role="alert"
+					data-testid="pnl-reconciliation-banner"
+					className="w-full flex items-start gap-2 rounded-lg border border-[var(--bad-line,var(--danger))] bg-[var(--bad-bg,var(--danger-soft))] px-3 py-2 text-xs text-[var(--bad-fg,var(--danger))]"
+				>
+					<AlertTriangle className="w-4 h-4 shrink-0 mt-0.5" aria-hidden="true" />
+					<div className="flex flex-col gap-1 min-w-0">
+						{discrepancies.map((d) => (
+							<span key={`${d.code}-${d.entityId}`}>
+								{formatReconciliationDiscrepancyMessage(d, clinicTimezone)}
+							</span>
+						))}
+					</div>
 				</div>
-			</div>
-			<div className="pnl-footer-actions">
-				<DenteButton
-					type="button"
-					variant="secondary"
-					className="pnl-footer-btn-secondary"
-					onClick={handlePrint}
-					title="Распечатать отчёт о прибылях и убытках"
-					leftIcon={<Printer className="w-4 h-4 shrink-0" aria-hidden="true" />}
-				>
-					<span>Печать</span>
-				</DenteButton>
+			)}
+			<div className="w-full flex items-center justify-between gap-3 flex-wrap">
+				<div className="pnl-footer-meta">
+					<div className="pnl-privacy-note" data-testid="financial-privacy-note">
+						<ShieldCheck className="w-3.5 h-3.5 text-[var(--primary)] shrink-0" aria-hidden="true" />
+						<span>Защита врачебной тайны: в отчёте только общие суммы без имён пациентов.</span>
+					</div>
+				</div>
+				<div className="pnl-footer-actions">
+					<DenteButton
+						type="button"
+						variant="secondary"
+						className="pnl-footer-btn-secondary"
+						onClick={handlePrint}
+						title="Распечатать отчёт о прибылях и убытках"
+						leftIcon={<Printer className="w-4 h-4 shrink-0" aria-hidden="true" />}
+					>
+						<span>Печать</span>
+					</DenteButton>
 
-				<DenteButton
-					type="button"
-					variant="secondary"
-					className="pnl-footer-btn-secondary"
-					onClick={handleExportCsv}
-					title="Экспортировать отчёт в CSV"
-					leftIcon={<Download className="w-4 h-4 shrink-0" aria-hidden="true" />}
-				>
-					<span>Экспорт CSV</span>
-				</DenteButton>
+					<DentePopover
+						open={isExportOpen}
+						onOpenChange={setIsExportOpen}
+						side="top"
+						align="end"
+						widthPx={220}
+						ariaLabel="Форматы экспорта отчёта"
+						trigger={
+							<DenteButton
+								type="button"
+								variant="secondary"
+								className="pnl-footer-btn-secondary"
+								data-testid="pnl-export-menu-btn"
+								title="Выбрать формат экспорта отчёта"
+								leftIcon={<Download className="w-4 h-4 shrink-0" aria-hidden="true" />}
+								rightIcon={<ChevronDown className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />}
+							>
+								<span>Экспорт</span>
+							</DenteButton>
+						}
+					>
+						<div className="flex flex-col gap-1">
+							<DenteButton
+								type="button"
+								variant="ghost"
+								size="sm"
+								fullWidth
+								className="justify-start"
+								data-testid="pnl-export-csv-btn"
+								onClick={() => {
+									setIsExportOpen(false);
+									handleExportCsv();
+								}}
+								leftIcon={<Download className="w-4 h-4 shrink-0" aria-hidden="true" />}
+							>
+								<span>Экспорт CSV</span>
+							</DenteButton>
+							<DenteButton
+								type="button"
+								variant="ghost"
+								size="sm"
+								fullWidth
+								className="justify-start"
+								data-testid="pnl-export-pdf-btn"
+								onClick={() => {
+									setIsExportOpen(false);
+									handleExportPdf();
+								}}
+								leftIcon={<FileDown className="w-4 h-4 shrink-0" aria-hidden="true" />}
+							>
+								<span>Скачать PDF</span>
+							</DenteButton>
+						</div>
+					</DentePopover>
 
-				<DenteButton
-					type="button"
-					variant="secondary"
-					className="pnl-footer-btn-secondary"
-					onClick={handleExportPdf}
-					title="Скачать управленческий отчёт в PDF"
-					data-testid="pnl-export-pdf-btn"
-					leftIcon={<FileDown className="w-4 h-4 shrink-0" aria-hidden="true" />}
-				>
-					<span>Скачать PDF</span>
-				</DenteButton>
-
-				<DenteButton
-					type="button"
-					variant="primary"
-					className="pnl-footer-btn-primary"
-					onClick={onOpenQuickExpense}
-					title="Внести операционный расход"
-					leftIcon={<PlusCircle className="w-4 h-4 shrink-0" aria-hidden="true" />}
-				>
-					<span>Внести расход</span>
-				</DenteButton>
+					<DenteButton
+						type="button"
+						variant="primary"
+						className="pnl-footer-btn-primary"
+						onClick={onOpenQuickExpense}
+						title="Внести операционный расход"
+						leftIcon={<PlusCircle className="w-4 h-4 shrink-0" aria-hidden="true" />}
+					>
+						<span>Внести расход</span>
+					</DenteButton>
+				</div>
 			</div>
 		</div>
 	);

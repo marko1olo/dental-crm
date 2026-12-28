@@ -8,6 +8,7 @@ import {
 	toExactKopecks,
 	type WorldCurrencyCode,
 } from "@dental/shared";
+import { useClinicLocale } from "../../i18n/ClinicLocaleContext";
 import "./uiPrimitives.css";
 
 export type DenteMoneySize = "xs" | "sm" | "md" | "hero";
@@ -57,9 +58,11 @@ function formatDisplayAmount(
 
 	const isPositive = typeof kopecks === "bigint" ? kopecks > 0n : kopecks > 0;
 	const exact = typeof kopecks === "bigint" ? kopecks : toExactKopecks(Math.round(kopecks));
+	const resolvedCurrency = currencyCode ?? "RUB";
+	const resolvedLocale = locale ?? "ru-RU";
 
-	if (currencyCode && (currencyCode !== "RUB" || Boolean(locale))) {
-		const spec = findCurrencySpec(currencyCode);
+	if (resolvedCurrency !== "RUB" || resolvedLocale !== "ru-RU") {
+		const spec = findCurrencySpec(resolvedCurrency);
 		if (spec) {
 			const minorBig = typeof exact === "bigint" ? exact : BigInt(Math.round(exact));
 			let displayFractionDigits = spec.defaultDisplayFractionDigits;
@@ -75,8 +78,9 @@ function formatDisplayAmount(
 			}
 			const formattedIntl = formatMinorMoney(minorBig, {
 				currencyCode: spec.code,
-				...(locale ? { locale } : {}),
+				locale: resolvedLocale,
 				displayFractionDigits,
+				currencyDisplay: spec.symbol === spec.code ? "code" : "symbol",
 			});
 			if (showSign && isPositive && !formattedIntl.startsWith("+") && !formattedIntl.startsWith(RU_MONEY_MINUS) && !formattedIntl.startsWith("-")) {
 				return `+${formattedIntl}`;
@@ -115,7 +119,18 @@ export const DenteMoney: React.FC<DenteMoneyProps> = ({
 	align = "right",
 	className = "",
 }) => {
-	const display = formatDisplayAmount(kopecks, showSign, showKopecks, currencyCode, locale);
+	const clinicLocale = useClinicLocale();
+	const effectiveCurrencyCode = currencyCode ?? clinicLocale.currencyCode;
+	const effectiveLocale =
+		locale ??
+		(currencyCode === "RUB" ? "ru-RU" : clinicLocale.staffUiLocale);
+	const display = formatDisplayAmount(
+		kopecks,
+		showSign,
+		showKopecks,
+		effectiveCurrencyCode,
+		effectiveLocale,
+	);
 
 	return (
 		<span

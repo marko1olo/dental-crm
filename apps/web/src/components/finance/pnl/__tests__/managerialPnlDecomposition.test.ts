@@ -252,7 +252,9 @@ describe("ManagerialPnlDashboardModal Behavioral & Decomposition Suite", () => {
 		assert.equal(mobileHtml.includes("cashless"), false);
 		assert.equal(chairHtml.includes("Кабинет №1"), true);
 		assert.equal(chairHtml.includes("67.3%"), true);
-		assert.equal(footerHtml.includes("Экспорт CSV"), true);
+		assert.equal(footerHtml.includes('data-testid="pnl-export-menu-btn"'), true);
+		assert.equal(footerHtml.includes("Экспорт"), true);
+		assert.equal(footerHtml.includes("Печать"), true);
 		assert.equal(footerHtml.includes("Внести расход"), true);
 		assert.equal(modalContainerClosed, "");
 	});
