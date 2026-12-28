@@ -103,6 +103,10 @@ export interface ParsedDicomSliceHeader {
   patientName?: string | undefined;
   studyDate?: string | undefined;
   imageType?: string | undefined;
+  /** Informational DICOM (0018,5100) PatientPosition (e.g. HFS/HFP/FFS/FFP). Per PS 3.3, never blindly flips IOP/IPP. */
+  patientPosition?: string | undefined;
+  /** Informational DICOM (0020,0020) PatientOrientation (e.g. L\P). */
+  patientOrientation?: string | undefined;
   imagePositionPatient?: [number, number, number] | undefined;
   imageOrientationPatient?: [number, number, number, number, number, number] | undefined;
   transferSyntaxUid?: string | undefined;
@@ -216,6 +220,8 @@ export function parseDicomSliceHeader(buffer: ArrayBuffer): ParsedDicomSliceHead
   let patientName = "";
   let studyDate = "";
   let imageType: string | undefined;
+  let patientPosition: string | undefined;
+  let patientOrientation: string | undefined;
   let transferSyntaxUid: string | undefined;
   let imagePositionPatient: [number, number, number] | undefined;
   let imageOrientationPatient: [number, number, number, number, number, number] | undefined;
@@ -343,6 +349,26 @@ export function parseDicomSliceHeader(buffer: ArrayBuffer): ParsedDicomSliceHead
           const str = new TextDecoder("ascii").decode(new Uint8Array(buffer, tagValOff, tagLen)).trim();
           const num = Number.parseFloat(str);
           if (!Number.isNaN(num) && Math.abs(num) <= 60) gantryTiltDeg = num;
+        } catch (err) {
+          logNonFatalDicomTagError(err);
+        }
+      }
+    } else if (group === 0x0018 && element === 0x5100) {
+      // PatientPosition (CS, informational per DICOM PS 3.3 — do NOT blindly flip LPS IOP/IPP!)
+      if (tagLen > 0 && tagValOff + tagLen <= byteLength) {
+        try {
+          const val = new TextDecoder("ascii").decode(new Uint8Array(buffer, tagValOff, Math.min(tagLen, 16))).replace(/\0+$/, "").trim();
+          if (val) patientPosition = val;
+        } catch (err) {
+          logNonFatalDicomTagError(err);
+        }
+      }
+    } else if (group === 0x0020 && element === 0x0020) {
+      // PatientOrientation (CS, e.g. "L\\P" — informational metadata)
+      if (tagLen > 0 && tagValOff + tagLen <= byteLength) {
+        try {
+          const val = new TextDecoder("ascii").decode(new Uint8Array(buffer, tagValOff, Math.min(tagLen, 32))).replace(/\0+$/, "").trim();
+          if (val) patientOrientation = val;
         } catch (err) {
           logNonFatalDicomTagError(err);
         }
@@ -548,6 +574,8 @@ export function parseDicomSliceHeader(buffer: ArrayBuffer): ParsedDicomSliceHead
     patientName,
     studyDate,
     imageType,
+    ...(patientPosition !== undefined ? { patientPosition } : {}),
+    ...(patientOrientation !== undefined ? { patientOrientation } : {}),
     imagePositionPatient,
     imageOrientationPatient,
     transferSyntaxUid,

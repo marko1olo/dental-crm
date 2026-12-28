@@ -142,7 +142,64 @@ export function autoDetectDentalArch(
 	const profStep = volume.dimensions.width * volume.dimensions.height > 180_000 ? 6 : 4;
 	const zProfile = computeOcclusalDensityProfile(volume, profStep, profStep, calibration);
 	const centerZMm = findOcclusalZPlane(volume, jawType, calibration, zProfile);
-	const occlusalPlaneTilt = estimateVolumeOcclusalPlaneTilt(volume, centerZMm, jawType, calibration);
+	const rawOcclusalPlaneTilt = estimateVolumeOcclusalPlaneTilt(volume, centerZMm, jawType, calibration);
+	// Inter-jaw Z-order guard: prevent independent 2D Hough tilt from hopping onto the opposing arch
+	// (observed on CT10: flat -8.40/0.00 inverted to -3.168/-4.031, and CT6: mand jumped +7.23 mm!).
+	// Distinguish a single severely tilted arch (where BOTH flat modes converge onto the exact same
+	// steep plane, e.g. Pitch +13° / Roll -8°) from two genuine parallel arches crossing/inverting.
+	const oppJawForTilt = jawType === "mandible" ? "maxilla" : "mandible";
+	const oppFlatZMm = findOcclusalZPlane(volume, oppJawForTilt, calibration, zProfile);
+	let occlusalPlaneTilt = rawOcclusalPlaneTilt;
+	if (rawOcclusalPlaneTilt.isCorrected && Math.abs(oppFlatZMm - centerZMm) >= 3.0) {
+		const oppTilt = estimateVolumeOcclusalPlaneTilt(volume, oppFlatZMm, oppJawForTilt, calibration);
+		const isSteepTilt = Math.max(Math.abs(rawOcclusalPlaneTilt.pitchDeg), Math.abs(rawOcclusalPlaneTilt.rollDeg)) >= 5.0;
+		const dPitch = Math.abs(oppTilt.pitchDeg - rawOcclusalPlaneTilt.pitchDeg);
+		const dRoll = Math.abs(oppTilt.rollDeg - rawOcclusalPlaneTilt.rollDeg);
+		const isSameSingleTiltedPlane =
+			isSteepTilt &&
+			oppTilt.isCorrected &&
+			Math.abs(oppTilt.centerZMm - rawOcclusalPlaneTilt.centerZMm) <= 3.0 &&
+			dPitch <= 3.0 &&
+			dRoll <= 3.0;
+		const isMand = jawType === "mandible";
+		// Two genuinely tilted parallel arches (e.g. Pitch +14° / Roll -10°): `centerZMm` is the z-intercept
+		// at world (0,0), which legitimately shifts far from flat centerZMm when anterior teeth sit at y=-30 mm.
+		// Trust both planes strictly when they agree on pitch/roll within 4.5° AND stay properly Z-ordered.
+		const areParallelOrderedDualPlanes =
+			oppTilt.isCorrected &&
+			dPitch <= 4.5 &&
+			dRoll <= 4.5 &&
+			(isMand
+				? rawOcclusalPlaneTilt.centerZMm < oppTilt.centerZMm - 2.5
+				: rawOcclusalPlaneTilt.centerZMm > oppTilt.centerZMm + 2.5);
+		if (!isSameSingleTiltedPlane && !areParallelOrderedDualPlanes) {
+			const flatOrdered = isMand ? centerZMm < oppFlatZMm : centerZMm > oppFlatZMm;
+			if (flatOrdered) {
+				const midZMm = (centerZMm + oppFlatZMm) * 0.5;
+				const crossedMidline = isMand
+					? rawOcclusalPlaneTilt.centerZMm >= midZMm - 0.5
+					: rawOcclusalPlaneTilt.centerZMm <= midZMm + 0.5;
+				const crossedOppPlane =
+					oppTilt.isCorrected &&
+					(isMand
+						? rawOcclusalPlaneTilt.centerZMm >= oppTilt.centerZMm - 2.0
+						: rawOcclusalPlaneTilt.centerZMm <= oppTilt.centerZMm + 2.0);
+				const largeOppPull = Math.abs(rawOcclusalPlaneTilt.centerZMm - centerZMm) > 4.5 &&
+					(isMand ? rawOcclusalPlaneTilt.centerZMm > centerZMm : rawOcclusalPlaneTilt.centerZMm < centerZMm);
+				if (crossedMidline || crossedOppPlane || largeOppPull) {
+					occlusalPlaneTilt = {
+						...rawOcclusalPlaneTilt,
+						centerZMm,
+						slopeXMmPerMm: 0,
+						slopeYMmPerMm: 0,
+						pitchDeg: 0,
+						rollDeg: 0,
+						isCorrected: false,
+					};
+				}
+			}
+		}
+	}
 
 	// Dual-slab separation (Mandate: eliminate single 8mm MIP bleeding metal & rami across arches!):
 	// 1. `dentalSlab`: thin 4.0 mm MIP for crowns, enamel peaks, and metal mask.
@@ -258,12 +315,14 @@ export function autoDetectDentalArch(
 		!jawCenter.isPartialFrontOnly;
 
 	// Pre-classification taxonomy for routing strategy (without UI jawType tautology!)
+	// Always pass UN-SHIFTED `rawBoneCentroidXMm` (`teethU`), NEVER the ±20 mm arc-circle `centerX`!
+	const rawBoneCentroidX = jawCenter.rawBoneCentroidXMm ?? jawCenter.centerX;
 	const prelimTaxonomy = classifyCbctFovTaxonomy({
 		effWidthMm: effFov.effWidthMm,
 		effApMm: effFov.effApMm,
 		effHeightZMm: effFov.effHeightZMm,
 		isCircularPaddingTrimmed: effFov.isCircularPaddingTrimmed,
-		boneCentroidXMm: jawCenter.centerX,
+		boneCentroidXMm: rawBoneCentroidX,
 		referenceCenterXMm: jawCenter.referenceCenterXMm,
 		fovMidXMm: (jawCenter.fovMinX + jawCenter.fovMaxX) * 0.5,
 		...(jawCenter.hasSignal
@@ -277,6 +336,7 @@ export function autoDetectDentalArch(
 		isPartialFrontOnly: jawCenter.isPartialFrontOnly,
 		hasDisconnectedIslands: jawCenter.hasDisconnectedIslands,
 		isUnilateralByGeometry: jawCenter.isHemiJaw,
+		...(jawCenter.hemiArchPostUx !== undefined ? { hemiArchPostUx: jawCenter.hemiArchPostUx } : {}),
 		isElongatedNarrowSegment,
 	});
 	const prelimLegacyClass = toLegacyJawGeometryClass(prelimTaxonomy);
@@ -363,7 +423,7 @@ export function autoDetectDentalArch(
 		effApMm: effFov.effApMm,
 		effHeightZMm: effFov.effHeightZMm,
 		isCircularPaddingTrimmed: effFov.isCircularPaddingTrimmed,
-		boneCentroidXMm: jawCenter.centerX,
+		boneCentroidXMm: rawBoneCentroidX,
 		referenceCenterXMm: jawCenter.referenceCenterXMm,
 		fovMidXMm: (jawCenter.fovMinX + jawCenter.fovMaxX) * 0.5,
 		...(jawCenter.hasSignal
@@ -378,6 +438,7 @@ export function autoDetectDentalArch(
 		isEdentulous,
 		hasDisconnectedIslands: jawCenter.hasDisconnectedIslands,
 		isUnilateralByGeometry: jawCenter.isHemiJaw,
+		...(jawCenter.hemiArchPostUx !== undefined ? { hemiArchPostUx: jawCenter.hemiArchPostUx } : {}),
 		isElongatedNarrowSegment,
 	});
 	const effectiveJawClass = toLegacyJawGeometryClass(finalTaxonomy);

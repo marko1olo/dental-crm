@@ -28,6 +28,8 @@ function createSyntheticDicomSlice(options: {
 	cols?: number;
 	z?: number;
 	imageType?: string;
+	patientPosition?: string;
+	patientOrientation?: string;
 	instanceNumber?: number;
 	pixelSpacing?: [number, number];
 	sliceThickness?: number;
@@ -87,8 +89,18 @@ function createSyntheticDicomSlice(options: {
 	// (0018, 0050) SliceThickness (DS)
 	writeStringTag(0x0018, 0x0050, "DS", sliceThickness.toString());
 
+	// Optional (0018, 5100) PatientPosition (CS) — informational metadata only per PS 3.3
+	if (options.patientPosition) {
+		writeStringTag(0x0018, 0x5100, "CS", options.patientPosition);
+	}
+
 	// (0020, 0013) InstanceNumber (IS)
 	writeStringTag(0x0020, 0x0013, "IS", instanceNumber.toString());
+
+	// Optional (0020, 0020) PatientOrientation (CS) — informational metadata only
+	if (options.patientOrientation) {
+		writeStringTag(0x0020, 0x0020, "CS", options.patientOrientation);
+	}
 
 	// (0020, 0032) ImagePositionPatient (DS)
 	writeStringTag(0x0020, 0x0032, "DS", `0\\0\\${z}`);
@@ -307,6 +319,29 @@ describe("DICOM Ingestion Guardrails Suite", () => {
 			assert.strictEqual(volume.dimensions.depth, 1);
 			assert.strictEqual(volume.spacingMm.z, 0.35);
 			assert.strictEqual(Number.isFinite(volume.originMm.z), true);
+		});
+	});
+
+	describe("8. Informational PatientPosition (0018,5100) & PatientOrientation (0020,0020)", () => {
+		it("parses PatientPosition and PatientOrientation as metadata without blindly flipping LPS axes", async () => {
+			for (const patPos of ["FFS", "HFP", "HFS"]) {
+				const buf = createSyntheticDicomSlice({
+					z: 2.0,
+					patientPosition: patPos,
+					patientOrientation: "L\\P",
+				});
+				const header = parseDicomSliceHeader(buf);
+				assert.strictEqual(header.patientPosition, patPos);
+				assert.strictEqual(header.patientOrientation, "L\\P");
+
+				const vol = await buildVolumeFromDicomBuffers([
+					{ buffer: createSyntheticDicomSlice({ z: 0.0, patientPosition: patPos, patientOrientation: "L\\P" }), fileName: "s0.dcm" },
+					{ buffer: buf, fileName: "s1.dcm" },
+				]);
+				// Per DICOM PS 3.3, IOP = 1\0\0\0\1\0 is already patient LPS: PatientPosition must NEVER flip X or Y!
+				assert.strictEqual(vol.isFlippedX, false);
+				assert.strictEqual(vol.isFlippedY, false);
+			}
 		});
 	});
 });

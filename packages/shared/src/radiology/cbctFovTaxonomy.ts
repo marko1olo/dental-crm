@@ -242,6 +242,8 @@ export interface CbctFovTaxonomyInput {
 	readonly isEdentulous?: boolean | undefined;
 	readonly hasDisconnectedIslands?: boolean | undefined;
 	readonly isUnilateralByGeometry?: boolean | undefined;
+	/** Unilateral hemi-arch posterior-pointing PCA X component (head frame). Positive = Q2/Q3 left; negative = Q1/Q4 right. */
+	readonly hemiArchPostUx?: number | undefined;
 	/** True when FOV is too elongated/narrow to contain a bilateral full arch around a diagonal segment. */
 	readonly isElongatedNarrowSegment?: boolean | undefined;
 }
@@ -290,15 +292,23 @@ export function classifyCbctFovTaxonomy(input: CbctFovTaxonomyInput): CbctFovTax
 	}
 
 	const centroidRelX = input.boneCentroidXMm - refCenterX;
+	// Anatomically invariant hemi-jaw side from posterior-pointing PCA direction (immune to cheek soft-tissue shift):
+	// Patient LEFT (Q2/Q3) flares laterally toward +X going posteriorly; RIGHT (Q1/Q4) flares toward -X.
+	const hasPostUx =
+		input.hemiArchPostUx !== undefined &&
+		Number.isFinite(input.hemiArchPostUx) &&
+		Math.abs(input.hemiArchPostUx) >= 0.12;
+	const isHemiLeft = hasPostUx ? (input.hemiArchPostUx ?? 0) > 0 : centroidRelX > 0;
+	const isHemiRight = hasPostUx ? (input.hemiArchPostUx ?? 0) < 0 : centroidRelX <= 0;
 	const totalLat = leftCount + rightCount;
 	const strongRightOnly =
 		(totalLat >= 6 && rightCount / totalLat >= 0.8) ||
 		(Number.isFinite(maxRelX) && maxRelX < 8 && centroidRelX < -10) ||
-		(input.isUnilateralByGeometry === true && centroidRelX <= 0);
+		(input.isUnilateralByGeometry === true && isHemiRight);
 	const strongLeftOnly =
 		(totalLat >= 6 && leftCount / totalLat >= 0.8) ||
 		(Number.isFinite(minRelX) && minRelX > -8 && centroidRelX > 10) ||
-		(input.isUnilateralByGeometry === true && centroidRelX > 0);
+		(input.isUnilateralByGeometry === true && isHemiLeft);
 
 	const archW = input.detectedArchWidthMm;
 	const archD = input.detectedArchDepthMm;
@@ -333,7 +343,7 @@ export function classifyCbctFovTaxonomy(input: CbctFovTaxonomyInput): CbctFovTax
 	} else if (fovSizeTier === "micro_segment_endo" || (isSegmentTier && Math.abs(centroidRelX) >= 8)) {
 		anatomicalSpan = "posterior_segment";
 	} else if (isHemiTier && (archW === undefined || archW < 44 || input.isElongatedNarrowSegment === true)) {
-		anatomicalSpan = centroidRelX > 0 ? "hemi_left" : "hemi_right";
+		anatomicalSpan = isHemiLeft ? "hemi_left" : "hemi_right";
 	} else {
 		anatomicalSpan = "full_arch";
 	}

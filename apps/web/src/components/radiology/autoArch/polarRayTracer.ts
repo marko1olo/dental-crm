@@ -42,6 +42,10 @@ export interface JawCenterEstimate {
 	isHemiJaw: boolean;
 	isPartialFrontOnly?: boolean | undefined;
 	hasDisconnectedIslands?: boolean | undefined;
+	/** Un-shifted bone/teeth centroid X in head frame (mm) — safe fallback for hemi-jaw side classification. */
+	rawBoneCentroidXMm?: number | undefined;
+	/** Posterior-pointing X component of hemi-arch PCA axis (head frame; >0 = left Q2/Q3, <0 = right Q1/Q4). */
+	hemiArchPostUx?: number | undefined;
 	/** Active soft-tissue/skull center X in head frame (fallback to FOV midpoint when no soft tissue exists). */
 	referenceCenterXMm?: number | undefined;
 	unilateralDefectSide?: "left" | "right" | undefined;
@@ -464,13 +468,23 @@ export function computeJawCenter(
 				: "right"
 			: undefined;
 
+		const pcaPostUx = (() => {
+			const pca = pcaStats.pcaAxis;
+			if (!pca) return undefined;
+			const flip = pca.uy * -anteriorSignY >= 0 ? 1 : -1;
+			const postUx = pca.ux * flip;
+			const postUy = pca.uy * flip;
+			return Math.abs(postUy) >= 0.25 && Math.abs(postUx) >= 0.12 ? postUx : undefined;
+		})();
+
 		let centerX = teethU;
 		if (headFrame.applied) {
 			centerX = headFrame.pivotX;
 		} else if (hasUnilateralPosteriorDefect || isPartialFrontOnly) {
 			centerX = antMidEstimateU;
 		} else if (isHemiDetected && archSpanXMm < 34) {
-			centerX = teethU < refMidU ? teethU + 20.0 : teethU - 20.0;
+			const isRightHemi = pcaPostUx !== undefined ? pcaPostUx < 0 : teethU < refMidU;
+			centerX = isRightHemi ? teethU + 20.0 : teethU - 20.0;
 		} else if (archSpanXMm >= 44) {
 			const bboxMidU = 0.5 * (effSigMinU + effSigMaxU);
 			const blended = 0.82 * bboxMidU + 0.18 * antMidEstimateU;
@@ -505,6 +519,8 @@ export function computeJawCenter(
 			isHemiJaw: isHemiDetected,
 			isPartialFrontOnly,
 			hasDisconnectedIslands,
+			rawBoneCentroidXMm: teethU,
+			...(pcaPostUx !== undefined ? { hemiArchPostUx: pcaPostUx } : {}),
 			referenceCenterXMm: refMidU,
 			...(unilateralDefectSide !== undefined ? { unilateralDefectSide } : {}),
 			...(headFrame.applied ? { headFrame } : {}),
