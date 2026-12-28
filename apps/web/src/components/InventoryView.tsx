@@ -79,8 +79,8 @@ const InventoryViewInner: React.FC<InventoryViewProps> = ({
 	const inv = useInventoryLogic(organizationId);
 	const { items, isLoading, loadError, activeSubTab, setActiveSubTab, rulesList, searchQuery, setSearchQuery,
 		showModal, setShowModal, editingItem, formData, setFormData, confirmDialog, setConfirmDialog,
-		adjustingItem, setAdjustingItem, adjustAmount, setAdjustAmount, adjustType, setAdjustType,
-		isAdjustingStock, isSavingItem, fetchItems, handleQuickWriteoffStandardKit, handleQuickWriteoffCarpules,
+		adjustingItem, setAdjustingItem, adjustAmount, setAdjustAmount, adjustReason, setAdjustReason, adjustType, setAdjustType,
+		adjustError, isAdjustingStock, isSavingItem, fetchItems, handleQuickWriteoffStandardKit, handleQuickWriteoffCarpules,
 		isWritingOffCarpules, handleQuickWriteoffAnestheticCarpule, handleQuickWriteoffSterilizationKit,
 		handleQuickWriteoffShiftBundle, handleQuickWriteoffVisitBundle, openAddModal, openEditModal,
 		handleSaveItem, handleDeleteItem, handleAdjustStock, filteredItems, totalValue, lowStockCount,
@@ -256,6 +256,29 @@ const InventoryViewInner: React.FC<InventoryViewProps> = ({
 				setIsShiftDeductionOpen={setIsBatchWriteoffOpen}
 				onOpenShiftDeduction={() => setIsBatchWriteoffOpen(true)}
 				onOpenSupply={() => setActiveSubTab("supply")}
+				onOpenStorno={
+					items.length > 0
+						? () => {
+								const firstItem = items[0];
+								if (firstItem) {
+									setAdjustType("storno");
+									setAdjustAmount("");
+									setAdjustingItem(firstItem);
+								}
+							}
+						: undefined
+				}
+				adjustingItem={adjustingItem}
+				setAdjustingItem={setAdjustingItem}
+				adjustType={adjustType}
+				setAdjustType={setAdjustType}
+				adjustAmount={adjustAmount}
+				setAdjustAmount={setAdjustAmount}
+				adjustReason={adjustReason}
+				setAdjustReason={setAdjustReason}
+				adjustError={adjustError}
+				handleAdjustStock={handleAdjustStock}
+				isAdjustingStock={isAdjustingStock}
 			/>
 		);
 	}
@@ -428,6 +451,9 @@ const InventoryViewInner: React.FC<InventoryViewProps> = ({
 				setAdjustType={setAdjustType}
 				adjustAmount={adjustAmount}
 				setAdjustAmount={setAdjustAmount}
+				adjustReason={adjustReason}
+				setAdjustReason={setAdjustReason}
+				adjustError={adjustError}
 				handleAdjustStock={handleAdjustStock}
 				isAdjustingStock={isAdjustingStock}
 				confirmDialog={confirmDialog}

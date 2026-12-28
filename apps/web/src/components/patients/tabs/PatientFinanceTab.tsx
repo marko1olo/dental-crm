@@ -12,6 +12,7 @@ import type { PatientFinanceTabProps } from "./finance/types";
 import {
 	DepositOperationsHistoryPanel,
 	FamilyBalanceCard,
+	PatientOpenInvoicesCard,
 	PersonalBalanceCard,
 	QuickDepositOperationsPanel,
 	useDepositOperations,
@@ -26,7 +27,8 @@ export const PatientFinanceTab: React.FC<PatientFinanceTabProps> = React.memo(
 		onNavigateToVisit: _onNavigateToVisit,
 		onNewAppointment,
 		onOpenTaxCertificate,
-		onOpenFamilyTaxCertificate,
+		onOpenFamilyTaxCertificate: _onOpenFamilyTaxCertificate,
+		onOpenCashbox,
 		disabled = false,
 	}) {
 		const selectedWorkspaceRole = useAppStore((s) => s.selectedWorkspaceRole);
@@ -84,7 +86,7 @@ export const PatientFinanceTab: React.FC<PatientFinanceTabProps> = React.memo(
 
 		return (
 			<div
-				className="patient-finance-tab flex flex-col gap-4 text-[var(--ink)]"
+				className="patient-finance-tab flex flex-col gap-2.5 pb-4 text-[var(--ink)]"
 				data-testid="patient-finance-tab"
 			>
 				{/* 1. БЛОК ГЛАВНЫХ БАЛАНСОВ (Личный депозит и общий семейный аванс) */}
@@ -96,9 +98,16 @@ export const PatientFinanceTab: React.FC<PatientFinanceTabProps> = React.memo(
 					<FamilyBalanceCard
 						familyGroupName={patient?.familyGroupName}
 						familyBalance={familyBalance}
-						onOpenFamilyTaxCertificate={onOpenFamilyTaxCertificate}
 					/>
 				</div>
+
+				{/* 1.5. ОТКРЫТЫЕ СЧЕТА К ОПЛАТЕ (0px шума при отсутствии счетов) */}
+				<PatientOpenInvoicesCard
+					patientId={patient?.id}
+					personalBalanceRub={personalBalance}
+					canCashierOperate={canCashierOperate}
+					onOpenCashbox={onOpenCashbox}
+				/>
 
 				{/* 2. ПАНЕЛЬ БЫСТРЫХ ОПЕРАЦИЙ (Пополнение, списание, пресеты, СБП QR) */}
 				{canCashierOperate ? (

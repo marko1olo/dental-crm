@@ -1,14 +1,16 @@
-import { ArrowDownToLine, ArrowUpFromLine } from "lucide-react";
+import { ArrowDownToLine, ArrowUpFromLine, RotateCcw } from "lucide-react";
 import React from "react";
 import { DenteSegmented } from "../ui/index.js";
 
+export type InventoryStockAdjustMode = "in" | "out" | "storno";
+
 export interface InventoryStockAdjustTypeToggleProps {
-	readonly adjustType: "in" | "out";
-	readonly setAdjustType: (type: "in" | "out") => void;
+	readonly adjustType: InventoryStockAdjustMode;
+	readonly setAdjustType: (type: InventoryStockAdjustMode) => void;
 }
 
 const ADJUST_TYPE_OPTIONS: readonly {
-	value: "in" | "out";
+	value: InventoryStockAdjustMode;
 	label: string;
 	icon: React.ReactNode;
 }[] = [
@@ -22,6 +24,11 @@ const ADJUST_TYPE_OPTIONS: readonly {
 		label: "Списание",
 		icon: <ArrowUpFromLine className="w-4 h-4 shrink-0" strokeWidth={1.75} />,
 	},
+	{
+		value: "storno",
+		label: "Сторно",
+		icon: <RotateCcw className="w-4 h-4 shrink-0" strokeWidth={1.75} />,
+	},
 ];
 
 export const InventoryStockAdjustTypeToggle: React.FC<InventoryStockAdjustTypeToggleProps> = ({
@@ -29,7 +36,7 @@ export const InventoryStockAdjustTypeToggle: React.FC<InventoryStockAdjustTypeTo
 	setAdjustType,
 }) => {
 	return (
-		<DenteSegmented<"in" | "out">
+		<DenteSegmented<InventoryStockAdjustMode>
 			value={adjustType}
 			onChange={setAdjustType}
 			options={ADJUST_TYPE_OPTIONS}

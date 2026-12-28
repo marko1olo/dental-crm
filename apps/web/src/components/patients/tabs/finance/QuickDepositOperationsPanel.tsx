@@ -51,25 +51,41 @@ export const QuickDepositOperationsPanel: React.FC<QuickDepositOperationsPanelPr
 	};
 
 	return (
-		<div className="p-4 sm:p-5 rounded-2xl bg-[var(--paper)] border border-[var(--line)] shadow-xs flex flex-col gap-4" data-testid="quick-deposit-operations-panel">
+		<div className="p-3 sm:p-3.5 rounded-2xl bg-[var(--paper)] border border-[var(--line)] shadow-xs flex flex-col gap-2.5" data-testid="quick-deposit-operations-panel">
 			<div className="flex items-center justify-between gap-2 flex-wrap pb-2 border-b border-[var(--line)]">
 				<div className="flex items-center gap-2">
 					<Receipt className="w-4 h-4 text-[var(--primary)] shrink-0" />
-					<h3 className="text-base font-semibold m-0 text-[var(--ink)]">Быстрое управление авансом у стойки и в кабинете</h3>
+					<h3 className="text-base font-semibold m-0 text-[var(--ink)]">Аванс и списание</h3>
 				</div>
 				<div className="inline-flex p-1 rounded-xl bg-[var(--paper-soft)] border border-[var(--line)] gap-1">
-					<DenteButton type="button" variant="ghost" data-testid="btn-mode-topup" onClick={() => setActiveMode("topup")} className={`h-11 sm:h-9 px-3.5 text-sm font-medium gap-1.5 shrink-0 ${activeMode === "topup" ? "bg-[var(--paper)] text-[var(--ink)] shadow-xs" : "text-[var(--ink-muted)] hover:text-[var(--ink)]"}`} leftIcon={<ArrowUpRight className="w-4 h-4 shrink-0" />}>
-						<span>Пополнение (+)</span>
+					<DenteButton
+						type="button"
+						variant={activeMode === "topup" ? "secondary" : "ghost"}
+						data-testid="btn-mode-topup"
+						aria-pressed={activeMode === "topup"}
+						onClick={() => setActiveMode("topup")}
+						className={`h-11 sm:h-8 px-3 text-sm font-medium gap-1.5 shrink-0 ${activeMode === "topup" ? "text-[var(--ink)] font-semibold" : "text-[var(--ink-muted)] hover:text-[var(--ink)]"}`}
+						leftIcon={<ArrowUpRight className="w-4 h-4 shrink-0" />}
+					>
+						<span>Пополнить</span>
 					</DenteButton>
-					<DenteButton type="button" variant="ghost" data-testid="btn-mode-charge" onClick={() => setActiveMode("charge")} className={`h-11 sm:h-9 px-3.5 text-sm font-medium gap-1.5 shrink-0 ${activeMode === "charge" ? "bg-[var(--paper)] text-[var(--ink)] shadow-xs" : "text-[var(--ink-muted)] hover:text-[var(--ink)]"}`} leftIcon={<ArrowDownRight className="w-4 h-4 shrink-0" />}>
-						<span>Списание / Зачёт (-)</span>
+					<DenteButton
+						type="button"
+						variant={activeMode === "charge" ? "secondary" : "ghost"}
+						data-testid="btn-mode-charge"
+						aria-pressed={activeMode === "charge"}
+						onClick={() => setActiveMode("charge")}
+						className={`h-11 sm:h-8 px-3 text-sm font-medium gap-1.5 shrink-0 ${activeMode === "charge" ? "text-[var(--ink)] font-semibold" : "text-[var(--ink-muted)] hover:text-[var(--ink)]"}`}
+						leftIcon={<ArrowDownRight className="w-4 h-4 shrink-0" />}
+					>
+						<span>Списать</span>
 					</DenteButton>
 				</div>
 			</div>
 
 			<div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
-				<div className="flex flex-col gap-1.5">
-					<span className="text-xs font-medium text-[var(--ink-muted)]">Счёт для операции:</span>
+				<div className="flex flex-col gap-1">
+					<span className="text-xs font-medium text-[var(--ink-muted)]">Куда зачислить</span>
 					<div className="grid grid-cols-2 gap-2">
 						<DenteButton type="button" variant="secondary" data-testid="btn-target-personal" onClick={() => setTargetWallet("personal")} className={`h-11 sm:h-9 px-3 rounded-xl sm:rounded-lg text-sm font-medium gap-2 ${targetWallet === "personal" ? "border-[var(--primary)] bg-[var(--primary)]/10 text-[var(--primary)] shadow-2xs" : ""}`} leftIcon={<Wallet className="w-4 h-4 shrink-0" />}>
 							<span>Личный депозит</span>
@@ -81,7 +97,7 @@ export const QuickDepositOperationsPanel: React.FC<QuickDepositOperationsPanelPr
 				</div>
 
 				<div className="flex flex-col gap-1.5">
-					<span className="text-xs font-medium text-[var(--ink-muted)]">Способ оплаты / канал:</span>
+					<span className="text-xs font-medium text-[var(--ink-muted)]">Способ оплаты</span>
 					<div className="grid grid-cols-3 gap-2">
 						<DenteButton type="button" variant="secondary" data-testid="btn-method-card" onClick={() => setPaymentMethod("card")} className={`h-11 sm:h-9 px-2.5 rounded-xl sm:rounded-lg text-xs sm:text-sm font-medium gap-1.5 ${paymentMethod === "card" ? "border-[var(--primary)] bg-[var(--primary)]/10 text-[var(--primary)] shadow-2xs" : ""}`} leftIcon={<CreditCard className="w-4 h-4 shrink-0" />}>
 							<span>Карта</span>
@@ -97,7 +113,7 @@ export const QuickDepositOperationsPanel: React.FC<QuickDepositOperationsPanelPr
 			</div>
 
 			<div className="flex flex-col gap-2">
-				<span className="text-xs font-medium text-[var(--ink-muted)]">{activeMode === "topup" ? "Быстрый выбор суммы пополнения:" : "Быстрый выбор суммы списания:"}</span>
+				<span className="text-xs font-medium text-[var(--ink-muted)]">{activeMode === "topup" ? "Сумма пополнения" : "Сумма списания"}</span>
 				<div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5">
 					{activeMode === "topup" ? PRESET_TOPUP_AMOUNTS.map((amt) => (
 						<DenteButton key={amt} type="button" variant="secondary" data-testid={`btn-quick-deposit-${amt}`} aria-busy={isSubmitting} onClick={() => handlePresetExecute(amt)} className="h-11 sm:h-9 px-3 rounded-xl sm:rounded-lg text-sm font-sans tracking-tight font-medium tabular-nums gap-1.5 shadow-2xs" leftIcon={<Plus className="w-4 h-4 text-[var(--primary)] shrink-0" />}>
@@ -130,7 +146,7 @@ export const QuickDepositOperationsPanel: React.FC<QuickDepositOperationsPanelPr
 						setCustomAmountStr(e.target.value);
 						if (customAmountError) setCustomAmountError(null);
 					}}
-					placeholder="Произвольная сумма (например, 7 500)"
+					placeholder="Другая сумма, например 7 500"
 					containerClassName="flex-1 min-w-[200px]"
 					className="font-sans tabular-nums font-medium"
 				/>

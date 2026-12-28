@@ -119,7 +119,11 @@ export const MobilePatientProfileWorkspace: React.FC<MobilePatientProfileWorkspa
 					</div>
 				)}
 			</main>
-			<MobileProfileFloatingBar onStartVisit={handleStartVisit} onBookAppointment={handleBookAppointment} />
+			<MobileProfileFloatingBar
+				onStartVisit={handleStartVisit}
+				onBookAppointment={handleBookAppointment}
+				bookVariant={activeTab === "finance" ? "secondary" : "primary"}
+			/>
 			{isTaxModalOpen && (
 				<TaxDeductionCertificateModal
 					isOpen={isTaxModalOpen}

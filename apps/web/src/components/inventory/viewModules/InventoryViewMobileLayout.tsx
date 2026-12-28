@@ -4,6 +4,7 @@ import { lazyWithRetry } from "../../../lib/lazyWithRetry.js";
 import { DenteModalLoadingFallback } from "../../ui/index.js";
 import { MobileInventoryGroupedList, type MobileInventoryCategoryType } from "../MobileInventoryGroupedList.js";
 import { InventoryItemFormModal } from "../InventoryItemFormModal.js";
+import { InventoryStockAdjustModal } from "../InventoryStockAdjustModal.js";
 import { InventoryConfirmDialog } from "../InventoryConfirmDialog.js";
 
 const InboundWaybillModal = lazyWithRetry(() =>
@@ -40,7 +41,9 @@ export const InventoryViewMobileLayout: React.FC<InventoryViewMobileLayoutProps>
 		handleQuickWriteoffCarpules, isWritingOffCarpules, fetchItems, getHeaders,
 		showModal, setShowModal, editingItem, formData, setFormData, handleSaveItem, isSavingItem,
 		confirmDialog, setConfirmDialog, externalModalsProps, auditInitialDoc,
-		isShiftDeductionOpen, setIsShiftDeductionOpen, onOpenShiftDeduction, onOpenSupply,
+		isShiftDeductionOpen, setIsShiftDeductionOpen, onOpenShiftDeduction, onOpenSupply, onOpenStorno,
+		adjustingItem, setAdjustingItem, adjustType, setAdjustType, adjustAmount, setAdjustAmount,
+		adjustReason, setAdjustReason, adjustError, handleAdjustStock, isAdjustingStock,
 		locationScopeHeader, locationScopedEmptyState, loadError, onRetry,
 	} = props;
 
@@ -93,6 +96,7 @@ export const InventoryViewMobileLayout: React.FC<InventoryViewMobileLayoutProps>
 					onOpenWaybills={() => setIsMobileWaybillOpen(true)}
 					onOpenShiftDeduction={onOpenShiftDeduction || (() => setIsMobileBatchOpen(true))}
 					onOpenSupply={onOpenSupply}
+					onOpenStorno={onOpenStorno}
 					onOpenMdlpScanning={externalModalsProps?.onOpenMdlpScanning}
 					onQuickWriteoffCarpules={handleQuickWriteoffCarpules} isWritingOffCarpules={isWritingOffCarpules}
 					onRefresh={() => fetchItems()} money={money}
@@ -107,6 +111,24 @@ export const InventoryViewMobileLayout: React.FC<InventoryViewMobileLayoutProps>
 				editingItem={editingItem} formData={formData} setFormData={setFormData}
 				onSubmit={handleSaveItem} isSaving={isSavingItem}
 			/>
+
+			{adjustingItem && setAdjustingItem && adjustType && setAdjustType && setAdjustAmount && handleAdjustStock && (
+				<InventoryStockAdjustModal
+					adjustingItem={adjustingItem}
+					onClose={() => setAdjustingItem(null)}
+					adjustType={adjustType}
+					setAdjustType={setAdjustType}
+					adjustAmount={adjustAmount ?? ""}
+					setAdjustAmount={setAdjustAmount}
+					adjustReason={adjustReason}
+					setAdjustReason={setAdjustReason}
+					adjustError={adjustError}
+					onAdjustSubmit={handleAdjustStock}
+					isAdjusting={Boolean(isAdjustingStock)}
+					availableItems={items}
+					onSelectItem={(nextItem) => setAdjustingItem(nextItem)}
+				/>
+			)}
 
 			{confirmDialog?.isOpen && (
 				<InventoryConfirmDialog

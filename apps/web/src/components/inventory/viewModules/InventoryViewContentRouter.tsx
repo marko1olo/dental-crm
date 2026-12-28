@@ -8,6 +8,7 @@ import { InventoryBatchFefoPanel } from "../../InventoryBatchFefoPanel.js";
 import { WarehouseStockAlertsBar } from "../WarehouseStockAlertsBar.js";
 import { InventoryStockTable, type WarehouseStockItem } from "../WarehouseStockTable.js";
 import type { InventoryItem } from "../useInventoryLogic.js";
+import type { InventoryStockAdjustMode } from "../InventoryStockAdjustTypeToggle.js";
 import { inventoryItemFromServer } from "../inventoryDataMappers.js";
 import type { WarehouseInventoryAuditDocument } from "../warehouseInventoryEngine.js";
 import type { sliceDomList } from "../../../utils/domVirtualizationHelper.js";
@@ -30,7 +31,7 @@ export interface InventoryViewContentRouterProps {
 	readonly openEditModal: (it: InventoryItem) => void;
 	readonly openAddModal: () => void;
 	readonly setAdjustingItem: (it: InventoryItem | null) => void;
-	readonly setAdjustType: (t: "in" | "out") => void;
+	readonly setAdjustType: (t: InventoryStockAdjustMode) => void;
 	readonly setAdjustAmount: (a: string) => void;
 	readonly handleDeleteItem: (id: string, name: string) => void;
 	readonly setIsAcceptanceWaybillsOpen: (b: boolean) => void;

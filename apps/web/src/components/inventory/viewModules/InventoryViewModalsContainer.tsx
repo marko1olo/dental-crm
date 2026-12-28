@@ -27,7 +27,7 @@ export const InventoryViewModalsContainer: React.FC<InventoryViewModalsContainer
 	const {
 		organizationId, items, showModal, setShowModal, editingItem, formData, setFormData,
 		handleSaveItem, isSavingItem, adjustingItem, setAdjustingItem, adjustType, setAdjustType,
-		adjustAmount, setAdjustAmount, handleAdjustStock, isAdjustingStock, confirmDialog, setConfirmDialog,
+		adjustAmount, setAdjustAmount, adjustReason, setAdjustReason, adjustError, handleAdjustStock, isAdjustingStock, confirmDialog, setConfirmDialog,
 		auditInitialDoc, externalModalsProps, isConsumablesDeductionOpen, stockMap, fetchItems,
 		getHeaders, handleQuickWriteoffCarpules,
 	} = props;
@@ -47,6 +47,8 @@ export const InventoryViewModalsContainer: React.FC<InventoryViewModalsContainer
 				adjustingItem={adjustingItem} onClose={() => setAdjustingItem(null)}
 				adjustType={adjustType} setAdjustType={setAdjustType}
 				adjustAmount={adjustAmount} setAdjustAmount={setAdjustAmount}
+				adjustReason={adjustReason} setAdjustReason={setAdjustReason}
+				adjustError={adjustError}
 				onAdjustSubmit={handleAdjustStock} isAdjusting={isAdjustingStock}
 			/>
 

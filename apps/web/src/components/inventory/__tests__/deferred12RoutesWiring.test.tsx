@@ -323,8 +323,8 @@ describe("Deferred 12 routes SSOT API clients and live UI wiring", () => {
 				isAdjusting: false,
 			}),
 		);
-		assert.ok(adjustHtml.includes("Отмена списания (сторно)"));
-		assert.ok(adjustHtml.includes("Вернуть на склад по сторно"));
+		assert.ok(adjustHtml.includes("Сторно списания"));
+		assert.ok(adjustHtml.includes("Вернуть на склад"));
 
 		const batchHtml = renderToStaticMarkup(
 			React.createElement(WarehouseBatchTrackingModal, {

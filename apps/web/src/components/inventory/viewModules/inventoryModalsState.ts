@@ -1,5 +1,6 @@
 import type React from "react";
 import type { InventoryItem } from "../useInventoryLogic.js";
+import type { InventoryStockAdjustMode } from "../InventoryStockAdjustTypeToggle.js";
 import type { WarehouseInventoryAuditDocument } from "../warehouseInventoryEngine.js";
 import type { InventoryItemFormData } from "../InventoryItemFormModal.js";
 import type {
@@ -21,10 +22,13 @@ export interface InventoryViewModalsContainerProps {
 	readonly isSavingItem: boolean;
 	readonly adjustingItem: InventoryItem | null;
 	readonly setAdjustingItem: (it: InventoryItem | null) => void;
-	readonly adjustType: "in" | "out";
-	readonly setAdjustType: (t: "in" | "out") => void;
+	readonly adjustType: InventoryStockAdjustMode;
+	readonly setAdjustType: (t: InventoryStockAdjustMode) => void;
 	readonly adjustAmount: string;
 	readonly setAdjustAmount: (a: string) => void;
+	readonly adjustReason?: string | undefined;
+	readonly setAdjustReason?: ((r: string) => void) | undefined;
+	readonly adjustError?: string | null | undefined;
 	readonly handleAdjustStock: (e: React.FormEvent) => Promise<void>;
 	readonly isAdjustingStock: boolean;
 	readonly confirmDialog: InventoryConfirmDialogState | null;

@@ -115,7 +115,7 @@ export function MobilePatientFamilySection({
 						<div className="text-right leading-tight">
 							<span className="text-xs text-[var(--muted)] block">Баланс семьи</span>
 							<span
-								className={`text-sm font-bold font-mono tabular-nums ${balanceColor}`}
+								className={`dente-money text-sm font-bold font-sans tabular-nums ${balanceColor}`}
 								data-testid="mobile-family-balance-sum"
 							>
 								{formattedDisplayBalance}

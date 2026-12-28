@@ -55,14 +55,16 @@ export function buildInvoicesKeysetEndpoint(params: Omit<FetchInvoicesKeysetPara
 }
 
 export function extractInvoicesFromResponse(payload: InvoicesKeysetResponse): z.infer<typeof invoiceRecordSchema>[] {
-	if (Array.isArray(payload.items)) {
-		return payload.items;
-	}
+	// API /api/invoices returns { data: invoices, invoices, items: invoiceLineItems }.
+	// Prefer invoices/data so an empty or populated line-items array never masks invoices.
 	if (Array.isArray(payload.invoices)) {
 		return payload.invoices;
 	}
 	if (Array.isArray(payload.data)) {
 		return payload.data;
+	}
+	if (Array.isArray(payload.items)) {
+		return payload.items;
 	}
 	return [];
 }

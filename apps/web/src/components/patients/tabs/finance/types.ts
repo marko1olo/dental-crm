@@ -22,6 +22,7 @@ export interface PatientFinanceTabProps {
 	readonly onNewAppointment?: ((patientId?: string) => void) | undefined;
 	readonly onOpenTaxCertificate?: (() => void) | undefined;
 	readonly onOpenFamilyTaxCertificate?: (() => void) | undefined;
+	readonly onOpenCashbox?: (() => void) | undefined;
 	readonly disabled?: boolean | undefined;
 }
 

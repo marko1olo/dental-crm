@@ -27,7 +27,7 @@ export { matchesCategory, getItemCategoryType, MOBILE_INVENTORY_CATEGORIES };
 
 export const MobileInventoryGroupedList: React.FC<MobileInventoryGroupedListProps> = (props) => {
 	const { items, organizationId, searchQuery, onSearchChange, onClearSearch, selectedCategory, onSelectCategory, getHeaders } = props;
-	const { onQuickDeduct, onReceiveItem, onSelectItem, onEditItem, onOpenInboundInvoice, onOpenShiftDeduction, onRefresh, loadError, onRetry } = props;
+	const { onQuickDeduct, onReceiveItem, onSelectItem, onEditItem, onOpenInboundInvoice, onOpenShiftDeduction, onOpenStorno, onRefresh, loadError, onRetry } = props;
 	const logic = useMobileInventoryLogic(items, organizationId, searchQuery, selectedCategory, onQuickDeduct, onReceiveItem, onRefresh, getHeaders);
 
 	const handleSubmitInbound = async (e: React.FormEvent) => {
@@ -118,6 +118,7 @@ export const MobileInventoryGroupedList: React.FC<MobileInventoryGroupedListProp
 				onOpenInboundInvoice={onOpenInboundInvoice}
 				onOpenShiftDeduction={onOpenShiftDeduction}
 				onOpenSupply={props.onOpenSupply}
+				onOpenStorno={onOpenStorno}
 				onOpenMdlpScanning={props.onOpenMdlpScanning}
 			/>
 

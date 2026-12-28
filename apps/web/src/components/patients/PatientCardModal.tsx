@@ -332,7 +332,10 @@ export const PatientCardModal: React.FC<PatientCardModalProps> = React.memo(func
 	const showFooter =
 		isCreateMode ||
 		isDirty ||
-		(activeTab !== "documents" && activeTab !== "reclamations" && activeTab !== "visits");
+		(activeTab !== "documents" &&
+			activeTab !== "reclamations" &&
+			activeTab !== "visits" &&
+			activeTab !== "finance");
 
 	return (
 		<ResponsiveModalSurface
@@ -588,6 +591,14 @@ export const PatientCardModal: React.FC<PatientCardModalProps> = React.memo(func
 										kind: "consents",
 										patientId: patientData.id ?? undefined,
 										docId: "tax_deduction:family",
+									})
+								}
+								onOpenCashbox={() =>
+									openFlatStudio({
+										kind: "cashbox",
+										mode: "checkout",
+										patientId: patientData.id ?? undefined,
+										patientName: patientData.fullName ?? undefined,
 									})
 								}
 								disabled={disabled}

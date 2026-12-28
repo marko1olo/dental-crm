@@ -1,4 +1,4 @@
-import type { Appointment, Patient } from "@dental/shared";
+import { formatKopecksHumanRu, rublesToKopecks, type Appointment, type Patient } from "@dental/shared";
 import { DEFAULT_CLINIC_TIMEZONE, isValidIanaTimeZone } from "@dental/shared/time/clinicTime";
 import { Clock } from "lucide-react";
 import React from "react";
@@ -88,14 +88,16 @@ export function MobilePatientHeroInfo({
 
 					{hasNonZeroBalance ? (
 						<span
-							className={`inline-flex items-center px-2 py-0.5 rounded-md text-[11px] font-semibold font-mono tabular-nums border ${
+							className={`dente-money inline-flex items-center px-2 py-0.5 rounded-md text-[11px] font-semibold font-sans tabular-nums border ${
 								balanceRub > 0
 									? "bg-[var(--success-soft)] text-[var(--success-ink)] border-[var(--success-line)]"
 									: "bg-[var(--danger-soft)] text-[var(--danger-ink)] border-[var(--danger-line)]"
 							}`}
 							data-testid="mobile-patient-header-balance-chip"
 						>
-							{balanceRub > 0 ? `Аванс +${money(balanceRub)}` : `Долг ${money(balanceRub)}`}
+							{balanceRub > 0
+								? `Аванс +${formatKopecksHumanRu(rublesToKopecks(balanceRub))}`
+								: `Долг ${formatKopecksHumanRu(rublesToKopecks(Math.abs(balanceRub)))}`}
 						</span>
 					) : null}
 

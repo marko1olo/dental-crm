@@ -14,7 +14,7 @@ import {
 	Printer,
 	ShieldAlert,
 } from "lucide-react";
-import React from "react";
+import React, { useEffect, useRef } from "react";
 import { DenteButton } from "../../ui";
 import type { MobilePatientTab } from "./types";
 
@@ -57,8 +57,31 @@ export const MobilePatientTabsBar: React.FC<MobilePatientTabsBarProps> = ({
 	scansCount,
 	plansCount,
 }) => {
+	const navRef = useRef<HTMLElement>(null);
+
+	useEffect(() => {
+		const nav = navRef.current;
+		if (!nav) return;
+		const activeEl = nav.querySelector<HTMLElement>('[aria-selected="true"]');
+		if (!activeEl) return;
+		const navRect = nav.getBoundingClientRect();
+		const elRect = activeEl.getBoundingClientRect();
+		const targetScrollLeft = nav.scrollLeft + (elRect.left - navRect.left);
+		nav.scrollLeft = Math.max(0, Math.round(targetScrollLeft));
+		// Also double-check after layout settles (fonts/scrollbars)
+		const rafId = window.requestAnimationFrame(() => {
+			const nr = nav.getBoundingClientRect();
+			const er = activeEl.getBoundingClientRect();
+			if (Math.abs(er.left - nr.left) > 1) {
+				nav.scrollLeft = Math.max(0, Math.round(nav.scrollLeft + (er.left - nr.left)));
+			}
+		});
+		return () => window.cancelAnimationFrame(rafId);
+	}, [activeTab]);
+
 	return (
 		<nav
+			ref={navRef}
 			className="mobile-profile-chips-scroller"
 			role="tablist"
 			aria-label="Вкладки профиля пациента"

@@ -14,6 +14,8 @@ export interface InventoryStockAdjustFormProps {
 	readonly adjustResultQuantity: number;
 	readonly adjustExceedsStock: boolean;
 	readonly adjustError?: string | null | undefined;
+	readonly adjustReason?: string | undefined;
+	readonly setAdjustReason?: ((reason: string) => void) | undefined;
 }
 
 export const InventoryStockAdjustForm: React.FC<InventoryStockAdjustFormProps> = ({
@@ -27,25 +29,40 @@ export const InventoryStockAdjustForm: React.FC<InventoryStockAdjustFormProps> =
 	adjustResultQuantity,
 	adjustExceedsStock,
 	adjustError = null,
+	adjustReason = "",
+	setAdjustReason,
 }) => {
 	return (
 		<form onSubmit={onAdjustSubmit} className="flex flex-col gap-3">
 			<DenteInput
 				id="inv-adjust-amount"
 				type="number"
-				min="1"
+				min="0.001"
+				step="any"
 				required
 				label={`Количество (${adjustingItem.unit || "шт."})`}
 				value={adjustAmount}
 				onChange={(e) => setAdjustAmount(e.target.value)}
-				className="text-center font-bold font-mono tabular-nums"
+				className="text-center font-bold font-sans tabular-nums"
 			/>
+
+			{adjustType === "storno" && setAdjustReason && (
+				<DenteInput
+					id="inv-adjust-storno-reason"
+					type="text"
+					label="Причина возврата (необязательно)"
+					placeholder="Например: ошибочное списание на приёме"
+					value={adjustReason}
+					onChange={(e) => setAdjustReason(e.target.value)}
+					data-testid="input-storno-reason"
+				/>
+			)}
 
 			{adjustHasAmount && !adjustError && (
 				<p className="text-xs text-center text-[var(--ink-muted)]">
 					Будет:{" "}
 					<strong
-						className={`font-mono tabular-nums ${
+						className={`font-sans tabular-nums ${
 							adjustExceedsStock ? "text-[var(--danger)]" : "text-[var(--ink)]"
 						}`}
 					>
@@ -86,7 +103,7 @@ export const InventoryStockAdjustForm: React.FC<InventoryStockAdjustFormProps> =
 				{adjustType === "in"
 					? "Оприходовать"
 					: adjustType === "storno"
-						? "Вернуть на склад по сторно"
+						? "Вернуть на склад"
 						: adjustExceedsStock
 							? "Списать (с дефицитом)"
 							: "Списать"}

@@ -1,6 +1,6 @@
 import React from "react";
+import { formatKopecksHumanRu, rublesToKopecks } from "@dental/shared";
 import { Wallet } from "lucide-react";
-import { money } from "../../../../utils/formatters";
 
 export interface PersonalBalanceCardProps {
 	readonly fullName?: string | null | undefined;
@@ -8,7 +8,7 @@ export interface PersonalBalanceCardProps {
 }
 
 export const PersonalBalanceCard: React.FC<PersonalBalanceCardProps> = ({
-	fullName,
+	fullName: _fullName,
 	personalBalance,
 }) => {
 	const isPositive = personalBalance > 0;
@@ -16,7 +16,7 @@ export const PersonalBalanceCard: React.FC<PersonalBalanceCardProps> = ({
 
 	return (
 		<div
-			className="p-4 sm:p-5 rounded-2xl bg-[var(--paper-soft)] border border-[var(--glass-border)] shadow-xs flex flex-col justify-between gap-3"
+			className="p-3 sm:p-3.5 rounded-2xl bg-[var(--paper-soft)] border border-[var(--glass-border)] shadow-xs flex flex-col justify-between gap-1.5"
 			data-testid="patient-balance-card"
 		>
 			<div className="flex items-start justify-between gap-2.5">
@@ -26,10 +26,7 @@ export const PersonalBalanceCard: React.FC<PersonalBalanceCardProps> = ({
 					</div>
 					<div>
 						<span className="text-xs font-medium text-[var(--ink-muted)] block">
-							Личный депозит пациента
-						</span>
-						<span className="text-xs text-[var(--muted)] block mt-0.5">
-							Счёт: {fullName || "Пациент клиники"}
+							Текущий баланс
 						</span>
 					</div>
 				</div>
@@ -47,9 +44,9 @@ export const PersonalBalanceCard: React.FC<PersonalBalanceCardProps> = ({
 				</span>
 			</div>
 
-			<div className="flex items-baseline gap-2 pt-1">
+			<div className="flex flex-wrap items-baseline gap-2 pt-1">
 				<span
-					className={`text-2xl sm:text-3xl font-black tracking-tight font-mono ${
+					className={`dente-money text-2xl sm:text-3xl font-black tracking-tight font-sans tabular-nums ${
 						isPositive
 							? "text-[var(--success-ink)]"
 							: isNegative
@@ -59,15 +56,19 @@ export const PersonalBalanceCard: React.FC<PersonalBalanceCardProps> = ({
 					data-testid="personal-balance-amount-display"
 				>
 					{isPositive ? "+" : ""}
-					{money(personalBalance)}
+					{formatKopecksHumanRu(rublesToKopecks(personalBalance))}
 				</span>
-				<span className="text-xs text-[var(--muted)] font-medium">
-					(доступно для списания)
-				</span>
+				{isPositive ? (
+					<span className="text-xs text-[var(--muted)] font-medium">
+						(доступно для списания)
+					</span>
+				) : null}
 			</div>
 
 			<p className="text-[11px] text-[var(--muted)] m-0 leading-normal border-t border-[var(--glass-border)] pt-2.5">
-				Авансовые средства списываются на приёме мгновенно без ожидания банковских авторизаций.
+				{isNegative
+					? "Не оплачено по счетам и плану лечения — примите оплату в кассе."
+					: "Аванс можно списать на приёме сразу, без оплаты по терминалу."}
 			</p>
 		</div>
 	);

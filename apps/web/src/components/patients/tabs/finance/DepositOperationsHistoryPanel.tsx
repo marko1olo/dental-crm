@@ -22,7 +22,7 @@ export const DepositOperationsHistoryPanel: React.FC<DepositOperationsHistoryPan
 	onNewAppointment,
 }) => {
 	return (
-		<div className="p-4 sm:p-5 rounded-2xl bg-[var(--paper)] border border-[var(--glass-border)] shadow-xs flex flex-col gap-3" data-testid="deposit-transactions-history-panel">
+		<div className="p-3.5 sm:p-4 rounded-2xl bg-[var(--paper)] border border-[var(--glass-border)] shadow-xs flex flex-col gap-2.5" data-testid="deposit-transactions-history-panel">
 			<div className="flex items-center justify-between pb-2 border-b border-[var(--glass-border)]">
 				<div className="flex items-center gap-2">
 					<History className="w-4 h-4 text-[var(--teal)] shrink-0" />
@@ -30,12 +30,12 @@ export const DepositOperationsHistoryPanel: React.FC<DepositOperationsHistoryPan
 				</div>
 				<div className="flex items-center gap-2">
 					{onOpenTaxCertificate && (
-						<DenteButton type="button" variant="secondary" size="sm" onClick={onOpenTaxCertificate} data-testid="btn-finance-tax-certificate" className="px-3 border-teal-500/30 bg-teal-500/10 text-teal-800 dark:text-teal-200 text-xs font-semibold gap-1.5 hover:bg-teal-500/20" title="Оформить справку об оплате медицинских услуг (13% НДФЛ)" leftIcon={<FileCheck className="w-3.5 h-3.5 text-teal-600 dark:text-teal-400 shrink-0" />}>
-							<span className="hidden sm:inline">Справка для вычета (13%)</span><span className="sm:hidden">Вычет</span>
+						<DenteButton type="button" variant="secondary" size="sm" onClick={onOpenTaxCertificate} data-testid="btn-finance-tax-certificate" className="px-3 border-teal-500/30 bg-teal-500/10 text-teal-800 dark:text-teal-200 text-xs font-semibold gap-1.5 hover:bg-teal-500/20" title="Оформить справку для налогового вычета" leftIcon={<FileCheck className="w-3.5 h-3.5 text-teal-600 dark:text-teal-400 shrink-0" />}>
+							<span className="hidden sm:inline">Справка для налогового вычета</span><span className="sm:hidden">Вычет</span>
 						</DenteButton>
 					)}
 					{onNewAppointment && (
-						<DenteButton type="button" variant="primary" size="sm" onClick={() => onNewAppointment(patientId || undefined)} className="px-3 text-xs font-bold gap-1.5 shadow-2xs" leftIcon={<Plus className="w-3.5 h-3.5 shrink-0" />}>
+						<DenteButton type="button" variant="secondary" size="sm" onClick={() => onNewAppointment(patientId || undefined)} className="px-3 text-xs font-semibold gap-1.5 shadow-2xs" leftIcon={<Plus className="w-3.5 h-3.5 shrink-0" />}>
 							<span>Новый визит</span>
 						</DenteButton>
 					)}
@@ -89,7 +89,7 @@ export const DepositOperationsHistoryPanel: React.FC<DepositOperationsHistoryPan
 								<div className="min-w-0 flex-1">
 									<div className="flex items-center gap-2 flex-wrap">
 										<span className="font-bold text-[var(--ink)]">{op.typeLabelRu}</span>
-										<span className="text-[10px] px-1.5 py-0.2 rounded-md bg-[var(--paper)] text-[var(--muted)] border border-[var(--glass-border)]">{op.methodLabelRu}</span>
+										<span className="text-xs px-1.5 py-0.5 rounded-md bg-[var(--paper)] text-[var(--muted)] border border-[var(--glass-border)]">{op.methodLabelRu}</span>
 									</div>
 									<p className="text-[11px] text-[var(--muted)] m-0 truncate mt-0.5">{op.note}</p>
 								</div>
@@ -99,9 +99,9 @@ export const DepositOperationsHistoryPanel: React.FC<DepositOperationsHistoryPan
 									<span className={`dente-money text-sm font-black block font-sans tabular-nums ${isTopup ? "text-emerald-600 dark:text-emerald-400" : "text-rose-600 dark:text-rose-400"}`}>
 										{isTopup ? "+" : "-"}{op.amountRub.toLocaleString("ru-RU")} ₽
 									</span>
-									<span className="text-[10px] text-[var(--muted)] block">{op.date} • {op.time}</span>
+									<span className="text-xs text-[var(--muted)] block">{op.date} • {op.time}</span>
 								</div>
-								<span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-800 dark:bg-emerald-950 dark:text-emerald-300 shrink-0">
+								<span className="text-xs font-semibold px-2 py-0.5 rounded-full bg-[var(--success-soft)] text-[var(--success-ink)] border border-[var(--success-line)] shrink-0">
 									Проведено
 								</span>
 							</div>
