@@ -4,7 +4,7 @@ import { RECALL_CYCLE_CATALOG } from "./recallsCatalogData";
 import { generate1ClickBookingLink, extractFirstName, interpolateRecallTemplate } from "./recallMessageFormatters";
 
 export const WHATSAPP_TEMPLATES: Record<RecallCycleType, string> = {
-	standard_prophylaxis: "Здравствуйте, {{PATIENT_FIRST_NAME}}! Стоматология «{{CLINIC_NAME}}». Доктор {{DOCTOR_NAME}} напоминает: прошло 6 месяцев с прошлого визита ({{LAST_VISIT_DATE}}). Подошел срок плановой профгигиены Air-Flow и осмотра для сохранения здоровья зубов и гарантии.\n\nЗаписаться на приём:\n{{BOOKING_URL}}",
+	standard_prophylaxis: "Здравствуйте, {{PATIENT_FIRST_NAME}}! Стоматология «{{CLINIC_NAME}}». Доктор {{DOCTOR_NAME}} напоминает: прошло 6 месяцев с прошлого визита ({{LAST_VISIT_DATE}}). Подошел срок плановой профгигиены и осмотра для сохранения здоровья зубов и гарантии.\n\nЗаписаться на приём:\n{{BOOKING_URL}}",
 	periodontal_maintenance: "Добрый день, {{PATIENT_FIRST_NAME}}! «{{CLINIC_NAME}}». Доктор {{DOCTOR_NAME}} напоминает о поддерживающей гигиене для десен (прошло {{INTERVAL_DESC}} с визита {{LAST_VISIT_DATE}}).\n\nЗапись на прием:\n{{BOOKING_URL}}",
 	implant_monitoring: "Здравствуйте, {{PATIENT_FIRST_NAME}}! «{{CLINIC_NAME}}». Подошел срок контрольного осмотра имплантатов у доктора {{DOCTOR_NAME}} (прошлый визит {{LAST_VISIT_DATE}}).\n\nЗаписаться к доктору:\n{{BOOKING_URL}}",
 	orthodontic_braces: "Здравствуйте, {{PATIENT_FIRST_NAME}}! «{{CLINIC_NAME}}». Доктор {{DOCTOR_NAME}} ждет Вас на плановую активацию брекетов и смену дуг (визит {{LAST_VISIT_DATE}}).\n\nВыбрать слот онлайн:\n{{BOOKING_URL}}",
@@ -14,7 +14,7 @@ export const WHATSAPP_TEMPLATES: Record<RecallCycleType, string> = {
 	caries_high_risk: "Здравствуйте, {{PATIENT_FIRST_NAME}}! «{{CLINIC_NAME}}». Рекомендована плановая ремотерапия эмали и ревизия пломб у доктора {{DOCTOR_NAME}}.\n\nЗапись:\n{{BOOKING_URL}}",
 	prosthetic_check: "Здравствуйте, {{PATIENT_FIRST_NAME}}! «{{CLINIC_NAME}}». Срок контрольного осмотра коронок у доктора {{DOCTOR_NAME}} для гарантии.\n\nЗапись:\n{{BOOKING_URL}}",
 	endodontic_check: "Здравствуйте, {{PATIENT_FIRST_NAME}}! «{{CLINIC_NAME}}». Доктор {{DOCTOR_NAME}} напоминает: прошел 1 месяц после лечения каналов. Ждем на контрольный снимок.\n\nЗапись:\n{{BOOKING_URL}}",
-	hygiene: "Здравствуйте, {{PATIENT_FIRST_NAME}}! Стоматология «{{CLINIC_NAME}}». Доктор {{DOCTOR_NAME}} напоминает: прошло 6 месяцев с прошлого визита ({{LAST_VISIT_DATE}}). Подошел срок плановой профгигиены Air-Flow и осмотра для сохранения здоровья зубов и гарантии.\n\nЗаписаться на приём:\n{{BOOKING_URL}}",
+	hygiene: "Здравствуйте, {{PATIENT_FIRST_NAME}}! Стоматология «{{CLINIC_NAME}}». Доктор {{DOCTOR_NAME}} напоминает: прошло 6 месяцев с прошлого визита ({{LAST_VISIT_DATE}}). Подошел срок плановой профгигиены и осмотра для сохранения здоровья зубов и гарантии.\n\nЗаписаться на приём:\n{{BOOKING_URL}}",
 	orthodontics: "Здравствуйте, {{PATIENT_FIRST_NAME}}! «{{CLINIC_NAME}}». Доктор {{DOCTOR_NAME}} ждет Вас на плановую активацию брекетов и смену дуг (визит {{LAST_VISIT_DATE}}).\n\nВыбрать слот онлайн:\n{{BOOKING_URL}}",
 	orthodontic_adjustment: "Здравствуйте, {{PATIENT_FIRST_NAME}}! «{{CLINIC_NAME}}». Доктор {{DOCTOR_NAME}} ждет Вас на плановую активацию брекетов и смену дуг (визит {{LAST_VISIT_DATE}}).\n\nВыбрать слот онлайн:\n{{BOOKING_URL}}",
 	pediatric_checkup: "Здравствуйте! Детская стоматология «{{CLINIC_NAME}}». Прошло {{INTERVAL_DESC}} с визита {{PATIENT_FIRST_NAME}}. Доктор {{DOCTOR_NAME}} приглашает на минерализацию эмали!\n\nЗапись:\n{{BOOKING_URL}}",

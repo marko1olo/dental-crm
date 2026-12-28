@@ -222,6 +222,8 @@ describe("Patient Care Instructions & Friendly Billing Engine", () => {
 			const t1 = translateMedicalTermToFriendly("Инфильтрационная анестезия Septanest 1:100000", "16");
 			assert.equal(t1.categoryGroup, "anesthesia");
 			assert.ok(t1.friendlyName.includes("Обезболивание (анестезия)"));
+			assert.equal(t1.friendlyName.includes("Septanest"), false);
+			assert.equal(t1.plainDescriptionRu.includes("Septanest"), false);
 			assert.equal(t1.groupIcon, "Syringe");
 
 			const t2 = translateMedicalTermToFriendly("Радиовизиография прицельная зуба A06.07.001", "16");
@@ -231,10 +233,15 @@ describe("Patient Care Instructions & Friendly Billing Engine", () => {
 			const t3 = translateMedicalTermToFriendly("Наложение пломбы из нанокомпозита Filtek Ultimate", "16");
 			assert.equal(t3.categoryGroup, "caries");
 			assert.ok(t3.friendlyName.includes("Лечение кариеса и световая пломба"));
+			assert.equal(t3.friendlyName.includes("Filtek"), false);
+			assert.equal(t3.plainDescriptionRu.includes("Filtek"), false);
 
 			const t4 = translateMedicalTermToFriendly("Профессиональная гигиена Air-Flow Clinpro A16.07.051");
 			assert.equal(t4.categoryGroup, "hygiene");
 			assert.ok(t4.friendlyName.includes("Комплексная профессиональная чистка"));
+			assert.equal(t4.friendlyName.includes("Air-Flow"), false);
+			assert.equal(t4.plainDescriptionRu.includes("Air-Flow"), false);
+			assert.equal(t4.friendlyName.includes("Clinpro"), false);
 		});
 
 		it("groups mixed service items into organized logical categories with percentages", () => {
@@ -265,10 +272,16 @@ describe("Patient Care Instructions & Friendly Billing Engine", () => {
 			const breakdown = groupServicesIntoFriendlyBlocks(services);
 			const msg = generateFriendlyBillingWhatsAppMessage("Мария", breakdown);
 
-			assert.ok(msg.includes("Здравствуйте, уважаемый(ая) Мария!"));
+			assert.ok(msg.includes("Здравствуйте, Мария!"));
+			assert.equal(msg.toLowerCase().includes("уважаемый(ая)"), false, "No bureaucratic greeting in billing message");
 			assert.ok(msg.includes(breakdown.totalAmountRubFormatted));
 			assert.ok(msg.includes("Обезболивание (анестезия)"));
 			assert.ok(msg.includes("Лечение кариеса и пломбирование"));
+			assert.equal(msg.includes("Filtek"), false, "Patient message must not expose raw brand name");
+
+			const emptyNameMsg = generateFriendlyBillingWhatsAppMessage("   ", breakdown);
+			assert.ok(emptyNameMsg.startsWith("Здравствуйте!\n"));
+			assert.equal(emptyNameMsg.includes("Здравствуйте, !"), false);
 		});
 	});
 

@@ -52,7 +52,7 @@ export const FNS_SERVICE_CODE_PRESETS: Record<FnsServiceDeductionCode, FnsServic
 		hasLimit: true,
 		typicalDentalServices: [
 			"Терапевтическое лечение кариеса и пульпита",
-			"Профессиональная гигиена полости рта и AirFlow",
+			"Профессиональная гигиена полости рта",
 			"Ортодонтическое лечение (брекеты, элайнеры)",
 			"Простое удаление зубов",
 			"Периодонтологическое лечение",

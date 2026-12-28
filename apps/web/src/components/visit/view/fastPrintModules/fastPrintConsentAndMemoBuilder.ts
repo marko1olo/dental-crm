@@ -124,7 +124,7 @@ export function buildFastPrintPatientMemoHtml(params: FastPrintPatientMemoParams
 		<div class="title">${escapeHtml(params.clinicName || "Стоматологическая клиника DENTE")}</div>
 		<div class="sub">${escapeHtml(memoTitle)}</div>
 	</div>
-	<div style="margin-bottom: 6px;">${patientName ? `<strong>Уважаемый(ая) ${escapeHtml(patientName)}!</strong> ` : ""}Для успешного восстановления строго соблюдайте следующие предписания:</div>
+	<div style="margin-bottom: 6px;">${patientName ? `<strong>${escapeHtml(patientName)},</strong> рекомендации для спокойного восстановления:` : "Рекомендации для спокойного восстановления:"}</div>
 	<ol>
 		${memoPoints.map((p) => `<li>${escapeHtml(p)}</li>`).join("")}
 	</ol>

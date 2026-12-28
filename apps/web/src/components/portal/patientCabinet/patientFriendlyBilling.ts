@@ -422,8 +422,10 @@ export function generateFriendlyBillingWhatsAppMessage(
 	clinicName: string = "Стоматологическая клиника",
 	clinicPhone: string = "",
 ): string {
+	const cleanPatientName = patientName.trim();
+	const greeting = cleanPatientName ? `Здравствуйте, ${cleanPatientName}!` : "Здравствуйте!";
 	const lines: string[] = [
-		`Здравствуйте, уважаемый(ая) ${patientName}!`,
+		greeting,
 		"",
 		`Детализация вашего счета в клинике ${clinicName}:`,
 		`Итого к оплате: *${breakdown.totalAmountRubFormatted}*`,

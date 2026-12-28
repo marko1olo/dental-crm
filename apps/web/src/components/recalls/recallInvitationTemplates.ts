@@ -51,7 +51,7 @@ export const INVITATION_TEMPLATES: Readonly<Record<RecallCycleType, RecallInvita
 	standard_prophylaxis: {
 		cycleType: "standard_prophylaxis", title: "Шаблон приглашения: Плановая гигиена 6 мес.",
 		greeting: "Здравствуйте! Доктор напоминает о плановом осмотре.",
-		clinicalContext: "Снятие зубных отложений (УЗ + Air-Flow), онкоскрининг и сохранение здоровья зубов и гарантии.",
+		clinicalContext: "Снятие зубных отложений (ультразвук и воздушно-абразивная чистка), онкоскрининг и сохранение здоровья зубов и гарантии.",
 		callToAction: "Записаться на удобное время", objections: STANDARD_OBJECTIONS,
 	},
 	periodontal_maintenance: {
@@ -111,7 +111,7 @@ export const INVITATION_TEMPLATES: Readonly<Record<RecallCycleType, RecallInvita
 	hygiene: {
 		cycleType: "hygiene", title: "Шаблон приглашения: Плановая гигиена 6 мес.",
 		greeting: "Здравствуйте! Доктор напоминает о плановом осмотре.",
-		clinicalContext: "Снятие зубных отложений (УЗ + Air-Flow), онкоскрининг и сохранение здоровья зубов и гарантии.",
+		clinicalContext: "Снятие зубных отложений (ультразвук и воздушно-абразивная чистка), онкоскрининг и сохранение здоровья зубов и гарантии.",
 		callToAction: "Записаться на удобное время", objections: STANDARD_OBJECTIONS,
 	},
 	orthodontics: {

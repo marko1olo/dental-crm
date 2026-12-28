@@ -78,11 +78,11 @@ export const STATUTORY_ORDER_804N_PRESETS = CANONICAL_SERVICE_PRESETS;
 export const BASELINE_PRICELIST_SERVICES: readonly ServicePricelistItem[] = [
 	// srv-base-01 to srv-base-11: Анестезия, коффердам, кариес, эндодонтия 1-4 канала
 	...THERAPY_BASELINE_SERVICES,
-	// srv-base-12 to srv-base-16: Цирконий, металлокерамика, вкладка E.max, слепок А-силикон, цемент
+	// srv-base-12 to srv-base-16: Цирконий, металлокерамика, керамическая вкладка, слепок А-силикон, цемент
 	...ORTHOPEDIC_BASELINE_SERVICES_PART1,
 	// srv-base-17 to srv-base-20: Удаления зубов и швы
 	...SURGERY_BASELINE_SERVICES_PART1,
-	// srv-base-21 to srv-base-23: УЗ-чистка, Air-Flow, фторирование Tiefenfluorid
+	// srv-base-21 to srv-base-23: УЗ-чистка, воздушно-абразивная полировка, глубокое фторирование
 	...HYGIENE_BASELINE_SERVICES,
 	// srv-base-24 to srv-base-25: Имплантация и формирователь десны
 	...SURGERY_BASELINE_SERVICES_PART2,

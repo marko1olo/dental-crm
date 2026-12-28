@@ -185,7 +185,9 @@ describe("StandaloneClinicalBundlesHost & Quality Ratchet Regression Fixes (6G)"
 		const d3Html = renderToStaticMarkup(
 			React.createElement(ImplantPassportCard, { data: d3Passport }),
 		);
-		assert.ok(d3Html.includes("D3 (Misch)"), "Must preserve explicit D3 bone density");
+		assert.ok(d3Html.includes("Плотность кости"), "Must render bone density label");
+		assert.ok(d3Html.includes(">D3<"), "Must preserve explicit D3 bone density");
+		assert.equal(d3Html.includes("(Misch)"), false, "Passport card must omit Misch classification jargon");
 		assert.ok(d3Html.includes("40 Н·см"), "Must preserve explicit torque");
 	});
 

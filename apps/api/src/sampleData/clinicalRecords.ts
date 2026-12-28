@@ -443,7 +443,7 @@ const protocolTemplateSeeds: Array<Omit<ProtocolTemplate, "updatedAt">> = [
 			"Налет __, камень __, пигментация __, десна __, индексы гигиены __.",
 		diagnosisHints: ["K03.6 отложения на зубах", "K05.1 гингивит"],
 		treatmentPlanTemplate:
-			"УЗ-скейлинг, AirFlow/полировка, реминерализация по показаниям, обучение гигиене.",
+			"УЗ-скейлинг, воздушно-абразивная полировка, реминерализация по показаниям, обучение гигиене.",
 		requiredDocuments: [
 			"paid_medical_services_contract",
 			"completed_works_act",

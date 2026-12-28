@@ -26,7 +26,7 @@ export const HYGIENE_STATUTORY_REGISTRY: readonly StatutoryNomenclatureEntry[] =
 		defaultPriceRub: 2500,
 	},
 	{
-		code: "A16.07.051.001", title: "Воздушно-абразивная обработка зубов (AirFlow)",
+		code: "A16.07.051.001", title: "Воздушно-абразивная обработка зубов",
 		category: "hygiene", specialty: "hygienist",
 		primaryKeywords: [/air[-\s]?flow/i, /аир[-\s]?флоу/i, /воздушно[-\s]?абразивн/i, /порошк.*чистк/i],
 		secondaryKeywords: [/глицин/i, /сода/i],

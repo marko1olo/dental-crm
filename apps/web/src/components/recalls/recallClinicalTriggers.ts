@@ -206,7 +206,7 @@ export function calculateHygieneRecallTrigger(lastCleaningDate: Date | string, c
 		intervalMonths: months,
 		nextDueDate,
 		formattedDueDate: formatIsoDateOnly(nextDueDate),
-		clinicalRationale: "Снятие зубных отложений (Air-Flow + УЗ), онкоскрининг слизистой и сохранение гарантийных обязательств через 6 месяцев после последней чистки.",
+		clinicalRationale: "Снятие зубных отложений (ультразвук и воздушно-абразивная чистка), онкоскрининг слизистой и сохранение гарантийных обязательств через 6 месяцев после последней чистки.",
 		mappedCycleType: "standard_prophylaxis",
 	};
 }

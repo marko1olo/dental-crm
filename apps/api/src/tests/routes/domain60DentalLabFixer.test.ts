@@ -177,7 +177,8 @@ describe("Domain 60 Dental Lab Fixer Verification Suite", () => {
 			assert.equal(labOrders.fittingAppointmentId.name, "fitting_appointment_id");
 			assert.equal(labOrders.laboratoryId.name, "laboratory_id");
 			assert.equal(labOrders.doctorId.name, "doctor_id");
-			assert.equal(labOrders.priceKopecks.dataType, "number");
+			assert.equal(labOrders.priceKopecks.dataType, "bigint");
+			assert.equal(labOrders.labCostKopecks.dataType, "bigint");
 			assert.equal(labOrders.isWarranty.notNull, true);
 		});
 

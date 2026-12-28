@@ -314,7 +314,7 @@ describe("Batch 1 R4 — Behavioral invariants across Blocks 1–4", () => {
 		const partialSnagina = calculateSnaginaIndex(31.0, 0, "maxilla");
 		assert.equal(partialSnagina.discrepancyType, "insufficient_data");
 
-		// Positive case for Block 2: explicit boneDensity D3 renders "D3 (Misch)" immediately
+		// Positive case for Block 2: explicit boneDensity D3 renders "D3" cleanly without "(Misch)" jargon
 		const d3PassportHtml = renderToStaticMarkup(
 			React.createElement(ImplantPassportCard, {
 				data: {
@@ -323,7 +323,9 @@ describe("Batch 1 R4 — Behavioral invariants across Blocks 1–4", () => {
 				},
 			}),
 		);
-		assert.ok(d3PassportHtml.includes("D3 (Misch)"), "Explicit D3 boneDensity must display D3 (Misch)");
+		assert.ok(d3PassportHtml.includes("Плотность кости"), "Explicit D3 boneDensity must render bone density label");
+		assert.ok(d3PassportHtml.includes(">D3<"), "Explicit D3 boneDensity must display D3 value");
+		assert.equal(d3PassportHtml.includes("(Misch)"), false, "Passport card must omit Misch classification jargon");
 	});
 
 	it("Batch 1 R5: tour card clamps within 390px viewport, Surgery hub starts with empty capType, SanPin drops Норма 100% & AUTO-MELAG-01, Biometrics drops numeric placeholders, and Ортодонтическая карта opens OrthodonticsStudioModal", async () => {
@@ -567,7 +569,7 @@ describe("Batch 1 R4 — Behavioral invariants across Blocks 1–4", () => {
 		assert.ok(qrBlock[0].includes("break-all"), "QR passportId must use break-all to prevent 390px overflow");
 		assert.ok(longPassportHtml.includes("Константинопольский-Длиннофамильный Александр Владимирович"));
 		assert.ok(longPassportHtml.includes("max-w-full min-w-0"), "QR block must clamp within mobile card width");
-		assert.ok(longPassportHtml.includes(">Печать<"), "Mobile compact print button must render Печать inside card");
+		assert.ok(longPassportHtml.includes(">Печать паспорта<"), "Print button must render Печать паспорта inside card");
 	});
 
 	it("Batch 1 R7: tour/help drop за 5 секунд & успешно, SanPiN KPI/fleet/cleaning are brand-free & honest, Ortho uses Сохранить карту and --primary-text", () => {
