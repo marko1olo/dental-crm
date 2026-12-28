@@ -122,7 +122,7 @@ export function useMaterialBomsData({
 			if (rawItems.length > 0) {
 				setWarehouseItems(rawItems.map(mapRawWarehouseItemForBom));
 			} else if (isDemo) {
-				setWarehouseItems(buildCanonicalFallbackWarehouseItems());
+				setWarehouseItems(buildCanonicalFallbackWarehouseItems(loadedRules));
 			} else {
 				setWarehouseItems([]);
 			}

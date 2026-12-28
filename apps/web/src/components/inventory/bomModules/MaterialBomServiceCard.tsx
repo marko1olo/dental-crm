@@ -2,6 +2,10 @@ import { rublesToKopecks, formatInventoryUnitRu } from "@dental/shared";
 import { AlertTriangle, CheckCircle2, Edit3, Plus, Trash2 } from "lucide-react";
 import React, { useMemo } from "react";
 import {
+	parseStrictFiniteNumber,
+	parseStrictRublesToKopecks,
+} from "../../../utils/strictNumberParsing.js";
+import {
 	DenteBadge,
 	DenteButton,
 	DenteCard,
@@ -13,6 +17,18 @@ import type {
 	ProcedureMaterialRuleViewItem,
 	ServiceGroupViewItem,
 } from "./materialBomTypes.js";
+
+function computeRuleMetrics(rule: ProcedureMaterialRuleViewItem) {
+	const qty = parseStrictFiniteNumber(rule.quantityToDeduct) ?? 0;
+	const parsedUnitKop = parseStrictRublesToKopecks(rule.unitCostRub);
+	const unitKopecks = parsedUnitKop !== null && parsedUnitKop > 0 ? parsedUnitKop : null;
+	const lineKopecks = qty > 0 && unitKopecks !== null ? Math.round(qty * unitKopecks) : null;
+	const stock = parseStrictFiniteNumber(rule.stockQuantity) ?? 0;
+	const parsedThreshold = parseStrictFiniteNumber(rule.criticalThreshold);
+	const isDeficit = stock < qty;
+	const isLow = parsedThreshold !== null && parsedThreshold >= 0 && stock <= parsedThreshold;
+	return { qty, unitKopecks, lineKopecks, stock, isDeficit, isLow, unitLabel: formatInventoryUnitRu(rule.unit) };
+}
 
 export interface MaterialBomServiceCardProps {
 	readonly serviceGroup: ServiceGroupViewItem;
@@ -45,7 +61,7 @@ export function MaterialBomServiceCard({
 				header: "Норма списания",
 				align: "right",
 				render: (rule) => {
-					const qty = Number(rule.quantityToDeduct ?? 0);
+					const { qty } = computeRuleMetrics(rule);
 					return (
 						<span className="font-bold font-mono tabular-nums text-[var(--primary)]">
 							{qty.toLocaleString("ru-RU", { maximumFractionDigits: 4 })}
@@ -68,10 +84,10 @@ export function MaterialBomServiceCard({
 				header: "Цена ед.",
 				align: "right",
 				render: (rule) => {
-					const unitPrice = Number(rule.unitCostRub ?? 0);
+					const { unitKopecks } = computeRuleMetrics(rule);
 					return (
 						<DenteMoney
-							kopecks={unitPrice > 0 ? rublesToKopecks(unitPrice) : null}
+							kopecks={unitKopecks}
 							showKopecks
 							size="xs"
 						/>
@@ -83,10 +99,7 @@ export function MaterialBomServiceCard({
 				header: "Стоимость нормы",
 				align: "right",
 				render: (rule) => {
-					const qty = Number(rule.quantityToDeduct ?? 0);
-					const unitPrice = Number(rule.unitCostRub ?? 0);
-					const lineKopecks =
-						qty > 0 && unitPrice > 0 ? Math.round(qty * rublesToKopecks(unitPrice)) : null;
+					const { lineKopecks } = computeRuleMetrics(rule);
 					return <DenteMoney kopecks={lineKopecks} showKopecks size="sm" />;
 				},
 			},
@@ -94,11 +107,7 @@ export function MaterialBomServiceCard({
 				key: "stock",
 				header: "Остаток на складе",
 				render: (rule) => {
-					const qty = Number(rule.quantityToDeduct ?? 0);
-					const stock = Number(rule.stockQuantity ?? 0);
-					const isDeficit = stock < qty;
-					const isLow = stock <= (Number(rule.criticalThreshold ?? 0) || 5);
-					const unitLabel = formatInventoryUnitRu(rule.unit);
+					const { stock, isDeficit, isLow, unitLabel } = computeRuleMetrics(rule);
 					return (
 						<DenteBadge
 							tone={isDeficit ? "danger" : isLow ? "warning" : "success"}
@@ -180,14 +189,7 @@ export function MaterialBomServiceCard({
 				containerHeightPx={320}
 				ariaLabel={`Материалы для ${serviceGroup.serviceTitle}`}
 				renderMobileCard={(rule) => {
-					const qty = Number(rule.quantityToDeduct ?? 0);
-					const stock = Number(rule.stockQuantity ?? 0);
-					const isDeficit = stock < qty;
-					const isLow = stock <= (Number(rule.criticalThreshold ?? 0) || 5);
-					const unitLabel = formatInventoryUnitRu(rule.unit);
-					const unitPrice = Number(rule.unitCostRub ?? 0);
-					const lineKopecks =
-						qty > 0 && unitPrice > 0 ? Math.round(qty * rublesToKopecks(unitPrice)) : null;
+					const { qty, stock, isDeficit, isLow, unitLabel, lineKopecks } = computeRuleMetrics(rule);
 
 					return (
 						<div className="flex flex-col gap-2 min-w-0 w-full">

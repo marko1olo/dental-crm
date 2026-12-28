@@ -156,23 +156,23 @@ describe("Warehouse & Dental Lab Inquisitor Audit (Mandates 8k, 8n, 8s)", () => 
 
 			assert.equal(s1.id, "sent");
 			assert.equal(s1.step, 1);
-			assert.ok(s1.shortLabelRu.includes("Отправлен") || s1.labelRu.includes("Отправлен"));
+			assert.equal(s1.labelRu, "1. Слепок или скан — отправлен");
 
 			assert.equal(s2.id, "in_progress");
 			assert.equal(s2.step, 2);
-			assert.ok(s2.shortLabelRu.includes("В работе") || s2.labelRu.includes("В работе"));
+			assert.equal(s2.labelRu, "2. В работе у техника");
 
 			assert.equal(s3.id, "fitting");
 			assert.equal(s3.step, 3);
-			assert.ok(s3.shortLabelRu.includes("Примерка") || s3.labelRu.includes("Примерка"));
+			assert.equal(s3.labelRu, "3. Примерка у пациента");
 
 			assert.equal(s4.id, "ready");
 			assert.equal(s4.step, 4);
-			assert.ok(s4.shortLabelRu.includes("Готов") || s4.labelRu.includes("Готов"));
+			assert.equal(s4.labelRu, "4. Готово в клинике");
 
 			assert.equal(s5.id, "completed");
 			assert.equal(s5.step, 5);
-			assert.ok(s5.shortLabelRu.includes("Сдан") || s5.labelRu.includes("Сдан"));
+			assert.equal(s5.labelRu, "5. Зафиксировано и сдано");
 		});
 
 		it("1-клик продвижение статуса заказа через getNextLabStatus работает без визардов", () => {
@@ -276,7 +276,7 @@ describe("Warehouse & Dental Lab Inquisitor Audit (Mandates 8k, 8n, 8s)", () => 
 		];
 
 
-		it("рендерит ровно 7 колонок: Наименование, Категория, Срок годности/Партия, Остаток, Мин. запас, Себестоимость, Действия", () => {
+		it("рендерит 7 канонических колонок DenteVirtualTable и inline-срок годности", () => {
 			const html = renderToString(
 				React.createElement(WarehouseItemsTable, {
 					items: sampleItems,
@@ -295,15 +295,18 @@ describe("Warehouse & Dental Lab Inquisitor Audit (Mandates 8k, 8n, 8s)", () => 
 				})
 			);
 
-			// 7 заголовков колонок
+			// 7 заголовков колонок канонического DenteVirtualTable
+			assert.ok(html.includes("Артикул"), "Заголовок 'Артикул' присутствует");
 			assert.ok(html.includes("Наименование"), "Заголовок 'Наименование' присутствует");
 			assert.ok(html.includes("Категория"), "Заголовок 'Категория' присутствует");
-			assert.ok(html.includes("Срок годности"), "Заголовок 'Срок годности' присутствует");
-			assert.ok(html.includes("Партия / FEFO"), "Подзаголовок 'Партия / FEFO' присутствует");
 			assert.ok(html.includes("Остаток"), "Заголовок 'Остаток' присутствует");
+			assert.ok(html.includes("Ед. изм."), "Заголовок 'Ед. изм.' присутствует");
 			assert.ok(html.includes("Мин. запас"), "Заголовок 'Мин. запас' присутствует");
-			assert.ok(html.includes("Себестоимость"), "Заголовок 'Себестоимость' присутствует");
-			assert.ok(html.includes("Действия"), "Заголовок 'Действия' присутствует");
+			assert.ok(html.includes("Себестоимость / Действия"), "Заголовок 'Себестоимость / Действия' присутствует");
+
+			// Inline FEFO-срок годности под наименованием
+			assert.ok(html.includes("Срок в норме"), "FEFO-статус срока годности присутствует");
+			assert.ok(html.includes("31.12.2028"), "Форматированная дата срока годности присутствует");
 
 			// Строки данных
 			assert.ok(html.includes("stock-row-w-item-1"));

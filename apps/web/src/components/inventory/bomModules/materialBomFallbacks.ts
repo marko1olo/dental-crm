@@ -3,10 +3,15 @@ import {
 	formatInventoryUnitRu,
 	kopecksToRubles,
 } from "@dental/shared";
+import {
+	parseStrictFiniteNumber,
+	parseStrictRublesToKopecks,
+} from "../../../utils/strictNumberParsing.js";
 import type { ProcedureMaterialRuleViewItem } from "./materialBomTypes.js";
 
 /**
  * Builds canonical clinical fallback BOM rules using CANONICAL_PROCEDURE_RECIPES SSOT.
+ * Stock quantity and critical threshold stay strictly 0 (never fabricated 25/5).
  */
 export function buildCanonicalFallbackBomRules(): ProcedureMaterialRuleViewItem[] {
 	const rules: ProcedureMaterialRuleViewItem[] = [];
@@ -24,8 +29,8 @@ export function buildCanonicalFallbackBomRules(): ProcedureMaterialRuleViewItem[
 				itemName: item.nameRu,
 				category: item.category,
 				unit: formatInventoryUnitRu(item.unit),
-				stockQuantity: 25,
-				criticalThreshold: 5,
+				stockQuantity: 0,
+				criticalThreshold: 0,
 				unitCostRub: String(kopecksToRubles(item.estimatedUnitCostKopecks)),
 				quantityToDeduct: item.standardQuantity,
 			});
@@ -34,7 +39,9 @@ export function buildCanonicalFallbackBomRules(): ProcedureMaterialRuleViewItem[
 	return rules;
 }
 
-export function buildCanonicalFallbackWarehouseItems() {
+export function buildCanonicalFallbackWarehouseItems(
+	sourceRules: readonly ProcedureMaterialRuleViewItem[] = buildCanonicalFallbackBomRules(),
+) {
 	const map = new Map<
 		string,
 		{
@@ -47,14 +54,21 @@ export function buildCanonicalFallbackWarehouseItems() {
 			unit: string;
 		}
 	>();
-	for (const r of buildCanonicalFallbackBomRules()) {
+	for (const r of sourceRules) {
 		if (!map.has(r.inventoryItemId)) {
+			const parsedStock = parseStrictFiniteNumber(r.stockQuantity);
+			const parsedThreshold = parseStrictFiniteNumber(r.criticalThreshold);
+			const parsedUnitCostKop = parseStrictRublesToKopecks(r.unitCostRub);
 			map.set(r.inventoryItemId, {
 				id: r.inventoryItemId,
 				name: r.itemName,
-				stockQuantity: Number(r.stockQuantity) || 25,
-				criticalThreshold: Number(r.criticalThreshold) || 5,
-				unitCostRub: String(r.unitCostRub || "150"),
+				stockQuantity: parsedStock !== null ? parsedStock : 0,
+				criticalThreshold:
+					parsedThreshold !== null && parsedThreshold >= 0 ? parsedThreshold : 0,
+				unitCostRub:
+					parsedUnitCostKop !== null && parsedUnitCostKop >= 0
+						? String(kopecksToRubles(parsedUnitCostKop))
+						: "0",
 				updatedAt: new Date().toISOString(),
 				unit: r.unit,
 			});

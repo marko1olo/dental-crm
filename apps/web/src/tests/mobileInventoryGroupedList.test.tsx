@@ -150,6 +150,26 @@ test("Mobile Inventory HIG — MobileInventoryGroupedList renders Apple Store In
 			lotNumber: "LOT-MSK-110",
 			expirationDate: "2028-10-15",
 		},
+		{
+			id: "mat-5",
+			name: "Эндодонтические файлы машинные",
+			category: "Эндодонтия",
+			stockQuantity: 10,
+			criticalThreshold: 2,
+			unitCostRub: "1800",
+			updatedAt: new Date().toISOString(),
+			unit: "упак",
+		},
+		{
+			id: "mat-6",
+			name: "Слепочная масса силиконовая",
+			category: "Слепочные материалы",
+			stockQuantity: 6,
+			criticalThreshold: 2,
+			unitCostRub: "2400",
+			updatedAt: new Date().toISOString(),
+			unit: "банка",
+		},
 	];
 
 	const markup = renderToStaticMarkup(
@@ -337,4 +357,51 @@ test("Mobile Inventory HIG — category classifier rejects mismatched categories
 	assert.equal(getItemCategoryType(glovesItem), "ppe");
 	assert.equal(matchesCategory(glovesItem, "ppe"), true);
 	assert.equal(matchesCategory(glovesItem, "anesthesia"), false);
+});
+
+test("Mobile Inventory HIG — empty category chips stay hidden unless selected (0px noise)", () => {
+	const anesthesiaOnly: InventoryItem[] = [
+		{
+			id: "mat-anest-only",
+			name: "Артикаин 4% с адреналином 1:100 000",
+			category: "Анестетики",
+			stockQuantity: 20,
+			criticalThreshold: 5,
+			unitCostRub: "4000",
+			updatedAt: new Date().toISOString(),
+			unit: "карпул",
+		},
+	];
+
+	const defaultHtml = renderToStaticMarkup(
+		React.createElement(MobileInventoryGroupedList, {
+			items: anesthesiaOnly,
+			organizationId: "org-test-chips",
+			searchQuery: "",
+			onSearchChange: () => {},
+			onClearSearch: () => {},
+			selectedCategory: "all",
+			onSelectCategory: () => {},
+			onRefresh: () => {},
+			money: (n) => `${n} ₽`,
+		}),
+	);
+	assert.ok(defaultHtml.includes("Анестезия"), "Populated category chip must be shown");
+	assert.equal(defaultHtml.includes("Эндодонтия"), false, "Empty unselected 'Эндодонтия' chip must be hidden");
+	assert.equal(defaultHtml.includes("Слепочные"), false, "Empty unselected 'Слепочные' chip must be hidden");
+
+	const selectedEmptyHtml = renderToStaticMarkup(
+		React.createElement(MobileInventoryGroupedList, {
+			items: anesthesiaOnly,
+			organizationId: "org-test-chips",
+			searchQuery: "",
+			onSearchChange: () => {},
+			onClearSearch: () => {},
+			selectedCategory: "endo",
+			onSelectCategory: () => {},
+			onRefresh: () => {},
+			money: (n) => `${n} ₽`,
+		}),
+	);
+	assert.ok(selectedEmptyHtml.includes("Эндодонтия"), "Active selected chip must remain visible even when count is 0");
 });

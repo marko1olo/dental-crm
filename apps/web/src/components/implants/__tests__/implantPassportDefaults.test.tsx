@@ -254,4 +254,44 @@ describe("Implant Passport Defaults & Anatomical Norms", () => {
 		assert.ok(withAnesthesia.includes("Протокол вмешательства: проводниковая анестезия Мепивакаин 3% — 1.5 мл."));
 		assert.equal(withAnesthesia.includes("Articaini"), false);
 	});
+
+	it("31. createDefaultPassportRecord never silently injects Osstem or fabricated dimensions/prices when brand is omitted in prod", () => {
+		setRuntimeDemoMode(false);
+		try {
+			const blank = createDefaultPassportRecord({});
+			assert.equal(blank.brand, "");
+			assert.equal(blank.model, "");
+			assert.equal(blank.catalogArticle, "");
+			assert.equal(blank.lotNumber, "");
+			assert.equal(blank.serialNumber, "");
+			assert.equal(blank.expirationDate, "");
+			assert.equal(blank.diameterMm, 0);
+			assert.equal(blank.lengthMm, 0);
+			assert.equal(blank.torqueNcm, 0);
+			assert.equal(blank.isqDay0, 0);
+			assert.equal(blank.operationPriceRub, 0);
+			assert.equal(blank.implantCostRub, 0);
+			assert.equal(blank.operationPriceKopecks, 0n);
+			assert.equal(blank.implantCostKopecks, 0n);
+
+			const customBrand = createDefaultPassportRecord({
+				toothFdi: 46,
+				brand: "Custom Clinical System",
+			});
+			assert.equal(customBrand.brand, "Custom Clinical System");
+			assert.equal(customBrand.model, "");
+			assert.equal(customBrand.diameterMm, 0);
+			assert.equal(customBrand.lengthMm, 0);
+		} finally {
+			setRuntimeDemoMode(null);
+		}
+
+		setRuntimeDemoMode(true);
+		try {
+			const demoDefault = createDefaultPassportRecord({ toothFdi: 46 });
+			assert.equal(demoDefault.brand, "Osstem");
+		} finally {
+			setRuntimeDemoMode(null);
+		}
+	});
 });

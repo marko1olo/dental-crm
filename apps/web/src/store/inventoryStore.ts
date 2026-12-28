@@ -155,6 +155,17 @@ export function parseInventoryItemUnitCostKopecks(entry: object): number | undef
 	return parsedLegacyKopecks;
 }
 
+function resolveStoreFetch(customFetch?: typeof fetch): typeof fetch | null {
+	if (customFetch) return customFetch;
+	if (typeof window !== "undefined" && typeof window.fetch === "function") {
+		return window.fetch.bind(window);
+	}
+	if (typeof globalThis.fetch === "function") {
+		return globalThis.fetch.bind(globalThis);
+	}
+	return null;
+}
+
 export const useInventoryStore = create<InventoryStoreState>((set, get) => ({
 	items: [],
 	transactions: [],
@@ -166,7 +177,11 @@ export const useInventoryStore = create<InventoryStoreState>((set, get) => ({
 
 	fetchItems: async (organizationId: string, customFetch?: typeof fetch) => {
 		if (!organizationId) return;
-		const fetcher = customFetch || window.fetch.bind(window);
+		const fetcher = resolveStoreFetch(customFetch);
+		if (!fetcher) {
+			set({ isLoading: false, error: "Сетевой запрос недоступен в текущем окружении" });
+			return;
+		}
 
 		set({ isLoading: true, error: null });
 		try {
@@ -237,7 +252,6 @@ export const useInventoryStore = create<InventoryStoreState>((set, get) => ({
 			return { success: true, isOverdraft: false, deductedCount: 0 };
 		}
 
-		const fetcher = options?.customFetch || window.fetch.bind(window);
 		let hasOverdraftEncountered = false;
 		const nowIso = new Date().toISOString();
 		const currentItems = [...get().items];
@@ -304,7 +318,14 @@ export const useInventoryStore = create<InventoryStoreState>((set, get) => ({
 
 		// 2. ACID Backend Network Sync
 		if (organizationId && !options?.skipNetworkSync) {
-			try {
+			const fetcher = resolveStoreFetch(options?.customFetch);
+			if (!fetcher) {
+				clientLogger.warn(
+					"[inventoryStore] fetch недоступен — списание сохранено локально без сетевой синхронизации",
+					{ organizationId },
+					{ module: "Inventory" },
+				);
+			} else try {
 				const payload = {
 					organizationId,
 					...(options?.visitId ? { visitId: options.visitId } : {}),

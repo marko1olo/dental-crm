@@ -3,9 +3,13 @@
  * Адаптирован под UI Kit примитивы (DenteBadge, DenteButton, DenteMoney).
  */
 
-import { formatInventoryUnitRu, rublesToKopecks } from "@dental/shared";
+import { formatInventoryUnitRu } from "@dental/shared";
 import { AlertTriangle, CheckCircle2, Edit3, Trash2 } from "lucide-react";
 import React from "react";
+import {
+	parseStrictFiniteNumber,
+	parseStrictRublesToKopecks,
+} from "../../../utils/strictNumberParsing.js";
 import { DenteBadge, DenteButton, DenteMoney } from "../../ui/index.js";
 import type { ProcedureMaterialRuleViewItem } from "./materialBomTypes.js";
 
@@ -20,13 +24,14 @@ export function MaterialBomItemRow({
 	onEdit,
 	onDelete,
 }: MaterialBomItemRowProps) {
-	const qty = Number(rule.quantityToDeduct ?? 0);
-	const unitPrice = Number(rule.unitCostRub ?? 0);
-	const unitKopecks = unitPrice > 0 ? rublesToKopecks(unitPrice) : null;
-	const lineKopecks = qty > 0 && unitPrice > 0 ? Math.round(qty * rublesToKopecks(unitPrice)) : null;
-	const stock = Number(rule.stockQuantity ?? 0);
+	const qty = parseStrictFiniteNumber(rule.quantityToDeduct) ?? 0;
+	const parsedUnitKopecks = parseStrictRublesToKopecks(rule.unitCostRub);
+	const unitKopecks = parsedUnitKopecks !== null && parsedUnitKopecks > 0 ? parsedUnitKopecks : null;
+	const lineKopecks = qty > 0 && unitKopecks !== null ? Math.round(qty * unitKopecks) : null;
+	const stock = parseStrictFiniteNumber(rule.stockQuantity) ?? 0;
+	const parsedThreshold = parseStrictFiniteNumber(rule.criticalThreshold);
 	const isDeficit = stock < qty;
-	const isLow = stock <= (Number(rule.criticalThreshold ?? 0) || 5);
+	const isLow = parsedThreshold !== null && parsedThreshold >= 0 && stock <= parsedThreshold;
 	const unitLabel = formatInventoryUnitRu(rule.unit);
 
 	return (

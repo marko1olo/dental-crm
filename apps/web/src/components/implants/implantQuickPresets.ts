@@ -251,18 +251,22 @@ export function createDefaultPassportRecord(params: {
 	consumablesCostKopecks?: number | bigint | undefined;
 }): FastImplantPassportData {
 	const tooth = normalizePermanentToothFdi(params.toothFdi);
-	const defaultPreset: FastImplantSystemPreset = FAST_IMPLANT_SYSTEM_PRESETS[0] ?? {
-		brand: "Osstem",
-		model: "TS III SA",
-		defaultDiameterMm: 4.0,
-		defaultLengthMm: 10.0,
-		defaultTorqueNcm: 35,
-		recommendedDrillRpm: 800,
-	};
-	const preset = FAST_IMPLANT_SYSTEM_PRESETS.find((p) => p.brand === params.brand) ?? defaultPreset;
+	const isDemo = isDemoShowcaseMode();
+	const requestedBrand = params.brand?.trim() || "";
+	const matchedPreset = requestedBrand
+		? FAST_IMPLANT_SYSTEM_PRESETS.find((p) => p.brand === requestedBrand)
+		: undefined;
+	const fallbackDemoPreset = isDemo && !requestedBrand ? FAST_IMPLANT_SYSTEM_PRESETS[0] : undefined;
+	const resolvedBrand = matchedPreset?.brand ?? (requestedBrand || fallbackDemoPreset?.brand || "");
+	const resolvedModel = matchedPreset?.model ?? fallbackDemoPreset?.model ?? "";
+	const hasPresetOrDemo = Boolean(matchedPreset || fallbackDemoPreset);
+	const resolvedDiameterMm =
+		params.diameterMm ?? matchedPreset?.defaultDiameterMm ?? fallbackDemoPreset?.defaultDiameterMm ?? 0;
+	const resolvedLengthMm =
+		params.lengthMm ?? matchedPreset?.defaultLengthMm ?? fallbackDemoPreset?.defaultLengthMm ?? 0;
 	const timestampSuffix = Date.now().toString().slice(-6);
-	const torque = params.torqueNcm ?? 35;
-	const isq = params.isqDay0 ?? 72;
+	const torque = params.torqueNcm ?? (hasPresetOrDemo ? 35 : 0);
+	const isq = params.isqDay0 ?? (hasPresetOrDemo ? 72 : 0);
 	const isImmediateLoadingFeasible = torque >= 35 && torque <= 55 && isq >= 70;
 	const demoDefaultArticle = "";
 
@@ -270,18 +274,23 @@ export function createDefaultPassportRecord(params: {
 	const osteointegrationExpectedDate = tooth !== null ? computeOsteointegrationDate(dateIso, tooth) : "";
 
 	// Поиск складской партии (мандат 8bi: демо-витрина только за isDemoShowcaseMode(), в бою — данные из API)
-	const firstStockMatch = getDefaultCanonicalImplantStock().find((item) => {
-		if (params.inventoryItemId && item.id === params.inventoryItemId) return true;
-		const dims = parseStockDimensions(item.name);
-		const brandMatch =
-			dims.brand?.toLowerCase() === preset.brand.toLowerCase() ||
-			item.name.toLowerCase().includes(preset.brand.toLowerCase());
-		if (!brandMatch) return false;
-		if (params.diameterMm && dims.diameterMm && Math.abs(dims.diameterMm - params.diameterMm) > 0.05) return false;
-		if (params.lengthMm && dims.lengthMm && Math.abs(dims.lengthMm - params.lengthMm) > 0.05) return false;
-		return true;
-	});
-	const matchedStockFallback = getDefaultCanonicalImplantStock().find((item) => item.name.toLowerCase().includes(preset.brand.toLowerCase()));
+	const stockCatalog = getDefaultCanonicalImplantStock();
+	const firstStockMatch = resolvedBrand
+		? stockCatalog.find((item) => {
+				if (params.inventoryItemId && item.id === params.inventoryItemId) return true;
+				const dims = parseStockDimensions(item.name);
+				const brandMatch =
+					dims.brand?.toLowerCase() === resolvedBrand.toLowerCase() ||
+					item.name.toLowerCase().includes(resolvedBrand.toLowerCase());
+				if (!brandMatch) return false;
+				if (params.diameterMm && dims.diameterMm && Math.abs(dims.diameterMm - params.diameterMm) > 0.05) return false;
+				if (params.lengthMm && dims.lengthMm && Math.abs(dims.lengthMm - params.lengthMm) > 0.05) return false;
+				return true;
+		  })
+		: undefined;
+	const matchedStockFallback = resolvedBrand
+		? stockCatalog.find((item) => item.name.toLowerCase().includes(resolvedBrand.toLowerCase()))
+		: undefined;
 	const matchedStockItem = firstStockMatch ?? matchedStockFallback;
 
 	// Извлечение реального артикула, лота и серийного номера из складской номенклатуры
@@ -298,17 +307,19 @@ export function createDefaultPassportRecord(params: {
 	const resolvedLotNumber = params.lotNumber?.trim() || stockLot || "";
 	const resolvedSerialNumber = params.serialNumber?.trim() || stockSerial || "";
 	const resolvedArticle = params.catalogArticle?.trim() || matchedStockItem?.sku || demoDefaultArticle;
-	const resolvedExpiration = params.expirationDate?.trim() || matchedStockItem?.expirationDate || (isDemoShowcaseMode() ? "2028-11-30" : "");
+	const resolvedExpiration = params.expirationDate?.trim() || matchedStockItem?.expirationDate || (isDemo ? "2028-11-30" : "");
 	const resolvedInventoryId = params.inventoryItemId || matchedStockItem?.id;
 
+	const defaultOperationRub = hasPresetOrDemo ? 45000 : 0;
+	const defaultImplantRub = hasPresetOrDemo ? 12500 : 0;
 	const operationPriceKopecks =
 		params.operationPriceKopecks !== undefined && params.operationPriceKopecks !== null
 			? BigInt(params.operationPriceKopecks)
-			: BigInt(rublesToKopecks(params.operationPriceRub ?? 45000));
+			: BigInt(rublesToKopecks(params.operationPriceRub ?? defaultOperationRub));
 	const implantCostKopecks =
 		params.implantCostKopecks !== undefined && params.implantCostKopecks !== null
 			? BigInt(params.implantCostKopecks)
-			: BigInt(rublesToKopecks(params.implantCostRub ?? 12500));
+			: BigInt(rublesToKopecks(params.implantCostRub ?? defaultImplantRub));
 	const consumablesCostKopecks =
 		params.consumablesCostKopecks !== undefined && params.consumablesCostKopecks !== null
 			? BigInt(params.consumablesCostKopecks)
@@ -327,11 +338,11 @@ export function createDefaultPassportRecord(params: {
 	return {
 		passportId: tooth !== null ? `IMP-PASSPORT-${tooth}-${timestampSuffix}` : `IMP-PASSPORT-${timestampSuffix}`,
 		toothFdi: tooth,
-		brand: preset.brand,
-		model: preset.model,
+		brand: resolvedBrand,
+		model: resolvedModel,
 		catalogArticle: resolvedArticle,
-		diameterMm: params.diameterMm ?? preset.defaultDiameterMm,
-		lengthMm: params.lengthMm ?? preset.defaultLengthMm,
+		diameterMm: resolvedDiameterMm,
+		lengthMm: resolvedLengthMm,
 		torqueNcm: torque,
 		lotNumber: resolvedLotNumber,
 		serialNumber: resolvedSerialNumber,
