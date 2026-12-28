@@ -274,4 +274,145 @@ describe("V3-F7 CBCT Auto-Arch v2 — 5 Real-World Voxel Stress Phantoms", () =>
 		}
 		assert.ok(bottomRowNonZero > pano.widthPx * 0.4, `Bottom row vacuum leak: only ${bottomRowNonZero}/${pano.widthPx} non-zero`);
 	});
+
+	it("Rejects thick inferior chin cortical plate in favor of opposing crowns around intraoral air gap (affine-scaled CBCT)", () => {
+		// Depth=120 @ 0.75mm -> Z in [-45..+45], mimics wide-gain scanner (raw = (hu + 700) / 0.30)
+		const W = 96;
+		const H = 96;
+		const D = 120;
+		const volume = createEmptyCbctVolume(W, H, D, 0.75, -1000);
+		(volume as { originMm: { x: number; y: number; z: number } }).originMm = { x: -36, y: -60, z: -45 };
+		const data = volume.data!;
+		const sliceVox = W * H;
+
+		// Fill solid soft-tissue head cylinder (+40 HU) across Z = [-40..+36]
+		for (let z = 0; z < D; z++) {
+			const zMm = -45 + z * 0.75;
+			if (zMm < -40 || zMm > 36) continue;
+			for (let y = 8; y < H - 8; y++) {
+				for (let x = 10; x < W - 10; x++) {
+					if (Math.hypot(x - W * 0.5, y - H * 0.5) <= 36) {
+						data[z * sliceVox + y * W + x] = 40;
+					}
+				}
+			}
+		}
+
+		// Paint thick dense inferior mandibular chin cortex plate (+2200 HU) at Z = [-34..-28] embedded in SOLID tissue (0% oral air!)
+		for (const a of DEFAULT_MANDIBULAR_ARCH_ANCHORS) {
+			paintSphereHU(volume, a.positionMm.x * 0.85, a.positionMm.y * 0.75 - 4, -31.0, 4.2, 2250);
+		}
+
+		// Carve realistic intraoral air cavity (-900 HU) between Z = [-10..+10] inside the arch
+		for (let z = 0; z < D; z++) {
+			const zMm = -45 + z * 0.75;
+			if (zMm < -10 || zMm > 10) continue;
+			for (let y = 20; y < H - 30; y++) {
+				for (let x = 22; x < W - 22; x++) {
+					data[z * sliceVox + y * W + x] = -900;
+				}
+			}
+		}
+
+		// Paint opposing mandibular crowns (-4.5 mm) & maxillary crowns (+2.0 mm) separated by an occlusal gap (-1.25 mm)
+		for (const a of DEFAULT_MANDIBULAR_ARCH_ANCHORS) {
+			paintSphereHU(volume, a.positionMm.x * 0.85, a.positionMm.y * 0.75 - 4, -4.5, 2.4, 2400);
+		}
+		for (const a of DEFAULT_MAXILLARY_ARCH_ANCHORS) {
+			paintSphereHU(volume, a.positionMm.x * 0.85, a.positionMm.y * 0.75 - 4, 2.5, 2.4, 2500);
+		}
+
+		// Encode through stretched affine scale (gain ~0.30, offset ~-700 -> raw = (hu + 700) / 0.30)
+		for (let i = 0; i < data.length; i++) {
+			const hu = data[i] ?? -1000;
+			const raw = hu <= -950 ? -1024 : Math.min(20000, Math.round((hu + 700) / 0.30));
+			data[i] = raw;
+		}
+		volume.minHU = -1024;
+		volume.maxHU = 15000;
+
+		const mandZ = findOcclusalZPlane(volume, "mandible");
+		const maxZ = findOcclusalZPlane(volume, "maxilla");
+		assert.ok(mandZ > -14 && mandZ < 0, `Mandible Z must NOT lock onto chin cortex (-31 mm), got ${mandZ}`);
+		assert.ok(maxZ > mandZ && maxZ < 10, `Maxilla Z must sit above mandible crowns, got mand=${mandZ}, max=${maxZ}`);
+	});
+
+	it("Single-jaw Z classification detects maxilla_only (bone+sinus above crowns) vs mandible_only (body below crowns)", () => {
+		const buildSingleJaw = (kind: "maxilla" | "mandible") => {
+			const v = createEmptyCbctVolume(96, 96, 40, 1.0, -1000);
+			(v as { originMm: { x: number; y: number; z: number } }).originMm = { x: -48, y: -68, z: -20 };
+			const data = v.data!;
+			const sliceVox = 96 * 96;
+			// Soft tissue head
+			for (let z = 0; z < 40; z++) {
+				for (let y = 10; y < 86; y++) {
+					for (let x = 12; x < 84; x++) {
+						if (Math.hypot(x - 48, y - 48) <= 34) data[z * sliceVox + y * 96 + x] = 40;
+					}
+				}
+			}
+			if (kind === "maxilla") {
+				// Crowns at z = -12 mm, sinus/nasal air cavities above (z = +5..+17 mm),
+				// alveolar walls + sinus floor/roof bone preserved around the cavities!
+				for (let z = 25; z < 38; z++) {
+					for (let y = 20; y < 70; y++) {
+						for (let x = 22; x < 74; x++) {
+							data[z * sliceVox + y * 96 + x] = -900;
+						}
+					}
+				}
+				for (const a of DEFAULT_MAXILLARY_ARCH_ANCHORS) {
+					paintSphereHU(v, a.positionMm.x * 0.85, a.positionMm.y * 0.85, -12, 2.8, 2200);
+					paintSphereHU(v, a.positionMm.x * 0.85, a.positionMm.y * 0.85, -1, 3.2, 1050);
+					paintSphereHU(v, a.positionMm.x * 0.85, a.positionMm.y * 0.85, 11, 3.6, 1100);
+				}
+			} else {
+				// Crowns at z = +10 mm, mandibular body & chin below at z = -10..-14 mm, zero sinus air above
+				for (const a of DEFAULT_MANDIBULAR_ARCH_ANCHORS) {
+					paintSphereHU(v, a.positionMm.x * 0.85, a.positionMm.y * 0.85, 10, 2.8, 2200);
+					paintSphereHU(v, a.positionMm.x * 0.85, a.positionMm.y * 0.85, -2, 3.2, 950);
+					paintSphereHU(v, a.positionMm.x * 0.85, a.positionMm.y * 0.85, -12, 3.5, 1100);
+				}
+			}
+			return v;
+		};
+		const maxArch = autoDetectDentalArch(buildSingleJaw("maxilla"), "maxilla");
+		const mandArch = autoDetectDentalArch(buildSingleJaw("mandible"), "mandible");
+		assert.equal(maxArch.jawPresence, "maxilla_only", `Expected maxilla_only, got ${maxArch.jawPresence}`);
+		assert.equal(maxArch.jawGeometryClass, "maxilla_only");
+		assert.equal(mandArch.jawPresence, "mandible_only", `Expected mandible_only, got ${mandArch.jawPresence}`);
+		assert.equal(mandArch.jawGeometryClass, "mandible_only");
+	});
+
+	it("Single-quadrant 44x44 mm crops preserve LPS L/R side (Q2 -> hemi_jaw_left, Q4 -> hemi_jaw_right) and local_pca_chord", () => {
+		const buildQuad = (side: "Q2_left" | "Q4_right") => {
+			const isLeft = side === "Q2_left";
+			const v = createEmptyCbctVolume(88, 88, 72, 0.5, -1000);
+			const xOrig = isLeft ? 2 : -46;
+			(v as { originMm: { x: number; y: number; z: number } }).originMm = { x: xOrig, y: -50, z: -18 };
+			const data = v.data!;
+			const sliceVox = 88 * 88;
+			for (let z = 0; z < 72; z++) {
+				for (let y = 0; y < 88; y++) {
+					for (let x = 0; x < 88; x++) {
+						data[z * sliceVox + y * 88 + x] = 40;
+					}
+				}
+			}
+			const teeth = DEFAULT_MANDIBULAR_ARCH_ANCHORS.filter((a) =>
+				isLeft ? !a.isQuadrantRight && a.positionMm.y <= -10 : a.isQuadrantRight && a.positionMm.y <= -10,
+			);
+			for (const a of teeth) {
+				paintSphereHU(v, a.positionMm.x, a.positionMm.y + 8, 0, 2.8, 2200);
+				paintSphereHU(v, a.positionMm.x, a.positionMm.y + 8, -8, 3.0, 950);
+			}
+			return v;
+		};
+		const q2 = autoDetectDentalArch(buildQuad("Q2_left"), "maxilla");
+		const q4 = autoDetectDentalArch(buildQuad("Q4_right"), "mandible");
+		assert.equal(q2.recommendedStrategy, "local_pca_chord");
+		assert.equal(q2.jawGeometryClass, "hemi_jaw_left", `Q2 must stay hemi_jaw_left, got ${q2.jawGeometryClass}`);
+		assert.equal(q4.recommendedStrategy, "local_pca_chord");
+		assert.equal(q4.jawGeometryClass, "hemi_jaw_right", `Q4 must stay hemi_jaw_right, got ${q4.jawGeometryClass}`);
+	});
 });

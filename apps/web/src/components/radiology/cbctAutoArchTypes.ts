@@ -6,6 +6,7 @@
 import type { Point2D } from "./cbctCaliperNerveMath";
 import type { CbctVoxelVolume } from "./cbctMprMath";
 import {
+	applyHuCalibration,
 	calibrateCbctVolumeHistogram,
 	type CbctHuCalibrationResult,
 } from "@dental/shared/radiology";
@@ -121,7 +122,6 @@ export function computeOcclusalDensityProfile(
 	}
 
 	const cal = calibration ?? calibrateVolumeFromCbct(volume);
-	const shift = cal.shiftOffsetHu;
 	const enamelThresh = Math.max(1500, cal.enamelThresholdHu);
 	const boneThresh = Math.max(550, cal.corticalBoneThresholdHu);
 	const cancellousThresh = Math.max(250, cal.cancellousBoneThresholdHu);
@@ -153,7 +153,7 @@ export function computeOcclusalDensityProfile(
 		for (let y = 0; y < height; y += sampleStepY) {
 			const yOffset = zOffset + y * width;
 			for (let x = 0; x < width; x += sampleStepX) {
-				const rawHu = (data[yOffset + x] ?? -1000) + shift;
+				const rawHu = applyHuCalibration(data[yOffset + x] ?? -1000, cal);
 				const hu = Math.min(rawHu, metalClip);
 
 				// Titanium/metal hardware (>= metalSkipHu) must never masquerade as natural tooth enamel,

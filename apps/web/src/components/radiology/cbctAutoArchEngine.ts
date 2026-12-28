@@ -30,6 +30,7 @@ import {
 	measureDualJawApOffsetAndTroughDirectly,
 } from "./autoArch/archOrientationAndFit";
 import {
+	applyHuCalibration,
 	classifyCbctFovTaxonomy,
 	collapseToAdaptiveMagneticHandles,
 	computeOptimalTroughThicknessMm,
@@ -66,6 +67,103 @@ export {
 } from "./autoArchSplineV2";
 
 const WORKING_ARCH_MIP_MAX_DIM = 256;
+
+/**
+ * Classifies single-jaw Z crops (`maxilla_only` vs `mandible_only`) strictly from 3D physics:
+ * - Maxilla sits BELOW alveolar bone, palate, nasal cavity & sinuses (`boneZ > enamZ` & high superior air)
+ * - Mandible sits ABOVE mandibular body, symphysis & chin (`boneZ < enamZ` & low superior air).
+ * Returns `"unknown"` when evidence is ambiguous or FOV is tall enough to hold both jaws.
+ */
+function inferSingleJawPresenceFromVolume(
+	volume: CbctVoxelVolume,
+	calibration: CbctHuCalibrationResult,
+	effHeightZMm: number,
+): "maxilla_only" | "mandible_only" | "unknown" {
+	const data = volume.data;
+	if (!data || volume.isDisposed || effHeightZMm >= 58 || volume.dimensions.depth < 10) {
+		return "unknown";
+	}
+	const { width: W, height: H, depth: D } = volume.dimensions;
+	const sliceVox = W * H;
+	const zLo = volume.originMm.z;
+	const spZ = volume.spacingMm.z || 0.25;
+	const enamelMin = Math.max(1500, calibration.enamelThresholdHu);
+	const cortMin = Math.max(550, calibration.corticalBoneThresholdHu);
+	const metalSkip = Math.max(3200, (calibration.metalArtifactThresholdHu || 2800) + 400);
+	const stepXY = Math.max(2, Math.floor(Math.min(W, H) / 72));
+	const stepZ = Math.max(1, Math.floor(D / 36));
+	let enamWZ = 0;
+	let enamW = 0;
+	let boneWZ = 0;
+	let boneW = 0;
+	for (let z = 0; z < D; z += stepZ) {
+		const zOff = z * sliceVox;
+		const zMm = zLo + z * spZ;
+		for (let y = 0; y < H; y += stepXY) {
+			const row = zOff + y * W;
+			for (let x = 0; x < W; x += stepXY) {
+				const hu = applyHuCalibration(data[row + x] ?? -1000, calibration);
+				if (hu >= enamelMin && hu < metalSkip) {
+					const w = hu - enamelMin;
+					enamWZ += zMm * w;
+					enamW += w;
+				}
+				if (hu >= cortMin) {
+					const w = Math.min(hu, 2800) - cortMin;
+					boneWZ += zMm * w;
+					boneW += w;
+				}
+			}
+		}
+	}
+	if (enamW < 200 || boneW < 200) return "unknown";
+	const boneMinusEnamMm = boneWZ / boneW - enamWZ / enamW;
+
+	const bandAirPct = (f0: number, f1: number): number => {
+		let air = 0;
+		let tot = 0;
+		const z0 = Math.max(0, Math.floor(D * f0));
+		const z1 = Math.min(D - 1, Math.floor(D * f1));
+		for (let z = z0; z <= z1; z += stepZ) {
+			const zOff = z * sliceVox;
+			for (let y = Math.floor(H * 0.12); y <= Math.floor(H * 0.78); y += stepXY) {
+				const row = zOff + y * W;
+				let lX = -1;
+				let rX = -1;
+				for (let x = 0; x < W; x += stepXY) {
+					if (applyHuCalibration(data[row + x] ?? -1000, calibration) > -100) {
+						lX = x;
+						break;
+					}
+				}
+				if (lX < 0) continue;
+				for (let x = W - 1; x >= lX; x -= stepXY) {
+					if (applyHuCalibration(data[row + x] ?? -1000, calibration) > -100) {
+						rX = x;
+						break;
+					}
+				}
+				if (rX - lX < W * 0.2) continue;
+				const xs0 = Math.ceil(lX + (rX - lX) * 0.12);
+				const xs1 = Math.floor(lX + (rX - lX) * 0.88);
+				for (let x = xs0; x <= xs1; x += stepXY) {
+					tot++;
+					if (applyHuCalibration(data[row + x] ?? -1000, calibration) <= -600) air++;
+				}
+			}
+		}
+		return tot >= 20 ? (air * 100) / tot : 0;
+	};
+	const airLow = bandAirPct(0.08, 0.38);
+	const airHigh = bandAirPct(0.62, 0.92);
+	if (boneMinusEnamMm >= 3.0 && airHigh >= 10.0 && airHigh >= airLow + 5.0) {
+		return "maxilla_only";
+	}
+	if (boneMinusEnamMm <= -3.0 && airHigh <= 5.0) {
+		return "mandible_only";
+	}
+	return "unknown";
+}
 
 /**
  * Magnetically snaps a manually dragged control point toward the local cortical bone crest
@@ -314,6 +412,12 @@ export function autoDetectDentalArch(
 		effFov.effApMm >= effFov.effWidthMm * 1.25 &&
 		!jawCenter.isPartialFrontOnly;
 
+	const singleJawPresence = hasBothJawsInVolume
+		? "both_jaws"
+		: inferSingleJawPresenceFromVolume(volume, calibration, effFov.effHeightZMm);
+	const hasUpperJawSignal = singleJawPresence === "both_jaws" || singleJawPresence === "maxilla_only";
+	const hasLowerJawSignal = singleJawPresence === "both_jaws" || singleJawPresence === "mandible_only";
+
 	// Pre-classification taxonomy for routing strategy (without UI jawType tautology!)
 	// Always pass UN-SHIFTED `rawBoneCentroidXMm` (`teethU`), NEVER the ±20 mm arc-circle `centerX`!
 	const rawBoneCentroidX = jawCenter.rawBoneCentroidXMm ?? jawCenter.centerX;
@@ -331,8 +435,8 @@ export function autoDetectDentalArch(
 					detectedArchDepthMm: jawCenter.archDepthYMm,
 			  }
 			: {}),
-		hasUpperJawSignal: hasBothJawsInVolume,
-		hasLowerJawSignal: hasBothJawsInVolume,
+		hasUpperJawSignal,
+		hasLowerJawSignal,
 		isPartialFrontOnly: jawCenter.isPartialFrontOnly,
 		hasDisconnectedIslands: jawCenter.hasDisconnectedIslands,
 		isUnilateralByGeometry: jawCenter.isHemiJaw,
@@ -432,8 +536,8 @@ export function autoDetectDentalArch(
 					detectedArchDepthMm: jawCenter.archDepthYMm,
 			  }
 			: {}),
-		hasUpperJawSignal: hasBothJawsInVolume,
-		hasLowerJawSignal: hasBothJawsInVolume,
+		hasUpperJawSignal,
+		hasLowerJawSignal,
 		isPartialFrontOnly: jawCenter.isPartialFrontOnly,
 		isEdentulous,
 		hasDisconnectedIslands: jawCenter.hasDisconnectedIslands,

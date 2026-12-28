@@ -544,10 +544,12 @@ function hasGenuineMolarWidthAt(
 	boneFloor: number,
 ): { isMolar: boolean; centerLatMm: number } {
 	let enamelWidthMm = 0;
+	let highEnamelWidthMm = 0;
 	let boneWidthMm = 0;
 	let metalHits = 0;
 	let wSum = 0;
 	let wlSum = 0;
+	const highEnamelFloor = Math.max(1850, enamelFloor * 1.55);
 	const step = 0.5;
 	for (let lat = -4.25; lat <= 4.25 + 1e-4; lat += step) {
 		const px = wx + lat * nx;
@@ -558,6 +560,7 @@ function hasGenuineMolarWidthAt(
 		if (isSupMet) {
 			metalHits++;
 			enamelWidthMm += step;
+			highEnamelWidthMm += step;
 			const w = 1400;
 			wSum += w;
 			wlSum += w * lat;
@@ -566,12 +569,19 @@ function hasGenuineMolarWidthAt(
 		if (bHu >= boneFloor * 0.9 && hasCompactDentalSupportAt(field, px, py, enamelFloor, boneFloor)) {
 			const hu = Math.max(enamelFloor, sampleFieldBilinear(field.dentalCleanHu, field, px, py, enamelFloor));
 			enamelWidthMm += step;
+			if (hu >= highEnamelFloor) highEnamelWidthMm += step;
 			const w = Math.max(50, hu - boneFloor * 0.6);
 			wSum += w;
 			wlSum += w * lat;
 		}
 	}
-	const isMolar = metalHits >= 3 || enamelWidthMm >= 3.0 || (enamelWidthMm >= 2.0 && boneWidthMm >= 5.5);
+	// Ascending ramus cortical bone sits below true dense enamel (~700..1300 HU) and is thin (1..2 mm).
+	// High-density isolated enamel crowns (>= 1850 HU, >= 2.0 mm) are genuine teeth even on thin slabs/cusps.
+	const isMolar =
+		metalHits >= 3 ||
+		enamelWidthMm >= 3.0 ||
+		(enamelWidthMm >= 2.0 && boneWidthMm >= 5.5) ||
+		(highEnamelWidthMm >= 2.0 && boneWidthMm <= highEnamelWidthMm + 2.0);
 	return {
 		isMolar,
 		centerLatMm: wSum > 0 ? clampVal(wlSum / wSum, -2.0, 2.0) : 0,

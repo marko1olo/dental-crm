@@ -37,17 +37,71 @@ function pickCanonicalJawPeak(peaks: ZPeak[], jawType: "mandible" | "maxilla"): 
 }
 
 /**
- * Merges nearby local maxima within 5.5 mm into distinct anatomical arch modes
- * and returns the outer pair (mandible = lowest, maxilla = highest) so intermediate
- * bite splints / triple peaks cannot hijack jaw selection.
+ * Estimates fraction of enclosed axial central cavity (between outer cheek/skin borders)
+ * occupied by intraoral/sinus air (HU <= -500). Distinguishes teeth inside the oral air gap
+ * from solid mandibular chin cortex / neck soft tissue embedded without air spaces.
+ */
+function computeIntraOralAirFraction(
+	volume: CbctVoxelVolume,
+	zIndex: number,
+	cal: CbctHuCalibrationResult,
+): number {
+	const data = volume.data;
+	if (!data) return 0;
+	const { width: W, height: H, depth: D } = volume.dimensions;
+	if (zIndex < 0 || zIndex >= D || W < 12 || H < 12) return 0;
+	const zOff = zIndex * W * H;
+	const stepX = Math.max(2, Math.floor(W / 64));
+	const stepY = Math.max(2, Math.floor(H / 64));
+	let airCount = 0;
+	let totalCount = 0;
+	for (let y = 0; y < H; y += stepY) {
+		const row = zOff + y * W;
+		let leftX = -1;
+		let rightX = -1;
+		for (let x = 0; x < W; x += stepX) {
+			if (applyHuCalibration(data[row + x] ?? -1000, cal) > -100) {
+				leftX = x;
+				break;
+			}
+		}
+		if (leftX < 0) continue;
+		for (let x = W - 1; x >= leftX; x -= stepX) {
+			if (applyHuCalibration(data[row + x] ?? -1000, cal) > -100) {
+				rightX = x;
+				break;
+			}
+		}
+		const span = rightX - leftX;
+		if (span < W * 0.22) continue;
+		const xStart = Math.ceil(leftX + span * 0.14);
+		const xEnd = Math.floor(leftX + span * 0.86);
+		for (let x = xStart; x <= xEnd; x += stepX) {
+			totalCount++;
+			if (applyHuCalibration(data[row + x] ?? -1000, cal) <= -500) {
+				airCount++;
+			}
+		}
+	}
+	return totalCount >= 20 ? airCount / totalCount : 0;
+}
+
+/**
+ * Selects opposing-jaw enamel peak pair via non-chaining descending-score NMS (`4.2 mm`)
+ * so close dual-arch crowns (`5.2..6.5 mm` apart) never chain into one cluster while
+ * allowing thick chin cortex / zygoma peaks to be ranked down via occlusal valley depth
+ * and intraoral air enclosure (zero scanner/vendor hardcoding).
  */
 function pickDualArchClusterPair(
 	peaks: readonly ZPeak[],
+	profile: readonly OcclusalDensitySliceProfile[],
+	volume: CbctVoxelVolume,
+	cal: CbctHuCalibrationResult,
 	zMinBound?: number,
 	zMaxBound?: number,
 ): [ZPeak, ZPeak] | null {
 	if (peaks.length < 2) return null;
-	// Ignore cone-beam border flare clusters within 3 mm of extreme volume Z edges (e.g. CT6 z=-45/+35)
+	// Ignore cone-beam border flare clusters within 3.5 mm of extreme volume Z edges (e.g. CT6 z=-45/+35)
 	const spanZ = zMinBound !== undefined && zMaxBound !== undefined ? Math.abs(zMaxBound - zMinBound) : 0;
 	const edgeTrim = spanZ >= 40 ? 3.5 : 0;
 	const interior =
@@ -55,36 +109,83 @@ function pickDualArchClusterPair(
 			? peaks.filter((p) => p.zMm >= Math.min(zMinBound, zMaxBound) + edgeTrim && p.zMm <= Math.max(zMinBound, zMaxBound) - edgeTrim)
 			: peaks;
 	const usePeaks = interior.length >= 2 ? interior : peaks;
-	const byZ = [...usePeaks].sort((a, b) => a.zMm - b.zMm);
+	// Descending-score NMS (non-chaining!) keeps adjacent opposing crowns separated by >= 4.2 mm
+	const byScore = [...usePeaks].sort((a, b) => b.score - a.score);
 	const clusters: ZPeak[] = [];
-	for (const p of byZ) {
-		const prev = clusters[clusters.length - 1];
-		if (prev && Math.abs(p.zMm - prev.zMm) < 5.5) {
-			if (p.score > prev.score) clusters[clusters.length - 1] = p;
-		} else {
-			clusters.push(p);
-		}
+	for (const p of byScore) {
+		if (clusters.some((q) => Math.abs(q.zMm - p.zMm) < 4.2)) continue;
+		clusters.push(p);
 	}
 	if (clusters.length < 2) return null;
-	const maxScore = clusters.reduce((m, c) => (c.score > m ? c.score : m), 0);
-	const strong = clusters.filter((c) => c.score >= maxScore * 0.34);
+	clusters.sort((a, b) => a.zMm - b.zMm);
+	const rawMaxScore = clusters.reduce((m, c) => (c.score > m ? c.score : m), 0);
+	const prelimStrong = clusters.filter((c) => c.score >= rawMaxScore * 0.20);
+	if (prelimStrong.length < 2) return null;
+
+	// Compute intraoral air fraction only on ambiguous multi-peak profiles (>= 3 modes)
+	// and apply a conservative penalty (<= 1.0, NEVER boosting high-air sinuses/orbits above teeth!)
+	// strictly when air-free solid cortex (`minAir < 0.02`, e.g. chin cortex) competes with real
+	// oral/dental crowns (`maxAir >= 0.12`). Closed-bite dentition (~3-4% air, e.g. CT10) gets 1.0.
+	const airByPeakIdx = new Map<number, number>();
+	let useAirWeight = false;
+	if (prelimStrong.length >= 3) {
+		let minAir = 1.0;
+		let maxAir = 0.0;
+		for (const c of prelimStrong) {
+			const f = computeIntraOralAirFraction(volume, c.zIndex, cal);
+			airByPeakIdx.set(c.zIndex, f);
+			if (f < minAir) minAir = f;
+			if (f > maxAir) maxAir = f;
+		}
+		useAirWeight = minAir < 0.028 && maxAir >= 0.12;
+	}
+
+	// Smooth quadratic roll-off for air-free solid cortex (< 3.2% air); NEVER boosts sinuses/orbits (> 1.0)!
+	const effScore = (c: ZPeak): number => {
+		if (!useAirWeight) return c.score;
+		const f = airByPeakIdx.get(c.zIndex) ?? 0;
+		if (f >= 0.032) return c.score;
+		const t = Math.max(0, f / 0.032);
+		return c.score * (0.18 + 0.82 * t * t);
+	};
+	const maxEffScore = prelimStrong.reduce((m, c) => Math.max(m, effScore(c)), 0);
+	const strong = prelimStrong.filter((c) => effScore(c) >= maxEffScore * 0.34);
 	if (strong.length < 2) return null;
-	// Pick the highest-energy physiological opposing-jaw pair in [5.5..20.0 mm] ANCHORED to a dominant
-	// dental peak (>= 0.72 * maxScore) so lower chin cortex or upper orbital/zygoma peaks can never
-	// form a spurious pair away from the actual dentition!
+
+	// Pick the highest-energy physiological opposing-jaw pair in [5.0..20.0 mm] ANCHORED to a dominant
+	// dental peak (>= 0.72 * maxEffScore) weighted by occlusal valley dip.
 	let bestPair: [ZPeak, ZPeak] | null = null;
 	let bestPairScore = -1;
 	for (let i = 0; i < strong.length; i++) {
 		const a = strong[i];
 		if (!a) continue;
+		const ea = effScore(a);
 		for (let j = i + 1; j < strong.length; j++) {
 			const b = strong[j];
 			if (!b) continue;
-			if (Math.max(a.score, b.score) < maxScore * 0.72) continue;
+			const eb = effScore(b);
+			if (Math.max(ea, eb) < maxEffScore * 0.72) continue;
 			const sep = Math.abs(b.zMm - a.zMm);
-			if (sep < 5.5 || sep > 20.0) continue;
+			if (sep < 5.0 || sep > 20.0) continue;
 			const sepPenalty = sep <= 16.0 ? 1.0 : Math.max(0.7, 1.0 - (sep - 16.0) * 0.07);
-			const pairScore = (a.score + b.score) * sepPenalty;
+
+			let valleyWeight = 1.0;
+			if (prelimStrong.length >= 3) {
+				const loIdx = Math.min(a.zIndex, b.zIndex);
+				const hiIdx = Math.max(a.zIndex, b.zIndex);
+				let minBetween = Math.min(a.score, b.score);
+				for (let k = loIdx + 1; k < hiIdx; k++) {
+					const val = profile[k]?.smoothedEnamel ?? minBetween;
+					if (val < minBetween) minBetween = val;
+				}
+				const minEnd = Math.max(1e-6, Math.min(a.score, b.score));
+				const valleyDepth = Math.max(0, Math.min(0.8, 1 - minBetween / minEnd));
+				// A flat solid cortical slab (e.g. chin symphysis, <5% dip between two sub-maxima)
+				// is NOT two opposing arches separated by an occlusal gap.
+				valleyWeight = valleyDepth < 0.05 ? 0.45 : 0.82 + 0.55 * valleyDepth;
+			}
+
+			const pairScore = (ea + eb) * sepPenalty * valleyWeight;
 			if (pairScore > bestPairScore) {
 				bestPairScore = pairScore;
 				bestPair = a.zMm <= b.zMm ? [a, b] : [b, a];
@@ -123,13 +224,13 @@ export function findOcclusalZPlane(
 	const enamelSpanMm = maxEnamelZ >= minEnamelZ ? maxEnamelZ - minEnamelZ : 0;
 
 	const physicalZSpan = (volume.dimensions.depth - 1) * Math.abs(volume.spacingMm.z || 0.25);
-	const rawEnamelPeaks = findDensityPeaks(profile, (p) => p.smoothedEnamel, 0.25);
+	const rawEnamelPeaks = findDensityPeaks(profile, (p) => p.smoothedEnamel, 0.20);
 	const sortedByScore = [...rawEnamelPeaks].sort((a, b) => b.score - a.score);
 
 	// 1. Multi-peak outer-cluster pair handles closed/open bite AND triple-peak bite splints
 	const volZ0 = profile[0]?.zMm;
 	const volZ1 = profile[profile.length - 1]?.zMm;
-	const outerPair = pickDualArchClusterPair(rawEnamelPeaks, volZ0, volZ1);
+	const outerPair = pickDualArchClusterPair(rawEnamelPeaks, profile, volume, cal, volZ0, volZ1);
 	if (outerPair) {
 		const [lowerArch, upperArch] = outerPair;
 		return jawType === "mandible" ? lowerArch.zMm : upperArch.zMm;

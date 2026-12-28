@@ -46,6 +46,7 @@ export function detectAnteriorSignY(
 	let maxV = Number.NEGATIVE_INFINITY;
 	let softCnt = 0;
 	let softSumV = 0;
+	let metalCnt = 0;
 	const pts: ArchSampleXYW[] = [];
 	const enamelPts: ArchSampleXYW[] = [];
 
@@ -62,6 +63,7 @@ export function detectAnteriorSignY(
 				softSumV += hPt.y;
 			}
 			const isMetal = rawMetal !== undefined && (rawMetal[idx] ?? 0) !== 0;
+			if (isMetal) metalCnt++;
 			const hu = isMetal ? corticalFloor + 120 : Math.min(rawHu, metalCap);
 			if (hu < boneFloor) continue;
 			const w = isMetal ? 1.0 : Math.min(2500, hu - boneFloor + 40);
@@ -87,13 +89,34 @@ export function detectAnteriorSignY(
 	const spanV = maxV - minV;
 	const softCenterV = softCnt >= 20 ? softSumV / softCnt : fovMidY;
 
+	// Enamel AP centroid strongly displaced from soft-tissue head centroid (|deltaSoft| >= 10 mm)
+	// unambiguously separates anterior teeth from posterior skull/neck/ramus on BOTH full arches
+	// and unilateral hemi-jaw crops — SKIP when heavy metallic restorations replace a large share
+	// of natural enamel (otherwise posterior natural molars outvote an anterior metal bridge!).
+	if (enamelPts.length >= 16 && softCnt >= 200 && metalCnt < enamelPts.length * 0.25) {
+		let enSumV = 0;
+		let enWTot = 0;
+		for (const p of enamelPts) {
+			enSumV += p.w * p.y;
+			enWTot += p.w;
+		}
+		if (enWTot > 0) {
+			const deltaSoft = enSumV / enWTot - softCenterV;
+			if (Math.abs(deltaSoft) >= 10.0) {
+				return deltaSoft > 0 ? 1 : -1;
+			}
+		}
+	}
+
 	// Narrow / anterior-only partial dentition: incisors sit on the anterior side of soft tissue.
+	// When soft-tissue separation is ambiguous (< 6 mm, e.g. tight 40-44 mm quadrant crop),
+	// keep canonical DICOM LPS orientation (-1: anterior at top -Y).
 	if (spanU < 36 || spanV < 18) {
 		const refDelta = meanV - softCenterV;
-		if (Math.abs(refDelta) >= 3.0) {
+		if (Math.abs(refDelta) >= 6.0) {
 			return refDelta >= 0 ? 1 : -1;
 		}
-		return meanV >= fovMidY ? 1 : -1;
+		return -1;
 	}
 
 	const curvePts = enamelPts.length >= 20 ? enamelPts : pts;
@@ -151,18 +174,21 @@ export function detectAnteriorSignY(
 	const b4 = sliceSpans[4]?.span ?? 0;
 
 	// Distinguish single-taper dental U-arch from full-skull double-taper (both face front & occiput narrow)
+	// Only apply full-arch slice-taper early exits when FOV spans enough width/AP for a bilateral arch
+	// (prevents 40x40 mm single-quadrant crops like Q4 from flipping anteriorSignY on a cropped edge!).
+	const isFullArchShape = spanU >= 48 && spanV >= 42;
 	const isDoubleTaperFullSkull =
 		spanV >= 80 && Math.max(b1, b2, b3) >= 65 && b0 < Math.max(b1, b2) - 12 && b4 < Math.max(b1, b2) - 12;
 
-	if (!isDoubleTaperFullSkull && b0 > 0 && b0 < 36 && (b3 >= 44 || b4 >= 44) && b4 >= 40 && b4 >= b3 - 6) return -1;
-	if (!isDoubleTaperFullSkull && b4 > 0 && b4 < 36 && (b1 >= 44 || b0 >= 44) && b0 >= 40 && b0 >= b1 - 6) return 1;
-	if (!isDoubleTaperFullSkull && b0 >= 32 && b3 >= b0 + 10 && b4 >= b0 + 10) return -1;
-	if (!isDoubleTaperFullSkull && b4 >= 32 && b1 >= b4 + 10 && b0 >= b4 + 10) return 1;
-	if (!isDoubleTaperFullSkull && b4 > 0 && b4 <= 20 && b3 >= 40 && b0 < b3 - 8) return -1;
-	if (!isDoubleTaperFullSkull && b0 > 0 && b0 <= 20 && b1 >= 40 && b4 < b1 - 8) return 1;
+	if (isFullArchShape && !isDoubleTaperFullSkull && b0 > 0 && b0 < 36 && (b3 >= 44 || b4 >= 44) && b4 >= 40 && b4 >= b3 - 6) return -1;
+	if (isFullArchShape && !isDoubleTaperFullSkull && b4 > 0 && b4 < 36 && (b1 >= 44 || b0 >= 44) && b0 >= 40 && b0 >= b1 - 6) return 1;
+	if (isFullArchShape && !isDoubleTaperFullSkull && b0 >= 32 && b3 >= b0 + 10 && b4 >= b0 + 10) return -1;
+	if (isFullArchShape && !isDoubleTaperFullSkull && b4 >= 32 && b1 >= b4 + 10 && b0 >= b4 + 10) return 1;
+	if (isFullArchShape && !isDoubleTaperFullSkull && b4 > 0 && b4 <= 20 && b3 >= 40 && b0 < b3 - 8) return -1;
+	if (isFullArchShape && !isDoubleTaperFullSkull && b0 > 0 && b0 <= 20 && b1 >= 40 && b4 < b1 - 8) return 1;
 
-	const lowIsDetachedSpine = !isDoubleTaperFullSkull && lowBandSpanU <= 18 && highBandSpanU >= 36 && gapLowLatCnt < 2;
-	const highIsDetachedSpine = !isDoubleTaperFullSkull && highBandSpanU <= 18 && lowBandSpanU >= 36 && gapHighLatCnt < 2;
+	const lowIsDetachedSpine = isFullArchShape && !isDoubleTaperFullSkull && lowBandSpanU <= 18 && highBandSpanU >= 36 && gapLowLatCnt < 2;
+	const highIsDetachedSpine = isFullArchShape && !isDoubleTaperFullSkull && highBandSpanU <= 18 && lowBandSpanU >= 36 && gapHighLatCnt < 2;
 	if (lowIsDetachedSpine && !highIsDetachedSpine) return 1;
 	if (highIsDetachedSpine && !lowIsDetachedSpine) return -1;
 
@@ -272,13 +298,19 @@ export function detectAnteriorSignY(
 		else voteNeg += 1.4;
 	}
 
-	// Enamel distribution relative to soft-tissue head center
+	// Enamel distribution relative to soft-tissue head center:
+	// Strong AP displacement (|deltaSoft| >= 10 mm) overwhelmingly separates anterior teeth
+	// from posterior skull/ramus/neck soft tissue — prevents unilateral hemi-jaw crops from
+	// inverting Y due to narrow posterior ramus slice widths or meaningless parabola concavity.
 	const totalEnamel = lowEnamelW + highEnamelW;
 	if (totalEnamel > 0 && softCnt >= 200) {
 		let enSumV = 0;
 		for (const p of enamelPts) enSumV += p.w * p.y;
 		const deltaSoft = enSumV / totalEnamel - softCenterV;
-		if (Math.abs(deltaSoft) >= 4.0) {
+		if (Math.abs(deltaSoft) >= 10.0) {
+			if (deltaSoft > 0) votePos += 5.5;
+			else voteNeg += 5.5;
+		} else if (Math.abs(deltaSoft) >= 4.0) {
 			if (deltaSoft > 0) votePos += 2.0;
 			else voteNeg += 2.0;
 		}
@@ -293,6 +325,14 @@ export function detectAnteriorSignY(
 		const highMidRatio = highMidW / Math.max(1, highMidW + highLatW);
 		if (highMidRatio > lowMidRatio + 0.08) votePos += 1.2;
 		else if (lowMidRatio > highMidRatio + 0.08) voteNeg += 1.2;
+	}
+
+	// Narrow / tight single-quadrant crop (spanU < 48 && spanV < 52): bilateral parabola concavity
+	// and widest-slice votes are invalid on a single diagonal quadrant; keep canonical DICOM LPS (-1)
+	// unless strong enamel-vs-soft-tissue displacement (checked above, |deltaSoft| >= 10 mm) proved flip.
+	const isTightCropAmbiguous = spanU < 48 && spanV < 52;
+	if (isTightCropAmbiguous) {
+		return -1;
 	}
 
 	if (votePos > voteNeg + 0.1) return 1;
