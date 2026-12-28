@@ -210,83 +210,31 @@ function buildStructureAwareGlareSource(
 }
 
 /**
- * Non-destructive display-only photon-starvation streak repair for CT/CBCT axial & coronal slices.
- * - Leaves ALL bright enamel/metal/crown voxels (`hu > -220`) 100% untouched (0 black crescents in crowns!).
- * - Leaves ALL clean sinuses/airways/exterior air untouched (no metal within 3.0 mm or <28% solid neighbors).
- * - Lifts dark photon-starvation streaks (`hu <= -220`) adjacent to real metal (`>= metalThresholdHu`)
- *   smoothly toward the local tissue median (`[-40..160 HU]`).
- * - Repairs isolated enclosed 1-px pinholes (`hu < 1200`) surrounded inside solid metal restorations
- *   (`>= 3/4` orthogonal or `>= 5/8` neighbors `>= 2000 HU`, with `>= 2` neighbors `>= pinholeMetalHu`),
- *   leaving pulp chambers, root canals, caries margins, and air sinuses untouched.
+ * Non-destructive display-only pinhole repair for CT/CBCT axial & coronal slices.
+ * - Repairs ONLY isolated enclosed 1-px reconstruction pinholes (`hu < 1200`) strictly inside
+ *   solid metal restorations (`>= 3/4` orthogonal or `>= 5/8` neighbors `>= 2000 HU`, with
+ *   `>= 2` neighbors `>= pinholeMetalHu`), replacing with the local dense-neighbor median (`<= 3200`).
+ * - NEVER mutates occlusal air gaps, labial/lingual vestibules, bright crowns, pulp chambers,
+ *   root canals, caries margins, or clean air sinuses (zero broad-radius grey patches!).
  */
 export function repairDisplayPhotonStarvation(
 	data: Float32Array,
 	width: number,
 	height: number,
-	spacingX: number,
-	spacingY: number,
+	_spacingX: number,
+	_spacingY: number,
 	metalThresholdHu = 2600,
 ): { readonly repaired: Float32Array; readonly repairedCount: number; readonly pinholesRepaired: number } {
 	const repaired = new Float32Array(data);
-	const rX = Math.max(2, Math.min(12, Math.round(3.0 / Math.max(0.1, spacingX))));
-	const rY = Math.max(2, Math.min(12, Math.round(3.0 / Math.max(0.1, spacingY))));
-	const winArea = (2 * rX + 1) * (2 * rY + 1);
-	const minSolid = Math.max(4, Math.floor(winArea * 0.28));
-	const tissueScratch = new Float32Array(Math.min(winArea, 256));
-	const stride = rX >= 8 || rY >= 8 ? 2 : 1;
-	let repairedCount = 0;
-
-	for (let y = rY; y < height - rY; y++) {
-		const row = y * width;
-		for (let x = rX; x < width - rX; x++) {
-			const idx = row + x;
-			const cur = data[idx] ?? -1000;
-			if (cur > -220) continue;
-			let hasMetal = false;
-			let solidCount = 0;
-			let checkedCount = 0;
-			let tissueCount = 0;
-			for (let dy = -rY; dy <= rY; dy += stride) {
-				const nyOff = (y + dy) * width;
-				for (let dx = -rX; dx <= rX; dx += stride) {
-					const nv = data[nyOff + x + dx] ?? -1000;
-					checkedCount++;
-					if (nv >= metalThresholdHu) hasMetal = true;
-					if (nv >= -50) solidCount++;
-					if (nv >= -80 && nv <= 550 && tissueCount < tissueScratch.length) {
-						tissueScratch[tissueCount++] = nv;
-					}
-				}
-			}
-			const scaledMinSolid = Math.max(4, Math.floor((minSolid * checkedCount) / Math.max(1, winArea)));
-			if (!hasMetal || solidCount < scaledMinSolid) continue;
-			let targetHu = 40;
-			if (tissueCount >= 3) {
-				for (let a = 1; a < tissueCount; a++) {
-					const key = tissueScratch[a] ?? 40;
-					let b = a - 1;
-					while (b >= 0 && (tissueScratch[b] ?? 40) > key) {
-						tissueScratch[b + 1] = tissueScratch[b] ?? 40;
-						b--;
-					}
-					tissueScratch[b + 1] = key;
-				}
-				targetHu = Math.min(160, Math.max(-40, tissueScratch[tissueCount >> 1] ?? 40));
-			}
-			repaired[idx] = targetHu;
-			repairedCount++;
-		}
-	}
-
-	// Pass 2: enclosed 1-px reconstruction pinholes strictly inside solid metal restorations.
 	const pinholeMetalHu = Math.max(2400, metalThresholdHu);
 	const denseNbScratch = new Float32Array(8);
 	let pinholesRepaired = 0;
+
 	for (let y = 1; y < height - 1; y++) {
 		const row = y * width;
 		for (let x = 1; x < width - 1; x++) {
 			const idx = row + x;
-			const cur = repaired[idx] ?? -1000;
+			const cur = data[idx] ?? -1000;
 			if (cur >= 1200) continue;
 			const nL = data[idx - 1] ?? -1000;
 			const nR = data[idx + 1] ?? -1000;
@@ -313,7 +261,7 @@ export function repairDisplayPhotonStarvation(
 		}
 	}
 
-	return { repaired, repairedCount, pinholesRepaired };
+	return { repaired, repairedCount: 0, pinholesRepaired };
 }
 
 /** Bilinearly samples HU density from 2D Axial MIP slab given world coordinates in physical mm. */

@@ -1279,7 +1279,7 @@ describe("CBCT Film-Grade Panoramic OPG Algorithm", () => {
 		}
 	});
 
-	it("repairs dark photon-starvation streaks adjacent to metal while preserving bright crowns and clean air sinuses", async () => {
+	it("repairs enclosed metal pinholes while leaving occlusal air gaps, labial air, bright crowns, pulp chambers, and sinuses untouched", async () => {
 		const { repairDisplayPhotonStarvation } = await import("../autoArch/axialMipExtractor");
 		const w = 64;
 		const h = 64;
@@ -1287,10 +1287,17 @@ describe("CBCT Film-Grade Panoramic OPG Algorithm", () => {
 		for (let y = 20; y <= 26; y++) {
 			for (let x = 20; x <= 26; x++) data[y * w + x] = 4200;
 		}
+		// Labial/vestibular air adjacent to titanium crown must NOT turn into flat grey patch
 		data[23 * w + 27] = -820;
 		data[24 * w + 27] = -760;
 		// Isolated 1-px pinhole strictly inside solid metal crown (must repair cleanly)
 		data[23 * w + 23] = 480;
+		// Occlusal air gap (-750 HU, 3 px tall) between two opposing enamel/metal molar crowns (+3200 HU)
+		for (let x = 36; x <= 48; x++) {
+			for (let y = 20; y <= 26; y++) data[y * w + x] = 3200;
+			for (let y = 27; y <= 29; y++) data[y * w + x] = -750;
+			for (let y = 30; y <= 36; y++) data[y * w + x] = 3200;
+		}
 		// Non-metal pulp chamber inside dense enamel (+2150 HU, still <2600 metal threshold — must stay untouched!)
 		for (let y = 8; y <= 14; y++) {
 			for (let x = 8; x <= 14; x++) data[y * w + x] = 2150;
@@ -1300,9 +1307,15 @@ describe("CBCT Film-Grade Panoramic OPG Algorithm", () => {
 			for (let x = 44; x <= 56; x++) data[y * w + x] = -850;
 		}
 		const res = repairDisplayPhotonStarvation(data, w, h, 0.5, 0.5, 2600);
-		assert.ok(res.repairedCount >= 2, `Expected >=2 photon-starvation pixels repaired, got ${res.repairedCount}`);
+		assert.equal(res.repairedCount, 0, `Broad air-fill pass must be disabled (got ${res.repairedCount})`);
 		assert.ok(res.pinholesRepaired >= 1, `Expected >=1 enclosed metal pinhole repaired, got ${res.pinholesRepaired}`);
-		assert.ok((res.repaired[23 * w + 27] ?? -1000) >= -40, `Dark streak next to metal must lift cleanly (got ${res.repaired[23 * w + 27]})`);
+		assert.equal(res.repaired[23 * w + 27], -820, "Vestibular air next to metal must NOT receive flat grey patch");
+		assert.equal(res.repaired[24 * w + 27], -760, "Vestibular air next to metal must remain untouched");
+		for (let x = 36; x <= 48; x++) {
+			for (let y = 27; y <= 29; y++) {
+				assert.equal(res.repaired[y * w + x], -750, `Occlusal air gap (${x},${y}) must remain strictly untouched`);
+			}
+		}
 		assert.ok((res.repaired[23 * w + 23] ?? 0) >= 2600, `Enclosed pinhole inside metal must lift to metal median (got ${res.repaired[23 * w + 23]})`);
 		assert.equal(res.repaired[22 * w + 22], 4200, "Bright metal crown must stay untouched (no holes!)");
 		assert.equal(res.repaired[11 * w + 11], 320, "Non-metal pulp chamber inside dentin must stay untouched");
