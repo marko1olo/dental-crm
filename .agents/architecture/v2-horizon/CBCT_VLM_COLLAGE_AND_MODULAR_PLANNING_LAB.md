@@ -253,3 +253,27 @@ flowchart LR
 - **Чистая физика (0 подкраски и 0 костылей):** `6` стратегий — чистый **Ray-Sum `6 / 10 / 15 / 22 мм`** (`S1_RS_6mm`..`S4_RS_22mm`), **Beer-Lambert `15 мм`** (`S5_BL_15mm`), **`S6_RS_15mm_rawMar`** (только `v<0` между `>=p98` в 1D луче); **3-якорная анатомическая самокалибровка `[vAir, vSoft, vBone]`** (`hybrid_q_3anchor` / `modes_3anchor`).
 - **Жёсткие запреты соблюдены:** **`0` `MIP` / `max` / `peakMetalHu`, `0` `Z³` белой краски, `0` `closed2d`, `0` `CLAHE`, `0` `MUSICA`, `0` `unsharp`/bilateral, `0` фиксированных порогов `2250..2750`.**
 - **Факт гистограмм (`v10_ray_summary.json`, 6/6 томов, `S5_BL_15mm` `gt220Pct = 0%` везде):** `CT5 p50=78 p95=117` | `CT8 p50=66 p95=128` | `CT9 p50=85 p95=139` | `CT2 p50=91 p95=139` | `CT7 p50=34 p95=121` | `CT10 p50=96 p95=132` (`S1_RS_6mm`: `gt220Pct = 0..1.61%`, `S3_RS_15mm`: `0..0.11%`). Ждёт визуального осмотра/слепой оценки! **Замок AgentRouter (`DeepSeek 4.1` high) остаётся СТРОГО ЗАКРЫТ.**
+
+### 13.6. Два доказанных прод/рендер-бага, найденных владельцем (`2026-12-28 22:50+04`)
+
+> **Визуальный вердикт владельца (`2026-12-28 22:50+04`):** `CT8` и `CT2` в `V10-RAY R1 (S1 6mm / S2 10mm)` подтверждены вменяемыми (*«на первых 2 скринах вменяемо»*, *«есть прорыв»*).
+
+1. **🔴 P0 PROD DICOM BUG #1 — заворот `raw & 0x3FFF` (`raw % 16384`) на `CT5` (`FONA XPan 3D`):**
+   - **Метаданные `CT5`:** `BitsAllocated = 16`, `BitsStored = 14`, `HighBit = 13`, `PixelRepresentation = 0`, `slope = 1`, `intercept = -1024`, `kVp = 61`, `mA = 6`, `overlays = 0`.
+   - **Факт по вокселям:** в 50 срезах **`24,089` вокселей** (на `I0000274.dcm` — `1,205` вокселей, `max = 29823`!) имеют гладкие реальные `uint16` значения `16384..29823` (например, `(357,59)`: `15431→15990→16507→17307→18400`).
+   - **Корень бага:** формула `mask = bitsStored < 16 ? (1 << bitsStored) - 1 : 0xffff` (`0x3FFF = 16383`) без проверки реального отсутствия overlay-битов заворачивала значения `16384..29823` по модулю `16384` в `0..13439` (`-1024..+12415`). Из-за этого пломбы и гуттаперча `#14/#15/#24/#26/#46/#47` превращались в **чёрные полые дыры внутри белой корки `16383`**, которые 5 раундов ошибочно списывали на «FBP photon starvation» (`rawNegMAR = 38,698`).
+   - **Точные файлы и строки (проверено `batch_search` + `read_file`):**
+     * `apps/web/src/components/radiology/dicomSliceHeaderParser.ts:158-159,657,667,685`
+     * `apps/web/src/components/radiology/dicomMultiFrameLoader.ts:278,317,498`
+     * `apps/web/src/components/radiology/dicomProgressiveLod.ts:49,88`
+     * `apps/web/src/components/radiology/mpr/sliceWorker/cbctWorkerDicomHandlers.ts:9,36,63,100`
+     * `apps/web/src/components/radiology/mpr/workerBridge/syncFallbackReslice.ts:146,215,271,310`
+     * `apps/web/src/components/radiology/mpr/useCbctDicomLoader.ts:625`
+     * `scratch/render_cbct_ablation_v8_sharp_roots.ts:211`
+   - **Контроль по остальным 8 сканам:** на `CT2,3,4,6,7,8,9,10` — `BitsStored = 16`, `gtMaxBS = 0`, `overlays = 0`.
+   - **Требуемый фикс:** не применять слепую маску `(1 << bitsStored) - 1`, когда в DICOM нет high-bit overlay (`overlays = 0` / гладкий хвост значений `>= 1 << bitsStored`), а использовать полное `uint16` значение со знаком/калибровкой по `PixelRepresentation` + регресс-тест на гладкий `uint16` пик `15431..29823` при `BA=16, BS=14, PR=0`.
+2. **🟠 P1 BUG #2 — горизонтальное растяжение `CT9` в `2.35×` и полных челюстей в `1.23–1.37×` (`V10-RAY R2`):**
+   - `scratch/run_cbct_v10_ray_r2.ts:561` проверял несуществующие строки `arch.anatomicalSpan === "hemi_jaw_left" || arch.anatomicalSpan === "hemi_jaw_right"` вместо реального enum **`"hemi_left" / "hemi_right"`** (`packages/shared/src/radiology/cbctFovTaxonomy.ts:47-48,336,346,352`) → `CT9` (`48.3 мм`) рисовался в `1536×960` (`mmPerPxX = 0.0314` vs `mmPerPxY = 0.0740` = **`2.35×`** растяжение!).
+   - `scratch/run_cbct_v10_ray_r2.ts:563` использовал `arcEstMm = arcMm + 32` вместо фактического `totalArcLengthMm` в `buildBaseGeometry` → `1.23–1.37×` stretch на `CT5/CT8/CT2/CT7/CT10`.
+   - `scratch/run_cbct_v10_ray_r2.ts:443` использовал `fit: "fill"` на сетках `2×3`.
+   - **Фикс:** истинный `1:1 мм` изотропный шаг (`mmPerPx = heightMm / outH; outW = Math.round(totalArcLengthMm / mmPerPx)`) + `fit: "contain"` везде.
