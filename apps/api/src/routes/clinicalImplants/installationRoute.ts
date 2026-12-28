@@ -210,6 +210,22 @@ function buildToothSpecsToProcess(
 	return uniqueTeeth.map((toothNum) => resolveSingleToothSpec(input, toothNum));
 }
 
+class ImplantInstallationHttpError extends Error {
+	readonly statusCode: number;
+	readonly errorCode: string;
+	readonly details?: unknown;
+
+	constructor(statusCode: number, errorCode: string, message: string, details?: unknown) {
+		super(message);
+		this.name = "ImplantInstallationHttpError";
+		this.statusCode = statusCode;
+		this.errorCode = errorCode;
+		if (details !== undefined) {
+			this.details = details;
+		}
+	}
+}
+
 export function registerInstallationRoute(app: FastifyInstance) {
 	const registerRoute = (path: string) => {
 		defineTenantMutation(app, {
@@ -221,6 +237,17 @@ export function registerInstallationRoute(app: FastifyInstance) {
 				permissionDeniedPermission: "clinical.implants.write",
 			},
 			idempotency: "required_header",
+			onHandlerError: async (err, reply) => {
+				if (err instanceof ImplantInstallationHttpError) {
+					await reply.code(err.statusCode).send({
+						error: err.errorCode,
+						message: err.message,
+						...(err.details !== undefined ? { details: err.details } : {}),
+					});
+					return true;
+				}
+				return false;
+			},
 			execute: async ({ tx, principal, organizationId: orgId, request, reply }) => {
 				const evalAccess = evaluateClinicalAccess(principal.role ?? null, {
 					clinicalRole: principal.clinicalRole ?? null,
@@ -265,22 +292,22 @@ export function registerInstallationRoute(app: FastifyInstance) {
 				// [SEV-1] Анатомический гейт: блокировка имплантации в молочные зубы (FDI 51–85)
 				for (const toothNum of targetTeeth) {
 					if (toothNum >= 51 && toothNum <= 85) {
-						reply.code(422);
-						return {
-							error: "DeciduousToothImplantForbidden",
-							message: `Установка дентального имплантата в область молочного зуба (#${toothNum}) категорически запрещена анатомическим протоколом`,
-						};
+						throw new ImplantInstallationHttpError(
+							422,
+							"DeciduousToothImplantForbidden",
+							`Установка дентального имплантата в область молочного зуба (#${toothNum}) категорически запрещена анатомическим протоколом`,
+						);
 					}
 				}
 
 				const parsed = createImplantInstallationSchema.safeParse(rawBody);
 				if (!parsed.success) {
-					reply.code(400);
-					return {
-						error: "ImplantInstallationValidationError",
-						message: "Некорректные параметры протокола установки имплантата.",
-						details: parsed.error.format(),
-					};
+					throw new ImplantInstallationHttpError(
+						400,
+						"ImplantInstallationValidationError",
+						"Некорректные параметры протокола установки имплантата.",
+						parsed.error.format(),
+					);
 				}
 				const input = parsed.data;
 				let specsToProcess: ResolvedImplantInstallationInput[];
@@ -288,21 +315,21 @@ export function registerInstallationRoute(app: FastifyInstance) {
 					specsToProcess = buildToothSpecsToProcess(input, targetTeeth);
 				} catch (specErr) {
 					if (specErr instanceof Error && specErr.message === "IMPLANT_BRAND_REQUIRED") {
-						reply.code(400);
-						return {
-							error: "ImplantInstallationValidationError",
-							message: "Укажите систему (бренд) имплантата (implantBrand).",
-						};
+						throw new ImplantInstallationHttpError(
+							400,
+							"ImplantInstallationValidationError",
+							"Укажите систему (бренд) имплантата (implantBrand).",
+						);
 					}
 					throw specErr;
 				}
 				const firstSpec = specsToProcess[0];
 				if (!firstSpec) {
-					reply.code(400);
-					return {
-						error: "ImplantInstallationValidationError",
-						message: "Не указан ни один зуб для установки имплантата.",
-					};
+					throw new ImplantInstallationHttpError(
+						400,
+						"ImplantInstallationValidationError",
+						"Не указан ни один зуб для установки имплантата.",
+					);
 				}
 				const teethToProcess = specsToProcess.map((s) => s.toothNumberFdi);
 				const targetPatientId = input.patientId;
@@ -332,11 +359,11 @@ export function registerInstallationRoute(app: FastifyInstance) {
 					.limit(1);
 
 				if (!patient) {
-					reply.code(404);
-					return {
-						error: "PatientNotFound",
-						message: "Пациент не найден в вашей клинике.",
-					};
+					throw new ImplantInstallationHttpError(
+						404,
+						"PatientNotFound",
+						"Пациент не найден в вашей клинике.",
+					);
 				}
 
 				let existingVisitObjectiveStatus: string | null = null;
@@ -353,11 +380,11 @@ export function registerInstallationRoute(app: FastifyInstance) {
 						)
 						.limit(1);
 					if (!visitScope) {
-						reply.code(404);
-						return {
-							error: "VisitNotFound",
-							message: "Указанный приём не найден у этого пациента.",
-						};
+						throw new ImplantInstallationHttpError(
+							404,
+							"VisitNotFound",
+							"Указанный приём не найден у этого пациента.",
+						);
 					}
 					existingVisitObjectiveStatus = visitScope.objectiveStatus ?? null;
 				}

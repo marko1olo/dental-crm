@@ -53,22 +53,22 @@ export async function registerFraudAuditRoutes(
 		},
 		idempotency: "required_header",
 		bodySchema: runFraudAuditScanBodySchema,
-		handler: async ({ tx, organizationId, body, reply }) => {
-			try {
-				const scan = await runFraudAuditScanInTx(tx, organizationId, body);
-				return reply.code(200).send({
-					ok: true,
-					...scan,
+		onHandlerError: async (err, reply) => {
+			if (err instanceof FraudAuditDomainError) {
+				await reply.code(err.statusCode).send({
+					error: err.code,
+					message: err.message,
 				});
-			} catch (err: unknown) {
-				if (err instanceof FraudAuditDomainError) {
-					return reply.code(err.statusCode).send({
-						error: err.code,
-						message: err.message,
-					});
-				}
-				throw err;
+				return true;
 			}
+			return false;
+		},
+		handler: async ({ tx, organizationId, body, reply }) => {
+			const scan = await runFraudAuditScanInTx(tx, organizationId, body);
+			return reply.code(200).send({
+				ok: true,
+				...scan,
+			});
 		},
 	});
 

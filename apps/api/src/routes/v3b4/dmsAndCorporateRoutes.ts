@@ -276,6 +276,20 @@ export async function registerDmsAndCorporateRoutes(
 		},
 	});
 
+	const handleCorporateError = async (
+		error: unknown,
+		reply: { code: (status: number) => { send: (payload: unknown) => unknown } },
+	): Promise<boolean> => {
+		if (error instanceof CorporateContractDomainError) {
+			await reply.code(error.statusCode).send({
+				error: error.errorCode,
+				message: error.message,
+			});
+			return true;
+		}
+		return false;
+	};
+
 	defineTenantMutation(app, {
 		method: "POST",
 		path: "/api/corporate-contracts",
@@ -285,22 +299,15 @@ export async function registerDmsAndCorporateRoutes(
 		},
 		idempotency: "optional_header",
 		bodySchema: createCorporateContractSchema,
+		onHandlerError: handleCorporateError,
 		handler: async ({ tx, organizationId, body, reply }) => {
-			try {
-				const result = await createCorporateContractInTx(
-					tx,
-					organizationId,
-					body,
-				);
-				reply.code(201);
-				return result;
-			} catch (error) {
-				if (error instanceof CorporateContractDomainError) {
-					reply.code(error.statusCode);
-					return { error: error.errorCode, message: error.message };
-				}
-				throw error;
-			}
+			const result = await createCorporateContractInTx(
+				tx,
+				organizationId,
+				body,
+			);
+			reply.code(201);
+			return result;
 		},
 	});
 
@@ -314,23 +321,16 @@ export async function registerDmsAndCorporateRoutes(
 		idempotency: "optional_header",
 		paramsSchema: contractIdParamsSchema,
 		bodySchema: addCorporateContractMemberSchema,
+		onHandlerError: handleCorporateError,
 		handler: async ({ tx, organizationId, params, body, reply }) => {
-			try {
-				const member = await addCorporateContractMemberInTx(
-					tx,
-					organizationId,
-					params.id,
-					body,
-				);
-				reply.code(201);
-				return { member };
-			} catch (error) {
-				if (error instanceof CorporateContractDomainError) {
-					reply.code(error.statusCode);
-					return { error: error.errorCode, message: error.message };
-				}
-				throw error;
-			}
+			const member = await addCorporateContractMemberInTx(
+				tx,
+				organizationId,
+				params.id,
+				body,
+			);
+			reply.code(201);
+			return { member };
 		},
 	});
 
@@ -344,22 +344,14 @@ export async function registerDmsAndCorporateRoutes(
 		idempotency: "optional_header",
 		paramsSchema: contractIdParamsSchema,
 		bodySchema: settleCorporateCopaySchema,
-		handler: async ({ tx, principal, organizationId, params, body, reply }) => {
-			try {
-				return await settleCorporateCopayInTx(tx, {
-					organizationId,
-					contractId: params.id,
-					operatorUserId: principal.userId,
-					input: body,
-				});
-			} catch (error) {
-				if (error instanceof CorporateContractDomainError) {
-					reply.code(error.statusCode);
-					return { error: error.errorCode, message: error.message };
-				}
-				throw error;
-			}
-		},
+		onHandlerError: handleCorporateError,
+		handler: async ({ tx, principal, organizationId, params, body }) =>
+			settleCorporateCopayInTx(tx, {
+				organizationId,
+				contractId: params.id,
+				operatorUserId: principal.userId,
+				input: body,
+			}),
 	});
 
 	defineTenantMutation(app, {
@@ -372,21 +364,13 @@ export async function registerDmsAndCorporateRoutes(
 		idempotency: "optional_header",
 		paramsSchema: contractIdParamsSchema,
 		bodySchema: generateCorporateMonthlyActSchema,
-		handler: async ({ tx, organizationId, params, body, reply }) => {
-			try {
-				return await generateCorporateMonthlyActInTx(
-					tx,
-					organizationId,
-					params.id,
-					body,
-				);
-			} catch (error) {
-				if (error instanceof CorporateContractDomainError) {
-					reply.code(error.statusCode);
-					return { error: error.errorCode, message: error.message };
-				}
-				throw error;
-			}
-		},
+		onHandlerError: handleCorporateError,
+		handler: async ({ tx, organizationId, params, body }) =>
+			generateCorporateMonthlyActInTx(
+				tx,
+				organizationId,
+				params.id,
+				body,
+			),
 	});
 }

@@ -25,6 +25,25 @@ export function registerFamilyWalletOperationsRoutes(app: FastifyInstance) {
 		permission: "finance.write",
 		authOptions: { requireStaffToken: true },
 		idempotency: "domain_managed",
+		onHandlerError: async (err, reply) => {
+			const rawStatusCode =
+				typeof err === "object" && err !== null ? Reflect.get(err, "statusCode") : undefined;
+			const statusCode =
+				err instanceof FamilyWalletError
+					? err.statusCode
+					: typeof rawStatusCode === "number" && rawStatusCode >= 400 && rawStatusCode < 500
+						? rawStatusCode
+						: null;
+			if (statusCode === null) {
+				return false;
+			}
+			const message = err instanceof Error ? err.message : "Не удалось пополнить семейный счёт";
+			await reply.code(statusCode).send({
+				error: statusCode === 404 ? "NotFound" : statusCode === 409 ? "IdempotencyConflict" : "TopupFailed",
+				message,
+			});
+			return true;
+		},
 		handler: async ({ tx, request: req, reply }) => {
 			const organizationId = await requireResolvedStaffOrAdminOrganizationId(req, reply, "family wallet topup");
 			if (!organizationId) return;
@@ -40,36 +59,20 @@ export function registerFamilyWalletOperationsRoutes(app: FastifyInstance) {
 				return reply.code(400).send({ error: "ValidationError", message: "Ключ операции обязателен для предотвращения повторного пополнения." });
 			}
 
-			try {
-				const result = await familyWalletService.topup({
-					organizationId, familyGroupId: parsed.data.familyGroupId, patientId: parsed.data.patientId,
-					amountRub: parsed.data.amountRub, amountKopecks: parsed.data.amountKopecks, method: parsed.data.method, clientMutationId: mutationId, notes: parsed.data.comment,
-				}, tx);
-				const payload = {
-					payment: result.payment,
-					newBalance: kopecksToNumericString(
-						result.newBalanceKopecks !== undefined
-							? Number(result.newBalanceKopecks)
-							: rublesToKopecks(result.newBalanceRub),
-					),
-					duplicate: result.duplicate,
-				};
-				return { success: true, data: payload, ...payload };
-			} catch (err: unknown) {
-				const rawStatusCode =
-					typeof err === "object" && err !== null ? Reflect.get(err, "statusCode") : undefined;
-				const statusCode =
-					typeof rawStatusCode === "number"
-						? rawStatusCode
-						: err instanceof FamilyWalletError
-							? err.statusCode
-							: 500;
-				const message = err instanceof Error ? err.message : "Не удалось пополнить семейный счёт";
-				return reply.code(statusCode).send({
-					error: statusCode === 404 ? "NotFound" : statusCode === 409 ? "IdempotencyConflict" : "TopupFailed",
-					message,
-				});
-			}
+			const result = await familyWalletService.topup({
+				organizationId, familyGroupId: parsed.data.familyGroupId, patientId: parsed.data.patientId,
+				amountRub: parsed.data.amountRub, amountKopecks: parsed.data.amountKopecks, method: parsed.data.method, clientMutationId: mutationId, notes: parsed.data.comment,
+			}, tx);
+			const payload = {
+				payment: result.payment,
+				newBalance: kopecksToNumericString(
+					result.newBalanceKopecks !== undefined
+						? Number(result.newBalanceKopecks)
+						: rublesToKopecks(result.newBalanceRub),
+				),
+				duplicate: result.duplicate,
+			};
+			return { success: true, data: payload, ...payload };
 		},
 	});
 }

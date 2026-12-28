@@ -41,6 +41,20 @@ const validateCertificateBodySchema = z
 	})
 	.strict();
 
+class CertificateIssueValidationError extends Error {
+	readonly statusCode: number;
+	readonly errors?: unknown;
+
+	constructor(statusCode: number, message: string, errors?: unknown) {
+		super(message);
+		this.name = "CertificateIssueValidationError";
+		this.statusCode = statusCode;
+		if (errors !== undefined) {
+			this.errors = errors;
+		}
+	}
+}
+
 export async function registerLoyaltyCertificateRoutes(app: FastifyInstance) {
 	/**
 	 * Выпуск нового подарочного сертификата клиники (16-значный Luhn-серийный номер)
@@ -52,6 +66,23 @@ export async function registerLoyaltyCertificateRoutes(app: FastifyInstance) {
 		permission: LOYALTY_WRITE_PERMISSION,
 		authOptions: LOYALTY_AUTH,
 		idempotency: "optional_header",
+		onHandlerError: async (err, reply) => {
+			if (err instanceof CertificateIssuanceError) {
+				await reply.status(err.statusCode).send({
+					error: err.code,
+					message: err.message,
+				});
+				return true;
+			}
+			if (err instanceof CertificateIssueValidationError) {
+				await reply.status(err.statusCode).send({
+					message: err.message,
+					...(err.errors !== undefined ? { errors: err.errors } : {}),
+				});
+				return true;
+			}
+			return false;
+		},
 		execute: async ({ organizationId: orgId, tx, request, reply }) => {
 			const idempotencyKey = extractIdempotencyKey(request);
 			if (idempotencyKey && !isValidUuid(idempotencyKey)) {
@@ -63,26 +94,16 @@ export async function registerLoyaltyCertificateRoutes(app: FastifyInstance) {
 
 			const parsed = issueCertificateSchema.safeParse(request.body);
 			if (!parsed.success) {
-				return reply.status(400).send({
-					message: "Некорректные параметры выпуска сертификата",
-					errors: parsed.error.format(),
-				});
+				throw new CertificateIssueValidationError(
+					400,
+					"Некорректные параметры выпуска сертификата",
+					parsed.error.format(),
+				);
 			}
 
-			let certDto;
-			try {
-				certDto = await executeIssueGiftCertificate(orgId, parsed.data, idempotencyKey, tx);
-			} catch (err) {
-				if (err instanceof CertificateIssuanceError) {
-					return reply.status(err.statusCode).send({
-						error: err.code,
-						message: err.message,
-					});
-				}
-				throw err;
-			}
+			const certDto = await executeIssueGiftCertificate(orgId, parsed.data, idempotencyKey, tx);
 			if (!certDto) {
-				return reply.status(500).send({ message: "Не удалось выпустить сертификат" });
+				throw new CertificateIssueValidationError(500, "Не удалось выпустить сертификат");
 			}
 
 			if (idempotencyKey && certDto.replayed) {

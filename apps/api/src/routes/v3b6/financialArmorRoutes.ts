@@ -38,6 +38,18 @@ const acquiringItemParamsSchema = z
 	})
 	.strict();
 
+class AcquiringReconcileHttpError extends Error {
+	readonly statusCode: number;
+	readonly errorCode: string;
+
+	constructor(statusCode: number, errorCode: string, message: string) {
+		super(message);
+		this.name = "AcquiringReconcileHttpError";
+		this.statusCode = statusCode;
+		this.errorCode = errorCode;
+	}
+}
+
 export async function registerFinancialArmorRoutes(
 	app: FastifyInstance,
 ): Promise<void> {
@@ -140,18 +152,28 @@ export async function registerFinancialArmorRoutes(
 		bodyLimit: 4 * 1024 * 1024,
 		paramsSchema: shiftIdParamsSchema,
 		bodySchema: acquiringReconcileBodySchema,
+		onHandlerError: async (err, reply) => {
+			if (err instanceof AcquiringReconcileHttpError) {
+				await reply.code(err.statusCode).send({
+					error: err.errorCode,
+					message: err.message,
+				});
+				return true;
+			}
+			return false;
+		},
 		handler: async ({ organizationId, params, body, tx, reply }) => {
 			let parsedInput: ReturnType<typeof parseAcquiringReconcileInputOutsideTx>;
 			try {
 				parsedInput = parseAcquiringReconcileInputOutsideTx(body);
 			} catch (err: unknown) {
-				return reply.code(400).send({
-					error: "InvalidAcquiringRegistryPayload",
-					message:
-						err instanceof Error
-							? err.message
-							: "Не удалось разобрать реестр терминала.",
-				});
+				throw new AcquiringReconcileHttpError(
+					400,
+					"InvalidAcquiringRegistryPayload",
+					err instanceof Error
+						? err.message
+						: "Не удалось разобрать реестр терминала.",
+				);
 			}
 
 			const result = await persistAcquiringReconciliationInTx(
@@ -165,10 +187,11 @@ export async function registerFinancialArmorRoutes(
 			);
 
 			if (!result.ok) {
-				return reply.code(result.statusCode).send({
-					error: result.error,
-					message: result.message,
-				});
+				throw new AcquiringReconcileHttpError(
+					result.statusCode,
+					result.error,
+					result.message,
+				);
 			}
 
 			return reply.code(201).send({

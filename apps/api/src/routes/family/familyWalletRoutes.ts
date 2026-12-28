@@ -98,6 +98,25 @@ export function registerFamilyWalletRoutes(app: FastifyInstance) {
 		permission: "finance.write",
 		authOptions: { requireStaffToken: true },
 		idempotency: "domain_managed",
+		onHandlerError: async (err, reply) => {
+			const statusCodeRaw =
+				typeof err === "object" && err !== null ? Reflect.get(err, "statusCode") : undefined;
+			const statusCode =
+				err instanceof FamilyWalletError
+					? err.statusCode
+					: typeof statusCodeRaw === "number" && statusCodeRaw >= 400 && statusCodeRaw < 500
+						? statusCodeRaw
+						: null;
+			if (statusCode === null) {
+				return false;
+			}
+			const message = err instanceof Error ? err.message : "Internal Server Error";
+			await reply.code(statusCode).send({
+				error: statusCode === 402 ? "InsufficientFunds" : statusCode === 403 ? "Forbidden" : statusCode === 409 ? "IdempotencyConflict" : statusCode === 404 ? "NotFound" : "PaymentFailed",
+				message,
+			});
+			return true;
+		},
 		handler: async ({ tx, request: req, reply }) => {
 			const organizationId = await requireResolvedStaffOrAdminOrganizationId(req, reply, "family finance payment");
 			if (!organizationId) return;
@@ -120,48 +139,32 @@ export function registerFamilyWalletRoutes(app: FastifyInstance) {
 				});
 			}
 
-			try {
-				const result = await familyWalletService.debit({
-					organizationId,
-					familyGroupId: payParsed.data.familyGroupId,
-					patientId: payParsed.data.patientId,
-					payerPatientId: payParsed.data.payerPatientId,
-					amountRub: payParsed.data.amountRub,
-					amountKopecks: payParsed.data.amountKopecks,
-					serviceId: payParsed.data.serviceId,
-					catalogItemId: payParsed.data.catalogItemId,
-					discountRub: payParsed.data.discountRub,
-					discountPercent: payParsed.data.discountPercent,
-					clientMutationId: mutationId,
-					documentId: payParsed.data.documentId,
-					visitId: payParsed.data.visitId,
-				}, tx);
+			const result = await familyWalletService.debit({
+				organizationId,
+				familyGroupId: payParsed.data.familyGroupId,
+				patientId: payParsed.data.patientId,
+				payerPatientId: payParsed.data.payerPatientId,
+				amountRub: payParsed.data.amountRub,
+				amountKopecks: payParsed.data.amountKopecks,
+				serviceId: payParsed.data.serviceId,
+				catalogItemId: payParsed.data.catalogItemId,
+				discountRub: payParsed.data.discountRub,
+				discountPercent: payParsed.data.discountPercent,
+				clientMutationId: mutationId,
+				documentId: payParsed.data.documentId,
+				visitId: payParsed.data.visitId,
+			}, tx);
 
-				const finalBalKop =
-					result.newBalanceKopecks != null
-						? Number(result.newBalanceKopecks)
-						: parseKopecks(result.newBalanceRub);
-				const payPayload = {
-					payment: result.payment,
-					newBalance: kopecksToNumericString(finalBalKop),
-					duplicate: result.duplicate,
-				};
-				return { success: true, data: payPayload, ...payPayload };
-			} catch (err: unknown) {
-				const statusCodeRaw =
-					typeof err === "object" && err !== null ? Reflect.get(err, "statusCode") : undefined;
-				const statusCode =
-					typeof statusCodeRaw === "number"
-						? statusCodeRaw
-						: err instanceof FamilyWalletError
-							? err.statusCode
-							: 500;
-				const message = err instanceof Error ? err.message : "Internal Server Error";
-				return reply.code(statusCode).send({
-					error: statusCode === 402 ? "InsufficientFunds" : statusCode === 403 ? "Forbidden" : statusCode === 409 ? "IdempotencyConflict" : statusCode === 404 ? "NotFound" : "PaymentFailed",
-					message,
-				});
-			}
+			const finalBalKop =
+				result.newBalanceKopecks != null
+					? Number(result.newBalanceKopecks)
+					: parseKopecks(result.newBalanceRub);
+			const payPayload = {
+				payment: result.payment,
+				newBalance: kopecksToNumericString(finalBalKop),
+				duplicate: result.duplicate,
+			};
+			return { success: true, data: payPayload, ...payPayload };
 		},
 	});
 

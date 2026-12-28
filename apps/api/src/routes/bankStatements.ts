@@ -126,6 +126,22 @@ const BANK_AUTH_OPTIONS = {
 	requireStaffToken: true,
 } as const;
 
+class BankStatementUploadError extends Error {
+	readonly statusCode: number;
+	readonly errorCode: string;
+	readonly details?: unknown;
+
+	constructor(statusCode: number, errorCode: string, message: string, details?: unknown) {
+		super(message);
+		this.name = "BankStatementUploadError";
+		this.statusCode = statusCode;
+		this.errorCode = errorCode;
+		if (details !== undefined) {
+			this.details = details;
+		}
+	}
+}
+
 export const registerBankStatementsRoutes: FastifyPluginAsync = async (server) => {
 	const registerUpload = (path: string) => {
 		defineTenantMutation(server, {
@@ -134,17 +150,29 @@ export const registerBankStatementsRoutes: FastifyPluginAsync = async (server) =
 			permission: "finance.write",
 			authOptions: BANK_AUTH_OPTIONS,
 			idempotency: "required_header",
+			onHandlerError: async (err, reply) => {
+				if (err instanceof BankStatementUploadError) {
+					await reply.status(err.statusCode).send({
+						error: err.errorCode,
+						message: err.message,
+						...(err.details !== undefined ? { details: err.details } : {}),
+					});
+					return true;
+				}
+				return false;
+			},
 			execute: async ({ tx, principal, request, reply }) => {
 				const organizationId = principal.organizationId;
 				const userId = principal.userId || "";
 
 				const parsed = uploadBankStatementSchema.safeParse(request.body);
 				if (!parsed.success) {
-					return reply.status(400).send({
-						error: "ValidationError",
-						message: "Некорректные данные запроса выписки 1С.",
-						details: parsed.error.issues,
-					});
+					throw new BankStatementUploadError(
+						400,
+						"ValidationError",
+						"Некорректные данные запроса выписки 1С.",
+						parsed.error.issues,
+					);
 				}
 
 				if (parsed.data.organizationId && parsed.data.organizationId !== organizationId) {
@@ -183,10 +211,7 @@ export const registerBankStatementsRoutes: FastifyPluginAsync = async (server) =
 				} catch (err: unknown) {
 					const msg =
 						err instanceof Error ? err.message : "Ошибка синтаксического разбора файла выписки 1С";
-					return reply.status(400).send({
-						error: "InvalidBankStatement",
-						message: msg,
-					});
+					throw new BankStatementUploadError(400, "InvalidBankStatement", msg);
 				}
 
 				await tx.execute(

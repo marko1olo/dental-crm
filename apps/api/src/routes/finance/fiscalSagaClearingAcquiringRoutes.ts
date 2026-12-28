@@ -202,23 +202,23 @@ export function registerW18FiscalClearingRoutes(app: FastifyInstance): void {
 		path: "/api/v1/finance/clearing/entries",
 		permission: "finance.write",
 		bodySchema: w18CreateClearingChainRequestSchema,
-		handler: async ({ tx, organizationId, idempotencyKey, body, reply }) => {
-			try {
-				const created = await createInterbranchClearingChainInTx(tx, {
-					organizationId,
-					input: body,
-					idempotencyKey,
+		onHandlerError: async (err, reply) => {
+			if (err instanceof ClearingDomainError) {
+				await reply.status(err.statusCode).send({
+					error: err.code,
+					message: err.message,
 				});
-				return reply.status(201).send(serializeBigIntsForJson(created));
-			} catch (err) {
-				if (err instanceof ClearingDomainError) {
-					return reply.status(err.statusCode).send({
-						error: err.code,
-						message: err.message,
-					});
-				}
-				throw err;
+				return true;
 			}
+			return false;
+		},
+		handler: async ({ tx, organizationId, idempotencyKey, body, reply }) => {
+			const created = await createInterbranchClearingChainInTx(tx, {
+				organizationId,
+				input: body,
+				idempotencyKey,
+			});
+			return reply.status(201).send(serializeBigIntsForJson(created));
 		},
 	});
 
@@ -228,23 +228,23 @@ export function registerW18FiscalClearingRoutes(app: FastifyInstance): void {
 		path: "/api/v1/finance/clearing/batches/settle",
 		permission: "finance.write",
 		bodySchema: w18SettleClearingBatchRequestSchema,
-		handler: async ({ tx, principal, organizationId, body, reply }) => {
-			try {
-				const batch = await settleMonthlyInterbranchBatchInTx(tx, {
-					organizationId,
-					userId: principal.userId,
-					input: body,
+		onHandlerError: async (err, reply) => {
+			if (err instanceof ClearingDomainError) {
+				await reply.status(err.statusCode).send({
+					error: err.code,
+					message: err.message,
 				});
-				return reply.status(201).send(serializeBigIntsForJson(batch));
-			} catch (err) {
-				if (err instanceof ClearingDomainError) {
-					return reply.status(err.statusCode).send({
-						error: err.code,
-						message: err.message,
-					});
-				}
-				throw err;
+				return true;
 			}
+			return false;
+		},
+		handler: async ({ tx, principal, organizationId, body, reply }) => {
+			const batch = await settleMonthlyInterbranchBatchInTx(tx, {
+				organizationId,
+				userId: principal.userId,
+				input: body,
+			});
+			return reply.status(201).send(serializeBigIntsForJson(batch));
 		},
 	});
 
