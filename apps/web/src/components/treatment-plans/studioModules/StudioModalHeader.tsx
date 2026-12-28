@@ -183,11 +183,16 @@ export const StudioModalHeaderActions: React.FC<
 					leftIcon={<Lock className="w-4 h-4 shrink-0" />}
 				>
 					<span>
-						{isPriceFrozen
-							? `До ${priceFrozenUntilLabel}`
-							: isPriceFreezeExpired
-								? "Срок истёк"
-								: "Фиксация цены"}
+						{isPriceFrozen ? (
+							`До ${priceFrozenUntilLabel}`
+						) : isPriceFreezeExpired ? (
+							"Срок истёк"
+						) : (
+							<>
+								<span className="hidden min-[1400px]:inline">Фиксация цены</span>
+								<span className="min-[1400px]:hidden">Фиксация</span>
+							</>
+						)}
 					</span>
 				</DenteButton>
 			)}
@@ -270,12 +275,12 @@ export const StudioModalHeaderActions: React.FC<
 						size="md"
 						loading={isSendingTelegram}
 						onClick={onSendTelegramFollowup}
-						className="!hidden xl:!inline-flex"
-						title="Отправить напоминание по плану в Telegram"
+						className="!hidden min-[1400px]:!inline-flex"
+						title="Отправить план пациенту в мессенджер"
 						data-testid="send-plan-telegram-followup-btn"
 						leftIcon={<Send className="w-4 h-4" />}
 					>
-						Telegram
+						Отправить
 					</DenteButton>
 				</>
 			)}
@@ -561,6 +566,7 @@ export const StudioModalHeader: React.FC<StudioModalHeaderProps> = ({
 	handleExportPdf,
 	onClose,
 }) => {
+	const cleanDoctorFullName = doctorFullName.replace(/^(доктор|д-р|врач|dr\.?|د\.?)\.?\s+/iu, "").trim();
 	return (
 		<>
 			<header className="tp-studio-header flex items-center justify-between gap-2 sm:gap-3 px-3 sm:px-6 py-0.5 sm:py-2 border-b border-[var(--line)] bg-[var(--paper-soft)] shrink-0 min-h-[44px] sm:min-h-[50px]">
@@ -577,10 +583,10 @@ export const StudioModalHeader: React.FC<StudioModalHeaderProps> = ({
 							<span className="font-semibold text-[var(--ink)] whitespace-nowrap">
 								{patientName || "Пациент не выбран"}
 							</span>
-							{doctorFullName && (
+							{cleanDoctorFullName && (
 								<>
 									<span className="hidden sm:inline">·</span>
-									<span className="hidden sm:inline truncate">{doctorFullName}</span>
+									<span className="hidden sm:inline truncate">{cleanDoctorFullName}</span>
 								</>
 							)}
 						</div>

@@ -251,7 +251,8 @@ describe("TreatmentPlanStudioModal & SSOT Architecture Invariants", () => {
 
 		assert.ok(html.includes("data-testid=\"treatment-plan-studio-modal\""));
 		assert.ok(html.includes("Соколова Ольга Дмитриевна"));
-		assert.ok(html.includes("Д-р Воронов М.С."));
+		assert.ok(html.includes("Воронов М.С."));
+		assert.equal(html.includes("Д-р Воронов М.С."), false, "Префикс «Д-р » снимается в шапке студии");
 	});
 
 	it("12. Ровно 1 Primary CTA кнопка #0d9488 на видимый экран (Мандат 8am)", () => {
@@ -264,7 +265,8 @@ describe("TreatmentPlanStudioModal & SSOT Architecture Invariants", () => {
 
 		assert.ok(html.includes("data-testid=\"approve-treatment-plan-btn\""));
 		assert.ok(html.includes("tp-primary-cta-btn"));
-		assert.ok(html.includes("Утвердить выбранный план"));
+		assert.ok(html.includes("Утвердить план"));
+		assert.equal(html.includes("Утвердить выбранный план"), false);
 	});
 
 	it("13. Ноль заблокированных кнопок (Мандат 8e: disabled кнопки запрещены)", () => {
@@ -370,12 +372,13 @@ describe("TreatmentPlanStudioModal & SSOT Architecture Invariants", () => {
 		);
 
 		assert.ok(html.includes("Кузнецова Анна Сергеевна"));
-		assert.ok(html.includes("Д-р Васильев И.П."));
+		assert.ok(html.includes("Васильев И.П."));
+		assert.equal(html.includes("Д-р Васильев И.П."), false, "Префикс «Д-р » снимается в шапке студии");
 		assert.ok(!html.includes("Смирнова Екатерина Васильевна"), "Захардкоженное демо-имя не должно подставляться");
 		assert.ok(!html.includes("Д-р Орлов А.В. (Главный врач)"), "Захардкоженное имя врача не должно подставляться");
 	});
 
-	it("20. Честный пустой стейт студии: отображение карточки «План лечения ещё не сформирован» и 3 кнопок старта", () => {
+	it("20. Честный пустой стейт студии: быстрый подбор и типовые сметы сверху, компактная карточка старта", () => {
 		const html = renderToString(
 			<TreatmentPlanStudioModal
 				isOpen={true}
@@ -387,10 +390,58 @@ describe("TreatmentPlanStudioModal & SSOT Architecture Invariants", () => {
 		);
 
 		assert.ok(html.includes("data-testid=\"treatment-plan-empty-state\""), "Должна быть карточка пустого стейта");
-		assert.ok(html.includes("План лечения ещё не сформирован"));
-		assert.ok(html.includes("data-testid=\"btn-generate-from-formula\""), "Кнопка «Сформировать из зубной формулы»");
-		assert.ok(html.includes("data-testid=\"btn-canonical-protocol\""), "Кнопка «Полный клинический протокол»");
+		assert.ok(html.includes("В плане пока нет процедур"));
+		assert.equal(html.includes("План лечения ещё не сформирован"), false);
+		assert.equal(html.includes("select-saved-treatment-plan"), false, "Нельзя показывать фантомный селект сохранённого плана на пустом плане");
+		assert.ok(html.includes("· пока пусто"), "Пустой план показывает спокойный суффикс без 0 ₽");
+		assert.equal(html.includes("0 процедур · Итого 0"), false, "Без фантомного 0 ₽ рядом с заголовком пустого плана");
+		assert.ok(html.includes("data-testid=\"btn-generate-from-formula\""), "Кнопка «Из зубной формулы»");
+		assert.ok(html.includes("data-testid=\"btn-canonical-protocol\""), "Кнопка «Полный курс»");
+		assert.ok(html.includes("Полный курс"));
+		assert.equal(html.includes("Кариес (K02)"), false, "Без МКБ-кодов в чипах типовых смет");
+		assert.equal(html.includes("Имплантация (K08)"), false, "Без некорректного K08 в чипе имплантации");
+		assert.ok(html.includes('data-testid="studio-footer-empty-hint"'));
+		assert.ok(html.includes("План пока пуст"));
+		assert.equal(html.includes("Выбранный вариант:"), false);
 		assert.ok(html.includes("data-testid=\"btn-add-procedure-empty\""), "Кнопка «Добавить процедуру»");
+
+		const synthIdx = html.indexOf('data-testid="three-tier-quick-synthesizer"');
+		const presetsIdx = html.indexOf("Типовые сметы:");
+		const emptyIdx = html.indexOf('data-testid="treatment-plan-empty-state"');
+		assert.ok(synthIdx >= 0 && emptyIdx > synthIdx, "Быстрый подбор 3 вариантов обязан стоять ВЫШЕ пустой карточки");
+		assert.ok(presetsIdx > synthIdx && emptyIdx > presetsIdx, "Типовые сметы обязаны стоять между подбором и пустой карточкой");
+
+		// Регресс PG18: план с 1 пустым этапом (items: [], totalRub: 0) обязан считаться пустым
+		const shellEmptyStage: TreatmentPlanStage[] = [
+			{
+				id: "stage-shell-empty",
+				stageNumber: 1,
+				stageKind: "stage_1_therapy",
+				title: "Терапевтическая санация",
+				subtitle: "Терапия",
+				clinicalGoal: "Санация полости рта",
+				totalRub: 0,
+				totalKopecks: 0,
+				estimatedVisits: 0,
+				estimatedWeeks: 1,
+				status: "draft",
+				items: [],
+			},
+		];
+		const shellHtml = renderToString(
+			<TreatmentPlanStudioModal
+				isOpen={true}
+				onClose={() => {}}
+				patientName="Пациент с пустым этапом"
+				doctorFullName="Д-р Тестов"
+				initialStages={shellEmptyStage}
+			/>,
+		);
+		const shellSynthIdx = shellHtml.indexOf('data-testid="three-tier-quick-synthesizer"');
+		const shellPresetsIdx = shellHtml.indexOf("Типовые сметы:");
+		const shellEmptyIdx = shellHtml.indexOf('data-testid="treatment-plan-empty-state"');
+		assert.ok(shellSynthIdx >= 0 && shellPresetsIdx > shellSynthIdx && shellEmptyIdx > shellPresetsIdx, "План с пустым этапом (items: [], 0 ₽) обязан показывать подбор и типовые сметы сверху");
+		assert.equal(shellHtml.includes('data-testid="treatment-3tier-comparison"'), false, "Нельзя рендерить большой 290px DenteEmptyState вместо компактной карточки старта");
 	});
 
 	it("21. Гидратация этапов через initialStages: рендеринг переданных этапов и сумм", () => {

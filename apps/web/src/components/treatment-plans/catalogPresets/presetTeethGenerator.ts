@@ -201,8 +201,8 @@ export function buildPresenterTiersFromTeeth(teeth?: readonly ToothData[] | unde
 	return [
 		{
 			tierId: "economy",
-			title: "Базовый (Эконом)",
-			subtitle: "Стандартная санация, металлокерамика Co-Cr, базовая имплантация",
+			title: "Эконом",
+			subtitle: "Базовая санация, металлокерамика и стандартный имплантат",
 			badge: "Эконом",
 			isRecommended: false,
 			totalRub: econTotalRub,
@@ -220,8 +220,8 @@ export function buildPresenterTiersFromTeeth(teeth?: readonly ToothData[] | unde
 		},
 		{
 			tierId: "optimum",
-			title: "Оптимальный",
-			subtitle: "Клинический золотой стандарт: нанокомпозит, микроскоп, диоксид циркония, SLA-имплантат",
+			title: "Оптимум",
+			subtitle: "Микроскоп, цирконий и имплантат с быстрым приживлением",
 			badge: "Рекомендуемый",
 			isRecommended: true,
 			totalRub: stdTotalRub,
@@ -240,7 +240,7 @@ export function buildPresenterTiersFromTeeth(teeth?: readonly ToothData[] | unde
 		{
 			tierId: "premium",
 			title: "Премиум",
-			subtitle: "Тотальная эстетика: прессованная безметалловая керамика, навигационная имплантация",
+			subtitle: "Безметалловая керамика и имплантация по 3D-шаблону",
 			badge: "Эстетика",
 			isRecommended: false,
 			totalRub: premTotalRub,

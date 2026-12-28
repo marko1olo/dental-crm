@@ -7,7 +7,7 @@ import React from "react";
 import { describe, it } from "node:test";
 import assert from "node:assert/strict";
 import { renderToString } from "react-dom/server";
-import { ThreeTierComparisonPanel, formatVisitsDurationRu } from "../threeTier";
+import { ThreeTierComparisonPanel, formatVisitsDurationRu, normalizeThreeTierComparisonInput } from "../threeTier";
 import { generate3TierPlanComparison } from "../treatmentPlanStagesEngine";
 import { sampleTiers3Tier } from "./helpers/threeTierTestHelpers";
 
@@ -27,7 +27,8 @@ describe("ThreeTierComparisonPanel — Unified SSOT View & Mobile Segmented Cont
 		const html = renderToString(<ThreeTierComparisonPanel {...baseProps} />);
 
 		assert.ok(html.includes("Рассрочка"));
-		assert.ok(html.includes("По этапам"));
+		assert.ok(html.includes("Этапами"));
+		assert.ok(html.includes("Этапы лечения"));
 		assert.ok(html.includes("Утвердить план"));
 		assert.ok(html.includes("sticky bottom-0"));
 		assert.ok(html.includes("tier-card-optimum"));
@@ -46,14 +47,34 @@ describe("ThreeTierComparisonPanel — Unified SSOT View & Mobile Segmented Cont
 		assert.ok(html.includes("tier-card-mobile-optimum"));
 	});
 
-	it("renders 3-tier materials headline, warranty, and messenger copy button", () => {
+	it("renders 3-tier materials headline, proper Russian warranty declension, mobile payment controls, and messenger copy button", () => {
 		const html = renderToString(<ThreeTierComparisonPanel {...baseProps} selectedTierId={"premium" as TreatmentPlanTierId} />);
 
 		assert.ok(html.includes("Эконом"));
 		assert.ok(html.includes("Оптимум"));
 		assert.ok(html.includes("Премиум"));
-		assert.ok(html.includes("Гарантия"));
+		assert.ok(html.includes("Гарантия 1 год"));
+		assert.ok(html.includes("Гарантия 3 года"));
+		assert.ok(html.includes("Гарантия: 10 лет / Пожизненная на имплантаты"));
+		assert.equal(html.includes("10 г."), false, "Warranty must NOT render abbreviated '10 г.' (looks like grams)");
+		assert.ok(html.includes("treatment-3tier-mobile-payment-controls"), "Mobile payment controls must be rendered below 1024px");
+		assert.ok(html.includes("12 мес."), "Installment select must match '12 мес.' formatting");
 		assert.ok(html.includes("data-testid=\"top-copy-messenger-btn\""));
+
+		const numericWarranty = normalizeThreeTierComparisonInput({
+			tiers: [1, 3, 10, 11, 21].map((years, idx) => ({
+				tierId: idx === 0 ? "economy" : idx === 1 ? "optimum" : "premium",
+				title: `Вариант ${years}`,
+				totalRub: 10000,
+				totalKopecks: 1000000,
+				warrantyYears: years,
+				stages: [],
+			})),
+		});
+		assert.deepEqual(
+			numericWarranty.map((t) => t.warrantyLabelRu),
+			["Гарантия 1 год", "Гарантия 3 года", "Гарантия 10 лет", "Гарантия 11 лет", "Гарантия 21 год"],
+		);
 	});
 
 	it("renders honest Empty State with 0 hardcoded totals when patient has no charted pathology in prod mode", () => {
@@ -96,5 +117,7 @@ describe("ThreeTierComparisonPanel — Unified SSOT View & Mobile Segmented Cont
 		assert.equal(formatVisitsDurationRu(21, "8 нед."), "21 визит · 8 нед.");
 		assert.equal(formatVisitsDurationRu(24, "9 нед."), "24 визита · 9 нед.");
 		assert.equal(formatVisitsDurationRu(-3, "1 нед."), "0 визитов · 1 нед.");
+		assert.equal(formatVisitsDurationRu(3, ""), "3 визита");
+		assert.equal(formatVisitsDurationRu(3, "по плану"), "3 визита");
 	});
 });

@@ -139,7 +139,7 @@ export const StudioHeaderMoreMenu: React.FC<StudioHeaderMoreMenuProps> = ({
 	}, [isMoreOpen, moreMenuId, updateMoreMenuPos]);
 
 	const moreTriggerVisibilityClass = onSendTelegramFollowup
-		? "xl:!hidden"
+		? "min-[1400px]:!hidden"
 		: onOpenSignature
 			? "lg:!hidden"
 			: "sm:!hidden";
@@ -223,10 +223,10 @@ export const StudioHeaderMoreMenu: React.FC<StudioHeaderMoreMenuProps> = ({
 							onSendTelegramFollowup();
 						}}
 						data-testid="studio-more-telegram-plan-btn"
-						className="xl:!hidden !w-full !justify-start min-h-[44px] px-3 py-2 text-sm font-medium text-[var(--ink)]"
+						className="min-[1400px]:!hidden !w-full !justify-start min-h-[44px] px-3 py-2 text-sm font-medium text-[var(--ink)]"
 						leftIcon={<Send className="w-4 h-4 shrink-0 text-[var(--ink-muted)]" />}
 					>
-						Отправить в Telegram
+						Отправить пациенту
 					</DenteButton>
 				) : null}
 			</div>

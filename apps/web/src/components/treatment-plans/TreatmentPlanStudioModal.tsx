@@ -13,7 +13,7 @@ import React, { useEffect, useRef, useState } from "react";
 import {
 	BarChart3, Package, UserCheck,
 	ShieldCheck, Camera, Save, CreditCard, AlertCircle,
-	CheckCircle2, ChevronRight, FileText, Presentation,
+	CheckCircle2, FileText, Presentation,
 } from "lucide-react";
 import { ClinicBrandingProvider, useClinicBranding } from "../../providers/ClinicBrandingProvider";
 import { PatientShowcaseStudio } from "../../features/treatment-plans/showcase";
@@ -282,6 +282,7 @@ export const TreatmentPlanStudioModal: React.FC<TreatmentPlanStudioModalProps> =
 		);
 	}
 
+	const cleanDoctorFullName = doctorFullName.replace(/^(доктор|д-р|врач|dr\.?|د\.?)\.?\s+/iu, "").trim();
 	const modalContent = (
 		<ResponsiveModalSurface
 			open={isOpen}
@@ -291,7 +292,7 @@ export const TreatmentPlanStudioModal: React.FC<TreatmentPlanStudioModalProps> =
 			testId="treatment-plan-studio-modal"
 			title="Комплексный план лечения"
 			mobileTitle="План лечения"
-			subtitle={doctorFullName ? `${patientName || "Пациент не выбран"} · ${doctorFullName}` : (patientName || "Пациент не выбран")}
+			subtitle={cleanDoctorFullName ? `${patientName || "Пациент не выбран"} · ${cleanDoctorFullName}` : (patientName || "Пациент не выбран")}
 			hideSubtitleOnMobile
 			inlineMobileHeaderActions
 			headerActions={
@@ -315,6 +316,12 @@ export const TreatmentPlanStudioModal: React.FC<TreatmentPlanStudioModalProps> =
 				<StudioModalFooter
 					sanitizedActiveTitle={sanitizedActiveTitle}
 					activeTierTotalRub={activeTier.totalRub}
+					hasItems={
+						activeTier.stages.some((s) => (s.items?.length ?? 0) > 0) ||
+						activeTier.totalRub > 0 ||
+						computedTiers.some((t) => (t.totalKopecks ?? 0) > 0 || t.totalRub > 0) ||
+						Boolean(synthesized3TierPlan)
+					}
 					handleSaveDraft={handleSaveDraft}
 					handleApprove={handleApprove}
 					isCompactMobile={isCompactMobileFooter}
@@ -347,15 +354,20 @@ export const TreatmentPlanStudioModal: React.FC<TreatmentPlanStudioModalProps> =
 					hasSavedServerPlan={hasSavedServerPlan}
 				/>
 
-				{/* 1.1. Вкладки студии: единая однострочная прокручиваемая полоса с мягким правым fade на <1280px */}
+				{/* 1.1. Вкладки студии: 5 вкладок Экспресс помещаются целиком на 390px без среза; мягкий fade только в Эксперт-режиме (7 вкладок) */}
 				<div className="relative shrink-0 overflow-x-clip">
-					<div className="overflow-x-auto no-scrollbar pr-6 xl:pr-0">
+					<div className={`overflow-x-auto no-scrollbar ${depthMode === "expert" ? "pr-6 xl:pr-0" : ""}`}>
 						<DenteSegmented<StudioTab>
 							size="sm"
+							fullWidth={depthMode !== "expert"}
 							value={activeTab}
 							onChange={setActiveTab}
 							ariaLabel="Разделы студии планов лечения"
-							className="w-max min-w-full"
+							className={
+								depthMode === "expert"
+									? "w-max min-w-full"
+									: "w-full max-sm:gap-0.5 max-sm:[&_button]:!px-1.5 max-sm:[&_button]:!min-w-0"
+							}
 							options={([
 								{
 									value: "tiers",
@@ -406,12 +418,12 @@ export const TreatmentPlanStudioModal: React.FC<TreatmentPlanStudioModalProps> =
 							]) satisfies readonly DenteSegmentedOption<StudioTab>[]}
 						/>
 					</div>
-					<div
-						aria-hidden="true"
-						className="pointer-events-none absolute inset-y-0 right-0 w-12 flex items-center justify-end pr-1 bg-gradient-to-l from-[var(--paper)] via-[var(--paper)]/90 to-transparent xl:hidden"
-					>
-						<ChevronRight className="w-3.5 h-3.5 text-[var(--ink-muted)]" />
-					</div>
+					{depthMode === "expert" && (
+						<div
+							aria-hidden="true"
+							className="pointer-events-none absolute inset-y-0 right-0 w-7 bg-gradient-to-l from-[var(--paper)] via-[var(--paper)]/80 to-transparent xl:hidden"
+						/>
+					)}
 				</div>
 
 				{/* 2. ОСНОВНОЕ ТЕЛО СТУДИИ */}

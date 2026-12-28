@@ -157,7 +157,8 @@ describe("Treatment Plan SSOT & 3-Tier Suite", () => {
 		// Проверяем наличие ключевых узлов
 		assert.ok(html.includes("data-testid=\"treatment-plan-studio-modal\""));
 		assert.ok(html.includes("Иванова Анна Сергеевна"));
-		assert.ok(html.includes("Д-р Орлов А.В."));
+		assert.ok(html.includes("Орлов А.В."));
+		assert.equal(html.includes("Д-р Орлов А.В."), false, "Префикс «Д-р » снимается в шапке студии");
 
 		// Проверяем 3 тарифа
 		assert.ok(html.includes("Эконом"));
@@ -166,7 +167,8 @@ describe("Treatment Plan SSOT & 3-Tier Suite", () => {
 
 		// Проверяем Primary CTA кнопку
 		assert.ok(html.includes("data-testid=\"approve-treatment-plan-btn\""));
-		assert.ok(html.includes("Утвердить выбранный план"));
+		assert.ok(html.includes("Утвердить план"));
+		assert.equal(html.includes("Утвердить выбранный план"), false);
 
 		// Мандат 8e: кнопка утверждения НИКОГДА не заблокирована
 		assert.ok(!html.includes("disabled=\"\""), "Кнопки в студии планов лечения НИКОГДА не должны быть disabled");

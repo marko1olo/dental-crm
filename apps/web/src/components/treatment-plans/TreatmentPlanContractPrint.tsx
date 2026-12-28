@@ -19,6 +19,7 @@ import {
 	splitKopecks,
 	todayDateKeyInTimeZone,
 } from "@dental/shared";
+import { formatPlural } from "@dental/shared/intl";
 import { useAppStore } from "../../store/appStore";
 import { showToast } from "../GlobalToast";
 import { copyToClinicClipboard } from "../ui/CopyableValue";
@@ -153,7 +154,13 @@ export const TreatmentPlanContractPrint: React.FC<TreatmentPlanContractPrintProp
 	}), [displayContractNumber, patientId, patientName, doctorFullName, finalTotalRub, tier.title, clinicName, clinicInn, clinicLicense, signedAgreement]);
 
 	const handleCopyForMessenger = async () => {
-		const lines = [`[Клиника]: ${clinicName}`, patientName.trim() ? `[План лечения]: ${patientName.trim()}` : "", `[Выбранный вариант]: «${tier.title}»`, tier.materialsHeadline ? `[Материалы]: ${tier.materialsHeadline}` : "", `[Длительность]: ~${tier.durationWeeks} нед. (${tier.durationVisits} визитов)`, `[Гарантия клиники]: ${formatWarrantyYearsText(tier.warrantyYears || 1)}`, "", "Клинические этапы:", ...activeStages.map((s, idx) => `  ${idx + 1}. ${s.title}: ${s.totalRub.toLocaleString("ru-RU")} ₽ (~${s.estimatedWeeks} нед.)`), "", `[Итоговая смета]: ${finalTotalRub.toLocaleString("ru-RU")} ₽`, `[Рассрочка клиники 0%]: ${(tier.installments?.[12]?.monthlyPaymentRub ?? Math.round(kopecksToRubles(splitKopecks(finalTotalKopecks, 12)[0]))).toLocaleString("ru-RU")} ₽/мес (на 12 мес)`, (tier.ndflRefundRub ?? 0) > 0 ? `[Налоговый вычет 13%]: до +${(tier.ndflRefundRub ?? 0).toLocaleString("ru-RU")} ₽ к возврату` : "", doctorFullName.trim() ? `[Лечащий врач]: ${doctorFullName.trim()}` : "", "Подготовлено в соответствии с клиническими рекомендациями и протоколами СтАР."].filter(Boolean);
+		const visitsText = formatPlural("ru-RU", Math.max(0, Math.round(tier.durationVisits ?? 0)), {
+			one: "{count} визит",
+			few: "{count} визита",
+			many: "{count} визитов",
+			other: "{count} визитов",
+		});
+		const lines = [`[Клиника]: ${clinicName}`, patientName.trim() ? `[План лечения]: ${patientName.trim()}` : "", `[Выбранный вариант]: «${tier.title}»`, tier.materialsHeadline ? `[Материалы]: ${tier.materialsHeadline}` : "", `[Длительность]: ~${tier.durationWeeks} нед. (${visitsText})`, `[Гарантия клиники]: ${formatWarrantyYearsText(tier.warrantyYears || 1)}`, "", "Клинические этапы:", ...activeStages.map((s, idx) => `  ${idx + 1}. ${s.title}: ${s.totalRub.toLocaleString("ru-RU")} ₽ (~${s.estimatedWeeks} нед.)`), "", `[Итоговая смета]: ${finalTotalRub.toLocaleString("ru-RU")} ₽`, `[Рассрочка клиники 0%]: ${(tier.installments?.[12]?.monthlyPaymentRub ?? Math.round(kopecksToRubles(splitKopecks(finalTotalKopecks, 12)[0]))).toLocaleString("ru-RU")} ₽/мес (на 12 мес.)`, (tier.ndflRefundRub ?? 0) > 0 ? `[Налоговый вычет 13%]: до +${(tier.ndflRefundRub ?? 0).toLocaleString("ru-RU")} ₽ к возврату` : "", doctorFullName.trim() ? `[Лечащий врач]: ${doctorFullName.trim()}` : "", "Подготовлено в соответствии с клиническими рекомендациями и протоколами СтАР."].filter(Boolean);
 		const copied = await copyToClinicClipboard(lines.join("\n"));
 		setIsCopiedMessenger(copied);
 		if (copied) {

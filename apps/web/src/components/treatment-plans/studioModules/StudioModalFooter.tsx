@@ -14,6 +14,7 @@ export interface StudioModalFooterProps {
 	readonly activeTierTotalRub: number;
 	readonly handleSaveDraft: () => void;
 	readonly handleApprove: () => void;
+	readonly hasItems?: boolean | undefined;
 	readonly isCompactMobile?: boolean | undefined;
 }
 
@@ -22,14 +23,27 @@ export const StudioModalFooter: React.FC<StudioModalFooterProps> = ({
 	activeTierTotalRub,
 	handleSaveDraft,
 	handleApprove,
+	hasItems,
 	isCompactMobile = false,
 }) => {
+	const isEmptyPlan = hasItems === undefined ? activeTierTotalRub <= 0 : !hasItems;
 
 	return (
 		<footer className="tp-studio-footer w-full relative z-10 flex items-center justify-between flex-wrap gap-1.5 sm:gap-3 text-[var(--ink)]">
 			<div className="flex flex-row sm:flex-col items-baseline sm:items-start justify-between sm:justify-start gap-2 sm:gap-0 min-w-0 w-full sm:w-auto">
-				<span className="text-[11px] font-semibold text-[var(--ink-muted)] shrink-0">Выбранный вариант:</span>
-				<span className="text-sm sm:text-lg font-black text-[var(--ink)] truncate">«{sanitizedActiveTitle}» — {formatRubles(activeTierTotalRub)}</span>
+				{isEmptyPlan ? (
+					<span
+						className="text-xs sm:text-sm font-medium text-[var(--ink-muted)]"
+						data-testid="studio-footer-empty-hint"
+					>
+						План пока пуст
+					</span>
+				) : (
+					<>
+						<span className="text-[11px] font-semibold text-[var(--ink-muted)] shrink-0">Выбранный вариант:</span>
+						<span className="text-sm sm:text-lg font-black text-[var(--ink)] truncate">«{sanitizedActiveTitle}» — {formatRubles(activeTierTotalRub)}</span>
+					</>
+				)}
 			</div>
 
 			<div className="flex items-center gap-2 w-full sm:w-auto">
@@ -43,7 +57,7 @@ export const StudioModalFooter: React.FC<StudioModalFooterProps> = ({
 					data-testid="save-draft-btn"
 					leftIcon={<Save className="w-4 h-4 text-[var(--ink-muted)] shrink-0" />}
 				>
-					<span>{isCompactMobile ? "В черновик" : "Сохранить черновик"}</span>
+					<span>{isCompactMobile ? "Черновик" : "Сохранить черновик"}</span>
 				</DenteButton>
 
 				{/* ЕДИНСТВЕННЫЙ PRIMARY CTA КНОПКА ПО МАНДАТУ 8am (ВСЕГДА АКТИВНА, ДИЗАБЛИТЬ ЗАПРЕЩЕНО) */}
@@ -55,11 +69,7 @@ export const StudioModalFooter: React.FC<StudioModalFooterProps> = ({
 					data-testid="approve-treatment-plan-btn"
 					leftIcon={<CheckCircle2 className="w-5 h-5 shrink-0" />}
 				>
-					<span>
-						{isCompactMobile
-							? "Утвердить план"
-							: `Утвердить выбранный план («${sanitizedActiveTitle}»)`}
-					</span>
+					<span>Утвердить план</span>
 				</DenteButton>
 			</div>
 		</footer>

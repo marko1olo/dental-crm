@@ -23,9 +23,9 @@ export interface TierPresetMeta {
 }
 
 export const ECONOMY_TIER_META: TierPresetMeta = {
-	title: "Базовый (Эконом)",
+	title: "Эконом",
 	subtitle: "Санация, световые микрогибридные композиты, базовое протезирование",
-	badge: "Базовый (Эконом)",
+	badge: "Эконом",
 	badgeClass: "bg-[var(--paper-soft)] text-[var(--ink-muted)] border border-[var(--line)]",
 	borderClass: "border-[var(--line)] hover:border-[var(--line-strong)]",
 	isRecommended: false,
@@ -42,10 +42,10 @@ export const ECONOMY_TIER_META: TierPresetMeta = {
 };
 
 export const OPTIMUM_TIER_META: TierPresetMeta = {
-	title: "Оптимальный (Рекомендуемый)",
+	title: "Оптимум",
 	subtitle: "Лечение под увеличением, нанокомпозиты, циркониевые коронки, имплантация",
-	badge: "Оптимум (Выбор врачей)",
-	badgeClass: "bg-[var(--primary-soft)] text-[var(--primary)] border border-[var(--primary)]/30 font-medium",
+	badge: "Рекомендуемый",
+	badgeClass: "bg-[var(--primary-soft)] text-[var(--primary-text)] border border-[var(--primary)]/30 font-medium",
 	borderClass: "border-[var(--primary)] shadow-sm",
 	isRecommended: true,
 	warrantyYears: 3,
@@ -64,9 +64,9 @@ export const OPTIMUM_TIER_META: TierPresetMeta = {
 export const STANDARD_TIER_META: TierPresetMeta = OPTIMUM_TIER_META;
 
 export const PREMIUM_TIER_META: TierPresetMeta = {
-	title: "Премиум (Комплексный VIP)",
+	title: "Премиум",
 	subtitle: "Художественная реставрация под микроскопом, виниры, премиум-имплантация SLA, 3D-шаблон",
-	badge: "Премиум / VIP",
+	badge: "Эстетика",
 	badgeClass: "bg-[var(--paper-soft)] text-[var(--ink)] border border-[var(--line-strong)] font-semibold",
 	borderClass: "border-[var(--ink)] shadow-md",
 	isRecommended: false,

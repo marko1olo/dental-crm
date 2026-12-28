@@ -147,7 +147,7 @@ export const StudioTiersAndStagesTab: React.FC<StudioTiersAndStagesTabProps> = (
 	const [addingToStageId, setAddingToStageId] = useState<string | null>(null);
 	const [openStatusMenuStageKey, setOpenStatusMenuStageKey] = useState<string | null>(null);
 	const [newItemName, setNewItemName] = useState<string>("");
-	const [newItemPriceRub, setNewItemPriceRub] = useState<number>(3500);
+	const [newItemPriceRub, setNewItemPriceRub] = useState<number>(0);
 	const [newItemTooth, setNewItemTooth] = useState<string>("");
 	const [isToothFilterExpanded, setIsToothFilterExpanded] = useState<boolean>(
 		() => highlightedTooth !== null,
@@ -214,102 +214,114 @@ export const StudioTiersAndStagesTab: React.FC<StudioTiersAndStagesTabProps> = (
 		setAddingToStageId(null);
 	};
 
-	return (
-		<div className="space-y-1" data-testid="studio-tiers-stages-tab">
-			{/* Компактный фильтр сметы по зубной формуле Wheeler (H-49 Phase 3) */}
-			{(activeTier.stages.length > 0 || highlightedTooth !== null || effectiveArchTeeth.some((t) => t.state !== "Healthy")) && (
-				<section
-					className="rounded-xl border border-[var(--line)] bg-[var(--paper-soft)]/70 px-2.5 py-1 space-y-0.5"
-					data-testid="studio-odontogram-tooth-filter"
-				>
-					<div className="flex flex-wrap items-center justify-between gap-2">
-						<div className="flex items-center gap-2 min-w-0">
-							<Filter className="w-3.5 h-3.5 text-[var(--primary)] shrink-0" />
-							<span className="text-xs font-semibold text-[var(--ink)]">
-								<span className="hidden sm:inline">Фильтр сметы по зубу</span>
-								<span className="sm:hidden">Фильтр по зубу</span>
-							</span>
-							{highlightedTooth !== null ? (
-								<DenteBadge tone="accent">Зуб №{highlightedTooth}</DenteBadge>
-							) : (
-								<span className="text-xs text-[var(--ink-muted)] hidden sm:inline">
-									Нажмите на зуб для отбора процедур
-								</span>
-							)}
-						</div>
-						<div className="flex items-center gap-1.5 shrink-0">
-							{highlightedTooth !== null && (
-								<DenteButton
-									type="button"
-									variant="secondary"
-									size="sm"
-									data-testid="btn-studio-clear-tooth-filter"
-									onClick={() => onHighlightTooth?.(null)}
-								>
-									Показать все
-								</DenteButton>
-							)}
-							{onApplySynthesizedPlan && activeTier.stages.length > 0 && (
-								<DenteButton
-									type="button"
-									variant="secondary"
-									size="sm"
-									data-testid="btn-studio-toggle-synthesizer"
-									onClick={() => setIsSynthesizerOpen((prev) => !prev)}
-									leftIcon={<Sparkles className="w-3.5 h-3.5 text-[var(--primary)] shrink-0" />}
-								>
-									Подбор
-								</DenteButton>
-							)}
-							<DenteButton
-								type="button"
-								variant="ghost"
-								size="sm"
-								data-testid="btn-studio-toggle-tooth-filter"
-								onClick={() => setIsToothFilterExpanded((prev) => !prev)}
-								leftIcon={
-									isToothFilterExpanded ? (
-										<ChevronUp className="w-3.5 h-3.5 shrink-0" />
-									) : (
-										<ChevronDown className="w-3.5 h-3.5 shrink-0" />
-									)
-								}
-							>
-								<span className="hidden sm:inline">
-									{isToothFilterExpanded ? "Скрыть формулу" : "Зубная формула"}
-								</span>
-								<span className="sm:hidden">
-									{isToothFilterExpanded ? "Скрыть" : "Формула"}
-								</span>
-							</DenteButton>
-						</div>
-					</div>
-					{isToothFilterExpanded && (
-						<WheelerToothArch
-							teethData={effectiveArchTeeth}
-							selectedTeeth={
-								highlightedTooth !== null
-									? [highlightedTooth]
-									: Array.from(planTeethSet)
-							}
-							mode="compact_preview"
-							renderMode="raster3d"
-							zoom={0.27}
-							showHistoryChronicleOnSelect={false}
-							hideRenderModeSwitcher={true}
-							hidePerspectiveSwitcher={true}
-							onToothClick={(_, num) => {
-								if (num && onHighlightTooth) {
-									onHighlightTooth(highlightedTooth === num ? null : num);
-								}
-							}}
-						/>
+	const hasAnyStageItems = activeTier.stages.some((stg) => (stg.items?.length ?? 0) > 0);
+	const hasAnyPlanPrice =
+		activeTier.totalRub > 0 ||
+		computedTiers.some((t) => (t.totalKopecks ?? 0) > 0 || t.totalRub > 0);
+	const hasPlanContent = hasAnyStageItems || hasAnyPlanPrice || Boolean(synthesized3TierPlan);
+	const showToothFilterBar =
+		hasPlanContent ||
+		highlightedTooth !== null ||
+		effectiveArchTeeth.some((t) => t.state !== "Healthy");
+
+	const renderToothFilterSection = () => (
+		<section
+			className="rounded-xl border border-[var(--line)] bg-[var(--paper-soft)]/70 px-2.5 py-0.5 sm:py-1 space-y-0.5"
+			data-testid="studio-odontogram-tooth-filter"
+		>
+			<div className="flex flex-wrap items-center justify-between gap-2">
+				<div className="flex items-center gap-2 min-w-0">
+					<Filter className="w-3.5 h-3.5 text-[var(--primary)] shrink-0" />
+					<span className="text-xs font-semibold text-[var(--ink)]">
+						<span className="hidden sm:inline">Фильтр сметы по зубу</span>
+						<span className="sm:hidden">Фильтр по зубу</span>
+					</span>
+					{highlightedTooth !== null ? (
+						<DenteBadge tone="accent">Зуб №{highlightedTooth}</DenteBadge>
+					) : (
+						<span className="text-xs text-[var(--ink-muted)] hidden sm:inline">
+							Нажмите на зуб — оставим только его процедуры
+						</span>
 					)}
-				</section>
+				</div>
+				<div className="flex items-center gap-1.5 shrink-0">
+					{highlightedTooth !== null && (
+						<DenteButton
+							type="button"
+							variant="secondary"
+							size="sm"
+							data-testid="btn-studio-clear-tooth-filter"
+							onClick={() => onHighlightTooth?.(null)}
+						>
+							Показать все
+						</DenteButton>
+					)}
+					{onApplySynthesizedPlan && hasPlanContent && (
+						<DenteButton
+							type="button"
+							variant="secondary"
+							size="sm"
+							data-testid="btn-studio-toggle-synthesizer"
+							onClick={() => setIsSynthesizerOpen((prev) => !prev)}
+							leftIcon={<Sparkles className="w-3.5 h-3.5 text-[var(--primary)] shrink-0" />}
+						>
+							Подбор
+						</DenteButton>
+					)}
+					<DenteButton
+						type="button"
+						variant="ghost"
+						size="sm"
+						data-testid="btn-studio-toggle-tooth-filter"
+						onClick={() => setIsToothFilterExpanded((prev) => !prev)}
+						leftIcon={
+							isToothFilterExpanded ? (
+								<ChevronUp className="w-3.5 h-3.5 shrink-0" />
+							) : (
+								<ChevronDown className="w-3.5 h-3.5 shrink-0" />
+							)
+						}
+					>
+						<span className="hidden sm:inline">
+							{isToothFilterExpanded ? "Скрыть формулу" : "Зубная формула"}
+						</span>
+						<span className="sm:hidden">
+							{isToothFilterExpanded ? "Скрыть" : "Формула"}
+						</span>
+					</DenteButton>
+				</div>
+			</div>
+			{isToothFilterExpanded && (
+				<WheelerToothArch
+					teethData={effectiveArchTeeth}
+					selectedTeeth={
+						highlightedTooth !== null
+							? [highlightedTooth]
+							: Array.from(planTeethSet)
+					}
+					mode="compact_preview"
+					renderMode="raster3d"
+					zoom={0.27}
+					showHistoryChronicleOnSelect={false}
+					hideRenderModeSwitcher={true}
+					hidePerspectiveSwitcher={true}
+					onToothClick={(_, num) => {
+						if (num && onHighlightTooth) {
+							onHighlightTooth(highlightedTooth === num ? null : num);
+						}
+					}}
+				/>
 			)}
+		</section>
+	);
+
+	return (
+		<div className={hasPlanContent ? "space-y-1" : "space-y-1 max-sm:space-y-0.5 sm:space-y-2.5"} data-testid="studio-tiers-stages-tab">
+			{/* Компактный фильтр сметы по зубной формуле Wheeler (сверху при заполненном плане или выбранном зубе) */}
+			{(hasPlanContent || highlightedTooth !== null) && renderToothFilterSection()}
 
 			{/* 3-тарифный презентер вариантов плана */}
-			{(synthesized3TierPlan || activeTier.stages.length > 0) && (
+			{hasPlanContent && (
 				<ThreeTierComparisonPanel
 					data={synthesized3TierPlan}
 					tiers={computedTiers}
@@ -325,43 +337,8 @@ export const StudioTiersAndStagesTab: React.FC<StudioTiersAndStagesTabProps> = (
 				/>
 			)}
 
-			{/* Типовые сметы (для пустого плана до генерации вариантов) */}
-			{!isHydratingPlans && !synthesized3TierPlan && activeTier.stages.length === 0 && (
-				<div className="hidden sm:flex sm:items-center gap-2 text-xs pb-1">
-					<span className="text-[var(--muted)] font-medium shrink-0 flex items-center gap-1">
-						<Sparkles className="w-3.5 h-3.5 text-[var(--primary)]" />
-						Типовые сметы:
-					</span>
-					<div className="flex flex-wrap items-center gap-1.5 w-full sm:w-auto">
-						{[
-							{ label: "Кариес (K02)", code: "K02" },
-							{ label: "Пульпит (K04)", code: "K04" },
-							{ label: "Имплантация (K08)", code: "K08" },
-						].map((p) => (
-							<DenteButton
-								key={p.code}
-								variant="secondary"
-								size="md"
-								onClick={() => onSelectDiagnosisPreset(p.code)}
-								className="max-md:min-h-[44px]"
-							>
-								{p.label}
-							</DenteButton>
-						))}
-						<DenteButton
-							variant="secondary"
-							size="md"
-							onClick={onResetToCanonical}
-							className="max-md:min-h-[44px]"
-						>
-							Полный комплекс
-						</DenteButton>
-					</div>
-				</div>
-			)}
-
-			{/* Быстрый подбор 3 вариантов по прейскуранту и снимку (Волна V6) */}
-			{!isHydratingPlans && onApplySynthesizedPlan && (isSynthesizerOpen || activeTier.stages.length === 0) && (
+			{/* Быстрый подбор 3 вариантов по прейскуранту и снимку (на пустом плане — сразу сверху!) */}
+			{!isHydratingPlans && onApplySynthesizedPlan && (isSynthesizerOpen || !hasPlanContent) && (
 				<ThreeTierQuickSynthesizerBar
 					patientId={patientId}
 					selectedTeeth={selectedTeeth}
@@ -372,6 +349,46 @@ export const StudioTiersAndStagesTab: React.FC<StudioTiersAndStagesTabProps> = (
 					defaultCollapsed={false}
 				/>
 			)}
+
+			{/* Типовые сметы (для пустого плана — сразу под быстрым подбором, без обрыва справа на 390px) */}
+			{!isHydratingPlans && !hasPlanContent && (
+				<div
+					className="flex flex-wrap items-center gap-1 sm:gap-1.5 text-xs"
+					data-testid="empty-plan-preset-chips"
+				>
+					<span className="text-[var(--muted)] font-medium shrink-0 flex items-center gap-1 mr-0.5 sm:mr-1">
+						<Sparkles className="w-3.5 h-3.5 text-[var(--primary)] shrink-0" />
+						<span className="hidden sm:inline">Типовые сметы:</span>
+						<span className="sm:hidden">Сметы:</span>
+					</span>
+					{[
+						{ label: "Кариес", code: "K02" },
+						{ label: "Пульпит", code: "K04" },
+						{ label: "Имплантация", code: "K08" },
+					].map((p) => (
+						<DenteButton
+							key={p.code}
+							variant="secondary"
+							size="sm"
+							onClick={() => onSelectDiagnosisPreset(p.code)}
+							className="shrink-0 max-md:min-h-[44px] max-md:!px-2.5"
+						>
+							{p.label}
+						</DenteButton>
+					))}
+					<DenteButton
+						variant="secondary"
+						size="sm"
+						onClick={onResetToCanonical}
+						className="shrink-0 max-md:min-h-[44px] max-md:!px-2.5"
+					>
+						Полный комплекс
+					</DenteButton>
+				</div>
+			)}
+
+			{/* На пустом плане одонтограмма остаётся доступной по раскрытию, не съедая первый экран */}
+			{!hasPlanContent && highlightedTooth === null && showToothFilterBar && renderToothFilterSection()}
 
 			{/* Клинические этапы лечения и процедуры FDI 11–48 (в Экспресс-режиме этапы уже встроены в карточки тарифов выше) */}
 			{isHydratingPlans && activeTier.stages.length === 0 ? (
@@ -387,18 +404,22 @@ export const StudioTiersAndStagesTab: React.FC<StudioTiersAndStagesTabProps> = (
 						<div className="h-28 rounded-xl bg-[var(--line)]/40" />
 					</div>
 				</div>
-			) : (!isExpressMode || activeTier.stages.length === 0) && (
-			<div className="space-y-3">
-				<div className={`${activeTier.stages.length === 0 ? "hidden sm:flex" : "flex"} items-center justify-between flex-wrap gap-2`}>
-					<h4 className="text-xs sm:text-sm font-bold tracking-wider text-[var(--muted)] m-0">
-						{isExpressMode ? "Краткая структура выбранного плана:" : "Клинические этапы и процедуры плана:"} «{sanitizedActiveTitle}»
+			) : (!isExpressMode || !hasPlanContent) && (
+			<div className={hasPlanContent ? "space-y-2.5" : "space-y-1 sm:space-y-2.5"}>
+				<div className={`${!hasPlanContent ? "hidden sm:flex" : "flex"} items-center justify-between flex-wrap gap-2`}>
+					<h4 className="text-xs sm:text-sm font-semibold text-[var(--muted)] m-0">
+						{!hasPlanContent
+							? `Состав плана «${sanitizedActiveTitle}» · пока пусто`
+							: isExpressMode
+								? `Состав плана «${sanitizedActiveTitle}»`
+								: `Этапы и процедуры плана «${sanitizedActiveTitle}»`}
 					</h4>
 					<div className="flex flex-wrap items-center gap-2">
-						{savedPlansList.length > 1 && onSelectSavedPlanById && (
+						{hasPlanContent && savedPlansList.length > 1 && onSelectSavedPlanById && (
 							<div className="min-w-[200px] max-w-full sm:min-w-[256px] sm:w-auto sm:max-w-[380px]">
 								<DenteSelect
 									ariaLabel="Сохранённые планы лечения"
-									placeholder={sanitizedActiveTitle ? `План: ${sanitizedActiveTitle}` : "План лечения"}
+									placeholder={sanitizedActiveTitle ? `План: ${sanitizedActiveTitle}` : "Новый план лечения"}
 									testId="select-saved-treatment-plan"
 									value={
 										savedPlansList.some((p) => p.id === treatmentPlanId)
@@ -415,7 +436,7 @@ export const StudioTiersAndStagesTab: React.FC<StudioTiersAndStagesTabProps> = (
 								/>
 							</div>
 						)}
-						{treatmentPlanId && onUpdatePlanStatus && (
+						{hasPlanContent && treatmentPlanId && onUpdatePlanStatus && (
 							<div className="min-w-[150px] max-w-full sm:w-44">
 								<DenteSelect
 									ariaLabel="Статус плана лечения"
@@ -443,31 +464,34 @@ export const StudioTiersAndStagesTab: React.FC<StudioTiersAndStagesTabProps> = (
 								/>
 							</div>
 						)}
-						<span className="text-xs text-[var(--muted)] font-medium">
-							{formatStagesCount(displayedStages.length)} · Итого {formatRubles(activeTier.totalRub)}
-						</span>
+						{hasPlanContent && (
+							<span className="text-xs text-[var(--muted)] font-medium">
+								{`${formatStagesCount(displayedStages.length)} · Итого ${formatRubles(activeTier.totalRub)}`}
+							</span>
+						)}
 					</div>
 				</div>
 
-				{activeTier.stages.length === 0 ? (
+				{!hasPlanContent ? (
 					<div
-						className="tp-empty-plan-card p-3 sm:p-5 rounded-2xl border-2 border-dashed border-[var(--line-strong,#94a3b8)] bg-[var(--paper-soft)] text-center space-y-2 sm:space-y-3"
+						className="tp-empty-plan-card px-2.5 py-1.5 max-sm:py-1 sm:px-4 sm:py-3 rounded-xl border border-dashed border-[var(--line-strong,#94a3b8)] bg-[var(--paper-soft)]/60 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-1 sm:gap-2.5"
 						data-testid="treatment-plan-empty-state"
 					>
-						<div className="hidden sm:flex w-12 h-12 rounded-2xl bg-[var(--primary-soft)] text-[var(--primary)] items-center justify-center mx-auto">
-							<FileText className="w-6 h-6" />
+						<div className="flex items-center gap-2.5 min-w-0">
+							<div className="hidden sm:flex w-8 h-8 rounded-lg bg-[var(--primary-soft)] text-[var(--primary-text)] items-center justify-center shrink-0">
+								<FileText className="w-4 h-4" />
+							</div>
+							<div className="min-w-0">
+								<h4 className="text-sm font-semibold text-[var(--ink)] m-0 leading-tight">В плане пока нет процедур</h4>
+								<p className="hidden sm:block text-xs text-[var(--muted)] m-0 leading-snug">
+									Опишите лечение выше, чтобы рассчитать 3 варианта, или добавьте процедуры вручную
+								</p>
+							</div>
 						</div>
-						<div className="space-y-1">
-							<h4 className="text-sm sm:text-base font-bold text-[var(--ink)] m-0">План лечения ещё не сформирован</h4>
-							<p className="hidden sm:block text-xs text-[var(--muted)] max-w-md mx-auto m-0 leading-relaxed">
-								Выберите вариант формирования плана для быстрого старта или добавьте клинические этапы вручную
-							</p>
-						</div>
-						<div className="flex flex-wrap items-center justify-center gap-2 sm:gap-3 pt-1 sm:pt-2">
+						<div className="flex flex-wrap items-center gap-1 sm:gap-2 shrink-0">
 							<DenteButton
 								variant="secondary"
-								size="md"
-								multiline
+								size="sm"
 								onClick={() => {
 									if (onGenerateFromTeeth) {
 										onGenerateFromTeeth();
@@ -475,30 +499,28 @@ export const StudioTiersAndStagesTab: React.FC<StudioTiersAndStagesTabProps> = (
 										onSelectDiagnosisPreset("K02");
 									}
 								}}
-								className="max-md:min-h-[44px]"
+								className="shrink-0 max-md:min-h-[44px] max-md:!px-2"
 								data-testid="btn-generate-from-formula"
-								leftIcon={<Sparkles className="w-4 h-4 text-[var(--primary)] shrink-0" />}
+								leftIcon={<Sparkles className="w-3.5 h-3.5 text-[var(--primary)] shrink-0" />}
 							>
-								<span className="max-sm:hidden">Сформировать из зубной формулы</span>
-								<span className="sm:hidden">Из зубной формулы</span>
+								<span className="max-sm:hidden">Из зубной формулы</span>
+								<span className="sm:hidden">Из формулы</span>
 							</DenteButton>
 
 							<DenteButton
 								variant="secondary"
-								size="md"
-								multiline
+								size="sm"
 								onClick={onResetToCanonical}
-								className="max-md:min-h-[44px]"
+								className="shrink-0 max-md:min-h-[44px] max-md:!px-2"
 								data-testid="btn-canonical-protocol"
-								leftIcon={<Check className="w-4 h-4 text-[var(--primary)] shrink-0" />}
+								leftIcon={<Check className="w-3.5 h-3.5 text-[var(--primary)] shrink-0" />}
 							>
-								<span className="max-sm:hidden">Полный клинический протокол</span>
-								<span className="sm:hidden">Клинический протокол</span>
+								Полный курс
 							</DenteButton>
 
 							<DenteButton
 								variant="secondary"
-								size="md"
+								size="sm"
 								onClick={() => {
 									if (onAddCustomStage) {
 										onAddCustomStage();
@@ -506,9 +528,9 @@ export const StudioTiersAndStagesTab: React.FC<StudioTiersAndStagesTabProps> = (
 										onResetToCanonical();
 									}
 								}}
-								className="max-md:min-h-[44px]"
+								className="shrink-0 max-md:min-h-[44px] max-md:!px-2"
 								data-testid="btn-add-procedure-empty"
-								leftIcon={<Plus className="w-4 h-4 text-[var(--ink-muted)]" />}
+								leftIcon={<Plus className="w-3.5 h-3.5 text-[var(--ink-muted)] shrink-0" />}
 							>
 								Добавить процедуру
 							</DenteButton>
@@ -548,7 +570,7 @@ export const StudioTiersAndStagesTab: React.FC<StudioTiersAndStagesTabProps> = (
 											className="tp-stage-header-btn !flex-1 !min-w-[200px] sm:!min-w-0 !h-auto !p-0 !rounded-none !justify-start text-left"
 										>
 											<div className="flex items-center gap-3 min-w-0">
-												<div className="tp-stage-badge w-7 h-7 rounded-lg bg-[var(--primary-soft)] text-[var(--primary)] font-black text-xs flex items-center justify-center shrink-0">
+												<div className="tp-stage-badge w-7 h-7 rounded-lg bg-[var(--primary-soft)] text-[var(--primary-text)] font-black text-xs flex items-center justify-center shrink-0">
 													{stage.stageNumber}
 												</div>
 												<div className="min-w-0 text-left">
@@ -625,7 +647,7 @@ export const StudioTiersAndStagesTab: React.FC<StudioTiersAndStagesTabProps> = (
 													<div key={item.id} className="flex items-center justify-between gap-2 py-1.5 border-b border-[var(--line-subtle)] last:border-0 text-xs">
 														<div className="flex items-center gap-2 min-w-0">
 															{item.toothNumber && (
-																<span className="font-bold text-[var(--primary)] bg-[var(--primary-soft)] px-1.5 py-0.5 rounded text-[11px] shrink-0">
+																<span className="font-bold text-[var(--primary-text)] bg-[var(--primary-soft)] px-1.5 py-0.5 rounded text-[11px] shrink-0">
 																	№{item.toothNumber}
 																</span>
 															)}

@@ -154,7 +154,7 @@ export function buildAdaptiveCanonicalStages(
 	}));
 }
 
-/** 1. Этапы для тарифа «Базовый (Эконом)» */
+/** 1. Этапы для тарифа «Эконом» */
 export const ECONOMY_PRESENTER_STAGES: readonly TreatmentPlanStage[] = [
 	mkStage(
 		"st-econ-1",
@@ -200,7 +200,7 @@ export const ECONOMY_PRESENTER_STAGES: readonly TreatmentPlanStage[] = [
 	),
 ];
 
-/** 2. Этапы для тарифа «Оптимальный (Золотой стандарт)» */
+/** 2. Этапы для тарифа «Оптимум» */
 export const STANDARD_PRESENTER_STAGES: readonly TreatmentPlanStage[] = [
 	mkStage(
 		"st-std-1",
@@ -247,7 +247,7 @@ export const STANDARD_PRESENTER_STAGES: readonly TreatmentPlanStage[] = [
 	),
 ];
 
-/** 3. Этапы для тарифа «Премиум (Тотальная эстетика)» */
+/** 3. Этапы для тарифа «Премиум» */
 export const PREMIUM_PRESENTER_STAGES: readonly TreatmentPlanStage[] = [
 	mkStage(
 		"st-prem-1",
@@ -350,7 +350,7 @@ export const INTACT_PREVENTION_STAGES_PREMIUM: readonly TreatmentPlanStage[] = [
 export const INTACT_PREVENTION_TIERS: readonly TreatmentPlanTier[] = [
 	{
 		tierId: "economy",
-		title: "Базовый (Эконом)",
+		title: "Эконом",
 		subtitle: "Профессиональная гигиена и базовое фторирование",
 		badge: "Эконом",
 		isRecommended: false,
@@ -368,7 +368,7 @@ export const INTACT_PREVENTION_TIERS: readonly TreatmentPlanTier[] = [
 	},
 	{
 		tierId: "optimum",
-		title: "Оптимальный",
+		title: "Оптимум",
 		subtitle: "Комплексная гигиена + глубокое фторирование",
 		badge: "Рекомендуемый",
 		isRecommended: true,
@@ -407,8 +407,8 @@ export const INTACT_PREVENTION_TIERS: readonly TreatmentPlanTier[] = [
 export const DEFAULT_PRESENTER_TIERS: readonly TreatmentPlanTier[] = [
 	{
 		tierId: "economy",
-		title: "Базовый (Эконом)",
-		subtitle: "Стандартная санация, металлокерамика Co-Cr, базовая имплантационная система",
+		title: "Эконом",
+		subtitle: "Базовая санация, металлокерамика и стандартный имплантат",
 		badge: "Эконом",
 		isRecommended: false,
 		totalRub: 85500,
@@ -426,8 +426,8 @@ export const DEFAULT_PRESENTER_TIERS: readonly TreatmentPlanTier[] = [
 	},
 	{
 		tierId: "optimum",
-		title: "Оптимальный",
-		subtitle: "Клинический золотой стандарт: нанокомпозит, микроскоп, многослойный цирконий, SLA-имплантат",
+		title: "Оптимум",
+		subtitle: "Микроскоп, цирконий и имплантат с быстрым приживлением",
 		badge: "Рекомендуемый",
 		isRecommended: true,
 		totalRub: 132300,
@@ -446,7 +446,7 @@ export const DEFAULT_PRESENTER_TIERS: readonly TreatmentPlanTier[] = [
 	{
 		tierId: "premium",
 		title: "Премиум",
-		subtitle: "Тотальная эстетика: прессованная безметалловая керамика, навигационная имплантация",
+		subtitle: "Безметалловая керамика и имплантация по 3D-шаблону",
 		badge: "Эстетика",
 		isRecommended: false,
 		totalRub: 205000,

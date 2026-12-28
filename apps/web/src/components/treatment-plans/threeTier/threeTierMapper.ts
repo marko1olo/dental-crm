@@ -11,6 +11,7 @@ import {
 	type TreatmentPlanTierVariant,
 } from "@dental/shared";
 import { calculateNdflDeduction } from "../treatmentPlanPricingEngine";
+import { formatWarrantyYearsText } from "../types/planStageTypes";
 import type {
 	TreatmentPlanItem,
 	TreatmentPlanStage,
@@ -206,7 +207,10 @@ export function normalizeThreeTierComparisonInput(params: {
 				shortLabelRu: getShortLabel(variant.tierId, variant.labelRu),
 				materialFocusRu: variant.materialFocusRu,
 				isRecommended: variant.isRecommended,
-				warrantyLabelRu: `Гарантия ${variant.warrantyMonths} мес.`,
+				warrantyLabelRu:
+					variant.warrantyMonths >= 12 && variant.warrantyMonths % 12 === 0
+						? `Гарантия ${formatWarrantyYearsText(variant.warrantyMonths / 12)}`
+						: `Гарантия ${variant.warrantyMonths} мес.`,
 				visitCount: variant.visitCount,
 				durationLabelRu: `~${variant.totalDurationDays} дн.`,
 				totalKopecks,
@@ -253,7 +257,7 @@ export function normalizeThreeTierComparisonInput(params: {
 			tier.ndflDetails ?? calculateNdflDeduction(totalKopecks, false);
 		const warrantyLabelRu =
 			typeof tier.warrantyYears === "number"
-				? `Гарантия ${tier.warrantyYears} г.`
+				? `Гарантия ${formatWarrantyYearsText(tier.warrantyYears)}`
 				: tier.warrantyYears
 					? `Гарантия: ${tier.warrantyYears}`
 					: "Гарантия клиники";
@@ -268,7 +272,7 @@ export function normalizeThreeTierComparisonInput(params: {
 		const durationLabelRu =
 			typeof tier.durationWeeks === "number" && tier.durationWeeks > 0
 				? `~${tier.durationWeeks} нед.`
-				: "по плану";
+				: "";
 
 		return {
 			tierId: canonicalId,

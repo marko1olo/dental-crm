@@ -1,5 +1,5 @@
 import React, { useCallback, useEffect, useRef, useState } from "react";
-import { AlertCircle, MicOff, Sparkles } from "lucide-react";
+import { AlertCircle, Mic, MicOff, Sparkles } from "lucide-react";
 import type { Synthesize3TierPlanResponse } from "@dental/shared";
 import { useUnifiedDictation } from "../../../hooks/useUnifiedDictation";
 import { DenteBadge } from "../../ui/DenteBadge";
@@ -155,27 +155,27 @@ export const ThreeTierQuickSynthesizerBar: React.FC<
 
 	return (
 		<section
-			className={`rounded-2xl border border-[var(--line)] bg-[var(--paper-soft)]/70 p-2.5 sm:p-3 space-y-2 ${className}`}
+			className={`rounded-2xl border border-[var(--line)] bg-[var(--paper-soft)]/70 p-1.5 max-sm:px-2 max-sm:py-1 sm:p-3 space-y-1 max-sm:space-y-0.5 sm:space-y-2 ${className}`}
 			data-testid="three-tier-quick-synthesizer"
 		>
-			<div className="flex flex-wrap items-center justify-between gap-2">
-				<div className="flex items-center gap-2 min-w-0">
-					<span className="inline-flex h-7 w-7 items-center justify-center rounded-lg bg-[var(--teal-surface)] text-[var(--accent-text)] shrink-0">
-						<Sparkles className="w-4 h-4 shrink-0" />
-					</span>
-					<div className="min-w-0">
-						<h3 className="text-sm font-semibold text-[var(--ink)] m-0">
-							Подбор 3 вариантов плана по прейскуранту
-						</h3>
-						<p className="hidden sm:block text-xs text-[var(--ink-muted)] m-0">
-							Надиктуйте или опишите клинические задачи для смет Эконом, Оптимум и Премиум
-						</p>
-					</div>
+			<div className="flex items-center gap-2 min-w-0">
+				<span className="inline-flex h-6 w-6 sm:h-7 sm:w-7 items-center justify-center rounded-lg bg-[var(--teal-surface)] text-[var(--accent-text)] shrink-0">
+					<Sparkles className="w-3.5 h-3.5 sm:w-4 sm:h-4 shrink-0" />
+				</span>
+				<div className="min-w-0">
+					<h3 className="text-sm font-semibold text-[var(--ink)] m-0 leading-snug">
+						Подбор 3 вариантов плана по прейскуранту
+					</h3>
+					<p className="hidden sm:block text-xs text-[var(--ink-muted)] m-0">
+						Надиктуйте или опишите лечение — соберём сметы Эконом, Оптимум и Премиум
+					</p>
 				</div>
+			</div>
 
-				{selectedTeeth.length > 0 && (
-					<div className="flex flex-wrap items-center gap-1.5" aria-label="Отмеченные зубы">
-						{selectedTeeth.slice(0, 8).map((tooth) => {
+			<div className="flex items-center justify-between gap-2 min-w-0">
+				<div className="flex items-center gap-1.5 overflow-x-auto no-scrollbar min-w-0" aria-label="Отмеченные зубы">
+					{selectedTeeth.length > 0 ? (
+						selectedTeeth.slice(0, 6).map((tooth) => {
 							const isActive = highlightedTooth === tooth;
 							return (
 								<DenteButton
@@ -183,33 +183,61 @@ export const ThreeTierQuickSynthesizerBar: React.FC<
 									type="button"
 									variant="secondary"
 									size="sm"
-									onClick={() => onHighlightTooth?.(isActive ? null : tooth)}
-									className={`rounded-full max-md:min-h-[44px] ${
+									onClick={() => {
+										onHighlightTooth?.(isActive ? null : tooth);
+										setSummaryText((prev) => {
+											const token = `зуб ${tooth}`;
+											if (prev.toLowerCase().includes(token)) return prev;
+											const trimmed = prev.trim();
+											return trimmed ? `${trimmed}, ${token}` : `Лечение: ${token}`;
+										});
+									}}
+									className={`rounded-full shrink-0 max-md:min-h-[44px] ${
 										isActive
-											? "!bg-[var(--teal-surface)] !text-[var(--accent-text)] !border-[var(--primary)]"
+											? "!bg-[var(--teal-soft)]/55 !text-[#115e59] !border-[#0f766e]/60 dark:!bg-[#0f766e]/35 dark:!text-[#99f6e4] dark:!border-[#5eead4]/70"
 											: ""
 									}`}
 								>
-									Зуб {tooth}
+									+ Зуб {tooth}
 								</DenteButton>
 							);
-						})}
-					</div>
-				)}
+						})
+					) : (
+						<span className="text-xs text-[var(--ink-muted)] truncate">
+							Опишите лечение текстом или голосом
+						</span>
+					)}
+				</div>
+				<DenteButton
+					type="button"
+					variant={isRecording ? "destructive" : "secondary"}
+					size="sm"
+					aria-label={isRecording ? "Остановить диктовку" : "Диктовать текст"}
+					aria-pressed={isRecording}
+					onClick={() => {
+						void toggleDictation();
+					}}
+					className="shrink-0 max-md:min-h-[44px]"
+					leftIcon={
+						isRecording ? (
+							<MicOff className="w-3.5 h-3.5 shrink-0" />
+						) : (
+							<Mic className="w-3.5 h-3.5 shrink-0" />
+						)
+					}
+				>
+					{isRecording ? "Стоп" : "Диктовать"}
+				</DenteButton>
 			</div>
 
-			<div className="space-y-2">
+			<div className="space-y-1 max-sm:space-y-0.5 sm:space-y-2">
 				<DenteTextarea
-					rows={3}
+					rows={2}
 					value={summaryText}
 					onChange={(e) => setSummaryText(e.target.value)}
 					placeholder="Например: гигиена, лечение кариеса зуба 16, коронка на 25"
 					aria-label="Клиническое описание для 3 вариантов плана"
-					className="min-h-[76px]"
-					isVoiceListening={isRecording}
-					onVoiceInsert={() => {
-						void toggleDictation();
-					}}
+					className="min-h-[44px] max-sm:min-h-[40px] sm:min-h-[72px] max-sm:py-1"
 				/>
 
 				<div className="flex flex-wrap items-center justify-between gap-2">
@@ -244,7 +272,7 @@ export const ThreeTierQuickSynthesizerBar: React.FC<
 						data-testid="three-tier-synthesize-btn"
 						leftIcon={<Sparkles className="w-4 h-4 shrink-0" />}
 					>
-						<span>{isLoading ? "Подбор вариантов..." : "Подобрать 3 варианта"}</span>
+						<span>{isLoading ? "Подбираю варианты" : "Подобрать 3 варианта"}</span>
 					</DenteButton>
 				</div>
 			</div>

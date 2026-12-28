@@ -4,6 +4,7 @@
  * Контракты клинических этапов, статусов и функций маппинга.
  */
 
+import { formatPlural } from "@dental/shared/intl";
 import type { Kopecks } from "@dental/shared";
 import type { TreatmentPlanItem } from "./planItemTypes";
 
@@ -51,9 +52,12 @@ export type TreatmentPlanWorkflowStatus =
 
 export function formatWarrantyYearsText(warrantyYears: number | string): string {
 	if (typeof warrantyYears === "string") return warrantyYears;
-	if (warrantyYears === 1) return "1 год";
-	if (warrantyYears >= 2 && warrantyYears <= 4) return `${warrantyYears} года`;
-	return `${warrantyYears} лет`;
+	return formatPlural("ru-RU", Math.max(0, Math.round(warrantyYears)), {
+		one: "{count} год",
+		few: "{count} года",
+		many: "{count} лет",
+		other: "{count} лет",
+	});
 }
 
 export function mapWorkflowStatusToDbStatus(
