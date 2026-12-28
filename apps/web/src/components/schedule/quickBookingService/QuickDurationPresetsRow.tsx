@@ -20,11 +20,11 @@ export function QuickDurationPresetsRow({
 
   return (
     <div className="min-w-0">
-      <div className="flex items-center justify-between mb-1">
-        <span className="text-xs font-semibold text-[var(--muted)] truncate">
-          Длительность: <strong className="text-[var(--ink)]">{durationMinutes} мин</strong>
+      <div className="flex items-center justify-between mb-1 min-w-0">
+        <span className="text-xs font-semibold text-[var(--muted)] leading-snug break-words">
+          Длительность: <strong className="text-[var(--ink)] whitespace-nowrap">{durationMinutes} мин</strong>
           {currentHint ? (
-            <span className="text-[var(--muted)] font-normal ml-1.5">({currentHint})</span>
+            <span className="text-[var(--muted)] font-normal"> · {currentHint}</span>
           ) : null}
         </span>
       </div>

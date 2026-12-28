@@ -1,15 +1,37 @@
 import type { Patient } from "@dental/shared";
-import { AlertCircle, AlertTriangle, Check, CreditCard, ShieldCheck, Sparkles } from "lucide-react";
+import { AlertCircle, AlertTriangle, Bell, CreditCard } from "lucide-react";
 import React, { useMemo } from "react";
 import type { PatientReliabilityAssessment } from "../patientReliabilityScore";
 import { getPatientAllergyAlert } from "../appointmentCard/patientAlerts";
+import { showToast } from "../../GlobalToast";
 import { DenteButton } from "../../ui";
+import { copyToClinicClipboard } from "../../ui/CopyableValue";
 
 export interface SelectedPatientCardProps {
   selectedPatient: Patient;
   onClearPatient: () => void;
   patientReliability: PatientReliabilityAssessment | null;
   hasActivePatientVisit: boolean;
+  onRemindDebt?: ((patient: Patient, formattedAmount: string) => void) | undefined;
+}
+
+export async function triggerPatientDebtReminder(
+  patient: Patient,
+  formattedAmount: string,
+  onRemindDebt?: (patient: Patient, formattedAmount: string) => void,
+): Promise<void> {
+  if (typeof onRemindDebt === "function") {
+    onRemindDebt(patient, formattedAmount);
+    return;
+  }
+  const cleanName = patient.fullName.trim();
+  const reminderText = `Здравствуйте${cleanName ? `, ${cleanName}` : ""}! Напоминаем об остатке к оплате: ${formattedAmount}. Уточнить детали или получить ссылку на оплату можно у администратора клиники.`;
+  const copied = await copyToClinicClipboard(reminderText);
+  if (copied) {
+    showToast(`Текст напоминания об оплате (${formattedAmount}) скопирован в буфер обмена`, "success", 4500);
+  } else {
+    showToast(`Не удалось скопировать текст напоминания (${formattedAmount}). Скопируйте вручную из карты пациента.`, "warning", 4500);
+  }
 }
 
 export function SelectedPatientCard({
@@ -17,12 +39,17 @@ export function SelectedPatientCard({
   onClearPatient,
   patientReliability,
   hasActivePatientVisit,
+  onRemindDebt,
 }: SelectedPatientCardProps) {
   const allergyAlert = useMemo(() => {
     return getPatientAllergyAlert(selectedPatient);
   }, [selectedPatient]);
+  const financialBadge = patientReliability?.financialBadge;
+  const hasDebt = Boolean(financialBadge?.isDebt);
+  const hasDeposit = Boolean(financialBadge && !financialBadge.isDebt && financialBadge.label !== "Баланс: 0 ₽");
+  const debtAmount = financialBadge?.formattedAmount ?? "";
   return (
-    <div className="p-2.5 rounded-xl bg-[var(--paper-soft)] border border-[var(--line)] space-y-1.5" data-testid="selected-patient-card">
+    <div className="p-2.5 rounded-xl bg-[var(--paper)] space-y-1.5" data-testid="selected-patient-card">
       <div className="flex items-center justify-between gap-3">
         <div className="flex items-center gap-2.5 min-w-0 flex-1">
           <div className="w-9 h-9 rounded-full bg-[var(--primary-soft)] text-[var(--primary)] font-bold text-xs flex items-center justify-center border border-[var(--primary)]/30 shrink-0">
@@ -66,27 +93,46 @@ export function SelectedPatientCard({
         </DenteButton>
       </div>
 
-      {patientReliability && (
+      {patientReliability && (hasDebt || hasDeposit) && financialBadge && (
         <div className="pt-1.5 border-t border-[var(--line)] space-y-1.5" data-testid="patient-reliability-section">
-          {patientReliability.financialBadge &&
-            (patientReliability.financialBadge.isDebt ||
-              patientReliability.financialBadge.label !== "Баланс: 0 ₽") && (
+          {hasDeposit && (
             <div className="flex items-center justify-between gap-2 flex-wrap">
               <div
-                className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg text-xs font-bold font-mono border ${patientReliability.financialBadge.badgeClass}`}
+                className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg text-xs font-bold font-sans tabular-nums border ${financialBadge.badgeClass}`}
                 data-testid="patient-financial-badge"
-                title={`Баланс пациента: ${patientReliability.financialBadge.label}`}
+                title={`Баланс пациента: ${financialBadge.label}`}
               >
                 <CreditCard size={14} className="shrink-0 opacity-80" />
-                <span>{patientReliability.financialBadge.label}</span>
+                <span>{financialBadge.label}</span>
               </div>
             </div>
           )}
 
-          {patientReliability.financialBadge?.isDebt && (
-            <div className="p-2 rounded-xl bg-rose-500/10 border border-rose-500/30 text-rose-800 dark:text-rose-200 text-xs flex items-center justify-between gap-2" data-testid="patient-reliability-debt-alert">
-              <span className="font-semibold">Финансовый долг: {patientReliability.financialBadge.formattedAmount}</span>
-              <span className="text-[11px] text-rose-700 dark:text-rose-300">Напомнить об оплате</span>
+          {hasDebt && (
+            <div
+              className="p-2 rounded-lg bg-[var(--danger-soft)] text-[var(--danger-ink)] text-xs flex items-center justify-between gap-2 flex-wrap"
+              data-testid="patient-reliability-debt-alert"
+            >
+              <div
+                className="inline-flex items-center gap-1.5 font-semibold font-sans tabular-nums min-w-0"
+                data-testid="patient-financial-badge"
+                title="Отрицательный баланс пациента"
+              >
+                <CreditCard size={14} className="shrink-0 opacity-80" />
+                <span>Долг {debtAmount}</span>
+              </div>
+              <DenteButton
+                type="button"
+                variant="secondary"
+                size="sm"
+                leftIcon={<Bell size={13} className="shrink-0" />}
+                onClick={() => void triggerPatientDebtReminder(selectedPatient, debtAmount, onRemindDebt)}
+                data-testid="btn-remind-patient-debt"
+                title="Скопировать текст напоминания об оплате для отправки пациенту"
+                className="shrink-0 max-md:min-h-[44px] max-md:h-11 max-md:px-3 max-md:rounded-xl"
+              >
+                Напомнить об оплате
+              </DenteButton>
             </div>
           )}
         </div>
@@ -97,8 +143,8 @@ export function SelectedPatientCard({
           <div data-testid="appointment-open-visit-warning" className="contents">
             <AlertCircle size={15} className="text-amber-600 dark:text-amber-400 shrink-0 mt-0.5" />
             <div className="space-y-0.5">
-              <p className="m-0 font-bold">По пациенту сейчас идет активный приём в кресле (активный визит не блокирует новую карту)</p>
-              <p className="m-0 font-normal text-[11px] text-[var(--muted)]">(Запись на следующий приём не блокируется, врач или администратор может сразу забронировать слот)</p>
+              <p className="m-0 font-bold">У пациента сейчас идёт приём в кресле</p>
+              <p className="m-0 font-normal text-[11px] text-[var(--muted)]">Новую запись можно создать сразу — текущий приём не мешает.</p>
             </div>
           </div>
         </div>

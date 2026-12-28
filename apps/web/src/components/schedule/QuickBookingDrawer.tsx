@@ -118,8 +118,8 @@ export function QuickBookingDrawerHeader({
           <p className="text-xs text-[var(--muted)] m-0 mt-0.5 leading-normal" data-testid="quick-booking-time-range">
             <span className="font-medium text-[var(--ink)]">{formatSlotRange(startsAtLocal, durationMinutes)}</span>
             {chairName ? (
-              <span className="block sm:inline sm:before:content-['·_'] text-[var(--muted)]">
-                {chairName.replace(/^Кабинет\s*/i, "Кресло ")}
+              <span className="block sm:inline sm:before:content-['·_'] text-[var(--muted)] break-words">
+                {chairName}
               </span>
             ) : null}
           </p>
@@ -462,7 +462,7 @@ export function QuickBookingDrawerBody({ state, props, isMobile = false }: Quick
         </div>
       )}
 
-      {/* Мягкий бейдж/алерт коллизии расписания со сроком готовности ЗТЛ (Мандат 8e) */}
+      {/* Мягкий бейдж/алерт коллизии расписания со сроком готовности работы лаборатории */}
       {state.collision?.labCollision?.hasCollision && (
         <div
           className="rounded-xl border border-[var(--warning-line)] bg-[var(--warning-soft)] p-3.5 text-xs text-[var(--warning-ink)] flex flex-col items-start gap-2.5 shadow-2xs"
@@ -472,7 +472,7 @@ export function QuickBookingDrawerBody({ state, props, isMobile = false }: Quick
             <AlertTriangle size={16} className="text-[var(--warning)] shrink-0 mt-0.5" />
             <div className="space-y-1 min-w-0 flex-1">
               <div className="font-semibold flex items-center gap-1.5 flex-wrap">
-                <span>Внимание: заказ ЗТЛ еще не будет готов к этому визиту!</span>
+                <span>Заказ из лаборатории ещё не будет готов к этому визиту</span>
                 <span className="font-mono text-[11px] px-1.5 py-0.5 rounded bg-[var(--warning-soft)] border border-[var(--warning-line)] text-[var(--warning-ink)]">
                   {state.collision.labCollision.orderNumber}
                 </span>
@@ -494,7 +494,7 @@ export function QuickBookingDrawerBody({ state, props, isMobile = false }: Quick
             }}
             data-testid="btn-shift-appointment-to-lab-ready"
           >
-            Сдвинуть визит на дату готовности ЗТЛ
+            Сдвинуть на готовность работы
           </DenteButton>
         </div>
       )}
@@ -538,7 +538,7 @@ export function QuickBookingDrawerBody({ state, props, isMobile = false }: Quick
         sectionGroup={isMobile ? mobileSectionTab : "all"}
       />
 
-      {/* Сворачиваемый блок «Зуботехническая лаборатория (ЗТЛ)» (Мандат 8aq — исключение компонентов-сирот) */}
+      {/* Сворачиваемый блок «Лаборатория» */}
       {showDetailsAndLab && (
         <div
           className="rounded-xl border border-[var(--line)] bg-[var(--paper-soft)]/35 px-3 py-1 space-y-1.5"
@@ -557,7 +557,7 @@ export function QuickBookingDrawerBody({ state, props, isMobile = false }: Quick
           <span className="flex w-full items-center justify-between gap-2">
             <span className="flex items-center gap-2 min-w-0">
               <FlaskConical size={14} className="text-[var(--primary)] shrink-0" />
-              <span>Лаборатория (ЗТЛ)</span>
+              <span>Лаборатория</span>
             </span>
             <span className="text-[11px] text-[var(--muted)] font-normal flex items-center gap-1 shrink-0">
               <span>{isLabSectionOpen ? "Свернуть" : "Развернуть"}</span>
@@ -629,7 +629,7 @@ export function QuickBookingDrawer(props: QuickBookingDrawerProps) {
     : state.isEditing
       ? "Редактирование приёма"
       : "Быстрая запись на приём";
-  const chairDisplayName = (state.currentChair?.name || initialSlot?.chairName)?.replace(/^Кабинет\s*/i, "Кресло ");
+  const chairDisplayName = state.currentChair?.name || initialSlot?.chairName;
   const modalSubtitle = `${formatSlotRange(state.startsAtLocal, state.durationMinutes)}${chairDisplayName ? ` · ${chairDisplayName}` : ""}`;
 
   return (
