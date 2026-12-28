@@ -53,6 +53,12 @@ export const autopilotSequences = pgTable(
 		index("autopilot_sequences_due_idx")
 			.on(t.organizationId, t.status, t.nextStepAt)
 			.where(sql`${t.status} = 'active'`),
+		index("autopilot_sequences_org_patient_idx").on(
+			t.organizationId,
+			t.patientId,
+		),
+		index("autopilot_sequences_patient_id_idx").on(t.patientId),
+		index("autopilot_sequences_clinic_id_idx").on(t.clinicId),
 	],
 );
 

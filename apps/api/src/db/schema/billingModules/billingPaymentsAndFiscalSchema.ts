@@ -123,6 +123,7 @@ export const payments = pgTable(
 			installmentContractIdIdx: index(
 				"payments_installment_contract_id_idx",
 			).on(table.installmentContractId),
+			clinicIdIdx: index("payments_clinic_id_idx").on(table.clinicId),
 		};
 	},
 );

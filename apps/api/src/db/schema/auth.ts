@@ -272,6 +272,7 @@ export const staffSessions = pgTable(
 			t.organizationId,
 			t.sessionKey,
 		),
+		userIdIdx: index("staff_sessions_user_id_idx").on(t.userId),
 	}),
 );
 

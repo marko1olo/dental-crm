@@ -74,6 +74,9 @@ export const stockBatches = pgTable(
 			.on(t.organizationId, t.inventoryItemId, t.expirationDate)
 			.where(sql`${t.status} = 'active'`),
 		warehouseIdx: index("stock_batches_warehouse_idx").on(t.warehouseId),
+		inventoryItemIdIdx: index("stock_batches_inventory_item_id_idx").on(
+			t.inventoryItemId,
+		),
 	}),
 );
 

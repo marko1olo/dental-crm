@@ -60,6 +60,7 @@ export const patientInvoices = pgTable(
 			t.treatmentPlanId,
 		),
 		visitIdIdx: index("patient_invoices_visit_id_idx").on(t.visitId),
+		clinicIdIdx: index("patient_invoices_clinic_id_idx").on(t.clinicId),
 		orgCreatedAtDescIdx: index("idx_patient_invoices_org_created_desc").on(
 			t.organizationId,
 			t.createdAt,

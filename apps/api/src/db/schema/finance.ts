@@ -227,6 +227,8 @@ export const cashOperations = pgTable(
 		),
 		invoiceIdIdx: index("cash_operations_invoice_id_idx").on(t.invoiceId),
 		operatorIdIdx: index("cash_operations_operator_id_idx").on(t.operatorId),
+		clinicIdIdx: index("cash_operations_clinic_id_idx").on(t.clinicId),
+		reasonIdIdx: index("cash_operations_reason_id_idx").on(t.reasonId),
 		labOrderIdIdx: index("cash_operations_lab_order_id_idx").on(t.labOrderId),
 		orgPatientCreatedAtIdx: index("cash_operations_org_patient_created_idx").on(
 			t.organizationId,

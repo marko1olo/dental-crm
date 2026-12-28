@@ -146,6 +146,12 @@ export const proactiveClinicalAlerts = pgTable(
 			t.organizationId,
 			t.expiresAt,
 		),
+		patientIdIdx: index("proactive_clinical_alerts_patient_id_idx").on(
+			t.patientId,
+		),
+		acknowledgedByUserIdIdx: index(
+			"proactive_clinical_alerts_acknowledged_by_user_id_idx",
+		).on(t.acknowledgedByUserId),
 	}),
 );
 

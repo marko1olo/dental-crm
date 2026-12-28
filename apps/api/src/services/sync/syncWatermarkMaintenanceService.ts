@@ -1,20 +1,26 @@
 /**
  * syncWatermarkMaintenanceService.ts — HYB-05 / H-67 Watermark-Safe Retention & TTL Pruning
  *
- * Prunes aged `sync_change_log` and `sync_idempotency_records` rows per tenant strictly inside
- * PG18 `FORCE RLS` transactions (`tx: TenantDb`), using composite indexes from DDL 0345:
+ * Prunes aged `sync_change_log`, `sync_idempotency_records`, and `sync_tombstones` rows per tenant
+ * strictly inside PG18 `FORCE RLS` transactions (`tx: TenantDb`), using composite indexes from DDL 0345:
  *   - `sync_change_log_org_seq_idx` (`organization_id`, `seq_id`)
  *   - `idx_sync_change_log_org_changed_seq` (`organization_id`, `changed_at`, `seq_id`)
  *   - `idx_sync_idempotency_records_org_created` (`organization_id`, `created_at`)
+ *   - `sync_tombstones_org_deleted_id_idx` (`organization_id`, `deleted_at`, `id`)
  *   - `idx_sync_device_watermarks_org_seq` (`organization_id`, `last_synced_seq_id`)
  *
  * Safety invariants:
  * 1. Never deletes `sync_change_log` entries with `seq_id > MIN(last_synced_seq_id of active devices)`
  *    or newer than `changeLogTtlDays` (default >= 7 days), so no active tablet/branch node loses deltas.
- * 2. Devices offline longer than `staleDeviceOfflineDays` (default 30 days) do NOT block pruning
+ * 2. Never deletes `sync_tombstones` while any active device is at `seq = 0`, never deletes tombstones
+ *    with `seq_id > safeMaxSeq`, and always keeps rows newer than
+ *    `MIN(now - tombstoneTtlDays, MIN(activeDevice.lastPullAt) - 1h)` (clock-skew buffer for trigger-created
+ *    tombstones with `seq_id IS NULL`).
+ * 3. Devices offline longer than `staleDeviceOfflineDays` (default 30 days) do NOT block pruning
  *    for active devices indefinitely: their watermark is reset to canonical `last_synced_seq_id = 0`
  *    (full snapshot required on reconnect, incrementing `row_version`) and excluded from the active floor.
- * 3. Uses bounded keyset batch deletes (`batchSize` default 500) to avoid long locks on 4 GB / HDD hosts.
+ * 4. Uses bounded keyset batch deletes (`batchSize` default 500; tombstones capped at <= 1000 with
+ *    `FOR UPDATE SKIP LOCKED`) to avoid long locks, WAL bursts, and `n_dead_tup` spikes on 4 GB / HDD hosts.
  */
 
 import { and, asc, eq, gt, inArray, lt, lte, or, sql } from "drizzle-orm";
@@ -24,6 +30,7 @@ import {
 	syncChangeLog,
 	syncDeviceWatermarks,
 	syncIdempotencyRecords,
+	syncTombstones,
 } from "../../db/schema.js";
 import { createApiLogger, safeLogError } from "../../observability/logger.js";
 import { withCrossTenantInfra } from "../../security/publicTokenResolver.js";
@@ -32,12 +39,16 @@ const maintenanceLogger = createApiLogger("syncWatermarkMaintenanceService");
 
 export const DEFAULT_CHANGE_LOG_TTL_DAYS = 7;
 export const DEFAULT_IDEMPOTENCY_TTL_DAYS = 30;
+export const DEFAULT_TOMBSTONE_TTL_DAYS = 180;
 export const DEFAULT_STALE_DEVICE_OFFLINE_DAYS = 30;
 export const DEFAULT_OFFSITE_MAX_RETENTION_DAYS = 365;
 export const DEFAULT_ORPHAN_CHANGE_LOG_TTL_DAYS = 30;
+export const DEFAULT_ORPHAN_TOMBSTONE_TTL_DAYS = 180;
 export const DEFAULT_PRUNE_BATCH_SIZE = 500;
+export const MAX_TOMBSTONE_PRUNE_BATCH_SIZE = 1000;
 export const DEFAULT_MAX_BATCHES_PER_ORG = 100;
 export const DEFAULT_MAX_ORGS_PER_CYCLE = 500;
+const TOMBSTONE_CLOCK_SKEW_BUFFER_MS = 60 * 60_000;
 
 /**
  * Watermark client_id prefixes reserved for offsite cloud backup / delta replication
@@ -65,6 +76,8 @@ export interface SyncWatermarkMaintenanceOptions {
 	readonly now?: Date | undefined;
 	readonly changeLogTtlDays?: number | undefined;
 	readonly idempotencyTtlDays?: number | undefined;
+	readonly tombstoneTtlDays?: number | undefined;
+	readonly orphanTombstoneTtlDays?: number | undefined;
 	readonly staleDeviceOfflineDays?: number | undefined;
 	readonly offsiteMaxRetentionDays?: number | undefined;
 	readonly protectedClientPrefixes?: readonly string[] | undefined;
@@ -82,8 +95,10 @@ export interface SyncWatermarkMaintenanceOrgResult {
 	readonly safeMaxSeqId: string | null;
 	readonly deletedChangeLogCount: number;
 	readonly deletedIdempotencyCount: number;
+	readonly deletedTombstoneCount: number;
 	readonly changeLogBatches: number;
 	readonly idempotencyBatches: number;
+	readonly tombstoneBatches: number;
 }
 
 export interface RunSyncWatermarkMaintenanceOptions extends SyncWatermarkMaintenanceOptions {
@@ -98,6 +113,7 @@ export interface SyncWatermarkMaintenanceSummary {
 	readonly organizationsProcessed: number;
 	readonly totalDeletedChangeLogCount: number;
 	readonly totalDeletedIdempotencyCount: number;
+	readonly totalDeletedTombstoneCount: number;
 	readonly totalMarkedFullSnapshotDevices: number;
 	readonly failedOrganizationIds: string[];
 	readonly perOrgResults: SyncWatermarkMaintenanceOrgResult[];
@@ -120,6 +136,7 @@ export async function pruneTenantSyncLogsInTx(
 	const now = options.now ?? new Date();
 	const changeLogTtlDays = clampPositiveInt(options.changeLogTtlDays, DEFAULT_CHANGE_LOG_TTL_DAYS, 1, 3650);
 	const idempotencyTtlDays = clampPositiveInt(options.idempotencyTtlDays, DEFAULT_IDEMPOTENCY_TTL_DAYS, 1, 3650);
+	const tombstoneTtlDays = clampPositiveInt(options.tombstoneTtlDays, DEFAULT_TOMBSTONE_TTL_DAYS, 1, 3650);
 	const staleDeviceOfflineDays = clampPositiveInt(
 		options.staleDeviceOfflineDays,
 		DEFAULT_STALE_DEVICE_OFFLINE_DAYS,
@@ -142,11 +159,20 @@ export async function pruneTenantSyncLogsInTx(
 		changeLogTtlDays,
 		3650,
 	);
+	const orphanTombstoneTtlDays = clampPositiveInt(
+		options.orphanTombstoneTtlDays,
+		Math.max(tombstoneTtlDays, staleDeviceOfflineDays, DEFAULT_ORPHAN_TOMBSTONE_TTL_DAYS),
+		tombstoneTtlDays,
+		3650,
+	);
 	const batchSize = clampPositiveInt(options.batchSize, DEFAULT_PRUNE_BATCH_SIZE, 1, 2000);
+	const tombstoneBatchSize = Math.min(batchSize, MAX_TOMBSTONE_PRUNE_BATCH_SIZE);
 	const maxBatchesPerOrg = clampPositiveInt(options.maxBatchesPerOrg, DEFAULT_MAX_BATCHES_PER_ORG, 1, 1000);
 
 	const changeLogCutoff = new Date(now.getTime() - changeLogTtlDays * MS_PER_DAY);
 	const idempotencyCutoff = new Date(now.getTime() - idempotencyTtlDays * MS_PER_DAY);
+	const tombstoneCutoff = new Date(now.getTime() - tombstoneTtlDays * MS_PER_DAY);
+	const orphanTombstoneCutoff = new Date(now.getTime() - orphanTombstoneTtlDays * MS_PER_DAY);
 	const staleDeviceCutoff = new Date(now.getTime() - staleDeviceOfflineDays * MS_PER_DAY);
 	const offsiteHardCutoff = new Date(now.getTime() - offsiteMaxRetentionDays * MS_PER_DAY);
 	const orphanCutoff = new Date(now.getTime() - orphanChangeLogTtlDays * MS_PER_DAY);
@@ -328,6 +354,69 @@ export async function pruneTenantSyncLogsInTx(
 		}
 	}
 
+	// 5. Watermark-safe bounded batch delete on `sync_tombstones` using `sync_tombstones_org_deleted_id_idx`
+	//    (LIMIT <= 1000 + FOR UPDATE SKIP LOCKED). Protects rows when any active device is at seq 0,
+	//    protects rows with `seq_id > safeMaxSeq`, and bounds trigger-created tombstones (`seq_id IS NULL`)
+	//    by `MIN(tombstoneCutoff, MIN(activeDevice.lastPullAt) - 1h)` clock-skew margin.
+	let deletedTombstoneCount = 0;
+	let tombstoneBatches = 0;
+	let shouldPruneTombstones = true;
+	let effectiveTombstoneCutoff = tombstoneCutoff;
+	let tombstoneSeqBound: bigint | null = null;
+
+	if (activeDeviceCount > 0) {
+		if (safeMaxSeq === null || safeMaxSeq <= 0n) {
+			shouldPruneTombstones = false;
+		} else {
+			let oldestActivePullMs = Number.POSITIVE_INFINITY;
+			for (const dev of activeDevices) {
+				const pullMs = dev.lastPullAt.getTime();
+				if (pullMs < oldestActivePullMs) {
+					oldestActivePullMs = pullMs;
+				}
+			}
+			const safePullCutoffMs = oldestActivePullMs - TOMBSTONE_CLOCK_SKEW_BUFFER_MS;
+			effectiveTombstoneCutoff = new Date(Math.min(tombstoneCutoff.getTime(), safePullCutoffMs));
+			tombstoneSeqBound = safeMaxSeq;
+		}
+	} else if (staleDevices.length === 0) {
+		effectiveTombstoneCutoff = orphanTombstoneCutoff;
+	}
+
+	if (shouldPruneTombstones) {
+		while (tombstoneBatches < maxBatchesPerOrg) {
+			const seqGuard =
+				tombstoneSeqBound !== null
+					? sql`AND (seq_id IS NULL OR seq_id <= ${tombstoneSeqBound.toString()}::bigint)`
+					: sql``;
+			const deleteRes = await tx.execute(sql`
+				WITH doomed AS (
+					SELECT id
+					FROM sync_tombstones
+					WHERE organization_id = ${organizationId}::uuid
+						AND deleted_at < ${effectiveTombstoneCutoff}
+						${seqGuard}
+					ORDER BY deleted_at ASC, id ASC
+					LIMIT ${tombstoneBatchSize}
+					FOR UPDATE SKIP LOCKED
+				)
+				DELETE FROM sync_tombstones AS target
+				USING doomed
+				WHERE target.id = doomed.id
+					AND target.organization_id = ${organizationId}::uuid
+			`);
+			const removed = typeof deleteRes.rowCount === "number" ? deleteRes.rowCount : 0;
+			if (removed === 0) {
+				break;
+			}
+			deletedTombstoneCount += removed;
+			tombstoneBatches += 1;
+			if (removed < tombstoneBatchSize) {
+				break;
+			}
+		}
+	}
+
 	return {
 		organizationId,
 		activeDeviceCount,
@@ -337,8 +426,10 @@ export async function pruneTenantSyncLogsInTx(
 		safeMaxSeqId: safeMaxSeq !== null ? safeMaxSeq.toString() : null,
 		deletedChangeLogCount,
 		deletedIdempotencyCount,
+		deletedTombstoneCount,
 		changeLogBatches,
 		idempotencyBatches,
+		tombstoneBatches,
 	};
 }
 
@@ -354,6 +445,7 @@ export async function discoverOrganizationsNeedingSyncMaintenance(
 		| "now"
 		| "changeLogTtlDays"
 		| "idempotencyTtlDays"
+		| "tombstoneTtlDays"
 		| "staleDeviceOfflineDays"
 		| "offsiteMaxRetentionDays"
 		| "protectedClientPrefixes"
@@ -370,6 +462,12 @@ export async function discoverOrganizationsNeedingSyncMaintenance(
 	const idempotencyTtlDays = clampPositiveInt(
 		options.idempotencyTtlDays,
 		DEFAULT_IDEMPOTENCY_TTL_DAYS,
+		1,
+		3650,
+	);
+	const tombstoneTtlDays = clampPositiveInt(
+		options.tombstoneTtlDays,
+		DEFAULT_TOMBSTONE_TTL_DAYS,
 		1,
 		3650,
 	);
@@ -398,6 +496,7 @@ export async function discoverOrganizationsNeedingSyncMaintenance(
 
 	const changeLogCutoff = new Date(now.getTime() - changeLogTtlDays * MS_PER_DAY);
 	const idempotencyCutoff = new Date(now.getTime() - idempotencyTtlDays * MS_PER_DAY);
+	const tombstoneCutoff = new Date(now.getTime() - tombstoneTtlDays * MS_PER_DAY);
 	const staleDeviceCutoff = new Date(now.getTime() - staleDeviceOfflineDays * MS_PER_DAY);
 	const offsiteHardCutoff = new Date(now.getTime() - offsiteMaxRetentionDays * MS_PER_DAY);
 
@@ -444,13 +543,27 @@ export async function discoverOrganizationsNeedingSyncMaintenance(
 			.orderBy(asc(syncChangeLog.organizationId))
 			.limit(maxOrgsPerCycle);
 
+		// Uses PG18 B-tree Skip Scan on `sync_tombstones_org_deleted_id_idx (organization_id, deleted_at, id)`.
+		const agedTombstoneOrgs = await tx
+			.selectDistinct({ organizationId: syncTombstones.organizationId })
+			.from(syncTombstones)
+			.where(lt(syncTombstones.deletedAt, tombstoneCutoff))
+			.orderBy(asc(syncTombstones.organizationId))
+			.limit(maxOrgsPerCycle);
+
 		const result: string[] = [];
 		const seen = new Set<string>();
-		const sources = [staleWatermarkOrgs, expiredIdempotencyOrgs, agedChangeLogOrgs];
+		const sources = [
+			staleWatermarkOrgs,
+			expiredIdempotencyOrgs,
+			agedChangeLogOrgs,
+			agedTombstoneOrgs,
+		];
 		const maxLen = Math.max(
 			staleWatermarkOrgs.length,
 			expiredIdempotencyOrgs.length,
 			agedChangeLogOrgs.length,
+			agedTombstoneOrgs.length,
 		);
 		for (let i = 0; i < maxLen && result.length < maxOrgsPerCycle; i += 1) {
 			for (const src of sources) {
@@ -481,6 +594,8 @@ export async function runSyncWatermarkMaintenance(
 		now,
 		changeLogTtlDays: options.changeLogTtlDays,
 		idempotencyTtlDays: options.idempotencyTtlDays,
+		tombstoneTtlDays: options.tombstoneTtlDays,
+		orphanTombstoneTtlDays: options.orphanTombstoneTtlDays,
 		staleDeviceOfflineDays: options.staleDeviceOfflineDays,
 		offsiteMaxRetentionDays: options.offsiteMaxRetentionDays,
 		protectedClientPrefixes: options.protectedClientPrefixes,
@@ -500,6 +615,7 @@ export async function runSyncWatermarkMaintenance(
 			now,
 			changeLogTtlDays: options.changeLogTtlDays,
 			idempotencyTtlDays: options.idempotencyTtlDays,
+			tombstoneTtlDays: options.tombstoneTtlDays,
 			staleDeviceOfflineDays: options.staleDeviceOfflineDays,
 			offsiteMaxRetentionDays: options.offsiteMaxRetentionDays,
 			protectedClientPrefixes: options.protectedClientPrefixes,
@@ -528,17 +644,20 @@ export async function runSyncWatermarkMaintenance(
 
 	let totalDeletedChangeLogCount = 0;
 	let totalDeletedIdempotencyCount = 0;
+	let totalDeletedTombstoneCount = 0;
 	let totalMarkedFullSnapshotDevices = 0;
 
 	for (const res of perOrgResults) {
 		totalDeletedChangeLogCount += res.deletedChangeLogCount;
 		totalDeletedIdempotencyCount += res.deletedIdempotencyCount;
+		totalDeletedTombstoneCount += res.deletedTombstoneCount;
 		totalMarkedFullSnapshotDevices += res.markedFullSnapshotClientIds.length;
 	}
 
 	if (
 		totalDeletedChangeLogCount > 0 ||
 		totalDeletedIdempotencyCount > 0 ||
+		totalDeletedTombstoneCount > 0 ||
 		totalMarkedFullSnapshotDevices > 0
 	) {
 		maintenanceLogger.info(
@@ -546,6 +665,7 @@ export async function runSyncWatermarkMaintenance(
 				organizationsProcessed: perOrgResults.length,
 				totalDeletedChangeLogCount,
 				totalDeletedIdempotencyCount,
+				totalDeletedTombstoneCount,
 				totalMarkedFullSnapshotDevices,
 			},
 			"[SyncWatermarkMaintenance] Completed TTL pruning cycle",
@@ -557,6 +677,7 @@ export async function runSyncWatermarkMaintenance(
 		organizationsProcessed: perOrgResults.length,
 		totalDeletedChangeLogCount,
 		totalDeletedIdempotencyCount,
+		totalDeletedTombstoneCount,
 		totalMarkedFullSnapshotDevices,
 		failedOrganizationIds,
 		perOrgResults,

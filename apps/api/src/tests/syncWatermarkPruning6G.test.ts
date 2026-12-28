@@ -20,9 +20,11 @@ import {
 	syncChangeLog,
 	syncDeviceWatermarks,
 	syncIdempotencyRecords,
+	syncTombstones,
 } from "../db/schema.js";
 import { DaemonScheduler } from "../services/daemons/daemonScheduler.js";
 import {
+	discoverOrganizationsNeedingSyncMaintenance,
 	pruneTenantSyncLogsInTx,
 	runSyncWatermarkMaintenance,
 } from "../services/sync/syncWatermarkMaintenanceService.js";
@@ -472,5 +474,180 @@ describe("H-67: Watermark-Safe Sync Change Log & Idempotency Pruning (6G PG18)",
 		// Also verify periodic checkAndRunJobs triggers maintenance without breaking 9-job registry
 		assert.equal(scheduler.jobs.length, 9);
 		await scheduler.checkAndRunJobs(new Date("2026-12-15T13:30:00.000Z"));
+	});
+
+	it("5. Watermark-safe sync_tombstones TTL pruning retains unpulled seq_id, respects active lastPullAt & seq=0, prunes expired in bounded batches, and isolates tenants", async () => {
+		const now = new Date("2026-12-28T12:00:00.000Z");
+		const oldDeletedAt = new Date(now.getTime() - 200 * DAY_MS);
+		const freshDeletedAt = new Date(now.getTime() - 10 * DAY_MS);
+
+		const tSafeOldNullSeq1 = fixtureUuid(NS, 501);
+		const tSafeOldNullSeq2 = fixtureUuid(NS, 502);
+		const tSafeOldSyncedSeq = fixtureUuid(NS, 503);
+		const tProtectFutureSeq = fixtureUuid(NS, 504);
+		const tProtectFresh = fixtureUuid(NS, 505);
+		const tOrgBOld = fixtureUuid(NS, 506);
+
+		await withTenantWriteCtx(ORG_A, async (tx) => {
+			await tx.delete(syncTombstones).where(eq(syncTombstones.organizationId, ORG_A));
+			await tx.delete(syncDeviceWatermarks).where(eq(syncDeviceWatermarks.organizationId, ORG_A));
+			await tx.insert(syncTombstones).values([
+				{
+					organizationId: ORG_A,
+					clinicId: CLINIC_A,
+					entityKind: "patient",
+					entityId: tSafeOldNullSeq1,
+					seqId: null,
+					deletedAt: new Date(oldDeletedAt.getTime() - 2 * DAY_MS),
+				},
+				{
+					organizationId: ORG_A,
+					clinicId: CLINIC_A,
+					entityKind: "patient",
+					entityId: tSafeOldNullSeq2,
+					seqId: null,
+					deletedAt: new Date(oldDeletedAt.getTime() - 1 * DAY_MS),
+				},
+				{
+					organizationId: ORG_A,
+					clinicId: CLINIC_A,
+					entityKind: "visit",
+					entityId: tSafeOldSyncedSeq,
+					seqId: 50n,
+					deletedAt: oldDeletedAt,
+				},
+				{
+					organizationId: ORG_A,
+					clinicId: CLINIC_A,
+					entityKind: "visit",
+					entityId: tProtectFutureSeq,
+					seqId: 120n,
+					deletedAt: oldDeletedAt,
+				},
+				{
+					organizationId: ORG_A,
+					clinicId: CLINIC_A,
+					entityKind: "payment",
+					entityId: tProtectFresh,
+					seqId: 10n,
+					deletedAt: freshDeletedAt,
+				},
+			]);
+		});
+
+		await withTenantWriteCtx(ORG_B, async (tx) => {
+			await tx.delete(syncTombstones).where(eq(syncTombstones.organizationId, ORG_B));
+			await tx.delete(syncDeviceWatermarks).where(eq(syncDeviceWatermarks.organizationId, ORG_B));
+			await tx.insert(syncTombstones).values({
+				organizationId: ORG_B,
+				clinicId: CLINIC_B,
+				entityKind: "patient",
+				entityId: tOrgBOld,
+				seqId: null,
+				deletedAt: new Date(oldDeletedAt.getTime() - 5 * DAY_MS),
+			});
+		});
+
+		// Negative 5a: Active device still at seq=0 MUST protect 100% of ORG_A tombstones.
+		await withTenantWriteCtx(ORG_A, async (tx) => {
+			await tx.insert(syncDeviceWatermarks).values({
+				organizationId: ORG_A,
+				clinicId: CLINIC_A,
+				clientId: "tablet-init-zero",
+				lastSyncedSeqId: 0n,
+				lastPullAt: new Date(now.getTime() - 1 * DAY_MS),
+			});
+		});
+		const zeroSeqRun = await runSyncWatermarkMaintenance({
+			organizationId: ORG_A,
+			now,
+			tombstoneTtlDays: 180,
+			batchSize: 2,
+		});
+		assert.equal(zeroSeqRun.totalDeletedTombstoneCount, 0, "seq=0 active device must block tombstone pruning");
+
+		// Negative 5b: Protected offsite device with lastPullAt older than 200d (210d) MUST retain 200d null-seq rows.
+		await withTenantWriteCtx(ORG_A, async (tx) => {
+			await tx.delete(syncDeviceWatermarks).where(eq(syncDeviceWatermarks.organizationId, ORG_A));
+			await tx.insert(syncDeviceWatermarks).values({
+				organizationId: ORG_A,
+				clinicId: CLINIC_A,
+				clientId: "offsite_cloud_backup:slow-link",
+				lastSyncedSeqId: 100n,
+				lastPullAt: new Date(now.getTime() - 210 * DAY_MS),
+			});
+		});
+		const oldPullRun = await runSyncWatermarkMaintenance({
+			organizationId: ORG_A,
+			now,
+			tombstoneTtlDays: 180,
+			offsiteMaxRetentionDays: 365,
+			batchSize: 2,
+		});
+		assert.equal(oldPullRun.totalDeletedTombstoneCount, 0, "Active device lastPullAt=210d ago must hold 200d tombstones");
+
+		// Positive 5c: Active device pulled 1d ago at seq=100 -> deletes ONLY the 3 expired tombstones
+		// (2 null-seq + seq=50) in 2 bounded batches (batchSize=2); retains seq=120 (>100) and fresh (10d).
+		await withTenantWriteCtx(ORG_A, async (tx) => {
+			await tx
+				.update(syncDeviceWatermarks)
+				.set({
+					lastSyncedSeqId: 100n,
+					lastPullAt: new Date(now.getTime() - 1 * DAY_MS),
+				})
+				.where(eq(syncDeviceWatermarks.organizationId, ORG_A));
+		});
+		const discovered = await discoverOrganizationsNeedingSyncMaintenance({
+			now,
+			tombstoneTtlDays: 180,
+		});
+		assert.equal(discovered.includes(ORG_A), true);
+		assert.equal(discovered.includes(ORG_B), true);
+
+		const pruneRes = await runSyncWatermarkMaintenance({
+			organizationId: ORG_A,
+			now,
+			tombstoneTtlDays: 180,
+			batchSize: 2,
+		});
+		assert.equal(pruneRes.totalDeletedTombstoneCount, 3, "Must delete 2 null-seq + 1 synced old tombstone");
+		assert.equal(pruneRes.perOrgResults[0]?.tombstoneBatches, 2, "batchSize=2 must take 2 batches for 3 rows");
+
+		const survivorsA = await withTenantReadCtx(ORG_A, (tx) =>
+			tx
+				.select({ entityId: syncTombstones.entityId })
+				.from(syncTombstones)
+				.where(eq(syncTombstones.organizationId, ORG_A))
+				.orderBy(asc(syncTombstones.entityId)),
+		);
+		assert.deepEqual(
+			survivorsA.map((r) => r.entityId),
+			[tProtectFutureSeq, tProtectFresh].sort(),
+			"Future seq_id (>100) and fresh (<180d) tombstones must survive",
+		);
+
+		// Tenant isolation 5d: ORG_B expired tombstone must remain untouched by ORG_A cleanup.
+		const survivorsB = await withTenantReadCtx(ORG_B, (tx) =>
+			tx
+				.select({ entityId: syncTombstones.entityId })
+				.from(syncTombstones)
+				.where(eq(syncTombstones.organizationId, ORG_B)),
+		);
+		assert.deepEqual(survivorsB.map((r) => r.entityId), [tOrgBOld]);
+
+		// Orphan cleanup 5e: ORG_B (0 devices) prunes its expired >180d tombstone cleanly.
+		const orphanRes = await runSyncWatermarkMaintenance({
+			organizationId: ORG_B,
+			now,
+			tombstoneTtlDays: 180,
+			orphanTombstoneTtlDays: 180,
+			batchSize: 2,
+		});
+		assert.equal(orphanRes.totalDeletedTombstoneCount, 1);
+
+		const remainingB = await withTenantReadCtx(ORG_B, (tx) =>
+			tx.select({ id: syncTombstones.id }).from(syncTombstones).where(eq(syncTombstones.organizationId, ORG_B)),
+		);
+		assert.equal(remainingB.length, 0);
 	});
 });

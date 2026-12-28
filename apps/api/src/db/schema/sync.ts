@@ -146,6 +146,9 @@ export const syncTombstones = pgTable(
 			t.organizationId,
 			t.seqId,
 		),
+		clinicIdPartialIdx: index("sync_tombstones_clinic_id_idx")
+			.on(t.clinicId)
+			.where(sql`${t.clinicId} IS NOT NULL`),
 	}),
 );
 

@@ -750,6 +750,13 @@
       "when": 1798931000000,
       "tag": "0362_drop_duplicate_fks_and_sync_autovacuum",
       "breakpoints": true
+    },
+    {
+      "idx": 107,
+      "version": "7",
+      "when": 1798932000000,
+      "tag": "0363_hot_fk_indexes_and_sync_tombstones_clinic",
+      "breakpoints": true
     }
   ]
 }

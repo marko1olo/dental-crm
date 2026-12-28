@@ -124,6 +124,9 @@ export const appointments = pgTable(
 			rebookingSourceVisitIdIdx: index(
 				"appointments_rebooking_source_visit_id_idx",
 			).on(table.rebookingSourceVisitId),
+			attributedUserIdIdx: index(
+				"appointments_attributed_user_id_idx",
+			).on(table.attributedUserId),
 			orgUpdatedIdIdx: index("appointments_org_updated_id_idx").on(
 				table.organizationId,
 				table.updatedAt,
