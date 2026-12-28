@@ -71,7 +71,7 @@ export interface ExtractAxialMipOptions {
 	tiltedPlane?: CbctOcclusalPlaneTilt | undefined;
 }
 
-/** Zero-allocation insertion sort + median for small buffers (`len <= 9`). */
+/** Zero-allocation insertion sort + median for small buffers. */
 function medianSmall(buf: Float32Array, len: number): number {
 	if (len <= 0) return -1000;
 	for (let i = 1; i < len; i++) {
@@ -210,12 +210,16 @@ function buildStructureAwareGlareSource(
 }
 
 /**
- * Non-destructive display-only pinhole repair for CT/CBCT axial & coronal slices.
- * - Repairs ONLY isolated enclosed 1-px reconstruction pinholes (`hu < 1200`) strictly inside
- *   solid metal restorations (`>= 3/4` orthogonal or `>= 5/8` neighbors `>= 2000 HU`, with
- *   `>= 2` neighbors `>= pinholeMetalHu`), replacing with the local dense-neighbor median (`<= 3200`).
- * - NEVER mutates occlusal air gaps, labial/lingual vestibules, bright crowns, pulp chambers,
- *   root canals, caries margins, or clean air sinuses (zero broad-radius grey patches!).
+ * Non-destructive display-only enclosed metal void repair for CT/CBCT axial & coronal slices.
+ * - Repairs ONLY 4-connected low-HU components (`hu < 1200`, `1 <= area <= 6`) strictly interior
+ *   (`touchesEdge === false`) whose unique 8-connected 1-ring satisfies:
+ *     * `>= 75%` neighbors `>= 2000 HU`
+ *     * `>= 50%` neighbors `>= pinholeMetalHu` (`max(2600, metalThresholdHu)`)
+ *     * `max >= 3000 HU`
+ * - Replaces void pixels with the median of surrounding `>= pinholeMetalHu` neighbors (capped
+ *   at `max(3200, pinholeMetalHu)` so filled spots blend smoothly without highlight overshoot).
+ * - Leaves occlusal air gaps, labial/lingual vestibules, edge ripples (`MdMdM`), bright crowns,
+ *   pulp chambers (`<= 2150 HU`), root canals, caries margins, and clean air sinuses untouched.
  */
 export function repairDisplayPhotonStarvation(
 	data: Float32Array,
@@ -226,39 +230,134 @@ export function repairDisplayPhotonStarvation(
 	metalThresholdHu = 2600,
 ): { readonly repaired: Float32Array; readonly repairedCount: number; readonly pinholesRepaired: number } {
 	const repaired = new Float32Array(data);
-	const pinholeMetalHu = Math.max(2400, metalThresholdHu);
-	const denseNbScratch = new Float32Array(8);
+	const total = width * height;
+	if (width < 3 || height < 3 || data.length < total) {
+		return { repaired, repairedCount: 0, pinholesRepaired: 0 };
+	}
+
+	const maxVoidArea = 6;
+	const voidCutoffHu = 1200;
+	const denseFloorHu = 2000;
+	const pinholeMetalHu = Math.max(2600, metalThresholdHu);
+	const requiredPeakHu = 3000;
+	const fillCeilHu = Math.max(3200, pinholeMetalHu);
+
+	const visited = new Uint8Array(total);
+	const queue = new Int32Array(total);
+	const compIndices = new Int32Array(maxVoidArea);
+	const ringIndices = new Int32Array(48);
+	const denseNbScratch = new Float32Array(48);
 	let pinholesRepaired = 0;
 
-	for (let y = 1; y < height - 1; y++) {
-		const row = y * width;
-		for (let x = 1; x < width - 1; x++) {
-			const idx = row + x;
-			const cur = data[idx] ?? -1000;
-			if (cur >= 1200) continue;
-			const nL = data[idx - 1] ?? -1000;
-			const nR = data[idx + 1] ?? -1000;
-			const nU = data[idx - width] ?? -1000;
-			const nD = data[idx + width] ?? -1000;
-			const nUL = data[idx - width - 1] ?? -1000;
-			const nUR = data[idx - width + 1] ?? -1000;
-			const nDL = data[idx + width - 1] ?? -1000;
-			const nDR = data[idx + width + 1] ?? -1000;
-			const orthDense =
-				(nL >= 2000 ? 1 : 0) + (nR >= 2000 ? 1 : 0) + (nU >= 2000 ? 1 : 0) + (nD >= 2000 ? 1 : 0);
-			let allDense = 0;
-			let metalCount = 0;
-			let fillCount = 0;
-			for (const nv of [nL, nR, nU, nD, nUL, nUR, nDL, nDR]) {
-				if (nv >= 2000) allDense++;
-				if (nv >= pinholeMetalHu) metalCount++;
-				if (nv >= 1500) denseNbScratch[fillCount++] = nv;
+	for (let i = 0; i < total; i++) {
+		if ((visited[i] ?? 0) !== 0) continue;
+		const startVal = data[i] ?? -1000;
+		if (!Number.isFinite(startVal) || startVal >= voidCutoffHu) continue;
+
+		visited[i] = 1;
+		let head = 0;
+		let tail = 0;
+		let compLen = 0;
+		let tooLarge = false;
+		let touchesEdge = false;
+		queue[tail++] = i;
+		compIndices[compLen++] = i;
+
+		while (head < tail) {
+			const cur = queue[head++] ?? 0;
+			const cx = cur % width;
+			const cy = (cur - cx) / width;
+			if (cx === 0 || cy === 0 || cx === width - 1 || cy === height - 1) {
+				touchesEdge = true;
 			}
-			if (metalCount < 2 || (orthDense < 3 && allDense < 5)) continue;
-			const med = Math.min(3200, medianSmall(denseNbScratch, fillCount));
-			repaired[idx] = med;
-			pinholesRepaired++;
+			const push = (nx: number, ny: number) => {
+				const nIdx = ny * width + nx;
+				if ((visited[nIdx] ?? 0) !== 0) return;
+				const nv = data[nIdx] ?? -1000;
+				if (!Number.isFinite(nv) || nv >= voidCutoffHu) return;
+				visited[nIdx] = 1;
+				queue[tail++] = nIdx;
+				if (!tooLarge) {
+					if (compLen < maxVoidArea) {
+						compIndices[compLen++] = nIdx;
+					} else {
+						tooLarge = true;
+					}
+				}
+			};
+			if (cx > 0) push(cx - 1, cy);
+			if (cx + 1 < width) push(cx + 1, cy);
+			if (cy > 0) push(cx, cy - 1);
+			if (cy + 1 < height) push(cx, cy + 1);
 		}
+
+		if (tooLarge || touchesEdge || compLen < 1) continue;
+
+		// Collect unique 8-connected 1-ring neighbors around the component (read strictly from `data`).
+		let ringLen = 0;
+		for (let k = 0; k < compLen; k++) {
+			const ci = compIndices[k] ?? 0;
+			const cx = ci % width;
+			const cy = (ci - cx) / width;
+			for (let dy = -1; dy <= 1; dy++) {
+				const ny = cy + dy;
+				if (ny < 0 || ny >= height) continue;
+				const rowOff = ny * width;
+				for (let dx = -1; dx <= 1; dx++) {
+					if (dx === 0 && dy === 0) continue;
+					const nx = cx + dx;
+					if (nx < 0 || nx >= width) continue;
+					const nIdx = rowOff + nx;
+					let inComp = false;
+					for (let m = 0; m < compLen; m++) {
+						if (compIndices[m] === nIdx) {
+							inComp = true;
+							break;
+						}
+					}
+					if (inComp) continue;
+					let seen = false;
+					for (let r = 0; r < ringLen; r++) {
+						if (ringIndices[r] === nIdx) {
+							seen = true;
+							break;
+						}
+					}
+					if (!seen && ringLen < ringIndices.length) {
+						ringIndices[ringLen++] = nIdx;
+					}
+				}
+			}
+		}
+
+		if (ringLen === 0) continue;
+		let denseCount = 0;
+		let metalCount = 0;
+		let ringMax = -Infinity;
+		for (let r = 0; r < ringLen; r++) {
+			const nv = data[ringIndices[r] ?? 0] ?? -1000;
+			if (!Number.isFinite(nv)) continue;
+			if (nv > ringMax) ringMax = nv;
+			if (nv >= denseFloorHu) denseCount++;
+			if (nv >= pinholeMetalHu) {
+				denseNbScratch[metalCount++] = nv;
+			}
+		}
+
+		if (
+			ringMax < requiredPeakHu ||
+			denseCount * 4 < ringLen * 3 ||
+			metalCount * 2 < ringLen ||
+			metalCount === 0
+		) {
+			continue;
+		}
+
+		const fillHu = Math.min(fillCeilHu, medianSmall(denseNbScratch, metalCount));
+		for (let k = 0; k < compLen; k++) {
+			repaired[compIndices[k] ?? 0] = fillHu;
+		}
+		pinholesRepaired += compLen;
 	}
 
 	return { repaired, repairedCount: 0, pinholesRepaired };

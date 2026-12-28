@@ -1322,6 +1322,110 @@ describe("CBCT Film-Grade Panoramic OPG Algorithm", () => {
 		assert.equal(res.repaired[50 * w + 50], -850, "Clean air sinus must stay untouched");
 	});
 
+	it("repairs enclosed multi-pixel metal voids (area<=6) while rejecting 2x2 pulp chambers, 7-px cavities, edge-touching voids, weak enamel rings, and occlusal gaps", async () => {
+		const { repairDisplayPhotonStarvation } = await import("../autoArch/axialMipExtractor");
+		const w = 80;
+		const h = 64;
+		const data = new Float32Array(w * h).fill(220);
+
+		// 1) Enclosed 3x2 (6 px) metal void inside solid 3100..3500 HU restoration -> MUST repair cleanly
+		for (let y = 10; y <= 18; y++) {
+			for (let x = 10; x <= 19; x++) data[y * w + x] = (x + y) % 2 === 0 ? 3100 : 3500;
+		}
+		for (let y = 13; y <= 14; y++) {
+			for (let x = 13; x <= 15; x++) data[y * w + x] = 460;
+		}
+
+		// 2) Enclosed 2x2 (4 px) pulp chamber inside dense dentin/enamel (2150 HU, 0% >=2600 HU) -> MUST stay untouched
+		for (let y = 10; y <= 18; y++) {
+			for (let x = 28; x <= 36; x++) data[y * w + x] = 2150;
+		}
+		for (let y = 13; y <= 14; y++) {
+			for (let x = 31; x <= 32; x++) data[y * w + x] = 310;
+		}
+
+		// 3) Enclosed 7-px cavity inside solid 3400 HU metal (exceeds area<=6 limit) -> MUST stay untouched
+		for (let y = 10; y <= 18; y++) {
+			for (let x = 44; x <= 56; x++) data[y * w + x] = 3400;
+		}
+		for (let x = 46; x <= 52; x++) data[14 * w + x] = 380;
+
+		// 4) Edge-touching 1x2 void at top border (x=66..67, y=0) inside 3500 HU metal -> MUST stay untouched
+		for (let y = 0; y <= 4; y++) {
+			for (let x = 62; x <= 71; x++) data[y * w + x] = 3500;
+		}
+		data[0 * w + 66] = 400;
+		data[0 * w + 67] = 420;
+
+		// 5) 1-px enamel void with >=75% >=2000 HU & max=3200 HU BUT <50% >=2600 HU (only 2/8 >=2600) -> MUST stay untouched
+		for (let y = 32; y <= 38; y++) {
+			for (let x = 10; x <= 16; x++) data[y * w + x] = 2200;
+		}
+		data[34 * w + 12] = 3200;
+		data[34 * w + 14] = 2700;
+		data[34 * w + 13] = 920;
+
+		// 6) Occlusal air slit (-750 HU) between opposing 3200 HU crowns -> MUST stay untouched
+		for (let x = 30; x <= 46; x++) {
+			for (let y = 30; y <= 34; y++) data[y * w + x] = 3200;
+			data[35 * w + x] = -750;
+			data[36 * w + x] = -720;
+			for (let y = 37; y <= 41; y++) data[y * w + x] = 3200;
+		}
+
+		// 7) Isolated diagonal-ripple void (5/8 >=2000 HU, 3/8 >=2600 HU, max=3500) -> MUST stay untouched
+		for (let y = 32; y <= 34; y++) {
+			for (let x = 58; x <= 60; x++) data[y * w + x] = 3500;
+		}
+		data[33 * w + 58] = 1500;
+		data[32 * w + 58] = 1500;
+		data[34 * w + 60] = 1500;
+		data[32 * w + 60] = 2200;
+		data[34 * w + 58] = 2200;
+		data[33 * w + 59] = 974; // 5/8 >=2k (62.5%), 3/8 >=2.6k (37.5%), max=3500
+
+		// 8) Half-metal / half-dentin ring (4/8=50% >=2600 HU & max=3200 HU, BUT only 50% >=2000 HU < 75%) -> MUST stay untouched
+		for (let y = 44; y <= 46; y++) {
+			for (let x = 10; x <= 12; x++) data[y * w + x] = y === 44 || (y === 45 && x === 10) ? 3200 : 1500;
+		}
+		data[45 * w + 11] = 860; // 4/8 >=2600 (50%), 4/8 >=2000 (50% < 75%), max=3200
+
+		const res = repairDisplayPhotonStarvation(data, w, h, 0.35, 0.35, 2600);
+		assert.equal(res.repairedCount, 0, "Broad air-fill pass must stay disabled");
+		assert.equal(res.pinholesRepaired, 6, `Expected exactly the 6-px enclosed metal void repaired, got ${res.pinholesRepaired}`);
+
+		for (let y = 13; y <= 14; y++) {
+			for (let x = 13; x <= 15; x++) {
+				const v = res.repaired[y * w + x] ?? 0;
+				assert.ok(v >= 2600 && v <= 3200, `3x2 metal void (${x},${y}) must fill smoothly in [2600,3200], got ${v}`);
+			}
+		}
+		// 2x2 pulp chamber untouched
+		for (let y = 13; y <= 14; y++) {
+			for (let x = 31; x <= 32; x++) {
+				assert.equal(res.repaired[y * w + x], 310, `2x2 pulp chamber (${x},${y}) must stay untouched`);
+			}
+		}
+		// 7-px cavity untouched
+		for (let x = 46; x <= 52; x++) {
+			assert.equal(res.repaired[14 * w + x], 380, `7-px cavity (${x},14) must stay untouched`);
+		}
+		// Edge-touching void untouched
+		assert.equal(res.repaired[0 * w + 66], 400, "Edge-touching void must stay untouched");
+		assert.equal(res.repaired[0 * w + 67], 420, "Edge-touching void must stay untouched");
+		// <50% >=2600 enamel ring untouched
+		assert.equal(res.repaired[34 * w + 13], 920, "Enamel pixel with <50% >=2600 HU ring must stay untouched");
+		// Occlusal air gap untouched
+		for (let x = 30; x <= 46; x++) {
+			assert.equal(res.repaired[35 * w + x], -750, `Occlusal slit (${x},35) must stay untouched`);
+			assert.equal(res.repaired[36 * w + x], -720, `Occlusal slit (${x},36) must stay untouched`);
+		}
+		// Checkerboard/edge ripple (<75% >=2k, <50% >=2.6k) untouched
+		assert.equal(res.repaired[33 * w + 59], 974, "Edge ripple pixel with 5/8>=2k & 3/8>=2.6k must stay untouched");
+		// Half-metal / half-dentin boundary (50% >=2.6k, 50% >=2k < 75%) untouched
+		assert.equal(res.repaired[45 * w + 11], 860, "Boundary pixel with <75% >=2000 HU ring must stay untouched");
+	});
+
 	it("percentile-normalizes MIP with autoExposure=true without white-washing bone or clipping highlights", () => {
 		const buildDenseVol = (shiftHu: number, postHu: number) => {
 			const v = createEmptyCbctVolume(64, 48, 28, 1.0, -1000);
