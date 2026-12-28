@@ -6,10 +6,13 @@
 
 import { z } from "zod";
 import {
+	cbctCoordRefFrameSchema,
+	expandEdentulousZoneFdi,
 	opgMultimodalViewIdSchema,
 	parseVlmToothCode,
 	runCbctVlmSanityGuard,
 	scoutDetectedToothSchema,
+	type CbctCoordRefFrame,
 	type CbctVlmQuadrantKey,
 	type CbctVlmSanityFlag,
 	type CbctVlmSanityInput,
@@ -46,6 +49,7 @@ const rawVlmToothEntrySchema = z.object({
 	yNorm: z.number().optional(),
 	viewId: z.string().optional(),
 	panelId: z.string().optional(),
+	coordRefFrame: z.string().max(64).optional(),
 	bboxNorm: z.tuple([z.number(), z.number(), z.number(), z.number()]).optional(),
 	normalOffsetMm: z.number().min(-25).max(25).optional(),
 	findingsRu: z.array(z.string()).max(8).optional(),
@@ -59,6 +63,7 @@ const rawVlmEdentulousZoneSchema = z.object({
 	yNorm: z.number().optional(),
 	bboxNorm: z.tuple([z.number(), z.number(), z.number(), z.number()]).optional(),
 	panelId: z.string().optional(),
+	coordRefFrame: z.string().max(64).optional(),
 });
 
 const rawVlmQuadrantEntrySchema = z.object({
@@ -91,7 +96,25 @@ export const rawVlmOpgEnvelopeSchema = z.object({
 	edentulousZonesRu: z.array(z.string()).max(12).default([]),
 	clinicalSummaryRu: z.string().min(1).max(1200),
 	requiresDoctor3dMeasurement: z.boolean().optional(),
+	coordRefFrame: z.string().max(64).optional(),
+	pass2Modules: z.unknown().optional(),
 });
+
+/** Infers default vertical/spatial coordinate reference frame for a submitted viewId. */
+export function resolveDefaultCoordRefFrame(
+	viewId: OpgMultimodalViewId,
+	jawFocus?: "both" | "maxilla" | "mandible",
+): CbctCoordRefFrame {
+	if (viewId === "V4_MAXILLA_OPT") return "jaw_zoom_maxilla";
+	if (viewId === "V5_MANDIBLE_OPT") return "jaw_zoom_mandible";
+	if (viewId === "V3_AXIAL_ZSTACK" || viewId === "V3_ARCH_MAP") {
+		return jawFocus === "mandible" ? "axial_mandible" : "axial_maxilla";
+	}
+	if (viewId === "V3_CORONAL_STACK" || viewId === "V3_CROSS_SECTIONS") {
+		return "aligned_stack_strip";
+	}
+	return "full_opg";
+}
 
 const SHEET_GUIDE_BY_VIEW_ID: Readonly<Record<OpgMultimodalViewId, string>> = {
 	V1_CORE: "V1_CORE: primary full-trough panoramic reconstruction centered on the dental arch.",
@@ -134,10 +157,13 @@ function buildFovOrientationRule(
  */
 export function buildDeidentifiedOpgPrompt(req: OpgMultimodalBatchRequestV1): string {
 	const frameMeta = req.frames
-		.map(
-			(f, idx) =>
-				`0${idx + 1}:${f.viewId} (${f.jawFocus}, ${f.widthPx}x${f.heightPx}px, ${f.mmPerPx}mm/px, Z=${f.centerZMm}mm, offset=${f.offsetMm}mm, trough=${f.troughThicknessMm}mm, grid=0..1000)`,
-		)
+		.map((f, idx) => {
+			const refFrame =
+				f.coordRefFrame ??
+				req.coordRefFrame ??
+				resolveDefaultCoordRefFrame(f.viewId, f.jawFocus);
+			return `0${idx + 1}:${f.viewId} (${f.jawFocus}, ref=${refFrame}, ${f.widthPx}x${f.heightPx}px, ${f.mmPerPx}mm/px, Z=${f.centerZMm}mm, offset=${f.offsetMm}mm, trough=${f.troughThicknessMm}mm, grid=0..1000)`;
+		})
 		.join("; ");
 
 	const uniqueViewIds = Array.from(new Set(req.frames.map((f) => f.viewId)));
@@ -178,8 +204,8 @@ export function buildDeidentifiedOpgPrompt(req: OpgMultimodalBatchRequestV1): st
 		"4) Invariant & quadrant consistency: every present/root_fragment/implant tooth MUST stay disjoint from edentulousZones (present ∩ edentulousZones = ∅). Set selfCheckNoContradictions honestly (true only if verified disjoint). Fill quadrants (Q1..Q4) with { declaredCount, teeth } matching the exact FDI teeth listed.",
 		`5) Artifact physics: beam hardening and metal scatter (bright halos or dark streaks adjacent to fillings, crowns, posts, or bridges) are NOT caries or root fractures. Partial volume or teeth falling outside a thin focal trough are NOT cysts or bone loss. ${polarityWarning}`,
 		"6) No eyeballed millimeter measurements: NEVER estimate millimeter distances (bone height, width, sinus floor margin, or canal clearance) from the JPEG ruler or grid. Set requiresDoctor3dMeasurement: true so clinicians measure strictly on 3D DICOM voxels.",
-		"7) Output strictly valid JSON with keys: echoBanners ({ leftBanner, rightBanner }), selfCheckNoContradictions (boolean), quadrants ({ Q1..Q4: { declaredCount, teeth } }), edentulousZones (string[] of FDI ranges like '26-27' or []), detectedTeeth (array of { fdiCode, jaw, presenceStatus, confidence, xNorm, yNorm, viewId, panelId, bboxNorm, normalOffsetMm, findingsRu, needsHighResSlicer }), edentulousZonesRu (string[]), clinicalSummaryRu (calm clinical Russian, zero technical/vendor/model jargon, zero prices or brands), requiresDoctor3dMeasurement (true).",
-		"8) bboxNorm must be [x1, y1, x2, y2] in 0..1000 integers around the tooth or finding; normalOffsetMm is +buccal / -lingual mm (0 if centered or uncertain). Set needsHighResSlicer=true only where orthogonal 1-2mm cross-sections are needed (bone defects, implant sites, root lesions).",
+		"7) Output strictly valid JSON with keys: echoBanners ({ leftBanner, rightBanner }), selfCheckNoContradictions (boolean), quadrants ({ Q1..Q4: { declaredCount, teeth } }), edentulousZones (string[] of FDI ranges or []), detectedTeeth (array of { fdiCode, jaw, presenceStatus, confidence, xNorm, yNorm, viewId, panelId, coordRefFrame, bboxNorm, normalOffsetMm, findingsRu, needsHighResSlicer }), edentulousZonesRu (string[]), clinicalSummaryRu (calm clinical Russian, zero technical/vendor/model jargon, zero prices or brands), requiresDoctor3dMeasurement (true).",
+		"8) bboxNorm must be [x1, y1, x2, y2] in 0..1000 integers around the tooth or finding; normalOffsetMm is +buccal / -lingual mm (0 if centered or uncertain). Preserve each frame's coordRefFrame (full_opg, jaw_zoom_maxilla, jaw_zoom_mandible, axial_maxilla, axial_mandible, aligned_stack_strip, regional_tile_right_posterior, regional_tile_anterior, regional_tile_left_posterior, crestal_bone_axial) and never mix Y values across zoom, regional tile, and full frames. Set needsHighResSlicer=true only where orthogonal 1-2mm cross-sections are needed (bone defects, implant sites, root lesions).",
 	].join("\n");
 }
 
@@ -264,6 +290,23 @@ function adaptSanityReportForTopology(
 	};
 }
 
+export interface GuardedCoordRefToothEntry {
+	readonly fdiCode: number;
+	readonly panelId: string;
+	readonly coordRefFrame: CbctCoordRefFrame;
+}
+
+export interface GuardedEdentulousZoneEntry {
+	readonly zoneFdiRange: string;
+	readonly fdiCodes: readonly number[];
+	readonly jaw: "maxilla" | "mandible";
+	readonly viewId?: OpgMultimodalViewId | undefined;
+	readonly panelId?: string | undefined;
+	readonly xNorm?: number | undefined;
+	readonly yNorm?: number | undefined;
+	readonly coordRefFrame?: CbctCoordRefFrame | undefined;
+}
+
 export interface GuardedOpgSanityResult {
 	readonly envelope: z.infer<typeof rawVlmOpgEnvelopeSchema>;
 	readonly sanityReport: CbctVlmSanityReport;
@@ -274,6 +317,12 @@ export interface GuardedOpgSanityResult {
 	readonly hasSevereFlag: boolean;
 	readonly needsDoctorReview: boolean;
 	readonly sanityNotesRu: string[];
+	readonly coordRefFrameByViewId: Record<string, CbctCoordRefFrame>;
+	readonly coordRefFramesByTooth: GuardedCoordRefToothEntry[];
+	readonly coordRefFrameWarningsRu: string[];
+	readonly hasCoordRefFrameMismatch: boolean;
+	readonly edentulousZonesStructured: GuardedEdentulousZoneEntry[];
+	readonly rawPass2Modules: unknown;
 }
 
 /**
@@ -372,6 +421,22 @@ export function buildEffectiveSanityPayload(
 		sanityReport.coordScaleDetected === "mixed_invalid" ||
 		sanityReport.coordScaleDetected === "out_of_range";
 
+	const coordRefFrameByViewId: Record<string, CbctCoordRefFrame> = {};
+	for (const frame of req.frames) {
+		coordRefFrameByViewId[frame.viewId] =
+			frame.coordRefFrame ??
+			req.coordRefFrame ??
+			resolveDefaultCoordRefFrame(frame.viewId, frame.jawFocus);
+	}
+	const coordRefFrameWarningsRu: string[] = [];
+	const coordRefFramesByTooth: GuardedCoordRefToothEntry[] = [];
+	const refsByPanel = new Map<string, Set<CbctCoordRefFrame>>();
+	const recordPanelRef = (panelId: string, ref: CbctCoordRefFrame) => {
+		const set = refsByPanel.get(panelId) ?? new Set<CbctCoordRefFrame>();
+		set.add(ref);
+		refsByPanel.set(panelId, set);
+	};
+
 	const teeth: ScoutDetectedTooth[] = [];
 	let hasSupernumerary = false;
 	let hasUncertainOmitted = false;
@@ -404,6 +469,32 @@ export function buildEffectiveSanityPayload(
 		const trimmedFindings = findings.slice(0, 8);
 		const viewId = resolveOptionalViewId(rawEntry.viewId, rawEntry.panelId);
 		const validBbox = isValidBboxNorm(sanitized.bboxNorm) ? sanitized.bboxNorm : undefined;
+		const resolvedPanelId = rawEntry.panelId ?? viewId ?? "unknown";
+		const expectedFrameRef = viewId ? coordRefFrameByViewId[viewId] : req.coordRefFrame;
+		let toothRefFrame: CbctCoordRefFrame | undefined = expectedFrameRef;
+		if (rawEntry.coordRefFrame !== undefined) {
+			const parsedRef = cbctCoordRefFrameSchema.safeParse(rawEntry.coordRefFrame);
+			if (!parsedRef.success) {
+				coordRefFrameWarningsRu.push(
+					`Зуб ${sanitized.numericFdi}: неизвестная система координат «${rawEntry.coordRefFrame}».`,
+				);
+			} else {
+				toothRefFrame = parsedRef.data;
+				if (expectedFrameRef !== undefined && parsedRef.data !== expectedFrameRef) {
+					coordRefFrameWarningsRu.push(
+						`Зуб ${sanitized.numericFdi}: система координат «${parsedRef.data}» не совпадает с кадром ${viewId} («${expectedFrameRef}»).`,
+					);
+				}
+			}
+		}
+		if (toothRefFrame !== undefined) {
+			coordRefFramesByTooth.push({
+				fdiCode: sanitized.numericFdi,
+				panelId: resolvedPanelId,
+				coordRefFrame: toothRefFrame,
+			});
+			recordPanelRef(resolvedPanelId, toothRefFrame);
+		}
 
 		const candidateTooth = scoutDetectedToothSchema.safeParse({
 			fdiCode: sanitized.numericFdi,
@@ -423,7 +514,72 @@ export function buildEffectiveSanityPayload(
 		}
 	}
 
-	const sanityNotesRu = [...sanityReport.notesRu];
+	const edentulousZonesStructured: GuardedEdentulousZoneEntry[] = [];
+	const scaleFactor = sanityReport.coordScaleNormalized ? 1000 : 1;
+	for (let zoneIdx = 0; zoneIdx < edentulousZones.length; zoneIdx += 1) {
+		const rawZone = edentulousZones[zoneIdx];
+		if (!rawZone) continue;
+		const zoneLabel = typeof rawZone === "string" ? rawZone : rawZone.zoneFdiRange;
+		const expanded = expandEdentulousZoneFdi(zoneLabel);
+		const firstFdi = expanded.fdiCodes[0];
+		if (firstFdi === undefined) continue;
+		const panelId = typeof rawZone === "string" ? undefined : rawZone.panelId;
+		const viewId = resolveOptionalViewId(undefined, panelId);
+		const expectedFrameRef = viewId ? coordRefFrameByViewId[viewId] : req.coordRefFrame;
+		const rawEnvelopeZone = envelope.edentulousZones?.[zoneIdx];
+		const rawEntryZone =
+			rawEnvelopeZone !== undefined && typeof rawEnvelopeZone !== "string"
+				? rawEnvelopeZone
+				: undefined;
+		let zoneRefFrame: CbctCoordRefFrame | undefined = expectedFrameRef;
+		if (rawEntryZone?.coordRefFrame !== undefined) {
+			const parsedRef = cbctCoordRefFrameSchema.safeParse(rawEntryZone.coordRefFrame);
+			if (!parsedRef.success) {
+				coordRefFrameWarningsRu.push(
+					`Беззубый участок ${zoneLabel}: неизвестная система координат «${rawEntryZone.coordRefFrame}».`,
+				);
+			} else {
+				zoneRefFrame = parsedRef.data;
+				if (expectedFrameRef !== undefined && parsedRef.data !== expectedFrameRef) {
+					coordRefFrameWarningsRu.push(
+						`Беззубый участок ${zoneLabel}: система координат «${parsedRef.data}» не совпадает с кадром ${viewId} («${expectedFrameRef}»).`,
+					);
+				}
+			}
+		}
+		if (panelId && zoneRefFrame) {
+			recordPanelRef(panelId, zoneRefFrame);
+		}
+		const xScaled =
+			typeof rawZone === "string" || rawZone.xNorm === undefined
+				? undefined
+				: Math.round(rawZone.xNorm * scaleFactor);
+		const yScaled =
+			typeof rawZone === "string" || rawZone.yNorm === undefined
+				? undefined
+				: Math.round(rawZone.yNorm * scaleFactor);
+		edentulousZonesStructured.push({
+			zoneFdiRange: zoneLabel,
+			fdiCodes: [...expanded.fdiCodes],
+			jaw: inferJawFromQuadrant(Math.floor(firstFdi / 10)),
+			...(viewId !== undefined ? { viewId } : {}),
+			...(panelId !== undefined ? { panelId } : {}),
+			...(isValidNormRange(xScaled) ? { xNorm: xScaled } : {}),
+			...(isValidNormRange(yScaled) ? { yNorm: yScaled } : {}),
+			...(zoneRefFrame !== undefined ? { coordRefFrame: zoneRefFrame } : {}),
+		});
+	}
+
+	for (const [panelId, refs] of refsByPanel.entries()) {
+		if (refs.size > 1) {
+			coordRefFrameWarningsRu.push(
+				`Панель ${panelId} смешивает разные системы координат (${Array.from(refs).join(", ")}) — вертикальная привязка требует проверки.`,
+			);
+		}
+	}
+	const hasCoordRefFrameMismatch = coordRefFrameWarningsRu.length > 0;
+
+	const sanityNotesRu = [...sanityReport.notesRu, ...coordRefFrameWarningsRu];
 	if (hasSupernumerary) {
 		sanityNotesRu.push("Обнаружена метка возможного сверхкомплектного зуба — перепроверьте область по срезам.");
 	}
@@ -439,7 +595,8 @@ export function buildEffectiveSanityPayload(
 		sanityReport.needsReview ||
 		hasSupernumerary ||
 		hasUncertainOmitted ||
-		droppedMalformedEntries > 0;
+		droppedMalformedEntries > 0 ||
+		hasCoordRefFrameMismatch;
 
 	return {
 		envelope,
@@ -451,6 +608,12 @@ export function buildEffectiveSanityPayload(
 		hasSevereFlag,
 		needsDoctorReview,
 		sanityNotesRu,
+		coordRefFrameByViewId,
+		coordRefFramesByTooth,
+		coordRefFrameWarningsRu,
+		hasCoordRefFrameMismatch,
+		edentulousZonesStructured,
+		rawPass2Modules: envelope.pass2Modules,
 	};
 }
 

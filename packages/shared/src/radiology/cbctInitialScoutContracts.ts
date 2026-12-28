@@ -102,6 +102,20 @@ export const scoutPanelBoundsMmSchema = z.object({
 });
 export type ScoutPanelBoundsMm = z.infer<typeof scoutPanelBoundsMmSchema>;
 
+export const cbctCoordRefFrameSchema = z.enum([
+	"full_opg",
+	"jaw_zoom_maxilla",
+	"jaw_zoom_mandible",
+	"axial_maxilla",
+	"axial_mandible",
+	"aligned_stack_strip",
+	"regional_tile_right_posterior",
+	"regional_tile_anterior",
+	"regional_tile_left_posterior",
+	"crestal_bone_axial",
+]);
+export type CbctCoordRefFrame = z.infer<typeof cbctCoordRefFrameSchema>;
+
 export const opgMultimodalFrameSchema = z.object({
 	viewId: opgMultimodalViewIdSchema,
 	labelRu: z.string().min(1).max(120),
@@ -115,12 +129,23 @@ export const opgMultimodalFrameSchema = z.object({
 	gridSpec: coordinateGridSpecSchema,
 	imageBase64: z.string().min(32),
 	boundsMm: scoutPanelBoundsMmSchema.optional(),
+	coordRefFrame: cbctCoordRefFrameSchema.optional(),
 });
 export type OpgMultimodalFrameV1 = z.infer<typeof opgMultimodalFrameSchema>;
+
+export const cbctPass2OptionalModuleIdSchema = z.enum([
+	"odontogram_draft",
+	"implant_planning_draft",
+	"endo_perio_review",
+	"treatment_plan_draft",
+]);
+export type CbctPass2OptionalModuleId = z.infer<typeof cbctPass2OptionalModuleIdSchema>;
 
 export const opgMultimodalBatchRequestSchema = z.object({
 	studyId: z.string().uuid().optional(),
 	patientId: z.string().uuid().optional(),
+	clinicId: z.string().uuid().optional(),
+	patientAgeYears: z.number().int().min(0).max(130).optional(),
 	frames: z.array(opgMultimodalFrameSchema).min(4).max(6),
 	jawTopologyHint: cbctJawGeometryClassSchema.default("full_both_jaws"),
 	isEdentulousHint: z.boolean().default(false),
@@ -129,6 +154,9 @@ export const opgMultimodalBatchRequestSchema = z.object({
 	coronalLevelsMm: z.array(z.number()).max(16).optional(),
 	crossSectionStations: z.array(opgCrossSectionStationRefSchema).max(32).optional(),
 	archGeometry: panoArchGeometrySchema.optional(),
+	coordRefFrame: cbctCoordRefFrameSchema.optional(),
+	includePass2ModularDraft: z.boolean().optional(),
+	pass2Modules: z.array(cbctPass2OptionalModuleIdSchema).max(4).optional(),
 });
 export type OpgMultimodalBatchRequestV1 = z.infer<typeof opgMultimodalBatchRequestSchema>;
 

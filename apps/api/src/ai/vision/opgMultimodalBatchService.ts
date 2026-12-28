@@ -8,20 +8,25 @@ import { and, eq } from "drizzle-orm";
 import { z } from "zod";
 import {
 	DEFAULT_CBCT_SCOUT_DISCLAIMER_RU,
+	cbctCoordRefFrameSchema,
 	opgMultimodalBatchRequestSchema,
 	panoNormToWorld3D,
 	scoutDetectedToothSchema,
 	scoutNormToWorldMm,
 	triangulateNormalOffsetFromPairedViews,
+	type CbctCoordRefFrame,
 	type CbctVlmSanityFlag,
 	type CbctVlmSanityReport,
+	type ClinicMaterialStack,
 	type HuSamplerAtWorldMm,
 	type OpgMultimodalBatchRequestV1,
 	type ScoutDetectedTooth,
+	type VoxelGridVolume3D,
 } from "@dental/shared";
 import { withTenantReadCtx, withTenantWriteCtx } from "../../db/rls.js";
 import { imagingStudies, radiologyAiFindings } from "../../db/schema/imaging.js";
 import { createApiLogger } from "../../observability/logger.js";
+import { readClinicMaterialStackLayers } from "../../services/settings/clinicMaterialStackService.js";
 import {
 	resolveSealedAiGatewaySlotChain,
 	type SealedAiGatewayRouteInput,
@@ -46,7 +51,16 @@ import {
 	buildDeidentifiedOpgPrompt,
 	buildEffectiveSanityPayload,
 	resolveOpgConfidenceScore,
+	type GuardedEdentulousZoneEntry,
+	type GuardedCoordRefToothEntry,
 } from "./opgPassAPromptAndSanity.js";
+import {
+	buildCbctPass2Prompt,
+	cbctPass2ModularDraftSchema,
+	orchestrateCbctPass2ModularDraft,
+	type CbctPass2ModularDraft,
+	type CbctPass2SiteGeometryInput,
+} from "./cbctPass2ModularOrchestrator.js";
 
 const logger = createApiLogger("opgMultimodalBatchService");
 
@@ -75,6 +89,8 @@ export const opgMultimodalAnalysisResponseSchema = z.object({
 	needsDoctorReview: z.boolean().optional(),
 	requiresDoctor3dMeasurement: z.literal(true).optional(),
 	sanityNotesRu: z.array(z.string()).optional(),
+	coordRefFrameByViewId: z.record(z.string(), cbctCoordRefFrameSchema).optional(),
+	modularDraft: cbctPass2ModularDraftSchema.optional(),
 	isAdvisoryOnly: z.literal(true),
 	clinicalDisclaimerRu: z.string(),
 });
@@ -108,6 +124,12 @@ export interface OpgRouteResolverDecision {
 	readonly manifestSeq: number;
 }
 
+export interface OpgPass2ExternalCallInput {
+	readonly prompt: string;
+	readonly privacyMode: AiPrivacyMode;
+	readonly organizationId: string;
+}
+
 export interface OpgMultimodalBatchDeps {
 	readonly privacyModeOverride?: AiPrivacyMode | undefined;
 	readonly externalVisionCall?: ((input: OpgBatchExternalCallInput) => Promise<OpgBatchExternalCallResult>) | undefined;
@@ -115,6 +137,10 @@ export interface OpgMultimodalBatchDeps {
 	readonly routeResolver?: ((input: SealedAiGatewayRouteInput) => OpgRouteResolverDecision) | undefined;
 	readonly cascadeRunner?: typeof runCascade | undefined;
 	readonly huSampler?: HuSamplerAtWorldMm | undefined;
+	readonly pass2Volume3D?: VoxelGridVolume3D | undefined;
+	readonly pass2SiteGeometries?: Readonly<Partial<Record<number, CbctPass2SiteGeometryInput>>> | undefined;
+	readonly pass2MaterialStackOverride?: ClinicMaterialStack | null | undefined;
+	readonly pass2ExternalCall?: ((input: OpgPass2ExternalCallInput) => Promise<OpgBatchExternalCallResult>) | undefined;
 }
 
 const AXIAL_SCOUT_VIEW_IDS = new Set(["V3_AXIAL_ZSTACK", "V3_ARCH_MAP"]);
@@ -234,21 +260,34 @@ export async function runOpgMultimodalBatchAnalysis(
 		deps?.privacyModeOverride,
 	);
 
-	if (parsed.studyId) {
+	let orgMaterialStack: ClinicMaterialStack | null = null;
+	let branchMaterialStack: ClinicMaterialStack | null = null;
+	if (parsed.studyId || (parsed.includePass2ModularDraft && deps?.pass2MaterialStackOverride === undefined)) {
 		const studyId = parsed.studyId;
 		await withTenantReadCtx(input.organizationId, async (tx) => {
-			const [studyRow] = await tx
-				.select({ id: imagingStudies.id })
-				.from(imagingStudies)
-				.where(
-					and(
-						eq(imagingStudies.id, studyId),
-						eq(imagingStudies.organizationId, input.organizationId),
-					),
-				)
-				.limit(1);
-			if (!studyRow) {
-				throw new Error("STUDY_NOT_FOUND");
+			if (studyId) {
+				const [studyRow] = await tx
+					.select({ id: imagingStudies.id })
+					.from(imagingStudies)
+					.where(
+						and(
+							eq(imagingStudies.id, studyId),
+							eq(imagingStudies.organizationId, input.organizationId),
+						),
+					)
+					.limit(1);
+				if (!studyRow) {
+					throw new Error("STUDY_NOT_FOUND");
+				}
+			}
+			if (parsed.includePass2ModularDraft && deps?.pass2MaterialStackOverride === undefined) {
+				const layers = await readClinicMaterialStackLayers(
+					tx,
+					input.organizationId,
+					parsed.clinicId,
+				);
+				orgMaterialStack = layers.orgStack;
+				branchMaterialStack = layers.branchStack;
 			}
 		});
 	}
@@ -264,6 +303,12 @@ export async function runOpgMultimodalBatchAnalysis(
 	let sanityNotesRu: string[] | undefined;
 	let needsDoctorReview: boolean | undefined;
 	let hasSevereSanityFlag = false;
+	let coordRefFrameByViewId: Record<string, CbctCoordRefFrame> | undefined;
+	let coordRefFramesByTooth: GuardedCoordRefToothEntry[] = [];
+	let coordRefFrameWarningsRu: string[] = [];
+	let hasCoordRefFrameMismatch = false;
+	let edentulousZonesStructured: GuardedEdentulousZoneEntry[] = [];
+	let rawPass2Modules: unknown = undefined;
 
 	if (policy.privacyMode === "disabled") {
 		degradedFallback = true;
@@ -463,6 +508,12 @@ export async function runOpgMultimodalBatchAnalysis(
 							sanityNotesRu = guarded.sanityNotesRu;
 							needsDoctorReview = guarded.needsDoctorReview;
 							hasSevereSanityFlag = guarded.hasSevereFlag;
+							coordRefFrameByViewId = guarded.coordRefFrameByViewId;
+							coordRefFramesByTooth = guarded.coordRefFramesByTooth;
+							coordRefFrameWarningsRu = guarded.coordRefFrameWarningsRu;
+							hasCoordRefFrameMismatch = guarded.hasCoordRefFrameMismatch;
+							edentulousZonesStructured = guarded.edentulousZonesStructured;
+							rawPass2Modules = guarded.rawPass2Modules;
 
 							const projectedTeeth = guarded.invalidCoordScale
 								? guarded.teeth
@@ -504,6 +555,88 @@ export async function runOpgMultimodalBatchAnalysis(
 		}
 	}
 
+	let modularDraft: CbctPass2ModularDraft | undefined;
+	if (parsed.includePass2ModularDraft) {
+		if (
+			deps?.pass2ExternalCall &&
+			!degradedFallback &&
+			policy.privacyMode !== "disabled" &&
+			rawPass2Modules === undefined
+		) {
+			try {
+				const pass2Prompt = buildCbctPass2Prompt({
+					request: parsed,
+					pass1: {
+						detectedTeeth: parsedOutput.detectedTeeth,
+						edentulousZonesRu: parsedOutput.edentulousZonesRu,
+						clinicalSummaryRu: parsedOutput.clinicalSummaryRu,
+						needsDoctorReview: Boolean(needsDoctorReview),
+						coordRefFrameByViewId,
+						coordRefFrameWarningsRu,
+						hasCoordRefFrameMismatch,
+						coordRefFramesByTooth,
+						edentulousZonesStructured,
+					},
+					...(parsed.pass2Modules !== undefined ? { enabledModules: parsed.pass2Modules } : {}),
+				});
+				const pass2Res = await deps.pass2ExternalCall({
+					prompt: pass2Prompt,
+					privacyMode: policy.privacyMode,
+					organizationId: input.organizationId,
+				});
+				const pass2Json = extractJson(pass2Res.rawJsonText);
+				if (pass2Json && typeof pass2Json === "object" && !Array.isArray(pass2Json)) {
+					rawPass2Modules = pass2Json;
+				}
+				await recordAiUsage({
+					organizationId: input.organizationId,
+					userId: input.doctorId,
+					provider: pass2Res.provider,
+					model: pass2Res.model,
+					feature: "opg_multimodal_pass2_modular",
+					privacyMode: policy.privacyMode,
+					isByok: policy.routingMode === "custom_byok",
+					promptTokens: pass2Res.promptTokens,
+					completionTokens: pass2Res.completionTokens,
+					costBucket: "vision_critic",
+					isLocal: pass2Res.isLocal,
+				});
+			} catch (err: unknown) {
+				logger.warn({ err, studyId: parsed.studyId }, "opg_pass2_modular_external_fallback");
+				needsDoctorReview = true;
+			}
+		}
+
+		modularDraft = orchestrateCbctPass2ModularDraft({
+			request: parsed,
+			pass1: {
+				detectedTeeth: parsedOutput.detectedTeeth,
+				edentulousZonesRu: parsedOutput.edentulousZonesRu,
+				clinicalSummaryRu: parsedOutput.clinicalSummaryRu,
+				needsDoctorReview: Boolean(needsDoctorReview),
+				...(coordRefFrameByViewId !== undefined ? { coordRefFrameByViewId } : {}),
+				coordRefFrameWarningsRu,
+				hasCoordRefFrameMismatch,
+				coordRefFramesByTooth,
+				edentulousZonesStructured,
+			},
+			...(parsed.pass2Modules !== undefined ? { enabledModules: parsed.pass2Modules } : {}),
+			...(parsed.patientAgeYears !== undefined ? { patientAgeYears: parsed.patientAgeYears } : {}),
+			...(deps?.pass2Volume3D !== undefined ? { volume3D: deps.pass2Volume3D } : {}),
+			...(deps?.pass2SiteGeometries !== undefined ? { implantSiteGeometries: deps.pass2SiteGeometries } : {}),
+			materialStack:
+				deps?.pass2MaterialStackOverride !== undefined
+					? deps.pass2MaterialStackOverride
+					: orgMaterialStack,
+			branchMaterialStack:
+				deps?.pass2MaterialStackOverride !== undefined ? null : branchMaterialStack,
+			...(rawPass2Modules !== undefined ? { rawPass2Modules } : {}),
+		});
+		if (modularDraft.needsDoctorReview) {
+			needsDoctorReview = true;
+		}
+	}
+
 	const confidenceScore = resolveOpgConfidenceScore({
 		degradedFallback,
 		hasSevereSanityFlag,
@@ -531,6 +664,8 @@ export async function runOpgMultimodalBatchAnalysis(
 								sanityReport,
 							}
 						: {}),
+					...(coordRefFrameByViewId !== undefined ? { coordRefFrameByViewId } : {}),
+					...(modularDraft !== undefined ? { modularDraft } : {}),
 				},
 				confidenceScore,
 				source: isLocal ? "vlm_local_ollama" : "vlm_cloud",
@@ -557,6 +692,8 @@ export async function runOpgMultimodalBatchAnalysis(
 		...(needsDoctorReview !== undefined ? { needsDoctorReview } : {}),
 		requiresDoctor3dMeasurement: true,
 		...(sanityNotesRu !== undefined ? { sanityNotesRu } : {}),
+		...(coordRefFrameByViewId !== undefined ? { coordRefFrameByViewId } : {}),
+		...(modularDraft !== undefined ? { modularDraft } : {}),
 		isAdvisoryOnly: true,
 		clinicalDisclaimerRu: DEFAULT_CBCT_SCOUT_DISCLAIMER_RU,
 	});
