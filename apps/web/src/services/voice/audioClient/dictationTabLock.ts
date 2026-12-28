@@ -35,7 +35,7 @@ export interface DictationLockMessage {
 }
 
 export interface BroadcastChannelLike {
-	onmessage: ((event: { readonly data: unknown }) => void) | null;
+	onmessage: ((event: MessageEvent<unknown>) => void) | null;
 	postMessage(message: unknown): void;
 	close(): void;
 }

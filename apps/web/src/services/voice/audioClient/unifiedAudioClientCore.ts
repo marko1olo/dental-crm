@@ -279,14 +279,14 @@ export class UnifiedAudioClient {
 
 		try {
 			await streamManager.start();
-			if (this.isDisposed || this.startSessionToken !== myStartToken || this.state !== "connecting") {
+			if (this.isDisposed || this.startSessionToken !== myStartToken || this.getState() !== "connecting") {
 				streamManager.dispose();
 				if (this.streamManager === streamManager) this.streamManager = null;
 				globalDictationTabLock.release(this.ownerId);
 				return;
 			}
 			await this.initModeBackend(this.currentMode, myStartToken);
-			if (this.isDisposed || this.startSessionToken !== myStartToken || this.state !== "listening") {
+			if (this.isDisposed || this.startSessionToken !== myStartToken || this.getState() !== "listening") {
 				return;
 			}
 			void soundFeedback.playMicStart();

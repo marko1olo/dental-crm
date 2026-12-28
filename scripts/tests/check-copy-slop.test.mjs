@@ -6,9 +6,14 @@ import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import test from "node:test";
 import {
+	CLASS_A_BRAND_ALLOWLIST,
 	CYRILLIC_MKB_K_RATCHET_CEILING,
 	checkShowcaseSync,
+	findClassABrandAllowlistEntry,
+	isJsonCatalogScanTarget,
+	scanBrandClassB,
 	scanHtml,
+	scanJsonCatalogBrands,
 	scanMarkdown,
 	scanSvg,
 	scanUiAst,
@@ -1006,4 +1011,124 @@ test("Guard-Hardener V24: explicit CLI paths fail-fast (Exit 2) on comma-joined 
 	} finally {
 		rmSync(tmp, { recursive: true, force: true });
 	}
+});
+
+test("Guard-Hardener V25: scanBrandClassB & scanJsonCatalogBrands catch brands in JSON/PRESETS/commercialTitle while honoring documented CLASS_A_BRAND_ALLOWLIST and tests", () => {
+	// 1. Positive: clinical JSON catalog (e.g. clinicalCatalog/*.json)
+	const dirtyJson = JSON.stringify(
+		[
+			{
+				id: 1,
+				procedureName: "Герметизация фиссур материалом Clinpro Sealant",
+				text: "Нанесение фотополимера Filtek Ultimate",
+			},
+		],
+		null,
+		2,
+	);
+	const jsonHits = scanJsonCatalogBrands(
+		"apps/web/src/components/visit/clinicalCatalog/customProtocols.json",
+		dirtyJson,
+	);
+	assert.equal(jsonHits.length, 2, `Expected 2 JSON catalog brand hits, got: ${JSON.stringify(jsonHits)}`);
+	assert.equal(jsonHits[0].brand, "Clinpro");
+	assert.equal(jsonHits[0].category, "json_catalog");
+	assert.equal(jsonHits[1].brand, "Filtek");
+	assert.equal(jsonHits[1].line, 5);
+	const dispatchedJsonHits = scanBrandClassB(
+		"apps/web/src/components/visit/clinicalCatalog/customProtocols.json",
+		dirtyJson,
+	);
+	assert.equal(dispatchedJsonHits.length, 2, "scanBrandClassB must dispatch .json catalogs to scanJsonCatalogBrands");
+
+	// 2. Positive: PRESETS array with label + items[].name + commercialTitle + summary
+	const dirtyPresetTs = `
+		export const RESTORATION_PRESETS = [
+			{
+				label: "Filtek",
+				items: [{ name: "Filtek Ultimate" }],
+				commercialTitle: "Реставрация с Estelite Asteria",
+				summary: "Полировка головкой Enhance и Air-Flow",
+			},
+		];
+	`;
+	const presetHits = scanBrandClassB(
+		"apps/web/src/components/catalog/pricelist/presets/customPresets.ts",
+		dirtyPresetTs,
+	);
+	assert.ok(presetHits.some((h) => h.element === "{label}" && h.brand === "Filtek"));
+	assert.ok(presetHits.some((h) => h.element === "{name}" && h.brand === "Filtek"));
+	assert.ok(presetHits.some((h) => h.element === "{commercialTitle}" && h.brand === "Estelite"));
+	assert.ok(presetHits.some((h) => h.element === "{summary}" && /Enhance|Air-Flow/i.test(h.brand)));
+	assert.equal(presetHits.length, 4, `Expected 4 preset brand hits, got: ${JSON.stringify(presetHits)}`);
+
+	// 3. Surgical carve-out in crmWarehouseLabSeederModule.ts: legacyName exempt, canonicalName caught!
+	const seederSrc = `
+		const LEGACY_INVENTORY_NAME_MAP = [
+			{
+				legacyName: "Шовный материал Vicryl 4-0 с иглой 16 мм",
+				canonicalName: "Шовный материал рассасывающийся 4-0 с иглой 16 мм",
+			},
+			{
+				legacyName: "Композит Filtek Z250",
+				canonicalName: "Композит Filtek Ultimate",
+			},
+		];
+	`;
+	const seederHits = scanBrandClassB(
+		"apps/api/src/services/demo/deepSeeder/sanpinModules/crmWarehouseLabSeederModule.ts",
+		seederSrc,
+	);
+	assert.equal(seederHits.length, 1, `Only canonicalName must fire in LEGACY_INVENTORY_NAME_MAP, got: ${JSON.stringify(seederHits)}`);
+	assert.equal(seederHits[0].element, "{canonicalName}");
+	assert.equal(seederHits[0].brand, "Filtek");
+
+	// 4. Negative: documented CLASS_A_BRAND_ALLOWLIST files, tests, i18n, package/tsconfig, _journal.json
+	assert.ok(CLASS_A_BRAND_ALLOWLIST.every((e) => e.reason && e.reason.length >= 20));
+	for (const exemptPath of [
+		"apps/web/src/components/radiology/implantLibrary.ts",
+		"apps/web/src/components/radiology/implantSafetyEngine.ts",
+		"apps/web/src/components/implants/implantBrandTypes.ts",
+		"apps/web/src/components/implants/implantCatalogData.ts",
+		"apps/web/src/components/implants/implantTorqueSpecs.ts",
+		"apps/web/src/components/radiology/implant/canonicalCatalog/canonicalSurgicalKits.ts",
+		"apps/web/src/components/radiology/implant/canonicalCatalog/canonicalCatalogFixturesA.ts",
+		"apps/api/src/routes/clinicalImplants/implantScrewSeeds.ts",
+		"apps/api/src/routes/clinicalImplants/deductImplantScrew.ts",
+		"apps/api/src/pricelist/analyzer/categoryClassifiers.ts",
+		"apps/api/src/pricelist/analyzer/textNormalizers.ts",
+		"apps/web/src/components/portal/patientCabinet/patientFriendlyBilling.ts",
+		"apps/api/src/services/ai/pricelistIngest/matcherModules/registry/hygieneRegistry.ts",
+		"packages/shared/src/ai/dentalSpeechPostProcessor.ts",
+		"packages/shared/src/ai/dentalStylesAndPhonetics.ts",
+		"apps/api/src/ai/grammar/anesthesiaAndProceduresParser.ts",
+		"apps/api/src/speech/dentalPrompt.ts",
+		"packages/shared/src/schemas/dentalSpeechPhrasesSchemas.ts",
+		"apps/api/src/services/sterilization/autoclaveLogParser.ts",
+		"apps/web/src/components/visit/__tests__/custom.test.ts",
+		"apps/web/src/components/visit/foo.spec.tsx",
+	]) {
+		assert.ok(findClassABrandAllowlistEntry(exemptPath), `Must be allowlisted Class A: ${exemptPath}`);
+		assert.deepEqual(scanBrandClassB(exemptPath, dirtyPresetTs), [], `Expected 0 hits for Class A file: ${exemptPath}`);
+	}
+	for (const skippedJson of [
+		"apps/web/src/i18n/ru.json",
+		"apps/web/src/package.json",
+		"apps/web/src/tsconfig.json",
+		"apps/web/src/__tests__/fixture.json",
+		"apps/api/src/db/meta/_journal.json",
+	]) {
+		assert.equal(isJsonCatalogScanTarget(skippedJson), false, `Must skip non-catalog JSON: ${skippedJson}`);
+		assert.deepEqual(scanJsonCatalogBrands(skippedJson, dirtyJson), []);
+	}
+
+	// 5. Negative: brand-neutral Russian copy, matchers (.includes/.replace), and comments produce 0 FP
+	const cleanTs = `
+		// Filtek, Clinpro, Straumann in comment ignored
+		export function normalize(s: string) {
+			if (s.includes("Filtek")) return s.replace(/Clinpro/gi, "герметик");
+			return { label: "Нанокомпозит", commercialTitle: "Герметизация фиссур", summary: "Воздушно-абразивная чистка" };
+		}
+	`;
+	assert.deepEqual(scanBrandClassB("apps/web/src/components/catalog/clean.ts", cleanTs), []);
 });

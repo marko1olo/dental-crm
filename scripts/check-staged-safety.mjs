@@ -115,7 +115,7 @@ import {
 	scanWebTimezoneAndIsoDateAst,
 	scanZodSafeParseSilentEmptyFallback,
 } from "./lib/ui-purity-rules.mjs";
-import { checkShowcaseSync, scanUiAst } from "./check-copy-slop.mjs";
+import { checkShowcaseSync, isJsonCatalogScanTarget, scanBrandClassB, scanUiAst } from "./check-copy-slop.mjs";
 
 export function resolveDiffModeFlags(argv = process.argv.slice(2)) {
 	const isWorktree = argv.includes("--worktree");
@@ -4309,6 +4309,7 @@ const ROT058_RULE_META = {
 	hardcoded_fiscal_owner_or_tax_system: { rule: "ANTI_BLIND_HARDCODED_FISCAL_OWNER_OR_TAX_SYSTEM", severity: "HIGH", gateKey: "BACKEND_ROT_INQUISITION" },
 	local_brand_preset_clone_outside_shared: { rule: "ANTI_BLIND_LOCAL_BRAND_PRESET_CLONE", severity: "HIGH", gateKey: "UI_COPY_AND_BUTTON_PURITY" },
 	ui_hardcoded_brand_extended: { rule: "ANTI_BLIND_HARDCODED_BRAND_UI", severity: "HIGH", gateKey: "UI_COPY_AND_BUTTON_PURITY" },
+	brand_class_b_leak: { rule: "ANTI_BLIND_CLASS_B_BRAND_LEAK", severity: "HIGH", gateKey: "UI_COPY_AND_BUTTON_PURITY" },
 	acquiring_amount_silent_zero_fallback: { rule: "ANTI_BLIND_ACQUIRING_AMOUNT_ZERO_FALLBACK", severity: "CRITICAL", gateKey: "BACKEND_ROT_INQUISITION" },
 	mobile_breakpoint_768_1px_trap: { rule: "ANTI_BLIND_MOBILE_BREAKPOINT_768_TRAP", severity: "HIGH", gateKey: "UI_XRAY_LAYOUT" },
 	// Guard-Hardener Wave 9 Order 804n Semantic Rules
@@ -4468,11 +4469,12 @@ export function checkRot058AstDiffGuards(diffText, io = {}) {
 			touchedShowcaseSync = true;
 		}
 
+		const isJsonBrandTarget = !isTestFile(file) && isJsonCatalogScanTarget(file);
 		const isExternalCyrillicScope =
 			!isTestFile(file) &&
 			/^(?:scripts|electron\/src|apps\/website|apps\/control-plane\/src|apps\/cloud-relay\/src)\//.test(file) &&
 			/\.(?:tsx?|jsx?|mjs|js|cjs)$/.test(file);
-		if ((isDocOrScriptFile(file) && !isExternalCyrillicScope) || isTestFile(file)) continue;
+		if ((isDocOrScriptFile(file) && !isExternalCyrillicScope && !isJsonBrandTarget) || isTestFile(file)) continue;
 
 		const addedLineNums = new Set();
 		const addedLines = [];
@@ -4500,6 +4502,9 @@ export function checkRot058AstDiffGuards(diffText, io = {}) {
 		const mapLine = (ln) => (isSynthetic ? (addedLines[Math.max(0, ln - 1)]?.lineNum ?? ln) : ln);
 
 		const rawFindings = [];
+		if (isJsonBrandTarget) {
+			rawFindings.push(...scanBrandClassB(file, scanText));
+		}
 		if (isExternalCyrillicScope) {
 			rawFindings.push(...scanCyrillicAsciiWordBoundary(file, scanText));
 		}
@@ -4515,6 +4520,7 @@ export function checkRot058AstDiffGuards(diffText, io = {}) {
 			rawFindings.push(...scanUnsupportedClinicTzFormat(file, scanText));
 			if (file.startsWith("packages/shared/src/")) {
 				rawFindings.push(...scanExtendedHardcodedBrandUi(file, scanText));
+				rawFindings.push(...scanBrandClassB(file, scanText));
 			}
 			if (file.startsWith("apps/api/src/")) {
 				rawFindings.push(...scanCrptMdlpBearerAuth(file, scanText));
@@ -4525,6 +4531,7 @@ export function checkRot058AstDiffGuards(diffText, io = {}) {
 				rawFindings.push(...scanUnboundedModuleCache(file, scanText));
 				rawFindings.push(...scanHardcodedFiscalOwnerOrTaxSystem(file, scanText));
 				rawFindings.push(...scanLocalBrandPresetCloneOutsideShared(scanText, file));
+				rawFindings.push(...scanBrandClassB(file, scanText));
 				if (file.startsWith("apps/api/src/services/acquiring/")) {
 					rawFindings.push(...scanAcquiringAmountSilentZeroFallback(file, scanText));
 				}
@@ -4578,6 +4585,7 @@ export function checkRot058AstDiffGuards(diffText, io = {}) {
 				rawFindings.push(...scanUnscopedDenteLocalStorageKey(file, scanText));
 				rawFindings.push(...scanLocalBrandPresetCloneOutsideShared(scanText, file));
 				rawFindings.push(...scanExtendedHardcodedBrandUi(file, scanText));
+				rawFindings.push(...scanBrandClassB(file, scanText));
 				rawFindings.push(...scanMobileBreakpoint768TrapTs(file, scanText));
 				rawFindings.push(...scanOrder804nSemanticErrors(scanText, file));
 				if (scanText.includes("secretKey") || scanText.includes("settingKey")) {

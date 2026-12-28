@@ -324,6 +324,7 @@ export function syncCopilotStreamThread(params: {
 
 export * from "./copilotStoreTypes";
 import type {
+	CopilotSettings,
 	CopilotThread,
 	AiMemoryFact,
 	ToolExecutionLog,

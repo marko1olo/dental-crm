@@ -46,7 +46,9 @@ export function parseOrderTeeth(order: DentalLabOrderData | DentalLabOrderEntry 
 	return [];
 }
 
-export function resolveOrderMaterialId(order: DentalLabOrderData | DentalLabOrderEntry | null | undefined): string | null {
+export function resolveOrderMaterialId(
+	order: DentalLabOrderData | DentalLabOrderEntry | { readonly material?: string | null | undefined; readonly materialId?: string | null | undefined; readonly workTypeId?: string | null | undefined; readonly constructionType?: string | null | undefined } | null | undefined,
+): string | null {
 	if (!order) return null;
 	const candidate = order.materialId || readFirstNonEmptyOrderString(order, ["workTypeId", "constructionType", "material"]);
 	if (!candidate) return null;

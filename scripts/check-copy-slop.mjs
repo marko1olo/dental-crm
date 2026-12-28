@@ -21,8 +21,8 @@
  */
 
 import { execFileSync } from "node:child_process";
-import { existsSync, readdirSync, readFileSync, statSync } from "node:fs";
-import { extname, join, relative, resolve } from "node:path";
+import { existsSync, mkdirSync, readdirSync, readFileSync, statSync, writeFileSync } from "node:fs";
+import { dirname, extname, join, relative, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import ts from "typescript";
 
@@ -30,7 +30,7 @@ const __dirname = resolve(fileURLToPath(import.meta.url), "..");
 export const CYRILLIC_MKB_K_RATCHET_CEILING = 0;
 const repoRoot = resolve(__dirname, "..");
 
-const ALLOWED_EXTS = new Set([".tsx", ".jsx", ".ts", ".js", ".mjs", ".md", ".html", ".svg"]);
+const ALLOWED_EXTS = new Set([".tsx", ".jsx", ".ts", ".js", ".mjs", ".md", ".html", ".svg", ".json"]);
 const SKIP_DIRS = new Set(["node_modules", "dist", ".vite", ".git", "__tests__", "tests", "scratch", "_archive", "competitive-audit"]);
 const SKIP_FILE_RE = /\.(?:test|spec)\.[cm]?[jt]sx?$/i;
 const DOC_ALLOW_BAD_EXAMPLES_RE = /(?:dente-editorial-copy|AI_ASSISTANT_RULES|PROMT_DOLBEZHKI|SYSTEMIC_ROT_RATCHET|COMMANDS_AND_TESTS|MANDATE\.md|dente_doc_radar\.md|check-copy-slop)/i;
@@ -989,6 +989,438 @@ function getGitFiles(args) {
 	}
 }
 
+/**
+ * Guard-Hardener V25 — Unified Class A vs Class B Commercial Brand Governance (SSOT).
+ *
+ * Class A = legitimate files that MUST know commercial brands (surgeon implant SKU catalogs,
+ * inbound pricelist classifiers/normalizers, STT/NLP speech dictionaries, hardware autoclave log
+ * parsers, legacy DB rename migration maps, tests, migrations, and i18n/config files).
+ * Class B = user-facing defaults, presets, clinical catalogs (*.json), seeds/demos, and print
+ * templates that must stay brand-neutral (Mandate 8x / 8ap).
+ */
+export const CLASS_A_BRAND_ALLOWLIST = [
+	{
+		id: "tests_specs_and_fixtures",
+		category: "infra",
+		pattern: /(?:^|\/)(?:__tests__|tests)(?:\/|$)|\.(?:test|spec)\.[cm]?[jt]sx?$/i,
+		reason: "Юнит/интеграционные тесты и фикстуры — не попадают в пользовательский интерфейс.",
+	},
+	{
+		id: "migrations_and_drizzle",
+		category: "infra",
+		pattern: /(?:^|\/)(?:migrations|drizzle)(?:\/|$)|(?:^|\/)meta\/_journal\.json$/i,
+		reason: "Исторические миграции схемы БД и журнал Drizzle — нельзя переписывать задним числом.",
+	},
+	{
+		id: "implant_surgeon_catalog",
+		category: "implant_catalog",
+		pattern: /(?:implantSafetyEngine|implantLibrary|implantBrandTypes|implantCatalogData|implantClinicalGeometry|implantTorqueSpecs|canonicalSurgicalKits|implantScrewSeeds(?:Korean|Premium)?|deductImplantScrew|canonicalCatalogFixtures[A-Z]?)\.ts$/i,
+		reason: "База реальных систем имплантов (размеры, торки, хирургические наборы, списание винта) — хирург фиксирует фактически установленный имплант.",
+	},
+	{
+		id: "pricelist_inbound_parser",
+		category: "inbound_parser",
+		pattern: /(?:^|\/)pricelist\/analyzer\/|(?:^|\/)(?:categoryClassifiers|textNormalizers|patientFriendlyBilling|hygieneRegistry)\.ts$/i,
+		reason: "Входные парсеры и нормализаторы прайса клиники — обязаны распознавать коммерческие термины во входных файлах и приводить к нейтральным названиям.",
+	},
+	{
+		id: "speech_and_nlp_dictionaries",
+		category: "speech_nlp",
+		pattern: /(?:^|\/)(?:speech|grammar|dentalGrammar)(?:\/|$)|(?:dentalSpeechPostProcessor|dentalStylesAndPhonetics|anesthesiaAndProceduresParser|dentalPrompt|dentalSpeechPhrasesSchemas|dentalVocabulary|prostheticsDictionary|icd10RulesRestoration|clinicalSynonyms|clinicalRuleParserEngine|diagnosisSpeechParser)\.ts$/i,
+		reason: "Словари распознавания речи, фонетики и NLP-парсеры — корректируют диктовку врача, не задают видимые дефолты UI.",
+	},
+	{
+		id: "autoclave_hardware_log_parser",
+		category: "hardware_parser",
+		pattern: /(?:^|\/)autoclaveLogParser\.ts$/i,
+		reason: "Парсер логов автоклавов — обязан распознавать заголовки выгрузок реальных устройств при пакетном импорте.",
+	},
+];
+
+export const LEGACY_INVENTORY_MIGRATION_FILE_RE = /(?:^|\/)crmWarehouseLabSeederModule\.ts$/i;
+
+export const COMMERCIAL_BRAND_CLASS_B_RE =
+	/(?<![\p{L}\p{N}_.])(?:Osstem(?:\s+TS\s+(?:III|IV)(?:\s+SA)?)?|Straumann|Nobel(?:\s+(?:Biocare|Active|Parallel|Replace))?|Dentium|Implantium|MegaGen|AnyRidge|Ankylos|Alpha-?Bio|Bicon|Zimmer(?:\s+Dental)?|BioHorizons|Astra\s+Tech|MIS\s+(?:Implants|SEVEN|C1|V3|MGuide)|Bio-?Oss|Bio-?Gide|Geistlich|Filtek|Estelite|Ceram\.x|Spectra\s+ST|Prettau|Katana(?:\s*ML)?|ZrO[2₂]|IPS\s+e[.\-]?max|e[.\-]max|Variolink|Protemp|Fuji\s*IX|Twinky\s+Star|Ketac(?:\s+Molar)?|OptiBond|Biodentine|Pulpotec|Fissurit|Helioseal|Clinpro|головк[аи]\s+Enhance|Enhance\s+(?:Finishing|System|Cup|Disc|Point)|Charisma|Gradia|Tetric|Clearfil|AH\s*Plus|Prolene|Vicryl|Air-?Flow|Philips\s+ZOOM|Zoom\s*4|Spark\s+Aligners|Элайнеры\s+Spark|Damon(?:\s+(?:Q|Q2|Clear|3MX))?|Invisalign|Ultracain|Ультракаин|Септанест|Септонест|Убистезин|Скандонест|Melag(?:\s+Vacuklav)?|Vacuklav|Euronda|W&H\s+Lisa|Дезар-?\d*|Pozis(?:\s+ХФ)?|Винар\s+МедИС|ИнТест|TS3S3510S|Articaini)(?![\p{L}\p{N}_])/iu;
+
+const BRAND_CLASS_B_SCOPE_RE = /^(?:apps\/web\/src|apps\/api\/src|packages\/shared\/src)\//;
+const BRAND_CLASS_B_SKIP_JSON_RE = /(?:^|\/)(?:i18n|__tests__|tests|migrations|drizzle)(?:\/|$)|(?:^|\/)meta\/_journal\.json$|(?:^|\/)(?:package(?:-lock)?|tsconfig[^/]*)\.json$|\.(?:test|spec)\.json$/i;
+const BRAND_CLASS_B_PROP_RE =
+	/^(?:commercialTitle|label|name|title|subtitle|description|summary|template|legacyName|canonicalName|heading|placeholder|text|body|note|notes|clinicalNotes|nameRu|titleRu|subtitleRu|descriptionRu|shortNameRu|summaryRu|labelRu|textRu|procedureName|categoryName|materialsHeadline|defaultMaterialsHeadlineRu|materialsAndSystems|materialsOrSystems|material|materialName|serviceTitle|serviceNameRu|categoryNameRu|customTitle|badge|badgeRu|desc|cta|actionLabel|tooltip|hint|caption|clinicalDescription|treatmentProtocol|doctorNotesRu|reason|reasonRu|message|messageRu|stageName|kitName)$/i;
+const BRAND_CLASS_B_NON_VISIBLE_PROP_RE =
+	/^(?:id|key|slug|code|code804n|icd10|category|specialty|aliases|keywords|patterns|synonyms|matchTokens|searchTerms|brandKey|systemKey|url|href|path|icon|className)$/i;
+const BRAND_CLASS_B_PRESET_DECL_RE = /(?:PRESETS?|TEMPLATES?|CATALOG|SEEDS?|FIXTURES?)$/i;
+const BRAND_CLASS_B_ATTR_SET = new Set([
+	"title", "aria-label", "placeholder", "label", "subtitle",
+	"description", "helperText", "error", "errorMessage", "message",
+	"emptyText", "emptyDescription", "confirmLabel", "actionLabel",
+	"cancelLabel", "tooltip", "hint", "caption", "warning", "fallbackMessage",
+	"alt", "commercialTitle", "summary", "template",
+]);
+const BRAND_CLASS_B_SKIP_CALL_RE =
+	/(?:^|\.)(?:includes|startsWith|endsWith|test|match|search|replace|replaceAll|ilike|like)$|^(?:console|logger|clientLogger|request\.log|fastify\.log)\./;
+
+export function findClassABrandAllowlistEntry(relPath) {
+	const norm = String(relPath || "").replace(/\\/g, "/");
+	for (const entry of CLASS_A_BRAND_ALLOWLIST) {
+		if (entry.pattern.test(norm)) return entry;
+	}
+	return null;
+}
+
+export function isJsonCatalogScanTarget(relPath) {
+	const norm = String(relPath || "").replace(/\\/g, "/");
+	if (!norm.endsWith(".json")) return false;
+	if (!BRAND_CLASS_B_SCOPE_RE.test(norm)) return false;
+	if (BRAND_CLASS_B_SKIP_JSON_RE.test(norm)) return false;
+	return true;
+}
+
+export function classifyBrandClassBCategory(relPath) {
+	const norm = String(relPath || "").replace(/\\/g, "/");
+	if (norm.endsWith(".json")) return "json_catalog";
+	if (/(?:^|\/)(?:seeds?|bomSeeds?|demo|demoModeModules|deepSeeder|sampleData|fixtures?)(?:\/|$)|(?:Seed|Demo|Fixture)/i.test(norm)) {
+		return "seed_or_demo";
+	}
+	if (/(?:presets?|catalog)/i.test(norm)) return "ui_preset";
+	if (/(?:print|passport|memo|consent|contract|template)/i.test(norm)) return "print_or_template";
+	return "prod_code";
+}
+
+/**
+ * Scans clinical catalog JSON files (`apps/web/src`, `packages/shared/src`, `apps/api/src`,
+ * excluding `i18n`, `package*.json`, `tsconfig*.json`, `__tests__`, `tests`, `meta/_journal.json`)
+ * via TypeScript's JSON AST (`ts.parseJsonText`) for exact line numbers and JSON paths.
+ */
+export function scanJsonCatalogBrands(relPath, content) {
+	const norm = String(relPath || "").replace(/\\/g, "/");
+	if (!content || !isJsonCatalogScanTarget(norm)) return [];
+	if (findClassABrandAllowlistEntry(norm)) return [];
+	if (!COMMERCIAL_BRAND_CLASS_B_RE.test(content) && !/\\u[0-9a-fA-F]{4}/.test(content)) return [];
+
+	const sf = ts.parseJsonText(norm, content);
+	const findings = [];
+	const seen = new Set();
+	const category = classifyBrandClassBCategory(norm);
+	const lineOf = (pos) => sf.getLineAndCharacterOfPosition(pos).line + 1;
+
+	const checkStr = (text, pos, pathLabel) => {
+		if (!text || text.length < 3) return;
+		const match = text.match(COMMERCIAL_BRAND_CLASS_B_RE);
+		if (!match) return;
+		const line = lineOf(pos);
+		const brand = match[0];
+		const key = `${line}:${pathLabel}:${brand.toLowerCase()}`;
+		if (seen.has(key)) return;
+		seen.add(key);
+		findings.push({
+			file: norm,
+			line,
+			rule: "brand_class_b_leak",
+			severity: "warn",
+			category,
+			element: `json:${pathLabel}`,
+			brand,
+			snippet: text.replace(/\s+/g, " ").trim().slice(0, 140),
+			fix: `Замени коммерческий бренд "${brand}" в каталоге/дефолтах на нейтральное клиническое описание либо задокументируй файл в CLASS_A_BRAND_ALLOWLIST (если это законная база/парсер).`,
+		});
+	};
+
+	const walkJson = (node, jsonPath) => {
+		if (!node) return;
+		if (ts.isStringLiteralLike(node)) {
+			checkStr(node.text, node.getStart(sf), jsonPath || "$");
+			return;
+		}
+		if (ts.isObjectLiteralExpression(node)) {
+			for (const prop of node.properties) {
+				if (!ts.isPropertyAssignment(prop)) continue;
+				const propName = ts.isIdentifier(prop.name)
+					? prop.name.text
+					: ts.isStringLiteralLike(prop.name)
+						? prop.name.text
+						: prop.name.getText(sf);
+				if (BRAND_CLASS_B_NON_VISIBLE_PROP_RE.test(propName)) continue;
+				const nextPath = jsonPath ? `${jsonPath}.${propName}` : propName;
+				walkJson(prop.initializer, nextPath);
+			}
+			return;
+		}
+		if (ts.isArrayLiteralExpression(node)) {
+			for (let i = 0; i < node.elements.length; i++) {
+				walkJson(node.elements[i], `${jsonPath}[${i}]`);
+			}
+		}
+	};
+
+	for (const stmt of sf.statements) {
+		if (ts.isExpressionStatement(stmt)) {
+			walkJson(stmt.expression, "");
+		}
+	}
+	return findings;
+}
+
+/**
+ * Unified Class B commercial brand AST scanner for TS/TSX/JS/JSX/MJS and JSON clinical catalogs.
+ * Explicitly separates Class A allowlisted files (including surgical `LEGACY_INVENTORY_NAME_MAP.legacyName`
+ * inside `crmWarehouseLabSeederModule.ts`) from Class B defaults, presets, seeds, and UI copy.
+ */
+export function scanBrandClassB(relPath, content) {
+	const norm = String(relPath || "").replace(/\\/g, "/");
+	if (!content || !BRAND_CLASS_B_SCOPE_RE.test(norm)) return [];
+	if (norm.endsWith(".json")) return scanJsonCatalogBrands(norm, content);
+	if (!/\.(?:tsx?|jsx?|mjs)$/.test(norm)) return [];
+	if (findClassABrandAllowlistEntry(norm)) return [];
+	if (!COMMERCIAL_BRAND_CLASS_B_RE.test(content)) return [];
+
+	const isLegacyInvSeeder = LEGACY_INVENTORY_MIGRATION_FILE_RE.test(norm);
+	const isJsx = norm.endsWith(".tsx") || norm.endsWith(".jsx");
+	const kind = norm.endsWith(".jsx")
+		? ts.ScriptKind.JSX
+		: norm.endsWith(".tsx")
+			? ts.ScriptKind.TSX
+			: norm.endsWith(".js") || norm.endsWith(".mjs")
+				? ts.ScriptKind.JS
+				: ts.ScriptKind.TS;
+	const sf = ts.createSourceFile(norm, content, ts.ScriptTarget.Latest, true, kind);
+	const findings = [];
+	const seen = new Set();
+	const category = classifyBrandClassBCategory(norm);
+	const lineOf = (pos) => sf.getLineAndCharacterOfPosition(pos).line + 1;
+
+	const checkStr = (text, pos, element) => {
+		if (!text || text.length < 3) return;
+		const clean = normalizeHiddenChars(text);
+		const match = clean.match(COMMERCIAL_BRAND_CLASS_B_RE);
+		if (!match) return;
+		const line = lineOf(pos);
+		const brand = match[0];
+		const dedupKey = `${line}:${brand.toLowerCase()}`;
+		if (seen.has(dedupKey)) return;
+		seen.add(dedupKey);
+		findings.push({
+			file: norm,
+			line,
+			rule: "brand_class_b_leak",
+			severity: "warn",
+			category,
+			element,
+			brand,
+			snippet: clean.replace(/\s+/g, " ").trim().slice(0, 140),
+			fix: `Замени коммерческий бренд "${brand}" (${element}) на нейтральное клиническое описание либо задокументируй файл в CLASS_A_BRAND_ALLOWLIST (если это законная база/парсер).`,
+		});
+	};
+
+	const emitExprStrings = (expr, element) => {
+		for (const item of collectExprStrings(expr)) {
+			checkStr(item.text, item.pos, element);
+		}
+	};
+
+	const walk = (node, state) => {
+		if (!node) return;
+		if (
+			ts.isImportDeclaration(node) ||
+			ts.isExportDeclaration(node) ||
+			ts.isTypeNode(node) ||
+			ts.isInterfaceDeclaration(node) ||
+			ts.isTypeAliasDeclaration(node)
+		) {
+			return;
+		}
+		if (ts.isCallExpression(node)) {
+			const calleeText = node.expression.getText(sf).replace(/\s+/g, "");
+			if (BRAND_CLASS_B_SKIP_CALL_RE.test(calleeText)) return;
+			if (
+				ts.isPropertyAccessExpression(node.expression) &&
+				node.expression.name.text === "default" &&
+				node.arguments.length >= 1
+			) {
+				emitExprStrings(node.arguments[0], ".default()");
+			}
+			if (USER_CALL_RE.test(calleeText)) {
+				for (const arg of node.arguments) {
+					emitExprStrings(arg, "user_call");
+				}
+				return;
+			}
+		}
+		if (ts.isVariableDeclaration(node) && ts.isIdentifier(node.name) && node.initializer) {
+			const varName = node.name.text;
+			const nextState = {
+				inPresetDecl: state.inPresetDecl || BRAND_CLASS_B_PRESET_DECL_RE.test(varName),
+				inLegacyMap: state.inLegacyMap || (isLegacyInvSeeder && varName === "LEGACY_INVENTORY_NAME_MAP"),
+			};
+			walk(node.initializer, nextState);
+			return;
+		}
+		if (ts.isPropertyAssignment(node)) {
+			const propName = ts.isIdentifier(node.name)
+				? node.name.text
+				: ts.isStringLiteralLike(node.name)
+					? node.name.text
+					: "";
+			// Surgical Class A carve-out: LEGACY_INVENTORY_NAME_MAP.legacyName in crmWarehouseLabSeederModule.ts
+			if (state.inLegacyMap && propName === "legacyName") return;
+			if (BRAND_CLASS_B_NON_VISIBLE_PROP_RE.test(propName)) return;
+			if (BRAND_CLASS_B_PROP_RE.test(propName)) {
+				if (ts.isStringLiteralLike(node.initializer) || ts.isNoSubstitutionTemplateLiteral(node.initializer) || ts.isTemplateExpression(node.initializer) || ts.isConditionalExpression(node.initializer) || ts.isBinaryExpression(node.initializer)) {
+					emitExprStrings(node.initializer, `{${propName}}`);
+					return;
+				}
+				if (ts.isArrayLiteralExpression(node.initializer)) {
+					for (const el of node.initializer.elements) {
+						if (ts.isStringLiteralLike(el) || ts.isNoSubstitutionTemplateLiteral(el) || ts.isTemplateExpression(el)) {
+							emitExprStrings(el, `{${propName}}`);
+						} else {
+							walk(el, state);
+						}
+					}
+					return;
+				}
+				walk(node.initializer, state);
+				return;
+			}
+			walk(node.initializer, state);
+			return;
+		}
+		if (isJsx && ts.isJsxAttribute(node) && ts.isIdentifier(node.name) && node.initializer) {
+			const attrName = node.name.text;
+			if (BRAND_CLASS_B_ATTR_SET.has(attrName)) {
+				if (ts.isStringLiteral(node.initializer)) {
+					checkStr(node.initializer.text, node.initializer.getStart(sf), `<attr ${attrName}>`);
+				} else if (ts.isJsxExpression(node.initializer) && node.initializer.expression) {
+					emitExprStrings(node.initializer.expression, `<attr ${attrName}>`);
+				}
+				return;
+			}
+		}
+		if (isJsx && ts.isJsxText(node)) {
+			const txt = node.getText(sf).replace(/\s+/g, " ").trim();
+			if (txt.length >= 3) checkStr(txt, node.getStart(sf), "#text");
+			return;
+		}
+		if (
+			isJsx &&
+			ts.isJsxExpression(node) &&
+			node.expression &&
+			node.parent &&
+			(ts.isJsxElement(node.parent) || ts.isJsxFragment(node.parent))
+		) {
+			emitExprStrings(node.expression, "#jsx-expr");
+		}
+		if (state.inPresetDecl && (ts.isStringLiteralLike(node) || ts.isNoSubstitutionTemplateLiteral(node))) {
+			checkStr(node.text, node.getStart(sf), "PRESET");
+			return;
+		}
+		if (state.inPresetDecl && ts.isTemplateExpression(node)) {
+			emitExprStrings(node, "PRESET");
+			return;
+		}
+		ts.forEachChild(node, (child) => walk(child, state));
+	};
+
+	walk(sf, { inPresetDecl: false, inLegacyMap: false });
+	return findings;
+}
+
+export function buildBrandClassBReport(root = repoRoot) {
+	const scanRoots = [
+		join(root, "apps", "web", "src"),
+		join(root, "packages", "shared", "src"),
+		join(root, "apps", "api", "src"),
+	];
+	const allFiles = [];
+	for (const r of scanRoots) collectFiles(r, allFiles);
+
+	const codeOrJsonFiles = allFiles.filter((f) => {
+		const ext = extname(f).toLowerCase();
+		return ext === ".json" || ext === ".ts" || ext === ".tsx" || ext === ".js" || ext === ".jsx" || ext === ".mjs";
+	});
+
+	let jsonFilesScanned = 0;
+	let classAExemptFiles = 0;
+	const findings = [];
+	const byFileMap = new Map();
+	const byCategory = {};
+	const byBrand = {};
+
+	for (const absPath of codeOrJsonFiles) {
+		const rel = relative(root, absPath).replace(/\\/g, "/");
+		if (rel.endsWith(".json")) {
+			if (!isJsonCatalogScanTarget(rel)) continue;
+			jsonFilesScanned++;
+		}
+		if (findClassABrandAllowlistEntry(rel)) {
+			classAExemptFiles++;
+			continue;
+		}
+		const content = readFileSync(absPath, "utf8");
+		const hits = scanBrandClassB(rel, content);
+		if (hits.length === 0) continue;
+		findings.push(...hits);
+		let entry = byFileMap.get(rel);
+		if (!entry) {
+			entry = { file: rel, category: hits[0].category, count: 0, brands: new Set(), sampleLines: [] };
+			byFileMap.set(rel, entry);
+		}
+		for (const h of hits) {
+			entry.count++;
+			entry.brands.add(h.brand);
+			if (entry.sampleLines.length < 5) entry.sampleLines.push({ line: h.line, brand: h.brand, element: h.element, snippet: h.snippet });
+			byCategory[h.category] = (byCategory[h.category] || 0) + 1;
+			const bk = h.brand.toLowerCase();
+			byBrand[bk] = (byBrand[bk] || 0) + 1;
+		}
+	}
+
+	const filesList = Array.from(byFileMap.values())
+		.map((e) => ({ file: e.file, category: e.category, count: e.count, brands: Array.from(e.brands).sort(), sampleLines: e.sampleLines }))
+		.sort((a, b) => b.count - a.count || a.file.localeCompare(b.file));
+
+	const isProtocols1142 = (rel) => /(?:^|\/)protocols1142Data\.json$/i.test(rel);
+	const protocolsEntries = filesList.filter((e) => isProtocols1142(e.file));
+	const excludingProtocols = filesList.filter((e) => !isProtocols1142(e.file));
+	const protocolsFindings = findings.filter((f) => isProtocols1142(f.file));
+	const protocolsByBrand = {};
+	for (const f of protocolsFindings) {
+		const bk = f.brand.toLowerCase();
+		protocolsByBrand[bk] = (protocolsByBrand[bk] || 0) + 1;
+	}
+
+	return {
+		generatedAt: new Date().toISOString(),
+		scanner: "scripts/check-copy-slop.mjs --report",
+		allowlist: CLASS_A_BRAND_ALLOWLIST.map((a) => ({
+			id: a.id,
+			category: a.category,
+			pattern: a.pattern.toString(),
+			reason: a.reason,
+		})),
+		legacyCarveOut: "crmWarehouseLabSeederModule.ts: LEGACY_INVENTORY_NAME_MAP[].legacyName",
+		totals: {
+			filesScanned: codeOrJsonFiles.length,
+			jsonFilesScanned,
+			classAExemptFiles,
+			classBFiles: filesList.length,
+			classBFindings: findings.length,
+			classBFilesExcludingProtocols1142: excludingProtocols.length,
+			classBFindingsExcludingProtocols1142: findings.length - protocolsFindings.length,
+		},
+		byCategory: Object.fromEntries(Object.entries(byCategory).sort((a, b) => b[1] - a[1])),
+		byBrand: Object.fromEntries(Object.entries(byBrand).sort((a, b) => b[1] - a[1])),
+		protocols1142Summary: {
+			files: protocolsEntries.map((e) => e.file),
+			count: protocolsFindings.length,
+			byBrand: Object.fromEntries(Object.entries(protocolsByBrand).sort((a, b) => b[1] - a[1])),
+			sample: protocolsFindings.slice(0, 10),
+		},
+		top15ExcludingProtocols1142: excludingProtocols.slice(0, 15),
+		files: filesList,
+		findings,
+	};
+}
+
 export function scanFiles(files) {
 	const findings = [];
 	let checkSync = false;
@@ -1001,6 +1433,13 @@ export function scanFiles(files) {
 		) {
 			checkSync = true;
 		}
+		if (rel.endsWith(".json")) {
+			if (isJsonCatalogScanTarget(rel)) {
+				const content = readFileSync(file, "utf8");
+				findings.push(...scanJsonCatalogBrands(rel, content));
+			}
+			continue;
+		}
 		const content = readFileSync(file, "utf8");
 		if (rel.endsWith(".md")) {
 			findings.push(...scanMarkdown(rel, content));
@@ -1010,6 +1449,7 @@ export function scanFiles(files) {
 			findings.push(...scanSvg(rel, content));
 		} else {
 			findings.push(...scanUiAst(rel, content));
+			findings.push(...scanBrandClassB(rel, content));
 		}
 	}
 	if (checkSync) {
@@ -1095,9 +1535,30 @@ function main() {
 	const isAll = args.includes("--all");
 	const isStaged = args.includes("--staged");
 	const isDiff = args.includes("--diff");
+	const reportIdx = args.indexOf("--report");
+	const isReport = reportIdx >= 0;
+	const reportArgVal = isReport && args[reportIdx + 1] && !args[reportIdx + 1].startsWith("--") ? args[reportIdx + 1] : null;
 	const listIdx = args.indexOf("--list");
 	const listRule = listIdx >= 0 ? args[listIdx + 1] : null;
-	const explicit = args.filter((a, i) => !a.startsWith("--") && (listIdx < 0 || i !== listIdx + 1));
+	const explicit = args.filter((a, i) => {
+		if (a.startsWith("--")) return false;
+		if (listIdx >= 0 && i === listIdx + 1) return false;
+		if (reportIdx >= 0 && reportArgVal && i === reportIdx + 1) return false;
+		return true;
+	});
+
+	if (isReport) {
+		const outPath = resolve(repoRoot, reportArgVal ?? join("scratch", "brand_class_b_inventory.json"));
+		const report = buildBrandClassBReport(repoRoot);
+		mkdirSync(dirname(outPath), { recursive: true });
+		writeFileSync(outPath, `${JSON.stringify(report, null, 2)}\n`, "utf8");
+		console.log(
+			`BRAND CLASS-B REPORT | files=${report.totals.classBFiles} | findings=${report.totals.classBFindings} | excl_protocols1142=${report.totals.classBFilesExcludingProtocols1142} files / ${report.totals.classBFindingsExcludingProtocols1142} findings | out=${relative(repoRoot, outPath).replace(/\\/g, "/")}`,
+		);
+		console.log("  byCategory:", Object.entries(report.byCategory).map(([k, v]) => `${k}=${v}`).join(", "));
+		console.log("  topBrands:", Object.entries(report.byBrand).slice(0, 12).map(([k, v]) => `${k}=${v}`).join(", "));
+		return;
+	}
 
 	let files = [];
 	if (explicit.length > 0) {
