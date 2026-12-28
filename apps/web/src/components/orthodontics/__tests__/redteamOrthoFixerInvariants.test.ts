@@ -221,10 +221,10 @@ describe("Домен 45: Ред Тим инварианты ортодонтии
 	});
 
 	// DEF-ORTHO-SEV4-01: Маркировка пресета
-	it("DEF-ORTHO-SEV4-01: detectOptimalCephBackend честно маркирует пресет как Анатомический усредненный шаблон (Норма)", () => {
+	it("DEF-ORTHO-SEV4-01: detectOptimalCephBackend честно маркирует пресет как Анатомический усреднённый шаблон (Норма)", () => {
 		const backend = detectOptimalCephBackend();
 		assert.equal(backend.backend, "template_norm");
-		assert.ok(backend.label.includes("Анатомический усредненный шаблон (Норма)"));
+		assert.ok(backend.label.includes("Анатомический усреднённый шаблон (Норма)"));
 		assert.equal(backend.badge, "Анатомический шаблон (Норма)");
 	});
 

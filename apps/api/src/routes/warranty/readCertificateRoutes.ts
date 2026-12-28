@@ -100,7 +100,7 @@ async function resolvePublicCertificate(certNum: string): Promise<PublicCertific
 				{
 					toothNumber: String(inst.toothNumberFdi),
 					clinicalWorkTitle: `Дентальный имплантат ${inst.implantBrand} Ø${inst.implantDiameterMm}×${inst.implantLengthMm} мм`,
-					materialName: "Медицинский титан Grade 4 / Roxolid",
+					materialName: "Медицинский титан Grade 4 / Ti-Zr сплав",
 					manufacturer: inst.implantBrand,
 					vitaShade: "—",
 					lotNumber: inst.lotNumber || "б/н",

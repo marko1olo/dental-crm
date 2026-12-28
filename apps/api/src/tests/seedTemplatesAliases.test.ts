@@ -83,7 +83,7 @@ describe("seedTemplates legacy title alias migration (PG18)", { concurrency: fal
 		}
 	});
 
-	test("migrates 3 legacy ZrO2 / E.max titles in-place, preserves custom body, and is idempotent on re-seed", async () => {
+	test("migrates legacy ZrO2 / E.max / Acry-Free titles in-place, preserves custom body, and is idempotent on re-seed", async () => {
 		await ensureClinicalTemplatesSeeded(ORG_LEGACY);
 		await ensureClinicalTemplatesSeeded(ORG_LEGACY);
 

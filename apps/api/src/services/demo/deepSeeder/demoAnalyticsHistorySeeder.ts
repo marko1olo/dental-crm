@@ -1002,7 +1002,7 @@ export async function seedDemoAnalyticsHistory(
 			{ daysAgo: 22, reasonCode: 4, amountKop: 9800000, comment: "Закупка пломбировочных композитов и анестетиков" },
 			{ daysAgo: 18, reasonCode: 1, amountKop: 21000000, comment: "Аванс врачам и ассистентам клиники" },
 			{ daysAgo: 14, reasonCode: 6, amountKop: 7200000, comment: "Продвижение в геосервисах и на медицинских порталах" },
-			{ daysAgo: 10, reasonCode: 11, amountKop: 8800000, comment: "Оплата счёта ЗТЛ Дентал-Мастер" },
+			{ daysAgo: 10, reasonCode: 11, amountKop: 8800000, comment: "Оплата наряда ЗТЛ" },
 			{ daysAgo: 5, reasonCode: 1, amountKop: 19000000, comment: "Выплата гонораров и окладов администраторов" },
 			{ daysAgo: 2, reasonCode: 10, amountKop: 4200000, comment: "Коммунальные услуги, утилизация и сервис автоклава" },
 			// Прошлый 30-дневный период (итого ~845 000 ₽ OPEX)

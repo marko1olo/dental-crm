@@ -3,15 +3,25 @@
  */
 
 import { rublesToKopecks } from "@dental/shared";
-import { and, eq, ilike, isNull, or } from "drizzle-orm";
+import { and, asc, eq, ilike, inArray, isNull, or, sql } from "drizzle-orm";
 import {
+	branchStockTransferItems,
 	crmLeads,
 	inventoryItems,
+	inventorySupplierInvoiceItems,
+	inventoryTransactions,
 	labItems,
 	labOrderEvents,
 	labOrders,
+	mdlpItems,
+	patientImplantPassports,
 	patients,
+	procedureTechCardItems,
+	purchaseOrderItems,
 	stockBatches,
+	supplierSkuMappings,
+	treatmentConsumables,
+	users,
 	warehouses,
 } from "../../../../db/schema.js";
 import {
@@ -32,6 +42,12 @@ export async function seedLabOrders(
 ): Promise<string | undefined> {
 	const isCanonicalDemoOrg = organizationId === DEMO_SHOWCASE_ORG_ID;
 
+	const doctorRows = await tx
+		.select({ id: users.id, fullName: users.fullName })
+		.from(users)
+		.where(and(eq(users.organizationId, organizationId), inArray(users.id, [orthopedistUserId])));
+	const orthopedistName = doctorRows[0]?.fullName ?? null;
+
 	const demoOrder1Material = "Диоксид циркония";
 	const demoOrder1Notes =
 		"Одиночная анатомическая коронка из диоксида циркония на зуб 11. Культя витальная, оттенок культи ND2. Высокая прозрачность режущего края.";
@@ -51,7 +67,7 @@ export async function seedLabOrders(
 			orderNumber: "ЗТЛ-000001",
 			patientId: p1Id,
 			doctorId: orthopedistUserId,
-			doctorName: "Д-р Орлов А. В.",
+			doctorName: orthopedistName,
 			secureToken: demoOrder1Token,
 			toothFdi: "11",
 			material: demoOrder1Material,
@@ -112,7 +128,7 @@ export async function seedLabOrders(
 						labOrderId: targetLabOrderId,
 						milestone: "impression_received",
 						actorType: "dental_lab",
-						actorName: "ЗТЛ Дентал-Мастер (техник Сидоров)",
+						actorName: "Зуботехническая лаборатория (дежурный техник)",
 						notes: "Интраоральный скан STL принят в работу, краевое прилегание четкое.",
 					},
 					{
@@ -120,15 +136,15 @@ export async function seedLabOrders(
 						labOrderId: targetLabOrderId,
 						milestone: "cad_design_ready",
 						actorType: "dental_lab",
-						actorName: "ЗТЛ Дентал-Мастер",
-						notes: "Виртуальное моделирование окклюзии в exocad завершено.",
+						actorName: "Зуботехническая лаборатория",
+						notes: "Виртуальное моделирование окклюзии в CAD завершено.",
 					},
 					{
 						organizationId,
 						labOrderId: targetLabOrderId,
 						milestone: "milling_in_progress",
 						actorType: "dental_lab",
-						actorName: "Фрезерный центр VHF",
+						actorName: "Фрезерный центр CAD/CAM",
 						notes: "Фрезерование многослойного диска из диоксида циркония.",
 					},
 				])
@@ -160,7 +176,7 @@ export async function seedLabOrders(
 					orderNumber: "ЗТЛ-000002",
 					patientId: p2Id,
 					doctorId: orthopedistUserId,
-					doctorName: "Д-р Орлов А. В.",
+					doctorName: orthopedistName,
 					secureToken: demoOrder2Token,
 					toothFdi: "24, 25, 26",
 					material: demoOrder2Material,
@@ -179,7 +195,7 @@ export async function seedLabOrders(
 					orderNumber: "ЗТЛ-000003",
 					patientId: p3Id,
 					doctorId: orthopedistUserId,
-					doctorName: "Д-р Орлов А. В.",
+					doctorName: orthopedistName,
 					secureToken: demoOrder3Token,
 					toothFdi: "36",
 					material: demoOrder3Material,
@@ -241,8 +257,100 @@ export async function seedLabOrders(
 	return targetLabOrderId;
 }
 
+const LEGACY_INVENTORY_NAME_MAP: ReadonlyArray<{
+	readonly legacyName: string;
+	readonly canonicalName: string;
+}> = [
+	{
+		legacyName: "Артикаин 4% с эпинефрином 1:200 000 (INPUL 1.7 мл, карпулы)",
+		canonicalName: "Артикаин 4% с эпинефрином 1:200 000 (карпулы 1,7 мл)",
+	},
+	{
+		legacyName: "Наногибридный композит Ceram.x Spectra ST A2 (шприц 3 г)",
+		canonicalName: "Наногибридный композит A2 (шприц 3 г)",
+	},
+	{
+		legacyName: "Адгезивная система OptiBond FL (набор 8 мл)",
+		canonicalName: "Адгезивная система IV поколения (набор 8 мл)",
+	},
+	{
+		legacyName: "Шовный материал Vicryl 4-0 с иглой 16 мм",
+		canonicalName: "Шовный материал рассасывающийся 4-0 с иглой 16 мм",
+	},
+	{
+		legacyName: "Дентальный имплантат Straumann BLX 4.5 x 10 мм Roxolid",
+		canonicalName: "Дентальный имплантат 4,5 × 10 мм (Ti-Zr сплав)",
+	},
+	{
+		legacyName: "Индикаторы стерилизации 5 класс интегратор (Винар МедИС / ИнТест)",
+		canonicalName: "Химические индикаторы стерилизации 5 класса",
+	},
+];
+
+async function reparentAndDeleteDuplicateInventoryItem(
+	tx: DbTx,
+	organizationId: string,
+	canonicalId: string,
+	duplicateId: string,
+): Promise<void> {
+	// Re-point every FK & alias column referencing inventory_items.id inside the same TX
+	await tx
+		.update(stockBatches)
+		.set({ inventoryItemId: canonicalId })
+		.where(and(eq(stockBatches.organizationId, organizationId), eq(stockBatches.inventoryItemId, duplicateId)));
+	await tx
+		.update(inventoryTransactions)
+		.set({ inventoryItemId: canonicalId })
+		.where(and(eq(inventoryTransactions.organizationId, organizationId), eq(inventoryTransactions.inventoryItemId, duplicateId)));
+	await tx
+		.update(inventoryTransactions)
+		.set({ itemId: canonicalId })
+		.where(and(eq(inventoryTransactions.organizationId, organizationId), eq(inventoryTransactions.itemId, duplicateId)));
+	await tx
+		.update(inventorySupplierInvoiceItems)
+		.set({ inventoryItemId: canonicalId })
+		.where(eq(inventorySupplierInvoiceItems.inventoryItemId, duplicateId));
+	await tx
+		.update(mdlpItems)
+		.set({ inventoryItemId: canonicalId })
+		.where(and(eq(mdlpItems.organizationId, organizationId), eq(mdlpItems.inventoryItemId, duplicateId)));
+	await tx
+		.update(patientImplantPassports)
+		.set({ stockItemId: canonicalId })
+		.where(and(eq(patientImplantPassports.organizationId, organizationId), eq(patientImplantPassports.stockItemId, duplicateId)));
+	await tx
+		.update(procedureTechCardItems)
+		.set({ inventoryItemId: canonicalId })
+		.where(eq(procedureTechCardItems.inventoryItemId, duplicateId));
+	await tx
+		.update(procedureTechCardItems)
+		.set({ alternativeInventoryItemId: canonicalId })
+		.where(eq(procedureTechCardItems.alternativeInventoryItemId, duplicateId));
+	await tx
+		.update(purchaseOrderItems)
+		.set({ inventoryItemId: canonicalId })
+		.where(and(eq(purchaseOrderItems.organizationId, organizationId), eq(purchaseOrderItems.inventoryItemId, duplicateId)));
+	await tx
+		.update(branchStockTransferItems)
+		.set({ inventoryItemId: canonicalId })
+		.where(eq(branchStockTransferItems.inventoryItemId, duplicateId));
+	await tx
+		.update(supplierSkuMappings)
+		.set({ inventoryItemId: canonicalId })
+		.where(and(eq(supplierSkuMappings.organizationId, organizationId), eq(supplierSkuMappings.inventoryItemId, duplicateId)));
+	await tx
+		.update(treatmentConsumables)
+		.set({ inventoryItemId: canonicalId })
+		.where(and(eq(treatmentConsumables.organizationId, organizationId), eq(treatmentConsumables.inventoryItemId, duplicateId)));
+	await tx
+		.delete(inventoryItems)
+		.where(and(eq(inventoryItems.organizationId, organizationId), eq(inventoryItems.id, duplicateId)));
+}
+
 /**
  * Засевает основной склад клиники, номенклатуру материалов и партии партионного учета (FEFO).
+ * Идемпотентна при повторных вызовах (в т.ч. на неканонических организациях):
+ * переиспользует существующий склад MAIN, мигрирует старые брендовые названия и дедуплицирует клоны.
  */
 export async function seedWarehouseAndInventory(
 	tx: DbTx,
@@ -250,25 +358,71 @@ export async function seedWarehouseAndInventory(
 ): Promise<string | undefined> {
 	const isCanonicalDemoOrg = organizationId === DEMO_SHOWCASE_ORG_ID;
 
-	const [mainWarehouse] = await tx
-		.insert(warehouses)
-		.values({
-			...(isCanonicalDemoOrg ? { id: DEMO_WAREHOUSE_ID } : {}),
-			organizationId,
-			name: "Основной склад клиники",
-			code: "MAIN",
-			isDefault: true,
-			status: "active",
-		})
-		.onConflictDoNothing()
-		.returning({ id: warehouses.id });
+	await tx.execute(
+		sql`SELECT pg_advisory_xact_lock(hashtextextended(${`${organizationId}:demo_warehouse_seed`}, 0))`,
+	);
 
-	const warehouseId = mainWarehouse?.id ?? (isCanonicalDemoOrg ? DEMO_WAREHOUSE_ID : null);
+	// 1. Идемпотентный поиск или создание основного склада MAIN
+	const [existingMainWarehouse] = await tx
+		.select({ id: warehouses.id })
+		.from(warehouses)
+		.where(and(eq(warehouses.organizationId, organizationId), eq(warehouses.code, "MAIN")))
+		.orderBy(asc(warehouses.createdAt), asc(warehouses.id))
+		.limit(1);
+
+	let warehouseId: string | null = existingMainWarehouse?.id ?? null;
+	if (!warehouseId) {
+		const [createdWarehouse] = await tx
+			.insert(warehouses)
+			.values({
+				...(isCanonicalDemoOrg ? { id: DEMO_WAREHOUSE_ID } : {}),
+				organizationId,
+				name: "Основной склад клиники",
+				code: "MAIN",
+				isDefault: true,
+				status: "active",
+			})
+			.onConflictDoNothing()
+			.returning({ id: warehouses.id });
+		warehouseId = createdWarehouse?.id ?? (isCanonicalDemoOrg ? DEMO_WAREHOUSE_ID : null);
+	}
+
+	// 2. Миграция старых брендовых названий и дедупликация с сохранением FK-ссылок
+	for (const { legacyName, canonicalName } of LEGACY_INVENTORY_NAME_MAP) {
+		const matchingRows = await tx
+			.select({ id: inventoryItems.id, name: inventoryItems.name })
+			.from(inventoryItems)
+			.where(
+				and(
+					eq(inventoryItems.organizationId, organizationId),
+					or(eq(inventoryItems.name, canonicalName), eq(inventoryItems.name, legacyName)),
+				),
+			)
+			.orderBy(asc(inventoryItems.createdAt), asc(inventoryItems.id));
+
+		if (matchingRows.length === 0) continue;
+
+		const canonicalRow =
+			matchingRows.find((r) => r.name === canonicalName) ?? matchingRows[0];
+		if (!canonicalRow) continue;
+
+		if (canonicalRow.name !== canonicalName) {
+			await tx
+				.update(inventoryItems)
+				.set({ name: canonicalName, updatedAt: new Date() })
+				.where(and(eq(inventoryItems.organizationId, organizationId), eq(inventoryItems.id, canonicalRow.id)));
+		}
+
+		for (const dup of matchingRows) {
+			if (dup.id === canonicalRow.id) continue;
+			await reparentAndDeleteDuplicateInventoryItem(tx, organizationId, canonicalRow.id, dup.id);
+		}
+	}
 
 	const demoItemsToInsert = [
 		{
 			organizationId,
-			name: "Артикаин 4% с эпинефрином 1:200 000 (INPUL 1.7 мл, карпулы)",
+			name: "Артикаин 4% с эпинефрином 1:200 000 (карпулы 1,7 мл)",
 			category: "anesthesia",
 			unit: "карп",
 			currentQty: "50.000",
@@ -283,7 +437,7 @@ export async function seedWarehouseAndInventory(
 		},
 		{
 			organizationId,
-			name: "Наногибридный композит Ceram.x Spectra ST A2 (шприц 3 г)",
+			name: "Наногибридный композит A2 (шприц 3 г)",
 			category: "material",
 			unit: "шпр",
 			currentQty: "10.000",
@@ -313,7 +467,7 @@ export async function seedWarehouseAndInventory(
 		},
 		{
 			organizationId,
-			name: "Адгезивная система OptiBond FL (набор 8 мл)",
+			name: "Адгезивная система IV поколения (набор 8 мл)",
 			category: "material",
 			unit: "уп",
 			currentQty: "5.000",
@@ -328,7 +482,7 @@ export async function seedWarehouseAndInventory(
 		},
 		{
 			organizationId,
-			name: "Шовный материал Vicryl 4-0 с иглой 16 мм",
+			name: "Шовный материал рассасывающийся 4-0 с иглой 16 мм",
 			category: "material",
 			unit: "шт",
 			currentQty: "20.000",
@@ -343,7 +497,7 @@ export async function seedWarehouseAndInventory(
 		},
 		{
 			organizationId,
-			name: "Дентальный имплантат Straumann BLX 4.5 x 10 мм Roxolid",
+			name: "Дентальный имплантат 4,5 × 10 мм (Ti-Zr сплав)",
 			category: "implant",
 			unit: "шт",
 			currentQty: "4.000",
@@ -359,40 +513,66 @@ export async function seedWarehouseAndInventory(
 	];
 
 	for (const itemData of demoItemsToInsert) {
-		const [createdItem] = await tx
-			.insert(inventoryItems)
-			.values({
-				organizationId,
-				name: itemData.name,
-				category: itemData.category,
-				unit: itemData.unit,
-				currentQty: itemData.currentQty,
-				stockQuantity: itemData.stockQuantity,
-				minQty: itemData.minQty,
-				pricePerUnit: itemData.pricePerUnit,
-				unitCostKopecks: BigInt(rublesToKopecks(Number(itemData.unitCostRub))),
-				pricePerUnitKopecks: BigInt(rublesToKopecks(Number(itemData.pricePerUnit))),
-				lotNumber: itemData.lotNumber,
-				expirationDate: itemData.expirationDate,
-			})
-			.onConflictDoNothing()
-			.returning({ id: inventoryItems.id });
+		const [existingItem] = await tx
+			.select({ id: inventoryItems.id })
+			.from(inventoryItems)
+			.where(and(eq(inventoryItems.organizationId, organizationId), eq(inventoryItems.name, itemData.name)))
+			.orderBy(asc(inventoryItems.createdAt), asc(inventoryItems.id))
+			.limit(1);
 
-		if (createdItem && warehouseId) {
-			await tx
-				.insert(stockBatches)
+		let targetItemId = existingItem?.id ?? null;
+		if (!targetItemId) {
+			const [createdItem] = await tx
+				.insert(inventoryItems)
 				.values({
 					organizationId,
-					warehouseId,
-					inventoryItemId: createdItem.id,
-					batchNumber: itemData.batchNumber,
+					name: itemData.name,
+					category: itemData.category,
+					unit: itemData.unit,
+					currentQty: itemData.currentQty,
+					stockQuantity: itemData.stockQuantity,
+					minQty: itemData.minQty,
+					pricePerUnit: itemData.pricePerUnit,
+					unitCostKopecks: BigInt(rublesToKopecks(Number(itemData.unitCostRub))),
+					pricePerUnitKopecks: BigInt(rublesToKopecks(Number(itemData.pricePerUnit))),
+					lotNumber: itemData.lotNumber,
 					expirationDate: itemData.expirationDate,
-					initialQty: itemData.batchQty,
-					remainingQty: itemData.batchQty,
-					purchasePricePerUnit: itemData.unitCostRub,
-					status: "active",
 				})
-				.onConflictDoNothing();
+				.onConflictDoNothing()
+				.returning({ id: inventoryItems.id });
+			targetItemId = createdItem?.id ?? null;
+		}
+
+		if (targetItemId && warehouseId) {
+			const [existingBatch] = await tx
+				.select({ id: stockBatches.id })
+				.from(stockBatches)
+				.where(
+					and(
+						eq(stockBatches.organizationId, organizationId),
+						eq(stockBatches.warehouseId, warehouseId),
+						eq(stockBatches.inventoryItemId, targetItemId),
+						eq(stockBatches.batchNumber, itemData.batchNumber),
+					),
+				)
+				.limit(1);
+
+			if (!existingBatch) {
+				await tx
+					.insert(stockBatches)
+					.values({
+						organizationId,
+						warehouseId,
+						inventoryItemId: targetItemId,
+						batchNumber: itemData.batchNumber,
+						expirationDate: itemData.expirationDate,
+						initialQty: itemData.batchQty,
+						remainingQty: itemData.batchQty,
+						purchasePricePerUnit: itemData.unitCostRub,
+						status: "active",
+					})
+					.onConflictDoNothing();
+			}
 		}
 	}
 

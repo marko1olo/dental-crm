@@ -8,8 +8,8 @@ import {
 	todayDateKeyInTimeZone,
 	wallClockToUtcInTimeZone,
 } from "@dental/shared";
-import { eq, sql } from "drizzle-orm";
-import { appointments, communicationOutbox, communicationTasks, doctorShiftRosters } from "../../../db/schema.js";
+import { and, eq, inArray, sql } from "drizzle-orm";
+import { appointments, communicationOutbox, communicationTasks, doctorShiftRosters, users } from "../../../db/schema.js";
 import { clinicTimeZone } from "../../reports/managerReports/timezone.js";
 import {
 	type DbTx,
@@ -61,6 +61,7 @@ export interface BuildDemoChairShiftRowsInput {
 	readonly chair3Id: string;
 	readonly todayIso: string;
 	readonly tomorrowIso: string;
+	readonly doctorNamesById?: ReadonlyMap<string, string> | undefined;
 }
 
 export function buildDemoChairShiftRows(input: BuildDemoChairShiftRowsInput): DemoChairShiftRow[] {
@@ -74,14 +75,16 @@ export function buildDemoChairShiftRows(input: BuildDemoChairShiftRowsInput): De
 		chair3Id,
 		todayIso,
 		tomorrowIso,
+		doctorNamesById,
 	} = input;
+	const resolveDoctorName = (id: string): string => doctorNamesById?.get(id) ?? "";
 	return [
 		// Сегодня: терапевт
 		{
 			id: `shift-demo-doc1-${todayIso}`,
 			organizationId,
 			doctorId: doctorUserId,
-			doctorName: "Д-р Соколов А. В.",
+			doctorName: resolveDoctorName(doctorUserId),
 			cabinetId: "1",
 			chairId: primaryChairId,
 			dateIso: todayIso,
@@ -95,7 +98,7 @@ export function buildDemoChairShiftRows(input: BuildDemoChairShiftRowsInput): De
 			id: `shift-demo-ortho-${todayIso}`,
 			organizationId,
 			doctorId: orthopedistUserId,
-			doctorName: "Д-р Орлов А. В.",
+			doctorName: resolveDoctorName(orthopedistUserId),
 			cabinetId: "2",
 			chairId: chair2Id,
 			dateIso: todayIso,
@@ -109,7 +112,7 @@ export function buildDemoChairShiftRows(input: BuildDemoChairShiftRowsInput): De
 			id: `shift-demo-surg-${todayIso}`,
 			organizationId,
 			doctorId: surgeonUserId,
-			doctorName: "Д-р Громов К. Д.",
+			doctorName: resolveDoctorName(surgeonUserId),
 			cabinetId: "2",
 			chairId: chair2Id,
 			dateIso: todayIso,
@@ -123,7 +126,7 @@ export function buildDemoChairShiftRows(input: BuildDemoChairShiftRowsInput): De
 			id: `shift-demo-orthodontist-${todayIso}`,
 			organizationId,
 			doctorId: DEMO_DOCTOR_2_ID,
-			doctorName: "Д-р Морозова Е. И.",
+			doctorName: resolveDoctorName(DEMO_DOCTOR_2_ID),
 			cabinetId: "3",
 			chairId: chair3Id,
 			dateIso: todayIso,
@@ -137,7 +140,7 @@ export function buildDemoChairShiftRows(input: BuildDemoChairShiftRowsInput): De
 			id: `shift-demo-doc1-${tomorrowIso}`,
 			organizationId,
 			doctorId: doctorUserId,
-			doctorName: "Д-р Соколов А. В.",
+			doctorName: resolveDoctorName(doctorUserId),
 			cabinetId: "1",
 			chairId: primaryChairId,
 			dateIso: tomorrowIso,
@@ -151,7 +154,7 @@ export function buildDemoChairShiftRows(input: BuildDemoChairShiftRowsInput): De
 			id: `shift-demo-ortho-${tomorrowIso}`,
 			organizationId,
 			doctorId: orthopedistUserId,
-			doctorName: "Д-р Орлов А. В.",
+			doctorName: resolveDoctorName(orthopedistUserId),
 			cabinetId: "2",
 			chairId: chair2Id,
 			dateIso: tomorrowIso,
@@ -306,6 +309,15 @@ export async function seedClinicalSchedule(
 		.returning({ id: appointments.id });
 
 	// 2. Засеваем смены врачей на сегодня и завтра, чтобы сетка расписания была активна
+	const shiftDoctorIds = Array.from(
+		new Set([doctorUserId, orthopedistUserId, surgeonUserId, DEMO_DOCTOR_2_ID]),
+	);
+	const doctorRows = await tx
+		.select({ id: users.id, fullName: users.fullName })
+		.from(users)
+		.where(and(eq(users.organizationId, organizationId), inArray(users.id, shiftDoctorIds)));
+	const doctorNamesById = new Map(doctorRows.map((row) => [row.id, row.fullName]));
+
 	const shiftRows = buildDemoChairShiftRows({
 		organizationId,
 		doctorUserId,
@@ -316,6 +328,7 @@ export async function seedClinicalSchedule(
 		chair3Id,
 		todayIso,
 		tomorrowIso,
+		doctorNamesById,
 	});
 
 	await tx
