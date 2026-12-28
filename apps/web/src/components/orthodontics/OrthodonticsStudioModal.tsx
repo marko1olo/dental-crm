@@ -65,7 +65,7 @@ export const OrthodonticsStudioModal: React.FC<OrthodonticsStudioModalProps> = (
 }) => {
 	const isDemo = isDemoShowcaseMode();
 	const patientName = (propPatientName && propPatientName.trim()) || (isDemo ? "Смирнова Екатерина Андреевна" : "Пациент не выбран");
-	const doctorName = (propDoctorName && propDoctorName.trim()) || (isDemo ? "Д-р Соколов А. В." : "Лечащий врач");
+	const doctorName = (propDoctorName && propDoctorName.trim()) || (isDemo ? "Д-р Соколов А. В." : "");
 	const resolvedClinicName = (propClinicName && propClinicName.trim()) || (isDemo ? "Стоматологическая клиника DENTE" : "Стоматологическая клиника");
 
 	const [protocol, setProtocol] = useState<OrthoProtocolState>(() => {
@@ -266,8 +266,12 @@ export const OrthodonticsStudioModal: React.FC<OrthodonticsStudioModalProps> = (
 								Ортодонтическая студия
 							</h2>
 							<p className="m-0 text-xs leading-4 text-[var(--ink-muted)] truncate">
-								<span className="sm:hidden">{patientName}</span>
-								<span className="hidden sm:inline">{patientName} · {doctorName} {visitId ? `· #${visitId}` : ""}</span>
+								{patientName}
+								{doctorName || visitId ? (
+									<span className="hidden sm:inline">
+										{[doctorName ? ` · ${doctorName}` : "", visitId ? ` · #${visitId}` : ""].join("")}
+									</span>
+								) : null}
 							</p>
 						</div>
 					</div>
@@ -309,7 +313,7 @@ export const OrthodonticsStudioModal: React.FC<OrthodonticsStudioModalProps> = (
 								/>
 								<div className="flex items-center gap-1.5 flex-wrap">
 									<span className="px-2 py-0.5 rounded-lg bg-[var(--paper-soft)] text-[var(--ink-muted)] font-medium whitespace-nowrap">Месяц {protocol.currentMonth} из {protocol.totalMonths}</span>
-									<span className="px-2 py-0.5 rounded-lg bg-[var(--primary-soft)] text-[var(--primary)] font-semibold whitespace-nowrap">{skeletalClassInfo.skeletalClass} класс</span>
+									<span className="px-2 py-0.5 rounded-lg bg-[var(--primary-soft)] text-[var(--primary-text)] font-semibold whitespace-nowrap">{skeletalClassInfo.skeletalClass} класс</span>
 								</div>
 							</div>
 							<div className="hidden sm:flex items-center gap-1.5 text-[var(--ink-muted)] shrink-0">
@@ -321,7 +325,7 @@ export const OrthodonticsStudioModal: React.FC<OrthodonticsStudioModalProps> = (
 				)}
 
 				<div className="ortho-tabs-bar">
-					<div className="ortho-tabs-scroll">
+					<div className="ortho-tabs-scroll flex-nowrap overflow-x-auto no-scrollbar whitespace-nowrap">
 						<DenteButton type="button" variant="ghost" size="sm" onClick={() => setActiveTab("brackets")} leftIcon={<Layers className="w-3.5 h-3.5 shrink-0" />} className={`ortho-tab-btn h-auto ${activeTab === "brackets" ? "active" : ""}`}>
 							Брекеты
 						</DenteButton>
@@ -430,10 +434,10 @@ export const OrthodonticsStudioModal: React.FC<OrthodonticsStudioModalProps> = (
 									className="ortho-primary-cta flex-1 sm:flex-initial sm:w-auto max-sm:min-h-[44px]"
 								>
 									{isSaving
-										? "Сохранение..."
+										? "Сохраняем карту..."
 										: activeTab === "brackets" || activeTab === "aligners" || activeTab === "diary"
 											? "Зафиксировать активацию"
-											: "Сохранить данные"}
+											: "Сохранить карту"}
 								</DenteButton>
 							)}
 						</div>

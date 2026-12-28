@@ -256,7 +256,7 @@ export function PricesFilterToolbar({
 	return (
 		<div className="space-y-1.5 mb-1.5 shrink-0 select-none">
 			{/* Mobile: Search on its own full row so "+ Добавить" never clips past 390px; Desktop: single compact row */}
-			<div className="pricelist-monolithic-toolbar flex flex-wrap sm:flex-nowrap items-center justify-between gap-1.5 px-2 py-1.5 sm:py-1 border border-[var(--line)] bg-[var(--paper)] rounded-xl shadow-xs overflow-visible">
+			<div className="pricelist-monolithic-toolbar flex flex-wrap sm:flex-nowrap items-center justify-between gap-1.5 px-2 py-1.5 sm:py-1 sm:h-11 border border-[var(--line)] bg-[var(--paper)] rounded-xl shadow-xs overflow-visible">
 				<div className="min-w-0 w-full sm:w-auto sm:flex-1 sm:max-w-[340px]">
 					<DenteInput
 						type="text"

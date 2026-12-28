@@ -193,9 +193,9 @@ export const SURGERY_STATUTORY_PRESETS: readonly ServicePricelistItem[] = [
 export const SURGERY_BASELINE_SERVICES_PART1: readonly ServicePricelistItem[] = [
 	{
 		id: "srv-base-17",
-		code804n: "A16.07.001.001",
+		code804n: "A16.07.001.002",
 		statutoryTitle804n: "Удаление постоянного зуба простое",
-		commercialTitle: "Простое удаление однокорневого зуба с гемостазом",
+		commercialTitle: "Простое удаление однокорневого постоянного зуба с гемостазом",
 		category: "surgery",
 		specialty: "surgeon",
 		basePriceRub: 3200,
@@ -210,7 +210,7 @@ export const SURGERY_BASELINE_SERVICES_PART1: readonly ServicePricelistItem[] = 
 	},
 	{
 		id: "srv-base-18",
-		code804n: "A16.07.001.002",
+		code804n: "A16.07.001.003",
 		statutoryTitle804n: "Удаление зуба сложное с разъединением корней",
 		commercialTitle:
 			"Сложное атравматичное удаление многокорневого зуба с фрагментацией корней",
@@ -228,9 +228,9 @@ export const SURGERY_BASELINE_SERVICES_PART1: readonly ServicePricelistItem[] = 
 	},
 	{
 		id: "srv-base-19",
-		code804n: "A16.07.001.003",
+		code804n: "A16.07.024",
 		statutoryTitle804n:
-			"Операция удаления ретинированного, дистопированного зуба (8-й зуб)",
+			"Операция удаления ретинированного, дистопированного зуба",
 		commercialTitle:
 			"Атипичное удаление ретинированного / дистопированного зуба мудрости",
 		category: "surgery",
@@ -288,27 +288,27 @@ export const SURGERY_BASELINE_SERVICES_PART2: readonly ServicePricelistItem[] = 
 		id: "srv-base-25",
 		code804n: "A16.07.055",
 		statutoryTitle804n:
-			"Установка формирователя десны на дентальный имплантат",
+			"Синус-лифтинг (костная пластика, остеопластика)",
 		commercialTitle:
-			"Установка формирователя десны (гингивопластика в области имплантата)",
+			"Синус-лифтинг (костная пластика дна верхнечелюстной пазухи)",
 		category: "surgery",
 		specialty: "surgeon",
-		basePriceRub: 4500,
-		basePriceKopecks: 450000,
+		basePriceRub: 32000,
+		basePriceKopecks: 3200000,
 		vatRate: 0,
 		vatExemptionArticle: STATUTORY_VAT_EXEMPTION_NOTE,
-		icd10Indications: ["K08.1"],
-		estimatedDurationMin: 30,
+		icd10Indications: ["K08.2"],
+		estimatedDurationMin: 60,
 		isActive: true,
 		isArchived: false,
-		tags: ["формирователь", "десна", "имплант"],
+		tags: ["синус-лифтинг", "костная пластика", "имплантация"],
 	},
 ];
 
 export const SURGERY_BASELINE_SERVICES_PART3: readonly ServicePricelistItem[] = [
 	{
 		id: "srv-base-30",
-		code804n: "A16.01.008",
+		code804n: "A16.30.069",
 		statutoryTitle804n: "Снятие послеоперационных швов (лигатур)",
 		commercialTitle:
 			"Снятие послеоперационных швов с антисептической обработкой",

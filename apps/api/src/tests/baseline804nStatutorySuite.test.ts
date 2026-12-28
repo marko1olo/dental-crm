@@ -45,6 +45,33 @@ describe("Серверный каталог базовых услуг 804н и �
 		}
 	});
 
+	it("A16.07.053 = снятие, A16.07.049 = повторная фиксация, A16.07.001.001..003 без сдвига, A16.07.006.004 = на имплантате", () => {
+		const byCode = new Map(BASELINE_804N_PRICELIST_SERVICES.map((s) => [s.code, s]));
+		const removeFixed = byCode.get("A16.07.053");
+		assert.ok(removeFixed);
+		assert.match(removeFixed.title, /снятие несъемной/i);
+		assert.doesNotMatch(removeFixed.title, /фиксация/i);
+
+		const refix = byCode.get("A16.07.049");
+		assert.ok(refix);
+		assert.match(refix.title, /повторная фиксация/i);
+
+		assert.match(byCode.get("A16.07.001.001")?.title ?? "", /временного зуба/i);
+		assert.match(byCode.get("A16.07.001.002")?.title ?? "", /постоянного зуба/i);
+		assert.match(byCode.get("A16.07.001.003")?.title ?? "", /сложное с разъединением корней/i);
+		assert.match(byCode.get("A16.07.024")?.title ?? "", /ретинированного/i);
+		assert.match(byCode.get("A16.07.006.004")?.title ?? "", /на имплантате/i);
+		assert.equal(byCode.get("A16.07.006.004")?.basePriceRub, 26000);
+		assert.equal(byCode.get("A16.07.030.003")?.basePriceRub, 2000);
+		assert.match(byCode.get("A16.30.069")?.title ?? "", /снятие послеоперационных швов/i);
+		assert.equal(byCode.has("A16.01.008"), false);
+		assert.match(byCode.get("A22.07.002")?.title ?? "", /ультразвуковое удаление/i);
+		assert.match(byCode.get("A16.07.051")?.title ?? "", /профессиональная гигиена/i);
+		assert.match(byCode.get("A11.07.012")?.title ?? "", /глубокое фторирование/i);
+		assert.match(byCode.get("A16.07.055")?.title ?? "", /синус-лифтинг/i);
+		assert.match(byCode.get("A06.07.003")?.title ?? "", /рентгенография/i);
+	});
+
 	it("функция seedBaseline804nServicesInDb отклоняет несуществующую организацию по FK PostgreSQL без падения схемы", async () => {
 		await assert.rejects(
 			() => seedBaseline804nServicesInDb("01900000-0000-7000-8000-000000000001"),

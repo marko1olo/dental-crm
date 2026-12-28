@@ -80,9 +80,9 @@ export const HYGIENE_STATUTORY_PRESETS: readonly ServicePricelistItem[] = [
 export const HYGIENE_BASELINE_SERVICES: readonly ServicePricelistItem[] = [
 	{
 		id: "srv-base-21",
-		code804n: "A16.07.051.001",
+		code804n: "A22.07.002",
 		statutoryTitle804n:
-			"Ультразвуковое удаление наддесневых и поддесневых зубных отложений (УЗ-скейлинг)",
+			"Ультразвуковое удаление наддесневых и поддесневых зубных отложений",
 		commercialTitle:
 			"Ультразвуковое удаление зубных отложений и поддесневого камня",
 		category: "hygiene",
@@ -101,13 +101,13 @@ export const HYGIENE_BASELINE_SERVICES: readonly ServicePricelistItem[] = [
 		id: "srv-base-22",
 		code804n: "A16.07.051",
 		statutoryTitle804n:
-			"Снятие пигментированного зубного налёта",
+			"Профессиональная гигиена полости рта и зубов",
 		commercialTitle:
-			"Снятие пигментированного налёта и биопленки",
+			"Профессиональная гигиена полости рта и снятие налёта",
 		category: "hygiene",
 		specialty: "hygienist",
-		basePriceRub: 2500,
-		basePriceKopecks: 250000,
+		basePriceRub: 4500,
+		basePriceKopecks: 450000,
 		vatRate: 0,
 		vatExemptionArticle: STATUTORY_VAT_EXEMPTION_NOTE,
 		icd10Indications: ["K03.6"],
@@ -118,9 +118,9 @@ export const HYGIENE_BASELINE_SERVICES: readonly ServicePricelistItem[] = [
 	},
 	{
 		id: "srv-base-23",
-		code804n: "A11.07.024",
+		code804n: "A11.07.012",
 		statutoryTitle804n:
-			"Глубокое фторирование эмали зубов (реминерализующая терапия)",
+			"Глубокое фторирование эмали зуба",
 		commercialTitle: "Глубокое фторирование эмали и дентина",
 		category: "hygiene",
 		specialty: "hygienist",

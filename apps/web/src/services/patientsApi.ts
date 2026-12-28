@@ -941,14 +941,18 @@ export async function fetchPatientTreatmentPlansRawApi(
 	if (res.ok) {
 		return readJsonPayloadStrict(res, "Ошибка загрузки планов лечения");
 	}
+	if (res.status !== 404 && res.status !== 405 && res.status !== 501) {
+		const msg = await readApiErrorMessage(res, `Ошибка загрузки планов лечения: HTTP ${res.status}`);
+		throw new HttpResponseError(msg, res.status);
+	}
 	const altRes = await fetch(`/api/treatment-plans/patient/${encodeURIComponent(patientId)}`, {
 		method: "GET",
 		headers,
 		...(options?.signal ? { signal: options.signal } : {}),
 	});
 	if (!altRes.ok) {
-		const msg = await readApiErrorMessage(res, `Ошибка загрузки планов лечения: HTTP ${res.status}`);
-		throw new HttpResponseError(msg, res.status);
+		const msg = await readApiErrorMessage(altRes, `Ошибка загрузки планов лечения: HTTP ${altRes.status}`);
+		throw new HttpResponseError(msg, altRes.status);
 	}
 	return readJsonPayloadStrict(altRes, "Ошибка загрузки планов лечения");
 }

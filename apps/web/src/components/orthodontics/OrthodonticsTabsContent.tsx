@@ -189,18 +189,18 @@ export const OrthodonticsTabsContent: React.FC<OrthodonticsTabsContentProps> = (
 		return Object.keys(res).length > 0 ? res : DARKROOM_DEFAULT_CEPH_LANDMARKS;
 	}, [cephStudy?.landmarks]);
 
-	// Биометрические индексы (Болтон, Тонн, Пон, Снагина)
+	// Биометрические индексы (Болтон, Тонн, Пон, Снагина) — пустые поля до ввода врача (ROT-034 / 8bi)
 	const [isDeciduous, setIsDeciduous] = useState<boolean>(false);
-	const [sumUpper4, setSumUpper4] = useState<number>(31.0);
-	const [sumLower4, setSumLower4] = useState<number>(23.2);
-	const [sumUpper6, setSumUpper6] = useState<number>(47.0);
-	const [sumLower6, setSumLower6] = useState<number>(36.3);
-	const [upper12Sum, setUpper12Sum] = useState<number>(85.0);
-	const [lower12Sum, setLower12Sum] = useState<number>(77.6);
-	const [apicalBaseUpper, setApicalBaseUpper] = useState<number>(50.5);
-	const [apicalBaseLower, setApicalBaseLower] = useState<number>(36.4);
-	const [measuredPremolars, setMeasuredPremolars] = useState<number>(38.8);
-	const [measuredMolars, setMeasuredMolars] = useState<number>(48.4);
+	const [sumUpper4, setSumUpper4] = useState<number>(0);
+	const [sumLower4, setSumLower4] = useState<number>(0);
+	const [sumUpper6, setSumUpper6] = useState<number>(0);
+	const [sumLower6, setSumLower6] = useState<number>(0);
+	const [upper12Sum, setUpper12Sum] = useState<number>(0);
+	const [lower12Sum, setLower12Sum] = useState<number>(0);
+	const [apicalBaseUpper, setApicalBaseUpper] = useState<number>(0);
+	const [apicalBaseLower, setApicalBaseLower] = useState<number>(0);
+	const [measuredPremolars, setMeasuredPremolars] = useState<number>(0);
+	const [measuredMolars, setMeasuredMolars] = useState<number>(0);
 	const [bioDrafts, setBioDrafts] = useState<Partial<Record<string, string>>>({});
 	const [bioErrors, setBioErrors] = useState<Partial<Record<string, string>>>({});
 
@@ -212,6 +212,16 @@ export const OrthodonticsTabsContent: React.FC<OrthodonticsTabsContentProps> = (
 		setter: (nextVal: number) => void,
 	) => {
 		setBioDrafts((prev) => ({ ...prev, [fieldKey]: raw }));
+		if (!raw.trim()) {
+			setBioErrors((prev) => {
+				if (!prev[fieldKey]) return prev;
+				const next = { ...prev };
+				delete next[fieldKey];
+				return next;
+			});
+			setter(0);
+			return;
+		}
 		const parsed = parseStrictFiniteNumber(raw);
 		if (parsed === null || parsed < minMm || parsed > maxMm) {
 			setBioErrors((prev) => ({
@@ -236,14 +246,32 @@ export const OrthodonticsTabsContent: React.FC<OrthodonticsTabsContentProps> = (
 	const snaginaLowerResult = useMemo(() => calculateSnaginaIndex(sumLower4, apicalBaseLower, "mandible"), [sumLower4, apicalBaseLower]);
 
 	const formattedBiometricsSoap = useMemo(() => {
+		const tonnLine = tonnResult.discrepancyType === "insufficient_data"
+			? "1. Индекс Тонна: недостаточно данных (введите SI ВЧ и SI НЧ)."
+			: `1. Индекс Тонна: ${tonnResult.ratio} (норма ${tonnResult.normReference}). ${tonnResult.interpretation}`;
+		const boltonAntLine = boltonResult.anteriorCalculated
+			? `2. Индекс Болтона (переднее): ${boltonResult.anteriorRatioPercent}% (норма 77.2%). ${boltonResult.anteriorDiscrepancyInterpretation}`
+			: "2. Индекс Болтона (переднее): недостаточно данных.";
+		const boltonAllLine = boltonResult.overallCalculated
+			? `   Индекс Болтона (полное): ${boltonResult.overallRatioPercent}% (норма 91.3%). ${boltonResult.overallDiscrepancyInterpretation}`
+			: "   Индекс Болтона (полное): недостаточно данных.";
+		const pontLine = pontResult.premolars.status === "insufficient_data" && pontResult.molars.status === "insufficient_data"
+			? "3. Индекс Пона: недостаточно данных."
+			: `3. Индекс Пона: премоляры ${pontResult.measuredPremolarWidthMm} мм (расч. ${pontResult.calculatedPremolarWidthMm} мм, ${pontResult.premolars.status === "normal" ? "норма" : pontResult.premolarDiscrepancyMm > 0 ? `расширение +${pontResult.premolarDiscrepancyMm}` : `сужение ${pontResult.premolarDiscrepancyMm}`} мм); моляры ${pontResult.measuredMolarWidthMm} мм (расч. ${pontResult.calculatedMolarWidthMm} мм, ${pontResult.molars.status === "normal" ? "норма" : pontResult.molarDiscrepancyMm > 0 ? `расширение +${pontResult.molarDiscrepancyMm}` : `сужение ${pontResult.molarDiscrepancyMm}`} мм).`;
+		const snaginaUpLine = snaginaUpperResult.discrepancyType === "insufficient_data"
+			? "4. Индекс Снагиной: ВЧ — недостаточно данных."
+			: `4. Индекс Снагиной: ВЧ ${snaginaUpperResult.ratioPercent}% (норма 61.4%). ${snaginaUpperResult.interpretation}`;
+		const snaginaLowLine = snaginaLowerResult.discrepancyType === "insufficient_data"
+			? "   Индекс Снагиной: НЧ — недостаточно данных."
+			: `   Индекс Снагиной: НЧ ${snaginaLowerResult.ratioPercent}% (норма 63.8%). ${snaginaLowerResult.interpretation}`;
 		return [
 			`[БИОМЕТРИЧЕСКИЕ ИНДЕКСЫ ЗУБНЫХ РЯДОВ И ЧЕЛЮСТЕЙ]`,
-			`1. Индекс Тонна: ${tonnResult.ratio} (норма ${tonnResult.normReference}). ${tonnResult.interpretation}`,
-			`2. Индекс Болтона (переднее): ${boltonResult.anteriorRatioPercent}% (норма 77.2%). ${boltonResult.anteriorDiscrepancyInterpretation}`,
-			`   Индекс Болтона (полное): ${boltonResult.overallRatioPercent}% (норма 91.3%). ${boltonResult.overallDiscrepancyInterpretation}`,
-			`3. Индекс Пона: премоляры ${pontResult.measuredPremolarWidthMm} мм (расч. ${pontResult.calculatedPremolarWidthMm} мм, ${pontResult.premolars.status === "normal" ? "норма" : pontResult.premolarDiscrepancyMm > 0 ? `расширение +${pontResult.premolarDiscrepancyMm}` : `сужение ${pontResult.premolarDiscrepancyMm}`} мм); моляры ${pontResult.measuredMolarWidthMm} мм (расч. ${pontResult.calculatedMolarWidthMm} мм, ${pontResult.molars.status === "normal" ? "норма" : pontResult.molarDiscrepancyMm > 0 ? `расширение +${pontResult.molarDiscrepancyMm}` : `сужение ${pontResult.molarDiscrepancyMm}`} мм).`,
-			`4. Индекс Снагиной: ВЧ ${snaginaUpperResult.ratioPercent}% (норма 61.4%). ${snaginaUpperResult.interpretation}`,
-			`   Индекс Снагиной: НЧ ${snaginaLowerResult.ratioPercent}% (норма 63.8%). ${snaginaLowerResult.interpretation}`,
+			tonnLine,
+			boltonAntLine,
+			boltonAllLine,
+			pontLine,
+			snaginaUpLine,
+			snaginaLowLine,
 		].join("\n");
 	}, [tonnResult, boltonResult, pontResult, snaginaUpperResult, snaginaLowerResult]);
 
@@ -730,7 +758,7 @@ export const OrthodonticsTabsContent: React.FC<OrthodonticsTabsContentProps> = (
 									onClick={() => setIsDeciduous((v) => !v)}
 									className={`font-semibold ${
 										isDeciduous
-											? "border-[var(--primary)] bg-[var(--primary-soft)] text-[var(--primary)]"
+											? "border-[var(--primary)] bg-[var(--primary-soft)] text-[var(--primary-text)]"
 											: ""
 									}`}
 								>
@@ -741,23 +769,23 @@ export const OrthodonticsTabsContent: React.FC<OrthodonticsTabsContentProps> = (
 									size="sm"
 									onClick={() => {
 										setIsDeciduous(false);
-										setSumUpper4(31.0);
-										setSumLower4(23.2);
-										setSumUpper6(47.0);
-										setSumLower6(36.3);
-										setUpper12Sum(85.0);
-										setLower12Sum(77.6);
-										setApicalBaseUpper(50.5);
-										setApicalBaseLower(36.4);
-										setMeasuredPremolars(38.8);
-										setMeasuredMolars(48.4);
+										setSumUpper4(0);
+										setSumLower4(0);
+										setSumUpper6(0);
+										setSumLower6(0);
+										setUpper12Sum(0);
+										setLower12Sum(0);
+										setApicalBaseUpper(0);
+										setApicalBaseLower(0);
+										setMeasuredPremolars(0);
+										setMeasuredMolars(0);
 										setBioDrafts({});
 										setBioErrors({});
 									}}
 									leftIcon={<RotateCcw className="w-3.5 h-3.5" />}
 									className="text-[var(--ink-muted)] hover:text-[var(--ink)] font-semibold"
 								>
-									Физиологическая норма
+									Очистить замеры
 								</DenteButton>
 								<DenteButton
 									variant="secondary"
@@ -788,8 +816,9 @@ export const OrthodonticsTabsContent: React.FC<OrthodonticsTabsContentProps> = (
 										hint="Норма: ~28–35 мм"
 										type="text"
 										inputMode="decimal"
-										value={bioDrafts.sumUpper4 ?? String(sumUpper4)}
+										value={bioDrafts.sumUpper4 ?? (sumUpper4 > 0 ? String(sumUpper4) : "")}
 										error={bioErrors.sumUpper4}
+										placeholder="мм"
 										onChange={(e) => handleBiometricInputChange("sumUpper4", e.target.value, 10, 60, setSumUpper4)}
 										className="!h-8 text-xs font-mono font-bold"
 									/>
@@ -801,8 +830,9 @@ export const OrthodonticsTabsContent: React.FC<OrthodonticsTabsContentProps> = (
 										hint="Для переднего Болтона"
 										type="text"
 										inputMode="decimal"
-										value={bioDrafts.sumUpper6 ?? String(sumUpper6)}
+										value={bioDrafts.sumUpper6 ?? (sumUpper6 > 0 ? String(sumUpper6) : "")}
 										error={bioErrors.sumUpper6}
+										placeholder="мм"
 										onChange={(e) => handleBiometricInputChange("sumUpper6", e.target.value, 20, 80, setSumUpper6)}
 										className="!h-8 text-xs font-mono font-bold"
 									/>
@@ -814,8 +844,9 @@ export const OrthodonticsTabsContent: React.FC<OrthodonticsTabsContentProps> = (
 										hint="Индекс Снагиной (норма 61.4%)"
 										type="text"
 										inputMode="decimal"
-										value={bioDrafts.apicalBaseUpper ?? String(apicalBaseUpper)}
+										value={bioDrafts.apicalBaseUpper ?? (apicalBaseUpper > 0 ? String(apicalBaseUpper) : "")}
 										error={bioErrors.apicalBaseUpper}
+										placeholder="мм"
 										onChange={(e) => handleBiometricInputChange("apicalBaseUpper", e.target.value, 20, 80, setApicalBaseUpper)}
 										className="!h-8 text-xs font-mono font-bold"
 									/>
@@ -827,8 +858,9 @@ export const OrthodonticsTabsContent: React.FC<OrthodonticsTabsContentProps> = (
 										hint="Для общего Болтона"
 										type="text"
 										inputMode="decimal"
-										value={bioDrafts.upper12Sum ?? String(upper12Sum)}
+										value={bioDrafts.upper12Sum ?? (upper12Sum > 0 ? String(upper12Sum) : "")}
 										error={bioErrors.upper12Sum}
+										placeholder="мм"
 										onChange={(e) => handleBiometricInputChange("upper12Sum", e.target.value, 40, 130, setUpper12Sum)}
 										className="!h-8 text-xs font-mono font-bold"
 									/>
@@ -850,8 +882,9 @@ export const OrthodonticsTabsContent: React.FC<OrthodonticsTabsContentProps> = (
 										hint="Индекс Тонна: ВЧ / НЧ"
 										type="text"
 										inputMode="decimal"
-										value={bioDrafts.sumLower4 ?? String(sumLower4)}
+										value={bioDrafts.sumLower4 ?? (sumLower4 > 0 ? String(sumLower4) : "")}
 										error={bioErrors.sumLower4}
+										placeholder="мм"
 										onChange={(e) => handleBiometricInputChange("sumLower4", e.target.value, 10, 50, setSumLower4)}
 										className="!h-8 text-xs font-mono font-bold"
 									/>
@@ -863,8 +896,9 @@ export const OrthodonticsTabsContent: React.FC<OrthodonticsTabsContentProps> = (
 										hint="Передний Болтон (норма 77.2%)"
 										type="text"
 										inputMode="decimal"
-										value={bioDrafts.sumLower6 ?? String(sumLower6)}
+										value={bioDrafts.sumLower6 ?? (sumLower6 > 0 ? String(sumLower6) : "")}
 										error={bioErrors.sumLower6}
+										placeholder="мм"
 										onChange={(e) => handleBiometricInputChange("sumLower6", e.target.value, 20, 70, setSumLower6)}
 										className="!h-8 text-xs font-mono font-bold"
 									/>
@@ -876,8 +910,9 @@ export const OrthodonticsTabsContent: React.FC<OrthodonticsTabsContentProps> = (
 										hint="Индекс Снагиной (норма 63.8%)"
 										type="text"
 										inputMode="decimal"
-										value={bioDrafts.apicalBaseLower ?? String(apicalBaseLower)}
+										value={bioDrafts.apicalBaseLower ?? (apicalBaseLower > 0 ? String(apicalBaseLower) : "")}
 										error={bioErrors.apicalBaseLower}
+										placeholder="мм"
 										onChange={(e) => handleBiometricInputChange("apicalBaseLower", e.target.value, 20, 70, setApicalBaseLower)}
 										className="!h-8 text-xs font-mono font-bold"
 									/>
@@ -886,11 +921,12 @@ export const OrthodonticsTabsContent: React.FC<OrthodonticsTabsContentProps> = (
 									<DenteInput
 										id="bio-meas-premolars"
 										label="Ширина зубного ряда в премолярах (мм)"
-										hint={`Индекс Пона (расч. ${pontResult.calculatedPremolarWidthMm} мм)`}
+										hint={sumUpper4 > 0 ? `Индекс Пона (расч. ${pontResult.calculatedPremolarWidthMm} мм)` : "Индекс Пона"}
 										type="text"
 										inputMode="decimal"
-										value={bioDrafts.measuredPremolars ?? String(measuredPremolars)}
+										value={bioDrafts.measuredPremolars ?? (measuredPremolars > 0 ? String(measuredPremolars) : "")}
 										error={bioErrors.measuredPremolars}
+										placeholder="мм"
 										onChange={(e) => handleBiometricInputChange("measuredPremolars", e.target.value, 20, 60, setMeasuredPremolars)}
 										className="!h-8 text-xs font-mono font-bold"
 									/>
@@ -909,25 +945,41 @@ export const OrthodonticsTabsContent: React.FC<OrthodonticsTabsContentProps> = (
 									<span className="text-xs font-bold text-[var(--ink)]">Индекс Болтона (Bolton Index)</span>
 								</div>
 								<span className={`text-[10px] px-2 py-0.5 rounded font-semibold ${
-									Math.abs(boltonResult.anteriorRatioPercent - 77.2) <= 1.6 ? "bg-[var(--primary)]/10 text-[var(--primary)]" : "bg-[var(--warning-soft)] text-[var(--warning-ink)]"
+									!boltonResult.anteriorCalculated
+										? "bg-[var(--paper-soft)] text-[var(--ink-muted)]"
+										: Math.abs(boltonResult.anteriorRatioPercent - 77.2) <= 1.6
+											? "bg-[var(--primary-soft)] text-[var(--primary-text)]"
+											: "bg-[var(--warning-soft)] text-[var(--warning-ink)]"
 								}`}>
-									{Math.abs(boltonResult.anteriorRatioPercent - 77.2) <= 1.6 ? "Гармонично" : "Диспропорция"}
+									{!boltonResult.anteriorCalculated
+										? "Введите замеры для расчёта"
+										: Math.abs(boltonResult.anteriorRatioPercent - 77.2) <= 1.6
+											? "Гармонично"
+											: "Диспропорция"}
 								</span>
 							</div>
 							<div className="grid grid-cols-2 gap-2 text-xs">
 								<div className="p-2 rounded bg-[var(--paper-strong)] border border-[var(--line)]">
 									<span className="text-[10px] text-[var(--ink-muted)]">Переднее (13-23 / 33-43):</span>
-									<div className="text-lg font-mono font-extrabold text-[var(--ink)]">{boltonResult.anteriorRatioPercent}%</div>
+									<div className="text-lg font-mono font-extrabold text-[var(--ink)]">
+										{boltonResult.anteriorCalculated ? `${boltonResult.anteriorRatioPercent}%` : "—"}
+									</div>
 									<span className="text-[10px] text-[var(--ink-muted)]">Норма: 77.2% ± 1.6%</span>
 								</div>
 								<div className="p-2 rounded bg-[var(--paper-strong)] border border-[var(--line)]">
 									<span className="text-[10px] text-[var(--ink-muted)]">Общее (16-26 / 36-46):</span>
-									<div className="text-lg font-mono font-extrabold text-[var(--ink)]">{boltonResult.overallRatioPercent}%</div>
+									<div className="text-lg font-mono font-extrabold text-[var(--ink)]">
+										{boltonResult.overallCalculated ? `${boltonResult.overallRatioPercent}%` : "—"}
+									</div>
 									<span className="text-[10px] text-[var(--ink-muted)]">Норма: 91.3% ± 1.9%</span>
 								</div>
 							</div>
-							<p className="text-[11px] text-[var(--ink-muted)] leading-tight">{boltonResult.anteriorDiscrepancyInterpretation}</p>
-							<p className="text-[11px] text-[var(--ink-muted)] leading-tight">{boltonResult.overallDiscrepancyInterpretation}</p>
+							<p className="text-[11px] text-[var(--ink-muted)] leading-tight">
+								{boltonResult.anteriorCalculated ? boltonResult.anteriorDiscrepancyInterpretation : "Введите суммы 6 передних зубов ВЧ и НЧ."}
+							</p>
+							{boltonResult.overallCalculated ? (
+								<p className="text-[11px] text-[var(--ink-muted)] leading-tight">{boltonResult.overallDiscrepancyInterpretation}</p>
+							) : null}
 						</div>
 
 						{/* Индекс Тонна */}
@@ -938,22 +990,42 @@ export const OrthodonticsTabsContent: React.FC<OrthodonticsTabsContentProps> = (
 									<span className="text-xs font-bold text-[var(--ink)]">Индекс Тонна (Tonn Index)</span>
 								</div>
 								<span className={`text-[10px] px-2 py-0.5 rounded font-semibold ${
-									tonnResult.discrepancyType === "normal" ? "bg-[var(--primary)]/10 text-[var(--primary)]" : "bg-[var(--warning-soft)] text-[var(--warning-ink)]"
+									tonnResult.discrepancyType === "insufficient_data"
+										? "bg-[var(--paper-soft)] text-[var(--ink-muted)]"
+										: tonnResult.discrepancyType === "normal"
+											? "bg-[var(--primary-soft)] text-[var(--primary-text)]"
+											: "bg-[var(--warning-soft)] text-[var(--warning-ink)]"
 								}`}>
-									{tonnResult.discrepancyType === "normal" ? "Норма" : tonnResult.discrepancyType === "upper_macrodontia" ? "Макродентия ВЧ" : "Макродентия НЧ"}
+									{tonnResult.discrepancyType === "insufficient_data"
+										? "Введите замеры для расчёта"
+										: tonnResult.discrepancyType === "normal"
+											? "Норма"
+											: tonnResult.discrepancyType === "upper_macrodontia"
+												? "Макродентия ВЧ"
+												: "Макродентия НЧ"}
 								</span>
 							</div>
 							<div className="p-2 rounded bg-[var(--paper-strong)] border border-[var(--line)] flex items-baseline justify-between text-xs">
 								<div>
 									<span className="text-[10px] text-[var(--ink-muted)]">Соотношение SI ВЧ / SI НЧ:</span>
-									<div className="text-2xl font-mono font-extrabold text-[var(--ink)]">{tonnResult.ratio}</div>
+									<div className="text-2xl font-mono font-extrabold text-[var(--ink)]">
+										{tonnResult.discrepancyType === "insufficient_data" ? "—" : tonnResult.ratio}
+									</div>
 								</div>
 								<div className="text-right">
-									<span className="text-xs font-semibold text-[var(--ink)]">Норма: {tonnResult.normReference}</span>
+									<span className={tonnResult.discrepancyType === "insufficient_data" ? "text-xs text-[var(--ink-muted)]" : "text-xs font-semibold text-[var(--ink)]"}>
+										{tonnResult.discrepancyType === "insufficient_data"
+											? `Эталон ${tonnResult.normReference} после ввода`
+											: `Норма: ${tonnResult.normReference}`}
+									</span>
 									<p className="text-[10px] text-[var(--ink-muted)]">{isDeciduous ? "Сменный прикус" : "Постоянный прикус"}</p>
 								</div>
 							</div>
-							<p className="text-[11px] text-[var(--ink-muted)] leading-tight">{tonnResult.interpretation}</p>
+							<p className="text-[11px] text-[var(--ink-muted)] leading-tight">
+								{tonnResult.discrepancyType === "insufficient_data"
+									? "Введите суммы 4 резцов ВЧ и НЧ."
+									: tonnResult.interpretation}
+							</p>
 						</div>
 
 						{/* Индекс Пона */}
@@ -964,34 +1036,68 @@ export const OrthodonticsTabsContent: React.FC<OrthodonticsTabsContentProps> = (
 									<span className="text-xs font-bold text-[var(--ink)]">Индекс Пона (Pont Index)</span>
 								</div>
 								<span className={`text-[10px] px-2 py-0.5 rounded font-semibold ${
-									pontResult.premolars.status === "normal" && pontResult.molars.status === "normal"
-										? "bg-[var(--primary)]/10 text-[var(--primary)]"
-										: "bg-[var(--warning-soft)] text-[var(--warning-ink)]"
+									pontResult.premolars.status === "insufficient_data" && pontResult.molars.status === "insufficient_data"
+										? "bg-[var(--paper-soft)] text-[var(--ink-muted)]"
+										: pontResult.premolars.status === "normal" && pontResult.molars.status === "normal"
+											? "bg-[var(--primary-soft)] text-[var(--primary-text)]"
+											: "bg-[var(--warning-soft)] text-[var(--warning-ink)]"
 								}`}>
-									{pontResult.premolars.status === "normal" && pontResult.molars.status === "normal" ? "Ширина в норме" : "Отклонение"}
+									{pontResult.premolars.status === "insufficient_data" && pontResult.molars.status === "insufficient_data"
+										? "Введите замеры для расчёта"
+										: pontResult.premolars.status === "normal" && pontResult.molars.status === "normal"
+											? "Ширина в норме"
+											: "Отклонение"}
 								</span>
 							</div>
 							<div className="grid grid-cols-2 gap-2 text-xs">
 								<div className="p-2 rounded bg-[var(--paper-strong)] border border-[var(--line)]">
 									<span className="text-[10px] text-[var(--ink-muted)]">Премоляры (SI × 100 / 80):</span>
 									<div className="text-base font-mono font-bold text-[var(--ink)]">
-										{pontResult.measuredPremolarWidthMm} мм <span className="text-xs text-[var(--ink-muted)] font-normal">/ {pontResult.calculatedPremolarWidthMm} мм</span>
+										{pontResult.premolars.status === "insufficient_data"
+											? "—"
+											: (
+												<>
+													{pontResult.measuredPremolarWidthMm} мм <span className="text-xs text-[var(--ink-muted)] font-normal">/ {pontResult.calculatedPremolarWidthMm} мм</span>
+												</>
+											)}
 									</div>
 									<span className="text-[10px] text-[var(--ink-muted)]">
-										{pontResult.premolarDiscrepancyMm > 0 ? `Расширение +${pontResult.premolarDiscrepancyMm} мм` : pontResult.premolarDiscrepancyMm < 0 ? `Сужение ${pontResult.premolarDiscrepancyMm} мм` : "Норма"}
+										{pontResult.premolars.status === "insufficient_data"
+											? "Ожидание замеров"
+											: pontResult.premolarDiscrepancyMm > 0
+												? `Расширение +${pontResult.premolarDiscrepancyMm} мм`
+												: pontResult.premolarDiscrepancyMm < 0
+													? `Сужение ${pontResult.premolarDiscrepancyMm} мм`
+													: "Норма"}
 									</span>
 								</div>
 								<div className="p-2 rounded bg-[var(--paper-strong)] border border-[var(--line)]">
 									<span className="text-[10px] text-[var(--ink-muted)]">Моляры (SI × 100 / 64):</span>
 									<div className="text-base font-mono font-bold text-[var(--ink)]">
-										{pontResult.measuredMolarWidthMm} мм <span className="text-xs text-[var(--ink-muted)] font-normal">/ {pontResult.calculatedMolarWidthMm} мм</span>
+										{pontResult.molars.status === "insufficient_data"
+											? "—"
+											: (
+												<>
+													{pontResult.measuredMolarWidthMm} мм <span className="text-xs text-[var(--ink-muted)] font-normal">/ {pontResult.calculatedMolarWidthMm} мм</span>
+												</>
+											)}
 									</div>
 									<span className="text-[10px] text-[var(--ink-muted)]">
-										{pontResult.molarDiscrepancyMm > 0 ? `Расширение +${pontResult.molarDiscrepancyMm} мм` : pontResult.molarDiscrepancyMm < 0 ? `Сужение ${pontResult.molarDiscrepancyMm} мм` : "Норма"}
+										{pontResult.molars.status === "insufficient_data"
+											? "Ожидание замеров"
+											: pontResult.molarDiscrepancyMm > 0
+												? `Расширение +${pontResult.molarDiscrepancyMm} мм`
+												: pontResult.molarDiscrepancyMm < 0
+													? `Сужение ${pontResult.molarDiscrepancyMm} мм`
+													: "Норма"}
 									</span>
 								</div>
 							</div>
-							<p className="text-[11px] text-[var(--ink-muted)] leading-tight">{pontResult.interpretation}</p>
+							<p className="text-[11px] text-[var(--ink-muted)] leading-tight">
+								{pontResult.premolars.status === "insufficient_data" && pontResult.molars.status === "insufficient_data"
+									? "Введите сумму 4 резцов ВЧ и ширину ряда."
+									: pontResult.interpretation}
+							</p>
 						</div>
 
 						{/* Индекс Снагиной */}
@@ -1002,27 +1108,51 @@ export const OrthodonticsTabsContent: React.FC<OrthodonticsTabsContentProps> = (
 									<span className="text-xs font-bold text-[var(--ink)]">Индекс Снагиной (Snagina Index)</span>
 								</div>
 								<span className={`text-[10px] px-2 py-0.5 rounded font-semibold ${
-									snaginaUpperResult.discrepancyType === "normal" && snaginaLowerResult.discrepancyType === "normal"
-										? "bg-[var(--primary)]/10 text-[var(--primary)]"
-										: "bg-[var(--warning-soft)] text-[var(--warning-ink)]"
+									snaginaUpperResult.discrepancyType === "insufficient_data" && snaginaLowerResult.discrepancyType === "insufficient_data"
+										? "bg-[var(--paper-soft)] text-[var(--ink-muted)]"
+										: snaginaUpperResult.discrepancyType === "normal" && snaginaLowerResult.discrepancyType === "normal"
+											? "bg-[var(--primary-soft)] text-[var(--primary-text)]"
+											: "bg-[var(--warning-soft)] text-[var(--warning-ink)]"
 								}`}>
-									{snaginaUpperResult.discrepancyType === "normal" && snaginaLowerResult.discrepancyType === "normal" ? "Базис гармоничен" : "Диспропорция базиса"}
+									{snaginaUpperResult.discrepancyType === "insufficient_data" && snaginaLowerResult.discrepancyType === "insufficient_data"
+										? "Введите замеры для расчёта"
+										: snaginaUpperResult.discrepancyType === "normal" && snaginaLowerResult.discrepancyType === "normal"
+											? "Базис гармоничен"
+											: "Диспропорция базиса"}
 								</span>
 							</div>
 							<div className="grid grid-cols-2 gap-2 text-xs">
 								<div className="p-2 rounded bg-[var(--paper-strong)] border border-[var(--line)]">
 									<span className="text-[10px] text-[var(--ink-muted)]">Верхняя челюсть (ВЧ):</span>
-									<div className="text-lg font-mono font-bold text-[var(--ink)]">{snaginaUpperResult.ratioPercent}%</div>
-									<span className="text-[10px] text-[var(--ink-muted)]">Норма: 61.4% · {snaginaUpperResult.discrepancyType === "normal" ? "Норма" : snaginaUpperResult.discrepancyType === "narrowed_base" ? "Сужение" : "Расширение"}</span>
+									<div className="text-lg font-mono font-bold text-[var(--ink)]">
+										{snaginaUpperResult.discrepancyType === "insufficient_data" ? "—" : `${snaginaUpperResult.ratioPercent}%`}
+									</div>
+									<span className="text-[10px] text-[var(--ink-muted)]">
+										{snaginaUpperResult.discrepancyType === "insufficient_data"
+											? "Норма: 61.4%"
+											: `Норма: 61.4% · ${snaginaUpperResult.discrepancyType === "normal" ? "Норма" : snaginaUpperResult.discrepancyType === "narrowed_base" ? "Сужение" : "Расширение"}`}
+									</span>
 								</div>
 								<div className="p-2 rounded bg-[var(--paper-strong)] border border-[var(--line)]">
 									<span className="text-[10px] text-[var(--ink-muted)]">Нижняя челюсть (НЧ):</span>
-									<div className="text-lg font-mono font-bold text-[var(--ink)]">{snaginaLowerResult.ratioPercent}%</div>
-									<span className="text-[10px] text-[var(--ink-muted)]">Норма: 63.8% · {snaginaLowerResult.discrepancyType === "normal" ? "Норма" : snaginaLowerResult.discrepancyType === "narrowed_base" ? "Сужение" : "Расширение"}</span>
+									<div className="text-lg font-mono font-bold text-[var(--ink)]">
+										{snaginaLowerResult.discrepancyType === "insufficient_data" ? "—" : `${snaginaLowerResult.ratioPercent}%`}
+									</div>
+									<span className="text-[10px] text-[var(--ink-muted)]">
+										{snaginaLowerResult.discrepancyType === "insufficient_data"
+											? "Норма: 63.8%"
+											: `Норма: 63.8% · ${snaginaLowerResult.discrepancyType === "normal" ? "Норма" : snaginaLowerResult.discrepancyType === "narrowed_base" ? "Сужение" : "Расширение"}`}
+									</span>
 								</div>
 							</div>
-							<p className="text-[11px] text-[var(--ink-muted)] leading-tight">{snaginaUpperResult.interpretation}</p>
-							<p className="text-[11px] text-[var(--ink-muted)] leading-tight">{snaginaLowerResult.interpretation}</p>
+							<p className="text-[11px] text-[var(--ink-muted)] leading-tight">
+								{snaginaUpperResult.discrepancyType === "insufficient_data" && snaginaLowerResult.discrepancyType === "insufficient_data"
+									? "Введите суммы резцов и ширину апикальных базисов ВЧ и НЧ."
+									: snaginaUpperResult.interpretation}
+							</p>
+							{snaginaLowerResult.discrepancyType !== "insufficient_data" ? (
+								<p className="text-[11px] text-[var(--ink-muted)] leading-tight">{snaginaLowerResult.interpretation}</p>
+							) : null}
 						</div>
 					</div>
 				</div>

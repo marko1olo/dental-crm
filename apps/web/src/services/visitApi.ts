@@ -146,7 +146,7 @@ export async function fetchClinicalAiImagingReportsApi(
 	let raw: unknown;
 	if (primaryRes.ok) {
 		raw = await readClinicalJsonStrict(primaryRes, "Ошибка загрузки ИИ-отчётов", "visitApi");
-	} else {
+	} else if (primaryRes.status === 404 || primaryRes.status === 405 || primaryRes.status === 501) {
 		const legacyRes = await fetch(
 			resolveApiUrl(`/api/integrations/diagnocat/reports/${encodeURIComponent(patientId)}`),
 			{
@@ -156,6 +156,8 @@ export async function fetchClinicalAiImagingReportsApi(
 			},
 		);
 		raw = await readClinicalJsonStrict(legacyRes, `Ошибка загрузки отчётов (${legacyRes.status})`, "visitApi");
+	} else {
+		raw = await readClinicalJsonStrict(primaryRes, `Ошибка загрузки ИИ-отчётов (${primaryRes.status})`, "visitApi");
 	}
 	const unwrapped = unwrapApiEnvelope(raw);
 	const obj = isPlainRecord(unwrapped) ? unwrapped : isPlainRecord(raw) ? raw : null;

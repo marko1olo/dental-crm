@@ -74,18 +74,16 @@ describe("Red Team: Pricelist Humanization, Zero-Barrier Flat Import & UI Invari
 	it("1. PricesFilterToolbar renders quick clinical chips dropdown cleanly when open", () => {
 		const html = renderToolbar(true);
 		assert.equal(html.includes('role="menu"'), true);
-		assert.equal(html.includes('data-testid="pricelist-seed-standard-catalog-btn"'), true);
 		assert.equal(html.includes("Быстрый выбор процедур"), true);
 		assert.equal(html.includes("Лечение кариеса"), true);
+		assert.equal(html.includes('data-testid="pricelist-more-actions-btn"'), true);
 	});
 
 	it("2. Mandate 8x: Extermination of Soviet '804н' from visible UI buttons and headings", () => {
 		const toolbarHtml = renderToolbar(false);
 		assert.equal(toolbarHtml.includes(">Справочник 804н<"), false);
-		assert.equal(
-			toolbarHtml.includes("Справочник услуг") || toolbarHtml.includes("Каталог процедур"),
-			true,
-		);
+		assert.equal(toolbarHtml.includes("804н"), false);
+		assert.equal(toolbarHtml.includes("Импорт, экспорт, печать, индексация и справочник процедур"), true);
 
 		const importHtml = renderImportModal("file");
 		assert.equal(importHtml.includes("Импорт прейскуранта 804н"), false);
@@ -142,9 +140,10 @@ describe("Red Team: Pricelist Humanization, Zero-Barrier Flat Import & UI Invari
 		assert.equal(surgeryChip?.label, "Удаление зуба");
 	});
 
-	it("6. UI Standards: Toolbar strictly maintains 1 row (sm:h-9) and exactly 1 Primary CTA in header", () => {
+	it("6. UI Standards: Toolbar strictly maintains 1 compact desktop row (sm:h-11) and exactly 1 Primary CTA in header", () => {
 		const toolbarHtml = renderToolbar(false);
-		assert.equal(toolbarHtml.includes("sm:h-9"), true);
+		assert.equal(toolbarHtml.includes("sm:h-11"), true);
+		assert.equal(toolbarHtml.includes("sm:flex-nowrap"), true);
 		assert.equal(toolbarHtml.includes('data-testid="btn-add-service-catalog"'), true);
 		assert.equal(CATEGORY_TABS.length >= 7, true);
 	});

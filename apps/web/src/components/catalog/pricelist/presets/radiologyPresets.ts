@@ -72,7 +72,7 @@ export const RADIOLOGY_BASELINE_SERVICES: readonly ServicePricelistItem[] = [
 	{
 		id: "srv-base-28",
 		code804n: "A06.07.012",
-		statutoryTitle804n: "Радиовизиография (прицельный снимок зуба)",
+		statutoryTitle804n: "Радиовизиография",
 		commercialTitle: "Прицельная радиовизиография зуба (цифровой снимок)",
 		category: "radiology",
 		specialty: "radiologist",

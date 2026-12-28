@@ -21,10 +21,43 @@ import {
 } from "../components/settings/pricesTab/PricesFilterToolbar";
 
 describe("Прейскурант услуг клиники и быстрое наполнение каталога процедур (Мандаты 8b, 8e, 8x, 8ap)", () => {
-	it("клиентский пресет содержит ровно 31 уникальную каноническую клиническую услугу", () => {
+	it("клиентский пресет содержит ровно 31 уникальную каноническую клиническую услугу без дублирующихся кодов", () => {
 		assert.equal(BASELINE_PRICELIST_SERVICES.length, 31);
 		const ids = BASELINE_PRICELIST_SERVICES.map((item) => item.id);
 		assert.equal(new Set(ids).size, ids.length, "Обнаружены дублирующиеся id в BASELINE_PRICELIST_SERVICES");
+		const codes = BASELINE_PRICELIST_SERVICES.map((item) => item.statutoryCode ?? item.code804n ?? "");
+		assert.equal(new Set(codes).size, codes.length, "Обнаружены дублирующиеся коды услуг в BASELINE_PRICELIST_SERVICES");
+	});
+
+	it("коды и смысл базового прайса Web согласованы с Номенклатурой 804н (нет инверсии и сдвигов)", () => {
+		const byCode = new Map(
+			BASELINE_PRICELIST_SERVICES.map((item) => [item.statutoryCode ?? item.code804n ?? "", item]),
+		);
+		const refix = byCode.get("A16.07.049");
+		assert.ok(refix, "A16.07.049 должен присутствовать");
+		assert.match(refix.statutoryTitle804n ?? "", /повторная фиксация/i);
+		assert.equal(byCode.has("A16.07.053"), false, "A16.07.053 — снятие конструкции, не фиксация");
+
+		assert.match(byCode.get("A16.07.001.002")?.statutoryTitle804n ?? "", /постоянного зуба/i);
+		assert.match(byCode.get("A16.07.001.003")?.statutoryTitle804n ?? "", /сложное с разъединением корней/i);
+		assert.match(byCode.get("A16.07.024")?.statutoryTitle804n ?? "", /ретинированного/i);
+		assert.match(byCode.get("A16.07.006.004")?.statutoryTitle804n ?? "", /на имплантате/i);
+		assert.equal(byCode.get("A16.07.006.004")?.basePriceRub, 26000);
+		assert.match(byCode.get("A16.07.004.001")?.statutoryTitle804n ?? "", /металлокерамической/i);
+		assert.match(byCode.get("A16.07.002.009")?.statutoryTitle804n ?? "", /временной пломбы/i);
+		assert.match(byCode.get("A16.07.002.010")?.statutoryTitle804n ?? "", /I, V, VI класс по Блэку/i);
+		assert.match(byCode.get("A16.07.002.011")?.statutoryTitle804n ?? "", /II, III класс по Блэку/i);
+		assert.match(byCode.get("A16.07.002.012")?.statutoryTitle804n ?? "", /IV класс по Блэку/i);
+		assert.equal(byCode.get("A16.07.030.003")?.basePriceRub, 2000);
+		assert.match(byCode.get("A16.30.069")?.statutoryTitle804n ?? "", /снятие послеоперационных швов/i);
+		assert.equal(byCode.has("A16.01.008"), false, "A16.01.008 — сшивание кожи, не снятие швов");
+		assert.match(byCode.get("A22.07.002")?.statutoryTitle804n ?? "", /ультразвуковое удаление/i);
+		assert.match(byCode.get("A16.07.051")?.statutoryTitle804n ?? "", /профессиональная гигиена/i);
+		assert.equal(byCode.get("A16.07.051")?.basePriceRub, 4500);
+		assert.match(byCode.get("A11.07.012")?.statutoryTitle804n ?? "", /глубокое фторирование/i);
+		assert.match(byCode.get("A16.07.055")?.statutoryTitle804n ?? "", /синус-лифтинг/i);
+		assert.equal(byCode.get("A16.07.055")?.basePriceRub, 32000);
+		assert.match(byCode.get("A06.07.012")?.statutoryTitle804n ?? "", /радиовизиография/i);
 	});
 
 	it("каждая услуга имеет валидный код медицинской номенклатуры (класс A или B)", () => {

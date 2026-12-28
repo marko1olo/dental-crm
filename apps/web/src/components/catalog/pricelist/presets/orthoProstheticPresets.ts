@@ -181,24 +181,25 @@ export const ORTHOPEDIC_BASELINE_SERVICES_PART1: readonly ServicePricelistItem[]
 	{
 		id: "srv-base-12",
 		code804n: "A16.07.006.004",
-		statutoryTitle804n: "Восстановление зуба коронкой из диоксида циркония",
+		statutoryTitle804n:
+			"Восстановление зуба коронкой из диоксида циркония с винтовой фиксацией на имплантате",
 		commercialTitle:
-			"Коронка из цельного диоксида циркония (Multi-Layer)",
+			"Коронка из цельного диоксида циркония на имплантате",
 		category: "orthopedics",
 		specialty: "orthopedist",
-		basePriceRub: 25000,
-		basePriceKopecks: 2500000,
+		basePriceRub: 26000,
+		basePriceKopecks: 2600000,
 		vatRate: 0,
 		vatExemptionArticle: STATUTORY_VAT_EXEMPTION_NOTE,
 		icd10Indications: ["K08.1", "K08.2"],
 		estimatedDurationMin: 60,
 		isActive: true,
 		isArchived: false,
-		tags: ["коронка", "цирконий", "диоксид циркония"],
+		tags: ["коронка", "цирконий", "диоксид циркония", "имплантат"],
 	},
 	{
 		id: "srv-base-13",
-		code804n: "A16.07.006.002",
+		code804n: "A16.07.004.001",
 		statutoryTitle804n: "Восстановление зуба коронкой металлокерамической",
 		commercialTitle: "Коронка металлокерамическая",
 		category: "orthopedics",
@@ -217,7 +218,7 @@ export const ORTHOPEDIC_BASELINE_SERVICES_PART1: readonly ServicePricelistItem[]
 		id: "srv-base-14",
 		code804n: "A16.07.003.001",
 		statutoryTitle804n:
-			"Восстановление зуба керамической вкладкой / виниром (дисиликат лития)",
+			"Восстановление зуба вкладкой, виниром, полукоронкой (дисиликат лития)",
 		commercialTitle: "Керамическая вкладка / винир из дисиликата лития",
 		category: "orthopedics",
 		specialty: "orthopedist",
@@ -252,11 +253,11 @@ export const ORTHOPEDIC_BASELINE_SERVICES_PART1: readonly ServicePricelistItem[]
 	},
 	{
 		id: "srv-base-16",
-		code804n: "A16.07.053",
+		code804n: "A16.07.049",
 		statutoryTitle804n:
-			"Фиксация на постоянный цемент несъемных ортопедических конструкций (1 единица)",
+			"Повторная фиксация на постоянный цемент несъемных ортопедических конструкций (1 единица)",
 		commercialTitle:
-			"Постоянная фиксация коронки на цемент двойного отверждения / СИЦ",
+			"Повторная фиксация коронки на постоянный цемент / СИЦ",
 		category: "orthopedics",
 		specialty: "orthopedist",
 		basePriceRub: 1500,
@@ -319,7 +320,7 @@ export const ORTHODONTIC_STATUTORY_PRESETS: readonly ServicePricelistItem[] = [
 		estimatedDurationMin: 90,
 		isActive: true,
 		isArchived: false,
-		tags: ["брекеты", "damon q", "металл", "ортодонтия"],
+		tags: ["брекеты", "самолигирующая система", "металл", "ортодонтия"],
 	},
 	{
 		id: "srv-a16-07-047-002",
@@ -341,7 +342,7 @@ export const ORTHODONTIC_STATUTORY_PRESETS: readonly ServicePricelistItem[] = [
 		estimatedDurationMin: 90,
 		isActive: true,
 		isArchived: false,
-		tags: ["керамика", "damon clear", "эстетика", "сапфир"],
+		tags: ["керамика", "самолигирующая система", "эстетика", "сапфир"],
 	},
 	{
 		id: "srv-a16-07-047-003",
@@ -384,6 +385,6 @@ export const ORTHODONTIC_STATUTORY_PRESETS: readonly ServicePricelistItem[] = [
 		estimatedDurationMin: 60,
 		isActive: true,
 		isArchived: false,
-		tags: ["элайнеры", "каппы", "star smile", "flexiligner", "invisalign"],
+		tags: ["элайнеры", "каппы", "прозрачные каппы", "ортодонтия"],
 	},
 ];
