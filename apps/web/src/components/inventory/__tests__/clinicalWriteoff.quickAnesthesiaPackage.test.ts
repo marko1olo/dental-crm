@@ -43,21 +43,30 @@ describe("Single-Signatory Quick Anesthesia Package Writeoff", () => {
 		assert.ok(!html.includes("ПРЕДСЕДАТЕЛЬ КОМИССИИ"));
 	});
 
-	it("createQuickVisitWriteoffDocument не подставляет фантомы 50/5 и не блокирует Soft Negative Stock", () => {
+	it("createQuickVisitWriteoffDocument не подставляет фантомы 50/5, фейковых актёров и не блокирует Soft Negative Stock", () => {
 		const docMissingBatches = createQuickVisitWriteoffDocument({
 			visitType: "therapy",
 			stockBatches: [],
-			doctorFullName: "Соло-Врач А.С.",
-			patientName: "Тестовый Пациент",
 		});
+		assert.equal(docMissingBatches.doctorFullName, "");
+		assert.equal(docMissingBatches.patientName, "");
 		for (const line of docMissingBatches.lines) {
 			assert.equal(line.stockAvailable, null, "Нельзя подставлять фантомный остаток 50");
 			assert.equal(line.criticalThreshold, null, "Нельзя подставлять фантомный порог 5");
 			assert.equal(line.stockStatus, "deficit");
 		}
 		const missingValidation = validateWriteoffDocument(docMissingBatches);
-		assert.equal(missingValidation.isValid, true, "Soft Negative Stock не должен блокировать документ");
+		assert.equal(missingValidation.isValid, false, "Без пациента и врача пустой документ честно просит заполнить ФИО");
 		assert.ok(missingValidation.warnings.length > 0);
+		assert.equal(
+			validateWriteoffDocument({
+				...docMissingBatches,
+				doctorFullName: "Соло-Врач А.С.",
+				patientName: "Тестовый Пациент",
+			}).isValid,
+			true,
+			"Soft Negative Stock не должен блокировать документ при заполненных ФИО",
+		);
 
 		const docNegativeBatch = createQuickVisitWriteoffDocument({
 			visitType: "therapy",

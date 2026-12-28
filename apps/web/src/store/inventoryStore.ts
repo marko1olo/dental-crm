@@ -10,6 +10,7 @@ import { create } from "zustand";
 import {
 	generateUuidV7,
 	kopecksToRubles,
+	parseStrictFiniteNumber,
 	parseStrictInteger,
 	parseStrictRublesToKopecks,
 } from "@dental/shared";
@@ -26,7 +27,7 @@ export interface InventoryStockItem {
 	sku?: string | null;
 	barcode?: string | null;
 	stockQuantity: number;
-	criticalThreshold: number;
+	criticalThreshold: number | null;
 	unitCostKopecks?: number | undefined;
 	unitCostRub?: number | undefined;
 	unit?: string | null;
@@ -201,9 +202,16 @@ export const useInventoryStore = create<InventoryStoreState>((set, get) => ({
 						: [];
 				const mapped: InventoryStockItem[] = rawList.map((entry) => {
 					const rawStockQty = propOf(entry, "stockQuantity") ?? propOf(entry, "quantity") ?? 0;
-					const rawMinStock = propOf(entry, "criticalThreshold") ?? propOf(entry, "minStock") ?? 5;
+					const rawMinStock =
+						propOf(entry, "criticalThreshold") ??
+						propOf(entry, "critical_threshold") ??
+						propOf(entry, "minStock") ??
+						propOf(entry, "minQty") ??
+						propOf(entry, "min_qty");
+					const parsedThreshold = parseStrictFiniteNumber(rawMinStock);
 					const quantity = Number(rawStockQty);
-					const threshold = Number(rawMinStock);
+					const threshold =
+						parsedThreshold !== null && parsedThreshold >= 0 ? parsedThreshold : null;
 					const unitCostKopecks =
 						typeof entry === "object" && entry !== null
 							? parseInventoryItemUnitCostKopecks(entry)

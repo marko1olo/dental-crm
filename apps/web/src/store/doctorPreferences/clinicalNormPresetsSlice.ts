@@ -53,7 +53,7 @@ export const DENTAL_NEEDLE_OPTIONS: readonly DentalNeedleOption[] = [
 	{
 		id: "dispoject_30g_short",
 		key: "dispoject_30g_short",
-		name: "Карпульные иглы 30G стандартные (0.3 × 25 мм)",
+		name: "Карпульные иглы 30G стандартные (0,3 × 25 мм)",
 		title: "Карпульные иглы 30G стандартные",
 		manufacturer: "Силиконизированные",
 		description: "Силиконизированные карпульные иглы для рутинной инфильтрации",

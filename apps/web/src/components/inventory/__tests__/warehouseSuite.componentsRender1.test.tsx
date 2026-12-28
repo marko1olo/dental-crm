@@ -58,6 +58,29 @@ describe("Warehouse Suite: Components Rendering (Part 1)", () => {
 		assert.equal(zeroHtml.includes("Заканчивается:"), false);
 		assert.equal(zeroHtml.includes("alert-action-open-waybills"), false);
 
+		const zeroNullHtml = renderToStaticMarkup(
+			<WarehouseStockAlertsBar
+				items={[
+					{
+						id: "wh-zero-null",
+						name: "Позиция без порога",
+						category: "Терапия",
+						stockQuantity: 0,
+						criticalThreshold: null,
+						unitCostRub: "150.00",
+						unit: "шт",
+						expirationDate: "2028-12-31",
+						updatedAt: "2026-10-07T12:00:00Z",
+					},
+				]}
+				referenceDate="2026-10-07"
+			/>,
+		);
+		assert.ok(zeroNullHtml.includes('data-testid="warehouse-alerts-bar-zero-neutral"'));
+		assert.ok(zeroNullHtml.includes("Нулевой остаток без порога: 1 поз. — списание в минус разрешено"));
+		assert.equal(zeroNullHtml.includes("порог не задан"), false);
+		assert.equal(zeroNullHtml.includes("Дефицит:"), false);
+
 		const cleanHtml = renderToStaticMarkup(
 			<WarehouseStockAlertsBar
 				items={[SAMPLE_ITEMS[0]]}
@@ -72,7 +95,13 @@ describe("Warehouse Suite: Components Rendering (Part 1)", () => {
 		const html = renderToStaticMarkup(
 			<WarehouseStockTable
 				organizationId="test-org-1"
-				items={SAMPLE_ITEMS}
+				items={[
+					{
+						...SAMPLE_ITEMS[0],
+						stockQuantity: 10,
+						unitCostRub: "100.00",
+					},
+				]}
 				onSelectItem={() => {}}
 				onDeductItem={() => {}}
 				onReceiveItem={() => {}}
@@ -80,6 +109,8 @@ describe("Warehouse Suite: Components Rendering (Part 1)", () => {
 			/>,
 		);
 		assert.ok(html.includes("Артикаин"));
+		assert.ok(html.includes("1\u00a0000\u00a0₽") || html.includes("1 000 ₽") || html.includes("1 000 ₽"));
+		assert.equal(html.includes(",00"), false);
 	});
 
 	it("WarehouseWaybillsTab рендерит приходные накладные", () => {
@@ -94,8 +125,17 @@ describe("Warehouse Suite: Components Rendering (Part 1)", () => {
 		assert.ok(html.includes("warehouse-waybills-tab"));
 		assert.ok(html.includes("Поступление партий"));
 		assert.ok(html.includes("Принять накладную"));
+		assert.ok(html.includes("Накладных пока нет"));
+		assert.ok(html.includes("Приход ещё не оформлен"));
+		assert.ok(html.includes("Примите первую накладную — остатки обновятся, а списания в минус закроются автоматически."));
+		assert.ok(html.includes('placeholder="Накладная или поставщик"'));
+		assert.equal(html.includes("btn-details-empty-create-wb"), false);
+		assert.equal(html.includes("Выберите накладную слева"), false);
+		assert.equal(html.includes("Склад пуст — проведите первую приходную накладную"), false);
 		assert.equal(html.includes("Оприходовать накладную"), false);
 		assert.equal(html.includes("В боевом режиме"), false);
+		const primaryButtonsCount = (html.match(/bg-\[var\(--primary\)\] text-white/g) ?? []).length;
+		assert.equal(primaryButtonsCount, 1, `Expected exactly 1 primary button in WarehouseWaybillsTab, got ${primaryButtonsCount}`);
 
 		const expressHtml = renderToStaticMarkup(
 			<ExpressWaybillModal
@@ -114,7 +154,14 @@ describe("Warehouse Suite: Components Rendering (Part 1)", () => {
 			/>,
 		);
 		assert.ok(expressHtml.includes("Принять накладную"));
+		assert.ok(expressHtml.includes("Быстрый приход, чтобы закрыть отрицательные остатки"));
+		assert.ok(expressHtml.includes("Без поставщика"));
+		assert.ok(expressHtml.includes("Итоговая сумма, ₽"));
+		assert.equal(expressHtml.includes("Не выбран (указать позже)"), false);
+		assert.equal(expressHtml.includes("1. Поставщик:"), false);
+		assert.equal(expressHtml.includes("Укажите поставщика в полной форме прихода"), false);
 		assert.equal(expressHtml.includes("Оприходовать накладную"), false);
+		assert.equal(expressHtml.includes("text-[var(--primary)]"), false);
 
 		const listEmptyHtml = renderToStaticMarkup(
 			<WaybillsListTable
@@ -127,6 +174,8 @@ describe("Warehouse Suite: Components Rendering (Part 1)", () => {
 			/>,
 		);
 		assert.ok(listEmptyHtml.includes("Принять накладную"));
+		assert.ok(listEmptyHtml.includes("Накладных пока нет"));
+		assert.equal(listEmptyHtml.includes("Склад пуст"), false);
 		assert.equal(listEmptyHtml.includes("Оприходовать накладную"), false);
 		assert.equal(listEmptyHtml.includes("В боевом режиме"), false);
 

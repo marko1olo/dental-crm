@@ -129,7 +129,7 @@ export function useAuditAndManagerWriteoffHandlers(
 				);
 				throw new Error(errMsg);
 			}
-			showToast(`Списание материалов успешно проведено (${writeoffLines?.length ?? 0} поз.)`, "success");
+			showToast(`Списание материалов проведено (${writeoffLines?.length ?? 0} поз.)`, "success");
 		} catch (e) {
 			clientLogger.error("[useAuditAndManagerWriteoffHandlers] Manager writeoff failed", e, { module: "Inventory" });
 			showToast(e instanceof Error ? e.message : "Не удалось провести списание материалов на сервере", "error");

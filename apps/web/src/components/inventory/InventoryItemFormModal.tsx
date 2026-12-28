@@ -103,10 +103,9 @@ export const InventoryItemFormModal: React.FC<InventoryItemFormModalProps> = ({
 						label="Мин. остаток (порог)"
 						type="number"
 						min="0"
-						required
 						value={formData.threshold}
 						onChange={(e) => setFormData({ ...formData, threshold: e.target.value })}
-						placeholder="5"
+						placeholder="Не задан"
 						data-testid="inv-item-threshold-input"
 					/>
 					<DenteInput

@@ -142,7 +142,7 @@ export function useWarehouseInventoryState(
 		try {
 			if (onApplyAudit) await onApplyAudit(currentDoc);
 			if (onRefresh) onRefresh();
-			showToast("Результаты инвентаризации успешно зафиксированы", "success");
+			showToast("Результаты инвентаризации сохранены", "success");
 		} catch { showToast("Ошибка при фиксации инвентаризации", "error"); } finally { setIsApplying(false); }
 	};
 

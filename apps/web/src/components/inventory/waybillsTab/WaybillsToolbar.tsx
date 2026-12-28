@@ -27,10 +27,10 @@ export const WaybillsToolbar: React.FC<WaybillsToolbarProps> = ({
 			</div>
 
 			<div className="flex items-center gap-2 flex-wrap">
-				<div className="min-w-[180px] max-w-xs">
+				<div className="w-full sm:w-[290px]">
 					<DenteInput
 						leftIcon={<Search strokeWidth={1.75} />}
-						placeholder="Поиск накладной или поставщика..."
+						placeholder="Накладная или поставщик"
 						value={searchQuery}
 						onChange={(e) => onSearchChange(e.target.value)}
 						onClear={() => onSearchChange("")}

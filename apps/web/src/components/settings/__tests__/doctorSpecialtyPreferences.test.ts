@@ -94,6 +94,8 @@ describe("Doctor Specialty Preferences & Autonomy", () => {
 		assert.ok(DENTAL_NEEDLE_OPTIONS.length >= 4);
 		const shortNeedle = DENTAL_NEEDLE_OPTIONS.find((n) => n.id === "septoject_30g_short");
 		assert.ok(shortNeedle && shortNeedle.gauge === "30G (0.3 мм)");
+		const stdNeedle = DENTAL_NEEDLE_OPTIONS.find((n) => n.id === "dispoject_30g_short");
+		assert.ok(stdNeedle && stdNeedle.name.includes("0,3 × 25 мм"));
 	});
 
 	it("Пресеты специальностей калибруют анестетик и иглы без ручной настройки", () => {

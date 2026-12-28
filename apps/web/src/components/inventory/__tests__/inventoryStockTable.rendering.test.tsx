@@ -3,6 +3,7 @@ import { describe, it } from "node:test";
 import React from "react";
 import { renderToString } from "react-dom/server";
 import { InventoryStockTable, type WarehouseStockItem } from "../WarehouseStockTable.js";
+import { inventoryItemFromServer } from "../inventoryDataMappers.js";
 
 describe("FEFO Smart Anesthesia & Expiry Traffic Light: Table Rendering", () => {
 	const testItems: readonly WarehouseStockItem[] = [
@@ -188,5 +189,24 @@ describe("FEFO Smart Anesthesia & Expiry Traffic Light: Table Rendering", () => 
 		assert.equal(plain.includes("Мало (0)"), false, "Mobile card must not show Мало (0) for zero stock");
 		assert.ok(plain.includes("Остаток 0 · можно в минус"));
 		assert.ok(plain.includes("Минус (-1)"));
+	});
+
+	it("renders server payload with null criticalThreshold end-to-end as not-set (never 0 or Мало)", () => {
+		const mapped = inventoryItemFromServer({
+			id: "api-null-zero",
+			name: "Материал с API без порога",
+			stockQuantity: "0",
+			criticalThreshold: null,
+			unit: "шт.",
+			sku: "API-NULL-0",
+			unitCostKopecks: 15000,
+		});
+		assert.equal(mapped.criticalThreshold, null);
+		const html = renderToString(<InventoryStockTable items={[mapped]} />);
+		const plain = html.replace(/<!--.*?-->/g, "");
+		assert.ok(plain.includes("Мало на складе</span><span class=\"text-xl font-bold tabular-nums text-[var(--ink-muted)]\">0 поз."));
+		assert.ok(plain.includes("Мин. запас: не задан"));
+		assert.equal(plain.includes("Мин. запас: 0 шт."), false);
+		assert.ok(plain.includes("Остаток 0 · можно в минус"));
 	});
 });

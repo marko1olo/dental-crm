@@ -59,7 +59,7 @@ export function createDeductionLinesFromTechMaps(
 			if (matched) {
 				inventoryItemId = matched.id;
 				stockQty = matched.stockQuantity;
-				criticalThreshold = matched.criticalThreshold;
+				criticalThreshold = matched.criticalThreshold ?? 0;
 				lotNumber = matched.lotNumber;
 				expirationDate = matched.expirationDate;
 				if (matched.unitCostRub !== undefined && matched.unitCostRub !== "") {

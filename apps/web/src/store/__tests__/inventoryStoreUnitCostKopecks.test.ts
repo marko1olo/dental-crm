@@ -71,4 +71,32 @@ describe("inventoryStore — unitCostKopecks fidelity (PG18 contract)", () => {
 		assert.equal(items[2]?.unitCostKopecks, 0);
 		assert.equal(items[2]?.unitCostRub, 0);
 	});
+
+	it("fetchItems preserves missing/null/invalid criticalThreshold as null (never phantom 5 or 0)", async () => {
+		useInventoryStore.getState().clearStore();
+		const mockFetch: typeof fetch = async () =>
+			new Response(
+				JSON.stringify({
+					data: [
+						{ id: "t-null", name: "Null", stockQuantity: "2", criticalThreshold: null },
+						{ id: "t-undef", name: "Undef", stockQuantity: "2" },
+						{ id: "t-empty", name: "Empty", stockQuantity: "2", criticalThreshold: "" },
+						{ id: "t-bad", name: "Bad", stockQuantity: "2", criticalThreshold: "abc" },
+						{ id: "t-zero", name: "Zero", stockQuantity: "2", criticalThreshold: "0" },
+						{ id: "t-pos", name: "Pos", stockQuantity: "2", criticalThreshold: "3" },
+					],
+				}),
+				{ status: 200, headers: { "Content-Type": "application/json" } },
+			);
+
+		await useInventoryStore.getState().fetchItems("org-test-thresholds", mockFetch);
+		const items = useInventoryStore.getState().items;
+		assert.equal(items.length, 6);
+		assert.equal(items[0]?.criticalThreshold, null);
+		assert.equal(items[1]?.criticalThreshold, null);
+		assert.equal(items[2]?.criticalThreshold, null);
+		assert.equal(items[3]?.criticalThreshold, null);
+		assert.equal(items[4]?.criticalThreshold, 0);
+		assert.equal(items[5]?.criticalThreshold, 3);
+	});
 });

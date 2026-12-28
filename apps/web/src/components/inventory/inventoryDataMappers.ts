@@ -1,4 +1,5 @@
 import { kopecksToRubles, rublesToKopecks } from "@dental/shared";
+import { parseStrictFiniteNumber } from "../../utils/strictNumberParsing.js";
 
 export type InventoryLocationScope = "main" | "chairside" | "both";
 
@@ -13,7 +14,7 @@ export interface InventoryItem {
 	id: string;
 	name: string;
 	stockQuantity: number;
-	criticalThreshold: number;
+	criticalThreshold: number | null;
 	unitCostKopecks?: number;
 	unitCostRub: string;
 	updatedAt: string;
@@ -137,6 +138,14 @@ export function inventoryItemFromServer(raw: unknown): InventoryItem {
 		(parsedKopecks !== 0 || parsedLegacyRub === null || parsedLegacyRub === 0)
 			? Math.round(parsedKopecks)
 			: rublesToKopecks(parsedLegacyRub ?? 0);
+	const rawThreshold =
+		readProp("criticalThreshold") ??
+		readProp("critical_threshold") ??
+		readProp("minQty") ??
+		readProp("min_qty");
+	const parsedThreshold = parseStrictFiniteNumber(rawThreshold);
+	const criticalThreshold =
+		parsedThreshold !== null && parsedThreshold >= 0 ? parsedThreshold : null;
 	const rawId = readProp("id");
 	const rawName = readProp("name");
 	const rawUpdatedAt = readProp("updatedAt");
@@ -146,9 +155,7 @@ export function inventoryItemFromServer(raw: unknown): InventoryItem {
 		stockQuantity: asNumber(
 			readProp("stockQuantity") ?? readProp("stock_quantity") ?? readProp("currentQty") ?? readProp("current_qty"),
 		),
-		criticalThreshold: asNumber(
-			readProp("criticalThreshold") ?? readProp("critical_threshold") ?? readProp("minQty") ?? readProp("min_qty"),
-		),
+		criticalThreshold,
 		unitCostKopecks: resolvedUnitCostKopecks,
 		// Цена остаётся строкой: так объявлен тип, и её везде читают через Number().
 		unitCostRub: String(kopecksToRubles(resolvedUnitCostKopecks)),

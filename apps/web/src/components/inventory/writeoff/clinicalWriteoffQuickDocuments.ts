@@ -195,7 +195,7 @@ export function createQuickVisitWriteoffDocument(params: QuickVisitWriteoffParam
 	const cabinetId = params.cabinetId || (visitType === "surgery" ? "cab_02_surgery" : "cab_01_therapy");
 	const cabinetNameRu = params.cabinetNameRu || (visitType === "surgery" ? "Кабинет хирургии №2" : "Кабинет терапии №1");
 	const actDate = params.actDate || getInventoryClinicTodayYmd();
-	const doctorFullName = params.doctorFullName || "Врач-стоматолог";
+	const doctorFullName = params.doctorFullName?.trim() || "";
 	const doctorSpecialty = params.doctorSpecialty || (visitType === "surgery" ? "Врач-стоматолог-хирург" : "Врач-стоматолог-терапевт");
 
 	const items = VISIT_CONFIGS[visitType] || VISIT_CONFIGS.therapy;
@@ -248,7 +248,7 @@ export function createQuickVisitWriteoffDocument(params: QuickVisitWriteoffParam
 		id: `doc_visit_${Date.now()}_${generateDocumentRowId()}`,
 		actNumber: `ВИЗИТ-${Date.now().toString().slice(-6)}`,
 		actDate,
-		patientName: params.patientName || "Пациент клинического приёма",
+		patientName: params.patientName?.trim() || "",
 		doctorFullName,
 		doctorSpecialty,
 		assistantFullName: params.assistantFullName || doctorFullName,

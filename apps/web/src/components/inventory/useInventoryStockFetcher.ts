@@ -93,7 +93,7 @@ export function useInventoryStockFetcher(
 						sku: it.sku || null,
 						barcode: it.barcode || null,
 						stockQuantity: it.stockQuantity,
-						criticalThreshold: it.criticalThreshold ?? 0,
+						criticalThreshold: it.criticalThreshold,
 						...(it.unitCostKopecks !== undefined && it.unitCostKopecks > 0
 							? { unitCostKopecks: it.unitCostKopecks }
 							: {}),

@@ -52,7 +52,7 @@ export function useInventoryItemFormOperations({
 		setEditingItem(item);
 		setFormData({
 			name: item.name,
-			threshold: String(item.criticalThreshold),
+			threshold: item.criticalThreshold !== null ? String(item.criticalThreshold) : "",
 			unitCostRub: item.unitCostRub ?? "",
 			sku: item.sku || "",
 			barcode: item.barcode || "",

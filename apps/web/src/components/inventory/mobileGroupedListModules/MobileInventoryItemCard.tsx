@@ -3,6 +3,7 @@ import {
 } from "lucide-react";
 import React from "react";
 import { DenteButton } from "../../ui/index.js";
+import { parseStrictFiniteNumber } from "../../../utils/strictNumberParsing.js";
 import { getExpiryTrafficLight } from "../WarehouseStockTable.js";
 import { getCategoryBadge } from "../inventoryCategoryBadges.js";
 import type { InventoryItem } from "../inventoryDataMappers.js";
@@ -21,7 +22,13 @@ export const MobileInventoryItemCard: React.FC<MobileInventoryItemCardProps> = (
 	const catType = getItemCategoryType(item);
 	const isNegativeStock = item.stockQuantity < 0;
 	const isZeroStock = item.stockQuantity === 0;
-	const isLowStock = !isZeroStock && !isNegativeStock && item.stockQuantity <= (item.criticalThreshold || 0);
+	const threshold = parseStrictFiniteNumber(item.criticalThreshold);
+	const isLowStock =
+		!isZeroStock &&
+		!isNegativeStock &&
+		threshold !== null &&
+		threshold > 0 &&
+		item.stockQuantity <= threshold;
 	const trafficLight = getExpiryTrafficLight(item.expirationDate);
 
 	let stripClass = "in-stock";
@@ -68,16 +75,15 @@ export const MobileInventoryItemCard: React.FC<MobileInventoryItemCardProps> = (
 				<div className="mobile-inventory-item-footer-row">
 					<div className="mobile-inventory-item-info min-w-0">
 						<div className="mobile-inventory-item-meta">
-							<span>{getCategoryBadge(item.category).label}</span>
-							<span>•</span>
-							<span className="mobile-inventory-stock-highlight">{item.stockQuantity} {item.unit || "шт."}</span>
-							{item.lotNumber && (
-								<>
-									<span>•</span>
-									<span className="opacity-75">{item.lotNumber}</span>
-								</>
-							)}
+							<span className="whitespace-nowrap">{getCategoryBadge(item.category).label}</span>
+							<span aria-hidden="true">•</span>
+							<span className="mobile-inventory-stock-highlight whitespace-nowrap">{item.stockQuantity} {item.unit || "шт."}</span>
 						</div>
+						{item.lotNumber && (
+							<div className="text-[11px] font-mono text-[var(--ink-muted)] mt-0.5 break-all">
+								{item.lotNumber}
+							</div>
+						)}
 
 						<div className="mobile-inventory-badges-row">
 							{isNegativeStock ? (

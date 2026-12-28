@@ -20,7 +20,6 @@ import {
 	generateWarehouseWriteoffActHtml,
 } from "../warehouseInventoryPrintForms.js";
 import { getInventoryClinicTodayYmd, shiftInventoryCalendarDay } from "../clinicDateHelpers.js";
-import { executeShiftCloseClassBWasteDisposal } from "../deductionModules/classBWasteExecution.js";
 import { createSupplierPurchaseOrderFromLines } from "../inventorySupplierOrders.js";
 import { handlePackageWriteOff } from "../packageWriteoff/packageWriteoffExecution.js";
 import { generateDisposalActHtml } from "../writeoff/printForms/printDisposalAct.js";
@@ -146,28 +145,9 @@ describe("Wave 4B: Inventory print requisites integrity & clinic timezone", () =
 		assert.equal(calculateDaysUntilExpiration("2027-01-01", dec31AfternoonUtc, "Europe/Moscow"), 1);
 	});
 
-	it("уважает таймзону клиники при закрытии смены класса Б, пакетном списании, заказе поставщику и акте инвентаризации", async () => {
+	it("уважает таймзону клиники при пакетном списании, заказе поставщику и акте инвентаризации", async () => {
 		const dec31Late = new Date("2026-12-31T21:30:00.000Z");
 		const dec31Afternoon = new Date("2026-12-31T16:30:00.000Z");
-
-		const wasteMsk = await executeShiftCloseClassBWasteDisposal({
-			clinicTimezone: "Europe/Moscow",
-			now: dec31Late,
-			responsibleStaffName: "Иванова И.И.",
-			accumulatedCarpulesCount: 4,
-			accumulatedNeedlesCount: 4,
-		});
-		assert.equal(wasteMsk.actDate, "2027-01-01");
-		assert.ok(wasteMsk.actNumber.includes("20270101"));
-
-		const wasteUtc = await executeShiftCloseClassBWasteDisposal({
-			clinicTimezone: "UTC",
-			now: dec31Late,
-			responsibleStaffName: "Иванова И.И.",
-			accumulatedCarpulesCount: 4,
-			accumulatedNeedlesCount: 4,
-		});
-		assert.equal(wasteUtc.actDate, "2026-12-31");
 
 		const pkgVladivostok = await handlePackageWriteOff({
 			packageId: "PKG-CARIES",

@@ -19,6 +19,7 @@ import { saveInventoryItemApi } from "../components/inventory/operationsModules/
 import { handlePackageWriteOff } from "../components/inventory/packageWriteoff/packageWriteoffExecution.js";
 import { CARPULE_QUICK_PACKAGE } from "../components/inventory/packageWriteoff/packageWriteoffPresets.js";
 import { calculateWarehouseStockAlertMetrics } from "../components/inventory/warehouseStockAlertsEngine.js";
+import { countCriticalInventoryItems } from "../components/inventory/useInventoryFiltering.js";
 import {
 	parseStrictFdiTeethList,
 	processPartialDeliveryAndRework,
@@ -193,21 +194,54 @@ describe("6G Strict Parsing: Inventory (Warehouse, FEFO, BOM, Alerts, Package Wr
 		);
 		assert.equal(noThresholdMetrics.lowStockCount, 0);
 		assert.equal(noThresholdMetrics.zeroStockCount, 0);
+		assert.equal(noThresholdMetrics.zeroStockNoThresholdCount, 0);
 		assert.equal(noThresholdMetrics.overdraftCount, 0);
 		assert.equal(noThresholdMetrics.hasAlerts, false);
+
+		const zeroNoThresholdMetrics = calculateWarehouseStockAlertMetrics(
+			[{ id: "t-zero-null", name: "Нулевой без порога", stockQuantity: 0, criticalThreshold: null, unitCostRub: "100", updatedAt: "2026-12-24T00:00:00Z" }],
+			"2026-12-24",
+		);
+		assert.equal(zeroNoThresholdMetrics.zeroStockCount, 0);
+		assert.equal(zeroNoThresholdMetrics.zeroStockNoThresholdCount, 1);
+		assert.equal(zeroNoThresholdMetrics.lowStockCount, 0);
+		assert.equal(zeroNoThresholdMetrics.hasAlerts, false);
 
 		const activeMetrics = calculateWarehouseStockAlertMetrics(
 			[
 				{ id: "t-low", name: "Низкий запас", stockQuantity: 2, criticalThreshold: 3, unitCostRub: "100", updatedAt: "2026-12-24T00:00:00Z" },
-				{ id: "t-zero-qty", name: "Нулевой запас", stockQuantity: 0, criticalThreshold: 0, unitCostRub: "100", updatedAt: "2026-12-24T00:00:00Z" },
+				{ id: "t-zero-qty", name: "Нулевой без порога", stockQuantity: 0, criticalThreshold: 0, unitCostRub: "100", updatedAt: "2026-12-24T00:00:00Z" },
+				{ id: "t-zero-thresh", name: "Нулевой с порогом", stockQuantity: 0, criticalThreshold: 5, unitCostRub: "100", updatedAt: "2026-12-24T00:00:00Z" },
 				{ id: "t-neg-qty", name: "Минус", stockQuantity: -1, criticalThreshold: 3, unitCostRub: "100", updatedAt: "2026-12-24T00:00:00Z" },
 			],
 			"2026-12-24",
 		);
 		assert.equal(activeMetrics.lowStockCount, 1);
 		assert.equal(activeMetrics.zeroStockCount, 1);
+		assert.equal(activeMetrics.zeroStockNoThresholdCount, 1);
 		assert.equal(activeMetrics.overdraftCount, 1);
 		assert.equal(activeMetrics.hasAlerts, true);
+	});
+
+	it("countCriticalInventoryItems ignores zero stock with null/0 threshold while counting negative stock and positive threshold breaches", () => {
+		assert.equal(
+			countCriticalInventoryItems([
+				{ stockQuantity: 0, criticalThreshold: null },
+				{ stockQuantity: 0, criticalThreshold: 0 },
+				{ stockQuantity: 2, criticalThreshold: null },
+				{ stockQuantity: 2, criticalThreshold: 0 },
+				{ stockQuantity: 5, criticalThreshold: 3 },
+			]),
+			0,
+		);
+		assert.equal(
+			countCriticalInventoryItems([
+				{ stockQuantity: -1, criticalThreshold: null },
+				{ stockQuantity: 2, criticalThreshold: 3 },
+				{ stockQuantity: 0, criticalThreshold: 5 },
+			]),
+			2,
+		);
 	});
 
 	it("buildCabinetScopedStockMap preserves spaced quantities, NBSP decimals, Soft Negative Stock and ignores garbage", () => {

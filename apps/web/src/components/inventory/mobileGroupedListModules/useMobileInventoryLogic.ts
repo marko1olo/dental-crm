@@ -3,6 +3,7 @@ import { generateUuidV7 } from "@dental/shared";
 import { denteClinicalMutationHeaders } from "../../../lib/denteRequestHeaders.js";
 import { showToast } from "../../GlobalToast.js";
 import { clientLogger } from "../../../services/logging/clientLogger.js";
+import { parseStrictFiniteNumber } from "../../../utils/strictNumberParsing.js";
 import type { InventoryItem } from "../inventoryDataMappers.js";
 import { getItemCategoryType, matchesCategory, type MobileInventoryCategoryType } from "./types.js";
 
@@ -56,7 +57,20 @@ export function useMobileInventoryLogic(
 		return list;
 	}, [items, selectedCategory, searchQuery]);
 
-	const lowStockCount = useMemo(() => items.filter((it) => it.stockQuantity <= (it.criticalThreshold || 0)).length, [items]);
+	const lowStockCount = useMemo(
+		() =>
+			items.filter((it) => {
+				if (it.stockQuantity < 0) return true;
+				const threshold = parseStrictFiniteNumber(it.criticalThreshold);
+				return (
+					it.stockQuantity > 0 &&
+					threshold !== null &&
+					threshold > 0 &&
+					it.stockQuantity <= threshold
+				);
+			}).length,
+		[items],
+	);
 
 	const handleExecuteQuickDeduct = async (e: React.MouseEvent, item: InventoryItem) => {
 		e.stopPropagation();

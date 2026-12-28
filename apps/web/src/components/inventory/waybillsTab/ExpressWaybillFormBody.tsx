@@ -27,10 +27,10 @@ export const ExpressWaybillFormBody: React.FC<ExpressWaybillFormBodyProps> = ({
 }) => {
 	const suppliers = getCanonicalDentalSuppliers();
 	return (
-	<div className="p-4 flex flex-col gap-3 text-xs">
+	<div className="flex flex-col gap-4 text-xs">
 		<div>
-			<span className="block font-semibold text-[var(--muted)] mb-1">
-				1. Поставщик:
+			<span className="block font-medium text-[var(--ink-muted)] mb-1.5">
+				Поставщик
 			</span>
 			<DenteSelect
 				options={
@@ -39,7 +39,7 @@ export const ExpressWaybillFormBody: React.FC<ExpressWaybillFormBodyProps> = ({
 								value: s.id,
 								label: s.inn ? `${s.name} (ИНН: ${s.inn})` : s.name,
 							}))
-						: [{ value: "", label: "Укажите поставщика в полной форме прихода" }]
+						: [{ value: "", label: "Без поставщика" }]
 				}
 				value={supplierId}
 				onChange={onSupplierIdChange}
@@ -48,23 +48,29 @@ export const ExpressWaybillFormBody: React.FC<ExpressWaybillFormBodyProps> = ({
 			/>
 		</div>
 
-		<div className="grid grid-cols-2 gap-2">
+		<div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
 			<div>
-				<span className="block font-semibold text-[var(--muted)] mb-1">
-					2. Номер накладной:
-				</span>
+				<label
+					htmlFor="express-wb-number-input"
+					className="block font-medium text-[var(--ink-muted)] mb-1.5"
+				>
+					Номер накладной
+				</label>
 				<DenteInput
+					id="express-wb-number-input"
 					type="text"
+					autoComplete="off"
 					aria-label="Номер накладной"
 					value={waybillNum}
 					onChange={(e) => onWaybillNumChange(e.target.value)}
 					placeholder="НАКЛ-2026/10-091"
+					className="bg-[var(--paper)] text-[var(--ink)]"
 					data-testid="express-wb-number"
 				/>
 			</div>
 			<div>
-				<span className="block font-semibold text-[var(--muted)] mb-1">
-					3. Дата:
+				<span className="block font-medium text-[var(--ink-muted)] mb-1.5">
+					Дата
 				</span>
 				<DenteDateInput
 					mode="date"
@@ -77,18 +83,23 @@ export const ExpressWaybillFormBody: React.FC<ExpressWaybillFormBodyProps> = ({
 		</div>
 
 		<div>
-			<span className="block font-semibold text-[var(--muted)] mb-1">
-				4. Итоговая сумма (₽):
-			</span>
+			<label
+				htmlFor="express-wb-amount-input"
+				className="block font-medium text-[var(--ink-muted)] mb-1.5"
+			>
+				Итоговая сумма, ₽
+			</label>
 			<DenteInput
+				id="express-wb-amount-input"
 				type="text"
 				inputMode="decimal"
+				autoComplete="off"
 				aria-label="Итоговая сумма"
 				value={amountRub}
 				error={amountError ?? undefined}
 				onChange={(e) => onAmountRubChange(e.target.value)}
 				placeholder="45 000"
-				className="font-bold text-[var(--primary)]"
+				className="font-semibold tabular-nums bg-[var(--paper)] text-[var(--ink)]"
 				data-testid="express-wb-amount"
 			/>
 		</div>

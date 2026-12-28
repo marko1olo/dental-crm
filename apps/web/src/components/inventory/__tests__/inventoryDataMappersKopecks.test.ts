@@ -36,3 +36,33 @@ test("ROT-015 inventoryItemFromServer reads *Kopecks as primary source over stal
 	assert.equal(legacyFallback.unitCostKopecks, 8550);
 	assert.equal(legacyFallback.unitCostRub, "85.5");
 });
+
+test("inventoryItemFromServer preserves null/missing/invalid criticalThreshold as null (never 0) and keeps explicit 0", () => {
+	for (const rawThreshold of [null, undefined, "", "   ", "abc", -2]) {
+		const mapped = inventoryItemFromServer({
+			id: "inv-null-threshold",
+			name: "Материал без порога",
+			stockQuantity: "0",
+			criticalThreshold: rawThreshold,
+			unitCostKopecks: 10000,
+		});
+		assert.equal(
+			mapped.criticalThreshold,
+			null,
+			`Expected null criticalThreshold for ${String(rawThreshold)}, got ${String(mapped.criticalThreshold)}`,
+		);
+	}
+
+	assert.equal(
+		inventoryItemFromServer({ id: "inv-zero-num", name: "Ноль", stockQuantity: "2", criticalThreshold: 0 }).criticalThreshold,
+		0,
+	);
+	assert.equal(
+		inventoryItemFromServer({ id: "inv-zero-str", name: "Ноль строкой", stockQuantity: "2", criticalThreshold: "0" }).criticalThreshold,
+		0,
+	);
+	assert.equal(
+		inventoryItemFromServer({ id: "inv-dec", name: "Дробный порог", stockQuantity: "5", min_qty: "3,5" }).criticalThreshold,
+		3.5,
+	);
+});

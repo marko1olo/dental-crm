@@ -1,4 +1,4 @@
-import { AlertTriangle, Clock, ShieldAlert } from "lucide-react";
+import { AlertTriangle, Clock, Info, ShieldAlert } from "lucide-react";
 import type React from "react";
 import type { WarehouseStockAlertMetrics } from "./warehouseStockAlertsEngine.js";
 
@@ -28,7 +28,7 @@ export const WarehouseStockAlertBadges: React.FC<
 		{metrics.zeroStockCount > 0 && (
 			<div
 				className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg text-xs font-semibold bg-amber-500/15 border border-amber-500/30 text-amber-900 dark:text-amber-200 shrink-0"
-				title="Остаток на нуле — списание пройдёт в минус, приём не блокируется. Примите накладную, чтобы пополнить запас."
+				title="Остаток на нуле при заданном мин. запасе — списание пройдёт в минус, приём не блокируется. Примите накладную, чтобы пополнить запас."
 				data-testid="alert-zero-stock-badge"
 			>
 				<AlertTriangle
@@ -36,6 +36,19 @@ export const WarehouseStockAlertBadges: React.FC<
 					className="text-amber-600 dark:text-amber-400 shrink-0"
 				/>
 				<span>Дефицит: {metrics.zeroStockCount} поз.</span>
+			</div>
+		)}
+		{metrics.zeroStockNoThresholdCount > 0 && (
+			<div
+				className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg text-xs font-medium bg-[var(--paper)] border border-[var(--line)] text-[var(--ink-muted)] shrink-0"
+				title="Минимальный запас не задан — списание в минус разрешено."
+				data-testid="alert-zero-no-threshold-badge"
+			>
+				<Info
+					size={15}
+					className="text-[var(--ink-muted)] shrink-0"
+				/>
+				<span>Нулевой остаток без порога: {metrics.zeroStockNoThresholdCount} поз.</span>
 			</div>
 		)}
 		{metrics.lowStockCount > 0 && (

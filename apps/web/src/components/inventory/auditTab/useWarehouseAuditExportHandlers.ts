@@ -119,7 +119,7 @@ export function useWarehouseAuditExportHandlers({
 		if (onApplyAudit) {
 			await onApplyAudit(appliedDoc);
 		}
-		showToast("Инвентаризация успешно проведена! Остатки на складе скорректированы.");
+		showToast("Инвентаризация проведена, остатки на складе обновлены.");
 	}, [currentDocument, onApplyAudit, setStatus, showToast]);
 
 	return {

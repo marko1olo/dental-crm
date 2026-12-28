@@ -1,4 +1,4 @@
-import { CheckCircle2 } from "lucide-react";
+import { CheckCircle2, Info } from "lucide-react";
 import React from "react";
 import { useMemo } from "react";
 import { WarehouseStockAlertBadges } from "./WarehouseStockAlertBadges.js";
@@ -30,6 +30,24 @@ export const WarehouseStockAlertsBar: React.FC<
 	);
 
 	if (!metrics.hasAlerts) {
+		if (metrics.zeroStockNoThresholdCount > 0) {
+			return (
+				<div
+					className={`warehouse-stock-alerts-bar px-3 py-2 rounded-xl bg-[var(--paper-soft)] border border-[var(--line)] text-[var(--ink-muted)] flex items-center text-xs gap-2 ${className}`}
+					data-testid="warehouse-alerts-bar-zero-neutral"
+				>
+					<div className="flex items-center gap-2 min-w-0">
+						<Info
+							size={16}
+							className="text-[var(--ink-muted)] shrink-0"
+						/>
+						<span className="font-medium break-words">
+							Нулевой остаток без порога: {metrics.zeroStockNoThresholdCount} поз. — списание в минус разрешено
+						</span>
+					</div>
+				</div>
+			);
+		}
 		return (
 			<div
 				className={`warehouse-stock-alerts-bar px-3 py-2 rounded-xl bg-teal-500/10 border border-teal-500/20 text-teal-900 dark:text-teal-200 flex items-center text-xs gap-2 ${className}`}

@@ -27,6 +27,18 @@ export interface UseInventoryFilteringParams {
 	readonly setShowModal: (show: boolean) => void;
 }
 
+export function countCriticalInventoryItems(
+	items: readonly Pick<InventoryItem, "stockQuantity" | "criticalThreshold">[],
+): number {
+	return items.filter((i) => {
+		const qty = parseStrictFiniteNumber(i.stockQuantity);
+		if (qty === null) return false;
+		if (qty < 0) return true;
+		const threshold = parseStrictFiniteNumber(i.criticalThreshold);
+		return qty > 0 && threshold !== null && threshold > 0 && qty <= threshold;
+	}).length;
+}
+
 export function useInventoryFiltering({
 	items,
 }: UseInventoryFilteringParams) {
@@ -45,9 +57,10 @@ export function useInventoryFiltering({
 		);
 	}, [items, searchQuery]);
 
-	const criticalItemsCount = useMemo(() => {
-		return items.filter((i) => i.stockQuantity <= i.criticalThreshold).length;
-	}, [items]);
+	const criticalItemsCount = useMemo(
+		() => countCriticalInventoryItems(items),
+		[items],
+	);
 
 	const totalValue = useMemo(() => {
 		const totalKopecks = sumKopecks(
