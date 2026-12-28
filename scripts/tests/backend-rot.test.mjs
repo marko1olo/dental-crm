@@ -1075,3 +1075,32 @@ test("Guard-Hardener V18: acquiring_amount_silent_zero_fallback catches inline/c
 		[],
 	);
 });
+
+test("Guard-Hardener V22: scanCyrillicAsciiWordBoundary covers scripts/, electron/src/, apps/website/ while sparing detectors, tests, and Unicode lookarounds", () => {
+	const badScript = `
+		export const RE1 = /\\bГарантия\\b/i;
+		export const RE2 = /ИНН\\b/i;
+		export const RE3 = new RegExp("\\\\bОГРН\\\\b", "i");
+	`;
+	for (const target of [
+		"scripts/capture_empty_plan_studio_ux.mjs",
+		"electron/src/printHelper.cjs",
+		"apps/website/scripts/build-ssg.tsx",
+		"apps/control-plane/src/validate.ts",
+		"apps/cloud-relay/src/filter.ts",
+	]) {
+		const hits = scanCyrillicAsciiWordBoundary(target, badScript);
+		assert.equal(hits.length, 3, `Expected 3 Cyrillic boundary hits for ${target}, got ${JSON.stringify(hits)}`);
+	}
+
+	const cleanScript = `
+		// /\\bГарантия\\b/ comment ignored
+		export const SAFE1 = /(?<![\\p{L}\\p{N}_])Гарантия(?![\\p{L}\\p{N}_])/iu;
+		export const SAFE2 = /\\bUUID\\b/i;
+		export const STR = "\\\\bГарантия";
+	`;
+	assert.deepEqual(scanCyrillicAsciiWordBoundary("scripts/capture_empty_plan_studio_ux.mjs", cleanScript), []);
+	assert.deepEqual(scanCyrillicAsciiWordBoundary("scripts/tests/bad.test.mjs", badScript), []);
+	assert.deepEqual(scanCyrillicAsciiWordBoundary("scripts/check-copy-slop.mjs", badScript), []);
+	assert.deepEqual(scanCyrillicAsciiWordBoundary("scripts/lib/ui-purity-rules.mjs", badScript), []);
+});

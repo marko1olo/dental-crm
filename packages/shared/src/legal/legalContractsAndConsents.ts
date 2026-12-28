@@ -321,8 +321,8 @@ export const WARRANTY_POLICY_PRESETS: Record<string, WarrantyPresetItem> = {
 
 	zirconia_emax_crowns: {
 		category: "Ортопедическая стоматология (Несъемное протезирование)",
-		title: "Коронки, виниры и вкладки из диоксида циркония и цельной керамики (E-max)",
-		materialsOrSystems: "Диоксид циркония (ZrO₂ Prettau / Katana), прессованная керамика дисиликат лития (IPS e.max Press/CAD), цементы Variolink / RelyX",
+		title: "Коронки, виниры и вкладки из диоксида циркония и цельной керамики (дисиликат лития)",
+		materialsOrSystems: "Диоксид циркония, прессованная керамика из дисиликата лития (Press/CAD), композитные цементы двойного отверждения",
 		warrantyPeriod: "24-36 месяцев (2-3 года)",
 		serviceLife: "60-84 месяца (5-7 лет)",
 		controlVisitSchedule: "Осмотр ортопеда через 1 месяц после фиксации, затем каждые 6 месяцев",

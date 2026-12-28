@@ -55,7 +55,7 @@ export const HYGIENE_PROPHYLAXIS_804N_CATALOG: readonly StatutoryNomenclatureEnt
 	},
 	{
 		code: "A16.07.051.001",
-		title: "Воздушно-абразивная обработка зубов (AirFlow)",
+		title: "Воздушно-абразивная обработка зубов",
 		category: "hygiene",
 		specialty: "hygienist",
 		primaryKeywords: [

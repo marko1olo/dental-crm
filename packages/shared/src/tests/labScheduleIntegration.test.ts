@@ -202,8 +202,8 @@ describe("Каталог 17 канонических изделий ЗТЛ из 
 	test("2. Первые 6 изделий включают металлокерамику, цельнолитые, циркониевые и стеклокерамические конструкции", () => {
 		assert.strictEqual(getLabWorkTypeById("wt_001")?.titleRu, "Коронка металлокерамическая");
 		assert.strictEqual(getLabWorkTypeById("wt_002")?.titleRu, "Коронка цельнолитая");
-		assert.strictEqual(getLabWorkTypeById("wt_003")?.titleRu, "Коронка ZrO2");
-		assert.strictEqual(getLabWorkTypeById("wt_004")?.titleRu, "Винир ZrO2");
+		assert.strictEqual(getLabWorkTypeById("wt_003")?.titleRu, "Коронка из диоксида циркония");
+		assert.strictEqual(getLabWorkTypeById("wt_004")?.titleRu, "Винир из диоксида циркония");
 		assert.strictEqual(getLabWorkTypeById("wt_005")?.titleRu, "Коронка из стеклокерамики");
 		assert.strictEqual(getLabWorkTypeById("wt_006")?.titleRu, "Винир из стеклокерамики");
 	});

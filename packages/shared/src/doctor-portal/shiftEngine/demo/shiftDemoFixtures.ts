@@ -79,13 +79,13 @@ export const SAMPLE_DOCTOR_SHIFT_APPOINTMENTS: readonly DoctorShiftAppointment[]
 		chairName: "Кресло 1 (Терапия)",
 		diagnosisIcd10: "K08.1",
 		diagnosisTooth: "21",
-		treatmentDescription: "Фиксация безметалловой коронки из диоксида циркония Prettau на зуб 2.1.",
+		treatmentDescription: "Фиксация безметалловой коронки из диоксида циркония на зуб 2.1.",
 		emrCard043uStatus: "pending_signature",
 		services: [
 			{
 				id: "srv-02-1",
 				code804n: "A16.07.004",
-				nameRu: "Коронка из диоксида циркония Prettau Multi-Layer (Зуб 2.1)",
+				nameRu: "Коронка из многослойного диоксида циркония (зуб 2.1)",
 				category: "orthopedics",
 				quantity: 1,
 				unitPriceKop: 3200000,
@@ -168,13 +168,13 @@ export const SAMPLE_DOCTOR_SHIFT_APPOINTMENTS: readonly DoctorShiftAppointment[]
 		chairName: "Кресло 1 (Терапия)",
 		diagnosisIcd10: "K05.3",
 		diagnosisTooth: "11-48",
-		treatmentDescription: "Комплексная профессиональная гигиена полости рта (Air-Flow + ультразвук Piezon).",
+		treatmentDescription: "Комплексная профессиональная гигиена полости рта (воздушно-абразивная чистка и ультразвук).",
 		emrCard043uStatus: "draft",
 		services: [
 			{
 				id: "srv-04-1",
 				code804n: "A16.07.051",
-				nameRu: "Профессиональная гигиена полости рта (Air-Flow Plus + Полировка)",
+				nameRu: "Профессиональная гигиена полости рта (воздушно-абразивная чистка и полировка)",
 				category: "hygiene",
 				quantity: 1,
 				unitPriceKop: 850000,
@@ -242,7 +242,7 @@ export const SAMPLE_DOCTOR_SHIFT_APPOINTMENTS: readonly DoctorShiftAppointment[]
 			{
 				id: "srv-other-1",
 				code804n: "A16.07.054",
-				nameRu: "Установка дентального имплантата Straumann BLX",
+				nameRu: "Установка титанового дентального имплантата SLA",
 				category: "surgery",
 				quantity: 1,
 				unitPriceKop: 6500000,

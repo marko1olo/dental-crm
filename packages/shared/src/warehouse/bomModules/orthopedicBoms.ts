@@ -57,6 +57,6 @@ export const ORTHOPEDIC_BOM_LINKS: readonly ConsumableItemLink[] = [
 		quantityPerService: 1,
 		isMandatory: true,
 		costPriceKopecks: 58000,
-		notes: "Высокоэстетичная фиксация керамических виниров и коронок e.max",
+		notes: "Высокоэстетичная фиксация керамических виниров и коронок из дисиликата лития",
 	},
 ];

@@ -12,6 +12,7 @@ import {
 	checkBanNewSimulatorFiles,
 	checkBaselineDiff,
 	checkBrokenStaticNamedImports,
+	checkCaseCollisionFilenames,
 	checkCssCommentBalance,
 	checkDenteButtonIconChildren,
 	checkDenteSelectAndGridButtons,
@@ -4455,4 +4456,81 @@ test("Guard-Hardener V20: hardened ZOD_BRAND_DEFAULT (e-max, Fuji IX, Invisalign
 		diffWith("apps/web/src/components/Ico.tsx", 'export const Ico = () => <span className="dente-rtl-mirror-icon rtl:space-x-reverse" />;'),
 	].join("\n");
 	assert.deepEqual(checkRot058AstDiffGuards(twClean, { readFileText: () => null }), []);
+});
+
+test("Guard-Hardener V22: css_nav_animation_both, scripts cyrillic_word_boundary, and case_collision_filename (2x pos+neg)", () => {
+	// 1. css_nav_animation_both
+	const navBad = diffWith(
+		"apps/web/src/styles/modules/sidebar.css",
+		".nav-item { animation: fade-up 0.25s both; }",
+	);
+	assert.deepEqual(
+		checkRot058AstDiffGuards(navBad, { readFileText: () => null }).map((v) => v.pattern.rule),
+		["ANTI_BLIND_CSS_NAV_ANIMATION_BOTH"],
+	);
+	const navNestedBad = [
+		"diff --git a/apps/web/src/styles/modules/sidebar.css b/apps/web/src/styles/modules/sidebar.css",
+		"--- a/apps/web/src/styles/modules/sidebar.css",
+		"+++ b/apps/web/src/styles/modules/sidebar.css",
+		"@@ -1,0 +1,4 @@",
+		"+@media (min-width: 768px) {",
+		"+  [role=\"navigation\"] {",
+		"+    animation-fill-mode: backwards;",
+		"+  }",
+		"+}",
+	].join("\n");
+	assert.deepEqual(
+		checkRot058AstDiffGuards(navNestedBad, { readFileText: () => null }).map((v) => v.pattern.rule),
+		["ANTI_BLIND_CSS_NAV_ANIMATION_BOTH"],
+	);
+	const navClean = diffWith(
+		"apps/web/src/styles/modules/sidebar.css",
+		".nav-item { animation: fade-up 0.25s forwards; }",
+	);
+	assert.deepEqual(checkRot058AstDiffGuards(navClean, { readFileText: () => null }), []);
+
+	// 2. cyrillic_word_boundary inside scripts/*.mjs and apps/website/scripts/*
+	const cyrScriptBad = [
+		diffWith("scripts/capture_empty_plan_studio_ux.mjs", 'const re = /\\bГарантия\\b/i;'),
+		diffWith("apps/website/scripts/build-ssg.tsx", 'const inn = /\\bИНН\\s*\\d{10}\\b/i;'),
+	].join("\n");
+	assert.equal(
+		checkRot058AstDiffGuards(cyrScriptBad, { readFileText: () => null }).filter(
+			(v) => v.pattern.rule === "ANTI_BLIND_CYRILLIC_ASCII_WORD_BOUNDARY",
+		).length,
+		2,
+	);
+	const cyrScriptClean = [
+		diffWith("scripts/capture_empty_plan_studio_ux.mjs", 'const re = /(?<![\\p{L}\\p{N}_])Гарантия(?![\\p{L}\\p{N}_])/iu;'),
+		diffWith("scripts/check-copy-slop.mjs", 'const re = /\\bГарантия\\b/i;'),
+		diffWith("scripts/tests/foo.test.mjs", 'const re = /\\bГарантия\\b/i;'),
+	].join("\n");
+	assert.deepEqual(checkRot058AstDiffGuards(cyrScriptClean, { readFileText: () => null }), []);
+
+	// 3. case_collision_filename (O(N) Linux Docker bomb)
+	const existing = ["apps/web/src/components/schedule/appointmentCardTypes.ts"];
+	const colVsTracked = diffWith("apps/web/src/components/schedule/AppointmentCardTypes.ts", "export type X = {};");
+	assert.deepEqual(
+		checkCaseCollisionFilenames(colVsTracked, { existingFiles: existing }).map((v) => v.pattern.rule),
+		["ANTI_BLIND_CASE_COLLISION_FILENAME"],
+	);
+	const colWithinDiff = [
+		diffWith("apps/web/src/components/FooCard.tsx", "export const a = 1;"),
+		diffWith("apps/web/src/components/fooCard.tsx", "export const b = 2;"),
+	].join("\n");
+	assert.deepEqual(
+		checkCaseCollisionFilenames(colWithinDiff, { existingFiles: [] }).map((v) => v.pattern.rule),
+		["ANTI_BLIND_CASE_COLLISION_FILENAME"],
+	);
+	const diffDirsClean = diffWith("apps/web/src/components/schedule/sub/AppointmentCardTypes.ts", "export type X = {};");
+	assert.deepEqual(checkCaseCollisionFilenames(diffDirsClean, { existingFiles: existing }), []);
+	const renameClean = [
+		"diff --git a/apps/web/src/components/fooCard.tsx b/apps/web/src/components/FooCard.tsx",
+		"rename from apps/web/src/components/fooCard.tsx",
+		"rename to apps/web/src/components/FooCard.tsx",
+	].join("\n");
+	assert.deepEqual(
+		checkCaseCollisionFilenames(renameClean, { existingFiles: ["apps/web/src/components/fooCard.tsx"] }),
+		[],
+	);
 });

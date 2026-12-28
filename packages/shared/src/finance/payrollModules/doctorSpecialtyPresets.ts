@@ -29,7 +29,7 @@ export const DOCTOR_SPECIALTY_PAYROLL_PRESETS: readonly DoctorSpecialtyCommissio
 		defaultPercentage: 30, retailProductsPercentage: 5,
 		deductsLabCosts: true, deductsMaterialCosts: false,
 		minGuaranteeMonthlyKop: 8000000,
-		descriptionRu: "30% от выручки за вычетом счетов зуботехнической лаборатории (цирконий, керамика, виниры, E.max).",
+		descriptionRu: "30% от выручки за вычетом счетов зуботехнической лаборатории (диоксид циркония, керамика, виниры из дисиликата лития).",
 	},
 	{
 		specialtyId: "surgeon_implantologist",

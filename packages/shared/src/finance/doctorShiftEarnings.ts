@@ -348,13 +348,13 @@ export function createSampleChairsideShiftAppointments(
 			chairName: "Кресло 1",
 			diagnosisIcd10: "K08.1",
 			diagnosisTooth: "11",
-			treatmentDescription: "Фиксация цельноциркониевой коронки Prettau 1.1 на индивидуальном абатменте.",
+			treatmentDescription: "Фиксация цельноциркониевой коронки 1.1 на индивидуальном абатменте.",
 			emrCard043uStatus: "pending_signature",
 			services: [
 				{
 					id: "srv-03-1",
 					code804n: "A16.07.004.002",
-					nameRu: "Коронка из диоксида циркония Prettau (1.1)",
+					nameRu: "Коронка из диоксида циркония (1.1)",
 					category: "orthopedics",
 					quantity: 1,
 					unitPriceKop: 3800000,

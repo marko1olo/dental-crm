@@ -348,7 +348,7 @@ export function sanitizeClinicalAiOutput(rawText: string): string {
 	text = text.replace(/(?:форма|карта)?\s*043\s*[\/\-]?\s*[уu]/gi, "Медицинская карта приёма");
 	text = text.replace(/приказ\s*804н/gi, "Прейскурант");
 	text = text.replace(/номенклатур[аеы]\s*804н/gi, "Прейскурант услуг");
-	text = text.replace(/\b804н\b/gi, "Прейскурант");
+	text = text.replace(/(?<![\p{L}\p{N}_])804н(?![\p{L}\p{N}_])/giu, "Прейскурант");
 	text = text.replace(/(?:54-ФЗ|ФЗ-54)/gi, "Касса");
 
 	return text.trim();

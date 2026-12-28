@@ -26,9 +26,14 @@ describe("ICD-10 Dental Clinical Catalog & Matching Engine", () => {
 				"K12", "K13", "K14",
 			];
 			for (const r of expectedRubrics) {
-				const label = DENTAL_ICD10_RUBRIC_MAP[r];
-				assert.strictEqual(typeof label, "string", `Rubric ${r} must be string in DENTAL_ICD10_RUBRIC_MAP`);
-				assert.ok(label.length > 0, `Rubric ${r} must be non-empty`);
+				const meta = DENTAL_ICD10_RUBRIC_MAP[r];
+				assert.ok(meta && typeof meta === "object", `Rubric ${r} must be a metadata object in DENTAL_ICD10_RUBRIC_MAP`);
+				assert.strictEqual(meta.rubric, r, `Rubric ${r} meta.rubric must match key`);
+				assert.ok(typeof meta.titleRu === "string" && meta.titleRu.length > 0, `Rubric ${r} titleRu must be non-empty string`);
+				assert.ok(typeof meta.shortTitle === "string" && meta.shortTitle.length > 0, `Rubric ${r} shortTitle must be non-empty string`);
+				assert.strictEqual(typeof meta.requiresTooth, "boolean", `Rubric ${r} requiresTooth must be boolean`);
+				assert.ok(typeof meta.defaultSpecialty === "string" && meta.defaultSpecialty.length > 0, `Rubric ${r} defaultSpecialty must be non-empty`);
+				assert.ok(typeof meta.description === "string" && meta.description.length > 0, `Rubric ${r} description must be non-empty`);
 			}
 			assert.strictEqual(DENTAL_ICD10_RUBRIC_MAP["Z99"], undefined);
 		});

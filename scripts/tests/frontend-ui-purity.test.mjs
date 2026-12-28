@@ -19,6 +19,7 @@ import {
 	EXTENDED_HARDCODED_BRAND_UI_RE,
 	scanApiDtoZeroFallbackMissingField,
 	scanCockpitPatientPropMismatch,
+	scanCssNavAnimationBoth,
 	scanCssTealDarkTextWithoutDarkOverride,
 	scanCssUiPurity,
 	scanDarkWatermarkOverrideCss,
@@ -1663,4 +1664,27 @@ test("Guard-Hardener V21: EXTENDED_HARDCODED_BRAND_UI_RE & check-i18n catch ZrO2
 	for (const ok of ["Диоксид циркония", "потокAirFlow", "ZrO2X", "мойVicryl", "lease.maxOfflineReceipts"]) {
 		assert.equal(i18nBrandRule.regex.test(ok), false, `check-i18n must NOT catch "${ok}"`);
 	}
+});
+
+test("Guard-Hardener V22: scanCssNavAnimationBoth catches both/backwards on .nav-item/.sidebar/[role=navigation] incl. nested @media with 0 FP on forwards/comments/non-nav", () => {
+	const badCss = `
+		.nav-item { animation: fade-up 0.2s both; }
+		@media (min-width: 768px) {
+			.sidebar { animation-fill-mode: backwards; }
+		}
+		[role="navigation"] a { animation: slide-in 150ms ease both; }
+	`;
+	const hits = scanCssNavAnimationBoth("apps/web/src/styles/modules/bad-nav.css", badCss);
+	assert.equal(hits.length, 3, `Expected 3 css_nav_animation_both hits, got ${JSON.stringify(hits)}`);
+	assert.ok(hits.every((h) => h.rule === "css_nav_animation_both"));
+
+	const cleanCss = `
+		/* .nav-item { animation: fade-up 0.2s both; } */
+		.nav-item { animation: fade-up 0.2s forwards; }
+		.sidebar { transition: opacity 0.15s ease; }
+		.accordion-panel { animation: accordion-open 0.2s ease both; }
+		[role="navigation"] { animation-fill-mode: none; }
+	`;
+	assert.deepEqual(scanCssNavAnimationBoth("apps/web/src/styles/modules/clean-nav.css", cleanCss), []);
+	assert.deepEqual(scanCssNavAnimationBoth("apps/web/src/styles/__tests__/bad-nav.test.css", badCss), []);
 });

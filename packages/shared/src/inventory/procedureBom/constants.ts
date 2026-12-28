@@ -132,7 +132,7 @@ export const STANDARD_PROCEDURE_BOM_MAPS: Record<string, ProcedureBomMap> = {
 			},
 			{
 				sku: "MAT-SUTR-01",
-				nameRu: "Шовный материал полифиламентный рассасывающийся Vicryl 4-0 (Ethicon)",
+				nameRu: "Шовный материал полифиламентный рассасывающийся (полиглактин 4-0)",
 				category: "Хирургия",
 				standardQuantity: 1,
 				unitOfMeasure: "pcs",
@@ -160,7 +160,7 @@ export const STANDARD_PROCEDURE_BOM_MAPS: Record<string, ProcedureBomMap> = {
 		materials: [
 			{
 				sku: "MAT-IMPL-01",
-				nameRu: "Дентальный имплантат титановый SLA стерильный (Straumann/Osstem/Dentium)",
+				nameRu: "Дентальный имплантат титановый SLA стерильный",
 				category: "Имплантаты",
 				standardQuantity: 1,
 				unitOfMeasure: "pcs",
@@ -178,7 +178,7 @@ export const STANDARD_PROCEDURE_BOM_MAPS: Record<string, ProcedureBomMap> = {
 			},
 			{
 				sku: "MAT-SUTR-01",
-				nameRu: "Шовный материал Vicryl 4-0 с атравматической обратной режущей иглой",
+				nameRu: "Шовный материал рассасывающийся 4-0 с атравматической обратной режущей иглой",
 				category: "Хирургия",
 				standardQuantity: 1,
 				unitOfMeasure: "pcs",
@@ -206,7 +206,7 @@ export const STANDARD_PROCEDURE_BOM_MAPS: Record<string, ProcedureBomMap> = {
 		materials: [
 			{
 				sku: "MAT-POWD-01",
-				nameRu: "Порошок для воздушно-абразивной полировки AirFlow (саше 40г, Glycine/Erythritol)",
+				nameRu: "Порошок для воздушно-абразивной полировки (саше 40 г, глицин / эритритол)",
 				category: "Профгигиена",
 				standardQuantity: 1,
 				unitOfMeasure: "pack",
@@ -381,7 +381,7 @@ export const STANDARD_PROCEDURE_BOM_MAPS: Record<string, ProcedureBomMap> = {
 			},
 			{
 				sku: "MAT-SUTR-01",
-				nameRu: "Шовный материал монофиламентный PTFE / Vicryl 4-0 с атравматической иглой",
+				nameRu: "Шовный материал монофиламентный нерассасывающийся / рассасывающийся 4-0 с атравматической иглой",
 				category: "Хирургия",
 				standardQuantity: 1,
 				unitOfMeasure: "pcs",
@@ -474,7 +474,7 @@ export const STANDARD_PROCEDURE_BOM_MAPS: Record<string, ProcedureBomMap> = {
 		materials: [
 			{
 				sku: "MAT-GRAFT-01",
-				nameRu: "Костнозамещающий натуральный графт (Geistlich Bio-Oss гранулы 0.5г)",
+				nameRu: "Костнозамещающий натуральный графт (гранулы 0,5 г)",
 				category: "Остеопластика",
 				standardQuantity: 1,
 				unitOfMeasure: "pack",
@@ -483,7 +483,7 @@ export const STANDARD_PROCEDURE_BOM_MAPS: Record<string, ProcedureBomMap> = {
 			},
 			{
 				sku: "MAT-MEMB-01",
-				nameRu: "Коллагеновая резорбируемая барьерная мембрана (Geistlich Bio-Gide 25×25 мм)",
+				nameRu: "Коллагеновая резорбируемая барьерная мембрана (25×25 мм)",
 				category: "Остеопластика",
 				standardQuantity: 1,
 				unitOfMeasure: "pcs",
@@ -501,7 +501,7 @@ export const STANDARD_PROCEDURE_BOM_MAPS: Record<string, ProcedureBomMap> = {
 			},
 			{
 				sku: "MAT-PROL-01",
-				nameRu: "Шовный материал монофиламентный нерассасывающийся Prolene 5-0 (Ethicon)",
+				nameRu: "Шовный материал монофиламентный нерассасывающийся (полипропилен 5-0)",
 				category: "Хирургия",
 				standardQuantity: 1,
 				unitOfMeasure: "pcs",
@@ -529,7 +529,7 @@ export const STANDARD_PROCEDURE_BOM_MAPS: Record<string, ProcedureBomMap> = {
 		materials: [
 			{
 				sku: "MAT-GRAFT-01",
-				nameRu: "Костнозамещающий натуральный графт (Geistlich Bio-Oss гранулы 0.5г)",
+				nameRu: "Костнозамещающий натуральный графт (гранулы 0,5 г)",
 				category: "Остеопластика",
 				standardQuantity: 1,
 				unitOfMeasure: "pack",
@@ -538,7 +538,7 @@ export const STANDARD_PROCEDURE_BOM_MAPS: Record<string, ProcedureBomMap> = {
 			},
 			{
 				sku: "MAT-MEMB-01",
-				nameRu: "Коллагеновая резорбируемая барьерная мембрана (Geistlich Bio-Gide 25×25 мм)",
+				nameRu: "Коллагеновая резорбируемая барьерная мембрана (25×25 мм)",
 				category: "Остеопластика",
 				standardQuantity: 1,
 				unitOfMeasure: "pcs",
@@ -547,7 +547,7 @@ export const STANDARD_PROCEDURE_BOM_MAPS: Record<string, ProcedureBomMap> = {
 			},
 			{
 				sku: "MAT-SUTR-01",
-				nameRu: "Шовный материал рассасывающийся Vicryl 4-0 с атравматической иглой",
+				nameRu: "Шовный материал рассасывающийся 4-0 с атравматической иглой",
 				category: "Хирургия",
 				standardQuantity: 1,
 				unitOfMeasure: "pcs",

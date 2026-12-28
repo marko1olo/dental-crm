@@ -74,6 +74,7 @@ import {
 	isAllowlistedFullscreenStudioDialog,
 	scanApiDtoZeroFallbackMissingField,
 	scanCockpitPatientPropMismatch,
+	scanCssNavAnimationBoth,
 	scanCssTealDarkTextWithoutDarkOverride,
 	scanDarkWatermarkOverrideCss,
 	scanDeadTailwindRtlVariant,
@@ -4256,6 +4257,9 @@ const ROT058_RULE_META = {
 	// Guard-Hardener V20 AST Rules
 	web_tailwind_max_768_trap: { rule: "ANTI_BLIND_TAILWIND_MAX_768_TRAP", severity: "HIGH", gateKey: "UI_XRAY_LAYOUT" },
 	web_dead_tailwind_rtl_variant: { rule: "ANTI_BLIND_RTL_TRANSFORM_VARIANT", severity: "HIGH", gateKey: "UI_COPY_AND_BUTTON_PURITY" },
+	// Guard-Hardener V22 Rules
+	css_nav_animation_both: { rule: "ANTI_BLIND_CSS_NAV_ANIMATION_BOTH", severity: "CRITICAL", gateKey: "UI_XRAY_LAYOUT" },
+	case_collision_filename: { rule: "ANTI_BLIND_CASE_COLLISION_FILENAME", severity: "CRITICAL", gateKey: "DYNAMIC_IMPORTS" },
 };
 
 const FORBIDDEN_SIMULATOR_NEW_FILE_PATTERNS = [
@@ -4400,7 +4404,11 @@ export function checkRot058AstDiffGuards(diffText, io = {}) {
 			touchedShowcaseSync = true;
 		}
 
-		if (isDocOrScriptFile(file) || isTestFile(file)) continue;
+		const isExternalCyrillicScope =
+			!isTestFile(file) &&
+			/^(?:scripts|electron\/src|apps\/website|apps\/control-plane\/src|apps\/cloud-relay\/src)\//.test(file) &&
+			/\.(?:tsx?|jsx?|mjs|js|cjs)$/.test(file);
+		if ((isDocOrScriptFile(file) && !isExternalCyrillicScope) || isTestFile(file)) continue;
 
 		const addedLineNums = new Set();
 		const addedLines = [];
@@ -4428,6 +4436,9 @@ export function checkRot058AstDiffGuards(diffText, io = {}) {
 		const mapLine = (ln) => (isSynthetic ? (addedLines[Math.max(0, ln - 1)]?.lineNum ?? ln) : ln);
 
 		const rawFindings = [];
+		if (isExternalCyrillicScope) {
+			rawFindings.push(...scanCyrillicAsciiWordBoundary(file, scanText));
+		}
 		if (/\.(?:ts|js|mjs)$/.test(file) && (file.startsWith("apps/api/src/") || file.startsWith("packages/shared/src/"))) {
 			rawFindings.push(...scanApiRawMoneyDiv100(file, scanText));
 			rawFindings.push(...scanStrictRfc4122UuidRegex(file, scanText));
@@ -4530,10 +4541,13 @@ export function checkRot058AstDiffGuards(diffText, io = {}) {
 			);
 			rawFindings.push(...rot062CopyHits);
 		}
-		if (file.startsWith("apps/web/src/") && file.endsWith(".css")) {
-			rawFindings.push(...scanDarkWatermarkOverrideCss(file, scanText));
-			rawFindings.push(...scanCssTealDarkTextWithoutDarkOverride(file, scanText));
-			rawFindings.push(...scanMobileBreakpoint768TrapCss(file, scanText));
+		if ((file.startsWith("apps/web/src/") || file.startsWith("apps/website/src/")) && file.endsWith(".css")) {
+			rawFindings.push(...scanCssNavAnimationBoth(file, scanText));
+			if (file.startsWith("apps/web/src/")) {
+				rawFindings.push(...scanDarkWatermarkOverrideCss(file, scanText));
+				rawFindings.push(...scanCssTealDarkTextWithoutDarkOverride(file, scanText));
+				rawFindings.push(...scanMobileBreakpoint768TrapCss(file, scanText));
+			}
 		}
 		if ((file.startsWith("docs/") || file.startsWith("apps/website/src/")) && /\.(?:css|html)$/.test(file)) {
 			rawFindings.push(...scanMobileTableMinWidthCss(file, scanText));
@@ -5885,6 +5899,83 @@ export function checkOrphanProdModulesAndDuplicates(diffText, io = {}) {
 	return violations;
 }
 
+/**
+ * Guard-Hardener V22 (`case_collision_filename`):
+ * Fast O(N) Map check catching Linux/Docker case-colliding file paths (e.g. `Foo.ts` vs `foo.ts`
+ * in the same directory) across tracked/untracked project files plus newly added/renamed diff entries.
+ * Correctly handles intentional git case-only renames (`rename from` / `deleted file mode`).
+ */
+export function checkCaseCollisionFilenames(diffText = "", io = {}) {
+	const rootDir = path.resolve(io.rootDir ?? process.cwd());
+	let baseFiles = io.existingFiles;
+	if (!Array.isArray(baseFiles)) {
+		try {
+			const raw = execFileSync("git", ["ls-files", "--cached", "--others", "--exclude-standard", "-z"], {
+				cwd: rootDir,
+				encoding: "utf8",
+				maxBuffer: 64 * 1024 * 1024,
+			});
+			baseFiles = raw.split("\0").filter(Boolean);
+		} catch {
+			return [];
+		}
+	}
+
+	const live = new Set(baseFiles.map((f) => String(f).trim().replace(/\\/g, "/")).filter(Boolean));
+	const touched = new Set();
+	if (diffText) {
+		const chunks = diffText.split(/(?=^diff --git )/m).filter((c) => c.startsWith("diff --git "));
+		for (const chunk of chunks) {
+			const header = chunk.match(/^diff --git a\/(.+) b\/(.+)/);
+			if (!header) continue;
+			const oldPath = header[1].trim().replace(/\\/g, "/");
+			const newPath = header[2].trim().replace(/\\/g, "/");
+			const renameFrom = chunk.match(/^rename from (.+)$/m)?.[1]?.trim().replace(/\\/g, "/");
+			if (/^deleted file mode /m.test(chunk)) {
+				live.delete(oldPath);
+				live.delete(newPath);
+				continue;
+			}
+			if (renameFrom && renameFrom !== newPath) {
+				live.delete(renameFrom);
+			}
+			live.add(newPath);
+			touched.add(newPath);
+		}
+	}
+
+	const byLower = new Map();
+	for (const p of live) {
+		const key = p.toLowerCase();
+		const list = byLower.get(key);
+		if (list) list.push(p);
+		else byLower.set(key, [p]);
+	}
+
+	const violations = [];
+	for (const group of byLower.values()) {
+		if (group.length < 2) continue;
+		const sorted = [...group].sort();
+		const touchesDiff = io.checkAll === true || sorted.some((p) => touched.has(p));
+		if (!touchesDiff) continue;
+		const primary = sorted.find((p) => touched.has(p)) ?? sorted[0];
+		violations.push({
+			file: primary,
+			lineNum: 1,
+			pattern: {
+				rule: "ANTI_BLIND_CASE_COLLISION_FILENAME",
+				severity: "CRITICAL",
+				title: "Коллизия имён файлов по регистру (Linux/Docker bomb)",
+				message:
+					`Файлы совпадают после \`.toLowerCase()\`: ${sorted.join(" ↔ ")}. На Windows/macOS они сливаются, а на Linux/Docker сборка и git ломаются! Переименуй один из файлов в уникальное имя.`,
+				gateKey: "DYNAMIC_IMPORTS",
+			},
+			codeSnippet: sorted.join(" ↔ "),
+		});
+	}
+	return violations;
+}
+
 export function checkDirCssCollisionInDiff(diffText, rootDir = process.cwd()) {
 	const violations = [];
 	const chunks = diffText.split(/(?=^diff --git )/m).filter((c) => c.startsWith("diff --git "));
@@ -6584,6 +6675,10 @@ export function runSelfTest() {
 		["v20 web_tailwind_max_768_trap pos+neg", checkRot058AstDiffGuards(mkDiff("apps/web/src/components/X.tsx", ['export const X = () => <div className="max-[768px]:min-h-[44px]" />;']), noDiskIo).some((v) => v.pattern.rule === "ANTI_BLIND_TAILWIND_MAX_768_TRAP") && checkRot058AstDiffGuards(mkDiff("apps/web/src/components/X.tsx", ['export const X = () => <div className="max-[767.98px]:min-h-[44px] max-md:h-11" />;']), noDiskIo).length === 0],
 		["v20 web_dead_tailwind_rtl_variant pos+neg", checkRot058AstDiffGuards(mkDiff("apps/web/src/components/X.tsx", ['export const X = () => <span className="rtl:rotate-180" />;']), noDiskIo).some((v) => v.pattern.rule === "ANTI_BLIND_RTL_TRANSFORM_VARIANT") && checkRot058AstDiffGuards(mkDiff("apps/web/src/components/X.tsx", ['export const X = () => <span className="dente-rtl-mirror-icon rtl:space-x-reverse" />;']), noDiskIo).length === 0],
 		["v20 ZOD_BRAND_DEFAULT e-max pos + file.max/Sparkline neg", analyzeDiff(mkDiff("packages/shared/src/a.ts", ['material: z.string().default("Винир E-max"),']), { readFileText: () => null }).some((v) => v.pattern.rule === "ANTI_BLIND_ZOD_BRAND_DEFAULT") && analyzeDiff(mkDiff("packages/shared/src/a.ts", ['ext: z.string().default("file.max"),', 'chart: z.string().default("Sparkline"),']), { readFileText: () => null }).filter((v) => v.pattern.rule === "ANTI_BLIND_ZOD_BRAND_DEFAULT").length === 0],
+		// Guard-Hardener V22 self-test checks
+		["v22 css_nav_animation_both pos+neg", checkRot058AstDiffGuards(mkDiff("apps/web/src/styles/nav.css", ["@media (min-width: 768px) { .sidebar .nav-item { animation: fade-up 0.2s both; } }"]), noDiskIo).some((v) => v.pattern.rule === "ANTI_BLIND_CSS_NAV_ANIMATION_BOTH") && checkRot058AstDiffGuards(mkDiff("apps/web/src/styles/nav.css", [".sidebar .nav-item { animation: fade-up 0.2s forwards; }"]), noDiskIo).length === 0],
+		["v22 cyrillic_word_boundary scripts pos+neg", checkRot058AstDiffGuards(mkDiff("scripts/capture_sample.mjs", ["const re = /\\bГарантия\\b/i;"]), noDiskIo).some((v) => v.pattern.rule === "ANTI_BLIND_CYRILLIC_ASCII_WORD_BOUNDARY") && checkRot058AstDiffGuards(mkDiff("scripts/capture_sample.mjs", ["const re = /(?<![\\p{L}])Гарантия(?![\\p{L}])/iu;"]), noDiskIo).length === 0],
+		["v22 case_collision_filename pos+neg", checkCaseCollisionFilenames(mkDiff("apps/web/src/components/Foo.ts", ["export const x = 1;"]), { existingFiles: ["apps/web/src/components/foo.ts"] }).some((v) => v.pattern.rule === "ANTI_BLIND_CASE_COLLISION_FILENAME") && checkCaseCollisionFilenames(mkDiff("apps/web/src/components/Bar.ts", ["export const x = 1;"]), { existingFiles: ["apps/web/src/components/foo.ts"] }).length === 0],
 	];
 	const failed = checks.filter(([, ok]) => !ok);
 	if (failed.length > 0) {
@@ -6746,6 +6841,7 @@ export function runDiffSafetyAudit() {
 
 	const violations = [
 		...analyzeDiff(diffText),
+		...checkCaseCollisionFilenames(diffText),
 		...checkDirCssCollisionInDiff(diffText),
 		...checkBrokenStaticNamedImports(diffText),
 		...checkTestFilesAstRegression(diffText),

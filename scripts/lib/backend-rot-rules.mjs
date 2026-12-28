@@ -2320,11 +2320,17 @@ function regexBodyHasCyrillicAsciiWordBoundary(pattern) {
 	return false;
 }
 
+const CYRILLIC_BOUNDARY_SCOPE_RE =
+	/^(?:apps\/api\/src\/|packages\/shared\/src\/|apps\/web\/src\/|apps\/website\/|apps\/control-plane\/src\/|apps\/cloud-relay\/src\/|electron\/src\/|scripts\/)/;
+const CYRILLIC_BOUNDARY_DETECTOR_EXEMPT_RE =
+	/^scripts\/(?:check-[^/]+|lib\/(?:backend-rot-rules|ui-purity-rules|code-health-ast))\.mjs$/;
+
 export function scanCyrillicAsciiWordBoundary(filePath, content) {
 	const norm = filePath.replace(/\\/g, "/");
 	if (
-		!(norm.startsWith("apps/api/src/") || norm.startsWith("packages/shared/src/") || norm.startsWith("apps/web/src/")) ||
-		!/\.(?:tsx?|jsx?|mjs|js)$/.test(norm) ||
+		!CYRILLIC_BOUNDARY_SCOPE_RE.test(norm) ||
+		CYRILLIC_BOUNDARY_DETECTOR_EXEMPT_RE.test(norm) ||
+		!/\.(?:tsx?|jsx?|mjs|js|cjs)$/.test(norm) ||
 		/\.(?:test|spec)\.[cm]?[jt]sx?$/.test(norm) ||
 		/\/(?:__tests__|tests)\//.test(norm) ||
 		!content.includes("\\b") ||
@@ -2332,7 +2338,13 @@ export function scanCyrillicAsciiWordBoundary(filePath, content) {
 	) {
 		return [];
 	}
-	const kind = norm.endsWith(".tsx") ? ts.ScriptKind.TSX : norm.endsWith(".jsx") ? ts.ScriptKind.JSX : ts.ScriptKind.TS;
+	const kind = norm.endsWith(".tsx")
+		? ts.ScriptKind.TSX
+		: norm.endsWith(".jsx")
+			? ts.ScriptKind.JSX
+			: /\.(?:mjs|cjs|js)$/.test(norm)
+				? ts.ScriptKind.JS
+				: ts.ScriptKind.TS;
 	const sf = ts.createSourceFile(norm, content, ts.ScriptTarget.Latest, true, kind);
 	const findings = [];
 	const lineOf = (pos) => sf.getLineAndCharacterOfPosition(pos).line + 1;

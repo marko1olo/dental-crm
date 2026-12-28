@@ -46,7 +46,7 @@ export const EXECUTIVE_DEPARTMENT_DEFINITIONS: readonly ExecutiveDepartmentDefin
 		shortTitleRu: "Ортопедия",
 		defaultShareTargetPercent: 28,
 		accentColor: "var(--accent, #6366f1)",
-		description: "Коронки из диоксида циркония, керамические виниры E.max, мостовидные и бюгельные протезы",
+		description: "Коронки из диоксида циркония, керамические виниры из дисиликата лития, мостовидные и бюгельные протезы",
 	},
 	{
 		key: "surgery_implantation",
@@ -62,7 +62,7 @@ export const EXECUTIVE_DEPARTMENT_DEFINITIONS: readonly ExecutiveDepartmentDefin
 		shortTitleRu: "Ортодонтия",
 		defaultShareTargetPercent: 12,
 		accentColor: "var(--warn-fg, #f59e0b)",
-		description: "Брекет-системы (Damon, самолигирующие), прозрачные элайнеры, детские пластинки и каппы",
+		description: "Брекет-системы (самолигирующие и лигатурные), прозрачные элайнеры, детские пластинки и каппы",
 	},
 	{
 		key: "pediatric",

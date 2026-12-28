@@ -461,8 +461,8 @@ async function runBuild(): Promise<void> {
 		/Сформировать\s+счёт/i,
 		/\bMPR\b/,
 		/откатыва(?:ет|ют)/i,
-		/\bИНН\s*[:№]?\s*\d{10,12}\b/i,
-		/\bОГРН(?:ИП)?\s*[:№]?\s*\d{13,15}\b/i,
+		/(?<![\p{L}\p{N}_])ИНН\s*[:№]?\s*\d{10,12}(?![\p{L}\p{N}_])/iu,
+		/(?<![\p{L}\p{N}_])ОГРН(?:ИП)?\s*[:№]?\s*\d{13,15}(?![\p{L}\p{N}_])/iu,
 	];
 	for (const htmlFile of htmlFilesForLinks) {
 		const relHtml = path.relative(DIST_DIR, htmlFile).replace(/\\/g, "/");

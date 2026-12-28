@@ -199,7 +199,7 @@ export function createDefaultImplantStagesPreset(
 			dueDateIso: start.toISOString(),
 			status: "pending",
 			servicesCount: 3,
-			notes: "Установка имплантатов системы Osstem/Straumann, синус-лифтинг, мембрана и костный графт.",
+			notes: "Установка титановых имплантатов, синус-лифтинг, мембрана и костный графт.",
 		},
 		{
 			id: "stage-implant-ortho-2",
@@ -212,7 +212,7 @@ export function createDefaultImplantStagesPreset(
 			dueDateIso: orthoDate.toISOString(),
 			status: "pending",
 			servicesCount: 4,
-			notes: "Индивидуальные титановые абатменты, цельноциркониевые коронки Prettau на винтовой фиксации.",
+			notes: "Индивидуальные титановые абатменты, цельноциркониевые коронки на винтовой фиксации.",
 		},
 	];
 }

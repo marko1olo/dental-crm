@@ -42,7 +42,7 @@ const REG_CODE_UI_RE = /(?:043\/у|804н|54-ФЗ|257\/у)/i;
 const HARDCODED_BRAND_UI_RE = /(?:\bTS3S3510S\b|\bArticaini\b|\bD2\s*\(Misch\))/i;
 const CYRILLIC_AMPERSAND_RE = /[А-Яа-яЁё]+\s+&\s+[А-Яа-яЁё]+/;
 const BUTTON_ASCII_ARROW_RE = /(?:^|\s)(?:->|=>)(?:\s|$)|\s>\s/;
-const BROKEN_PLURAL_CONSENT_RE = /\b[02-9]\s+информированное\s+согласие\b/i;
+const BROKEN_PLURAL_CONSENT_RE = /(?<![\p{L}\p{N}_])[02-9]\s+информированное\s+согласие(?![\p{L}\p{N}_])/iu;
 const CARTOON_EMOJI_UI_RE = /[🚀🎉🔥🥳🤩💯🦄]/u;
 const RAW_ISO_DATE_JSX_RE = /\b(?:19\d{2}|20\d{2})-(?:0[1-9]|1[0-2])-(?:0[1-9]|[12]\d|3[01])\b/;
 
@@ -3784,7 +3784,7 @@ export function scanQrDarkMissingPreserveWhite(filePath, content) {
 		if (fileHintsQr || attrsHintQr(opening)) return true;
 		if (ts.isJsxElement(node)) {
 			const bodyTxt = node.children.map((ch) => ch.getText(sf)).join(" ");
-			if (/\b(?:QrCode|qrCodeSvg|fnsQrSvg|qrSvg|dialQr|qrDataUrl|QR-код)\b/i.test(bodyTxt)) return true;
+			if (/(?<![\p{L}\p{N}_])(?:QrCode|qrCodeSvg|fnsQrSvg|qrSvg|dialQr|qrDataUrl|QR-код)(?![\p{L}\p{N}_])/iu.test(bodyTxt)) return true;
 		}
 		let anc = node.parent;
 		for (let d = 0; d < 3 && anc; d++) {
@@ -4658,5 +4658,89 @@ export function scanDeadTailwindRtlVariant(filePath, content, preParsedSf = null
 			});
 		}
 	});
+	return findings;
+}
+
+const NAV_ANIMATION_SELECTOR_RE = /(?:\.nav-item\b|\.sidebar\b|\[role\s*=\s*['"]?navigation['"]?\])/i;
+const NAV_ANIMATION_FILL_RE = /animation(?:-fill-mode)?\s*:[^;]*\b(?:both|backwards)\b/i;
+
+/**
+ * Guard-Hardener V22 (`css_nav_animation_both`):
+ * Brace-aware CSS scanner preventing invisible sidebar navigation items (Sev-1 precedent `app-shell.css:40-64`).
+ * Catches `animation: ... (both|backwards)` and `animation-fill-mode: (both|backwards)` on
+ * `.nav-item`, `.sidebar`, and `[role="navigation"]` selectors, including inside nested `@media`/`@layer`/`@supports`.
+ * Ignores comments, non-nav selectors (e.g. `.accordion-panel`), `forwards`/`none`, and test files.
+ */
+export function scanCssNavAnimationBoth(filePath, content) {
+	const norm = String(filePath || "").replace(/\\/g, "/");
+	if (
+		!content ||
+		!norm.endsWith(".css") ||
+		MOBILE_BREAKPOINT_768_EXEMPT_PATH_RE.test(norm) ||
+		!/(?:both|backwards)/i.test(content) ||
+		!/(?:\.nav-item|\.sidebar|navigation)/i.test(content)
+	) {
+		return [];
+	}
+	const clean = stripCssCommentsPreserveNewlines(content);
+	const findings = [];
+	const lineAt = (idx) => clean.slice(0, idx).split("\n").length;
+
+	const stack = [];
+	let buf = "";
+	let bufStart = 0;
+	let inQuote = null;
+
+	for (let i = 0; i < clean.length; i++) {
+		const ch = clean[i];
+		if (inQuote) {
+			if (buf.length === 0) bufStart = i;
+			buf += ch;
+			if (ch === "\\" && i + 1 < clean.length) {
+				i++;
+				buf += clean[i];
+				continue;
+			}
+			if (ch === inQuote) inQuote = null;
+			continue;
+		}
+		if (ch === '"' || ch === "'") {
+			if (buf.length === 0) bufStart = i;
+			buf += ch;
+			inQuote = ch;
+			continue;
+		}
+		if (ch === "{") {
+			const header = buf.trim();
+			const headerLine = lineAt(bufStart + (buf.length - buf.trimStart().length));
+			stack.push({ header, headerLine, declStart: i + 1 });
+			buf = "";
+			bufStart = i + 1;
+		} else if (ch === "}") {
+			const frame = stack.pop();
+			if (frame && !frame.header.startsWith("@") && NAV_ANIMATION_SELECTOR_RE.test(frame.header)) {
+				const declText = buf;
+				const matchRe = new RegExp(NAV_ANIMATION_FILL_RE.source, "gi");
+				let m;
+				while ((m = matchRe.exec(declText)) !== null) {
+					const declLine = lineAt(frame.declStart + m.index);
+					findings.push({
+						rule: "css_nav_animation_both",
+						file: norm,
+						line: declLine,
+						element: frame.header.replace(/\s+/g, " ").slice(0, 80),
+						snippet: `${frame.header.replace(/\s+/g, " ").slice(0, 50)} { ${m[0].trim()} }`,
+						message:
+							"Sev-1 риск невидимой навигации: `animation-fill-mode: both|backwards` на `.nav-item`/`.sidebar`/`[role=\"navigation\"]` удерживает `opacity: 0` во время задержки (прецедент `app-shell.css:40-64`). Используй `forwards` или убери анимацию появления с навигации.",
+					});
+				}
+			}
+			buf = "";
+			bufStart = i + 1;
+		} else {
+			if (buf.length === 0) bufStart = i;
+			buf += ch;
+		}
+	}
 	return findings;
 }

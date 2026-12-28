@@ -251,7 +251,7 @@ export const orthopedicBundles: readonly ClinicalBundleDefinition[] = [
 	},
 	{
 		id: "crown_zirconia_turnkey",
-		title: "Коронка ZrO2 (диоксид циркония) (скан/слепок + коронка + примерка + фиксация)",
+		title: "Коронка из диоксида циркония (скан/слепок + коронка + примерка + фиксация)",
 		shortTitle: "Коронка из диоксида циркония",
 		description: "Безметалловое протезирование: цифровое 3D-сканирование, фрезерованный оксид циркония Multi-Layer и адгезивная фиксация.",
 		category: "orthopedics",
@@ -271,7 +271,7 @@ export const orthopedicBundles: readonly ClinicalBundleDefinition[] = [
 		badgeColor: "purple",
 		items: [
 			{ id: "intraoral_scan", serviceCode: "A02.07.010.001", code804n: "A02.07.010.001", name: "Препарирование и цифровое 3D-сканирование", category: "Ортопедия", defaultPriceRub: 4500, defaultPriceKopecks: 450000, priceRub: 4500, unitPriceRub: 4500, materials: "Интраоральный 3D-сканер, ретракционный гель", clinicalRationale: "Цифровой слепок без рвотного рефлекса", optional: false, defaultSelected: true, hideInPatientPresentation: false },
-			{ id: "crown_zirconia", serviceCode: "A16.07.004.003", code804n: "A16.07.004.003", name: "Изготовление коронки из диоксида циркония (MultiLayer)", category: "Ортопедия", defaultPriceRub: 22000, defaultPriceKopecks: 2200000, priceRub: 22000, unitPriceRub: 22000, materials: "ZrO2 MultiLayer 1200 МПа", clinicalRationale: "Высокая прочность и эстетика живого зуба", optional: false, defaultSelected: true, hideInPatientPresentation: false },
+			{ id: "crown_zirconia", serviceCode: "A16.07.004.003", code804n: "A16.07.004.003", name: "Изготовление коронки из диоксида циркония (многослойный)", category: "Ортопедия", defaultPriceRub: 22000, defaultPriceKopecks: 2200000, priceRub: 22000, unitPriceRub: 22000, materials: "Диоксид циркония многослойный 1200 МПа", clinicalRationale: "Высокая прочность и эстетика живого зуба", optional: false, defaultSelected: true, hideInPatientPresentation: false },
 			{ id: "try_in_adjustment", serviceCode: "A16.07.004.004", code804n: "A16.07.004.004", name: "Примерка и окклюзионная юстировка в прикусе", category: "Ортопедия", defaultPriceRub: 1500, defaultPriceKopecks: 150000, priceRub: 1500, unitPriceRub: 1500, materials: "Артикуляционная бумага 40 мкм, полиры для керамики", clinicalRationale: "Балансировка окклюзионных контактов", optional: false, defaultSelected: true, hideInPatientPresentation: false },
 			{ id: "adhesive_fixation", serviceCode: "A16.07.004.005", code804n: "A16.07.004.005", name: "Адгезивная фиксация на композитный цемент", category: "Ортопедия", defaultPriceRub: 2500, defaultPriceKopecks: 250000, priceRub: 2500, unitPriceRub: 2500, materials: "Композитный цемент двойного отверждения, праймер циркония", clinicalRationale: "Химическая связь с дентином и цирконием", optional: false, defaultSelected: true, hideInPatientPresentation: false },
 		],

@@ -59,7 +59,7 @@ export const CLINICAL_CATEGORY_MAP: Readonly<Record<ClinicalPricelistCategory, C
 		id: "hygiene",
 		code: "HYGIENE",
 		titleRu: "Профгигиена",
-		descriptionRu: "Профессиональная гигиена полости рта, ультразвуковой скейлинг, Air-Flow, фторирование, отбеливание",
+		descriptionRu: "Профессиональная гигиена полости рта, ультразвуковой скейлинг, воздушно-абразивная чистка, фторирование, отбеливание",
 		defaultDurationMinutes: 60,
 	},
 	radiology: {
