@@ -8,6 +8,7 @@
  * Все вызовы идут из этого единственного канона.
  */
 
+import { isValidUuid } from "@dental/shared";
 import { showToast } from "../../components/GlobalToast";
 import { actionFailureToast } from "../../lib/panelStateText";
 import { getErrorStatus } from "../../lib/apiResponseHandler";
@@ -63,11 +64,7 @@ export function normalizeTelegramPublicHttpsUrlDraft(
 				`${fieldLabel}: ссылка должна вести на общую публичную страницу, без patient/visit/document/token в пути.`,
 			);
 		}
-		if (
-			/^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(
-				segment,
-			)
-		) {
+		if (segment.trim() === segment && isValidUuid(segment)) {
 			throw new Error(
 				`${fieldLabel}: уберите идентификатор пациента, визита или документа из пути.`,
 			);

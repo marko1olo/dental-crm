@@ -1,6 +1,7 @@
-import type {
-	SyncMutationEnvelope,
-	SyncMutationStatus,
+import {
+	isValidUuid,
+	type SyncMutationEnvelope,
+	type SyncMutationStatus,
 } from "@dental/shared";
 import { and, eq, sql } from "drizzle-orm";
 import type { TenantDb } from "../../../db/rls.js";
@@ -18,7 +19,9 @@ import { SyncClinicalHandlers } from "./syncClinicalHandlers.js";
 import { SyncQueueManager } from "./syncQueueManager.js";
 import type { EntityMutationHandlerResult } from "./types.js";
 
-const ENTITY_UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
+function isStrictUuid(value: unknown): value is string {
+	return typeof value === "string" && value.trim() === value && isValidUuid(value);
+}
 
 export { SyncAdministrativeHandlers } from "./syncAdministrativeHandlers.js";
 export { SyncClinicalHandlers } from "./syncClinicalHandlers.js";
@@ -163,17 +166,17 @@ export class SyncEntityHandlers {
 		mutation: SyncMutationEnvelope,
 		authorUserId?: string,
 	): Promise<EntityMutationHandlerResult> {
-		const isUuid = ENTITY_UUID_RE.test(mutation.entityId);
+		const isUuid = isStrictUuid(mutation.entityId);
 		const rawReason =
 			mutation.payload && typeof mutation.payload.reason === "string"
 				? mutation.payload.reason
 				: null;
 		const rawClinicId =
-			mutation.payload && typeof mutation.payload.clinicId === "string" && ENTITY_UUID_RE.test(mutation.payload.clinicId)
+			mutation.payload && typeof mutation.payload.clinicId === "string" && isStrictUuid(mutation.payload.clinicId)
 				? mutation.payload.clinicId
 				: null;
 		const validActorId =
-			authorUserId && ENTITY_UUID_RE.test(authorUserId) ? authorUserId : null;
+			authorUserId && isStrictUuid(authorUserId) ? authorUserId : null;
 		const now = new Date();
 
 		if (isUuid) {

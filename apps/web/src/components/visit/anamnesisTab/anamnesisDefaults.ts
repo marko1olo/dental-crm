@@ -6,6 +6,7 @@
  */
 
 import { parseSafetyProfileFromText } from "../../patients/safetyMath";
+import { extractPatientAllergiesText } from "./useAnamnesisAutosave";
 import type { PregnancyTrimester } from "./types";
 
 export const PHYSIOLOGICAL_NORM = {
@@ -35,9 +36,11 @@ export interface ExtractedSafetyProfile {
 }
 
 export interface PatientSafetyExtractInput {
-	allergies?: string | string[] | null | undefined;
+	allergies?: string | readonly string[] | null | undefined;
 	somaticNotes?: string | null | undefined;
 	concomitantDiseases?: string | null | undefined;
+	notes?: string | null | undefined;
+	medicalNotes?: string | null | undefined;
 }
 
 export function extractPatientSafetyDefaults(
@@ -49,29 +52,33 @@ export function extractPatientSafetyDefaults(
 
 	if (!activePat) return { allergies, risks };
 
-	const rawAllergies = activePat.allergies || "";
-	const allergyStr = Array.isArray(rawAllergies) ? rawAllergies.join(", ") : String(rawAllergies);
-	const fullText = `${allergyStr} ${activePat.somaticNotes || ""} ${activePat.concomitantDiseases || ""}`.trim();
+	const allergyText = extractPatientAllergiesText(activePat);
+	const somaticText = `${activePat.somaticNotes || ""} ${activePat.concomitantDiseases || ""}`.trim();
 
-	if (!fullText) return { allergies, risks };
+	if (!allergyText && !somaticText) return { allergies, risks };
 
-	const safety = parseSafetyProfileFromText(fullText);
-	if (safety.hasArticaineAllergy) allergies["Артикаин"] = "Крапивница / кожный зуд";
-	if (safety.hasLidocaineAllergy) allergies["Лидокаин"] = "Крапивница / кожный зуд";
-	if (safety.hasMepivacaineAllergy) allergies["Мепивакаин"] = "Местная гиперемия";
-	if (safety.hasPenicillinAllergy) allergies["Пенициллиновый ряд"] = "Крапивница / кожный зуд";
-	if (safety.hasLatexAllergy) allergies["Латекс"] = "Местная гиперемия";
-	if (safety.hasIodineAllergy) allergies["Йод / Йодоформ"] = "Местная гиперемия";
-	if (safety.hasNsaidAllergy) allergies["НПВП / Аспирин"] = "Бронхоспазм / удушье";
+	const allergySafety = allergyText ? parseSafetyProfileFromText(allergyText) : null;
+	if (allergySafety) {
+		if (allergySafety.hasArticaineAllergy) allergies["Артикаин"] = "Крапивница / кожный зуд";
+		if (allergySafety.hasLidocaineAllergy) allergies["Лидокаин"] = "Крапивница / кожный зуд";
+		if (allergySafety.hasMepivacaineAllergy) allergies["Мепивакаин"] = "Местная гиперемия";
+		if (allergySafety.hasPenicillinAllergy) allergies["Пенициллиновый ряд"] = "Крапивница / кожный зуд";
+		if (allergySafety.hasLatexAllergy) allergies["Латекс"] = "Местная гиперемия";
+		if (allergySafety.hasIodineAllergy) allergies["Йод / Йодоформ"] = "Местная гиперемия";
+		if (allergySafety.hasNsaidAllergy) allergies["НПВП / Аспирин"] = "Бронхоспазм / удушье";
+	}
 
-	if (safety.hasPacemakerExs) risks.push("Кардиостимулятор (ЭКС / ИКД)");
-	if (safety.hasHypertension) risks.push("Гипертоническая болезнь / ИБС");
-	if (safety.hasDiabetesMellitus) risks.push("Сахарный диабет");
-	if (safety.takesAnticoagulants) risks.push("Приём антикоагулянтов");
-	if (safety.takesBisphosphonates) risks.push("Приём бисфосфонатов");
-	if (safety.pregnancyTrimester && (safety.pregnancyTrimester as string) !== "none") {
-		risks.push("Беременность / Лактация");
-		pregnancyTrimester = safety.pregnancyTrimester as PregnancyTrimester;
+	const safety = somaticText ? parseSafetyProfileFromText(somaticText) : null;
+	if (safety) {
+		if (safety.hasPacemakerExs) risks.push("Кардиостимулятор (ЭКС / ИКД)");
+		if (safety.hasHypertension) risks.push("Гипертоническая болезнь / ИБС");
+		if (safety.hasDiabetesMellitus) risks.push("Сахарный диабет");
+		if (safety.takesAnticoagulants) risks.push("Приём антикоагулянтов");
+		if (safety.takesBisphosphonates) risks.push("Приём бисфосфонатов");
+		if (safety.pregnancyTrimester && (safety.pregnancyTrimester as string) !== "none") {
+			risks.push("Беременность / Лактация");
+			pregnancyTrimester = safety.pregnancyTrimester as PregnancyTrimester;
+		}
 	}
 
 	return { allergies, risks, pregnancyTrimester };

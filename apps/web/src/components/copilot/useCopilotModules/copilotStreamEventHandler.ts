@@ -6,6 +6,7 @@
  * - Dispatches thinking, tokens, tool results, and HITL confirmations.
  */
 
+import { isValidUuid } from "@dental/shared";
 import { showToast } from "../../GlobalToast";
 import { useCopilotStore } from "../../../store/copilotStore";
 import { isPlainRecord, readOptionalStringProp } from "../../../utils/typeGuards";
@@ -683,9 +684,8 @@ export function createStreamEventHandler(params: StreamEventHandlerParams) {
     } else if (event === "done" || event === "finish") {
       if (
         typeof data.undoBatchId === "string" &&
-        /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(
-          data.undoBatchId,
-        )
+        data.undoBatchId.trim() === data.undoBatchId &&
+        isValidUuid(data.undoBatchId)
       ) {
         useCopilotStore.getState().registerUndoBatch({
           undoBatchId: data.undoBatchId,

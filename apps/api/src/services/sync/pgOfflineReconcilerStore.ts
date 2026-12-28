@@ -9,6 +9,7 @@
 import {
 	generateUuidV7,
 	isValidFdiToothNumber,
+	isValidUuid,
 	type MergedPatientClinicalSafety,
 	type MergedVisitDiary,
 	type MutableToothChartSnapshot,
@@ -41,10 +42,8 @@ import type {
 } from "./offlineMergeReconcilerService.js";
 import { SyncQueueManager } from "./syncGateway/syncQueueManager.js";
 
-const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
-
 function isUuid(value: unknown): value is string {
-	return typeof value === "string" && UUID_RE.test(value.trim());
+	return typeof value === "string" && value.trim() === value && isValidUuid(value);
 }
 
 function readString(record: Record<string, unknown>, key: string): string | undefined {

@@ -23,8 +23,6 @@ import { normalizeWhatsappRecipient } from "../../whatsappTransport.js";
 
 const ORG_A = "11111111-1111-4111-8111-111111111111";
 const ORG_B = "22222222-2222-4222-8222-222222222222";
-const UUID_REGEX =
-	/^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
 
 interface MockWsClient {
 	readyState: number;
@@ -194,6 +192,7 @@ describe("Telephony & Communications Audit Suite", () => {
 		it("validates organization UUID format on incoming Asterisk events", () => {
 			assert.strictEqual(isValidUuid(ORG_A), true);
 			assert.strictEqual(isValidUuid(ORG_B), true);
+			assert.strictEqual(isValidUuid("01a00000-0000-0000-0000-000000000000"), true);
 			assert.strictEqual(isValidUuid("not-a-valid-uuid"), false);
 			assert.strictEqual(isValidUuid("../../../etc/passwd"), false);
 			assert.strictEqual(isValidUuid("11111111-1111-4111-8111-11111111111Z"), false);

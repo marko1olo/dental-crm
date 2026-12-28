@@ -1,4 +1,5 @@
 import { useCallback, useRef } from "react";
+import { isValidUuid as isPgUuid } from "@dental/shared";
 import { generateUuidV7 } from "@dental/shared/sync/hashing";
 import { clientLogger } from "../../../services/logging/clientLogger";
 import { showToast } from "../../GlobalToast";
@@ -369,7 +370,10 @@ export function useCopilotActions({
 			setBusy(true);
 			setPhase("working");
 
-			const isValidUuid = typeof conversationId === "string" && /^[0-9a-f]{8}-[0-9a-f]{4}-[1-7][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(conversationId);
+			const isValidUuid =
+				typeof conversationId === "string" &&
+				conversationId.trim() === conversationId &&
+				isPgUuid(conversationId);
 			const sessId = isValidUuid ? conversationId : generateUuidV7();
 			if (!isValidUuid) setConversationId(sessId);
 
@@ -443,7 +447,7 @@ export function useCopilotActions({
 				...(modifiedArgs || {}),
 			};
 
-			const sessId = (conversationId && /^[0-9a-f]{8}-[0-9a-f]{4}-[1-7][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(conversationId))
+			const sessId = (conversationId && conversationId.trim() === conversationId && isPgUuid(conversationId))
 				? conversationId
 				: generateUuidV7();
 

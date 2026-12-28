@@ -401,6 +401,9 @@ export class KioskManager {
 
 	public destroy(): void {
 		this.isDestroyed = true;
+		if (globalKioskManagerInstance === this) {
+			globalKioskManagerInstance = null;
+		}
 		this.lifecycleEpoch += 1;
 		if (typeof window !== "undefined") {
 			const kioskWin: Window & { __DENTE_KIOSK_ACTIVE__?: boolean } = window;

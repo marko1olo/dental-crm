@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
-import { createKioskManager } from "../kioskMode";
+import { createKioskManager, getGlobalKioskManager } from "../kioskMode";
 
 describe("KioskManager lifecycle safety (08Y-3)", () => {
 	it("detaches prior listeners on repeated enable() and releases stale WakeLock after destroy()", async () => {
@@ -74,5 +74,36 @@ describe("KioskManager lifecycle safety (08Y-3)", () => {
 			if (originalNavigator) Object.defineProperty(globalThis, "navigator", originalNavigator);
 			else Reflect.deleteProperty(globalThis, "navigator");
 		}
+	});
+
+	it("resets global singleton on destroy() so next getGlobalKioskManager() is live while keeping local instances destroyed", async () => {
+		const firstGlobal = getGlobalKioskManager({ enableWakeLock: false, inactivityTimeoutSeconds: 0 });
+		const localInstance = createKioskManager({ enableWakeLock: false, inactivityTimeoutSeconds: 0 });
+
+		// Destroying a local instance must NOT reset or damage the global singleton
+		localInstance.destroy();
+		const localEnableAfterDestroy = await localInstance.enable();
+		assert.equal(localEnableAfterDestroy.success, false);
+		assert.equal(
+			getGlobalKioskManager(),
+			firstGlobal,
+			"Destroying a local KioskManager must not clear the global singleton",
+		);
+
+		// Destroying the global singleton keeps the old ref destroyed, yet yields a fresh live singleton next time
+		firstGlobal.destroy();
+		const oldGlobalEnable = await firstGlobal.enable();
+		assert.equal(oldGlobalEnable.success, false);
+
+		const recreatedGlobal = getGlobalKioskManager({ enableWakeLock: false, inactivityTimeoutSeconds: 0 });
+		assert.notEqual(
+			recreatedGlobal,
+			firstGlobal,
+			"getGlobalKioskManager() must create a new instance after destroy()",
+		);
+		const recreatedEnable = await recreatedGlobal.enable();
+		assert.equal(recreatedEnable.success, true);
+		assert.equal(recreatedGlobal.getState().isActive, true);
+		recreatedGlobal.destroy();
 	});
 });

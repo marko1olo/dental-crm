@@ -21,6 +21,7 @@ import { fetchWithHandling } from "../../../utils/networkUtils";
 import { useOfflineStore } from "../../../store/offlineStore";
 import {
 	generateUuidV7,
+	isValidUuid,
 	type AutoVisitBomDeductionResult,
 	type Dashboard,
 } from "@dental/shared";
@@ -110,7 +111,7 @@ export interface VisitPostCompletionContext {
 }
 
 const isUuid = (id: string): boolean =>
-	/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(id);
+	id.trim() === id && isValidUuid(id);
 
 /**
  * 1. Списание расходных материалов BOM выполняется строго 1 раз на сервере

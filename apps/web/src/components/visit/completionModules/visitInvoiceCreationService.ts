@@ -1,4 +1,4 @@
-import { generateUuidV7 } from "@dental/shared";
+import { generateUuidV7, isValidUuid } from "@dental/shared";
 import { denteClinicalMutationHeaders } from "../../../lib/denteRequestHeaders";
 import { logger } from "../../../utils/logger";
 import { fetchWithHandling } from "../../../utils/networkUtils";
@@ -21,7 +21,7 @@ export interface CreatedVisitInvoiceResult {
 }
 
 const isUuid = (id: string | null | undefined): boolean =>
-	Boolean(id && /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(id));
+	typeof id === "string" && id.trim() === id && isValidUuid(id);
 
 /**
  * Создание реального счёта в PostgreSQL 18 через Fastify API (POST /api/invoices).

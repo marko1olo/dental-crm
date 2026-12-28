@@ -1,7 +1,7 @@
 import { type SQL, and, asc, eq, gt, gte, inArray, isNull, lte, or, sql } from "drizzle-orm";
 import type { AnyPgColumn } from "drizzle-orm/pg-core";
 import { z } from "zod";
-import { SERVER_TIME_HEADER, parseStrictInteger } from "@dental/shared";
+import { SERVER_TIME_HEADER, isValidUuid, parseStrictInteger } from "@dental/shared";
 import { BoundedTtlMap } from "../../../lib/boundedTtlMap.js";
 import { safeJsonStringify } from "../../../core/safeJson.js";
 import { type TenantDb, withTenantReadCtx } from "../../../db/rls.js";
@@ -164,7 +164,7 @@ function buildTupleKeysetWhere(
 	isInitialSync: boolean,
 ): SQL | undefined {
 	const tsExpr = sql`${tsColumn}`;
-	if (point && UUID_REGEX.test(point.id)) {
+	if (point && isStrictUuid(point.id)) {
 		const cursorTs = new Date(point.ts);
 		if (!Number.isNaN(cursorTs.getTime())) {
 			return or(
@@ -183,7 +183,7 @@ function buildIdKeysetWhere(
 	idColumn: AnyPgColumn,
 	point: StreamIdKeysetPoint | undefined,
 ): SQL | undefined {
-	if (point && UUID_REGEX.test(point.id)) {
+	if (point && isStrictUuid(point.id)) {
 		return gt(idColumn, point.id);
 	}
 	return undefined;
@@ -221,11 +221,14 @@ function extractLastIdPoint(
 	return { id: last.id };
 }
 
-const UUID_REGEX = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
+function isStrictUuid(value: unknown): value is string {
+	return typeof value === "string" && value.trim() === value && isValidUuid(value);
+}
+
 function filterValidUuids(ids: Iterable<string>): string[] {
 	const out: string[] = [];
 	for (const id of ids) {
-		if (UUID_REGEX.test(id)) out.push(id);
+		if (isStrictUuid(id)) out.push(id);
 	}
 	return out;
 }

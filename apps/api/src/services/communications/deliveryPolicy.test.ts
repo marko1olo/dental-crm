@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
 import test, { describe } from "node:test";
+import { DEFAULT_CLINIC_TIMEZONE } from "@dental/shared";
 import {
 	computeRetryDelaySeconds,
 	decideAfterFailure,
@@ -54,10 +55,14 @@ describe("deliveryPolicy - minuteOfDayInTimeZone", () => {
 		assert.equal(result, 21 * 60 + 45);
 	});
 
-	test("falls back to UTC for an invalid timezone without throwing", () => {
-		const date = new Date(Date.UTC(2023, 0, 1, 14, 30)); // 14:30 UTC
+	test("falls back to DEFAULT_CLINIC_TIMEZONE (Europe/Moscow) for an invalid timezone without throwing", () => {
+		assert.equal(DEFAULT_CLINIC_TIMEZONE, "Europe/Moscow");
+		const date = new Date(Date.UTC(2023, 0, 1, 14, 30)); // 14:30 UTC -> 17:30 Europe/Moscow
 		const result = minuteOfDayInTimeZone(date, "Invalid/Timezone");
-		assert.equal(result, 14 * 60 + 30); // Should match UTC result
+		assert.equal(result, 17 * 60 + 30);
+		assert.equal(minuteOfDayInTimeZone(date, ""), 17 * 60 + 30);
+		assert.equal(minuteOfDayInTimeZone(date, "+05:00"), 17 * 60 + 30);
+		assert.equal(minuteOfDayInTimeZone(date, "UTC"), 14 * 60 + 30);
 	});
 
 	test("время считается в часовом поясе клиники, а не сервера", () => {
@@ -93,9 +98,23 @@ describe("deliveryPolicy - minuteOfDayInTimeZone", () => {
 		assert.equal(minuteOfDayInTimeZone(midnight, "UTC"), 0); // 00:00 = 0 минут
 	});
 
-	test("неизвестный часовой пояс не роняет рассылку", () => {
+	test("неизвестный часовой пояс не роняет рассылку и откатывается на часовой пояс клиники по умолчанию", () => {
+		// 20:30 UTC = 23:30 в Europe/Moscow (тихие часы 21:00–09:00), а не 20:30 UTC.
 		const moment = new Date("2026-07-27T20:30:00Z");
-		assert.equal(minuteOfDayInTimeZone(moment, "Марс/Олимп"), 20 * 60 + 30);
+		assert.equal(minuteOfDayInTimeZone(moment, "Марс/Олимп"), 23 * 60 + 30);
+		const invalidSettings: QuietHoursSettings = {
+			...settings,
+			timezone: "Invalid/Zone",
+		};
+		const decision = decideQuietHours(moment, "service", invalidSettings);
+		assert.equal(decision.action, "defer");
+		if (decision.action === "defer") {
+			assert.equal(
+				decision.notBefore.getTime() - moment.getTime(),
+				(9 * 60 + 30) * 60_000,
+			);
+		}
+		assert.equal(decideQuietHours(moment, "marketing", invalidSettings).action, "suppress");
 	});
 });
 

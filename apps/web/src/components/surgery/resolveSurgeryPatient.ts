@@ -3,10 +3,11 @@
  * Ликвидация фейковых UUID и муляжей: опора на активный контекст врача (Мандаты 8e, 8n).
  */
 
+import { isValidUuid } from "@dental/shared";
 import { useAppStore } from "../../store/appStore";
 
 export const isUuid = (val: string | null | undefined): val is string =>
-	Boolean(val && /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(val));
+	typeof val === "string" && val.trim() === val && isValidUuid(val);
 
 export async function resolveEffectiveSurgeryPatientId(
 	patientId?: string,

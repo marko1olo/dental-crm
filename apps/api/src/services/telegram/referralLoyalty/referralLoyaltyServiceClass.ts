@@ -5,7 +5,7 @@
  * unified access to WebApp validation, referrals, family cards, NPS, and online booking.
  */
 
-import { escapeHtml } from "@dental/shared";
+import { escapeHtml, isValidUuid } from "@dental/shared";
 import { and, eq, sql } from "drizzle-orm";
 import { onTenantTxCommit, withTenantWriteCtx } from "../../../db/rls.js";
 import {
@@ -431,7 +431,7 @@ export class TelegramReferralLoyaltyService {
 
 			// Разрешаем лечащего врача (валидация UUID и поиск реального врача в организации)
 			let resolvedDoctorUserId: string | null = null;
-			const isUuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(booking.doctorId);
+			const isUuid = booking.doctorId.trim() === booking.doctorId && isValidUuid(booking.doctorId);
 			if (isUuid) {
 				const [foundDoc] = await tx
 					.select({ id: users.id })

@@ -3,14 +3,12 @@
  * Mandates: 8b (< 200 lines), 8bf (Single Door / SSOT Client), 8e (Autonomous ReAct), 8be (Zero any).
  */
 
+import { isValidUuid } from "@dental/shared";
 import { generateUuidV7 } from "@dental/shared/sync/hashing";
 import type { CopilotFocusedEntity } from "../../../store/copilotStoreTypes";
 import { denteClinicalMutationHeaders } from "../../../lib/denteRequestHeaders";
 import { resolveApiUrl } from "../../../lib/resolveApiUrl";
 import { readEventStream } from "../useCopilotModules/copilotStreamReader";
-
-export const UUID_V1_TO_V8_REGEX =
-  /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
 
 /**
  * Normalizes string to a clean lowercase UUID or undefined.
@@ -18,7 +16,7 @@ export const UUID_V1_TO_V8_REGEX =
 export function toCleanUuid(val?: string | null | undefined): string | undefined {
   if (!val || typeof val !== "string") return undefined;
   const trimmed = val.trim();
-  return UUID_V1_TO_V8_REGEX.test(trimmed) ? trimmed.toLowerCase() : undefined;
+  return isValidUuid(trimmed) ? trimmed.toLowerCase() : undefined;
 }
 
 /**

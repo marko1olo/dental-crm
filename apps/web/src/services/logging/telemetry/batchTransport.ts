@@ -9,6 +9,7 @@
  * 5. Регистрацию системного логгер-моста.
  */
 
+import { isValidUuid } from "@dental/shared";
 import {
 	CORRELATION_ID_HEADER,
 	generateCorrelationId,
@@ -149,10 +150,8 @@ export function backupStaffEventsToIndexedDb(events: StaffActionAuditEntry[]): v
 		});
 }
 
-const AUDIT_UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
-
 function isValidAuditUuid(value: unknown): value is string {
-	return typeof value === "string" && AUDIT_UUID_RE.test(value.trim());
+	return typeof value === "string" && isValidUuid(value);
 }
 
 /**

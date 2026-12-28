@@ -11,12 +11,24 @@
 
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
+import { generateUuidV7 } from "@dental/shared";
+import { and, eq } from "drizzle-orm";
 import Fastify from "fastify";
 import {
 	buildCompactStaticPrefix,
 	measurePrefixBudget,
 } from "../ai/harness/discovery/compactStaticPrefix.js";
-import { withTenantReadCtx } from "../db/rls.js";
+import { withTenantReadCtx, withTenantWriteCtx } from "../db/rls.js";
+import {
+	chairs,
+	clinics,
+	organizations,
+	patients,
+	toothStates,
+	treatmentItems,
+	treatmentPlans,
+	users,
+} from "../db/schema.js";
 import { SyncAdminRouteHandlers } from "../routes/sync/syncAdminRouteHandlers.js";
 import { uuidFromEnvConfig } from "../routes/telegram/telegramEnvUtils.js";
 import { normalizeTelegramPublicHttpsUrl } from "../routes/telegram/telegramUrlHelpers.js";
@@ -25,7 +37,15 @@ import {
 	resolveOrAutoCreatePatientForDicom,
 	unbindStudy,
 } from "../services/dicom/dicomPatientAutoBinder.js";
+import { PgOfflineReconcilerStore } from "../services/sync/pgOfflineReconcilerStore.js";
 import { SyncClinicalHandlers } from "../services/sync/syncGateway/syncClinicalHandlers.js";
+import { SyncEntityHandlers } from "../services/sync/syncGateway/syncEntityHandlers.js";
+import {
+	SyncStreamTransport,
+	encodeSyncPullCursor,
+} from "../services/sync/syncGateway/syncStreamTransport.js";
+import { TelegramReferralLoyaltyService } from "../services/telegram/referralLoyalty/referralLoyaltyServiceClass.js";
+import { fixtureUuid, purgeFixtureOrganizations } from "./support/fixtureOrganizations.js";
 
 const DETERMINISTIC_SEED_UUID = "01a00000-0000-0000-0000-000000000000";
 const RFC4122_V4_UUID = "550e8400-e29b-41d4-a716-446655440000";
@@ -213,6 +233,211 @@ describe("ROT-058 6G: PG18 Seed UUID Acceptance & Copy Purity", () => {
 				true,
 				`Prefix budget exceeded for ${mode}: ${JSON.stringify(budget)}`,
 			);
+		}
+	});
+
+	it("6. PgOfflineReconcilerStore, SyncEntityHandlers, SyncStreamTransport & bookAppointmentFromWebApp accept v0 seed-UUIDs and reject garbage/padded values", async () => {
+		const V0_ORG = fixtureUuid("rot058UuidAndCopyRegression6G", 1);
+		const V0_CLINIC = "01a00000-0000-0000-0000-000000f09902";
+		const V0_CHAIR = "01a00000-0000-0000-0000-000000f09903";
+		const V0_DOCTOR = "01a00000-0000-0000-0000-000000f09904";
+		const V0_PATIENT = "01a00000-0000-0000-0000-000000f09905";
+		const V0_DELETE_PATIENT = "01a00000-0000-0000-0000-000000f09906";
+		const V0_PLAN = "01a00000-0000-0000-0000-000000f09907";
+		const V0_ITEM = "01a00000-0000-0000-0000-000000f09908";
+		const V0_SUGGESTED_VISIT = "01a00000-0000-0000-0000-000000f09909";
+		const planTs = new Date("2026-12-20T09:00:00.000Z");
+
+		await purgeFixtureOrganizations([V0_ORG]);
+		try {
+			await withTenantWriteCtx(V0_ORG, async (tx) => {
+				await tx.insert(organizations).values({ id: V0_ORG, name: "V0 Seed UUID Test Org" });
+				await tx.insert(clinics).values({ id: V0_CLINIC, organizationId: V0_ORG, name: "Филиал V0" });
+				await tx.insert(chairs).values({ id: V0_CHAIR, organizationId: V0_ORG, clinicId: V0_CLINIC, name: "Кресло 1" });
+				await tx.insert(users).values({
+					id: V0_DOCTOR,
+					organizationId: V0_ORG,
+					fullName: "Врач Тестовый V0",
+					role: "doctor",
+					isActive: true,
+				});
+				await tx.insert(patients).values([
+					{ id: V0_PATIENT, organizationId: V0_ORG, fullName: "Пациент V0", status: "active" },
+					{ id: V0_DELETE_PATIENT, organizationId: V0_ORG, fullName: "Удаляемый V0", status: "active" },
+				]);
+				await tx.insert(toothStates).values({
+					organizationId: V0_ORG,
+					patientId: V0_PATIENT,
+					toothNumber: 36,
+					state: "caries",
+				});
+				await tx.insert(treatmentPlans).values({
+					id: V0_PLAN,
+					organizationId: V0_ORG,
+					patientId: V0_PATIENT,
+					name: "План V0",
+					title: "План V0",
+					status: "Draft",
+					createdAt: planTs,
+					updatedAt: planTs,
+				});
+				await tx.insert(treatmentItems).values({
+					id: V0_ITEM,
+					organizationId: V0_ORG,
+					patientId: V0_PATIENT,
+					treatmentPlanId: V0_PLAN,
+					title: "Позиция V0",
+					priceKopecks: 100_000n,
+					unitPriceKopecks: 100_000n,
+				});
+			});
+
+			// 6a. PgOfflineReconcilerStore
+			await withTenantWriteCtx(V0_ORG, async (tx) => {
+				const store = new PgOfflineReconcilerStore(tx, V0_DOCTOR);
+				const chart = await store.loadToothChart(V0_ORG, V0_PATIENT);
+				assert.equal(chart["36"]?.crown, "caries", "PgOfflineReconcilerStore must accept v0 seed-UUID");
+				assert.deepEqual(await store.loadToothChart(V0_ORG, ` ${V0_PATIENT} `), {});
+				assert.deepEqual(await store.loadToothChart(V0_ORG, GARBAGE_UUID), {});
+
+				const createdWithValidSuggested = await store.createEntity({
+					organizationId: V0_ORG,
+					entityKind: "visit",
+					suggestedEntityId: V0_SUGGESTED_VISIT,
+					payload: { patientId: V0_PATIENT },
+				});
+				assert.equal(createdWithValidSuggested.ok, true);
+				if (createdWithValidSuggested.ok) {
+					assert.equal(createdWithValidSuggested.entityId, V0_SUGGESTED_VISIT);
+				}
+
+				const createdWithPaddedSuggested = await store.createEntity({
+					organizationId: V0_ORG,
+					entityKind: "visit",
+					suggestedEntityId: ` ${V0_SUGGESTED_VISIT} `,
+					payload: { patientId: V0_PATIENT },
+				});
+				assert.equal(createdWithPaddedSuggested.ok, true);
+				if (createdWithPaddedSuggested.ok) {
+					assert.notEqual(createdWithPaddedSuggested.entityId.trim(), V0_SUGGESTED_VISIT);
+				}
+			});
+
+			// 6b. SyncEntityHandlers.handleDeleteMutation
+			await withTenantWriteCtx(V0_ORG, async (tx) => {
+				await SyncEntityHandlers.handleDeleteMutation(
+					tx,
+					V0_ORG,
+					{
+						mutationId: generateUuidV7(),
+						idempotencyKey: generateUuidV7(),
+						entityKind: "patient",
+						entityId: ` ${V0_DELETE_PATIENT} `,
+						action: "delete",
+						payload: {},
+						updatedAt: "2026-12-28T10:00:00.000Z",
+					},
+					` ${V0_DOCTOR} `,
+				);
+				const [stillActive] = await tx
+					.select({ status: patients.status })
+					.from(patients)
+					.where(and(eq(patients.organizationId, V0_ORG), eq(patients.id, V0_DELETE_PATIENT)));
+				assert.equal(stillActive?.status, "active", "Padded entityId must NOT trigger archive update");
+
+				await SyncEntityHandlers.handleDeleteMutation(
+					tx,
+					V0_ORG,
+					{
+						mutationId: generateUuidV7(),
+						idempotencyKey: generateUuidV7(),
+						entityKind: "patient",
+						entityId: V0_DELETE_PATIENT,
+						action: "delete",
+						payload: { reason: "test-v0-delete" },
+						updatedAt: "2026-12-28T10:01:00.000Z",
+					},
+					V0_DOCTOR,
+				);
+				const [archived] = await tx
+					.select({ status: patients.status })
+					.from(patients)
+					.where(and(eq(patients.organizationId, V0_ORG), eq(patients.id, V0_DELETE_PATIENT)));
+				assert.equal(archived?.status, "archived", "Valid v0 seed-UUID must archive patient");
+			});
+
+			// 6c. SyncStreamTransport keyset cursor UUID guard
+			const excludedCursor = encodeSyncPullCursor({
+				sinceIso: new Date(0).toISOString(),
+				treatmentPlans: { ts: planTs.toISOString(), id: V0_PLAN },
+				treatmentItems: { id: V0_ITEM },
+			});
+			const afterValidCursor = await SyncStreamTransport.pullChanges(V0_ORG, undefined, {
+				limit: 10,
+				cursor: excludedCursor,
+			});
+			assert.equal(
+				afterValidCursor.treatmentPlans.some((r) => (r as { id?: string }).id === V0_PLAN),
+				false,
+				"Valid v0 seed-UUID tuple cursor must exclude V0_PLAN",
+			);
+			assert.equal(
+				afterValidCursor.treatmentItems.some((r) => (r as { id?: string }).id === V0_ITEM),
+				false,
+				"Valid v0 seed-UUID id cursor must exclude V0_ITEM",
+			);
+
+			const badCursor = encodeSyncPullCursor({
+				sinceIso: new Date(0).toISOString(),
+				treatmentPlans: { ts: planTs.toISOString(), id: ` ${V0_PLAN} ` },
+				treatmentItems: { id: GARBAGE_UUID },
+			});
+			const afterBadCursor = await SyncStreamTransport.pullChanges(V0_ORG, undefined, {
+				limit: 10,
+				cursor: badCursor,
+			});
+			assert.equal(
+				afterBadCursor.treatmentPlans.some((r) => (r as { id?: string }).id === V0_PLAN),
+				true,
+				"Padded UUID cursor must be ignored safely without PG 22P02",
+			);
+			assert.equal(
+				afterBadCursor.treatmentItems.some((r) => (r as { id?: string }).id === V0_ITEM),
+				true,
+				"Garbage UUID cursor must be ignored safely without PG 22P02",
+			);
+
+			// 6d. TelegramReferralLoyaltyService.bookAppointmentFromWebApp
+			const garbageDocRes = await TelegramReferralLoyaltyService.bookAppointmentFromWebApp(
+				V0_ORG,
+				V0_PATIENT,
+				{ doctorId: GARBAGE_UUID, date: "2027-01-15", time: "10:00" },
+			);
+			assert.equal(garbageDocRes.success, false);
+			assert.equal(garbageDocRes.errorCode, "APPOINTMENT_DOCTOR_REQUIRED");
+
+			const paddedDocRes = await TelegramReferralLoyaltyService.bookAppointmentFromWebApp(
+				V0_ORG,
+				V0_PATIENT,
+				{ doctorId: ` ${V0_DOCTOR} `, date: "2027-01-15", time: "10:00" },
+			);
+			assert.equal(paddedDocRes.success, false);
+			assert.equal(paddedDocRes.errorCode, "APPOINTMENT_DOCTOR_REQUIRED");
+
+			const validDocRes = await TelegramReferralLoyaltyService.bookAppointmentFromWebApp(
+				V0_ORG,
+				V0_PATIENT,
+				{ doctorId: V0_DOCTOR, date: "2027-01-15", time: "10:00" },
+			);
+			assert.notEqual(
+				validDocRes.errorCode,
+				"APPOINTMENT_DOCTOR_REQUIRED",
+				"Valid v0 seed-UUID doctorId must pass UUID guard and resolve doctor in PG18",
+			);
+			assert.equal(validDocRes.success, true);
+			assert.ok(validDocRes.appointmentId.length > 0);
+		} finally {
+			await purgeFixtureOrganizations([V0_ORG]);
 		}
 	});
 });

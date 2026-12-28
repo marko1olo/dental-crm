@@ -12,7 +12,11 @@
  * тестом, а диспетчер остаётся тонким.
  */
 
-import { createApiLogger, safeLogError } from "../../observability/logger.js";
+import {
+	DEFAULT_CLINIC_TIMEZONE,
+	resolveValidIanaTimeZone,
+} from "@dental/shared";
+import { createApiLogger } from "../../observability/logger.js";
 import type {
 	CommunicationChannelCode,
 	CommunicationConsentScope,
@@ -33,24 +37,24 @@ const MINUTES_PER_DAY = 1440;
  * а сервер и клиника нередко в разных зонах.
  */
 export function minuteOfDayInTimeZone(date: Date, timeZone: string): number {
-	let parts: Intl.DateTimeFormatPart[];
-	try {
-		parts = new Intl.DateTimeFormat("en-GB", {
-			timeZone,
-			hour: "2-digit",
-			minute: "2-digit",
-			hour12: false,
-		}).formatToParts(date);
-	} catch (err: unknown) {
-		// Неизвестный пояс в настройках не должен останавливать рассылку.
-		logger.debug({ err: safeLogError(err), timeZone }, "Invalid quiet-hours timeZone, falling back to UTC");
-		parts = new Intl.DateTimeFormat("en-GB", {
-			timeZone: "UTC",
-			hour: "2-digit",
-			minute: "2-digit",
-			hour12: false,
-		}).formatToParts(date);
+	const trimmedZone = typeof timeZone === "string" ? timeZone.trim() : "";
+	const resolvedTimeZone = resolveValidIanaTimeZone(
+		trimmedZone,
+		DEFAULT_CLINIC_TIMEZONE,
+	);
+	if (resolvedTimeZone !== trimmedZone) {
+		// Неизвестный пояс в настройках не должен останавливать рассылку и сдвигать тихие часы на UTC.
+		logger.debug(
+			{ timeZone, fallbackTimeZone: DEFAULT_CLINIC_TIMEZONE },
+			"Invalid quiet-hours timeZone, falling back to DEFAULT_CLINIC_TIMEZONE",
+		);
 	}
+	const parts = new Intl.DateTimeFormat("en-GB", {
+		timeZone: resolvedTimeZone,
+		hour: "2-digit",
+		minute: "2-digit",
+		hour12: false,
+	}).formatToParts(date);
 
 	const hour = Number.parseInt(
 		parts.find((part) => part.type === "hour")?.value ?? "0",

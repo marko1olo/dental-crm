@@ -13,7 +13,7 @@
  */
 
 import { useCallback, useRef, useState } from "react";
-import { formatKopecksToRub, generateUuidV7 } from "@dental/shared";
+import { formatKopecksToRub, generateUuidV7, isValidUuid } from "@dental/shared";
 import {
 	completeClinicalVisitAndAssembleEstimate,
 	type ClinicalEstimateItem,
@@ -73,7 +73,8 @@ export interface UseVisitCompletionReturn {
 
 const isUuid = (val: unknown): val is string =>
 	typeof val === "string" &&
-	/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(val);
+	val.trim() === val &&
+	isValidUuid(val);
 
 export function useVisitCompletion(options?: UseVisitCompletionOptions): UseVisitCompletionReturn {
 	const [isCompleting, setIsCompleting] = useState<boolean>(false);

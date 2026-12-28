@@ -1,3 +1,4 @@
+import { isValidUuid } from "@dental/shared";
 import { showToast } from "../../../GlobalToast";
 import {
 	printSurgicalOperationProtocol,
@@ -45,7 +46,7 @@ export interface ApplyToVisitDiaryOptions {
 	readonly idempotencyKey?: string | undefined;
 }
 
-const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
+const isStrictUuid = (val: string): boolean => val.trim() === val && isValidUuid(val);
 const inFlightOrRegisteredInstallations = new Set<string>();
 
 export function getSurgeryInstallationIdempotencyKey(
@@ -192,7 +193,7 @@ export function executeApplyToVisitDiary(
 	}
 
 	// Клиническая цепочка данных (Мандат 8e / 8bi): регистрация имплантата только при реально заполненных параметрах
-	if (options?.isImplant && options.patientId && UUID_RE.test(options.patientId)) {
+	if (options?.isImplant && options.patientId && isStrictUuid(options.patientId)) {
 		if (options.effectiveTooth === undefined) {
 			showToast("Протокол внесён в карту. Укажите номер зуба, чтобы зарегистрировать имплантат.", "warning", 4000);
 			return;
@@ -317,7 +318,7 @@ export async function executeQuickDeduct(params: ExecuteQuickDeductParams): Prom
 			isImplant &&
 			params.effectiveTooth !== null &&
 			params.patientId &&
-			UUID_RE.test(params.patientId)
+			isStrictUuid(params.patientId)
 		) {
 			const verifiedPayload = buildVerifiedImplantPayload({
 				patientId: params.patientId,

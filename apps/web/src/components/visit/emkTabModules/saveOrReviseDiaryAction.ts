@@ -5,6 +5,7 @@
  * Автономия врача («Исправленному верить», Мандаты 8e, 8n).
  */
 
+import { isValidUuid } from "@dental/shared";
 import { denteQueryClient } from "../../../lib/queryClient";
 import { showToast } from "../../GlobalToast";
 import { clientLogger } from "../../../services/logging/clientLogger";
@@ -26,7 +27,8 @@ export interface SaveOrReviseDiaryParams {
 
 const isUuid = (val: unknown): val is string =>
 	typeof val === "string" &&
-	/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(val);
+	val.trim() === val &&
+	isValidUuid(val);
 
 export async function executeSaveOrReviseDiary(
 	params: SaveOrReviseDiaryParams,

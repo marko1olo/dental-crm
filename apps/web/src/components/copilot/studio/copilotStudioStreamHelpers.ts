@@ -3,6 +3,7 @@
  * event dispatching for CopilotStudioModal (Mandates 8b, 8be, 8zq).
  */
 
+import { isValidUuid } from "@dental/shared";
 import { showToast } from "../../GlobalToast";
 import { useCopilotStore, type CopilotUndoBatchRecord, type ToolExecutionLog } from "../../../store/copilotStore";
 import {
@@ -200,7 +201,9 @@ function isClinicalProtocolProposalTool(
   return false;
 }
 
-const UUID_REGEX = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
+function isStrictUuid(val: string): boolean {
+  return val.trim() === val && isValidUuid(val);
+}
 
 export function processCopilotSseEvent(params: {
   event: string;
@@ -237,20 +240,20 @@ export function processCopilotSseEvent(params: {
   } = params;
   const evType = typeof data.type === "string" ? data.type : event;
   syncCacheTelemetryFromEvent(evType, data);
-  if (typeof data.sessionId === "string" && UUID_REGEX.test(data.sessionId)) {
+  if (typeof data.sessionId === "string" && isStrictUuid(data.sessionId)) {
     state.resolvedServerSessionId = data.sessionId;
     onSessionResolved?.(data.sessionId);
   }
-  if (typeof data.runId === "string" && UUID_REGEX.test(data.runId) && state.activeRunId !== data.runId) {
+  if (typeof data.runId === "string" && isStrictUuid(data.runId) && state.activeRunId !== data.runId) {
     state.activeRunId = data.runId;
     onRunStarted?.(data.runId);
   }
   const evUndoBatch =
-    typeof data.undoBatchId === "string" && UUID_REGEX.test(data.undoBatchId)
+    typeof data.undoBatchId === "string" && isStrictUuid(data.undoBatchId)
       ? data.undoBatchId
       : isPlainRecord(data.result) &&
           typeof data.result.undoBatchId === "string" &&
-          UUID_REGEX.test(data.result.undoBatchId)
+          isStrictUuid(data.result.undoBatchId)
         ? data.result.undoBatchId
         : undefined;
   if (evUndoBatch && state.undoBatchId !== evUndoBatch) {
@@ -886,7 +889,7 @@ export async function executePrimaryProposalAction(params: {
         return;
       }
       confirmedData = confirmResult.result ?? confirmResult.data;
-      if (confirmResult.undoBatchId && UUID_REGEX.test(confirmResult.undoBatchId)) {
+      if (confirmResult.undoBatchId && isStrictUuid(confirmResult.undoBatchId)) {
         onUndoBatchDetected?.({
           undoBatchId: confirmResult.undoBatchId,
           summaryRu: act.description || `Подтверждено: ${act.toolName}`,
@@ -1015,7 +1018,7 @@ export async function executeBatchProposalActions(params: {
         return { confirmedCount, failedActionId: act.id };
       }
       const confirmedData = confirmResult.result ?? confirmResult.data;
-      if (confirmResult.undoBatchId && UUID_REGEX.test(confirmResult.undoBatchId)) {
+      if (confirmResult.undoBatchId && isStrictUuid(confirmResult.undoBatchId)) {
         onUndoBatchDetected?.({
           undoBatchId: confirmResult.undoBatchId,
           summaryRu: act.description || `Подтверждено: ${act.toolName}`,
