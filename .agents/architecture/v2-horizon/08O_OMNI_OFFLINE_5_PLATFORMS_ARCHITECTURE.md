@@ -47,6 +47,7 @@ flowchart LR
    - `SyncEntityHandlers.handleDeleteMutation` **никогда** не делает `tx.delete` на `tooth_states`, `clinical_tasks`, `treatment_items`, `patients`, `appointments`, `visits`.
    - `treatment_items` с `visitId !== null || invoiceId !== null || status === "completed"` жёстко защищены от удаления (`status: "rejected"`).
    - Открытые позиции переводятся в `cancelled` / `archived` / `voided` / `healthy` (для зуба — с обязательной записью в `tooth_state_history`), после чего пишется `sync_change_log` + `sync_tombstones (organization_id, clinic_id, entity_kind, entity_id, hlc_ts, seq_id)`.
+   - **✅ `DDL 0364` (`f61a05f008`, `2026-12-28`):** `AFTER DELETE` триггер `dente_sync_record_change()` теперь реально захватывает `v_seq_id` (`RETURNING "seq_id"`), безопасно пишет `clinic_id` для таблиц с этой колонкой (`chairs`, `patient_invoices`, `payments`) и UTC ISO `hlc_ts` (`ON CONFLICT DO UPDATE` с `COALESCE`); а `syncStreamTransport.ts:657-754` выполняет двухфазный fallback для исторических `seq_id IS NULL` строк через `sync_tombstones_org_deleted_id_idx` (`0.223 ms`, `0` seq scan по `"Prof"` `876k`), закрывая тихую потерю удалений после 7-дневной чистки `sync_change_log`!
    - Клиент в `SyncEngine` при получении `tombstones` очищает `idbClinicalCache`, `patients_cache`, `clinicalCacheStorage` и вызывает `invalidateApiCache` + `denteQueryClient.invalidateQueries()`.
 
 ### 2.2. Цепочки временных ID (`TempIdChainCoordinator`) и Карантин
