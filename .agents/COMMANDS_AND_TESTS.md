@@ -1,6 +1,11 @@
 # 💻 CLI Commands, Smoke Tests & Test Suite Architecture
 
-> **Срез синхронизации `2026-12-28` (`HEAD = origin/main = 8fc03cef92`):**
+> **Срез синхронизации `2026-12-28` (`HEAD = origin/main = 9c976e47a6`):**
+> - **✅ `BrandClassB V28` (`74fd2d705c`):** `loyaltyEngine.test.ts:354` (RFC 4180), `demoTreatmentPlanItemsSeeder.test.ts:71` (`fixtureOrganizations.ts` `sweepSyncArtifacts()`), `patientClinicalSafety.test.ts:131` (`121/121 + 12/12 + 20/20 ×2`, `2/2` мут.). **Важно:** `patientAllergySafetyIntegration.test.ts` и `patientPlanView.test.ts` запускать с `--import ./apps/web/testCssStub.mjs`!
+> - **✅ `CbctPass2-ProdWiring` (`f4c3255f0f`) + `CbctV5.3` (`3867b47315`):** `cbctPass2ModularOrchestrator.test.ts` (`7/7 ×2`), `cbctInitialScoutAndOpg.test.ts` (`13/13 ×2` последовательно; параллельный флак `:1837,1880` чинит `fe94f555`), `cbctInitialScoutPanel`/`AndSlicer` (`12/12 ×2` с `--import ./apps/web/testCssStub.mjs`), `cbctPanoramicFilmGrade` (`65/65 ×2`).
+> - **✅ `BookingAndOrtho R2 ACCEPT` (`9c976e47a6`):** `38/38 ×2`, `12` PNG `docs/proofs/booking-and-ortho-r2/`.
+> - **✅ `BrandClassB V27` (`069c2e04c5`) + `onHandlerError` (`e094b77198`):** `phantomIcd10ZeroAndPrintXss6G.test.tsx:21` (`7/7 ×2`), `waveS5bS6SettingsConfigBundle` (`8/8 ×2`), `waveV2V5ClinicalAiBrain` (`7/7 ×2`).
+> - *Ранее (`HEAD = 8fc03cef92`):*
 > - **✅ `Guard-Hardener V26` (`c63af6c246`, `scripts/` `205/205`, `4/4` мут. `KILLED`, `--self-test 98/98`, `check-staged-safety.test.mjs 71/71`, `check-copy-slop.test.mjs 18/18 ×2`):** `ZrO2` FP снят в `check-copy-slop.mjs` (конфликт SSOT с `ui-purity-rules.mjs:4156`/`check-i18n.mjs:238`), `DEFAULT_ITEMS`/`tags`, `7` Class A путей (`classBFiles=47 / classBFindings=92`), AST `non_404_legacy_fetch_fallback` (4 формы, `1` живой баг `useBookingDoctorsQuery.ts:50`).
 > - **✅ `0fc6568d6c` (`ClinicMaterialStack` SSOT):** `clinicMaterialStack.test.ts` + `settingsRegistry.test.ts` (`11/11 ×2`), `clinicMaterialStackIntegration6G.test.ts` (`4/4 ×2`, `3/3` мут.); **стороннее падение `neon12FullCrmAgentCoverage6G.test.ts:1140` (`log_pso_batch`, `8/9`)** взято `#4 e4b6cd50`.
 > - **✅ `8fc03cef92` (`CbctInitialScoutPanel` + `cbctVlmSanityGuard`):** `24/24 ×2`, `5/5 ×2`, `7/7`, `4/4` мут. `KILLED`, `check-fetch-response-guard` PASS (`10893` ф.).

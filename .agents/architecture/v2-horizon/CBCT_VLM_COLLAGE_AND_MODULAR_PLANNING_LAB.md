@@ -110,7 +110,7 @@ flowchart LR
   * `anatomicalLandmarks[]`: `left_sinus`, `right_sinus`, `left_mental_foramen`, `right_mental_foramen`, `nasopalatine_canal`, `left_iac`, `right_iac` + `anchor`.
 - **`module: "implant_planning_draft"`:**
   * Опирается строго на `edentulousZones[]` + `anatomicalLandmarks[]` + **CS# / Coronal / Axial** листы!
-  * Для каждой позиции дефекта: `targetFdi`, `siteQuality` (`sufficient | borderline | deficient | unmeasurable_from_images`), `estimatedBoneHeightMm` (**nullable! запрещено выдумывать число без мм-линейки/CS#**), `estimatedBoneWidthMm` (nullable), `safetyMarginToStructureMm`, `draftImplantRange` (только диапазон, напр. `D 3.8–4.2 × L 8–10 мм`, `requiresDoctor3dMeasurement: true`, **0 коммерческих брендов!**), `augmentationConsideration` (`none | closed_sinus | open_sinus | gbr | ridge_split`), `supportingCrossSections[]` (`CS#07..#09`).
+  * Для каждой позиции дефекта: `targetFdi`, `siteQuality` (`sufficient | borderline | deficient | unmeasurable`), `estimatedBoneHeightMm` (**nullable! запрещено выдумывать число без мм-линейки/CS#**), `estimatedBoneWidthMm` (nullable), `safetyMarginToStructureMm`, `draftImplantRange` (только диапазон, напр. `D 3.8–4.2 × L 8–10 мм`, `requiresDoctor3dMeasurement: true`, **0 коммерческих брендов!**), `augmentationConsideration` (`none | closed_sinus | open_sinus | gbr | ridge_split`), `supportingCrossSections[]` (`CS#07..#09`).
 - **`module: "endo_perio_review"`:**
   * `endodonticSignals[]` (`apical_radiolucency`, `suspected_unfilled_or_missed_canal`, `short_or_overextended_fill`, `post_in_canal`, `root_resorption`), `periodontalSignals[]` (`horizontal_bone_loss`, `vertical_defect`, `furcation_involvement`, `calculus_deposit`), с обязательной пометкой `artifactRisk: "low" | "medium" | "high"`.
 - **`module: "treatment_plan_draft"`:**
@@ -395,3 +395,39 @@ flowchart LR
 ### 10.4. Война захардкоженным брендам (Class A vs Class B)
 - Подробная матрица разделения зафиксирована в [`WAREHOUSE_AND_SUPPLY.md §28`](../../WAREHOUSE_AND_SUPPLY.md) и `SYSTEMIC_ROT_RATCHET.md`: **Class A** (SKU-базы имплантов, торки, винты, входные парсеры прайса/голоса/автоклава — ОСТАВИТЬ с явным allowlist в `Guard-Hardener V25`) vs **Class B** (видимые дефолты UI, сиды, JSON-протоколы, шаблоны договоров/памяток, живые демо-строки PG18 — ВЫЖЕЧЬ!).
 - **Первичные бейджи и заголовки VLM в UI** рендерятся строго из типизированных `TS enum`, а конкретный бренд материала появляется **ТОЛЬКО** если клиника или врач сами выбрали его в `ClinicMaterialStack` / `DoctorClinicalStyleProfile` / реальном прайсе или SKU-паспорте установленного имплантата!
+
+---
+
+## 11. Результаты `ablation_v6/` + `native_tile_res/` (все `9` уникальных томов, `230` JPEG, `2026-12-28`) и врачебная модель чтения КЛКТ
+
+### 11.1. Врачебная декомпозиция задач (нельзя требовать от 1 проекции невозможного!)
+- **Что реально видит `14 мм` ОПТГ (`C10 CLAHE 14mm` / `Film 14mm`) + аксиалы `1:1`:** состав и счёт зубов, адентии, концевые дефекты, ретинированные `8`-ки, мосты/коронки/штифты/имплантаты, грубые периапикальные очаги, общий контур гребня и дно пазухи.
+- **Чего `14 мм` ОПТГ НЕ видит надёжно (обязательные доп. виды):** начальный апроксимальный и вторичный кариес под пломбой/коронкой, вертикальные костные карманы, фуркации, трещины корня → нужны **региональные тайлы `1:1` физического масштаба (`px/mm X === px/mm Y`, без сплющивания!) + `crestal_bone_axial` (`CEJ - 2 мм`) + прицельные кросс-секции `1.5 мм AVG`**, а при сомнении / metal scatter — честный флаг **`needs_intraoral_rvg_or_3d_check`**!
+- **Дисциплина артефактов металла:** тёмная полоса рядом с коронкой/штифтом (`>2600 HU`) проверяется **одновременно** на панораме И ортогональном срезе — иначе VLM принимает `beam hardening` за вторичный кариес или перелом.
+- **Золотой клинический кейс корпуса (вместо зацикливания на пазухе `CT1`!):** **`CT8`** (`Vatech PHT-65LHS`, `95302822dede` — множественная адентия н/ч, остаточный наклонённый корень, дефекты `Q2/Q3`, наклонённый `38`) и **`CT7`** (`f8202272c7e9` — контроль почти полного ряда с пломбами и эндо).
+
+### 11.2. Объективный замер `8` режимов проекции (`230` JPEG, `0` `if (scanId === ...)`, `maxPeakRssMb: 763 MB`)
+| Режим | Sc. | Luma | `clip255` | `mandStd` | `LapVar` | `E-D` / `CNR` | **`darkFoci ret%` / contrast** | `p50-p05` DR (5 sc.) | Вывод |
+|---|---|---|---|---|---|---|---|---|---|
+| **`c10_clahe_14mm`** (`8×4, clip=2.2, mix=0.65`) | 3 | 112.9 | `0%` | 12.11 | 15.72 | 71.6 / 4.70 | **`67.7%` / `19.56`** | `97.4` (`p95-p05=181.4`) | **ТОП-1 по тёмным очагам** (визуально L1 на `CT1`: уровень Romexis!) |
+| **`thin_7mm_mild_usm`** (`k=1.35, r=1`) | 9 | 104.9 | `0%` | 13.38 | **`7.21`** | **`75.5`** / 4.42 | **`61.6%`** / `17.22` | `89.2` | Чистый по шуму, но на глаз мягче `film`/`clahe` (проверить `10 мм CLAHE`!) |
+| **`film_opg_14mm`** | 9 | 106.4 | `0%` | **`9.54`** | 10.55 | 69.9 / **`7.63`** | `53.7%` / `14.76` | `93.8` | **ТОП-1 по CNR** и гладкости тела н/ч |
+| **`soft_sinus_wl`** (`WL=160/WW=2100`) | 9 | 140.8 | `0%` | 12.34 | 8.63 | 37.3 / 2.38 | `33.7%` / `8.14` | **`131.8`** | Только опц. слой слизистой (`sinusContrast=84.3`) |
+| **`hybrid_film_mip_14mm`** (`0.72/0.28`) | 9 | 92.4 | `0%` | 9.65 | 12.18 | 65.8 / 4.00 | `47.1%` / `12.92` | `87.4` | Смешивает плюсы слабо, ухудшает тёмные очаги (`-6.6 п.п.`) |
+| **`clean_mip_14mm`** (контроль) | 9 | 56.2 | `0%` | 19.19 | **`53.18`** | 55.3 / **`1.20`** | **`34.3%`** / `8.19` | **`55.0`** | **ОТВЕРГНУТ для P0/P1** (`LapVar 7.4×`, `CNR 6.4×` хуже!) |
+| **`p90_percentile_14mm`** | 9 | 130.5 | `0%` | 17.87 | **`214.70`** | **`28.8`** / 1.49 | **`32.3%`** / `7.85` | `107.4` (`p95-p05=139.8`) | **ОТВЕРГНУТ** (хуже `MIP` по тёмным очагам даже без `coring`!) |
+| **`f3b_rgb_14mm`** | 3 | 39.5 | `0%` | 25.19 | `200.43` | 48.0 / — | `36.3%` / — | `68.8` | Проверить вслепую отдельно, не база P0/P1 |
+
+### 11.3. Сетка нативных тайлов Vision-энкодеров (`Gemini 768×768 = 258 tok`, `OpenAI 512×512`)
+| Формат | `px/mm X` | `tooth 7mm` | `molar 9mm` | `PDL 0.25mm` | Gemini tok | OpenAI `high` tok |
+|---|---|---|---|---|---|---|
+| Full OPG `768` | `4.72` | `33 px` | `42 px` | `1.18 px` | `2 (516)` | `425` |
+| Full OPG `1536` (с шапкой) | `9.43` | `66 px` | `85 px` | `2.36 px` | **`6 (1548)`** | `1105` |
+| **Snapped `1536×768` `2-band`** | **`~9.3`** | **`~65 px`** | **`~84 px`** | **`~2.3 px`** | **`2 (516!)`** | `1105` |
+| **Snapped `1536×1536` `3-band`** | **`~9.3`** | **`~65 px`** | **`~84 px`** | **`~2.3 px`** | **`4 (1032!)`** | `765` |
+| **Regional tile `768×768`** (`15%` overlap) | **`11.3`** | **`~79 px`** | **`~102 px`** | **`2.83 px`** | **`1 (258/шт, 774 за 3!)`** | `765` |
+
+### 11.4. Статус прод-подключения `Pass 2` (`f4c3255f0f`)
+- **`cbctPass2ModularOrchestrator.ts` + `cbctPass2ModularContracts.ts`** подключены в `opgMultimodalBatchService.ts` и `POST /api/imaging/cbct/opg-multimodal-batch` (**`0 → 1`** прод-вызывающий на все 3 модуля `6fe685ea1c`!).
+- Поддерживаются **`10` `coordRefFrame`** (включая `regional_tile_*`, `crestal_bone_axial`, `aligned_stack_strip`), строгая иерархия **`P0 → P1 → P2 → P3`**, нейтральный фолбэк `ClinicMaterialStack`, **`priceKopecks: null`**, fail-closed запрет VLM мм/углов без реального серверного `volume3D`, `siteQuality: "unmeasurable"`.
+- *В работе (`a8a89e73`):* `ablation_v6/winner_candidates/` (`c10_clahe_14mm` vs `10mm`, `1:1` масштаб `regional_clahe_tiles/` без сплющивания, **`CT8`** CS `2×2` + `crestal_bone_axials/` `CEJ - 2 мм`). **Замок AgentRouter: СТРОГО ЗАКРЫТ** до слепых A/B `flash` и `flash_lite` на `CT8`, `CT7`, `CT1`, `CT10`, `CT6`, `CT4`, `CT5`, `CT9`!

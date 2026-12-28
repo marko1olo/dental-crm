@@ -1,6 +1,9 @@
 # 🕸️ Том 05C — Топология Маршрутов, Живой `--live` Аудит Fastify, Сироты (`665 → 0`), Динамические `fetch(url)` (`314 → 14`), Клиентские Дубли (`231`) и `Wire to UI` (`H-57` / `MINE-44`)
 
-> **Срез `2026-12-28` (`HEAD = 678a69a81a`):**
+> **Срез `2026-12-28` (`HEAD = 9c976e47a6`):**
+> - **✅ `f4c3255f0f` (`POST /api/imaging/cbct/opg-multimodal-batch`):** без новых роутов и без роста `KNOWN_DEAD_ROUTES` добавлены опциональные поля `includePass2ModularDraft`, `pass2Modules`, `coordRefFrame`, `clinicId`, `patientAgeYears` и ответ `modularDraft` (`cbctPass2ModularOrchestrator.ts`).
+> - **✅ `e094b77198` (`spec.onHandlerError`):** 14 мутаций в 7 файлах (`settingsV2`, `settings/staff`, `settings/chairs`, `settings/protocolTemplates`, `patients/administrativeRoutes`) откатывают PG18 TX при ошибке без кэширования `400` в `idempotency_keys`; исключение `yandexCalendar.ts:569-649` сохранено.
+> - *Ранее (`HEAD = 678a69a81a`):*
 > - **Точное 2FP-решение по оставшимся `6` сиротам (`69924518`, перепроверено по всем пакетам):**
 >   1. `GET /api/inventory/:organizationId/tech-cards` (`procedureRuleRoutes.ts:75`) — подключить к BOM-редактору (`procedure_tech_cards`) либо 2FP-снести (дублирует `/:organizationId/rules`).
 >   2. **`DELETE`** `/api/inventory/:organizationId/rules/service/:serviceId` (`procedureRuleRoutes.ts:580`, метод **`DELETE`**, не `GET`!) — кандидат на 2FP `git rm` либо кнопка «Очистить техкарту».
