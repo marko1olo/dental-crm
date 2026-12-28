@@ -1,4 +1,8 @@
 import React from "react";
+import {
+	CLINIC_MATERIAL_STACK_SETTING_KEY,
+	type SettingScopeType,
+} from "@dental/shared/settings";
 import { ErrorBoundary } from "../../../../components/ErrorBoundary";
 import { MaterialBomsSettingsPanel } from "../../../../components/inventory/MaterialBomsSettingsPanel";
 import { DoctorClinicalPreferencesSection } from "../../../../components/settings/DoctorClinicalPreferencesSection";
@@ -7,7 +11,9 @@ import { SettingsRulesTab } from "../../../../components/settings/SettingsRulesT
 import { DoctorAssistantsCard } from "../../../../components/settings/doctor/DoctorAssistantsCard";
 import { SettingsPricesTabContent } from "../../../../views/settingsView/tabRenderers/SettingsPricesTabContent.js";
 import type { SettingsViewLogicBag } from "../../../../views/settingsView/types.js";
+import type { SettingsBranchOption, SettingsVisibilityContext } from "../../shell/types.js";
 import { ClinicalAutonomySection } from "./ClinicalAutonomySection";
+import { ClinicMaterialStackCard } from "./ClinicMaterialStackCard.js";
 
 export interface ClinicalSectionProps {
 	readonly resolvedSubTab: string;
@@ -16,6 +22,11 @@ export interface ClinicalSectionProps {
 	readonly renderRegistryList: (
 		predicate?: (def: { readonly key: string }) => boolean,
 	) => React.ReactNode;
+	readonly scopeType?: SettingScopeType | undefined;
+	readonly selectedBranchId?: string | null | undefined;
+	readonly branches?: readonly SettingsBranchOption[] | undefined;
+	readonly visibility?: SettingsVisibilityContext | undefined;
+	readonly highlightedKey?: string | null | undefined;
 }
 
 /**
@@ -27,11 +38,24 @@ export const ClinicalSection: React.FC<ClinicalSectionProps> = ({
 	settingsProps,
 	logic,
 	renderRegistryList,
+	scopeType = "org",
+	selectedBranchId = null,
+	branches = [],
+	visibility,
+	highlightedKey = null,
 }) => {
 	const orgId =
 		typeof settingsProps.organizationId === "string"
 			? settingsProps.organizationId
 			: undefined;
+	const effectiveBranchId =
+		scopeType === "branch" ? (selectedBranchId ?? branches[0]?.id ?? null) : null;
+	const effectiveBranchName = effectiveBranchId
+		? (branches.find((b) => b.id === effectiveBranchId)?.name ?? null)
+		: null;
+	const materialStackScope: "org" | "branch" =
+		scopeType === "branch" && effectiveBranchId ? "branch" : "org";
+	const materialStackKey = `${orgId ?? "org"}:${materialStackScope}:${effectiveBranchId ?? "org"}`;
 
 	if (resolvedSubTab === "preferences") {
 		const soundMuted = Boolean(
@@ -82,6 +106,15 @@ export const ClinicalSection: React.FC<ClinicalSectionProps> = ({
 		return (
 			<ErrorBoundary moduleName="Техкарты расхода материалов">
 				<div className="space-y-6" data-testid="settings-domain-clinical-boms">
+					<ClinicMaterialStackCard
+						key={materialStackKey}
+						organizationId={orgId}
+						scopeType={materialStackScope}
+						branchId={effectiveBranchId}
+						branchName={effectiveBranchName}
+						userRole={visibility?.role}
+						isHighlighted={highlightedKey === CLINIC_MATERIAL_STACK_SETTING_KEY}
+					/>
 					<MaterialBomsSettingsPanel />
 					{renderRegistryList((d) => d.key.includes(".warehouse."))}
 				</div>
@@ -94,7 +127,11 @@ export const ClinicalSection: React.FC<ClinicalSectionProps> = ({
 			<ErrorBoundary moduleName="Автономия и карта">
 				<div className="space-y-6" data-testid="settings-domain-clinical-autonomy">
 					<ClinicalAutonomySection organizationId={orgId} />
-					{renderRegistryList((d) => !d.key.includes(".warehouse."))}
+					{renderRegistryList(
+						(d) =>
+							!d.key.includes(".warehouse.") &&
+							d.key !== CLINIC_MATERIAL_STACK_SETTING_KEY,
+					)}
 				</div>
 			</ErrorBoundary>
 		);

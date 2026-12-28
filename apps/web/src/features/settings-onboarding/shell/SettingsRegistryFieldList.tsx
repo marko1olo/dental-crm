@@ -1,6 +1,7 @@
 import React, { useMemo, useState } from "react";
 import { AlertTriangle, ChevronDown, Copy, Lock } from "lucide-react";
 import {
+	CLINIC_MATERIAL_STACK_SETTING_KEY,
 	CONFIG_SETTING_VALUE_LABELS_RU,
 	SETTINGS_REGISTRY,
 	type SettingDefinition,
@@ -98,7 +99,7 @@ export const SettingsRegistryFieldList: React.FC<SettingsRegistryFieldListProps>
 			SETTINGS_REGISTRY,
 			sectionId,
 			visibility,
-		);
+		).filter((def) => def.key !== CLINIC_MATERIAL_STACK_SETTING_KEY);
 		return keysFilter ? filtered.filter(keysFilter) : filtered;
 	}, [sectionId, visibility, keysFilter]);
 

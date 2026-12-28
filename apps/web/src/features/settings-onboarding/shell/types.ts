@@ -133,22 +133,24 @@ export const SETTINGS_SECTION_SUBTABS: Readonly<
 		{ id: "parameters", label: "Этот ПК", legacyTabId: "hardware" },
 	],
 	integrations: [
-		{ id: "messengers", label: "Мессенджеры и рассылки", legacyTabId: "telegram" },
+		{ id: "messengers", label: "Мессенджеры и рассылки", shortLabel: "Мессенджеры", legacyTabId: "telegram" },
 		{
 			id: "marketing",
 			label: "Отзывы и запись",
+			shortLabel: "Запись",
 			legacyTabId: "marketing",
 			requiredFlag: "hasMarketingModule",
 			hiddenInSoloDoctor: true,
 		},
-		{ id: "medflex", label: "ПроДокторов и МедФлекс", legacyTabId: "medflex" },
+		{ id: "medflex", label: "ПроДокторов и МедФлекс", shortLabel: "Агрегаторы", legacyTabId: "medflex" },
 		{
 			id: "bpmn",
 			label: "Сценарии",
+			shortLabel: "Сценарии",
 			legacyTabId: "bpmn",
 			hiddenInSoloDoctor: true,
 		},
-		{ id: "parameters", label: "Параметры каналов", legacyTabId: "telegram" },
+		{ id: "parameters", label: "Параметры каналов", shortLabel: "Параметры", legacyTabId: "telegram" },
 	],
 	ai: [
 		{ id: "assistant", label: "ИИ и голос", legacyTabId: "ai" },
@@ -377,7 +379,7 @@ export function resolveSubTabForSetting(def: SettingDefinition): string {
 		case "team":
 			return "parameters";
 		case "clinical":
-			if (def.key.includes(".warehouse.")) return "procedure-boms";
+			if (def.key.includes(".warehouse.") || def.key.includes(".materials.")) return "procedure-boms";
 			return "deep-clinical";
 		case "finance":
 			return "cashbox";

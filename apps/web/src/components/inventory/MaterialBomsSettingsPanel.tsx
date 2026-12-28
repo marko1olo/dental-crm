@@ -74,7 +74,7 @@ export function MaterialBomsSettingsPanel({
 	};
 
 	return (
-		<div className="material-boms-container">
+		<div className="flex flex-col gap-4 w-full min-w-0 text-[var(--ink)]">
 			<MaterialBomHeaderStats
 				isLoading={bomsData.isLoading}
 				isSeeding={bomsData.isSeeding}

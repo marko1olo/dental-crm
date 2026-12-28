@@ -28,48 +28,59 @@ export function MaterialBomStatsCards({ stats }: MaterialBomStatsCardsProps) {
 					: "В норме";
 	const deficitDesc =
 		stats.totalDeficitServices > 0
-			? "Требуется пополнение запасов"
+			? "нужно пополнить запасы"
 			: warehouseDeficit > 0
-				? "На складе есть нехватка материалов"
+				? "не хватает материалов на складе"
 				: hasNoRules
-					? "Добавьте нормы расхода для контроля"
-					: "Все материалы в наличии";
+					? "добавьте нормы расхода для контроля"
+					: "все материалы в наличии";
+
+	const deficitToneClass = hasDeficit
+		? "text-[var(--bad-fg)]"
+		: hasNoRules
+			? "text-[var(--ink-muted)]"
+			: "text-[var(--ok-fg)]";
 
 	return (
-		<div className="material-boms-stats-row">
-			<div className="material-boms-stat-card">
-				<span className="material-boms-stat-label">Охвачено услуг</span>
-				<span className="material-boms-stat-value">{stats.totalServices}</span>
-				<span className="material-boms-stat-desc">с настроенными нормами расхода</span>
+		<div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3 min-w-0">
+			<div className="rounded-xl border border-[var(--line)] bg-[var(--paper)] px-4 py-3 flex flex-col gap-1 min-w-0">
+				<span className="text-xs font-medium text-[var(--ink-muted)]">Охвачено услуг</span>
+				<span className="dente-money text-xl font-bold font-sans tabular-nums text-[var(--ink)] text-start">
+					{stats.totalServices}
+				</span>
+				<span className="text-xs text-[var(--ink-muted)] leading-snug">
+					с настроенными нормами расхода
+				</span>
 			</div>
 
-			<div className="material-boms-stat-card">
-				<span className="material-boms-stat-label">Всего активных норм</span>
-				<span className="material-boms-stat-value">{stats.totalRules}</span>
-				<span className="material-boms-stat-desc">привязок материалов</span>
+			<div className="rounded-xl border border-[var(--line)] bg-[var(--paper)] px-4 py-3 flex flex-col gap-1 min-w-0">
+				<span className="text-xs font-medium text-[var(--ink-muted)]">Всего активных норм</span>
+				<span className="dente-money text-xl font-bold font-sans tabular-nums text-[var(--ink)] text-start">
+					{stats.totalRules}
+				</span>
+				<span className="text-xs text-[var(--ink-muted)] leading-snug">
+					привязок материалов
+				</span>
 			</div>
 
-			<div className="material-boms-stat-card">
-				<span className="material-boms-stat-label">Средняя себестоимость</span>
-				<span className="material-boms-stat-value">{stats.avgCostFormatted}</span>
-				<span className="material-boms-stat-desc">расходников на процедуру</span>
+			<div className="rounded-xl border border-[var(--line)] bg-[var(--paper)] px-4 py-3 flex flex-col gap-1 min-w-0">
+				<span className="text-xs font-medium text-[var(--ink-muted)]">Средняя себестоимость</span>
+				<span className="dente-money text-xl font-bold font-sans tabular-nums text-[var(--ink)] text-start">
+					{stats.avgCostFormatted}
+				</span>
+				<span className="text-xs text-[var(--ink-muted)] leading-snug">
+					расходников на процедуру
+				</span>
 			</div>
 
-			<div className="material-boms-stat-card">
-				<span className="material-boms-stat-label">Дефицит на складе</span>
+			<div className="rounded-xl border border-[var(--line)] bg-[var(--paper)] px-4 py-3 flex flex-col gap-1 min-w-0">
+				<span className="text-xs font-medium text-[var(--ink-muted)]">Дефицит на складе</span>
 				<span
-					className="material-boms-stat-value"
-					style={{
-						color: hasDeficit
-							? "var(--bad-fg, #dc2626)"
-							: hasNoRules
-								? "var(--ink-muted, #64748b)"
-								: "var(--ok-fg, #059669)",
-					}}
+					className={`dente-money text-xl font-bold font-sans tabular-nums text-start ${deficitToneClass}`}
 				>
 					{deficitValue}
 				</span>
-				<span className="material-boms-stat-desc">
+				<span className="text-xs text-[var(--ink-muted)] leading-snug">
 					{deficitDesc}
 				</span>
 			</div>

@@ -11,6 +11,12 @@ import type {
 	WizardStaffInviteDraft,
 } from "./onboardingV2Types";
 import { StarterDocumentsPackageCard } from "./StarterDocumentsPackageCard";
+import { ClinicMaterialStackFields } from "../sections/clinical/ClinicMaterialStackFields.js";
+import {
+	hasAnyMaterialStackDraftValue,
+	type ClinicMaterialStackDraft,
+	type ClinicMaterialStackFieldKey,
+} from "../sections/clinical/clinicMaterialStackForm.js";
 
 export interface DetectedHardwareSummary {
 	readonly presetId: string;
@@ -42,6 +48,11 @@ export interface ClinicLaunchStep3TeamAndLaunchProps {
 	readonly setupInitError?: string | null | undefined;
 	readonly setupInitCompleted?: boolean | undefined;
 	readonly onRunInitialClinicSetup?: (() => void) | undefined;
+	readonly materialStackDraft?: ClinicMaterialStackDraft | undefined;
+	readonly onChangeMaterialStackField?:
+		| ((key: ClinicMaterialStackFieldKey, value: string) => void)
+		| undefined;
+	readonly onResetMaterialStackDraft?: (() => void) | undefined;
 }
 
 const INVITE_ROLE_OPTIONS: ReadonlyArray<{ readonly value: StaffRole; readonly label: string }> = [
@@ -80,12 +91,18 @@ export const ClinicLaunchStep3TeamAndLaunch: React.FC<ClinicLaunchStep3TeamAndLa
 	setupInitError = null,
 	setupInitCompleted = false,
 	onRunInitialClinicSetup,
+	materialStackDraft,
+	onChangeMaterialStackField,
+	onResetMaterialStackDraft,
 }) => {
 	const [newChairName, setNewChairName] = useState("");
 	const [newStaffName, setNewStaffName] = useState("");
 	const [newStaffRole, setNewStaffRole] = useState<StaffRole>("doctor");
 	const [newStaffEmail, setNewStaffEmail] = useState("");
 	const [showSoloStaffForm, setShowSoloStaffForm] = useState(staff.length > 0);
+	const [showMaterialStack, setShowMaterialStack] = useState(() =>
+		materialStackDraft ? hasAnyMaterialStackDraftValue(materialStackDraft) : false,
+	);
 	const [showSetupInitCard, setShowSetupInitCard] = useState(false);
 
 	const handleCreateChair = () => {
@@ -172,7 +189,7 @@ export const ClinicLaunchStep3TeamAndLaunch: React.FC<ClinicLaunchStep3TeamAndLa
 				title="Команда клиники"
 				subtitle={
 					scaleMode === "solo_doctor"
-						? "Для частной практики сотрудники необязательны — можно работать в одиночку"
+						? "Сотрудники не обязательны — можно работать в одиночку."
 						: "Добавьте врачей или администратора; для них автоматически создадутся приглашения и временный PIN"
 				}
 				headerActions={
@@ -256,10 +273,55 @@ export const ClinicLaunchStep3TeamAndLaunch: React.FC<ClinicLaunchStep3TeamAndLa
 					</div>
 				) : (
 					<div className="text-xs text-[var(--ink-muted)]">
-						Выбрана автономная работа врача без обязательных ассистентов и администраторов.
+						Включён режим для одного врача: ассистенты и администраторы не нужны.
 					</div>
 				)}
 			</DenteCard>
+
+			{materialStackDraft && onChangeMaterialStackField ? (
+				<DenteCard
+					padding="md"
+					data-testid="clinic-launch-material-stack-card"
+				>
+					<div className="flex items-start justify-between gap-2 min-w-0">
+						<div className="min-w-0 flex-1 text-start">
+							<h2 className="m-0 text-sm sm:text-base font-semibold leading-snug text-[var(--ink)] break-words">
+								Материалы клиники
+							</h2>
+							<p className="m-0 mt-0.5 text-xs leading-relaxed text-[var(--ink-muted)] break-words">
+								Все поля необязательные: к ним легко вернуться в разделе «Настройки → Медкарта и прайс-лист».
+							</p>
+						</div>
+						<DenteButton
+							type="button"
+							variant="ghost"
+							size="sm"
+							onClick={() => {
+								if (showMaterialStack) {
+									onResetMaterialStackDraft?.();
+									setShowMaterialStack(false);
+									return;
+								}
+								setShowMaterialStack(true);
+							}}
+							aria-expanded={showMaterialStack}
+							className="shrink-0 self-start"
+							data-testid="clinic-launch-toggle-material-stack-btn"
+						>
+							{showMaterialStack ? "Заполнить позже" : "Настроить"}
+						</DenteButton>
+					</div>
+					{showMaterialStack ? (
+						<div className="mt-4" data-testid="clinic-launch-material-stack-form">
+							<ClinicMaterialStackFields
+								draft={materialStackDraft}
+								onChangeField={onChangeMaterialStackField}
+								testIdPrefix="wizard-material-stack"
+							/>
+						</div>
+					) : null}
+				</DenteCard>
+			) : null}
 
 			{detectedHardware.length > 0 ? (
 				<DenteCard
@@ -280,8 +342,9 @@ export const ClinicLaunchStep3TeamAndLaunch: React.FC<ClinicLaunchStep3TeamAndLa
 			{onRunInitialClinicSetup ? (
 				<DenteCard
 					padding="sm"
-					title="Первичная инициализация учётной записи клиники"
-					subtitle="Нужна только при самом первом запуске чистого сервера клиники"
+					title="Первый вход и пароль администратора"
+					subtitle="Нужен только при первом запуске пустой клиники."
+					className={showSetupInitCard && !setupInitCompleted ? "" : "[&>div:first-child]:mb-0"}
 					headerActions={
 						setupInitCompleted ? (
 							<DenteBadge tone="success">Создано</DenteBadge>

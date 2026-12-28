@@ -5,6 +5,7 @@ import {
 	type ClinicPublicLookupResponse,
 	type OnboardingV2CompleteBody,
 } from "@dental/shared";
+import { CLINIC_MATERIAL_STACK_SETTING_KEY } from "@dental/shared/settings";
 import { ArrowLeft, ArrowRight, Sparkles, Zap } from "lucide-react";
 import { getCachedActiveStaffUser } from "../../../services/offline/offlineStorage";
 import {
@@ -14,6 +15,7 @@ import {
 	safeLocalStorageSetItem,
 } from "../../../lib/safeLocalStorage";
 import { setupInitClinicApi } from "../../../services/authApi";
+import { saveSettingsBatchItemsApi } from "../../../services/settingsApi";
 import { useAppStore } from "../../../store/appStore";
 import { useWorkspaceProfileStore } from "../../../hooks/useWorkspaceProfile";
 import { clientLogger } from "../../../services/logging/clientLogger";
@@ -62,6 +64,13 @@ import {
 	parseClinicLaunchPrompt,
 	type ClinicSpecialtyFilter,
 } from "./wizardAiPreviewParser";
+import {
+	EMPTY_MATERIAL_STACK_DRAFT,
+	buildClinicMaterialStackPayload,
+	hasAnyMaterialStackDraftValue,
+	type ClinicMaterialStackDraft,
+	type ClinicMaterialStackFieldKey,
+} from "../sections/clinical/clinicMaterialStackForm.js";
 
 export const LAUNCH_WIZARD_COLLAPSED_STORAGE_KEY = "dente_launch_wizard_collapsed";
 
@@ -142,6 +151,9 @@ export const ClinicLaunchWizard: React.FC<ClinicLaunchWizardProps> = ({
 		buildInitialEditableServices(["therapy", "hygiene"]),
 	);
 	const [staff, setStaff] = useState<WizardStaffInviteDraft[]>([]);
+	const [materialStackDraft, setMaterialStackDraft] = useState<ClinicMaterialStackDraft>(
+		EMPTY_MATERIAL_STACK_DRAFT,
+	);
 
 	const [aiPromptText, setAiPromptText] = useState("");
 	const [aiPreviewResult, setAiPreviewResult] = useState<OnboardingV2AiPreviewResponse | null>(null);
@@ -457,6 +469,32 @@ export const ClinicLaunchWizard: React.FC<ClinicLaunchWizardProps> = ({
 			}));
 
 			showToast("Клиника готова к работе", "success", 3500);
+			if (hasAnyMaterialStackDraftValue(materialStackDraft)) {
+				try {
+					const stackPayload = buildClinicMaterialStackPayload(materialStackDraft);
+					await saveSettingsBatchItemsApi(
+						[
+							{
+								scopeType: "org",
+								key: CLINIC_MATERIAL_STACK_SETTING_KEY,
+								value: stackPayload,
+							},
+						],
+						"onboarding_wizard",
+					);
+				} catch (stackErr: unknown) {
+					clientLogger.warn(
+						"[ClinicLaunchWizard] Failed to persist optional clinic material stack after onboarding",
+						stackErr,
+						{ module: "ClinicLaunchWizard" },
+					);
+					showToast(
+						"Клиника запущена, но материалы клиники не сохранились. Заполнить их можно в разделе «Настройки → Медкарта и прайс-лист».",
+						"warning",
+						6000,
+					);
+				}
+			}
 			onFinished?.(result);
 			if (redirectScheduleImmediately) {
 				setAppView("schedule");
@@ -775,6 +813,11 @@ export const ClinicLaunchWizard: React.FC<ClinicLaunchWizardProps> = ({
 					setupInitError={setupInitError}
 					setupInitCompleted={Boolean(setupInitDoneOrgId)}
 					onRunInitialClinicSetup={() => void handleRunInitialClinicSetup()}
+					materialStackDraft={materialStackDraft}
+					onChangeMaterialStackField={(key: ClinicMaterialStackFieldKey, value: string) =>
+						setMaterialStackDraft((prev) => ({ ...prev, [key]: value }))
+					}
+					onResetMaterialStackDraft={() => setMaterialStackDraft(EMPTY_MATERIAL_STACK_DRAFT)}
 				/>
 			) : null}
 

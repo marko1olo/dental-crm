@@ -433,6 +433,7 @@ export const SettingsWorkspaceShell: React.FC<SettingsWorkspaceShellProps> = ({
 					logic={logic}
 					flags={flags}
 					scopeType={settingsV2.scopeType}
+					selectedBranchId={settingsV2.selectedBranchId}
 					branches={settingsV2.branches}
 					highlightedKey={highlightedKey}
 					getEffectiveEntry={settingsV2.getEffectiveEntry}

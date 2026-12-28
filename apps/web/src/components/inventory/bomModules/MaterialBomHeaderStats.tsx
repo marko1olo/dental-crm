@@ -31,23 +31,23 @@ export function MaterialBomHeaderStats({
 	onCategoryChange,
 }: MaterialBomHeaderStatsProps) {
 	return (
-		<>
-			<div className="material-boms-header">
-				<div className="material-boms-header-info">
-					<div className="material-boms-header-icon">
-						<Database size={24} strokeWidth={1.75} />
+		<div className="flex flex-col gap-4 w-full min-w-0">
+			<div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-[var(--line)] bg-[var(--paper)] p-4">
+				<div className="flex items-center gap-3 min-w-0 flex-1 basis-[280px]">
+					<div className="w-10 h-10 rounded-xl border border-[var(--line)] bg-[var(--paper-soft)] text-[var(--primary)] flex items-center justify-center shrink-0">
+						<Database className="w-5 h-5 shrink-0" strokeWidth={1.75} aria-hidden="true" />
 					</div>
-					<div>
-						<h2 className="material-boms-title">
+					<div className="min-w-0">
+						<h2 className="m-0 text-base font-semibold leading-snug text-[var(--ink)]">
 							Нормы расхода материалов по процедурам
 						</h2>
-						<p className="material-boms-subtitle">
+						<p className="m-0 mt-0.5 text-xs leading-relaxed text-[var(--ink-muted)]">
 							Нормы автоматического списания расходников со склада при завершении приёма
 						</p>
 					</div>
 				</div>
 
-				<div className="material-boms-header-actions flex flex-wrap items-center gap-2">
+				<div className="flex flex-wrap items-center gap-2 shrink-0 max-sm:w-full">
 					<DenteButton
 						variant="secondary"
 						size="md"
@@ -59,6 +59,7 @@ export function MaterialBomHeaderStats({
 							}
 						}}
 						title="Обновить данные"
+						className="shrink-0"
 					>
 						Обновить
 					</DenteButton>
@@ -74,8 +75,9 @@ export function MaterialBomHeaderStats({
 							}
 						}}
 						title="Загрузить типовые клинические нормы расхода"
+						className="shrink-0"
 					>
-						{isSeeding ? "Загружаем..." : "Загрузить типовые нормы"}
+						{isSeeding ? "Загружаем..." : "Типовые нормы"}
 					</DenteButton>
 
 					<DenteButton
@@ -83,6 +85,7 @@ export function MaterialBomHeaderStats({
 						size="md"
 						leftIcon={<Plus strokeWidth={1.75} />}
 						onClick={onOpenAddModal}
+						className="max-sm:w-full"
 					>
 						Добавить норму
 					</DenteButton>
@@ -97,6 +100,6 @@ export function MaterialBomHeaderStats({
 				onSearchChange={onSearchChange}
 				onCategoryChange={onCategoryChange}
 			/>
-		</>
+		</div>
 	);
 }

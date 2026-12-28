@@ -24,7 +24,7 @@ export function MaterialBomFilterBar({
 	onCategoryChange,
 }: MaterialBomFilterBarProps) {
 	return (
-		<div className="material-boms-filter-bar flex flex-wrap items-center gap-3">
+		<div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-[var(--line)] bg-[var(--paper)] p-3 min-w-0">
 			<div className="flex-1 min-w-[240px]">
 				<DenteInput
 					leftIcon={<Search strokeWidth={1.75} />}

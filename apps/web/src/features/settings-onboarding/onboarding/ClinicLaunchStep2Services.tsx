@@ -149,11 +149,11 @@ export const ClinicLaunchStep2Services: React.FC<ClinicLaunchStep2ServicesProps>
 					</div>
 
 					<div className="space-y-2 max-h-[300px] overflow-y-auto pr-1" role="list">
-						{services.map((svc) => {
+						{services.map((svc, idx) => {
 							const rubValue = Math.round(kopecksToRubles(svc.basePriceKopecks));
 							return (
 								<div
-									key={svc.code}
+									key={`${svc.code}-${idx}`}
 									role="listitem"
 									className={[
 										"rounded-xl border p-2.5 flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 transition-colors",

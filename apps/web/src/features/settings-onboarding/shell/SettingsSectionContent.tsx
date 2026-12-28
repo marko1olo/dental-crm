@@ -44,6 +44,7 @@ export interface SettingsSectionContentProps {
 	readonly logic: SettingsViewLogicBag;
 	readonly flags: SettingsViewFeatureFlags;
 	readonly scopeType: SettingScopeType;
+	readonly selectedBranchId?: string | null | undefined;
 	readonly branches?: readonly SettingsBranchOption[] | undefined;
 	readonly highlightedKey: string | null;
 	readonly getEffectiveEntry: (key: string) => EffectiveSettingEntryDto;
@@ -73,6 +74,7 @@ export const SettingsSectionContent: React.FC<SettingsSectionContentProps> = ({
 	logic,
 	flags,
 	scopeType,
+	selectedBranchId = null,
 	branches = [],
 	highlightedKey,
 	getEffectiveEntry,
@@ -165,6 +167,11 @@ export const SettingsSectionContent: React.FC<SettingsSectionContentProps> = ({
 						settingsProps={settingsProps}
 						logic={logic}
 						renderRegistryList={renderRegistryList}
+						scopeType={scopeType}
+						selectedBranchId={selectedBranchId}
+						branches={branches}
+						visibility={visibility}
+						highlightedKey={highlightedKey}
 					/>
 				);
 

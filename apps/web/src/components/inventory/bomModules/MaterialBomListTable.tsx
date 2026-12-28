@@ -51,7 +51,7 @@ export function MaterialBomListTable({
 				description={
 					searchQuery
 						? "Попробуйте изменить поисковый запрос или сбросить фильтры."
-						: "Нажмите «Загрузить типовые нормы», чтобы подключить стандарты по терапии, эндодонтии, хирургии и гигиене."
+						: "Подключите готовый набор норм по терапии, эндодонтии, хирургии и гигиене или добавьте позиции вручную."
 				}
 				actionLabel={!searchQuery ? "Загрузить типовые нормы расхода" : undefined}
 				actionIcon={!searchQuery ? <Sparkles strokeWidth={1.75} /> : undefined}
@@ -67,7 +67,7 @@ export function MaterialBomListTable({
 	}
 
 	return (
-		<div className="material-boms-procedures-list">
+		<div className="flex flex-col gap-4 min-w-0">
 			{groupedServices.map((serviceGroup) => (
 				<MaterialBomServiceCard
 					key={serviceGroup.serviceId}
