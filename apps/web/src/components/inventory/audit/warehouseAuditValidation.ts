@@ -34,7 +34,7 @@ export function validateInventoryAuditDraft(doc: Partial<WarehouseInventoryAudit
 			if (it.actualQuantity < 0) {
 				errors.push(`Товар «${it.nameRu}» содержит отрицательное фактическое количество.`);
 			} else if (it.bookQuantity < 0) {
-				warnings.push(`Товар «${it.nameRu}» имеет отрицательный остаток (${it.bookQuantity}) — мягкий овердрафт.`);
+				warnings.push(`Товар «${it.nameRu}» имеет отрицательный остаток (${it.bookQuantity}) — списание прошло в минус.`);
 			}
 			if (!it.batchNumber || it.batchNumber.trim().length === 0) {
 				warnings.push(`Товар «${it.nameRu}» не имеет номера серии (LOT).`);

@@ -72,8 +72,8 @@ export async function handlePackageWriteOff(
 	// При дефиците система всегда уходит в мягкий овердрафт (emergency_overdraft) с мягким предупреждением.
 	const toastType: "success" | "warning" = isOverdraft ? "warning" : "success";
 	const toastMessage = isOverdraft
-		? `Остаток 0: Мягкий учет расхода при нехватке (списание с дефицитом / мягкий овердрафт склада, пакет «${pkg.title}», дефицит ${overdraftCount} поз., накладная в пути). Операция не заблокирована!`
-		: `Клинический пакет «${pkg.title}» успешно списан (${pkg.items.length} поз.).`;
+		? `Недостаточно остатков на складе — списание прошло в минус (пакет «${pkg.title}», дефицит ${overdraftCount} поз., накладная в пути). Работу можно продолжать.`
+		: `Клинический пакет «${pkg.title}» списан (${pkg.items.length} поз.).`;
 
 	if (options.fetchFn && options.organizationId) {
 		const notesParts = [

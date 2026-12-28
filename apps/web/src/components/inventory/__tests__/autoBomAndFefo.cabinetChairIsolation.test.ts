@@ -58,7 +58,8 @@ describe("Auto-BOM Chair/Cabinet Isolation", () => {
 		});
 
 		assert.equal(result.hasOverdraft, true);
-		assert.ok(capturedToast.includes("Мягкий овердрафт"));
+		assert.ok(capturedToast.includes("списание прошло в минус"));
+		assert.equal(/овердрафт/i.test(capturedToast), false);
 		assert.ok(capturedAlert !== null);
 		assert.equal(capturedAlert.chairId, "chair-1");
 		assert.equal(capturedAlert.cabinetId, "cab-1");

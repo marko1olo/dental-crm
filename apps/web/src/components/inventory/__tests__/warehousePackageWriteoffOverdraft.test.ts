@@ -34,7 +34,7 @@ describe("Wave 64 (Feature 253): Package WriteOff & Soft Overdraft", () => {
 		assert.ok(result.totalCostKopecks > 0);
 		assert.ok(result.actNumber.startsWith("АКТ-СПИС-ПК-"));
 		assert.equal(emittedToastType, "success");
-		assert.ok(emittedToastMessage.includes("успешно списан"));
+		assert.ok(emittedToastMessage.includes("списан (4 поз.)"));
 		assert.ok(!emittedToastMessage.includes("без комиссии из 3 человек"));
 	});
 
@@ -68,8 +68,9 @@ describe("Wave 64 (Feature 253): Package WriteOff & Soft Overdraft", () => {
 		assert.equal(carpuleOverdraft.deficitQty, 1);
 
 		assert.equal(emittedToastType, "warning");
-		assert.ok(emittedToastMessage.toLowerCase().includes("мягкий овердрафт"));
-		assert.ok(emittedToastMessage.includes("Операция не заблокирована"));
+		assert.ok(emittedToastMessage.toLowerCase().includes("списание прошло в минус"));
+		assert.equal(/овердрафт/i.test(emittedToastMessage), false);
+		assert.ok(emittedToastMessage.includes("Работу можно продолжать"));
 		assert.ok(emittedToastMessage.includes("накладная в пути"));
 	});
 

@@ -315,6 +315,7 @@ describe("lowSpecHddOptimizer — Склад и автономия медсес�
 		assert.strictEqual(result.success, true, "Операция не должна блокироваться при нулевом остатке");
 		assert.strictEqual(result.isOverdraft, true, "Должен быть зафиксирован мягкий овердрафт");
 		assert.strictEqual(toastType, "warning");
-		assert.ok(toastMsg.toLowerCase().includes("мягкий овердрафт"));
+		assert.ok(toastMsg.toLowerCase().includes("списание прошло в минус"));
+		assert.equal(/овердрафт/i.test(toastMsg), false);
 	});
 });

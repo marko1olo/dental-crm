@@ -114,8 +114,8 @@ export function useExpressWaybillState(
 
 			showToast(
 				overdraftResolvedCount > 0
-					? `Накладная №${postedDoc.waybillNumber} оприходована. Погашен овердрафт: ${overdraftResolvedCount} поз.`
-					: `Накладная №${postedDoc.waybillNumber} успешно оприходована. Склад пополнен.`,
+					? `Накладная №${postedDoc.waybillNumber} оприходована. Закрыт минус: ${overdraftResolvedCount} поз.`
+					: `Накладная №${postedDoc.waybillNumber} оприходована. Склад пополнен.`,
 				"success",
 			);
 		} finally {

@@ -9,7 +9,7 @@ const QUICK_CHIPS: readonly { readonly label: string; readonly val: string }[] =
 	{ label: "1 шт/карп.", val: "1" },
 	{ label: "2 шт", val: "2" },
 	{ label: "15 мл (ирригация)", val: "15" },
-	{ label: "25 г (Air-Flow)", val: "25" },
+	{ label: "25 г (полировка)", val: "25" },
 ];
 
 export interface MaterialBomsQuantityGroupProps {

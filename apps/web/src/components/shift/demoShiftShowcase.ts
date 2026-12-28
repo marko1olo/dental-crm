@@ -77,7 +77,7 @@ export function getDemoShiftAppointments(todayIso: string): DemoShiftAppointment
 			status: "completed",
 			appointmentStatus: "completed",
 			reason: "Комплексная гигиена и фторирование",
-			serviceTitle: "Комплексная профессиональная гигиена и AirFlow",
+			serviceTitle: "Комплексная профессиональная гигиена и полировка",
 			priceRub: 25000,
 			costRub: 25000,
 			paymentMethod: "cash",

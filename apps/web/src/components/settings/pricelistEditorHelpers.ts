@@ -59,7 +59,7 @@ export const QUICK_CLINICAL_CHIPS: Array<{ code: string; label: string; shortLab
 	{ code: "A16.07.054", label: "Имплантация", shortLabel: "Имплантация" },
 	{ code: "A16.07.004", label: "Коронка", shortLabel: "Коронка" },
 	{ code: "A16.07.001", label: "Удаление зуба", shortLabel: "Удаление" },
-	{ code: "A16.07.051", label: "Профгигиена / Air-Flow", shortLabel: "Гигиена" },
+	{ code: "A16.07.051", label: "Профгигиена и полировка", shortLabel: "Гигиена" },
 	{ code: "B01.065.001", label: "Консультация / Осмотр", shortLabel: "Консультация" },
 ];
 

@@ -169,7 +169,7 @@ export function buildConsumablesWriteoffActHtml(
 				<td style="border:1px solid #cbd5e1;padding:6px;text-align:center;">${escapeHtml(c.unit)}</td>
 				<td style="border:1px solid #cbd5e1;padding:6px;text-align:center;font-weight:bold;">${escapeHtml(c.isOmitted ? 0 : c.qtyToDeduct)}</td>
 				<td style="border:1px solid #cbd5e1;padding:6px;text-align:center;">${escapeHtml(c.currentStock)}</td>
-				<td style="border:1px solid #cbd5e1;padding:6px;text-align:center;color:${c.isOverdraft ? "#b45309" : "#0f172a"};">${escapeHtml(c.projectedStock)}${c.isOverdraft ? " (овердрафт)" : ""}</td>
+				<td style="border:1px solid #cbd5e1;padding:6px;text-align:center;color:${c.isOverdraft ? "#b45309" : "#0f172a"};">${escapeHtml(c.projectedStock)}${c.isOverdraft ? " (в минус)" : ""}</td>
 			</tr>`).join("");
 	return `<!DOCTYPE html><html lang="ru"><head><meta charset="utf-8"/><title>Акт списания материалов — ${escapeHtml(data.date)}</title>
 			<style>body{font-family:-apple-system,BlinkMacSystemFont,sans-serif;padding:24px;color:#0f172a}table{width:100%;border-collapse:collapse;margin:16px 0;font-size:13px}th{background:#f8fafc;border:1px solid #cbd5e1;padding:8px}pre{background:#f8fafc;border:1px solid #e2e8f0;padding:12px;border-radius:8px;font-size:11px;white-space:pre-wrap}.footer{margin-top:32px;display:flex;justify-content:space-between;font-size:13px}</style>
@@ -394,7 +394,7 @@ export function useConsumablesBatchWriteoff({
 			});
 			if (res.ok) {
 				const d: unknown = unwrapApiEnvelope(await res.json());
-				showToast(readWriteoffSuccessMessage(d, "Пакет анестезии списан по техкарте (мягкий овердрафт активен)"), "success");
+				showToast(readWriteoffSuccessMessage(d, "Пакет анестезии списан по техкарте (при нехватке — в минус, работу можно продолжать)"), "success");
 			} else {
 				const msg = await safeReadWriteoffErrorMessage(res, "Не удалось списать анестезию: сбой сервера");
 				showToast(msg, "error");

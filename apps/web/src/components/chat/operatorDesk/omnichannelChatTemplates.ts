@@ -35,7 +35,7 @@ export const OMNICHANNEL_TEMPLATES: OmnichannelTemplate[] = [
 	},
 	{
 		id: "hygiene_memo",
-		title: "Памятка: Профгигиена / Air-Flow",
+		title: "Памятка: Профгигиена и полировка",
 		category: "clinical",
 		text: "Здравствуйте, {name}! Напоминание перед профгигиеной: пожалуйста, воздержитесь от кофе, крепкого чая и красящих продуктов за 2 часа до и после процедуры.",
 		channel: "all",

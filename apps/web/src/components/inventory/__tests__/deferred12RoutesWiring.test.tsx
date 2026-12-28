@@ -2,7 +2,7 @@
  * apps/web/src/components/inventory/__tests__/deferred12RoutesWiring.test.tsx
  *
  * Поведенческие тесты сквозного подключения 12 маршрутов склада и клинических пакетов:
- * - inventoryApi.ts (batches, expiring, receive-batch, alerts, reorder-suggestions, PATCH item, storno, treatment-consumables CRUD + apply-deduction)
+ * - inventoryApi.ts (batches, expiring, receive-batch, alerts, reorder-suggestions, storno, treatment-consumables CRUD + apply-deduction)
  * - treatmentPlansApi.ts (applyClinicalBundleApi)
  * - Реальный рендер UI-компонентов без фейковых обёрток.
  */
@@ -20,7 +20,6 @@ import {
 	fetchInventoryBatchesApi,
 	fetchInventoryReorderSuggestionsApi,
 	fetchTreatmentConsumableLinksApi,
-	patchInventoryItemApi,
 	receiveInventoryBatchApi,
 	stornoInventoryApi,
 } from "../../../services/inventoryApi.js";
@@ -87,7 +86,7 @@ describe("Deferred 12 routes SSOT API clients and live UI wiring", () => {
 		assert.ok(seenUrls[1]?.includes("/api/inventory/batches/expiring?daysAhead=45"));
 	});
 
-	it("sends Idempotency-Key on receive-batch, PATCH item, storno, and treatment-consumables mutations", async () => {
+	it("sends Idempotency-Key on receive-batch, storno, and treatment-consumables mutations", async () => {
 		const calls: Array<{ url: string; method: string; idemKey: string | null; body: unknown }> = [];
 		globalThis.fetch = async (input, init) => {
 			const headers = new Headers(init?.headers);
@@ -101,9 +100,6 @@ describe("Deferred 12 routes SSOT API clients and live UI wiring", () => {
 			const urlStr = String(input);
 			if (urlStr.includes("/receive-batch")) {
 				return mockJsonResponse({ success: true, batch: { id: "b1", inventoryItemId: SAMPLE_ITEM.id, batchNumber: "L-1" } }, 201);
-			}
-			if (urlStr.includes("/inventory/items/")) {
-				return mockJsonResponse({ id: SAMPLE_ITEM.id, purchasePriceKopecks: 250000 });
 			}
 			if (urlStr.includes("/inventory/storno")) {
 				return mockJsonResponse({ success: true, stornoCount: 1, message: "Возвращено" });
@@ -143,7 +139,6 @@ describe("Deferred 12 routes SSOT API clients and live UI wiring", () => {
 		};
 
 		await receiveInventoryBatchApi({ inventoryItemId: SAMPLE_ITEM.id, quantity: 10, purchasePricePerUnitKopecks: 120050 });
-		await patchInventoryItemApi(SAMPLE_ITEM.id, { purchasePriceKopecks: 250000 });
 		await stornoInventoryApi({ items: [{ inventoryItemId: SAMPLE_ITEM.id, quantity: 1 }], reason: "Ошибка" });
 		await createTreatmentConsumableLinkApi({ catalogItemCode: "A16.07.002", inventoryItemId: SAMPLE_ITEM.id, quantity: 1 });
 		await deleteTreatmentConsumableLinkApi("link-1");
@@ -151,7 +146,7 @@ describe("Deferred 12 routes SSOT API clients and live UI wiring", () => {
 		const bundleRes = await applyClinicalBundleApi({ bundleId: "caries_turnkey", toothNumber: 26 });
 
 		assert.equal(bundleRes.totalKopecks, 750000);
-		assert.equal(calls.length, 7);
+		assert.equal(calls.length, 6);
 		for (const call of calls) {
 			assert.ok(call.idemKey && call.idemKey.length >= 32, `Missing Idempotency-Key for ${call.method} ${call.url}`);
 		}

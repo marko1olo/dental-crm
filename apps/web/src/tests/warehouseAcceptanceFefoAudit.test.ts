@@ -309,9 +309,10 @@ describe("Warehouse & Dental Lab Inquisitor Audit (Mandates 8k, 8n, 8s)", () => 
 			assert.ok(html.includes("stock-row-w-item-1"));
 			assert.ok(html.includes("stock-row-w-item-2"));
 
-			// Овердрафт при остатке 0 (Мандат 8n)
+			// Списание в минус при остатке 0 (Мандат 8n)
 			assert.ok(html.includes('data-testid="soft-overdraft-badge-w-item-2"'));
-			assert.ok(html.includes("Овердрафт"));
+			assert.ok(html.includes("списание в минус"));
+			assert.equal(/овердрафт/i.test(html), false);
 		});
 	});
 

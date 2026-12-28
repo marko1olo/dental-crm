@@ -137,7 +137,7 @@ export function OrthopedicsChairsideTopBar({
 						onChange={(next) => onChangeSelectedMaterial(next)}
 						ariaLabel="Материал конструкции"
 						options={[
-							{ value: "ZrO2 Multi-Layer", label: "ZrO2 Multi-Layer (диоксид циркония)" },
+							{ value: "ZrO2 Multi-Layer", label: "Диоксид циркония Multi-Layer" },
 							{ value: "Прессованная стеклокерамика", label: "Прессованная стеклокерамика" },
 							{ value: "Металлокерамика Co-Cr", label: "Металлокерамика Co-Cr" },
 							{ value: "PMMA CAD/CAM", label: "PMMA CAD/CAM" },

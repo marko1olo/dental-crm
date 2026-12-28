@@ -97,11 +97,10 @@ describe("FEFO Smart Anesthesia & Expiry Traffic Light: Table Rendering", () => 
 			"Must display soft overdraft badge for zero stock item",
 		);
 		assert.ok(
-			html.includes("Мягкий учет расхода (дефицит)") ||
-				html.includes("Овердрафт (0-блокировка)") ||
-				html.includes("Ожидается поставка (мягкий овердрафт)"),
+			html.includes("Остаток 0 (списание в минус)"),
 			"Must display non-blocking deficit label",
 		);
+		assert.equal(/овердрафт/i.test(html), false, "Must not leak 'овердрафт' jargon in visible UI");
 		assert.ok(
 			html.includes("Списать (с дефицитом)") ||
 				html.includes("Списать (Овердрафт)"),

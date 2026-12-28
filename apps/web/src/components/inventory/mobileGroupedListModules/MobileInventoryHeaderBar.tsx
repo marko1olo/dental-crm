@@ -34,7 +34,7 @@ export const MobileInventoryHeaderBar: React.FC<MobileInventoryHeaderBarProps> =
 
 				<div className="flex items-center gap-1.5 shrink-0">
 					<DenteBadge tone="neutral" className="mobile-inventory-kpi-badge">
-						<span data-testid="mobile-inventory-total-badge">Поз: {totalCount}</span>
+						<span data-testid="mobile-inventory-total-badge">{totalCount} поз.</span>
 					</DenteBadge>
 					{lowStockCount > 0 && (
 						<DenteBadge tone="warning" className="mobile-inventory-kpi-badge has-shortage">

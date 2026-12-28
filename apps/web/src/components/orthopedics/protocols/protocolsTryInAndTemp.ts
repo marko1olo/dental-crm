@@ -54,7 +54,7 @@ export const ORTHOPEDIC_TRY_IN_AND_TEMP_PROTOCOLS: readonly OrthopedicProtocolPr
 	},
 	{
 		id: "ortho_permanent_cementation",
-		titleRu: "Постоянная фиксация конструкции (ZrO2 / стеклокерамика) на стеклоиономер / композитный цемент (рентген-контроль)",
+		titleRu: "Постоянная фиксация конструкции (диоксид циркония / стеклокерамика) на стеклоиономер / композитный цемент (рентген-контроль)",
 		shortLabel: "Постоянная фиксация (цемент)",
 		category: "permanent_cementation",
 		defaultIcd10: "Z51.8",

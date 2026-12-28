@@ -52,6 +52,7 @@ describe("bomDeductionValidator unit tests", () => {
 		assert.equal(validation.toastType, "warning");
 		assert.ok(validation.overdraftNotice.includes("Требуется оприходование"));
 		assert.ok(validation.overdraftNotice.includes("102"));
-		assert.ok(validation.toastMessage.includes("Мягкий овердрафт"));
+		assert.ok(validation.toastMessage.includes("списание прошло в минус"));
+		assert.equal(/овердрафт/i.test(validation.toastMessage), false);
 	});
 });

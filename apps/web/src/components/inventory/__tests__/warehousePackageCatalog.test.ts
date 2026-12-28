@@ -34,16 +34,19 @@ describe("Wave 64 (Feature 253): Warehouse Package Write-off Engine & Catalog", 
 		assert.equal(needle.standardQuantity, 1);
 	});
 
-	it("3. Пакет «Профгигиена» включает СИЗ, Оптрагейт, порошок Air-Flow, пасту, щетку и валики", () => {
+	it("3. Пакет «Профгигиена» включает СИЗ, роторасширитель, порошок для полировки, пасту, щетку и валики без брендов", () => {
 		const hygPkg = CLINICAL_WRITEOFF_PACKAGES.find((p) => p.id === "hygiene")!;
 		assert.ok(hygPkg.items.length >= 6);
 
 		const names = hygPkg.items.map((i) => i.nameRu.toLowerCase());
-		assert.ok(names.some((n) => n.includes("оптрагейт") || n.includes("optragate")));
-		assert.ok(names.some((n) => n.includes("air-flow") || n.includes("порошок")));
+		assert.ok(names.some((n) => n.includes("роторасширитель")));
+		assert.ok(names.some((n) => n.includes("порошок")));
 		assert.ok(names.some((n) => n.includes("паста")));
 		assert.ok(names.some((n) => n.includes("перчатки")));
 		assert.ok(names.some((n) => n.includes("маска")));
+		for (const name of names) {
+			assert.equal(/\b(?:optragate|оптрагейт|air-?flow)\b/i.test(name), false, `Бренд в пакете профгигиены: ${name}`);
+		}
 	});
 
 	it("4. Пакет «Пломба световая» включает нанокомпозит, адгезив, протравочный гель и матрицу", () => {

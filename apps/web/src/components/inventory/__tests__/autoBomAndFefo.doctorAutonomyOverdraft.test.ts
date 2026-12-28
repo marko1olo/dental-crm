@@ -40,7 +40,7 @@ describe("Doctor Autonomy & Soft Overdraft Protection", () => {
 		assert.equal(alertData.visitNumber, "777");
 		assert.equal(
 			alertData.message,
-			"Требуется оприходование: материал списан в овердрафт по визиту №777",
+			"Требуется оприходование: материал списан в минус по визиту №777",
 		);
 		assert.equal(alertData.cabinetId, "cab-chir-1");
 		assert.equal(alertData.chairId, "chair-1");

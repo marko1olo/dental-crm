@@ -13,7 +13,7 @@ export const WarehouseStockAlertBadges: React.FC<
 		{metrics.overdraftCount > 0 && (
 			<div
 				className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg text-xs font-semibold bg-amber-500/15 border border-amber-500/30 text-amber-900 dark:text-amber-200 shrink-0"
-				title="Мягкий овердрафт: расход зафиксирован с дефицитом, работа врача не блокируется. Требуется оприходование накладной."
+				title="Недостаточно остатков на складе — списание прошло в минус, работу врача можно продолжать. Оприходуйте накладную, чтобы закрыть минус."
 				data-testid="alert-overdraft-badge"
 			>
 				<ShieldAlert
@@ -21,7 +21,7 @@ export const WarehouseStockAlertBadges: React.FC<
 					className="text-amber-600 dark:text-amber-400 shrink-0"
 				/>
 				<span>
-					Ожидается поставка (мягкий овердрафт: {metrics.overdraftCount} поз.)
+					Ожидается поставка (дефицит: {metrics.overdraftCount} поз.)
 				</span>
 			</div>
 		)}

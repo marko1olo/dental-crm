@@ -353,7 +353,7 @@ export const WarehouseStockTable: React.FC<WarehouseStockTableProps> = ({
 									title="Списано в минус под операцию до внесения прихода"
 								>
 									<DenteBadge tone="warning" icon={<AlertTriangle strokeWidth={1.75} />}>
-										{qty < 0 ? `Овердрафт (${qty})` : "Овердрафт (0-блокировка)"}
+										{qty < 0 ? `Минус (${qty})` : "Остаток 0 (списание в минус)"}
 									</DenteBadge>
 								</span>
 							) : isLow ? (

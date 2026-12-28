@@ -16,7 +16,8 @@ describe("Wave 64 (Feature 253): Writeoff Multipliers & Strict Overdraft", () =>
 		assert.equal(result.success, true);
 		assert.equal(result.isOverdraft, true);
 		assert.equal(result.toastType, "warning");
-		assert.ok(result.toastMessage.includes("Операция не заблокирована"));
+		assert.ok(result.toastMessage.includes("Работу можно продолжать"));
+		assert.equal(/овердрафт/i.test(result.toastMessage), false);
 	});
 
 	it("9. Множитель процедур quantityMultiplier корректно увеличивает списание (2 приёма)", async () => {

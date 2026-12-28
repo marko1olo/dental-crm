@@ -26,7 +26,7 @@ export const DepositOperationsHistoryPanel: React.FC<DepositOperationsHistoryPan
 			<div className="flex items-center justify-between pb-2 border-b border-[var(--glass-border)]">
 				<div className="flex items-center gap-2">
 					<History className="w-4 h-4 text-[var(--teal)] shrink-0" />
-					<h3 className="text-sm font-black m-0 text-[var(--ink)]">Хронология операций по депозиту</h3>
+					<h3 className="text-sm font-black m-0 text-[var(--ink)]">История операций по депозиту</h3>
 				</div>
 				<div className="flex items-center gap-2">
 					{onOpenTaxCertificate && (

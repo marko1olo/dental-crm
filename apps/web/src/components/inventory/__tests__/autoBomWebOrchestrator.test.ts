@@ -84,7 +84,8 @@ describe("BOM Deduction: Web Orchestrator (performAutoVisitBomDeduction)", () =>
 		});
 
 		assert.equal(capturedType, "warning");
-		assert.ok(capturedMsg.includes("Мягкий овердрафт"));
+		assert.ok(capturedMsg.includes("списание прошло в минус"));
+		assert.equal(/овердрафт/i.test(capturedMsg), false);
 		assert.ok(capturedMsg.includes("Приём сохранён"));
 		assert.equal(result.hasOverdraft, true);
 	});

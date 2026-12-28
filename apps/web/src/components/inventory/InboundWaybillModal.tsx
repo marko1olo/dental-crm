@@ -607,7 +607,7 @@ export const InboundWaybillModal: React.FC<InboundWaybillModalProps> = ({
 					tone="warning"
 					message={
 						negativeItem
-							? `Позиция ушла в минус у кресла (мягкий овердрафт: ${negativeItem.stockQuantity} ед.)`
+							? `Недостаточно остатков на складе — списание прошло в минус (${negativeItem.stockQuantity} ед.), работу можно продолжать`
 							: null
 					}
 					detail="Когда оприходуете накладную, минус закроется сам"

@@ -158,7 +158,7 @@ export const CANONICAL_CLINICAL_CATEGORIES: readonly PricelistCategoryMeta[] = [
 		key: "hygiene",
 		title: "Профилактика и гигиена",
 		shortTitle: "Гигиена",
-		description: "Air-Flow, ультразвуковой скейлинг, полировка, фторирование и пародонтология",
+		description: "Воздушно-абразивная чистка, ультразвуковой скейлинг, полировка, фторирование и пародонтология",
 		badgeClass: "badge-hygiene",
 	},
 	{

@@ -34,19 +34,19 @@ export const DEFAULT_INVENTORY_ITEMS_PRESET: readonly WarehouseAuditItemLine[] =
 		temperatureRegimeRu: "+2°C..+8°C", bookQuantity: 6, actualQuantity: 6, unitCostKopecks: 540000,
 	}),
 	computeAuditLineItem({
-		itemId: "mat_impl_osstem_40_10", sku: "IMP-OSST-4010", nameRu: "Имплантат Osstem TS III SA Ø4.0 x 10 мм",
+		itemId: "mat_impl_40_10", sku: "IMP-4010", nameRu: "Дентальный имплантат Ø4,0 × 10 мм",
 		category: "Имплантология", unitRu: "шт", okeiCode: "796", batchNumber: "LOT-OS-5541",
 		manufactureDate: "2024-02-15", expiryDate: "2029-06-30", storageLocationRu: "Сейф имплантатов С-1",
 		temperatureRegimeRu: "+15°C..+25°C", bookQuantity: 10, actualQuantity: 9, unitCostKopecks: 1250000,
 	}),
 	computeAuditLineItem({
-		itemId: "mat_bio_oss_05g", sku: "BONE-BIOOSS-05", nameRu: "Костный заменитель Geistlich Bio-Oss гранулы 0.5г",
+		itemId: "mat_bio_oss_05g", sku: "BONE-BIOOSS-05", nameRu: "Костнозамещающий материал (гранулы 0,5 г)",
 		category: "Имплантология и хирургия", unitRu: "фл", okeiCode: "796", batchNumber: "LOT-OSS-3129",
 		manufactureDate: "2024-04-12", expiryDate: "2028-04-12", storageLocationRu: "Сейф имплантатов С-1",
 		temperatureRegimeRu: "+15°C..+25°C", bookQuantity: 8, actualQuantity: 8, unitCostKopecks: 1120000,
 	}),
 	computeAuditLineItem({
-		itemId: "mat_suture_vicryl_40", sku: "SUT-VIC-40", nameRu: "Шовный материал Vicryl 4-0 колющая игла 17 мм",
+		itemId: "mat_suture_vicryl_40", sku: "SUT-VIC-40", nameRu: "Шовный материал рассасывающийся 4-0 (колющая игла 17 мм)",
 		category: "Хирургия и шовный материал", unitRu: "упак", okeiCode: "778", batchNumber: "LOT-ETH-2041",
 		manufactureDate: "2024-01-20", expiryDate: "2028-01-20", storageLocationRu: "Стеллаж В-1, Бокс 4",
 		temperatureRegimeRu: "+15°C..+25°C", bookQuantity: 14, actualQuantity: 14, unitCostKopecks: 480000,

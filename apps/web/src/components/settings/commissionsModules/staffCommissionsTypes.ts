@@ -116,7 +116,7 @@ export const DOCTOR_SPECIALTY_BENCHMARKS: readonly DoctorSpecialtyBenchmark[] = 
 		defaultRatePct: 30,
 		labDeductionDefaultPct: 0,
 		materialDeductionDefaultPct: 0,
-		description: "Ультразвуковой скейлинг, Air-Flow и Vector-терапия. Высокая маржинальность услуги.",
+		description: "Ультразвуковой скейлинг, воздушно-абразивная полировка и аппаратная пародонтология. Высокая маржинальность услуги.",
 	},
 ];
 

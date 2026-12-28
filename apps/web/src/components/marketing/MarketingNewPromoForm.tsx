@@ -101,7 +101,7 @@ export const MarketingNewPromoForm: React.FC<MarketingNewPromoFormProps> = ({
 					type="text"
 					value={title}
 					onChange={(e) => setTitle(e.target.value)}
-					placeholder="Например: Профгигиена Air-Flow"
+					placeholder="Например: Комплексная профгигиена"
 					data-testid="input-promo-title"
 				/>
 				<DenteInput

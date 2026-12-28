@@ -43,7 +43,8 @@ describe("ShiftBatchDeductionModal SSR & Component Verification (Mandates 8e, 8n
 
 		assert.ok(html.includes("Списание расходников за смену"), "Должен быть заголовок списания смены");
 		assert.ok(html.includes("Списание по техкартам"), "Должен быть бейдж автосписания по техкартам");
-		assert.ok(html.includes("Мягкий овердрафт"), "Должно быть упоминание мягкого овердрафта (Мандат 8n)");
+		assert.ok(html.includes("Списание прошло в минус"), "Должно быть предупреждение о списании в минус");
+		assert.equal(/овердрафт/i.test(html), false, "Не должно быть жаргона 'овердрафт'");
 		assert.ok(html.includes("btn-confirm-shift-batch-deduction"), "Должна быть кнопка подтверждения списания");
 	});
 });

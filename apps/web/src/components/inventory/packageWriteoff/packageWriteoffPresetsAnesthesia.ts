@@ -65,7 +65,7 @@ export const FILLING_PACKAGE: ClinicalWriteoffPackage = {
 			category: "ppe", unit: "шт.", standardQuantity: 6, unitCostKopecks: 300,
 		},
 		{
-			id: "composite_nano_shade", sku: "MAT-COMP-01", nameRu: "Светоотверждаемый нанокомпозит (Filtek / Estelite)",
+			id: "composite_nano_shade", sku: "MAT-COMP-01", nameRu: "Светоотверждаемый нанокомпозит",
 			category: "composite", unit: "г", standardQuantity: 0.2, unitCostKopecks: 38000,
 		},
 		{
@@ -86,7 +86,7 @@ export const FILLING_PACKAGE: ClinicalWriteoffPackage = {
 export const HYGIENE_PACKAGE: ClinicalWriteoffPackage = {
 	id: "hygiene",
 	title: "Профгигиена",
-	description: "СИЗ + Крафт + Оптрагейт + порошок Air-Flow + паста + щетка + валики",
+	description: "СИЗ + пакет + ретрактор + порошок для полировки + паста + щётка + валики",
 	buttonClass: "btn-writeoff-hygiene-packet",
 	testId: "btn-writeoff-hygiene-packet",
 	items: [
@@ -94,8 +94,8 @@ export const HYGIENE_PACKAGE: ClinicalWriteoffPackage = {
 		{ id: "medical_face_mask", sku: "MED-MASK-01", nameRu: "Маска защитная медицинская трехслойная", category: "ppe", unit: "шт.", standardQuantity: 2, unitCostKopecks: 1200 },
 		{ id: "saliva_ejector", sku: "MED-EJECT-01", nameRu: "Слюноотсос одноразовый стоматологический", category: "ppe", unit: "шт.", standardQuantity: 1, unitCostKopecks: 1400 },
 		{ id: "patient_bib", sku: "MED-BIB-01", nameRu: "Салфетка нагрудная стоматологическая двухслойная", category: "ppe", unit: "шт.", standardQuantity: 1, unitCostKopecks: 800 },
-		{ id: "optragate_retractor", sku: "MAT-OPTR-01", nameRu: "Роторасширитель эластичный OptraGate (Regular/Small)", category: "hygiene", unit: "шт.", standardQuantity: 1, unitCostKopecks: 12000 },
-		{ id: "airflow_powder_glycine", sku: "MAT-POWDER-01", nameRu: "Порошок для воздушно-абразивной полировки Air-Flow (саше 25 г)", category: "hygiene", unit: "саше", standardQuantity: 1, unitCostKopecks: 18000 },
+		{ id: "optragate_retractor", sku: "MAT-OPTR-01", nameRu: "Роторасширитель эластичный (Regular/Small)", category: "hygiene", unit: "шт.", standardQuantity: 1, unitCostKopecks: 12000 },
+		{ id: "airflow_powder_glycine", sku: "MAT-POWDER-01", nameRu: "Порошок для воздушно-абразивной полировки (саше 25 г)", category: "hygiene", unit: "саше", standardQuantity: 1, unitCostKopecks: 18000 },
 		{ id: "prophy_polishing_paste", sku: "MAT-PASTE-01", nameRu: "Паста полировочная абразивная стоматологическая", category: "hygiene", unit: "доза", standardQuantity: 1, unitCostKopecks: 3500 },
 		{ id: "prophy_brush", sku: "MAT-BRUSH-01", nameRu: "Щетка полировочная циркулярная для углового наконечника", category: "hygiene", unit: "шт.", standardQuantity: 1, unitCostKopecks: 2500 },
 		{ id: "cotton_rolls_sterile", sku: "MED-ROLL-02", nameRu: "Ватные валики стоматологические стерильные №2", category: "ppe", unit: "шт.", standardQuantity: 4, unitCostKopecks: 300 },

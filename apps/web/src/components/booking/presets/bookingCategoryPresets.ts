@@ -14,7 +14,7 @@ export const CANONICAL_BOOKING_CATEGORIES: BookingCategoryOption[] = [
 	{
 		id: "hygiene",
 		title: "Чистка зубов",
-		subtitle: "Комплексная гигиена, снятие налёта, ультразвук и AirFlow",
+		subtitle: "Комплексная гигиена, снятие налёта, ультразвук и воздушно-абразивная полировка",
 		durationMinutes: 60,
 		priceLabel: "от 4 500 ₽",
 		iconName: "Sparkles",

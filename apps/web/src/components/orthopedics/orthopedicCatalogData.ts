@@ -209,7 +209,7 @@ export const VITA_3D_MASTER_SHADE_GROUPS: readonly Vita3dShadeGroup[] = [
 export const STANDARD_ZTL_ORDER_PRESETS: readonly StandardZtlPreset[] = [
 	{
 		id: "zirconia", name: "Диоксид циркония", material: "Диоксид циркония Multi-Layer (градиентный)",
-		constructionType: "single_crown", badge: "ZrO2 Multi",
+		constructionType: "single_crown", badge: "Цирконий Multi",
 		description: "Монолитный диоксид циркония многослойной градиентной прозрачности",
 		warrantyMonths: 60, warrantyLabelRu: "5 лет",
 		pricePatientKopecks: DENTAL_LAB_CONSTRUCTIONS.crown_zirconia.defaultPatientPriceKopecks,
@@ -240,8 +240,8 @@ export const STANDARD_ZTL_ORDER_PRESETS: readonly StandardZtlPreset[] = [
 		turnaroundBusinessDays: 6, fixationType: "cement", hasAntagonists: true,
 	},
 	{
-		id: "bridge", name: "Мостовидный протез ZrO2", material: "ZrO2 Bridge Multi-Layer",
-		constructionType: "bridge", badge: "Мост ZrO2",
+		id: "bridge", name: "Мостовидный протез из диоксида циркония", material: "Диоксид циркония Bridge Multi-Layer",
+		constructionType: "bridge", badge: "Мост цирконий",
 		description: "Мостовидный протез из диоксида циркония с промывным седловидным пространством",
 		warrantyMonths: 60, warrantyLabelRu: "5 лет",
 		pricePatientKopecks: DENTAL_LAB_CONSTRUCTIONS.crown_zirconia.defaultPatientPriceKopecks * 2,

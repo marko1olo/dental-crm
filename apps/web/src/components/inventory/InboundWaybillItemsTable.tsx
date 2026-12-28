@@ -122,7 +122,7 @@ export const InboundWaybillItemsTable: React.FC<InboundWaybillItemsTableProps> =
 								/>
 								{hasOverdraft && (
 									<span className="inline-flex items-center gap-1 mt-1 text-xs text-[var(--warn-fg)] font-medium">
-										Дефицит у кресла: {currentStock} {matched?.unit || "шт."} (овердрафт)
+										Дефицит у кресла: {currentStock} {matched?.unit || "шт."} (списание в минус)
 									</span>
 								)}
 								<div className="text-xs text-[var(--ink-muted)] mt-0.5 font-mono">
@@ -196,7 +196,7 @@ export const InboundWaybillItemsTable: React.FC<InboundWaybillItemsTableProps> =
 											setPriceErrors((prev) => ({ ...prev, [line.id]: "Введите сумму" }));
 										}}
 										placeholder="Цена ₽"
-										className="text-right font-mono font-bold"
+										className="dente-money text-right font-sans tabular-nums font-bold"
 										data-testid={`invoice-item-price-${idx}`}
 									/>
 									<span className="text-[var(--ink-muted)]">₽</span>

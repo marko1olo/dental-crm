@@ -74,14 +74,14 @@ export function validateDeductionBalances(
 
 	const hasOverdraft = overdraftItems.length > 0;
 	const visitRef = meta.visitNumber || meta.visitId;
-	const overdraftNotice = `Требуется оприходование: материал списан в овердрафт по визиту №${visitRef}`;
+	const overdraftNotice = `Требуется оприходование: материал списан в минус по визиту №${visitRef}`;
 
 	let toastMessage = "";
 	let toastType: "success" | "warning" = "success";
 
 	if (hasOverdraft) {
 		toastType = "warning";
-		toastMessage = `Мягкий овердрафт. ${overdraftNotice} (${overdraftItems.length} поз., накладная в пути). Приём сохранён.`;
+		toastMessage = `Недостаточно остатков на складе — списание прошло в минус. ${overdraftNotice} (${overdraftItems.length} поз., накладная в пути). Приём сохранён.`;
 	} else {
 		toastType = "success";
 		toastMessage = `Автосписание расходников: ${deductedItems.length} поз. по нормам процедур списано со склада (${meta.totalCostPriceRub || "0 ₽"}).`;

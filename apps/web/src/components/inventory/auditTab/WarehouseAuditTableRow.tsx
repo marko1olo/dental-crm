@@ -63,20 +63,20 @@ export const WarehouseAuditTableRow: React.FC<WarehouseAuditTableRowProps> = ({
 				</span>
 			</td>
 
-			<td className="font-mono tabular-nums text-right" style={{ textAlign: "right" }}>
+			<td className="dente-money font-sans tabular-nums text-right" style={{ textAlign: "right" }}>
 				{kopecksToRubles(it.unitCostKopecks).toFixed(2)}
 			</td>
 
-			<td className="font-mono tabular-nums text-right" style={{ textAlign: "right" }}>
+			<td className="dente-money font-sans tabular-nums text-right" style={{ textAlign: "right" }}>
 				{kopecksToRubles(it.bookTotalKopecks).toFixed(2)}
 			</td>
 
-			<td className="font-mono tabular-nums text-right font-semibold" style={{ textAlign: "right" }}>
+			<td className="dente-money font-sans tabular-nums text-right font-semibold" style={{ textAlign: "right" }}>
 				{kopecksToRubles(it.actualTotalKopecks).toFixed(2)}
 			</td>
 
 			<td
-				className="font-mono tabular-nums text-right font-bold"
+				className="dente-money font-sans tabular-nums text-right font-bold"
 				style={{
 					textAlign: "right",
 					color:

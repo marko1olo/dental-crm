@@ -79,7 +79,7 @@ export function useMobileInventoryLogic(
 					const isDeficit = item.stockQuantity <= 1;
 					showToast(
 						isDeficit
-							? `Списано 1 ед. «${item.name}» (мягкий овердрафт: дефицит зафиксирован)`
+							? `Списано 1 ед. «${item.name}» — недостаточно остатков, списание прошло в минус`
 							: `Списано 1 ед. «${item.name}»`,
 						isDeficit ? "warning" : "success",
 					);

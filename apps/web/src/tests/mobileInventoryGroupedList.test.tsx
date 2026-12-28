@@ -227,9 +227,10 @@ test("Mobile Inventory HIG — MobileInventoryGroupedList renders Apple Store In
 		"Must render critical-deficit badge for 0 stock item",
 	);
 	assert.ok(
-		markup.includes("Закончился: 0 упак (Овердрафт)"),
-		"Must display 'Закончился: 0 упак (Овердрафт)'",
+		markup.includes("Закончился: 0 упак (в минус)"),
+		"Must display 'Закончился: 0 упак (в минус)'",
 	);
+	assert.equal(/овердрафт/i.test(markup), false, "Must not leak 'овердрафт' jargon in visible UI");
 
 	// 6. 1-Tap Quick Write-Off Button
 	assert.ok(

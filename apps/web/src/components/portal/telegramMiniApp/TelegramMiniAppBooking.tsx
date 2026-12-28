@@ -29,7 +29,7 @@ export const SPECIALIST_CATEGORIES: Array<{
 	{ id: "therapist", title: "Терапевт", subtitle: "Кариес, пломбы, каналы" },
 	{ id: "surgeon", title: "Хирург / Имплантолог", subtitle: "Удаление, имплантация" },
 	{ id: "orthodontist", title: "Ортодонт", subtitle: "Прикус, брекеты, элайнеры" },
-	{ id: "hygienist", title: "Гигиенист", subtitle: "Чистка Air-Flow, дёсны" },
+	{ id: "hygienist", title: "Гигиенист", subtitle: "Чистка, полировка, дёсны" },
 ];
 
 export interface TelegramMiniAppBookingProps {

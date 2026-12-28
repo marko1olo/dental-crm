@@ -1,6 +1,6 @@
 /**
  * inventoryApi.ts — Канонический HTTP-клиент складских партий FEFO, алертов,
- * рекомендаций к закупке, обновления номенклатуры и сторно (SSOT).
+ * рекомендаций к закупке, норм расхода и сторно (SSOT).
  */
 
 import {
@@ -9,7 +9,7 @@ import {
 	type ReorderSuggestionsResponse,
 } from "@dental/shared";
 import { z } from "zod";
-import { HttpResponseError, isPlainRecord, unwrapApiEnvelope } from "../lib/apiResponseHandler";
+import { HttpResponseError, unwrapApiEnvelope } from "../lib/apiResponseHandler";
 import { resolveApiUrl } from "../lib/resolveApiUrl";
 import {
 	buildClinicalMutationHeaders,
@@ -288,53 +288,6 @@ export async function fetchInventoryReorderSuggestionsApi(
 		);
 	}
 	return parsed.data;
-}
-
-export interface PatchInventoryItemPayload {
-	readonly name?: string | undefined;
-	readonly criticalThreshold?: number | undefined;
-	readonly purchasePriceKopecks?: number | undefined;
-	readonly stockQuantity?: number | undefined;
-	readonly packageMultiplier?: number | undefined;
-	readonly unit?: string | null | undefined;
-	readonly category?: string | null | undefined;
-	readonly notes?: string | null | undefined;
-	readonly sku?: string | null | undefined;
-	readonly barcode?: string | null | undefined;
-	readonly lotNumber?: string | null | undefined;
-	readonly expirationDate?: string | null | undefined;
-}
-
-export async function patchInventoryItemApi(
-	itemId: string,
-	payload: PatchInventoryItemPayload,
-	options?: ClinicalRequestOptions,
-): Promise<Record<string, unknown>> {
-	const trimmedId = itemId.trim();
-	if (!trimmedId) {
-		throw new HttpResponseError("Не указан идентификатор материала.", 400);
-	}
-	const idempotencyKey = options?.idempotencyKey?.trim() || generateUuidV7();
-	const res = await fetch(
-		resolveApiUrl(`/api/inventory/items/${encodeURIComponent(trimmedId)}`),
-		{
-			method: "PATCH",
-			headers: buildClinicalMutationHeaders(options?.headers, idempotencyKey),
-			...(options?.credentials ? { credentials: options.credentials } : {}),
-			body: JSON.stringify(payload),
-			...(options?.signal ? { signal: options.signal } : {}),
-		},
-	);
-	const raw = await readClinicalJsonStrict(
-		res,
-		"Не удалось сохранить изменения карточки материала.",
-		"inventoryApi",
-	);
-	const unwrapped = unwrapApiEnvelope(raw);
-	if (!isPlainRecord(unwrapped)) {
-		throw new HttpResponseError("Сервер вернул неожиданный ответ при обновлении материала.", 502);
-	}
-	return unwrapped;
 }
 
 export interface StornoInventoryPayload {

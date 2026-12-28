@@ -7,13 +7,13 @@ import type { ProcedureTechMap } from "../inventoryMath.js";
 export const BONE_GRAFT_GBR_TECH_MAP: ProcedureTechMap = {
 	id: "tm-bone-graft-gbr",
 	code: "A16.07.055",
-	title: "Костная пластика, синус-лифтинг и НКР (Bio-Oss + Bio-Gide)",
+	title: "Костная пластика, синус-лифтинг и НКР",
 	specialty: "Хирургия / Остеопластика",
-	description: "Направленная костная регенерация: графт Geistlich Bio-Oss, мембрана Geistlich Bio-Gide, микропины, шовник Prolene 5-0 / Vicryl 4-0, анестетик",
+	description: "Направленная костная регенерация: костнозамещающий графт, коллагеновая мембрана, микропины, шовный материал 5-0 / 4-0, анестетик",
 	items: [
 		{
 			id: "gbr-bio-oss",
-			materialName: "Костнозамещающий натуральный графт Geistlich Bio-Oss (гранулы 0.5 г)",
+			materialName: "Костнозамещающий натуральный графт (гранулы 0,5 г)",
 			category: "surgery",
 			unit: "упак.",
 			standardQuantity: 1,
@@ -24,7 +24,7 @@ export const BONE_GRAFT_GBR_TECH_MAP: ProcedureTechMap = {
 		},
 		{
 			id: "gbr-bio-gide",
-			materialName: "Коллагеновая резорбируемая барьерная мембрана Geistlich Bio-Gide 25×25 мм",
+			materialName: "Коллагеновая резорбируемая барьерная мембрана 25×25 мм",
 			category: "surgery",
 			unit: "шт.",
 			standardQuantity: 1,
@@ -44,7 +44,7 @@ export const BONE_GRAFT_GBR_TECH_MAP: ProcedureTechMap = {
 		},
 		{
 			id: "gbr-prolene-suture",
-			materialName: "Шовный материал монофиламентный нерассасывающийся Prolene 5-0 (Ethicon)",
+			materialName: "Шовный материал монофиламентный нерассасывающийся 5-0",
 			category: "surgery",
 			unit: "шт.",
 			standardQuantity: 1,
@@ -53,7 +53,7 @@ export const BONE_GRAFT_GBR_TECH_MAP: ProcedureTechMap = {
 		},
 		{
 			id: "gbr-vicryl-suture",
-			materialName: "Шовный материал рассасывающийся Vicryl 4-0 с атравматической иглой (Ethicon)",
+			materialName: "Шовный материал рассасывающийся 4-0 с атравматической иглой",
 			category: "surgery",
 			unit: "шт.",
 			standardQuantity: 1,

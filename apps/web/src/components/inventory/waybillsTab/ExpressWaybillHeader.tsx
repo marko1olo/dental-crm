@@ -17,7 +17,7 @@ export const ExpressWaybillHeader: React.FC<ExpressWaybillHeaderProps> = ({ onCl
 					Экспресс-приход накладной
 				</h3>
 				<p className="text-xs text-[var(--ink-muted)]">
-					Пополнение склада и погашение овердрафта
+					Пополнение склада и закрытие минуса
 				</p>
 			</div>
 		</div>
