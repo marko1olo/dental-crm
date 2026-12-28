@@ -1,6 +1,10 @@
 import type { FastifyInstance } from "fastify";
 import { defineTenantMutation } from "../../core/routeFactories.js";
-import { handleDiaryLockPost } from "./signing/diaryLockHandler.js";
+import {
+	consumeDiaryLockErrorContext,
+	handleDiaryLockPost,
+} from "./signing/diaryLockHandler.js";
+import { handleDiarySigningError } from "./signing/handleSigningError.js";
 import {
 	DIARY_CLINIC_UNKNOWN_SIGN_MESSAGE,
 	DIARY_SIGNING_ROLE_MESSAGE,
@@ -33,6 +37,11 @@ export async function registerSigningRoutes(app: FastifyInstance): Promise<void>
 			},
 		},
 		idempotency: "required_header",
+		onHandlerError: async (err, reply) => {
+			const ctx = consumeDiaryLockErrorContext(reply);
+			if (!ctx) return false;
+			return await handleDiarySigningError(err, ctx.diaryId, ctx.orgId, reply);
+		},
 		handler: async (ctx) => handleDiaryLockPost(ctx),
 	});
 }

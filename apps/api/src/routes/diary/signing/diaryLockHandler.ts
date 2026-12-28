@@ -1,4 +1,5 @@
 import { and, asc, eq } from "drizzle-orm";
+import type { FastifyReply } from "fastify";
 import type { TenantMutationContext } from "../../../core/routeFactories.js";
 import { visitDiaries } from "../../../db/schema.js";
 import {
@@ -14,7 +15,23 @@ import {
 	isDoctorOrClinicalSigner,
 } from "../types.js";
 import { executeReattachCeremony, lockedAtIsoFrom } from "./diaryReattachCeremony.js";
-import { handleDiarySigningError } from "./handleSigningError.js";
+
+export interface DiaryLockErrorContext {
+	readonly diaryId: string;
+	readonly orgId: string;
+}
+
+const diaryLockErrorContextByReply = new WeakMap<FastifyReply, DiaryLockErrorContext>();
+
+export function consumeDiaryLockErrorContext(
+	reply: FastifyReply,
+): DiaryLockErrorContext | undefined {
+	const ctx = diaryLockErrorContextByReply.get(reply);
+	if (ctx) {
+		diaryLockErrorContextByReply.delete(reply);
+	}
+	return ctx;
+}
 
 export async function handleDiaryLockPost({
 	organizationId: orgId,
@@ -40,87 +57,85 @@ export async function handleDiaryLockPost({
 		return reply.code(403).send({ error: "OnlyDoctorsCanLock", message: DIARY_SIGNING_ROLE_MESSAGE });
 	}
 
-	try {
-		const [existing] = await tx
-			.select()
-			.from(visitDiaries)
-			.where(and(eq(visitDiaries.id, id), eq(visitDiaries.organizationId, orgId)))
-			.orderBy(asc(visitDiaries.id))
-			.for("update");
+	diaryLockErrorContextByReply.set(reply, { diaryId: id, orgId });
 
-		if (!existing) {
-			return reply.code(404).send({
-				error: "NotFound",
-				message: "Дневник приёма не найден в этой клинике, подписывать нечего. Откройте приём заново и нажмите «Сохранить черновик».",
+	const [existing] = await tx
+		.select()
+		.from(visitDiaries)
+		.where(and(eq(visitDiaries.id, id), eq(visitDiaries.organizationId, orgId)))
+		.orderBy(asc(visitDiaries.id))
+		.for("update");
+
+	if (!existing) {
+		return reply.code(404).send({
+			error: "NotFound",
+			message: "Дневник приёма не найден в этой клинике, подписывать нечего. Откройте приём заново и нажмите «Сохранить черновик».",
+		});
+	}
+
+	if (existing.isLocked) {
+		const incomingPkcs7 = typeof pkcs7Signature === "string" && pkcs7Signature.length > 0 ? pkcs7Signature : null;
+		if (!incomingPkcs7) {
+			const hasPkcs7 = isCertifiedUkepSignature(existing.cryptoSignaturePkcs7);
+			return reply.code(409).send({
+				error: "AlreadyLocked",
+				hash: existing.diaryHash,
+				lockedAt: lockedAtIsoFrom(existing.lockedAt),
+				cryptoSignatureAttached: hasPkcs7,
+				message: DIARY_ALREADY_LOCKED_CANONICAL_MESSAGE,
 			});
 		}
 
-		if (existing.isLocked) {
-			const incomingPkcs7 = typeof pkcs7Signature === "string" && pkcs7Signature.length > 0 ? pkcs7Signature : null;
-			if (!incomingPkcs7) {
-				const hasPkcs7 = isCertifiedUkepSignature(existing.cryptoSignaturePkcs7);
-				return reply.code(409).send({
-					error: "AlreadyLocked",
-					hash: existing.diaryHash,
-					lockedAt: lockedAtIsoFrom(existing.lockedAt),
-					cryptoSignatureAttached: hasPkcs7,
-					message: DIARY_ALREADY_LOCKED_CANONICAL_MESSAGE,
-				});
-			}
-
-			const res = await executeReattachCeremony({ id, orgId, userId, incomingPkcs7, tx });
-			if (res.kind === "not_found") {
-				return reply.code(404).send({ error: "NotFound", message: "Дневник не найден." });
-			}
-			if (res.kind === "pin_rejected") {
-				return reply.code(403).send({ error: res.code, message: res.message });
-			}
-			if (res.kind === "already") {
-				return reply.code(409).send({
-					error: "AlreadyLocked",
-					hash: res.hash,
-					lockedAt: res.lockedAt,
-					cryptoSignatureAttached: res.hasPkcs7,
-					message: DIARY_ALREADY_LOCKED_CANONICAL_MESSAGE,
-				});
-			}
-			if (res.kind === "ok") {
-				return reply.code(200).send({
-					success: true,
-					hash: res.hash,
-					lockedAt: res.lockedAt,
-					cryptoSignatureAttached: res.attached,
-					reattached: true,
-				});
-			}
+		const res = await executeReattachCeremony({ id, orgId, userId, incomingPkcs7, tx });
+		if (res.kind === "not_found") {
+			return reply.code(404).send({ error: "NotFound", message: "Дневник не найден." });
 		}
-
-		const resolvedLock = await resolveSignatureForStorage({
-			pkcs7Signature: pkcs7Signature ?? null,
-			userId,
-			organizationId: orgId,
-			diaryHashForMark: existing.diaryHash,
-			executor: tx,
-		});
-		if (!resolvedLock.ok) {
-			const statusCode = resolvedLock.code === "PepDoctorForbidden" ? 422 : 403;
-			return reply.code(statusCode).send({ error: resolvedLock.code, message: resolvedLock.message });
+		if (res.kind === "pin_rejected") {
+			return reply.code(403).send({ error: res.code, message: res.message });
 		}
-		const signing = await runDiarySigningCeremony(tx, {
-			diaryId: id,
-			organizationId: orgId,
-			userId,
-			pkcs7Signature: resolvedLock.stored,
-			confirmIcd10Default: parsedLockBody.data.confirmIcd10Default === true,
-		});
-		return reply.code(200).send({
-			success: true,
-			hash: signing.hash,
-			lockedAt: signing.lockedAt.toISOString(),
-			cryptoSignatureAttached: isCertifiedUkepSignature(resolvedLock.stored),
-			icd10DefaultApplied: signing.icd10DefaultApplied,
-		});
-	} catch (err) {
-		await handleDiarySigningError(err, id, orgId, reply, tx);
+		if (res.kind === "already") {
+			return reply.code(409).send({
+				error: "AlreadyLocked",
+				hash: res.hash,
+				lockedAt: res.lockedAt,
+				cryptoSignatureAttached: res.hasPkcs7,
+				message: DIARY_ALREADY_LOCKED_CANONICAL_MESSAGE,
+			});
+		}
+		if (res.kind === "ok") {
+			return reply.code(200).send({
+				success: true,
+				hash: res.hash,
+				lockedAt: res.lockedAt,
+				cryptoSignatureAttached: res.attached,
+				reattached: true,
+			});
+		}
 	}
+
+	const resolvedLock = await resolveSignatureForStorage({
+		pkcs7Signature: pkcs7Signature ?? null,
+		userId,
+		organizationId: orgId,
+		diaryHashForMark: existing.diaryHash,
+		executor: tx,
+	});
+	if (!resolvedLock.ok) {
+		const statusCode = resolvedLock.code === "PepDoctorForbidden" ? 422 : 403;
+		return reply.code(statusCode).send({ error: resolvedLock.code, message: resolvedLock.message });
+	}
+	const signing = await runDiarySigningCeremony(tx, {
+		diaryId: id,
+		organizationId: orgId,
+		userId,
+		pkcs7Signature: resolvedLock.stored,
+		confirmIcd10Default: parsedLockBody.data.confirmIcd10Default === true,
+	});
+	return reply.code(200).send({
+		success: true,
+		hash: signing.hash,
+		lockedAt: signing.lockedAt.toISOString(),
+		cryptoSignatureAttached: isCertifiedUkepSignature(resolvedLock.stored),
+		icd10DefaultApplied: signing.icd10DefaultApplied,
+	});
 }

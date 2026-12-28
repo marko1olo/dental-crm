@@ -55,7 +55,10 @@ import {
 import type { CreateDenteApiAppOptions } from "./types.js";
 
 export const apiTechnicalErrorPattern =
-	/\b(TypeError|SyntaxError|ReferenceError|DOMException|Failed to fetch|NetworkError|ENOENT|EACCES|ECONNRESET|ECONNREFUSED|ETIMEDOUT|EPIPE|ERR_[A-Z0-9_]+|stack|undefined|null|NaN|DENTAL_[A-Z0-9_]+|DENTE_[A-Z0-9_]+)\b|[A-Za-z]:\\|\\\\[^\\]+\\|\/(Users|home|var|tmp)\//i;
+	/\b(TypeError|SyntaxError|ReferenceError|DOMException|Failed to fetch|NetworkError|ENOENT|EACCES|ECONNRESET|ECONNREFUSED|ETIMEDOUT|EPIPE|ERR_[A-Z0-9_]+|SQLSTATE|pg_catalog|drizzle|constraint|violates|foreign key|duplicate key|unique constraint|syntax error at|deadlock detected|idempotency_keys|sync_tombstones|stack|undefined|null|NaN|DENTAL_[A-Z0-9_]+|DENTE_[A-Z0-9_]+)\b|Failed query:|нарушает ограничение|внешнего ключа|ограничение уникальности|повторяющееся значение ключа|синтаксис ввода для типа|отношение "[^"]*" не существует|столбец "[^"]*" не существует|взаимоблокировка|текущая транзакция прервана|[A-Za-z]:\\|\\\\[^\\]+\\|\/(Users|home|var|tmp)\//i;
+
+const serverSqlKeywordPattern =
+	/\b(?:SELECT\s+[\s\S]*?\s+FROM|INSERT\s+INTO|UPDATE\s+"?\w+"?\s+SET|DELETE\s+FROM|ALTER\s+TABLE|DROP\s+TABLE|TRUNCATE\s+TABLE)\b/i;
 
 export const publicValidationErrorMessage =
 	"Форма отправлена с неверными или неполными полями.";
@@ -162,6 +165,9 @@ export function fallbackApiErrorMessage(statusCode: number): string {
 }
 
 export function publicApiErrorMessage(error: unknown, statusCode: number): string {
+	if (extractPgErrorCode(error) !== null) {
+		return fallbackApiErrorMessage(statusCode);
+	}
 	const rawField = error && typeof error === "object" ? Reflect.get(error, "message") : undefined;
 	const rawMessage = typeof rawField === "string" ? rawField : "";
 	const repairedMessage = repairMojibakeText(rawMessage).trim();
@@ -169,7 +175,8 @@ export function publicApiErrorMessage(error: unknown, statusCode: number): strin
 		repairedMessage &&
 		repairedMessage.length <= 600 &&
 		/[А-Яа-яЁё]/.test(repairedMessage) &&
-		!apiTechnicalErrorPattern.test(repairedMessage)
+		!apiTechnicalErrorPattern.test(repairedMessage) &&
+		!(statusCode >= 500 && serverSqlKeywordPattern.test(repairedMessage))
 	) {
 		return repairedMessage;
 	}

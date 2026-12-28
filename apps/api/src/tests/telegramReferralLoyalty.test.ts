@@ -48,6 +48,7 @@ import { TelegramPostOpCarePipeline } from "../services/telegram/TelegramPostOpC
 import {
 	fixtureUuid,
 	isDatabaseUnavailable,
+	purgeFixtureOrganizations,
 	withFixtureTenant,
 } from "./support/fixtureOrganizations.js";
 import { createTenantTestApp } from "./support/tenantTestApp.js";
@@ -505,6 +506,7 @@ describe("Telegram WebApp Mini-App & Referral Retention Suite", () => {
 			const EMPTY_PATIENT_ID = fixtureUuid("tg-referral-loyalty-test", 80);
 			const EMPTY_APPT_ID = fixtureUuid("tg-referral-loyalty-test", 81);
 			const EMPTY_CHAT_HASH = "h195-empty-org-chat-fp";
+			await purgeFixtureOrganizations([EMPTY_ORG_ID]);
 			await withFixtureTenant(EMPTY_ORG_ID, async (tx) => {
 				await tx
 					.insert(organizations)
@@ -609,7 +611,7 @@ describe("Telegram WebApp Mini-App & Referral Retention Suite", () => {
 				assert.ok(emptyBody.confirm);
 				assert.equal(emptyBody.confirm.action, "telegram_appointment_confirmed");
 				assert.equal((emptyBody.confirm.suggestedReply ?? "").includes("DENTE"), false);
-				assert.ok((emptyBody.confirm.suggestedReply ?? "").includes("Будем рады видеть вас в клинике!"));
+				assert.ok((emptyBody.confirm.suggestedReply ?? "").includes("Ждём вас в клинике."));
 
 				await withFixtureTenant(EMPTY_ORG_ID, async (tx) => {
 					await tx
@@ -633,15 +635,7 @@ describe("Telegram WebApp Mini-App & Referral Retention Suite", () => {
 				assert.equal((namedBody.confirm.suggestedReply ?? "").includes("DENTE"), false);
 			} finally {
 				await cbApp.close();
-				await withFixtureTenant(EMPTY_ORG_ID, async (tx) => {
-					await tx.delete(denteTelegramWebhookEvents).where(eq(denteTelegramWebhookEvents.organizationId, EMPTY_ORG_ID));
-					await tx.delete(denteTelegramChatLinks).where(eq(denteTelegramChatLinks.organizationId, EMPTY_ORG_ID));
-					await tx.delete(appointments).where(eq(appointments.organizationId, EMPTY_ORG_ID));
-					await tx.delete(patients).where(eq(patients.organizationId, EMPTY_ORG_ID));
-					await tx.delete(chairs).where(eq(chairs.organizationId, EMPTY_ORG_ID));
-					await tx.delete(clinics).where(eq(clinics.organizationId, EMPTY_ORG_ID));
-					await tx.delete(organizations).where(eq(organizations.id, EMPTY_ORG_ID));
-				});
+				await purgeFixtureOrganizations([EMPTY_ORG_ID]);
 			}
 		});
 

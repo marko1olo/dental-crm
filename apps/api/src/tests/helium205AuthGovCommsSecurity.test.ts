@@ -604,10 +604,22 @@ describe("Helium-205: Auth, Licensing Ed25519, Audit, Bootstrap, Comms & OpenPla
 				sql`DELETE FROM chairs WHERE organization_id = ${createdOrgId}::uuid`,
 			);
 			await tx.execute(
+				sql`DELETE FROM sync_tombstones WHERE organization_id = ${createdOrgId}::uuid`,
+			);
+			await tx.execute(
+				sql`DELETE FROM sync_change_log WHERE organization_id = ${createdOrgId}::uuid`,
+			);
+			await tx.execute(
 				sql`DELETE FROM clinics WHERE organization_id = ${createdOrgId}::uuid`,
 			);
 			await tx.execute(
 				sql`DELETE FROM users WHERE organization_id = ${createdOrgId}::uuid`,
+			);
+			await tx.execute(
+				sql`DELETE FROM sync_tombstones WHERE organization_id = ${createdOrgId}::uuid`,
+			);
+			await tx.execute(
+				sql`DELETE FROM sync_change_log WHERE organization_id = ${createdOrgId}::uuid`,
 			);
 			await tx.execute(
 				sql`DELETE FROM organizations WHERE id = ${createdOrgId}::uuid`,

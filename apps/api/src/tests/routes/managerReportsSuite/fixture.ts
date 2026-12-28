@@ -14,7 +14,10 @@ import {
 } from "../../../db/schema.js";
 import { registerReportRoutes } from "../../../routes/reports.js";
 import { currentMonthPeriod } from "../../../services/reports/managerReports.js";
-import { withFixtureTenant } from "../../support/fixtureOrganizations.js";
+import {
+	purgeFixtureOrganizations,
+	withFixtureTenant,
+} from "../../support/fixtureOrganizations.js";
 import { createTenantTestApp } from "../../support/tenantTestApp.js";
 import { authTokenSecret } from "../../../security/authSecret.js";
 import { signToken } from "../../../utils/cryptoHelper.js";
@@ -66,17 +69,7 @@ export function getReportDates() {
 }
 
 export async function removeFixtureRows(cfg = defaultCfg): Promise<void> {
-	await withFixtureTenant(cfg.orgId, async () => {
-		await db.delete(treatmentItems).where(eq(treatmentItems.organizationId, cfg.orgId));
-		await db.delete(payments).where(eq(payments.organizationId, cfg.orgId));
-		await db.delete(visits).where(eq(visits.organizationId, cfg.orgId));
-		await db.delete(appointments).where(eq(appointments.organizationId, cfg.orgId));
-		await db.delete(patients).where(eq(patients.organizationId, cfg.orgId));
-		await db.delete(chairs).where(eq(chairs.organizationId, cfg.orgId));
-		await db.delete(users).where(eq(users.organizationId, cfg.orgId));
-		await db.delete(clinics).where(eq(clinics.organizationId, cfg.orgId));
-		await db.delete(organizations).where(eq(organizations.id, cfg.orgId));
-	});
+	await purgeFixtureOrganizations([cfg.orgId]);
 }
 
 export async function seedFixtureRows(

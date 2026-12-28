@@ -12,10 +12,12 @@ import { registerPatientReclamationRoutes } from "../../routes/patients/reclamat
 import { CLINIC_TOKEN_HEADER } from "../../security/identity.js";
 import { signToken } from "../../utils/cryptoHelper.js";
 import { resetAuthSecretCacheForTests } from "../../security/authSecret.js";
+import { fixtureUuid } from "../support/fixtureOrganizations.js";
 
-const ORG_ID = "cc440000-0000-4000-8000-0000000000c1";
-const PATIENT_ID = "cc440000-0000-4000-8000-0000000000d1";
-const DOCTOR_ID = "cc440000-0000-4000-8000-0000000000e1";
+const ORG_ID = fixtureUuid("warrantyRoutes", 1);
+const PATIENT_ID = fixtureUuid("warrantyRoutes", 2);
+const DOCTOR_ID = fixtureUuid("warrantyRoutes", 3);
+const CERT_ID = fixtureUuid("warrantyRoutes", 4);
 const TEST_SECRET = "warranty-route-test-secret-key-".padEnd(48, "w");
 
 describe("Warranty & Quality Control Routes Suite", () => {
@@ -129,7 +131,7 @@ describe("Warranty & Quality Control Routes Suite", () => {
 				doctorId: DOCTOR_ID,
 				toothNumber: 16,
 				defectType: "filling_loss",
-				warrantyCertificateId: "cc440000-0000-4000-8000-0000000000f1",
+				warrantyCertificateId: CERT_ID,
 			},
 		});
 		// Since DB patient might not exist in unit test, it returns 404 (sendPatientNotFound) instead of 400 ValidationError, proving schema passed!

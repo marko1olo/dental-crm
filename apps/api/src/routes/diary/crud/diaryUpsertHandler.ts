@@ -6,6 +6,7 @@ import { visits } from "../../../db/schema.js";
 import { unguardedBypassAllowed } from "../../../security/bypass.js";
 import { evaluateClinicalAccess } from "../../../security/medicalSecrecyWarden.js";
 import { DiarySigningError } from "../../../services/clinical/DiarySigningCeremonyService.js";
+import { sendDiaryNotSavedReply } from "../signing/handleSigningError.js";
 import {
 	DIARY_CLINIC_UNKNOWN_SAVE_MESSAGE,
 	DIARY_SIGNING_ROLE_MESSAGE,
@@ -50,7 +51,7 @@ async function runDiaryUpsertCore(params: {
 	};
 }
 
-function handleDiarySigningErrorReply(err: unknown, reply: FastifyReply): boolean {
+async function handleDiarySigningErrorReply(err: unknown, reply: FastifyReply): Promise<boolean> {
 	if (err instanceof DiarySigningError) {
 		if (err.code === "AlreadyLocked") {
 			reply.code(403).send({ error: "DiaryLocked", message: err.message });
@@ -74,8 +75,7 @@ function handleDiarySigningErrorReply(err: unknown, reply: FastifyReply): boolea
 			return true;
 		}
 		if (err.code === "NotSaved") {
-			reply.code(500).send({ error: "DiaryNotSaved", message: err.message });
-			return true;
+			return sendDiaryNotSavedReply(reply);
 		}
 		reply.code(404).send({ error: "NotFound", message: err.message });
 		return true;

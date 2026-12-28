@@ -14,10 +14,11 @@ import { registerPatientRoutes } from "../../routes/patients.js";
 import { resetAuthSecretCacheForTests } from "../../security/authSecret.js";
 import { CLINIC_TOKEN_HEADER } from "../../security/identity.js";
 import { signToken } from "../../utils/cryptoHelper.js";
+import { fixtureUuid } from "../support/fixtureOrganizations.js";
 
-const ORG_TOKEN = "cc440000-0000-4000-8000-0000000000c1";
-const PATIENT_ID = "cc440000-0000-4000-8000-0000000000d1";
-const RECORD_ID = "cc440000-0000-4000-8000-0000000000d2";
+const ORG_TOKEN = fixtureUuid("patientCardBody", 1);
+const PATIENT_ID = fixtureUuid("patientCardBody", 2);
+const RECORD_ID = fixtureUuid("patientCardBody", 3);
 const TEST_SECRET = "jj4-patient-card-body-secret-".padEnd(48, "z");
 
 describe("пациент карта — Zod body (AUTH-first 401; empty → 400 ≠ 500)", () => {
