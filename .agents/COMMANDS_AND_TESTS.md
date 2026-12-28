@@ -1,6 +1,12 @@
 # 💻 CLI Commands, Smoke Tests & Test Suite Architecture
 
-> **Срез синхронизации `2026-12-28` (`HEAD = origin/main = 9c976e47a6`):**
+> **Срез синхронизации `2026-12-28` (`HEAD = origin/main = 4b37493ec1`):**
+> - **✅ `GuardHardener V29` (`a808c84880`, `scripts/` `205/205`, `--self-test 99/99`, `103/103 ×2`, `3/3` мут. `KILLED`):**
+>   * **`node scripts/check-staged-safety.mjs --check-clean-clone`** — строгий `Exit 1` при любом `tracked → untracked` импорте в прод-коде (default staged блокирует только newly-staged `+import` к незастейдженному untracked).
+>   * **`.agents/skills/visual-audit-pipeline/scripts/dom-xray-probe.mjs`** — починен вызов `runDomXrayProbeInPage()` без аргументов (раньше бросал `TypeError`, который маскировался как `xrayBlockersCount: 0`), `overflow-x: clip`, 3-дочерние кнопки, не-обрезанные flex-`<span>`, `::placeholder` и возвращается `ellipsisCount` (dedup).
+>   * **`scripts/check-copy-slop.mjs:1079`** — добавлен латинский `Septanest` (`--all`: `errors=0`, `warns=88`).
+>   * **Web-тесты с CSS-импортами:** запускать с **`--import ./apps/web/testCssStub.mjs`** (напр. `route3bPortalR5Final6G.test.tsx`, `flashVisual5BlocksFix6G.test.tsx`).
+> - **✅ `WarehousePhantoms R2+R3 ACCEPT` (`1e422469ab`, `38` ф., `9.8/9.8/9.7/9.6 | Текст 9.8/10`) + `cbct,inventory` (`4b37493ec1`):** `cbctPanoramicMath.test.ts` (`23/5 → 28/0 ×2`), `cbctInitialScoutAndOpg.test.ts` (`13/13 ×2`, изолированы все 13 `tx.select`), `packageMultiplierFefoInquisition.test.ts` (`criticalThreshold: null` `2/2 ×2`).
 > - **✅ `BrandClassB V28` (`74fd2d705c`):** `loyaltyEngine.test.ts:354` (RFC 4180), `demoTreatmentPlanItemsSeeder.test.ts:71` (`fixtureOrganizations.ts` `sweepSyncArtifacts()`), `patientClinicalSafety.test.ts:131` (`121/121 + 12/12 + 20/20 ×2`, `2/2` мут.). **Важно:** `patientAllergySafetyIntegration.test.ts` и `patientPlanView.test.ts` запускать с `--import ./apps/web/testCssStub.mjs`!
 > - **✅ `CbctPass2-ProdWiring` (`f4c3255f0f`) + `CbctV5.3` (`3867b47315`):** `cbctPass2ModularOrchestrator.test.ts` (`7/7 ×2`), `cbctInitialScoutAndOpg.test.ts` (`13/13 ×2` последовательно; параллельный флак `:1837,1880` чинит `fe94f555`), `cbctInitialScoutPanel`/`AndSlicer` (`12/12 ×2` с `--import ./apps/web/testCssStub.mjs`), `cbctPanoramicFilmGrade` (`65/65 ×2`).
 > - **✅ `BookingAndOrtho R2 ACCEPT` (`9c976e47a6`):** `38/38 ×2`, `12` PNG `docs/proofs/booking-and-ortho-r2/`.
