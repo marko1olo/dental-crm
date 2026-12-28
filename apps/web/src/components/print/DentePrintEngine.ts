@@ -683,6 +683,17 @@ export function buildTreatmentPlanPrintHtml(payload: DenteTreatmentPlanPrintPayl
 	});
 }
 
+function unrefTimerIfSupported(timer: ReturnType<typeof setTimeout>): void {
+	if (
+		typeof timer === "object" &&
+		timer !== null &&
+		"unref" in timer &&
+		typeof timer.unref === "function"
+	) {
+		timer.unref();
+	}
+}
+
 export function printHtmlViaDenteEngine(
 	rawHtml: string,
 	options: DentePrintExecutionOptions = {},
@@ -786,7 +797,9 @@ export function printHtmlViaDenteEngine(
 		}
 
 		printTimer = setTimeout(triggerPrint, printDelayMs);
+		unrefTimerIfSupported(printTimer);
 		fallbackTimer = setTimeout(cleanup, cleanupTimeoutMs);
+		unrefTimerIfSupported(fallbackTimer);
 
 		return {
 			printed: true,

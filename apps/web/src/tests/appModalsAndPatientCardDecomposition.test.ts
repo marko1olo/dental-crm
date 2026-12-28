@@ -15,7 +15,7 @@ import {
 } from "../components/patients/PatientCardModal";
 import { PatientCardSomaticAlert } from "../components/patients/patientCardModalModules/PatientCardSomaticAlert";
 import { PatientCardModalHeader } from "../components/patients/patientCardModalModules/PatientCardModalHeader";
-import { usePatientCardModalState } from "../components/patients/patientCardModalModules/usePatientCardModalState";
+import { usePatientCardModalState, resolveMatchingPatientBalanceKopecks } from "../components/patients/patientCardModalModules/usePatientCardModalState";
 import { createHealthySomaticNormProfile, evaluatePatientSafetyFlags } from "../components/patients/safetyMath";
 import { useUiSurfaceStore } from "../store/uiSurfaceStore";
 
@@ -78,5 +78,37 @@ describe("ModalOrchestrator and PatientCard Decomposition Suite", () => {
 
 		useUiSurfaceStore.getState().openPrimaryModal("loyalty", { patientId: "pat-1" });
 		assert.equal(useUiSurfaceStore.getState().primaryModal?.id, "loyalty");
+	});
+
+	it("4. resolveMatchingPatientBalanceKopecks enforces fail-closed patientId matching and supports cross-tab balance payloads", () => {
+		// Fail-closed negatives: missing/empty/foreign patientId or unset currentPatientId must never mutate card balance
+		assert.equal(resolveMatchingPatientBalanceKopecks("pat-1", { newBalanceKopecks: 50_000 }), null);
+		assert.equal(resolveMatchingPatientBalanceKopecks("pat-1", { patientId: "", newBalanceKopecks: 50_000 }), null);
+		assert.equal(resolveMatchingPatientBalanceKopecks("pat-1", { patientId: "   ", newBalanceKopecks: 50_000 }), null);
+		assert.equal(resolveMatchingPatientBalanceKopecks("pat-1", { patientId: "pat-2", newBalanceKopecks: 50_000 }), null);
+		assert.equal(resolveMatchingPatientBalanceKopecks(undefined, { newBalanceKopecks: 50_000 }), null);
+		assert.equal(resolveMatchingPatientBalanceKopecks("", { patientId: "", newBalanceKopecks: 50_000 }), null);
+		assert.equal(resolveMatchingPatientBalanceKopecks("pat-1", null), null);
+		assert.equal(resolveMatchingPatientBalanceKopecks("pat-1", { patientId: "pat-1", newBalanceKopecks: Number.NaN }), null);
+		assert.equal(resolveMatchingPatientBalanceKopecks("pat-1", { patientId: "pat-1", newBalanceRub: Number.POSITIVE_INFINITY }), null);
+		assert.equal(resolveMatchingPatientBalanceKopecks("pat-1", { patientId: "pat-1" }), null);
+
+		// Matching positives: zero balance, family wallet newBalanceRub, cross-tab balanceKopecks/balanceRub
+		assert.deepEqual(resolveMatchingPatientBalanceKopecks("pat-1", { patientId: "pat-1", newBalanceKopecks: 0 }), {
+			patientId: "pat-1",
+			balanceKopecks: 0,
+		});
+		assert.deepEqual(resolveMatchingPatientBalanceKopecks("pat-1", { patientId: " pat-1 ", newBalanceRub: 1234.56 }), {
+			patientId: "pat-1",
+			balanceKopecks: 123456,
+		});
+		assert.deepEqual(resolveMatchingPatientBalanceKopecks("pat-1", { patientId: "pat-1", balanceKopecks: -50_000 }), {
+			patientId: "pat-1",
+			balanceKopecks: -50_000,
+		});
+		assert.deepEqual(resolveMatchingPatientBalanceKopecks("pat-1", { patientId: "pat-1", balanceRub: -500 }), {
+			patientId: "pat-1",
+			balanceKopecks: -50_000,
+		});
 	});
 });

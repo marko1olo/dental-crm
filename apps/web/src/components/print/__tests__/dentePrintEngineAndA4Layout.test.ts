@@ -301,4 +301,59 @@ describe("DENTE Swiss Print Kit & A4 Engine (Wave F11-A)", () => {
 		assert.ok(safeHtml.includes("color: #111827 !important;"));
 		assert.equal(/#0b1120/i.test(safeHtml), false, "Injected Swiss print CSS must not contain #0b1120");
 	});
+
+	it("unrefs printTimer and fallbackTimer in Node without crashing on numeric browser timer IDs", () => {
+		const harness = installIframeDomHarness();
+		const origSetTimeout = Reflect.get(globalThis, "setTimeout");
+		const origClearTimeout = Reflect.get(globalThis, "clearTimeout");
+		let unrefCount = 0;
+		const scheduledDelays: number[] = [];
+
+		try {
+			Reflect.set(globalThis, "setTimeout", (fn: TimerHandler, delay?: number) => {
+				void fn;
+				scheduledDelays.push(Number(delay ?? 0));
+				return {
+					unref() {
+						unrefCount += 1;
+					},
+				};
+			});
+			Reflect.set(globalThis, "clearTimeout", () => {});
+
+			const resNode = DentePrintEngine.printTreatmentPlan(
+				{
+					stages: make32ServiceStages(),
+					totalWithoutDiscountKopecks: 11_200_000,
+					totalWithDiscountKopecks: 11_000_000,
+				},
+				{ iframeId: "test-unref-node", printDelayMs: 60, cleanupTimeoutMs: 30_000 },
+			);
+			assert.equal(resNode.printed, true);
+			assert.deepEqual(scheduledDelays, [60, 30_000]);
+			assert.equal(unrefCount, 2, "Both printTimer and fallbackTimer MUST call .unref() in Node");
+			resNode.cleanup();
+
+			// Browser numeric timer handle must be tolerated without throwing
+			let numericId = 100;
+			Reflect.set(globalThis, "setTimeout", () => {
+				numericId += 1;
+				return numericId;
+			});
+			const resBrowser = DentePrintEngine.printTreatmentPlan(
+				{
+					stages: make32ServiceStages(),
+					totalWithoutDiscountKopecks: 11_200_000,
+					totalWithDiscountKopecks: 11_000_000,
+				},
+				{ iframeId: "test-unref-browser", printDelayMs: 60, cleanupTimeoutMs: 30_000 },
+			);
+			assert.equal(resBrowser.printed, true);
+			resBrowser.cleanup();
+		} finally {
+			Reflect.set(globalThis, "setTimeout", origSetTimeout);
+			Reflect.set(globalThis, "clearTimeout", origClearTimeout);
+			harness.cleanupGlobal();
+		}
+	});
 });

@@ -75,7 +75,7 @@ export const STOMX_ORTHOPEDICS_PROTOCOLS: readonly OutpatientProtocolTemplate[] 
 		{
 			id: "ortho_crown_zirconia",
 			stomxId: 69,
-			name: "Диоксид-циркониевая коронка (ZrO2)",
+			name: "Диоксид-циркониевая коронка",
 			specialty: "orthopedics",
 			subcategory: "Коронки",
 			mkbCode: "K02.1",

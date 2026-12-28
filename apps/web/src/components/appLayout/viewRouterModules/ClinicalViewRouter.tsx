@@ -134,8 +134,27 @@ export function ClinicalViewRouter({
 	}
 
 	if (currentView === "visit") {
-		const targetPatientId = patientId || activeVisitPatient?.id || activePatient?.id;
-		const targetPatientName = activeVisitPatient?.fullName || activePatient?.fullName;
+		const normalizedRoutePatientId = patientId?.trim() || "";
+		const targetPatientId = normalizedRoutePatientId || activeVisitPatient?.id || activePatient?.id;
+		const targetPatientName =
+			targetPatientId && activeVisitPatient?.id === targetPatientId
+				? activeVisitPatient.fullName
+				: targetPatientId && activePatient?.id === targetPatientId
+					? activePatient.fullName
+					: undefined;
+		const matchedActiveVisitId =
+			dashboard?.activeVisit?.id &&
+			targetPatientId &&
+			dashboard.activeVisit.patientId === targetPatientId
+				? dashboard.activeVisit.id
+				: undefined;
+		const presentationPatientId = normalizedRoutePatientId || activePatient?.id || "";
+		const presentationPatientName =
+			presentationPatientId && activePatient?.id === presentationPatientId
+				? (activePatient.fullName ?? "")
+				: presentationPatientId && activeVisitPatient?.id === presentationPatientId
+					? (activeVisitPatient.fullName ?? "")
+					: "";
 		const orthoProps = {
 			isOpen: true as const,
 			onClose: () => {
@@ -148,7 +167,7 @@ export function ClinicalViewRouter({
 			},
 			...(targetPatientId ? { patientId: targetPatientId } : {}),
 			...(targetPatientName ? { patientName: targetPatientName } : {}),
-			...(dashboard?.activeVisit?.id ? { visitId: dashboard.activeVisit.id } : {}),
+			...(matchedActiveVisitId ? { visitId: matchedActiveVisitId } : {}),
 		};
 
 		return (
@@ -160,7 +179,7 @@ export function ClinicalViewRouter({
 				) : perspective === "presentation" ? (
 					<Suspense fallback={<ClinicalViewSkeleton title={t("nav.workspaceTreatmentPlan")} />}>
 						<TreatmentPlanStudioModal
-							key={`tp:${patientId || "draft"}`}
+							key={`tp:${presentationPatientId || "draft"}`}
 							isOpen={true}
 							onClose={() => {
 								if (typeof window !== "undefined") {
@@ -170,9 +189,9 @@ export function ClinicalViewRouter({
 									emitClinicEvent("visit:perspective-changed", { perspective: "default" });
 								}
 							}}
-							patientId={patientId || "anonymous"}
-							patientName={activePatient?.fullName ?? ""}
-							teeth={(patientId && loadStoredTeethData(patientId)) || []}
+							patientId={presentationPatientId}
+							patientName={presentationPatientName}
+							teeth={(presentationPatientId && loadStoredTeethData(presentationPatientId)) || []}
 						/>
 					</Suspense>
 				) : (

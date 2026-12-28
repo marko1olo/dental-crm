@@ -15,6 +15,45 @@ import { usePatientCardDraftSync } from "./usePatientCardDraftSync";
 import { savePatientCardModal } from "./patientCardSaveAction";
 import { onClinicEvent } from "../../../lib/clinicEventBus";
 
+export function resolveMatchingPatientBalanceKopecks(
+	currentPatientId: string | null | undefined,
+	detail: unknown,
+): { readonly patientId: string; readonly balanceKopecks: number } | null {
+	if (!currentPatientId || typeof currentPatientId !== "string") {
+		return null;
+	}
+	const normalizedCurrentId = currentPatientId.trim();
+	if (!normalizedCurrentId || !detail || typeof detail !== "object") {
+		return null;
+	}
+	const detailPatientId =
+		"patientId" in detail && typeof detail.patientId === "string"
+			? detail.patientId.trim()
+			: "";
+	if (!detailPatientId || detailPatientId !== normalizedCurrentId) {
+		return null;
+	}
+	const rawKop =
+		"newBalanceKopecks" in detail && typeof detail.newBalanceKopecks === "number"
+			? detail.newBalanceKopecks
+			: "balanceKopecks" in detail && typeof detail.balanceKopecks === "number"
+				? detail.balanceKopecks
+				: undefined;
+	if (typeof rawKop === "number" && Number.isFinite(rawKop)) {
+		return { patientId: detailPatientId, balanceKopecks: rawKop };
+	}
+	const rawRub =
+		"newBalanceRub" in detail && typeof detail.newBalanceRub === "number"
+			? detail.newBalanceRub
+			: "balanceRub" in detail && typeof detail.balanceRub === "number"
+				? detail.balanceRub
+				: undefined;
+	if (typeof rawRub === "number" && Number.isFinite(rawRub)) {
+		return { patientId: detailPatientId, balanceKopecks: rublesToKopecks(rawRub) };
+	}
+	return null;
+}
+
 export function usePatientCardModalState(props: PatientCardModalProps) {
 	const {
 		isOpen, onClose, initialTab, patient: initP, patientData: initPAlias,
@@ -76,25 +115,16 @@ export function usePatientCardModalState(props: PatientCardModalProps) {
 
 	useEffect(() => {
 		return onClinicEvent("patient:balance-changed", (detail) => {
-			if (!detail || typeof detail !== "object") return;
-			const detailPatientId = "patientId" in detail && typeof detail.patientId === "string" ? detail.patientId : undefined;
-			if (!detailPatientId || detailPatientId === patientData.id) {
-				const rawKop = "newBalanceKopecks" in detail ? detail.newBalanceKopecks : undefined;
-				const rawRub = "newBalanceRub" in detail ? detail.newBalanceRub : undefined;
-				const nextKopecks =
-					typeof rawKop === "number"
-						? rawKop
-						: typeof rawRub === "number"
-							? rublesToKopecks(rawRub)
-							: undefined;
-				if (typeof nextKopecks === "number") {
-					setPatientData((prev) => ({
-						...prev,
-						balanceKopecks: nextKopecks,
-						patientBalanceRub: kopecksToRubles(nextKopecks),
-					}));
-				}
-			}
+			const matched = resolveMatchingPatientBalanceKopecks(patientData.id, detail);
+			if (!matched) return;
+			setPatientData((prev) => {
+				if (!prev.id || prev.id.trim() !== matched.patientId) return prev;
+				return {
+					...prev,
+					balanceKopecks: matched.balanceKopecks,
+					patientBalanceRub: kopecksToRubles(matched.balanceKopecks),
+				};
+			});
 		});
 	}, [patientData.id]);
 

@@ -93,7 +93,7 @@ describe("StomX Outpatient Templates 043/у (448 Protocols Catalog)", () => {
 		assert.ok(names.some((n) => n.includes("Керамический винир")));
 		for (const protocol of orthoProtocols) {
 			const haystack = [protocol.name, protocol.treatmentProtocol, protocol.recommendations, ...(protocol.tags ?? [])].join(" ");
-			assert.doesNotMatch(haystack, /\bemax\b|\be\.max\b/i, `Найден бренд E.max в ортопедическом протоколе ${protocol.id}`);
+			assert.doesNotMatch(haystack, /\bemax\b|\be\.max\b|\bzro2\b|\bzro₂\b|\bco-cr\b/i, `Найден бренд/тех-шифр в ортопедическом протоколе ${protocol.id}`);
 		}
 	});
 

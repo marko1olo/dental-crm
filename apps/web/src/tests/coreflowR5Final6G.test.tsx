@@ -702,4 +702,169 @@ describe("CoreFlow R5 Surgical Fixes (6G — Allergy Isolation, Cockpit Patient 
 		assert.equal(step4Html.includes("Опишите выполненные манипуляции"), false);
 		assert.equal(step4Html.includes("рекомендации)..."), false);
 	});
+
+	it("7. ClinicalViewRouter presentation & orthodontic perspectives never leak foreign patientName or visitId on deep-link mismatch", () => {
+		const foreignPatient = createTestPatient({ id: "P2", fullName: "Чужой Пациент" });
+		const targetPatient = createTestPatient({ id: "P1", fullName: "Свой Пациент" });
+		const visitOfForeign = {
+			id: "visit-P2",
+			organizationId: "org-1",
+			patientId: "P2",
+			doctorUserId: "doc-1",
+			status: "open" as const,
+			startedAt: "2026-12-26T10:00:00.000Z",
+		};
+		const visitOfTarget = {
+			id: "visit-P1",
+			organizationId: "org-1",
+			patientId: "P1",
+			doctorUserId: "doc-1",
+			status: "open" as const,
+			startedAt: "2026-12-26T11:00:00.000Z",
+		};
+
+		const renderVisitPerspective = (args: {
+			perspective: "presentation" | "orthodontic";
+			patientId: string | null;
+			activePatient: typeof foreignPatient | null;
+			activeVisitPatient: typeof foreignPatient | null;
+			activeVisit: typeof visitOfForeign | null;
+		}): React.ReactElement<Record<string, unknown>> => {
+			let tree: React.ReactNode = null;
+			function Probe() {
+				tree = ClinicalViewRouter({
+					currentView: "visit",
+					dashboard: createTestDashboard({
+						patients: [foreignPatient, targetPatient],
+						...(args.activeVisit ? { activeVisit: args.activeVisit } : {}),
+					}),
+					activeStaffUser: null,
+					activeVisitPatient: args.activeVisitPatient,
+					activePatient: args.activePatient,
+					activePatientInsight: null,
+					activeCommunicationTasks: [],
+					activeImagingStudies: [],
+					activeUsableDocuments: [],
+					patientId: args.patientId,
+					perspective: args.perspective,
+					clinicProfileDraft: null,
+					appLogicValue: null,
+				});
+				return null;
+			}
+			renderToStaticMarkup(React.createElement(Probe));
+			const findTargetEl = (node: React.ReactNode): React.ReactElement<Record<string, unknown>> | null => {
+				if (!node || typeof node !== "object") return null;
+				if (Array.isArray(node)) {
+					for (const item of node) {
+						const found = findTargetEl(item);
+						if (found) return found;
+					}
+					return null;
+				}
+				if (React.isValidElement(node)) {
+					const props = node.props as Record<string, unknown>;
+					if ("isOpen" in props && "onClose" in props) {
+						return node as React.ReactElement<Record<string, unknown>>;
+					}
+					return findTargetEl(props.children as React.ReactNode);
+				}
+				return null;
+			};
+			const el = findTargetEl(tree);
+			assert.ok(el, `Expected modal element for perspective=${args.perspective}`);
+			return el;
+		};
+
+		// 7a. Presentation deep-link mismatch: patientId=P1 while activePatient=P2 -> patientName MUST be ""
+		const mismatchPres = renderVisitPerspective({
+			perspective: "presentation",
+			patientId: "P1",
+			activePatient: foreignPatient,
+			activeVisitPatient: null,
+			activeVisit: visitOfForeign,
+		});
+		assert.equal(mismatchPres.key, "tp:P1");
+		assert.equal(mismatchPres.props.patientId, "P1");
+		assert.equal(mismatchPres.props.patientName, "");
+
+		// 7b. Whitespace-padded patientId=P1 still fails closed against P2
+		const paddedPres = renderVisitPerspective({
+			perspective: "presentation",
+			patientId: "  P1  ",
+			activePatient: foreignPatient,
+			activeVisitPatient: foreignPatient,
+			activeVisit: visitOfForeign,
+		});
+		assert.equal(paddedPres.props.patientId, "P1");
+		assert.equal(paddedPres.props.patientName, "");
+
+		// 7c. Presentation exact match via activePatient
+		const matchedPres = renderVisitPerspective({
+			perspective: "presentation",
+			patientId: "P1",
+			activePatient: targetPatient,
+			activeVisitPatient: null,
+			activeVisit: visitOfTarget,
+		});
+		assert.equal(matchedPres.props.patientId, "P1");
+		assert.equal(matchedPres.props.patientName, "Свой Пациент");
+
+		// 7d. Presentation exact match via activeVisitPatient when activePatient is stale P2
+		const visitMatchedPres = renderVisitPerspective({
+			perspective: "presentation",
+			patientId: "P1",
+			activePatient: foreignPatient,
+			activeVisitPatient: targetPatient,
+			activeVisit: visitOfTarget,
+		});
+		assert.equal(visitMatchedPres.props.patientId, "P1");
+		assert.equal(visitMatchedPres.props.patientName, "Свой Пациент");
+
+		// 7e. Presentation without patientId never uses "anonymous" mixing
+		const fallbackPres = renderVisitPerspective({
+			perspective: "presentation",
+			patientId: null,
+			activePatient: foreignPatient,
+			activeVisitPatient: null,
+			activeVisit: null,
+		});
+		assert.equal(fallbackPres.key, "tp:P2");
+		assert.equal(fallbackPres.props.patientId, "P2");
+		assert.equal(fallbackPres.props.patientName, "Чужой Пациент");
+
+		const emptyPres = renderVisitPerspective({
+			perspective: "presentation",
+			patientId: null,
+			activePatient: null,
+			activeVisitPatient: null,
+			activeVisit: null,
+		});
+		assert.equal(emptyPres.key, "tp:draft");
+		assert.equal(emptyPres.props.patientId, "");
+		assert.equal(emptyPres.props.patientName, "");
+
+		// 7f. Orthodontic deep-link mismatch never leaks foreign patientName or foreign visitId
+		const mismatchOrtho = renderVisitPerspective({
+			perspective: "orthodontic",
+			patientId: "P1",
+			activePatient: foreignPatient,
+			activeVisitPatient: foreignPatient,
+			activeVisit: visitOfForeign,
+		});
+		assert.equal(mismatchOrtho.props.patientId, "P1");
+		assert.equal(mismatchOrtho.props.patientName, undefined);
+		assert.equal(mismatchOrtho.props.visitId, undefined);
+
+		const matchedOrtho = renderVisitPerspective({
+			perspective: "orthodontic",
+			patientId: "P1",
+			activePatient: targetPatient,
+			activeVisitPatient: null,
+			activeVisit: visitOfTarget,
+		});
+		assert.equal(matchedOrtho.props.patientId, "P1");
+		assert.equal(matchedOrtho.props.patientName, "Свой Пациент");
+		assert.equal(matchedOrtho.props.visitId, "visit-P1");
+	});
 });
