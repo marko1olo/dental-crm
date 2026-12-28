@@ -602,3 +602,41 @@
 ---
 
 > 📦 **Архив 1:1:** закрытые отчёты `§25–§27` (бывш. строки `592..674`) перенесены без потерь в [`.agents/_archive/WAREHOUSE_AND_SUPPLY_ARCHIVE.md`](file:///C:/Clinic_MVP/dental-crm/.agents/_archive/WAREHOUSE_AND_SUPPLY_ARCHIVE.md).
+
+---
+
+## 28. Стек материалов клиники (`ClinicMaterialStack`) и политика разделения брендов (`Class A vs Class B`, `2026-12-28`)
+
+> **Директива владельца (1:1 вербатим → [`CBCT_VLM_COLLAGE_AND_MODULAR_PLANNING_LAB.md` §1 Вербатим 6](./architecture/v2-horizon/CBCT_VLM_COLLAGE_AND_MODULAR_PLANNING_LAB.md)):** объявить реальную войну захардкоженным брендам (отличая рабочие справочники от мусора) и дать врачу-владельцу опционально указать при старте клиники или в настройках свой рабочий набор материалов (имплантаты, шовники, остеоматериал, мембраны, композиты и т.д.), чтобы он сквозно пробрасывался в планы, прайс, склад и подсказки ИИ.
+
+### 28.1. Reuse-First SSOT (`8bs` — НЕ плодить вторую параллельную таблицу!)
+Инвентаризация кода показала, что уровень врача **уже существует** в бою:
+- Таблица [`doctor_clinical_style_profiles`](file:///C:/Clinic_MVP/dental-crm/apps/api/src/db/schema/v2v5ClinicalAiBrain.ts#L39) (`preferredAnesthesiaCode`, `preferredCompositeBrand`, `preferredImplantSystem`, `defaultMaterialsJson`, `stylePromptHint`).
+- Сервис [`doctorClinicalStyleService.ts`](file:///C:/Clinic_MVP/dental-crm/apps/api/src/ai/memory/doctorClinicalStyleService.ts) (`formatDoctorStylePromptHint` уже инжектится в ИИ-ассистент!).
+- UI-карточка [`DoctorVoiceStyleCard.tsx`](file:///C:/Clinic_MVP/dental-crm/apps/web/src/features/settings-onboarding/sections/ai/DoctorVoiceStyleCard.tsx) (3 поля автосейва на `onBlur`: анестезия, композит, система имплантации).
+- Потребитель [`threeTierPlanSynthesizer.ts:756-759`](file:///C:/Clinic_MVP/dental-crm/apps/api/src/services/ai/threeTierPlanSynthesizer.ts#L756) (уже подставляет стиль врача в `"optimum"` тир).
+- Хранилище скоуповых JSONB-настроек клиники [`clinic_settings_v2`](file:///C:/Clinic_MVP/dental-crm/apps/api/src/db/schema/settingsV2.ts#L25) (`scopeType IN ('org', 'branch', 'workstation', 'user')`, `settingKey`, `valueJson`).
+
+**Целевое расширение (0 новых таблиц, 0 DDL!):**
+1. Заводим `settingKey: "clinic_material_stack"` в существующей `clinic_settings_v2` (на уровне `org`, с опциональным переопределением на `branch`).
+2. Строгий состав категорий (все поля **опциональны**; День 1 пустой стек = 100% рабочий и нейтральный!):
+   - `implants` (тир `economy / optimum / premium` → ссылка на запись SKU-базы Класса A или свой текст);
+   - `sutures` (шовный материал и калибры);
+   - `boneGraftAndMembrane` (остеозамещающий материал, барьерная мембрана);
+   - `compositesAndAdhesives` (композит, адгезив, протравка);
+   - `anesthesia` (действующие вещества/формы/карпулы по умолчанию);
+   - `ceramicsAndLab` (керамика/циркон/тип фиксации ЗТЛ);
+   - `endoMaterials` (ротационные файлы, силер);
+   - `hygieneMethod` (метод профгигиены).
+3. **Единая иерархия резолва (SSOT):** **`DoctorClinicalStyleProfile` (личный выбор врача) → `ClinicMaterialStack` (филиал → клиника) → нейтральное клиническое наименование (`vendor-neutral clinical generic`)**.
+4. **Сквозной проброс (wiring out, 0 хардкода):**
+   - `threeTierPlanSynthesizer.ts`: **убрать** захардкоженный regex `:502` `/straumann|nobel|emax|e-max|циркон|микроскоп|премиум/i` (и `:330` `/emax/i`) → использовать `tier_prices` + `ClinicMaterialStack` + стиль врача; заодно убрать фолбэк модели `:831,893` `"qwen/qwen3.6-27b"` в пользу `ModelManifestV2`.
+   - `service_catalog_items` / Прейскурант: опциональные подсказки коммерческого названия и привязка `tier_prices` без принудительного переписывания уже созданных услуг клиники.
+   - `InboundWaybillModal`, `ImplantPassportCard`, быстрые BOM-пресеты: подставлять выбранные клиникой позиции первыми в списке (а без настроек — нейтральные клинические имена, см. R4 ниже).
+   - ИИ `<turn_context>`: компактный блок активного стека клиники/врача, чтобы ассистент предлагал **ровно те** материалы, которыми реально работает эта клиника.
+   - **UX (`8e`, 0 бюрократии):** необязательная карточка в Настройках клиники + опциональный пропускаемый шаг в стартовом мастере запуска клиники (`ClinicLaunchWizard`), без блокировок Primary CTA!
+
+### 28.2. Политика разделения брендов (`Class A` vs `Class B`) + закрытие R4 (`localization-and-inv-badge`)
+- **Класс A — ЗАКОННЫЕ рабочие справочники и входные парсеры (ОСТАВИТЬ, внести в явный allowlist `Guard-Hardener V25`!):** SKU-базы имплантов/винтов/торков (`implantSafetyEngine.ts`, `implantLibrary.ts`, `implantBrandTypes.ts`, `implantCatalogData.ts`, `implantTorqueSpecs.ts`, `canonicalSurgicalKits.ts`, `implantScrewSeedsKorean.ts`, `deductImplantScrew.ts`), входные классификаторы прайсов/речи/автоклавов (`categoryClassifiers.ts`, `textNormalizers.ts`, `dentalSpeechPhrasesSchemas.ts`, `autoclaveLogParser.ts`), карты миграции (`LEGACY_INVENTORY_NAME_MAP`).
+- **Класс B — ЗАПРЕЩЁННЫЕ захардкоженные бренды в видимых дефолтах, сидах, шаблонах, JSON-протоколах и демо-БД (ВЫЖЕЧЬ!):** `emrProtocolCatalogTherapy.ts`, `implantAndBoneMaterialsData.ts`, `pricelistUiMeta.ts`, `therapyMaterialsData.ts`, `mixedFiscalReceipt.ts`, `endoAndOrthoMaterialsData.ts`, `surgeryCatalogData.ts`, `treatmentPlanProcedures.ts`, `protocols1142Data.json` (✅ очищен в `82256de4f5`), живые строки `inventory_items` (демо-орг `01a00000-...` ✅ мигрирован в R4 `brandHits: 5 → 0`, чужие/тестовые орг в локальной PG18 — в очереди гигиены БД).
+- **✅ R4 `localization-and-inv-badge` (`fef167b51f`, `ACCEPT 9.7 / 9.8 / 9.7`, `12/12` PNG `docs/proofs/localization-and-inv-badge/`):** пресеты [`InboundWaybillModal.tsx:133-136`](file:///C:/Clinic_MVP/dental-crm/apps/web/src/components/inventory/InboundWaybillModal.tsx#L133) переведены на **`Анестетик`, `Композит`, `Адгезив`, `NiTi-файлы`**; живая демо-БД `01a00000-0000-0000-0000-000000000000` мигрирована штатной `seedWarehouseAndInventory` (`items: 6, batches: 6, dups: 0, brandHits: 5 → 0`); бейдж `Остаток 0 · можно в минус` (янтарная полоса, `maxRightDeltaPx=0px`, `err=0/0/0`, `xray=0/0`). *Мелкое неблокирующее наблюдение:* в `NDL-441` записано `0.3 x 25 мм` (точка + лат. `x`) вместо `0,3 × 25 мм`.
