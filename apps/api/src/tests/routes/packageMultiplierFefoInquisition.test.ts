@@ -154,6 +154,11 @@ describe("Red Team [WH-04]: Package Multiplier Inbound & Consumption Invariant",
 			assert.ok(septanestItem, "Карточка Септанеста должна быть создана");
 			assert.equal(Number(septanestItem.packageMultiplier), 50, "Коэффициент фасовки должен быть равен 50");
 			assert.equal(Number(septanestItem.stockQuantity), 250, "В наличии должно числиться 250 карпул, а не 5 коробок!");
+			assert.equal(septanestItem.criticalThreshold, null, "Автосозданная позиция не должна получать фантомный порог 5");
+
+			const needleItem = items.find((it) => it.name.toLowerCase().includes("иглы"));
+			assert.ok(needleItem, "Карточка игл должна быть создана");
+			assert.equal(needleItem.criticalThreshold, null, "Автосозданная позиция не должна получать фантомный порог 5");
 
 			const batches = await tx
 				.select()

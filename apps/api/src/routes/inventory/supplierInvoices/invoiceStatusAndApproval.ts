@@ -235,7 +235,7 @@ export const handleAcceptanceWaybillRequest = async (
 							packageMultiplier: String(multiplier),
 							stockQuantity: "0",
 							currentQty: "0",
-							criticalThreshold: "5",
+							criticalThreshold: null,
 							pricePerUnit: String(effectivePricePerUnitRub),
 							unitCostKopecks: BigInt(effectiveUnitPriceKopecks),
 							pricePerUnitKopecks: BigInt(effectiveUnitPriceKopecks),

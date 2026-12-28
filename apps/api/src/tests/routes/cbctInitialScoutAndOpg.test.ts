@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { randomUUID } from "node:crypto";
 import { after, before, describe, it } from "node:test";
-import { eq } from "drizzle-orm";
+import { and, eq } from "drizzle-orm";
 import Fastify, { type FastifyInstance } from "fastify";
 import sharp from "sharp";
 import { z } from "zod";
@@ -320,7 +320,10 @@ describe("CBCT Initial Scout, 4-6 OPG Multimodal Batch & Background Slicer Propo
 		assert.ok(!capturedPrompts.join("\n").includes("Смирнов"), "Zero patient PII allowed in VLM prompt");
 
 		const tenantFindings = await withTenantReadCtx(ORG_A, async (tx) =>
-			tx.select().from(radiologyAiFindings).where(eq(radiologyAiFindings.id, body.findingId)),
+			tx
+				.select()
+				.from(radiologyAiFindings)
+				.where(and(eq(radiologyAiFindings.organizationId, ORG_A), eq(radiologyAiFindings.id, body.findingId))),
 		);
 		assert.equal(tenantFindings.length, 1);
 
@@ -387,7 +390,10 @@ describe("CBCT Initial Scout, 4-6 OPG Multimodal Batch & Background Slicer Propo
 		assert.ok(body.degradedReasonRu);
 
 		const ledgerRows = await withTenantReadCtx(ORG_A, async (tx) =>
-			tx.select().from(aiUsageLedger).where(eq(aiUsageLedger.costBucket, "vision_critic")),
+			tx
+				.select()
+				.from(aiUsageLedger)
+				.where(and(eq(aiUsageLedger.organizationId, ORG_A), eq(aiUsageLedger.costBucket, "vision_critic"))),
 		);
 		assert.ok(
 			ledgerRows.some((r) => r.promptTokens === 410 && r.completionTokens === 55),
@@ -666,7 +672,10 @@ describe("CBCT Initial Scout, 4-6 OPG Multimodal Batch & Background Slicer Propo
 		const savedId = res.findingId;
 		assert.ok(savedId);
 		const [saved] = await withTenantReadCtx(ORG_A, async (tx) =>
-			tx.select().from(radiologyAiFindings).where(eq(radiologyAiFindings.id, savedId)),
+			tx
+				.select()
+				.from(radiologyAiFindings)
+				.where(and(eq(radiologyAiFindings.organizationId, ORG_A), eq(radiologyAiFindings.id, savedId))),
 		);
 		assert.equal(saved?.modelVersion, "custom-vision-backup", "PG18 finding must store actual winning fallback model");
 	});
@@ -805,13 +814,22 @@ describe("CBCT Initial Scout, 4-6 OPG Multimodal Batch & Background Slicer Propo
 		const slicerFindingId = slicerDegraded.findingId;
 		assert.ok(opgFindingId && scoutFindingId && slicerFindingId);
 		const [opgRow] = await withTenantReadCtx(ORG_A, async (tx) =>
-			tx.select().from(radiologyAiFindings).where(eq(radiologyAiFindings.id, opgFindingId)),
+			tx
+				.select()
+				.from(radiologyAiFindings)
+				.where(and(eq(radiologyAiFindings.organizationId, ORG_A), eq(radiologyAiFindings.id, opgFindingId))),
 		);
 		const [scoutRow] = await withTenantReadCtx(ORG_A, async (tx) =>
-			tx.select().from(radiologyAiFindings).where(eq(radiologyAiFindings.id, scoutFindingId)),
+			tx
+				.select()
+				.from(radiologyAiFindings)
+				.where(and(eq(radiologyAiFindings.organizationId, ORG_A), eq(radiologyAiFindings.id, scoutFindingId))),
 		);
 		const [slicerRow] = await withTenantReadCtx(ORG_A, async (tx) =>
-			tx.select().from(radiologyAiFindings).where(eq(radiologyAiFindings.id, slicerFindingId)),
+			tx
+				.select()
+				.from(radiologyAiFindings)
+				.where(and(eq(radiologyAiFindings.organizationId, ORG_A), eq(radiologyAiFindings.id, slicerFindingId))),
 		);
 		assert.equal(opgRow?.modelVersion, "deterministic_opg_batch");
 		assert.equal(scoutRow?.modelVersion, "deterministic_auto_arch_v2");
@@ -1171,7 +1189,10 @@ describe("CBCT Initial Scout, 4-6 OPG Multimodal Batch & Background Slicer Propo
 		const v3FindingId = res.findingId;
 		assert.ok(v3FindingId);
 		const [row] = await withTenantReadCtx(ORG_A, async (tx) =>
-			tx.select().from(radiologyAiFindings).where(eq(radiologyAiFindings.id, v3FindingId)),
+			tx
+				.select()
+				.from(radiologyAiFindings)
+				.where(and(eq(radiologyAiFindings.organizationId, ORG_A), eq(radiologyAiFindings.id, v3FindingId))),
 		);
 		const savedPayload = z
 			.object({ detectedTeeth: z.array(scoutDetectedToothSchema) })
@@ -1268,7 +1289,10 @@ describe("CBCT Initial Scout, 4-6 OPG Multimodal Batch & Background Slicer Propo
 
 		const findingId = res.findingId;
 		const [row] = await withTenantReadCtx(ORG_A, async (tx) =>
-			tx.select().from(radiologyAiFindings).where(eq(radiologyAiFindings.id, findingId)),
+			tx
+				.select()
+				.from(radiologyAiFindings)
+				.where(and(eq(radiologyAiFindings.organizationId, ORG_A), eq(radiologyAiFindings.id, findingId))),
 		);
 		assert.equal(row?.confidenceScore, "0.45");
 		const stored = z
@@ -1355,7 +1379,10 @@ describe("CBCT Initial Scout, 4-6 OPG Multimodal Batch & Background Slicer Propo
 		assert.ok(res.findingId);
 		const findingId = res.findingId;
 		const [row] = await withTenantReadCtx(ORG_A, async (tx) =>
-			tx.select().from(radiologyAiFindings).where(eq(radiologyAiFindings.id, findingId)),
+			tx
+				.select()
+				.from(radiologyAiFindings)
+				.where(and(eq(radiologyAiFindings.organizationId, ORG_A), eq(radiologyAiFindings.id, findingId))),
 		);
 		assert.equal(row?.confidenceScore, "0.45");
 	});
@@ -1435,7 +1462,10 @@ describe("CBCT Initial Scout, 4-6 OPG Multimodal Batch & Background Slicer Propo
 		assert.equal(t26?.snapConfidence, "exact_3d");
 		assert.ok(unitFloatRes.findingId);
 		const [unitRow] = await withTenantReadCtx(ORG_A, async (tx) =>
-			tx.select().from(radiologyAiFindings).where(eq(radiologyAiFindings.id, unitFloatRes.findingId ?? "")),
+			tx
+				.select()
+				.from(radiologyAiFindings)
+				.where(and(eq(radiologyAiFindings.organizationId, ORG_A), eq(radiologyAiFindings.id, unitFloatRes.findingId ?? ""))),
 		);
 		assert.equal(unitRow?.confidenceScore, "0.62");
 
@@ -1498,7 +1528,10 @@ describe("CBCT Initial Scout, 4-6 OPG Multimodal Batch & Background Slicer Propo
 		}
 		assert.ok(mixedRes.findingId);
 		const [mixedRow] = await withTenantReadCtx(ORG_A, async (tx) =>
-			tx.select().from(radiologyAiFindings).where(eq(radiologyAiFindings.id, mixedRes.findingId ?? "")),
+			tx
+				.select()
+				.from(radiologyAiFindings)
+				.where(and(eq(radiologyAiFindings.organizationId, ORG_A), eq(radiologyAiFindings.id, mixedRes.findingId ?? ""))),
 		);
 		assert.equal(mixedRow?.confidenceScore, "0.45");
 	});
@@ -1816,7 +1849,10 @@ describe("CBCT Initial Scout, 4-6 OPG Multimodal Batch & Background Slicer Propo
 			}));
 
 		const findingsBefore = await withTenantReadCtx(ORG_A, async (tx) =>
-			tx.select({ id: radiologyAiFindings.id }).from(radiologyAiFindings),
+			tx
+				.select({ id: radiologyAiFindings.id })
+				.from(radiologyAiFindings)
+				.where(eq(radiologyAiFindings.organizationId, ORG_A)),
 		);
 
 		const invalidCases = [
@@ -1878,7 +1914,10 @@ describe("CBCT Initial Scout, 4-6 OPG Multimodal Batch & Background Slicer Propo
 		}
 
 		const findingsAfterNulls = await withTenantReadCtx(ORG_A, async (tx) =>
-			tx.select({ id: radiologyAiFindings.id }).from(radiologyAiFindings),
+			tx
+				.select({ id: radiologyAiFindings.id })
+				.from(radiologyAiFindings)
+				.where(eq(radiologyAiFindings.organizationId, ORG_A)),
 		);
 		assert.equal(findingsAfterNulls.length, findingsBefore.length, "Null morphometry fallbacks must not pollute radiology_ai_findings");
 

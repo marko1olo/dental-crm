@@ -357,17 +357,29 @@ export function reconstructPanoramicView(
 	const outW = widthPx ?? Math.max(100, Math.round(totalLengthMm / rawStepMm));
 	const outH = preOutH;
 
-	// Resolve occlusal Z and ALWAYS clamp vertical coverage strictly inside physical volume Z bounds
-	// (even when caller passes an explicit centerZMm!) so shifted arches never leave 20–30% black vacuum
-	// bands above/below the scan (observed on CT5: -24 ± 39mm exceeded [-44.9..+44.9] -> 23.2% black bottom!).
+	// Resolve occlusal Z first; for clinical radiographic OPG projections (`film_opg` / `ray_sum`) on
+	// full-height volumes (>= 55 mm) without an explicit caller `centerZMm`, clamp vertical coverage
+	// strictly inside physical volume Z bounds so shifted arches never leave 20–30% empty black vacuum
+	// bands above/below the scan (CT5). Matches `cbctPanoramicWebGlEngine.ts` 1:1 while preserving
+	// exact `preferredCenterZ` for MIP/average/small volumes and shifted multi-layer OPG stacks.
 	const preferredCenterZ = resolveOcclusalCenterZ(volume, panoArchCurve, userCenterZMm);
+	const isClinicalRadiograph =
+		projectionMode === "film_opg" ||
+		projectionMode === "film" ||
+		projectionMode === "ray_sum" ||
+		projectionMode === "raysum" ||
+		projectionMode === "blend";
+	const shouldClampZ =
+		userCenterZMm === undefined &&
+		isClinicalRadiograph &&
+		coverage.physicalHeightMm >= 55.0;
 	const clampedCoverage = resolvePanoramicVerticalCoverage(volume, {
 		minHeightMm: 55.0,
 		preferredCenterZMm: preferredCenterZ,
 		...(options.heightMm !== undefined ? { heightMm: options.heightMm } : {}),
-		clampCenterToVolume: coverage.physicalHeightMm > 0,
+		clampCenterToVolume: shouldClampZ,
 	});
-	const centerZMm = coverage.physicalHeightMm > 0 ? clampedCoverage.centerZMm : preferredCenterZ;
+	const centerZMm = shouldClampZ ? clampedCoverage.centerZMm : preferredCenterZ;
 
 	// Try GPU WebGL2 hardware acceleration first if in browser environment
 	if (typeof document !== "undefined") {
