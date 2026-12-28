@@ -1,8 +1,24 @@
 import { FolderTree, Loader2, Plus, Sparkles, UploadCloud } from "lucide-react";
 import type React from "react";
+import { countLabel, pluralizeRu } from "../../../lib/russianPlural";
+import { BASELINE_PRICELIST_SERVICES } from "../../catalog/pricelist/servicePricelistPresets";
 import { DenteButton } from "../../ui";
 import { SettingsPricesCategoryGroup } from "../SettingsPricesCategoryGroup";
 import type { PricesCatalogTableProps } from "./types";
+
+const BASELINE_SERVICE_COUNT = BASELINE_PRICELIST_SERVICES.length;
+const BASELINE_SERVICE_COUNT_LABEL = countLabel(
+	BASELINE_SERVICE_COUNT,
+	"услуга",
+	"услуги",
+	"услуг",
+);
+const BASELINE_SERVICE_TITLE_LABEL = `${BASELINE_SERVICE_COUNT} ${pluralizeRu(
+	BASELINE_SERVICE_COUNT,
+	"базовая услуга",
+	"базовые услуги",
+	"базовых услуг",
+)}`;
 
 export function PricesCatalogTable({
 	groupedCatalog,
@@ -69,7 +85,7 @@ export function PricesCatalogTable({
 								Каталог услуг пуст
 							</h4>
 							<p className="text-xs text-[var(--muted)] leading-relaxed max-w-sm">
-								Быстро наполните прейскурант клиники 30 основными стоматологическими услугами с рекомендованными ценами.
+								{`Быстро наполните прейскурант клиники базовым набором (${BASELINE_SERVICE_COUNT_LABEL}) с рекомендованными ценами.`}
 							</p>
 						</div>
 						<div className="flex flex-col sm:flex-row items-center gap-2 mt-2 w-full justify-center">
@@ -78,7 +94,7 @@ export function PricesCatalogTable({
 								variant="primary"
 								data-testid="pricelist-seed-standard-catalog-btn"
 								data-testid-alias="pricelist-seed-baseline-804n-btn"
-								title="Заполнить рекомендованный прейскурант (30 базовых услуг)"
+								title={`Заполнить рекомендованный прейскурант (${BASELINE_SERVICE_TITLE_LABEL})`}
 								onClick={() => {
 									if (!isSeedingBaseline) onSeedBaseline?.();
 								}}
@@ -90,7 +106,7 @@ export function PricesCatalogTable({
 								<span>
 									{isSeedingBaseline
 										? "Наполнение каталога..."
-										: "Заполнить базовый прейскурант (30 услуг)"}
+										: `Заполнить базовый прейскурант (${BASELINE_SERVICE_COUNT_LABEL})`}
 								</span>
 							</DenteButton>
 						</div>

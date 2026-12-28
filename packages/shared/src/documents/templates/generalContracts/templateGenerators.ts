@@ -139,7 +139,7 @@ export const MEDPLAN_AGG_TOOTH_TEMPLATE = `
         <td style="text-align: center;">1.1</td>
         <td style="text-align: center; font-weight: bold;">11-48</td>
         <td style="font-family: monospace;">A16.07.051</td>
-        <td>Комплексная профессиональная гигиена полости рта (ультразвук, Air-Flow, полировка, фторлак)</td>
+        <td>Комплексная профессиональная гигиена полости рта (ультразвук, воздушно-абразивная полировка, фторлак)</td>
         <td style="text-align: center;">1</td>
         <td style="text-align: right;">5 500,00</td>
         <td style="text-align: right; font-weight: bold;">5 500,00</td>
@@ -148,7 +148,7 @@ export const MEDPLAN_AGG_TOOTH_TEMPLATE = `
         <td style="text-align: center;">1.2</td>
         <td style="text-align: center; font-weight: bold;">16</td>
         <td style="font-family: monospace;">A16.07.002</td>
-        <td>Лечение глубокого кариеса дентина с лечебной подкладкой Biodentine и реставрацией нанокомпозитом</td>
+        <td>Лечение глубокого кариеса дентина с биокерамической лечебной подкладкой и реставрацией нанокомпозитом</td>
         <td style="text-align: center;">1</td>
         <td style="text-align: right;">6 500,00</td>
         <td style="text-align: right; font-weight: bold;">6 500,00</td>
@@ -157,7 +157,7 @@ export const MEDPLAN_AGG_TOOTH_TEMPLATE = `
         <td style="text-align: center;">1.3</td>
         <td style="text-align: center; font-weight: bold;">24</td>
         <td style="font-family: monospace;">A16.07.008</td>
-        <td>Эндодонтическое лечение пульпита (инструментальная обработка 2 каналов ProTaper, обтурация гуттаперчей)</td>
+        <td>Эндодонтическое лечение пульпита (инструментальная обработка 2 каналов машинными никель-титановыми файлами, обтурация гуттаперчей)</td>
         <td style="text-align: center;">1</td>
         <td style="text-align: right;">9 800,00</td>
         <td style="text-align: right; font-weight: bold;">9 800,00</td>
@@ -411,7 +411,7 @@ export const DENTAL_WORK_ORDER_TEMPLATE = `
         <td style="text-align: center;">1</td>
         <td style="text-align: center; font-weight: bold;">11, 21</td>
         <td style="text-align: center;">A16.07.004</td>
-        <td>Одиночная коронка из диоксида циркония (ZrO2) Prettau с индивидуализацией</td>
+        <td>Одиночная коронка из диоксида циркония (ZrO2) с индивидуализацией</td>
         <td style="text-align: center;">2</td>
         <td style="text-align: center; font-weight: bold;">{{ЗаказНаряд.Цвет}}</td>
         <td style="text-align: right;">36 000,00</td>
@@ -420,7 +420,7 @@ export const DENTAL_WORK_ORDER_TEMPLATE = `
         <td style="text-align: center;">2</td>
         <td style="text-align: center; font-weight: bold;">14, 15</td>
         <td style="text-align: center;">A16.07.003</td>
-        <td>Керамический винир E.max Press с послойным нанесением полевошпатной керамики</td>
+        <td>Керамический винир из прессованной стеклокерамики (дисиликат лития) с послойным нанесением полевошпатной керамики</td>
         <td style="text-align: center;">2</td>
         <td style="text-align: center; font-weight: bold;">{{ЗаказНаряд.Цвет}}</td>
         <td style="text-align: right;">38 000,00</td>

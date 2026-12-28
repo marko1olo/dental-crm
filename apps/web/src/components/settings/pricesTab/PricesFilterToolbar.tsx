@@ -14,11 +14,157 @@ import {
 import React, { useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import {
+	BASELINE_PRICELIST_SERVICES,
+} from "../../catalog/pricelist/servicePricelistPresets";
+import { countLabel } from "../../../lib/russianPlural";
+import {
 	CATEGORY_TABS,
 	QUICK_CLINICAL_CHIPS,
 } from "../pricelistEditorHelpers";
 import type { PricesFilterToolbarProps } from "./types";
 import { DenteButton, DenteInput } from "../../ui";
+
+const BASELINE_SERVICE_COUNT = BASELINE_PRICELIST_SERVICES.length;
+const BASELINE_SERVICE_COUNT_LABEL = countLabel(
+	BASELINE_SERVICE_COUNT,
+	"услуга",
+	"услуги",
+	"услуг",
+);
+
+export interface PricesMoreActionsMenuProps {
+	readonly isSeedingBaseline: boolean;
+	readonly onClose: () => void;
+	readonly onToggleCodesMenu: () => void;
+	readonly onToggleNativeScannerDropzone: () => void;
+	readonly onExportCsv: () => void;
+	readonly onPrint: () => void;
+	readonly onOpenBulkAdjust?: (() => void) | undefined;
+	readonly selectedCount: number;
+	readonly onSeedCatalog?: ((replaceAll?: boolean) => void | Promise<void>) | undefined;
+}
+
+export function PricesMoreActionsMenu({
+	isSeedingBaseline,
+	onClose,
+	onToggleCodesMenu,
+	onToggleNativeScannerDropzone,
+	onExportCsv,
+	onPrint,
+	onOpenBulkAdjust,
+	selectedCount,
+	onSeedCatalog,
+}: PricesMoreActionsMenuProps) {
+	return (
+		<>
+			<DenteButton
+				type="button"
+				variant="ghost"
+				size="sm"
+				multiline
+				onClick={() => {
+					onClose();
+					onToggleCodesMenu();
+				}}
+				className="w-full justify-start text-left"
+				role="menuitem"
+				leftIcon={<Tag size={14} className="text-[var(--primary)] shrink-0" />}
+			>
+				Справочник типовых услуг
+			</DenteButton>
+			<DenteButton
+				type="button"
+				variant="ghost"
+				size="sm"
+				multiline
+				onClick={() => {
+					onClose();
+					onToggleNativeScannerDropzone();
+				}}
+				data-testid="btn-native-pricelist-import"
+				className="w-full justify-start text-left"
+				role="menuitem"
+				leftIcon={<UploadCloud size={14} className="text-[var(--primary)] shrink-0" />}
+			>
+				Импорт из Excel / CSV
+			</DenteButton>
+			<DenteButton
+				type="button"
+				variant="ghost"
+				size="sm"
+				multiline
+				onClick={() => {
+					onClose();
+					onExportCsv();
+				}}
+				data-testid="export-pricelist-csv-btn"
+				className="w-full justify-start text-left"
+				role="menuitem"
+				leftIcon={<Download size={14} className="text-[var(--primary)] shrink-0" />}
+			>
+				Экспорт в CSV
+			</DenteButton>
+			<DenteButton
+				type="button"
+				variant="ghost"
+				size="sm"
+				multiline
+				onClick={() => {
+					onClose();
+					onPrint();
+				}}
+				data-testid="open-service-pricelist-modal-btn"
+				className="w-full justify-start text-left"
+				role="menuitem"
+				leftIcon={<Printer size={14} className="text-[var(--primary)] shrink-0" />}
+			>
+				Печать прейскуранта (А4)
+			</DenteButton>
+			{onOpenBulkAdjust && selectedCount === 0 && (
+				<DenteButton
+					type="button"
+					variant="ghost"
+					size="sm"
+					multiline
+					onClick={() => {
+						onClose();
+						onOpenBulkAdjust();
+					}}
+					data-testid="btn-bulk-price-adjust"
+					className="w-full justify-start text-left"
+					role="menuitem"
+					leftIcon={<Percent size={14} className="text-[var(--primary)] shrink-0" />}
+				>
+					Индексация цен
+				</DenteButton>
+			)}
+			<div className="my-0.5 border-t border-[var(--line)]" />
+			<DenteButton
+				type="button"
+				variant="ghost"
+				size="sm"
+				multiline
+				data-testid="pricelist-seed-standard-catalog-btn"
+				data-testid-alias="pricelist-seed-baseline-804n-btn"
+				onClick={() => {
+					onClose();
+					if (!isSeedingBaseline) void onSeedCatalog?.(false);
+				}}
+				className="w-full justify-start text-left text-[var(--primary)]"
+				role="menuitem"
+				leftIcon={
+					isSeedingBaseline ? (
+						<Loader2 size={14} className="animate-spin shrink-0" />
+					) : (
+						<Sparkles size={14} className="shrink-0" />
+					)
+				}
+			>
+				{isSeedingBaseline ? "Наполнение..." : `Базовый прайс (${BASELINE_SERVICE_COUNT_LABEL})`}
+			</DenteButton>
+		</>
+	);
+}
 
 export function computeClampedPopoverPosition(
 	rect: { readonly bottom: number; readonly right: number; readonly left: number },
@@ -174,111 +320,17 @@ export function PricesFilterToolbar({
 									role="menu"
 									data-testid="pricelist-more-actions-menu"
 								>
-									<DenteButton
-										type="button"
-										variant="ghost"
-										size="sm"
-										multiline
-										onClick={() => {
-											setIsMoreOpen(false);
-											toggleMenu();
-										}}
-										className="w-full justify-start text-left"
-										role="menuitem"
-										leftIcon={<Tag size={14} className="text-[var(--primary)] shrink-0" />}
-									>
-										Справочник типовых услуг
-									</DenteButton>
-									<DenteButton
-										type="button"
-										variant="ghost"
-										size="sm"
-										multiline
-										onClick={() => {
-											setIsMoreOpen(false);
-											onToggleNativeScannerDropzone();
-										}}
-										data-testid="btn-native-pricelist-import"
-										className="w-full justify-start text-left"
-										role="menuitem"
-										leftIcon={<UploadCloud size={14} className="text-[var(--primary)] shrink-0" />}
-									>
-										Импорт из Excel / CSV
-									</DenteButton>
-									<DenteButton
-										type="button"
-										variant="ghost"
-										size="sm"
-										multiline
-										onClick={() => {
-											setIsMoreOpen(false);
-											onExportCsv();
-										}}
-										data-testid="export-pricelist-csv-btn"
-										className="w-full justify-start text-left"
-										role="menuitem"
-										leftIcon={<Download size={14} className="text-[var(--primary)] shrink-0" />}
-									>
-										Экспорт в CSV
-									</DenteButton>
-									<DenteButton
-										type="button"
-										variant="ghost"
-										size="sm"
-										multiline
-										onClick={() => {
-											setIsMoreOpen(false);
-											(onPrintPricelist ?? onOpenServicePricelistModal)();
-										}}
-										data-testid="open-service-pricelist-modal-btn"
-										className="w-full justify-start text-left"
-										role="menuitem"
-										leftIcon={<Printer size={14} className="text-[var(--primary)] shrink-0" />}
-									>
-										Печать прейскуранта (А4)
-									</DenteButton>
-									{onOpenBulkAdjust && selectedCount === 0 && (
-										<DenteButton
-											type="button"
-											variant="ghost"
-											size="sm"
-											multiline
-											onClick={() => {
-												setIsMoreOpen(false);
-												onOpenBulkAdjust();
-											}}
-											data-testid="btn-bulk-price-adjust"
-											className="w-full justify-start text-left"
-											role="menuitem"
-											leftIcon={<Percent size={14} className="text-[var(--primary)] shrink-0" />}
-										>
-											Индексация цен
-										</DenteButton>
-									)}
-									<div className="my-0.5 border-t border-[var(--line)]" />
-									<DenteButton
-										type="button"
-										variant="ghost"
-										size="sm"
-										multiline
-										data-testid="pricelist-seed-standard-catalog-btn"
-										data-testid-alias="pricelist-seed-baseline-804n-btn"
-										onClick={() => {
-											setIsMoreOpen(false);
-											if (!isSeedingBaseline) seedCatalog?.(false);
-										}}
-										className="w-full justify-start text-left text-[var(--primary)]"
-										role="menuitem"
-										leftIcon={
-											isSeedingBaseline ? (
-												<Loader2 size={14} className="animate-spin shrink-0" />
-											) : (
-												<Sparkles size={14} className="shrink-0" />
-											)
-										}
-									>
-										{isSeedingBaseline ? "Наполнение..." : "Базовый прайс (30 услуг)"}
-									</DenteButton>
+									<PricesMoreActionsMenu
+										isSeedingBaseline={isSeedingBaseline}
+										onClose={() => setIsMoreOpen(false)}
+										onToggleCodesMenu={toggleMenu}
+										onToggleNativeScannerDropzone={onToggleNativeScannerDropzone}
+										onExportCsv={onExportCsv}
+										onPrint={onPrintPricelist ?? onOpenServicePricelistModal}
+										onOpenBulkAdjust={onOpenBulkAdjust}
+										selectedCount={selectedCount}
+										onSeedCatalog={seedCatalog}
+									/>
 								</div>,
 								document.body,
 							)}

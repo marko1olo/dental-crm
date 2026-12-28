@@ -2,7 +2,7 @@
  * DENTE Dental CRM — Therapy Baseline Services Presets (SSOT)
  *
  * Implements Mandates 8b/8zi (Sweet Spot ~210 lines), 8e, 8n.
- * Baseline clinical services: Anesthesia, Dam, Caries, and Endodontics (srv-base-01 to srv-base-11).
+ * Baseline clinical services: Anesthesia, Dam, Caries, Endodontics, and perforation closure (srv-base-01 to srv-base-11, srv-base-31).
  */
 
 import { STATUTORY_VAT_EXEMPTION_NOTE } from "./constants";
@@ -211,7 +211,7 @@ export const THERAPY_BASELINE_PART2: readonly ServicePricelistItem[] = [
 		tags: ["гуттаперча", "пломбирование канала"],
 	},
 	{
-		id: "srv-base-12",
+		id: "srv-base-31",
 		code804n: "A16.07.008.003",
 		statutoryTitle804n:
 			"Закрытие перфорации стенки корневого канала зуба",

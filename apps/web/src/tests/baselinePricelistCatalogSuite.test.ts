@@ -1,7 +1,7 @@
 /**
  * apps/web/src/tests/baselinePricelistCatalogSuite.test.ts
  *
- * Семантический тест рекомендованного прейскуранта услуг клиники (30 услуг) и каталога процедур.
+ * Семантический тест рекомендованного прейскуранта услуг клиники (31 услуга) и каталога процедур.
  * Соответствует Мандатам 8b (копейка в копейку), 8e (автономия врача), 8x (живой язык без канцелярита) и 8ap (чистый доменный язык).
  */
 
@@ -9,16 +9,22 @@ import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 import React from "react";
 import { renderToStaticMarkup } from "react-dom/server";
+import { countLabel } from "../lib/russianPlural";
 import {
 	BASELINE_PRICELIST_SERVICES,
 	type ServicePricelistItem,
 } from "../components/catalog/pricelist/servicePricelistPresets";
 import { PricesCatalogTable } from "../components/settings/pricesTab/PricesCatalogTable";
-import { PricesFilterToolbar } from "../components/settings/pricesTab/PricesFilterToolbar";
+import {
+	PricesFilterToolbar,
+	PricesMoreActionsMenu,
+} from "../components/settings/pricesTab/PricesFilterToolbar";
 
 describe("Прейскурант услуг клиники и быстрое наполнение каталога процедур (Мандаты 8b, 8e, 8x, 8ap)", () => {
-	it("клиентский пресет содержит ровно 30 канонических клинических услуг", () => {
-		assert.equal(BASELINE_PRICELIST_SERVICES.length, 30);
+	it("клиентский пресет содержит ровно 31 уникальную каноническую клиническую услугу", () => {
+		assert.equal(BASELINE_PRICELIST_SERVICES.length, 31);
+		const ids = BASELINE_PRICELIST_SERVICES.map((item) => item.id);
+		assert.equal(new Set(ids).size, ids.length, "Обнаружены дублирующиеся id в BASELINE_PRICELIST_SERVICES");
 	});
 
 	it("каждая услуга имеет валидный код медицинской номенклатуры (класс A или B)", () => {
@@ -99,10 +105,11 @@ describe("Прейскурант услуг клиники и быстрое н�
 			true,
 			"В пустом каталоге PricesCatalogTable отсутствует кнопка pricelist-seed-standard-catalog-btn",
 		);
+		const expectedLabel = countLabel(BASELINE_PRICELIST_SERVICES.length, "услуга", "услуги", "услуг");
 		assert.equal(
-			emptyCatalogHtml.includes("Заполнить базовый прейскурант (30 услуг)"),
+			emptyCatalogHtml.includes(`Заполнить базовый прейскурант (${expectedLabel})`),
 			true,
-			"В пустом состоянии каталога должна быть карточка с текстом о заполнении 30 базовых услуг прейскуранта",
+			`В пустом состоянии каталога должна быть карточка с динамическим количеством (${expectedLabel})`,
 		);
 
 		const filteredEmptyHtml = renderToStaticMarkup(
@@ -158,13 +165,48 @@ describe("Прейскурант услуг клиники и быстрое н�
 			}),
 		);
 		assert.equal(
-			toolbarHtml.includes('data-testid="pricelist-seed-standard-catalog-btn"'),
+			toolbarHtml.includes('data-testid="pricelist-more-actions-btn"'),
 			true,
-			"Выпадающее меню PricesFilterToolbar должно содержать вторую точку вызова заполнения каталога",
+			"PricesFilterToolbar должен рендерить триггер меню «Ещё»",
+		);
+
+		const moreMenuHtml = renderToStaticMarkup(
+			React.createElement(PricesMoreActionsMenu, {
+				isSeedingBaseline: false,
+				onClose: () => {},
+				onToggleCodesMenu: () => {},
+				onToggleNativeScannerDropzone: () => {},
+				onExportCsv: () => {},
+				onPrint: () => {},
+				onOpenBulkAdjust: () => {},
+				selectedCount: 0,
+				onSeedCatalog: () => {},
+			}),
 		);
 		assert.equal(
-			toolbarHtml.includes("Базовый прейскурант клиники (30 услуг)"),
+			moreMenuHtml.includes('data-testid="pricelist-seed-standard-catalog-btn"'),
 			true,
+			"Портальное меню PricesMoreActionsMenu должно содержать вторую точку вызова заполнения каталога",
 		);
+		assert.equal(
+			moreMenuHtml.includes(`Базовый прайс (${expectedLabel})`),
+			true,
+			`Меню «Ещё» должно отображать динамическое количество: Базовый прайс (${expectedLabel})`,
+		);
+		assert.equal(moreMenuHtml.includes("30 услуг"), false, "Захардкоженный текст «30 услуг» не должен оставаться в меню");
+
+		const moreMenuBusyHtml = renderToStaticMarkup(
+			React.createElement(PricesMoreActionsMenu, {
+				isSeedingBaseline: true,
+				onClose: () => {},
+				onToggleCodesMenu: () => {},
+				onToggleNativeScannerDropzone: () => {},
+				onExportCsv: () => {},
+				onPrint: () => {},
+				selectedCount: 0,
+				onSeedCatalog: () => {},
+			}),
+		);
+		assert.equal(moreMenuBusyHtml.includes("Наполнение..."), true);
 	});
 });

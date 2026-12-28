@@ -2,9 +2,11 @@ import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 import React from "react";
 import { renderToString } from "react-dom/server";
+import { countLabel } from "../../../../lib/russianPlural";
+import { BASELINE_PRICELIST_SERVICES } from "../../../catalog/pricelist/servicePricelistPresets";
 import { PriceItemEditModal } from "../PriceItemEditModal";
 import { PricesCatalogTable } from "../PricesCatalogTable";
-import { PricesFilterToolbar } from "../PricesFilterToolbar";
+import { PricesFilterToolbar, PricesMoreActionsMenu } from "../PricesFilterToolbar";
 import type { ServiceEditFormData } from "../types";
 
 const expect = (actual: string) => ({
@@ -62,7 +64,8 @@ describe("PricesCatalog Filtered Empty State & Search Recovery", () => {
 		);
 
 		expect(html).toContain("Терапия");
-		expect(html).toContain("Справочник услуг");
+		expect(html).toContain("Быстрый выбор процедур");
+		expect(html).toContain("pricelist-more-actions-btn");
 	});
 });
 
@@ -92,12 +95,31 @@ describe("PricesFilterToolbar — Clinical Language & Apple HIG (Mandates 8x, 8a
 
 		// Action buttons with clean clinical Russian (no raw 804n in button text)
 		expect(html).toContain("Добавить услугу");
-		expect(html).toContain("Печать А4");
-		expect(html).toContain("Экспорт CSV");
-		expect(html).toContain("Справочник услуг");
+		expect(html).toContain("Ещё");
+		assert.equal(html.includes("804н"), false);
 
 		// Search input placeholder
-		expect(html).toContain("Поиск по услугам или коду...");
+		expect(html).toContain("Услуга или код, например A11.07");
+
+		// Portalized secondary actions menu content
+		const menuHtml = renderToString(
+			<PricesMoreActionsMenu
+				isSeedingBaseline={false}
+				onClose={() => {}}
+				onToggleCodesMenu={() => {}}
+				onToggleNativeScannerDropzone={() => {}}
+				onExportCsv={() => {}}
+				onPrint={() => {}}
+				onOpenBulkAdjust={() => {}}
+				selectedCount={0}
+				onSeedCatalog={() => {}}
+			/>,
+		);
+		const expectedLabel = countLabel(BASELINE_PRICELIST_SERVICES.length, "услуга", "услуги", "услуг");
+		expect(menuHtml).toContain("Печать прейскуранта (А4)");
+		expect(menuHtml).toContain("Экспорт в CSV");
+		expect(menuHtml).toContain("Справочник типовых услуг");
+		expect(menuHtml).toContain(`Базовый прайс (${expectedLabel})`);
 	});
 });
 
@@ -123,9 +145,10 @@ describe("PricesCatalogTable — Render and Empty States", () => {
 			/>,
 		);
 
+		const expectedLabel = countLabel(BASELINE_PRICELIST_SERVICES.length, "услуга", "услуги", "услуг");
 		expect(html).toContain("Каталог услуг пуст");
 		expect(html).toContain("pricelist-seed-standard-catalog-btn");
-		expect(html).toContain("Заполнить базовый прейскурант (30 услуг)");
+		expect(html).toContain(`Заполнить базовый прейскурант (${expectedLabel})`);
 	});
 
 	it("renders grouped services with tabular prices and action buttons", () => {

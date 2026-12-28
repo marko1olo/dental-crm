@@ -71,7 +71,7 @@ export function calculateCpitnIndex(sextants: {
 				maxCodeText: "Код 2: Над- и поддесневой зубной камень, нависающие края пломб",
 				treatmentNeedCategory: "2_scaling_root_planing",
 				treatmentNeedLabel: "TN-2: Профессиональная гигиена полости рта",
-				treatmentRecommendations: "Ультразвуковой скейлинг, воздушно-абразивная обработка Air-Flow, устранение ретенционных факторов (коррекция пломб), полировка.",
+				treatmentRecommendations: "Ультразвуковой скейлинг, воздушно-абразивная обработка, устранение ретенционных факторов (коррекция пломб), полировка.",
 			};
 		case 1:
 			return {

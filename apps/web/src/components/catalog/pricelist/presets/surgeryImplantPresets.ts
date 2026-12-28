@@ -146,7 +146,7 @@ export const SURGERY_STATUTORY_PRESETS_PART2: readonly ServicePricelistItem[] = 
 		statutoryTitle804n:
 			"Костная пластика челюстно-лицевой области (синус-лифтинг)",
 		commercialTitle:
-			"Закрытый синус-лифтинг с остеопластическим материалом (Bio-Oss)",
+			"Закрытый синус-лифтинг с остеопластическим материалом",
 		category: "surgery",
 		specialty: "surgeon",
 		basePriceRub: 25000,
@@ -167,7 +167,7 @@ export const SURGERY_STATUTORY_PRESETS_PART2: readonly ServicePricelistItem[] = 
 		code804n: "A16.07.055",
 		statutoryTitle804n: "Синус-лифтинг открытый (латеральный доступ)",
 		commercialTitle:
-			"Открытый синус-лифтинг с латеральным окном и коллагеновой мембраной (Bio-Gide)",
+			"Открытый синус-лифтинг с латеральным окном и коллагеновой мембраной",
 		category: "surgery",
 		specialty: "surgeon",
 		basePriceRub: 45000,
@@ -250,7 +250,7 @@ export const SURGERY_BASELINE_SERVICES_PART1: readonly ServicePricelistItem[] = 
 		code804n: "A16.07.097",
 		statutoryTitle804n:
 			"Наложение шва на слизистую оболочку рта при хирургических операциях",
-		commercialTitle: "Наложение хирургического шва (Викрил / Монофиламент)",
+		commercialTitle: "Наложение хирургического шва (рассасывающаяся нить / монофиламент)",
 		category: "surgery",
 		specialty: "surgeon",
 		basePriceRub: 900,

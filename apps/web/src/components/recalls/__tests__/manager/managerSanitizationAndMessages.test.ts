@@ -11,7 +11,11 @@ describe("1 & 2. Name & Phone Sanitization and Messages", () => {
 	it("extracts first name and sanitizes phone numbers", () => {
 		assert.strictEqual(extractPatientFirstName("Смирнов Алексей Викторович"), "Алексей");
 		assert.strictEqual(extractPatientFirstName("Волкова Мария Сергеевна"), "Мария");
-		assert.strictEqual(extractPatientFirstName(""), "Пациент");
+		assert.strictEqual(extractPatientFirstName("  Волкова   Мария  Сергеевна  "), "Мария");
+		assert.strictEqual(extractPatientFirstName("Иванов И.И."), "И.И.");
+		assert.strictEqual(extractPatientFirstName("Петров"), "Петров");
+		assert.strictEqual(extractPatientFirstName("   "), "");
+		assert.strictEqual(extractPatientFirstName(""), "");
 		assert.strictEqual(cleanPhoneDigits("+7 (916) 450-12-34"), "79164501234");
 		assert.strictEqual(cleanPhoneDigits(null), "");
 	});

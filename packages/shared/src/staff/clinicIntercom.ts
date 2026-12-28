@@ -139,8 +139,8 @@ export const CLINICAL_ASSISTANT_REASONS_BY_SPECIALTY: readonly ClinicalCallReaso
 		name: "Гигиена / Профосмотр",
 		icon: "🪥",
 		reasons: [
-			"Оптрагейт",
-			"Air-Flow порошок",
+			"Роторасширитель (ретрактор)",
+			"Порошок для воздушно-абразивной чистки",
 			"Фотопротокол / зеркала",
 			"УЗ-наконечник / кюреты",
 		],
@@ -312,7 +312,7 @@ export const INTERCOM_PRESETS: Record<IntercomPresetKey, IntercomPresetDefinitio
 		badge: "🧼",
 		channelSlug: "intercom_assistants",
 		defaultUrgency: "normal",
-		description: "Запрос в ЦСО/ассистентам на подготовку стерильного лотка или крафт-пакета",
+		description: "Запрос в стерилизационную / ассистентам на подготовку стерильного лотка или крафт-пакета",
 		formatMessage: ({ cabinetNumber = "1", customNote = "базовый стерильный набор" }) =>
 			`Кабинет ${cabinetNumber}: требуется подготовить стерилизацию / инструменты (${customNote}).`,
 	},
