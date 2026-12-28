@@ -65,7 +65,7 @@ export const OrthodonticsStudioModal: React.FC<OrthodonticsStudioModalProps> = (
 }) => {
 	const isDemo = isDemoShowcaseMode();
 	const patientName = (propPatientName && propPatientName.trim()) || (isDemo ? "Смирнова Екатерина Андреевна" : "Пациент не выбран");
-	const doctorName = (propDoctorName && propDoctorName.trim()) || (isDemo ? "Д-р Соколов А. В." : "");
+	const doctorName = (propDoctorName && propDoctorName.trim()) || (isDemo ? "Соколов А. В." : "");
 	const resolvedClinicName = (propClinicName && propClinicName.trim()) || (isDemo ? "Стоматологическая клиника DENTE" : "Стоматологическая клиника");
 
 	const [protocol, setProtocol] = useState<OrthoProtocolState>(() => {
@@ -298,8 +298,8 @@ export const OrthodonticsStudioModal: React.FC<OrthodonticsStudioModalProps> = (
 									className="w-full sm:w-auto max-w-full min-w-0 sm:min-w-[200px]"
 								/>
 								<DenteSelect
-									ariaLabel="Быстрый сценарий приёма"
-									placeholder="Быстрый сценарий"
+									ariaLabel="Шаблон активации"
+									placeholder="Шаблон активации"
 									value=""
 									options={ORTHO_ACTIVATION_PRESETS.map((preset) => ({
 										value: preset.id,
@@ -392,7 +392,13 @@ export const OrthodonticsStudioModal: React.FC<OrthodonticsStudioModalProps> = (
 					<footer className="ortho-footer">
 						<div className="text-xs text-[var(--ink-muted)] truncate hidden sm:flex items-center gap-2">
 							<Activity className="w-4 h-4 text-[var(--primary)]" />
-							<span>Ортодонтический приём: дуги, элайнеры, тяги и окклюзия</span>
+							<span>
+								{protocol.applianceCategory === "aligners"
+									? `Элайнеры: шаг ${protocol.alignerTracking.currentStep} из ${protocol.alignerTracking.totalSteps}`
+									: protocol.currentMonth > 0
+										? `Месяц ${protocol.currentMonth} из ${protocol.totalMonths} · визит через ${protocol.nextVisitWeeks} нед.`
+										: `Первичный этап · визит через ${protocol.nextVisitWeeks} нед.`}
+							</span>
 						</div>
 						<div className="flex flex-row items-center gap-2 sm:gap-2.5 w-full sm:w-auto justify-end">
 							<DenteButton type="button" variant="secondary" size="md" onClick={handleClose} className="ortho-secondary-btn shrink-0 sm:w-auto max-sm:min-h-[44px] max-sm:px-3.5">
@@ -436,7 +442,7 @@ export const OrthodonticsStudioModal: React.FC<OrthodonticsStudioModalProps> = (
 									{isSaving
 										? "Сохраняем карту..."
 										: activeTab === "brackets" || activeTab === "aligners" || activeTab === "diary"
-											? "Зафиксировать активацию"
+											? "Сохранить активацию"
 											: "Сохранить карту"}
 								</DenteButton>
 							)}

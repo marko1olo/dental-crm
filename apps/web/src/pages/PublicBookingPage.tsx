@@ -533,7 +533,7 @@ export const PublicBookingPage: React.FC<PublicBookingPageProps> = ({
 											Лицензия № {clinicInfo.license}
 										</span>
 										<span className="text-[11px] text-[var(--ink-muted)]">
-											Медицинская деятельность сертифицирована
+											Действующая медицинская лицензия
 										</span>
 									</div>
 								</div>

@@ -35,10 +35,10 @@
 }
 
 .dbw-chip-btn.active {
-	border-color: var(--dbw-primary);
-	background: var(--dbw-primary);
-	color: #ffffff;
-	box-shadow: 0 2px 8px var(--dbw-primary-glow);
+	border-color: var(--primary, var(--dbw-primary));
+	background: var(--primary-soft, var(--dbw-primary-light));
+	color: var(--primary-text, var(--dbw-text-main));
+	box-shadow: none;
 }
 
 .dbw-chip-btn:disabled {

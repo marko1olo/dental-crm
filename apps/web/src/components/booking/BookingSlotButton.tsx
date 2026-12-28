@@ -16,18 +16,20 @@ export const BookingSlotButton: React.FC<BookingSlotButtonProps> = ({
 }) => {
 	return (
 		<DenteButton
-			variant={isSelected ? "primary" : "secondary"}
+			variant="secondary"
 			size="md"
 			type="button"
 			key={slot.time}
-			className={`dbw-slot-btn ${isSelected ? "selected" : ""}`}
+			className={`dbw-slot-btn ${isSelected ? "selected border-[var(--primary)] bg-[var(--primary-soft)] text-[var(--primary-text)] font-semibold" : ""}`}
 			onClick={() => onSelectSlot(slot)}
 			aria-pressed={isSelected}
+			rightIcon={
+				isSelected ? (
+					<Check className="w-3.5 h-3.5 shrink-0 dbw-slot-check" aria-hidden="true" />
+				) : undefined
+			}
 		>
-			<span className="text-base font-bold">{slot.time}</span>
-			{isSelected && (
-				<Check size={14} className="dbw-slot-check" aria-hidden="true" />
-			)}
+			{slot.time}
 		</DenteButton>
 	);
 };

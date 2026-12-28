@@ -53,10 +53,10 @@
 }
 @media (min-width: 640px) {
 	.ortho-studio-modal {
-		height: min(860px, 94vh);
+		height: auto;
 		margin: auto;
 		max-width: 56rem;
-		max-height: 95vh;
+		max-height: 88dvh;
 		border-radius: 1rem;
 		animation: orthoScaleIn 0.2s cubic-bezier(0.16, 1, 0.3, 1);
 	}
@@ -153,6 +153,7 @@
 }
 
 .ortho-tabs-bar {
+	position: relative;
 	display: flex;
 	flex-direction: column;
 	gap: 0.375rem;
@@ -161,6 +162,18 @@
 	border-bottom: 1px solid var(--line);
 	flex-shrink: 0;
 	overflow-x: clip;
+}
+@media (max-width: 639px) {
+	.ortho-tabs-bar::after {
+		content: "";
+		position: absolute;
+		top: 0;
+		bottom: 0;
+		inset-inline-end: 0;
+		width: 28px;
+		pointer-events: none;
+		background: linear-gradient(to left, var(--paper-strong) 15%, transparent);
+	}
 }
 @media (min-width: 640px) {
 	.ortho-tabs-bar {
@@ -173,11 +186,16 @@
 
 .ortho-tabs-scroll {
 	display: flex;
-	flex-wrap: wrap;
+	flex-wrap: nowrap;
 	align-items: center;
 	gap: 0.25rem;
 	width: 100%;
-	overflow-x: visible;
+	padding-inline-end: 24px;
+	overflow-x: auto;
+	scrollbar-width: none;
+}
+.ortho-tabs-scroll::-webkit-scrollbar {
+	display: none;
 }
 @media (min-width: 640px) {
 	.ortho-tabs-scroll {
@@ -212,8 +230,9 @@
 }
 @media (max-width: 639px) {
 	.ortho-tab-btn {
-		padding: 0.35rem 0.45rem;
+		padding: 0.35rem 0.55rem;
 		font-size: 0.72rem;
+		flex: 0 0 auto;
 	}
 	.ortho-tab-btn > span:first-child {
 		display: none;

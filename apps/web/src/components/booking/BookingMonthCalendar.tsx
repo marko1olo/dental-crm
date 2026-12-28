@@ -62,11 +62,11 @@ export const BookingMonthCalendar: React.FC<BookingMonthCalendarProps> = ({
 			<div className="dbw-calendar-days-grid" role="grid">
 				{calendarDays.map((dayObj) => (
 					<DenteButton
-						variant={dayObj.isSelected ? "primary" : "ghost"}
+						variant={dayObj.isSelected ? "secondary" : "ghost"}
 						size="sm"
 						type="button"
 						key={dayObj.dateStr}
-						className={`dbw-calendar-day-btn ${dayObj.isSelected ? "selected" : ""} ${dayObj.isToday ? "today" : ""}`}
+						className={`dbw-calendar-day-btn ${dayObj.isSelected ? "selected border-[var(--primary)] bg-[var(--primary-soft)] text-[var(--primary-text)] font-semibold" : ""} ${dayObj.isToday ? "today" : ""}`}
 						disabled={dayObj.isPast || !dayObj.isCurrentMonth}
 						onClick={() => onSelectDate(dayObj.dateStr)}
 						aria-label={`Выбрать ${dayObj.dateStr}`}

@@ -369,25 +369,26 @@ export const OrthodonticsTabsContent: React.FC<OrthodonticsTabsContentProps> = (
 					{renderJawCard("Нижняя челюсть (НЧ)", false)}
 
 					<div className="ortho-card">
-						<div className="flex items-center justify-between gap-2 flex-wrap">
+						<div className="flex items-end justify-between gap-2 flex-wrap">
 							<div className="min-w-0">
 								<span className="text-sm font-semibold text-[var(--ink)] block">Межчелюстные эластики</span>
 								<span className="text-xs text-[var(--ink-muted)]">
 									{selectedElastic ? `${selectedElastic.classNameRu} · ${selectedElasticSize}` : "Схема тяг не выбрана"}
 								</span>
 							</div>
-							<div className="flex items-center gap-2 shrink-0">
+							<div className="flex items-end gap-2 shrink-0">
 								<DenteSelect
+									label="Размер"
 									ariaLabel="Размер эластиков"
 									value={selectedElasticSize}
 									options={[
-										{ value: "3/16 Medium", label: 'Размер: 3/16" (4.5 oz)' },
-										{ value: "1/4 Medium", label: 'Размер: 1/4" (4.5 oz)' },
-										{ value: "5/16 Medium", label: 'Размер: 5/16" (4.5 oz)' },
-										{ value: "1/8 Heavy", label: 'Размер: 1/8" (6.0 oz)' },
+										{ value: "3/16 Medium", label: '3/16" (4.5 oz)' },
+										{ value: "1/4 Medium", label: '1/4" (4.5 oz)' },
+										{ value: "5/16 Medium", label: '5/16" (4.5 oz)' },
+										{ value: "1/8 Heavy", label: '1/8" (6.0 oz)' },
 									]}
 									onChange={setSelectedElasticSize}
-									className="w-[172px]"
+									className="w-[144px]"
 								/>
 								<DenteButton
 									type="button"
@@ -438,9 +439,9 @@ export const OrthodonticsTabsContent: React.FC<OrthodonticsTabsContentProps> = (
 					<div className="ortho-card">
 						<div className="flex items-center justify-between gap-2">
 							<div className="min-w-0">
-								<span className="text-sm font-semibold text-[var(--ink)] block">Манипуляции приёма</span>
+								<span className="text-sm font-semibold text-[var(--ink)] block">Процедуры на приёме</span>
 								<span className="text-xs text-[var(--ink-muted)]">
-									{protocol.selectedActionIds.length > 0 ? `Выбрано: ${protocol.selectedActionIds.length}` : "Дополнительные процедуры не выбраны"}
+									{protocol.selectedActionIds.length > 0 ? `Выбрано: ${protocol.selectedActionIds.length}` : "Дополнительных процедур нет"}
 								</span>
 							</div>
 							<DenteButton
@@ -748,7 +749,7 @@ export const OrthodonticsTabsContent: React.FC<OrthodonticsTabsContentProps> = (
 								</div>
 								<div>
 									<h4 className="text-sm font-bold text-[var(--ink)]">Калькулятор биометрических индексов у кресла</h4>
-									<p className="text-xs text-[var(--ink-muted)]">Анализ пропорций зубов и апикальных базисов: Болтон, Тонн, Пон и Снагина</p>
+									<p className="text-xs text-[var(--ink-muted)]">Расчёт индексов Болтона, Тонна, Пона и Снагиной по замерам моделей</p>
 								</div>
 							</div>
 							<div className="flex items-center gap-2 flex-wrap">
@@ -762,7 +763,7 @@ export const OrthodonticsTabsContent: React.FC<OrthodonticsTabsContentProps> = (
 											: ""
 									}`}
 								>
-									{isDeciduous ? "Сменный прикус (Тонн 1.30)" : "Постоянный прикус (Тонн 1.33)"}
+									{isDeciduous ? "Сменный прикус · Тонн 1.30" : "Постоянный прикус · Тонн 1.33"}
 								</DenteButton>
 								<DenteButton
 									variant="secondary"
@@ -809,11 +810,11 @@ export const OrthodonticsTabsContent: React.FC<OrthodonticsTabsContentProps> = (
 								<span>Измерения верхней челюсти (ВЧ)</span>
 							</span>
 							<div className="grid grid-cols-1 sm:grid-cols-2 gap-2 text-xs pt-1">
-								<div className="p-2 rounded-lg bg-[var(--paper-strong)] border border-[var(--line)] flex flex-col gap-1">
+								<div className="p-2 rounded-lg bg-[var(--paper-strong)] border border-[var(--line)] flex flex-col justify-between gap-1 h-full">
 									<DenteInput
 										id="bio-sum-upper-4"
 										label="Сумма 4 резцов ВЧ (SI ВЧ, мм)"
-										hint="Норма: ~28–35 мм"
+										hint="Норма: 28–35 мм"
 										type="text"
 										inputMode="decimal"
 										value={bioDrafts.sumUpper4 ?? (sumUpper4 > 0 ? String(sumUpper4) : "")}
@@ -823,7 +824,7 @@ export const OrthodonticsTabsContent: React.FC<OrthodonticsTabsContentProps> = (
 										className="!h-8 text-xs font-mono font-bold"
 									/>
 								</div>
-								<div className="p-2 rounded-lg bg-[var(--paper-strong)] border border-[var(--line)] flex flex-col gap-1">
+								<div className="p-2 rounded-lg bg-[var(--paper-strong)] border border-[var(--line)] flex flex-col justify-between gap-1 h-full">
 									<DenteInput
 										id="bio-sum-upper-6"
 										label="Сумма 6 передних ВЧ (13–23, мм)"
@@ -837,7 +838,7 @@ export const OrthodonticsTabsContent: React.FC<OrthodonticsTabsContentProps> = (
 										className="!h-8 text-xs font-mono font-bold"
 									/>
 								</div>
-								<div className="p-2 rounded-lg bg-[var(--paper-strong)] border border-[var(--line)] flex flex-col gap-1">
+								<div className="p-2 rounded-lg bg-[var(--paper-strong)] border border-[var(--line)] flex flex-col justify-between gap-1 h-full">
 									<DenteInput
 										id="bio-apical-upper"
 										label="Ширина апикального базиса ВЧ (мм)"
@@ -851,7 +852,7 @@ export const OrthodonticsTabsContent: React.FC<OrthodonticsTabsContentProps> = (
 										className="!h-8 text-xs font-mono font-bold"
 									/>
 								</div>
-								<div className="p-2 rounded-lg bg-[var(--paper-strong)] border border-[var(--line)] flex flex-col gap-1">
+								<div className="p-2 rounded-lg bg-[var(--paper-strong)] border border-[var(--line)] flex flex-col justify-between gap-1 h-full">
 									<DenteInput
 										id="bio-upper-12"
 										label="Сумма 12 зубов ВЧ (16–26, мм)"
@@ -875,7 +876,7 @@ export const OrthodonticsTabsContent: React.FC<OrthodonticsTabsContentProps> = (
 								<span>Измерения нижней челюсти (НЧ) и трансверзали</span>
 							</span>
 							<div className="grid grid-cols-1 sm:grid-cols-2 gap-2 text-xs pt-1">
-								<div className="p-2 rounded-lg bg-[var(--paper-strong)] border border-[var(--line)] flex flex-col gap-1">
+								<div className="p-2 rounded-lg bg-[var(--paper-strong)] border border-[var(--line)] flex flex-col justify-between gap-1 h-full">
 									<DenteInput
 										id="bio-sum-lower-4"
 										label="Сумма 4 резцов НЧ (SI НЧ, мм)"
@@ -889,7 +890,7 @@ export const OrthodonticsTabsContent: React.FC<OrthodonticsTabsContentProps> = (
 										className="!h-8 text-xs font-mono font-bold"
 									/>
 								</div>
-								<div className="p-2 rounded-lg bg-[var(--paper-strong)] border border-[var(--line)] flex flex-col gap-1">
+								<div className="p-2 rounded-lg bg-[var(--paper-strong)] border border-[var(--line)] flex flex-col justify-between gap-1 h-full">
 									<DenteInput
 										id="bio-sum-lower-6"
 										label="Сумма 6 передних НЧ (43–33, мм)"
@@ -903,7 +904,7 @@ export const OrthodonticsTabsContent: React.FC<OrthodonticsTabsContentProps> = (
 										className="!h-8 text-xs font-mono font-bold"
 									/>
 								</div>
-								<div className="p-2 rounded-lg bg-[var(--paper-strong)] border border-[var(--line)] flex flex-col gap-1">
+								<div className="p-2 rounded-lg bg-[var(--paper-strong)] border border-[var(--line)] flex flex-col justify-between gap-1 h-full">
 									<DenteInput
 										id="bio-apical-lower"
 										label="Ширина апикального базиса НЧ (мм)"
@@ -917,19 +918,35 @@ export const OrthodonticsTabsContent: React.FC<OrthodonticsTabsContentProps> = (
 										className="!h-8 text-xs font-mono font-bold"
 									/>
 								</div>
-								<div className="p-2 rounded-lg bg-[var(--paper-strong)] border border-[var(--line)] flex flex-col gap-1">
-									<DenteInput
-										id="bio-meas-premolars"
-										label="Ширина зубного ряда в премолярах (мм)"
-										hint={sumUpper4 > 0 ? `Индекс Пона (расч. ${pontResult.calculatedPremolarWidthMm} мм)` : "Индекс Пона"}
-										type="text"
-										inputMode="decimal"
-										value={bioDrafts.measuredPremolars ?? (measuredPremolars > 0 ? String(measuredPremolars) : "")}
-										error={bioErrors.measuredPremolars}
-										placeholder="мм"
-										onChange={(e) => handleBiometricInputChange("measuredPremolars", e.target.value, 20, 60, setMeasuredPremolars)}
-										className="!h-8 text-xs font-mono font-bold"
-									/>
+								<div className="sm:col-span-2 grid grid-cols-1 sm:grid-cols-2 gap-2">
+									<div className="p-2 rounded-lg bg-[var(--paper-strong)] border border-[var(--line)] flex flex-col justify-between gap-1 h-full">
+										<DenteInput
+											id="bio-meas-premolars"
+											label="Ширина в премолярах (мм)"
+											hint={sumUpper4 > 0 ? `Индекс Пона (расч. ${pontResult.calculatedPremolarWidthMm} мм)` : "Индекс Пона"}
+											type="text"
+											inputMode="decimal"
+											value={bioDrafts.measuredPremolars ?? (measuredPremolars > 0 ? String(measuredPremolars) : "")}
+											error={bioErrors.measuredPremolars}
+											placeholder="мм"
+											onChange={(e) => handleBiometricInputChange("measuredPremolars", e.target.value, 20, 60, setMeasuredPremolars)}
+											className="!h-8 text-xs font-mono font-bold"
+										/>
+									</div>
+									<div className="p-2 rounded-lg bg-[var(--paper-strong)] border border-[var(--line)] flex flex-col justify-between gap-1 h-full">
+										<DenteInput
+											id="bio-meas-molars"
+											label="Ширина в молярах (мм)"
+											hint={sumUpper4 > 0 ? `Индекс Пона (расч. ${pontResult.calculatedMolarWidthMm} мм)` : "Индекс Пона"}
+											type="text"
+											inputMode="decimal"
+											value={bioDrafts.measuredMolars ?? (measuredMolars > 0 ? String(measuredMolars) : "")}
+											error={bioErrors.measuredMolars}
+											placeholder="мм"
+											onChange={(e) => handleBiometricInputChange("measuredMolars", e.target.value, 30, 75, setMeasuredMolars)}
+											className="!h-8 text-xs font-mono font-bold"
+										/>
+									</div>
 								</div>
 							</div>
 						</div>
@@ -942,7 +959,7 @@ export const OrthodonticsTabsContent: React.FC<OrthodonticsTabsContentProps> = (
 							<div className="flex items-center justify-between">
 								<div className="flex items-center gap-1.5">
 									<Scale className="w-4 h-4 text-[var(--primary)]" />
-									<span className="text-xs font-bold text-[var(--ink)]">Индекс Болтона (Bolton Index)</span>
+									<span className="text-xs font-bold text-[var(--ink)]">Индекс Болтона</span>
 								</div>
 								<span className={`text-[10px] px-2 py-0.5 rounded font-semibold ${
 									!boltonResult.anteriorCalculated
@@ -960,14 +977,14 @@ export const OrthodonticsTabsContent: React.FC<OrthodonticsTabsContentProps> = (
 							</div>
 							<div className="grid grid-cols-2 gap-2 text-xs">
 								<div className="p-2 rounded bg-[var(--paper-strong)] border border-[var(--line)]">
-									<span className="text-[10px] text-[var(--ink-muted)]">Переднее (13-23 / 33-43):</span>
+									<span className="text-[10px] text-[var(--ink-muted)]">Переднее соотношение (13–23 / 33–43):</span>
 									<div className="text-lg font-mono font-extrabold text-[var(--ink)]">
 										{boltonResult.anteriorCalculated ? `${boltonResult.anteriorRatioPercent}%` : "—"}
 									</div>
 									<span className="text-[10px] text-[var(--ink-muted)]">Норма: 77.2% ± 1.6%</span>
 								</div>
 								<div className="p-2 rounded bg-[var(--paper-strong)] border border-[var(--line)]">
-									<span className="text-[10px] text-[var(--ink-muted)]">Общее (16-26 / 36-46):</span>
+									<span className="text-[10px] text-[var(--ink-muted)]">Общее соотношение (16–26 / 36–46):</span>
 									<div className="text-lg font-mono font-extrabold text-[var(--ink)]">
 										{boltonResult.overallCalculated ? `${boltonResult.overallRatioPercent}%` : "—"}
 									</div>
@@ -987,7 +1004,7 @@ export const OrthodonticsTabsContent: React.FC<OrthodonticsTabsContentProps> = (
 							<div className="flex items-center justify-between">
 								<div className="flex items-center gap-1.5">
 									<Scale className="w-4 h-4 text-[var(--primary)]" />
-									<span className="text-xs font-bold text-[var(--ink)]">Индекс Тонна (Tonn Index)</span>
+									<span className="text-xs font-bold text-[var(--ink)]">Индекс Тонна</span>
 								</div>
 								<span className={`text-[10px] px-2 py-0.5 rounded font-semibold ${
 									tonnResult.discrepancyType === "insufficient_data"
@@ -1033,7 +1050,7 @@ export const OrthodonticsTabsContent: React.FC<OrthodonticsTabsContentProps> = (
 							<div className="flex items-center justify-between">
 								<div className="flex items-center gap-1.5">
 									<Scale className="w-4 h-4 text-[var(--primary)]" />
-									<span className="text-xs font-bold text-[var(--ink)]">Индекс Пона (Pont Index)</span>
+									<span className="text-xs font-bold text-[var(--ink)]">Индекс Пона</span>
 								</div>
 								<span className={`text-[10px] px-2 py-0.5 rounded font-semibold ${
 									pontResult.premolars.status === "insufficient_data" && pontResult.molars.status === "insufficient_data"
@@ -1105,7 +1122,7 @@ export const OrthodonticsTabsContent: React.FC<OrthodonticsTabsContentProps> = (
 							<div className="flex items-center justify-between">
 								<div className="flex items-center gap-1.5">
 									<Scale className="w-4 h-4 text-[var(--primary)]" />
-									<span className="text-xs font-bold text-[var(--ink)]">Индекс Снагиной (Snagina Index)</span>
+									<span className="text-xs font-bold text-[var(--ink)]">Индекс Снагиной</span>
 								</div>
 								<span className={`text-[10px] px-2 py-0.5 rounded font-semibold ${
 									snaginaUpperResult.discrepancyType === "insufficient_data" && snaginaLowerResult.discrepancyType === "insufficient_data"

@@ -41,6 +41,9 @@ export interface BookingSpecialistStepProps {
 	clinicPhone?: string | undefined;
 	showDoctorExperience?: boolean | undefined;
 	showDoctorPhoto?: boolean | undefined;
+	doctorsLoading?: boolean | undefined;
+	doctorsError?: string | null | undefined;
+	onRetryDoctors?: (() => void) | undefined;
 }
 
 export interface BookingDateTimeStepProps {

@@ -28,58 +28,58 @@ export const BookingSlotPeriodFilters: React.FC<BookingSlotPeriodFiltersProps> =
 			aria-label="Фильтр времени суток"
 		>
 			<DenteButton
-				variant={activePeriodFilter === "all" ? "primary" : "secondary"}
+				variant="secondary"
 				size="sm"
 				type="button"
 				role="tab"
 				aria-selected={activePeriodFilter === "all"}
-				className={`dbw-chip-btn dente-filter-chip ${activePeriodFilter === "all" ? "active" : ""}`}
+				leftIcon={<Clock className="w-4 h-4 shrink-0" aria-hidden="true" />}
+				className={`dbw-chip-btn dente-filter-chip ${activePeriodFilter === "all" ? "active border-[var(--primary)] bg-[var(--primary-soft)] text-[var(--primary-text)] font-semibold" : ""}`}
 				onClick={() => onPeriodFilterChange("all")}
 			>
-				<Clock size={16} />
-				<span>Все ({totalSlotsCount})</span>
+				Все ({totalSlotsCount})
 			</DenteButton>
 
 			<DenteButton
-				variant={activePeriodFilter === "morning" ? "primary" : "secondary"}
+				variant="secondary"
 				size="sm"
 				type="button"
 				role="tab"
 				aria-selected={activePeriodFilter === "morning"}
-				className={`dbw-chip-btn dente-filter-chip ${activePeriodFilter === "morning" ? "active" : ""}`}
+				leftIcon={<Sunrise className="w-4 h-4 shrink-0" aria-hidden="true" />}
+				className={`dbw-chip-btn dente-filter-chip ${activePeriodFilter === "morning" ? "active border-[var(--primary)] bg-[var(--primary-soft)] text-[var(--primary-text)] font-semibold" : ""}`}
 				onClick={() => onPeriodFilterChange("morning")}
 				disabled={morningCount === 0}
 			>
-				<Sunrise size={16} />
-				<span>Утро ({morningCount})</span>
+				Утро ({morningCount})
 			</DenteButton>
 
 			<DenteButton
-				variant={activePeriodFilter === "afternoon" ? "primary" : "secondary"}
+				variant="secondary"
 				size="sm"
 				type="button"
 				role="tab"
 				aria-selected={activePeriodFilter === "afternoon"}
-				className={`dbw-chip-btn dente-filter-chip ${activePeriodFilter === "afternoon" ? "active" : ""}`}
+				leftIcon={<Sun className="w-4 h-4 shrink-0" aria-hidden="true" />}
+				className={`dbw-chip-btn dente-filter-chip ${activePeriodFilter === "afternoon" ? "active border-[var(--primary)] bg-[var(--primary-soft)] text-[var(--primary-text)] font-semibold" : ""}`}
 				onClick={() => onPeriodFilterChange("afternoon")}
 				disabled={afternoonCount === 0}
 			>
-				<Sun size={16} />
-				<span>День ({afternoonCount})</span>
+				День ({afternoonCount})
 			</DenteButton>
 
 			<DenteButton
-				variant={activePeriodFilter === "evening" ? "primary" : "secondary"}
+				variant="secondary"
 				size="sm"
 				type="button"
 				role="tab"
 				aria-selected={activePeriodFilter === "evening"}
-				className={`dbw-chip-btn dente-filter-chip ${activePeriodFilter === "evening" ? "active" : ""}`}
+				leftIcon={<Sunset className="w-4 h-4 shrink-0" aria-hidden="true" />}
+				className={`dbw-chip-btn dente-filter-chip ${activePeriodFilter === "evening" ? "active border-[var(--primary)] bg-[var(--primary-soft)] text-[var(--primary-text)] font-semibold" : ""}`}
 				onClick={() => onPeriodFilterChange("evening")}
 				disabled={eveningCount === 0}
 			>
-				<Sunset size={16} />
-				<span>Вечер ({eveningCount})</span>
+				Вечер ({eveningCount})
 			</DenteButton>
 		</div>
 	);

@@ -27,6 +27,9 @@ export const BookingMainFlow: React.FC<BookingMainFlowProps> = ({ state }) => {
 				clinicPhone={state.selectedBranch?.phone || undefined}
 				showDoctorExperience={state.showDoctorExperience}
 				showDoctorPhoto={state.showDoctorPhoto}
+				doctorsLoading={state.doctorsLoading}
+				doctorsError={state.doctorsError}
+				onRetryDoctors={state.reloadDoctors}
 			/>
 
 			<BookingDateTimeStep

@@ -15,6 +15,9 @@ export const BookingSpecialistStep: React.FC<BookingSpecialistStepProps> = ({
 	clinicPhone,
 	showDoctorExperience = true,
 	showDoctorPhoto = true,
+	doctorsLoading = false,
+	doctorsError = null,
+	onRetryDoctors,
 }) => {
 	return (
 		<>
@@ -38,6 +41,9 @@ export const BookingSpecialistStep: React.FC<BookingSpecialistStepProps> = ({
 					clinicPhone={clinicPhone}
 					showDoctorExperience={showDoctorExperience}
 					showDoctorPhoto={showDoctorPhoto}
+					doctorsLoading={doctorsLoading}
+					doctorsError={doctorsError}
+					onRetryDoctors={onRetryDoctors}
 				/>
 			</div>
 		</>

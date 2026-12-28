@@ -5,7 +5,8 @@
  */
 
 import type React from "react";
-import { Star, UserCheck } from "lucide-react";
+import { AlertCircle, RotateCw, Star, UserCheck, WifiOff } from "lucide-react";
+import { DenteButton } from "../ui/DenteButton";
 import {
 	BookingAnyDoctorCard,
 	BookingDoctorCard,
@@ -21,6 +22,9 @@ export interface BookingDoctorsSectionProps {
 	clinicPhone?: string | undefined;
 	showDoctorExperience?: boolean | undefined;
 	showDoctorPhoto?: boolean | undefined;
+	doctorsLoading?: boolean | undefined;
+	doctorsError?: string | null | undefined;
+	onRetryDoctors?: (() => void) | undefined;
 }
 
 export const BookingDoctorsSection: React.FC<BookingDoctorsSectionProps> = ({
@@ -32,8 +36,88 @@ export const BookingDoctorsSection: React.FC<BookingDoctorsSectionProps> = ({
 	clinicPhone,
 	showDoctorExperience = true,
 	showDoctorPhoto = true,
+	doctorsLoading = false,
+	doctorsError = null,
+	onRetryDoctors,
 }) => {
 	const cleanedPhone = clinicPhone?.trim() ?? "";
+	const normalizedError = doctorsError?.trim() ?? "";
+	if (activeDoctors.length === 0 && normalizedError) {
+		const displayError = /^не удалось загрузить список врачей[.:!—\s]*/i.test(normalizedError)
+			? "Расписание специалистов сейчас не открылось — выбранные услуга и время сохранились. Нажмите «Повторить» или позвоните администратору."
+			: normalizedError;
+		const isNetworkError =
+			displayError.toLowerCase().includes("связаться") ||
+			displayError.toLowerCase().includes("соединени") ||
+			displayError.toLowerCase().includes("интернет") ||
+			displayError.toLowerCase().includes("сетев");
+
+		return (
+			<div
+				className="dbw-doctors-error-banner p-4 sm:p-5 rounded-xl border border-[var(--warn-border)] bg-[var(--warning-soft)] text-center my-3 flex flex-col items-center gap-2"
+				role="alert"
+				aria-live="polite"
+				data-testid="booking-doctors-error"
+			>
+				<div className="w-10 h-10 rounded-full bg-[var(--paper)] border border-[var(--warn-border)] text-[var(--warning-ink)] flex items-center justify-center shrink-0">
+					{isNetworkError ? (
+						<WifiOff className="w-5 h-5 shrink-0" aria-hidden="true" />
+					) : (
+						<AlertCircle className="w-5 h-5 shrink-0" aria-hidden="true" />
+					)}
+				</div>
+				<p className="text-sm font-semibold text-[var(--ink)] m-0">
+					Не удалось загрузить список врачей
+				</p>
+				<p className="text-xs sm:text-sm text-[var(--ink)]/90 max-w-md mx-auto m-0 leading-relaxed">
+					{displayError}
+				</p>
+				<div className="flex flex-wrap items-center justify-center gap-2 mt-1">
+					{onRetryDoctors ? (
+						<DenteButton
+							type="button"
+							variant="secondary"
+							size="md"
+							clinicalAutonomy
+							aria-busy={doctorsLoading ? "true" : undefined}
+							onClick={onRetryDoctors}
+							leftIcon={
+								<RotateCw
+									className={`w-4 h-4 shrink-0 ${doctorsLoading ? "animate-spin" : ""}`}
+								/>
+							}
+							className="max-md:min-h-[44px] bg-[var(--paper)] border-[var(--line-strong)] hover:bg-[var(--paper-strong)] dark:bg-[var(--paper-strong)] dark:border-[var(--line-strong)]"
+							data-testid="retry-doctors-btn"
+						>
+							Повторить
+						</DenteButton>
+					) : null}
+					{cleanedPhone ? (
+						<a
+							href={`tel:${cleanedPhone.replace(/[^\d+]/g, "")}`}
+							className="inline-flex items-center justify-center min-h-[44px] sm:min-h-[36px] px-3 text-sm font-semibold text-[var(--brand-ink-accent,var(--primary-text,var(--primary)))] dark:text-teal-300 hover:underline rounded-lg"
+							data-testid="booking-doctors-error-phone"
+						>
+							{cleanedPhone}
+						</a>
+					) : null}
+				</div>
+			</div>
+		);
+	}
+	if (activeDoctors.length === 0 && doctorsLoading) {
+		return (
+			<div
+				className="dbw-empty-doctors-banner p-4 rounded-xl border border-[var(--line)] bg-[var(--paper-soft)] text-center my-3"
+				aria-live="polite"
+				data-testid="booking-doctors-loading"
+			>
+				<p className="text-sm font-medium text-[var(--ink-muted)] m-0">
+					Загружаем список врачей
+				</p>
+			</div>
+		);
+	}
 	if (activeDoctors.length === 0) {
 		return (
 			<div

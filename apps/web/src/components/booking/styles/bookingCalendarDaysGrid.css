@@ -32,11 +32,11 @@
 }
 
 .dbw-calendar-day-btn.selected {
-	background: var(--dbw-primary);
-	color: #ffffff;
+	background: var(--primary-soft, var(--dbw-primary-light));
+	color: var(--primary-text, var(--dbw-text-main));
 	font-weight: 800;
-	border-color: var(--dbw-primary);
-	box-shadow: 0 2px 8px var(--dbw-primary-glow);
+	border-color: var(--primary, var(--dbw-primary));
+	box-shadow: none;
 }
 
 .dbw-calendar-day-btn.today:not(.selected) {
@@ -61,5 +61,5 @@
 }
 
 .dbw-calendar-day-btn.selected .dbw-day-slot-dot {
-	background: #ffffff;
+	background: var(--primary, var(--dbw-primary));
 }

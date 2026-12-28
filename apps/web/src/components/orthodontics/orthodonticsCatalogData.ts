@@ -51,7 +51,7 @@ export interface ApplianceDef {
 export const APPLIANCES_CATALOG: ApplianceDef[] = [
 	{ id: "metal_self_ligating", category: "brackets", name: "Металлическая самолигирующая (.022)", description: "Самолигирующая металлическая брекет-система с пассивным пазом" },
 	{ id: "ceramic_aesthetic", category: "brackets", name: "Керамическая эстетическая (.022)", description: "Эстетические сапфирово-керамические самолигирующие замки" },
-	{ id: "damon_q2", category: "brackets", name: "Самолигирующая брекет-система (пропись Damon / Roth, паз .022)", description: "Самолигирующая металлическая брекет-система с пассивным пазом" },
+	{ id: "damon_q2", category: "brackets", name: "Самолигирующая (.022)", description: "Самолигирующая металлическая брекет-система с пассивным пазом" },
 	{ id: "damon_clear", category: "brackets", name: "Керамическая самолигирующая (.022, эстетическая)", description: "Эстетические сапфирово-керамические самолигирующие замки" },
 	{ id: "clarity_adv", category: "brackets", name: "Керамические эстетические брекеты", description: "Ультраэстетичные поликристаллические керамические брекеты" },
 	{ id: "incognito", category: "brackets", name: "Лингвальная брекет-система", description: "Индивидуализированная невидимая язычная система" },
@@ -315,7 +315,7 @@ export function createDefaultOrthoProtocolState(): OrthoProtocolState {
 	return {
 		applianceCategory: "brackets",
 		applianceId: "damon_q2",
-		applianceName: "Самолигирующая брекет-система (пропись Damon / Roth, паз .022)",
+		applianceName: "Самолигирующая (.022)",
 		angleClass: "class_1",
 		verticalBite: "normal",
 		overjetMm: 2.0,

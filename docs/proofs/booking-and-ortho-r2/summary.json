@@ -1,0 +1,603 @@
+{
+  "generatedAt": "2026-12-28T11:48:33.214Z",
+  "outDir": "C:\\Clinic_MVP\\dental-crm\\docs\\proofs\\booking-and-ortho-r2",
+  "shots": {
+    "ortho_modal__1440_light.png": {
+      "bytes": 181733,
+      "md5": "8c381554c871ab3f6b8b58b10c8590e3",
+      "telemetry": {
+        "label": "ortho_modal__1440_light.png",
+        "viewport": {
+          "w": 1440,
+          "h": 900
+        },
+        "themeAttr": "light",
+        "xOverflow": 0,
+        "modalXOverflow": 0,
+        "pCTA": 1,
+        "pCTATexts": [
+          "Сохранить активацию"
+        ],
+        "modalHeightPx": 448,
+        "modalHeightPct": 49.8,
+        "exceeds88dvhOnDesktop": false,
+        "footerVisibleInViewport": true,
+        "headerText": "Ортодонтическая студия\n\nСмирнова Екатерина Андреевна · Соколов А. В.",
+        "tabsFlexWrap": "nowrap",
+        "tabsOverflowX": "visible",
+        "tabsFadeAfterContent": "none",
+        "uniqueTabRows": 1,
+        "hasDamonBrand": false,
+        "hasEnglishIndexLabel": false,
+        "hasOldSaveText": false,
+        "hasOldDoctorPrefix": false,
+        "primaryTextBadge": {
+          "text": "I класс",
+          "color": "rgb(15, 118, 110)",
+          "bg": "rgb(204, 251, 241)",
+          "contrast": 4.86
+        },
+        "biometricsInputsCount": 0,
+        "biometricsHasPhantomValues": false,
+        "biometricsHasFakeNorm": false,
+        "touchUnder44Count": 0,
+        "touchUnder44": []
+      },
+      "errors": {
+        "consoleErrors": [],
+        "pageErrors": [],
+        "http4xx5xx": [],
+        "expectedMock500": []
+      }
+    },
+    "ortho_modal__1440_dark.png": {
+      "bytes": 169715,
+      "md5": "5a229a2b3c999b7e01df72b5ea67d1fc",
+      "telemetry": {
+        "label": "ortho_modal__1440_dark.png",
+        "viewport": {
+          "w": 1440,
+          "h": 900
+        },
+        "themeAttr": "dark",
+        "xOverflow": 0,
+        "modalXOverflow": 0,
+        "pCTA": 1,
+        "pCTATexts": [
+          "Сохранить активацию"
+        ],
+        "modalHeightPx": 448,
+        "modalHeightPct": 49.8,
+        "exceeds88dvhOnDesktop": false,
+        "footerVisibleInViewport": true,
+        "headerText": "Ортодонтическая студия\n\nСмирнова Екатерина Андреевна · Соколов А. В.",
+        "tabsFlexWrap": "nowrap",
+        "tabsOverflowX": "visible",
+        "tabsFadeAfterContent": "none",
+        "uniqueTabRows": 1,
+        "hasDamonBrand": false,
+        "hasEnglishIndexLabel": false,
+        "hasOldSaveText": false,
+        "hasOldDoctorPrefix": false,
+        "primaryTextBadge": {
+          "text": "I класс",
+          "color": "rgb(45, 212, 191)",
+          "bg": "rgb(17, 25, 24)",
+          "contrast": 9.59
+        },
+        "biometricsInputsCount": 0,
+        "biometricsHasPhantomValues": false,
+        "biometricsHasFakeNorm": false,
+        "touchUnder44Count": 0,
+        "touchUnder44": []
+      },
+      "errors": {
+        "consoleErrors": [],
+        "pageErrors": [],
+        "http4xx5xx": [],
+        "expectedMock500": []
+      }
+    },
+    "ortho_modal__390_light.png": {
+      "bytes": 49201,
+      "md5": "5d2921ed15656cfe6f9b33a004074794",
+      "telemetry": {
+        "label": "ortho_modal__390_light.png",
+        "viewport": {
+          "w": 390,
+          "h": 844
+        },
+        "themeAttr": "light",
+        "xOverflow": 0,
+        "modalXOverflow": 0,
+        "pCTA": 1,
+        "pCTATexts": [
+          "Сохранить активацию"
+        ],
+        "modalHeightPx": 844,
+        "modalHeightPct": 100,
+        "exceeds88dvhOnDesktop": false,
+        "footerVisibleInViewport": true,
+        "headerText": "Ортодонтическая студия\n\nСмирнова Екатерина Андреевна",
+        "tabsFlexWrap": "nowrap",
+        "tabsOverflowX": "auto",
+        "tabsFadeAfterContent": "\"\"",
+        "uniqueTabRows": 1,
+        "hasDamonBrand": false,
+        "hasEnglishIndexLabel": false,
+        "hasOldSaveText": false,
+        "hasOldDoctorPrefix": false,
+        "primaryTextBadge": {
+          "text": "I класс",
+          "color": "rgb(15, 118, 110)",
+          "bg": "rgb(204, 251, 241)",
+          "contrast": 4.86
+        },
+        "biometricsInputsCount": 0,
+        "biometricsHasPhantomValues": false,
+        "biometricsHasFakeNorm": false,
+        "touchUnder44Count": 0,
+        "touchUnder44": []
+      },
+      "errors": {
+        "consoleErrors": [],
+        "pageErrors": [],
+        "http4xx5xx": [],
+        "expectedMock500": []
+      }
+    },
+    "ortho_modal__390_dark.png": {
+      "bytes": 49819,
+      "md5": "1be78aff51a0dba157834dcb27a07a25",
+      "telemetry": {
+        "label": "ortho_modal__390_dark.png",
+        "viewport": {
+          "w": 390,
+          "h": 844
+        },
+        "themeAttr": "dark",
+        "xOverflow": 0,
+        "modalXOverflow": 0,
+        "pCTA": 1,
+        "pCTATexts": [
+          "Сохранить активацию"
+        ],
+        "modalHeightPx": 844,
+        "modalHeightPct": 100,
+        "exceeds88dvhOnDesktop": false,
+        "footerVisibleInViewport": true,
+        "headerText": "Ортодонтическая студия\n\nСмирнова Екатерина Андреевна",
+        "tabsFlexWrap": "nowrap",
+        "tabsOverflowX": "auto",
+        "tabsFadeAfterContent": "\"\"",
+        "uniqueTabRows": 1,
+        "hasDamonBrand": false,
+        "hasEnglishIndexLabel": false,
+        "hasOldSaveText": false,
+        "hasOldDoctorPrefix": false,
+        "primaryTextBadge": {
+          "text": "I класс",
+          "color": "rgb(45, 212, 191)",
+          "bg": "rgb(17, 25, 24)",
+          "contrast": 9.59
+        },
+        "biometricsInputsCount": 0,
+        "biometricsHasPhantomValues": false,
+        "biometricsHasFakeNorm": false,
+        "touchUnder44Count": 0,
+        "touchUnder44": []
+      },
+      "errors": {
+        "consoleErrors": [],
+        "pageErrors": [],
+        "http4xx5xx": [],
+        "expectedMock500": []
+      }
+    },
+    "ortho_biometrics__1440_light.png": {
+      "bytes": 133759,
+      "md5": "9d79f13b726ee96eb2857441d0d1d7d5",
+      "telemetry": {
+        "label": "ortho_biometrics__1440_light.png",
+        "viewport": {
+          "w": 1440,
+          "h": 900
+        },
+        "themeAttr": "light",
+        "xOverflow": 0,
+        "modalXOverflow": 0,
+        "pCTA": 1,
+        "pCTATexts": [
+          "Сохранить карту"
+        ],
+        "modalHeightPx": 792,
+        "modalHeightPct": 88,
+        "exceeds88dvhOnDesktop": false,
+        "footerVisibleInViewport": true,
+        "headerText": "Ортодонтическая студия\n\nСмирнова Анна Сергеевна · Соколов А. В.",
+        "tabsFlexWrap": "nowrap",
+        "tabsOverflowX": "visible",
+        "tabsFadeAfterContent": "none",
+        "uniqueTabRows": 1,
+        "hasDamonBrand": false,
+        "hasEnglishIndexLabel": false,
+        "hasOldSaveText": false,
+        "hasOldDoctorPrefix": false,
+        "primaryTextBadge": null,
+        "biometricsInputsCount": 9,
+        "biometricsHasPhantomValues": false,
+        "biometricsHasFakeNorm": false,
+        "touchUnder44Count": 0,
+        "touchUnder44": []
+      },
+      "errors": {
+        "consoleErrors": [],
+        "pageErrors": [],
+        "http4xx5xx": [],
+        "expectedMock500": []
+      }
+    },
+    "ortho_biometrics__1440_dark.png": {
+      "bytes": 131831,
+      "md5": "99c213b7c83e1eb4d94584c305aea840",
+      "telemetry": {
+        "label": "ortho_biometrics__1440_dark.png",
+        "viewport": {
+          "w": 1440,
+          "h": 900
+        },
+        "themeAttr": "dark",
+        "xOverflow": 0,
+        "modalXOverflow": 0,
+        "pCTA": 1,
+        "pCTATexts": [
+          "Сохранить карту"
+        ],
+        "modalHeightPx": 792,
+        "modalHeightPct": 88,
+        "exceeds88dvhOnDesktop": false,
+        "footerVisibleInViewport": true,
+        "headerText": "Ортодонтическая студия\n\nСмирнова Анна Сергеевна · Соколов А. В.",
+        "tabsFlexWrap": "nowrap",
+        "tabsOverflowX": "visible",
+        "tabsFadeAfterContent": "none",
+        "uniqueTabRows": 1,
+        "hasDamonBrand": false,
+        "hasEnglishIndexLabel": false,
+        "hasOldSaveText": false,
+        "hasOldDoctorPrefix": false,
+        "primaryTextBadge": null,
+        "biometricsInputsCount": 9,
+        "biometricsHasPhantomValues": false,
+        "biometricsHasFakeNorm": false,
+        "touchUnder44Count": 0,
+        "touchUnder44": []
+      },
+      "errors": {
+        "consoleErrors": [],
+        "pageErrors": [],
+        "http4xx5xx": [],
+        "expectedMock500": []
+      }
+    },
+    "ortho_biometrics__390_light.png": {
+      "bytes": 44582,
+      "md5": "fb83c69b03a01aeeea81634660b92f61",
+      "telemetry": {
+        "label": "ortho_biometrics__390_light.png",
+        "viewport": {
+          "w": 390,
+          "h": 844
+        },
+        "themeAttr": "light",
+        "xOverflow": 0,
+        "modalXOverflow": 0,
+        "pCTA": 1,
+        "pCTATexts": [
+          "Сохранить карту"
+        ],
+        "modalHeightPx": 844,
+        "modalHeightPct": 100,
+        "exceeds88dvhOnDesktop": false,
+        "footerVisibleInViewport": true,
+        "headerText": "Ортодонтическая студия\n\nСмирнова Анна Сергеевна",
+        "tabsFlexWrap": "nowrap",
+        "tabsOverflowX": "auto",
+        "tabsFadeAfterContent": "\"\"",
+        "uniqueTabRows": 1,
+        "hasDamonBrand": false,
+        "hasEnglishIndexLabel": false,
+        "hasOldSaveText": false,
+        "hasOldDoctorPrefix": false,
+        "primaryTextBadge": null,
+        "biometricsInputsCount": 9,
+        "biometricsHasPhantomValues": false,
+        "biometricsHasFakeNorm": false,
+        "touchUnder44Count": 0,
+        "touchUnder44": []
+      },
+      "errors": {
+        "consoleErrors": [],
+        "pageErrors": [],
+        "http4xx5xx": [],
+        "expectedMock500": []
+      }
+    },
+    "ortho_biometrics__390_dark.png": {
+      "bytes": 45445,
+      "md5": "101704d3800532ced608072dd967e5ec",
+      "telemetry": {
+        "label": "ortho_biometrics__390_dark.png",
+        "viewport": {
+          "w": 390,
+          "h": 844
+        },
+        "themeAttr": "dark",
+        "xOverflow": 0,
+        "modalXOverflow": 0,
+        "pCTA": 1,
+        "pCTATexts": [
+          "Сохранить карту"
+        ],
+        "modalHeightPx": 844,
+        "modalHeightPct": 100,
+        "exceeds88dvhOnDesktop": false,
+        "footerVisibleInViewport": true,
+        "headerText": "Ортодонтическая студия\n\nСмирнова Анна Сергеевна",
+        "tabsFlexWrap": "nowrap",
+        "tabsOverflowX": "auto",
+        "tabsFadeAfterContent": "\"\"",
+        "uniqueTabRows": 1,
+        "hasDamonBrand": false,
+        "hasEnglishIndexLabel": false,
+        "hasOldSaveText": false,
+        "hasOldDoctorPrefix": false,
+        "primaryTextBadge": null,
+        "biometricsInputsCount": 9,
+        "biometricsHasPhantomValues": false,
+        "biometricsHasFakeNorm": false,
+        "touchUnder44Count": 0,
+        "touchUnder44": []
+      },
+      "errors": {
+        "consoleErrors": [],
+        "pageErrors": [],
+        "http4xx5xx": [],
+        "expectedMock500": []
+      }
+    },
+    "booking_doctors_error__1440_light.png": {
+      "bytes": 408322,
+      "md5": "022a09c952607a266d77995920f438f3",
+      "telemetry": {
+        "label": "booking_doctors_error__1440_light.png",
+        "viewport": {
+          "w": 1440,
+          "h": 900
+        },
+        "themeAttr": "light",
+        "xOverflow": 0,
+        "pCTA": 1,
+        "pCTATexts": [
+          "К контактам"
+        ],
+        "doctorRequestUrls": [
+          "http://127.0.0.1:5173/api/public/booking/01a00000-0000-0000-0000-000000000000/doctors"
+        ],
+        "doctorRequestCount": 1,
+        "fallbackUrlHitCount": 0,
+        "errorBannerVisible": true,
+        "emptyBannerVisible": false,
+        "retryButtonVisible": true,
+        "retryButtonDisabled": false,
+        "retryButtonHeightPx": 36,
+        "bannerText": "Не удалось загрузить список врачей\n\nРасписание специалистов сейчас не открылось — выбранные услуга и время сохранились. Нажмите «Повторить» или позвоните администратору.\n\nПовторить\n+7 (495) 123-45-67",
+        "hasErrorTautology": false,
+        "hasForbiddenDevTokens": false,
+        "ribbonFlexDirection": "column",
+        "monthLabelText": "Декабрь 2026",
+        "hasCalendarCapitalG": false,
+        "selectedDayBg": "rgb(240, 253, 250)",
+        "activeChipBg": "rgb(240, 253, 250)",
+        "selectedSlotBg": "rgb(240, 253, 250)",
+        "hasLegacyCertifiedCopy": false,
+        "touchUnder44Count": 0,
+        "touchUnder44": [],
+        "retryClickVerification": {
+          "totalDoctorRequestsAfterRetry": 2,
+          "requestUrlsAfterRetry": [
+            "http://127.0.0.1:5173/api/public/booking/01a00000-0000-0000-0000-000000000000/doctors",
+            "http://127.0.0.1:5173/api/public/booking/01a00000-0000-0000-0000-000000000000/doctors"
+          ],
+          "recoveredDoctorVisible": true,
+          "errorBannerCleared": true
+        }
+      },
+      "errors": {
+        "consoleErrors": [
+          "Failed to load resource: the server responded with a status of 500 (Internal Server Error)"
+        ],
+        "pageErrors": [],
+        "http4xx5xx": [],
+        "expectedMock500": [
+          {
+            "status": 500,
+            "url": "http://127.0.0.1:5173/api/public/booking/01a00000-0000-0000-0000-000000000000/doctors"
+          }
+        ]
+      }
+    },
+    "booking_doctors_error__1440_dark.png": {
+      "bytes": 468557,
+      "md5": "15c8fe80c80af18bc499479c26124aeb",
+      "telemetry": {
+        "label": "booking_doctors_error__1440_dark.png",
+        "viewport": {
+          "w": 1440,
+          "h": 900
+        },
+        "themeAttr": "dark",
+        "xOverflow": 0,
+        "pCTA": 1,
+        "pCTATexts": [
+          "К контактам"
+        ],
+        "doctorRequestUrls": [
+          "http://127.0.0.1:5173/api/public/booking/01a00000-0000-0000-0000-000000000000/doctors"
+        ],
+        "doctorRequestCount": 1,
+        "fallbackUrlHitCount": 0,
+        "errorBannerVisible": true,
+        "emptyBannerVisible": false,
+        "retryButtonVisible": true,
+        "retryButtonDisabled": false,
+        "retryButtonHeightPx": 36,
+        "bannerText": "Не удалось загрузить список врачей\n\nРасписание специалистов сейчас не открылось — выбранные услуга и время сохранились. Нажмите «Повторить» или позвоните администратору.\n\nПовторить\n+7 (495) 123-45-67",
+        "hasErrorTautology": false,
+        "hasForbiddenDevTokens": false,
+        "ribbonFlexDirection": "column",
+        "monthLabelText": "Декабрь 2026",
+        "hasCalendarCapitalG": false,
+        "selectedDayBg": "rgba(255, 255, 255, 0.08)",
+        "activeChipBg": "rgba(255, 255, 255, 0.08)",
+        "selectedSlotBg": "rgba(255, 255, 255, 0.08)",
+        "hasLegacyCertifiedCopy": false,
+        "touchUnder44Count": 0,
+        "touchUnder44": []
+      },
+      "errors": {
+        "consoleErrors": [
+          "Failed to load resource: the server responded with a status of 500 (Internal Server Error)"
+        ],
+        "pageErrors": [],
+        "http4xx5xx": [],
+        "expectedMock500": [
+          {
+            "status": 500,
+            "url": "http://127.0.0.1:5173/api/public/booking/01a00000-0000-0000-0000-000000000000/doctors"
+          }
+        ]
+      }
+    },
+    "booking_doctors_error__390_light.png": {
+      "bytes": 67332,
+      "md5": "cb434af366d0393d8e16cc034a153e65",
+      "telemetry": {
+        "label": "booking_doctors_error__390_light.png",
+        "viewport": {
+          "w": 390,
+          "h": 844
+        },
+        "themeAttr": "light",
+        "xOverflow": 0,
+        "pCTA": 1,
+        "pCTATexts": [
+          "К контактам"
+        ],
+        "doctorRequestUrls": [
+          "http://127.0.0.1:5173/api/public/booking/01a00000-0000-0000-0000-000000000000/doctors"
+        ],
+        "doctorRequestCount": 1,
+        "fallbackUrlHitCount": 0,
+        "errorBannerVisible": true,
+        "emptyBannerVisible": false,
+        "retryButtonVisible": true,
+        "retryButtonDisabled": false,
+        "retryButtonHeightPx": 44,
+        "bannerText": "Не удалось загрузить список врачей\n\nРасписание специалистов сейчас не открылось — выбранные услуга и время сохранились. Нажмите «Повторить» или позвоните администратору.\n\nПовторить\n+7 (495) 123-45-67",
+        "hasErrorTautology": false,
+        "hasForbiddenDevTokens": false,
+        "ribbonFlexDirection": "column",
+        "monthLabelText": "Декабрь 2026",
+        "hasCalendarCapitalG": false,
+        "selectedDayBg": "rgb(240, 253, 250)",
+        "activeChipBg": "rgb(240, 253, 250)",
+        "selectedSlotBg": "rgb(240, 253, 250)",
+        "hasLegacyCertifiedCopy": false,
+        "touchUnder44Count": 0,
+        "touchUnder44": []
+      },
+      "errors": {
+        "consoleErrors": [
+          "Failed to load resource: the server responded with a status of 500 (Internal Server Error)"
+        ],
+        "pageErrors": [],
+        "http4xx5xx": [],
+        "expectedMock500": [
+          {
+            "status": 500,
+            "url": "http://127.0.0.1:5173/api/public/booking/01a00000-0000-0000-0000-000000000000/doctors"
+          }
+        ]
+      }
+    },
+    "booking_doctors_error__390_dark.png": {
+      "bytes": 67278,
+      "md5": "c9e168527a437329571cf8f2c594f75c",
+      "telemetry": {
+        "label": "booking_doctors_error__390_dark.png",
+        "viewport": {
+          "w": 390,
+          "h": 844
+        },
+        "themeAttr": "dark",
+        "xOverflow": 0,
+        "pCTA": 1,
+        "pCTATexts": [
+          "К контактам"
+        ],
+        "doctorRequestUrls": [
+          "http://127.0.0.1:5173/api/public/booking/01a00000-0000-0000-0000-000000000000/doctors"
+        ],
+        "doctorRequestCount": 1,
+        "fallbackUrlHitCount": 0,
+        "errorBannerVisible": true,
+        "emptyBannerVisible": false,
+        "retryButtonVisible": true,
+        "retryButtonDisabled": false,
+        "retryButtonHeightPx": 44,
+        "bannerText": "Не удалось загрузить список врачей\n\nРасписание специалистов сейчас не открылось — выбранные услуга и время сохранились. Нажмите «Повторить» или позвоните администратору.\n\nПовторить\n+7 (495) 123-45-67",
+        "hasErrorTautology": false,
+        "hasForbiddenDevTokens": false,
+        "ribbonFlexDirection": "column",
+        "monthLabelText": "Декабрь 2026",
+        "hasCalendarCapitalG": false,
+        "selectedDayBg": "rgba(255, 255, 255, 0.08)",
+        "activeChipBg": "rgba(255, 255, 255, 0.08)",
+        "selectedSlotBg": "rgba(255, 255, 255, 0.08)",
+        "hasLegacyCertifiedCopy": false,
+        "touchUnder44Count": 0,
+        "touchUnder44": []
+      },
+      "errors": {
+        "consoleErrors": [
+          "Failed to load resource: the server responded with a status of 500 (Internal Server Error)"
+        ],
+        "pageErrors": [],
+        "http4xx5xx": [],
+        "expectedMock500": [
+          {
+            "status": 500,
+            "url": "http://127.0.0.1:5173/api/public/booking/01a00000-0000-0000-0000-000000000000/doctors"
+          }
+        ]
+      }
+    }
+  },
+  "checks": {
+    "totalShots": 12,
+    "ortho1440LightDarkDistinct": true,
+    "ortho390LightDarkDistinct": true,
+    "bio1440LightDarkDistinct": true,
+    "bio390LightDarkDistinct": true,
+    "booking1440LightDarkDistinct": true,
+    "booking390LightDarkDistinct": true,
+    "allShotsAtLeast20KB": true,
+    "allShotsZeroXOverflow": true,
+    "allShotsSinglePrimaryCta": true,
+    "allShotsZeroTouchUnder44": true,
+    "allBioShots9EmptyInputs": true,
+    "noFallbackDoctorUrlHits": true,
+    "retryVerifiedLive": true
+  }
+}

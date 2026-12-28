@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import { clientLogger } from "../../utils/logger";
 import { fetchDefaultClinicOrgId } from "./engine/bookingWorkflowHelpers";
 import { useBookingDoctorsQuery } from "./hooks/useBookingDoctorsQuery";
@@ -20,6 +20,7 @@ export function useBookingAvailability({
 	onAutoSelectInitialDate,
 }: UseBookingAvailabilityOptions) {
 	const [effectiveOrgId, setEffectiveOrgId] = useState<string | null>(organizationId ?? null);
+	const [orgRetryToken, setOrgRetryToken] = useState(0);
 
 	useEffect(() => {
 		if (organizationId) {
@@ -48,9 +49,23 @@ export function useBookingAvailability({
 			clearTimeout(timeoutId);
 			controller?.abort();
 		};
-	}, [organizationId, apiBaseUrl]);
+	}, [organizationId, apiBaseUrl, orgRetryToken]);
 
-	const { loadedDoctors, doctorsLoading, doctorsError } = useBookingDoctorsQuery(effectiveOrgId, apiBaseUrl);
+	const {
+		loadedDoctors,
+		doctorsLoading,
+		doctorsError,
+		reloadDoctors: triggerDoctorsReload,
+	} = useBookingDoctorsQuery(effectiveOrgId, apiBaseUrl);
+
+	const reloadDoctors = useCallback(() => {
+		if (effectiveOrgId) {
+			triggerDoctorsReload();
+		} else {
+			setOrgRetryToken((prev) => prev + 1);
+		}
+	}, [effectiveOrgId, triggerDoctorsReload]);
+
 	const slotsQuery = useBookingSlotsQuery(
 		effectiveOrgId,
 		apiBaseUrl,
@@ -64,6 +79,7 @@ export function useBookingAvailability({
 		loadedDoctors,
 		doctorsLoading,
 		doctorsError,
+		reloadDoctors,
 		...slotsQuery,
 	};
 }

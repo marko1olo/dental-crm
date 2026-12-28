@@ -49,11 +49,11 @@
 }
 
 .dbw-slot-btn.selected {
-	border-color: var(--dbw-primary);
-	background: var(--dbw-primary);
-	color: #ffffff;
-	box-shadow: 0 4px 12px var(--dbw-primary-glow);
-	transform: scale(1.02);
+	border-color: var(--primary, var(--dbw-primary));
+	background: var(--primary-soft, var(--dbw-primary-light));
+	color: var(--primary-text, var(--dbw-text-main));
+	box-shadow: none;
+	transform: none;
 }
 
 .dbw-slot-btn.selected:active {

@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import { isPlainRecord, unwrapApiEnvelope } from "../../../lib/apiResponseHandler";
 import { clientLogger } from "../../../utils/logger";
 import type { BookingDoctorData } from "../contracts/bookingContracts";
@@ -75,7 +75,7 @@ export async function fetchBookingDoctorsWithFallback(params: {
 				return {
 					kind: "error",
 					status: res.status,
-					message: "Не удалось загрузить список врачей. Попробуйте обновить страницу.",
+					message: "Расписание специалистов сейчас не открылось — выбранные услуга и время сохранились. Нажмите «Повторить» или позвоните администратору.",
 				};
 			}
 			const data = unwrapApiEnvelope(raw);
@@ -83,7 +83,7 @@ export async function fetchBookingDoctorsWithFallback(params: {
 				return {
 					kind: "error",
 					status: res.status,
-					message: "Не удалось загрузить список врачей. Попробуйте обновить страницу.",
+					message: "Расписание специалистов сейчас не открылось — выбранные услуга и время сохранились. Нажмите «Повторить» или позвоните администратору.",
 				};
 			}
 			const mapped: BookingDoctorData[] = data.filter(isRawDoctorDto).map((d) => ({
@@ -111,22 +111,22 @@ export async function fetchBookingDoctorsWithFallback(params: {
 			status: res.status,
 			message:
 				res.status === 429
-					? "Слишком много запросов к расписанию. Подождите минуту и повторите попытку."
-					: "Не удалось загрузить список врачей. Попробуйте обновить страницу.",
+					? "Слишком много запросов к расписанию. Подождите минуту и нажмите «Повторить»."
+					: "Расписание специалистов сейчас не открылось — выбранные услуга и время сохранились. Нажмите «Повторить» или позвоните администратору.",
 		};
 	}
 
 	if (lastNetworkError !== null) {
 		return {
 			kind: "error",
-			message: "Не удалось связаться с сервером клиники. Проверьте соединение и повторите попытку.",
+			message: "Проверьте соединение с интернетом и нажмите «Повторить» — или позвоните администратору.",
 		};
 	}
 
 	return {
 		kind: "error",
 		status: 404,
-		message: "Не удалось найти список врачей для онлайн-записи.",
+		message: "Список специалистов сейчас не открылся — выбранные услуга и время сохранились. Нажмите «Повторить» или позвоните администратору.",
 	};
 }
 
@@ -134,6 +134,11 @@ export function useBookingDoctorsQuery(effectiveOrgId: string | null, apiBaseUrl
 	const [loadedDoctors, setLoadedDoctors] = useState<BookingDoctorData[]>([]);
 	const [doctorsLoading, setDoctorsLoading] = useState(false);
 	const [doctorsError, setDoctorsError] = useState<string | null>(null);
+	const [reloadToken, setReloadToken] = useState(0);
+
+	const reloadDoctors = useCallback(() => {
+		setReloadToken((prev) => prev + 1);
+	}, []);
 
 	useEffect(() => {
 		if (!effectiveOrgId) {
@@ -168,7 +173,7 @@ export function useBookingDoctorsQuery(effectiveOrgId: string | null, apiBaseUrl
 				if (!isCancelled) {
 					clientLogger.warn("[useBookingDoctorsQuery] Doctors fetch failed", err);
 					setLoadedDoctors([]);
-					setDoctorsError("Не удалось загрузить список врачей. Попробуйте обновить страницу.");
+					setDoctorsError("Расписание специалистов сейчас не открылось — выбранные услуга и время сохранились. Нажмите «Повторить» или позвоните администратору.");
 				}
 			})
 			.finally(() => {
@@ -181,7 +186,7 @@ export function useBookingDoctorsQuery(effectiveOrgId: string | null, apiBaseUrl
 			clearTimeout(timeoutId);
 			controller?.abort();
 		};
-	}, [effectiveOrgId, apiBaseUrl]);
+	}, [effectiveOrgId, apiBaseUrl, reloadToken]);
 
-	return { loadedDoctors, doctorsLoading, doctorsError };
+	return { loadedDoctors, doctorsLoading, doctorsError, reloadDoctors };
 }

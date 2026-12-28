@@ -46,8 +46,9 @@ describe("Orthodontics Canonical SSOT Invariants (Appliances, Bite, Archwires & 
 		assert.ok(categories.has("aligners"), "Must have aligners");
 		assert.ok(categories.has("plate"), "Must have plate systems");
 
-		const damon = APPLIANCES_CATALOG.find((a) => a.id === "damon_q2");
-		assert.ok(damon?.name.includes("Damon"), "Must include Damon system");
+		const selfLigating = APPLIANCES_CATALOG.find((a) => a.id === "damon_q2");
+		assert.ok(selfLigating?.name.includes("Самолигирующая"), "Must include self-ligating bracket system");
+		assert.equal(/damon/i.test(selfLigating?.name ?? ""), false, "Default appliance name must not leak vendor brand");
 
 		const aligner = APPLIANCES_CATALOG.find((a) => a.category === "aligners");
 		assert.ok(aligner, "Must include aligners");
@@ -190,7 +191,7 @@ describe("Orthodontic Studio Sweet Spot & Mandatory Mandates Inquisition", () =>
 		assert.ok(html.includes("ortho-primary-cta"), "Primary CTA must use ortho-primary-cta");
 		assert.equal(/<button[^>]*\sdisabled(?:=""|=|\s|>)/i.test(html), false, "Doctor autonomy: zero disabled buttons");
 		assert.ok(
-			html.includes("Зафиксировать активацию") || html.includes("Зафиксировать ортодонтический приём"),
+			html.includes("Сохранить активацию") || html.includes("Сохранить карту"),
 			"Must render canonical clinical save text",
 		);
 	});

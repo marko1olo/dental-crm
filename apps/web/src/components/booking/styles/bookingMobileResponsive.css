@@ -114,10 +114,14 @@
 	.dbw-calendar-day-btn { min-height: 44px; }
 
 	.dbw-day-ribbon-btn {
-		flex: 0 0 70px;
-		min-width: 70px;
-		min-height: 72px;
-		padding: 6px 4px;
+		flex: 0 0 74px;
+		min-width: 74px;
+		min-height: 76px;
+		padding: 6px 6px;
+	}
+
+	.dbw-streamlined-flow {
+		padding-bottom: 16px;
 	}
 
 	.dbw-pass-body { padding: 12px; }

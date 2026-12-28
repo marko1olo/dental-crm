@@ -38,11 +38,13 @@ export function useBookingCalendarNavigation(
 	}, [calendarMonth, selectedDate, todayDateStr, resolvedTz]);
 
 	const monthLabel = useMemo(() => {
-		return calendarMonth.toLocaleDateString("ru-RU", {
+		const raw = calendarMonth.toLocaleDateString("ru-RU", {
 			month: "long",
 			year: "numeric",
 			timeZone: resolvedTz,
 		});
+		const cleaned = raw.replace(/\s*г\.?$/i, "").trim();
+		return cleaned ? cleaned.charAt(0).toUpperCase() + cleaned.slice(1) : cleaned;
 	}, [calendarMonth, resolvedTz]);
 
 	const handlePrevMonth = () => {

@@ -90,11 +90,11 @@ export const BookingDaysRibbon: React.FC<BookingDaysRibbonProps> = ({
 					size="sm"
 					type="button"
 					onClick={onToggleMonthCalendar}
+					leftIcon={<Calendar className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />}
 					className="dbw-ribbon-toggle-btn secondary-button"
 					aria-expanded={showFullMonthCalendar}
 				>
-					<Calendar size={14} />
-					<span>{showFullMonthCalendar ? "Скрыть календарь" : "Календарь на месяц"}</span>
+					{showFullMonthCalendar ? "Скрыть календарь" : "Календарь на месяц"}
 				</DenteButton>
 			</div>
 
@@ -121,9 +121,6 @@ export const BookingDaysRibbon: React.FC<BookingDaysRibbonProps> = ({
 							<span className="dbw-ribbon-day">{item.dayNumber}</span>
 							<span className="dbw-ribbon-month">{item.monthTitle}</span>
 						</span>
-						{item.isSelected && (
-							<span className="dbw-ribbon-active-pill" aria-hidden="true" />
-						)}
 					</DenteButton>
 				))}
 			</div>

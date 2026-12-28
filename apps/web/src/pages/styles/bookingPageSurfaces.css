@@ -57,15 +57,15 @@
 }
 
 .PublicBookingWidget-root .dbw-slot-btn.selected {
-	background: var(--primary);
-	color: #ffffff;
+	background: var(--primary-soft);
+	color: var(--primary-text);
 	border-color: var(--primary);
 }
 
 [data-theme="dark"] .PublicBookingWidget-root .dbw-slot-btn.selected,
 .dark .PublicBookingWidget-root .dbw-slot-btn.selected {
-	background: var(--primary);
-	color: #ffffff;
+	background: var(--primary-soft);
+	color: var(--primary-text);
 	border-color: var(--primary);
 }
 
