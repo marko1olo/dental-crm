@@ -61,6 +61,12 @@ import {
 	type CbctPass2ModularDraft,
 	type CbctPass2SiteGeometryInput,
 } from "./cbctPass2ModularOrchestrator.js";
+import {
+	dualStreamConsensusSummarySchema,
+	runDualStreamCbctConsensus,
+	type DualStreamConsensusDeps,
+	type DualStreamConsensusSummary,
+} from "./cbctDualStreamOrchestrator.js";
 
 const logger = createApiLogger("opgMultimodalBatchService");
 
@@ -90,6 +96,7 @@ export const opgMultimodalAnalysisResponseSchema = z.object({
 	requiresDoctor3dMeasurement: z.literal(true).optional(),
 	sanityNotesRu: z.array(z.string()).optional(),
 	coordRefFrameByViewId: z.record(z.string(), cbctCoordRefFrameSchema).optional(),
+	dualStreamConsensus: dualStreamConsensusSummarySchema.optional(),
 	modularDraft: cbctPass2ModularDraftSchema.optional(),
 	isAdvisoryOnly: z.literal(true),
 	clinicalDisclaimerRu: z.string(),
@@ -141,6 +148,7 @@ export interface OpgMultimodalBatchDeps {
 	readonly pass2SiteGeometries?: Readonly<Partial<Record<number, CbctPass2SiteGeometryInput>>> | undefined;
 	readonly pass2MaterialStackOverride?: ClinicMaterialStack | null | undefined;
 	readonly pass2ExternalCall?: ((input: OpgPass2ExternalCallInput) => Promise<OpgBatchExternalCallResult>) | undefined;
+	readonly dualStreamConsensus?: (DualStreamConsensusDeps & { readonly enabled: true }) | undefined;
 }
 
 const AXIAL_SCOUT_VIEW_IDS = new Set(["V3_AXIAL_ZSTACK", "V3_ARCH_MAP"]);
@@ -309,11 +317,67 @@ export async function runOpgMultimodalBatchAnalysis(
 	let hasCoordRefFrameMismatch = false;
 	let edentulousZonesStructured: GuardedEdentulousZoneEntry[] = [];
 	let rawPass2Modules: unknown = undefined;
+	let dualStreamSummary: DualStreamConsensusSummary | undefined;
 
 	if (policy.privacyMode === "disabled") {
 		degradedFallback = true;
 		degradedReasonRu =
 			"Внешний разбор снимков отключён настройками приватности клиники — показана обзорная панорамная серия.";
+	} else if (deps?.dualStreamConsensus?.enabled) {
+		const consensus = await runDualStreamCbctConsensus(
+			{ request: parsed },
+			deps.dualStreamConsensus,
+		);
+		dualStreamSummary = consensus.summary;
+		sanityFlags = [...consensus.sanityFlags];
+		sanityNotesRu = [...consensus.sanityNotesRu];
+		needsDoctorReview = consensus.needsDoctorReview;
+		hasSevereSanityFlag = consensus.hasSevereSanityFlag;
+		coordRefFrameByViewId = consensus.coordRefFrameByViewId;
+		coordRefFramesByTooth = [...consensus.coordRefFramesByTooth];
+		coordRefFrameWarningsRu = [...consensus.coordRefFrameWarningsRu];
+		hasCoordRefFrameMismatch = consensus.hasCoordRefFrameMismatch;
+		edentulousZonesStructured = [...consensus.edentulousZonesStructured];
+		rawPass2Modules = consensus.rawPass2Modules;
+		const projectedTeeth = consensus.invalidCoordScale
+			? [...consensus.detectedTeeth]
+			: projectOpgFindingsToWorld3D(consensus.detectedTeeth, parsed, deps?.huSampler);
+		parsedOutput = {
+			detectedTeeth: projectedTeeth,
+			edentulousZonesRu: [...consensus.edentulousZonesRu],
+			clinicalSummaryRu: consensus.clinicalSummaryRu,
+		};
+		degradedFallback =
+			consensus.agreementLevel === "both_streams_failed" ||
+			consensus.agreementLevel === "single_stream_degraded" ||
+			consensus.invalidCoordScale;
+		degradedReasonRu = consensus.degradedReasonRu;
+		const primaryCall = consensus.callTelemetry[0];
+		if (primaryCall) {
+			usedProvider = primaryCall.provider;
+			usedModel = primaryCall.model;
+			isLocal = primaryCall.isLocal;
+		}
+		for (const tel of consensus.callTelemetry) {
+			await recordAiUsage({
+				organizationId: input.organizationId,
+				userId: input.doctorId,
+				provider: tel.provider,
+				model: tel.model,
+				feature:
+					tel.role === "pass_cs"
+						? "opg_dual_stream_pass_cs"
+						: tel.role === "judge"
+							? "opg_dual_stream_judge"
+							: "opg_multimodal_batch",
+				privacyMode: policy.privacyMode,
+				isByok: policy.routingMode === "custom_byok",
+				promptTokens: tel.promptTokens,
+				completionTokens: tel.completionTokens,
+				costBucket: "vision_critic",
+				isLocal: tel.isLocal,
+			});
+		}
 	} else {
 		const routeDecision: OpgRouteResolverDecision | SealedAiGatewaySlotChainDecision =
 			deps?.routeResolver
@@ -665,6 +729,7 @@ export async function runOpgMultimodalBatchAnalysis(
 							}
 						: {}),
 					...(coordRefFrameByViewId !== undefined ? { coordRefFrameByViewId } : {}),
+					...(dualStreamSummary !== undefined ? { dualStreamConsensus: dualStreamSummary } : {}),
 					...(modularDraft !== undefined ? { modularDraft } : {}),
 				},
 				confidenceScore,
@@ -693,6 +758,7 @@ export async function runOpgMultimodalBatchAnalysis(
 		requiresDoctor3dMeasurement: true,
 		...(sanityNotesRu !== undefined ? { sanityNotesRu } : {}),
 		...(coordRefFrameByViewId !== undefined ? { coordRefFrameByViewId } : {}),
+		...(dualStreamSummary !== undefined ? { dualStreamConsensus: dualStreamSummary } : {}),
 		...(modularDraft !== undefined ? { modularDraft } : {}),
 		isAdvisoryOnly: true,
 		clinicalDisclaimerRu: DEFAULT_CBCT_SCOUT_DISCLAIMER_RU,
