@@ -425,6 +425,8 @@ export * from "./cbctAutoArchV2Contracts.js";
 export * from "./implantAxisContracts.js";
 export * from "./cbctInitialScoutContracts.js";
 export * from "./cbctVlmSanityGuard.js";
+export * from "./cbctModularAnalysisContracts.js";
+export * from "./cbctDeterministicImplantSiteEngine.js";
 export * from "./v33dContracts.js";
 export * from "./stlHeaderScrubber.js";
 export * from "./stlRegistrationEngine.js";
