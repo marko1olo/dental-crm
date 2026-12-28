@@ -84,3 +84,12 @@
 - 📱 `docs/screenshots/radiology_archive/cbct_mpr_mobile_light.png` (390×844 Mobile Light) — 314 КБ.
 - 📱 `docs/screenshots/radiology_archive/cbct_mpr_mobile_dark.png` (390×844 Mobile Dark) — 314 КБ.
 
+---
+
+## 6. Очистка брендов, формулировок и 10-темные бейджи уровней железа КЛКТ (`858a4a03b9`, `R3 ACCEPT 9.7/10 | Текст 9.8/10`)
+- **Вычищены хардкодные бренды и `"Золотой стандарт"`** (`apps/web/src/components/radiology/cbctLutMath.ts:477-485,571-576,653-773` — `Catmull-Rom (Высокая чёткость)`, `"Подходит для большинства исследований"`, убран дефолт `preferredImplantBrand: "osstem"`; а также `implantLibrary.ts`, `implantSafetyEngine.ts`, `implantClinicalGeometry.ts`, `radiologyPriceFallback.ts`, `boneDensityMischMath.ts`, `mischBoneDensity.ts`, `CbctSettingsDrawer.tsx`, `useCbctStudioModalState.ts`, `treatmentPlanScenarios.ts`, `protocols12.ts`, `useBankInstallmentLogic.ts`).
+- **10-темные CSS-токены бейджей уровней `ultra` / `balanced` / `low` / `potato`** (`DoctorCbctHardwareBar.tsx`, средний род: `Максимальное`, `Сбалансированное`, `Базовое`, `Минимальное`; обновлены `rot050WarehouseAndGroupAFixes.test.tsx:841-842`, `doctorCbctSettingsDefaults.test.ts`, `clinicChairQuickCreateAndMobileAppGuard6G.test.tsx`). Контраст по `docs/proofs/rad-brands-goldstd-r3/summary.json` (все **`>= 5.17:1`**, `0` ошибок/переполнений/обрезки `...`):
+  - **Light:** `potato 6.37` · `low 5.17` · `balanced 6.73` · `ultra 6.48`.
+  - **Dark:** `potato 7.19` · `low 5.82` · `balanced 6.29` · `ultra 7.04`.
+- **Остающиеся внешние файлы (вне `858a4a03b9`, в работе):** `apps/web/src/components/radiology/mpr/volume3DMath/presetsClinical.ts`, `apps/web/src/components/payments/bankInstallmentEngine.ts:293` (`"Стоматология ДЕНТЕ"`), `apps/web/src/components/radiology/implant/canonicalCatalog/canonicalCatalogFixtures{A,B}.ts`, fallback `"Стоматологический центр DENTE"` (`BookingHeader.tsx:25`, `cbctExportEngine.ts:258,472,531`, `cbctReportHtmlTemplate.ts:399`, `implantPdfReportBuilder.ts:77,82`, `nerveProtocolFormatter.ts:66`), и `3` связанных теста.
+
