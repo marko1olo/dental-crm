@@ -21,7 +21,7 @@ export const PROSTHETICS_BOM_SEEDS: readonly DefaultBomProcedureSeed[] = [
 				quantityToDeduct: 50,
 				defaultUnitCostKopecks: 1800,
 				defaultStockQty: 500,
-				criticalThreshold: 50,
+				criticalThreshold: null,
 			},
 			{
 				name: "Корригирующая слепочная масса А-силикон (картридж)",
@@ -30,7 +30,7 @@ export const PROSTHETICS_BOM_SEEDS: readonly DefaultBomProcedureSeed[] = [
 				quantityToDeduct: 10,
 				defaultUnitCostKopecks: 4500,
 				defaultStockQty: 200,
-				criticalThreshold: 20,
+				criticalThreshold: null,
 			},
 			{
 				name: "Ложка оттискная металлическая/перфорированная",
@@ -39,7 +39,7 @@ export const PROSTHETICS_BOM_SEEDS: readonly DefaultBomProcedureSeed[] = [
 				quantityToDeduct: 1,
 				defaultUnitCostKopecks: 6000,
 				defaultStockQty: 100,
-				criticalThreshold: 10,
+				criticalThreshold: null,
 			},
 			{
 				name: "Перчатки нитриловые неопудренные (пара)",
@@ -48,7 +48,7 @@ export const PROSTHETICS_BOM_SEEDS: readonly DefaultBomProcedureSeed[] = [
 				quantityToDeduct: 2,
 				defaultUnitCostKopecks: 3500,
 				defaultStockQty: 500,
-				criticalThreshold: 50,
+				criticalThreshold: null,
 			},
 		],
 	},
@@ -67,7 +67,7 @@ export const PROSTHETICS_BOM_SEEDS: readonly DefaultBomProcedureSeed[] = [
 				quantityToDeduct: 0.3,
 				defaultUnitCostKopecks: 120000,
 				defaultStockQty: 30,
-				criticalThreshold: 5,
+				criticalThreshold: null,
 			},
 			{
 				name: "Нить ретракционная непропитанная #00",
@@ -76,7 +76,7 @@ export const PROSTHETICS_BOM_SEEDS: readonly DefaultBomProcedureSeed[] = [
 				quantityToDeduct: 10,
 				defaultUnitCostKopecks: 1200,
 				defaultStockQty: 200,
-				criticalThreshold: 20,
+				criticalThreshold: null,
 			},
 			{
 				name: "Перчатки нитриловые неопудренные (пара)",
@@ -85,7 +85,7 @@ export const PROSTHETICS_BOM_SEEDS: readonly DefaultBomProcedureSeed[] = [
 				quantityToDeduct: 2,
 				defaultUnitCostKopecks: 3500,
 				defaultStockQty: 500,
-				criticalThreshold: 50,
+				criticalThreshold: null,
 			},
 		],
 	},

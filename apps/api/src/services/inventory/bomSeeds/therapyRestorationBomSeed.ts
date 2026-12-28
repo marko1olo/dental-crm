@@ -20,7 +20,7 @@ export const THERAPY_RESTORATION_BOM_SEED: DefaultBomProcedureSeed = {
 			quantityToDeduct: 0.35,
 			defaultUnitCostKopecks: 130000,
 			defaultStockQty: 50,
-			criticalThreshold: 5,
+			criticalThreshold: null,
 		},
 		{
 			name: "Адгезив самопротравливающий универсальный",
@@ -29,7 +29,7 @@ export const THERAPY_RESTORATION_BOM_SEED: DefaultBomProcedureSeed = {
 			quantityToDeduct: 0.1,
 			defaultUnitCostKopecks: 180000,
 			defaultStockQty: 20,
-			criticalThreshold: 2,
+			criticalThreshold: null,
 		},
 		{
 			name: "Гель травильный 37% ортофосфорная кислота",
@@ -38,7 +38,7 @@ export const THERAPY_RESTORATION_BOM_SEED: DefaultBomProcedureSeed = {
 			quantityToDeduct: 0.2,
 			defaultUnitCostKopecks: 17500,
 			defaultStockQty: 30,
-			criticalThreshold: 3,
+			criticalThreshold: null,
 		},
 		{
 			name: "Платок коффердама латексный",
@@ -47,7 +47,7 @@ export const THERAPY_RESTORATION_BOM_SEED: DefaultBomProcedureSeed = {
 			quantityToDeduct: 1,
 			defaultUnitCostKopecks: 11500,
 			defaultStockQty: 100,
-			criticalThreshold: 10,
+			criticalThreshold: null,
 		},
 		{
 			name: "Анестетик артикаиновый 4% с эпинефрином 1:100000 1.7 мл",
@@ -56,7 +56,7 @@ export const THERAPY_RESTORATION_BOM_SEED: DefaultBomProcedureSeed = {
 			quantityToDeduct: 1,
 			defaultUnitCostKopecks: 22000,
 			defaultStockQty: 150,
-			criticalThreshold: 20,
+			criticalThreshold: null,
 		},
 		{
 			name: "Игла карпульная 30G евростандарт 25 мм",
@@ -65,7 +65,7 @@ export const THERAPY_RESTORATION_BOM_SEED: DefaultBomProcedureSeed = {
 			quantityToDeduct: 1,
 			defaultUnitCostKopecks: 2800,
 			defaultStockQty: 200,
-			criticalThreshold: 30,
+			criticalThreshold: null,
 		},
 		{
 			name: "Перчатки нитриловые неопудренные (пара)",
@@ -74,7 +74,7 @@ export const THERAPY_RESTORATION_BOM_SEED: DefaultBomProcedureSeed = {
 			quantityToDeduct: 2,
 			defaultUnitCostKopecks: 3500,
 			defaultStockQty: 500,
-			criticalThreshold: 50,
+			criticalThreshold: null,
 		},
 		{
 			name: "Слюноотсос одноразовый с гибким наконечником",
@@ -83,7 +83,7 @@ export const THERAPY_RESTORATION_BOM_SEED: DefaultBomProcedureSeed = {
 			quantityToDeduct: 1,
 			defaultUnitCostKopecks: 1250,
 			defaultStockQty: 300,
-			criticalThreshold: 30,
+			criticalThreshold: null,
 		},
 	],
 };

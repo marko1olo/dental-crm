@@ -65,8 +65,6 @@ export interface SettingsPricesBag extends UseSettingsPricesLogicProps {
 	setPricelistSourceKind?: (val: string) => void;
 	clearPricelistImage?: () => void;
 	setPricelistAnalysis?: (analysis: unknown) => void;
-	pricelistRecognitionServiceGroups?: Array<{ title: string; items: string[] }>;
-	pricelistRecognitionBrandGroups?: Array<{ title: string; items: string[] }>;
 	pricelistText?: string;
 	setPricelistText?: (val: string) => void;
 	pricelistImageName?: string | null;
@@ -105,8 +103,7 @@ export function useSettingsPricesLogic(propsOverrides?: UseSettingsPricesLogicPr
 	const mergedProps: SettingsPricesBag = Object.assign({}, appLogic, derivations, propsOverrides);
 	const {
 		dashboard, pricelistSourceKindLabels, pricelistSourceKind, setPricelistSourceKind,
-		clearPricelistImage, setPricelistAnalysis, pricelistRecognitionServiceGroups,
-		pricelistRecognitionBrandGroups, pricelistText, setPricelistText,
+		clearPricelistImage, setPricelistAnalysis, pricelistText, setPricelistText,
 		pricelistImageName, attachPricelistImage, usePricelistAi, setUsePricelistAi,
 		analyzePricelist, isPricelistAnalyzing, pricelistImageBase64, pricelistAnalysis,
 		pricelistParserModeLabels, serviceCategoryLabels, specialtyLabels,
@@ -442,7 +439,7 @@ export function useSettingsPricesLogic(propsOverrides?: UseSettingsPricesLogicPr
 			else if (typeof appLogic?.refreshDashboard === "function") await appLogic.refreshDashboard();
 			else if (typeof appLogic?.loadClinicSettings === "function") await appLogic.loadClinicSettings();
 
-			showToast(seededCount > 0 ? `Базовый прейскурант услуг успешно заполнен (${seededCount} услуг)` : "Базовый прейскурант услуг актуален (услуги уже присутствуют в каталоге)", "success");
+			showToast(seededCount > 0 ? `Базовый прейскурант заполнен (услуг: ${seededCount})` : "Базовый прейскурант актуален — услуги уже в каталоге", "success");
 			setIsCodesMenuOpen(false);
 		} catch (error: unknown) {
 			clientLogger.error("[pricelist] Ошибка наполнения базового прейскуранта услуг", error, {
@@ -627,7 +624,6 @@ export function useSettingsPricesLogic(propsOverrides?: UseSettingsPricesLogicPr
 		mergedProps, appLogic, dashboard, accessHeaders,
 		serviceCategoryLabels, specialtyLabels, pricelistSourceKindLabels, pricelistSourceKind,
 		setPricelistSourceKind, clearPricelistImage, setPricelistAnalysis,
-		pricelistRecognitionServiceGroups, pricelistRecognitionBrandGroups,
 		pricelistText, setPricelistText, pricelistImageName, attachPricelistImage,
 		usePricelistAi, setUsePricelistAi, analyzePricelist, isPricelistAnalyzing,
 		pricelistImageBase64, pricelistAnalysis, pricelistParserModeLabels,

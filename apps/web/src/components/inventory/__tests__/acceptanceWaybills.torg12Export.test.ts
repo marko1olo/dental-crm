@@ -34,6 +34,7 @@ describe("AcceptanceWaybills: Waybill Print Form & CSV Export", () => {
 		assert.ok(csv.includes("Наименование"));
 		assert.ok(csv.includes("Серия_Партия"));
 		assert.ok(csv.includes("Срок_годности"));
-		assert.ok(csv.includes(waybill.waybillNumber) || csv.includes("FEFO_Статус"));
+		assert.ok(csv.includes("Статус_срока_годности"));
+		assert.equal(csv.includes("FEFO"), false);
 	});
 });

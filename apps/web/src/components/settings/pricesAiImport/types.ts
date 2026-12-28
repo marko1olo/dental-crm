@@ -41,14 +41,6 @@ export interface SettingsPricesAiImportSectionProps {
 	readonly setPricelistSourceKind?: ((val: string) => void) | undefined;
 	readonly clearPricelistImage?: (() => void) | undefined;
 	readonly setPricelistAnalysis?: ((analysis: unknown) => void) | undefined;
-	readonly pricelistRecognitionServiceGroups?: Array<{
-		title: string;
-		items: string[];
-	}> | undefined;
-	readonly pricelistRecognitionBrandGroups?: Array<{
-		title: string;
-		items: string[];
-	}> | undefined;
 	readonly pricelistText?: string | undefined;
 	readonly setPricelistText?: ((val: string) => void) | undefined;
 	readonly pricelistImageName?: string | null | undefined;

@@ -20,7 +20,7 @@ export const SURGERY_IMPLANTATION_BOM_SEED: DefaultBomProcedureSeed = {
 			quantityToDeduct: 1,
 			defaultUnitCostKopecks: 95000,
 			defaultStockQty: 30,
-			criticalThreshold: 5,
+			criticalThreshold: null,
 		},
 		{
 			name: "Шовный материал монофиламентный полипропилен 5-0",
@@ -29,7 +29,7 @@ export const SURGERY_IMPLANTATION_BOM_SEED: DefaultBomProcedureSeed = {
 			quantityToDeduct: 2,
 			defaultUnitCostKopecks: 36000,
 			defaultStockQty: 50,
-			criticalThreshold: 10,
+			criticalThreshold: null,
 		},
 		{
 			name: "Физиологический раствор стерильный 0.9% 500 мл",
@@ -38,7 +38,7 @@ export const SURGERY_IMPLANTATION_BOM_SEED: DefaultBomProcedureSeed = {
 			quantityToDeduct: 1,
 			defaultUnitCostKopecks: 14000,
 			defaultStockQty: 60,
-			criticalThreshold: 10,
+			criticalThreshold: null,
 		},
 		{
 			name: "Микрохирургическое лезвие №15C стерильное",
@@ -47,7 +47,7 @@ export const SURGERY_IMPLANTATION_BOM_SEED: DefaultBomProcedureSeed = {
 			quantityToDeduct: 2,
 			defaultUnitCostKopecks: 8500,
 			defaultStockQty: 100,
-			criticalThreshold: 15,
+			criticalThreshold: null,
 		},
 		{
 			name: "Анестетик артикаиновый 4% с эпинефрином 1:100000 1.7 мл",
@@ -56,7 +56,7 @@ export const SURGERY_IMPLANTATION_BOM_SEED: DefaultBomProcedureSeed = {
 			quantityToDeduct: 2,
 			defaultUnitCostKopecks: 22000,
 			defaultStockQty: 150,
-			criticalThreshold: 20,
+			criticalThreshold: null,
 		},
 		{
 			name: "Игла карпульная 30G евростандарт 25 мм",
@@ -65,7 +65,7 @@ export const SURGERY_IMPLANTATION_BOM_SEED: DefaultBomProcedureSeed = {
 			quantityToDeduct: 2,
 			defaultUnitCostKopecks: 2800,
 			defaultStockQty: 200,
-			criticalThreshold: 30,
+			criticalThreshold: null,
 		},
 		{
 			name: "Дентальный титановый имплантат Ø4.0 L10 (хирургический артикул)",
@@ -74,7 +74,7 @@ export const SURGERY_IMPLANTATION_BOM_SEED: DefaultBomProcedureSeed = {
 			quantityToDeduct: 1,
 			defaultUnitCostKopecks: 1850000,
 			defaultStockQty: 25,
-			criticalThreshold: 5,
+			criticalThreshold: null,
 		},
 	],
 };

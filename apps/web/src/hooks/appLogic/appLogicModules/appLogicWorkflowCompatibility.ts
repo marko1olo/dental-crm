@@ -47,8 +47,6 @@ import {
 	dentalRestorationTypeLabels,
 	pricelistItemMaterialText,
 	pricelistMaterialSummaryText,
-	pricelistRecognitionBrandGroups,
-	pricelistRecognitionServiceGroups,
 	pricelistSourceKindLabels,
 	pricelistWarningsText,
 } from "../../../pricelistUiMeta";
@@ -497,8 +495,6 @@ export function buildAppLogicWorkflowCompatibility(
 		dentalRestorationTypeLabels,
 		pricelistItemMaterialText,
 		pricelistMaterialSummaryText,
-		pricelistRecognitionBrandGroups,
-		pricelistRecognitionServiceGroups,
 		pricelistSourceKindLabels,
 		pricelistWarningsText,
 		recognitionPresets,

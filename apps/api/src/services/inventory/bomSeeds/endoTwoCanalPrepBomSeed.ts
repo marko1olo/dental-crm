@@ -20,7 +20,7 @@ export const ENDO_TWO_CANAL_PREP_BOM_SEED: DefaultBomProcedureSeed = {
 			quantityToDeduct: 15,
 			defaultUnitCostKopecks: 800,
 			defaultStockQty: 1000,
-			criticalThreshold: 100,
+			criticalThreshold: null,
 		},
 		{
 			name: "Гель ЭДТА 17% для химического расширения каналов",
@@ -29,7 +29,7 @@ export const ENDO_TWO_CANAL_PREP_BOM_SEED: DefaultBomProcedureSeed = {
 			quantityToDeduct: 0.5,
 			defaultUnitCostKopecks: 24000,
 			defaultStockQty: 50,
-			criticalThreshold: 5,
+			criticalThreshold: null,
 		},
 		{
 			name: "Эндолубрикант водорастворимый с ЭДТА",
@@ -38,7 +38,7 @@ export const ENDO_TWO_CANAL_PREP_BOM_SEED: DefaultBomProcedureSeed = {
 			quantityToDeduct: 0.5,
 			defaultUnitCostKopecks: 19000,
 			defaultStockQty: 40,
-			criticalThreshold: 5,
+			criticalThreshold: null,
 		},
 		{
 			name: "Машинный Ni-Ti ротационный файл",
@@ -47,7 +47,7 @@ export const ENDO_TWO_CANAL_PREP_BOM_SEED: DefaultBomProcedureSeed = {
 			quantityToDeduct: 1,
 			defaultUnitCostKopecks: 85000,
 			defaultStockQty: 60,
-			criticalThreshold: 10,
+			criticalThreshold: null,
 		},
 		{
 			name: "Штифты бумажные абсорбирующие стерильные (пины)",
@@ -56,7 +56,7 @@ export const ENDO_TWO_CANAL_PREP_BOM_SEED: DefaultBomProcedureSeed = {
 			quantityToDeduct: 3,
 			defaultUnitCostKopecks: 1500,
 			defaultStockQty: 400,
-			criticalThreshold: 50,
+			criticalThreshold: null,
 		},
 		{
 			name: "Анестетик артикаиновый 4% с эпинефрином 1:100000 1.7 мл",
@@ -65,7 +65,7 @@ export const ENDO_TWO_CANAL_PREP_BOM_SEED: DefaultBomProcedureSeed = {
 			quantityToDeduct: 1,
 			defaultUnitCostKopecks: 22000,
 			defaultStockQty: 150,
-			criticalThreshold: 20,
+			criticalThreshold: null,
 		},
 		{
 			name: "Перчатки нитриловые неопудренные (пара)",
@@ -74,7 +74,7 @@ export const ENDO_TWO_CANAL_PREP_BOM_SEED: DefaultBomProcedureSeed = {
 			quantityToDeduct: 2,
 			defaultUnitCostKopecks: 3500,
 			defaultStockQty: 500,
-			criticalThreshold: 50,
+			criticalThreshold: null,
 		},
 	],
 };

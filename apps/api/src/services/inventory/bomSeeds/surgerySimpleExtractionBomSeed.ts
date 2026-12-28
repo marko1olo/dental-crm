@@ -20,7 +20,7 @@ export const SURGERY_SIMPLE_EXTRACTION_BOM_SEED: DefaultBomProcedureSeed = {
 			quantityToDeduct: 1,
 			defaultUnitCostKopecks: 22000,
 			defaultStockQty: 150,
-			criticalThreshold: 20,
+			criticalThreshold: null,
 		},
 		{
 			name: "Антисептический компресс для лунки (паста/губка)",
@@ -29,7 +29,7 @@ export const SURGERY_SIMPLE_EXTRACTION_BOM_SEED: DefaultBomProcedureSeed = {
 			quantityToDeduct: 1,
 			defaultUnitCostKopecks: 28000,
 			defaultStockQty: 50,
-			criticalThreshold: 10,
+			criticalThreshold: null,
 		},
 		{
 			name: "Гемостатическая коллагеновая губка рассасывающаяся",
@@ -38,7 +38,7 @@ export const SURGERY_SIMPLE_EXTRACTION_BOM_SEED: DefaultBomProcedureSeed = {
 			quantityToDeduct: 1,
 			defaultUnitCostKopecks: 11000,
 			defaultStockQty: 60,
-			criticalThreshold: 10,
+			criticalThreshold: null,
 		},
 		{
 			name: "Марлевые тампоны стерильные для лунки",
@@ -47,7 +47,7 @@ export const SURGERY_SIMPLE_EXTRACTION_BOM_SEED: DefaultBomProcedureSeed = {
 			quantityToDeduct: 2,
 			defaultUnitCostKopecks: 1500,
 			defaultStockQty: 300,
-			criticalThreshold: 30,
+			criticalThreshold: null,
 		},
 		{
 			name: "Перчатки нитриловые неопудренные (пара)",
@@ -56,7 +56,7 @@ export const SURGERY_SIMPLE_EXTRACTION_BOM_SEED: DefaultBomProcedureSeed = {
 			quantityToDeduct: 2,
 			defaultUnitCostKopecks: 3500,
 			defaultStockQty: 500,
-			criticalThreshold: 50,
+			criticalThreshold: null,
 		},
 	],
 };

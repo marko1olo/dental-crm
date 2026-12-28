@@ -72,7 +72,9 @@ export async function seedDefaultProcedureMaterialRules(
 							pricePerUnitKopecks: unitCostKopecks,
 							stockQuantity: String(mat.defaultStockQty),
 							currentQty: String(mat.defaultStockQty),
-							criticalThreshold: String(mat.criticalThreshold),
+							minQty: "0",
+							criticalThreshold:
+								mat.criticalThreshold === null ? null : String(mat.criticalThreshold),
 						})
 						.returning();
 

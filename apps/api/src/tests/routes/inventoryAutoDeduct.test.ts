@@ -100,6 +100,7 @@ describe("Inventory Clinical Material BOM Auto-Deduction Engine", () => {
 				assert.ok(Number.isFinite(mat.quantityToDeduct) && mat.quantityToDeduct > 0, `Некорректное количество ${mat.quantityToDeduct} для ${mat.name}`);
 				assert.ok(mat.unit && mat.unit.length > 0, `Отсутствует единица измерения для ${mat.name}`);
 				assert.ok(Number.isInteger(mat.defaultUnitCostKopecks) && mat.defaultUnitCostKopecks >= 0, `Некорректная цена в копейках для ${mat.name}`);
+				assert.equal(mat.criticalThreshold, null, `Фантомный порог criticalThreshold запрещён для сида ${procedure.serviceCode} / ${mat.name}`);
 			}
 		}
 	});

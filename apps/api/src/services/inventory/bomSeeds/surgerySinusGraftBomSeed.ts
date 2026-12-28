@@ -21,7 +21,7 @@ export const SURGERY_SINUS_GRAFT_BOM_SEEDS: readonly DefaultBomProcedureSeed[] =
 				quantityToDeduct: 1,
 				defaultUnitCostKopecks: 1250000,
 				defaultStockQty: 20,
-				criticalThreshold: 4,
+				criticalThreshold: null,
 			},
 			{
 				name: "Шовный материал полигликолид ПГА 4-0 с иглой",
@@ -30,7 +30,7 @@ export const SURGERY_SINUS_GRAFT_BOM_SEEDS: readonly DefaultBomProcedureSeed[] =
 				quantityToDeduct: 1,
 				defaultUnitCostKopecks: 22000,
 				defaultStockQty: 40,
-				criticalThreshold: 8,
+				criticalThreshold: null,
 			},
 			{
 				name: "Анестетик артикаиновый 4% с эпинефрином 1:100000 1.7 мл",
@@ -39,7 +39,7 @@ export const SURGERY_SINUS_GRAFT_BOM_SEEDS: readonly DefaultBomProcedureSeed[] =
 				quantityToDeduct: 2,
 				defaultUnitCostKopecks: 22000,
 				defaultStockQty: 150,
-				criticalThreshold: 20,
+				criticalThreshold: null,
 			},
 		],
 	},
@@ -58,7 +58,7 @@ export const SURGERY_SINUS_GRAFT_BOM_SEEDS: readonly DefaultBomProcedureSeed[] =
 				quantityToDeduct: 1,
 				defaultUnitCostKopecks: 1250000,
 				defaultStockQty: 20,
-				criticalThreshold: 4,
+				criticalThreshold: null,
 			},
 			{
 				name: "Мембрана коллагеновая резорбируемая 25×25 мм",
@@ -67,7 +67,7 @@ export const SURGERY_SINUS_GRAFT_BOM_SEEDS: readonly DefaultBomProcedureSeed[] =
 				quantityToDeduct: 1,
 				defaultUnitCostKopecks: 1450000,
 				defaultStockQty: 15,
-				criticalThreshold: 3,
+				criticalThreshold: null,
 			},
 			{
 				name: "Пины титановые для фиксации мембран (комплект 2 шт)",
@@ -76,7 +76,7 @@ export const SURGERY_SINUS_GRAFT_BOM_SEEDS: readonly DefaultBomProcedureSeed[] =
 				quantityToDeduct: 1,
 				defaultUnitCostKopecks: 120000,
 				defaultStockQty: 20,
-				criticalThreshold: 5,
+				criticalThreshold: null,
 			},
 			{
 				name: "Шовный материал рассасывающийся полиглактин 4-0 с атравматической иглой",
@@ -85,7 +85,7 @@ export const SURGERY_SINUS_GRAFT_BOM_SEEDS: readonly DefaultBomProcedureSeed[] =
 				quantityToDeduct: 1,
 				defaultUnitCostKopecks: 25000,
 				defaultStockQty: 50,
-				criticalThreshold: 10,
+				criticalThreshold: null,
 			},
 			{
 				name: "Анестетик артикаиновый 4% с эпинефрином 1:100000 1.7 мл",
@@ -94,7 +94,7 @@ export const SURGERY_SINUS_GRAFT_BOM_SEEDS: readonly DefaultBomProcedureSeed[] =
 				quantityToDeduct: 2,
 				defaultUnitCostKopecks: 22000,
 				defaultStockQty: 150,
-				criticalThreshold: 20,
+				criticalThreshold: null,
 			},
 		],
 	},

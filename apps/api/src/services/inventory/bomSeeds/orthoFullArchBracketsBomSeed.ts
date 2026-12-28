@@ -21,7 +21,7 @@ export const ORTHO_FULL_ARCH_BRACKETS_BOM_SEEDS: readonly DefaultBomProcedureSee
 				quantityToDeduct: 1,
 				defaultUnitCostKopecks: 2800000,
 				defaultStockQty: 20,
-				criticalThreshold: 3,
+				criticalThreshold: null,
 			},
 			{
 				name: "Ортодонтическая дуга Copper Ni-Ti .014 термоактивная",
@@ -30,7 +30,7 @@ export const ORTHO_FULL_ARCH_BRACKETS_BOM_SEEDS: readonly DefaultBomProcedureSee
 				quantityToDeduct: 1,
 				defaultUnitCostKopecks: 120000,
 				defaultStockQty: 50,
-				criticalThreshold: 10,
+				criticalThreshold: null,
 			},
 			{
 				name: "Адгезив светоотверждаемый для брекетов",
@@ -39,7 +39,7 @@ export const ORTHO_FULL_ARCH_BRACKETS_BOM_SEEDS: readonly DefaultBomProcedureSee
 				quantityToDeduct: 0.1,
 				defaultUnitCostKopecks: 350000,
 				defaultStockQty: 10,
-				criticalThreshold: 2,
+				criticalThreshold: null,
 			},
 			{
 				name: "Праймер ортодонтический адгезивный",
@@ -48,7 +48,7 @@ export const ORTHO_FULL_ARCH_BRACKETS_BOM_SEEDS: readonly DefaultBomProcedureSee
 				quantityToDeduct: 0.2,
 				defaultUnitCostKopecks: 250000,
 				defaultStockQty: 10,
-				criticalThreshold: 2,
+				criticalThreshold: null,
 			},
 			{
 				name: "Перчатки нитриловые неопудренные (пара)",
@@ -57,7 +57,7 @@ export const ORTHO_FULL_ARCH_BRACKETS_BOM_SEEDS: readonly DefaultBomProcedureSee
 				quantityToDeduct: 2,
 				defaultUnitCostKopecks: 3500,
 				defaultStockQty: 500,
-				criticalThreshold: 50,
+				criticalThreshold: null,
 			},
 		],
 	},
@@ -76,7 +76,7 @@ export const ORTHO_FULL_ARCH_BRACKETS_BOM_SEEDS: readonly DefaultBomProcedureSee
 				quantityToDeduct: 2,
 				defaultUnitCostKopecks: 18000,
 				defaultStockQty: 100,
-				criticalThreshold: 15,
+				criticalThreshold: null,
 			},
 			{
 				name: "Паста полировочная с фтором без пемзы",
@@ -85,7 +85,7 @@ export const ORTHO_FULL_ARCH_BRACKETS_BOM_SEEDS: readonly DefaultBomProcedureSee
 				quantityToDeduct: 2,
 				defaultUnitCostKopecks: 4500,
 				defaultStockQty: 150,
-				criticalThreshold: 20,
+				criticalThreshold: null,
 			},
 			{
 				name: "Перчатки нитриловые неопудренные (пара)",
@@ -94,7 +94,7 @@ export const ORTHO_FULL_ARCH_BRACKETS_BOM_SEEDS: readonly DefaultBomProcedureSee
 				quantityToDeduct: 2,
 				defaultUnitCostKopecks: 3500,
 				defaultStockQty: 500,
-				criticalThreshold: 50,
+				criticalThreshold: null,
 			},
 		],
 	},

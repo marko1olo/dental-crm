@@ -11,7 +11,7 @@ export interface DefaultBomMaterialSeed {
 	readonly requiredQty?: number | undefined;
 	readonly defaultUnitCostKopecks: number;
 	readonly defaultStockQty: number;
-	readonly criticalThreshold: number;
+	readonly criticalThreshold: number | null;
 }
 
 export interface DefaultBomProcedureSeed {

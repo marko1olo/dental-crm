@@ -20,7 +20,7 @@ export const SURGERY_RETAINED_TOOTH_BOM_SEED: DefaultBomProcedureSeed = {
 			quantityToDeduct: 2,
 			defaultUnitCostKopecks: 22000,
 			defaultStockQty: 150,
-			criticalThreshold: 20,
+			criticalThreshold: null,
 		},
 		{
 			name: "Шовный материал рассасывающийся полиглактин 4-0 с атравматической иглой",
@@ -29,7 +29,7 @@ export const SURGERY_RETAINED_TOOTH_BOM_SEED: DefaultBomProcedureSeed = {
 			quantityToDeduct: 1,
 			defaultUnitCostKopecks: 25000,
 			defaultStockQty: 50,
-			criticalThreshold: 10,
+			criticalThreshold: null,
 		},
 		{
 			name: "Гемостатическая желатиновая губка рассасывающаяся",
@@ -38,7 +38,7 @@ export const SURGERY_RETAINED_TOOTH_BOM_SEED: DefaultBomProcedureSeed = {
 			quantityToDeduct: 1,
 			defaultUnitCostKopecks: 16000,
 			defaultStockQty: 40,
-			criticalThreshold: 10,
+			criticalThreshold: null,
 		},
 		{
 			name: "Бор хирургический твердосплавный фиссурный",
@@ -47,7 +47,7 @@ export const SURGERY_RETAINED_TOOTH_BOM_SEED: DefaultBomProcedureSeed = {
 			quantityToDeduct: 1,
 			defaultUnitCostKopecks: 42000,
 			defaultStockQty: 30,
-			criticalThreshold: 5,
+			criticalThreshold: null,
 		},
 		{
 			name: "Микрохирургическое лезвие №15C стерильное",
@@ -56,7 +56,7 @@ export const SURGERY_RETAINED_TOOTH_BOM_SEED: DefaultBomProcedureSeed = {
 			quantityToDeduct: 1,
 			defaultUnitCostKopecks: 8500,
 			defaultStockQty: 100,
-			criticalThreshold: 15,
+			criticalThreshold: null,
 		},
 	],
 };

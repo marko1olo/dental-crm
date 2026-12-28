@@ -20,7 +20,7 @@ export const SURGERY_ROOT_SEPARATION_BOM_SEED: DefaultBomProcedureSeed = {
 			quantityToDeduct: 2,
 			defaultUnitCostKopecks: 22000,
 			defaultStockQty: 150,
-			criticalThreshold: 20,
+			criticalThreshold: null,
 		},
 		{
 			name: "Игла карпульная 30G евростандарт 25 мм",
@@ -29,7 +29,7 @@ export const SURGERY_ROOT_SEPARATION_BOM_SEED: DefaultBomProcedureSeed = {
 			quantityToDeduct: 2,
 			defaultUnitCostKopecks: 2800,
 			defaultStockQty: 200,
-			criticalThreshold: 30,
+			criticalThreshold: null,
 		},
 		{
 			name: "Шовный материал рассасывающийся полиглактин 4-0 с атравматической иглой",
@@ -38,7 +38,7 @@ export const SURGERY_ROOT_SEPARATION_BOM_SEED: DefaultBomProcedureSeed = {
 			quantityToDeduct: 1,
 			defaultUnitCostKopecks: 25000,
 			defaultStockQty: 50,
-			criticalThreshold: 10,
+			criticalThreshold: null,
 		},
 		{
 			name: "Гемостатическая коллагеновая губка рассасывающаяся",
@@ -47,7 +47,7 @@ export const SURGERY_ROOT_SEPARATION_BOM_SEED: DefaultBomProcedureSeed = {
 			quantityToDeduct: 1,
 			defaultUnitCostKopecks: 31000,
 			defaultStockQty: 50,
-			criticalThreshold: 10,
+			criticalThreshold: null,
 		},
 		{
 			name: "Микрохирургическое лезвие №15C стерильное",
@@ -56,7 +56,7 @@ export const SURGERY_ROOT_SEPARATION_BOM_SEED: DefaultBomProcedureSeed = {
 			quantityToDeduct: 1,
 			defaultUnitCostKopecks: 8500,
 			defaultStockQty: 100,
-			criticalThreshold: 15,
+			criticalThreshold: null,
 		},
 		{
 			name: "Перчатки нитриловые неопудренные (пара)",
@@ -65,7 +65,7 @@ export const SURGERY_ROOT_SEPARATION_BOM_SEED: DefaultBomProcedureSeed = {
 			quantityToDeduct: 2,
 			defaultUnitCostKopecks: 3500,
 			defaultStockQty: 500,
-			criticalThreshold: 50,
+			criticalThreshold: null,
 		},
 	],
 };

@@ -20,7 +20,7 @@ export const ENDO_SINGLE_CANAL_OBTURATING_BOM_SEED: DefaultBomProcedureSeed = {
 			quantityToDeduct: 0.2,
 			defaultUnitCostKopecks: 240000,
 			defaultStockQty: 20,
-			criticalThreshold: 2,
+			criticalThreshold: null,
 		},
 		{
 			name: "Штифты бумажные абсорбирующие стерильные (пины)",
@@ -29,7 +29,7 @@ export const ENDO_SINGLE_CANAL_OBTURATING_BOM_SEED: DefaultBomProcedureSeed = {
 			quantityToDeduct: 3,
 			defaultUnitCostKopecks: 1500,
 			defaultStockQty: 400,
-			criticalThreshold: 50,
+			criticalThreshold: null,
 		},
 		{
 			name: "Перчатки нитриловые неопудренные (пара)",
@@ -38,7 +38,7 @@ export const ENDO_SINGLE_CANAL_OBTURATING_BOM_SEED: DefaultBomProcedureSeed = {
 			quantityToDeduct: 2,
 			defaultUnitCostKopecks: 3500,
 			defaultStockQty: 500,
-			criticalThreshold: 50,
+			criticalThreshold: null,
 		},
 	],
 };

@@ -61,6 +61,8 @@ describe("CSV & 1C CommerceML Exports", () => {
 		const csv = exportInventoryToCsv(sampleDoc);
 		assert.ok(csv.startsWith("\uFEFF"));
 		assert.ok(csv.includes("№ п/п;Артикул;Наименование ТМЦ"));
+		assert.ok(csv.includes("Статус срока годности"));
+		assert.equal(csv.includes("FEFO"), false);
 		assert.ok(csv.includes("Артикаин 4% с эпинефрином 1:100 000 (100 карпул/уп)"));
 		assert.ok(csv.includes("Артикаин 4% с адреналином 1:100 000 (50 карпул)"));
 		assert.equal(/Ультракаин|Септанест|Filtek/i.test(csv), false);

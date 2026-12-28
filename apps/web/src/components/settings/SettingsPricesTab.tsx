@@ -19,8 +19,6 @@ type SettingsPricesTabContract = {
 	readonly setPricelistSourceKind?: ((val: string) => void) | undefined;
 	readonly clearPricelistImage?: (() => void) | undefined;
 	readonly setPricelistAnalysis?: ((analysis: unknown) => void) | undefined;
-	readonly pricelistRecognitionServiceGroups?: Array<{ title: string; items: string[] }> | undefined;
-	readonly pricelistRecognitionBrandGroups?: Array<{ title: string; items: string[] }> | undefined;
 	readonly pricelistText?: string | undefined;
 	readonly setPricelistText?: ((val: string) => void) | undefined;
 	readonly pricelistImageName?: string | null | undefined;
@@ -50,8 +48,6 @@ export function SettingsPricesTab() {
 		setPricelistSourceKind,
 		clearPricelistImage,
 		setPricelistAnalysis,
-		pricelistRecognitionServiceGroups,
-		pricelistRecognitionBrandGroups,
 		pricelistText,
 		setPricelistText,
 		pricelistImageName,
@@ -112,7 +108,6 @@ export function SettingsPricesTab() {
 				<SettingsPricesAiImportSection
 					pricelistSourceKindLabels={pricelistSourceKindLabels} pricelistSourceKind={pricelistSourceKind} setPricelistSourceKind={setPricelistSourceKind}
 					clearPricelistImage={clearPricelistImage} setPricelistAnalysis={setPricelistAnalysis}
-					pricelistRecognitionServiceGroups={pricelistRecognitionServiceGroups} pricelistRecognitionBrandGroups={pricelistRecognitionBrandGroups}
 					pricelistText={pricelistText} setPricelistText={setPricelistText} pricelistImageName={pricelistImageName} attachPricelistImage={attachPricelistImage}
 					usePricelistAi={usePricelistAi} setUsePricelistAi={setUsePricelistAi} analyzePricelist={analyzePricelist} isPricelistAnalyzing={isPricelistAnalyzing}
 					pricelistImageBase64={pricelistImageBase64} pricelistAnalysis={pricelistAnalysis} pricelistParserModeLabels={pricelistParserModeLabels}

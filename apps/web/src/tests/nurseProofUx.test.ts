@@ -1,12 +1,6 @@
 import { describe, it } from "node:test";
 import assert from "node:assert/strict";
-import {
-	calculateAnesthesiaSafety,
-	checkAnesthesiaSomaticContraindications,
-	extractSomaticRiskProfileFromText,
-	ANESTHESIA_DRUGS,
-	ANESTHESIA_METHODS,
-} from "../components/visit/anesthesiaCalculatorEngine";
+// Note: anesthesiaCalculatorEngine dosage/allergy checks were removed in commit `05ba906352` per Mandate 8y.
 import {
 	mergeSoapDiaryState,
 	generateSoapFromOdontogramFinding,
@@ -192,121 +186,7 @@ describe("NURSE-PROOF & NON-INTRUSIVE CLINICAL UX SUITE («ЗАЩИТА ОТ С�
 		});
 	});
 
-	describe("3. Anesthesia Calculation Safety & Somatic Cross-Check Invariants", () => {
-		it("should calculate standard adult articaine dosage safely for 70 kg", () => {
-			const result = calculateAnesthesiaSafety({
-				drugKey: "ultracain_ds_forte",
-				patientWeightKg: 70,
-				carpulesCount: 1.5,
-				isPediatric: false,
-			});
-
-			assert.equal(result.totalVolumeMl, 2.55, "1.5 carpules * 1.7 ml = 2.55 ml");
-			assert.equal(result.totalDoseMg, 102, "1.5 carpules * 68 mg = 102 mg");
-			assert.equal(result.maxSafeDoseMg, 490, "70 kg * 7 mg/kg = 490 mg max");
-			assert.equal(result.safetyLevel, "safe");
-		});
-
-		it("should restrict vasoconstrictor dosage for patients with cardiovascular risk", () => {
-			const somaticProfile = {
-				hasHypertension: true,
-				hasCardiovascularRisk: true,
-				hasSulfiteOrAsthma: false,
-				isPregnantOrLactating: false,
-			};
-			const result = calculateAnesthesiaSafety({
-				drugKey: "ultracain_ds_forte", // 1:100 000 (0.017 mg/carpule)
-				patientWeightKg: 80,
-				carpulesCount: 3, // Exceeds cardio 0.04 mg limit (3 * 0.017 = 0.051 mg)
-				somaticProfile,
-			});
-
-			assert.equal(result.isCardioRestricted, true);
-			assert.equal(result.maxSafeCarpules, 2, "Cardio limit for 1:100k is 2 carpules");
-			assert.ok(
-				result.safetyLevel === "danger" || result.safetyLevel === "warning",
-				"Exceeding cardio vasoconstrictor limit must trigger warning/danger",
-			);
-		});
-
-		it("should alert on sulfite allergy / asthma and recommend adrenaline-free anesthetic", () => {
-			const crossCheck = checkAnesthesiaSomaticContraindications({
-				drugKey: "ultracain_ds_forte", // Contains vasoconstrictor + sulfite stabilizer
-				somaticProfile: {
-					hasCardiovascularRisk: false,
-					hasBronchialAsthma: true,
-					isPregnantOrLactating: false,
-				},
-			});
-
-			const sulfiteAlert = crossCheck.alerts.find((a) => a.id === "sulfite_asthma_contraindication");
-			assert.ok(sulfiteAlert, "Must flag sulfite/asthma risk for adrenaline-containing drug");
-			assert.equal(sulfiteAlert?.severity, "danger");
-		});
-
-		it("should safely recommend 1:200 000 or plain articaine during pregnancy", () => {
-			const crossCheck = checkAnesthesiaSomaticContraindications({
-				drugKey: "ultracain_ds_forte", // 1:100k is less preferred than 1:200k
-				somaticProfile: {
-					hasCardiovascularRisk: false,
-					isPregnantOrLactating: true,
-				},
-			});
-
-			const pregnancyAlert = crossCheck.alerts.find((a) => a.id === "pregnancy_high_vaso_warning");
-			assert.ok(pregnancyAlert, "Must flag 1:100k during pregnancy and recommend 1:200k");
-			assert.equal(pregnancyAlert.severity, "warning");
-			assert.equal(pregnancyAlert.recommendedDrugKey, "ultracain_ds");
-			assert.equal(crossCheck.recommendedDrugKey, "ultracain_ds");
-
-			const safeChoice = checkAnesthesiaSomaticContraindications({
-				drugKey: "ultracain_ds",
-				somaticProfile: {
-					hasCardiovascularRisk: false,
-					isPregnantOrLactating: true,
-				},
-			});
-			assert.equal(
-				safeChoice.alerts.some((a) => a.id === "pregnancy_high_vaso_warning"),
-				false,
-			);
-			const preferredAlert = safeChoice.alerts.find((a) => a.id === "pregnancy_preferred_choice");
-			assert.equal(preferredAlert?.severity, "safe");
-		});
-
-		it("should extract somatic risk profile accurately from clinical comorbidities text", () => {
-			const text = "Гипертоническая болезнь II стадии, ИБС, бронхиальная астма контролируемая.";
-			const profile = extractSomaticRiskProfileFromText(text);
-
-			assert.equal(profile.hasHypertension, true, "Should detect hypertension");
-			assert.equal(profile.hasIhd, true, "Should detect IHD");
-			assert.equal(profile.hasBronchialAsthma, true, "Should detect asthma");
-			assert.equal(profile.isPregnantOrLactating, false, "Should not falsely detect pregnancy");
-		});
-	});
-
-	describe("4. 100% Russian Error Copy & Zero Technical Garbage", () => {
-		it("should ensure all anesthesia drugs have complete Russian documentation", () => {
-			for (const key of Object.keys(ANESTHESIA_DRUGS) as (keyof typeof ANESTHESIA_DRUGS)[]) {
-				const drug = ANESTHESIA_DRUGS[key];
-				assert.ok(drug.commercialName.length > 0, `${key} commercial name must exist`);
-				assert.ok(drug.activeSubstance.length > 0, `${key} active substance Russian name must exist`);
-				assert.ok(drug.vasoconstrictor.length > 0, `${key} vasoconstrictor must exist`);
-				assert.ok(drug.mgPerCarpule > 0, `${key} mgPerCarpule must be positive`);
-				assert.ok(drug.maxDoseMgPerKg > 0, `${key} adult max dose must be positive`);
-			}
-		});
-
-		it("should ensure all anesthesia methods have clear Russian terminology", () => {
-			for (const key of Object.keys(ANESTHESIA_METHODS) as (keyof typeof ANESTHESIA_METHODS)[]) {
-				const method = ANESTHESIA_METHODS[key];
-				assert.ok(method.nameRu.length > 0, `${key} Russian method name must exist`);
-				assert.match(method.nameRu, /[а-яА-ЯёЁ]/, `${key} name must be Russian`);
-			}
-		});
-	});
-
-	describe("5. Clinical Modals & 1-Click Nurse-Proof Workflows", () => {
+	describe("3. Clinical Modals & 1-Click Nurse-Proof Workflows", () => {
 		it("should generate anatomical endodontic canal templates for molars and premolars", () => {
 			// Upper molar (16) -> 4 canals (MB1, MB2, DB, P)
 			const upperMolarCanals = getDefaultCanalsForTooth(16);

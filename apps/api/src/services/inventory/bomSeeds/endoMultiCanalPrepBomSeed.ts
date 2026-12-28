@@ -20,7 +20,7 @@ export const ENDO_MULTI_CANAL_PREP_BOM_SEED: DefaultBomProcedureSeed = {
 			quantityToDeduct: 0.5,
 			defaultUnitCostKopecks: 76000,
 			defaultStockQty: 20,
-			criticalThreshold: 2,
+			criticalThreshold: null,
 		},
 		{
 			name: "Временный пломбировочный материал безэвгенольный (дентин-паста)",
@@ -29,7 +29,7 @@ export const ENDO_MULTI_CANAL_PREP_BOM_SEED: DefaultBomProcedureSeed = {
 			quantityToDeduct: 0.3,
 			defaultUnitCostKopecks: 26000,
 			defaultStockQty: 30,
-			criticalThreshold: 3,
+			criticalThreshold: null,
 		},
 		{
 			name: "Штифты бумажные абсорбирующие стерильные (пины)",
@@ -38,7 +38,7 @@ export const ENDO_MULTI_CANAL_PREP_BOM_SEED: DefaultBomProcedureSeed = {
 			quantityToDeduct: 3,
 			defaultUnitCostKopecks: 1500,
 			defaultStockQty: 400,
-			criticalThreshold: 50,
+			criticalThreshold: null,
 		},
 		{
 			name: "Перчатки нитриловые неопудренные (пара)",
@@ -47,7 +47,7 @@ export const ENDO_MULTI_CANAL_PREP_BOM_SEED: DefaultBomProcedureSeed = {
 			quantityToDeduct: 2,
 			defaultUnitCostKopecks: 3500,
 			defaultStockQty: 500,
-			criticalThreshold: 50,
+			criticalThreshold: null,
 		},
 	],
 };

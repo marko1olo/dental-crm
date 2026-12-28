@@ -20,7 +20,7 @@ export const THERAPY_HYGIENE_BOM_SEED: DefaultBomProcedureSeed = {
 			quantityToDeduct: 25,
 			defaultUnitCostKopecks: 1800,
 			defaultStockQty: 500,
-			criticalThreshold: 50,
+			criticalThreshold: null,
 		},
 		{
 			name: "Полировочная паста стоматологическая",
@@ -29,7 +29,7 @@ export const THERAPY_HYGIENE_BOM_SEED: DefaultBomProcedureSeed = {
 			quantityToDeduct: 3,
 			defaultUnitCostKopecks: 4000,
 			defaultStockQty: 100,
-			criticalThreshold: 10,
+			criticalThreshold: null,
 		},
 		{
 			name: "Щетка полировочная циркулярная нейлоновая",
@@ -38,7 +38,7 @@ export const THERAPY_HYGIENE_BOM_SEED: DefaultBomProcedureSeed = {
 			quantityToDeduct: 1,
 			defaultUnitCostKopecks: 6500,
 			defaultStockQty: 100,
-			criticalThreshold: 10,
+			criticalThreshold: null,
 		},
 		{
 			name: "Ретрактор губ и щёк мягкий безлатексный",
@@ -47,7 +47,7 @@ export const THERAPY_HYGIENE_BOM_SEED: DefaultBomProcedureSeed = {
 			quantityToDeduct: 1,
 			defaultUnitCostKopecks: 21000,
 			defaultStockQty: 80,
-			criticalThreshold: 10,
+			criticalThreshold: null,
 		},
 		{
 			name: "Фторлак защитный стоматологический",
@@ -56,7 +56,7 @@ export const THERAPY_HYGIENE_BOM_SEED: DefaultBomProcedureSeed = {
 			quantityToDeduct: 0.5,
 			defaultUnitCostKopecks: 64000,
 			defaultStockQty: 30,
-			criticalThreshold: 5,
+			criticalThreshold: null,
 		},
 		{
 			name: "Слюноотсос одноразовый с гибким наконечником",
@@ -65,7 +65,7 @@ export const THERAPY_HYGIENE_BOM_SEED: DefaultBomProcedureSeed = {
 			quantityToDeduct: 1,
 			defaultUnitCostKopecks: 1250,
 			defaultStockQty: 300,
-			criticalThreshold: 30,
+			criticalThreshold: null,
 		},
 		{
 			name: "Перчатки нитриловые неопудренные (пара)",
@@ -74,7 +74,7 @@ export const THERAPY_HYGIENE_BOM_SEED: DefaultBomProcedureSeed = {
 			quantityToDeduct: 2,
 			defaultUnitCostKopecks: 3500,
 			defaultStockQty: 500,
-			criticalThreshold: 50,
+			criticalThreshold: null,
 		},
 	],
 };

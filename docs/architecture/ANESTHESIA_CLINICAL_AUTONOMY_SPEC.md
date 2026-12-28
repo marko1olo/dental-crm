@@ -1,5 +1,5 @@
 # Клиническая спецификация: Автономия врача-стоматолога в модуле местного обезболивания (DENTE QuickBar)
-> ℹ️ **Актуализация путей (2026-12-16):** Пути `anesthesiaQuickBar/*` и `engine/*` ниже — историческая раскладка. Сейчас: `apps/web/src/components/anesthesia/` (`AnesthesiaQuickBar.tsx`, `ChairsideAnesthesiaQuickBar.tsx`, `quickBar/*`, `anesthesiaEngine.ts`, `anesthesiaCatalog*.ts`).
+> ℹ️ **Архивный статус (обновлено 2026-12-28):** Модуль `apps/web/src/components/anesthesia/` (`AnesthesiaQuickBar.tsx`, `ChairsideAnesthesiaQuickBar.tsx`, `anesthesiaQuickBar/*`, `engine/*`, `anesthesiaEngine.ts`) и `apps/web/src/components/visit/anesthesiaCalculatorEngine.ts` **физически удалены** в коммите `05ba906352` по мандату `8y` (ноль калькуляторов дозировки и фарм-симуляторов у кресла). Описание ниже сохранено только как исторический контекст.
 
 
 > 🏛️ КОНСТИТУЦИОННЫЕ ОСНОВАНИЯ (THE HAMMER & AGENTS.md):

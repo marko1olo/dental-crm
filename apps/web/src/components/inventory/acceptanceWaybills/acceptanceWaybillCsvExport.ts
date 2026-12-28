@@ -21,7 +21,7 @@ export function exportWaybillToCsv(waybill: AcceptanceWaybillDocument): string {
 		"Ставка_НДС",
 		"Сумма_НДС_руб",
 		"Всего_с_НДС_руб",
-		"FEFO_Статус",
+		"Статус_срока_годности",
 		"Дней_до_срока",
 		"Штрихкод",
 	];
