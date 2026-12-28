@@ -1,6 +1,11 @@
 import { and, eq, gte, lt, sql } from "drizzle-orm";
 import type { TenantDb } from "../../db/client.js";
+import { BoundedTtlMap } from "../../lib/boundedTtlMap.js";
 import { createApiLogger, safeLogError } from "../../observability/logger.js";
+import {
+	getActiveModelManifestV2,
+	SEED_MODEL_PRICING_KOPECKS_PER_1M,
+} from "../modelManifestV2.js";
 import {
 	type AiPrivacyMode,
 	AiPrivacySession,
@@ -315,68 +320,20 @@ export interface ModelPricingKopecks {
 	readonly outputPer1M: number;
 }
 
-/**
- * Late-2026 model pricing table in kopecks per 1M tokens (longest/most-specific needle first).
- * Includes real 90–98% KV-Cache prompt hit discounts (`cachedInputPer1M`).
- */
-const MODEL_PRICING_KOPECKS_PER_1M: readonly (readonly [string, ModelPricingKopecks])[] = [
-	["ollama", { inputPer1M: 0, cachedInputPer1M: 0, outputPer1M: 0 }],
-	["local_ollama", { inputPer1M: 0, cachedInputPer1M: 0, outputPer1M: 0 }],
-	["flash-lite", { inputPer1M: 800, cachedInputPer1M: 80, outputPer1M: 3200 }],
+const UNKNOWN_MODEL_FALLBACK_PRICING: ModelPricingKopecks = Object.freeze({
+	inputPer1M: 2000,
+	cachedInputPer1M: 200,
+	outputPer1M: 6000,
+});
 
-	// DeepSeek 2026 (V4.1 Flash: 50x cache discount $0.15 -> $0.003/1M; V4 Pro: 90% cache discount)
-	["deepseek-v4.1-flash-1214", { inputPer1M: 1500, cachedInputPer1M: 30, outputPer1M: 6000 }],
-	["deepseek-v4.1-flash", { inputPer1M: 1500, cachedInputPer1M: 30, outputPer1M: 6000 }],
-	["deepseek-v4-pro", { inputPer1M: 4000, cachedInputPer1M: 400, outputPer1M: 16000 }],
-	["deepseek-v4-flash", { inputPer1M: 1500, cachedInputPer1M: 75, outputPer1M: 6000 }],
-	["deepseek-v4", { inputPer1M: 3500, cachedInputPer1M: 350, outputPer1M: 14000 }],
-	["deepseek", { inputPer1M: 2700, cachedInputPer1M: 270, outputPer1M: 11000 }],
+const unknownModelPricingWarnCache = new BoundedTtlMap<string, number>({
+	maxEntries: 128,
+	ttlMs: 60 * 60_000,
+});
 
-	// Gemini 2026 (4.x Argon/Carbon/Neon/Hydrogen & 3.8/3.6/3.5/2.5 with 90% implicit/explicit KV-cache discount)
-	["gemini-4-argon", { inputPer1M: 2500, cachedInputPer1M: 250, outputPer1M: 10000 }],
-	["gemini-4-hydrogen", { inputPer1M: 2000, cachedInputPer1M: 200, outputPer1M: 8000 }],
-	["gemini-4-carbon", { inputPer1M: 5000, cachedInputPer1M: 500, outputPer1M: 25000 }],
-	["gemini-4-neon", { inputPer1M: 12500, cachedInputPer1M: 1250, outputPer1M: 100000 }],
-	["gemini-3.8-flash", { inputPer1M: 2500, cachedInputPer1M: 250, outputPer1M: 10000 }],
-	["gemini-3.6-pro", { inputPer1M: 12500, cachedInputPer1M: 1250, outputPer1M: 100000 }],
-	["gemini-3.6-flash", { inputPer1M: 2500, cachedInputPer1M: 250, outputPer1M: 10000 }],
-	["gemini-3.5-flash", { inputPer1M: 2500, cachedInputPer1M: 250, outputPer1M: 10000 }],
-	["gemini-2.5-flash", { inputPer1M: 2000, cachedInputPer1M: 200, outputPer1M: 8000 }],
-	["gemini-2.5-pro", { inputPer1M: 12500, cachedInputPer1M: 1250, outputPer1M: 100000 }],
-
-	// Claude 2026 (5.6 Opus/Sonnet, 5.5 Haiku, 3.5 Sonnet with 90% prompt caching discount)
-	["claude-5.6-opus", { inputPer1M: 50000, cachedInputPer1M: 5000, outputPer1M: 250000 }],
-	["claude-5.6-sonnet", { inputPer1M: 30000, cachedInputPer1M: 3000, outputPer1M: 150000 }],
-	["claude-5.5-haiku", { inputPer1M: 8000, cachedInputPer1M: 800, outputPer1M: 40000 }],
-	["claude-3-5-sonnet", { inputPer1M: 30000, cachedInputPer1M: 3000, outputPer1M: 150000 }],
-	["claude", { inputPer1M: 30000, cachedInputPer1M: 3000, outputPer1M: 150000 }],
-
-	// OpenAI 2026 (GPT-6 / GPT-5 / o-series / GPT-4o with 90% cache discount)
-	["gpt-6-mini", { inputPer1M: 4000, cachedInputPer1M: 400, outputPer1M: 16000 }],
-	["gpt-6", { inputPer1M: 30000, cachedInputPer1M: 3000, outputPer1M: 150000 }],
-	["gpt-5", { inputPer1M: 25000, cachedInputPer1M: 2500, outputPer1M: 125000 }],
-	["o1", { inputPer1M: 150000, cachedInputPer1M: 75000, outputPer1M: 600000 }],
-	["o3", { inputPer1M: 100000, cachedInputPer1M: 25000, outputPer1M: 400000 }],
-	["o4", { inputPer1M: 15000, cachedInputPer1M: 3750, outputPer1M: 60000 }],
-	["gpt-4o-mini", { inputPer1M: 1500, cachedInputPer1M: 750, outputPer1M: 6000 }],
-	["gpt-4o", { inputPer1M: 25000, cachedInputPer1M: 12500, outputPer1M: 100000 }],
-
-	// Qwen / GLM / MiniMax 2026 (90% KV-cache discount)
-	["qwen4-max", { inputPer1M: 6000, cachedInputPer1M: 600, outputPer1M: 24000 }],
-	["qwen3.8-27b", { inputPer1M: 1200, cachedInputPer1M: 120, outputPer1M: 4800 }],
-	["qwen3.8-flash", { inputPer1M: 1000, cachedInputPer1M: 100, outputPer1M: 4000 }],
-	["qwen3.7-plus", { inputPer1M: 3000, cachedInputPer1M: 300, outputPer1M: 12000 }],
-	["glm-5.3", { inputPer1M: 2000, cachedInputPer1M: 200, outputPer1M: 8000 }],
-	["minimax-m3.1-flash", { inputPer1M: 1200, cachedInputPer1M: 120, outputPer1M: 4800 }],
-	["qwen", { inputPer1M: 1000, cachedInputPer1M: 100, outputPer1M: 3000 }],
-	["llama", { inputPer1M: 1000, cachedInputPer1M: 200, outputPer1M: 3000 }],
-
-	// RF Sovereign Models 2026
-	["gigachat-2", { inputPer1M: 10000, cachedInputPer1M: 2000, outputPer1M: 10000 }],
-	["gigachat", { inputPer1M: 10000, cachedInputPer1M: 2000, outputPer1M: 10000 }],
-	["yandexgpt-5", { inputPer1M: 12000, cachedInputPer1M: 2400, outputPer1M: 12000 }],
-	["yandex", { inputPer1M: 12000, cachedInputPer1M: 2400, outputPer1M: 12000 }],
-];
+export function resetUnknownModelPricingWarnCacheForTest(): void {
+	unknownModelPricingWarnCache.clear();
+}
 
 function matchesModelPricingNeedle(
 	modelLower: string,
@@ -394,21 +351,100 @@ function matchesModelPricingNeedle(
 	return modelLower.includes(needle) || providerLower.includes(needle);
 }
 
+function lookupPricingInTable(
+	table: Readonly<Record<string, ModelPricingKopecks>>,
+	modelLower: string,
+	strippedLower: string,
+	providerLower: string,
+	options?: { readonly preserveFlashLitePriority?: boolean | undefined },
+): ModelPricingKopecks | null {
+	const entries: Array<[string, ModelPricingKopecks]> = [];
+	for (const [rawKey, pricing] of Object.entries(table)) {
+		const normKey = rawKey.trim().toLowerCase();
+		if (normKey) entries.push([normKey, pricing]);
+	}
+
+	// 1. Exact full or vendor-stripped model ID match wins unconditionally.
+	if (modelLower) {
+		const exact = entries.find(([k]) => k === modelLower || k === strippedLower);
+		if (exact) return exact[1];
+	}
+
+	// 2. Preserve flash-lite discount ahead of broader family keys (e.g. gemini-3.5-flash).
+	if (options?.preserveFlashLitePriority && modelLower.includes("flash-lite")) {
+		const liteEntry = entries.find(([k]) => k === "flash-lite");
+		if (liteEntry) return liteEntry[1];
+	}
+
+	// 3. Longest/most-specific needle match regardless of JSON key ordering.
+	entries.sort((a, b) => b[0].length - a[0].length);
+	for (const [needle, pricing] of entries) {
+		if (matchesModelPricingNeedle(modelLower, providerLower, needle)) {
+			return pricing;
+		}
+	}
+	return null;
+}
+
+/**
+ * Resolves token pricing in kopecks per 1M tokens:
+ * 1) Active server `ModelManifestV2.pricingKopecksPer1M` (hot-updated at runtime)
+ * 2) Canonical `SEED_MODEL_PRICING_KOPECKS_PER_1M` fallback table
+ * 3) Conservative default with throttled warning so unknown models never silently skew billing
+ */
 export function resolveModelPricingKopecks(
 	model?: string | undefined,
 	provider?: string | undefined,
 ): ModelPricingKopecks {
 	const modelLower = (model ?? "").trim().toLowerCase();
+	const strippedLower = modelLower.includes("/")
+		? (modelLower.split("/").pop() ?? modelLower)
+		: modelLower;
 	const providerLower = (provider ?? "").trim().toLowerCase();
 	if (providerLower === "ollama" || providerLower === "local_ollama") {
 		return { inputPer1M: 0, cachedInputPer1M: 0, outputPer1M: 0 };
 	}
-	for (const [needle, pricing] of MODEL_PRICING_KOPECKS_PER_1M) {
-		if (matchesModelPricingNeedle(modelLower, providerLower, needle)) {
-			return pricing;
+
+	const activeManifest = getActiveModelManifestV2();
+	if (activeManifest.pricingKopecksPer1M) {
+		const fromManifest = lookupPricingInTable(
+			activeManifest.pricingKopecksPer1M,
+			modelLower,
+			strippedLower,
+			providerLower,
+			{ preserveFlashLitePriority: true },
+		);
+		if (fromManifest) return fromManifest;
+	}
+
+	if (activeManifest.pricingKopecksPer1M !== SEED_MODEL_PRICING_KOPECKS_PER_1M) {
+		const fromSeed = lookupPricingInTable(
+			SEED_MODEL_PRICING_KOPECKS_PER_1M,
+			modelLower,
+			strippedLower,
+			providerLower,
+			{ preserveFlashLitePriority: true },
+		);
+		if (fromSeed) return fromSeed;
+	}
+
+	if (modelLower || providerLower) {
+		const warnKey = `${providerLower}::${modelLower}`;
+		if (!unknownModelPricingWarnCache.has(warnKey)) {
+			unknownModelPricingWarnCache.set(warnKey, Date.now());
+			logger.warn(
+				{
+					model: modelLower || null,
+					provider: providerLower || null,
+					manifestSeq: activeManifest.manifestSeq,
+					fallbackPricing: UNKNOWN_MODEL_FALLBACK_PRICING,
+				},
+				"[aiQuotaService] Unknown model pricing; using conservative fallback until manifest is updated",
+			);
 		}
 	}
-	return { inputPer1M: 2000, cachedInputPer1M: 200, outputPer1M: 6000 };
+
+	return UNKNOWN_MODEL_FALLBACK_PRICING;
 }
 
 export function estimateAiCostKopecks(params: {

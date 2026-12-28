@@ -42,6 +42,7 @@ import {
 } from "./callDecisionsClassifier.js";
 import {
 	DEFAULT_DECISION_MODELS,
+	getActiveDecisionModels,
 	isDecisionsPreGateEnabled,
 	type GoogleDecisionsClient,
 } from "../../ai/router/googleDecisionsClient.js";
@@ -663,7 +664,11 @@ export async function analyzeAndPersistCallIntelligence(
 		if (classified.ok && !classified.fallbackToLlm && classified.callIntent && classified.outcome) {
 			decisionsResult = classified;
 			decisionsTelemetry = {
-				model: classified.modelUsed ?? DEFAULT_DECISION_MODELS[0],
+				model:
+					classified.modelUsed ??
+					getActiveDecisionModels()[0] ??
+					DEFAULT_DECISION_MODELS[0] ??
+					"",
 				promptTokens: Math.max(0, Math.ceil(maskedTranscript.length / 4)),
 				latencyMs: classified.latencyMs,
 			};

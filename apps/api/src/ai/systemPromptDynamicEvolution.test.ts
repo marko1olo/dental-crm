@@ -275,7 +275,14 @@ test("Dynamic clinical domain protocol adaptation in system prompt", () => {
 test("Multimodal dental imaging analysis protocol (RVG, OPTG, CBCT, polish artifacts) integration", () => {
 	assert.ok(
 		MULTIMODAL_STUDY_INTERPRETATION_DIRECTIVE.includes(
-			"ПРОТОКОЛ МУЛЬТИМОДАЛЬНОГО АНАЛИЗА СТОМАТОЛОГИЧЕСКИХ СНИМКОВ (STOMCHAT VISION SSOT)",
+			"ПРОТОКОЛ МУЛЬТИМОДАЛЬНОГО АНАЛИЗА СТОМАТОЛОГИЧЕСКИХ СНИМКОВ (DENTE VISION SSOT)",
+		),
+	);
+	assert.equal(MULTIMODAL_STUDY_INTERPRETATION_DIRECTIVE.includes("STOMCHAT"), false);
+	assert.equal(MULTIMODAL_STUDY_INTERPRETATION_DIRECTIVE.includes("Мой косяк"), false);
+	assert.ok(
+		MULTIMODAL_STUDY_INTERPRETATION_DIRECTIVE.includes(
+			"Это моя ошибка — снимаю замечание.",
 		),
 	);
 	assert.ok(
@@ -307,9 +314,11 @@ test("Multimodal dental imaging analysis protocol (RVG, OPTG, CBCT, polish artif
 	const prompt = buildAgentSystemPrompt("web_browser");
 	assert.ok(
 		prompt.includes(
-			"ПРОТОКОЛ МУЛЬТИМОДАЛЬНОГО АНАЛИЗА СТОМАТОЛОГИЧЕСКИХ СНИМКОВ (STOMCHAT VISION SSOT)",
+			"ПРОТОКОЛ МУЛЬТИМОДАЛЬНОГО АНАЛИЗА СТОМАТОЛОГИЧЕСКИХ СНИМКОВ (DENTE VISION SSOT)",
 		),
 	);
+	assert.equal(prompt.includes("STOMCHAT"), false);
+	assert.equal(prompt.includes("Мой косяк"), false);
 	assert.ok(
 		prompt.includes(
 			"ДИФФЕРЕНЦИАЦИЯ СВЕТОВЫХ БЛИКОВ ПОЛИРА И ОПТИЧЕСКИХ АРТЕФАКТОВ ОТ ВТОРИЧНОГО КАРИЕСА",

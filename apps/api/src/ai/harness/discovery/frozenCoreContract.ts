@@ -1,8 +1,8 @@
 /**
  * frozenCoreContract.ts — Побайтово замороженный контракт базовых инструментов (`Frozen Core`).
- * - web_browser: 24 прямых инструмента CRM/клиники/мета-поиска.
- * - android_capacitor: 25 (web + mobile_ops).
- * - desktop_native: 38 (web + 14 прямых инструментов Windows-станции и ОС).
+ * - web_browser: базовые прямые инструменты CRM/клиники/мета-поиска.
+ * - android_capacitor: web_browser + mobile_ops.
+ * - desktop_native: web_browser + прямые инструменты рабочей станции и ОС.
  *
  * Архитектурные эталоны:
  * - Рекурсивная сортировка ключей и deep-freeze гарантируют 100% побайтовую идентичность KV-кэша.
@@ -954,8 +954,8 @@ const FROZEN_LIST_BY_MODE: Readonly<Record<AgentRuntimeMode, readonly OpenAITool
 	});
 
 /**
- * Возвращает неизменяемый список определений Frozen Core для заданного профиля среды:
- * web_browser = 24, android_capacitor = 25, desktop_native = 38.
+ * Возвращает неизменяемый список определений Frozen Core для заданного профиля среды
+ * (состав определяется FROZEN_CORE_WEB_NAMES, ANDROID_CORE_NAMES и DESKTOP_CORE_NAMES).
  */
 export function getFrozenCoreTools(
 	runtimeMode: AgentRuntimeMode = "web_browser",

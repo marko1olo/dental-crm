@@ -34,13 +34,20 @@ import {
 } from "../sealedGatewayTransport.js";
 import { maskKeysInText, parseRetryAfterMs } from "./keyPoolManager.js";
 import { getGeminiApiKeyCandidates } from "./modelAdapters.js";
+import { resolveActiveDecisionModels, SEED_DECISION_MODELS } from "../modelManifestV2.js";
 
 const logger = createApiLogger("googleDecisionsClient");
 
-export const DEFAULT_DECISION_MODELS = [
-	"gemini-decision-2",
-	"gemini-decision-1",
-] as const;
+export const DEFAULT_DECISION_MODELS: readonly string[] = SEED_DECISION_MODELS;
+
+/**
+ * Returns the active Google Decisions API model cascade from `ModelManifestV2`,
+ * falling back to `DEFAULT_DECISION_MODELS` when offline or unconfigured.
+ */
+export function getActiveDecisionModels(): readonly string[] {
+	const models = resolveActiveDecisionModels();
+	return models.length > 0 ? models : DEFAULT_DECISION_MODELS;
+}
 
 export const DECISIONS_COMPLEXITY_UPGRADE_THRESHOLD = 0.78;
 export const DECISIONS_PROMPT_INJECTION_THRESHOLD = 0.85;
@@ -427,7 +434,7 @@ export class GoogleDecisionsClient {
 		const models =
 			options?.models && options.models.length > 0
 				? options.models
-				: DEFAULT_DECISION_MODELS;
+				: getActiveDecisionModels();
 		const textVal = truncateDecisionInputText(inputText);
 		const totalTimeoutMs = Math.min(
 			DECISION_MAX_TIMEOUT_MS,

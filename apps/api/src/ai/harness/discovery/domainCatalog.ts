@@ -1,5 +1,5 @@
 /**
- * domainCatalog.ts — Декларативный реестр всех 18 доменов DENTE CRM для `crm_discover`.
+ * domainCatalog.ts — Декларативный реестр доменов DENTE CRM для `crm_discover`.
  *
  * Архитектурные эталоны (Reuse-First):
  * - `@cloudflare/codemode` (github.com/cloudflare/mcp, Apache-2.0 / MIT) — сведение большой

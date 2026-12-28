@@ -8,10 +8,17 @@ import {
 	type AgentRouterChatMessage,
 	DEFAULT_ANTHROPIC_MODEL,
 	DEFAULT_DEEPSEEK_MODEL,
+	DEFAULT_GIGACHAT_MODEL,
 	DEFAULT_GROQ_MODEL,
+	DEFAULT_OLLAMA_MODEL,
 	DEFAULT_OPENAI_MODEL,
+	DEFAULT_YANDEX_MODEL,
 } from "./router/routerTypes.js";
-import { isGroqModel, resolveDefaultGeminiModel } from "./router/modelAdapters.js";
+import {
+	isCloptimaModel,
+	isGroqModel,
+	resolveDefaultGeminiModel,
+} from "./router/modelAdapters.js";
 import {
 	type GoogleDecisionResultMode,
 	type GoogleDecisionsClient,
@@ -29,59 +36,103 @@ import {
 import {
 	getActiveModelManifestV2,
 	isRecordedModelUnavailable,
-	SEED_MODEL_MANIFEST_V2,
+	type ModelManifestV2,
+	resolveDefaultRfModelFromManifest,
+	resolveModelProviderFromManifest,
 } from "./modelManifestV2.js";
 import {
 	isDirectProviderFallbackAllowed,
 	resolveSealedGatewayBaseUrl,
 } from "./sealedGatewayTransport.js";
 
+export function getActiveSotaSmartCascade(
+	manifest?: ModelManifestV2 | undefined,
+): readonly string[] {
+	return (manifest ?? getActiveModelManifestV2()).slots.clinical_reasoning.models;
+}
+
+export function getActiveSotaFastCascade(
+	manifest?: ModelManifestV2 | undefined,
+): readonly string[] {
+	return (manifest ?? getActiveModelManifestV2()).slots.chairside_fast.models;
+}
+
+function createLiveCascadeView(
+	slotKey: "clinical_reasoning" | "chairside_fast",
+): readonly string[] {
+	const target: readonly string[] = [];
+	return new Proxy(target, {
+		get(_t, prop, receiver) {
+			const live = getActiveModelManifestV2().slots[slotKey].models;
+			const value: unknown = Reflect.get(live, prop, live);
+			if (typeof value === "function") {
+				return value.bind(live);
+			}
+			return value !== undefined ? value : Reflect.get(_t, prop, receiver);
+		},
+		has(_t, prop) {
+			return Reflect.has(getActiveModelManifestV2().slots[slotKey].models, prop);
+		},
+		ownKeys() {
+			return Reflect.ownKeys(getActiveModelManifestV2().slots[slotKey].models);
+		},
+		getOwnPropertyDescriptor(_t, prop) {
+			const live = getActiveModelManifestV2().slots[slotKey].models;
+			const desc = Reflect.getOwnPropertyDescriptor(live, prop);
+			return desc ? { ...desc, configurable: true } : undefined;
+		},
+	});
+}
+
 export const SOTA_SMART_CASCADE: readonly string[] =
-	SEED_MODEL_MANIFEST_V2.slots.clinical_reasoning.models;
+	createLiveCascadeView("clinical_reasoning");
 
 export const SOTA_FAST_CASCADE: readonly string[] =
-	SEED_MODEL_MANIFEST_V2.slots.chairside_fast.models;
+	createLiveCascadeView("chairside_fast");
 
 function inferProviderForCascadeModel(
 	candidate: string,
 	slotProvider?: string | undefined,
+	manifest?: ModelManifestV2 | undefined,
 ): { readonly provider: string; readonly baseUrl?: string | undefined } {
+	const manifestOverride = resolveModelProviderFromManifest(candidate, manifest);
+	if (manifestOverride) {
+		return { provider: manifestOverride };
+	}
+
 	const lower = candidate.toLowerCase();
 	if (isGroqModel(candidate) || lower.includes("gpt-oss")) {
 		// F27/MP-3: no direct third-party endpoint — provider is kept for key-pool
 		// resolution, but the endpoint base URL is decided by the manifest/relay layer.
 		return { provider: "groq" };
 	}
-	if (
-		lower.startsWith("deepseek/")
-	) {
+	if (lower.startsWith("deepseek/")) {
 		// Relay automatically fails over dl_new (2 keys, KV-cache) -> modular (13 keys) for the same model.
 		return { provider: "dl_new" };
 	}
 	if (
 		lower.startsWith("minimaxai/") ||
 		lower.startsWith("zai-org/") ||
-		lower.startsWith("qwen/qwen3.8-")
+		lower.startsWith("qwen/")
 	) {
 		return { provider: "modular" };
 	}
-	if (
-		lower.startsWith("vertex_ai/") ||
-		lower === "gemini-4-argon" ||
-		lower === "gemini-3.7-flash" ||
-		lower === "gemini-3.1-pro-preview" ||
-		lower === "gemini-2.5-flash-image" ||
-		lower.startsWith("gemini-3.5-transcribe")
-	) {
+	if (isCloptimaModel(candidate)) {
 		return { provider: "cloptima" };
 	}
-	if (lower === "deepseek-v4.1-flash" || lower === "deepseek-v4.1-flash-1214") {
+	if (lower.startsWith("deepseek-")) {
 		return { provider: "agentrouter" };
 	}
-	if (lower.startsWith("gpt-")) {
-		return { provider: slotProvider || "agentrouter" };
+	if (lower.startsWith("yandex")) {
+		return { provider: "yandexgpt" };
 	}
-	if (lower.startsWith("claude-")) {
+	if (lower.startsWith("gigachat")) {
+		return { provider: "gigachat" };
+	}
+	if (lower.startsWith("llama")) {
+		return { provider: "groq" };
+	}
+	if (lower.startsWith("gpt-") || lower.startsWith("claude-")) {
 		return { provider: slotProvider || "agentrouter" };
 	}
 	if (lower.startsWith("gemini-") || lower.startsWith("gemma-")) {
@@ -95,6 +146,7 @@ function resolveCascadeModel(
 	cascade: readonly string[],
 	isModelBannedFn?: (m: string) => boolean,
 	slotProvider?: string | undefined,
+	manifest?: ModelManifestV2 | undefined,
 ): { model: string; provider: string; baseUrl?: string; isFallback: boolean } {
 	const checkBanned =
 		isModelBannedFn ?? ((m: string) => agentRouterClient.isModelBanned(m));
@@ -103,7 +155,7 @@ function resolveCascadeModel(
 		const candidate = cascade[i];
 		if (!candidate) continue;
 		if (!checkBanned(candidate)) {
-			const resolved = inferProviderForCascadeModel(candidate, slotProvider);
+			const resolved = inferProviderForCascadeModel(candidate, slotProvider, manifest);
 			return {
 				model: candidate,
 				provider: resolved.provider,
@@ -113,8 +165,8 @@ function resolveCascadeModel(
 		}
 	}
 
-	const fallback = cascade[cascade.length - 1] || "openai/gpt-oss-120b";
-	const resolved = inferProviderForCascadeModel(fallback, slotProvider);
+	const fallback = cascade[cascade.length - 1] || DEFAULT_GROQ_MODEL;
+	const resolved = inferProviderForCascadeModel(fallback, slotProvider, manifest);
 	return {
 		model: fallback,
 		provider: resolved.provider,
@@ -271,13 +323,23 @@ export function routeClinicalTask(params: ClinicalRoutingParams): ClinicalRoutin
 				DEFAULT_DEEPSEEK_MODEL;
 			effectiveBaseUrl = byokBaseUrl || "https://api.deepseek.com/v1";
 		} else if (provider === "yandex" || provider === "yandexgpt") {
-			effectiveModel = byokModel || "yandexgpt";
+			effectiveModel =
+				byokModel ||
+				resolveDefaultRfModelFromManifest("yandexgpt", activeManifest) ||
+				DEFAULT_YANDEX_MODEL;
 			effectiveBaseUrl = byokBaseUrl || "https://llm.api.cloud.yandex.net/foundationModels/v1";
 		} else if (provider === "gigachat") {
-			effectiveModel = byokModel || "GigaChat-Pro";
+			effectiveModel =
+				byokModel ||
+				resolveDefaultRfModelFromManifest("gigachat", activeManifest) ||
+				DEFAULT_GIGACHAT_MODEL;
 			effectiveBaseUrl = byokBaseUrl || "https://gigachat.devices.sberbank.ru/api/v1";
 		} else if (provider === "ollama" || provider === "local_ollama") {
-			effectiveModel = byokModel || process.env.LOCAL_LLM_MODEL?.trim() || "llama3.1:8b";
+			effectiveModel =
+				byokModel ||
+				process.env.LOCAL_LLM_MODEL?.trim() ||
+				resolveDefaultRfModelFromManifest("ollama", activeManifest) ||
+				DEFAULT_OLLAMA_MODEL;
 			effectiveBaseUrl =
 				byokBaseUrl || process.env.LOCAL_LLM_BASE_URL?.trim() || "http://127.0.0.1:11434/v1";
 		} else if (provider === "gemini") {
@@ -315,6 +377,7 @@ export function routeClinicalTask(params: ClinicalRoutingParams): ClinicalRoutin
 			byokProvider && isRfOrLocalAiTarget(byokProvider, byokBaseUrl)
 				? byokProvider.toLowerCase()
 				: undefined;
+		const activeManifest = getActiveModelManifestV2();
 		const rfProvider =
 			params.rfProvider ??
 			byokRfProvider ??
@@ -323,10 +386,16 @@ export function routeClinicalTask(params: ClinicalRoutingParams): ClinicalRoutin
 			params.rfModel ??
 			(byokRfProvider && byokModel ? byokModel : undefined) ??
 			(rfProvider === "ollama" || rfProvider === "local_ollama"
-				? process.env.LOCAL_LLM_MODEL?.trim() || "llama3.1:8b"
+				? process.env.LOCAL_LLM_MODEL?.trim() ||
+					resolveDefaultRfModelFromManifest("ollama", activeManifest) ||
+					DEFAULT_OLLAMA_MODEL
 				: rfProvider === "gigachat"
-					? process.env.GIGACHAT_MODEL?.trim() || "GigaChat-Pro"
-					: process.env.YANDEX_GPT_MODEL?.trim() || "yandexgpt");
+					? process.env.GIGACHAT_MODEL?.trim() ||
+						resolveDefaultRfModelFromManifest("gigachat", activeManifest) ||
+						DEFAULT_GIGACHAT_MODEL
+					: process.env.YANDEX_GPT_MODEL?.trim() ||
+						resolveDefaultRfModelFromManifest("yandexgpt", activeManifest) ||
+						DEFAULT_YANDEX_MODEL);
 		const isLocalRf = rfProvider === "ollama" || rfProvider === "local_ollama";
 		const directRfAllowed = isDirectProviderFallbackAllowed() || Boolean(byokRfProvider);
 		const rfBaseUrl =
@@ -348,7 +417,7 @@ export function routeClinicalTask(params: ClinicalRoutingParams): ClinicalRoutin
 		};
 	}
 
-	// 2. Server-Managed Routing: Task classification (dvachbot/stomchat SOTA cascade)
+	// 2. Server-Managed Routing: Task classification (DENTE dynamic manifest cascade)
 	const lastUserMessage = [...messages].reverse().find((m) => m.role === "user");
 	const text = (lastUserMessage?.content || "").toLowerCase();
 
@@ -364,6 +433,7 @@ export function routeClinicalTask(params: ClinicalRoutingParams): ClinicalRoutin
 			activeManifest.slots.clinical_vision.models,
 			isBannedOrUnavailable,
 			activeManifest.slots.clinical_vision.provider,
+			activeManifest,
 		);
 		return {
 			model: selected.model,
@@ -390,6 +460,7 @@ export function routeClinicalTask(params: ClinicalRoutingParams): ClinicalRoutin
 			activeManifest.slots.clinical_reasoning.models,
 			isBannedOrUnavailable,
 			activeManifest.slots.clinical_reasoning.provider,
+			activeManifest,
 		);
 		return {
 			model: selected.model,
@@ -412,6 +483,7 @@ export function routeClinicalTask(params: ClinicalRoutingParams): ClinicalRoutin
 		activeManifest.slots.chairside_fast.models,
 		isBannedOrUnavailable,
 		activeManifest.slots.chairside_fast.provider,
+		activeManifest,
 	);
 	return {
 		model: selected.model,

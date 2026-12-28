@@ -13,8 +13,8 @@ import type { LlmPrivacyBarrierAudit, LlmPrivacyBarrierLevel } from "@dental/sha
 import { omniLlmGateway } from "../ai/omniGateway.js";
 import type { ChatOptions } from "../ai/omniGatewayTypes.js";
 import {
-	SOTA_FAST_CASCADE,
-	SOTA_SMART_CASCADE,
+	getActiveSotaFastCascade,
+	getActiveSotaSmartCascade,
 	routeClinicalTask,
 } from "../ai/clinicalModelRouter.js";
 import { getActiveAiPrivacyContext } from "../ai/privacy/aiPrivacyFirewall.js";
@@ -114,7 +114,7 @@ function buildModelCascade(tier: "smart" | "fast"): string[] {
 		isModelBanned: (modelId) => agentRouterClient.isModelBanned(modelId),
 	});
 	const baseCascade =
-		tier === "smart" ? SOTA_SMART_CASCADE : SOTA_FAST_CASCADE;
+		tier === "smart" ? getActiveSotaSmartCascade() : getActiveSotaFastCascade();
 
 	const unique = new Set<string>();
 	if (routing.model) unique.add(routing.model);
@@ -123,7 +123,7 @@ function buildModelCascade(tier: "smart" | "fast"): string[] {
 			unique.add(candidate);
 		}
 	}
-	return unique.size > 0 ? [...unique] : [baseCascade[0] ?? "gemini-3.6-flash"];
+	return unique.size > 0 ? [...unique] : baseCascade[0] ? [baseCascade[0]] : [];
 }
 
 /**

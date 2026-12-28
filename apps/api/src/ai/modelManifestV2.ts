@@ -26,6 +26,18 @@ import { AiByokKeyRequiredError } from "./privacy/aiQuotaService.js";
 
 const logger = createApiLogger("modelManifestV2");
 
+export const modelPricingKopecksEntrySchema = z
+	.object({
+		inputPer1M: z.number().finite().nonnegative(),
+		cachedInputPer1M: z.number().finite().nonnegative(),
+		outputPer1M: z.number().finite().nonnegative(),
+	})
+	.strict();
+
+export type ModelPricingKopecksEntry = z.infer<
+	typeof modelPricingKopecksEntrySchema
+>;
+
 export const modelManifestSlotSchema = z
 	.object({
 		models: z.array(z.string().min(1).max(120)).min(1).max(12),
@@ -48,6 +60,11 @@ export const modelManifestV2Schema = z
 		endpoints: z.array(modelEndpointDescriptorSchema).max(16).optional(),
 		llmRoutes: z.array(ModelManifestLlmRouteSchema).max(16).optional(),
 		sttPackages: z.array(SttPackageManifestEntrySchema).max(16).optional(),
+		decisionModels: z.array(z.string().min(1).max(120)).min(1).max(8).optional(),
+		modelProviders: z.record(z.string().min(1).max(160), z.string().min(1).max(64)).optional(),
+		pricingKopecksPer1M: z
+			.record(z.string().min(1).max(160), modelPricingKopecksEntrySchema)
+			.optional(),
 		slots: z
 			.object({
 				chairside_fast: modelManifestSlotSchema,
@@ -67,6 +84,63 @@ export const modelManifestV2Schema = z
 
 export type ModelManifestV2 = z.infer<typeof modelManifestV2Schema>;
 export type ModelManifestSlotKey = keyof ModelManifestV2["slots"];
+
+/**
+ * Canonical server-side seed pricing table in kopecks per 1M tokens.
+ * Live manifests can override or extend any entry via `pricingKopecksPer1M`.
+ */
+export const SEED_MODEL_PRICING_KOPECKS_PER_1M: Readonly<Record<string, ModelPricingKopecksEntry>> =
+	Object.freeze({
+		ollama: { inputPer1M: 0, cachedInputPer1M: 0, outputPer1M: 0 },
+		local_ollama: { inputPer1M: 0, cachedInputPer1M: 0, outputPer1M: 0 },
+		"flash-lite": { inputPer1M: 800, cachedInputPer1M: 80, outputPer1M: 3200 },
+		"deepseek-v4.1-flash-1214": { inputPer1M: 1500, cachedInputPer1M: 30, outputPer1M: 6000 },
+		"deepseek-v4.1-flash": { inputPer1M: 1500, cachedInputPer1M: 30, outputPer1M: 6000 },
+		"deepseek-v4-pro": { inputPer1M: 4000, cachedInputPer1M: 400, outputPer1M: 16000 },
+		"deepseek-v4-flash": { inputPer1M: 1500, cachedInputPer1M: 75, outputPer1M: 6000 },
+		"deepseek-v4": { inputPer1M: 3500, cachedInputPer1M: 350, outputPer1M: 14000 },
+		deepseek: { inputPer1M: 2700, cachedInputPer1M: 270, outputPer1M: 11000 },
+		"gemini-4-argon": { inputPer1M: 2500, cachedInputPer1M: 250, outputPer1M: 10000 },
+		"gemini-4-hydrogen": { inputPer1M: 2000, cachedInputPer1M: 200, outputPer1M: 8000 },
+		"gemini-4-carbon": { inputPer1M: 5000, cachedInputPer1M: 500, outputPer1M: 25000 },
+		"gemini-4-neon": { inputPer1M: 12500, cachedInputPer1M: 1250, outputPer1M: 100000 },
+		"gemini-3.8-flash": { inputPer1M: 2500, cachedInputPer1M: 250, outputPer1M: 10000 },
+		"gemini-3.6-pro": { inputPer1M: 12500, cachedInputPer1M: 1250, outputPer1M: 100000 },
+		"gemini-3.6-flash": { inputPer1M: 2500, cachedInputPer1M: 250, outputPer1M: 10000 },
+		"gemini-3.5-flash": { inputPer1M: 2500, cachedInputPer1M: 250, outputPer1M: 10000 },
+		"gemini-2.5-flash": { inputPer1M: 2000, cachedInputPer1M: 200, outputPer1M: 8000 },
+		"gemini-2.5-pro": { inputPer1M: 12500, cachedInputPer1M: 1250, outputPer1M: 100000 },
+		"claude-5.6-opus": { inputPer1M: 50000, cachedInputPer1M: 5000, outputPer1M: 250000 },
+		"claude-5.6-sonnet": { inputPer1M: 30000, cachedInputPer1M: 3000, outputPer1M: 150000 },
+		"claude-5.5-haiku": { inputPer1M: 8000, cachedInputPer1M: 800, outputPer1M: 40000 },
+		"claude-3-5-sonnet": { inputPer1M: 30000, cachedInputPer1M: 3000, outputPer1M: 150000 },
+		claude: { inputPer1M: 30000, cachedInputPer1M: 3000, outputPer1M: 150000 },
+		"gpt-6-mini": { inputPer1M: 4000, cachedInputPer1M: 400, outputPer1M: 16000 },
+		"gpt-6": { inputPer1M: 30000, cachedInputPer1M: 3000, outputPer1M: 150000 },
+		"gpt-5": { inputPer1M: 25000, cachedInputPer1M: 2500, outputPer1M: 125000 },
+		o1: { inputPer1M: 150000, cachedInputPer1M: 75000, outputPer1M: 600000 },
+		o3: { inputPer1M: 100000, cachedInputPer1M: 25000, outputPer1M: 400000 },
+		o4: { inputPer1M: 15000, cachedInputPer1M: 3750, outputPer1M: 60000 },
+		"gpt-4o-mini": { inputPer1M: 1500, cachedInputPer1M: 750, outputPer1M: 6000 },
+		"gpt-4o": { inputPer1M: 25000, cachedInputPer1M: 12500, outputPer1M: 100000 },
+		"qwen4-max": { inputPer1M: 6000, cachedInputPer1M: 600, outputPer1M: 24000 },
+		"qwen3.8-27b": { inputPer1M: 1200, cachedInputPer1M: 120, outputPer1M: 4800 },
+		"qwen3.8-flash": { inputPer1M: 1000, cachedInputPer1M: 100, outputPer1M: 4000 },
+		"qwen3.7-plus": { inputPer1M: 3000, cachedInputPer1M: 300, outputPer1M: 12000 },
+		"glm-5.3": { inputPer1M: 2000, cachedInputPer1M: 200, outputPer1M: 8000 },
+		"minimax-m3.1-flash": { inputPer1M: 1200, cachedInputPer1M: 120, outputPer1M: 4800 },
+		qwen: { inputPer1M: 1000, cachedInputPer1M: 100, outputPer1M: 3000 },
+		llama: { inputPer1M: 1000, cachedInputPer1M: 200, outputPer1M: 3000 },
+		"gigachat-2": { inputPer1M: 10000, cachedInputPer1M: 2000, outputPer1M: 10000 },
+		gigachat: { inputPer1M: 10000, cachedInputPer1M: 2000, outputPer1M: 10000 },
+		"yandexgpt-5": { inputPer1M: 12000, cachedInputPer1M: 2400, outputPer1M: 12000 },
+		yandex: { inputPer1M: 12000, cachedInputPer1M: 2400, outputPer1M: 12000 },
+	});
+
+export const SEED_DECISION_MODELS: readonly string[] = Object.freeze([
+	"gemini-decision-2",
+	"gemini-decision-1",
+]);
 
 export const SEED_MODEL_MANIFEST_V2: ModelManifestV2 = Object.freeze({
 	manifestVersion: 2,
@@ -93,6 +167,8 @@ export const SEED_MODEL_MANIFEST_V2: ModelManifestV2 = Object.freeze({
 		},
 	],
 	sttPackages: [...DEFAULT_STT_PACKAGES_2026],
+	decisionModels: [...SEED_DECISION_MODELS],
+	pricingKopecksPer1M: SEED_MODEL_PRICING_KOPECKS_PER_1M,
 	slots: {
 		chairside_fast: {
 			models: [
@@ -681,6 +757,82 @@ export function resolveActiveBatchSttModel(
 		(m) => !LIVE_STT_MODEL_ID_RE.test(m),
 	);
 	return seedBatch ?? "gemini-transcribe-1";
+}
+
+/**
+ * Resolves the active Google Decisions API model cascade from `ModelManifestV2.decisionModels`,
+ * falling back to `SEED_DECISION_MODELS` when omitted by older signed manifests.
+ */
+export function resolveActiveDecisionModels(
+	manifest?: ModelManifestV2 | undefined,
+): readonly string[] {
+	const active = manifest ?? getActiveModelManifestV2();
+	const configured = active.decisionModels?.filter((m) => m.trim().length > 0);
+	if (configured && configured.length > 0) {
+		return configured;
+	}
+	return SEED_MODEL_MANIFEST_V2.decisionModels ?? SEED_DECISION_MODELS;
+}
+
+/**
+ * Resolves an explicit provider override declared in `ModelManifestV2.modelProviders`.
+ * Checks exact lowercase match first, then vendor-stripped suffix after `/`.
+ */
+export function resolveModelProviderFromManifest(
+	modelId: string,
+	manifest?: ModelManifestV2 | undefined,
+): string | null {
+	const active = manifest ?? getActiveModelManifestV2();
+	const table = active.modelProviders;
+	if (!table) return null;
+	const lower = modelId.trim().toLowerCase();
+	if (!lower) return null;
+	const stripped = lower.includes("/") ? (lower.split("/").pop() ?? lower) : lower;
+	for (const [key, provider] of Object.entries(table)) {
+		const normKey = key.trim().toLowerCase();
+		const normProvider = provider.trim().toLowerCase();
+		if (normKey && normProvider && (normKey === lower || normKey === stripped)) {
+			return normProvider;
+		}
+	}
+	return null;
+}
+
+/**
+ * Resolves a default RF/local model ID for a given provider from the active manifest RF slots.
+ */
+export function resolveDefaultRfModelFromManifest(
+	provider: string,
+	manifest?: ModelManifestV2 | undefined,
+): string | null {
+	const active = manifest ?? getActiveModelManifestV2();
+	const normProv = provider.trim().toLowerCase();
+	const slots = [active.slots.rf_chairside_fast, active.slots.rf_clinical_vision];
+	for (const slot of slots) {
+		if (!slot) continue;
+		const deprecated = new Set(slot.deprecatedModels ?? []);
+		for (const candidate of slot.models) {
+			if (deprecated.has(candidate)) continue;
+			const lower = candidate.toLowerCase();
+			if (
+				(normProv === "yandex" || normProv === "yandexgpt") &&
+				lower.includes("yandex")
+			) {
+				return candidate;
+			}
+			if (normProv === "gigachat" && lower.includes("gigachat")) {
+				return candidate;
+			}
+			if (
+				(normProv === "ollama" || normProv === "local_ollama") &&
+				!lower.includes("yandex") &&
+				!lower.includes("gigachat")
+			) {
+				return candidate;
+			}
+		}
+	}
+	return null;
 }
 
 export function resetModelManifestV2Cache(): void {

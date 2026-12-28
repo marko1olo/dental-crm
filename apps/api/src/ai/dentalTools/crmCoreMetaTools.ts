@@ -1,6 +1,6 @@
 /**
  * crmCoreMetaTools.ts — Живые обработчики мета-инструментов Harness v2:
- * - `crm_discover`: Okapi BM25 поиск операций по 18 доменам CRM с RBAC и `solo_doctor` фильтрацией.
+ * - `crm_discover`: Okapi BM25 поиск операций по доменам CRM с RBAC и `solo_doctor` фильтрацией.
  * - `crm_call`: защищённый вызов найденной операции с проверкой RBAC, `TAINT_LOCK` и `HARD_LOCK`.
  * - `mcp_gateway`: единый компактный шлюз к MCP-серверам клиники (catalog/search/inspect/call/read_resource/get_prompt).
  * - `mobile_ops`: честный мост действий Capacitor для Android (`MOBILE_ONLY` вне Android).

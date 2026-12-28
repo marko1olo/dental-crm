@@ -119,6 +119,7 @@ export {
 	parseFiniteUnitScore,
 	truncateDecisionInputText,
 	DEFAULT_DECISION_MODELS,
+	getActiveDecisionModels,
 	DEFAULT_GOOGLE_DECISIONS_ENDPOINT,
 	DECISION_MAX_INPUT_CHARS,
 	DECISION_MAX_TIMEOUT_MS,

@@ -1,5 +1,5 @@
 /**
- * bm25ToolDiscovery.ts — Лёгкий zero-dep Okapi BM25 поиск по 18 доменам CRM.
+ * bm25ToolDiscovery.ts — Лёгкий zero-dep Okapi BM25 поиск по доменам CRM.
  *
  * Архитектурные эталоны (Reuse-First):
  * - Okapi BM25 (`k1 = 1.2`, `b = 0.75`) — классическая формула Robertson & Zaragoza (2009).
@@ -703,7 +703,7 @@ const DEFAULT_EXAMPLE_BY_FIELD: Readonly<Record<string, string>> = {
 	diagnosis: '"K02.1"',
 	treatment: '"Пломбирование"',
 	workType: '"Коронка диоксид циркония"',
-	brand: '"Straumann"',
+	brand: '"Стандарт"',
 	slug: '"clinic_protocol"',
 	bodyMd: '"# Правило"',
 	instructionMd: '"# Инструкция навыка\\nПорядок действий клиники."',

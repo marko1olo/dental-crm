@@ -16,8 +16,12 @@ import {
 	DEFAULT_DEEPSEEK_MODEL,
 	DEFAULT_GEMINI_BASE_URL,
 	DEFAULT_GEMINI_MODEL,
+	DEFAULT_GIGACHAT_MODEL,
 	DEFAULT_GROQ_MODEL,
+	DEFAULT_OLLAMA_MODEL,
 	DEFAULT_OPENAI_MODEL,
+	DEFAULT_OPENROUTER_MODEL,
+	DEFAULT_YANDEX_MODEL,
 	GEMMA4_MAX_INPUT_TOKENS,
 	GEMMA4_MIN_HEADROOM,
 	GEMMA4_TPM_CAP,
@@ -38,7 +42,11 @@ import {
 	resolveYandexModelUri,
 } from "./rfProviderAdapters.js";
 import { isForbiddenPrivateIp } from "../../services/telephony/telephonySecurity.js";
-import { getActiveModelManifestV2, type ModelManifestV2 } from "../modelManifestV2.js";
+import {
+	getActiveModelManifestV2,
+	resolveDefaultRfModelFromManifest,
+	type ModelManifestV2,
+} from "../modelManifestV2.js";
 import { createApiLogger, safeLogError } from "../../observability/logger.js";
 import { namedDevelopmentModeActive } from "../../security/bypass.js";
 
@@ -546,7 +554,10 @@ export async function validateUniversalApiKeyLive(
 	const rfKind = normalizeRfOrLocalChatProvider(prov, targetModel, customBaseUrl);
 	if (rfKind === "yandexgpt") {
 		const endpoint = resolveYandexGptEndpoint(customBaseUrl);
-		const model = targetModel || "yandexgpt/latest";
+		const model =
+			targetModel ||
+			resolveDefaultRfModelFromManifest("yandexgpt") ||
+			DEFAULT_YANDEX_MODEL;
 		const folderId = process.env.YANDEX_FOLDER_ID?.trim() || null;
 		const modelUri = resolveYandexModelUri(model, folderId);
 		const isBearer = effectiveKey.startsWith("t1.") || effectiveKey.startsWith("y0_");
@@ -582,7 +593,10 @@ export async function validateUniversalApiKeyLive(
 
 	if (rfKind === "gigachat") {
 		const endpoint = resolveGigaChatEndpoint(customBaseUrl);
-		const model = targetModel || "GigaChat-Pro";
+		const model =
+			targetModel ||
+			resolveDefaultRfModelFromManifest("gigachat") ||
+			DEFAULT_GIGACHAT_MODEL;
 		try {
 			const token = await resolveGigaChatAccessToken(
 				effectiveKey,
@@ -611,7 +625,11 @@ export async function validateUniversalApiKeyLive(
 
 	if (rfKind === "ollama") {
 		const { url, isNativeApiChat } = resolveOllamaEndpoint(customBaseUrl);
-		const model = targetModel || process.env.LOCAL_LLM_MODEL?.trim() || "llama3.1:8b";
+		const model =
+			targetModel ||
+			process.env.LOCAL_LLM_MODEL?.trim() ||
+			resolveDefaultRfModelFromManifest("ollama") ||
+			DEFAULT_OLLAMA_MODEL;
 		try {
 			const response = await fetchFn(url, {
 				method: "POST",
@@ -731,7 +749,7 @@ export async function validateUniversalApiKeyLive(
 		(prov === "deepseek"
 			? DEFAULT_DEEPSEEK_MODEL
 			: prov === "openrouter"
-				? "qwen/qwen3.5-flash"
+				? DEFAULT_OPENROUTER_MODEL
 				: prov === "groq"
 					? DEFAULT_GROQ_MODEL
 					: DEFAULT_OPENAI_MODEL);

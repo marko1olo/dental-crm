@@ -36,7 +36,7 @@ import { treatmentRecordTool } from "./treatmentRecordTool.js";
 import { updateToothStatusTool } from "./updateToothStatusTool.js";
 
 /**
- * Полный список инструментов взаимодействия с базой данных CRM (26 инструментов).
+ * Полный список инструментов взаимодействия с базой данных CRM.
  */
 export const databaseToolsRegistry: readonly AnyDentalToolEntry[] = [
 	getPatientEmrTool,
