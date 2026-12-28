@@ -545,6 +545,20 @@ describe("Batch 3 — Clinical & Lab defineTenantMutation spec.onHandlerError ro
 		assert.equal(ticketOk.statusCode, 201, ticketOk.body);
 
 		const reclKey = crypto.randomUUID();
+		const reclMissingPatientKey = crypto.randomUUID();
+		const reclMissingPatient = await app.inject({
+			method: "POST",
+			url: `/api/patients/${MISSING_ID}/reclamations`,
+			headers: headers(ownerToken, reclMissingPatientKey),
+			payload: {
+				complicationDetails: "Проверка несуществующего пациента",
+				doctorId: DOCTOR_ID,
+			},
+		});
+		assert.equal(reclMissingPatient.statusCode, 404, reclMissingPatient.body);
+		assert.equal(reclMissingPatient.json().error, "PatientNotFound");
+		assert.equal(await countIdempotencyKeyRows(reclMissingPatientKey), 0);
+
 		const reclFail = await app.inject({
 			method: "POST",
 			url: `/api/patients/${PATIENT_RECL_ID}/reclamations`,
@@ -554,7 +568,9 @@ describe("Batch 3 — Clinical & Lab defineTenantMutation spec.onHandlerError ro
 				doctorId: MISSING_ID,
 			},
 		});
-		assert.equal(reclFail.statusCode, 500, reclFail.body);
+		assert.equal(reclFail.statusCode, 404, reclFail.body);
+		assert.equal(reclFail.json().error, "DoctorNotFound");
+		assert.match(String(reclFail.json().message ?? ""), /врач/i);
 		assert.equal(await countIdempotencyKeyRows(reclKey), 0);
 
 		const reclOk = await app.inject({

@@ -2,6 +2,7 @@ import { and, eq } from "drizzle-orm";
 import type { FastifyInstance } from "fastify";
 import { defineTenantMutation, defineTenantQuery } from "../../core/routeFactories.js";
 import { getPatientByIdFromDb } from "../../db/patientsQuery.js";
+import { PatientReclamationReferenceError } from "../../db/patientReclamationsQuery.js";
 import { warrantyCertificates } from "../../db/schema.js";
 import { evaluateClinicalAccess } from "../../security/medicalSecrecyWarden.js";
 import { MEDLEGAL_PERMISSIONS } from "../medlegal/medlegalRbac.js";
@@ -82,6 +83,16 @@ export function registerPatientReclamationRoutes(app: FastifyInstance) {
 		permission: MEDLEGAL_PERMISSIONS.reclamationAdminAction,
 		idempotency: "optional_header",
 		authOptions: PATIENT_CLINIC_AUTH_OPTIONS,
+		onHandlerError: async (err, reply) => {
+			if (err instanceof PatientReclamationReferenceError) {
+				await reply.code(err.statusCode).send({
+					error: err.errorCode,
+					message: err.message,
+				});
+				return true;
+			}
+			return false;
+		},
 		handler: async ({ principal, organizationId: orgId, tx, req, reply }) => {
 			const patientId = readPatientRouteParam(req.params, "patientId");
 			if (!patientId || !PATIENT_ID_UUID_PATTERN.test(patientId.trim())) {
@@ -161,7 +172,10 @@ export function registerPatientReclamationRoutes(app: FastifyInstance) {
 			);
 			const patient = await getPatientByIdFromDb(orgId, patientId.trim(), tx);
 			if (!patient) {
-				return sendPatientNotFound(reply);
+				throw new PatientReclamationReferenceError(
+					"PatientNotFound",
+					"Пациент не найден. Обновите список пациентов и выберите актуальную карту.",
+				);
 			}
 
 			let effectiveDetails = details;

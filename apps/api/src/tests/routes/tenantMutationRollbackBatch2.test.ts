@@ -6,6 +6,7 @@ import { and, eq } from "drizzle-orm";
 import type { FastifyInstance } from "fastify";
 import { withTenantReadCtx, withTenantWriteCtx } from "../../db/rls.js";
 import {
+	accountingPeriods,
 	cashBoxShifts,
 	cashBoxes,
 	clinics,
@@ -18,6 +19,7 @@ import {
 	patients,
 	payments,
 	serviceCatalogItems,
+	treatmentPlans,
 	users,
 } from "../../db/schema.js";
 import { clearInMemoryIdempotencyCache } from "../../plugins/idempotencyModules/idempotencyStorageEngine.js";
@@ -33,6 +35,10 @@ import { registerDmsAndCorporateRoutes } from "../../routes/v3b4/dmsAndCorporate
 import { registerFinancialArmorRoutes } from "../../routes/v3b6/financialArmorRoutes.js";
 import { registerFraudAuditRoutes } from "../../routes/v3b6/fraudAuditRoutes.js";
 import { issueStaffSession } from "../../security/staffSessionService.js";
+import {
+	AbonementDomainError,
+	redeemPatientAbonementUnit,
+} from "../../services/loyalty/abonementService.js";
 import { wsBroker } from "../../services/websocketBroker.js";
 import {
 	fixtureUuid,
@@ -52,11 +58,18 @@ const LATE_PATIENT_ID = fixtureUuid(NS, 41);
 const MISSING_PLAN_ID = fixtureUuid(NS, 50);
 const MISSING_CLINIC_ID = fixtureUuid(NS, 51);
 const MISSING_FAMILY_ID = fixtureUuid(NS, 52);
+const MISSING_SHIFT_ID = fixtureUuid(NS, 53);
+const MISSING_ALERT_ID = fixtureUuid(NS, 54);
+const MISSING_RECON_ID = fixtureUuid(NS, 55);
+const MISSING_ITEM_ID = fixtureUuid(NS, 56);
+const MISSING_PATIENT_ID = fixtureUuid(NS, 57);
+const MISSING_CASHBOX_ID = fixtureUuid(NS, 58);
 const FAMILY_GROUP_ID = fixtureUuid(NS, 60);
 const SERVICE_ID = fixtureUuid(NS, 61);
 const CASHBOX_ID = fixtureUuid(NS, 70);
 const SHIFT_ID = fixtureUuid(NS, 71);
 const ABONEMENT_EXPIRED_ID = fixtureUuid(NS, 80);
+const PLAN_ID = fixtureUuid(NS, 81);
 
 function headers(token: string, idempotencyKey?: string): Record<string, string> {
 	return {
@@ -178,6 +191,24 @@ describe("Batch 2 — defineTenantMutation spec.onHandlerError rollback & idempo
 				status: "open",
 				startBalanceKopecks: 500_000n,
 			});
+			await tx.insert(accountingPeriods).values({
+				organizationId: ORG_ID,
+				periodMonth: "2026-01",
+				startDate: "2026-01-01",
+				endDate: "2026-01-31",
+				status: "closed",
+			});
+			await tx.insert(treatmentPlans).values({
+				id: PLAN_ID,
+				organizationId: ORG_ID,
+				patientId: PATIENT_ID,
+				name: "План проверки идемпотентности",
+				status: "Approved",
+				totalPrice: "5000.00",
+				totalPriceKopecks: 500_000n,
+				discountMode: "none",
+				version: 1,
+			});
 			await tx.insert(patientAbonements).values({
 				id: ABONEMENT_EXPIRED_ID,
 				organizationId: ORG_ID,
@@ -296,7 +327,41 @@ describe("Batch 2 — defineTenantMutation spec.onHandlerError rollback & idempo
 		assert.equal(contractsAfterRetry.length, 1);
 	});
 
-	it("2. POST /api/loyalty/abonements/:id/redeem rolls back UPDATE status='expired' on AbonementExpired (409) with 0 usages & 0 idempotency_keys and allows replay with same Idempotency-Key", async () => {
+	it("2. POST /api/loyalty/abonements/:id/redeem performs 0 UPDATE calls on AbonementExpired (409), keeps 0 usages & 0 idempotency_keys, and allows replay with same Idempotency-Key", async () => {
+		let updateCalls = 0;
+		await withTenantWriteCtx(ORG_ID, async (tx) => {
+			const spiedTx = new Proxy(tx, {
+				get(target, prop, receiver) {
+					if (prop === "update") {
+						updateCalls += 1;
+					}
+					return Reflect.get(target, prop, receiver);
+				},
+			});
+			await assert.rejects(
+				() =>
+					redeemPatientAbonementUnit(
+						ORG_ID,
+						ABONEMENT_EXPIRED_ID,
+						{
+							redeemingClinicId: CLINIC_ID,
+							doctorUserId: DOCTOR_ID,
+							unitsToDeduct: 1,
+						},
+						spiedTx,
+					),
+				(err: unknown) =>
+					err instanceof AbonementDomainError &&
+					err.statusCode === 409 &&
+					err.code === "AbonementExpired",
+			);
+		});
+		assert.equal(
+			updateCalls,
+			0,
+			"redeemPatientAbonementUnit MUST NOT execute redundant UPDATE before throwing AbonementExpired",
+		);
+
 		const idemKey = crypto.randomUUID();
 		const res = await app.inject({
 			method: "POST",
@@ -536,5 +601,197 @@ describe("Batch 2 — defineTenantMutation spec.onHandlerError rollback & idempo
 				.where(eq(payments.organizationId, ORG_ID)),
 		);
 		assert.equal(paymentRows.length, 0);
+	});
+
+	it("6. Pre-write 400/404 in financialArmor, fraudAudit, and planPriceFreeze keep idempotency_keys=0 and allow replay with the exact same Idempotency-Key", async () => {
+		// 6a. financialArmor: adjustment-notes pre-write 404 CashBoxNotFound inside handler -> same key replay 201
+		const adjKey = crypto.randomUUID();
+		const adjFail = await app.inject({
+			method: "POST",
+			url: "/api/accounting/adjustment-notes",
+			headers: headers(ownerToken, adjKey),
+			payload: {
+				noteKind: "credit_note",
+				targetClosedPeriodYm: "2026-01",
+				postingOpenPeriodYm: "2026-02",
+				referenceEntityType: "invoice",
+				referenceEntityId: PLAN_ID,
+				signedDeltaKopecks: -5_000,
+				reason: "Отсутствующая касса для проверки",
+				cashBoxId: MISSING_CASHBOX_ID,
+			},
+		});
+		assert.equal(adjFail.statusCode, 404, adjFail.body);
+		assert.equal(adjFail.json().error, "CashBoxNotFound");
+		assert.equal(await countIdempotencyKeyRows(adjKey), 0);
+
+		const adjOk = await app.inject({
+			method: "POST",
+			url: "/api/accounting/adjustment-notes",
+			headers: headers(ownerToken, adjKey),
+			payload: {
+				noteKind: "credit_note",
+				targetClosedPeriodYm: "2026-01",
+				postingOpenPeriodYm: "2026-02",
+				referenceEntityType: "invoice",
+				referenceEntityId: PLAN_ID,
+				signedDeltaKopecks: -5_000,
+				reason: "Исправленная касса",
+				cashBoxId: CASHBOX_ID,
+			},
+		});
+		assert.equal(adjOk.statusCode, 201, adjOk.body);
+
+		// 6b. financialArmor: handover-discrepancy 404 -> 400 -> same key replay 201
+		const handoverKey = crypto.randomUUID();
+		const handover404 = await app.inject({
+			method: "POST",
+			url: `/api/cashbox/shifts/${MISSING_SHIFT_ID}/handover-discrepancy`,
+			headers: headers(ownerToken, handoverKey),
+			payload: {
+				countedCashKopecks: 495_000,
+				expectedCashKopecks: 500_000,
+				resolutionMode: "pending_review",
+			},
+		});
+		assert.equal(handover404.statusCode, 404, handover404.body);
+		assert.equal(handover404.json().error, "ShiftNotFound");
+		assert.equal(await countIdempotencyKeyRows(handoverKey), 0);
+
+		const handover400 = await app.inject({
+			method: "POST",
+			url: `/api/cashbox/shifts/${SHIFT_ID}/handover-discrepancy`,
+			headers: headers(ownerToken, handoverKey),
+			payload: {
+				countedCashKopecks: 500_000,
+				expectedCashKopecks: 500_000,
+				resolutionMode: "pending_review",
+			},
+		});
+		assert.equal(handover400.statusCode, 400, handover400.body);
+		assert.equal(handover400.json().error, "ZeroHandoverDiscrepancy");
+		assert.equal(await countIdempotencyKeyRows(handoverKey), 0);
+
+		const handoverOk = await app.inject({
+			method: "POST",
+			url: `/api/cashbox/shifts/${SHIFT_ID}/handover-discrepancy`,
+			headers: headers(ownerToken, handoverKey),
+			payload: {
+				countedCashKopecks: 495_000,
+				expectedCashKopecks: 500_000,
+				resolutionMode: "pending_review",
+			},
+		});
+		assert.equal(handoverOk.statusCode, 201, handoverOk.body);
+
+		// 6c. financialArmor: acquiring item resolve 404 keeps idempotency_keys=0
+		const resolveAcqKey = crypto.randomUUID();
+		const resolveAcq404 = await app.inject({
+			method: "PATCH",
+			url: `/api/cashbox/acquiring-reconciliations/${MISSING_RECON_ID}/items/${MISSING_ITEM_ID}/resolve`,
+			headers: headers(ownerToken, resolveAcqKey),
+			payload: {
+				resolvedStatus: "resolved",
+				resolutionNote: "Проверка отсутствующей сверки",
+			},
+		});
+		assert.equal(resolveAcq404.statusCode, 404, resolveAcq404.body);
+		assert.equal(resolveAcq404.json().error, "AcquiringReconciliationNotFound");
+		assert.equal(await countIdempotencyKeyRows(resolveAcqKey), 0);
+
+		// 6d. fraudAudit: alert resolve 404 keeps idempotency_keys=0
+		const fraudResolveKey = crypto.randomUUID();
+		const fraudResolve404 = await app.inject({
+			method: "PATCH",
+			url: `/api/analytics/fraud-audit/alerts/${MISSING_ALERT_ID}/resolve`,
+			headers: headers(ownerToken, fraudResolveKey),
+			payload: {
+				status: "resolved",
+				resolutionNote: "Проверка отсутствующего сигнала",
+			},
+		});
+		assert.equal(fraudResolve404.statusCode, 404, fraudResolve404.body);
+		assert.equal(fraudResolve404.json().error, "AnomalyAlertNotFound");
+		assert.equal(await countIdempotencyKeyRows(fraudResolveKey), 0);
+
+		// 6e. planPriceFreeze: pre-write 400 (bad UUID), 400 (bad body), 404 (missing patient) -> same key replay 201
+		const freezeKey = crypto.randomUUID();
+		const freezeBadUuid = await app.inject({
+			method: "POST",
+			url: `/api/patients/${PATIENT_ID}/treatment-plans/not-a-uuid/price-freeze`,
+			headers: headers(doctorToken, freezeKey),
+			payload: { policyKind: "standard_30_days" },
+		});
+		assert.equal(freezeBadUuid.statusCode, 400, freezeBadUuid.body);
+		assert.equal(freezeBadUuid.json().error, "InvalidRequestParameters");
+		assert.equal(await countIdempotencyKeyRows(freezeKey), 0);
+
+		const freezeBadBody = await app.inject({
+			method: "POST",
+			url: `/api/patients/${PATIENT_ID}/treatment-plans/${PLAN_ID}/price-freeze`,
+			headers: headers(doctorToken, freezeKey),
+			payload: { customValidityDays: -5 },
+		});
+		assert.equal(freezeBadBody.statusCode, 400, freezeBadBody.body);
+		assert.equal(freezeBadBody.json().error, "ValidationError");
+		assert.equal(await countIdempotencyKeyRows(freezeKey), 0);
+
+		const freezeMissingPatient = await app.inject({
+			method: "POST",
+			url: `/api/patients/${MISSING_PATIENT_ID}/treatment-plans/${PLAN_ID}/price-freeze`,
+			headers: headers(doctorToken, freezeKey),
+			payload: { policyKind: "standard_30_days" },
+		});
+		assert.equal(freezeMissingPatient.statusCode, 404, freezeMissingPatient.body);
+		assert.equal(freezeMissingPatient.json().error, "PatientNotFound");
+		assert.equal(await countIdempotencyKeyRows(freezeKey), 0);
+
+		const freezeOk = await app.inject({
+			method: "POST",
+			url: `/api/patients/${PATIENT_ID}/treatment-plans/${PLAN_ID}/price-freeze`,
+			headers: headers(doctorToken, freezeKey),
+			payload: { policyKind: "standard_30_days" },
+		});
+		assert.equal(freezeOk.statusCode, 201, freezeOk.body);
+
+		// 6f. planPriceFreeze discount-mode: pre-write 400 (bad UUID), 400 (bad body), 404 (missing patient) -> same key replay 200
+		const discountKey = crypto.randomUUID();
+		const discBadUuid = await app.inject({
+			method: "POST",
+			url: `/api/patients/${PATIENT_ID}/treatment-plans/not-a-uuid/discount-mode`,
+			headers: headers(doctorToken, discountKey),
+			payload: { discountMode: "none" },
+		});
+		assert.equal(discBadUuid.statusCode, 400, discBadUuid.body);
+		assert.equal(discBadUuid.json().error, "InvalidRequestParameters");
+		assert.equal(await countIdempotencyKeyRows(discountKey), 0);
+
+		const discBadBody = await app.inject({
+			method: "POST",
+			url: `/api/patients/${PATIENT_ID}/treatment-plans/${PLAN_ID}/discount-mode`,
+			headers: headers(doctorToken, discountKey),
+			payload: { discountMode: "bogus" },
+		});
+		assert.equal(discBadBody.statusCode, 400, discBadBody.body);
+		assert.equal(discBadBody.json().error, "InvalidDiscountMode");
+		assert.equal(await countIdempotencyKeyRows(discountKey), 0);
+
+		const discMissingPatient = await app.inject({
+			method: "POST",
+			url: `/api/patients/${MISSING_PATIENT_ID}/treatment-plans/${PLAN_ID}/discount-mode`,
+			headers: headers(doctorToken, discountKey),
+			payload: { discountMode: "none" },
+		});
+		assert.equal(discMissingPatient.statusCode, 404, discMissingPatient.body);
+		assert.equal(discMissingPatient.json().error, "PatientNotFound");
+		assert.equal(await countIdempotencyKeyRows(discountKey), 0);
+
+		const discOk = await app.inject({
+			method: "POST",
+			url: `/api/patients/${PATIENT_ID}/treatment-plans/${PLAN_ID}/discount-mode`,
+			headers: headers(doctorToken, discountKey),
+			payload: { discountMode: "none" },
+		});
+		assert.equal(discOk.statusCode, 200, discOk.body);
 	});
 });

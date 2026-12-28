@@ -185,15 +185,6 @@ export async function redeemPatientAbonementUnit(
 		if (abonement.expiresAt) {
 			const clinicTz = resolveValidIanaTimeZone(await clinicTimeZone(orgId, tx));
 			if (isExpiredInClinicTimeZone(abonement.expiresAt, clinicTz, asOfDate)) {
-				await tx
-					.update(patientAbonements)
-					.set({ status: "expired", updatedAt: asOfDate })
-					.where(
-						and(
-							eq(patientAbonements.id, abonement.id),
-							eq(patientAbonements.organizationId, orgId),
-						),
-					);
 				throw new AbonementDomainError(409, "AbonementExpired", "Срок действия абонемента истёк");
 			}
 		}

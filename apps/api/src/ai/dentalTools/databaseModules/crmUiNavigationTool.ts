@@ -5,9 +5,11 @@
  * живое состояние интерфейса (React / Zustand / clinicEventBus) без F5.
  */
 
+import { isValidUuid } from "@dental/shared";
 import { and, eq, ilike, or } from "drizzle-orm";
 import { z } from "zod";
 import { patients } from "../../../db/schema.js";
+import { escapeLikePattern } from "../../../lib/sqlLike.js";
 import {
 	createOpenAIToolDefinition,
 	type DentalToolContext,
@@ -241,7 +243,7 @@ export async function handleNavigateCrmUi(
 	let resolvedPatientName: string | undefined;
 
 	if (!resolvedPatientId && args.patientQuery?.trim()) {
-		const q = `%${args.patientQuery.trim()}%`;
+		const q = `%${escapeLikePattern(args.patientQuery.trim())}%`;
 		const found = await withToolTenantDb(
 			context,
 			async (tx) => {
@@ -273,6 +275,14 @@ export async function handleNavigateCrmUi(
 			resolvedPatientName = first.fullName;
 		}
 	} else if (resolvedPatientId) {
+		const patientIdToLookup = resolvedPatientId;
+		if (!isValidUuid(patientIdToLookup)) {
+			return {
+				success: false,
+				uiAction: "navigate_crm_ui",
+				message: "Указан неверный идентификатор пациента. Найдите пациента по ФИО или телефону.",
+			};
+		}
 		const found = await withToolTenantDb(
 			context,
 			async (tx) => {
@@ -282,7 +292,7 @@ export async function handleNavigateCrmUi(
 					.where(
 						and(
 							eq(patients.organizationId, context.organizationId),
-							eq(patients.id, resolvedPatientId ?? ""),
+							eq(patients.id, patientIdToLookup),
 						),
 					)
 					.limit(1);

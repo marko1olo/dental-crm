@@ -22,6 +22,23 @@ const PRICE_FREEZE_AUTH = {
 	allowClinicTokenWithoutStaff: true,
 } as const;
 
+class PlanPriceFreezeHttpError extends Error {
+	readonly statusCode: number;
+	readonly payload: Record<string, unknown>;
+
+	constructor(statusCode: number, payload: Record<string, unknown>) {
+		const rawMsg = payload.message;
+		super(
+			typeof rawMsg === "string"
+				? rawMsg
+				: String(payload.error ?? "PlanPriceFreezeError"),
+		);
+		this.name = "PlanPriceFreezeHttpError";
+		this.statusCode = statusCode;
+		this.payload = payload;
+	}
+}
+
 function readHttpError(err: unknown): { statusCode?: number; message?: string } {
 	if (typeof err !== "object" || err === null) return {};
 	const statusCode = Reflect.get(err, "statusCode");
@@ -100,6 +117,10 @@ export function registerPlanPriceFreezeRoutes(app: FastifyInstance): void {
 			authOptions: PRICE_FREEZE_AUTH,
 			idempotency: "optional_header",
 			onHandlerError: async (err, reply) => {
+				if (err instanceof PlanPriceFreezeHttpError) {
+					await reply.code(err.statusCode).send(err.payload);
+					return true;
+				}
 				const httpErr = readHttpError(err);
 				if (
 					typeof httpErr.statusCode === "number" &&
@@ -133,12 +154,14 @@ export function registerPlanPriceFreezeRoutes(app: FastifyInstance): void {
 				const patientId = readParam(request.params, "patientId");
 				const planId = readParam(request.params, "planId");
 				if (!UUID_SHAPE.test(patientId) || !UUID_SHAPE.test(planId)) {
-					return reply.code(400).send({ error: "InvalidRequestParameters" });
+					throw new PlanPriceFreezeHttpError(400, {
+						error: "InvalidRequestParameters",
+					});
 				}
 
 				const parsedBody = priceFreezeBodySchema.safeParse(request.body ?? {});
 				if (!parsedBody.success) {
-					return reply.code(400).send({
+					throw new PlanPriceFreezeHttpError(400, {
 						error: "ValidationError",
 						message: "Некорректные параметры закрепления цен.",
 						details: parsedBody.error.issues,
@@ -148,7 +171,9 @@ export function registerPlanPriceFreezeRoutes(app: FastifyInstance): void {
 				const actorUserId = principal?.userId ?? undefined;
 
 				if (!(await ensurePatientInOrganization(patientId, organizationId, tx))) {
-					return reply.code(404).send({ error: "PatientNotFound" });
+					throw new PlanPriceFreezeHttpError(404, {
+						error: "PatientNotFound",
+					});
 				}
 				const tokenResult = await issuePriceFreezeToken(tx, {
 					organizationId,
@@ -254,6 +279,10 @@ export function registerPlanPriceFreezeRoutes(app: FastifyInstance): void {
 			authOptions: PRICE_FREEZE_AUTH,
 			idempotency: "optional_header",
 			onHandlerError: async (err, reply) => {
+				if (err instanceof PlanPriceFreezeHttpError) {
+					await reply.code(err.statusCode).send(err.payload);
+					return true;
+				}
 				const httpErr = readHttpError(err);
 				if (
 					typeof httpErr.statusCode === "number" &&
@@ -287,12 +316,14 @@ export function registerPlanPriceFreezeRoutes(app: FastifyInstance): void {
 				const patientId = readParam(request.params, "patientId");
 				const planId = readParam(request.params, "planId");
 				if (!UUID_SHAPE.test(patientId) || !UUID_SHAPE.test(planId)) {
-					return reply.code(400).send({ error: "InvalidRequestParameters" });
+					throw new PlanPriceFreezeHttpError(400, {
+						error: "InvalidRequestParameters",
+					});
 				}
 
 				const parsedBody = discountModeBodySchema.safeParse(request.body);
 				if (!parsedBody.success) {
-					return reply.code(400).send({
+					throw new PlanPriceFreezeHttpError(400, {
 						error: "InvalidDiscountMode",
 						message:
 							"Недопустимый режим скидок. Разрешены: 'none' (скидки не действуют), 'plan_fixed' (задать на план), 'on_selection' (при выборе в наряд).",
@@ -303,7 +334,9 @@ export function registerPlanPriceFreezeRoutes(app: FastifyInstance): void {
 				const actorUserId = principal?.userId ?? undefined;
 
 				if (!(await ensurePatientInOrganization(patientId, organizationId, tx))) {
-					return reply.code(404).send({ error: "PatientNotFound" });
+					throw new PlanPriceFreezeHttpError(404, {
+						error: "PatientNotFound",
+					});
 				}
 				const discountResult = await setPlanDiscountMode(tx, {
 					organizationId,

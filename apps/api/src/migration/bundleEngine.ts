@@ -1,17 +1,18 @@
 import { stat } from "node:fs/promises";
 import path from "node:path";
-import type {
-	AnonymizedTableProfile,
-	CreateMigrationBundleBody,
-	ExecuteBundleBody,
-	MigrationBundleDetailResponse,
-	MigrationBundleEntityKind,
-	MigrationBundleSourceSummary,
-	MigrationBundleStatus,
-	MigrationBundleSummary,
-	MigrationConfidenceRoute,
-	MigrationSyncMode,
-	RegisterBundleSourceInput,
+import {
+	isValidUuid,
+	type AnonymizedTableProfile,
+	type CreateMigrationBundleBody,
+	type ExecuteBundleBody,
+	type MigrationBundleDetailResponse,
+	type MigrationBundleEntityKind,
+	type MigrationBundleSourceSummary,
+	type MigrationBundleStatus,
+	type MigrationBundleSummary,
+	type MigrationConfidenceRoute,
+	type MigrationSyncMode,
+	type RegisterBundleSourceInput,
 } from "@dental/shared";
 import { and, asc, desc, eq, inArray } from "drizzle-orm";
 import { withTenantReadCtx, withTenantWriteCtx, type TenantDb } from "../db/rls.js";
@@ -688,6 +689,20 @@ export async function executeMigrationBundle(
 
 	for (const source of tableSources) {
 		if (!source.runId || source.sourceKind !== "table") continue;
+		const sourceRunId = source.runId;
+		if (!isValidUuid(sourceRunId)) {
+			anyFailed = true;
+			completedTables += 1;
+			logger.warn(
+				{
+					bundleId: input.bundleId,
+					sourceKey: source.sourceKey,
+					runId: sourceRunId,
+				},
+				"[bundleEngine] Skipping source with invalid runId UUID",
+			);
+			continue;
+		}
 
 		try {
 			const runDetails = await withTenantReadCtx(input.organizationId, async (tx) => {
@@ -696,7 +711,7 @@ export async function executeMigrationBundle(
 					.from(migrationRuns)
 					.where(
 						and(
-							eq(migrationRuns.id, source.runId ?? ""),
+							eq(migrationRuns.id, sourceRunId),
 							eq(migrationRuns.organizationId, input.organizationId),
 						),
 					);
@@ -911,13 +926,19 @@ export async function rollbackMigrationBundle(input: {
 	const rolledBackRunIds: string[] = [];
 	for (const source of reverseSources) {
 		if (!source.runId || source.runStatus === "rolled_back") continue;
+		const sourceRunId = source.runId;
+		if (!isValidUuid(sourceRunId)) {
+			throw new Error(
+				`Источник «${source.sourceKey}» не удалось откатить: повреждённая ссылка на прогон переноса.`,
+			);
+		}
 		const run = await withTenantReadCtx(input.organizationId, async (tx) => {
 			const [found] = await tx
 				.select({ dryRun: migrationRuns.dryRun, status: migrationRuns.status })
 				.from(migrationRuns)
 				.where(
 					and(
-						eq(migrationRuns.id, source.runId ?? ""),
+						eq(migrationRuns.id, sourceRunId),
 						eq(migrationRuns.organizationId, input.organizationId),
 					),
 				);
@@ -927,10 +948,10 @@ export async function rollbackMigrationBundle(input: {
 
 		await rollbackRun({
 			organizationId: input.organizationId,
-			runId: source.runId,
+			runId: sourceRunId,
 			actorUserId: input.actorUserId,
 		});
-		rolledBackRunIds.push(source.runId);
+		rolledBackRunIds.push(sourceRunId);
 	}
 
 	await setBundleStatus(input.bundleId, input.organizationId, "rolled_back");

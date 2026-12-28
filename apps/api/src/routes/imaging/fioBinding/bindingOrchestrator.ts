@@ -9,6 +9,7 @@ import { and, eq, gte, ilike, inArray, isNull, lte, ne, or, sql, type SQL } from
 import type { TenantDb } from "../../../db/client.js";
 import { withTenantReadCtx, withTenantWriteCtx } from "../../../db/rls.js";
 import * as schema from "../../../db/schema.js";
+import { escapeLikePattern } from "../../../lib/sqlLike.js";
 import { inferMimeTypeFromStoragePath } from "../imagingHelpers.js";
 import {
 	calculateMatchScore,
@@ -59,10 +60,6 @@ const GENERIC_NAME_STOP_WORDS = new Set([
 	"ребенок",
 	"ребёнок",
 ]);
-
-function escapeLikePattern(value: string): string {
-	return value.replace(/[\\%_]/g, "\\$&");
-}
 
 function transliterateEnToRuWithCAsTs(input: string): string {
 	return transliterateEnToRu(input.toLowerCase().replace(/c(?!h)/g, "ц"));

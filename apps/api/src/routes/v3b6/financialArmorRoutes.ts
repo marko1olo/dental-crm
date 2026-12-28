@@ -6,7 +6,7 @@ import {
 	resolveAcquiringReconciliationItemBodySchema,
 } from "@dental/shared";
 import { and, desc, eq, inArray } from "drizzle-orm";
-import type { FastifyInstance } from "fastify";
+import type { FastifyInstance, FastifyReply } from "fastify";
 import { z } from "zod";
 import {
 	defineTenantMutation,
@@ -38,16 +38,30 @@ const acquiringItemParamsSchema = z
 	})
 	.strict();
 
-class AcquiringReconcileHttpError extends Error {
+class FinancialArmorHttpError extends Error {
 	readonly statusCode: number;
 	readonly errorCode: string;
 
 	constructor(statusCode: number, errorCode: string, message: string) {
 		super(message);
-		this.name = "AcquiringReconcileHttpError";
+		this.name = "FinancialArmorHttpError";
 		this.statusCode = statusCode;
 		this.errorCode = errorCode;
 	}
+}
+
+async function handleFinancialArmorError(
+	err: unknown,
+	reply: FastifyReply,
+): Promise<boolean> {
+	if (err instanceof FinancialArmorHttpError) {
+		await reply.code(err.statusCode).send({
+			error: err.errorCode,
+			message: err.message,
+		});
+		return true;
+	}
+	return false;
 }
 
 export async function registerFinancialArmorRoutes(
@@ -63,6 +77,7 @@ export async function registerFinancialArmorRoutes(
 		},
 		idempotency: "required_header",
 		bodySchema: createAccountingAdjustmentNoteBodySchema,
+		onHandlerError: handleFinancialArmorError,
 		handler: async ({ tx, principal, organizationId, body, reply }) => {
 			const result = await createAccountingAdjustmentNoteInTx(
 				tx,
@@ -71,10 +86,11 @@ export async function registerFinancialArmorRoutes(
 				body,
 			);
 			if (!result.ok) {
-				return reply.code(result.statusCode).send({
-					error: result.error,
-					message: result.message,
-				});
+				throw new FinancialArmorHttpError(
+					result.statusCode,
+					result.error,
+					result.message,
+				);
 			}
 			return reply.code(201).send({
 				ok: true,
@@ -117,6 +133,7 @@ export async function registerFinancialArmorRoutes(
 		idempotency: "required_header",
 		paramsSchema: shiftIdParamsSchema,
 		bodySchema: recordShiftHandoverDiscrepancyBodySchema,
+		onHandlerError: handleFinancialArmorError,
 		handler: async ({ tx, principal, organizationId, params, body, reply }) => {
 			const result = await recordShiftHandoverDiscrepancyInTx(
 				tx,
@@ -126,10 +143,11 @@ export async function registerFinancialArmorRoutes(
 				body,
 			);
 			if (!result.ok) {
-				return reply.code(result.statusCode).send({
-					error: result.error,
-					message: result.message,
-				});
+				throw new FinancialArmorHttpError(
+					result.statusCode,
+					result.error,
+					result.message,
+				);
 			}
 			return reply.code(201).send({
 				ok: true,
@@ -152,22 +170,13 @@ export async function registerFinancialArmorRoutes(
 		bodyLimit: 4 * 1024 * 1024,
 		paramsSchema: shiftIdParamsSchema,
 		bodySchema: acquiringReconcileBodySchema,
-		onHandlerError: async (err, reply) => {
-			if (err instanceof AcquiringReconcileHttpError) {
-				await reply.code(err.statusCode).send({
-					error: err.errorCode,
-					message: err.message,
-				});
-				return true;
-			}
-			return false;
-		},
+		onHandlerError: handleFinancialArmorError,
 		handler: async ({ organizationId, params, body, tx, reply }) => {
 			let parsedInput: ReturnType<typeof parseAcquiringReconcileInputOutsideTx>;
 			try {
 				parsedInput = parseAcquiringReconcileInputOutsideTx(body);
 			} catch (err: unknown) {
-				throw new AcquiringReconcileHttpError(
+				throw new FinancialArmorHttpError(
 					400,
 					"InvalidAcquiringRegistryPayload",
 					err instanceof Error
@@ -187,7 +196,7 @@ export async function registerFinancialArmorRoutes(
 			);
 
 			if (!result.ok) {
-				throw new AcquiringReconcileHttpError(
+				throw new FinancialArmorHttpError(
 					result.statusCode,
 					result.error,
 					result.message,
@@ -264,6 +273,7 @@ export async function registerFinancialArmorRoutes(
 		idempotency: "required_header",
 		paramsSchema: acquiringItemParamsSchema,
 		bodySchema: resolveAcquiringReconciliationItemBodySchema,
+		onHandlerError: handleFinancialArmorError,
 		handler: async ({ tx, principal, organizationId, params, body, reply }) => {
 			const result = await resolveAcquiringReconciliationItemInTx(
 				tx,
@@ -274,10 +284,11 @@ export async function registerFinancialArmorRoutes(
 				body,
 			);
 			if (!result.ok) {
-				return reply.code(result.statusCode).send({
-					error: result.error,
-					message: result.message,
-				});
+				throw new FinancialArmorHttpError(
+					result.statusCode,
+					result.error,
+					result.message,
+				);
 			}
 			return reply.code(200).send({
 				ok: true,

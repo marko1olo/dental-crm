@@ -8,6 +8,8 @@
 import assert from "node:assert/strict";
 import { after, before, describe, it } from "node:test";
 import { pool } from "../../db/client.js";
+import { withTenantWriteCtx } from "../../db/rls.js";
+import { patients } from "../../db/schema.js";
 import { fixtureUuid, purgeFixtureOrganizations } from "../../tests/support/fixtureOrganizations.js";
 import {
 	type AgentRouterChatMessage,
@@ -562,5 +564,54 @@ describe("AgentHarness R4A — Sticky KV, Modular/Cloptima, ReAct 14, Autonomy, 
 			assert.equal(res.success, true, `Surface ${surface} must succeed`);
 			assert.equal(res.openSurface, surface);
 		}
+	});
+
+	it("V30 + sqlLike: handleNavigateCrmUi fails closed on non-UUID patientId and escapes LIKE wildcards in patientQuery", async () => {
+		const ctx = makeToolContext({ runtimeMode: "web_browser" });
+		const invalidIdRes = await handleNavigateCrmUi(
+			{ patientId: "not-a-uuid" },
+			ctx,
+		);
+		assert.equal(invalidIdRes.success, false);
+		assert.match(invalidIdRes.message, /неверный идентификатор/i);
+
+		const literalId = fixtureUuid("agentHarnessR4aRedTeam", 91);
+		const decoyId = fixtureUuid("agentHarnessR4aRedTeam", 92);
+		await withTenantWriteCtx(TEST_ORG, async (tx) => {
+			await tx.insert(patients).values([
+				{
+					id: literalId,
+					organizationId: TEST_ORG,
+					fullName: "Иванов_100% \\ Тест",
+					phone: "+79005559901",
+				},
+				{
+					id: decoyId,
+					organizationId: TEST_ORG,
+					fullName: "ИвановX100A Y Тест",
+					phone: "+79005559902",
+				},
+			]);
+		});
+
+		const wildcardOnly = await handleNavigateCrmUi(
+			{ patientQuery: "%" },
+			ctx,
+		);
+		assert.equal(wildcardOnly.success, true);
+		assert.equal(wildcardOnly.patientId, literalId);
+
+		const underscoreRes = await handleNavigateCrmUi(
+			{ patientQuery: "Иванов_100% \\" },
+			ctx,
+		);
+		assert.equal(underscoreRes.success, true);
+		assert.equal(underscoreRes.patientId, literalId);
+
+		const noMatchRes = await handleNavigateCrmUi(
+			{ patientQuery: "Иванов_100Z" },
+			ctx,
+		);
+		assert.equal(noMatchRes.success, false);
 	});
 });

@@ -96,6 +96,21 @@ export async function getPatientReclamationsFromDb(
 	return tx ? run(tx) : withTenantReadCtx(orgId, run);
 }
 
+export class PatientReclamationReferenceError extends Error {
+	readonly statusCode: 404;
+	readonly errorCode: "PatientNotFound" | "DoctorNotFound";
+
+	constructor(
+		errorCode: "PatientNotFound" | "DoctorNotFound",
+		message: string,
+	) {
+		super(message);
+		this.name = "PatientReclamationReferenceError";
+		this.statusCode = 404;
+		this.errorCode = errorCode;
+	}
+}
+
 export async function createPatientReclamationInDb(
 	orgId: string,
 	patientId: string,
@@ -122,8 +137,9 @@ export async function createPatientReclamationInDb(
 			)
 			.limit(1);
 		if (!ownedPatient) {
-			throw new Error(
-				"patient_reclamations: patient does not belong to organization",
+			throw new PatientReclamationReferenceError(
+				"PatientNotFound",
+				"Пациент не найден в этой клинике. Обновите список пациентов и откройте актуальную карту.",
 			);
 		}
 		if (input.doctorId) {
@@ -138,8 +154,9 @@ export async function createPatientReclamationInDb(
 				)
 				.limit(1);
 			if (!ownedDoctor) {
-				throw new Error(
-					"patient_reclamations: doctor does not belong to organization",
+				throw new PatientReclamationReferenceError(
+					"DoctorNotFound",
+					"Выбранный врач не найден в этой клинике. Выберите действующего сотрудника и повторите сохранение.",
 				);
 			}
 		}

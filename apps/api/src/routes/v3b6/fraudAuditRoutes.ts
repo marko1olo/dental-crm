@@ -3,7 +3,7 @@ import {
 	resolveFraudAuditAlertBodySchema,
 	runFraudAuditScanBodySchema,
 } from "@dental/shared";
-import type { FastifyInstance } from "fastify";
+import type { FastifyInstance, FastifyReply } from "fastify";
 import { z } from "zod";
 import {
 	defineTenantMutation,
@@ -21,6 +21,20 @@ const alertIdParamsSchema = z
 		id: z.string().uuid(),
 	})
 	.strict();
+
+async function handleFraudAuditError(
+	err: unknown,
+	reply: FastifyReply,
+): Promise<boolean> {
+	if (err instanceof FraudAuditDomainError) {
+		await reply.code(err.statusCode).send({
+			error: err.code,
+			message: err.message,
+		});
+		return true;
+	}
+	return false;
+}
 
 export async function registerFraudAuditRoutes(
 	app: FastifyInstance,
@@ -53,16 +67,7 @@ export async function registerFraudAuditRoutes(
 		},
 		idempotency: "required_header",
 		bodySchema: runFraudAuditScanBodySchema,
-		onHandlerError: async (err, reply) => {
-			if (err instanceof FraudAuditDomainError) {
-				await reply.code(err.statusCode).send({
-					error: err.code,
-					message: err.message,
-				});
-				return true;
-			}
-			return false;
-		},
+		onHandlerError: handleFraudAuditError,
 		handler: async ({ tx, organizationId, body, reply }) => {
 			const scan = await runFraudAuditScanInTx(tx, organizationId, body);
 			return reply.code(200).send({
@@ -83,6 +88,7 @@ export async function registerFraudAuditRoutes(
 		idempotency: "required_header",
 		paramsSchema: alertIdParamsSchema,
 		bodySchema: resolveFraudAuditAlertBodySchema,
+		onHandlerError: handleFraudAuditError,
 		handler: async ({ tx, principal, organizationId, params, body, reply }) => {
 			const result = await resolveFraudAuditAlertInTx(
 				tx,
@@ -92,10 +98,11 @@ export async function registerFraudAuditRoutes(
 				body,
 			);
 			if (!result.ok) {
-				return reply.code(result.statusCode).send({
-					error: result.error,
-					message: result.message,
-				});
+				throw new FraudAuditDomainError(
+					result.statusCode,
+					result.error,
+					result.message,
+				);
 			}
 			return reply.code(200).send({
 				ok: true,
