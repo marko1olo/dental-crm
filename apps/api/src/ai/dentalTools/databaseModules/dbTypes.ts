@@ -3,7 +3,11 @@
  * Соответствует Мандатам 8b (<= 120 строк), 8e (автономия врача), 8n (целочисленные копейки).
  */
 
-import { rublesToKopecks, kopecksToRubles } from "@dental/shared";
+import {
+	isStrictFdiToothNumber,
+	rublesToKopecks,
+	kopecksToRubles,
+} from "@dental/shared";
 import type { db as defaultDb } from "../../../db/client.js";
 import { withTenantReadCtx, withTenantWriteCtx, type TenantDb } from "../../../db/rls.js";
 import type { DentalToolContext } from "../types.js";
@@ -40,12 +44,10 @@ export async function withToolTenantDb<T>(
  * Валидация номера зуба по международной системе FDI (ISO 3950):
  * - Постоянные зубы: квадранты 1-4, зубы 1-8 (11-18, 21-28, 31-38, 41-48)
  * - Молочные зубы: квадранты 5-8, зубы 1-5 (51-55, 61-65, 71-75, 81-85)
+ * SSOT: делегирует строгому 52-зубному предикату `isStrictFdiToothNumber` из `@dental/shared`.
  */
-export function isValidFdiToothNumber(tooth: number): boolean {
-	const isAdult = tooth >= 11 && tooth <= 48 && tooth % 10 >= 1 && tooth % 10 <= 8;
-	const isPediatric = tooth >= 51 && tooth <= 85 && tooth % 10 >= 1 && tooth % 10 <= 5;
-	return isAdult || isPediatric;
-}
+export const isValidFdiToothNumber: (toothNumber: unknown) => toothNumber is number =
+	isStrictFdiToothNumber;
 
 /**
  * Преобразование рублей в целочисленные копейки (Мандат 8n: целые числа amountKopecks)

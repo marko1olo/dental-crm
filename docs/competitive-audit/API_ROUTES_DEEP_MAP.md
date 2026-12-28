@@ -43,7 +43,7 @@
 | 4 | **Голосовой ввод, Speech Gateway & AI Copilot** | `speech.ts`, `speechLive.ts`, `ai.ts` | 19 | `copilot_sessions`, `copilot_messages`, `ai_prompt_logs` |
 | 5 | **3D DICOM MPR Viewer, Рентгенология & Diagnocat AI** | `imaging.ts`, `dicomweb.ts`, `imaging_planning.ts`, `xray.ts`, `integrations/diagnocat.ts` | 44 | `imaging_studies`, `imaging_series`, `imaging_instances`, `patient_ct_plannings`, `diagnocat_reports` |
 | 6 | **Финансы, Касса 54-ФЗ, СБП QR, Эквайринг и Зарплата Т-13/Т-51** | `billing.ts`, `cashbox.ts`, `cashInstallmentsRoutes.ts`, `cashLabPaymentRoutes.ts`, `expenses.ts`, `financialPnl.ts`, `invoices.ts`, `sbpQr.ts`, `sberbank.ts`, `payments/sberPosWebhookRoute.ts`, `fiscal/fiscalReceiptRoutes.ts`, `fiscal/index.ts`, `fiscal.ts` | 78 | `payments`, `patient_invoices`, `cash_boxes`, `cash_shifts`, `fiscal_receipt_queue`, `doctor_payroll_statements` |
-| 7 | **Склад, СанПиН 3.3686-21, Стерилизация и МДЛП Честный ЗНАК** | `inventory.ts`, `warehouse.ts`, `sanpin.ts`, `sterilization.ts`, `mdlp.ts` | 97 | `inventory_items`, `warehouses`, `stock_batches`, `sterilizer_equipments`, `sterilization_logs`, `mdlp_items` |
+| 7 | **Склад, СанПиН 3.3686-21, Стерилизация и МДЛП Честный ЗНАК** | `inventory.ts`, `warehouse.ts`, `sanpin.ts` (`sanpin/sterilizationRoutes.ts`, `sanpin/summaryRoutes.ts`, `sanpin/shiftAutofillRoutes.ts`), `mdlp.ts` | 97 | `inventory_items`, `warehouses`, `stock_batches`, `sterilizer_equipments`, `sterilization_logs`, `mdlp_items` |
 | 8 | **Зуботехническая лаборатория (ЗТЛ), Ортопедия и VITA Shade** | `lab.ts` | 17 | `dental_lab_orders`, `lab_items`, `lab_order_events` |
 | 9 | **Юридический документооборот, УКЭП КриптоПро, Справки НДФЛ и ЕГИСЗ** | `documents.ts`, `documentTemplates.ts`, `documents/*.ts` (create, issue, pdf, html, query, signUkep, taxXml, ndflCalculator, auditFacts, void), `cryptoProNativeRoutes.ts`, `egisz.ts`, `egisz/n3HealthRoutes.ts`, `files.ts`, `templates.ts` | 59 | `documents`, `document_templates`, `document_template_variables`, `signed_outpatient_cards`, `egisz_outbox` |
 | 10 | **Омниканальные коммуникации, Чаты, Боты (Telegram, WhatsApp, VK) и АТС** | `communications.ts`, `communicationsOutbox.ts`, `communicationReceipts.ts`, `messageTemplates.ts`, `chat.ts`, `telegram.ts`, `whatsapp.ts`, `whatsappWebhook.ts`, `vk.ts`, `telephony.ts` | 86 | `communication_events`, `communication_tasks`, `message_templates`, `outbound_message_queue`, `chat_messages` |
@@ -178,7 +178,7 @@
 
 ## 7. Склад, СанПиН 3.3686-21, Стерилизация и МДЛП Честный ЗНАК
 
-> Обработчики: [`apps/api/src/routes/inventory.ts`](file:///C:/Clinic_MVP/dental-crm/apps/api/src/routes/inventory.ts), [`warehouse.ts`](file:///C:/Clinic_MVP/dental-crm/apps/api/src/routes/warehouse.ts), [`sanpin.ts`](file:///C:/Clinic_MVP/dental-crm/apps/api/src/routes/sanpin.ts), [`sterilization.ts`](file:///C:/Clinic_MVP/dental-crm/apps/api/src/routes/sterilization.ts), [`mdlp.ts`](file:///C:/Clinic_MVP/dental-crm/apps/api/src/routes/mdlp.ts).  
+> Обработчики: [`apps/api/src/routes/inventory.ts`](file:///C:/Clinic_MVP/dental-crm/apps/api/src/routes/inventory.ts), [`warehouse.ts`](file:///C:/Clinic_MVP/dental-crm/apps/api/src/routes/warehouse.ts), [`sanpin.ts`](file:///C:/Clinic_MVP/dental-crm/apps/api/src/routes/sanpin.ts) (`sanpin/sterilizationRoutes.ts`, `sanpin/summaryRoutes.ts`, `sanpin/shiftAutofillRoutes.ts`), [`mdlp.ts`](file:///C:/Clinic_MVP/dental-crm/apps/api/src/routes/mdlp.ts). *(Отдельного файла `routes/sterilization.ts` нет — маршруты стерилизации объединены в `sanpin/sterilizationRoutes.ts`.)*  
 > Таблицы БД: `inventory_items`, `warehouses`, `stock_batches`, `inventory_transactions`, `sterilizer_equipments`, `sterilization_logs`, `mdlp_items`. *(Таблица `bactericidal_irradiator_logs` удалена в DDL `0357_drop_simulator_tables_and_fix_intl_check.sql`.)*
 
 | Метод | Эндпоинт | Назначение | RBAC / Доступ | Ключевые параметры и схемы |
@@ -187,11 +187,16 @@
 | `POST` | `/api/warehouse/:orgId/quick-carpule-disposal` | **1-клик списание пустых карпул анестетиков** медсестрой без комиссии | Клиника / Медсестра | `params: { orgId }, body: { carpuleCount, anestheticItemId }` |
 | `POST` | `/api/warehouse/:orgId/soft-overdraft-deduct` | **Мягкий овердрафт склада**: списание материалов при задержке накладной | Клиника / Врач | `params: { orgId }, body: { itemsToDeduct[] }` (200 OK) |
 | `POST` | `/api/inventory/write-off` | Списание расходников на визит по технологической карте услуги 804н | Клиника / Ассистент | `body: { visitId, serviceCatalogId }` |
-| `POST` | ~~`/api/sanpin/bactericidal/log`~~ | Удалён вместе с таблицами `bactericidal_irradiator_logs` / `bactericidal_equipments` в DDL `0357_drop_simulator_tables_and_fix_intl_check.sql` (см. актуальные маршруты `/api/sanpin/sterilization*` и `/api/registers/*`) | — | — |
-| `POST` | `/api/sanpin/general-cleaning/log` | Журнал проведения генеральных уборок по графику СанПиН 3.3686-21 | Клиника / Медсестра | `body: { roomName, disinfectantUsed, concentrationPercent }` |
-| `POST` | `/api/sterilization/pso/quick-norm` | Фиксация предстерилизационной очистки (азопирам — норма в 1 клик) | Клиника / Медсестра | `body: { batchNumber, instrumentsCount }` |
-| `POST` | `/api/sterilization/daily-tests` | Журнал контроля работы автоклавов (Бови-Дик, вакуум-тест, тест-полоски) | Клиника / Медсестра | `body: { autoclaveId, testType, result }` |
-| `POST` | `/api/sterilization/link` | Привязка простерилизованного крафт-пакета по штрихкоду к карте 043/у | Клиника / Ассистент | `body: { barcode, visitId }` |
+| `POST` | ~~`/api/sanpin/bactericidal/log`~~ | Удалён вместе с таблицами `bactericidal_irradiator_logs` / `bactericidal_equipments` в DDL `0357_drop_simulator_tables_and_fix_intl_check.sql` | — | — |
+| `GET` | `/api/sanpin/sterilization` | Журнал циклов стерилизации и автоклавирования (`sanpin/sterilizationRoutes.ts:56`) | `inventory.read` | `query` с изоляцией `organizationId` |
+| `POST` | `/api/sanpin/sterilization` | Запись цикла стерилизации с опциональным `Idempotency-Key` (`sanpin/sterilizationRoutes.ts:64`) | `inventory.write` | `sterilizationLog` payload |
+| `POST` | `/api/sanpin/sterilization/quick-norm` | Пакетная запись стандартного цикла автоклава (134°C / 2.15 бар или 121°C / 1.15 бар) (`sanpin/sterilizationRoutes.ts:75`) | `inventory.write` | `quickNorm` payload |
+| `GET`/`POST`/`PUT`/`DELETE` | `/api/sanpin/sterilization/equipments` (`/:id`) | Реестр автоклавов и стерилизаторов клиники (`sanpin/sterilizationRoutes.ts:86-112`) | `inventory.read` / `inventory.write` | CRUD оборудования |
+| `POST` | `/api/sanpin/sterilization/autoclave-import` | Пакетный импорт файла лога автоклава (`sanpin/sterilizationRoutes.ts:123`) | `inventory.write` | `autoclaveImportRequestSchema` |
+| `GET` | `/api/registers/summary` | Сводка санитарных журналов за текущий день в таймзоне клиники (`sanpin/summaryRoutes.ts:17`) | `inventory.read` | `clinicTimezone` |
+| `POST` | `/api/registers/autofill-shift` | Автозаполнение санитарных журналов на смену (`sanpin/shiftAutofillRoutes.ts:66`) | `inventory.write` | `autofillShiftSchema` |
+| `POST` | `/api/registers/autofill-month` | Автозаполнение санитарных журналов за месяц (`sanpin/shiftAutofillRoutes.ts:77`) | `inventory.write` | `autofillMonthSchema` |
+| — | ~~`/api/sanpin/general-cleaning/log`~~, ~~`/api/sterilization/pso/quick-norm`~~, ~~`/api/sterilization/daily-tests`~~, ~~`/api/sterilization/link`~~ | Удалены из маршрутизатора (поштучный трекинг крафт-пакетов снят по `8y`/`8aa`; генеральные уборки и ежедневные тесты в текущем API отсутствуют) | — | — |
 | `POST` | `/api/mdlp/scan-and-verify` | Проверка 2D DataMatrix кода препарата через шлюз Честный ЗНАК | Клиника / Медсестра | `body: { sgtinBarcode }` |
 
 ---

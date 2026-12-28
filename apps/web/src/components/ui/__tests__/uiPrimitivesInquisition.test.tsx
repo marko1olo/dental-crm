@@ -7,6 +7,7 @@ import {
 	DenteBadge,
 	DenteButton,
 	DenteCard,
+	DenteDateInput,
 	DenteDrawer,
 	DenteEmptyState,
 	DenteInput,
@@ -23,6 +24,10 @@ import {
 	DenteVirtualTable,
 	ResponsiveModalSurface,
 } from "../index";
+import {
+	isValidFdiToothNumber as isWebValidFdiToothNumber,
+	toCanonicalDbToothState,
+} from "../../../utils/dentalFormulaFdi";
 import {
 	clearModalBackStack,
 	getModalBackStackDepth,
@@ -534,4 +539,53 @@ test("08U W83: DenteProgressBar clamps bounds, renders targetMarkerPct/targetRan
 	assert.ok(tileHtml.includes('data-progress-target-marker="80"'));
 	assert.ok(tileHtml.includes('data-testid="loading-tile-skeleton"'));
 	assert.ok(tileHtml.includes("dente-ui-card--interactive"));
+});
+
+test("DenteDateInput handles undefined value safely without fake default dates and web FDI helper rejects junk", () => {
+	const undefDateHtml = renderToStaticMarkup(
+		React.createElement(DenteDateInput, {
+			mode: "date",
+			value: undefined,
+			onChange: () => {},
+		}),
+	);
+	assert.ok(undefDateHtml.includes("ДД.ММ.ГГГГ"), "Undefined date must render empty DD.MM.YYYY placeholder");
+	assert.ok(undefDateHtml.includes('value=""'), "Undefined date must bind controlled empty string");
+
+	const undefTimeHtml = renderToStaticMarkup(
+		React.createElement(DenteDateInput, {
+			mode: "time",
+			value: undefined,
+			onChange: () => {},
+		}),
+	);
+	assert.ok(undefTimeHtml.includes('value=""'), "Undefined time must bind controlled empty string");
+
+	const filledDateHtml = renderToStaticMarkup(
+		React.createElement(DenteDateInput, {
+			mode: "date",
+			value: "2026-12-27",
+			onChange: () => {},
+		}),
+	);
+	assert.ok(filledDateHtml.includes("27.12.2026"));
+
+	assert.equal(isWebValidFdiToothNumber(16), true);
+	assert.equal(isWebValidFdiToothNumber("16"), true);
+	assert.equal(isWebValidFdiToothNumber(" 55 "), true);
+	assert.equal(isWebValidFdiToothNumber(85), true);
+	assert.equal(isWebValidFdiToothNumber(11.5), false);
+	assert.equal(isWebValidFdiToothNumber("16abc"), false);
+	assert.equal(isWebValidFdiToothNumber("1 6"), false);
+	assert.equal(isWebValidFdiToothNumber({ toString: () => "16" }), false);
+	assert.equal(isWebValidFdiToothNumber(19), false);
+	assert.equal(isWebValidFdiToothNumber(29), false);
+	assert.equal(isWebValidFdiToothNumber(39), false);
+	assert.equal(isWebValidFdiToothNumber(49), false);
+	assert.equal(isWebValidFdiToothNumber(56), false);
+	assert.equal(isWebValidFdiToothNumber(99), false);
+	assert.equal(isWebValidFdiToothNumber(91), false);
+	assert.equal(isWebValidFdiToothNumber(191), false);
+	assert.equal(toCanonicalDbToothState("caries"), "Caries");
+	assert.equal(toCanonicalDbToothState("norm"), "Healthy");
 });

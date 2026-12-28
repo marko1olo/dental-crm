@@ -5,7 +5,10 @@
  * ═══════════════════════════════════════════════════════════════════════════
  */
 
-import { isValidFdiToothNumber as isValidFdiToothNumberCore } from "../clinical/dentalFormulaFdi.js";
+import {
+	isValidFdiToothNumber as isValidFdiToothNumberCore,
+	isValidStrictFdiToothInput,
+} from "../clinical/dentalFormulaFdi.js";
 import {
 	DEFAULT_CLINIC_TIMEZONE,
 	formatInClinicTz,
@@ -119,9 +122,7 @@ export { validateForm043uCompliance };
 
 /** Проверка корректности номера зуба по FDI нотации (11-48 или 51-85) */
 export function isValidFdiToothNumber(num: number | string | null | undefined): boolean {
-	if (num === null || num === undefined) return false;
-	const n = typeof num === "string" ? parseInt(num, 10) : num;
-	return isValidFdiToothNumberCore(n);
+	return isValidStrictFdiToothInput(num);
 }
 
 /** Автоматическое определение класса по Блэку на основе поверхностей и номера зуба */

@@ -17,6 +17,8 @@
  * - Non-destructive batch serialization for PostgreSQL 18
  */
 
+import { isValidStrictFdiToothInput } from "@dental/shared";
+
 export type FdiToothNumber = number;
 
 export type FdiQuadrantId = 1 | 2 | 3 | 4 | 5 | 6 | 7 | 8;
@@ -145,14 +147,11 @@ export const FDI_QUADRANTS: Record<FdiQuadrantId, QuadrantDefinition> = {
 };
 
 /**
- * Validates if the given tooth number belongs to FDI notation.
+ * Validates if the given tooth number belongs to strict FDI notation (11–48, 51–85).
+ * Delegates to `@dental/shared` SSOT (`isValidStrictFdiToothInput`).
  */
-export function isValidFdiToothNumber(num: number | string): boolean {
-	const val = typeof num === "string" ? Number.parseInt(num, 10) : num;
-	if (!Number.isFinite(val)) return false;
-	return (
-		ADULT_PERMANENT_TEETH.includes(val) || PEDIATRIC_PRIMARY_TEETH.includes(val)
-	);
+export function isValidFdiToothNumber(num: unknown): boolean {
+	return isValidStrictFdiToothInput(num);
 }
 
 /**

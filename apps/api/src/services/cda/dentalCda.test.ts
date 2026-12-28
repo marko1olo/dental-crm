@@ -298,12 +298,34 @@ describe("SEMD 108 Dental CDA R2 Generator & Validator", () => {
 			assert.equal(isChildToothNumber(85), true);
 			assert.equal(isChildToothNumber(11), false);
 
-			// Invalid tooth numbers
+			// Invalid tooth numbers & strict input guards
 			assert.equal(isValidFdiToothNumber(99), false);
 			assert.equal(isValidFdiToothNumber(0), false);
 			assert.equal(isValidFdiToothNumber(19), false);
 			assert.equal(isValidFdiToothNumber(29), false);
+			assert.equal(isValidFdiToothNumber(39), false);
+			assert.equal(isValidFdiToothNumber(49), false);
 			assert.equal(isValidFdiToothNumber(56), false);
+			assert.equal(isValidFdiToothNumber(11.5), false);
+			assert.equal(isValidFdiToothNumber("16"), true);
+			assert.equal(isValidFdiToothNumber(" 55 "), true);
+			assert.equal(isValidFdiToothNumber("16abc"), false);
+			assert.equal(isValidFdiToothNumber("1 6"), false);
+			assert.equal(isValidFdiToothNumber("16.5"), false);
+			assert.equal(isValidFdiToothNumber({ toString: () => "16" }), false);
+			assert.equal(isValidFdiToothNumber(91), false);
+			assert.equal(isValidFdiToothNumber(191), false);
+			assert.equal(isValidFdiToothNumber(""), false);
+			assert.equal(isValidFdiToothNumber(null), false);
+			assert.equal(isValidFdiToothNumber(undefined), false);
+			assert.equal(isAdultToothNumber("16abc"), false);
+			assert.equal(isAdultToothNumber(11.5), false);
+			assert.equal(isAdultToothNumber({ toString: () => "16" }), false);
+			assert.equal(isAdultToothNumber(" 16 "), true);
+			assert.equal(isChildToothNumber("55abc"), false);
+			assert.equal(isChildToothNumber(55.5), false);
+			assert.equal(isChildToothNumber({ toString: () => "55" }), false);
+			assert.equal(isChildToothNumber(" 55 "), true);
 		});
 	});
 

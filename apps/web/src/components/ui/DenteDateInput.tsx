@@ -9,7 +9,7 @@ export type DenteDateInputMode = "date" | "time" | "datetime-local";
 export interface DenteDateInputProps
 	extends Omit<React.InputHTMLAttributes<HTMLInputElement>, "type" | "value" | "onChange" | "size"> {
 	readonly mode?: DenteDateInputMode | undefined;
-	readonly value: string;
+	readonly value?: string | undefined;
 	readonly onChange: (value: string) => void;
 	readonly clinicTimezone?: string | undefined;
 	readonly label?: string | undefined;
@@ -97,7 +97,8 @@ export const DenteDateInput = React.forwardRef<HTMLInputElement, DenteDateInputP
 
 		const quickText = todayLabel ?? (mode === "date" ? "Сегодня" : "Сейчас");
 		const wrapperWidthClass = hasExplicitBaseWidth(containerClassName) ? "" : "w-full";
-		const trimmedValue = value.trim();
+		const safeValue = typeof value === "string" ? value : "";
+		const trimmedValue = safeValue.trim();
 		const ruDateOverlay =
 			mode === "date"
 				? /^\d{4}-\d{2}-\d{2}$/.test(trimmedValue)
@@ -137,7 +138,7 @@ export const DenteDateInput = React.forwardRef<HTMLInputElement, DenteDateInputP
 						ref={ref}
 						id={inputId}
 						type={mode}
-						value={value}
+						value={safeValue}
 						disabled={disabled}
 						aria-invalid={error ? "true" : undefined}
 						aria-describedby={error || hint ? metaId : undefined}

@@ -107,9 +107,22 @@ describe("CRM Database AI Tools — dbTypes & Валидация", () => {
 
 		// Вне диапазона
 		assert.strictEqual(isValidFdiToothNumber(10), false);
+		assert.strictEqual(isValidFdiToothNumber(29), false);
+		assert.strictEqual(isValidFdiToothNumber(39), false);
 		assert.strictEqual(isValidFdiToothNumber(49), false);
 		assert.strictEqual(isValidFdiToothNumber(50), false);
 		assert.strictEqual(isValidFdiToothNumber(99), false);
+
+		// Негативы: float, строки, объекты, сверхкомплектные (строгий 52-зубный FDI)
+		assert.strictEqual(isValidFdiToothNumber(11.5), false);
+		assert.strictEqual(isValidFdiToothNumber(16.9), false);
+		assert.strictEqual(isValidFdiToothNumber(Number.NaN), false);
+		assert.strictEqual(isValidFdiToothNumber(Number.POSITIVE_INFINITY), false);
+		assert.strictEqual(isValidFdiToothNumber("16"), false);
+		assert.strictEqual(isValidFdiToothNumber("16abc"), false);
+		assert.strictEqual(isValidFdiToothNumber({ toString: () => "16" }), false);
+		assert.strictEqual(isValidFdiToothNumber(91), false);
+		assert.strictEqual(isValidFdiToothNumber(191), false);
 	});
 
 	test("rubToKopecks и kopecksToRub: математически точная конвертация копеек (Мандат 8n)", () => {

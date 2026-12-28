@@ -13,7 +13,7 @@ import {
 	ALL_FDI_TEETH,
 	DECIDUOUS_TEETH,
 	PERMANENT_TEETH,
-	isValidFdiToothNumber as isValidFdiToothNumberCore,
+	isValidStrictFdiToothInput,
 } from "../clinical/dentalFormulaFdi.js";
 import { toCanonicalFdi } from "../dental/toothNotationMapper.js";
 import type { ToothNotation } from "../intl/countryCompliancePacks.js";
@@ -32,11 +32,7 @@ export const ALL_VALID_FDI_TEETH: readonly number[] = ALL_FDI_TEETH;
  * Проверяет, является ли значение валидным номером зуба по классификации FDI (11..85).
  */
 export function isValidFdiToothNumber(num: unknown): boolean {
-	if (typeof num === "string") {
-		const parsed = parseInt(num, 10);
-		return isValidFdiToothNumberCore(parsed);
-	}
-	return isValidFdiToothNumberCore(num);
+	return isValidStrictFdiToothInput(num);
 }
 
 // ============================================================================

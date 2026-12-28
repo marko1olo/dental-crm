@@ -998,6 +998,13 @@ describe("MedLegal Server RBAC Parity 1:1 (12+ roles + solo_doctor + BOLA, PG18 
 	});
 
 	it("4. Preserves chairside doctor reads (evidence-score & diary revisions) while isolating back-office digest/vault/VKK protocol and enforcing cross-tenant BOLA", async () => {
+		// Unauthenticated request MUST fail closed with 401
+		const unauthScoreRes = await app.inject({
+			method: "GET",
+			url: `/api/medlegal/visits/${VISIT_SMALL}/evidence-score`,
+		});
+		assert.equal(unauthScoreRes.statusCode, 401, `unauthenticated evidence-score must return 401: ${unauthScoreRes.body}`);
+
 		// Chairside doctor reads MUST remain 200
 		const scoreRes = await app.inject({
 			method: "GET",

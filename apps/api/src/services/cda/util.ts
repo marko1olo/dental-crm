@@ -4,7 +4,15 @@
  * Organization sequence: <id>* -> <name>* -> <telecom>* -> <addr>*
  */
 
-import { normalizeCanonicalSurface } from "@dental/shared";
+import {
+	ALL_FDI_TEETH,
+	DECIDUOUS_TEETH,
+	PERMANENT_TEETH,
+	isDeciduousTooth,
+	isPermanentTooth,
+	isValidStrictFdiToothInput,
+	normalizeCanonicalSurface,
+} from "@dental/shared";
 import type { EgiszCdaParams } from "./schema.js";
 
 /** Escape free-text for CDA XML text/attribute nodes. */
@@ -80,40 +88,29 @@ export const EGISZ_OIDS = {
  * Adult quadrants: 11..18, 21..28, 31..38, 41..48.
  * Deciduous (child) quadrants: 51..55, 61..65, 71..75, 81..85.
  */
-export const VALID_ADULT_TOOTH_NUMBERS = [
-	11, 12, 13, 14, 15, 16, 17, 18,
-	21, 22, 23, 24, 25, 26, 27, 28,
-	31, 32, 33, 34, 35, 36, 37, 38,
-	41, 42, 43, 44, 45, 46, 47, 48,
-] as const;
+export const VALID_ADULT_TOOTH_NUMBERS = PERMANENT_TEETH;
 
-export const VALID_CHILD_TOOTH_NUMBERS = [
-	51, 52, 53, 54, 55,
-	61, 62, 63, 64, 65,
-	71, 72, 73, 74, 75,
-	81, 82, 83, 84, 85,
-] as const;
+export const VALID_CHILD_TOOTH_NUMBERS = DECIDUOUS_TEETH;
 
-export const ALL_VALID_FDI_TOOTH_NUMBERS = [
-	...VALID_ADULT_TOOTH_NUMBERS,
-	...VALID_CHILD_TOOTH_NUMBERS,
-] as const;
+export const ALL_VALID_FDI_TOOTH_NUMBERS = ALL_FDI_TEETH;
+
+function toStrictToothInteger(tooth: unknown): number | null {
+	if (!isValidStrictFdiToothInput(tooth)) return null;
+	return typeof tooth === "number" ? tooth : Number((tooth as string).trim());
+}
 
 export function isValidFdiToothNumber(tooth: unknown): boolean {
-	if (tooth === undefined || tooth === null) return false;
-	const num = typeof tooth === "number" ? tooth : Number.parseInt(String(tooth).trim(), 10);
-	if (Number.isNaN(num)) return false;
-	return ALL_VALID_FDI_TOOTH_NUMBERS.some((valid) => valid === num);
+	return isValidStrictFdiToothInput(tooth);
 }
 
 export function isAdultToothNumber(tooth: unknown): boolean {
-	const num = typeof tooth === "number" ? tooth : Number.parseInt(String(tooth).trim(), 10);
-	return VALID_ADULT_TOOTH_NUMBERS.some((valid) => valid === num);
+	const num = toStrictToothInteger(tooth);
+	return num !== null && isPermanentTooth(num);
 }
 
 export function isChildToothNumber(tooth: unknown): boolean {
-	const num = typeof tooth === "number" ? tooth : Number.parseInt(String(tooth).trim(), 10);
-	return VALID_CHILD_TOOTH_NUMBERS.some((valid) => valid === num);
+	const num = toStrictToothInteger(tooth);
+	return num !== null && isDeciduousTooth(num);
 }
 
 export interface ToothSurfaceInfo {

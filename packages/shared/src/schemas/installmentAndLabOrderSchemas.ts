@@ -6,6 +6,11 @@ import { isDateLikeString } from "../datetime/index.js";
 import { legacyTaxDeductionCertificateMinYear, taxDeductionCertificateMinYear } from "../documents/index.js";
 import { CLINICAL_TOOTH_STATE_VALUES } from "../clinical/clinicalDefectsCatalog.js";
 import {
+	ALL_FDI_TEETH,
+	ALL_SUPERNUMERARY_TOOTH_NUMBERS,
+	isValidOdontogramToothNumber,
+} from "../clinical/dentalFormulaFdi.js";
+import {
 	CANONICAL_TOOTH_STATES,
 	LEGACY_CLINICAL_TOOTH_STATUSES,
 	toCanonicalToothState,
@@ -447,29 +452,15 @@ export const clinicalToothRowsSchema: z.ZodType<ClinicalToothRows, z.ZodTypeDef,
 	.max(64);
 
 export const VALID_FDI_TOOTH_NUMBERS: ReadonlySet<number> = new Set<number>([
-	// Постоянные зубы
-	11, 12, 13, 14, 15, 16, 17, 18, 21, 22, 23, 24, 25, 26, 27, 28, 31, 32, 33,
-	34, 35, 36, 37, 38, 41, 42, 43, 44, 45, 46, 47, 48,
-	// Молочные зубы
-	51, 52, 53, 54, 55, 61, 62, 63, 64, 65, 71, 72, 73, 74, 75, 81, 82, 83, 84,
-	85,
-	// Сверхкомплектные зубы (совместимые коды 91–98 + канонические ISO 3950: 191–498)
-	91, 92, 93, 94, 95, 96, 97, 98,
-	191, 192, 193, 194, 195, 196, 197, 198,
-	291, 292, 293, 294, 295, 296, 297, 298,
-	391, 392, 393, 394, 395, 396, 397, 398,
-	491, 492, 493, 494, 495, 496, 497, 498,
+	...ALL_FDI_TEETH,
+	...ALL_SUPERNUMERARY_TOOTH_NUMBERS,
 ]);
 
 export const FDI_TOOTH_NUMBER_MESSAGE =
 	"Недопустимый номер зуба. Система FDI (ISO 3950): 11–48 (постоянные), 51–85 (молочные), 91–98 и 191–498 (сверхкомплектные).";
 
 export function isValidFdiToothNumber(value: unknown): value is number {
-	return (
-		typeof value === "number" &&
-		Number.isInteger(value) &&
-		VALID_FDI_TOOTH_NUMBERS.has(value)
-	);
+	return isValidOdontogramToothNumber(value);
 }
 
 export type FdiToothNumber = number;
@@ -477,7 +468,7 @@ export type FdiToothNumber = number;
 export const fdiToothNumberSchema: z.ZodType<FdiToothNumber> = z
 	.number()
 	.int()
-	.refine((value) => VALID_FDI_TOOTH_NUMBERS.has(value), {
+	.refine((value) => isValidOdontogramToothNumber(value), {
 		message: FDI_TOOTH_NUMBER_MESSAGE,
 	});
 

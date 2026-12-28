@@ -1,19 +1,12 @@
 import { z } from "zod";
+import { ALL_FDI_TEETH, isValidFdiToothNumber } from "../clinical/dentalFormulaFdi.js";
 
 export const V3_3D_ADVISORY_DISCLAIMER_RU =
 	"Носит справочно-навигационный характер. Финальное клиническое решение, проверку прилегания и утверждение конструкции принимает лечащий врач.";
 
-export const VALID_FDI_TOOTH_NUMBERS = [
-	11, 12, 13, 14, 15, 16, 17, 18, 21, 22, 23, 24, 25, 26, 27, 28, 31, 32, 33,
-	34, 35, 36, 37, 38, 41, 42, 43, 44, 45, 46, 47, 48, 51, 52, 53, 54, 55, 61,
-	62, 63, 64, 65, 71, 72, 73, 74, 75, 81, 82, 83, 84, 85,
-] as const;
+export const VALID_FDI_TOOTH_NUMBERS = ALL_FDI_TEETH;
 
-const VALID_FDI_SET = new Set<number>(VALID_FDI_TOOTH_NUMBERS);
-
-export function isValidFdiToothNumber(value: number): boolean {
-	return Number.isInteger(value) && VALID_FDI_SET.has(value);
-}
+export { isValidFdiToothNumber };
 
 export const fdiToothSchema = z
 	.number()

@@ -31,11 +31,25 @@ describe("toothGrammarSsot — SSOT зубной грамматики и пов�
 			assert.equal(isValidFdiToothNumber(55), true);
 			assert.equal(isValidFdiToothNumber(85), true);
 			assert.equal(isValidFdiToothNumber("46"), true);
+			assert.equal(isValidFdiToothNumber(" 46 "), true);
 
 			assert.equal(isValidFdiToothNumber(19), false);
+			assert.equal(isValidFdiToothNumber(29), false);
+			assert.equal(isValidFdiToothNumber(39), false);
+			assert.equal(isValidFdiToothNumber(49), false);
 			assert.equal(isValidFdiToothNumber(56), false);
+			assert.equal(isValidFdiToothNumber(50), false);
+			assert.equal(isValidFdiToothNumber(86), false);
 			assert.equal(isValidFdiToothNumber(99), false);
 			assert.equal(isValidFdiToothNumber(0), false);
+			assert.equal(isValidFdiToothNumber(Number.NaN), false);
+			assert.equal(isValidFdiToothNumber(11.5), false);
+			assert.equal(isValidFdiToothNumber("16abc"), false);
+			assert.equal(isValidFdiToothNumber("16.5"), false);
+			assert.equal(isValidFdiToothNumber("1 6"), false);
+			assert.equal(isValidFdiToothNumber({ toString: () => "16" }), false);
+			assert.equal(isValidFdiToothNumber(91), false);
+			assert.equal(isValidFdiToothNumber(191), false);
 			assert.equal(isValidFdiToothNumber(null), false);
 			assert.equal(isValidFdiToothNumber(undefined), false);
 			assert.equal(isValidFdiToothNumber("abc"), false);

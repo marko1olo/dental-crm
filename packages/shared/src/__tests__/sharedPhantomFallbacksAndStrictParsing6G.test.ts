@@ -29,7 +29,25 @@ import {
 import { adaptToDoctorShiftAppointments } from "../doctor-portal/shiftEngine/doctorShiftCore.js";
 import { renderPaidServiceContract736Html } from "../documents/formsContractAndConsents.js";
 import { generateEmrAutopilotPlan } from "../emr/emrProtocolAutopilot.js";
-import { deduceBlackClassFromSurfaces } from "../emr/emrProtocolDiary.js";
+import {
+	deduceBlackClassFromSurfaces,
+	isValidFdiToothNumber as isEmrValidFdiToothNumber,
+} from "../emr/emrProtocolDiary.js";
+import {
+	ALL_FDI_TEETH,
+	isStrictFdiToothNumber,
+	isValidOdontogramToothNumber,
+	isValidStrictFdiToothInput,
+} from "../clinical/dentalFormulaFdi.js";
+import {
+	VALID_FDI_TOOTH_NUMBERS as V33D_VALID_FDI_TOOTH_NUMBERS,
+	isValidFdiToothNumber as isV33dValidFdiToothNumber,
+} from "../radiology/v33dContracts.js";
+import {
+	VALID_FDI_TOOTH_NUMBERS as SCHEMA_VALID_FDI_TOOTH_NUMBERS,
+	fdiToothNumberSchema,
+	isValidFdiToothNumber as isSchemaValidFdiToothNumber,
+} from "../schemas/installmentAndLabOrderSchemas.js";
 import {
 	calculateChairsideShiftEarnings,
 	createSampleChairsideShiftAppointments,
@@ -127,6 +145,43 @@ describe("6G Suite: Endo & EMR FDI Tooth Validation (No Phantom Tooth 11 / 16)",
 		assert.equal(deduceBlackClassFromSurfaces(16, ["mesial"]), "class_II");
 		assert.equal(deduceBlackClassFromSurfaces(undefined, ["occlusal"]), "class_I");
 		assert.equal(deduceBlackClassFromSurfaces("99", ["occlusal"]), "class_I");
+	});
+
+	it("unifies all FDI validators on dentalFormulaFdi SSOT and rejects float/junk/object inputs", () => {
+		assert.equal(V33D_VALID_FDI_TOOTH_NUMBERS, ALL_FDI_TEETH);
+		assert.equal(V33D_VALID_FDI_TOOTH_NUMBERS.length, 52);
+		assert.equal(SCHEMA_VALID_FDI_TOOTH_NUMBERS.size, 92);
+
+		const strictRejects: unknown[] = [0, 11.5, 19, 29, 39, 49, 50, 56, 86, 99, 91, 191, 498, Number.NaN, "16abc", "16.5", "1 6", { toString: () => "16" }, "", null, undefined];
+		for (const bad of strictRejects) {
+			assert.equal(isStrictFdiToothNumber(bad), false, `isStrictFdiToothNumber must reject ${String(bad)}`);
+			assert.equal(isV33dValidFdiToothNumber(bad), false, `v33d isValidFdiToothNumber must reject ${String(bad)}`);
+			assert.equal(isValidStrictFdiToothInput(bad), false, `isValidStrictFdiToothInput must reject ${String(bad)}`);
+			assert.equal(isEmrValidFdiToothNumber(bad as number | string | null | undefined), false, `emr isValidFdiToothNumber must reject ${String(bad)}`);
+		}
+
+		// Valid permanent & deciduous
+		for (const ok of [11, 18, 26, 36, 48, 51, 55, 85]) {
+			assert.equal(isStrictFdiToothNumber(ok), true);
+			assert.equal(isV33dValidFdiToothNumber(ok), true);
+			assert.equal(isEmrValidFdiToothNumber(ok), true);
+			assert.equal(isSchemaValidFdiToothNumber(ok), true);
+			assert.equal(fdiToothNumberSchema.safeParse(ok).success, true);
+		}
+		assert.equal(isEmrValidFdiToothNumber("16"), true);
+		assert.equal(isEmrValidFdiToothNumber(" 55 "), true);
+
+		// Supernumerary codes (91..98, 191..498) accepted ONLY by odontogram/schema validator
+		for (const sup of [91, 98, 191, 498]) {
+			assert.equal(isValidOdontogramToothNumber(sup), true);
+			assert.equal(isSchemaValidFdiToothNumber(sup), true);
+			assert.equal(fdiToothNumberSchema.safeParse(sup).success, true);
+			assert.equal(SCHEMA_VALID_FDI_TOOTH_NUMBERS.has(sup), true);
+		}
+		for (const badSchema of [0, 11.5, 19, 29, 39, 49, 50, 56, 86, 99, Number.NaN, "16abc", { toString: () => "16" }]) {
+			assert.equal(isSchemaValidFdiToothNumber(badSchema), false);
+			assert.equal(fdiToothNumberSchema.safeParse(badSchema).success, false);
+		}
 	});
 });
 

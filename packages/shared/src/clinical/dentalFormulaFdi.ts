@@ -303,6 +303,27 @@ export function isValidOdontogramToothNumber(toothNumber: unknown): toothNumber 
 	return isValidFdiToothNumber(toothNumber) || isSupernumeraryToothNumber(toothNumber);
 }
 
+/**
+ * Strict 52-tooth FDI validation (11..48, 51..85) without supernumerary codes.
+ * Named alias for root `@dental/shared` consumers because the root barrel exports
+ * `isValidFdiToothNumber` from `installmentAndLabOrderSchemas.ts` (odontogram incl. 91..98, 191..498).
+ */
+export const isStrictFdiToothNumber = isValidFdiToothNumber;
+
+/**
+ * Strict FDI check for a finite integer number or an exact digit-only string (`/^\d+$/`).
+ * Rejects floats (`11.5`), trailing junk (`"16abc"`), inner spaces (`"1 6"`),
+ * supernumerary codes (`91`/`191`), and objects (`{ toString: () => "16" }`).
+ */
+export function isValidStrictFdiToothInput(value: unknown): boolean {
+	if (typeof value === "number") return isValidFdiToothNumber(value);
+	if (typeof value === "string") {
+		const trimmed = value.trim();
+		return /^\d+$/.test(trimmed) && isValidFdiToothNumber(Number(trimmed));
+	}
+	return false;
+}
+
 export const isValidFdiTooth = isValidFdiToothNumber;
 
 export function assertValidFdiToothNumber(toothNumber: unknown): asserts toothNumber is number {
