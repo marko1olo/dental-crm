@@ -335,6 +335,7 @@ describe("Red Team Layer 2: Mandibular Nerve & 3D MPR Cross-Section Integration"
 					strokeCount++;
 				},
 				fillRect: () => {},
+				strokeRect: () => {},
 				closePath: () => {},
 				setLineDash: () => {},
 				measureText: () => ({ width: 30 }),

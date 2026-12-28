@@ -63,7 +63,7 @@ export function performCbctPlanningAudit(params: PerformCbctPlanningAuditParams)
 		"ПРОТОКОЛ ОПЕРАЦИИ ДЕНТАЛЬНОЙ ИМПЛАНТАЦИИ (ФОРМА 043/У)",
 		[
 			params.patientName?.trim() ? `Пациент: ${params.patientName.trim()}` : "",
-			`Клиника: ${params.clinicName || "Стоматологический центр DENTE"}`,
+			`Клиника: ${params.clinicName?.trim() || "Стоматологическая клиника"}`,
 			`Зуб: FDI #${params.toothFdi}`,
 		].filter(Boolean).join(" | "),
 		"============================================================",

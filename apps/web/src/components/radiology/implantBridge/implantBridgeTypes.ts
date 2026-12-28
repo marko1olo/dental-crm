@@ -84,6 +84,7 @@ export interface ExportPdfReportParams {
 	readonly galleryShots?: readonly CbctReportGalleryShot[] | undefined;
 	readonly isAnonymized?: boolean | undefined;
 	readonly clinicTimezone?: string | undefined;
+	readonly clinicName?: string | undefined;
 }
 
 export interface AddCbctToFinanceParams {

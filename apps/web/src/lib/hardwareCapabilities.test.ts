@@ -22,6 +22,7 @@ import {
 	_setCachedFillrateScoreForTests,
 	type WebGpuAdapterInfo,
 } from "./hardwareCapabilities";
+import { onClinicEvent } from "./clinicEventBus";
 import {
 	CBCT_INTERPOLATION_METHODS,
 	VALID_CBCT_INTERPOLATION_METHODS,
@@ -329,7 +330,7 @@ describe("Doctor CBCT Settings Persistence & Event Synchronization", () => {
 		assert.equal(settings.gamma, CANONICAL_CBCT_SETTINGS.gamma);
 	});
 
-	it("persists chosen interpolation method and dispatches 'dente:cbct-defaults-updated'", () => {
+	it("persists chosen interpolation method and emits 'radiology:cbct-defaults-updated'", () => {
 		const testMethods: CbctInterpolationMethod[] = [
 			"catmull_rom",
 			"b_spline",
@@ -337,21 +338,28 @@ describe("Doctor CBCT Settings Persistence & Event Synchronization", () => {
 			"nearest",
 		];
 
-		for (const method of testMethods) {
-			lastDispatchedEvent = null;
-			const updated = saveDoctorCbctSettings({ interpolationMethod: method });
+		let receivedPayload: unknown = null;
+		const unsubscribe = onClinicEvent("radiology:cbct-defaults-updated", (payload) => {
+			receivedPayload = payload;
+		});
+		try {
+			for (const method of testMethods) {
+				receivedPayload = null;
+				const updated = saveDoctorCbctSettings({ interpolationMethod: method });
 
-			assert.equal(updated.interpolationMethod, method);
-			const loaded = loadDoctorCbctSettings();
-			assert.equal(loaded.interpolationMethod, method);
+				assert.equal(updated.interpolationMethod, method);
+				const loaded = loadDoctorCbctSettings();
+				assert.equal(loaded.interpolationMethod, method);
 
-			// Verify DOM event dispatch
-			assert.ok(lastDispatchedEvent, "Must dispatch CustomEvent upon saving settings");
-			assert.equal((lastDispatchedEvent as CustomEvent).type, "dente:cbct-defaults-updated");
-			assert.equal(
-				(lastDispatchedEvent as CustomEvent<any>).detail?.interpolationMethod,
-				method,
-			);
+				// Verify clinicEventBus emission
+				assert.ok(receivedPayload, "Must emit radiology:cbct-defaults-updated upon saving settings");
+				assert.equal(
+					(receivedPayload as { interpolationMethod?: string }).interpolationMethod,
+					method,
+				);
+			}
+		} finally {
+			unsubscribe();
 		}
 	});
 

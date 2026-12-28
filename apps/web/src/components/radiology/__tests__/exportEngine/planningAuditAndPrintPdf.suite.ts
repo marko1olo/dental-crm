@@ -36,7 +36,7 @@ export function runPlanningAuditAndPrintPdfTests() {
 			ridgeHeightMm: 18.0,
 		};
 
-		// Default fallback
+		// Default fallback (neutral clinic label; omitted patientName is not fabricated)
 		const defaultAudit = performCbctPlanningAudit({
 			toothFdi: 46,
 			implantPose: mockPose,
@@ -45,7 +45,9 @@ export function runPlanningAuditAndPrintPdfTests() {
 			huSampling: mockHuSampling,
 		});
 
-		assert.ok(defaultAudit.form043DiaryText.includes("Пациент: Пациент | Клиника: Стоматологический центр DENTE"));
+		assert.ok(defaultAudit.form043DiaryText.includes("Клиника: Стоматологическая клиника | Зуб: FDI #46"));
+		assert.equal(defaultAudit.form043DiaryText.includes("Пациент:"), false);
+		assert.equal(defaultAudit.form043DiaryText.includes("Стоматологический центр DENTE"), false);
 		assert.ok(!defaultAudit.form043DiaryText.includes("Барабаш клиники"));
 
 		// Custom names
@@ -56,10 +58,10 @@ export function runPlanningAuditAndPrintPdfTests() {
 			envelope: mockEnvelope,
 			huSampling: mockHuSampling,
 			patientName: "Иванов И.И.",
-			clinicName: "Клиника ДЕНТЕ ПЛЮС",
+			clinicName: "Клиника Семейная",
 		});
 
-		assert.ok(customAudit.form043DiaryText.includes("Пациент: Иванов И.И. | Клиника: Клиника ДЕНТЕ ПЛЮС | Зуб: FDI #46"));
+		assert.ok(customAudit.form043DiaryText.includes("Пациент: Иванов И.И. | Клиника: Клиника Семейная | Зуб: FDI #46"));
 	});
 
 	it("12. DEF-19.1: Enforces guaranteed 1-page A4 print layout rules and 105px MPR height", () => {

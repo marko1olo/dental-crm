@@ -255,7 +255,7 @@ export async function generateSynchronizedReportSnapshots(
 		targetToothFdi = 46,
 		tonerSaving = true,
 		patientName = "",
-		clinicName = "Стоматологический центр DENTE",
+		clinicName = "Стоматологическая клиника",
 		clinicTimezone,
 		studyDate = formatReportDateInClinicTz(clinicTimezone),
 		isAnonymized = false,
@@ -469,7 +469,7 @@ export function buildCbctReportData(params: {
 }): CbctReportData {
 	const {
 		patientName = "",
-		clinicName = "Стоматологический центр DENTE",
+		clinicName = "Стоматологическая клиника",
 		doctorName = "Врач-стоматолог-хирург-имплантолог",
 		clinicTimezone,
 		studyDate = formatReportDateInClinicTz(clinicTimezone),
@@ -528,7 +528,7 @@ export function buildCbctReportData(params: {
 			doctorName,
 			studyDate: isAnonymized ? "[СКРЫТО]" : studyDate,
 			reportDate: formatReportDateInClinicTz(clinicTimezone),
-			clinicName: clinicName || "Стоматологический центр DENTE",
+			clinicName: clinicName?.trim() || "Стоматологическая клиника",
 			cardRecordNumber: isAnonymized ? "МК-[СКРЫТО]" : `МК-${targetToothFdi}`,
 			isAnonymized,
 			fov,

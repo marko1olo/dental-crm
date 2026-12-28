@@ -396,7 +396,7 @@ export function renderCbctReportHtml(data: CbctReportData, options: CbctReportRe
         ${clinicLogo}
       </td>
       <td style="vertical-align: middle; padding-left: 8px;">
-        <div class="clinic-title">${escapeHtml(options.customClinicTitle || patient.clinicName || "Стоматологический центр DENTE")}</div>
+        <div class="clinic-title">${escapeHtml(options.customClinicTitle?.trim() || patient.clinicName?.trim() || "Стоматологическая клиника")}</div>
         <div class="clinic-sub">Отделение цифровой имплантологии и челюстно-лицевой рентгенодиагностики</div>
       </td>
       <td style="vertical-align: middle; text-align: right;">

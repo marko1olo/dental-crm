@@ -67,6 +67,8 @@ export function exportPdfImplantReport(params: ExportPdfReportParams): void {
 		? auditAlveolarBoneContainment(params.currentImplantPose, derivedEnvelope)
 		: undefined;
 
+	const resolvedClinicName = params.clinicName?.trim() || "Стоматологическая клиника";
+
 	const diaryText = generateForm043CbctDiary({
 		toothFdi: params.targetTooth,
 		implantPose: params.currentImplantPose,
@@ -74,12 +76,12 @@ export function exportPdfImplantReport(params: ExportPdfReportParams): void {
 		envelope: derivedEnvelope ?? null,
 		huSampling: params.huSamplingResult,
 		patientName: params.patientDisplayName,
-		clinicName: "Стоматологический центр DENTE",
+		clinicName: resolvedClinicName,
 	});
 
 	const reportData = buildCbctReportData({
 		patientName: params.patientDisplayName,
-		clinicName: "Стоматологический центр DENTE",
+		clinicName: resolvedClinicName,
 		doctorName: params.study?.doctorName ? `Врач: ${params.study.doctorName}` : "Лечащий врач-стоматолог",
 		studyDate: resolveImplantPdfStudyDate(params.study?.studyDate, params.clinicTimezone),
 		targetToothFdi: params.targetTooth,

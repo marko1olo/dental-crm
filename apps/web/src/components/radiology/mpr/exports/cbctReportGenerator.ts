@@ -56,6 +56,7 @@ export interface CbctReportGeneratorParams {
 	readonly crossSectionCanvasRef?: React.RefObject<HTMLCanvasElement | null> | undefined;
 	readonly reportShots?: readonly CbctReportShotItem[] | undefined;
 	readonly clinicTimezone?: string | undefined;
+	readonly clinicName?: string | undefined;
 }
 
 /**
@@ -190,6 +191,7 @@ export function executeExportPdfReport(params: CbctReportGeneratorParams): void 
 		galleryShots,
 		isAnonymized: params.isAnonymized,
 		clinicTimezone: params.clinicTimezone,
+		...(params.clinicName !== undefined ? { clinicName: params.clinicName } : {}),
 	});
 }
 
