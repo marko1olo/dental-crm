@@ -24,7 +24,7 @@ export const DEFAULT_FAMILY_MEMBERS: readonly PatientCabinetFamilyMember[] = [
 		allowBooking: true,
 		nextAppointmentDateIso: "2026-12-12",
 		nextAppointmentTimeRu: "14:00",
-		nextAppointmentTitleRu: "Профессиональная гигиена и AirFlow",
+		nextAppointmentTitleRu: "Профессиональная гигиена и воздушно-абразивная чистка",
 		nextAppointmentDoctor: "Д-р Лебедева Е. М.",
 	},
 	{

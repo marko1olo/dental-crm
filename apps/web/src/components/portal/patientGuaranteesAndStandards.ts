@@ -10,7 +10,7 @@ export const CLINIC_GUARANTEE_ITEMS = [
 	{
 		id: "fillings",
 		titleRu: "Светоотверждаемые пломбы и эстетические реставрации",
-		materialsRu: "Estelite Asteria (Япония), Harmonize (США), Filtek Ultimate",
+		materialsRu: "Светоотверждаемые нанокомпозиты",
 		warrantyPeriodRu: "1–2 года (12–24 мес.)",
 		badgeColor: "var(--ok-fg, #10b981)",
 		termsRu: "Бесплатно поправим или заменим пломбу, если она сколется или отойдёт от края зуба.",
@@ -26,7 +26,7 @@ export const CLINIC_GUARANTEE_ITEMS = [
 	{
 		id: "implants",
 		titleRu: "Имплантация зуба с коронкой",
-		materialsRu: "Dentium SuperLine (Южная Корея), Straumann BLX (Швейцария)",
+		materialsRu: "Сертифицированные титановые имплантаты",
 		warrantyPeriodRu: "Пожизненная гарантия на титан + 3 года на работу",
 		badgeColor: "var(--info-fg, #6366f1)",
 		termsRu: "Если имплантат не приживётся, производитель бесплатно заменит его, а хирург поставит новый.",
@@ -34,7 +34,7 @@ export const CLINIC_GUARANTEE_ITEMS = [
 	{
 		id: "endodontics",
 		titleRu: "Лечение и перелечивание корневых каналов под микроскопом",
-		materialsRu: "Герметизация биокерамическим силером BioRoot RCS + гуттаперча",
+		materialsRu: "Герметизация биокерамическим силером и гуттаперчей",
 		warrantyPeriodRu: "1 год гарантийного контроля",
 		badgeColor: "var(--warn-fg, #f59e0b)",
 		termsRu: "Делаем контрольный снимок через 6 и 12 месяцев. Если очаг воспаления не уйдёт, бесплатно разберём случай на консилиуме врачей.",
@@ -77,8 +77,8 @@ export const PATIENT_COMFORT_STANDARDS = [
 	},
 	{
 		id: "septanest_depth",
-		titleRu: "Анестезия Septanest",
-		descriptionRu: "Французский препарат начинает действовать примерно за 90 секунд — вы не чувствуете боли во время лечения.",
+		titleRu: "Глубокая местная анестезия",
+		descriptionRu: "Раствор артикаина 4% с эпинефрином начинает действовать примерно за 90 секунд — вы не чувствуете боли во время лечения.",
 		iconColor: "var(--info-fg, #6366f1)",
 		detailRu: "Дозировку врач подбирает индивидуально по весу.",
 	},

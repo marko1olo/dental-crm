@@ -92,7 +92,7 @@ export function formatDualServiceName(code: string, rawTitle: string): DualServi
 	// 6. Professional Hygiene & Air-Flow
 	if (code.startsWith("A16.07.051") || lower.includes("гигиен") || lower.includes("air-flow") || lower.includes("чистк") || lower.includes("ультразвук")) {
 		return {
-			humanTitleRu: "Комплексная гигиена (УЗ + Air-Flow + реминерализация)",
+			humanTitleRu: "Комплексная гигиена (ультразвук, воздушно-абразивная чистка и реминерализация)",
 			statutoryCode804n: code || "A16.07.051",
 			explanationRu: "Удаление твёрдого зубного камня ультразвуком, снятие мягкого налёта воздушно-абразивной чисткой и укрепление эмали фторлаком.",
 			sensationRu: "Освежающая спа-процедура для зубов с мягким ягодным/мятным вкусом порошка.",

@@ -109,7 +109,8 @@ describe("Patient Clinical Safety & Anamnesis Engine (safetyMath.ts)", () => {
 		const trim2Result = evaluatePatientSafetyFlags(trim2Profile);
 		assert.equal(trim2Result.hasCriticalStopFlags, false);
 		assert.equal(trim2Result.maxSeverity, "moderate");
-		assert.ok(trim2Result.anestheticRecommendations.some((r) => r.includes("Ультракаин Д-С")));
+		assert.ok(trim2Result.anestheticRecommendations.some((r) => r.includes("Артикаин 4% с адреналином 1:200 000")));
+		assert.equal(/Ультракаин|Скандонест|Септанест|Убистезин/i.test(JSON.stringify(trim2Result)), false);
 
 		// Trimester 3
 		const trim3Profile: PatientClinicalSafetyProfile = {
@@ -128,7 +129,21 @@ describe("Patient Clinical Safety & Anamnesis Engine (safetyMath.ts)", () => {
 		const articaineResult = evaluatePatientSafetyFlags(articaineProfile);
 		assert.equal(articaineResult.hasCriticalStopFlags, true);
 		assert.ok(articaineResult.activeFlags.some((f) => f.id === "allergy_articaine"));
-		assert.ok(articaineResult.anestheticRecommendations.some((r) => r.includes("Скандонест 3%")));
+		assert.ok(articaineResult.anestheticRecommendations.some((r) => /мепивакаин 3%/i.test(r)));
+		assert.equal(/Ультракаин|Скандонест|Септанест|Убистезин/i.test(JSON.stringify(articaineResult)), false);
+
+		const pheoCheck = checkProcedureSafety("Анестезия с адреналином 1:100 000", {
+			pregnancyTrimester: "none",
+			hasPheochromocytoma: true,
+		});
+		assert.equal(pheoCheck.isAllowed, false);
+		assert.ok(pheoCheck.alternatives.some((a) => /мепивакаин 3%/i.test(a)));
+		assert.equal(/Ультракаин|Скандонест|Септанест|Убистезин/i.test(JSON.stringify(pheoCheck)), false);
+
+		const articaineCheck = checkProcedureSafety("Инфильтрационная анестезия Ультракаин Д-С", articaineProfile);
+		assert.equal(articaineCheck.isAllowed, false);
+		assert.ok(articaineCheck.alternatives.some((a) => /мепивакаин 3%/i.test(a)));
+		assert.equal(/Ультракаин|Скандонест|Септанест|Убистезин/i.test(JSON.stringify(articaineCheck)), false);
 
 		const sulfiteProfile: PatientClinicalSafetyProfile = {
 			pregnancyTrimester: "none",
@@ -167,7 +182,8 @@ describe("Patient Clinical Safety & Anamnesis Engine (safetyMath.ts)", () => {
 
 		const diaryText = formatSafetyProfileToDiaryText(profile);
 		assert.match(diaryText, /Аллергологический анамнез: Отягощен/);
-		assert.match(diaryText, /Артикаин \(Ультракаин\)/);
+		assert.match(diaryText, /Артикаин/);
+		assert.equal(/Ультракаин|Скандонест|Септанест|Убистезин/i.test(diaryText), false);
 		assert.match(diaryText, /Пенициллины \(Амоксиклав\)/);
 		assert.match(diaryText, /Электрокардиостимулятор \(ЭКС\)/);
 		assert.match(diaryText, /Гипертоническая болезнь/);

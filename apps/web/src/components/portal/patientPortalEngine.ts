@@ -380,7 +380,7 @@ export function getPresetBeforeAfterGalleries(patientId: string): readonly Befor
 			id: `ba-hygiene-${patientId}`,
 			titleRu: "Комплексная профессиональная гигиена и воздушно-абразивная чистка",
 			clinicalIndicationRu: "K05.1 Хронический простой гингивит, обильный поддесневой и наддесневой зубной камень",
-			procedureNameRu: "Ультразвуковой скейлинг Cavitron + AirFlow порошком глицина + ремотерапия",
+			procedureNameRu: "Ультразвуковой скейлинг, воздушно-абразивная чистка порошком глицина и реминерализация",
 			defaultSplitPercent: 50,
 			doctorNotesRu: "Купировано воспаление маргинальной десны, индекс гигиены Грина-Вермиллиона снижен с 2.4 до 0.2.",
 			beforeSlot: {

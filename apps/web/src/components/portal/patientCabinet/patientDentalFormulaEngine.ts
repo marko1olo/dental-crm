@@ -290,7 +290,7 @@ export const DEFAULT_PATIENT_TEETH: readonly PatientToothInfo[] = [
 	{ fdiCode: "18", status: "healthy", canonicalState: "Healthy", humanNameRu: "Верхний правый зуб мудрости", clinicalStateRu: "Здоров, прорезался правильно" },
 	{ fdiCode: "17", status: "healthy", canonicalState: "Healthy", humanNameRu: "Верхний правый 2-й жевательный зуб", clinicalStateRu: "Здоров, пломб нет" },
 	{ fdiCode: "16", status: "healthy", canonicalState: "Crown", humanNameRu: "Верхний правый 1-й жевательный зуб (шестерка)", clinicalStateRu: "Вылечен: установлена коронка из диоксида циркония", warrantyActive: true },
-	{ fdiCode: "15", status: "healthy", canonicalState: "Filled", humanNameRu: "Верхний правый 2-й малый жевательный зуб", clinicalStateRu: "Световая пломба Estelite, краевое прилегание идеальное" },
+	{ fdiCode: "15", status: "healthy", canonicalState: "Filled", humanNameRu: "Верхний правый 2-й малый жевательный зуб", clinicalStateRu: "Светоотверждаемая композитная пломба, краевое прилегание плотное" },
 	{ fdiCode: "14", status: "healthy", canonicalState: "Healthy", humanNameRu: "Верхний правый 1-й малый жевательный зуб", clinicalStateRu: "Здоров" },
 	{ fdiCode: "13", status: "healthy", canonicalState: "Healthy", humanNameRu: "Верхний правый клык", clinicalStateRu: "Здоров" },
 	{ fdiCode: "12", status: "healthy", canonicalState: "Healthy", humanNameRu: "Верхний правый боковой резец", clinicalStateRu: "Здоров" },
@@ -308,7 +308,7 @@ export const DEFAULT_PATIENT_TEETH: readonly PatientToothInfo[] = [
 	// Lower Arch
 	{ fdiCode: "48", status: "missing_or_implant", canonicalState: "Missing", humanNameRu: "Нижний правый зуб мудрости", clinicalStateRu: "Удален" },
 	{ fdiCode: "47", status: "healthy", canonicalState: "Healthy", humanNameRu: "Нижний правый 2-й жевательный зуб", clinicalStateRu: "Здоров" },
-	{ fdiCode: "46", status: "missing_or_implant", canonicalState: "Implant", humanNameRu: "Нижний правый 1-й жевательный зуб", clinicalStateRu: "Установлен имплантат Dentium SuperLine с циркониевой коронкой", warrantyActive: true },
+	{ fdiCode: "46", status: "missing_or_implant", canonicalState: "Implant", humanNameRu: "Нижний правый 1-й жевательный зуб", clinicalStateRu: "Установлен дентальный имплантат с циркониевой коронкой", warrantyActive: true },
 	{ fdiCode: "45", status: "healthy", canonicalState: "Healthy", humanNameRu: "Нижний правый 2-й малый жевательный зуб", clinicalStateRu: "Здоров" },
 	{ fdiCode: "44", status: "healthy", canonicalState: "Healthy", humanNameRu: "Нижний правый 1-й малый жевательный зуб", clinicalStateRu: "Здоров" },
 	{ fdiCode: "43", status: "healthy", canonicalState: "Healthy", humanNameRu: "Нижний правый клык", clinicalStateRu: "Здоров" },

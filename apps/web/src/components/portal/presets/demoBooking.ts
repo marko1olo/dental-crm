@@ -63,7 +63,7 @@ export const SAMPLE_BOOKING_DOCTORS: BookingDoctor[] = [
 		nextSlotTextRu: "Завтра, 11:00",
 		branchIds: ["branch-central", "branch-moscow"],
 		priceFromRub: 4500,
-		educationRu: "ВМедА им. С.М. Кирова, стажировка Straumann / Osstem AIC Seoul",
+		educationRu: "ВМедА им. С.М. Кирова, стажировка по дентальной имплантации",
 	},
 	{
 		id: "doc-mironova",
@@ -96,7 +96,7 @@ export const SAMPLE_BOOKING_DOCTORS: BookingDoctor[] = [
 	{
 		id: "doc-vasilieva",
 		fullName: "Д-р Васильева Ольга Игоревна",
-		specialtyRu: "Стоматолог-гигиенист, пародонтолог (AirFlow, Vector)",
+		specialtyRu: "Стоматолог-гигиенист, пародонтолог (воздушно-абразивная и ультразвуковая гигиена)",
 		specialtyCategory: "hygiene",
 		avatarUrl: "https://images.unsplash.com/photo-1582750433449-648ed127bb54?auto=format&fit=crop&w=200&q=80",
 		experienceYears: 8,

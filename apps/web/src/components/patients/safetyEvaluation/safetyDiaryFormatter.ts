@@ -5,7 +5,7 @@ export function formatSafetyProfileToDiaryText(profile?: Partial<PatientClinical
 
 	const items: string[] = [];
 	const allergies: string[] = [];
-	if (profile.hasArticaineAllergy) allergies.push("Артикаин (Ультракаин)");
+	if (profile.hasArticaineAllergy) allergies.push("Артикаин");
 	if (profile.hasLidocaineAllergy) allergies.push("Лидокаин");
 	if (profile.hasMepivacaineAllergy) allergies.push("Мепивакаин");
 	if (profile.hasEsterAnestheticsAllergy) allergies.push("Эфирные анестетики (Новокаин / Дикаин / Анестезин / Бензокаин)");

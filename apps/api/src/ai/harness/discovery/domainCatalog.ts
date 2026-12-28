@@ -1994,7 +1994,7 @@ const rawActions: readonly DomainActionSpec[] = [
 		riskLevel: "write",
 		taintLocked: true,
 		argsHint: "{ patientId?, visitId?, toothNumber, gtin, lotNumber, serialNumber?, manufacturerName?, systemName?, diameterMm?, lengthMm? }",
-		exampleArgs: '{"patientId":"<patient_id>","toothNumber":36,"gtin":"04601234567890","lotNumber":"LOT-01","manufacturerName":"Straumann"}',
+		exampleArgs: '{"patientId":"<patient_id>","toothNumber":36,"gtin":"04601234567890","lotNumber":"LOT-01","manufacturerName":"<manufacturer>"}',
 		existingToolRef: "manage_clinical_specialties.create_implant_passport",
 	},
 	{

@@ -351,9 +351,11 @@ describe("Statutory Dental Loyalty Math Engine", () => {
 
 			const csv = exportLoyaltyLedgerToCsv(entries);
 			assert.ok(csv.startsWith("\uFEFF")); // UTF-8 BOM
-			assert.ok(csv.includes('"ID операции";"Дата и время";"Пациент"'));
+			// RFC 4180 minimal quoting: plain headers without delimiters/quotes stay unquoted
+			assert.ok(csv.includes("ID операции;Дата и время;Пациент"));
 			assert.ok(csv.includes('"Иванов Иван ""Тестовый"""')); // RFC 4180 escaped quotes
-			assert.ok(csv.includes("+500"));
+			assert.ok(csv.includes('"Лечение кариеса; пломба"')); // semicolon cell quoted
+			assert.ok(csv.includes("'+500")); // spreadsheet formula injection neutralized
 			assert.ok(csv.includes("ФД-12345"));
 		});
 	});

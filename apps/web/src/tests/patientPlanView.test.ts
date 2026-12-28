@@ -62,7 +62,8 @@ describe("Patient Treatment Plan - Dual Service Naming & Terminology Transparenc
 
 	it("translates professional hygiene & Air-Flow codes into understandable preventive terms", () => {
 		const result = formatDualServiceName("A16.07.051", "Профессиональная гигиена полости рта и Air-Flow");
-		assert.equal(result.humanTitleRu, "Комплексная гигиена (УЗ + Air-Flow + реминерализация)");
+		assert.equal(result.humanTitleRu, "Комплексная гигиена (ультразвук, воздушно-абразивная чистка и реминерализация)");
+		assert.equal(/Air-?Flow/i.test(result.humanTitleRu), false);
 		assert.ok(result.explanationRu.includes("укрепление эмали"));
 	});
 

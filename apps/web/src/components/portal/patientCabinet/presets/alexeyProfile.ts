@@ -45,7 +45,7 @@ export const PATIENT_CABINET_PRESET_ALEXEY: PatientPersonalCabinetData = {
 			allowBooking: true,
 			nextAppointmentDateIso: "2026-12-12",
 			nextAppointmentTimeRu: "14:00",
-			nextAppointmentTitleRu: "Профессиональная гигиена и AirFlow",
+			nextAppointmentTitleRu: "Профессиональная гигиена и воздушно-абразивная чистка",
 			nextAppointmentDoctor: "Д-р Лебедева Е. М.",
 		},
 		{
@@ -87,7 +87,7 @@ export const PATIENT_CABINET_PRESET_ALEXEY: PatientPersonalCabinetData = {
 			severity: "warning",
 			title: "Кардиоваскулярный риск: артериальная гипертензия",
 			message: "Лимит эпинефрина: не более 0.04 мг. Контроль АД перед операцией.",
-			recommendedAction: "Ультракаин Д-С 1:200 000 не более 4 карпул или Скандонест 3%.",
+			recommendedAction: "Артикаин 4% с эпинефрином 1:200 000 (не более 4 карпул) или мепивакаин 3% без вазоконстриктора.",
 			category: "cardio",
 		},
 	],

@@ -520,6 +520,31 @@ async function purgeOneFixtureOrganization(
 			}
 		}
 
+		// AFTER DELETE triggers on synced tables (e.g. chairs -> dente_sync_record_change)
+		// re-insert rows into sync_tombstones (with clinic_id ON DELETE RESTRICT) and sync_change_log.
+		// Re-sweep both under tenant RLS after progress so clinics/organizations can be deleted cleanly.
+		const sweepSyncArtifacts = async () => {
+			for (const syncTable of ["sync_tombstones", "sync_change_log"] as const) {
+				await tx.execute(sql.raw(`SAVEPOINT fixture_purge_${syncTable}`));
+				try {
+					const deletedSync = await tx.execute(
+						sql`DELETE FROM ${sql.identifier(syncTable)} WHERE organization_id = ${organizationId}::uuid`,
+					);
+					await tx.execute(sql.raw(`RELEASE SAVEPOINT fixture_purge_${syncTable}`));
+					const removedSync = deletedSync.rowCount ?? 0;
+					if (removedSync > 0) {
+						rowsRemoved += removedSync;
+						if (!tablesTouched.includes(syncTable)) {
+							tablesTouched.push(syncTable);
+						}
+					}
+				} catch {
+					await tx.execute(sql.raw(`ROLLBACK TO SAVEPOINT fixture_purge_${syncTable}`));
+					await tx.execute(sql.raw(`RELEASE SAVEPOINT fixture_purge_${syncTable}`));
+				}
+			}
+		};
+
 		let remaining = [...deletable];
 		let lastFailure: unknown = null;
 
@@ -558,8 +583,12 @@ async function purgeOneFixtureOrganization(
 				}
 			}
 			if (blocked.length === remaining.length) break;
+			if (blocked.length > 0) {
+				await sweepSyncArtifacts();
+			}
 			remaining = blocked;
 		}
+		await sweepSyncArtifacts();
 
 		const hasAuditRows = await hasAppendOnlyRows(
 			tx,

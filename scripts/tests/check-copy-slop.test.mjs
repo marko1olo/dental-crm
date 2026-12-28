@@ -1256,3 +1256,66 @@ test("Guard-Hardener V27: tradeNames allergen synonyms exempt (visible fields ca
 		"Unlisted sibling market file must still trigger brand_class_b_leak",
 	);
 });
+
+test("Guard-Hardener V28: clinical/portal visible props catch Class B brands while sparing INN text and .includes() matchers", () => {
+	const leakySafetyAndPortal = `
+		export const SAFETY_AND_PORTAL = {
+			recommendedAnesthesiaNotes: "Скандонест 3% без адреналина.",
+			materialsRu: "Estelite Asteria, Filtek Ultimate",
+			procedureTitle: "Контрольный осмотр имплантата Straumann в обл. 36",
+			humanTitleRu: "Комплексная гигиена (УЗ + Air-Flow)",
+			educationRu: "Стажировка Straumann / Osstem",
+			specialtyRu: "Гигиенист (AirFlow)",
+			nextAppointmentTitleRu: "Профгигиена и AirFlow",
+			doctorNotes: "Установлен имплантат Straumann BLT",
+			procedureNameRu: "Чистка AirFlow порошком глицина",
+			recommendedAction: "Ультракаин Д-С 1:200 000",
+			clinicalStateRu: "Световая пломба Estelite",
+		};
+	`;
+	const hits = scanBrandClassB("apps/web/src/components/portal/samplePortal.ts", leakySafetyAndPortal);
+	assert.equal(hits.length, 11, `Expected all 11 V28 clinical/portal props to be caught, got ${hits.length}: ${JSON.stringify(hits)}`);
+	for (const expectedProp of [
+		"{recommendedAnesthesiaNotes}",
+		"{materialsRu}",
+		"{procedureTitle}",
+		"{humanTitleRu}",
+		"{educationRu}",
+		"{specialtyRu}",
+		"{nextAppointmentTitleRu}",
+		"{doctorNotes}",
+		"{procedureNameRu}",
+		"{recommendedAction}",
+		"{clinicalStateRu}",
+	]) {
+		assert.ok(hits.some((h) => h.element === expectedProp), `Missing V28 hit for ${expectedProp}`);
+	}
+
+	const cleanInnAndMatchers = `
+		// Скандонест, Ультракаин, Straumann in comment ignored
+		export function checkSafety(raw: string) {
+			const lower = raw.toLowerCase();
+			if (lower.includes("ультракаин") || lower.includes("air-flow") || lower.includes("straumann")) {
+				return {
+					recommendedAnesthesiaNotes: "Мепивакаин 3% без адреналина или артикаин 4% с адреналином 1:200 000.",
+					materialsRu: "Светоотверждаемые нанокомпозиты",
+					procedureTitle: "Контрольный осмотр имплантата в области 36 зуба",
+					humanTitleRu: "Комплексная гигиена (ультразвук и воздушно-абразивная чистка)",
+					educationRu: "Стажировка по дентальной имплантации",
+					specialtyRu: "Стоматолог-гигиенист",
+					nextAppointmentTitleRu: "Профгигиена и воздушно-абразивная чистка",
+					doctorNotes: "Установлен дентальный имплантат",
+					procedureNameRu: "Воздушно-абразивная чистка порошком глицина",
+					recommendedAction: "Артикаин 4% с эпинефрином 1:200 000 или мепивакаин 3%.",
+					clinicalStateRu: "Светоотверждаемая композитная пломба",
+				};
+			}
+			return null;
+		}
+	`;
+	assert.deepEqual(
+		scanBrandClassB("apps/web/src/components/portal/cleanPortal.ts", cleanInnAndMatchers),
+		[],
+		"Brand-neutral INN copy, comments, and .includes() input matchers must have 0 FP",
+	);
+});
