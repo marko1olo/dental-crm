@@ -244,6 +244,10 @@ export const BACKEND_ROT_GUIDANCE = {
 		"[ЧТО НАРУШЕНО] В Drizzle `eq(<table.uuidCol>, <expr>)` передаётся не-UUID литерал, интерполяция/конкатенация строк, fallback `?? \"\"`/`|| \"...\"` либо невалидированный ID из каталога/сида (`DEFAULT_*`, `*SEEDS`, `*LINKS`, `link.*`, `seed.*`, `mat.*`) без проверки `UUID_REGEX.test(...)` / `isUuid(...)`. -> " +
 		"[ПОЧЕМУ СМЕРТЕЛЬНО В БОЮ] PostgreSQL 18 мгновенно падает с `22P02 invalid input syntax for type uuid` (живой прод-краш в `procedureBomDefaultFallback.ts:80-90` на `\"mat-rvg-sensor-sleeve\"`), роняя списание/приём/поиск! -> " +
 		"[КАК ЧИНИТЬ] Перед `eq(table.id, val)` проверь `UUID_REGEX.test(val)` (и если `false` — ищи по имени/коду или пропускай условие) либо сужай переменную локальным `if (!id) continue;` вместо `id ?? \"\"`.",
+	tenant_mutation_returns_4xx_or_catches:
+		"[ЧТО НАРУШЕНО] Внутри `defineTenantMutation` (`handler`/`execute`, не `onHandlerError`) перехвачен `catch` с `reply.code/status(4xx|5xx)` либо прямой `return reply.code/status(400|404|422)`. -> " +
+		"[ПОЧЕМУ СМЕРТЕЛЬНО В БОЮ] Возврат ответа вместо `throw` фиксирует (`COMMIT`) все частичные записи `tx` до ошибки, а `idempotencyStorageEngine.ts:44-53` НЕ выселяет `400/404/422` и навсегда кэширует отравленный ответ в `idempotency_keys`! -> " +
+		"[КАК ЧИНИТЬ] Выбрасывай доменную ошибку из `handler`/`execute` и отвечай клиенту строго в `spec.onHandlerError` (вызывается ПОСЛЕ `ROLLBACK` и очистки кэша). Для редкой намеренной фиксации статуса ошибки (напр. `yandexCalendar.ts`) добавь `// dente-allow-tx-reply: <причина>`.",
 };
 
 function hasTxParameter(node) {
@@ -3347,5 +3351,409 @@ export function scanEqUuidColUnvalidatedNonUuid(filePath, content) {
 	};
 
 	walk(sf, new Set());
+	return findings;
+}
+
+const ALLOW_TX_REPLY_COMMENT_RE = /(?:\/\/|\/\*)\s*dente-allow-tx-reply\s*:\s*\S.{2,}/i;
+const TX_REPLY_EXEMPT_PATH_RE =
+	/(?:^|\/)(?:__tests__|tests|migrations|drizzle|seeds?|sampleData)(?:\/|$)|\.(?:test|spec|d)\.[cm]?[jt]s$|\/core\/routeFactories\.ts$/i;
+const TX_REPLY_CACHED_4XX = new Set([400, 404, 422]);
+const OTHER_ROUTE_FACTORY_NAMES = new Set([
+	"defineTenantQuery",
+	"defineStreamRoute",
+	"definePublicRoute",
+	"defineWebhookRoute",
+]);
+
+function getSpecObjectProp(specObj, propName) {
+	for (const prop of specObj.properties) {
+		if (ts.isPropertyAssignment(prop)) {
+			const name = ts.isIdentifier(prop.name)
+				? prop.name.text
+				: ts.isStringLiteralLike(prop.name)
+					? prop.name.text
+					: "";
+			if (name === propName) return prop.initializer;
+		} else if (ts.isMethodDeclaration(prop)) {
+			const name = ts.isIdentifier(prop.name)
+				? prop.name.text
+				: ts.isStringLiteralLike(prop.name)
+					? prop.name.text
+					: "";
+			if (name === propName) return prop;
+		} else if (ts.isShorthandPropertyAssignment(prop) && prop.name.text === propName) {
+			return prop.name;
+		}
+	}
+	return null;
+}
+
+function getStringLiteralValue(expr) {
+	const u = unwrapExprNode(expr);
+	if (u && (ts.isStringLiteralLike(u) || ts.isNoSubstitutionTemplateLiteral(u))) {
+		return u.text;
+	}
+	return null;
+}
+
+function parseNumericStatusArg(arg) {
+	const u = unwrapExprNode(arg);
+	if (u && ts.isNumericLiteral(u)) {
+		const n = Number(u.text);
+		return Number.isFinite(n) ? n : null;
+	}
+	return null;
+}
+
+function matchReplyCodeCall(expr, sf) {
+	const e = unwrapExprNode(expr);
+	if (!e || !ts.isCallExpression(e) || !ts.isPropertyAccessExpression(e.expression)) {
+		return null;
+	}
+	const method = e.expression.name.text;
+	// Pattern 1: reply.code(S).send(...) / reply.status(S).send(...)
+	if (method === "send") {
+		const recv = unwrapExprNode(e.expression.expression);
+		if (
+			recv &&
+			ts.isCallExpression(recv) &&
+			ts.isPropertyAccessExpression(recv.expression) &&
+			(recv.expression.name.text === "code" || recv.expression.name.text === "status") &&
+			recv.arguments.length >= 1
+		) {
+			const replyObj = unwrapExprNode(recv.expression.expression);
+			if (replyObj && ts.isIdentifier(replyObj) && (replyObj.text === "reply" || replyObj.text === "res")) {
+				const arg0 = recv.arguments[0];
+				return {
+					kind: "code_send",
+					replyVar: replyObj.text,
+					statusNum: parseNumericStatusArg(arg0),
+					statusText: arg0.getText(sf).replace(/\s+/g, " ").trim(),
+					node: e,
+				};
+			}
+		}
+		// Pattern 2: plain reply.send(...) (paired with preceding reply.code/status statement)
+		if (recv && ts.isIdentifier(recv) && (recv.text === "reply" || recv.text === "res")) {
+			return {
+				kind: "plain_send",
+				replyVar: recv.text,
+				statusNum: null,
+				statusText: "",
+				node: e,
+			};
+		}
+		return null;
+	}
+	// Pattern 3: reply.code(S) / reply.status(S)
+	if ((method === "code" || method === "status") && e.arguments.length >= 1) {
+		const replyObj = unwrapExprNode(e.expression.expression);
+		if (replyObj && ts.isIdentifier(replyObj) && (replyObj.text === "reply" || replyObj.text === "res")) {
+			const arg0 = e.arguments[0];
+			return {
+				kind: "code_only",
+				replyVar: replyObj.text,
+				statusNum: parseNumericStatusArg(arg0),
+				statusText: arg0.getText(sf).replace(/\s+/g, " ").trim(),
+				node: e,
+			};
+		}
+	}
+	return null;
+}
+
+function nodeHasAllowTxReplyComment(node, fullFileText, sourceLines, sf) {
+	const checkRanges = (ranges) => {
+		if (!Array.isArray(ranges)) return false;
+		return ranges.some((r) => ALLOW_TX_REPLY_COMMENT_RE.test(fullFileText.slice(r.pos, r.end)));
+	};
+	const targets = [node];
+	let cur = node.parent;
+	while (cur && !ts.isFunctionLike(cur) && !ts.isSourceFile(cur)) {
+		if (ts.isReturnStatement(cur) || ts.isExpressionStatement(cur) || ts.isCatchClause(cur)) {
+			targets.push(cur);
+			if (ts.isCatchClause(cur)) break;
+		}
+		cur = cur.parent;
+	}
+	for (const t of targets) {
+		if (
+			checkRanges(ts.getLeadingCommentRanges(fullFileText, t.getFullStart())) ||
+			checkRanges(ts.getTrailingCommentRanges(fullFileText, t.getEnd()))
+		) {
+			return true;
+		}
+		const lineIdx = sf.getLineAndCharacterOfPosition(t.getStart(sf)).line;
+		const currLine = sourceLines[lineIdx] || "";
+		const prevLine = lineIdx > 0 ? sourceLines[lineIdx - 1] || "" : "";
+		const prev2Line = lineIdx > 1 ? sourceLines[lineIdx - 2] || "" : "";
+		if (ALLOW_TX_REPLY_COMMENT_RE.test(currLine) || ALLOW_TX_REPLY_COMMENT_RE.test(prevLine)) {
+			return true;
+		}
+		// Allow 2 lines above when an inline condition/comment line wraps the reply call.
+		if (
+			ALLOW_TX_REPLY_COMMENT_RE.test(prev2Line) &&
+			(prevLine.trim().startsWith("//") ||
+				prevLine.trim().startsWith("/*") ||
+				prevLine.trim().endsWith("{") ||
+				prevLine.trim().startsWith("return"))
+		) {
+			return true;
+		}
+	}
+	return false;
+}
+
+/**
+ * Guard-Hardener V31 (`tenant_mutation_returns_4xx_or_catches`):
+ * Catches `defineTenantMutation` `handler`/`execute` bodies (both inline and same-file referenced handlers,
+ * skipping `spec.onHandlerError`, `idempotency: "none"`, `method: "GET"|"HEAD"`, `defineStreamRoute`,
+ * `definePublicRoute`, `defineWebhookRoute`, `defineTenantQuery`, and `withSavepoint` `catch` blocks without
+ * `return reply`/`reply.code(...).send(...)`) that:
+ *  (a) catch an error and respond with `reply.code/status(4xx|5xx|dynamic)` instead of throwing for rollback;
+ *  (b) directly return/send `reply.code/status(400|404|422)` (poisoned permanently in `idempotency_keys`,
+ *      see `idempotencyStorageEngine.ts:44-53`).
+ * Honors explicit per-site `// dente-allow-tx-reply: <reason>` comments with zero file allowlists.
+ */
+export function scanTenantMutationReturns4xxOrCatches(filePath, content) {
+	const norm = String(filePath || "").replace(/\\/g, "/");
+	if (
+		!norm.startsWith("apps/api/src/") ||
+		!/\.(?:[cm]?[jt]s)$/.test(norm) ||
+		TX_REPLY_EXEMPT_PATH_RE.test(norm) ||
+		!content ||
+		!content.includes("defineTenantMutation")
+	) {
+		return [];
+	}
+
+	const sf = ts.createSourceFile(norm, content, ts.ScriptTarget.Latest, true, ts.ScriptKind.TS);
+	const fullFileText = sf.text;
+	const sourceLines = fullFileText.split(/\r?\n/);
+	const lineOf = (pos) => sf.getLineAndCharacterOfPosition(pos).line + 1;
+	const findings = [];
+	const reportedStarts = new Set();
+
+	// Index same-file function declarations and function-valued variables so `handler: fnName` resolves too.
+	const localFns = new Map();
+	const collectFns = (node) => {
+		if (ts.isFunctionDeclaration(node) && node.name && node.body) {
+			localFns.set(node.name.text, node);
+		} else if (ts.isVariableDeclaration(node) && ts.isIdentifier(node.name) && node.initializer) {
+			const init = unwrapExprNode(node.initializer);
+			if (init && (ts.isArrowFunction(init) || ts.isFunctionExpression(init))) {
+				localFns.set(node.name.text, init);
+			}
+		}
+		ts.forEachChild(node, collectFns);
+	};
+	collectFns(sf);
+
+	const emit = (node, detail) => {
+		const start = node.getStart(sf);
+		if (reportedStarts.has(start)) return;
+		reportedStarts.add(start);
+		findings.push({
+			rule: "tenant_mutation_returns_4xx_or_catches",
+			file: norm,
+			line: lineOf(start),
+			snippet: `${node.getText(sf).replace(/\s+/g, " ").trim().slice(0, 120)} (${detail})`,
+			message: BACKEND_ROT_GUIDANCE.tenant_mutation_returns_4xx_or_catches,
+		});
+	};
+
+	const visitedHandlerNodes = new Set();
+
+	const scanHandlerBody = (fnNode) => {
+		if (!fnNode || visitedHandlerNodes.has(fnNode) || !fnNode.body) return;
+		visitedHandlerNodes.add(fnNode);
+
+		const walkBody = (node, inCatch, pendingStatusByReply) => {
+			// Skip nested route registrations and nested onHandlerError callbacks.
+			if (ts.isPropertyAssignment(node) && ts.isIdentifier(node.name) && node.name.text === "onHandlerError") {
+				return;
+			}
+			if (ts.isCallExpression(node)) {
+				const callee = unwrapExprNode(node.expression);
+				const cName =
+					callee && ts.isIdentifier(callee)
+						? callee.text
+						: callee && ts.isPropertyAccessExpression(callee)
+							? callee.name.text
+							: "";
+				if (OTHER_ROUTE_FACTORY_NAMES.has(cName) || cName === "defineTenantMutation") {
+					return;
+				}
+			}
+			// Skip nested functions that shadow `reply` / `res` with their own parameter.
+			if (node !== fnNode && ts.isFunctionLike(node) && Array.isArray(node.parameters)) {
+				const shadowsReply = node.parameters.some(
+					(p) => ts.isIdentifier(p.name) && (p.name.text === "reply" || p.name.text === "res"),
+				);
+				if (shadowsReply) return;
+			}
+
+			if (ts.isCatchClause(node)) {
+				walkBody(node.block, true, new Map());
+				return;
+			}
+
+			if (ts.isBlock(node)) {
+				const blockStatus = new Map();
+				for (const stmt of node.statements) {
+					walkBody(stmt, inCatch, blockStatus);
+				}
+				return;
+			}
+
+			if (ts.isExpressionStatement(node)) {
+				const matched = matchReplyCodeCall(node.expression, sf);
+				if (matched) {
+					if (matched.kind === "code_send") {
+						const isCatchErr =
+							inCatch && (matched.statusNum === null || (matched.statusNum >= 400 && matched.statusNum <= 599));
+						const isDirectPoison =
+							!inCatch && matched.statusNum !== null && TX_REPLY_CACHED_4XX.has(matched.statusNum);
+						if ((isCatchErr || isDirectPoison) && !nodeHasAllowTxReplyComment(matched.node, fullFileText, sourceLines, sf)) {
+							emit(
+								matched.node,
+								isCatchErr
+									? `catch -> reply.code(${matched.statusText}) без rollback`
+									: `прямой reply.code(${matched.statusNum}) кэшируется в idempotency_keys`,
+							);
+						}
+						pendingStatusByReply?.delete(matched.replyVar);
+						return;
+					}
+					if (matched.kind === "code_only") {
+						pendingStatusByReply?.set(matched.replyVar, matched);
+						return;
+					}
+					if (matched.kind === "plain_send") {
+						const prev = pendingStatusByReply?.get(matched.replyVar);
+						if (prev) {
+							const isCatchErr =
+								inCatch && (prev.statusNum === null || (prev.statusNum >= 400 && prev.statusNum <= 599));
+							const isDirectPoison =
+								!inCatch && prev.statusNum !== null && TX_REPLY_CACHED_4XX.has(prev.statusNum);
+							if ((isCatchErr || isDirectPoison) && !nodeHasAllowTxReplyComment(matched.node, fullFileText, sourceLines, sf)) {
+								emit(
+									matched.node,
+									isCatchErr
+										? `catch -> reply.code(${prev.statusText}) -> send без rollback`
+										: `прямой reply.code(${prev.statusNum}) -> send кэшируется в idempotency_keys`,
+								);
+							}
+							pendingStatusByReply?.delete(matched.replyVar);
+						}
+						return;
+					}
+				}
+			}
+
+			if (ts.isReturnStatement(node) && node.expression) {
+				const matched = matchReplyCodeCall(node.expression, sf);
+				if (matched) {
+					if (matched.kind === "code_send" || matched.kind === "code_only") {
+						const isCatchErr =
+							inCatch && (matched.statusNum === null || (matched.statusNum >= 400 && matched.statusNum <= 599));
+						const isDirectPoison =
+							!inCatch && matched.statusNum !== null && TX_REPLY_CACHED_4XX.has(matched.statusNum);
+						if ((isCatchErr || isDirectPoison) && !nodeHasAllowTxReplyComment(matched.node, fullFileText, sourceLines, sf)) {
+							emit(
+								matched.node,
+								isCatchErr
+									? `catch -> return reply.code(${matched.statusText}) без rollback`
+									: `прямой return reply.code(${matched.statusNum}) кэшируется в idempotency_keys`,
+							);
+						}
+						pendingStatusByReply?.delete(matched.replyVar);
+						return;
+					}
+					if (matched.kind === "plain_send") {
+						const prev = pendingStatusByReply?.get(matched.replyVar);
+						if (prev) {
+							const isCatchErr =
+								inCatch && (prev.statusNum === null || (prev.statusNum >= 400 && prev.statusNum <= 599));
+							const isDirectPoison =
+								!inCatch && prev.statusNum !== null && TX_REPLY_CACHED_4XX.has(prev.statusNum);
+							if ((isCatchErr || isDirectPoison) && !nodeHasAllowTxReplyComment(matched.node, fullFileText, sourceLines, sf)) {
+								emit(
+									matched.node,
+									isCatchErr
+										? `catch -> reply.code(${prev.statusText}) -> return send без rollback`
+										: `прямой reply.code(${prev.statusNum}) -> return send кэшируется в idempotency_keys`,
+								);
+							}
+							pendingStatusByReply?.delete(matched.replyVar);
+						}
+						return;
+					}
+				}
+			}
+
+			if (ts.isThrowStatement(node)) {
+				pendingStatusByReply?.clear();
+			}
+
+			// Catch implicit-return arrows (`=> reply.code(400).send(...)`) and ternaries (`cond ? reply.code(400).send(...) : ok`).
+			if (ts.isCallExpression(node)) {
+				const matched = matchReplyCodeCall(node, sf);
+				if (matched && matched.kind === "code_send") {
+					const isCatchErr =
+						inCatch && (matched.statusNum === null || (matched.statusNum >= 400 && matched.statusNum <= 599));
+					const isDirectPoison =
+						!inCatch && matched.statusNum !== null && TX_REPLY_CACHED_4XX.has(matched.statusNum);
+					if ((isCatchErr || isDirectPoison) && !nodeHasAllowTxReplyComment(matched.node, fullFileText, sourceLines, sf)) {
+						emit(
+							matched.node,
+							isCatchErr
+								? `catch -> reply.code(${matched.statusText}) без rollback`
+								: `прямой reply.code(${matched.statusNum}) кэшируется в idempotency_keys`,
+						);
+					}
+					return;
+				}
+			}
+
+			ts.forEachChild(node, (child) => walkBody(child, inCatch, pendingStatusByReply));
+		};
+
+		walkBody(fnNode.body, false, new Map());
+	};
+
+	const walkTop = (node) => {
+		if (ts.isCallExpression(node)) {
+			const callee = unwrapExprNode(node.expression);
+			const isDefineMut =
+				(callee && ts.isIdentifier(callee) && callee.text === "defineTenantMutation") ||
+				(callee && ts.isPropertyAccessExpression(callee) && callee.name.text === "defineTenantMutation");
+			if (isDefineMut && node.arguments.length >= 2) {
+				const specArg = unwrapExprNode(node.arguments[1]);
+				if (specArg && ts.isObjectLiteralExpression(specArg)) {
+					const methodVal = getStringLiteralValue(getSpecObjectProp(specArg, "method"));
+					const idemVal = getStringLiteralValue(getSpecObjectProp(specArg, "idempotency"));
+					if (methodVal !== "GET" && methodVal !== "HEAD" && idemVal !== "none") {
+						for (const propName of ["handler", "execute"]) {
+							const propExpr = getSpecObjectProp(specArg, propName);
+							if (!propExpr) continue;
+							const target = unwrapExprNode(propExpr);
+							if (
+								target &&
+								(ts.isArrowFunction(target) || ts.isFunctionExpression(target) || ts.isMethodDeclaration(target))
+							) {
+								scanHandlerBody(target);
+							} else if (target && ts.isIdentifier(target) && localFns.has(target.text)) {
+								scanHandlerBody(localFns.get(target.text));
+							}
+						}
+					}
+				}
+			}
+		}
+		ts.forEachChild(node, walkTop);
+	};
+
+	walkTop(sf);
 	return findings;
 }

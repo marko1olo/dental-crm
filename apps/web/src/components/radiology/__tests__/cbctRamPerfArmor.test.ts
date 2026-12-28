@@ -103,6 +103,7 @@ function createSyntheticDicomSlice(sliceIndex: number): Uint8Array {
 
 function createFakeGl2ForPanoramic() {
 	let fillVal = 17;
+	const uniform2fCalls: Array<{ name: string; x: number; y: number }> = [];
 	const canvas = { width: 64, height: 32 };
 	const gl = {
 		VERTEX_SHADER: 0x8b31,
@@ -150,7 +151,7 @@ function createFakeGl2ForPanoramic() {
 		createVertexArray: () => ({}),
 		bindVertexArray: () => {},
 		deleteVertexArray: () => {},
-		getUniformLocation: () => ({}),
+		getUniformLocation: (_program: unknown, name: string) => ({ name }),
 		createTexture: () => ({}),
 		bindTexture: () => {},
 		texParameteri: () => {},
@@ -165,6 +166,9 @@ function createFakeGl2ForPanoramic() {
 		activeTexture: () => {},
 		uniform1i: () => {},
 		uniform1f: () => {},
+		uniform2f: (loc: { name?: string } | null, x: number, y: number) => {
+			uniform2fCalls.push({ name: loc?.name ?? "", x, y });
+		},
 		uniform3f: () => {},
 		uniform4f: () => {},
 		drawArrays: () => {},
@@ -176,6 +180,7 @@ function createFakeGl2ForPanoramic() {
 	};
 	return {
 		gl,
+		uniform2fCalls,
 		setFillValue: (nextVal: number) => {
 			fillVal = nextVal;
 		},
@@ -618,7 +623,7 @@ describe("Helium-169: CBCT RAM & Performance Armor", () => {
 	});
 
 	it("4. WebGl2PanoramicEngine reuses scratch on coarsePreview/outputBuffer without aliasing full-res frames and clears on releaseScratchBuffers/dispose", () => {
-		const { gl, setFillValue } = createFakeGl2ForPanoramic();
+		const { gl, uniform2fCalls, setFillValue } = createFakeGl2ForPanoramic();
 		const engine: WebGl2PanoramicEngine = Reflect.construct(WebGl2PanoramicEngine, [gl]);
 		const vol = createEmptyCbctVolume(24, 24, 12, 0.5, 400);
 		const arch = buildDentalArchCurve(DEFAULT_MANDIBULAR_ARCH_ANCHORS, "mandible");
@@ -626,8 +631,37 @@ describe("Helium-169: CBCT RAM & Performance Armor", () => {
 		setFillValue(11);
 		const coarse1 = engine.reconstruct(vol, arch, { widthPx: 32, heightPx: 16, coarsePreview: true });
 		assert.ok(coarse1);
+		assert.deepEqual(uniform2fCalls[uniform2fCalls.length - 1], {
+			name: "u_huCal",
+			x: 1,
+			y: 0,
+		});
 		const buf1 = coarse1.pixelData.buffer;
 		assert.equal(coarse1.pixelData[0], 11);
+
+		const calibratedArch = {
+			...arch,
+			huCalibration: {
+				airPeakHu: -900,
+				softTissuePeakHu: 40,
+				cancellousBoneThresholdHu: 320,
+				corticalBoneThresholdHu: 650,
+				enamelThresholdHu: 1650,
+				metalArtifactThresholdHu: 2800,
+				isShiftedRawScale: false,
+				shiftOffsetHu: 0,
+				affineGain: 1.25,
+				affineOffsetHu: -120,
+				confidence: 0.9,
+			},
+		};
+		const calFrame = engine.reconstruct(vol, calibratedArch, { widthPx: 16, heightPx: 8, coarsePreview: true });
+		assert.ok(calFrame);
+		assert.deepEqual(uniform2fCalls[uniform2fCalls.length - 1], {
+			name: "u_huCal",
+			x: 1.25,
+			y: -120,
+		});
 
 		setFillValue(22);
 		const coarse2 = engine.reconstruct(vol, arch, { widthPx: 32, heightPx: 16, coarsePreview: true });

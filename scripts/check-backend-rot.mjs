@@ -36,6 +36,7 @@ import {
 	scanAcquiringAmountSilentZeroFallback,
 	scanBackendRotAst,
 	scanEqUuidColUnvalidatedNonUuid,
+	scanTenantMutationReturns4xxOrCatches,
 } from "./lib/backend-rot-rules.mjs";
 import { printFailureManifesto } from "./manifests/failure-manifestos.mjs";
 
@@ -68,6 +69,7 @@ export function scanBackendRotTree(targetDirs = SCAN_DIRS, baseRoot = repoRoot) 
 	const findings = [];
 	const acquiringSilentZeroFindings = [];
 	const eqUuidFindings = [];
+	const tenantMutationReplyFindings = [];
 	for (const file of files) {
 		const rel = relative(baseRoot, file).replace(/\\/g, "/");
 		const content = readFileSync(file, "utf8");
@@ -77,13 +79,14 @@ export function scanBackendRotTree(targetDirs = SCAN_DIRS, baseRoot = repoRoot) 
 		}
 		if (rel.startsWith("apps/api/src/")) {
 			eqUuidFindings.push(...scanEqUuidColUnvalidatedNonUuid(rel, content));
+			tenantMutationReplyFindings.push(...scanTenantMutationReturns4xxOrCatches(rel, content));
 		}
 	}
 	const counts = Object.fromEntries(BACKEND_ROT_RULE_KEYS.map((k) => [k, 0]));
 	for (const f of findings) {
 		counts[f.rule] = (counts[f.rule] || 0) + 1;
 	}
-	return { scannedFiles: files.length, counts, findings, acquiringSilentZeroFindings, eqUuidFindings };
+	return { scannedFiles: files.length, counts, findings, acquiringSilentZeroFindings, eqUuidFindings, tenantMutationReplyFindings };
 }
 
 function buildBaselineLimits(counts) {
@@ -160,7 +163,9 @@ function main() {
 				? scan.acquiringSilentZeroFindings
 				: listRule === "eq_uuid_col_unvalidated_non_uuid"
 					? scan.eqUuidFindings
-					: scan.findings.filter((f) => f.rule === listRule);
+					: listRule === "tenant_mutation_returns_4xx_or_catches"
+						? scan.tenantMutationReplyFindings
+						: scan.findings.filter((f) => f.rule === listRule);
 		console.log(`\n=== BACKEND ROT FINDINGS: ${listRule} (${matching.length}) ===`);
 		console.log(`РАЗБОР И РЕЦЕПТ ФИКСА: ${BACKEND_ROT_GUIDANCE[listRule] || ""}\n`);
 		for (const f of matching) {
@@ -225,6 +230,11 @@ function main() {
 	if (scan.eqUuidFindings.length > 0) {
 		console.log(
 			`  ${"eq_uuid_col_unvalidated_non_uuid".padEnd(36)} ⚠️ ${scan.eqUuidFindings.length} legacy (diff-blocked in check-staged-safety; --list eq_uuid_col_unvalidated_non_uuid)`,
+		);
+	}
+	if (scan.tenantMutationReplyFindings.length > 0) {
+		console.log(
+			`  ${"tenant_mutation_returns_4xx_or_catches".padEnd(36)} ⚠️ ${scan.tenantMutationReplyFindings.length} legacy (diff-blocked in check-staged-safety; --list tenant_mutation_returns_4xx_or_catches)`,
 		);
 	}
 	console.log(`================================================================`);

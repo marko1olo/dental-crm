@@ -54,6 +54,7 @@ import {
 	scanPgTxExternalIo,
 	scanRawSqlInterpolation,
 	scanStrictRfc4122UuidRegex,
+	scanTenantMutationReturns4xxOrCatches,
 	scanUnboundedHotTableSelect,
 	scanUnboundedModuleCache,
 	scanVaultSecretKeySplitBrain,
@@ -4340,6 +4341,8 @@ const ROT058_RULE_META = {
 	case_collision_filename: { rule: "ANTI_BLIND_CASE_COLLISION_FILENAME", severity: "CRITICAL", gateKey: "DYNAMIC_IMPORTS" },
 	// Guard-Hardener V26 Rules
 	non_404_legacy_fetch_fallback: { rule: "ANTI_BLIND_NON_404_LEGACY_FETCH_FALLBACK", severity: "HIGH", gateKey: "FETCH_AND_IO_BOUNDARIES" },
+	// Guard-Hardener V31 Rules
+	tenant_mutation_returns_4xx_or_catches: { rule: "ANTI_BLIND_TENANT_MUTATION_TX_REPLY", severity: "CRITICAL", gateKey: "BACKEND_ROT_INQUISITION" },
 };
 
 const FORBIDDEN_SIMULATOR_NEW_FILE_PATTERNS = [
@@ -4540,6 +4543,7 @@ export function checkRot058AstDiffGuards(diffText, io = {}) {
 			if (file.startsWith("apps/api/src/")) {
 				rawFindings.push(...scanCrptMdlpBearerAuth(file, scanText));
 				rawFindings.push(...scanEqUuidColUnvalidatedNonUuid(file, scanText));
+				rawFindings.push(...scanTenantMutationReturns4xxOrCatches(file, scanText));
 				rawFindings.push(...scanUnboundedHotTableSelect(file, scanText));
 				rawFindings.push(...scanDrizzleUnaliasedCorrelatedSubquery(file, scanText));
 				rawFindings.push(...scanPgTxConcurrentPromiseAll(file, scanText));
@@ -7024,6 +7028,30 @@ export function runSelfTest() {
 				hit.violations[0].pattern.rule === "UNTRACKED_IMPORTED_BY_TRACKED" &&
 				clean.violations.length === 0 &&
 				clean.warnings.length === 1
+			);
+		})()],
+		// Guard-Hardener V31 self-test checks
+		["v31 tenant_mutation_returns_4xx_or_catches pos+neg", (() => {
+			const hit = checkRot058AstDiffGuards(
+				mkDiff("apps/api/src/routes/billing/bad.ts", [
+					'defineTenantMutation(app, { method: "POST", path: "/api/x", permission: "x.write", handler: async ({ reply }) => {',
+					'  return reply.code(400).send({ error: "Bad" });',
+					"} });",
+				]),
+				noDiskIo,
+			);
+			const clean = checkRot058AstDiffGuards(
+				mkDiff("apps/api/src/routes/billing/ok.ts", [
+					'defineTenantMutation(app, { method: "POST", path: "/api/x", permission: "x.write", onHandlerError: async (_e, reply) => { await reply.code(400).send({}); return true; }, handler: async ({ tx, req }) => {',
+					"  try { await withSavepoint(tx, async () => {}); } catch (err) { req.log.warn({ err }, 'sp'); }",
+					"  return { ok: true };",
+					"} });",
+				]),
+				noDiskIo,
+			);
+			return (
+				hit.some((v) => v.pattern.rule === "ANTI_BLIND_TENANT_MUTATION_TX_REPLY") &&
+				clean.length === 0
 			);
 		})()],
 	];

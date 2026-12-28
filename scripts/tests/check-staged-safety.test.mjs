@@ -4894,3 +4894,41 @@ test("Guard-Hardener V30: Latin Septanest in ZOD_BRAND_DEFAULT_RE + diff-scoped 
 	);
 	assert.deepEqual(checkRot058AstDiffGuards(eqClean, { readFileText: () => null }), []);
 });
+
+test("Guard-Hardener V31: diff-scoped tenant_mutation_returns_4xx_or_catches wiring in checkRot058AstDiffGuards", () => {
+	const catchBad = diffWith(
+		"apps/api/src/routes/billing/mut.ts",
+		'defineTenantMutation(app, { method: "POST", path: "/api/x", permission: "x.write", handler: async ({ reply }) => { try { await run(); } catch { return reply.code(400).send({ error: "Bad" }); } } });',
+	);
+	assert.deepEqual(
+		checkRot058AstDiffGuards(catchBad, { readFileText: () => null }).map((v) => v.pattern.rule),
+		["ANTI_BLIND_TENANT_MUTATION_TX_REPLY"],
+	);
+	const direct404Bad = diffWith(
+		"apps/api/src/routes/billing/mut2.ts",
+		'defineTenantMutation(app, { method: "POST", path: "/api/y", permission: "x.write", handler: async ({ reply }) => { return reply.code(404).send({ error: "Missing" }); } });',
+	);
+	assert.deepEqual(
+		checkRot058AstDiffGuards(direct404Bad, { readFileText: () => null }).map((v) => v.pattern.rule),
+		["ANTI_BLIND_TENANT_MUTATION_TX_REPLY"],
+	);
+	const allowedClean = [
+		diffWith(
+			"apps/api/src/routes/billing/ok1.ts",
+			'defineTenantMutation(app, { method: "POST", path: "/api/x", permission: "x.write", onHandlerError: async (_e, reply) => { await reply.code(400).send({}); return true; }, handler: async ({ tx, req }) => { try { await withSavepoint(tx, async () => {}); } catch (err) { req.log.warn({ err }, "sp"); } return { ok: true }; } });',
+		),
+		diffWith(
+			"apps/api/src/routes/billing/ok2.ts",
+			'defineStreamRoute(app, { method: "POST", path: "/api/s", permission: "x.write", handler: async ({ reply }) => reply.code(400).send({}) });',
+		),
+		diffWith(
+			"apps/api/src/routes/billing/ok3.ts",
+			'defineTenantMutation(app, { method: "POST", path: "/api/z", permission: "x.write", handler: async ({ reply }) => { /* dente-allow-tx-reply: persists status */ return reply.code(404).send({}); } });',
+		),
+		diffWith(
+			"apps/api/src/routes/billing/ok4.ts",
+			'defineTenantMutation(app, { method: "POST", path: "/api/n", permission: "x.write", idempotency: "none", handler: async ({ reply }) => reply.code(400).send({}) });',
+		),
+	].join("\n");
+	assert.deepEqual(checkRot058AstDiffGuards(allowedClean, { readFileText: () => null }), []);
+});

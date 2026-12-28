@@ -23,6 +23,7 @@ import {
 	scanPgTxConcurrentPromiseAll,
 	scanPgTxExternalIo,
 	scanRawSqlInterpolation,
+	scanTenantMutationReturns4xxOrCatches,
 	scanUnboundedHotTableSelect,
 	scanUnboundedModuleCache,
 	scanVaultSecretKeySplitBrain,
@@ -1153,4 +1154,193 @@ test("Guard-Hardener V30: eq_uuid_col_unvalidated_non_uuid catches PG18 22P02 no
 		scanEqUuidColUnvalidatedNonUuid("apps/api/src/services/inventory/__tests__/bad.test.ts", badEqSrc),
 		[],
 	);
+});
+
+test("Guard-Hardener V31: tenant_mutation_returns_4xx_or_catches catches catch->4xx/5xx & direct 400/404/422 (incl. execute & ref handlers) with 0 FP", () => {
+	const badSrc = `
+		async function handleExternalMut({ reply }: any) {
+			return reply.status(422).send({ error: "Invalid" });
+		}
+		export function registerBad(app: any) {
+			defineTenantMutation(app, {
+				method: "POST",
+				path: "/api/bad/direct-400",
+				permission: "patients.write",
+				handler: async ({ reply }) => {
+					return reply.code(400).send({ error: "BadInput" });
+				},
+			});
+			defineTenantMutation(app, {
+				method: "POST",
+				path: "/api/bad/execute-404",
+				permission: "patients.write",
+				execute: async ({ reply }) => {
+					reply.status(404);
+					return reply.send({ error: "NotFound" });
+				},
+			});
+			defineTenantMutation(app, {
+				method: "POST",
+				path: "/api/bad/catch-500",
+				permission: "patients.write",
+				idempotency: "optional_header",
+				handler: async ({ reply }) => {
+					try {
+						await doWork();
+						return { ok: true };
+					} catch (err: any) {
+						return reply.code(500).send({ error: "Internal" });
+					}
+				},
+			});
+			defineTenantMutation(app, {
+				method: "POST",
+				path: "/api/bad/catch-dynamic",
+				permission: "patients.write",
+				handler: async ({ reply }) => {
+					try {
+						await doWork();
+						return { ok: true };
+					} catch (err: any) {
+						reply.code(err.statusCode).send({ error: err.code });
+						return;
+					}
+				},
+			});
+			defineTenantMutation(app, {
+				method: "POST",
+				path: "/api/bad/ref-handler",
+				permission: "patients.write",
+				handler: handleExternalMut,
+			});
+			defineTenantMutation(app, {
+				method: "POST",
+				path: "/api/bad/implicit-arrow",
+				permission: "patients.write",
+				handler: async ({ reply }) => reply.code(404).send({ error: "ImplicitArrow" }),
+			});
+			defineTenantMutation(app, {
+				method: "POST",
+				path: "/api/bad/ternary-400",
+				permission: "patients.write",
+				handler: async ({ reply, body }: any) => {
+					return !body ? reply.code(400).send({ error: "Ternary" }) : { ok: true };
+				},
+			});
+		}
+	`;
+	const badHits = scanTenantMutationReturns4xxOrCatches("apps/api/src/routes/demo/badMut.ts", badSrc);
+	assert.equal(badHits.length, 7, `Expected 7 tenant_mutation_returns_4xx_or_catches hits, got ${JSON.stringify(badHits)}`);
+	assert.ok(badHits.every((h) => h.rule === "tenant_mutation_returns_4xx_or_catches"));
+	assert.ok(BACKEND_ROT_GUIDANCE.tenant_mutation_returns_4xx_or_catches.includes("[ЧТО НАРУШЕНО]"));
+
+	const cleanSrc = `
+		async function handleOnError(err: unknown, reply: any) {
+			await reply.code(400).send({ error: "HandledAfterRollback" });
+			return true;
+		}
+		export function registerClean(app: any) {
+			defineTenantMutation(app, {
+				method: "POST",
+				path: "/api/clean/on-handler-error",
+				permission: "patients.write",
+				onHandlerError: async (err, reply) => {
+					await reply.code(404).send({ error: "NotFound" });
+					return true;
+				},
+				handler: async ({ tx, req }) => {
+					try {
+						await withSavepoint(tx, async () => { await optionalStep(); });
+					} catch (err) {
+						req.log.warn({ err }, "savepoint rolled back cleanly");
+					}
+					if (!ok) throw new Error("DomainError");
+					return { ok: true };
+				},
+			});
+			defineTenantMutation(app, {
+				method: "POST",
+				path: "/api/clean/external-on-error",
+				permission: "patients.write",
+				onHandlerError: handleOnError,
+				handler: async ({ reply }) => {
+					// dente-allow-tx-reply: intentionally persists reauth status before returning 401/501
+					return reply.code(404).send({ error: "PersistedStatus" });
+				},
+			});
+			defineTenantMutation(app, {
+				method: "POST",
+				path: "/api/clean/empty-allow-must-still-catch",
+				permission: "patients.write",
+				handler: async ({ reply }) => {
+					// dente-allow-tx-reply:
+					return reply.code(400).send({ error: "NoReason" });
+				},
+			});
+			defineTenantMutation(app, {
+				method: "POST",
+				path: "/api/clean/idem-none",
+				permission: "patients.write",
+				idempotency: "none",
+				handler: async ({ reply }) => {
+					return reply.code(400).send({ error: "NoIdem" });
+				},
+			});
+			defineTenantMutation(app, {
+				method: "POST",
+				path: "/api/clean/catch-rethrow",
+				permission: "patients.write",
+				handler: async () => {
+					try {
+						await doWork();
+					} catch (err) {
+						throw err;
+					}
+					return { ok: true };
+				},
+			});
+			defineTenantMutation(app, {
+				method: "POST",
+				path: "/api/clean/catch-allow-block",
+				permission: "patients.write",
+				handler: async ({ reply }) => {
+					try {
+						await doWork();
+						return { ok: true };
+					// dente-allow-tx-reply: persists sync error row before 401
+					} catch {
+						return reply.code(401).send({ error: "Reauth" });
+					}
+				},
+			});
+			defineStreamRoute(app, {
+				method: "POST",
+				path: "/api/clean/stream",
+				permission: "settings.write",
+				handler: async ({ reply }) => {
+					try {
+						return await doStream();
+					} catch {
+						return reply.code(400).send({ error: "StreamErr" });
+					}
+				},
+			});
+			definePublicRoute(app, {
+				method: "POST",
+				path: "/api/clean/public",
+				handler: async ({ reply }) => reply.code(404).send({ error: "NotFound" }),
+			});
+			defineTenantQuery(app, {
+				method: "GET",
+				path: "/api/clean/query",
+				permission: "patients.read",
+				handler: async ({ reply }) => reply.code(400).send({ error: "BadQuery" }),
+			});
+		}
+	`;
+	const cleanHits = scanTenantMutationReturns4xxOrCatches("apps/api/src/routes/demo/cleanMut.ts", cleanSrc);
+	assert.equal(cleanHits.length, 1, `Only empty allow comment without reason may trigger, got ${JSON.stringify(cleanHits)}`);
+	assert.match(cleanHits[0].snippet, /NoReason/);
+	assert.deepEqual(scanTenantMutationReturns4xxOrCatches("apps/api/src/routes/__tests__/bad.test.ts", badSrc), []);
+	assert.deepEqual(scanTenantMutationReturns4xxOrCatches("apps/api/src/core/routeFactories.ts", badSrc), []);
 });
