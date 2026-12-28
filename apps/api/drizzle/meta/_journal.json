@@ -743,6 +743,13 @@
       "when": 1798930000000,
       "tag": "0361_public_duplicate_indexes_cleanup",
       "breakpoints": true
+    },
+    {
+      "idx": 106,
+      "version": "7",
+      "when": 1798931000000,
+      "tag": "0362_drop_duplicate_fks_and_sync_autovacuum",
+      "breakpoints": true
     }
   ]
 }
