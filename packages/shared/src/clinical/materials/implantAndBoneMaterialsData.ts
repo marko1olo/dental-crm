@@ -55,7 +55,7 @@ export const IMPLANT_SYSTEMS_MARKET_REGISTRY: readonly ClinicalMarketMaterialIte
 	{
 		id: "implant_osstem",
 		domain: "implant_system",
-		nameRu: "Титановый имплантат с гидрофильной поверхностью SA/CA (Южная Корея)",
+		nameRu: "Osstem TS III SA/CA (Южная Корея)",
 		brandName: "Osstem",
 		manufacturer: "Osstem Implant",
 		country: "Южная Корея",

@@ -9,6 +9,7 @@ import type { Ffd12MarkingCodeDescriptor } from "./ffd12Types.js";
 export interface DentalMarkingCatalogItem {
 	tradeName: string;
 	category: "anesthetic" | "implant" | "bone_graft" | "membrane" | "other_med";
+	gtinSource?: "synthetic_fixture" | "official_registry";
 }
 
 /**
@@ -18,21 +19,21 @@ export const DENTAL_MDLP_MARKING_CATALOG: Record<
 	string,
 	DentalMarkingCatalogItem
 > = {
-	"03664798000016": { tradeName: "Ультракаин® Д-С форте (Sanofi)", category: "anesthetic" },
-	"04013054005016": { tradeName: "Ультракаин® Д-С форте 1.7 мл (Sanofi)", category: "anesthetic" },
-	"04601234567893": { tradeName: "Ультракаин® Д-С форте (Р-Фарм)", category: "anesthetic" },
-	"03664798000023": { tradeName: "Ультракаин® Д-С (Sanofi)", category: "anesthetic" },
-	"04013054005023": { tradeName: "Ультракаин® Д-С 1.7 мл (Sanofi)", category: "anesthetic" },
-	"03400930000014": { tradeName: "Септанест с адреналином 1:100 000 (Septodont)", category: "anesthetic" },
-	"03400930000021": { tradeName: "Септанест с адреналином 1:200 000 (Septodont)", category: "anesthetic" },
-	"04013054001018": { tradeName: "Убистезин форте (3M ESPE)", category: "anesthetic" },
-	"04013054001025": { tradeName: "Убистезин 1:200 000 (3M ESPE)", category: "anesthetic" },
-	"03400930000038": { tradeName: "Скандонест 3% без вазоконстриктора (Septodont)", category: "anesthetic" },
-	"07612345678901": { tradeName: "Дентальный имплантат Straumann BLX", category: "implant" },
-	"07612345678918": { tradeName: "Дентальный имплантат Nobel Biocare Conical", category: "implant" },
-	"07612345678925": { tradeName: "Дентальный имплантат Osstem TS III", category: "implant" },
-	"07612345678932": { tradeName: "Костнозамещающий материал Geistlich Bio-Oss", category: "bone_graft" },
-	"07612345678949": { tradeName: "Коллагеновая мембрана Geistlich Bio-Gide", category: "membrane" },
+	"03664798000016": { tradeName: "Ультракаин® Д-С форте (Sanofi)", category: "anesthetic", gtinSource: "synthetic_fixture" },
+	"04013054005016": { tradeName: "Ультракаин® Д-С форте 1.7 мл (Sanofi)", category: "anesthetic", gtinSource: "synthetic_fixture" },
+	"04601234567893": { tradeName: "Ультракаин® Д-С форте (Р-Фарм)", category: "anesthetic", gtinSource: "synthetic_fixture" },
+	"03664798000023": { tradeName: "Ультракаин® Д-С (Sanofi)", category: "anesthetic", gtinSource: "synthetic_fixture" },
+	"04013054005023": { tradeName: "Ультракаин® Д-С 1.7 мл (Sanofi)", category: "anesthetic", gtinSource: "synthetic_fixture" },
+	"03400930000014": { tradeName: "Септанест с адреналином 1:100 000 (Septodont)", category: "anesthetic", gtinSource: "synthetic_fixture" },
+	"03400930000021": { tradeName: "Септанест с адреналином 1:200 000 (Septodont)", category: "anesthetic", gtinSource: "synthetic_fixture" },
+	"04013054001018": { tradeName: "Убистезин форте (3M ESPE)", category: "anesthetic", gtinSource: "synthetic_fixture" },
+	"04013054001025": { tradeName: "Убистезин 1:200 000 (3M ESPE)", category: "anesthetic", gtinSource: "synthetic_fixture" },
+	"03400930000038": { tradeName: "Скандонест 3% без вазоконстриктора (Septodont)", category: "anesthetic", gtinSource: "synthetic_fixture" },
+	"07612345678901": { tradeName: "Дентальный имплантат Straumann BLX", category: "implant", gtinSource: "synthetic_fixture" },
+	"07612345678918": { tradeName: "Дентальный имплантат Nobel Biocare Conical", category: "implant", gtinSource: "synthetic_fixture" },
+	"07612345678925": { tradeName: "Дентальный имплантат Osstem TS III", category: "implant", gtinSource: "synthetic_fixture" },
+	"07612345678932": { tradeName: "Костнозамещающий материал Geistlich Bio-Oss", category: "bone_graft", gtinSource: "synthetic_fixture" },
+	"07612345678949": { tradeName: "Коллагеновая мембрана Geistlich Bio-Gide", category: "membrane", gtinSource: "synthetic_fixture" },
 };
 
 /**

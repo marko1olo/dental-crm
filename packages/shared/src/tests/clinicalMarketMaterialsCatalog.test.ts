@@ -75,7 +75,7 @@ describe("Clinical Market Materials Catalog (90%+ CIS Coverage)", () => {
 			assert.ok(IMPLANT_SYSTEMS_MARKET_REGISTRY.length >= 16);
 			assert.equal(IMPLANT_SYSTEMS_MARKET_REGISTRY[0]!.marketRank, 1);
 			assert.equal(IMPLANT_SYSTEMS_MARKET_REGISTRY[0]!.brandName, "Osstem");
-			assert.ok(IMPLANT_SYSTEMS_MARKET_REGISTRY[0]!.nameRu.includes("Титановый имплантат"));
+			assert.ok(IMPLANT_SYSTEMS_MARKET_REGISTRY[0]!.nameRu.includes("Osstem"));
 			assert.equal(IMPLANT_SYSTEMS_MARKET_REGISTRY[1]!.marketRank, 2);
 			assert.ok(IMPLANT_SYSTEMS_MARKET_REGISTRY[1]!.nameRu.includes("Dentium"));
 			assert.equal(IMPLANT_SYSTEMS_MARKET_REGISTRY[2]!.marketRank, 3);
