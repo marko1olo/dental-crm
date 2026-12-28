@@ -49,12 +49,13 @@ export function useConsentBackendSync({
 	useEffect(() => {
 		if (!patientId) return;
 		let isSubscribed = true;
+		const controller = new AbortController();
 
 		async function loadExistingDocuments() {
 			try {
-				const rawDocs = await fetchPatientDocumentsApi(patientId);
+				const rawDocs = await fetchPatientDocumentsApi(patientId, { signal: controller.signal });
 				const docs = extractBackendDocuments({ documents: rawDocs });
-				if (!isSubscribed || docs.length === 0) return;
+				if (!isSubscribed || controller.signal.aborted || docs.length === 0) return;
 
 				setConsentRecords((prev) => {
 					const next = { ...prev };
@@ -92,11 +93,17 @@ export function useConsentBackendSync({
 					return prev;
 				});
 			} catch (err: unknown) {
+				if (controller.signal.aborted || (typeof err === "object" && err !== null && "name" in err && err.name === "AbortError")) {
+					return;
+				}
 				clientLogger.warn("[ConsentBackendSync] Не удалось загрузить реестр документов (offline fallback)", { err });
 			}
 		}
 		void loadExistingDocuments();
-		return () => { isSubscribed = false; };
+		return () => {
+			isSubscribed = false;
+			controller.abort();
+		};
 	}, [patientId, storageKey, substitutionContext.doctorName, setConsentRecords]);
 
 	const persistConsentToBackend = useCallback(async (key: ConsentTemplateKey, itemTitle: string, record: ConsentRecordState) => {
@@ -137,7 +144,7 @@ export function useConsentBackendSync({
 				},
 			});
 
-			showToast(`Согласие «${itemTitle}» успешно сохранено в базу данных клиники.`, "success");
+			showToast(`Согласие «${itemTitle}» сохранено в медкарту клиники.`, "success");
 		} catch (err) {
 			clientLogger.warn("Failed to persist consent to backend", err, { module: "useConsentBackendSync" });
 			showToast("Согласие сохранено локально. Проверьте синхронизацию с сервером.", "warning");

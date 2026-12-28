@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
 	type CmoAuditEvaluatedVisit,
 	type CmoAuditVisitItem,
@@ -66,11 +66,20 @@ export function useEmkControlBoard() {
 	const [rejectionTarget, setRejectionTarget] =
 		useState<CmoAuditEvaluatedVisit | null>(null);
 
+	const activeLoadAbortRef = useRef<AbortController | null>(null);
+	const isMountedRef = useRef(true);
+
 	const loadVisits = useCallback(async () => {
+		activeLoadAbortRef.current?.abort();
+		const controller = new AbortController();
+		activeLoadAbortRef.current = controller;
 		try {
 			setLoading(true);
 			setError(null);
-			const rawVisitsRows = await fetchVisitsQualityControlApi();
+			const rawVisitsRows = await fetchVisitsQualityControlApi({
+				signal: controller.signal,
+			});
+			if (!isMountedRef.current || controller.signal.aborted) return;
 			const visitsList = (rawVisitsRows as RawQualityControlRow[]).map(
 				(row: RawQualityControlRow): CmoAuditVisitItem => ({
 					id: row.id,
@@ -110,15 +119,31 @@ export function useEmkControlBoard() {
 			);
 			setRawVisits(visitsList);
 		} catch (err: unknown) {
+			if (
+				!isMountedRef.current ||
+				controller.signal.aborted ||
+				(typeof err === "object" && err !== null && "name" in err && err.name === "AbortError")
+			) {
+				return;
+			}
 			const msg = err instanceof Error ? err.message : "Ошибка загрузки";
 			setError(msg);
 		} finally {
-			setLoading(false);
+			if (isMountedRef.current && activeLoadAbortRef.current === controller) {
+				activeLoadAbortRef.current = null;
+				setLoading(false);
+			}
 		}
 	}, []);
 
 	useEffect(() => {
-		loadVisits();
+		isMountedRef.current = true;
+		void loadVisits();
+		return () => {
+			isMountedRef.current = false;
+			activeLoadAbortRef.current?.abort();
+			activeLoadAbortRef.current = null;
+		};
 	}, [loadVisits]);
 
 	// Evaluation and Summary calculation

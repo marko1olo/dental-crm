@@ -86,9 +86,10 @@ export function useVisitBillingDms({
 	useEffect(() => {
 		if (availableDmsCoverageRub !== undefined || !patientId || patientId === "pat-walkin" || isDemo) return;
 		let isMounted = true;
-		fetchActiveDmsGuaranteeLettersApi(patientId)
+		const controller = new AbortController();
+		fetchActiveDmsGuaranteeLettersApi(patientId, { signal: controller.signal })
 			.then((letters) => {
-				if (!isMounted || !Array.isArray(letters) || letters.length === 0) return;
+				if (!isMounted || controller.signal.aborted || !Array.isArray(letters) || letters.length === 0) return;
 				const typedLetters = letters as DmsLetterPayloadLike[];
 				const active = typedLetters.find((l) => l.status === "active") || typedLetters[0];
 				if (active && active.id && active.letterNumber && active.insurerName) {
@@ -112,10 +113,16 @@ export function useVisitBillingDms({
 					});
 				}
 			})
-			.catch((err) => {
+			.catch((err: unknown) => {
+				if (controller.signal.aborted || (typeof err === "object" && err !== null && "name" in err && err.name === "AbortError")) {
+					return;
+				}
 				logger.warn("[useVisitBillingDms] Failed to fetch guarantee letters:", err);
 			});
-		return () => { isMounted = false; };
+		return () => {
+			isMounted = false;
+			controller.abort();
+		};
 	}, [patientId, availableDmsCoverageRub, isDemo]);
 
 	const effectiveDmsId = dmsGuaranteeLetterId || activeDmsLetter?.id;

@@ -4,8 +4,12 @@ import { BASELINE_804N_PRICELIST_SERVICES } from "../services/clinical/statutory
 import { seedBaseline804nServicesInDb } from "../db/pricelistQuery.js";
 
 describe("Серверный каталог базовых услуг 804н и функция сидирования", () => {
-	it("содержит ровно 30 канонических услуг", () => {
-		assert.equal(BASELINE_804N_PRICELIST_SERVICES.length, 30);
+	it("содержит ровно 33 канонические уникальные услуги", () => {
+		assert.equal(BASELINE_804N_PRICELIST_SERVICES.length, 33);
+		const codes = BASELINE_804N_PRICELIST_SERVICES.map((service) => service.code);
+		const titles = BASELINE_804N_PRICELIST_SERVICES.map((service) => service.title);
+		assert.equal(new Set(codes).size, codes.length, "Обнаружены дублирующиеся коды услуг в BASELINE_804N_PRICELIST_SERVICES");
+		assert.equal(new Set(titles).size, titles.length, "Обнаружены дублирующиеся названия услуг в BASELINE_804N_PRICELIST_SERVICES");
 	});
 
 	it("каждая услуга имеет понятное клиническое название и валидную категорию", () => {

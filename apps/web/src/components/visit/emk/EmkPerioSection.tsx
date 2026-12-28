@@ -184,6 +184,10 @@ export function EmkPerioSection({
 			else setPerioStatus("healthy");
 		};
 
+		const isAbortError = (err: unknown): boolean =>
+			controller.signal.aborted ||
+			(typeof err === "object" && err !== null && "name" in err && err.name === "AbortError");
+
 		async function loadLatestSnapshot() {
 			try {
 				let resolvedRecord: Record<string, unknown> | null = null;
@@ -192,11 +196,12 @@ export function EmkPerioSection({
 						const visitPerio = await fetchVisitPerioApi(effectiveVisitId, {
 							signal: controller.signal,
 						});
+						if (controller.signal.aborted || !isMounted) return;
 						if (isPlainRecord(visitPerio.data)) {
 							resolvedRecord = visitPerio.data;
 						}
-					} catch (visitErr) {
-						if (visitErr instanceof DOMException && visitErr.name === "AbortError") return;
+					} catch (visitErr: unknown) {
+						if (isAbortError(visitErr)) return;
 						clientLogger.warn("Не удалось загрузить пародонтограмму приёма, проверяем карту пациента", visitErr, {
 							module: "EmkPerioSection",
 							visitId: effectiveVisitId,
@@ -204,22 +209,25 @@ export function EmkPerioSection({
 					}
 				}
 				if (!resolvedRecord && effectivePatientId) {
-					const data = await fetchPatientPeriodontogramApi(effectivePatientId);
+					if (!isMounted || controller.signal.aborted) return;
+					const data = await fetchPatientPeriodontogramApi(effectivePatientId, {
+						signal: controller.signal,
+					});
 					if (isPlainRecord(data)) {
 						resolvedRecord = data;
 					}
 				}
-				if (isMounted && resolvedRecord) {
+				if (isMounted && !controller.signal.aborted && resolvedRecord) {
 					applySnapshotRecord(resolvedRecord);
 				}
-			} catch (fetchErr) {
-				if (fetchErr instanceof DOMException && fetchErr.name === "AbortError") return;
+			} catch (fetchErr: unknown) {
+				if (isAbortError(fetchErr)) return;
 				clientLogger.warn("Failed to load periodontal snapshot, checking cache", fetchErr, { module: "EmkPerioSection" });
 				try {
 					const cached = effectivePatientId
 						? localStorage.getItem(`dente_perio_cache_${effectivePatientId}`)
 						: null;
-					if (cached && isMounted) {
+					if (cached && isMounted && !controller.signal.aborted) {
 						const parsed: unknown = JSON.parse(cached);
 						const parsedTeeth = isPlainRecord(parsed) && Array.isArray(parsed.teeth) ? parsed.teeth : undefined;
 						const { maxDepth, anyBop } = extractPerioTeethStats(parsedTeeth);

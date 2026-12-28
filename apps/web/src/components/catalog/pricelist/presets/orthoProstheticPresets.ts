@@ -305,7 +305,7 @@ export const ORTHODONTIC_STATUTORY_PRESETS: readonly ServicePricelistItem[] = [
 		statutoryTitle804n:
 			"Ортодонтическая коррекция с применением брекет-системы (металлическая)",
 		commercialTitle:
-			"Фиксация самолигирующей металлической брекет-системы Damon Q (1 челюсть)",
+			"Фиксация самолигирующей металлической брекет-системы (1 челюсть)",
 		category: "orthodontics",
 		specialty: "orthodontist",
 		basePriceRub: 45000,
@@ -327,7 +327,7 @@ export const ORTHODONTIC_STATUTORY_PRESETS: readonly ServicePricelistItem[] = [
 		statutoryTitle804n:
 			"Ортодонтическая коррекция с применением брекет-системы (керамическая)",
 		commercialTitle:
-			"Фиксация эстетической керамической брекет-системы Damon Clear (1 челюсть)",
+			"Фиксация эстетической керамической брекет-системы (1 челюсть)",
 		category: "orthodontics",
 		specialty: "orthodontist",
 		basePriceRub: 65000,
@@ -370,7 +370,7 @@ export const ORTHODONTIC_STATUTORY_PRESETS: readonly ServicePricelistItem[] = [
 		statutoryTitle804n:
 			"Ортодонтическое лечение с применением элайнеров (прозрачных капп)",
 		commercialTitle:
-			"Комплексный курс лечения на элайнерах Star Smile / FlexiLigner (полный кейс)",
+			"Комплексный курс лечения на прозрачных элайнерах (полный кейс)",
 		category: "orthodontics",
 		specialty: "orthodontist",
 		basePriceRub: 240000,

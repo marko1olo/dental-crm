@@ -96,7 +96,7 @@ describe("Wave 137: Staff Tasks & Clinical Assignment Engine", () => {
 			assert.deepStrictEqual(STAFF_TASK_CATEGORY_LABELS_RU, {
 				clinical: "Клиническая помощь",
 				reception: "Регистратура и сервис",
-				sterilization: "Стерилизация и ЦСО",
+				sterilization: "Стерилизация и автоклав",
 				lab: "Зуботехническая лаборатория",
 				inventory: "Склад и медикаменты",
 				equipment: "Оборудование и ТО",
@@ -310,7 +310,7 @@ describe("Wave 137: Staff Tasks & Clinical Assignment Engine", () => {
 			assert.ok(triggerTask.title.includes("цикл автоклава №428"));
 			assert.ok(triggerTask.title.includes("Melag Euroklav 23 VS+"));
 			assert.ok(triggerTask.details?.includes("азопирамовую пробу"));
-			assert.ok(triggerTask.details?.includes("СанПиН 3.3686-21"));
+			assert.ok(triggerTask.details?.includes("журнале автоклавирования"));
 		});
 
 		it("creates urgent procurement task when warehouse inventory reaches critical low threshold", () => {

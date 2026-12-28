@@ -54,25 +54,43 @@ export function useVisitProtocolSync({
 		}
 		const patientId = activePatient.id;
 		let cancelled = false;
+		let currentController: AbortController | null = null;
+		setLoadedTreatmentPlan(null);
+
 		async function fetchPatientTreatmentPlan() {
+			currentController?.abort();
+			const controller = new AbortController();
+			currentController = controller;
 			try {
-				const plans = await fetchPatientTreatmentPlansListApi(patientId);
-				if (cancelled || plans.length === 0) return;
+				const plans = await fetchPatientTreatmentPlansListApi(patientId, {
+					signal: controller.signal,
+				});
+				if (cancelled || controller.signal.aborted) return;
+				if (plans.length === 0) {
+					setLoadedTreatmentPlan(null);
+					return;
+				}
 				const typedPlans = plans as VisitLoadedTreatmentPlan[];
 				const plan =
 					typedPlans.find(
 						(p) => p.status === "Approved" || p.status === "Active",
 					) || typedPlans[0];
 				if (plan) setLoadedTreatmentPlan(plan);
-			} catch (err) {
+			} catch (err: unknown) {
+				if (controller.signal.aborted || (typeof err === "object" && err !== null && "name" in err && err.name === "AbortError")) {
+					return;
+				}
 				clientLogger.debug("Non-blocking treatment plan load in visit sync", err, { module: "useVisitProtocolSync" });
 			}
 		}
-		fetchPatientTreatmentPlan();
-		const handleReload = () => fetchPatientTreatmentPlan();
+		void fetchPatientTreatmentPlan();
+		const handleReload = () => {
+			void fetchPatientTreatmentPlan();
+		};
 		const unsubClinicEv_0 = onClinicEvent("treatment-plan:reload", () => { handleReload(); });
 		return () => {
 			cancelled = true;
+			currentController?.abort();
 			unsubClinicEv_0();
 		};
 	}, [activePatient?.id]);

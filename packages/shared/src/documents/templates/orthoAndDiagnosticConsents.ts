@@ -53,7 +53,7 @@ export const ORTHO_AND_DIAGNOSTIC_TEMPLATES_HTML: Record<string, string> = {
   ${renderPatientInfoBlock()}
 
   <p class="doc-paragraph">
-    Керамические виниры представляют собой тонкие высокоэстетичные микропротезы из полевошпатной керамики или дисиликата лития (E.max), 
+    Керамические виниры представляют собой тонкие высокоэстетичные микропротезы из полевошпатной керамики или дисиликата лития (стеклокерамика), 
     фиксируемые адгезивным протоколом на вестибулярную поверхность зубов зоны улыбки для коррекции цвета, формы, микроположения и закрытия диастем/трем.
   </p>
 
@@ -83,7 +83,7 @@ export const ORTHO_AND_DIAGNOSTIC_TEMPLATES_HTML: Record<string, string> = {
   ${renderPatientInfoBlock()}
 
   <p class="doc-paragraph">
-    Ознакомлен(а) с выбранным материалом конструкций (диоксид циркония с индивидуальным нанесением, прессованная керамика E.max, металлокерамика). 
+    Ознакомлен(а) с выбранным материалом конструкций (диоксид циркония с индивидуальным нанесением, прессованная стеклокерамика, металлокерамика). 
     Согласовал(а) анатомическую форму, рельеф и цвет будущих коронок по шкале VITA на этапах примерки до окончательной постоянной фиксации.
   </p>
   <p class="doc-paragraph">
@@ -170,7 +170,7 @@ export const ORTHO_AND_DIAGNOSTIC_TEMPLATES_HTML: Record<string, string> = {
         <td style="text-align: center;">1</td>
         <td style="text-align: center; font-weight: bold;">11, 21</td>
         <td style="text-align: center;">A16.07.004</td>
-        <td>Одиночная коронка из диоксида циркония (ZrO2) Prettau с индивидуализацией</td>
+        <td>Одиночная коронка из диоксида циркония (ZrO2) с индивидуализацией</td>
         <td style="text-align: center;">2</td>
         <td style="text-align: center; font-weight: bold;">{{ЗаказНаряд.Цвет}}</td>
         <td style="text-align: right;">36 000,00</td>
@@ -179,7 +179,7 @@ export const ORTHO_AND_DIAGNOSTIC_TEMPLATES_HTML: Record<string, string> = {
         <td style="text-align: center;">2</td>
         <td style="text-align: center; font-weight: bold;">14, 15</td>
         <td style="text-align: center;">A16.07.003</td>
-        <td>Керамический винир E.max Press с послойным нанесением полевошпатной керамики</td>
+        <td>Керамический винир из прессованной стеклокерамики (дисиликат лития) с послойным нанесением полевошпатной керамики</td>
         <td style="text-align: center;">2</td>
         <td style="text-align: center; font-weight: bold;">{{ЗаказНаряд.Цвет}}</td>
         <td style="text-align: right;">38 000,00</td>
