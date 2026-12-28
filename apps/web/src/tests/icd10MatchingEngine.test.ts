@@ -196,6 +196,28 @@ describe("ICD-10 Dental Clinical Catalog & Matching Engine", () => {
 			assert.ok(parsed.cleanedQuery.includes("99"));
 		});
 
+		it("does not extract tooth numbers from decimal values, codes, or alphanumeric tokens", () => {
+			assert.strictEqual(Icd10MatchingEngine.parseQuery("11.5").extractedToothNumber, null);
+			assert.strictEqual(Icd10MatchingEngine.parseQuery("11,5").extractedToothNumber, null);
+			assert.strictEqual(Icd10MatchingEngine.parseQuery("зуб 11.5").extractedToothNumber, null);
+			assert.strictEqual(Icd10MatchingEngine.parseQuery("зуб 11,5").extractedToothNumber, null);
+			assert.strictEqual(Icd10MatchingEngine.parseQuery("16abc").extractedToothNumber, null);
+			assert.strictEqual(Icd10MatchingEngine.parseQuery("K02.1").extractedToothNumber, null);
+			assert.strictEqual(Icd10MatchingEngine.parseQuery("K02.1").normalizedCodeCandidate, "K02.1");
+			assert.strictEqual(Icd10MatchingEngine.parseQuery("K02.11").extractedToothNumber, null);
+			assert.strictEqual(Icd10MatchingEngine.parseQuery("1.26").extractedToothNumber, null);
+			assert.strictEqual(Icd10MatchingEngine.parseQuery("2,36").extractedToothNumber, null);
+
+			// Trailing sentence punctuation without a following digit remains valid
+			assert.strictEqual(Icd10MatchingEngine.parseQuery("зуб 11.").extractedToothNumber, 11);
+			assert.strictEqual(Icd10MatchingEngine.parseQuery("зуб 11. Кариес").extractedToothNumber, 11);
+			assert.strictEqual(Icd10MatchingEngine.parseQuery("зуб 11").extractedToothNumber, 11);
+
+			// Multiple teeth separated by conjunction or comma-space extract the first valid FDI tooth
+			assert.strictEqual(Icd10MatchingEngine.parseQuery("26 и 36").extractedToothNumber, 26);
+			assert.strictEqual(Icd10MatchingEngine.parseQuery("26, 36").extractedToothNumber, 26);
+		});
+
 		it("strictly validates FDI tooth inputs via shared SSOT (rejects floats, junk, objects, supernumerary)", () => {
 			assert.strictEqual(Icd10MatchingEngine.isValidFdiTooth(16), true);
 			assert.strictEqual(Icd10MatchingEngine.isValidFdiTooth(55), true);

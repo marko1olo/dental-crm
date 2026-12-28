@@ -280,7 +280,7 @@ export function createSampleChairsideShiftAppointments(
 			chairName: "Кресло 1",
 			diagnosisIcd10: "K02.1",
 			diagnosisTooth: "15",
-			treatmentDescription: "Лечение кариеса 1.5, световая пломба Estelite Asteria.",
+			treatmentDescription: "Лечение кариеса 1.5, световая композитная пломба.",
 			emrCard043uStatus: "signed",
 			services: [
 				{
@@ -314,7 +314,7 @@ export function createSampleChairsideShiftAppointments(
 			chairName: "Кресло 1",
 			diagnosisIcd10: "K04.0",
 			diagnosisTooth: "26",
-			treatmentDescription: "Эндодонтическое лечение пульпита 2.6 (3 канала), механическая обработка ProTaper.",
+			treatmentDescription: "Эндодонтическое лечение пульпита 2.6 (3 канала), машинная обработка.",
 			emrCard043uStatus: "signed",
 			services: [
 				{
@@ -382,7 +382,7 @@ export function createSampleChairsideShiftAppointments(
 			chairName: "Кресло 1",
 			diagnosisIcd10: "K05.1",
 			diagnosisTooth: "11-48",
-			treatmentDescription: "Профессиональная гигиена полости рта (Air-Flow + УЗ-скалер + полировка пастой).",
+			treatmentDescription: "Профессиональная гигиена полости рта (воздушно-абразивная чистка + УЗ-скалер + полировка пастой).",
 			emrCard043uStatus: "draft",
 			services: [
 				{

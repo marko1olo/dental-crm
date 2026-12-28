@@ -121,8 +121,8 @@ export async function cleanDemoShowcaseTables(tx: DbTx | DemoCleanupTx): Promise
 		"cash_box_shifts",
 		"cash_boxes",
 		"treatment_plan_price_freeze_tokens",
-		"treatment_plan_items_new",
 		"treatment_items",
+		"treatment_plan_items_new",
 	];
 
 	const tableAllowlist = new Set(tablesToClean);

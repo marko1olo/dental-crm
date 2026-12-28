@@ -296,7 +296,7 @@ export const WARRANTY_POLICY_PRESETS: Record<string, WarrantyPresetItem> = {
 	composite_fillings: {
 		category: "Терапевтическая стоматология",
 		title: "Пломбы и эстетические реставрации из композитных материалов светового отверждения",
-		materialsOrSystems: "Светоотверждаемые нанокомпозиты (Filtek, Estelite, Gradia, Harmonize, IPS Empress Direct), стеклоиономерные цементы",
+		materialsOrSystems: "Светоотверждаемые нанокомпозиты, стеклоиономерные цементы",
 		warrantyPeriod: "12 месяцев (1 год)",
 		serviceLife: "24-36 месяцев (2-3 года)",
 		controlVisitSchedule: "Контрольный профилактический осмотр и профессиональная гигиена полости рта 1 раз в 6 месяцев",
@@ -348,7 +348,7 @@ export const WARRANTY_POLICY_PRESETS: Record<string, WarrantyPresetItem> = {
 	metal_ceramic_crowns: {
 		category: "Ортопедическая стоматология (Несъемное протезирование)",
 		title: "Металлокерамические коронки и мостовидные протезы",
-		materialsOrSystems: "Кобальт-хромовый сплав (Co-Cr), стоматологическая керамика Duceram/Noritake, стеклоиономерный фиксирующий цемент",
+		materialsOrSystems: "Кобальт-хромовый сплав (Co-Cr), стоматологическая керамика, стеклоиономерный фиксирующий цемент",
 		warrantyPeriod: "12 месяцев (1 год)",
 		serviceLife: "36-60 месяцев (3-5 лет)",
 		controlVisitSchedule: "Контрольный осмотр и гигиена 1 раз в 6 месяцев",
@@ -370,7 +370,7 @@ export const WARRANTY_POLICY_PRESETS: Record<string, WarrantyPresetItem> = {
 	clasp_dentures: {
 		category: "Ортопедическая стоматология (Съемное протезирование)",
 		title: "Бюгельные протезы с кламмерной и замковой фиксацией, покрывные протезы",
-		materialsOrSystems: "Литой металлический каркас Co-Cr, пластмассовый базис, гарнитурные зубы Ivoclar, замковые крепления (аттачмены)",
+		materialsOrSystems: "Литой металлический каркас Co-Cr, пластмассовый базис, композитные гарнитурные зубы, замковые крепления (аттачмены)",
 		warrantyPeriod: "12 месяцев (1 год)",
 		serviceLife: "36-60 месяцев (3-5 лет)",
 		controlVisitSchedule: "Контрольная коррекция через 24 и 72 часа после сдачи, плановые осмотры каждые 6 месяцев",
@@ -394,7 +394,7 @@ export const WARRANTY_POLICY_PRESETS: Record<string, WarrantyPresetItem> = {
 	dental_implants: {
 		category: "Хирургическая стоматология и имплантология",
 		title: "Дентальные имплантаты и хирургические этапы имплантации",
-		materialsOrSystems: "Титановые имплантаты Straumann / Nobel Biocare / Osstem / Dentium (Ti Grade 4 / Roxolid / SLA поверхность)",
+		materialsOrSystems: "Титановые и титан-циркониевые имплантаты (Ti Grade 4 / Ti-Zr, SLA-поверхность)",
 		warrantyPeriod: "Гарантия производителя на титановый имплантат — пожизненно / 10-20 лет; Гарантия клиники на остеоинтеграцию и работу хирурга — 24 месяца (2 года)",
 		serviceLife: "Более 10-15 лет (при соблюдении условий эксплуатации)",
 		controlVisitSchedule: "Контрольные осмотры: через 1, 3, 6 месяцев после операции, далее — рентген-контроль (КЛКТ/прицельный снимок) и профгигиена 1 раз в 6 месяцев",

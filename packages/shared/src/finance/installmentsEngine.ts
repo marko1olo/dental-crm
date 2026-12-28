@@ -61,7 +61,7 @@ export interface InstallmentPlan {
 	readonly patientName: string;
 	readonly patientPhone?: string | undefined;
 	readonly doctorName?: string | undefined;
-	readonly treatmentTitle: string; // e.g. "Брекеты Damon Q на 2 челюсти"
+	readonly treatmentTitle: string; // e.g. "Самолигирующая брекет-система на 2 челюсти"
 	readonly totalAmountKopecks: Kopecks;
 	readonly downPaymentKopecks: Kopecks;
 	readonly monthsCount: number;
@@ -459,11 +459,11 @@ export interface TreatmentPresetConfig {
 
 export const TREATMENT_INSTALLMENT_PRESETS: Record<TreatmentPresetType, TreatmentPresetConfig> = {
 	aligners: {
-		title: "Ортодонтическое лечение: Элайнеры Spark / 3D Smile (2 челюсти)",
+		title: "Ортодонтическое лечение: Элайнеры (2 челюсти)",
 		totalRubles: 360000,
 		downPaymentPercent: 30, // 108 000 ₽ взнос
 		months: 10, // 10 месяцев по 25 200 ₽
-		notes: "Полный курс прозрачных капп, виртуальный сетап ClinCheck, контрольные приемы и ретенционные аппараты.",
+		notes: "Полный курс прозрачных капп, виртуальный 3D-план лечения, контрольные приёмы и ретенционные аппараты.",
 	},
 	all_on_4: {
 		title: "Имплантация и несъемное протезирование All-on-4 (титановые имплантаты)",

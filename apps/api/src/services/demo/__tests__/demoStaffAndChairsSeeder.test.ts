@@ -26,6 +26,8 @@ describe("demoStaffAndChairsSeeder SQL Parameterization & Allowlist Safety", () 
 							{ table_name: "payment_fake_sql" },
 							{ table_name: "payments" },
 							{ table_name: "invoices" },
+							{ table_name: "treatment_plan_items_new" },
+							{ table_name: "treatment_items" },
 						],
 					};
 				}
@@ -65,15 +67,21 @@ describe("demoStaffAndChairsSeeder SQL Parameterization & Allowlist Safety", () 
 		assert.equal(lockQuery.params.length, 1);
 
 		const deleteQueries = executedQueries.filter((q) => /^DELETE FROM /.test(q.sql));
-		assert.equal(deleteQueries.length, 2, "Only allowlisted tables from validTableNames may be deleted");
+		assert.equal(deleteQueries.length, 4, "Only allowlisted tables from validTableNames may be deleted");
 		assert.equal(
 			executedQueries.some((q) => q.sql.includes("DROP TABLE") || q.sql.includes("payment_fake_sql")),
 			false,
 		);
 		for (const q of deleteQueries) {
-			assert.match(q.sql, /^DELETE FROM "(payments|invoices)" WHERE organization_id = \$1::uuid$/);
+			assert.match(q.sql, /^DELETE FROM "(payments|invoices|treatment_items|treatment_plan_items_new)" WHERE organization_id = \$1::uuid$/);
 			assert.equal(q.params.length, 1);
 		}
+		const treatmentItemsDelIdx = deleteQueries.findIndex((q) => q.sql.includes('"treatment_items"'));
+		const planItemsDelIdx = deleteQueries.findIndex((q) => q.sql.includes('"treatment_plan_items_new"'));
+		assert.ok(
+			treatmentItemsDelIdx !== -1 && planItemsDelIdx !== -1 && treatmentItemsDelIdx < planItemsDelIdx,
+			"child treatment_items must be deleted before parent treatment_plan_items_new",
+		);
 		assert.equal(
 			executedQueries.some((q) => q.sql.includes("allow_fixture_cash_ops_purge', 'on'")),
 			true,

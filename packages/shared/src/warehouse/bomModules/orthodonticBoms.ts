@@ -12,7 +12,7 @@ export const ORTHODONTIC_BOM_LINKS: readonly ConsumableItemLink[] = [
 		service804nCode: "A16.07.048",
 		serviceTitle: "Фиксация брекет-системы",
 		inventoryItemId: "mat-brackets-damon-q2",
-		itemName: "Самолигирующая металлическая брекет-система (паз .022 / .018, пропись Damon / Roth, 1 челюсть)",
+		itemName: "Самолигирующая металлическая брекет-система (паз .022 / .018, пассивное самолигирование, 1 челюсть)",
 		category: "other",
 		unit: "pack",
 		quantityPerService: 1,

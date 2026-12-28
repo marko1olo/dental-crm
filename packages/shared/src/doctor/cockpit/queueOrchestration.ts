@@ -443,7 +443,7 @@ export const SAMPLE_COCKPIT_APPOINTMENTS: readonly DoctorShiftAppointment[] = [
 		chairName: "Кресло 1",
 		diagnosisIcd10: "K02.1",
 		diagnosisTooth: "15",
-		treatmentDescription: "Лечение среднего кариеса 1.5, светоотверждаемая пломба Estelite Asteria.",
+		treatmentDescription: "Лечение среднего кариеса 1.5, светоотверждаемая композитная пломба.",
 		emrCard043uStatus: "signed",
 		emrSignedAtIso: "2026-08-30T09:58:00.000Z",
 		emrPepProtocolHash: "RU-PEP-63FZ-112233AA445566BB778899CC00112233",

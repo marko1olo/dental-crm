@@ -12,14 +12,17 @@
 
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
-import { parseKopecks } from "@dental/shared";
+import { basisPointsFromPercent, parseKopecks, percentageOfKopecksBigInt } from "@dental/shared";
 import { eq } from "drizzle-orm";
 import {
 	appointments,
 	chairs,
 	clinics,
+	doctorShiftRosters,
+	labOrders,
 	organizations,
 	patients,
+	payments,
 	serviceCatalogItems,
 	treatmentPlanItemsNew,
 	treatmentPlans,
@@ -176,6 +179,46 @@ describe("Demo Treatment Plan Items Seeder (PG18 + loadTreatmentPlansForPatient)
 					primaryPlanId,
 				});
 				assert.equal(historySummary.plansAdded, 7);
+
+				// Verify doctorShiftRosters and labOrders use real users.fullName (no hardcoded demo ФИО)
+				const rosterRows = await tx
+					.select({ doctorId: doctorShiftRosters.doctorId, doctorName: doctorShiftRosters.doctorName })
+					.from(doctorShiftRosters)
+					.where(eq(doctorShiftRosters.organizationId, orgId));
+				assert.ok(rosterRows.length > 0, "Expected seeded doctor_shift_rosters rows");
+				for (const r of rosterRows) {
+					assert.ok(
+						r.doctorName.endsWith("Тест"),
+						`Roster doctorName must come from users.fullName, got "${r.doctorName}"`,
+					);
+				}
+				const labOrderRows = await tx
+					.select({ doctorName: labOrders.doctorName })
+					.from(labOrders)
+					.where(eq(labOrders.organizationId, orgId));
+				assert.ok(labOrderRows.length > 0, "Expected seeded lab_orders rows");
+				for (const lo of labOrderRows) {
+					assert.equal(lo.doctorName, "Ортопед Тест");
+				}
+
+				// Verify split payments use exact integer BigInt kopeck math (cash + card === amountKopecks)
+				const seededPayments = await tx
+					.select({
+						method: payments.method,
+						amountKopecks: payments.amountKopecks,
+						fiscalReceipt: payments.fiscalReceipt,
+					})
+					.from(payments)
+					.where(eq(payments.organizationId, orgId));
+				const splitPayments = seededPayments.filter((p) => p.method === "split");
+				assert.ok(splitPayments.length > 0, "Expected at least one seeded split payment");
+				for (const sp of splitPayments) {
+					const receipt = sp.fiscalReceipt as { cashKopecks?: unknown; cardKopecks?: unknown } | null;
+					assert.ok(receipt && typeof receipt.cashKopecks === "number" && typeof receipt.cardKopecks === "number");
+					const expectedCashBig = percentageOfKopecksBigInt(sp.amountKopecks, basisPointsFromPercent(40));
+					assert.equal(BigInt(receipt.cashKopecks), expectedCashBig);
+					assert.equal(BigInt(receipt.cashKopecks) + BigInt(receipt.cardKopecks), sp.amountKopecks);
+				}
 
 				// Negative check: sum mismatch must throw
 				await assert.rejects(

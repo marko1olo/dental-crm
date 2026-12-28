@@ -21,7 +21,7 @@ export function parseQuery(rawQuery: string): Icd10ParsedQuery {
 	let extractedToothRaw: string | null = null;
 
 	// 1. Поиск шаблонов с явным указанием зуба: "зуб 16", "зуба 46", "зуб №24", "d36", "#16"
-	const explicitToothRegex = /(?:^|[^\p{L}\p{N}])(?:зубы?|зуба|зубов|teeth|tooth|dens|[dD]|№|#)\s*([1-8][1-8])(?=[^\p{L}\p{N}]|$)/iu;
+	const explicitToothRegex = /(?:^|[^\p{L}\p{N}])(?:зубы?|зуба|зубов|teeth|tooth|dens|[dD]|№|#)\s*([1-8][1-8])(?![.,]\d|[\p{L}\p{N}])/iu;
 	const explicitMatch = cleaned.match(explicitToothRegex);
 	if (explicitMatch && explicitMatch[1]) {
 		const candidate = Number.parseInt(explicitMatch[1], 10);
@@ -34,7 +34,7 @@ export function parseQuery(rawQuery: string): Icd10ParsedQuery {
 
 	// 2. Если явного префикса не было, ищем отдельно стоящее двузначное число (11-48 или 51-85)
 	if (extractedTooth === null) {
-		const standaloneRegex = /(?:^|[^\p{L}\p{N}])([1-8][1-8])(?=[^\p{L}\p{N}]|$)/u;
+		const standaloneRegex = /(?<![\p{L}\p{N}])(?<!\d[.,])([1-8][1-8])(?![.,]\d|[\p{L}\p{N}])/u;
 		const standaloneMatch = cleaned.match(standaloneRegex);
 		if (standaloneMatch && standaloneMatch[1]) {
 			const candidate = Number.parseInt(standaloneMatch[1], 10);

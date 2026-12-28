@@ -11,7 +11,9 @@
  */
 
 import {
+	basisPointsFromPercent,
 	formatKopecksToRubles,
+	percentageOfKopecksBigInt,
 	resolveValidIanaTimeZone,
 	todayDateKeyInTimeZone,
 	wallClockToUtcInTimeZone,
@@ -33,6 +35,7 @@ import {
 	treatmentItems,
 	treatmentPlans,
 	treatmentPlanStages,
+	users,
 	visits,
 	warehouses,
 } from "../../../db/schema.js";
@@ -446,6 +449,32 @@ export async function seedDemoAnalyticsHistory(
 	await seedDemoPlanItemsIfMissing(tx, organizationId, planItemTargets);
 
 	// 4. 60-дневное расписание по 3 креслам + смены врачей + визиты/позиции/счета/оплаты
+	const rosterDoctorIds = Array.from(
+		new Set([doctorUserId, orthopedistUserId, surgeonUserId, orthodontistUserId, ownerUserId]),
+	);
+	const doctorNameById = new Map<string, string>();
+	if (rosterDoctorIds.length > 0) {
+		const doctorRows = await tx
+			.select({ id: users.id, fullName: users.fullName })
+			.from(users)
+			.where(
+				and(
+					eq(users.organizationId, organizationId),
+					inArray(users.id, rosterDoctorIds),
+				),
+			);
+		for (const row of doctorRows) {
+			doctorNameById.set(row.id, row.fullName);
+		}
+	}
+	const shiftDocs = [
+		{ doc: doctorUserId, name: doctorNameById.get(doctorUserId) ?? "", chair: primaryChairId, role: "doctor", specialty: "Терапевт" },
+		{ doc: orthopedistUserId, name: doctorNameById.get(orthopedistUserId) ?? "", chair: chair2Id, role: "doctor", specialty: "Ортопед" },
+		{ doc: surgeonUserId, name: doctorNameById.get(surgeonUserId) ?? "", chair: chair2Id, role: "doctor", specialty: "Хирург" },
+		{ doc: orthodontistUserId, name: doctorNameById.get(orthodontistUserId) ?? "", chair: chair3Id, role: "doctor", specialty: "Ортодонт" },
+		{ doc: ownerUserId, name: doctorNameById.get(ownerUserId) ?? "", chair: primaryChairId, role: "owner", specialty: "Главврач" },
+	];
+
 	const apptRows: Array<typeof appointments.$inferInsert> = [];
 	const rosterRows: Array<typeof doctorShiftRosters.$inferInsert> = [];
 	const visitRows: Array<typeof visits.$inferInsert> = [];
@@ -497,13 +526,6 @@ export async function seedDemoAnalyticsHistory(
 
 		// Исторические смены врачей (чтобы shiftsCount > 0 в my-earnings и payroll)
 		if (daysAgo > 0 && daysAgo <= 35) {
-			const shiftDocs = [
-				{ doc: doctorUserId, name: "Д-р Соколов А. В.", chair: primaryChairId, role: "doctor", specialty: "Терапевт" },
-				{ doc: orthopedistUserId, name: "Д-р Орлов А. В.", chair: chair2Id, role: "doctor", specialty: "Ортопед" },
-				{ doc: surgeonUserId, name: "Д-р Громов К. Д.", chair: chair2Id, role: "doctor", specialty: "Хирург" },
-				{ doc: orthodontistUserId, name: "Д-р Морозова Е. И.", chair: chair3Id, role: "doctor", specialty: "Ортодонт" },
-				{ doc: ownerUserId, name: "Д-р Воронов М. С.", chair: primaryChairId, role: "owner", specialty: "Главврач" },
-			];
 			const seenDocs = new Set<string>();
 			for (const entry of shiftDocs) {
 				if (seenDocs.has(entry.doc)) continue;
@@ -822,8 +844,10 @@ export async function seedDemoAnalyticsHistory(
 			}
 		}
 
-		const splitCash = Math.round(billed.amountKopecks * 0.4);
-		const splitCard = billed.amountKopecks - splitCash;
+		const amountKopBigInt = BigInt(billed.amountKopecks);
+		const splitCashBigInt = percentageOfKopecksBigInt(amountKopBigInt, basisPointsFromPercent(40));
+		const splitCash = Number(splitCashBigInt);
+		const splitCard = Number(amountKopBigInt - splitCashBigInt);
 		const fiscalReceipt =
 			method === "split"
 				? {
@@ -1039,7 +1063,7 @@ export async function seedDemoAnalyticsHistory(
 			orderNumber: `ЗТЛ-00100${spec.seq}`,
 			patientId: spec.pat,
 			doctorId: orthopedistUserId,
-			doctorName: "Д-р Орлов А. В.",
+			doctorName: doctorNameById.get(orthopedistUserId) ?? null,
 			secureToken: `ztl-hist-${organizationId.slice(0, 8)}-${spec.seq}`,
 			toothFdi: spec.tooth,
 			material: spec.mat,
