@@ -201,7 +201,9 @@ describe("Patient Care Instructions & Friendly Billing Engine", () => {
 			assert.ok(html.includes("Зуб №<strong>46</strong>"));
 			assert.ok(html.includes("Дентальная имплантация"));
 			assert.ok(html.includes("Режим и схема приёма медикаментов"));
-			assert.ok(html.includes("Амоксиклав"));
+			assert.ok(html.includes("Антибиотик (по назначению врача)"));
+			assert.equal(html.includes("Амоксиклав"), false, "Detox-F (ROT-072): no hardcoded antibiotic brand/dosage in implantation preset");
+			assert.equal(html.includes("Нимесил"), false, "Detox-F (ROT-072): no hardcoded analgesic brand/dosage in implantation preset");
 			assert.ok(html.includes("Тревожные признаки") || html.includes("срочно связаться"));
 			assert.ok(html.includes("<svg"), "Must embed QR code inside HTML");
 		});

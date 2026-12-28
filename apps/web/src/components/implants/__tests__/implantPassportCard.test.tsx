@@ -83,6 +83,8 @@ describe("Implant Passport Card Component (Mandates 8e, 8x)", () => {
 		assert.ok(html.includes("btn-share-whatsapp"));
 		assert.ok(html.includes("btn-share-telegram"));
 		assert.ok(html.includes("anatomical-jaw-arch"));
+		assert.ok(html.includes("Печать паспорта"));
+		assert.equal(html.includes("Печать А5"), false, "Must not render duplicate desktop/mobile print labels");
 	});
 
 	it("35. ImplantPassportCardHeader hides action buttons on print", () => {

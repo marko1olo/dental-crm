@@ -429,8 +429,7 @@ export const ImplantPassportCard: React.FC<ImplantPassportCardProps> = ({
 								className="shrink-0 whitespace-nowrap"
 								leftIcon={<Printer size={16} className="shrink-0" />}
 							>
-								<span className="hidden sm:inline">Распечатать паспорт (А5)</span>
-								<span className="sm:hidden">Печать А5</span>
+								<span>Печать паспорта</span>
 							</DenteButton>
 						)}
 					</div>

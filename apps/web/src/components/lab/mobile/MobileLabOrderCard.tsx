@@ -60,10 +60,10 @@ export function MobileLabOrderCard({ order, onSelect }: MobileLabOrderCardProps)
 						) : null}
 					</div>
 				</div>
-				<div className="mobile-lab-fdi-chip whitespace-nowrap">
-					<span className="font-bold whitespace-nowrap">{toothDisplay}</span>
-					<span className="opacity-40">•</span>
-					<span className="mobile-lab-fdi-construction">{constructionDisplay}</span>
+				<div className="mobile-lab-fdi-chip">
+					<span className="font-bold whitespace-nowrap shrink-0">{toothDisplay}</span>
+					<span className="opacity-40 shrink-0" aria-hidden="true">•</span>
+					<span className="mobile-lab-fdi-construction min-w-0 break-words">{constructionDisplay}</span>
 				</div>
 			</div>
 

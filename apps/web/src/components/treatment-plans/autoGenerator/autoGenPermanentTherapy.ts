@@ -64,7 +64,7 @@ export function buildPermanentToothItems(
 		const defCaries = DENTAL_SERVICES_CATALOG.CariesTherapy;
 		stage1.push(
 			createPlanItem("s1-caries-" + num, 1, "stage_1_therapy", defCaries, num, catalog, validDiscountPct, {
-				customTitle: "Лечение кариеса зуба №" + num + " нанокомпозитом Estelite / Filtek",
+				customTitle: "Лечение кариеса зуба №" + num + " светоотверждаемым нанокомпозитом",
 				isDemoMode: isDemo,
 			}),
 		);
@@ -76,7 +76,7 @@ export function buildPermanentToothItems(
 		const defCrown = DENTAL_SERVICES_CATALOG.CrownZirconia;
 		stage3.push(
 			createPlanItem("s3-crown-" + num, 3, "stage_3_orthopedics", defCrown, num, catalog, validDiscountPct, {
-				customTitle: "Восстановление зуба №" + num + " коронкой из диоксида циркония Prettau",
+				customTitle: "Восстановление зуба №" + num + " коронкой из диоксида циркония",
 				isDemoMode: isDemo,
 			}),
 		);

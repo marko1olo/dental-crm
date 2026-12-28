@@ -67,7 +67,7 @@ export const StageFooterLabOrderButtons: React.FC<StageFooterLabOrderButtonsProp
 						onOneClickLabOrder(stageTeeth.length > 0 ? stageTeeth : undefined);
 					}}
 					className="!w-full !justify-start !px-2.5 text-xs font-bold !text-amber-900 dark:!text-amber-200 hover:!bg-amber-500/15"
-					title="Оформить наряд в ЗТЛ (Диоксид циркония / E.max, цвет VITA A2, +7 раб. дней)"
+					title="Оформить наряд в ЗТЛ (диоксид циркония или прессованная керамика, цвет VITA A2, +7 раб. дней)"
 					data-testid={`stage-${stage.stageNumber}-lab-order-one-click-btn`}
 					role="menuitem"
 					leftIcon={<Zap className="w-3.5 h-3.5 text-amber-600 dark:text-amber-400 shrink-0" />}

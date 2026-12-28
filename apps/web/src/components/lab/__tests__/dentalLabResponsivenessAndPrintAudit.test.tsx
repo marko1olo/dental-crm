@@ -197,6 +197,38 @@ describe("Dental Lab Responsiveness, 32px Dense Registry, XSS Escaping & Print A
 			"Call button must be omitted when labPhone and technicianPhone are absent",
 		);
 		assert.equal(mobileCardNoPhoneHtml.includes("tel:"), false, "Must never render empty or fake tel: link");
+
+		const mobileZirconiaHtml = renderToString(
+			React.createElement(MobileLabOrderCard, {
+				order: {
+					...sampleOrder,
+					id: "01a21400-0000-7000-8000-00000000dd44",
+					constructionType: "Коронка из диоксида циркония",
+					toothFdi: "36",
+				},
+				onSelect: () => {},
+			}),
+		);
+		assert.ok(mobileZirconiaHtml.includes("Коронка из диоксида циркония"));
+		assert.equal(
+			mobileZirconiaHtml.includes('class="mobile-lab-fdi-chip whitespace-nowrap"'),
+			false,
+			"Long construction titles must wrap cleanly on 390px without overflowing the chip",
+		);
+		assert.ok(mobileZirconiaHtml.includes("mobile-lab-fdi-construction min-w-0 break-words"));
+
+		const mobileZirconiaEnumHtml = renderToString(
+			React.createElement(MobileLabOrderCard, {
+				order: {
+					...sampleOrder,
+					id: "01a21400-0000-7000-8000-00000000ee55",
+					constructionType: "crown_zirconia",
+					toothFdi: "36",
+				},
+				onSelect: () => {},
+			}),
+		);
+		assert.ok(mobileZirconiaEnumHtml.includes("Коронка цирконий"));
 	});
 
 	it("6. MobileLabTimelineHeader keeps strictly 1 compact header row with Filters sheet trigger", () => {
