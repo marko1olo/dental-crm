@@ -175,6 +175,18 @@ const planningSelection = {
 	createdAt: patientCtPlannings.createdAt,
 } as const;
 
+class ImagingPlanningDomainError extends Error {
+	public readonly statusCode: number;
+	public readonly code: string;
+
+	constructor(statusCode: number, code: string, message: string) {
+		super(message);
+		this.name = "ImagingPlanningDomainError";
+		this.statusCode = statusCode;
+		this.code = code;
+	}
+}
+
 export async function registerImagingPlanningRoutes(app: FastifyInstance) {
 	// POST /api/imaging/planning/save
 	defineTenantMutation(app, {
@@ -186,102 +198,106 @@ export async function registerImagingPlanningRoutes(app: FastifyInstance) {
 			missingAuthMessage: CLINIC_UNKNOWN_SAVE_MESSAGE,
 		},
 		idempotency: "optional_header",
+		onHandlerError: (err, reply) => {
+			if (err instanceof ImagingPlanningDomainError) {
+				reply.status(err.statusCode).send({
+					error: err.code,
+					message: err.message,
+				});
+				return true;
+			}
+			return false;
+		},
 		handler: async ({ tx, organizationId, request, reply }) => {
-			try {
-				const parsed = savePlanningSchema.safeParse(request.body);
-				if (!parsed.success) {
-					return reply.status(400).send({
-						error: "InvalidPlanningPayload",
-						message: BAD_SAVE_BODY_MESSAGE,
-					});
-				}
-				const {
-					patientId,
-					studyInstanceUid,
-					splinePointsJson,
-					nervePointsJson,
-					implantsJson,
-				} = parsed.data;
+			const parsed = savePlanningSchema.safeParse(request.body);
+			if (!parsed.success) {
+				return reply.status(400).send({
+					error: "InvalidPlanningPayload",
+					message: BAD_SAVE_BODY_MESSAGE,
+				});
+			}
+			const {
+				patientId,
+				studyInstanceUid,
+				splinePointsJson,
+				nervePointsJson,
+				implantsJson,
+			} = parsed.data;
 
-				// Verify patient belongs to organization
-				const [patient] = await tx
-					.select({ id: patients.id })
-					.from(patients)
-					.where(
-						and(eq(patients.id, patientId), eq(patients.organizationId, organizationId)),
-					)
-					.limit(1);
+			// Verify patient belongs to organization
+			const [patient] = await tx
+				.select({ id: patients.id })
+				.from(patients)
+				.where(
+					and(eq(patients.id, patientId), eq(patients.organizationId, organizationId)),
+				)
+				.limit(1);
 
-				if (!patient) {
-					return reply.status(404).send({
-						error: "PatientNotFound",
-						message: PATIENT_NOT_FOUND_SAVE_MESSAGE,
-					});
-				}
+			if (!patient) {
+				throw new ImagingPlanningDomainError(
+					404,
+					"PatientNotFound",
+					PATIENT_NOT_FOUND_SAVE_MESSAGE,
+				);
+			}
 
-				// Check if planning already exists
-				const [existing] = await tx
-					.select({ id: patientCtPlannings.id })
-					.from(patientCtPlannings)
-					.where(
-						and(
-							eq(patientCtPlannings.organizationId, organizationId),
-							eq(patientCtPlannings.patientId, patientId),
-							eq(patientCtPlannings.studyInstanceUid, studyInstanceUid),
-						),
-					)
-					.limit(1);
+			// Check if planning already exists
+			const [existing] = await tx
+				.select({ id: patientCtPlannings.id })
+				.from(patientCtPlannings)
+				.where(
+					and(
+						eq(patientCtPlannings.organizationId, organizationId),
+						eq(patientCtPlannings.patientId, patientId),
+						eq(patientCtPlannings.studyInstanceUid, studyInstanceUid),
+					),
+				)
+				.limit(1);
 
-				if (existing) {
-					const [updated] = await tx
-						.update(patientCtPlannings)
-						.set({
-							splinePointsJson: markupText(splinePointsJson),
-							nervePointsJson: markupText(nervePointsJson),
-							implantsJson: markupText(implantsJson),
-							updatedAt: new Date(),
-						})
-						.where(
-							and(
-								eq(patientCtPlannings.id, existing.id),
-								eq(patientCtPlannings.organizationId, organizationId),
-							),
-						)
-						.returning({ id: patientCtPlannings.id });
-					if (!updated) {
-						return reply.status(500).send({
-							error: "InternalServerError",
-							message: SAVE_FAILED_MESSAGE,
-						});
-					}
-					return reply.status(200).send({ success: true });
-				}
-
-				const [inserted] = await tx
-					.insert(patientCtPlannings)
-					.values({
-						organizationId,
-						patientId,
-						studyInstanceUid,
+			if (existing) {
+				const [updated] = await tx
+					.update(patientCtPlannings)
+					.set({
 						splinePointsJson: markupText(splinePointsJson),
 						nervePointsJson: markupText(nervePointsJson),
 						implantsJson: markupText(implantsJson),
+						updatedAt: new Date(),
 					})
+					.where(
+						and(
+							eq(patientCtPlannings.id, existing.id),
+							eq(patientCtPlannings.organizationId, organizationId),
+						),
+					)
 					.returning({ id: patientCtPlannings.id });
-				if (!inserted) {
+				if (!updated) {
 					return reply.status(500).send({
 						error: "InternalServerError",
 						message: SAVE_FAILED_MESSAGE,
 					});
 				}
-
 				return reply.status(200).send({ success: true });
-			} catch (err) {
-				request.log.error({ err: safeLogError(err) }, "Raw DB error sanitized");
-				return reply
-					.status(500)
-					.send({ error: "InternalServerError", message: SAVE_FAILED_MESSAGE });
 			}
+
+			const [inserted] = await tx
+				.insert(patientCtPlannings)
+				.values({
+					organizationId,
+					patientId,
+					studyInstanceUid,
+					splinePointsJson: markupText(splinePointsJson),
+					nervePointsJson: markupText(nervePointsJson),
+					implantsJson: markupText(implantsJson),
+				})
+				.returning({ id: patientCtPlannings.id });
+			if (!inserted) {
+				return reply.status(500).send({
+					error: "InternalServerError",
+					message: SAVE_FAILED_MESSAGE,
+				});
+			}
+
+			return reply.status(200).send({ success: true });
 		},
 	});
 

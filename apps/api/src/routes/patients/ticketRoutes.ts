@@ -69,6 +69,16 @@ export function registerPatientTicketRoutes(app: FastifyInstance) {
 		permission: "patients.write",
 		idempotency: "optional_header",
 		authOptions: PATIENT_CLINIC_AUTH_OPTIONS,
+		onHandlerError: (err, reply) => {
+			if (err instanceof PatientTaskAssigneeNotFoundError) {
+				reply.code(400).send({
+					error: "ValidationError",
+					message: err.message,
+				});
+				return true;
+			}
+			return false;
+		},
 		handler: async ({ organizationId: orgId, tx, req, reply }) => {
 		const patientId = readPatientRouteParam(req.params, "patientId");
 		if (!patientId || !PATIENT_ID_UUID_PATTERN.test(patientId.trim())) {
@@ -112,43 +122,25 @@ export function registerPatientTicketRoutes(app: FastifyInstance) {
 				: null;
 		const priority = body.priority ?? "normal";
 
-		try {
-			const {
-				createPatientTaskTicketInDb,
-			} = await import("../../db/patientTaskTicketsQuery.js");
-			const patient = await getPatientByIdFromDb(orgId, patientId.trim(), tx);
-			const created = patient
-				? await createPatientTaskTicketInDb(
-						orgId,
-						patientId.trim(),
-						{
-							title,
-							description,
-							assignedToId,
-							priority,
-						},
-						tx,
-					)
-				: null;
-			if (!created) return sendPatientNotFound(reply);
-			return reply.status(201).send(created);
-		} catch (e) {
-			if (e instanceof PatientTaskAssigneeNotFoundError) {
-				return reply.code(400).send({
-					error: "ValidationError",
-					message: e.message,
-				});
-			}
-			req.log.error(
-				{ err: e },
-				"[Patients] Ошибка создания задачи по пациенту",
-			);
-			return reply.code(500).send({
-				error: "PatientTaskTicketCreateFailed",
-				message:
-					"Не удалось создать задачу. Она могла не сохраниться — обновите список перед повторным вводом.",
-			});
-		}
+		const {
+			createPatientTaskTicketInDb,
+		} = await import("../../db/patientTaskTicketsQuery.js");
+		const patient = await getPatientByIdFromDb(orgId, patientId.trim(), tx);
+		const created = patient
+			? await createPatientTaskTicketInDb(
+					orgId,
+					patientId.trim(),
+					{
+						title,
+						description,
+						assignedToId,
+						priority,
+					},
+					tx,
+				)
+			: null;
+		if (!created) return sendPatientNotFound(reply);
+		return reply.status(201).send(created);
 		},
 	});
 
@@ -195,36 +187,24 @@ export function registerPatientTicketRoutes(app: FastifyInstance) {
 				});
 			}
 
-			try {
-				const { setPatientTaskTicketStatusInDb } = await import(
-					"../../db/patientTaskTicketsQuery.js"
-				);
-				const updated = await setPatientTaskTicketStatusInDb(
-					orgId,
-					patientId.trim(),
-					ticketId.trim(),
-					status,
-					tx,
-				);
-				if (!updated) {
-					return reply.code(404).send({
-						error: "PatientTaskTicketNotFound",
-						message:
-							"Задача не найдена в этой карте — возможно, её удалил кто-то другой. Обновите список.",
-					});
-				}
-				return reply.status(200).send(updated);
-			} catch (e) {
-				req.log.error(
-					{ err: e },
-					"[Patients] Ошибка смены состояния задачи по пациенту",
-				);
-				return reply.code(500).send({
-					error: "PatientTaskTicketUpdateFailed",
+			const { setPatientTaskTicketStatusInDb } = await import(
+				"../../db/patientTaskTicketsQuery.js"
+			);
+			const updated = await setPatientTaskTicketStatusInDb(
+				orgId,
+				patientId.trim(),
+				ticketId.trim(),
+				status,
+				tx,
+			);
+			if (!updated) {
+				return reply.code(404).send({
+					error: "PatientTaskTicketNotFound",
 					message:
-						"Не удалось изменить состояние задачи. Показанная отметка может не совпадать с сохранённой — обновите список.",
+						"Задача не найдена в этой карте — возможно, её удалил кто-то другой. Обновите список.",
 				});
 			}
+			return reply.status(200).send(updated);
 		},
 	});
 
@@ -246,35 +226,23 @@ export function registerPatientTicketRoutes(app: FastifyInstance) {
 				return sendPatientRouteValidationError(reply);
 			}
 
-			try {
-				const { deletePatientTaskTicketFromDb } = await import(
-					"../../db/patientTaskTicketsQuery.js"
-				);
-				const removed = await deletePatientTaskTicketFromDb(
-					orgId,
-					patientId.trim(),
-					ticketId.trim(),
-					tx,
-				);
-				if (!removed) {
-					return reply.code(404).send({
-						error: "PatientTaskTicketNotFound",
-						message:
-							"Задача не найдена в этой карте — возможно, её уже удалили. Обновите список.",
-					});
-				}
-				return reply.status(200).send({ success: true });
-			} catch (e) {
-				req.log.error(
-					{ err: e },
-					"[Patients] Ошибка удаления задачи по пациенту",
-				);
-				return reply.code(500).send({
-					error: "PatientTaskTicketDeleteFailed",
+			const { deletePatientTaskTicketFromDb } = await import(
+				"../../db/patientTaskTicketsQuery.js"
+			);
+			const removed = await deletePatientTaskTicketFromDb(
+				orgId,
+				patientId.trim(),
+				ticketId.trim(),
+				tx,
+			);
+			if (!removed) {
+				return reply.code(404).send({
+					error: "PatientTaskTicketNotFound",
 					message:
-						"Не удалось удалить задачу. Она осталась в карте — повторите попытку.",
+						"Задача не найдена в этой карте — возможно, её уже удалили. Обновите список.",
 				});
 			}
+			return reply.status(200).send({ success: true });
 		},
 	});
 }

@@ -10,7 +10,8 @@ import {
 	defineTenantMutation,
 	defineTenantQuery,
 } from "../../core/routeFactories.js";
-import type { TenantDb } from "../../db/rls.js";
+import { getPgErrorCode } from "../../db/resilientTransaction.js";
+import { withTenantReadCtx, type TenantDb } from "../../db/rls.js";
 import { organizations } from "../../db/schema.js";
 import { fetchPatientFieldRequirementsFromDb } from "../marketingModules/marketingCampaignCrudHandlers.js";
 import {
@@ -116,6 +117,81 @@ export function parsePatientsListLimitQuery(rawValue: unknown):
 		ok: false,
 		message: "Параметр limit должен быть целым положительным числом.",
 	};
+}
+
+interface PatientCreateErrorContext {
+	readonly orgId: string;
+	readonly inputWithSnils: PatientDuplicateInput;
+	readonly request: FastifyRequest;
+}
+
+const patientCreateCtxByReply = new WeakMap<FastifyReply, PatientCreateErrorContext>();
+
+async function handlePatientCreateError(
+	err: unknown,
+	reply: FastifyReply,
+): Promise<boolean> {
+	const ctx = patientCreateCtxByReply.get(reply);
+	patientCreateCtxByReply.delete(reply);
+
+	const code = getPgErrorCode(err) ?? "";
+	const errMsg = err instanceof Error ? err.message : String(err ?? "");
+	const isUniqueViolation =
+		code === "23505" ||
+		errMsg.includes("unique constraint") ||
+		errMsg.includes("duplicate key value");
+
+	if (ctx) {
+		ctx.request.log.error({ err }, "[Patients] Create error");
+	}
+	if (!isUniqueViolation) {
+		return false;
+	}
+
+	if (ctx) {
+		try {
+			const candidatePatients = await withTenantReadCtx(ctx.orgId, (readTx) =>
+				queryPatientDuplicateCandidates(ctx.orgId, ctx.inputWithSnils, readTx),
+			);
+			const duplicate = findPatientDuplicate(
+				candidatePatients,
+				ctx.inputWithSnils,
+				undefined,
+				{ requireDistinguishingData: false },
+			);
+			if (duplicate) {
+				sendPatientDuplicate(reply, duplicate);
+				return true;
+			}
+		} catch (subErr) {
+			ctx.request.log.error(
+				{ err: subErr },
+				"[Patients] Error looking up duplicate on 23505 after rollback",
+			);
+		}
+	}
+
+	reply.code(409).send({
+		error: "PatientDuplicateError",
+		message:
+			"Пациент с таким номером телефона или данными уже существует в базе данных клиники.",
+	});
+	return true;
+}
+
+function handlePatientUpdateError(err: unknown, reply: FastifyReply): boolean {
+	const msg = err instanceof Error ? err.message : "";
+	if (
+		msg.includes("семейная группа не найдена") ||
+		msg.includes("уже состоит в другой семейной группе")
+	) {
+		reply.code(400).send({
+			error: "PatientValidationError",
+			message: msg,
+		});
+		return true;
+	}
+	return false;
 }
 
 export function registerPatientCrudRoutes(app: FastifyInstance) {
@@ -517,6 +593,7 @@ export function registerPatientCrudRoutes(app: FastifyInstance) {
 		permission: "patients.write",
 		idempotency: "optional_header",
 		authOptions: PATIENT_CLINIC_AUTH_OPTIONS,
+		onHandlerError: handlePatientCreateError,
 		handler: async ({ organizationId: orgId, tx, req: request, reply }) => {
 		const input = parsePatientPayload(createPatientSchema, request.body);
 		if (!input) {
@@ -604,72 +681,30 @@ export function registerPatientCrudRoutes(app: FastifyInstance) {
 			...input,
 			snils: input.snils ?? input.administrativeProfile?.snils ?? null,
 		};
-		try {
-			const allowDuplicate = input.allowDuplicate === true;
-			const safeResult = await createPatientSafeInDb(
-				orgId,
-				inputWithSnils,
-				(patients, inp) => {
-					return findPatientDuplicate(patients, inp, undefined, {
-						requireDistinguishingData: true,
-					});
-				},
-				{ allowDuplicate },
-				tx,
-			);
-
-			if (safeResult.type === "duplicate") {
-				const dup = safeResult.duplicate;
-				if (dup?.isNameOnlyDuplicate) {
-					return sendPatientNameOnlyDuplicate(reply, dup.candidate);
-				}
-				return sendPatientDuplicate(reply, dup ?? undefined);
-			}
-
-			return reply.code(201).send(patientSchema.parse(safeResult.patient));
-		} catch (e: unknown) {
-			request.log.error({ err: e }, "[Patients] Create error");
-			const errObj = typeof e === "object" && e !== null ? e : null;
-			const errCauseRaw = errObj ? Reflect.get(errObj, "cause") : null;
-			const errCause = typeof errCauseRaw === "object" && errCauseRaw !== null ? errCauseRaw : null;
-			const code = String((errObj ? Reflect.get(errObj, "code") : undefined) ?? "");
-			const causeCode = String((errCause ? Reflect.get(errCause, "code") : undefined) ?? "");
-			const errMsg = e instanceof Error ? e.message : String(e ?? "");
-			const isUniqueViolation =
-				code === "23505" ||
-				causeCode === "23505" ||
-				errMsg.includes("unique constraint") ||
-				errMsg.includes("duplicate key value");
-
-			if (isUniqueViolation) {
-				try {
-					const candidatePatients = await queryPatientDuplicateCandidates(
-						orgId,
-						inputWithSnils,
-						tx,
-					);
-					const duplicate = findPatientDuplicate(candidatePatients, inputWithSnils, undefined, {
-						requireDistinguishingData: false,
-					});
-					if (duplicate) {
-						return sendPatientDuplicate(reply, duplicate);
-					}
-				} catch (subErr) {
-					request.log.error({ err: subErr }, "[Patients] Error looking up duplicate on 23505");
-				}
-				return reply.code(409).send({
-					error: "PatientDuplicateError",
-					message:
-						"Пациент с таким номером телефона или данными уже существует в базе данных клиники.",
+		const allowDuplicate = input.allowDuplicate === true;
+		patientCreateCtxByReply.set(reply, { orgId, inputWithSnils, request });
+		const safeResult = await createPatientSafeInDb(
+			orgId,
+			inputWithSnils,
+			(patients, inp) => {
+				return findPatientDuplicate(patients, inp, undefined, {
+					requireDistinguishingData: true,
 				});
-			}
+			},
+			{ allowDuplicate },
+			tx,
+		);
+		patientCreateCtxByReply.delete(reply);
 
-			return reply.code(500).send({
-				error: "DatabaseError",
-				message:
-					"Сервер клиники не подтвердил запись — пациент мог не сохраниться. Найдите его в списке перед повторным созданием, иначе на одного человека появятся две карты.",
-			});
+		if (safeResult.type === "duplicate") {
+			const dup = safeResult.duplicate;
+			if (dup?.isNameOnlyDuplicate) {
+				return sendPatientNameOnlyDuplicate(reply, dup.candidate);
+			}
+			return sendPatientDuplicate(reply, dup ?? undefined);
 		}
+
+		return reply.code(201).send(patientSchema.parse(safeResult.patient));
 		},
 	});
 
@@ -732,151 +767,131 @@ export function registerPatientCrudRoutes(app: FastifyInstance) {
 			});
 		}
 
-		try {
-			const inputWithSnils: PatientDuplicateInput = {
-				fullName: input.fullName,
-				birthDate: input.birthDate,
-				phone: input.phone,
-				snils: input.snils ?? input.administrativeProfile?.snils ?? null,
-				administrativeProfile:
-					input.administrativeProfile && typeof input.administrativeProfile === "object"
-						? input.administrativeProfile
-						: null,
-			};
+		const inputWithSnils: PatientDuplicateInput = {
+			fullName: input.fullName,
+			birthDate: input.birthDate,
+			phone: input.phone,
+			snils: input.snils ?? input.administrativeProfile?.snils ?? null,
+			administrativeProfile:
+				input.administrativeProfile && typeof input.administrativeProfile === "object"
+					? input.administrativeProfile
+					: null,
+		};
 
-			const phoneDigits = (input.phone ?? "").replace(/\D/g, "");
-				const phoneKey = phoneDigits.length >= 10 ? phoneDigits.slice(-10) : "";
-				const snilsDigits = String(inputWithSnils.snils ?? "").replace(/\D/g, "");
-				const normalizedName = canonicalizeHomoglyphs(input.fullName ?? "")
-					.toLowerCase()
-					.replace(/ё/g, "е")
-					.replace(/-/g, " ")
-					.replace(/[^\p{L}\s]/gu, "")
-					.split(/\s+/)
-					.filter(Boolean)
-					.sort()
-					.join(" ");
+		const phoneDigits = (input.phone ?? "").replace(/\D/g, "");
+		const phoneKey = phoneDigits.length >= 10 ? phoneDigits.slice(-10) : "";
+		const snilsDigits = String(inputWithSnils.snils ?? "").replace(/\D/g, "");
+		const normalizedName = canonicalizeHomoglyphs(input.fullName ?? "")
+			.toLowerCase()
+			.replace(/ё/g, "е")
+			.replace(/-/g, " ")
+			.replace(/[^\p{L}\s]/gu, "")
+			.split(/\s+/)
+			.filter(Boolean)
+			.sort()
+			.join(" ");
 
-				// Гранулярная блокировка в том же порядке (phone -> snils -> name -> patientId),
-				// что и в createPatientSafeInDb: исключает org-wide lock и AB-BA дедлоки.
-				if (phoneKey) {
-					await tx.execute(
-						sql`SELECT pg_advisory_xact_lock(hashtext(concat_ws(':', ${orgId}::text, 'phone', ${phoneKey}::text)))`,
-					);
-				}
-				if (snilsDigits.length >= 11) {
-					await tx.execute(
-						sql`SELECT pg_advisory_xact_lock(hashtext(concat_ws(':', ${orgId}::text, 'snils', ${snilsDigits}::text)))`,
-					);
-				}
-				if (normalizedName) {
-					await tx.execute(
-						sql`SELECT pg_advisory_xact_lock(hashtext(concat_ws(':', ${orgId}::text, 'name', ${normalizedName}::text)))`,
-					);
-				}
-				await tx.execute(
-					sql`SELECT pg_advisory_xact_lock(hashtext(concat_ws(':', ${orgId}::text, 'patient', ${targetPatientId}::text)))`,
-				);
+		// Гранулярная блокировка в том же порядке (phone -> snils -> name -> patientId),
+		// что и в createPatientSafeInDb: исключает org-wide lock и AB-BA дедлоки.
+		if (phoneKey) {
+			await tx.execute(
+				sql`SELECT pg_advisory_xact_lock(hashtext(concat_ws(':', ${orgId}::text, 'phone', ${phoneKey}::text)))`,
+			);
+		}
+		if (snilsDigits.length >= 11) {
+			await tx.execute(
+				sql`SELECT pg_advisory_xact_lock(hashtext(concat_ws(':', ${orgId}::text, 'snils', ${snilsDigits}::text)))`,
+			);
+		}
+		if (normalizedName) {
+			await tx.execute(
+				sql`SELECT pg_advisory_xact_lock(hashtext(concat_ws(':', ${orgId}::text, 'name', ${normalizedName}::text)))`,
+			);
+		}
+		await tx.execute(
+			sql`SELECT pg_advisory_xact_lock(hashtext(concat_ws(':', ${orgId}::text, 'patient', ${targetPatientId}::text)))`,
+		);
 
-			let txResult:
-				| { kind: "conflict"; serverEntity: ReturnType<typeof patientSchema.parse>; serverUpdatedAt: string }
-				| { kind: "duplicate"; duplicate: PatientDuplicateResult }
-				| { kind: "not_found" }
-				| { kind: "ok"; patient: NonNullable<Awaited<ReturnType<typeof updatePatientInDb>>> };
+		let txResult:
+			| { kind: "conflict"; serverEntity: ReturnType<typeof patientSchema.parse>; serverUpdatedAt: string }
+			| { kind: "duplicate"; duplicate: PatientDuplicateResult }
+			| { kind: "not_found" }
+			| { kind: "ok"; patient: NonNullable<Awaited<ReturnType<typeof updatePatientInDb>>> };
 
-			if (expectedUpdatedAtMs !== null) {
-				const currentPatient = await getPatientByIdFromDb(
-					orgId,
-					targetPatientId,
-					tx,
-				);
-				if (!currentPatient) {
-					txResult = { kind: "not_found" };
+		if (expectedUpdatedAtMs !== null) {
+			const currentPatient = await getPatientByIdFromDb(
+				orgId,
+				targetPatientId,
+				tx,
+			);
+			if (!currentPatient) {
+				txResult = { kind: "not_found" };
+			} else {
+				const currentMs = Date.parse(currentPatient.updatedAt);
+				if (Number.isFinite(currentMs) && currentMs !== expectedUpdatedAtMs) {
+					txResult = {
+						kind: "conflict",
+						serverEntity: patientSchema.parse(currentPatient),
+						serverUpdatedAt: currentPatient.updatedAt,
+					};
 				} else {
-					const currentMs = Date.parse(currentPatient.updatedAt);
-					if (Number.isFinite(currentMs) && currentMs !== expectedUpdatedAtMs) {
-						txResult = {
-							kind: "conflict",
-							serverEntity: patientSchema.parse(currentPatient),
-							serverUpdatedAt: currentPatient.updatedAt,
-						};
+					const candidatePatients = await queryPatientDuplicateCandidates(
+						orgId,
+						inputWithSnils,
+						tx,
+						targetPatientId,
+					);
+					const duplicate = findPatientDuplicate(
+						candidatePatients,
+						inputWithSnils,
+						targetPatientId,
+					);
+					if (duplicate) {
+						txResult = { kind: "duplicate", duplicate };
 					} else {
-						const candidatePatients = await queryPatientDuplicateCandidates(
-							orgId,
-							inputWithSnils,
-							tx,
-							targetPatientId,
-						);
-						const duplicate = findPatientDuplicate(
-							candidatePatients,
-							inputWithSnils,
-							targetPatientId,
-						);
-						if (duplicate) {
-							txResult = { kind: "duplicate", duplicate };
-						} else {
-							const patient = await updatePatientInDb(orgId, targetPatientId, input, tx);
-							txResult = patient ? { kind: "ok", patient } : { kind: "not_found" };
-						}
+						const patient = await updatePatientInDb(orgId, targetPatientId, input, tx);
+						txResult = patient ? { kind: "ok", patient } : { kind: "not_found" };
 					}
 				}
+			}
+		} else {
+			const candidatePatients = await queryPatientDuplicateCandidates(
+				orgId,
+				inputWithSnils,
+				tx,
+				targetPatientId,
+			);
+			const duplicate = findPatientDuplicate(
+				candidatePatients,
+				inputWithSnils,
+				targetPatientId,
+			);
+			if (duplicate) {
+				txResult = { kind: "duplicate", duplicate };
 			} else {
-				const candidatePatients = await queryPatientDuplicateCandidates(
-					orgId,
-					inputWithSnils,
-					tx,
-					targetPatientId,
-				);
-				const duplicate = findPatientDuplicate(
-					candidatePatients,
-					inputWithSnils,
-					targetPatientId,
-				);
-				if (duplicate) {
-					txResult = { kind: "duplicate", duplicate };
-				} else {
-					const patient = await updatePatientInDb(orgId, targetPatientId, input, tx);
-					txResult = patient ? { kind: "ok", patient } : { kind: "not_found" };
-				}
+				const patient = await updatePatientInDb(orgId, targetPatientId, input, tx);
+				txResult = patient ? { kind: "ok", patient } : { kind: "not_found" };
 			}
+		}
 
-			if (txResult.kind === "conflict") {
-				return reply.code(409).send({
-					ok: false,
-					code: "CONFLICT",
-					error: "CONFLICT",
-					message:
-						"Карточка пациента была изменена другим пользователем. Обновите данные перед сохранением.",
-					serverEntity: txResult.serverEntity,
-					serverUpdatedAt: txResult.serverUpdatedAt,
-				});
-			}
-			if (txResult.kind === "duplicate") {
-				return sendPatientDuplicate(reply, txResult.duplicate);
-			}
-			if (txResult.kind === "not_found") {
-				return sendPatientNotFound(reply);
-			}
-			return patientSchema.parse(txResult.patient);
-		} catch (e) {
-			const msg = e instanceof Error ? e.message : "";
-			if (
-				msg.includes("семейная группа не найдена") ||
-				msg.includes("уже состоит в другой семейной группе")
-			) {
-				return reply.code(400).send({
-					error: "PatientValidationError",
-					message: msg,
-				});
-			}
-
-			request.log.error({ err: e }, "[Patients] Ошибка обновления пациента");
-			return reply.code(500).send({
-				error: "PatientUpdateFailed",
+		if (txResult.kind === "conflict") {
+			return reply.code(409).send({
+				ok: false,
+				code: "CONFLICT",
+				error: "CONFLICT",
 				message:
-					"Не удалось сохранить изменения. Данные могли быть записаны — обновите карточку перед повторным вводом.",
+					"Карточка пациента была изменена другим пользователем. Обновите данные перед сохранением.",
+				serverEntity: txResult.serverEntity,
+				serverUpdatedAt: txResult.serverUpdatedAt,
 			});
 		}
+		if (txResult.kind === "duplicate") {
+			return sendPatientDuplicate(reply, txResult.duplicate);
+		}
+		if (txResult.kind === "not_found") {
+			return sendPatientNotFound(reply);
+		}
+		return patientSchema.parse(txResult.patient);
 	};
 
 	defineTenantMutation(app, {
@@ -885,6 +900,7 @@ export function registerPatientCrudRoutes(app: FastifyInstance) {
 		permission: "patients.write",
 		idempotency: "optional_header",
 		authOptions: PATIENT_CLINIC_AUTH_OPTIONS,
+		onHandlerError: handlePatientUpdateError,
 		handler: async ({ organizationId: orgId, tx, req, reply }) =>
 			handlePatientUpdate({ organizationId: orgId ?? "", tx, request: req, reply }),
 	});
@@ -895,6 +911,7 @@ export function registerPatientCrudRoutes(app: FastifyInstance) {
 		permission: "patients.write",
 		idempotency: "optional_header",
 		authOptions: PATIENT_CLINIC_AUTH_OPTIONS,
+		onHandlerError: handlePatientUpdateError,
 		handler: async ({ organizationId: orgId, tx, req, reply }) =>
 			handlePatientUpdate({ organizationId: orgId ?? "", tx, request: req, reply }),
 	});

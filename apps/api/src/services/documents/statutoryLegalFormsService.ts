@@ -570,6 +570,14 @@ export async function listCountryFiscalCodesInTx(
 		.limit(safeLimit);
 }
 
+export class FiscalCodeValidationError extends Error {
+	public readonly statusCode = 422;
+	constructor(message: string) {
+		super(message);
+		this.name = "FiscalCodeValidationError";
+	}
+}
+
 export async function upsertCountryFiscalCodeInTx(
 	tx: TenantDb,
 	organizationId: string,
@@ -580,7 +588,7 @@ export async function upsertCountryFiscalCodeInTx(
 	if (profile.requiresIkpu) {
 		const ikpuCheck = validateUzIkpu(cleanFiscalCode);
 		if (!ikpuCheck.valid) {
-			throw new Error(
+			throw new FiscalCodeValidationError(
 				ikpuCheck.reason ||
 					"Для Узбекистана требуется валидный 17-значный код ИКПУ (MXIK).",
 			);

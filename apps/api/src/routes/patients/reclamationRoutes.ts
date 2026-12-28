@@ -156,57 +156,48 @@ export function registerPatientReclamationRoutes(app: FastifyInstance) {
 					? body.defectType.trim().slice(0, 64)
 					: null;
 
-			try {
-				const { createPatientReclamationInDb } = await import(
-					"../../db/patientReclamationsQuery.js"
-				);
-				const patient = await getPatientByIdFromDb(orgId, patientId.trim(), tx);
-				if (!patient) {
-					return sendPatientNotFound(reply);
-				}
-
-				let effectiveDetails = details;
-				if (!warrantyCertificateId && certificateNumber) {
-					const [matchedCert] = await tx
-						.select({ id: warrantyCertificates.id })
-						.from(warrantyCertificates)
-						.where(
-							and(
-								eq(warrantyCertificates.organizationId, orgId),
-								eq(warrantyCertificates.patientId, patientId.trim()),
-								eq(warrantyCertificates.certificateNumber, certificateNumber),
-							),
-						)
-						.limit(1);
-					if (matchedCert?.id) {
-						warrantyCertificateId = matchedCert.id;
-					} else if (!effectiveDetails.includes(certificateNumber)) {
-						effectiveDetails = `${effectiveDetails} [Паспорт: ${certificateNumber}]`;
-					}
-				}
-
-				const created = await createPatientReclamationInDb(
-					orgId,
-					patientId.trim(),
-					{
-						complicationDetails: effectiveDetails,
-						proposedAction,
-						doctorId,
-						toothNumber,
-						warrantyCertificateId,
-						defectType,
-					},
-					tx,
-				);
-				return reply.status(201).send(created);
-			} catch (e: unknown) {
-				req.log.error({ err: e }, "[Patients] Ошибка фиксации рекламации");
-				return reply.code(500).send({
-					error: "PatientReclamationCreateFailed",
-					message:
-						"Не удалось зафиксировать рекламацию. Запись могла не сохраниться — откройте журнал и проверьте перед повторным вводом.",
-				});
+			const { createPatientReclamationInDb } = await import(
+				"../../db/patientReclamationsQuery.js"
+			);
+			const patient = await getPatientByIdFromDb(orgId, patientId.trim(), tx);
+			if (!patient) {
+				return sendPatientNotFound(reply);
 			}
+
+			let effectiveDetails = details;
+			if (!warrantyCertificateId && certificateNumber) {
+				const [matchedCert] = await tx
+					.select({ id: warrantyCertificates.id })
+					.from(warrantyCertificates)
+					.where(
+						and(
+							eq(warrantyCertificates.organizationId, orgId),
+							eq(warrantyCertificates.patientId, patientId.trim()),
+							eq(warrantyCertificates.certificateNumber, certificateNumber),
+						),
+					)
+					.limit(1);
+				if (matchedCert?.id) {
+					warrantyCertificateId = matchedCert.id;
+				} else if (!effectiveDetails.includes(certificateNumber)) {
+					effectiveDetails = `${effectiveDetails} [Паспорт: ${certificateNumber}]`;
+				}
+			}
+
+			const created = await createPatientReclamationInDb(
+				orgId,
+				patientId.trim(),
+				{
+					complicationDetails: effectiveDetails,
+					proposedAction,
+					doctorId,
+					toothNumber,
+					warrantyCertificateId,
+					defectType,
+				},
+				tx,
+			);
+			return reply.status(201).send(created);
 		},
 	});
 
@@ -253,36 +244,24 @@ export function registerPatientReclamationRoutes(app: FastifyInstance) {
 				});
 			}
 
-			try {
-				const { setPatientReclamationStatusInDb } = await import(
-					"../../db/patientReclamationsQuery.js"
-				);
-				const updated = await setPatientReclamationStatusInDb(
-					orgId,
-					patientId.trim(),
-					reclamationId.trim(),
-					status,
-					tx,
-				);
-				if (!updated) {
-					return reply.code(404).send({
-						error: "PatientReclamationNotFound",
-						message:
-							"Запись об инциденте не найдена в этой карте — возможно, её удалил кто-то другой. Обновите журнал.",
-					});
-				}
-				return reply.status(200).send(updated);
-			} catch (e: unknown) {
-				req.log.error(
-					{ err: e },
-					"[Patients] Ошибка смены состояния рекламации",
-				);
-				return reply.code(500).send({
-					error: "PatientReclamationUpdateFailed",
+			const { setPatientReclamationStatusInDb } = await import(
+				"../../db/patientReclamationsQuery.js"
+			);
+			const updated = await setPatientReclamationStatusInDb(
+				orgId,
+				patientId.trim(),
+				reclamationId.trim(),
+				status,
+				tx,
+			);
+			if (!updated) {
+				return reply.code(404).send({
+					error: "PatientReclamationNotFound",
 					message:
-						"Не удалось изменить состояние инцидента. Показанное значение может не совпадать с сохранённым — обновите журнал.",
+						"Запись об инциденте не найдена в этой карте — возможно, её удалил кто-то другой. Обновите журнал.",
 				});
 			}
+			return reply.status(200).send(updated);
 		},
 	});
 
@@ -304,32 +283,23 @@ export function registerPatientReclamationRoutes(app: FastifyInstance) {
 				return sendPatientRouteValidationError(reply);
 			}
 
-			try {
-				const { deletePatientReclamationFromDb } = await import(
-					"../../db/patientReclamationsQuery.js"
-				);
-				const removed = await deletePatientReclamationFromDb(
-					orgId,
-					patientId.trim(),
-					reclamationId.trim(),
-					tx,
-				);
-				if (!removed) {
-					return reply.code(404).send({
-						error: "PatientReclamationNotFound",
-						message:
-							"Запись об инциденте не найдена в этой карте — возможно, её уже удалили. Обновите журнал.",
-					});
-				}
-				return reply.status(200).send({ success: true });
-			} catch (e: unknown) {
-				req.log.error({ err: e }, "[Patients] Ошибка удаления рекламации");
-				return reply.code(500).send({
-					error: "PatientReclamationDeleteFailed",
+			const { deletePatientReclamationFromDb } = await import(
+				"../../db/patientReclamationsQuery.js"
+			);
+			const removed = await deletePatientReclamationFromDb(
+				orgId,
+				patientId.trim(),
+				reclamationId.trim(),
+				tx,
+			);
+			if (!removed) {
+				return reply.code(404).send({
+					error: "PatientReclamationNotFound",
 					message:
-						"Не удалось удалить запись об инциденте. Она осталась в карте — повторите попытку.",
+						"Запись об инциденте не найдена в этой карте — возможно, её уже удалили. Обновите журнал.",
 				});
 			}
+			return reply.status(200).send({ success: true });
 		},
 	});
 }

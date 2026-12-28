@@ -142,41 +142,33 @@ export async function registerClinicalProtocolRoutes(app: FastifyInstance) {
 		authOptions: CLINICAL_PROTOCOL_AUTH,
 		idempotency: "required_header",
 		handler: async ({ principal, organizationId: orgId, tx, request, reply }) => {
-			try {
-				const staffRole = principal?.role ?? resolveClinicalStaffRole(request);
-				const evalAccess = evaluateClinicalAccess(staffRole, {
-					clinicalRole: principal?.clinicalRole ?? null,
-					canSignMedicalRecords: principal?.canSignMedicalRecords ?? false,
-					isMedicalWorker: principal?.isMedicalWorker,
-				});
-				if (!evalAccess.hasClinicalAccess) {
-					return reply.code(403).send({
-						error: "PermissionDenied",
-						permission: "clinical.rules.write",
-						role: staffRole,
-						message:
-							"Управление клиническими правилами ограничено 152-ФЗ и 323-ФЗ: требуются права клинического персонала.",
-					});
-				}
-				const input = parseClinicalPayload(
-					createClinicalRuleSchema,
-					request.body,
-				);
-				if (!input) {
-					return reply.code(400).send({
-						error: "ClinicalRuleValidationError",
-						message: clinicalRuleMutationValidationMessage,
-					});
-				}
-				const created = await createClinicalRuleInDb(orgId, input, tx);
-				return reply.send(clinicalRuleSchema.parse(created));
-			} catch (error: unknown) {
-				request.log.error({ err: safeLogError(error) }, "Raw DB error sanitized");
-				return reply.status(500).send({
-					error: "InternalServerError",
-					message: "Внутренняя ошибка сервера при создании клинического правила.",
+			const staffRole = principal?.role ?? resolveClinicalStaffRole(request);
+			const evalAccess = evaluateClinicalAccess(staffRole, {
+				clinicalRole: principal?.clinicalRole ?? null,
+				canSignMedicalRecords: principal?.canSignMedicalRecords ?? false,
+				isMedicalWorker: principal?.isMedicalWorker,
+			});
+			if (!evalAccess.hasClinicalAccess) {
+				return reply.code(403).send({
+					error: "PermissionDenied",
+					permission: "clinical.rules.write",
+					role: staffRole,
+					message:
+						"Управление клиническими правилами ограничено 152-ФЗ и 323-ФЗ: требуются права клинического персонала.",
 				});
 			}
+			const input = parseClinicalPayload(
+				createClinicalRuleSchema,
+				request.body,
+			);
+			if (!input) {
+				return reply.code(400).send({
+					error: "ClinicalRuleValidationError",
+					message: clinicalRuleMutationValidationMessage,
+				});
+			}
+			const created = await createClinicalRuleInDb(orgId, input, tx);
+			return reply.send(clinicalRuleSchema.parse(created));
 		},
 	});
 
@@ -186,65 +178,61 @@ export async function registerClinicalProtocolRoutes(app: FastifyInstance) {
 		permission: "clinical.write",
 		authOptions: CLINICAL_PROTOCOL_AUTH,
 		idempotency: "required_header",
+		onHandlerError: (err, reply) => {
+			if (err instanceof ClinicalRuleNotFoundError) {
+				reply.code(404).send({
+					error: "ClinicalRuleNotFound",
+					message: "Правило не найдено.",
+				});
+				return true;
+			}
+			return false;
+		},
 		handler: async ({ principal, organizationId: orgId, tx, request, reply }) => {
-			try {
-				const staffRole = principal?.role ?? resolveClinicalStaffRole(request);
-				const evalAccess = evaluateClinicalAccess(staffRole, {
-					clinicalRole: principal?.clinicalRole ?? null,
-					canSignMedicalRecords: principal?.canSignMedicalRecords ?? false,
-					isMedicalWorker: principal?.isMedicalWorker,
-				});
-				if (!evalAccess.hasClinicalAccess) {
-					return reply.code(403).send({
-						error: "PermissionDenied",
-						permission: "clinical.rules.write",
-						role: staffRole,
-						message:
-							"Управление клиническими правилами ограничено 152-ФЗ и 323-ФЗ: требуются права клинического персонала.",
-					});
-				}
-
-				const rawParams = request.params;
-				const ruleId =
-					rawParams &&
-					typeof rawParams === "object" &&
-					"ruleId" in rawParams &&
-					typeof rawParams.ruleId === "string"
-						? rawParams.ruleId
-						: "";
-				if (!ruleId || !UUID_PATTERN.test(ruleId)) {
-					return reply.code(400).send({
-						error: "ClinicalRuleValidationError",
-						message: "Ошибка валидации: ruleId должен быть UUID.",
-					});
-				}
-				const body =
-					request.body && typeof request.body === "object" ? request.body : {};
-				const input = parseClinicalPayload(updateClinicalRuleSchema, {
-					...body,
-					id: ruleId,
-				});
-				if (!input) {
-					return reply.code(400).send({
-						error: "ClinicalRuleValidationError",
-						message: clinicalRuleMutationValidationMessage,
-					});
-				}
-				const updated = await updateClinicalRuleInDb(orgId, input, tx);
-				return reply.send(clinicalRuleSchema.parse(updated));
-			} catch (error: unknown) {
-				if (error instanceof ClinicalRuleNotFoundError) {
-					return reply.code(404).send({
-						error: "ClinicalRuleNotFound",
-						message: "Правило не найдено.",
-					});
-				}
-				request.log.error({ err: safeLogError(error) }, "Raw DB error sanitized");
-				return reply.status(500).send({
-					error: "InternalServerError",
-					message: "Внутренняя ошибка сервера при обновлении клинического правила.",
+			const staffRole = principal?.role ?? resolveClinicalStaffRole(request);
+			const evalAccess = evaluateClinicalAccess(staffRole, {
+				clinicalRole: principal?.clinicalRole ?? null,
+				canSignMedicalRecords: principal?.canSignMedicalRecords ?? false,
+				isMedicalWorker: principal?.isMedicalWorker,
+			});
+			if (!evalAccess.hasClinicalAccess) {
+				return reply.code(403).send({
+					error: "PermissionDenied",
+					permission: "clinical.rules.write",
+					role: staffRole,
+					message:
+						"Управление клиническими правилами ограничено 152-ФЗ и 323-ФЗ: требуются права клинического персонала.",
 				});
 			}
+
+			const rawParams = request.params;
+			const ruleId =
+				rawParams &&
+				typeof rawParams === "object" &&
+				"ruleId" in rawParams &&
+				typeof rawParams.ruleId === "string"
+					? rawParams.ruleId
+					: "";
+			if (!ruleId || !UUID_PATTERN.test(ruleId)) {
+				return reply.code(400).send({
+					error: "ClinicalRuleValidationError",
+					message: "Ошибка валидации: ruleId должен быть UUID.",
+				});
+			}
+			const body =
+				request.body && typeof request.body === "object" ? request.body : {};
+			const input = parseClinicalPayload(updateClinicalRuleSchema, {
+				...body,
+				id: ruleId,
+			});
+			if (!input) {
+				return reply.code(400).send({
+					error: "ClinicalRuleValidationError",
+					message: clinicalRuleMutationValidationMessage,
+				});
+			}
+			const updated = await updateClinicalRuleInDb(orgId, input, tx);
+			return reply.send(clinicalRuleSchema.parse(updated));
 		},
 	});
 
@@ -255,53 +243,45 @@ export async function registerClinicalProtocolRoutes(app: FastifyInstance) {
 		authOptions: CLINICAL_PROTOCOL_AUTH,
 		idempotency: "required_header",
 		handler: async ({ principal, organizationId: orgId, tx, request, reply }) => {
-			try {
-				const rawParams = request.params;
-				const ruleId =
-					rawParams &&
-					typeof rawParams === "object" &&
-					"ruleId" in rawParams &&
-					typeof rawParams.ruleId === "string"
-						? rawParams.ruleId
-						: "";
-				if (!ruleId || !UUID_PATTERN.test(ruleId)) {
-					return reply.code(400).send({
-						error: "ClinicalRuleValidationError",
-						message: clinicalRuleMutationValidationMessage,
-					});
-				}
-
-				const staffRole = principal?.role ?? resolveClinicalStaffRole(request);
-				const evalAccess = evaluateClinicalAccess(staffRole, {
-					clinicalRole: principal?.clinicalRole ?? null,
-					canSignMedicalRecords: principal?.canSignMedicalRecords ?? false,
-					isMedicalWorker: principal?.isMedicalWorker,
-				});
-				if (!evalAccess.hasClinicalAccess) {
-					return reply.code(403).send({
-						error: "PermissionDenied",
-						permission: "clinical.rules.write",
-						role: staffRole,
-						message:
-							"Управление клиническими правилами ограничено 152-ФЗ и 323-ФЗ: требуются права клинического персонала.",
-					});
-				}
-
-				const deleted = await deleteClinicalRuleInDb(orgId, ruleId, tx);
-				if (!deleted) {
-					return reply.code(404).send({
-						error: "ClinicalRuleNotFound",
-						message: "Правило не найдено.",
-					});
-				}
-				return reply.code(200).send({ id: ruleId, deleted: true });
-			} catch (error: unknown) {
-				request.log.error({ err: safeLogError(error) }, "Raw DB error sanitized");
-				return reply.status(500).send({
-					error: "InternalServerError",
-					message: "Внутренняя ошибка сервера при удалении клинического правила.",
+			const rawParams = request.params;
+			const ruleId =
+				rawParams &&
+				typeof rawParams === "object" &&
+				"ruleId" in rawParams &&
+				typeof rawParams.ruleId === "string"
+					? rawParams.ruleId
+					: "";
+			if (!ruleId || !UUID_PATTERN.test(ruleId)) {
+				return reply.code(400).send({
+					error: "ClinicalRuleValidationError",
+					message: clinicalRuleMutationValidationMessage,
 				});
 			}
+
+			const staffRole = principal?.role ?? resolveClinicalStaffRole(request);
+			const evalAccess = evaluateClinicalAccess(staffRole, {
+				clinicalRole: principal?.clinicalRole ?? null,
+				canSignMedicalRecords: principal?.canSignMedicalRecords ?? false,
+				isMedicalWorker: principal?.isMedicalWorker,
+			});
+			if (!evalAccess.hasClinicalAccess) {
+				return reply.code(403).send({
+					error: "PermissionDenied",
+					permission: "clinical.rules.write",
+					role: staffRole,
+					message:
+						"Управление клиническими правилами ограничено 152-ФЗ и 323-ФЗ: требуются права клинического персонала.",
+				});
+			}
+
+			const deleted = await deleteClinicalRuleInDb(orgId, ruleId, tx);
+			if (!deleted) {
+				return reply.code(404).send({
+					error: "ClinicalRuleNotFound",
+					message: "Правило не найдено.",
+				});
+			}
+			return reply.code(200).send({ id: ruleId, deleted: true });
 		},
 	});
 

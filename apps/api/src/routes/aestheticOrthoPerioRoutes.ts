@@ -20,6 +20,7 @@ import {
 	defineTenantMutation,
 	defineTenantQuery,
 } from "../core/routeFactories.js";
+import { getPgErrorCode } from "../db/resilientTransaction.js";
 import { withTenantReadCtx, withTenantWriteCtx } from "../db/rls.js";
 import {
 	clinicMobileApps,
@@ -81,6 +82,31 @@ const inboxQuerySchema = z
 	})
 	.strict();
 
+function handleAestheticMutationError(err: unknown, reply: FastifyReply): boolean {
+	if (
+		err instanceof AestheticPerioServiceError &&
+		err.statusCode >= 400 &&
+		err.statusCode < 500
+	) {
+		reply.code(err.statusCode).send({
+			ok: false,
+			error: err.code,
+			message: err.message,
+		});
+		return true;
+	}
+	if (getPgErrorCode(err) === "23514") {
+		reply.code(422).send({
+			ok: false,
+			error: "CONSENT_152_1_GK_RF_REQUIRED_OR_REVOKED",
+			message:
+				"Операция отклонена ограничением целостности БД (проверьте согласие ст. 152.1 ГК РФ или параметры).",
+		});
+		return true;
+	}
+	return false;
+}
+
 function handleAestheticError(err: unknown, reply: FastifyReply) {
 	if (err instanceof AestheticPerioServiceError) {
 		return reply.code(err.statusCode).send({
@@ -89,9 +115,7 @@ function handleAestheticError(err: unknown, reply: FastifyReply) {
 			message: err.message,
 		});
 	}
-	const rawCode = typeof err === "object" && err !== null ? Reflect.get(err, "code") : undefined;
-	const pgCode = typeof rawCode === "string" ? rawCode : "";
-	if (pgCode === "23514") {
+	if (getPgErrorCode(err) === "23514") {
 		return reply.code(422).send({
 			ok: false,
 			error: "CONSENT_152_1_GK_RF_REQUIRED_OR_REVOKED",
@@ -160,19 +184,16 @@ export async function registerAestheticOrthoPerioRoutes(
 			idempotency: "optional_header",
 			paramsSchema: patientIdParamsSchema,
 			bodySchema: createOrUpdateDsdDesignSchema.omit({ patientId: true }).strict(),
+			onHandlerError: handleAestheticMutationError,
 			execute: async ({ organizationId, principal, tx, params, body, reply }) => {
 				if (!assertClinicalAccess(principal, reply, "clinical.aesthetic.write")) return;
-				try {
-					const saved = await upsertDsdDesign(
-						tx,
-						organizationId,
-						principal.userId ?? null,
-						{ ...body, patientId: params.patientId },
-					);
-					return reply.code(201).send({ ok: true, data: saved });
-				} catch (err) {
-					return handleAestheticError(err, reply);
-				}
+				const saved = await upsertDsdDesign(
+					tx,
+					organizationId,
+					principal.userId ?? null,
+					{ ...body, patientId: params.patientId },
+				);
+				return reply.code(201).send({ ok: true, data: saved });
 			},
 		});
 
@@ -183,20 +204,17 @@ export async function registerAestheticOrthoPerioRoutes(
 			idempotency: "optional_header",
 			paramsSchema: patientIdParamsSchema,
 			bodySchema: exportDsdToLabAndPlanSchema,
+			onHandlerError: handleAestheticMutationError,
 			execute: async ({ organizationId, principal, tx, params, body, reply }) => {
 				if (!assertClinicalAccess(principal, reply, "clinical.aesthetic.write")) return;
-				try {
-					const exported = await exportDsdDesignToLabAndPlan(
-						tx,
-						organizationId,
-						principal.userId ?? null,
-						params.patientId,
-						body,
-					);
-					return reply.code(201).send({ ok: true, data: exported });
-				} catch (err) {
-					return handleAestheticError(err, reply);
-				}
+				const exported = await exportDsdDesignToLabAndPlan(
+					tx,
+					organizationId,
+					principal.userId ?? null,
+					params.patientId,
+					body,
+				);
+				return reply.code(201).send({ ok: true, data: exported });
 			},
 		});
 	}
@@ -226,19 +244,16 @@ export async function registerAestheticOrthoPerioRoutes(
 		idempotency: "optional_header",
 		paramsSchema: patientIdParamsSchema,
 		bodySchema: saveCephAnalysisSchema.omit({ patientId: true }).strict(),
+		onHandlerError: handleAestheticMutationError,
 		execute: async ({ organizationId, principal, tx, params, body, reply }) => {
 			if (!assertClinicalAccess(principal, reply, "clinical.ortho.write")) return;
-			try {
-				const result = await saveCephAnalysis(
-					tx,
-					organizationId,
-					principal.userId ?? null,
-					{ ...body, patientId: params.patientId },
-				);
-				return reply.code(201).send({ ok: true, data: result });
-			} catch (err) {
-				return handleAestheticError(err, reply);
-			}
+			const result = await saveCephAnalysis(
+				tx,
+				organizationId,
+				principal.userId ?? null,
+				{ ...body, patientId: params.patientId },
+			);
+			return reply.code(201).send({ ok: true, data: result });
 		},
 	});
 
@@ -304,20 +319,17 @@ export async function registerAestheticOrthoPerioRoutes(
 		idempotency: "optional_header",
 		paramsSchema: patientIdParamsSchema,
 		bodySchema: createOrthoActivationSchema,
+		onHandlerError: handleAestheticMutationError,
 		execute: async ({ organizationId, principal, tx, params, body, reply }) => {
 			if (!assertClinicalAccess(principal, reply, "clinical.ortho.write")) return;
-			try {
-				const out = await createOrthoActivation(
-					tx,
-					organizationId,
-					principal.userId ?? null,
-					params.patientId,
-					body,
-				);
-				return reply.code(201).send({ ok: true, data: out });
-			} catch (err) {
-				return handleAestheticError(err, reply);
-			}
+			const out = await createOrthoActivation(
+				tx,
+				organizationId,
+				principal.userId ?? null,
+				params.patientId,
+				body,
+			);
+			return reply.code(201).send({ ok: true, data: out });
 		},
 	});
 
@@ -395,20 +407,17 @@ export async function registerAestheticOrthoPerioRoutes(
 		idempotency: "optional_header",
 		paramsSchema: patientIdParamsSchema,
 		bodySchema: createOrthoTimelapseSchema,
+		onHandlerError: handleAestheticMutationError,
 		execute: async ({ organizationId, principal, tx, params, body, reply }) => {
 			if (!assertClinicalAccess(principal, reply, "clinical.ortho.write")) return;
-			try {
-				const exported = await createOrthoTimelapseExport(
-					tx,
-					organizationId,
-					principal.userId ?? null,
-					params.patientId,
-					body,
-				);
-				return reply.code(201).send({ ok: true, data: exported });
-			} catch (err) {
-				return handleAestheticError(err, reply);
-			}
+			const exported = await createOrthoTimelapseExport(
+				tx,
+				organizationId,
+				principal.userId ?? null,
+				params.patientId,
+				body,
+			);
+			return reply.code(201).send({ ok: true, data: exported });
 		},
 	});
 
@@ -610,6 +619,7 @@ export async function registerAestheticOrthoPerioRoutes(
 		idempotency: "optional_header",
 		paramsSchema: patientIdParamsSchema,
 		bodySchema: createGnathoAssessmentSchema.omit({ patientId: true }).strict(),
+		onHandlerError: handleAestheticMutationError,
 		execute: async ({ organizationId, principal, tx, params, body, reply }) => {
 			if (!assertClinicalAccess(principal, reply, "clinical.gnathology.write")) return;
 			const [orgRow] = await tx
@@ -630,17 +640,13 @@ export async function registerAestheticOrthoPerioRoutes(
 						"Раздел гнатологии и ВНЧС скрыт для соло-кабинетов и непрофильных ролей.",
 				});
 			}
-			try {
-				const created = await createGnathoAssessment(
-					tx,
-					organizationId,
-					principal.userId ?? null,
-					{ ...body, patientId: params.patientId },
-				);
-				return reply.code(201).send({ ok: true, data: created });
-			} catch (err) {
-				return handleAestheticError(err, reply);
-			}
+			const created = await createGnathoAssessment(
+				tx,
+				organizationId,
+				principal.userId ?? null,
+				{ ...body, patientId: params.patientId },
+			);
+			return reply.code(201).send({ ok: true, data: created });
 		},
 	});
 }

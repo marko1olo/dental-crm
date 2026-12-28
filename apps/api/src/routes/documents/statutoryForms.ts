@@ -15,6 +15,7 @@ import {
 	defineTenantQuery,
 } from "../../core/routeFactories.js";
 import {
+	FiscalCodeValidationError,
 	listCountryFiscalCodesInTx,
 	loadClinicAndPatientForStatutoryForm,
 	recordEgiszRefusalInTx,
@@ -286,6 +287,16 @@ export async function register(app: FastifyInstance) {
 		idempotency: "optional_header",
 		bodySchema: upsertFiscalCodeBodySchema,
 		authOptions: statutoryAuthOptions,
+		onHandlerError: (err, reply) => {
+			if (err instanceof FiscalCodeValidationError) {
+				reply.code(422).send({
+					error: "FiscalCodeValidationError",
+					message: err.message,
+				});
+				return true;
+			}
+			return false;
+		},
 		handler: async ({ organizationId, tx, req, reply }) => {
 			const body = upsertFiscalCodeBodySchema.safeParse(req.body);
 			if (!body.success) {
@@ -295,26 +306,15 @@ export async function register(app: FastifyInstance) {
 					issues: body.error.issues,
 				});
 			}
-			try {
-				const record = await upsertCountryFiscalCodeInTx(tx, organizationId, {
-					serviceCatalogItemId: body.data.serviceCatalogItemId,
-					countryCode: body.data.countryCode,
-					fiscalCode: body.data.fiscalCode,
-					packageCode: body.data.packageCode,
-					taxDeductionCode: body.data.taxDeductionCode,
-					metadataJson: body.data.metadataJson,
-				});
-				return reply.send({ item: record });
-			} catch (err: unknown) {
-				const msg =
-					err instanceof Error
-						? err.message
-						: "Не удалось сохранить фискальный код услуги.";
-				return reply.code(422).send({
-					error: "FiscalCodeValidationError",
-					message: msg,
-				});
-			}
+			const record = await upsertCountryFiscalCodeInTx(tx, organizationId, {
+				serviceCatalogItemId: body.data.serviceCatalogItemId,
+				countryCode: body.data.countryCode,
+				fiscalCode: body.data.fiscalCode,
+				packageCode: body.data.packageCode,
+				taxDeductionCode: body.data.taxDeductionCode,
+				metadataJson: body.data.metadataJson,
+			});
+			return reply.send({ item: record });
 		},
 	});
 }

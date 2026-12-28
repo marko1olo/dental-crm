@@ -57,6 +57,38 @@ function readPerioError(err: unknown): {
 	};
 }
 
+function parseStrictPsrCode(raw: unknown): number | null {
+	if (typeof raw === "number" && Number.isInteger(raw) && raw >= 0 && raw <= 4) {
+		return raw;
+	}
+	if (typeof raw === "string") {
+		const trimmed = raw.trim();
+		if (/^[0-4]$/.test(trimmed)) {
+			return Number.parseInt(trimmed, 10);
+		}
+	}
+	return null;
+}
+
+function handlePerioMutationError(err: unknown, reply: FastifyReply): boolean {
+	const e = readPerioError(err);
+	if (e.statusCode === 404 || e.code === "PatientNotFound" || e.code === "VisitNotFound") {
+		reply.code(404).send({
+			error: e.code === "VisitNotFound" ? "VisitNotFound" : "PatientNotFound",
+			message: e.message || (e.code === "VisitNotFound" ? "Визит не найден" : "Пациент не найден"),
+		});
+		return true;
+	}
+	if (e.statusCode === 400 || e.code === "InvalidPatientId") {
+		reply.code(400).send({
+			error: "InvalidPatientId",
+			message: e.message || "Некорректный идентификатор пациента",
+		});
+		return true;
+	}
+	return false;
+}
+
 export async function registerPatientPeriodontogramRoutes(
 	app: FastifyInstance,
 	demoOptions?: { readonly allowSyntheticDemoIds?: boolean | undefined },
@@ -118,10 +150,12 @@ export async function registerPatientPeriodontogramRoutes(
 			data && typeof data === "object" && "indices" in data && isPlainRecord(data.indices)
 				? data.indices
 				: null;
-		const psrCode = Number(dataIndices?.psr ?? 0);
+		const psrCode = parseStrictPsrCode(dataIndices?.psr);
 		const hasAsterisk = Boolean(dataIndices?.hasAsterisk);
-		const hygieneRecommendations = getHygieneRecommendations(psrCode, hasAsterisk);
-		const hygienePlan = getHygienePlanText(psrCode, hasAsterisk);
+		const hygieneRecommendations =
+			psrCode !== null ? getHygieneRecommendations(psrCode, hasAsterisk) : [];
+		const hygienePlan =
+			psrCode !== null ? getHygienePlanText(psrCode, hasAsterisk) : "";
 
 		return reply.send({
 			success: true,
@@ -181,61 +215,52 @@ export async function registerPatientPeriodontogramRoutes(
 				? body.psrData
 				: undefined;
 
-		try {
-			const resolvedPatientId = await resolvePerioPatientId(
-				orgId,
-				rawPatientId,
-				tx,
-				demoOptions,
-			);
-			const upsertResult = await upsertPatientFullPeriodontogram({
-				orgId,
-				patientId: resolvedPatientId,
-				rawPatientId,
-				recordedByUserId,
-				visitId: typeof body.visitId === "string" && body.visitId.trim() ? body.visitId.trim() : undefined,
-				teeth: body.teeth,
-				sites: body.sites,
-				notes: typeof body.notes === "string" ? body.notes : undefined,
-				status: body.status === "closed" ? "closed" : "draft",
-				autoClose: Boolean(body.autoClose),
-				psrData: rawPsrData,
-				tx,
-				demoOptions,
-			});
-			const patientId = resolvedPatientId;
-			const result = upsertResult;
+		const resolvedPatientId = await resolvePerioPatientId(
+			orgId,
+			rawPatientId,
+			tx,
+			demoOptions,
+		);
+		const upsertResult = await upsertPatientFullPeriodontogram({
+			orgId,
+			patientId: resolvedPatientId,
+			rawPatientId,
+			recordedByUserId,
+			visitId: typeof body.visitId === "string" && body.visitId.trim() ? body.visitId.trim() : undefined,
+			teeth: body.teeth,
+			sites: body.sites,
+			notes: typeof body.notes === "string" ? body.notes : undefined,
+			status: body.status === "closed" ? "closed" : "draft",
+			autoClose: Boolean(body.autoClose),
+			psrData: rawPsrData,
+			tx,
+			demoOptions,
+		});
+		const patientId = resolvedPatientId;
+		const result = upsertResult;
 
-			// Расчет рекомендаций гигиены
-			const resIndices =
-				result && typeof result === "object" && "indices" in result && isPlainRecord(result.indices)
-					? result.indices
-					: null;
-			const psrCode = Number(resIndices?.psr ?? body.psrCode ?? 0);
-			const hasAsterisk = Boolean(resIndices?.hasAsterisk ?? body.hasAsterisk);
-			const hygieneRecommendations = getHygieneRecommendations(psrCode, hasAsterisk);
-			const hygienePlan = getHygienePlanText(psrCode, hasAsterisk);
+		// Расчет рекомендаций гигиены
+		const resIndices =
+			result && typeof result === "object" && "indices" in result && isPlainRecord(result.indices)
+				? result.indices
+				: null;
+		const psrCode = parseStrictPsrCode(resIndices?.psr ?? body.psrCode);
+		const hasAsterisk = Boolean(resIndices?.hasAsterisk ?? body.hasAsterisk);
+		const hygieneRecommendations =
+			psrCode !== null ? getHygieneRecommendations(psrCode, hasAsterisk) : [];
+		const hygienePlan =
+			psrCode !== null ? getHygienePlanText(psrCode, hasAsterisk) : "";
 
-			return reply.send({
-				success: true,
-				data: {
-					...result,
-					patientId,
-					psrCode,
-					hygieneRecommendations,
-					hygienePlan,
-				},
-			});
-		} catch (err: unknown) {
-			const e = readPerioError(err);
-			if (e.statusCode === 404 || e.code === "PatientNotFound") {
-				return reply.code(404).send({
-					error: "PatientNotFound",
-					message: e.message || "Пациент не найден",
-				});
-			}
-			throw err;
-		}
+		return reply.send({
+			success: true,
+			data: {
+				...result,
+				patientId,
+				psrCode,
+				hygieneRecommendations,
+				hygienePlan,
+			},
+		});
 	};
 
 	// Единый SSOT роут: /api/periodontogram/:patientId
@@ -255,6 +280,7 @@ export async function registerPatientPeriodontogramRoutes(
 			permission: PERIO_WRITE_PERMISSION,
 			authOptions: PERIO_WRITE_AUTH,
 			idempotency: "optional_header",
+			onHandlerError: handlePerioMutationError,
 			execute: async ({ principal, organizationId, tx, request, reply }) => {
 				if (!ensurePeriodontogramClinicalAccess(principal, reply, "clinical.write")) return undefined;
 				return handlePost(organizationId, principal.userId ?? null, tx, request, reply);
@@ -271,32 +297,22 @@ export async function registerPatientPeriodontogramRoutes(
 		paramsSchema: patientParamsSchema,
 		bodySchema: scheduleSptRecallBodySchema,
 		validationErrorMessage: "Некорректные параметры напоминания",
+		onHandlerError: handlePerioMutationError,
 		execute: async ({ principal, organizationId, tx, params, body, reply }) => {
 			if (!ensurePeriodontogramClinicalAccess(principal, reply, "clinical.write")) return undefined;
-			try {
-				const resolvedPatientId = await resolvePerioPatientId(
-					organizationId,
-					params.patientId,
-					tx,
-					demoOptions,
-				);
-				const scheduled = await schedulePatientSptRecall(
-					tx,
-					organizationId,
-					resolvedPatientId,
-					body,
-				);
-				return reply.code(201).send({ success: true, data: scheduled });
-			} catch (err: unknown) {
-				const e = readPerioError(err);
-				if (e.statusCode === 404 || e.code === "PatientNotFound") {
-					return reply.code(404).send({
-						error: "PatientNotFound",
-						message: e.message || "Пациент не найден",
-					});
-				}
-				throw err;
-			}
+			const resolvedPatientId = await resolvePerioPatientId(
+				organizationId,
+				params.patientId,
+				tx,
+				demoOptions,
+			);
+			const scheduled = await schedulePatientSptRecall(
+				tx,
+				organizationId,
+				resolvedPatientId,
+				body,
+			);
+			return reply.code(201).send({ success: true, data: scheduled });
 		},
 	});
 }

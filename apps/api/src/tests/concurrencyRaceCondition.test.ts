@@ -14,6 +14,7 @@ import {
 	inventoryItems,
 	organizations,
 	patients,
+	paymentFiscalLineAllocations,
 	payments,
 	users,
 } from "../db/schema.js";
@@ -274,6 +275,9 @@ describe("Echelon 1: ACID & Concurrency Race Condition Invariants", () => {
 					),
 				);
 
+			await tx
+				.delete(paymentFiscalLineAllocations)
+				.where(eq(paymentFiscalLineAllocations.organizationId, ORG_ID));
 			await tx
 				.delete(payments)
 				.where(eq(payments.organizationId, ORG_ID));

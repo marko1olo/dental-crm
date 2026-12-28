@@ -1,10 +1,11 @@
 import { and, desc, eq } from "drizzle-orm";
-import type { FastifyInstance } from "fastify";
+import type { FastifyInstance, FastifyReply } from "fastify";
 import { z } from "zod";
 import {
 	defineTenantMutation,
 	defineTenantQuery,
 } from "../../core/routeFactories.js";
+import { getPgErrorCode } from "../../db/resilientTransaction.js";
 import { periodontogramSnapshots } from "../../db/schema.js";
 import { getPatientPerioHealingTimeline } from "../../services/aesthetic/perioTimelineAndRecallService.js";
 import {
@@ -50,6 +51,37 @@ function readPerioErrorInfo(err: unknown): {
 		code: typeof code === "string" ? code : undefined,
 		message: typeof message === "string" ? message : undefined,
 	};
+}
+
+function handlePerioDraftMutationError(err: unknown, reply: FastifyReply): boolean {
+	const e = readPerioErrorInfo(err);
+	if (e.statusCode === 404 || e.code === "PatientNotFound") {
+		reply.code(404).send({
+			error: "PatientNotFound",
+			message: e.message || "Пациент не найден в этой клинике",
+		});
+		return true;
+	}
+	if (e.statusCode === 400 || e.code === "InvalidPatientId") {
+		reply.code(400).send({
+			error: "InvalidPatientId",
+			message: e.message || "Некорректный идентификатор пациента",
+		});
+		return true;
+	}
+	const errMsg = String(err);
+	if (
+		getPgErrorCode(err) === "23505" ||
+		errMsg.includes("uq_perio_snap_one_draft_per_patient") ||
+		errMsg.includes("duplicate key")
+	) {
+		reply.code(409).send({
+			error: "DraftConflict",
+			message: "У пациента уже есть открытый черновик осмотра",
+		});
+		return true;
+	}
+	return false;
 }
 
 export async function registerSnapshotPeriodontogramRoutes(
@@ -218,73 +250,47 @@ export async function registerSnapshotPeriodontogramRoutes(
 		paramsSchema: patientIdParamSchema,
 		validationErrorCode: "InvalidPatientId",
 		validationErrorMessage: "Некорректный идентификатор пациента",
+		onHandlerError: handlePerioDraftMutationError,
 		execute: async ({ principal, organizationId: orgId, tx, params, reply }) => {
 			if (!ensurePeriodontogramClinicalAccess(principal, reply, "clinical.write")) return undefined;
 			const rawPatientId = params.patientId;
-			try {
-				const patientId = await resolvePerioPatientId(
-					orgId,
-					rawPatientId,
-					tx,
-					demoOptions,
-				);
-				const [existing] = await tx
-					.select()
-					.from(periodontogramSnapshots)
-					.where(
-						and(
-							eq(periodontogramSnapshots.organizationId, orgId),
-							eq(periodontogramSnapshots.patientId, patientId),
-							eq(periodontogramSnapshots.status, "draft"),
-						),
-					)
-					.limit(1);
-				if (existing) {
-					const { formattedTeeth } = await fetchSnapshotTeethAndSites(existing.id, tx);
-					return reply.code(200).send({
-						success: true,
-						data: { ...existing, teeth: formattedTeeth },
-					});
-				}
-				const created = await createDraftWithInitialTeeth(
-					orgId,
-					patientId,
-					principal.userId ?? null,
-					null,
-					rawPatientId,
-					tx,
-					demoOptions,
-				);
-				return reply.code(201).send({
+			const patientId = await resolvePerioPatientId(
+				orgId,
+				rawPatientId,
+				tx,
+				demoOptions,
+			);
+			const [existing] = await tx
+				.select()
+				.from(periodontogramSnapshots)
+				.where(
+					and(
+						eq(periodontogramSnapshots.organizationId, orgId),
+						eq(periodontogramSnapshots.patientId, patientId),
+						eq(periodontogramSnapshots.status, "draft"),
+					),
+				)
+				.limit(1);
+			if (existing) {
+				const { formattedTeeth } = await fetchSnapshotTeethAndSites(existing.id, tx);
+				return reply.code(200).send({
 					success: true,
-					data: created,
+					data: { ...existing, teeth: formattedTeeth },
 				});
-			} catch (err: unknown) {
-				const e = readPerioErrorInfo(err);
-				if (e.statusCode === 404 || e.code === "PatientNotFound") {
-					return reply.code(404).send({
-						error: "PatientNotFound",
-						message: e.message || "Пациент не найден в этой клинике",
-					});
-				}
-				if (e.statusCode === 400 || e.code === "InvalidPatientId") {
-					return reply.code(400).send({
-						error: "InvalidPatientId",
-						message: e.message || "Некорректный идентификатор пациента",
-					});
-				}
-				const errMsg = String(err);
-				if (
-					errMsg.includes("uq_perio_snap_one_draft_per_patient") ||
-					errMsg.includes("duplicate key")
-				) {
-					return reply.code(409).send({
-						error: "DraftConflict",
-						message: "У пациента уже есть открытый черновик осмотра",
-					});
-				}
-				throw err;
 			}
+			const created = await createDraftWithInitialTeeth(
+				orgId,
+				patientId,
+				principal.userId ?? null,
+				null,
+				rawPatientId,
+				tx,
+				demoOptions,
+			);
+			return reply.code(201).send({
+				success: true,
+				data: created,
+			});
 		},
 	});
 

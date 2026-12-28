@@ -55,6 +55,17 @@ export async function registerClinicalTreatmentRoutes(app: FastifyInstance) {
 		permission: "clinical.write",
 		authOptions: CLINICAL_TREATMENT_STRICT_AUTH,
 		idempotency: "required_header",
+		onHandlerError: (error, reply) => {
+			if (error instanceof ClinicalTaskOwnershipError) {
+				reply.code(404).send({
+					error: "ClinicalTaskReferenceNotFound",
+					message: error.message,
+					field: error.field,
+				});
+				return true;
+			}
+			return false;
+		},
 		handler: async ({ principal, organizationId: orgId, tx, request, reply }) => {
 			const staffRole = principal?.role ?? resolveClinicalStaffRole(request);
 			const evalAccess = evaluateClinicalAccess(staffRole, {
@@ -91,36 +102,25 @@ export async function registerClinicalTreatmentRoutes(app: FastifyInstance) {
 				notes,
 			} = parsed.data;
 
-			try {
-				const task = await new ClinicalRouter().handlePhaseCompletion(
-					orgId,
-					{
-						patientId,
-						completedPhaseCode,
-						notes: notes ?? null,
-						toothCodes,
-						treatmentPlanId: treatmentPlanId ?? null,
-						assignedDoctorId: assignedDoctorId ?? null,
-					},
-					tx,
-				);
-				if (!task) {
-					return reply.code(400).send({
-						error: "ClinicalPhaseValidationError",
-						message: clinicalPhaseCompletionValidationMessage,
-					});
-				}
-				return reply.code(201).send(task);
-			} catch (error: unknown) {
-				if (error instanceof ClinicalTaskOwnershipError) {
-					return reply.code(404).send({
-						error: "ClinicalTaskReferenceNotFound",
-						message: error.message,
-						field: error.field,
-					});
-				}
-				throw error;
+			const task = await new ClinicalRouter().handlePhaseCompletion(
+				orgId,
+				{
+					patientId,
+					completedPhaseCode,
+					notes: notes ?? null,
+					toothCodes,
+					treatmentPlanId: treatmentPlanId ?? null,
+					assignedDoctorId: assignedDoctorId ?? null,
+				},
+				tx,
+			);
+			if (!task) {
+				return reply.code(400).send({
+					error: "ClinicalPhaseValidationError",
+					message: clinicalPhaseCompletionValidationMessage,
+				});
 			}
+			return reply.code(201).send(task);
 		},
 	});
 
@@ -214,27 +214,19 @@ export async function registerClinicalTreatmentRoutes(app: FastifyInstance) {
 		}
 		const { status } = parsedBody.data;
 
-		try {
-			const updated = await new ClinicalRouter().updateTaskStatus(
-				orgId,
-				taskId,
-				status,
-				tx,
-			);
-			if (!updated) {
-				return reply.code(404).send({
-					error: "ClinicalTaskNotFound",
-					message: "Клиническая задача не найдена в этой организации.",
-				});
-			}
-			return reply.code(200).send(updated);
-		} catch (error: unknown) {
-			request.log.error({ err: safeLogError(error) }, "Raw DB error sanitized");
-			return reply.status(500).send({
-				error: "InternalServerError",
-				message: "Ошибка обновления статуса клинической задачи.",
+		const updated = await new ClinicalRouter().updateTaskStatus(
+			orgId,
+			taskId,
+			status,
+			tx,
+		);
+		if (!updated) {
+			return reply.code(404).send({
+				error: "ClinicalTaskNotFound",
+				message: "Клиническая задача не найдена в этой организации.",
 			});
 		}
+		return reply.code(200).send(updated);
 	};
 
 	defineTenantMutation(app, {

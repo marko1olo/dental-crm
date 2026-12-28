@@ -35,6 +35,19 @@ const BackfillPatchBodySchema = z.object({
 	bytesTransferred: z.number().int().min(0).max(5_000_000_000).optional(),
 }).strict();
 
+function handleM7MutationError(err: unknown, reply: FastifyReply): boolean {
+	if (err instanceof M7DomainError && err.statusCode >= 400 && err.statusCode < 500) {
+		reply.code(err.statusCode).send({
+			ok: false,
+			error: err.code,
+			message: err.message,
+			...(err.details ? { details: err.details } : {}),
+		});
+		return true;
+	}
+	return false;
+}
+
 function handleM7Error(err: unknown, reply: FastifyReply) {
 	if (err instanceof M7DomainError) {
 		return reply.code(err.statusCode).send({
@@ -55,19 +68,16 @@ export async function registerMigrationM7Routes(app: FastifyInstance): Promise<v
 		idempotency: "optional_header",
 		paramsSchema: BundleParamsSchema,
 		bodySchema: MigrationDualSourceMergeInputSchema,
-		handler: async ({ tx, organizationId, params, body, principal, reply }) => {
-			try {
-				const summary = await runDualSourceMerge({
-					tx,
-					organizationId,
-					primaryBundleId: params.bundleId,
-					input: body,
-					actorUserId: principal.userId,
-				});
-				return { ok: true, data: summary };
-			} catch (err) {
-				return handleM7Error(err, reply);
-			}
+		onHandlerError: handleM7MutationError,
+		handler: async ({ tx, organizationId, params, body, principal }) => {
+			const summary = await runDualSourceMerge({
+				tx,
+				organizationId,
+				primaryBundleId: params.bundleId,
+				input: body,
+				actorUserId: principal.userId,
+			});
+			return { ok: true, data: summary };
 		},
 	});
 
@@ -77,18 +87,15 @@ export async function registerMigrationM7Routes(app: FastifyInstance): Promise<v
 		permission: "settings.write",
 		idempotency: "optional_header",
 		paramsSchema: BundleParamsSchema,
-		handler: async ({ tx, organizationId, params, principal, reply }) => {
-			try {
-				const report = await generateTrojanRevenueAuditReport({
-					tx,
-					organizationId,
-					bundleId: params.bundleId,
-					actorUserId: principal.userId,
-				});
-				return { ok: true, data: report };
-			} catch (err) {
-				return handleM7Error(err, reply);
-			}
+		onHandlerError: handleM7MutationError,
+		handler: async ({ tx, organizationId, params, principal }) => {
+			const report = await generateTrojanRevenueAuditReport({
+				tx,
+				organizationId,
+				bundleId: params.bundleId,
+				actorUserId: principal.userId,
+			});
+			return { ok: true, data: report };
 		},
 	});
 
@@ -148,18 +155,15 @@ export async function registerMigrationM7Routes(app: FastifyInstance): Promise<v
 		idempotency: "optional_header",
 		paramsSchema: BundleParamsSchema,
 		bodySchema: MigrationMediaBackfillCreateInputSchema,
-		handler: async ({ tx, organizationId, params, body, reply }) => {
-			try {
-				const job = await createOrUpdateMediaBackfillJob({
-					tx,
-					organizationId,
-					bundleId: params.bundleId,
-					input: body,
-				});
-				return { ok: true, data: job };
-			} catch (err) {
-				return handleM7Error(err, reply);
-			}
+		onHandlerError: handleM7MutationError,
+		handler: async ({ tx, organizationId, params, body }) => {
+			const job = await createOrUpdateMediaBackfillJob({
+				tx,
+				organizationId,
+				bundleId: params.bundleId,
+				input: body,
+			});
+			return { ok: true, data: job };
 		},
 	});
 
@@ -188,21 +192,18 @@ export async function registerMigrationM7Routes(app: FastifyInstance): Promise<v
 		idempotency: "optional_header",
 		paramsSchema: BackfillJobParamsSchema,
 		bodySchema: BackfillPatchBodySchema,
-		handler: async ({ tx, organizationId, params, body, reply }) => {
-			try {
-				const job = await updateMediaBackfillJobAction({
-					tx,
-					organizationId,
-					jobId: params.jobId,
-					action: body.action,
-					processedHotCount: body.processedHotCount,
-					processedColdCount: body.processedColdCount,
-					bytesTransferred: body.bytesTransferred,
-				});
-				return { ok: true, data: job };
-			} catch (err) {
-				return handleM7Error(err, reply);
-			}
+		onHandlerError: handleM7MutationError,
+		handler: async ({ tx, organizationId, params, body }) => {
+			const job = await updateMediaBackfillJobAction({
+				tx,
+				organizationId,
+				jobId: params.jobId,
+				action: body.action,
+				processedHotCount: body.processedHotCount,
+				processedColdCount: body.processedColdCount,
+				bytesTransferred: body.bytesTransferred,
+			});
+			return { ok: true, data: job };
 		},
 	});
 }

@@ -11,7 +11,7 @@ import {
 	reconcileLabSettlementActBodySchema,
 	updateDentalLabPartnerBodySchema,
 } from "@dental/shared";
-import type { FastifyInstance } from "fastify";
+import type { FastifyInstance, FastifyReply } from "fastify";
 import { z } from "zod";
 import {
 	defineStreamRoute,
@@ -23,7 +23,11 @@ import {
 	openCadDownloadStream,
 	streamCadUploadToOrder,
 } from "../../services/labExchange/labCadStreamService.js";
-import { sendLabExchangeErrorReply } from "../../services/labExchange/labExchangeErrors.js";
+import { AccountingPeriodClosedError } from "../../services/finance/accountingPeriodsService.js";
+import {
+	LabExchangeDomainError,
+	sendLabExchangeErrorReply,
+} from "../../services/labExchange/labExchangeErrors.js";
 import {
 	attachDownloadStreamAbortCleanup,
 	cadDownloadQuerySchema,
@@ -103,6 +107,32 @@ const slaScanBodySchema = z
 	})
 	.strict();
 
+function handleLabExchangeMutationError(
+	err: unknown,
+	reply: FastifyReply,
+): boolean {
+	if (
+		err instanceof LabExchangeDomainError &&
+		err.statusCode >= 400 &&
+		err.statusCode < 500
+	) {
+		reply.code(err.statusCode).send({
+			error: err.code,
+			message: err.message,
+		});
+		return true;
+	}
+	if (err instanceof AccountingPeriodClosedError) {
+		reply.code(err.statusCode).send({
+			error: err.code,
+			message: err.message,
+			periodMonth: err.periodMonth,
+		});
+		return true;
+	}
+	return false;
+}
+
 export async function registerLabExchangeClinicRoutes(
 	app: FastifyInstance,
 ): Promise<void> {
@@ -132,20 +162,15 @@ export async function registerLabExchangeClinicRoutes(
 		permission: "settings.write",
 		idempotency: "required_header",
 		bodySchema: createDentalLabPartnerBodySchema,
+		onHandlerError: handleLabExchangeMutationError,
 		handler: async ({ tx, principal, organizationId, body, reply }) => {
-			try {
-				const partner = await createDentalLabPartner(
-					tx,
-					organizationId,
-					principal.userId,
-					body,
-				);
-				return reply.code(201).send({ partner });
-			} catch (err: unknown) {
-				const handled = sendLabExchangeErrorReply(reply, err);
-				if (handled) return handled;
-				throw err;
-			}
+			const partner = await createDentalLabPartner(
+				tx,
+				organizationId,
+				principal.userId,
+				body,
+			);
+			return reply.code(201).send({ partner });
 		},
 	});
 
@@ -156,28 +181,22 @@ export async function registerLabExchangeClinicRoutes(
 		idempotency: "required_header",
 		paramsSchema: partnerIdParamsSchema,
 		bodySchema: updateDentalLabPartnerBodySchema,
+		onHandlerError: handleLabExchangeMutationError,
 		handler: async ({
 			tx,
 			principal,
 			organizationId,
 			params,
 			body,
-			reply,
 		}) => {
-			try {
-				const partner = await updateDentalLabPartner(
-					tx,
-					organizationId,
-					params.partnerId,
-					principal.userId,
-					body,
-				);
-				return { partner };
-			} catch (err: unknown) {
-				const handled = sendLabExchangeErrorReply(reply, err);
-				if (handled) return handled;
-				throw err;
-			}
+			const partner = await updateDentalLabPartner(
+				tx,
+				organizationId,
+				params.partnerId,
+				principal.userId,
+				body,
+			);
+			return { partner };
 		},
 	});
 
@@ -208,6 +227,7 @@ export async function registerLabExchangeClinicRoutes(
 		idempotency: "required_header",
 		paramsSchema: partnerIdParamsSchema,
 		bodySchema: createLabPartnerTokenBodySchema,
+		onHandlerError: handleLabExchangeMutationError,
 		handler: async ({
 			tx,
 			principal,
@@ -216,20 +236,14 @@ export async function registerLabExchangeClinicRoutes(
 			body,
 			reply,
 		}) => {
-			try {
-				const issued = await issueLabPartnerAccessToken(
-					tx,
-					organizationId,
-					params.partnerId,
-					principal.userId,
-					body,
-				);
-				return reply.code(201).send(issued);
-			} catch (err: unknown) {
-				const handled = sendLabExchangeErrorReply(reply, err);
-				if (handled) return handled;
-				throw err;
-			}
+			const issued = await issueLabPartnerAccessToken(
+				tx,
+				organizationId,
+				params.partnerId,
+				principal.userId,
+				body,
+			);
+			return reply.code(201).send(issued);
 		},
 	});
 
@@ -239,20 +253,15 @@ export async function registerLabExchangeClinicRoutes(
 		permission: "settings.write",
 		idempotency: "required_header",
 		paramsSchema: tokenIdParamsSchema,
-		handler: async ({ tx, principal, organizationId, params, reply }) => {
-			try {
-				const token = await revokeLabPartnerAccessToken(
-					tx,
-					organizationId,
-					params.tokenId,
-					principal.userId,
-				);
-				return { token };
-			} catch (err: unknown) {
-				const handled = sendLabExchangeErrorReply(reply, err);
-				if (handled) return handled;
-				throw err;
-			}
+		onHandlerError: handleLabExchangeMutationError,
+		handler: async ({ tx, principal, organizationId, params }) => {
+			const token = await revokeLabPartnerAccessToken(
+				tx,
+				organizationId,
+				params.tokenId,
+				principal.userId,
+			);
+			return { token };
 		},
 	});
 
@@ -263,28 +272,22 @@ export async function registerLabExchangeClinicRoutes(
 		idempotency: "required_header",
 		paramsSchema: orderIdParamsSchema,
 		bodySchema: assignLabOrderPartnerBodySchema,
+		onHandlerError: handleLabExchangeMutationError,
 		handler: async ({
 			tx,
 			principal,
 			organizationId,
 			params,
 			body,
-			reply,
 		}) => {
-			try {
-				const order = await assignLabOrderToPartner(
-					tx,
-					organizationId,
-					params.orderId,
-					principal.userId,
-					body,
-				);
-				return { order };
-			} catch (err: unknown) {
-				const handled = sendLabExchangeErrorReply(reply, err);
-				if (handled) return handled;
-				throw err;
-			}
+			const order = await assignLabOrderToPartner(
+				tx,
+				organizationId,
+				params.orderId,
+				principal.userId,
+				body,
+			);
+			return { order };
 		},
 	});
 
@@ -315,6 +318,7 @@ export async function registerLabExchangeClinicRoutes(
 		idempotency: "required_header",
 		paramsSchema: orderIdParamsSchema,
 		bodySchema: createLabOrderRevisionBodySchema,
+		onHandlerError: handleLabExchangeMutationError,
 		handler: async ({
 			tx,
 			principal,
@@ -323,22 +327,16 @@ export async function registerLabExchangeClinicRoutes(
 			body,
 			reply,
 		}) => {
-			try {
-				const revision = await addLabOrderRevision(
-					tx,
-					organizationId,
-					params.orderId,
-					"clinic_staff",
-					principal.userId,
-					null,
-					body,
-				);
-				return reply.code(201).send({ revision });
-			} catch (err: unknown) {
-				const handled = sendLabExchangeErrorReply(reply, err);
-				if (handled) return handled;
-				throw err;
-			}
+			const revision = await addLabOrderRevision(
+				tx,
+				organizationId,
+				params.orderId,
+				"clinic_staff",
+				principal.userId,
+				null,
+				body,
+			);
+			return reply.code(201).send({ revision });
 		},
 	});
 
@@ -367,18 +365,13 @@ export async function registerLabExchangeClinicRoutes(
 		permission: "clinical.write",
 		idempotency: "required_header",
 		bodySchema: slaScanBodySchema,
-		handler: async ({ tx, organizationId, body, reply }) => {
-			try {
-				const alerts = await scanLabExchangeSlaAlerts(tx, organizationId, {
-					windowHours: body.windowHours,
-					persistAlerts: true,
-				});
-				return { alerts };
-			} catch (err: unknown) {
-				const handled = sendLabExchangeErrorReply(reply, err);
-				if (handled) return handled;
-				throw err;
-			}
+		onHandlerError: handleLabExchangeMutationError,
+		handler: async ({ tx, organizationId, body }) => {
+			const alerts = await scanLabExchangeSlaAlerts(tx, organizationId, {
+				windowHours: body.windowHours,
+				persistAlerts: true,
+			});
+			return { alerts };
 		},
 	});
 
@@ -404,20 +397,15 @@ export async function registerLabExchangeClinicRoutes(
 		permission: "finance.write",
 		idempotency: "required_header",
 		bodySchema: generateLabSettlementActBodySchema,
+		onHandlerError: handleLabExchangeMutationError,
 		handler: async ({ tx, principal, organizationId, body, reply }) => {
-			try {
-				const act = await generateLabSettlementAct(
-					tx,
-					organizationId,
-					principal.userId,
-					body,
-				);
-				return reply.code(201).send({ act });
-			} catch (err: unknown) {
-				const handled = sendLabExchangeErrorReply(reply, err);
-				if (handled) return handled;
-				throw err;
-			}
+			const act = await generateLabSettlementAct(
+				tx,
+				organizationId,
+				principal.userId,
+				body,
+			);
+			return reply.code(201).send({ act });
 		},
 	});
 
@@ -428,28 +416,22 @@ export async function registerLabExchangeClinicRoutes(
 		idempotency: "required_header",
 		paramsSchema: actIdParamsSchema,
 		bodySchema: approveLabSettlementActBodySchema,
+		onHandlerError: handleLabExchangeMutationError,
 		handler: async ({
 			tx,
 			principal,
 			organizationId,
 			params,
 			body,
-			reply,
 		}) => {
-			try {
-				const act = await approveLabSettlementAct(
-					tx,
-					organizationId,
-					params.actId,
-					principal.userId,
-					body,
-				);
-				return { act };
-			} catch (err: unknown) {
-				const handled = sendLabExchangeErrorReply(reply, err);
-				if (handled) return handled;
-				throw err;
-			}
+			const act = await approveLabSettlementAct(
+				tx,
+				organizationId,
+				params.actId,
+				principal.userId,
+				body,
+			);
+			return { act };
 		},
 	});
 
@@ -460,28 +442,22 @@ export async function registerLabExchangeClinicRoutes(
 		idempotency: "required_header",
 		paramsSchema: actIdParamsSchema,
 		bodySchema: reconcileLabSettlementActBodySchema,
+		onHandlerError: handleLabExchangeMutationError,
 		handler: async ({
 			tx,
 			principal,
 			organizationId,
 			params,
 			body,
-			reply,
 		}) => {
-			try {
-				const act = await reconcileLabSettlementActPayment(
-					tx,
-					organizationId,
-					params.actId,
-					principal.userId,
-					body,
-				);
-				return { act };
-			} catch (err: unknown) {
-				const handled = sendLabExchangeErrorReply(reply, err);
-				if (handled) return handled;
-				throw err;
-			}
+			const act = await reconcileLabSettlementActPayment(
+				tx,
+				organizationId,
+				params.actId,
+				principal.userId,
+				body,
+			);
+			return { act };
 		},
 	});
 
