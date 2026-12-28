@@ -52,8 +52,8 @@ export const ToothDrawerAnesthesiaAccordion: React.FC<ToothDrawerAnesthesiaAccor
 							<DentalSyringe size={16} className="shrink-0 text-[var(--primary)]" />
 							<span className="trigger-title truncate">2. Экспресс-анестезия</span>
 						</div>
-						<span className="trigger-summary text-[11px] text-[var(--muted)] font-medium pl-6 block sm:inline sm:pl-2 truncate max-w-full" title="Артикаин • Ультракаин • Скандонест • Септанест">
-							Артикаин • Ультракаин • Скандонест • Септанест
+						<span className="trigger-summary text-[11px] text-[var(--muted)] font-medium pl-6 block sm:inline sm:pl-2 truncate max-w-full" title="Артикаин · Мепивакаин · Гель">
+							Артикаин · Мепивакаин · Гель
 						</span>
 					</div>
 					<div className="trigger-right shrink-0">

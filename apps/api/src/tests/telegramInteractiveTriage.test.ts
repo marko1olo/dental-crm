@@ -223,7 +223,8 @@ describe("TelegramInteractiveTriageService & Clinical Triage Engine Suite", () =
 		it("provides Step 2 of implant calculator with crown options", () => {
 			const screen = TelegramInteractiveTriageService.getImplantCrownSelectionScreen("straumann");
 			assert.ok(screen.text.includes("Шаг 2 из 2"));
-			assert.ok(screen.text.includes("Straumann SLA (Швейцария)"));
+			assert.ok(screen.text.includes("Имплантат премиум-класса (Швейцария)"));
+			assert.equal(/Straumann/i.test(screen.text), false);
 
 			const buttons = screen.replyMarkup.inline_keyboard.flat();
 			for (const crw of CROWN_PRESETS) {
@@ -409,7 +410,8 @@ describe("TelegramInteractiveTriageService & Clinical Triage Engine Suite", () =
 				organizationId: orgId,
 			});
 			assert.strictEqual(step2.handled, true);
-			assert.ok(step2.screen?.text.includes("Straumann SLA"));
+			assert.ok(step2.screen?.text.includes("Имплантат премиум-класса"));
+			assert.equal(/Straumann/i.test(step2.screen?.text ?? ""), false);
 
 			// Step 3: calculate result with E.max crown
 			const step3 = await TelegramInteractiveTriageService.handleCallbackQuery({

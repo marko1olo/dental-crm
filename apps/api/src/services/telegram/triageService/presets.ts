@@ -15,21 +15,21 @@ import type {
 export const IMPLANT_PRESETS: ImplantSystemPreset[] = [
 	{
 		code: "osstem",
-		brand: "Osstem",
+		brand: "Имплантат стандарт-класса",
 		country: "Южная Корея",
 		priceRub: 35000,
 		warrantyYears: "Пожизненная",
 	},
 	{
 		code: "dentium",
-		brand: "Dentium SuperLine",
+		brand: "Имплантат комфорт-класса",
 		country: "Южная Корея",
 		priceRub: 38000,
 		warrantyYears: "Пожизненная",
 	},
 	{
 		code: "straumann",
-		brand: "Straumann SLA",
+		brand: "Имплантат премиум-класса",
 		country: "Швейцария",
 		priceRub: 65000,
 		warrantyYears: "Пожизненная",

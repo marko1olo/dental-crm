@@ -39,14 +39,17 @@ describe("Triage Service Modular DAG Suite", () => {
 		it("provides standard implant presets with verified warranties", () => {
 			assert.ok(IMPLANT_PRESETS.length >= 3);
 			const osstem = findImplantPreset("osstem");
-			assert.equal(osstem.brand, "Osstem");
+			assert.equal(osstem.brand, "Имплантат стандарт-класса");
 			assert.equal(osstem.country, "Южная Корея");
 			assert.equal(osstem.priceRub, 35000);
 
 			const straumann = findImplantPreset("straumann");
-			assert.equal(straumann.brand, "Straumann SLA");
+			assert.equal(straumann.brand, "Имплантат премиум-класса");
 			assert.equal(straumann.country, "Швейцария");
 			assert.equal(straumann.priceRub, 65000);
+			for (const preset of IMPLANT_PRESETS) {
+				assert.equal(/Osstem|Dentium|Straumann/i.test(preset.brand), false);
+			}
 		});
 
 		it("provides crown presets with aesthetic rating", () => {
@@ -103,7 +106,8 @@ describe("Triage Service Modular DAG Suite", () => {
 	describe("Layer 2: Cost Calculator & Screen Presenters", () => {
 		it("calculates turnkey implant budget combining surgical and orthopedic phases", () => {
 			const budget = calculateImplantBudget("straumann", "emax");
-			assert.equal(budget.implant.brand, "Straumann SLA");
+			assert.equal(budget.implant.brand, "Имплантат премиум-класса");
+			assert.equal(/Straumann/i.test(budget.implant.brand), false);
 			assert.equal(budget.crown.name, "Прессованная безметалловая керамика");
 			assert.equal(/E\.max/i.test(budget.crown.name), false);
 			assert.equal(budget.surgicalRub, 65000);

@@ -59,7 +59,7 @@ describe("DemoCaseViewerModal Clinical Parity & Live Render (6G Live SUT)", () =
 			assert.ok(Number(ct.boneDensityHounsfield) > 0, "Must specify Hounsfield bone density");
 
 			const codes = all4.financialItems.map((i) => i.code);
-			assert.ok(codes.includes("A16.07.054"), "Must contain Straumann implant code A16.07.054");
+			assert.ok(codes.includes("A16.07.054"), "Must contain dental implant code A16.07.054");
 			assert.ok(codes.includes("A16.07.055"), "Must contain multi-unit abutment code A16.07.055");
 			assert.ok(codes.includes("A16.07.023"), "Must contain All-on-4 bridge code A16.07.023");
 			assert.ok(all4.totalNetRub > 0, "Must calculate total net amount");
@@ -202,7 +202,8 @@ describe("DemoCaseViewerModal Clinical Parity & Live Render (6G Live SUT)", () =
 			assert.ok(html.includes('data-testid="demo-financial-summary"'));
 			assert.ok(html.includes('data-testid="demo-estimate-table"'));
 			assert.ok(html.includes("A16.07.054"));
-			assert.ok(html.includes("Straumann BLX"));
+			assert.ok(html.includes("дентального имплантата премиум-класса"));
+			assert.equal(/Straumann|Filtek|Ceram\.x|ProTaper/i.test(html), false);
 			assert.ok(html.includes("Симулировать оплату через СБП"));
 			assert.ok(html.includes("Экономия пациента"));
 		});

@@ -2117,6 +2117,16 @@ export const FORBIDDEN_DIFF_PATTERNS = [
 					return true;
 				}
 			}
+			// Exact Class A market-catalog / MDLP GTIN lookup files synced with check-copy-slop CLASS_A_BRAND_ALLOWLIST
+			// (never widen to clinical/materials/**; phantom actors & SanPiN brands stay strictly blocked inside them).
+			if (
+				fp === "packages/shared/src/fiscal/markingValidation.ts" ||
+				fp === "packages/shared/src/clinical/materials/implantAndBoneMaterialsData.ts"
+			) {
+				if (!/(?:Смирнова\s+А\.В\.|Melag\s+Vacuklav|Euronda\s+E9|W&H\s+Lisa|Дезар-|Pozis\s+ХФ|100%\s+[Нн]орма|DENTE-CSO-|ЭЦП-ЦСО-|SN-E9N-2025-8841|Osstem\/Dentium)/.test(withoutInlineComment)) {
+					return true;
+				}
+			}
 			return false;
 		},
 		severity: "CRITICAL",

@@ -306,7 +306,7 @@ export const CONSULTATION_PATHOLOGY_CATALOG: readonly ConsultationPathologyItem[
 			"Соседние здоровые зубы не обтачиваются под мостовидный протез.",
 		],
 		recommendedTreatmentRu:
-			"Установка дентального имплантата (Osstem/Dentium/Straumann), пластика мягких тканей десневым трансплантатом, циркониевая коронка.",
+			"Установка дентального имплантата, пластика мягких тканей десневым трансплантатом, циркониевая коронка.",
 		imageUrl: "/radiology/sample_rvg_tooth16.jpg",
 		previewUrl: "/radiology/sample_rvg_tooth16.jpg",
 	},
@@ -385,7 +385,7 @@ export const CONSULTATION_PATHOLOGY_CATALOG: readonly ConsultationPathologyItem[
 			"Инфекция временного зуба может необратимо повредить эмаль зачатка постоянного зуба.",
 		],
 		recommendedTreatmentRu:
-			"Витальная пульпотомия препаратом МТА (Biodentine) с последующим восстановлением стандартной металлической/циркониевой коронкой NuSmile.",
+			"Витальная пульпотомия биокерамическим цементом на основе силиката кальция (МТА) с последующим восстановлением стандартной металлической/циркониевой коронкой.",
 		imageUrl: "/radiology/sample_rvg_pathology.jpg",
 		previewUrl: "/radiology/sample_rvg_pathology.jpg",
 	},
@@ -440,7 +440,7 @@ export const CONSULTATION_PATHOLOGY_CATALOG: readonly ConsultationPathologyItem[
 			"Ортодонтическое лечение восстанавливает не только эстетику улыбки, но и правильную работу сустава.",
 		],
 		recommendedTreatmentRu:
-			"Лечение на самолигирующей брекет-системе Damon или прозрачных элайнерах по результатам ТРГ-расчета и 3D-сетапа.",
+			"Лечение на самолигирующей брекет-системе или прозрачных элайнерах по результатам ТРГ-расчета и 3D-сетапа.",
 		imageUrl: "/radiology/sample_trg_cephalogram.jpg",
 		previewUrl: "/radiology/sample_trg_cephalogram.jpg",
 	},

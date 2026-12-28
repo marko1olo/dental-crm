@@ -23,7 +23,7 @@ export const SAMPLE_FISCAL_RECEIPT_1: FiscalReceipt54Fz = {
 		},
 		{
 			code804n: "A16.07.008",
-			titleRu: "Пломбирование корневых каналов термопластичной гуттаперчей GuttaCore",
+			titleRu: "Пломбирование корневых каналов термопластичной гуттаперчей",
 			quantity: 1,
 			priceRub: 4800,
 			totalRub: 4800,
@@ -31,7 +31,7 @@ export const SAMPLE_FISCAL_RECEIPT_1: FiscalReceipt54Fz = {
 		},
 		{
 			code804n: "A16.07.002.001",
-			titleRu: "Анестезия инфильтрационная Sol. Ultracaini DS Forte 1.7 ml",
+			titleRu: "Анестезия инфильтрационная артикаином 4% (1:100 000, 1,7 мл)",
 			quantity: 1,
 			priceRub: 1200,
 			totalRub: 1200,
@@ -55,9 +55,9 @@ export const SAMPLE_PORTAL_INVOICES: PortalInvoiceItem[] = [
 		paidAtIso: "2026-08-28T11:05:00+03:00",
 		fiscalReceipt: SAMPLE_FISCAL_RECEIPT_1,
 		items: [
-			{ code: "A16.07.030.002", titleRu: "Обработка 3 каналов Reciproc Blue", quantity: 1, priceRub: 8500, totalRub: 8500, toothFdi: "1.6" },
-			{ code: "A16.07.008", titleRu: "Обтурация каналов GuttaCore", quantity: 1, priceRub: 4800, totalRub: 4800, toothFdi: "1.6" },
-			{ code: "A16.07.002.001", titleRu: "Анестезия Ultracain DS Forte", quantity: 1, priceRub: 1200, totalRub: 1200, toothFdi: "1.6" },
+			{ code: "A16.07.030.002", titleRu: "Обработка 3 каналов машинными Ni-Ti файлами", quantity: 1, priceRub: 8500, totalRub: 8500, toothFdi: "1.6" },
+			{ code: "A16.07.008", titleRu: "Обтурация каналов термопластичной гуттаперчей", quantity: 1, priceRub: 4800, totalRub: 4800, toothFdi: "1.6" },
+			{ code: "A16.07.002.001", titleRu: "Анестезия артикаином 4% (1:100 000)", quantity: 1, priceRub: 1200, totalRub: 1200, toothFdi: "1.6" },
 		],
 	},
 	{
@@ -72,7 +72,7 @@ export const SAMPLE_PORTAL_INVOICES: PortalInvoiceItem[] = [
 		status: "unpaid",
 		items: [
 			{ code: "A16.07.004.001", titleRu: "Восстановление зуба коронкой из многослойного диоксида циркония", quantity: 1, priceRub: 25000, totalRub: 25000, toothFdi: "1.6" },
-			{ code: "A16.07.004.002", titleRu: "Цифровое интраоральное 3D-сканирование челюстей (iTero Element)", quantity: 1, priceRub: 3000, totalRub: 3000, toothFdi: "1.6" },
+			{ code: "A16.07.004.002", titleRu: "Цифровое интраоральное 3D-сканирование челюстей", quantity: 1, priceRub: 3000, totalRub: 3000, toothFdi: "1.6" },
 		],
 	},
 	{
@@ -80,7 +80,7 @@ export const SAMPLE_PORTAL_INVOICES: PortalInvoiceItem[] = [
 		invoiceNumber: "СЧ-2026/780",
 		issueDateIso: "2026-08-14",
 		dueDateIso: "2026-08-14",
-		titleRu: "Эстетическая реставрация зуба 2.4 нанокомпозитом Estelite Asteria",
+		titleRu: "Эстетическая реставрация зуба 2.4 светоотверждаемым нанокомпозитом",
 		totalAmountRub: 6800,
 		paidAmountRub: 6800,
 		remainingAmountRub: 0,
@@ -88,8 +88,8 @@ export const SAMPLE_PORTAL_INVOICES: PortalInvoiceItem[] = [
 		paymentMethod: "pos",
 		paidAtIso: "2026-08-14T14:50:00+03:00",
 		items: [
-			{ code: "A16.07.002.002", titleRu: "Восстановление зуба пломбой Estelite Asteria (II класс)", quantity: 1, priceRub: 5600, totalRub: 5600, toothFdi: "2.4" },
-			{ code: "A16.07.002.001", titleRu: "Анестезия инфильтрационная Ultracain DS", quantity: 1, priceRub: 1200, totalRub: 1200, toothFdi: "2.4" },
+			{ code: "A16.07.002.002", titleRu: "Восстановление зуба светоотверждаемым композитом (II класс)", quantity: 1, priceRub: 5600, totalRub: 5600, toothFdi: "2.4" },
+			{ code: "A16.07.002.001", titleRu: "Анестезия инфильтрационная (артикаин 4%, 1:200 000)", quantity: 1, priceRub: 1200, totalRub: 1200, toothFdi: "2.4" },
 		],
 	},
 ];

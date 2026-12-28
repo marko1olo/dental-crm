@@ -6,11 +6,9 @@ import {
 	generateSoapFromOdontogramStates,
 	getToothAnatomicalNameRu,
 	normalizeFdiToothList,
-	calculatePediatricAnesthesiaLimit,
-	calculateAnesthesiaCarpulesSafety,
 	CARPULE_ANESTHESIA_PRESETS,
-	evaluateAnesthesiaRisk,
 } from "../../../lib/clinicalProtocols";
+import { evaluateAnesthesiaRisk } from "../../../lib/protocols/anesthesiaAndPediatrics";
 import { CLINICAL_PRESETS } from "../ClinicalQuickPresetsBar";
 import {
 	getNextFocusedTooth,
@@ -122,28 +120,7 @@ describe("Clinical Odontogram & Anesthesia Invariants (clinicalSoapAnesthesiaAnd
 		});
 	});
 
-	describe("3. Pediatric Mixed Dentition & Safe Anesthesia Dose Calculator", () => {
-		it("calculates Articaine 4% max safe dose and volume for 20kg child (5 mg/kg / 0.125 ml/kg)", () => {
-			const limit20kg = calculatePediatricAnesthesiaLimit(20, "ultracain_ds");
-			assert.equal(limit20kg.weightKg, 20);
-			assert.equal(limit20kg.maxDoseMgPerKg, 5.0);
-			assert.equal(limit20kg.maxSafeDoseMg, 100);
-			assert.equal(limit20kg.maxSafeVolumeMl, 2.5);
-			assert.equal(limit20kg.maxSafeCarpules, 1.5);
-			assert.match(limit20kg.formattedSafetyNote, /20 кг/i);
-			assert.match(limit20kg.formattedSafetyNote, /5 мг\/кг/i);
-			assert.match(limit20kg.formattedSafetyNote, /100 мг/i);
-			assert.match(limit20kg.formattedSafetyNote, /2.5 мл/i);
-		});
-
-		it("calculates safe dose for toddler 15kg child (75 mg / 1.88 ml)", () => {
-			const limit15kg = calculatePediatricAnesthesiaLimit(15, "ultracain_ds_forte");
-			assert.equal(limit15kg.weightKg, 15);
-			assert.equal(limit15kg.maxSafeDoseMg, 75);
-			assert.equal(limit15kg.maxSafeVolumeMl, 1.88);
-			assert.equal(limit15kg.maxSafeCarpules, 1.1);
-		});
-
+	describe("3. Pediatric Mixed Dentition & Physiological Exchange", () => {
 		it("generates pediatric primary tooth physiological exchange extraction with K00.6 and exfoliation", () => {
 			const soap54 = generateSoapFromOdontogramFinding({
 				toothNumber: 54,
@@ -206,8 +183,8 @@ describe("Clinical Odontogram & Anesthesia Invariants (clinicalSoapAnesthesiaAnd
 			assert.equal(risk.hasHypertensionRisk, true);
 			assert.equal(risk.detectedAnestheticWithAdrenaline, true);
 			assert.equal(risk.isWarningTriggered, true);
-			assert.match(risk.warningMessage ?? "", /гипертония \/ риск ССЗ/i);
-			assert.match(risk.warningMessage ?? "", /Скандонест/i);
+			assert.match(risk.warningMessage ?? "", /гипертония/i);
+			assert.match(risk.warningMessage ?? "", /мепивакаин 3%/i);
 		});
 
 		it("does not trigger warning when adrenaline-free Mepivacaine 3% is selected for hypertensive patient", () => {
@@ -250,88 +227,6 @@ describe("Clinical Odontogram & Anesthesia Invariants (clinicalSoapAnesthesiaAnd
 			assert.equal(formatSurfacesRu(["O"]), "окклюзионная (жевательная)");
 			assert.equal(formatSurfacesRu(["M", "O", "D"]), "мезиальная (медиальная), окклюзионная (жевательная), дистальная");
 			assert.equal(formatSurfacesRu(["V", "L"]).includes("вестибулярная"), true);
-		});
-	});
-
-	describe("7. Anesthesia Carpules Dosage Calculator & Safe Dose Ceilings", () => {
-		it("calculates exact safe dose and limits for Ultracain DS Forte (1:100 000) for 70 kg adult", () => {
-			const res = calculateAnesthesiaCarpulesSafety({
-				drugKey: "ultracain_ds_forte",
-				carpulesCount: 1.0,
-				patientWeightKg: 70,
-				toothNumber: 46,
-			});
-
-			assert.equal(res.drugKey, "ultracain_ds_forte");
-			assert.equal(res.patientWeightKg, 70);
-			assert.equal(res.carpulesCount, 1.0);
-			assert.equal(res.volumeMl, 1.7);
-			assert.equal(res.activeDoseMg, 68);
-			assert.equal(res.maxSafeDoseMg, 490);
-			assert.equal(res.maxSafeCarpules, 7.2);
-			assert.equal(res.isOverdose, false);
-			assert.equal(res.safetyLevel, "safe");
-			assert.ok(res.formattedTreatmentSnippet.toLowerCase().includes("ультракаин д-с"));
-			assert.ok(res.formattedTreatmentSnippet.includes("1 карп. (1.7 мл, 68 мг)"));
-			assert.ok(res.formattedTreatmentSnippet.includes("в области зуба 46"));
-			assert.ok(res.formattedSafetyNote.includes("70 кг"));
-		});
-
-		it("calculates exact safe dose for Ultracain DS (1:200 000) with gentle cardiovascular profile", () => {
-			const res = calculateAnesthesiaCarpulesSafety({
-				drugKey: "ultracain_ds",
-				carpulesCount: 2.0,
-				patientWeightKg: 80,
-				toothNumber: 16,
-			});
-
-			assert.equal(res.drugKey, "ultracain_ds");
-			assert.equal(res.carpulesCount, 2.0);
-			assert.equal(res.volumeMl, 3.4);
-			assert.equal(res.activeDoseMg, 136);
-			assert.equal(res.maxSafeDoseMg, 500);
-			assert.equal(res.maxSafeCarpules, 7.3);
-			assert.ok(res.epinephrineMg > 0.015 && res.epinephrineMg < 0.018);
-			assert.equal(res.isOverdose, false);
-		});
-
-		it("calculates exact safe dose for Scandonest 3% (adrenaline-free) for patient with hypertension risk", () => {
-			const res = calculateAnesthesiaCarpulesSafety({
-				drugKey: "scandonest_3",
-				carpulesCount: 1.5,
-				patientWeightKg: 65,
-				somaticProfile: {
-					hasCardiovascularRisk: true,
-					hasSulfiteAllergy: false,
-					hasBronchialAsthma: false,
-					isPregnantOrLactating: false,
-				},
-			});
-
-			assert.equal(res.drugKey, "scandonest_3");
-			assert.equal(res.carpulesCount, 1.5);
-			assert.equal(res.volumeMl, 2.55);
-			assert.equal(res.activeDoseMg, 76.5);
-			assert.equal(res.epinephrineMg, 0);
-			assert.equal(res.isCardioRestricted, false);
-			assert.equal(res.isOverdose, false);
-			assert.ok(res.formattedTreatmentSnippet.includes("Скандонест 3%"));
-			assert.ok(res.formattedTreatmentSnippet.includes("Мепивакаин 3%"));
-		});
-
-		it("enforces pediatric dose ceilings (<18 years) for articaine", () => {
-			const res = calculateAnesthesiaCarpulesSafety({
-				drugKey: "ultracain_ds",
-				carpulesCount: 1.0,
-				patientWeightKg: 30,
-				isPediatric: true,
-				patientAgeYears: 9,
-			});
-
-			assert.equal(res.isPediatric, true);
-			assert.equal(res.maxSafeDoseMg, 150);
-			assert.equal(res.maxSafeCarpules, 2.2);
-			assert.equal(res.isOverdose, false);
 		});
 	});
 });

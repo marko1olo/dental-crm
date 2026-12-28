@@ -3777,6 +3777,30 @@ test("Guard-Hardener V5: resolveUseStagedMode (--files fix), ROT-061 W2 simulato
 	assert.deepEqual(brandHits("apps/web/src/services/voice/dentalSpeechLexicon.ts", 'const d = "Fuji IX OptiBond FL Damon Q";'), []);
 	assert.deepEqual(brandHits("apps/api/src/ai/dentalPrompt.ts", 'const d = "Ультракаин Д-С Септанест";'), []);
 	assert.deepEqual(brandHits("apps/web/src/components/implants/implantCatalogData.ts", 'const b = "Straumann";'), []);
+	// Exact Class A allowlist synced with check-copy-slop (markingValidation + implantAndBoneMaterialsData only)
+	assert.deepEqual(
+		brandHits("packages/shared/src/fiscal/markingValidation.ts", '"07612345678901": { tradeName: "Дентальный имплантат Straumann BLX", category: "implant", gtinSource: "synthetic_fixture" },'),
+		[],
+	);
+	assert.deepEqual(
+		brandHits("packages/shared/src/fiscal/markingValidation.ts", '"03400930000014": { tradeName: "Септанест с адреналином 1:100 000 (Septodont)", category: "anesthetic", gtinSource: "synthetic_fixture" },'),
+		[],
+	);
+	assert.deepEqual(
+		brandHits("packages/shared/src/clinical/materials/implantAndBoneMaterialsData.ts", 'nameRu: "Osstem TS III SA/CA (Южная Корея)",'),
+		[],
+	);
+	// Negative: phantom actor / SanPiN brand still blocked inside allowlisted Class A files
+	assert.ok(
+		brandHits("packages/shared/src/fiscal/markingValidation.ts", 'const actor = "Смирнова А.В.";').includes("ANTI_BLIND_SANPIN_BRAND_AND_PHANTOM_ACTOR"),
+	);
+	assert.ok(
+		brandHits("packages/shared/src/clinical/materials/implantAndBoneMaterialsData.ts", 'const dev = "Melag Vacuklav 44";').includes("ANTI_BLIND_SANPIN_BRAND_AND_PHANTOM_ACTOR"),
+	);
+	// Negative: sibling file outside exact path list must STILL be blocked
+	assert.ok(
+		brandHits("packages/shared/src/clinical/materials/unknownPresets.ts", 'nameRu: "Osstem TS III SA/CA (Южная Корея)",').includes("ANTI_BLIND_SANPIN_BRAND_AND_PHANTOM_ACTOR"),
+	);
 
 	// 4. Phantom 804n fallback (invoicesPrintHelpers.ts:152,229) + 0 FP on placeholders / tests
 	assert.ok(

@@ -3,11 +3,11 @@ import type { CatalogServiceLookupItem } from "../treatmentPlanStagesEngine";
 import type { TreatmentPlanItem, TreatmentPlanStageKind } from "../types";
 
 export const BRAND_DEFAULTS: Record<ImplantBrandKey, { label: string; economy: number; standard: number; premium: number }> = {
-	straumann: { label: "Straumann Roxolid SLActive (Швейцария)", economy: 45000, standard: 52000, premium: 65000 },
-	nobel_biocare: { label: "Nobel Biocare Replace (Швеция)", economy: 42000, standard: 49000, premium: 58000 },
-	dentium: { label: "Dentium SuperLine SLA (Южная Корея)", economy: 24000, standard: 32000, premium: 38000 },
-	osstem: { label: "Osstem TS-III SA (Южная Корея)", economy: 22000, standard: 29000, premium: 35000 },
-	mis: { label: "MIS V3 / Seven (Израиль)", economy: 20000, standard: 26000, premium: 32000 },
+	straumann: { label: "Премиум-имплантат (сплав титана с цирконием, Швейцария)", economy: 45000, standard: 52000, premium: 65000 },
+	nobel_biocare: { label: "Премиум-имплантат (коническое соединение, Швеция)", economy: 42000, standard: 49000, premium: 58000 },
+	dentium: { label: "Стандарт-имплантат (SLA-поверхность, Южная Корея)", economy: 24000, standard: 32000, premium: 38000 },
+	osstem: { label: "Стандарт-имплантат (SA-поверхность, Южная Корея)", economy: 22000, standard: 29000, premium: 35000 },
+	mis: { label: "Базовый имплантат (коническое соединение, Израиль)", economy: 20000, standard: 26000, premium: 32000 },
 };
 
 /**
