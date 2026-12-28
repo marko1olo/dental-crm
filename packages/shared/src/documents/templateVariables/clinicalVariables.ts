@@ -1,10 +1,16 @@
+import {
+	PERMANENT_TEETH_QUADRANT_1,
+	PERMANENT_TEETH_QUADRANT_2,
+	PERMANENT_TEETH_QUADRANT_3,
+	PERMANENT_TEETH_QUADRANT_4,
+} from "../../clinical/dentalFormulaFdi.js";
 import type { DocumentTemplateVariableSpec } from "./types.js";
 
 const ALL_FDI_TEETH_NUMBERS: readonly number[] = [
-	18, 17, 16, 15, 14, 13, 12, 11,
-	21, 22, 23, 24, 25, 26, 27, 28,
-	31, 32, 33, 34, 35, 36, 37, 38,
-	41, 42, 43, 44, 45, 46, 47, 48,
+	...PERMANENT_TEETH_QUADRANT_1,
+	...PERMANENT_TEETH_QUADRANT_2,
+	...PERMANENT_TEETH_QUADRANT_3,
+	...[...PERMANENT_TEETH_QUADRANT_4].reverse(),
 ];
 
 const TEETH_DOCUMENT_TEMPLATE_VARIABLES: DocumentTemplateVariableSpec[] =

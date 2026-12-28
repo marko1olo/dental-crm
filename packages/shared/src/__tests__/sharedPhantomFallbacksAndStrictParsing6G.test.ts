@@ -40,6 +40,12 @@ import {
 	isValidStrictFdiToothInput,
 } from "../clinical/dentalFormulaFdi.js";
 import {
+	parseTier0DeterministicCommand,
+} from "../ai/c1c4AiConfiguratorContracts.js";
+import {
+	ALL_FDI_TEETH_NUMBERS,
+} from "../documents/templateVariables/clinicalVariables.js";
+import {
 	VALID_FDI_TOOTH_NUMBERS as V33D_VALID_FDI_TOOTH_NUMBERS,
 	isValidFdiToothNumber as isV33dValidFdiToothNumber,
 } from "../radiology/v33dContracts.js";
@@ -182,6 +188,26 @@ describe("6G Suite: Endo & EMR FDI Tooth Validation (No Phantom Tooth 11 / 16)",
 			assert.equal(isSchemaValidFdiToothNumber(badSchema), false);
 			assert.equal(fdiToothNumberSchema.safeParse(badSchema).success, false);
 		}
+
+		// Tier0 command FDI parsing delegates to strict 52-tooth SSOT
+		const tier0Valid = parseTier0DeterministicCommand("зуб 16 и 55 кариес");
+		assert.equal(tier0Valid.matched, true);
+		assert.deepEqual(tier0Valid.parsedPayload.targetTeeth, [16, 55]);
+		assert.equal(parseTier0DeterministicCommand("зуб 19 кариес").matched, false);
+		assert.equal(parseTier0DeterministicCommand("зуб 91 кариес").matched, false);
+		assert.equal(parseTier0DeterministicCommand("зуб 99 кариес").matched, false);
+		assert.equal(parseTier0DeterministicCommand("зуб 0 кариес").matched, false);
+
+		// clinicalVariables ALL_FDI_TEETH_NUMBERS matches 32 permanent teeth order from SSOT
+		assert.equal(ALL_FDI_TEETH_NUMBERS.length, 32);
+		assert.equal(ALL_FDI_TEETH_NUMBERS[0], 18);
+		assert.equal(ALL_FDI_TEETH_NUMBERS[7], 11);
+		assert.equal(ALL_FDI_TEETH_NUMBERS[8], 21);
+		assert.equal(ALL_FDI_TEETH_NUMBERS[15], 28);
+		assert.equal(ALL_FDI_TEETH_NUMBERS[16], 31);
+		assert.equal(ALL_FDI_TEETH_NUMBERS[23], 38);
+		assert.equal(ALL_FDI_TEETH_NUMBERS[24], 41);
+		assert.equal(ALL_FDI_TEETH_NUMBERS[31], 48);
 	});
 });
 

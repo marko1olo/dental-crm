@@ -11,11 +11,12 @@
  */
 
 import {
+	formatKopecksToRubles,
 	resolveValidIanaTimeZone,
 	todayDateKeyInTimeZone,
 	wallClockToUtcInTimeZone,
 } from "@dental/shared";
-import { and, asc, eq, ilike, isNull, or } from "drizzle-orm";
+import { and, asc, eq, ilike, inArray, isNull, or } from "drizzle-orm";
 import {
 	appointments,
 	cashBoxes,
@@ -36,6 +37,10 @@ import {
 	warehouses,
 } from "../../../db/schema.js";
 import { clinicTimeZone } from "../../reports/managerReports/timezone.js";
+import {
+	HISTORY_DEMO_PLAN_ITEMS_BY_SEQ,
+	seedDemoPlanItemsIfMissing,
+} from "./demoPlanItemsSeeder.js";
 import {
 	type DbTx,
 	DEMO_DOCTOR_2_ID,
@@ -334,7 +339,7 @@ export async function seedDemoAnalyticsHistory(
 			name: spec.title,
 			status: spec.status,
 			alternativeTier: spec.tier,
-			totalPrice: (spec.totalKopecks / 100).toFixed(2),
+			totalPrice: formatKopecksToRubles(spec.totalKopecks),
 			totalPriceKopecks: BigInt(spec.totalKopecks),
 			approvedAt: spec.status === "Draft" ? null : createdAt,
 			createdAt,
@@ -342,22 +347,73 @@ export async function seedDemoAnalyticsHistory(
 		};
 	});
 
-	const insertedPlans = await tx
-		.insert(treatmentPlans)
-		.values(planInsertRows)
-		.onConflictDoNothing()
-		.returning({ id: treatmentPlans.id, title: treatmentPlans.title });
+	const existingPlanIdByTitle = new Map<string, string>();
+	if (!isCanonical) {
+		const existingByTitle = await tx
+			.select({ id: treatmentPlans.id, title: treatmentPlans.title })
+			.from(treatmentPlans)
+			.where(
+				and(
+					eq(treatmentPlans.organizationId, organizationId),
+					inArray(
+						treatmentPlans.title,
+						planSpecs.map((s) => s.title),
+					),
+				),
+			)
+			.orderBy(asc(treatmentPlans.createdAt), asc(treatmentPlans.id));
+		for (const row of existingByTitle) {
+			if (!existingPlanIdByTitle.has(row.title)) {
+				existingPlanIdByTitle.set(row.title, row.id);
+			}
+		}
+	}
 
-	const resolvedPlanIds: string[] = planSpecs.map((spec, idx) => {
+	const rowsToInsert = isCanonical
+		? planInsertRows
+		: planInsertRows.filter((row) => !existingPlanIdByTitle.has(row.title));
+
+	const insertedPlans =
+		rowsToInsert.length > 0
+			? await tx
+					.insert(treatmentPlans)
+					.values(rowsToInsert)
+					.onConflictDoNothing()
+					.returning({ id: treatmentPlans.id, title: treatmentPlans.title })
+			: [];
+
+	const resolvedPlanIds: string[] = planSpecs.map((spec) => {
 		const canonical = histUuid(isCanonical, "1001", spec.seq);
 		if (canonical) return canonical;
-		return insertedPlans[idx]?.id ?? params.primaryPlanId ?? "";
+		return (
+			insertedPlans.find((p) => p.title === spec.title)?.id ??
+			existingPlanIdByTitle.get(spec.title) ??
+			params.primaryPlanId ??
+			""
+		);
 	});
+
+	const validResolvedPlanIds = resolvedPlanIds.filter((id) => id.trim().length > 0);
+	const existingStagePlanIds = new Set<string>();
+	if (validResolvedPlanIds.length > 0) {
+		const existingStages = await tx
+			.select({ planId: treatmentPlanStages.planId })
+			.from(treatmentPlanStages)
+			.where(
+				and(
+					eq(treatmentPlanStages.organizationId, organizationId),
+					inArray(treatmentPlanStages.planId, validResolvedPlanIds),
+				),
+			);
+		for (const st of existingStages) {
+			existingStagePlanIds.add(st.planId);
+		}
+	}
 
 	const stageRows = planSpecs
 		.map((spec, idx) => {
 			const planId = resolvedPlanIds[idx];
-			if (!planId) return null;
+			if (!planId || existingStagePlanIds.has(planId)) return null;
 			return {
 				organizationId,
 				planId,
@@ -369,9 +425,25 @@ export async function seedDemoAnalyticsHistory(
 		})
 		.filter((row): row is NonNullable<typeof row> => row !== null);
 
-	if (stageRows.length > 0 && insertedPlans.length > 0) {
+	if (stageRows.length > 0) {
 		await tx.insert(treatmentPlanStages).values(stageRows).onConflictDoNothing();
 	}
+
+	const planItemTargets = planSpecs
+		.map((spec, idx) => {
+			const planId = resolvedPlanIds[idx];
+			const items = HISTORY_DEMO_PLAN_ITEMS_BY_SEQ[spec.seq];
+			if (!planId || !items) return null;
+			return {
+				planId,
+				doctorId: spec.doctorId,
+				expectedTotalKopecks: BigInt(spec.totalKopecks),
+				items,
+			};
+		})
+		.filter((t): t is NonNullable<typeof t> => t !== null);
+
+	await seedDemoPlanItemsIfMissing(tx, organizationId, planItemTargets);
 
 	// 4. 60-дневное расписание по 3 креслам + смены врачей + визиты/позиции/счета/оплаты
 	const apptRows: Array<typeof appointments.$inferInsert> = [];

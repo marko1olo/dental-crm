@@ -190,6 +190,15 @@ describe("ICD-10 Dental Clinical Catalog & Matching Engine", () => {
 			assert.strictEqual(parsed.extractedToothNumber, null);
 			assert.ok(parsed.cleanedQuery.includes("99"));
 		});
+
+		it("strictly validates FDI tooth inputs via shared SSOT (rejects floats, junk, objects, supernumerary)", () => {
+			assert.strictEqual(Icd10MatchingEngine.isValidFdiTooth(16), true);
+			assert.strictEqual(Icd10MatchingEngine.isValidFdiTooth(55), true);
+			const badInputs: unknown[] = [0, 11.5, 19, 91, 99, 191, "16abc", { toString: () => "16" }];
+			for (const bad of badInputs) {
+				assert.strictEqual(Icd10MatchingEngine.isValidFdiTooth(bad as number), false);
+			}
+		});
 	});
 
 	describe("4. Multi-Word Fuzzy Search & Matching", () => {

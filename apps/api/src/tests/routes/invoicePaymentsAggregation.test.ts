@@ -12,7 +12,8 @@
 
 import { strict as assert } from "node:assert";
 import { describe, it } from "node:test";
-import { organizations, patientInvoices, patients, payments, users } from "../../db/schema.js";
+import { eq } from "drizzle-orm";
+import { invoiceItems, organizations, patientInvoices, patients, payments, users } from "../../db/schema.js";
 import { authTokenSecret } from "../../security/authSecret.js";
 import { invalidateStaffSessionCache } from "../../security/identity.js";
 import { issueStaffSession } from "../../security/staffSessionService.js";
@@ -48,16 +49,39 @@ function createMockReply() {
 			return statusCode;
 		},
 		get sentBody() {
-			return sentBody as { success?: boolean; invoices: Array<{
-				id: string;
-				totalAmountRub: number;
-				totalAmountKopecks: number;
-				paidAmountRub: number;
-				paidAmountKopecks: number;
-				remainingAmountRub: number;
-				remainingAmountKopecks: number;
-				status: string;
-			}> };
+			return sentBody as {
+				success?: boolean;
+				error?: string;
+				message?: string;
+				lineItems?: Array<{
+					id: string;
+					quantity: number;
+					unitPriceRub: number;
+					discountRub: number;
+					totalAmountRub: number;
+					toothNumber?: number;
+				}>;
+				items?: Array<{ id: string; quantity: number }>;
+				invoices: Array<{
+					id: string;
+					totalAmountRub: number;
+					totalAmountKopecks: number;
+					paidAmountRub: number;
+					paidAmountKopecks: number;
+					remainingAmountRub: number;
+					remainingAmountKopecks: number;
+					status: string;
+					items?: Array<{ id: string; quantity: number; toothNumber?: number }>;
+					lineItems?: Array<{
+						id: string;
+						quantity: number;
+						unitPriceRub: number;
+						discountRub: number;
+						totalAmountRub: number;
+						toothNumber?: number;
+					}>;
+				}>;
+			};
 		},
 		sent: false,
 	};
@@ -191,6 +215,85 @@ describe("Invoice Payments Aggregation SSOT (Mandate 8bm)", () => {
 			assert.equal(inv3.paidAmountKopecks, 500000, "Must reflect full paid amount in kopecks");
 			assert.equal(inv3.remainingAmountRub, 0, "Remaining must be 0 after full payment");
 			assert.equal(inv3.remainingAmountKopecks, 0, "Remaining kopecks must be 0");
+
+			// Phase 4: Explicit lineItems & strict quantity/toothCode parsing (no silent || 1)
+			const validItemId = fixtureUuid("invAgg", 7);
+			await withFixtureTenant(orgId, async (tx) => {
+				await tx.insert(invoiceItems).values({
+					id: validItemId,
+					organizationId: orgId,
+					invoiceId,
+					name: "Лечение каналов",
+					quantity: "2.50",
+					unitPriceKopecks: 100000n,
+					totalPriceKopecks: 225000n,
+					toothCode: "16",
+				});
+			});
+
+			const reply4 = createMockReply();
+			await handleListInvoices(listReq as never, reply4 as never);
+			assert.equal(reply4.statusCode, 200);
+			assert.equal(reply4.sentBody.lineItems?.length, 1);
+			assert.equal(reply4.sentBody.items?.length, 1);
+			const line4 = reply4.sentBody.lineItems?.[0];
+			assert.ok(line4);
+			assert.equal(line4.quantity, 2.5);
+			assert.equal(line4.unitPriceRub, 1000);
+			assert.equal(line4.discountRub, 250);
+			assert.equal(line4.totalAmountRub, 2250);
+			assert.equal(line4.toothNumber, 16);
+			const inv4 = reply4.sentBody.invoices.find((i) => i.id === invoiceId);
+			assert.equal(inv4?.lineItems?.length, 1);
+			assert.equal(inv4?.items?.length, 1);
+
+			// Malformed toothCode ("16abc") must yield undefined toothNumber
+			const badToothItemId = fixtureUuid("invAgg", 8);
+			await withFixtureTenant(orgId, async (tx) => {
+				await tx.insert(invoiceItems).values({
+					id: badToothItemId,
+					organizationId: orgId,
+					invoiceId,
+					name: "Консультация",
+					quantity: "1.00",
+					unitPriceKopecks: 50000n,
+					totalPriceKopecks: 50000n,
+					toothCode: "16abc",
+				});
+			});
+			const reply4b = createMockReply();
+			await handleListInvoices(listReq as never, reply4b as never);
+			assert.equal(reply4b.statusCode, 200);
+			const badToothLine = reply4b.sentBody.lineItems?.find((li) => li.id === badToothItemId);
+			assert.equal(badToothLine?.toothNumber, undefined);
+
+			// Corrupted non-positive quantity ("0.00") must warn and return 500 DataIntegrityError (never silently coerce to 1)
+			const badQtyItemId = fixtureUuid("invAgg", 9);
+			await withFixtureTenant(orgId, async (tx) => {
+				await tx.insert(invoiceItems).values({
+					id: badQtyItemId,
+					organizationId: orgId,
+					invoiceId,
+					name: "Битая позиция",
+					quantity: "0.00",
+					unitPriceKopecks: 50000n,
+					totalPriceKopecks: 50000n,
+				});
+			});
+			const warnings: unknown[] = [];
+			const warnReq = {
+				...listReq,
+				log: { warn: (...args: unknown[]) => { warnings.push(args); }, info: () => {}, error: () => {} },
+			};
+			const reply5 = createMockReply();
+			await handleListInvoices(warnReq as never, reply5 as never);
+			assert.equal(reply5.statusCode, 500);
+			assert.equal(reply5.sentBody.error, "DataIntegrityError");
+			assert.equal(warnings.length, 1);
+
+			await withFixtureTenant(orgId, async (tx) => {
+				await tx.delete(invoiceItems).where(eq(invoiceItems.invoiceId, invoiceId));
+			});
 		} finally {
 			invalidateStaffSessionCache(staffUserId, orgId);
 			await purgeFixtureOrganizations([orgId]);

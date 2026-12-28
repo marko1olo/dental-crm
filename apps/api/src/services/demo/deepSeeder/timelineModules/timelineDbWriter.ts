@@ -3,17 +3,25 @@
  */
 
 import { and, asc, eq, ilike } from "drizzle-orm";
-import { rublesToKopecks, SHOWCASE_PATIENTS } from "@dental/shared";
+import { formatKopecksToRubles, rublesToKopecks, SHOWCASE_PATIENTS } from "@dental/shared";
 import {
 	patients,
 	serviceCatalogItems,
 	toothStates,
 	treatmentItems,
+	treatmentPlanItemsNew,
 	treatmentPlanStages,
 	treatmentPlans,
 	visitDiaries,
 	visits,
 } from "../../../../db/schema.js";
+import {
+	linkPrimaryDemoTreatmentItemsToPlanItems,
+	PRIMARY_DEMO_PLAN_ITEMS,
+	PRIMARY_DEMO_PLAN_TITLE,
+	PRIMARY_DEMO_PLAN_TOTAL_KOPECKS,
+	seedDemoPlanItemsIfMissing,
+} from "../demoPlanItemsSeeder.js";
 import {
 	DEMO_PATIENT_1_ID,
 	DEMO_PATIENT_2_ID,
@@ -196,28 +204,66 @@ export async function writePatientTreatmentPlan(
 	p0: { id: string; fullName: string },
 	doctorUserId: string,
 ): Promise<string | undefined> {
-	const existingPlan = await tx
-		.select({ id: treatmentPlans.id })
+	const existingPrimaryPlans = await tx
+		.select({
+			id: treatmentPlans.id,
+			doctorId: treatmentPlans.doctorId,
+			totalPriceKopecks: treatmentPlans.totalPriceKopecks,
+		})
 		.from(treatmentPlans)
-		.where(eq(treatmentPlans.organizationId, organizationId))
+		.where(
+			and(
+				eq(treatmentPlans.organizationId, organizationId),
+				eq(treatmentPlans.title, PRIMARY_DEMO_PLAN_TITLE),
+			),
+		)
+		.orderBy(asc(treatmentPlans.createdAt), asc(treatmentPlans.id))
 		.limit(1);
 
-	if (existingPlan.length > 0) {
-		return existingPlan[0]?.id;
+	const fallbackExisting =
+		existingPrimaryPlans.length > 0
+			? existingPrimaryPlans
+			: await tx
+					.select({
+						id: treatmentPlans.id,
+						doctorId: treatmentPlans.doctorId,
+						totalPriceKopecks: treatmentPlans.totalPriceKopecks,
+					})
+					.from(treatmentPlans)
+					.where(eq(treatmentPlans.organizationId, organizationId))
+					.orderBy(asc(treatmentPlans.createdAt), asc(treatmentPlans.id))
+					.limit(1);
+
+	if (fallbackExisting.length > 0) {
+		const existingPlan = fallbackExisting[0];
+		if (!existingPlan) return undefined;
+		if (existingPlan.totalPriceKopecks === PRIMARY_DEMO_PLAN_TOTAL_KOPECKS) {
+			await seedDemoPlanItemsIfMissing(tx, organizationId, [
+				{
+					planId: existingPlan.id,
+					doctorId: existingPlan.doctorId ?? doctorUserId,
+					expectedTotalKopecks: PRIMARY_DEMO_PLAN_TOTAL_KOPECKS,
+					items: PRIMARY_DEMO_PLAN_ITEMS,
+				},
+			]);
+			await linkPrimaryDemoTreatmentItemsToPlanItems(tx, organizationId, existingPlan.id);
+		}
+		return existingPlan.id;
 	}
 
+	const planTotalKopecks = BigInt(rublesToKopecks(18500));
 	const [createdPlan] = await tx
 		.insert(treatmentPlans)
 		.values({
 			organizationId,
 			patientId: p0.id,
 			doctorId: doctorUserId,
-			title: "Комплексный план санации полости рта",
-			name: "Комплексный план санации полости рта",
+			title: PRIMARY_DEMO_PLAN_TITLE,
+			name: PRIMARY_DEMO_PLAN_TITLE,
 			status: "Active",
 			alternativeTier: "optimum",
-			totalPrice: "18500.00",
-			totalPriceKopecks: BigInt(rublesToKopecks(18500)),
+			totalPrice: formatKopecksToRubles(planTotalKopecks),
+			totalPriceKopecks: planTotalKopecks,
 			approvedAt: new Date(),
 		})
 		.onConflictDoNothing()
@@ -235,6 +281,14 @@ export async function writePatientTreatmentPlan(
 				autoArchived: false,
 			})
 			.onConflictDoNothing();
+		await seedDemoPlanItemsIfMissing(tx, organizationId, [
+			{
+				planId: createdPlan.id,
+				doctorId: doctorUserId,
+				expectedTotalKopecks: PRIMARY_DEMO_PLAN_TOTAL_KOPECKS,
+				items: PRIMARY_DEMO_PLAN_ITEMS,
+			},
+		]);
 		return createdPlan.id;
 	}
 
@@ -290,15 +344,39 @@ export async function writePatientTreatmentItems(
 		catalogRows,
 	});
 
+	const planItemIds: string[] = [];
+	if (params.treatmentPlanId) {
+		const planItems = await tx
+			.select({ id: treatmentPlanItemsNew.id })
+			.from(treatmentPlanItemsNew)
+			.where(
+				and(
+					eq(treatmentPlanItemsNew.organizationId, organizationId),
+					eq(treatmentPlanItemsNew.planId, params.treatmentPlanId),
+				),
+			)
+			.orderBy(asc(treatmentPlanItemsNew.createdAt), asc(treatmentPlanItemsNew.id));
+		for (const row of planItems) {
+			planItemIds.push(row.id);
+		}
+	}
+
 	const inserted = await tx
 		.insert(treatmentItems)
 		.values(
-			demoItems.map((item) => ({
-				...item,
-				priceKopecks: BigInt(item.priceKopecks),
-				unitPriceKopecks: BigInt(item.unitPriceKopecks),
-				discountKopecks: BigInt(item.discountKopecks),
-			})),
+			demoItems.map((item, idx) => {
+				const linkedPlanItemId =
+					item.treatmentPlanId && item.treatmentPlanId === params.treatmentPlanId
+						? planItemIds[idx] ?? null
+						: null;
+				return {
+					...item,
+					treatmentPlanItemId: linkedPlanItemId,
+					priceKopecks: BigInt(item.priceKopecks),
+					unitPriceKopecks: BigInt(item.unitPriceKopecks),
+					discountKopecks: BigInt(item.discountKopecks),
+				};
+			}),
 		)
 		.onConflictDoNothing()
 		.returning({ id: treatmentItems.id });

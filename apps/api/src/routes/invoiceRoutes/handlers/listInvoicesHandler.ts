@@ -2,9 +2,9 @@ import { formatInClinicTz, getClinicWallClockParts } from "@dental/shared/time/c
 import {
 	kopecksToRubles,
 	multiplyKopecksFractional,
-	resolveInvoiceTotalAmountRub,
+	parseStrictFiniteNumber,
+	parseStrictInteger,
 	resolveValidIanaTimeZone,
-	rublesToKopecks,
 } from "@dental/shared";
 import { and, desc, eq, inArray, or, sql } from "drizzle-orm";
 import type { FastifyReply, FastifyRequest } from "fastify";
@@ -212,7 +212,16 @@ export async function handleListInvoices(
 	}
 
 	const projectInvoiceItem = (item: typeof rawItems[number]) => {
-		const qty = Number(item.quantity) || 1;
+		const parsedQty = parseStrictFiniteNumber(item.quantity);
+		if (parsedQty === null || parsedQty <= 0) {
+			request.log.warn(
+				{ invoiceId: item.invoiceId, invoiceItemId: item.id, rawQuantity: item.quantity },
+				"Invalid non-positive invoice item quantity in DB",
+			);
+			return null;
+		}
+		const qty = parsedQty;
+		const parsedTooth = item.toothCode ? parseStrictInteger(item.toothCode, 10) : null;
 		const grossKopecks = multiplyKopecksFractional(Number(item.unitPriceKopecks), qty);
 		const discountKopecks = Math.max(0, grossKopecks - Number(item.totalPriceKopecks));
 		return {
@@ -221,7 +230,7 @@ export async function handleListInvoices(
 			serviceCode: item.serviceCode || undefined,
 			code: item.serviceCode || undefined,
 			toothCode: item.toothCode,
-			toothNumber: item.toothCode ? Number(item.toothCode) || undefined : undefined,
+			toothNumber: parsedTooth !== null && parsedTooth > 0 ? parsedTooth : undefined,
 			title: item.name,
 			name: item.name,
 			quantity: qty,
@@ -232,7 +241,21 @@ export async function handleListInvoices(
 		};
 	};
 
-	const items = rawItems.map(projectInvoiceItem);
+	const lineItems: Array<NonNullable<ReturnType<typeof projectInvoiceItem>>> = [];
+	const lineItemsByInvoiceId = new Map<string, Array<NonNullable<ReturnType<typeof projectInvoiceItem>>>>();
+	for (const rawItem of rawItems) {
+		const projected = projectInvoiceItem(rawItem);
+		if (!projected) {
+			return reply.code(500).send({
+				error: "DataIntegrityError",
+				message: "Обнаружена некорректная позиция счёта (неположительное или повреждённое количество).",
+			});
+		}
+		lineItems.push(projected);
+		const bucket = lineItemsByInvoiceId.get(rawItem.invoiceId) ?? [];
+		bucket.push(projected);
+		lineItemsByInvoiceId.set(rawItem.invoiceId, bucket);
+	}
 
 	const pageInvoiceRows = rawFetchedRows.slice(0, limit);
 	const invoices = pageInvoiceRows.map((inv) => {
@@ -266,9 +289,7 @@ export async function handleListInvoices(
 		const year = getClinicWallClockParts(refInstant, tz).year;
 		const invoiceNumber = formatCanonicalInvoiceNumber(inv.id, year);
 
-		const matchingItems = rawItems
-			.filter((it) => it.invoiceId === inv.id)
-			.map(projectInvoiceItem);
+		const matchingItems = lineItemsByInvoiceId.get(inv.id) ?? [];
 
 		return {
 			id: inv.id,
@@ -295,6 +316,7 @@ export async function handleListInvoices(
 			createdAt: inv.createdAt?.toISOString() || refInstant.toISOString(),
 			date: formatInClinicTz(refInstant, tz, "DD.MM.YYYY"),
 			items: matchingItems,
+			lineItems: matchingItems,
 		};
 	});
 
@@ -313,7 +335,9 @@ export async function handleListInvoices(
 		success: true,
 		data: invoices,
 		invoices,
-		items,
+		lineItems,
+		// TODO: legacy alias kept for compatibility (useInvoicesQuery fallback & coreflowR4FinalFixes6G); prefer `lineItems`.
+		items: lineItems,
 		hasMore,
 		nextCursorUpdatedAt,
 		nextCursorId,

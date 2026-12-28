@@ -23,6 +23,11 @@ describe("dentalLabOrderEngine — FDI Teeth & VITA Shades", () => {
 		assert.ok(!isValidFdiTooth(19));
 		assert.ok(!isValidFdiTooth(29));
 		assert.ok(!isValidFdiTooth(99));
+		assert.ok(!isValidFdiTooth(0));
+		assert.ok(!isValidFdiTooth(11.5));
+		assert.ok(!isValidFdiTooth(55));
+		assert.ok(!isValidFdiTooth("16abc"));
+		assert.ok(!isValidFdiTooth({ toString: () => "16" }));
 		assert.equal(VALID_FDI_TEETH.size, 32);
 	});
 
@@ -34,6 +39,8 @@ describe("dentalLabOrderEngine — FDI Teeth & VITA Shades", () => {
 		assert.deepEqual(parseFdiTeethString("46; 47 48"), [46, 47, 48]);
 		assert.deepEqual(parseFdiTeethString("11, 11, 21"), [11, 21]);
 		assert.deepEqual(parseFdiTeethString("не_зуб, 99"), []);
+		assert.deepEqual(parseFdiTeethString("11.5, 16abc, 0, 55"), []);
+		assert.deepEqual(parseFdiTeethString({ toString: () => "16" }), []);
 	});
 
 	it("formatFdiTeethDisplay форматирует зубы для вывода в карточке", () => {

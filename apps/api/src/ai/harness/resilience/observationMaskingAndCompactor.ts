@@ -15,6 +15,7 @@
  * - Never drops `assistant.tool_calls` or removes paired `role: "tool"` entries.
  */
 
+import { isStrictFdiToothNumber, isValidStrictFdiToothInput } from "@dental/shared";
 import { estimateTextTokens, extractEntitiesFromDialogue } from "@dental/shared/ai";
 import { createApiLogger, safeLogError } from "../../../observability/index.js";
 import type { AgentRouterChatMessage } from "../../router/routerTypes.js";
@@ -61,8 +62,9 @@ const MAX_ANCHOR_AMOUNTS = 24;
 const MAX_ANCHOR_TEETH = 40;
 const MAX_ANCHOR_TAINTED = 16;
 
-function isValidFdiTooth(n: number): boolean {
-	return (n >= 11 && n <= 48 && n % 10 >= 1 && n % 10 <= 8) || (n >= 51 && n <= 85 && n % 10 >= 1 && n % 10 <= 5);
+function parseStrictFdiToothCandidate(value: unknown): number | null {
+	if (!isValidStrictFdiToothInput(value)) return null;
+	return typeof value === "number" ? value : Number(String(value).trim());
 }
 
 function tryParseJson(text: string): unknown {
@@ -152,15 +154,15 @@ function collectSafetyFromJson(
 			lowerKey === "activetooth" ||
 			lowerKey === "active_tooth"
 		) {
-			const num = typeof value === "number" ? value : typeof value === "string" ? Number.parseInt(value, 10) : NaN;
-			if (Number.isInteger(num) && isValidFdiTooth(num) && acc.fdiTeeth.size < MAX_ANCHOR_TEETH) {
+			const num = parseStrictFdiToothCandidate(value);
+			if (num !== null && acc.fdiTeeth.size < MAX_ANCHOR_TEETH) {
 				acc.fdiTeeth.add(num);
 			}
 		} else if (lowerKey === "targetteeth" || lowerKey === "target_teeth" || lowerKey === "teeth") {
 			if (Array.isArray(value)) {
 				for (const item of value) {
-					const num = typeof item === "number" ? item : typeof item === "string" ? Number.parseInt(item, 10) : NaN;
-					if (Number.isInteger(num) && isValidFdiTooth(num) && acc.fdiTeeth.size < MAX_ANCHOR_TEETH) {
+					const num = parseStrictFdiToothCandidate(item);
+					if (num !== null && acc.fdiTeeth.size < MAX_ANCHOR_TEETH) {
 						acc.fdiTeeth.add(num);
 					}
 				}
@@ -223,7 +225,7 @@ export function extractSafetyAnchor(
 		// Extract clinical text entities (reuses @dental/shared/ai)
 		const extracted = extractEntitiesFromDialogue(content);
 		for (const tooth of extracted.teeth) {
-			if (isValidFdiTooth(tooth) && acc.fdiTeeth.size < MAX_ANCHOR_TEETH) {
+			if (isStrictFdiToothNumber(tooth) && acc.fdiTeeth.size < MAX_ANCHOR_TEETH) {
 				acc.fdiTeeth.add(tooth);
 			}
 		}

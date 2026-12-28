@@ -1,4 +1,4 @@
-import { ALL_VALID_FDI_TEETH } from "./icd10Types";
+import { isStrictFdiToothNumber } from "@dental/shared";
 
 /**
  * Нормализация кода МКБ-10 (преобразование русской 'К'/'к' в латинскую 'K', удаление пробелов, форматирование точек).
@@ -27,6 +27,6 @@ export function normalizeCode(raw: unknown): string {
 /**
  * Проверка валидности номера зуба по стандарту FDI (ISO 3950).
  */
-export function isValidFdiTooth(toothNumber: number): boolean {
-	return Number.isInteger(toothNumber) && ALL_VALID_FDI_TEETH.has(toothNumber);
+export function isValidFdiTooth(toothNumber: unknown): toothNumber is number {
+	return isStrictFdiToothNumber(toothNumber);
 }

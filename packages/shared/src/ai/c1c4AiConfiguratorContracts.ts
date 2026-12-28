@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { isStrictFdiToothNumber } from "../clinical/dentalFormulaFdi.js";
 import {
 	calculatePercentDiscountKopecks,
 	formatKopecksHumanRu,
@@ -794,17 +795,6 @@ export const Tier0RouteResultSchema = z
 	.strict();
 export type Tier0RouteResult = z.infer<typeof Tier0RouteResultSchema>;
 
-const VALID_FDI_TOOTH_NUMBERS = new Set<number>([
-	11, 12, 13, 14, 15, 16, 17, 18,
-	21, 22, 23, 24, 25, 26, 27, 28,
-	31, 32, 33, 34, 35, 36, 37, 38,
-	41, 42, 43, 44, 45, 46, 47, 48,
-	51, 52, 53, 54, 55,
-	61, 62, 63, 64, 65,
-	71, 72, 73, 74, 75,
-	81, 82, 83, 84, 85,
-]);
-
 function mapRussianToothConditionToCode(lowerPrompt: string): {
 	statusCode: string;
 	labelRu: string;
@@ -968,7 +958,7 @@ export function parseTier0DeterministicCommand(
 			const teeth: number[] = [];
 			for (const match of numberMatches) {
 				const num = Number.parseInt(match[1] ?? "", 10);
-				if (VALID_FDI_TOOTH_NUMBERS.has(num) && !teeth.includes(num)) {
+				if (isStrictFdiToothNumber(num) && !teeth.includes(num)) {
 					teeth.push(num);
 				}
 			}

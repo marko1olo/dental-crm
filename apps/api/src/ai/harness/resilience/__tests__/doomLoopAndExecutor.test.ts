@@ -391,4 +391,19 @@ describe("maskOldToolObservations (40 turns + MINE-2)", () => {
 		assert.equal(pairing.stats.synthesizedMissing, 0);
 		assert.equal(pairing.stats.droppedOrphans, 0);
 	});
+
+	it("extractSafetyAnchor validates FDI teeth strictly (rejects 11.5, '16abc', {toString}, 0, 99)", () => {
+		const masked = maskOldToolObservations([
+			{
+				role: "tool",
+				tool_call_id: "call-fdi",
+				content: JSON.stringify({
+					toothNumber: 11.5,
+					activeTooth: "16abc",
+					targetTeeth: [0, 99, 19, 91, "26", 46, { toString: () => "36" }],
+				}),
+			},
+		]);
+		assert.deepEqual(masked.safetyAnchor.fdiTeeth, [26, 46]);
+	});
 });

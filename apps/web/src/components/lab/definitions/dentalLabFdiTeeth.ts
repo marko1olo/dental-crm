@@ -1,24 +1,28 @@
 /**
- * dentalLabFdiTeeth.ts — Валидация и парсинг зубной формулы FDI (ISO 3950).
+ * dentalLabFdiTeeth.ts — Валидация и парсинг зубной формулы FDI (ISO 3950)
+ * для ортопедической зуботехнической лаборатории (постоянный прикус 11..48).
  */
 
-export const VALID_FDI_TEETH = new Set<number>([
-	11, 12, 13, 14, 15, 16, 17, 18,
-	21, 22, 23, 24, 25, 26, 27, 28,
-	31, 32, 33, 34, 35, 36, 37, 38,
-	41, 42, 43, 44, 45, 46, 47, 48,
-]);
+import {
+	isPermanentTooth,
+	isStrictFdiToothNumber,
+	isValidStrictFdiToothInput,
+	PERMANENT_TEETH,
+} from "@dental/shared";
 
-export function isValidFdiTooth(num: number): boolean {
-	return VALID_FDI_TEETH.has(num);
+export const VALID_FDI_TEETH = new Set<number>(PERMANENT_TEETH);
+
+export function isValidFdiTooth(num: unknown): num is number {
+	return isStrictFdiToothNumber(num) && isPermanentTooth(num);
 }
 
-export function parseFdiTeethString(raw: string | number | undefined | null): number[] {
+export function parseFdiTeethString(raw: unknown): number[] {
 	if (raw == null) return [];
 	if (typeof raw === "number") {
 		return isValidFdiTooth(raw) ? [raw] : [];
 	}
-	const str = String(raw).trim();
+	if (typeof raw !== "string") return [];
+	const str = raw.trim();
 	if (!str) return [];
 	const parts = str.split(/[\s,;+]+/).filter(Boolean);
 	const result: number[] = [];
@@ -28,9 +32,10 @@ export function parseFdiTeethString(raw: string | number | undefined | null): nu
 		if (/^[1-4]\.[1-8]$/.test(token)) {
 			token = token.replace(".", "");
 		}
-		const n = parseInt(token, 10);
-		if (!isNaN(n) && isValidFdiTooth(n)) {
-			if (!result.includes(n)) result.push(n);
+		if (!isValidStrictFdiToothInput(token)) continue;
+		const n = Number(token);
+		if (isValidFdiTooth(n) && !result.includes(n)) {
+			result.push(n);
 		}
 	}
 	return result.sort((a, b) => a - b);
