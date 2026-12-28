@@ -17,10 +17,14 @@
  *  - Утечки UUID / undefined / NaN / 043/у / 54-ФЗ / indexeddb / & / ASCII `>` / зашитых артикулов
  */
 
-export function runDomXrayProbeInPage({ isMobile, theme }) {
+export function runDomXrayProbeInPage(options = {}) {
 	const vw = window.innerWidth;
 	const vh = window.innerHeight;
 	const root = document.documentElement;
+	const isMobile = typeof options?.isMobile === "boolean" ? options.isMobile : vw <= 768;
+	const theme = typeof options?.theme === "string" && options.theme.length > 0
+		? options.theme
+		: (root.getAttribute("data-theme") || "light");
 	const horizontalOverflowPx = Math.max(0, Math.round(root.scrollWidth - vw));
 
 	const isHiddenInClosedDetails = (el, includeSelfDetails = true) => {
@@ -291,12 +295,14 @@ export function runDomXrayProbeInPage({ isMobile, theme }) {
 	for (const el of textCandidates) {
 		if (clippedTexts.length >= 25) break;
 		if (!isVisibleInActiveSurface(el)) continue;
-		if (el.children.length > 2) continue;
+		const isControlEl = el.matches("button, a[href], [role='button'], [role='tab']");
+		if (el.children.length > 2 && !isControlEl) continue;
 		const text = (el.textContent || "").replace(/\s+/g, " ").trim();
 		if (!text || text.length < 2) continue;
 		const style = window.getComputedStyle(el);
+		const clipsHoriz = style.overflowX === "hidden" || style.overflowX === "clip";
 		const isEllipsis = style.textOverflow === "ellipsis" && style.overflowX !== "visible";
-		if (el.scrollWidth > el.clientWidth + 2 && (isEllipsis || style.overflowX === "hidden")) {
+		if (el.scrollWidth > el.clientWidth + 1 && (isEllipsis || clipsHoriz)) {
 			const rect = el.getBoundingClientRect();
 			const insideControl = Boolean(el.closest("button, a[href], [role='button'], [role='tab'], .card button, [class*='card'] button"));
 			clippedTexts.push({
@@ -310,32 +316,65 @@ export function runDomXrayProbeInPage({ isMobile, theme }) {
 		}
 	}
 
-	// 2b. V9 (a): Inner ellipsis inside interactive controls (DenteButton wraps children in <span class="truncate">)
+	// 2b. V9 (a) + V29: Inner ellipsis & flex overflow clipping inside interactive controls
+	// (DenteButton wraps children in <span class="truncate">; also catches overflow:clip and un-truncated flex children sliced by control border/padding)
 	const innerEllipsisControls = [];
 	const seenInnerEllipsis = new Set();
 	for (const ctrl of document.querySelectorAll("button, a[href], [role='button'], [role='tab']")) {
 		if (innerEllipsisControls.length >= 25) break;
 		if (!isVisibleInActiveSurface(ctrl)) continue;
+		const ctrlStyle = window.getComputedStyle(ctrl);
+		const ctrlClips = ctrlStyle.overflowX === "hidden" || ctrlStyle.overflowX === "clip";
+		const ctrlRect = ctrl.getBoundingClientRect();
+		const ctrlPadR = parseFloat(ctrlStyle.paddingRight || "0") || 0;
+		const ctrlBorderR = parseFloat(ctrlStyle.borderRightWidth || "0") || 0;
+		const ctrlContentRight = ctrlRect.right - ctrlBorderR - ctrlPadR;
 		for (const desc of ctrl.querySelectorAll("*")) {
 			if (innerEllipsisControls.length >= 25) break;
 			if (desc.classList?.contains("sr-only") || desc.getAttribute("aria-hidden") === "true") continue;
+			if (desc.closest("svg, [aria-hidden='true'], .sr-only")) continue;
 			if (!isVisibleInActiveSurface(desc)) continue;
 			const ds = window.getComputedStyle(desc);
+			const descClips = ds.overflowX === "hidden" || ds.overflowX === "clip";
 			const isTruncatedStyle =
 				(ds.textOverflow === "ellipsis" && ds.overflowX !== "visible") ||
+				descClips ||
 				desc.classList?.contains("truncate");
-			if (!isTruncatedStyle) continue;
-			if (desc.scrollWidth > desc.clientWidth + 1 && desc.clientWidth > 0) {
-				const txt = (desc.textContent || "").replace(/\s+/g, " ").trim();
-				if (!txt) continue;
+			const txt = (desc.textContent || "").replace(/\s+/g, " ").trim();
+			if (!txt) continue;
+			const selfOverflow = isTruncatedStyle && desc.scrollWidth > desc.clientWidth + 1 && desc.clientWidth > 0;
+			let flexControlClip = false;
+			let measuredRightOverflow = 0;
+			if (
+				!selfOverflow &&
+				ctrlClips &&
+				desc.children.length === 0 &&
+				ds.position !== "absolute" &&
+				ds.position !== "fixed" &&
+				ctrlContentRight > ctrlRect.left + 8
+			) {
+				try {
+					const rg = document.createRange();
+					rg.selectNodeContents(desc);
+					const rr = rg.getBoundingClientRect();
+					if (rr.width > 0 && rr.right > ctrlContentRight + 1.5) {
+						flexControlClip = true;
+						measuredRightOverflow = Math.round(rr.right - ctrlContentRight);
+					}
+				} catch {
+					// Ignore detached Range nodes
+				}
+			}
+			if (selfOverflow || flexControlClip) {
 				const sel = shortSelector(desc);
 				const key = `${shortSelector(ctrl)}>>${sel}>>${txt.slice(0, 30)}`;
 				if (seenInnerEllipsis.has(key)) continue;
 				seenInnerEllipsis.add(key);
 				innerEllipsisControls.push({
 					text: txt.slice(0, 80),
-					scrollWidth: Math.round(desc.scrollWidth),
-					clientWidth: Math.round(desc.clientWidth),
+					scrollWidth: Math.round(flexControlClip ? desc.getBoundingClientRect().width : desc.scrollWidth),
+					clientWidth: Math.round(flexControlClip ? Math.max(0, desc.getBoundingClientRect().width - measuredRightOverflow) : desc.clientWidth),
+					clippedByControl: flexControlClip,
 					controlSelector: shortSelector(ctrl),
 					selector: sel,
 				});
@@ -343,20 +382,26 @@ export function runDomXrayProbeInPage({ isMobile, theme }) {
 		}
 	}
 
-	// 2c. V9 (b): Clipped <input placeholder> and non-empty <input value> measured via Canvas 2D
+	// 2c. V9 (b) + V29: Clipped <input placeholder> (honoring ::placeholder typography) and non-empty <input value> measured via Canvas 2D
 	const placeholderClipping = [];
 	const inputValueClipped = [];
 	let measureCtx = null;
-	const ensureMeasureCtx = (inputEl) => {
+	const ensureMeasureCtx = (inputEl, isPlaceholder = false) => {
 		if (!measureCtx) {
 			const c = document.createElement("canvas");
 			measureCtx = c.getContext("2d");
 		}
 		if (!measureCtx) return null;
 		const is = window.getComputedStyle(inputEl);
-		measureCtx.font = `${is.fontStyle} ${is.fontWeight} ${is.fontSize} ${is.fontFamily}`;
-		if ("letterSpacing" in measureCtx && is.letterSpacing && is.letterSpacing !== "normal") {
-			measureCtx.letterSpacing = is.letterSpacing;
+		const ps = isPlaceholder ? window.getComputedStyle(inputEl, "::placeholder") : null;
+		const fontStyle = (ps?.fontStyle && ps.fontStyle !== "" ? ps.fontStyle : is.fontStyle) || "normal";
+		const fontWeight = (ps?.fontWeight && ps.fontWeight !== "" ? ps.fontWeight : is.fontWeight) || "400";
+		const fontSize = (ps?.fontSize && ps.fontSize !== "" ? ps.fontSize : is.fontSize) || "14px";
+		const fontFamily = (ps?.fontFamily && ps.fontFamily !== "" ? ps.fontFamily : is.fontFamily) || "sans-serif";
+		const letterSpacing = ps?.letterSpacing && ps.letterSpacing !== "" ? ps.letterSpacing : is.letterSpacing;
+		measureCtx.font = `${fontStyle} ${fontWeight} ${fontSize} ${fontFamily}`;
+		if ("letterSpacing" in measureCtx) {
+			measureCtx.letterSpacing = letterSpacing && letterSpacing !== "normal" ? letterSpacing : "0px";
 		}
 		const padL = parseFloat(is.paddingLeft || "0") || 0;
 		const padR = parseFloat(is.paddingRight || "0") || 0;
@@ -376,10 +421,10 @@ export function runDomXrayProbeInPage({ isMobile, theme }) {
 		const placeholder = (input.getAttribute("placeholder") || "").trim();
 		if (!placeholder) continue;
 		if (input.clientWidth < 36) continue;
-		const measured = ensureMeasureCtx(input);
+		const measured = ensureMeasureCtx(input, true);
 		if (!measured) break;
 		const textW = measured.ctx.measureText(placeholder).width;
-		if (textW > measured.innerW + 2) {
+		if (textW > measured.innerW + 1) {
 			placeholderClipping.push({
 				placeholder: placeholder.slice(0, 80),
 				textWidthPx: Math.round(textW),
@@ -2169,6 +2214,11 @@ export function runDomXrayProbeInPage({ isMobile, theme }) {
 		}
 	}
 
+	const ellipsisDedupKeys = new Set();
+	for (const item of clippedTexts) ellipsisDedupKeys.add(`${item.selector}>>${item.text.slice(0, 30)}`);
+	for (const item of innerEllipsisControls) ellipsisDedupKeys.add(`${item.selector}>>${item.text.slice(0, 30)}`);
+	const ellipsisCount = ellipsisDedupKeys.size;
+
 	return {
 		viewport: { width: vw, height: vh, isMobile },
 		theme,
@@ -2221,6 +2271,7 @@ export function runDomXrayProbeInPage({ isMobile, theme }) {
 		clippedTexts,
 		innerEllipsisControlsCount: innerEllipsisControls.length,
 		innerEllipsisControls,
+		ellipsisCount,
 		placeholderClippingCount: placeholderClipping.length,
 		placeholderClipping,
 		inputValueClippedCount: inputValueClipped.length,

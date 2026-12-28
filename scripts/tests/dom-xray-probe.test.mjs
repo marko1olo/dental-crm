@@ -1660,3 +1660,104 @@ test("Modal tablist exclusion and inert/aria-hidden occlusion protect HEADER_STA
 		await browser.close();
 	}
 });
+
+test("Guard-Hardener V29: no-arg probe safety, button overflow:clip / flex clipping ('Загрузить ти...'), ::placeholder typography ('Поиск накладной или поставщика'), and clean 0-FP controls", async () => {
+	const executablePath = resolveBrowserBin();
+	const browser = await chromium.launch({
+		headless: true,
+		...(executablePath ? { executablePath } : {}),
+		args: ["--no-sandbox", "--disable-setuid-sandbox", "--disable-gpu"],
+	});
+
+	try {
+		const page = await browser.newPage({ viewport: { width: 390, height: 844 } });
+		await page.setContent(`
+			<!doctype html>
+			<html lang="ru" data-theme="light">
+			<head>
+				<style>
+					#ph-pseudo-wide::placeholder { font-size: 18px; font-weight: 700; letter-spacing: 0.04em; }
+				</style>
+			</head>
+			<body style="margin:0;padding:12px;background:#ffffff;color:#0f172a;font-family:sans-serif;box-sizing:border-box;">
+				<main>
+					<!-- 1. Classic DenteButton ellipsis inside overflow:hidden with 3 children (leftIcon + span + rightIcon) -->
+					<button id="btn-ellipsis-3ch" type="button" style="width:128px;height:44px;padding:0 10px;display:inline-flex;align-items:center;gap:6px;overflow:hidden;border:1px solid #cbd5e1;background:#fff;">
+						<svg aria-hidden="true" width="14" height="14" viewBox="0 0 14 14" style="flex-shrink:0;"><circle cx="7" cy="7" r="5" fill="#0f766e" /></svg>
+						<span class="truncate" style="display:block;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">Загрузить типовые нормы расхода</span>
+						<svg aria-hidden="true" width="14" height="14" viewBox="0 0 14 14" style="flex-shrink:0;"><rect width="8" height="8" x="3" y="3" fill="#0f766e" /></svg>
+					</button>
+
+					<!-- 2. CSS overflow-x: clip without text-overflow: ellipsis -->
+					<button id="btn-clip-only" type="button" style="width:120px;height:44px;padding:0 10px;display:block;overflow-x:clip;white-space:nowrap;border:1px solid #cbd5e1;background:#fff;margin-top:8px;">
+						Загрузить типовые нормы расхода
+					</button>
+
+					<!-- 3. Flex button clipping an un-truncated inner <span> (no .truncate / overflow:hidden on span) -->
+					<button id="btn-flex-slice" type="button" style="width:120px;height:44px;padding:0 10px;display:inline-flex;align-items:center;overflow:hidden;white-space:nowrap;border:1px solid #cbd5e1;background:#fff;margin-top:8px;">
+						<span style="white-space:nowrap;">Загрузить типовые нормы</span>
+					</button>
+
+					<!-- 4. Clipped search placeholder at 390px + ::placeholder styled larger than base input font -->
+					<input id="ph-waybill" type="text" placeholder="Поиск накладной или поставщика" style="width:220px;height:44px;padding:0 36px;font-size:14px;box-sizing:border-box;display:block;margin-top:8px;" />
+					<input id="ph-pseudo-wide" type="text" placeholder="Поиск накладной" style="width:185px;height:44px;padding:0 12px;font-size:12px;box-sizing:border-box;display:block;margin-top:8px;" />
+				</main>
+			</body>
+			</html>
+		`);
+
+		// Calling runDomXrayProbeInPage with NO args must NOT throw TypeError (regression from capture-clinic-material-stack-r2.mjs:297)
+		const dirtyNoArg = await page.evaluate(runDomXrayProbeInPage);
+		assert.equal(dirtyNoArg.viewport.isMobile, true);
+		assert.equal(dirtyNoArg.theme, "light");
+		assert.ok(dirtyNoArg.ellipsisCount >= 3, `Expected >=3 deduplicated ellipsis/clip items, got ${dirtyNoArg.ellipsisCount}`);
+		assert.ok(
+			dirtyNoArg.innerEllipsisControls.some((c) => c.controlSelector.includes("#btn-ellipsis-3ch") && c.text.includes("Загрузить типовые")),
+			"3-child DenteButton ellipsis must be caught",
+		);
+		assert.ok(
+			dirtyNoArg.clippedTexts.some((c) => c.selector.includes("#btn-clip-only") && c.insideControl === true),
+			"overflow-x: clip button must be caught in clippedTexts",
+		);
+		assert.ok(
+			dirtyNoArg.innerEllipsisControls.some((c) => c.controlSelector.includes("#btn-flex-slice") && c.clippedByControl === true),
+			"Un-truncated flex span clipped by parent button must be caught",
+		);
+		assert.ok(
+			dirtyNoArg.placeholderClipping.some((p) => p.selector.includes("#ph-waybill")),
+			`Expected #ph-waybill placeholder clipping, got: ${JSON.stringify(dirtyNoArg.placeholderClipping)}`,
+		);
+		assert.ok(
+			dirtyNoArg.placeholderClipping.some((p) => p.selector.includes("#ph-pseudo-wide")),
+			`Expected ::placeholder 18px bold font to trigger placeholderClipping, got: ${JSON.stringify(dirtyNoArg.placeholderClipping)}`,
+		);
+
+		const dirtyReport = evaluateDomXrayReport(dirtyNoArg, { state: "mob_light" });
+		const codes = new Set(dirtyReport.blockers.map((b) => b.code));
+		assert.ok(codes.has("INNER_ELLIPSIS_IN_CONTROL"));
+		assert.ok(codes.has("VIEWPORT_CLIPPED_CONTROLS"));
+		assert.ok(codes.has("PLACEHOLDER_CLIPPED"));
+
+		// Negative 0-FP check: short fitting button + wide fitting input placeholder
+		await page.setContent(`
+			<!doctype html>
+			<html lang="ru" data-theme="dark">
+			<body style="margin:0;padding:12px;background:#090f0e;color:#e9f2ef;font-family:sans-serif;box-sizing:border-box;">
+				<main>
+					<button id="btn-fit" type="button" style="height:44px;padding:0 14px;display:inline-flex;align-items:center;gap:6px;overflow:hidden;border:1px solid #263b36;background:#111c19;color:#e9f2ef;">
+						<svg aria-hidden="true" width="14" height="14" viewBox="0 0 14 14" style="flex-shrink:0;"><circle cx="7" cy="7" r="5" fill="#14b8a6" /></svg>
+						<span class="truncate" style="display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">Типовые нормы</span>
+					</button>
+					<input id="ph-fit" type="text" placeholder="Накладная или поставщик" style="width:320px;height:44px;padding:0 14px;font-size:14px;box-sizing:border-box;display:block;margin-top:8px;" />
+				</main>
+			</body>
+			</html>
+		`);
+		const cleanNoArg = await page.evaluate(runDomXrayProbeInPage);
+		assert.equal(cleanNoArg.theme, "dark");
+		assert.equal(cleanNoArg.ellipsisCount, 0, `Clean fitting button must have ellipsisCount=0, got: ${JSON.stringify({ clipped: cleanNoArg.clippedTexts, inner: cleanNoArg.innerEllipsisControls })}`);
+		assert.equal(cleanNoArg.placeholderClippingCount, 0, `Clean fitting placeholder must have 0 clipping, got: ${JSON.stringify(cleanNoArg.placeholderClipping)}`);
+	} finally {
+		await browser.close();
+	}
+});

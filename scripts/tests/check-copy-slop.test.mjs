@@ -1319,3 +1319,59 @@ test("Guard-Hardener V28: clinical/portal visible props catch Class B brands whi
 		"Brand-neutral INN copy, comments, and .includes() input matchers must have 0 FP",
 	);
 });
+
+test("Guard-Hardener V29: Latin Septanest caught in Class B visible copy/presets while sparing IDs, enum keys, matchers, and Class A allowlist", () => {
+	// Positive: Latin Septanest in visible JSX, label, prompt, and PRESET array
+	const leakySeptanest = `
+		export const ANES_PRESETS = [
+			{
+				label: "Septanest 1:100 000",
+				prompt: "Инфильтрационная анестезия septanest 1.7 мл",
+			},
+			"Septanest",
+		];
+		export const Badge = () => <span>Раствор Septanest</span>;
+	`;
+	const hits = scanBrandClassB("apps/web/src/components/anesthesia/samplePresets.tsx", leakySeptanest);
+	assert.equal(hits.length, 4, `Expected 4 Latin Septanest Class B hits, got ${hits.length}: ${JSON.stringify(hits)}`);
+	assert.ok(hits.every((h) => /^septanest$/i.test(h.brand)));
+
+	// Negative: non-visible IDs, snake_case keys, TS union types, .includes() matchers, tradeNames, comments
+	const cleanIdsAndMatchers = `
+		// Septanest comment ignored
+		export type AnestheticId = "septanest_100k" | "septanest_1_100000" | "septanest_100";
+		export const ANESTHETIC_CATALOG = [
+			{
+				id: "septanest_depth",
+				key: "septanest_100k",
+				drug: "septanest_1_100000",
+				label: "Глубокая местная анестезия",
+				tradeNames: ["Septanest"],
+			},
+			{
+				id: "art_septanest_ubistesin_carpule",
+				nameRu: "Карпула анестетика (Артикаин 4% 1.7 мл)",
+			},
+		];
+		export function isStrict(id: string) {
+			return id.includes("septanest");
+		}
+	`;
+	assert.deepEqual(
+		scanBrandClassB("apps/web/src/components/settings/cleanAnesthetics.ts", cleanIdsAndMatchers),
+		[],
+		"IDs, snake_case keys, union types, tradeNames, comments, and .includes() must have 0 FP for Latin Septanest",
+	);
+
+	// Negative: documented Class A allowlisted files stay exempt
+	for (const classAPath of [
+		"apps/api/src/ai/grammar/anesthesiaAndProceduresParser.ts",
+		"apps/api/src/pricelist/analyzer/categoryClassifiers.ts",
+		"apps/web/src/services/voice/dentalGrammar/constants/anestheticConfigs.ts",
+		"packages/shared/src/clinical/stenographer/clinicalVoiceSpeechFormatter.ts",
+		"packages/shared/src/mdlp/catalog.ts",
+	]) {
+		assert.ok(findClassABrandAllowlistEntry(classAPath), `Class A must cover ${classAPath}`);
+		assert.deepEqual(scanBrandClassB(classAPath, leakySeptanest), []);
+	}
+});

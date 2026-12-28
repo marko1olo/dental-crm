@@ -35,6 +35,7 @@ import {
 	checkTimelessModelHardcodeWarnings,
 	checkTwoStepSilentZeroFallback,
 	checkUnstableAuthEffectDeps,
+	checkUntrackedImportedByTracked,
 	codeOnly,
 	collectUntrackedCodeFiles,
 	extractKnownDeadRoutes,
@@ -4741,4 +4742,119 @@ test("Guard-Hardener V26: non_404_legacy_fetch_fallback catches else/if(!ok)/ear
 		).length,
 		0,
 	);
+});
+
+test("Guard-Hardener V29: UNTRACKED_IMPORTED_BY_TRACKED catches clean-clone breaks without blocking unrelated --only commits", () => {
+	// 1. Unit: clean-clone blocks tracked -> untracked (relative, @/ alias, .js -> .ts, directory index.ts)
+	const unitHit = checkUntrackedImportedByTracked({
+		mode: "clean-clone",
+		io: {
+			untrackedFiles: [
+				"apps/web/src/components/inventory/NewDrawer.tsx",
+				"apps/web/src/utils/popoverMath.ts",
+				"packages/shared/src/sanitizers/textClean.ts",
+				"apps/web/src/components/demoExit/index.ts",
+				"apps/web/src/components/inventory/__tests__/NewDrawer.test.tsx",
+				"scratch/tmpHelper.ts",
+				"docs/proofs/foo/bar.ts",
+			],
+			trackedFiles: [
+				"apps/web/src/components/inventory/Panel.tsx",
+				"apps/web/src/components/layout/Menu.tsx",
+				"apps/api/src/routes/chat.ts",
+				"apps/web/src/App.tsx",
+			],
+			readFileText: (f) => {
+				if (f.endsWith("Panel.tsx")) return 'import { NewDrawer } from "./NewDrawer";';
+				if (f.endsWith("Menu.tsx")) return 'import { clamp } from "@/utils/popoverMath.js";';
+				if (f.endsWith("chat.ts")) return 'import { clean } from "@dental/shared/sanitizers/textClean";';
+				if (f.endsWith("App.tsx")) return 'import { exitDemo } from "./components/demoExit";';
+				return "";
+			},
+		},
+	});
+	assert.equal(unitHit.violations.length, 4, `Expected 4 clean-clone violations, got ${JSON.stringify(unitHit.violations.map((v) => v.codeSnippet))}`);
+	assert.ok(unitHit.violations.every((v) => v.pattern.rule === "UNTRACKED_IMPORTED_BY_TRACKED" && v.pattern.severity === "CRITICAL"));
+
+	// 2. Unit: staged mode does NOT block unrelated --only commit, DOES warn, and DOES block staging an import to an unstaged untracked file
+	const unrelatedStaged = checkUntrackedImportedByTracked({
+		mode: "staged",
+		diffText: diffWith("apps/web/src/components/booking/BookingCard.tsx", "export const Card = () => null;"),
+		io: {
+			untrackedFiles: ["apps/web/src/components/inventory/NewDrawer.tsx"],
+			trackedFiles: ["apps/web/src/components/inventory/Panel.tsx"],
+			readFileText: () => 'import { NewDrawer } from "./NewDrawer";',
+		},
+	});
+	assert.equal(unrelatedStaged.violations.length, 0, "Unrelated --only commit must NOT be blocked by peer untracked file");
+	assert.equal(unrelatedStaged.warnings.length, 1, "Working-tree untracked import must still surface as soft warning");
+
+	const brokenCommitStaged = checkUntrackedImportedByTracked({
+		mode: "staged",
+		diffText: diffWith("apps/web/src/components/inventory/Panel.tsx", 'import { NewDrawer } from "./NewDrawer";'),
+		io: {
+			untrackedFiles: ["apps/web/src/components/inventory/NewDrawer.tsx"],
+			trackedFiles: ["apps/web/src/components/inventory/Panel.tsx"],
+			readFileText: () => 'import { NewDrawer } from "./NewDrawer";',
+		},
+	});
+	assert.equal(brokenCommitStaged.violations.length, 1, "Staging a new import to an unstaged untracked file MUST block");
+
+	const bothStagedDiff = [
+		diffWith("apps/web/src/components/inventory/Panel.tsx", 'import { NewDrawer } from "./NewDrawer";'),
+		"diff --git a/apps/web/src/components/inventory/NewDrawer.tsx b/apps/web/src/components/inventory/NewDrawer.tsx",
+		"new file mode 100644",
+		"--- /dev/null",
+		"+++ b/apps/web/src/components/inventory/NewDrawer.tsx",
+		"@@ -0,0 +1,1 @@",
+		"+export const NewDrawer = () => null;",
+	].join("\n");
+	const bothStaged = checkUntrackedImportedByTracked({
+		mode: "staged",
+		diffText: bothStagedDiff,
+		io: {
+			untrackedFiles: ["apps/web/src/components/inventory/NewDrawer.tsx"],
+			trackedFiles: ["apps/web/src/components/inventory/Panel.tsx"],
+			readFileText: () => 'import { NewDrawer } from "./NewDrawer";',
+		},
+	});
+	assert.equal(bothStaged.violations.length, 0, "Staging both importer and new file together MUST pass");
+
+	// 3. CLI integration in isolated temp git repo: --check-clean-clone exits 1, unrelated staged commit exits 0
+	const scriptAbs = path.resolve(process.cwd(), "scripts/check-staged-safety.mjs");
+	const tmp = mkdtempSync(path.join(tmpdir(), "dente-v29-clean-clone-"));
+	try {
+		const git = (args) => execFileSync("git", args, { cwd: tmp, encoding: "utf8" });
+		git(["init"]);
+		git(["config", "user.email", "test@example.com"]);
+		git(["config", "user.name", "DENTE Test"]);
+		mkdirSync(path.join(tmp, "apps/web/src/inv"), { recursive: true });
+		mkdirSync(path.join(tmp, "apps/web/src/other"), { recursive: true });
+		writeFileSync(path.join(tmp, "apps/web/src/inv/Panel.tsx"), 'import { Drawer } from "./Drawer";\nexport const P = Drawer;\n', "utf8");
+		writeFileSync(path.join(tmp, "apps/web/src/other/Safe.tsx"), "export const S = 1;\n", "utf8");
+		git(["add", "apps/web/src/inv/Panel.tsx", "apps/web/src/other/Safe.tsx"]);
+		git(["commit", "-m", "init"]);
+		// Create untracked file imported by tracked Panel.tsx
+		writeFileSync(path.join(tmp, "apps/web/src/inv/Drawer.tsx"), "export const Drawer = () => null;\n", "utf8");
+		// Stage unrelated file Safe.tsx
+		writeFileSync(path.join(tmp, "apps/web/src/other/Safe.tsx"), "export const S = 2;\n", "utf8");
+		git(["add", "apps/web/src/other/Safe.tsx"]);
+
+		const strictRes = spawnSync(process.execPath, [scriptAbs, "--check-clean-clone"], { cwd: tmp, encoding: "utf8" });
+		assert.equal(strictRes.status, 1, `--check-clean-clone must fail exit 1, got ${strictRes.status}`);
+		assert.match(strictRes.stderr, /CLEAN-CLONE FAILED/);
+		assert.match(strictRes.stderr, /Drawer\.tsx/);
+
+		const stagedRes = spawnSync(process.execPath, [scriptAbs], { cwd: tmp, encoding: "utf8" });
+		assert.equal(stagedRes.status, 0, `Unrelated staged commit must exit 0, got ${stagedRes.status}: ${stagedRes.stderr}`);
+		assert.match(stagedRes.stderr, /CLEAN-CLONE SOFT WARN/);
+
+		// Now add Drawer.tsx and re-verify --check-clean-clone passes!
+		git(["add", "apps/web/src/inv/Drawer.tsx"]);
+		const fixedRes = spawnSync(process.execPath, [scriptAbs, "--check-clean-clone"], { cwd: tmp, encoding: "utf8" });
+		assert.equal(fixedRes.status, 0, `--check-clean-clone must pass once tracked, got ${fixedRes.status}: ${fixedRes.stderr}`);
+		assert.match(fixedRes.stdout, /CLEAN-CLONE PASSED/);
+	} finally {
+		rmSync(tmp, { recursive: true, force: true });
+	}
 });

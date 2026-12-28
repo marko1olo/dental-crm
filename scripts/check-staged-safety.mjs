@@ -131,6 +131,7 @@ export function resolveDiffModeFlags(argv = process.argv.slice(2)) {
 }
 
 const { isAll, isWorktree, includeUntracked, explicitFiles } = resolveDiffModeFlags();
+const checkCleanClone = process.argv.slice(2).includes("--check-clean-clone");
 
 function parseExplicitFilesArg(argv = process.argv.slice(2)) {
 	const files = [];
@@ -5809,12 +5810,238 @@ function resolveImportToStem(importerRel, specifier) {
 		const normalized = path.posix.normalize(`apps/web/src/${specifier.slice(2)}`);
 		return stripCodeExt(normalized).replace(/\/index$/, "");
 	}
+	if (specifier.startsWith("@dental/shared/")) {
+		const normalized = path.posix.normalize(`packages/shared/src/${specifier.slice("@dental/shared/".length)}`);
+		return stripCodeExt(normalized).replace(/\/index$/, "");
+	}
 	if (specifier.startsWith(".")) {
 		const dir = path.posix.dirname(importerRel);
 		const normalized = path.posix.normalize(path.posix.join(dir, specifier));
 		return stripCodeExt(normalized).replace(/\/index$/, "");
 	}
 	return null;
+}
+
+const CLEAN_CLONE_PROD_PATH_RE = /^(?:apps|packages)\/[^/]+\/src\/.+\.(?:[cm]?[jt]sx?)$/;
+const CLEAN_CLONE_EXCLUDED_RE =
+	/(?:^|\/)(?:scratch|node_modules|dist|build|coverage|\.git)(?:\/|$)|^docs\/(?:proofs|screenshots|archive)\//i;
+
+function isCleanCloneProdFile(relPath) {
+	const norm = String(relPath ?? "").trim().replace(/\\/g, "/").replace(/^\.\//, "");
+	if (!norm || norm.endsWith(".d.ts")) return false;
+	if (CLEAN_CLONE_EXCLUDED_RE.test(norm) || isTestFile(norm)) return false;
+	return CLEAN_CLONE_PROD_PATH_RE.test(norm);
+}
+
+function listGitPaths(args, rootDir) {
+	try {
+		const raw = execFileSync("git", ["-c", "core.quotepath=false", ...args], {
+			cwd: rootDir,
+			encoding: "utf8",
+			maxBuffer: 64 * 1024 * 1024,
+		});
+		return raw.split("\0").filter(Boolean).map((p) => p.replace(/\\/g, "/").replace(/^\.\//, ""));
+	} catch (err) {
+		process.stderr.write(
+			`[check-staged-safety] warn: git ${args.join(" ")} failed: ${err instanceof Error ? err.message : String(err)}\n`,
+		);
+		return [];
+	}
+}
+
+function extractStagedNewProdFiles(diffText) {
+	const out = new Set();
+	if (!diffText) return out;
+	const chunks = diffText.split(/(?=^diff --git )/m).filter((c) => c.startsWith("diff --git "));
+	for (const chunk of chunks) {
+		if (!/^new file mode /m.test(chunk)) continue;
+		const header = chunk.match(/^diff --git a\/.+ b\/(.+)/);
+		if (!header) continue;
+		const file = header[1].trim().replace(/\\/g, "/");
+		if (isCleanCloneProdFile(file)) out.add(file);
+	}
+	return out;
+}
+
+/**
+ * Guard-Hardener V29 (`UNTRACKED_IMPORTED_BY_TRACKED`):
+ * Detects untracked production files inside `apps/*\/src` and `packages/*\/src`
+ * (excluding `__tests__`, `*.test.*`, `*.spec.*`, `scratch/`, `docs/proofs/`) that are
+ * actively imported by tracked code — the exact P0 clean-clone break that hit 7 modules on `main`.
+ *
+ * Modes:
+ * - `"clean-clone"` (CLI `--check-clean-clone`): scans ALL tracked working-tree prod files and returns
+ *   blocking `CRITICAL` violations (Exit 1).
+ * - `"staged"` (default `pre-commit --iron-gate`): blocks ONLY when a newly added `+` import line
+ *   in the staged diff points to an untracked file NOT staged in this commit (so active parallel
+ *   workers with in-flight untracked files never block unrelated `--only` commits!), while returning
+ *   working-tree matches in `warnings` (non-blocking).
+ * - `"warn"`: returns all working-tree matches in `warnings`, `violations: []`.
+ */
+export function checkUntrackedImportedByTracked(options = {}) {
+	const rootDir = path.resolve(options.rootDir ?? process.cwd());
+	const mode = options.mode ?? "warn";
+	const diffText = options.diffText ?? "";
+	const io = options.io ?? {};
+
+	const rawUntracked = Array.isArray(io.untrackedFiles)
+		? io.untrackedFiles
+		: listGitPaths(["ls-files", "--others", "--exclude-standard", "-z"], rootDir);
+	const untrackedProd = Array.from(new Set(rawUntracked.map((p) => String(p).replace(/\\/g, "/").replace(/^\.\//, "")).filter(isCleanCloneProdFile))).sort();
+	if (untrackedProd.length === 0) return { warnings: [], violations: [] };
+
+	const stagedNewFiles =
+		io.stagedNewFiles instanceof Set
+			? io.stagedNewFiles
+			: Array.isArray(io.stagedNewFiles)
+				? new Set(io.stagedNewFiles.map((p) => String(p).replace(/\\/g, "/").replace(/^\.\//, "")))
+				: extractStagedNewProdFiles(diffText);
+
+	const untrackedByStem = new Map();
+	const prefilterTokens = new Set();
+	for (const f of untrackedProd) {
+		const stem = stripCodeExt(f).replace(/\/index$/, "");
+		untrackedByStem.set(stem, f);
+		const fileBase = path.posix.basename(stripCodeExt(f));
+		if (fileBase.toLowerCase() === "index") {
+			const parentDir = path.posix.basename(path.posix.dirname(f));
+			if (parentDir) prefilterTokens.add(parentDir);
+			prefilterTokens.add("index");
+		} else if (fileBase) {
+			prefilterTokens.add(fileBase);
+		}
+	}
+
+	const buildFinding = (importer, lineNum, target, specifier, severity) => ({
+		file: importer,
+		lineNum,
+		target,
+		specifier,
+		pattern: {
+			rule: "UNTRACKED_IMPORTED_BY_TRACKED",
+			severity,
+			title: `Отслеживаемый файл импортирует untracked прод-модуль (${path.posix.basename(target)})`,
+			message:
+				`ЧТО СЛОМАНО: "${importer}:${lineNum}" импортирует "${specifier}" → "${target}", но "${target}" не отслеживается в git (untracked).\n` +
+				`       ГДЕ ВРЕД: clean-clone сборка/тесты на CI и у коллег упадут с ERR_MODULE_NOT_FOUND / Could not resolve (сегодня поймано 7 таких модулей на main!).\n` +
+				`       КАК ПОЧИНИТЬ: добавь "${target}" в этот же коммит (\`git add "${target}"\`) или убери импорт.`,
+			gateKey: "ORPHAN_ROUTES",
+		},
+		codeSnippet: `${specifier} -> ${target} (untracked)`,
+	});
+
+	const warnings = [];
+	const violations = [];
+	const seenWarnings = new Set();
+	const seenViolations = new Set();
+
+	const scanLineForUntracked = (importer, lineText, lineNum, targetBucket, seenBucket, severity, skipStagedNew) => {
+		let maybeTouches = false;
+		for (const tok of prefilterTokens) {
+			if (lineText.includes(tok)) {
+				maybeTouches = true;
+				break;
+			}
+		}
+		if (!maybeTouches) return;
+		IMPORT_SPECIFIER_RE.lastIndex = 0;
+		let match;
+		while ((match = IMPORT_SPECIFIER_RE.exec(lineText)) !== null) {
+			const spec = match[1];
+			if (!spec) continue;
+			const resolved = resolveImportToStem(importer, spec);
+			if (!resolved || !untrackedByStem.has(resolved)) continue;
+			const target = untrackedByStem.get(resolved);
+			if (target === importer) continue;
+			if (skipStagedNew && stagedNewFiles.has(target)) continue;
+			const key = `${importer}:${target}`;
+			if (seenBucket.has(key)) continue;
+			seenBucket.add(key);
+			targetBucket.push(buildFinding(importer, lineNum, target, spec, severity));
+		}
+	};
+
+	if (mode === "staged" && diffText) {
+		const chunks = diffText.split(/(?=^diff --git )/m).filter((c) => c.startsWith("diff --git "));
+		for (const chunk of chunks) {
+			if (/^deleted file mode /m.test(chunk)) continue;
+			const header = chunk.match(/^diff --git a\/.+ b\/(.+)/);
+			if (!header) continue;
+			const importer = header[1].trim().replace(/\\/g, "/");
+			if (!isCleanCloneProdFile(importer)) continue;
+			const hunks = chunk.split(/(?=^@@ )/m).filter((h) => h.startsWith("@@ "));
+			for (const hunk of hunks) {
+				const hLines = hunk.split("\n");
+				const hm = hLines[0]?.match(/\+(\d+)/);
+				let lineNum = hm ? Number.parseInt(hm[1], 10) - 1 : 0;
+				for (let i = 1; i < hLines.length; i++) {
+					const raw = hLines[i] ?? "";
+					if (raw.startsWith("+") && !raw.startsWith("+++")) {
+						lineNum++;
+						const addedCode = stripCommentsKeepStrings(raw.slice(1)).code;
+						if (addedCode) {
+							scanLineForUntracked(importer, addedCode, lineNum, violations, seenViolations, "CRITICAL", true);
+						}
+					} else if (!raw.startsWith("-") && !raw.startsWith("\\")) {
+						lineNum++;
+					}
+				}
+			}
+		}
+	}
+
+	const rawTracked = Array.isArray(io.trackedFiles)
+		? io.trackedFiles
+		: listGitPaths(["ls-files", "--cached", "-z"], rootDir);
+	const trackedProd = rawTracked.map((p) => String(p).replace(/\\/g, "/").replace(/^\.\//, "")).filter(isCleanCloneProdFile);
+	const readText =
+		io.readFileText ??
+		((rel) => {
+			const abs = path.resolve(rootDir, rel);
+			if (!existsSync(abs)) return "";
+			try {
+				return readFileSync(abs, "utf8");
+			} catch {
+				return "";
+			}
+		});
+
+	const tokenArr = Array.from(prefilterTokens);
+	for (const importer of trackedProd) {
+		const text = readText(importer);
+		if (!text) continue;
+		let maybeTouches = false;
+		for (const tok of tokenArr) {
+			if (text.includes(tok)) {
+				maybeTouches = true;
+				break;
+			}
+		}
+		if (!maybeTouches) continue;
+		IMPORT_SPECIFIER_RE.lastIndex = 0;
+		let match;
+		while ((match = IMPORT_SPECIFIER_RE.exec(text)) !== null) {
+			const spec = match[1];
+			if (!spec) continue;
+			const resolved = resolveImportToStem(importer, spec);
+			if (!resolved || !untrackedByStem.has(resolved)) continue;
+			const target = untrackedByStem.get(resolved);
+			if (target === importer) continue;
+			const key = `${importer}:${target}`;
+			const lineNum = text.slice(0, match.index).split("\n").length;
+			if (mode === "clean-clone") {
+				if (seenViolations.has(key)) continue;
+				seenViolations.add(key);
+				violations.push(buildFinding(importer, lineNum, target, spec, "CRITICAL"));
+			} else {
+				if (seenViolations.has(key) || seenWarnings.has(key) || stagedNewFiles.has(target)) continue;
+				seenWarnings.add(key);
+				warnings.push(buildFinding(importer, lineNum, target, spec, "WARN"));
+			}
+		}
+	}
+
+	return { warnings, violations };
 }
 
 /**
@@ -6637,6 +6864,9 @@ export function buildAdaptiveDiffCoaching(violations) {
 	if ([...rules].some((r) => /VISIBLE_MANDATE_OR_TRACKER|VISIBLE_GPU_OR_BASE64|VISIBLE_FKEY_SHORTCUT|NATIVE_INPUT_TIME|JSX_COLON_MISSING_SPACE|RTL_BIDI_MONEY_PREFIX|UNSAFE_DANGEROUS_HTML|PG_TX_EXTERNAL_IO|UNBOUNDED_MODULE_CACHE/.test(r))) {
 		lines.push(" 2af. [ROT-067 V6 AST]: 0 мандатов/ROT в UI, 0 GPU/SwiftShader/base64-placeholder, 0 (F1)/(F8) на кнопках, 0 <input type='time'> (24h DenteSelect), пробел после ':' в JSX, очистка \\u200F перед +formatMoney в <bdi>, санитайзер на dangerouslySetInnerHTML, 0 fetch/http/axios/readFileSync внутри PG TX и 0 неограниченных new Map()/Set() (BoundedTtlMap)!");
 	}
+	if (rules.has("UNTRACKED_IMPORTED_BY_TRACKED")) {
+		lines.push(" 1b. [CLEAN-CLONE]: отслеживаемый код импортирует untracked файл — добавь этот файл через `git add <file>` в тот же коммит (или проверь `node scripts/check-staged-safety.mjs --check-clean-clone`)!");
+	}
 	if (rules.has("ANTI_BLIND_ORDER_804N_FAKE_SUBCODE") || rules.has("ANTI_BLIND_ORDER_804N_SEMANTIC_MISMATCH")) {
 		lines.push(" 2ag. [СЕМАНТИКА 804н]: не выдумывай подкоды (`A16.07.030.004/.005`, `A16.07.008.004/.005`, `A16.07.011.001`, `A16.07.002.099`) и сверяй код↔название по Номенклатуре 804н (ОПТГ `A06.07.004` ≠ КЛКТ `A06.07.013`, фторирование `A11.07.012` ≠ анестезия `B01.003.004.*`, отбеливание `A16.07.050` ≠ гигиена `A16.07.051`, снятие пломбы `A16.07.091` ≠ лекарство в канал `A16.07.030.003`)!");
 	}
@@ -6768,6 +6998,32 @@ export function runSelfTest() {
 		["v22 case_collision_filename pos+neg", checkCaseCollisionFilenames(mkDiff("apps/web/src/components/Foo.ts", ["export const x = 1;"]), { existingFiles: ["apps/web/src/components/foo.ts"] }).some((v) => v.pattern.rule === "ANTI_BLIND_CASE_COLLISION_FILENAME") && checkCaseCollisionFilenames(mkDiff("apps/web/src/components/Bar.ts", ["export const x = 1;"]), { existingFiles: ["apps/web/src/components/foo.ts"] }).length === 0],
 		// Guard-Hardener V26 self-test checks
 		["v26 non_404_legacy_fetch_fallback pos+neg", checkRot058AstDiffGuards(mkDiff("apps/web/src/services/xApi.ts", ["export async function f() { const r = await fetch('/a'); if (r.ok) return r.json(); return (await fetch('/b')).json(); }"]), noDiskIo).some((v) => v.pattern.rule === "ANTI_BLIND_NON_404_LEGACY_FETCH_FALLBACK") && checkRot058AstDiffGuards(mkDiff("apps/web/src/services/xApi.ts", ["export async function f() { const r = await fetch('/a'); if (r.ok) return r.json(); if (r.status !== 404 && r.status !== 405 && r.status !== 501) throw new Error('err'); return (await fetch('/b')).json(); }"]), noDiskIo).length === 0],
+		// Guard-Hardener V29 self-test checks
+		["v29 clean_clone untracked_imported_by_tracked pos+neg", (() => {
+			const hit = checkUntrackedImportedByTracked({
+				mode: "clean-clone",
+				io: {
+					untrackedFiles: ["apps/web/src/components/inv/NewHelper.tsx"],
+					trackedFiles: ["apps/web/src/components/inv/Panel.tsx"],
+					readFileText: () => 'import { NewHelper } from "./NewHelper";',
+				},
+			});
+			const clean = checkUntrackedImportedByTracked({
+				mode: "staged",
+				diffText: mkDiff("apps/web/src/components/other/Card.tsx", ["export const C = 1;"]),
+				io: {
+					untrackedFiles: ["apps/web/src/components/inv/NewHelper.tsx"],
+					trackedFiles: ["apps/web/src/components/inv/Panel.tsx"],
+					readFileText: () => 'import { NewHelper } from "./NewHelper";',
+				},
+			});
+			return (
+				hit.violations.length === 1 &&
+				hit.violations[0].pattern.rule === "UNTRACKED_IMPORTED_BY_TRACKED" &&
+				clean.violations.length === 0 &&
+				clean.warnings.length === 1
+			);
+		})()],
 	];
 	const failed = checks.filter(([, ok]) => !ok);
 	if (failed.length > 0) {
@@ -6922,6 +7178,33 @@ export function runDiffSafetyAudit(options = {}) {
 			return 2;
 		}
 	}
+	const cleanCloneMode = options.checkCleanClone ?? checkCleanClone;
+	if (cleanCloneMode) {
+		console.log("\n🔎 [CLEAN-CLONE GUARD] Проверка импортов tracked -> untracked в apps/*/src и packages/*/src...");
+		const t0 = Date.now();
+		const { violations: cleanCloneViolations } = checkUntrackedImportedByTracked({
+			rootDir,
+			mode: "clean-clone",
+		});
+		const elapsedMs = Date.now() - t0;
+		if (cleanCloneViolations.length === 0) {
+			console.log(`✅ [CLEAN-CLONE PASSED] 0 импортов tracked -> untracked (${elapsedMs} ms).\n`);
+			return 0;
+		}
+		console.error("\n" + "=".repeat(80));
+		console.error(`🚨 [CLEAN-CLONE FAILED] Найдено ${cleanCloneViolations.length} импортов untracked прод-файлов (${elapsedMs} ms)!`);
+		console.error("=".repeat(80));
+		for (let i = 0; i < cleanCloneViolations.length; i++) {
+			const v = cleanCloneViolations[i];
+			console.error(`[${i + 1}/${cleanCloneViolations.length}] ❌ ${v.file}:${v.lineNum} -> ${v.target}`);
+			console.error(`       ${v.pattern.message}\n`);
+		}
+		for (const line of buildAdaptiveDiffCoaching(cleanCloneViolations)) {
+			console.error(line);
+		}
+		return 1;
+	}
+
 	const modeLabel =
 		filesArg.length > 0
 			? `(--files: ${filesArg.length} шт.)`
@@ -6934,6 +7217,25 @@ export function runDiffSafetyAudit(options = {}) {
 					: "(staged diff)";
 	console.log(`\n🔎 [DIFF SAFETY GUARD] Инспекция изменений ${modeLabel}...`);
 	const diffText = getDiff({ rootDir, explicitFiles: filesArg });
+
+	const cleanCloneScanMode = !isAll && filesArg.length === 0 ? "staged" : "warn";
+	const cleanCloneResult = checkUntrackedImportedByTracked({
+		rootDir,
+		mode: cleanCloneScanMode,
+		diffText,
+	});
+	if (cleanCloneResult.warnings.length > 0) {
+		console.warn(
+			`\n⚠️  [CLEAN-CLONE SOFT WARN] Найдено ${cleanCloneResult.warnings.length} working-tree импорт(ов) tracked -> untracked (НЕ блокирует чужие --only коммиты; строгий режим: --check-clean-clone):`,
+		);
+		for (const w of cleanCloneResult.warnings.slice(0, 10)) {
+			console.warn(`   - ${w.file}:${w.lineNum} -> ${w.target}`);
+		}
+		if (cleanCloneResult.warnings.length > 10) {
+			console.warn(`   ... и ещё ${cleanCloneResult.warnings.length - 10} шт.`);
+		}
+		console.warn("");
+	}
 
 	if (!diffText || diffText.trim().length === 0) {
 		console.log("ℹ️  Изменений для инспекции не обнаружено. Дифф чист.\n");
@@ -6960,6 +7262,7 @@ export function runDiffSafetyAudit(options = {}) {
 		...checkTestFilesAstRegression(diffText),
 		...checkRouteOrphanDiffRegression(diffText),
 		...checkOrphanProdModulesAndDuplicates(diffText),
+		...cleanCloneResult.violations,
 	];
 
 	if (violations.length === 0) {
