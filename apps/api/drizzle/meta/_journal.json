@@ -736,6 +736,13 @@
       "when": 1798929000000,
       "tag": "0360_fk_indexes_appointments_visits_and_dedup",
       "breakpoints": true
+    },
+    {
+      "idx": 105,
+      "version": "7",
+      "when": 1798930000000,
+      "tag": "0361_public_duplicate_indexes_cleanup",
+      "breakpoints": true
     }
   ]
 }
