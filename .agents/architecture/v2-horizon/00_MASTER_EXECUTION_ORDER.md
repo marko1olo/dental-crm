@@ -1,7 +1,7 @@
 # 🧭 DENTE CRM — Единый Мастер-Диспетчер Исполнения (`Master Sequencer v3 → v4`, Live `2026-12-28`)
 
-> **Срез L1 `2026-12-28` (`HEAD = origin/main = de21e691fa`, `DDL 0359 APPLIED`, next free `0360`, `api tsc = 0`):**
-> - **🚨 P0 ОТКРЫТИЕ `CT4 RAYSCAN` (`0e8119ea`):** **инверсия `Z` и `Y` на `180°`** (`IOP=1\0\0\0\1\0`, `patPos=undefined`, `inst=518→1`, аналогично `Vatech CT6..8`, `RAYSCAN CT9`, `HDXWILL CT10`) — аудит всех 6 вендоров у `#3 5d98f436`!
+> **Срез L1 `2026-12-28` (`HEAD = origin/main = 9bd47655d7`, `DDL 0359 APPLIED`, next free `0360`, `api tsc = 0`):**
+> - **✅ `CT4 RAYSCAN` `[ПРОВЕРЕНО: ЧИСТО]` на прод-лоадере (`5d98f436`, `10` КТ / `6` вендоров):** `realDicomSliceOrganizer.ts` + `realDicomVoxelIngestion.ts` (`flipY = IOP[4] < 0`) ориентируют `Y`/`Z` ровно на **всех `6/6` вендорах**! Инверсия `CT4` шла из 2 багов в `7` старых `scratch/` скриптах (1-арг `computeSliceNormalDistance` + `flipY = IOP[4] > 0`). Открыты: **`CT10 zMax=-4.031 < zMand=-3.168`** (`autoDetectDentalArch` + `ipp.x=+80`), парсинг **`0018,5100`/`0020,0020`** в `dicomSliceHeaderParser.ts`, перепроверка **`multi_vendor_pass_a_v2/` (`24` кадра)** слепыми `flash`-критиками `73433abc`/`b94c9455`.
 > - **🔬 АКТИВНОЕ НЕЗАКРЫВАЕМОЕ ИССЛЕДОВАНИЕ:** [`CBCT_VLM_COLLAGE_AND_MODULAR_PLANNING_LAB.md`](./CBCT_VLM_COLLAGE_AND_MODULAR_PLANNING_LAB.md) (`EXP-01..16`, `Pack A–G + G4b`, **`cbctVlmSanityGuard.ts` ✅ `737177629f`**, **`CT1` эталон закрыт** [`10` зубов `46..36`, `48` полуретинирован `~10–15°`, `18` прорезан, **`Q2 = 15.81 мм`** — VLM запрещено мерить мм «на глаз»!], **замок на платный AgentRouter `DeepSeek 4.1` high**!).
 > - **Закрытые и запушенные волны (`2026-12-28`, `PASSED WITH SKIPS: gitleaks`):**
 >   | Коммит | Волна / Скоуп | Статус | Ключевой пруф |
