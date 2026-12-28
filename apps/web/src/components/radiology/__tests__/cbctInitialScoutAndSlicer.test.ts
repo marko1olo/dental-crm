@@ -47,6 +47,8 @@ function inflatePngRgbaBytes(png: Buffer): Uint8Array {
 }
 import { CbctInitialScoutPanel } from "../mpr/sidebar/CbctInitialScoutPanel";
 import {
+	encodeRgbaToBase64JpegIfAvailable,
+	encodeRgbaToBase64Png,
 	getCollagePanelChromePx,
 	renderPanelsCollageRgba,
 } from "../scout/cbctCollagePngEncoder";
@@ -479,5 +481,102 @@ describe("CBCT One-Shot Scout Collage, 4-6 OPG Batch, Analytics Guard & Offscree
 				assert.ok(mad > 0.5, `Expected distinct OPG frames for ${a.id} vs ${b.id}, got meanAbsDiff=${mad.toFixed(2)}`);
 			}
 		}
+	});
+
+	it("8. Encodes RFC-compliant PNGs via fflate zlibSync with valid signature, CRCs, zlib header, Adler-32, and exact RGBA round-trip", () => {
+		const crc32Table = new Uint32Array(256);
+		for (let n = 0; n < 256; n++) {
+			let c = n;
+			for (let k = 0; k < 8; k++) c = (c & 1) !== 0 ? 0xedb88320 ^ (c >>> 1) : c >>> 1;
+			crc32Table[n] = c >>> 0;
+		}
+		const computeCrc32 = (bytes: Uint8Array): number => {
+			let c = 0xffffffff;
+			for (let i = 0; i < bytes.length; i++) {
+				c = (crc32Table[(c ^ (bytes[i] ?? 0)) & 0xff] ?? 0) ^ (c >>> 8);
+			}
+			return (c ^ 0xffffffff) >>> 0;
+		};
+		const computeAdler32 = (bytes: Uint8Array): number => {
+			let s1 = 1;
+			let s2 = 0;
+			for (let i = 0; i < bytes.length; i++) {
+				s1 = (s1 + (bytes[i] ?? 0)) % 65521;
+				s2 = (s2 + s1) % 65521;
+			}
+			return ((s2 << 16) | s1) >>> 0;
+		};
+
+		const w = 17;
+		const h = 13;
+		const src = new Uint8ClampedArray(w * h * 4);
+		for (let y = 0; y < h; y++) {
+			for (let x = 0; x < w; x++) {
+				const o = (y * w + x) * 4;
+				src[o] = (x * 15) & 0xff;
+				src[o + 1] = (y * 19) & 0xff;
+				src[o + 2] = ((x * 7 + y * 11) * 3) & 0xff;
+				src[o + 3] = (x + y) % 5 === 0 ? 128 : 255;
+			}
+		}
+
+		for (const level of [0, 6] as const) {
+			const png = Buffer.from(encodeRgbaToBase64Png(src, w, h, level), "base64");
+			assert.deepEqual(
+				Array.from(png.subarray(0, 8)),
+				[137, 80, 78, 71, 13, 10, 26, 10],
+				`Invalid PNG signature at level=${level}`,
+			);
+			const idatParts: Buffer[] = [];
+			const chunkTypes: string[] = [];
+			let ihdrDims: [number, number] = [0, 0];
+			let pos = 8;
+			while (pos + 12 <= png.length) {
+				const len = png.readUInt32BE(pos);
+				const type = png.toString("ascii", pos + 4, pos + 8);
+				const data = png.subarray(pos + 8, pos + 8 + len);
+				const storedCrc = png.readUInt32BE(pos + 8 + len);
+				const expectedCrc = computeCrc32(png.subarray(pos + 4, pos + 8 + len));
+				assert.equal(storedCrc, expectedCrc, `CRC32 mismatch on chunk ${type} at level=${level}`);
+				chunkTypes.push(type);
+				if (type === "IHDR") {
+					ihdrDims = [data.readUInt32BE(0), data.readUInt32BE(4)];
+					assert.equal(data[8], 8, "Expected 8-bit depth");
+					assert.equal(data[9], 6, "Expected RGBA color type 6");
+					assert.equal(data[10], 0);
+					assert.equal(data[11], 0);
+					assert.equal(data[12], 0);
+				} else if (type === "IDAT") {
+					idatParts.push(data);
+				}
+				pos += 12 + len;
+			}
+			assert.equal(pos, png.length, "Trailing garbage bytes after IEND");
+			assert.deepEqual(chunkTypes, ["IHDR", "IDAT", "IEND"]);
+			assert.deepEqual(ihdrDims, [w, h]);
+
+			const zlibStream = Buffer.concat(idatParts);
+			const cmf = zlibStream[0] ?? 0;
+			const flg = zlibStream[1] ?? 0;
+			assert.equal(cmf & 0x0f, 8, "zlib CM must be deflate (8)");
+			assert.equal(((cmf << 8) | flg) % 31, 0, "zlib FCHECK header must be divisible by 31");
+			assert.equal((flg & 0x20) !== 0, false, "zlib FDICT flag must be 0");
+
+			const rawScanlines = inflateSync(zlibStream);
+			assert.equal(rawScanlines.length, h * (1 + w * 4));
+			const storedAdler = zlibStream.readUInt32BE(zlibStream.length - 4);
+			assert.equal(storedAdler, computeAdler32(rawScanlines), "zlib Adler-32 trailer mismatch");
+
+			const decoded = inflatePngRgbaBytes(png);
+			assert.deepEqual(Array.from(decoded), Array.from(src), `Pixel round-trip mismatch at level=${level}`);
+		}
+
+		// Headless Node fallback emits PNG with identical pixel payload
+		const fallback = encodeRgbaToBase64JpegIfAvailable(src, w, h, 0.9);
+		assert.equal(fallback.mimeType, "image/png");
+		assert.deepEqual(
+			Array.from(inflatePngRgbaBytes(Buffer.from(fallback.base64, "base64"))),
+			Array.from(src),
+		);
 	});
 });
