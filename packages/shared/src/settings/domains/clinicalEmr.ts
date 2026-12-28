@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { clinicMaterialStackSettingDefinition } from "../clinicMaterialStack.js";
 import { defineSetting, type SettingDefinition } from "../registryTypes.js";
 
 const DOMAIN = "clinical_emr" as const;
@@ -294,4 +295,5 @@ export const clinicalEmrSettings: readonly SettingDefinition[] = [
 		writePermission: "inventory.write",
 		exportableInBranchClone: true,
 	}),
+	clinicMaterialStackSettingDefinition,
 ];

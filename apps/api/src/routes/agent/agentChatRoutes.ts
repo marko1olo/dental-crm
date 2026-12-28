@@ -44,7 +44,9 @@ import {
 } from "../../ai/session/copilotEventLogDb.js";
 import { addMessageToDb } from "../../ai/session/copilotMessageDb.js";
 import { getOrCreateSessionInDb } from "../../ai/session/copilotSessionDb.js";
-import { getDoctorStylePromptHintForHarness } from "../../ai/memory/doctorClinicalStyleService.js";
+import { formatEffectiveMaterialStackHint, resolveEffectiveMaterialStack } from "@dental/shared";
+import { getDoctorClinicalStyleProfile, getDoctorStylePromptHintForHarness } from "../../ai/memory/doctorClinicalStyleService.js";
+import { readClinicMaterialStackLayers } from "../../services/settings/clinicMaterialStackService.js";
 import {
 	ensureValidUuid,
 	normalizeOptionalRuntimeMode,
@@ -366,6 +368,7 @@ function extractMemoryFactStrings(rawFacts: unknown): string[] | undefined {
 
 export async function loadAgentChatContextFromDb(params: {
 	organizationId: string;
+	clinicId?: string | null | undefined;
 	doctorId: string | undefined;
 	sessionId: string | undefined;
 	patientId?: string | undefined;
@@ -566,12 +569,37 @@ export async function loadAgentChatContextFromDb(params: {
 			}
 
 			result.defaultMemoryFacts = extractMemoryFactStrings(prefs.copilotMemoryFacts);
-			if (params.doctorId) {
-				result.doctorStylePrompt = await getDoctorStylePromptHintForHarness(
-					tx,
-					params.organizationId,
-					params.doctorId,
-				);
+			const doctorHint = params.doctorId
+				? await getDoctorStylePromptHintForHarness(
+						tx,
+						params.organizationId,
+						params.doctorId,
+					)
+				: undefined;
+			const doctorStyleProfile = params.doctorId
+				? await getDoctorClinicalStyleProfile(
+						tx,
+						params.organizationId,
+						params.doctorId,
+					)
+				: null;
+			const materialStackLayers = await readClinicMaterialStackLayers(
+				tx,
+				params.organizationId,
+				params.clinicId ?? undefined,
+			);
+			const materialStackHint = formatEffectiveMaterialStackHint(
+				resolveEffectiveMaterialStack({
+					doctorStyle: doctorStyleProfile,
+					branchStack: materialStackLayers.branchStack,
+					orgStack: materialStackLayers.orgStack,
+				}),
+			);
+			const combinedStyleParts = [doctorHint?.trim() ?? "", materialStackHint.trim()].filter(
+				(part) => part.length > 0,
+			);
+			if (combinedStyleParts.length > 0) {
+				result.doctorStylePrompt = combinedStyleParts.join(" ");
 			}
 
 			const [orgRow] = await tx

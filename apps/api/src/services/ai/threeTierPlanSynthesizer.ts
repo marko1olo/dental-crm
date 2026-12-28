@@ -5,9 +5,11 @@ import {
 	extractFdiTeethNumbers,
 	extractToothSurfaces,
 	multiplyKopecks,
+	resolveEffectiveMaterialStack,
 	sumKopecks,
 	synthesize3TierPlanResponseSchema,
 	toExactKopecks,
+	type EffectiveClinicMaterialStack,
 	type Synthesize3TierPlanResponse,
 	type ThreeTierId,
 	type ThreeTierStage,
@@ -20,6 +22,8 @@ import {
 import { and, desc, eq } from "drizzle-orm";
 import { z } from "zod";
 import { agentRouterClient } from "../../ai/agentRouterClient.js";
+import { getActiveModelManifestV2 } from "../../ai/modelManifestV2.js";
+import { resolveDefaultGeminiModel } from "../../ai/router/modelAdapters.js";
 import {
 	AiByokKeyRequiredError,
 	AiPrivacyBlockedError,
@@ -31,6 +35,7 @@ import {
 	type AiPrivacyMode,
 } from "../../ai/privacy/index.js";
 import { getDoctorClinicalStyleProfile } from "../../ai/memory/doctorClinicalStyleService.js";
+import { readClinicMaterialStackLayers } from "../settings/clinicMaterialStackService.js";
 import type { TenantDb } from "../../db/client.js";
 import {
 	imagingStudies,
@@ -91,6 +96,7 @@ export type ThreeTierLlmCaller = (input: {
 
 export interface SynthesizeThreeTierOptions {
 	readonly organizationId: string;
+	readonly clinicId?: string | null | undefined;
 	readonly userId?: string | undefined;
 	readonly runReadTx: <T>(fn: (tx: TenantDb) => Promise<T>) => Promise<T>;
 	readonly request: ThreeTierSynthesizeRequest;
@@ -327,8 +333,7 @@ const INTENT_RULES: ReadonlyArray<{
 			/ортопед/i,
 			/циркон/i,
 			/керамик/i,
-			/emax/i,
-			/e-max/i,
+			/дисиликат(?:\s+лития)?|литиево[\s-]?дисиликатн/i,
 			/винир/i,
 			/вкладк/i,
 		],
@@ -336,7 +341,7 @@ const INTENT_RULES: ReadonlyArray<{
 		stageOrder: 4,
 		stageTitleRu: "Ортопедическое восстановление",
 		specialtyRu: "Ортопедия",
-		catalogPatterns: [/коронк/i, /циркон/i, /керамик/i, /металлокерам/i, /винир/i],
+		catalogPatterns: [/коронк/i, /циркон/i, /керамик/i, /дисиликат/i, /металлокерам/i, /винир/i],
 		fallbackTitleRu: "Протезирование коронкой",
 	},
 ];
@@ -474,58 +479,144 @@ function findCatalogCandidatesForIntent(
 	return [...matches].sort((a, b) => a.priceKopecks - b.priceKopecks);
 }
 
+function matchesConfiguredMaterial(title: string, configuredValue: string | null | undefined): boolean {
+	if (!configuredValue) return false;
+	const needle = configuredValue.trim().toLowerCase();
+	if (needle.length === 0) return false;
+	return title.toLowerCase().includes(needle);
+}
+
+function resolveTierMaterialHints(
+	intent: ClinicalIntentKind,
+	effectiveStack: EffectiveClinicMaterialStack,
+): {
+	readonly optimumHint: string | null;
+	readonly premiumHint: string | null;
+	readonly economyHint: string | null;
+} {
+	if (intent === "implant") {
+		return {
+			economyHint: effectiveStack.implants.economy,
+			optimumHint: effectiveStack.implants.optimum,
+			premiumHint: effectiveStack.implants.premium,
+		};
+	}
+	if (intent === "crown") {
+		return {
+			economyHint: null,
+			optimumHint: effectiveStack.ceramicsLab,
+			premiumHint: effectiveStack.ceramicsLab,
+		};
+	}
+	if (intent === "caries") {
+		return {
+			economyHint: null,
+			optimumHint: effectiveStack.composite,
+			premiumHint: effectiveStack.composite,
+		};
+	}
+	if (intent === "endo") {
+		return {
+			economyHint: null,
+			optimumHint: effectiveStack.endoFilesAndSealer,
+			premiumHint: effectiveStack.endoFilesAndSealer,
+		};
+	}
+	if (intent === "bone_graft") {
+		return {
+			economyHint: null,
+			optimumHint: effectiveStack.boneGraft ?? effectiveStack.barrierMembrane,
+			premiumHint: effectiveStack.boneGraft ?? effectiveStack.barrierMembrane,
+		};
+	}
+	if (intent === "hygiene") {
+		return {
+			economyHint: null,
+			optimumHint: effectiveStack.hygieneMethod,
+			premiumHint: effectiveStack.hygieneMethod,
+		};
+	}
+	return {
+		economyHint: null,
+		optimumHint: effectiveStack.sutures,
+		premiumHint: effectiveStack.sutures,
+	};
+}
+
 function selectCatalogItemForTier(
 	candidates: ReadonlyArray<CatalogRowNormalized>,
 	tierId: ThreeTierId,
-	preferredBrandHint: string | null,
+	intent: ClinicalIntentKind,
+	effectiveStack: EffectiveClinicMaterialStack,
 ): { readonly item: CatalogRowNormalized; readonly unitPriceKopecks: number } | null {
 	const first = candidates[0];
 	if (!first) return null;
+
+	const hints = resolveTierMaterialHints(intent, effectiveStack);
+	const effectiveUnitPrice = (item: CatalogRowNormalized, targetTier: ThreeTierId): number => {
+		const tierOverride = item.tierPrices[targetTier];
+		return tierOverride !== undefined && tierOverride > 0 ? tierOverride : item.priceKopecks;
+	};
 
 	let chosen: CatalogRowNormalized;
 	if (candidates.length === 1) {
 		chosen = first;
 	} else if (tierId === "economy") {
-		chosen = first;
+		const economyTierPriced = candidates.find(
+			(c) => c.tierPrices.economy !== undefined && c.tierPrices.economy > 0,
+		);
+		const economyStackMatch = hints.economyHint
+			? candidates.find((c) => matchesConfiguredMaterial(c.title, hints.economyHint))
+			: undefined;
+		chosen = economyStackMatch ?? economyTierPriced ?? first;
 	} else if (tierId === "premium") {
 		const highest = candidates[candidates.length - 1] ?? first;
 		const optimumBaseline = selectCatalogItemForTier(
 			candidates,
 			"optimum",
-			preferredBrandHint,
+			intent,
+			effectiveStack,
 		);
 		const minPremiumPrice = optimumBaseline?.unitPriceKopecks ?? 0;
-		const premiumMatch = [...candidates]
+		const eligibleReversed = [...candidates]
 			.reverse()
-			.find(
-				(c) =>
-					/straumann|nobel|emax|e-max|циркон|микроскоп|премиум/i.test(c.title) &&
-					c.priceKopecks >= minPremiumPrice,
-			);
-		chosen =
-			premiumMatch && premiumMatch.priceKopecks >= minPremiumPrice
-				? premiumMatch
-				: highest;
-	} else {
-		// optimum: уважаем профиль врача, если совпал бренд/материал, иначе середина прайса
-		const styleMatch = preferredBrandHint
-			? candidates.find((c) =>
-					c.title.toLowerCase().includes(preferredBrandHint.toLowerCase()),
-				)
-			: undefined;
-		chosen = styleMatch ?? candidates[Math.floor(candidates.length / 2)] ?? first;
-	}
+			.filter((c) => effectiveUnitPrice(c, "premium") >= minPremiumPrice);
 
-	const tierOverridePrice = chosen.tierPrices[tierId];
-	const unitPriceKopecks =
-		tierOverridePrice !== undefined && tierOverridePrice > 0
-			? tierOverridePrice
-			: chosen.priceKopecks;
+		// 1. Explicit configured stack match (implant.premium / ceramicsLab / etc.)
+		const stackMatch = hints.premiumHint
+			? eligibleReversed.find((c) => matchesConfiguredMaterial(c.title, hints.premiumHint))
+			: undefined;
+		// 2. Explicit catalog tier_prices.premium override
+		const tierPriceMatch = eligibleReversed.find(
+			(c) => c.tierPrices.premium !== undefined && c.tierPrices.premium > 0,
+		);
+		// 3. Vendor-neutral clinical markers (no hardcoded commercial implant/ceramic brands)
+		const neutralMarkerMatch = eligibleReversed.find((c) =>
+			/циркон|микроскоп|премиум|премиальн|дисиликат/i.test(c.title),
+		);
+
+		chosen = stackMatch ?? tierPriceMatch ?? neutralMarkerMatch ?? highest;
+	} else {
+		// optimum: respect effective stack (doctor -> branch -> org), then explicit tier_prices.optimum, then median
+		const styleMatch = hints.optimumHint
+			? candidates.find((c) => matchesConfiguredMaterial(c.title, hints.optimumHint))
+			: undefined;
+		const optimumTierPriced = candidates.find(
+			(c) => c.tierPrices.optimum !== undefined && c.tierPrices.optimum > 0,
+		);
+		chosen = styleMatch ?? optimumTierPriced ?? candidates[Math.floor(candidates.length / 2)] ?? first;
+	}
 
 	return {
 		item: chosen,
-		unitPriceKopecks: toExactKopecks(unitPriceKopecks),
+		unitPriceKopecks: toExactKopecks(effectiveUnitPrice(chosen, tierId)),
 	};
+}
+
+function resolveThreeTierRuntimeModel(): string {
+	const envModel = process.env.DENTE_3TIER_MODEL?.trim();
+	if (envModel) return envModel;
+	return resolveDefaultGeminiModel(getActiveModelManifestV2());
 }
 
 const TIER_METADATA: Record<
@@ -573,7 +664,7 @@ const llmOverridesSchema = z
 export async function synthesizeThreeTierPlan(
 	options: SynthesizeThreeTierOptions,
 ): Promise<Synthesize3TierPlanResponse> {
-	const { organizationId, userId, runReadTx, request, llmCaller } = options;
+	const { organizationId, clinicId, userId, runReadTx, request, llmCaller } = options;
 
 	// 1. Короткая READ ONLY транзакция для загрузки реального прайса, стиля врача и находок снимка
 	const dbSnapshot = await runReadTx(async (tx) => {
@@ -645,6 +736,11 @@ export async function synthesizeThreeTierPlan(
 		const styleProfile = effectiveDoctorId
 			? await getDoctorClinicalStyleProfile(tx, organizationId, effectiveDoctorId)
 			: null;
+		const materialStackLayers = await readClinicMaterialStackLayers(
+			tx,
+			organizationId,
+			clinicId ?? undefined,
+		);
 
 		const findingRows = request.studyId
 			? await tx
@@ -696,6 +792,7 @@ export async function synthesizeThreeTierPlan(
 			patientRow,
 			catalogRows,
 			styleProfile,
+			materialStackLayers,
 			findingRows,
 			toothStateRows,
 		};
@@ -753,27 +850,33 @@ export async function synthesizeThreeTierPlan(
 	let llmRecommendedIds: Partial<Record<ThreeTierId, ReadonlyArray<string>>> = {};
 
 	const styleProfile = dbSnapshot.styleProfile;
-	const preferredBrandHint =
-		styleProfile?.preferredImplantSystem ??
-		styleProfile?.preferredCompositeBrand ??
-		styleProfile?.defaultMaterials?.crown ??
-		null;
+	const effectiveMaterialStack = resolveEffectiveMaterialStack({
+		doctorStyle: styleProfile,
+		branchStack: dbSnapshot.materialStackLayers.branchStack,
+		orgStack: dbSnapshot.materialStackLayers.orgStack,
+	});
 
-	if (styleProfile) {
+	if (effectiveMaterialStack.hasAnyValue) {
 		const parts: string[] = [];
-		if (styleProfile.preferredImplantSystem) {
-			parts.push(`система ${styleProfile.preferredImplantSystem}`);
+		const implantLabel =
+			effectiveMaterialStack.implants.optimum ??
+			effectiveMaterialStack.implants.premium ??
+			effectiveMaterialStack.implants.economy;
+		if (implantLabel) {
+			parts.push(`система ${implantLabel}`);
 		}
-		if (styleProfile.preferredCompositeBrand) {
-			parts.push(`реставрации: ${styleProfile.preferredCompositeBrand}`);
+		if (effectiveMaterialStack.composite) {
+			parts.push(`реставрации: ${effectiveMaterialStack.composite}`);
 		}
-		if (styleProfile.defaultMaterials?.crown) {
-			parts.push(`ортопедия: ${styleProfile.defaultMaterials.crown}`);
+		if (effectiveMaterialStack.ceramicsLab) {
+			parts.push(`ортопедия: ${effectiveMaterialStack.ceramicsLab}`);
 		}
 		if (parts.length > 0) {
-			styleNoteRu = sanitize8zgClinicalText(
-				`Учтены предпочтения врача: ${parts.join(", ")}`,
-			);
+			const prefix =
+				effectiveMaterialStack.primarySource === "doctor"
+					? "Учтены предпочтения врача"
+					: "Учтён стек материалов клиники";
+			styleNoteRu = sanitize8zgClinicalText(`${prefix}: ${parts.join(", ")}`);
 		}
 	}
 
@@ -827,8 +930,7 @@ export async function synthesizeThreeTierPlan(
 								catalogSummary: compactCatalog,
 							});
 						}
-						const modelName =
-							process.env.DENTE_3TIER_MODEL?.trim() || "qwen/qwen3.6-27b";
+						const modelName = resolveThreeTierRuntimeModel();
 						let timeoutId: ReturnType<typeof setTimeout> | undefined;
 						try {
 							const response = await Promise.race([
@@ -890,7 +992,7 @@ export async function synthesizeThreeTierPlan(
 						organizationId,
 						userId: userId ?? null,
 						provider: guard.provider,
-						model: process.env.DENTE_3TIER_MODEL?.trim() || "qwen/qwen3.6-27b",
+						model: resolveThreeTierRuntimeModel(),
 						feature: "treatment_plan_3tier",
 						privacyMode: guard.policy.privacyMode,
 						isByok: guard.isByok,
@@ -951,7 +1053,12 @@ export async function synthesizeThreeTierPlan(
 							preferredCandidate.tierPrices[tierId] ??
 							preferredCandidate.priceKopecks,
 					}
-				: selectCatalogItemForTier(candidates, tierId, preferredBrandHint);
+				: selectCatalogItemForTier(
+						candidates,
+						tierId,
+						demand.intentKey,
+						effectiveMaterialStack,
+					);
 
 			if (!selected) {
 				const unmatchedKey = `${demand.intentKey}:${demand.toothNumber ?? "arch"}`;
