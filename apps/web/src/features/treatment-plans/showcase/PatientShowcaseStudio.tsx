@@ -2,6 +2,7 @@ import React, { useMemo, useState } from "react";
 import {
 	Check,
 	CheckCircle2,
+	ClipboardList,
 	Lock,
 	Monitor,
 	ShieldCheck,
@@ -10,8 +11,14 @@ import {
 	X,
 } from "lucide-react";
 import { kopecksToRubles, rublesToKopecks, percentageOfKopecks, splitKopecks } from "@dental/shared";
+import {
+	DEFAULT_CLINIC_TIMEZONE,
+	formatInClinicTz,
+	isValidIanaTimeZone,
+} from "@dental/shared/time/clinicTime";
 import { DenteBadge } from "../../../components/ui/DenteBadge";
 import { DenteButton } from "../../../components/ui/DenteButton";
+import { DenteEmptyState } from "../../../components/ui/DenteEmptyState";
 import { DenteInput } from "../../../components/ui/DenteInput";
 import { DenteMoney } from "../../../components/ui/DenteMoney";
 import { DenteSegmented } from "../../../components/ui/DenteSegmented";
@@ -30,6 +37,53 @@ const NDFL_ANNUAL_CAP_KOPECKS = rublesToKopecks(150000);
 const roundKopecksToWholeRubles = (kopecks: number): number =>
 	rublesToKopecks(Math.round(kopecksToRubles(kopecks)));
 
+function isRealCalendarDate(year: number, month: number, day: number): boolean {
+	if (!Number.isInteger(year) || !Number.isInteger(month) || !Number.isInteger(day)) return false;
+	if (year < 1900 || year > 2200 || month < 1 || month > 12 || day < 1 || day > 31) return false;
+	const probe = new Date(Date.UTC(year, month - 1, day));
+	return (
+		probe.getUTCFullYear() === year &&
+		probe.getUTCMonth() === month - 1 &&
+		probe.getUTCDate() === day
+	);
+}
+
+function formatPriceFrozenUntilRu(
+	raw: string | null | undefined,
+	clinicTimezone?: string | null,
+): string | null {
+	if (typeof raw !== "string") return null;
+	const trimmed = raw.trim();
+	if (!trimmed) return null;
+
+	const ymdMatch = /^(\d{4})-(\d{2})-(\d{2})$/.exec(trimmed);
+	if (ymdMatch) {
+		const year = Number.parseInt(ymdMatch[1] ?? "", 10);
+		const month = Number.parseInt(ymdMatch[2] ?? "", 10);
+		const day = Number.parseInt(ymdMatch[3] ?? "", 10);
+		if (!isRealCalendarDate(year, month, day)) return null;
+		return `${String(day).padStart(2, "0")}.${String(month).padStart(2, "0")}.${String(year).padStart(4, "0")}`;
+	}
+
+	const isoPrefixMatch = /^(\d{4})-(\d{2})-(\d{2})T/.exec(trimmed);
+	if (isoPrefixMatch) {
+		const year = Number.parseInt(isoPrefixMatch[1] ?? "", 10);
+		const month = Number.parseInt(isoPrefixMatch[2] ?? "", 10);
+		const day = Number.parseInt(isoPrefixMatch[3] ?? "", 10);
+		if (!isRealCalendarDate(year, month, day)) return null;
+	} else {
+		return null;
+	}
+
+	const parsedMs = Date.parse(trimmed);
+	if (!Number.isFinite(parsedMs)) return null;
+	const safeTz =
+		typeof clinicTimezone === "string" && isValidIanaTimeZone(clinicTimezone)
+			? clinicTimezone
+			: DEFAULT_CLINIC_TIMEZONE;
+	return formatInClinicTz(parsedMs, safeTz, "DD.MM.YYYY");
+}
+
 type InstallmentPeriod = "0" | "3" | "6" | "12" | "24";
 
 export interface PatientShowcaseStudioProps {
@@ -37,6 +91,8 @@ export interface PatientShowcaseStudioProps {
 	readonly selectedTierId?: ShowcaseTierKey | undefined;
 	readonly onSelectTier?: ((tierId: ShowcaseTierKey) => void) | undefined;
 	readonly onPrimaryAction?: ((tier: PatientShowcaseTier) => void) | undefined;
+	readonly onEditPlan?: (() => void) | undefined;
+	readonly clinicTimezone?: string | undefined;
 	readonly primaryActionLabel?: string | undefined;
 	readonly showSecondDisplayControl?: boolean | undefined;
 	readonly showTabletHandoffControl?: boolean | undefined;
@@ -49,6 +105,8 @@ export const PatientShowcaseStudio: React.FC<PatientShowcaseStudioProps> = ({
 	selectedTierId: controlledTierId,
 	onSelectTier,
 	onPrimaryAction,
+	onEditPlan,
+	clinicTimezone,
 	primaryActionLabel = "Выбрать этот вариант",
 	showSecondDisplayControl = true,
 	showTabletHandoffControl = false,
@@ -188,6 +246,10 @@ export const PatientShowcaseStudio: React.FC<PatientShowcaseStudioProps> = ({
 		label: tier.badgeText || tier.title,
 		shortLabel: tier.title,
 	}));
+
+	const hasAnyTierAmount = payload.tiers.some((t) => t.netTotalKopecks > 0);
+	const isEmptyPlan = payload.items.length === 0 && !hasAnyTierAmount;
+	const priceFrozenLabel = formatPriceFrozenUntilRu(payload.priceFrozenUntil, clinicTimezone);
 
 	return (
 		<div
@@ -350,27 +412,48 @@ export const PatientShowcaseStudio: React.FC<PatientShowcaseStudioProps> = ({
 				onSelectStage={setSelectedStageId}
 			/>
 
-			{/* Сравнение 3 вариантов лечения (3-Tier Luxury Cards) */}
-			{payload.tiers.length > 0 && (
+			{/* Пустое состояние: не показываем нулевые тарифы, рассрочку и кнопку выбора */}
+			{isEmptyPlan ? (
 				<section
-					data-testid="showcase-tiers-section"
-					className="rounded-2xl border border-[var(--line)] bg-[var(--paper)] p-2.5 space-y-1.5"
+					data-testid="showcase-empty-state"
+					className="rounded-2xl border border-[var(--line)] bg-[var(--paper)] p-4 sm:p-6"
 				>
-					<div className="flex flex-wrap items-center justify-between gap-2">
-						<div className="flex flex-wrap items-baseline gap-x-2 gap-y-0.5">
-							<h2 className="text-sm sm:text-base font-semibold text-[var(--ink)] m-0">
-								Варианты вашего плана лечения
-							</h2>
-							<p className="text-xs text-[var(--ink-muted)] m-0">
-								Стоимость фиксируется на срок действия предложения
-							</p>
-						</div>
-						{payload.priceFrozenUntil && (
-							<DenteBadge tone="info">
-								Цена зафиксирована до {new Date(payload.priceFrozenUntil).toLocaleDateString("ru-RU")}
-							</DenteBadge>
-						)}
-					</div>
+					<DenteEmptyState
+						variant="plain"
+						icon={<ClipboardList className="w-10 h-10 text-[var(--ink-muted)]" />}
+						title="В плане пока нет позиций для показа пациенту"
+						description="Добавьте процедуры в этапы плана, чтобы показать варианты стоимости, график оплаты и гарантии."
+						{...(onEditPlan
+							? {
+									actionLabel: "Вернуться к этапам плана",
+									onAction: onEditPlan,
+								}
+							: {})}
+					/>
+				</section>
+			) : (
+				<>
+					{/* Сравнение вариантов лечения */}
+					{payload.tiers.length > 0 && (
+						<section
+							data-testid="showcase-tiers-section"
+							className="rounded-2xl border border-[var(--line)] bg-[var(--paper)] p-2.5 space-y-1.5"
+						>
+							<div className="flex flex-wrap items-center justify-between gap-2">
+								<div className="flex flex-wrap items-baseline gap-x-2 gap-y-0.5">
+									<h2 className="text-sm sm:text-base font-semibold text-[var(--ink)] m-0">
+										Варианты вашего плана лечения
+									</h2>
+									<p className="text-xs text-[var(--ink-muted)] m-0">
+										Стоимость фиксируется на срок действия предложения
+									</p>
+								</div>
+								{priceFrozenLabel && (
+									<DenteBadge tone="info">
+										Цена зафиксирована до {priceFrozenLabel}
+									</DenteBadge>
+								)}
+							</div>
 
 					{/* Мобильный Segmented переключатель (<=768px — 1 активная карточка) */}
 					<div className="md:hidden">
@@ -609,6 +692,8 @@ export const PatientShowcaseStudio: React.FC<PatientShowcaseStudioProps> = ({
 						{primaryActionLabel}
 					</DenteButton>
 				</div>
+			)}
+				</>
 			)}
 
 			{footerSlot}

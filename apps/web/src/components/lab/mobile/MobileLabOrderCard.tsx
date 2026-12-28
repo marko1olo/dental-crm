@@ -14,7 +14,16 @@ export interface MobileLabOrderCardProps {
 
 export function MobileLabOrderCard({ order, onSelect }: MobileLabOrderCardProps): React.JSX.Element {
 	const orderNum = formatLabOrderDisplayNumber(order);
-	const toothDisplay = order.toothFdi ? `Зуб ${order.toothFdi}` : order.selectedTeeth?.length ? `Зуб ${order.selectedTeeth.join(", ")}` : "Челюсть";
+	const toothList = order.toothFdi
+		? order.toothFdi.split(/[,\s;]+/).map((s) => s.trim()).filter(Boolean)
+		: order.selectedTeeth?.map(String).filter(Boolean) ??
+			(order.teeth?.map(String).filter(Boolean) ?? []);
+	const toothDisplay =
+		toothList.length > 1
+			? `Зубы ${toothList.join(", ")}`
+			: toothList.length === 1
+				? `Зуб ${toothList[0]}`
+				: "Челюсть";
 	const constructionDisplay = formatLabConstructionTitle(order.constructionType, order.material ?? undefined);
 	const swatchBg = SHADE_SWATCH_MAP[order.colorVita?.toUpperCase() ?? ""]?.bg || "#f4eedb";
 	const labName = order.labName?.trim() || "";
@@ -39,6 +48,10 @@ export function MobileLabOrderCard({ order, onSelect }: MobileLabOrderCardProps)
 		return { label: "В работе", className: "bg-[var(--primary)]/15 text-[var(--primary)] border-[var(--primary)]/30" };
 	})();
 
+	const isReadyStatus = ["ready", "ready_in_clinic", "in_clinic", "shipped", "delivered", "received"].includes((order.status || "").toLowerCase());
+	const isCompletedStatus = ["completed", "delivered_to_patient", "fitted", "patient_fixation", "installed_completed", "seated", "installed"].includes((order.status || "").toLowerCase());
+	const progressFillPct = isCompletedStatus || isReadyStatus ? 100 : (stageIdx / 3) * 100;
+
 	return (
 		<article className="mobile-lab-card" onClick={() => onSelect(order)} data-testid={`mobile-lab-order-card-${order.id}`}>
 			<div className="mobile-lab-card-header">
@@ -62,7 +75,6 @@ export function MobileLabOrderCard({ order, onSelect }: MobileLabOrderCardProps)
 				</div>
 				<div className="mobile-lab-fdi-chip">
 					<span className="font-bold whitespace-nowrap shrink-0">{toothDisplay}</span>
-					<span className="opacity-40 shrink-0" aria-hidden="true">•</span>
 					<span className="mobile-lab-fdi-construction min-w-0 break-words">{constructionDisplay}</span>
 				</div>
 			</div>
@@ -83,11 +95,11 @@ export function MobileLabOrderCard({ order, onSelect }: MobileLabOrderCardProps)
 
 			<div className="mobile-lab-progress-track">
 				<div className="mobile-lab-stage-connector">
-					<div className="mobile-lab-stage-connector-fill" style={{ width: `${(stageIdx / 3) * 100}%` }} />
+					<div className="mobile-lab-stage-connector-fill" style={{ width: `${progressFillPct}%` }} />
 				</div>
 				{MOBILE_LAB_STAGES.map((st, idx) => {
-					const isDone = idx < stageIdx || (idx === 3 && stageIdx === 3);
-					const isCurrent = idx === stageIdx && stageIdx !== 3;
+					const isDone = isCompletedStatus ? idx <= 3 : isReadyStatus ? idx <= 2 : idx < stageIdx;
+					const isCurrent = isCompletedStatus ? false : isReadyStatus ? idx === 3 : idx === stageIdx;
 					return (
 						<div key={st.id} className={`mobile-lab-stage-item ${isDone ? "is-done" : ""} ${isCurrent ? "is-current" : ""}`}>
 							<div className="mobile-lab-stage-circle">

@@ -116,19 +116,14 @@ export const VisitSurgeryProtocolTab: React.FC<VisitSurgeryProtocolTabProps> = (
 				onClose={() => s.setIsImplantModalOpen(false)}
 				size="lg"
 				testId="visit-implant-passport-dialog"
-				title="Гарантийный паспорт дентального имплантата"
+				title="Паспорт имплантата"
 				headerActions={
-					s.effectiveTooth !== null ? (
-						<span className="text-xs px-2 py-0.5 rounded-md font-mono font-bold bg-[var(--primary-soft)] text-[var(--primary-text)] border border-[var(--line)]">
-							#{s.effectiveTooth}
-						</span>
-					) : undefined
+					<span className="text-xs px-2 py-0.5 rounded-md font-medium bg-[var(--paper-soft)] text-[var(--ink-muted)] border border-[var(--line)]">
+						А5
+					</span>
 				}
 				footer={
-					<div className="w-full flex items-center justify-between gap-2 flex-wrap">
-						<div className="text-xs text-[var(--muted)] hidden sm:block">
-							Формат А5 · Официальный гарантийный сертификат
-						</div>
+					<div className="w-full flex items-center justify-end gap-2 flex-wrap">
 						<div className="flex items-center gap-2 w-full sm:w-auto justify-end">
 							<DenteButton
 								type="button"
@@ -171,7 +166,7 @@ export const VisitSurgeryProtocolTab: React.FC<VisitSurgeryProtocolTabProps> = (
 					</div>
 				}
 			>
-				<ImplantPassportCard data={passportData} />
+				<ImplantPassportCard data={passportData} hideHeaderTitle />
 			</ResponsiveModalSurface>
 		</section>
 	);

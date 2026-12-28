@@ -301,6 +301,33 @@ test("DenteSegmented, DenteInput, DenteTextarea, DenteSelect, DentePopover rende
 	assert.ok(html.includes('aria-haspopup="listbox"'));
 });
 
+test("DenteSegmented prevents screen-reader duplicate text for equal and distinct shortLabel", () => {
+	const segHtml = renderToStaticMarkup(
+		React.createElement(DenteSegmented, {
+			value: "installment",
+			onChange: () => {},
+			options: [
+				{ value: "installment", label: "Рассрочка", shortLabel: "Рассрочка" },
+				{ value: "full", label: "Полная оплата", shortLabel: "Сразу" },
+			],
+		}),
+	);
+	assertCleanRenderedHtml(segHtml, "DenteSegmented.shortLabel", 0);
+
+	const tabs = [...segHtml.matchAll(/<button\b([^>]*)>([\s\S]*?)<\/button>/gi)];
+	assert.equal(tabs.length, 2);
+
+	const [, equalAttrs = "", equalInner = ""] = tabs[0] ?? [];
+	assert.equal((equalInner.match(/<span\b/gi) ?? []).length, 1, "Identical shortLabel must render exactly 1 <span>");
+	assert.equal(equalInner.includes("РассрочкаРассрочка"), false);
+	assert.equal(/aria-label=/i.test(equalAttrs), false, "Identical shortLabel must not add redundant aria-label");
+
+	const [, distinctAttrs = "", distinctInner = ""] = tabs[1] ?? [];
+	assert.ok(distinctAttrs.includes('aria-label="Полная оплата"'), "Distinct shortLabel must expose full label via aria-label");
+	const hiddenSpans = distinctInner.match(/<span\b[^>]*aria-hidden="true"/gi) ?? [];
+	assert.equal(hiddenSpans.length, 2, "Distinct shortLabel spans must both be aria-hidden to prevent double SR readout");
+});
+
 test("DenteBadge, DenteCard, DenteEmptyState, DenteSkeleton, DenteDrawer, DenteStatusBanner enforce layout and zero-noise", () => {
 	const silentBannerHtml = renderToStaticMarkup(
 		React.createElement(DenteStatusBanner, {

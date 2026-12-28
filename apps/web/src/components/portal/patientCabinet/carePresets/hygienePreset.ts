@@ -3,7 +3,7 @@ import type { CarePresetData } from "./careTypes.js";
 export const HYGIENE_CARE_PRESET: CarePresetData = {
 	interventionType: "hygiene",
 	typeNameRu: "Профессиональная гигиена полости рта",
-	defaultProcedureName: "Комплексная чистка Air-Flow, ультразвуковой скейлинг и фторирование",
+	defaultProcedureName: "Комплексная чистка (воздушно-абразивная и ультразвуковая) и фторирование",
 	recommendations: [
 		{
 			id: "hyg_new_brush",
@@ -31,7 +31,7 @@ export const HYGIENE_CARE_PRESET: CarePresetData = {
 	medications: [
 		{
 			id: "hyg_med_asepta",
-			name: "Асепта адгезивный бальзам (или Пародонтоцид)",
+			name: "Успокаивающий гель для дёсен (по назначению врача)",
 			formRu: "Гель для десен",
 			dosageRu: "Наносить на десневой край тонким слоем",
 			frequencyRu: "2 раза в день после чистки зубов",

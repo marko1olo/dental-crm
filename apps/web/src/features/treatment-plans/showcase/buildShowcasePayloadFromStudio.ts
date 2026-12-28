@@ -1,4 +1,5 @@
 import { percentageOfKopecks, rublesToKopecks, splitKopecks } from "@dental/shared";
+import { pluralizeRu } from "../../../lib/russianPlural";
 import { isPlainRecord, unwrapApiEnvelope } from "../../../lib/apiResponseHandler";
 import { denteClinicalReadHeaders } from "../../../lib/denteRequestHeaders";
 import { clientLogger } from "../../../services/logging/clientLogger";
@@ -24,18 +25,12 @@ function mapTierIdToShowcaseKey(tierId: TreatmentPlanTierId): ShowcaseTierKey {
 	return "optimum";
 }
 
-function pluralizeRu(count: number, one: string, few: string, many: string): string {
-	const mod100 = Math.abs(count) % 100;
-	const mod10 = mod100 % 10;
-	if (mod100 >= 11 && mod100 <= 19) return many;
-	if (mod10 === 1) return one;
-	if (mod10 >= 2 && mod10 <= 4) return few;
-	return many;
-}
-
 function formatSummaryText(totalVisits: number, estimatedWeeks: number): string {
-	const visits = Math.max(1, totalVisits);
-	const weeks = Math.max(1, estimatedWeeks);
+	if (!Number.isFinite(totalVisits) || totalVisits <= 0 || !Number.isFinite(estimatedWeeks) || estimatedWeeks <= 0) {
+		return "";
+	}
+	const visits = Math.trunc(totalVisits);
+	const weeks = Math.max(1, Math.trunc(estimatedWeeks));
 	return `Всего ${visits} ${pluralizeRu(visits, "визит", "визита", "визитов")} за ${weeks} ${pluralizeRu(weeks, "неделю", "недели", "недель")}`;
 }
 
@@ -106,7 +101,10 @@ export function buildShowcasePayloadFromStudio(params: {
 				summary.push(cleanTitle);
 			}
 			const qty = Math.max(1, item.quantity || 1);
-			const unitKop = rublesToKopecks(item.priceRub || 0);
+			const unitKop =
+				typeof item.priceKopecks === "number" && Number.isFinite(item.priceKopecks)
+					? Math.max(0, Math.round(item.priceKopecks))
+					: rublesToKopecks(item.priceRub || 0);
 			const discKop = rublesToKopecks(item.discountRub || 0);
 			const totalKop = Math.max(0, unitKop * qty - discKop);
 			stageKopecks += totalKop;
@@ -138,8 +136,25 @@ export function buildShowcasePayloadFromStudio(params: {
 		});
 	});
 
-	const totalVisits = activeTier?.durationVisits ?? Math.max(1, timelineVisits.length);
-	const totalWeeks = activeTier?.durationWeeks ?? Math.max(1, Math.ceil(totalVisits * 0.7));
+	const totalVisits = activeTier?.durationVisits ?? timelineVisits.length;
+	const totalWeeks =
+		activeTier?.durationWeeks ??
+		(totalVisits > 0 ? Math.max(1, Math.ceil(totalVisits * 0.7)) : 0);
+	const rawWarranty = activeTier?.warrantyYears;
+	const warrantyPeriodLabel = (() => {
+		if (typeof rawWarranty === "number" && Number.isFinite(rawWarranty) && rawWarranty > 0) {
+			return `${rawWarranty} ${pluralizeRu(rawWarranty, "год", "года", "лет")}`;
+		}
+		if (typeof rawWarranty === "string") {
+			const trimmed = rawWarranty.trim();
+			if (/^\d+$/.test(trimmed)) {
+				const parsed = Number.parseInt(trimmed, 10);
+				if (parsed > 0) return `${parsed} ${pluralizeRu(parsed, "год", "года", "лет")}`;
+			}
+			if (trimmed) return trimmed;
+		}
+		return "до 2 лет";
+	})();
 
 	return {
 		title: "План лечения",
@@ -154,7 +169,7 @@ export function buildShowcasePayloadFromStudio(params: {
 		guarantees: [
 			{
 				title: "Гарантия на выполненное лечение",
-				periodLabel: activeTier?.warrantyYears ? `${activeTier.warrantyYears}` : "до 2 лет",
+				periodLabel: warrantyPeriodLabel,
 				description: "Поддержка результата при плановых профилактических осмотрах каждые 6 месяцев.",
 			},
 			{

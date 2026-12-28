@@ -74,6 +74,12 @@ describe("Implant Passport Card Component (Mandates 8e, 8x)", () => {
 		assert.ok(html.includes("Подпись пациента"));
 		assert.ok(html.includes("М.П."));
 		assert.ok(html.includes("36 — Первый моляр нижней челюсти слева"));
+		assert.equal(html.includes("REF / Артикул"), false);
+		assert.equal(html.includes("LOT / Партия"), false);
+		assert.ok(html.includes("Артикул"));
+		assert.ok(html.includes("Партия"));
+		assert.equal(html.includes("Д-р Васильев"), false, "Must strip redundant 'Д-р ' prefix in passport card");
+		assert.ok(html.includes("Васильев"));
 		assert.equal(html.includes("(FDI #"), false);
 	});
 
@@ -139,7 +145,10 @@ describe("Implant Passport Card Component (Mandates 8e, 8x)", () => {
 		assert.ok(html.includes("Зубная дуга"));
 		assert.ok(html.includes("grid-cols-8"), "Must render full-width 4-quadrant mobile tooth grid");
 		assert.equal(html.includes("Локализация:"), false, "Must hide empty localization row when tooth is not selected");
-		assert.ok(html.includes("Номер паспорта присвоится после сохранения"));
+		assert.ok(html.includes("Номер появится после сохранения"));
+		assert.equal(html.includes("присвоится"), false, "Must not use passive reflexive 'присвоится'");
+		assert.ok(html.includes("Штрихкод появится, когда укажете партию"));
+		assert.equal(html.includes("Коды появятся после внесения партии"), false, "Must not repeat barcode empty message");
 		assert.ok(html.includes("Схема зубного ряда (зуб не выбран)"));
 		assert.ok(html.includes("ISQ не измерен"));
 		assert.ok(html.includes("Заполнить параметры имплантата"));
@@ -157,5 +166,18 @@ describe("Implant Passport Card Component (Mandates 8e, 8x)", () => {
 		assert.equal(/#\s*0\b/.test(html), false, "Must not render tooth #0");
 		assert.equal(html.includes("Пациент не выбран"), false);
 		assert.equal(html.includes("Врач-хирург"), false);
+	});
+
+	it("40. hideHeaderTitle removes duplicate card heading/A5 badge inside modal while keeping ID hint and actions", () => {
+		const record = {
+			...generateWarrantyPassportRecord({ toothFdi: 46 }),
+			passportId: "",
+		};
+		const html = renderToString(<ImplantPassportCard data={record} hideHeaderTitle />);
+		assert.equal(html.includes("<h4"), false, "Modal-embedded card must not duplicate heading");
+		assert.equal(html.includes(">А5<"), false, "Modal-embedded card must not duplicate A5 badge");
+		assert.ok(html.includes("Номер появится после сохранения"));
+		assert.equal(html.includes("присвоится"), false);
+		assert.ok(html.includes("Печать паспорта"));
 	});
 });

@@ -179,6 +179,9 @@ describe("Dental Lab Responsiveness, 32px Dense Registry, XSS Escaping & Print A
 		assert.ok(callIdx > -1 && infoIdx > -1 && callIdx < infoIdx, "Call button must be on the left before info block");
 		assert.ok(mobileCardHtml.includes('href="tel:+79991234567"'), "Call button must link to real labPhone");
 		assert.ok(mobileCardHtml.includes("Готово в клинике"));
+		assert.ok(mobileCardHtml.includes("Выдача: 5 дек.") || mobileCardHtml.includes("Ожидает выдачи пациенту"), "Footer must show pickup date/step without repeating 'Готово в клинике'");
+		assert.equal((mobileCardHtml.match(/Готово в клинике/g) || []).length, 1, "Must not duplicate 'Готово в клинике' in header and footer");
+		assert.ok(mobileCardHtml.includes("Зубы 16, 17") || mobileCardHtml.includes("Зуб 16"));
 
 		const mobileCardNoPhoneHtml = renderToString(
 			React.createElement(MobileLabOrderCard, {
@@ -210,12 +213,28 @@ describe("Dental Lab Responsiveness, 32px Dense Registry, XSS Escaping & Print A
 			}),
 		);
 		assert.ok(mobileZirconiaHtml.includes("Коронка из диоксида циркония"));
+		assert.equal(mobileZirconiaHtml.includes(">•<"), false, "Must not render orphan middle dot between tooth label and wrapped construction title");
 		assert.equal(
 			mobileZirconiaHtml.includes('class="mobile-lab-fdi-chip whitespace-nowrap"'),
 			false,
 			"Long construction titles must wrap cleanly on 390px without overflowing the chip",
 		);
 		assert.ok(mobileZirconiaHtml.includes("mobile-lab-fdi-construction min-w-0 break-words"));
+
+		const mobileMultiToothHtml = renderToString(
+			React.createElement(MobileLabOrderCard, {
+				order: {
+					...sampleOrder,
+					id: "01a21400-0000-7000-8000-00000000ff66",
+					constructionType: "Пресс-керамика",
+					toothFdi: "24, 25, 26",
+					status: "received",
+				},
+				onSelect: () => {},
+			}),
+		);
+		assert.ok(mobileMultiToothHtml.includes("Зубы 24, 25, 26"), "Multiple teeth must use plural 'Зубы'");
+		assert.equal(mobileMultiToothHtml.includes("Зуб 24, 25, 26"), false);
 
 		const mobileZirconiaEnumHtml = renderToString(
 			React.createElement(MobileLabOrderCard, {

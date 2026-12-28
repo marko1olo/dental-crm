@@ -106,7 +106,8 @@ describe("Patient Care Instructions & Friendly Billing Engine", () => {
 				assert.ok(memo.hygieneRules.length >= 1, "Must have hygiene rules");
 				assert.ok(memo.qrCodeSvg.includes("<svg"), "Must produce valid QR SVG");
 				assert.ok(memo.printHtml.includes("<!DOCTYPE html>"), "Must produce A4 printable HTML");
-				assert.ok(memo.whatsAppText.includes("Уважаемый(ая) Алексей Смирнов, рекомендации после лечения зуба 16:"));
+				assert.ok(memo.whatsAppText.includes("Алексей Смирнов, рекомендации после лечения зуба 16:"));
+				assert.equal(memo.whatsAppText.includes("Уважаемый(ая)"), false, "Detox-F: no bureaucratic greeting in patient care memo");
 				assert.ok(memo.smsText.includes("Стоматологическая клиника ДЕНТЕ: Памятка после лечения зуба 16"));
 			});
 		}
@@ -124,8 +125,9 @@ describe("Patient Care Instructions & Friendly Billing Engine", () => {
 			const hasFlightsBan = memo.activityRestrictions.some((r) => r.includes("авиаперелеты"));
 			assert.ok(hasFlightsBan, "Must warn against flights");
 
-			assert.ok(memo.medications.some((m) => m.name.includes("Називин")), "Must prescribe nasal drops");
-			assert.ok(memo.medications.some((m) => m.name.includes("Амоксиклав")), "Must prescribe antibiotic");
+			assert.ok(memo.medications.some((m) => m.name.includes("Сосудосуживающие капли в нос (по назначению врача)")), "Must mention nasal drops class");
+			assert.ok(memo.medications.some((m) => m.name.includes("Антибиотик (по назначению врача)")), "Must mention antibiotic class");
+			assert.equal(memo.medications.some((m) => /Називин|Амоксиклав|Цифран/i.test(m.name)), false, "Detox-F (ROT-072): no hardcoded drug brands in sinus lift preset");
 		});
 
 		it("includes specific extraction care (clot preservation, cold pack, no hot baths)", () => {
@@ -157,7 +159,13 @@ describe("Patient Care Instructions & Friendly Billing Engine", () => {
 			const hasWhiteDiet = memo.recommendations.some((r) => r.title.includes("Белая диета"));
 			assert.ok(hasWhiteDiet, "Must prescribe strict white diet");
 
-			assert.ok(memo.medications.some((m) => m.name.includes("Relief ACP") || m.name.includes("Tooth Mousse")));
+			assert.ok(memo.medications.some((m) => m.name.includes("Реминерализующий гель для эмали")));
+			assert.equal(
+				memo.recommendations.some((r) => /Sensodyne|Biorepair|Relief/i.test(r.description)) ||
+					memo.medications.some((m) => /Relief|Tooth Mousse/i.test(m.name)),
+				false,
+				"Detox-F (ROT-072): no hardcoded whitening care brands",
+			);
 		});
 	});
 

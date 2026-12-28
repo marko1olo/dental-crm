@@ -66,7 +66,7 @@ function buildCrownOrthoItems(
 	if (tierId === "standard") {
 		return [
 			makePlanItem(`cbct-imp-${toothFdi}-${now}`, toothFdi, "A02.07.010", `${prefix}Прецизионный оттиск А-силиконом`, "Ортопедия", resolveCatalogPrice("A02.07.010", 2500, catalog), 4, "stage_3_orthopedics", "А-силиконовая оттискная масса", "Точный оттиск уступа"),
-			makePlanItem(`cbct-zr-${toothFdi}-${now}`, toothFdi, "A16.07.004.003", `${prefix}Анатомическая коронка ZrO2 (многослойный диоксид циркония)`, "Ортопедия", resolveCatalogPrice("A16.07.004.003", 26000, catalog), 4, "stage_3_orthopedics", "Многослойный диоксид циркония", "Прочность и градиент цвета"),
+			makePlanItem(`cbct-zr-${toothFdi}-${now}`, toothFdi, "A16.07.004.003", `${prefix}Анатомическая коронка (многослойный диоксид циркония)`, "Ортопедия", resolveCatalogPrice("A16.07.004.003", 26000, catalog), 4, "stage_3_orthopedics", "Многослойный диоксид циркония", "Прочность и градиент цвета"),
 			makePlanItem(`cbct-fxz-${toothFdi}-${now}`, toothFdi, "A16.07.004.005", `${prefix}Фиксация циркониевой коронки на модифицированный цемент`, "Ортопедия", resolveCatalogPrice("A16.07.004.005", 2000, catalog), 4, "stage_3_orthopedics", "Полимер-модифицированный стеклоиономерный цемент", "Надежное краевое прилегание"),
 		];
 	}

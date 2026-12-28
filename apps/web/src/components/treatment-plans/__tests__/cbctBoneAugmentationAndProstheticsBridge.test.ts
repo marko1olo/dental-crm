@@ -95,7 +95,7 @@ describe("cbctAutoPlanIntegrationBridge — Остеопластика и орт
 		assert.ok(orthoCodes.includes("A16.07.004.003"), "Коронка из диоксида циркония A16.07.004.003");
 	});
 
-	test("коронки дифференцируются по тарифам (Эконом: металлокерамика, Оптимум: ZrO2, Премиум: цельнокерамическая)", () => {
+	test("коронки дифференцируются по тарифам (Эконом: металлокерамика, Оптимум: диоксид циркония, Премиум: цельнокерамическая)", () => {
 		const finding: CbctToothDestructionFinding = {
 			toothFdi: 24,
 			destructionLevel: "pulpitis",
@@ -111,7 +111,8 @@ describe("cbctAutoPlanIntegrationBridge — Остеопластика и орт
 		const premCrown = prem.orthoItems.find((i) => i.code804n === "A16.07.004.003")!;
 
 		assert.ok(econCrown.name.includes("Металлокерамическая"));
-		assert.ok(optCrown.name.includes("ZrO2"));
+		assert.ok(optCrown.name.includes("диоксид циркония"));
+		assert.equal(optCrown.name.includes("ZrO2"), false);
 		assert.ok(premCrown.name.includes("Цельнокерамическая"));
 	});
 });

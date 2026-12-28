@@ -26,8 +26,11 @@ export function getOrderStageIndex(order: DentalLabOrderData): number {
 	if (status === "completed" || status === "delivered_to_patient" || status === "installed_completed" || stage === "patient_fixation") {
 		return 3;
 	}
-	if (["ready", "ready_in_clinic", "shipped", "delivered", "received", "fitting", "refitting", "try_in"].includes(status) ||
-		["ceramic_layering", "ready_in_clinic", "fitting_in_mouth"].includes(stage)) {
+	if (["ready", "ready_in_clinic", "in_clinic", "shipped", "delivered", "received"].includes(status) || stage === "ready_in_clinic") {
+		return 2;
+	}
+	if (["fitting", "fitting_scheduled", "refitting", "try_in"].includes(status) ||
+		["ceramic_layering", "fitting_in_mouth"].includes(stage)) {
 		return 2;
 	}
 	if (status === "in_progress" || ["cad_modeling", "milling_casting", "framework_fitting", "milling_framework"].includes(stage)) {
@@ -50,7 +53,27 @@ export function formatMobileDeadlineAndTimer(
 		return { text: "Зафиксировано в полости рта", isUrgent: false, isReady: true };
 	}
 	if (isLabOrderCompletedOrReadyStatus(st)) {
-		return { text: "Готово в клинике", isUrgent: false, isReady: true };
+		const candidateTz = clinicTimezone?.trim();
+		const tz = candidateTz && isValidIanaTimeZone(candidateTz) ? candidateTz : DEFAULT_CLINIC_TIMEZONE;
+		const dateRaw = order.scheduledVisitDate || order.fittingDate || order.dueDate;
+		if (dateRaw) {
+			const trimmed = dateRaw.trim();
+			let d: Date;
+			if (/^\d{4}-\d{2}-\d{2}$/.test(trimmed)) {
+				const [y = 1970, m = 1, day = 1] = trimmed.split("-").map(Number);
+				d = new Date(Date.UTC(y, m - 1, day, 12, 0, 0));
+			} else {
+				d = new Date(trimmed);
+			}
+			if (!Number.isNaN(d.getTime())) {
+				return {
+					text: `Выдача: ${d.toLocaleDateString("ru-RU", { day: "numeric", month: "short", timeZone: tz })}`,
+					isUrgent: false,
+					isReady: true,
+				};
+			}
+		}
+		return { text: "Ожидает выдачи пациенту", isUrgent: false, isReady: true };
 	}
 	const dateStr = order.scheduledVisitDate || order.fittingDate || order.dueDate;
 	if (!dateStr) return { text: "Срок уточняется лабораторией", isUrgent: false, isReady: false };

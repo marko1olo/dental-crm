@@ -3,7 +3,7 @@ import type { CarePresetData } from "./careTypes.js";
 export const WHITENING_CARE_PRESET: CarePresetData = {
 	interventionType: "whitening",
 	typeNameRu: "Клиническое отбеливание зубов",
-	defaultProcedureName: "Кабинетное отбеливание Flash / Zoom 4 с реминерализацией",
+	defaultProcedureName: "Кабинетное отбеливание с реминерализацией",
 	recommendations: [
 		{
 			id: "wh_white_diet",
@@ -18,7 +18,7 @@ export const WHITENING_CARE_PRESET: CarePresetData = {
 			id: "wh_sens_toothpaste",
 			icon: "shield",
 			title: "Десенсибилизирующая паста",
-			description: "Чистить зубы пастой для чувствительных зубов (Sensodyne / Biorepair) и наносить гель Relief.",
+			description: "Чистить зубы пастой для чувствительных зубов и наносить реминерализующий гель.",
 			category: "meds",
 		},
 		{
@@ -33,7 +33,7 @@ export const WHITENING_CARE_PRESET: CarePresetData = {
 	medications: [
 		{
 			id: "wh_med_relief",
-			name: "Гель Relief ACP (или Tooth Mousse)",
+			name: "Реминерализующий гель для эмали",
 			formRu: "Гель в тубе",
 			dosageRu: "Наносить в каппу или на зубы на 30 минут",
 			frequencyRu: "1–2 раза в день",

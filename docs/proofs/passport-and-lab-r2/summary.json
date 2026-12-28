@@ -1,0 +1,441 @@
+{
+  "capturedAt": "2026-12-28T05:27:45.464Z",
+  "apiBase": "http://127.0.0.1:4100",
+  "appBase": "http://127.0.0.1:5173",
+  "outDir": "C:\\Clinic_MVP\\dental-crm\\docs\\proofs\\passport-and-lab-r2",
+  "screenshots": [
+    {
+      "screen": "MobileLabOrderCard",
+      "state": "mobile_light",
+      "viewport": "390x844",
+      "theme": "light",
+      "filename": "mobile_lab_order_card_mobile_light_390x844.png",
+      "bytes": 158706,
+      "md5": "b33634b2b1105e84c21a3147b4adade8",
+      "xOverflow": 0,
+      "cardsCount": 7,
+      "constructions": [
+        {
+          "id": "mobile-lab-order-card-01a2b986-279b-76d2-a3eb-5c55cddd832e",
+          "badge": "Готово в клинике",
+          "footerDeadline": "Выдача: 29 дек.",
+          "chipText": "Зубы 24, 25, 26 Пресс-керамика (мостовидный протез)",
+          "hasOrphanDot": false,
+          "text": "Пресс-керамика (мостовидный протез)",
+          "elHeight": 15,
+          "elOverflowX": 0,
+          "chipOverflowCard": 0,
+          "hasEllipsis": false
+        },
+        {
+          "id": "mobile-lab-order-card-01a2b986-279b-7949-8291-dbdd468d90ac",
+          "badge": "Сдано",
+          "footerDeadline": "Зафиксировано в полости рта",
+          "chipText": "Зуб 36 Коронка из диоксида циркония на титановом основании (винтовая фиксация)",
+          "hasOrphanDot": false,
+          "text": "Коронка из диоксида циркония на титановом основании (винтовая фиксация)",
+          "elHeight": 30,
+          "elOverflowX": 0,
+          "chipOverflowCard": 0,
+          "hasEllipsis": false
+        },
+        {
+          "id": "mobile-lab-order-card-01a00000-0000-0005-0000-000000000001",
+          "badge": "В работе",
+          "footerDeadline": "Сдача: через 3 дн. (31 дек.)",
+          "chipText": "Зуб 11 Диоксид циркония",
+          "hasOrphanDot": false,
+          "text": "Диоксид циркония",
+          "elHeight": 15,
+          "elOverflowX": 0,
+          "chipOverflowCard": 0,
+          "hasEllipsis": false
+        },
+        {
+          "id": "mobile-lab-order-card-01a00000-0000-0000-1008-000000000003",
+          "badge": "Сдано",
+          "footerDeadline": "Зафиксировано в полости рта",
+          "chipText": "Зуб 36 Керамическая вкладка (дисиликат лития)",
+          "hasOrphanDot": false,
+          "text": "Керамическая вкладка (дисиликат лития)",
+          "elHeight": 15,
+          "elOverflowX": 0,
+          "chipOverflowCard": 0,
+          "hasEllipsis": false
+        },
+        {
+          "id": "mobile-lab-order-card-01a00000-0000-0000-1008-000000000002",
+          "badge": "Сдано",
+          "footerDeadline": "Зафиксировано в полости рта",
+          "chipText": "Зуб 46 Индивидуальный титановый абатмент + диоксид циркония",
+          "hasOrphanDot": false,
+          "text": "Индивидуальный титановый абатмент + диоксид циркония",
+          "elHeight": 30,
+          "elOverflowX": 0,
+          "chipOverflowCard": 0,
+          "hasEllipsis": false
+        },
+        {
+          "id": "mobile-lab-order-card-01a00000-0000-0000-1008-000000000001",
+          "badge": "Сдано",
+          "footerDeadline": "Зафиксировано в полости рта",
+          "chipText": "Зуб 14 Коронка цельнокерамическая",
+          "hasOrphanDot": false,
+          "text": "Коронка цельнокерамическая",
+          "elHeight": 15,
+          "elOverflowX": 0,
+          "chipOverflowCard": 0,
+          "hasEllipsis": false
+        },
+        {
+          "id": "mobile-lab-order-card-01a00000-0000-0000-1008-000000000004",
+          "badge": "Сдано",
+          "footerDeadline": "Зафиксировано в полости рта",
+          "chipText": "Зуб 21 Винир керамический",
+          "hasOrphanDot": false,
+          "text": "Винир керамический",
+          "elHeight": 15,
+          "elOverflowX": 0,
+          "chipOverflowCard": 0,
+          "hasEllipsis": false
+        }
+      ]
+    },
+    {
+      "screen": "MobileLabOrderCard",
+      "state": "mobile_dark",
+      "viewport": "390x844",
+      "theme": "dark",
+      "filename": "mobile_lab_order_card_mobile_dark_390x844.png",
+      "bytes": 158365,
+      "md5": "a46227fb7d2c026c6e365ec34592d335",
+      "xOverflow": 0,
+      "cardsCount": 7,
+      "constructions": [
+        {
+          "id": "mobile-lab-order-card-01a2b986-279b-76d2-a3eb-5c55cddd832e",
+          "badge": "Готово в клинике",
+          "footerDeadline": "Выдача: 29 дек.",
+          "chipText": "Зубы 24, 25, 26 Пресс-керамика (мостовидный протез)",
+          "hasOrphanDot": false,
+          "text": "Пресс-керамика (мостовидный протез)",
+          "elHeight": 15,
+          "elOverflowX": 0,
+          "chipOverflowCard": 0,
+          "hasEllipsis": false
+        },
+        {
+          "id": "mobile-lab-order-card-01a2b986-279b-7949-8291-dbdd468d90ac",
+          "badge": "Сдано",
+          "footerDeadline": "Зафиксировано в полости рта",
+          "chipText": "Зуб 36 Коронка из диоксида циркония на титановом основании (винтовая фиксация)",
+          "hasOrphanDot": false,
+          "text": "Коронка из диоксида циркония на титановом основании (винтовая фиксация)",
+          "elHeight": 30,
+          "elOverflowX": 0,
+          "chipOverflowCard": 0,
+          "hasEllipsis": false
+        },
+        {
+          "id": "mobile-lab-order-card-01a00000-0000-0005-0000-000000000001",
+          "badge": "В работе",
+          "footerDeadline": "Сдача: через 3 дн. (31 дек.)",
+          "chipText": "Зуб 11 Диоксид циркония",
+          "hasOrphanDot": false,
+          "text": "Диоксид циркония",
+          "elHeight": 15,
+          "elOverflowX": 0,
+          "chipOverflowCard": 0,
+          "hasEllipsis": false
+        },
+        {
+          "id": "mobile-lab-order-card-01a00000-0000-0000-1008-000000000003",
+          "badge": "Сдано",
+          "footerDeadline": "Зафиксировано в полости рта",
+          "chipText": "Зуб 36 Керамическая вкладка (дисиликат лития)",
+          "hasOrphanDot": false,
+          "text": "Керамическая вкладка (дисиликат лития)",
+          "elHeight": 15,
+          "elOverflowX": 0,
+          "chipOverflowCard": 0,
+          "hasEllipsis": false
+        },
+        {
+          "id": "mobile-lab-order-card-01a00000-0000-0000-1008-000000000002",
+          "badge": "Сдано",
+          "footerDeadline": "Зафиксировано в полости рта",
+          "chipText": "Зуб 46 Индивидуальный титановый абатмент + диоксид циркония",
+          "hasOrphanDot": false,
+          "text": "Индивидуальный титановый абатмент + диоксид циркония",
+          "elHeight": 30,
+          "elOverflowX": 0,
+          "chipOverflowCard": 0,
+          "hasEllipsis": false
+        },
+        {
+          "id": "mobile-lab-order-card-01a00000-0000-0000-1008-000000000001",
+          "badge": "Сдано",
+          "footerDeadline": "Зафиксировано в полости рта",
+          "chipText": "Зуб 14 Коронка цельнокерамическая",
+          "hasOrphanDot": false,
+          "text": "Коронка цельнокерамическая",
+          "elHeight": 15,
+          "elOverflowX": 0,
+          "chipOverflowCard": 0,
+          "hasEllipsis": false
+        },
+        {
+          "id": "mobile-lab-order-card-01a00000-0000-0000-1008-000000000004",
+          "badge": "Сдано",
+          "footerDeadline": "Зафиксировано в полости рта",
+          "chipText": "Зуб 21 Винир керамический",
+          "hasOrphanDot": false,
+          "text": "Винир керамический",
+          "elHeight": 15,
+          "elOverflowX": 0,
+          "chipOverflowCard": 0,
+          "hasEllipsis": false
+        }
+      ]
+    },
+    {
+      "screen": "ImplantPassportCard",
+      "state": "pc_light",
+      "viewport": "1440x900",
+      "theme": "light",
+      "filename": "implant_passport_pc_light_1440x900.png",
+      "bytes": 115881,
+      "md5": "6d5a1a77c1a71e93cca3f8556fd7e1bf",
+      "modalTitle": "Паспорт имплантата",
+      "hasCardH4": false,
+      "backdropBg": "oklab(0 0 0 / 0.8)",
+      "hasPassivePrisvoitsya": false,
+      "hasFooterTautology": false,
+      "xOverflow": 0,
+      "dialogOverflowX": 0,
+      "printButtonText": "Печать паспорта",
+      "hasDuplicatePrintA5": false,
+      "hasSlashRefLot": false,
+      "hasBarcodeDupText": false,
+      "actionButtons": [
+        {
+          "id": "btn-share-whatsapp",
+          "w": 36,
+          "h": 36,
+          "top": 130
+        },
+        {
+          "id": "btn-share-telegram",
+          "w": 36,
+          "h": 36,
+          "top": 130
+        },
+        {
+          "id": "btn-copy-passport-card",
+          "w": 36,
+          "h": 36,
+          "top": 130
+        },
+        {
+          "id": "btn-print-passport-card",
+          "w": 165,
+          "h": 36,
+          "top": 130
+        }
+      ],
+      "archFitsAboveFooter": true,
+      "printBtnSize": {
+        "w": 165,
+        "h": 36
+      },
+      "printBtnClipped": false,
+      "xrayPrimaryCtaCount": 1,
+      "modalPrimaryCtaCount": 1
+    },
+    {
+      "screen": "ImplantPassportCard",
+      "state": "pc_dark",
+      "viewport": "1440x900",
+      "theme": "dark",
+      "filename": "implant_passport_pc_dark_1440x900.png",
+      "bytes": 113248,
+      "md5": "53075f1608c242fdedbdd37a3e749290",
+      "modalTitle": "Паспорт имплантата",
+      "hasCardH4": false,
+      "backdropBg": "oklab(0 0 0 / 0.8)",
+      "hasPassivePrisvoitsya": false,
+      "hasFooterTautology": false,
+      "xOverflow": 0,
+      "dialogOverflowX": 0,
+      "printButtonText": "Печать паспорта",
+      "hasDuplicatePrintA5": false,
+      "hasSlashRefLot": false,
+      "hasBarcodeDupText": false,
+      "actionButtons": [
+        {
+          "id": "btn-share-whatsapp",
+          "w": 36,
+          "h": 36,
+          "top": 130
+        },
+        {
+          "id": "btn-share-telegram",
+          "w": 36,
+          "h": 36,
+          "top": 130
+        },
+        {
+          "id": "btn-copy-passport-card",
+          "w": 36,
+          "h": 36,
+          "top": 130
+        },
+        {
+          "id": "btn-print-passport-card",
+          "w": 165,
+          "h": 36,
+          "top": 130
+        }
+      ],
+      "archFitsAboveFooter": true,
+      "printBtnSize": {
+        "w": 165,
+        "h": 36
+      },
+      "printBtnClipped": false,
+      "xrayPrimaryCtaCount": 1,
+      "modalPrimaryCtaCount": 1
+    },
+    {
+      "screen": "ImplantPassportCard",
+      "state": "mobile_light",
+      "viewport": "390x844",
+      "theme": "light",
+      "filename": "implant_passport_mobile_light_390x844.png",
+      "bytes": 124875,
+      "md5": "dc0a6511b67cc97018435299f96104f9",
+      "modalTitle": "Паспорт имплантата",
+      "hasCardH4": false,
+      "backdropBg": "oklab(0 0 0 / 0.8)",
+      "hasPassivePrisvoitsya": false,
+      "hasFooterTautology": false,
+      "xOverflow": 0,
+      "dialogOverflowX": 0,
+      "printButtonText": "Печать паспорта",
+      "hasDuplicatePrintA5": false,
+      "hasSlashRefLot": false,
+      "hasBarcodeDupText": false,
+      "actionButtons": [
+        {
+          "id": "btn-share-whatsapp",
+          "w": 44,
+          "h": 44,
+          "top": 260
+        },
+        {
+          "id": "btn-share-telegram",
+          "w": 44,
+          "h": 44,
+          "top": 260
+        },
+        {
+          "id": "btn-copy-passport-card",
+          "w": 44,
+          "h": 44,
+          "top": 260
+        },
+        {
+          "id": "btn-print-passport-card",
+          "w": 185,
+          "h": 44,
+          "top": 260
+        }
+      ],
+      "archFitsAboveFooter": true,
+      "printBtnSize": {
+        "w": 185,
+        "h": 44
+      },
+      "printBtnClipped": false,
+      "xrayPrimaryCtaCount": 1,
+      "modalPrimaryCtaCount": 1
+    },
+    {
+      "screen": "ImplantPassportCard",
+      "state": "mobile_dark",
+      "viewport": "390x844",
+      "theme": "dark",
+      "filename": "implant_passport_mobile_dark_390x844.png",
+      "bytes": 125107,
+      "md5": "bd010a0dabb8ab71aeabaae6c45b8fde",
+      "modalTitle": "Паспорт имплантата",
+      "hasCardH4": false,
+      "backdropBg": "oklab(0 0 0 / 0.8)",
+      "hasPassivePrisvoitsya": false,
+      "hasFooterTautology": false,
+      "xOverflow": 0,
+      "dialogOverflowX": 0,
+      "printButtonText": "Печать паспорта",
+      "hasDuplicatePrintA5": false,
+      "hasSlashRefLot": false,
+      "hasBarcodeDupText": false,
+      "actionButtons": [
+        {
+          "id": "btn-share-whatsapp",
+          "w": 44,
+          "h": 44,
+          "top": 260
+        },
+        {
+          "id": "btn-share-telegram",
+          "w": 44,
+          "h": 44,
+          "top": 260
+        },
+        {
+          "id": "btn-copy-passport-card",
+          "w": 44,
+          "h": 44,
+          "top": 260
+        },
+        {
+          "id": "btn-print-passport-card",
+          "w": 185,
+          "h": 44,
+          "top": 260
+        }
+      ],
+      "archFitsAboveFooter": true,
+      "printBtnSize": {
+        "w": 185,
+        "h": 44
+      },
+      "printBtnClipped": false,
+      "xrayPrimaryCtaCount": 1,
+      "modalPrimaryCtaCount": 1
+    }
+  ],
+  "consoleErrors": [
+    "Failed to load resource: the server responded with a status of 403 (Forbidden)",
+    "Failed to load resource: the server responded with a status of 403 (Forbidden)",
+    "Failed to load resource: the server responded with a status of 403 (Forbidden)"
+  ],
+  "pageErrors": [],
+  "http4xx5xx": [
+    "403 http://127.0.0.1:5173/api/medlegal/visits/01a00000-0000-0000-1003-000000000137/evidence-score",
+    "403 http://127.0.0.1:5173/api/medlegal/visits/01a00000-0000-0000-1003-000000000137/evidence-score",
+    "403 http://127.0.0.1:5173/api/medlegal/visits/01a00000-0000-0000-1003-000000000137/evidence-score"
+  ],
+  "themeDistinct": {
+    "passportPc": true,
+    "passportMobile": true,
+    "labMobile": true
+  },
+  "totals": {
+    "count": 6,
+    "consoleErrors": 3,
+    "pageErrors": 0,
+    "http4xx5xx": 3,
+    "maxOverflowX": 0
+  }
+}

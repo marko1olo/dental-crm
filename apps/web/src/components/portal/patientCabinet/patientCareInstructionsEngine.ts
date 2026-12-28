@@ -250,10 +250,10 @@ export function generateCareMemo(input: GenerateCareMemoInput): PatientCareMemo 
 	const nextVisitRecommendedText =
 		input.nextVisitRecommendedText || preset.nextVisitText;
 
-	// Генерация текста для WhatsApp («Уважаемый(ая) {Имя}, рекомендации после лечения зуба {Зуб}: ...»)
+	// Генерация текста для WhatsApp («{Имя}, рекомендации после лечения зуба {Зуб}: ...»)
 	const whatsAppToothPart = toothFdi ? ` зуба ${toothFdi}` : "";
 	const whatsAppLines: string[] = [
-		`Уважаемый(ая) ${input.patientName}, рекомендации после лечения${whatsAppToothPart}:`,
+		`${input.patientName}, рекомендации после лечения${whatsAppToothPart}:`,
 		"",
 		doctorName ? `Врач: ${doctorName} • ${clinicName}` : `Клиника: ${clinicName}`,
 		`Процедура: ${procedureName}`,

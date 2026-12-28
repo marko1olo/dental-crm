@@ -147,6 +147,7 @@ export interface ImplantPassportCardProps {
 	readonly onCopySummary?: (() => void) | undefined;
 	readonly onPrint?: (() => void) | undefined;
 	readonly hidePrintButton?: boolean | undefined;
+	readonly hideHeaderTitle?: boolean | undefined;
 	readonly onEditParameters?: (() => void) | undefined;
 }
 
@@ -176,6 +177,7 @@ export const ImplantPassportCard: React.FC<ImplantPassportCardProps> = ({
 	onCopySummary,
 	onPrint,
 	hidePrintButton = false,
+	hideHeaderTitle = false,
 	onEditParameters,
 }) => {
 	const clinicBrandingCtx = useOptionalClinicBranding();
@@ -195,10 +197,10 @@ export const ImplantPassportCard: React.FC<ImplantPassportCardProps> = ({
 	const toothAnatomy = getToothAnatomicalDescription(hasValidTooth ? data.toothFdi : null);
 	const capTypeShort = data.capType === "plug" ? "Винт-заглушка (2 этапа)" : "Формирователь десны";
 	const barcodeSummary = [
-		data.catalogArticle ? `REF ${data.catalogArticle}` : "",
-		displayLot ? `LOT ${displayLot}` : "",
-		displaySn ? `SN ${displaySn}` : "",
-	].filter(Boolean).join(" · ") || "Коды появятся после внесения партии";
+		data.catalogArticle ? `Артикул ${data.catalogArticle}` : "",
+		displayLot ? `Партия ${displayLot}` : "",
+		displaySn ? `Серийный № ${displaySn}` : "",
+	].filter(Boolean).join(" · ");
 	const torqueText = hasTorque ? `${data.torqueNcm} Н·см` : "Не указан";
 	const densityText = hasBoneDensity ? `${data.boneDensity}` : "Не указана";
 	const rawIsq = data.isqDay0 ?? data.baselineIsq ?? (data.isqMean ? Math.round(data.isqMean) : null);
@@ -270,13 +272,13 @@ export const ImplantPassportCard: React.FC<ImplantPassportCardProps> = ({
 					<div class="dente-print-header-brand">
 						<div>
 							<div class="dente-print-clinic-name">${escapeHtml(clinicName)}</div>
-							<div class="dente-print-clinic-slogan">Паспорт дентального имплантата · Гарантийный сертификат</div>
+							<div class="dente-print-clinic-slogan">Паспорт имплантата</div>
 						</div>
 					</div>
 					<div class="dente-print-requisites">
 						${clinicAddress ? `<div>${escapeHtml(clinicAddress)}</div>` : ""}
 						${clinicPhone ? `<div>Тел.: ${escapeHtml(clinicPhone)}</div>` : ""}
-						<div>${escapeHtml(safePassportId || "Номер присвоится после сохранения")}</div>
+						<div>${escapeHtml(safePassportId || "Номер появится после сохранения")}</div>
 					</div>
 				</header>
 				<h1 class="dente-print-title">Паспорт дентального имплантата (${escapeHtml(toothLabel)})</h1>
@@ -312,7 +314,7 @@ export const ImplantPassportCard: React.FC<ImplantPassportCardProps> = ({
 						<div class="dente-print-meta-label">/ ${DentePrintEngine.formatBlank(data.patientName)} /</div>
 					</div>
 				</div>
-				${qrSvg ? `<footer class="dente-print-qr-footer"><div>Верификация паспорта: ${escapeHtml(safePassportId || "присвоится после сохранения")} · Контроль остеоинтеграции: ${escapeHtml(data.osteointegrationExpectedDate || "через 3–4 месяца")}</div><div>${sanitizeSignatureSvg(qrSvg)}</div></footer>` : ""}
+				${qrSvg ? `<footer class="dente-print-qr-footer"><div>Верификация паспорта: ${escapeHtml(safePassportId || "появится после сохранения")} · Контроль остеоинтеграции: ${escapeHtml(data.osteointegrationExpectedDate || "через 3–4 месяца")}</div><div>${sanitizeSignatureSvg(qrSvg)}</div></footer>` : ""}
 			`;
 
 			DentePrintEngine.printDocument(
@@ -361,40 +363,46 @@ export const ImplantPassportCard: React.FC<ImplantPassportCardProps> = ({
 	}, [barcodeRawValue]);
 
 	return (
-		<div className={`implant-passport-display-card space-y-3.5 ${className}`.trim()} data-testid="implant-passport-card">
+		<div className={`implant-passport-display-card space-y-2.5 sm:space-y-3.5 ${className}`.trim()} data-testid="implant-passport-card">
 			{/* Шапка карточки паспорта формата А5 */}
-			<div className="flex flex-col sm:flex-row sm:items-center sm:justify-between border-b border-[var(--line)] pb-3 gap-2.5 min-w-0">
-				<div className="flex items-center gap-2.5 min-w-0 flex-1">
-					<div className="w-9 h-9 rounded-xl bg-[var(--primary-soft,rgba(var(--primary-rgb),0.1))] text-[var(--primary)] flex items-center justify-center shrink-0 border border-[var(--primary-soft,rgba(var(--primary-rgb),0.3))]">
-						<DentalImplant size={22} />
-					</div>
+			<div className="flex flex-col sm:flex-row sm:items-center sm:justify-between border-b border-[var(--line)] pb-2.5 sm:pb-3 gap-2 min-w-0">
+				<div className="flex items-center gap-2 min-w-0 flex-1">
+					{!hideHeaderTitle && (
+						<div className="w-8 h-8 sm:w-9 sm:h-9 rounded-xl bg-[var(--primary-soft,rgba(var(--primary-rgb),0.1))] text-[var(--primary)] flex items-center justify-center shrink-0 border border-[var(--primary-soft,rgba(var(--primary-rgb),0.3))]">
+							<DentalImplant size={20} />
+						</div>
+					)}
 					<div className="min-w-0 flex-1">
-						<h4 className="text-sm font-black text-[var(--ink)] tracking-tight flex items-center gap-2 flex-wrap m-0 min-w-0">
-							<span className="break-words min-w-0">Паспорт имплантата · Гарантийный сертификат</span>
-							<span className="text-[11px] font-normal px-1.5 py-0.5 rounded bg-[var(--paper-soft)] border border-[var(--line)] text-[var(--muted)] shrink-0 print:hidden">Формат А5</span>
-						</h4>
-						<span className="text-[11px] text-[var(--muted)] block break-words min-w-0">
+						{!hideHeaderTitle && (
+							<h4 className="text-sm font-black text-[var(--ink)] tracking-tight flex items-center gap-2 flex-wrap m-0 min-w-0">
+								<span className="break-words min-w-0">Паспорт имплантата</span>
+								<span className="text-[11px] font-normal px-1.5 py-0.5 rounded bg-[var(--paper-soft)] border border-[var(--line)] text-[var(--muted)] shrink-0 print:hidden">А5</span>
+							</h4>
+						)}
+						<span className={`${hideHeaderTitle ? "text-xs" : "text-[11px]"} text-[var(--muted)] block break-words min-w-0`}>
 							{safePassportId ? (
 								<>
 									<span className="font-mono">{safePassportId}</span> · Медицинская карта пациента
 								</>
 							) : (
-								"Номер паспорта присвоится после сохранения"
+								"Номер появится после сохранения"
 							)}
 						</span>
 					</div>
 				</div>
 
-				<div className="flex items-center gap-1.5 sm:gap-2 shrink-0 flex-wrap min-w-0">
-					<span className="px-2.5 py-1 rounded-lg text-xs font-semibold bg-[var(--paper-soft)] text-[var(--ink)] border border-[var(--line)]">
-						{hasValidTooth ? `Зуб #${data.toothFdi}` : "Зуб не выбран"}
-					</span>
-					<div className="flex items-center gap-1.5 print:hidden flex-wrap">
+				<div className="flex items-center gap-1.5 sm:gap-2 shrink-0 flex-nowrap sm:flex-wrap min-w-0 print:hidden">
+					{!hasValidTooth && (
+						<span className="px-2 py-0.5 rounded-lg text-xs font-medium bg-[var(--paper-soft)] text-[var(--ink-muted)] border border-[var(--line)] shrink-0">
+							Зуб не выбран
+						</span>
+					)}
+					<div className="flex items-center gap-1 sm:gap-1.5 flex-nowrap min-w-0 w-full sm:w-auto">
 						<DenteButton
 							variant="ghost"
 							size="md"
 							onClick={handleShareWhatsApp}
-							className="text-[var(--primary)]"
+							className="text-[var(--primary)] max-md:min-w-[44px] max-md:min-h-[44px] shrink-0"
 							title="Поделиться в WhatsApp"
 							aria-label="Поделиться в WhatsApp"
 							data-testid="btn-share-whatsapp"
@@ -404,7 +412,7 @@ export const ImplantPassportCard: React.FC<ImplantPassportCardProps> = ({
 							variant="ghost"
 							size="md"
 							onClick={handleShareTelegram}
-							className="text-[var(--primary)]"
+							className="text-[var(--primary)] max-md:min-w-[44px] max-md:min-h-[44px] shrink-0"
 							title="Поделиться в Telegram"
 							aria-label="Поделиться в Telegram"
 							data-testid="btn-share-telegram"
@@ -414,6 +422,7 @@ export const ImplantPassportCard: React.FC<ImplantPassportCardProps> = ({
 							variant="ghost"
 							size="md"
 							onClick={handleCopy}
+							className="max-md:min-w-[44px] max-md:min-h-[44px] shrink-0"
 							title="Скопировать данные паспорта"
 							aria-label="Скопировать данные паспорта"
 							data-testid="btn-copy-passport-card"
@@ -424,9 +433,9 @@ export const ImplantPassportCard: React.FC<ImplantPassportCardProps> = ({
 								variant="secondary"
 								size="md"
 								onClick={handlePrint}
-								title="Распечатать паспорт / гарантийный сертификат А5"
+								title="Распечатать паспорт имплантата А5"
 								data-testid="btn-print-passport-card"
-								className="shrink-0 whitespace-nowrap"
+								className="shrink-0 whitespace-nowrap ml-auto sm:ml-0 max-md:min-h-[44px]"
 								leftIcon={<Printer size={16} className="shrink-0" />}
 							>
 								<span>Печать паспорта</span>
@@ -438,15 +447,17 @@ export const ImplantPassportCard: React.FC<ImplantPassportCardProps> = ({
 
 			{/* Анатомическая локализация — показываем только при выбранном зубе (0px шума в пустом паспорте) */}
 			{hasValidTooth && (
-				<div className="p-2.5 rounded-xl bg-[var(--paper-soft)] border border-[var(--line)] text-xs flex items-center justify-between flex-wrap gap-2">
-					<div className="flex items-start sm:items-center gap-2 min-w-0 flex-1">
-						<Award size={16} className="text-[var(--primary)] shrink-0 mt-0.5 sm:mt-0" />
-						<span className="text-[var(--muted)] shrink-0">Локализация:</span>
-						<strong className="text-[var(--ink)] font-bold break-words min-w-0">
-							{`${data.toothFdi} — ${toothAnatomy}`}
-						</strong>
+				<div className="p-2.5 rounded-xl bg-[var(--paper-soft)] border border-[var(--line)] text-xs space-y-1">
+					<div className="flex items-center justify-between gap-2">
+						<div className="flex items-center gap-1.5 min-w-0">
+							<Award size={15} className="text-[var(--primary)] shrink-0" />
+							<span className="text-[11px] font-medium text-[var(--muted)]">Локализация</span>
+						</div>
+						<span className="text-[11px] text-[var(--muted)] shrink-0">Постоянный прикус</span>
 					</div>
-					<span className="text-[11px] text-[var(--muted)] shrink-0">Постоянный прикус</span>
+					<strong className="text-[var(--ink)] font-bold block break-words w-full leading-snug">
+						{`${data.toothFdi} — ${toothAnatomy}`}
+					</strong>
 				</div>
 			)}
 
@@ -483,7 +494,7 @@ export const ImplantPassportCard: React.FC<ImplantPassportCardProps> = ({
 			) : (
 				<div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5 text-xs">
 					<div className="min-w-0"><span className="text-[11px] text-[var(--muted)] block">Пациент</span><strong className="font-bold text-[var(--ink)] block truncate" title={displayPatientName}>{displayPatientName}</strong></div>
-					<div className="min-w-0"><span className="text-[11px] text-[var(--muted)] block">Лечащий хирург</span><strong className="font-bold text-[var(--ink)] block truncate" title={displayDoctor}>{displayDoctor}</strong></div>
+					<div className="min-w-0"><span className="text-[11px] text-[var(--muted)] block">Хирург</span><strong className="font-bold text-[var(--ink)] block truncate" title={displayDoctor}>{displayDoctor.replace(/^Д-р\s+/iu, "")}</strong></div>
 					<div className="min-w-0"><span className="text-[11px] text-[var(--muted)] block">Дата операции</span><strong className="font-bold text-[var(--ink)] block">{formattedDate}</strong></div>
 					{hasBrand && (
 						<div className="min-w-0"><span className="text-[11px] text-[var(--muted)] block">Система</span><strong className="font-bold text-[var(--primary)] block break-words">{`${data.brand} ${data.model}`.trim()}</strong></div>
@@ -595,10 +606,10 @@ export const ImplantPassportCard: React.FC<ImplantPassportCardProps> = ({
 			{/* Идентификация изделия */}
 			{!isBlankPassport && (
 				<div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5 text-xs pt-2 border-t border-[var(--line)]">
-					<div className="min-w-0"><span className="text-[11px] text-[var(--muted)] block">REF / Артикул</span><span className="font-mono font-bold text-[var(--ink)] block truncate" data-testid="passport-catalog-article">{data.catalogArticle || "—"}</span></div>
-					<div className="min-w-0"><span className="text-[11px] text-[var(--muted)] block">LOT / Партия</span><span className="font-mono font-bold text-[var(--ink)] block truncate" title={displayLot || "Не указана"}>{displayLot || "—"}</span></div>
-					<div className="min-w-0"><span className="text-[11px] text-[var(--muted)] block">Серийный номер</span><span className="font-mono font-bold text-[var(--ink)] block truncate" title={displaySn || "Не указан"}>{displaySn || "—"}</span></div>
-					<div className="min-w-0"><span className="text-[11px] text-[var(--muted)] block">Стерилен до</span><span className="font-mono font-bold text-[var(--primary)] block truncate">{data.expirationDate || "—"}</span></div>
+					<div className="min-w-0"><span className="text-[11px] text-[var(--muted)] block">Артикул</span><span className={`font-mono font-bold block truncate ${data.catalogArticle ? "text-[var(--ink)]" : "text-[var(--ink-muted)]"}`} data-testid="passport-catalog-article">{data.catalogArticle || "—"}</span></div>
+					<div className="min-w-0"><span className="text-[11px] text-[var(--muted)] block">Партия</span><span className={`font-mono font-bold block truncate ${displayLot ? "text-[var(--ink)]" : "text-[var(--ink-muted)]"}`} title={displayLot || "Не указана"}>{displayLot || "—"}</span></div>
+					<div className="min-w-0"><span className="text-[11px] text-[var(--muted)] block">Серийный номер</span><span className={`font-mono font-bold block truncate ${displaySn ? "text-[var(--ink)]" : "text-[var(--ink-muted)]"}`} title={displaySn || "Не указан"}>{displaySn || "—"}</span></div>
+					<div className="min-w-0"><span className="text-[11px] text-[var(--muted)] block">Стерилен до</span><span className={`font-mono font-bold block truncate ${data.expirationDate ? "text-[var(--primary)]" : "text-[var(--ink-muted)]"}`}>{data.expirationDate || "—"}</span></div>
 				</div>
 			)}
 
@@ -614,11 +625,13 @@ export const ImplantPassportCard: React.FC<ImplantPassportCardProps> = ({
 								dangerouslySetInnerHTML={{ __html: sanitizeSignatureSvg(barcodeSvg) }}
 							/>
 						) : (
-							<div className="passport-barcode-svg w-full h-8 flex items-center justify-center text-[11px] font-sans text-[var(--muted)]" data-testid="passport-barcode-svg">
-								Штрихкод появится после заполнения партии
+							<div className="passport-barcode-svg w-full min-h-8 flex items-center justify-center text-[11px] font-sans text-[var(--ink-muted)] leading-snug" data-testid="passport-barcode-svg">
+								Штрихкод появится, когда укажете партию
 							</div>
 						)}
-						<span className="text-[10px] tracking-wider text-[var(--muted)] block mt-0.5 break-words">{barcodeSummary}</span>
+						{barcodeSummary ? (
+							<span className="text-[10px] tracking-wider text-[var(--muted)] block mt-0.5 break-words">{barcodeSummary}</span>
+						) : null}
 					</div>
 				</div>
 				<div className="border-2 border-dashed border-[var(--line-strong)] rounded-xl p-3 flex flex-col items-center justify-center text-center bg-[var(--paper)]">
@@ -655,7 +668,7 @@ export const ImplantPassportCard: React.FC<ImplantPassportCardProps> = ({
 			{/* Подписи и QR-код верификации */}
 			<div className="pt-2.5 border-t border-dashed border-[var(--line)] flex items-center justify-between gap-4 text-xs text-[var(--muted)] flex-wrap">
 				<div className="flex items-center gap-4 flex-wrap min-w-0">
-					<div className="min-w-0"><span>Врач: </span><strong className="text-[var(--ink)] truncate">{displayDoctor}</strong></div>
+					<div className="min-w-0"><span>Хирург: </span><strong className="text-[var(--ink)] truncate">{displayDoctor.replace(/^Д-р\s+/iu, "")}</strong></div>
 					{hasBoneDensity && (
 						<div className="min-w-0"><span>Плотность кости: </span><strong className="text-[var(--ink)]">{densityText}</strong></div>
 					)}

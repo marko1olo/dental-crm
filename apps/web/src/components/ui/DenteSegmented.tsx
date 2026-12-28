@@ -159,6 +159,7 @@ export function DenteSegmented<T extends string>({
 			) : null}
 			{options.map((opt, index) => {
 				const isActive = opt.value === value;
+				const hasDistinctShortLabel = Boolean(opt.shortLabel && opt.shortLabel !== opt.label);
 				return (
 					<button
 						key={opt.value}
@@ -168,6 +169,7 @@ export function DenteSegmented<T extends string>({
 						type="button"
 						role="tab"
 						aria-selected={isActive}
+						{...(hasDistinctShortLabel ? { "aria-label": opt.label } : {})}
 						tabIndex={isActive ? 0 : -1}
 						disabled={opt.disabled}
 						title={opt.title}
@@ -202,10 +204,10 @@ export function DenteSegmented<T extends string>({
 								{opt.icon}
 							</span>
 						) : null}
-						{opt.shortLabel ? (
+						{hasDistinctShortLabel ? (
 							<>
-								<span className="hidden sm:inline">{opt.label}</span>
-								<span className="sm:hidden">{opt.shortLabel}</span>
+								<span aria-hidden="true" className="hidden lg:inline">{opt.label}</span>
+								<span aria-hidden="true" className="lg:hidden">{opt.shortLabel}</span>
 							</>
 						) : (
 							<span>{opt.label}</span>

@@ -32,6 +32,11 @@ const DEFAULT_PIN_COORDS: Record<string, { readonly x: number; readonly y: numbe
 	"34": { x: 84, y: 74 },
 };
 
+function clampPinPercent(value: number): number {
+	if (!Number.isFinite(value)) return 50;
+	return Math.min(95, Math.max(5, value));
+}
+
 function computeDefaultPinCoords(toothNumber: string, index: number, total: number): { x: number; y: number } {
 	const direct = DEFAULT_PIN_COORDS[toothNumber];
 	if (direct) return direct;
@@ -121,6 +126,8 @@ export const PhotoToothPinOverlay: React.FC<PhotoToothPinOverlayProps> = ({
 			<div className="pointer-events-none absolute inset-0 z-20">
 				{pins.map((pin) => {
 					const isActive = selectedTooth === pin.toothNumber;
+					const safeLeft = clampPinPercent(pin.xPercent);
+					const safeTop = clampPinPercent(pin.yPercent);
 					const chipStyle = isActive
 						? "bg-[var(--brand-primary,var(--primary))] text-white border-white scale-110"
 						: "bg-[var(--paper)]/95 text-[var(--ink)] border-[var(--line)]";
@@ -131,16 +138,16 @@ export const PhotoToothPinOverlay: React.FC<PhotoToothPinOverlayProps> = ({
 								size="sm"
 								type="button"
 								onClick={() => onSelectTooth(isActive ? null : pin.toothNumber)}
-								style={{ left: `${pin.xPercent}%`, top: `${pin.yPercent}%` }}
+								style={{ left: `${safeLeft}%`, top: `${safeTop}%` }}
 								aria-label={`Зуб ${pin.toothNumber}`}
 								aria-pressed={isActive}
-								className={`hidden md:inline-flex items-center justify-center absolute z-10 pointer-events-auto -translate-x-1/2 -translate-y-1/2 min-w-[32px] min-h-[32px] px-2 rounded-full text-xs font-mono font-semibold shadow-sm border transition-transform hover:scale-105 ${chipStyle}`}
+								className={`max-md:hidden inline-flex items-center justify-center absolute z-10 pointer-events-auto -translate-x-1/2 -translate-y-1/2 min-w-[32px] min-h-[32px] px-2 rounded-full text-xs font-mono font-semibold shadow-sm border transition-transform hover:scale-105 ${chipStyle}`}
 							>
 								{pin.toothNumber}
 							</DenteButton>
 							<span
 								aria-hidden="true"
-								style={{ left: `${pin.xPercent}%`, top: `${pin.yPercent}%` }}
+								style={{ left: `${safeLeft}%`, top: `${safeTop}%` }}
 								className={`md:hidden inline-flex items-center justify-center absolute z-10 -translate-x-1/2 -translate-y-1/2 w-7 h-7 rounded-full text-[11px] font-mono font-semibold shadow-sm border ${chipStyle}`}
 							>
 								{pin.toothNumber}
@@ -172,7 +179,7 @@ export const PhotoToothPinOverlay: React.FC<PhotoToothPinOverlayProps> = ({
 									size="sm"
 									className={`rounded-full px-2.5 py-0.5 text-xs font-medium tabular-nums max-md:min-h-[44px] ${
 										isActive
-											? "!border-[var(--brand-ink-accent,var(--brand-primary,var(--primary)))] !bg-[var(--primary-soft)] !text-[var(--accent-text)] font-semibold"
+											? "border-[var(--brand-ink-accent,var(--brand-primary,var(--primary)))] bg-[var(--primary-soft)] text-[var(--accent-text)] font-semibold"
 											: ""
 									}`}
 									onClick={() => onSelectTooth(isActive ? null : pin.toothNumber)}

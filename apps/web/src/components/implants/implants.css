@@ -404,7 +404,10 @@
 		gap: 4px;
 	}
 
-	/* Фиксированная нижняя панель в нижней трети экрана (Natural Thumb Zone) */
+	.implant-passport-display-card {
+		padding: 12px 14px;
+	}
+
 	.implant-passport-actions {
 		position: sticky;
 		bottom: 0;

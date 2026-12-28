@@ -264,8 +264,8 @@ export const ResponsiveModalSurface: React.FC<ResponsiveModalSurfaceProps> = ({
 				size === "full"
 					? "bg-[var(--bg)] p-0 flex items-stretch justify-stretch z-[var(--z-modal-popover,150)]"
 					: placement === "top"
-						? `${opaqueBackdrop ? "bg-[var(--bg)]" : "bg-black/50 backdrop-blur-[2px]"} flex items-start justify-center pt-[12vh] px-4 max-md:items-start max-md:pt-3 max-md:px-2`
-						: `${opaqueBackdrop ? "bg-[var(--bg)]" : "bg-black/50 backdrop-blur-[2px]"} flex items-center justify-center p-4 max-md:items-end max-md:p-0`,
+						? `${opaqueBackdrop ? "bg-[var(--bg)]" : "bg-black/80 backdrop-blur-[4px]"} flex items-start justify-center pt-[12vh] px-4 max-md:items-start max-md:pt-3 max-md:px-2`
+						: `${opaqueBackdrop ? "bg-[var(--bg)]" : "bg-black/80 backdrop-blur-[4px]"} flex items-center justify-center p-4 max-md:items-end max-md:p-0`,
 			].join(" ")}
 		>
 			<div

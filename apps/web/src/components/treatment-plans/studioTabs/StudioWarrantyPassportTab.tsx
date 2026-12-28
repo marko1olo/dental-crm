@@ -367,7 +367,7 @@ export const StudioWarrantyPassportTab: React.FC<StudioWarrantyPassportTabProps>
 				});
 			} else {
 				standards.push({
-					name: "Профессиональная гигиена полости рта (Air-Flow + ультразвук)",
+					name: "Профессиональная гигиена полости рта (воздушно-абразивная чистка и ультразвук)",
 					cert: "Биосовместимый порошок глицина / ГОСТ",
 					warranty: "Гарантия гигиенической нормы 6 месяцев",
 				});
