@@ -1,10 +1,12 @@
 import { CheckCircle2, Info } from "lucide-react";
-import React from "react";
-import { useMemo } from "react";
+import React, { useCallback, useEffect, useMemo, useState } from "react";
+import { clientLogger } from "../../services/logging/clientLogger.js";
 import { WarehouseStockAlertBadges } from "./WarehouseStockAlertBadges.js";
 import { WarehouseStockAlertsActions } from "./WarehouseStockAlertsActions.js";
 import {
 	calculateWarehouseStockAlertMetrics,
+	loadWarehouseAlertsSummary,
+	type InventoryAlertsResponse,
 	type WarehouseStockAlertsBarProps,
 } from "./warehouseStockAlertsEngine.js";
 
@@ -24,10 +26,48 @@ export const WarehouseStockAlertsBar: React.FC<
 	className = "",
 	referenceDate,
 }) => {
-	const metrics = useMemo(
-		() => calculateWarehouseStockAlertMetrics(items, referenceDate),
-		[items, referenceDate],
-	);
+	const [serverAlerts, setServerAlerts] = useState<InventoryAlertsResponse | null>(null);
+	const refreshServerAlerts = useCallback(async (signal?: AbortSignal) => {
+		if (typeof window === "undefined" || typeof window.fetch !== "function") return;
+		try {
+			const data = await loadWarehouseAlertsSummary(signal);
+			if (!signal?.aborted) setServerAlerts(data);
+		} catch (err: unknown) {
+			if (signal?.aborted || (err instanceof Error && err.name === "AbortError")) return;
+			clientLogger.warn("[WarehouseStockAlertsBar] Ошибка загрузки сводки склада", err, {
+				module: "InventoryAlerts",
+			});
+		}
+	}, []);
+
+	useEffect(() => {
+		const controller = new AbortController();
+		void refreshServerAlerts(controller.signal);
+		return () => controller.abort();
+	}, [items.length, refreshServerAlerts]);
+
+	const metrics = useMemo(() => {
+		const local = calculateWarehouseStockAlertMetrics(items, referenceDate);
+		if (!serverAlerts) return local;
+		const s = serverAlerts.summary;
+		const lowStockCount = Math.max(local.lowStockCount, s.lowStockCount);
+		const zeroStockCount = Math.max(local.zeroStockCount, s.outOfStockCount);
+		const expiredCount = Math.max(local.expiredCount, s.expiredCount);
+		const expiringSoonCount = Math.max(local.expiringSoonCount, s.expiringSoonCount);
+		return {
+			...local,
+			lowStockCount,
+			zeroStockCount,
+			expiredCount,
+			expiringSoonCount,
+			hasAlerts:
+				local.overdraftCount > 0 ||
+				lowStockCount > 0 ||
+				zeroStockCount > 0 ||
+				expiredCount > 0 ||
+				expiringSoonCount > 0,
+		};
+	}, [items, referenceDate, serverAlerts]);
 
 	if (!metrics.hasAlerts) {
 		if (metrics.zeroStockNoThresholdCount > 0) {

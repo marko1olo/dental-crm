@@ -11,8 +11,10 @@
  */
 
 import {
+	chairSchema,
 	generateUuidV7,
 	type Appointment,
+	type Chair,
 	type CreateAppointmentInput,
 	type Dashboard,
 	type MinimalLabOrderForSchedule,
@@ -102,6 +104,27 @@ export interface ScheduleChairMutationPayload {
 	readonly color?: string | null | undefined;
 	readonly active?: boolean | undefined;
 	readonly defaultDoctorId?: string | null | undefined;
+}
+
+export async function fetchScheduleChairs(
+	options?: ScheduleRequestOptions,
+): Promise<Chair[]> {
+	const res = await fetch(buildUrl("/api/settings/chairs", options?.apiUrlPrefix), {
+		method: "GET",
+		headers: buildScheduleReadHeaders(options?.headers),
+		...(options?.signal ? { signal: options.signal } : {}),
+	});
+	if (!res.ok) {
+		const message = await readApiErrorMessage(res, "Не удалось загрузить список кресел");
+		throw new HttpResponseError(message, res.status);
+	}
+	const raw: unknown = await res.json();
+	const unwrapped = unwrapApiEnvelope(raw);
+	const parsed = z.array(chairSchema).safeParse(unwrapped);
+	if (!parsed.success) {
+		throw new HttpResponseError("Некорректный ответ сервера со списком кресел", 502);
+	}
+	return parsed.data;
 }
 
 export async function saveScheduleChair(

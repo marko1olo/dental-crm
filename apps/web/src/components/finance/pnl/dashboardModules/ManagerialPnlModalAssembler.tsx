@@ -1,7 +1,12 @@
 import type React from "react";
-import { lazy, Suspense, useState } from "react";
+import { lazy, Suspense, useEffect, useState } from "react";
 import { Lock } from "lucide-react";
 import { OverlayLoadingFallback } from "../../../../app/orchestratorModules/OverlayLoadingFallback";
+import {
+	fetchFinanceReconciliationIntegrity,
+	type LedgerIntegrityReport,
+} from "../../../../lib/managerialPnlApi";
+import { clientLogger } from "../../../../services/logging/clientLogger";
 import { useAppStore } from "../../../../store/appStore";
 import { useSettingsStore } from "../../../../store/settingsStore";
 import { DenteEmptyState } from "../../../ui";
@@ -38,11 +43,42 @@ export const ManagerialPnlModalAssembler: React.FC<ManagerialPnlDashboardModalPr
 }) => {
 	const [isQuickExpenseOpen, setIsQuickExpenseOpen] = useState<boolean>(false);
 	const [journalRefreshKey, setJournalRefreshKey] = useState<number>(0);
+	const [integrityReport, setIntegrityReport] = useState<LedgerIntegrityReport | null>(null);
 	const storeRole = useAppStore((s) => s.selectedWorkspaceRole);
+	const clinicTimezone = useAppStore(
+		(s) => s.clinicProfileDraft?.timezone ?? s.dashboard?.clinicSettings?.profile?.timezone,
+	);
 	const storeClinicMode = useSettingsStore((s) => s.clinicMode);
 	const selectedWorkspaceRole = workspaceRole ?? storeRole;
 	const clinicMode = clinicModeProp ?? storeClinicMode;
 	const canAccessPnl = canAccessManagerialPnl(selectedWorkspaceRole, clinicMode);
+
+	useEffect(() => {
+		if (!isOpen || !canAccessPnl || typeof window === "undefined") {
+			setIntegrityReport(null);
+			return;
+		}
+		const controller = new AbortController();
+		let cancelled = false;
+		void fetchFinanceReconciliationIntegrity({ signal: controller.signal })
+			.then((res) => {
+				if (!cancelled && !controller.signal.aborted) {
+					setIntegrityReport(res);
+				}
+			})
+			.catch((err: unknown) => {
+				if (cancelled || controller.signal.aborted || (err instanceof DOMException && err.name === "AbortError")) {
+					return;
+				}
+				clientLogger.warn("[ManagerialPnlModalAssembler] Не удалось проверить сверку учёта", err, {
+					module: "FinancePnl",
+				});
+			});
+		return () => {
+			cancelled = true;
+			controller.abort();
+		};
+	}, [isOpen, canAccessPnl, journalRefreshKey]);
 
 	const { report, loading, periodPreset, setPeriodPreset, reload: loadPnl, dates } =
 		useManagerialPnl({ enabled: isOpen && canAccessPnl });
@@ -118,6 +154,8 @@ export const ManagerialPnlModalAssembler: React.FC<ManagerialPnlDashboardModalPr
 							report={report}
 							onOpenQuickExpense={() => setIsQuickExpenseOpen(true)}
 							periodLabel={periodPreset}
+							initialIntegrityReport={integrityReport}
+							clinicTimezone={clinicTimezone}
 						/>
 					) : undefined
 				}

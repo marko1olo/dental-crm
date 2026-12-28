@@ -171,6 +171,7 @@ export const WarehouseSupplyTabView: React.FC<WarehouseSupplyTabViewProps> = ({
 				{activeSection === "forecast" ? (
 					<SupplyForecastSection
 						state={bundle.forecast}
+						reorderSuggestionsState={bundle.reorderSuggestions}
 						onlyDeficit={onlyDeficit}
 						isGeneratingOrders={isGeneratingOrders}
 						clinicTimezone={clinicTimezone}

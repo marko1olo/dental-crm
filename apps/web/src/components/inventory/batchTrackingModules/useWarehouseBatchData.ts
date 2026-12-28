@@ -2,7 +2,9 @@ import { useCallback, useEffect, useMemo, useState } from "react";
 import {
 	fetchExpiringBatchesApi,
 	fetchInventoryBatchesApi,
+	receiveInventoryBatchApi,
 	type InventoryStockBatchRow,
+	type ReceiveInventoryBatchInput,
 } from "../../../services/inventoryApi.js";
 import { clientLogger } from "../../../services/logging/clientLogger.js";
 import { parseStrictFiniteNumber } from "../../../utils/strictNumberParsing.js";
@@ -36,6 +38,15 @@ export function useWarehouseBatchData(
 	const reloadBatches = useCallback(() => {
 		setReloadTick((prev) => prev + 1);
 	}, []);
+
+	const receiveBatch = useCallback(
+		async (input: ReceiveInventoryBatchInput) => {
+			const res = await receiveInventoryBatchApi(input);
+			setReloadTick((prev) => prev + 1);
+			return res;
+		},
+		[],
+	);
 
 	useEffect(() => {
 		if (!isOpen || typeof window === "undefined" || typeof window.fetch !== "function") {
@@ -207,5 +218,6 @@ export function useWarehouseBatchData(
 		isLoadingBatches,
 		batchesError,
 		reloadBatches,
+		receiveBatch,
 	};
 }

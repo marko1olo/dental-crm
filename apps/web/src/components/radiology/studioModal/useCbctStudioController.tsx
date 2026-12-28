@@ -46,6 +46,7 @@ import type { TreatmentPlanItem } from "../../treatment-plans/types";
 import { useCbctStudioLifecycle } from "./useCbctStudioLifecycle";
 import { useCbctStudioArchReconstruction } from "./useCbctStudioArchReconstruction";
 import { useCbctStudioHotkeys } from "./useCbctStudioHotkeys";
+import { useCbctPlanningMarkupSync } from "./useCbctPlanningMarkupSync";
 import { useCbctStudioViewerPersistence } from "./useCbctStudioViewerPersistence";
 
 export interface UseCbctStudioControllerProps {
@@ -470,6 +471,15 @@ export function useCbctStudioController({
 		studySeriesUidOverride: studySeriesUidForPersistence,
 		patientId,
 		initialStudioMode,
+		state,
+	});
+
+	useCbctPlanningMarkupSync({
+		isOpen,
+		patientId,
+		study,
+		studyIdOverride: studyIdForPersistence,
+		studySeriesUidOverride: studySeriesUidForPersistence,
 		state,
 	});
 

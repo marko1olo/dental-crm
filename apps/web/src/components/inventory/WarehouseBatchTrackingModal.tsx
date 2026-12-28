@@ -1,6 +1,6 @@
 import { Package, ShieldAlert } from "lucide-react";
 import React from "react";
-import { DenteEmptyState, ResponsiveModalSurface } from "../ui/index.js";
+import { DenteButton, DenteEmptyState, ResponsiveModalSurface } from "../ui/index.js";
 import { BatchTrackingFilterBar } from "./batchTrackingModules/BatchTrackingFilterBar.js";
 import { BatchTrackingItemCard } from "./batchTrackingModules/BatchTrackingItemCard.js";
 import type { WarehouseBatchTrackingModalProps } from "./batchTrackingModules/batchTrackingTypes.js";
@@ -33,7 +33,29 @@ export const WarehouseBatchTrackingModal: React.FC<
 		setSelectedTargetItem,
 		filteredBatches,
 		stats,
-	} = useWarehouseBatchData(items, selectedItem);
+		receiveBatch,
+		batchesError,
+		reloadBatches,
+	} = useWarehouseBatchData(items, selectedItem, isOpen);
+
+	const handleReceiveBatch = async (
+		item: typeof items[number],
+		qty: number,
+		lotNumber: string,
+		expirationDate: string,
+	) => {
+		if (onReceiveBatch) {
+			await onReceiveBatch(item, qty, lotNumber, expirationDate);
+			reloadBatches();
+			return;
+		}
+		await receiveBatch({
+			inventoryItemId: item.id,
+			quantity: qty,
+			batchNumber: lotNumber,
+			...(expirationDate && expirationDate !== "Не указан" ? { expirationDate } : {}),
+		});
+	};
 
 	if (!isOpen) return null;
 
@@ -65,6 +87,14 @@ export const WarehouseBatchTrackingModal: React.FC<
 					onResetTargetItem={() => setSelectedTargetItem(null)}
 				/>
 				<div className="flex flex-col gap-2 min-h-[240px]">
+					{batchesError ? (
+						<div className="p-3 rounded-xl border border-[var(--warn-fg)]/30 bg-[var(--warn-bg)]/40 flex items-center justify-between gap-2 text-xs" role="alert">
+							<span>{batchesError}</span>
+							<DenteButton variant="secondary" size="sm" onClick={reloadBatches}>
+								Повторить
+							</DenteButton>
+						</div>
+					) : null}
 					{filteredBatches.length === 0 ? (
 						<DenteEmptyState
 							icon={<Package className="w-10 h-10 opacity-40" strokeWidth={1.5} />}
@@ -78,7 +108,9 @@ export const WarehouseBatchTrackingModal: React.FC<
 									key={`${batch.item.id}-${batch.lotNumber}`}
 									batch={batch}
 									onDeductBatch={onDeductBatch}
-									onReceiveBatch={onReceiveBatch}
+									onReceiveBatch={(item, qty, lotNumber, expirationDate) => {
+										void handleReceiveBatch(item, qty, lotNumber, expirationDate);
+									}}
 									onWriteOffExpired={onWriteOffExpired}
 								/>
 							))}

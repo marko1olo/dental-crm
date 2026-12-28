@@ -27,7 +27,7 @@ import {
 	EMPTY_DOCTOR_PAYROLL_SUMMARY,
 	printDoctorPayslip,
 } from "./doctorPayrollModalUtils";
-import { closeSettlementPeriodApi } from "./closeSettlementPeriodApi";
+import { closeSettlementPeriodApi, reopenSettlementPeriodApi } from "./closeSettlementPeriodApi";
 import { fetchPayrollCalculationsRawRequest } from "./fetchDoctorEarningsApi";
 import { getDenteAuthHeaders } from "../../lib/denteRequestHeaders";
 import {
@@ -119,6 +119,24 @@ function isClosedPayrollPeriodItem(value: unknown): value is ClosedPayrollPeriod
 		typeof value.periodLabelRu === "string" &&
 		typeof value.doctorName === "string"
 	);
+}
+
+function resolveClosedPeriodBounds(periodLabelRu: string): { start: string; end: string } | null {
+	const trimmed = periodLabelRu.trim();
+	const rangeMatch = /^(\d{4}-\d{2}-\d{2})\.\.(\d{4}-\d{2}-\d{2})$/.exec(trimmed);
+	if (rangeMatch?.[1] && rangeMatch[2]) {
+		return { start: rangeMatch[1], end: rangeMatch[2] };
+	}
+	const monthMatch = /^(\d{4})-(\d{2})$/.exec(trimmed);
+	if (monthMatch?.[1] && monthMatch[2]) {
+		const year = Number.parseInt(monthMatch[1], 10);
+		const month = Number.parseInt(monthMatch[2], 10);
+		if (month >= 1 && month <= 12) {
+			const lastDay = String(new Date(Date.UTC(year, month, 0)).getUTCDate()).padStart(2, "0");
+			return { start: `${monthMatch[1]}-${monthMatch[2]}-01`, end: `${monthMatch[1]}-${monthMatch[2]}-${lastDay}` };
+		}
+	}
+	return null;
 }
 
 export interface DoctorPayrollStudioModalProps {
@@ -237,6 +255,7 @@ export const DoctorPayrollStudioModal: React.FC<DoctorPayrollStudioModalProps> =
 	const [loadErrorMsg, setLoadErrorMsg] = useState<string | null>(null);
 	const [reloadNonce, setReloadNonce] = useState<number>(0);
 	const [isSaving, setIsSaving] = useState<boolean>(false);
+	const [reopeningPeriodId, setReopeningPeriodId] = useState<string | null>(null);
 
 	const resetDraft = useCallback(() => {
 		setActiveTab("summary");
@@ -252,6 +271,7 @@ export const DoctorPayrollStudioModal: React.FC<DoctorPayrollStudioModalProps> =
 		setFeedbackIsError(false);
 		setLoadErrorMsg(null);
 		setIsSaving(false);
+		setReopeningPeriodId(null);
 	}, [initialDoctorId, doctors, initialPeriodPreset, initialIdentSalaryModel, initialCashAdvancePolicy]);
 
 	const handleCloseModal = useCallback(() => {
@@ -513,6 +533,37 @@ export const DoctorPayrollStudioModal: React.FC<DoctorPayrollStudioModalProps> =
 	const handlePrintPayslip = (customCalc?: typeof calcCompat, customDoc?: PayrollDoctorProfile) => {
 		const targetDoc = customDoc || selectedDoctor;
 		if (targetDoc) printDoctorPayslip(customCalc || calcCompat, targetDoc, clinicName);
+	};
+
+	const handleReopenPeriod = async (period: ClosedPayrollPeriodItem) => {
+		const bounds = resolveClosedPeriodBounds(period.periodLabelRu);
+		if (!bounds) {
+			showToast(
+				`Не удалось определить границы периода «${period.periodLabelRu}» для открытия.`,
+				"warning",
+			);
+			return;
+		}
+		if (!period.doctorId) {
+			showToast("У выбранной ведомости не указан врач — обновите список периодов.", "warning");
+			return;
+		}
+		setReopeningPeriodId(period.id);
+		try {
+			await reopenSettlementPeriodApi(period.doctorId, bounds.start, bounds.end);
+			setPayoutStatus("accrued");
+			setReloadNonce((n) => n + 1);
+			setFeedbackIsError(false);
+			setFeedbackMsg(`Расчётный период ${period.periodLabelRu} открыт для корректировки.`);
+			showToast(`Период ${period.periodLabelRu} открыт`, "success");
+		} catch (err: unknown) {
+			const errorMsg = err instanceof Error ? err.message : "сервер не ответил";
+			setFeedbackIsError(true);
+			setFeedbackMsg(`Не удалось открыть период ${period.periodLabelRu}: ${errorMsg}.`);
+			showToast(`Не удалось открыть период: ${errorMsg}`, "error");
+		} finally {
+			setReopeningPeriodId(null);
+		}
 	};
 
 	const handleCommitPayout = async () => {
@@ -939,6 +990,8 @@ export const DoctorPayrollStudioModal: React.FC<DoctorPayrollStudioModalProps> =
 						<PayrollClosedPeriodsTable
 							periods={effectiveClosedPeriods}
 							onPrintPayslip={() => handlePrintPayslip()}
+							onReopenPeriod={isDemo ? undefined : (period) => void handleReopenPeriod(period)}
+							reopeningPeriodId={reopeningPeriodId}
 						/>
 					</div>
 				)}

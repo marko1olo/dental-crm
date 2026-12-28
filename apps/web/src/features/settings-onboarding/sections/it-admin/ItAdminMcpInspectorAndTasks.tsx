@@ -37,6 +37,7 @@ import {
 	DenteVirtualTable,
 } from "../../../../components/ui";
 import {
+	callMcpServerTool,
 	createAgentHook,
 	createScheduledAgentTask,
 	patchAgentHook,
@@ -139,6 +140,11 @@ export const ItAdminMcpInspectorView: React.FC<{
 		readonly uri: string;
 		readonly text: string;
 	} | null>(null);
+	const [toolPreview, setToolPreview] = useState<{
+		readonly name: string;
+		readonly isError: boolean;
+		readonly text: string;
+	} | null>(null);
 	const [promptPreview, setPromptPreview] = useState<{
 		readonly name: string;
 		readonly text: string;
@@ -147,6 +153,7 @@ export const ItAdminMcpInspectorView: React.FC<{
 	useEffect(() => {
 		setInstructionsDraft(activeServer?.instructionsMd ?? "");
 		setResourcePreview(null);
+		setToolPreview(null);
 		setPromptPreview(null);
 	}, [activeServer?.slug, activeServer?.instructionsMd]);
 
@@ -186,6 +193,32 @@ export const ItAdminMcpInspectorView: React.FC<{
 		},
 		onError: (err: unknown) => {
 			showToast(err instanceof Error ? err.message : "Не удалось загрузить подсказку сервера. Проверьте связь и повторите.", "error");
+		},
+	});
+
+	const callToolMutation = useMutation({
+		mutationFn: (toolName: string) =>
+			callMcpServerTool(activeServer?.slug ?? "", { toolName, arguments: {} }),
+		onSuccess: (res) => {
+			setToolPreview({
+				name: res.toolName,
+				isError: res.isError,
+				text: res.rawPrunedText || res.wrappedOutput || "(Пустой ответ)",
+			});
+			showToast(
+				res.isError
+					? `Инструмент «${res.toolName}» вернул предупреждение`
+					: `Тестовый запуск «${res.toolName}» завершён`,
+				res.isError ? "warning" : "success",
+			);
+		},
+		onError: (err: unknown) => {
+			showToast(
+				err instanceof Error
+					? err.message
+					: "Не удалось выполнить инструмент подключённого сервера. Проверьте связь и повторите.",
+				"error",
+			);
 		},
 	});
 
@@ -288,7 +321,7 @@ export const ItAdminMcpInspectorView: React.FC<{
 							{activeServer.cachedToolsJson.map((tool) => (
 								<div
 									key={tool.name}
-									className="p-2.5 rounded-lg border border-[var(--line)] bg-[var(--paper-soft)] space-y-1"
+									className="p-2.5 rounded-lg border border-[var(--line)] bg-[var(--paper-soft)] space-y-1.5"
 								>
 									<div className="text-xs font-mono font-semibold text-[var(--ink)] break-all">
 										{tool.name}
@@ -298,10 +331,37 @@ export const ItAdminMcpInspectorView: React.FC<{
 											{tool.description}
 										</div>
 									) : null}
+									<DenteButton
+										type="button"
+										variant="secondary"
+										size="sm"
+										className="max-md:min-h-[44px]"
+										data-testid={`it-admin-mcp-call-tool-${tool.name}`}
+										loading={callToolMutation.isPending && callToolMutation.variables === tool.name}
+										onClick={() => callToolMutation.mutate(tool.name)}
+										leftIcon={<Play className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />}
+									>
+										<span>Тестовый запуск</span>
+									</DenteButton>
 								</div>
 							))}
 						</div>
 					)}
+					{toolPreview ? (
+						<div className="rounded-lg border border-[var(--primary)]/30 bg-[var(--paper-soft)] p-2.5 space-y-1">
+							<div className="flex items-center justify-between gap-2">
+								<span className="text-xs font-mono text-[var(--primary)] break-all">
+									{toolPreview.name}
+								</span>
+								<DenteBadge tone={toolPreview.isError ? "danger" : "success"}>
+									{toolPreview.isError ? "Ошибка" : "Готово"}
+								</DenteBadge>
+							</div>
+							<pre className="text-xs font-mono text-[var(--ink)] whitespace-pre-wrap max-h-36 overflow-y-auto m-0">
+								{toolPreview.text}
+							</pre>
+						</div>
+					) : null}
 				</DenteCard>
 
 				<DenteCard padding="md" className="space-y-2.5">

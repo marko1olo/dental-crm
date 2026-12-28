@@ -68,6 +68,7 @@ export interface DoctorPayrollProfileDto {
 
 export interface ClosedPayrollPeriodDto {
 	id: string;
+	doctorId: string;
 	periodLabelRu: string;
 	dateClosedIso: string;
 	doctorName: string;
@@ -662,6 +663,7 @@ export async function fetchClosedPayrollStatements(
 
 		const closedPeriods: ClosedPayrollPeriodDto[] = statements.map((s) => ({
 			id: s.id,
+			doctorId: s.doctorId,
 			periodLabelRu: s.period,
 			dateClosedIso: formatDateIsoInTimeZone(s.createdAt, clinicTimeZone),
 			doctorName: isAll ? (s.doctorId || doctorName) : doctorName,

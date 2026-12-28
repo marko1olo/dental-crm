@@ -1,3 +1,4 @@
+import type { ReorderSuggestionsResponse } from "@dental/shared";
 import { formatKopecksHumanRu } from "@dental/shared";
 import { HttpResponseError, sanitizeServerErrorMessage } from "../../../lib/apiResponseHandler.js";
 import type {
@@ -27,6 +28,7 @@ export interface SupplyDataBundle {
 	readonly orders: SupplySectionState<readonly SupplyPurchaseOrder[]>;
 	readonly suppliers: SupplySectionState<readonly SupplySupplier[]>;
 	readonly skuMappings?: SupplySectionState<readonly SupplierSkuMapping[]> | undefined;
+	readonly reorderSuggestions?: SupplySectionState<ReorderSuggestionsResponse> | undefined;
 }
 
 export function toKopecksBigInt(

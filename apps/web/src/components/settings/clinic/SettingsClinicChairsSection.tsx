@@ -5,10 +5,12 @@
  * Layer 5: Canonical Facade & Orchestrator strictly <= 100 lines.
  */
 
-import React, { useState } from "react";
+import React, { useCallback, useEffect, useState } from "react";
 import type { Chair } from "@dental/shared";
 import { useAppLogicContext } from "../../../contexts/AppLogicContext";
 import { countLabel } from "../../../lib/russianPlural";
+import { fetchScheduleChairs } from "../../../services/scheduleApi";
+import { clientLogger } from "../../../services/logging/clientLogger";
 import { ClinicChairEditModal } from "./chairsModules/ClinicChairEditModal";
 import { ClinicChairQuickCreateBar } from "./chairsModules/ClinicChairQuickCreateBar";
 import { ClinicChairsList } from "./chairsModules/ClinicChairsList";
@@ -29,6 +31,30 @@ export const SettingsClinicChairsSection: React.FC<SettingsClinicChairsSectionPr
 }) => {
 	const appLogic = useAppLogicContext();
 	const [editingChair, setEditingChair] = useState<Chair | null>(null);
+	const [serverChairs, setServerChairs] = useState<Chair[] | null>(null);
+
+	const refreshChairsFromServer = useCallback(async (signal?: AbortSignal) => {
+		if (typeof window === "undefined" || typeof window.fetch !== "function") return;
+		try {
+			const fetched = await fetchScheduleChairs({ signal });
+			if (!signal?.aborted && fetched.length > 0) {
+				setServerChairs(fetched);
+			}
+		} catch (err: unknown) {
+			if (signal?.aborted || (err instanceof Error && err.name === "AbortError")) return;
+			clientLogger.warn("[SettingsClinicChairsSection] Не удалось обновить список кресел", err, {
+				module: "SettingsChairs",
+			});
+		}
+	}, []);
+
+	useEffect(() => {
+		const controller = new AbortController();
+		void refreshChairsFromServer(controller.signal);
+		return () => controller.abort();
+	}, [refreshChairsFromServer]);
+
+	const visibleChairs = serverChairs && serverChairs.length > 0 ? serverChairs : typedChairs;
 
 	// 1-click addition directly passes overrideName: handleAddChair(chairName)
 	const onQuickAddChair = (chairName?: string) => handleAddChair(chairName);
@@ -42,6 +68,7 @@ export const SettingsClinicChairsSection: React.FC<SettingsClinicChairsSectionPr
 		await persistChairDetails(chairId, patch, accessHeaders);
 		await saveChairSchedule(chairId);
 		if (typeof appLogic?.loadDashboard === "function") await appLogic.loadDashboard();
+		await refreshChairsFromServer();
 		showToast("Параметры кресла обновлены", "success");
 	};
 
@@ -59,7 +86,7 @@ export const SettingsClinicChairsSection: React.FC<SettingsClinicChairsSectionPr
 					</p>
 				</div>
 				<span className="status-pill status-confirmed px-2.5 py-1 rounded-full text-xs font-bold bg-[var(--teal-surface)] text-[var(--primary)] border border-[var(--line)]">
-					{countLabel(typedChairs.length, "кресло", "кресла", "кресел")}
+					{countLabel(visibleChairs.length, "кресло", "кресла", "кресел")}
 				</span>
 			</div>
 
@@ -67,7 +94,7 @@ export const SettingsClinicChairsSection: React.FC<SettingsClinicChairsSectionPr
 				newChairName={newChairName}
 				setNewChairName={setNewChairName}
 				handleAddChair={handleAddChair}
-				typedChairsCount={typedChairs.length}
+				typedChairsCount={visibleChairs.length}
 				newChairHasXraySensor={newChairHasXraySensor}
 				setNewChairHasXraySensor={setNewChairHasXraySensor}
 				newChairHasMicroscope={newChairHasMicroscope}
@@ -77,7 +104,7 @@ export const SettingsClinicChairsSection: React.FC<SettingsClinicChairsSectionPr
 			/>
 
 			<ClinicChairsList
-				typedChairs={typedChairs}
+				typedChairs={visibleChairs}
 				chairScheduleDrafts={chairScheduleDrafts}
 				chairScheduleSaveStates={chairScheduleSaveStates}
 				chairScheduleDirtyIds={chairScheduleDirtyIds}

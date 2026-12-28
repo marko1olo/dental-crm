@@ -10,6 +10,7 @@ import {
 	createFamilyGroupApi,
 	createPatientRelationshipApi,
 	deleteFamilyGroup,
+	deletePatientRelationshipApi,
 	fetchFamilyGroupsApi,
 	fetchFamilyWalletHistoryRawApi,
 	fetchPatientFamilyGroupRawApi,
@@ -426,6 +427,14 @@ export function useFamilyWalletData(props: FamilyWalletModalProps) {
 			setLoading(true);
 			try {
 				await removeFamilyMemberApi(familyData.id, memberPatientId);
+				const matchingRel = relationships.find(
+					(r) =>
+						(r.patientId === memberPatientId || r.relatedPatientId === memberPatientId) &&
+						(r.patientId === patientId || r.relatedPatientId === patientId),
+				);
+				if (matchingRel) {
+					await deletePatientRelationshipApi(patientId, matchingRel.id);
+				}
 
 				showToast("Пациент исключен из семейной группы", "success");
 				await loadFamilyDetails();
@@ -445,7 +454,7 @@ export function useFamilyWalletData(props: FamilyWalletModalProps) {
 				setLoading(false);
 			}
 		},
-		[familyData?.id, patientId, loadFamilyDetails, props],
+		[familyData?.id, patientId, relationships, loadFamilyDetails, props],
 	);
 
 	const handleUpdateFamilyGroup = useCallback(

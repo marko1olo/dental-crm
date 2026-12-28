@@ -27,6 +27,9 @@ import { applyClinicalBundleApi } from "../../../services/treatmentPlansApi.js";
 import { InventoryServiceUsagePanel } from "../../InventoryServiceUsagePanel.js";
 import { InventoryStockAdjustModal } from "../InventoryStockAdjustModal.js";
 import { WarehouseBatchTrackingModal } from "../WarehouseBatchTrackingModal.js";
+import { fetchScheduleChairs } from "../../../services/scheduleApi.js";
+import { saveInventoryItemApi } from "../operationsModules/inventoryItemApiMutations.js";
+import { PayrollClosedPeriodsTable } from "../../payroll/PayrollClosedPeriodsTable.js";
 import { WarehouseStockAlertsBar } from "../WarehouseStockAlertsBar.js";
 import type { InventoryItem } from "../useInventoryLogic.js";
 
@@ -353,5 +356,100 @@ describe("Deferred 12 routes SSOT API clients and live UI wiring", () => {
 		await assert.rejects(() => fetchInventoryAlertsApi(), /Сервер временно недоступен/);
 		await assert.rejects(() => stornoInventoryApi({ reason: "Тест" }), /Сервер временно недоступен/);
 		await assert.rejects(() => applyClinicalBundleApi({ bundleId: "caries_turnkey" }), /Сервер временно недоступен/);
+	});
+
+	it("saveInventoryItemApi sends canonical PATCH /api/inventory/items/:id (not legacy PUT)", async () => {
+		let seenUrl = "";
+		let seenMethod = "";
+		let seenIdem = "";
+		globalThis.fetch = async (input, init) => {
+			seenUrl = String(input);
+			seenMethod = init?.method ?? "GET";
+			seenIdem = new Headers(init?.headers).get("idempotency-key") ?? "";
+			return mockJsonResponse({ id: SAMPLE_ITEM.id }, 200);
+		};
+
+		const result = await saveInventoryItemApi({
+			effectiveOrgId: "org-1",
+			getHeaders: (extra) => ({ ...(extra ?? {}) }),
+			formData: {
+				name: "Композит A2",
+				threshold: "5",
+				unitCostRub: "2400",
+				sku: "SKU-1",
+				barcode: "",
+				lotNumber: "LOT-1",
+				expirationDate: "2027-06-30",
+			},
+			editingItem: SAMPLE_ITEM,
+		});
+
+		assert.equal(result.success, true);
+		assert.equal(seenMethod, "PATCH");
+		assert.equal(seenUrl, `/api/inventory/items/${SAMPLE_ITEM.id}`);
+		assert.ok(seenIdem.length >= 32, "PATCH must carry Idempotency-Key");
+	});
+
+	it("fetchScheduleChairs calls GET /api/settings/chairs and rejects invalid payloads", async () => {
+		let seenUrl = "";
+		globalThis.fetch = async (input) => {
+			seenUrl = String(input);
+			return mockJsonResponse([
+				{
+					id: "11111111-1111-4111-8111-111111111122",
+					organizationId: "11111111-1111-4111-8111-111111111199",
+					name: "Кабинет 1",
+					room: "101",
+					specialization: "therapist",
+					active: true,
+					hasXraySensor: true,
+					hasMicroscope: false,
+					hasSurgeryKit: false,
+					notes: null,
+				},
+			]);
+		};
+		const chairs = await fetchScheduleChairs();
+		assert.equal(seenUrl, "/api/settings/chairs");
+		assert.equal(chairs.length, 1);
+		assert.equal(chairs[0]?.name, "Кабинет 1");
+
+		globalThis.fetch = async () => mockJsonResponse({ broken: true });
+		await assert.rejects(() => fetchScheduleChairs(), /Некорректный ответ сервера со списком кресел/);
+	});
+
+	it("PayrollClosedPeriodsTable renders reopen CTA only when onReopenPeriod handler is wired", () => {
+		const samplePeriod = {
+			id: "stmt-1",
+			periodLabelRu: "2026-11",
+			dateClosedIso: "2026-12-01",
+			doctorId: "doc-1",
+			doctorName: "Врач Тестовый",
+			specialtyTitleRu: "Терапевт",
+			grossKopecks: 1000000,
+			labCostKopecks: 100000,
+			materialCostKopecks: 50000,
+			netBaseKopecks: 850000,
+			payoutKopecks: 255000,
+			rkoReceiptNumber: "РКО-11/26-1",
+			isPaidRko: true,
+		};
+		const withoutReopen = renderToStaticMarkup(
+			React.createElement(PayrollClosedPeriodsTable, {
+				periods: [samplePeriod],
+				onPrintPayslip: () => {},
+			}),
+		);
+		assert.equal(withoutReopen.includes("payroll-reopen-period-stmt-1"), false);
+
+		const withReopen = renderToStaticMarkup(
+			React.createElement(PayrollClosedPeriodsTable, {
+				periods: [samplePeriod],
+				onPrintPayslip: () => {},
+				onReopenPeriod: () => {},
+			}),
+		);
+		assert.ok(withReopen.includes('data-testid="payroll-reopen-period-stmt-1"'));
+		assert.ok(withReopen.includes("Открыть"));
 	});
 });

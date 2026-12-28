@@ -284,12 +284,23 @@ describe("POST /api/v1/inventory/batch-writeoff & PATCH items (Mandates 8e, 8n)"
 		assert.equal(Number(body.stockQuantity), 100);
 	});
 
-	it("6. PUT /api/inventory/:orgId/:itemId обновляет unit и purchasePriceKopecks", async () => {
+	it("6. Устаревший PUT /api/inventory/:orgId/:itemId удалён по 2FP (404), а канонический PATCH обновляет поля", async () => {
 		assert.ok(databaseReady, "PostgreSQL 18 должна быть доступна для inventoryBatchWriteoffAndPatch");
 
-		const res = await app.inject({
+		const legacyRes = await app.inject({
 			method: "PUT",
 			url: `/api/inventory/${ORG_ID}/${ITEM_BOND_ID}`,
+			headers: authHeaders(),
+			payload: {
+				name: "Адгезив Single Bond Universal (Обновленный)",
+				unit: "упак",
+			},
+		});
+		assert.equal(legacyRes.statusCode, 404, `Legacy PUT must return 404 after 2FP removal, got ${legacyRes.statusCode}`);
+
+		const res = await app.inject({
+			method: "PATCH",
+			url: `/api/inventory/items/${ITEM_BOND_ID}`,
 			headers: authHeaders(),
 			payload: {
 				name: "Адгезив Single Bond Universal (Обновленный)",

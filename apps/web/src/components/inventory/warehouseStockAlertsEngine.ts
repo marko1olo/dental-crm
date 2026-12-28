@@ -1,7 +1,19 @@
+import {
+	fetchInventoryAlertsApi,
+	type InventoryAlertsResponse,
+} from "../../services/inventoryApi.js";
 import { clientLogger } from "../../services/logging/clientLogger.js";
 import { parseStrictFiniteNumber } from "../../utils/strictNumberParsing.js";
 import { getFefoTrafficLight } from "./fefoTrafficLight.js";
 import type { InventoryItem } from "./useInventoryLogic.js";
+
+export type { InventoryAlertsResponse };
+
+export async function loadWarehouseAlertsSummary(
+	signal?: AbortSignal,
+): Promise<InventoryAlertsResponse> {
+	return fetchInventoryAlertsApi(signal ? { signal } : undefined);
+}
 
 export interface WarehouseStockAlertsBarProps {
 	readonly items: readonly InventoryItem[];
@@ -15,6 +27,7 @@ export interface WarehouseStockAlertsBarProps {
 export interface WarehouseStockAlertMetrics {
 	readonly lowStockCount: number;
 	readonly zeroStockCount: number;
+	readonly zeroStockNoThresholdCount: number;
 	readonly overdraftCount: number;
 	readonly expiredCount: number;
 	readonly expiringSoonCount: number;
@@ -35,6 +48,7 @@ export function calculateWarehouseStockAlertMetrics(
 ): WarehouseStockAlertMetrics {
 	let lowStockCount = 0;
 	let zeroStockCount = 0;
+	let zeroStockNoThresholdCount = 0;
 	let overdraftCount = 0;
 	let expiredCount = 0;
 	let expiringSoonCount = 0;
@@ -59,7 +73,11 @@ export function calculateWarehouseStockAlertMetrics(
 		} else if (qty < 0) {
 			overdraftCount++;
 		} else if (qty === 0) {
-			zeroStockCount++;
+			if (threshold !== null) {
+				zeroStockCount++;
+			} else {
+				zeroStockNoThresholdCount++;
+			}
 		} else if (threshold !== null && qty <= threshold) {
 			lowStockCount++;
 		}
@@ -77,6 +95,7 @@ export function calculateWarehouseStockAlertMetrics(
 	return {
 		lowStockCount,
 		zeroStockCount,
+		zeroStockNoThresholdCount,
 		overdraftCount,
 		expiredCount,
 		expiringSoonCount,

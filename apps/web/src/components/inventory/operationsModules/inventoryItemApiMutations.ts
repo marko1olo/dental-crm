@@ -52,10 +52,10 @@ export async function saveInventoryItemApi({
 			expirationDate: formData.expirationDate.trim() || null,
 		};
 		const url = editingItem
-			? `/api/inventory/${effectiveOrgId}/${editingItem.id}`
+			? `/api/inventory/items/${encodeURIComponent(editingItem.id)}`
 			: `/api/inventory/${effectiveOrgId}`;
 		const res = await fetch(url, {
-			method: editingItem ? "PUT" : "POST",
+			method: editingItem ? "PATCH" : "POST",
 			headers: denteClinicalMutationHeaders({
 				...getHeaders({ "Content-Type": "application/json" }),
 				"Idempotency-Key": generateUuidV7(),

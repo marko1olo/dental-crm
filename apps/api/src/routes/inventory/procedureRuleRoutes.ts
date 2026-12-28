@@ -3,7 +3,7 @@ import {
 	rublesToKopecks,
 	toExactKopecks,
 } from "@dental/shared";
-import { and, eq, inArray } from "drizzle-orm";
+import { and, eq } from "drizzle-orm";
 import type { FastifyInstance, FastifyPluginAsync, FastifyReply } from "fastify";
 import { z } from "zod";
 import { defineTenantMutation, defineTenantQuery } from "../../core/routeFactories.js";
@@ -93,91 +93,7 @@ async function handleProcedureRuleRouteError(
 export const procedureRuleRoutes: FastifyPluginAsync = async (
 	server: FastifyInstance,
 ) => {
-	// GET all procedure tech cards with their items for the organization (Canonical SSOT BOM)
-	defineTenantQuery(server, {
-		path: "/:organizationId/tech-cards",
-		permission: "inventory.read",
-		authOptions: INVENTORY_READ_AUTH,
-		handler: async ({ tx, organizationId: resolvedOrgId, request, reply }) => {
-			const parsedParams = orgUuidParamsSchema.safeParse(request.params ?? {});
-			if (!parsedParams.success) {
-				return reply.status(400).send({ error: "ValidationError", message: "Некорректный UUID организации" });
-			}
-			const { organizationId } = parsedParams.data;
-			if (resolvedOrgId !== organizationId) {
-				return reply.code(403).send({ error: "Forbidden" });
-			}
-
-			const parsedQuery = optionalServiceQuerySchema.safeParse(request.query ?? {});
-			if (!parsedQuery.success) {
-				return reply.status(400).send({ error: "ValidationError", message: "Некорректный UUID услуги (serviceId)" });
-			}
-			const { serviceId } = parsedQuery.data;
-			const conditions = [
-				eq(procedureTechCards.organizationId, organizationId),
-				eq(procedureTechCards.status, "active"),
-			];
-			if (serviceId) {
-				conditions.push(eq(procedureTechCards.serviceId, serviceId));
-			}
-
-			const cards = await tx
-				.select({
-					id: procedureTechCards.id,
-					serviceId: procedureTechCards.serviceId,
-					serviceCode: procedureTechCards.serviceCode,
-					title: procedureTechCards.title,
-					version: procedureTechCards.version,
-					status: procedureTechCards.status,
-					createdAt: procedureTechCards.createdAt,
-				})
-				.from(procedureTechCards)
-				.where(and(...conditions))
-				.limit(1000);
-
-			const cardIds = cards.map((c) => c.id);
-			const items =
-				cardIds.length > 0
-					? await tx
-							.select({
-								id: procedureTechCardItems.id,
-								techCardId: procedureTechCardItems.techCardId,
-								inventoryItemId: procedureTechCardItems.inventoryItemId,
-								itemName: inventoryItems.name,
-								unit: procedureTechCardItems.unit,
-								quantity: procedureTechCardItems.quantity,
-								isMdlpRequired: procedureTechCardItems.isMdlpRequired,
-							})
-							.from(procedureTechCardItems)
-							.innerJoin(
-								inventoryItems,
-								and(
-									eq(procedureTechCardItems.inventoryItemId, inventoryItems.id),
-									eq(inventoryItems.organizationId, organizationId),
-								),
-							)
-							.where(inArray(procedureTechCardItems.techCardId, cardIds))
-							.limit(5000)
-					: [];
-
-			const itemsByCardId = new Map<string, typeof items>();
-			for (const it of items) {
-				const arr = itemsByCardId.get(it.techCardId) ?? [];
-				arr.push(it);
-				itemsByCardId.set(it.techCardId, arr);
-			}
-
-			return cards.map((card) => {
-				const cardItems = itemsByCardId.get(card.id) ?? [];
-				return {
-					...card,
-					inventoryItemId: cardItems[0]?.inventoryItemId,
-					items: cardItems,
-				};
-			});
-		},
-	});
-
+	// GET /:organizationId/tech-cards удалён по 2FP — канон чтения норм: GET /:organizationId/rules.
 	// GET all procedure material rules for the organization (or optionally filtered by service)
 	defineTenantQuery(server, {
 		path: "/:organizationId/rules",
@@ -600,51 +516,5 @@ export const procedureRuleRoutes: FastifyPluginAsync = async (
 		},
 	});
 
-	// DELETE all rules for a service
-	defineTenantMutation(server, {
-		method: "DELETE",
-		path: "/:organizationId/rules/service/:serviceId",
-		permission: "inventory.write",
-		authOptions: INVENTORY_WRITE_AUTH,
-		idempotency: "exempt_idempotent_put_or_delete",
-		handler: async ({ tx, organizationId: resolvedOrgId, request, reply }) => {
-			const parsedParams = orgServiceUuidParamsSchema.safeParse(request.params ?? {});
-			if (!parsedParams.success) {
-				return reply.status(400).send({ error: "ValidationError", message: "Некорректный UUID организации или услуги" });
-			}
-			const { organizationId, serviceId } = parsedParams.data;
-			if (resolvedOrgId !== organizationId) {
-				return reply.code(403).send({ error: "Forbidden" });
-			}
-
-			const [techCard] = await tx
-				.select({ id: procedureTechCards.id })
-				.from(procedureTechCards)
-				.where(
-					and(
-						eq(procedureTechCards.organizationId, organizationId),
-						eq(procedureTechCards.serviceId, serviceId),
-					),
-				)
-				.limit(1);
-
-			if (techCard) {
-				await tx
-					.delete(procedureTechCardItems)
-					.where(eq(procedureTechCardItems.techCardId, techCard.id));
-			}
-
-			const deleted = await tx
-				.delete(procedureMaterialRules)
-				.where(
-					and(
-						eq(procedureMaterialRules.serviceId, serviceId),
-						eq(procedureMaterialRules.organizationId, organizationId),
-					),
-				)
-				.returning({ id: procedureMaterialRules.id });
-
-			return { success: true, count: deleted.length };
-		},
-	});
+	// DELETE /:organizationId/rules/service/:serviceId удалён по 2FP — каноническое удаление: DELETE /:organizationId/rules/:ruleId.
 };

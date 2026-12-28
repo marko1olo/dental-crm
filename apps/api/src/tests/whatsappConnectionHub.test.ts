@@ -213,7 +213,7 @@ describe("WhatsApp Connection Hub (QR & WABA Cloud API)", () => {
 		}
 	});
 
-	test("GET /api/whatsapp/settings: returns 200 { configured: false } on empty org, configured: true with no secret leak, and BOLA isolation", async () => {
+	test("GET /api/whatsapp/waba/status: returns 200 { connected: false } on empty org, connected: true with no secret leak, and BOLA isolation", async () => {
 		const emptyOrgId = fixtureUuid("whatsappConnectionHub", 1);
 		const configuredOrgId = fixtureUuid("whatsappConnectionHub", 2);
 		const secretCiphertext = "enc:v1:do-not-leak-in-response";
@@ -262,41 +262,29 @@ describe("WhatsApp Connection Hub (QR & WABA Cloud API)", () => {
 				),
 			};
 
-			// Day-1 unconfigured clinic -> 200 { configured: false, ... } (no 404 console noise)
+			// Day-1 unconfigured clinic -> 200 { ok: true, connected: false, ... } (no 404 console noise)
 			const emptyRes = await app.inject({
 				method: "GET",
-				url: "/api/whatsapp/settings",
+				url: "/api/whatsapp/waba/status",
 				headers: emptyHeaders,
 			});
 			assert.strictEqual(emptyRes.statusCode, 200, emptyRes.body);
 			const emptyJson = emptyRes.json() as Record<string, unknown>;
-			assert.strictEqual(emptyJson.configured, false);
-			assert.strictEqual(emptyJson.id, null);
-			assert.strictEqual(emptyJson.organizationId, emptyOrgId);
+			assert.strictEqual(emptyJson.ok, true);
+			assert.strictEqual(emptyJson.connected, false);
 			assert.strictEqual(emptyJson.phoneNumberId, null);
-			assert.strictEqual(emptyJson.hasToken, false);
-			assert.strictEqual(emptyJson.webhookVerifyToken, null);
-			assert.deepStrictEqual(emptyJson.enabledFeatures, []);
-			assert.deepStrictEqual(emptyJson.staffRouting, { defaultUserId: null, rules: [] });
-			assert.strictEqual(emptyJson.isActive, false);
-			assert.strictEqual(emptyJson.updatedAt, null);
 
-			// Configured clinic -> 200 { configured: true, ... } without raw token leakage
+			// Configured clinic -> 200 { ok: true, connected: true, ... } without raw token leakage
 			const configuredRes = await app.inject({
 				method: "GET",
-				url: "/api/whatsapp/settings",
+				url: "/api/whatsapp/waba/status",
 				headers: configuredHeaders,
 			});
 			assert.strictEqual(configuredRes.statusCode, 200, configuredRes.body);
 			const configuredJson = configuredRes.json() as Record<string, unknown>;
-			assert.strictEqual(configuredJson.configured, true);
-			assert.strictEqual(configuredJson.organizationId, configuredOrgId);
+			assert.strictEqual(configuredJson.ok, true);
+			assert.strictEqual(configuredJson.connected, true);
 			assert.strictEqual(configuredJson.phoneNumberId, "109876543210");
-			assert.strictEqual(configuredJson.hasToken, true);
-			assert.strictEqual(configuredJson.webhookVerifyToken, "verify-wa-123");
-			assert.deepStrictEqual(configuredJson.enabledFeatures, ["reminders"]);
-			assert.strictEqual(configuredJson.isActive, true);
-			assert.ok(typeof configuredJson.updatedAt === "string" && configuredJson.updatedAt.length > 0);
 			assert.strictEqual(configuredRes.body.includes(secretCiphertext), false);
 			assert.strictEqual("accessToken" in configuredJson, false);
 			assert.strictEqual("tokenSecretRef" in configuredJson, false);
@@ -304,12 +292,12 @@ describe("WhatsApp Connection Hub (QR & WABA Cloud API)", () => {
 			// BOLA isolation: empty org still cannot observe configured org
 			const crossCheckRes = await app.inject({
 				method: "GET",
-				url: "/api/whatsapp/settings",
+				url: "/api/whatsapp/waba/status",
 				headers: emptyHeaders,
 			});
 			assert.strictEqual(crossCheckRes.statusCode, 200);
 			const crossJson = crossCheckRes.json() as Record<string, unknown>;
-			assert.strictEqual(crossJson.configured, false);
+			assert.strictEqual(crossJson.connected, false);
 			assert.strictEqual(crossJson.phoneNumberId, null);
 		} finally {
 			await app.close();

@@ -1,5 +1,5 @@
 import React, { useMemo } from "react";
-import { History, Printer } from "lucide-react";
+import { History, Printer, RotateCcw } from "lucide-react";
 import type { ClosedPayrollPeriodItem } from "./payrollCatalogData";
 import {
 	DenteButton,
@@ -12,11 +12,15 @@ import {
 export interface PayrollClosedPeriodsTableProps {
 	readonly periods: readonly ClosedPayrollPeriodItem[];
 	readonly onPrintPayslip: () => void;
+	readonly onReopenPeriod?: ((period: ClosedPayrollPeriodItem) => void) | undefined;
+	readonly reopeningPeriodId?: string | null | undefined;
 }
 
 export const PayrollClosedPeriodsTable: React.FC<PayrollClosedPeriodsTableProps> = ({
 	periods,
 	onPrintPayslip,
+	onReopenPeriod,
+	reopeningPeriodId = null,
 }) => {
 	const columns = useMemo<readonly DenteVirtualColumn<ClosedPayrollPeriodItem>[]>(
 		() => [
@@ -82,22 +86,37 @@ export const PayrollClosedPeriodsTable: React.FC<PayrollClosedPeriodsTableProps>
 			},
 			{
 				key: "print",
-				header: "Печать",
+				header: "Действия",
 				align: "center",
-				render: () => (
-					<DenteButton
-						variant="secondary"
-						size="sm"
-						onClick={onPrintPayslip}
-						clinicalAutonomy
-						leftIcon={<Printer className="w-3.5 h-3.5" />}
-					>
-						Листок
-					</DenteButton>
+				render: (p) => (
+					<div className="inline-flex items-center justify-center gap-1.5">
+						<DenteButton
+							variant="secondary"
+							size="sm"
+							onClick={onPrintPayslip}
+							clinicalAutonomy
+							leftIcon={<Printer className="w-3.5 h-3.5" />}
+						>
+							Листок
+						</DenteButton>
+						{onReopenPeriod ? (
+							<DenteButton
+								variant="ghost"
+								size="sm"
+								loading={reopeningPeriodId === p.id}
+								onClick={() => onReopenPeriod(p)}
+								clinicalAutonomy
+								data-testid={`payroll-reopen-period-${p.id}`}
+								leftIcon={<RotateCcw className="w-3.5 h-3.5" />}
+							>
+								Открыть
+							</DenteButton>
+						) : null}
+					</div>
 				),
 			},
 		],
-		[onPrintPayslip],
+		[onPrintPayslip, onReopenPeriod, reopeningPeriodId],
 	);
 
 	return (
@@ -135,15 +154,29 @@ export const PayrollClosedPeriodsTable: React.FC<PayrollClosedPeriodsTableProps>
 						<span className="font-mono text-[var(--primary)]">
 							{p.rkoReceiptNumber.replace(/^РКО-/, "Чек №")}
 						</span>
-						<DenteButton
-							variant="secondary"
-							size="sm"
-							onClick={onPrintPayslip}
-							clinicalAutonomy
-							leftIcon={<Printer className="w-3.5 h-3.5" />}
-						>
-							Листок
-						</DenteButton>
+						<div className="inline-flex items-center gap-1.5">
+							<DenteButton
+								variant="secondary"
+								size="sm"
+								onClick={onPrintPayslip}
+								clinicalAutonomy
+								leftIcon={<Printer className="w-3.5 h-3.5" />}
+							>
+								Листок
+							</DenteButton>
+							{onReopenPeriod ? (
+								<DenteButton
+									variant="ghost"
+									size="sm"
+									loading={reopeningPeriodId === p.id}
+									onClick={() => onReopenPeriod(p)}
+									clinicalAutonomy
+									leftIcon={<RotateCcw className="w-3.5 h-3.5" />}
+								>
+									Открыть
+								</DenteButton>
+							) : null}
+						</div>
 					</div>
 				</div>
 			)}

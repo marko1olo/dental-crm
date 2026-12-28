@@ -65,17 +65,14 @@ const HARDENED_PROBES: readonly RouteProbe[] = [
 	{ label: "consumables delete", method: "DELETE", url: `/api/treatment-consumables/${DUMMY_UUID}` },
 	// inventory/itemCatalog/itemCatalogMutationRoutes.ts (1 flag)
 	{ label: "inventory item create org", method: "POST", url: `/api/inventory/${ORG_ID}`, payload: {} },
-	{ label: "inventory item put org", method: "PUT", url: `/api/inventory/${ORG_ID}/${DUMMY_UUID}`, payload: {} },
 	{ label: "inventory item delete org", method: "DELETE", url: `/api/inventory/${ORG_ID}/${DUMMY_UUID}` },
 	{ label: "inventory item patch", method: "PATCH", url: `/api/inventory/items/${DUMMY_UUID}`, payload: {} },
 	// inventory/procedureRuleRoutes.ts (2 flags)
-	{ label: "inventory tech-cards", method: "GET", url: `/api/inventory/${ORG_ID}/tech-cards` },
 	{ label: "inventory rules list", method: "GET", url: `/api/inventory/${ORG_ID}/rules` },
 	{ label: "inventory rules seed-defaults", method: "POST", url: `/api/inventory/${ORG_ID}/rules/seed-defaults`, payload: {} },
 	{ label: "inventory rules by service", method: "GET", url: `/api/inventory/${ORG_ID}/rules/${DUMMY_UUID}` },
 	{ label: "inventory rules create", method: "POST", url: `/api/inventory/${ORG_ID}/rules`, payload: {} },
 	{ label: "inventory rules delete", method: "DELETE", url: `/api/inventory/${ORG_ID}/rules/${DUMMY_UUID}` },
-	{ label: "inventory rules delete service", method: "DELETE", url: `/api/inventory/${ORG_ID}/rules/service/${DUMMY_UUID}` },
 	// inventory/supplierInvoices/invoiceDraftAndItems.ts (1 flag)
 	{ label: "inventory waybills org", method: "GET", url: `/api/inventory/${ORG_ID}/waybills` },
 	// inventory/writeOffModules/writeOffAuditTrail.ts (1 flag)
@@ -126,7 +123,6 @@ const MARKETING_STAFF_REQUIRED_WRITES: readonly RouteProbe[] = [
 
 const FOREIGN_TENANT_PROBES: readonly RouteProbe[] = [
 	{ label: "foreign item create", method: "POST", url: `/api/inventory/${FOREIGN_ORG_ID}`, payload: {} },
-	{ label: "foreign tech-cards", method: "GET", url: `/api/inventory/${FOREIGN_ORG_ID}/tech-cards` },
 	{ label: "foreign rules", method: "GET", url: `/api/inventory/${FOREIGN_ORG_ID}/rules` },
 	{ label: "foreign waybills", method: "GET", url: `/api/inventory/${FOREIGN_ORG_ID}/waybills` },
 	{ label: "foreign auto-bom-deduct", method: "POST", url: `/api/inventory/${FOREIGN_ORG_ID}/auto-bom-deduct`, payload: {} },

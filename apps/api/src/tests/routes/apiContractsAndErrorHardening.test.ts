@@ -379,21 +379,6 @@ describe("Fastify API Route Contracts & Error Hardening (CWE-209 & SQL 22P02 Def
 	// 4. Inventory Catalog Mutation Contracts
 	// ==========================================
 	describe("4. Inventory Catalog Mutation Contracts", () => {
-		test("PUT /api/inventory/:org/not-a-uuid returns 404 Item not found (not 500)", async () => {
-			const res = await app.inject({
-				method: "PUT",
-				url: `/api/inventory/${ORG_ID}/not-a-uuid`,
-				headers: staffHeaders,
-				payload: {
-					name: "Композит световой",
-				},
-			});
-
-			assert.strictEqual(res.statusCode, 404);
-			const body = JSON.parse(res.body);
-			assert.strictEqual(body.error, "Item not found");
-		});
-
 		test("DELETE /api/inventory/:org/not-a-uuid returns 404 Item not found (not 500)", async () => {
 			const res = await app.inject({
 				method: "DELETE",

@@ -18,6 +18,7 @@ import {
 	Play,
 	Plus,
 	RefreshCw,
+	Search,
 } from "lucide-react";
 import { showToast } from "../../../../components/GlobalToast";
 import {
@@ -38,10 +39,12 @@ import {
 	patchAgentSkill,
 	patchScheduledAgentTask,
 	runScheduledAgentTaskNow,
+	searchConfiguratorSettings,
 	upsertAgentSkill,
 	type AgentRuleDto,
 	type AgentSkillDto,
 	type AgentScheduledTaskDto,
+	type ConfiguratorSettingSearchItemDto,
 } from "../../../../components/copilot/client/c1c4ConfiguratorApi";
 
 export type AiSkillsPanelView = "skills_rules" | "connections" | "tasks";
@@ -154,6 +157,28 @@ export const AiSkillsAndTasksPanels: React.FC<AiSkillsAndTasksPanelsProps> = ({
 	const [newTaskPrompt, setNewTaskPrompt] = useState("");
 	const [newTaskCron, setNewTaskCron] = useState<string>(TASK_PRESETS[0].value);
 	const [showTaskForm, setShowTaskForm] = useState(false);
+
+	const [settingsSearchQuery, setSettingsSearchQuery] = useState("");
+	const [settingsSearchResults, setSettingsSearchResults] = useState<
+		readonly ConfiguratorSettingSearchItemDto[] | null
+	>(null);
+	const [settingsSearchError, setSettingsSearchError] = useState<string | null>(null);
+
+	const searchSettingsMutation = useMutation({
+		mutationFn: (q: string) => searchConfiguratorSettings(q, 10),
+		onSuccess: (items) => {
+			setSettingsSearchError(null);
+			setSettingsSearchResults(items);
+		},
+		onError: (err: unknown) => {
+			const msg =
+				err instanceof Error
+					? err.message
+					: "Не удалось найти параметры клиники. Попробуйте повторить запрос.";
+			setSettingsSearchError(msg);
+			showToast(msg, "error");
+		},
+	});
 
 	const skillsQuery = useQuery({
 		queryKey: ["c1c4", "agent", "skills"],
@@ -341,6 +366,86 @@ export const AiSkillsAndTasksPanels: React.FC<AiSkillsAndTasksPanelsProps> = ({
 
 		return (
 			<div className="space-y-4" data-testid="ai-skills-rules-panel">
+				<DenteCard padding="md" className="space-y-3" data-testid="ai-settings-search-panel">
+					<div>
+						<h4 className="text-sm font-semibold text-[var(--ink)] m-0">
+							Поиск параметров клиники для ассистента
+						</h4>
+						<p className="text-xs text-[var(--ink-muted)] m-0 mt-0.5">
+							Найдите нужный параметр клиники, чтобы проверить его текущее значение и область действия.
+						</p>
+					</div>
+					<form
+						className="flex flex-col sm:flex-row gap-2"
+						onSubmit={(e) => {
+							e.preventDefault();
+							searchSettingsMutation.mutate(settingsSearchQuery);
+						}}
+					>
+						<div className="flex-1 min-w-0">
+							<DenteInput
+								value={settingsSearchQuery}
+								onChange={(e) => setSettingsSearchQuery(e.target.value)}
+								placeholder="Например: напоминания, расписание, касса..."
+								data-testid="ai-settings-search-input"
+							/>
+						</div>
+						<DenteButton
+							type="submit"
+							variant="secondary"
+							size="sm"
+							loading={searchSettingsMutation.isPending}
+							data-testid="ai-settings-search-submit"
+							className="max-md:min-h-[44px] shrink-0"
+							leftIcon={<Search className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />}
+						>
+							<span>Найти</span>
+						</DenteButton>
+					</form>
+					{settingsSearchError ? (
+						<div
+							role="alert"
+							className="rounded-lg border border-[var(--danger)]/40 bg-[var(--danger-soft)] px-3 py-2 text-xs text-[var(--danger)] flex items-center justify-between gap-2"
+						>
+							<span>{settingsSearchError}</span>
+							<DenteButton
+								type="button"
+								variant="ghost"
+								size="sm"
+								onClick={() => searchSettingsMutation.mutate(settingsSearchQuery)}
+							>
+								<span>Повторить</span>
+							</DenteButton>
+						</div>
+					) : null}
+					{settingsSearchResults !== null ? (
+						settingsSearchResults.length === 0 ? (
+							<div className="text-xs text-[var(--ink-muted)]">
+								Подходящие параметры не найдены — попробуйте другое слово.
+							</div>
+						) : (
+							<div className="space-y-2">
+								{settingsSearchResults.map((item) => (
+									<div
+										key={item.key}
+										className="rounded-lg bg-[var(--paper-soft)] px-3 py-2 space-y-0.5"
+									>
+										<div className="flex flex-wrap items-center justify-between gap-2">
+											<span className="text-xs font-semibold text-[var(--ink)]">
+												{item.titleRu}
+											</span>
+											<DenteBadge tone="neutral">{item.section}</DenteBadge>
+										</div>
+										<p className="text-xs text-[var(--ink-muted)] m-0 leading-snug">
+											{item.descriptionRu}
+										</p>
+									</div>
+								))}
+							</div>
+						)
+					) : null}
+				</DenteCard>
+
 				<DenteCard padding="md" className="space-y-3">
 					<div className="flex flex-wrap items-center justify-between gap-2">
 						<div className="flex items-center gap-2">

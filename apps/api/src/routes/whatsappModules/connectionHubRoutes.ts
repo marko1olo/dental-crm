@@ -1,27 +1,23 @@
 /**
- * whatsappModules/connectionHubRoutes.ts — Connection Hub, QR Auth, WABA & Settings Routes.
+ * whatsappModules/connectionHubRoutes.ts — Connection Hub, QR Auth & WABA Routes.
  *
- * Manages WhatsApp bot configuration, AES-256 token encryption via OmnichannelTokenVault,
- * QR-code pairing sessions, and Meta Graph API WABA credentials.
+ * Manages QR-code pairing sessions and Meta Graph API WABA credentials.
+ * Legacy GET/PUT /api/whatsapp/settings and GET /api/whatsapp/status were removed via 2FP:
+ * WABA UI uses /api/whatsapp/waba/* + /api/whatsapp/qr/session/*, and GreenAPI uses /api/bots/configs.
  */
 
-import { createHash } from "node:crypto";
-import { asc, eq, sql } from "drizzle-orm";
+import { eq } from "drizzle-orm";
 import type { FastifyInstance } from "fastify";
-import { z } from "zod";
 import {
 	defineStreamRoute,
 	defineTenantMutation,
 	defineTenantQuery,
 } from "../../core/routeFactories.js";
 import { denteWhatsappBotConfigs } from "../../db/schema.js";
-import { safeLogError } from "../../observability/logger.js";
-import { OmnichannelTokenVault } from "../../services/bots/OmnichannelTokenVault.js";
 import { WhatsappConnectionHubService } from "../../services/messaging/whatsappConnectionHub.js";
 import { extractIdempotencyKey, isValidUuid } from "../../utils/httpIdempotency.js";
 import {
 	qrSessionStartSchema,
-	updateWhatsappConfigSchema,
 	wabaConnectSchema,
 	wabaTestSchema,
 } from "./types.js";
@@ -34,283 +30,12 @@ const WA_WRITE_AUTH = {
 	requireStaffToken: true,
 } as const;
 
-export function maskToken(raw: string): string {
-	return createHash("sha256").update(raw).digest("hex").slice(0, 12);
-}
-
-const waEnabledFeaturesSchema = z.array(z.string());
-
-const waStaffRoutingSchema = z
-	.object({
-		defaultUserId: z.string().nullable().optional().transform((v) => v ?? null),
-		rules: z.array(z.unknown()).optional().transform((v) => v ?? []),
-	})
-	.passthrough();
-
-export function parseJsonSafe<T>(
-	value: unknown,
-	schema: z.ZodType<T>,
-	fallback: T,
-	logger?: { error: (obj: unknown, msg?: string) => void },
-): T {
-	if (value === null || value === undefined) {
-		return fallback;
-	}
-	if (typeof value === "object") {
-		const validated = schema.safeParse(value);
-		return validated.success ? validated.data : fallback;
-	}
-	if (typeof value === "string") {
-		try {
-			const parsedRaw: unknown = JSON.parse(value);
-			const validated = schema.safeParse(parsedRaw);
-			return validated.success ? validated.data : fallback;
-		} catch (err) {
-			logger?.error({ err }, "[Dente] parseJsonSafe failed");
-			return fallback;
-		}
-	}
-	return fallback;
-}
-
-function encryptOrValidateTenantSecret(
-	raw: string,
-	orgId: string,
-	logger: { warn: (obj: unknown, msg: string) => void },
-): string | null {
-	if (OmnichannelTokenVault.isEncrypted(raw)) {
-		try {
-			const decrypted = OmnichannelTokenVault.decrypt(raw, orgId);
-			return decrypted ? raw : null;
-		} catch (err: unknown) {
-			logger.warn(
-				{ err: safeLogError(err), orgId },
-				"Rejected foreign or invalid encrypted WhatsApp secret",
-			);
-			return null;
-		}
-	}
-	return OmnichannelTokenVault.encrypt(raw, orgId);
-}
-
 /**
- * Registers WhatsApp connection hub, QR pairing, WABA Cloud API, and settings routes.
+ * Registers WhatsApp connection hub, QR pairing, and WABA Cloud API routes.
  */
 export async function registerConnectionHubRoutes(
 	app: FastifyInstance,
 ): Promise<void> {
-	/**
-	 * GET /api/whatsapp/settings
-	 * Returns the WhatsApp bot config. Raw token never returned.
-	 */
-	defineTenantQuery(app, {
-		method: "GET",
-		path: "/api/whatsapp/settings",
-		permission: { anyOf: ["settings.read", "communications.read"] },
-		authOptions: WA_READ_AUTH,
-		handler: async ({ tx, organizationId: orgId, request }) => {
-			const [config] = await tx
-				.select()
-				.from(denteWhatsappBotConfigs)
-				.where(eq(denteWhatsappBotConfigs.organizationId, orgId))
-				.limit(1);
-
-			if (!config) {
-				return {
-					configured: false,
-					id: null,
-					organizationId: orgId,
-					phoneNumberId: null,
-					hasToken: false,
-					webhookVerifyToken: null,
-					enabledFeatures: [],
-					staffRouting: {
-						defaultUserId: null,
-						rules: [],
-					},
-					isActive: false,
-					updatedAt: null,
-				};
-			}
-
-			return {
-				configured: true,
-				id: config.id,
-				organizationId: config.organizationId,
-				phoneNumberId: config.phoneNumberId ?? null,
-				hasToken: Boolean(config.tokenSecretRef),
-				webhookVerifyToken: config.webhookVerifyToken ?? null,
-				enabledFeatures: parseJsonSafe(
-					config.enabledFeaturesJson,
-					waEnabledFeaturesSchema,
-					[],
-					request.log,
-				),
-				staffRouting: parseJsonSafe(
-					config.staffRoutingJson,
-					waStaffRoutingSchema,
-					{
-						defaultUserId: null,
-						rules: [],
-					},
-					request.log,
-				),
-				isActive: config.isActive,
-				updatedAt: (config.updatedAt ?? config.createdAt).toISOString(),
-			};
-		},
-	});
-
-	/**
-	 * PUT /api/whatsapp/settings
-	 * Creates or updates the WhatsApp bot config.
-	 * If accessToken is provided, it is hashed and stored as tokenSecretRef.
-	 */
-	defineTenantMutation(app, {
-		method: "PUT",
-		path: "/api/whatsapp/settings",
-		permission: { anyOf: ["settings.write", "communications.write"] },
-		authOptions: WA_WRITE_AUTH,
-		idempotency: "optional_header",
-		handler: async ({ tx, organizationId: orgId, request, reply }) => {
-			const parsed = updateWhatsappConfigSchema.safeParse(request.body);
-			if (!parsed.success) {
-				reply.code(400);
-				return {
-					error: "WhatsappConfigValidationError",
-					message: "Проверьте параметры настройки WhatsApp.",
-				};
-			}
-
-			const input = parsed.data;
-			const now = new Date();
-
-			let encryptedToken: string | null = null;
-			if (input.accessToken) {
-				encryptedToken = encryptOrValidateTenantSecret(input.accessToken, orgId, request.log);
-				if (!encryptedToken) {
-					reply.code(400);
-					return {
-						error: "InvalidEncryptedSecret",
-						message: "Переданный шифротекст accessToken не принадлежит текущей организации.",
-					};
-				}
-			}
-
-			let encryptedGreenToken: string | null = null;
-			if (input.greenApiToken) {
-				encryptedGreenToken = encryptOrValidateTenantSecret(input.greenApiToken, orgId, request.log);
-				if (!encryptedGreenToken) {
-					reply.code(400);
-					return {
-						error: "InvalidEncryptedSecret",
-						message: "Переданный шифротекст greenApiToken не принадлежит текущей организации.",
-					};
-				}
-			}
-
-			await tx.execute(
-				sql`SELECT pg_advisory_xact_lock(hashtext(concat_ws(':', 'whatsapp_settings', ${orgId}::text)))`,
-			);
-
-			const [existing] = await tx
-				.select({ id: denteWhatsappBotConfigs.id })
-				.from(denteWhatsappBotConfigs)
-				.where(eq(denteWhatsappBotConfigs.organizationId, orgId))
-				.orderBy(asc(denteWhatsappBotConfigs.id))
-				.limit(1)
-				.for("update");
-
-			if (existing) {
-				const updateValues: Partial<typeof denteWhatsappBotConfigs.$inferInsert> =
-					{ updatedAt: now };
-
-				if (input.phoneNumberId !== undefined)
-					updateValues.phoneNumberId = input.phoneNumberId;
-				if (encryptedToken) {
-					updateValues.accessToken = encryptedToken;
-					updateValues.tokenSecretRef = encryptedToken;
-				}
-				if (encryptedGreenToken) {
-					updateValues.greenApiToken = encryptedGreenToken;
-				}
-				if (input.provider !== undefined) {
-					updateValues.provider = input.provider;
-				}
-				if (input.greenApiInstanceId !== undefined) {
-					updateValues.greenApiInstanceId = input.greenApiInstanceId;
-				}
-				if (input.webhookVerifyToken !== undefined)
-					updateValues.webhookVerifyToken = input.webhookVerifyToken;
-				if (input.enabledFeatures !== undefined)
-					updateValues.enabledFeaturesJson = JSON.stringify(
-						input.enabledFeatures,
-					);
-				if (input.staffRouting !== undefined)
-					updateValues.staffRoutingJson = JSON.stringify(input.staffRouting);
-				if (input.isActive !== undefined) updateValues.isActive = input.isActive;
-
-				await tx
-					.update(denteWhatsappBotConfigs)
-					.set(updateValues)
-					.where(eq(denteWhatsappBotConfigs.id, existing.id));
-			} else {
-				await tx.insert(denteWhatsappBotConfigs).values({
-					organizationId: orgId,
-					phoneNumberId: input.phoneNumberId ?? null,
-					provider: input.provider ?? "cloud_api",
-					greenApiInstanceId: input.greenApiInstanceId ?? null,
-					greenApiToken: encryptedGreenToken,
-					accessToken: encryptedToken,
-					tokenSecretRef: encryptedToken,
-					webhookVerifyToken: input.webhookVerifyToken ?? null,
-					enabledFeaturesJson: JSON.stringify(input.enabledFeatures ?? []),
-					staffRoutingJson: JSON.stringify(
-						input.staffRouting ?? { defaultUserId: null, rules: [] },
-					),
-					isActive: input.isActive ?? false,
-				});
-			}
-
-			reply.code(200);
-			return { ok: true };
-		},
-	});
-
-	/**
-	 * GET /api/whatsapp/status
-	 * Checks whether the bot config is present and active.
-	 */
-	defineTenantQuery(app, {
-		method: "GET",
-		path: "/api/whatsapp/status",
-		permission: { anyOf: ["settings.read", "communications.read"] },
-		authOptions: WA_READ_AUTH,
-		handler: async ({ tx, organizationId: orgId }) => {
-			const [config] = await tx
-				.select()
-				.from(denteWhatsappBotConfigs)
-				.where(eq(denteWhatsappBotConfigs.organizationId, orgId))
-				.limit(1);
-
-			if (!config?.phoneNumberId || !config.tokenSecretRef) {
-				return {
-					channel: "whatsapp",
-					connected: false,
-					detail: "WhatsApp не настроен: нужны Phone Number ID и Access Token.",
-				};
-			}
-
-			return {
-				channel: "whatsapp",
-				connected: config.isActive,
-				detail: config.isActive
-					? `Phone Number ID ${config.phoneNumberId} настроен.`
-					: "WhatsApp-бот неактивен.",
-			};
-		},
-	});
-
 	/**
 	 * =========================================================================
 	 * WhatsApp QR Hub: Подключение рабочего номера клиники через QR-код

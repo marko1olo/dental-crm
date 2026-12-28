@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from "react";
+import type { ReorderSuggestionsResponse } from "@dental/shared";
 import {
 	createSupplySupplierApi,
 	fetchSupplyProcurementForecastApi,
@@ -12,6 +13,7 @@ import {
 	type UpdateSupplySupplierPayload,
 	type UpsertSupplierSkuMappingPayload,
 } from "../../../lib/managerialPnlApi.js";
+import { fetchInventoryReorderSuggestionsApi } from "../../../services/inventoryApi.js";
 import { clientLogger } from "../../../services/logging/clientLogger.js";
 import {
 	extractHttpStatus,
@@ -26,6 +28,7 @@ const INITIAL_BUNDLE: SupplyDataBundle = {
 	orders: { status: "idle" },
 	suppliers: { status: "idle" },
 	skuMappings: { status: "idle" },
+	reorderSuggestions: { status: "idle" },
 };
 
 const LOADING_BUNDLE: SupplyDataBundle = {
@@ -33,6 +36,7 @@ const LOADING_BUNDLE: SupplyDataBundle = {
 	orders: { status: "loading" },
 	suppliers: { status: "loading" },
 	skuMappings: { status: "loading" },
+	reorderSuggestions: { status: "loading" },
 };
 
 function logSupplyFetchFailure(
@@ -95,7 +99,7 @@ export function useWarehouseSupplyData(
 				setBundle(LOADING_BUNDLE);
 			}
 
-			const [forecastRes, ordersRes, suppliersRes, skuRes] = await Promise.allSettled([
+			const [forecastRes, ordersRes, suppliersRes, skuRes, reorderRes] = await Promise.allSettled([
 				fetchSupplyProcurementForecastApi(
 					{ onlyDeficit: deficitOnly, limit: 100 },
 					{ signal: controller.signal },
@@ -106,6 +110,10 @@ export function useWarehouseSupplyData(
 				),
 				fetchSupplySuppliersApi({ signal: controller.signal }),
 				fetchSupplySkuMappingsApi(undefined, { signal: controller.signal }),
+				fetchInventoryReorderSuggestionsApi(
+					{ onlyNeedingReorder: deficitOnly },
+					{ signal: controller.signal },
+				),
 			]);
 
 			if (controller.signal.aborted) {
@@ -156,11 +164,23 @@ export function useWarehouseSupplyData(
 							);
 						})();
 
+			const nextReorderSuggestions: SupplySectionState<ReorderSuggestionsResponse> =
+				reorderRes.status === "fulfilled"
+					? { status: "ready", data: reorderRes.value }
+					: (() => {
+							logSupplyFetchFailure("рекомендаций к закупке", reorderRes.reason, organizationId);
+							return toSectionFailureState(
+								reorderRes.reason,
+								"Не удалось загрузить рекомендации к закупке.",
+							);
+						})();
+
 			setBundle({
 				forecast: nextForecast,
 				orders: nextOrders,
 				suppliers: nextSuppliers,
 				skuMappings: nextSkuMappings,
+				reorderSuggestions: nextReorderSuggestions,
 			});
 			setIsRefreshing(false);
 		},

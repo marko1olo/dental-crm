@@ -175,19 +175,6 @@ describe("Inventory Red Team: BOM SSOT, Relational Invoices & Idempotency", () =
 			assert.equal(firstTechItem.inventoryItemId, ITEM_ID);
 			assert.equal(Number(firstTechItem.quantity), 0.35);
 		});
-
-		// Проверяем получение через эндпоинт GET /:orgId/tech-cards
-		const getCardsRes = await app.inject({
-			method: "GET",
-			url: `/api/inventory/${ORG_ID}/tech-cards?serviceId=${SERVICE_ID}`,
-			headers: authHeaders(),
-		});
-		assert.equal(getCardsRes.statusCode, 200);
-		const cards = JSON.parse(getCardsRes.body);
-		assert.ok(Array.isArray(cards));
-		assert.ok(cards.length >= 1);
-		assert.equal(cards[0].serviceId, SERVICE_ID);
-		assert.equal(cards[0].items[0].inventoryItemId, ITEM_ID);
 	});
 
 	it("2. Defect 2: Приход накладной сохраняется в реляционных таблицах без regex-парсинга", async () => {
