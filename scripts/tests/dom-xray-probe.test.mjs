@@ -1640,6 +1640,22 @@ test("Modal tablist exclusion and inert/aria-hidden occlusion protect HEADER_STA
 		const inertOnlyMetrics = await page.evaluate(runDomXrayProbeInPage, { isMobile: false, theme: "light" });
 		assert.equal(inertOnlyMetrics.textCollisionsCount, 0, "Standalone [inert] subtree must be ignored for TEXT_OVERLAP");
 		assert.equal(inertOnlyMetrics.emptyOrInvisibleButtonsCount, 0, "Standalone [inert] subtree must be ignored for EMPTY_OR_INVISIBLE_BUTTON");
+
+		// Regression: hover:bg-[var(--primary)] / focus:bg-[var(--primary)] on a secondary button MUST NOT count as a solid Primary CTA (16 prod files affected), while bare bg-[var(--primary)] MUST count.
+		await page.setContent(`
+			<!doctype html>
+			<html lang="ru">
+			<body style="margin:0;padding:24px;background:#ffffff;color:#0f172a;font-family:sans-serif;">
+				<div role="dialog" style="display:flex;gap:12px;padding:16px;background:#fff;border:1px solid #cbd5e1;">
+					<button type="button" class="bg-white hover:bg-[var(--primary)] focus:bg-[var(--primary)] text-slate-900" style="height:36px;padding:0 14px;background:#ffffff;color:#0f172a;border:1px solid #cbd5e1;">В смету</button>
+					<button type="button" class="bg-[var(--primary)] text-white" style="height:36px;padding:0 14px;background:#0d9488;color:#ffffff;border:none;">Внести в карту</button>
+				</div>
+			</body>
+			</html>
+		`);
+		const ctaVariantMetrics = await page.evaluate(runDomXrayProbeInPage, { isMobile: false, theme: "light" });
+		assert.equal(ctaVariantMetrics.modalPrimaryCtaCount, 1, `Expected exactly 1 Primary CTA in modal (got ${ctaVariantMetrics.modalPrimaryCtaCount}: ${JSON.stringify(ctaVariantMetrics.primaryCtas)})`);
+		assert.equal(ctaVariantMetrics.primaryCtas[0]?.text, "Внести в карту", "hover:/focus: variant on secondary button must not register as Primary CTA");
 	} finally {
 		await browser.close();
 	}

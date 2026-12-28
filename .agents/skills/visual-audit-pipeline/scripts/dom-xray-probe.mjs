@@ -629,7 +629,7 @@ export function runDomXrayProbeInPage({ isMobile, theme }) {
 			// Detect Primary CTA (solid accent teal fill)
 			const directBg = parseRgba(style.backgroundColor);
 			const isOpaqueBg = directBg && directBg.a >= 0.7;
-			const isPrimaryClass = cls.includes("dente-btn-primary") || cls.includes("primary-button") || /\bbg-\[var\(--primary\)\](?!\/)/.test(cls);
+			const isPrimaryClass = cls.includes("dente-btn-primary") || cls.includes("primary-button") || /(?:^|\s)!?bg-\[var\(--primary\)\](?!\/)(?=\s|$)/.test(cls);
 			const isSolidTeal = isOpaqueBg && directBg.g > 110 && directBg.b > 100 && directBg.r < 70;
 			const inTableRow = Boolean(el.closest("tbody tr, [role='row']"));
 			const inModal = Boolean(el.closest("[role='dialog'], .modal, .modal-card, .studio-modal"));
