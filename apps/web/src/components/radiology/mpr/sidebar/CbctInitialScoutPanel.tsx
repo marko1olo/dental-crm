@@ -59,7 +59,7 @@ export const OPG_BATCH_RESPONSE_SCHEMA = z.object({
 export const SLICER_PROPOSAL_RESPONSE_SCHEMA = z.object({
 	degradedFallback: z.boolean().optional(),
 	degradedReasonRu: z.string().nullable().optional(),
-	proposal: implantSlicerProposalSchema,
+	proposal: implantSlicerProposalSchema.nullable(),
 });
 
 export const SANITY_FLAG_BADGE_RU: Readonly<Record<CbctVlmSanityFlag, string>> = {
@@ -239,14 +239,30 @@ export function resolveBackgroundSlicerOutcome(params: {
 	if (params.ok) {
 		const parsed = SLICER_PROPOSAL_RESPONSE_SCHEMA.safeParse(unwrapApiEnvelope(params.rawJson));
 		if (parsed.success) {
+			if (parsed.data.proposal !== null) {
+				return {
+					kind: "server_proposal",
+					proposal: parsed.data.proposal,
+					statusNoticeRu:
+						parsed.data.degradedFallback && parsed.data.degradedReasonRu
+							? parsed.data.degradedReasonRu
+							: null,
+					errorNoticeRu: null,
+				};
+			}
+			const localMeasurement = buildLocalSlicerMeasurement({
+				toothFdi: params.toothFdi,
+				sliceCount: params.sliceCount,
+				stepMm: params.stepMm,
+				slices: params.slices,
+			});
 			return {
-				kind: "server_proposal",
-				proposal: parsed.data.proposal,
-				statusNoticeRu:
-					parsed.data.degradedFallback && parsed.data.degradedReasonRu
-						? parsed.data.degradedReasonRu
-						: null,
-				errorNoticeRu: null,
+				kind: "local_only",
+				localMeasurement,
+				statusNoticeRu: null,
+				errorNoticeRu:
+					parsed.data.degradedReasonRu?.trim() ||
+					"Недостаточно замеров срезов для подбора имплантата. Уточните размеры и плотность кости вручную по 3D-срезам.",
 			};
 		}
 	}

@@ -794,6 +794,7 @@ describe("CBCT Initial Scout, 4-6 OPG Multimodal Batch & Background Slicer Propo
 		);
 		assert.equal(slicerDegraded.degradedFallback, true);
 		assert.ok(slicerDegraded.degradedReasonRu && !slicerDegraded.degradedReasonRu.toLowerCase().includes("gemini"));
+		assert.ok(slicerDegraded.proposal !== null);
 		assert.equal(slicerDegraded.proposal.isAdvisoryOnly, true);
 
 		assert.equal(externalCalls, 0);
@@ -1716,5 +1717,200 @@ describe("CBCT Initial Scout, 4-6 OPG Multimodal Batch & Background Slicer Propo
 		assert.ok(!/INVERT_NEG\s*\)/i.test(prompt), "INVERT_NEG must not be listed as a useful window");
 		assert.ok(!/(?:gemini|deepseek|gpt|claude|qwen|llama|whisper)[-\s_0-9]/i.test(prompt), "Zero hardcoded model names allowed");
 		assert.ok(!/\b(?:gemini|deepseek|gpt|claude)\b/i.test(prompt), "Zero hardcoded vendor/model identifiers allowed");
+	});
+
+	it("13. Deterministic fallbacks NEVER fabricate 6.2/11.5/540 HU, D3, or fdiCode 46 / [46,36,14,24] on maxilla-only or null morphometry", async () => {
+		const maxillaScout = await runCbctInitialScout(
+			{
+				organizationId: ORG_A,
+				doctorId: DOCTOR_A,
+				request: {
+					studyId: STUDY_A,
+					collageImageBase64: TINY_PNG_BASE64,
+					collageWidthPx: 1024,
+					collageHeightPx: 768,
+					mmPerPxAxial: 0.25,
+					mmPerPxOpg: 0.3,
+					fovMm: [120, 120, 50],
+					maxillaBoundsMm: { minXMm: -60, maxXMm: 60, minYMm: -60, maxYMm: 60, zPlaneMm: 10 },
+					mandibleBoundsMm: { minXMm: -60, maxXMm: 60, minYMm: -60, maxYMm: 60, zPlaneMm: -10 },
+					analyticsDraft: {
+						jawTopology: "maxilla_only",
+						isEdentulousMaxilla: true,
+						isEdentulousMandible: true,
+						archPointsMaxilla5Norm: makeNormPoints5(),
+						archPointsMandible5Norm: makeNormPoints5(),
+						maxillaArchMm: makeMagMm5(),
+						mandibleArchMm: makeMagMm5(),
+					},
+				},
+			},
+			{ privacyModeOverride: "disabled" },
+		);
+		assert.equal(maxillaScout.degradedFallback, true);
+		assert.deepEqual(maxillaScout.verdict.edentulousSegments.implantTargetsFdi, []);
+		assert.deepEqual(maxillaScout.verdict.backgroundSlicerTargets, []);
+		assert.deepEqual(maxillaScout.verdict.edentulousSegments.mandibleZones, []);
+		assert.equal(maxillaScout.verdict.clinicalSummaryRu.includes("верхней челюсти"), true);
+		assert.equal(maxillaScout.verdict.clinicalSummaryRu.includes("обеих челюстей"), false);
+
+		const bothEdentScout = await runCbctInitialScout(
+			{
+				organizationId: ORG_A,
+				doctorId: DOCTOR_A,
+				request: {
+					studyId: STUDY_A,
+					collageImageBase64: TINY_PNG_BASE64,
+					collageWidthPx: 1024,
+					collageHeightPx: 768,
+					mmPerPxAxial: 0.25,
+					mmPerPxOpg: 0.3,
+					fovMm: [120, 120, 80],
+					maxillaBoundsMm: { minXMm: -60, maxXMm: 60, minYMm: -60, maxYMm: 60, zPlaneMm: 10 },
+					mandibleBoundsMm: { minXMm: -60, maxXMm: 60, minYMm: -60, maxYMm: 60, zPlaneMm: -10 },
+					analyticsDraft: {
+						jawTopology: "full_both_jaws",
+						isEdentulousMaxilla: true,
+						isEdentulousMandible: true,
+						archPointsMaxilla5Norm: makeNormPoints5(),
+						archPointsMandible5Norm: makeMagMm5().map((p, idx) => ({
+							index: idx,
+							role: p.role,
+							xNorm: 500,
+							yNorm: 500,
+							confidence: 0.8,
+						})),
+						maxillaArchMm: makeMagMm5(),
+						mandibleArchMm: makeMagMm5(),
+					},
+				},
+			},
+			{ privacyModeOverride: "disabled" },
+		);
+		assert.deepEqual(bothEdentScout.verdict.edentulousSegments.implantTargetsFdi, []);
+		assert.deepEqual(bothEdentScout.verdict.backgroundSlicerTargets, []);
+
+		const makeSlices = (override: Partial<{
+			ridgeWidthW2Mm: number | null;
+			ridgeWidthW4Mm: number | null;
+			availableHeightMm: number | null;
+			meanBoneHu: number | null;
+		}>) =>
+			Array.from({ length: 4 }, (_, i) => ({
+				sliceIndex: i,
+				distanceAlongArchMm: 10 + i * 2,
+				offsetFromCenterMm: (i - 1.5) * 2,
+				nearestToothFdi: "24",
+				widthPx: 96,
+				heightPx: 120,
+				widthMm: 24,
+				heightMm: 30,
+				buccalSideLabel: "B" as const,
+				lingualSideLabel: "L" as const,
+				ridgeWidthW2Mm: null,
+				ridgeWidthW4Mm: null,
+				ridgeWidthW6Mm: null,
+				availableHeightMm: null,
+				meanBoneHu: null,
+				...override,
+			}));
+
+		const findingsBefore = await withTenantReadCtx(ORG_A, async (tx) =>
+			tx.select({ id: radiologyAiFindings.id }).from(radiologyAiFindings),
+		);
+
+		const invalidCases = [
+			{
+				label: "missing width",
+				slices: makeSlices({ availableHeightMm: 12.0, meanBoneHu: 650 }),
+				expectSubstr: "ширина гребня",
+			},
+			{
+				label: "missing height",
+				slices: makeSlices({ ridgeWidthW4Mm: 6.4, meanBoneHu: 650 }),
+				expectSubstr: "высота гребня",
+			},
+			{
+				label: "missing bone HU",
+				slices: makeSlices({ ridgeWidthW4Mm: 6.4, availableHeightMm: 12.0 }),
+				expectSubstr: "плотность кости",
+			},
+			{
+				label: "zero bone HU",
+				slices: makeSlices({ ridgeWidthW4Mm: 6.4, availableHeightMm: 12.0, meanBoneHu: 0 }),
+				expectSubstr: "плотность кости",
+			},
+			{
+				label: "negative air HU",
+				slices: makeSlices({ ridgeWidthW4Mm: 6.4, availableHeightMm: 12.0, meanBoneHu: -400 }),
+				expectSubstr: "плотность кости",
+			},
+		];
+
+		for (const tc of invalidCases) {
+			const res = await runBackgroundSlicerProposal(
+				{
+					organizationId: ORG_A,
+					doctorId: DOCTOR_A,
+					request: {
+						studyId: STUDY_A,
+						toothFdi: 24,
+						jaw: "maxilla",
+						sliceCount: 4,
+						stepMm: 1.5,
+						collageImageBase64: TINY_PNG_BASE64,
+						slices: tc.slices,
+					},
+				},
+				{ privacyModeOverride: "disabled" },
+			);
+			assert.equal(res.degradedFallback, true, tc.label);
+			assert.equal(res.proposal, null, `${tc.label}: proposal must be null instead of fabricated values`);
+			assert.equal(res.findingId, null, `${tc.label}: must not persist bogus finding row`);
+			assert.ok(res.degradedReasonRu?.includes(tc.expectSubstr), `${tc.label}: reason=${res.degradedReasonRu}`);
+			for (const banned of ["6.2", "11.5", "540", "D3"]) {
+				assert.equal(
+					res.degradedReasonRu?.includes(banned) ?? false,
+					false,
+					`${tc.label}: reason must not contain phantom ${banned}`,
+				);
+			}
+		}
+
+		const findingsAfterNulls = await withTenantReadCtx(ORG_A, async (tx) =>
+			tx.select({ id: radiologyAiFindings.id }).from(radiologyAiFindings),
+		);
+		assert.equal(findingsAfterNulls.length, findingsBefore.length, "Null morphometry fallbacks must not pollute radiology_ai_findings");
+
+		// When real positive W2 + height + bone HU exist, deterministic fallback returns honest measured proposal labeled (W2)
+		const realW2Res = await runBackgroundSlicerProposal(
+			{
+				organizationId: ORG_A,
+				doctorId: DOCTOR_A,
+				request: {
+					studyId: STUDY_A,
+					toothFdi: 24,
+					jaw: "maxilla",
+					sliceCount: 4,
+					stepMm: 1.5,
+					collageImageBase64: TINY_PNG_BASE64,
+					slices: makeSlices({
+						ridgeWidthW4Mm: null,
+						ridgeWidthW2Mm: 5.2,
+						availableHeightMm: 12.5,
+						meanBoneHu: 700,
+					}),
+				},
+			},
+			{ privacyModeOverride: "disabled" },
+		);
+		assert.equal(realW2Res.degradedFallback, true);
+		assert.ok(realW2Res.proposal !== null);
+		assert.ok(realW2Res.findingId !== null);
+		assert.equal(realW2Res.proposal.estimatedBoneClass, "D2");
+		assert.equal(realW2Res.proposal.recommendedDiameterMm, 3.5);
+		assert.equal(realW2Res.proposal.recommendedLengthMm, 10.0);
+		assert.ok(realW2Res.proposal.clinicalRationaleRu.includes("(W2) 5.2 мм"));
+		assert.equal(realW2Res.proposal.clinicalRationaleRu.includes("6.2"), false);
 	});
 });

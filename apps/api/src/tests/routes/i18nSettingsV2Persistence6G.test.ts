@@ -399,4 +399,96 @@ describe("ROT-060 / I2-0: PG18 SettingsV2 localization persistence, DDL 0343 mir
 			SettingsEngineValidationError,
 		);
 	});
+
+	test("branch scopeType rejects nonexistent, cross-tenant, and non-UUID scopeId with 400 and rolls back atomically", async () => {
+		const ORG_OTHER_ID = fixtureUuid(NS, 91);
+		const CLINIC_OTHER_ID = fixtureUuid(NS, 92);
+		const MISSING_BRANCH_ID = fixtureUuid(NS, 99);
+
+		await withTenantWriteCtx(ORG_OTHER_ID, async (tx) => {
+			await tx
+				.insert(organizations)
+				.values({
+					id: ORG_OTHER_ID,
+					name: "Чужая клиника тест филиала",
+					clinicMode: "small_clinic",
+				})
+				.onConflictDoNothing();
+			await tx
+				.insert(clinics)
+				.values({
+					id: CLINIC_OTHER_ID,
+					organizationId: ORG_OTHER_ID,
+					name: "Чужой филиал",
+					timezone: "Europe/Moscow",
+				})
+				.onConflictDoNothing();
+		});
+
+		try {
+			const [beforeOrg] = await withTenantReadCtx(ORG_ID, (tx) =>
+				tx
+					.select({ defaultLocale: organizations.defaultLocale })
+					.from(organizations)
+					.where(eq(organizations.id, ORG_ID))
+					.limit(1),
+			);
+
+			// Nonexistent branch UUID + valid org update in same batch -> 400 AND atomic rollback of org update
+			const missingRes = await app.inject({
+				method: "PUT",
+				url: "/api/settings/v2/batch",
+				headers: bearerHeaders(ownerToken, crypto.randomUUID()),
+				payload: {
+					items: [
+						{ scopeType: "org", key: "clinic.localization.default_locale", value: "de-DE" },
+						{ scopeType: "branch", scopeId: MISSING_BRANCH_ID, key: "schedule.workday.start_time", value: "08:00" },
+					],
+					changeSource: "ui",
+				},
+			});
+			assert.equal(missingRes.statusCode, 400, missingRes.body);
+			assert.equal(missingRes.json().error, "SettingsValidationError");
+
+			const [afterMissingOrg] = await withTenantReadCtx(ORG_ID, (tx) =>
+				tx
+					.select({ defaultLocale: organizations.defaultLocale })
+					.from(organizations)
+					.where(eq(organizations.id, ORG_ID))
+					.limit(1),
+			);
+			assert.equal(
+				afterMissingOrg?.defaultLocale,
+				beforeOrg?.defaultLocale,
+				"Org update in failed branch batch must roll back atomically",
+			);
+
+			// Cross-tenant branch UUID owned by ORG_OTHER_ID -> 400
+			const crossTenantRes = await app.inject({
+				method: "PUT",
+				url: "/api/settings/v2/batch",
+				headers: bearerHeaders(ownerToken, crypto.randomUUID()),
+				payload: {
+					items: [
+						{ scopeType: "branch", scopeId: CLINIC_OTHER_ID, key: "schedule.workday.start_time", value: "08:00" },
+					],
+					changeSource: "ui",
+				},
+			});
+			assert.equal(crossTenantRes.statusCode, 400, crossTenantRes.body);
+			assert.equal(crossTenantRes.json().error, "SettingsValidationError");
+
+			// Direct engine call with non-UUID scopeId -> SettingsEngineValidationError (no PG 22P02)
+			await assert.rejects(
+				applySettingsBatchUpdate({
+					organizationId: ORG_ID,
+					items: [{ scopeType: "branch", scopeId: "not-a-uuid", key: "schedule.workday.start_time", value: "08:00" }],
+					changeSource: "api",
+				}),
+				SettingsEngineValidationError,
+			);
+		} finally {
+			await purgeFixtureOrganizations([ORG_OTHER_ID]);
+		}
+	});
 });

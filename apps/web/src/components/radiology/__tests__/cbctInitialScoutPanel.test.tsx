@@ -318,6 +318,37 @@ describe("CbctInitialScoutPanel — honest sanity badges, no phantom D2/5.5/12.0
 			assert.ok(serverHtml.includes('data-testid="cbct-bg-slicer-proposal"'));
 			assert.ok(serverHtml.includes("Ø4.0 × 10.0 мм (D3)"));
 		}
+
+		// Server 200 with proposal: null (missing morphometry) preserves real local measurements & server reasonRu
+		const nullProposalOutcome = resolveBackgroundSlicerOutcome({
+			ok: true,
+			rawJson: {
+				success: true,
+				data: {
+					findingId: null,
+					studyId: null,
+					privacyMode: "disabled",
+					degradedFallback: true,
+					degradedReasonRu:
+						"Внешний анализ отключён политикой приватности, а в срезах недостаточно замеров (нет: плотность кости) — уточните размеры и плотность кости вручную по 3D-срезам.",
+					proposal: null,
+				},
+			},
+			toothFdi: 46,
+			sliceCount: 9,
+			stepMm: 1.5,
+			slices: slicesMeasured,
+		});
+		assert.equal(nullProposalOutcome.kind, "local_only");
+		assert.deepEqual(nullProposalOutcome.localMeasurement, {
+			toothFdi: 46,
+			sliceCount: 9,
+			stepMm: 1.5,
+			ridgeWidthW4Mm: 6.4,
+			availableHeightMm: 10.8,
+		});
+		assert.ok(nullProposalOutcome.errorNoticeRu.includes("плотность кости"));
+		assert.equal(nullProposalOutcome.errorNoticeRu.includes("Не удалось прочитать ответ сервиса"), false);
 	});
 
 	it("renders clean panel markup with zero ellipses, zero raw HTTP status text, proper Russian plurals, and >=44px mobile classes", () => {

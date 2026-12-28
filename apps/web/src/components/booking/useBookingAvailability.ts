@@ -50,7 +50,7 @@ export function useBookingAvailability({
 		};
 	}, [organizationId, apiBaseUrl]);
 
-	const { loadedDoctors, doctorsLoading } = useBookingDoctorsQuery(effectiveOrgId, apiBaseUrl);
+	const { loadedDoctors, doctorsLoading, doctorsError } = useBookingDoctorsQuery(effectiveOrgId, apiBaseUrl);
 	const slotsQuery = useBookingSlotsQuery(
 		effectiveOrgId,
 		apiBaseUrl,
@@ -63,6 +63,7 @@ export function useBookingAvailability({
 		effectiveOrgId,
 		loadedDoctors,
 		doctorsLoading,
+		doctorsError,
 		...slotsQuery,
 	};
 }

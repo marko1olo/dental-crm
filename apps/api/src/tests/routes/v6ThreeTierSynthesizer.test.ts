@@ -312,4 +312,94 @@ describe("V6 30s 3-Tier Treatment Plan Synthesizer & Route (PG18)", () => {
 			res.unmatchedRecommendations.some((u) => u.intentKey === "extraction" && u.toothNumber === 48),
 		);
 	});
+
+	it("enforces price(premium) >= price(optimum) for LLM preferredServiceIds (including overridden optimum)", async () => {
+		// 1. LLM suggests ECO (35k) for premium while optimum is OPT (45k) -> rejected, falls back to PREM (85k)
+		const resCheapPrem = await synthesizeThreeTierPlan({
+			organizationId: ORG_A,
+			userId: DOCTOR_A,
+			runReadTx: (fn) => withTenantReadCtx(ORG_A, fn),
+			request: {
+				patientId: PATIENT_A,
+				voiceSummary: "Имплантация зуба 25",
+				includeAiCommentary: true,
+			},
+			llmCaller: async () =>
+				JSON.stringify({
+					preferredServiceIds: {
+						premium: [SVC_IMPLANT_ECO],
+					},
+				}),
+		});
+		const premItem1 = resCheapPrem.tiers[2].stages.flatMap((s) => s.items).find((i) => i.toothNumber === 25);
+		const optItem1 = resCheapPrem.tiers[1].stages.flatMap((s) => s.items).find((i) => i.toothNumber === 25);
+		assert.equal(optItem1?.serviceCatalogItemId, SVC_IMPLANT_OPT);
+		assert.equal(premItem1?.serviceCatalogItemId, SVC_IMPLANT_PREM);
+		assert.ok((premItem1?.unitPriceKopecks ?? 0) >= (optItem1?.unitPriceKopecks ?? 0));
+
+		// 2. LLM raises optimum to PREM (85k) and tries to downgrade premium to OPT (45k) -> rejected against actual optimum
+		const resDowngradeVsOpt = await synthesizeThreeTierPlan({
+			organizationId: ORG_A,
+			userId: DOCTOR_A,
+			runReadTx: (fn) => withTenantReadCtx(ORG_A, fn),
+			request: {
+				patientId: PATIENT_A,
+				voiceSummary: "Имплантация зуба 25",
+				includeAiCommentary: true,
+			},
+			llmCaller: async () =>
+				JSON.stringify({
+					preferredServiceIds: {
+						optimum: [SVC_IMPLANT_PREM],
+						premium: [SVC_IMPLANT_OPT],
+					},
+				}),
+		});
+		const optItem2 = resDowngradeVsOpt.tiers[1].stages.flatMap((s) => s.items).find((i) => i.toothNumber === 25);
+		const premItem2 = resDowngradeVsOpt.tiers[2].stages.flatMap((s) => s.items).find((i) => i.toothNumber === 25);
+		assert.equal(optItem2?.serviceCatalogItemId, SVC_IMPLANT_PREM);
+		assert.equal(premItem2?.serviceCatalogItemId, SVC_IMPLANT_PREM);
+		assert.ok((premItem2?.unitPriceKopecks ?? 0) >= (optItem2?.unitPriceKopecks ?? 0));
+
+		// 3. LLM lists [ECO (35k), PREM (85k)] for premium -> skips cheap ECO and accepts valid PREM
+		const resSkipsCheapFirst = await synthesizeThreeTierPlan({
+			organizationId: ORG_A,
+			userId: DOCTOR_A,
+			runReadTx: (fn) => withTenantReadCtx(ORG_A, fn),
+			request: {
+				patientId: PATIENT_A,
+				voiceSummary: "Имплантация зуба 25",
+				includeAiCommentary: true,
+			},
+			llmCaller: async () =>
+				JSON.stringify({
+					preferredServiceIds: {
+						premium: [SVC_IMPLANT_ECO, SVC_IMPLANT_PREM],
+					},
+				}),
+		});
+		const premItem3 = resSkipsCheapFirst.tiers[2].stages.flatMap((s) => s.items).find((i) => i.toothNumber === 25);
+		assert.equal(premItem3?.serviceCatalogItemId, SVC_IMPLANT_PREM);
+
+		// 4. LLM lists OPT (45k) == optimum (45k) -> allowed (>= check, not strict >)
+		const resEqualAllowed = await synthesizeThreeTierPlan({
+			organizationId: ORG_A,
+			userId: DOCTOR_A,
+			runReadTx: (fn) => withTenantReadCtx(ORG_A, fn),
+			request: {
+				patientId: PATIENT_A,
+				voiceSummary: "Имплантация зуба 25",
+				includeAiCommentary: true,
+			},
+			llmCaller: async () =>
+				JSON.stringify({
+					preferredServiceIds: {
+						optimum: [SVC_IMPLANT_OPT],
+						premium: [SVC_IMPLANT_OPT],
+					},
+				}),
+		});
+		const premItem4 = resEqualAllowed.tiers[2].stages.flatMap((s) => s.items).find((i) => i.toothNumber === 25);
+		assert.equal(premItem4?.serviceCatalogItemId, SVC_IMPLANT_OPT);
+	});
 });

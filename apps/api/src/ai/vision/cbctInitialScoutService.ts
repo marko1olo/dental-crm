@@ -69,7 +69,7 @@ export const backgroundSlicerProposalResponseSchema = z.object({
 	privacyMode: z.enum(["disabled", "rf_only", "anonymized_cloud"]),
 	degradedFallback: z.boolean(),
 	degradedReasonRu: z.string().nullable(),
-	proposal: implantSlicerProposalSchema,
+	proposal: implantSlicerProposalSchema.nullable(),
 });
 export type BackgroundSlicerProposalResponseV1 = z.infer<
 	typeof backgroundSlicerProposalResponseSchema
@@ -164,20 +164,34 @@ function buildDeidentifiedInitialScoutPrompt(req: CbctOneShotScoutCollageRequest
 function buildDeterministicInitialScoutFallback(
 	req: CbctOneShotScoutCollageRequestV1,
 ): CbctOneShotScoutVerdictV1 {
+	const topology = req.analyticsDraft.jawTopology;
 	const edentBoth = req.analyticsDraft.isEdentulousMaxilla && req.analyticsDraft.isEdentulousMandible;
-	const edentZonesMax = req.analyticsDraft.isEdentulousMaxilla
-		? ["Верхняя челюсть: признаки адентии / низкая плотность коронок"]
-		: [];
-	const edentZonesMand = req.analyticsDraft.isEdentulousMandible
-		? ["Нижняя челюсть: признаки адентии / низкая плотность коронок"]
-		: [];
+	const edentZonesMax =
+		topology !== "mandible_only" && req.analyticsDraft.isEdentulousMaxilla
+			? ["Верхняя челюсть: признаки адентии / низкая плотность коронок"]
+			: [];
+	const edentZonesMand =
+		topology !== "maxilla_only" && req.analyticsDraft.isEdentulousMandible
+			? ["Нижняя челюсть: признаки адентии / низкая плотность коронок"]
+			: [];
 
-	const summaryRu = edentBoth
+	const scopeLabelRu =
+		topology === "maxilla_only"
+			? "верхней челюсти"
+			: topology === "mandible_only"
+				? "нижней челюсти"
+				: topology === "hemi_jaw_left"
+					? "левого сегмента челюсти"
+					: topology === "hemi_jaw_right"
+						? "правого сегмента челюсти"
+						: "обеих челюстей";
+
+	const summaryRu = edentBoth && topology === "full_both_jaws"
 		? "Выполнен первичный анализ геометрии обеих челюстей: выраженные коронки не определяются (беззубые сегменты). Траектория дуг выстроена по альвеолярному гребню; для имплантации рекомендуется оценка поперечных срезов."
-		: "Выполнен первичный разбор объёма КЛКТ и построены базовые дуги верхней и нижней челюсти по плотности костной ткани. Проверьте положение контрольных точек и целевых зон.";
+		: `Выполнен первичный разбор объёма КЛКТ и построены базовые ориентиры дуги для ${scopeLabelRu} по плотности костной ткани. Проверьте положение контрольных точек и целевых зон вручную.`;
 
 	return cbctOneShotScoutVerdictSchema.parse({
-		jawTopologyDetected: req.analyticsDraft.jawTopology,
+		jawTopologyDetected: topology,
 		isEdentulousMaxilla: req.analyticsDraft.isEdentulousMaxilla,
 		isEdentulousMandible: req.analyticsDraft.isEdentulousMandible,
 		archPointsMaxilla5: req.analyticsDraft.archPointsMaxilla5Norm,
@@ -188,19 +202,9 @@ function buildDeterministicInitialScoutFallback(
 		edentulousSegments: {
 			maxillaZones: edentZonesMax,
 			mandibleZones: edentZonesMand,
-			implantTargetsFdi: edentBoth ? [46, 36, 14, 24] : [],
+			implantTargetsFdi: [],
 		},
-		backgroundSlicerTargets: [
-			{
-				fdiCode: 46,
-				jaw: "mandible",
-				xNorm: req.analyticsDraft.archPointsMandible5Norm[0]?.xNorm ?? 220,
-				yNorm: req.analyticsDraft.archPointsMandible5Norm[0]?.yNorm ?? 500,
-				sliceCount: 9,
-				stepMm: 1.5,
-				reasonRu: "Базовая оценка высоты и ширины гребня в дистальном отделе",
-			},
-		],
+		backgroundSlicerTargets: [],
 		draftTreatmentPlanCandidates: [],
 		uncertainQuestionsRu: [
 			"Подтвердите положение зубной дуги и необходимость детальной нарезки поперечных срезов в зоне интереса.",
@@ -500,32 +504,62 @@ export async function runCbctInitialScout(
 	});
 }
 
-function buildDeterministicSlicerProposal(req: ImplantSlicerCollageRequestV2): ImplantSlicerProposalV1 {
+function readPositiveFiniteMeasurement(value: number | null | undefined): number | null {
+	return typeof value === "number" && Number.isFinite(value) && value > 0 ? value : null;
+}
+
+interface DeterministicSlicerFallbackResult {
+	readonly proposal: ImplantSlicerProposalV1 | null;
+	readonly missingMetricsRu: string[];
+}
+
+function buildDeterministicSlicerProposal(
+	req: ImplantSlicerCollageRequestV2,
+): DeterministicSlicerFallbackResult {
 	const mid = req.slices[Math.floor(req.slices.length / 2)] ?? req.slices[0];
 	if (!mid) {
 		throw new Error("IMPLANT_SLICER_EMPTY_SLICES");
 	}
-	const w4 = mid.ridgeWidthW4Mm ?? mid.ridgeWidthW2Mm ?? 6.2;
-	const h = mid.availableHeightMm ?? 11.5;
-	const hu = mid.meanBoneHu ?? 540;
-	const diam = w4 >= 7.0 ? 4.5 : w4 >= 6.0 ? 4.0 : 3.5;
+	const measuredW4 = readPositiveFiniteMeasurement(mid.ridgeWidthW4Mm);
+	const measuredW2 = readPositiveFiniteMeasurement(mid.ridgeWidthW2Mm);
+	const ridgeWidthMm = measuredW4 ?? measuredW2;
+	const widthLevelLabel = measuredW4 !== null ? "W4" : "W2";
+	const h = readPositiveFiniteMeasurement(mid.availableHeightMm);
+	const hu = readPositiveFiniteMeasurement(mid.meanBoneHu);
+
+	const missingMetricsRu: string[] = [];
+	if (ridgeWidthMm === null) missingMetricsRu.push("ширина гребня");
+	if (h === null) missingMetricsRu.push("высота гребня");
+	if (hu === null) missingMetricsRu.push("плотность кости");
+
+	if (ridgeWidthMm === null || h === null || hu === null) {
+		return {
+			proposal: null,
+			missingMetricsRu,
+		};
+	}
+
+	const diam = ridgeWidthMm >= 7.0 ? 4.5 : ridgeWidthMm >= 6.0 ? 4.0 : 3.5;
 	const len = h >= 13.5 ? 11.5 : h >= 12.0 ? 10.0 : 8.5;
 	const boneClass: ImplantSlicerProposalV1["estimatedBoneClass"] =
 		hu >= 950 ? "D1" : hu >= 600 ? "D2" : hu >= 320 ? "D3" : "D4";
-	const requiresAug = (mid.ridgeWidthW2Mm ?? w4) < diam + 2.0;
+	const requiresAug = (measuredW2 ?? ridgeWidthMm) < diam + 2.0;
 
-	return implantSlicerProposalSchema.parse({
-		toothFdi: req.toothFdi,
-		recommendedDiameterMm: diam,
-		recommendedLengthMm: len,
-		buccoLingualOffsetMm: 0,
-		buccoLingualTiltDeg: 0,
-		estimatedBoneClass: boneClass,
-		requiresAugmentation: requiresAug,
-		clinicalRationaleRu: `По данным ${req.slices.length} поперечных срезов (шаг ${req.stepMm} мм) ориентировочная ширина гребня ${w4.toFixed(1)} мм, высота ${h.toFixed(1)} мм, плотность ${boneClass} (~${Math.round(hu)} HU).`,
-		confidence: 0.72,
-		isAdvisoryOnly: true,
-	});
+	return {
+		proposal: implantSlicerProposalSchema.parse({
+			toothFdi: req.toothFdi,
+			recommendedDiameterMm: diam,
+			recommendedLengthMm: len,
+			buccoLingualOffsetMm: 0,
+			buccoLingualTiltDeg: 0,
+			estimatedBoneClass: boneClass,
+			requiresAugmentation: requiresAug,
+			clinicalRationaleRu: `По данным ${req.slices.length} поперечных срезов (шаг ${req.stepMm} мм) ориентировочная ширина гребня (${widthLevelLabel}) ${ridgeWidthMm.toFixed(1)} мм, высота ${h.toFixed(1)} мм, плотность ${boneClass} (~${Math.round(hu)} HU).`,
+			confidence: 0.72,
+			isAdvisoryOnly: true,
+		}),
+		missingMetricsRu: [],
+	};
 }
 
 export async function runBackgroundSlicerProposal(
@@ -563,15 +597,15 @@ export async function runBackgroundSlicerProposal(
 	}
 
 	let degradedFallback = false;
+	let fallbackContextRu: string | null = null;
 	let degradedReasonRu: string | null = null;
 	let usedModel = "deterministic_slicer_geometry";
 	let isLocal = true;
-	let proposal = buildDeterministicSlicerProposal(parsed);
+	let proposal: ImplantSlicerProposalV1 | null = null;
 
 	if (policy.privacyMode === "disabled") {
 		degradedFallback = true;
-		degradedReasonRu =
-			"Внешний анализ отключён политикой приватности — выполнен расчёт размеров по морфометрии срезов.";
+		fallbackContextRu = "Внешний анализ отключён политикой приватности";
 	} else {
 		const {
 			decision: routeDecision,
@@ -582,8 +616,7 @@ export async function runBackgroundSlicerProposal(
 
 		if (!providerName || !primaryModel) {
 			degradedFallback = true;
-			degradedReasonRu =
-				"Не выбрана доступная модель разбора снимков — выполнен расчёт по морфометрии срезов.";
+			fallbackContextRu = "Не выбрана доступная модель разбора снимков";
 		} else {
 			const guard = await prepareAiOutboundGuard({
 				organizationId: input.organizationId,
@@ -609,8 +642,7 @@ export async function runBackgroundSlicerProposal(
 				!deps?.cascadeRunner
 			) {
 				degradedFallback = true;
-				degradedReasonRu =
-					"Включён локальный контур приватности без локальной модели — выполнен расчёт по морфометрии срезов.";
+				fallbackContextRu = "Включён локальный контур приватности без локальной модели";
 			} else {
 				const prompt = [
 					`Evaluate this ${parsed.sliceCount}-slice cross-section collage (step ${parsed.stepMm} mm, B=Buccal left, L=Lingual right) for implant site FDI #${parsed.toothFdi} (${parsed.jaw}).`,
@@ -668,8 +700,7 @@ export async function runBackgroundSlicerProposal(
 							});
 							if (!rfOut) {
 								degradedFallback = true;
-								degradedReasonRu =
-									"Локальная модель не вернула ответ — использован геометрический расчёт по морфометрии срезов.";
+								fallbackContextRu = "Локальная модель не вернула ответ";
 							} else {
 								rawText = rfOut.text;
 								usedModel = rfOut.model;
@@ -705,8 +736,7 @@ export async function runBackgroundSlicerProposal(
 							});
 							if (candidateSlots.length === 0) {
 								degradedFallback = true;
-								degradedReasonRu =
-									"Подходящая модель разбора снимков не найдена — выполнен расчёт по морфометрии срезов.";
+								fallbackContextRu = "Подходящая модель разбора снимков не найдена";
 							} else {
 								const runner = deps?.cascadeRunner ?? runCascade;
 								const cascadeOut = await runner(
@@ -742,7 +772,7 @@ export async function runBackgroundSlicerProposal(
 							};
 						} else {
 							degradedFallback = true;
-							degradedReasonRu = "Использован геометрический расчёт по морфометрии срезов.";
+							fallbackContextRu = "Получен неполный формат разбора срезов";
 						}
 					}
 				} catch (err: unknown) {
@@ -751,34 +781,49 @@ export async function runBackgroundSlicerProposal(
 						"cbct_background_slicer_proposal_fallback",
 					);
 					degradedFallback = true;
-					degradedReasonRu = "Использован геометрический расчёт по морфометрии срезов.";
+					fallbackContextRu = "Не удалось выполнить визуальный разбор срезов";
 				}
 			}
 		}
 	}
 
-	const findingId = await withTenantWriteCtx(input.organizationId, async (tx) => {
-		const [row] = await tx
-			.insert(radiologyAiFindings)
-			.values({
-				organizationId: input.organizationId,
-				imagingStudyId: parsed.studyId ?? null,
-				patientId: null,
-				findingsJson: {
-					kind: "implant_slicer_proposal_v1",
-					proposal,
-					degradedFallback,
-				},
-				confidenceScore: proposal.confidence.toFixed(3),
-				source: isLocal ? "vlm_local_ollama" : "vlm_cloud",
-				criticModality: "cbct_implant",
-				modelVersion: usedModel,
-				reviewedBy: null,
-				reviewedAt: null,
+	if (degradedFallback && proposal === null) {
+		const fallback = buildDeterministicSlicerProposal(parsed);
+		proposal = fallback.proposal;
+		const contextPrefix = fallbackContextRu ?? "Автоматический разбор срезов недоступен";
+		if (proposal !== null) {
+			degradedReasonRu = `${contextPrefix} — выполнен расчёт размеров по морфометрии срезов.`;
+		} else {
+			const missingText = fallback.missingMetricsRu.join(", ");
+			degradedReasonRu = `${contextPrefix}, а в срезах недостаточно замеров (нет: ${missingText}) — уточните размеры и плотность кости вручную по 3D-срезам.`;
+		}
+	}
+
+	const finalProposal = proposal;
+	const findingId = finalProposal !== null
+		? await withTenantWriteCtx(input.organizationId, async (tx) => {
+				const [row] = await tx
+					.insert(radiologyAiFindings)
+					.values({
+						organizationId: input.organizationId,
+						imagingStudyId: parsed.studyId ?? null,
+						patientId: null,
+						findingsJson: {
+							kind: "implant_slicer_proposal_v1",
+							proposal: finalProposal,
+							degradedFallback,
+						},
+						confidenceScore: finalProposal.confidence.toFixed(3),
+						source: isLocal ? "vlm_local_ollama" : "vlm_cloud",
+						criticModality: "cbct_implant",
+						modelVersion: usedModel,
+						reviewedBy: null,
+						reviewedAt: null,
+					})
+					.returning({ id: radiologyAiFindings.id });
+				return row?.id ?? null;
 			})
-			.returning({ id: radiologyAiFindings.id });
-		return row?.id ?? null;
-	});
+		: null;
 
 	return backgroundSlicerProposalResponseSchema.parse({
 		findingId,
@@ -786,6 +831,6 @@ export async function runBackgroundSlicerProposal(
 		privacyMode: policy.privacyMode,
 		degradedFallback,
 		degradedReasonRu,
-		proposal,
+		proposal: finalProposal,
 	});
 }

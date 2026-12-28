@@ -18,7 +18,7 @@
  *      cashless refund off `"main"`, record_expense, list_operations, get_family_wallet, close_shift via `reconcileSingleShift`)
  *    - `manage_documents_and_consents` (list_templates, create_document, issue_document, create_warranty_passport, list_warranties)
  *    - `manage_inventory_and_lab` (receive_batch, writeoff_bom_batch incl. Soft Negative Stock, create_lab_order,
- *      update_lab_order_status, log_autoclave_batch, log_pso_batch, list_sterilization_logs)
+ *      update_lab_order_status, log_autoclave_batch, list_sterilization_logs)
  *    - `manage_clinical_specialties` (create_perio_snapshot, record_perio_measurement, close_perio_snapshot,
  *      create_ortho_course, get_pediatric_indices, create_implant_passport, list_diary_templates, save_visit_diary)
  *    - `manage_staff_and_analytics` (list_staff_and_chairs, send_staff_chat_message, list_staff_chat,
@@ -1132,13 +1132,21 @@ describe("Neon-12: Full-CRM Agentic Control (9 Domain Multiplexers, Real PG18, R
 		assert.equal(auto.success, true);
 		assert.equal(auto.savedCyclesCount, 1);
 
+		const sterilLogs = asRecord(await executeDentalTool("manage_inventory_and_lab", {
+			action: "list_sterilization_logs",
+			limit: 10,
+		}, ctx));
+		assert.equal(sterilLogs.success, true);
+		assert.ok(Number(sterilLogs.autoclaveCount) >= 1, "autoclave log inserted above must persist in PG18");
+
+		// ROT-059 (commits 875a8a1f18 / 268414d9ef): log_pso_batch simulator action is purged and must fail closed
 		const pso = asRecord(await executeDentalTool("manage_inventory_and_lab", {
 			action: "log_pso_batch",
 			batches: [{ testType: "both", batchItemCount: 10, testedSampleCount: 3 }],
 			confirmed: true,
 		}, ctx));
-		assert.equal(pso.success, true);
-		assert.equal(pso.savedBatchesCount, 1);
+		assert.equal(pso.success, false);
+		assert.equal(pso.code, "VALIDATION_FAILED");
 
 		// Clinical specialties: Perio, Ortho, Pediatric, Implant, Diary
 		const perio = asRecord(await executeDentalTool("manage_clinical_specialties", {

@@ -543,20 +543,27 @@ function resolveTierMaterialHints(
 	};
 }
 
+function effectiveCatalogUnitPrice(
+	item: CatalogRowNormalized,
+	targetTier: ThreeTierId,
+): number {
+	const tierOverride = item.tierPrices[targetTier];
+	return tierOverride !== undefined && tierOverride > 0
+		? tierOverride
+		: item.priceKopecks;
+}
+
 function selectCatalogItemForTier(
 	candidates: ReadonlyArray<CatalogRowNormalized>,
 	tierId: ThreeTierId,
 	intent: ClinicalIntentKind,
 	effectiveStack: EffectiveClinicMaterialStack,
+	minPriceOverrideKopecks?: number | undefined,
 ): { readonly item: CatalogRowNormalized; readonly unitPriceKopecks: number } | null {
 	const first = candidates[0];
 	if (!first) return null;
 
 	const hints = resolveTierMaterialHints(intent, effectiveStack);
-	const effectiveUnitPrice = (item: CatalogRowNormalized, targetTier: ThreeTierId): number => {
-		const tierOverride = item.tierPrices[targetTier];
-		return tierOverride !== undefined && tierOverride > 0 ? tierOverride : item.priceKopecks;
-	};
 
 	let chosen: CatalogRowNormalized;
 	if (candidates.length === 1) {
@@ -571,16 +578,18 @@ function selectCatalogItemForTier(
 		chosen = economyStackMatch ?? economyTierPriced ?? first;
 	} else if (tierId === "premium") {
 		const highest = candidates[candidates.length - 1] ?? first;
-		const optimumBaseline = selectCatalogItemForTier(
-			candidates,
-			"optimum",
-			intent,
-			effectiveStack,
-		);
-		const minPremiumPrice = optimumBaseline?.unitPriceKopecks ?? 0;
+		const minPremiumPrice =
+			minPriceOverrideKopecks !== undefined
+				? minPriceOverrideKopecks
+				: (selectCatalogItemForTier(
+						candidates,
+						"optimum",
+						intent,
+						effectiveStack,
+					)?.unitPriceKopecks ?? 0);
 		const eligibleReversed = [...candidates]
 			.reverse()
-			.filter((c) => effectiveUnitPrice(c, "premium") >= minPremiumPrice);
+			.filter((c) => effectiveCatalogUnitPrice(c, "premium") >= minPremiumPrice);
 
 		// 1. Explicit configured stack match (implant.premium / ceramicsLab / etc.)
 		const stackMatch = hints.premiumHint
@@ -609,7 +618,7 @@ function selectCatalogItemForTier(
 
 	return {
 		item: chosen,
-		unitPriceKopecks: toExactKopecks(effectiveUnitPrice(chosen, tierId)),
+		unitPriceKopecks: toExactKopecks(effectiveCatalogUnitPrice(chosen, tierId)),
 	};
 }
 
@@ -1022,7 +1031,10 @@ export async function synthesizeThreeTierPlan(
 	const unmatchedList: UnmatchedClinicalRecommendation[] = [];
 	const seenUnmatched = new Set<string>();
 
-	const buildTier = (tierId: ThreeTierId): TreatmentPlanTierVariant => {
+	const buildTier = (
+		tierId: ThreeTierId,
+		optimumPriceByDemand: Map<string, number>,
+	): TreatmentPlanTierVariant => {
 		const meta = TIER_METADATA[tierId];
 		const stageMap = new Map<
 			number,
@@ -1044,20 +1056,30 @@ export async function synthesizeThreeTierPlan(
 				demand.intentKey,
 				catalogNormalized,
 			);
+			const demandKey = `${demand.intentKey}:${demand.toothNumber ?? "arch"}`;
+			const minPremiumPrice =
+				tierId === "premium" ? optimumPriceByDemand.get(demandKey) : undefined;
 			// Приоритет — если внешняя подсказка выбрала валидный ID из кандидатов
-			const preferredCandidate = candidates.find((c) => llmTierIds.has(c.id));
+			// (для premium строго не ниже фактически выбранной позиции optimum).
+			const preferredCandidate = candidates.find(
+				(c) =>
+					llmTierIds.has(c.id) &&
+					(minPremiumPrice === undefined ||
+						toExactKopecks(effectiveCatalogUnitPrice(c, tierId)) >= minPremiumPrice),
+			);
 			const selected = preferredCandidate
 				? {
 						item: preferredCandidate,
-						unitPriceKopecks:
-							preferredCandidate.tierPrices[tierId] ??
-							preferredCandidate.priceKopecks,
+						unitPriceKopecks: toExactKopecks(
+							effectiveCatalogUnitPrice(preferredCandidate, tierId),
+						),
 					}
 				: selectCatalogItemForTier(
 						candidates,
 						tierId,
 						demand.intentKey,
 						effectiveMaterialStack,
+						minPremiumPrice,
 					);
 
 			if (!selected) {
@@ -1073,6 +1095,10 @@ export async function synthesizeThreeTierPlan(
 					});
 				}
 				continue;
+			}
+
+			if (tierId === "optimum") {
+				optimumPriceByDemand.set(demandKey, selected.unitPriceKopecks);
 			}
 
 			const quantity = 1;
@@ -1172,11 +1198,16 @@ export async function synthesizeThreeTierPlan(
 		};
 	};
 
+	const optimumPriceByDemand = new Map<string, number>();
 	const tiers: [
 		TreatmentPlanTierVariant,
 		TreatmentPlanTierVariant,
 		TreatmentPlanTierVariant,
-	] = [buildTier("economy"), buildTier("optimum"), buildTier("premium")];
+	] = [
+		buildTier("economy", optimumPriceByDemand),
+		buildTier("optimum", optimumPriceByDemand),
+		buildTier("premium", optimumPriceByDemand),
+	];
 
 	return synthesize3TierPlanResponseSchema.parse({
 		ok: true,

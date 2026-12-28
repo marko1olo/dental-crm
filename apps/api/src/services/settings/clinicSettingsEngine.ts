@@ -20,6 +20,7 @@ import {
 } from "@dental/shared";
 import { type TenantDb, withTenantReadCtx, withTenantWriteCtx } from "../../db/rls.js";
 import {
+	clinics,
 	clinicSettingsV2,
 	organizations,
 	payments,
@@ -308,6 +309,9 @@ export class SettingsEngineValidationError extends Error {
 	}
 }
 
+const SETTINGS_UUID_PATTERN =
+	/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
 function resolveTargetScopeId(
 	organizationId: string,
 	scopeType: SettingScopeType,
@@ -346,8 +350,18 @@ export async function applySettingsBatchUpdate(input: {
 
 	const run = async (tx: TenantDb) => {
 		const updatedKeys: string[] = [];
+		const verifiedBranchIds = new Set<string>();
 		const now = new Date();
+		const preparedItems: Array<{
+			scopeType: SettingScopeType;
+			scopeId: string;
+			key: string;
+			normalizedValue: unknown;
+			currencyDigits: { minorUnitDigits: 0 | 2 | 3; displayFractionDigits: 0 | 2 | 3 } | null;
+		}> = [];
 
+		// Phase 1: validate ALL items (incl. branch ownership & ISO codes) before any DB write,
+		// so even callers that catch SettingsEngineValidationError inside an outer TX leave zero partial writes.
 		for (const item of input.items) {
 			const definition = SETTINGS_REGISTRY_BY_KEY.get(item.key);
 			let normalizedValue = item.value;
@@ -373,6 +387,58 @@ export async function applySettingsBatchUpdate(input: {
 				input.actorUserId,
 			);
 
+			if (item.scopeType === "branch" && !verifiedBranchIds.has(scopeId)) {
+				if (!SETTINGS_UUID_PATTERN.test(scopeId)) {
+					throw new SettingsEngineValidationError(
+						`Некорректный идентификатор филиала "${scopeId}".`,
+					);
+				}
+				const [branchRow] = await tx
+					.select({ id: clinics.id })
+					.from(clinics)
+					.where(
+						and(
+							eq(clinics.id, scopeId),
+							eq(clinics.organizationId, input.organizationId),
+						),
+					)
+					.limit(1);
+				if (!branchRow) {
+					throw new SettingsEngineValidationError(
+						`Филиал "${scopeId}" не найден в текущей клинике.`,
+					);
+				}
+				verifiedBranchIds.add(scopeId);
+			}
+
+			let currencyDigits: { minorUnitDigits: 0 | 2 | 3; displayFractionDigits: 0 | 2 | 3 } | null = null;
+			if (item.scopeType === "org" && ORG_LOCALIZATION_MIRROR_KEYS.has(item.key)) {
+				if (item.key === "clinic.localization.country_code" && !isIsoCountryCode(normalizedValue)) {
+					throw new SettingsEngineValidationError(
+						`Некорректный код страны ISO 3166-1 alpha-2: "${String(normalizedValue)}".`,
+					);
+				}
+				if (item.key === "clinic.localization.currency_code") {
+					if (!isIsoCurrencyCode(normalizedValue)) {
+						throw new SettingsEngineValidationError(
+							`Некорректный код валюты ISO 4217: "${String(normalizedValue)}".`,
+						);
+					}
+					currencyDigits = resolveOrgCurrencyMirrorDigits(normalizedValue);
+				}
+			}
+
+			preparedItems.push({
+				scopeType: item.scopeType,
+				scopeId,
+				key: item.key,
+				normalizedValue,
+				currencyDigits,
+			});
+		}
+
+		// Phase 2: apply validated writes atomically
+		for (const item of preparedItems) {
 			const [existing] = await tx
 				.select()
 				.from(clinicSettingsV2)
@@ -380,7 +446,7 @@ export async function applySettingsBatchUpdate(input: {
 					and(
 						eq(clinicSettingsV2.organizationId, input.organizationId),
 						eq(clinicSettingsV2.scopeType, item.scopeType),
-						eq(clinicSettingsV2.scopeId, scopeId),
+						eq(clinicSettingsV2.scopeId, item.scopeId),
 						eq(clinicSettingsV2.settingKey, item.key),
 					),
 				)
@@ -391,9 +457,9 @@ export async function applySettingsBatchUpdate(input: {
 				.values({
 					organizationId: input.organizationId,
 					scopeType: item.scopeType,
-					scopeId,
+					scopeId: item.scopeId,
 					settingKey: item.key,
-					valueJson: normalizedValue,
+					valueJson: item.normalizedValue,
 					valueVersion: (existing?.valueVersion ?? 0) + 1,
 					updatedByUserId: input.actorUserId ?? null,
 					createdAt: now,
@@ -407,7 +473,7 @@ export async function applySettingsBatchUpdate(input: {
 						clinicSettingsV2.settingKey,
 					],
 					set: {
-						valueJson: normalizedValue,
+						valueJson: item.normalizedValue,
 						valueVersion: (existing?.valueVersion ?? 0) + 1,
 						updatedByUserId: input.actorUserId ?? null,
 						updatedAt: now,
@@ -418,11 +484,11 @@ export async function applySettingsBatchUpdate(input: {
 				organizationId: input.organizationId,
 				batchId,
 				scopeType: item.scopeType,
-				scopeId,
+				scopeId: item.scopeId,
 				settingKey: item.key,
 				isSecret: false,
 				oldValueJson: existing ? existing.valueJson : null,
-				newValueJson: normalizedValue,
+				newValueJson: item.normalizedValue,
 				changeSource: input.changeSource,
 				actorUserId: input.actorUserId ?? null,
 				actorDisplayName: input.actorDisplayName ?? null,
@@ -434,47 +500,36 @@ export async function applySettingsBatchUpdate(input: {
 			// Mirror org-level localization columns safely inside the same tx
 			// using ISO-3166-1 alpha-2 / ISO-4217 validation (DDL 0357 CHECK) without mutating currency after payments exist.
 			if (item.scopeType === "org" && ORG_LOCALIZATION_MIRROR_KEYS.has(item.key)) {
-				if (item.key === "clinic.localization.country_code") {
-					if (!isIsoCountryCode(normalizedValue)) {
-						throw new SettingsEngineValidationError(
-							`Некорректный код страны ISO 3166-1 alpha-2: "${String(normalizedValue)}".`,
-						);
-					}
+				if (item.key === "clinic.localization.country_code" && typeof item.normalizedValue === "string") {
 					await tx
 						.update(organizations)
-						.set({ countryCode: normalizedValue, updatedAt: now })
+						.set({ countryCode: item.normalizedValue, updatedAt: now })
 						.where(eq(organizations.id, input.organizationId));
 				} else if (
 					item.key === "clinic.localization.default_locale" &&
-					typeof normalizedValue === "string" &&
-					normalizedValue.length > 0 &&
-					normalizedValue.length <= 16
+					typeof item.normalizedValue === "string" &&
+					item.normalizedValue.length > 0 &&
+					item.normalizedValue.length <= 16
 				) {
 					await tx
 						.update(organizations)
-						.set({ defaultLocale: normalizedValue, updatedAt: now })
+						.set({ defaultLocale: item.normalizedValue, updatedAt: now })
 						.where(eq(organizations.id, input.organizationId));
-				} else if (item.key === "clinic.localization.currency_code") {
-					if (!isIsoCurrencyCode(normalizedValue)) {
-						throw new SettingsEngineValidationError(
-							`Некорректный код валюты ISO 4217: "${String(normalizedValue)}".`,
-						);
-					}
+				} else if (item.key === "clinic.localization.currency_code" && typeof item.normalizedValue === "string") {
 					const [existingPayment] = await tx
 						.select({ id: payments.id })
 						.from(payments)
 						.where(eq(payments.organizationId, input.organizationId))
 						.limit(1);
 					if (!existingPayment) {
-						const digits = resolveOrgCurrencyMirrorDigits(normalizedValue);
 						await tx
 							.update(organizations)
 							.set({
-								currencyCode: normalizedValue,
-								...(digits !== null
+								currencyCode: item.normalizedValue,
+								...(item.currencyDigits !== null
 									? {
-											minorUnitDigits: digits.minorUnitDigits,
-											displayFractionDigits: digits.displayFractionDigits,
+											minorUnitDigits: item.currencyDigits.minorUnitDigits,
+											displayFractionDigits: item.currencyDigits.displayFractionDigits,
 										}
 									: {}),
 								updatedAt: now,
