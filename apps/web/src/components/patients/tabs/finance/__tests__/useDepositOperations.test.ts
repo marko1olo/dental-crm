@@ -58,6 +58,9 @@ describe("useDepositOperations — Error Propagation, Kopecks & Refund Contract 
 		const res = await fetchDepositOperationsHistory(mockPatient);
 		assert.equal(res.records.length, 1);
 		assert.equal(res.records[0]?.amountKopecks, 250000);
+		assert.equal(res.records[0]?.typeLabelRu, "Пополнение баланса");
+		assert.equal(res.records[0]?.methodLabelRu, "Карта");
+		assert.equal(res.records[0]?.note, "На личный счёт");
 		assert.match(res.error ?? "", /HTTP 503/);
 	});
 

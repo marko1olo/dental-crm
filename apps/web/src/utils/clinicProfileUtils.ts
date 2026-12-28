@@ -203,6 +203,7 @@ export function clinicProfileDraftFromProfile(
 		appointmentBufferMinutes: String(schedule.appointmentBufferMinutes ?? 10),
 		egiszEnabled: profile.egiszEnabled ?? false,
 		egiszAutonomousMode: profile.egiszAutonomousMode ?? !(profile.egiszEnabled ?? false),
+		...(profile.mode !== undefined ? { mode: profile.mode } : {}),
 	};
 }
 
@@ -577,6 +578,7 @@ export type ClinicProfileDraft = {
 	appointmentBufferMinutes: string;
 	egiszEnabled: boolean;
 	egiszAutonomousMode?: boolean;
+	mode?: ClinicProfile["mode"] | undefined;
 };
 
 export function normalizeOptionalWorkingDaysDraft(

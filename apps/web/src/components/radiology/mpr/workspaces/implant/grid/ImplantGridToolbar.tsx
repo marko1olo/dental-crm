@@ -55,18 +55,20 @@ export const ImplantGridToolbar: React.FC<ImplantGridToolbarProps> = ({
 					</span>
 				)}
 				{viewMode && onChangeViewMode && (
-					<DenteSegmented<ImplantGridViewMode>
-						size="sm"
-						value={viewMode}
-						onChange={onChangeViewMode}
-						ariaLabel="Вид срезов"
-						className="hidden xl:inline-flex shrink-0 [&_button]:h-6 [&_button]:min-h-[24px] [&_button]:px-1.5 [&_button]:text-[10px]"
-						options={[
-							{ value: "pano_grid_mode", label: "Сетка" },
-							{ value: "pano_cross_mode", label: "ОПТГ" },
-							{ value: "mpr_mode", label: "MPR" },
-						]}
-					/>
+					<div className="hidden xl:flex shrink-0">
+						<DenteSegmented<ImplantGridViewMode>
+							size="sm"
+							value={viewMode}
+							onChange={onChangeViewMode}
+							ariaLabel="Вид срезов"
+							className="shrink-0 [&_button]:h-6 [&_button]:min-h-[24px] [&_button]:px-1.5 [&_button]:text-[10px]"
+							options={[
+								{ value: "pano_grid_mode", label: "Сетка" },
+								{ value: "pano_cross_mode", label: "ОПТГ" },
+								{ value: "mpr_mode", label: "MPR" },
+							]}
+						/>
+					</div>
 				)}
 			</div>
 

@@ -57,7 +57,7 @@ export const ToothPediatricContext: React.FC<ToothPediatricContextProps> = ({
 	toothData,
 	patientName = "Юный пациент",
 	patientAgeYears,
-	doctorName = "Детский врач-стоматолог",
+	doctorName = "",
 	initialFrankl = 3,
 	onUpdateTooth,
 	onInsertToProtocol,

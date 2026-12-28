@@ -27,6 +27,7 @@ import { CopilotSettingsMemoryTab } from "../settings/CopilotSettingsMemoryTab";
 import { CopilotThinkingIndicator, getClinicalThinkingPhase } from "../CopilotThinkingIndicator";
 import { CopilotHistoryDrawer, getThreadDateCategory } from "../CopilotHistoryDrawer";
 import { CopilotMemoryTab as CopilotMemoryMainTab, MEMORY_QUICK_PRESETS } from "../CopilotMemoryTab";
+import { isoDateLabel } from "../../../utils/dateTimeUtils";
 
 describe("Copilot Auto-Detection & Logical Settings (Zero Hardware Cargo Cult)", () => {
 	beforeEach(() => {
@@ -474,5 +475,21 @@ describe("Copilot Auto-Detection & Logical Settings (Zero Hardware Cargo Cult)",
 			assert.equal(emojiRegex.test(html), false, "Обнаружен запрещенный cartoon emoji в отрендеренном компоненте");
 			assert.doesNotMatch(html, /043\/у|804н|54-ФЗ/i, "В UI не должно быть сырых кодов приказов");
 		}
+	});
+
+	it("21. CopilotSettingsMemoryTab & CopilotMemoryTab use concise placeholder and isoDateLabel formats 2026-10-15 -> 15.10.2026", () => {
+		assert.equal(isoDateLabel("2026-10-15"), "15.10.2026");
+		assert.equal(isoDateLabel("2026-10-15T12:00:00Z"), "15.10.2026");
+		assert.equal(isoDateLabel(""), "");
+
+		const settingsHtml = renderToString(<CopilotSettingsMemoryTab />);
+		assert.ok(settingsHtml.includes('placeholder="Например: композит и адгезив"'));
+		assert.equal(settingsHtml.includes("композит и адгезив для жевательной группы"), false);
+		assert.equal(settingsHtml.includes("2026-10-15"), false);
+
+		const mainHtml = renderToString(<CopilotMemoryMainTab />);
+		assert.equal(mainHtml.includes("AH Plus"), false, "Memory preset must avoid commercial brand AH Plus");
+		assert.equal(mainHtml.includes("ProTaper"), false, "Memory preset must avoid commercial brand ProTaper");
+		assert.equal(mainHtml.includes("2026-10-15"), false);
 	});
 });

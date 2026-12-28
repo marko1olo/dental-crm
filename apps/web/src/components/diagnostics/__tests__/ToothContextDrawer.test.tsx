@@ -7,6 +7,7 @@ import { BLACK_MACROS } from "../toothSurfacesConstants.js";
 import { ToothDrawerSurfacesAccordion } from "../toothDrawer/ToothDrawerSurfacesAccordion.js";
 import { ToothRvgThumbnail } from "../ToothRvgThumbnail.js";
 import { ToothPediatricContext, RESORPTION_STAGES } from "../ToothPediatricContext.js";
+import { buildParentMemoHtml } from "../../pediatric/parentMemo/parentMemoPrint.js";
 
 describe("Tier 2 Warm Context & Tooth Drawer Tools", () => {
 	it("ToothContextDrawer renders clean side-sheet with all warm accordions when open", () => {
@@ -294,6 +295,41 @@ describe("Tier 2 Warm Context & Tooth Drawer Tools", () => {
 		assert.ok(html.includes("perio-set-norm-btn"), "1-click norm button should be present");
 		assert.ok(html.includes("perio-open-studio-btn"), "Perio studio link button should be present");
 		assert.ok(html.includes("perio-insert-diary-btn"), "Insert to diary button should be present");
+	});
+
+	it("ToothContextDrawer avoids phantom 'Лечащий врач-стоматолог' default and surfaces notes-only allergy calmly", () => {
+		const html = renderToString(
+			<ToothContextDrawer
+				isOpen={true}
+				onClose={() => {}}
+				toothNumber={54}
+				initialSection="anesthesia"
+				patient={{
+					id: "pat-notes-allergy",
+					fullName: "Тестов Ребёнок",
+					notes: "Постоянный пациент. Аллергия на Лидокаин!",
+				}}
+			/>,
+		);
+		assert.equal(html.includes("Лечащий врач-стоматолог"), false, "Must not inject phantom doctor actor fallback");
+		assert.equal(html.includes("Детский врач-стоматолог"), false, "Must not inject phantom pediatric doctor fallback");
+		assert.ok(html.includes('data-testid="tooth-somatic-risk-alert"'));
+		assert.ok(html.includes("Лидокаин"));
+
+		const emptyDocHtml = buildParentMemoHtml({
+			patientName: "Тестов Ребёнок",
+			memoText: "Текст памятки",
+			clinicName: "Клиника",
+			doctorName: "",
+		});
+		assert.equal(emptyDocHtml.includes("Лечащий врач:"), false, "Empty doctorName must not render dangling 'Лечащий врач:' label");
+		const filledDocHtml = buildParentMemoHtml({
+			patientName: "Тестов Ребёнок",
+			memoText: "Текст памятки",
+			clinicName: "Клиника",
+			doctorName: "Иванова О.П.",
+		});
+		assert.ok(filledDocHtml.includes("Лечащий врач: Иванова О.П."));
 	});
 });
 

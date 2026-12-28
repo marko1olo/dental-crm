@@ -54,7 +54,7 @@ export function buildParentMemoHtml({
 			</div>
 			<div class="content">${escapeHtml(memoText)}</div>
 			<div class="footer">
-				<div>Лечащий врач: ${escapeHtml(doctorName)}</div>
+				<div>${doctorName.trim() ? `Лечащий врач: ${escapeHtml(doctorName.trim())}` : ""}</div>
 				<div>Телефон клиники для экстренной связи: ${escapeHtml(clinicPhone && clinicPhone.trim() ? clinicPhone.trim() : "Уточните телефон на стойке администратора")}</div>
 			</div>
 		</body>

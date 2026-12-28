@@ -7,6 +7,7 @@
 import React, { useState } from "react";
 import { Brain, Check, Edit3, Plus, Sparkles, Trash2, X } from "lucide-react";
 import { useCopilotStore, type AiMemoryFact } from "../../store/copilotStore";
+import { isoDateLabel } from "../../utils/dateTimeUtils";
 import { showToast } from "../GlobalToast";
 import { useShallow } from "zustand/react/shallow";
 import { DenteButton, DenteInput, DenteSelect } from "../ui/index.js";
@@ -23,7 +24,7 @@ const CATEGORY_LABELS: Record<AiMemoryFact["category"], { label: string; badgeCl
 export const MEMORY_QUICK_PRESETS: Array<{ category: AiMemoryFact["category"]; cat: AiMemoryFact["category"]; text: string; label: string }> = [
 	{ category: "materials", cat: "materials", label: "Нанокомпозит", text: "Любимый композит: светоотверждаемый нанокомпозит A2/A3, адгезив 4-го поколения" },
 	{ category: "anesthesia", cat: "anesthesia", label: "Артикаин 1:200к", text: "Анестетик выбора: Артикаин 4% с эпинефрином 1:200 000" },
-	{ category: "protocols", cat: "protocols", label: "Коффердам + NaOCl", text: "Эндодонтия: обязательный коффердам, обработка ProTaper Gold, обтурация AH Plus + гуттаперча" },
+	{ category: "protocols", cat: "protocols", label: "Коффердам + NaOCl", text: "Эндодонтия: обязательный коффердам, машинная обработка каналов, обтурация эпоксидным силером и гуттаперчей" },
 	{ category: "diagnosis", cat: "diagnosis", label: "K02.1 Кариес дентина", text: "Диагноз: K02.1 Кариес дентина (хронический средний кариес I/II класс по Блэку)" },
 ];
 
@@ -161,7 +162,7 @@ export function CopilotMemoryTab() {
 									<span className={`px-1.5 py-0.5 rounded text-xs font-bold border ${meta.badgeClass}`}>
 										{meta.label}
 									</span>
-									<span className="text-xs text-[var(--muted)]">{item.createdAt}</span>
+									<span className="text-xs text-[var(--muted)]">{isoDateLabel(item.createdAt)}</span>
 								</div>
 								{isEditing ? (
 									<div className="flex items-center gap-1.5 pt-1">

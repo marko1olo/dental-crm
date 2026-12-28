@@ -616,3 +616,79 @@ test("DenteDateInput handles undefined value safely without fake default dates a
 	assert.equal(toCanonicalDbToothState("caries"), "Caries");
 	assert.equal(toCanonicalDbToothState("norm"), "Healthy");
 });
+
+test("DenteSelect preserves explicit base width utilities instead of overriding them with w-full", () => {
+	const defaultHtml = renderToStaticMarkup(
+		React.createElement(DenteSelect, {
+			ariaLabel: "По умолчанию",
+			value: "a",
+			onChange: () => {},
+			options: [{ value: "a", label: "Опция А" }],
+		}),
+	);
+	assert.ok(defaultHtml.startsWith('<div class="flex flex-col gap-1.5 min-w-0 w-full">'), `Expected default w-full wrapper, got: ${defaultHtml.slice(0, 120)}`);
+
+	const responsiveOnlyHtml = renderToStaticMarkup(
+		React.createElement(DenteSelect, {
+			ariaLabel: "Адаптивная ширина",
+			value: "a",
+			onChange: () => {},
+			className: "min-w-[200px] max-sm:min-w-0 max-sm:w-full",
+			options: [{ value: "a", label: "Опция А" }],
+		}),
+	);
+	assert.ok(responsiveOnlyHtml.includes("w-full min-w-[200px] max-sm:min-w-0 max-sm:w-full"), "Responsive-only width must keep default base w-full");
+
+	for (const widthCls of ["w-[88px] shrink-0 text-xs", "w-20", "w-max", "w-min", "!w-[96px]"]) {
+		const html = renderToStaticMarkup(
+			React.createElement(DenteSelect, {
+				ariaLabel: "Фиксированная ширина",
+				value: "a",
+				onChange: () => {},
+				className: widthCls,
+				options: [{ value: "a", label: "Опция А" }],
+			}),
+		);
+		const rootClass = html.match(/^<div class="([^"]+)"/)?.[1] ?? "";
+		assert.equal(rootClass.split(/\s+/).includes("w-full"), false, `Caller "${widthCls}" must not be overridden by w-full (got "${rootClass}")`);
+		assert.ok(rootClass.includes(widthCls), `Caller class "${widthCls}" must be preserved`);
+	}
+
+	const explicitFullHtml = renderToStaticMarkup(
+		React.createElement(DenteSelect, {
+			ariaLabel: "Явный w-full",
+			value: "a",
+			onChange: () => {},
+			className: "w-full md:w-[150px]",
+			options: [{ value: "a", label: "Опция А" }],
+		}),
+	);
+	const explicitRootClass = explicitFullHtml.match(/^<div class="([^"]+)"/)?.[1] ?? "";
+	assert.equal(
+		explicitRootClass.split(/\s+/).filter((tok) => tok === "w-full").length,
+		1,
+		`Explicit w-full must not be duplicated (got "${explicitRootClass}")`,
+	);
+});
+
+test("DenteSegmented supports mobileLayout='grid3' and preserves fullWidth on desktop", () => {
+	const grid3Html = renderToStaticMarkup(
+		React.createElement(DenteSegmented, {
+			size: "sm",
+			fullWidth: true,
+			mobileLayout: "grid3",
+			ariaLabel: "Уровень самостоятельности",
+			value: "balanced",
+			onChange: () => {},
+			options: [
+				{ value: "confirm_all", label: "Всегда спрашивать", shortLabel: "Спрашивать" },
+				{ value: "balanced", label: "Сбалансированный", shortLabel: "Баланс" },
+				{ value: "autonomous", label: "Быстрая запись", shortLabel: "Быстро" },
+			],
+		}),
+	);
+	assertCleanRenderedHtml(grid3Html, "DenteSegmented.grid3", 0);
+	assert.ok(grid3Html.includes("grid-cols-3"), "mobileLayout='grid3' must emit grid-cols-3");
+	assert.ok(grid3Html.includes("md:flex md:w-full"), "fullWidth with grid3 must remain full-width flex on desktop");
+	assert.equal(grid3Html.includes("dente-segmented-pill"), false, "grid3 mobile layout omits sliding pill to keep grid aligned");
+});

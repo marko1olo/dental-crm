@@ -41,10 +41,14 @@ export function VisitViewDesktopLayout({ s }: VisitViewDesktopLayoutProps) {
 									id: s.activePatient.id,
 									fullName: s.activePatient.fullName,
 									ageYears: typeof s.patientAge === "number" ? s.patientAge : undefined,
+									birthDate: s.activePatient.birthDate ?? undefined,
+									allergies: s.activePatient.allergies,
+									allergyHistory: s.activePatient.allergyHistory,
+									notes: s.activePatient.notes,
 							  }
 							: undefined
 					}
-					doctorName={s.activeDoctor?.name || s.activeDoctor?.fullName || "Лечащий врач-стоматолог"}
+					doctorName={s.activeDoctor?.name || s.activeDoctor?.fullName || ""}
 					onUpdateTooth={(num, updates) => {
 						if (updates?.state) {
 							s.setToothState(String(num), String(updates.state));

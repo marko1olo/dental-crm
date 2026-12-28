@@ -12,6 +12,7 @@ import {
 import { ImplantRidgeMorphometryCard } from "../ImplantRidgeMorphometryCard";
 import { ImplantBrandSelector } from "../ImplantBrandSelector";
 import { ImplantWorkspaceTopBar } from "../ImplantWorkspaceTopBar";
+import { ImplantGridToolbar } from "../../../implant/grid/ImplantGridToolbar";
 import {
 	measureAlveolarRidgeFromVolume,
 	type AlveolarRidgeMeasurement,
@@ -339,5 +340,34 @@ describe("useImplantWorkspaceState honest defaults, isDirty draft protection & c
 		);
 		assert.ok(topBarHtml.includes("Система не выбрана"));
 		assert.equal(topBarHtml.includes("Универсал O3"), false);
+
+		const gridToolbarHtml = renderToStaticMarkup(
+			React.createElement(ImplantGridToolbar, {
+				totalSlices: 10,
+				activeCrossSectionIdx: 2,
+				nearestToothFdi: "26",
+				windowWidth: 4025,
+				windowLevel: 525,
+				gamma: 1.5,
+				slabThicknessMm: 1.0,
+				crossSectionStepMm: 2.0,
+				showMorphometryLines: true,
+				onToggleMorphometry: () => {},
+				onNavigate: () => {},
+				gridCount: 4,
+				onSetGridCount: () => {},
+				viewMode: "pano_grid_mode",
+				onChangeViewMode: () => {},
+			}),
+		);
+		assert.ok(
+			gridToolbarHtml.includes('class="hidden xl:flex shrink-0"'),
+			"ImplantGridToolbar must wrap DenteSegmented in hidden xl:flex container (Tailwind v4 .inline-flex > .hidden)",
+		);
+		assert.equal(
+			gridToolbarHtml.includes("hidden xl:inline-flex"),
+			false,
+			"ImplantGridToolbar must not apply hidden xl:inline-flex directly on flex/inline-flex element",
+		);
 	});
 });

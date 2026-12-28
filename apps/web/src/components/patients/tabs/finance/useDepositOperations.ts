@@ -36,16 +36,16 @@ function isNetworkFailure(err: unknown): boolean {
 function mapMethodToLabel(method: string): string {
 	switch (method) {
 		case "card":
-			return "Банковская карта";
+			return "Карта";
 		case "cash":
 			return "Наличные";
 		case "sbp":
-			return "СБП (QR-код)";
+			return "СБП";
 		case "family_wallet":
 		case "pool":
 			return "Семейный счёт";
 		case "other":
-			return "Бонусы / Зачёт";
+			return "Бонусы и зачёт";
 		default:
 			return "Безналичный расчёт";
 	}
@@ -109,13 +109,13 @@ export async function fetchDepositOperationsHistory(
 				date: dateObj.toLocaleDateString("ru-RU"),
 				time: dateObj.toLocaleTimeString("ru-RU", { hour: "2-digit", minute: "2-digit" }),
 				type: isTopup ? "family_share" : isRefund ? "charge" : "charge",
-				typeLabelRu: isTopup ? "Семейный аванс (+)" : isRefund ? "Возврат аванса (-)" : "Списание аванса (-)",
+				typeLabelRu: isTopup ? "Семейное пополнение" : isRefund ? "Возврат средств" : "Списание с баланса",
 				amountRub: amtRub,
 				amountKopecks: amtKop,
 				method: rawMethod === "pool" || rawMethod === "family" ? "family" : toPaymentMethod(rawMethod),
 				methodLabelRu: mapMethodToLabel(rawMethod),
 				status: "completed",
-				note: noteText || (isTopup ? "Пополнение семейного счёта" : "Списание с семейного депозита"),
+				note: noteText || (isTopup ? "На семейный счёт" : "С семейного счёта"),
 			});
 		}
 	}
@@ -165,13 +165,13 @@ export async function fetchDepositOperationsHistory(
 			date: dateObj.toLocaleDateString("ru-RU"),
 			time: dateObj.toLocaleTimeString("ru-RU", { hour: "2-digit", minute: "2-digit" }),
 			type: isTopup ? "deposit" : "charge",
-			typeLabelRu: isTopup ? "Внесение аванса (+)" : "Списание аванса (-)",
+			typeLabelRu: isTopup ? "Пополнение баланса" : "Списание с баланса",
 			amountRub: amtRub,
 			amountKopecks: amtKop,
 			method: toPaymentMethod(rawMethod),
 			methodLabelRu: mapMethodToLabel(rawMethod),
 			status: "completed",
-			note: noteText || (isTopup ? "Внесение аванса на лицевой счёт" : "Зачёт средств в счёт лечения"),
+			note: noteText || (isTopup ? "На личный счёт" : "Оплата лечения"),
 		});
 	}
 
@@ -238,7 +238,7 @@ export async function executeDepositOperationRequest(params: SubmitDepositOperat
 					amountKopecks,
 					method,
 					clientMutationId: mutationId,
-					note: "Внесение аванса на лицевой счёт",
+					note: "На личный счёт",
 				};
 				pendingEndpoint = "/api/finance/payments";
 				pendingPayload = topupPayload;
@@ -361,13 +361,13 @@ export function useDepositOperations(
 					date: now.toLocaleDateString("ru-RU"),
 					time: now.toLocaleTimeString("ru-RU", { hour: "2-digit", minute: "2-digit" }),
 					type: isTopup ? (target === "family" ? "family_share" : "deposit") : "charge",
-					typeLabelRu: isTopup ? (target === "family" ? "Семейный аванс (+)" : "Внесение аванса (+)") : "Списание аванса (-)",
+					typeLabelRu: isTopup ? (target === "family" ? "Семейное пополнение" : "Пополнение баланса") : "Списание с баланса",
 					amountRub: result.amountRub,
 					amountKopecks: result.amountKopecks,
 					method,
 					methodLabelRu: mapMethodToLabel(method),
 					status: "completed",
-					note: isTopup ? `Пополнение ${target === "family" ? "семейного" : "личного"} счёта` : "Зачёт средств в счёт лечения",
+					note: isTopup ? (target === "family" ? "На семейный счёт" : "На личный счёт") : "Оплата лечения",
 				};
 
 				setOperationsLog((prev) => [newRecord, ...prev]);

@@ -426,7 +426,7 @@ export const DoctorVoiceStyleCard: React.FC<DoctorVoiceStyleCardProps> = ({
 								value={compositeDraft}
 								onChange={(e) => setCompositeDraft(e.target.value)}
 								onBlur={handleSavePreferredMaterials}
-								placeholder="Например: композит и адгезив для жевательной группы"
+								placeholder="Например: композит и адгезив"
 								data-testid="style-composite-input"
 							/>
 							<DenteInput

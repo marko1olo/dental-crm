@@ -19,7 +19,7 @@ export const ToothContextDrawer: React.FC<ToothContextDrawerProps> = (props) => 
 		toothNumber,
 		toothData,
 		patient,
-		doctorName = "Лечащий врач-стоматолог",
+		doctorName = "",
 		onUpdateTooth,
 		onInsertToProtocol,
 		onOpenFullRadiology,

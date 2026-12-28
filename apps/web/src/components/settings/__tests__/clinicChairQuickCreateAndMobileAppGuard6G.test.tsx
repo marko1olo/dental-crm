@@ -31,6 +31,7 @@ import {
 	resolveEffectiveMobileAppRole,
 } from "../clinicTabModules/ClinicMobileAppAndLicenseCard";
 import { ResponsiveModalSurface } from "../../ui/ResponsiveModalSurface";
+import { clinicProfileDraftFromProfile } from "../../../utils/clinicProfileUtils";
 import { AppLogicProvider, type AppLogicContextType } from "../../../contexts/AppLogicContext";
 import {
 	DENTE_STAFF_TOKEN_KEY,
@@ -351,6 +352,11 @@ describe("ROT-048 Settings Chair QuickCreate, MobileApp Read Guard & Modal Heigh
 		);
 		assert.ok(ownerHtml.includes("Мобильное приложение клиники и лицензия"));
 		assert.ok(ownerHtml.includes('data-testid="clinic-mobile-app-save-btn"'));
+		assert.ok(
+			ownerHtml.includes('max-md:w-full') &&
+				ownerHtml.includes('data-testid="clinic-mobile-app-table-tent-btn"'),
+			"Mobile app action buttons must stack full-width on <768px",
+		);
 	});
 
 	it("7. #settings/clinic controls avoid extra solid Primary CTAs and STARTER_15_ESSENTIAL_DENTAL_SERVICES has 15 unique codes", () => {
@@ -529,5 +535,79 @@ describe("ROT-048 Settings Chair QuickCreate, MobileApp Read Guard & Modal Heigh
 		);
 		assert.ok(scheduleSectionHtml.includes('data-testid="clinic-operating-mode-solo_doctor"'));
 		assert.ok(scheduleSectionHtml.includes('data-testid="clinic-operating-mode-small_clinic"'));
+	});
+
+	it("9. ClinicMobileAppAndLicenseCard guards optional daysRemaining/graceDaysRemaining and clinicProfileDraftFromProfile propagates mode", () => {
+		const activeNoDaysHtml = renderToStaticMarkup(
+			React.createElement(ClinicMobileAppAndLicenseCard, {
+				roleOverride: "owner",
+				clinicModeOverride: "small_clinic",
+				initialLicense: {
+					licenseId: "lic-1",
+					planTier: "small_clinic",
+					status: "active",
+					signatureValid: true,
+					daysRemaining: undefined,
+					graceDaysRemaining: undefined,
+				},
+			}),
+		);
+		assert.ok(activeNoDaysHtml.includes("Тариф: Стандартная клиника"));
+		assert.equal(activeNoDaysHtml.includes("Осталось"), false, "Must not render days badge when daysRemaining is undefined");
+		assert.equal(activeNoDaysHtml.includes("undefined"), false);
+
+		const graceNoDaysHtml = renderToStaticMarkup(
+			React.createElement(ClinicMobileAppAndLicenseCard, {
+				roleOverride: "owner",
+				clinicModeOverride: "small_clinic",
+				initialLicense: {
+					licenseId: "lic-2",
+					planTier: "small_clinic",
+					status: "grace_period",
+					signatureValid: true,
+					graceDaysRemaining: undefined,
+				},
+			}),
+		);
+		assert.ok(graceNoDaysHtml.includes("Льготный период"));
+		assert.equal(graceNoDaysHtml.includes("Льготный период: "), false, "Must not render numeric grace days badge when undefined");
+		assert.equal(graceNoDaysHtml.includes("undefined"), false);
+
+		const graceWithDaysHtml = renderToStaticMarkup(
+			React.createElement(ClinicMobileAppAndLicenseCard, {
+				roleOverride: "owner",
+				clinicModeOverride: "small_clinic",
+				initialLicense: {
+					licenseId: "lic-3",
+					planTier: "small_clinic",
+					status: "grace_period",
+					signatureValid: true,
+					graceDaysRemaining: 5,
+				},
+			}),
+		);
+		assert.ok(graceWithDaysHtml.includes("Льготный период: 5 дн."));
+
+		const draftSolo = clinicProfileDraftFromProfile({
+			organizationId: "01945000-0000-7000-8000-000000000001",
+			clinicName: "Кабинет",
+			legalName: null,
+			inn: null,
+			address: null,
+			phone: null,
+			mode: "solo_doctor",
+			timezone: "Europe/Moscow",
+			defaultVisitMinutes: 45,
+			scheduleDefaults: {
+				workdayStart: "09:00",
+				workdayEnd: "18:00",
+				workingDays: [1, 2, 3, 4, 5],
+				appointmentBufferMinutes: 10,
+			},
+			networkEnabled: false,
+			egiszEnabled: false,
+			updatedAt: "2026-12-28T10:00:00.000Z",
+		});
+		assert.equal(draftSolo.mode, "solo_doctor", "clinicProfileDraftFromProfile must preserve profile.mode");
 	});
 });

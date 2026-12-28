@@ -1,7 +1,7 @@
 import React, { useId, useState } from "react";
 import { ArrowDownRight, ArrowUpRight, CheckCircle2, Coins, CreditCard, Plus, QrCode, Receipt, Users, Wallet } from "lucide-react";
 import { showToast } from "../../../GlobalToast";
-import { DenteButton, DenteInput } from "../../../ui";
+import { DenteButton, DenteInput, DenteSegmented } from "../../../ui";
 import { parseNonNegativeRublesDraft } from "../../../../utils/strictNumberParsing";
 import { PRESET_CHARGE_AMOUNTS, PRESET_TOPUP_AMOUNTS } from "./constants";
 import type { OperationMode, PaymentMethod, TargetWallet } from "./types";
@@ -57,56 +57,117 @@ export const QuickDepositOperationsPanel: React.FC<QuickDepositOperationsPanelPr
 					<Receipt className="w-4 h-4 text-[var(--primary)] shrink-0" />
 					<h3 className="text-base font-semibold m-0 text-[var(--ink)]">Аванс и списание</h3>
 				</div>
-				<div className="inline-flex p-1 rounded-xl bg-[var(--paper-soft)] border border-[var(--line)] gap-1">
-					<DenteButton
-						type="button"
-						variant={activeMode === "topup" ? "secondary" : "ghost"}
-						data-testid="btn-mode-topup"
-						aria-pressed={activeMode === "topup"}
-						onClick={() => setActiveMode("topup")}
-						className={`h-11 sm:h-8 px-3 text-sm font-medium gap-1.5 shrink-0 ${activeMode === "topup" ? "text-[var(--ink)] font-semibold" : "text-[var(--ink-muted)] hover:text-[var(--ink)]"}`}
-						leftIcon={<ArrowUpRight className="w-4 h-4 shrink-0" />}
-					>
-						<span>Пополнить</span>
-					</DenteButton>
-					<DenteButton
-						type="button"
-						variant={activeMode === "charge" ? "secondary" : "ghost"}
-						data-testid="btn-mode-charge"
-						aria-pressed={activeMode === "charge"}
-						onClick={() => setActiveMode("charge")}
-						className={`h-11 sm:h-8 px-3 text-sm font-medium gap-1.5 shrink-0 ${activeMode === "charge" ? "text-[var(--ink)] font-semibold" : "text-[var(--ink-muted)] hover:text-[var(--ink)]"}`}
-						leftIcon={<ArrowDownRight className="w-4 h-4 shrink-0" />}
-					>
-						<span>Списать</span>
-					</DenteButton>
-				</div>
+				<DenteSegmented<OperationMode>
+					size="sm"
+					value={activeMode}
+					onChange={setActiveMode}
+					ariaLabel="Тип операции по балансу"
+					options={[
+						{
+							value: "topup",
+							label: "Пополнение",
+							testId: "btn-mode-topup",
+							icon: <ArrowUpRight className="w-4 h-4 shrink-0" />,
+						},
+						{
+							value: "charge",
+							label: "Списание",
+							testId: "btn-mode-charge",
+							icon: <ArrowDownRight className="w-4 h-4 shrink-0" />,
+						},
+					]}
+				/>
 			</div>
 
 			<div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
 				<div className="flex flex-col gap-1">
 					<span className="text-xs font-medium text-[var(--ink-muted)]">Куда зачислить</span>
-					<div className="grid grid-cols-2 gap-2">
-						<DenteButton type="button" variant="secondary" data-testid="btn-target-personal" onClick={() => setTargetWallet("personal")} className={`h-11 sm:h-9 px-3 rounded-xl sm:rounded-lg text-sm font-medium gap-2 ${targetWallet === "personal" ? "border-[var(--primary)] bg-[var(--primary)]/10 text-[var(--primary)] shadow-2xs" : ""}`} leftIcon={<Wallet className="w-4 h-4 shrink-0" />}>
-							<span>Личный депозит</span>
+					<div className="flex flex-wrap gap-2">
+						<DenteButton
+							type="button"
+							variant="secondary"
+							multiline
+							aria-pressed={targetWallet === "personal"}
+							data-testid="btn-target-personal"
+							onClick={() => setTargetWallet("personal")}
+							className={`flex-1 min-w-fit min-h-[44px] sm:min-h-[36px] px-3 rounded-xl sm:rounded-lg text-sm font-medium gap-2 [&>span:last-child]:w-auto ${
+								targetWallet === "personal"
+									? "bg-[var(--primary-soft)] hover:bg-[var(--primary-soft)] ring-1 ring-inset ring-[var(--primary)] text-[var(--primary-text)] shadow-2xs"
+									: ""
+							}`}
+							leftIcon={<Wallet className="w-4 h-4 shrink-0" />}
+						>
+							Личный
 						</DenteButton>
-						<DenteButton type="button" variant="secondary" data-testid="btn-target-family" onClick={() => setTargetWallet("family")} className={`h-11 sm:h-9 px-3 rounded-xl sm:rounded-lg text-sm font-medium gap-2 ${targetWallet === "family" ? "border-[var(--primary)] bg-[var(--primary)]/10 text-[var(--primary)] shadow-2xs" : ""}`} leftIcon={<Users className="w-4 h-4 shrink-0" />}>
-							<span>Семейный счёт</span>
+						<DenteButton
+							type="button"
+							variant="secondary"
+							multiline
+							aria-pressed={targetWallet === "family"}
+							data-testid="btn-target-family"
+							onClick={() => setTargetWallet("family")}
+							className={`flex-1 min-w-fit min-h-[44px] sm:min-h-[36px] px-3 rounded-xl sm:rounded-lg text-sm font-medium gap-2 [&>span:last-child]:w-auto ${
+								targetWallet === "family"
+									? "bg-[var(--primary-soft)] hover:bg-[var(--primary-soft)] ring-1 ring-inset ring-[var(--primary)] text-[var(--primary-text)] shadow-2xs"
+									: ""
+							}`}
+							leftIcon={<Users className="w-4 h-4 shrink-0" />}
+						>
+							Семейный
 						</DenteButton>
 					</div>
 				</div>
 
 				<div className="flex flex-col gap-1.5">
 					<span className="text-xs font-medium text-[var(--ink-muted)]">Способ оплаты</span>
-					<div className="grid grid-cols-3 gap-2">
-						<DenteButton type="button" variant="secondary" data-testid="btn-method-card" onClick={() => setPaymentMethod("card")} className={`h-11 sm:h-9 px-2.5 rounded-xl sm:rounded-lg text-xs sm:text-sm font-medium gap-1.5 ${paymentMethod === "card" ? "border-[var(--primary)] bg-[var(--primary)]/10 text-[var(--primary)] shadow-2xs" : ""}`} leftIcon={<CreditCard className="w-4 h-4 shrink-0" />}>
-							<span>Карта</span>
+					<div className="flex flex-wrap gap-2">
+						<DenteButton
+							type="button"
+							variant="secondary"
+							multiline
+							aria-pressed={paymentMethod === "card"}
+							data-testid="btn-method-card"
+							onClick={() => setPaymentMethod("card")}
+							className={`flex-1 min-w-fit min-h-[44px] sm:min-h-[36px] px-2.5 rounded-xl sm:rounded-lg text-xs sm:text-sm font-medium gap-1.5 [&>span:last-child]:w-auto ${
+								paymentMethod === "card"
+									? "bg-[var(--primary-soft)] hover:bg-[var(--primary-soft)] ring-1 ring-inset ring-[var(--primary)] text-[var(--primary-text)] shadow-2xs"
+									: ""
+							}`}
+							leftIcon={<CreditCard className="w-4 h-4 shrink-0" />}
+						>
+							Карта
 						</DenteButton>
-						<DenteButton type="button" variant="secondary" data-testid="btn-method-cash" onClick={() => setPaymentMethod("cash")} className={`h-11 sm:h-9 px-2.5 rounded-xl sm:rounded-lg text-xs sm:text-sm font-medium gap-1.5 ${paymentMethod === "cash" ? "border-[var(--primary)] bg-[var(--primary)]/10 text-[var(--primary)] shadow-2xs" : ""}`} leftIcon={<Coins className="w-4 h-4 shrink-0" />}>
-							<span>Наличные</span>
+						<DenteButton
+							type="button"
+							variant="secondary"
+							multiline
+							aria-pressed={paymentMethod === "cash"}
+							data-testid="btn-method-cash"
+							onClick={() => setPaymentMethod("cash")}
+							className={`flex-1 min-w-fit min-h-[44px] sm:min-h-[36px] px-2.5 rounded-xl sm:rounded-lg text-xs sm:text-sm font-medium gap-1.5 [&>span:last-child]:w-auto ${
+								paymentMethod === "cash"
+									? "bg-[var(--primary-soft)] hover:bg-[var(--primary-soft)] ring-1 ring-inset ring-[var(--primary)] text-[var(--primary-text)] shadow-2xs"
+									: ""
+							}`}
+							leftIcon={<Coins className="w-4 h-4 shrink-0" />}
+						>
+							Наличные
 						</DenteButton>
-						<DenteButton type="button" variant="secondary" data-testid="btn-method-sbp" onClick={() => setPaymentMethod("sbp")} className={`h-11 sm:h-9 px-2.5 rounded-xl sm:rounded-lg text-xs sm:text-sm font-medium gap-1.5 ${paymentMethod === "sbp" ? "border-[var(--primary)] bg-[var(--primary)]/10 text-[var(--primary)] shadow-2xs" : ""}`} leftIcon={<QrCode className="w-4 h-4 shrink-0" />}>
-							<span>СБП QR</span>
+						<DenteButton
+							type="button"
+							variant="secondary"
+							multiline
+							aria-pressed={paymentMethod === "sbp"}
+							data-testid="btn-method-sbp"
+							onClick={() => setPaymentMethod("sbp")}
+							className={`flex-1 min-w-fit min-h-[44px] sm:min-h-[36px] px-2.5 rounded-xl sm:rounded-lg text-xs sm:text-sm font-medium gap-1.5 [&>span:last-child]:w-auto ${
+								paymentMethod === "sbp"
+									? "bg-[var(--primary-soft)] hover:bg-[var(--primary-soft)] ring-1 ring-inset ring-[var(--primary)] text-[var(--primary-text)] shadow-2xs"
+									: ""
+							}`}
+							leftIcon={<QrCode className="w-4 h-4 shrink-0" />}
+						>
+							СБП
 						</DenteButton>
 					</div>
 				</div>
@@ -126,8 +187,8 @@ export const QuickDepositOperationsPanel: React.FC<QuickDepositOperationsPanelPr
 									<span>-{amt.toLocaleString("ru-RU")} ₽</span>
 								</DenteButton>
 							))}
-							<DenteButton type="button" variant="secondary" data-testid="btn-quick-charge-all" aria-busy={isSubmitting} onClick={() => handlePresetExecute(personalBalance)} className="h-11 sm:h-9 px-3 rounded-xl sm:rounded-lg border-[var(--danger-soft)] bg-[var(--danger-soft)]/50 hover:bg-[var(--danger-soft)] text-[var(--danger)] text-xs font-medium gap-1 shadow-2xs">
-								<span>Весь аванс ({personalBalance.toLocaleString("ru-RU")} ₽)</span>
+							<DenteButton key="all" type="button" variant="secondary" multiline data-testid="btn-quick-charge-all" aria-busy={isSubmitting} onClick={() => handlePresetExecute(personalBalance)} className="min-h-[44px] sm:min-h-[36px] px-3 rounded-xl sm:rounded-lg border-[var(--danger-soft)] bg-[var(--danger-soft)]/50 hover:bg-[var(--danger-soft)] text-[var(--danger)] text-xs font-medium gap-1 shadow-2xs [&>span:last-child]:w-auto">
+								Весь аванс ({personalBalance.toLocaleString("ru-RU")} ₽)
 							</DenteButton>
 						</>
 					)}
@@ -146,11 +207,11 @@ export const QuickDepositOperationsPanel: React.FC<QuickDepositOperationsPanelPr
 						setCustomAmountStr(e.target.value);
 						if (customAmountError) setCustomAmountError(null);
 					}}
-					placeholder="Другая сумма, например 7 500"
+					placeholder="Сумма, например 7 500"
 					containerClassName="flex-1 min-w-[200px]"
 					className="font-sans tabular-nums font-medium"
 				/>
-				<DenteButton type="submit" variant="primary" data-testid="btn-submit-custom-deposit" aria-busy={isSubmitting} className="h-11 sm:h-9 px-4 rounded-xl sm:rounded-lg text-sm font-medium gap-2 shadow-sm whitespace-nowrap shrink-0" leftIcon={<CheckCircle2 className="w-4 h-4 shrink-0" />}>
+				<DenteButton type="submit" variant="secondary" data-testid="btn-submit-custom-deposit" aria-busy={isSubmitting} className="w-full sm:w-auto min-h-[44px] h-11 sm:min-h-[36px] sm:h-9 px-4 rounded-xl sm:rounded-lg text-sm font-medium gap-2 shadow-xs whitespace-nowrap shrink-0" leftIcon={<CheckCircle2 className="w-4 h-4 shrink-0" />}>
 					<span>{activeMode === "topup" ? "Внести на счёт" : "Списать со счёта"}</span>
 				</DenteButton>
 			</form>

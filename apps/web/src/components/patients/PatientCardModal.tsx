@@ -136,6 +136,7 @@ export const PatientCardModal: React.FC<PatientCardModalProps> = React.memo(func
 	} = cardState;
 
 	const navigatingFlatRef = useRef(false);
+	const modalRootRef = useRef<HTMLDivElement | null>(null);
 
 	const clearPersistedDraft = React.useCallback(() => {
 		const targetPatientId = patientData?.id || propPatientId || initialPatientId;
@@ -319,6 +320,14 @@ export const PatientCardModal: React.FC<PatientCardModalProps> = React.memo(func
 		return () => observer.disconnect();
 	}, [isOpen, isCreateMode, recomputeVisibleTabs]);
 
+	useLayoutEffect(() => {
+		if (!isOpen) return;
+		const bodyEl = modalRootRef.current?.closest("[data-dente-modal-body='true']");
+		if (bodyEl instanceof HTMLElement) {
+			bodyEl.scrollTop = 0;
+		}
+	}, [isOpen, activeTab]);
+
 	const { primaryBarTabs, overflowTabs } = useMemo(() => {
 		const clampedCount = Math.min(visibleTabs.length, Math.max(1, splitTabCount));
 		let primary = visibleTabs.slice(0, clampedCount);
@@ -385,7 +394,7 @@ export const PatientCardModal: React.FC<PatientCardModalProps> = React.memo(func
 			}
 		>
 			{/* Алиас контейнера для канонической студии картотеки пациентов (SSOT) */}
-			<div data-testid="patient-studio-modal" className={`flex flex-col flex-1 min-h-0 ${className}`}>
+			<div ref={modalRootRef} data-testid="patient-studio-modal" className={`flex flex-col flex-1 min-h-0 ${className}`}>
 				{!isCreateMode && (
 					<div className="sticky -top-2.5 max-md:-top-2 -mx-4 max-md:-mx-3 -mt-2.5 max-md:-mt-2 mb-3 max-md:mb-2 z-20 bg-[var(--paper)]">
 						<PatientCardSomaticAlert safetyEvaluation={safetyEvaluation} onOpenAnamnesis={setActiveTab} />

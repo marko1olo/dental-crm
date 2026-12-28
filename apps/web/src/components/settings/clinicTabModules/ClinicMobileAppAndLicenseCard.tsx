@@ -495,10 +495,10 @@ export const ClinicMobileAppAndLicenseCard: React.FC<ClinicMobileAppAndLicenseCa
 									{badgeState.label}
 								</DenteBadge>
 							</span>
-							{license.status === "active" && license.daysRemaining > 0 ? (
+							{license.status === "active" && typeof license.daysRemaining === "number" && license.daysRemaining > 0 ? (
 								<DenteBadge tone="neutral">Осталось {license.daysRemaining} дн.</DenteBadge>
 							) : null}
-							{license.status === "grace_period" && license.graceDaysRemaining > 0 ? (
+							{license.status === "grace_period" && typeof license.graceDaysRemaining === "number" && license.graceDaysRemaining > 0 ? (
 								<DenteBadge tone="warning">Льготный период: {license.graceDaysRemaining} дн.</DenteBadge>
 							) : null}
 							{typeof license.maxChairs === "number" ? (
@@ -576,7 +576,7 @@ export const ClinicMobileAppAndLicenseCard: React.FC<ClinicMobileAppAndLicenseCa
 							label="Включить мобильный кабинет для пациентов клиники"
 						/>
 
-						<div className="flex flex-wrap items-center gap-2">
+						<div className="flex flex-wrap items-center gap-2 max-md:w-full">
 							<DenteButton
 								type="button"
 								variant="secondary"
@@ -584,6 +584,7 @@ export const ClinicMobileAppAndLicenseCard: React.FC<ClinicMobileAppAndLicenseCa
 								loading={isLoadingTent}
 								leftIcon={<QrCode strokeWidth={1.75} />}
 								onClick={() => void handleLoadTableTent()}
+								className="max-md:w-full"
 								data-testid="clinic-mobile-app-table-tent-btn"
 							>
 								QR-карточка для стойки
@@ -594,6 +595,7 @@ export const ClinicMobileAppAndLicenseCard: React.FC<ClinicMobileAppAndLicenseCa
 								size="sm"
 								loading={isSaving}
 								onClick={() => void handleSaveMobileApp()}
+								className="max-md:w-full"
 								data-testid="clinic-mobile-app-save-btn"
 							>
 								Сохранить приложение

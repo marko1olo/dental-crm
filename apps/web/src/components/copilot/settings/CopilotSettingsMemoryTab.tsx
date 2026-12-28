@@ -7,6 +7,7 @@
 import React, { useState } from "react";
 import { Brain, Plus, Trash2 } from "lucide-react";
 import { useCopilotStore, type AiMemoryFact } from "../../../store/copilotStore";
+import { isoDateLabel } from "../../../utils/dateTimeUtils";
 import { DenteButton, DenteInput, DenteSelect } from "../../ui/index.js";
 
 export interface CopilotSettingsMemoryTabProps {
@@ -88,7 +89,7 @@ export function CopilotSettingsMemoryTab({ onOpenFullMemory }: CopilotSettingsMe
 						value={newFactText}
 						onChange={(e) => setNewFactText(e.target.value)}
 						onKeyDown={(e) => { if (e.key === "Enter") handleAdd(); }}
-						placeholder="Например: композит и адгезив для жевательной группы"
+						placeholder="Например: композит и адгезив"
 						aria-label="Новое правило для ассистента"
 						containerClassName="flex-1"
 						className="text-xs"
@@ -126,7 +127,7 @@ export function CopilotSettingsMemoryTab({ onOpenFullMemory }: CopilotSettingsMe
 										<span className="text-xs font-medium px-2 py-0.5 rounded-full bg-[var(--primary)]/12 text-[var(--primary)]">
 											{MEMORY_CATEGORY_LABELS[fact.category] ?? fact.category}
 										</span>
-										<span className="text-xs text-[var(--muted)]">{fact.createdAt}</span>
+										<span className="text-xs text-[var(--muted)]">{isoDateLabel(fact.createdAt)}</span>
 									</div>
 									<p className="mt-1 text-xs text-[var(--ink)] leading-relaxed">{fact.fact}</p>
 								</div>

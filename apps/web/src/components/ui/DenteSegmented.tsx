@@ -18,7 +18,7 @@ export interface DenteSegmentedProps<T extends string> {
 	readonly onChange: (value: T) => void;
 	readonly size?: "sm" | "md" | undefined;
 	readonly fullWidth?: boolean | undefined;
-	readonly mobileLayout?: "default" | "grid2" | undefined;
+	readonly mobileLayout?: "default" | "grid2" | "grid3" | undefined;
 	readonly ariaLabel?: string | undefined;
 	readonly className?: string | undefined;
 }
@@ -127,6 +127,8 @@ export function DenteSegmented<T extends string>({
 			: "md:h-8 md:min-h-[32px] px-3 text-[13px] max-md:min-h-[44px] max-md:min-w-[44px] max-md:h-11 max-md:px-2 max-md:text-xs";
 
 	const isGrid2Mobile = mobileLayout === "grid2";
+	const isGrid3Mobile = mobileLayout === "grid3";
+	const isGridMobile = isGrid2Mobile || isGrid3Mobile;
 
 	return (
 		<div
@@ -136,8 +138,8 @@ export function DenteSegmented<T extends string>({
 			className={[
 				"dente-segmented-bar box-border p-1 bg-[var(--paper-soft)] rounded-xl border border-[var(--line)]",
 				"items-center gap-1 max-w-full",
-				isGrid2Mobile
-					? "grid grid-cols-2 w-full md:inline-flex md:w-auto md:overflow-x-auto"
+				isGridMobile
+					? `grid ${isGrid3Mobile ? "grid-cols-3" : "grid-cols-2"} w-full ${fullWidth ? "md:flex md:w-full" : "md:inline-flex md:w-auto md:overflow-x-auto"}`
 					: fullWidth
 						? "flex w-full overflow-x-auto"
 						: "inline-flex overflow-x-auto",
@@ -146,7 +148,7 @@ export function DenteSegmented<T extends string>({
 				.filter(Boolean)
 				.join(" ")}
 		>
-			{pill && !isGrid2Mobile ? (
+			{pill && !isGridMobile ? (
 				<span
 					aria-hidden="true"
 					className="dente-segmented-pill"
@@ -181,14 +183,14 @@ export function DenteSegmented<T extends string>({
 						onKeyDown={(e) => handleKeyDown(e, index)}
 						className={[
 							"dente-ui-control appearance-none border-0 font-[inherit] inline-flex items-center justify-center gap-1.5 rounded-lg font-medium cursor-pointer",
-							isGrid2Mobile
+							isGridMobile
 								? "max-md:w-full max-md:whitespace-normal max-md:text-center max-md:leading-tight max-md:px-2 md:whitespace-nowrap md:shrink-0"
 								: "whitespace-nowrap shrink-0",
 							"transition-colors duration-150 disabled:opacity-45 disabled:cursor-not-allowed",
 							fullWidth ? "flex-1 min-w-0" : "",
 							tabSizeClass,
 							isActive
-								? pill && !isGrid2Mobile
+								? pill && !isGridMobile
 									? "bg-transparent text-[var(--ink)] font-semibold"
 									: "bg-[var(--paper)] text-[var(--ink)] font-semibold shadow-xs"
 								: "bg-transparent text-[var(--ink-muted)] hover:text-[var(--ink)]",
