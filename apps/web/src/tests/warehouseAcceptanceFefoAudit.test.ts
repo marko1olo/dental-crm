@@ -70,13 +70,13 @@ describe("Warehouse & Dental Lab Inquisitor Audit (Mandates 8k, 8n, 8s)", () => 
 			futureDate.setDate(futureDate.getDate() + 90);
 			const green = getFefoTrafficLight(futureDate.toISOString());
 			assert.equal(green.status, "green");
-			assert.equal(green.badgeText, "FEFO норма");
+			assert.equal(green.badgeText, "Срок в норме");
 
 			const soonDate = new Date();
 			soonDate.setDate(soonDate.getDate() + 15);
 			const yellow = getFefoTrafficLight(soonDate.toISOString());
 			assert.equal(yellow.status, "yellow");
-			assert.equal(yellow.badgeText, "FEFO приоритет");
+			assert.equal(yellow.badgeText, "Ближайший срок");
 
 			const pastDate = new Date();
 			pastDate.setDate(pastDate.getDate() - 5);
@@ -230,7 +230,7 @@ describe("Warehouse & Dental Lab Inquisitor Audit (Mandates 8k, 8n, 8s)", () => 
 			// 2026-11-20 от 2026-09-24: 57 дней остатка (31..90 дней) — ЖЕЛТЫЙ (FEFO приоритет)
 			const yellow = getWarehouseFefoTrafficLight("2026-11-20", refDate);
 			assert.equal(yellow.status, "yellow");
-			assert.equal(yellow.badgeText, "FEFO приоритет");
+			assert.equal(yellow.badgeText, "Ближайший срок");
 			assert.equal(yellow.dotColor, "#f59e0b");
 			assert.equal(yellow.daysLeft, 57);
 		});
@@ -239,7 +239,7 @@ describe("Warehouse & Dental Lab Inquisitor Audit (Mandates 8k, 8n, 8s)", () => 
 			// 2027-06-15 от 2026-09-24: > 260 дней остатка (> 90 дней) — ЗЕЛЕНЫЙ
 			const green = getWarehouseFefoTrafficLight("2027-06-15", refDate);
 			assert.equal(green.status, "green");
-			assert.equal(green.badgeText, "FEFO норма");
+			assert.equal(green.badgeText, "Срок в норме");
 			assert.equal(green.dotColor, "#10b981");
 			assert.ok(green.daysLeft > 90);
 		});
@@ -314,7 +314,7 @@ describe("Warehouse & Dental Lab Inquisitor Audit (Mandates 8k, 8n, 8s)", () => 
 
 			// Списание в минус при остатке 0 (Мандат 8n)
 			assert.ok(html.includes('data-testid="soft-overdraft-badge-w-item-2"'));
-			assert.ok(html.includes("списание в минус"));
+			assert.ok(html.includes("Остаток 0 · можно в минус"));
 			assert.equal(/овердрафт/i.test(html), false);
 		});
 	});

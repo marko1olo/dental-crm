@@ -52,7 +52,7 @@ export const InventoryToolbarActions: React.FC<InventoryToolbarActionsProps> = (
 					onChange={(e) => setSearchQuery(e.target.value)}
 					onClear={() => setSearchQuery("")}
 					leftIcon={<Search strokeWidth={1.75} />}
-					placeholder="Поиск материала…"
+					placeholder="Поиск материала"
 					data-testid="inventory-search-input"
 				/>
 			</div>
@@ -75,7 +75,7 @@ export const InventoryToolbarActions: React.FC<InventoryToolbarActionsProps> = (
 				onClick={() => setIsAcceptanceWaybillsOpen(true)}
 				data-testid="btn-acceptance-waybills"
 			>
-				+ Оприходовать накладную
+				+ Принять накладную
 			</DenteButton>
 
 			{onOpenShiftDeductionModal && (

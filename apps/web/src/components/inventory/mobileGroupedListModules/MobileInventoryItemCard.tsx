@@ -26,7 +26,7 @@ export const MobileInventoryItemCard: React.FC<MobileInventoryItemCardProps> = (
 
 	let stripClass = "in-stock";
 	if (isNegativeStock) stripClass = "negative";
-	else if (isZeroStock) stripClass = "critical";
+	else if (isZeroStock) stripClass = "low-stock";
 	else if (isLowStock) stripClass = "low-stock";
 
 	let IconComponent = Package;
@@ -87,9 +87,9 @@ export const MobileInventoryItemCard: React.FC<MobileInventoryItemCardProps> = (
 									<span className="hidden">Ожидает оприходования накладной ({item.stockQuantity} {item.unit || "шт."})</span>
 								</span>
 							) : isZeroStock ? (
-								<span className="mobile-inventory-badge critical-deficit" data-testid="badge-critical-deficit">
+								<span className="mobile-inventory-badge critical-warning" data-testid="badge-critical-deficit">
 									<AlertTriangle size={11} aria-hidden="true" />
-									<span>Закончился: 0 {item.unit || "шт."} (в минус)</span>
+									<span>Остаток 0 · можно в минус</span>
 								</span>
 							) : isLowStock ? (
 								<span className="mobile-inventory-badge critical-warning" data-testid="badge-critical-warning">

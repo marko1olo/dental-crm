@@ -130,10 +130,10 @@ export type WarehouseInboundInvoiceModalProps = InboundWaybillModalProps;
 export type AcceptanceWaybillsModalProps = InboundWaybillModalProps;
 
 const PRESETS = [
-	{ label: "Септанест", items: [{ name: "Септанест с адреналином 1:100 000 (50 карпул/уп)", quantity: 5, priceRub: 5400, unit: "упак", lot: "SEPT-2026-A", exp: "2028-12-31" }] },
-	{ label: "Filtek", items: [{ name: "Filtek Ultimate A2 (шприц 4г)", quantity: 10, priceRub: 3200, unit: "шт.", lot: "FLTK-2026-X", exp: "2027-10-31" }] },
-	{ label: "OptiBond", items: [{ name: "OptiBond FL набор", quantity: 2, priceRub: 6800, unit: "набор", lot: "OPT-2026-F", exp: "2027-05-31" }] },
-	{ label: "ProTaper", items: [{ name: "ProTaper Gold ассорти", quantity: 5, priceRub: 2900, unit: "упак", lot: "PTG-2026-G", exp: "2029-01-31" }] },
+	{ label: "Анестетик", items: [{ name: "Артикаин 4% с эпинефрином 1:100 000 (50 карпул/уп)", quantity: 5, priceRub: 5400, unit: "упак", lot: "ART-2026-A", exp: "2028-12-31" }] },
+	{ label: "Композит", items: [{ name: "Композит универсальный A2 (шприц 4 г)", quantity: 10, priceRub: 3200, unit: "шт.", lot: "COMP-2026-X", exp: "2027-10-31" }] },
+	{ label: "Адгезив", items: [{ name: "Адгезивная система (набор)", quantity: 2, priceRub: 6800, unit: "набор", lot: "ADH-2026-F", exp: "2027-05-31" }] },
+	{ label: "NiTi-файлы", items: [{ name: "Никель-титановые файлы ассорти", quantity: 5, priceRub: 2900, unit: "упак", lot: "NITI-2026-G", exp: "2029-01-31" }] },
 ];
 
 function buildInitialInvoiceNumber(initialWaybill?: InitialWaybillData, clinicTimezone?: string | null): string {
@@ -549,7 +549,7 @@ export const InboundWaybillModal: React.FC<InboundWaybillModalProps> = ({
 			subtitle="Оприходуйте материалы на склад — остатки в минусе закроются сами"
 			size="xl"
 			testId="inbound-waybill-modal"
-			headerActions={<DenteBadge tone="accent">FEFO контроль</DenteBadge>}
+			headerActions={<DenteBadge tone="accent">Контроль сроков годности</DenteBadge>}
 			footer={
 				<div className="flex flex-wrap sm:flex-nowrap items-center justify-between gap-3 w-full">
 					<div className="flex items-center gap-2 flex-wrap shrink-0">
@@ -589,7 +589,7 @@ export const InboundWaybillModal: React.FC<InboundWaybillModalProps> = ({
 							data-testid="btn-post-acceptance-waybill"
 							data-cy="btn-post-inbound-invoice"
 						>
-							{isPosting ? "Проводим…" : "Оприходовать накладную"}
+							{isPosting ? "Проводим…" : "Принять накладную"}
 						</DenteButton>
 					</div>
 				</div>

@@ -65,7 +65,7 @@ describe("Wave 317 / Mandate 8b: Inventory Monolith Decomposition Audit (Part 2)
 
 		assert.ok(html.includes("Приходная накладная поставщика"), "Must render invoice title");
 		assert.ok(html.includes("Печать накладной") || html.includes("print-waybill"), "Must render invoice print button");
-		assert.ok(html.includes("Оприходовать накладную"), "Must render post button");
+		assert.ok(html.includes("Принять накладную"), "Must render post button");
 
 		const emojiRegex = /[\u{1F300}-\u{1F6FF}\u{1F900}-\u{1F9FF}\u{2600}-\u{26FF}]/u;
 		assert.strictEqual(

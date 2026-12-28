@@ -3,6 +3,8 @@ import { Globe, Languages } from "lucide-react";
 import {
 	findCountryCompliancePack,
 	findCurrencySpec,
+	formatClinicTime,
+	formatPersonFullName,
 	formatToothForDisplay,
 	type CountryCode,
 	type DateFormatStyle,
@@ -52,6 +54,66 @@ interface ClinicLocalizationDraft {
 
 const SAMPLE_AMOUNT_MINOR = 1_250_000n;
 const SAMPLE_TEETH_FDI = [16, 21, 36] as const;
+const SAMPLE_TIME_INSTANT = new Date("2026-06-15T11:30:00.000Z");
+
+function getSamplePersonPartsForLocale(locale: SupportedUiLocale): { firstName: string; lastName: string } {
+	if (locale === "ar-AE") return { firstName: "أحمد", lastName: "المنصور" };
+	if (locale === "en-US" || locale === "de-DE" || locale === "es-ES" || locale === "uz-Latn-UZ") {
+		return { firstName: "Anna", lastName: "Weber" };
+	}
+	return { firstName: "Анна", lastName: "Белова" };
+}
+
+export function formatFriendlyTimeZoneLabel(timeZone: string, locale: SupportedUiLocale): string {
+	try {
+		const offsetParts = new Intl.DateTimeFormat([locale], {
+			timeZone,
+			timeZoneName: "shortOffset",
+		}).formatToParts(SAMPLE_TIME_INSTANT);
+		const rawOffset = offsetParts.find((part) => part.type === "timeZoneName")?.value ?? "";
+		const utcOffset = rawOffset.replace(/^GMT/, "UTC");
+		let zoneName = "";
+		try {
+			const nameParts = new Intl.DateTimeFormat([locale], {
+				timeZone,
+				timeZoneName: "longGeneric",
+			}).formatToParts(SAMPLE_TIME_INSTANT);
+			zoneName = nameParts.find((part) => part.type === "timeZoneName")?.value ?? "";
+		} catch (nameErr) {
+			clientLogger.warn("[ClinicLocalizationSettingsCard] longGeneric timezone unavailable", nameErr, {
+				module: "settings",
+				timeZone,
+				locale,
+			});
+		}
+		let isolatedOffset = "";
+		if (utcOffset) {
+			const offsetMatch = utcOffset.match(/^(.*?)([+\-\u2212]\d+(?::\d+)?)$/);
+			if (offsetMatch) {
+				const prefix = (offsetMatch[1] ?? "").trim();
+				const signed = offsetMatch[2] ?? "";
+				if (/^(?:UTC|GMT)$/i.test(prefix)) {
+					isolatedOffset = `\u2066${prefix}${signed}\u2069`;
+				} else if (prefix) {
+					isolatedOffset = `${prefix} \u2066${signed}\u2069`;
+				} else {
+					isolatedOffset = `\u2066${signed}\u2069`;
+				}
+			} else {
+				isolatedOffset = `\u2066${utcOffset}\u2069`;
+			}
+		}
+		if (zoneName && isolatedOffset) return `${zoneName} (${isolatedOffset})`;
+		return zoneName || isolatedOffset || timeZone;
+	} catch (err) {
+		clientLogger.warn("[ClinicLocalizationSettingsCard] Failed to format timezone label", err, {
+			module: "settings",
+			timeZone,
+			locale,
+		});
+		return timeZone;
+	}
+}
 
 export interface ClinicLocalizationSettingsCardProps {
 	readonly organizationId?: string | undefined;
@@ -140,13 +202,11 @@ export const ClinicLocalizationSettingsCard: React.FC<ClinicLocalizationSettings
 			{
 				value: "24h",
 				label: t("settings.timeFormat24h"),
-				shortLabel: "24h",
 				testId: "clinic-locale-time-24h",
 			},
 			{
 				value: "12h",
 				label: t("settings.timeFormat12h"),
-				shortLabel: "12h",
 				testId: "clinic-locale-time-12h",
 			},
 		],
@@ -234,6 +294,16 @@ export const ClinicLocalizationSettingsCard: React.FC<ClinicLocalizationSettings
 	};
 
 	const activeLocaleShort = UI_LOCALE_METADATA[draft.clinicDefaultLocale].shortCode;
+	const sampleTimeLabel = formatClinicTime(SAMPLE_TIME_INSTANT, {
+		locale: staffUiLocale,
+		timeZone: draft.clinicTimeZone,
+		timeFormatStyle: draft.timeFormatStyle,
+	});
+	const sampleTimeZoneLabel = formatFriendlyTimeZoneLabel(draft.clinicTimeZone, staffUiLocale);
+	const samplePersonName = formatPersonFullName(
+		getSamplePersonPartsForLocale(staffUiLocale),
+		draft.nameOrderStyle,
+	);
 
 	return (
 		<DenteCard
@@ -303,6 +373,7 @@ export const ClinicLocalizationSettingsCard: React.FC<ClinicLocalizationSettings
 						</span>
 						<DenteSegmented
 							size="sm"
+							className="w-fit max-w-full"
 							ariaLabel={t("settings.toothNotationTitle")}
 							value={draft.toothNotation}
 							onChange={(next) =>
@@ -320,6 +391,7 @@ export const ClinicLocalizationSettingsCard: React.FC<ClinicLocalizationSettings
 						</span>
 						<DenteSegmented
 							size="sm"
+							className="w-fit max-w-full"
 							ariaLabel={t("settings.timeFormatTitle")}
 							value={draft.timeFormatStyle}
 							onChange={(next) =>
@@ -335,6 +407,7 @@ export const ClinicLocalizationSettingsCard: React.FC<ClinicLocalizationSettings
 						</span>
 						<DenteSegmented
 							size="sm"
+							className="w-fit max-w-full"
 							ariaLabel={t("settings.nameOrderTitle")}
 							value={draft.nameOrderStyle}
 							onChange={(next) =>
@@ -369,8 +442,24 @@ export const ClinicLocalizationSettingsCard: React.FC<ClinicLocalizationSettings
 								</span>
 							))}
 						</ClinicalLtrBoundary>
-						<span className="font-mono text-[11px] text-[var(--ink-muted)]">
-							{draft.clinicTimeZone}
+						<span
+							dir="ltr"
+							data-testid="clinic-locale-time-sample"
+							className="font-sans tabular-nums text-[11px] font-medium text-[var(--ink)] [unicode-bidi:isolate]"
+						>
+							{sampleTimeLabel}
+						</span>
+						<span
+							data-testid="clinic-locale-person-sample"
+							className="text-[11px] text-[var(--ink)]"
+						>
+							{samplePersonName}
+						</span>
+						<span
+							data-testid="clinic-locale-timezone-sample"
+							className="text-[11px] text-[var(--ink-muted)]"
+						>
+							{sampleTimeZoneLabel}
 						</span>
 					</div>
 

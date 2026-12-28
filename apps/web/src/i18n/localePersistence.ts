@@ -17,6 +17,7 @@ import {
 	findCountryCompliancePack,
 	findCurrencySpec,
 	getCountryCompliancePack,
+	isRtlLocale,
 	type NameOrderStyle,
 	type TimeFormatStyle,
 	type ToothNotation,
@@ -571,22 +572,47 @@ export function applyCountryDefaultsToDraft(countryCode: CountryCode): {
 export function buildUiLocaleSelectOptions(): readonly DenteSelectOption[] {
 	return SUPPORTED_UI_LOCALES.map((loc) => {
 		const meta = UI_LOCALE_METADATA[loc];
+		const label = isRtlLocale(loc)
+			? `\u2067${meta.nativeLabel} \u2066(${meta.shortCode})\u2069\u2069`
+			: `\u2066${meta.nativeLabel} (${meta.shortCode})\u2069`;
 		return {
 			value: loc,
-			label: `${meta.nativeLabel} (${meta.shortCode})`,
-			description: `${meta.defaultCurrency} · ${meta.defaultTimeZone}`,
+			label,
+			description: `\u2066${meta.defaultCurrency}\u2069 · ${meta.defaultTimeZone}`,
 		};
 	});
 }
 
+function resolveLocalizedRegionName(
+	code: CountryCode,
+	uiLocale: SupportedUiLocale,
+	fallbackRu: string,
+	fallbackEn: string,
+): string {
+	try {
+		if (typeof Intl !== "undefined" && typeof Intl.DisplayNames === "function") {
+			const displayNames = new Intl.DisplayNames([uiLocale], { type: "region" });
+			const localized = displayNames.of(code);
+			if (localized && localized !== code) return localized;
+		}
+	} catch (err) {
+		clientLogger.warn("[i18n/localePersistence] Intl.DisplayNames region lookup failed", err, {
+			module: "i18n",
+			code,
+			uiLocale,
+		});
+	}
+	return uiLocale === "ru-RU" || uiLocale === "kk-KZ" ? fallbackRu : fallbackEn;
+}
+
 export function buildCountrySelectOptions(uiLocale: SupportedUiLocale): readonly DenteSelectOption[] {
-	const preferRussianName = uiLocale === "ru-RU" || uiLocale === "kk-KZ";
 	return COUNTRY_CODES.map((code) => {
 		const pack = COUNTRY_COMPLIANCE_PACKS[code];
+		const regionName = resolveLocalizedRegionName(code, uiLocale, pack.nameRu, pack.nameEn);
 		return {
 			value: code,
-			label: preferRussianName ? `${pack.nameRu} (${code})` : `${pack.nameEn} (${code})`,
-			description: `${pack.defaultCurrency} · ${pack.phoneCallingCode} · ${pack.defaultTimeZone}`,
+			label: `${regionName} \u2066(${code})\u2069`,
+			description: `\u2066${pack.defaultCurrency}\u2069 · \u2066${pack.phoneCallingCode}\u2069 · ${pack.defaultTimeZone}`,
 		};
 	});
 }
@@ -600,7 +626,7 @@ export function buildCurrencySelectOptions(
 		const spec = CURRENCY_SPECS[code];
 		return {
 			value: code,
-			label: `${spec.code} (${spec.symbol})`,
+			label: `\u2066${spec.code} (${spec.symbol})\u2069`,
 			description: preferRussianName ? spec.nameRu : spec.nameEn,
 		};
 	});
@@ -614,19 +640,19 @@ export function buildToothNotationSegmentedOptions(
 		{
 			value: "fdi",
 			label: t("settings.notationShortFdi"),
-			shortLabel: "11–48",
+			shortLabel: "\u206611–48\u2069",
 			testId: `${testIdPrefix}-fdi`,
 		},
 		{
 			value: "universal",
 			label: t("settings.notationShortUniversal"),
-			shortLabel: "1–32",
+			shortLabel: "\u20661–32\u2069",
 			testId: `${testIdPrefix}-universal`,
 		},
 		{
 			value: "palmer",
 			label: t("settings.notationShortPalmer"),
-			shortLabel: "UR1",
+			shortLabel: "\u2066UR1–LL8\u2069",
 			testId: `${testIdPrefix}-palmer`,
 		},
 	];

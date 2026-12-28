@@ -381,7 +381,7 @@ export const InventoryBatchFefoPanel: React.FC<InventoryBatchFefoPanelProps> = (
 						data-testid="fefo-filter-warning"
 						leftIcon={<Clock size={13} className="text-[var(--warn-fg)]" />}
 					>
-						<span>1–6 мес (FEFO отпуск): </span>
+						<span>1–6 мес (отпуск по сроку): </span>
 						<strong className="font-mono text-[var(--warn-fg)]">{stats.warningCount}</strong>
 					</DenteButton>
 
@@ -417,7 +417,7 @@ export const InventoryBatchFefoPanel: React.FC<InventoryBatchFefoPanelProps> = (
 								}
 							}}
 							data-testid="btn-fefo-batch-dispose"
-							title="Списать все просроченные партии по FEFO"
+							title="Списать все просроченные партии"
 							leftIcon={<Trash2 size={12} />}
 						>
 							Списать всю просрочку ({stats.expiredCount})
@@ -432,7 +432,7 @@ export const InventoryBatchFefoPanel: React.FC<InventoryBatchFefoPanelProps> = (
 						type="text"
 						value={searchQuery}
 						onChange={(e) => setSearchQuery(e.target.value)}
-						placeholder="Партия, артикул, материал..."
+						placeholder="Партия, артикул, материал"
 						className="dente-search-input"
 						data-testid="fefo-search-input"
 					/>
@@ -465,7 +465,7 @@ export const InventoryBatchFefoPanel: React.FC<InventoryBatchFefoPanelProps> = (
 						rowHeightPx={56}
 						containerHeightPx={460}
 						onRowClick={(entry) => onSelectItem(entry.item)}
-						ariaLabel="Контроль партий и сроков годности FEFO"
+						ariaLabel="Контроль партий и сроков годности"
 						emptyState={
 							<DenteEmptyState
 								icon={<Package className="w-10 h-10" strokeWidth={1.5} />}

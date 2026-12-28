@@ -57,7 +57,7 @@ describe("AcceptanceWaybillsModal — React Presentation & Ergonomics", () => {
 
 		// Заголовок модального окна и бейдж FEFO
 		assert.ok(html.includes("Приходная накладная поставщика"), "Заголовок модального окна должен присутствовать");
-		assert.ok(html.includes("FEFO контроль"), "Бейдж FEFO контроля должен присутствовать");
+		assert.ok(html.includes("Контроль сроков годности"), "Бейдж контроля сроков должен присутствовать");
 
 		// Поставщики
 		assert.ok(html.includes("Стомторг"), "Стомторг должен быть в списке");
@@ -69,8 +69,8 @@ describe("AcceptanceWaybillsModal — React Presentation & Ergonomics", () => {
 		assert.ok(html.includes("Адгезивная система"), "Шаблон адгезивной системы должен присутствовать в пресетах");
 		assert.ok(html.includes("NiTi-файлы"), "Шаблон NiTi-файлов должен присутствовать в пресетах");
 
-		// FEFO индикация и партии
-		assert.ok(html.includes("FEFO"), "FEFO статус должен отображаться");
+		// Контроль сроков и партии
+		assert.ok(html.includes("контроль сроков"), "Индикация контроля сроков должна отображаться");
 		assert.ok(html.includes("COMP-") || html.includes("ART-"), "Номер партии должен отображаться");
 
 		// Мандат 8n: индикация мягкого овердрафта (дефицит -4)

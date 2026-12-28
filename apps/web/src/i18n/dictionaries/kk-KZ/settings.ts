@@ -11,7 +11,7 @@ export const kkKzSettings = {
 	rtlProtectionBadge: "Анатомиялық көрініс",
 	countryPresetLabel: "Клиника елі",
 	clinicRegionCardTitle: "Тіл, ел және валюта",
-	clinicRegionCardSubtitle: "Клиника елі, есеп айырысу валютасы, әдепкі тіл және тіс белгілеуі",
+	clinicRegionCardSubtitle: "Карталарда, шоттарда және баспа нысандарында қолданылады",
 	clinicDefaultLocaleTitle: "Клиниканың әдепкі тілі",
 	personalLanguageCardTitle: "Жеке интерфейс тілі",
 	personalLanguageCardSubtitle: "Тек сіздің тіркелгіңізге қолданылады, клиника баптауларын өзгертпейді",

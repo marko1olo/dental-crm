@@ -24,7 +24,7 @@ export const WaybillDetailsEmpty: React.FC<WaybillDetailsEmptyProps> = ({
 				}
 				description={
 					isEmpty
-						? "После оприходования накладной партии расходников поступят на склад, а списание в минус по процедурам закроется автоматически."
+						? "После приёмки накладной партии расходников поступят на склад, а списание в минус по процедурам закроется автоматически."
 						: "Нажмите на накладную слева для просмотра спецификации, печати накладной прихода или выгрузки в CSV."
 				}
 			>
@@ -37,7 +37,7 @@ export const WaybillDetailsEmpty: React.FC<WaybillDetailsEmptyProps> = ({
 						onClick={onStartCreateNew}
 						data-testid="btn-details-empty-create-wb"
 					>
-						Оприходовать накладную
+						Принять накладную
 					</DenteButton>
 				) : null}
 			</DenteEmptyState>

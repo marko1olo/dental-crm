@@ -11,7 +11,7 @@ export const esEsSettings = {
 	rtlProtectionBadge: "Vista anatómica",
 	countryPresetLabel: "País de la clínica",
 	clinicRegionCardTitle: "Idioma, país y moneda",
-	clinicRegionCardSubtitle: "País de la clínica, moneda de facturación, idioma predeterminado y notación dental",
+	clinicRegionCardSubtitle: "Se aplica en fichas, facturas y formularios impresos",
 	clinicDefaultLocaleTitle: "Idioma predeterminado de la clínica",
 	personalLanguageCardTitle: "Idioma personal de la interfaz",
 	personalLanguageCardSubtitle: "Se aplica solo a su cuenta y no cambia los valores predeterminados de la clínica",

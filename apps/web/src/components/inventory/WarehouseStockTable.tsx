@@ -30,6 +30,7 @@ import {
 	DenteVirtualTable,
 	type DenteVirtualColumn,
 } from "../ui/index.js";
+import { parseStrictFiniteNumber } from "../../utils/strictNumberParsing.js";
 import { WarehouseBatchTrackingModal } from "./WarehouseBatchTrackingModal.js";
 import { inventoryItemFromServer } from "./inventoryDataMappers.js";
 import type { InventoryItem } from "./useInventoryLogic.js";
@@ -104,6 +105,11 @@ export interface WarehouseStockTableProps {
 }
 
 export const INVENTORY_TOOLBAR_DENSITY_CLASS = "min-h-[36px] h-9";
+
+function resolveItemMinStock(item: WarehouseStockItem): number | null {
+	const parsed = parseStrictFiniteNumber(item.criticalThreshold ?? item.minStockLevel ?? item.minStock);
+	return parsed !== null && parsed >= 0 ? parsed : null;
+}
 
 const CATEGORY_OPTIONS = [
 	{ value: "all", label: "Все категории" },
@@ -193,10 +199,10 @@ export const WarehouseStockTable: React.FC<WarehouseStockTableProps> = ({
 		let totalKopecks = 0;
 		for (const it of items) {
 			const qty = Number(it.stockQuantity ?? it.currentStock ?? it.currentQty ?? 0);
-			const min = Number(it.criticalThreshold ?? it.minStockLevel ?? it.minStock ?? 5);
+			const min = resolveItemMinStock(it);
 			const costRub = Number(it.averageCostRub ?? it.unitCostRub ?? 0);
 			if (qty < 0) overdraft++;
-			else if (qty <= min) low++;
+			else if (min !== null && qty <= min) low++;
 			if (qty > 0 && Number.isFinite(costRub)) {
 				totalKopecks += Math.round(qty * rublesToKopecks(costRub));
 			}
@@ -287,21 +293,35 @@ export const WarehouseStockTable: React.FC<WarehouseStockTableProps> = ({
 			{
 				key: "qty",
 				header: "Остаток",
-				widthClass: "w-[90px]",
+				widthClass: "w-[205px]",
 				align: "right",
 				render: (item) => {
 					const qty = Number(item.stockQuantity ?? item.currentStock ?? item.currentQty ?? 0);
-					const minStock = Number(item.criticalThreshold ?? item.minStockLevel ?? item.minStock ?? 5);
+					const minStock = resolveItemMinStock(item);
 					const isOverdraft = qty < 0;
-					const isLow = qty <= minStock && qty >= 0;
+					const isLow = minStock !== null && qty <= minStock && qty > 0;
 					return (
-						<span
-							className={`font-mono font-bold tabular-nums ${
-								isOverdraft || isLow ? "text-[var(--warn-fg)]" : "text-[var(--ink)]"
-							}`}
-						>
-							{qty}
-						</span>
+						<div className="flex flex-col items-end justify-center gap-0.5 leading-tight whitespace-nowrap">
+							<span
+								className={`font-mono font-bold tabular-nums ${
+									isOverdraft || qty === 0 || isLow ? "text-[var(--warn-fg)]" : "text-[var(--ink)]"
+								}`}
+							>
+								{qty}
+							</span>
+							{isOverdraft || qty === 0 ? (
+								<span
+									data-testid={`soft-overdraft-badge-${item.id}`}
+									title="Списано в минус под операцию до внесения прихода"
+								>
+									<DenteBadge tone="warning" icon={<AlertTriangle strokeWidth={1.75} />}>
+										{qty < 0 ? `Минус (${qty})` : "Остаток 0 · можно в минус"}
+									</DenteBadge>
+								</span>
+							) : isLow ? (
+								<DenteBadge tone="warning">Мало</DenteBadge>
+							) : null}
+						</div>
 					);
 				},
 			},
@@ -322,10 +342,10 @@ export const WarehouseStockTable: React.FC<WarehouseStockTableProps> = ({
 				widthClass: "w-[95px]",
 				align: "right",
 				render: (item) => {
-					const minStock = Number(item.criticalThreshold ?? item.minStockLevel ?? item.minStock ?? 5);
+					const minStock = resolveItemMinStock(item);
 					return (
 						<span className="font-mono text-xs text-[var(--ink-muted)] tabular-nums">
-							{minStock}
+							{minStock !== null ? minStock : "—"}
 						</span>
 					);
 				},
@@ -333,32 +353,21 @@ export const WarehouseStockTable: React.FC<WarehouseStockTableProps> = ({
 			{
 				key: "costAndActions",
 				header: "Себестоимость / Действия",
-				widthClass: "w-[240px]",
-				align: "center",
+				widthClass: "w-[260px]",
+				align: "right",
 				render: (item) => {
 					const qty = Number(item.stockQuantity ?? item.currentStock ?? item.currentQty ?? 0);
-					const minStock = Number(item.criticalThreshold ?? item.minStockLevel ?? item.minStock ?? 5);
 					const isOverdraft = qty < 0;
-					const isLow = qty <= minStock && qty >= 0;
 					const unitCostKopecks = item.unitCostRub ? rublesToKopecks(Number(item.unitCostRub)) : null;
 
 					return (
-						<div className="inline-flex items-center gap-2 justify-end whitespace-nowrap">
-							<span title="Себестоимость за единицу">
+						<div className="inline-flex items-center gap-2 justify-end whitespace-nowrap w-full">
+							<span
+								className="inline-flex justify-end min-w-[78px] shrink-0"
+								title="Себестоимость за единицу"
+							>
 								<DenteMoney kopecks={unitCostKopecks} size="xs" />
 							</span>
-							{isOverdraft || qty === 0 ? (
-								<span
-									data-testid={`soft-overdraft-badge-${item.id}`}
-									title="Списано в минус под операцию до внесения прихода"
-								>
-									<DenteBadge tone="warning" icon={<AlertTriangle strokeWidth={1.75} />}>
-										{qty < 0 ? `Минус (${qty})` : "Остаток 0 (списание в минус)"}
-									</DenteBadge>
-								</span>
-							) : isLow ? (
-								<DenteBadge tone="warning">Мало</DenteBadge>
-							) : null}
 							<DenteButton
 								variant="secondary"
 								size="sm"
@@ -368,7 +377,7 @@ export const WarehouseStockTable: React.FC<WarehouseStockTableProps> = ({
 									setSelectedBatchItem(item);
 									setBatchTrackingModalOpen(true);
 								}}
-								title="Партии FEFO"
+								title="Партии по сроку"
 								data-testid={`btn-batch-tracking-${item.id}`}
 							>
 								Партии
@@ -543,7 +552,7 @@ export const WarehouseStockTable: React.FC<WarehouseStockTableProps> = ({
 							description="Добавьте первую приходную накладную или позицию материала для учёта остатков."
 							actionLabel={
 								onOpenWaybills
-									? "Оприходовать накладную"
+									? "Принять накладную"
 									: onOpenAddModal
 										? "+ Добавить позицию"
 										: undefined
@@ -562,8 +571,8 @@ export const WarehouseStockTable: React.FC<WarehouseStockTableProps> = ({
 					const qty = Number(item.stockQuantity ?? item.currentStock ?? item.currentQty ?? 0);
 					const unit = item.unit || "шт.";
 					const isOverdraft = qty < 0;
-					const minStock = Number(item.criticalThreshold ?? item.minStockLevel ?? item.minStock ?? 5);
-					const isLow = qty <= minStock && qty >= 0;
+					const minStock = resolveItemMinStock(item);
+					const isLow = minStock !== null && qty <= minStock && qty >= 0;
 					const sku = item.sku || item.barcode || item.lotNumber || "—";
 					const traffic = getExpiryTrafficLight(item.expirationDate);
 
@@ -605,7 +614,7 @@ export const WarehouseStockTable: React.FC<WarehouseStockTableProps> = ({
 									<span>
 										Остаток: <strong className="text-[var(--ink)] font-bold">{qty} {unit}</strong>
 									</span>
-									<span>Мин. запас: {minStock} {unit}</span>
+									<span>Мин. запас: {minStock !== null ? `${minStock} ${unit}` : "не задан"}</span>
 								</div>
 								<div className="flex items-center gap-1.5 shrink-0">
 									{onReceiveItem && (

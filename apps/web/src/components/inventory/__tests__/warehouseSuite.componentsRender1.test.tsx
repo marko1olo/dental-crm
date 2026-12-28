@@ -31,6 +31,38 @@ describe("Warehouse Suite: Components Rendering (Part 1)", () => {
 		assert.ok(html.includes("warehouse-stock-alerts-bar"));
 		assert.ok(html.includes("Заканчивается: 2 поз."));
 		assert.ok(html.includes("Просрочено: 1 поз."));
+
+		const zeroHtml = renderToStaticMarkup(
+			<WarehouseStockAlertsBar
+				items={[
+					{
+						id: "wh-zero-1",
+						name: "Позиция с нулевым остатком",
+						category: "Терапия",
+						stockQuantity: 0,
+						criticalThreshold: 5,
+						unitCostRub: "6800.00",
+						unit: "набор",
+						expirationDate: "2028-12-31",
+						updatedAt: "2026-10-07T12:00:00Z",
+					},
+				]}
+				referenceDate="2026-10-07"
+			/>,
+		);
+		assert.ok(zeroHtml.includes('data-testid="alert-zero-stock-badge"'));
+		assert.ok(zeroHtml.includes("Дефицит: 1 поз."));
+		assert.equal(zeroHtml.includes("Заканчивается:"), false);
+		assert.equal(zeroHtml.includes("alert-action-open-waybills"), false);
+
+		const cleanHtml = renderToStaticMarkup(
+			<WarehouseStockAlertsBar
+				items={[SAMPLE_ITEMS[0]]}
+				referenceDate="2026-10-07"
+			/>,
+		);
+		assert.ok(cleanHtml.includes("Запасы в норме: дефицита и просроченных партий нет"));
+		assert.equal(cleanHtml.includes("Всего позиций:"), false);
 	});
 
 	it("WarehouseStockTable рендерит таблицу ТМЦ и остатки", () => {

@@ -11,7 +11,7 @@ export const deDeSettings = {
 	rtlProtectionBadge: "Anatomische Ansicht",
 	countryPresetLabel: "Land der Praxis",
 	clinicRegionCardTitle: "Sprache, Land und Währung",
-	clinicRegionCardSubtitle: "Land der Praxis, Abrechnungswährung, Standardsprache und Zahnschema",
+	clinicRegionCardSubtitle: "Gilt für Karteien, Rechnungen und Druckformulare",
 	clinicDefaultLocaleTitle: "Standardsprache der Praxis",
 	personalLanguageCardTitle: "Persönliche Oberflächensprache",
 	personalLanguageCardSubtitle: "Gilt nur für Ihr Benutzerkonto und ändert keine Praxisstandards",

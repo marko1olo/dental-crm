@@ -170,6 +170,16 @@ test("Mobile Inventory HIG — MobileInventoryGroupedList renders Apple Store In
 			updatedAt: new Date().toISOString(),
 			unit: "банка",
 		},
+		{
+			id: "mat-7",
+			name: "Перчатки смотровые дефицитные",
+			category: "СИЗ",
+			stockQuantity: -2,
+			criticalThreshold: 5,
+			unitCostRub: "350",
+			updatedAt: new Date().toISOString(),
+			unit: "упак",
+		},
 	];
 
 	const markup = renderToStaticMarkup(
@@ -236,19 +246,41 @@ test("Mobile Inventory HIG — MobileInventoryGroupedList renders Apple Store In
 	// 5. Critical Stock Badges
 	assert.ok(
 		markup.includes("critical-warning"),
-		"Must render critical-warning badge for low stock item (Септанест: 3 шт)",
+		"Must render critical-warning badge for low/zero stock items",
 	);
 	assert.ok(
 		markup.includes("Заканчивается: осталось 3 карпул"),
 		"Must display 'Заканчивается: осталось 3 карпул'",
 	);
 	assert.ok(
-		markup.includes("critical-deficit"),
-		"Must render critical-deficit badge for 0 stock item",
+		markup.includes('mobile-inventory-badge critical-warning" data-testid="badge-critical-deficit"'),
+		"Zero stock badge must use amber critical-warning tone matching desktop",
 	);
 	assert.ok(
-		markup.includes("Закончился: 0 упак (в минус)"),
-		"Must display 'Закончился: 0 упак (в минус)'",
+		markup.includes("Остаток 0 · можно в минус"),
+		"Zero stock badge must display unified copy matching desktop without parens",
+	);
+	const mat4Start = markup.indexOf('data-testid="mobile-inventory-item-mat-4"');
+	const mat5Start = markup.indexOf('data-testid="mobile-inventory-item-mat-5"');
+	const mat4Slice = markup.slice(mat4Start, mat5Start);
+	assert.ok(
+		mat4Slice.includes('mobile-inventory-stock-strip low-stock'),
+		"Zero stock mobile card left strip must be amber (low-stock), not red (critical)",
+	);
+	assert.equal(
+		mat4Slice.includes('mobile-inventory-stock-strip critical'),
+		false,
+		"Zero stock mobile card must not use red critical strip",
+	);
+	const mat7Start = markup.indexOf('data-testid="mobile-inventory-item-mat-7"');
+	const mat7Slice = markup.slice(mat7Start);
+	assert.ok(
+		mat7Slice.includes('mobile-inventory-stock-strip negative'),
+		"Negative stock (<0) mobile card left strip must remain red (negative)",
+	);
+	assert.ok(
+		markup.includes('mobile-inventory-badge critical-deficit" data-testid="badge-negative-deficit"'),
+		"Negative stock (<0) badge must use red critical-deficit tone",
 	);
 	assert.equal(/овердрафт/i.test(markup), false, "Must not leak 'овердрафт' jargon in visible UI");
 

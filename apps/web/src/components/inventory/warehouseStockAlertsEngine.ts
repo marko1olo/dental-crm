@@ -14,6 +14,7 @@ export interface WarehouseStockAlertsBarProps {
 
 export interface WarehouseStockAlertMetrics {
 	readonly lowStockCount: number;
+	readonly zeroStockCount: number;
 	readonly overdraftCount: number;
 	readonly expiredCount: number;
 	readonly expiringSoonCount: number;
@@ -33,6 +34,7 @@ export function calculateWarehouseStockAlertMetrics(
 	referenceDate?: string | Date | undefined,
 ): WarehouseStockAlertMetrics {
 	let lowStockCount = 0;
+	let zeroStockCount = 0;
 	let overdraftCount = 0;
 	let expiredCount = 0;
 	let expiringSoonCount = 0;
@@ -56,6 +58,8 @@ export function calculateWarehouseStockAlertMetrics(
 			}
 		} else if (qty < 0) {
 			overdraftCount++;
+		} else if (qty === 0) {
+			zeroStockCount++;
 		} else if (qty <= threshold) {
 			lowStockCount++;
 		}
@@ -72,11 +76,13 @@ export function calculateWarehouseStockAlertMetrics(
 
 	return {
 		lowStockCount,
+		zeroStockCount,
 		overdraftCount,
 		expiredCount,
 		expiringSoonCount,
 		hasAlerts:
 			lowStockCount > 0 ||
+			zeroStockCount > 0 ||
 			overdraftCount > 0 ||
 			expiredCount > 0 ||
 			expiringSoonCount > 0,

@@ -32,7 +32,7 @@ export const WarehouseStockAlertsBar: React.FC<
 	if (!metrics.hasAlerts) {
 		return (
 			<div
-				className={`warehouse-stock-alerts-bar px-3 py-2 rounded-xl bg-teal-500/10 border border-teal-500/20 text-teal-900 dark:text-teal-200 flex items-center justify-between text-xs gap-2 ${className}`}
+				className={`warehouse-stock-alerts-bar px-3 py-2 rounded-xl bg-teal-500/10 border border-teal-500/20 text-teal-900 dark:text-teal-200 flex items-center text-xs gap-2 ${className}`}
 				data-testid="warehouse-alerts-bar-clean"
 			>
 				<div className="flex items-center gap-2 min-w-0">
@@ -41,13 +41,9 @@ export const WarehouseStockAlertsBar: React.FC<
 						className="text-teal-600 dark:text-teal-400 shrink-0"
 					/>
 					<span className="font-semibold truncate">
-						Складской баланс в норме: нет дефицита и просроченных серий (FEFO
-						контроль активен).
+						Запасы в норме: дефицита и просроченных партий нет
 					</span>
 				</div>
-				<span className="text-[11px] text-teal-700 dark:text-teal-300 shrink-0">
-					Всего позиций: {items.length}
-				</span>
 			</div>
 		);
 	}
@@ -59,11 +55,13 @@ export const WarehouseStockAlertsBar: React.FC<
 			aria-label="Оперативные складские предупреждения"
 		>
 			<WarehouseStockAlertBadges metrics={metrics} />
-			<WarehouseStockAlertsActions
-				onOpenWaybills={onOpenWaybills}
-				onOpenBatchTracking={onOpenBatchTracking}
-				onOpenInventoryAudit={onOpenInventoryAudit}
-			/>
+			{(onOpenWaybills || onOpenBatchTracking || onOpenInventoryAudit) ? (
+				<WarehouseStockAlertsActions
+					onOpenWaybills={onOpenWaybills}
+					onOpenBatchTracking={onOpenBatchTracking}
+					onOpenInventoryAudit={onOpenInventoryAudit}
+				/>
+			) : null}
 		</section>
 	);
 };

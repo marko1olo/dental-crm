@@ -53,7 +53,7 @@ export const MobileInventoryHeaderBar: React.FC<MobileInventoryHeaderBarProps> =
 						value={searchQuery}
 						onChange={(e) => onSearchChange(e.target.value)}
 						onClear={onClearSearch}
-						placeholder="Поиск материала…"
+						placeholder="Поиск материала"
 						aria-label="Поиск по складу"
 						data-testid="mobile-inventory-search-input"
 					/>

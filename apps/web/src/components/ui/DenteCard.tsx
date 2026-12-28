@@ -82,11 +82,11 @@ export const DenteCard: React.FC<DenteCardProps> = ({
 								{icon}
 							</span>
 						) : null}
-						<div className="min-w-0 flex-1">
+						<div className="min-w-0 flex-1 text-start">
 							{title !== undefined || badge !== undefined ? (
-								<div className="flex flex-wrap items-center gap-2 min-w-0">
+								<div className="flex flex-wrap items-center gap-2 min-w-0 w-full">
 									{title !== undefined ? (
-										<h2 className="m-0 text-sm sm:text-base font-semibold leading-snug text-[var(--ink)] break-words">
+										<h2 className="m-0 text-sm sm:text-base font-semibold leading-snug text-[var(--ink)] text-start break-words">
 											{title}
 										</h2>
 									) : null}
@@ -96,7 +96,7 @@ export const DenteCard: React.FC<DenteCardProps> = ({
 								</div>
 							) : null}
 							{subtitle !== undefined ? (
-								<p className="m-0 mt-0.5 text-xs leading-relaxed text-[var(--ink-muted)] break-words">
+								<p className="m-0 mt-0.5 w-full text-xs leading-relaxed text-[var(--ink-muted)] text-start break-words">
 									{subtitle}
 								</p>
 							) : null}

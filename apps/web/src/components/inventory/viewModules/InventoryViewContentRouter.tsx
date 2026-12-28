@@ -51,7 +51,6 @@ export const InventoryViewContentRouter: React.FC<InventoryViewContentRouterProp
 		openEditModal, openAddModal, setAdjustingItem, setAdjustType, setAdjustAmount,
 		handleDeleteItem, setIsAcceptanceWaybillsOpen, setIsWarehouseManagerOpen,
 		setIsInventoryAuditOpen, setIsClinicalWriteoffOpen, handleQuickWriteoffCarpules,
-		onOpenBatchTracking,
 	} = props;
 
 	const itemsById = useMemo(
@@ -99,11 +98,7 @@ export const InventoryViewContentRouter: React.FC<InventoryViewContentRouterProp
 	if (stockViewMode === "fefo") {
 		return (
 			<div className="flex flex-col gap-2 flex-1 min-h-0 overflow-hidden">
-				<WarehouseStockAlertsBar
-					items={items}
-					onOpenWaybills={() => setIsAcceptanceWaybillsOpen(true)}
-					onOpenInventoryAudit={() => setIsInventoryAuditOpen(true)}
-				/>
+				<WarehouseStockAlertsBar items={items} />
 				<InventoryBatchFefoPanel
 					items={items} isLoading={isLoading} organizationId={organizationId}
 					onDeductItem={(item, qty) => { setAdjustingItem(item); setAdjustType("out"); setAdjustAmount(String(qty)); }}
@@ -120,12 +115,7 @@ export const InventoryViewContentRouter: React.FC<InventoryViewContentRouterProp
 	}
 	return (
 		<div className="flex flex-col gap-2 flex-1 min-h-0 overflow-hidden">
-			<WarehouseStockAlertsBar
-				items={items}
-				onOpenWaybills={() => setIsAcceptanceWaybillsOpen(true)}
-				onOpenBatchTracking={onOpenBatchTracking}
-				onOpenInventoryAudit={() => setIsInventoryAuditOpen(true)}
-			/>
+			<WarehouseStockAlertsBar items={items} />
 			<InventoryStockTable
 				items={categoryFilteredItems ?? inventorySlice.visibleItems} isLoading={isLoading} organizationId={organizationId}
 				searchQuery={searchQuery} loadError={loadError}

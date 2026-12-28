@@ -1,5 +1,6 @@
 import React, {
 	createContext,
+	useCallback,
 	useContext,
 	useEffect,
 	useMemo,
@@ -204,6 +205,16 @@ export const ClinicLocaleProvider: React.FC<ClinicLocaleProviderProps> = ({
 		}
 	}, [activeStore, snapshot.staffUiLocale, snapshot.patientPreferredLocale]);
 
+	const boundT = useCallback<ClinicI18nStore["t"]>(
+		(key, params, overrideLocale) => activeStore.t(key, params, overrideLocale),
+		[activeStore, snapshot.staffUiLocale, snapshot.version],
+	);
+
+	const boundTPatient = useCallback<ClinicI18nStore["tPatient"]>(
+		(key, params) => activeStore.tPatient(key, params),
+		[activeStore, snapshot.patientPreferredLocale, snapshot.version],
+	);
+
 	const value = useMemo<ClinicLocaleContextValue>(
 		() => ({
 			...snapshot,
@@ -220,8 +231,8 @@ export const ClinicLocaleProvider: React.FC<ClinicLocaleProviderProps> = ({
 			setNameOrderStyle: activeStore.setNameOrderStyle,
 			applyCountryCompliancePreset: activeStore.applyCountryCompliancePreset,
 			isLocaleLoaded: activeStore.isLocaleLoaded,
-			t: activeStore.t,
-			tPatient: activeStore.tPatient,
+			t: boundT,
+			tPatient: boundTPatient,
 			formatMoney: activeStore.formatMoney,
 			formatDate: activeStore.formatDate,
 			formatTime: activeStore.formatTime,
@@ -232,7 +243,7 @@ export const ClinicLocaleProvider: React.FC<ClinicLocaleProviderProps> = ({
 			parseTooth: activeStore.parseTooth,
 			getWeekStartDay: activeStore.getWeekStartDay,
 		}),
-		[snapshot, activeStore],
+		[snapshot, activeStore, boundT, boundTPatient],
 	);
 
 	return (
@@ -248,6 +259,14 @@ export function useClinicLocale(): ClinicLocaleContextValue {
 		defaultClinicI18nStore.subscribe,
 		defaultClinicI18nStore.getSnapshot,
 		defaultClinicI18nStore.getSnapshot,
+	);
+	const fallbackT = useCallback<ClinicI18nStore["t"]>(
+		(key, params, overrideLocale) => defaultClinicI18nStore.t(key, params, overrideLocale),
+		[fallbackSnapshot.staffUiLocale, fallbackSnapshot.version],
+	);
+	const fallbackTPatient = useCallback<ClinicI18nStore["tPatient"]>(
+		(key, params) => defaultClinicI18nStore.tPatient(key, params),
+		[fallbackSnapshot.patientPreferredLocale, fallbackSnapshot.version],
 	);
 	return useMemo(() => {
 		if (ctx) return ctx;
@@ -266,8 +285,8 @@ export function useClinicLocale(): ClinicLocaleContextValue {
 			setNameOrderStyle: defaultClinicI18nStore.setNameOrderStyle,
 			applyCountryCompliancePreset: defaultClinicI18nStore.applyCountryCompliancePreset,
 			isLocaleLoaded: defaultClinicI18nStore.isLocaleLoaded,
-			t: defaultClinicI18nStore.t,
-			tPatient: defaultClinicI18nStore.tPatient,
+			t: fallbackT,
+			tPatient: fallbackTPatient,
 			formatMoney: defaultClinicI18nStore.formatMoney,
 			formatDate: defaultClinicI18nStore.formatDate,
 			formatTime: defaultClinicI18nStore.formatTime,
@@ -278,7 +297,7 @@ export function useClinicLocale(): ClinicLocaleContextValue {
 			parseTooth: defaultClinicI18nStore.parseTooth,
 			getWeekStartDay: defaultClinicI18nStore.getWeekStartDay,
 		};
-	}, [ctx, fallbackSnapshot]);
+	}, [ctx, fallbackSnapshot, fallbackT, fallbackTPatient]);
 }
 
 export function useTranslation(_namespace?: I18nNamespace): {

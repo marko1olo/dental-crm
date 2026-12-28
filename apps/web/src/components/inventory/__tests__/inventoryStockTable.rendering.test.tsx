@@ -69,8 +69,7 @@ describe("FEFO Smart Anesthesia & Expiry Traffic Light: Table Rendering", () => 
 			"Green badge text must be present",
 		);
 		assert.ok(
-			html.includes("Истекает скоро — первоочередной отпуск") ||
-				html.includes("Истекает скоро (FEFO)"),
+			html.includes("Истекает скоро"),
 			"Amber badge text must be present",
 		);
 		assert.ok(html.includes("Просрочено — отпуск заблокирован"), "Red badge text must be present");
@@ -89,22 +88,63 @@ describe("FEFO Smart Anesthesia & Expiry Traffic Light: Table Rendering", () => 
 		);
 	});
 
-	it("displays soft overdraft badge and allows deduction without error (Mandate 8n)", () => {
+	it("displays soft overdraft badge inside qty column without pushing price column and allows deduction (Mandate 8n)", () => {
 		const html = renderToString(<InventoryStockTable items={testItems} />);
+		const plain = html.replace(/<!--.*?-->/g, "");
 
+		const badgeMarker = 'data-testid="soft-overdraft-badge-item-overdraft"';
 		assert.ok(
-			html.includes('data-testid="soft-overdraft-badge-item-overdraft"'),
+			plain.includes(badgeMarker),
 			"Must display soft overdraft badge for zero stock item",
 		);
 		assert.ok(
-			html.includes("Остаток 0 (списание в минус)"),
-			"Must display non-blocking deficit label",
+			plain.includes("Остаток 0 · можно в минус"),
+			"Must display unified non-blocking deficit label without parens",
 		);
-		assert.equal(/овердрафт/i.test(html), false, "Must not leak 'овердрафт' jargon in visible UI");
+		assert.equal(/овердрафт/i.test(plain), false, "Must not leak 'овердрафт' jargon in visible UI");
+		assert.equal(plain.includes("Остаток 0 (списание в минус)"), false, "Old parenthesized text must be replaced");
+
+		const rowStart = plain.indexOf('data-testid="stock-row-item-overdraft"');
+		const badgeIdx = plain.indexOf(badgeMarker, rowStart);
+		const priceIdx = plain.indexOf('title="Себестоимость за единицу"', rowStart);
+		assert.ok(rowStart >= 0 && badgeIdx > rowStart && priceIdx > badgeIdx, "Zero-stock badge must sit inside qty cell BEFORE price/actions cell");
+
 		assert.ok(
-			html.includes("Списать (с дефицитом)") ||
-				html.includes("Списать (Овердрафт)"),
+			plain.includes("Списать (с дефицитом)") ||
+				plain.includes("Списать (Овердрафт)"),
 			"Deduction button must allow deficit deduction",
 		);
+	});
+
+	it("never invents phantom minStock 5 when criticalThreshold is missing or corrupted", () => {
+		const html = renderToString(
+			<InventoryStockTable
+				items={[
+					{
+						id: "item-no-threshold",
+						name: "Цемент тестовый без порога",
+						stockQuantity: 3,
+						unit: "г",
+						sku: "CEM-1",
+						unitCostRub: "100.00",
+					},
+					{
+						id: "item-zero-threshold",
+						name: "Бонд тестовый с порогом 0",
+						stockQuantity: 3,
+						criticalThreshold: 0,
+						unit: "фл.",
+						sku: "BND-0",
+						unitCostRub: "200.00",
+					},
+				]}
+			/>,
+		);
+		const plain = html.replace(/<!--.*?-->/g, "");
+		assert.ok(plain.includes("Мало на складе</span><span class=\"text-xl font-bold tabular-nums text-[var(--ink-muted)]\">0 поз."));
+		assert.equal(plain.includes("Мало на складе</span><span class=\"text-xl font-bold tabular-nums text-[var(--warn-fg)]\">1 поз."), false);
+		assert.ok(plain.includes("не задан"), "Mobile card must show 'не задан' instead of phantom 5");
+		assert.equal(plain.includes("Мин. запас: 5 г"), false);
+		assert.equal(plain.includes(">Мало<"), false);
 	});
 });

@@ -408,7 +408,13 @@ export const BranchesCrudCard: React.FC<BranchesCrudCardProps> = ({
 								<div className="flex flex-wrap items-center justify-between gap-2 text-xs text-[var(--ink-muted)]">
 									<span className="inline-flex items-center gap-1.5 min-w-0 break-words">
 										<Phone className="w-3.5 h-3.5 shrink-0" />
-										{branch.phone?.trim() || "Телефон не указан"}
+										{branch.phone?.trim() ? (
+											<span dir="ltr" className="tabular-nums [unicode-bidi:isolate]">
+												{branch.phone.trim()}
+											</span>
+										) : (
+											"Телефон не указан"
+										)}
 									</span>
 									<span
 										className="shrink-0"

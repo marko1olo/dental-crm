@@ -130,6 +130,7 @@ export const ProfileLanguageSettingsCard: React.FC = () => {
 						</span>
 						<DenteSegmented
 							size="sm"
+							className="w-fit max-w-full"
 							ariaLabel={t("settings.personalToothNotationTitle")}
 							value={toothNotation}
 							onChange={handleSelectNotation}

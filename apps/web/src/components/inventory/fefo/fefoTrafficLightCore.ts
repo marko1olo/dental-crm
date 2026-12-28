@@ -84,7 +84,7 @@ export function getExpiryTrafficLight(
 		return {
 			status: "warning_soon", color: "amber", daysLeft, isBlocked: false,
 			labelRu: `Истекает через ${daysLeft} дн. (${readable}) — первоочередной отпуск`,
-			badgeTextRu: "Истекает скоро (FEFO)",
+			badgeTextRu: "Истекает скоро",
 			className: "text-amber-700 dark:text-amber-300 bg-amber-500/15 border-amber-500/40",
 		};
 	}
@@ -197,23 +197,23 @@ export function getFefoTrafficLight(
 			status: "red", daysLeft, label: `Годен до ${readable} — ${daysLabel(daysLeft)}`, badgeText: "Критический срок (≤30 дн)",
 			className: "inventory-expiry-expired", dotColor: "#ef4444",
 			bgClass: "bg-rose-500/10 dark:bg-rose-950/40", textClass: "text-rose-700 dark:text-rose-300",
-			borderClass: "border-rose-500/30", tooltip: `Критический остаточный срок (${daysLabel(daysLeft)}) — приоритетная утилизация или отпуск по FEFO`,
+			borderClass: "border-rose-500/30", tooltip: `Критический остаточный срок (${daysLabel(daysLeft)}) — приоритетная утилизация или отпуск в первую очередь`,
 		};
 	}
 
 	if (daysLeft <= yellowThreshold) {
 		return {
-			status: "yellow", daysLeft, label: `Годен до ${readable} — ${daysLabel(daysLeft)}`, badgeText: "FEFO приоритет",
+			status: "yellow", daysLeft, label: `Годен до ${readable} — ${daysLabel(daysLeft)}`, badgeText: "Ближайший срок",
 			className: "inventory-expiry-soon", dotColor: "#f59e0b",
 			bgClass: "bg-amber-500/10 dark:bg-amber-950/40", textClass: "text-amber-800 dark:text-amber-300",
-			borderClass: "border-amber-500/30", tooltip: `Истекает скоро (${daysLabel(daysLeft)}) — приоритет списания по регламенту FEFO (расходовать в первую очередь)`,
+			borderClass: "border-amber-500/30", tooltip: `Истекает скоро (${daysLabel(daysLeft)}) — расходовать в первую очередь`,
 		};
 	}
 
 	return {
-		status: "green", daysLeft, label: `Годен до ${readable}`, badgeText: "FEFO норма",
+		status: "green", daysLeft, label: `Годен до ${readable}`, badgeText: "Срок в норме",
 		className: "", dotColor: "#10b981", bgClass: "bg-emerald-500/10 dark:bg-emerald-950/40",
 		textClass: "text-emerald-700 dark:text-emerald-300", borderClass: "border-emerald-500/30",
-		tooltip: `Срок годности в норме (осталось ${daysLeft} дн., FEFO OK)`,
+		tooltip: `Срок годности в норме (осталось ${daysLeft} дн.)`,
 	};
 }

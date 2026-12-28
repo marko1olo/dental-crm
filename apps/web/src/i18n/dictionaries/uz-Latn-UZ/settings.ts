@@ -11,7 +11,7 @@ export const uzLatnUzSettings = {
 	rtlProtectionBadge: "Anatomik koʻrinish",
 	countryPresetLabel: "Klinika mamlakati",
 	clinicRegionCardTitle: "Til, mamlakat va valyuta",
-	clinicRegionCardSubtitle: "Klinika mamlakati, hisob-kitob valyutasi, asosiy til va tish raqamlash tizimi",
+	clinicRegionCardSubtitle: "Kartalar, hisob-fakturalar va bosma shakllarda qoʻllanadi",
 	clinicDefaultLocaleTitle: "Klinikaning asosiy tili",
 	personalLanguageCardTitle: "Shaxsiy interfeys tili",
 	personalLanguageCardSubtitle: "Faqat sizning hisobingizga tatbiq etiladi va klinika sozlamalarini oʻzgartirmaydi",

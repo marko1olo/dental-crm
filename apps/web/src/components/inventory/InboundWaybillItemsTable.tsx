@@ -74,7 +74,7 @@ export const InboundWaybillItemsTable: React.FC<InboundWaybillItemsTableProps> =
 	return (
 		<div className="border border-[var(--line)] rounded-xl overflow-hidden bg-[var(--paper)]">
 			<div className="p-3 bg-[var(--paper-soft)] border-b border-[var(--line)] flex items-center justify-between text-xs font-semibold">
-				<span className="text-[var(--ink)]">Товары из каталога склада ({lines.length}) · FEFO контроль</span>
+				<span className="text-[var(--ink)]">Товары из каталога склада ({lines.length}) · контроль сроков</span>
 				<DenteButton
 					variant="secondary"
 					size="sm"
@@ -126,7 +126,7 @@ export const InboundWaybillItemsTable: React.FC<InboundWaybillItemsTableProps> =
 									</span>
 								)}
 								<div className="text-xs text-[var(--ink-muted)] mt-0.5 font-mono">
-									Партия FEFO: {line.lotNumber || "Не указана"} | Годен до: {line.expirationDate || "Не указан"}
+									Партия: {line.lotNumber || "Не указана"} | Годен до: {line.expirationDate || "Не указан"}
 								</div>
 							</div>
 							<div className="flex items-center gap-2">

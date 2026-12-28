@@ -9,6 +9,8 @@ import {
 } from "../../../../../scripts/check-i18n.mjs";
 import { getLocaleDirection, isRtlLocale } from "@dental/shared/intl";
 import {
+	buildToothNotationSegmentedOptions,
+	buildUiLocaleSelectOptions,
 	ClinicalLtrBoundary,
 	ClinicLocaleProvider,
 	ClinicLocaleSwitcherPanel,
@@ -21,6 +23,8 @@ import {
 	resolveSupportedUiLocale,
 	SUPPORTED_UI_LOCALES,
 } from "../index";
+import { arAeSettings } from "../dictionaries/ar-AE/settings";
+import { formatFriendlyTimeZoneLabel } from "../../features/settings-onboarding/sections/clinic/ClinicLocalizationSettingsCard";
 
 test("Lazy dictionary loaders fetch isolated locale chunks on demand without static bundling", async () => {
 	const store = createI18nStore({
@@ -343,5 +347,54 @@ test("check-i18n CI gate passes on real dictionaries and catches missing key, pl
 			(e: { code: string; locale: string; key: string }) =>
 				e.code === "FORBIDDEN_CLINICAL_COPY" && e.key === "nav.portal",
 		),
+	);
+});
+
+test("RTL Bidi isolates preserve tooth ranges, Arabic GMT offset sign, and native language labels", () => {
+	// 1. Tooth ranges in ar-AE settings must isolate parenthesized Latin/digit ranges in LRI..PDI
+	assert.equal(arAeSettings.notationShortFdi, "دولي \u2066(11–48)\u2069");
+	assert.equal(arAeSettings.notationShortUniversal, "أمريكي \u2066(1–32)\u2069");
+	assert.equal(arAeSettings.notationShortPalmer, "بالمر \u2066(UR1–LL8)\u2069");
+
+	// 2. Timezone label in ar-AE must isolate strictly the signed numeric offset, NOT the Arabic word
+	const arMoscowTz = formatFriendlyTimeZoneLabel("Europe/Moscow", "ar-AE");
+	assert.ok(
+		arMoscowTz.includes("غرينتش \u2066+3\u2069"),
+		`Expected isolated signed offset after Arabic word, got: ${JSON.stringify(arMoscowTz)}`,
+	);
+	assert.equal(
+		arMoscowTz.includes("\u2066غرينتش"),
+		false,
+		"Must not wrap Arabic word together with +3 in a single LTR isolate",
+	);
+	const ruMoscowTz = formatFriendlyTimeZoneLabel("Europe/Moscow", "ru-RU");
+	assert.ok(
+		ruMoscowTz.includes("\u2066UTC+3\u2069"),
+		`Expected LTR UTC+3 isolate in ru-RU, got: ${JSON.stringify(ruMoscowTz)}`,
+	);
+	const arNyTz = formatFriendlyTimeZoneLabel("America/New_York", "ar-AE");
+	assert.ok(
+		arNyTz.includes("غرينتش \u2066-4\u2069"),
+		`Expected isolated negative offset in ar-AE, got: ${JSON.stringify(arNyTz)}`,
+	);
+
+	// 3. Language selector must isolate full LTR native label + code together (not just code)
+	const localeOptions = buildUiLocaleSelectOptions();
+	const ruOpt = localeOptions.find((opt) => opt.value === "ru-RU");
+	const enOpt = localeOptions.find((opt) => opt.value === "en-US");
+	const arOpt = localeOptions.find((opt) => opt.value === "ar-AE");
+	assert.equal(ruOpt?.label, "\u2066Русский (RU)\u2069");
+	assert.equal(enOpt?.label, "\u2066English (EN)\u2069");
+	assert.equal(arOpt?.label, "\u2067العربية \u2066(AR)\u2069\u2069");
+
+	// 4. Tooth notation segmented shortLabels must show full ranges (never truncated 'UR1') with LTR isolate
+	const notationOpts = buildToothNotationSegmentedOptions((key) => key, "test-notation");
+	assert.deepEqual(
+		notationOpts.map((o) => ({ value: o.value, shortLabel: o.shortLabel })),
+		[
+			{ value: "fdi", shortLabel: "\u206611–48\u2069" },
+			{ value: "universal", shortLabel: "\u20661–32\u2069" },
+			{ value: "palmer", shortLabel: "\u2066UR1–LL8\u2069" },
+		],
 	);
 });

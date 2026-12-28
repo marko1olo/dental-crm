@@ -18,10 +18,7 @@ describe("FEFO Smart Anesthesia & Expiry Traffic Light: Expiry Date Logic", () =
 		assert.equal(result.status, "warning_soon");
 		assert.equal(result.color, "amber");
 		assert.equal(result.isBlocked, false);
-		assert.ok(
-			result.badgeTextRu === "Истекает скоро — первоочередной отпуск" ||
-				result.badgeTextRu === "Истекает скоро (FEFO)",
-		);
+		assert.equal(result.badgeTextRu, "Истекает скоро");
 		assert.ok(result.labelRu.includes("16 дн."));
 	});
 

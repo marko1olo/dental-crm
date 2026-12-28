@@ -49,7 +49,7 @@ export const WarehouseBatchTrackingModal: React.FC<
 				<div className="flex items-center gap-2 text-xs text-[var(--ink-muted)] w-full">
 					<ShieldAlert className="w-4 h-4 text-[var(--primary)] shrink-0" strokeWidth={1.75} />
 					<span>
-						Правило FEFO: при отпуске материалов система предлагает партию с ближайшим сроком.
+						Партии по сроку: при отпуске материалов система предлагает партию с ближайшим сроком.
 					</span>
 				</div>
 			}

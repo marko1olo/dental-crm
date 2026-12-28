@@ -25,23 +25,23 @@ describe("Wave 310: Inventory & FEFO Autonomy (Mandates 8e, 8n, 8v)", () => {
 	const refDate = new Date("2026-09-24T00:00:00Z");
 
 	describe("1. Автоматический FEFO-светофор срока годности (getFefoTrafficLight)", () => {
-		it("зеленый статус (green / FEFO норма) для свежих партий со сроком > 30 дней", () => {
+		it("зеленый статус (green / Срок в норме) для свежих партий со сроком > 30 дней", () => {
 			const fefo = getFefoTrafficLight("2027-06", refDate);
 			assert.equal(fefo.status, "green");
-			assert.equal(fefo.badgeText, "FEFO норма");
+			assert.equal(fefo.badgeText, "Срок в норме");
 			assert.equal(fefo.dotColor, "#10b981");
 			assert.ok(fefo.daysLeft > 30);
-			assert.ok(fefo.tooltip.includes("FEFO OK"));
+			assert.ok(fefo.tooltip.includes("Срок годности в норме"));
 		});
 
-		it("желтый статус (yellow / FEFO приоритет) для партий с истекающим сроком (1..30 дней)", () => {
+		it("желтый статус (yellow / Ближайший срок) для партий с истекающим сроком (1..30 дней)", () => {
 			const fefo = getFefoTrafficLight("2026-10-15", refDate);
 			assert.equal(fefo.status, "yellow");
-			assert.equal(fefo.badgeText, "FEFO приоритет");
+			assert.equal(fefo.badgeText, "Ближайший срок");
 			assert.equal(fefo.dotColor, "#f59e0b");
 			assert.equal(fefo.daysLeft, 21);
 			assert.equal(fefo.className, "inventory-expiry-soon");
-			assert.ok(fefo.tooltip.includes("приоритет списания по регламенту FEFO"));
+			assert.ok(fefo.tooltip.includes("расходовать в первую очередь"));
 		});
 
 		it("красный статус (red / Просрочен) для просроченных партий (daysLeft < 0)", () => {

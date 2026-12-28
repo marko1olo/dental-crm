@@ -11,7 +11,7 @@ export const enUsSettings = {
 	rtlProtectionBadge: "Anatomical view",
 	countryPresetLabel: "Clinic country",
 	clinicRegionCardTitle: "Language, country, and currency",
-	clinicRegionCardSubtitle: "Clinic country, billing currency, default language, and tooth numbering",
+	clinicRegionCardSubtitle: "Applies to charts, invoices, and printed forms",
 	clinicDefaultLocaleTitle: "Default clinic language",
 	personalLanguageCardTitle: "Personal interface language",
 	personalLanguageCardSubtitle: "Applies only to your account and does not change clinic defaults",

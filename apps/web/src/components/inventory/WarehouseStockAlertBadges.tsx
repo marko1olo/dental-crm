@@ -13,7 +13,7 @@ export const WarehouseStockAlertBadges: React.FC<
 		{metrics.overdraftCount > 0 && (
 			<div
 				className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg text-xs font-semibold bg-amber-500/15 border border-amber-500/30 text-amber-900 dark:text-amber-200 shrink-0"
-				title="Недостаточно остатков на складе — списание прошло в минус, работу врача можно продолжать. Оприходуйте накладную, чтобы закрыть минус."
+				title="Недостаточно остатков на складе — списание прошло в минус, работу врача можно продолжать. Примите накладную, чтобы закрыть минус."
 				data-testid="alert-overdraft-badge"
 			>
 				<ShieldAlert
@@ -23,6 +23,19 @@ export const WarehouseStockAlertBadges: React.FC<
 				<span>
 					Ожидается поставка (дефицит: {metrics.overdraftCount} поз.)
 				</span>
+			</div>
+		)}
+		{metrics.zeroStockCount > 0 && (
+			<div
+				className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg text-xs font-semibold bg-amber-500/15 border border-amber-500/30 text-amber-900 dark:text-amber-200 shrink-0"
+				title="Остаток на нуле — списание пройдёт в минус, приём не блокируется. Примите накладную, чтобы пополнить запас."
+				data-testid="alert-zero-stock-badge"
+			>
+				<AlertTriangle
+					size={15}
+					className="text-amber-600 dark:text-amber-400 shrink-0"
+				/>
+				<span>Дефицит: {metrics.zeroStockCount} поз.</span>
 			</div>
 		)}
 		{metrics.lowStockCount > 0 && (
@@ -45,7 +58,7 @@ export const WarehouseStockAlertBadges: React.FC<
 						? "bg-rose-500/15 border-rose-500/30 text-rose-900 dark:text-rose-200"
 						: "bg-amber-500/15 border-amber-500/30 text-amber-900 dark:text-amber-200"
 				}`}
-				title="Контроль сроков годности FEFO"
+				title="Контроль сроков годности"
 				data-testid="alert-fefo-expiry-badge"
 			>
 				<Clock

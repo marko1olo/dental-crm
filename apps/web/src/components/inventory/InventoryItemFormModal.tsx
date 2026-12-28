@@ -135,7 +135,7 @@ export const InventoryItemFormModal: React.FC<InventoryItemFormModalProps> = ({
 					<DenteDateInput
 						id="inv-item-exp"
 						mode="date"
-						label="Срок годности (FEFO)"
+						label="Срок годности"
 						value={formData.expirationDate}
 						onChange={(value) => setFormData({ ...formData, expirationDate: value })}
 						data-testid="inv-item-exp-input"

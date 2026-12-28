@@ -19,7 +19,7 @@ export const WarehouseStockAlertsActions: React.FC<
 				leftIcon={<Truck strokeWidth={1.75} />}
 				onClick={onOpenWaybills}
 				data-testid="alert-action-open-waybills"
-				title="Оприходовать накладную поставщика и закрыть дефицит"
+				title="Принять накладную поставщика и закрыть дефицит"
 			>
 				Приход накладной
 			</DenteButton>
@@ -31,9 +31,9 @@ export const WarehouseStockAlertsActions: React.FC<
 				leftIcon={<Layers strokeWidth={1.75} />}
 				onClick={onOpenBatchTracking}
 				data-testid="alert-action-open-batches"
-				title="Партионный учёт и контроль сроков годности FEFO"
+				title="Партии по сроку и контроль сроков годности"
 			>
-				Партии FEFO
+				Партии по сроку
 			</DenteButton>
 		)}
 		{onOpenInventoryAudit && (
