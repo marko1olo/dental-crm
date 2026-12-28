@@ -59,6 +59,9 @@ export const clinicSettingsV2 = pgTable(
 			t.organizationId,
 			t.settingKey,
 		),
+		updatedByUserIdIdx: index("clinic_settings_v2_updated_by_user_id_idx").on(
+			t.updatedByUserId,
+		),
 		scopeTypeCheck: check(
 			"chk_clinic_settings_v2_scope_type",
 			sql`${t.scopeType} IN ('org', 'branch', 'workstation', 'user')`,
@@ -266,5 +269,11 @@ export const userOnboardingProgress = pgTable(
 			t.organizationId,
 			t.userId,
 		),
+		userIdIdx: index("user_onboarding_progress_user_id_idx").on(t.userId),
+		trainingSandboxPatientIdIdx: index(
+			"user_onboarding_progress_training_sandbox_patient_id_idx",
+		)
+			.on(t.trainingSandboxPatientId)
+			.where(sql`${t.trainingSandboxPatientId} IS NOT NULL`),
 	}),
 );

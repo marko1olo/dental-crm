@@ -76,5 +76,8 @@ export const mdlpOutboxTable = pgTable(
 			table.status,
 			table.nextRetryAt,
 		),
+		registrarDeviceIdIdx: index("mdlp_outbox_registrar_device_id_idx")
+			.on(table.registrarDeviceId)
+			.where(sql`${table.registrarDeviceId} IS NOT NULL`),
 	}),
 );

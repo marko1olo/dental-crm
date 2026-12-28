@@ -90,6 +90,17 @@ export const periodontogramSnapshots = pgTable(
 		visitIdIdx: index("periodontogram_snapshots_visit_idx").on(
 			table.visitId,
 		),
+		recordedByUserIdIdx: index(
+			"periodontogram_snapshots_recorded_by_user_id_idx",
+		).on(table.recordedByUserId),
+		closedByUserIdIdx: index("periodontogram_snapshots_closed_by_user_id_idx")
+			.on(table.closedByUserId)
+			.where(sql`${table.closedByUserId} IS NOT NULL`),
+		recallSequenceIdIdx: index(
+			"periodontogram_snapshots_recall_sequence_id_idx",
+		)
+			.on(table.recallSequenceId)
+			.where(sql`${table.recallSequenceId} IS NOT NULL`),
 	}),
 );
 

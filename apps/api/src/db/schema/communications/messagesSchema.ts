@@ -221,6 +221,9 @@ export const crmLeadStageHistory = pgTable(
 		createdAtIdx: index("crm_lead_stage_history_created_at_idx").on(
 			t.createdAt,
 		),
+		changedByUserIdIdx: index(
+			"crm_lead_stage_history_changed_by_user_id_idx",
+		).on(t.changedByUserId),
 	}),
 );
 

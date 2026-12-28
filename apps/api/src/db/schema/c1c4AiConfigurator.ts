@@ -300,5 +300,9 @@ export const agentScheduledTasks = pgTable(
 			table.isEnabled,
 			table.nextRunAt,
 		),
+		index("agent_scheduled_tasks_owner_user_id_idx").on(table.ownerUserId),
+		index("agent_scheduled_tasks_skill_id_idx")
+			.on(table.skillId)
+			.where(sql`${table.skillId} IS NOT NULL`),
 	],
 );

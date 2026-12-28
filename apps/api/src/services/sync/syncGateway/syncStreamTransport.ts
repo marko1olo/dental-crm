@@ -1,4 +1,4 @@
-import { type SQL, and, asc, eq, gt, gte, inArray, or, sql } from "drizzle-orm";
+import { type SQL, and, asc, eq, gt, gte, inArray, isNull, lte, or, sql } from "drizzle-orm";
 import type { AnyPgColumn } from "drizzle-orm/pg-core";
 import { z } from "zod";
 import { SERVER_TIME_HEADER, parseStrictInteger } from "@dental/shared";
@@ -417,9 +417,11 @@ export class SyncStreamTransport {
 				: seqCursor?.sinceSeq;
 		const parsedSince = legacyCursor
 			? new Date(legacyCursor.sinceIso)
-			: sinceIso
-				? new Date(sinceIso)
-				: new Date(0);
+			: seqCursor?.sinceIso
+				? new Date(seqCursor.sinceIso)
+				: sinceIso
+					? new Date(sinceIso)
+					: new Date(0);
 		const since = Number.isNaN(parsedSince.getTime()) ? new Date(0) : parsedSince;
 		const isExplicitKeysetV1 = Boolean(options?.cursor?.startsWith(CURSOR_V1_PREFIX));
 		const useChangeLogMode =
@@ -652,27 +654,104 @@ export class SyncStreamTransport {
 					)
 					.orderBy(asc(syncEntityVectors.updatedAt), asc(syncEntityVectors.id))
 					.limit(limit);
+				const legacyNullSeqCutoff =
+					explicitSinceSeq !== undefined
+						? await (async (): Promise<Date | null> => {
+								if (since.getTime() > 0) {
+									return since;
+								}
+								const [anchorRow] = await tx
+									.select({ changedAt: syncChangeLog.changedAt })
+									.from(syncChangeLog)
+									.where(
+										and(
+											eq(syncChangeLog.organizationId, organizationId),
+											lte(syncChangeLog.seqId, BigInt(explicitSinceSeq)),
+										),
+									)
+									.orderBy(sql`${syncChangeLog.seqId} DESC`)
+									.limit(1);
+								if (anchorRow) {
+									return anchorRow.changedAt;
+								}
+								if (explicitSinceSeq === 0) {
+									return new Date(0);
+								}
+								const [oldestLogRow] = await tx
+									.select({ changedAt: syncChangeLog.changedAt })
+									.from(syncChangeLog)
+									.where(eq(syncChangeLog.organizationId, organizationId))
+									.orderBy(asc(syncChangeLog.seqId))
+									.limit(1);
+								if (oldestLogRow) {
+									return oldestLogRow.changedAt;
+								}
+								return new Date(serverTimeMs - 180 * 86_400_000);
+							})()
+						: null;
+
+				// Prefer non-null monotonic seq_id rows first (idx_sync_tombstones_org_seq); fall back to
+				// bounded deleted_at cutoff for legacy seq_id IS NULL tombstones (sync_tombstones_org_deleted_id_idx).
 				const changedTombstones =
 					explicitSinceSeq !== undefined
-						? await tx
-								.select()
-								.from(syncTombstones)
-								.where(
-									deletedIds.length > 0
-										? and(
-												eq(syncTombstones.organizationId, organizationId),
-												or(
-													inArray(syncTombstones.entityId, deletedIds),
+						? await (async () => {
+								const directTombstones = await tx
+									.select()
+									.from(syncTombstones)
+									.where(
+										deletedIds.length > 0
+											? and(
+													eq(syncTombstones.organizationId, organizationId),
+													or(
+														inArray(syncTombstones.entityId, deletedIds),
+														gt(syncTombstones.seqId, BigInt(explicitSinceSeq)),
+													),
+												)
+											: and(
+													eq(syncTombstones.organizationId, organizationId),
 													gt(syncTombstones.seqId, BigInt(explicitSinceSeq)),
 												),
-											)
-										: and(
-												eq(syncTombstones.organizationId, organizationId),
-												gt(syncTombstones.seqId, BigInt(explicitSinceSeq)),
-											),
-								)
-								.orderBy(asc(syncTombstones.deletedAt), asc(syncTombstones.id))
-								.limit(limit)
+									)
+									.orderBy(asc(syncTombstones.deletedAt), asc(syncTombstones.id))
+									.limit(limit);
+
+								if (legacyNullSeqCutoff === null || directTombstones.length >= limit) {
+									return directTombstones;
+								}
+
+								const remaining = limit - directTombstones.length;
+								const legacyNullTombstones = await tx
+									.select()
+									.from(syncTombstones)
+									.where(
+										and(
+											eq(syncTombstones.organizationId, organizationId),
+											isNull(syncTombstones.seqId),
+											gte(syncTombstones.deletedAt, legacyNullSeqCutoff),
+										),
+									)
+									.orderBy(asc(syncTombstones.deletedAt), asc(syncTombstones.id))
+									.limit(remaining);
+
+								if (legacyNullTombstones.length === 0) {
+									return directTombstones;
+								}
+
+								const seenIds = new Set(directTombstones.map((row) => row.id));
+								const merged = [...directTombstones];
+								for (const row of legacyNullTombstones) {
+									if (!seenIds.has(row.id)) {
+										seenIds.add(row.id);
+										merged.push(row);
+									}
+								}
+								merged.sort((a, b) => {
+									const diff = a.deletedAt.getTime() - b.deletedAt.getTime();
+									if (diff !== 0) return diff;
+									return a.id.localeCompare(b.id);
+								});
+								return merged.slice(0, limit);
+							})()
 						: deletedIds.length > 0
 							? await tx
 									.select()

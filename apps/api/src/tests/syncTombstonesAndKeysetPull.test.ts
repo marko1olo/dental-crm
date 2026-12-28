@@ -1,13 +1,16 @@
 import assert from "node:assert/strict";
 import { after, before, describe, it } from "node:test";
 import { computePayloadHash, createCompositeIdempotencyKey, generateUuidV7, isUuidV7 } from "@dental/shared";
-import { and, eq } from "drizzle-orm";
+import { and, eq, sql } from "drizzle-orm";
 import Fastify from "fastify";
 import {
+	chairs,
+	clinics,
 	organizations,
 	patientInvoices,
 	patients,
 	payments,
+	syncChangeLog,
 	syncIdempotencyRecords,
 	syncTombstones,
 	toothStates,
@@ -26,14 +29,15 @@ const KEYSET_ORG_ID = fixtureUuid(NS, 1);
 const TOMB_ORG_ID = fixtureUuid(NS, 2);
 const CHAOS_ORG_A = fixtureUuid(NS, 3);
 const CHAOS_ORG_B = fixtureUuid(NS, 4);
+const TRIGGER_ORG_ID = fixtureUuid(NS, 5);
 
 describe("Sync Tombstones & Tuple Keyset Pagination (PG18 Integration)", () => {
 	before(async () => {
-		await purgeFixtureOrganizations([KEYSET_ORG_ID, TOMB_ORG_ID, CHAOS_ORG_A, CHAOS_ORG_B]).catch(() => {});
+		await purgeFixtureOrganizations([KEYSET_ORG_ID, TOMB_ORG_ID, CHAOS_ORG_A, CHAOS_ORG_B, TRIGGER_ORG_ID]).catch(() => {});
 	});
 
 	after(async () => {
-		await purgeFixtureOrganizations([KEYSET_ORG_ID, TOMB_ORG_ID, CHAOS_ORG_A, CHAOS_ORG_B]).catch(() => {});
+		await purgeFixtureOrganizations([KEYSET_ORG_ID, TOMB_ORG_ID, CHAOS_ORG_A, CHAOS_ORG_B, TRIGGER_ORG_ID]).catch(() => {});
 	});
 
 	it("paginates rows with identical updatedAt timestamps without skipping or looping via (updatedAt, id) tuple keyset", async () => {
@@ -545,5 +549,180 @@ describe("Sync Tombstones & Tuple Keyset Pagination (PG18 Integration)", () => {
 		} finally {
 			await app.close();
 		}
+	});
+
+	it("6. DDL 0364 trigger populates sync_tombstones.seq_id/clinic_id/hlc_ts on DELETE and explicitSinceSeq pull survives sync_change_log pruning", async () => {
+		const clinicId = fixtureUuid(NS, 601);
+		const chairId = fixtureUuid(NS, 602);
+		const patientId = fixtureUuid(NS, 603);
+		const legacyNullPatientId = fixtureUuid(NS, 604);
+		const oldLegacyPatientId = fixtureUuid(NS, 605);
+
+		let seqBeforeDelete = 0;
+		let anchorTs = new Date("2026-12-20T10:00:00.000Z");
+
+		await withFixtureTenant(TRIGGER_ORG_ID, async (tx) => {
+			await tx
+				.insert(organizations)
+				.values({ id: TRIGGER_ORG_ID, name: "DDL 0364 Trigger Org" })
+				.onConflictDoNothing();
+			await tx
+				.insert(clinics)
+				.values({ id: clinicId, organizationId: TRIGGER_ORG_ID, name: "Филиал 0364" })
+				.onConflictDoNothing();
+			await tx
+				.insert(chairs)
+				.values({ id: chairId, organizationId: TRIGGER_ORG_ID, clinicId, name: "Кресло 0364" })
+				.onConflictDoNothing();
+			await tx
+				.insert(patients)
+				.values({
+					id: patientId,
+					organizationId: TRIGGER_ORG_ID,
+					fullName: "Триггерный Без Клиники",
+					status: "active",
+				})
+				.onConflictDoNothing();
+
+			const [anchor] = await tx
+				.select({
+					seqId: syncChangeLog.seqId,
+					changedAt: syncChangeLog.changedAt,
+				})
+				.from(syncChangeLog)
+				.where(eq(syncChangeLog.organizationId, TRIGGER_ORG_ID))
+				.orderBy(sql`${syncChangeLog.seqId} DESC`)
+				.limit(1);
+			assert.ok(anchor, "Expected sync_change_log anchor row from inserts");
+			seqBeforeDelete = Number(anchor.seqId);
+			anchorTs = anchor.changedAt;
+		});
+
+		// Perform REAL PostgreSQL DELETE on both a clinic-scoped table (`chairs`) and a table without `clinic_id` (`patients`)
+		await withFixtureTenant(TRIGGER_ORG_ID, async (tx) => {
+			await tx
+				.delete(chairs)
+				.where(and(eq(chairs.organizationId, TRIGGER_ORG_ID), eq(chairs.id, chairId)));
+			await tx
+				.delete(patients)
+				.where(and(eq(patients.organizationId, TRIGGER_ORG_ID), eq(patients.id, patientId)));
+		});
+
+		let chairTombSeqId = 0n;
+		let patientTombSeqId = 0n;
+		await withFixtureTenant(TRIGGER_ORG_ID, async (tx) => {
+			const [chairTomb] = await tx
+				.select()
+				.from(syncTombstones)
+				.where(
+					and(
+						eq(syncTombstones.organizationId, TRIGGER_ORG_ID),
+						eq(syncTombstones.entityKind, "chair"),
+						eq(syncTombstones.entityId, chairId),
+					),
+				);
+			assert.ok(chairTomb, "AFTER DELETE trigger on chairs must insert sync_tombstones row");
+			assert.ok(chairTomb.seqId !== null && chairTomb.seqId > BigInt(seqBeforeDelete), "chairs tombstone must capture monotonic seq_id > seqBeforeDelete");
+			assert.equal(chairTomb.clinicId, clinicId, "chairs tombstone must capture OLD.clinic_id");
+			assert.ok(chairTomb.hlcTs && /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}\.\d{3}Z$/.test(chairTomb.hlcTs), "chairs tombstone must capture ISO UTC hlc_ts");
+			chairTombSeqId = chairTomb.seqId;
+
+			const [patientTomb] = await tx
+				.select()
+				.from(syncTombstones)
+				.where(
+					and(
+						eq(syncTombstones.organizationId, TRIGGER_ORG_ID),
+						eq(syncTombstones.entityKind, "patient"),
+						eq(syncTombstones.entityId, patientId),
+					),
+				);
+			assert.ok(patientTomb, "AFTER DELETE trigger on patients (no clinic_id column) must succeed and insert sync_tombstones row");
+			assert.ok(patientTomb.seqId !== null && patientTomb.seqId > chairTombSeqId, "patients tombstone must capture monotonic seq_id");
+			assert.equal(patientTomb.clinicId, null, "patients tombstone must keep clinic_id NULL without crashing");
+			assert.ok(patientTomb.hlcTs, "patients tombstone must capture hlc_ts");
+			patientTombSeqId = patientTomb.seqId;
+
+			// Verify ON CONFLICT DO UPDATE preserves existing clinic_id/seq_id if needed and updates seq_id monotonically
+			const [reDeleteChair] = await tx
+				.select({ clinicId: syncTombstones.clinicId, seqId: syncTombstones.seqId })
+				.from(syncTombstones)
+				.where(eq(syncTombstones.id, chairTomb.id));
+			assert.equal(reDeleteChair?.clinicId, clinicId);
+			assert.equal(reDeleteChair?.seqId, chairTombSeqId);
+
+			// Seed one recent legacy NULL-seq tombstone (>= anchorTs) and one older legacy NULL-seq tombstone (< anchorTs)
+			await tx.insert(syncTombstones).values([
+				{
+					organizationId: TRIGGER_ORG_ID,
+					entityKind: "patient",
+					entityId: legacyNullPatientId,
+					seqId: null,
+					deletedAt: new Date(anchorTs.getTime() + 5_000),
+				},
+				{
+					organizationId: TRIGGER_ORG_ID,
+					entityKind: "patient",
+					entityId: oldLegacyPatientId,
+					seqId: null,
+					deletedAt: new Date(anchorTs.getTime() - 60_000),
+				},
+			]);
+
+			// Simulate 7-day retention pruning deleting the delete events from sync_change_log
+			await tx
+				.delete(syncChangeLog)
+				.where(
+					and(
+						eq(syncChangeLog.organizationId, TRIGGER_ORG_ID),
+						sql`${syncChangeLog.seqId} IN (${chairTombSeqId.toString()}::bigint, ${patientTombSeqId.toString()}::bigint)`,
+					),
+				);
+		});
+
+		// Pull with explicitSinceSeq MUST still return BOTH trigger tombstones even after sync_change_log deletion,
+		// PLUS the recent legacy NULL-seq tombstone, while excluding the older legacy NULL-seq tombstone before anchorTs.
+		const pullRes = await SyncStreamTransport.pullChanges(TRIGGER_ORG_ID, undefined, {
+			sinceSeq: seqBeforeDelete,
+			limit: 50,
+		});
+		const tombs = pullRes.tombstones as Array<{
+			entityKind: string;
+			entityId: string;
+			clinicId: string | null;
+			seqId: number | null;
+		}>;
+
+		const chairPulled = tombs.find((t) => t.entityKind === "chair" && t.entityId === chairId);
+		const patientPulled = tombs.find((t) => t.entityKind === "patient" && t.entityId === patientId);
+		const legacyRecentPulled = tombs.find((t) => t.entityId === legacyNullPatientId);
+		const legacyOldPulled = tombs.find((t) => t.entityId === oldLegacyPatientId);
+
+		assert.ok(chairPulled, "explicitSinceSeq pull must return chairs tombstone even after sync_change_log pruning");
+		assert.equal(chairPulled.clinicId, clinicId);
+		assert.equal(chairPulled.seqId, Number(chairTombSeqId));
+
+		assert.ok(patientPulled, "explicitSinceSeq pull must return patients tombstone even after sync_change_log pruning");
+		assert.equal(patientPulled.clinicId, null);
+		assert.equal(patientPulled.seqId, Number(patientTombSeqId));
+
+		assert.ok(legacyRecentPulled, "explicitSinceSeq pull must retain legacy NULL-seq tombstone newer than anchor changedAt");
+		assert.equal(legacyRecentPulled.seqId, null);
+		assert.equal(legacyOldPulled, undefined, "explicitSinceSeq pull must NOT re-emit legacy NULL-seq tombstone older than anchor changedAt");
+
+		// Prove the legacy-fallback regression when ALL sync_change_log rows are pruned for this org
+		await withFixtureTenant(TRIGGER_ORG_ID, async (tx) => {
+			await tx.delete(syncChangeLog).where(eq(syncChangeLog.organizationId, TRIGGER_ORG_ID));
+		});
+		const pullAfterFullPrune = await SyncStreamTransport.pullChanges(TRIGGER_ORG_ID, undefined, {
+			sinceSeq: seqBeforeDelete,
+			limit: 50,
+		});
+		const prunedIds = new Set(
+			(pullAfterFullPrune.tombstones as Array<{ entityId: string }>).map((t) => t.entityId),
+		);
+		assert.equal(prunedIds.has(chairId), true, "seq_id tombstone survives full sync_change_log wipe");
+		assert.equal(prunedIds.has(patientId), true, "seq_id tombstone survives full sync_change_log wipe");
+		assert.equal(prunedIds.has(legacyNullPatientId), true, "recent legacy NULL-seq tombstone survives full sync_change_log wipe");
 	});
 });

@@ -119,6 +119,12 @@ export const cashBoxShifts = pgTable(
 		cashBoxIdIdx: index("cash_box_shifts_cash_box_id_idx").on(t.cashBoxId),
 		statusIdx: index("cash_box_shifts_status_idx").on(t.status),
 		openedAtIdx: index("cash_box_shifts_opened_at_idx").on(t.organizationId, t.openedAt),
+		openedByUserIdIdx: index("cash_box_shifts_opened_by_user_id_idx").on(
+			t.openedByUserId,
+		),
+		closedByUserIdIdx: index("cash_box_shifts_closed_by_user_id_idx")
+			.on(t.closedByUserId)
+			.where(sql`${t.closedByUserId} IS NOT NULL`),
 		startBalanceNonnegCheck: check(
 			"chk_cash_box_shifts_start_balance_nonneg",
 			sql`${t.startBalanceKopecks} >= 0`,
