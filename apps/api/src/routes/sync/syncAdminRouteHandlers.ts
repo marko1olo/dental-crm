@@ -8,7 +8,7 @@
  * to prevent nested `pg.Pool` checkout deadlocks under `LOW_SPEC` (`max: 5`).
  */
 
-import { syncMutationEntityKindSchema } from "@dental/shared";
+import { isValidUuid, syncMutationEntityKindSchema } from "@dental/shared";
 import { and, desc, eq } from "drizzle-orm";
 import type { FastifyReply, FastifyRequest } from "fastify";
 import { z } from "zod";
@@ -23,11 +23,13 @@ import {
 } from "../../db/schema.js";
 import { SyncQueueManager } from "../../services/sync/syncGateway/syncQueueManager.js";
 
-const UUID_REGEX = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
+function isStrictPgUuid(value: string): boolean {
+	return value.trim() === value && isValidUuid(value);
+}
 
 const replayJobSchema = z
 	.object({
-		jobId: z.string().regex(UUID_REGEX, "jobId must be a valid UUID"),
+		jobId: z.string().refine(isStrictPgUuid, "jobId must be a valid UUID"),
 	})
 	.strict();
 

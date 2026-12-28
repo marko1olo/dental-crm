@@ -5,11 +5,12 @@
  * SSOT for URL handling in DENTE Telegram integrations.
  */
 
-import type {
-	DenteTelegramBotSettings,
-	DenteTelegramTemplateKind,
-	DenteTelegramVisualCardKey,
-	DenteTelegramVisualCardUrls,
+import {
+	isValidUuid,
+	type DenteTelegramBotSettings,
+	type DenteTelegramTemplateKind,
+	type DenteTelegramVisualCardKey,
+	type DenteTelegramVisualCardUrls,
 } from "@dental/shared";
 import { createApiLogger, safeLogError } from "../../observability/logger.js";
 
@@ -106,11 +107,7 @@ function assertTelegramPublicUrlPathIsSafe(
 				`${fieldName}: patient_identifying_path_not_allowed:${segment}`,
 			);
 		}
-		if (
-			/^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(
-				segment,
-			)
-		) {
+		if (isValidUuid(segment)) {
 			throw new Error(
 				`${fieldName}: patient_identifying_path_value_not_allowed`,
 			);

@@ -5,6 +5,7 @@ import {
 	type SyncMutationStatus,
 	assertIntegerKopecks,
 	clampIsoWithHlc,
+	isValidUuid as isPgUuid,
 	kopecksToRubles,
 	parseKopecks,
 } from "@dental/shared";
@@ -34,9 +35,8 @@ import {
 	toMutationVector,
 } from "./types.js";
 
-const UUID_REGEX = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
 function isValidUuid(val: unknown): boolean {
-	return typeof val === "string" && UUID_REGEX.test(val);
+	return typeof val === "string" && val.trim() === val && isPgUuid(val);
 }
 
 function normalizeVisitStatus(raw: unknown): "draft" | "signed" | "voided" {

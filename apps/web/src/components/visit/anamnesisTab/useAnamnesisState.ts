@@ -85,6 +85,7 @@ export function useAnamnesisState(props: VisitAnamnesisTabProps) {
 	}, []);
 
 	const { handleApplyPhysiologicalNorm, applyToDiary } = useAnamnesisActions({
+		activePatient: activePat,
 		allergies,
 		risks,
 		selectedComplaints,

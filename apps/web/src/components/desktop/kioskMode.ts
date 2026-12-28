@@ -146,6 +146,8 @@ export class KioskManager {
 	private subscribers: Set<KioskStateSubscriber> = new Set();
 	private wakeLockSentinel: unknown = null;
 	private inactivityTimer: ReturnType<typeof setTimeout> | null = null;
+	private lifecycleEpoch = 0;
+	private isDestroyed = false;
 
 	// Event listener references for clean removal
 	private boundKeydownHandler: ((e: KeyboardEvent) => void) | null = null;
@@ -194,6 +196,16 @@ export class KioskManager {
 		isFullscreen: boolean;
 		error?: string | undefined;
 	}> {
+		if (this.isDestroyed) {
+			return {
+				success: false,
+				isFullscreen: false,
+				error: "Киоск-режим уже остановлен.",
+			};
+		}
+
+		const runEpoch = ++this.lifecycleEpoch;
+
 		if (configOverride) {
 			const profile = configOverride.profile ?? this.config.profile;
 			const base = PROFILE_DEFAULTS[profile] ?? this.config;
@@ -212,6 +224,10 @@ export class KioskManager {
 			fsSuccess = false;
 		}
 
+		if (this.isDestroyed || runEpoch !== this.lifecycleEpoch) {
+			return { success: false, isFullscreen: false };
+		}
+
 		if (!fsSuccess && typeof document !== "undefined" && document.documentElement?.requestFullscreen) {
 			try {
 				if (!document.fullscreenElement) {
@@ -227,15 +243,21 @@ export class KioskManager {
 			}
 		}
 
+		if (this.isDestroyed || runEpoch !== this.lifecycleEpoch) {
+			return { success: false, isFullscreen: false };
+		}
+
 		// 2. Request Screen WakeLock
 		let wakeLockOk = false;
 		if (this.config.enableWakeLock) {
-			wakeLockOk = await this.acquireWakeLock();
+			wakeLockOk = await this.acquireWakeLock(runEpoch);
+		}
+
+		if (this.isDestroyed || runEpoch !== this.lifecycleEpoch) {
+			return { success: false, isFullscreen: false };
 		}
 
 		// 3. Reset activity and start inactivity timer
-		this.resetInactivityTimer();
-
 		this.updateState({
 			isActive: true,
 			isFullscreen: fsSuccess,
@@ -246,6 +268,7 @@ export class KioskManager {
 			isLockedOut: false,
 			lockoutUntilMs: null,
 		});
+		this.resetInactivityTimer();
 
 		if (typeof window !== "undefined") {
 			const kioskWin: Window & { __DENTE_KIOSK_ACTIVE__?: boolean } = window;
@@ -314,6 +337,8 @@ export class KioskManager {
 			}
 		}
 
+		this.lifecycleEpoch += 1;
+
 		// 1. Exit Fullscreen
 		try {
 			await toggleDesktopKioskMode(false);
@@ -375,13 +400,15 @@ export class KioskManager {
 	}
 
 	public destroy(): void {
+		this.isDestroyed = true;
+		this.lifecycleEpoch += 1;
 		if (typeof window !== "undefined") {
 			const kioskWin: Window & { __DENTE_KIOSK_ACTIVE__?: boolean } = window;
 			kioskWin.__DENTE_KIOSK_ACTIVE__ = false;
 		}
 		this.detachEventListeners();
 		this.clearInactivityTimer();
-		this.releaseWakeLock();
+		void this.releaseWakeLock();
 		this.subscribers.clear();
 	}
 
@@ -396,35 +423,58 @@ export class KioskManager {
 		}
 	}
 
-	private async acquireWakeLock(): Promise<boolean> {
-		if (typeof navigator === "undefined" || !("wakeLock" in navigator)) {
+	private async releaseSentinel(sentinel: unknown): Promise<boolean> {
+		if (
+			sentinel &&
+			typeof (sentinel as { release?: () => Promise<void> }).release === "function"
+		) {
+			try {
+				await (sentinel as { release: () => Promise<void> }).release();
+				return true;
+			} catch (err) {
+				clientLogger.debug("WakeLock release skipped", err, { module: "kioskMode" });
+				return false;
+			}
+		}
+		return false;
+	}
+
+	private async acquireWakeLock(expectedEpoch: number = this.lifecycleEpoch): Promise<boolean> {
+		if (
+			this.isDestroyed ||
+			expectedEpoch !== this.lifecycleEpoch ||
+			typeof navigator === "undefined" ||
+			!("wakeLock" in navigator)
+		) {
 			return false;
 		}
 
 		try {
 			if (!navigator.wakeLock) return false;
-			this.wakeLockSentinel = await navigator.wakeLock.request("screen");
+			const sentinel: unknown = await navigator.wakeLock.request("screen");
+			if (this.isDestroyed || expectedEpoch !== this.lifecycleEpoch) {
+				await this.releaseSentinel(sentinel);
+				return false;
+			}
+			const previous = this.wakeLockSentinel;
+			this.wakeLockSentinel = sentinel;
+			if (previous && previous !== sentinel) {
+				await this.releaseSentinel(previous);
+			}
 			return true;
 		} catch (err) {
 			clientLogger.debug("[KioskManager] Wake lock unavailable:", err);
-			this.wakeLockSentinel = null;
+			if (expectedEpoch === this.lifecycleEpoch) {
+				this.wakeLockSentinel = null;
+			}
 			return false;
 		}
 	}
 
 	private async releaseWakeLock(): Promise<boolean> {
-		if (this.wakeLockSentinel && typeof (this.wakeLockSentinel as { release?: () => Promise<void> }).release === "function") {
-			try {
-				await (this.wakeLockSentinel as { release: () => Promise<void> }).release();
-				this.wakeLockSentinel = null;
-				return true;
-			} catch (err) {
-				clientLogger.debug("WakeLock release skipped", err, { module: "kioskMode" });
-				this.wakeLockSentinel = null;
-				return false;
-			}
-		}
-		return false;
+		const sentinel = this.wakeLockSentinel;
+		this.wakeLockSentinel = null;
+		return this.releaseSentinel(sentinel);
 	}
 
 	private resetInactivityTimer(): void {
@@ -453,6 +503,7 @@ export class KioskManager {
 
 	private attachEventListeners(): void {
 		if (typeof window === "undefined") return;
+		this.detachEventListeners();
 
 		// 1. Keyboard Blocking & Interception
 		this.boundKeydownHandler = (e: KeyboardEvent) => this.handleKeyDown(e);
@@ -502,9 +553,18 @@ export class KioskManager {
 
 		// 6. Visibility Change (Reacquire WakeLock if window regained focus)
 		this.boundVisibilityChangeHandler = async () => {
-			if (typeof document !== "undefined" && document.visibilityState === "visible" && this.state.isActive && this.config.enableWakeLock) {
-				const ok = await this.acquireWakeLock();
-				this.updateState({ hasWakeLock: ok });
+			if (
+				!this.isDestroyed &&
+				typeof document !== "undefined" &&
+				document.visibilityState === "visible" &&
+				this.state.isActive &&
+				this.config.enableWakeLock
+			) {
+				const currentEpoch = this.lifecycleEpoch;
+				const ok = await this.acquireWakeLock(currentEpoch);
+				if (!this.isDestroyed && currentEpoch === this.lifecycleEpoch && this.state.isActive) {
+					this.updateState({ hasWakeLock: ok });
+				}
 			}
 		};
 		if (typeof document !== "undefined" && typeof document.addEventListener === "function") {

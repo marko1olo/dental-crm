@@ -3,6 +3,8 @@
  * (DOMAIN: TELEGRAM API - LAYER 1 UTILS)
  */
 
+import { isValidUuid } from "@dental/shared";
+
 export const telegramSecretHeader = "x-telegram-bot-api-secret-token";
 export const denteAdminSecretHeader = "x-dente-admin-secret";
 export const telegramLinkCodeRateLimitWindowMs = 10 * 60_000;
@@ -29,10 +31,5 @@ export function stringFromEnvConfig(value: unknown): string | null {
 
 export function uuidFromEnvConfig(value: unknown): string | null {
 	const candidate = stringFromEnvConfig(value);
-	return candidate &&
-		/^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(
-			candidate,
-		)
-		? candidate
-		: null;
+	return candidate && isValidUuid(candidate) ? candidate : null;
 }

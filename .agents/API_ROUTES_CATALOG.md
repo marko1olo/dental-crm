@@ -1,6 +1,9 @@
 # 🛣️ Fastify API Routes Catalog & Highway Architecture — DENTE Dental CRM
 
-> **Срез `2026-12-27 (HEAD = 7357a2bceb)` (`main`):**
+> **Срез `2026-12-28` (`55dbf69d` — `HEAD = 2aad203c0d` + `payroll/calculations`):**
+> - **`GET /api/v1/payroll/calculations` (`payrollCalculationsHandler.ts:253-264,437-452`):** восстановлены поля **`commissionPercent: number | null`** и **`commissionRateConfigured: boolean`** в обоих режимах (single `summary` и `doctorSummaries[doc.id]` для `doctorId=all`): явные `0%` → `{ commissionPercent: 0, commissionRateConfigured: true }`; отсутствие ставки → `{ commissionPercent: null, commissionRateConfigured: false }`.
+> - **`apps/api/src/routes/telegram/{telegramEnvUtils,telegramUrlHelpers}.ts` + `sync/syncAdminRouteHandlers.ts`:** заменены `[1-5]/[1-8]` UUID-regex на SSOT `isValidUuid` (`@dental/shared`), валидные seed-UUID `01a00000-...` больше не отклоняются.
+> *Ранее `2026-12-27 (HEAD = 7357a2bceb)` (`main`):*
 > - **Новые живые маршруты увольнения (`34cd795c56`, `ACCEPT 9.6/10`, `memberRoutes.ts`, 17-польный `offboardingSummary`, 0 orphan routes):** `GET /api/settings/staff/:staffId/offboarding-summary`, `POST /api/settings/staff/:staffId/offboarding/reassign`.
 > - **Каноничный read клинических пакетов:** **`GET /api/catalogs/clinical-bundles`** (в `StandaloneClinicalBundlesHost.tsx` `22a31ff50d` переведён на реальные вызовы; `GET /api/clinical-bundles` и `/:id` — конфликт с `clinicalBundles.test.ts:141-156`, ожидающим `404`).
 > - **Окончательный снос `/api/anesthesia/*`:** подтверждён `404` в `0bd2ca989b` (`deepRoutesPrivacyAudit.test.ts`) и `4` тестах `22a31ff50d` (`wave7OnRouteClinicalMigration`, `helium204`, `apiContractsAndErrorHardening`, `wave10PerimeterAndMedicalSecrecyPenetration`).

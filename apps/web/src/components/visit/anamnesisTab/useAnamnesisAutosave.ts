@@ -35,7 +35,7 @@ export interface AllergyPatientInput {
 }
 
 const NOTE_ALLERGY_CLAUSE_RE =
-	/(?:аллерги(?:я|и|ческая\s+реакция)?\s+на|непереносимость)\s+([^.;!\n]+)/gi;
+	/(?:аллерги(?:я|и|ческая\s+реакция)?(?:[ \t]+на|[ \t]*[:—–-])[ \t]*|непереносимость(?:[ \t]*[:—–-]|[ \t]+))([^.;!\n]+)/gi;
 
 function extractAllergyTokensFromFreeText(text?: string | null): string[] {
 	if (!text || !text.trim()) return [];
@@ -217,12 +217,9 @@ export function formatAnamnesisStrings(
 	return { formattedAllergies, formattedSomatic, fullAnamnesisText: parts.join(" ") };
 }
 
-export interface AnamnesisPatientSyncRecord {
+export interface AnamnesisPatientSyncRecord extends AllergyPatientInput {
 	id?: string | undefined;
 	fullName?: string | undefined;
-	allergies?: string | string[] | null | undefined;
-	somaticNotes?: string | null | undefined;
-	concomitantDiseases?: string | null | undefined;
 }
 
 export interface AnamnesisAutosaveContext {
@@ -245,16 +242,20 @@ export function useAnamnesisAutosave(
 
 	const syncWithPatient = useCallback((payload: AnamnesisDraftPayload) => {
 		try {
-			const { formattedAllergies, formattedSomatic, fullAnamnesisText } = formatAnamnesisStrings({
-				allergiesMap: payload.selectedAllergies,
-				risksList: payload.selectedRisks,
-				antiName: payload.anticoagulantName,
-				bisName: payload.bisphosphonateName,
-				pregTrim: payload.pregnancyTrimester,
-				historyList: payload.selectedHistory,
-				complaintsList: payload.selectedComplaints,
-				notesText: payload.customNotes,
-			});
+			const existingAllergiesText = extractPatientAllergiesText(appLogic?.activePatient);
+			const { formattedAllergies, formattedSomatic, fullAnamnesisText } = formatAnamnesisStrings(
+				{
+					allergiesMap: payload.selectedAllergies,
+					risksList: payload.selectedRisks,
+					antiName: payload.anticoagulantName,
+					bisName: payload.bisphosphonateName,
+					pregTrim: payload.pregnancyTrimester,
+					historyList: payload.selectedHistory,
+					complaintsList: payload.selectedComplaints,
+					notesText: payload.customNotes,
+				},
+				existingAllergiesText,
+			);
 
 			const curPat = appLogic?.activePatient;
 			if (curPat) {

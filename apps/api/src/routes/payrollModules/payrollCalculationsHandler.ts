@@ -250,10 +250,16 @@ export async function getPayrollCalculationsHandler(
 				totalClinicPayoutKop += (payrollResult.mainPayoutKop ?? payrollResult.netPayoutToDoctorKop);
 
 				const isDocPaidRko = Boolean(statements.length > 0 && statements[0]?.isFinalized);
+				const docCommissionRateConfigured = overridePct !== undefined || commCtx.rateConfigured;
+				const docCommissionPercent = docCommissionRateConfigured
+					? (overridePct ?? commCtx.basePercent)
+					: null;
 				doctorSummaries[doc.id] = {
 					doctorId: doc.id,
 					doctorName: doc.name,
 					schemeType: isRental ? "chair_rental" : "net_percentage",
+					commissionPercent: docCommissionPercent,
+					commissionRateConfigured: docCommissionRateConfigured,
 					identSalaryModel: payrollResult.identSalaryModel,
 					cashAdvancePolicy: payrollResult.cashAdvancePolicy,
 					totalGrossKopecks: payrollResult.totalGrossRevenueKop,
@@ -428,6 +434,10 @@ export async function getPayrollCalculationsHandler(
 		});
 
 		const { closedPeriods, statements } = await fetchClosedPayrollStatements(orgId, resolvedDocId, doctorName, tx);
+		const docCommissionRateConfigured = validCustomRate !== undefined || commCtx.rateConfigured;
+		const docCommissionPercent = docCommissionRateConfigured
+			? (validCustomRate ?? commCtx.basePercent)
+			: null;
 
 		return {
 			ok: true,
@@ -436,6 +446,8 @@ export async function getPayrollCalculationsHandler(
 				doctorId: resolvedDocId,
 				doctorName,
 				schemeType: payrollResult.payoutModel === "chair_rental" ? "chair_rental" : "net_percentage",
+				commissionPercent: docCommissionPercent,
+				commissionRateConfigured: docCommissionRateConfigured,
 				identSalaryModel: payrollResult.identSalaryModel,
 				cashAdvancePolicy: payrollResult.cashAdvancePolicy,
 				totalGrossKopecks: payrollResult.totalGrossRevenueKop,

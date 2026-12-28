@@ -4,6 +4,7 @@
  * and template variable configuration.
  */
 
+import { resolveValidIanaTimeZone } from "@dental/shared";
 import { eq } from "drizzle-orm";
 import { type TenantDb, withTenantReadCtx } from "../../../db/rls.js";
 import { clinics, communicationSettings } from "../../../db/schema.js";
@@ -101,12 +102,18 @@ export async function resolveCommunicationSettings(
 
 			return {
 				...DEFAULT_COMMUNICATION_SETTINGS,
-				timezone: clinic?.timezone ?? FALLBACK_COMMUNICATION_TIMEZONE,
+				timezone: resolveValidIanaTimeZone(
+					clinic?.timezone,
+					FALLBACK_COMMUNICATION_TIMEZONE,
+				),
 			};
 		}
 
 		return {
-			timezone: row.timezone,
+			timezone: resolveValidIanaTimeZone(
+				row.timezone,
+				FALLBACK_COMMUNICATION_TIMEZONE,
+			),
 			quietHoursStartMinute: row.quietHoursStartMinute,
 			quietHoursEndMinute: row.quietHoursEndMinute,
 			deferServiceInQuietHours: row.deferServiceInQuietHours,
