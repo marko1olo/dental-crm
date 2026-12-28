@@ -310,4 +310,99 @@ describe("API Prescriptions Routes & Fastify Real Injects (Order 1094n)", () => 
 			);
 		}
 	});
+
+	it("8. Rejects bare x-dente-admin-secret without valid staff session (401/403) in production", async () => {
+		const prevNodeEnv = process.env.NODE_ENV;
+		const prevAdminSecret = process.env.DENTE_CLINICAL_ADMIN_SECRET;
+		const adminSecret = "prescription-admin-secret-regression-0123456789";
+		process.env.NODE_ENV = "production";
+		process.env.DENTE_CLINICAL_ADMIN_SECRET = adminSecret;
+		try {
+			const payload = {
+				patientId: PATIENT_ID,
+				formType: "form_107_1_u",
+				validityPeriod: "days_60",
+				items: [
+					{
+						innLatin: "Nimesulide",
+						dosageFormLatin: "granules",
+						dosageDoseConcentration: "100 mg",
+						dispenseInstructionLatin: "D.t.d. N 10 in gran.",
+						signatureDirectionRussian: "По 1 пакетику 2 раза в день после еды",
+						quantityPackages: 1,
+					},
+				],
+			};
+
+			// Bare adminSecret without any clinic/staff token -> 401/403 (never OrgRequired/200/201)
+			for (const probe of [
+				{ method: "GET" as const, url: "/api/prescriptions" },
+				{ method: "POST" as const, url: "/api/prescriptions", payload },
+			]) {
+				const res = await app.inject({
+					method: probe.method,
+					url: probe.url,
+					headers: {
+						"x-dente-admin-secret": adminSecret,
+						...(probe.payload ? { "content-type": "application/json" } : {}),
+					},
+					...(probe.payload ? { payload: probe.payload } : {}),
+				});
+				assert.ok(
+					res.statusCode === 401 || res.statusCode === 403,
+					`Expected 401/403 for bare adminSecret on ${probe.method} ${probe.url}, got ${res.statusCode}: ${res.body}`,
+				);
+				assert.equal(
+					res.body.includes("OrgRequired"),
+					false,
+					`adminSecret must not bypass AuthRequired into OrgRequired on ${probe.method} ${probe.url}`,
+				);
+			}
+
+			// Valid clinicToken + valid adminSecret WITHOUT staffToken:
+			// GET must NOT execute as admin_secret (fails closed at evaluateClinicalAccess -> 403 PermissionDenied),
+			// POST must fail with 401 StaffAuthRequired.
+			const clinicAdminGet = await app.inject({
+				method: "GET",
+				url: `/api/prescriptions?patientId=${PATIENT_ID}`,
+				headers: {
+					[CLINIC_TOKEN_HEADER]: clinicToken,
+					"x-dente-admin-secret": adminSecret,
+				},
+			});
+			assert.equal(clinicAdminGet.statusCode, 403, clinicAdminGet.body);
+			assert.equal(JSON.parse(clinicAdminGet.body).error, "PermissionDenied");
+
+			const clinicAdminPost = await app.inject({
+				method: "POST",
+				url: "/api/prescriptions",
+				headers: {
+					"content-type": "application/json",
+					[CLINIC_TOKEN_HEADER]: clinicToken,
+					"x-dente-admin-secret": adminSecret,
+				},
+				payload,
+			});
+			assert.equal(clinicAdminPost.statusCode, 401, clinicAdminPost.body);
+			assert.equal(JSON.parse(clinicAdminPost.body).error, "StaffAuthRequired");
+
+			// Valid clinicToken + receptionist staffToken + valid adminSecret -> still 403 PermissionDenied
+			const recepAdminPost = await app.inject({
+				method: "POST",
+				url: "/api/prescriptions",
+				headers: {
+					"content-type": "application/json",
+					...receptionistHeaders(),
+					"x-dente-admin-secret": adminSecret,
+				},
+				payload,
+			});
+			assert.equal(recepAdminPost.statusCode, 403, recepAdminPost.body);
+		} finally {
+			if (prevNodeEnv === undefined) delete process.env.NODE_ENV;
+			else process.env.NODE_ENV = prevNodeEnv;
+			if (prevAdminSecret === undefined) delete process.env.DENTE_CLINICAL_ADMIN_SECRET;
+			else process.env.DENTE_CLINICAL_ADMIN_SECRET = prevAdminSecret;
+		}
+	});
 });

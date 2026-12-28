@@ -22,6 +22,8 @@ import {
 	purgeFixtureOrganizations,
 	withFixtureTenant,
 } from "./support/fixtureOrganizations.js";
+
+const SEV14_ORG_ID = fixtureUuid("redteamCashboxSev14", 1);
 import { createTenantTestApp } from "./support/tenantTestApp.js";
 
 describe("Red Team Fixer Surgeon 1: Cashbox 54-FZ & Billing Defect Verification", () => {
@@ -328,7 +330,7 @@ describe("Red Team Fixer Surgeon 1: Cashbox 54-FZ & Billing Defect Verification"
 		const { processCashboxPayment } = await import(
 			"../routes/cashbox/cashboxPaymentProcessor.js"
 		);
-		const outcome = await processCashboxPayment("00000000-0000-0000-0000-000000000001", {
+		const outcome = await processCashboxPayment(SEV14_ORG_ID, {
 			amountRub: 1000,
 			method: "cash",
 		});

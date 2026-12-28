@@ -27,9 +27,11 @@ describe("Tooth History Periodontal Timeline Integration (Медицинская
 	});
 
 	it("fetchToothPeriodontalEvents returns an empty array for non-existent patient or missing records", async () => {
+		const missingOrgId = fixtureUuid("toothHistoryPerioMissing", 1);
+		const missingPatientId = fixtureUuid("toothHistoryPerioMissing", 2);
 		const events = await fetchToothPeriodontalEvents(
-			"00000000-0000-0000-0000-000000000001",
-			"00000000-0000-0000-0000-000000000002",
+			missingOrgId,
+			missingPatientId,
 			16,
 		);
 		assert.deepEqual(events, []);

@@ -50,7 +50,7 @@ import {
 
 import { createTenantTestApp } from "../support/tenantTestApp.js";
 
-const TEST_ORG_ID = "00000000-0000-0000-0000-000000000001";
+const TEST_ORG_ID = fixtureUuid("radiologyAndLabOrdersLifecycle", 1);
 
 /**
  * Creates short string DICOM tag with explicit VR and mandatory even byte padding

@@ -4,17 +4,34 @@
  */
 
 import assert from "node:assert/strict";
-import { describe, it } from "node:test";
+import { after, describe, it } from "node:test";
+import { organizations } from "../../db/schema.js";
 import { quickWriteoffVisitBundle } from "../../services/treatmentConsumables/bundleWriteoffService.js";
-import { withTenantWriteCtx } from "../../db/rls.js";
+import {
+	fixtureUuid,
+	purgeFixtureOrganizations,
+	withFixtureTenant,
+} from "../support/fixtureOrganizations.js";
+
+const FIXTURE_NS = "inventoryHygieneBundle";
+const TEST_ORG_ID = fixtureUuid(FIXTURE_NS, 1);
 
 describe("Inventory Hygiene Bundle Write-off with Soft Overdraft", () => {
-	it("успешно списывает бандл профгигиены (порошок, паста Cleanic, щетка, фторлак) с soft overdraft", async () => {
-		const testOrgId = "00000000-0000-0000-0000-000000000001";
+	after(async () => {
+		await purgeFixtureOrganizations([TEST_ORG_ID]);
+	});
 
-		await withTenantWriteCtx(testOrgId, async (tx) => {
+	it("успешно списывает бандл профгигиены (порошок, паста Cleanic, щетка, фторлак) с soft overdraft", async () => {
+		await purgeFixtureOrganizations([TEST_ORG_ID]);
+
+		await withFixtureTenant(TEST_ORG_ID, async (tx) => {
+			await tx
+				.insert(organizations)
+				.values({ id: TEST_ORG_ID, name: "Клиника Профгигиена Тест" })
+				.onConflictDoNothing();
+
 			const result = await quickWriteoffVisitBundle(tx, {
-				organizationId: testOrgId,
+				organizationId: TEST_ORG_ID,
 				visitType: "hygiene",
 				notes: "Тестовая комплексная профгигиена",
 			});

@@ -25,10 +25,10 @@ const PRESCRIPTION_READ_PERM = { anyOf: ["clinical.read", "patients.read"] } as 
 const PRESCRIPTION_WRITE_PERM = { anyOf: ["clinical.write", "patients.write"] } as const;
 const PRESCRIPTION_READ_AUTH = {
 	allowClinicTokenWithoutStaff: true,
-	allowAdminSecretBypass: true,
+	allowAdminSecretBypass: false,
 } as const;
 const PRESCRIPTION_WRITE_AUTH = {
-	allowAdminSecretBypass: true,
+	allowAdminSecretBypass: false,
 } as const;
 
 const prescriptionMutationSchema: Record<string, unknown> = {

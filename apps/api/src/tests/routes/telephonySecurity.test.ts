@@ -19,7 +19,11 @@ import { upsertClinicSecret } from "../../services/settings/clinicSecretVaultSer
 import { checkReplayTimestamp } from "../../routes/telephony/telephonyEngine.js";
 import { getAudioCachePath } from "../../routes/telephony/telephonyRecordingStreamHandler.js";
 import { TelephonyGatewayService } from "../../services/telephony/telephonyGatewayService.js";
-import { fixtureUuid, purgeFixtureOrganizations } from "../support/fixtureOrganizations.js";
+import { fixtureUuid, purgeFixtureOrganizations, withFixtureTenant } from "../support/fixtureOrganizations.js";
+
+const TEST_MANGO_ORG_ID = fixtureUuid("telephonySecurityMango", 1);
+const TEST_CACHE_ORG_ID = fixtureUuid("telephonySecurityCache", 1);
+const TEST_CACHE_EVENT_ID = fixtureUuid("telephonySecurityCache", 2);
 
 describe("IP Telephony Phone Normalization & E.164 Standards", () => {
 	test("normalizes standard Russian 11-digit mobile numbers with +7 and 8", () => {
@@ -116,7 +120,7 @@ describe("Mango Office PBX Signature Verification", () => {
 				sign,
 			};
 
-			const isValid = await authenticatePbxWebhook(mockReq, mockReply, "00000000-0000-0000-0000-000000000001", payload);
+			const isValid = await authenticatePbxWebhook(mockReq, mockReply, TEST_MANGO_ORG_ID, payload);
 			assert.equal(isValid, true);
 		} finally {
 			if (prevSalt !== undefined) process.env.MANGO_API_SALT = prevSalt;
@@ -155,7 +159,7 @@ describe("Mango Office PBX Signature Verification", () => {
 				sign,
 			};
 
-			const isValid = await authenticatePbxWebhook(mockReq, mockReply, "00000000-0000-0000-0000-000000000001", payload);
+			const isValid = await authenticatePbxWebhook(mockReq, mockReply, TEST_MANGO_ORG_ID, payload);
 			assert.equal(isValid, true);
 		} finally {
 			if (prevSalt !== undefined) process.env.MANGO_API_SALT = prevSalt;
@@ -197,7 +201,7 @@ describe("Mango Office PBX Signature Verification", () => {
 				sign: forgedSign,
 			};
 
-			const isValid = await authenticatePbxWebhook(mockReq, mockReply, "00000000-0000-0000-0000-000000000001", payload);
+			const isValid = await authenticatePbxWebhook(mockReq, mockReply, TEST_MANGO_ORG_ID, payload);
 			assert.equal(isValid, false);
 			assert.equal(statusSent, 401);
 		} finally {
@@ -244,23 +248,23 @@ describe("Telephony Webhook Replay Protection", () => {
 
 describe("Telephony Recording Cache Path Traversal Mitigation", () => {
 	test("allows valid UUID orgId and eventId", () => {
-		const orgId = "00000000-0000-0000-0000-000000000001";
-		const eventId = "11111111-1111-1111-1111-111111111111";
+		const orgId = TEST_CACHE_ORG_ID;
+		const eventId = TEST_CACHE_EVENT_ID;
 		const p = getAudioCachePath(orgId, eventId);
-		assert.match(p, /00000000-0000-0000-0000-000000000001/);
-		assert.match(p, /11111111-1111-1111-1111-111111111111\.audio$/);
+		assert.ok(p.includes(orgId));
+		assert.ok(p.endsWith(`${eventId}.audio`));
 	});
 
 	test("throws error when orgId contains path traversal attack vector", () => {
 		assert.throws(
-			() => getAudioCachePath("../../etc", "11111111-1111-1111-1111-111111111111"),
+			() => getAudioCachePath("../../etc", TEST_CACHE_EVENT_ID),
 			/Invalid audio cache parameters/,
 		);
 	});
 
 	test("throws error when eventId contains path traversal attack vector", () => {
 		assert.throws(
-			() => getAudioCachePath("00000000-0000-0000-0000-000000000001", "../../../passwd"),
+			() => getAudioCachePath(TEST_CACHE_ORG_ID, "../../../passwd"),
 			/Invalid audio cache parameters/,
 		);
 	});
@@ -268,15 +272,26 @@ describe("Telephony Recording Cache Path Traversal Mitigation", () => {
 
 describe("Telephony Gateway Failover Persistence", () => {
 	test("sets in-memory and persists failover flag across calls", async () => {
-		const orgId = "00000000-0000-0000-0000-000000000001";
-		TelephonyGatewayService.clearForcedFailoverCache();
-		await TelephonyGatewayService.setForcedFailover(orgId, true);
-		const status = await TelephonyGatewayService.evaluateTelephonyGatewayStatus(orgId);
-		assert.equal(status.activeMode, "cloud_webhooks");
-		assert.equal(status.localPbxOnline, false);
+		const orgId = fixtureUuid("telephonyGatewayFailover", 1);
+		await purgeFixtureOrganizations([orgId]);
+		try {
+			await withFixtureTenant(orgId, async (tx) => {
+				await tx
+					.insert(organizations)
+					.values({ id: orgId, name: "Клиника Telephony Failover" })
+					.onConflictDoNothing();
+			});
+			TelephonyGatewayService.clearForcedFailoverCache();
+			await TelephonyGatewayService.setForcedFailover(orgId, true);
+			const status = await TelephonyGatewayService.evaluateTelephonyGatewayStatus(orgId);
+			assert.equal(status.activeMode, "cloud_webhooks");
+			assert.equal(status.localPbxOnline, false);
 
-		// Reset back
-		await TelephonyGatewayService.setForcedFailover(orgId, false);
+			// Reset back
+			await TelephonyGatewayService.setForcedFailover(orgId, false);
+		} finally {
+			await purgeFixtureOrganizations([orgId]);
+		}
 	});
 });
 

@@ -1,15 +1,48 @@
 import assert from "node:assert";
-import { describe, test } from "node:test";
+import { after, before, describe, test } from "node:test";
+import { organizations, patients } from "../../db/schema.js";
 import { processSendMessage } from "../../routes/communicationRoutes/messagingRoutes/inboxMessageSender.js";
 import { TelegramPostOpCarePipeline } from "../../services/telegram/postOpCare/postOpPipelineCore.js";
 import {
 	sendWhatsappTemplateMessage,
 	sendWhatsappTextMessage,
 } from "../../whatsappTransport.js";
+import {
+	fixtureUuid,
+	purgeFixtureOrganizations,
+	withFixtureTenant,
+} from "../support/fixtureOrganizations.js";
+
+const FIXTURE_NS = "communicationsInboxSend";
+const TEST_ORG_ID = fixtureUuid(FIXTURE_NS, 1);
+const TEST_PATIENT_ID = fixtureUuid(FIXTURE_NS, 2);
+const TEST_VISIT_ID = fixtureUuid(FIXTURE_NS, 3);
 
 describe("Inbox Message Sender & Channel Dispatch Realism (MSG-01..05)", () => {
-	const orgId = "00000000-0000-0000-0000-000000000001";
-	const patientId = "00000000-0000-0000-0000-000000000002";
+	const orgId = TEST_ORG_ID;
+	const patientId = TEST_PATIENT_ID;
+
+	before(async () => {
+		await purgeFixtureOrganizations([TEST_ORG_ID]);
+		await withFixtureTenant(TEST_ORG_ID, async (tx) => {
+			await tx
+				.insert(organizations)
+				.values({ id: TEST_ORG_ID, name: "Клиника Inbox Send Тест" })
+				.onConflictDoNothing();
+			await tx
+				.insert(patients)
+				.values({
+					id: TEST_PATIENT_ID,
+					organizationId: TEST_ORG_ID,
+					fullName: "Тестовый Пациент Inbox",
+				})
+				.onConflictDoNothing();
+		});
+	});
+
+	after(async () => {
+		await purgeFixtureOrganizations([TEST_ORG_ID]);
+	});
 
 	test("MSG-01: processSendMessage returns 422 if patient has no recipient address for channel", async () => {
 		const result = await processSendMessage(orgId, patientId, {
@@ -69,7 +102,7 @@ describe("Inbox Message Sender & Channel Dispatch Realism (MSG-01..05)", () => {
 	});
 
 	test("MSG-03: TelegramPostOpCarePipeline schedules 4-stage post-op care plan with exact intervals", () => {
-		const visitId = "00000000-0000-0000-0000-000000000010";
+		const visitId = TEST_VISIT_ID;
 		const surgeryCompletedAt = Date.now();
 
 		const plan = TelegramPostOpCarePipeline.schedulePostOpCareForVisit({

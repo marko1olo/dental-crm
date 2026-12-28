@@ -57,9 +57,9 @@ describe("NSPK SBP Dynamic QR & 54-FZ Fiscal Engine", () => {
 	});
 
 	describe("54-FZ FFD 1.2 Fiscal Receipt Schema Validation", () => {
-		const validPatientId = "00000000-0000-0000-0000-000000000001";
-		const validVisitId = "00000000-0000-0000-0000-000000000002";
-		const validDocId = "00000000-0000-0000-0000-000000000003";
+		const validPatientId = fixtureUuid("sbpQrFiscalReceiptSchema", 1);
+		const validVisitId = fixtureUuid("sbpQrFiscalReceiptSchema", 2);
+		const validDocId = fixtureUuid("sbpQrFiscalReceiptSchema", 3);
 
 		it("accepts valid fiscal receipt payload with visitId and documentId", () => {
 			const rawPayload = {
