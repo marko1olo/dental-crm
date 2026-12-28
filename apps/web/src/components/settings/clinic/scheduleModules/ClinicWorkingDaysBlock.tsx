@@ -59,10 +59,10 @@ export function ClinicWorkingDaysBlock({
 							key={day.value}
 							type="button"
 							size="sm"
-							variant={isActive ? "primary" : "secondary"}
+							variant="secondary"
 							onClick={() => onToggleDay(day.value)}
 							aria-pressed={isActive}
-							className="min-w-[46px] max-md:min-w-[46px] !px-2 text-xs font-bold"
+							className={`min-w-[46px] max-md:min-w-[46px] !px-2 text-xs font-bold ${isActive ? "border-[var(--primary)] bg-[var(--primary-soft)] text-[var(--primary-text)] hover:bg-[var(--primary-soft)]" : "text-[var(--ink-muted)]"}`}
 						>
 							{day.label}
 						</DenteButton>

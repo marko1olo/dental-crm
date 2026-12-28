@@ -9,6 +9,8 @@
 
 import React from "react";
 import { Clock, Timer } from "lucide-react";
+import { useAppStore } from "../../../store/appStore";
+import { useSettingsStore } from "../../../store/settingsStore";
 import { ClinicOperatingModeSelector } from "./scheduleModules/ClinicOperatingModeSelector";
 import { ClinicWorkingHoursBlock } from "./scheduleModules/ClinicWorkingHoursBlock";
 import { ClinicWorkingDaysBlock } from "./scheduleModules/ClinicWorkingDaysBlock";
@@ -61,7 +63,13 @@ export const SettingsClinicScheduleSection: React.FC<SettingsClinicScheduleSecti
 	const currentEnd = typeof clinicProfileDraft?.workdayEnd === "string" ? clinicProfileDraft.workdayEnd : "20:00";
 	const currentDuration = Number(clinicProfileDraft?.defaultVisitMinutes || 30);
 	const currentBuffer = Number(clinicProfileDraft?.appointmentBufferMinutes || 10);
-	const currentMode = typeof clinicProfileDraft?.mode === "string" ? clinicProfileDraft.mode : undefined;
+	const storeClinicMode = useSettingsStore((s) => s.clinicMode);
+	const dashboardClinicMode = useAppStore((s) => s.dashboard?.clinicSettings?.profile?.mode);
+	const currentMode =
+		(typeof clinicProfileDraft?.mode === "string" && clinicProfileDraft.mode.trim()) ||
+		(typeof dashboardClinicMode === "string" && dashboardClinicMode.trim()) ||
+		(typeof storeClinicMode === "string" && storeClinicMode.trim()) ||
+		undefined;
 
 	return (
 		<section className="p-4 sm:p-5 rounded-2xl bg-[var(--paper-soft)] border border-[var(--line)] space-y-5" aria-label="График работы клиники и санитарные интервалы">

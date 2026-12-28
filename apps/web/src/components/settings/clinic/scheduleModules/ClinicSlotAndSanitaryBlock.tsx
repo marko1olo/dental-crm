@@ -40,9 +40,10 @@ export function ClinicSlotAndSanitaryBlock({
 							key={mins}
 							type="button"
 							size="sm"
-							variant={currentDuration === mins ? "primary" : "secondary"}
+							variant="secondary"
+							aria-pressed={currentDuration === mins}
 							onClick={() => onApplyDuration(mins)}
-							className="flex-1 min-w-[74px] text-xs font-semibold"
+							className={`flex-1 min-w-[74px] text-xs font-semibold ${currentDuration === mins ? "border-[var(--primary)] bg-[var(--primary-soft)] text-[var(--primary-text)] hover:bg-[var(--primary-soft)]" : "text-[var(--ink-muted)]"}`}
 						>
 							{mins} мин
 						</DenteButton>
@@ -70,16 +71,17 @@ export function ClinicSlotAndSanitaryBlock({
 							type="button"
 							size="sm"
 							multiline={true}
-							variant={currentBuffer === item.val ? "primary" : "secondary"}
+							variant="secondary"
+							aria-pressed={currentBuffer === item.val}
 							onClick={() => onApplyBuffer(item.val)}
-							className="flex-1 min-w-[84px] text-xs font-semibold justify-center text-center"
+							className={`flex-1 min-w-[84px] text-xs font-semibold justify-center text-center ${currentBuffer === item.val ? "border-[var(--primary)] bg-[var(--primary-soft)] text-[var(--primary-text)] hover:bg-[var(--primary-soft)]" : "text-[var(--ink-muted)]"}`}
 						>
 							{item.label}
 						</DenteButton>
 					))}
 				</div>
 				<p className="text-[11px] text-[var(--ink-muted)] m-0">
-					Технологический интервал между приёмами (рекомендательный, без блокировки записи)
+					Пауза между визитами — администратор всё равно сможет записать пациента вплотную.
 				</p>
 			</div>
 		</div>

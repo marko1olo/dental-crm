@@ -11,26 +11,35 @@ interface DoctorCbctInterpolationSelectorProps {
 	onSelect: (method: CbctInterpolationMethod) => void;
 }
 
-const INTERPOLATION_DISPLAY_RU: Readonly<Record<CbctInterpolationMethod, { readonly title: string; readonly subtitle: string; readonly desc: string }>> = {
+const INTERPOLATION_DISPLAY_RU: Readonly<
+	Record<
+		CbctInterpolationMethod,
+		{ readonly title: string; readonly subtitle: string; readonly desc: string; readonly recommendedFor: string }
+	>
+> = {
 	catmull_rom: {
 		title: "Высокая чёткость",
 		subtitle: "По умолчанию · Максимум деталей",
 		desc: "Точные контуры эмали и корней для всех типов исследований.",
+		recommendedFor: "Золотой стандарт для всех исследований",
 	},
 	b_spline: {
 		title: "Плавное сглаживание",
 		subtitle: "Снижение шума · Импланты",
 		desc: "Уменьшает шум матрицы томографа и помехи от металла.",
+		recommendedFor: "Гайморовы пазухи, мягкие ткани и импланты",
 	},
 	bilinear: {
 		title: "Быстрый режим",
 		subtitle: "Базовый · Для слабых ПК",
 		desc: "Лёгкое сглаживание для комфортной скорости на офисных компьютерах.",
+		recommendedFor: "Слабые офисные ПК и быстрый просмотр",
 	},
 	nearest: {
 		title: "Без сглаживания",
 		subtitle: "Исходные пиксели",
 		desc: "Показывает исходную сетку вокселей без сглаживания.",
+		recommendedFor: "Оценка исходной сетки вокселей",
 	},
 };
 
@@ -38,10 +47,6 @@ export function DoctorCbctInterpolationSelector({
 	activeInterpolation,
 	onSelect,
 }: DoctorCbctInterpolationSelectorProps) {
-	const activeMeta =
-		CBCT_INTERPOLATION_METHODS.find((m) => m.id === activeInterpolation) ??
-		CBCT_INTERPOLATION_METHODS[1];
-
 	const activeDisplay = INTERPOLATION_DISPLAY_RU[activeInterpolation] ?? INTERPOLATION_DISPLAY_RU.catmull_rom;
 	return (
 		<div
@@ -56,12 +61,12 @@ export function DoctorCbctInterpolationSelector({
 					<span className="text-xs font-bold text-[var(--ink)]">Сглаживание срезов КТ</span>
 				</div>
 				<span className="text-[11px] text-[var(--muted)]">
-					Рекомендовано: <strong className="text-[var(--ink)]">{activeMeta?.recommendedFor}</strong>
+					Рекомендовано: <strong className="text-[var(--ink)]">{activeDisplay.recommendedFor}</strong>
 				</span>
 			</div>
 
 			<div
-				className="grid grid-cols-1 sm:grid-cols-3 gap-1.5 p-1 rounded-xl bg-[var(--paper-soft)] border border-[var(--line)]"
+				className="grid grid-cols-1 gap-1.5 p-1 rounded-xl bg-[var(--paper-soft)] border border-[var(--line)]"
 				role="radiogroup"
 				aria-label="Выбор алгоритма 2D-интерполяции срезов КТ"
 				data-testid="cbct-interpolation-segmented-control"
@@ -71,12 +76,12 @@ export function DoctorCbctInterpolationSelector({
 					return (
 						<DenteButton
 							key={method.id}
-							variant={isSelected ? "primary" : "ghost"}
+							variant={isSelected ? "secondary" : "ghost"}
 							multiline={true}
 							onClick={() => onSelect(method.id)}
-							className={`h-auto min-h-0 px-3 py-2 rounded-lg text-xs font-semibold flex-col items-center justify-center text-center gap-0.5 ${
+							className={`w-full px-3 py-2 rounded-lg text-xs font-semibold justify-start text-left ${
 								isSelected
-									? "shadow-xs"
+									? "border-[var(--primary)] bg-[var(--primary-soft)] text-[var(--primary-text)] hover:bg-[var(--primary-soft)] shadow-xs"
 									: "text-[var(--muted)] hover:text-[var(--ink)] hover:bg-[var(--paper)]"
 							}`}
 							data-testid={`cbct-interp-btn-${method.id}`}
@@ -84,11 +89,11 @@ export function DoctorCbctInterpolationSelector({
 							aria-checked={isSelected}
 							title={method.descriptionRu}
 						>
-							<span className="flex flex-col items-center justify-center text-center gap-0.5 w-full">
+							<span className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-0.5 sm:gap-2 w-full min-w-0 leading-normal">
 								<span className="font-bold text-xs">{INTERPOLATION_DISPLAY_RU[method.id].title}</span>
 								<span
-									className={`text-[10px] leading-snug ${
-										isSelected ? "text-teal-100" : "text-[var(--muted)]"
+									className={`text-[11px] leading-snug ${
+										isSelected ? "text-[var(--primary-text)]" : "text-[var(--muted)]"
 									}`}
 								>
 									{INTERPOLATION_DISPLAY_RU[method.id].subtitle}
@@ -99,11 +104,11 @@ export function DoctorCbctInterpolationSelector({
 				})}
 			</div>
 
-			<div className="flex items-start gap-2 pt-1 text-[11px] text-[var(--muted)] border-t border-[var(--line)]">
-				<Info size={13} className="shrink-0 mt-0.5 text-[var(--teal)]" />
-				<div className="leading-tight">
-					<strong className="text-[var(--ink)] font-semibold">{activeDisplay.title}:</strong>{" "}
-					<span>{activeDisplay.desc}</span>
+			<div className="flex items-start gap-2 pt-2 text-[11px] text-[var(--muted)] border-t border-[var(--line)] leading-relaxed">
+				<Info size={13} className="shrink-0 mt-0.5 text-[var(--primary-text)]" aria-hidden="true" />
+				<div className="min-w-0 space-y-0.5">
+					<div className="text-[var(--ink)] font-semibold">{activeDisplay.title}</div>
+					<div>{activeDisplay.desc}</div>
 				</div>
 			</div>
 		</div>

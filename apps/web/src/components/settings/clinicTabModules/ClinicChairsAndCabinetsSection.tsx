@@ -103,7 +103,7 @@ export const ClinicChairsAndCabinetsSection: React.FC<ClinicChairsAndCabinetsSec
 					</span>
 				</div>
 				<p className="text-xs text-[var(--ink-muted)] m-0">
-					Персонал, графики смен, ставки и полномочия собраны на вкладке «Сотрудники».
+					Персонал, графики смен, ставки и полномочия собраны в разделе «Команда и права».
 				</p>
 				<div className="pt-3 border-t border-[var(--line)] flex items-center justify-end">
 					<DenteButton
@@ -111,10 +111,10 @@ export const ClinicChairsAndCabinetsSection: React.FC<ClinicChairsAndCabinetsSec
 						variant="secondary"
 						className="secondary-button compact-button whitespace-nowrap"
 						onClick={onNavigateToStaffTab}
-						aria-label="Добавить сотрудника"
+						aria-label="Открыть раздел Команда и права"
 						rightIcon={<ChevronRight size={14} aria-hidden="true" />}
 					>
-						<span>Вкладка «Сотрудники»</span>
+						<span>Вкладка «Команда и права»</span>
 					</DenteButton>
 				</div>
 			</article>

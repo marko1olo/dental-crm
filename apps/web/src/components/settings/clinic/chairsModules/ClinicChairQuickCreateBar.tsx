@@ -60,7 +60,7 @@ export const ClinicChairQuickCreateBar: React.FC<ClinicChairQuickCreateBarProps>
 				<DenteButton
 					type="button"
 					variant="secondary"
-					className="compact-button secondary-button border-[var(--primary)] bg-[var(--teal-surface)] text-[var(--primary)] hover:bg-[var(--primary)] hover:text-white"
+					size="sm"
 					onClick={() => handleAddChair(`Кресло / Кабинет ${typedChairsCount + 1}`)}
 					leftIcon={<Plus size={14} />}
 				>
@@ -69,7 +69,7 @@ export const ClinicChairQuickCreateBar: React.FC<ClinicChairQuickCreateBarProps>
 				<DenteButton
 					type="button"
 					variant="secondary"
-					className="compact-button secondary-button"
+					size="sm"
 					onClick={() => setPreset(`Кабинет №${typedChairsCount + 1} (Хирургия)`, true, true, true)}
 				>
 					+ Хирургия (RVG и Микроскоп)
@@ -77,7 +77,7 @@ export const ClinicChairQuickCreateBar: React.FC<ClinicChairQuickCreateBarProps>
 				<DenteButton
 					type="button"
 					variant="secondary"
-					className="compact-button secondary-button"
+					size="sm"
 					onClick={() => setPreset("Кабинет гигиены и профосмотра", false, false, false)}
 				>
 					+ Гигиена
@@ -88,7 +88,7 @@ export const ClinicChairQuickCreateBar: React.FC<ClinicChairQuickCreateBarProps>
 				<span className="text-[11px] text-[var(--ink-muted)] font-semibold mr-1">Оснащение:</span>
 				<DenteButton
 					variant="secondary"
-					className={`px-3 text-xs font-semibold ${newChairHasXraySensor ? "border-[var(--primary)] bg-[var(--teal-surface)] text-[var(--primary)]" : ""}`.trim()}
+					className={`px-3 text-xs font-semibold ${newChairHasXraySensor ? "border-[var(--primary)] bg-[var(--teal-surface)] text-[var(--primary-text)]" : ""}`.trim()}
 					type="button"
 					aria-pressed={newChairHasXraySensor}
 					onClick={() => setNewChairHasXraySensor((v: boolean) => !v)}
@@ -97,7 +97,7 @@ export const ClinicChairQuickCreateBar: React.FC<ClinicChairQuickCreateBarProps>
 				</DenteButton>
 				<DenteButton
 					variant="secondary"
-					className={`px-3 text-xs font-semibold ${newChairHasMicroscope ? "border-[var(--primary)] bg-[var(--teal-surface)] text-[var(--primary)]" : ""}`.trim()}
+					className={`px-3 text-xs font-semibold ${newChairHasMicroscope ? "border-[var(--primary)] bg-[var(--teal-surface)] text-[var(--primary-text)]" : ""}`.trim()}
 					type="button"
 					aria-pressed={newChairHasMicroscope}
 					onClick={() => setNewChairHasMicroscope((v: boolean) => !v)}
@@ -106,7 +106,7 @@ export const ClinicChairQuickCreateBar: React.FC<ClinicChairQuickCreateBarProps>
 				</DenteButton>
 				<DenteButton
 					variant="secondary"
-					className={`px-3 text-xs font-semibold ${newChairHasSurgeryKit ? "border-[var(--primary)] bg-[var(--teal-surface)] text-[var(--primary)]" : ""}`.trim()}
+					className={`px-3 text-xs font-semibold ${newChairHasSurgeryKit ? "border-[var(--primary)] bg-[var(--teal-surface)] text-[var(--primary-text)]" : ""}`.trim()}
 					type="button"
 					aria-pressed={newChairHasSurgeryKit}
 					onClick={() => setNewChairHasSurgeryKit((v: boolean) => !v)}

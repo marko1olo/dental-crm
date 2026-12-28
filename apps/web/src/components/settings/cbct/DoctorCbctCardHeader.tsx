@@ -55,7 +55,7 @@ export function DoctorCbctCardHeader({
 				)}
 
 				<DenteButton
-					variant="primary"
+					variant="secondary"
 					onClick={onOpenTuner}
 					className="h-11 min-h-[44px] sm:h-9 sm:min-h-[36px] px-3.5 rounded-xl text-xs font-bold shadow-xs gap-1.5 shrink-0 whitespace-nowrap"
 					data-testid="button-open-cbct-tuner"

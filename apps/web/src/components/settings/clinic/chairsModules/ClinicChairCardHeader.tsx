@@ -50,7 +50,7 @@ export function ClinicChairCardHeader({
 						)}
 					</div>
 					<p className="text-xs text-[var(--muted)] m-0">
-						{chair.room ?? "кабинет не указан"} ·{" "}
+						{chair.room?.trim() || "Кабинет не указан"} ·{" "}
 						{chair.specialization ? specialtyLabels[chair.specialization] : "универсально"}
 						{chair.defaultDoctorId && " · Врач закреплён"}
 					</p>

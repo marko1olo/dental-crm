@@ -403,7 +403,7 @@ export const ClinicBrandingUploadCard: React.FC<ClinicBrandingUploadCardProps> =
 
 				<DenteButton
 					type="button"
-					variant="primary"
+					variant="secondary"
 					size="md"
 					className="max-md:min-h-[44px] max-md:h-11"
 					loading={isSaving}

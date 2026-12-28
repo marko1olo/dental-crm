@@ -24,7 +24,7 @@ export const ClinicEgiszAutonomousRow: React.FC<ClinicEgiszAutonomousRowProps> =
 							Автономный режим (без принудительной выгрузки в ЕГИСЗ)
 						</span>
 						<span className="text-xs font-semibold px-1.5 py-0.5 rounded bg-[var(--success-soft)] text-[var(--success)] border border-[var(--line)]">
-							Соло-практика
+							Локальный режим
 						</span>
 					</div>
 					<p className="text-[11px] text-[var(--muted)] m-0 leading-relaxed">

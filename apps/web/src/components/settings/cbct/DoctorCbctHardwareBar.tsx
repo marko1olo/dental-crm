@@ -71,12 +71,12 @@ export function DoctorCbctHardwareBar({
 						)}
 					</div>
 					<div className="text-[11px] text-[var(--muted)] mt-0.5">
-						Даунскейл 3D: <strong className="font-mono text-[var(--ink)]">{hwAdaptive.ctDownsampleFactor}x</strong> • Пакет срезов: <strong className="font-mono text-[var(--ink)]">{hwAdaptive.ctSliceBatchSize}</strong>
+						Масштаб объёма 3D: <strong className="font-mono text-[var(--ink)]">{hwAdaptive.ctDownsampleFactor}×</strong> • Пакет срезов: <strong className="font-mono text-[var(--ink)]">{hwAdaptive.ctSliceBatchSize}</strong>
 					</div>
 				</div>
 			</div>
 
-			<div className="flex items-center gap-2">
+			<div className="flex flex-wrap items-center gap-2 max-w-full min-w-0">
 				<DenteButton
 					type="button"
 					variant="secondary"
@@ -88,7 +88,7 @@ export function DoctorCbctHardwareBar({
 				>
 					<span>Переоценить</span>
 				</DenteButton>
-				<div className="inline-flex rounded-xl border border-[var(--line)] bg-[var(--paper-soft)] p-1 text-[11px] gap-0.5">
+				<div className="flex flex-wrap max-w-full rounded-xl border border-[var(--line)] bg-[var(--paper-soft)] p-1 text-[11px] gap-1">
 					{TIER_OPTIONS.map((item) => {
 						const isSelected = item.key === null ? overrideTier === null : overrideTier === item.key;
 						return (

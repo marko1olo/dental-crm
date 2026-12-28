@@ -54,7 +54,7 @@ export const ClinicChairDaysBar: React.FC<ClinicChairDaysBarProps> = ({
 					type="button"
 					variant="ghost"
 					size="sm"
-					className="text-teal-600 hover:text-teal-700 hover:bg-teal-50 dark:hover:bg-teal-950/30"
+					className="text-[var(--primary-text)] hover:bg-[var(--primary-soft)]"
 					onClick={() => applyChairHoursToAll(chairId)}
 					title="Скопировать часы кресла ко всем выбранным дням"
 					leftIcon={<Clock size={12} />}
@@ -72,11 +72,11 @@ export const ClinicChairDaysBar: React.FC<ClinicChairDaysBarProps> = ({
 					const isWorking = workingDays.includes(day.value);
 					return (
 						<DenteButton
-							className={`min-w-[42px] max-md:min-w-[44px] !px-1.5 text-[11px] font-bold ${isWorking ? "bg-teal-600 text-white border-teal-600" : "text-[var(--muted)]"}`}
+							className={`min-w-[42px] max-md:min-w-[44px] !px-1.5 text-[11px] font-bold ${isWorking ? "border-[var(--primary)] bg-[var(--primary-soft)] text-[var(--primary-text)] hover:bg-[var(--primary-soft)]" : "text-[var(--muted)]"}`}
 							key={day.value}
 							type="button"
 							size="sm"
-							variant={isWorking ? "primary" : "secondary"}
+							variant="secondary"
 							aria-pressed={isWorking}
 							onClick={() => toggleChairWorkingDay(chairId, day.value)}
 						>

@@ -56,7 +56,7 @@ export const ClinicLicenseInputs: React.FC<ClinicLicenseInputsProps> = ({
 					type="text"
 					label="Кем выдана лицензия (Лицензирующий орган)"
 					data-testid="input-clinic-license-issuer"
-					placeholder="Департамент здравоохранения города Москвы"
+					placeholder="Например: Минздрав региона"
 					value={medicalLicenseIssuer}
 					hint="Указывается в шапке информированных добровольных согласий (ИДС)"
 					onChange={(e) =>

@@ -14,7 +14,7 @@ export const ClinicLicenseActivitiesGrid: React.FC<ClinicLicenseActivitiesGridPr
 }) => {
 	return (
 		<div className="pt-3 border-t border-[var(--line)] space-y-2">
-			<div className="flex items-center justify-between">
+			<div className="flex flex-wrap items-center justify-between gap-2">
 				<span className="text-xs font-bold text-[var(--ink)]">
 					Номенклатурные направления деятельности по лицензии:
 				</span>
@@ -22,7 +22,7 @@ export const ClinicLicenseActivitiesGrid: React.FC<ClinicLicenseActivitiesGridPr
 					href="https://roszdravnadzor.gov.ru/services/licenses"
 					target="_blank"
 					rel="noreferrer noopener"
-					className="text-[11px] text-[var(--teal)] hover:underline inline-flex items-center gap-1"
+					className="text-xs text-[var(--primary-text)] hover:underline inline-flex items-center gap-1 shrink-0 min-h-[28px] max-md:min-h-[44px] px-1"
 				>
 					<span>Реестр Росздравнадзора</span>
 					<ExternalLink size={11} aria-hidden="true" />

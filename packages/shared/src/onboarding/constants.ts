@@ -197,7 +197,7 @@ export const STARTER_15_ESSENTIAL_DENTAL_SERVICES: readonly StarterDentalService
 		description: "Герметичное временное закрытие полости зуба на период между этапами лечения",
 	},
 	{
-		code: "A16.07.002.010",
+		code: "A16.07.002",
 		title: "Восстановление зуба пломбой: лечение поверхностного кариеса",
 		category: "therapy",
 		specialty: "therapist",

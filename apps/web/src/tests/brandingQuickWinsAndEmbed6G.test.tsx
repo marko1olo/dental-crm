@@ -101,7 +101,13 @@ describe("BL-1..BL-3 Web Quick Wins (Consents, Branding Upload, Booking Share, E
 		assert.ok(html.includes("Подставляем в бланки медкарты, договоры, акты и счета."));
 		assert.ok(html.includes("Изображение подписи для справок, договоров и актов"));
 		assert.ok(html.includes('data-testid="btn-save-branding-assets"'));
-		assert.ok(html.includes("bg-[var(--primary)]"), "Save branding button must be Primary CTA");
+		const saveBtnMatch = html.match(/<button[^>]*data-testid="btn-save-branding-assets"[^>]*>/);
+		assert.ok(saveBtnMatch, "Save branding button must render");
+		assert.equal(
+			saveBtnMatch[0].includes("bg-[var(--primary)] hover:bg-[var(--primary-hover)] text-white"),
+			false,
+			"Save branding button must be Secondary so #settings/clinic keeps a single Primary CTA",
+		);
 		assert.equal(html.includes("Сохранение..."), false);
 	});
 
