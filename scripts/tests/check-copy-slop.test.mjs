@@ -1132,3 +1132,71 @@ test("Guard-Hardener V25: scanBrandClassB & scanJsonCatalogBrands catch brands i
 	`;
 	assert.deepEqual(scanBrandClassB("apps/web/src/components/catalog/clean.ts", cleanTs), []);
 });
+
+test("Guard-Hardener V26: ZrO2/ZrO₂ formula exempt in check-copy-slop, PRESETS/DEFAULT_ITEMS arrays caught (tags exempt), and confirmed #3 Class A allowlist", () => {
+	// A. Chemical formula ZrO2 / ZrO₂ is NOT a commercial brand in brand_class_b_leak, while real brands still fire!
+	const zroTemplate = `
+		export const MEDPLAN_TEMPLATE = \`<td>Безметалловая коронка из диоксида циркония (ZrO2) и ZrO₂</td>\`;
+	`;
+	assert.deepEqual(
+		scanBrandClassB("packages/shared/src/documents/templates/generalContracts/templateGenerators.ts", zroTemplate),
+		[],
+		"ZrO2/ZrO₂ chemical formula must not trigger brand_class_b_leak",
+	);
+	const realBrands = `
+		export const BAD_BRAND_PRESETS = [
+			"Prettau",
+			"E.max",
+			"Straumann",
+			"Nobel Biocare",
+			"Filtek",
+			"Bio-Oss",
+		];
+	`;
+	const brandHits = scanBrandClassB("apps/web/src/components/catalog/badBrands.ts", realBrands);
+	const hitNames = new Set(brandHits.map((h) => h.brand.toLowerCase()));
+	for (const expected of ["prettau", "e.max", "straumann", "nobel biocare", "filtek", "bio-oss"]) {
+		assert.ok(hitNames.has(expected), `Must STILL catch real brand "${expected}", got: ${JSON.stringify([...hitNames])}`);
+	}
+
+	// B. BRAND_CLASS_B_PRESET_DECL_RE catches unnamed-prop arrays (PRESETS, DEFAULT_ITEMS) and spares tags: ["filtek"]
+	const bareArrays = `
+		export const PRESETS = ["Filtek"];
+		export const DEFAULT_ITEMS = ["Bio-Oss"];
+	`;
+	const bareHits = scanBrandClassB("apps/web/src/components/catalog/bareArrays.ts", bareArrays);
+	assert.equal(bareHits.length, 2, `Expected 2 bare array hits (PRESETS + DEFAULT_ITEMS), got: ${JSON.stringify(bareHits)}`);
+	assert.ok(bareHits.some((h) => h.element === "PRESET" && h.brand === "Filtek"));
+	assert.ok(bareHits.some((h) => h.element === "PRESET" && h.brand === "Bio-Oss"));
+
+	const tagExempt = `
+		export const PRESETS = [
+			{ id: "p1", label: "Композитная реставрация", tags: ["filtek", "bio-oss"] },
+		];
+		export const searchItem = { tags: ["filtek"] };
+	`;
+	assert.deepEqual(
+		scanBrandClassB("apps/web/src/components/catalog/searchTags.ts", tagExempt),
+		[],
+		"Search tags arrays must not trigger brand_class_b_leak even inside PRESETS",
+	);
+
+	// 3. Confirmed #3 Class A triage allowlist entries (with non-allowlisted sibling check)
+	for (const classAPath of [
+		"packages/shared/src/mdlp/catalog.ts",
+		"packages/shared/src/fiscal/markingValidation.ts",
+		"apps/web/src/components/implants/implantTiBaseCatalog.ts",
+		"packages/shared/src/clinical/materials/therapyMaterialsData.ts",
+		"packages/shared/src/clinical/materials/implantAndBoneMaterialsData.ts",
+		"apps/web/src/components/implants/implantQuickPresets.ts",
+		"packages/shared/src/clinical/stenographer/clinicalVoiceSpeechFormatter.ts",
+	]) {
+		assert.ok(findClassABrandAllowlistEntry(classAPath), `Confirmed #3 file must be Class A allowlisted: ${classAPath}`);
+		assert.deepEqual(scanBrandClassB(classAPath, bareArrays), [], `Expected 0 brand_class_b_leak hits for ${classAPath}`);
+	}
+	assert.equal(
+		findClassABrandAllowlistEntry("packages/shared/src/clinical/materials/unknownPresets.ts"),
+		null,
+		"Must allowlist only triaged files in clinical/materials/, not arbitrary new files",
+	);
+});

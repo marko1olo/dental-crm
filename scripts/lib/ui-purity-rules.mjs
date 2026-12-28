@@ -4881,3 +4881,249 @@ export function scanDuplicateResponsiveSpanText(filePath, content, preParsedSf =
 	walk(sf, false);
 	return findings;
 }
+
+const LEGACY_FALLBACK_STATUS_RE = /\b(?:404|405|501)\b/;
+
+function isFetchCallNode(node) {
+	if (!ts.isCallExpression(node)) return false;
+	if (ts.isIdentifier(node.expression) && node.expression.text === "fetch") return true;
+	return (
+		ts.isPropertyAccessExpression(node.expression) &&
+		ts.isIdentifier(node.expression.expression) &&
+		(node.expression.expression.text === "globalThis" || node.expression.expression.text === "window") &&
+		node.expression.name.text === "fetch"
+	);
+}
+
+function collectSameFnFetchCalls(rootNode, out = []) {
+	if (!rootNode) return out;
+	if (isFetchCallNode(rootNode)) out.push(rootNode);
+	ts.forEachChild(rootNode, (child) => {
+		if (
+			ts.isFunctionDeclaration(child) ||
+			ts.isFunctionExpression(child) ||
+			ts.isArrowFunction(child) ||
+			ts.isMethodDeclaration(child)
+		) {
+			return;
+		}
+		collectSameFnFetchCalls(child, out);
+	});
+	return out;
+}
+
+function hasLegacyStatusCheck(text, varName) {
+	if (!text) return false;
+	const escaped = varName.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+	return new RegExp(`\\b${escaped}\\.status\\b`).test(text) && LEGACY_FALLBACK_STATUS_RE.test(text);
+}
+
+/**
+ * Guard-Hardener V26 (`non_404_legacy_fetch_fallback`):
+ * Catches primary `fetch()` falling back to a second `fetch()` on ANY `!res.ok`
+ * (including 401/403/429/500) without explicitly checking `res.status === 404 || 405 || 501`
+ * (lesson: `visitApi.ts:146-160`, `patientsApi.ts:941-956`, `useBookingDoctorsQuery.ts:46-66`).
+ * Covers:
+ *   1. `if (!res.ok) { ... fetch(alt) }` / `if (res.ok) ... else { ... fetch(alt) }`
+ *   2. Early return `if (res.ok) return ...; ... fetch(alt)` without status gate before `fetch(alt)`
+ *   3. Loop candidate fallback `for (const url of urls) { const res = await fetch(url); if (res.ok) return ...; }`
+ * Zero FP on network-only `try { fetch(a) } catch { fetch(b) }`, explicit 404/405/501 gates, and tests.
+ */
+export function scanNon404LegacyFetchFallback(filePath, content) {
+	const norm = String(filePath || "").replace(/\\/g, "/");
+	if (
+		!content ||
+		!/\.(?:tsx?|jsx?|mjs)$/.test(norm) ||
+		/(?:^|\/)(?:__tests__|tests)(?:\/|$)|\.(?:test|spec)\.[cm]?[jt]sx?$/i.test(norm) ||
+		!content.includes("fetch(")
+	) {
+		return [];
+	}
+
+	const sf = ts.createSourceFile(norm, content, ts.ScriptTarget.Latest, true, rotScriptKindFor(norm));
+	const findings = [];
+	const seen = new Set();
+	const lineOf = (pos) => sf.getLineAndCharacterOfPosition(pos).line + 1;
+
+	const pushHit = (node, snippetText, reason) => {
+		const line = lineOf(node.getStart(sf));
+		if (seen.has(line)) return;
+		seen.add(line);
+		findings.push({
+			rule: "non_404_legacy_fetch_fallback",
+			file: norm,
+			line,
+			snippet: snippetText.replace(/\s+/g, " ").trim().slice(0, 140),
+			message:
+				`${reason} ` +
+				`Ограничь fallback-запрос строгой проверкой \`status === 404 || status === 405 || status === 501\`, иначе ошибки 401/403/429/500 удваиваются на сервере и затирают исходный HTTP-статус.`,
+		});
+	};
+
+	const inspectFunctionBody = (body) => {
+		const ownFetches = collectSameFnFetchCalls(body);
+		if (ownFetches.length === 0) return;
+
+		const walkBody = (node) => {
+			if (
+				node !== body &&
+				(ts.isFunctionDeclaration(node) ||
+					ts.isFunctionExpression(node) ||
+					ts.isArrowFunction(node) ||
+					ts.isMethodDeclaration(node))
+			) {
+				return;
+			}
+
+			// Form 1: if (!res.ok) { fetch(...) } or if (res.ok) { ... } else { fetch(...) }
+			if (ts.isIfStatement(node) && ownFetches.length >= 2) {
+				const condText = node.expression.getText(sf);
+				const notOkMatch = condText.match(/!\s*([A-Za-z_$][\w$]*)\.ok\b/);
+				if (notOkMatch) {
+					const varName = notOkMatch[1];
+					const thenFetches = collectSameFnFetchCalls(node.thenStatement);
+					if (thenFetches.length > 0 && !hasLegacyStatusCheck(condText, varName)) {
+						const thenText = node.thenStatement.getText(sf);
+						const prefix = thenText.slice(0, Math.max(0, thenText.indexOf("fetch(")));
+						if (!hasLegacyStatusCheck(prefix, varName)) {
+							pushHit(
+								thenFetches[0],
+								`if (${condText}) -> ${thenFetches[0].getText(sf)}`,
+								`Второй \`fetch()\` вызывается на любой \`!${varName}.ok\` без проверки \`${varName}.status === 404 || 405 || 501\`.`,
+							);
+						}
+					}
+				} else if (node.elseStatement) {
+					const okMatch = condText.match(/^\s*([A-Za-z_$][\w$]*)\.ok\s*$/);
+					if (okMatch) {
+						const varName = okMatch[1];
+						const elseFetches = collectSameFnFetchCalls(node.elseStatement);
+						if (elseFetches.length > 0) {
+							let guarded = false;
+							if (ts.isIfStatement(node.elseStatement)) {
+								guarded = hasLegacyStatusCheck(node.elseStatement.expression.getText(sf), varName);
+							}
+							if (!guarded) {
+								const elseText = node.elseStatement.getText(sf);
+								const beforeFetch = elseText.slice(0, Math.max(0, elseText.indexOf("fetch(")));
+								guarded = hasLegacyStatusCheck(beforeFetch, varName);
+							}
+							if (!guarded) {
+								pushHit(
+									elseFetches[0],
+									`else -> ${elseFetches[0].getText(sf)}`,
+									`Ветка \`else\` после \`if (${varName}.ok)\` вызывает второй \`fetch()\` без проверки \`${varName}.status === 404 || 405 || 501\`.`,
+								);
+							}
+						}
+					}
+				}
+			}
+
+			// Form 3: for/for-of loop retrying candidate URLs whenever `!res.ok` (returns on `res.ok`, otherwise continues silently)
+			if (ts.isForOfStatement(node) || ts.isForStatement(node)) {
+				const loopFetches = collectSameFnFetchCalls(node.statement);
+				if (loopFetches.length > 0) {
+					const loopText = node.statement.getText(sf);
+					let foundLoopFallback = null;
+					const findOkReturnIf = (n) => {
+						if (foundLoopFallback) return;
+						if (
+							n !== node.statement &&
+							(ts.isFunctionDeclaration(n) ||
+								ts.isFunctionExpression(n) ||
+								ts.isArrowFunction(n) ||
+								ts.isMethodDeclaration(n))
+						) {
+							return;
+						}
+						if (ts.isIfStatement(n)) {
+							const cond = n.expression.getText(sf);
+							const okMatch = cond.match(/^\s*([A-Za-z_$][\w$]*)\.ok\b/);
+							if (okMatch && !/!\s*[A-Za-z_$][\w$]*\.ok\b/.test(cond)) {
+								let hasReturn = false;
+								const checkRet = (inner) => {
+									if (hasReturn) return;
+									if (
+										ts.isFunctionDeclaration(inner) ||
+										ts.isFunctionExpression(inner) ||
+										ts.isArrowFunction(inner) ||
+										ts.isMethodDeclaration(inner)
+									) {
+										return;
+									}
+									if (ts.isReturnStatement(inner)) {
+										hasReturn = true;
+										return;
+									}
+									ts.forEachChild(inner, checkRet);
+								};
+								checkRet(n.thenStatement);
+								if (hasReturn) {
+									const varName = okMatch[1];
+									const hasStatusGate =
+										hasLegacyStatusCheck(loopText, varName) ||
+										new RegExp(`\\b${varName}\\.status\\s*(?:===|!==|>=|<=)`).test(loopText);
+									if (!hasStatusGate) foundLoopFallback = varName;
+								}
+							}
+						}
+						ts.forEachChild(n, findOkReturnIf);
+					};
+					findOkReturnIf(node.statement);
+					if (foundLoopFallback) {
+						pushHit(
+							loopFetches[0],
+							`for (...) { ${foundLoopFallback} = await ${loopFetches[0].getText(sf)}; if (${foundLoopFallback}.ok) return ... }`,
+							`Цикл перебора URL-кандидатов продолжает штурмовать следующий URL при любой ошибке \`!${foundLoopFallback}.ok\` (вкл. 401/403/429/500) без проверки \`${foundLoopFallback}.status === 404 || 405 || 501\`.`,
+						);
+					}
+				}
+			}
+
+			ts.forEachChild(node, walkBody);
+		};
+
+		walkBody(body);
+
+		// Form 2: early-return `if (res.ok) return ...; ... fetch(alt)` without status gate before fetch(alt)
+		if (ts.isBlock(body) && ownFetches.length >= 2) {
+			const stmts = body.statements;
+			for (let i = 0; i < stmts.length; i++) {
+				const st = stmts[i];
+				if (!ts.isIfStatement(st) || st.elseStatement) continue;
+				const okMatch = st.expression.getText(sf).match(/^\s*([A-Za-z_$][\w$]*)\.ok\s*$/);
+				if (!okMatch) continue;
+				if (!/\breturn\b/.test(st.thenStatement.getText(sf))) continue;
+				const varName = okMatch[1];
+				const after = stmts.slice(i + 1);
+				const afterFetches = after.flatMap((s) => collectSameFnFetchCalls(s));
+				if (afterFetches.length === 0) continue;
+				const afterText = after.map((s) => s.getText(sf)).join("\n");
+				const beforeFetch = afterText.slice(0, Math.max(0, afterText.indexOf("fetch(")));
+				if (!hasLegacyStatusCheck(beforeFetch, varName)) {
+					pushHit(
+						afterFetches[0],
+						`if (${varName}.ok) return ...; ${afterFetches[0].getText(sf)}`,
+						`После раннего \`return\` в \`if (${varName}.ok)\` вызывается второй \`fetch()\` без проверки \`${varName}.status === 404 || 405 || 501\`.`,
+					);
+				}
+			}
+		}
+	};
+
+	const walk = (node) => {
+		if (
+			(ts.isFunctionDeclaration(node) ||
+				ts.isFunctionExpression(node) ||
+				ts.isArrowFunction(node) ||
+				ts.isMethodDeclaration(node)) &&
+			node.body
+		) {
+			inspectFunctionBody(node.body);
+		}
+		ts.forEachChild(node, walk);
+	};
+	walk(sf);
+	return findings;
+}

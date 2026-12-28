@@ -4640,3 +4640,81 @@ test("Guard-Hardener V24: --files strict fail-fast (comma-joined, missing, empty
 		rmSync(tmp, { recursive: true, force: true });
 	}
 });
+
+test("Guard-Hardener V26: non_404_legacy_fetch_fallback catches else/if(!ok)/early-return/loop fallbacks while sparing 404/405/501, network catch, and tests", () => {
+	const check = (file, code) =>
+		checkRot058AstDiffGuards(diffWith(file, code), { readFileText: () => null }).filter(
+			(v) => v.pattern.rule === "ANTI_BLIND_NON_404_LEGACY_FETCH_FALLBACK",
+		);
+
+	// Positives: all 4 real-world bypass shapes
+	assert.equal(
+		check(
+			"apps/web/src/services/visitApi.ts",
+			"export async function f() { const primaryRes = await fetch('/a'); if (primaryRes.ok) { return primaryRes.json(); } else { const legacyRes = await fetch('/b'); return legacyRes.json(); } }",
+		).length,
+		1,
+		"Must catch else fallback after if (primaryRes.ok) without 404/405/501",
+	);
+	assert.equal(
+		check(
+			"apps/web/src/services/patientsApi.ts",
+			"export async function f() { const res = await fetch('/a'); if (res.ok) return res.json(); const altRes = await fetch('/b'); return altRes.json(); }",
+		).length,
+		1,
+		"Must catch early-return fallback without 404/405/501",
+	);
+	assert.equal(
+		check(
+			"apps/web/src/services/legacyApi.ts",
+			"export async function f() { const res = await fetch('/a'); if (!res.ok) { const alt = await fetch('/b'); return alt.json(); } return res.json(); }",
+		).length,
+		1,
+		"Must catch if (!res.ok) secondary fetch without 404/405/501",
+	);
+	assert.equal(
+		check(
+			"apps/web/src/components/booking/hooks/useBookingDoctorsQuery.ts",
+			"export async function f(urls: string[]) { for (const url of urls) { const res = await fetch(url); if (res.ok) { return res.json(); } } return null; }",
+		).length,
+		1,
+		"Must catch loop candidate URL retry on any !res.ok without status check",
+	);
+
+	// Negatives: explicit 404/405/501 guards, network-only try/catch, independent batch warmup loop, tests
+	assert.equal(
+		check(
+			"apps/web/src/services/visitApi.ts",
+			"export async function f() { const primaryRes = await fetch('/a'); if (primaryRes.ok) { return primaryRes.json(); } else if (primaryRes.status === 404 || primaryRes.status === 405 || primaryRes.status === 501) { return (await fetch('/b')).json(); } else { throw new Error('err'); } }",
+		).length,
+		0,
+	);
+	assert.equal(
+		check(
+			"apps/web/src/services/patientsApi.ts",
+			"export async function f() { const res = await fetch('/a'); if (res.ok) return res.json(); if (res.status !== 404 && res.status !== 405 && res.status !== 501) throw new Error('err'); return (await fetch('/b')).json(); }",
+		).length,
+		0,
+	);
+	assert.equal(
+		check(
+			"apps/web/src/services/photographyApi.ts",
+			"export async function f() { let res; try { res = await fetch('https://lan/a'); } catch { res = await fetch('/a'); } return res; }",
+		).length,
+		0,
+	);
+	assert.equal(
+		check(
+			"apps/web/src/services/storage/statutoryCatalogCache.ts",
+			"export async function warm(targets: string[]) { for (const url of targets) { const res = await fetch(url); if (res.ok) save(url); } }",
+		).length,
+		0,
+	);
+	assert.equal(
+		check(
+			"apps/web/src/services/__tests__/visitApi.test.ts",
+			"export async function f() { const res = await fetch('/a'); if (!res.ok) return fetch('/b'); }",
+		).length,
+		0,
+	);
+});

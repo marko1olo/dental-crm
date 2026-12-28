@@ -1035,20 +1035,57 @@ export const CLASS_A_BRAND_ALLOWLIST = [
 		pattern: /(?:^|\/)autoclaveLogParser\.ts$/i,
 		reason: "Парсер логов автоклавов — обязан распознавать заголовки выгрузок реальных устройств при пакетном импорте.",
 	},
+	{
+		id: "mdlp_drugs_registry",
+		category: "regulatory_catalog",
+		pattern: /(?:^|\/)packages\/shared\/src\/mdlp\/catalog\.ts$/i,
+		reason: "Законный справочник ЛС МДЛП (`tradeName`/`inn`/`atxCode`, помечен `gtinSource: \"synthetic_fixture\"` до сверки с реестром).",
+	},
+	{
+		id: "marking_gtin_lookup",
+		category: "regulatory_catalog",
+		pattern: /(?:^|\/)packages\/shared\/src\/fiscal\/markingValidation\.ts$/i,
+		reason: "Законный `GTIN -> tradeName` справочник для `parseChestnyZnakDataMatrix()` (Честный ЗНАК / МДЛП).",
+	},
+	{
+		id: "implant_tibase_compatibility",
+		category: "implant_catalog",
+		pattern: /(?:^|\/)apps\/web\/src\/components\/implants\/implantTiBaseCatalog\.ts$/i,
+		reason: "Инженерный справочник совместимости Ti-Base / скан-боди / отвёрток / торков имплантационных систем.",
+	},
+	{
+		id: "clinical_market_materials_selector",
+		category: "implant_catalog",
+		pattern: /(?:^|\/)packages\/shared\/src\/clinical\/materials\/(?:therapyMaterialsData|implantAndBoneMaterialsData)\.ts$/i,
+		reason: "Рыночный каталог выбора реальных материалов для `ClinicMaterialStack` / `MaterialBomsQuickCatalogModal` (не дефолтный UI-спам).",
+	},
+	{
+		id: "implant_quick_presets_selector",
+		category: "implant_catalog",
+		pattern: /(?:^|\/)apps\/web\/src\/components\/implants\/implantQuickPresets\.ts$/i,
+		reason: "Хирургический селектор систем и `parseStockDimensions` (`DEMO_CANONICAL_IMPLANT_STOCK` изолирован за `isDemoShowcaseMode()`).",
+	},
+	{
+		id: "clinical_voice_material_matcher",
+		category: "speech_nlp",
+		pattern: /(?:^|\/)packages\/shared\/src\/clinical\/stenographer\/clinicalVoiceSpeechFormatter\.ts$/i,
+		reason: "STT-матчер голосовой диктовки врача (`KNOWN_MATERIALS[].patterns`).",
+	},
 ];
 
 export const LEGACY_INVENTORY_MIGRATION_FILE_RE = /(?:^|\/)crmWarehouseLabSeederModule\.ts$/i;
 
 export const COMMERCIAL_BRAND_CLASS_B_RE =
-	/(?<![\p{L}\p{N}_.])(?:Osstem(?:\s+TS\s+(?:III|IV)(?:\s+SA)?)?|Straumann|Nobel(?:\s+(?:Biocare|Active|Parallel|Replace))?|Dentium|Implantium|MegaGen|AnyRidge|Ankylos|Alpha-?Bio|Bicon|Zimmer(?:\s+Dental)?|BioHorizons|Astra\s+Tech|MIS\s+(?:Implants|SEVEN|C1|V3|MGuide)|Bio-?Oss|Bio-?Gide|Geistlich|Filtek|Estelite|Ceram\.x|Spectra\s+ST|Prettau|Katana(?:\s*ML)?|ZrO[2₂]|IPS\s+e[.\-]?max|e[.\-]max|Variolink|Protemp|Fuji\s*IX|Twinky\s+Star|Ketac(?:\s+Molar)?|OptiBond|Biodentine|Pulpotec|Fissurit|Helioseal|Clinpro|головк[аи]\s+Enhance|Enhance\s+(?:Finishing|System|Cup|Disc|Point)|Charisma|Gradia|Tetric|Clearfil|AH\s*Plus|Prolene|Vicryl|Air-?Flow|Philips\s+ZOOM|Zoom\s*4|Spark\s+Aligners|Элайнеры\s+Spark|Damon(?:\s+(?:Q|Q2|Clear|3MX))?|Invisalign|Ultracain|Ультракаин|Септанест|Септонест|Убистезин|Скандонест|Melag(?:\s+Vacuklav)?|Vacuklav|Euronda|W&H\s+Lisa|Дезар-?\d*|Pozis(?:\s+ХФ)?|Винар\s+МедИС|ИнТест|TS3S3510S|Articaini)(?![\p{L}\p{N}_])/iu;
+	/(?<![\p{L}\p{N}_.])(?:Osstem(?:\s+TS\s+(?:III|IV)(?:\s+SA)?)?|Straumann|Nobel(?:\s+(?:Biocare|Active|Parallel|Replace))?|Dentium|Implantium|MegaGen|AnyRidge|Ankylos|Alpha-?Bio|Bicon|Zimmer(?:\s+Dental)?|BioHorizons|Astra\s+Tech|MIS\s+(?:Implants|SEVEN|C1|V3|MGuide)|Bio-?Oss|Bio-?Gide|Geistlich|Filtek|Estelite|Ceram\.x|Spectra\s+ST|Prettau|Katana(?:\s*ML)?|IPS\s+e[.\-]?max|e[.\-]max|Variolink|Protemp|Fuji\s*IX|Twinky\s+Star|Ketac(?:\s+Molar)?|OptiBond|Biodentine|Pulpotec|Fissurit|Helioseal|Clinpro|головк[аи]\s+Enhance|Enhance\s+(?:Finishing|System|Cup|Disc|Point)|Charisma|Gradia|Tetric|Clearfil|AH\s*Plus|Prolene|Vicryl|Air-?Flow|Philips\s+ZOOM|Zoom\s*4|Spark\s+Aligners|Элайнеры\s+Spark|Damon(?:\s+(?:Q|Q2|Clear|3MX))?|Invisalign|Ultracain|Ультракаин|Септанест|Септонест|Убистезин|Скандонест|Melag(?:\s+Vacuklav)?|Vacuklav|Euronda|W&H\s+Lisa|Дезар-?\d*|Pozis(?:\s+ХФ)?|Винар\s+МедИС|ИнТест|TS3S3510S|Articaini)(?![\p{L}\p{N}_])/iu;
 
 const BRAND_CLASS_B_SCOPE_RE = /^(?:apps\/web\/src|apps\/api\/src|packages\/shared\/src)\//;
 const BRAND_CLASS_B_SKIP_JSON_RE = /(?:^|\/)(?:i18n|__tests__|tests|migrations|drizzle)(?:\/|$)|(?:^|\/)meta\/_journal\.json$|(?:^|\/)(?:package(?:-lock)?|tsconfig[^/]*)\.json$|\.(?:test|spec)\.json$/i;
 const BRAND_CLASS_B_PROP_RE =
 	/^(?:commercialTitle|label|name|title|subtitle|description|summary|template|legacyName|canonicalName|heading|placeholder|text|body|note|notes|clinicalNotes|nameRu|titleRu|subtitleRu|descriptionRu|shortNameRu|summaryRu|labelRu|textRu|procedureName|categoryName|materialsHeadline|defaultMaterialsHeadlineRu|materialsAndSystems|materialsOrSystems|material|materialName|serviceTitle|serviceNameRu|categoryNameRu|customTitle|badge|badgeRu|desc|cta|actionLabel|tooltip|hint|caption|clinicalDescription|treatmentProtocol|doctorNotesRu|reason|reasonRu|message|messageRu|stageName|kitName)$/i;
 const BRAND_CLASS_B_NON_VISIBLE_PROP_RE =
-	/^(?:id|key|slug|code|code804n|icd10|category|specialty|aliases|keywords|patterns|synonyms|matchTokens|searchTerms|brandKey|systemKey|url|href|path|icon|className)$/i;
-const BRAND_CLASS_B_PRESET_DECL_RE = /(?:PRESETS?|TEMPLATES?|CATALOG|SEEDS?|FIXTURES?)$/i;
+	/^(?:id|key|slug|code|code804n|icd10|category|specialty|aliases|keywords|patterns|synonyms|matchTokens|searchTerms|tags|brandKey|systemKey|url|href|path|icon|className)$/i;
+const BRAND_CLASS_B_PRESET_DECL_RE =
+	/(?:PRESETS?|TEMPLATES?|CATALOG|SEEDS?|FIXTURES?|DEFAULTS|DEFAULT_(?:ITEMS|OPTIONS|SERVICES|MATERIALS|LIST|VALUES|PROTOCOLS|PROCEDURES|PLANS|CARDS|ENTRIES|ROWS|DATA))$/i;
 const BRAND_CLASS_B_ATTR_SET = new Set([
 	"title", "aria-label", "placeholder", "label", "subtitle",
 	"description", "helperText", "error", "errorMessage", "message",

@@ -91,6 +91,7 @@ import {
 	scanMobileTableMinWidthCss,
 	scanModalHeaderActionsNoMobileWrap,
 	scanNativeInputTime,
+	scanNon404LegacyFetchFallback,
 	scanOverflowHiddenWrapsSticky,
 	scanPopoverBottomEdgeClamp,
 	scanPrintRawToothStateAndMinusZero,
@@ -4325,6 +4326,8 @@ const ROT058_RULE_META = {
 	// Guard-Hardener V22 Rules
 	css_nav_animation_both: { rule: "ANTI_BLIND_CSS_NAV_ANIMATION_BOTH", severity: "CRITICAL", gateKey: "UI_XRAY_LAYOUT" },
 	case_collision_filename: { rule: "ANTI_BLIND_CASE_COLLISION_FILENAME", severity: "CRITICAL", gateKey: "DYNAMIC_IMPORTS" },
+	// Guard-Hardener V26 Rules
+	non_404_legacy_fetch_fallback: { rule: "ANTI_BLIND_NON_404_LEGACY_FETCH_FALLBACK", severity: "HIGH", gateKey: "FETCH_AND_IO_BOUNDARIES" },
 };
 
 const FORBIDDEN_SIMULATOR_NEW_FILE_PATTERNS = [
@@ -4586,6 +4589,7 @@ export function checkRot058AstDiffGuards(diffText, io = {}) {
 				rawFindings.push(...scanLocalBrandPresetCloneOutsideShared(scanText, file));
 				rawFindings.push(...scanExtendedHardcodedBrandUi(file, scanText));
 				rawFindings.push(...scanBrandClassB(file, scanText));
+				rawFindings.push(...scanNon404LegacyFetchFallback(file, scanText));
 				rawFindings.push(...scanMobileBreakpoint768TrapTs(file, scanText));
 				rawFindings.push(...scanOrder804nSemanticErrors(scanText, file));
 				if (scanText.includes("secretKey") || scanText.includes("settingKey")) {
@@ -6752,6 +6756,8 @@ export function runSelfTest() {
 		["v22 css_nav_animation_both pos+neg", checkRot058AstDiffGuards(mkDiff("apps/web/src/styles/nav.css", ["@media (min-width: 768px) { .sidebar .nav-item { animation: fade-up 0.2s both; } }"]), noDiskIo).some((v) => v.pattern.rule === "ANTI_BLIND_CSS_NAV_ANIMATION_BOTH") && checkRot058AstDiffGuards(mkDiff("apps/web/src/styles/nav.css", [".sidebar .nav-item { animation: fade-up 0.2s forwards; }"]), noDiskIo).length === 0],
 		["v22 cyrillic_word_boundary scripts pos+neg", checkRot058AstDiffGuards(mkDiff("scripts/capture_sample.mjs", ["const re = /\\bГарантия\\b/i;"]), noDiskIo).some((v) => v.pattern.rule === "ANTI_BLIND_CYRILLIC_ASCII_WORD_BOUNDARY") && checkRot058AstDiffGuards(mkDiff("scripts/capture_sample.mjs", ["const re = /(?<![\\p{L}])Гарантия(?![\\p{L}])/iu;"]), noDiskIo).length === 0],
 		["v22 case_collision_filename pos+neg", checkCaseCollisionFilenames(mkDiff("apps/web/src/components/Foo.ts", ["export const x = 1;"]), { existingFiles: ["apps/web/src/components/foo.ts"] }).some((v) => v.pattern.rule === "ANTI_BLIND_CASE_COLLISION_FILENAME") && checkCaseCollisionFilenames(mkDiff("apps/web/src/components/Bar.ts", ["export const x = 1;"]), { existingFiles: ["apps/web/src/components/foo.ts"] }).length === 0],
+		// Guard-Hardener V26 self-test checks
+		["v26 non_404_legacy_fetch_fallback pos+neg", checkRot058AstDiffGuards(mkDiff("apps/web/src/services/xApi.ts", ["export async function f() { const r = await fetch('/a'); if (r.ok) return r.json(); return (await fetch('/b')).json(); }"]), noDiskIo).some((v) => v.pattern.rule === "ANTI_BLIND_NON_404_LEGACY_FETCH_FALLBACK") && checkRot058AstDiffGuards(mkDiff("apps/web/src/services/xApi.ts", ["export async function f() { const r = await fetch('/a'); if (r.ok) return r.json(); if (r.status !== 404 && r.status !== 405 && r.status !== 501) throw new Error('err'); return (await fetch('/b')).json(); }"]), noDiskIo).length === 0],
 	];
 	const failed = checks.filter(([, ok]) => !ok);
 	if (failed.length > 0) {
