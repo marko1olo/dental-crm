@@ -48,6 +48,18 @@ function isPlainRecord(value: unknown): value is Record<string, unknown> {
 	return typeof value === "object" && value !== null && !Array.isArray(value);
 }
 
+class EndoRouteError extends Error {
+	readonly statusCode: number;
+	readonly payload: Record<string, unknown>;
+
+	constructor(statusCode: number, payload: Record<string, unknown>) {
+		super(typeof payload.message === "string" ? payload.message : "Endo mutation rejected");
+		this.name = "EndoRouteError";
+		this.statusCode = statusCode;
+		this.payload = payload;
+	}
+}
+
 function isDbUnavailable(err: unknown): boolean {
 	const collect = (e: unknown): string => {
 		if (!e) return "";
@@ -514,10 +526,12 @@ export function registerEndoRoutes(app: FastifyInstance): void {
 			updatedAt: now.toISOString(),
 		};
 
-		try {
-			if (!(await ensurePatientInOrganization(patientId, organizationId, tx))) {
-				return reply.code(404).send({ error: "PatientNotFound", message: "Пациент не найден в клинике" });
-			}
+		if (!(await ensurePatientInOrganization(patientId, organizationId, tx))) {
+			throw new EndoRouteError(404, {
+				error: "PatientNotFound",
+				message: "Пациент не найден в клинике",
+			});
+		}
 			if (parsed.data.visitId) {
 				const [visitRow] = await tx
 					.select({ id: visits.id })
@@ -672,15 +686,6 @@ export function registerEndoRoutes(app: FastifyInstance): void {
 			});
 
 			return reply.send({ success: true, data: updated, ...updated });
-		} catch (dbErr) {
-			if (isDbUnavailable(dbErr)) {
-				return reply.code(503).send({
-					error: "ServiceUnavailable",
-					message: "База данных временно недоступна. Параметры корневых каналов не сохранены.",
-				});
-			}
-			throw dbErr;
-		}
 	};
 
 	// Регистрация канонического пути (в хендлере поддержан алиас :tooth)
@@ -697,6 +702,20 @@ export function registerEndoRoutes(app: FastifyInstance): void {
 		permission: "clinical.write",
 		authOptions: ENDO_AUTH_OPTIONS,
 		idempotency: "optional_header",
+		onHandlerError: async (err, reply) => {
+			if (err instanceof EndoRouteError) {
+				await reply.code(err.statusCode).send(err.payload);
+				return true;
+			}
+			if (isDbUnavailable(err)) {
+				await reply.code(503).send({
+					error: "ServiceUnavailable",
+					message: "База данных временно недоступна. Параметры корневых каналов не сохранены.",
+				});
+				return true;
+			}
+			return false;
+		},
 		handler: postEndoHandler,
 	});
 }

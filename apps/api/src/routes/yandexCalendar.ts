@@ -526,9 +526,16 @@ export async function registerYandexCalendarRoutes(app: FastifyInstance) {
 			requireStaffToken: true,
 		},
 		idempotency: "optional_header",
-		handler: async ({ tx, principal, organizationId: orgId, request, reply }) => {
-			try {
-				const staffId = principal.userId;
+		onHandlerError: async (err, reply) => {
+			reply.log.error({ err: safeLogError(err) }, "Raw DB error sanitized");
+			await reply.status(500).send({
+				error: "InternalServerError",
+				message: "Ошибка при синхронизации с Яндекс.Календарем.",
+			});
+			return true;
+		},
+		handler: async ({ tx, principal, organizationId: orgId, reply }) => {
+			const staffId = principal.userId;
 				if (!staffId) {
 					return reply.code(401).send({
 						error: "StaffAuthRequired",
@@ -597,6 +604,7 @@ export async function registerYandexCalendarRoutes(app: FastifyInstance) {
 							errorMessage: message,
 						});
 					}
+					// dente-allow-tx-reply: intentionally persists syncStatus (expired/reauth_required) before returning 401
 					return reply.code(401).send({
 						error: "YandexCalendarReauthRequired",
 						status: nextStatus,
@@ -639,6 +647,7 @@ export async function registerYandexCalendarRoutes(app: FastifyInstance) {
 					tokenVersion: prevMeta.tokenVersion ?? 1,
 				});
 
+				// dente-allow-tx-reply: intentionally persists syncStatus (not_configured) before returning 501
 				return reply.code(501).send({
 					error: "YandexCalendarSyncNotConfigured",
 					status: "not_configured",
@@ -648,13 +657,6 @@ export async function registerYandexCalendarRoutes(app: FastifyInstance) {
 					icsFeedUrl: `/api/schedule/ical/doctor/${icsToken}.ics`,
 					message: notConfiguredMessage,
 				});
-			} catch (error: unknown) {
-				request.log.error({ err: safeLogError(error) }, "Raw DB error sanitized");
-				return reply.status(500).send({
-					error: "InternalServerError",
-					message: "Ошибка при синхронизации с Яндекс.Календарем.",
-				});
-			}
 		},
 	});
 

@@ -14,6 +14,7 @@ import {
 	visitExaminationPhotoLinks,
 	visits,
 } from "../../db/schema.js";
+import { safeLogError } from "../../observability/logger.js";
 import { isDemoShowcaseMode } from "../../security/bypass.js";
 import {
 	PATIENT_CLINIC_AUTH_OPTIONS,
@@ -289,9 +290,8 @@ export function registerPatientPhotoRoutes(app: FastifyInstance) {
 
 		const effectiveSlots = dsdAnalysis ? { ...slots, dsdAnalysis } : slots;
 
-		try {
-			const effectiveStage = stage || "before";
-			if (visitId) {
+		const effectiveStage = stage || "before";
+		if (visitId) {
 				const [visitRow] = await tx
 					.select({ id: visits.id })
 					.from(visits)
@@ -361,13 +361,6 @@ export function registerPatientPhotoRoutes(app: FastifyInstance) {
 				success: true,
 				protocol: savedProtocol,
 			});
-		} catch (error) {
-			req.log.error(error, "Failed to persist patient photo protocol");
-			return reply.status(500).send({
-				error: "InternalServerError",
-				message: "Не удалось сохранить клинический фотопротокол.",
-			});
-		}
 	};
 
 	defineTenantQuery(app, {
@@ -390,6 +383,14 @@ export function registerPatientPhotoRoutes(app: FastifyInstance) {
 		permission: "patients.write",
 		idempotency: "optional_header",
 		authOptions: PATIENT_CLINIC_AUTH_OPTIONS,
+		onHandlerError: async (err, reply) => {
+			reply.log.error({ err: safeLogError(err) }, "Failed to persist patient photo protocol");
+			await reply.status(500).send({
+				error: "InternalServerError",
+				message: "Не удалось сохранить клинический фотопротокол.",
+			});
+			return true;
+		},
 		handler: postPatientPhotosHandler,
 	});
 
