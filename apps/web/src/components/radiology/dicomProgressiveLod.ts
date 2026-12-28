@@ -7,7 +7,12 @@
  */
 
 import type { CbctVoxelVolume } from "./cbctMprMath";
-import type { DicomSliceEntry, ParsedDicomSliceHeader } from "./dicomSliceHeaderParser";
+import {
+  decodeStoredSampleValue,
+  resolveEffectiveBitsMask,
+  type DicomSliceEntry,
+  type ParsedDicomSliceHeader,
+} from "./dicomSliceHeaderParser";
 
 export function generateProgressiveLodVolume(
   sliceEntries: readonly DicomSliceEntry[],
@@ -46,9 +51,6 @@ export function generateProgressiveLodVolume(
   const intercept = Number.isFinite(refHeader.rescaleIntercept) ? refHeader.rescaleIntercept : 0.0;
   const isLinearInteger = slope === 1.0 && Math.floor(intercept) === intercept;
   const intIntercept = intercept | 0;
-  const mask = bitsStored < 16 ? (1 << bitsStored) - 1 : 0xffff;
-  const signBit = bitsStored < 16 ? 1 << (bitsStored - 1) : 0x8000;
-  const signExt = bitsStored < 16 ? 1 << bitsStored : 0x10000;
 
   let minHU = 32767;
   let maxHU = -32768;
@@ -59,6 +61,9 @@ export function generateProgressiveLodVolume(
     const origZ = sampledIndices[lz];
     const entry = origZ !== undefined ? sliceEntries[origZ] : undefined;
     if (!entry || !entry.buffer) continue;
+
+    const sliceHasOverlay = entry.header.hasEmbeddedOverlay ?? refHeader.hasEmbeddedOverlay ?? false;
+    const maskParams = resolveEffectiveBitsMask(bitsStored, isSigned, sliceHasOverlay);
 
     const offset = entry.header.pixelDataByteOffset;
     let rawSlice: Int16Array | Uint16Array;
@@ -85,14 +90,7 @@ export function generateProgressiveLodVolume(
         const sx = lx * 2;
         const srcX = flipX ? width - 1 - sx : sx;
         const raw = rawSlice[srcRow + srcX] ?? 0;
-        let val = bitsStored < 16 ? raw & mask : raw;
-        if (isSigned) {
-          if (bitsStored < 16) {
-            if ((val & signBit) !== 0) val -= signExt;
-          } else {
-            val = (val << 16) >> 16;
-          }
-        }
+        const val = decodeStoredSampleValue(raw, maskParams, isSigned);
         const hu = isLinearInteger ? ((val + intIntercept) | 0) : Math.round(val * slope + intercept);
         const clamped = hu < -32768 ? -32768 : hu > 32767 ? 32767 : hu;
         lodData[dstRow + lx] = clamped;

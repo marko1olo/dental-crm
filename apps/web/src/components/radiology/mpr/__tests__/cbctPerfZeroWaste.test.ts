@@ -271,6 +271,7 @@ describe("CBCT Zero-Waste Performance & Scratch-Lifecycle Invariants", () => {
 						height: 2,
 						bitsStored: 12,
 						isSigned: false,
+						hasEmbeddedOverlay: true,
 						rescaleSlope: 1,
 						rescaleIntercept: -1024,
 						flipX: false,

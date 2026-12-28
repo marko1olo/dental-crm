@@ -50,6 +50,7 @@ interface SyntheticDicomOptions {
   studyDate?: string;
   seriesDescription?: string;
   transferSyntaxUid?: string;
+  hasEmbeddedOverlay?: boolean;
   pixelValues?: number[];
 }
 
@@ -177,6 +178,12 @@ function createSyntheticMultiFrameDicom(opts: SyntheticDicomOptions = {}): Array
 
   if (opts.rescaleSlope !== undefined) {
     writeStringTag(0x0028, 0x1053, "DS", opts.rescaleSlope.toString());
+  }
+
+  if (opts.hasEmbeddedOverlay) {
+    // Retired DICOM PS3.3 C.9.2 embedded overlay plane in group 6000 (no 6000,3000)
+    writeUS(0x6000, 0x0100, bitsAllocated);
+    writeUS(0x6000, 0x0102, bitsStored);
   }
 
   // PixelData (7FE0,0010)
@@ -558,9 +565,14 @@ describe("DICOM Multi-Frame Enhanced CT Loader", () => {
     const huNegWithStatus = calibrateMultiFrameVoxel(0xff9c, 12, true, 1.0, 0);
     assert.equal(huNegWithStatus, -100, "Must strip upper 4 bits and sign-extend 12-bit -100");
 
-    // 12-bit unsigned: high 4 bits masked out
-    const huUnsignedWithStatus = calibrateMultiFrameVoxel(0xf100, 12, false, 1.0, 0);
+    // 12-bit unsigned with declared embedded overlay plane: high 4 bits masked out
+    const huUnsignedWithStatus = calibrateMultiFrameVoxel(0xf100, 12, false, 1.0, 0, true);
     assert.equal(huUnsignedWithStatus, 0x0100, "Must mask out overlay bits above bit 11");
+
+    // 14-bit unsigned WITHOUT embedded overlay (CT5 FONA XPan 3D): preserve full uint16
+    assert.equal(calibrateMultiFrameVoxel(16507, 14, false, 1.0, -1024, false), 15483);
+    assert.equal(calibrateMultiFrameVoxel(29823, 14, false, 1.0, -1024, false), 28799);
+    assert.equal(calibrateMultiFrameVoxel(40000, 14, false, 1.0, -1024, false), 32767);
 
     // Clamping to [-32768, 32767]
     assert.equal(calibrateMultiFrameVoxel(30000, 16, false, 10.0, 0), 32767);
@@ -586,6 +598,7 @@ describe("DICOM Multi-Frame Enhanced CT Loader", () => {
       bitsAllocated: 16,
       bitsStored: 12,
       pixelRepresentation: 0,
+      hasEmbeddedOverlay: true,
       rescaleSlope: 1.0,
       rescaleIntercept: 0.0,
       pixelValues,
@@ -594,6 +607,7 @@ describe("DICOM Multi-Frame Enhanced CT Loader", () => {
     const header = parseMultiFrameDicomHeader(buf);
     assert.equal(header.bitsAllocated, 16);
     assert.equal(header.bitsStored, 12);
+    assert.equal(header.hasEmbeddedOverlay, true);
 
     const volume = await buildVolumeFromMultiFrameDicom(buf);
     assert.equal(volume.data![0], 100);

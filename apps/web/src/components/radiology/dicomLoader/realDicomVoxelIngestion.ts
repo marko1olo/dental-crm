@@ -222,6 +222,7 @@ export async function buildVolumeFromDicomBuffers(
 					height,
 					bitsStored: sliceHeader.bitsStored || bitsStored,
 					isSigned: sliceHeader.pixelRepresentation === 1,
+					hasEmbeddedOverlay: Boolean(sliceHeader.hasEmbeddedOverlay),
 					rescaleSlope: sliceHeader.rescaleSlope || slope,
 					rescaleIntercept: sliceHeader.rescaleIntercept ?? intercept,
 					flipX,
@@ -264,9 +265,6 @@ export async function buildVolumeFromDicomBuffers(
 			const sliceSlope = sliceHeader.rescaleSlope || slope;
 			const sliceIntercept = sliceHeader.rescaleIntercept ?? intercept;
 			const sliceIsLinearInt = sliceSlope === 1.0 && Number.isInteger(sliceIntercept);
-			const sliceMask = sliceBitsStored < 16 ? (1 << sliceBitsStored) - 1 : 0xffff;
-			const sliceSignBit = sliceBitsStored < 16 ? 1 << (sliceBitsStored - 1) : 0x8000;
-			const sliceSignExt = sliceBitsStored < 16 ? 1 << sliceBitsStored : 0x10000;
 			const { minHU: localMin, maxHU: localMax } = decodeSliceVoxels({
 				rawSlice,
 				voxelData,
@@ -280,9 +278,7 @@ export async function buildVolumeFromDicomBuffers(
 				intIntercept: sliceIntercept | 0,
 				slope: sliceSlope,
 				intercept: sliceIntercept,
-				mask: sliceMask,
-				signBit: sliceSignBit,
-				signExt: sliceSignExt,
+				hasEmbeddedOverlay: Boolean(sliceHeader.hasEmbeddedOverlay),
 				flipX,
 				flipY,
 			});

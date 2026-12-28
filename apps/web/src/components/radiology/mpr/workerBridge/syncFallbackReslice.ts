@@ -19,6 +19,10 @@ import {
 	extractArchCrossSectionSeries,
 	type CrossSectionSliceData,
 } from "../../cbctCrossSectionResliceMath";
+import {
+	decodeStoredSampleValue,
+	resolveEffectiveBitsMask,
+} from "../../dicomSliceHeaderParser";
 import type {
 	DecodeDicomSliceTask,
 	DecodedSliceResult,
@@ -131,6 +135,7 @@ export function syncDecodeDicomSlices(
 			height,
 			bitsStored,
 			isSigned,
+			hasEmbeddedOverlay,
 			rescaleSlope,
 			rescaleIntercept,
 			flipX,
@@ -143,9 +148,8 @@ export function syncDecodeDicomSlices(
 		const intercept = Number.isFinite(rescaleIntercept) ? rescaleIntercept : 0.0;
 		const isLinearInteger = slope === 1.0 && Math.floor(intercept) === intercept;
 		const intIntercept = intercept | 0;
-		const mask = bitsStored < 16 ? (1 << bitsStored) - 1 : 0xffff;
-		const signBit = bitsStored < 16 ? 1 << (bitsStored - 1) : 0x8000;
-		const signExt = bitsStored < 16 ? 1 << bitsStored : 0x10000;
+		const maskParams = resolveEffectiveBitsMask(bitsStored, isSigned, hasEmbeddedOverlay === true);
+		const { shouldMask, mask, signBit, signExt } = maskParams;
 
 		let rawSlice: Int16Array | Uint16Array;
 		if (
@@ -171,7 +175,7 @@ export function syncDecodeDicomSlices(
 		let localMax = -32768;
 
 		if (!flipX && !flipY) {
-			if (bitsStored >= 16) {
+			if (!shouldMask) {
 				if (isLinearInteger) {
 					for (let i = 0; i < sliceVoxelCount; i++) {
 						const val = ((rawSlice[i] ?? 0) + intIntercept) | 0;
@@ -212,14 +216,7 @@ export function syncDecodeDicomSlices(
 				for (let x = 0; x < width; x++) {
 					const srcX = flipX ? width - 1 - x : x;
 					const raw = rawSlice[srcRowOffset + srcX] ?? 0;
-					let val = bitsStored < 16 ? raw & mask : raw;
-					if (isSigned) {
-						if (bitsStored < 16) {
-							if ((val & signBit) !== 0) val -= signExt;
-						} else {
-							val = (val << 16) >> 16;
-						}
-					}
+					const val = decodeStoredSampleValue(raw, maskParams, isSigned);
 					const hu = isLinearInteger
 						? ((val + intIntercept) | 0)
 						: Math.round(val * slope + intercept);
@@ -268,9 +265,11 @@ export function syncGenerateProgressiveLod(
 	const intIntercept = intercept | 0;
 	const bitsStored =
 		payload.bitsStored > 0 && payload.bitsStored <= 16 ? payload.bitsStored : 16;
-	const mask = bitsStored < 16 ? (1 << bitsStored) - 1 : 0xffff;
-	const signBit = bitsStored < 16 ? 1 << (bitsStored - 1) : 0x8000;
-	const signExt = bitsStored < 16 ? 1 << bitsStored : 0x10000;
+	const maskParams = resolveEffectiveBitsMask(
+		bitsStored,
+		payload.isSigned,
+		payload.hasEmbeddedOverlay === true,
+	);
 
 	let minHU = 32767;
 	let maxHU = -32768;
@@ -307,14 +306,7 @@ export function syncGenerateProgressiveLod(
 				const sx = lx * 2;
 				const srcX = payload.flipX ? payload.width - 1 - sx : sx;
 				const raw = rawSlice[srcRow + srcX] ?? 0;
-				let val = bitsStored < 16 ? raw & mask : raw;
-				if (payload.isSigned) {
-					if (bitsStored < 16) {
-						if ((val & signBit) !== 0) val -= signExt;
-					} else {
-						val = (val << 16) >> 16;
-					}
-				}
+				const val = decodeStoredSampleValue(raw, maskParams, payload.isSigned);
 				const hu = isLinearInteger
 					? ((val + intIntercept) | 0)
 					: Math.round(val * slope + intercept);

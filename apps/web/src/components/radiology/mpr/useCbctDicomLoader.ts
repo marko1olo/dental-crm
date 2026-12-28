@@ -622,9 +622,6 @@ interface DemoCbctManifest {
 				const intercept = Number.isFinite(centerHeader.rescaleIntercept) ? centerHeader.rescaleIntercept : 0.0;
 				const isLinearInteger = slope === 1.0 && Math.floor(intercept) === intercept;
 				const intIntercept = intercept | 0;
-				const mask = bitsStored < 16 ? (1 << bitsStored) - 1 : 0xffff;
-				const signBit = bitsStored < 16 ? 1 << (bitsStored - 1) : 0x8000;
-				const signExt = bitsStored < 16 ? 1 << bitsStored : 0x10000;
 
 				const offset = centerHeader.pixelDataByteOffset;
 				let rawSlice: Int16Array | Uint16Array;
@@ -651,9 +648,7 @@ interface DemoCbctManifest {
 					intIntercept,
 					slope,
 					intercept,
-					mask,
-					signBit,
-					signExt,
+					hasEmbeddedOverlay: Boolean(centerHeader.hasEmbeddedOverlay),
 					flipX: false,
 					flipY: false,
 				});
@@ -780,6 +775,7 @@ interface DemoCbctManifest {
 						height,
 						bitsStored,
 						isSigned,
+						hasEmbeddedOverlay: Boolean(item.header.hasEmbeddedOverlay),
 						rescaleSlope: slope,
 						rescaleIntercept: intercept,
 						flipX: false,

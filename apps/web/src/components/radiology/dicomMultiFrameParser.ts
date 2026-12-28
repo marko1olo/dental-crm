@@ -36,11 +36,143 @@ export interface MultiFrameDicomHeader {
   transferSyntaxUid: string;
   isEncapsulated: boolean;
   isZDescending: boolean;
+  hasEmbeddedOverlay?: boolean | undefined;
+}
+
+export interface EffectiveDicomBitsMask {
+  readonly bitsStored: number;
+  readonly shouldMask: boolean;
+  readonly mask: number;
+  readonly signBit: number;
+  readonly signExt: number;
+}
+
+/**
+ * Resolves whether BitsStored (< 16) masking should be applied to raw pixel words.
+ * - Signed pixels (PixelRepresentation = 1): always mask & sign-extend.
+ * - Unsigned pixels (PixelRepresentation = 0) with retired embedded overlay planes
+ *   in repeating group 60xx (PS3.3 C.9.2): mask to strip overlay bits above BitsStored.
+ * - Unsigned pixels without embedded overlays: read the full uint16 sample so CBCT
+ *   high-density values > (2^BitsStored - 1) (e.g. metal/fillings on FONA XPan 3D)
+ *   never wrap around into dark holes.
+ */
+export function resolveEffectiveBitsMask(
+  bitsStored: number,
+  isSigned: boolean,
+  hasEmbeddedOverlay = false,
+): EffectiveDicomBitsMask {
+  const safeBits =
+    Number.isFinite(bitsStored) && bitsStored > 0 && bitsStored <= 16
+      ? Math.trunc(bitsStored)
+      : 16;
+  const shouldMask = safeBits < 16 && (isSigned || hasEmbeddedOverlay);
+  return {
+    bitsStored: safeBits,
+    shouldMask,
+    mask: shouldMask ? (1 << safeBits) - 1 : 0xffff,
+    signBit: shouldMask ? 1 << (safeBits - 1) : 0x8000,
+    signExt: shouldMask ? 1 << safeBits : 0x10000,
+  };
+}
+
+export function decodeStoredSampleValue(
+  rawWord: number,
+  maskParams: EffectiveDicomBitsMask,
+  isSigned: boolean,
+): number {
+  let val = maskParams.shouldMask ? rawWord & maskParams.mask : rawWord;
+  if (isSigned) {
+    if (maskParams.shouldMask) {
+      if ((val & maskParams.signBit) !== 0) {
+        val -= maskParams.signExt;
+      }
+    } else {
+      val = (val << 16) >> 16;
+    }
+  }
+  return val;
+}
+
+interface OverlayPlaneState {
+  bitsAllocated?: number;
+  bitPosition?: number;
+  hasOverlayData?: boolean;
+}
+
+/**
+ * Tracks DICOM repeating Overlay Plane groups (6000..601E, even) per PS3.3 C.9.2.
+ * Separate modern overlays carry OverlayBitsAllocated=1, OverlayBitPosition=0, and (60xx,3000).
+ * Retired embedded overlays omit (60xx,3000) and store bits inside (7FE0,0010) with
+ * OverlayBitsAllocated > 1 or OverlayBitPosition >= BitsStored.
+ */
+export function createDicomOverlayPlaneTracker() {
+  const groups = new Map<number, OverlayPlaneState>();
+
+  const getOrCreate = (group: number): OverlayPlaneState => {
+    let state = groups.get(group);
+    if (!state) {
+      state = {};
+      groups.set(group, state);
+    }
+    return state;
+  };
+
+  return {
+    recordTag(
+      group: number,
+      element: number,
+      isExplicit: boolean,
+      vr: string,
+      tagLen: number,
+      tagValOff: number,
+      view: DataView,
+      byteLength: number,
+      imageBitsAllocated: number,
+    ): void {
+      if (element === 0x0100) {
+        // (60xx,0100) OverlayBitsAllocated (US)
+        if (tagLen === 2 && tagValOff + 2 <= byteLength && (!isExplicit || vr === "US")) {
+          const val = view.getUint16(tagValOff, true);
+          if (val === 1 || val === 8 || val === 16 || val === imageBitsAllocated) {
+            getOrCreate(group).bitsAllocated = val;
+          }
+        }
+      } else if (element === 0x0102) {
+        // (60xx,0102) OverlayBitPosition (US)
+        if (tagLen === 2 && tagValOff + 2 <= byteLength && (!isExplicit || vr === "US")) {
+          const val = view.getUint16(tagValOff, true);
+          const maxBit = Math.max(16, imageBitsAllocated);
+          if (val >= 0 && val < maxBit) {
+            getOrCreate(group).bitPosition = val;
+          }
+        }
+      } else if (element === 0x3000) {
+        // (60xx,3000) OverlayData (OB/OW/UN)
+        if (tagLen > 0 && (!isExplicit || vr === "OB" || vr === "OW" || vr === "UN")) {
+          getOrCreate(group).hasOverlayData = true;
+        }
+      }
+    },
+    hasEmbeddedOverlay(bitsStored: number, imageBitsAllocated: number): boolean {
+      const safeStored =
+        Number.isFinite(bitsStored) && bitsStored > 0 && bitsStored <= 16
+          ? Math.trunc(bitsStored)
+          : 16;
+      const safeAlloc = imageBitsAllocated === 8 ? 8 : 16;
+      if (safeStored >= safeAlloc || safeStored >= 16) return false;
+      for (const state of groups.values()) {
+        if (state.hasOverlayData) continue;
+        if (state.bitsAllocated !== undefined && state.bitsAllocated > 1) return true;
+        if (state.bitPosition !== undefined && state.bitPosition >= safeStored) return true;
+      }
+      return false;
+    },
+  };
 }
 
 /**
  * Calibrates raw pixel word into Hounsfield Units (HU) according to DICOM PS 3.5 & PS 3.3:
- * 1. BitsStored masking (stripping overlay/detector status bits in bits > bitsStored).
+ * 1. Conditional BitsStored masking (always for signed, for unsigned only with embedded 60xx overlay).
  * 2. Proper two's complement sign extension when PixelRepresentation === 1.
  * 3. RescaleSlope and RescaleIntercept calibration: HU = raw * slope + intercept.
  * 4. Clamping to [-32768, 32767] for 16-bit signed storage.
@@ -51,21 +183,10 @@ export function calibrateMultiFrameVoxel(
   isSigned: boolean,
   slope: number,
   intercept: number,
+  hasEmbeddedOverlay = false,
 ): number {
-  let val = rawWord;
-  const bits = bitsStored > 0 && bitsStored <= 16 ? bitsStored : 16;
-  if (bits < 16) {
-    const mask = (1 << bits) - 1;
-    val = val & mask;
-    if (isSigned) {
-      const signBit = 1 << (bits - 1);
-      if ((val & signBit) !== 0) {
-        val = val - (1 << bits);
-      }
-    }
-  } else if (isSigned) {
-    val = (val << 16) >> 16;
-  }
+  const maskParams = resolveEffectiveBitsMask(bitsStored, isSigned, hasEmbeddedOverlay);
+  const val = decodeStoredSampleValue(rawWord, maskParams, isSigned);
 
   const s = Number.isFinite(slope) && slope > 0 ? slope : 1.0;
   const inter = Number.isFinite(intercept) ? intercept : 0.0;
@@ -194,6 +315,7 @@ export function parseMultiFrameDicomHeader(buffer: ArrayBuffer): MultiFrameDicom
   let isEncapsulated = false;
 
   const zPositions: number[] = [];
+  const overlayTracker = createDicomOverlayPlaneTracker();
 
   let startOffset = 128;
   if (byteLength >= 132) {
@@ -221,7 +343,8 @@ export function parseMultiFrameDicomHeader(buffer: ArrayBuffer): MultiFrameDicom
 
     if (group === 0) continue;
 
-    // Fast-path group filter: skip groups that never contain metadata, tags, or pixel data
+    // Fast-path group filter: skip groups that never contain metadata, overlays, tags, or pixel data
+    const isOverlayGroup = group >= 0x6000 && group <= 0x601e && (group & 1) === 0;
     if (
       group !== 0x0002 &&
       group !== 0x0008 &&
@@ -229,6 +352,7 @@ export function parseMultiFrameDicomHeader(buffer: ArrayBuffer): MultiFrameDicom
       group !== 0x0018 &&
       group !== 0x0020 &&
       group !== 0x0028 &&
+      !isOverlayGroup &&
       group !== 0x7fe0
     ) {
       continue;
@@ -454,6 +578,8 @@ export function parseMultiFrameDicomHeader(buffer: ArrayBuffer): MultiFrameDicom
         const val = Number.parseFloat(str);
         if (!Number.isNaN(val) && val > 0) rescaleSlope = val;
       }
+    } else if (isOverlayGroup) {
+      overlayTracker.recordTag(group, element, isExplicit, vr, tagLen, tagValOff, view, byteLength, bitsAllocated);
     } else if (group === 0x7fe0 && element === 0x0010) {
       // PixelData
       if (isExplicit) {
@@ -536,6 +662,7 @@ export function parseMultiFrameDicomHeader(buffer: ArrayBuffer): MultiFrameDicom
   const safeBitsAllocated = bitsAllocated === 8 ? 8 : 16;
   const safeBitsStored = bitsStored > 0 && bitsStored <= safeBitsAllocated ? bitsStored : safeBitsAllocated;
   const safeHighBit = highBit >= 0 && highBit < safeBitsAllocated ? highBit : safeBitsStored - 1;
+  const hasEmbeddedOverlay = overlayTracker.hasEmbeddedOverlay(safeBitsStored, safeBitsAllocated);
 
   return {
     rows,
@@ -564,5 +691,6 @@ export function parseMultiFrameDicomHeader(buffer: ArrayBuffer): MultiFrameDicom
     transferSyntaxUid,
     isEncapsulated,
     isZDescending,
+    hasEmbeddedOverlay,
   };
 }

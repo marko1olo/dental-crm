@@ -23,11 +23,14 @@ export {
 	computeSliceNormalDistance,
 	extractCalibratedVoxelHU,
 	decodeSliceVoxels,
+	resolveEffectiveBitsMask,
+	decodeStoredSampleValue,
 	isLocalizerOrScoutSlice,
 	DICOM_TRANSFER_SYNTAX,
 	isValidTransferSyntax,
 	isEncapsulatedTransferSyntax,
 	type ParsedDicomSliceHeader,
 	type DicomSliceEntry,
+	type EffectiveDicomBitsMask,
 } from "./dicomSliceHeaderParser";
 export { generateProgressiveLodVolume } from "./dicomProgressiveLod";

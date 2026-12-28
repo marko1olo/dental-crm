@@ -6,8 +6,20 @@
  * Governed by Mandate 8b (file length <= 800 lines) and Mandate 8e (Doctor Autonomy).
  */
 
-import { decodeDicomString } from "./dicomMultiFrameLoader";
+import {
+  createDicomOverlayPlaneTracker,
+  decodeDicomString,
+  decodeStoredSampleValue,
+  resolveEffectiveBitsMask,
+  type EffectiveDicomBitsMask,
+} from "./dicomMultiFrameParser";
 import { clientLogger } from "../../services/logging/clientLogger";
+
+export {
+  decodeStoredSampleValue,
+  resolveEffectiveBitsMask,
+  type EffectiveDicomBitsMask,
+};
 
 function logNonFatalDicomTagError(err: unknown): void {
   clientLogger.warn("[dicomSliceHeaderParser] Non-fatal DICOM tag parse skipped", err, {
@@ -110,6 +122,7 @@ export interface ParsedDicomSliceHeader {
   imagePositionPatient?: [number, number, number] | undefined;
   imageOrientationPatient?: [number, number, number, number, number, number] | undefined;
   transferSyntaxUid?: string | undefined;
+  hasEmbeddedOverlay?: boolean | undefined;
 }
 
 /**
@@ -139,7 +152,7 @@ export interface DicomSliceEntry {
  * according to DICOM PS 3.5 Section 8.2 and PS 3.3 C.11.1.
  *
  * Handles:
- * 1. BitsStored masking (12-bit, 14-bit, 16-bit) to strip high/overlay bits.
+ * 1. Conditional BitsStored masking (always for signed, for unsigned only with embedded 60xx overlay).
  * 2. Proper two's complement sign-extension for signed representations (PixelRepresentation=1).
  * 3. Linear RescaleSlope and RescaleIntercept calibration (HU = raw * slope + intercept).
  * 4. Int16 clamping [-32768, 32767] to prevent numeric overflow.
@@ -150,22 +163,10 @@ export function extractCalibratedVoxelHU(
   isSigned: boolean,
   rescaleSlope: number,
   rescaleIntercept: number,
+  hasEmbeddedOverlay = false,
 ): number {
-  let val = rawWord;
-  const bits = bitsStored > 0 && bitsStored <= 16 ? bitsStored : 16;
-
-  if (bits < 16) {
-    const mask = (1 << bits) - 1;
-    val = val & mask;
-    if (isSigned) {
-      const signBit = 1 << (bits - 1);
-      if ((val & signBit) !== 0) {
-        val = val - (1 << bits); // proper 2's complement sign extension
-      }
-    }
-  } else if (isSigned) {
-    val = (val << 16) >> 16;
-  }
+  const maskParams = resolveEffectiveBitsMask(bitsStored, isSigned, hasEmbeddedOverlay);
+  const val = decodeStoredSampleValue(rawWord, maskParams, isSigned);
 
   const slope = Number.isFinite(rescaleSlope) && rescaleSlope > 0 ? rescaleSlope : 1.0;
   const intercept = Number.isFinite(rescaleIntercept) ? rescaleIntercept : 0.0;
@@ -229,6 +230,7 @@ export function parseDicomSliceHeader(buffer: ArrayBuffer): ParsedDicomSliceHead
   // Scan up to 256KB or byteLength for standard DICOM tags
   const maxHeaderSearch = Math.min(byteLength - 8, 262144);
   let hasImagePositionPatient = false;
+  const overlayTracker = createDicomOverlayPlaneTracker();
 
   for (let i = 128; i < maxHeaderSearch; i += 2) {
     if (pixelDataOffset > 0 && i >= pixelDataOffset - 4) {
@@ -239,7 +241,8 @@ export function parseDicomSliceHeader(buffer: ArrayBuffer): ParsedDicomSliceHead
     const element = view.getUint16(i + 2, true);
     if (group === 0) continue;
 
-    // Fast-path group filter: skip groups that never contain geometry, tags, or pixel data
+    // Fast-path group filter: skip groups that never contain geometry, overlays, tags, or pixel data
+    const isOverlayGroup = group >= 0x6000 && group <= 0x601e && (group & 1) === 0;
     if (
       group !== 0x0002 &&
       group !== 0x0008 &&
@@ -247,6 +250,7 @@ export function parseDicomSliceHeader(buffer: ArrayBuffer): ParsedDicomSliceHead
       group !== 0x0018 &&
       group !== 0x0020 &&
       group !== 0x0028 &&
+      !isOverlayGroup &&
       group !== 0x7fe0
     ) {
       continue;
@@ -526,6 +530,8 @@ export function parseDicomSliceHeader(buffer: ArrayBuffer): ParsedDicomSliceHead
           logNonFatalDicomTagError(err);
         }
       }
+    } else if (isOverlayGroup) {
+      overlayTracker.recordTag(group, element, isExplicit, vr, tagLen, tagValOff, view, byteLength, bitsAllocated);
     } else if (group === 0x7fe0 && element === 0x0010) {
       // PixelData
       pixelDataLength = tagLen;
@@ -579,6 +585,7 @@ export function parseDicomSliceHeader(buffer: ArrayBuffer): ParsedDicomSliceHead
     imagePositionPatient,
     imageOrientationPatient,
     transferSyntaxUid,
+    hasEmbeddedOverlay: overlayTracker.hasEmbeddedOverlay(bitsStored, bitsAllocated),
   };
 }
 
@@ -595,9 +602,7 @@ export interface DecodeSliceVoxelsParams {
   intIntercept: number;
   slope: number;
   intercept: number;
-  mask: number;
-  signBit: number;
-  signExt: number;
+  hasEmbeddedOverlay?: boolean | undefined;
   flipX: boolean;
   flipY: boolean;
 }
@@ -620,18 +625,19 @@ export function decodeSliceVoxels(params: DecodeSliceVoxelsParams): { minHU: num
     intIntercept,
     slope,
     intercept,
-    mask,
-    signBit,
-    signExt,
+    hasEmbeddedOverlay,
     flipX,
     flipY,
   } = params;
+
+  const maskParams = resolveEffectiveBitsMask(bitsStored, isSigned, hasEmbeddedOverlay === true);
+  const { shouldMask, mask, signBit, signExt } = maskParams;
 
   let localMin = 32767;
   let localMax = -32768;
 
   if (!flipX && !flipY) {
-    if (bitsStored >= 16) {
+    if (!shouldMask) {
       if (isLinearInteger) {
         for (let i = 0; i < sliceVoxelCount; i++) {
           const val = ((rawSlice[i] ?? 0) + intIntercept) | 0;
@@ -682,14 +688,7 @@ export function decodeSliceVoxels(params: DecodeSliceVoxelsParams): { minHU: num
       for (let x = 0; x < width; x++) {
         const srcX = flipX ? width - 1 - x : x;
         const raw = rawSlice[srcRowOffset + srcX] ?? 0;
-        let val = bitsStored < 16 ? raw & mask : raw;
-        if (isSigned) {
-          if (bitsStored < 16) {
-            if ((val & signBit) !== 0) val -= signExt;
-          } else {
-            val = (val << 16) >> 16;
-          }
-        }
+        const val = decodeStoredSampleValue(raw, maskParams, isSigned);
         const hu = isLinearInteger ? ((val + intIntercept) | 0) : Math.round(val * slope + intercept);
         const clamped = hu < -32768 ? -32768 : hu > 32767 ? 32767 : hu;
         voxelData[rowOffset + x] = clamped;

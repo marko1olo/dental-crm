@@ -63,6 +63,7 @@ export interface DecodeDicomSliceTask {
 	height: number;
 	bitsStored: number;
 	isSigned: boolean;
+	hasEmbeddedOverlay?: boolean | undefined;
 	rescaleSlope: number;
 	rescaleIntercept: number;
 	flipX?: boolean | undefined;
@@ -89,6 +90,7 @@ export interface GenerateProgressiveLodPayload {
 	defaultWindowLevel?: number | undefined;
 	bitsStored: number;
 	isSigned: boolean;
+	hasEmbeddedOverlay?: boolean | undefined;
 	flipX?: boolean | undefined;
 	flipY?: boolean | undefined;
 	sampledSlices: Array<{ lodZ: number; buffer: ArrayBuffer; pixelDataByteOffset: number }>;

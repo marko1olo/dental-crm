@@ -16,6 +16,8 @@ import {
   isMultiFrameDicom,
   decodeDicomString,
   calibrateMultiFrameVoxel,
+  resolveEffectiveBitsMask,
+  decodeStoredSampleValue,
   type MultiFrameDicomHeader,
 } from "./dicomMultiFrameParser";
 
@@ -140,6 +142,7 @@ export function extractDicomFrame(
   const isSigned = header.pixelRepresentation === 1;
   const bits = header.bitsAllocated;
   const bitsStored = header.bitsStored;
+  const hasEmbeddedOverlay = Boolean(header.hasEmbeddedOverlay);
 
   let minHU = 32767;
   let maxHU = -32768;
@@ -157,7 +160,7 @@ export function extractDicomFrame(
 
     for (let i = 0; i < sliceVoxelCount; i++) {
       const raw = rawSlice[i] ?? 0;
-      const hu = calibrateMultiFrameVoxel(raw, bitsStored, isSigned, slope, intercept);
+      const hu = calibrateMultiFrameVoxel(raw, bitsStored, isSigned, slope, intercept, hasEmbeddedOverlay);
       frameData[i] = hu;
       if (hu < minHU) minHU = hu;
       if (hu > maxHU) maxHU = hu;
@@ -170,7 +173,7 @@ export function extractDicomFrame(
 
     for (let i = 0; i < sliceVoxelCount; i++) {
       const raw = rawSlice[i] ?? 0;
-      const hu = calibrateMultiFrameVoxel(raw, bitsStored, isSigned, slope, intercept);
+      const hu = calibrateMultiFrameVoxel(raw, bitsStored, isSigned, slope, intercept, hasEmbeddedOverlay);
       frameData[i] = hu;
       if (hu < minHU) minHU = hu;
       if (hu > maxHU) maxHU = hu;
@@ -275,9 +278,7 @@ export function generateMultiFrameProgressiveLodVolume(
 
   const isLinearInteger = slope === 1.0 && Math.floor(intercept) === intercept;
   const intIntercept = intercept | 0;
-  const mask = bitsStored < 16 ? (1 << bitsStored) - 1 : 0xffff;
-  const signBit = bitsStored < 16 ? 1 << (bitsStored - 1) : 0x8000;
-  const signExt = bitsStored < 16 ? 1 << bitsStored : 0x10000;
+  const maskParams = resolveEffectiveBitsMask(bitsStored, isSigned, Boolean(header.hasEmbeddedOverlay));
 
   const sliceVoxelCount = width * height;
   const bytesPerPixel = bits === 8 ? 1 : 2;
@@ -314,14 +315,7 @@ export function generateMultiFrameProgressiveLodVolume(
       for (let lx = 0; lx < lodWidth; lx++) {
         const sx = lx * 2;
         const raw = rawSlice[srcRow + sx] ?? 0;
-        let val = bitsStored < 16 ? raw & mask : raw;
-        if (isSigned) {
-          if (bitsStored < 16) {
-            if ((val & signBit) !== 0) val -= signExt;
-          } else {
-            val = (val << 16) >> 16;
-          }
-        }
+        const val = decodeStoredSampleValue(raw, maskParams, isSigned);
         const hu = isLinearInteger ? ((val + intIntercept) | 0) : Math.round(val * slope + intercept);
         const clamped = hu < -32768 ? -32768 : hu > 32767 ? 32767 : hu;
         lodData[dstRow + lx] = clamped;
@@ -495,9 +489,9 @@ export async function buildVolumeFromMultiFrameDicom(
   // Hoisted calibration invariants across all frames
   const isLinearInteger = slope === 1.0 && Math.floor(intercept) === intercept;
   const intIntercept = intercept | 0;
-  const mask = bitsStored < 16 ? (1 << bitsStored) - 1 : 0xffff;
-  const signBit = bitsStored < 16 ? 1 << (bitsStored - 1) : 0x8000;
-  const signExt = bitsStored < 16 ? 1 << bitsStored : 0x10000;
+  const hasEmbeddedOverlay = Boolean(header.hasEmbeddedOverlay);
+  const maskParams = resolveEffectiveBitsMask(bitsStored, isSigned, hasEmbeddedOverlay);
+  const { shouldMask, mask, signBit, signExt } = maskParams;
   const sliceScratch: { value: UnalignedSliceScratch | null } = { value: null };
 
   for (let z = 0; z < depth; z++) {
@@ -519,7 +513,7 @@ export async function buildVolumeFromMultiFrameDicom(
         sliceScratch,
       );
 
-      if (bitsStored >= 16) {
+      if (!shouldMask) {
         if (isLinearInteger) {
           for (let i = 0; i < sliceVoxelCount; i++) {
             const val = ((rawSlice[i] ?? 0) + intIntercept) | 0;
@@ -540,7 +534,7 @@ export async function buildVolumeFromMultiFrameDicom(
           }
         }
       } else {
-        // 12-bit / 14-bit masked detector path
+        // Masked detector path (signed <16-bit or unsigned with embedded 60xx overlay)
         if (isLinearInteger) {
           for (let i = 0; i < sliceVoxelCount; i++) {
             let val = (rawSlice[i] ?? 0) & mask;
@@ -571,7 +565,7 @@ export async function buildVolumeFromMultiFrameDicom(
 
       for (let i = 0; i < sliceVoxelCount; i++) {
         const raw = rawSlice[i] ?? 0;
-        const hu = calibrateMultiFrameVoxel(raw, bitsStored, isSigned, slope, intercept);
+        const hu = calibrateMultiFrameVoxel(raw, bitsStored, isSigned, slope, intercept, hasEmbeddedOverlay);
         voxelData[baseIdx + i] = hu;
         if (hu < localMin) localMin = hu;
         if (hu > localMax) localMax = hu;

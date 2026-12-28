@@ -16,7 +16,11 @@ export {
 	triggerBinaryDownload,
 };
 import { createImagingStudyApi } from "../../services/imagingApi";
-import { parseDicomSliceHeader } from "./realDicomVolumeLoader";
+import {
+	decodeStoredSampleValue,
+	parseDicomSliceHeader,
+	resolveEffectiveBitsMask,
+} from "./realDicomVolumeLoader";
 import type { RadiologyStudy } from "./types";
 import { UNIVERSAL_SENSOR_CATALOG } from "./sensorGateway/sensorCatalogs.js";
 
@@ -222,27 +226,36 @@ export function convertDicomBufferToDataUrl(buffer: ArrayBuffer): string | null 
 			const numWords = Math.min(cols * rows, Math.floor(pixelByteLen / 2));
 			const isSigned = header.pixelRepresentation === 1;
 			const view = new DataView(buffer, header.pixelDataByteOffset);
-			const bits = header.bitsStored > 0 && header.bitsStored <= 16 ? header.bitsStored : 16;
-			const mask = (1 << bits) - 1;
+			const maskParams = resolveEffectiveBitsMask(
+				header.bitsStored,
+				isSigned,
+				Boolean(header.hasEmbeddedOverlay),
+			);
 
-			let minVal = 65535;
-			let maxVal = 0;
+			let minVal = isSigned ? 32767 : 65535;
+			let maxVal = isSigned ? -32768 : 0;
 			const sampleStep = Math.max(1, Math.floor(numWords / 800));
 			for (let i = 0; i < numWords; i += sampleStep) {
 				const w = isSigned ? view.getInt16(i * 2, true) : view.getUint16(i * 2, true);
-				const u = w & mask;
+				const u = decodeStoredSampleValue(w, maskParams, isSigned);
 				if (u < minVal) minVal = u;
 				if (u > maxVal) maxVal = u;
 			}
 			if (minVal >= maxVal) {
-				minVal = 0;
-				maxVal = (1 << bits) - 1;
+				if (isSigned) {
+					const half = 1 << (maskParams.bitsStored - 1);
+					minVal = -half;
+					maxVal = half - 1;
+				} else {
+					minVal = 0;
+					maxVal = maskParams.shouldMask ? maskParams.mask : 65535;
+				}
 			}
 
 			const range = maxVal - minVal || 1;
 			for (let i = 0; i < numWords; i++) {
 				const w = isSigned ? view.getInt16(i * 2, true) : view.getUint16(i * 2, true);
-				const u = w & mask;
+				const u = decodeStoredSampleValue(w, maskParams, isSigned);
 				const norm = Math.max(0, Math.min(255, Math.round(((u - minVal) / range) * 255)));
 				const o = i * 4;
 				out[o] = norm;
