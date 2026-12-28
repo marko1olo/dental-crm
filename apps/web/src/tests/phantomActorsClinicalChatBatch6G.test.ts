@@ -10,7 +10,6 @@ import React from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { buildDoctorPayrollDetailProps } from "../app/modalOrchestratorHelpers";
 import { patientName } from "../appHelpers/appointmentHelpers";
-import { formatAnesthesiaPatientMemo } from "../components/anesthesia/anesthesiaEngine";
 import {
 	applyTemplateVariables,
 	OMNICHANNEL_TEMPLATES,
@@ -23,30 +22,7 @@ import { useScheduleStore } from "../store/scheduleStore";
 import { useUiSurfaceStore } from "../store/uiSurfaceStore";
 
 describe("Phantom actor fallback elimination (clinical / chat / pricelist / payroll)", () => {
-	it("formatAnesthesiaPatientMemo omits patient/doctor lines when blank and keeps real names", () => {
-		const emptyMemo = formatAnesthesiaPatientMemo({
-			clinicName: "Клиника Тест",
-			clinicPhone: "",
-			patientName: "   ",
-			doctorName: "",
-			drugTradeName: "Скандонест 3%",
-			carpulesCount: 1,
-		});
-		assert.equal(emptyMemo.includes("Пациент:"), false);
-		assert.equal(emptyMemo.includes("Врач:"), false);
-		assert.equal(emptyMemo.includes("Лечащий врач"), false);
-
-		const filledMemo = formatAnesthesiaPatientMemo({
-			clinicName: "Клиника Тест",
-			clinicPhone: "+7 (900) 111-22-33",
-			patientName: "Иванова Мария",
-			doctorName: "Д-р Соколов",
-			drugTradeName: "Скандонест 3%",
-			carpulesCount: 2,
-		});
-		assert.ok(filledMemo.includes("Пациент: Иванова Мария"));
-		assert.ok(filledMemo.includes("Врач: Д-р Соколов"));
-	});
+	// Note: formatAnesthesiaPatientMemo test removed after `anesthesiaEngine` deletion in `05ba906352` (Mandate 8y).
 
 	it("omnichannel applyTemplateVariables omits missing name/doctor cleanly without broken punctuation", () => {
 		const reminder = OMNICHANNEL_TEMPLATES.find((t) => t.id === "reminder_tomorrow");

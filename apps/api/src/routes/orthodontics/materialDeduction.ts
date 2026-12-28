@@ -128,7 +128,7 @@ export async function deductOrthoMaterialSafely(params: DeductOrthoMaterialParam
 						pricePerUnitKopecks: effectiveKopecks,
 						stockQuantity: "0",
 						currentQty: "0",
-						criticalThreshold: "5",
+						criticalThreshold: null,
 					})
 					.returning();
 				targetItem = created;

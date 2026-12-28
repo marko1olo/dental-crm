@@ -9,8 +9,6 @@
 
 import { describe, it } from "node:test";
 import assert from "node:assert/strict";
-import React from "react";
-import { renderToStaticMarkup } from "react-dom/server";
 
 import {
 	buildPatientAdministrativeProfilePayload,
@@ -18,9 +16,9 @@ import {
 	patientAdministrativeProfileDraftIssue,
 	patientAdministrativeProfileTimeWarning,
 } from "../../../utils/clinicProfileUtils";
-import { ChairsideAnesthesiaQuickBar } from "../../anesthesia/ChairsideAnesthesiaQuickBar";
-import { calculateAnesthesiaSafety } from "../../anesthesia/anesthesiaEngine";
-import { STANDARD_ANESTHESIA_NORM_PRESET_RU } from "../../../lib/clinicalProtocols";
+
+// Note: ChairsideAnesthesiaQuickBar & anesthesiaEngine tests removed after commit `05ba906352`
+// purged those modules per Mandate 8y.
 
 describe("Wave 60 / Feature 249: Clinical Autonomy & Friction Reduction", () => {
 
@@ -110,42 +108,6 @@ describe("Wave 60 / Feature 249: Clinical Autonomy & Friction Reduction", () => 
 			assert.strictEqual(patientAdministrativeProfileDraftIssue(draftWithPartialTime), null);
 			const payload = buildPatientAdministrativeProfilePayload(draftWithPartialTime);
 			assert.strictEqual(payload.preferredAppointmentStart, null);
-		});
-	});
-
-	describe('2. Chairside Anesthesia QuickBar SSR, Token Compliance & Safety Engine (Mandates 8e, 8k, 8n)', () => {
-		it('renders ChairsideAnesthesiaQuickBar with norm preset, design tokens, >=44px controls & 0 emojis', () => {
-			const html = renderToStaticMarkup(
-				React.createElement(ChairsideAnesthesiaQuickBar, {
-					patientId: 'pat-anest-1',
-					visitId: 'visit-anest-1',
-					patientWeightKg: 70,
-				}),
-			);
-			assert.ok(STANDARD_ANESTHESIA_NORM_PRESET_RU.length > 0);
-			assert.ok(html.includes('data-testid="anesthesia-dose-norm-preset"'));
-			assert.strictEqual(html.includes('var(--border'), false);
-			assert.ok(html.includes('min-h-[44px]') || html.includes('min-h-[48px]'));
-			const emojiPattern = /[\u{1F300}-\u{1FAFF}\u{2600}-\u{27BF}]/u;
-			assert.strictEqual(emojiPattern.test(html), false);
-		});
-
-		it('calculateAnesthesiaSafety computes safe carpule ceiling without locking doctor CTA', () => {
-			const safety = calculateAnesthesiaSafety({
-				drugId: 'articaine_1_200k',
-				carpulesCount: 2,
-				patientWeightKg: 70,
-				patientAgeYears: 32,
-				hasCardiovascularRisk: false,
-				hasBronchialAsthma: false,
-				hasSulfiteAllergy: false,
-				hasArticaineAllergy: false,
-				hasMepivacaineAllergy: false,
-				isPregnantOrLactating: false,
-				takesBetaBlockers: false,
-			});
-			assert.ok(safety.maxSafeActiveMg > 0);
-			assert.strictEqual(safety.isOverdose, false);
 		});
 	});
 });

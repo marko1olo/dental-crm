@@ -99,6 +99,28 @@ describe("ROT-050 Warehouse procurement math & idempotent seeder (PG18)", () => 
 
 			const pouchTx = txs.find((r) => Number(r.quantityChanged) === -40);
 			assert.ok(pouchTx, "Expected -40 pouch deduction row");
+
+			const createdItems = await tx
+				.select({
+					name: inventoryItems.name,
+					criticalThreshold: inventoryItems.criticalThreshold,
+					minQty: inventoryItems.minQty,
+				})
+				.from(inventoryItems)
+				.where(eq(inventoryItems.organizationId, ORG_ID));
+			assert.equal(createdItems.length, 2);
+			for (const item of createdItems) {
+				assert.equal(
+					item.criticalThreshold,
+					null,
+					`Auto-created sterilization item ${item.name} must have null criticalThreshold`,
+				);
+				assert.equal(
+					Number(item.minQty),
+					0,
+					`Auto-created sterilization item ${item.name} must have minQty=0`,
+				);
+			}
 		});
 	});
 

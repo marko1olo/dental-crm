@@ -75,7 +75,7 @@ export async function resolveOrAutoCreateItems(
 					unit: def.unit,
 					stockQuantity: "0",
 					currentQty: "0",
-					criticalThreshold: "10",
+					criticalThreshold: null,
 					unitCostKopecks: BigInt(costKop),
 					pricePerUnitKopecks: BigInt(costKop),
 				})

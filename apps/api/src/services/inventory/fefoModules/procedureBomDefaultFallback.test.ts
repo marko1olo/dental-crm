@@ -54,6 +54,8 @@ describe("procedureBomDefaultFallback (integer kopecks SSOT, Mandate 8bm)", () =
 			assert.ok(row, `Missing seeded inventory item: ${mat.name}`);
 			assert.equal(row.unitCostKopecks, BigInt(mat.defaultUnitCostKopecks));
 			assert.equal(row.pricePerUnitKopecks, BigInt(mat.defaultUnitCostKopecks));
+			assert.equal(row.criticalThreshold, null, `Auto-created item ${mat.name} must not invent criticalThreshold`);
+			assert.equal(Number(row.minQty), 0, `Auto-created item ${mat.name} must keep minQty at 0`);
 			const deducted = firstPass.find((d) => d.inventoryItemId === row.id);
 			assert.ok(deducted);
 			assert.equal(deducted.quantity, mat.quantityToDeduct * 2);

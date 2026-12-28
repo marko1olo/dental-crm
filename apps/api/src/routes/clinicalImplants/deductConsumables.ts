@@ -116,7 +116,7 @@ async function deductSingleConsumable(
 				unit: defaultUnit,
 				stockQuantity: "0",
 				currentQty: "0",
-				criticalThreshold: "2",
+				criticalThreshold: null,
 				pricePerUnit: defaultCostKopecks > 0n ? formatKopecksToRubles(defaultCostKopecks) : null,
 				unitCostKopecks: defaultCostKopecks,
 				pricePerUnitKopecks: defaultCostKopecks,

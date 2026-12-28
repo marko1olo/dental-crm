@@ -53,7 +53,7 @@ export async function resolveDefaultFallbackItems(
 						unit: mat.unit,
 						stockQuantity: "0",
 						currentQty: "0",
-						criticalThreshold: String(mat.criticalThreshold),
+						criticalThreshold: null,
 						unitCostKopecks,
 						pricePerUnitKopecks: unitCostKopecks,
 					})
@@ -77,20 +77,23 @@ export async function resolveDefaultFallbackItems(
 	);
 
 	for (const link of matchingLinks) {
+		const isLinkUuid = UUID_REGEX.test(link.inventoryItemId);
+		const nameMatch = sql`lower(${inventoryItems.name}) = lower(${link.itemName})`;
 		const [existing] = await tx
 			.select({ id: inventoryItems.id })
 			.from(inventoryItems)
 			.where(
 				and(
 					eq(inventoryItems.organizationId, organizationId),
-					or(eq(inventoryItems.id, link.inventoryItemId), sql`lower(${inventoryItems.name}) = lower(${link.itemName})`),
+					isLinkUuid
+						? or(eq(inventoryItems.id, link.inventoryItemId), nameMatch)
+						: nameMatch,
 				),
 			)
 			.limit(1);
 
 		let targetItemId = existing?.id;
 		if (!targetItemId) {
-			const isLinkUuid = UUID_REGEX.test(link.inventoryItemId);
 			const [created] = await tx
 				.insert(inventoryItems)
 				.values({
@@ -101,7 +104,7 @@ export async function resolveDefaultFallbackItems(
 					unit: link.unit,
 					stockQuantity: "0",
 					currentQty: "0",
-					criticalThreshold: "5",
+					criticalThreshold: null,
 					unitCostKopecks: BigInt(link.costPriceKopecks),
 					pricePerUnitKopecks: BigInt(link.costPriceKopecks),
 				})
