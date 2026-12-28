@@ -116,6 +116,7 @@ export async function handleCreatePrescription({
 			prescriptionNumber: created.prescriptionNumber,
 			formType: created.formType,
 		},
+		tx,
 	});
 
 	return reply.code(201).send({

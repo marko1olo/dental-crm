@@ -16,6 +16,7 @@
 
 import assert from "node:assert/strict";
 import { after, before, describe, it } from "node:test";
+import { generateUuidV7 } from "@dental/shared";
 import { and, eq } from "drizzle-orm";
 import { endPool } from "../db/client.js";
 import {
@@ -995,6 +996,7 @@ describe("Revenue Autopilot & Telegram Cockpit 6G PG18 Suite (REV-BUG-01..12)", 
 					secret,
 					3600,
 				),
+				"idempotency-key": generateUuidV7(),
 			},
 			payload: { status: "completed" },
 		});

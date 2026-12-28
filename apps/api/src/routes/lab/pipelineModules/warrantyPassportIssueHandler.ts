@@ -4,6 +4,7 @@ import type { FastifyReply, FastifyRequest } from "fastify";
 import type { TenantTxRunner } from "../../../core/routeFactories.js";
 import { type TenantDb, withTenantWriteCtx } from "../../../db/rls.js";
 import { warrantyCertificates } from "../../../db/schema.js";
+import { publicApiErrorMessage } from "../../../serverModules/lifecycleHooks.js";
 import { auditMedicalAccessFromRequest } from "../../../security/medicalAuditTrail.js";
 import { extractIdempotencyKey, isValidUuid } from "../../../utils/httpIdempotency.js";
 import {
@@ -95,6 +96,15 @@ export async function handleIssueWarrantyPassport(
 			}
 		}
 
+		await auditMedicalAccessFromRequest(request, {
+			organizationId: orgId,
+			patientId: snapshot.patientId ?? undefined,
+			action: "ISSUE_WARRANTY_PASSPORT",
+			diagnosis: "Оформление гарантийного паспорта ортопедической конструкции (СтАР / Минздрав РФ)",
+			metadata: { labOrderId: snapshot.orderId, toothFdi: snapshot.toothFdi },
+			tx,
+		});
+
 		return {
 			...snapshot,
 			existingCertificateId: certificateId,
@@ -113,13 +123,6 @@ export async function handleIssueWarrantyPassport(
 			});
 		}
 
-		await auditMedicalAccessFromRequest(request, {
-			organizationId: orgId,
-			action: "ISSUE_WARRANTY_PASSPORT",
-			diagnosis: "Оформление гарантийного паспорта ортопедической конструкции (СтАР / Минздрав РФ)",
-			metadata: { labOrderId: txResult.orderId, toothFdi: txResult.toothFdi },
-		});
-
 		return reply.send({
 			success: true,
 			hasCertificate: Boolean(txResult.existingCertificateId),
@@ -135,8 +138,7 @@ export async function handleIssueWarrantyPassport(
 		);
 		return reply.code(500).send({
 			error: "DatabaseError",
-			message: "Не удалось оформить гарантийный паспорт ортопедической конструкции.",
-			details: err instanceof Error ? err.message : String(err),
+			message: publicApiErrorMessage(err, 500),
 		});
 	}
 }

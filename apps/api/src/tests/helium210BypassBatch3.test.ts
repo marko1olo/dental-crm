@@ -115,15 +115,10 @@ const HARDENED_PROBES: readonly RouteProbe[] = [
 	{ label: "appointments patch", method: "PATCH", url: `/api/appointments/${DUMMY_UUID}`, payload: {} },
 	// patients/recentVisitsRoutes.ts (1 flag)
 	{ label: "patient recent visits", method: "GET", url: `/api/patients/${DUMMY_UUID}/visits/recent-summary` },
-	// mdlp.ts (2 flags)
+	// mdlp.ts (2 flags; /api/mdlp/queue* and /api/mdlp/disposal-act removed in ROT-061 Wave 2 / 8v/8aa)
 	{ label: "mdlp status", method: "GET", url: "/api/mdlp/status" },
 	{ label: "mdlp scan", method: "POST", url: "/api/mdlp/scan", payload: {} },
 	{ label: "mdlp batch-disposal", method: "POST", url: "/api/mdlp/batch-disposal", payload: {} },
-	{ label: "mdlp queue", method: "GET", url: "/api/mdlp/queue" },
-	{ label: "mdlp queue add", method: "POST", url: "/api/mdlp/queue/add", payload: {} },
-	{ label: "mdlp queue remove", method: "POST", url: "/api/mdlp/queue/remove", payload: {} },
-	{ label: "mdlp queue clear", method: "POST", url: "/api/mdlp/queue/clear", payload: {} },
-	{ label: "mdlp disposal-act", method: "POST", url: "/api/mdlp/disposal-act", payload: {} },
 	{ label: "mdlp items", method: "GET", url: "/api/mdlp/items" },
 	// loyaltyModules/ (5 files / 5 flags)
 	{ label: "loyalty balance", method: "GET", url: `/api/loyalty/balance/${DUMMY_UUID}` },
@@ -404,7 +399,7 @@ describe("Helium-210 allowAdminSecretBypass Batch 3 regression (PG18)", () => {
 			{ label: "preferences put", method: "PUT", url: "/api/settings/preferences", payload: {} },
 			{ label: "appointments list", method: "GET", url: "/api/appointments" },
 			{ label: "patient recent visits", method: "GET", url: `/api/patients/${DUMMY_UUID}/visits/recent-summary` },
-			{ label: "mdlp queue", method: "GET", url: "/api/mdlp/queue" },
+			{ label: "mdlp items", method: "GET", url: "/api/mdlp/items" },
 			{ label: "loyalty balance", method: "GET", url: `/api/loyalty/balance/${DUMMY_UUID}` },
 			{ label: "loyalty cert list", method: "GET", url: "/api/loyalty/certificates/list" },
 			{ label: "loyalty referrals", method: "GET", url: `/api/loyalty/referrals/${DUMMY_UUID}` },
@@ -481,10 +476,15 @@ describe("Helium-210 allowAdminSecretBypass Batch 3 regression (PG18)", () => {
 		}
 	});
 
-	test("Removed 2FP aliases POST /api/settings/clinic and GET /api/branches/:id return 404", async () => {
+	test("Removed 2FP aliases and ROT-061 Wave 2 MDLP queue/disposal-act routes return 404", async () => {
 		for (const removed of [
 			{ method: "POST" as const, url: "/api/settings/clinic", payload: {} },
 			{ method: "GET" as const, url: `/api/branches/${DUMMY_UUID}` },
+			{ method: "GET" as const, url: "/api/mdlp/queue" },
+			{ method: "POST" as const, url: "/api/mdlp/queue/add", payload: {} },
+			{ method: "POST" as const, url: "/api/mdlp/queue/remove", payload: {} },
+			{ method: "POST" as const, url: "/api/mdlp/queue/clear", payload: {} },
+			{ method: "POST" as const, url: "/api/mdlp/disposal-act", payload: {} },
 		]) {
 			const res = await app.inject({
 				method: removed.method,

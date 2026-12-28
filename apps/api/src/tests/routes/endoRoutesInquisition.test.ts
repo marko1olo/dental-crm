@@ -7,12 +7,13 @@ import { registerOdontogramRoutes } from "../../routes/odontogram.js";
 import { authTokenSecret } from "../../security/authSecret.js";
 import { signToken } from "../../utils/cryptoHelper.js";
 import { withTenantWriteCtx } from "../../db/rls.js";
-import { organizations, patients, toothStates, idempotencyKeys } from "../../db/schema.js";
+import { organizations, patients, toothStateHistory, toothStates, idempotencyKeys } from "../../db/schema.js";
+import { fixtureUuid, purgeFixtureOrganizations } from "../support/fixtureOrganizations.js";
 
 describe("RED TEAM INQUISITION: Endodontics & Canal Working Length Integrity", () => {
 	const secret = authTokenSecret();
-	const orgId = "00000000-0000-0000-0000-000000000001";
-	const testPatientId = "00000000-0000-0000-0000-000000000002";
+	const orgId = fixtureUuid("endoRoutesInquisition", 1);
+	const testPatientId = fixtureUuid("endoRoutesInquisition", 2);
 	const doctorToken = signToken(
 		{ organizationId: orgId, userId: "doc-1", role: "doctor", fullName: "Врач Эндодонтист" },
 		secret,
@@ -23,6 +24,7 @@ describe("RED TEAM INQUISITION: Endodontics & Canal Working Length Integrity", (
 	);
 
 	before(async () => {
+		await purgeFixtureOrganizations([orgId]);
 		await withTenantWriteCtx(orgId, async (tx) => {
 			await tx.insert(organizations).values({
 				id: orgId,
@@ -51,27 +53,30 @@ describe("RED TEAM INQUISITION: Endodontics & Canal Working Length Integrity", (
 	});
 
 	after(async () => {
-		try {
-			await withTenantWriteCtx(orgId, async (tx) => {
-				await tx.delete(toothStates).where(
-					and(
-						eq(toothStates.organizationId, orgId),
-						eq(toothStates.patientId, testPatientId),
-					),
-				);
-				await tx.delete(idempotencyKeys).where(
-					eq(idempotencyKeys.clinicId, orgId),
-				);
-				await tx.delete(patients).where(
-					and(
-						eq(patients.organizationId, orgId),
-						eq(patients.id, testPatientId),
-					),
-				);
-			});
-		} catch (cleanupErr) {
-			console.warn("endoRoutesInquisition cleanup warning:", cleanupErr);
-		}
+		await withTenantWriteCtx(orgId, async (tx) => {
+			await tx.delete(toothStateHistory).where(
+				and(
+					eq(toothStateHistory.organizationId, orgId),
+					eq(toothStateHistory.patientId, testPatientId),
+				),
+			);
+			await tx.delete(toothStates).where(
+				and(
+					eq(toothStates.organizationId, orgId),
+					eq(toothStates.patientId, testPatientId),
+				),
+			);
+			await tx.delete(idempotencyKeys).where(
+				eq(idempotencyKeys.clinicId, orgId),
+			);
+			await tx.delete(patients).where(
+				and(
+					eq(patients.organizationId, orgId),
+					eq(patients.id, testPatientId),
+				),
+			);
+		});
+		await purgeFixtureOrganizations([orgId]);
 	});
 
 	it("1. 152-FZ Security Guard: Marketer attempting GET /endo is blocked with 403 Forbidden", async () => {
