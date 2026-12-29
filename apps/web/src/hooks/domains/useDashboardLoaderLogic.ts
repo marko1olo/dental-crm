@@ -24,6 +24,11 @@ import { denteQueryClient } from "../../lib/queryClient";
 import { clinicQueryKeys, resolveActiveClinicQueryOrgId } from "../../lib/query/clinicQueryKeys";
 import { extractStaffTokenClaims, hasClinicalAuthToken } from "../../lib/denteRequestHeaders";
 import {
+	ORG_IDENTITY_STORAGE_KEYS,
+	UNSCOPED_OFFLINE_ORG_SCOPE,
+} from "../../lib/orgScope";
+import {
+	clearInMemoryStorageCache,
 	readDenteClinicToken,
 	readDenteStaffToken,
 	safeLocalStorageGetItem,
@@ -50,6 +55,60 @@ export function shouldHydrateDashboardOnBoot(params: {
 		!params.hasAttempted &&
 		(!params.hasDashboard || params.hasAuthToken)
 	);
+}
+
+/**
+ * Resets the root initial-hydration lock strictly when active organization scope
+ * transitions to a real new tenant ID (never on 503/429 under the same orgId).
+ */
+export function shouldResetInitialHydrationAttempt(params: {
+	readonly attemptedOrgId: string | null;
+	readonly currentOrgId: string;
+	readonly dashboardOrgId: string;
+	readonly hasAuthToken: boolean;
+	readonly alreadyRetriedForOrg: boolean;
+}): boolean {
+	if (!params.hasAuthToken || params.attemptedOrgId === null) {
+		return false;
+	}
+	const current = params.currentOrgId.trim();
+	const attempted = params.attemptedOrgId.trim();
+	if (!current || current === UNSCOPED_OFFLINE_ORG_SCOPE || current === attempted) {
+		return false;
+	}
+	if (params.dashboardOrgId.trim() === current) {
+		return false;
+	}
+	return !params.alreadyRetriedForOrg;
+}
+
+/**
+ * Allows exactly one automatic restart when an in-flight dashboard request is aborted
+ * or discarded because organization scope changed to a real new tenant ID.
+ */
+export function shouldRestartAbortedDashboardLoad(params: {
+	readonly prevOrgId: string;
+	readonly nextOrgId: string;
+	readonly wasInFlight: boolean;
+	readonly hasAuthToken: boolean;
+	readonly alreadyRetriedForOrg: boolean;
+	readonly isUnmounted: boolean;
+	readonly autoRestartCount: number;
+	readonly maxAutoRestarts?: number | undefined;
+}): boolean {
+	if (params.isUnmounted || !params.wasInFlight || !params.hasAuthToken) {
+		return false;
+	}
+	const limit = params.maxAutoRestarts ?? 3;
+	if (params.autoRestartCount >= limit) {
+		return false;
+	}
+	const prev = params.prevOrgId.trim();
+	const next = params.nextOrgId.trim();
+	if (!next || next === UNSCOPED_OFFLINE_ORG_SCOPE || next === prev) {
+		return false;
+	}
+	return !params.alreadyRetriedForOrg;
 }
 
 function isRealNonDemoId(raw: unknown): raw is string {
@@ -155,15 +214,60 @@ export function useDashboardLoaderLogic({
 	const dashboardRequestSeqRef = useRef(0);
 	const dashboardAbortRef = useRef<AbortController | null>(null);
 	const activeOrgRef = useRef<string>(resolveActiveClinicQueryOrgId());
+	const isUnmountedRef = useRef(false);
+	const autoRetriedOrgIdsRef = useRef<Set<string>>(new Set());
+	const bootAttemptedOrgIdsRef = useRef<Set<string>>(new Set());
+	const autoRestartCountRef = useRef(0);
+	const loadDashboardRef = useRef<
+		((options?: { adminSecret?: string | undefined; isBootHydration?: boolean | undefined }) => Promise<void>) | null
+	>(null);
+
+	const maybeRestartForOrgChange = useCallback((prevOrgId: string, nextOrgId: string, wasInFlight: boolean) => {
+		if (
+			!shouldRestartAbortedDashboardLoad({
+				prevOrgId,
+				nextOrgId,
+				wasInFlight,
+				hasAuthToken: hasClinicalAuthToken(),
+				alreadyRetriedForOrg: autoRetriedOrgIdsRef.current.has(nextOrgId),
+				isUnmounted: isUnmountedRef.current,
+				autoRestartCount: autoRestartCountRef.current,
+			})
+		) {
+			return false;
+		}
+		autoRetriedOrgIdsRef.current.add(nextOrgId);
+		bootAttemptedOrgIdsRef.current.add(nextOrgId);
+		autoRestartCountRef.current += 1;
+		void loadDashboardRef.current?.();
+		return true;
+	}, []);
 
 	useEffect(() => {
-		const handleAbortOnOrgOrUnload = () => {
+		isUnmountedRef.current = false;
+		const handleAbortOnOrgOrUnload = (event?: Event) => {
+			if (event && "key" in event) {
+				const storageKey = (event as StorageEvent).key;
+				if (storageKey !== null && !ORG_IDENTITY_STORAGE_KEYS.has(storageKey)) {
+					return;
+				}
+				clearInMemoryStorageCache();
+			}
 			const nextOrg = resolveActiveClinicQueryOrgId();
-			if (nextOrg !== activeOrgRef.current) {
+			const prevOrg = activeOrgRef.current;
+			if (nextOrg === UNSCOPED_OFFLINE_ORG_SCOPE && prevOrg !== nextOrg) {
+				autoRetriedOrgIdsRef.current.clear();
+				bootAttemptedOrgIdsRef.current.clear();
+				autoRestartCountRef.current = 0;
+			}
+			if (nextOrg !== prevOrg) {
+				const wasInFlight =
+					dashboardAbortRef.current !== null && !dashboardAbortRef.current.signal.aborted;
 				activeOrgRef.current = nextOrg;
 				dashboardRequestSeqRef.current += 1;
 				dashboardAbortRef.current?.abort();
 				dashboardAbortRef.current = null;
+				maybeRestartForOrgChange(prevOrg, nextOrg, wasInFlight);
 			}
 		};
 		if (typeof window !== "undefined" && typeof window.addEventListener === "function") {
@@ -171,16 +275,30 @@ export function useDashboardLoaderLogic({
 			window.addEventListener("dente:auth-updated", handleAbortOnOrgOrUnload);
 		}
 		return () => {
+			isUnmountedRef.current = true;
 			dashboardAbortRef.current?.abort();
+			dashboardAbortRef.current = null;
 			if (typeof window !== "undefined" && typeof window.removeEventListener === "function") {
 				window.removeEventListener("storage", handleAbortOnOrgOrUnload);
 				window.removeEventListener("dente:auth-updated", handleAbortOnOrgOrUnload);
 			}
 		};
-	}, []);
+	}, [maybeRestartForOrgChange]);
 
 	const loadDashboard = useCallback(
-		async (options: { adminSecret?: string } = {}) => {
+		async (options: { adminSecret?: string | undefined; isBootHydration?: boolean | undefined } = {}) => {
+			const requestOrgId = resolveActiveClinicQueryOrgId();
+			// Deduplicate automatic boot hydration per orgId (never cancel in-flight or retry a failed 503 boot load automatically)
+			if (options.isBootHydration) {
+				const isSameOrgInFlight =
+					dashboardAbortRef.current !== null &&
+					!dashboardAbortRef.current.signal.aborted &&
+					activeOrgRef.current === requestOrgId;
+				if (isSameOrgInFlight || bootAttemptedOrgIdsRef.current.has(requestOrgId)) {
+					return;
+				}
+				bootAttemptedOrgIdsRef.current.add(requestOrgId);
+			}
 			// БЫЛО: защиты от гонки не было, а loadDashboard вызывается из 34 мест.
 			// Сценарий: загрузка при открытии экрана ещё идёт, врач сохраняет запись
 			// приёма — сохранение тоже вызывает loadDashboard и получает свежие данные,
@@ -192,7 +310,6 @@ export function useDashboardLoaderLogic({
 			const controller = new AbortController();
 			dashboardAbortRef.current = controller;
 			const requestId = ++dashboardRequestSeqRef.current;
-			const requestOrgId = resolveActiveClinicQueryOrgId();
 			activeOrgRef.current = requestOrgId;
 			const isStaleResponse = () =>
 				controller.signal.aborted ||
@@ -222,7 +339,18 @@ export function useDashboardLoaderLogic({
 				);
 				// Пока ждали ответ, стартовал более свежий запрос — его результат
 				// актуальнее, этот молча игнорируем.
-				if (isStaleResponse()) return;
+				if (isStaleResponse()) {
+					const latestOrgId = resolveActiveClinicQueryOrgId();
+					if (
+						!controller.signal.aborted &&
+						requestId === dashboardRequestSeqRef.current &&
+						latestOrgId !== requestOrgId
+					) {
+						activeOrgRef.current = latestOrgId;
+						maybeRestartForOrgChange(requestOrgId, latestOrgId, true);
+					}
+					return;
+				}
 				const sanitizedPayload = sanitizeDashboardActiveVisit(payload);
 				setDashboard(sanitizedPayload);
 				if (typeof window !== "undefined") {
@@ -251,7 +379,18 @@ export function useDashboardLoaderLogic({
 				setAccessUnlockMessage("");
 				loadedOk = true;
 			} catch (err) {
-				if (isStaleResponse() || (err instanceof Error && err.name === "AbortError")) return;
+				if (isStaleResponse() || (err instanceof Error && err.name === "AbortError")) {
+					const latestOrgId = resolveActiveClinicQueryOrgId();
+					if (
+						!controller.signal.aborted &&
+						requestId === dashboardRequestSeqRef.current &&
+						latestOrgId !== requestOrgId
+					) {
+						activeOrgRef.current = latestOrgId;
+						maybeRestartForOrgChange(requestOrgId, latestOrgId, true);
+					}
+					return;
+				}
 				logger.error("[Dente] Не удалось загрузить данные клиники:", err);
 				const status = getErrorStatus(err);
 				const isAuthError =
@@ -360,6 +499,10 @@ export function useDashboardLoaderLogic({
 				// необработанные отклонения промисов. Вместо этого истёкшая сессия
 				// обрабатывается прямо здесь (setAccessUnlockRequired выше) — именно
 				// этого добивались внешние .catch(), которые раньше не срабатывали.
+			} finally {
+				if (dashboardAbortRef.current === controller) {
+					dashboardAbortRef.current = null;
+				}
 			}
 			if (loadedOk && hasClinicalAuthToken()) {
 				const tokenRole = extractStaffTokenClaims(
@@ -385,8 +528,11 @@ export function useDashboardLoaderLogic({
 			setError,
 			loadPersistenceHealthRef,
 			refreshSpeechRuntimeRef,
+			maybeRestartForOrgChange,
 		],
 	);
+
+	loadDashboardRef.current = loadDashboard;
 
 	return {
 		loadDashboard,

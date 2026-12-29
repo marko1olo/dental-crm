@@ -361,8 +361,8 @@ export type UseAppLogicReturn = NavigationStateSlice &
 	ProfileAndLegalCompatibility &
 	LegacyStubsAndFallbacks & {
 		auth: ReturnType<typeof useAuthLogic>;
-		loadDashboard: (options?: { adminSecret?: string }) => Promise<void>;
-		hydrateInitialDashboard?: (options?: { adminSecret?: string }) => Promise<void>;
+		loadDashboard: (options?: { adminSecret?: string | undefined; isBootHydration?: boolean | undefined }) => Promise<void>;
+		hydrateInitialDashboard?: ((options?: { adminSecret?: string | undefined; isBootHydration?: boolean | undefined }) => Promise<void>) | undefined;
 		uiLanguageOptions: Array<{ value: string; label: string; detail: string }>;
 		[key: string]: unknown;
 	};

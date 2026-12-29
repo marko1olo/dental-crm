@@ -11,10 +11,7 @@ import { useAppLogicContext } from "../../../contexts/AppLogicContext";
 import { normalizeRubAmountInput } from "../../../rubAmountInput";
 import { parseStrictRublesInput } from "../../../utils/strictNumberParsing";
 import { useSettingsDerivations } from "../../../useSettingsDerivations";
-import {
-	BASELINE_804N_PRICELIST_SERVICES,
-	type ServicePricelistItem,
-} from "../../catalog/pricelist/servicePricelistPresets";
+import type { ServicePricelistItem } from "../../catalog/pricelist/servicePricelistPresets";
 import {
 	normalizeCategoryToBackend,
 	getSpecialtyForCategory,
@@ -28,7 +25,11 @@ import {
 	printPricelistA4,
 } from "./pricesExportPrintHelpers";
 import { showToast } from "../../GlobalToast";
-import { isPlainRecord } from "../../../lib/apiResponseHandler";
+import {
+	formatScopedOperationError,
+	isPlainRecord,
+} from "../../../lib/apiResponseHandler";
+import { countLabel } from "../../../lib/russianPlural";
 import { exportPricelistApi, scanAndImportPricelistApi } from "../../../services/pricelistApi";
 import { clientLogger } from "../../../services/logging/clientLogger";
 import {
@@ -330,12 +331,23 @@ export function useSettingsPricesLogic(propsOverrides?: UseSettingsPricesLogicPr
 	const modalInitialItems: readonly ServicePricelistItem[] = useMemo(() => buildModalInitialItems(typedServiceCatalog), [typedServiceCatalog]);
 
 	const handleSaveCatalog = async (items: readonly (SyncableCatalogItemInput | ServicePricelistItem)[]) => {
-		await syncPricelistItemsToCatalog({
-			items, existingServices: (dashboard?.serviceCatalog ?? []) as ServiceCatalogItem[],
-			createServiceCatalogItem, updateServiceCatalogItem,
+		const syncResult = await syncPricelistItemsToCatalog({
+			items,
+			existingServices: (dashboard?.serviceCatalog ?? []) as ServiceCatalogItem[],
+			createServiceCatalogItem,
+			updateServiceCatalogItem,
 		});
-		if (typeof mergedProps.refreshDashboard === "function") await mergedProps.refreshDashboard();
-		else if (typeof appLogic?.refreshDashboard === "function") await appLogic.refreshDashboard();
+		if (syncResult.saved > 0) {
+			if (typeof mergedProps.refreshDashboard === "function") await mergedProps.refreshDashboard();
+			else if (typeof appLogic?.refreshDashboard === "function") await appLogic.refreshDashboard();
+		}
+		if (syncResult.failed > 0) {
+			const msg =
+				syncResult.saved > 0
+					? `Сохранено услуг: ${syncResult.saved}, не удалось: ${syncResult.failed}. Повторите импорт для пропущенных позиций.`
+					: `Не удалось сохранить услуги (${syncResult.failed}). Прейскурант не изменён — повторите попытку.`;
+			throw new Error(msg);
+		}
 	};
 
 	const fileInputRef = useRef<HTMLInputElement | null>(null);
@@ -398,14 +410,14 @@ export function useSettingsPricesLogic(propsOverrides?: UseSettingsPricesLogicPr
 		if (isSeedingBaseline) return;
 		setIsSeedingBaseline(true);
 		try {
-			let seededCount = 0;
-			let apiSucceeded = false;
+			const headers = staffMutationHeaders(
+				(mergedProps.accessHeaders as SettingsAccessHeaders | undefined) ??
+					(appLogic?.accessHeaders as SettingsAccessHeaders | undefined) ??
+					accessHeaders,
+			);
+			let response: Awaited<ReturnType<typeof settingsRequestRawResult>>;
 			try {
-				const headers = staffMutationHeaders(
-					(mergedProps.accessHeaders as SettingsAccessHeaders | undefined) ??
-						(appLogic?.accessHeaders as SettingsAccessHeaders | undefined),
-				);
-				let response = await settingsRequestRawResult(
+				response = await settingsRequestRawResult(
 					"POST",
 					"/api/pricelist/seed-standard-catalog",
 					{ replace },
@@ -419,33 +431,61 @@ export function useSettingsPricesLogic(propsOverrides?: UseSettingsPricesLogicPr
 						{ headers },
 					);
 				}
-				if (response.ok) {
-					const data = isPlainRecord(response.data) ? response.data : {};
-					seededCount = typeof data.createdCount === "number" ? data.createdCount : 30;
-					apiSucceeded = true;
-				}
 			} catch (fetchErr) {
-				clientLogger.warn("[pricelist] fetch /api/pricelist/seed fallback to client loop", fetchErr, {
+				clientLogger.warn("[pricelist] Seed request failed", fetchErr, {
 					module: "useSettingsPricesLogic",
 				});
+				throw new Error(
+					fetchErr instanceof SyntaxError
+						? "Сервер вернул некорректный ответ — прейскурант не изменён. Повторите попытку."
+						: "Не удалось связаться с сервером — прейскурант не изменён. Проверьте подключение и повторите попытку.",
+				);
 			}
 
-			if (!apiSucceeded) {
-				await handleSaveCatalog(BASELINE_804N_PRICELIST_SERVICES);
-				seededCount = BASELINE_804N_PRICELIST_SERVICES.length;
+			if (!response.ok) {
+				const errMsg = formatScopedOperationError(
+					response.status,
+					response.data,
+					"Не удалось заполнить базовый прейскурант",
+					{
+						overrides: {
+							401: "Требуется вход сотрудника клиники — прейскурант не изменён.",
+							403: "Недостаточно прав для заполнения прейскуранта — прейскурант не изменён.",
+							404: "Заполнение базового прейскуранта недоступно на сервере — прейскурант не изменён.",
+							429: "Слишком много запросов. Подождите несколько секунд и повторите попытку — прейскурант не изменён.",
+							503: "Сервер временно недоступен — прейскурант не изменён. Повторите позже.",
+						},
+					},
+				);
+				throw new Error(errMsg);
 			}
+
+			const data = isPlainRecord(response.data) ? response.data : {};
+			const seededCount: number | null =
+				typeof data.createdCount === "number" && Number.isFinite(data.createdCount)
+					? data.createdCount
+					: null;
 
 			if (typeof mergedProps.refreshDashboard === "function") await mergedProps.refreshDashboard();
 			else if (typeof appLogic?.refreshDashboard === "function") await appLogic.refreshDashboard();
 			else if (typeof appLogic?.loadClinicSettings === "function") await appLogic.loadClinicSettings();
 
-			showToast(seededCount > 0 ? `Базовый прейскурант заполнен (услуг: ${seededCount})` : "Базовый прейскурант актуален — услуги уже в каталоге", "success");
+			const successMessage =
+				seededCount === null
+					? "Базовый прейскурант обновлён — проверьте список услуг"
+					: seededCount > 0
+						? `Базовый прейскурант заполнен: ${countLabel(seededCount, "услуга", "услуги", "услуг")}`
+						: "Все базовые услуги уже есть в прейскуранте";
+			showToast(successMessage, "success");
 			setIsCodesMenuOpen(false);
 		} catch (error: unknown) {
 			clientLogger.error("[pricelist] Ошибка наполнения базового прейскуранта услуг", error, {
 				module: "useSettingsPricesLogic",
 			});
-			const msg = error instanceof Error ? error.message : "Не удалось наполнить базовый прейскурант услуг";
+			const msg =
+				error instanceof Error
+					? error.message
+					: "Не удалось наполнить базовый прейскурант услуг";
 			showToast(msg, "error");
 		} finally {
 			setIsSeedingBaseline(false);

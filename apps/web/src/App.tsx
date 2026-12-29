@@ -4,7 +4,7 @@
  * Mandate 8n (1-3 Chairs Sovereignty).
  */
 
-import React, { useEffect, useRef } from "react";
+import React, { useEffect, useRef, useState } from "react";
 import { staffRoleSchema } from "@dental/shared";
 import { useShallow } from "zustand/react/shallow";
 import { ClinicalErrorBoundary } from "./components/common/ClinicalErrorBoundary";
@@ -13,9 +13,17 @@ import { MustChangePasswordModal } from "./components/auth/MustChangePasswordMod
 import { ReauthOverlay } from "./components/auth/ReauthOverlay";
 import type { StaffUser } from "./components/auth/staffPinPad/staffPinPadTypes";
 import { cacheActiveStaffUser } from "./services/offline/offlineStorage";
-import { safeLocalStorageRemoveItem } from "./lib/safeLocalStorage";
+import { clearInMemoryStorageCache, safeLocalStorageRemoveItem } from "./lib/safeLocalStorage";
 import { hasClinicalAuthToken } from "./lib/denteRequestHeaders";
-import { shouldHydrateDashboardOnBoot } from "./hooks/domains/useDashboardLoaderLogic";
+import {
+	ORG_IDENTITY_STORAGE_KEYS,
+	UNSCOPED_OFFLINE_ORG_SCOPE,
+} from "./lib/orgScope";
+import { resolveActiveClinicQueryOrgId } from "./lib/query/clinicQueryKeys";
+import {
+	shouldHydrateDashboardOnBoot,
+	shouldResetInitialHydrationAttempt,
+} from "./hooks/domains/useDashboardLoaderLogic";
 import { useClinicBootstrapQuery } from "./lib/query/index";
 import { useAppLogic } from "./useAppLogic";
 import { ensureDomainStoresBridgeInitialized } from "./store/domainStoresBridge";
@@ -65,29 +73,85 @@ function AppRootContent() {
 	});
 
 	const { dashboard, hydrateInitialDashboard } = appLogicValue;
+	const [activeOrgScope, setActiveOrgScope] = useState<string>(() =>
+		resolveActiveClinicQueryOrgId(),
+	);
 	const initialHydrationAttemptedRef = useRef(false);
+	const initialHydrationOrgRef = useRef<string | null>(null);
+	const retriedBootOrgsRef = useRef<Set<string>>(new Set());
 
 	useEffect(() => scheduleIdleWorkspacePreload(currentView), [currentView]);
 	useEffect(() => scheduleClinicalHotModulesWarmup(), []);
 
 	useEffect(() => {
+		const syncOrgScope = () => {
+			const nextOrg = resolveActiveClinicQueryOrgId();
+			setActiveOrgScope((prev) => (prev === nextOrg ? prev : nextOrg));
+		};
+		const handleStorage = (event: StorageEvent) => {
+			if (event.key !== null && !ORG_IDENTITY_STORAGE_KEYS.has(event.key)) {
+				return;
+			}
+			clearInMemoryStorageCache();
+			syncOrgScope();
+		};
+		window.addEventListener("dente:auth-updated", syncOrgScope);
+		window.addEventListener("storage", handleStorage);
+		return () => {
+			window.removeEventListener("dente:auth-updated", syncOrgScope);
+			window.removeEventListener("storage", handleStorage);
+		};
+	}, []);
+
+	useEffect(() => {
 		if (!sessionAuth.clinicAuthed || !sessionAuth.staffAuthed) {
 			initialHydrationAttemptedRef.current = false;
+			initialHydrationOrgRef.current = null;
+			retriedBootOrgsRef.current.clear();
 			return;
 		}
+		const dashboardOrgId = dashboard?.clinicSettings?.profile?.organizationId?.trim() ?? "";
+		const hasAuthToken = hasClinicalAuthToken();
+
+		if (
+			shouldResetInitialHydrationAttempt({
+				attemptedOrgId: initialHydrationOrgRef.current,
+				currentOrgId: activeOrgScope,
+				dashboardOrgId,
+				hasAuthToken,
+				alreadyRetriedForOrg: retriedBootOrgsRef.current.has(activeOrgScope),
+			})
+		) {
+			retriedBootOrgsRef.current.add(activeOrgScope);
+			initialHydrationAttemptedRef.current = false;
+		} else if (
+			initialHydrationOrgRef.current !== null &&
+			activeOrgScope !== UNSCOPED_OFFLINE_ORG_SCOPE &&
+			dashboardOrgId === activeOrgScope
+		) {
+			initialHydrationOrgRef.current = activeOrgScope;
+		}
+
 		if (
 			shouldHydrateDashboardOnBoot({
 				clinicAuthed: sessionAuth.clinicAuthed,
 				staffAuthed: sessionAuth.staffAuthed,
 				hasDashboard: Boolean(dashboard),
 				hasAttempted: initialHydrationAttemptedRef.current,
-				hasAuthToken: hasClinicalAuthToken(),
+				hasAuthToken,
 			})
 		) {
 			initialHydrationAttemptedRef.current = true;
-			void hydrateInitialDashboard?.();
+			initialHydrationOrgRef.current = activeOrgScope;
+			void hydrateInitialDashboard?.({ isBootHydration: true });
 		}
-	}, [sessionAuth.clinicAuthed, sessionAuth.staffAuthed, dashboard, hydrateInitialDashboard]);
+	}, [
+		sessionAuth.clinicAuthed,
+		sessionAuth.staffAuthed,
+		dashboard,
+		hydrateInitialDashboard,
+		activeOrgScope,
+	]);
 
 	useEffect(() => {
 		const onKeyDown = (e: KeyboardEvent) => {

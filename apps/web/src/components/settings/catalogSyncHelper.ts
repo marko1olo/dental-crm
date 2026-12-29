@@ -10,7 +10,23 @@ import {
 	getSpecialtyForCategory,
 } from "../catalog/pricelistCatalogData";
 import { clientLogger } from "../../services/logging/clientLogger";
-import { showToast } from "../GlobalToast";
+import { isPlainRecord } from "../../lib/apiResponseHandler";
+
+export interface CatalogSyncFailedItem {
+	readonly title: string;
+	readonly code: string;
+	readonly error: string;
+}
+
+export interface CatalogSyncResult {
+	readonly saved: number;
+	readonly failed: number;
+	readonly failedItems: readonly CatalogSyncFailedItem[];
+}
+
+interface CatalogCacheEntry {
+	readonly id: string;
+}
 
 export interface SyncableCatalogItemInput {
 	readonly id?: string | undefined;
@@ -144,20 +160,26 @@ export async function syncPricelistItemsToCatalog({
 	readonly updateServiceCatalogItem?:
 		| ((id: string, payload: CatalogMutationPayload) => Promise<unknown>)
 		| undefined;
-}): Promise<void> {
-	const existingByCode = new Map<string, ServiceCatalogItem>();
-	const existingByTitle = new Map<string, ServiceCatalogItem>();
+}): Promise<CatalogSyncResult> {
+	const existingByCode = new Map<string, CatalogCacheEntry>();
+	const existingByTitle = new Map<string, CatalogCacheEntry>();
 
 	for (const s of existingServices) {
+		const id = s.id?.trim();
+		if (!id) continue;
 		const normCode = s.code?.trim().toUpperCase();
-		if (normCode) existingByCode.set(normCode, s);
+		if (normCode) existingByCode.set(normCode, { id });
 		const normTitle = normalizeTitleKey(s.title || "");
-		if (normTitle) existingByTitle.set(normTitle, s);
+		if (normTitle) existingByTitle.set(normTitle, { id });
 	}
+
+	let saved = 0;
+	const failedItems: CatalogSyncFailedItem[] = [];
 
 	for (const item of items) {
 		const itemCode = extractItemCode(item);
 		const itemTitle = extractItemTitle(item);
+		const itemLabel = itemTitle || "Без названия";
 		const normTitle = normalizeTitleKey(itemTitle);
 
 		const existing =
@@ -190,44 +212,61 @@ export async function syncPricelistItemsToCatalog({
 		};
 
 		try {
-			let savedRecord: ServiceCatalogItem | null = null;
+			let persistedId: string | null = null;
 			if (existing?.id) {
-				if (updateServiceCatalogItem) {
-					const res = await updateServiceCatalogItem(existing.id, payload);
-					if (res && typeof res === "object" && "title" in res) {
-						savedRecord = res as ServiceCatalogItem;
-					}
+				if (!updateServiceCatalogItem) {
+					throw new Error("Недоступно обновление существующей услуги");
 				}
+				const res = await updateServiceCatalogItem(existing.id, payload);
+				if (res === null || res === false || res === undefined) {
+					throw new Error("Сервер не сохранил обновление услуги");
+				}
+				persistedId =
+					isPlainRecord(res) && typeof res.id === "string" && res.id.trim().length > 0
+						? res.id.trim()
+						: existing.id;
 			} else {
-				if (createServiceCatalogItem) {
-					const res = await createServiceCatalogItem(payload);
-					if (res && typeof res === "object" && "title" in res) {
-						savedRecord = res as ServiceCatalogItem;
-					}
+				if (!createServiceCatalogItem) {
+					throw new Error("Недоступно создание новой услуги");
+				}
+				const res = await createServiceCatalogItem(payload);
+				if (
+					isPlainRecord(res) &&
+					typeof res.id === "string" &&
+					res.id.trim().length > 0
+				) {
+					persistedId = res.id.trim();
+				} else {
+					throw new Error("Сервер не подтвердил сохранение услуги");
 				}
 			}
 
-			// Upsert local caches immediately to prevent duplicate creation on duplicate rows in same batch
-			const targetRecord: ServiceCatalogItem = savedRecord || {
-				id: existing?.id || `synced-${itemCode || Math.random().toString(36).slice(2)}`,
-				organizationId: existing?.organizationId || "",
-				code: itemCode,
-				title: itemTitle || "Стоматологическая услуга",
-				aliases: existing?.aliases || [],
-				category,
-				specialty,
-				basePriceRub: exactBasePriceRub,
-				durationMinutes,
-				taxDeductible: item.taxDeductible !== false,
-				active,
-				priceKopecks: rublesToKopecks(exactBasePriceRub),
-			};
-
-			if (itemCode) existingByCode.set(itemCode, targetRecord);
-			if (normTitle) existingByTitle.set(normTitle, targetRecord);
+			// Cache only real persisted IDs to prevent duplicate creation on repeated rows in the same batch
+			const entry: CatalogCacheEntry = { id: persistedId };
+			if (itemCode) existingByCode.set(itemCode, entry);
+			if (normTitle) existingByTitle.set(normTitle, entry);
+			saved += 1;
 		} catch (err) {
-			clientLogger.error("Failed to sync catalog item", { itemTitle, err }, { module: "catalogSyncHelper" });
-			showToast(`Не удалось синхронизировать услугу «${itemTitle || "Без названия"}»`, "warning");
+			const errorMessage =
+				err instanceof Error && err.message.trim().length > 0
+					? err.message.trim()
+					: "Не удалось сохранить услугу";
+			clientLogger.error(
+				"Failed to sync catalog item",
+				{ itemTitle: itemLabel, itemCode, err },
+				{ module: "catalogSyncHelper" },
+			);
+			failedItems.push({
+				title: itemLabel,
+				code: itemCode,
+				error: errorMessage,
+			});
 		}
 	}
+
+	return {
+		saved,
+		failed: failedItems.length,
+		failedItems,
+	};
 }
