@@ -52,6 +52,7 @@ export const ChairsidePatientQuickBar: React.FC<ChairsidePatientQuickBarProps> =
 					handleOpenLabOrder={handleOpenLabOrder}
 					onOpenWarrantyModal={onOpenWarrantyModal}
 					onOpenDiarySheet={onOpenDiarySheet}
+					onClose={onClose}
 					testId={testId}
 				/>
 			</div>

@@ -9,18 +9,21 @@ import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 import {
 	ALL_FDI_TEETH,
-	DEFAULT_EGISZ_CLINIC_PRESET,
-	DEFAULT_EGISZ_DOCTOR_PRESET,
 	EGISZ_DENTAL_SEMD_TYPES,
 	EGISZ_REMD_OIDS,
 	FDI_ADULT_TEETH,
 	FDI_CHILD_TEETH,
-	SAMPLE_043U_PATIENT_PRESET,
 	validateOidFormat,
 	validateRussianInn,
 	validateRussianOgrn,
 	validateRussianSnils,
 } from "../components/egisz/remdXml/egiszRemdPresets";
+import {
+	createMockGostSignature,
+	DEFAULT_EGISZ_CLINIC_PRESET,
+	DEFAULT_EGISZ_DOCTOR_PRESET,
+	SAMPLE_043U_PATIENT_PRESET,
+} from "../components/egisz/__tests__/egiszTestFixtures";
 import {
 	canonicalizeCdaXml,
 	type Egisz043uPayload,
@@ -33,7 +36,6 @@ import {
 	generateGostSignatureStampHtml,
 	runEgisz043uPreflight,
 } from "../components/egisz/egiszRemdEngine";
-import { createMockGostSignature } from "../components/egisz/__tests__/egiszTestFixtures";
 
 describe("1. EGISZ Statutory Identifiers & Checksum Validators", () => {
 	it("1.1 Validates Russian SNILS checksum for doctors and patients", () => {

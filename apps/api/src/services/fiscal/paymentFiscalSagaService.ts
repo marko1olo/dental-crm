@@ -492,7 +492,7 @@ export async function probeUnknownFiscalSaga(params: {
 		} else {
 			probeOutcome = {
 				outcome: "not_written_safe_to_retry",
-				errorMessage: "FN archive candidate did not match SHA256/total/FD sequence",
+				errorMessage: "Запись в фискальном накопителе не совпала по сумме, контрольной сумме или номеру документа. Сверьте данные чека и повторите проверку.",
 			};
 		}
 	} else if (params.request?.atolUuidProbeStatus === "not_found_404") {
@@ -531,7 +531,7 @@ export async function probeUnknownFiscalSaga(params: {
 	} else {
 		probeOutcome = {
 			outcome: "still_pending_ambiguous",
-			errorMessage: "No transport or FN archive probe payload provided",
+			errorMessage: "Не подключён обмен с кассой и не переданы данные проверки по накопителю. Проверьте связь с аппаратом и повторите запрос.",
 		};
 	}
 

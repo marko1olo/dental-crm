@@ -77,7 +77,7 @@ export function PatientPhoneBirthRow({
 						aria-pressed={isChild}
 						onClick={onToggleChild}
 						data-testid="patient-create-child-toggle"
-						className={`text-[11px] font-bold px-2 py-0.5 h-7 min-h-0 rounded-full gap-1 ${
+						className={`text-[11px] font-bold px-2 py-0.5 h-7 min-h-0 max-md:min-h-[44px] max-md:h-11 max-md:px-3 rounded-full gap-1 ${
 							isChild
 								? "bg-[var(--primary-soft)] text-[var(--primary)] border-[var(--primary)] ring-1 ring-[var(--primary)]/25"
 								: ""

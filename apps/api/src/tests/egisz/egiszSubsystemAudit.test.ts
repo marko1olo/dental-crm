@@ -17,6 +17,7 @@ import {
 	organizations,
 	patients,
 	users,
+	visitDiaries,
 	visits,
 } from "../../db/schema.js";
 import {
@@ -113,6 +114,37 @@ describe("EGISZ REMD: CDA R3 Statutory Validation & Outbox DLQ (PostgreSQL 18.4)
 					status: "signed",
 					createdAt: new Date(),
 					updatedAt: new Date(),
+				},
+			]);
+
+			await tx.insert(visitDiaries).values([
+				{
+					visitId: VISIT_ID,
+					organizationId: ORG_ID,
+					patientId: PATIENT_ID,
+					doctorId: DOCTOR_ID,
+					anamnesis: "Жалобы на чувствительность зуба 16 от холодного",
+					statusLocalis: "Кариозная полость зуба 16 на жевательной поверхности",
+					treatmentDescription: "Препарирование и пломбирование зуба 16",
+					diagnosisIcd10: "K02.1",
+					diagnosisTooth: "16",
+					isLocked: true,
+					lockedAt: new Date(),
+					lockedByUserId: DOCTOR_ID,
+				},
+				{
+					visitId: VISIT_ID_2,
+					organizationId: ORG_ID,
+					patientId: PATIENT_ID,
+					doctorId: DOCTOR_ID,
+					anamnesis: "Повторный осмотр после лечения зуба 16",
+					statusLocalis: "Пломба зуба 16 состоятельна",
+					treatmentDescription: "Полировка пломбы и контроль окклюзии",
+					diagnosisIcd10: "K02.1",
+					diagnosisTooth: "16",
+					isLocked: true,
+					lockedAt: new Date(),
+					lockedByUserId: DOCTOR_ID,
 				},
 			]);
 		});

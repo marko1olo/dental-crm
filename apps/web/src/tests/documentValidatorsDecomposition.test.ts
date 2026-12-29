@@ -161,7 +161,7 @@ describe("Document Validators Monolith Decomposition (Layer 0-5 Verifications)",
 			xraySafetyNotes: "Фартук",
 			xrayRequestedBy: "Доктор",
 		});
-		assert.equal(xrayError, "снимок, область", "Пустая область снимка дает ошибку");
+		assert.equal(xrayError, "Заполните поле: снимок, область.", "Пустая область снимка дает ошибку");
 	});
 
 	test("Layer 2: Валидаторы финансовых документов (акты, счета, сметы, ФНС)", () => {
@@ -170,7 +170,7 @@ describe("Document Validators Monolith Decomposition (Layer 0-5 Verifications)",
 			completedActNumber: "",
 			completedActDate: "2026-10-09",
 		});
-		assert.equal(actIncomplete, "акт, номер", "Отсутствие номера акта возвращает ошибку");
+		assert.equal(actIncomplete, "Заполните поле: акт, номер.", "Отсутствие номера акта возвращает ошибку");
 
 		// Заявление на вычет ФНС
 		const taxAppError = validateTaxDeductionApplication({

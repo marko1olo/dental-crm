@@ -1,4 +1,5 @@
 import React from "react";
+import { formatShortEntityCode } from "@dental/shared";
 import { Wifi, WifiOff, RefreshCw } from "lucide-react";
 import type { OfflineStore } from "../../../store/offlineStore.js";
 import { DenteButton } from "../../ui";
@@ -82,7 +83,7 @@ export const DiagnosticDrawerOfflineTab: React.FC<DiagnosticDrawerOfflineTabProp
 										<span className="dente-diagnostic-time shrink-0">{mut.timestamp.slice(11, 23)}</span>
 									</div>
 									<span style={{ fontSize: 11, color: "var(--muted, #64748b)" }} className="shrink-0">
-										ID: {mut.entityId.slice(0, 12)}…
+										ID: {formatShortEntityCode(mut.entityId, 8)}
 									</span>
 								</div>
 								<div className="dente-diagnostic-code-block" style={{ maxHeight: 100 }}>

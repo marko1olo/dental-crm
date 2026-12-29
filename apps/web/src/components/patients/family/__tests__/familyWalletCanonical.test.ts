@@ -98,7 +98,7 @@ describe("Family Wallet SSOT & Pooled Deposit Architecture", () => {
 				patientBalance: -3400,
 			}),
 		);
-		assert.match(debtHtml, /-3[\s\u00A0]?400\s?₽/);
+		assert.match(debtHtml, /\u22123[\s\u00A0]?400\s?₽/);
 	});
 
 	it("validates family pooled deposit calculations (kopeck precision, 0% commission)", () => {

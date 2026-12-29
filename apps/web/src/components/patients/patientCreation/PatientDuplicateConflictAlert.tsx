@@ -57,10 +57,10 @@ export function PatientDuplicateConflictAlert({
 				{existingPatientId && (
 					<DenteButton
 						type="button"
-						variant="primary"
+						variant="secondary"
 						size="sm"
 						onClick={() => onSelectExistingPatient(existingPatientId)}
-						className="px-3 text-xs font-semibold shadow-sm"
+						className="px-3 text-xs font-semibold border-[var(--primary)]/50 text-[var(--primary)] shadow-sm"
 						data-testid="open-conflict-existing-patient-btn"
 					>
 						Открыть найденную карту

@@ -1,4 +1,5 @@
 import React from "react";
+import { formatShortEntityCode } from "@dental/shared";
 import { Download } from "lucide-react";
 import { DenteButton } from "../../ui";
 
@@ -37,7 +38,7 @@ export const DiagnosticDrawerSystemTab: React.FC<DiagnosticDrawerSystemTabProps>
 					</span>
 					{organizationId && (
 						<span style={{ fontSize: 11, color: "var(--muted, #64748b)" }}>
-							Org: {organizationId.slice(0, 12)}…
+							Org: {formatShortEntityCode(organizationId, 8)}
 						</span>
 					)}
 				</div>

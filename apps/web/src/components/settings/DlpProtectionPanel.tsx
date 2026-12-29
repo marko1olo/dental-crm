@@ -7,11 +7,12 @@
  * - Разблокированный Primary CTA (8e), честный Empty State и Error/Retry.
  */
 
-import type {
-	DlpExportScope,
-	DlpIncident,
-	DlpPolicyResponse,
-	DlpVerificationMethod,
+import {
+	parseStrictInteger,
+	type DlpExportScope,
+	type DlpIncident,
+	type DlpPolicyResponse,
+	type DlpVerificationMethod,
 } from "@dental/shared";
 import { CheckCircle2, KeyRound, RefreshCw, ShieldAlert, ShieldCheck } from "lucide-react";
 import type React from "react";
@@ -61,6 +62,18 @@ export interface DlpProtectionPanelProps {
 	readonly initialPolicy?: DlpPolicyResponse | undefined;
 	readonly initialIncidents?: readonly DlpIncident[] | undefined;
 	readonly skipInitialFetch?: boolean | undefined;
+}
+
+export const DLP_FOREIGN_CARDS_HOURLY_MIN = 10;
+export const DLP_FOREIGN_CARDS_HOURLY_MAX = 500;
+
+export function parseDlpForeignCardsHourlyLimit(raw: string): number | null {
+	const parsed = parseStrictInteger(raw, 10);
+	if (parsed === null) return null;
+	if (parsed < DLP_FOREIGN_CARDS_HOURLY_MIN || parsed > DLP_FOREIGN_CARDS_HOURLY_MAX) {
+		return null;
+	}
+	return parsed;
 }
 
 function canManageDlp(role: string | undefined, isSoloDoctor: boolean): boolean {
@@ -173,10 +186,13 @@ export const DlpProtectionPanel: React.FC<DlpProtectionPanelProps> = ({
 
 	const handleSavePolicy = async (event: React.FormEvent) => {
 		event.preventDefault();
-		const parsedLimit = Math.max(
-			10,
-			Math.min(500, Number.parseInt(foreignLimit, 10) || 45),
-		);
+		const parsedLimit = parseDlpForeignCardsHourlyLimit(foreignLimit);
+		if (parsedLimit === null) {
+			const msg = `Укажите целое число от ${DLP_FOREIGN_CARDS_HOURLY_MIN} до ${DLP_FOREIGN_CARDS_HOURLY_MAX} для лимита чужих карт в час.`;
+			setPolicyError(msg);
+			showToast(msg, "error");
+			return;
+		}
 		setPolicyError(null);
 		setIsSavingPolicy(true);
 		try {
@@ -187,6 +203,7 @@ export const DlpProtectionPanel: React.FC<DlpProtectionPanelProps> = ({
 				foreignCardsHourlyLimit: parsedLimit,
 			});
 			setPolicyData(updated);
+			setForeignLimit(String(updated.policy.foreignCardsHourlyLimit));
 			showToast("Правила защиты базы пациентов сохранены", "success");
 		} catch (err: unknown) {
 			const msg =
@@ -292,12 +309,13 @@ export const DlpProtectionPanel: React.FC<DlpProtectionPanelProps> = ({
 	const serverRequireStepup = policyData?.effective.policyConfigured
 		? policyData.policy.requireOwnerStepupForExport
 		: false;
+	const parsedForeignLimit = parseDlpForeignCardsHourlyLimit(foreignLimit);
 	const hasUnsavedPolicyChanges =
 		policyData !== null &&
 		(enabled !== serverEnabled ||
 			maskPhones !== serverMaskPhones ||
 			requireStepup !== serverRequireStepup ||
-			Number.parseInt(foreignLimit, 10) !== policyData.policy.foreignCardsHourlyLimit);
+			parsedForeignLimit !== policyData.policy.foreignCardsHourlyLimit);
 
 	return (
 		<DenteCard
@@ -343,6 +361,7 @@ export const DlpProtectionPanel: React.FC<DlpProtectionPanelProps> = ({
 				) : (
 					<>
 						<form
+							noValidate
 							onSubmit={(e) => void handleSavePolicy(e)}
 							className="rounded-xl border border-[var(--line)] bg-[var(--paper-soft)]/40 p-4 space-y-3"
 						>
@@ -391,10 +410,15 @@ export const DlpProtectionPanel: React.FC<DlpProtectionPanelProps> = ({
 								<DenteInput
 									label="Лимит чужих карт в час на сотрудника"
 									type="number"
-									min={10}
-									max={500}
+									min={DLP_FOREIGN_CARDS_HOURLY_MIN}
+									max={DLP_FOREIGN_CARDS_HOURLY_MAX}
+									step={1}
 									value={foreignLimit}
-									onChange={(e) => setForeignLimit(e.target.value)}
+									onChange={(e) => {
+										setForeignLimit(e.target.value);
+										if (policyError) setPolicyError(null);
+									}}
+									data-testid="dlp-foreign-limit-input"
 								/>
 							</div>
 

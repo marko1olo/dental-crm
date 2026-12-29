@@ -99,7 +99,8 @@ describe("Digital Smile Design (DSD) Studio Integration Suite [PHO-02..05]", () 
 				onDsdOpen: () => {},
 			}),
 		);
-		assert.equal(toolbarHtml.includes("DSD Эстетика"), true, "VisitDiaryPhotoActionsToolbar must render DSD Эстетика trigger");
+		assert.equal(toolbarHtml.includes("Анализ улыбки"), true, "VisitDiaryPhotoActionsToolbar must render Анализ улыбки trigger");
+		assert.equal(toolbarHtml.includes("DSD"), false, "VisitDiaryPhotoActionsToolbar must not show raw DSD abbreviation");
 
 		const gridHtml = renderToStaticMarkup(
 			React.createElement(VisitDiaryPhotoThumbnailGrid, {

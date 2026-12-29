@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { generateUuidV7 } from "@dental/shared";
+import { generateUuidV7, parseStrictFiniteNumber } from "@dental/shared";
 import {
 	isPlainRecord,
 	readApiErrorMessage,
@@ -13,6 +13,12 @@ import {
 	type MaterialBomModalState,
 	type ProcedureMaterialRuleViewItem,
 } from "./materialBomTypes.js";
+
+export function parseStrictPositiveQuantity(raw: string): number | null {
+	const qty = parseStrictFiniteNumber(raw);
+	if (qty === null || qty <= 0) return null;
+	return qty;
+}
 
 export interface UseMaterialBomsMutationsParams {
 	readonly orgId: string;
@@ -96,9 +102,9 @@ export function useMaterialBomsMutations({
 		e.preventDefault();
 		if (!modalState || !orgId || isSaving) return;
 
-		const qty = parseFloat(modalState.quantityToDeduct);
-		if (!Number.isFinite(qty) || qty <= 0) {
-			showToast("Укажите количество больше 0", "error");
+		const qty = parseStrictPositiveQuantity(modalState.quantityToDeduct);
+		if (qty === null) {
+			showToast("Укажите положительное число, например 0,35 или 1,5", "error");
 			return;
 		}
 

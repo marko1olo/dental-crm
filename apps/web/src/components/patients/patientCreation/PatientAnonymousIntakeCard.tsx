@@ -64,7 +64,7 @@ export function PatientAnonymousIntakeCard({
 			</div>
 			<DenteButton
 				type="button"
-				variant={isAnonymous ? "primary" : "secondary"}
+				variant="secondary"
 				size="sm"
 				className={`shrink-0 ${isAnonymous ? "bg-amber-700 hover:bg-amber-800 border-amber-700 text-white" : ""}`}
 				onClick={onToggleAnonymous}
