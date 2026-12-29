@@ -18,6 +18,7 @@ import {
 	calculateExactCashChangeKopecks,
 	generateFiscalTapeText,
 } from "../components/cashbox/cashRegisterCatalogData.js";
+import { PricelistStudioHeader } from "../components/catalog/pricelist/PricelistStudioHeader.js";
 import { FinancePatientModalsSubhost } from "../views/financeView/modalModules/FinancePatientModalsSubhost.js";
 import {
 	FinanceModalsHost,
@@ -397,5 +398,26 @@ describe("Day 1 P1/P2 Web UX: Guidance, Toolbar, Schedule, Cashbox & Clinic Bran
 			/>,
 		);
 		assert.ok(subhostNamedHtml.includes("Клиника Профиль"));
+	});
+
+	it("9. PricelistStudioHeader keeps primary create-service CTA reachable on mobile", () => {
+		const html = renderToStaticMarkup(
+			<PricelistStudioHeader
+				clinicName="Тест Клиника"
+				activeItems={12}
+				avgMarginPercent={40}
+				fileInputRef={{ current: null }}
+				onImportFileChange={() => {}}
+				onPrintA4={() => {}}
+				onExportCsv={() => {}}
+				onOpenCreate={() => {}}
+				onClose={() => {}}
+			/>,
+		);
+		const btnMatch = /<button\b[^>]*data-testid="studio-create-service-btn"[^>]*>/.exec(html);
+		assert.ok(btnMatch?.[0], "Create service CTA must exist");
+		const classes = getButtonClassList(btnMatch[0]);
+		assert.equal(classes.includes("hidden"), false);
+		assert.ok(btnMatch[0].includes('aria-label="Добавить услугу"'));
 	});
 });

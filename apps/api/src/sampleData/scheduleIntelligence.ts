@@ -119,13 +119,47 @@ function buildResourceLoad(input: {
 	};
 }
 
+function hasClinicalDoctorEvidence(
+	member: StaffMember,
+	appointments: readonly Appointment[],
+): boolean {
+	return (
+		member.canSignMedicalRecords ||
+		member.specialties.some((specialty) => specialty.trim().length > 0) ||
+		appointments.some((appointment) => appointment.doctorUserId === member.id)
+	);
+}
+
+function isWorkingDoctorMember(
+	member: StaffMember,
+	appointments: readonly Appointment[],
+	clinicMode: ClinicMode,
+	hasActiveDoctorRoleMember: boolean,
+): boolean {
+	if (!member.active) return false;
+	if (member.role === "doctor") return true;
+	if (member.role !== "owner") return false;
+	if (hasClinicalDoctorEvidence(member, appointments)) return true;
+	return (
+		(clinicMode === "solo_doctor" || clinicMode === "one_chair") &&
+		!hasActiveDoctorRoleMember
+	);
+}
+
 export function buildDoctorLoads(
 	state: DomainState = inMemoryDomainState,
 ): ResourceLoad[] {
-	const { staffMembers, appointments } = state;
-	const activeDoctors = staffMembers.filter(
-		(member) =>
-			member.active && (member.role === "doctor" || member.role === "owner"),
+	const { staffMembers, appointments, clinicProfile } = state;
+	const hasActiveDoctorRoleMember = staffMembers.some(
+		(member) => member.active && member.role === "doctor",
+	);
+	const activeDoctors = staffMembers.filter((member) =>
+		isWorkingDoctorMember(
+			member,
+			appointments,
+			clinicProfile.mode,
+			hasActiveDoctorRoleMember,
+		),
 	);
 	const shiftDate = activeShiftDateKey(state);
 
@@ -254,7 +288,7 @@ function buildRoleQueues(
 			member.active && (member.role === "manager" || member.role === "owner"),
 	);
 
-	return [
+	const queues: RoleQueue[] = [
 		{
 			role: "doctor",
 			title: "Клиническое закрытие",
@@ -281,20 +315,28 @@ function buildRoleQueues(
 					? "Закрыть оплату, документы и связь с пациентом"
 					: "Подтвердить будущие записи",
 			automationHint: "Документы формируются прямо из приёма или карточки пациента.",
-			blockedBy: hasAdmin ? [] : ["Нет отдельного администратора"],
+			blockedBy:
+				hasAdmin || clinicProfile.mode === "solo_doctor"
+					? []
+					: ["Нет отдельного администратора"],
 		},
-		{
-			role: "assistant",
-			title: "Подготовка кабинета",
-			ownerLabel: hasAssistant ? "Ассистент" : "Врач",
-			openItems:
-				appointments.filter((appointment) => appointment.status === "confirmed")
-					.length + communication.postVisitInstructions,
-			nextAction: "Подготовить кресло, согласия, снимки и расходники",
-			automationHint:
-				"Кресло показывает RVG/микроскоп/хирургический набор до приема.",
-			blockedBy: hasAssistant ? [] : ["Нет ассистента в смене"],
-		},
+		...(clinicProfile.mode === "solo_doctor"
+			? []
+			: [
+					{
+						role: "assistant" as const,
+						title: "Подготовка кабинета",
+						ownerLabel: hasAssistant ? "Ассистент" : "Врач",
+						openItems:
+							appointments.filter(
+								(appointment) => appointment.status === "confirmed",
+							).length + communication.postVisitInstructions,
+						nextAction: "Подготовить кресло, согласия, снимки и расходники",
+						automationHint:
+							"Кресло показывает RVG/микроскоп/хирургический набор до приема.",
+						blockedBy: hasAssistant ? [] : ["Нет ассистента в смене"],
+					},
+				]),
 		{
 			role: "manager",
 			title: "Управление и перенос данных",
@@ -311,6 +353,7 @@ function buildRoleQueues(
 				: ["Нет выделенного управляющего/владельца в ролях"],
 		},
 	];
+	return queues;
 }
 
 function buildScheduleWarnings(
@@ -460,9 +503,17 @@ const modeTitles: Record<ClinicMode, string> = {
 export function buildModeFit(
 	state: DomainState = inMemoryDomainState,
 ): ShiftIntelligence["modeFit"] {
-	const { staffMembers, chairs, clinicProfile } = state;
-	const doctors = staffMembers.filter(
-		(member) => member.active && (member.role === "doctor" || member.role === "owner"),
+	const { staffMembers, chairs, clinicProfile, appointments } = state;
+	const hasActiveDoctorRoleMember = staffMembers.some(
+		(member) => member.active && member.role === "doctor",
+	);
+	const doctors = staffMembers.filter((member) =>
+		isWorkingDoctorMember(
+			member,
+			appointments,
+			clinicProfile.mode,
+			hasActiveDoctorRoleMember,
+		),
 	).length;
 	const admins = staffMembers.filter(
 		(member) => member.active && member.role === "administrator",

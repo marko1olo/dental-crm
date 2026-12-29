@@ -106,11 +106,14 @@ export const PricelistStudioHeader: React.FC<PricelistStudioHeaderProps> = ({
 					variant="primary"
 					size="md"
 					clinicalAutonomy
-					className="hidden sm:inline-flex"
+					className="max-sm:w-11 max-sm:min-w-[44px] max-sm:px-0 max-sm:gap-0 shrink-0"
 					onClick={onOpenCreate}
+					aria-label="Добавить услугу"
+					title="Добавить услугу"
+					data-testid="studio-create-service-btn"
 					leftIcon={<Plus className="w-4 h-4" />}
 				>
-					Добавить услугу
+					<span className="hidden sm:inline">Добавить услугу</span>
 				</DenteButton>
 				<DenteButton
 					variant="ghost"
