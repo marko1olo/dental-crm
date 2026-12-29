@@ -264,7 +264,7 @@ export const CashRegisterCheckoutSection: React.FC<CashRegisterCheckoutSectionPr
 					data-testid="cashbox-empty-patient-state"
 				>
 					<div className="flex flex-wrap items-center gap-2 text-[var(--ink-muted)] min-w-0">
-						<span>Выберите пациента или счёт для расчёта (свободный чек кассы)</span>
+						<span>Выберите пациента или счёт для расчёта — без выбора оформим свободный чек кассы</span>
 						{effectivePastDebtKopecks > 0n && (
 							<span
 								className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-[var(--danger-soft)] border border-[var(--danger-line)]/40 text-[var(--danger-ink)] font-semibold"

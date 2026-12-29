@@ -66,6 +66,17 @@ const ICON_SIZE_CLASSES: Readonly<Record<DenteButtonSize, string>> = {
 	lg: "[&>svg]:w-4 [&>svg]:h-4",
 };
 
+const BASE_DISPLAY_CLASSES: ReadonlySet<string> = new Set([
+	"hidden",
+	"block",
+	"inline",
+	"inline-block",
+	"inline-flex",
+	"flex",
+	"grid",
+	"inline-grid",
+]);
+
 /**
  * Canonical button primitive for DENTE CRM.
  * Enforces desktop density (32/36px), mobile Apple HIG targets (>=44px under max-md:),
@@ -114,6 +125,10 @@ export const DenteButton = React.forwardRef<HTMLButtonElement, DenteButtonProps>
 					? MULTILINE_SIZE_CLASSES[size]
 					: SIZE_CLASSES[size];
 
+		const hasExplicitBaseDisplay =
+			className.length > 0 &&
+			className.split(/\s+/).some((cls) => BASE_DISPLAY_CLASSES.has(cls));
+
 		return (
 			<button
 				ref={ref}
@@ -122,7 +137,8 @@ export const DenteButton = React.forwardRef<HTMLButtonElement, DenteButtonProps>
 				aria-busy={loading ? "true" : undefined}
 				onClick={handleClick}
 				className={[
-					"dente-ui-btn box-border appearance-none font-[inherit] inline-flex items-center justify-center shrink-0 font-medium leading-tight cursor-pointer",
+					"dente-ui-btn box-border appearance-none font-[inherit] items-center justify-center shrink-0 font-medium leading-tight cursor-pointer",
+					hasExplicitBaseDisplay ? "" : "inline-flex",
 					multiline ? "whitespace-normal" : "whitespace-nowrap",
 					"disabled:opacity-45 disabled:cursor-not-allowed disabled:pointer-events-none",
 					VARIANT_CLASSES[variant],

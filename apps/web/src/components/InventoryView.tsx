@@ -1,6 +1,6 @@
 import React, { Suspense, useMemo, useState } from "react";
 import type { Chair } from "@dental/shared";
-import { ArrowLeft } from "lucide-react";
+import { ArrowLeft, Loader2 } from "lucide-react";
 import { lazyWithRetry } from "../lib/lazyWithRetry.js";
 import { DenteButton, DenteModalLoadingFallback, DenteSelect, DenteSkeleton } from "./ui/index.js";
 import { useIsMobile } from "../hooks/useIsMobile.js";
@@ -198,18 +198,25 @@ const InventoryViewInner: React.FC<InventoryViewProps> = ({
 	);
 
 	if (isMobile && activeSubTab === "inventory") {
-		if (isLoading && items.length === 0) {
+		if (isLoading && !loadError && items.length === 0) {
 			return (
 				<div
-					className="p-4 space-y-2.5 h-full bg-[var(--paper)]"
+					className="p-4 space-y-3 h-full bg-[var(--paper)]"
 					role="status"
-					aria-label="Загрузка склада"
+					aria-live="polite"
+					aria-label="Загружаем остатки склада"
 					data-testid="mobile-inventory-loading-skeleton"
 				>
-					<DenteSkeleton variant="row" />
-					<DenteSkeleton variant="row" />
-					<DenteSkeleton variant="row" />
-					<DenteSkeleton variant="row" />
+					<div className="flex items-center gap-2 text-sm font-medium text-[var(--ink-muted)]">
+						<Loader2 className="w-4 h-4 shrink-0 animate-spin text-[var(--primary)]" aria-hidden="true" />
+						<span>Загружаем остатки склада</span>
+					</div>
+					<div className="space-y-2.5">
+						<DenteSkeleton variant="row" />
+						<DenteSkeleton variant="row" />
+						<DenteSkeleton variant="row" />
+						<DenteSkeleton variant="row" />
+					</div>
 				</div>
 			);
 		}

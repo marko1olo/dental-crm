@@ -94,7 +94,7 @@ export const CashRegisterStudioModal: React.FC<CashRegisterStudioModalProps> = (
 	const {
 		isOpen,
 		shiftNumber = 1,
-		cashierFullName = "Кассир",
+		cashierFullName = "",
 		patientName,
 		patientPhone,
 		patientAllergies,
@@ -106,17 +106,19 @@ export const CashRegisterStudioModal: React.FC<CashRegisterStudioModalProps> = (
 	} = props;
 
 	const state = useCashRegisterStudioState(props);
+	const resolvedCashierName = cashierFullName.trim();
+	const cashierSuffix = resolvedCashierName ? ` · ${resolvedCashierName}` : "";
 
 	const effectiveShiftNumber = state.effectiveShiftNumber || shiftNumber;
 	const isValidShiftNumber =
 		typeof effectiveShiftNumber === "number" && Number.isFinite(effectiveShiftNumber) && effectiveShiftNumber > 0;
 	const subtitle = !state.shiftStatusLoaded
-		? `Касса · ${cashierFullName}`
+		? `Касса${cashierSuffix}`
 		: state.isShiftActive
 			? isValidShiftNumber
-				? `Смена №${effectiveShiftNumber} активна · ${cashierFullName}`
-				: `Смена активна · ${cashierFullName}`
-			: `Смена закрыта · ${cashierFullName}`;
+				? `Смена №${effectiveShiftNumber} активна${cashierSuffix}`
+				: `Смена активна${cashierSuffix}`
+			: `Смена закрыта${cashierSuffix}`;
 
 	return (
 		<ResponsiveModalSurface
@@ -150,7 +152,7 @@ export const CashRegisterStudioModal: React.FC<CashRegisterStudioModalProps> = (
 				<CashRegisterStudioHeader
 					isShiftActive={state.isShiftActive}
 					shiftNumber={effectiveShiftNumber}
-					cashierFullName={cashierFullName}
+					cashierFullName={resolvedCashierName}
 					activeTab={state.activeTab}
 					onTabChange={state.setActiveTab}
 				/>
@@ -254,7 +256,7 @@ export const CashRegisterStudioModal: React.FC<CashRegisterStudioModalProps> = (
 						shiftNumber={effectiveShiftNumber}
 						kktRegNumber={state.effectiveKktRegNumber}
 						ofdName={state.effectiveOfdName}
-						cashierFullName={cashierFullName}
+						cashierFullName={resolvedCashierName || undefined}
 						isShiftActive={state.isShiftActive}
 						isSubmitting={state.isSubmitting}
 						calculatedNetRevenueKopecks={state.calculatedNetRevenueKopecks}

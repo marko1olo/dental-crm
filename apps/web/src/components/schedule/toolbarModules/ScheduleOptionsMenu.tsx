@@ -129,7 +129,7 @@ export function ScheduleOptionsMenu({
 						className="justify-start font-bold text-[var(--primary)] bg-[var(--primary-soft)] hover:bg-[var(--primary)] hover:text-white border-transparent"
 						role="menuitem"
 						data-testid="schedule-options-quick-booking-btn"
-						title="Новая запись на прием (+ Новая запись)"
+						title="Новая запись на приём"
 					>
 						Быстрая запись
 					</DenteButton>

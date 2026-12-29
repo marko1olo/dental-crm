@@ -22,6 +22,7 @@ import { useShallow } from "zustand/react/shallow";
 import { onClinicEvent } from "../../lib/clinicEventBus";
 import { isDemoShowcaseMode } from "../../lib/demoMode";
 import { DENTE_STAFF_TOKEN_KEY, safeLocalStorageGetItem } from "../../lib/safeLocalStorage";
+import { extractStaffTokenClaims } from "../../lib/denteRequestHeaders";
 import { getCachedActiveStaffUser } from "../../services/offline/offlineStorage";
 import { useWorkspaceProfile } from "../../hooks/useWorkspaceProfile";
 import { useOnboardingMyProgressQuery } from "../../features/settings-onboarding/onboarding/useOnboardingV2Queries";
@@ -54,6 +55,42 @@ function isCopilotSurfaceVisibleInDom(): boolean {
 		document.body.classList.contains("copilot-open") ||
 		document.body.classList.contains("copilot-studio-open")
 	);
+}
+
+export interface ResolvedWelcomeGuidanceIdentity {
+	readonly role: string;
+	readonly staffName?: string | undefined;
+}
+
+export function resolveWelcomeGuidanceIdentity(
+	cachedUser: unknown,
+	staffToken: string | null | undefined,
+): ResolvedWelcomeGuidanceIdentity | null {
+	const cachedRole =
+		cachedUser &&
+		typeof cachedUser === "object" &&
+		"role" in cachedUser &&
+		typeof cachedUser.role === "string" &&
+		cachedUser.role.trim().length > 0
+			? cachedUser.role.trim().toLowerCase()
+			: null;
+	const tokenRole = cachedRole ? null : extractStaffTokenClaims(staffToken).role;
+	const role = cachedRole ?? tokenRole;
+	if (!role) return null;
+
+	const staffName =
+		cachedUser &&
+		typeof cachedUser === "object" &&
+		"fullName" in cachedUser &&
+		typeof cachedUser.fullName === "string" &&
+		cachedUser.fullName.trim().length > 0
+			? cachedUser.fullName.trim()
+			: undefined;
+
+	return {
+		role,
+		...(staffName ? { staffName } : {}),
+	};
 }
 
 export function isMobileTouchGuidanceViewport(): boolean {
@@ -171,16 +208,12 @@ export const ClinicalGuidanceHost: React.FC = React.memo(() => {
 		if (welcomeCheckedRef.current || isDemo || !hasStaffSession) return;
 		const progress = myProgressQuery.data;
 		if (!progress || progress.status !== "not_started") return;
-		const cachedUser = getCachedActiveStaffUser();
-		const userRole =
-			cachedUser && typeof cachedUser === "object" && "role" in cachedUser && typeof cachedUser.role === "string"
-				? cachedUser.role
-				: "doctor";
-		const userName =
-			cachedUser && typeof cachedUser === "object" && "fullName" in cachedUser && typeof cachedUser.fullName === "string"
-				? cachedUser.fullName
-				: undefined;
-		if (userRole === "owner" && !workspaceProfile.onboardingCompleted) {
+		const identity = resolveWelcomeGuidanceIdentity(
+			getCachedActiveStaffUser(),
+			safeLocalStorageGetItem(DENTE_STAFF_TOKEN_KEY),
+		);
+		if (!identity) return;
+		if (identity.role === "owner" && !workspaceProfile.onboardingCompleted) {
 			return;
 		}
 		const currentActiveModal = useModalOrchestratorStore.getState().active;
@@ -188,9 +221,9 @@ export const ClinicalGuidanceHost: React.FC = React.memo(() => {
 		welcomeCheckedRef.current = true;
 		useModalOrchestratorStore.getState().open({
 			kind: "role_welcome",
-			role: userRole,
+			role: identity.role,
 			clinicMode: workspaceProfile.workspacePreset,
-			...(userName ? { staffName: userName } : {}),
+			...(identity.staffName ? { staffName: identity.staffName } : {}),
 		});
 	}, [hasStaffSession, isDemo, myProgressQuery.data, workspaceProfile.onboardingCompleted, workspaceProfile.workspacePreset]);
 

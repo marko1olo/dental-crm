@@ -263,7 +263,7 @@ export function usePatientPastDebtKopecks(params: {
 export function useCashRegisterStudioState(props: CashRegisterStudioModalProps) {
 	const {
 		isOpen, initialTab = "checkout", mode = "studio", shiftNumber = 1,
-		cashierFullName = "Кассир", clinicLegalName, kktRegNumber: propKktRegNumber,
+		cashierFullName = "", clinicLegalName, kktRegNumber: propKktRegNumber,
 		ofdName: propOfdName, isShiftOpen: propIsShiftOpen,
 		netRevenueKopecks: propNetRevenueKopecks,
 		cashInDrawerKopecks: propCashDrawerKopecks,
@@ -731,11 +731,12 @@ export function useCashRegisterStudioState(props: CashRegisterStudioModalProps) 
 		const effectiveVisitId = propVisitId || props.visitId || undefined;
 		const isRetailSale = !props.patientId || props.patientId === "pat-walkin";
 
+		const resolvedCashierName = cashierFullName.trim();
 		const offlineArgs = {
 			patientId: props.patientId, patientName: props.patientName, visitId: effectiveVisitId, invoiceId: props.invoiceId,
 			effectiveTotalKopecks, isWarrantyCaseFinal, method, splitCashKopecks, splitCardKopecks, splitSbpKopecks,
 			splitDepositKopecks, splitBonusKopecks, splitCertKopecks, certificateNumber, serviceTitle: props.serviceTitle,
-			cashierFullName, doctorFullName: props.doctorFullName, patientPhone: props.patientPhone, fiscalize, clientMutationId,
+			cashierFullName: resolvedCashierName, doctorFullName: props.doctorFullName, patientPhone: props.patientPhone, fiscalize, clientMutationId,
 		};
 
 		if (typeof navigator !== "undefined" && !navigator.onLine) {
@@ -787,7 +788,7 @@ export function useCashRegisterStudioState(props: CashRegisterStudioModalProps) 
 
 		const payload = buildPaymentPayload({
 			patientId: props.patientId, visitId: effectiveVisitId, invoiceId: props.invoiceId, isRetailSale,
-			isWarrantyCaseFinal, effectiveTotalKopecks, method, cashierFullName, payerType, buyerInn, printFormat,
+			isWarrantyCaseFinal, effectiveTotalKopecks, method, cashierFullName: resolvedCashierName, payerType, buyerInn, printFormat,
 			clientMutationId, splitCashKopecks, splitCardKopecks, splitSbpKopecks, splitDepositKopecks,
 			splitBonusKopecks, splitCertKopecks, certificateNumber,
 			dmsKopecks: appliedDmsSplit?.dmsKopecks, dmsLetterId: appliedDmsSplit?.letterId,
@@ -838,18 +839,19 @@ export function useCashRegisterStudioState(props: CashRegisterStudioModalProps) 
 	const handleToggleShift = useCallback(async () => {
 		if (isSubmitting) return;
 		setIsSubmitting(true);
+		const resolvedCashierName = cashierFullName.trim() || undefined;
 		try {
 			if (isShiftActive) {
 				const closeFn = props.onCloseShiftAction || props.onCloseShift;
 				if (closeFn) await closeFn();
-				else await toggleCashboxShiftApi("close", cashierFullName);
+				else await toggleCashboxShiftApi("close", resolvedCashierName);
 				setIsShiftActive(false);
 				emitClinicEvent("cashbox:refresh");
 				showToast(`Кассовая смена №${effectiveShiftNumber} закрыта, Z-отчёт сформирован`, "success");
 			} else {
 				const openFn = props.onOpenShiftAction || props.onOpenShift;
 				if (openFn) await openFn();
-				else await toggleCashboxShiftApi("open", cashierFullName);
+				else await toggleCashboxShiftApi("open", resolvedCashierName);
 				setIsShiftActive(true);
 				emitClinicEvent("cashbox:refresh");
 				showToast(`Кассовая смена №${effectiveShiftNumber} открыта`, "success");
@@ -867,7 +869,7 @@ export function useCashRegisterStudioState(props: CashRegisterStudioModalProps) 
 			if (fn) {
 				await fn();
 			} else {
-				await printFiscalXReportApi(cashierFullName);
+				await printFiscalXReportApi(cashierFullName.trim() || undefined);
 			}
 			showToast(`X-отчёт смены №${shiftNumber} сформирован`, "info");
 		} catch (err: unknown) {

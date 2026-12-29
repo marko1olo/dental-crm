@@ -10,6 +10,7 @@ import {
 	kopecksToRubles,
 	formatRubles,
 	formatKopecksToRub,
+	resolveClinicDisplayName,
 } from "@dental/shared";
 import { formatInClinicTz, resolveClinicTimeZone } from "@dental/shared/time/clinicTime";
 
@@ -340,13 +341,13 @@ export function generateFiscalTapeText(params: {
 
 	const tapeLines: string[] = [
 		div,
-		`        ${params.clinicLegalName?.trim() || "ООО «ДЕНТЕ СТОМАТОЛОГИЯ»"}`,
+		`        ${resolveClinicDisplayName(params.clinicLegalName)}`,
 		"        КАССОВЫЙ ЧЕК / СМЕННЫЙ ОТЧЕТ",
 		div,
 		pad("ККТ Рег. №:", effectiveKkt),
 		pad("ОФД:", effectiveOfd),
 		pad("Смена №:", String(params.shiftNumber)),
-		pad("Кассир:", params.cashierFullName),
+		...(params.cashierFullName.trim() ? [pad("Кассир:", params.cashierFullName.trim())] : []),
 		line,
 		pad("НАЛИЧНЫЕ:", formatKopecksToRub(cashKop)),
 		pad("БЕЗНАЛ / КАРТЫ:", formatKopecksToRub(cardKop)),

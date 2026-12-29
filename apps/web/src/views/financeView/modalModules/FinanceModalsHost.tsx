@@ -1,6 +1,6 @@
 import type React from "react";
 import { Suspense } from "react";
-import { kopecksToRubles, rublesToKopecks } from "@dental/shared";
+import { kopecksToRubles, resolveClinicDisplayName, rublesToKopecks } from "@dental/shared";
 import { parseStrictRublesToKopecks } from "../../../utils/strictNumberParsing";
 import { lazyWithRetry } from "../../../lib/lazyWithRetry";
 import { navigateClinicHash } from "../../../router/hashRouteBus";
@@ -171,7 +171,7 @@ export function FinanceModalsHost({
 	const effPat = s.effectivePatient;
 	const clinicSettings = s.dashboard?.clinicSettings;
 	const profile = clinicSettings?.profile;
-	const clinicName = profile?.clinicName || s.dashboard?.clinicName || "Стоматология ДЕНТЕ Премиум";
+	const clinicName = resolveClinicDisplayName(profile?.clinicName || s.dashboard?.clinicName);
 	const clinicLegalName = profile?.legalName || clinicName;
 	const clinicInn = profile?.inn || "";
 	const clinicKpp = profile?.kpp || "";
@@ -210,7 +210,7 @@ export function FinanceModalsHost({
 				onClose={() => s.setIsCashboxOpen(false)}
 				mode="studio"
 				isShiftOpen={s.isShiftOpen}
-				cashierFullName={s.paymentFiscalCashierName || "Врач-стоматолог / Кассир"}
+				cashierFullName={s.paymentFiscalCashierName?.trim() || undefined}
 				clinicName={clinicName}
 				clinicLegalName={clinicLegalName}
 				cashierInn={profile?.inn ?? undefined}

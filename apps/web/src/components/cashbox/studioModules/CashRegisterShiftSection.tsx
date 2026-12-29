@@ -89,7 +89,7 @@ export const CashRegisterShiftSection: React.FC<CashRegisterShiftSectionProps> =
 	shiftNumber = 1,
 	kktRegNumber = KKT_UNCONFIGURED_LABEL,
 	ofdName = OFD_UNCONFIGURED_LABEL,
-	cashierFullName = "Кассир",
+	cashierFullName = "",
 	isShiftActive,
 	calculatedNetRevenueKopecks,
 	initialCashDrawerKopecks,
@@ -109,6 +109,7 @@ export const CashRegisterShiftSection: React.FC<CashRegisterShiftSectionProps> =
 	onRetryFiscalMeta,
 }) => {
 	const isCompactScreen = useIsMobile(640);
+	const trimmedCashierName = cashierFullName.trim();
 	const countedCashParsed = parseNonNegativeRublesDraft(countedCashInput);
 	const isCountedCashInvalid = countedCashParsed.kind === "invalid";
 	const parsedCountedKopecks =
@@ -140,7 +141,10 @@ export const CashRegisterShiftSection: React.FC<CashRegisterShiftSectionProps> =
 		setIsLoadingXReport(true);
 		setXReportError(null);
 		try {
-			const report = await fetchFiscalXReportApi({ cashierFullName, shiftNumber });
+			const report = await fetchFiscalXReportApi({
+				...(trimmedCashierName ? { cashierFullName: trimmedCashierName } : {}),
+				shiftNumber,
+			});
 			setXReportSnapshot(report);
 		} catch (err: unknown) {
 			const msg = err instanceof Error ? err.message : "Не удалось загрузить сводку X-отчёта.";
@@ -148,7 +152,7 @@ export const CashRegisterShiftSection: React.FC<CashRegisterShiftSectionProps> =
 		} finally {
 			setIsLoadingXReport(false);
 		}
-	}, [cashierFullName, shiftNumber]);
+	}, [trimmedCashierName, shiftNumber]);
 
 	const selectCashBoxForEdit = useCallback((box: EditableCashBoxItem) => {
 		setSelectedBoxId(box.id);
@@ -254,10 +258,12 @@ export const CashRegisterShiftSection: React.FC<CashRegisterShiftSectionProps> =
 						</div>
 					</div>
 					<div className="flex flex-col items-end gap-1.5">
-						<div className="text-right">
-							<div className="text-xs text-[var(--ink-muted)]">Кассир:</div>
-							<div className="text-sm font-semibold text-[var(--ink)]">{cashierFullName}</div>
-						</div>
+						{trimmedCashierName ? (
+							<div className="text-right">
+								<div className="text-xs text-[var(--ink-muted)]">Кассир:</div>
+								<div className="text-sm font-semibold text-[var(--ink)]">{trimmedCashierName}</div>
+							</div>
+						) : null}
 						<div className="flex flex-wrap items-center gap-1.5">
 							<DenteButton
 								type="button"
@@ -516,7 +522,7 @@ export const CashRegisterShiftSection: React.FC<CashRegisterShiftSectionProps> =
 			<CashRegisterFiscalSagaPanel
 				isShiftActive={isShiftActive}
 				clinicId={clinicId}
-				cashierFullName={cashierFullName}
+				cashierFullName={trimmedCashierName || undefined}
 				patientId={patientId}
 			/>
 

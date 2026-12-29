@@ -1,5 +1,4 @@
 import React from "react";
-import { Plus } from "lucide-react";
 import { DenteEmptyState } from "../../ui/DenteEmptyState";
 
 export interface ScheduleMobileEmptyDayProps {
@@ -11,7 +10,7 @@ export const ScheduleMobileEmptyDay: React.FC<ScheduleMobileEmptyDayProps> = () 
     <DenteEmptyState
       illustration="schedule"
       title="На этот день записей нет"
-      description="Выберите другой день на полосе недели или нажмите «+ Новая запись» внизу экрана"
+      description="Выберите другой день на полосе недели или нажмите «Новая запись» внизу экрана"
       className="schedule-mobile-empty-day mt-3"
     />
   );

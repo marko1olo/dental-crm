@@ -1,5 +1,5 @@
 import type React from "react";
-import { rublesToKopecks } from "@dental/shared";
+import { resolveClinicDisplayName, rublesToKopecks } from "@dental/shared";
 import { CashRegisterStudioModal } from "../../../components/cashbox/CashRegisterStudioModal";
 import { TaxDeductionCertificateModal } from "../../../components/documents/DocumentsStudioModal";
 import { DoctorPayrollStudioModal } from "../../../components/payroll/DoctorPayrollStudioModal";
@@ -73,7 +73,7 @@ export const FinancePatientModalsSubhost: React.FC<
 	const docPat = s.documentPatient;
 	const activePat = s.activePatient;
 	const profile = s.dashboard?.clinicSettings?.profile;
-	const clinicName = profile?.clinicName || s.dashboard?.clinicName || "Стоматология ДЕНТЕ Премиум";
+	const clinicName = resolveClinicDisplayName(profile?.clinicName || s.dashboard?.clinicName);
 	const clinicLegalName = profile?.legalName || clinicName;
 	const clinicInn = profile?.inn ?? undefined;
 

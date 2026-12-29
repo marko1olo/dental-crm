@@ -312,11 +312,12 @@ export async function submitCashboxPaymentApi(params: {
 	return isPlainRecord(dataPayload) ? dataPayload : params.fallbackResult;
 }
 
-export async function toggleCashboxShiftApi(action: "open" | "close", cashierFullName: string): Promise<void> {
+export async function toggleCashboxShiftApi(action: "open" | "close", cashierFullName?: string | undefined): Promise<void> {
+	const trimmedCashier = cashierFullName?.trim() || "";
 	const res =
 		action === "close"
-			? await closeCashboxShiftRequest({ force: true, cashierFullName })
-			: await openCashboxShiftRequest({ cashierFullName, openedByUserId: undefined });
+			? await closeCashboxShiftRequest({ force: true, ...(trimmedCashier ? { cashierFullName: trimmedCashier } : {}) })
+			: await openCashboxShiftRequest({ ...(trimmedCashier ? { cashierFullName: trimmedCashier } : {}), openedByUserId: undefined });
 	if (!res.ok) {
 		const errRaw = await parseJsonUnknownLogged(res, `shift:${action}:error`);
 		throw new Error(
@@ -365,6 +366,7 @@ export function buildPaymentPayload(params: {
 	dmsLetterId?: string | undefined;
 }): Record<string, unknown> {
 	const effectiveTotalRubDisplay = params.isWarrantyCaseFinal ? 0 : kopecksToRubles(Number(params.effectiveTotalKopecks));
+	const trimmedCashier = params.cashierFullName?.trim() || "";
 	const payload: Record<string, unknown> = {
 		patientId: !params.isRetailSale ? params.patientId : undefined,
 		isRetailSale: params.isRetailSale,
@@ -374,7 +376,7 @@ export function buildPaymentPayload(params: {
 		amountRub: effectiveTotalRubDisplay,
 		method: params.isWarrantyCaseFinal ? "warranty" : params.method,
 		isWarranty: params.isWarrantyCaseFinal,
-		cashierFullName: params.cashierFullName,
+		...(trimmedCashier ? { cashierFullName: trimmedCashier } : {}),
 		clientType: params.payerType,
 		buyerInn: params.payerType !== "physical_person" ? params.buyerInn.trim() || undefined : undefined,
 		printFormat: params.printFormat,

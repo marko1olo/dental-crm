@@ -74,7 +74,7 @@ function parseRublesInputToKopecks(raw: string): number {
 export const CashRegisterManualCorrectionPanel: React.FC<CashRegisterManualCorrectionPanelProps> = ({
 	correctionBasis,
 	onCorrectionBasisChange,
-	cashierFullName = "Кассир",
+	cashierFullName = "",
 	defaultPatientId,
 	taxationSystem: taxationSystemProp,
 	onCompleted,
@@ -168,12 +168,14 @@ export const CashRegisterManualCorrectionPanel: React.FC<CashRegisterManualCorre
 		const clientMutationId = generateUuidV7();
 		const trimmedDocNumber = docNumberInput.trim();
 
+		const trimmedCashierName = cashierFullName.trim();
+
 		const payload: Record<string, unknown> = {
 			patientId: trimmedPatientId,
 			clientMutationId,
 			operationType: "income",
 			taxationSystem: selectedTaxationSystem,
-			cashierFullName: cashierFullName.trim() || "Кассир",
+			...(trimmedCashierName ? { cashierFullName: trimmedCashierName } : {}),
 			totalKopecks,
 			cashKopecks: paymentMethod === "cash" ? totalKopecks : 0,
 			electronicCardKopecks: paymentMethod === "card" ? totalKopecks : 0,

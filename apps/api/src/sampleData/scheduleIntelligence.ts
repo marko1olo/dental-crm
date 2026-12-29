@@ -209,7 +209,7 @@ export function buildChairLoads(
 					chair.workingHours ?? null,
 				),
 				flags: [
-					...(chair.hasXraySensor ? ["RVG рядом"] : ["Нет RVG в кресле"]),
+					...(chair.hasXraySensor ? ["RVG рядом"] : []),
 					...(chair.hasMicroscope ? ["Микроскоп"] : []),
 					...(chair.hasSurgeryKit ? ["Хирургический набор"] : []),
 				],
@@ -462,7 +462,7 @@ export function buildModeFit(
 ): ShiftIntelligence["modeFit"] {
 	const { staffMembers, chairs, clinicProfile } = state;
 	const doctors = staffMembers.filter(
-		(member) => member.active && member.role === "doctor",
+		(member) => member.active && (member.role === "doctor" || member.role === "owner"),
 	).length;
 	const admins = staffMembers.filter(
 		(member) => member.active && member.role === "administrator",

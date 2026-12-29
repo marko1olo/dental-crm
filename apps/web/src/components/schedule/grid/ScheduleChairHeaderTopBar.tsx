@@ -36,7 +36,7 @@ export const ScheduleChairHeaderTopBar: React.FC<ScheduleChairHeaderTopBarProps>
 
   return (
     <div className="flex flex-col gap-0.5 w-full min-w-0">
-      <div className="flex items-center justify-between gap-1.5 w-full min-w-0 min-h-[24px]">
+      <div className="flex items-center justify-between gap-1.5 w-full min-w-0 min-h-[28px]">
         <div className="flex items-center gap-2 min-w-0 flex-1 overflow-hidden">
           <span
             className="w-2.5 h-2.5 rounded-full shrink-0"
@@ -77,7 +77,7 @@ export const ScheduleChairHeaderTopBar: React.FC<ScheduleChairHeaderTopBarProps>
             }}
             className={
               hasDoctor
-                ? "max-md:min-h-[44px] max-md:min-w-[44px] md:h-6 md:w-6 md:min-h-[24px] md:min-w-[24px] p-0 text-[var(--ink-muted)] hover:text-[var(--primary)]"
+                ? "max-md:min-h-[44px] max-md:min-w-[44px] max-md:h-11 max-md:w-11 md:h-7 md:w-7 md:min-h-[28px] md:min-w-[28px] p-0 text-[var(--ink-muted)] hover:text-[var(--primary)]"
                 : "sr-only"
             }
             tabIndex={hasDoctor ? 0 : -1}
@@ -108,7 +108,7 @@ export const ScheduleChairHeaderTopBar: React.FC<ScheduleChairHeaderTopBarProps>
                   isActive: chair.active ?? chair.isActive ?? true,
                 });
               }}
-              className="max-md:min-h-[44px] max-md:min-w-[44px] md:h-6 md:w-6 md:min-h-[24px] md:min-w-[24px] p-0 text-[var(--ink-muted)] hover:text-[var(--ink)]"
+              className="max-md:min-h-[44px] max-md:min-w-[44px] max-md:h-11 max-md:w-11 md:h-7 md:w-7 md:min-h-[28px] md:min-w-[28px] p-0 text-[var(--ink-muted)] hover:text-[var(--ink)]"
               title={`Редактировать параметры кресла «${chair.name}»`}
               aria-label={`Редактировать параметры кресла ${chair.name}`}
               data-testid={`btn-edit-chair-${chair.id}`}
