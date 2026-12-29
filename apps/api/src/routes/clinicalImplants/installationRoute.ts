@@ -29,7 +29,11 @@ import { wsBroker } from "../../services/websocketBroker.js";
 import { evaluateClinicalAccess } from "../../security/medicalSecrecyWarden.js";
 import { deductConsumables } from "./deductConsumables.js";
 import { deductImplantScrew } from "./deductImplantScrew.js";
-import { linkBillingAndOdontogram } from "./installationBillingAndOdontogram.js";
+import {
+	IMPLANT_BILLING_UNRESOLVED_MESSAGE,
+	type ImplantBillingSummary,
+	linkBillingAndOdontogram,
+} from "./installationBillingAndOdontogram.js";
 import { chunkBatchRows } from "../treatmentPlan/handlers/mutations/treatmentPlanBatchUpdate.js";
 
 function isPlainObject(value: unknown): value is Record<string, unknown> {
@@ -477,7 +481,7 @@ export function registerInstallationRoute(app: FastifyInstance) {
 
 				const explicitSpecs = input.installations ?? input.teethSpecs;
 				const allDeductions: unknown[] = [];
-				let primaryFinancials: unknown = null;
+				let primaryFinancials: ImplantBillingSummary | null = null;
 				let firstInventoryDeduction: unknown = null;
 				let batchInvoiceId: string | undefined = input.invoiceId ?? undefined;
 
@@ -499,7 +503,7 @@ export function registerInstallationRoute(app: FastifyInstance) {
 						isOverdraft: boolean;
 					};
 					itemDeductions: unknown[];
-					financials: unknown;
+					financials: ImplantBillingSummary;
 					installationRow: typeof patientImplantInstallations.$inferInsert;
 				}
 				const preparedEntries: PreparedImplantEntry[] = [];
@@ -847,6 +851,11 @@ export function registerInstallationRoute(app: FastifyInstance) {
 			}
 
 			const primaryInstallation = installationResults[0] ?? firstInstallationRecord;
+			const billingUnresolved = preparedEntries.some((e) => e.financials.billingUnresolved);
+			const invoiceCreated = preparedEntries.some((e) => e.financials.invoiceCreated);
+			const unresolvedTeeth = preparedEntries
+				.filter((e) => e.financials.billingUnresolved)
+				.map((e) => e.currentItemInput.toothNumberFdi);
 			const responsePayload: Record<string, unknown> = {
 				success: true,
 				count: installationResults.length,
@@ -855,6 +864,10 @@ export function registerInstallationRoute(app: FastifyInstance) {
 				inventoryDeduction: firstInventoryDeduction,
 				inventoryDeductions: allDeductions,
 				financials: primaryFinancials,
+				billingUnresolved,
+				invoiceCreated,
+				...(unresolvedTeeth.length > 0 ? { unresolvedTeeth } : {}),
+				...(billingUnresolved ? { messageRu: IMPLANT_BILLING_UNRESOLVED_MESSAGE } : {}),
 				isImmediateLoadingFeasible,
 				evaluatedProtocol: protocol,
 				decisionRationale,

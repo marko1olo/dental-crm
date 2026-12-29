@@ -614,10 +614,12 @@ export function useSurgeryHubState(params: UseSurgeryHubStateParams) {
 				});
 				if (!apiRes.ok) { showToast(apiRes.errorMessage || "Ошибка сохранения операции", "error"); return; }
 				if (apiRes.deductDeferred) showToast("Протокол сохранён, но списание материалов по техкарте отложено", "warning");
-				if (apiRes.unresolvedServicesCount && apiRes.unresolvedServicesCount > 0) {
+				if ((apiRes.unresolvedServicesCount && apiRes.unresolvedServicesCount > 0) || apiRes.billingUnresolved) {
 					unresolvedMessageRu =
 						apiRes.messageRu ||
-						"Протокол операции сохранён. Для выставления счёта укажите цены в прайсе или в счёте вручную.";
+						(apiRes.billingUnresolved
+							? "Имплантация сохранена. Для выставления счёта укажите цену в прайсе или в счёте вручную."
+							: "Протокол операции сохранён. Для выставления счёта укажите цены в прайсе или в счёте вручную.");
 				}
 			}
 			onSaveProtocol?.({ activeScenario, toothFdi, passportData, diaryText, selectedTeeth: teethToProcess });

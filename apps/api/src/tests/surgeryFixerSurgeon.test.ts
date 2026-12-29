@@ -11,6 +11,9 @@ import { registerPassportRoute } from "../routes/clinicalImplants/passportRoute.
 import { registerInstallationRoute } from "../routes/clinicalImplants/installationRoute.js";
 import { registerSurgeryRoutes } from "../routes/surgery/index.js";
 import {
+	inventoryItems,
+	invoiceItems,
+	patientImplantInstallations,
 	patientInvoices,
 	patients,
 	serviceCatalogItems,
@@ -729,6 +732,367 @@ describe("surgeryFixerSurgeon — Red Team Invariants & DoD Gates", () => {
 				await purgeFixtureOrganizations([testOrgId]);
 				if (prevDemo === undefined) delete process.env.DENTE_DEMO_MODE; else process.env.DENTE_DEMO_MODE = prevDemo;
 				if (prevNodeEnv === undefined) delete process.env.NODE_ENV; else process.env.NODE_ENV = prevNodeEnv;
+			}
+		});
+	});
+
+	describe("6. Batch46 Day-1 Implant Zero-Price & Existing Invoice Guard (Mandate 8e)", () => {
+		test("linkBillingAndOdontogram treats null/undefined catalog price and invalid client overrides as unresolved (never 0n)", async () => {
+			const nsUnit = `implantBillingUnitB46-${randomUUID()}`;
+			const unitOrgId = fixtureUuid(nsUnit, 1);
+			const unitPatientId = fixtureUuid(nsUnit, 2);
+			await purgeFixtureOrganizations([unitOrgId]);
+
+			try {
+				await withFixtureTenant(unitOrgId, async (tx) => {
+					await tx.insert(organizations).values({ id: unitOrgId, name: "Клиника Юнит Б46" });
+					await tx.insert(patients).values({
+						id: unitPatientId,
+						organizationId: unitOrgId,
+						fullName: "Пациент Юнит Б46",
+					});
+
+					const wrapCatalogNullPrice = (baseTx: DbExecutor): DbExecutor =>
+						new Proxy(baseTx, {
+							get(target, prop, receiver) {
+								if (prop === "select") {
+									return () => ({
+										from: (tableObj: unknown) => ({
+											where: () => ({
+												limit: async () =>
+													tableObj === serviceCatalogItems ? [{ id: "svc-null", priceKopecks: null }] : [],
+												orderBy: () => ({
+													limit: async () => [],
+													for: () => ({
+														limit: async () => [],
+													}),
+												}),
+											}),
+										}),
+									});
+								}
+								return Reflect.get(target, prop, receiver);
+							},
+						});
+
+					const baseInput = {
+						patientId: unitPatientId,
+						toothNumberFdi: 36,
+						implantBrand: "Straumann",
+						implantDiameterMm: 4.1,
+						implantLengthMm: 10.0,
+						finalInsertionTorqueNcm: 35,
+						isGuidedSurgery: false,
+						boneDensityClass: "D2" as const,
+						connectionType: "internal_hex" as const,
+						implantConnectionType: "internal_hex" as const,
+						corticalTapUsed: false,
+						underdrillingUsed: false,
+						torqueCurveSamples: [],
+					};
+
+					// Defensive guard: catalog row with null priceKopecks must stay unresolved
+					const fromNullCatalog = await linkBillingAndOdontogram(
+						wrapCatalogNullPrice(tx),
+						unitOrgId,
+						baseInput,
+						12000,
+						3500,
+						"LOT-B46-1",
+						74,
+						"transgingival_one_stage",
+					);
+					assert.equal(fromNullCatalog.billingUnresolved, true);
+					assert.equal(fromNullCatalog.invoiceCreated, false);
+					assert.equal(fromNullCatalog.invoiceId, null);
+					assert.equal(fromNullCatalog.operationPriceKopecks, null);
+					assert.equal(fromNullCatalog.operationPriceRub, null);
+					assert.equal(fromNullCatalog.doctorGrossMarginRub, null);
+					assert.equal(fromNullCatalog.doctorGrossMarginKopecks, null);
+					assert.equal(fromNullCatalog.netDoctorIncomeRub, null);
+					assert.equal(fromNullCatalog.marginPercent, null);
+					assert.ok(fromNullCatalog.messageRu?.includes("Имплантация сохранена"));
+
+					// Invalid client overrides (NaN, negative, non-numeric, float kopecks) on REAL PG18 tx must stay unresolved
+					for (const badOverride of [
+						{ operationPriceKopecks: "abc" },
+						{ operationPriceKopecks: "-100" },
+						{ operationPriceKopecks: 12.5 },
+						{ operationPriceRub: Number.NaN },
+						{ operationPriceRub: -50 },
+					]) {
+						const res = await linkBillingAndOdontogram(
+							tx,
+							unitOrgId,
+							{ ...baseInput, ...badOverride },
+							12000,
+							3500,
+							"LOT-B46-BAD",
+							74,
+							"transgingival_one_stage",
+						);
+						assert.equal(res.billingUnresolved, true, `Expected unresolved for ${JSON.stringify(badOverride)}`);
+						assert.equal(res.invoiceCreated, false);
+						assert.equal(res.invoiceId, null);
+						assert.equal(res.marginPercent, null);
+					}
+					const invsBefore = await tx
+						.select()
+						.from(patientInvoices)
+						.where(eq(patientInvoices.organizationId, unitOrgId));
+					const invItemsBefore = await tx
+						.select()
+						.from(invoiceItems)
+						.where(eq(invoiceItems.organizationId, unitOrgId));
+					const tItemsBefore = await tx
+						.select()
+						.from(treatmentItems)
+						.where(eq(treatmentItems.organizationId, unitOrgId));
+					assert.equal(invsBefore.length, 0, "Unresolved pricing must persist 0 patient_invoices");
+					assert.equal(invItemsBefore.length, 0, "Unresolved pricing must persist 0 invoice_items");
+					assert.equal(tItemsBefore.length, 0, "Unresolved pricing must persist 0 treatment_items");
+
+					// Explicit 0 RUB override MUST create a 0n invoice/item (warranty/free surgery) in PG18
+					const explicitZeroRub = await linkBillingAndOdontogram(
+						tx,
+						unitOrgId,
+						{ ...baseInput, operationPriceRub: 0 },
+						12000,
+						3500,
+						"LOT-B46-ZERO",
+						74,
+						"transgingival_one_stage",
+					);
+					assert.equal(explicitZeroRub.billingUnresolved, false);
+					assert.equal(explicitZeroRub.invoiceCreated, true);
+					assert.equal(explicitZeroRub.operationPriceKopecks, "0");
+					assert.equal(explicitZeroRub.operationPriceRub, 0);
+					assert.equal(explicitZeroRub.isClientPriceOverride, true);
+					assert.equal(explicitZeroRub.marginPercent, 0);
+
+					const invsAfter = await tx
+						.select()
+						.from(patientInvoices)
+						.where(eq(patientInvoices.organizationId, unitOrgId));
+					const invItemsAfter = await tx
+						.select()
+						.from(invoiceItems)
+						.where(eq(invoiceItems.organizationId, unitOrgId));
+					const tItemsAfter = await tx
+						.select()
+						.from(treatmentItems)
+						.where(eq(treatmentItems.organizationId, unitOrgId));
+					assert.equal(invsAfter.length, 1);
+					assert.equal(invsAfter[0]?.totalPriceKopecks, 0n);
+					assert.equal(invItemsAfter.length, 1);
+					assert.equal(invItemsAfter[0]?.unitPriceKopecks, 0n);
+					assert.equal(tItemsAfter.length, 1);
+					assert.equal(tItemsAfter[0]?.priceKopecks, 0n);
+				});
+			} finally {
+				await purgeFixtureOrganizations([unitOrgId]);
+			}
+		});
+
+		test("PG18: empty pricelist saves implant (201) with 0 invoices/items even with existing unpaid invoice; explicit 0 creates 0n invoice", async () => {
+			const ns = `implantDay1ZeroPriceB46-${randomUUID()}`;
+			const testOrgId = fixtureUuid(ns, 1);
+			const doctorUserId = fixtureUuid(ns, 2);
+			const patientId = fixtureUuid(ns, 3);
+			const visitEmptyId = fixtureUuid(ns, 4);
+			const visitWithInvId = fixtureUuid(ns, 5);
+			const existingInvId = fixtureUuid(ns, 6);
+			const implantInvId = fixtureUuid(ns, 7);
+			await purgeFixtureOrganizations([testOrgId]);
+
+			const app = createTenantTestApp();
+			registerInstallationRoute(app);
+			await app.ready();
+
+			try {
+				await withFixtureTenant(testOrgId, async (tx) => {
+					await tx.insert(organizations).values({ id: testOrgId, name: "Клиника Имплант День 1" });
+					await tx.insert(users).values({
+						id: doctorUserId,
+						organizationId: testOrgId,
+						fullName: "Хирург Имплант Б46",
+						role: "doctor",
+						isActive: true,
+						isMedicalWorker: true,
+						canSignMedicalRecords: true,
+					});
+					await tx.insert(patients).values({
+						id: patientId,
+						organizationId: testOrgId,
+						fullName: "Пациент Имплант День 1",
+					});
+					await tx.insert(visits).values([
+						{ id: visitEmptyId, organizationId: testOrgId, patientId, status: "draft", revision: 1 },
+						{ id: visitWithInvId, organizationId: testOrgId, patientId, status: "draft", revision: 1 },
+					]);
+					await tx.insert(inventoryItems).values({
+						id: implantInvId,
+						organizationId: testOrgId,
+						name: "Имплантат straumann Ø4.1x10мм",
+						category: "implant_screw",
+						unit: "шт",
+						stockQuantity: "10.000",
+						currentQty: "10.000",
+						unitCostKopecks: 1_200_000n,
+						pricePerUnitKopecks: 1_200_000n,
+					});
+					await tx.insert(patientInvoices).values({
+						id: existingInvId,
+						organizationId: testOrgId,
+						patientId,
+						visitId: visitWithInvId,
+						totalPriceKopecks: 500_000n,
+						status: "issued",
+						issuedAt: new Date(),
+					});
+				});
+
+				const doctorSession = await issueStaffSession({
+					organizationId: testOrgId,
+					user: {
+						id: doctorUserId,
+						fullName: "Хирург Имплант Б46",
+						role: "doctor",
+						isMedicalWorker: true,
+						canSignMedicalRecords: true,
+					},
+				});
+				const { generateUuidV7 } = await import("@dental/shared");
+				const reqHeaders = {
+					"x-dente-clinic-token": signToken({ organizationId: testOrgId }, secret),
+					"x-dente-staff-token": doctorSession.staffToken,
+				};
+
+				// Case A: empty pricelist, no price, no existing invoice -> 201, 0 invoices/items, tooth_states saved
+				const resNoInv = await app.inject({
+					method: "POST",
+					url: "/api/clinical/implants/installations",
+					headers: { ...reqHeaders, "idempotency-key": generateUuidV7() },
+					payload: {
+						patientId,
+						visitId: visitEmptyId,
+						toothNumberFdi: 36,
+						implantBrand: "straumann",
+						inventoryItemId: implantInvId,
+						implantDiameterMm: 4.1,
+						implantLengthMm: 10.0,
+						finalInsertionTorqueNcm: 35,
+					},
+				});
+				assert.strictEqual(resNoInv.statusCode, 201, resNoInv.body);
+				const bodyNoInv = resNoInv.json();
+				assert.strictEqual(bodyNoInv.billingUnresolved, true);
+				assert.strictEqual(bodyNoInv.invoiceCreated, false);
+				assert.strictEqual(bodyNoInv.financials.invoiceId, null);
+				assert.strictEqual(bodyNoInv.financials.operationPriceKopecks, null);
+				assert.strictEqual(bodyNoInv.financials.doctorGrossMarginRub, null);
+				assert.strictEqual(bodyNoInv.financials.marginPercent, null);
+				assert.ok(String(bodyNoInv.messageRu).includes("Имплантация сохранена"));
+
+				// Case B: empty pricelist, no price, WITH existing unpaid invoiceId + visitId -> MUST NOT alter existing invoice or insert 0n item
+				const resExistingInv = await app.inject({
+					method: "POST",
+					url: "/api/clinical/implants/installations",
+					headers: { ...reqHeaders, "idempotency-key": generateUuidV7() },
+					payload: {
+						patientId,
+						visitId: visitWithInvId,
+						invoiceId: existingInvId,
+						toothNumberFdi: 46,
+						implantBrand: "straumann",
+						inventoryItemId: implantInvId,
+						implantDiameterMm: 4.1,
+						implantLengthMm: 10.0,
+						finalInsertionTorqueNcm: 38,
+					},
+				});
+				assert.strictEqual(resExistingInv.statusCode, 201, resExistingInv.body);
+				const bodyExisting = resExistingInv.json();
+				assert.strictEqual(bodyExisting.billingUnresolved, true);
+				assert.strictEqual(bodyExisting.invoiceCreated, false);
+				assert.strictEqual(bodyExisting.financials.invoiceId, null);
+
+				// Case C: batch installation without price -> 201, unresolvedTeeth: [14, 24], 0 new invoices/items
+				const resBatchUnresolved = await app.inject({
+					method: "POST",
+					url: "/api/clinical/implants/installations/batch",
+					headers: { ...reqHeaders, "idempotency-key": generateUuidV7() },
+					payload: {
+						patientId,
+						teeth: [14, 24],
+						implantBrand: "straumann",
+						inventoryItemId: implantInvId,
+						implantDiameterMm: 4.1,
+						implantLengthMm: 10.0,
+						finalInsertionTorqueNcm: 40,
+					},
+				});
+				assert.strictEqual(resBatchUnresolved.statusCode, 201, resBatchUnresolved.body);
+				const bodyBatch = resBatchUnresolved.json();
+				assert.strictEqual(bodyBatch.billingUnresolved, true);
+				assert.strictEqual(bodyBatch.invoiceCreated, false);
+				assert.deepEqual(bodyBatch.unresolvedTeeth, [14, 24]);
+
+				await withFixtureTenant(testOrgId, async (tx) => {
+					const invs = await tx.select().from(patientInvoices).where(eq(patientInvoices.organizationId, testOrgId));
+					const invItems = await tx.select().from(invoiceItems).where(eq(invoiceItems.organizationId, testOrgId));
+					const tItems = await tx.select().from(treatmentItems).where(eq(treatmentItems.organizationId, testOrgId));
+					const insts = await tx.select().from(patientImplantInstallations).where(eq(patientImplantInstallations.organizationId, testOrgId));
+					const teeth = await tx.select().from(toothStates).where(eq(toothStates.organizationId, testOrgId));
+					assert.strictEqual(invs.length, 1, "Only pre-existing invoice should exist");
+					assert.strictEqual(invs[0]?.id, existingInvId);
+					assert.strictEqual(invs[0]?.totalPriceKopecks, 500_000n, "Existing invoice total must stay untouched");
+					assert.strictEqual(invItems.length, 0, "Must insert 0 invoice_items when price is unresolved");
+					assert.strictEqual(tItems.length, 0, "Must insert 0 treatment_items when price is unresolved");
+					assert.strictEqual(insts.length, 4, "All 4 implant installations must be saved (Mandate 8e)");
+					assert.strictEqual(teeth.length, 4, "All 4 tooth_states must be updated");
+				});
+
+				// Case D: explicit operationPriceKopecks: "0" -> creates genuine 0 ₽ warranty invoice + items
+				const resExplicitZero = await app.inject({
+					method: "POST",
+					url: "/api/clinical/implants/installations",
+					headers: { ...reqHeaders, "idempotency-key": generateUuidV7() },
+					payload: {
+						patientId,
+						visitId: visitEmptyId,
+						toothNumberFdi: 35,
+						implantBrand: "straumann",
+						inventoryItemId: implantInvId,
+						implantDiameterMm: 4.1,
+						implantLengthMm: 10.0,
+						finalInsertionTorqueNcm: 36,
+						operationPriceKopecks: "0",
+					},
+				});
+				assert.strictEqual(resExplicitZero.statusCode, 201, resExplicitZero.body);
+				const bodyZero = resExplicitZero.json();
+				assert.strictEqual(bodyZero.billingUnresolved, false);
+				assert.strictEqual(bodyZero.invoiceCreated, true);
+				assert.strictEqual(bodyZero.financials.operationPriceKopecks, "0");
+				assert.strictEqual(bodyZero.financials.isClientPriceOverride, true);
+				assert.strictEqual(bodyZero.financials.marginPercent, 0);
+
+				await withFixtureTenant(testOrgId, async (tx) => {
+					const invs = await tx.select().from(patientInvoices).where(eq(patientInvoices.organizationId, testOrgId));
+					const invItems = await tx.select().from(invoiceItems).where(eq(invoiceItems.organizationId, testOrgId));
+					const tItems = await tx.select().from(treatmentItems).where(eq(treatmentItems.organizationId, testOrgId));
+					assert.strictEqual(invs.length, 2, "Explicit 0n must create a dedicated 0 ₽ invoice");
+					const zeroInv = invs.find((i) => i.id !== existingInvId);
+					assert.strictEqual(zeroInv?.totalPriceKopecks, 0n);
+					assert.strictEqual(invItems.length, 1);
+					assert.strictEqual(invItems[0]?.unitPriceKopecks, 0n);
+					assert.strictEqual(tItems.length, 1);
+					assert.strictEqual(tItems[0]?.priceKopecks, 0n);
+				});
+			} finally {
+				await app.close();
+				await purgeFixtureOrganizations([testOrgId]);
 			}
 		});
 	});

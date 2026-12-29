@@ -17,6 +17,10 @@ import { showToast } from "../../GlobalToast";
 import { DenteButton, ResponsiveModalSurface } from "../../ui";
 import { copyToClinicClipboard } from "../../ui/CopyableValue";
 
+export type SurgicalInvoiceDraftItem = Omit<SurgicalServiceItem, "priceRub"> & {
+	readonly priceRub?: number | undefined;
+};
+
 export interface VisitSurgeryProtocolTabProps {
 	patientId?: string | undefined;
 	visitId?: string | undefined;
@@ -26,7 +30,7 @@ export interface VisitSurgeryProtocolTabProps {
 	activeTooth?: number | null | undefined;
 	onSelectActiveTooth?: ((tooth: number | null) => void) | undefined;
 	onApplyToDiary?: ((text: string) => void) | undefined;
-	readonly onAddToInvoice?: ((services: readonly SurgicalServiceItem[]) => void) | undefined;
+	readonly onAddToInvoice?: ((services: readonly SurgicalInvoiceDraftItem[]) => void) | undefined;
 	readonly materialStack?: EffectiveClinicMaterialStack | undefined;
 	className?: string | undefined;
 }
@@ -132,18 +136,30 @@ export const VisitSurgeryProtocolTab: React.FC<VisitSurgeryProtocolTabProps> = (
 								type="button"
 								variant="secondary"
 								onClick={() => {
+									const hasOpPrice =
+										typeof passportData.operationPriceRub === "number" &&
+										Number.isFinite(passportData.operationPriceRub) &&
+										passportData.operationPriceRub >= 0;
+									const toothSuffix = passportData.toothFdi !== null ? ` (Зуб #${passportData.toothFdi})` : "";
+									const toothShort = passportData.toothFdi !== null ? ` #${passportData.toothFdi}` : "";
+									const serviceTitle = `Операция установки дентального имплантата ${passportData.brand} Ø${passportData.diameterMm}x${passportData.lengthMm}мм${toothSuffix}`;
 									onAddToInvoice?.([
 										{
 											code: "A16.07.054",
-											name: `Операция установки дентального имплантата ${passportData.brand} Ø${passportData.diameterMm}x${passportData.lengthMm}мм (Зуб #${passportData.toothFdi})`,
-											nameRu: `Операция установки дентального имплантата ${passportData.brand} Ø${passportData.diameterMm}x${passportData.lengthMm}мм (Зуб #${passportData.toothFdi})`,
-											priceRub: passportData.operationPriceRub ?? 0,
+											name: serviceTitle,
+											nameRu: serviceTitle,
+											...(hasOpPrice ? { priceRub: passportData.operationPriceRub } : {}),
 											quantity: 1,
 										},
 									]);
-									showToast(`Услуга имплантации #${passportData.toothFdi} добавлена в смету`, "success");
+									showToast(
+										hasOpPrice
+											? `Услуга имплантации${toothShort} добавлена в смету`
+											: `Услуга имплантации${toothShort} добавлена в смету — цену укажите вручную`,
+										hasOpPrice ? "success" : "info",
+									);
 								}}
-								className="border-[var(--primary)] text-[var(--primary)] hover:bg-[var(--primary)] hover:text-white max-md:min-h-[44px]"
+								className="border-[var(--primary)] text-[var(--primary-text)] hover:bg-[var(--primary)] hover:text-white max-md:min-h-[44px]"
 								data-testid="btn-passport-add-to-invoice"
 								leftIcon={<Plus className="w-4 h-4 shrink-0" />}
 							>
@@ -157,7 +173,7 @@ export const VisitSurgeryProtocolTab: React.FC<VisitSurgeryProtocolTabProps> = (
 									s.setProtocolText((prev) => (prev ? `${prev}\n\n${text}` : text));
 									onApplyToDiary?.(text);
 									s.setIsImplantModalOpen(false);
-									showToast("Паспорт внесен в дневник приёма", "success");
+									showToast("Паспорт внесён в дневник приёма", "success");
 								}}
 								className="max-md:min-h-[44px]"
 								data-testid="btn-passport-apply-diary"

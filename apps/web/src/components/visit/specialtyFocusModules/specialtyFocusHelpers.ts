@@ -90,11 +90,19 @@ export function formatInvoiceServices(
 	const list: unknown[] = Array.isArray(services) ? services : services ? [services] : [];
 	return list
 		.filter((item): item is Record<string, unknown> => Boolean(item && typeof item === "object"))
-		.map((item) => ({
-			code: typeof item.code804n === "string" ? item.code804n : typeof item.code === "string" ? item.code : "A16.07.002",
-			title: typeof item.title === "string" ? item.title : typeof item.name === "string" ? item.name : typeof item.nameRu === "string" ? item.nameRu : "Стоматологическая услуга",
-			price: typeof item.priceRub === "number" ? item.priceRub : typeof item.price === "number" ? item.price : 0,
-			quantity: typeof item.quantity === "number" ? item.quantity : 1,
-			toothCode: activeTooth ? String(activeTooth) : undefined,
-		}));
+		.map((item) => {
+			const resolvedPrice =
+				typeof item.priceRub === "number" && Number.isFinite(item.priceRub) && item.priceRub >= 0
+					? item.priceRub
+					: typeof item.price === "number" && Number.isFinite(item.price) && item.price >= 0
+						? item.price
+						: undefined;
+			return {
+				code: typeof item.code804n === "string" ? item.code804n : typeof item.code === "string" ? item.code : "A16.07.002",
+				title: typeof item.title === "string" ? item.title : typeof item.name === "string" ? item.name : typeof item.nameRu === "string" ? item.nameRu : "Стоматологическая услуга",
+				...(resolvedPrice !== undefined ? { price: resolvedPrice } : {}),
+				quantity: typeof item.quantity === "number" ? item.quantity : 1,
+				toothCode: activeTooth ? String(activeTooth) : undefined,
+			};
+		});
 }

@@ -12,7 +12,9 @@ import {
 } from "../modules/visitSurgeryActions";
 import { useVisitSurgeryState } from "../modules/useVisitSurgeryState";
 import { VisitSurgeryFooterActions } from "../modules/VisitSurgeryFooterActions";
-import { VisitSurgeryProtocolTab } from "../VisitSurgeryProtocolTab";
+import { VisitSurgeryProtocolTab, type SurgicalInvoiceDraftItem } from "../VisitSurgeryProtocolTab";
+import { hasExplicitBillingPrice } from "../../billing/billingEventItemParser";
+import { formatInvoiceServices } from "../../specialtyFocusModules/specialtyFocusHelpers";
 
 const origFetch = globalThis.fetch;
 const SAMPLE_UUID = "01945000-0000-7000-8000-000000000202";
@@ -288,5 +290,69 @@ describe("visitSurgeryActions honest deduction & zero-phantom contracts (8e, 8bi
 		assert.equal(printedHtml.includes("4 мм"), false);
 		assert.equal(printedHtml.includes("10 мм"), false);
 		assert.equal(printedHtml.includes("72"), false);
+	});
+
+	it("5. Batch46: passport 'В смету' omits priceRub when unset, keeps primary-text WCAG AA, and uses 'внесён' with ё", () => {
+		const emittedServices: SurgicalInvoiceDraftItem[] = [];
+		const toasts: ToastPayload[] = [];
+		const unsub = onClinicEvent("toast:show", (payload) => toasts.push(payload));
+		let capturedTree: React.ReactElement | null = null;
+		try {
+			function CaptureTab() {
+				capturedTree = VisitSurgeryProtocolTab({
+					activeTooth: 36,
+					onAddToInvoice: (services) => {
+						emittedServices.push(...services);
+					},
+				}) as React.ReactElement;
+				return capturedTree;
+			}
+			renderToString(<CaptureTab />);
+
+	const modal = (function findByPropTestId(node: unknown): { props?: Record<string, unknown> } | null {
+				if (!node || typeof node !== "object") return null;
+				if (Array.isArray(node)) {
+					for (const item of node) {
+						const found = findByPropTestId(item);
+						if (found) return found;
+					}
+					return null;
+				}
+				const rec = node as { props?: Record<string, unknown> };
+				if (rec.props?.testId === "visit-implant-passport-dialog") return rec;
+				return findByPropTestId(rec.props?.children);
+			})(capturedTree);
+			assert.ok(modal, "Expected passport modal");
+			const footerNode = modal.props?.footer;
+			const addBtn = findElementByTestId(footerNode, "btn-passport-add-to-invoice");
+			assert.ok(addBtn && typeof addBtn.props?.onClick === "function");
+			const addClass = String(addBtn.props?.className ?? "");
+			assert.ok(addClass.includes("text-[var(--primary-text)]"), "Button must use --primary-text for AA contrast");
+			assert.equal(addClass.includes("text-[var(--primary)]"), false, "Button must not use raw text-[var(--primary)]");
+
+			(addBtn.props.onClick as () => void)();
+			assert.equal(emittedServices.length, 1);
+			const draft = emittedServices[0]!;
+			assert.equal("priceRub" in draft, false, "Must omit priceRub when operationPriceRub is undefined");
+			const formatted = formatInvoiceServices([draft], 36);
+			assert.equal("price" in formatted[0]!, false, "formatInvoiceServices must not re-inject price: 0");
+			assert.equal(
+				hasExplicitBillingPrice({ code: formatted[0]!.code, name: formatted[0]!.title, price: formatted[0]!.price }),
+				false,
+				"billingEventItemParser must report hasExplicitBillingPrice === false",
+			);
+			const addToast = toasts[toasts.length - 1];
+			assert.equal(addToast?.type, "info");
+			assert.ok(addToast?.text.includes("цену укажите вручную"));
+			assert.equal(addToast?.text.includes("успешно"), false);
+
+			const applyBtn = findElementByTestId(footerNode, "btn-passport-apply-diary");
+			assert.ok(applyBtn && typeof applyBtn.props?.onClick === "function");
+			(applyBtn.props.onClick as () => void)();
+			const applyToast = toasts[toasts.length - 1];
+			assert.equal(applyToast?.text, "Паспорт внесён в дневник приёма");
+		} finally {
+			unsub();
+		}
 	});
 });

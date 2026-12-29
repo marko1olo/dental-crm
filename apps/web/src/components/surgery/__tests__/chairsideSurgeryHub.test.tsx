@@ -24,6 +24,8 @@ import {
 	fetchSurgeryImplantStock,
 	fetchSurgeryPatients,
 	fetchSurgeryPricelist,
+	parseSurgeryPricelistRow,
+	submitSurgeryToApi,
 } from "../surgeryHubApi";
 import { ChairsideSurgeryHubModal } from "../ChairsideSurgeryHubModal";
 import { SurgeryHubNavigation } from "../modules/SurgeryHubNavigation";
@@ -395,6 +397,121 @@ describe("Chairside Surgery Hub & Implant Passports SSOT (Mandates 8e, 8n, 8x, 8
 			assert.ok(navDemoHtml.includes("₽"), "Demo mode may show reference prices");
 		} finally {
 			setRuntimeDemoMode(null);
+		}
+	});
+
+	it("15. Batch46: fetchSurgeryPricelist keeps explicit 0 RUB warranty rows and rejects null/empty/NaN/negative/malformed", async () => {
+		assert.deepEqual(parseSurgeryPricelistRow({ code: "FREE.0", priceKopecks: 0 }), { code: "FREE.0", priceRub: 0, priceKopecks: 0 });
+		assert.deepEqual(parseSurgeryPricelistRow({ code: "FREE.STR", priceKopecks: "0" }), { code: "FREE.STR", priceRub: 0, priceKopecks: 0 });
+		assert.deepEqual(parseSurgeryPricelistRow({ code: "FREE.BIG", priceKopecks: 0n }), { code: "FREE.BIG", priceRub: 0, priceKopecks: 0 });
+		assert.deepEqual(parseSurgeryPricelistRow({ code: "FREE.RUB", priceRub: 0 }), { code: "FREE.RUB", priceRub: 0, priceKopecks: 0 });
+		assert.deepEqual(parseSurgeryPricelistRow({ code: "FREE.RUBSTR", priceRub: "0,00" }), { code: "FREE.RUBSTR", priceRub: 0, priceKopecks: 0 });
+		assert.deepEqual(parseSurgeryPricelistRow({ code: "RU.FMT", priceRub: "4 500,50" }), { code: "RU.FMT", priceRub: 4500.5, priceKopecks: 450050 });
+		assert.deepEqual(parseSurgeryPricelistRow({ code: "KOP.WINS", priceKopecks: "0", priceRub: 45000 }), { code: "KOP.WINS", priceRub: 0, priceKopecks: 0 });
+		assert.deepEqual(parseSurgeryPricelistRow({ code: "EMPTY.KOP", priceKopecks: "", priceRub: 1200 }), { code: "EMPTY.KOP", priceRub: 1200, priceKopecks: 120000 });
+		assert.equal(parseSurgeryPricelistRow({ code: "BAD.NULL", priceKopecks: null, priceRub: null }), null);
+		assert.equal(parseSurgeryPricelistRow({ code: "BAD.EMPTY", priceKopecks: "", priceRub: "" }), null);
+		assert.equal(parseSurgeryPricelistRow({ code: "BAD.ABC", priceRub: "abc" }), null);
+		assert.equal(parseSurgeryPricelistRow({ code: "BAD.NAN", priceRub: Number.NaN }), null);
+		assert.equal(parseSurgeryPricelistRow({ code: "BAD.NEG", priceRub: -100 }), null);
+		assert.equal(parseSurgeryPricelistRow({ code: "BAD.NEGKOP", priceKopecks: -1 }), null);
+		assert.equal(parseSurgeryPricelistRow({ code: "BAD.FLOATKOP", priceKopecks: "12.5" }), null);
+		assert.equal(parseSurgeryPricelistRow({ code: "BAD.INACT", isActive: false, priceKopecks: 1000 }), null);
+		assert.equal(parseSurgeryPricelistRow({ code: "", priceKopecks: 1000 }), null);
+
+		const origFetch = globalThis.fetch;
+		try {
+			globalThis.fetch = (async () =>
+				new Response(
+					JSON.stringify({
+						success: true,
+						data: {
+							items: [
+								{ code: "A16.07.054", priceKopecks: "0" },
+								{ code: "A16.07.001", priceRub: "3 500,25" },
+								{ code: "NULL.ROW", priceKopecks: null, priceRub: null },
+								{ code: "EMPTY.ROW", priceRub: "" },
+								{ code: "JUNK.ROW", priceRub: "abc" },
+								{ code: "NEG.ROW", priceRub: -500 },
+							],
+						},
+					}),
+					{ status: 200, headers: { "Content-Type": "application/json" } },
+				)) as typeof fetch;
+
+			const map = await fetchSurgeryPricelist();
+			assert.equal(map.size, 2);
+			assert.deepEqual(map.get("A16.07.054"), { code: "A16.07.054", priceRub: 0, priceKopecks: 0 });
+			assert.deepEqual(map.get("A16.07.001"), { code: "A16.07.001", priceRub: 3500.25, priceKopecks: 350025 });
+			assert.equal(map.has("NULL.ROW"), false);
+			assert.equal(map.has("EMPTY.ROW"), false);
+			assert.equal(map.has("JUNK.ROW"), false);
+			assert.equal(map.has("NEG.ROW"), false);
+		} finally {
+			globalThis.fetch = origFetch;
+		}
+	});
+
+	it("16. Batch46: submitSurgeryToApi propagates billingUnresolved/invoiceCreated/messageRu for single and batch implants", async () => {
+		const origFetch = globalThis.fetch;
+		try {
+			globalThis.fetch = (async () =>
+				new Response(
+					JSON.stringify({
+						success: true,
+						data: {
+							billingUnresolved: true,
+							invoiceCreated: false,
+							messageRu: "Имплантация сохранена. Для выставления счёта укажите цену в прайсе или в счёте вручную.",
+						},
+					}),
+					{ status: 201, headers: { "Content-Type": "application/json" } },
+				)) as typeof fetch;
+
+			const emptySpec = () => ({
+				diameterMm: 4.1,
+				lengthMm: 10,
+				torqueNcm: 35,
+				isqValue: 74,
+				capType: "" as const,
+				lotNumber: "",
+				serialNumber: "",
+				catalogArticle: "",
+			});
+			const baseArgs = {
+				targetId: "11111111-1111-4111-8111-111111111111",
+				activeScenario: "implant" as const,
+				scenarioConfig: SURGERY_SCENARIOS.implant,
+				toothFdi: 36,
+				getToothSpec: emptySpec,
+				implantBrandId: "straumann",
+				effectiveInventoryItemId: undefined,
+				isGuidedSurgery: false,
+				guidedSleeveDiameterMm: 5,
+				guidedSleeveOffsetMm: 2,
+				surgicalGuideTemplateId: "",
+				selectedGraft: "",
+				selectedMembrane: "",
+				selectedSuture: "",
+				diaryText: "Протокол",
+				baseLot: "",
+				dateIso: "2026-12-29T10:00:00.000Z",
+				inventoryOverdraftActive: false,
+			};
+
+			const singleRes = await submitSurgeryToApi({ ...baseArgs, teethToProcess: [36] });
+			assert.equal(singleRes.ok, true);
+			assert.equal(singleRes.billingUnresolved, true);
+			assert.equal(singleRes.invoiceCreated, false);
+			assert.ok(singleRes.messageRu?.includes("Имплантация сохранена"));
+
+			const batchRes = await submitSurgeryToApi({ ...baseArgs, teethToProcess: [36, 46] });
+			assert.equal(batchRes.ok, true);
+			assert.equal(batchRes.billingUnresolved, true);
+			assert.equal(batchRes.invoiceCreated, false);
+			assert.ok(batchRes.messageRu?.includes("Имплантация сохранена"));
+		} finally {
+			globalThis.fetch = origFetch;
 		}
 	});
 });

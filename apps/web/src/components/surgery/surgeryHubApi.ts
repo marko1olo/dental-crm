@@ -4,7 +4,12 @@
  * живой список пациентов/врачей/склада с распаковкой конверта { success, data } (Мандаты 8bm, 8bo, 8z).
  */
 
-import { generateUuidV7, kopecksToRubles, type ImplantBatchToothSpec } from "@dental/shared";
+import {
+	generateUuidV7,
+	kopecksToRubles,
+	parseStrictRublesToKopecks,
+	type ImplantBatchToothSpec,
+} from "@dental/shared";
 import { isDemoShowcaseMode } from "../../lib/demoMode";
 import {
 	denteClinicalMutationHeaders,
@@ -147,6 +152,50 @@ function isStockImplantRecord(item: unknown): item is StockImplantRecord {
 	return isRecord(item) && typeof item.id === "string" && typeof item.name === "string";
 }
 
+function isPresentPriceValue(raw: unknown): boolean {
+	return raw !== undefined && raw !== null && !(typeof raw === "string" && raw.trim() === "");
+}
+
+function parseNonNegativePricelistKopecks(raw: unknown): number | null {
+	if (typeof raw === "number") {
+		return Number.isFinite(raw) && Number.isInteger(raw) && Number.isSafeInteger(raw) && raw >= 0
+			? raw
+			: null;
+	}
+	if (typeof raw === "bigint") {
+		return raw >= 0n && raw <= BigInt(Number.MAX_SAFE_INTEGER) ? Number(raw) : null;
+	}
+	if (typeof raw === "string") {
+		const trimmed = raw.trim();
+		if (!/^\d+$/.test(trimmed)) return null;
+		const parsed = Number(trimmed);
+		return Number.isSafeInteger(parsed) ? parsed : null;
+	}
+	return null;
+}
+
+export function parseSurgeryPricelistRow(row: Record<string, unknown>): SurgeryPricelistEntry | null {
+	if (row.isActive === false) return null;
+	const code = typeof row.code === "string" ? row.code.trim() : "";
+	if (!code) return null;
+	const kopRaw = row.priceKopecks ?? row.price_kopecks;
+	const rubRaw = row.priceRub ?? row.price_rub ?? row.price;
+
+	let kopecks: number | null = null;
+	if (isPresentPriceValue(kopRaw)) {
+		kopecks = parseNonNegativePricelistKopecks(kopRaw);
+		if (kopecks === null) return null;
+	} else if (isPresentPriceValue(rubRaw)) {
+		const parsedRubKop = parseStrictRublesToKopecks(rubRaw);
+		if (parsedRubKop === null || parsedRubKop < 0) return null;
+		kopecks = parsedRubKop;
+	} else {
+		return null;
+	}
+
+	return { code, priceRub: kopecksToRubles(kopecks), priceKopecks: kopecks };
+}
+
 export async function fetchSurgeryPricelist(): Promise<Map<string, SurgeryPricelistEntry>> {
 	const map = new Map<string, SurgeryPricelistEntry>();
 	const res = await fetch("/api/pricelist", { headers: denteClinicalReadHeaders() });
@@ -165,23 +214,9 @@ export async function fetchSurgeryPricelist(): Promise<Map<string, SurgeryPricel
 				: [];
 	for (const row of list) {
 		if (!isRecord(row)) continue;
-		if (row.isActive === false) continue;
-		const code = typeof row.code === "string" ? row.code.trim() : "";
-		if (!code) continue;
-		const kopRaw = row.priceKopecks ?? row.price_kopecks;
-		const rubRaw = row.priceRub ?? row.price_rub ?? row.price;
-		const kopecks =
-			typeof kopRaw === "number" && Number.isFinite(kopRaw)
-				? Math.round(kopRaw)
-				: typeof kopRaw === "string" && /^\d+$/.test(kopRaw.trim())
-					? Number(kopRaw.trim())
-					: Math.round(Number(rubRaw ?? 0) * 100);
-		const priceRub =
-			typeof rubRaw === "number" && Number.isFinite(rubRaw) && rubRaw > 0
-				? rubRaw
-				: kopecksToRubles(kopecks);
-		if (kopecks > 0 || priceRub > 0) {
-			map.set(code, { code, priceRub, priceKopecks: kopecks });
+		const parsed = parseSurgeryPricelistRow(row);
+		if (parsed) {
+			map.set(parsed.code, parsed);
 		}
 	}
 	return map;
@@ -334,8 +369,37 @@ export interface SubmitSurgeryApiResult {
 	readonly ok: boolean;
 	readonly errorMessage?: string | undefined;
 	readonly deductDeferred?: boolean | undefined;
+	readonly billingUnresolved?: boolean | undefined;
+	readonly invoiceCreated?: boolean | undefined;
 	readonly unresolvedServicesCount?: number | undefined;
 	readonly messageRu?: string | undefined;
+}
+
+function readImplantInstallOutcome(raw: unknown): Omit<SubmitSurgeryApiResult, "ok"> {
+	const payload = unwrapEnvelopeData(raw);
+	const billingUnresolved =
+		isRecord(payload) && typeof payload.billingUnresolved === "boolean"
+			? payload.billingUnresolved
+			: isRecord(raw) && typeof raw.billingUnresolved === "boolean"
+				? raw.billingUnresolved
+				: undefined;
+	const invoiceCreated =
+		isRecord(payload) && typeof payload.invoiceCreated === "boolean"
+			? payload.invoiceCreated
+			: isRecord(raw) && typeof raw.invoiceCreated === "boolean"
+				? raw.invoiceCreated
+				: undefined;
+	const messageRu =
+		isRecord(payload) && typeof payload.messageRu === "string"
+			? payload.messageRu
+			: isRecord(raw) && typeof raw.messageRu === "string"
+				? raw.messageRu
+				: undefined;
+	return {
+		...(billingUnresolved !== undefined ? { billingUnresolved } : {}),
+		...(invoiceCreated !== undefined ? { invoiceCreated } : {}),
+		...(messageRu ? { messageRu } : {}),
+	};
 }
 
 function unwrapEnvelopeData(raw: unknown): unknown {
@@ -433,8 +497,7 @@ export async function submitSurgeryToApi(params: {
 				};
 			}
 			const okRaw = await parseSurgeryJsonLogged(apiRes, "installations:batch");
-			void unwrapEnvelopeData(okRaw);
-			return { ok: true };
+			return { ok: true, ...readImplantInstallOutcome(okRaw) };
 		}
 
 		const currentTooth = params.teethToProcess[0] ?? params.toothFdi;
@@ -492,8 +555,7 @@ export async function submitSurgeryToApi(params: {
 			};
 		}
 		const okRaw = await parseSurgeryJsonLogged(apiRes, "installations:single");
-		void unwrapEnvelopeData(okRaw);
-		return { ok: true };
+		return { ok: true, ...readImplantInstallOutcome(okRaw) };
 	}
 
 	const isDemo = isDemoShowcaseMode();
