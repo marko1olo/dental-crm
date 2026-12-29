@@ -1,6 +1,12 @@
 // SPDX-License-Identifier: MIT | Copyright (c) 2026 Vladislav Fisenko, Yuri Ponyk | Source: Oraxis CT 0.4.9 (installed copy, SHA-256 license af71f99982477b3106b55f0e2ef0d7536f31bb0df1a5dbc954278f1ccd3a63a5)
 
 import {
+	createDicomOverlayPlaneTracker,
+	decodeStoredSampleValue,
+	isDicomOverlayGroup,
+	resolveEffectiveBitsMask,
+} from "@dental/shared";
+import {
 	dicomMetadataTags,
 	type DicomHeaderMetadata,
 	type DicomPixelSpacingSource,
@@ -284,6 +290,7 @@ export interface DicomImageMetadata {
 	columns: number | null;
 	bitsAllocated: number | null;
 	bitsStored: number | null;
+	highBit: number | null;
 	pixelRepresentation: number | null;
 	samplesPerPixel: number | null;
 	windowCenter: number | null;
@@ -295,6 +302,7 @@ export interface DicomImageMetadata {
 	spacingFallbackUsed?: boolean | undefined;
 	pixelPaddingValue?: number | null | undefined;
 	sliceThickness?: number | null | undefined;
+	hasEmbeddedOverlay?: boolean | undefined;
 	pixelDataOffset: number;
 	pixelDataLength: number;
 	warnings: string[];
@@ -310,6 +318,7 @@ export function extractDicomMetadata(
 	let columns: number | null = null;
 	let bitsAllocated: number | null = null;
 	let bitsStored: number | null = null;
+	let highBit: number | null = null;
 	let pixelRepresentation: number | null = null;
 	let samplesPerPixel: number | null = null;
 	let windowCenter: number | null = null;
@@ -320,6 +329,7 @@ export function extractDicomMetadata(
 		value: null,
 		bigEndian: false,
 	};
+	const overlayTracker = createDicomOverlayPlaneTracker();
 	let sliceThickness: number | null = null;
 	let rescaleIntercept = 0;
 	let rescaleSlope = 1;
@@ -355,6 +365,7 @@ export function extractDicomMetadata(
 			else if (tagKey === "00280100")
 				bitsAllocated = readDicomUs(value, bigEndian);
 			else if (tagKey === "00280101") bitsStored = readDicomUs(value, bigEndian);
+			else if (tagKey === "00280102") highBit = readDicomUs(value, bigEndian);
 			else if (tagKey === "00280103")
 				pixelRepresentation = readDicomUs(value, bigEndian);
 			else if (tagKey === "00280120") {
@@ -365,10 +376,34 @@ export function extractDicomMetadata(
 			else if (tagKey === "00281051") windowWidth = readDicomDsNumber(value);
 			else if (tagKey === "00281052")
 				rescaleIntercept = readDicomDsNumber(value) ?? 0;
-			else if (tagKey === "00281053")
-				rescaleSlope = readDicomDsNumber(value) ?? 1;
+			else if (tagKey === "00281053") {
+				const parsedSlope = readDicomDsNumber(value);
+				if (parsedSlope !== null && parsedSlope > 0) rescaleSlope = parsedSlope;
+			}
 			else if (tagKey === "00180050") {
 				sliceThickness = readDicomDsNumber(value);
+			} else if (tagKey.length === 8 && tagKey.startsWith("60")) {
+				const group = Number.parseInt(tagKey.slice(0, 4), 16);
+				if (isDicomOverlayGroup(group)) {
+					const element = Number.parseInt(tagKey.slice(4, 8), 16);
+					if (element === 0x0100 || element === 0x0102) {
+						overlayTracker.recordTagValue(
+							group,
+							element,
+							readDicomUs(value, bigEndian),
+							false,
+							bitsAllocated ?? 16,
+						);
+					} else if (element === 0x3000) {
+						overlayTracker.recordTagValue(
+							group,
+							element,
+							null,
+							value.length > 0,
+							bitsAllocated ?? 16,
+						);
+					}
+				}
 			} else {
 				const spacingSource = spacingSourceForTag(tagKey);
 				if (spacingSource) {
@@ -391,6 +426,16 @@ export function extractDicomMetadata(
 				)
 			: null;
 
+	const safeAlloc = bitsAllocated === 8 ? 8 : 16;
+	const safeStored =
+		bitsStored !== null && bitsStored > 0 && bitsStored <= safeAlloc
+			? bitsStored
+			: safeAlloc;
+	const hasEmbeddedOverlay = overlayTracker.hasEmbeddedOverlay(
+		safeStored,
+		safeAlloc,
+	);
+
 	const spacingFallbackUsed = !pixelSpacing;
 	if (spacingFallbackUsed) {
 		pixelSpacing = [...DEFAULT_FALLBACK_PIXEL_SPACING];
@@ -407,6 +452,7 @@ export function extractDicomMetadata(
 		columns,
 		bitsAllocated,
 		bitsStored,
+		highBit,
 		pixelRepresentation,
 		samplesPerPixel,
 		windowCenter,
@@ -418,6 +464,7 @@ export function extractDicomMetadata(
 		spacingFallbackUsed,
 		pixelPaddingValue,
 		sliceThickness,
+		hasEmbeddedOverlay,
 		pixelDataOffset: isCompressed ? -1 : pixelDataOffset,
 		pixelDataLength: isCompressed ? 0 : pixelDataLength,
 		warnings,
@@ -502,6 +549,12 @@ export function buildDicomPreviewRgba(
 	};
 }
 
+export interface DicomPixelSamplerOptions {
+	readonly bigEndian?: boolean | undefined;
+	readonly highBit?: number | null | undefined;
+	readonly hasEmbeddedOverlay?: boolean | undefined;
+}
+
 export function createDicomPixelSampler(
 	buffer: Buffer,
 	pixelDataOffset: number,
@@ -511,15 +564,26 @@ export function createDicomPixelSampler(
 	rescaleSlope: number,
 	rescaleIntercept: number,
 	bitsStored?: number | null,
+	options?: DicomPixelSamplerOptions,
 ): (index: number) => number {
 	const requiredBytes = bitsAllocated === 16 ? 2 : 1;
 	const bufLen = buffer.length;
+	const isSigned = pixelRepresentation === 1;
+	const isBigEndian = options?.bigEndian === true;
 	const stored =
-		bitsStored && bitsStored > 0 && bitsStored <= bitsAllocated
+		typeof bitsStored === "number" &&
+		Number.isFinite(bitsStored) &&
+		bitsStored > 0 &&
+		bitsStored <= bitsAllocated
 			? bitsStored
 			: bitsAllocated;
-	const mask = (1 << stored) - 1;
-	const signBit = 1 << (stored - 1);
+	const maskParams = resolveEffectiveBitsMask(
+		stored,
+		isSigned,
+		options?.hasEmbeddedOverlay === true,
+		bitsAllocated,
+		options?.highBit,
+	);
 
 	return (index: number) => {
 		const offset = pixelDataOffset + index * bytesPerPixel;
@@ -528,13 +592,11 @@ export function createDicomPixelSampler(
 		}
 		const uval =
 			bitsAllocated === 16
-				? buffer.readUInt16LE(offset)
+				? isBigEndian
+					? buffer.readUInt16BE(offset)
+					: buffer.readUInt16LE(offset)
 				: buffer.readUInt8(offset);
-		const masked = uval & mask;
-		const raw =
-			pixelRepresentation === 1 && masked & signBit
-				? masked - (1 << stored)
-				: masked;
+		const raw = decodeStoredSampleValue(uval, maskParams, isSigned);
 		return raw * rescaleSlope + rescaleIntercept;
 	};
 }

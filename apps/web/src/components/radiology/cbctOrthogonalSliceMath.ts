@@ -13,7 +13,7 @@ import type {
 	Point3D,
 } from "./cbctMprMath";
 import { sampleVoxelHU, clampCoordinateToVolume, worldMmToVoxel } from "./cbctCoordinateMath";
-import { get16BitLut } from "./cbctLutMath";
+import { get16BitLut, huToLutIndex } from "./cbctLutMath";
 
 
 /**
@@ -133,7 +133,7 @@ export function extractMprSlice(
 				}
 
 				const hu = sampleVoxelHU(vx, vy, vz, volume);
-				const gray = lut[(hu + 32768) & 0xffff] ?? 0;
+				const gray = lut[huToLutIndex(hu)] ?? 0;
 
 				const pIdx = (row * widthPx + col) * 4;
 				pixelBuffer[pIdx] = gray;
@@ -186,7 +186,7 @@ export function extractMprSlice(
 				else if (slabMode === "average") finalHU = count > 0 ? Math.round(sumHU / count) : minHU;
 				else if (slabMode === "sum") finalHU = computeSlabRaySumHU(sumAttenuation, count);
 
-				const gray = lut[(finalHU + 32768) & 0xffff] ?? 0;
+				const gray = lut[huToLutIndex(finalHU)] ?? 0;
 				const pIdx = (row * widthPx + col) * 4;
 				pixelBuffer[pIdx] = gray;
 				pixelBuffer[pIdx + 1] = gray;

@@ -4,6 +4,7 @@
  * Standards: DICOM Part 3, Misch CE, Buser, Mandate 8b (<= 300 lines).
  */
 
+import { huToLutIndex } from "./cbctLutMath";
 import {
 	type CbctVoxelVolume,
 	get16BitLut,
@@ -21,6 +22,7 @@ import {
 	buildExtendedOpgArchCurve,
 	calculateToothMarkersOnPano,
 	resolveOcclusalCenterZ,
+	resolvePanoramicOutputDimensions,
 	resolvePanoramicVerticalCoverage,
 } from "./cbctPanoramicGeometry";
 import {
@@ -328,7 +330,12 @@ export function reconstructPanoramicView(
 	const rawStepMm = options.pixelSpacingMm ?? (volume?.spacingMm?.x && volume.spacingMm.x >= 0.15 ? volume.spacingMm.x : 0.25);
 	const pixelSpacing = rawStepMm;
 	const preHeightMm = heightMm;
-	const preOutH = heightPx ?? Math.max(100, Math.round(preHeightMm / rawStepMm));
+	const { heightPx: preOutH } = resolvePanoramicOutputDimensions({
+		arcLengthMm: archCurve?.totalArcLengthMm ?? 100.0,
+		heightMm: preHeightMm,
+		pixelSpacingMm: rawStepMm,
+		heightPx,
+	});
 
 	if (!volume || !volume.data || volume.isDisposed || !archCurve || !archCurve.splinePointsMm || archCurve.splinePointsMm.length === 0) {
 		const safeW = widthPx ?? 500;
@@ -354,8 +361,13 @@ export function reconstructPanoramicView(
 		: { curve: archCurve, extendAppliedMm: 0, startExtendMm: 0, endExtendMm: 0 };
 	const panoArchCurve = extOpg.curve;
 	const totalLengthMm = panoArchCurve.totalArcLengthMm || 100.0;
-	const outW = widthPx ?? Math.max(100, Math.round(totalLengthMm / rawStepMm));
-	const outH = preOutH;
+	const { widthPx: outW, heightPx: outH } = resolvePanoramicOutputDimensions({
+		arcLengthMm: totalLengthMm,
+		heightMm: preHeightMm,
+		pixelSpacingMm: rawStepMm,
+		widthPx,
+		heightPx: preOutH,
+	});
 
 	// Resolve occlusal Z first; for clinical radiographic OPG projections (`film_opg` / `ray_sum`) on
 	// full-height volumes (>= 55 mm) without an explicit caller `centerZMm`, clamp vertical coverage
@@ -624,7 +636,7 @@ export function reconstructPanoramicView(
 					}
 					continue;
 				}
-				const gray = lut[(Math.round(finalHU) + 32768) & 0xffff] ?? 0;
+				const gray = lut[huToLutIndex(finalHU)] ?? 0;
 				const idx = (row * outW + col) * 4;
 				pixelBuffer[idx] = gray;
 				pixelBuffer[idx + 1] = gray;
@@ -755,7 +767,7 @@ export function reconstructPanoramicView(
 				continue;
 			}
 
-			const gray = lut[(Math.round(finalHU) + 32768) & 0xffff] ?? 0;
+			const gray = lut[huToLutIndex(finalHU)] ?? 0;
 			const idx = (row * outW + col) * 4;
 			pixelBuffer[idx] = gray;
 			pixelBuffer[idx + 1] = gray;
@@ -859,7 +871,7 @@ export function reconstructPanoramicView(
 			} else if (enforceSoftVacFloor && hu <= toneSoftVac) {
 				gray = invert ? 10 : 0;
 			} else {
-				gray = lut[(Math.round(hu) + 32768) & 0xffff] ?? 0;
+				gray = lut[huToLutIndex(hu)] ?? 0;
 			}
 			const idx = i * 4;
 			pixelBuffer[idx] = gray;

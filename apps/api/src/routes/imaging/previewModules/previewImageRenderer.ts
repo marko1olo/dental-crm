@@ -25,6 +25,7 @@ export function renderDicomPreviewImage(
 		columns,
 		bitsAllocated,
 		bitsStored,
+		highBit,
 		pixelRepresentation,
 		rescaleIntercept,
 		rescaleSlope,
@@ -32,6 +33,9 @@ export function renderDicomPreviewImage(
 		windowCenter,
 		windowWidth,
 		photometricInterpretation,
+		bigEndian,
+		hasEmbeddedOverlay,
+		pixelPaddingValue,
 	} = metadata;
 
 	if (
@@ -61,24 +65,42 @@ export function renderDicomPreviewImage(
 		rescaleSlope,
 		rescaleIntercept,
 		bitsStored,
+		{
+			bigEndian,
+			highBit,
+			hasEmbeddedOverlay,
+		},
 	);
+
+	// DICOM PS3.3 C.7.5.1.1.2: PixelPaddingValue (0028,0120) is stored in raw pixel units prior to rescale.
+	const paddingHu =
+		typeof pixelPaddingValue === "number" && Number.isFinite(pixelPaddingValue)
+			? pixelPaddingValue * rescaleSlope + rescaleIntercept
+			: null;
 
 	let minValue = Number.POSITIVE_INFINITY;
 	let maxValue = Number.NEGATIVE_INFINITY;
 	const sampleStep = Math.max(1, Math.floor((r * c) / 250_000));
 	for (let index = 0; index < r * c; index += sampleStep) {
 		const value = sampleValue(index);
+		if (paddingHu !== null && value === paddingHu) continue;
 		if (value < minValue) minValue = value;
 		if (value > maxValue) maxValue = value;
 	}
+	if (!Number.isFinite(minValue) || !Number.isFinite(maxValue)) {
+		const fallback = paddingHu ?? rescaleIntercept;
+		minValue = fallback;
+		maxValue = fallback;
+	}
 
-	let center = windowCenter ?? (minValue + maxValue) / 2;
-	let window = windowWidth && windowWidth > 1 ? windowWidth : Math.max(1, maxValue - minValue);
+	const hasWindow =
+		windowCenter !== null && windowWidth !== null && windowWidth > 1;
+	let center = hasWindow ? windowCenter : (minValue + maxValue) / 2;
+	let window = hasWindow ? windowWidth : Math.max(1, maxValue - minValue);
 
 	let rendered = buildDicomPreviewRgba(width, height, r, c, invert, sampleValue, center, window);
 	if (
-		windowCenter &&
-		windowWidth &&
+		hasWindow &&
 		maxValue > minValue &&
 		(rendered.grayMax - rendered.grayMin < 24 || rendered.grayMean < 8 || rendered.grayMean > 247)
 	) {
@@ -89,7 +111,7 @@ export function renderDicomPreviewImage(
 	}
 
 	if (scale < 1) warnings.push(`Предпросмотр уменьшен с ${c}x${r} до ${width}x${height}.`);
-	if (!windowCenter || !windowWidth) {
+	if (!hasWindow) {
 		warnings.push("Окно яркости/контраста отсутствовало; предпросмотр использовал min/max окно по выборке.");
 	}
 

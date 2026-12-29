@@ -125,6 +125,7 @@ function createFakeGl2ForPanoramic() {
 		activeTexture: () => {},
 		uniform1i: () => {},
 		uniform1f: () => {},
+		uniform2f: () => {},
 		uniform3f: () => {},
 		uniform4f: () => {},
 		drawArrays: () => {},

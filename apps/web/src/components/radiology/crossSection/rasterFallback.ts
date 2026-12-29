@@ -1,3 +1,4 @@
+import { huToLutIndex } from "../cbctLutMath";
 import type { CbctVoxelVolume, SlabProjectionMode } from "../cbctMprMath";
 import { computeSlabRaySumHU, sampleVoxelTrilinearHU } from "../cbctMprMath";
 import type { CrossSectionAffineBasis } from "./types";
@@ -39,7 +40,7 @@ export function rasterizeCrossSectionSoftware(options: RasterizeOptions): void {
 				if (rawHuData) {
 					rawHuData[huRowIdx + x] = Math.max(-32768, Math.min(32767, Math.round(hu)));
 				}
-				const gray = lut[(Math.round(hu) + 32768) & 0xffff] ?? 0;
+				const gray = lut[huToLutIndex(hu)] ?? 0;
 
 				const idx = rowIdx + (x << 2);
 				pixelData[idx] = gray;
@@ -100,7 +101,7 @@ export function rasterizeCrossSectionSoftware(options: RasterizeOptions): void {
 			if (rawHuData) {
 				rawHuData[huRowIdx + x] = roundedHu;
 			}
-			const gray = lut[(roundedHu + 32768) & 0xffff] ?? 0;
+			const gray = lut[huToLutIndex(roundedHu)] ?? 0;
 
 			const idx = rowIdx + (x << 2);
 			pixelData[idx] = gray;

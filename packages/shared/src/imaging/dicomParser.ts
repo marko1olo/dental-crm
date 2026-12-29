@@ -370,23 +370,26 @@ export function parseDicomDataset(input: Uint8Array | ArrayBuffer): ParsedDicomD
 				break;
 			case "00280101": // Bits Stored
 				if (valBytes.length >= 2) {
-					bitsStored = view.getUint16(valueOffset, isLittleEndian) || bitsStored;
+					const parsed = view.getUint16(valueOffset, isLittleEndian);
+					if (parsed > 0) bitsStored = parsed;
 				} else if (strVal) {
-					bitsStored = parseDicomNumber(strVal) || bitsStored;
+					const parsed = parseDicomNumber(strVal);
+					if (parsed !== null && parsed > 0) bitsStored = parsed;
 				}
 				break;
 			case "00280102": // High Bit
 				if (valBytes.length >= 2) {
-					highBit = view.getUint16(valueOffset, isLittleEndian) || highBit;
+					highBit = view.getUint16(valueOffset, isLittleEndian);
 				} else if (strVal) {
-					highBit = parseDicomNumber(strVal) || highBit;
+					const parsed = parseDicomNumber(strVal);
+					if (parsed !== null && parsed >= 0) highBit = parsed;
 				}
 				break;
 			case "00280103": // Pixel Representation
 				if (valBytes.length >= 2) {
 					pixelRepresentation = view.getUint16(valueOffset, isLittleEndian);
 				} else if (strVal) {
-					pixelRepresentation = parseDicomNumber(strVal) || 0;
+					pixelRepresentation = parseDicomNumber(strVal) ?? 0;
 				}
 				break;
 			case "00281050": // Window Center

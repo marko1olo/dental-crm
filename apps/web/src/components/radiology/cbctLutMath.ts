@@ -423,12 +423,22 @@ export function clearLutCache(): void {
 }
 
 /**
+ * Converts a Hounsfield Unit (HU) or raw 16-bit value into a clamped 16-bit LUT index `[0..65535]`.
+ * Prevents `& 0xffff` modulo wraparound (e.g. `32768 -> 0`, `33000 -> 232` black holes on metal/enamel).
+ */
+export function huToLutIndex(hu: number): number {
+	if (!Number.isFinite(hu)) return hu === Number.POSITIVE_INFINITY ? 65535 : 0;
+	if (hu <= -32768) return 0;
+	if (hu >= 32767) return 65535;
+	return Math.round(hu) + 32768;
+}
+
+/**
  * Applies a precomputed 16-bit LUT to a single Hounsfield Unit (HU) or raw voxel value.
- * Indexing: `(clamp(hu, -32768, 32767) + 32768) & 0xffff`.
+ * Indexing: clamped `[-32768..32767] + 32768 -> [0..65535]` (zero modulo wraparound).
  */
 export function applyLutToHU(lut: Uint8Array, hu: number): number {
-	const idx = (Math.max(-32768, Math.min(32767, Math.round(hu))) + 32768) & 0xffff;
-	return lut[idx] ?? 0;
+	return lut[huToLutIndex(hu)] ?? 0;
 }
 
 /**
@@ -452,8 +462,7 @@ export function huToGrayscale(
 	gamma = 1.0,
 ): number {
 	const lut = get16BitLut(windowWidth, windowLevel, invert, gamma);
-	const idx = (Math.max(-32768, Math.min(32767, Math.round(hu))) + 32768) & 0xffff;
-	return lut[idx] ?? 0;
+	return lut[huToLutIndex(hu)] ?? 0;
 }
 
 // ─── 3. DOCTOR CBCT DEFAULT SETTINGS PERSISTENCE ────────────────────────────

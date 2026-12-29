@@ -4,7 +4,7 @@
  * Standards: DICOM Part 3 PS 3.3, Planmeca Romexis 6.x. Mandate 8b (< 800 lines).
  */
 
-import { applyInvertedDarkAirRamp } from "../cbctLutMath";
+import { applyInvertedDarkAirRamp, huToLutIndex } from "../cbctLutMath";
 import type { CbctVoxelVolume } from "../cbctMprMath";
 import type { DentalArchCurve, PanoramicReconstructionResult } from "../dentalCurveEngine";
 import type { TunerParams } from "./cbctTunerTypes";
@@ -139,7 +139,7 @@ export function renderAxialSliceToCanvas(
 		let p = 0;
 		for (let i = 0; i < sliceVoxelCount; i++) {
 			const hu = voxels[baseIdx + i] ?? 0;
-			const gray = lut[(hu + 32768) & 0xffff] ?? 0;
+			const gray = lut[huToLutIndex(hu)] ?? 0;
 			rgba[p] = gray;
 			rgba[p + 1] = gray;
 			rgba[p + 2] = gray;
@@ -179,7 +179,7 @@ export function renderAxialSliceToCanvas(
 				finalHU = Math.min(3071, Math.round(sum / Math.sqrt(numSteps)));
 			}
 
-			const gray = lut[(finalHU + 32768) & 0xffff] ?? 0;
+			const gray = lut[huToLutIndex(finalHU)] ?? 0;
 			rgba[p] = gray;
 			rgba[p + 1] = gray;
 			rgba[p + 2] = gray;

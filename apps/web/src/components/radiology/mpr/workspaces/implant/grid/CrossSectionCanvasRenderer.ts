@@ -7,7 +7,7 @@ import type { CrossSectionSliceData } from "../../../../dentalCurveEngine";
 import type { ClinicalImplantSpec, ClinicalImplantPose } from "../implantCatalog";
 import { calculateImplantCrossSectionGeometry } from "../implantCatalog";
 import type { RidgeMorphometryResult } from "../../../../cbctRidgeCaliperMath";
-import { get16BitLut } from "../../../../cbctLutMath";
+import { get16BitLut, huToLutIndex } from "../../../../cbctLutMath";
 
 export interface CrossSectionRenderOptions {
 	slice: CrossSectionSliceData;
@@ -40,7 +40,7 @@ export function renderCrossSectionToCanvas(canvas: HTMLCanvasElement, opts: Cros
 	if (slice.rawHuData && slice.rawHuData.length === width * height) {
 		for (let i = 0; i < slice.rawHuData.length; i++) {
 			const hu = slice.rawHuData[i] ?? -1000;
-			const g = lut[(hu + 32768) & 0xffff] ?? 0;
+			const g = lut[huToLutIndex(hu)] ?? 0;
 			const idx = i * 4;
 			imgData.data[idx] = g; imgData.data[idx + 1] = g; imgData.data[idx + 2] = g; imgData.data[idx + 3] = 255;
 		}

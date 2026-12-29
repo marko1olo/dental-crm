@@ -256,6 +256,35 @@ export interface PanoramicVerticalCoverage {
 }
 
 /**
+ * Resolves isotropic panoramic output pixel dimensions matching CPU and WebGL2 engines.
+ * Keeps floor at 100 px (not 500 px) so narrow FOV arcs (e.g. 40–60 mm) are never stretched horizontally.
+ */
+export function resolvePanoramicOutputDimensions(params: {
+	readonly arcLengthMm: number;
+	readonly heightMm: number;
+	readonly pixelSpacingMm: number;
+	readonly widthPx?: number | undefined;
+	readonly heightPx?: number | undefined;
+}): { readonly widthPx: number; readonly heightPx: number } {
+	const safeSpacing =
+		Number.isFinite(params.pixelSpacingMm) && params.pixelSpacingMm > 0
+			? params.pixelSpacingMm
+			: 0.25;
+	const safeArc =
+		Number.isFinite(params.arcLengthMm) && params.arcLengthMm > 0
+			? params.arcLengthMm
+			: 100.0;
+	const safeHeight =
+		Number.isFinite(params.heightMm) && params.heightMm > 0
+			? params.heightMm
+			: 55.0;
+	return {
+		widthPx: params.widthPx ?? Math.max(100, Math.round(safeArc / safeSpacing)),
+		heightPx: params.heightPx ?? Math.max(100, Math.round(safeHeight / safeSpacing)),
+	};
+}
+
+/**
  * Resolves physical Z bounds, vertical coverage height, and clamped center Z
  * for a dual-arch panoramic reconstruction so upper maxillary root apices and
  * sinus floors are not clipped when the arch curve sits on the mandible plane.

@@ -7,12 +7,19 @@
 
 import fs from "node:fs/promises";
 import path from "node:path";
+import {
+	createDicomOverlayPlaneTracker,
+	decodeStoredSampleValue,
+	isDicomOverlayGroup,
+	resolveEffectiveBitsMask,
+} from "@dental/shared";
 import dicomParser from "dicom-parser";
 import { and, eq } from "drizzle-orm";
 import sharp from "sharp";
 import { withTenantWriteCtx } from "../../db/rls.js";
 import * as schema from "../../db/schema.js";
 import { createApiLogger } from "../../observability/index.js";
+import { readDicomPixelPaddingValue } from "../../routes/imaging/dicomParsing.js";
 import {
 	getPacsTenantStorageDir,
 	toNormalizedRelativePacsStoragePath,
@@ -43,7 +50,15 @@ export function enqueuePreviewGenerationTask(
 	return next;
 }
 
-function renderDicomGrayscaleToRaw8Bit(
+function parseOptionalFirstDs(raw: string | undefined): number | null {
+	if (!raw) return null;
+	const first = raw.split("\\")[0]?.trim();
+	if (!first) return null;
+	const parsed = Number.parseFloat(first);
+	return Number.isFinite(parsed) ? parsed : null;
+}
+
+export function renderDicomGrayscaleToRaw8Bit(
 	buffer: Buffer,
 ): { readonly width: number; readonly height: number; readonly pixels: Buffer } | null {
 	try {
@@ -57,22 +72,97 @@ function renderDicomGrayscaleToRaw8Bit(
 		if (!pixelElement || pixelElement.encapsulatedPixelData) {
 			return null;
 		}
+		const transferSyntaxUid = dataSet.string("x00020010")?.replace(/\0/g, "").trim() ?? "";
+		const bigEndian = transferSyntaxUid === "1.2.840.10008.1.2.2";
 		const bitsAllocated = dataSet.uint16("x00280100") ?? 16;
+		if (bitsAllocated !== 8 && bitsAllocated !== 16) {
+			return null;
+		}
+		const rawBitsStored = dataSet.uint16("x00280101");
+		const bitsStored =
+			rawBitsStored !== undefined && rawBitsStored > 0 && rawBitsStored <= bitsAllocated
+				? rawBitsStored
+				: bitsAllocated;
+		const highBit = dataSet.uint16("x00280102");
 		const pixelRep = dataSet.uint16("x00280103") ?? 0;
+		const isSigned = pixelRep === 1;
 		const photometric = dataSet.string("x00280004") ?? "MONOCHROME2";
 		const invert = photometric.trim().toUpperCase() === "MONOCHROME1";
 		const samplesPerPixel = dataSet.uint16("x00280002") ?? 1;
 		if (samplesPerPixel !== 1) return null;
 
+		const parsedSlope = parseOptionalFirstDs(dataSet.string("x00281053"));
+		const rescaleSlope = parsedSlope !== null && parsedSlope > 0 ? parsedSlope : 1;
+		const rescaleIntercept = parseOptionalFirstDs(dataSet.string("x00281052")) ?? 0;
+		const windowCenter = parseOptionalFirstDs(dataSet.string("x00281050"));
+		const windowWidth = parseOptionalFirstDs(dataSet.string("x00281051"));
+
+		const paddingEl = dataSet.elements.x00280120;
+		const pixelPaddingValue =
+			paddingEl && paddingEl.length >= 2 && paddingEl.dataOffset + paddingEl.length <= buffer.length
+				? readDicomPixelPaddingValue(
+						buffer.subarray(paddingEl.dataOffset, paddingEl.dataOffset + paddingEl.length),
+						pixelRep,
+						bigEndian,
+					)
+				: null;
+
+		const overlayTracker = createDicomOverlayPlaneTracker();
+		for (const tagKey of Object.keys(dataSet.elements)) {
+			if (tagKey.length !== 9 || !tagKey.startsWith("x60")) continue;
+			const group = Number.parseInt(tagKey.slice(1, 5), 16);
+			if (!isDicomOverlayGroup(group)) continue;
+			const element = Number.parseInt(tagKey.slice(5, 9), 16);
+			if (element === 0x0100 || element === 0x0102) {
+				overlayTracker.recordTagValue(
+					group,
+					element,
+					dataSet.uint16(tagKey),
+					false,
+					bitsAllocated,
+				);
+			} else if (element === 0x3000) {
+				const el = dataSet.elements[tagKey];
+				overlayTracker.recordTagValue(
+					group,
+					element,
+					null,
+					Boolean(el && el.length > 0),
+					bitsAllocated,
+				);
+			}
+		}
+		const hasEmbeddedOverlay = overlayTracker.hasEmbeddedOverlay(
+			bitsStored,
+			bitsAllocated,
+		);
+		const maskParams = resolveEffectiveBitsMask(
+			bitsStored,
+			isSigned,
+			hasEmbeddedOverlay,
+			bitsAllocated,
+			highBit,
+		);
+
 		const totalPixels = rows * cols;
 		const byteStart = pixelElement.dataOffset;
-		const bytesPerSample = bitsAllocated <= 8 ? 1 : 2;
+		const bytesPerSample = bitsAllocated === 8 ? 1 : 2;
 		if (byteStart + totalPixels * bytesPerSample > buffer.length) {
 			return null;
 		}
 
 		const out = Buffer.allocUnsafe(totalPixels);
-		if (bytesPerSample === 1) {
+		const hasWindow =
+			windowCenter !== null && windowWidth !== null && windowWidth > 1;
+		if (
+			bytesPerSample === 1 &&
+			!hasWindow &&
+			!isSigned &&
+			bitsStored === 8 &&
+			rescaleSlope === 1 &&
+			rescaleIntercept === 0 &&
+			pixelPaddingValue === null
+		) {
 			for (let i = 0; i < totalPixels; i += 1) {
 				const v = buffer[byteStart + i] ?? 0;
 				out[i] = invert ? 255 - v : v;
@@ -80,26 +170,78 @@ function renderDicomGrayscaleToRaw8Bit(
 			return { width: cols, height: rows, pixels: out };
 		}
 
-		// 16-bit window/level auto-stretch
+		const readRaw = (index: number): number => {
+			const off = byteStart + index * bytesPerSample;
+			const uval =
+				bytesPerSample === 2
+					? bigEndian
+						? buffer.readUInt16BE(off)
+						: buffer.readUInt16LE(off)
+					: buffer.readUInt8(off);
+			return decodeStoredSampleValue(uval, maskParams, isSigned);
+		};
+
 		let minVal = Number.POSITIVE_INFINITY;
 		let maxVal = Number.NEGATIVE_INFINITY;
 		for (let i = 0; i < totalPixels; i += 1) {
-			const off = byteStart + i * 2;
-			const raw =
-				pixelRep === 1 ? buffer.readInt16LE(off) : buffer.readUInt16LE(off);
-			if (raw < minVal) minVal = raw;
-			if (raw > maxVal) maxVal = raw;
+			const raw = readRaw(i);
+			if (pixelPaddingValue !== null && raw === pixelPaddingValue) continue;
+			const hu = raw * rescaleSlope + rescaleIntercept;
+			if (hu < minVal) minVal = hu;
+			if (hu > maxVal) maxVal = hu;
 		}
-		const span = Math.max(1, maxVal - minVal);
-		for (let i = 0; i < totalPixels; i += 1) {
-			const off = byteStart + i * 2;
-			const raw =
-				pixelRep === 1 ? buffer.readInt16LE(off) : buffer.readUInt16LE(off);
-			const norm = Math.max(
-				0,
-				Math.min(255, Math.round(((raw - minVal) * 255) / span)),
-			);
-			out[i] = invert ? 255 - norm : norm;
+		if (!Number.isFinite(minVal) || !Number.isFinite(maxVal)) {
+			const fallback =
+				(pixelPaddingValue ?? 0) * rescaleSlope + rescaleIntercept;
+			minVal = fallback;
+			maxVal = fallback;
+		}
+
+		const renderWithBounds = (
+			lower: number,
+			upper: number,
+		): { grayMin: number; grayMax: number; grayMean: number } => {
+			const span = Math.max(1, upper - lower);
+			let grayMin = 255;
+			let grayMax = 0;
+			let graySum = 0;
+			let counted = 0;
+			for (let i = 0; i < totalPixels; i += 1) {
+				const raw = readRaw(i);
+				if (pixelPaddingValue !== null && raw === pixelPaddingValue) {
+					out[i] = invert ? 255 : 0;
+					continue;
+				}
+				const hu = raw * rescaleSlope + rescaleIntercept;
+				const norm = Math.max(
+					0,
+					Math.min(255, Math.round(((hu - lower) * 255) / span)),
+				);
+				const gray = invert ? 255 - norm : norm;
+				out[i] = gray;
+				if (gray < grayMin) grayMin = gray;
+				if (gray > grayMax) grayMax = gray;
+				graySum += gray;
+				counted += 1;
+			}
+			return {
+				grayMin: counted > 0 ? grayMin : 0,
+				grayMax: counted > 0 ? grayMax : 0,
+				grayMean: counted > 0 ? graySum / counted : 0,
+			};
+		};
+
+		const initialLower = hasWindow ? windowCenter - windowWidth / 2 : minVal;
+		const initialUpper = hasWindow ? windowCenter + windowWidth / 2 : maxVal;
+		const stats = renderWithBounds(initialLower, initialUpper);
+		if (
+			hasWindow &&
+			maxVal > minVal &&
+			(stats.grayMax - stats.grayMin < 24 ||
+				stats.grayMean < 8 ||
+				stats.grayMean > 247)
+		) {
+			renderWithBounds(minVal, maxVal);
 		}
 		return { width: cols, height: rows, pixels: out };
 	} catch (err: unknown) {

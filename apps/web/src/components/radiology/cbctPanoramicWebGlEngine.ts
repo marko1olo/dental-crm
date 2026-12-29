@@ -40,6 +40,7 @@ import {
 import {
 	calculateToothMarkersOnPano,
 	resolveOcclusalCenterZ,
+	resolvePanoramicOutputDimensions,
 	resolvePanoramicVerticalCoverage,
 } from "./cbctPanoramicGeometry";
 
@@ -232,10 +233,15 @@ export class WebGl2PanoramicEngine {
 		} = options;
 
 		const effectiveThickness = options.focalTroughThicknessMm ?? archCurve?.focalTroughThicknessMm ?? 1.0;
-		// Isometric CPR resolution: 1 mm along arc = 1 mm along Z
+		// Isometric CPR resolution: 1 mm along arc = 1 mm along Z (floor matches CPU engine: 100 px)
 		const pixelSpacing = volume?.spacingMm?.x || 0.25;
-		const outW = widthPx ?? Math.max(500, Math.round(archCurve.totalArcLengthMm / pixelSpacing));
-		const outH = heightPx ?? Math.max(200, Math.round(heightMm / pixelSpacing));
+		const { widthPx: outW, heightPx: outH } = resolvePanoramicOutputDimensions({
+			arcLengthMm: archCurve.totalArcLengthMm,
+			heightMm,
+			pixelSpacingMm: pixelSpacing,
+			widthPx,
+			heightPx,
+		});
 
 		const preferredCenterZ = resolveOcclusalCenterZ(volume, archCurve, userCenterZMm);
 		const isClinicalRadiograph =
