@@ -29,7 +29,8 @@ export type PersistedCbctStudioTab =
 	| "implant"
 	| "tmj"
 	| "endo"
-	| "trg";
+	| "trg"
+	| "compare";
 
 export interface PersistedCbctViewerState {
 	readonly panoProjectionMode: string;
@@ -101,6 +102,7 @@ const studioTabSchema = z.enum([
 	"tmj",
 	"endo",
 	"trg",
+	"compare",
 ]);
 
 const matrix4x4Schema = z.tuple([

@@ -10,6 +10,7 @@ import {
 } from "../workspaces";
 import { CbctVolume3DViewport } from "../CbctVolume3DViewport";
 import { CbctTrgFromCtWorkspace } from "../trg/CbctTrgFromCtWorkspace";
+import { CbctCompareWorkspace } from "../compare";
 import { CbctViewportOrientationLabels } from "../../CbctViewportHud";
 import type { CbctViewportType, MprPlane } from "../../cbctMprMath";
 import type { WorkspaceCommonProps } from "../workspaces/workspaceTypes";
@@ -285,6 +286,19 @@ export const CbctMprGridWorkspaceRenderer: React.FC<CbctMprViewportsGridProps> =
 				windowWidth={windowWidth}
 				windowLevel={windowLevel}
 				patientDisplayName={patientDisplayName}
+			/>
+		);
+	}
+	if (studioMode === "compare") {
+		return (
+			<CbctCompareWorkspace
+				beforeVolume={volume}
+				patientId={props.patientId ?? null}
+				patientDisplayName={patientDisplayName}
+				currentStudyId={props.studyId ?? volume?.id ?? null}
+				windowWidth={windowWidth}
+				windowLevel={windowLevel}
+				onSelectSecondStudy={props.onSelectSecondStudy}
 			/>
 		);
 	}

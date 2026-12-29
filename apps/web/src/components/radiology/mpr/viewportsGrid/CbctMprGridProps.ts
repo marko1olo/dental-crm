@@ -28,6 +28,8 @@ export interface CbctMprViewportsGridProps {
 	readonly mobileActiveTab: string;
 	readonly patientDisplayName?: string | undefined;
 	readonly patientId?: string | undefined;
+	readonly studyId?: string | undefined;
+	readonly onSelectSecondStudy?: ((payload: import("../compare/CbctSecondStudyModal.js").SelectedSecondStudyPayload) => void) | undefined;
 	readonly onSelectMobileTab?: ((tab: "axial" | "coronal" | "sagittal" | "panoramic" | "endo" | "planner" | "volume3d" | "trg") => void) | undefined;
 	readonly onToggleSidebar?: (() => void) | undefined;
 	readonly hoveredViewport?: CbctViewportType | null | undefined;

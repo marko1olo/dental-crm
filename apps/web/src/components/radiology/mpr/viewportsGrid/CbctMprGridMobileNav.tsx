@@ -7,7 +7,7 @@ import { DenteButton } from "../../../ui";
 import type { StudioMode } from "../cbctStudioTypes";
 
 export type CbctMobileNavTab = "axial" | "coronal" | "sagittal" | "panoramic" | "endo" | "planner" | "volume3d" | "trg";
-export type CbctMobileNavDisplayTabId = CbctMobileNavTab | "tmj";
+export type CbctMobileNavDisplayTabId = CbctMobileNavTab | "tmj" | "compare";
 
 export interface CbctMprGridMobileNavProps {
 	readonly mobileActiveTab: string;
@@ -58,11 +58,16 @@ export const CbctMprGridMobileNav: React.FC<CbctMprGridMobileNavProps> = ({
 		{ id: "endo", label: "Эндо", fullLabel: "Эндодонтия" },
 		{ id: "tmj", label: "ВНЧС", fullLabel: "ВНЧС — суставы" },
 		{ id: "trg", label: "ТРГ", fullLabel: "ТРГ из КТ" },
+		{ id: "compare", label: "Сравнение", fullLabel: "Сравнение двух КТ" },
 	];
 
 	const handleTabClick = (id: CbctMobileNavDisplayTabId) => {
 		if (id === "tmj") {
 			onSelectStudioMode?.("tmj");
+			return;
+		}
+		if (id === "compare") {
+			onSelectStudioMode?.("compare");
 			return;
 		}
 		onSelectMobileTab?.(id);
@@ -76,7 +81,7 @@ export const CbctMprGridMobileNav: React.FC<CbctMprGridMobileNavProps> = ({
 				className="grid grid-cols-4 gap-1 p-1 bg-[var(--paper-soft)] rounded-xl border border-[var(--line)] min-w-0 w-full"
 			>
 				{primaryTabs.map((t) => {
-					const isActive = studioMode !== "tmj" && mobileActiveTab === t.id;
+					const isActive = studioMode !== "tmj" && studioMode !== "compare" && mobileActiveTab === t.id;
 					return (
 						<DenteButton
 							key={t.id}
@@ -109,7 +114,12 @@ export const CbctMprGridMobileNav: React.FC<CbctMprGridMobileNavProps> = ({
 					className="flex items-center gap-1 p-1 bg-[var(--paper-soft)] rounded-xl border border-[var(--line)] z-20 min-w-0 w-full overflow-x-auto no-scrollbar"
 				>
 					{secondaryTabs.map((t) => {
-						const isActive = t.id === "tmj" ? studioMode === "tmj" || mobileActiveTab === "tmj" : studioMode !== "tmj" && mobileActiveTab === t.id;
+						const isActive =
+							t.id === "tmj"
+								? studioMode === "tmj" || mobileActiveTab === "tmj"
+								: t.id === "compare"
+									? studioMode === "compare"
+									: studioMode !== "tmj" && studioMode !== "compare" && mobileActiveTab === t.id;
 						return (
 							<DenteButton
 								key={t.id}

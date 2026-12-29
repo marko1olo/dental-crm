@@ -3,6 +3,7 @@
  */
 
 import React from "react";
+import { GitCompareArrows } from "lucide-react";
 import type { CbctVoxelVolume } from "../../cbctMprMath";
 import { DenteButton } from "../../../ui";
 import { evaluateCbctFov, formatSmallFovSummaryBanner } from "../cbctFovAwareness";
@@ -59,6 +60,9 @@ export const CbctHeaderModeTabs: React.FC<CbctHeaderModeTabsProps> = ({
 						data-testid={tab.modeTestId}
 						title={fovHint ? `${tab.label}: ${tab.description} · ${fovHint}` : `${tab.label}: ${tab.description}`}
 					>
+						{tab.studioMode === "compare" && (
+							<GitCompareArrows className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
+						)}
 						<span>{tab.shortLabel}</span>
 						{showTrgDot && (
 							<span

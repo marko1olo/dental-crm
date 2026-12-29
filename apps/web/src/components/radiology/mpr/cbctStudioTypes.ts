@@ -2,11 +2,11 @@ import type { Point3D, ViewportTransform, CbctViewportType } from "../cbctMprMat
 import { DEFAULT_VIEWPORT_TRANSFORM } from "../cbctMprMath";
 import type { RadiologyStudy } from "../types";
 
-export type StudioMode = "diagnostic" | "panoramic" | "volume3d" | "implant" | "tmj" | "endo" | "trg";
+export type StudioMode = "diagnostic" | "panoramic" | "volume3d" | "implant" | "tmj" | "endo" | "trg" | "compare";
 export type ViewLayoutMode = "mpr_3_view" | "quad_view" | "layout_1_plus_3" | "axial_primary" | "pano_cross";
 export type CbctInspectorTab = "plan" | "measurements" | "links" | "data";
 
-export type CbctWorkspaceTabId = "diagnostic" | "panoramic" | "endo" | "implant" | "volume3d" | "tmj" | "trg";
+export type CbctWorkspaceTabId = "diagnostic" | "panoramic" | "endo" | "implant" | "volume3d" | "tmj" | "trg" | "compare";
 
 export interface CbctWorkspaceTabDefinition {
 	readonly id: CbctWorkspaceTabId;
@@ -95,6 +95,17 @@ export const CBCT_WORKSPACE_TABS: readonly CbctWorkspaceTabDefinition[] = [
 		description: "ТРГ из КТ: боковые проекции справа и слева, прямая проекция с линейкой 10 мм",
 		testId: "cbct-nav-tab-trg",
 		modeTestId: "cbct-mode-trg-btn",
+		activeColorClass: "text-[var(--primary)]",
+		activeBorderClass: "bg-[var(--paper)] text-[var(--primary)] border-[var(--line)] shadow-xs",
+	},
+	{
+		id: "compare",
+		studioMode: "compare",
+		label: "Сравнение",
+		shortLabel: "Сравнение",
+		description: "Сравнение двух КТ «до» и «после»: совмещение по костям, сдвиг костей и зубов",
+		testId: "cbct-nav-tab-compare",
+		modeTestId: "cbct-mode-compare-btn",
 		activeColorClass: "text-[var(--primary)]",
 		activeBorderClass: "bg-[var(--paper)] text-[var(--primary)] border-[var(--line)] shadow-xs",
 	},
