@@ -15,9 +15,10 @@ export function collectWorkflowEstimateItems(input: ClinicalVisitCompletionInput
 			const price = parseRubAmount(p.unitPriceRub ?? p.price ?? 0) ?? 0;
 			const qty = Number(p.quantity) > 0 ? Number(p.quantity) : 1;
 			if (Number.isFinite(price) && price >= 0) {
+				const trimmedCode = p.code?.trim();
 				planItems.push({
 					id: p.id || `plan-item-${planItems.length + 1}`,
-					code: p.code || "A16.07.002",
+					...(trimmedCode ? { code: trimmedCode } : {}),
 					name: p.title || p.name || "Стоматологическая услуга",
 					quantity: qty,
 					priceRub: price,

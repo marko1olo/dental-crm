@@ -72,8 +72,8 @@ export class TelegramInteractiveTriageService {
 	/**
 	 * Главное меню интерактивного триажа симптомов.
 	 */
-	static getRootTriageScreen(): TriageScreenResult {
-		return presentRootTriageScreen();
+	static getRootTriageScreen(clinicName?: string | null): TriageScreenResult {
+		return presentRootTriageScreen(clinicName);
 	}
 
 	/**
@@ -100,15 +100,15 @@ export class TelegramInteractiveTriageService {
 	/**
 	 * Ветка: Эстетика улыбки (виниры, элайнеры, отбеливание).
 	 */
-	static getAestheticScreen(subStep?: string): TriageScreenResult {
-		return presentAestheticScreen(subStep);
+	static getAestheticScreen(subStep?: string, clinicName?: string | null): TriageScreenResult {
+		return presentAestheticScreen(subStep, clinicName);
 	}
 
 	/**
 	 * Ветка: Подготовка ребенка к приёму.
 	 */
-	static getKidsScreen(): TriageScreenResult {
-		return presentKidsScreen();
+	static getKidsScreen(clinicName?: string | null): TriageScreenResult {
+		return presentKidsScreen(clinicName);
 	}
 
 	// ========================================================================
@@ -118,8 +118,8 @@ export class TelegramInteractiveTriageService {
 	/**
 	 * Главный экран калькулятора.
 	 */
-	static getCalculatorRootScreen(): TriageScreenResult {
-		return presentCalculatorRootScreen();
+	static getCalculatorRootScreen(clinicName?: string | null): TriageScreenResult {
+		return presentCalculatorRootScreen(clinicName);
 	}
 
 	/**
@@ -269,6 +269,7 @@ export class TelegramInteractiveTriageService {
 		chatFingerprint: string,
 		organizationId: string,
 		botConfigId?: string | null,
+		clinicName?: string | null,
 	): TriageScreenResult {
 		updateTelegramDialogSession(
 			chatFingerprint,
@@ -283,7 +284,7 @@ export class TelegramInteractiveTriageService {
 			botConfigId,
 		);
 
-		return this.getRootTriageScreen();
+		return this.getRootTriageScreen(clinicName);
 	}
 
 	// ========================================================================
@@ -391,7 +392,7 @@ export class TelegramInteractiveTriageService {
 		return {
 			ok: true,
 			savedPath: savedLocalPath,
-			responseScreen: presentPhotoIntakeSuccessScreen(),
+			responseScreen: presentPhotoIntakeSuccessScreen(params.clinicName),
 		};
 	}
 
@@ -415,6 +416,7 @@ export class TelegramInteractiveTriageService {
 			botToken,
 			organizationId,
 			clinicId,
+			clinicName,
 			botConfigId,
 		} = params;
 
@@ -422,7 +424,7 @@ export class TelegramInteractiveTriageService {
 
 		// 1. Корневое меню триажа
 		if (callbackData === "triage:root") {
-			targetScreen = this.getRootTriageScreen();
+			targetScreen = this.getRootTriageScreen(clinicName);
 		}
 		// 2. Ветка острой боли
 		else if (callbackData === "triage:emergency") {
@@ -446,21 +448,21 @@ export class TelegramInteractiveTriageService {
 		}
 		// 5. Ветка эстетики
 		else if (callbackData === "triage:aesthetic") {
-			targetScreen = this.getAestheticScreen();
+			targetScreen = this.getAestheticScreen(undefined, clinicName);
 		} else if (callbackData === "triage:aest_color") {
-			targetScreen = this.getAestheticScreen("color");
+			targetScreen = this.getAestheticScreen("color", clinicName);
 		} else if (callbackData === "triage:aest_veneers") {
-			targetScreen = this.getAestheticScreen("veneers");
+			targetScreen = this.getAestheticScreen("veneers", clinicName);
 		} else if (callbackData === "triage:aest_ortho") {
-			targetScreen = this.getAestheticScreen("ortho");
+			targetScreen = this.getAestheticScreen("ortho", clinicName);
 		}
 		// 6. Ветка детского приёма
 		else if (callbackData === "triage:kids") {
-			targetScreen = this.getKidsScreen();
+			targetScreen = this.getKidsScreen(clinicName);
 		}
 		// 7. Калькулятор: главное меню
 		else if (callbackData === "triage:calc:root") {
-			targetScreen = this.getCalculatorRootScreen();
+			targetScreen = this.getCalculatorRootScreen(clinicName);
 		}
 		// 8. Калькулятор имплантации
 		else if (callbackData === "triage:calc:cat:implant") {
@@ -503,7 +505,7 @@ export class TelegramInteractiveTriageService {
 				reason: "Нажата кнопка «Позвать администратора» в интерактивном опроснике",
 			});
 		} else if (callbackData === "triage:return_to_bot") {
-			targetScreen = this.returnToBotMode(chatFingerprint, organizationId, botConfigId);
+			targetScreen = this.returnToBotMode(chatFingerprint, organizationId, botConfigId, clinicName);
 		}
 
 		if (!targetScreen) {

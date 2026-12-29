@@ -63,7 +63,7 @@ export function useVisitServiceItemActions({
 		if (readOnly) return;
 		const newItem: VisitBillingServiceItem = {
 			id: `serv-${Date.now()}`,
-			code804n: "A16.07.002",
+			code804n: "",
 			title: "Стоматологический приём и лечение",
 			quantity: 1,
 			unitPriceRub: 1500,

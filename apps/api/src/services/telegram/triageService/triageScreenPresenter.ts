@@ -5,6 +5,7 @@
  * Formats Telegram messages and integrates inline keyboard layouts.
  */
 
+import { escapeHtml } from "@dental/shared";
 import {
 	findCrownPreset,
 	findImplantPreset,
@@ -39,12 +40,17 @@ import {
 } from "./triageKeyboardBuilder.js";
 import type { TriageScreenResult } from "./types.js";
 
+function formatClinicNameSuffix(clinicName?: string | null): string {
+	const safe = escapeHtml(typeof clinicName === "string" ? clinicName.trim() : "");
+	return safe ? ` клиники «${safe}»` : "";
+}
+
 /**
  * Главное меню интерактивного триажа симптомов.
  */
-export function presentRootTriageScreen(): TriageScreenResult {
+export function presentRootTriageScreen(clinicName?: string | null): TriageScreenResult {
 	const text = [
-		"🩺 <b>Клинический экспресс-опросник DENTE</b>",
+		`🩺 <b>Клинический экспресс-опросник${formatClinicNameSuffix(clinicName)}</b>`,
 		"",
 		"Выберите, что вас беспокоит — подскажем, как помочь себе до приёма, сориентируем по цене и поможем записаться к врачу:",
 	].join("\n");
@@ -187,7 +193,10 @@ export function presentGumsScreen(): TriageScreenResult {
 /**
  * Ветка: Эстетика улыбки (виниры, элайнеры, отбеливание).
  */
-export function presentAestheticScreen(subStep?: string): TriageScreenResult {
+export function presentAestheticScreen(
+	subStep?: string,
+	clinicName?: string | null,
+): TriageScreenResult {
 	if (subStep === "color") {
 		return {
 			text: [
@@ -237,7 +246,7 @@ export function presentAestheticScreen(subStep?: string): TriageScreenResult {
 	}
 
 	const text = [
-		"✨ <b>Эстетическая стоматология DENTE</b>",
+		`✨ <b>Эстетическая стоматология${formatClinicNameSuffix(clinicName)}</b>`,
 		"",
 		"Что вы хотите улучшить в своей улыбке?",
 	].join("\n");
@@ -251,11 +260,11 @@ export function presentAestheticScreen(subStep?: string): TriageScreenResult {
 /**
  * Ветка: Подготовка ребенка к приёму.
  */
-export function presentKidsScreen(): TriageScreenResult {
+export function presentKidsScreen(clinicName?: string | null): TriageScreenResult {
 	const text = [
 		"👶 <b>Бесконфликтная подготовка ребенка к визиту</b>",
 		"",
-		"<b>Золотые правила детских стоматологов DENTE:</b>",
+		`<b>Рекомендации детских стоматологов${formatClinicNameSuffix(clinicName)}:</b>`,
 		"1. 🚫 <b>Запретные фразы:</b> Не говорите ребенку «Не бойся!», «Там не больно», «Укола не будет». Детский мозг фокусируется именно на слове «БОЛЬ» и начинает тревожиться.",
 		"2. 🎮 <b>Игровая подача:</b> Скажите: «Мы идем познакомиться с доктором, он покажет волшебное кресло-космолет и посчитает твои зубки».",
 		"3. ⏰ <b>Время визита:</b> Записывайтесь на утренние часы, когда ребенок выспался и не утомлен после детского сада/школы.",
@@ -271,9 +280,9 @@ export function presentKidsScreen(): TriageScreenResult {
 /**
  * Главный экран калькулятора.
  */
-export function presentCalculatorRootScreen(): TriageScreenResult {
+export function presentCalculatorRootScreen(clinicName?: string | null): TriageScreenResult {
 	const text = [
-		"🧮 <b>Калькулятор стоимости лечения DENTE</b>",
+		`🧮 <b>Калькулятор стоимости лечения${formatClinicNameSuffix(clinicName)}</b>`,
 		"",
 		"Посмотрите ориентировочную стоимость лечения без скрытых доплат:",
 		"Выберите интересующее направление:",
@@ -465,11 +474,13 @@ export function presentHumanTakeoverScreen(): TriageScreenResult {
 /**
  * Экран подтверждения приёма фотографии.
  */
-export function presentPhotoIntakeSuccessScreen(): TriageScreenResult {
+export function presentPhotoIntakeSuccessScreen(clinicName?: string | null): TriageScreenResult {
+	const safeClinic = escapeHtml(typeof clinicName === "string" ? clinicName.trim() : "");
+	const clinicLabel = safeClinic ? `клиники «${safeClinic}»` : "клиники";
 	const text = [
 		"📸 <b>Фотография получена</b>",
 		"",
-		"Снимок сохранён в защищённой базе клиники DENTE (по 152-ФЗ / 323-ФЗ, без общего доступа).",
+		`Снимок сохранён в защищённой базе ${clinicLabel} (по 152-ФЗ / 323-ФЗ, без общего доступа).`,
 		"Врач посмотрит его перед приёмом.",
 		"",
 		"Хотите записаться на консультацию или рассчитать предварительный бюджет лечения?",

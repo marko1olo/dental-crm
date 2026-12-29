@@ -70,7 +70,8 @@ describe("TelegramInteractiveTriageService & Clinical Triage Engine Suite", () =
 		it("provides root triage screen with all 5 clinical branches and calculator", () => {
 			const screen = TelegramInteractiveTriageService.getRootTriageScreen();
 
-			assert.ok(screen.text.includes("Клинический экспресс-опросник DENTE"));
+			assert.ok(screen.text.includes("Клинический экспресс-опросник"));
+			assert.doesNotMatch(screen.text, /\bDENTE\b/i);
 			const buttons = screen.replyMarkup.inline_keyboard.flat();
 
 			const emergencyBtn = buttons.find((b) => b.callback_data === "triage:emergency");
@@ -201,7 +202,8 @@ describe("TelegramInteractiveTriageService & Clinical Triage Engine Suite", () =
 	describe("2. Treatment Cost Estimator Catalog & Budget Calculation", () => {
 		it("provides root calculator screen with all dental categories", () => {
 			const screen = TelegramInteractiveTriageService.getCalculatorRootScreen();
-			assert.ok(screen.text.includes("Калькулятор стоимости лечения DENTE"));
+			assert.ok(screen.text.includes("Калькулятор стоимости лечения"));
+			assert.doesNotMatch(screen.text, /\bDENTE\b/i);
 
 			const buttons = screen.replyMarkup.inline_keyboard.flat();
 			assert.ok(buttons.some((b) => b.callback_data === "triage:calc:cat:implant"));
@@ -329,7 +331,8 @@ describe("TelegramInteractiveTriageService & Clinical Triage Engine Suite", () =
 		it("returns cleanly to bot mode upon user request", () => {
 			const returnScreen = TelegramInteractiveTriageService.returnToBotMode(chatHash, orgId);
 
-			assert.ok(returnScreen.text.includes("Клинический экспресс-опросник DENTE"));
+			assert.ok(returnScreen.text.includes("Клинический экспресс-опросник"));
+			assert.doesNotMatch(returnScreen.text, /\bDENTE\b/i);
 			assert.strictEqual(
 				TelegramInteractiveTriageService.isChatInHumanMode(chatHash, orgId),
 				false,
@@ -374,10 +377,12 @@ describe("TelegramInteractiveTriageService & Clinical Triage Engine Suite", () =
 				messageId: 999,
 				botToken: "fake_token_123",
 				organizationId: orgId,
+				clinicName: "Северный Свет",
 			});
 
 			assert.strictEqual(result.handled, true);
-			assert.ok(result.screen?.text.includes("Клинический экспресс-опросник"));
+			assert.ok(result.screen?.text.includes("Клинический экспресс-опросник клиники «Северный Свет»"));
+			assert.doesNotMatch(result.screen?.text ?? "", /\bDENTE\b/i);
 			assert.strictEqual(editMessageCalled, true, "Must call editMessageText for In-Place UI");
 			assert.strictEqual(answerCallbackCalled, true, "Must answer callback query");
 			assert.ok(fetchCallCount >= 2);
@@ -537,6 +542,7 @@ describe("TelegramInteractiveTriageService & Clinical Triage Engine Suite", () =
 			const result = await TelegramInteractiveTriageService.handlePhotoIntake({
 				botToken: "fake_token",
 				organizationId: orgId,
+				clinicName: "Северный Свет",
 				chatId: "123456",
 				fileId: "photo_file_123",
 				caption: "Снимок переднего резца",
@@ -548,6 +554,8 @@ describe("TelegramInteractiveTriageService & Clinical Triage Engine Suite", () =
 			assertSavedIntakeBytesAndSha256(result.savedPath, mockJpegBuffer);
 
 			assert.ok(result.responseScreen.text.includes("Фотография получена"));
+			assert.ok(result.responseScreen.text.includes("защищённой базе клиники «Северный Свет»"));
+			assert.doesNotMatch(result.responseScreen.text, /\bDENTE\b/i);
 			assert.ok(result.responseScreen.text.includes("152-ФЗ / 323-ФЗ"));
 		});
 

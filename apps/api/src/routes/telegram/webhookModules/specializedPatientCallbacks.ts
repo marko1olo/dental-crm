@@ -389,6 +389,7 @@ export async function handleTriageCallback(
 	params: WebhookSpecializedCallbackParams,
 ): Promise<SpecializedCallbackHandlerResult> {
 	const {
+		request,
 		runtime,
 		callbackData,
 		callbackQueryId,
@@ -400,6 +401,9 @@ export async function handleTriageCallback(
 
 	if (!callbackData) return null;
 	const messageId = extractMessageIdFromUpdate(update);
+	const orgName = callbackData.startsWith("triage:")
+		? await resolveOrganizationDisplayName(runtime.organizationId, request)
+		: null;
 
 	const triageResult = await TelegramInteractiveTriageService.handleCallbackQuery({
 		callbackData,
@@ -410,6 +414,7 @@ export async function handleTriageCallback(
 		botToken: runtime.botToken || "",
 		organizationId: runtime.organizationId,
 		clinicId: runtime.clinicId,
+		clinicName: orgName,
 		botConfigId: runtime.botConfigId,
 	});
 

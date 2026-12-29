@@ -221,7 +221,7 @@ describe("Wave 134: Auto-Visit BOM & Class B Medical Waste Engine", () => {
 					},
 				],
 				currentStockMap: {
-					"mat-composite-filtek": 5,
+					"mat-composite-nanohybrid": 5,
 					"mat-adhesive-single": 10,
 					"mat-nitrile-gloves": 50,
 					"mat-saliva-ejector": 30,
@@ -233,12 +233,12 @@ describe("Wave 134: Auto-Visit BOM & Class B Medical Waste Engine", () => {
 			assert.strictEqual(result.hasOverdraft, false);
 
 			// Находим списанные позиции
-			const compositeItem = result.items.find((i) => i.inventoryItemId === "mat-composite-filtek");
+			const compositeItem = result.items.find((i) => i.inventoryItemId === "mat-composite-nanohybrid");
 			const adhesiveItem = result.items.find((i) => i.inventoryItemId === "mat-adhesive-single");
 			const glovesItem = result.items.find((i) => i.inventoryItemId === "mat-nitrile-gloves");
 			const ejectorItem = result.items.find((i) => i.inventoryItemId === "mat-saliva-ejector");
 
-			assert.ok(compositeItem, "Композит Filtek / Estelite должен быть списан");
+			assert.ok(compositeItem, "Светоотверждаемый нанокомпозит должен быть списан");
 			assert.strictEqual(compositeItem.deductedQty, 0.2, "Норма расхода композита: 0.2г");
 
 			assert.ok(adhesiveItem, "Адгезивная система должна быть списана");

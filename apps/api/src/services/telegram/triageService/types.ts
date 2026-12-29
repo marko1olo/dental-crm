@@ -67,6 +67,7 @@ export type HandlePhotoIntakeParams = {
 	botToken: string;
 	organizationId: string;
 	clinicId?: string | null;
+	clinicName?: string | null | undefined;
 	botConfigId?: string | null;
 	chatId: string;
 	fileId: string;
@@ -90,6 +91,7 @@ export type HandleCallbackQueryParams = {
 	botToken: string;
 	organizationId: string;
 	clinicId?: string | null;
+	clinicName?: string | null | undefined;
 	botConfigId?: string | null;
 };
 

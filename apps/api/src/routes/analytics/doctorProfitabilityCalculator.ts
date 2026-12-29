@@ -337,7 +337,7 @@ export async function calculateDoctorProfitability(
 							"Doctor commission rate is not configured; operative payroll kept at 0%",
 						);
 					}
-					const docName = docMap.get(docId) || "Врач";
+					const docName = docMap.get(docId)?.trim() || "";
 					const specialtyId = docSpecialtyMap.get(docId) ?? "";
 
 					const payrollResult = calculateDoctorPeriodPayroll({

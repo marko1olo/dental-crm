@@ -72,7 +72,7 @@ export function syncBillingItemsToVisitStore(items: VisitBillingServiceItem[]) {
 			const netUnitRub = it.isWarranty ? 0 : Math.max(0, it.unitPriceRub - (it.discountRub || 0));
 			return {
 				serviceId: it.id,
-				code804n: it.code804n || "A16.07.002",
+				code804n: it.code804n?.trim() || "",
 				name: it.title,
 				priceRub: netUnitRub,
 				priceKopecks: rublesToKopecks(netUnitRub),

@@ -172,4 +172,88 @@ describe("Payroll 6G — Labor Code RF Art. 137/138 20% deduction cap & dismisse
 			"remaining deferred debt must strictly decrease period over period",
 		);
 	});
+
+	it("computes guarantee days ratio strictly in UTC/calendar month without host timezone drift (Feb 28 vs leap Feb 29 vs +03:00 offset)", () => {
+		const service = {
+			id: "srv-tz-1",
+			dateIso: "2026-02-10",
+			patientName: "Тест Т.Т.",
+			medicalCardNumber: "001",
+			serviceNameRu: "Осмотр",
+			category: "therapy" as const,
+			grossRevenueKop: 0,
+			labCostKop: 0,
+			materialCostKop: 0,
+			doctorId: "doc-tz-1",
+		};
+		// Full non-leap Feb 2026 (28 days) — must yield ratio = 1 (full guarantee), not 28/31 if host TZ is UTC-5!
+		const fullFebNonLeap = calculateDoctorPeriodPayroll({
+			doctorId: "doc-tz-1",
+			doctorName: "Тест",
+			specialtyId: "therapist",
+			periodStartIso: "2026-02-01",
+			periodEndIso: "2026-02-28",
+			taxRegime: "employee",
+			applyMinimumGuarantee: true,
+			services: [service],
+		});
+		const halfFebNonLeap = calculateDoctorPeriodPayroll({
+			doctorId: "doc-tz-1",
+			doctorName: "Тест",
+			specialtyId: "therapist",
+			periodStartIso: "2026-02-01",
+			periodEndIso: "2026-02-14",
+			taxRegime: "employee",
+			applyMinimumGuarantee: true,
+			services: [service],
+		});
+		const fullFebWithMskOffset = calculateDoctorPeriodPayroll({
+			doctorId: "doc-tz-1",
+			doctorName: "Тест",
+			specialtyId: "therapist",
+			periodStartIso: "2026-02-01T00:00:00+03:00",
+			periodEndIso: "2026-02-28T00:00:00+03:00",
+			taxRegime: "employee",
+			applyMinimumGuarantee: true,
+			services: [service],
+		});
+		const fullFebLeap = calculateDoctorPeriodPayroll({
+			doctorId: "doc-tz-1",
+			doctorName: "Тест",
+			specialtyId: "therapist",
+			periodStartIso: "2024-02-01",
+			periodEndIso: "2024-02-29",
+			taxRegime: "employee",
+			applyMinimumGuarantee: true,
+			services: [{ ...service, dateIso: "2024-02-10" }],
+		});
+		const twentyEightOfLeap = calculateDoctorPeriodPayroll({
+			doctorId: "doc-tz-1",
+			doctorName: "Тест",
+			specialtyId: "therapist",
+			periodStartIso: "2024-02-01",
+			periodEndIso: "2024-02-28",
+			taxRegime: "employee",
+			applyMinimumGuarantee: true,
+			services: [{ ...service, dateIso: "2024-02-10" }],
+		});
+
+		assert.equal(fullFebNonLeap.minimumGuaranteeApplied, true);
+		assert.ok(fullFebNonLeap.grossPayoutBeforeTaxKop > 0);
+		assert.equal(
+			fullFebWithMskOffset.grossPayoutBeforeTaxKop,
+			fullFebNonLeap.grossPayoutBeforeTaxKop,
+			"MSK +03:00 start boundary must keep February's 28-day month length",
+		);
+		assert.equal(
+			halfFebNonLeap.grossPayoutBeforeTaxKop,
+			Math.round(fullFebNonLeap.grossPayoutBeforeTaxKop * 0.5),
+			"14 of 28 Feb days must equal exact 50% of full-month guarantee",
+		);
+		assert.equal(fullFebLeap.grossPayoutBeforeTaxKop, fullFebNonLeap.grossPayoutBeforeTaxKop);
+		assert.ok(
+			twentyEightOfLeap.grossPayoutBeforeTaxKop < fullFebLeap.grossPayoutBeforeTaxKop,
+			"28 of 29 leap-year Feb days must be strictly prorated below full month",
+		);
+	});
 });

@@ -16,6 +16,12 @@ import { useVisitTherapyState, type UseVisitTherapyStateParams } from "../compon
 import { CopilotVisitCardConfirm } from "../components/copilot/cards/CopilotVisitCardConfirm";
 import { ToothRadialFooterActions } from "../components/odontogram/radialMenu/ToothRadialFooterActions";
 import { usePerioStudioState, type UsePerioStudioStateProps } from "../components/perio/usePerioStudioState";
+import { collectWorkflowEstimateItems } from "../components/visit/workflowModules/collectWorkflowEstimateItems";
+import { assembleVisitStoreCompletedServices } from "../components/visit/completionModules/visitCompletionServicesAssembler";
+import { syncBillingItemsToVisitStore } from "../components/visit/visitBillingTypes";
+import { VisitBillingModals } from "../components/visit/VisitBillingModals";
+import { VisitServiceBillingWidget } from "../components/visit/VisitServiceBillingWidget";
+import { useVisitServiceItemActions } from "../components/visit/billing/useVisitServiceItemActions";
 
 function normalizeHtml(raw: string): string {
 	return raw.replace(/<!--.*?-->/g, "").replace(/\u00a0/g, " ").replace(/\s+/g, " ");
@@ -348,5 +354,119 @@ describe("Zero Phantom Clinical Defaults 6G (visit, store, shift, anesthesia, od
 			initialSelectedTooth: 24,
 		});
 		assert.equal(perioHook24.selectedToothNum, 24);
+	});
+
+	it("11. billingInvoiceSlice, collectWorkflowEstimateItems, visitCompletionServicesAssembler, and syncBillingItemsToVisitStore never invent phantom A16.07.001 / A16.07.002 codes", () => {
+		const store = useVisitStore.getState();
+		store.resetVisitToothState();
+		store.setCompletedServices([]);
+
+		// billingInvoiceSlice must NOT invent A16.07.001 (tooth extraction!) when service has no code
+		store.applyServicesToToothState({
+			services: [{ title: "Без кода услуга", toothCode: "24", price: 1500 }],
+		});
+		const tooth24Services = useVisitStore.getState().visitToothRecordsByCode["24"]?.services ?? [];
+		assert.equal(tooth24Services.length, 1);
+		assert.equal(tooth24Services[0]?.code, "", "Missing code must stay empty string, never A16.07.001");
+
+		// collectWorkflowEstimateItems must omit code instead of fabricating A16.07.002
+		const collected = collectWorkflowEstimateItems({
+			patientId: "pat-code-check",
+			diary: {},
+			completedPlanItems: [{ id: "plan-1", title: "Услуга без кода", price: 2000, quantity: 1 }],
+		});
+		assert.equal(collected.length, 1);
+		assert.equal(collected[0]?.code, undefined, "Missing plan item code must remain undefined, never A16.07.002");
+
+		// syncBillingItemsToVisitStore must keep empty code empty
+		syncBillingItemsToVisitStore([
+			{
+				id: "bill-1",
+				code804n: "",
+				title: "Услуга без кода",
+				toothCode: "25",
+				quantity: 1,
+				unitPriceRub: 1800,
+			},
+		]);
+		assert.equal(useVisitStore.getState().completedServices[0]?.code804n, "");
+
+		// assembleVisitStoreCompletedServices must NOT leak serviceId or invent A16.07.002, and must keep two codeless tooth services distinct
+		useVisitStore.setState({
+			completedServices: [
+				{ serviceId: "uuid-only-1", name: "Осмотр без кода", priceRub: 1000, quantity: 1, toothNumber: 24 },
+			],
+			visitToothRecordsByCode: {
+				"24": {
+					toothNumber: 24,
+					state: "done",
+					services: [
+						{ code: "", title: "Первая манипуляция без кода", price: 500 },
+						{ code: "", title: "Вторая манипуляция без кода", price: 700 },
+					],
+				},
+			},
+		});
+		const assembled = assembleVisitStoreCompletedServices();
+		assert.equal(assembled.length, 3, "Codeless tooth services must not collide as duplicates");
+		assert.equal(assembled[0]?.code, undefined, "Missing code804n must stay undefined, not uuid-only-1 or A16.07.002");
+		assert.equal(assembled[1]?.code, undefined);
+		assert.equal(assembled[2]?.code, undefined);
+
+		// VisitServiceBillingWidget & VisitBillingModals render cleanly with codeless store items
+		useVisitStore.setState({
+			completedServices: [
+				{ serviceId: "codeless-w-1", code804n: "", name: "Консультация", priceRub: 900, quantity: 1 },
+			],
+		});
+		const widgetHtml = renderToStaticMarkup(
+			React.createElement(VisitServiceBillingWidget, { doctorName: "Врач" }),
+		);
+		assert.equal(widgetHtml.includes("A16.07.002"), false, "Widget must NOT display phantom A16.07.002");
+		assert.equal(widgetHtml.includes("A16.07.001"), false, "Widget must NOT display phantom A16.07.001");
+
+		const modalsHtml = renderToStaticMarkup(
+			React.createElement(VisitBillingModals, {
+				isPaymentModalOpen: false,
+				onClosePaymentModal: () => {},
+				patientId: "pat-1",
+				patientName: "Пациент",
+				patientPhone: "",
+				totals: { rawTotalRub: 900, discountRub: 0, totalDueRub: 900, effectiveDiscountPercent: 0, isWarranty100: false, itemsCount: 1 },
+				patientDepositRub: 0,
+				patientFamilyBalanceRub: 0,
+				doctorName: "Врач",
+				clinicLegalName: "",
+				globalDiscountPercent: 0,
+				globalDiscountReason: "",
+				effectiveDmsCoverage: 0,
+				services: [{ id: "m-1", code804n: "", title: "Консультация", quantity: 1, unitPriceRub: 900 }],
+				selectedBomService: null,
+				onCloseBomModal: () => {},
+				isDmsModalOpen: false,
+				onCloseDmsModal: () => {},
+				onSaveDmsLetter: () => {},
+			}),
+		);
+		assert.equal(modalsHtml.includes("A16.07.002"), false);
+
+		// useVisitServiceItemActions.handleAddService must leave code804n empty instead of fabricating A16.07.002
+		let capturedActions: ReturnType<typeof useVisitServiceItemActions> | null = null;
+		let addedItems: Array<{ code804n: string }> = [];
+		function ActionsProbe() {
+			capturedActions = useVisitServiceItemActions({
+				services: [],
+				updateServices: (next) => {
+					addedItems = next;
+				},
+				setServices: () => {},
+			});
+			return React.createElement("span", null, "probe");
+		}
+		renderToStaticMarkup(React.createElement(ActionsProbe));
+		if (!capturedActions) throw new Error("Failed to capture useVisitServiceItemActions");
+		(capturedActions as ReturnType<typeof useVisitServiceItemActions>).handleAddService();
+		assert.equal(addedItems.length, 1);
+		assert.equal(addedItems[0]?.code804n, "", "Manual add service must not invent phantom A16.07.002");
 	});
 });

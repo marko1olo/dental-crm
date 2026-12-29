@@ -1,8 +1,11 @@
+import { eq } from "drizzle-orm";
 import {
 	denteTelegramWebhookResponseSchema,
 	type DenteTelegramUpdateKind,
 	type DenteTelegramWebhookResponse,
 } from "@dental/shared";
+import { withTenantReadCtx } from "../../db/rls.js";
+import { organizations } from "../../db/schema.js";
 import { createApiLogger, safeLogError } from "../../observability/logger.js";
 import { recordDenteTelegramWebhookEvent } from "../../services/telegram/telegramWebhookEventsService.js";
 import { TelegramInteractiveTriageService } from "../../services/telegram/TelegramInteractiveTriageService.js";
@@ -22,6 +25,26 @@ import {
 } from "./telegramUtils.js";
 
 const logger = createApiLogger("telegramWebhookMediaAndEmergency");
+
+async function resolveOrganizationDisplayName(organizationId: string): Promise<string | null> {
+	try {
+		const [orgRow] = await withTenantReadCtx(organizationId, async (tx) =>
+			tx
+				.select({ name: organizations.name })
+				.from(organizations)
+				.where(eq(organizations.id, organizationId))
+				.limit(1),
+		);
+		const trimmed = orgRow?.name?.trim();
+		return trimmed ? trimmed : null;
+	} catch (err) {
+		logger.warn(
+			{ err: safeLogError(err), organizationId },
+			"Failed to resolve organization name for Telegram photo intake reply",
+		);
+		return null;
+	}
+}
 
 export async function handleWebhookMediaAndEmergency(params: {
 	runtime: TelegramRuntimeContext;
@@ -53,11 +76,13 @@ export async function handleWebhookMediaAndEmergency(params: {
 					: null;
 
 			if (fileId) {
+				const orgName = await resolveOrganizationDisplayName(runtime.organizationId);
 				const photoResult =
 					await TelegramInteractiveTriageService.handlePhotoIntake({
 						botToken: runtime.botToken,
 						organizationId: runtime.organizationId,
 						clinicId: runtime.clinicId,
+						clinicName: orgName,
 						botConfigId: runtime.botConfigId,
 						chatId,
 						fileId,

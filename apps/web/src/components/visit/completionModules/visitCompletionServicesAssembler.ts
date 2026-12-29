@@ -38,7 +38,7 @@ export function assembleVisitStoreCompletedServices(): ClinicalEstimateItem[] {
 
 	// 1. Из completedServices стора визита
 	for (const [idx, s] of (visitState.completedServices || []).entries()) {
-		const code = s.code804n || s.serviceId || "A16.07.002";
+		const code = s.code804n?.trim() || "";
 		const category = categorizeServiceCode(code);
 
 		const qty =
@@ -50,11 +50,11 @@ export function assembleVisitStoreCompletedServices(): ClinicalEstimateItem[] {
 				? s.priceRub
 				: 0;
 		assembled.push({
-			id: s.serviceId || `srv-store-${idx}-${code}`,
-			code,
+			id: s.serviceId || (code ? `srv-store-${idx}-${code}` : `srv-store-${idx}`),
+			...(code ? { code } : {}),
 			name: s.toothNumber
-				? `${s.name || s.title || code} (зуб ${s.toothNumber})`
-				: (s.name || s.title || code),
+				? `${s.name || s.title || code || "Стоматологическая услуга"} (зуб ${s.toothNumber})`
+				: (s.name || s.title || code || "Стоматологическая услуга"),
 			quantity: qty,
 			priceRub: price,
 			discountRub: 0,
@@ -67,18 +67,21 @@ export function assembleVisitStoreCompletedServices(): ClinicalEstimateItem[] {
 	// 2. Из visitToothRecordsByCode (если врач добавлял услуги в структурированные записи зуба)
 	for (const [codeStr, rec] of Object.entries(visitState.visitToothRecordsByCode || {})) {
 		if (rec.services && rec.services.length > 0) {
-			for (const s of rec.services) {
+			for (const [sIdx, s] of rec.services.entries()) {
+				const trimmedCode = s.code?.trim() || "";
 				const isDup = assembled.some(
 					(existing) =>
-						existing.code === s.code && String(existing.toothNumber ?? "") === codeStr,
+						Boolean(trimmedCode) &&
+						existing.code === trimmedCode &&
+						String(existing.toothNumber ?? "") === codeStr,
 				);
 				if (!isDup) {
-					const category = categorizeServiceCode(s.code);
+					const category = categorizeServiceCode(trimmedCode);
 					const recPrice =
 						typeof s.price === "number" && Number.isFinite(s.price) ? s.price : 0;
 					assembled.push({
-						id: `tooth-rec-${codeStr}-${s.code}`,
-						code: s.code,
+						id: trimmedCode ? `tooth-rec-${codeStr}-${trimmedCode}` : `tooth-rec-${codeStr}-${sIdx}`,
+						...(trimmedCode ? { code: trimmedCode } : {}),
 						name: `${s.title} (зуб ${codeStr})`,
 						quantity: 1,
 						priceRub: recPrice,

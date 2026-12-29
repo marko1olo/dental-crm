@@ -193,7 +193,7 @@ export function createBillingInvoiceSlice(
 							};
 
 							const srvEntry = {
-								code: srv.code804n || srv.code || "A16.07.001",
+								code: srv.code804n?.trim() || srv.code?.trim() || "",
 								title: srv.title || srv.name || "Стоматологическая услуга",
 								price: srv.price ?? srv.unitPriceRub ?? 0,
 							};

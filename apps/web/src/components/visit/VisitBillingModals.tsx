@@ -159,15 +159,18 @@ export const VisitBillingModals: React.FC<VisitBillingModalsProps> = ({
 						id: patientId,
 						fullName: patientName,
 					}}
-					billItems={services.map((s, idx) => ({
-						id: s.id || `item-${idx}`,
-						serviceCode804n: s.code804n || "A16.07.002",
-						serviceName: s.title,
-						toothNumber: s.toothCode ? String(s.toothCode) : undefined,
-						quantity: s.quantity || 1,
-						unitPriceKopecks: rublesToKopecks(s.unitPriceRub || 0),
-						discountPercent: s.discountPercent,
-					}))}
+					billItems={services.map((s, idx) => {
+						const code804n = s.code804n?.trim();
+						return {
+							id: s.id || `item-${idx}`,
+							...(code804n ? { serviceCode804n: code804n } : {}),
+							serviceName: s.title,
+							toothNumber: s.toothCode ? String(s.toothCode) : undefined,
+							quantity: s.quantity || 1,
+							unitPriceKopecks: rublesToKopecks(s.unitPriceRub || 0),
+							discountPercent: s.discountPercent,
+						};
+					})}
 					onApplySplitToCashbox={(splitData) => {
 						onApplySplitToCashbox?.(splitData);
 						onCloseDmsModal();

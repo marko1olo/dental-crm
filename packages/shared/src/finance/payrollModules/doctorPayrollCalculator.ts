@@ -59,7 +59,15 @@ export function calculateDoctorPeriodPayroll(
 		if (!Number.isNaN(startMs) && !Number.isNaN(endMs) && endMs >= startMs) {
 			const startDate = new Date(startMs);
 			const diffDays = Math.max(1, Math.round((endMs - startMs) / (1000 * 60 * 60 * 24)) + 1);
-			const daysInMonth = new Date(startDate.getFullYear(), startDate.getMonth() + 1, 0).getDate() || 30;
+			const ymdMatch = /^(\d{4})-(\d{2})-(\d{2})/.exec(input.periodStartIso.trim());
+			const periodYear = ymdMatch
+				? Number.parseInt(ymdMatch[1] ?? "", 10)
+				: startDate.getUTCFullYear();
+			const periodMonthIndex = ymdMatch
+				? Number.parseInt(ymdMatch[2] ?? "", 10) - 1
+				: startDate.getUTCMonth();
+			const daysInMonth =
+				new Date(Date.UTC(periodYear, periodMonthIndex + 1, 0)).getUTCDate() || 30;
 			if (diffDays < daysInMonth) {
 				guaranteeRatio = diffDays / daysInMonth;
 			}

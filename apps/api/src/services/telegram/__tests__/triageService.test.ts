@@ -25,6 +25,7 @@ import {
 	presentImplantResultScreen,
 	presentImplantSystemSelectionScreen,
 	presentKidsScreen,
+	presentPhotoIntakeSuccessScreen,
 	presentRootTriageScreen,
 	presentWhiteningCalculatorScreen,
 } from "../TelegramInteractiveTriageService.js";
@@ -131,10 +132,31 @@ describe("Triage Service Modular DAG Suite", () => {
 			assert.equal(formatRubles(-(MAX_SAFE_RUB_ABS + 1)), "0 ₽");
 		});
 
-		it("presents root triage screen with clinical title and keyboard", () => {
-			const screen = presentRootTriageScreen();
-			assert.ok(screen.text.includes("Клинический экспресс-опросник DENTE"));
-			assert.ok(screen.replyMarkup.inline_keyboard.length >= 7);
+		it("presents root triage screen with clinical title, neutral fallback, escaped clinicName, and zero DENTE brand", () => {
+			const neutral = presentRootTriageScreen();
+			assert.ok(neutral.text.includes("Клинический экспресс-опросник"));
+			assert.doesNotMatch(neutral.text, /\bDENTE\b/i);
+			assert.ok(neutral.replyMarkup.inline_keyboard.length >= 7);
+
+			const branded = presentRootTriageScreen("Улыбка <Плюс>");
+			assert.ok(branded.text.includes("клиники «Улыбка &lt;Плюс&gt;»"));
+			assert.equal(branded.text.includes("<Плюс>"), false);
+
+			const screensWithOptionalClinic = [
+				presentRootTriageScreen(),
+				presentAestheticScreen(),
+				presentKidsScreen(),
+				presentCalculatorRootScreen(),
+				presentPhotoIntakeSuccessScreen(),
+			];
+			for (const s of screensWithOptionalClinic) {
+				assert.doesNotMatch(s.text, /\bDENTE\b/i);
+			}
+			assert.ok(presentAestheticScreen(undefined, "Улыбка").text.includes("клиники «Улыбка»"));
+			assert.ok(presentKidsScreen("Улыбка").text.includes("клиники «Улыбка»"));
+			assert.ok(presentCalculatorRootScreen("Улыбка").text.includes("клиники «Улыбка»"));
+			assert.ok(presentPhotoIntakeSuccessScreen("Улыбка").text.includes("клиники «Улыбка»"));
+			assert.ok(presentPhotoIntakeSuccessScreen().text.includes("защищённой базе клиники ("));
 		});
 
 		it("presents emergency CITO screen with mandatory NO HEAT invariant", () => {
