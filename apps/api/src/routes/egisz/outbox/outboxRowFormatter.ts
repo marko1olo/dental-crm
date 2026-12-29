@@ -82,7 +82,7 @@ export function formatOutboxRowForJournal(
 ) {
 	const rawAdminProfile = toPlainRecordOrNull(row.patientAdministrativeProfile);
 	const patientSnils = typeof rawAdminProfile?.snils === "string" ? rawAdminProfile.snils : "";
-	const patientCardNumber = typeof rawAdminProfile?.cardNumber === "string" ? rawAdminProfile.cardNumber : "ЭМК";
+	const patientCardNumber = typeof rawAdminProfile?.cardNumber === "string" ? rawAdminProfile.cardNumber : "";
 	const patientPolisOms = typeof rawAdminProfile?.polisOms === "string" ? rawAdminProfile.polisOms : undefined;
 	const resolvedTz = clinicTz && isValidIanaTimeZone(clinicTz) ? clinicTz : DEFAULT_CLINIC_TIME_ZONE;
 
@@ -129,13 +129,13 @@ export function formatOutboxRowForJournal(
 	const doctorSignature = row.doctorSignaturePkcs7 ? {
 		signatureBase64: row.doctorSignaturePkcs7, certificateSerialNumber: row.doctorCertSerial || "",
 		certificateSubject: row.doctorCertSubject || row.doctorFullName?.trim() || "",
-		signedAt: toSafeIsoString(row.doctorSignedAt || row.createdAt), algorithmOid: "1.2.643.7.1.1.1.1",
+		signedAt: row.doctorSignedAt ? toSafeIsoString(row.doctorSignedAt) : "", algorithmOid: "1.2.643.7.1.1.1.1",
 	} : undefined;
 
 	const moSignature = row.moSignaturePkcs7 ? {
 		signatureBase64: row.moSignaturePkcs7, certificateSerialNumber: row.moCertSerial || "",
 		certificateSubject: row.moCertSubject || row.organizationName || "",
-		signedAt: toSafeIsoString(row.moSignedAt || row.createdAt), algorithmOid: "1.2.643.7.1.1.1.1",
+		signedAt: row.moSignedAt ? toSafeIsoString(row.moSignedAt) : "", algorithmOid: "1.2.643.7.1.1.1.1",
 	} : undefined;
 
 	return {

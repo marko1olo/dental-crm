@@ -181,7 +181,7 @@ export function validateCdaParams(params: unknown): CdaValidationResult {
 		});
 	}
 
-	if (!data.patient.birthDate) {
+	if (!data.patient.birthDate || !data.patient.birthDate.trim()) {
 		errors.push("Пациент: Дата рождения обязательна");
 		issues.push({
 			path: "patient.birthDate",

@@ -29,6 +29,7 @@ export function generateWarrantyCertificateHtml(data: WarrantyCertificateData): 
 	const contactMeta = [clinicAddress, clinicPhone ? `Тел: ${clinicPhone}` : ""].filter(Boolean).join(" • ");
 	const doctorFullName = doctor?.fullName?.trim() || "________________________";
 	const patientFullName = patient?.fullName?.trim() || "________________________";
+	const patientCardNumber = patient?.cardNumber?.trim() || "";
 
 	const itemsRows = renderCertificateItemsRows(items, calculation, issueDate);
 	const conditionsList = renderCertificateConditions();
@@ -70,7 +71,7 @@ ${WARRANTY_CERTIFICATE_TABLE_CSS}
     </div>
     <div class="patient-card-strip">
       <div><div class="label">Пациент:</div><div class="val">${escapeHtml(patientFullName)}</div></div>
-      <div><div class="label">Медицинская карта:</div><div class="val">${escapeHtml(patient?.cardNumber || "ЭМК")}</div></div>
+      <div><div class="label">Медицинская карта:</div><div class="val">${escapeHtml(patientCardNumber)}</div></div>
       <div><div class="label">Лечащий врач:</div><div class="val">${escapeHtml(doctorFullName)}</div></div>
     </div>
     <table class="items-table">

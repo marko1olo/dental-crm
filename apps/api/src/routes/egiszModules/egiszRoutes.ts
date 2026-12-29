@@ -541,25 +541,45 @@ export async function registerEgiszModularRoutes(app: FastifyInstance) {
 				rawInput && typeof rawInput.visitId === "string" ? rawInput.visitId : undefined;
 
 			let bodyToParse: Record<string, unknown> | unknown = request.body;
-			if (rawInput && (rawInput.cdaXml || rawInput.visitId) && (!rawInput.xmlCanonicalPayload || !rawInput.documentId)) {
+			if (rawInput) {
 				const metadata = isPlainRecord(rawInput.metadata) ? rawInput.metadata : {};
-				const needsDbClinicOid = !metadata.clinicOid && !rawInput.clinicOid;
-				const dbClinicOid = needsDbClinicOid
-					? await runReadTx(async (tx) => (await resolveN3HealthConfig(organizationId, tx)).config?.clinicOid)
-					: undefined;
-				bodyToParse = {
-					documentId: rawInput.documentId || rawInput.visitId,
-					documentVersion: typeof rawInput.documentVersion === "number" ? rawInput.documentVersion : 1,
-					xmlCanonicalPayload: canonicalizeCdaXml(String(rawInput.xmlCanonicalPayload || rawInput.cdaXml || "")),
-					doctorSignature: rawInput.doctorSignature,
-					...(rawInput.moSignature || rawInput.clinicSignature ? { moSignature: rawInput.moSignature || rawInput.clinicSignature } : {}),
-					metadata: {
-						patientSnils: String(metadata.patientSnils || rawInput.patientSnils || "").replace(/\D/g, ""),
-						clinicOid: String(metadata.clinicOid || rawInput.clinicOid || dbClinicOid || readGatewayConfig().clinicOid || ""),
-						...(metadata.clinicOgrn || rawInput.clinicOgrn ? { clinicOgrn: String(metadata.clinicOgrn || rawInput.clinicOgrn) } : {}),
-						docTypeNsiCode: String(metadata.docTypeNsiCode || rawInput.docType || "108"),
-					},
-				};
+				const hasMetaClinicOid = typeof metadata.clinicOid === "string" && metadata.clinicOid.trim().length > 0;
+				const hasRootClinicOid = typeof rawInput.clinicOid === "string" && rawInput.clinicOid.trim().length > 0;
+				const needsDbClinicOid = !hasMetaClinicOid && !hasRootClinicOid;
+				const isCanonicalShape = Boolean(rawInput.xmlCanonicalPayload && rawInput.documentId);
+
+				if ((rawInput.cdaXml || rawInput.visitId) && !isCanonicalShape) {
+					const dbClinicOid = needsDbClinicOid
+						? await runReadTx(async (tx) => (await resolveN3HealthConfig(organizationId, tx)).config?.clinicOid)
+						: undefined;
+					bodyToParse = {
+						documentId: rawInput.documentId || rawInput.visitId,
+						documentVersion: typeof rawInput.documentVersion === "number" ? rawInput.documentVersion : 1,
+						xmlCanonicalPayload: canonicalizeCdaXml(String(rawInput.xmlCanonicalPayload || rawInput.cdaXml || "")),
+						doctorSignature: rawInput.doctorSignature,
+						...(rawInput.moSignature || rawInput.clinicSignature ? { moSignature: rawInput.moSignature || rawInput.clinicSignature } : {}),
+						metadata: {
+							patientSnils: String(metadata.patientSnils || rawInput.patientSnils || "").replace(/\D/g, ""),
+							clinicOid: String(metadata.clinicOid || rawInput.clinicOid || dbClinicOid || readGatewayConfig().clinicOid || ""),
+							...(metadata.clinicOgrn || rawInput.clinicOgrn ? { clinicOgrn: String(metadata.clinicOgrn || rawInput.clinicOgrn) } : {}),
+							docTypeNsiCode: String(metadata.docTypeNsiCode || rawInput.docType || "108"),
+						},
+					};
+				} else if (isCanonicalShape && needsDbClinicOid) {
+					const dbClinicOid = await runReadTx(
+						async (tx) => (await resolveN3HealthConfig(organizationId, tx)).config?.clinicOid,
+					);
+					const resolvedClinicOid = String(dbClinicOid || readGatewayConfig().clinicOid || "").trim();
+					if (resolvedClinicOid) {
+						bodyToParse = {
+							...rawInput,
+							metadata: {
+								...metadata,
+								clinicOid: resolvedClinicOid,
+							},
+						};
+					}
+				}
 			}
 
 			const parsed = egiszRemdPackageSchema.safeParse(bodyToParse);

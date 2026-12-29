@@ -428,6 +428,131 @@ describe("Dynamic Clinic Year, Timezone Rollover & Zero Fake INN/Patient Regress
 		assert.equal(validReport303.checks.find((c) => c.id === "proc_804n_ok")?.status, "passed");
 	});
 
+	it("generateEgiszDentalCdaXml rejects empty patientId and birthDate without phantom 'pat' or '1980-01-01'", async () => {
+		const { generateEgiszDentalCdaXml } = await import("../egiszRemdEngine");
+		const { generateClinicalDocumentHeader } = await import("@dental/shared/cda");
+		const basePayload = {
+			documentUuid: "00000000-0000-4000-8000-000000000097",
+			documentVersion: 1,
+			encounterDate: "2026-12-29T10:00:00Z",
+			clinic: {
+				clinicName: "ООО «Тестовая клиника»",
+				clinicOid: "1.2.643.5.1.13.13.12.2.77.99999",
+				clinicOgrn: "1027700132195",
+				clinicInn: "7707083893",
+				clinicAddress: "",
+				clinicPhone: "",
+			},
+			doctor: {
+				doctorFullName: "Петрова Мария Олеговна",
+				doctorSnils: "123-456-789 64",
+				doctorPosition: "Врач-стоматолог",
+				doctorPositionCode: "71",
+			},
+			patient: {
+				patientId: "p-1",
+				cardNumber: "",
+				patientFullName: "Тестов Алексей Петрович",
+				patientBirthDate: "1990-05-10",
+				patientGender: "male",
+				patientSnils: "112-233-445 95",
+			},
+			complaints: "",
+			toothStates: {},
+			diagnoses: [{ icd10Code: "K02.1", icd10Name: "Кариес дентина", isPrimary: true }],
+			procedures: [],
+			recommendations: "",
+		};
+
+		// 1. Empty patientId must fail validation instead of emitting extension="pat"
+		const xmlMissingPatId = generateEgiszDentalCdaXml({
+			...basePayload,
+			docTypeCode: "108",
+			patient: { ...basePayload.patient, patientId: "" },
+		});
+		assert.equal(xmlMissingPatId.includes('extension="pat"'), false);
+		assert.ok(xmlMissingPatId.includes("patient.patientId"));
+
+		// 2. Empty birthDate with valid patientId on SEMD 108 must fail validation without phantom 1980-01-01
+		const xmlMissingBirth108 = generateEgiszDentalCdaXml({
+			...basePayload,
+			docTypeCode: "108",
+			patient: { ...basePayload.patient, patientBirthDate: "" },
+		});
+		assert.equal(xmlMissingBirth108.includes("19800101"), false);
+		assert.equal(xmlMissingBirth108.includes("1980-01-01"), false);
+		assert.ok(xmlMissingBirth108.includes("Дата рождения обязательна"));
+
+		// 3. Whitespace-only birthDate with valid patientId on SEMD 108 must fail validation
+		const xmlBlankBirth108 = generateEgiszDentalCdaXml({
+			...basePayload,
+			docTypeCode: "108",
+			patient: { ...basePayload.patient, patientBirthDate: "   " },
+		});
+		assert.equal(xmlBlankBirth108.includes("19800101"), false);
+		assert.ok(xmlBlankBirth108.includes("Дата рождения обязательна"));
+
+		// 4. Empty birthDate on SEMD 105 must emit nullFlavor="NI" without phantom 19800101
+		const xmlMissingBirth105 = generateEgiszDentalCdaXml({
+			...basePayload,
+			docTypeCode: "105",
+			patient: { ...basePayload.patient, patientBirthDate: "" },
+		});
+		assert.ok(xmlMissingBirth105.includes('<birthTime nullFlavor="NI"/>'));
+		assert.equal(xmlMissingBirth105.includes("19800101"), false);
+		assert.equal(xmlMissingBirth105.includes("1980-01-01"), false);
+
+		const headerWithoutBirth = generateClinicalDocumentHeader({
+			docKind: "105",
+			docTypeNsiCode: "105",
+			docTitle: "Протокол консультации",
+			templateOids: ["1.2.643.5.1.13.13.11.1527"],
+			documentId: "00000000-0000-4000-8000-000000000096",
+			visitDate: new Date("2026-12-29T10:00:00Z"),
+			patient: {
+				patientId: "",
+				name: { last: "Тестов", first: "Алексей" },
+				birthDate: null,
+				gender: "male",
+			},
+			doctor: {
+				name: { last: "Петрова", first: "Мария" },
+				snils: "123-456-789 64",
+			},
+			clinic: {
+				name: "ООО «Тестовая клиника»",
+				oid: "1.2.643.5.1.13.13.12.2.77.99999",
+			},
+		});
+		assert.ok(headerWithoutBirth.includes('<birthTime nullFlavor="NI"/>'));
+		assert.equal(headerWithoutBirth.includes("19800101"), false);
+
+		const headerWithInvalidBirth = generateClinicalDocumentHeader({
+			docKind: "105",
+			docTypeNsiCode: "105",
+			docTitle: "Протокол консультации",
+			templateOids: ["1.2.643.5.1.13.13.11.1527"],
+			documentId: "00000000-0000-4000-8000-000000000095",
+			visitDate: new Date("2026-12-29T10:00:00Z"),
+			patient: {
+				patientId: "p-1",
+				name: { last: "Тестов", first: "Алексей" },
+				birthDate: "not-a-date",
+				gender: "male",
+			},
+			doctor: {
+				name: { last: "Петрова", first: "Мария" },
+				snils: "123-456-789 64",
+			},
+			clinic: {
+				name: "ООО «Тестовая клиника»",
+				oid: "1.2.643.5.1.13.13.12.2.77.99999",
+			},
+		});
+		assert.ok(headerWithInvalidBirth.includes('<birthTime nullFlavor="NI"/>'));
+		assert.equal(headerWithInvalidBirth.includes("19800101"), false);
+	});
+
 	it("copyToClinicClipboard returns false honestly when clipboard and document are unavailable", async () => {
 		assert.equal(await copyToClinicClipboard(""), false);
 		assert.equal(await copyToClinicClipboard("<ClinicalDocument/>"), false);

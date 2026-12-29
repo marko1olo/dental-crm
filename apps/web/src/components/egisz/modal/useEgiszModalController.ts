@@ -44,6 +44,13 @@ export function useEgiszModalController({
 	}, [onClose]);
 
 	const handleQueueDeferred = useCallback(async () => {
+		if (!crypto.doctorSig) {
+			showToast(
+				"Сначала подпишите документ электронной подписью врача. Отправлять неподписанный документ в Минздрав нельзя — черновик остался открыт.",
+				"warning",
+			);
+			return;
+		}
 		try {
 			const txId = await submitCdaPackageToRemd({
 				semdPayload: state.semdPayload,
@@ -52,18 +59,20 @@ export function useEgiszModalController({
 				moSig: crypto.moSig,
 			});
 			await journal.handleRefreshOutbox();
-			showToast("Документ поставлен в очередь отложенной отправки ЕГИСЗ", "success");
+			showToast("Документ поставлен в очередь отправки", "success");
 			if (onSentSuccess) onSentSuccess({ type: activeDocType, documentId: txId, timestamp: new Date().toISOString() });
 		} catch (err: unknown) {
-			showToast(`Не удалось поставить пакет в очередь: ${err instanceof Error ? err.message : String(err)}`, "warning");
+			showToast(`Не удалось поставить документ в очередь: ${err instanceof Error ? err.message : String(err)}. Черновик остался открыт.`, "warning");
 		}
 	}, [activeDocType, state, crypto, onSentSuccess, journal]);
 
 	const handleSendToRegistry = async () => {
 		if (isSending) return;
 		if (!crypto.doctorSig) {
-			await handleQueueDeferred();
-			showToast("УКЭП не наложена — документ отправлен в очередь для последующего подписания", "info");
+			showToast(
+				"Сначала подпишите документ электронной подписью врача. Отправлять неподписанный документ в Минздрав нельзя — черновик остался открыт.",
+				"warning",
+			);
 			return;
 		}
 		setIsSending(true);
@@ -75,11 +84,13 @@ export function useEgiszModalController({
 				moSig: crypto.moSig,
 			});
 			await journal.handleRefreshOutbox();
-			showToast(`СЭМД поставлен в очередь отправки РЭМД ЕГИСЗ (${txId})`, "success");
+			showToast(`Документ поставлен в очередь отправки (${txId})`, "success");
 			if (onSentSuccess) onSentSuccess({ type: activeDocType, documentId: txId, timestamp: new Date().toISOString() });
 		} catch (err: unknown) {
-			await handleQueueDeferred();
-			showToast(`Шлюз ЕГИСЗ временно недоступен (${err instanceof Error ? err.message : String(err)}). Документ сохранён в очередь.`, "warning");
+			showToast(
+				`Не удалось отправить документ: ${err instanceof Error ? err.message : String(err)}. Черновик остался открыт.`,
+				"warning",
+			);
 		} finally {
 			setIsSending(false);
 		}

@@ -104,10 +104,10 @@ export function generateEgiszDentalCdaXml(payload: EgiszDentalCdaPayload): strin
 	const recommendations = payload.recommendations || "Наблюдение";
 
 	const patient = {
-		patientId: payload.patient.patientId || "pat",
+		patientId: payload.patient.patientId || "",
 		name: { first: patGiven, last: patFamily, middle: patPatronymic || undefined },
 		snils: payload.patient.patientSnils,
-		birthDate: payload.patient.patientBirthDate || "1980-01-01",
+		birthDate: payload.patient.patientBirthDate || null,
 		gender,
 		polisOms: payload.patient.patientPolisOms,
 	};

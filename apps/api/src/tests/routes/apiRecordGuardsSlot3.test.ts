@@ -84,9 +84,33 @@ describe("Slot 3 Runtime Record Guards — Negative & Boundary Verification", ()
 				makeOutboxRow({ patientAdministrativeProfile: badProfile }),
 			);
 			assert.equal(formatted.patient.snils, "");
-			assert.equal(formatted.patient.cardNumber, "ЭМК");
+			assert.equal(formatted.patient.cardNumber, "");
+			assert.notEqual(formatted.patient.cardNumber, "ЭМК");
 			assert.equal(formatted.patient.polisOms, undefined);
 		}
+
+		const nullSignedAtFormatted = formatOutboxRowForJournal(
+			makeOutboxRow({
+				doctorSignaturePkcs7: "BASE64_DOC_SIG",
+				doctorSignedAt: null,
+				moSignaturePkcs7: "BASE64_MO_SIG",
+				moSignedAt: null,
+			}),
+		);
+		assert.equal(nullSignedAtFormatted.doctorSignature?.signedAt, "");
+		assert.equal(nullSignedAtFormatted.moSignature?.signedAt, "");
+
+		const explicitSignedAt = new Date("2026-10-12T09:15:00.000Z");
+		const withSignedAtFormatted = formatOutboxRowForJournal(
+			makeOutboxRow({
+				doctorSignaturePkcs7: "BASE64_DOC_SIG",
+				doctorSignedAt: explicitSignedAt,
+				moSignaturePkcs7: "BASE64_MO_SIG",
+				moSignedAt: explicitSignedAt,
+			}),
+		);
+		assert.equal(withSignedAtFormatted.doctorSignature?.signedAt, explicitSignedAt.toISOString());
+		assert.equal(withSignedAtFormatted.moSignature?.signedAt, explicitSignedAt.toISOString());
 
 		const validFormatted = formatOutboxRowForJournal(
 			makeOutboxRow({

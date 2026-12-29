@@ -92,9 +92,9 @@ export function buildCdaRecordTarget(patient: PatientCdaInfo, clinicOid: string)
 		: `<administrativeGenderCode nullFlavor="UNK"/>`;
 
 	const birthDateRaw = patient.birthDate ? new Date(patient.birthDate) : null;
-	const birthTime = birthDateRaw && !Number.isNaN(birthDateRaw.getTime())
-		? formatHl7DateTime(birthDateRaw, false)
-		: "19800101";
+	const birthTimeXml = birthDateRaw && !Number.isNaN(birthDateRaw.getTime())
+		? `<birthTime value="${formatHl7DateTime(birthDateRaw, false)}"/>`
+		: `<birthTime nullFlavor="NI"/>`;
 
 	return `
 	<recordTarget>
@@ -108,7 +108,7 @@ export function buildCdaRecordTarget(patient: PatientCdaInfo, clinicOid: string)
 					<given>${escapeXml(patient.name.first)}</given>${middleGiven}
 				</name>
 				${genderXml}
-				<birthTime value="${birthTime}"/>
+				${birthTimeXml}
 				<languageCommunication>
 					<languageCode code="ru-RU"/>
 					<preferenceInd value="true"/>

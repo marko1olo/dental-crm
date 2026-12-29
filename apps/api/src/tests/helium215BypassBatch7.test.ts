@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import { after, before, describe, test } from "node:test";
 import { generateUuidV7 } from "@dental/shared";
 import Fastify, { type FastifyInstance } from "fastify";
+import { eq } from "drizzle-orm";
 import {
 	communicationEvents,
 	egiszBlankPermissions,
@@ -729,5 +730,132 @@ describe("Helium-215 allowAdminSecretBypass Batch 7 regression (PG18)", () => {
 			404,
 			`Removed POST /api/telephony/calls/cleanup-stale must return 404, got ${removedCleanupRes.statusCode}`,
 		);
+	});
+
+	test("POST /api/egisz/packages resolves clinicOid from organization DB config when canonical payload omits metadata.clinicOid", async () => {
+		const orgOid = "1.2.643.5.1.13.13.12.2.77.21501";
+		const testVisitId = fixtureUuid(FIXTURE_NS, 90);
+		const testPatientId = fixtureUuid(FIXTURE_NS, 91);
+
+		await withFixtureTenant(ORG_ID, async (tx) => {
+			await tx
+				.insert(patients)
+				.values({
+					id: testPatientId,
+					organizationId: ORG_ID,
+					fullName: "Пациент Канон Тест",
+					phone: "+79000000216",
+					status: "active",
+				})
+				.onConflictDoNothing();
+			await tx
+				.insert(visits)
+				.values({
+					id: testVisitId,
+					organizationId: ORG_ID,
+					patientId: testPatientId,
+					status: "signed",
+				})
+				.onConflictDoNothing();
+			await tx
+				.update(organizations)
+				.set({
+					workspaceFeatureFlags: {
+						n3HealthVipnetConfig: {
+							authGuid: "11111111-2222-3333-4444-555555555555",
+							idLpu: "LPU-H215",
+							clinicOid: orgOid,
+							emkServiceUrl: "http://127.0.0.1:18080/emk/EMKService.svc",
+							pixServiceUrl: "http://127.0.0.1:18080/emk/PixService.svc",
+							nsiFhirUrl: "http://127.0.0.1:18080/nsi/fhir/term/",
+							eventLogApiUrl: "http://127.0.0.1:18080/eventlog/",
+							eventLogToken: "synthetic-token-h215",
+							isVipnetChannelActive: false,
+							timeoutMs: 5000,
+						},
+					},
+				})
+				.where(eq(organizations.id, ORG_ID));
+		});
+
+		const prevClinicOid = process.env.EGISZ_CLINIC_OID;
+		delete process.env.EGISZ_CLINIC_OID;
+		try {
+			const canonicalWithEmptyOid = await app.inject({
+				method: "POST",
+				url: "/api/egisz/packages",
+				headers: {
+					"content-type": "application/json",
+					[CLINIC_TOKEN_HEADER]: clinicToken,
+					[STAFF_TOKEN_HEADER]: staffToken,
+					"idempotency-key": generateUuidV7(),
+				},
+				payload: {
+					documentId: testVisitId,
+					documentVersion: 1,
+					xmlCanonicalPayload: '<?xml version="1.0" encoding="UTF-8"?><ClinicalDocument xmlns="urn:hl7-org:v3"/>',
+					doctorSignature: {
+						signatureBase64: "MIIBagYJKoZIhvcNAQcCoIIBWzCCAVcCAQEx",
+						certificateSerialNumber: "20267701001",
+						certificateSubject: "Врач Тест",
+						signedAt: "2026-10-12T10:00:00.000Z",
+						algorithmOid: "1.2.643.7.1.1.1.1",
+					},
+					metadata: {
+						clinicOid: "",
+						docTypeNsiCode: "108",
+					},
+				},
+			});
+			// Proves clinicOid validation passed via DB config (note: pre-existing FK gap when documentId === visitId isn't in generated_documents)
+			assert.notEqual(
+				canonicalWithEmptyOid.statusCode,
+				400,
+				`Canonical payload with empty clinicOid must inherit DB clinicOid, got 400: ${canonicalWithEmptyOid.body}`,
+			);
+			assert.equal(
+				canonicalWithEmptyOid.body.includes("clinicOid"),
+				false,
+				`Canonical payload must not fail on clinicOid when DB config has it: ${canonicalWithEmptyOid.body}`,
+			);
+
+			// Negative check: when DB config has no clinicOid either, canonical payload must fail with 400 on metadata.clinicOid
+			await withFixtureTenant(ORG_ID, async (tx) => {
+				await tx
+					.update(organizations)
+					.set({ workspaceFeatureFlags: {} })
+					.where(eq(organizations.id, ORG_ID));
+			});
+			const canonicalMissingEverywhere = await app.inject({
+				method: "POST",
+				url: "/api/egisz/packages",
+				headers: {
+					"content-type": "application/json",
+					[CLINIC_TOKEN_HEADER]: clinicToken,
+					[STAFF_TOKEN_HEADER]: staffToken,
+					"idempotency-key": generateUuidV7(),
+				},
+				payload: {
+					documentId: testVisitId,
+					documentVersion: 1,
+					xmlCanonicalPayload: '<?xml version="1.0" encoding="UTF-8"?><ClinicalDocument xmlns="urn:hl7-org:v3"/>',
+					doctorSignature: {
+						signatureBase64: "MIIBagYJKoZIhvcNAQcCoIIBWzCCAVcCAQEx",
+						certificateSerialNumber: "20267701001",
+						certificateSubject: "Врач Тест",
+						signedAt: "2026-10-12T10:00:00.000Z",
+						algorithmOid: "1.2.643.7.1.1.1.1",
+					},
+					metadata: {
+						clinicOid: "",
+						docTypeNsiCode: "108",
+					},
+				},
+			});
+			assert.equal(canonicalMissingEverywhere.statusCode, 400);
+			assert.ok(canonicalMissingEverywhere.body.includes("clinicOid"));
+		} finally {
+			if (prevClinicOid !== undefined) process.env.EGISZ_CLINIC_OID = prevClinicOid;
+		}
 	});
 });

@@ -192,6 +192,7 @@ describe("Contracts, Prescriptions and Forms Mock Purity (Wave 107 - THE HAMMER,
 		});
 		assert.ok(!htmlCert.includes("undefined •"), "Warranty certificate must never leak raw undefined in clinic header");
 		assert.ok(!htmlCert.includes("Тел: undefined"), "Warranty certificate must never leak undefined phone");
+		assert.equal(htmlCert.includes("ЭМК"), false, "Warranty certificate must not fabricate 'ЭМК' card number");
 		assert.ok(htmlCert.includes("break-inside: avoid;"), "signatures-block must include break-inside: avoid;");
 
 		const htmlAct = generateWarrantyRemediationActHtml({
