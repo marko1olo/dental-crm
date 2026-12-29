@@ -144,7 +144,7 @@ export const ScheduleClipboardTable: React.FC<ScheduleClipboardTableProps> = ({
 							</span>
 						</div>
 						<div className="text-xs text-[var(--ink-muted)] space-y-0.5">
-							<div>Врач: {item.doctorName}</div>
+							{item.doctorName.trim() ? <div>Врач: {item.doctorName}</div> : null}
 							<div>Повод: {item.serviceTitle}</div>
 							<div>Скопировано: {formatCopiedAt(item.copiedAt, clinicTimezone)}</div>
 						</div>

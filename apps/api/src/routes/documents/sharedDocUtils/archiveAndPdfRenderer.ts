@@ -292,11 +292,14 @@ export function applySignatureStampIfSigned(
 		: isContract
 			? document.signatureAttestation?.staffFullName ||
 				"Руководитель медицинской организации / Главный врач"
-			: "Врач-стоматолог клиники";
+			: "";
 	const certSubject =
-		document.doctorCertSubject ||
-		document.signatureAttestation?.staffFullName ||
+		document.doctorCertSubject?.trim() ||
+		document.signatureAttestation?.staffFullName?.trim() ||
 		defaultSubject;
+	if (!certSubject) {
+		return html;
+	}
 	const signedAt =
 		document.doctorSignedAt ||
 		document.signatureAttestation?.signedAt ||

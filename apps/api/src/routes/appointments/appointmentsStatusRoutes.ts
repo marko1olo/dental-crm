@@ -55,8 +55,8 @@ export async function dispatchPatientArrivedIntercom(
 
 		await ensureDefaultStaffChannels(orgId, tx);
 
-		const senderName = identity.fullName || "Ресепшен (Регистратура)";
-		const senderRole = identity.role || "admin";
+		const senderName = identity.fullName?.trim() || "";
+		const senderRole = identity.role?.trim() || "";
 
 		const targetChannels = await fetchTargetIntercomChannels(
 			tx,

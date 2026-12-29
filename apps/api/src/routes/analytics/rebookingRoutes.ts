@@ -693,7 +693,7 @@ export async function registerRebookingRoutes(app: FastifyInstance) {
 			const body = parseRes.data;
 
 				const patientName = body.patientName?.trim() || "";
-				const rebookedBy = body.rebookedBy?.trim() || "Сотрудник";
+				const rebookedBy = body.rebookedBy?.trim() || "";
 				const clinicTz = body.appointmentDate?.trim()
 					? null
 					: resolveValidIanaTimeZone(await clinicTimeZone(orgId, tx));

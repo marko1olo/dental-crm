@@ -31,9 +31,11 @@ export const StaffChatMessageItem: React.FC<StaffChatMessageItemProps> = ({
 			<div className="flex items-center justify-between mb-1.5">
 				<div className="flex items-center gap-2 flex-wrap">
 					<span className="text-xs font-bold text-[var(--ink)]">{m.senderName}</span>
-					<span className="text-[10px] text-[var(--ink-muted)] bg-[var(--paper-soft)] border border-[var(--line)] px-1.5 py-0.5 rounded font-medium">
-						{m.senderRole}
-					</span>
+					{m.senderRole.trim() ? (
+						<span className="text-[10px] text-[var(--ink-muted)] bg-[var(--paper-soft)] border border-[var(--line)] px-1.5 py-0.5 rounded font-medium">
+							{m.senderRole}
+						</span>
+					) : null}
 					{isPing && <span className="text-[10px] px-1.5 py-0.5 rounded font-bold bg-teal-500/20 text-teal-800 dark:text-teal-300">Интерком</span>}
 					{isUrgent && (
 						<span className="text-[10px] px-1.5 py-0.5 rounded font-bold bg-amber-500/20 text-amber-800 dark:text-amber-300 flex items-center gap-1">
@@ -111,7 +113,10 @@ export const StaffChatMessageItem: React.FC<StaffChatMessageItemProps> = ({
 									className="inline-flex items-center gap-1 text-[11px] bg-emerald-500/15 border border-emerald-500/30 text-emerald-800 dark:text-emerald-300 px-2 py-0.5 rounded-md font-semibold"
 								>
 									<CheckCheck size={12} />
-									<span>{ack.staffName}: {ack.ackType === "on_my_way" ? "Иду! (1 мин)" : "Буду через 3-5 мин"}</span>
+									<span>
+										{ack.staffName.trim() ? `${ack.staffName}: ` : ""}
+										{ack.ackType === "on_my_way" ? "Иду! (1 мин)" : "Буду через 3-5 мин"}
+									</span>
 								</span>
 							))}
 						</div>

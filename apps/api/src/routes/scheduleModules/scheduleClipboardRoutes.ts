@@ -198,7 +198,7 @@ export async function registerScheduleClipboardRoutes(app: FastifyInstance) {
 				.values({
 					organizationId: orgId,
 					appointmentId: source.id,
-					patientName: source.patientName?.trim() || "Пациент не указан",
+					patientName: source.patientName?.trim() || "",
 					doctorName: source.doctorName?.trim() || "",
 					serviceTitle,
 					durationMinutes,

@@ -234,7 +234,7 @@ export function registerPediatricDiplomaRoutes(app: FastifyInstance): void {
 					diplomaNumber: payload.diplomaNumber ?? `ДИПЛОМ-ГЕРОЙ-${formatShortEntityCode(doc.id, 8)}`,
 					patientName: payload.patientName ?? "Юный пациент",
 					...(payload.patientAgeYears !== undefined ? { patientAgeYears: payload.patientAgeYears } : {}),
-					doctorName: payload.doctorName ?? "Врач-стоматолог",
+					doctorName: payload.doctorName?.trim() || "",
 					clinicName: payload.clinicName ?? "DENTE",
 					awardReasonRu: payload.awardReasonRu ?? "За выдающееся мужество в кресле стоматолога!",
 					awardedDateIso: payload.awardedDateIso ?? doc.createdAt?.toISOString() ?? new Date().toISOString(),

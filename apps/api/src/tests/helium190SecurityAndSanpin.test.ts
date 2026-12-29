@@ -464,6 +464,53 @@ describe("Helium-190 Security & SanPiN Fixes (Live PG18)", () => {
 		assert.equal(formatted.clinic.oid, "");
 		assert.equal(formatted.registrationInfo?.regNumber, "tx-abc-123");
 		assert.equal(formatted.registrationInfo?.registryOid, "");
+		assert.equal(formatted.doctor.fullName, "Врач");
+		assert.equal(formatted.doctor.position, "doctor");
+
+		const emptyActorFormatted = formatOutboxRowForJournal(
+			{
+				id: OUTBOX_ID,
+				visitId: null,
+				documentId: null,
+				patientId: PATIENT_ID,
+				doctorId: DOCTOR_ID,
+				docTypeNsiCode: "105",
+				status: "ready_for_dispatch",
+				attempts: 0,
+				maxAttempts: 5,
+				scheduledAt: new Date("2026-12-14T20:30:00.000Z"),
+				nextAttemptAt: new Date("2026-12-14T20:30:00.000Z"),
+				remdDocumentId: null,
+				remdTransactionId: null,
+				lastErrorClass: null,
+				lastErrorMessage: null,
+				doctorSignaturePkcs7: "sig-only",
+				doctorCertSerial: null,
+				doctorCertSubject: null,
+				doctorSignedAt: null,
+				moSignaturePkcs7: null,
+				moCertSerial: null,
+				moCertSubject: null,
+				moSignedAt: null,
+				payloadHashSha256: null,
+				dedupeKey: "k-2",
+				createdAt: new Date("2026-12-14T20:30:00.000Z"),
+				updatedAt: new Date("2026-12-14T20:30:00.000Z"),
+				patientFullName: null,
+				patientBirthDate: null,
+				patientAdministrativeProfile: null,
+				doctorFullName: null,
+				doctorRole: null,
+				doctorSnils: null,
+				organizationName: "Клиника",
+				organizationInn: null,
+				organizationOgrn: null,
+			},
+			"Europe/Samara",
+		);
+		assert.equal(emptyActorFormatted.doctor.fullName, "");
+		assert.equal(emptyActorFormatted.doctor.position, "");
+		assert.equal(emptyActorFormatted.doctorSignature?.certificateSubject, "");
 		} finally {
 			if (prevOid !== undefined) process.env.EGISZ_CLINIC_OID = prevOid;
 		}

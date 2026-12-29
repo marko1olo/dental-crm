@@ -217,8 +217,8 @@ export function registerStaffChatIntercomRoutes(app: FastifyInstance): void {
 				};
 			}
 
-			const staffName = principal.fullName || "Сотрудник";
-			const staffRole = principal.role || "staff";
+			const staffName = principal.fullName?.trim() || "";
+			const staffRole = principal.role?.trim() || "";
 
 			const ackParams: Parameters<typeof recordIntercomAck>[0] = {
 				organizationId,

@@ -12,6 +12,7 @@ import {
 	labItems,
 	labOrderEvents,
 	labOrders,
+	users,
 	visits,
 	warrantyCertificates,
 } from "../../../db/schema.js";
@@ -21,6 +22,8 @@ import { clinicTimeZone } from "../../../services/reports/managerReports/timezon
 export interface LabOrderMarkInstalledInput {
 	readonly clinicalNotes?: string | undefined;
 	readonly doctorId?: string | undefined;
+	readonly actorId?: string | null | undefined;
+	readonly actorName?: string | null | undefined;
 	readonly idempotencyKey?: string | undefined;
 	readonly logger?: FastifyBaseLogger | { warn: (obj: unknown, msg?: string) => void } | undefined;
 }
@@ -68,12 +71,24 @@ export async function executeLabOrderMarkInstalled(
 			.where(and(eq(labOrders.id, order.id), eq(labOrders.organizationId, orgId)))
 			.returning();
 
+		const resolvedActorId = input.actorId ?? input.doctorId ?? order.doctorId ?? null;
+		let resolvedActorName = input.actorName?.trim() || "";
+		if (!resolvedActorName && resolvedActorId) {
+			const [actorUser] = await tx
+				.select({ fullName: users.fullName })
+				.from(users)
+				.where(and(eq(users.id, resolvedActorId), eq(users.organizationId, orgId)))
+				.limit(1);
+			resolvedActorName = actorUser?.fullName?.trim() || "";
+		}
+
 		await tx.insert(labOrderEvents).values({
 			organizationId: orgId,
 			labOrderId: order.id,
 			milestone: "installed",
 			actorType: "clinic_doctor",
-			actorName: "Врач-ортопед",
+			actorId: resolvedActorId,
+			actorName: resolvedActorName,
 			notes: "Ортопедическая конструкция успешно установлена и сдана пациенту.",
 		});
 

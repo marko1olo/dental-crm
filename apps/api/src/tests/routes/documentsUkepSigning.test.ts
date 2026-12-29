@@ -671,5 +671,21 @@ describe("Document UKEP / UNEP & GOST Digital Signature Rigor", () => {
 				);
 			}
 		}
+
+		// Empty subject & attestation must NOT fabricate "Врач-стоматолог клиники" or crash Zod
+		const unsignedSubjectDoc: GeneratedDocument = {
+			...ukepDoc,
+			doctorCertSubject: null,
+			signatureAttestation: null,
+			doctorSignaturePkcs7: "sig-present",
+		};
+		const emptySubjectHtml = "<html><body><p>Текст</p></body></html>";
+		const emptySubjectStamp = applySignatureStampIfSigned(
+			unsignedSubjectDoc,
+			emptySubjectHtml,
+			"Asia/Vladivostok",
+		);
+		assert.strictEqual(emptySubjectStamp.includes("Врач-стоматолог клиники"), false);
+		assert.strictEqual(emptySubjectStamp, emptySubjectHtml);
 	});
 });

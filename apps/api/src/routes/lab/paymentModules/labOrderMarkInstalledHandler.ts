@@ -5,6 +5,7 @@ import { requireVerifiedPrincipal } from "../../../security/unifiedAuthPerimeter
 import { wsBroker } from "../../../services/websocketBroker.js";
 import { extractIdempotencyKey } from "../../../utils/httpIdempotency.js";
 import { executeLabOrderMarkInstalled } from "./labOrderMarkInstalledDb.js";
+import { resolveLabEventActor } from "../pipelineModules/pipelineStageHandler.js";
 
 const markInstalledParamsSchema = z.object({
 	id: z.string().uuid("Идентификатор наряда ЗТЛ должен быть корректным UUID"),
@@ -74,9 +75,19 @@ export async function labOrderMarkInstalledHandler(
 		});
 	}
 	const data = parsed.data;
+	const requestActor =
+		externalTx !== undefined
+			? await resolveLabEventActor(request, externalTx, orgId)
+			: null;
 
 	const result = await executeLabOrderMarkInstalled(orgId, paramsParsed.data.id, {
 		...data,
+		...(requestActor
+			? {
+					actorId: requestActor.actorId,
+					actorName: requestActor.actorName,
+				}
+			: {}),
 		idempotencyKey,
 		logger: request.log,
 	}, externalTx);

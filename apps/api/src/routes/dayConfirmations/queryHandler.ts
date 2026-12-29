@@ -261,10 +261,10 @@ export function registerDayConfirmationQueryRoute(app: FastifyInstance): void {
 					startsAt: appointment.startsAt,
 					status: appointment.status,
 					patientId: appointment.patientId,
-					patientName: patient?.fullName ?? "Пациент не указан",
+					patientName: patient?.fullName?.trim() || "",
 					phone,
 					doctorName: appointment.doctorUserId
-						? (staffById.get(appointment.doctorUserId) ?? "Врач не в списке")
+						? (staffById.get(appointment.doctorUserId)?.trim() || null)
 						: null,
 					reminder,
 					patientClickedAt: clickedAt,

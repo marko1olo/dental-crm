@@ -630,6 +630,19 @@ describe("цена заказа ЗТЛ — деньги с точностью д
 		const markRes = await executeLabOrderMarkInstalled(ORGANIZATION_ID, installedOrderId, {});
 		assert.equal(markRes.kind, "ok");
 
+		const eventRows = await withFixtureTenant(ORGANIZATION_ID, async (tx) =>
+			tx.execute<{ actor_name: string; actor_id: string | null }>(sql`
+				select actor_name, actor_id
+				  from lab_order_events
+				 where organization_id = ${ORGANIZATION_ID}::uuid
+				   and lab_order_id = ${installedOrderId}::uuid
+				   and milestone = 'installed'
+			`),
+		);
+		assert.equal(eventRows.rows[0]?.actor_id, DOCTOR_ID);
+		assert.equal(eventRows.rows[0]?.actor_name, "Врач сторожа денег ЗТЛ");
+		assert.notEqual(eventRows.rows[0]?.actor_name, "Врач-ортопед");
+
 		const certRow = await withFixtureTenant(ORGANIZATION_ID, async (tx) =>
 			tx.execute<{ certificate_number: string; items_json: Array<{ laboratoryName?: string | null }> }>(sql`
 				select certificate_number, items_json

@@ -223,7 +223,9 @@ export const RebookingConversionPanel: React.FC<RebookingConversionPanelProps> =
 				header: "Специалист",
 				render: (staff) => (
 					<div>
-						<div className="font-medium text-[var(--ink)]">{staff.staffName}</div>
+						<div className="font-medium text-[var(--ink)]">
+							{staff.staffName.trim() || "Без назначенного врача"}
+						</div>
 						{staff.specialty && (
 							<div className="text-[11px] text-[var(--ink-muted)]">{staff.specialty}</div>
 						)}
@@ -513,7 +515,7 @@ export const RebookingConversionPanel: React.FC<RebookingConversionPanelProps> =
 								<div className="flex items-start justify-between gap-2">
 									<div className="min-w-0">
 										<div className="font-semibold text-sm text-[var(--ink)] truncate">
-											{staff.staffName}
+											{staff.staffName.trim() || "Без назначенного врача"}
 										</div>
 										{staff.specialty && (
 											<div className="text-xs text-[var(--ink-muted)] truncate">
@@ -638,17 +640,25 @@ export const RebookingConversionPanel: React.FC<RebookingConversionPanelProps> =
 								<div className="space-y-0.5 min-w-0">
 									<div className="flex items-center gap-2">
 										<span className="font-semibold text-[var(--ink)] truncate">{ev.patientName}</span>
-										<span className="text-[var(--ink-muted)]">•</span>
-										<span className="text-[var(--ink-muted)] truncate">{ev.doctorName}</span>
+										{ev.doctorName.trim() ? (
+											<>
+												<span className="text-[var(--ink-muted)]">•</span>
+												<span className="text-[var(--ink-muted)] truncate">{ev.doctorName}</span>
+											</>
+										) : null}
 									</div>
 									<div className="text-[11px] text-[var(--ink-muted)] flex flex-wrap items-center gap-2">
 										<span>
 											Запись на: <strong className="text-[var(--ink)] font-mono">{ev.appointmentDate}</strong>
 										</span>
-										<span>•</span>
-										<span>
-											Оформлена: <strong className="text-[var(--ink)]">{ev.rebookedBy}</strong>
-										</span>
+										{ev.rebookedBy.trim() ? (
+											<>
+												<span>•</span>
+												<span>
+													Оформлена: <strong className="text-[var(--ink)]">{ev.rebookedBy}</strong>
+												</span>
+											</>
+										) : null}
 									</div>
 								</div>
 

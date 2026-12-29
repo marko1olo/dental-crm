@@ -621,7 +621,7 @@ export async function registerTemplateRenderAndPreviewRoutes(
 					if (docUser) {
 						doctorContextData = {
 							fullName: docUser.fullName,
-							position: docUser.role ?? "Врач-стоматолог",
+							position: docUser.role?.trim() || "",
 							specialty: "Стоматология",
 						};
 					}

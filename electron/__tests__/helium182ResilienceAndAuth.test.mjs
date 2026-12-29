@@ -15,7 +15,12 @@ import { launchExternalCtViewer } from "../src/ctViewerBridge.cjs";
 import { createWarmLanStandbyDaemon } from "../src/daemons/warmLanStandbyDaemon.cjs";
 import { startDenteHwAgentServer } from "../src/denteHwAgentServer.cjs";
 import { probeClinicDiscoveryEndpoint } from "../src/lanBeaconDesktopBridge.cjs";
-import { generateLocalClinicCa, issueLanLeafCertificate } from "../src/lanTlsAndDiscovery.cjs";
+import {
+	derInt,
+	generateLocalClinicCa,
+	generatePositiveSerialBuffer,
+	issueLanLeafCertificate,
+} from "../src/lanTlsAndDiscovery.cjs";
 import {
 	MAX_POS_HTTP_RESPONSE_BYTES,
 	executeInpasDcServiceCommand,
@@ -500,5 +505,49 @@ describe("Helium-182 Electron P0/P1/P2 resilience & security regressions", () =>
 		});
 		// Regardless of OS spawn behavior for dummy exe, it must not throw yauzl error
 		assert.equal(typeof launchRes.success, "boolean");
+	});
+
+	it("8. lanTlsAndDiscovery derInt encodes minimal X.690 integers, positive serials, and passes 1000x CA+Leaf X509 verify stress test", () => {
+		// Edge cases per X.690 §8.3.2 & RFC 5280 §4.1.2.2
+		assert.deepEqual(derInt(0), Buffer.from([0x02, 0x01, 0x00]));
+		assert.deepEqual(derInt(0x7f), Buffer.from([0x02, 0x01, 0x7f]));
+		assert.deepEqual(derInt(0x80), Buffer.from([0x02, 0x02, 0x00, 0x80]));
+		assert.deepEqual(derInt(0x123), Buffer.from([0x02, 0x02, 0x01, 0x23]));
+		assert.deepEqual(derInt(Buffer.from([])), Buffer.from([0x02, 0x01, 0x00]));
+		assert.deepEqual(derInt(Buffer.from([0x00, 0x42])), Buffer.from([0x02, 0x01, 0x42]));
+		assert.deepEqual(derInt(Buffer.from([0x00, 0x00, 0x01])), Buffer.from([0x02, 0x01, 0x01]));
+		assert.deepEqual(derInt(Buffer.from([0x00, 0x00, 0x00])), Buffer.from([0x02, 0x01, 0x00]));
+		assert.deepEqual(derInt(Buffer.from([0x00, 0x80])), Buffer.from([0x02, 0x02, 0x00, 0x80]));
+		assert.deepEqual(derInt(Buffer.from([0x00, 0x00, 0x80])), Buffer.from([0x02, 0x02, 0x00, 0x80]));
+		assert.deepEqual(derInt(Buffer.from([0x80])), Buffer.from([0x02, 0x02, 0x00, 0x80]));
+		assert.deepEqual(derInt(Buffer.from([0xff, 0x01])), Buffer.from([0x02, 0x03, 0x00, 0xff, 0x01]));
+
+		const origRandomBytes = crypto.randomBytes;
+		try {
+			crypto.randomBytes = () => Buffer.alloc(12, 0);
+			const zeroFallback = generatePositiveSerialBuffer(12);
+			assert.equal(zeroFallback.every((b) => b === 0), false);
+			assert.equal(zeroFallback[zeroFallback.length - 1], 1);
+		} finally {
+			crypto.randomBytes = origRandomBytes;
+		}
+
+		// Stress test: 1000 CA+Leaf generations (~1.5s) — zero ERR_OSSL_ASN1_ILLEGAL_PADDING,
+		// every serial strictly positive, and every leaf verified against its CA public key.
+		for (let i = 0; i < 1000; i += 1) {
+			const ca = generateLocalClinicCa();
+			const leaf = issueLanLeafCertificate({
+				...ca,
+				clinicHex: "stress01",
+				lanIps: ["127.0.0.1"],
+			});
+			const caCert = new crypto.X509Certificate(ca.caCertPem);
+			const leafCert = new crypto.X509Certificate(leaf.certPem);
+			assert.equal(caCert.ca, true);
+			assert.equal(leafCert.ca, false);
+			assert.ok(BigInt(`0x${caCert.serialNumber}`) > 0n);
+			assert.ok(BigInt(`0x${leafCert.serialNumber}`) > 0n);
+			assert.equal(leafCert.verify(caCert.publicKey), true);
+		}
 	});
 });
