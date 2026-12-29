@@ -245,6 +245,11 @@ export interface CbctLeftToolDockProps {
 	/** Callback to toggle Clear View mode */
 	readonly onToggleClearView?: (() => void) | undefined;
 
+	/** Trigger opening the lesion volume panel/card (V) */
+	readonly onOpenLesionVolume?: (() => void) | undefined;
+	/** Trigger opening ridge width measurement section (G) */
+	readonly onOpenRidgeWidth?: (() => void) | undefined;
+
 	/** Optional container class name */
 	readonly className?: string | undefined;
 }

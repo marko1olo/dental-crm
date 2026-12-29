@@ -33,8 +33,8 @@ describe("Planmeca Romexis 6.x / Ez3D-i Left Tool Dock Architecture", () => {
 				}),
 			);
 			assert.equal(crosshairHtml.includes("Перекрестие срезов (C)"), true);
-			assert.equal(crosshairHtml.includes("Яркость / Контраст (W)"), true);
-			assert.equal(crosshairHtml.includes("Перемещение среза (H)"), true);
+			assert.equal(crosshairHtml.includes("Окно и контраст (С)"), true);
+			assert.equal(crosshairHtml.includes("Перемещение среза (П)"), true);
 			assert.equal(crosshairHtml.includes("Увеличение (Z)"), true);
 			assert.equal(crosshairHtml.includes("Линейка (M)"), true);
 			assert.equal(crosshairHtml.includes("Угломер (A)"), true);

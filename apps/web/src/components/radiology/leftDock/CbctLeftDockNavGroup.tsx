@@ -39,7 +39,7 @@ export const CbctLeftDockNavGroup: React.FC<CbctLeftDockNavGroupProps> = ({
 				</DenteButton>
 			</DockTooltip>
 
-			<DockTooltip text="Яркость / Контраст (W)">
+			<DockTooltip text="Окно и контраст (С)">
 				<DenteButton
 					type="button"
 					variant="ghost"
@@ -49,31 +49,43 @@ export const CbctLeftDockNavGroup: React.FC<CbctLeftDockNavGroupProps> = ({
 						onSelectTool("window_level");
 						onToggleWlMenu?.();
 					}}
-					className={getToolBtnClass(activeTool === "window_level" || isWlMenuOpen)}
-					title="Окно контрастности (W/L)"
+					className={`relative ${getToolBtnClass(activeTool === "window_level" || isWlMenuOpen)}`}
+					title="Окно и контраст (клавиша С)"
 					data-testid="cbct-tool-wl"
 				>
 					<span className="flex flex-col items-center justify-center gap-0.5 leading-none text-center">
 						<Sliders className="w-3.5 h-3.5 shrink-0" />
 						<span className="text-[10.5px] leading-none font-medium whitespace-nowrap">Яркость</span>
 					</span>
+					<kbd
+						aria-hidden="true"
+						className="absolute top-0.5 right-0.5 text-[9px] leading-none font-sans font-semibold px-1 py-0.5 rounded bg-[var(--paper-strong)]/90 border border-[var(--line)] text-[var(--ink-muted)]"
+					>
+						С
+					</kbd>
 				</DenteButton>
 			</DockTooltip>
 
-			<DockTooltip text="Перемещение среза (H)">
+			<DockTooltip text="Перемещение среза (П)">
 				<DenteButton
 					type="button"
 					variant="ghost"
 					size="sm"
 					multiline
 					onClick={() => onSelectTool("pan")}
-					className={getToolBtnClass(activeTool === "pan")}
-					title="Перемещение среза"
+					className={`relative ${getToolBtnClass(activeTool === "pan")}`}
+					title="Перемещение среза (клавиша П)"
 				>
 					<span className="flex flex-col items-center justify-center gap-0.5 leading-none text-center">
 						<Hand className="w-3.5 h-3.5 shrink-0" />
 						<span className="text-[10.5px] leading-none font-medium">Рука</span>
 					</span>
+					<kbd
+						aria-hidden="true"
+						className="absolute top-0.5 right-0.5 text-[9px] leading-none font-sans font-semibold px-1 py-0.5 rounded bg-[var(--paper-strong)]/90 border border-[var(--line)] text-[var(--ink-muted)]"
+					>
+						П
+					</kbd>
 				</DenteButton>
 			</DockTooltip>
 

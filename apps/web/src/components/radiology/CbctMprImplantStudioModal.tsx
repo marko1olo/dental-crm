@@ -568,6 +568,9 @@ export const CbctMprImplantStudioModal: React.FC<
 					onCopySnapshotToClipboard={ctrl.clipboardSnapshot.copySnapshotToClipboard}
 					reportShots={ctrl.reportShots}
 					isAnonymized={ctrl.isAnonymized}
+					clinicTimezone={ctrl.resolvedClinicTimezone}
+					onOpenDicomFolder={() => ctrl.dicomLoader.folderInputRef.current?.click()}
+					onOpenDicomZip={() => ctrl.dicomLoader.zipInputRef.current?.click()}
 					onCaptureReportShot={ctrl.handleCaptureReportShot}
 					onRenameReportShot={ctrl.handleRenameReportShot}
 					onRemoveReportShot={ctrl.handleRemoveReportShot}
@@ -577,7 +580,7 @@ export const CbctMprImplantStudioModal: React.FC<
 				/>
 
 				<main className="flex-1 flex min-h-0 w-full overflow-hidden relative">
-					{studioMode !== "trg" && (
+					{studioMode !== "trg" && studioMode !== "compare" && (
 					<CbctLeftToolDock
 						activeTool={state.activeTool}
 						onSelectTool={state.setActiveTool}
@@ -607,6 +610,14 @@ export const CbctMprImplantStudioModal: React.FC<
 						onChangeWindowScope={state.changeWindowScope}
 						onOpenSettings={() => state.setIsSettingsOpen(true)}
 						onOpenDicomFolder={() => ctrl.dicomLoader.folderInputRef.current?.click()}
+						onOpenLesionVolume={() => {
+							state.setIsSidebarOpen(true);
+							state.setInspectorSection("measurements");
+						}}
+						onOpenRidgeWidth={() => {
+							state.setIsSidebarOpen(true);
+							state.setInspectorSection("plan");
+						}}
 						onResetAll={ctrl.handleResetAll}
 						onResetView={ctrl.handleResetAll}
 						showDentalArch={state.showDentalArch}
@@ -627,6 +638,7 @@ export const CbctMprImplantStudioModal: React.FC<
 						mobileActiveTab={state.mobileActiveTab}
 						patientDisplayName={state.patientDisplayName}
 						patientId={patientId ?? undefined}
+						studyId={study?.id}
 						onSelectMobileTab={(tab) => {
 							state.setMobileActiveTab(tab);
 							if (tab === "planner" && studioMode !== "implant") {
@@ -769,7 +781,7 @@ export const CbctMprImplantStudioModal: React.FC<
 						onOpenCephalometry={(payload) => setCephLaunchPayload(payload)}
 					/>
 
-					{embedded2DStudy && studioMode !== "trg" && (
+					{embedded2DStudy && studioMode !== "trg" && studioMode !== "compare" && (
 						<CbctEmbedded2DComparePane
 							key={embedded2DStudy.id}
 							study={embedded2DStudy}
@@ -778,7 +790,7 @@ export const CbctMprImplantStudioModal: React.FC<
 						/>
 					)}
 
-					{studioMode !== "trg" && (
+					{studioMode !== "trg" && studioMode !== "compare" && (
 					<CbctRightSidebar
 						isSidebarOpen={state.isSidebarOpen}
 						setIsSidebarOpen={state.setIsSidebarOpen}
@@ -927,7 +939,7 @@ export const CbctMprImplantStudioModal: React.FC<
 					)}
 				</main>
 
-				{studioMode !== "trg" && shouldRenderCbctMobileBottomBar(state.volume, state.loadedSliceCount) && (
+				{studioMode !== "trg" && studioMode !== "compare" && shouldRenderCbctMobileBottomBar(state.volume, state.loadedSliceCount) && (
 					<div
 						className="md:hidden shrink-0 px-3 pt-2.5 pb-[max(14px,env(safe-area-inset-bottom))] border-t border-[var(--line)] bg-[var(--paper-strong)] flex flex-col gap-2"
 						data-testid="cbct-mobile-bottom-bar"
@@ -991,6 +1003,13 @@ export const CbctMprImplantStudioModal: React.FC<
 					activeViewport={state.activeViewport}
 					studioMode={state.studioMode}
 					volume={state.volume}
+					windowScope={state.windowScope}
+					hasViewportWindowOverride={Boolean(
+						state.viewportWindowOverrides &&
+							Object.keys(state.viewportWindowOverrides).length > 0,
+					)}
+					lastSavedAtIso={ctrl.lastSavedAtIso}
+					clinicTimezone={ctrl.resolvedClinicTimezone}
 					cursorReadout={
 						state.volume && !state.volume.isDisposed
 							? {

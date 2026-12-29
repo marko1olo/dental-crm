@@ -500,7 +500,7 @@ export function useCbctStudioController({
 		}
 	}, [isOpen, state.volume, initialImageIds, dicomLoader.handleLoadImageIds]);
 
-	const { flushViewerState } = useCbctStudioViewerPersistence({
+	const { flushViewerState, lastSavedAtIso } = useCbctStudioViewerPersistence({
 		isOpen,
 		study,
 		studyIdOverride: studyIdForPersistence,
@@ -992,5 +992,7 @@ export function useCbctStudioController({
 		renderViewportOverlays,
 		handleOpenPopoutWindow,
 		handleCloseStudio,
+		lastSavedAtIso,
+		resolvedClinicTimezone,
 	};
 }

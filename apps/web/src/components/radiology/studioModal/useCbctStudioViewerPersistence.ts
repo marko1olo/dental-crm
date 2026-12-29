@@ -6,7 +6,7 @@
  * flush при закрытии/размонтировании и Zero-Leak Draft при смене пациента или серии.
  */
 
-import { useCallback, useEffect, useRef } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { resolveActiveOfflineOrgScope } from "../../../lib/orgScope";
 import {
 	buildVolumeGeometryFingerprint,
@@ -117,13 +117,17 @@ export function useCbctStudioViewerPersistence({
 	patientId,
 	initialStudioMode,
 	state,
-}: UseCbctStudioViewerPersistenceProps): { readonly flushViewerState: () => void } {
+}: UseCbctStudioViewerPersistenceProps): {
+	readonly flushViewerState: () => void;
+	readonly lastSavedAtIso: string | null;
+} {
 	const timerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 	const pendingSaveRef = useRef<PendingViewerStateSave | null>(null);
 	const hydratedFingerprintKeyRef = useRef<string | null>(null);
 	const lastSavedJsonRef = useRef<string | null>(null);
 	const prevScopeKeyRef = useRef<string | null>(null);
 	const prevIsOpenRef = useRef<boolean>(isOpen);
+	const [lastSavedAtIso, setLastSavedAtIso] = useState<string | null>(null);
 
 	const organizationId = resolveActiveOfflineOrgScope();
 	const studySeriesUid = studySeriesUidOverride ?? study?.metadata?.dicomSeriesUid ?? null;
@@ -184,6 +188,7 @@ export function useCbctStudioViewerPersistence({
 		});
 		if (res.ok) {
 			lastSavedJsonRef.current = JSON.stringify(pending.state);
+			setLastSavedAtIso(new Date().toISOString());
 		}
 	}, []);
 
@@ -200,6 +205,7 @@ export function useCbctStudioViewerPersistence({
 			lastSavedJsonRef.current = null;
 			const cleanDefaults = buildDefaultCbctViewerState(state.doctorDefaults, initialStudioMode, null);
 			applyStateValues(cleanDefaults, true);
+			setLastSavedAtIso(null);
 		}
 	}, [scopeKey, isOpen, initialStudioMode, state.doctorDefaults, flushViewerState, applyStateValues]);
 
@@ -234,6 +240,7 @@ export function useCbctStudioViewerPersistence({
 				: { ...loaded.state, activeTab: initialStudioMode };
 			applyStateValues(nextBaseline, shouldRestoreTab);
 			lastSavedJsonRef.current = JSON.stringify(nextBaseline);
+			setLastSavedAtIso(loaded.savedAtIso);
 			return;
 		}
 
@@ -335,5 +342,5 @@ export function useCbctStudioViewerPersistence({
 		};
 	}, [flushViewerState]);
 
-	return { flushViewerState };
+	return { flushViewerState, lastSavedAtIso };
 }

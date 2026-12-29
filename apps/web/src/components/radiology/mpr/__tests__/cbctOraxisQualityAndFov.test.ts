@@ -384,6 +384,7 @@ describe("CBCT FOV Awareness & Oraxis-Grade Status Telemetry", () => {
 		assert.equal(collapsedStatusHtml.includes("  "), false, "28px footer bar must not render double spaces");
 		assert.equal(collapsedStatusHtml.includes("font-mono"), false, "28px footer bar must use sans-serif tabular-nums instead of font-mono");
 		assert.ok(collapsedStatusHtml.includes("x 3,5 · y -1,8 · z 0,0 мм · 1114 HU"), "28px footer bar must show compact cursor readout");
+		assert.ok(collapsedStatusHtml.includes("Окно, масштаб: все окна · с Alt одно окно"), "28px footer bar must show live window scope");
 
 		assert.equal(
 			formatCbctStatusCursorCompactRu(1.2, -46.1, -3.5, 1788.4),

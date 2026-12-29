@@ -11,8 +11,12 @@ import { CbctHeaderModeTabs } from "./header/CbctHeaderModeTabs";
 import { CbctHeaderExportActions } from "./header/CbctHeaderExportActions";
 import { CbctHeaderLayoutButtons } from "./header/CbctHeaderLayoutButtons";
 import { CbctHeaderStudioMenu } from "./header/CbctHeaderStudioMenu";
+import { CbctHeaderFileMenu } from "./header/CbctHeaderFileMenu";
 import { CbctContrastPopover } from "./CbctContrastPopover";
 import { CbctTools3DMenu } from "./CbctTools3DMenu";
+import { runBoneStlExport, runNiftiVolumeExport } from "./cbctTools3DActions";
+import { triggerBinaryDownload } from "../radiologyDicomExporter";
+import { showToast } from "../../GlobalToast";
 import { DenteButton } from "../../ui";
 
 export * from "./header/CbctHeaderTypes";
@@ -67,6 +71,7 @@ export const CbctHeaderBar: React.FC<CbctHeaderBarProps> = (props) => {
 							isOpen={isContrastOpen}
 							onClose={() => setIsContrastOpen(false)}
 							mobileSheet={isMobile}
+							volume={volume}
 							activePresetId={activePresetId}
 							onSelectClinicalPreset={onSelectClinicalPreset}
 							windowWidth={windowWidth ?? 1500}
@@ -143,6 +148,35 @@ export const CbctHeaderBar: React.FC<CbctHeaderBarProps> = (props) => {
 					onRemoveReportShot={props.onRemoveReportShot}
 					onToggleReportShotIncluded={props.onToggleReportShotIncluded}
 					onMoveReportShot={props.onMoveReportShot}
+				/>
+
+				<CbctHeaderFileMenu
+					hasVolume={Boolean(volume)}
+					onOpenDicomFolder={props.onOpenDicomFolder}
+					onOpenDicomZip={props.onOpenDicomZip}
+					onOpenComparisonSplit={onOpenComparisonSplit}
+					onCopySnapshotToClipboard={onCopySnapshotToClipboard}
+					onCaptureReportShot={props.onCaptureReportShot}
+					onExportBoneStl={() => {
+						const res = runBoneStlExport(volume, props.studyId);
+						if (!res.ok) {
+							showToast(res.messageRu, "warning");
+							return;
+						}
+						triggerBinaryDownload(new Uint8Array(res.buffer), res.filename, "model/stl");
+						showToast(res.summaryRu, "success");
+					}}
+					onExportPdfReport={handleExportPdfReport}
+					onExportAnonymizedCopy={() => {
+						const res = runNiftiVolumeExport(volume, props.studyId);
+						if (!res.ok) {
+							showToast(res.messageRu, "warning");
+							return;
+						}
+						triggerBinaryDownload(new Uint8Array(res.buffer), res.filename, "application/octet-stream");
+						showToast(res.summaryRu, "success");
+					}}
+					hideTriggerOnMobile={true}
 				/>
 
 				<CbctTools3DMenu

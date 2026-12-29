@@ -12,3 +12,4 @@ export * from "./volumeMeasurementOverlay";
 export * from "./useVolume3DContext";
 export * from "./CbctVolume3DHeaderToolbar";
 export * from "./CbctVolume3DTelemetryHud";
+export * from "./CbctVolume3DViewCube";

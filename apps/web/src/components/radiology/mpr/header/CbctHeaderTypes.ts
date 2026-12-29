@@ -81,6 +81,8 @@ export interface CbctHeaderBarProps {
 	readonly onMoveReportShot?: ((id: string, direction: "up" | "down") => void) | undefined;
 	readonly onOpenComparisonSplit?: (() => void) | undefined;
 	readonly onOpenPopoutWindow?: (() => void) | undefined;
+	readonly onOpenDicomFolder?: (() => void) | undefined;
+	readonly onOpenDicomZip?: (() => void) | undefined;
 	readonly isStandaloneWindow?: boolean | undefined;
 	readonly studyId?: string | undefined;
 	readonly patientId?: string | undefined;

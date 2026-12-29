@@ -18,6 +18,11 @@ import { CbctLeftDockNavGroup } from "./leftDock/CbctLeftDockNavGroup";
 import { CbctLeftDockMeasureGroup } from "./leftDock/CbctLeftDockMeasureGroup";
 import { CbctLeftDockFilterGroup } from "./leftDock/CbctLeftDockFilterGroup";
 import { CbctLeftDockActionsGroup } from "./leftDock/CbctLeftDockActionsGroup";
+import {
+	CbctMeasurementFlyout,
+	type CbctMeasurementActionId,
+	type CbctMeasurementHandlers,
+} from "./mpr/toolRail/CbctMeasurementFlyout";
 import { DenteButton, DenteCheckbox, DenteSelect, DenteSlider } from "../ui";
 
 export * from "./CbctColormapFlyout";
@@ -98,9 +103,26 @@ export const CbctLeftToolDock: React.FC<CbctLeftToolDockProps> = ({
 	windowScope = "all",
 	onChangeWindowScope,
 	onOpenSettings,
+	onOpenLesionVolume,
+	onOpenRidgeWidth,
 	className = "",
 }) => {
 	const [openFlyout, setOpenFlyout] = useState<"wl" | "colormap" | "slab" | null>(null);
+	const measurementHandlers: CbctMeasurementHandlers = {
+		distance: () => onSelectTool("ruler"),
+		angle: () => onSelectTool("angle"),
+		density_point: () => onSelectTool("probe"),
+		...(onOpenRidgeWidth ? { ridge_width: onOpenRidgeWidth } : {}),
+		...(onOpenLesionVolume ? { lesion_volume: onOpenLesionVolume } : {}),
+	};
+	const activeMeasurementId: CbctMeasurementActionId | null =
+		activeTool === "ruler"
+			? "distance"
+			: activeTool === "angle"
+				? "angle"
+				: activeTool === "probe"
+					? "density_point"
+					: null;
 	const normalizedColorMap: CbctColorMapMode =
 		typeof colorMap === "number"
 			? (CBCT_COLORMAP_PRESETS[colorMap]?.id ?? "grayscale")
@@ -124,6 +146,10 @@ export const CbctLeftToolDock: React.FC<CbctLeftToolDockProps> = ({
 					onToggleWlMenu={() => setOpenFlyout((prev) => (prev === "wl" ? null : "wl"))}
 				/>
 				<div className="w-9 h-px bg-[var(--line)] shrink-0 my-1.5" />
+				<CbctMeasurementFlyout
+					handlers={measurementHandlers}
+					activeMeasurementId={activeMeasurementId}
+				/>
 				<CbctLeftDockMeasureGroup activeTool={activeTool} onSelectTool={onSelectTool} />
 				<div className="w-9 h-px bg-[var(--line)] shrink-0 my-1.5" />
 				<CbctLeftDockFilterGroup

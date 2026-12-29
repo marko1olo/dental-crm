@@ -17,6 +17,8 @@ import {
 	Sliders,
 } from "lucide-react";
 import React from "react";
+import { formatTimeInTimeZone } from "@dental/shared/datetime";
+import { DEFAULT_CLINIC_TIMEZONE, isValidIanaTimeZone } from "@dental/shared/time/clinicTime";
 import { CBCT_HOTKEY_DEFINITIONS, type CbctNavViewport } from "./useCbctKeyboardShortcuts";
 import { getViewportOrientationLabels, type CbctVoxelVolume } from "./cbctMprMath";
 import {
@@ -41,6 +43,10 @@ export interface CbctHotkeysStatusBarProps {
 	readonly isVolume3DActive?: boolean | undefined;
 	readonly studioMode?: StudioMode | undefined;
 	readonly volume?: CbctVoxelVolume | null | undefined;
+	readonly windowScope?: "all" | "active" | undefined;
+	readonly hasViewportWindowOverride?: boolean | undefined;
+	readonly lastSavedAtIso?: string | null | undefined;
+	readonly clinicTimezone?: string | null | undefined;
 	readonly cursorReadout?: {
 		readonly xMm: number;
 		readonly yMm: number;
@@ -48,6 +54,18 @@ export interface CbctHotkeysStatusBarProps {
 		readonly hu?: number | null | undefined;
 		readonly bitDepth?: number | null | undefined;
 	} | null | undefined;
+}
+
+export function formatStatusBarSavedTime(
+	savedAtIso: string | null | undefined,
+	clinicTimezone?: string | null | undefined,
+): string | null {
+	if (!savedAtIso || savedAtIso.trim().length === 0) return null;
+	const parsed = new Date(savedAtIso);
+	if (Number.isNaN(parsed.getTime())) return null;
+	const tz = clinicTimezone?.trim();
+	const resolvedTz = tz && isValidIanaTimeZone(tz) ? tz : DEFAULT_CLINIC_TIMEZONE;
+	return formatTimeInTimeZone(parsed, resolvedTz);
 }
 
 export const CbctHotkeysStatusBar: React.FC<CbctHotkeysStatusBarProps> = ({
@@ -63,6 +81,10 @@ export const CbctHotkeysStatusBar: React.FC<CbctHotkeysStatusBarProps> = ({
 	isVolume3DActive = false,
 	studioMode,
 	volume,
+	windowScope = "all",
+	hasViewportWindowOverride = false,
+	lastSavedAtIso,
+	clinicTimezone,
 	cursorReadout,
 }) => {
 	const activeMeta = getViewportOrientationLabels(activeViewport);
@@ -85,6 +107,14 @@ export const CbctHotkeysStatusBar: React.FC<CbctHotkeysStatusBarProps> = ({
 				cursorReadout.hu,
 			)
 		: null;
+	const savedTimeText = formatStatusBarSavedTime(lastSavedAtIso, clinicTimezone);
+	const isLocalWindowScope = windowScope === "active" || hasViewportWindowOverride;
+	const windowScopeLabel = isLocalWindowScope
+		? `только «${activeMeta.planeNameRu}»`
+		: "Окно, масштаб: все окна · с Alt одно окно";
+	const cursorMissingHuLabel = cursorReadout && (cursorReadout.hu === null || cursorReadout.hu === undefined)
+		? " · —"
+		: "";
 	const isTealMode =
 		isVolume3DActive ||
 		studioMode === "volume3d" ||
@@ -92,7 +122,8 @@ export const CbctHotkeysStatusBar: React.FC<CbctHotkeysStatusBarProps> = ({
 		studioMode === "endo" ||
 		studioMode === "implant" ||
 		studioMode === "tmj" ||
-		studioMode === "trg";
+		studioMode === "trg" ||
+		studioMode === "compare";
 	const displayPlaneName =
 		studioMode === "volume3d" || isVolume3DActive
 			? "3D Объём"
@@ -104,9 +135,11 @@ export const CbctHotkeysStatusBar: React.FC<CbctHotkeysStatusBarProps> = ({
 						? "Имплантация · 4 среза"
 						: studioMode === "trg"
 							? "ТРГ из КТ"
-							: studioMode === "tmj"
-								? "ВНЧС"
-								: activeMeta.planeNameRu;
+							: studioMode === "compare"
+								? "Сравнение КТ"
+								: studioMode === "tmj"
+									? "ВНЧС"
+									: activeMeta.planeNameRu;
 
 	return (
 		<>
@@ -121,12 +154,27 @@ export const CbctHotkeysStatusBar: React.FC<CbctHotkeysStatusBarProps> = ({
 						style={{ backgroundColor: isTealMode ? "var(--primary)" : activeMeta.planeColor }}
 					/>
 					<span className="font-medium text-[var(--ink)] shrink-0">{displayPlaneName}</span>
+					{compactCursorText && (
+						<span
+							className="font-sans tabular-nums text-[var(--ink-2)] hidden lg:inline truncate"
+							data-testid="cbct-status-bar-cursor"
+						>
+							{compactCursorText}{cursorMissingHuLabel}
+						</span>
+					)}
+				</div>
+
+				<div className="hidden xl:flex items-center gap-2 text-[var(--ink-muted)] shrink-0" data-testid="cbct-status-bar-scope">
+					<span>{windowScopeLabel}</span>
 				</div>
 
 				<div className="flex items-center gap-2 shrink-0">
-					{compactCursorText && (
-						<span className="font-sans tabular-nums text-[var(--ink-2)] hidden lg:inline">
-							{compactCursorText}
+					{savedTimeText && (
+						<span
+							className="font-sans tabular-nums text-[var(--ink-muted)] hidden md:inline"
+							data-testid="cbct-status-bar-saved-time"
+						>
+							сохранено {savedTimeText}
 						</span>
 					)}
 					<DenteButton

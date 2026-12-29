@@ -16,7 +16,10 @@ import { resolveColorMapCode } from "./webgl/CbctVolumeGlContext";
 import { CbctVolume3DClippingPanel } from "./CbctVolume3DClippingPanel";
 import {
 	CbctVolume3DHeaderToolbar,
+	CbctVolume3DOrientationBadges,
 	CbctVolume3DTelemetryHud,
+	CbctVolume3DViewCube,
+	clampViewCubePitch,
 	deriveActive3DImplants,
 	useVolume3DContext,
 	useVolumeCameraControls,
@@ -206,10 +209,27 @@ export const CbctVolume3DViewport: React.FC<CbctVolume3DViewportProps> = ({
 		}
 	}, [isVolume3DReady, volume, activePreset, colorMap, yaw, pitch, zoom, pan, canvasDims, isInteracting, clipping, active3DImplants, isMarActive, activeProfile, effectiveHibernated, isContextLost, contextRecoveryCount, lowSpecProfile.max3DTextureDim, lowSpecProfile.zSkipStep3DPreview, isGpuActive, canvasRef, canvas2dRef, containerRef, glStateRef, activeProfileRef, setIsGpuActive]);
 
+	const handleResetCameraToDefault = () => {
+		hasManualOrbitRef.current = false;
+		setYaw(resolvedAnteriorYaw);
+		setPitch(10);
+		setZoom(hideImplants ? 1.85 : 1.42);
+		setPan({ x: 0, y: 0 });
+	};
+
+	const handleSelectViewCubeOrientation = (nextYaw: number, nextPitch: number) => {
+		hasManualOrbitRef.current = true;
+		const safeYaw = Number.isFinite(nextYaw) ? nextYaw : 0;
+		const clampedPitch = clampViewCubePitch(nextPitch);
+		setYaw(safeYaw);
+		setPitch(clampedPitch);
+		setPan({ x: 0, y: 0 });
+	};
+
 	return (
 		<div onDoubleClick={onDoubleClick} onPointerDownCapture={onPointerDownCapture} onMouseEnter={onMouseEnter} onMouseLeave={onMouseLeave} className={`@container relative bg-black rounded-lg overflow-hidden transition-all min-h-0 w-full h-full select-none ${isActive ? "border border-[var(--primary)] shadow-md" : "border border-[var(--line)] hover:border-[var(--primary)]/50"} ${extraClassName}`} style={{ backgroundColor: "#000000" }} data-testid="cbct-viewport-container-volume3d">
 			{isVolume3DReady && (
-				<CbctVolume3DHeaderToolbar switcherSlot={switcherSlot} activePreset={activePreset} onSelectPreset={(p) => { setActivePreset(p); setIsPresetOpen(false); }} isPresetOpen={isPresetOpen} onTogglePresetOpen={() => { setIsPresetOpen(v => !v); setIsProjectionsMenuOpen(false); }} isProjectionsMenuOpen={isProjectionsMenuOpen} onToggleProjectionsMenuOpen={() => { setIsProjectionsMenuOpen(v => !v); setIsPresetOpen(false); }} onSetOrientation={(o) => { hasManualOrbitRef.current = true; camera.handleSetOrientation(o); }} onSelectExtraProjection={(p) => { hasManualOrbitRef.current = true; camera.setYaw(p.yaw); camera.setPitch(p.pitch); camera.setPan({ x: 0, y: 0 }); setIsProjectionsMenuOpen(false); }} isCoronalActive={camera.isCoronalActive} isSagittalActive={camera.isSagittalActive} isIsometricActive={camera.isIsometricActive} isExtraActive={camera.isExtraActive} activeExtraProjection={camera.activeExtraProjection} isAngleNear={camera.isAngleNear} isClippingOpen={isClippingOpen} hasActiveClipping={hasActiveClipping} onToggleClipping={() => setIsClippingOpen(v => !v)} implantCountMode={implantCountMode} onToggleImplantCountMode={() => setImplantCountMode(v => v === "quad" ? "single" : "quad")} hideImplants={hideImplants} isMarActive={isMarActive} onToggleMarActive={() => setIsMarActive(v => !v)} onResetCamera={() => { hasManualOrbitRef.current = false; setYaw(resolvedAnteriorYaw); setPitch(10); setZoom(hideImplants ? 1.85 : 1.42); setPan({ x: 0, y: 0 }); }} isMaximized={isMaximized} onToggleMaximize={onToggleMaximize} />
+				<CbctVolume3DHeaderToolbar switcherSlot={switcherSlot} activePreset={activePreset} onSelectPreset={(p) => { setActivePreset(p); setIsPresetOpen(false); }} isPresetOpen={isPresetOpen} onTogglePresetOpen={() => { setIsPresetOpen(v => !v); setIsProjectionsMenuOpen(false); }} isProjectionsMenuOpen={isProjectionsMenuOpen} onToggleProjectionsMenuOpen={() => { setIsProjectionsMenuOpen(v => !v); setIsPresetOpen(false); }} onSetOrientation={(o) => { hasManualOrbitRef.current = true; camera.handleSetOrientation(o); }} onSelectExtraProjection={(p) => { hasManualOrbitRef.current = true; camera.setYaw(p.yaw); camera.setPitch(p.pitch); camera.setPan({ x: 0, y: 0 }); setIsProjectionsMenuOpen(false); }} isCoronalActive={camera.isCoronalActive} isSagittalActive={camera.isSagittalActive} isIsometricActive={camera.isIsometricActive} isExtraActive={camera.isExtraActive} activeExtraProjection={camera.activeExtraProjection} isAngleNear={camera.isAngleNear} isClippingOpen={isClippingOpen} hasActiveClipping={hasActiveClipping} onToggleClipping={() => setIsClippingOpen(v => !v)} implantCountMode={implantCountMode} onToggleImplantCountMode={() => setImplantCountMode(v => v === "quad" ? "single" : "quad")} hideImplants={hideImplants} isMarActive={isMarActive} onToggleMarActive={() => setIsMarActive(v => !v)} onResetCamera={handleResetCameraToDefault} isMaximized={isMaximized} onToggleMaximize={onToggleMaximize} />
 			)}
 			{isVolume3DReady && isClippingOpen && <CbctVolume3DClippingPanel clipping={clipping} onClipChange={handleClipChange} onResetClipping={handleResetClipping} onQuickClipSpine={handleQuickClipSpine} onQuickClipOcciput={handleQuickClipOcciput} onStartInteraction={() => setIsInteracting(true)} onEndInteraction={() => setIsInteracting(false)} />}
 			<div ref={containerRef} className="flex-1 flex items-center justify-center min-h-0 relative w-full h-full" style={{ backgroundColor: "#000000" }}>
@@ -243,6 +263,18 @@ export const CbctVolume3DViewport: React.FC<CbctVolume3DViewportProps> = ({
 					</div>
 				)}
 			</div>
+			{isVolume3DReady && (
+				<>
+					<CbctVolume3DOrientationBadges yaw={yaw} pitch={pitch} />
+					<CbctVolume3DViewCube
+						yaw={yaw}
+						pitch={pitch}
+						compact={!isMaximized}
+						onSelectOrientation={handleSelectViewCubeOrientation}
+						onResetView={handleResetCameraToDefault}
+					/>
+				</>
+			)}
 			<CbctVolume3DTelemetryHud volume={volume} activePreset={activePreset} crosshairMm={crosshairMm} yaw={yaw} pitch={pitch} hasActiveClipping={hasActiveClipping} effectiveHibernated={effectiveHibernated} isGpuActive={isGpuActive} lastRenderTimeMs={glStateRef.current?.lastRenderTimeMs} isMarActive={isMarActive} isMaximized={isMaximized} />
 		</div>
 	);
