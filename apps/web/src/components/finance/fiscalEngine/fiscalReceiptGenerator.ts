@@ -5,6 +5,7 @@ import {
 	format54FzFtsQrString,
 	formatDateKeyInTimeZone,
 	kopecksToNumericString,
+	resolveClinicDisplayName,
 	resolveValidIanaTimeZone,
 } from "@dental/shared";
 import { useAppStore } from "../../../store/appStore";
@@ -63,16 +64,16 @@ export function generateFiscalReceipt(params: GenerateFiscalReceiptParams): Fisc
 	const storeState = useAppStore.getState();
 	const storeProfile = storeState.clinicProfileDraft ?? storeState.dashboard?.clinicSettings?.profile;
 	const isDemo = isDemoShowcaseMode();
-	const defaultClinicName =
-		storeProfile?.legalName?.trim() ||
-		storeProfile?.clinicName?.trim() ||
-		(isDemo ? "ООО «ДЕНТЕ СТОМАТОЛОГИЯ»" : "Наименование клиники не указано");
-	const defaultClinicInn =
-		storeProfile?.inn?.trim() ||
-		(isDemo ? "7707083893" : "");
-	const defaultClinicAddress =
-		storeProfile?.address?.trim() ||
-		(isDemo ? "г. Москва, ул. Профсоюзная, д. 42" : "");
+	const defaultClinicName = resolveClinicDisplayName(
+		storeProfile?.legalName?.trim() || storeProfile?.clinicName?.trim(),
+		{
+			isDemo,
+			demoFallback: "Стоматологическая клиника (демо)",
+			fallback: "Наименование клиники не указано",
+		},
+	);
+	const defaultClinicInn = storeProfile?.inn?.trim() || "";
+	const defaultClinicAddress = storeProfile?.address?.trim() || "";
 
 	const {
 		items, splitPayment, patientId, patientName, customerContact,
@@ -92,7 +93,6 @@ export function generateFiscalReceipt(params: GenerateFiscalReceiptParams): Fisc
 	const clinicYear = formatDateKeyInTimeZone(now, resolvedTz).slice(0, 4);
 	const isWarrantyZeroAct = payments.totalKopecks === 0;
 	const prefix = isWarrantyZeroAct ? "АКТ-ГАР" : operationType === "income_return" ? "CHK-RET" : isCorrection ? "CHK-COR" : "CHK";
-	const receiptNumber = customReceiptNumber || `${prefix}-${clinicYear}-0001`;
 	const rawFnSerial = !isWarrantyZeroAct && typeof passedFnSerial === "string" ? passedFnSerial.trim() : "";
 	const rawFiscalDocNumber =
 		!isWarrantyZeroAct &&
@@ -105,6 +105,15 @@ export function generateFiscalReceipt(params: GenerateFiscalReceiptParams): Fisc
 		rawFnSerial.length > 0 &&
 		rawFiscalDocNumber.length > 0 &&
 		rawFiscalSign.length > 0;
+	const receiptNumber =
+		customReceiptNumber?.trim() ||
+		(hasRealKktRequisites
+			? `${prefix}-${clinicYear}-ФД-${rawFiscalDocNumber}`
+			: isDemo
+				? `${prefix}-${clinicYear}-0001`
+				: isWarrantyZeroAct
+					? "АКТ-ГАР-ЧЕРНОВИК"
+					: "ЧЕРНОВИК");
 
 	const fnSerial = hasRealKktRequisites ? rawFnSerial : "";
 	const fiscalDocumentNumber = hasRealKktRequisites ? rawFiscalDocNumber : "";
@@ -130,7 +139,7 @@ export function generateFiscalReceipt(params: GenerateFiscalReceiptParams): Fisc
 
 	let sbpPayloadUrl: string | undefined;
 	let sbpCrc16: string | undefined;
-	if (payments.sbpKopecks > 0 && operationType === "income") {
+	if (payments.sbpKopecks > 0 && operationType === "income" && receiptNumber && receiptNumber !== "ЧЕРНОВИК") {
 		const sbp = generateSbpPaymentQr({ amountKopecks: payments.sbpKopecks, orderNumber: receiptNumber });
 		sbpPayloadUrl = sbp.payloadUrl;
 		sbpCrc16 = sbp.crc16;

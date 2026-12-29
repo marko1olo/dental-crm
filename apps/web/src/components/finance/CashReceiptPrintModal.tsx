@@ -22,6 +22,7 @@ export const CashReceiptPrintModal: React.FC<CashReceiptPrintModalProps> = (prop
 		setFormat,
 		isCopied,
 		effectiveReceipt,
+		receiptValidationError,
 		attendingDoctorName,
 		handlePrint,
 		handleCopyText,
@@ -63,7 +64,16 @@ export const CashReceiptPrintModal: React.FC<CashReceiptPrintModalProps> = (prop
 				/>
 			}
 		>
-			<div className="p-4 sm:p-6 bg-[var(--paper-soft)] rounded-xl flex justify-center">
+			<div className="p-4 sm:p-6 bg-[var(--paper-soft)] rounded-xl flex flex-col items-center gap-3">
+				{receiptValidationError ? (
+					<div
+						role="alert"
+						data-testid="cash-receipt-validation-error"
+						className="w-full max-w-xl rounded-xl border border-[var(--warning)]/40 bg-[var(--warning-soft)] px-3.5 py-2.5 text-xs text-[var(--warning-ink,var(--warning))]"
+					>
+						Проверьте позиции счёта перед печатью: {receiptValidationError}
+					</div>
+				) : null}
 				{format === "80mm" ? (
 					<div className="w-full max-w-sm">
 						<ServiceReceiptPrintDocument receipt={effectiveReceipt} />

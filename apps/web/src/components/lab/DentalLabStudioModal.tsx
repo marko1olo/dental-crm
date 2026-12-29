@@ -8,7 +8,7 @@
 
 import React from "react";
 if (typeof document !== "undefined") { void import("./styles/dentalLabStudio.css"); }
-import { shiftCalendarDay, todayDateKeyInTimeZone, type DsdAnalysisData } from "@dental/shared";
+import { formatShortEntityCode, resolveClinicDisplayName, shiftCalendarDay, todayDateKeyInTimeZone, type DsdAnalysisData } from "@dental/shared";
 import { SEED_LAB_ORDERS, type DentalLabOrderEntry } from "./dentalLabCatalogData";
 import { DentalLabStudioPrintTab } from "./printBlankModules/DentalLabStudioPrintTab";
 import { DentalLabCreateOrderSection } from "./DentalLabCreateOrderSection";
@@ -52,6 +52,19 @@ export interface DentalLabStudioModalProps {
 }
 
 const UUID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
+export function buildFallbackLabPassportCodes(
+	orderId: string | null | undefined,
+	fixationDateKey: string,
+): { readonly orderNumber: string; readonly batchCode: string } {
+	const orderSuffix = formatShortEntityCode(orderId, 8);
+	const batchSuffix = formatShortEntityCode(orderId, 6);
+	const year = fixationDateKey.slice(0, 4);
+	return {
+		orderNumber: orderSuffix ? `ЗТЛ-${orderSuffix}` : "Б/Н",
+		batchCode: batchSuffix ? `LOT-${year}-${batchSuffix}` : `LOT-${year}-Б/Н`,
+	};
+}
 
 export const DentalLabStudioModal: React.FC<DentalLabStudioModalProps> = (props) => {
 	const { isOpen, onClose, initialToothFdi, currentToothNumber } = props;
@@ -105,14 +118,15 @@ export const DentalLabStudioModal: React.FC<DentalLabStudioModalProps> = (props)
 	}
 	if (state.isPassportModalOpen && state.targetOrder) {
 		const fixationDateKey = todayDateKeyInTimeZone(state.clinicTimezone);
+		const fallbackCodes = buildFallbackLabPassportCodes(state.targetOrder.id, fixationDateKey);
 		return (
 			<OrthopedicPassportA4Modal
 				isOpen={true}
 				onClose={() => { state.setIsPassportModalOpen(false); state.setLivePassport(null); }}
 				passport={state.livePassport || {
-					orderNumber: String(state.targetOrder.orderNumber || (state.targetOrder.id ? `ЗТЛ-${state.targetOrder.id.slice(0, 8).toUpperCase()}` : "Б/Н")),
-					batchCode: `LOT-${fixationDateKey.slice(0, 4)}-${state.targetOrder.id ? state.targetOrder.id.slice(0, 6).toUpperCase() : "0001"}`,
-					patientFullName: state.currentPatientName, clinicName: isDemoShowcaseMode() ? "Стоматологическая клиника «DENTE»" : "Наименование клиники не указано", doctorFullName: state.effectiveDoctorName, technicianLabName: state.selectedLab,
+					orderNumber: String(state.targetOrder.orderNumber || fallbackCodes.orderNumber),
+					batchCode: fallbackCodes.batchCode,
+					patientFullName: state.currentPatientName, clinicName: resolveClinicDisplayName("", { isDemo: isDemoShowcaseMode(), demoFallback: "Стоматологическая клиника (демо)", fallback: "Наименование клиники не указано" }), doctorFullName: state.effectiveDoctorName, technicianLabName: state.selectedLab,
 					toothFdi: Array.isArray(state.selectedTeeth) && state.selectedTeeth.length > 0 ? state.selectedTeeth.join(", ") : (currentToothNumber ? String(currentToothNumber) : "—"),
 					restorationType: state.selectedMaterial?.titleRu || "Материал не выбран", frameworkMaterial: state.selectedMaterial?.titleRu || "Материал не выбран", shade: state.selectedShade, shadeStump: null,
 					cementationProtocol: "Адгезивный протокол двойного отверждения (композитный цемент)", warrantyYears: 2,

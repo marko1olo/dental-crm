@@ -78,7 +78,7 @@ export const CabinetAppointmentsTab: React.FC<CabinetAppointmentsTabProps> = mem
 								<div>
 									<div className="tg-appointment-datetime">
 										<Calendar size={14} className="text-[var(--primary)]" />
-										<span>{app.dateStr} в {app.timeStr}</span>
+										<span>{app.timeStr ? `${app.dateStr} в ${app.timeStr}` : app.dateStr}</span>
 									</div>
 									<div className="tg-appointment-cabinet">
 										{app.cabinet} • {app.durationMinutes} мин
@@ -110,15 +110,19 @@ export const CabinetAppointmentsTab: React.FC<CabinetAppointmentsTabProps> = mem
 									)}
 									<span>{app.procedureTitle}</span>
 								</div>
-								<div className="tg-appointment-doctor">
-									<div className="tg-doctor-circle">
-										{app.doctorName.replace("Д-р ", "").charAt(0)}
+								{app.doctorName.trim() ? (
+									<div className="tg-appointment-doctor">
+										<div className="tg-doctor-circle">
+											{app.doctorName.replace("Д-р ", "").trim().charAt(0)}
+										</div>
+										<div>
+											<div className="tg-doctor-name">{app.doctorName}</div>
+											{app.doctorRole ? (
+												<div className="tg-doctor-role">{app.doctorRole}</div>
+											) : null}
+										</div>
 									</div>
-									<div>
-										<div className="tg-doctor-name">{app.doctorName}</div>
-										<div className="tg-doctor-role">{app.doctorRole}</div>
-									</div>
-								</div>
+								) : null}
 							</div>
 
 							{/* Действия по визиту */}

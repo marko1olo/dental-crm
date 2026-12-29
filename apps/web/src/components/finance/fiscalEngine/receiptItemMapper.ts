@@ -59,7 +59,7 @@ export function mapTreatmentItemsToFiscalReceipt(
 
 		resultItems.push({
 			id: it.id, name: formatFiscalItemName(it.name, it.code804n, it.toothNumber),
-			code804n: it.code804n || (isRetail ? "RETAIL" : "A16.07.002"),
+			code804n: it.code804n || (isRetail ? "RETAIL" : ""),
 			...(it.toothNumber !== undefined ? { toothNumber: it.toothNumber } : {}),
 			quantity: qty, unitPriceRub, unitPriceKopecks: parseKopecks(unitPriceRub),
 			discountRub: it.discountRub || 0, discountKopecks: parseKopecks(it.discountRub || 0),

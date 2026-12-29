@@ -1,10 +1,11 @@
 import { escapeXml } from "./escapeXml";
 import type { DoctorPayrollResult, DoctorCompletedServiceItem } from "@dental/shared/payroll";
-import { kopecksToRubles, percentageOfKopecks, toExactKopecks } from "@dental/shared";
+import { formatDateRu, formatKopecksToRublesDisplay, percentageOfKopecks, toExactKopecks } from "@dental/shared";
 
 export function renderDoctorPayslipServicesTableHtml(
 	payrollResult: DoctorPayrollResult,
-	services?: readonly DoctorCompletedServiceItem[]
+	services?: readonly DoctorCompletedServiceItem[],
+	clinicTimezone?: string | null,
 ): string {
 	if (!services || services.length === 0) return "";
 	const isChairRental = payrollResult.payoutModel === "chair_rental";
@@ -17,19 +18,20 @@ export function renderDoctorPayslipServicesTableHtml(
 		const pct = s.customCommissionPercent ?? payrollResult.baseCommissionPercent;
 		const earnedKop = isChairRental ? netBaseKop : percentageOfKopecks(toExactKopecks(netBaseKop), Math.round(pct * 100));
 
-		const paidFormatted = kopecksToRubles(paidKop).toLocaleString("ru-RU", { minimumFractionDigits: 2 });
-		const labFormatted = labKop > 0 ? `-${kopecksToRubles(labKop).toLocaleString("ru-RU", { minimumFractionDigits: 2 })} ₽` : "—";
-		const earnedFormatted = kopecksToRubles(earnedKop).toLocaleString("ru-RU", { minimumFractionDigits: 2 });
+		const paidFormatted = formatKopecksToRublesDisplay(paidKop);
+		const labFormatted = labKop > 0 ? `-${formatKopecksToRublesDisplay(labKop)}` : "—";
+		const earnedFormatted = formatKopecksToRublesDisplay(earnedKop);
+		const dateDisplay = s.dateIso ? formatDateRu(s.dateIso, clinicTimezone) : "—";
 
 		return `<tr>
 			<td style="text-align: center; color: #64748b;">${index + 1}</td>
-			<td style="font-family: monospace;">${escapeXml(s.dateIso || "—")}</td>
+			<td style="font-family: monospace;">${escapeXml(dateDisplay)}</td>
 			<td>${escapeXml(s.patientName)}${s.medicalCardNumber ? ` (${escapeXml(s.medicalCardNumber)})` : ""}</td>
 			<td style="text-align: center; font-weight: bold;">${escapeXml(s.toothCode || "—")}</td>
 			<td>${escapeXml(s.serviceNameRu)}</td>
-			<td class="num">${paidFormatted} ₽</td>
+			<td class="num">${paidFormatted}</td>
 			<td class="num" style="${labKop > 0 ? "color: #b91c1c;" : ""}">${labFormatted}</td>
-			<td class="num" style="font-weight: 600; color: #0d9488;">${earnedFormatted} ₽</td>
+			<td class="num" style="font-weight: 600; color: #0d9488;">${earnedFormatted}</td>
 		</tr>`;
 	}).join("\n");
 

@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { isDemoShowcaseMode } from "../../../utils/demoModeEngine.js";
 import {
 	getInventoryClinicTodayYmd,
@@ -46,15 +46,15 @@ export function useWarehouseAuditState({
 	const todayYmd = getInventoryClinicTodayYmd();
 	const clinicMeta = resolveInventoryClinicPrintMeta();
 	const [docNumber, setDocNumber] = useState<string>(
-		() => initialDocument?.documentNumber || `АКТ-ИНВ-${todayYmd.slice(0, 7).replace("-", "/")}-001`,
+		() => initialDocument?.documentNumber || `АКТ-ИНВ-${todayYmd.slice(0, 7).replace("-", "/")}-ЧЕРНОВИК`,
 	);
 	const [orderNumber] = useState<string>(initialDocument?.orderNumber || "");
 	const [orderDate] = useState<string>(initialDocument?.orderDate || todayYmd);
 	const [auditDate] = useState<string>(initialDocument?.auditDate || todayYmd);
-	const [branchNameRu] = useState<string>(initialDocument?.branchNameRu || "Центральный распределительный склад (ЦС)");
-	const [warehouseNameRu] = useState<string>(initialDocument?.warehouseNameRu || "Главный склад расходных материалов");
-	const [molFullName] = useState<string>(initialDocument?.molFullName || "Ответственный сотрудник");
-	const [molPosition] = useState<string>(initialDocument?.molPosition || "Ответственный сотрудник");
+	const [branchNameRu] = useState<string>(initialDocument?.branchNameRu || "");
+	const [warehouseNameRu] = useState<string>(initialDocument?.warehouseNameRu || "");
+	const [molFullName] = useState<string>(initialDocument?.molFullName || "");
+	const [molPosition] = useState<string>(initialDocument?.molPosition || "");
 	const [status, setStatus] = useState<WarehouseInventoryStatus>(initialDocument?.status || "reconciliation");
 	const [commission] = useState<readonly WarehouseInventoryCommissionMember[]>(
 		initialDocument?.commission || (isDemoShowcaseMode() ? DEFAULT_COMMISSION_MEMBERS : SOLO_DOCTOR_COMMISSION_MEMBERS),
@@ -62,18 +62,48 @@ export function useWarehouseAuditState({
 
 	const [items, setItems] = useState<readonly WarehouseAuditItemLine[]>([]);
 	const [toastMessage, setToastMessage] = useState<string | null>(null);
+	const toastTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
 	useEffect(() => {
-		if (isOpen) {
-			if (initialDocument && initialDocument.items.length > 0) setItems([...initialDocument.items]);
-			else if (isDemoShowcaseMode()) setItems([...DEFAULT_INVENTORY_ITEMS_PRESET]);
-			else setItems([]);
+		return () => {
+			if (toastTimerRef.current !== null) {
+				clearTimeout(toastTimerRef.current);
+				toastTimerRef.current = null;
+			}
+		};
+	}, []);
+
+	useEffect(() => {
+		if (!isOpen) {
+			if (toastTimerRef.current !== null) {
+				clearTimeout(toastTimerRef.current);
+				toastTimerRef.current = null;
+			}
+			setToastMessage(null);
+			return;
 		}
+		if (initialDocument && initialDocument.items.length > 0) setItems([...initialDocument.items]);
+		else if (isDemoShowcaseMode()) setItems([...DEFAULT_INVENTORY_ITEMS_PRESET]);
+		else setItems([]);
 	}, [isOpen, initialDocument]);
 
+	useEffect(() => {
+		if (toastTimerRef.current !== null) {
+			clearTimeout(toastTimerRef.current);
+			toastTimerRef.current = null;
+		}
+		setToastMessage(null);
+	}, [initialDocument?.branchId]);
+
 	const showToast = useCallback((msg: string) => {
+		if (toastTimerRef.current !== null) {
+			clearTimeout(toastTimerRef.current);
+		}
 		setToastMessage(msg);
-		setTimeout(() => setToastMessage(null), 3500);
+		toastTimerRef.current = setTimeout(() => {
+			setToastMessage(null);
+			toastTimerRef.current = null;
+		}, 3500);
 	}, []);
 
 	const handleQuantityChange = useCallback((itemId: string, newActual: number) => {
@@ -97,20 +127,21 @@ export function useWarehouseAuditState({
 		documentNumber: docNumber, orderNumber, orderDate,
 		auditStartDate: initialDocument?.auditStartDate || orderDate || auditDate,
 		auditEndDate: initialDocument?.auditEndDate || auditDate, auditDate,
-		branchId: initialDocument?.branchId || "branch-main", branchNameRu, warehouseNameRu,
+		branchId: initialDocument?.branchId || "", branchNameRu, warehouseNameRu,
 		molFullName, molPosition, status, commission, items, totals,
 		notes: initialDocument?.notes,
 		organizationNameRu:
 			initialDocument?.organizationNameRu ||
-			(clinicMeta.hasClinicName ? clinicMeta.clinicName : isDemoShowcaseMode() ? 'ООО "ДЕНТЕ КЛИНИК"' : ""),
+			(clinicMeta.hasClinicName ? clinicMeta.clinicName : isDemoShowcaseMode() ? "Стоматологическая клиника (демо)" : ""),
 		organizationOkpo: initialDocument?.organizationOkpo || "",
 		organizationInn:
 			initialDocument?.organizationInn ||
 			clinicMeta.inn ||
-			(isDemoShowcaseMode() ? "7701234567" : ""),
+			"",
 	}), [
 		initialDocument?.id, initialDocument?.auditStartDate, initialDocument?.auditEndDate, initialDocument?.branchId,
 		initialDocument?.notes, initialDocument?.organizationNameRu, initialDocument?.organizationOkpo, initialDocument?.organizationInn,
+		clinicMeta.hasClinicName, clinicMeta.clinicName, clinicMeta.inn,
 		docNumber, orderNumber, orderDate, auditDate, branchNameRu, warehouseNameRu, molFullName, molPosition, status, commission, items, totals,
 	]);
 

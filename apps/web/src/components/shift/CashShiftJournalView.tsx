@@ -22,7 +22,8 @@ import {
 	FileText,
 	Plus,
 } from "lucide-react";
-import { rublesToKopecks } from "@dental/shared";
+import { formatKopecksHumanRu, rublesToKopecks } from "@dental/shared";
+import { formatInClinicTz, resolveClinicTimeZone } from "@dental/shared/time/clinicTime";
 import { isDemoShowcaseMode } from "../../lib/demoMode";
 import { clientLogger } from "../../services/logging/clientLogger";
 import { fetchCashboxShiftsRaw } from "./cashShiftService";
@@ -110,15 +111,7 @@ function getJournalOfdMeta(status: CashShiftOfdStatus): {
 function formatShiftClock(iso: string, timeZone?: string): string {
 	const dt = new Date(iso);
 	if (Number.isNaN(dt.getTime())) return "—";
-	try {
-		return dt.toLocaleTimeString("ru-RU", {
-			hour: "2-digit",
-			minute: "2-digit",
-			...(timeZone ? { timeZone } : {}),
-		});
-	} catch {
-		return dt.toLocaleTimeString("ru-RU", { hour: "2-digit", minute: "2-digit" });
-	}
+	return formatInClinicTz(dt, resolveClinicTimeZone(timeZone), "HH:mm");
 }
 
 const DEFAULT_EMPTY_SHIFTS: CashShiftItem[] = [];
@@ -128,7 +121,7 @@ export const CashShiftJournalView: React.FC<CashShiftJournalViewProps> = ({
 	clinicInn,
 	clinicAddress,
 	clinicTimezone,
-	cashierFullName = "Администратор / Кассир",
+	cashierFullName = "",
 	initialShifts = DEFAULT_EMPTY_SHIFTS,
 	initialLoadError = null,
 	onOpenShiftCloseModal,
@@ -219,7 +212,9 @@ export const CashShiftJournalView: React.FC<CashShiftJournalViewProps> = ({
 							Журнал кассовых смен
 						</h1>
 						<p className="text-xs text-[var(--ink-muted)]">
-							{`${clinicName} • Текущий кассир: ${cashierFullName}`}
+							{cashierFullName.trim()
+								? `${clinicName} • Текущий кассир: ${cashierFullName.trim()}`
+								: clinicName}
 						</p>
 					</div>
 				</div>
@@ -531,9 +526,11 @@ export const CashShiftJournalView: React.FC<CashShiftJournalViewProps> = ({
 											{clinicAddress || ""}
 										</div>
 									)}
-									<div className="text-xs text-slate-600">
-										Кассир: {activeShiftForPrint.shift.cashierName}
-									</div>
+									{activeShiftForPrint.shift.cashierName?.trim() ? (
+										<div className="text-xs text-slate-600">
+											Кассир: {activeShiftForPrint.shift.cashierName.trim()}
+										</div>
+									) : null}
 									<div className="font-semibold text-xs pt-1">
 										{activeShiftForPrint.type === "Z"
 											? "Сменный Z-отчёт (с гашением)"
@@ -556,29 +553,29 @@ export const CashShiftJournalView: React.FC<CashShiftJournalViewProps> = ({
 								<div className="border-t border-b border-dashed border-slate-300 py-1.5 space-y-1 text-xs">
 									<div className="flex justify-between">
 										<span className="text-slate-600">Наличные:</span>
-										<span className="dente-money font-semibold font-sans tabular-nums">{activeShiftForPrint.shift.incomeCashRub.toLocaleString("ru-RU")} ₽</span>
+										<span className="dente-money font-semibold font-sans tabular-nums">{formatKopecksHumanRu(rublesToKopecks(activeShiftForPrint.shift.incomeCashRub))}</span>
 									</div>
 									<div className="flex justify-between">
 										<span className="text-slate-600">Безналичные (карта):</span>
-										<span className="dente-money font-semibold font-sans tabular-nums">{activeShiftForPrint.shift.incomeElectronicRub.toLocaleString("ru-RU")} ₽</span>
+										<span className="dente-money font-semibold font-sans tabular-nums">{formatKopecksHumanRu(rublesToKopecks(activeShiftForPrint.shift.incomeElectronicRub))}</span>
 									</div>
 									<div className="flex justify-between">
 										<span className="text-slate-600">СБП QR-код:</span>
-										<span className="dente-money font-semibold font-sans tabular-nums">{activeShiftForPrint.shift.incomeSbpRub.toLocaleString("ru-RU")} ₽</span>
+										<span className="dente-money font-semibold font-sans tabular-nums">{formatKopecksHumanRu(rublesToKopecks(activeShiftForPrint.shift.incomeSbpRub))}</span>
 									</div>
 									<div className="flex justify-between">
 										<span className="text-slate-600">Зачёт авансов:</span>
-										<span className="dente-money font-semibold font-sans tabular-nums">{activeShiftForPrint.shift.advanceOffsetRub.toLocaleString("ru-RU")} ₽</span>
+										<span className="dente-money font-semibold font-sans tabular-nums">{formatKopecksHumanRu(rublesToKopecks(activeShiftForPrint.shift.advanceOffsetRub))}</span>
 									</div>
 									<div className="flex justify-between text-xs font-semibold pt-1 border-t border-dashed border-slate-300 text-[var(--primary-text,var(--accent-text))]">
 										<span>Итог выручки:</span>
-										<span className="dente-money font-sans tabular-nums">{activeShiftForPrint.shift.incomeTotalRub.toLocaleString("ru-RU")} ₽</span>
+										<span className="dente-money font-sans tabular-nums">{formatKopecksHumanRu(rublesToKopecks(activeShiftForPrint.shift.incomeTotalRub))}</span>
 									</div>
 								</div>
 
 								<div className="flex justify-between text-xs text-slate-600">
 									<span>Входящий остаток:</span>
-									<span className="dente-money font-sans tabular-nums">{activeShiftForPrint.shift.startBalanceRub.toLocaleString("ru-RU")} ₽</span>
+									<span className="dente-money font-sans tabular-nums">{formatKopecksHumanRu(rublesToKopecks(activeShiftForPrint.shift.startBalanceRub))}</span>
 								</div>
 
 								{(() => {

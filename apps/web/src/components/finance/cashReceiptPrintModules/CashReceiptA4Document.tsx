@@ -92,9 +92,19 @@ export const CashReceiptA4Document: React.FC<CashReceiptA4DocumentProps> = ({
 					<strong className="text-[var(--ink)] text-sm">{effectiveReceipt.patientName}</strong>
 				</div>
 				<div>
-					<span className="text-[var(--muted)] block">Лечащий врач и кассир:</span>
+					<span className="text-[var(--muted)] block">
+						{attendingDoctorName.trim() && effectiveReceipt.cashierFullName.trim()
+							? "Лечащий врач и кассир:"
+							: attendingDoctorName.trim()
+								? "Лечащий врач:"
+								: effectiveReceipt.cashierFullName.trim()
+									? "Кассир:"
+									: "Исполнитель:"}
+					</span>
 					<strong className="text-[var(--ink)]">
-						{attendingDoctorName} · {effectiveReceipt.cashierFullName}
+						{[attendingDoctorName.trim(), effectiveReceipt.cashierFullName.trim()]
+							.filter(Boolean)
+							.join(" · ") || "—"}
 					</strong>
 				</div>
 			</div>

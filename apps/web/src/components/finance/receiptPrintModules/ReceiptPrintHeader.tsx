@@ -32,7 +32,9 @@ export const ReceiptPrintHeader: React.FC<ReceiptPrintHeaderProps> = ({ receipt,
 				</div>
 				<div className="flex justify-between">
 					<span className="text-[var(--muted,#64748b)]">Смена: №{receipt.shiftNumber}</span>
-					<span className="font-semibold">Кассир: {receipt.cashierFullName}</span>
+					{receipt.cashierFullName.trim() ? (
+						<span className="font-semibold">Кассир: {receipt.cashierFullName.trim()}</span>
+					) : null}
 				</div>
 				{receipt.buyerInn ? (
 					<>

@@ -1,5 +1,5 @@
 import React from "react";
-import { formatKopecksToRubles } from "@dental/shared";
+import { formatKopecksHumanRu, formatKopecksToRublesDisplay } from "@dental/shared";
 import type { FiscalReceipt54FzResult } from "../fiscalReceiptEngine.js";
 
 export interface ReceiptPrintItemsProps {
@@ -10,7 +10,7 @@ export const ReceiptPrintItems: React.FC<ReceiptPrintItemsProps> = ({ items }) =
 	return (
 		<div className="py-3 space-y-2.5 border-b border-dashed border-[var(--border,#cbd5e1)]">
 			<div className="text-xs font-bold text-[var(--muted,#64748b)] tracking-wide">
-				Предмет расчета (Услуги):
+				Предмет расчета (услуги)
 			</div>
 			<div className="space-y-2.5">
 				{items.map((it, idx) => (
@@ -41,16 +41,18 @@ export const ReceiptPrintItems: React.FC<ReceiptPrintItemsProps> = ({ items }) =
 						)}
 						<div className="flex justify-between text-xs text-[var(--ink,#0f172a)]">
 							<span className="text-[var(--muted,#64748b)]">
-								{it.quantity} шт. × {it.unitPriceRub.toLocaleString("ru-RU")} ₽
-								{it.discountRub > 0 ? ` (- скидка ${it.discountRub} ₽)` : ""}
+								{it.quantity} шт. × <span className="dente-money font-sans tabular-nums">{formatKopecksHumanRu(it.unitPriceKopecks)}</span>
+								{it.discountKopecks > 0 ? (
+									<> (- скидка <span className="dente-money font-sans tabular-nums">{formatKopecksHumanRu(it.discountKopecks)}</span>)</>
+								) : null}
 							</span>
-							<span className="font-bold">={it.amountRub.toLocaleString("ru-RU")} ₽</span>
+							<span className="dente-money font-sans tabular-nums font-bold">={formatKopecksHumanRu(it.amountKopecks)}</span>
 						</div>
 						<div className="flex justify-between text-xs text-[var(--muted,#64748b)]">
 							<span>
 								{it.isRetail || it.vatRate === "vat_20"
-									? `НДС 20% = ${formatKopecksToRubles(it.taxRateKopecks || 0)} ₽`
-									: "НДС: БЕЗ НДС"}
+									? <>НДС 20% = <span className="dente-money font-sans tabular-nums">{formatKopecksToRublesDisplay(it.taxRateKopecks || 0)}</span></>
+									: "Без НДС"}
 							</span>
 							<span
 								className={
@@ -59,7 +61,7 @@ export const ReceiptPrintItems: React.FC<ReceiptPrintItemsProps> = ({ items }) =
 										: "font-semibold text-[var(--brand-primary,#0d9488)]"
 								}
 							>
-								{it.isRetail ? "БЕЗ ВЫЧЕТА" : `ВЫЧЕТ: КОД 0${it.taxDeductionCategory}`}
+								{it.isRetail ? "Без вычета" : `Вычет, код 0${it.taxDeductionCategory}`}
 							</span>
 						</div>
 					</div>

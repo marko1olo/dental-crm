@@ -174,7 +174,7 @@ export const PricelistStudioTableView: React.FC<PricelistStudioTableViewProps> =
 				widthClass: "w-[88px]",
 				render: (item) => (
 					<span className="text-xs text-[var(--ink-muted)] tabular-nums">
-						{item.durationMin} мин
+						{item.durationMin > 0 ? `${item.durationMin} мин` : "—"}
 					</span>
 				),
 			},
@@ -315,7 +315,7 @@ export const PricelistStudioTableView: React.FC<PricelistStudioTableViewProps> =
 								<HighlightMatch text={item.code} query={searchQuery} />
 							</DenteBadge>
 							<span className="text-xs text-[var(--ink-muted)]">
-								{getCategoryDisplayLabel(item.category)} · {item.durationMin} мин
+								{getCategoryDisplayLabel(item.category)} · {item.durationMin > 0 ? `${item.durationMin} мин` : "—"}
 							</span>
 						</div>
 

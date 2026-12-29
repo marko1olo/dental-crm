@@ -1,7 +1,11 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
 	calculatePercentDiscountKopecks,
+	formatDateRu,
+	formatShortEntityCode,
+	formatTimeInTimeZone,
 	kopecksToRubles,
+	resolveClinicDisplayName,
 	rublesToKopecks,
 } from "@dental/shared";
 import { DEFAULT_CLINIC_TIMEZONE, formatDateIsoInTimeZone, getClinicWallClockParts, isValidIanaTimeZone } from "@dental/shared/time/clinicTime";
@@ -65,6 +69,7 @@ export interface UseTelegramPortalCabinetOptions {
 	readonly organizationId?: string | null | undefined;
 	readonly patientId?: string | null | undefined;
 	readonly telegramBotUsername?: string | null | undefined;
+	readonly preferredLocale?: string | null | undefined;
 	readonly initialTab?: TelegramCabinetTab;
 	readonly initialTaxSheetOpen?: boolean;
 	readonly initialInvoices?: PatientPersonalCabinetData["invoices"] | undefined;
@@ -76,9 +81,11 @@ export function useTelegramPortalCabinet(options: UseTelegramPortalCabinetOption
 		organizationId: propOrganizationId,
 		patientId: propPatientId,
 		telegramBotUsername: propBotUsername,
+		preferredLocale: propPreferredLocale,
 		initialTab = "appointments",
 		initialTaxSheetOpen = false,
 	} = options;
+	const resolvedLocale = propPreferredLocale?.trim() || "ru-RU";
 
 	const isDemo = isDemoShowcaseMode();
 	const [activeTab, setActiveTab] = useState<TelegramCabinetTab>(initialTab);
@@ -114,7 +121,12 @@ export function useTelegramPortalCabinet(options: UseTelegramPortalCabinetOption
 	});
 
 	// Реквизиты клиники (динамические)
-	const [clinicName, setClinicName] = useState<string>(() => (isDemo ? "Стоматология ДЕНТЕ" : "Стоматологическая клиника"));
+	const [clinicName, setClinicName] = useState<string>(() =>
+		resolveClinicDisplayName("", {
+			isDemo,
+			demoFallback: "Стоматологическая клиника (демо)",
+		}),
+	);
 	const [clinicInn, setClinicInn] = useState<string>("");
 	const [clinicKpp, setClinicKpp] = useState<string>("");
 	const [clinicLicense, setClinicLicense] = useState<string>("");
@@ -321,31 +333,27 @@ export function useTelegramPortalCabinet(options: UseTelegramPortalCabinetOption
 						const dt = app.startTime ? new Date(app.startTime) : null;
 						const dateStr =
 							dt && !Number.isNaN(dt.getTime())
-								? dt.toLocaleDateString("ru-RU", {
+								? new Intl.DateTimeFormat(resolvedLocale, {
 										weekday: "long",
 										day: "numeric",
 										month: "long",
 										year: "numeric",
 										timeZone: serverClinicTz,
-									})
+									}).format(dt)
 								: app.startTime
 									? formatDateIsoInTimeZone(String(app.startTime), serverClinicTz)
 									: "";
 						const timeStr =
 							dt && !Number.isNaN(dt.getTime())
-								? dt.toLocaleTimeString("ru-RU", {
-										hour: "2-digit",
-										minute: "2-digit",
-										timeZone: serverClinicTz,
-									})
-								: "10:00";
+								? formatTimeInTimeZone(dt, serverClinicTz, resolvedLocale)
+								: "";
 
 						combinedAppointments.push({
 							id: String(app.id),
 							dateStr,
 							timeStr,
-							doctorName: app.doctorName || "Врач-стоматолог",
-							doctorRole: app.doctorSpecialty || "Стоматолог-терапевт",
+							doctorName: app.doctorName?.trim() || "",
+							doctorRole: app.doctorSpecialty?.trim() || "",
 							cabinet: app.cabinetName || app.roomName || (isDemo ? "Кабинет 1" : "—"),
 							procedureTitle: app.notes || "Консультация и осмотр полости рта",
 							durationMinutes: 60,
@@ -360,30 +368,26 @@ export function useTelegramPortalCabinet(options: UseTelegramPortalCabinetOption
 						const dt = visit.startTime ? new Date(visit.startTime) : null;
 						const dateStr =
 							dt && !Number.isNaN(dt.getTime())
-								? dt.toLocaleDateString("ru-RU", {
+								? new Intl.DateTimeFormat(resolvedLocale, {
 										day: "numeric",
 										month: "long",
 										year: "numeric",
 										timeZone: serverClinicTz,
-									})
+									}).format(dt)
 								: visit.startTime
 									? formatDateIsoInTimeZone(String(visit.startTime), serverClinicTz)
 									: "";
 						const timeStr =
 							dt && !Number.isNaN(dt.getTime())
-								? dt.toLocaleTimeString("ru-RU", {
-										hour: "2-digit",
-										minute: "2-digit",
-										timeZone: serverClinicTz,
-									})
-								: "12:00";
+								? formatTimeInTimeZone(dt, serverClinicTz, resolvedLocale)
+								: "";
 
 						combinedAppointments.push({
 							id: String(visit.id),
 							dateStr,
 							timeStr,
 							doctorName: visit.doctorName?.trim() || "",
-							doctorRole: visit.doctorSpecialty || "Врач-стоматолог",
+							doctorRole: visit.doctorSpecialty?.trim() || "",
 							cabinet: visit.cabinetName || visit.roomName || (isDemo ? "Кабинет 1" : "—"),
 							procedureTitle: visit.diagnosis || "Стоматологический приём",
 							durationMinutes: 60,
@@ -427,7 +431,7 @@ export function useTelegramPortalCabinet(options: UseTelegramPortalCabinetOption
 		return () => {
 			isMounted = false;
 		};
-	}, [propOrganizationId, propPatientId, isDemo, sessionRetryNonce]);
+	}, [propOrganizationId, propPatientId, isDemo, sessionRetryNonce, resolvedLocale]);
 
 	// Подтверждение визита с честной авторизацией и откатом при ошибке сервера
 	const handleConfirmAppointment = useCallback(async (id: string) => {
@@ -557,13 +561,14 @@ export function useTelegramPortalCabinet(options: UseTelegramPortalCabinetOption
 		triggerHaptic("medium");
 		setTaxCopiedNotice(true);
 
+		const patientCodeSuffix = formatShortEntityCode(propPatientId, 6);
 		const cabinetData: PatientPersonalCabinetData = {
 			patientId: propPatientId || "telegram-patient",
 			fullName: payerFullName.trim(),
 			phone: "",
 			inn: payerInn.trim() || undefined,
 			birthDate: undefined,
-			cardNumber: `TG-${(propPatientId || "PATIENT").slice(0, 6).toUpperCase()}`,
+			cardNumber: patientCodeSuffix ? `TG-${patientCodeSuffix}` : "",
 			curatingDoctor: appointments[0]?.doctorName?.trim() || "",
 			loyaltyBonusBalance: bonusBalance,
 			loyaltyTierRu: "Базовый",
@@ -677,8 +682,15 @@ export function useTelegramPortalCabinet(options: UseTelegramPortalCabinetOption
 		clinicKpp,
 		clinicLicense,
 		telegramBotUsername,
-		certificateNumber: `СПР-${taxYear}/${propPatientId ? propPatientId.slice(0, 6).toUpperCase() : (payerInn ? payerInn.slice(-4) : "001")}`,
-		issueDate: new Date().toLocaleDateString("ru-RU", { timeZone: clinicTimezone }),
+		certificateNumber: (() => {
+			const shortId = formatShortEntityCode(propPatientId, 6);
+			if (shortId) return `СПР-${taxYear}/${shortId}`;
+			const innTail = payerInn.trim().slice(-4);
+			return innTail ? `СПР-${taxYear}/${innTail}` : "";
+		})(),
+		issueDate: resolvedLocale.toLowerCase().startsWith("ru")
+			? formatDateRu(new Date(), clinicTimezone)
+			: new Intl.DateTimeFormat(resolvedLocale, { timeZone: clinicTimezone }).format(new Date()),
 		clinicTimezone,
 		sessionLoadError,
 		retryLoadSession,

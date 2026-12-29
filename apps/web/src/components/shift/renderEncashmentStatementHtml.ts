@@ -1,4 +1,4 @@
-import { escapeHtml } from "@dental/shared";
+import { escapeHtml, formatKopecksHumanRu, rublesToKopecks } from "@dental/shared";
 import { DEFAULT_CLINIC_TIMEZONE, isValidIanaTimeZone } from "@dental/shared/time/clinicTime";
 
 export interface PrintEncashmentOptions {
@@ -22,6 +22,7 @@ export function renderEncashmentStatementHtml(options: PrintEncashmentOptions): 
 		clinicTimezone,
 	} = options;
 
+	const fmtRub = (value: number): string => escapeHtml(formatKopecksHumanRu(rublesToKopecks(value)));
 	const commissionDisplay =
 		typeof doctorCommissionPct === "number" && Number.isFinite(doctorCommissionPct)
 			? `${escapeHtml(doctorCommissionPct)}%`
@@ -68,25 +69,25 @@ export function renderEncashmentStatementHtml(options: PrintEncashmentOptions): 
 		<div><strong>Врач / Кассир:</strong> ${escapeHtml(doctorFullName)}</div>
 		<div><strong>Дата:</strong> ${escapeHtml(todayStr)}</div>
 		<div><strong>Статус кассы:</strong> Смена закрыта (Z-отчёт готов)</div>
-		<div><strong>Сумма инкассации:</strong> ${escapeHtml(encashmentAmount.toLocaleString("ru-RU"))} ₽</div>
+		<div><strong>Сумма инкассации:</strong> ${fmtRub(encashmentAmount)}</div>
 	</div>
 	<h3>Кассовая выручка по типам оплат</h3>
 	<table class="table">
 		<thead><tr><th>Вид поступления</th><th style="width: 150px; text-align: right;">Сумма</th></tr></thead>
 		<tbody>
-			<tr><td>Наличные денежные средства</td><td class="num">${escapeHtml(cashRub.toLocaleString("ru-RU"))} ₽</td></tr>
-			<tr><td>Безналичный расчет (Эквайринг/Терминал)</td><td class="num">${escapeHtml(cardRub.toLocaleString("ru-RU"))} ₽</td></tr>
-			<tr><td>Система быстрых платежей (СБП QR)</td><td class="num">${escapeHtml(sbpRub.toLocaleString("ru-RU"))} ₽</td></tr>
-			<tr><td>Списание с лицевого счета / Депозит</td><td class="num">${escapeHtml(depositRub.toLocaleString("ru-RU"))} ₽</td></tr>
+			<tr><td>Наличные денежные средства</td><td class="num">${fmtRub(cashRub)}</td></tr>
+			<tr><td>Безналичный расчет (Эквайринг/Терминал)</td><td class="num">${fmtRub(cardRub)}</td></tr>
+			<tr><td>Система быстрых платежей (СБП QR)</td><td class="num">${fmtRub(sbpRub)}</td></tr>
+			<tr><td>Списание с лицевого счета / Депозит</td><td class="num">${fmtRub(depositRub)}</td></tr>
 		</tbody>
 	</table>
 	<div class="total-box">
-		<div class="total-row"><span>Итого выручка за смену:</span><span>${escapeHtml(effectiveTotalRub.toLocaleString("ru-RU"))} ₽</span></div>
+		<div class="total-row"><span>Итого выручка за смену:</span><span>${fmtRub(effectiveTotalRub)}</span></div>
 		<div class="total-row"><span>Процент вознаграждения врача:</span><span>${commissionDisplay}</span></div>
-		<div class="total-row strong"><span>Расчётное вознаграждение к начислению:</span><span>${escapeHtml(estimatedDoctorPayoutRub.toLocaleString("ru-RU"))} ₽</span></div>
+		<div class="total-row strong"><span>Расчётное вознаграждение к начислению:</span><span>${fmtRub(estimatedDoctorPayoutRub)}</span></div>
 		<div class="total-row strong" style="color: #0369a1; border-top: 1px dashed #0284c7; margin-top: 6px;">
 			<span>Передано в сейф клиники (инкассировано):</span>
-			<span>${escapeHtml(encashmentAmount.toLocaleString("ru-RU"))} ₽</span>
+			<span>${fmtRub(encashmentAmount)}</span>
 		</div>
 	</div>
 	<div class="signatures">

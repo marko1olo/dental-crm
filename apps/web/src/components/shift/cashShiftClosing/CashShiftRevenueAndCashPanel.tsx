@@ -9,6 +9,7 @@ import {
 	QrCode,
 	Wallet,
 } from "lucide-react";
+import { formatKopecksHumanRu, formatKopecksToRublesDisplay, rublesToKopecks } from "@dental/shared";
 import { DenteButton, DenteSwitch } from "../../ui";
 import { StrictNumericDraftInput } from "../../settings/StrictNumericDraftInput";
 import type { AcquiringReconciliationReport } from "../acquiringReconciliation.js";
@@ -39,6 +40,8 @@ export interface CashShiftRevenueAndCashPanelProps {
 	readonly printZReport: boolean;
 	readonly onPrintZReportChange: (checked: boolean) => void;
 }
+
+const fmtRub = (value: number): string => formatKopecksHumanRu(rublesToKopecks(value));
 
 export const CashShiftRevenueAndCashPanel: React.FC<CashShiftRevenueAndCashPanelProps> = ({
 	hasOpenShift,
@@ -83,12 +86,12 @@ export const CashShiftRevenueAndCashPanel: React.FC<CashShiftRevenueAndCashPanel
 				className="dente-money text-[32px] font-semibold font-sans text-[var(--ink)] tracking-tight tabular-nums leading-none"
 				data-testid="shift-closing-net-revenue"
 			>
-				{netRevenueRub.toLocaleString("ru-RU")} ₽
+				{fmtRub(netRevenueRub)}
 			</span>
 			<span className="text-xs text-[var(--ink-muted)] mt-1 font-sans tabular-nums tracking-tight">
-				Разменный фонд на начало: {initialChangeFundRub.toLocaleString("ru-RU")} ₽
+				Разменный фонд на начало: {fmtRub(initialChangeFundRub)}
 				{(totalReturnRub > 0 || totalInsuranceRub > 0) &&
-					` • Возвраты: -${totalReturnRub.toLocaleString("ru-RU")} ₽ • ДМС: ${totalInsuranceRub.toLocaleString("ru-RU")} ₽`}
+					` • Возвраты: -${fmtRub(totalReturnRub)} • ДМС: ${fmtRub(totalInsuranceRub)}`}
 			</span>
 		</div>
 
@@ -100,7 +103,7 @@ export const CashShiftRevenueAndCashPanel: React.FC<CashShiftRevenueAndCashPanel
 					<span>Наличные</span>
 				</div>
 				<span className="dente-money text-sm font-medium font-sans tracking-tight text-right tabular-nums text-[var(--ink)]">
-					{totalCashRevenue.toLocaleString("ru-RU")} ₽
+					{fmtRub(totalCashRevenue)}
 				</span>
 			</div>
 
@@ -110,7 +113,7 @@ export const CashShiftRevenueAndCashPanel: React.FC<CashShiftRevenueAndCashPanel
 					<span>Безнал / карта</span>
 				</div>
 				<span className="dente-money text-sm font-medium font-sans tracking-tight text-right tabular-nums text-[var(--ink)]">
-					{totalCardRevenue.toLocaleString("ru-RU")} ₽
+					{fmtRub(totalCardRevenue)}
 				</span>
 			</div>
 
@@ -120,7 +123,7 @@ export const CashShiftRevenueAndCashPanel: React.FC<CashShiftRevenueAndCashPanel
 					<span>QR СБП</span>
 				</div>
 				<span className="dente-money text-sm font-medium font-sans tracking-tight text-right tabular-nums text-[var(--ink)]">
-					{totalSbpRevenue.toLocaleString("ru-RU")} ₽
+					{fmtRub(totalSbpRevenue)}
 				</span>
 			</div>
 
@@ -130,7 +133,7 @@ export const CashShiftRevenueAndCashPanel: React.FC<CashShiftRevenueAndCashPanel
 					<span>Зачёт аванса</span>
 				</div>
 				<span className="dente-money text-sm font-medium font-sans tracking-tight text-right tabular-nums text-[var(--ink)]">
-					{totalAdvanceOffset.toLocaleString("ru-RU")} ₽
+					{fmtRub(totalAdvanceOffset)}
 				</span>
 			</div>
 		</div>
@@ -143,7 +146,7 @@ export const CashShiftRevenueAndCashPanel: React.FC<CashShiftRevenueAndCashPanel
 					Сверка фактической наличности
 				</span>
 				<span className="text-xs text-[var(--ink-muted)] font-sans tabular-nums tracking-tight">
-					В ящике должно быть: <b>{expectedCashInDrawer.toLocaleString("ru-RU")} ₽</b>
+					В ящике должно быть: <b>{fmtRub(expectedCashInDrawer)}</b>
 				</span>
 			</div>
 
@@ -167,7 +170,7 @@ export const CashShiftRevenueAndCashPanel: React.FC<CashShiftRevenueAndCashPanel
 					) : (
 						<span className="h-6 px-2 rounded-full bg-[var(--warning-soft)] border border-[var(--warning)]/30 text-[var(--warning-ink,var(--warning))] text-xs font-medium inline-flex items-center gap-1 shrink-0 font-sans tabular-nums">
 							<AlertTriangle className="w-3.5 h-3.5 shrink-0" />
-							{discrepancyRub > 0 ? `+${discrepancyRub}` : discrepancyRub} ₽
+							{discrepancyRub > 0 ? `+${fmtRub(discrepancyRub)}` : fmtRub(discrepancyRub)}
 						</span>
 					)}
 				</div>
@@ -178,7 +181,7 @@ export const CashShiftRevenueAndCashPanel: React.FC<CashShiftRevenueAndCashPanel
 				<div className="flex items-center justify-between gap-2">
 					<span className="text-xs text-[var(--ink)] flex items-center gap-1.5 font-medium">
 						<CreditCard className="w-3.5 h-3.5 shrink-0 text-[var(--primary)]" />
-						Сверка терминала эквайринга ({totalCardRevenue.toLocaleString("ru-RU")} ₽)
+						Сверка терминала эквайринга ({fmtRub(totalCardRevenue)})
 					</span>
 					<DenteButton
 						type="button"
@@ -200,8 +203,8 @@ export const CashShiftRevenueAndCashPanel: React.FC<CashShiftRevenueAndCashPanel
 						Сверка эквайринга с фискальными данными:{" "}
 						<strong className="dente-money font-sans tabular-nums text-[var(--ink)]">
 							{hasRealAcquiringData
-								? `${acquiringReport.totalTerminalRub.toLocaleString("ru-RU")} ₽`
-								: `${totalCardRevenue.toLocaleString("ru-RU")} ₽`}
+								? fmtRub(acquiringReport.totalTerminalRub)
+								: fmtRub(totalCardRevenue)}
 						</strong>
 					</span>
 					<span
@@ -217,7 +220,7 @@ export const CashShiftRevenueAndCashPanel: React.FC<CashShiftRevenueAndCashPanel
 							? "Ожидает выгрузки терминала"
 							: acquiringReport.isExactMatch
 								? "100% совпадение с чеками"
-								: `Разница: ${acquiringReport.totalDiffRub.toFixed(2)} ₽`}
+								: `Разница: ${formatKopecksToRublesDisplay(rublesToKopecks(acquiringReport.totalDiffRub))}`}
 					</span>
 				</div>
 			</div>

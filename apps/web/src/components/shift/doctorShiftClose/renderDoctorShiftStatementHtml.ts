@@ -1,4 +1,4 @@
-import { escapeHtml } from "@dental/shared";
+import { escapeHtml, formatKopecksHumanRu, rublesToKopecks } from "@dental/shared";
 import type { DoctorShiftStats } from "../controlBarModules/shiftControlBarTypes";
 import type { DoctorShiftCompensationModel } from "./doctorShiftCloseTypes";
 
@@ -70,6 +70,10 @@ export function renderDoctorShiftStatementHtml(params: DoctorShiftStatementHtmlP
 		: compensationModel === "salary_plus_bonus" ? "Оклад за смену + % от услуг"
 		: "Сдельщина (% от услуг за вычетом ЗТЛ)";
 
+const fmtRub = (value: number): string => escapeHtml(formatKopecksHumanRu(rublesToKopecks(value)));
+	const fmtSignedRub = (value: number, prefix: "+" | "-"): string =>
+		value > 0 ? `${prefix}${fmtRub(value)}` : fmtRub(0);
+
 	return `<!DOCTYPE html><html lang="ru"><head><meta charset="utf-8"><title>Сводка смены — ${safeDoctorFullName}</title>
 <style>
 @page { size: A4; margin: 15mm; }
@@ -98,30 +102,30 @@ body { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-
 </tbody></table>
 <h3>2. Сданная выручка и касса по видам оплат</h3>
 <table class="table"><thead><tr><th>Вид оплаты</th><th style="width: 140px; text-align: right;">Сумма (руб.)</th></tr></thead><tbody>
-<tr><td>Наличные денежные средства</td><td class="num">${escapeHtml(cashRub.toLocaleString("ru-RU"))} ₽</td></tr>
-<tr><td>Банковские карты (POS-терминал / Эквайринг)</td><td class="num">${escapeHtml(cardRub.toLocaleString("ru-RU"))} ₽</td></tr>
-<tr><td>Система быстрых платежей (СБП QR)</td><td class="num">${escapeHtml(sbpRub.toLocaleString("ru-RU"))} ₽</td></tr>
-<tr><td>Списание с лицевых депозитов пациентов</td><td class="num">${escapeHtml(depositRub.toLocaleString("ru-RU"))} ₽</td></tr>
-<tr style="background: #f8fafc; font-weight: bold;"><td>Итого сданная касса:</td><td class="num">${escapeHtml(effectiveTotalCashRub.toLocaleString("ru-RU"))} ₽</td></tr>
+<tr><td>Наличные денежные средства</td><td class="num">${fmtRub(cashRub)}</td></tr>
+<tr><td>Банковские карты (POS-терминал / Эквайринг)</td><td class="num">${fmtRub(cardRub)}</td></tr>
+<tr><td>Система быстрых платежей (СБП QR)</td><td class="num">${fmtRub(sbpRub)}</td></tr>
+<tr><td>Списание с лицевых депозитов пациентов</td><td class="num">${fmtRub(depositRub)}</td></tr>
+<tr style="background: #f8fafc; font-weight: bold;"><td>Итого сданная касса:</td><td class="num">${fmtRub(effectiveTotalCashRub)}</td></tr>
 </tbody></table>
 <h3>3. Сверка кассы и фискальные реквизиты</h3>
 <table class="table"><thead><tr><th>Реквизит / Параметр</th><th style="width: 220px; text-align: right;">Значение</th></tr></thead><tbody>
 <tr><td>Кассовый аппарат (ККТ)</td><td class="num">${safeCashboxName}</td></tr>
 <tr><td>Фискальный Z-отчёт с гашением</td><td class="num">${safeFiscalDocNumber}</td></tr>
 <tr><td>Реквизиты фискализации</td><td class="num">${fiscalDetailsText}</td></tr>
-<tr><td>Учётный остаток наличных (по чекам)</td><td class="num">${escapeHtml(cashRub.toLocaleString("ru-RU"))} ₽</td></tr>
-<tr><td>Фактический остаток наличных (в ящике)</td><td class="num">${escapeHtml(countedCashRub.toLocaleString("ru-RU"))} ₽</td></tr>
-<tr style="background: #f8fafc; font-weight: bold;"><td>Расхождение кассы:</td><td class="num" style="color: ${isCashBalanced ? "#15803d" : "#b91c1c"};">${escapeHtml(cashDifferenceRub.toLocaleString("ru-RU"))} ₽ (${isCashBalanced ? "Сверено без расхождений" : "Расхождение"})</td></tr>
+<tr><td>Учётный остаток наличных (по чекам)</td><td class="num">${fmtRub(cashRub)}</td></tr>
+<tr><td>Фактический остаток наличных (в ящике)</td><td class="num">${fmtRub(countedCashRub)}</td></tr>
+<tr style="background: #f8fafc; font-weight: bold;"><td>Расхождение кассы:</td><td class="num" style="color: ${isCashBalanced ? "#15803d" : "#b91c1c"};">${fmtRub(cashDifferenceRub)} (${isCashBalanced ? "Сверено без расхождений" : "Расхождение"})</td></tr>
 </tbody></table>
 <h3>4. Расчёт заработка врача за смену</h3>
 <div class="total-box">
 <div class="total-row"><span>Модель расчёта:</span><strong>${escapeHtml(modelLabel)}</strong></div>
 ${compensationModel !== "chair_rental" ? `<div class="total-row"><span>Ставка врача:</span><strong>${commissionLabel}</strong></div>` : ""}
-<div class="total-row"><span>Общая выручка от услуг за смену:</span><strong>${escapeHtml(shiftStats.totalRevenueRub.toLocaleString("ru-RU"))} ₽</strong></div>
-${labDeductionsRub > 0 ? `<div class="total-row"><span>Вычет зуботехнической лаборатории (ЗТЛ):</span><span>-${escapeHtml(labDeductionsRub.toLocaleString("ru-RU"))} ₽</span></div>` : ""}
-${compensationModel === "chair_rental" ? `<div class="total-row"><span>Фиксированная аренда смены кресла:</span><span>${fixedRentRub > 0 ? `-${escapeHtml(fixedRentRub.toLocaleString("ru-RU"))} ₽` : "0 ₽"}</span></div>` : ""}
-${compensationModel === "salary_plus_bonus" ? `<div class="total-row"><span>Фиксированный оклад за выход:</span><span>${baseSalaryRub > 0 ? `+${escapeHtml(baseSalaryRub.toLocaleString("ru-RU"))} ₽` : "0 ₽"}</span></div>` : ""}
-<div class="total-row highlight"><span>ИТОГОВЫЙ ЗАРАБОТОК ВРАЧА ЗА СМЕНУ:</span><span>${escapeHtml(calculatedPayoutRub.toLocaleString("ru-RU"))} ₽</span></div>
+<div class="total-row"><span>Общая выручка от услуг за смену:</span><strong>${fmtRub(shiftStats.totalRevenueRub)}</strong></div>
+${labDeductionsRub > 0 ? `<div class="total-row"><span>Вычет зуботехнической лаборатории (ЗТЛ):</span><span>${fmtSignedRub(labDeductionsRub, "-")}</span></div>` : ""}
+${compensationModel === "chair_rental" ? `<div class="total-row"><span>Фиксированная аренда смены кресла:</span><span>${fmtSignedRub(fixedRentRub, "-")}</span></div>` : ""}
+${compensationModel === "salary_plus_bonus" ? `<div class="total-row"><span>Фиксированный оклад за выход:</span><span>${fmtSignedRub(baseSalaryRub, "+")}</span></div>` : ""}
+<div class="total-row highlight"><span>ИТОГОВЫЙ ЗАРАБОТОК ВРАЧА ЗА СМЕНУ:</span><span>${fmtRub(calculatedPayoutRub)}</span></div>
 </div>
 <div class="signatures"><div><div>Смену сдал (врач):</div><div class="signature-line"></div></div><div><div>Смену принял (администратор / кассир):</div><div class="signature-line"></div></div></div>
 </body></html>`;

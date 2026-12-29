@@ -32,9 +32,13 @@ import {
 } from "../../../services/pricelistApi";
 import { showToast as showGlobalToast } from "../../GlobalToast";
 import { isDemoShowcaseMode } from "../../../utils/demoModeEngine";
-import { escapeCsvCell, kopecksToRubles, rublesToKopecks, type DentalSpecialty } from "@dental/shared";
+import { escapeCsvCell, kopecksToRubles, resolveClinicDisplayName, rublesToKopecks, type DentalSpecialty } from "@dental/shared";
 import { DEFAULT_CLINIC_TIMEZONE, getClinicTodayYmd, isValidIanaTimeZone } from "@dental/shared/time/clinicTime";
 import { useAppStore } from "../../../store/appStore";
+import {
+	parseStrictFiniteNumber,
+	parseStrictRublesToKopecks,
+} from "../../../utils/strictNumberParsing";
 import {
 	STATUTORY_VAT_EXEMPTION_NOTE,
 	type DoctorSpecialty,
@@ -117,13 +121,169 @@ function readBool(obj: object, key: string): boolean | undefined {
 	return typeof val === "boolean" ? val : undefined;
 }
 
+export type PricelistMoneyParseResult =
+	| { readonly ok: true; readonly kopecks: number }
+	| { readonly ok: false; readonly error: string };
+
+export function parsePricelistPriceInput(raw: string): PricelistMoneyParseResult {
+	const parsed = parseStrictRublesToKopecks(raw);
+	if (parsed === null || parsed < 0) {
+		return {
+			ok: false,
+			error: "Укажите корректную цену (например: 1500 или 1500,50)",
+		};
+	}
+	return { ok: true, kopecks: parsed };
+}
+
+export function parsePricelistCostInput(raw: string): PricelistMoneyParseResult {
+	if (raw.trim() === "") {
+		return { ok: true, kopecks: 0 };
+	}
+	const parsed = parseStrictRublesToKopecks(raw);
+	if (parsed === null || parsed < 0) {
+		return {
+			ok: false,
+			error: "Укажите корректную себестоимость или оставьте поле пустым",
+		};
+	}
+	return { ok: true, kopecks: parsed };
+}
+
+export function normalizeInitialPricelistItems(
+	initialItems: readonly PricelistInputItem[],
+): { readonly items: readonly PricelistStudioItem[]; readonly skippedCount: number } {
+	const normalized: PricelistStudioItem[] = [];
+	let skippedCount = 0;
+
+	initialItems.forEach((rawItem, idx) => {
+		const rawCode = readStr(rawItem, "code");
+		const rawServiceCode = readStr(rawItem, "serviceCode");
+		const rawRegulatoryCode = readStr(rawItem, "regulatoryCode");
+		const rawPriceKopecks = readNum(rawItem, "priceKopecks");
+		const rawPriceRub = readNum(rawItem, "priceRub");
+		const rawBasePriceRub = readNum(rawItem, "basePriceRub");
+		const resolvedPriceKopecks =
+			rawPriceKopecks !== undefined
+				? Math.round(rawPriceKopecks)
+				: rawPriceRub !== undefined
+					? rublesToKopecks(rawPriceRub)
+					: rawBasePriceRub !== undefined
+						? rublesToKopecks(rawBasePriceRub)
+						: null;
+
+		if (resolvedPriceKopecks === null || resolvedPriceKopecks < 0) {
+			skippedCount += 1;
+			return;
+		}
+
+		const rawCostKopecks = readNum(rawItem, "costKopecks");
+		const rawMaterialCostRub = readNum(rawItem, "materialCostRub");
+		const rawMaterialsCostRub = readNum(rawItem, "materialsCostRub");
+		const rawCostRub = readNum(rawItem, "costRub");
+		const resolvedCostKopecks =
+			rawCostKopecks !== undefined
+				? Math.max(0, Math.round(rawCostKopecks))
+				: rawMaterialCostRub !== undefined
+					? Math.max(0, rublesToKopecks(rawMaterialCostRub))
+					: rawMaterialsCostRub !== undefined
+						? Math.max(0, rublesToKopecks(rawMaterialsCostRub))
+						: rawCostRub !== undefined
+							? Math.max(0, rublesToKopecks(rawCostRub))
+							: 0;
+
+		const title = readStr(rawItem, "title")?.trim() || readStr(rawItem, "commercialTitle")?.trim() || "";
+		if (!title) {
+			skippedCount += 1;
+			return;
+		}
+		const rawTags: unknown = Reflect.get(rawItem, "tags");
+		const resolvedCode = rawCode || rawServiceCode || rawRegulatoryCode || "";
+		normalized.push({
+			id: readStr(rawItem, "id") ?? `srv-${idx}`,
+			code: resolvedCode,
+			serviceCode: rawServiceCode || rawCode || "",
+			regulatoryCode: rawRegulatoryCode || rawCode,
+			title,
+			category: normalizeCategoryFromBackend(readStr(rawItem, "category")),
+			priceKopecks: resolvedPriceKopecks,
+			costKopecks: resolvedCostKopecks,
+			durationMin: readNum(rawItem, "durationMin") ?? readNum(rawItem, "estimatedDurationMin") ?? 0,
+			isActive: readBool(rawItem, "active") !== false && readBool(rawItem, "isActive") !== false,
+			tags: Array.isArray(rawTags) ? rawTags.filter((t): t is string => typeof t === "string") : [],
+			isBundle: Boolean(readBool(rawItem, "isBundle")),
+		});
+	});
+
+	return { items: normalized, skippedCount };
+}
+
+export function parsePricelistCsvImportText(
+	text: string,
+): { readonly items: readonly PricelistStudioItem[]; readonly skippedCount: number } {
+	if (!text.trim()) return { items: [], skippedCount: 0 };
+	const lines = text.split(/\r?\n/).filter((l) => l.trim().length > 0);
+	if (lines.length <= 1) return { items: [], skippedCount: 0 };
+
+	const importedItems: PricelistStudioItem[] = [];
+	let skippedCount = 0;
+
+	for (let i = 1; i < lines.length; i++) {
+		const line = lines[i];
+		if (!line) continue;
+		const delimiter = line.includes(";") ? ";" : ",";
+		const parts = line.split(delimiter).map((p) => p.trim().replace(/^"|"$/g, ""));
+		if (parts.length < 3) {
+			skippedCount += 1;
+			continue;
+		}
+		const code = parts[0] || "";
+		const title =
+			parts.length >= 4
+				? (parts[2] ?? "").trim()
+				: (parts[2] && Number.isNaN(Number(parts[2])) ? parts[2] : parts[1])?.trim() || "";
+		if (!title) {
+			skippedCount += 1;
+			continue;
+		}
+		const priceCandidates = parts.length >= 4 ? parts.slice(3) : parts.slice(2);
+		const rawPrice = priceCandidates.find((p) => /^\d+([.,]\d+)?$/.test(p));
+		if (rawPrice === undefined) {
+			skippedCount += 1;
+			continue;
+		}
+		const parsedPrice = parsePricelistPriceInput(rawPrice);
+		if (!parsedPrice.ok) {
+			skippedCount += 1;
+			continue;
+		}
+		importedItems.push({
+			id: `imp-${Date.now()}-${i}`,
+			code,
+			serviceCode: code,
+			title,
+			category: "therapy",
+			priceKopecks: parsedPrice.kopecks,
+			costKopecks: 0,
+			durationMin: 0,
+			isActive: true,
+		});
+	}
+
+	return { items: importedItems, skippedCount };
+}
+
 export function usePricelistStudioState({
 	isOpen,
 	initialItems,
 	onSaveCatalog,
 	onApplyBundleToVisit,
 	onAddServiceToInvoice,
-	clinicName = isDemoShowcaseMode() ? "Стоматологическая клиника «DENTE»" : "",
+	clinicName = resolveClinicDisplayName("", {
+		isDemo: isDemoShowcaseMode(),
+		demoFallback: "Стоматологическая клиника (демо)",
+		fallback: "",
+	}),
 	clinicAddress,
 	clinicPhone,
 	clinicLicense,
@@ -131,49 +291,7 @@ export function usePricelistStudioState({
 }: UsePricelistStudioStateOptions) {
 	const [items, setItems] = useState<readonly PricelistStudioItem[]>(() => {
 		if (initialItems && initialItems.length > 0) {
-			return initialItems.map((rawItem, idx) => {
-				const rawCode = readStr(rawItem, "code");
-				const rawServiceCode = readStr(rawItem, "serviceCode");
-				const rawRegulatoryCode = readStr(rawItem, "regulatoryCode");
-				const rawPriceKopecks = readNum(rawItem, "priceKopecks");
-				const rawPriceRub = readNum(rawItem, "priceRub");
-				const rawBasePriceRub = readNum(rawItem, "basePriceRub");
-				const rawCostKopecks = readNum(rawItem, "costKopecks");
-				const rawMaterialCostRub = readNum(rawItem, "materialCostRub");
-				const rawMaterialsCostRub = readNum(rawItem, "materialsCostRub");
-				const rawCostRub = readNum(rawItem, "costRub");
-				const rawTags: unknown = Reflect.get(rawItem, "tags");
-				return {
-					id: readStr(rawItem, "id") ?? `srv-${idx}`,
-					code: rawCode || rawServiceCode || rawRegulatoryCode || `ПОЗ-${idx + 1}`,
-					serviceCode: rawServiceCode || rawCode || `ПОЗ-${idx + 1}`,
-					regulatoryCode: rawRegulatoryCode || rawCode,
-					title: readStr(rawItem, "title") || readStr(rawItem, "commercialTitle") || "Стоматологическая услуга",
-					category: normalizeCategoryFromBackend(readStr(rawItem, "category")),
-					priceKopecks:
-						rawPriceKopecks !== undefined
-							? Math.round(rawPriceKopecks)
-							: rawPriceRub !== undefined
-								? rublesToKopecks(rawPriceRub)
-								: rawBasePriceRub !== undefined
-									? rublesToKopecks(rawBasePriceRub)
-									: 350000,
-					costKopecks:
-						rawCostKopecks !== undefined
-							? Math.round(rawCostKopecks)
-							: rawMaterialCostRub !== undefined
-								? rublesToKopecks(rawMaterialCostRub)
-								: rawMaterialsCostRub !== undefined
-									? rublesToKopecks(rawMaterialsCostRub)
-									: rawCostRub !== undefined
-										? rublesToKopecks(rawCostRub)
-										: 50000,
-					durationMin: readNum(rawItem, "durationMin") ?? readNum(rawItem, "estimatedDurationMin") ?? 30,
-					isActive: readBool(rawItem, "active") !== false && readBool(rawItem, "isActive") !== false,
-					tags: Array.isArray(rawTags) ? rawTags.filter((t): t is string => typeof t === "string") : [],
-					isBundle: Boolean(readBool(rawItem, "isBundle")),
-				};
-			});
+			return normalizeInitialPricelistItems(initialItems).items;
 		}
 		return loadCanonicalPricelist();
 	});
@@ -268,17 +386,29 @@ export function usePricelistStudioState({
 	const [formCode, setFormCode] = useState("");
 	const [formTitle, setFormTitle] = useState("");
 	const [formCategory, setFormCategory] = useState<PricelistCategoryKey>("therapy");
-	const [formPriceRub, setFormPriceRub] = useState("3500");
-	const [formCostRub, setFormCostRub] = useState("500");
+	const [formPriceRub, setFormPriceRub] = useState("");
+	const [formCostRub, setFormCostRub] = useState("");
 	const [formDuration, setFormDuration] = useState("30");
 
 	const fileInputRef = useRef<HTMLInputElement | null>(null);
 	const toastTimeoutRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
+	useEffect(() => {
+		return () => {
+			if (toastTimeoutRef.current) {
+				clearTimeout(toastTimeoutRef.current);
+				toastTimeoutRef.current = null;
+			}
+		};
+	}, []);
+
 	const showToast = (text: string) => {
 		if (toastTimeoutRef.current) clearTimeout(toastTimeoutRef.current);
 		setToastText(text);
-		toastTimeoutRef.current = setTimeout(() => setToastText(null), 2500);
+		toastTimeoutRef.current = setTimeout(() => {
+			setToastText(null);
+			toastTimeoutRef.current = null;
+		}, 2500);
 	};
 
 	const filteredItems = useMemo(
@@ -312,11 +442,11 @@ export function usePricelistStudioState({
 
 	const handleOpenCreate = () => {
 		setEditingItem(null);
-		setFormCode(`ПОЗ-${items.length + 1}`);
+		setFormCode("");
 		setFormTitle("");
 		setFormCategory(selectedCategory === "all" ? "therapy" : selectedCategory);
-		setFormPriceRub("3500");
-		setFormCostRub("500");
+		setFormPriceRub("");
+		setFormCostRub("");
 		setFormDuration("30");
 		setIsDrawerOpen(true);
 	};
@@ -327,17 +457,36 @@ export function usePricelistStudioState({
 		setFormTitle(item.title);
 		setFormCategory(item.category);
 		setFormPriceRub(kopecksToRublesExact(item.priceKopecks));
-		setFormCostRub(kopecksToRublesExact(item.costKopecks));
+		setFormCostRub(item.costKopecks > 0 ? kopecksToRublesExact(item.costKopecks) : "");
 		setFormDuration(String(item.durationMin));
 		setIsDrawerOpen(true);
 	};
 
 	const handleSaveForm = (e: React.FormEvent) => {
 		e.preventDefault();
-		const finalTitle = formTitle.trim() || "Стоматологическая услуга";
-		const priceKop = parseRublesToKopecks(formPriceRub);
-		const costKop = parseRublesToKopecks(formCostRub);
-		const durMin = parseInt(formDuration, 10) || 30;
+		const finalTitle = formTitle.trim();
+		if (!finalTitle) {
+			showToast("Укажите название услуги");
+			return;
+		}
+		const parsedPrice = parsePricelistPriceInput(formPriceRub);
+		if (!parsedPrice.ok) {
+			showToast(parsedPrice.error);
+			return;
+		}
+		const parsedCost = parsePricelistCostInput(formCostRub);
+		if (!parsedCost.ok) {
+			showToast(parsedCost.error);
+			return;
+		}
+		const parsedDur = formDuration.trim() === "" ? 0 : parseStrictFiniteNumber(formDuration);
+		if (parsedDur === null || !Number.isInteger(parsedDur) || parsedDur < 0) {
+			showToast("Укажите длительность в минутах");
+			return;
+		}
+		const priceKop = parsedPrice.kopecks;
+		const costKop = parsedCost.kopecks;
+		const durMin = parsedDur;
 
 		if (editingItem) {
 			const updatedItem: PricelistStudioItem = {
@@ -354,10 +503,11 @@ export function usePricelistStudioState({
 			commitItemsUpdate(updated, updatedItem);
 			showToast(`Услуга «${finalTitle}» сохранена`);
 		} else {
+			const trimmedCode = formCode.trim();
 			const newItem: PricelistStudioItem = {
 				id: `srv-${Date.now()}`,
-				code: formCode.trim() || `УСЛ-${items.length + 1}`,
-				serviceCode: formCode.trim() || `УСЛ-${items.length + 1}`,
+				code: trimmedCode,
+				serviceCode: trimmedCode,
 				title: finalTitle,
 				category: formCategory,
 				priceKopecks: priceKop,
@@ -372,11 +522,16 @@ export function usePricelistStudioState({
 	};
 
 	const handleInlinePriceSave = (itemId: string) => {
-		const parsedKopecks = parseRublesToKopecks(inlinePriceInput);
+		const parsedPrice = parsePricelistPriceInput(inlinePriceInput);
+		if (!parsedPrice.ok) {
+			showToast(parsedPrice.error);
+			setEditingPriceId(null);
+			return;
+		}
 		let updatedItem: PricelistStudioItem | undefined;
 		const updated = items.map((i) => {
 			if (i.id === itemId) {
-				updatedItem = { ...i, priceKopecks: parsedKopecks };
+				updatedItem = { ...i, priceKopecks: parsedPrice.kopecks };
 				return updatedItem;
 			}
 			return i;
@@ -410,13 +565,13 @@ export function usePricelistStudioState({
 
 		const newBundleItem: PricelistStudioItem = {
 			id: `bundle-${Date.now()}`,
-			code: `ПАКЕТ-${items.length + 1}`,
-			serviceCode: `ПАКЕТ-${items.length + 1}`,
+			code: bundle.id,
+			serviceCode: bundle.id,
 			title: bundle.title,
 			category: bundle.category,
 			priceKopecks: bundle.priceKopecks,
-			costKopecks: Math.trunc(bundle.priceKopecks / 4),
-			durationMin: 60,
+			costKopecks: 0,
+			durationMin: 0,
 			isActive: true,
 			isBundle: true,
 			tags: ["пакет", "комплекс", "под ключ", ...bundle.items],
@@ -474,34 +629,7 @@ export function usePricelistStudioState({
 		const reader = new FileReader();
 		reader.onload = (event) => {
 			const text = String(event.target?.result ?? "");
-			if (!text.trim()) return;
-
-			const lines = text.split(/\r?\n/).filter((l) => l.trim().length > 0);
-			if (lines.length <= 1) return;
-
-			const importedItems: PricelistStudioItem[] = [];
-			for (let i = 1; i < lines.length; i++) {
-				const line = lines[i];
-				if (!line) continue;
-				const parts = line.split(/[;,]/).map((p) => p.trim().replace(/^"|"$/g, ""));
-				if (parts.length >= 3) {
-					const code = parts[0] || `ИМП-${i}`;
-					const title = parts[2] && isNaN(Number(parts[2])) ? parts[2] : parts[1] || `Услуга ${i}`;
-					const rawPrice = parts.find((p) => /^\d+([.,]\d+)?$/.test(p)) ?? "3000";
-					const priceKopecks = parseRublesToKopecks(rawPrice);
-					importedItems.push({
-						id: `imp-${Date.now()}-${i}`,
-						code,
-						serviceCode: code,
-						title,
-						category: "therapy",
-						priceKopecks: priceKopecks >= 0 ? priceKopecks : 350000,
-						costKopecks: Math.trunc((priceKopecks >= 0 ? priceKopecks : 350000) / 5),
-						durationMin: 30,
-						isActive: true,
-					});
-				}
-			}
+			const { items: importedItems, skippedCount } = parsePricelistCsvImportText(text);
 
 			if (importedItems.length > 0) {
 				const merged = [...importedItems, ...items];
@@ -521,7 +649,13 @@ export function usePricelistStudioState({
 						});
 						showGlobalToast("Не удалось синхронизировать импорт с сервером", "warning");
 					});
-				showToast(`Импортировано ${importedItems.length} позиций из CSV`);
+				showToast(
+					skippedCount > 0
+						? `Импортировано ${importedItems.length} позиций, пропущено ${skippedCount} без корректной цены`
+						: `Импортировано ${importedItems.length} позиций из CSV`,
+				);
+			} else if (skippedCount > 0) {
+				showToast(`Ни одна позиция не импортирована: пропущено ${skippedCount} строк без корректной цены`);
 			}
 		};
 		reader.readAsText(file);
@@ -533,7 +667,7 @@ export function usePricelistStudioState({
 			const priceRub = kopecksToRubles(it.priceKopecks);
 			return {
 				id: it.id,
-				code804n: it.regulatoryCode || it.serviceCode || it.code || "A16.07.002",
+				code804n: it.regulatoryCode || it.serviceCode || it.code || "",
 				commercialTitle: it.title,
 				statutoryTitle804n: it.title,
 				category: mapStudioCategoryToServiceCategory(it.category),

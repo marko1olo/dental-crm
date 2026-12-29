@@ -272,13 +272,14 @@ export function calculatePricelistStats(items: readonly PricelistStudioItem[]) {
 		(sum, item) => sum + (item.isActive ? item.priceKopecks : 0),
 		0,
 	);
+	const itemsWithCost = items.filter((item) => item.priceKopecks > 0 && item.costKopecks > 0);
 	const avgMarginPercent =
-		totalItems > 0
+		itemsWithCost.length > 0
 			? Math.round(
-					items.reduce(
+					itemsWithCost.reduce(
 						(sum, item) => sum + calculateMarginPercent(item.priceKopecks, item.costKopecks),
 						0,
-					) / totalItems,
+					) / itemsWithCost.length,
 				)
 			: 0;
 

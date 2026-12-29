@@ -6,7 +6,7 @@ import type { RemdDocumentRecord } from "./egiszJournalData";
 import { SAMPLE_REMD_JOURNAL_RECORDS } from "./egiszJournalData";
 import { generateFnsTaxCertificatePrintHtml, generateMedicalRecordExtractPrintHtml } from "./egiszRemdPrintTemplates";
 import type { FnsTaxPaymentItem } from "./cdaR2/fnsTaxTypes";
-import { formatKopecksRu } from "@dental/shared";
+import { formatDateRu, formatKopecksRu } from "@dental/shared";
 import { DEFAULT_CLINIC_TIMEZONE, getClinicTodayYmd, isValidIanaTimeZone } from "@dental/shared/time/clinicTime";
 import { TaxDeductionCertificateModal } from "../documents/DocumentsStudioModal";
 import { isDemoShowcaseMode } from "../../lib/demoMode.js";
@@ -17,10 +17,10 @@ import { DenteButton, DenteMoney, DenteSegmented, DenteSelect, ResponsiveModalSu
 import { DentePrintEngine } from "../print/DentePrintEngine";
 import "./egiszRemd.css";
 
-function formatPaymentDateRu(raw: string | Date): string {
-	const parsed = raw instanceof Date ? raw : new Date(raw);
-	if (Number.isNaN(parsed.getTime())) return typeof raw === "string" ? raw : "";
-	return parsed.toLocaleDateString("ru-RU", { day: "2-digit", month: "2-digit", year: "numeric" });
+function formatPaymentDateRu(raw: string | Date, clinicTimezone?: string | null): string {
+	const formatted = formatDateRu(raw, clinicTimezone);
+	if (formatted !== "—") return formatted;
+	return typeof raw === "string" ? raw : "";
 }
 
 export function resolveClinicCurrentYear(
@@ -147,7 +147,7 @@ export const TaxDeductionCertificateDrawer: React.FC<TaxDeductionCertificateDraw
 							<div className="min-w-0 flex-1">
 								<div className="font-semibold text-xs text-[var(--ink)] leading-snug">{p.serviceDescription}</div>
 								<div className="text-xs text-[var(--ink-muted)]">
-									{formatPaymentDateRu(p.date)} • Код: {p.serviceCode}
+									{formatPaymentDateRu(p.date, clinicTimezone)} • Код: {p.serviceCode}
 								</div>
 							</div>
 							<div className="shrink-0">
@@ -233,6 +233,7 @@ export const EgiszCertificatesHubModal: React.FC<EgiszCertificatesHubModalProps>
 	const activeDoctorName = useAppStore((s) => s.activeDoctorName);
 	const resolvedClinicTimezone =
 		directClinicTimezone?.trim() ||
+		readOptionalStringProp(clinicProfileDraft, "timezone") ||
 		readOptionalStringProp(clinicSettings, "timezone") ||
 		readOptionalStringProp(clinicSettings, "clinicTimezone") ||
 		DEFAULT_CLINIC_TIMEZONE;
@@ -270,7 +271,7 @@ export const EgiszCertificatesHubModal: React.FC<EgiszCertificatesHubModalProps>
 		readOptionalStringProp(clinicSettings, "chiefDoctorName") ||
 		readOptionalStringProp(clinicSettings, "directorFullName") ||
 		activeDoctorName?.trim() ||
-		"Руководитель медицинской организации";
+		"";
 
 	const openPrint = (html: string) => {
 		DentePrintEngine.printHtml(html, {
@@ -281,14 +282,14 @@ export const EgiszCertificatesHubModal: React.FC<EgiszCertificatesHubModalProps>
 
 	const handlePrintFns = (taxYear: number) => {
 		openPrint(generateFnsTaxCertificatePrintHtml({
-			documentNumber: `FNS-${taxYear}-001`,
-			documentDate: new Date().toISOString(),
+			documentNumber: "",
+			documentDate: getClinicTodayYmd(resolvedClinicTimezone),
 			taxYear,
 			clinic: { name: resolvedClinicName, inn: resolvedClinicInn, ogrn: resolvedClinicOgrn },
 			taxpayer: { fullName: patientName, inn: patientInn || undefined },
 			patient: { fullName: patientName, relationshipCode: "1" },
 			payments: [...effectivePayments],
-			signer: { fullName: resolvedSignerName, position: "Главный врач" },
+			signer: { fullName: resolvedSignerName, position: "" },
 		}));
 	};
 

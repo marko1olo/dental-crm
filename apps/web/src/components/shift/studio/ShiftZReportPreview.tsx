@@ -14,6 +14,7 @@ import {
 	Printer,
 	ShieldCheck,
 } from "lucide-react";
+import { formatKopecksHumanRu, rublesToKopecks } from "@dental/shared";
 import { formatInClinicTz, resolveClinicTimeZone } from "@dental/shared/time/clinicTime";
 import { DenteButton } from "../../ui";
 import {
@@ -146,34 +147,34 @@ export const ShiftZReportPreview: React.FC<ShiftZReportPreviewProps> = ({
 				<div className="border-t border-b border-dashed border-[var(--line)] py-1.5 space-y-1 text-[11px]">
 					<div className="flex justify-between">
 						<span className="text-[var(--muted)]">Наличные:</span>
-						<span className="dente-money font-sans tabular-nums whitespace-nowrap font-semibold">{zData.incomeCashRub.toLocaleString("ru-RU")} ₽</span>
+						<span className="dente-money font-sans tabular-nums whitespace-nowrap font-semibold">{formatKopecksHumanRu(rublesToKopecks(zData.incomeCashRub))}</span>
 					</div>
 					<div className="flex justify-between">
 						<span className="text-[var(--muted)]">Безналичные (карта):</span>
-						<span className="dente-money font-sans tabular-nums whitespace-nowrap font-semibold">{zData.incomeCardRub.toLocaleString("ru-RU")} ₽</span>
+						<span className="dente-money font-sans tabular-nums whitespace-nowrap font-semibold">{formatKopecksHumanRu(rublesToKopecks(zData.incomeCardRub))}</span>
 					</div>
 					<div className="flex justify-between">
 						<span className="text-[var(--muted)]">QR-код СБП:</span>
-						<span className="dente-money font-sans tabular-nums whitespace-nowrap font-semibold">{zData.incomeSbpRub.toLocaleString("ru-RU")} ₽</span>
+						<span className="dente-money font-sans tabular-nums whitespace-nowrap font-semibold">{formatKopecksHumanRu(rublesToKopecks(zData.incomeSbpRub))}</span>
 					</div>
 					<div className="flex justify-between">
 						<span className="text-[var(--muted)]">Зачёт авансов:</span>
-						<span className="dente-money font-sans tabular-nums whitespace-nowrap font-semibold">{zData.incomeDepositRub.toLocaleString("ru-RU")} ₽</span>
+						<span className="dente-money font-sans tabular-nums whitespace-nowrap font-semibold">{formatKopecksHumanRu(rublesToKopecks(zData.incomeDepositRub))}</span>
 					</div>
 					<div className="flex justify-between text-xs font-bold pt-1 border-t border-dashed border-[var(--line)]">
 						<span>Итог выручки:</span>
-						<span className="dente-money font-sans tabular-nums whitespace-nowrap text-[var(--primary)]">{zData.grossRevenueRub.toLocaleString("ru-RU")} ₽</span>
+						<span className="dente-money font-sans tabular-nums whitespace-nowrap text-[var(--primary)]">{formatKopecksHumanRu(rublesToKopecks(zData.grossRevenueRub))}</span>
 					</div>
 				</div>
 
 				{/* Cash Drawer Status */}
 				<div className="flex justify-between text-[11px]">
 					<span className="text-[var(--muted)]">Инкассировано:</span>
-					<span className="dente-money font-sans tabular-nums whitespace-nowrap font-semibold">{zData.encashmentRub.toLocaleString("ru-RU")} ₽</span>
+					<span className="dente-money font-sans tabular-nums whitespace-nowrap font-semibold">{formatKopecksHumanRu(rublesToKopecks(zData.encashmentRub))}</span>
 				</div>
 				<div className="flex justify-between text-[11px]">
 					<span className="text-[var(--muted)]">Остаток в денежном ящике:</span>
-					<span className="dente-money font-sans tabular-nums whitespace-nowrap font-semibold">{zData.cashInDrawerClosingRub.toLocaleString("ru-RU")} ₽</span>
+					<span className="dente-money font-sans tabular-nums whitespace-nowrap font-semibold">{formatKopecksHumanRu(rublesToKopecks(zData.cashInDrawerClosingRub))}</span>
 				</div>
 
 				{/* Fiscal Seal Stamp */}

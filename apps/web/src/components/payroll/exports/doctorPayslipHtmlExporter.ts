@@ -1,61 +1,65 @@
 import { escapeXml } from "./escapeXml";
 import type { DoctorPayrollResult, DoctorCompletedServiceItem } from "@dental/shared/payroll";
-import { kopecksToRubles, percentageOfKopecks, toExactKopecks } from "@dental/shared";
+import { formatKopecksToRublesDisplay, percentageOfKopecks, toExactKopecks } from "@dental/shared";
 import { renderDoctorPayslipServicesTableHtml } from "./doctorPayslipHtmlServices";
+
+function formatSignedPayslipMoney(kopecks: number): string {
+	if (kopecks > 0) return `-${formatKopecksToRublesDisplay(kopecks)}`;
+	return formatKopecksToRublesDisplay(kopecks);
+}
 
 export function generateDoctorPayslipHtml(
 	payrollResult: DoctorPayrollResult,
 	clinicName: string = "Стоматологическая клиника",
 	services?: readonly DoctorCompletedServiceItem[],
-	options?: { readonly commissionRateMissing?: boolean | undefined },
+	options?: {
+		readonly commissionRateMissing?: boolean | undefined;
+		readonly clinicTimezone?: string | null | undefined;
+	},
 ): string {
 	const commissionRateMissing = Boolean(options?.commissionRateMissing);
-	const grossRub = kopecksToRubles(payrollResult.totalGrossRevenueKop).toLocaleString("ru-RU", { minimumFractionDigits: 2 });
-	const labRub = kopecksToRubles(payrollResult.totalLabDeductionsKop).toLocaleString("ru-RU", { minimumFractionDigits: 2 });
-	const matRub = kopecksToRubles(payrollResult.totalMaterialDeductionsKop).toLocaleString("ru-RU", { minimumFractionDigits: 2 });
-	const netBaseRub = kopecksToRubles(payrollResult.totalNetBaseKop).toLocaleString("ru-RU", { minimumFractionDigits: 2 });
-	const baseCommRub = kopecksToRubles(payrollResult.earnedBaseCommissionKop).toLocaleString("ru-RU", { minimumFractionDigits: 2 });
-	const baseCommDisplay = commissionRateMissing ? "ставка не задана" : `${baseCommRub} ₽`;
-	const retailRub = kopecksToRubles(payrollResult.earnedRetailCommissionKop).toLocaleString("ru-RU", { minimumFractionDigits: 2 });
-	const kpiRub = kopecksToRubles(payrollResult.kpiBonusEarnedKop).toLocaleString("ru-RU", { minimumFractionDigits: 2 });
-	const grossPayoutRub = kopecksToRubles(payrollResult.grossPayoutBeforeTaxKop).toLocaleString("ru-RU", { minimumFractionDigits: 2 });
+	const grossRub = formatKopecksToRublesDisplay(payrollResult.totalGrossRevenueKop);
+	const labDisplay = formatSignedPayslipMoney(payrollResult.totalLabDeductionsKop);
+	const matDisplay = formatSignedPayslipMoney(payrollResult.totalMaterialDeductionsKop);
+	const netBaseRub = formatKopecksToRublesDisplay(payrollResult.totalNetBaseKop);
+	const baseCommRub = formatKopecksToRublesDisplay(payrollResult.earnedBaseCommissionKop);
+	const baseCommDisplay = commissionRateMissing ? "ставка не задана" : baseCommRub;
+	const retailRub = formatKopecksToRublesDisplay(payrollResult.earnedRetailCommissionKop);
+	const kpiRub = formatKopecksToRublesDisplay(payrollResult.kpiBonusEarnedKop);
+	const grossPayoutRub = formatKopecksToRublesDisplay(payrollResult.grossPayoutBeforeTaxKop);
 	const effectiveNdflKop = payrollResult.ndflTaxKop ?? payrollResult.ndfl13TaxKop;
-	const ndflRub = kopecksToRubles(effectiveNdflKop).toLocaleString("ru-RU", { minimumFractionDigits: 2 });
-	const netToDocRub = kopecksToRubles(payrollResult.netPayoutToDoctorKop).toLocaleString("ru-RU", { minimumFractionDigits: 2 });
-	const netToDocDisplay = commissionRateMissing && payrollResult.netPayoutToDoctorKop === 0 ? "не рассчитано (ставка не задана)" : `${netToDocRub} ₽`;
+	const ndflDisplay = formatSignedPayslipMoney(effectiveNdflKop);
+	const netToDocRub = formatKopecksToRublesDisplay(payrollResult.netPayoutToDoctorKop);
+	const netToDocDisplay = commissionRateMissing && payrollResult.netPayoutToDoctorKop === 0 ? "не рассчитано (ставка не задана)" : netToDocRub;
 	const isSelfEmployed = payrollResult.taxRegime === "self_employed" || effectiveNdflKop === 0;
 	const taxTitle = isSelfEmployed
 		? "НДФЛ (ИП / Самозанятый, налог уплачивается врачом самостоятельно):"
 		: payrollResult.isProgressiveTaxApplied ? "Удержан НДФЛ 13-15% (ст. 224, п. 6 ст. 225 НК РФ):" : "Удержан НДФЛ 13% (п. 6 ст. 225 НК РФ):";
 
 	const overheadHtml = (payrollResult.overheadConsumablesCoveredKop && payrollResult.overheadConsumablesCoveredKop > 0)
-		? `<div style="background: #eff6ff; border: 1px solid #bfdbfe; border-radius: 6px; padding: 8px 12px; margin-bottom: 16px; font-size: 9.5pt; color: #1e40af;"><strong>Клинический стандарт DENTE:</strong> Общеклинические расходные материалы на сумму <strong>${kopecksToRubles(payrollResult.overheadConsumablesCoveredKop).toLocaleString("ru-RU", { minimumFractionDigits: 2 })} ₽</strong> оплачены клиникой и не удерживаются из зарплаты врача.</div>`
+		? `<div style="background: #eff6ff; border: 1px solid #bfdbfe; border-radius: 6px; padding: 8px 12px; margin-bottom: 16px; font-size: 9.5pt; color: #1e40af;"><strong>Расходные материалы:</strong> Общеклинические расходные материалы на сумму <strong>${formatKopecksToRublesDisplay(payrollResult.overheadConsumablesCoveredKop)}</strong> оплачены клиникой и не удерживаются из зарплаты врача.</div>`
 		: "";
 
 	const isChairRental = payrollResult.payoutModel === "chair_rental";
 	const chairRentalRow = (isChairRental && (payrollResult.chairRentalKop ?? 0) > 0)
-		? `<tr><td>Аренда стоматологического кресла (соло-врач)</td><td class="num" style="color: #b91c1c;">-${kopecksToRubles(payrollResult.chairRentalKop ?? 0).toLocaleString("ru-RU", { minimumFractionDigits: 2 })} ₽</td></tr>`
+		? `<tr><td>Аренда стоматологического кресла (соло-врач)</td><td class="num" style="color: #b91c1c;">${formatSignedPayslipMoney(payrollResult.chairRentalKop ?? 0)}</td></tr>`
 		: "";
 
 	const advanceRows = (payrollResult.advancePayoutKop && payrollResult.advancePayoutKop > 0)
-		? `<div class="summary-row" style="color: #64748b;"><span>Выплаченный ранее аванс:</span><span>-${kopecksToRubles(payrollResult.advancePayoutKop).toLocaleString("ru-RU", { minimumFractionDigits: 2 })} ₽</span></div>
-		<div class="summary-row total" style="color: #0d9488; font-size: 14pt;"><span>ОСТАТОК К ПЕРЕЧИСЛЕНИЮ:</span><span>${kopecksToRubles(payrollResult.mainPayoutKop ?? (payrollResult.netPayoutToDoctorKop - payrollResult.advancePayoutKop)).toLocaleString("ru-RU", { minimumFractionDigits: 2 })} ₽</span></div>`
+		? `<div class="summary-row" style="color: #64748b;"><span>Выплаченный ранее аванс:</span><span>${formatSignedPayslipMoney(payrollResult.advancePayoutKop)}</span></div>
+		<div class="summary-row total" style="color: #0d9488; font-size: 14pt;"><span>ОСТАТОК К ПЕРЕЧИСЛЕНИЮ:</span><span>${formatKopecksToRublesDisplay(payrollResult.mainPayoutKop ?? (payrollResult.netPayoutToDoctorKop - payrollResult.advancePayoutKop))}</span></div>`
 		: "";
 
 	const npd6Kop = payrollResult.npd6TaxKop ?? percentageOfKopecks(toExactKopecks(payrollResult.netPayoutToDoctorKop), 600);
 	const npdRow = (isSelfEmployed && (payrollResult.npd6TaxKop || payrollResult.netPayoutToDoctorKop > 0))
-		? `<div class="summary-row" style="color: #0284c7; font-size: 9.5pt;"><span>Налог на профессиональный доход (НПД 6%):</span><span>${kopecksToRubles(npd6Kop).toLocaleString("ru-RU", { minimumFractionDigits: 2 })} ₽ (чек «Мой налог»)</span></div>`
+		? `<div class="summary-row" style="color: #0284c7; font-size: 9.5pt;"><span>Налог на профессиональный доход (НПД 6%):</span><span>${formatKopecksToRublesDisplay(npd6Kop)} (чек «Мой налог»)</span></div>`
 		: "";
 
-	const servicesTableHtml = renderDoctorPayslipServicesTableHtml(payrollResult, services);
+	const servicesTableHtml = renderDoctorPayslipServicesTableHtml(payrollResult, services, options?.clinicTimezone);
 
 	const rateWarningHtml = commissionRateMissing
 		? `<div style="background: #fffbeb; border: 1px solid #fcd34d; border-radius: 6px; padding: 8px 12px; margin-bottom: 16px; font-size: 9.5pt; color: #92400e;"><strong>Ставка не задана:</strong> процент вознаграждения врача не указан в профиле. Сдельное начисление не рассчитано — укажите ставку в разделе «Настройки → Персонал» и пересчитайте ведомость.</div>`
 		: "";
-
-	const labDisplay = payrollResult.totalLabDeductionsKop > 0 ? `-${labRub} ₽` : `${labRub} ₽`;
-	const matDisplay = payrollResult.totalMaterialDeductionsKop > 0 ? `-${matRub} ₽` : `${matRub} ₽`;
-	const ndflDisplay = effectiveNdflKop > 0 ? `-${ndflRub} ₽` : `${ndflRub} ₽`;
 
 	return `<!DOCTYPE html><html lang="ru"><head><meta charset="utf-8"><title>Расчетный листок — ${escapeXml(payrollResult.doctorName)}</title>
 	<style>
@@ -79,19 +83,19 @@ export function generateDoctorPayslipHtml(
 	${rateWarningHtml}
 	${overheadHtml}
 	<table class="table"><thead><tr><th>Показатель начисления / удержания</th><th style="width: 140px; text-align: right;">Сумма (руб.)</th></tr></thead><tbody>
-		<tr><td>Выручка от оказанных услуг (Gross)</td><td class="num">${grossRub} ₽</td></tr>
+		<tr><td>Выручка от оказанных услуг (Gross)</td><td class="num">${grossRub}</td></tr>
 		${chairRentalRow}
 		<tr><td>Удержание: Зуботехническая лаборатория (ЗТЛ)</td><td class="num" style="color: #b91c1c;">${labDisplay}</td></tr>
 		<tr><td>Удержание: Дорогостоящие расходные материалы</td><td class="num" style="color: #b91c1c;">${matDisplay}</td></tr>
-		<tr style="background: #f8fafc; font-weight: 600;"><td>${isChairRental ? "Чистый доход соло-врача" : "Чистая сдельная база (Net Base)"}</td><td class="num">${netBaseRub} ₽</td></tr>
+		<tr style="background: #f8fafc; font-weight: 600;"><td>${isChairRental ? "Чистый доход соло-врача" : "Чистая сдельная база (Net Base)"}</td><td class="num">${netBaseRub}</td></tr>
 		${!isChairRental ? `<tr><td>Начислено: Сдельная оплата (${commissionRateMissing ? "ставка не задана" : `${payrollResult.baseCommissionPercent}%`})</td><td class="num">${baseCommDisplay}</td></tr>` : ""}
-		<tr><td>Начислено: Продажа средств гигиены (Retail)</td><td class="num">${retailRub} ₽</td></tr>
-		${!isChairRental ? `<tr><td>Премия: Выполнение нормативов KPI (${escapeXml(payrollResult.kpiTierBadgeRu)})</td><td class="num">${kpiRub} ₽</td></tr>` : ""}
-		${payrollResult.manualAdjustmentKop !== 0 ? `<tr><td>Корректировка / Аванс</td><td class="num">${kopecksToRubles(payrollResult.manualAdjustmentKop).toLocaleString("ru-RU", { minimumFractionDigits: 2 })} ₽</td></tr>` : ""}
+		<tr><td>Начислено: Продажа средств гигиены (Retail)</td><td class="num">${retailRub}</td></tr>
+		${!isChairRental ? `<tr><td>Премия: Выполнение нормативов KPI (${escapeXml(payrollResult.kpiTierBadgeRu)})</td><td class="num">${kpiRub}</td></tr>` : ""}
+		${payrollResult.manualAdjustmentKop !== 0 ? `<tr><td>Корректировка / Аванс</td><td class="num">${formatKopecksToRublesDisplay(payrollResult.manualAdjustmentKop)}</td></tr>` : ""}
 	</tbody></table>
 	${servicesTableHtml}
 	<div class="summary-box">
-		<div class="summary-row"><span>Всего начислено (до налогообложения):</span><strong>${commissionRateMissing && payrollResult.grossPayoutBeforeTaxKop === 0 ? "не рассчитано" : `${grossPayoutRub} ₽`}</strong></div>
+		<div class="summary-row"><span>Всего начислено (до налогообложения):</span><strong>${commissionRateMissing && payrollResult.grossPayoutBeforeTaxKop === 0 ? "не рассчитано" : grossPayoutRub}</strong></div>
 		<div class="summary-row" style="color: #b91c1c;"><span>${taxTitle}</span><span>${ndflDisplay}</span></div>
 		${npdRow}
 		<div class="summary-row total"><span>Итого к выплате («на руки»):</span><span>${netToDocDisplay}</span></div>

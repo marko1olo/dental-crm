@@ -18,11 +18,21 @@ export function generateFnsTaxCertificatePrintHtml(payload: FnsTaxCertificatePay
 	const code1RublesStr = formatKopecksToRubles(code1Kopecks);
 	const code2RublesStr = formatKopecksToRubles(code2Kopecks);
 
+	const cleanDocNumber = payload.documentNumber.trim();
+	const docNumberTitlePart = cleanDocNumber ? ` — № ${escapeXml(cleanDocNumber)}` : " (черновик)";
+	const docMetaLine = cleanDocNumber
+		? `№ ${escapeXml(cleanDocNumber)} от ${docDateStr} г.`
+		: `Черновик от ${docDateStr} г.`;
+	const cleanSignerName = payload.signer.fullName.trim();
+	const cleanSignerPosition = payload.signer.position.trim();
+	const signerDisplayName = cleanSignerName ? escapeXml(cleanSignerName) : "___________________";
+	const signerPositionSuffix = cleanSignerPosition ? ` (${escapeXml(cleanSignerPosition)})` : "";
+
 	return `<!DOCTYPE html>
 <html lang="ru">
 <head>
 	<meta charset="UTF-8">
-	<title>Справка об оплате медицинских услуг (КНД 1151156) — № ${escapeXml(payload.documentNumber)}</title>
+	<title>Справка об оплате медицинских услуг (КНД 1151156)${docNumberTitlePart}</title>
 	<style>
 		@page { size: A4 portrait; margin: 15mm; }
 		body { font-family: 'Times New Roman', Times, serif; font-size: 13px; line-height: 1.35; color: #000; background: #fff; margin: 0; padding: 10px; }
@@ -46,7 +56,7 @@ export function generateFnsTaxCertificatePrintHtml(payload: FnsTaxCertificatePay
 	<div class="doc-header">
 		<div class="doc-title">СПРАВКА ОБ ОПЛАТЕ МЕДИЦИНСКИХ УСЛУГ</div>
 		<div style="font-size: 12px; margin-top: 4px;">для представления в налоговый орган Российской Федерации</div>
-		<div class="doc-meta">№ ${escapeXml(payload.documentNumber)} от ${docDateStr} г.</div>
+		<div class="doc-meta">${docMetaLine}</div>
 	</div>
 
 	<div class="section-header">1. СВЕДЕНИЯ О МЕДИЦИНСКОЙ ОРГАНИЗАЦИИ / ИП</div>
@@ -86,15 +96,15 @@ export function generateFnsTaxCertificatePrintHtml(payload: FnsTaxCertificatePay
 	<div class="signature-box">
 		<div>
 			<div><strong>Руководитель МО / Уполномоченное лицо:</strong></div>
-			<div style="margin-top: 4px;">${escapeXml(payload.signer.fullName)} (${escapeXml(payload.signer.position || "Руководитель")})</div>
+			<div style="margin-top: 4px;">${signerDisplayName}${signerPositionSuffix}</div>
 			${payload.signer.snils ? `<div>СНИЛС: ${escapeXml(payload.signer.snils)}</div>` : ""}
 		</div>
 		${payload.doctorSignature ? generateGostSignatureStampHtml({
 			signerName: payload.signer.fullName, certificateNumber: payload.doctorSignature.certificateSerialNumber,
-			validFrom: payload.doctorSignature.validFrom || new Date().toISOString(), validTo: payload.doctorSignature.validTo || new Date().toISOString(), orgName: payload.clinic.name,
+			validFrom: payload.doctorSignature.validFrom || "", validTo: payload.doctorSignature.validTo || "", orgName: payload.clinic.name,
 		}) : `
 		<div style="text-align: right;">
-			<div>Подпись: ___________________ / ${escapeXml(payload.signer.fullName)}</div>
+			<div>Подпись: ___________________ / ${signerDisplayName}</div>
 			<div style="font-size: 10px; color: #555; margin-top: 4px;">М.П.</div>
 		</div>`}
 	</div>
