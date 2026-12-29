@@ -245,7 +245,8 @@ describe("Shared Dental Lab — 5-Stage Pipeline & Warranty Passport", () => {
 		assert.equal(passport.warrantyYears, 3);
 		assert.equal(passport.fixationDate, "2026-09-01");
 		assert.equal(passport.expirationDate, "2029-09-01");
-		assert.ok(passport.batchCode.startsWith("LOT-2026-"));
+		assert.equal(passport.batchCode, null);
+		assert.equal(passport.technicianLabName, null);
 		assert.ok(passport.gostStandard.includes("ГОСТ"));
 		assert.ok(passport.sanpinDisinfectionMark.includes("СанПиН 3.3686-21"));
 	});
@@ -341,17 +342,35 @@ describe("Shared Dental Lab — 5-Stage Pipeline & Warranty Passport", () => {
 		assert.equal(vvoPassport.fixationDate, "2027-01-01");
 		assert.equal(vvoPassport.expirationDate, "2027-03-01");
 
-		// Batch codes must be distinct and non-empty (crypto entropy)
-		assert.match(passport1.batchCode, /^LOT-2024-[A-Z0-9]{6}$/);
-		assert.match(passport2.batchCode, /^LOT-2024-[A-Z0-9]{6}$/);
-		assert.notEqual(passport1.batchCode, passport2.batchCode);
+		// When batchCode or technicianLabName are omitted or blank, never fabricate fake LOT- or CAD/CAM labels
+		assert.equal(passport1.batchCode, null);
+		assert.equal(passport2.batchCode, null);
+		assert.equal(passport1.technicianLabName, null);
 
-		// When explicit batchCode is supplied, it must be preserved without mutation
+		const blankMeta = generateProstheticWarrantyPassport({
+			...baseParams,
+			batchCode: "   ",
+			technicianLabName: "   ",
+		});
+		assert.equal(blankMeta.batchCode, null);
+		assert.equal(blankMeta.technicianLabName, null);
+
+		// Empty strings are rejected by the nullable min(1) schema
+		assert.throws(() => {
+			prostheticWarrantyPassportSchema.parse({ ...passport1, batchCode: "" });
+		});
+		assert.throws(() => {
+			prostheticWarrantyPassportSchema.parse({ ...passport1, technicianLabName: "" });
+		});
+
+		// When explicit batchCode and technicianLabName are supplied, they must be preserved without mutation
 		const explicit = generateProstheticWarrantyPassport({
 			...baseParams,
 			batchCode: "LOT-CUSTOM-777",
+			technicianLabName: "Лаборатория Клиники",
 		});
 		assert.equal(explicit.batchCode, "LOT-CUSTOM-777");
+		assert.equal(explicit.technicianLabName, "Лаборатория Клиники");
 
 		// Validation failure on invalid warranty period
 		assert.throws(() => {

@@ -74,16 +74,23 @@ describe("Wave 310: Inventory & FEFO Autonomy (Mandates 8e, 8n, 8v)", () => {
 			assert.equal(fefoRed.status, "red");
 		});
 
-		it("безопасно обрабатывает пустые или некорректные строки без падений", () => {
+		it("возвращает честный статус unknown (neutral, «Срок не указан») для пустых и некорректных дат", () => {
 			const fefoEmpty = getFefoTrafficLight("", refDate);
-			assert.equal(fefoEmpty.status, "green");
-			assert.equal(fefoEmpty.badgeText, "Без срока");
+			assert.equal(fefoEmpty.status, "unknown");
+			assert.equal(fefoEmpty.tone, "neutral");
+			assert.equal(fefoEmpty.badgeText, "Срок не указан");
+			assert.equal(fefoEmpty.label, "Срок не указан");
+			assert.equal(fefoEmpty.daysLeft, Number.MAX_SAFE_INTEGER);
 
 			const fefoNull = getFefoTrafficLight(null, refDate);
-			assert.equal(fefoNull.status, "green");
+			assert.equal(fefoNull.status, "unknown");
+			assert.equal(fefoNull.tone, "neutral");
+			assert.equal(fefoNull.badgeText, "Срок не указан");
 
 			const fefoInvalid = getFefoTrafficLight("not-a-date", refDate);
-			assert.equal(fefoInvalid.status, "green");
+			assert.equal(fefoInvalid.status, "unknown");
+			assert.equal(fefoInvalid.tone, "neutral");
+			assert.equal(fefoInvalid.badgeText, "Срок не указан");
 		});
 	});
 

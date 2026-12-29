@@ -1,6 +1,5 @@
 import { z } from "zod";
 import { kopecksToRubles } from "../../money.js";
-import { generateSecureAlphanumericId } from "../../utils/idGenerators.js";
 import { calculateExpectedDeliveryDate } from "./labOrderSlaStateMachine.js";
 import {
 	LAB_IMPRESSION_LABELS_RU,
@@ -142,11 +141,11 @@ export function calculateWarrantyTerms(
 
 export const prostheticWarrantyPassportSchema = z.object({
 	orderNumber: z.string().min(1),
-	batchCode: z.string().min(1),
+	batchCode: z.string().min(1).nullable(),
 	patientFullName: z.string().min(1),
 	clinicName: z.string().min(1),
 	doctorFullName: z.string().min(1),
-	technicianLabName: z.string().min(1),
+	technicianLabName: z.string().min(1).nullable(),
 	toothFdi: z.string().min(1),
 	restorationType: z.string().min(1),
 	frameworkMaterial: z.string().min(1),
@@ -168,11 +167,11 @@ export type ProstheticWarrantyPassport = z.infer<typeof prostheticWarrantyPasspo
 
 export function generateProstheticWarrantyPassport(params: {
 	orderNumber: string;
-	batchCode?: string | undefined;
+	batchCode?: string | null | undefined;
 	patientFullName: string;
 	clinicName?: string | undefined;
 	doctorFullName: string;
-	technicianLabName?: string | undefined;
+	technicianLabName?: string | null | undefined;
 	toothFdi: string;
 	restorationType: string;
 	frameworkMaterial: string;
@@ -200,9 +199,13 @@ export function generateProstheticWarrantyPassport(params: {
 	const years = params.warrantyYears ?? derivedTerms.warrantyYears;
 	const expirationDate = addCalendarMonthsYmd(fixationDate, months);
 
-	const batchCode =
-		params.batchCode ||
-		`LOT-${fixationDate.slice(0, 4)}-${generateSecureAlphanumericId(6, false).toUpperCase()}`;
+	const trimmedBatchCode = params.batchCode?.trim();
+	const batchCode = trimmedBatchCode && trimmedBatchCode.length > 0 ? trimmedBatchCode : null;
+	const trimmedTechnicianLabName = params.technicianLabName?.trim();
+	const technicianLabName =
+		trimmedTechnicianLabName && trimmedTechnicianLabName.length > 0
+			? trimmedTechnicianLabName
+			: null;
 
 	return {
 		orderNumber: params.orderNumber,
@@ -210,7 +213,7 @@ export function generateProstheticWarrantyPassport(params: {
 		patientFullName: params.patientFullName,
 		clinicName: params.clinicName || "Стоматологическая клиника",
 		doctorFullName: params.doctorFullName,
-		technicianLabName: params.technicianLabName || "Цифровая зуботехническая лаборатория CAD/CAM",
+		technicianLabName,
 		toothFdi: params.toothFdi,
 		restorationType: params.restorationType,
 		frameworkMaterial: params.frameworkMaterial,

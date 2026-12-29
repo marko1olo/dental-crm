@@ -2,11 +2,11 @@ import { parseKopecks } from "@dental/shared";
 import type { ProcedureTechMap } from "../inventoryMath.js";
 
 /**
- * ТЕХКАРТА: ЛЕЧЕНИЕ КАРИЕСА ФОТОПОЛИМЕРОМ (A16.07.002.001)
+ * ТЕХКАРТА: ЛЕЧЕНИЕ КАРИЕСА ФОТОПОЛИМЕРОМ (A16.07.002.010)
  */
 export const CARIES_TREATMENT_TECH_MAP: ProcedureTechMap = {
 	id: "tm-caries-restoration",
-	code: "A16.07.002.001",
+	code: "A16.07.002.010",
 	title: "Лечение кариеса и фотополимерная реставрация",
 	specialty: "Терапия",
 	description: "Препарирование, адгезивный протокол, композитная реставрация и полировка",

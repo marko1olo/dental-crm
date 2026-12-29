@@ -5,7 +5,7 @@ export const CLINICAL_PROCEDURE_PACKAGES: readonly ClinicalTechMapPackage[] = [
 		id: "pkg-therapy",
 		title: "Пакет Терапия",
 		description: "СИЗ + Крафт + Анестезия + Кариес",
-		codes: ["SANPIN_PPE", "SANPIN_KRAFT", "B01.003.004.005", "A16.07.002.001"],
+		codes: ["SANPIN_PPE", "SANPIN_KRAFT", "B01.003.004.005", "A16.07.002.010"],
 	},
 	{
 		id: "pkg-endo",

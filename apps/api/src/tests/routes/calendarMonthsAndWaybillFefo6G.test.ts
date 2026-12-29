@@ -386,7 +386,15 @@ describe("Calendar Months SSOT & Honest Waybill FEFO (6G PG18 Regression Suite)"
 			});
 			assert.equal(res.statusCode, 201, `${c.certNumber}: ${res.body}`);
 			const parsed = res.json<{
-				certificate?: { expiresAt: string; itemsJson?: Array<{ laboratoryName?: string | null }> };
+				certificate?: {
+					expiresAt: string;
+					itemsJson?: Array<{
+						laboratoryName?: string | null;
+						lot?: string | null;
+						lotNumber?: string | null;
+						batchCode?: string | null;
+					}>;
+				};
 			}>();
 			assert.equal(parsed.certificate?.expiresAt, c.expectedExpiresIso, c.certNumber);
 			assert.equal(parsed.certificate?.itemsJson?.[0]?.laboratoryName, null, c.certNumber);
@@ -395,6 +403,10 @@ describe("Calendar Months SSOT & Honest Waybill FEFO (6G PG18 Regression Suite)"
 				"Цифровая зуботехническая лаборатория CAD/CAM",
 				c.certNumber,
 			);
+			assert.equal(parsed.certificate?.itemsJson?.[0]?.lot, null, `${c.certNumber}: lot must stay null`);
+			assert.equal(parsed.certificate?.itemsJson?.[0]?.lotNumber, null, `${c.certNumber}: lotNumber must stay null`);
+			assert.equal(parsed.certificate?.itemsJson?.[0]?.batchCode, null, `${c.certNumber}: batchCode must stay null`);
+			assert.notEqual(parsed.certificate?.itemsJson?.[0]?.lotNumber, c.certNumber, c.certNumber);
 		}
 
 		const explicitLabRes = await app.inject({
@@ -410,6 +422,7 @@ describe("Calendar Months SSOT & Honest Waybill FEFO (6G PG18 Regression Suite)"
 						toothNumber: "36",
 						clinicalWorkTitle: "Коронка цирконий",
 						laboratoryName: "Лаборатория Клиники",
+						lotNumber: "REAL-BATCH-9",
 					},
 				],
 				warrantyMonths: 24,
@@ -420,9 +433,18 @@ describe("Calendar Months SSOT & Honest Waybill FEFO (6G PG18 Regression Suite)"
 		});
 		assert.equal(explicitLabRes.statusCode, 201, explicitLabRes.body);
 		const explicitLabParsed = explicitLabRes.json<{
-			certificate?: { itemsJson?: Array<{ laboratoryName?: string | null }> };
+			certificate?: {
+				itemsJson?: Array<{
+					laboratoryName?: string | null;
+					lot?: string | null;
+					lotNumber?: string | null;
+					batchCode?: string | null;
+				}>;
+			};
 		}>();
 		assert.equal(explicitLabParsed.certificate?.itemsJson?.[0]?.laboratoryName, "Лаборатория Клиники");
+		assert.equal(explicitLabParsed.certificate?.itemsJson?.[0]?.lotNumber, "REAL-BATCH-9");
+		assert.equal(explicitLabParsed.certificate?.itemsJson?.[0]?.batchCode, "REAL-BATCH-9");
 	});
 
 	it("4. manage_documents_and_consents create_warranty_passport uses clinicTimezone calendar math (2026-01-30T15:00Z +1m VLAT vs MSK)", async (t) => {

@@ -29,7 +29,7 @@ describe("Dental Inventory BOM & Procedure Tech Maps (Пакетные техк�
 		const codes = ALL_PROCEDURE_TECH_MAPS.map((t) => t.code);
 		assert.ok(codes.includes("SANPIN_PPE"));
 		assert.ok(codes.includes("B01.003.004.005")); // Инфильтрационная анестезия
-		assert.ok(codes.includes("A16.07.002.001")); // Кариес
+		assert.ok(codes.includes("A16.07.002.010")); // Кариес (фотополимер)
 		assert.ok(codes.includes("A16.07.030.001")); // Эндо 1 канал
 		assert.ok(codes.includes("A16.07.030.003")); // Эндо многоканальная
 		assert.ok(codes.includes("A16.07.051")); // Гигиена
@@ -294,7 +294,7 @@ describe("SSR-Safety & Basic Component Rendering", () => {
 			createElement(ProcedureMaterialDeductionModal, {
 				isOpen: true,
 				onClose: () => {},
-				initialTechMapCodes: ["A16.07.002.001", "SANPIN_PPE"],
+				initialTechMapCodes: ["A16.07.002.010", "SANPIN_PPE"],
 				serviceName: "Лечение глубокого кариеса",
 				patientName: "Алексей Смирнов",
 				toothNumber: 26,

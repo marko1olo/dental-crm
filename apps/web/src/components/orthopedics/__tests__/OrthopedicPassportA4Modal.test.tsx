@@ -141,4 +141,38 @@ describe("OrthopedicPassportA4Modal — Printable A4 Passport & Warranty (Mandat
 		assert.equal(html.includes('role="dialog"'), false, "Embedded mode must not nest a second role=dialog");
 		assert.equal(html.includes("dente-modal-backdrop"), false, "Embedded mode must not render a second backdrop");
 	});
+
+	it("renders nullable canonical technicianLabName and batchCode honestly without CAD/CAM or LOT- fabrication", () => {
+		const html = renderToString(
+			<OrthopedicPassportA4Modal
+				isOpen={true}
+				embedded={true}
+				onClose={() => {}}
+				passport={{
+					orderNumber: "ЗТЛ-100",
+					batchCode: null,
+					patientFullName: "Тестов Пациент",
+					clinicName: "Клиника Тест",
+					doctorFullName: "Д-р Тестов",
+					technicianLabName: null,
+					toothFdi: "26",
+					restorationType: "Коронка",
+					frameworkMaterial: "Диоксид циркония",
+					shade: "A2",
+					shadeStump: null,
+					cementationProtocol: "Адгезивный протокол",
+					warrantyYears: 5,
+					fixationDate: "2026-12-29",
+					expirationDate: "2031-12-29",
+					gostStandard: "ГОСТ Р 51087-97",
+					sanpinDisinfectionMark: "СанПиН 3.3686-21",
+				}}
+			/>,
+		);
+
+		assert.ok(html.includes("Не указана"));
+		assert.ok(html.includes("Не указан"));
+		assert.equal(html.includes("Зубной техник CAD/CAM"), false);
+		assert.equal(html.includes("LOT-2026-"), false);
+	});
 });

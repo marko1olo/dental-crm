@@ -295,7 +295,7 @@ export async function buildWarrantyPassportSnapshotInTx(
 				patientFullName: order.patientName?.trim() || "",
 				clinicName: order.orgName || "Стоматологическая клиника",
 				doctorFullName: order.doctorName?.trim() || "",
-				technicianLabName: order.laboratoryName?.trim() || "Не указана",
+				technicianLabName: order.laboratoryName?.trim() || null,
 				toothFdi: order.toothFdi || (primaryItem ? String(primaryItem.toothFdi) : "—"),
 				restorationType,
 				frameworkMaterial,

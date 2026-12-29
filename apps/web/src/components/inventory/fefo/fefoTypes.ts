@@ -1,7 +1,10 @@
-export type FefoTrafficStatus = "green" | "yellow" | "red";
+export type FefoTrafficStatus = "green" | "yellow" | "red" | "unknown";
+
+export type FefoTrafficTone = "success" | "warning" | "danger" | "neutral";
 
 export interface FefoTrafficLightInfo {
 	readonly status: FefoTrafficStatus;
+	readonly tone: FefoTrafficTone;
 	readonly daysLeft: number;
 	readonly label: string;
 	readonly badgeText: string;

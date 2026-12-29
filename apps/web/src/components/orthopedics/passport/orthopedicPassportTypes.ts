@@ -15,8 +15,8 @@ export interface OrthopedicPassportData {
 	readonly patientChartNumber?: string | undefined;
 	readonly doctorId?: string | undefined;
 	readonly doctorName?: string | undefined;
-	readonly technicianName?: string | undefined;
-	readonly labName?: string | undefined;
+	readonly technicianName?: string | null | undefined;
+	readonly labName?: string | null | undefined;
 	readonly toothFdi: string;
 	readonly constructionName: string;
 	readonly material: string;
@@ -26,7 +26,7 @@ export interface OrthopedicPassportData {
 	readonly fixationTypeLabel?: string | undefined;
 	readonly warrantyMonths?: number | undefined;
 	readonly warrantyLabelRu?: string | undefined;
-	readonly batchLotNumber?: string | undefined;
+	readonly batchLotNumber?: string | null | undefined;
 	readonly standardsCompliance?: string | undefined;
 	readonly careNotes?: readonly string[] | undefined;
 	readonly integritySha256?: string | undefined;
@@ -50,8 +50,8 @@ export function normalizeToOrthopedicPassportData(
 			patientName: p.patientFullName,
 			doctorName: p.doctorFullName,
 			clinicName: resolveClinicDisplayName(p.clinicName),
-			technicianName: p.technicianLabName,
-			labName: p.technicianLabName,
+			technicianName: p.technicianLabName ?? undefined,
+			labName: p.technicianLabName ?? undefined,
 			toothFdi: p.toothFdi,
 			constructionName: p.restorationType,
 			material: p.frameworkMaterial,
@@ -60,7 +60,7 @@ export function normalizeToOrthopedicPassportData(
 			fixationTypeLabel: p.cementationProtocol,
 			warrantyMonths: p.warrantyYears * 12,
 			warrantyLabelRu: `${p.warrantyYears} ${p.warrantyYears === 1 ? "год" : p.warrantyYears < 5 ? "года" : "лет"}`,
-			batchLotNumber: p.batchCode,
+			batchLotNumber: p.batchCode ?? undefined,
 			standardsCompliance: `${p.gostStandard} · ${p.sanpinDisinfectionMark}`,
 			issueDate: p.fixationDate,
 			integritySha256: p.integritySha256,

@@ -784,7 +784,7 @@ describe("цена заказа ЗТЛ — деньги с точностью д
 		);
 		assert.equal(passportSnapNoItems.kind, "ok");
 		assert.equal(passportSnapNoItems.itemsPayload[0]?.laboratoryName, null);
-		assert.equal(passportSnapNoItems.passport.technicianLabName, "Не указана");
+		assert.equal(passportSnapNoItems.passport.technicianLabName, null);
 		assert.notEqual(
 			passportSnapNoItems.passport.technicianLabName,
 			"Цифровая зуботехническая лаборатория CAD/CAM",
@@ -795,7 +795,7 @@ describe("цена заказа ЗТЛ — деньги с точностью д
 		);
 		assert.equal(passportSnapWithItems.kind, "ok");
 		assert.equal(passportSnapWithItems.itemsPayload[0]?.laboratoryName, null);
-		assert.equal(passportSnapWithItems.passport.technicianLabName, "Не указана");
+		assert.equal(passportSnapWithItems.passport.technicianLabName, null);
 
 		const nullLabPassportRes = await app.inject({
 			method: "GET",
@@ -807,9 +807,9 @@ describe("цена заказа ЗТЛ — деньги с точностью д
 		});
 		assert.equal(nullLabPassportRes.statusCode, 200, nullLabPassportRes.body);
 		const nullLabPassportJson = JSON.parse(nullLabPassportRes.body) as {
-			passport: { technicianLabName: string };
+			passport: { technicianLabName: string | null };
 		};
-		assert.equal(nullLabPassportJson.passport.technicianLabName, "Не указана");
+		assert.equal(nullLabPassportJson.passport.technicianLabName, null);
 		assert.notEqual(
 			nullLabPassportJson.passport.technicianLabName,
 			"Цифровая зуботехническая лаборатория CAD/CAM",

@@ -76,11 +76,11 @@ export interface UseDentalLabStudioParams {
 
 const prostheticWarrantyPassportPayloadSchema = z.object({
 	orderNumber: z.string().min(1),
-	batchCode: z.string().min(1),
+	batchCode: z.string().min(1).nullable(),
 	patientFullName: z.string().min(1),
 	clinicName: z.string().min(1),
 	doctorFullName: z.string().min(1),
-	technicianLabName: z.string().min(1),
+	technicianLabName: z.string().min(1).nullable(),
 	toothFdi: z.string().min(1),
 	restorationType: z.string().min(1),
 	frameworkMaterial: z.string().min(1),

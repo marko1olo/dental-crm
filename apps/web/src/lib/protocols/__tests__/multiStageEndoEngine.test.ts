@@ -257,7 +257,7 @@ describe("multiStageEndoEngine — Двухэтапная эндодонтия �
 			const removeCodes = result.servicesToRemove.map((s) => s.code804n);
 			assert.ok(removeCodes.includes(ORDER_804N_ENDO_CODES.STAGE1_INSTRUMENTATION_1CANAL));
 
-			// Добавление 2 этапа: A16.07.008.002 (гуттаперча) + A16.07.002.001 (пломба)
+			// Добавление 2 этапа: A16.07.008.002 (гуттаперча) + A16.07.002.010 (световая пломба)
 			assert.equal(result.servicesToAdd.length, 2);
 
 			const obturation = result.servicesToAdd.find(
@@ -271,6 +271,7 @@ describe("multiStageEndoEngine — Двухэтапная эндодонтия �
 				(s) => s.code804n === ORDER_804N_ENDO_CODES.STAGE2_RESTORATION_COMPOSITE,
 			);
 			assert.ok(restoration, "Услуга световой реставрации обязана присутствовать");
+			assert.equal(restoration?.code804n, "A16.07.002.010");
 			assert.equal(restoration?.unitPriceRub, 5600);
 			assert.equal(restoration?.toothCode, "16");
 		});

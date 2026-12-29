@@ -109,7 +109,7 @@ export function registerCreateCertificateRoute(app: FastifyInstance) {
 					it.materialName ||
 					(requiresLabAndCementation ? "Конструкционный материал" : "Композитный / пломбировочный материал");
 				const shade = it.color || it.shade || it.vitaShade || "По прейскуранту";
-				const lot = it.lot || it.lotNumber || it.batchCode || data.certificateNumber;
+				const lot = it.lot?.trim() || it.lotNumber?.trim() || it.batchCode?.trim() || null;
 				return {
 					id: it.id || generateUuidV7(),
 					name: title,

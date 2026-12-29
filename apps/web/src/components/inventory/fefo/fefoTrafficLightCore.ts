@@ -113,16 +113,17 @@ export function getFefoTrafficLight(
 ): FefoTrafficLightInfo {
 	if (!expirationDateIso || !expirationDateIso.trim()) {
 		return {
-			status: "green",
-			daysLeft: 999,
+			status: "unknown",
+			tone: "neutral",
+			daysLeft: Number.MAX_SAFE_INTEGER,
 			label: "Срок не указан",
-			badgeText: "Без срока",
+			badgeText: "Срок не указан",
 			className: "",
 			dotColor: "#94a3b8",
 			bgClass: "bg-slate-500/10 dark:bg-slate-900/40",
 			textClass: "text-slate-600 dark:text-slate-400",
 			borderClass: "border-slate-300 dark:border-slate-700",
-			tooltip: "Срок годности не указан (бессрочно)",
+			tooltip: "Срок годности не указан",
 		};
 	}
 
@@ -153,10 +154,11 @@ export function getFefoTrafficLight(
 	const exp = new Date(dateStr.includes("T") ? dateStr : `${dateStr}T00:00:00`);
 	if (Number.isNaN(exp.getTime())) {
 		return {
-			status: "green",
-			daysLeft: 999,
+			status: "unknown",
+			tone: "neutral",
+			daysLeft: Number.MAX_SAFE_INTEGER,
 			label: "Срок не указан",
-			badgeText: "Без срока",
+			badgeText: "Срок не указан",
 			className: "",
 			dotColor: "#94a3b8",
 			bgClass: "bg-slate-500/10 dark:bg-slate-900/40",
@@ -176,7 +178,7 @@ export function getFefoTrafficLight(
 
 	if (daysLeft < 0) {
 		return {
-			status: "red", daysLeft, label: `Просрочен с ${readable}`, badgeText: "Просрочен",
+			status: "red", tone: "danger", daysLeft, label: `Просрочен с ${readable}`, badgeText: "Просрочен",
 			className: "inventory-expiry-expired", dotColor: "#ef4444",
 			bgClass: "bg-rose-500/10 dark:bg-rose-950/40", textClass: "text-rose-700 dark:text-rose-300",
 			borderClass: "border-rose-500/30", tooltip: "Срок годности истек — запрещено использовать на пациентах! Подлежит списанию в утиль (Класс Б, СанПиН 3.3686-21)",
@@ -185,7 +187,7 @@ export function getFefoTrafficLight(
 
 	if (daysLeft === 0) {
 		return {
-			status: "red", daysLeft: 0, label: `Истекает сегодня, ${readable}`, badgeText: "Истекает сегодня",
+			status: "red", tone: "danger", daysLeft: 0, label: `Истекает сегодня, ${readable}`, badgeText: "Истекает сегодня",
 			className: "inventory-expiry-expired", dotColor: "#ef4444",
 			bgClass: "bg-rose-500/10 dark:bg-rose-950/40", textClass: "text-rose-700 dark:text-rose-300",
 			borderClass: "border-rose-500/30", tooltip: "Срок годности истекает сегодня — критично! Использовать сегодня или списать в утиль",
@@ -194,7 +196,7 @@ export function getFefoTrafficLight(
 
 	if (daysLeft <= redThreshold) {
 		return {
-			status: "red", daysLeft, label: `Годен до ${readable} — ${daysLabel(daysLeft)}`, badgeText: "Критический срок (≤30 дн)",
+			status: "red", tone: "danger", daysLeft, label: `Годен до ${readable} — ${daysLabel(daysLeft)}`, badgeText: "Критический срок (≤30 дн)",
 			className: "inventory-expiry-expired", dotColor: "#ef4444",
 			bgClass: "bg-rose-500/10 dark:bg-rose-950/40", textClass: "text-rose-700 dark:text-rose-300",
 			borderClass: "border-rose-500/30", tooltip: `Критический остаточный срок (${daysLabel(daysLeft)}) — приоритетная утилизация или отпуск в первую очередь`,
@@ -203,7 +205,7 @@ export function getFefoTrafficLight(
 
 	if (daysLeft <= yellowThreshold) {
 		return {
-			status: "yellow", daysLeft, label: `Годен до ${readable} — ${daysLabel(daysLeft)}`, badgeText: "Ближайший срок",
+			status: "yellow", tone: "warning", daysLeft, label: `Годен до ${readable} — ${daysLabel(daysLeft)}`, badgeText: "Ближайший срок",
 			className: "inventory-expiry-soon", dotColor: "#f59e0b",
 			bgClass: "bg-amber-500/10 dark:bg-amber-950/40", textClass: "text-amber-800 dark:text-amber-300",
 			borderClass: "border-amber-500/30", tooltip: `Истекает скоро (${daysLabel(daysLeft)}) — расходовать в первую очередь`,
@@ -211,7 +213,7 @@ export function getFefoTrafficLight(
 	}
 
 	return {
-		status: "green", daysLeft, label: `Годен до ${readable}`, badgeText: "Срок в норме",
+		status: "green", tone: "success", daysLeft, label: `Годен до ${readable}`, badgeText: "Срок в норме",
 		className: "", dotColor: "#10b981", bgClass: "bg-emerald-500/10 dark:bg-emerald-950/40",
 		textClass: "text-emerald-700 dark:text-emerald-300", borderClass: "border-emerald-500/30",
 		tooltip: `Срок годности в норме (осталось ${daysLeft} дн.)`,

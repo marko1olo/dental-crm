@@ -126,7 +126,7 @@ export const DentalLabStudioModal: React.FC<DentalLabStudioModalProps> = (props)
 				passport={state.livePassport || {
 					orderNumber: String(state.targetOrder.orderNumber || fallbackCodes.orderNumber),
 					batchCode: fallbackCodes.batchCode,
-					patientFullName: state.currentPatientName, clinicName: resolveClinicDisplayName("", { isDemo: isDemoShowcaseMode(), demoFallback: "Стоматологическая клиника (демо)", fallback: "Наименование клиники не указано" }), doctorFullName: state.effectiveDoctorName, technicianLabName: state.selectedLab,
+					patientFullName: state.currentPatientName, clinicName: resolveClinicDisplayName("", { isDemo: isDemoShowcaseMode(), demoFallback: "Стоматологическая клиника (демо)", fallback: "Наименование клиники не указано" }), doctorFullName: state.effectiveDoctorName, technicianLabName: state.selectedLab.trim() || null,
 					toothFdi: Array.isArray(state.selectedTeeth) && state.selectedTeeth.length > 0 ? state.selectedTeeth.join(", ") : (currentToothNumber ? String(currentToothNumber) : "—"),
 					restorationType: state.selectedMaterial?.titleRu || "Материал не выбран", frameworkMaterial: state.selectedMaterial?.titleRu || "Материал не выбран", shade: state.selectedShade, shadeStump: null,
 					cementationProtocol: "Адгезивный протокол двойного отверждения (композитный цемент)", warrantyYears: 2,

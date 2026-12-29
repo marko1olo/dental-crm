@@ -121,9 +121,7 @@ export function useWarehouseBatchData(
 					updatedAt: "",
 				};
 				const expDate = row.expirationDate || "";
-				const fefoInfo = expDate
-					? getFefoTrafficLight(expDate)
-					: { daysLeft: Number.MAX_SAFE_INTEGER, status: "unknown" as const, badgeText: "Срок не указан" };
+				const fefoInfo = getFefoTrafficLight(expDate);
 				return {
 					item: syntheticItem,
 					lotNumber: row.batchNumber,
@@ -138,9 +136,7 @@ export function useWarehouseBatchData(
 
 		return items.map((item) => {
 			const expDate = item.expirationDate || "";
-			const fefoInfo = expDate
-				? getFefoTrafficLight(expDate)
-				: { daysLeft: Number.MAX_SAFE_INTEGER, status: "unknown" as const, badgeText: "Срок не указан" };
+			const fefoInfo = getFefoTrafficLight(expDate);
 			const parsedQty = parseStrictFiniteNumber(item.stockQuantity);
 			if (
 				parsedQty === null &&

@@ -35,12 +35,12 @@ export function OrthopedicPassportA4Modal({ isOpen, onClose, passport, embedded 
 	const issueDate = data.issueDate || new Date().toLocaleDateString("ru-RU", { year: "numeric", month: "long", day: "numeric" });
 	const passportNumber = data.passportNumber || (data.orderNumber ? `ГП-${data.orderNumber}` : `ГП-${Date.now().toString().slice(-6)}`);
 	const clinicName = data.clinicName || "Стоматологическая клиника";
-	const labName = data.labName || "Зуботехническая лаборатория";
+	const labName = data.labName?.trim() || "Не указана";
 	const patientName = data.patientName?.trim() || "";
 	const doctorName = data.doctorName || "Лечащий врач-ортопед";
-	const technicianName = data.technicianName || "Зубной техник CAD/CAM";
+	const technicianName = data.technicianName?.trim() || "Не указан";
 	const warrantyLabelRu = data.warrantyLabelRu || (data.warrantyMonths ? `${data.warrantyMonths} мес.` : "По гарантийному талону клиники");
-	const batchLot = data.batchLotNumber || `LOT-2026-${passportNumber.replace(/\D/g, "").slice(-4) || "8841"}`;
+	const batchLot = data.batchLotNumber?.trim() || "Не указан";
 	const standards = data.standardsCompliance || "ГОСТ ISO 6872:2015 / ГОСТ 31572 / CE 0123 / СанПиН 2.1.3678-20";
 	const careNotes = data.careNotes && data.careNotes.length > 0 ? data.careNotes : DEFAULT_CARE_NOTES;
 
