@@ -7,6 +7,33 @@ import { parseStrictFiniteNumber } from "../../../utils/strictNumberParsing.js";
 import type { InventoryItem } from "../inventoryDataMappers.js";
 import { getItemCategoryType, matchesCategory, type MobileInventoryCategoryType } from "./types.js";
 
+export interface InboundDrawerDraft {
+	readonly targetItem: InventoryItem | null;
+	readonly customName: string;
+	readonly lotNumber: string;
+	readonly expirationDate: string;
+	readonly quantity: number;
+}
+
+export function createInboundDrawerDraft(item?: InventoryItem | null): InboundDrawerDraft {
+	if (!item) {
+		return {
+			targetItem: null,
+			customName: "",
+			lotNumber: "",
+			expirationDate: "",
+			quantity: 10,
+		};
+	}
+	return {
+		targetItem: item,
+		customName: item.name,
+		lotNumber: item.lotNumber?.trim() ?? "",
+		expirationDate: item.expirationDate?.trim() ?? "",
+		quantity: 10,
+	};
+}
+
 export function useMobileInventoryLogic(
 	items: readonly InventoryItem[],
 	organizationId: string,
@@ -119,18 +146,12 @@ export function useMobileInventoryLogic(
 
 	const handleOpenInboundDrawer = (item?: InventoryItem) => {
 		triggerHaptic();
-		if (item) {
-			setDrawerTargetItem(item);
-			setDrawerCustomName(item.name);
-			setDrawerLotNumber(item.lotNumber || `ПАРТИЯ-${new Date().toISOString().slice(2, 10).replace(/-/g, "")}`);
-			setDrawerExpDate(item.expirationDate || "2027-12-31");
-		} else {
-			setDrawerTargetItem(null);
-			setDrawerCustomName("");
-			setDrawerLotNumber(`ПАРТИЯ-${new Date().toISOString().slice(2, 10).replace(/-/g, "")}`);
-			setDrawerExpDate("2027-12-31");
-		}
-		setDrawerQuantity(10);
+		const draft = createInboundDrawerDraft(item);
+		setDrawerTargetItem(draft.targetItem);
+		setDrawerCustomName(draft.customName);
+		setDrawerLotNumber(draft.lotNumber);
+		setDrawerExpDate(draft.expirationDate);
+		setDrawerQuantity(draft.quantity);
 		setIsInboundDrawerOpen(true);
 	};
 

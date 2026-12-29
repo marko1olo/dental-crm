@@ -2,6 +2,7 @@ import type { Appointment, AppointmentLabStatusInfo } from "@dental/shared";
 import { AlertTriangle, FileText, Globe, Repeat } from "lucide-react";
 import React from "react";
 import { DenteBadge, type DenteBadgeTone } from "../../ui";
+import { DentalToothIcon } from "../DentalToothIcon";
 import {
 	formatDoctorShortName,
 	formatTeethCompactLabel,
@@ -97,6 +98,7 @@ export const AppointmentToothChip: React.FC<AppointmentToothChipProps> = ({
 	return (
 		<AppointmentCardChip
 			tone="neutral"
+			icon={<DentalToothIcon size={11} className="w-3 h-3 shrink-0 opacity-75" />}
 			tabularNums
 			title={fullTeethTitle}
 			ariaLabel={formatTeethCompactLabel(teethList) || fullTeethTitle}

@@ -6,7 +6,8 @@
 	flex-wrap: nowrap;
 	align-items: center;
 	gap: 6px;
-	padding: 4px 12px;
+	padding: 4px 32px 4px 12px;
+	scroll-padding-inline: 12px 32px;
 	margin: 0;
 	background: var(--paper);
 	width: 100%;

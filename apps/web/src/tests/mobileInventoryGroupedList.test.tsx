@@ -21,6 +21,7 @@ import {
 	getItemCategoryType,
 	MOBILE_INVENTORY_CATEGORIES,
 } from "../components/inventory/MobileInventoryGroupedList.js";
+import { createInboundDrawerDraft } from "../components/inventory/mobileGroupedListModules/useMobileInventoryLogic.js";
 import type { InventoryItem } from "../components/inventory/inventoryDataMappers.js";
 
 test("Mobile Inventory HIG — category matching and clinical classification helpers", () => {
@@ -495,4 +496,57 @@ test("Mobile Inventory HIG — Day 1 category counts match desktop 1:1 and heade
 	);
 	assert.ok(withScannerHtml.includes('data-testid="mobile-inventory-camera-scanner-btn"'));
 	assert.ok(withScannerHtml.includes(">Сканер<"), "Scanner button must have visible short label");
+	assert.ok(withScannerHtml.includes("bg-gradient-to-l"), "Category chips scroller must show soft right-edge scroll fade");
+	assert.ok(withScannerHtml.includes("pr-8"), "Category chips scroller must reserve right padding against viewport edge clipping");
+});
+
+test("Mobile Inventory HIG — 503 load error hides category chips strip, removes 'Данные не потеряны', and avoids synthetic batch/expiry defaults", () => {
+	const errHtml = renderToStaticMarkup(
+		React.createElement(MobileInventoryGroupedList, {
+			items: [],
+			organizationId: "org-503",
+			searchQuery: "",
+			onSearchChange: () => {},
+			onClearSearch: () => {},
+			selectedCategory: "all",
+			onSelectCategory: () => {},
+			loadError: "Сервер временно недоступен",
+			onRetry: () => {},
+		}),
+	);
+	assert.ok(errHtml.includes('data-testid="mobile-inventory-load-error"'));
+	assert.ok(errHtml.includes('data-testid="mobile-inventory-retry-btn"'));
+	assert.equal(errHtml.includes('data-testid="mobile-inventory-category-chips"'), false, "Category chips ('Все 0') must be hidden on 503 load error");
+	assert.equal(errHtml.includes("Данные не потеряны"), false, "Must not say 'Данные не потеряны' on list load failure");
+	assert.ok(errHtml.includes("Не удалось загрузить остатки склада"));
+	assert.ok(errHtml.includes("Проверьте связь с сервером и попробуйте снова."));
+
+	const emptyDraft = createInboundDrawerDraft();
+	assert.equal(emptyDraft.lotNumber, "", "Must never invent synthetic ПАРТИЯ- lot number");
+	assert.equal(emptyDraft.expirationDate, "", "Must never hardcode 2027-12-31 expiry date");
+	assert.equal(emptyDraft.targetItem, null);
+
+	const itemDraft = createInboundDrawerDraft({
+		id: "d-real",
+		name: "Артикаин",
+		stockQuantity: 5,
+		criticalThreshold: 1,
+		unitCostRub: "120",
+		updatedAt: "2026-12-29T00:00:00Z",
+		lotNumber: "LOT-REAL-9",
+		expirationDate: "2028-05-01",
+	});
+	assert.equal(itemDraft.lotNumber, "LOT-REAL-9");
+	assert.equal(itemDraft.expirationDate, "2028-05-01");
+
+	const itemMissingMetaDraft = createInboundDrawerDraft({
+		id: "d-blank",
+		name: "Материал без партии",
+		stockQuantity: 5,
+		criticalThreshold: 1,
+		unitCostRub: "120",
+		updatedAt: "2026-12-29T00:00:00Z",
+	});
+	assert.equal(itemMissingMetaDraft.lotNumber, "");
+	assert.equal(itemMissingMetaDraft.expirationDate, "");
 });

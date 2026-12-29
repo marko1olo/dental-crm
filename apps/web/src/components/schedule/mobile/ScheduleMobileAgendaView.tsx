@@ -174,7 +174,7 @@ export const ScheduleMobileAgendaView: React.FC<ScheduleMobileAgendaViewProps> =
 				{/* 3. Bounded Scrollable Area: Grid vs Agenda (never collides with Bottom CTA or TabBar) */}
 				<div
 					ref={scrollBodyRef}
-					className="flex-1 min-h-0 overflow-y-auto overflow-x-hidden relative overscroll-y-contain pb-[calc(var(--bottom-nav-height,68px)+80px)]"
+					className="flex-1 min-h-0 overflow-y-auto overflow-x-hidden relative overscroll-y-contain pb-[calc(var(--bottom-nav-height,68px)+112px+env(safe-area-inset-bottom,0px))]"
 					data-testid="schedule-mobile-scroll-body"
 				>
 					{viewMode === "grid" ? (
@@ -215,6 +215,14 @@ export const ScheduleMobileAgendaView: React.FC<ScheduleMobileAgendaViewProps> =
 						/>
 					)}
 				</div>
+
+				{/* Soft bottom fade keeps scrolled cards separated from floating CTA bar */}
+				{!selectedMobileAppt && (
+					<div
+						aria-hidden="true"
+						className="pointer-events-none fixed inset-x-0 bottom-[calc(125px+env(safe-area-inset-bottom,0px))] h-7 bg-gradient-to-t from-[var(--paper-soft)] to-transparent z-20"
+					/>
+				)}
 
 				{/* 4. Apple HIG Thumb-Zone Bottom CTA Bar (in-flow shrink-0, zero card overlap) */}
 				<ScheduleMobileBottomBar

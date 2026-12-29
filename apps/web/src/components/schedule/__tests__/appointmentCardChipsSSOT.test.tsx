@@ -431,4 +431,44 @@ describe("Helium-45: Unified AppointmentCardChips SSOT", () => {
 		assert.ok(html80.includes("appointment-card-row-procedure flex items-center flex-nowrap"), "60-min (80px) card keeps procedure+duration+doctor on one line without vertical clipping");
 		assert.ok(html80.includes("justify-between gap-1.5"), "60-min card keeps >=6px gap between status pill and footer button");
 	});
+
+	it("compacts 'Профессиональная гигиена полости рта и зубов' without dangling 'и зубов' and renders DentalToothIcon on tooth chip", () => {
+		assert.equal(formatCompactProcedureLabel("Профессиональная гигиена полости рта и зубов"), "Гигиена");
+		assert.equal(
+			formatCompactProcedureLabel("Профессиональная гигиена полости рта и зубов (воздушно-абразивная чистка)"),
+			"Гигиена (воздушно-абразивная чистка)",
+		);
+		assert.equal(formatCompactProcedureLabel("Профессиональная гигиена полости рта"), "Гигиена");
+		assert.equal(formatCompactProcedureLabel("Профессиональная гигиена"), "Гигиена");
+
+		const doc = createTestStaffMember({ id: DOCTOR_ID, fullName: "Воронов Максим Сергеевич", role: "owner" });
+		const pat = createTestPatient({ id: PATIENT_ID, fullName: "Ковалева Елена Петровна", balanceRub: 0 });
+		const chair = createTestChair({ id: CHAIR_ID, name: "Кабинет 3" });
+		const apptHygiene = createTestAppointment({
+			id: APPT_ID,
+			patientId: PATIENT_ID,
+			doctorUserId: DOCTOR_ID,
+			chairId: CHAIR_ID,
+			status: "completed",
+			startsAt: "2026-12-21T06:20:00.000Z",
+			endsAt: "2026-12-21T06:55:00.000Z",
+			reason: "Профессиональная гигиена полости рта и зубов",
+			toothNumber: 11,
+		});
+		const dashboard = createTestDashboard({
+			patients: [pat],
+			clinicSettings: {
+				staff: [doc],
+				chairs: [chair],
+				profile: { mode: "small_clinic", timezone: "Europe/Moscow" },
+			},
+		});
+
+		const html = renderGridCard({ appointment: apptHygiene, dashboard, patient: pat, exactCardHeightPx: 48 });
+		assert.ok(html.includes("Гигиена"), "Must show clean 'Гигиена' label");
+		assert.equal(html.includes("Гигиена и зубов"), false, "Must never leave dangling 'и зубов'");
+		assert.ok(html.includes('data-testid="dental-tooth-icon"'), "Tooth chip must render DentalToothIcon so bare 11 cannot be confused with cabinet number");
+		assert.ok(html.includes('aria-label="Зуб 11"'), "Tooth chip must expose explicit aria-label='Зуб 11'");
+		assert.ok(html.includes(">11<"), "Tooth chip keeps compact FDI numeral 11");
+	});
 });

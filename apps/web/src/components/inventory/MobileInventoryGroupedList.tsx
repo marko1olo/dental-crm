@@ -91,10 +91,12 @@ export const MobileInventoryGroupedList: React.FC<MobileInventoryGroupedListProp
 				hideTitleText={props.hideTitleText}
 				isLoadError={isInitialLoadError}
 			/>
-			<MobileInventoryCategoryChips
-				selectedCategory={selectedCategory} categoryCounts={logic.categoryCounts}
-				onSelectCategory={onSelectCategory} triggerHaptic={logic.triggerHaptic}
-			/>
+			{!isInitialLoadError && (
+				<MobileInventoryCategoryChips
+					selectedCategory={selectedCategory} categoryCounts={logic.categoryCounts}
+					onSelectCategory={onSelectCategory} triggerHaptic={logic.triggerHaptic}
+				/>
+			)}
 			{(() => {
 				const clinicTodayRef = new Date(`${getInventoryClinicTodayYmd()}T12:00:00Z`);
 				const negativeCount = items.filter((it) => Number(it.stockQuantity) < 0).length;
@@ -137,7 +139,7 @@ export const MobileInventoryGroupedList: React.FC<MobileInventoryGroupedListProp
 							Не удалось загрузить остатки склада
 						</p>
 						<p className="m-0 text-xs text-[var(--ink-muted)]">
-							Данные не потеряны. Проверьте связь с сервером и попробуйте снова.
+							Проверьте связь с сервером и попробуйте снова.
 						</p>
 					</div>
 					<DenteButton
