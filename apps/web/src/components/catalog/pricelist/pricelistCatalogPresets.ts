@@ -26,7 +26,7 @@ export const CANONICAL_CLINICAL_BUNDLES: readonly PricelistClinicalBundle[] = [
 	{
 		id: "bundle-kids",
 		title: "Детский приём без страха (адаптация + цветная пломба + подарок)",
-		shortTitle: "Детство под ключ",
+		shortTitle: "Детский комплекс",
 		description: "Адаптационный приём + чистка + цветная композитная пломба + фторирование",
 		category: "pediatric",
 		priceKopecks: 420000,

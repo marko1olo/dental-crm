@@ -113,6 +113,8 @@ describe("Day 1 UX Fixes (Cashbox, PricelistStudio, Inventory 503, Root Inert Lo
 			assert.equal(html33.includes("Маржа 0%"), false);
 			assert.ok(html33.includes("Прейскурант"));
 			assert.ok(html33.includes('data-testid="pricelist-mobile-more-btn"'));
+			assert.equal(html33.includes("lucide-ellipsis"), false);
+			assert.equal(html33.includes("lucide-more-horizontal"), false);
 			assert.ok(html33.includes("hidden md:flex"));
 			assert.equal(html33.includes('data-testid="studio-mobile-create-service-btn"'), false);
 
@@ -136,9 +138,12 @@ describe("Day 1 UX Fixes (Cashbox, PricelistStudio, Inventory 503, Root Inert Lo
 			);
 			assert.ok(modalHtml.includes('data-testid="pricelist-mobile-category-select"'));
 			assert.ok(modalHtml.includes('data-testid="pricelist-mobile-bundle-select"'));
+			assert.ok(modalHtml.includes('data-testid="pricelist-mobile-bottom-fade"'));
 			assert.ok(modalHtml.includes('data-testid="studio-mobile-create-service-btn"'));
 			assert.ok(modalHtml.includes("pricelist-floating-bottom-bar md:hidden"));
 			assert.equal(modalHtml.includes("несъемных"), false);
+			assert.equal(modalHtml.includes("Детство под ключ"), false);
+			assert.ok(modalHtml.includes("Детский комплекс"));
 			assert.ok(modalHtml.includes("1 позиция"));
 			assert.equal(modalHtml.includes("1 поз."), false);
 
@@ -242,6 +247,7 @@ describe("Day 1 UX Fixes (Cashbox, PricelistStudio, Inventory 503, Root Inert Lo
 			assert.equal(html.includes("без доплат и комиссий"), false);
 			assert.equal(html.includes("Сплит, депозит"), false);
 			assert.equal(html.includes("Пациент (физлицо)"), false);
+			assert.equal(html.includes("Частное лицо"), false);
 			assert.ok(html.includes("Частями, депозит"));
 			assert.ok(html.includes("Пациент"));
 			assert.ok(html.includes("Оплата картой через терминал"));

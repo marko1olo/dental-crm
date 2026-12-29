@@ -149,9 +149,7 @@ export const CheckoutDiscountAndPayerControls: React.FC<CheckoutDiscountAndPayer
 						</span>
 						<span className="text-xs font-semibold text-[var(--ink)]">
 							{payerType === "physical_person"
-								? isCompactScreen
-									? "Частное лицо"
-									: "Пациент"
+								? "Пациент"
 								: payerType === "legal_entity"
 									? "Юридическое лицо"
 									: "Индивидуальный предприниматель"}

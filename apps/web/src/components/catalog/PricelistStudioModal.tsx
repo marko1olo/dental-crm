@@ -356,6 +356,15 @@ export const PricelistStudioModal: React.FC<PricelistStudioModalProps> = ({
 							/>
 						)}
 					</main>
+					<div
+						aria-hidden="true"
+						data-testid="pricelist-mobile-bottom-fade"
+						className="pointer-events-none md:hidden absolute inset-x-0 bottom-0 h-10 z-20"
+						style={{
+							background:
+								"linear-gradient(to top, var(--paper) 0%, color-mix(in srgb, var(--paper) 75%, transparent) 55%, transparent 100%)",
+						}}
+					/>
 				</div>
 
 				{/* Плавающая нижняя панель на мобильном (Thumb Zone, Мандат Apple HIG) */}

@@ -342,22 +342,9 @@
 		padding: 0.5rem 0.875rem;
 	}
 
-	.pricelist-quick-bundles-title { font-size: 0.6875rem; }
+	.pricelist-quick-bundles-title,
 	.pricelist-quick-bundles-scroll {
-		width: 100%;
-		flex-wrap: nowrap;
-		overflow-x: auto;
-		scrollbar-width: none;
-		scroll-padding-inline: 0.875rem;
-		scroll-snap-type: x proximity;
-		padding-bottom: 2px;
-		padding-inline-end: 2.5rem;
-		-webkit-mask-image: linear-gradient(to right, #000 0%, #000 78%, transparent 100%);
-		mask-image: linear-gradient(to right, #000 0%, #000 78%, transparent 100%);
-	}
-	.pricelist-quick-bundles-scroll > * {
-		flex-shrink: 0;
-		scroll-snap-align: start;
+		display: none;
 	}
 
 	.pricelist-studio-toolbar {
@@ -373,7 +360,7 @@
 	.pricelist-table-view { display: none; }
 
 	.pricelist-items-container {
-		padding: 0.5rem 0.75rem 1.5rem;
+		padding: 0.5rem 0.75rem 2.75rem;
 	}
 
 	.pricelist-mobile-chips-bar {

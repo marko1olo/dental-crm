@@ -188,7 +188,7 @@ export const BASELINE_804N_PRICELIST_SERVICES: readonly Baseline804nServiceDefin
 	},
 	{
 		code: "A16.07.049",
-		title: "Повторная фиксация на постоянный цемент несъемных ортопедических конструкций (1 единица)",
+		title: "Повторная фиксация на постоянный цемент несъёмных ортопедических конструкций (1 единица)",
 		category: "prosthetics",
 		specialty: "orthopedist",
 		basePriceRub: 1500,

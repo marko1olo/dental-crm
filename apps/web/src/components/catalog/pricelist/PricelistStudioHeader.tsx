@@ -6,7 +6,7 @@
  */
 
 import React from "react";
-import { Download, Layers, MoreHorizontal, Percent, Plus, Printer, Upload, X } from "lucide-react";
+import { Download, Layers, Percent, Plus, Printer, SlidersHorizontal, Upload, X } from "lucide-react";
 import { countLabel } from "../../../lib/russianPlural";
 import {
 	DenteButton,
@@ -191,7 +191,7 @@ export const PricelistStudioHeader: React.FC<PricelistStudioHeaderProps> = ({
 								className="min-h-[44px] h-11 px-3 shrink-0"
 								data-testid="pricelist-mobile-more-btn"
 								aria-label="Ещё действия с прейскурантом"
-								leftIcon={<MoreHorizontal className="w-4 h-4" />}
+								leftIcon={<SlidersHorizontal className="w-4 h-4" />}
 							>
 								Ещё
 							</DenteButton>
