@@ -1,6 +1,21 @@
 # 📞 Telephony Highway, Doctor Sterile Zone & Patient Self-Checkin Portal
 
-> **Срез синхронизации `2026-12-29` (`HEAD = 2da1607bd0`, Batch 10: `5a1d8228ac` + `49657c08fe` + `55f80a2039` + `743b2c0786` + `b1f49443f6` + `ca40026d48` + `ffc0a91cc7` + `2da1607bd0`):**
+> **Срез синхронизации `2026-12-29` (`HEAD = 53503f2cf8`, Batch 11: `263b1bab8b` + `c0522137a6` + `53503f2cf8` + Batch 10):**
+> - **✅ `53503f2cf8` (Бот/TG XSS, прайс-оверрайды филиала, дебренд):**
+>   * **`FaqZeroTokenResolver.ts`:** добавлено экранирование **`escapeHtml`** (закрыт XSS).
+>   * **`PriceFaqPlugin.ts`:** добавлен SSOT **`loadClinicServicePriceOverrideMap`** (`clinicServicePriceOverrides` с учётом филиала `clinicId` и `isActive`).
+>   * **`telegramManagementRoutes.ts`:** передача реального `clinicName` из PG18 в **`createDenteTelegramLinkCode`**.
+>   * **`telegramStatusService.ts`**, **`digestTimeAndKeyboard.pure.ts`**, **`clinicalCareInstructions.ts`:** очистка остатков `"DENTE"` (на `"CRM"` / `"CRM клиники"`), правки форматирования/инструкций (`priceFaqAndTelegramHtmlSecurity.test.ts`, `telegramBotHostingService.test.ts`, `telegramStaffCockpit.test.ts`, `rt4SecurityHardening6G.test.ts`).
+> - **🟡 Открытые остатки TG / triage (проверено на диске `2026-12-29`):**
+>   * `apps/api/src/services/telegram/staffCockpit/cockpitService.ts:266,442,699,773` (`"DENTE CRM"` / `"DENTE"`).
+>   * `apps/api/src/services/telegram/staffCockpit/digestModules/digestOpsFormatters.pure.ts:148` (`"DENTE CRM"`).
+>   * `apps/api/src/services/telegram/presets/clinicalFaqPresets.ts:356` (`"DENTE CRM"`).
+>   * `apps/api/src/routes/telegram/telegramRuntimeResolver.ts:86` (`"DENTE"`).
+>   * `apps/api/src/routes/telegram/wizards/postOpEmergencyWizard.ts:184` (в `phantom-actor-fallback` `4 > 2`: `label ? \`Клиника «${label}»\` : "Клиника"`).
+>   * **ALL CAPS `"КАТЕГОРИЧЕСКИ НЕ ГРЕТЬ"`:** `TelegramRedFlagDetector.ts:94,225`, `triageScreenPresenter.ts:77` (и 3 теста: `triageService.test.ts:170`, `telegramInteractiveTriage.test.ts:103`, `telegramPostOpEmergency.test.ts:47`).
+>   * `TelegramVoiceIntakeService.ts` (`588L` на диске / `627L` в отчёте, кандидат `/decomposer`), `triageService` статические цены (`tierPrices` вне `presets.ts`).
+>
+> **Предыдущий срез синхронизации `2026-12-29` (`HEAD = 2da1607bd0`, Batch 10: `5a1d8228ac` + `49657c08fe` + `55f80a2039` + `743b2c0786` + `b1f49443f6` + `ca40026d48` + `ffc0a91cc7` + `2da1607bd0`):**
 > - **✅ `5a1d8228ac` + `55f80a2039`:** `MAX Мессенджер` в `BotTokenStep.tsx` и `channelOverview.ts` *(но `BotOnboardingWizard`/`BotTokenStep` имеют `0` прод-вызывающих — кандидат на 2FP `git rm` после сверки `1faa7510`; живой `#settings/integrations` монтирует `MaxChannelPanel`!)*.
 > - **✅ `49657c08fe` + `743b2c0786` + `ca40026d48` + `2da1607bd0`:** проброс `clinicName`, **`0` брендов `DENTE:`** в outbox/dispatch/6 TG-модулях (`telegramOutboxMessages`, `telegramOutboxDelivery`, `webhookMessageDispatch`, `freeTextRouter`, `triageWizard`, `intercomStaffNotifier`, `staffScheduleFormatter`, `telegramCareRequestsAndCallbacks`, `telegramReplyWizards`, `appointmentBookingWizard`, `postOpEmergencyWizard`), введён **SSOT `resolveTelegramClinicLabel`** (`telegramUrlHelpers.ts`), убраны OTC-упоминания в `clinicalCareInstructions.ts`.
 > - **✅ `b1f49443f6` + `ffc0a91cc7`:** живые цены PG18 804н в `triageService` (`loadTriageLivePriceOverrides`, `TRIAGE_804N_CODE_MAP`), честный префикс `lock:`, `fs.promises` + allowlist для фото, **`escapeHtml`** в 8 bot/TG-сервисах (`OnlineBookingPlugin`, `PriceFaqPlugin`, `ReviewCollectionPlugin`, `ServiceReminderPlugin`, `TelegramVoiceIntakeService`, `planMessagePresenter`, `careTemplates`, `familyAndChurnManager`), **`PriceFaqPlugin`** (intent/discount/Day1), детерминированный `ORDER BY` в `pickExactServiceByCodes`.

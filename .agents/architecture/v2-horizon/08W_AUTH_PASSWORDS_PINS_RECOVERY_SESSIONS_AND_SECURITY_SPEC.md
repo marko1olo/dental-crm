@@ -1,6 +1,10 @@
 # 🔐 DENTE CRM — ТОМ `08W`: Пароли, PIN-коды, «Забыл пароль», Токены, Мульти-сессии и Управление доступом
 
-> **Срез синхронизации `2026-12-27 (HEAD = 7357a2bceb)`:**
+> **Срез синхронизации `2026-12-29` (`HEAD = 53503f2cf8`, Batch 10–11):**
+> - **✅ Усилена защита локального TLS/хранилища и TG-авторизации:** `f2ae5688cf` + `5d421a8460` + `dc964d0838` (Electron `writeBufferDurableSync` + `0o600` + `lstatSync` в 11 писателях вкл. `desktopSecretVault`, `aiSecretsAndConnectivityBridge`, `ipcValidation 85/90`), `7fe9bc791b` + `263b1bab8b` + `c0522137a6` (X.690 `derInt` + `serial > 0` в Electron и `installer/{shared,windows}/lan-tls-bootstrap.mjs` + parity-тест), `c0522137a6` (`scheduleMutationGuard` `401/403/400/ok`), `53503f2cf8` (`FaqZeroTokenResolver` `escapeHtml`, `clinicName` в `createDenteTelegramLinkCode`).
+> - **🔐 P0 открыто (владельцу):** plaintext GitHub PAT в `.git/config` `origin` URL — вынести в Credential Manager и выполнить ротацию.
+>
+> **Предыдущий срез синхронизации `2026-12-27 (HEAD = 7357a2bceb)`:**
 > - **✅ `08W-B` `DDL 0355` (`810c88bd81` APPLIED)** + **`34cd795c56` (`ACCEPT 9.6/10`, 16 ф.)**: закрыт мастер безопасного увольнения — **`memberRoutes.ts`** возвращает 17-польный `offboardingSummary` (`GET /api/settings/staff/:staffId/offboarding-summary` + `POST /api/settings/staff/:staffId/offboarding/reassign`), смонтирован живой **`StaffOffboardingSummaryBanner.tsx`** + `staffOffboardingHelpers.ts` + `StaffSecurityStatusAndSessions.tsx` + `settingsApi.ts` (`0` orphan routes, 4-State PNG `docs/proofs/staff-offboarding/`).
 > - **Открытый UI-хвост:** `StaffProfileCard` формат даты `mm/dd/yyyy` (проверить перевод на `DenteDateInput`).
 > **Статус:** БОЕВОЙ SSOT-ЧЕРТЁЖ (`2026-12-24`, утверждён Создателем).

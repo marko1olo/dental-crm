@@ -1,6 +1,13 @@
 # 💰 Billing, 54-FZ Fiscal Cashiering & Integrations Highway
 
-> **Срез синхронизации `2026-12-29` (`HEAD = 2da1607bd0`, Batch 10: `49657c08fe` + `55f80a2039` + `743b2c0786` + `b1f49443f6` + `ca40026d48` + `ffc0a91cc7` + `2da1607bd0`):**
+> **Срез синхронизации `2026-12-29` (`HEAD = 53503f2cf8`, Batch 11: `53503f2cf8` + Batch 10):**
+> - **✅ `53503f2cf8` (`showKopecks` паритет, прямой `calculatedTotalKopecks`, ДМС, `doctorShiftCore`):**
+>   * **`showKopecks` паритет + прямой `calculatedTotalKopecks` без float round-trip:** `Billing1CExportModal.tsx`, `OneCExportHeader.tsx` (`<DenteMoney kopecks={calculatedTotalKopecks} showKopecks />`, подтверждено в `docs/proofs/tour-finance-bot-cbct-r1/summary.json`: `hasSubtitleParity: true`, `854 600,00 ₽`!), `OneCExportItemsTable.tsx`, `useOneCExportModalState.ts`, `RefundSummaryCalculationPanel.tsx`, `RefundModalFooter.tsx`, `DoctorPayoutHistoryList.tsx`, `DoctorShiftDetailSheet.tsx` (`oneCExport.test.tsx`, `RefundServiceModalIntegration.test.ts`, `DoctorPayoutMobileWallet.test.ts`).
+>   * **`dmsClaimsRegistryHelpers.ts`:** убран fallback `orgRow?.website` в поле `phone` (`clinicRow?.phone?.trim() || "Не указан"`), добавлен батч-запрос `patients` и `users` через **`inArray(...)`** + `.limit(ids.length)` (без N+1).
+>   * **`packages/shared/src/doctor-portal/shiftEngine/doctorShiftCore.ts`:** очищена обработка `0` копеек (`doctorShiftRealityAndPurity.test.tsx`).
+> - **🟡 Открытые остатки:** `apps/web/src/components/finance/__tests__/cashierSSOTSuite.test.tsx` (**`14/18`**, `4` устаревших ассерта в HEAD: `#3`, `#11`, `#13`, `#15`), `W18FiscalArmorWorkspace.tsx` (`860L` на диске / `908L` в отчёте — кандидат `/decomposer`).
+>
+> **Предыдущий срез синхронизации `2026-12-29` (`HEAD = 2da1607bd0`, Batch 10: `49657c08fe` + `55f80a2039` + `743b2c0786` + `b1f49443f6` + `ca40026d48` + `ffc0a91cc7` + `2da1607bd0`):**
 > - **✅ `|| "A16.07.001/002" = 0` прод-хитов во всём монорепо** (`49657c08fe` + `743b2c0786` + `ca40026d48`): вычищены `9` фолбэков в `visit`, `partialRefundEngine.ts` (без `[A16.07.002]`) и последние `5` в api/shared (`DMS 400` XML guard `MISSING_DMS_SERVICE_CODE`, снос `CATEGORY_CODE_FALLBACK` и `STATUTORY_CATEGORY_CODES_MAP`).
 > - **✅ `55f80a2039` + `ffc0a91cc7`:** `OneCExportItemsTable.tsx` + **6 первичных таблиц** переведены на `showKopecks` (`AcquiringGatewayControlPanel`, `W18FiscalArmorWorkspace`, `InstallmentsScheduleTable`, `CashReceiptA4Document`, `CashReceiptModalFooter`, `DoctorShiftDetailSheet` + `accountingShowKopecks.test.tsx`); `EmkServicesSection.tsx` `.011` (`emkServicesSection.test.tsx`).
 > - **✅ `ca40026d48` + `2da1607bd0`:** **`escapeHtml` на весь расчётный листок врача** (`packages/shared/src/finance/payrollModules/doctorNetSalaryBridge.ts` — `renderVisitsSectionHtml`, `renderLabOrdersSectionHtml`, `renderCategoryRowsHtml` и шапка; прежний хвост `renderLabOrdersSectionHtml` закрыт в `2da1607bd0`!), ДМС пол `"М"`/`"Кресло 1"` убраны.

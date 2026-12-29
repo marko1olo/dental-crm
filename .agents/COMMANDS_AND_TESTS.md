@@ -1,6 +1,18 @@
 # 💻 CLI Commands, Smoke Tests & Test Suite Architecture
 
-> **Срез синхронизации `2026-12-29` (`HEAD = 733a39daaf`, Batch 9: `719d3ef625` + `74d840c084` + `6d9fd84c71` + `13b02412ea` + `2005eec6cc`):**
+> **Срез синхронизации `2026-12-29` (`HEAD = 53503f2cf8`, Batch 11: `263b1bab8b` + `d8d979a522` + `c0522137a6` + `53503f2cf8` + Batch 10):**
+> - **✅ `c0522137a6` (`scheduleMutationGuard`, 2FP снос, parity `derInt`):**
+>   * Обновлён контракт **`apps/api/src/tests/routes/scheduleMutationGuard.test.ts`** (`POST /api/appointments`: `401 / 403 / 400 / ok`).
+>   * **`git rm apps/web/src/components/inventory/__tests__/autoBomShiftCloseDisposal.test.ts`** (2FP-снос мёртвого теста).
+>   * Добавлен поведенческий parity-тест `shared ↔ windows` `derInt` в `installer/tests/crossOsInstallerParity08V.test.ts` (`+90L`).
+> - **✅ `53503f2cf8` + `2da1607bd0` (очистка остатков `vitest`):** удалены `apps/web/src/types/vitest.d.ts` (`2da1607bd0`), `312`-строчный `vitest`-шим в `apps/web/testCssStub.mjs` (`-312` строк) и правило `/vitest\.d\.ts$/` в `scripts/lib/code-health-ast.mjs` (`53503f2cf8`).
+> - **✅ `d8d979a522`:** починен `apps/api/src/tests/dicom/picassoIngestStress.test.ts` (mock `orderBy` + 4D тест), выровнены `documentsSSOTSuite`, `documentsStudioSSOT`, `hardcodedYearsAndFakeInnRegression` (`7 suites ×2, 5/5 mut`).
+> - **🟡 Открытые тестовые/инфра хвосты (`2026-12-29`):**
+>   * **`scripts/tests/quality-ratchet.test.mjs:360`** падает из-за `phantom-actor-fallback: 4 > 2` (`postOpEmergencyWizard.ts:184`, `ImplantPassportCard.tsx:186,189`, `OrthopedicPassportA4Modal.tsx:41`).
+>   * **`scripts/check-encoding.mjs:371`** поддерживает только `--staged`, НЕ поддерживает `--files` (в работе `ac0df818`).
+>   * **`apps/web/src/components/finance/__tests__/cashierSSOTSuite.test.tsx`** — **`14/18`** (`4` падения устаревших ассертов в HEAD: `#3` checkout heading, `#11` `generateFiscalTapeText`, `#13` `"Оплатить и напечатать чек"`, `#15` `"Студия кассы и чеков"`).
+>
+> **Предыдущий срез синхронизации `2026-12-29` (`HEAD = 733a39daaf`, Batch 9: `719d3ef625` + `74d840c084` + `6d9fd84c71` + `13b02412ea` + `2005eec6cc`):**
 > - **✅ `apps/web/src` — 100% `node:test` (`0` `from "vitest"`!):** `719d3ef625` (`39 → 21`, `129/129 ×2 PASS`) + **`74d840c084` (`21 → 0` + `3` шима `vi`/`expect`, `163/163 ×2 PASS`; сверено `git grep`: `0` файлов `from "vitest"`!)**. `apps/api/src` динамический `import("vitest")` = **`0`**.
 > - **✅ `API_TSC_EXIT=0 @ 4096 MB` + 3 API TS-шарда `0 / 0 / 0`:** `tsconfig.tests.{routes,domains,rest}.json` = `0 / 0 / 0` (`5d29405c8f`, `9310636db2`).
 > - **✅ `scripts/check-scripts-budget = 205/205` (`missing=0, disposable=0`):** в `6d9fd84c71` учтены `scripts/art/{align,bake}-odontogram-*`, `css_important 1878 → 1873`.
