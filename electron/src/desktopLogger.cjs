@@ -47,6 +47,16 @@ function redactLogMeta(meta, depth = 0, seen = new WeakSet()) {
 	return redactLogText(String(meta));
 }
 
+function lstatIfPresent(targetPath) {
+	try {
+		return fs.lstatSync(targetPath);
+	} catch (err) {
+		const code = err && typeof err === "object" && "code" in err ? String(err.code) : "";
+		if (code === "ENOENT") return null;
+		throw err;
+	}
+}
+
 function configureDesktopLogFile(userDataDir) {
 	if (!userDataDir || typeof userDataDir !== "string") {
 		configuredLogFilePath = null;
@@ -55,19 +65,37 @@ function configureDesktopLogFile(userDataDir) {
 	try {
 		const logsDir = path.join(userDataDir, "logs");
 		fs.mkdirSync(logsDir, { recursive: true });
+		const logsDirStat = fs.lstatSync(logsDir);
+		if (logsDirStat.isSymbolicLink() || !logsDirStat.isDirectory()) {
+			configuredLogFilePath = null;
+			process.stderr.write("[DesktopLogger] Refusing symlink or non-directory logs path\n");
+			return null;
+		}
 		const logPath = path.join(logsDir, "desktop.log");
-		if (fs.existsSync(logPath)) {
-			const stat = fs.statSync(logPath);
-			if (stat.size > MAX_LOG_FILE_BYTES) {
+		const logStat = lstatIfPresent(logPath);
+		if (logStat) {
+			if (logStat.isSymbolicLink() || !logStat.isFile()) {
+				configuredLogFilePath = null;
+				process.stderr.write("[DesktopLogger] Refusing symlink or non-regular desktop.log path\n");
+				return null;
+			}
+			if (logStat.size > MAX_LOG_FILE_BYTES) {
 				const rotatedPath = `${logPath}.1`;
+				const rotatedStat = lstatIfPresent(rotatedPath);
+				if (rotatedStat && (rotatedStat.isSymbolicLink() || !rotatedStat.isFile())) {
+					configuredLogFilePath = null;
+					process.stderr.write("[DesktopLogger] Refusing symlink or non-regular rotated desktop.log.1 path\n");
+					return null;
+				}
 				fs.renameSync(logPath, rotatedPath);
 			}
 		}
 		configuredLogFilePath = logPath;
 		return logPath;
 	} catch (err) {
+		configuredLogFilePath = null;
 		const msg = err instanceof Error ? err.message : String(err);
-		process.stderr.write(`[DesktopLogger] Failed to configure log file: ${msg}\n`);
+		process.stderr.write(`[DesktopLogger] Failed to configure log file: ${redactLogText(msg)}\n`);
 		return null;
 	}
 }

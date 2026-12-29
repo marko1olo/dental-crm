@@ -113,17 +113,34 @@ test("restore-bak schema: serverInstance shape allowlist", () => {
 	assert.throws(() => schema.parse({ bakPath: "C:/b.bak", serverInstance: "/? /o:log.txt" }));
 });
 
-test("writeRuntimeConfig persists atomically and reads back", () => {
+test("writeRuntimeConfig persists atomically, reads back, and cleans up .tmp-* on fsync failure", () => {
 	const dir = fs.mkdtempSync(path.join(os.tmpdir(), "dente-s58-runtime-"));
-	const file = path.join(dir, "runtime.json");
-	supervisorRuntimeMod.writeRuntimeConfig(file, { loopbackPort: 5173 });
-	assert.equal(supervisorRuntimeMod.readRuntimeConfig(file).loopbackPort, 5173);
-	supervisorRuntimeMod.writeRuntimeConfig(file, { engine: "embedded_pg18" });
-	const reread = supervisorRuntimeMod.readRuntimeConfig(file);
-	assert.equal(reread.loopbackPort, 5173);
-	assert.equal(reread.engine, "embedded_pg18");
-	const leftovers = fs.readdirSync(dir).filter((f) => f.includes(".tmp-"));
-	assert.deepEqual(leftovers, [], "no tmp files may survive a successful write");
+	try {
+		const file = path.join(dir, "runtime.json");
+		supervisorRuntimeMod.writeRuntimeConfig(file, { loopbackPort: 5173 });
+		assert.equal(supervisorRuntimeMod.readRuntimeConfig(file).loopbackPort, 5173);
+		supervisorRuntimeMod.writeRuntimeConfig(file, { engine: "embedded_pg18" });
+		const reread = supervisorRuntimeMod.readRuntimeConfig(file);
+		assert.equal(reread.loopbackPort, 5173);
+		assert.equal(reread.engine, "embedded_pg18");
+		assert.deepEqual(fs.readdirSync(dir), ["runtime.json"], "no tmp files may survive a successful write");
+
+		const origContent = fs.readFileSync(file, "utf8");
+		const origFsyncSync = fs.fsyncSync;
+		fs.fsyncSync = () => {
+			throw new Error("SIMULATED_RUNTIME_FSYNC_FAIL");
+		};
+		try {
+			const failed = supervisorRuntimeMod.writeRuntimeConfig(file, { loopbackPort: 9999 });
+			assert.equal(failed, null);
+		} finally {
+			fs.fsyncSync = origFsyncSync;
+		}
+		assert.equal(fs.readFileSync(file, "utf8"), origContent);
+		assert.deepEqual(fs.readdirSync(dir), ["runtime.json"], "no .tmp-* files may survive fsync failure");
+	} finally {
+		fs.rmSync(dir, { recursive: true, force: true });
+	}
 });
 
 test("escapeHtml neutralizes markup in print form parameters", () => {

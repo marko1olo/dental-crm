@@ -12,6 +12,7 @@ const path = require("node:path");
 const crypto = require("node:crypto");
 const { createDesktopLogger } = require("./desktopLogger.cjs");
 const { DEFAULT_LOCAL_LOOPBACK_API_PORT } = require("./supervisorRuntimeHelpers.cjs");
+const { writeBufferDurableSync } = require("./zeroBrickFleetGuard.cjs");
 
 const logger = createDesktopLogger("AiSecretsBridge");
 const AI_KEYS_FILE_NAME = "ai-sealed-keys.dpapi.bin";
@@ -244,39 +245,8 @@ function writeRawKeyMapAtomic(userDataDir, map, options = {}) {
 		);
 	}
 	const filePath = getSealedAiKeysFilePath(userDataDir);
-	fs.mkdirSync(path.dirname(filePath), { recursive: true });
 	const sealed = sealRecordsMap(map, backend);
-	const tmpPath = `${filePath}.${process.pid}.${Date.now()}.${crypto.randomBytes(6).toString("hex")}.tmp`;
-	let fd = null;
-	try {
-		fd = fs.openSync(tmpPath, "w", 0o600);
-		fs.writeSync(fd, sealed, 0, sealed.length, 0);
-		fs.fsyncSync(fd);
-		fs.closeSync(fd);
-		fd = null;
-		fs.renameSync(tmpPath, filePath);
-	} catch (err) {
-		if (fd !== null) {
-			try {
-				fs.closeSync(fd);
-			} catch (closeErr) {
-				logger.warn("Failed to close sealed AI keys temp descriptor", {
-					error: scrubSecretLikeText(closeErr instanceof Error ? closeErr.message : String(closeErr)),
-				});
-			}
-		}
-		if (fs.existsSync(tmpPath)) {
-			try {
-				fs.unlinkSync(tmpPath);
-			} catch (unlinkErr) {
-				logger.warn("Failed to remove orphaned sealed AI keys temp file", {
-					tmpPath,
-					error: scrubSecretLikeText(unlinkErr instanceof Error ? unlinkErr.message : String(unlinkErr)),
-				});
-			}
-		}
-		throw err;
-	}
+	writeBufferDurableSync(filePath, sealed, { mode: 0o600 });
 }
 
 function saveSealedAiProviderKey(input, options = {}) {

@@ -17,6 +17,7 @@ const {
 	THIN_CLIENT_NODE_ROLES,
 	isThinClientRole,
 } = require("./workstationIdentityBridge.cjs");
+const { writeJsonDurableSync } = require("./zeroBrickFleetGuard.cjs");
 
 const logger = createDesktopLogger("SupervisorRuntimeHelpers");
 
@@ -152,12 +153,7 @@ function writeRuntimeConfig(runtimeConfigPath, patch) {
 	try {
 		const current = readRuntimeConfig(runtimeConfigPath);
 		const next = { ...current, ...patch, updatedAt: new Date().toISOString() };
-		fs.mkdirSync(path.dirname(runtimeConfigPath), { recursive: true });
-		// why: tmp+rename makes the persist atomic — a crash mid-write must not leave
-		// a truncated runtime.json whose silent {} read would reset loopbackPort/engine.
-		const tmpPath = `${runtimeConfigPath}.tmp-${process.pid}-${Date.now()}`;
-		fs.writeFileSync(tmpPath, `${JSON.stringify(next, null, 2)}\n`, { encoding: "utf8", mode: 0o600 });
-		fs.renameSync(tmpPath, runtimeConfigPath);
+		writeJsonDurableSync(runtimeConfigPath, next, { mode: 0o600 });
 		return next;
 	} catch (err) {
 		logger.warn("Failed to persist runtime.json", {

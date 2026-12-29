@@ -7,6 +7,7 @@ import { Readable } from "node:stream";
 import { pipeline } from "node:stream/promises";
 import { afterEach, describe, it } from "node:test";
 import guard from "../src/zeroBrickFleetGuard.cjs";
+import desktopLogger from "../src/desktopLogger.cjs";
 
 const tempDirs = [];
 
@@ -196,5 +197,174 @@ describe("Electron Zero-Brick Fleet Upgrade Guard & 4GB Resource/HDD Throttler",
 		assert.equal(cfg.nsis?.artifactName, "DENTE-Setup-${version}.exe");
 		assert.equal(cfg.nsis?.deleteAppDataOnUninstall, false);
 		assert.equal(cfg.portable?.artifactName, "DENTE-Portable-${version}.exe");
+	});
+
+	it("7. writeBufferDurableSync enforces default 0o600 mode, partial-write loop, EBUSY retries, and tmp cleanup on fsync/rename errors", async () => {
+		const tmpDir = await makeTempDir("dente-zero-brick-buf-");
+		const targetPath = path.join(tmpDir, "secret.bin");
+		const seenOpenArgs = [];
+		const origOpenSync = fs.openSync;
+		const origWriteSync = fs.writeSync;
+		const origFsyncSync = fs.fsyncSync;
+		const origRenameSync = fs.renameSync;
+
+		try {
+			// Default mode 0o600, exclusive flag "wx", and partial write loop
+			const initialPayload = Buffer.from("ALPHA-BETA-GAMMA-DELTA", "utf8");
+			let writeCall = 0;
+			fs.openSync = (p, flags, mode) => {
+				seenOpenArgs.push({ p, flags, mode });
+				return origOpenSync(p, flags, mode);
+			};
+			fs.writeSync = (fd, buf, offset, length, position) => {
+				writeCall += 1;
+				if (writeCall === 1 && length > 5) {
+					return origWriteSync(fd, buf, offset, 5, position);
+				}
+				return origWriteSync(fd, buf, offset, length, position);
+			};
+			guard.writeBufferDurableSync(targetPath, initialPayload);
+			assert.equal(seenOpenArgs[0].flags, "wx");
+			assert.equal(seenOpenArgs[0].mode, 0o600);
+			assert.equal(writeCall, 2, "Partial write must loop until full buffer is flushed");
+			assert.deepEqual(await fsp.readFile(targetPath), initialPayload);
+			assert.deepEqual(await fsp.readdir(tmpDir), ["secret.bin"]);
+
+			// Explicit mode 0o644 and TypedArray input
+			fs.writeSync = origWriteSync;
+			seenOpenArgs.length = 0;
+			const typed = new Uint8Array([1, 2, 3, 4, 5]);
+			const pubPath = path.join(tmpDir, "public.pem");
+			guard.writeBufferDurableSync(pubPath, typed, { mode: 0o644 });
+			assert.equal(seenOpenArgs[0].mode, 0o644);
+			assert.deepEqual(await fsp.readFile(pubPath), Buffer.from([1, 2, 3, 4, 5]));
+
+			// Input validation
+			assert.throws(() => guard.writeBufferDurableSync("", "x"), TypeError);
+			assert.throws(() => guard.writeBufferDurableSync(targetPath, { bad: true }), TypeError);
+
+			// fsync failure cleans up .tmp-* and preserves original file
+			fs.fsyncSync = () => {
+				throw new Error("SIMULATED_BUF_FSYNC_FAIL");
+			};
+			assert.throws(
+				() => guard.writeBufferDurableSync(targetPath, Buffer.from("OVERWRITE")),
+				/SIMULATED_BUF_FSYNC_FAIL/,
+			);
+			fs.fsyncSync = origFsyncSync;
+			assert.deepEqual(await fsp.readFile(targetPath), initialPayload);
+			assert.deepEqual((await fsp.readdir(tmpDir)).sort(), ["public.pem", "secret.bin"]);
+
+			// Transient EBUSY on renameSync retries and succeeds with 0 leftover .tmp-*
+			let busyAttempts = 0;
+			fs.renameSync = (src, dest) => {
+				busyAttempts += 1;
+				if (busyAttempts <= 2) {
+					throw Object.assign(new Error("EBUSY"), { code: "EBUSY" });
+				}
+				return origRenameSync(src, dest);
+			};
+			guard.writeBufferDurableSync(targetPath, Buffer.from("AFTER_EBUSY"), {
+				renameRetries: 2,
+				renameRetryDelayMs: 1,
+			});
+			assert.equal(busyAttempts, 3);
+			assert.equal(await fsp.readFile(targetPath, "utf8"), "AFTER_EBUSY");
+			assert.deepEqual((await fsp.readdir(tmpDir)).sort(), ["public.pem", "secret.bin"]);
+
+			// Permanent EBUSY stops after bounded retries, cleans up .tmp-*, preserves previous data
+			let permanentBusy = 0;
+			fs.renameSync = () => {
+				permanentBusy += 1;
+				throw Object.assign(new Error("EBUSY_PERM"), { code: "EBUSY" });
+			};
+			assert.throws(
+				() => guard.writeBufferDurableSync(targetPath, Buffer.from("NEVER_COMMITTED"), {
+					renameRetries: 2,
+					renameRetryDelayMs: 1,
+				}),
+				/EBUSY_PERM/,
+			);
+			assert.equal(permanentBusy, 3);
+			assert.equal(await fsp.readFile(targetPath, "utf8"), "AFTER_EBUSY");
+			assert.deepEqual((await fsp.readdir(tmpDir)).sort(), ["public.pem", "secret.bin"]);
+			// Non-retryable rename error (EACCES) fails immediately without retry
+			let accAttempts = 0;
+			fs.renameSync = () => {
+				accAttempts += 1;
+				throw Object.assign(new Error("EACCES_DENIED"), { code: "EACCES" });
+			};
+			assert.throws(
+				() => guard.writeBufferDurableSync(targetPath, Buffer.from("DENIED"), {
+					renameRetries: 2,
+					renameRetryDelayMs: 1,
+				}),
+				/EACCES_DENIED/,
+			);
+			assert.equal(accAttempts, 1);
+			assert.deepEqual((await fsp.readdir(tmpDir)).sort(), ["public.pem", "secret.bin"]);
+		} finally {
+			fs.openSync = origOpenSync;
+			fs.writeSync = origWriteSync;
+			fs.fsyncSync = origFsyncSync;
+			fs.renameSync = origRenameSync;
+		}
+	});
+
+	it("8. desktopLogger.configureDesktopLogFile blocks symlink and non-regular desktop.log / logs / rotated .1 paths", async () => {
+		const tmpDir = await makeTempDir("dente-logger-lstat-");
+		const outsideDir = await makeTempDir("dente-logger-out-");
+		const outsideFile = path.join(outsideDir, "victim.log");
+		await fsp.writeFile(outsideFile, "DO_NOT_TOUCH", "utf8");
+		try {
+			// Regular file succeeds
+			const okPath = desktopLogger.configureDesktopLogFile(tmpDir);
+			assert.equal(okPath, path.join(tmpDir, "logs", "desktop.log"));
+
+			// Directory at desktop.log is refused
+			const dirLogRoot = await makeTempDir("dente-logger-dirfile-");
+			await fsp.mkdir(path.join(dirLogRoot, "logs", "desktop.log"), { recursive: true });
+			assert.equal(desktopLogger.configureDesktopLogFile(dirLogRoot), null);
+
+			// Directory at desktop.log.1 blocks rotation cleanly when log > 2 MiB
+			const dirRotRoot = await makeTempDir("dente-logger-dirrot-");
+			await fsp.mkdir(path.join(dirRotRoot, "logs", "desktop.log.1"), { recursive: true });
+			const bigLogPath = path.join(dirRotRoot, "logs", "desktop.log");
+			await fsp.writeFile(bigLogPath, Buffer.alloc(2 * 1024 * 1024 + 64, 0x61));
+			assert.equal(desktopLogger.configureDesktopLogFile(dirRotRoot), null);
+			assert.equal(fs.existsSync(bigLogPath), true);
+
+			// Symlink desktop.log (existing target + dangling target) and symlink logs dir
+			const symRoot = await makeTempDir("dente-logger-sym-");
+			await fsp.mkdir(path.join(symRoot, "logs"), { recursive: true });
+			const symLog = path.join(symRoot, "logs", "desktop.log");
+			let symSupported = false;
+			try {
+				fs.symlinkSync(outsideFile, symLog, "file");
+				symSupported = true;
+			} catch (err) {
+				if (!err || (err.code !== "EPERM" && err.code !== "EACCES")) throw err;
+			}
+			if (symSupported) {
+				assert.equal(desktopLogger.configureDesktopLogFile(symRoot), null);
+				const testLog = desktopLogger.createDesktopLogger("SymTest");
+				testLog.error("MUST_NOT_REACH_VICTIM");
+				assert.equal(await fsp.readFile(outsideFile, "utf8"), "DO_NOT_TOUCH");
+
+				// Dangling symlink (existsSync returns false, lstatSync catches it!)
+				await fsp.unlink(symLog);
+				const danglingTarget = path.join(outsideDir, "dangling.log");
+				fs.symlinkSync(danglingTarget, symLog, "file");
+				assert.equal(desktopLogger.configureDesktopLogFile(symRoot), null);
+				assert.equal(fs.existsSync(danglingTarget), false);
+
+				// Symlink logs directory
+				const symLogsRoot = await makeTempDir("dente-logger-symlogs-");
+				fs.symlinkSync(outsideDir, path.join(symLogsRoot, "logs"), "dir");
+				assert.equal(desktopLogger.configureDesktopLogFile(symLogsRoot), null);
+			}
+		} finally {
+			desktopLogger.configureDesktopLogFile(null);
+		}
 	});
 });

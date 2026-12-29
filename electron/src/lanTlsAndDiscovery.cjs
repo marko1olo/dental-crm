@@ -15,7 +15,7 @@ const fs = require("node:fs");
 const os = require("node:os");
 const path = require("node:path");
 const { createDesktopLogger } = require("./desktopLogger.cjs");
-const { readJsonDurableSync, writeJsonDurableSync } = require("./zeroBrickFleetGuard.cjs");
+const { readJsonDurableSync, writeBufferDurableSync, writeJsonDurableSync } = require("./zeroBrickFleetGuard.cjs");
 
 const logger = createDesktopLogger("LanTlsAndDiscovery");
 
@@ -312,19 +312,6 @@ function isLeafCertificateExpiringSoon(leafCertPath, minRemainingDays = 30, nowM
 	}
 }
 
-function writePemDurableSync(filePath, pemText, mode = 0o600) {
-	fs.mkdirSync(path.dirname(filePath), { recursive: true });
-	const tmpPath = `${filePath}.tmp-${process.pid}-${Date.now()}`;
-	const fd = fs.openSync(tmpPath, "w", mode);
-	try {
-		fs.writeSync(fd, pemText, 0, "utf8");
-		fs.fsyncSync(fd);
-	} finally {
-		fs.closeSync(fd);
-	}
-	fs.renameSync(tmpPath, filePath);
-}
-
 /**
  * Ensures persistent Local Root CA and Auto-SAN Leaf TLS files exist in `<userDataDir>/lan-tls/`.
  * Re-issues the leaf certificate in < 50ms whenever active RFC1918 LAN IPs change (DHCP refresh)
@@ -361,8 +348,8 @@ function ensureClinicLanTlsFiles({
 		caCertPem = ca.caCertPem;
 		caKeyPem = ca.caKeyPem;
 		caFingerprintSha256 = ca.caFingerprintSha256;
-		writePemDurableSync(caCertPath, caCertPem, 0o644);
-		writePemDurableSync(caKeyPath, caKeyPem, 0o600);
+		writeBufferDurableSync(caCertPath, caCertPem, { mode: 0o644, encoding: "utf8" });
+		writeBufferDurableSync(caKeyPath, caKeyPem, { mode: 0o600, encoding: "utf8" });
 		caCreated = true;
 	}
 
@@ -394,8 +381,8 @@ function ensureClinicLanTlsFiles({
 			lanIps: activeIps,
 			httpsPort: resolvedPort,
 		});
-		writePemDurableSync(leafCertPath, leaf.certPem, 0o644);
-		writePemDurableSync(leafKeyPath, leaf.keyPem, 0o600);
+		writeBufferDurableSync(leafCertPath, leaf.certPem, { mode: 0o644, encoding: "utf8" });
+		writeBufferDurableSync(leafKeyPath, leaf.keyPem, { mode: 0o600, encoding: "utf8" });
 		state = {
 			clinicHex: cleanHex,
 			httpsPort: resolvedPort,
@@ -546,7 +533,7 @@ function saveTrustedLanCaCert({ userDataDir, caCertPem, expectedFingerprintSha25
 	}
 	const normalizedPem = pemFromDer("CERTIFICATE", x509.raw);
 	const caPath = resolveTrustedLanCaPath(userDataDir);
-	writePemDurableSync(caPath, normalizedPem, 0o644);
+	writeBufferDurableSync(caPath, normalizedPem, { mode: 0o644, encoding: "utf8" });
 	return {
 		ok: true,
 		caPath,

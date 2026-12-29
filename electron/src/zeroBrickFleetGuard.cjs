@@ -17,28 +17,91 @@ const logger = createDesktopLogger("ZeroBrickFleetGuard");
 const DEFAULT_MIN_DISK_FLOOR_BYTES = 2 * 1024 * 1024 * 1024; // 2 GiB
 const DEFAULT_HDD_THROTTLE_BPS = 15 * 1024 * 1024; // 15 MB/s
 const BOOT_SLOT_STATE_FILENAME = "boot-slot-state.json";
+const DEFAULT_RENAME_RETRIES = 2;
+const DEFAULT_RENAME_RETRY_DELAY_MS = 40;
+const MAX_RENAME_RETRIES = 3;
+const MAX_RENAME_RETRY_DELAY_MS = 200;
+const SYNC_SLEEP_INT32 = new Int32Array(new SharedArrayBuffer(4));
 
 function sanitizeJsonError(err) {
 	return err instanceof Error ? err.message : String(err);
 }
 
+function normalizeDurableBuffer(content, encoding = "utf8") {
+	if (Buffer.isBuffer(content)) return content;
+	if (ArrayBuffer.isView(content)) {
+		return Buffer.from(content.buffer, content.byteOffset, content.byteLength);
+	}
+	if (typeof content === "string") {
+		return Buffer.from(content, encoding);
+	}
+	throw new TypeError("writeBufferDurableSync content must be a Buffer, TypedArray, or string");
+}
+
+function commitDurableRenameSync(tmpPath, filePath, options = {}) {
+	const maxRetries =
+		options && Number.isInteger(options.renameRetries)
+			? Math.max(0, Math.min(MAX_RENAME_RETRIES, options.renameRetries))
+			: DEFAULT_RENAME_RETRIES;
+	const retryDelayMs =
+		options && Number.isFinite(options.renameRetryDelayMs) && options.renameRetryDelayMs >= 0
+			? Math.min(MAX_RENAME_RETRY_DELAY_MS, Math.floor(options.renameRetryDelayMs))
+			: DEFAULT_RENAME_RETRY_DELAY_MS;
+	for (let attempt = 0; ; attempt += 1) {
+		try {
+			fs.renameSync(tmpPath, filePath);
+			return;
+		} catch (err) {
+			const code = err && typeof err === "object" && "code" in err ? String(err.code) : "";
+			if ((code === "EBUSY" || code === "EPERM") && attempt < maxRetries) {
+				logger.warn("Transient rename lock during durable write; retrying", {
+					filePath,
+					code,
+					attempt: attempt + 1,
+					maxRetries,
+				});
+				const waitMs = retryDelayMs * (attempt + 1);
+				if (waitMs > 0) {
+					Atomics.wait(SYNC_SLEEP_INT32, 0, 0, waitMs);
+				}
+				continue;
+			}
+			throw err;
+		}
+	}
+}
+
 /**
- * Atomically writes JSON synchronously using open -> write -> fsync -> close -> rename
- * so power loss during Electron updater state transitions never produces 0-byte JSON.
+ * SSOT atomic durable file write: exclusive open (mode defaults to 0o600) -> full write loop
+ * -> fsync -> close -> rename (with bounded EBUSY/EPERM retries for Windows Defender)
+ * and guaranteed close/unlink cleanup on error.
  */
-function writeJsonDurableSync(filePath, data) {
+function writeBufferDurableSync(filePath, content, options = {}) {
+	if (!filePath || typeof filePath !== "string") {
+		throw new TypeError("writeBufferDurableSync requires a non-empty filePath string");
+	}
+	const opts = options && typeof options === "object" ? options : {};
+	const mode = typeof opts.mode === "number" ? opts.mode : 0o600;
+	const encoding = typeof opts.encoding === "string" ? opts.encoding : "utf8";
+	const dataBuf = normalizeDurableBuffer(content, encoding);
 	const dir = path.dirname(filePath);
 	fs.mkdirSync(dir, { recursive: true });
 	const tmpPath = `${filePath}.tmp-${process.pid}-${Date.now()}-${crypto.randomBytes(6).toString("hex")}`;
-	const payload = `${JSON.stringify(data, null, 2)}\n`;
 	let fd = null;
 	try {
-		fd = fs.openSync(tmpPath, "w", 0o600);
-		fs.writeSync(fd, payload, 0, "utf8");
+		fd = fs.openSync(tmpPath, "wx", mode);
+		let offset = 0;
+		while (offset < dataBuf.length) {
+			const written = fs.writeSync(fd, dataBuf, offset, dataBuf.length - offset, offset);
+			if (written <= 0) {
+				throw new Error(`Short write stalled for ${tmpPath} at offset ${offset}/${dataBuf.length}`);
+			}
+			offset += written;
+		}
 		fs.fsyncSync(fd);
 		fs.closeSync(fd);
 		fd = null;
-		fs.renameSync(tmpPath, filePath);
+		commitDurableRenameSync(tmpPath, filePath, opts);
 	} catch (err) {
 		if (fd !== null) {
 			try {
@@ -47,15 +110,26 @@ function writeJsonDurableSync(filePath, data) {
 				logger.warn("Failed to close temp fd during rollback", { error: sanitizeJsonError(closeErr) });
 			}
 		}
-		if (fs.existsSync(tmpPath)) {
-			try {
-				fs.unlinkSync(tmpPath);
-			} catch (unlinkErr) {
+		try {
+			fs.unlinkSync(tmpPath);
+		} catch (unlinkErr) {
+			const code = unlinkErr && typeof unlinkErr === "object" && "code" in unlinkErr ? String(unlinkErr.code) : "";
+			if (code !== "ENOENT") {
 				logger.warn("Failed to cleanup orphaned tmp file", { tmpPath, error: sanitizeJsonError(unlinkErr) });
 			}
 		}
 		throw err;
 	}
+}
+
+/**
+ * Atomically writes JSON synchronously via writeBufferDurableSync so power loss
+ * during Electron state transitions never produces 0-byte JSON.
+ */
+function writeJsonDurableSync(filePath, data, options = {}) {
+	const payload = `${JSON.stringify(data, null, 2)}\n`;
+	const opts = options && typeof options === "object" ? options : {};
+	writeBufferDurableSync(filePath, payload, { ...opts, encoding: "utf8" });
 }
 
 async function writeJsonDurableAsync(filePath, data) {
@@ -519,6 +593,7 @@ module.exports = {
 	rollbackFailedSlotUpdate,
 	runShadowPreMigrationDryRun,
 	verifyAndCommitOrRollbackBoot,
+	writeBufferDurableSync,
 	writeJsonDurableAsync,
 	writeJsonDurableSync,
 };

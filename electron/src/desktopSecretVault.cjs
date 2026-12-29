@@ -11,6 +11,7 @@ const crypto = require("node:crypto");
 const fs = require("node:fs");
 const path = require("node:path");
 const { createDesktopLogger } = require("./desktopLogger.cjs");
+const { writeBufferDurableSync } = require("./zeroBrickFleetGuard.cjs");
 
 const logger = createDesktopLogger("DesktopSecretVault");
 
@@ -153,42 +154,6 @@ function unsealVaultRecord(fileBytes, backend) {
 	return parsed;
 }
 
-function writeVaultAtomically(vaultPath, sealedBuffer) {
-	const dir = path.dirname(vaultPath);
-	fs.mkdirSync(dir, { recursive: true });
-	const tmpPath = `${vaultPath}.tmp-${process.pid}-${Date.now()}-${crypto.randomBytes(6).toString("hex")}`;
-	let fd = null;
-	try {
-		fd = fs.openSync(tmpPath, "w", 0o600);
-		fs.writeSync(fd, sealedBuffer, 0, sealedBuffer.length, 0);
-		fs.fsyncSync(fd);
-		fs.closeSync(fd);
-		fd = null;
-		fs.renameSync(tmpPath, vaultPath);
-	} catch (err) {
-		if (fd !== null) {
-			try {
-				fs.closeSync(fd);
-			} catch (closeErr) {
-				logger.warn("Failed to close vault temp descriptor during rollback", {
-					error: closeErr instanceof Error ? closeErr.message : String(closeErr),
-				});
-			}
-		}
-		if (fs.existsSync(tmpPath)) {
-			try {
-				fs.unlinkSync(tmpPath);
-			} catch (unlinkErr) {
-				logger.warn("Failed to remove orphaned vault temp file", {
-					tmpPath,
-					error: unlinkErr instanceof Error ? unlinkErr.message : String(unlinkErr),
-				});
-			}
-		}
-		throw err;
-	}
-}
-
 function validateVaultSecretsShape(secrets) {
 	if (!secrets || typeof secrets !== "object") return false;
 	for (const keyName of SECRET_KEYS) {
@@ -233,7 +198,7 @@ function loadOrCreateDesktopSecrets(options = {}) {
 			}
 			if (mutated) {
 				record.updatedAt = new Date().toISOString();
-				writeVaultAtomically(vaultPath, sealVaultRecord(record, backend));
+				writeBufferDurableSync(vaultPath, sealVaultRecord(record, backend), { mode: 0o600 });
 			}
 		}
 		cachedVaultSecrets = { ...record.secrets };
@@ -260,7 +225,7 @@ function loadOrCreateDesktopSecrets(options = {}) {
 		secrets,
 	};
 
-	writeVaultAtomically(vaultPath, sealVaultRecord(record, backend));
+	writeBufferDurableSync(vaultPath, sealVaultRecord(record, backend), { mode: 0o600 });
 	logger.info("Initialized encrypted DesktopSecretVault", {
 		vaultId: record.vaultId,
 		backend: backend.label,
@@ -377,7 +342,7 @@ function exportOneTimeRecoveryKey(options = {}) {
 	const exportedAt = new Date().toISOString();
 	record.recoveryExportedAt = exportedAt;
 	record.updatedAt = exportedAt;
-	writeVaultAtomically(vaultPath, sealVaultRecord(record, backend));
+	writeBufferDurableSync(vaultPath, sealVaultRecord(record, backend), { mode: 0o600 });
 
 	const groupedKey = formatGroupedRecoveryCode(record.secrets.clinicEncryptionKey);
 	const checksum = crypto
@@ -467,7 +432,7 @@ function restoreClinicEncryptionKeyFromRecovery(recoveryInput, options = {}) {
 	const record = unsealVaultRecord(fs.readFileSync(vaultPath), backend);
 	record.secrets.clinicEncryptionKey = rawKey;
 	record.updatedAt = new Date().toISOString();
-	writeVaultAtomically(vaultPath, sealVaultRecord(record, backend));
+	writeBufferDurableSync(vaultPath, sealVaultRecord(record, backend), { mode: 0o600 });
 	cachedVaultSecrets = { ...record.secrets };
 	cachedVaultUserDataDir = path.resolve(options.userDataDir);
 

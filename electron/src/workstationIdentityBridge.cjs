@@ -16,6 +16,7 @@ const { promisify } = require("node:util");
 const { createDesktopLogger } = require("./desktopLogger.cjs");
 const { exportOneTimeRecoveryKey } = require("./desktopSecretVault.cjs");
 const { discoverLocalCrms } = require("./migrationLocalBridge.cjs");
+const { writeJsonDurableSync } = require("./zeroBrickFleetGuard.cjs");
 
 const execFileAsync = promisify(execFile);
 const logger = createDesktopLogger("WorkstationIdentityBridge");
@@ -63,13 +64,6 @@ function resolveWorkstationFilePath(userDataDir) {
 		? path.resolve(userDataDir.trim())
 		: path.join(os.tmpdir(), "dente-desktop-workstation");
 	return path.join(baseDir, WORKSTATION_FILE_NAME);
-}
-
-function writeJsonAtomically(filePath, payload) {
-	fs.mkdirSync(path.dirname(filePath), { recursive: true });
-	const tmpPath = `${filePath}.tmp-${process.pid}-${Date.now()}`;
-	fs.writeFileSync(tmpPath, `${JSON.stringify(payload, null, 2)}\n`, { encoding: "utf8", mode: 0o600 });
-	fs.renameSync(tmpPath, filePath);
 }
 
 function readExistingWorkstationJson(filePath) {
@@ -214,7 +208,7 @@ async function getWorkstationIdentity(deps = {}) {
 	};
 
 	if (!existing || existing.deviceFingerprint !== normalized.deviceFingerprint || existing.machineSeed !== normalized.machineSeed) {
-		writeJsonAtomically(filePath, normalized);
+		writeJsonDurableSync(filePath, normalized, { mode: 0o600 });
 	}
 
 	const { machineSeed: _omitSeed, ...publicIdentity } = normalized;
@@ -308,7 +302,7 @@ async function saveWorkstationLocalConfig(patch = {}, deps = {}) {
 	}
 
 	next.updatedAt = new Date().toISOString();
-	writeJsonAtomically(filePath, next);
+	writeJsonDurableSync(filePath, next, { mode: 0o600 });
 
 	const { machineSeed: _omitSeed, ...publicConfig } = next;
 	return { ok: true, config: publicConfig };

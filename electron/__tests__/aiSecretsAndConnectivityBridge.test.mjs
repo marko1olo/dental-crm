@@ -118,9 +118,9 @@ test("Electron DPAPI AI secret sealing never leaks keys to renderer and hydrates
 			fs.fsyncSync = origFsyncSync;
 		}
 		assert.deepEqual(
-			fs.readdirSync(vaultRoot).filter((name) => name.endsWith(".tmp")),
-			[],
-			"No orphaned .tmp file may remain after fsync failure",
+			fs.readdirSync(vaultRoot),
+			[aiSecretsBridge.AI_KEYS_FILE_NAME],
+			"No orphaned .tmp or .tmp-* file may remain after fsync failure",
 		);
 		assert.deepEqual(await readSealedVaultBytes(aiFilePath), validAiBytes);
 

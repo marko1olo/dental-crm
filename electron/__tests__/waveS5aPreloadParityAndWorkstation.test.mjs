@@ -557,3 +557,38 @@ test("Wave S5-A workstation.json persistence, legacy CRM estimation and recovery
 		fs.rmSync(tmpDir, { recursive: true, force: true });
 	}
 });
+
+test("Wave S5-A saveWorkstationLocalConfig cleans up .tmp-* and preserves workstation.json on fsyncSync failure", async () => {
+	const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), "dente-s5a-ws-fsync-"));
+	try {
+		await workstationBridge.getWorkstationIdentity({
+			userDataDir: tmpDir,
+			machineIdOverride: "WIN-GUID-FSYNC-01",
+			hostname: "FSYNC-PC",
+			platform: "win32",
+		});
+		const wsFile = path.join(tmpDir, workstationBridge.WORKSTATION_FILE_NAME);
+		const prevWsBytes = await fs.promises.readFile(wsFile);
+		const beforeEntries = fs.readdirSync(tmpDir).sort();
+		const origFsyncSync = fs.fsyncSync;
+		fs.fsyncSync = () => {
+			throw new Error("SIMULATED_WS_FSYNC_FAIL");
+		};
+		try {
+			await assert.rejects(
+				() => workstationBridge.saveWorkstationLocalConfig({ displayName: "Should Not Commit" }, { userDataDir: tmpDir }),
+				/SIMULATED_WS_FSYNC_FAIL/,
+			);
+		} finally {
+			fs.fsyncSync = origFsyncSync;
+		}
+		assert.deepEqual(await fs.promises.readFile(wsFile), prevWsBytes);
+		assert.deepEqual(
+			fs.readdirSync(tmpDir).sort(),
+			beforeEntries,
+			"No orphaned .tmp-* files may survive workstation.json fsync failure",
+		);
+	} finally {
+		fs.rmSync(tmpDir, { recursive: true, force: true });
+	}
+});

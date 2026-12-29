@@ -702,4 +702,50 @@ describe("HYB-GAP-3 & HYB-GAP-4 — 4-Role Isolation, LAN HTTPS :4443, Warm Stan
 		);
 		assert.ok(probedUrls.every((p) => p.hasCa === true));
 	});
+
+	it("12. LAN TLS PEM writes enforce 0o600 on private keys, 0o644 on certs, and clean up .tmp-* on fsyncSync failure", () => {
+		const userDataDir = makeTempDir("dente-hyb-tls-durable-");
+		const openModes = new Map();
+		const origOpenSync = fs.openSync;
+		const origFsyncSync = fs.fsyncSync;
+		fs.openSync = (filePath, flags, mode) => {
+			openModes.set(path.basename(filePath).split(".tmp-")[0], mode);
+			return origOpenSync(filePath, flags, mode);
+		};
+		try {
+			ensureClinicLanTlsFiles({
+				userDataDir,
+				clinicHex: "durab1",
+				httpsPort: 4443,
+				lanIps: ["192.168.1.55"],
+			});
+		} finally {
+			fs.openSync = origOpenSync;
+		}
+		assert.equal(openModes.get("ca-cert.pem"), 0o644);
+		assert.equal(openModes.get("leaf-cert.pem"), 0o644);
+		assert.equal(openModes.get("ca-key.pem"), 0o600);
+		assert.equal(openModes.get("leaf-key.pem"), 0o600);
+
+		const tlsDir = path.join(userDataDir, "lan-tls");
+		const beforeFiles = fs.readdirSync(tlsDir).sort();
+		const otherCa = generateLocalClinicCa("Fail Rollback CA");
+		fs.fsyncSync = () => {
+			throw new Error("SIMULATED_TLS_FSYNC_FAIL");
+		};
+		try {
+			assert.throws(
+				() =>
+					saveTrustedLanCaCert({
+						userDataDir,
+						caCertPem: otherCa.caCertPem,
+						expectedFingerprintSha256: otherCa.caFingerprintSha256,
+					}),
+				/SIMULATED_TLS_FSYNC_FAIL/,
+			);
+		} finally {
+			fs.fsyncSync = origFsyncSync;
+		}
+		assert.deepEqual(fs.readdirSync(tlsDir).sort(), beforeFiles);
+	});
 });
