@@ -180,7 +180,7 @@ const embeddingsMetaSchema = z
 
 const audioMetaSchema = z
 	.object({
-		model: z.string().min(1).max(160).default("gemini-3.8-flash"),
+		model: z.string().min(1).max(160).optional(),
 		provider: z.string().min(1).max(64).optional(),
 		audioSeconds: z.number().nonnegative().max(7200).optional(),
 	})
@@ -386,7 +386,9 @@ export class AiGatewayRouter {
 	private readonly providerKeys: UpstreamProviderKeys;
 	private readonly providerBaseUrls: UpstreamProviderBaseUrls;
 	private readonly trustedUpstreamHosts: Set<string>;
-	private readonly allowedModels: Set<string>;
+	private readonly explicitAllowedModels: Set<string> | null;
+	private cachedAllowedModelsSeq = -1;
+	private cachedAllowedModels: Set<string> = new Set();
 	private readonly adminSecret: string | undefined;
 	private readonly upstreamTimeoutMs: number;
 	private readonly audioUpstreamTimeoutMs: number;
@@ -433,17 +435,12 @@ export class AiGatewayRouter {
 		this.trustedUpstreamHosts = collectTrustedHostsFromBaseUrls(this.providerBaseUrls);
 		this.adminSecret = config.adminSecret ?? process.env.DENTE_CONTROL_PLANE_ADMIN_SECRET;
 
-		const allowed = new Set<string>(DEFAULT_ALLOWED_MODELS);
-		for (const id of this.manifestSigner.getAllowedModelIds()) {
-			allowed.add(id);
-		}
 		if (config.allowedModels) {
-			allowed.clear();
-			for (const id of config.allowedModels) {
-				allowed.add(id);
-			}
+			this.explicitAllowedModels = new Set<string>(config.allowedModels);
+		} else {
+			this.explicitAllowedModels = null;
+			this.refreshAllowedModels();
 		}
-		this.allowedModels = allowed;
 
 		this.upstreamTimeoutMs = Math.max(1_000, config.upstreamTimeoutMs ?? 45_000);
 		this.audioUpstreamTimeoutMs = Math.max(5_000, config.audioUpstreamTimeoutMs ?? 120_000);
@@ -471,6 +468,30 @@ export class AiGatewayRouter {
 
 	public close(): void {
 		this.persistence.close();
+	}
+
+	private refreshAllowedModels(): ReadonlySet<string> {
+		if (this.explicitAllowedModels !== null) {
+			return this.explicitAllowedModels;
+		}
+		const currentSeq = this.manifestSigner.getCurrentSeq();
+		if (currentSeq === this.cachedAllowedModelsSeq) {
+			return this.cachedAllowedModels;
+		}
+		const allowed = new Set<string>(DEFAULT_ALLOWED_MODELS);
+		for (const disabledId of this.manifestSigner.getDisabledModelIds()) {
+			allowed.delete(disabledId);
+		}
+		for (const id of this.manifestSigner.getAllowedModelIds()) {
+			allowed.add(id);
+		}
+		this.cachedAllowedModels = allowed;
+		this.cachedAllowedModelsSeq = currentSeq;
+		return allowed;
+	}
+
+	public getAllowedModels(): ReadonlySet<string> {
+		return this.refreshAllowedModels();
 	}
 
 	public isReadinessOk(): {
@@ -862,7 +883,9 @@ export class AiGatewayRouter {
 					: "application/json";
 			const isJsonBody = contentType.toLowerCase().includes("application/json");
 
-			let model = endpoint.geminiModel ?? (kind === "audio" ? "gemini-3.8-flash" : "");
+			const defaultAudioModel =
+				kind === "audio" ? (this.manifestSigner.getDefaultAudioModelId() ?? "") : "";
+			let model = endpoint.geminiModel ?? defaultAudioModel;
 			let providerHint: string | undefined;
 			let requestedMaxTokens: number | undefined;
 			let audioSeconds = 0;
@@ -935,7 +958,7 @@ export class AiGatewayRouter {
 						);
 						return;
 					}
-					model = parsedAudio.data.model;
+					model = parsedAudio.data.model ?? defaultAudioModel;
 					providerHint = parsedAudio.data.provider;
 					audioSeconds = parsedAudio.data.audioSeconds ?? 0;
 				} else if (kind === "embeddings") {
@@ -1035,7 +1058,7 @@ export class AiGatewayRouter {
 				sessionId: headerSessionId,
 				providerKeys: this.providerKeys,
 				baseUrls: this.providerBaseUrls,
-				allowedModels: this.allowedModels,
+				allowedModels: this.getAllowedModels(),
 				trustedUpstreamHosts: this.trustedUpstreamHosts,
 				allowInsecureLoopback: this.allowInsecureLoopbackUpstream,
 			});

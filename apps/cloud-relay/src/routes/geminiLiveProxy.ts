@@ -30,6 +30,8 @@ export interface GeminiLiveProxyConfig {
 	readonly keyPool?: RelayProviderKeyPool | undefined;
 	readonly geminiLiveUpstreamUrl?: string | undefined;
 	readonly defaultModelId?: string | undefined;
+	readonly getDefaultModelId?: (() => string | undefined) | undefined;
+	readonly getAllowedModels?: (() => ReadonlySet<string>) | undefined;
 	readonly maxConcurrentGlobal?: number | undefined;
 	readonly maxConcurrentPerOrg?: number | undefined;
 	readonly maxPendingAuthWs?: number | undefined;
@@ -44,7 +46,6 @@ export interface GeminiLiveProxyConfig {
 
 const DEFAULT_GEMINI_LIVE_URL =
 	"wss://generativelanguage.googleapis.com/ws/google.ai.generativelanguage.v1beta.GenerativeService.BidiGenerateContent";
-const DEFAULT_GEMINI_LIVE_MODEL = "gemini-transcribe-live-1";
 const VALID_LIVE_MODEL_RE = /^(?:models\/)?([a-zA-Z0-9._-]{1,120})$/;
 
 function normalizeLiveModelId(raw: unknown): string | null {
@@ -122,7 +123,9 @@ export class GeminiLiveProxy {
 	private readonly logger: RelayLogger;
 	private readonly geminiApiKeys: readonly string[];
 	private readonly keyPool: RelayProviderKeyPool;
-	private readonly defaultModelId: string;
+	private readonly explicitDefaultModelId: string | null;
+	private readonly getDefaultModelId: (() => string | undefined) | undefined;
+	private readonly getAllowedModels: (() => ReadonlySet<string>) | undefined;
 	private readonly upstreamBaseUrl: string;
 	private readonly maxConcurrentGlobal: number;
 	private readonly maxConcurrentPerOrg: number;
@@ -159,7 +162,9 @@ export class GeminiLiveProxy {
 			geminiApiKeys: cfg.geminiApiKeys,
 		});
 		this.keyPool = cfg.keyPool ?? new RelayProviderKeyPool();
-		this.defaultModelId = normalizeLiveModelId(cfg.defaultModelId) ?? DEFAULT_GEMINI_LIVE_MODEL;
+		this.explicitDefaultModelId = normalizeLiveModelId(cfg.defaultModelId);
+		this.getDefaultModelId = cfg.getDefaultModelId;
+		this.getAllowedModels = cfg.getAllowedModels;
 		this.upstreamBaseUrl = (cfg.geminiLiveUpstreamUrl ?? DEFAULT_GEMINI_LIVE_URL).trim();
 		this.maxConcurrentGlobal = Math.max(1, cfg.maxConcurrentGlobal ?? Number(process.env.AI_GATEWAY_MAX_CONCURRENT_WS || 200));
 		this.maxConcurrentPerOrg = Math.max(1, cfg.maxConcurrentPerOrg ?? Number(process.env.AI_GATEWAY_MAX_WS_PER_ORG || 4));
@@ -177,6 +182,15 @@ export class GeminiLiveProxy {
 					...(agent ? { agent } : {}),
 					maxPayload: this.maxFrameBytes,
 				}));
+	}
+
+	private resolveDefaultModelId(): string | null {
+		return this.explicitDefaultModelId ?? normalizeLiveModelId(this.getDefaultModelId?.());
+	}
+
+	private isModelAllowed(modelId: string): boolean {
+		const allowed = this.getAllowedModels ? this.getAllowedModels() : DEFAULT_ALLOWED_MODELS;
+		return allowed.has(modelId);
 	}
 
 	public getActiveSessionCounts(): { readonly global: number; readonly pendingAuth: number; readonly byOrg: Record<string, number> } {
@@ -272,7 +286,7 @@ export class GeminiLiveProxy {
 		const requestedModelId =
 			normalizeLiveModelId(parsedUrl.searchParams.get("model")) ??
 			normalizeLiveModelId(req.headers["x-dente-model"]) ??
-			this.defaultModelId;
+			this.resolveDefaultModelId();
 
 		// Fast path: headers present -> verify auth, revocation, residency, quota BEFORE upgrade & upstream open
 		if (hasUpgradeAuthCredentials(req)) {
@@ -334,7 +348,7 @@ export class GeminiLiveProxy {
 	private awaitBrowserAuthFrame(
 		clientWs: WebSocket,
 		pathname: string,
-		requestedModelId: string,
+		requestedModelId: string | null,
 	): void {
 		let authenticated = false;
 		let pendingReleased = false;
@@ -430,25 +444,26 @@ export class GeminiLiveProxy {
 		clientWs: WebSocket,
 		auth: Extract<LicenseAuthVerificationResult, { readonly ok: true }>,
 		initialFrame: { readonly data: Buffer | ArrayBuffer | Buffer[]; readonly isBinary: boolean } | null,
-		initialModelId: string,
+		initialModelId: string | null,
 	): void {
 		const startedAtMs = Date.now();
 		let lastActivityMs = startedAtMs;
 		let billedSeconds = 0;
-		let sessionModelId = normalizeLiveModelId(initialModelId) ?? this.defaultModelId;
+		let sessionModelId = normalizeLiveModelId(initialModelId) ?? this.resolveDefaultModelId() ?? "";
 		let closed = false;
 		let upstreamOpened = false;
 		let upstreamWs: WebSocket | null = null;
 		let pausePollClient: NodeJS.Timeout | null = null;
 		let pausePollUpstream: NodeJS.Timeout | null = null;
 
-		const orderedKeys = DEFAULT_ALLOWED_MODELS.has(sessionModelId)
-			? this.keyPool.orderCandidateKeys("gemini", this.geminiApiKeys, {
-					sessionId: `${auth.orgId}:${auth.deviceId}`,
-					contour: "live",
-					model: sessionModelId,
-				})
-			: [];
+		const orderedKeys =
+			sessionModelId && this.isModelAllowed(sessionModelId)
+				? this.keyPool.orderCandidateKeys("gemini", this.geminiApiKeys, {
+						sessionId: `${auth.orgId}:${auth.deviceId}`,
+						contour: "live",
+						model: sessionModelId,
+					})
+				: [];
 		let keyAttemptIdx = 0;
 
 		const flushSessionUsage = (isFinal: boolean): void => {
@@ -583,7 +598,7 @@ export class GeminiLiveProxy {
 			pendingClientFrames.push(initialFrame);
 			pendingBytes += rawDataToByteLength(initialFrame.data);
 		}
-		if (!DEFAULT_ALLOWED_MODELS.has(sessionModelId)) {
+		if (!sessionModelId || !this.isModelAllowed(sessionModelId)) {
 			teardown(1008, "MODEL_NOT_ALLOWED");
 			return;
 		}
@@ -742,7 +757,7 @@ export class GeminiLiveProxy {
 				setupModelInspected = true;
 				const setupModel = extractModelIdFromSetupFrame(data, isBinary, this.logger);
 				if (setupModel) {
-					if (!DEFAULT_ALLOWED_MODELS.has(setupModel)) {
+					if (!this.isModelAllowed(setupModel)) {
 						teardown(1008, "MODEL_NOT_ALLOWED");
 						return;
 					}

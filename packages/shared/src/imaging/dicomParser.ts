@@ -97,6 +97,7 @@ function skipUndefinedLengthSequence(
 	view: DataView,
 	startOffset: number,
 	isLittleEndian: boolean,
+	isExplicitVr: boolean,
 ): number {
 	let pos = startOffset;
 	const end = buffer.length - 8;
@@ -116,8 +117,8 @@ function skipUndefinedLengthSequence(
 			continue;
 		}
 
-		// Nested sequence with undefined length: VR "SQ" followed by 0xFFFFFFFF
-		if (pos + 12 <= buffer.length) {
+		// Nested sequence with undefined length
+		if (isExplicitVr && pos + 12 <= buffer.length) {
 			const c0 = buffer[pos + 4];
 			const c1 = buffer[pos + 5];
 			if (c0 === 0x53 && c1 === 0x51) {
@@ -127,6 +128,13 @@ function skipUndefinedLengthSequence(
 					pos += 12;
 					continue;
 				}
+			}
+		} else if (!isExplicitVr && group !== 0xfffe) {
+			const len = view.getUint32(pos + 4, isLittleEndian);
+			if (len === 0xffffffff) {
+				depth++;
+				pos += 8;
+				continue;
 			}
 		}
 
@@ -196,15 +204,25 @@ export function parseDicomDataset(input: Uint8Array | ArrayBuffer): ParsedDicomD
 	let transferSyntaxUid: string | null = null;
 
 	const view = new DataView(buffer.buffer, buffer.byteOffset, buffer.byteLength);
-	const isExplicitVr = true;
-	const isLittleEndian = true;
+	// DICOM Part 10 mandates Explicit VR Little Endian for File Meta Information (group 0002),
+	// then switches to the dataset Transfer Syntax declared in (0002,0010).
+	let inMetaGroup = true;
+	let datasetExplicitVr = true;
+	let datasetLittleEndian = true;
 
 	const maxSteps = 8192;
 	let steps = 0;
 
 	while (cursor + 8 <= buffer.length && steps < maxSteps) {
 		steps++;
-		const group = view.getUint16(cursor, isLittleEndian);
+		const leGroup = view.getUint16(cursor, true);
+		const useMetaEncoding = inMetaGroup && leGroup === 0x0002;
+		if (!useMetaEncoding) {
+			inMetaGroup = false;
+		}
+		const isLittleEndian = useMetaEncoding ? true : datasetLittleEndian;
+		const isExplicitVr = useMetaEncoding ? true : datasetExplicitVr;
+		const group = useMetaEncoding ? leGroup : view.getUint16(cursor, isLittleEndian);
 		const element = view.getUint16(cursor + 2, isLittleEndian);
 		const tag = formatTagHex(group, element);
 
@@ -216,7 +234,7 @@ export function parseDicomDataset(input: Uint8Array | ArrayBuffer): ParsedDicomD
 		let valueLength = 0;
 		let valueOffset = 0;
 
-		if (group === 0x0002 || isExplicitVr) {
+		if (isExplicitVr) {
 			const vrCode0 = buffer[cursor + 4];
 			const vrCode1 = buffer[cursor + 5];
 			if (vrCode0 === undefined || vrCode1 === undefined) break;
@@ -230,7 +248,7 @@ export function parseDicomDataset(input: Uint8Array | ArrayBuffer): ParsedDicomD
 				valueOffset = cursor + 12;
 
 				if (vr === "SQ" && valueLength === 0xffffffff) {
-					cursor = skipUndefinedLengthSequence(buffer, view, valueOffset, isLittleEndian);
+					cursor = skipUndefinedLengthSequence(buffer, view, valueOffset, isLittleEndian, true);
 					continue;
 				}
 
@@ -247,7 +265,7 @@ export function parseDicomDataset(input: Uint8Array | ArrayBuffer): ParsedDicomD
 			valueOffset = cursor + 8;
 
 			if (valueLength === 0xffffffff) {
-				cursor = skipUndefinedLengthSequence(buffer, view, valueOffset, isLittleEndian);
+				cursor = skipUndefinedLengthSequence(buffer, view, valueOffset, isLittleEndian, false);
 				continue;
 			}
 
@@ -265,6 +283,16 @@ export function parseDicomDataset(input: Uint8Array | ArrayBuffer): ParsedDicomD
 		switch (tag) {
 			case "00020010": // Transfer Syntax UID
 				transferSyntaxUid = strVal;
+				if (strVal === "1.2.840.10008.1.2") {
+					datasetExplicitVr = false;
+					datasetLittleEndian = true;
+				} else if (strVal === "1.2.840.10008.1.2.2") {
+					datasetExplicitVr = true;
+					datasetLittleEndian = false;
+				} else if (strVal) {
+					datasetExplicitVr = true;
+					datasetLittleEndian = true;
+				}
 				break;
 			case "00080018": // SOP Instance UID
 				sopInstanceUid = strVal;

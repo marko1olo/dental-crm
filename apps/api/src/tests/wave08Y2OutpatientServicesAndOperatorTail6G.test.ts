@@ -844,6 +844,8 @@ describe("Wave 08Y-2: Outpatient, Periodontogram, PortalBudget, Scanner, Sterili
 				.where(eq(autoclaveImportBatches.organizationId, ORG_A)),
 		);
 		assert.equal(logsInA.length, 1);
+		assert.equal(logsInA[0]?.deviceName, "Автоклав");
+		assert.equal(/Melag|Vacuklav|W&H|Euronda/i.test(logsInA[0]?.deviceName ?? ""), false);
 		assert.equal(batchesInA.length, 1);
 
 		const bRes = await importAutoclaveLogBatch(ORG_B, racePayload);

@@ -338,14 +338,7 @@ export async function importAutoclaveLogBatch(
 			parsed.autoclaveSerial || input.sterilizerEquipmentId || parsed.vendor.toUpperCase();
 		const dailyTestRows: Array<typeof schema.autoclaveDailyTests.$inferInsert> = [];
 		const sterilizationLogRows: Array<typeof schema.sterilizationLogs.$inferInsert> = [];
-		const deviceName =
-			parsed.vendor === "melag"
-				? "Melag Vacuklav"
-				: parsed.vendor === "wh_lisa"
-					? "W&H Lisa"
-					: parsed.vendor === "euronda"
-						? "Euronda E10"
-						: "Автоклав";
+		const deviceName = "Автоклав";
 
 		for (const cycle of parsed.cycles) {
 			const parsedTs = new Date(cycle.startedAt);

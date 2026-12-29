@@ -122,6 +122,7 @@ export function calculateDoctorPeriodPayroll(
 		identSalaryModel: input.identSalaryModel ?? "net_proportional_discount",
 		cashAdvancePolicy: input.cashAdvancePolicy ?? "proportional",
 		serviceSalaryPriceKop: serviceSummary.totalSalaryPriceKop,
+		priorDebtCarryOverKop,
 		priorDebtDeductedKop,
 		laborCode137CapApplied,
 		laborCode137DeferredKop,

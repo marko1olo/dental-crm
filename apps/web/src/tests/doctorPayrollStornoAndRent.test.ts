@@ -262,7 +262,7 @@ describe("Doctor Payroll Storno, Warranty, Joint Visits & Chair Rental Engine", 
 		assert.equal(res.earnedBaseCommissionKop, 575000);
 	});
 
-	it("should carry over prior negative debt into net payout and reflect it in messenger payslip", () => {
+	it("should carry over prior negative debt into net payout under Labor Code Art. 137/138 cap (employee) and uncapped (self_employed)", () => {
 		const services: DoctorCompletedServiceItem[] = [
 			{
 				id: "srv-paid-2", dateIso: "2026-08-18", patientName: "Борисов Б.Б.",
@@ -272,7 +272,9 @@ describe("Doctor Payroll Storno, Warranty, Joint Visits & Chair Rental Engine", 
 			},
 		];
 
-		const res = calculateDoctorPeriodPayroll({
+		// (a) Standard salaried employee: NDFL 13% (32 500) -> netAfterTax 217 500 -> 20% Art. 137/138 cap (43 500)
+		// Deferred excess debt = 50 000 - 43 500 = 6 500; netPayout = 217 500 - 43 500 = 174 000
+		const resEmployee = calculateDoctorPeriodPayroll({
 			doctorId: "doc-1",
 			doctorName: "Д-р Профессионал",
 			specialtyId: "therapist",
@@ -283,10 +285,37 @@ describe("Doctor Payroll Storno, Warranty, Joint Visits & Chair Rental Engine", 
 			priorDebtCarryOverKop: 50000,
 		});
 
-		assert.equal(res.earnedBaseCommissionKop, 250000);
-		assert.equal(res.priorDebtCarryOverKop, 50000);
-		assert.equal(res.netPayoutToDoctorKop, 200000);
-		const payslip = generateDoctorPayslipMessengerText(res, "ООО «Денте»");
+		assert.equal(resEmployee.earnedBaseCommissionKop, 250000);
+		assert.equal(resEmployee.ndfl13TaxKop, 32500);
+		assert.equal(resEmployee.priorDebtCarryOverKop, 50000);
+		assert.equal(resEmployee.priorDebtDeductedKop, 43500);
+		assert.equal(resEmployee.laborCode137CapApplied, true);
+		assert.equal(resEmployee.laborCode137DeferredKop, 6500);
+		assert.equal(resEmployee.negativeCarryOverKop, 6500);
+		assert.equal(resEmployee.netPayoutToDoctorKop, 174000);
+
+		// (b) Self-employed doctor: 0 NDFL, no Labor Code Art. 137/138 20% cap -> full 50 000 deducted
+		const resSelfEmployed = calculateDoctorPeriodPayroll({
+			doctorId: "doc-1",
+			doctorName: "Д-р Профессионал",
+			specialtyId: "therapist",
+			customBasePercentage: 25,
+			periodStartIso: "2026-08-01",
+			periodEndIso: "2026-08-31",
+			services,
+			taxRegime: "self_employed",
+			priorDebtCarryOverKop: 50000,
+		});
+
+		assert.equal(resSelfEmployed.earnedBaseCommissionKop, 250000);
+		assert.equal(resSelfEmployed.ndfl13TaxKop, 0);
+		assert.equal(resSelfEmployed.priorDebtCarryOverKop, 50000);
+		assert.equal(resSelfEmployed.priorDebtDeductedKop, 50000);
+		assert.equal(resSelfEmployed.laborCode137CapApplied, false);
+		assert.equal(resSelfEmployed.laborCode137DeferredKop, 0);
+		assert.equal(resSelfEmployed.netPayoutToDoctorKop, 200000);
+
+		const payslip = generateDoctorPayslipMessengerText(resEmployee, "ООО «Денте»");
 		assert.ok(payslip.includes("Д-р Профессионал"));
 		assert.ok(payslip.length > 50);
 	});

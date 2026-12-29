@@ -339,7 +339,7 @@ export async function resolveClinicBrandingInTx(
 		clinicAddress,
 		clinicPhone,
 		clinicLicenseNumber: orgRow?.medicalLicenseNumber?.trim() || null,
-		slogan: readOptionalString(storedBranding, "slogan") ?? "Бережная стоматология с заботой о вашей улыбке",
+		slogan: readOptionalString(storedBranding, "slogan") ?? "",
 		logoUrl,
 		stampUrl,
 		brandAccentColor,

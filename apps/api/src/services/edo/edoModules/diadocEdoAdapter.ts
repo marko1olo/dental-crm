@@ -1,4 +1,5 @@
 import { createHash } from "node:crypto";
+import { createApiLogger, safeLogError } from "../../../observability/index.js";
 import {
 	decodeXmlBytesWithDeclaredEncoding,
 	isPlainRecord,
@@ -17,6 +18,8 @@ import {
 	type IEdoDocumentAdapter,
 } from "./edoTypes.js";
 import { validateAndParseInboundUpd503 } from "./upd503Parser.pure.js";
+
+const logger = createApiLogger("diadocEdoAdapter");
 
 export class DiadocEdoAdapter implements IEdoDocumentAdapter {
 	readonly providerCode = "diadoc" as const;
@@ -191,12 +194,16 @@ export class DiadocEdoAdapter implements IEdoDocumentAdapter {
 				...(res.ok ? {} : { errorCode: `HTTP_${res.status}` }),
 			};
 		} catch (err: unknown) {
+			logger.warn(
+				{ providerCode: this.providerCode, organizationId, err: safeLogError(err) },
+				"Diadoc EDO health probe failed",
+			);
 			return {
 				providerCode: this.providerCode,
 				ok: false,
 				latencyMs: Date.now() - startedAt,
 				humanMessageRu: "Нет связи с ЭДО Контур.Диадок.",
-				errorCode: err instanceof Error ? err.message : "PROBE_FAILED",
+				errorCode: err instanceof EdoDocumentError ? err.code : "DIADOC_PROBE_FAILED",
 			};
 		}
 	}

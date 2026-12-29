@@ -6,6 +6,7 @@ import {
 	EdoDocumentError,
 	generateUpd503Xml,
 	loadClinicEdoAdapterInTx,
+	SbisEdoAdapter,
 	validateAndParseInboundUpd503,
 } from "../edoDocumentsAdapter.js";
 import { ssrfSafeEdoFetch } from "../edoModules/edoHttpTransport.js";
@@ -478,5 +479,50 @@ describe("EDO UPD 5.03 Pure XML & XXE Validator (6G)", () => {
 		const probe = await adapter.healthProbe("11111111-1111-7111-8111-111111111199");
 		assert.equal(probe.ok, true);
 		assert.equal(fetchCalls, 1);
+	});
+
+	it("DiadocEdoAdapter and SbisEdoAdapter healthProbe return stable errorCode and never leak raw err.message", async () => {
+		const secretLeak = "SECRET_INTERNAL_TOKEN_ECONNREFUSED_10.0.0.5";
+		const diadoc = new DiadocEdoAdapter({
+			apiClientId: "cid-1",
+			authToken: "tok-1",
+			boxId: "box-1",
+			transport: {
+				resolveDns: async () => [{ address: "93.184.216.34", family: 4 }],
+				fetchFn: async () => {
+					throw new Error(secretLeak);
+				},
+			},
+		});
+		const dProbe = await diadoc.healthProbe("11111111-1111-7111-8111-111111111199");
+		assert.equal(dProbe.ok, false);
+		assert.equal(dProbe.errorCode, "DIADOC_PROBE_FAILED");
+		assert.equal(dProbe.errorCode?.includes(secretLeak), false);
+
+		const diadocSsrf = new DiadocEdoAdapter({
+			apiClientId: "cid-1",
+			authToken: "tok-1",
+			boxId: "box-1",
+			baseUrl: "http://169.254.169.254",
+			transport: { fetchFn: async () => new Response("{}", { status: 200 }) },
+		});
+		const dSsrfProbe = await diadocSsrf.healthProbe("11111111-1111-7111-8111-111111111199");
+		assert.equal(dSsrfProbe.ok, false);
+		assert.equal(dSsrfProbe.errorCode, "EDO_SSRF_BLOCKED");
+
+		const sbis = new SbisEdoAdapter({
+			sessionId: "sid-1",
+			ourOrgInn: "7701234567",
+			transport: {
+				resolveDns: async () => [{ address: "93.184.216.34", family: 4 }],
+				fetchFn: async () => {
+					throw new Error(secretLeak);
+				},
+			},
+		});
+		const sProbe = await sbis.healthProbe("11111111-1111-7111-8111-111111111199");
+		assert.equal(sProbe.ok, false);
+		assert.equal(sProbe.errorCode, "SBIS_PROBE_FAILED");
+		assert.equal(sProbe.errorCode?.includes(secretLeak), false);
 	});
 });

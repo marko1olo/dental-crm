@@ -233,4 +233,124 @@ describe("DICOM / PACS Panoramic MPR & 3D Dental Imaging Engine (Parser, Voxel A
 		assert.equal(fullDisposal.framebuffersDisposed, 1);
 		assert.equal(fullDisposal.contextLostTriggered, true);
 	});
+
+	it("7. Transfer Syntax switching: parses Explicit VR Big Endian (with trailing 0002 meta) and Implicit VR Little Endian + undefined SQ", () => {
+		const enc = new TextEncoder();
+		const buildExplicitEl = (group: number, elem: number, vr: string, val: Uint8Array, bigEndian: boolean): Uint8Array => {
+			const isLong = vr === "SQ" || vr === "OB" || vr === "OW" || vr === "UN";
+			const out = new Uint8Array((isLong ? 12 : 8) + val.byteLength);
+			const view = new DataView(out.buffer);
+			view.setUint16(0, group, !bigEndian);
+			view.setUint16(2, elem, !bigEndian);
+			out[4] = vr.charCodeAt(0);
+			out[5] = vr.charCodeAt(1);
+			if (isLong) {
+				view.setUint32(8, val.byteLength, !bigEndian);
+				out.set(val, 12);
+			} else {
+				view.setUint16(6, val.byteLength, !bigEndian);
+				out.set(val, 8);
+			}
+			return out;
+		};
+		const buildUs = (group: number, elem: number, num: number, bigEndian: boolean): Uint8Array => {
+			const v = new Uint8Array(2);
+			new DataView(v.buffer).setUint16(0, num, !bigEndian);
+			return buildExplicitEl(group, elem, "US", v, bigEndian);
+		};
+		const concat = (parts: Uint8Array[]): Uint8Array => {
+			const total = parts.reduce((acc, p) => acc + p.byteLength, 0);
+			const out = new Uint8Array(total);
+			let off = 0;
+			for (const p of parts) {
+				out.set(p, off);
+				off += p.byteLength;
+			}
+			return out;
+		};
+		const preamble = new Uint8Array(132);
+		preamble.set(enc.encode("DICM"), 128);
+
+		// Explicit VR Big Endian (1.2.840.10008.1.2.2) with trailing (0002,0012) still LE!
+		const beDataset = concat([
+			preamble,
+			buildExplicitEl(0x0002, 0x0010, "UI", enc.encode("1.2.840.10008.1.2.2\0"), false),
+			buildExplicitEl(0x0002, 0x0012, "UI", enc.encode("1.2.826.0.1.3680043\0"), false),
+			buildExplicitEl(0x0008, 0x0060, "CS", enc.encode("CT"), true),
+			buildExplicitEl(0x0010, 0x0010, "PN", enc.encode("BE^Patient"), true),
+			buildUs(0x0028, 0x0010, 320, true),
+			buildUs(0x0028, 0x0011, 640, true),
+			buildUs(0x0028, 0x0100, 16, true),
+			buildUs(0x0028, 0x0101, 12, true),
+			buildUs(0x0028, 0x0102, 11, true),
+			buildUs(0x0028, 0x0103, 1, true),
+		]);
+		const parsedBe = parseDicomDataset(beDataset);
+		assert.equal(parsedBe.transferSyntaxUid, "1.2.840.10008.1.2.2");
+		assert.equal(parsedBe.modality, "CT");
+		assert.equal(parsedBe.patientName, "BE Patient");
+		assert.equal(parsedBe.rows, 320);
+		assert.equal(parsedBe.columns, 640);
+		assert.equal(parsedBe.bitsAllocated, 16);
+		assert.equal(parsedBe.bitsStored, 12);
+		assert.equal(parsedBe.highBit, 11);
+		assert.equal(parsedBe.pixelRepresentation, 1);
+		assert.equal(parsedBe.warnings.length, 0);
+
+		// Implicit VR Little Endian (1.2.840.10008.1.2) with nested undefined-length sequence
+		const buildImplicitEl = (group: number, elem: number, val: Uint8Array): Uint8Array => {
+			const out = new Uint8Array(8 + val.byteLength);
+			const view = new DataView(out.buffer);
+			view.setUint16(0, group, true);
+			view.setUint16(2, elem, true);
+			view.setUint32(4, val.byteLength, true);
+			out.set(val, 8);
+			return out;
+		};
+		const buildImplicitUs = (group: number, elem: number, num: number): Uint8Array => {
+			const v = new Uint8Array(2);
+			new DataView(v.buffer).setUint16(0, num, true);
+			return buildImplicitEl(group, elem, v);
+		};
+		const seqHeader = (group: number, elem: number): Uint8Array => {
+			const out = new Uint8Array(8);
+			const view = new DataView(out.buffer);
+			view.setUint16(0, group, true);
+			view.setUint16(2, elem, true);
+			view.setUint32(4, 0xffffffff, true);
+			return out;
+		};
+		const seqDelim = (elem: number, len = 0): Uint8Array => {
+			const out = new Uint8Array(8);
+			const view = new DataView(out.buffer);
+			view.setUint16(0, 0xfffe, true);
+			view.setUint16(2, elem, true);
+			view.setUint32(4, len, true);
+			return out;
+		};
+		const implDataset = concat([
+			preamble,
+			buildExplicitEl(0x0002, 0x0010, "UI", enc.encode("1.2.840.10008.1.2\0"), false),
+			buildImplicitEl(0x0008, 0x0060, enc.encode("DX")),
+			seqHeader(0x0008, 0x1115),
+			seqDelim(0xe000, 0xffffffff),
+			seqHeader(0x0008, 0x1140),
+			seqDelim(0xe0dd, 0),
+			seqDelim(0xe00d, 0),
+			seqDelim(0xe0dd, 0),
+			buildImplicitEl(0x0010, 0x0010, enc.encode("Implicit^User ")),
+			buildImplicitUs(0x0028, 0x0010, 480),
+			buildImplicitUs(0x0028, 0x0011, 512),
+			buildImplicitUs(0x0028, 0x0100, 16),
+			buildImplicitUs(0x0028, 0x0101, 14),
+		]);
+		const parsedImpl = parseDicomDataset(implDataset);
+		assert.equal(parsedImpl.transferSyntaxUid, "1.2.840.10008.1.2");
+		assert.equal(parsedImpl.modality, "DX");
+		assert.equal(parsedImpl.patientName, "Implicit User");
+		assert.equal(parsedImpl.rows, 480);
+		assert.equal(parsedImpl.columns, 512);
+		assert.equal(parsedImpl.bitsStored, 14);
+		assert.equal(parsedImpl.warnings.length, 0);
+	});
 });

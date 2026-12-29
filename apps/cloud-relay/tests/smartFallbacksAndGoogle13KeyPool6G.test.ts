@@ -970,4 +970,167 @@ describe("Smart Fallbacks, 13-Key Google Pool & Cloptima Asymmetry (6G)", () => 
 		assert.equal(isBudgetOrQuotaExceeded403(403, ""), false);
 		assert.equal(isBudgetOrQuotaExceeded403(403, undefined), false);
 	});
+
+	it("13. Hot-reloads allowedModels, disabled routes, audio default, and GeminiLiveProxy default/allowlist on live updateCatalog()", async () => {
+		const clinicKeys = generateEd25519KeyPair();
+		const sessionKeys = generateEd25519KeyPair();
+		const seenModels: string[] = [];
+		const mockUpstreamServer = http.createServer();
+		const mockUpstreamWss = new WebSocketServer({ server: mockUpstreamServer });
+		mockUpstreamWss.on("connection", (ws) => {
+			ws.on("message", (m, b) => ws.send(m, { binary: b }));
+		});
+		await new Promise<void>((resolve) => mockUpstreamServer.listen(0, "127.0.0.1", resolve));
+		const mockAddr = mockUpstreamServer.address() as { port: number };
+
+		const server = createCloudRelayServer({
+			controlPlaneEnabled: false,
+			silentLogs: true,
+			aiGateway: {
+				auth: {
+					licenses: [
+						{
+							licenseId: "lic-hot",
+							orgId: "org-hot",
+							publicKeyPem: clinicKeys.publicKeyPem,
+							planTier: "clinic_pro",
+							dataResidency: "standard",
+						},
+					],
+					sessionTokenPublicKeys: { k1: sessionKeys.publicKeyPem },
+				},
+				providerKeys: { geminiApiKeys: [SYNTH_GOOGLE_13[0] ?? ""] },
+				upstreamFetch: async (_url, init) => {
+					const parsed = JSON.parse(
+						typeof init.body === "string" ? init.body : Buffer.from(init.body).toString("utf8"),
+					) as { model?: string };
+					if (parsed.model) seenModels.push(parsed.model);
+					return new Response(
+						JSON.stringify({ choices: [{ message: { content: "hot-ok" } }], usage: { prompt_tokens: 5, completion_tokens: 2 } }),
+						{ status: 200, headers: { "content-type": "application/json" } },
+					);
+				},
+			},
+			geminiLive: {
+				geminiLiveUpstreamUrl: `ws://127.0.0.1:${mockAddr.port}/bidi`,
+				createUpstreamWs: (url) => new WebSocket(url),
+			},
+		});
+
+		const addr = await server.start();
+		try {
+			const sendChat = async (model: string) => {
+				const buf = Buffer.from(JSON.stringify({ model, messages: [{ role: "user", content: "hi" }] }), "utf8");
+				const sig = signAiGatewayHttpRequest({
+					licenseId: "lic-hot",
+					privateKeyPem: clinicKeys.privateKeyPem,
+					method: "POST",
+					path: "/ai-gateway/v1/chat/completions",
+					bodyBuffer: buf,
+				});
+				return fetch(`http://${addr.host}:${addr.port}/ai-gateway/v1/chat/completions`, {
+					method: "POST",
+					headers: { "content-type": "application/json", ...sig },
+					body: buf,
+				});
+			};
+
+			// Before hot-reload: brand-new model MUST be rejected 403
+			assert.equal((await sendChat("gemini-99-hot")).status, 403);
+
+			// Live updateCatalog adds gemini-99-hot, sets dynamic stt_live, and disables gemini-2.0-flash
+			server.aiGateway.manifestSigner.updateCatalog({
+				llmRoutes: [
+					...DEFAULT_RELAY_LLM_ROUTES.filter((r) => r.role !== "stt_live"),
+					{
+						role: "smart",
+						provider: "gemini",
+						models: ["gemini-99-hot"],
+						rfCompliant: false,
+						maxOutputTokens: 4096,
+						enabled: true,
+					},
+					{
+						role: "stt_live",
+						provider: "gemini",
+						models: ["gemini-99-live", "gemini-99-audio"],
+						rfCompliant: false,
+						maxOutputTokens: 2048,
+						enabled: true,
+					},
+					{
+						role: "lite",
+						provider: "gemini",
+						models: ["gemini-2.0-flash"],
+						rfCompliant: false,
+						maxOutputTokens: 2048,
+						enabled: false,
+					},
+				],
+			});
+
+			// After hot-reload (same server instance!): gemini-99-hot -> 200, disabled gemini-2.0-flash -> 403
+			assert.equal((await sendChat("gemini-99-hot")).status, 200);
+			const disabledRes = await sendChat("gemini-2.0-flash");
+			assert.equal(disabledRes.status, 403);
+
+			// Audio request omitting `model` resolves dynamically to gemini-99-audio (non-"live" stt_live entry)
+			const audioBuf = Buffer.from(JSON.stringify({ audioSeconds: 3 }), "utf8");
+			const audioSig = signAiGatewayHttpRequest({
+				licenseId: "lic-hot",
+				privateKeyPem: clinicKeys.privateKeyPem,
+				method: "POST",
+				path: "/ai-gateway/v1/audio/transcriptions",
+				bodyBuffer: audioBuf,
+			});
+			const audioRes = await fetch(`http://${addr.host}:${addr.port}/ai-gateway/v1/audio/transcriptions`, {
+				method: "POST",
+				headers: { "content-type": "application/json", ...audioSig },
+				body: audioBuf,
+			});
+			assert.equal(audioRes.status, 200);
+			assert.equal(server.aiGateway.costGuard.getBillingLedger().at(-1)?.modelId, "gemini-99-audio");
+
+			// GeminiLiveProxy immediately permits hot-reloaded gemini-99-live & uses it as dynamic default
+			const wsToken = signGatewaySessionToken({
+				claims: {
+					sub: "doc-hot-live",
+					orgId: "org-hot",
+					licenseId: "lic-hot",
+					deviceId: "dev-hot",
+					planTier: "clinic_pro",
+					dataResidency: "standard",
+					kid: "k1",
+				},
+				privateKeyPem: sessionKeys.privateKeyPem,
+				ttlSec: 60,
+			});
+			const ws = new WebSocket(`ws://${addr.host}:${addr.port}/ws/gemini-live`, {
+				headers: { authorization: `Bearer ${wsToken}` },
+			});
+			await new Promise<void>((resolve, reject) => {
+				ws.once("open", () => resolve());
+				ws.once("error", reject);
+			});
+			ws.send(JSON.stringify({ realtimeInput: { text: "ping" } }));
+			await new Promise<void>((resolve) => ws.once("message", () => resolve()));
+			ws.close(1000, "done");
+			await new Promise<void>((resolve) => setTimeout(resolve, 60));
+			assert.equal(server.aiGateway.costGuard.getBillingLedger().at(-1)?.modelId, "gemini-99-live");
+
+			// Disabled model must also be rejected by GeminiLiveProxy
+			const closeEvent = await new Promise<{ code: number; reason: string }>((resolve, reject) => {
+				const wsBad = new WebSocket(`ws://${addr.host}:${addr.port}/ws/gemini-live?model=gemini-2.0-flash`, {
+					headers: { authorization: `Bearer ${wsToken}` },
+				});
+				wsBad.once("close", (code, reason) => resolve({ code, reason: reason.toString("utf8") }));
+				wsBad.once("error", reject);
+			});
+			assert.equal(closeEvent.code, 1008);
+			assert.equal(closeEvent.reason, "MODEL_NOT_ALLOWED");
+		} finally {
+			await server.stop();
+			await new Promise<void>((resolve) => mockUpstreamWss.close(() => mockUpstreamServer.close(() => resolve())));
+		}
+	});
 });

@@ -34,6 +34,7 @@ describe("Payroll 6G — Labor Code RF Art. 137/138 20% deduction cap & dismisse
 
 		assert.equal(result.grossPayoutBeforeTaxKop, 300_000);
 		assert.equal(result.ndflTaxKop, 39_000);
+		assert.equal(result.priorDebtCarryOverKop, 200_000);
 		assert.equal(result.laborCode137CapApplied, true);
 		assert.equal(result.priorDebtDeductedKop, 52_200);
 		assert.equal(result.laborCode137DeferredKop, 147_800);
@@ -157,6 +158,7 @@ describe("Payroll 6G — Labor Code RF Art. 137/138 20% deduction cap & dismisse
 			...baseInput,
 			priorDebtCarryOverKop: periodA.negativeCarryOverKop,
 		});
+		assert.equal(periodB.priorDebtCarryOverKop, 173_900);
 		assert.equal(periodB.priorDebtDeductedKop, 26_100);
 		assert.equal(periodB.laborCode137DeferredKop, 147_800);
 		assert.equal(periodB.negativeCarryOverKop, 147_800);

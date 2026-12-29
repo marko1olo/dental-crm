@@ -583,6 +583,31 @@ export class ManifestSignerService {
 		return out;
 	}
 
+	public getDisabledModelIds(): Set<string> {
+		const enabled = this.getAllowedModelIds();
+		const disabled = new Set<string>();
+		for (const route of this.llmRoutes) {
+			if (route.enabled) continue;
+			for (const model of route.models) {
+				if (!enabled.has(model)) {
+					disabled.add(model);
+				}
+			}
+		}
+		return disabled;
+	}
+
+	public getDefaultLiveModelId(): string | undefined {
+		const sttRoute = this.llmRoutes.find((r) => r.role === "stt_live" && r.enabled);
+		return sttRoute?.models[0];
+	}
+
+	public getDefaultAudioModelId(): string | undefined {
+		const sttRoute = this.llmRoutes.find((r) => r.role === "stt_live" && r.enabled);
+		if (!sttRoute) return undefined;
+		return sttRoute.models.find((m) => !m.toLowerCase().includes("live")) ?? sttRoute.models[0];
+	}
+
 	public getPendingReleaseSttPackageIds(): string[] {
 		return this.sttPackages
 			.filter((pkg) => isPendingReleaseSha256(pkg.sha256))

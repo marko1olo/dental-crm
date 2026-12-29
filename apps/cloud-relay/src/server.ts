@@ -320,6 +320,8 @@ export class CloudRelayServer {
 				geminiApiKey: config.geminiLive?.geminiApiKey ?? config.aiGateway?.providerKeys?.geminiApiKey,
 				geminiApiKeys: config.geminiLive?.geminiApiKeys ?? config.aiGateway?.providerKeys?.geminiApiKeys,
 				keyPool: config.geminiLive?.keyPool ?? this.aiGateway.keyPool,
+				getAllowedModels: () => this.aiGateway.getAllowedModels(),
+				getDefaultModelId: () => this.aiGateway.manifestSigner.getDefaultLiveModelId(),
 				...config.geminiLive,
 			},
 		});

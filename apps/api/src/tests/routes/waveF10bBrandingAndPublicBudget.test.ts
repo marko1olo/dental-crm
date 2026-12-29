@@ -31,6 +31,7 @@ import { PortalBudgetService } from "../../services/portalBudgetService.js";
 import {
 	CLINIC_BRAND_PALETTES,
 	getContrastRatioWithWhite,
+	resolveClinicBrandingInTx,
 } from "../../services/settings/clinicBrandingService.js";
 import {
 	fixtureUuid,
@@ -289,6 +290,13 @@ describe("Wave F10-B: Clinic Branding Routes & Public Budget Showcase API (PG18 
 			const ratio = getContrastRatioWithWhite(palette.primaryHex);
 			assert.ok(ratio >= 4.5, `${palette.id} (${palette.primaryHex}) contrast ${ratio} < 4.5`);
 		}
+	});
+
+	test("1b. Unconfigured clinic branding returns empty slogan (no boilerplate)", async () => {
+		const branding = await withTenantWriteCtx(ORG_ID, (tx) =>
+			resolveClinicBrandingInTx(tx, ORG_ID),
+		);
+		assert.equal(branding.slogan, "");
 	});
 
 	test("2. GET/PATCH /api/settings/branding enforces staff RBAC, strict Zod, and persists across org/clinic/settingsV2", async () => {

@@ -100,6 +100,7 @@ export interface DoctorPayrollResult {
 	readonly identSalaryModel?: IdentSalaryModel | undefined;
 	readonly cashAdvancePolicy?: CashAdvanceAllocationPolicy | undefined;
 	readonly serviceSalaryPriceKop?: number | undefined;
+	readonly priorDebtCarryOverKop?: number | undefined;
 	readonly priorDebtDeductedKop?: number | undefined;
 	readonly laborCode137CapApplied?: boolean | undefined;
 	readonly laborCode137DeferredKop?: number | undefined;

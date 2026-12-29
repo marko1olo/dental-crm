@@ -374,10 +374,14 @@ export async function inflateZipEntryPrefix(
 			}
 			inflater.end();
 		})().catch((err: unknown) => {
+			dicomZipReaderLog.warn(
+				{ err: safeLogError(err), entryName: entry.name },
+				"ZIP entry header read failed",
+			);
 			if (!settled) {
 				finish({
 					buffer: null,
-					warning: `zip_entry_read_failed:${entry.name}:${err instanceof Error ? err.message : String(err)}`,
+					warning: `zip_entry_read_failed:${entry.name}`,
 				});
 			}
 		});
@@ -461,9 +465,13 @@ export async function expandDicomArchiveManifestLines(
 			try {
 				resolvedArchivePath = validateAndResolvePacsLocalFilePath(orgId, archivePath);
 			} catch (err) {
+				dicomZipReaderLog.warn(
+					{ err: safeLogError(err), archivePath, orgId },
+					"Blocked PACS local archive path outside tenant jail",
+				);
 				expandedLines.push(line);
 				notes.push(
-					`${archivePath}: доступ к архиву заблокирован политикой безопасности (${err instanceof Error ? err.message : String(err)})`,
+					`${archivePath}: доступ к архиву заблокирован политикой безопасности.`,
 				);
 				continue;
 			}

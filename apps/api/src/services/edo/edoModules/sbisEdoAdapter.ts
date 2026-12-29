@@ -1,4 +1,5 @@
 import { createHash } from "node:crypto";
+import { createApiLogger, safeLogError } from "../../../observability/index.js";
 import {
 	isPlainRecord,
 	readStr,
@@ -15,6 +16,8 @@ import {
 	type SbisAdapterConfig,
 } from "./edoTypes.js";
 import { validateAndParseInboundUpd503 } from "./upd503Parser.pure.js";
+
+const logger = createApiLogger("sbisEdoAdapter");
 
 export class SbisEdoAdapter implements IEdoDocumentAdapter {
 	readonly providerCode = "sbis" as const;
@@ -198,12 +201,16 @@ export class SbisEdoAdapter implements IEdoDocumentAdapter {
 				...(ok ? {} : { errorCode: `HTTP_${res.status}` }),
 			};
 		} catch (err: unknown) {
+			logger.warn(
+				{ providerCode: this.providerCode, organizationId, err: safeLogError(err) },
+				"SBIS EDO health probe failed",
+			);
 			return {
 				providerCode: this.providerCode,
 				ok: false,
 				latencyMs: Date.now() - startedAt,
 				humanMessageRu: "Нет связи с ЭДО СБИС.",
-				errorCode: err instanceof Error ? err.message : "PROBE_FAILED",
+				errorCode: err instanceof EdoDocumentError ? err.code : "SBIS_PROBE_FAILED",
 			};
 		}
 	}
