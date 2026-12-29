@@ -10,7 +10,8 @@
  */
 
 import assert from "node:assert/strict";
-import { beforeEach, describe, it } from "node:test";
+import { afterEach, beforeEach, describe, it } from "node:test";
+import { setRuntimeDemoMode } from "../../../lib/demoMode";
 import {
 	STATUTORY_CBCT_804N,
 	addCbctSurgicalToVisitFinance,
@@ -68,6 +69,7 @@ describe("CBCT Seamless Autotransfer Integration Suite", () => {
 	};
 
 	beforeEach(() => {
+		setRuntimeDemoMode(true);
 		mockStorage.clear();
 		useVisitStore.getState().setVisitNoteForm((prev) => ({
 			...prev,
@@ -79,6 +81,10 @@ describe("CBCT Seamless Autotransfer Integration Suite", () => {
 		docState.setCompletedActTotalRub("0");
 		docState.setTreatmentPlanStages("");
 		docState.setTreatmentPlanEstimatedTotalRub("0");
+	});
+
+	afterEach(() => {
+		setRuntimeDemoMode(false);
 	});
 
 	it("1. addCbctSurgicalToVisitFinance adds complete surgical suite to visit finance and dispatches event", () => {
@@ -97,7 +103,7 @@ describe("CBCT Seamless Autotransfer Integration Suite", () => {
 				doctorName: "Д-р Иванов И.И.",
 			});
 
-			assert.ok(result.totalRub > 0, "Итоговая сумма должна быть больше нуля");
+			assert.ok(result.totalRub !== null && result.totalRub > 0, "Итоговая сумма должна быть больше нуля");
 			assert.ok(result.services.length >= 3, "Должно быть минимум 3 услуги (КЛКТ, имплантация, формирователь)");
 
 			// Проверка услуг

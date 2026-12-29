@@ -8,6 +8,9 @@
  * - admin (7 шагов): ноль аналитики P&L (8n).
  * - assistant (5 шагов): точный переход в журнал автоклавирования (#scanner?subTab=sterilization).
  * - owner (7 шагов): канонические subTab (#settings/prices, #settings/staff, #settings/backup).
+ * - accountant (5 шагов): кассовые смены, возвраты, вычет 13%, отчёты, зарплаты и сверка склада.
+ * - marketer (5 шагов): обращения, кампании, приглашения на повторный приём и аналитика каналов.
+ * - dental_technician (5 шагов): наряды лаборатории, этапы, файлы, коррекции и сдача в клинику.
  * - Каждый шаг связан с валидным targetView (buildAppViewHashUrl), articleId, хоткеем и targetSelector маячка.
  */
 
@@ -20,6 +23,9 @@ export type CanonicalOnboardingRoleKey =
 	| "doctor"
 	| "admin"
 	| "assistant"
+	| "accountant"
+	| "marketer"
+	| "dental_technician"
 	| "owner";
 
 export interface RoleOnboardingStep {
@@ -411,6 +417,165 @@ export const ROLE_ONBOARDING_TRACKS: Readonly<
 			},
 		],
 	},
+	accountant: {
+		key: "accountant",
+		roleLabel: "Бухгалтер",
+		headline: "Освоение программы для учёта и расчётов",
+		steps: [
+			{
+				id: "accountant_cash_shifts",
+				title: "Кассовые смены и сверка оплат",
+				description: "Проверяйте открытые и закрытые смены, наличные в ящике и платежи картой или по СБП.",
+				hotkey: "F9",
+				targetView: "finance",
+				targetSelector: '[data-testid="finance-workspace"], main',
+				beaconText: "Сверяйте итоги кассовых смен по способам оплаты и расхождения по наличным.",
+				articleId: "cashbox",
+			},
+			{
+				id: "accountant_refunds_tax",
+				title: "Возвраты и справки на вычет 13%",
+				description: "Оформляйте возврат из исходного чека без перекоса ящика и печатайте справки на налоговый вычет.",
+				targetView: "finance",
+				targetSelector: '[data-testid="finance-workspace"], main',
+				beaconText: "Безналичный возврат не трогает наличные в ящике, а вычет считается только по оплаченным услугам.",
+				articleId: "cashbox",
+			},
+			{
+				id: "accountant_reports",
+				title: "Выручка, возвраты и выгрузка отчётов",
+				description: "Отслеживайте выручку, средний чек и возвраты за период, выгружайте таблицы для учёта.",
+				targetView: "analytics",
+				targetSelector: '[data-testid="analytics-workspace"], main',
+				beaconText: "Выберите нужный период и выгрузите сводку без ручной перебивки сумм.",
+				articleId: "analytics_payroll",
+			},
+			{
+				id: "accountant_payroll",
+				title: "Зарплатная ведомость врачей",
+				description: "Проверяйте начисления по ставкам врачей, удержания за лабораторию, авансы и перенос остатка.",
+				targetView: "analytics",
+				targetSelector: '[data-testid="analytics-workspace"], main',
+				beaconText: "В ведомости видно каждую оплаченную услугу, вычет лаборатории и перенос долга.",
+				articleId: "analytics_payroll",
+			},
+			{
+				id: "accountant_inventory_docs",
+				title: "Сверка поставок и остатков склада",
+				description: "Проверяйте приходные накладные, списания по техкартам и акты расхождений в конце месяца.",
+				targetView: "inventory",
+				targetSelector: '[data-testid="inventory-workspace"], main',
+				beaconText: "Сверяйте проведённые накладные и корректировки остатков перед закрытием периода.",
+				articleId: "warehouse_sanpin",
+			},
+		],
+	},
+	marketer: {
+		key: "marketer",
+		roleLabel: "Маркетолог",
+		headline: "Освоение программы для привлечения пациентов",
+		steps: [
+			{
+				id: "marketer_leads",
+				title: "Воронка обращений и источники",
+				description: "Смотрите входящие заявки с сайта, звонков и мессенджеров, отмечайте статус и рекламный источник.",
+				targetView: "leads",
+				targetSelector: 'main',
+				beaconText: "Проверяйте, откуда приходят обращения и сколько заявок дошло до записи.",
+				articleId: "schedule",
+			},
+			{
+				id: "marketer_campaigns",
+				title: "Акции и источники привлечения",
+				description: "Настраивайте рекламные кампании, предложения и промокоды с привязкой к источнику обращения.",
+				targetView: "marketing",
+				targetSelector: 'main',
+				beaconText: "Следите за активными кампаниями и источниками записей на одном экране.",
+				articleId: "quick_start",
+			},
+			{
+				id: "marketer_communications",
+				title: "Повторные приглашения и отзывы",
+				description: "Запускайте приглашения на профилактическую гигиену и запросы отзывов пациентам с активным согласием.",
+				targetView: "communications",
+				targetSelector: 'main',
+				beaconText: "Перед рассылкой система сама проверяет, дал ли пациент согласие на сообщения.",
+				articleId: "quick_start",
+			},
+			{
+				id: "marketer_analytics",
+				title: "Конверсия каналов записи",
+				description: "Сравнивайте доходимость и возвратность пациентов по каждому рекламному каналу за период.",
+				targetView: "analytics",
+				targetSelector: '[data-testid="analytics-workspace"], main',
+				beaconText: "Оценивайте эффективность каналов по реальным записям и закрытым визитам.",
+				articleId: "analytics_payroll",
+			},
+			{
+				id: "marketer_search_helper",
+				title: "Быстрый переход и помощник",
+				description: "Открывайте нужный раздел через Ctrl+K и запрашивайте сводки по заявкам у ассистента.",
+				hotkey: "Ctrl+K",
+				targetView: "shift",
+				targetSelector: '[data-testid="shift-workspace"], main',
+				beaconText: "Нажмите Ctrl+K на любом экране, чтобы перейти к нужной воронке или отчёту.",
+				articleId: "ai_copilot",
+			},
+		],
+	},
+	dental_technician: {
+		key: "dental_technician",
+		roleLabel: "Зубной техник",
+		headline: "Освоение программы для работы с нарядами",
+		steps: [
+			{
+				id: "lab_tech_orders",
+				title: "Входящие наряды и оттенок VITA",
+				description: "Открывайте новые наряды от врачей: номера зубов, материал конструкции, цвет по шкале VITA и срок сдачи.",
+				hotkey: "Ctrl+L",
+				targetView: "lab",
+				targetSelector: '[data-testid="dental-lab-workspace"], main',
+				beaconText: "В каждом наряде сразу указаны врач, нужные зубы, оттенок VITA и дата примерки.",
+				articleId: "dental_lab",
+			},
+			{
+				id: "lab_tech_stages",
+				title: "Обновление этапов изготовления",
+				description: "Переводите наряд по этапам от моделирования до примерки, чтобы врач видел статус без лишних звонков.",
+				targetView: "lab",
+				targetSelector: '[data-testid="dental-lab-workspace"], main',
+				beaconText: "Смените статус в карточке наряда — клиника сразу увидит обновление.",
+				articleId: "dental_lab",
+			},
+			{
+				id: "lab_tech_files",
+				title: "Фото готовой работы и 3D-файлы",
+				description: "Прикрепляйте фотографии конструкции и цифровые сканы к наряду перед отправкой в клинику.",
+				targetView: "lab",
+				targetSelector: '[data-testid="dental-lab-workspace"], main',
+				beaconText: "Добавьте снимок готовой работы прямо в карточку заказа, чтобы врач согласовал посадку заранее.",
+				articleId: "dental_lab",
+			},
+			{
+				id: "lab_tech_rework",
+				title: "Комментарии и коррекции",
+				description: "Отслеживайте замечания врача по оттенку или контактам и берите наряды на коррекцию с историей правок.",
+				targetView: "lab",
+				targetSelector: '[data-testid="dental-lab-workspace"], main',
+				beaconText: "Все комментарии к доработке хранятся внутри наряда — детали не теряются в переписке.",
+				articleId: "dental_lab",
+			},
+			{
+				id: "lab_tech_delivery",
+				title: "Передача готовой работы в клинику",
+				description: "Отметьте наряд готовым к выдаче, чтобы администратор подтвердил визит пациента на примерку.",
+				targetView: "lab",
+				targetSelector: '[data-testid="dental-lab-workspace"], main',
+				beaconText: "После отметки «Готово» клиника получит сигнал подтвердить приём на установку.",
+				articleId: "dental_lab",
+			},
+		],
+	},
 };
 
 export function resolveOnboardingRoleKey(
@@ -451,6 +616,29 @@ export function resolveOnboardingRoleKey(
 	}
 	if (normalizedRole === "assistant" || normalizedRole === "senior_nurse") {
 		return "assistant";
+	}
+	if (
+		normalizedRole === "accountant" ||
+		normalizedRole === "financier" ||
+		normalizedRole === "finance" ||
+		normalizedRole === "bookkeeper"
+	) {
+		return "accountant";
+	}
+	if (
+		normalizedRole === "marketer" ||
+		normalizedRole === "marketing" ||
+		normalizedRole === "smm"
+	) {
+		return "marketer";
+	}
+	if (
+		normalizedRole === "dental_technician" ||
+		normalizedRole === "lab_technician" ||
+		normalizedRole === "technician" ||
+		normalizedRole === "ztl"
+	) {
+		return "dental_technician";
 	}
 	return "doctor";
 }

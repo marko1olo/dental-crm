@@ -11,7 +11,7 @@ import {
 	STORAGE_PREFIX,
 	getImplantBrandTitle,
 } from "./implantBridgeTypes";
-import { FALLBACK_IMPLANT_GENERIC_RUB, FALLBACK_IMPLANT_PRICES_RUB } from "../radiologyPriceFallback";
+import { getFallbackImplantGenericRub, getFallbackImplantPriceRub } from "../radiologyPriceFallback";
 import { resolveRadiologyPrice } from "../radiologyPriceSource";
 import { updateOdontogramToothToPlannedImplant } from "./implantDiarySoapBuilder";
 import { emitClinicEvent } from "../../../lib/clinicEventBus";
@@ -23,14 +23,15 @@ import { clientLogger } from "../../../services/logging/clientLogger";
  */
 export function buildImplantTreatmentPlanItem(params: CtImplantBridgeParams): TreatmentPlanItem {
 	const brandTitle = getImplantBrandTitle(params.implantSpec.brand);
-	// FALLBACK_UNTIL_PRICEBOOK: цена имплантации — из прайс-листа PG18 по A16.07.054.001,
-	// брендовый фолбэк — в radiologyPriceFallback.ts.
-	const priceRub =
-		params.customPriceRub ??
-		resolveRadiologyPrice(
-			"A16.07.054.001",
-			FALLBACK_IMPLANT_PRICES_RUB[params.implantSpec.brand] ?? FALLBACK_IMPLANT_GENERIC_RUB,
-		).priceRub;
+	const resolvedPrice =
+		params.customPriceRub !== undefined
+			? { priceRub: params.customPriceRub, fromPricelist: false }
+			: resolveRadiologyPrice(
+					"A16.07.054.001",
+					getFallbackImplantPriceRub(params.implantSpec.brand) ?? getFallbackImplantGenericRub(),
+				);
+	const priceRub = resolvedPrice.priceRub ?? 0;
+	const requiresManualPricing = params.customPriceRub === undefined && resolvedPrice.priceRub === null;
 	const diameterStr = params.implantSpec.diameterMm.toFixed(1);
 	const lengthStr = params.implantSpec.lengthMm.toFixed(1);
 
@@ -62,6 +63,9 @@ export function buildImplantTreatmentPlanItem(params: CtImplantBridgeParams): Tr
 		phase: 2,
 		stageKind: "stage_2_surgery",
 		isAuto: false,
+		fromCatalog: params.customPriceRub === undefined ? resolvedPrice.fromPricelist : false,
+		isDraft: requiresManualPricing,
+		requiresManualPricing,
 		materials: `Имплантат ${brandTitle} Ø${diameterStr} × ${lengthStr} мм`,
 		clinicalRationale,
 	};

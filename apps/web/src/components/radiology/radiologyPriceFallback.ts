@@ -6,28 +6,20 @@
  *
  * ИСТИНА — прайс-лист PostgreSQL 18 (GET /api/pricelist, см. components/catalog/pricelist/
  * pricelistCatalogStorage.ts, resolveRadiologyPrice в radiologyPriceSource.ts).
- * Значения ниже используются ТОЛЬКО пока в прайс-листе нет активной позиции
- * с соответствующим кодом 804н. Все деньги — целочисленные копейки через
- * rublesToKopecks из @dental/shared (ROT-030: бан *Rub float в новых правках).
- *
- * Компромисс зафиксирован в отчёте L1: гниль «цен с потолка» собрана здесь
- * вместо россыпи по 5+ файлам; при наполнении прайс-листа позиции удаляются
- * из этого модуля (или он целиком уходит в утиль).
+ * Значения ниже доступны СТРОГО в демо-режиме (`isDemoShowcaseMode()`); в боевом режиме
+ * без активной позиции прайс-листа функции возвращают `null`, не подставляя цены с потолка.
+ * Ключи марок (`ImplantBrandKey`) сохранены для совместимости паспортов и спецификаций.
+ * Все деньги — целочисленные копейки через rublesToKopecks из @dental/shared.
  */
 
 import { rublesToKopecks } from "@dental/shared";
+import { isDemoShowcaseMode } from "../../lib/demoMode";
 import type { ImplantBrandKey } from "./implantSafetyEngine";
 
-/** КЛКТ A06.07.013 — 3500 ₽ (SSOT: radiologyCatalog / pricelistCatalogPresets). */
-export const FALLBACK_CBCT_RUB = 3500;
+const DEMO_CBCT_RUB = 3500;
+const DEMO_RVG_RUB = 450;
 
-/** Прицельный снимок визиографа A06.07.012 (радиовизиография) — 450 ₽ (45000 коп, VisiographHotFolderToast). */
-export const FALLBACK_RVG_RUB = 450;
-
-/** Внутрикостная дентальная имплантация A16.07.054(.001) — цена хирургического этапа (услуга + имплантат).
- * Отличие от FALLBACK_IMPLANT_FIXTURE_PRICES_KOPECKS (напр. 48 000 ₽ vs 38 500 ₽ = 9 500 ₽ для straumann)
- * отражает стоимость хирургического этапа поверх одного имплантата. */
-export const FALLBACK_IMPLANT_PRICES_RUB: Record<ImplantBrandKey, number> = {
+const DEMO_IMPLANT_PRICES_RUB: Readonly<Record<ImplantBrandKey, number>> = {
 	straumann: 48000,
 	nobel_biocare: 45000,
 	osstem: 24000,
@@ -35,9 +27,7 @@ export const FALLBACK_IMPLANT_PRICES_RUB: Record<ImplantBrandKey, number> = {
 	mis: 22000,
 };
 
-/** FALLBACK_UNTIL_PRICEBOOK: базовая цена самого имплантата (без хирургического этапа,
- * единый источник для implantLibrary, implantSafetyEngine и implantClinicalGeometry). */
-export const FALLBACK_IMPLANT_FIXTURE_PRICES_KOPECKS: Record<ImplantBrandKey, number> = {
+const DEMO_IMPLANT_FIXTURE_PRICES_KOPECKS: Readonly<Record<ImplantBrandKey, number>> = {
 	straumann: 3850000,
 	nobel_biocare: 3950000,
 	osstem: 1850000,
@@ -45,33 +35,26 @@ export const FALLBACK_IMPLANT_FIXTURE_PRICES_KOPECKS: Record<ImplantBrandKey, nu
 	mis: 1950000,
 };
 
-/** Имплантация — нейтральный потолок, если бренд неизвестен (implantPlanBuilder). */
-export const FALLBACK_IMPLANT_GENERIC_RUB = 25000;
+const DEMO_IMPLANT_GENERIC_RUB = 25000;
+const DEMO_HEALING_ABUTMENT_STAGE_RUB = 5500;
 
-/** Формирователь десны (хирургический этап) A16.07.054.002 — 5500 ₽. */
-export const FALLBACK_HEALING_ABUTMENT_STAGE_RUB = 5500;
+const DEMO_SINUS_LIFT_OPEN_RUB = 32000;
+const DEMO_SINUS_LIFT_CLOSED_RUB = 18000;
+const DEMO_BONE_GRAFT_RUB = 18000;
+const DEMO_BONE_GRAFT_SMALL_RUB = 15000;
+const DEMO_GBR_RUB = 16000;
 
-/** Синус-лифтинг / костная пластика (implantFinanceBridge). */
-export const FALLBACK_SINUS_LIFT_OPEN_RUB = 32000;
-export const FALLBACK_SINUS_LIFT_CLOSED_RUB = 18000;
-export const FALLBACK_BONE_GRAFT_RUB = 18000;
-export const FALLBACK_BONE_GRAFT_SMALL_RUB = 15000;
-export const FALLBACK_GBR_RUB = 16000;
+const DEMO_ENDO_COFFERDAM_RUB = 800;
+const DEMO_ENDO_CANAL_PREP_MILD_RUB = 2500;
+const DEMO_ENDO_CANAL_PREP_MODERATE_RUB = 2800;
+const DEMO_ENDO_CANAL_PREP_SEVERE_RUB = 3200;
+const DEMO_ENDO_OBTURATION_MILD_RUB = 2200;
+const DEMO_ENDO_OBTURATION_SEVERE_RUB = 2600;
+const DEMO_ENDO_BUILDUP_RUB = 4500;
 
-/** Эндодонтия (endoClinicalIntegrationBridge, коды 804н в мосте). */
-export const FALLBACK_ENDO_COFFERDAM_RUB = 800;
-export const FALLBACK_ENDO_CANAL_PREP_MILD_RUB = 2500;
-export const FALLBACK_ENDO_CANAL_PREP_MODERATE_RUB = 2800;
-export const FALLBACK_ENDO_CANAL_PREP_SEVERE_RUB = 3200;
-export const FALLBACK_ENDO_OBTURATION_MILD_RUB = 2200;
-export const FALLBACK_ENDO_OBTURATION_SEVERE_RUB = 2600;
-export const FALLBACK_ENDO_BUILDUP_RUB = 4500;
+const DEMO_SURGICAL_GUIDE_LAB_RUB = 7500;
 
-/** ЗТЛ: хирургический навигационный шаблон по КЛКТ (cbctReportGenerator) — 7500 ₽. */
-export const FALLBACK_SURGICAL_GUIDE_LAB_RUB = 7500;
-
-/** Формирователи десны / абатменты по брендам (implantSafetyEngine). */
-export const FALLBACK_HEALING_ABUTMENT_PRICES_KOPECKS: Record<ImplantBrandKey, number> = {
+const DEMO_HEALING_ABUTMENT_PRICES_KOPECKS: Readonly<Record<ImplantBrandKey, number>> = {
 	straumann: 650000,
 	nobel_biocare: 650000,
 	osstem: 350000,
@@ -79,13 +62,95 @@ export const FALLBACK_HEALING_ABUTMENT_PRICES_KOPECKS: Record<ImplantBrandKey, n
 	mis: 350000,
 };
 
-export const FALLBACK_PROSTHETIC_ABUTMENT_PRICES_KOPECKS: Record<ImplantBrandKey, number> = {
+const DEMO_PROSTHETIC_ABUTMENT_PRICES_KOPECKS: Readonly<Record<ImplantBrandKey, number>> = {
 	straumann: 1250000,
 	nobel_biocare: 1200000,
 	osstem: 750000,
 	dentium: 750000,
 	mis: 700000,
 };
+
+function demoPriceOrNull(amount: number): number | null {
+	return isDemoShowcaseMode() ? amount : null;
+}
+
+export function getFallbackCbctRub(): number | null {
+	return demoPriceOrNull(DEMO_CBCT_RUB);
+}
+
+export function getFallbackRvgRub(): number | null {
+	return demoPriceOrNull(DEMO_RVG_RUB);
+}
+
+export function getFallbackImplantPriceRub(brand: ImplantBrandKey): number | null {
+	return demoPriceOrNull(DEMO_IMPLANT_PRICES_RUB[brand]);
+}
+
+export function getFallbackImplantFixturePriceKopecks(brand: ImplantBrandKey): number | null {
+	return demoPriceOrNull(DEMO_IMPLANT_FIXTURE_PRICES_KOPECKS[brand]);
+}
+
+export function getFallbackImplantGenericRub(): number | null {
+	return demoPriceOrNull(DEMO_IMPLANT_GENERIC_RUB);
+}
+
+export function getFallbackHealingAbutmentStageRub(): number | null {
+	return demoPriceOrNull(DEMO_HEALING_ABUTMENT_STAGE_RUB);
+}
+
+export function getFallbackSinusLiftOpenRub(): number | null {
+	return demoPriceOrNull(DEMO_SINUS_LIFT_OPEN_RUB);
+}
+
+export function getFallbackSinusLiftClosedRub(): number | null {
+	return demoPriceOrNull(DEMO_SINUS_LIFT_CLOSED_RUB);
+}
+
+export function getFallbackBoneGraftRub(): number | null {
+	return demoPriceOrNull(DEMO_BONE_GRAFT_RUB);
+}
+
+export function getFallbackBoneGraftSmallRub(): number | null {
+	return demoPriceOrNull(DEMO_BONE_GRAFT_SMALL_RUB);
+}
+
+export function getFallbackGbrRub(): number | null {
+	return demoPriceOrNull(DEMO_GBR_RUB);
+}
+
+export function getFallbackEndoCofferdamRub(): number | null {
+	return demoPriceOrNull(DEMO_ENDO_COFFERDAM_RUB);
+}
+
+export function getFallbackEndoCanalPrepRub(
+	riskTier: "mild" | "moderate" | "severe",
+): number | null {
+	if (riskTier === "severe") return demoPriceOrNull(DEMO_ENDO_CANAL_PREP_SEVERE_RUB);
+	if (riskTier === "moderate") return demoPriceOrNull(DEMO_ENDO_CANAL_PREP_MODERATE_RUB);
+	return demoPriceOrNull(DEMO_ENDO_CANAL_PREP_MILD_RUB);
+}
+
+export function getFallbackEndoObturationRub(riskTier: "mild" | "severe"): number | null {
+	return demoPriceOrNull(
+		riskTier === "severe" ? DEMO_ENDO_OBTURATION_SEVERE_RUB : DEMO_ENDO_OBTURATION_MILD_RUB,
+	);
+}
+
+export function getFallbackEndoBuildupRub(): number | null {
+	return demoPriceOrNull(DEMO_ENDO_BUILDUP_RUB);
+}
+
+export function getFallbackSurgicalGuideLabRub(): number | null {
+	return demoPriceOrNull(DEMO_SURGICAL_GUIDE_LAB_RUB);
+}
+
+export function getFallbackHealingAbutmentPriceKopecks(brand: ImplantBrandKey): number | null {
+	return demoPriceOrNull(DEMO_HEALING_ABUTMENT_PRICES_KOPECKS[brand]);
+}
+
+export function getFallbackProstheticAbutmentPriceKopecks(brand: ImplantBrandKey): number | null {
+	return demoPriceOrNull(DEMO_PROSTHETIC_ABUTMENT_PRICES_KOPECKS[brand]);
+}
 
 /** Целочисленные копейки из рублей (ROT-030: без float-умножений). */
 export function fallbackRubToKopecks(rub: number): number {

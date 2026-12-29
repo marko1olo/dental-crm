@@ -126,6 +126,78 @@ const ROLE_SLIDE_DECKS: Readonly<Record<CanonicalOnboardingRoleKey, readonly Wel
 		}),
 		slideFromArticle("quick_start"),
 	],
+	accountant: [
+		slideFromArticle("cashbox", {
+			title: "Кассовые смены и сверка оплат",
+			summary: "Проверяйте смены по наличным, карте, СБП и депозиту, а также расхождения на конец дня.",
+		}),
+		slideFromArticle("cashbox", {
+			id: "slide_accountant_refunds",
+			title: "Возвраты и налоговый вычет 13%",
+			summary: "Возврат на карту не задевает наличные в ящике, а суммы для справки подтягиваются из оплаченных счетов.",
+		}),
+		slideFromArticle("analytics_payroll", {
+			title: "Выручка, возвраты и отчёты за период",
+			summary: "Сверяйте показатели клиники и выгружайте таблицы для учёта без ручной перебивки сумм.",
+		}),
+		slideFromArticle("analytics_payroll", {
+			id: "slide_accountant_payroll",
+			title: "Зарплатная ведомость врачей",
+			summary: "Учитываются ставки, вычеты лаборатории, авансы и перенос остатка по каждому врачу.",
+		}),
+		slideFromArticle("warehouse_sanpin", {
+			title: "Накладные и остатки материалов",
+			summary: "Сверяйте приходы, списания по техкартам и акты расхождений перед закрытием месяца.",
+		}),
+	],
+	marketer: [
+		slideFromArticle("schedule", {
+			title: "Входящие обращения и запись",
+			summary: "Следите, сколько заявок с сайта, звонков и мессенджеров доходит до реальной записи в расписание.",
+		}),
+		slideFromArticle("quick_start", {
+			title: "Быстрый переход к воронкам и кампаниям",
+			summary: "Переключайтесь между обращениями, акциями и перепиской из меню роли или через поиск Ctrl+K.",
+		}),
+		slideFromArticle("quick_start", {
+			id: "slide_marketer_recalls",
+			title: "Повторные приглашения и отзывы",
+			summary: "Приглашайте пациентов на профилактический осмотр и собирайте отзывы при активном согласии.",
+		}),
+		slideFromArticle("analytics_payroll", {
+			title: "Аналитика каналов привлечения",
+			summary: "Сравнивайте доходимость и возвратность пациентов по каждому рекламному источнику.",
+		}),
+		slideFromArticle("ai_copilot", {
+			title: "Помощник для быстрых сводок",
+			summary: "Запрашивайте разбор обращений и каналов текстом или голосом прямо из текущего раздела.",
+		}),
+	],
+	dental_technician: [
+		slideFromArticle("dental_lab", {
+			title: "Входящие наряды от врачей",
+			summary: "Смотрите номера зубов, конструкцию, материал, оттенок по шкале VITA и срок примерки в одной карточке.",
+		}),
+		slideFromArticle("dental_lab", {
+			id: "slide_lab_stages",
+			title: "Смена этапов изготовления",
+			summary: "Переводите заказ по этапам от моделирования до примерки — клиника видит статус сразу.",
+		}),
+		slideFromArticle("dental_lab", {
+			id: "slide_lab_files",
+			title: "Фотографии и 3D-сканы к заказу",
+			summary: "Прикрепляйте фото готовой работы и файлы сканирования до отправки в клинику.",
+		}),
+		slideFromArticle("dental_lab", {
+			id: "slide_lab_rework",
+			title: "Комментарии и коррекции",
+			summary: "Вся переписка по оттенку и посадке хранится внутри наряда и не теряется в мессенджерах.",
+		}),
+		slideFromArticle("quick_start", {
+			title: "Сдача работы и быстрый поиск",
+			summary: "Отмечайте готовность работы для администратора и находите нужный наряд через Ctrl+K.",
+		}),
+	],
 	owner: [
 		slideFromArticle("quick_start"),
 		slideFromArticle("analytics_payroll"),

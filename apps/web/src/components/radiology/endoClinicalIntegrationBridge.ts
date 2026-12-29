@@ -47,13 +47,10 @@ import {
 	stripBase64DataImageUrl,
 } from "./mpr/exports/cbctAttachmentMemoryStore";
 import {
-	FALLBACK_ENDO_BUILDUP_RUB,
-	FALLBACK_ENDO_CANAL_PREP_MILD_RUB,
-	FALLBACK_ENDO_CANAL_PREP_MODERATE_RUB,
-	FALLBACK_ENDO_CANAL_PREP_SEVERE_RUB,
-	FALLBACK_ENDO_COFFERDAM_RUB,
-	FALLBACK_ENDO_OBTURATION_MILD_RUB,
-	FALLBACK_ENDO_OBTURATION_SEVERE_RUB,
+	getFallbackEndoBuildupRub,
+	getFallbackEndoCanalPrepRub,
+	getFallbackEndoCofferdamRub,
+	getFallbackEndoObturationRub,
 } from "./radiologyPriceFallback";
 import { resolveRadiologyPrice, rubPriceToKopecks } from "./radiologyPriceSource";
 
@@ -73,7 +70,7 @@ export interface EndoClinicalExportParams {
 export interface EndoTreatmentPlanSuite {
 	readonly toothNumber: number;
 	readonly items: TreatmentPlanItem[];
-	readonly totalPriceRub: number;
+	readonly totalPriceRub: number | null;
 	readonly clinicalRationale: string;
 }
 
@@ -174,6 +171,7 @@ export function buildEndoTreatmentPlanSuite(
 	const items: TreatmentPlanItem[] = [];
 
 	// Item 1: A16.07.051 — Изоляция рабочего поля коффердамом
+	const cofferdamPrice = resolveRadiologyPrice("A16.07.051", getFallbackEndoCofferdamRub());
 	items.push({
 		id: `plan-endo-coff-${toothFdi}-${timestamp}-0`,
 		toothNumber: toothFdi,
@@ -181,26 +179,26 @@ export function buildEndoTreatmentPlanSuite(
 		code804n: "A16.07.051",
 		name: `Наложение коффердама (раббердама) при лечении зуба #${toothFdi}`,
 		category: "Терапия",
-		// FALLBACK_UNTIL_PRICEBOOK: цена коффердама — из прайс-листа PG18 по A16.07.051,
-		// фолбэк 800 ₽ — в radiologyPriceFallback.ts.
-		priceRub: resolveRadiologyPrice("A16.07.051", FALLBACK_ENDO_COFFERDAM_RUB).priceRub,
-		unitPriceRub: resolveRadiologyPrice("A16.07.051", FALLBACK_ENDO_COFFERDAM_RUB).priceRub,
+		priceRub: cofferdamPrice.priceRub ?? 0,
+		unitPriceRub: cofferdamPrice.priceRub ?? 0,
 		discountRub: 0,
 		quantity: 1,
 		phase: 1,
 		stageKind: "stage_1_therapy",
 		isAuto: false,
+		fromCatalog: cofferdamPrice.fromPricelist,
+		isDraft: cofferdamPrice.priceRub === null,
+		requiresManualPricing: cofferdamPrice.priceRub === null,
 		materials: "Латексный платок и кламп для изоляции рабочего поля",
 		clinicalRationale: `Герметичная изоляция зуба #${toothFdi} от ротовой жидкости и антисептическая защита`,
 	});
 
 	// Item 2: A16.07.030.001 — Инструментальная и медикаментозная обработка корневого канала
-	// FALLBACK_UNTIL_PRICEBOOK: тариф подготовки канала — из прайс-листа PG18 по A16.07.030.001,
-	// фолбэк по степени риска — в radiologyPriceFallback.ts.
-	const prepPricePerCanal = resolveRadiologyPrice(
+	const prepPrice = resolveRadiologyPrice(
 		"A16.07.030.001",
-		isSevere ? FALLBACK_ENDO_CANAL_PREP_SEVERE_RUB : isModerate ? FALLBACK_ENDO_CANAL_PREP_MODERATE_RUB : FALLBACK_ENDO_CANAL_PREP_MILD_RUB,
-	).priceRub;
+		getFallbackEndoCanalPrepRub(isSevere ? "severe" : isModerate ? "moderate" : "mild"),
+	);
+	const prepPricePerCanal = prepPrice.priceRub;
 	items.push({
 		id: `plan-endo-prep-${toothFdi}-${timestamp}-1`,
 		toothNumber: toothFdi,
@@ -208,24 +206,26 @@ export function buildEndoTreatmentPlanSuite(
 		code804n: "A16.07.030.001",
 		name: `Инструментальная и медикаментозная обработка корневого канала (${canalCount} к., зуб #${toothFdi})`,
 		category: "Терапия",
-		priceRub: prepPricePerCanal * canalCount,
-		unitPriceRub: prepPricePerCanal,
+		priceRub: prepPricePerCanal !== null ? prepPricePerCanal * canalCount : 0,
+		unitPriceRub: prepPricePerCanal ?? 0,
 		discountRub: 0,
 		quantity: canalCount,
 		phase: 1,
 		stageKind: "stage_1_therapy",
 		isAuto: false,
+		fromCatalog: prepPrice.fromPricelist,
+		isDraft: prepPricePerCanal === null,
+		requiresManualPricing: prepPricePerCanal === null,
 		materials: `${fileBrand}, 3% NaOCl, 17% EDTA, УЗ-активация`,
 		clinicalRationale,
 	});
 
 	// Item 3: A16.07.008.002 — Пломбирование корневого канала зуба
-	// FALLBACK_UNTIL_PRICEBOOK: тариф обтурации — из прайс-листа PG18 по A16.07.008.002,
-	// фолбэк по степени риска — в radiologyPriceFallback.ts.
-	const obtPricePerCanal = resolveRadiologyPrice(
+	const obtPrice = resolveRadiologyPrice(
 		"A16.07.008.002",
-		isSevere ? FALLBACK_ENDO_OBTURATION_SEVERE_RUB : FALLBACK_ENDO_OBTURATION_MILD_RUB,
-	).priceRub;
+		getFallbackEndoObturationRub(isSevere ? "severe" : "mild"),
+	);
+	const obtPricePerCanal = obtPrice.priceRub;
 	items.push({
 		id: `plan-endo-obt-${toothFdi}-${timestamp}-2`,
 		toothNumber: toothFdi,
@@ -233,18 +233,22 @@ export function buildEndoTreatmentPlanSuite(
 		code804n: "A16.07.008.002",
 		name: `Пломбирование корневого канала зуба гуттаперчей с силером (${canalCount} к., зуб #${toothFdi})`,
 		category: "Терапия",
-		priceRub: obtPricePerCanal * canalCount,
-		unitPriceRub: obtPricePerCanal,
+		priceRub: obtPricePerCanal !== null ? obtPricePerCanal * canalCount : 0,
+		unitPriceRub: obtPricePerCanal ?? 0,
 		discountRub: 0,
 		quantity: canalCount,
 		phase: 1,
 		stageKind: "stage_1_therapy",
 		isAuto: false,
+		fromCatalog: obtPrice.fromPricelist,
+		isDraft: obtPricePerCanal === null,
+		requiresManualPricing: obtPricePerCanal === null,
 		materials: `Гуттаперчевые штифты, ${isSevere ? "биокерамический силер" : "эпоксидный силер"}`,
 		clinicalRationale: `Трехмерная герметичная обтурация ${canalCount} каналов до физиологического апекса по Кюттлеру`,
 	});
 
 	// Item 4: A16.07.002.001 — Восстановление зуба пломбой (билдинг-ап полости доступа)
+	const buildupPrice = resolveRadiologyPrice("A16.07.002.001", getFallbackEndoBuildupRub());
 	items.push({
 		id: `plan-endo-buildup-${toothFdi}-${timestamp}-3`,
 		toothNumber: toothFdi,
@@ -252,22 +256,25 @@ export function buildEndoTreatmentPlanSuite(
 		code804n: "A16.07.002.001",
 		name: `Восстановление зуба пломбой (билдинг-ап полости доступа композитом, зуб #${toothFdi})`,
 		category: "Терапия",
-		// FALLBACK_UNTIL_PRICEBOOK: цена билдинг-апа — из прайс-листа PG18 по A16.07.002.001,
-		// фолбэк 4500 ₽ — в radiologyPriceFallback.ts.
-		priceRub: resolveRadiologyPrice("A16.07.002.001", FALLBACK_ENDO_BUILDUP_RUB).priceRub,
-		unitPriceRub: resolveRadiologyPrice("A16.07.002.001", FALLBACK_ENDO_BUILDUP_RUB).priceRub,
+		priceRub: buildupPrice.priceRub ?? 0,
+		unitPriceRub: buildupPrice.priceRub ?? 0,
 		discountRub: 0,
 		quantity: 1,
 		phase: 1,
 		stageKind: "stage_1_therapy",
 		isAuto: false,
+		fromCatalog: buildupPrice.fromPricelist,
+		isDraft: buildupPrice.priceRub === null,
+		requiresManualPricing: buildupPrice.priceRub === null,
 		materials: "Светоотверждаемый нанокомпозит, универсальная адгезивная система",
 		clinicalRationale: `Восстановление коронковой герметичности зуба #${toothFdi} после эндодонтического доступа`,
 	});
 
+	const hasUnpricedItems = items.some((it) => it.requiresManualPricing);
 	// ROT-030: итог считается в целых копейках через money.ts, рубли — производные без потери копеек.
-	const totalPriceKopecks = BigInt(items.reduce((acc, it) => acc + rubPriceToKopecks(it.priceRub), 0));
-	const totalPriceRub = kopecksToRubles(totalPriceKopecks);
+	const totalPriceRub = hasUnpricedItems
+		? null
+		: kopecksToRubles(BigInt(items.reduce((acc, it) => acc + rubPriceToKopecks(it.priceRub), 0)));
 
 	return {
 		toothNumber: toothFdi,
@@ -721,9 +728,10 @@ export function exportEndoToTreatmentPlan(
 		onApplyCallback(suite.items[0]);
 	}
 
-	const totalRub = suite.totalPriceRub.toLocaleString("ru-RU");
 	showToast(
-		`Эндодонтический этап (зуб #${params.toothFdi}: ${suite.items.length} поз., ${totalRub} ₽) со срезом КЛКТ добавлен в план лечения!`,
+		suite.totalPriceRub !== null
+			? `Эндодонтический этап (зуб #${params.toothFdi}: ${suite.items.length} поз., ${suite.totalPriceRub.toLocaleString("ru-RU")} ₽) со срезом КЛКТ добавлен в план лечения!`
+			: `Эндодонтический этап (зуб #${params.toothFdi}: ${suite.items.length} поз.) со срезом КЛКТ добавлен в план лечения — цены из прейскуранта не заданы`,
 		"success",
 		5000,
 	);

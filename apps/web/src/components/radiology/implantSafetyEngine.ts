@@ -29,11 +29,13 @@ export * from './implant/canonicalCatalog/index.js';
 export * from './implantCorticalAndSleeveEngine.js';
 
 import { kopecksToRubles } from '@dental/shared';
+import { isDemoShowcaseMode } from '../../lib/demoMode';
 import {
-	FALLBACK_HEALING_ABUTMENT_PRICES_KOPECKS,
-	FALLBACK_IMPLANT_FIXTURE_PRICES_KOPECKS,
-	FALLBACK_PROSTHETIC_ABUTMENT_PRICES_KOPECKS,
+	getFallbackHealingAbutmentPriceKopecks,
+	getFallbackImplantFixturePriceKopecks,
+	getFallbackProstheticAbutmentPriceKopecks,
 } from './radiologyPriceFallback';
+import { resolveRadiologyPrice } from './radiologyPriceSource';
 import { IMPLANT_BRANDS as NEUTRAL_IMPLANT_SYSTEM_LABELS } from './mpr/workspaces/modules/implant/implantWorkspaceTypes';
 import type { Point3D, CbctVoxelVolume } from './cbctMprMath.js';
 import {
@@ -138,18 +140,19 @@ const CORE_FIXTURE_PRICE_DELTAS: Readonly<Record<string, number>> = {
 export const STANDARD_IMPLANT_CATALOG: readonly VirtualImplantSpec[] = RAW_STANDARD_IMPLANT_CATALOG.map((item) => {
 	const neutralBrandName = NEUTRAL_SYSTEM_LABEL_MAP.get(item.brand);
 	const neutralLineName = NEUTRAL_LINE_NAME_MAP[item.lineName] ?? item.lineName;
-	const hasCorePrice = Object.hasOwn(FALLBACK_IMPLANT_FIXTURE_PRICES_KOPECKS, item.brand);
-	if (neutralBrandName === undefined && neutralLineName === item.lineName && !hasCorePrice) {
-		return item;
-	}
-	const priceKopecks = hasCorePrice
-		? FALLBACK_IMPLANT_FIXTURE_PRICES_KOPECKS[item.brand] + (CORE_FIXTURE_PRICE_DELTAS[item.id] ?? 0)
-		: item.priceKopecks;
+	const lineDelta = CORE_FIXTURE_PRICE_DELTAS[item.id] ?? 0;
+	const fallbackNonCorePrice = item.priceKopecks;
 	return {
 		...item,
 		brandName: neutralBrandName ?? item.brandName,
 		lineName: neutralLineName,
-		priceKopecks,
+		get priceKopecks(): number | null {
+			const corePrice = getFallbackImplantFixturePriceKopecks(item.brand);
+			if (corePrice !== null) {
+				return corePrice + lineDelta;
+			}
+			return isDemoShowcaseMode() ? fallbackNonCorePrice : null;
+		},
 	};
 });
 
@@ -500,8 +503,8 @@ export interface HealingAbutmentSpec {
 	readonly code804n: string;
 	readonly diameterMm: number;
 	readonly heightMm: number;
-	readonly priceKopecks: number;
-	readonly priceRub: number;
+	readonly priceKopecks: number | null;
+	readonly priceRub: number | null;
 }
 
 export interface AbutmentSpec {
@@ -510,112 +513,168 @@ export interface AbutmentSpec {
 	readonly nameRu: string;
 	readonly code804n: string;
 	readonly materialRu: string;
-	readonly priceKopecks: number;
-	readonly priceRub: number;
+	readonly priceKopecks: number | null;
+	readonly priceRub: number | null;
+}
+
+function getHealingAbutmentPriceKopecks(brand: ImplantBrandKey): number | null {
+	const fromBook = resolveRadiologyPrice("A16.07.054.005", null).priceKopecks;
+	return fromBook ?? getFallbackHealingAbutmentPriceKopecks(brand);
+}
+
+function getHealingAbutmentPriceRub(brand: ImplantBrandKey): number | null {
+	const kop = getHealingAbutmentPriceKopecks(brand);
+	return kop !== null ? kopecksToRubles(kop) : null;
+}
+
+function getProstheticAbutmentPriceKopecks(brand: ImplantBrandKey): number | null {
+	const fromBook = resolveRadiologyPrice("A16.07.054.006", null).priceKopecks;
+	return fromBook ?? getFallbackProstheticAbutmentPriceKopecks(brand);
+}
+
+function getProstheticAbutmentPriceRub(brand: ImplantBrandKey): number | null {
+	const kop = getProstheticAbutmentPriceKopecks(brand);
+	return kop !== null ? kopecksToRubles(kop) : null;
 }
 
 export const STANDARD_HEALING_ABUTMENTS: Record<ImplantBrandKey, HealingAbutmentSpec> = {
-	// FALLBACK_UNTIL_PRICEBOOK: цены (priceKopecks/priceRub) — из radiologyPriceFallback.ts,
-	// до появления позиций A16.07.054.005 в прайс-листе PG18.
 	straumann: {
-		id: "ha-straumann-blx",
+		id: "ha-conus-s1",
 		brand: "straumann",
 		nameRu: "Формирователь десны (система Конус S1)",
 		code804n: "A16.07.054.005",
 		diameterMm: 4.5,
 		heightMm: 4.0,
-		priceKopecks: FALLBACK_HEALING_ABUTMENT_PRICES_KOPECKS.straumann,
-		priceRub: kopecksToRubles(FALLBACK_HEALING_ABUTMENT_PRICES_KOPECKS.straumann),
+		get priceKopecks(): number | null {
+			return getHealingAbutmentPriceKopecks(this.brand);
+		},
+		get priceRub(): number | null {
+			return getHealingAbutmentPriceRub(this.brand);
+		},
 	},
 	nobel_biocare: {
-		id: "ha-nobel-active",
+		id: "ha-active-n2",
 		brand: "nobel_biocare",
 		nameRu: "Формирователь десны (система Актив N2)",
 		code804n: "A16.07.054.005",
 		diameterMm: 4.3,
 		heightMm: 4.0,
-		priceKopecks: FALLBACK_HEALING_ABUTMENT_PRICES_KOPECKS.nobel_biocare,
-		priceRub: kopecksToRubles(FALLBACK_HEALING_ABUTMENT_PRICES_KOPECKS.nobel_biocare),
+		get priceKopecks(): number | null {
+			return getHealingAbutmentPriceKopecks(this.brand);
+		},
+		get priceRub(): number | null {
+			return getHealingAbutmentPriceRub(this.brand);
+		},
 	},
 	osstem: {
-		id: "ha-osstem-ts3",
+		id: "ha-universal",
 		brand: "osstem",
 		nameRu: "Формирователь десны (система Универсальный)",
 		code804n: "A16.07.054.005",
 		diameterMm: 4.5,
 		heightMm: 4.0,
-		priceKopecks: FALLBACK_HEALING_ABUTMENT_PRICES_KOPECKS.osstem,
-		priceRub: kopecksToRubles(FALLBACK_HEALING_ABUTMENT_PRICES_KOPECKS.osstem),
+		get priceKopecks(): number | null {
+			return getHealingAbutmentPriceKopecks(this.brand);
+		},
+		get priceRub(): number | null {
+			return getHealingAbutmentPriceRub(this.brand);
+		},
 	},
 	dentium: {
-		id: "ha-dentium-superline",
+		id: "ha-classic-d4",
 		brand: "dentium",
 		nameRu: "Формирователь десны (система Классик D4)",
 		code804n: "A16.07.054.005",
 		diameterMm: 4.5,
 		heightMm: 4.0,
-		priceKopecks: FALLBACK_HEALING_ABUTMENT_PRICES_KOPECKS.dentium,
-		priceRub: kopecksToRubles(FALLBACK_HEALING_ABUTMENT_PRICES_KOPECKS.dentium),
+		get priceKopecks(): number | null {
+			return getHealingAbutmentPriceKopecks(this.brand);
+		},
+		get priceRub(): number | null {
+			return getHealingAbutmentPriceRub(this.brand);
+		},
 	},
 	mis: {
-		id: "ha-mis-seven",
+		id: "ha-hex-m5",
 		brand: "mis",
 		nameRu: "Формирователь десны (система Гекс M5)",
 		code804n: "A16.07.054.005",
 		diameterMm: 4.5,
 		heightMm: 4.0,
-		priceKopecks: FALLBACK_HEALING_ABUTMENT_PRICES_KOPECKS.mis,
-		priceRub: kopecksToRubles(FALLBACK_HEALING_ABUTMENT_PRICES_KOPECKS.mis),
+		get priceKopecks(): number | null {
+			return getHealingAbutmentPriceKopecks(this.brand);
+		},
+		get priceRub(): number | null {
+			return getHealingAbutmentPriceRub(this.brand);
+		},
 	},
 };
 
 export const STANDARD_PROSTHETIC_ABUTMENTS: Record<ImplantBrandKey, AbutmentSpec> = {
-	// FALLBACK_UNTIL_PRICEBOOK: цены (priceKopecks/priceRub) — из radiologyPriceFallback.ts,
-	// до появления позиций A16.07.054.006 в прайс-листе PG18.
 	straumann: {
-		id: "ab-straumann-tibase",
+		id: "ab-conus-s1-tibase",
 		brand: "straumann",
 		nameRu: "Индивидуальный титановый абатмент (система Конус S1)",
 		code804n: "A16.07.054.006",
 		materialRu: "Титановый сплав Grade 5 (Ti-Zr)",
-		priceKopecks: FALLBACK_PROSTHETIC_ABUTMENT_PRICES_KOPECKS.straumann,
-		priceRub: kopecksToRubles(FALLBACK_PROSTHETIC_ABUTMENT_PRICES_KOPECKS.straumann),
+		get priceKopecks(): number | null {
+			return getProstheticAbutmentPriceKopecks(this.brand);
+		},
+		get priceRub(): number | null {
+			return getProstheticAbutmentPriceRub(this.brand);
+		},
 	},
 	nobel_biocare: {
-		id: "ab-nobel-procera",
+		id: "ab-active-n2-custom",
 		brand: "nobel_biocare",
 		nameRu: "Индивидуальный титановый абатмент (система Актив N2)",
 		code804n: "A16.07.054.006",
 		materialRu: "Титановый сплав Grade 5 ELI",
-		priceKopecks: FALLBACK_PROSTHETIC_ABUTMENT_PRICES_KOPECKS.nobel_biocare,
-		priceRub: kopecksToRubles(FALLBACK_PROSTHETIC_ABUTMENT_PRICES_KOPECKS.nobel_biocare),
+		get priceKopecks(): number | null {
+			return getProstheticAbutmentPriceKopecks(this.brand);
+		},
+		get priceRub(): number | null {
+			return getProstheticAbutmentPriceRub(this.brand);
+		},
 	},
 	osstem: {
-		id: "ab-osstem-custom",
+		id: "ab-universal-custom",
 		brand: "osstem",
 		nameRu: "Индивидуальный титановый абатмент (система Универсальный)",
 		code804n: "A16.07.054.006",
 		materialRu: "Медицинский титан Grade 4/5",
-		priceKopecks: FALLBACK_PROSTHETIC_ABUTMENT_PRICES_KOPECKS.osstem,
-		priceRub: kopecksToRubles(FALLBACK_PROSTHETIC_ABUTMENT_PRICES_KOPECKS.osstem),
+		get priceKopecks(): number | null {
+			return getProstheticAbutmentPriceKopecks(this.brand);
+		},
+		get priceRub(): number | null {
+			return getProstheticAbutmentPriceRub(this.brand);
+		},
 	},
 	dentium: {
-		id: "ab-dentium-custom",
+		id: "ab-classic-d4-custom",
 		brand: "dentium",
 		nameRu: "Индивидуальный титановый абатмент (система Классик D4)",
 		code804n: "A16.07.054.006",
 		materialRu: "Медицинский титан Ti-6Al-4V",
-		priceKopecks: FALLBACK_PROSTHETIC_ABUTMENT_PRICES_KOPECKS.dentium,
-		priceRub: kopecksToRubles(FALLBACK_PROSTHETIC_ABUTMENT_PRICES_KOPECKS.dentium),
+		get priceKopecks(): number | null {
+			return getProstheticAbutmentPriceKopecks(this.brand);
+		},
+		get priceRub(): number | null {
+			return getProstheticAbutmentPriceRub(this.brand);
+		},
 	},
 	mis: {
-		id: "ab-mis-connect",
+		id: "ab-hex-m5-connect",
 		brand: "mis",
 		nameRu: "Индивидуальный титановый абатмент (система Гекс M5)",
 		code804n: "A16.07.054.006",
 		materialRu: "Медицинский титан Grade 5",
-		priceKopecks: FALLBACK_PROSTHETIC_ABUTMENT_PRICES_KOPECKS.mis,
-		priceRub: kopecksToRubles(FALLBACK_PROSTHETIC_ABUTMENT_PRICES_KOPECKS.mis),
+		get priceKopecks(): number | null {
+			return getProstheticAbutmentPriceKopecks(this.brand);
+		},
+		get priceRub(): number | null {
+			return getProstheticAbutmentPriceRub(this.brand);
+		},
 	},
 };
 
@@ -623,8 +682,9 @@ export interface ImplantProstheticSuiteItem {
 	readonly code804n: string;
 	readonly name: string;
 	readonly category: string;
-	readonly priceRub: number;
-	readonly priceKopecks: number;
+	readonly priceRub: number | null;
+	readonly priceKopecks: number | null;
+	readonly fromCatalog?: boolean | undefined;
 	readonly stageKind: string;
 	readonly phase: number;
 	readonly materials: string;
@@ -636,11 +696,11 @@ export interface ImplantProstheticSuiteResult {
 	readonly implantSpec: VirtualImplantSpec;
 	readonly healingAbutment: HealingAbutmentSpec;
 	readonly abutment: AbutmentSpec;
-	readonly implantPriceKopecks: number;
-	readonly healingAbutmentPriceKopecks: number;
-	readonly abutmentPriceKopecks: number;
-	readonly totalPriceKopecks: number;
-	readonly totalPriceRub: number;
+	readonly implantPriceKopecks: number | null;
+	readonly healingAbutmentPriceKopecks: number | null;
+	readonly abutmentPriceKopecks: number | null;
+	readonly totalPriceKopecks: number | null;
+	readonly totalPriceRub: number | null;
 	readonly suiteItems: readonly ImplantProstheticSuiteItem[];
 }
 
@@ -655,11 +715,22 @@ export function buildImplantProstheticSuite(
 	const abutment: AbutmentSpec =
 		STANDARD_PROSTHETIC_ABUTMENTS[brand] ?? STANDARD_PROSTHETIC_ABUTMENTS.osstem;
 
-	const implantPriceKopecks = implantSpec.priceKopecks;
-	const healingAbutmentPriceKopecks = healingAbutment.priceKopecks;
-	const abutmentPriceKopecks = abutment.priceKopecks;
-	const totalPriceKopecks = implantPriceKopecks + healingAbutmentPriceKopecks + abutmentPriceKopecks;
-	const totalPriceRub = Math.round(kopecksToRubles(totalPriceKopecks));
+	const implantBook = resolveRadiologyPrice("A16.07.054", null);
+	const healingBook = resolveRadiologyPrice(healingAbutment.code804n, null);
+	const abutmentBook = resolveRadiologyPrice(abutment.code804n, null);
+
+	const implantPriceKopecks = implantSpec.priceKopecks ?? implantBook.priceKopecks;
+	const healingAbutmentPriceKopecks = healingBook.priceKopecks ?? healingAbutment.priceKopecks;
+	const abutmentPriceKopecks = abutmentBook.priceKopecks ?? abutment.priceKopecks;
+
+	const totalPriceKopecks =
+		implantPriceKopecks !== null &&
+		healingAbutmentPriceKopecks !== null &&
+		abutmentPriceKopecks !== null
+			? implantPriceKopecks + healingAbutmentPriceKopecks + abutmentPriceKopecks
+			: null;
+	const totalPriceRub =
+		totalPriceKopecks !== null ? Math.round(kopecksToRubles(totalPriceKopecks)) : null;
 
 	const diameterStr = implantSpec.diameterMm.toFixed(1);
 	const lengthStr = implantSpec.lengthMm.toFixed(1);
@@ -669,8 +740,9 @@ export function buildImplantProstheticSuite(
 			code804n: "A16.07.054",
 			name: `Внутрикостная дентальная имплантация: ${implantSpec.brandName} ${implantSpec.lineName} (Ø${diameterStr} × ${lengthStr} мм)`,
 			category: "Хирургия",
-			priceRub: Math.round(kopecksToRubles(implantPriceKopecks)),
+			priceRub: implantPriceKopecks !== null ? Math.round(kopecksToRubles(implantPriceKopecks)) : null,
 			priceKopecks: implantPriceKopecks,
+			fromCatalog: implantSpec.priceKopecks === null && implantBook.fromPricelist,
 			stageKind: "stage_2_surgery",
 			phase: 2,
 			materials: `Имплантат ${implantSpec.brandName} ${implantSpec.lineName} Ø${diameterStr} × ${lengthStr} мм (арт. ${implantSpec.articleNumber || "—"})`,
@@ -680,8 +752,9 @@ export function buildImplantProstheticSuite(
 			code804n: healingAbutment.code804n,
 			name: `Установка формирователя десны: ${healingAbutment.nameRu}`,
 			category: "Хирургия",
-			priceRub: healingAbutment.priceRub,
+			priceRub: healingAbutmentPriceKopecks !== null ? Math.round(kopecksToRubles(healingAbutmentPriceKopecks)) : null,
 			priceKopecks: healingAbutmentPriceKopecks,
+			fromCatalog: healingBook.fromPricelist,
 			stageKind: "stage_2_surgery",
 			phase: 2,
 			materials: `Титановый формирователь десны Ø${healingAbutment.diameterMm} × H${healingAbutment.heightMm} мм`,
@@ -691,8 +764,9 @@ export function buildImplantProstheticSuite(
 			code804n: abutment.code804n,
 			name: `Установка индивидуального абатмента: ${abutment.nameRu}`,
 			category: "Ортопедия",
-			priceRub: abutment.priceRub,
+			priceRub: abutmentPriceKopecks !== null ? Math.round(kopecksToRubles(abutmentPriceKopecks)) : null,
 			priceKopecks: abutmentPriceKopecks,
+			fromCatalog: abutmentBook.fromPricelist,
 			stageKind: "stage_3_ortho",
 			phase: 3,
 			materials: `${abutment.materialRu} (${implantSpec.brandName})`,

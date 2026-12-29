@@ -17,9 +17,7 @@ import type { HUZoneSampling, MischClassificationResult } from "../boneDensityMi
 import type { RadiologyStudy } from "../types";
 import type { CbctReportGalleryShot } from "../cbctExportEngine";
 import { resolveRadiologyPrice } from "../radiologyPriceSource";
-import { FALLBACK_CBCT_RUB } from "../radiologyPriceFallback";
-
-const CBCT_PRICE = resolveRadiologyPrice("A06.07.013", FALLBACK_CBCT_RUB);
+import { getFallbackCbctRub } from "../radiologyPriceFallback";
 
 export type {
 	ImplantBrandKey,
@@ -109,12 +107,13 @@ export interface SurgicalFinanceExportResult {
 	readonly services: ReadonlyArray<{
 		code: string;
 		title: string;
-		priceRub: number;
-		priceKopecks?: number;
-		amountKopecks?: bigint;
+		priceRub: number | null;
+		priceKopecks?: number | null;
+		amountKopecks?: bigint | null;
 	}>;
-	readonly totalRub: number;
-	readonly totalKopecks?: bigint;
+	readonly totalRub: number | null;
+	readonly totalKopecks?: bigint | null;
+	readonly hasUnpricedServices?: boolean;
 }
 
 export const BRAND_LABELS: Record<ImplantBrandKey, string> = {
@@ -139,10 +138,13 @@ export const STATUTORY_CBCT_804N = {
 	statutoryTitle804n: "Компьютерная томография челюстно-лицевой области",
 	commercialTitle: "3D Компьютерная томография (КЛКТ) челюстно-лицевой области (обе челюсти)",
 	category: "radiology",
-	// FALLBACK_UNTIL_PRICEBOOK: цена разрешается через прайс-лист PG18 по коду 804н,
-	// фолбэк 3800 ₽ — в radiologyPriceFallback.ts.
-	basePriceRub: CBCT_PRICE.priceRub,
-	basePriceKopecks: CBCT_PRICE.priceKopecks,
+	// Цена разрешается динамически из прайс-листа PG18; демо-фолбэк — только в isDemoShowcaseMode().
+	get basePriceRub(): number | null {
+		return resolveRadiologyPrice("A06.07.013", getFallbackCbctRub()).priceRub;
+	},
+	get basePriceKopecks(): number | null {
+		return resolveRadiologyPrice("A06.07.013", getFallbackCbctRub()).priceKopecks;
+	},
 	stageKind: "stage_1_therapy" as const,
 	vatRate: 0 as const,
 	vatExemptionArticle: "пп. 2 п. 2 ст. 149 НК РФ",

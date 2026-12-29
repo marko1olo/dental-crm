@@ -9,7 +9,8 @@
  */
 
 import assert from "node:assert/strict";
-import { beforeEach, describe, it } from "node:test";
+import { afterEach, beforeEach, describe, it } from "node:test";
+import { setRuntimeDemoMode } from "../../../lib/demoMode";
 import {
 	STATUTORY_CBCT_804N,
 	addCbctServiceToVisitFinanceAct,
@@ -26,7 +27,7 @@ import { validateTreatmentPlanStarProtocols } from "../../treatment-plans/starPr
 import type { TreatmentPlanStage, TreatmentPlanItem } from "../../treatment-plans/types";
 import { onClinicEvent } from "../../../lib/clinicEventBus";
 import { resolveRadiologyPrice } from "../radiologyPriceSource";
-import { FALLBACK_IMPLANT_PRICES_RUB } from "../radiologyPriceFallback";
+import { getFallbackImplantPriceRub } from "../radiologyPriceFallback";
 
 const normalizeSpaces = (s: string) => (s || "").replace(/[\u00a0\u202f]/g, " ");
 
@@ -53,6 +54,7 @@ if (!globalThis.localStorage) {
 
 describe("CBCT-Finance Bridge & Star Protocol Integration Suite", () => {
 	beforeEach(() => {
+		setRuntimeDemoMode(true);
 		mockStorage.clear();
 		useVisitStore.getState().setVisitNoteForm((prev) => ({
 			...prev,
@@ -64,6 +66,10 @@ describe("CBCT-Finance Bridge & Star Protocol Integration Suite", () => {
 		docState.setCompletedActTotalRub("0");
 		docState.setTreatmentPlanStages("");
 		docState.setTreatmentPlanEstimatedTotalRub("0");
+	});
+
+	afterEach(() => {
+		setRuntimeDemoMode(false);
 	});
 
 	it("1. STATUTORY_CBCT_804N conforms to statutory Order 804n specifications", () => {
@@ -311,7 +317,7 @@ describe("CBCT-Finance Bridge & Star Protocol Integration Suite", () => {
 		// а не из зашитой константы — мост обязан резолвить цену так же, как прод-код.
 		assert.strictEqual(
 			planItem.priceRub,
-			resolveRadiologyPrice("A16.07.054.001", FALLBACK_IMPLANT_PRICES_RUB.osstem).priceRub,
+			resolveRadiologyPrice("A16.07.054.001", getFallbackImplantPriceRub("osstem")).priceRub,
 		);
 		assert.ok(planItem.clinicalRationale?.includes("H=13.5 мм"));
 		assert.ok(planItem.clinicalRationale?.includes("W=7.2 мм"));

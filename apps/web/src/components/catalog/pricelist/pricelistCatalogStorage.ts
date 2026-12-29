@@ -43,28 +43,36 @@ function isPricelistStudioItem(value: unknown): value is PricelistStudioItem {
 }
 
 /**
+ * Загрузка ТОЛЬКО реально сохранённого прейскуранта из localStorage (без подстановки пресетов).
+ * Используется мостами, которым нельзя выдавать демо-пресет за цену из PG18 (ROT-034 / 8bi).
+ */
+export function loadStoredCanonicalPricelist(
+	organizationId?: string | null,
+): readonly PricelistStudioItem[] {
+	if (typeof window === "undefined") return [];
+	try {
+		const raw = window.localStorage.getItem(resolvePricelistStorageKey(organizationId));
+		if (!raw) return [];
+		const parsed: unknown = JSON.parse(raw);
+		if (Array.isArray(parsed) && parsed.length > 0) {
+			return parsed.filter(isPricelistStudioItem);
+		}
+	} catch (e) {
+		clientLogger.warn("Failed to read stored pricelist from storage", e, {
+			module: "pricelistCatalogStorage",
+		});
+	}
+	return [];
+}
+
+/**
  * Загрузка сохраненного прейскуранта или возврат базового пресета
  */
 export function loadCanonicalPricelist(
 	organizationId?: string | null,
 ): readonly PricelistStudioItem[] {
-	if (typeof window === "undefined") return CANONICAL_PRICELIST_PRESETS;
-	try {
-		const raw = window.localStorage.getItem(resolvePricelistStorageKey(organizationId));
-		if (!raw) return CANONICAL_PRICELIST_PRESETS;
-		const parsed: unknown = JSON.parse(raw);
-		if (Array.isArray(parsed) && parsed.length > 0) {
-			const validItems = parsed.filter(isPricelistStudioItem);
-			if (validItems.length > 0) {
-				return validItems;
-			}
-		}
-	} catch (e) {
-		clientLogger.warn("Failed to read pricelist from storage, using preset fallback", e, {
-			module: "pricelistCatalogStorage",
-		});
-	}
-	return CANONICAL_PRICELIST_PRESETS;
+	const stored = loadStoredCanonicalPricelist(organizationId);
+	return stored.length > 0 ? stored : CANONICAL_PRICELIST_PRESETS;
 }
 
 /**

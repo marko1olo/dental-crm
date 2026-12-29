@@ -12,7 +12,8 @@
  */
 
 import assert from "node:assert/strict";
-import { describe, it } from "node:test";
+import { afterEach, beforeEach, describe, it } from "node:test";
+import { setRuntimeDemoMode } from "../../../lib/demoMode";
 import {
 	STATUTORY_CBCT_804N,
 	type SurgicalFinanceExportResult,
@@ -30,6 +31,14 @@ import { buildVisiographyVisitsList } from "../radiologyPatientSearch/utils";
 import { findImplantSpec, buildImplantProstheticSuite } from "../implantSafetyEngine";
 
 describe("Домен 92: Инквизиционный аудит цифровой радиологии и КЛКТ", () => {
+	beforeEach(() => {
+		setRuntimeDemoMode(true);
+	});
+
+	afterEach(() => {
+		setRuntimeDemoMode(false);
+	});
+
 	describe("1. Мандат 8bm: Копеечные DTO и Номенклатура 804н", () => {
 		it("STATUTORY_CBCT_804N имеет актуальный код A06.07.013 и цену из прайс-листа (3500 ₽)", () => {
 			assert.strictEqual(STATUTORY_CBCT_804N.code804n, "A06.07.013");
@@ -61,9 +70,9 @@ describe("Домен 92: Инквизиционный аудит цифрово�
 				assert.strictEqual(typeof s.amountKopecks, "bigint");
 				assert.strictEqual(s.amountKopecks, BigInt((s.priceKopecks ?? 0)));
 			}
-			assert.ok(result.totalRub > 0);
+			assert.ok(result.totalRub !== null && result.totalRub > 0);
 			assert.strictEqual(typeof result.totalKopecks, "bigint");
-			assert.strictEqual(result.totalKopecks, BigInt(result.totalRub * 100));
+			assert.strictEqual(result.totalKopecks, BigInt((result.totalRub ?? 0) * 100));
 		});
 	});
 
@@ -132,10 +141,10 @@ describe("Домен 92: Инквизиционный аудит цифрово�
 			const spec = findImplantSpec("straumann", 4.1, 10.0);
 			const suite = buildImplantProstheticSuite(spec, 36, "Плановая операция");
 			assert.strictEqual(suite.toothFdi, 36);
-			assert.ok(suite.totalPriceKopecks > 0);
+			assert.ok(suite.totalPriceKopecks !== null && suite.totalPriceKopecks > 0);
 			assert.strictEqual(suite.suiteItems.length, 3);
 			for (const item of suite.suiteItems) {
-				assert.ok(item.priceKopecks > 0);
+				assert.ok(item.priceKopecks !== null && item.priceKopecks > 0);
 				assert.strictEqual(item.priceRub, Math.round(item.priceKopecks / 100));
 			}
 		});

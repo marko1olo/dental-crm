@@ -394,6 +394,9 @@ describe("Wave 08T (W81) — 4-Layer Onboarding 2.0, Role Tracks, Autoclave Rout
 		doctor: 7,
 		admin: 7,
 		assistant: 5,
+		accountant: 5,
+		marketer: 5,
+		dental_technician: 5,
 		owner: 7,
 	};
 

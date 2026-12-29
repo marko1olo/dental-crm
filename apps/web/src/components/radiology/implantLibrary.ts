@@ -18,7 +18,7 @@
  */
 
 import type { Point3D } from "./cbctMprMath";
-import { FALLBACK_IMPLANT_FIXTURE_PRICES_KOPECKS } from "./radiologyPriceFallback";
+import { getFallbackImplantFixturePriceKopecks } from "./radiologyPriceFallback";
 import { IMPLANT_BRANDS as NEUTRAL_IMPLANT_SYSTEM_LABELS } from "./mpr/workspaces/modules/implant/implantWorkspaceTypes";
 
 export type ImplantBrandKey = "straumann" | "nobel_biocare" | "osstem" | "dentium" | "mis";
@@ -78,7 +78,7 @@ export interface ImplantModel {
 	readonly lengthMm: number;
 	readonly platformDiameterMm: number;
 	readonly apexDiameterMm: number;
-	readonly priceKopecks: number;
+	readonly priceKopecks: number | null;
 	readonly articleNumber: string;
 	readonly clinicalIndicationRu: string;
 }
@@ -160,7 +160,6 @@ const FIXTURE_PRICE_DELTAS_KOPECKS: Readonly<Record<string, number>> = {
 };
 
 export const FULL_IMPLANT_LIBRARY: readonly ImplantModel[] = RAW_IMPLANT_LIBRARY.map((item) => {
-	const basePriceKopecks = FALLBACK_IMPLANT_FIXTURE_PRICES_KOPECKS[item.brand];
 	const lineDelta = item.diameterMm === 3.3 && item.platformDiameterMm === 3.3 ? -100000 : (FIXTURE_PRICE_DELTAS_KOPECKS[item.lineName] ?? 0);
 	const cleanIndication = item.clinicalIndicationRu
 		.replace("Золотой стандарт для большинства клинических ситуаций", "Универсальный протокол для большинства клинических ситуаций")
@@ -170,7 +169,10 @@ export const FULL_IMPLANT_LIBRARY: readonly ImplantModel[] = RAW_IMPLANT_LIBRARY
 		...item,
 		brandName: NEUTRAL_BRAND_LABEL_MAP.get(item.brand) ?? item.brandName,
 		lineName: NEUTRAL_LINE_LABELS[item.lineName] ?? item.lineName,
-		priceKopecks: basePriceKopecks + lineDelta,
+		get priceKopecks(): number | null {
+			const basePriceKopecks = getFallbackImplantFixturePriceKopecks(item.brand);
+			return basePriceKopecks !== null ? basePriceKopecks + lineDelta : null;
+		},
 		clinicalIndicationRu: cleanIndication,
 	};
 });

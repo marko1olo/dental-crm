@@ -87,11 +87,15 @@ export function performCbctPlanningAudit(params: PerformCbctPlanningAuditParams)
 		"============================================================",
 	];
 
+	const fixturePriceKopecks = params.implantPose.implantSpec.priceKopecks;
 	const treatmentPlanItem = {
 		code: `A16.07.054.${params.toothFdi}`,
 		nameRu: `Установка дентального имплантата ${params.implantPose.implantSpec.brandName} ${params.implantPose.implantSpec.lineName} Ø${params.implantPose.implantSpec.diameterMm}x${params.implantPose.implantSpec.lengthMm} (позиция #${params.toothFdi})`,
-		priceKopecks: params.implantPose.implantSpec.priceKopecks,
-		priceFormattedRu: `${formatKopecksToRubles(params.implantPose.implantSpec.priceKopecks)} ₽`,
+		priceKopecks: fixturePriceKopecks,
+		priceFormattedRu:
+			fixturePriceKopecks !== null
+				? `${formatKopecksToRubles(fixturePriceKopecks)} ₽`
+				: "Цена не задана",
 	};
 
 	return {

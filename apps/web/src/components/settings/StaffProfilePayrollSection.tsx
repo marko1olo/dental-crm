@@ -37,7 +37,7 @@ export const PRICE_CATEGORIES = [
 ];
 
 export interface StaffProfilePayrollSectionProps {
-	readonly role: StaffRole;
+	readonly role: StaffRole | "";
 	readonly setRole: (r: StaffRole) => void;
 	readonly specialties: string[];
 	readonly handleSpecialtyToggle: (id: string) => void;

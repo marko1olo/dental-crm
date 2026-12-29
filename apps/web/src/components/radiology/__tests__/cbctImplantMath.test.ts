@@ -10,8 +10,9 @@
  * 5. Kopeck-exact pricing integrity.
  */
 
-import { describe, it } from "node:test";
+import { afterEach, describe, it } from "node:test";
 import assert from "node:assert/strict";
+import { setRuntimeDemoMode } from "../../../lib/demoMode";
 import {
 	DEFAULT_SAFETY_CORRIDOR_MM,
 	FULL_IMPLANT_LIBRARY,
@@ -80,14 +81,23 @@ describe("CBCT Implant Library & Brand Coverage", () => {
 		);
 	});
 
-	it("should enforce kopeck-exact integer prices and non-empty article numbers", () => {
+	afterEach(() => {
+		setRuntimeDemoMode(false);
+	});
+
+	it("should enforce kopeck-exact integer prices in demo mode and null on Day-1 production", () => {
+		setRuntimeDemoMode(false);
+		for (const fixture of FULL_IMPLANT_LIBRARY) {
+			assert.equal(fixture.priceKopecks, null, `Fixture ${fixture.id} must return null outside demo mode`);
+		}
+		setRuntimeDemoMode(true);
 		for (const fixture of FULL_IMPLANT_LIBRARY) {
 			assert.ok(
 				Number.isInteger(fixture.priceKopecks),
 				`Fixture ${fixture.id} price must be an integer (kopecks), got ${fixture.priceKopecks}`,
 			);
 			assert.ok(
-				fixture.priceKopecks > 0,
+				fixture.priceKopecks !== null && fixture.priceKopecks > 0,
 				`Fixture ${fixture.id} price must be positive`,
 			);
 			assert.ok(

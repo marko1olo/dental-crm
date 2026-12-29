@@ -9,6 +9,7 @@ import {
 	readSettingsErrorMessage,
 	settingsMutateUnknown,
 } from "../../../../services/settingsApi";
+import { deriveDefaultStaffAuthorityFlags } from "../authority/authorityTypes";
 
 export function useStaffProfileForm(
 	staffMember: StaffProfileExtended,
@@ -16,7 +17,7 @@ export function useStaffProfileForm(
 	onClose: () => void,
 ) {
 	const [fullName, setFullName] = useState(staffMember.fullName || "");
-	const [role, setRole] = useState<StaffRole>(staffMember.role || "doctor");
+	const [role, setRole] = useState<StaffRole | "">(staffMember.role ?? "");
 	const [phone, setPhone] = useState(staffMember.phone || "");
 	const [email, setEmail] = useState(staffMember.email || "");
 	const [color, setColor] = useState(staffMember.color || "#3b82f6");
@@ -36,9 +37,16 @@ export function useStaffProfileForm(
 	const [commissionPct, setCommissionPct] = useState<number>(staffMember.commissionPct || 0);
 	const [materialCostDeductionPct, setMaterialCostDeductionPct] = useState<number>(staffMember.materialCostDeductionPct || 0);
 	const [labCostDeductionPct, setLabCostDeductionPct] = useState<number>(staffMember.labCostDeductionPct || 0);
-	const [canSignMedicalRecords, setCanSignMedicalRecords] = useState<boolean>(staffMember.canSignMedicalRecords ?? (staffMember.role === "doctor"));
-	const [canManageMoney, setCanManageMoney] = useState<boolean>(staffMember.canManageMoney ?? (staffMember.role === "administrator" || staffMember.role === "owner"));
-	const [canManageImports, setCanManageImports] = useState<boolean>(staffMember.canManageImports ?? (staffMember.role === "owner"));
+	const defaultAuthorityFlags = deriveDefaultStaffAuthorityFlags(staffMember.role);
+	const [canSignMedicalRecords, setCanSignMedicalRecords] = useState<boolean>(
+		staffMember.canSignMedicalRecords ?? defaultAuthorityFlags.canSignMedicalRecords,
+	);
+	const [canManageMoney, setCanManageMoney] = useState<boolean>(
+		staffMember.canManageMoney ?? defaultAuthorityFlags.canManageMoney,
+	);
+	const [canManageImports, setCanManageImports] = useState<boolean>(
+		staffMember.canManageImports ?? defaultAuthorityFlags.canManageImports,
+	);
 	const [isSaving, setIsSaving] = useState(false);
 	const [isHydratingProfile, setIsHydratingProfile] = useState(false);
 	const dirtyRef = useRef(false);
@@ -100,6 +108,10 @@ export function useStaffProfileForm(
 	const handleSave = async () => {
 		if (!fullName.trim()) {
 			showToast("Укажите ФИО сотрудника", "warning");
+			return;
+		}
+		if (!role) {
+			showToast("Выберите должность сотрудника", "warning");
 			return;
 		}
 		if (Object.values(payrollFieldErrorsRef.current).some(Boolean)) {

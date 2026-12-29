@@ -11,6 +11,7 @@ import {
 	validateStaffDuplicatesApi,
 } from "../../../services/settingsApi";
 import { reloadStaffList, type SettingsAccessHeaders } from "../staffMutationRequest";
+import { deriveDefaultStaffAuthorityFlags } from "./authority/authorityTypes";
 
 export function useStaffAddForm(accessHeaders?: SettingsAccessHeaders, loadDashboard?: () => Promise<unknown>) {
 	const [loading, setLoading] = useState(false);
@@ -115,9 +116,7 @@ export function useStaffAddForm(accessHeaders?: SettingsAccessHeaders, loadDashb
 					email: email.trim() || null,
 					snils: snils.trim() || null,
 					active: true,
-					canSignMedicalRecords: role === "doctor",
-					canManageMoney: role === "administrator" || role === "owner",
-					canManageImports: role === "owner",
+					...deriveDefaultStaffAuthorityFlags(role),
 					color: "#3b82f6",
 				},
 				{

@@ -8,9 +8,10 @@
  * - Мандат 8e: Doctor Autonomy (независимость хирурга, субмиллиметровая калибровка).
  */
 
-import { describe, it } from "node:test";
+import { afterEach, beforeEach, describe, it } from "node:test";
 import assert from "node:assert/strict";
 import { onClinicEvent } from "../../../lib/clinicEventBus";
+import { setRuntimeDemoMode } from "../../../lib/demoMode";
 
 // Mock window for Node.js test runner
 if (typeof (globalThis as any).window === "undefined") {
@@ -48,7 +49,7 @@ import {
 } from "../ctImplantIntegrationBridge";
 import { buildImplantProstheticSuite } from "../implantSafetyEngine";
 import { resolveRadiologyPrice } from "../radiologyPriceSource";
-import { FALLBACK_IMPLANT_PRICES_RUB } from "../radiologyPriceFallback";
+import { getFallbackImplantPriceRub } from "../radiologyPriceFallback";
 
 const MOCK_IMPLANT_PARAMS: CtImplantBridgeParams = {
 	patientId: "pat-test-101",
@@ -81,6 +82,14 @@ const MOCK_IMPLANT_PARAMS: CtImplantBridgeParams = {
 };
 
 describe("Wave 28 Domain 2 — CT Implant Engine Integration Bridge", () => {
+	beforeEach(() => {
+		setRuntimeDemoMode(true);
+	});
+
+	afterEach(() => {
+		setRuntimeDemoMode(false);
+	});
+
 	describe("1. buildImplantTreatmentPlanItem (Order 804n & Pricing)", () => {
 		it("generates correct Ministry of Health Order 804n code A16.07.054", () => {
 			const item = buildImplantTreatmentPlanItem(MOCK_IMPLANT_PARAMS);
@@ -121,7 +130,7 @@ describe("Wave 28 Domain 2 — CT Implant Engine Integration Bridge", () => {
 			const itemOsstem = buildImplantTreatmentPlanItem(MOCK_IMPLANT_PARAMS);
 			assert.equal(
 				itemOsstem.priceRub,
-				resolveRadiologyPrice("A16.07.054.001", FALLBACK_IMPLANT_PRICES_RUB.osstem).priceRub,
+				resolveRadiologyPrice("A16.07.054.001", getFallbackImplantPriceRub("osstem")).priceRub,
 			);
 
 			const itemStraumann = buildImplantTreatmentPlanItem({
@@ -133,7 +142,7 @@ describe("Wave 28 Domain 2 — CT Implant Engine Integration Bridge", () => {
 			});
 			assert.equal(
 				itemStraumann.priceRub,
-				resolveRadiologyPrice("A16.07.054.001", FALLBACK_IMPLANT_PRICES_RUB.straumann).priceRub,
+				resolveRadiologyPrice("A16.07.054.001", getFallbackImplantPriceRub("straumann")).priceRub,
 			);
 
 			const itemDentium = buildImplantTreatmentPlanItem({
@@ -145,7 +154,7 @@ describe("Wave 28 Domain 2 — CT Implant Engine Integration Bridge", () => {
 			});
 			assert.equal(
 				itemDentium.priceRub,
-				resolveRadiologyPrice("A16.07.054.001", FALLBACK_IMPLANT_PRICES_RUB.dentium).priceRub,
+				resolveRadiologyPrice("A16.07.054.001", getFallbackImplantPriceRub("dentium")).priceRub,
 			);
 		});
 
@@ -439,6 +448,10 @@ describe("Wave 28 Domain 2 — CT Implant Engine Integration Bridge", () => {
 
 		it("ensures strict integer kopeck pricing and ruble parity", () => {
 			const suite = buildImplantProstheticSuite(MOCK_IMPLANT_PARAMS.implantSpec, 46);
+			assert.ok(suite.totalPriceKopecks !== null);
+			assert.ok(suite.implantPriceKopecks !== null);
+			assert.ok(suite.healingAbutmentPriceKopecks !== null);
+			assert.ok(suite.abutmentPriceKopecks !== null);
 			assert.equal(Number.isInteger(suite.totalPriceKopecks), true);
 			assert.equal(Number.isInteger(suite.implantPriceKopecks), true);
 			assert.equal(Number.isInteger(suite.healingAbutmentPriceKopecks), true);

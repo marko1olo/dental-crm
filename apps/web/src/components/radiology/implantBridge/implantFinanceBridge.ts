@@ -2,7 +2,7 @@
  * implantFinanceBridge.ts — интеграция КЛКТ с кассой, финансовым актом и сметой лечения.
  * Mandate 8b: Модульность.
  * Mandate 8e: Doctor Autonomy.
- * Mandate 8n: Суверенитет соло-врача (1-клик биллинг, ноль бюрократии).
+ * Mandate 8n: Суверенитет соло-врача (быстрое добавление в счёт без лишних шагов).
  */
 
 import type { TreatmentPlanItem } from "../../treatment-plans/types";
@@ -20,15 +20,15 @@ import {
 	getImplantBrandTitle,
 } from "./implantBridgeTypes";
 import {
-	FALLBACK_BONE_GRAFT_RUB,
-	FALLBACK_BONE_GRAFT_SMALL_RUB,
-	FALLBACK_CBCT_RUB,
-	FALLBACK_GBR_RUB,
-	FALLBACK_HEALING_ABUTMENT_STAGE_RUB,
-	FALLBACK_IMPLANT_GENERIC_RUB,
-	FALLBACK_IMPLANT_PRICES_RUB,
-	FALLBACK_SINUS_LIFT_CLOSED_RUB,
-	FALLBACK_SINUS_LIFT_OPEN_RUB,
+	getFallbackBoneGraftRub,
+	getFallbackBoneGraftSmallRub,
+	getFallbackCbctRub,
+	getFallbackGbrRub,
+	getFallbackHealingAbutmentStageRub,
+	getFallbackImplantGenericRub,
+	getFallbackImplantPriceRub,
+	getFallbackSinusLiftClosedRub,
+	getFallbackSinusLiftOpenRub,
 } from "../radiologyPriceFallback";
 import { resolveRadiologyPrice, rubPriceToKopecks } from "../radiologyPriceSource";
 import { savePersistedCustomPlanItem } from "./implantPlanBuilder";
@@ -59,18 +59,22 @@ function addRublesToStoredDocumentTotal(
 }
 
 /**
- * 1. Добавление услуги КЛКТ (A06.07.013) в финансовый акт визита (1-клик):
+ * 1. Добавление услуги КЛКТ (A06.07.013) в финансовый акт визита:
  */
 export function addCbctServiceToVisitFinanceAct(params: AddCbctToFinanceParams = {}): {
 	code: string;
 	title: string;
-	priceRub: number;
-	priceKopecks: number;
-	amountKopecks: bigint;
+	priceRub: number | null;
+	priceKopecks: number | null;
+	amountKopecks: bigint | null;
 } {
 	const priceRub = params.priceRub ?? STATUTORY_CBCT_804N.basePriceRub;
-	const priceKopecks = params.priceKopecks ?? rublesToKopecks(priceRub);
-	const amountKopecks = params.amountKopecks ?? BigInt(priceKopecks);
+	const priceKopecks =
+		params.priceKopecks ?? (priceRub !== null ? rublesToKopecks(priceRub) : null);
+	const amountKopecks =
+		params.amountKopecks ?? (priceKopecks !== null ? BigInt(priceKopecks) : null);
+	const priceLabel =
+		priceRub !== null ? `— ${priceRub.toLocaleString("ru-RU")} ₽` : "(цена не задана в прейскуранте)";
 	const toothCode = params.toothFdi ? String(params.toothFdi) : undefined;
 	const toothSuffix = toothCode ? ` (область зуба #${toothCode})` : "";
 	const serviceRecord = {
@@ -87,7 +91,7 @@ export function addCbctServiceToVisitFinanceAct(params: AddCbctToFinanceParams =
 		const setVisitNoteForm = useVisitStore.getState().setVisitNoteForm;
 		if (typeof setVisitNoteForm === "function") {
 			setVisitNoteForm((prev) => {
-				const line = `[${STATUTORY_CBCT_804N.code804n}] ${STATUTORY_CBCT_804N.statutoryTitle804n}${toothSuffix} — ${priceRub.toLocaleString("ru-RU")} ₽`;
+				const line = `[${STATUTORY_CBCT_804N.code804n}] ${STATUTORY_CBCT_804N.statutoryTitle804n}${toothSuffix} ${priceLabel}`;
 				const prevPlan = (prev.treatmentPlan || "").trim();
 				return { ...prev, treatmentPlan: prevPlan ? `${prevPlan}\n${line}` : line };
 			});
@@ -102,16 +106,18 @@ export function addCbctServiceToVisitFinanceAct(params: AddCbctToFinanceParams =
 	try {
 		const docState = useDocumentStore.getState();
 		if (docState && typeof docState.setCompletedActServicesSummary === "function") {
-			const actLine = `${STATUTORY_CBCT_804N.code804n} ${STATUTORY_CBCT_804N.statutoryTitle804n}${toothSuffix} — ${priceRub.toLocaleString("ru-RU")} ₽`;
+			const actLine = `${STATUTORY_CBCT_804N.code804n} ${STATUTORY_CBCT_804N.statutoryTitle804n}${toothSuffix} ${priceLabel}`;
 			const prevSummary = (docState.completedActServicesSummary || "").trim();
 			docState.setCompletedActServicesSummary(prevSummary ? `${prevSummary}\n${actLine}` : actLine);
-			const nextActTotal = addRublesToStoredDocumentTotal(
-				docState.completedActTotalRub,
-				priceRub,
-				"completedActTotalRub",
-			);
-			if (nextActTotal !== null) {
-				docState.setCompletedActTotalRub(nextActTotal);
+			if (priceRub !== null) {
+				const nextActTotal = addRublesToStoredDocumentTotal(
+					docState.completedActTotalRub,
+					priceRub,
+					"completedActTotalRub",
+				);
+				if (nextActTotal !== null) {
+					docState.setCompletedActTotalRub(nextActTotal);
+				}
 			}
 		}
 	} catch (error) {
@@ -130,10 +136,9 @@ export function addCbctServiceToVisitFinanceAct(params: AddCbctToFinanceParams =
 							{
 								code: STATUTORY_CBCT_804N.code804n,
 								title: `${STATUTORY_CBCT_804N.statutoryTitle804n}${toothSuffix}`,
-								price: priceRub,
-								priceRub,
-								priceKopecks,
-								amountKopecks,
+								...(priceRub !== null ? { price: priceRub, priceRub } : {}),
+								...(priceKopecks !== null ? { priceKopecks } : {}),
+								...(amountKopecks !== null ? { amountKopecks } : {}),
 								quantity: 1,
 								toothCode,
 								category: "radiology",
@@ -157,10 +162,16 @@ export function addCbctServiceToVisitFinanceAct(params: AddCbctToFinanceParams =
 }
 
 /**
- * 2. Добавление услуги КЛКТ (A06.07.012) в смету плана лечения (1-клик):
+ * 2. Добавление услуги КЛКТ (A06.07.013) в смету плана лечения:
  */
 export function addCbctServiceToTreatmentPlan(params: AddCbctToFinanceParams = {}): TreatmentPlanItem {
-	const priceRub = params.priceRub ?? STATUTORY_CBCT_804N.basePriceRub;
+	const resolvedFromBook =
+		params.priceRub !== undefined
+			? { priceRub: params.priceRub, fromPricelist: false }
+			: resolveRadiologyPrice(STATUTORY_CBCT_804N.code804n, getFallbackCbctRub());
+	const resolvedPriceRub = resolvedFromBook.priceRub;
+	const priceRub = resolvedPriceRub ?? 0;
+	const requiresManualPricing = resolvedPriceRub === null;
 	const toothCode = params.toothFdi ? String(params.toothFdi) : undefined;
 	const toothSuffix = toothCode ? ` (область зуба #${toothCode})` : "";
 
@@ -178,6 +189,9 @@ export function addCbctServiceToTreatmentPlan(params: AddCbctToFinanceParams = {
 		phase: 1,
 		stageKind: "stage_1_therapy",
 		isAuto: false,
+		fromCatalog: params.priceRub === undefined ? resolvedFromBook.fromPricelist : false,
+		isDraft: requiresManualPricing,
+		requiresManualPricing,
 		materials: "Конусно-лучевой компьютерный томограф (КЛКТ)",
 		clinicalRationale: "3D-томография челюстно-лицевой области для оценки плотности кости, топографии нижнечелюстного канала / верхнечелюстного синуса и анатомических ориентиров перед имплантацией/вмешательством",
 	};
@@ -191,27 +205,30 @@ export function addCbctServiceToTreatmentPlan(params: AddCbctToFinanceParams = {
 		const docState = useDocumentStore.getState();
 		if (docState && typeof docState.setTreatmentPlanStages === "function") {
 			const currentStages = docState.treatmentPlanStages || "";
-			const stageLine = `Диагностика и КЛКТ | ${STATUTORY_CBCT_804N.code804n} ${STATUTORY_CBCT_804N.statutoryTitle804n}${toothSuffix} | 1-й день | 3D-планирование и анатомическая безопасность | ${priceRub}`;
+			const stagePriceText = resolvedPriceRub !== null ? ` (${resolvedPriceRub} ₽)` : "";
+			const stageLine = `Диагностика и КЛКТ | ${STATUTORY_CBCT_804N.code804n} ${STATUTORY_CBCT_804N.statutoryTitle804n}${toothSuffix} | 1-й день | 3D-планирование и анатомическая безопасность | ${resolvedPriceRub ?? ""}`;
 
 			if (currentStages.includes("Диагностика")) {
 				const updatedStages = currentStages.replace(/(Диагностика[^\n|]*\|)([^|]+)(\|[^\n]*)/, (_match, p1, p2, p3) => {
 					const cleanP2 = p2.trim();
 					return cleanP2.includes(STATUTORY_CBCT_804N.code804n)
 						? `${p1} ${cleanP2} ${p3}`
-						: `${p1} ${cleanP2}, ${STATUTORY_CBCT_804N.code804n} КЛКТ 3D (${priceRub} ₽) ${p3}`;
+						: `${p1} ${cleanP2}, ${STATUTORY_CBCT_804N.code804n} КЛКТ 3D${stagePriceText} ${p3}`;
 				});
 				docState.setTreatmentPlanStages(updatedStages);
 			} else {
 				docState.setTreatmentPlanStages(currentStages ? `${currentStages}\n${stageLine}` : stageLine);
 			}
 
-			const nextPlanTotal = addRublesToStoredDocumentTotal(
-				docState.treatmentPlanEstimatedTotalRub,
-				priceRub,
-				"treatmentPlanEstimatedTotalRub",
-			);
-			if (nextPlanTotal !== null) {
-				docState.setTreatmentPlanEstimatedTotalRub(nextPlanTotal);
+			if (resolvedPriceRub !== null) {
+				const nextPlanTotal = addRublesToStoredDocumentTotal(
+					docState.treatmentPlanEstimatedTotalRub,
+					resolvedPriceRub,
+					"treatmentPlanEstimatedTotalRub",
+				);
+				if (nextPlanTotal !== null) {
+					docState.setTreatmentPlanEstimatedTotalRub(nextPlanTotal);
+				}
 			}
 		}
 	} catch (error) {
@@ -253,23 +270,27 @@ export function addCbctSurgicalToVisitFinance(params: AddCbctSurgicalToFinancePa
 	const toothCode = String(params.toothFdi);
 	const toothSuffix = ` (область зуба #${toothCode})`;
 
-	// FALLBACK_UNTIL_PRICEBOOK: цена имплантации — из прайс-листа PG18 по A16.07.054.001,
-	// брендовый фолбэк — в radiologyPriceFallback.ts.
 	const implantPrice = resolveRadiologyPrice(
 		"A16.07.054.001",
-		FALLBACK_IMPLANT_PRICES_RUB[params.implantSpec.brand] ?? FALLBACK_IMPLANT_GENERIC_RUB,
+		getFallbackImplantPriceRub(params.implantSpec.brand) ?? getFallbackImplantGenericRub(),
 	).priceRub;
-	const cbctPrice = resolveRadiologyPrice(STATUTORY_CBCT_804N.code804n, FALLBACK_CBCT_RUB).priceRub;
-	const abutmentPrice = resolveRadiologyPrice("A16.07.054.002", FALLBACK_HEALING_ABUTMENT_STAGE_RUB).priceRub;
+	const cbctPrice = resolveRadiologyPrice(STATUTORY_CBCT_804N.code804n, getFallbackCbctRub()).priceRub;
+	const abutmentPrice = resolveRadiologyPrice(
+		"A16.07.054.002",
+		getFallbackHealingAbutmentStageRub(),
+	).priceRub;
 
 	// ROT-030: копейки всегда выводятся из итоговой цены через money.ts, без float-умножений.
-	const financeService = (code: string, title: string, priceRub: number) => ({
-		code,
-		title,
-		priceRub,
-		priceKopecks: rubPriceToKopecks(priceRub),
-		amountKopecks: BigInt(rubPriceToKopecks(priceRub)),
-	});
+	const financeService = (code: string, title: string, priceRub: number | null) => {
+		const priceKopecks = priceRub !== null ? rubPriceToKopecks(priceRub) : null;
+		return {
+			code,
+			title,
+			priceRub,
+			priceKopecks,
+			amountKopecks: priceKopecks !== null ? BigInt(priceKopecks) : null,
+		};
+	};
 
 	const services: ReturnType<typeof financeService>[] = [
 		financeService(
@@ -293,12 +314,12 @@ export function addCbctSurgicalToVisitFinance(params: AddCbctSurgicalToFinancePa
 			financeService(
 				"A16.07.041.001",
 				`Открытый синус-лифтинг с латеральным костным окном${toothSuffix}`,
-				resolveRadiologyPrice("A16.07.041.001", FALLBACK_SINUS_LIFT_OPEN_RUB).priceRub,
+				resolveRadiologyPrice("A16.07.041.001", getFallbackSinusLiftOpenRub()).priceRub,
 			),
 			financeService(
 				"A16.07.041",
 				`Костная пластика: остеопластический ксенографт (1.0 г)${toothSuffix}`,
-				resolveRadiologyPrice("A16.07.041", FALLBACK_BONE_GRAFT_RUB).priceRub,
+				resolveRadiologyPrice("A16.07.041", getFallbackBoneGraftRub()).priceRub,
 			),
 		);
 	} else if (isMaxillaSinus && h !== null && h < 10.0) {
@@ -306,12 +327,12 @@ export function addCbctSurgicalToVisitFinance(params: AddCbctSurgicalToFinancePa
 			financeService(
 				"A16.07.041.002",
 				`Закрытый транскрестальный синус-лифтинг${toothSuffix}`,
-				resolveRadiologyPrice("A16.07.041.002", FALLBACK_SINUS_LIFT_CLOSED_RUB).priceRub,
+				resolveRadiologyPrice("A16.07.041.002", getFallbackSinusLiftClosedRub()).priceRub,
 			),
 			financeService(
 				"A16.07.041",
 				`Костная пластика: остеопластический ксенографт (0.5 см³)${toothSuffix}`,
-				resolveRadiologyPrice("A16.07.041", FALLBACK_BONE_GRAFT_SMALL_RUB).priceRub,
+				resolveRadiologyPrice("A16.07.041", getFallbackBoneGraftSmallRub()).priceRub,
 			),
 		);
 	} else if (w !== null && w < 5.5) {
@@ -319,7 +340,7 @@ export function addCbctSurgicalToVisitFinance(params: AddCbctSurgicalToFinancePa
 			financeService(
 				"A16.07.041",
 				`Направленная костная регенерация (НКР) альвеолярного гребня ксенографтом${toothSuffix}`,
-				resolveRadiologyPrice("A16.07.041", FALLBACK_GBR_RUB).priceRub,
+				resolveRadiologyPrice("A16.07.041", getFallbackGbrRub()).priceRub,
 			),
 		);
 	}
@@ -332,8 +353,21 @@ export function addCbctSurgicalToVisitFinance(params: AddCbctSurgicalToFinancePa
 		),
 	);
 
-	const totalRub = services.reduce((acc, s) => acc + s.priceRub, 0);
-	const totalKopecks = BigInt(services.reduce((acc, s) => acc + s.priceKopecks, 0));
+	const hasUnpricedServices = services.some((s) => s.priceRub === null || s.priceKopecks === null);
+	const pricedServices = services.filter(
+		(s): s is typeof s & { priceRub: number; priceKopecks: number } =>
+			s.priceRub !== null && s.priceKopecks !== null,
+	);
+	const totalRub: number | null = hasUnpricedServices
+		? null
+		: pricedServices.reduce((acc, s) => acc + s.priceRub, 0);
+	const totalKopecks: bigint | null = hasUnpricedServices
+		? null
+		: BigInt(pricedServices.reduce((acc, s) => acc + s.priceKopecks, 0));
+	const formatSvcLine = (s: (typeof services)[number]) =>
+		s.priceRub !== null
+			? `${s.title} — ${s.priceRub.toLocaleString("ru-RU")} ₽`
+			: `${s.title} (цена не задана в прейскуранте)`;
 
 	let hasFailure = false;
 
@@ -341,7 +375,7 @@ export function addCbctSurgicalToVisitFinance(params: AddCbctSurgicalToFinancePa
 		const setVisitNoteForm = useVisitStore.getState().setVisitNoteForm;
 		if (typeof setVisitNoteForm === "function") {
 			setVisitNoteForm((prev) => {
-				const lines = services.map((s) => `[${s.code}] ${s.title} — ${s.priceRub.toLocaleString("ru-RU")} ₽`).join("\n");
+				const lines = services.map((s) => `[${s.code}] ${formatSvcLine(s)}`).join("\n");
 				const prevPlan = (prev.treatmentPlan || "").trim();
 				return { ...prev, treatmentPlan: prevPlan ? `${prevPlan}\n${lines}` : lines };
 			});
@@ -356,16 +390,18 @@ export function addCbctSurgicalToVisitFinance(params: AddCbctSurgicalToFinancePa
 	try {
 		const docState = useDocumentStore.getState();
 		if (docState && typeof docState.setCompletedActServicesSummary === "function") {
-			const actLines = services.map((s) => `${s.code} ${s.title} — ${s.priceRub.toLocaleString("ru-RU")} ₽`).join("\n");
+			const actLines = services.map((s) => `${s.code} ${formatSvcLine(s)}`).join("\n");
 			const prevSummary = (docState.completedActServicesSummary || "").trim();
 			docState.setCompletedActServicesSummary(prevSummary ? `${prevSummary}\n${actLines}` : actLines);
-			const nextSurgicalActTotal = addRublesToStoredDocumentTotal(
-				docState.completedActTotalRub,
-				totalRub,
-				"completedActTotalRub",
-			);
-			if (nextSurgicalActTotal !== null) {
-				docState.setCompletedActTotalRub(nextSurgicalActTotal);
+			if (totalRub !== null) {
+				const nextSurgicalActTotal = addRublesToStoredDocumentTotal(
+					docState.completedActTotalRub,
+					totalRub,
+					"completedActTotalRub",
+				);
+				if (nextSurgicalActTotal !== null) {
+					docState.setCompletedActTotalRub(nextSurgicalActTotal);
+				}
 			}
 		}
 	} catch (error) {
@@ -384,10 +420,9 @@ export function addCbctSurgicalToVisitFinance(params: AddCbctSurgicalToFinancePa
 						services: services.map((s) => ({
 							code: s.code,
 							title: s.title,
-							price: s.priceRub,
-							priceRub: s.priceRub,
-							priceKopecks: s.priceKopecks,
-							amountKopecks: s.amountKopecks,
+							...(s.priceRub !== null ? { price: s.priceRub, priceRub: s.priceRub } : {}),
+							...(s.priceKopecks !== null ? { priceKopecks: s.priceKopecks } : {}),
+							...(s.amountKopecks !== null ? { amountKopecks: s.amountKopecks } : {}),
 							quantity: 1,
 							toothCode,
 							category: "surgery",
@@ -425,29 +460,36 @@ export function addCbctSurgicalToVisitFinance(params: AddCbctSurgicalToFinancePa
 
 	if (hasFailure) {
 		showToast("Не удалось добавить операцию в смету визита", "error", 6000);
-	} else {
+	} else if (totalRub !== null) {
 		showToast(
 			`Операция имплантации #${params.toothFdi} (${brandTitle}) и костная пластика (${totalRub.toLocaleString("ru-RU")} ₽) добавлены в смету визита!`,
 			"success",
 			5000,
 		);
+	} else {
+		showToast(
+			`Операция имплантации #${params.toothFdi} (${brandTitle}) добавлена в смету визита — часть цен не задана в прейскуранте`,
+			"success",
+			5000,
+		);
 	}
-	return { services, totalRub, totalKopecks };
+	return { services, totalRub, totalKopecks, hasUnpricedServices };
 }
 
 /**
- * 4. Комбинированное добавление услуги КЛКТ (A06.07.012) в 1 клик
- * одновременно в финансовый акт визита И в смету плана лечения (Мандаты 8e, 8n).
+ * 4. Комбинированное добавление услуги КЛКТ (A06.07.013) одновременно в акт визита и план лечения.
  */
 export function addCbctToFinanceAndPlan(params: AddCbctToFinanceParams = {}): {
-	actService: { code: string; title: string; priceRub: number };
+	actService: { code: string; title: string; priceRub: number | null };
 	planItem: TreatmentPlanItem;
 } {
 	const actService = addCbctServiceToVisitFinanceAct(params);
 	const planItem = addCbctServiceToTreatmentPlan(params);
 
 	showToast(
-		`Услуга КЛКТ [${STATUTORY_CBCT_804N.code804n}] (${actService.priceRub.toLocaleString("ru-RU")} ₽) добавлена в финансовый акт и смету плана лечения!`,
+		actService.priceRub !== null
+			? `Услуга КЛКТ [${STATUTORY_CBCT_804N.code804n}] (${actService.priceRub.toLocaleString("ru-RU")} ₽) добавлена в финансовый акт и смету плана лечения!`
+			: `Услуга КЛКТ [${STATUTORY_CBCT_804N.code804n}] добавлена в финансовый акт и смету плана лечения — цена не задана в прейскуранте`,
 		"success",
 		4500,
 	);

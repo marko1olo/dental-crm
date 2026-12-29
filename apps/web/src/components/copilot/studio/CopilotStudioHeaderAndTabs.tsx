@@ -175,7 +175,7 @@ export const CopilotStudioHeaderAndTabs: React.FC<CopilotStudioHeaderAndTabsProp
                 title="Ассистент готов к работе"
               >
                 <span className="copilot-pulse-dot w-2 h-2 rounded-full bg-[var(--success)] shrink-0" aria-hidden="true" />
-                <span>Готов</span>
+                <span className="hidden sm:inline">Готов</span>
               </span>
             </div>
             <div className="copilot-studio-submeta hidden md:flex items-center gap-1 text-xs text-[var(--muted)]">
@@ -220,7 +220,7 @@ export const CopilotStudioHeaderAndTabs: React.FC<CopilotStudioHeaderAndTabsProp
             size="md"
             onClick={onOpenHistory}
             data-testid="copilot-history-trigger"
-            className="max-md:hidden"
+            className="max-md:min-h-[44px] max-md:min-w-[44px] shrink-0"
             title="История диалогов"
             aria-label="История диалогов"
             leftIcon={<MessageSquare size={15} />}
@@ -289,10 +289,12 @@ export const CopilotStudioHeaderAndTabs: React.FC<CopilotStudioHeaderAndTabsProp
                 variant="secondary"
                 size="sm"
                 onClick={() => onInteractionModeChange(interactionMode === "agent" ? "chat" : "agent")}
+                aria-pressed={interactionMode === "agent"}
+                data-interaction-mode={interactionMode}
                 data-testid="copilot-mobile-mode-toggle"
-                className="h-11 min-h-[44px] px-3 text-xs font-semibold shrink-0"
-                title="Переключить режим: Агент или Чат"
-                aria-label={`Режим: ${interactionMode === "agent" ? "Агент" : "Чат"}`}
+                className="h-11 min-h-[44px] min-w-[44px] px-3 text-xs font-semibold shrink-0"
+                title={interactionMode === "agent" ? "Переключить режим: сейчас Агент" : "Переключить режим: сейчас Чат"}
+                aria-label={interactionMode === "agent" ? "Режим Агент — переключить на Чат" : "Режим Чат — переключить на Агент"}
                 leftIcon={interactionMode === "agent" ? <Bot size={14} className="shrink-0" /> : <MessageSquare size={14} className="shrink-0" />}
               >
                 <span>{interactionMode === "agent" ? "Агент" : "Чат"}</span>

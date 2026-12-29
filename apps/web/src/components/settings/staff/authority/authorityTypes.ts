@@ -1,4 +1,9 @@
-import type { StaffAuthorityFlagKey, StaffAuthorityFlagsDto } from "@dental/shared";
+import {
+	canSignMedicalRecords,
+	hasPermission,
+	type StaffAuthorityFlagKey,
+	type StaffAuthorityFlagsDto,
+} from "@dental/shared";
 
 export type StaffMemberLite = {
 	id?: string;
@@ -43,5 +48,26 @@ export function flagsFromMember(member: StaffMemberLite): Flags {
 		canSignMedicalRecords: Boolean(member.canSignMedicalRecords),
 		canManageMoney: Boolean(member.canManageMoney),
 		canManageImports: Boolean(member.canManageImports),
+	};
+}
+
+/**
+ * Стартовые персональные полномочия сотрудника из единой матрицы `@dental/shared`.
+ * Для обычной клиники (`isSoloDoctor: false`) врач не получает кассу,
+ * а главврач получает право подписи медкарты.
+ */
+export function deriveDefaultStaffAuthorityFlags(
+	role: string | null | undefined,
+	options?: { readonly isSoloDoctor?: boolean | undefined },
+): Flags {
+	const isSoloDoctor = Boolean(options?.isSoloDoctor);
+	return {
+		canSignMedicalRecords: canSignMedicalRecords(role),
+		canManageMoney: hasPermission(role, "finance.cashier_operations", "full", {
+			isSoloDoctor,
+		}),
+		canManageImports: hasPermission(role, "settings.clinic_manage", "full", {
+			isSoloDoctor,
+		}),
 	};
 }

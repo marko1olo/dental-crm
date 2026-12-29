@@ -12,21 +12,24 @@
  */
 
 import { kopecksToRubles, rublesToKopecks } from "@dental/shared";
-import { loadCanonicalPricelist } from "../catalog/pricelist/pricelistCatalogStorage";
-import { fetchPricelistFromBackend } from "../catalog/pricelist/pricelistCatalogStorage";
+import { isDemoShowcaseMode } from "../../lib/demoMode";
+import {
+	fetchPricelistFromBackend,
+	loadStoredCanonicalPricelist,
+} from "../catalog/pricelist/pricelistCatalogStorage";
 import { clientLogger } from "../../services/logging/clientLogger";
 
 export interface ResolvedRadiologyPrice {
-	/** Цена в копейках (BIGINT-совместимое целое). */
-	readonly priceKopecks: number;
-	/** Цена в рублях, целое число (для отображения в ₽). */
-	readonly priceRub: number;
-	/** true — цена пришла из прайс-листа PG18, false — помеченный фолбэк. */
+	/** Цена в копейках (BIGINT-совместимое целое) или null, если позиции нет в прайсе вне демо-режима. */
+	readonly priceKopecks: number | null;
+	/** Цена в рублях, целое число (для отображения в ₽) или null. */
+	readonly priceRub: number | null;
+	/** true — цена пришла из прайс-листа PG18, false — демо-фолбэк или отсутствие цены. */
 	readonly fromPricelist: boolean;
 }
 
 function findPricelistKopecks(code804n: string): number | null {
-	const items = loadCanonicalPricelist();
+	const items = loadStoredCanonicalPricelist();
 	for (const item of items) {
 		if (!item.isActive) continue;
 		const codes = [item.code, item.serviceCode, item.code804n, item.regulatoryCode, item.statutoryCode];
@@ -38,17 +41,28 @@ function findPricelistKopecks(code804n: string): number | null {
 }
 
 /**
- * Синхронное разрешение цены по коду 804н: сначала localStorage-кэш прайс-листа
- * (наполняется студией прейскуранта и прогревом ниже), затем помеченный фолбэк.
+ * Синхронное разрешение цены по коду: сначала localStorage-кэш прайс-листа
+ * (наполняется студией прейскуранта и прогревом ниже), затем демо-фолбэк
+ * строго в `isDemoShowcaseMode()`, иначе честный `null`.
  */
-export function resolveRadiologyPrice(code804n: string, fallbackRub: number): ResolvedRadiologyPrice {
+export function resolveRadiologyPrice(
+	code804n: string,
+	fallbackRub: number | null,
+): ResolvedRadiologyPrice {
 	const fromBook = findPricelistKopecks(code804n);
 	if (fromBook !== null && fromBook > 0) {
 		return { priceKopecks: fromBook, priceRub: kopecksToRubles(fromBook), fromPricelist: true };
 	}
+	if (fallbackRub !== null && isDemoShowcaseMode()) {
+		return {
+			priceKopecks: rublesToKopecks(fallbackRub),
+			priceRub: fallbackRub,
+			fromPricelist: false,
+		};
+	}
 	return {
-		priceKopecks: rublesToKopecks(fallbackRub),
-		priceRub: fallbackRub,
+		priceKopecks: null,
+		priceRub: null,
 		fromPricelist: false,
 	};
 }

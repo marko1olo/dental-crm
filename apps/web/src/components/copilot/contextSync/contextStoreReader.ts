@@ -2,7 +2,12 @@ import { formatShortEntityCode } from "@dental/shared";
 import { DEFAULT_CLINIC_TIMEZONE, formatInClinicTz, getClinicTodayYmd, isValidIanaTimeZone } from "@dental/shared/time/clinicTime";
 import { denteQueryClient } from "../../../lib/queryClient";
 import { useAppStore } from "../../../store/appStore";
+import type { ActiveSurfaceSnapshot } from "../../../store/appStoreModules/types";
 import { useCopilotStore } from "../../../store/copilotStore";
+import {
+	useModalOrchestratorStore,
+	type OrchestratedModalSurface,
+} from "../../../store/modalOrchestratorStore";
 import { useActivePatientWorkspaceStore } from "../../../store/useActivePatientWorkspaceStore";
 import { usePatientStore } from "../../../store/patientStore";
 import { useVisitStore } from "../../../store/visitStore";
@@ -131,6 +136,107 @@ function readClinicQueryCacheFallback(): ClinicQueryCacheFallback {
 		...(activeShiftId ? { activeShiftId } : {}),
 		...(treatmentPlansCount !== undefined ? { treatmentPlansCount } : {}),
 		...(openTasksCount !== undefined ? { openTasksCount } : {}),
+	};
+}
+
+function clampSnapshotString(raw: string | undefined, maxLen: number): string | undefined {
+	if (!raw) return undefined;
+	const trimmed = raw.trim();
+	if (!trimmed) return undefined;
+	return trimmed.length > maxLen ? trimmed.slice(0, maxLen) : trimmed;
+}
+
+function readSurfaceStringProp(surface: OrchestratedModalSurface, key: string): string | undefined {
+	if (!isPlainRecord(surface)) return undefined;
+	return readOptionalStringProp(surface, key);
+}
+
+function readNestedSurfaceString(
+	surface: OrchestratedModalSurface,
+	containerKey: string,
+	fieldKey: string,
+): string | undefined {
+	if (!isPlainRecord(surface)) return undefined;
+	const nested = surface[containerKey];
+	if (!isPlainRecord(nested)) return undefined;
+	return readOptionalStringProp(nested, fieldKey);
+}
+
+function extractModalSurfaceSnapshot(
+	surface: OrchestratedModalSurface | null,
+	boundPatientId: string | null,
+): ActiveSurfaceSnapshot | null {
+	if (!surface) return null;
+	const studioKind = clampSnapshotString(surface.kind, 80);
+	if (!studioKind) return null;
+
+	const subTab = clampSnapshotString(
+		readSurfaceStringProp(surface, "initialTab") ??
+			readSurfaceStringProp(surface, "section") ??
+			readSurfaceStringProp(surface, "mode") ??
+			readSurfaceStringProp(surface, "initialDocType"),
+		80,
+	);
+	const activeStudyUid = clampSnapshotString(
+		readSurfaceStringProp(surface, "studyId") ??
+			readNestedSurfaceString(surface, "payload", "studyId"),
+		160,
+	);
+
+	const invoiceId = clampSnapshotString(readSurfaceStringProp(surface, "invoiceId"), 120);
+	const planId = clampSnapshotString(readSurfaceStringProp(surface, "planId"), 120);
+	const orderId = clampSnapshotString(
+		readNestedSurfaceString(surface, "payload", "orderId") ??
+			readSurfaceStringProp(surface, "orderId"),
+		120,
+	);
+	const rawToothNumber = isPlainRecord(surface) ? surface.toothNumber : undefined;
+	const toothNumber =
+		typeof rawToothNumber === "number" &&
+		Number.isInteger(rawToothNumber) &&
+		((rawToothNumber >= 11 && rawToothNumber <= 48) || (rawToothNumber >= 51 && rawToothNumber <= 85))
+			? String(rawToothNumber)
+			: undefined;
+	const doctorId = clampSnapshotString(
+		readNestedSurfaceString(surface, "detail", "doctorId") ??
+			readSurfaceStringProp(surface, "doctorId"),
+		120,
+	);
+	const modalPatientId = clampSnapshotString(
+		readSurfaceStringProp(surface, "patientId") ??
+			readNestedSurfaceString(surface, "payload", "patientId") ??
+			(boundPatientId ?? undefined),
+		120,
+	);
+
+	let entityId: string | undefined;
+	let entityType: string | undefined;
+	if (invoiceId) {
+		entityId = invoiceId;
+		entityType = "invoice";
+	} else if (planId) {
+		entityId = planId;
+		entityType = "treatment_plan";
+	} else if (orderId) {
+		entityId = orderId;
+		entityType = "lab_order";
+	} else if (toothNumber) {
+		entityId = toothNumber;
+		entityType = "tooth";
+	} else if (doctorId) {
+		entityId = doctorId;
+		entityType = "doctor_payroll";
+	} else if (modalPatientId) {
+		entityId = modalPatientId;
+		entityType = "patient";
+	}
+
+	return {
+		studioKind,
+		...(subTab ? { subTab } : {}),
+		...(entityId ? { entityId } : {}),
+		...(entityType ? { entityType } : {}),
+		...(activeStudyUid ? { activeStudyUid } : {}),
 	};
 }
 
@@ -283,13 +389,30 @@ export function getCurrentCopilotUiContext(): CopilotUiContext {
 	}
 
 	const baseSurfaceSnapshot = appStore.activeSurfaceSnapshot ?? undefined;
-	const activeSurfaceSnapshot =
-		baseSurfaceSnapshot || rqFallback.activeShiftId
+	const modalState = useModalOrchestratorStore.getState();
+	const modalSurfaceSnapshot = extractModalSurfaceSnapshot(
+		modalState.active,
+		modalState.boundPatientId,
+	);
+	const sameStudioKind =
+		!baseSurfaceSnapshot?.studioKind ||
+		!modalSurfaceSnapshot?.studioKind ||
+		baseSurfaceSnapshot.studioKind === modalSurfaceSnapshot.studioKind;
+	const resolvedShiftId = rqFallback.activeShiftId && !baseSurfaceSnapshot?.activeShiftId
+		? rqFallback.activeShiftId
+		: baseSurfaceSnapshot?.activeShiftId;
+	const activeSurfaceSnapshot: ActiveSurfaceSnapshot | undefined = modalSurfaceSnapshot
+		? {
+				...(sameStudioKind ? (baseSurfaceSnapshot ?? {}) : {}),
+				...(baseSurfaceSnapshot?.periodFilter ? { periodFilter: baseSurfaceSnapshot.periodFilter } : {}),
+				...(baseSurfaceSnapshot?.lastUiError ? { lastUiError: baseSurfaceSnapshot.lastUiError } : {}),
+				...modalSurfaceSnapshot,
+				...(resolvedShiftId ? { activeShiftId: resolvedShiftId } : {}),
+			}
+		: baseSurfaceSnapshot || rqFallback.activeShiftId
 			? {
 					...(baseSurfaceSnapshot ?? {}),
-					...(rqFallback.activeShiftId && !baseSurfaceSnapshot?.activeShiftId
-						? { activeShiftId: rqFallback.activeShiftId }
-						: {}),
+					...(resolvedShiftId ? { activeShiftId: resolvedShiftId } : {}),
 				}
 			: undefined;
 
@@ -324,6 +447,9 @@ export function getCurrentCopilotUiContext(): CopilotUiContext {
 		...(rqFallback.openTasksCount !== undefined
 			? { openTasksCount: rqFallback.openTasksCount }
 			: {}),
+		...(modalSurfaceSnapshot?.studioKind ? { openModalKind: modalSurfaceSnapshot.studioKind } : {}),
+		...(modalSurfaceSnapshot?.subTab ? { openModalSubTab: modalSurfaceSnapshot.subTab } : {}),
+		...(modalState.backStack.length > 0 ? { modalStackDepth: modalState.backStack.length } : {}),
 		...(focusedEntity ? { focusedEntity } : {}),
 	};
 

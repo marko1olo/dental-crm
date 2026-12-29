@@ -550,7 +550,7 @@ export function buildCbctReportData(params: {
 			angulationDeg: implantPose.angulationDeg,
 			entryDepthMm: implantPose.entryPoint.y,
 			targetToothFdi,
-			priceKopecks: spec.priceKopecks,
+			...(spec.priceKopecks !== null ? { priceKopecks: spec.priceKopecks } : {}),
 		},
 		bone: {
 			mischClass: mischResult.mischClass,

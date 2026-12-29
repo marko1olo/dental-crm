@@ -22,7 +22,7 @@ export interface VirtualImplantSpec {
 	readonly lengthMm: number;
 	readonly platformDiameterMm: number;
 	readonly apexDiameterMm: number;
-	readonly priceKopecks: number;
+	readonly priceKopecks: number | null;
 	readonly articleNumber: string;
 }
 
@@ -103,7 +103,7 @@ export interface ComprehensiveCbctPlanAudit {
 	readonly treatmentPlanItem: {
 		readonly code: string;
 		readonly nameRu: string;
-		readonly priceKopecks: number;
+		readonly priceKopecks: number | null;
 		readonly priceFormattedRu: string;
 	};
 }

@@ -3,7 +3,7 @@
  * Декомпозирован из implantCatalogData.ts по Мандатам 8b и 8zi.
  */
 
-import { FALLBACK_IMPLANT_FIXTURE_PRICES_KOPECKS } from "../radiology/radiologyPriceFallback";
+import { getFallbackImplantFixturePriceKopecks } from "../radiology/radiologyPriceFallback";
 
 export type ClinicalImplantBrandKey = "osstem" | "straumann" | "nobel_biocare" | "dentium" | "mis";
 
@@ -83,7 +83,7 @@ export interface ClinicalImplantSpec {
 	readonly apexDiameterMm: number;
 	readonly apicalTaperLengthMm: number;
 	readonly safetyZoneMm: number;
-	readonly priceKopecks: number;
+	readonly priceKopecks: number | null;
 	readonly articleNumber: string;
 	readonly platformColorHex: string;
 	readonly clinicalIndicationRu: string;
@@ -107,8 +107,6 @@ export function buildClinicalImplantSpec(
 
 	const apexDiameterMm = Number((diameterMm * 0.68).toFixed(1));
 	const apicalTaperLengthMm = Math.min(3.0, Number((lengthMm * 0.28).toFixed(1)));
-
-	const basePriceKopecks: Record<ClinicalImplantBrandKey, number> = FALLBACK_IMPLANT_FIXTURE_PRICES_KOPECKS;
 
 	const prefix: Record<ClinicalImplantBrandKey, string> = {
 		osstem: "TS3S",
@@ -142,7 +140,9 @@ export function buildClinicalImplantSpec(
 		apexDiameterMm,
 		apicalTaperLengthMm,
 		safetyZoneMm: 2.0,
-		priceKopecks: basePriceKopecks[brand] ?? 2000000,
+		get priceKopecks(): number | null {
+			return getFallbackImplantFixturePriceKopecks(brand);
+		},
 		articleNumber,
 		platformColorHex: color,
 		clinicalIndicationRu: indicationRu,

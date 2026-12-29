@@ -121,13 +121,16 @@ export function executeExportToPlan(params: CbctTreatmentPlanExportParams): void
 		code804n: item.code804n,
 		name: item.name,
 		category: item.category,
-		priceRub: item.priceRub,
-		unitPriceRub: item.priceRub,
+		priceRub: item.priceRub ?? 0,
+		unitPriceRub: item.priceRub ?? 0,
 		discountRub: 0,
 		quantity: 1,
 		phase: item.phase,
 		stageKind: item.stageKind,
 		isAuto: false,
+		fromCatalog: item.fromCatalog ?? false,
+		isDraft: item.priceRub === null,
+		requiresManualPricing: item.priceRub === null,
 		materials: item.materials,
 		clinicalRationale: item.clinicalRationale,
 	}));
@@ -189,12 +192,20 @@ export function executeExportToPlan(params: CbctTreatmentPlanExportParams): void
 		onApplyToPlan(planItems[0]);
 	}
 
-	const totalRub = suite.totalPriceRub.toLocaleString("ru-RU");
-	showToast(
-		`Хирургический этап #${targetTooth} со срезом КЛКТ: имплантат (${kopecksToRubles(suite.implantPriceKopecks).toLocaleString("ru-RU")} ₽) + формирователь + абатмент = ${totalRub} ₽ добавлен в план лечения!`,
-		"success",
-		5000,
-	);
+	if (suite.totalPriceRub !== null && suite.implantPriceKopecks !== null) {
+		const totalRub = suite.totalPriceRub.toLocaleString("ru-RU");
+		showToast(
+			`Хирургический этап #${targetTooth} со срезом КЛКТ: имплантат (${kopecksToRubles(suite.implantPriceKopecks).toLocaleString("ru-RU")} ₽) + формирователь + абатмент = ${totalRub} ₽ добавлен в план лечения!`,
+			"success",
+			5000,
+		);
+	} else {
+		showToast(
+			`Хирургический этап #${targetTooth} со срезом КЛКТ добавлен в план лечения — цены из прейскуранта не заданы`,
+			"success",
+			5000,
+		);
+	}
 }
 
 /**
