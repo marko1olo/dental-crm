@@ -32,7 +32,11 @@ import {
 import { createApiLogger } from "../../observability/logger.js";
 import { isPlainRecord } from "../../lib/safeHttpJson.js";
 import {
+	AiQuotaOrganizationRequiredError,
+	getActiveAiPrivacyContext,
+	isValidPrivacyOrgUuid,
 	prepareAiOutboundGuard,
+	resolveCurrentOrganizationId,
 	stripBinaryPiiMetadata,
 } from "../privacy/index.js";
 
@@ -45,6 +49,13 @@ export async function analyzeImagingStudy(
 	imageBase64: string,
 	options?: RadiographAnalysisOptions,
 ): Promise<RadiographAnalysisResult> {
+	const resolvedOrgId = resolveCurrentOrganizationId(options?.organizationId);
+	if (!resolvedOrgId || !isValidPrivacyOrgUuid(resolvedOrgId)) {
+		throw new AiQuotaOrganizationRequiredError();
+	}
+	const resolvedUserId =
+		options?.userId ?? getActiveAiPrivacyContext()?.userId ?? null;
+
 	const groqKeys = GROQ_VISION_MODEL ? getProviderKeyCandidates(GROQ_PROVIDER_ID) : [];
 	const geminiKeys = getProviderKeyCandidates(GEMINI_PROVIDER_ID);
 	const cloptimaKeys = getCloptimaApiKeyCandidates();
@@ -59,6 +70,8 @@ export async function analyzeImagingStudy(
 	}
 
 	const guard = await prepareAiOutboundGuard({
+		organizationId: resolvedOrgId,
+		...(resolvedUserId ? { userId: resolvedUserId } : {}),
 		feature: "vision_radiograph_analysis",
 	});
 
@@ -93,7 +106,12 @@ export async function analyzeImagingStudy(
 		const key = `${slot.provider}:${model}`;
 		if (seenSlotKey.has(key)) return;
 		seenSlotKey.add(key);
-		pass1Slots.push({ provider: slot.provider, model });
+		pass1Slots.push({
+			provider: slot.provider,
+			model,
+			organizationId: resolvedOrgId,
+			...(resolvedUserId ? { userId: resolvedUserId } : {}),
+		});
 	};
 	if (GEMINI_VISION_MODEL) {
 		pushUniqueSlot({ provider: "gemini", model: GEMINI_VISION_MODEL });

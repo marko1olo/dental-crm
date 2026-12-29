@@ -23,6 +23,8 @@ import { AiPrivacySession } from "./privacy/index.js";
 import type { AgentRouterClientConfig, RouterRecordUsageInput } from "./router/routerTypes.js";
 import {
 	buildChatPayload,
+	getActiveSupportedGeminiModels,
+	isGeminiThinkingModel,
 	isGroqModel,
 	modelForbidsTemperature,
 	resolveEffectiveKeys,
@@ -1275,6 +1277,147 @@ test("Timeless manifest runtime: AgentRouterClient, validateGeminiApiKeyLive, an
 			byokApiKey: "AIzaSyByokHotManifest33333",
 		});
 		assert.equal(routed.model, nextModel);
+	} finally {
+		resetModelManifestV2Cache();
+		if (prevAllowDirect === undefined) delete process.env.DENTE_AI_ALLOW_DIRECT_FALLBACK;
+		else process.env.DENTE_AI_ALLOW_DIRECT_FALLBACK = prevAllowDirect;
+		if (prevModelEnv === undefined) delete process.env.AGENTROUTER_MODEL;
+		else process.env.AGENTROUTER_MODEL = prevModelEnv;
+	}
+});
+
+test("Timeless manifest runtime: isGeminiModel, getActiveSupportedGeminiModels, and deprecated defaults stay synced on hot-swap", async () => {
+	const prevAllowDirect = process.env.DENTE_AI_ALLOW_DIRECT_FALLBACK;
+	const prevModelEnv = process.env.AGENTROUTER_MODEL;
+	delete process.env.AGENTROUTER_MODEL;
+	process.env.DENTE_AI_ALLOW_DIRECT_FALLBACK = "1";
+	try {
+		assert.equal(DEFAULT_AGENTROUTER_MODEL, SEED_MODEL_MANIFEST_V2.providerDefaults?.agentrouter);
+		assert.equal(DEFAULT_GEMINI_MODEL, SEED_MODEL_MANIFEST_V2.providerDefaults?.gemini);
+
+		const customAlias = "aurora-dental-v9";
+		assert.equal(isGeminiModel(customAlias), false);
+		assert.equal(getActiveSupportedGeminiModels().includes(customAlias), false);
+		// Heterogeneous vision slots carry non-Gemini models; they MUST stay false
+		assert.equal(isGeminiModel("gpt-6.2-sol"), false);
+		assert.equal(isGeminiModel("qwen2.5-vl:7b"), false);
+		// Cloptima-routed Gemini models remain recognized as Gemini thinking models
+		assert.equal(isGeminiModel("gemini-4-argon"), true);
+		assert.equal(isGeminiThinkingModel("gemini-4-argon"), true);
+
+		const sentModels: string[] = [];
+		const client = new AgentRouterClient({
+			...unitGuardOptions(),
+			apiKeys: ["AIzaSyAliasHotSwap11111"],
+			fetchFn: async (_url, init) => {
+				const parsed = JSON.parse(String(init?.body ?? "{}")) as { model?: string };
+				if (parsed.model) sentModels.push(parsed.model);
+				return new Response(
+					JSON.stringify({
+						id: "chatcmpl-alias-swap",
+						object: "chat.completion",
+						created: 1728000000,
+						model: parsed.model ?? "unknown",
+						choices: [
+							{
+								index: 0,
+								message: { role: "assistant", content: "OK" },
+								finish_reason: "stop",
+							},
+						],
+					}),
+					{ status: 200, headers: { "Content-Type": "application/json" } },
+				);
+			},
+		});
+
+		// Hot-swap a non-"gemini"-named model routed via modelProviders + providerDefaults
+		applyModelManifestV2({
+			...SEED_MODEL_MANIFEST_V2,
+			manifestSeq: SEED_MODEL_MANIFEST_V2.manifestSeq + 1,
+			providerDefaults: {
+				...SEED_MODEL_MANIFEST_V2.providerDefaults,
+				gemini: customAlias,
+			},
+			modelProviders: {
+				...SEED_MODEL_MANIFEST_V2.modelProviders,
+				[customAlias]: "gemini",
+			},
+			slots: {
+				...SEED_MODEL_MANIFEST_V2.slots,
+				clinical_vision: {
+					...SEED_MODEL_MANIFEST_V2.slots.clinical_vision,
+					models: [customAlias, ...SEED_MODEL_MANIFEST_V2.slots.clinical_vision.models],
+					deprecatedModels: ["gemini-3.6-flash"],
+				},
+			},
+		});
+
+		assert.equal(isGeminiModel(customAlias), true);
+		assert.equal(isGeminiThinkingModel(customAlias), true);
+		assert.equal(getActiveSupportedGeminiModels().includes(customAlias), true);
+		assert.equal(getActiveSupportedGeminiModels().includes("gemini-3.6-flash"), false);
+		assert.equal(resolveDefaultGeminiModel(), customAlias);
+
+		await client.createChatCompletion({
+			messages: [{ role: "user", content: "Проверка алиаса" }],
+		});
+		assert.equal(sentModels[0], customAlias);
+
+		// Custom manifest passed directly to resolveDefaultGeminiModel must evaluate isGeminiThinkingModel against that manifest
+		const customInlineManifest = {
+			...SEED_MODEL_MANIFEST_V2,
+			modelProviders: {
+				...SEED_MODEL_MANIFEST_V2.modelProviders,
+				"inline-zenith-x1": "google",
+			},
+			slots: {
+				...SEED_MODEL_MANIFEST_V2.slots,
+				clinical_vision: {
+					...SEED_MODEL_MANIFEST_V2.slots.clinical_vision,
+					models: ["inline-zenith-x1"],
+				},
+			},
+		};
+		assert.equal(resolveDefaultGeminiModel(customInlineManifest), "inline-zenith-x1");
+
+		// Hot-swap remapping alias to another non-proxy provider flips isGeminiModel back to false immediately
+		applyModelManifestV2({
+			...SEED_MODEL_MANIFEST_V2,
+			manifestSeq: SEED_MODEL_MANIFEST_V2.manifestSeq + 2,
+			modelProviders: {
+				...SEED_MODEL_MANIFEST_V2.modelProviders,
+				[customAlias]: "openai",
+			},
+		});
+		assert.equal(isGeminiModel(customAlias), false);
+		assert.equal(getActiveSupportedGeminiModels().includes(customAlias), false);
+
+		// Hot-swap fictional future Gemini model "gemini-99-live" -> picked up live without restart
+		const futureLiveModel = "gemini-99-live";
+		applyModelManifestV2({
+			...SEED_MODEL_MANIFEST_V2,
+			manifestSeq: SEED_MODEL_MANIFEST_V2.manifestSeq + 3,
+			providerDefaults: {
+				...SEED_MODEL_MANIFEST_V2.providerDefaults,
+				gemini: futureLiveModel,
+			},
+			slots: {
+				...SEED_MODEL_MANIFEST_V2.slots,
+				clinical_vision: {
+					...SEED_MODEL_MANIFEST_V2.slots.clinical_vision,
+					models: [futureLiveModel, ...SEED_MODEL_MANIFEST_V2.slots.clinical_vision.models],
+				},
+			},
+		});
+		assert.equal(isGeminiModel(futureLiveModel), true);
+		assert.equal(isGeminiThinkingModel(futureLiveModel), true);
+		assert.equal(getActiveSupportedGeminiModels().includes(futureLiveModel), true);
+		assert.equal(resolveDefaultGeminiModel(), futureLiveModel);
+		await client.createChatCompletion({
+			messages: [{ role: "user", content: "Проверка будущей модели" }],
+		});
+		assert.equal(sentModels[1], futureLiveModel);
 	} finally {
 		resetModelManifestV2Cache();
 		if (prevAllowDirect === undefined) delete process.env.DENTE_AI_ALLOW_DIRECT_FALLBACK;

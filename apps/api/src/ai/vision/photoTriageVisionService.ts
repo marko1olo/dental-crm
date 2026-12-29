@@ -143,6 +143,7 @@ const rawVlmTriageJsonSchema = z.object({
 
 export interface PhotoTriageCallInput {
 	readonly organizationId: string;
+	readonly userId?: string | null | undefined;
 	readonly attachmentId: string;
 	readonly patientId?: string | null | undefined;
 	readonly token?: string | null | undefined;
@@ -326,13 +327,15 @@ async function callRfVisionChatEndpoint(input: {
 	readonly slot: TriageVisionCandidateSlot;
 	readonly imageDataUrl: string;
 	readonly organizationId: string;
+	readonly userId?: string | null | undefined;
 }): Promise<string> {
-	const { slot, imageDataUrl, organizationId } = input;
+	const { slot, imageDataUrl, organizationId, userId } = input;
 	if (!slot.baseUrl) {
 		throw new Error(`RF endpoint baseUrl is not configured for ${slot.model}`);
 	}
 	await prepareAiOutboundGuard({
 		organizationId,
+		...(userId ? { userId } : {}),
 		provider: slot.provider,
 		model: slot.model,
 		baseUrl: slot.baseUrl,
@@ -683,6 +686,7 @@ export async function runPhotoTriageVision(
 					slot,
 					imageDataUrl,
 					organizationId: input.organizationId,
+					...(input.userId ? { userId: input.userId } : {}),
 				});
 			} else {
 				const isByok = policy.routingMode === "custom_byok";
@@ -697,6 +701,7 @@ export async function runPhotoTriageVision(
 					isByok,
 					privacyMode: policy.privacyMode,
 					organizationId: input.organizationId,
+					...(input.userId ? { userId: input.userId } : {}),
 				};
 				let keyCandidate = "";
 				if (!useSealedDefault) {
@@ -805,6 +810,7 @@ export async function runPhotoTriageVision(
 	if (modelUsed && providerUsed && !usageAlreadyRecorded) {
 		await recordAiUsage({
 			organizationId: input.organizationId,
+			...(input.userId ? { userId: input.userId } : {}),
 			provider: providerUsed,
 			model: modelUsed,
 			feature: "photo_triage_vision",

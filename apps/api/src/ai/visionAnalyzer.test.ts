@@ -2,8 +2,9 @@
  * visionAnalyzer.test.ts — Unit Tests for Decomposed Vision Subsystem (Mandate 8b & 8l)
  */
 
-import { describe, it } from "node:test";
+import { after, before, describe, it, mock } from "node:test";
 import assert from "node:assert/strict";
+import { and, eq } from "drizzle-orm";
 import {
 	enhanceVisioGraphImage,
 	bufferToDataUrl,
@@ -16,9 +17,17 @@ import {
 	PASS2_PROMPT,
 } from "./vision/visionPrompts.js";
 import {
+	analyzeImagingStudy,
 	analyzeRadiographBuffer,
 	type RadiographAnalysisResult,
 } from "./visionAnalyzer.js";
+import { AiQuotaOrganizationRequiredError } from "./privacy/index.js";
+import { withSuperuserBypass, withTenantReadCtx } from "../db/rls.js";
+import { aiUsageLedger, organizations, users } from "../db/schema.js";
+import {
+	fixtureUuid,
+	purgeFixtureOrganizations,
+} from "../tests/support/fixtureOrganizations.js";
 
 interface ToothUpdateFinding {
 	code: string;
@@ -100,5 +109,145 @@ describe("Vision Subsystem Decomposition (Mandate 8b)", () => {
 		assert.throws(() => {
 			extractJson("Просто текст без фигурных скобок");
 		}, /Не удалось извлечь JSON/);
+	});
+});
+
+describe("visionAnalyzerCore explicit organizationId/userId without ALS", () => {
+	const orgId = fixtureUuid("visionAnalyzerCoreExplicitCtx", 1);
+	const userId = fixtureUuid("visionAnalyzerCoreExplicitCtx", 2);
+	const tinyPng =
+		"data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNk+A8AAQUBAScY42YAAAAASUVORK5CYII=";
+
+	before(async () => {
+		await purgeFixtureOrganizations([orgId]);
+		await withSuperuserBypass(async (tx) => {
+			await tx
+				.insert(organizations)
+				.values({ id: orgId, name: "Vision Explicit Context Clinic" })
+				.onConflictDoNothing({ target: organizations.id });
+			await tx
+				.insert(users)
+				.values({
+					id: userId,
+					organizationId: orgId,
+					fullName: "Др. Контекстный Проверка",
+					role: "doctor",
+					isActive: true,
+				})
+				.onConflictDoNothing({ target: users.id });
+		});
+	});
+
+	after(async () => {
+		await purgeFixtureOrganizations([orgId]);
+	});
+
+	it("rejects with 403 AiQuotaOrganizationRequiredError outside ALS when organizationId is missing or invalid (even without API keys)", async () => {
+		const prevDirect = process.env.DENTE_AI_ALLOW_DIRECT_FALLBACK;
+		const prevGemini = process.env.GEMINI_API_KEY;
+		const prevGroq = process.env.GROQ_API_KEY;
+		const prevCloptima = process.env.CLOPTIMA_API_KEY;
+		process.env.DENTE_AI_ALLOW_DIRECT_FALLBACK = "1";
+		delete process.env.GEMINI_API_KEY;
+		delete process.env.GROQ_API_KEY;
+		delete process.env.CLOPTIMA_API_KEY;
+		try {
+			await assert.rejects(
+				() => analyzeImagingStudy(tinyPng, { toothCode: "36" }),
+				(err: unknown) =>
+					err instanceof AiQuotaOrganizationRequiredError && err.statusCode === 403,
+			);
+			await assert.rejects(
+				() => analyzeImagingStudy(tinyPng, { organizationId: "not-a-uuid", toothCode: "36" }),
+				(err: unknown) =>
+					err instanceof AiQuotaOrganizationRequiredError && err.statusCode === 403,
+			);
+		} finally {
+			if (prevDirect === undefined) delete process.env.DENTE_AI_ALLOW_DIRECT_FALLBACK;
+			else process.env.DENTE_AI_ALLOW_DIRECT_FALLBACK = prevDirect;
+			if (prevGemini === undefined) delete process.env.GEMINI_API_KEY;
+			else process.env.GEMINI_API_KEY = prevGemini;
+			if (prevGroq === undefined) delete process.env.GROQ_API_KEY;
+			else process.env.GROQ_API_KEY = prevGroq;
+			if (prevCloptima === undefined) delete process.env.CLOPTIMA_API_KEY;
+			else process.env.CLOPTIMA_API_KEY = prevCloptima;
+		}
+	});
+
+	it("runs Pass 1 and Pass 2 outside ALS using explicit organizationId and userId and attributes ai_usage_ledger rows", async () => {
+		const prevDirect = process.env.DENTE_AI_ALLOW_DIRECT_FALLBACK;
+		const prevGemini = process.env.GEMINI_API_KEY;
+		process.env.DENTE_AI_ALLOW_DIRECT_FALLBACK = "1";
+		process.env.GEMINI_API_KEY = "AIza-test-explicit-ctx-key-9999";
+
+		let callCount = 0;
+		const fetchMock = mock.method(globalThis, "fetch", async () => {
+			callCount += 1;
+			return new Response(
+				JSON.stringify({
+					choices: [
+						{
+							message: {
+								content: JSON.stringify({
+									summary:
+										"Выявлена зона просветления дентина дистальной поверхности зуба 36, рекомендовано очное обследование.",
+									toothUpdates: [
+										{
+											code: "36",
+											state: "caries",
+											visualRegionNote: "Просветление дистального края коронки зуба 36",
+											bbox: { x: 0.4, y: 0.3, width: 0.15, height: 0.2 },
+										},
+									],
+								}),
+							},
+						},
+					],
+					usage: { prompt_tokens: 120, completion_tokens: 40 },
+				}),
+				{ status: 200, headers: { "Content-Type": "application/json" } },
+			);
+		});
+
+		try {
+			const res = await analyzeImagingStudy(tinyPng, {
+				organizationId: orgId,
+				userId,
+				toothCode: "36",
+			});
+
+			assert.equal(callCount, 2, "Expected both Pass 1 and Pass 2 calls");
+			assert.equal(res.toothUpdates.length, 1);
+			assert.equal(res.toothUpdates[0]?.code, "36");
+			assert.ok(res._meta?.pass1Model);
+			assert.ok(res._meta?.pass2Model);
+
+			const usageRows = await withTenantReadCtx(orgId, (tx) =>
+				tx
+					.select({
+						organizationId: aiUsageLedger.organizationId,
+						userId: aiUsageLedger.userId,
+						feature: aiUsageLedger.feature,
+					})
+					.from(aiUsageLedger)
+					.where(
+						and(
+							eq(aiUsageLedger.organizationId, orgId),
+							eq(aiUsageLedger.feature, "vision_cascade"),
+						),
+					),
+			);
+			assert.equal(usageRows.length, 2, "Both Pass 1 and Pass 2 must write usage rows");
+			for (const row of usageRows) {
+				assert.equal(row.organizationId, orgId);
+				assert.equal(row.userId, userId, "Explicit userId must propagate into Pass 1/2 slots and ledger");
+			}
+		} finally {
+			fetchMock.mock.restore();
+			if (prevDirect === undefined) delete process.env.DENTE_AI_ALLOW_DIRECT_FALLBACK;
+			else process.env.DENTE_AI_ALLOW_DIRECT_FALLBACK = prevDirect;
+			if (prevGemini === undefined) delete process.env.GEMINI_API_KEY;
+			else process.env.GEMINI_API_KEY = prevGemini;
+		}
 	});
 });

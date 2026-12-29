@@ -152,6 +152,7 @@ export async function registerAiModelsSyncRoutes(
 			try {
 				const triage = await runPhotoTriageVision({
 					organizationId: ctx.organizationId,
+					...(ctx.principal?.userId ? { userId: ctx.principal.userId } : {}),
 					attachmentId: ctx.body.attachmentId,
 					patientId: ctx.body.patientId ?? null,
 					token: ctx.body.token ?? null,

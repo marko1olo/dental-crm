@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { randomUUID } from "node:crypto";
 import http from "node:http";
-import { after, before, describe, it } from "node:test";
+import { after, before, describe, it, mock } from "node:test";
 import { and, eq } from "drizzle-orm";
 import sharp from "sharp";
 import { applyModelManifestV2, resetModelManifestV2Cache, SEED_MODEL_MANIFEST_V2 } from "../../ai/modelManifestV2.js";
@@ -28,12 +28,17 @@ async function makeTestPng(width: number, height: number): Promise<Buffer> {
 
 describe("Background photo_triage_vision Pipeline & Confidence Gates", () => {
 	const ORG_ID = randomUUID();
+	const USER_ID = randomUUID();
 	const PATIENT_ID = randomUUID();
 
 	before(async () => {
 		await pool.query(
 			`INSERT INTO organizations (id, name, inn) VALUES ($1, $2, $3) ON CONFLICT (id) DO NOTHING`,
 			[ORG_ID, "Photo Triage Test Clinic", "7701999222"],
+		);
+		await pool.query(
+			`INSERT INTO users (id, organization_id, full_name, role, is_active) VALUES ($1, $2, $3, $4, true) ON CONFLICT (id) DO NOTHING`,
+			[USER_ID, ORG_ID, "Др. Фототриаж", "doctor"],
 		);
 		await withTenantWriteCtx(ORG_ID, async (tx) => {
 			await tx.execute(
@@ -47,6 +52,7 @@ describe("Background photo_triage_vision Pipeline & Confidence Gates", () => {
 		try {
 			await pool.query(`DELETE FROM ai_usage_ledger WHERE organization_id = $1`, [ORG_ID]);
 			await pool.query(`DELETE FROM system_background_jobs WHERE organization_id = $1`, [ORG_ID]);
+			await pool.query(`DELETE FROM users WHERE organization_id = $1`, [ORG_ID]);
 		} catch (cleanupErr: unknown) {
 			console.warn("Cleanup notice in photoTriage test:", cleanupErr);
 		}
@@ -257,6 +263,7 @@ describe("Background photo_triage_vision Pipeline & Confidence Gates", () => {
 
 			const rfRes = await runPhotoTriageVision({
 				organizationId: ORG_ID,
+				userId: USER_ID,
 				attachmentId,
 				patientId: PATIENT_ID,
 				token: bridgeToken,
@@ -308,6 +315,11 @@ describe("Background photo_triage_vision Pipeline & Confidence Gates", () => {
 
 			assert.equal(dbCheck.audits.length, 1);
 			assert.equal(dbCheck.usage.length - usageBefore.length, 1);
+			assert.equal(
+				dbCheck.usage.some((row) => row.userId === USER_ID),
+				true,
+				"RF photo triage usage ledger row must record explicit userId",
+			);
 			const jobPhotos = Reflect.get(dbCheck.jobs[0]?.payload || {}, "photos");
 			assert.ok(Array.isArray(jobPhotos) && jobPhotos.length === 1);
 			assert.equal(Reflect.get(jobPhotos[0] || {}, "slotId"), "portrait_rest");
@@ -319,6 +331,75 @@ describe("Background photo_triage_vision Pipeline & Confidence Gates", () => {
 			}
 			resetModelManifestV2Cache();
 			await new Promise<void>((resolve) => rfServer.close(() => resolve()));
+		}
+	});
+
+	it("5. Propagates explicit userId into cloud visionSlot outside ALS and writes ai_usage_ledger.user_id", async () => {
+		const img = await makeTestPng(320, 240);
+		const prevDirect = process.env.DENTE_AI_ALLOW_DIRECT_FALLBACK;
+		const prevGemini = process.env.GEMINI_API_KEY;
+		process.env.DENTE_AI_ALLOW_DIRECT_FALLBACK = "1";
+		process.env.GEMINI_API_KEY = "AIza-test-photo-triage-user-key";
+
+		const fetchMock = mock.method(globalThis, "fetch", async () =>
+			new Response(
+				JSON.stringify({
+					choices: [
+						{
+							message: {
+								content: JSON.stringify({
+									category: "frontal_smile",
+									confidence: 0.92,
+									isMirroredThroughMirror: false,
+								}),
+							},
+						},
+					],
+					usage: { prompt_tokens: 90, completion_tokens: 25 },
+				}),
+				{ status: 200, headers: { "Content-Type": "application/json" } },
+			),
+		);
+
+		try {
+			const res = await runPhotoTriageVision({
+				organizationId: ORG_ID,
+				userId: USER_ID,
+				attachmentId: randomUUID(),
+				patientId: PATIENT_ID,
+				mimeType: "image/png",
+				imageBuffer: img,
+				privacyModeOverride: "anonymized_cloud",
+				persistToDb: false,
+			});
+
+			assert.equal(res.decision, "auto_assigned");
+			assert.equal(res.protocolSlotId, "intraoral_front");
+
+			const cloudRows = await withTenantReadCtx(ORG_ID, (tx) =>
+				tx
+					.select({
+						organizationId: aiUsageLedger.organizationId,
+						userId: aiUsageLedger.userId,
+						feature: aiUsageLedger.feature,
+					})
+					.from(aiUsageLedger)
+					.where(
+						and(
+							eq(aiUsageLedger.organizationId, ORG_ID),
+							eq(aiUsageLedger.feature, "vision_cascade"),
+						),
+					),
+			);
+			assert.equal(cloudRows.length, 1);
+			assert.equal(cloudRows[0]?.organizationId, ORG_ID);
+			assert.equal(cloudRows[0]?.userId, USER_ID);
+		} finally {
+			fetchMock.mock.restore();
+			if (prevDirect === undefined) delete process.env.DENTE_AI_ALLOW_DIRECT_FALLBACK;
+			else process.env.DENTE_AI_ALLOW_DIRECT_FALLBACK = prevDirect;
+			if (prevGemini === undefined) delete process.env.GEMINI_API_KEY;
+			else process.env.GEMINI_API_KEY = prevGemini;
 		}
 	});
 });

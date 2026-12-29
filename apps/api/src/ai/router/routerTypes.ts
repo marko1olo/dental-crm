@@ -2,37 +2,85 @@
  * routerTypes.ts — Type definitions, constants, and custom errors for AgentRouter Client
  */
 
+import { SEED_MODEL_MANIFEST_V2 } from "../modelManifestV2.js";
+
+const EXCLUDED_SEED_GEMINI_RE = /(?:transcribe|tts|translate|image)/i;
+
+function collectSeedGeminiModels(): readonly string[] {
+	const seen = new Set<string>();
+	const models: string[] = [];
+	for (const slot of Object.values(SEED_MODEL_MANIFEST_V2.slots)) {
+		if (!slot) continue;
+		for (const raw of slot.models) {
+			const model = raw.trim();
+			const lower = model.toLowerCase();
+			if (
+				!model ||
+				!lower.includes("gemini") ||
+				EXCLUDED_SEED_GEMINI_RE.test(lower) ||
+				seen.has(model)
+			) {
+				continue;
+			}
+			seen.add(model);
+			models.push(model);
+		}
+	}
+	return Object.freeze(models);
+}
+
 export const DEFAULT_AGENTROUTER_BASE_URL = "https://agentrouter.org/v1";
-export const DEFAULT_AGENTROUTER_MODEL = "gemini-3.6-flash";
 export const DEFAULT_GEMINI_BASE_URL =
 	"https://generativelanguage.googleapis.com/v1beta/openai";
-export const DEFAULT_GEMINI_MODEL = "gemini-3.6-flash";
-export const DEFAULT_GEMINI_FAST_MODEL = "gemini-3.5-flash-lite";
-export const DEFAULT_DEEPSEEK_MODEL = "deepseek-v4.1-flash";
-export const DEFAULT_GROQ_MODEL = "openai/gpt-oss-120b";
-export const DEFAULT_OPENAI_MODEL = "gpt-6.2-sol";
-export const DEFAULT_ANTHROPIC_MODEL = "claude-5.6-sonnet";
-export const DEFAULT_OPENROUTER_MODEL = "qwen/qwen3.5-flash";
-export const DEFAULT_YANDEX_MODEL = "yandexgpt/latest";
-export const DEFAULT_GIGACHAT_MODEL = "GigaChat-Pro";
-export const DEFAULT_OLLAMA_MODEL = "llama3.1:8b";
-export const SUPPORTED_GEMINI_MODELS = [
-	"gemini-4-hydrogen",
-	"gemini-4-neon",
-	"gemini-4-carbon",
-	"gemini-4-argon",
-	"gemini-3.6-flash",
-	"gemini-3.7-flash",
-	"gemini-3.5-flash",
-	"gemini-3.8-flash",
-	"gemini-3.5-flash-lite",
-	"gemini-3.1-flash-lite",
-	"gemini-2.5-flash",
-	"gemini-2.5-pro",
-	"gemini-2.0-flash",
-	"gemini-live",
-] as const;
-export type SupportedGeminiModel = (typeof SUPPORTED_GEMINI_MODELS)[number];
+
+/**
+ * @deprecated Seed-only compatibility snapshot derived from `SEED_MODEL_MANIFEST_V2`.
+ * Runtime code MUST resolve active models dynamically via `getActiveModelManifestV2()`,
+ * `resolveDefaultGeminiModel()`, or `resolveActivePreferredModelForProvider()`.
+ */
+export const DEFAULT_AGENTROUTER_MODEL =
+	SEED_MODEL_MANIFEST_V2.providerDefaults?.agentrouter ?? "";
+/** @deprecated Seed-only snapshot from `SEED_MODEL_MANIFEST_V2.providerDefaults.gemini`. */
+export const DEFAULT_GEMINI_MODEL =
+	SEED_MODEL_MANIFEST_V2.providerDefaults?.gemini ?? "";
+/** @deprecated Seed-only snapshot derived from `SEED_MODEL_MANIFEST_V2.slots.chairside_fast`. */
+export const DEFAULT_GEMINI_FAST_MODEL =
+	SEED_MODEL_MANIFEST_V2.slots.chairside_fast.models.find(
+		(m) =>
+			m.toLowerCase().includes("flash-lite") &&
+			!m.toLowerCase().startsWith("vertex_ai/"),
+	) ?? "";
+/** @deprecated Seed-only snapshot from `SEED_MODEL_MANIFEST_V2.providerDefaults.deepseek`. */
+export const DEFAULT_DEEPSEEK_MODEL =
+	SEED_MODEL_MANIFEST_V2.providerDefaults?.deepseek ?? "";
+/** @deprecated Seed-only snapshot from `SEED_MODEL_MANIFEST_V2.providerDefaults.groq`. */
+export const DEFAULT_GROQ_MODEL =
+	SEED_MODEL_MANIFEST_V2.providerDefaults?.groq ?? "";
+/** @deprecated Seed-only snapshot from `SEED_MODEL_MANIFEST_V2.providerDefaults.openai`. */
+export const DEFAULT_OPENAI_MODEL =
+	SEED_MODEL_MANIFEST_V2.providerDefaults?.openai ?? "";
+/** @deprecated Seed-only snapshot from `SEED_MODEL_MANIFEST_V2.providerDefaults.anthropic`. */
+export const DEFAULT_ANTHROPIC_MODEL =
+	SEED_MODEL_MANIFEST_V2.providerDefaults?.anthropic ?? "";
+/** @deprecated Seed-only snapshot from `SEED_MODEL_MANIFEST_V2.providerDefaults.openrouter`. */
+export const DEFAULT_OPENROUTER_MODEL =
+	SEED_MODEL_MANIFEST_V2.providerDefaults?.openrouter ?? "";
+/** @deprecated Seed-only snapshot from `SEED_MODEL_MANIFEST_V2.providerDefaults.yandexgpt`. */
+export const DEFAULT_YANDEX_MODEL =
+	SEED_MODEL_MANIFEST_V2.providerDefaults?.yandexgpt ?? "";
+/** @deprecated Seed-only snapshot from `SEED_MODEL_MANIFEST_V2.providerDefaults.gigachat`. */
+export const DEFAULT_GIGACHAT_MODEL =
+	SEED_MODEL_MANIFEST_V2.providerDefaults?.gigachat ?? "";
+/** @deprecated Seed-only snapshot from `SEED_MODEL_MANIFEST_V2.providerDefaults.ollama`. */
+export const DEFAULT_OLLAMA_MODEL =
+	SEED_MODEL_MANIFEST_V2.providerDefaults?.ollama ?? "";
+/**
+ * @deprecated Seed-only compatibility snapshot derived from `SEED_MODEL_MANIFEST_V2.slots`.
+ * Runtime checks MUST use `isGeminiModel()` / `getActiveSupportedGeminiModels()` against the live manifest.
+ */
+export const SUPPORTED_GEMINI_MODELS: readonly string[] =
+	collectSeedGeminiModels();
+export type SupportedGeminiModel = string;
 
 export const DEFAULT_AGENTROUTER_KEYS: readonly string[] = Object.freeze(
 	[

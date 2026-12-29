@@ -11,10 +11,13 @@
 
 export {
 	DEFAULT_AGENTROUTER_BASE_URL,
+	/** @deprecated Seed-only snapshot; prefer resolveDefaultGeminiModel(getActiveModelManifestV2()). */
 	DEFAULT_AGENTROUTER_MODEL,
 	DEFAULT_AGENTROUTER_KEYS,
 	DEFAULT_GEMINI_BASE_URL,
+	/** @deprecated Seed-only snapshot; prefer resolveDefaultGeminiModel(getActiveModelManifestV2()). */
 	DEFAULT_GEMINI_MODEL,
+	/** @deprecated Seed-only snapshot; prefer getActiveSupportedGeminiModels() / isGeminiModel(). */
 	SUPPORTED_GEMINI_MODELS,
 	type SupportedGeminiModel,
 	type GeminiHealthCheckResult,
@@ -80,6 +83,8 @@ export {
 	isGemmaModel,
 	isGeminiThinkingModel,
 	isGeminiModel,
+	getActiveSupportedGeminiModels,
+	resolveDefaultGeminiModel,
 	isGroqModel,
 	isGroqEndpoint,
 	isGroqGptOssModel,

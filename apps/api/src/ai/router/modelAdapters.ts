@@ -21,7 +21,6 @@ import {
 	GROQ_QWEN_MAX_INPUT_TOKENS,
 	GROQ_QWEN_MAX_OUTPUT_TOKENS,
 	MIN_REASONING_MAX_TOKENS,
-	SUPPORTED_GEMINI_MODELS,
 } from "./routerTypes.js";
 import { maskApiKey } from "./keyPoolManager.js";
 import {
@@ -76,25 +75,103 @@ export function isGemmaModel(model?: string | null): boolean {
 	return model.trim().toLowerCase().includes("gemma");
 }
 
+const EXCLUDED_GEMINI_CAPABILITY_RE = /(?:transcribe|tts|translate|image)/i;
+
 /**
  * Checks whether the given model is a Gemini thinking-capable model (non-Gemma Gemini).
  * Per `03_TRAPS` #1, default `max_tokens` MUST NOT be clamped to 4096 because thinking tokens share that ceiling.
  */
-export function isGeminiThinkingModel(model?: string | null): boolean {
-	return isGeminiModel(model) && !isGemmaModel(model);
+export function isGeminiThinkingModel(
+	model?: string | null,
+	manifest: ModelManifestV2 = getActiveModelManifestV2(),
+): boolean {
+	return isGeminiModel(model, manifest) && !isGemmaModel(model);
 }
 
 /**
- * Checks whether the given model name belongs to Google Gemini family.
+ * Checks whether the given model belongs to Google Gemini family using the live server ModelManifestV2.
+ * Honors hot-reloaded `modelProviders` overrides (`gemini`/`google` -> true; non-proxy other providers -> false)
+ * and `providerDefaults.gemini` aliases without restart.
  */
-export function isGeminiModel(model?: string | null): boolean {
+export function isGeminiModel(
+	model?: string | null,
+	manifest: ModelManifestV2 = getActiveModelManifestV2(),
+): boolean {
 	if (!model || typeof model !== "string") return false;
-	const lower = model.toLowerCase();
-	return (
-		lower.includes("gemini") ||
-		lower.includes("gemma") ||
-		SUPPORTED_GEMINI_MODELS.some((m) => lower.includes(m))
-	);
+	const trimmed = model.trim();
+	if (!trimmed) return false;
+	const lower = trimmed.toLowerCase();
+	const manifestProvider = resolveModelProviderFromManifest(trimmed, manifest);
+	if (manifestProvider === "gemini" || manifestProvider === "google") {
+		return true;
+	}
+	if (
+		manifestProvider !== null &&
+		manifestProvider !== "cloptima" &&
+		manifestProvider !== "modular"
+	) {
+		return false;
+	}
+	if (lower.includes("gemini") || lower.includes("gemma")) {
+		return true;
+	}
+	const defaultGemini = manifest.providerDefaults?.gemini?.trim().toLowerCase();
+	if (defaultGemini && lower === defaultGemini) {
+		return true;
+	}
+	return false;
+}
+
+/**
+ * Returns deduplicated active Gemini-family chat/vision model IDs from the live server ModelManifestV2,
+ * skipping deprecated entries and picking up hot-reloaded aliases without restart.
+ */
+export function getActiveSupportedGeminiModels(
+	manifest: ModelManifestV2 = getActiveModelManifestV2(),
+): string[] {
+	const deprecated = new Set<string>();
+	for (const slot of Object.values(manifest.slots)) {
+		if (!slot?.deprecatedModels) continue;
+		for (const raw of slot.deprecatedModels) {
+			const norm = raw.trim().toLowerCase();
+			if (norm) deprecated.add(norm);
+		}
+	}
+	const seen = new Set<string>();
+	const result: string[] = [];
+	const pushIfActive = (raw: string | undefined): void => {
+		const model = raw?.trim() ?? "";
+		if (!model) return;
+		const lower = model.toLowerCase();
+		if (
+			deprecated.has(lower) ||
+			EXCLUDED_GEMINI_CAPABILITY_RE.test(lower) ||
+			seen.has(lower)
+		) {
+			return;
+		}
+		seen.add(lower);
+		result.push(model);
+	};
+
+	pushIfActive(manifest.providerDefaults?.gemini);
+	if (manifest.modelProviders) {
+		for (const [model, provider] of Object.entries(manifest.modelProviders)) {
+			const normProv = provider.trim().toLowerCase();
+			if (normProv === "gemini" || normProv === "google") {
+				pushIfActive(model);
+			}
+		}
+	}
+	for (const slot of Object.values(manifest.slots)) {
+		if (!slot) continue;
+		for (const model of slot.models) {
+			if (isGeminiModel(model, manifest)) {
+				pushIfActive(model);
+			}
+		}
+	}
+	return result;
 }
 
 /**
@@ -153,7 +230,9 @@ export function resolveDefaultGeminiModel(
 	for (const slot of candidateSlots) {
 		if (!slot) continue;
 		const deprecated = new Set(slot.deprecatedModels ?? []);
-		const found = slot.models.find((m) => !deprecated.has(m) && isGeminiThinkingModel(m));
+		const found = slot.models.find(
+			(m) => !deprecated.has(m) && isGeminiThinkingModel(m, manifest),
+		);
 		if (found) return found;
 	}
 	return (

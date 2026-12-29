@@ -254,6 +254,8 @@ export async function registerAiAnalysisRoutes(app: FastifyInstance) {
 					async () => {
 						try {
 							const analysis = await analyzeImagingStudy(imageBase64, {
+								organizationId: orgId,
+								...(principal?.userId ? { userId: principal.userId } : {}),
 								toothCode: toothCode || undefined,
 							});
 							summary = analysis.summary;
@@ -495,7 +497,11 @@ export async function registerAiAnalysisRoutes(app: FastifyInstance) {
 						...(principal?.userId ? { userId: principal.userId } : {}),
 						feature: "vision_radiograph_analysis",
 					},
-					() => analyzeImagingStudy(imageBase64),
+					() =>
+						analyzeImagingStudy(imageBase64, {
+							organizationId: orgId,
+							...(principal?.userId ? { userId: principal.userId } : {}),
+						}),
 				);
 				await runWriteTx(async (tx) => {
 					await updateImagingStudyAiSummaryInDb(orgId, id, analysisResult.summary, tx);

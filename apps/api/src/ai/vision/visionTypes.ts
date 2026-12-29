@@ -51,6 +51,8 @@ export interface VisionAttentionZone {
 }
 
 export interface RadiographAnalysisOptions {
+	organizationId?: string | null | undefined;
+	userId?: string | null | undefined;
 	toothCode?: string | null | undefined;
 	clinicalQuestion?: string | null | undefined;
 }
