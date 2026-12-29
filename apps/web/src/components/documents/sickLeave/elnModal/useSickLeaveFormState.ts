@@ -28,7 +28,7 @@ export function useSickLeaveFormState(props: SickLeaveElnModalProps) {
 			id: `p-${Date.now()}`,
 			dateFrom: nextDates.dateFrom,
 			dateTo: nextDates.dateTo,
-			doctorSpecialty: props.initialDoctorSpecialty || 'Врач-стоматолог-хирург',
+			doctorSpecialty: props.initialDoctorSpecialty || '',
 			doctorFio: props.initialDoctorFio || '',
 			doctorSnils: props.initialDoctorSnils || '',
 			doctorRole: 'attending'
@@ -67,7 +67,7 @@ export function useSickLeaveFormState(props: SickLeaveElnModalProps) {
 			const p1: IncapacityPeriod = {
 				...(prev.periods[0] || {
 					id: 'p-1',
-					doctorSpecialty: props.initialDoctorSpecialty || 'Врач-стоматолог-хирург',
+					doctorSpecialty: props.initialDoctorSpecialty || '',
 					doctorFio: props.initialDoctorFio || '',
 					doctorSnils: props.initialDoctorSnils || '',
 					doctorRole: 'attending'
@@ -92,6 +92,6 @@ export function useSickLeaveFormState(props: SickLeaveElnModalProps) {
 		handleQuickSetDays,
 		initialDoctorFio: props.initialDoctorFio || '',
 		initialDoctorSnils: props.initialDoctorSnils || '',
-		initialDoctorSpecialty: props.initialDoctorSpecialty || 'Врач-стоматолог-хирург'
+		initialDoctorSpecialty: props.initialDoctorSpecialty || ''
 	};
 }

@@ -63,7 +63,7 @@ export function IncapacityPeriodCard({
 						type="text"
 						label="Врач"
 						value={period.doctorFio}
-						placeholder="Лечащий врач"
+						placeholder="ФИО врача"
 						onChange={(e) => onFioChange(index, e.target.value)}
 					/>
 				</div>

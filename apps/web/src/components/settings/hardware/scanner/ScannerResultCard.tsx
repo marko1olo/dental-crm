@@ -28,7 +28,7 @@ export const ScannerResultCard: React.FC<Props> = ({ scanResult }) => {
 			<div style={{ display: "flex", alignItems: "center", justifyContent: "space-between" }}>
 				<div style={{ display: "flex", alignItems: "center", gap: "6px", color: "var(--success, green)", fontWeight: 600 }}>
 					<CheckCircle2 size={14} />
-					<span>Код успешно классифицирован ({scanResult.barcodeType.toUpperCase()})</span>
+					<span>Код классифицирован ({scanResult.barcodeType.toUpperCase()})</span>
 				</div>
 				<span style={{ fontSize: "11px", color: "var(--muted)" }}>
 					Источник: {scanResult.scanSource}
@@ -67,13 +67,6 @@ export const ScannerResultCard: React.FC<Props> = ({ scanResult }) => {
 							{scanResult.parsedGs1.isValid ? "Валидный КИЗ (МДЛП)" : "Внутренний штрихкод"}
 						</div>
 					</div>
-				</div>
-			)}
-
-			{scanResult.kraftPackageId && (
-				<div style={{ padding: "8px", background: "var(--paper)", border: "1px solid var(--line)", borderRadius: "6px" }}>
-					<span style={{ color: "var(--muted)", fontSize: "11px" }}>Идентификатор упаковки стерилизации:</span>
-					<div style={{ fontWeight: 600, color: "var(--success, green)" }}>{scanResult.kraftPackageId}</div>
 				</div>
 			)}
 

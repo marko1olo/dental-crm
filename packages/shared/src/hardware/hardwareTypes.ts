@@ -128,7 +128,7 @@ export interface AutoclavePouchLabelPayload {
 	readonly expiryDate: string;
 	/** Full name or surname with initials of the responsible medical operator/nurse */
 	readonly operatorName: string;
-	/** Autoclave model (e.g. "Melag Vacuklav 23B+", "DGM AND 45") */
+	/** Autoclave model (e.g. "Автоклав B-класс") */
 	readonly autoclaveModel?: string | undefined;
 	/** Packaging type */
 	readonly packageType?: "pouch" | "kraft_bag" | "cassette" | "bix" | undefined;

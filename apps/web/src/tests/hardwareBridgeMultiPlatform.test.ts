@@ -259,9 +259,17 @@ describe("Multi-Platform Hardware Bridge & IPC Suite", () => {
 		assert.equal(patientQr.barcodeType, "qr_patient");
 		assert.equal(patientQr.patientId, "p-1042");
 
-		const sanpinKraft = classifyBarcodeScan("SANPIN:CSO-2026-08-23-01", "usb_com_serial");
-		assert.equal(sanpinKraft.barcodeType, "sanpin_kraft");
-		assert.equal(sanpinKraft.kraftPackageId, "CSO-2026-08-23-01");
+		const legacySanpin = classifyBarcodeScan("SANPIN:CSO-2026-08-23-01", "usb_com_serial");
+		assert.equal(legacySanpin.barcodeType, "generic_code");
+		assert.equal("kraftPackageId" in legacySanpin, false);
+
+		const legacyKraft = classifyBarcodeScan("KRAFT:BAG-42", "usb_com_serial");
+		assert.equal(legacyKraft.barcodeType, "generic_code");
+		assert.equal("kraftPackageId" in legacyKraft, false);
+
+		const legacyCso = classifyBarcodeScan("#CSO-2026-08-23-01", "usb_com_serial");
+		assert.equal(legacyCso.barcodeType, "generic_code");
+		assert.equal("kraftPackageId" in legacyCso, false);
 
 		const ean13 = classifyBarcodeScan("4601234567890", "usb_com_serial");
 		assert.equal(ean13.barcodeType, "ean13");
@@ -333,10 +341,14 @@ describe("Multi-Platform Hardware Bridge & IPC Suite", () => {
 			scannedEvent = ev;
 		});
 
-		scannerEmu.triggerScan("SANPIN:CSO-STERIL-001");
+		scannerEmu.triggerScan("DENTE:PATIENT:p-2045");
 		assert.ok(scannedEvent);
-		assert.equal((scannedEvent as DecodedScanResult).barcodeType, "sanpin_kraft");
-		assert.equal((scannedEvent as DecodedScanResult).kraftPackageId, "CSO-STERIL-001");
+		assert.equal((scannedEvent as DecodedScanResult).barcodeType, "qr_patient");
+		assert.equal((scannedEvent as DecodedScanResult).patientId, "p-2045");
+
+		scannerEmu.triggerScan("SANPIN:CSO-STERIL-001");
+		assert.equal((scannedEvent as DecodedScanResult).barcodeType, "generic_code");
+		assert.equal("kraftPackageId" in (scannedEvent as DecodedScanResult), false);
 
 		unsubscribe();
 

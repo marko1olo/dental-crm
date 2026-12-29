@@ -26,13 +26,11 @@ export function HardwareScannerSection() {
 		setScanResult(result);
 
 		if (result.barcodeType === "gs1_datamatrix") {
-			showToast("Код Честный ЗНАК (МДЛП) успешно распознан и валидирован", "success");
-		} else if (result.barcodeType === "sanpin_kraft") {
-			showToast(`Крафт-пакет стерилизации «${result.kraftPackageId}» распознан`, "success");
+			showToast("Код Честный ЗНАК (МДЛП) распознан", "success");
 		} else if (result.barcodeType === "qr_patient") {
-			showToast(`Карта пациента «${result.patientId}» идентифицирована`, "info");
+			showToast(`Карта пациента «${result.patientId}» определена`, "info");
 		} else {
-			showToast(`Штрихкод (${result.barcodeType}) успешно считан`, "success");
+			showToast(`Штрихкод (${result.barcodeType}) считан`, "success");
 		}
 	};
 

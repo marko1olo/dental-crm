@@ -72,6 +72,7 @@ export function DiagnosisParametersFields({ formState, setFormState }: Props) {
 				<DenteTextarea
 					label="Клиническое описание диагноза"
 					value={formState.diagnosisText}
+					placeholder="Например: острый гнойный периостит нижней челюсти"
 					onChange={(e) =>
 						setFormState((prev) => ({ ...prev, diagnosisText: e.target.value }))
 					}

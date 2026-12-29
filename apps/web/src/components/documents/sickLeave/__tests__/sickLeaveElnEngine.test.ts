@@ -1,11 +1,14 @@
 import { describe, it } from "node:test";
 import assert from "node:assert/strict";
+import { execFileSync } from "node:child_process";
 import {
 	computeElnCheckDigit,
 	validateElnNumber,
 	generateElnNumber,
 	validateSickLeaveDuration,
 	ELN_MOD11_WEIGHTS,
+	DEFAULT_CLINIC_OGRN,
+	DEFAULT_CLINIC_LICENCE,
 	calculateDaysBetween,
 	formatDateRu,
 	addDays,
@@ -16,6 +19,7 @@ import {
 	type SickLeaveFormState,
 	type SickLeavePatientData,
 } from "../sickLeaveElnEngine";
+import { createInitialSickLeaveState } from "../elnModal/sickLeaveStateDefaults";
 
 describe("Statutory ELN Engine: MOD 11 Checksum, Verification & Deterministic Generation", () => {
 	describe("1. computeElnCheckDigit (SFR / FSS EIIS Socstrakh Algorithm)", () => {
@@ -194,8 +198,59 @@ describe("Statutory ELN Engine: MOD 11 Checksum, Verification & Deterministic Ge
 		it("calculates calendar days and date spans correctly", () => {
 			assert.equal(calculateDaysBetween("2026-08-01", "2026-08-10"), 10);
 			assert.equal(calculateDaysBetween("2026-08-01", "2026-08-01"), 1);
+			assert.equal(calculateDaysBetween("2026-12-31", "2027-01-02"), 3);
+			assert.equal(calculateDaysBetween("2026-02-31", "2026-03-01"), 0);
 			assert.equal(formatDateRu("2026-08-01"), "01.08.2026");
 			assert.equal(addDays("2026-08-01", 9), "2026-08-10");
+			assert.equal(addDays("2026-12-31", 1), "2027-01-01");
+			assert.equal(addDays("2028-02-28", 1), "2028-02-29");
+			assert.equal(addDays("2026-02-28", 1), "2026-03-01");
+			assert.equal(addDays("2026-03-01", -1), "2026-02-28");
+			assert.equal(addDays("2026-02-31", 1), "2026-02-31");
+			assert.equal(addDays("", 3), "");
+			assert.equal(addDays("2026-12-31", Number.NaN), "2026-12-31");
+		});
+
+		it("addDays and calculateDaysBetween stay invariant across negative, MSK and Far East timezones", () => {
+			const normsUrl = new URL("../elnEngineModules/dentalIcd10DurationNorms.ts", import.meta.url).href;
+			const script = `import(${JSON.stringify(normsUrl)}).then((m) => console.log(JSON.stringify({ nextYear: m.addDays("2026-12-31", 1), leap: m.addDays("2028-02-28", 1), span: m.calculateDaysBetween("2026-12-31", "2027-01-02") })));`;
+			for (const tz of ["America/New_York", "Europe/Moscow", "Asia/Vladivostok"]) {
+				const raw = execFileSync(process.execPath, ["--import", "tsx", "-e", script], {
+					env: { ...process.env, TZ: tz },
+					encoding: "utf8",
+				}).trim();
+				assert.deepEqual(
+					JSON.parse(raw),
+					{ nextYear: "2027-01-01", leap: "2028-02-29", span: 3 },
+					`TZ=${tz} drifted`,
+				);
+			}
+		});
+
+		it("exposes empty clinic requisites and empty initial clinical fields without phantom defaults", () => {
+			assert.equal(DEFAULT_CLINIC_OGRN, "");
+			assert.equal(DEFAULT_CLINIC_LICENCE, "");
+			const { initialForm } = createInitialSickLeaveState({ isOpen: true, onClose: () => {} }, "2026-12-31");
+			assert.equal(initialForm.icd10Code, "");
+			assert.equal(initialForm.diagnosisText, "");
+			assert.equal(initialForm.periods[0]?.doctorSpecialty, "");
+			assert.equal(initialForm.organizationOgrn, "");
+			assert.equal(initialForm.medicalLicenceNumber, "");
+			assert.equal(initialForm.workResumeDate, "2027-01-05");
+
+			const seeded = createInitialSickLeaveState(
+				{
+					isOpen: true,
+					onClose: () => {},
+					initialIcd10Code: "K04.0",
+					initialDiagnosisText: "Острый пульпит",
+					initialDoctorSpecialty: "Врач-стоматолог-терапевт",
+				},
+				"2026-12-31",
+			);
+			assert.equal(seeded.initialForm.icd10Code, "K04.0");
+			assert.equal(seeded.initialForm.diagnosisText, "Острый пульпит");
+			assert.equal(seeded.initialForm.periods[0]?.doctorSpecialty, "Врач-стоматолог-терапевт");
 		});
 
 		it("approves single doctor ELN duration within 15-day limit without Medical Commission", () => {

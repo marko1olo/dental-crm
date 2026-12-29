@@ -109,7 +109,7 @@ export function buildTsplAutoclavePouchLabel(
 	}
 
 	// 2. Header: Clinic / SanPiN Title
-	lines.push('TEXT 15,12,"2",0,1,1,"DENTE СТЕРИЛИЗАЦИЯ (СанПиН)"');
+	lines.push('TEXT 15,12,"2",0,1,1,"СТЕРИЛИЗАЦИЯ (СанПиН)"');
 
 	// 3. Sterilization Batch & Cycle
 	const batchLine = `Партия: ${payload.batchNumber}  Ц:${payload.cycleNumber}`;
@@ -191,7 +191,7 @@ export function buildZplAutoclavePouchLabelString(
 		// Enable UTF-8 encoding in ZPL II
 		"^CI28",
 		// 1. Header
-		"^FO15,12^A0N,22,22^FD DENTE СТЕРИЛИЗАЦИЯ (СанПиН)^FS",
+		"^FO15,12^A0N,22,22^FD СТЕРИЛИЗАЦИЯ (СанПиН)^FS",
 		// 2. Batch & Cycle
 		`^FO15,40^A0N,18,18^FD Партия: ${payload.batchNumber}  Ц:${payload.cycleNumber}^FS`,
 		// 3. Sterilization & Expiry
@@ -267,12 +267,12 @@ export function createSampleAutoclavePouchLabelPayload(
 		cycleNumber: 1,
 		sterilizationDate: `${formatDate(today)} 14:00`,
 		expiryDate: `${formatDate(expDate)} (30 сут)`,
-		operatorName: "Смирнова Е.А.",
-		autoclaveModel: "Melag Vacuklav 23B+",
+		operatorName: "",
+		autoclaveModel: "Автоклав B-класс",
 		program: "134°C / 2.1 bar / 5 мин",
 		indicatorClass: 5,
 		contentsDescription: "Базовый набор стоматолога (зонд, пинцет, зеркало)",
-		dataMatrixCode: "DENTE:SANPIN:B=B2026-09-28-01;C=1;OP=Smirnova;IND=5;PASS=1",
+		dataMatrixCode: "B=B2026-09-28-01;C=1",
 		labelWidthMm: 50,
 		labelHeightMm: 30,
 		...overrides,

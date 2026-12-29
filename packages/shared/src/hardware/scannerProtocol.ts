@@ -4,7 +4,7 @@
  * Provides decoding and frame reconstruction for:
  * 1. USB Virtual COM / RS-232 Serial barcode scanners (Honeywell, Zebra, Datalogic, Mindeo).
  * 2. USB HID Keyboard Emulation burst detection (<35ms inter-character timing).
- * 3. GS1 DataMatrix (Chestny ZNAK / МДЛП), EAN-13, Patient QR and SanPiN Kraft codes.
+ * 3. GS1 DataMatrix (Chestny ZNAK / МДЛП), EAN-13 and Patient QR codes.
  */
 
 import { parseMdlpDataMatrix, type MdlpParsedBarcode } from "../mdlp/index.js";
@@ -12,10 +12,9 @@ import { parseMdlpDataMatrix, type MdlpParsedBarcode } from "../mdlp/index.js";
 export interface DecodedScanResult {
 	readonly rawText: string;
 	readonly scanSource: "usb_com_serial" | "usb_hid_keyboard" | "camera_native";
-	readonly barcodeType: "gs1_datamatrix" | "ean13" | "ean8" | "qr_patient" | "sanpin_kraft" | "generic_code";
+	readonly barcodeType: "gs1_datamatrix" | "ean13" | "ean8" | "qr_patient" | "generic_code";
 	readonly parsedGs1?: MdlpParsedBarcode | undefined;
 	readonly patientId?: string | undefined;
-	readonly kraftPackageId?: string | undefined;
 	readonly timestamp: string;
 }
 
@@ -57,7 +56,7 @@ export class ScannerStreamBuffer {
 }
 
 /**
- * Classifies raw scan string into clinical barcode types (DataMatrix, EAN-13, Patient QR, SanPiN).
+ * Classifies raw scan string into clinical barcode types (DataMatrix, EAN-13, EAN-8, Patient QR).
  */
 export function classifyBarcodeScan(
 	rawText: string,
@@ -79,18 +78,7 @@ export function classifyBarcodeScan(
 		};
 	}
 
-	// 2. SanPiN Kraft Package QR / Barcode (e.g. "SANPIN:CSO-2026-08-23-01" or "KRAFT:...")
-	if (trimmed.startsWith("SANPIN:") || trimmed.startsWith("KRAFT:") || trimmed.startsWith("#CSO-")) {
-		return {
-			rawText: trimmed,
-			scanSource: source,
-			barcodeType: "sanpin_kraft",
-			kraftPackageId: trimmed.replace(/^(SANPIN:|KRAFT:)/, ""),
-			timestamp: nowIso,
-		};
-	}
-
-	// 3. GS1 DataMatrix (Chestny ZNAK / MDLP / Pharma / Implants)
+	// 2. GS1 DataMatrix (Chestny ZNAK / MDLP / Pharma / Implants)
 	const parsedGs1 = parseMdlpDataMatrix(trimmed);
 	if (parsedGs1.isValid || (parsedGs1.gtin && parsedGs1.serialNumber)) {
 		return {
@@ -102,7 +90,7 @@ export function classifyBarcodeScan(
 		};
 	}
 
-	// 4. EAN-13 (13 digits)
+	// 3. EAN-13 (13 digits)
 	if (/^\d{13}$/.test(trimmed)) {
 		return {
 			rawText: trimmed,
@@ -112,7 +100,7 @@ export function classifyBarcodeScan(
 		};
 	}
 
-	// 5. EAN-8 (8 digits)
+	// 4. EAN-8 (8 digits)
 	if (/^\d{8}$/.test(trimmed)) {
 		return {
 			rawText: trimmed,
