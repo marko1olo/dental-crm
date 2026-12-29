@@ -1,6 +1,7 @@
 import { createReadStream } from "node:fs";
 import { readFile, stat } from "node:fs/promises";
 import path from "node:path";
+import { formatShortEntityCode } from "@dental/shared";
 import { and, eq } from "drizzle-orm";
 import { z } from "zod";
 import { auditStructuredClinicalEventFromRequest } from "../../../clinicalAuditService.js";
@@ -483,7 +484,7 @@ export async function fileStreamHandler(context: StudiesReadContext) {
 		try {
 			anonResult = anonymizeDicomBufferDetailed(rawBuf, {
 				patientName: "ANONYMIZED^PATIENT",
-				patientId: `ANON-${study.id.slice(0, 8)}`,
+				patientId: `ANON-${formatShortEntityCode(study.id, 8)}`,
 			});
 		} catch (anonErr: unknown) {
 			if (anonErr instanceof DicomAnonymizerError) {

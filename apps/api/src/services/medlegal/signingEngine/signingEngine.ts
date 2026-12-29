@@ -1,10 +1,11 @@
 import { createHash, randomBytes } from "node:crypto";
-import type {
-	CreateSigningPacketBody,
-	LegalSignatureClass,
-	PepSignerRole,
-	SigningChannel,
-	VerificationLevel,
+import {
+	formatShortEntityCode,
+	type CreateSigningPacketBody,
+	type LegalSignatureClass,
+	type PepSignerRole,
+	type SigningChannel,
+	type VerificationLevel,
 } from "@dental/shared";
 import { and, eq, inArray, isNull } from "drizzle-orm";
 import { recordAuditEventInDb } from "../../../db/auditQuery.js";
@@ -242,7 +243,7 @@ export async function createSigningPacketInTx(
 				channel: "sms",
 				intent: "transactional_reply",
 				scope: "service",
-				body: `Пакет медицинских документов для ознакомления и подписания в клинике (код пакета ${createdPacket.id.slice(0, 8)}).`,
+				body: `Пакет медицинских документов для ознакомления и подписания в клинике (код пакета ${formatShortEntityCode(createdPacket.id, 8)}).`,
 				dedupeKey: `signing-packet:${createdPacket.id}`,
 			},
 			tx,

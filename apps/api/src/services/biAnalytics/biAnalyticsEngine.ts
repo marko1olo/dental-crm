@@ -1,4 +1,4 @@
-import { parseStrictFiniteNumber } from "@dental/shared";
+import { formatShortEntityCode, parseStrictFiniteNumber } from "@dental/shared";
 import { and, eq, inArray, sql } from "drizzle-orm";
 import type { TenantDb } from "../../db/client.js";
 import { withTenantReadCtx } from "../../db/rls.js";
@@ -183,7 +183,7 @@ export async function computeChairUtilizationAll(
 			if (!arr) continue;
 			const i = arr.length;
 			arr.push({
-				name: s.chairId ? `Кресло ${s.chairId.substring(0, 4)}` : "Без кресла",
+				name: s.chairId ? `Кресло ${formatShortEntityCode(s.chairId, 4)}` : "Без кресла",
 				value: Number(s.count),
 				fill: ["#3b82f6", "#10b981", "#f59e0b", "#ef4444"][i % 4] ?? "#3b82f6",
 			});

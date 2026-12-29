@@ -4,6 +4,7 @@
  * Compliant with Minzdrav Order 911n and FZ-63.
  */
 
+import { formatShortEntityCode } from "@dental/shared";
 import { and, eq } from "drizzle-orm";
 import { withTenantReadCtx, withTenantWriteCtx } from "../../../db/rls.js";
 import { withCrossTenantInfra } from "../../../security/publicTokenResolver.js";
@@ -81,7 +82,7 @@ export async function syncPendingStatuses(
 			const statusRes = await client.getRemdDocumentStatus(row.remdTransactionId);
 			if (statusRes.status === "Registered" || statusRes.status === "Rejected") {
 				const isRegistered = statusRes.status === "Registered";
-				const resolvedRemdDocId = statusRes.remdDocumentId ?? row.remdDocumentId ?? `REMD-DOC-${row.id.slice(0, 8)}`;
+				const resolvedRemdDocId = statusRes.remdDocumentId ?? row.remdDocumentId ?? `REMD-DOC-${formatShortEntityCode(row.id, 8)}`;
 
 				let receipt: EgiszRemdRegistrationReceipt | null = null;
 				if (isRegistered) {

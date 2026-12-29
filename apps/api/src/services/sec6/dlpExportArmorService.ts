@@ -12,6 +12,7 @@ import {
 	type CreateExportApprovalResponse,
 	type DlpExportScope,
 	escapeHtml,
+	formatShortEntityCode,
 	resolveValidIanaTimeZone,
 } from "@dental/shared";
 import { and, eq, gt, isNull, sql } from "drizzle-orm";
@@ -711,7 +712,7 @@ export async function renderWatermarkedPatientsPdfExport(params: {
 		watermarkText: params.watermarkEnabled ? params.watermarkText : "DENTE Export",
 		headers: ["ID", "Full Name", "Phone", "Status", "Balance"],
 		rows: params.rows.map((r) => [
-			r.id.slice(0, 8),
+			formatShortEntityCode(r.id, 8),
 			r.fullName,
 			r.phone ?? "-",
 			r.status,

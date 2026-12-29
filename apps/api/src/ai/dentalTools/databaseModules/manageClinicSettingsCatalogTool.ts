@@ -707,12 +707,12 @@ export async function handleManageClinicSettingsCatalog(
 			const backups: Array<{ filename: string; sizeBytes: number; updatedAt: string }> = [];
 			try {
 				const entries = await fsPromises.readdir(backupDir);
-				const tenantPrefix = orgId.slice(0, 8);
+				const tenantToken = orgId.toLowerCase();
 				for (const name of entries) {
 					if (!name.endsWith(".enc") && !name.endsWith(".dentetb2") && !name.endsWith(".json.gz")) {
 						continue;
 					}
-					if (name.includes("org_") && !name.includes(tenantPrefix)) {
+					if (name.includes("org_") && !name.toLowerCase().includes(tenantToken)) {
 						continue;
 					}
 					const st = await fsPromises.stat(path.join(backupDir, name));

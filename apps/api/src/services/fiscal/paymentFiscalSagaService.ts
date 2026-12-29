@@ -3,6 +3,7 @@ import { and, desc, eq, sql } from "drizzle-orm";
 import {
 	resolveValidIanaTimeZone,
 	todayDateKeyInTimeZone,
+	formatShortEntityCode,
 	type FiscalSagaOperationType,
 	type FiscalSagaState,
 	type IssueCorrectionReceiptRequest,
@@ -497,7 +498,7 @@ export async function probeUnknownFiscalSaga(params: {
 	} else if (params.request?.atolUuidProbeStatus === "not_found_404") {
 		probeOutcome = {
 			outcome: "not_written_safe_to_retry",
-			errorMessage: "ATOL UUID lookup returned 404 not found",
+			errorMessage: "Чек не найден на кассе — операция не подтверждена, можно повторить отправку.",
 		};
 	} else if (params.transport) {
 		const controller = new AbortController();
@@ -651,7 +652,7 @@ export async function issueCorrectionReceiptForSaga(params: {
 				),
 			tag1179_prescriptionNumber:
 				params.request.prescriptionDocumentNumber ??
-				`DENTE-CORR-${baseAttempt.id.slice(0, 8)}`,
+				`DENTE-CORR-${formatShortEntityCode(baseAttempt.id, 8)}`,
 		},
 		...(params.request.additionalAttribute1192
 			? { tag1192_additionalAttribute: params.request.additionalAttribute1192 }

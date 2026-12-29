@@ -4,6 +4,7 @@
  * Compliant with Minzdrav of the Russian Federation integration standards for Dental SEMD 108.
  */
 
+import { formatShortEntityCode } from "@dental/shared";
 import { z } from "zod";
 import type { EgiszRemdPackage } from "../cda/signature.js";
 import { createApiLogger, safeLogError } from "../../observability/logger.js";
@@ -142,7 +143,7 @@ export class OiisGatewayClient {
 			};
 		}
 
-		const transactionId = `REMD-${Date.now()}-${pkg.documentId.slice(0, 8)}`;
+		const transactionId = `REMD-${Date.now()}-${formatShortEntityCode(pkg.documentId, 8)}`;
 
 		// 2. Sandbox / Emulation mode for tests or offline operation
 		if (this.config.isSandbox && !process.env.EGISZ_REAL_HTTP) {

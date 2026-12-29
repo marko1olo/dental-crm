@@ -20,6 +20,7 @@ import {
 	calculateNdflDeductionSplitBigInt,
 	classifyNdflServiceCode,
 	formatDateKeyInTimeZone,
+	formatShortEntityCode,
 	type FnsFiscalReceiptItem,
 	type FnsNdflPrintSigningOptions,
 	type FnsNdflXmlResult,
@@ -400,6 +401,7 @@ export class NdflTaxService {
 		const receipts: NdflTaxPreviewReceipt[] = [];
 
 		for (const pay of periodPayments) {
+			const fallbackReceiptCode = formatShortEntityCode(pay.id, 8);
 			const parsedMeta = paymentSplitMetadataSchema.safeParse(pay);
 			const payMeta = parsedMeta.success ? parsedMeta.data : {};
 
@@ -446,7 +448,7 @@ export class NdflTaxService {
 					// повторное вычитание контр-строки исказило бы сумму остальных оплат пациента.
 					receipts.push({
 						id: pay.id,
-						receiptNumber: pay.fiscalReceiptNumber || pay.id.slice(0, 8),
+						receiptNumber: pay.fiscalReceiptNumber || fallbackReceiptCode,
 						fiscalDocumentNumber: fiscalDocNum,
 						receiptDate,
 						serviceName: serviceName.toLowerCase().startsWith("возврат") ? serviceName : `Возврат средств: ${serviceName}`,
@@ -464,7 +466,7 @@ export class NdflTaxService {
 				});
 				receipts.push({
 					id: pay.id,
-					receiptNumber: pay.fiscalReceiptNumber || pay.id.slice(0, 8),
+					receiptNumber: pay.fiscalReceiptNumber || fallbackReceiptCode,
 					fiscalDocumentNumber: fiscalDocNum,
 					receiptDate,
 					serviceName: serviceName.toLowerCase().startsWith("возврат") ? serviceName : `Возврат средств: ${serviceName}`,
@@ -479,7 +481,7 @@ export class NdflTaxService {
 			if (pay.status === "refunded") {
 				receipts.push({
 					id: pay.id,
-					receiptNumber: pay.fiscalReceiptNumber || pay.id.slice(0, 8),
+					receiptNumber: pay.fiscalReceiptNumber || fallbackReceiptCode,
 					fiscalDocumentNumber: fiscalDocNum,
 					receiptDate,
 					serviceName,
@@ -508,7 +510,7 @@ export class NdflTaxService {
 			if (amountKopBi <= 0n) {
 				receipts.push({
 					id: pay.id,
-					receiptNumber: pay.fiscalReceiptNumber || pay.id.slice(0, 8),
+					receiptNumber: pay.fiscalReceiptNumber || fallbackReceiptCode,
 					fiscalDocumentNumber: fiscalDocNum,
 					receiptDate,
 					serviceName,
@@ -526,7 +528,7 @@ export class NdflTaxService {
 				excludedDmsCount += 1;
 				receipts.push({
 					id: pay.id,
-					receiptNumber: pay.fiscalReceiptNumber || pay.id.slice(0, 8),
+					receiptNumber: pay.fiscalReceiptNumber || fallbackReceiptCode,
 					fiscalDocumentNumber: fiscalDocNum,
 					receiptDate,
 					serviceName,
@@ -548,7 +550,7 @@ export class NdflTaxService {
 			) {
 				receipts.push({
 					id: pay.id,
-					receiptNumber: pay.fiscalReceiptNumber || pay.id.slice(0, 8),
+					receiptNumber: pay.fiscalReceiptNumber || fallbackReceiptCode,
 					fiscalDocumentNumber: fiscalDocNum,
 					receiptDate,
 					serviceName,
@@ -567,7 +569,7 @@ export class NdflTaxService {
 				excludedNonMedicalCount += 1;
 				receipts.push({
 					id: pay.id,
-					receiptNumber: pay.fiscalReceiptNumber || pay.id.slice(0, 8),
+					receiptNumber: pay.fiscalReceiptNumber || fallbackReceiptCode,
 					fiscalDocumentNumber: fiscalDocNum,
 					receiptDate,
 					serviceName,
@@ -614,7 +616,7 @@ export class NdflTaxService {
 					splitLines.push({ amountKopecks: splitCode1KopBi, deductionCode: "1" });
 					receipts.push({
 						id: `${pay.id}-code1`,
-						receiptNumber: `${pay.fiscalReceiptNumber || pay.id.slice(0, 8)}/1`,
+						receiptNumber: `${pay.fiscalReceiptNumber || fallbackReceiptCode}/1`,
 						fiscalDocumentNumber: fiscalDocNum,
 						receiptDate,
 						serviceName: `${serviceName} (Код 1: стандартное лечение)`,
@@ -627,7 +629,7 @@ export class NdflTaxService {
 					splitLines.push({ amountKopecks: splitCode2KopBi, deductionCode: "2" });
 					receipts.push({
 						id: `${pay.id}-code2`,
-						receiptNumber: `${pay.fiscalReceiptNumber || pay.id.slice(0, 8)}/2`,
+						receiptNumber: `${pay.fiscalReceiptNumber || fallbackReceiptCode}/2`,
 						fiscalDocumentNumber: fiscalDocNum,
 						receiptDate,
 						serviceName: `${serviceName} (Код 2: дорогостоящее лечение, ПП РФ №458)`,
@@ -664,7 +666,7 @@ export class NdflTaxService {
 						excludedNonMedicalCount += 1;
 						receipts.push({
 							id: `${pay.id}-${item.id || item.name}`,
-							receiptNumber: pay.fiscalReceiptNumber || pay.id.slice(0, 8),
+							receiptNumber: pay.fiscalReceiptNumber || fallbackReceiptCode,
 							fiscalDocumentNumber: fiscalDocNum,
 							receiptDate,
 							serviceName: item.name || "Сопутствующий товар",
@@ -707,7 +709,7 @@ export class NdflTaxService {
 						});
 						receipts.push({
 							id: `${pay.id}-${entry.idSuffix}`,
-							receiptNumber: pay.fiscalReceiptNumber || pay.id.slice(0, 8),
+							receiptNumber: pay.fiscalReceiptNumber || fallbackReceiptCode,
 							fiscalDocumentNumber: fiscalDocNum,
 							receiptDate,
 							serviceName: entry.name,
@@ -727,7 +729,7 @@ export class NdflTaxService {
 
 				receipts.push({
 					id: pay.id,
-					receiptNumber: pay.fiscalReceiptNumber || pay.id.slice(0, 8),
+					receiptNumber: pay.fiscalReceiptNumber || fallbackReceiptCode,
 					fiscalDocumentNumber: fiscalDocNum,
 					receiptDate,
 					serviceName,

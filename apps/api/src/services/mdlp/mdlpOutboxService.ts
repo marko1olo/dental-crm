@@ -382,7 +382,7 @@ export class MdlpOutboxService {
 			.digest("hex")
 			.slice(0, 24);
 		const safeDocNum = docNum.replace(/[^a-zA-Z0-9_-]/g, "").slice(0, 32) || "DOC";
-		const idempotencyKey = `mdlp_outbox_${resolvedSchemaCode}_${organizationId.slice(0, 8)}_${safeDocNum}_${itemsHash}`;
+		const idempotencyKey = `mdlp_outbox_${resolvedSchemaCode}_${formatShortEntityCode(organizationId, 8)}_${safeDocNum}_${itemsHash}`;
 
 		const payload = {
 			organizationId,

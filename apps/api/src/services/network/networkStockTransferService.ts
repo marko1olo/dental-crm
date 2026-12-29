@@ -1,4 +1,5 @@
 import {
+	formatShortEntityCode,
 	parseStrictFiniteNumber,
 	type CreateStockTransferBody,
 	type ReceiveStockTransferBody,
@@ -632,7 +633,7 @@ export async function receiveStockTransferInTx(
 		const unitCostKop = toExactIntKopecks(line.unitCostKopecks);
 
 		if (qtyReceived > 0) {
-			const batchNumber = line.lotNumber ?? `TRF-${transfer.id.slice(0, 8)}`;
+			const batchNumber = line.lotNumber ?? `TRF-${formatShortEntityCode(transfer.id, 8)}`;
 			const expirationDate = line.expiresAt ?? "2099-12-31";
 			const [createdBatch] = await tx
 				.insert(stockBatches)

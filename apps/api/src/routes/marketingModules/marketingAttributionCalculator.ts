@@ -2,7 +2,7 @@
  * marketingAttributionCalculator.ts — Расчет сквозной атрибуции пациентов, ROMI и CAC по каналам.
  */
 
-import { formatInitialsOnly, maskRussianPhone, rublesToKopecks } from "@dental/shared";
+import { formatInitialsOnly, formatShortEntityCode, maskRussianPhone, rublesToKopecks } from "@dental/shared";
 import { isPlainRecord } from "../../lib/safeHttpJson.js";
 import type {
 	ChannelStats,
@@ -337,7 +337,7 @@ export function calculateMarketingAttributionReport(params: {
 		attributions.push({
 			id: `attr-${p.id}`,
 			patientId: p.id,
-			patientFullName: formatInitialsOnly(p.fullName) || `Пациент #${p.id.slice(0, 6)}`,
+			patientFullName: formatInitialsOnly(p.fullName) || `Пациент #${formatShortEntityCode(p.id, 6)}`,
 			phone: maskRussianPhone(p.phone),
 			createdAtIso: p.createdAt ? new Date(p.createdAt).toISOString() : new Date().toISOString(),
 			channelKey: chKey,

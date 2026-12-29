@@ -1064,7 +1064,7 @@ export async function seedDemoAnalyticsHistory(
 			patientId: spec.pat,
 			doctorId: orthopedistUserId,
 			doctorName: doctorNameById.get(orthopedistUserId) ?? null,
-			secureToken: `ztl-hist-${organizationId.slice(0, 8)}-${spec.seq}`,
+			secureToken: `ztl-hist-${isCanonical ? organizationId.slice(0, 8) : organizationId}-${spec.seq}`,
 			toothFdi: spec.tooth,
 			material: spec.mat,
 			colorVita: spec.colorVita,

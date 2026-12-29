@@ -3,6 +3,7 @@ import {
 	REORDER_LOOKBACK_DAYS,
 	computeInventoryReorderSuggestion,
 	formatDateKeyInTimeZone,
+	formatShortEntityCode,
 	parseStrictFiniteNumber,
 	resolveCostKopecks,
 	type GenerateSuggestedPurchaseOrdersInput,
@@ -415,7 +416,7 @@ export async function generateSuggestedPurchaseOrders(
 			(sum, r) => sum + r.estimatedLineTotalKopecks,
 			0,
 		);
-		const orderNumber = `PO-${dateTag}-${String(seq).padStart(2, "0")}-${supId.slice(0, 4).toUpperCase()}`;
+		const orderNumber = `PO-${dateTag}-${String(seq).padStart(2, "0")}-${formatShortEntityCode(supId, 4)}`;
 		seq += 1;
 
 		const [po] = await tx

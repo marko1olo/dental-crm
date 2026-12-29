@@ -2,7 +2,7 @@
  * receiptSbpStatusHandlers.ts — SBP Dynamic QR Status & Manual Confirmation Handler.
  */
 
-import { kopecksToRub, parseKopecks } from "@dental/shared";
+import { formatShortEntityCode, kopecksToRub, parseKopecks } from "@dental/shared";
 import { and, eq, or, sql } from "drizzle-orm";
 import type { FastifyReply, FastifyRequest } from "fastify";
 import {
@@ -154,7 +154,7 @@ async function settleManualSbpPaymentInTx(params: {
 
 	const customerContact = await resolvePatientContactInTx(tx, orgId, patientId);
 	const itemName = invoiceId
-		? `Оплата медицинских услуг по СБП (счёт ${invoiceId.slice(0, 8)})`
+		? `Оплата медицинских услуг по СБП (счёт ${formatShortEntityCode(invoiceId, 8)})`
 		: "Оплата медицинских услуг по СБП";
 	// S04 P1-1: taxation from the clinic tax profile — never a hardcoded usn_income/vat_none.
 	const taxation = await resolveAcquiringFiscalTaxationInTx(tx, orgId);

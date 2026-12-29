@@ -1,5 +1,6 @@
 import {
 	formatDateKeyInTimeZone,
+	formatShortEntityCode,
 	type LegalSignatureClass,
 	resolveValidIanaTimeZone,
 } from "@dental/shared";
@@ -82,7 +83,7 @@ export function buildPdfContentDispositionHeader(
 	return `attachment; filename="${safeAscii}"; filename*=UTF-8''${encodedUtf8}`;
 }
 
-function buildTreatmentPlanPdfDispositionHeader(
+export function buildTreatmentPlanPdfDispositionHeader(
 	documentId: string,
 	patientFullName: string | null | undefined,
 	clinicTz: string | null,
@@ -96,8 +97,9 @@ function buildTreatmentPlanPdfDispositionHeader(
 		new Date(),
 		resolveValidIanaTimeZone(clinicTz),
 	);
-	const utf8Filename = `plan-${patientNameSlug || documentId.slice(0, 8)}-${dateSlug}.pdf`;
-	const asciiFallbackFilename = `plan-${documentId.slice(0, 8)}-${dateSlug}.pdf`;
+	const shortDocCode = formatShortEntityCode(documentId, 8).toLowerCase();
+	const utf8Filename = `plan-${patientNameSlug || shortDocCode}-${dateSlug}.pdf`;
+	const asciiFallbackFilename = `plan-${shortDocCode}-${dateSlug}.pdf`;
 	return buildPdfContentDispositionHeader(utf8Filename, asciiFallbackFilename);
 }
 

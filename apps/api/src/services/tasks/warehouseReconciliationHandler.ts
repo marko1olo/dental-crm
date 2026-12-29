@@ -1,4 +1,4 @@
-import { isValidUuid } from "@dental/shared";
+import { formatShortEntityCode, isValidUuid } from "@dental/shared";
 import { withSavepoint, withTenantWriteCtx } from "../../db/rls.js";
 import { isPlainRecord } from "../../lib/safeHttpJson.js";
 import { createApiLogger, safeLogError } from "../../observability/logger.js";
@@ -132,7 +132,7 @@ export async function handleWarehouseManualReconciliationJob(
 			visitId,
 			severity: "warning",
 			title: "Требуется ручная сверка списания расходников после возврата",
-			message: `Не удалось автоматически вернуть расходники по визиту ${visitId.slice(0, 8)} (${reason}). ${retryErrorText || originalErrorMessage}`.trim(),
+			message: `Не удалось автоматически вернуть расходники по визиту ${formatShortEntityCode(visitId, 8)} (${reason}). ${retryErrorText || originalErrorMessage}`.trim(),
 			payloadJson: {
 				kind: "warehouse_manual_reconciliation",
 				jobId: job.id,

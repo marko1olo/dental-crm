@@ -55,9 +55,10 @@ export async function seedLabOrders(
 	const demoOrder3Material = "Коронка из диоксида циркония на титановом основании (винтовая фиксация)";
 	const demoOrder3Notes =
 		"Имплантат 4,5 × 10 мм, шахта винта по центру жевательной фиссуры.";
-	const demoOrder1Token = `ztl-token-${organizationId.slice(0, 8)}-p1`;
-	const demoOrder2Token = `ztl-token-${organizationId.slice(0, 8)}-p2`;
-	const demoOrder3Token = `ztl-token-${organizationId.slice(0, 8)}-p3`;
+	const orgTokenSlug = isCanonicalDemoOrg ? organizationId.slice(0, 8) : organizationId;
+	const demoOrder1Token = `ztl-token-${orgTokenSlug}-p1`;
+	const demoOrder2Token = `ztl-token-${orgTokenSlug}-p2`;
+	const demoOrder3Token = `ztl-token-${orgTokenSlug}-p3`;
 
 	const [createdLabOrder] = await tx
 		.insert(labOrders)

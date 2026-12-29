@@ -13,7 +13,7 @@
  * - Same Day / Morning of shift (hoursUntil <= 4): Critical alert to avert patient chair collision.
  */
 
-import { formatDateTimeRu } from "@dental/shared";
+import { formatDateTimeRu, formatShortEntityCode } from "@dental/shared";
 import { DEFAULT_CLINIC_TIMEZONE } from "@dental/shared/time/clinicTime";
 import { and, eq, gte, inArray, lte, or } from "drizzle-orm";
 import { withTenantReadCtx } from "../../db/rls.js";
@@ -257,9 +257,9 @@ export async function runZtlLookAheadScan(options?: {
 				let message = "";
 
 				if (urgency === "CRITICAL") {
-				message = `🔥 СРОЧНО: Прием СЕГОДНЯ через ${hoursUntil}ч (${timeFormatted}) у ${patientFullName}. Наряд ЗТЛ #${order.id.slice(0, 8)} (${toothInfo}${materialInfo}) в статусе «${statusRu}». Риск срыва приема! Связаться с ЗТЛ или предупредить пациента до выезда.`;
+				message = `🔥 СРОЧНО: Прием СЕГОДНЯ через ${hoursUntil}ч (${timeFormatted}) у ${patientFullName}. Наряд ЗТЛ #${formatShortEntityCode(order.id, 8)} (${toothInfo}${materialInfo}) в статусе «${statusRu}». Риск срыва приема! Связаться с ЗТЛ или предупредить пациента до выезда.`;
 			} else if (urgency === "HIGH") {
-				message = `⚠️ Завтра примерка через ${hoursUntil}ч (${timeFormatted}) у ${patientFullName}. Наряд #${order.id.slice(0, 8)} (${toothInfo}${materialInfo}) в статусе «${statusRu}». Проверить отправку курьером из ЗТЛ.`;
+				message = `⚠️ Завтра примерка через ${hoursUntil}ч (${timeFormatted}) у ${patientFullName}. Наряд #${formatShortEntityCode(order.id, 8)} (${toothInfo}${materialInfo}) в статусе «${statusRu}». Проверить отправку курьером из ЗТЛ.`;
 			} else {
 				message = `ℹ️ Напоминание: Через ${hoursUntil}ч (${timeFormatted}) запланирован прием у ${patientFullName}. Работа (${toothInfo}${materialInfo}) еще в лаборатории («${statusRu}»). Уточнить готовность у техника.`;
 			}
