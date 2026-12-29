@@ -39,6 +39,59 @@ export interface UseVisitSurgeryStateParams {
 	readonly materialStack?: EffectiveClinicMaterialStack | undefined;
 }
 
+export function resolveSurgicalNormProtocolText(params: {
+	readonly norm: SurgicalOperationNorm;
+	readonly effectiveTooth: number | null;
+	readonly implantBrand: string;
+	readonly implantDiameter: number;
+	readonly implantLength: number;
+	readonly implantTorque: number;
+	readonly implantIsq: number;
+	readonly implantCap: "fdm" | "plug" | "";
+	readonly implantSuture: string;
+}): string {
+	const {
+		norm,
+		effectiveTooth,
+		implantBrand,
+		implantDiameter,
+		implantLength,
+		implantTorque,
+		implantIsq,
+		implantCap,
+		implantSuture,
+	} = params;
+	if (norm.id === "surgery_implant_standard") {
+		return buildStandardImplantationProtocolText({
+			...(effectiveTooth !== null ? { toothFdi: effectiveTooth } : {}),
+			...(implantBrand ? { brand: implantBrand } : {}),
+			...(implantDiameter > 0 ? { diameterMm: implantDiameter } : {}),
+			...(implantLength > 0 ? { lengthMm: implantLength } : {}),
+			...(implantTorque > 0 ? { torqueNcm: implantTorque } : {}),
+			...(implantIsq > 0 ? { isq: implantIsq } : {}),
+			...(implantCap ? { capType: implantCap } : {}),
+			...(implantSuture ? { sutureMaterial: implantSuture } : {}),
+			postOpXray: true,
+		});
+	}
+	if (norm.category === "extraction") {
+		const complexity =
+			norm.id === "surgery_extraction_complex"
+				? "complex"
+				: norm.id === "surgery_extraction_atypical"
+					? "impacted_dystopic"
+					: "simple";
+		return buildStandardExtractionProtocolText({
+			...(effectiveTooth !== null ? { toothFdi: effectiveTooth } : {}),
+			complexity,
+			hemostasis: ["alvogyl", "hemostatic_sponge", "vicryl_suture", "tampon"],
+			sutureMaterial: "Полигликолид / ПГА 4-0 (плетёный)",
+			postOpXray: true,
+		});
+	}
+	return norm.standardProtocolTextRu;
+}
+
 export function useVisitSurgeryState(params: UseVisitSurgeryStateParams | number = {}) {
 	const normalizedParams: UseVisitSurgeryStateParams = typeof params === "number" ? { activeTooth: params } : (params ?? {});
 	const {
@@ -84,26 +137,19 @@ export function useVisitSurgeryState(params: UseVisitSurgeryStateParams | number
 
 	const handleNormClick = (norm: SurgicalOperationNorm) => {
 		setSelectedNormId(norm.id);
-		if (norm.id === "surgery_implant_standard") {
-			setProtocolText(buildStandardImplantationProtocolText({
-				...(effectiveTooth !== null ? { toothFdi: effectiveTooth } : {}),
-				...(implantBrand ? { brand: implantBrand } : {}),
-				...(implantDiameter > 0 ? { diameterMm: implantDiameter } : {}),
-				...(implantLength > 0 ? { lengthMm: implantLength } : {}),
-				...(implantTorque > 0 ? { torqueNcm: implantTorque } : {}),
-				...(implantIsq > 0 ? { isq: implantIsq } : {}),
-				...(implantCap ? { capType: implantCap } : {}),
-				...(implantSuture ? { sutureMaterial: implantSuture } : {}),
-				postOpXray: true,
-			}));
-		} else if (norm.category === "extraction") {
-			const complexity = norm.id === "surgery_extraction_complex" ? "complex" : norm.id === "surgery_extraction_atypical" ? "impacted_dystopic" : "simple";
-			setProtocolText(buildStandardExtractionProtocolText({
-				...(effectiveTooth !== null ? { toothFdi: effectiveTooth } : {}), complexity, hemostasis: ["alvogyl", "hemostatic_sponge", "vicryl_suture", "tampon"], sutureMaterial: "Полигликолид / ПГА 4-0 (плетеный)", postOpXray: true,
-			}));
-		} else {
-			setProtocolText(norm.standardProtocolTextRu);
-		}
+		setProtocolText(
+			resolveSurgicalNormProtocolText({
+				norm,
+				effectiveTooth,
+				implantBrand,
+				implantDiameter,
+				implantLength,
+				implantTorque,
+				implantIsq,
+				implantCap,
+				implantSuture,
+			}),
+		);
 		if (norm.defaultToothFdi && !activeTooth) handleToothSelect(norm.defaultToothFdi);
 		showToast(`Норма операции: «${norm.title}»`, "success");
 	};

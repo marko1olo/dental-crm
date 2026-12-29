@@ -23,7 +23,7 @@
 .pc-btn-outline {
 	min-height: 34px;
 	background: transparent;
-	color: var(--pc-primary);
+	color: var(--pc-accent-text);
 	border: 1.5px solid var(--pc-primary);
 	border-radius: var(--pc-radius-sm);
 	padding: 6px 14px;

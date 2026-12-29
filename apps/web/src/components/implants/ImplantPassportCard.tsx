@@ -62,7 +62,7 @@ export const AnatomicalJawArchSchema: React.FC<{
 					<>
 						<rect x={x - 12} y={y - 11} width="24" height="22" rx="5" fill="var(--primary)" stroke="var(--primary)" strokeWidth="1.5" />
 						<circle cx={x} cy={isUpper ? y - 13 : y + 13} r="2.5" fill="var(--warning)" />
-						<text x={x} y={y + 3.5} textAnchor="middle" fill="var(--paper)" fontSize="10" fontWeight="900" fontFamily="monospace">
+						<text x={x} y={y + 3.5} textAnchor="middle" fill="var(--primary-fg)" fontSize="10" fontWeight="900" fontFamily="monospace">
 							{tooth}
 						</text>
 					</>
@@ -109,7 +109,7 @@ export const AnatomicalJawArchSchema: React.FC<{
 				</span>
 				{selectedFdi ? (
 					<div className="flex items-center gap-2 text-[11px] font-sans tabular-nums">
-						<span className="inline-flex items-center gap-1.5 text-[var(--primary)] font-bold">
+						<span className="inline-flex items-center gap-1.5 text-[var(--primary-text)] font-bold">
 							<span className="w-2.5 h-2.5 rounded-xs bg-[var(--primary)] inline-block" />
 							{`Имплантат #${selectedFdi}${brand || (diameterMm && lengthMm) ? ` · ${[brand, diameterMm && lengthMm ? `Ø${Number(diameterMm).toFixed(1)}×${lengthMm} мм` : ""].filter(Boolean).join(" ")}` : ""}`}
 						</span>
@@ -366,7 +366,7 @@ export const ImplantPassportCard: React.FC<ImplantPassportCardProps> = ({
 			<div className="flex flex-col sm:flex-row sm:items-center sm:justify-between border-b border-[var(--line)] pb-2.5 sm:pb-3 gap-2 min-w-0">
 				<div className="flex items-center gap-2 min-w-0 flex-1">
 					{!hideHeaderTitle && (
-						<div className="w-8 h-8 sm:w-9 sm:h-9 rounded-xl bg-[var(--primary-soft,rgba(var(--primary-rgb),0.1))] text-[var(--primary)] flex items-center justify-center shrink-0 border border-[var(--primary-soft,rgba(var(--primary-rgb),0.3))]">
+						<div className="w-8 h-8 sm:w-9 sm:h-9 rounded-xl bg-[var(--teal-soft)] text-[var(--primary-text)] flex items-center justify-center shrink-0 border border-[var(--teal-border)]">
 							<DentalImplant size={20} />
 						</div>
 					)}
@@ -400,7 +400,7 @@ export const ImplantPassportCard: React.FC<ImplantPassportCardProps> = ({
 							variant="ghost"
 							size="md"
 							onClick={handleShareWhatsApp}
-							className="text-[var(--primary)] max-md:min-w-[44px] max-md:min-h-[44px] shrink-0"
+							className="text-[var(--primary-text)] max-md:min-w-[44px] max-md:min-h-[44px] shrink-0"
 							title="Поделиться в WhatsApp"
 							aria-label="Поделиться в WhatsApp"
 							data-testid="btn-share-whatsapp"
@@ -410,7 +410,7 @@ export const ImplantPassportCard: React.FC<ImplantPassportCardProps> = ({
 							variant="ghost"
 							size="md"
 							onClick={handleShareTelegram}
-							className="text-[var(--primary)] max-md:min-w-[44px] max-md:min-h-[44px] shrink-0"
+							className="text-[var(--primary-text)] max-md:min-w-[44px] max-md:min-h-[44px] shrink-0"
 							title="Поделиться в Telegram"
 							aria-label="Поделиться в Telegram"
 							data-testid="btn-share-telegram"
@@ -448,7 +448,7 @@ export const ImplantPassportCard: React.FC<ImplantPassportCardProps> = ({
 				<div className="p-2.5 rounded-xl bg-[var(--paper-soft)] border border-[var(--line)] text-xs space-y-1">
 					<div className="flex items-center justify-between gap-2">
 						<div className="flex items-center gap-1.5 min-w-0">
-							<Award size={15} className="text-[var(--primary)] shrink-0" />
+							<Award size={15} className="text-[var(--primary-text)] shrink-0" />
 							<span className="text-[11px] font-medium text-[var(--muted)]">Локализация</span>
 						</div>
 						<span className="text-[11px] text-[var(--muted)] shrink-0">Постоянный прикус</span>
@@ -495,13 +495,13 @@ export const ImplantPassportCard: React.FC<ImplantPassportCardProps> = ({
 					<div className="min-w-0"><span className="text-[11px] text-[var(--muted)] block">Хирург</span><strong className="font-bold text-[var(--ink)] block truncate" title={displayDoctor || undefined}>{displayDoctor ? displayDoctor.replace(/^Д-р\s+/iu, "") : "—"}</strong></div>
 					<div className="min-w-0"><span className="text-[11px] text-[var(--muted)] block">Дата операции</span><strong className="font-bold text-[var(--ink)] block">{formattedDate}</strong></div>
 					{hasBrand && (
-						<div className="min-w-0"><span className="text-[11px] text-[var(--muted)] block">Система</span><strong className="font-bold text-[var(--primary)] block break-words">{`${data.brand} ${data.model}`.trim()}</strong></div>
+						<div className="min-w-0"><span className="text-[11px] text-[var(--muted)] block">Система</span><strong className="font-bold text-[var(--primary-text)] block break-words">{`${data.brand} ${data.model}`.trim()}</strong></div>
 					)}
 					{hasDimensions && (
 						<div className="min-w-0"><span className="text-[11px] text-[var(--muted)] block">Типоразмер</span><strong className="font-bold text-[var(--ink)] block font-mono">Ø {data.diameterMm} × {data.lengthMm} мм</strong></div>
 					)}
 					{hasTorque && (
-						<div className="min-w-0"><span className="text-[11px] text-[var(--muted)] block">Первичный торк</span><strong className="font-bold text-[var(--primary)] block font-mono">{torqueText}</strong></div>
+						<div className="min-w-0"><span className="text-[11px] text-[var(--muted)] block">Первичный торк</span><strong className="font-bold text-[var(--primary-text)] block font-mono">{torqueText}</strong></div>
 					)}
 					{hasBoneDensity && (
 						<div className="min-w-0"><span className="text-[11px] text-[var(--muted)] block">Плотность кости</span><strong className="font-bold text-[var(--ink)] block font-mono">{densityText}</strong></div>
@@ -553,7 +553,7 @@ export const ImplantPassportCard: React.FC<ImplantPassportCardProps> = ({
 					>
 						<div className="flex items-center justify-between flex-wrap gap-1">
 							<div className="flex items-center gap-2">
-								<Activity size={16} className="text-[var(--primary)] shrink-0" />
+								<Activity size={16} className="text-[var(--primary-text)] shrink-0" />
 								<span className="font-semibold text-[var(--muted)] text-[11px]">
 									Индекс стабильности ISQ
 								</span>
@@ -607,7 +607,7 @@ export const ImplantPassportCard: React.FC<ImplantPassportCardProps> = ({
 					<div className="min-w-0"><span className="text-[11px] text-[var(--muted)] block">Артикул</span><span className={`font-mono font-bold block truncate ${data.catalogArticle ? "text-[var(--ink)]" : "text-[var(--ink-muted)]"}`} data-testid="passport-catalog-article">{data.catalogArticle || "—"}</span></div>
 					<div className="min-w-0"><span className="text-[11px] text-[var(--muted)] block">Партия</span><span className={`font-mono font-bold block truncate ${displayLot ? "text-[var(--ink)]" : "text-[var(--ink-muted)]"}`} title={displayLot || "Не указана"}>{displayLot || "—"}</span></div>
 					<div className="min-w-0"><span className="text-[11px] text-[var(--muted)] block">Серийный номер</span><span className={`font-mono font-bold block truncate ${displaySn ? "text-[var(--ink)]" : "text-[var(--ink-muted)]"}`} title={displaySn || "Не указан"}>{displaySn || "—"}</span></div>
-					<div className="min-w-0"><span className="text-[11px] text-[var(--muted)] block">Стерилен до</span><span className={`font-mono font-bold block truncate ${data.expirationDate ? "text-[var(--primary)]" : "text-[var(--ink-muted)]"}`}>{data.expirationDate || "—"}</span></div>
+					<div className="min-w-0"><span className="text-[11px] text-[var(--muted)] block">Стерилен до</span><span className={`font-mono font-bold block truncate ${data.expirationDate ? "text-[var(--primary-text)]" : "text-[var(--ink-muted)]"}`}>{data.expirationDate || "—"}</span></div>
 				</div>
 			)}
 
@@ -641,7 +641,7 @@ export const ImplantPassportCard: React.FC<ImplantPassportCardProps> = ({
 			{/* Гарантийные обязательства */}
 			<div className="p-3 rounded-xl bg-[var(--paper-soft)] border border-[var(--line)] text-[11px] leading-relaxed text-[var(--muted)] space-y-2">
 				<div className="flex items-center gap-2 text-[var(--ink)] font-bold text-xs">
-					<ShieldCheck size={16} className="text-[var(--primary)] shrink-0" />
+					<ShieldCheck size={16} className="text-[var(--primary-text)] shrink-0" />
 					<span>Гарантийные обязательства клиники и производителя:</span>
 				</div>
 				<div className="grid grid-cols-1 sm:grid-cols-2 gap-2 text-[11px]">
@@ -657,7 +657,7 @@ export const ImplantPassportCard: React.FC<ImplantPassportCardProps> = ({
 				<div className="p-2 rounded-lg bg-[var(--paper)] border border-[var(--line-subtle)] text-[11px] flex items-center justify-between flex-wrap gap-2" data-testid="passport-osteointegration-notice">
 					<div className="flex items-center gap-1.5 min-w-0">
 						<strong className="text-[var(--ink)]">Контроль остеоинтеграции:</strong>
-						<span className="font-bold text-[var(--primary)]" data-testid="passport-osteo-date">{data.osteointegrationExpectedDate || "через 3–4 месяца"}</span>
+						<span className="font-bold text-[var(--primary-text)]" data-testid="passport-osteo-date">{data.osteointegrationExpectedDate || "через 3–4 месяца"}</span>
 					</div>
 					<span className="text-[10px] text-[var(--muted)]">Контрольная визиография / прицельный снимок</span>
 				</div>
@@ -680,7 +680,7 @@ export const ImplantPassportCard: React.FC<ImplantPassportCardProps> = ({
 							dangerouslySetInnerHTML={{ __html: sanitizeSignatureSvg(qrSvg) }}
 						/>
 					) : (
-						<QrCode size={26} className="text-[var(--primary)] shrink-0" />
+						<QrCode size={26} className="text-[var(--primary-text)] shrink-0" />
 					)}
 					<div className="text-[10px] leading-tight font-mono min-w-0">
 						<span className="font-bold text-[var(--ink)] block font-sans">QR проверен</span>

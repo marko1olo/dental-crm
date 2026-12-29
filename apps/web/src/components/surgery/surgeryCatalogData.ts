@@ -276,9 +276,9 @@ export const SURGERY_MEMBRANE_CATALOG = [
 	{ id: "memb-dptfe", name: "Нерассасывающаяся d-PTFE мембрана", unitPriceRub: 13500 },
 ] as const;
 export const SURGERY_SUTURE_CATALOG = [
-	{ id: "sut-pga-40", name: "Полигликолид / ПГА 4-0 (плетеный)", unitPriceRub: 950 },
+	{ id: "sut-pga-40", name: "Полигликолид / ПГА 4-0 (плетёный)", unitPriceRub: 950 },
 	{ id: "sut-prolene-40", name: "Полипропилен 4-0 (монофиламент)", unitPriceRub: 1100 },
-	{ id: "sut-silk-30", name: "Шелк 3-0", unitPriceRub: 750 },
+	{ id: "sut-silk-30", name: "Шёлк 3-0", unitPriceRub: 750 },
 	{ id: "sut-polyamide-50", name: "Полиамид 5-0", unitPriceRub: 850 },
 ] as const;
 

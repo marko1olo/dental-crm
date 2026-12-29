@@ -15,9 +15,9 @@ export interface ExtractionHemostasisSelectorProps {
 }
 
 const SUTURE_OPTIONS = [
-	{ label: "Полигликолид / ПГА 4-0 (плетеный)", short: "ПГА 4-0 (плетеный)" },
+	{ label: "Полигликолид / ПГА 4-0 (плетёный)", short: "ПГА 4-0 (плетёный)" },
 	{ label: "Полипропилен 4-0 (монофиламент)", short: "Полипропилен 4-0" },
-	{ label: "Шелк 3-0", short: "Шелк 3-0" },
+	{ label: "Шёлк 3-0", short: "Шёлк 3-0" },
 	{ label: "Полиамид 5-0", short: "Полиамид 5-0" },
 ] as const;
 

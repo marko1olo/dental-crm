@@ -22,18 +22,18 @@
 }
 
 .document-manual-override {
-	background: var(--paper-soft, #f8fafc) !important;
-	padding: 12px !important;
-	border-radius: 8px !important;
-	border: 1px solid var(--line, #e2e8f0) !important;
-	margin-top: 12px !important;
+	background: var(--paper-soft);
+	padding: 12px;
+	border-radius: 8px;
+	border: 1px solid var(--line);
+	margin-top: 12px;
 }
 
 .document-manual-override > summary {
-	cursor: pointer !important;
-	font-weight: 600 !important;
-	color: var(--ink, #0f172a) !important;
-	user-select: none !important;
+	cursor: pointer;
+	font-weight: 600;
+	color: var(--ink);
+	user-select: none;
 }
 
 .document-payload-collapsed-content {

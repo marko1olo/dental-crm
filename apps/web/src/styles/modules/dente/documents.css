@@ -1,21 +1,26 @@
 /* ---------- 22. ДОКУМЕНТЫ — КЛАССЫ ДЛЯ DOCUMENT OVERRIDE БЛОКОВ ---------- */
 .document-manual-override {
-	background: var(--paper-soft) !important;
-	padding: 12px 16px !important;
-	border-radius: 10px !important;
-	border: 1px solid var(--line) !important;
-	margin-top: 12px !important;
+	background: var(--paper-soft);
+	padding: 12px 16px;
+	border-radius: 10px;
+	border: 1px solid var(--line);
+	margin-top: 12px;
 }
 
 .document-manual-override > summary {
-	cursor: pointer !important;
-	font-weight: 600 !important;
+	cursor: pointer;
+	font-weight: 600;
 	color: var(--primary-text);
-	user-select: none !important;
+	user-select: none;
 }
 
 [data-theme="dark"] .document-manual-override > summary,
-[data-theme="night"] .document-manual-override > summary {
+[data-theme="night"] .document-manual-override > summary,
+[data-theme="oled"] .document-manual-override > summary,
+[data-theme="cyber_xray"] .document-manual-override > summary,
+[data-theme="ocean"] .document-manual-override > summary,
+[data-theme="emerald"] .document-manual-override > summary,
+html.dark .document-manual-override > summary {
 	color: var(--teal-text);
 }
 

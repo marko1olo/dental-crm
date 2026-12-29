@@ -26,8 +26,8 @@ export interface VisitSurgeryImplantBarProps {
 
 const IMPLANT_SUTURE_OPTIONS = [
 	{ label: "Полипропилен 4-0 (монофиламент)", short: "Полипропилен 4-0", id: "polypropylene_4-0" },
-	{ label: "Полигликолид / ПГА 4-0 (плетеный)", short: "ПГА 4-0 (плетеный)", id: "pga_4-0" },
-	{ label: "Шелк 3-0", short: "Шелк 3-0", id: "silk_3-0" },
+	{ label: "Полигликолид / ПГА 4-0 (плетёный)", short: "ПГА 4-0 (плетёный)", id: "pga_4-0" },
+	{ label: "Шёлк 3-0", short: "Шёлк 3-0", id: "silk_3-0" },
 	{ label: "Полиамид 5-0", short: "Полиамид 5-0", id: "polyamide_5-0" },
 ] as const;
 
