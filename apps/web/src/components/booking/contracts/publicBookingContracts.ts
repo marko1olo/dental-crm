@@ -29,6 +29,8 @@ export interface CalendarExportPayload {
 	location?: string | undefined;
 	startsAt: string;
 	endsAt: string;
+	uid?: string | undefined;
+	domain?: string | undefined;
 }
 
 export const DEFAULT_DOCTORS_LIST: BookingDoctor[] = [];

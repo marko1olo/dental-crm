@@ -32,12 +32,24 @@ export const BookingCalendarExport: React.FC<BookingCalendarExportProps> = ({
 	endsAt,
 }) => {
 	const handleDownloadIcs = useCallback(() => {
+		const cleanDoctor = doctorFullName.trim();
+		const cleanPatient = patientDisplayName.trim();
+		const cleanReference = reference.trim();
+		const description = [
+			"Запись на приём",
+			cleanDoctor ? `Врач: ${cleanDoctor}` : "",
+			cleanPatient ? `Пациент: ${cleanPatient}` : "",
+			cleanReference ? `Талон: ${cleanReference}` : "",
+		]
+			.filter(Boolean)
+			.join("\n");
 		const icsContent = generateIcsCalendarContent({
-			title: `Приём в клинике DENTE: ${doctorFullName}`,
-			description: `Запись на приём\\nВрач: ${doctorFullName}\\nПациент: ${patientDisplayName}\\nТалон: ${reference}`,
+			title: cleanDoctor ? `Приём у стоматолога: ${cleanDoctor}` : "Приём у стоматолога",
+			description,
 			location: branchAddress,
 			startsAt,
 			endsAt,
+			uid: cleanReference || undefined,
 		});
 		const blob = new Blob([icsContent], { type: "text/calendar;charset=utf-8" });
 		const url = URL.createObjectURL(blob);

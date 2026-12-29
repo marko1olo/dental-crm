@@ -1,3 +1,5 @@
+import { escapeIcalText, foldIcalLine } from "@dental/shared/schedule";
+import { buildIcsEventUid } from "../../../utils/formatters";
 import type { CalendarExportPayload } from "../contracts/publicBookingContracts";
 
 export function generateGoogleCalendarUrl(payload: CalendarExportPayload): string {
@@ -34,6 +36,12 @@ export function generateIcsCalendarContent(payload: CalendarExportPayload): stri
 	const fmtTime = (iso: string) =>
 		new Date(iso).toISOString().replace(/-|:|\.\d\d\d/g, "");
 
+	const uid = buildIcsEventUid({
+		seed: `${payload.startsAt}|${payload.endsAt}|${payload.title}|${payload.location ?? ""}`,
+		stableId: payload.uid,
+		domainOrOrigin: payload.domain,
+	});
+
 	return [
 		"BEGIN:VCALENDAR",
 		"VERSION:2.0",
@@ -41,15 +49,15 @@ export function generateIcsCalendarContent(payload: CalendarExportPayload): stri
 		"CALSCALE:GREGORIAN",
 		"METHOD:PUBLISH",
 		"BEGIN:VEVENT",
-		`UID:${Date.now()}@dente.clinic`,
+		`UID:${uid}`,
 		`DTSTAMP:${fmtTime(new Date().toISOString())}`,
 		`DTSTART:${fmtTime(payload.startsAt)}`,
 		`DTEND:${fmtTime(payload.endsAt)}`,
-		`SUMMARY:${payload.title}`,
-		`DESCRIPTION:${payload.description.replace(/\n/g, "\\n")}`,
-		`LOCATION:${payload.location ?? "Стоматологическая клиника"}`,
+		`SUMMARY:${escapeIcalText(payload.title)}`,
+		`DESCRIPTION:${escapeIcalText(payload.description)}`,
+		`LOCATION:${escapeIcalText(payload.location ?? "Стоматологическая клиника")}`,
 		"STATUS:CONFIRMED",
 		"END:VEVENT",
 		"END:VCALENDAR",
-	].join("\r\n");
+	].map((line) => foldIcalLine(line)).join("\r\n");
 }

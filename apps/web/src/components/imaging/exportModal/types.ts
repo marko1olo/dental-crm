@@ -25,6 +25,7 @@ export interface ImagingExportModalProps {
 	} | null | undefined;
 	doctorName?: string | undefined;
 	clinicName?: string | undefined;
+	hasBurnedInAnnotation?: boolean | "YES" | "NO" | undefined;
 	previewUrl?: string | null | undefined;
 	reportSummary?: string | null | undefined;
 	canvasRef?: React.RefObject<HTMLCanvasElement | null> | undefined;

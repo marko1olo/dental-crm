@@ -509,7 +509,27 @@ describe("6G Zero Phantom Actors: Finance / 1C / Refunds / Family Print", () => 
 			}),
 		);
 		assert.equal(stripHtml.includes("Не указан"), false);
-		assert.ok(stripHtml.includes("—"));
+		assert.equal(stripHtml.includes("Врач:"), false);
+		assert.ok(stripHtml.includes("Акт"));
+		assert.ok(stripHtml.includes("АКТ-1"));
+
+		const stripWithDoctorHtml = renderToStaticMarkup(
+			React.createElement(OneCRequisitesStrip, {
+				isEditingRequisites: false,
+				setIsEditingRequisites: () => {},
+				docType: "act",
+				setDocType: () => {},
+				actNumber: "АКТ-1",
+				setActNumber: () => {},
+				docDate: "2026-01-10",
+				setDocDate: () => {},
+				customDoctorName: "Петрова Мария Ивановна",
+				setCustomDoctorName: () => {},
+				todayIso: "2026-01-10",
+			}),
+		);
+		assert.ok(stripWithDoctorHtml.includes("Врач:"));
+		assert.ok(stripWithDoctorHtml.includes("Петрова Мария Ивановна"));
 	});
 });
 

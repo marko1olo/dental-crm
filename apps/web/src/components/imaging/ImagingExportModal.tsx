@@ -42,6 +42,8 @@ export function ImagingExportModal(props: ImagingExportModalProps) {
 			<div className="flex flex-col gap-3.5">
 			<ExportComplianceBanner
 				isAnonymized={isAnonymized}
+				format={options.format}
+				hasBurnedInAnnotation={props.hasBurnedInAnnotation}
 				onToggleAnonymized={(val) => {
 					setIsAnonymized(val);
 					setOptions((p) => ({ ...p, withPatientData: !val }));

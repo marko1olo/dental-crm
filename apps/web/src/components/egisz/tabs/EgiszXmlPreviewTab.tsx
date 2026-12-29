@@ -50,9 +50,14 @@ export const EgiszXmlPreviewTab: React.FC<EgiszXmlPreviewTabProps> = ({
 	clinic,
 	doctor,
 	patient,
+	semdPayload,
 	diagnoses,
 	procedures,
 }) => {
+	const isUnsavedDraft =
+		semdPayload !== null &&
+		semdPayload !== undefined &&
+		!(semdPayload.documentUuid ?? "").trim();
 	const docTitle =
 		semdDocCode === "302"
 			? "Протокол консультации стоматолога"
@@ -77,16 +82,22 @@ export const EgiszXmlPreviewTab: React.FC<EgiszXmlPreviewTabProps> = ({
 						<div className="min-w-0">
 							<h3 className="m-0 text-sm font-semibold text-[var(--ink)]">{docTitle}</h3>
 							<p className="m-0 text-xs text-[var(--ink-muted)]">
-								Электронный документ сформирован из карты приёма и готов к отправке
+								{isUnsavedDraft
+									? "Предварительный просмотр черновика — сохраните документ перед отправкой"
+									: "Электронный документ сформирован из карты приёма и готов к отправке"}
 							</p>
 						</div>
 					</div>
 					<span
-						className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-medium bg-[var(--ok-bg,var(--success-soft))] text-[var(--ok-fg,var(--success-ink))]"
+						className={
+							isUnsavedDraft
+								? "inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-medium bg-[var(--warn-bg)] text-[var(--warn-fg)]"
+								: "inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-medium bg-[var(--ok-bg,var(--success-soft))] text-[var(--ok-fg,var(--success-ink))]"
+						}
 						data-testid="egisz-status-badge"
 					>
 						<CheckCircle2 className="w-3.5 h-3.5" strokeWidth={1.75} />
-						<span>Готов к выгрузке</span>
+						<span>{isUnsavedDraft ? "Черновик (не сохранён)" : "Готов к выгрузке"}</span>
 					</span>
 				</div>
 

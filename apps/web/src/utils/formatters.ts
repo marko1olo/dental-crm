@@ -14,6 +14,7 @@ import {
 	formatDateRu as formatDateRuShared,
 	formatDateTimeRu as formatDateTimeRuShared,
 	formatIsoDate as formatIsoDateShared,
+	sha256Hex,
 } from "@dental/shared";
 import {
 	formatCurrencyRu as formatCurrencyRuShared,
@@ -341,6 +342,56 @@ export function formatIcsDate(date: string | Date): string {
 		return new Date().toISOString().replace(/[-:]/g, "").split(".")[0] + "Z";
 	}
 	return `${d.toISOString().replace(/[-:]/g, "").split(".")[0]}Z`;
+}
+
+function resolveIcsUidDomain(domainOrOrigin?: string | null): string {
+	const rawCandidate =
+		(domainOrOrigin ?? "").trim() ||
+		(typeof globalThis !== "undefined" &&
+		"location" in globalThis &&
+		globalThis.location &&
+		typeof globalThis.location.hostname === "string"
+			? globalThis.location.hostname
+			: "");
+	let host = rawCandidate.trim().toLowerCase();
+	if (host.includes("://")) {
+		try {
+			host = new URL(host).hostname.toLowerCase();
+		} catch {
+			host = "";
+		}
+	}
+	host = host.replace(/:\d+$/, "").replace(/[^a-z0-9.-]/g, "").replace(/^\.+|\.+$/g, "");
+	const isLoopbackOrIp =
+		!host ||
+		host === "localhost" ||
+		host === "127.0.0.1" ||
+		host === "::1" ||
+		host.endsWith(".localhost") ||
+		/^\d{1,3}(?:\.\d{1,3}){3}$/.test(host) ||
+		!host.includes(".");
+	return isLoopbackOrIp ? "clinic-calendar.invalid" : host;
+}
+
+/**
+ * Generates a brand-neutral, deterministic RFC 5545 UID for calendar (.ics) exports.
+ * Uses the provided domain/origin or current browser hostname when valid, falling back
+ * to the RFC 2606 reserved `clinic-calendar.invalid` suffix.
+ */
+export function buildIcsEventUid(params: {
+	seed: string;
+	stableId?: string | null | undefined;
+	domainOrOrigin?: string | null | undefined;
+}): string {
+	const domain = resolveIcsUidDomain(params.domainOrOrigin);
+	const cleanStableId = (params.stableId ?? "").trim().replace(/[^a-zA-Z0-9._-]/g, "");
+	const isFullUuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(cleanStableId);
+	if (isFullUuid) {
+		return `booking-${cleanStableId.toLowerCase()}@${domain}`;
+	}
+	const combinedSeed = cleanStableId ? `${cleanStableId}|${params.seed}` : params.seed;
+	const digest = sha256Hex(combinedSeed).slice(0, 24);
+	return `booking-${digest}@${domain}`;
 }
 
 /**

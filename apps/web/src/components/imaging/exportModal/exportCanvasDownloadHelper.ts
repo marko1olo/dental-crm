@@ -50,11 +50,15 @@ export async function processCanvasDownload(params: CanvasExportParams): Promise
 	if (options.withAnnotations || options.withMeasurements) {
 		outputCanvas = buildLegalExportCanvas(canvas, {
 			patient: {
-				id: patientId || "",
-				fullName: isAnonymized ? `Пациент_${patientId?.slice(-4) || "0000"}` : rawPatientName,
+				id: isAnonymized ? "" : (patientId || ""),
+				fullName: isAnonymized ? "Обезличено" : rawPatientName,
 			},
-			clinic: { ...DEFAULT_CLINIC_CREDENTIALS, clinicName: clinicName || DEFAULT_CLINIC_CREDENTIALS.clinicName },
-			doctor: { ...DEFAULT_DOCTOR_SIGNATURE, doctorFullName: doctorName || DEFAULT_DOCTOR_SIGNATURE.doctorFullName },
+			clinic: isAnonymized
+				? { clinicName: "" }
+				: { ...DEFAULT_CLINIC_CREDENTIALS, clinicName: clinicName || DEFAULT_CLINIC_CREDENTIALS.clinicName },
+			doctor: isAnonymized
+				? { doctorFullName: "" }
+				: { ...DEFAULT_DOCTOR_SIGNATURE, doctorFullName: doctorName || DEFAULT_DOCTOR_SIGNATURE.doctorFullName },
 			study: { id: studyId || effectiveStudy.id, toothCode: toothCode || undefined, capturedAt: effectiveStudy.capturedAt || new Date().toISOString() },
 			calibration: isCalibrated && calibration ? calibration : undefined,
 			rulers: options.withMeasurements ? rulers : [],
@@ -70,7 +74,7 @@ export async function processCanvasDownload(params: CanvasExportParams): Promise
 			patientId: isAnonymized ? "ANON-0000" : (patientId || ""),
 			patientFullName: isAnonymized ? "ANONYMIZED^PATIENT" : rawPatientName,
 			toothCode: toothCode || undefined,
-			clinicName: clinicName || DEFAULT_CLINIC_CREDENTIALS.clinicName,
+			clinicName: isAnonymized ? "" : (clinicName || DEFAULT_CLINIC_CREDENTIALS.clinicName),
 			doctorFullName: isAnonymized ? undefined : doctorName,
 			scaleMmPerPixel: calibration?.scaleMmPerPixel,
 		});

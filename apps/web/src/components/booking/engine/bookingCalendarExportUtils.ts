@@ -1,5 +1,7 @@
+import { escapeIcalText, foldIcalLine } from "@dental/shared/schedule";
 import { DEFAULT_CLINIC_TIMEZONE, getClinicTodayYmd, isValidIanaTimeZone } from "@dental/shared/time/clinicTime";
 import {
+	buildIcsEventUid,
 	formatGoogleDate,
 	formatIcsDate,
 	formatYandexDate,
@@ -27,11 +29,17 @@ export function generateIcsCalendarContent(event: {
 	location: string;
 	startsAt: string;
 	endsAt: string;
+	uid?: string | undefined;
+	domain?: string | undefined;
 }): string {
 	const startStr = formatIcsDate(event.startsAt);
 	const endStr = formatIcsDate(event.endsAt);
 	const nowStr = formatIcsDate(new Date());
-	const uid = `dente-${Date.now()}@dente.clinic`;
+	const uid = buildIcsEventUid({
+		seed: `${event.startsAt}|${event.endsAt}|${event.title}|${event.location}`,
+		stableId: event.uid,
+		domainOrOrigin: event.domain,
+	});
 
 	return [
 		"BEGIN:VCALENDAR",
@@ -44,13 +52,13 @@ export function generateIcsCalendarContent(event: {
 		`DTSTAMP:${nowStr}`,
 		`DTSTART:${startStr}`,
 		`DTEND:${endStr}`,
-		`SUMMARY:${event.title}`,
-		`DESCRIPTION:${event.description.replace(/\n/g, "\\n")}`,
-		`LOCATION:${event.location}`,
+		`SUMMARY:${escapeIcalText(event.title)}`,
+		`DESCRIPTION:${escapeIcalText(event.description)}`,
+		`LOCATION:${escapeIcalText(event.location)}`,
 		"STATUS:CONFIRMED",
 		"END:VEVENT",
 		"END:VCALENDAR",
-	].join("\r\n");
+	].map((line) => foldIcalLine(line)).join("\r\n");
 }
 
 export function generateGoogleCalendarUrl(event: {

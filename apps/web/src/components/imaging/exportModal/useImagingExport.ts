@@ -44,8 +44,8 @@ export function useImagingExport(props: ImagingExportModalProps) {
 
 	const rawPatientName = (patientFullName || patient?.fullName || patient?.name || "").trim();
 	const rawCardNum = patient?.medicalCardNumber || patient?.cardNumber || "—";
-	const patientName = isAnonymized ? `ID_${(patient?.medicalCardNumber || "0000").slice(-4)}` : (rawPatientName || "—");
-	const cardNum = isAnonymized ? "ЗАЩИЩЕНО (152-ФЗ)" : rawCardNum;
+	const patientName = isAnonymized ? "Обезличено" : (rawPatientName || "—");
+	const cardNum = isAnonymized ? "Скрыто" : rawCardNum;
 
 	const handleDownload = async (isArchive = false) => {
 		if (isSaving) return;
@@ -75,7 +75,7 @@ export function useImagingExport(props: ImagingExportModalProps) {
 						showToast(recordOutcome.message || "Снимок скачан, но не прикреплён к медкарте", "warning");
 					}
 				}
-				showToast(isArchive ? "Архив исследования сохранен" : `Снимок экспортирован (${isAnonymized ? "152-ФЗ обезличен" : "с данными"})`, "success");
+				showToast(isArchive ? "Архив исследования сохранен" : `Снимок экспортирован (${isAnonymized ? "данные карточки скрыты" : "с данными"})`, "success");
 				onClose();
 			} catch (err) {
 				clientLogger.error("[useImagingExport] Failed to export imaging snapshot", err);
@@ -124,7 +124,7 @@ export function useImagingExport(props: ImagingExportModalProps) {
 			}
 
 			showToast(
-				`Снимок поставлен в очередь отправки в Telegram (${isAnonymized ? "обезличен по 152-ФЗ" : "с протоколом"})`,
+				`Снимок поставлен в очередь отправки в Telegram (${isAnonymized ? "данные карточки скрыты" : "с протоколом"})`,
 				"success",
 			);
 			onClose();

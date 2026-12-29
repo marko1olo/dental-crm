@@ -3,37 +3,62 @@
  */
 
 import React from "react";
-import { ShieldCheck } from "lucide-react";
+import { AlertTriangle, ShieldCheck } from "lucide-react";
 import { DenteCheckbox } from "../../ui/DenteCheckbox";
+import type { ImagingExportOptions } from "../types";
 
-interface ExportComplianceBannerProps {
+export interface ExportComplianceBannerProps {
 	isAnonymized: boolean;
 	onToggleAnonymized: (val: boolean) => void;
+	format?: ImagingExportOptions["format"] | undefined;
+	hasBurnedInAnnotation?: boolean | "YES" | "NO" | undefined;
 }
 
 export const ExportComplianceBanner: React.FC<ExportComplianceBannerProps> = ({
 	isAnonymized,
 	onToggleAnonymized,
+	format,
+	hasBurnedInAnnotation,
 }) => {
+	const isDicom = format === "dicom";
+	const shouldWarnBurnedIn =
+		isAnonymized && hasBurnedInAnnotation !== false && hasBurnedInAnnotation !== "NO";
+	const burnedInNote = isDicom
+		? "Если имя, дата или подпись уже есть на самом снимке, убрать их автоматически нельзя — в файле DICOM отметим это, проверьте изображение перед сохранением."
+		: "Если имя, дата или подпись уже есть на самом снимке, убрать их автоматически нельзя — проверьте изображение перед сохранением.";
+
 	return (
 		<div
-			className={`p-3 rounded-xl border flex items-center justify-between gap-3 transition-colors ${
+			className={`p-3 rounded-xl border flex items-start justify-between gap-3 transition-colors ${
 				isAnonymized
-					? "bg-emerald-500/10 border-emerald-500/30 text-emerald-800 dark:text-emerald-200"
-					: "bg-amber-500/10 border-amber-500/30 text-amber-800 dark:text-amber-200"
+					? "bg-emerald-500/10 border-emerald-500/30 text-emerald-900 dark:text-emerald-200"
+					: "bg-amber-500/10 border-amber-500/30 text-amber-900 dark:text-amber-200"
 			}`}
 		>
 			<div className="flex items-start gap-2 min-w-0">
-				<ShieldCheck size={18} className="shrink-0 mt-0.5 text-emerald-600 dark:text-emerald-400" />
-				<div className="flex flex-col min-w-0 text-xs">
+				{isAnonymized ? (
+					<ShieldCheck size={18} className="shrink-0 mt-0.5 text-emerald-600 dark:text-emerald-400" />
+				) : (
+					<AlertTriangle size={18} className="shrink-0 mt-0.5 text-amber-600 dark:text-amber-400" />
+				)}
+				<div className="flex flex-col gap-1 min-w-0 text-xs">
 					<strong className="font-semibold">
-						{isAnonymized ? "Защита 152-ФЗ активна: ПДн обезличены" : "Экспорт с персональными данными"}
+						{isAnonymized ? "Обезличивание включено" : "Экспорт с персональными данными"}
 					</strong>
-					<span className="text-[11px] opacity-85">
+					<span className="text-[11px] opacity-90">
 						{isAnonymized
-							? "ФИО, дата рождения и паспортные данные скрыты из графического бланка"
-							: "Внимание: передача третьим лицам требует согласия субъекта ПДн"}
+							? "Данные пациента, врача и клиники не попадут в теги файла и подписи."
+							: "Передача файла третьим лицам требует согласия пациента."}
 					</span>
+					{shouldWarnBurnedIn ? (
+						<span
+							className="text-[11px] font-medium text-amber-800 dark:text-amber-200"
+							data-testid="burned-in-annotation-warning"
+							role="note"
+						>
+							{burnedInNote}
+						</span>
+					) : null}
 				</div>
 			</div>
 			<DenteCheckbox

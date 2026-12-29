@@ -17,10 +17,12 @@ import type {
 	VisitProtocol043,
 } from "./patientPortalTypes";
 import {
+	buildIcsEventUid,
 	formatIcsDate,
 	formatPhoneNumber as canonicalFormatPhoneNumber,
 } from "../../utils/formatters";
 import { kopecksToRubles, rublesToKopecks } from "@dental/shared";
+import { escapeIcalText, foldIcalLine } from "@dental/shared/schedule";
 import { DEFAULT_CLINIC_TIMEZONE, getClinicTodayYmd, getClinicWallClockParts, isValidIanaTimeZone } from "@dental/shared/time/clinicTime";
 
 export interface PortalFinancialSummary {
@@ -154,6 +156,7 @@ export function generateIcsCalendarEvent(
 	locationRu: string,
 	startDateIso: string,
 	durationMinutes = 60,
+	domainOrOrigin?: string | undefined,
 ): string {
 	const start = new Date(startDateIso);
 	const end = new Date(start.getTime() + durationMinutes * 60 * 1000);
@@ -161,10 +164,10 @@ export function generateIcsCalendarEvent(
 	const nowStr = formatIcsDate(new Date());
 	const startStr = formatIcsDate(start);
 	const endStr = formatIcsDate(end);
-	const hashSuffix = Math.abs(
-		(titleRu + locationRu).split("").reduce((acc, char) => (acc << 5) - acc + char.charCodeAt(0), 0)
-	).toString(36);
-	const uid = `dente-booking-${start.getTime()}-${hashSuffix}@dente.clinic`;
+	const uid = buildIcsEventUid({
+		seed: `${start.toISOString()}|${end.toISOString()}|${titleRu}|${locationRu}`,
+		domainOrOrigin,
+	});
 
 	return [
 		"BEGIN:VCALENDAR",
@@ -177,18 +180,18 @@ export function generateIcsCalendarEvent(
 		`DTSTAMP:${nowStr}`,
 		`DTSTART:${startStr}`,
 		`DTEND:${endStr}`,
-		`SUMMARY:${titleRu.replace(/,/g, "\\,")}`,
-		`DESCRIPTION:${descriptionRu.replace(/,/g, "\\,").replace(/\n/g, "\\n")}`,
-		`LOCATION:${locationRu.replace(/,/g, "\\,")}`,
+		`SUMMARY:${escapeIcalText(titleRu)}`,
+		`DESCRIPTION:${escapeIcalText(descriptionRu)}`,
+		`LOCATION:${escapeIcalText(locationRu)}`,
 		"STATUS:CONFIRMED",
 		"BEGIN:VALARM",
 		"TRIGGER:-PT2H",
 		"ACTION:DISPLAY",
-		"DESCRIPTION:Напоминание о приеме в стоматологической клинике ДЕНТЕ",
+		`DESCRIPTION:${escapeIcalText("Напоминание о приёме у стоматолога")}`,
 		"END:VALARM",
 		"END:VEVENT",
 		"END:VCALENDAR",
-	].join("\r\n");
+	].map((line) => foldIcalLine(line)).join("\r\n");
 }
 
 /**

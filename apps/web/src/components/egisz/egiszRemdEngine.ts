@@ -64,6 +64,18 @@ export {
 import { canonicalizeCdaXml, generateCdaXml, generateSemd105Xml } from "@dental/shared/cda";
 import type { EgiszDentalCdaPayload } from "./cdaR2/cdaTypes";
 
+function annotateDraftPreviewXml(xml: string, isUnsavedDraft: boolean): string {
+	if (!isUnsavedDraft) return xml;
+	const draftComment = "<!-- ЧЕРНОВИК: документ не сохранён, официальный идентификатор не присвоен -->";
+	if (xml.startsWith("<?xml")) {
+		const prologEnd = xml.indexOf("?>");
+		if (prologEnd !== -1) {
+			return `${xml.slice(0, prologEnd + 2)}\n${draftComment}${xml.slice(prologEnd + 2)}`;
+		}
+	}
+	return `${draftComment}\n${xml}`;
+}
+
 /**
  * Каноническая генерация CDA R2 XML через SSOT @dental/shared/cda.
  * Устранена самодельная конкатенация строк в браузере.
@@ -82,7 +94,9 @@ export function generateEgiszDentalCdaXml(payload: EgiszDentalCdaPayload): strin
 			: "other";
 	const docCode = String(payload.docTypeCode || "108");
 	const visitDate = payload.encounterDate ? new Date(payload.encounterDate) : new Date();
-	const documentId = payload.documentUuid || `DOC-${Date.now()}`;
+	const rawDocumentId = (payload.documentUuid ?? "").trim();
+	const isUnsavedDraft = rawDocumentId.length === 0;
+	const documentId = isUnsavedDraft ? "DRAFT-PREVIEW" : rawDocumentId;
 	const documentVersion = payload.documentVersion || 1;
 	const dentalStatus = Object.entries(payload.toothStates || {}).map(([tooth, condition]) => ({
 		tooth,
@@ -142,7 +156,7 @@ export function generateEgiszDentalCdaXml(payload: EgiszDentalCdaPayload): strin
 			treatmentDescription: payload.treatmentProtocolDescription,
 			recommendations,
 		});
-		return canonicalizeCdaXml(raw105);
+		return annotateDraftPreviewXml(canonicalizeCdaXml(raw105), isUnsavedDraft);
 	}
 
 	const mappedCode = docCode === "303" ? "103" : docCode;
@@ -167,7 +181,9 @@ export function generateEgiszDentalCdaXml(payload: EgiszDentalCdaPayload): strin
 		treatmentDescription: payload.treatmentProtocolDescription,
 		recommendations,
 	});
-	return res.success ? res.xml : `<!-- Ошибка генерации CDA R2: ${res.errors.join("; ")} -->`;
+	return res.success
+		? annotateDraftPreviewXml(res.xml, isUnsavedDraft)
+		: `<!-- Ошибка генерации CDA R2: ${res.errors.join("; ")} -->`;
 }
 
 export type {
