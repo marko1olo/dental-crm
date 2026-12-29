@@ -12,11 +12,14 @@ import { MessengerBridgesSettingsCard } from "../../../../features/settings-onbo
 import { TelegramChannelPanel } from "../../../../features/settings-onboarding/sections/integrations/TelegramChannelPanel.js";
 import { TelegramStudioModal } from "../../../../features/settings-onboarding/sections/integrations/TelegramStudioModal.js";
 import { parseSavedBotConfigsPayload } from "../../../../features/settings-onboarding/sections/integrations/integrationsApi.js";
-import { familyPreset } from "../botPresets/patientFamilyPreset.js";
-import { premiumPreset } from "../botPresets/adminPremiumPreset.js";
-import { standardClinicPreset } from "../botPresets/adminStandardClinicPreset.js";
-import { orthodonticsPreset } from "../botPresets/patientOrthoPreset.js";
-import { soloDoctorPreset } from "../botPresets/doctorBotPresets.js";
+import {
+	CLINICAL_BOT_PRESETS,
+	familyPreset,
+	orthodonticsPreset,
+	premiumPreset,
+	soloDoctorPreset,
+	standardClinicPreset,
+} from "../../../../features/settings-onboarding/sections/integrations/botPresets.js";
 
 const FORBIDDEN_PATTERNS = [
 	"Кутузовский",
@@ -111,7 +114,24 @@ describe("Telegram bot export & presets contact hygiene", () => {
 	});
 
 	it("все 5 пресетов ботов не содержат чужих адресов, телефонов и бренда 'ДентеСемья'", () => {
+		const expectedBackendIds: Record<string, string> = {
+			premium: "premium_implants",
+			family: "family_pediatric",
+			standard_clinic: "universal_clinic",
+			orthodontics: "orthodontics",
+			solo_doctor: "solo_doctor",
+		};
+		assert.deepEqual(
+			Object.keys(CLINICAL_BOT_PRESETS).sort(),
+			Object.keys(expectedBackendIds).sort(),
+			"SSOT CLINICAL_BOT_PRESETS обязан содержать все 5 пресетов",
+		);
 		for (const preset of [premiumPreset, familyPreset, standardClinicPreset, orthodonticsPreset, soloDoctorPreset]) {
+			assert.equal(
+				preset.backendPresetId,
+				expectedBackendIds[preset.id],
+				`пресет '${preset.id}' обязан маппиться на канонический backendPresetId`,
+			);
 			const serialized = JSON.stringify(preset);
 			for (const forbidden of FORBIDDEN_PATTERNS) {
 				assert.equal(

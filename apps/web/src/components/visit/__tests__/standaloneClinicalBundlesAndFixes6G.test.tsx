@@ -19,7 +19,7 @@ import {
 import { PROSTHO_FAST_PRESETS } from "../../../lib/protocols/prosthoProtocols";
 import { DEFAULT_CLINICAL_VISITS_PART2 } from "../../patients/patientHistory/defaultClinicalVisitsPart2";
 import { PROMO_CODE_PRESETS } from "../../loyalty/loyaltyCatalogData";
-import { premiumPreset } from "../../settings/telegram/botPresets/adminPremiumPreset";
+import { premiumPreset } from "../../../features/settings-onboarding/sections/integrations/botPresets";
 
 describe("StandaloneClinicalBundlesHost & Quality Ratchet Regression Fixes (6G)", () => {
 	beforeEach(() => {

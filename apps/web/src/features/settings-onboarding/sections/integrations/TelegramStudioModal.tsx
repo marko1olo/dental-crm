@@ -159,9 +159,9 @@ export const TelegramStudioModal: React.FC<TelegramStudioModalProps> = ({
 		if (!isOpen || channel !== "telegram") return;
 		const controller = new AbortController();
 		void loadServerPresets(controller.signal);
-		void loadOnboardingGuide(presetId, controller.signal);
+		void loadOnboardingGuide(activePreset.backendPresetId, controller.signal);
 		return () => controller.abort();
-	}, [isOpen, channel, presetId, loadServerPresets, loadOnboardingGuide]);
+	}, [isOpen, channel, activePreset.backendPresetId, loadServerPresets, loadOnboardingGuide]);
 
 	const handleSelectPreset = (nextId: string) => {
 		if (
@@ -171,10 +171,11 @@ export const TelegramStudioModal: React.FC<TelegramStudioModalProps> = ({
 			nextId === "family" ||
 			nextId === "orthodontics"
 		) {
+			const nextPreset = CLINICAL_BOT_PRESETS[nextId];
 			setPresetId(nextId);
-			setWelcomeText(CLINICAL_BOT_PRESETS[nextId].welcomeText);
+			setWelcomeText(nextPreset.welcomeText);
 			if (channel === "telegram") {
-				void fetchTelegramBotPresetByIdApi(nextId)
+				void fetchTelegramBotPresetByIdApi(nextPreset.backendPresetId)
 					.then((detail) => {
 						const serverWelcome =
 							typeof detail.welcomeMessage === "string"
@@ -202,7 +203,7 @@ export const TelegramStudioModal: React.FC<TelegramStudioModalProps> = ({
 		setIsApplyingPreset(true);
 		try {
 			await applyTelegramBotPresetApi({
-				presetId,
+				presetId: activePreset.backendPresetId,
 				botToken: trimmedToken,
 				...(serverWebhookUrl ? { webhookUrl: serverWebhookUrl } : {}),
 			});
@@ -519,7 +520,7 @@ export const TelegramStudioModal: React.FC<TelegramStudioModalProps> = ({
 												type="button"
 												variant="secondary"
 												size="sm"
-												onClick={() => void loadOnboardingGuide(presetId)}
+												onClick={() => void loadOnboardingGuide(activePreset.backendPresetId)}
 												leftIcon={<RefreshCw className="w-3 h-3" aria-hidden="true" />}
 											>
 												Повторить

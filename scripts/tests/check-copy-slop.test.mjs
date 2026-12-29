@@ -590,13 +590,14 @@ test("ROT-062 Rule #12: new editorial copy-slop rules catch tech/shouting/choppe
 		[],
 	);
 
-	// Dedicated bot setup modals legitimately mention Токен бота & @BotFather
+	// Dedicated bot setup modals legitimately mention Токен бота & @BotFather; removed BotTokenStep.tsx is no longer exempt
 	const botSetupUi = `export const Setup = () => <p>Получите Токен бота у @BotFather</p>;`;
-	assert.deepEqual(
+	assert.equal(
 		scanUiAst("apps/web/src/components/settings/BotTokenStep.tsx", botSetupUi).filter(
 			(h) => h.rule === "rot062_editorial_ui_block",
-		),
-		[],
+		).length,
+		1,
+		"Removed BotTokenStep.tsx must no longer be allowlisted in BOT_SETUP_FILE_RE",
 	);
 	assert.deepEqual(
 		scanUiAst("apps/web/src/features/settings-onboarding/sections/integrations/TelegramStudioModal.tsx", botSetupUi).filter(

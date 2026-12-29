@@ -1,3 +1,5 @@
+import type { TelegramBotPresetId } from "@dental/shared";
+
 export type BotPresetId =
 	| "solo_doctor"
 	| "standard_clinic"
@@ -13,6 +15,7 @@ export interface BotPresetButton {
 
 export interface BotPreset {
 	readonly id: BotPresetId;
+	readonly backendPresetId: TelegramBotPresetId;
 	readonly category: "patient" | "admin" | "doctor";
 	readonly title: string;
 	readonly subtitle: string;
@@ -26,6 +29,7 @@ export interface BotPreset {
 
 export const soloDoctorPreset: BotPreset = {
 	id: "solo_doctor",
+	backendPresetId: "solo_doctor",
 	category: "doctor",
 	title: "Личный кабинет врача",
 	subtitle: "Удобный бот для частного приёма и 1–2 кресел",
@@ -47,6 +51,7 @@ export const soloDoctorPreset: BotPreset = {
 
 export const standardClinicPreset: BotPreset = {
 	id: "standard_clinic",
+	backendPresetId: "universal_clinic",
 	category: "admin",
 	title: "Стандартная клиника",
 	subtitle: "Универсальный сценарий записи и подтверждения визитов",
@@ -68,6 +73,7 @@ export const standardClinicPreset: BotPreset = {
 
 export const premiumPreset: BotPreset = {
 	id: "premium",
+	backendPresetId: "premium_implants",
 	category: "admin",
 	title: "Премиум-сопровождение",
 	subtitle: "Персональный консьерж, планы лечения и кураторство",
@@ -89,6 +95,7 @@ export const premiumPreset: BotPreset = {
 
 export const familyPreset: BotPreset = {
 	id: "family",
+	backendPresetId: "family_pediatric",
 	category: "patient",
 	title: "Семейная стоматология",
 	subtitle: "Забота о детях и взрослых, тёплый понятный тон",
@@ -110,6 +117,7 @@ export const familyPreset: BotPreset = {
 
 export const orthodonticsPreset: BotPreset = {
 	id: "orthodontics",
+	backendPresetId: "orthodontics",
 	category: "patient",
 	title: "Ортодонтия и имплантация",
 	subtitle: "Контроль активаций, снимков и длительных планов",
