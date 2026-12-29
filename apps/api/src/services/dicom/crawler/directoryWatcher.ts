@@ -4,8 +4,8 @@
  */
 
 import { createHash } from "node:crypto";
-import { createReadStream, existsSync, lstatSync, statSync, readdirSync, watch, type FSWatcher } from "node:fs";
-import { lstat, open, readdir } from "node:fs/promises";
+import { createReadStream, existsSync, lstatSync, realpathSync, statSync, readdirSync, watch, type FSWatcher } from "node:fs";
+import { lstat, open, readdir, realpath } from "node:fs/promises";
 import path from "node:path";
 import os from "node:os";
 import { BoundedStringSet, BoundedTtlMap } from "../../../lib/boundedTtlMap.js";
@@ -17,13 +17,65 @@ const logger = createApiLogger("dicomDirectoryWatcher");
 const MAX_HOT_FILE_STABILITY_RETRIES = 40;
 const DEFAULT_HOT_STABILITY_INTERVAL_MS = 400;
 const DEFAULT_HOT_REQUIRED_STABLE_PASSES = 2;
+const DEFAULT_MAX_WATCH_DEPTH = 6;
+const DEFAULT_MAX_FALLBACK_WATCH_DIRS = 256;
+const WATCH_DEDUPE_LIMIT = 10_000;
+
+function isSkippedWatchSubdirName(dirName: string): boolean {
+	const dirLower = dirName.toLowerCase();
+	return (
+		dirLower === "node_modules" ||
+		dirLower === ".git" ||
+		dirLower === "dist" ||
+		dirLower === "build" ||
+		dirLower === "temp" ||
+		dirLower === "tmp" ||
+		JUNK_VIEWER_PATH_REGEX.test(dirName)
+	);
+}
+
+function hasSkippedWatchSubdirSegment(relPath: string): boolean {
+	const parts = relPath.split(/[\\/]+/).filter(Boolean);
+	for (let i = 0; i < parts.length - 1; i += 1) {
+		const seg = parts[i];
+		if (seg && isSkippedWatchSubdirName(seg)) {
+			return true;
+		}
+	}
+	return false;
+}
+
+async function isPathInsideRootWithoutSymlinks(rootDir: string, targetPath: string): Promise<boolean> {
+	const resolvedRoot = path.resolve(rootDir);
+	const resolvedTarget = path.resolve(targetPath);
+	const rel = path.relative(resolvedRoot, resolvedTarget);
+	if (!rel || rel === "." || rel.startsWith("..") || path.isAbsolute(rel)) {
+		return false;
+	}
+	const segments = rel.split(/[\\/]+/).filter(Boolean);
+	let current = resolvedRoot;
+	for (const seg of segments) {
+		current = path.join(current, seg);
+		const st = await lstat(current);
+		if (st.isSymbolicLink()) return false;
+	}
+	const [realRoot, realTarget] = await Promise.all([realpath(resolvedRoot), realpath(resolvedTarget)]);
+	const realRel = path.relative(realRoot, realTarget);
+	return Boolean(realRel && realRel !== "." && !realRel.startsWith("..") && !path.isAbsolute(realRel));
+}
 
 const HOT_BLOCKED_EXECUTABLE_NAMES = new Set(["autorun.inf", "desktop.ini", "thumbs.db"]);
+const HOT_BENIGN_OS_METADATA_NAMES = new Set(["desktop.ini", "thumbs.db"]);
 const HOT_BLOCKED_EXECUTABLE_EXTS = new Set([
 	".exe", ".dll", ".sys", ".drv", ".bat", ".cmd", ".ps1", ".psm1",
 	".vbs", ".vbe", ".js", ".jse", ".wsf", ".wsh", ".msi", ".msp",
-	".scr", ".com", ".cpl", ".hta",
+	".scr", ".com", ".cpl", ".hta", ".lnk",
 ]);
+
+function isBenignOsMetadataFile(fileName: string): boolean {
+	const normalized = fileName.trim().replace(/[. ]+$/, "").toLowerCase();
+	return HOT_BENIGN_OS_METADATA_NAMES.has(normalized);
+}
 
 function isHotBlockedExecutable(fileName: string): boolean {
 	// Strip NTFS trailing spaces/dots so "evil.exe " or "evil.bat." cannot bypass extension filter
@@ -281,17 +333,33 @@ export async function findArchivesAndFolders(
 }
 
 export type HotFileHandler = (targetPath: string) => Promise<void>;
+export type HotFileOpenFn = (
+	filePath: string,
+	flags: string,
+) => Promise<{ close: () => Promise<void> }>;
+
+const RETRYABLE_LOCK_ERROR_CODES = new Set(["EBUSY", "EACCES", "EPERM", "ETXTBSY"]);
+const MAX_LOCK_BACKOFF_MS = 2000;
+
+function getErrCode(err: unknown): string {
+	return err && typeof err === "object" && "code" in err ? String(Reflect.get(err, "code")) : "";
+}
 
 export interface HotFolderWatchOptions {
 	readonly stabilityIntervalMs?: number | undefined;
 	readonly requiredStablePasses?: number | undefined;
 	readonly maxStabilityRetries?: number | undefined;
 	readonly deduplicateBySha256?: boolean | undefined;
+	readonly forceNonRecursiveFallback?: boolean | undefined;
+	readonly maxWatchDepth?: number | undefined;
+	readonly maxFallbackWatchDirs?: number | undefined;
+	readonly openFileFn?: HotFileOpenFn | undefined;
 }
 
 /**
- * Контроллер для наблюдения за каталогами (fs.watch) с защитой от множественных событий,
- * Zip-Slip/symlink/executable атак, 2-проходной стабилизацией (400ms × 2 + fs.open) и SHA-256 дедупликацией.
+ * Контроллер для наблюдения за каталогами (fs.watch с поддержкой подпапок) с защитой
+ * от множественных событий, Zip-Slip/symlink-петель/executable атак,
+ * 2-проходной стабилизацией (400ms × 2 + fs.open) и SHA-256 дедупликацией.
  */
 export class HotFolderWatchController {
 	private watchers: FSWatcher[] = [];
@@ -300,7 +368,13 @@ export class HotFolderWatchController {
 	private readonly requiredStablePasses: number;
 	private readonly maxStabilityRetries: number;
 	private readonly deduplicateBySha256: boolean;
-	private readonly handledContentHashes = new BoundedStringSet(10_000);
+	private readonly forceNonRecursiveFallback: boolean;
+	private readonly maxWatchDepth: number;
+	private readonly maxFallbackWatchDirs: number;
+	private readonly openFileFn: HotFileOpenFn;
+	private readonly handledContentHashes = new BoundedStringSet(WATCH_DEDUPE_LIMIT);
+	private readonly watchedSubdirPaths = new BoundedStringSet(WATCH_DEDUPE_LIMIT);
+	private readonly visitedRealDirs = new BoundedStringSet(WATCH_DEDUPE_LIMIT);
 	private pendingFileChecks = new BoundedTtlMap<string, NodeJS.Timeout>({
 		maxEntries: 2000,
 		ttlMs: 10 * 60_000,
@@ -323,6 +397,10 @@ export class HotFolderWatchController {
 			options?.maxStabilityRetries ?? MAX_HOT_FILE_STABILITY_RETRIES,
 		);
 		this.deduplicateBySha256 = options?.deduplicateBySha256 !== false;
+		this.forceNonRecursiveFallback = options?.forceNonRecursiveFallback === true;
+		this.maxWatchDepth = Math.max(0, options?.maxWatchDepth ?? DEFAULT_MAX_WATCH_DEPTH);
+		this.maxFallbackWatchDirs = Math.max(1, options?.maxFallbackWatchDirs ?? DEFAULT_MAX_FALLBACK_WATCH_DIRS);
+		this.openFileFn = options?.openFileFn ?? ((filePath, flags) => open(filePath, flags));
 	}
 
 	public setupWatchers(
@@ -339,16 +417,137 @@ export class HotFolderWatchController {
 				const dirStat = lstatSync(hotDir);
 				if (dirStat.isSymbolicLink() || !dirStat.isDirectory()) continue;
 				const resolvedHotDir = path.resolve(hotDir);
-				const watcher = watch(resolvedHotDir, { recursive: false }, (_eventType, filename) => {
-					if (!filename || this.closed) return;
-					this.scheduleFileDebounce(resolvedHotDir, filename.toString(), onFileEvent);
-				});
-				this.watchers.push(watcher);
+				const realRoot = realpathSync(resolvedHotDir);
+				if (!this.forceNonRecursiveFallback) {
+					try {
+						const watcher = watch(resolvedHotDir, { recursive: true }, (_eventType, filename) => {
+							if (!filename || this.closed) return;
+							const relName = filename.toString();
+							if (hasSkippedWatchSubdirSegment(relName)) return;
+							this.scheduleFileDebounce(resolvedHotDir, relName, onFileEvent);
+						});
+						watcher.on("error", (err) => {
+							const msg = `Ошибка fs.watch для ${resolvedHotDir}: ${String(err)}`;
+							logger.warn({ err: safeLogError(err), resolvedHotDir }, "DICOM hot-folder watcher error");
+							onError?.(msg);
+						});
+						this.visitedRealDirs.add(realRoot);
+						this.watchedSubdirPaths.add(resolvedHotDir);
+						this.watchers.push(watcher);
+						continue;
+					} catch (recursiveErr) {
+						logger.info(
+							{ err: safeLogError(recursiveErr), resolvedHotDir },
+							"Recursive fs.watch unavailable; falling back to bounded non-recursive subtree watchers",
+						);
+					}
+				}
+				this.attachNonRecursiveSubtreeWatchers(resolvedHotDir, resolvedHotDir, 0, onFileEvent, onError);
 			} catch (err) {
 				if (onError) {
 					onError(`Не удалось подключить fs.watch к ${hotDir}: ${String(err)}`);
 				}
 			}
+		}
+	}
+
+	private attachNonRecursiveSubtreeWatchers(
+		rootDir: string,
+		currentDir: string,
+		currentDepth: number,
+		onFileEvent: HotFileHandler,
+		onError?: (errMessage: string) => void,
+	): void {
+		if (this.closed || currentDepth > this.maxWatchDepth) return;
+		if (this.watchers.length >= this.maxFallbackWatchDirs) {
+			logger.warn(
+				{ rootDir, currentDir, maxFallbackWatchDirs: this.maxFallbackWatchDirs },
+				"DICOM fallback watcher directory limit reached",
+			);
+			return;
+		}
+		if (this.watchedSubdirPaths.has(currentDir)) return;
+
+		let realDir: string;
+		try {
+			const st = lstatSync(currentDir);
+			if (st.isSymbolicLink() || !st.isDirectory()) return;
+			realDir = realpathSync(currentDir);
+		} catch (err: unknown) {
+			logger.debug({ err: safeLogError(err), currentDir }, "DICOM fallback watcher lstat/realpath skipped");
+			return;
+		}
+		if (this.visitedRealDirs.has(realDir)) return;
+		this.visitedRealDirs.add(realDir);
+		this.watchedSubdirPaths.add(currentDir);
+
+		try {
+			const watcher = watch(currentDir, { recursive: false }, (_eventType, filename) => {
+				if (!filename || this.closed) return;
+				const candidateAbs = path.resolve(currentDir, filename.toString());
+				const relFromRoot = path.relative(rootDir, candidateAbs);
+				if (!relFromRoot || relFromRoot === "." || hasSkippedWatchSubdirSegment(relFromRoot)) return;
+				const check = validateHotFolderCandidatePath(rootDir, relFromRoot);
+				if (!check.ok) {
+					logger.warn(
+						{ rootDir, candidateNameOrPath: relFromRoot, code: check.code },
+						"Blocked unsafe watch event in DICOM hot folder",
+					);
+					return;
+				}
+				try {
+					if (existsSync(check.resolvedPath)) {
+						const entryStat = lstatSync(check.resolvedPath);
+						if (!entryStat.isSymbolicLink() && entryStat.isDirectory()) {
+							const childName = path.basename(check.resolvedPath);
+							if (!isSkippedWatchSubdirName(childName)) {
+								this.attachNonRecursiveSubtreeWatchers(
+									rootDir,
+									check.resolvedPath,
+									currentDepth + 1,
+									onFileEvent,
+									onError,
+								);
+							}
+							return;
+						}
+					}
+				} catch (statErr: unknown) {
+					logger.debug({ err: safeLogError(statErr), resolvedPath: check.resolvedPath }, "Fallback watcher entry stat skipped");
+				}
+				this.scheduleFileDebounce(rootDir, relFromRoot, onFileEvent);
+			});
+			watcher.on("error", (err) => {
+				const msg = `Ошибка fs.watch для ${currentDir}: ${String(err)}`;
+				logger.warn({ err: safeLogError(err), currentDir }, "DICOM fallback hot-folder watcher error");
+				onError?.(msg);
+			});
+			this.watchers.push(watcher);
+		} catch (err) {
+			if (onError) {
+				onError(`Не удалось подключить fs.watch к ${currentDir}: ${String(err)}`);
+			}
+			return;
+		}
+
+		let entries;
+		try {
+			entries = readdirSync(currentDir, { withFileTypes: true });
+		} catch (err: unknown) {
+			logger.debug({ err: safeLogError(err), currentDir }, "DICOM fallback watcher readdir skipped");
+			return;
+		}
+		for (const entry of entries) {
+			if (this.closed || this.watchers.length >= this.maxFallbackWatchDirs) break;
+			if (entry.isSymbolicLink() || !entry.isDirectory()) continue;
+			if (isSkippedWatchSubdirName(entry.name)) continue;
+			this.attachNonRecursiveSubtreeWatchers(
+				rootDir,
+				path.join(currentDir, entry.name),
+				currentDepth + 1,
+				onFileEvent,
+				onError,
+			);
 		}
 	}
 
@@ -367,14 +566,23 @@ export class HotFolderWatchController {
 			}
 		}
 		this.watchers = [];
+		this.watchedSubdirPaths.clear();
+		this.visitedRealDirs.clear();
 	}
 
 	public scheduleCandidate(
 		rootDir: string,
 		candidateNameOrPath: string,
 		handler: HotFileHandler,
-	): { accepted: boolean; reason?: "CLOSED" | "PATH_TRAVERSAL_REJECTED" | "EXECUTABLE_BLOCKED" } {
+	): { accepted: boolean; reason?: "CLOSED" | "PATH_TRAVERSAL_REJECTED" | "EXECUTABLE_BLOCKED" | "OS_METADATA_IGNORED" } {
 		if (this.closed) return { accepted: false, reason: "CLOSED" };
+		if (isBenignOsMetadataFile(path.basename(candidateNameOrPath))) {
+			logger.debug(
+				{ rootDir, candidateNameOrPath },
+				"Ignored benign OS metadata file in DICOM hot folder",
+			);
+			return { accepted: false, reason: "OS_METADATA_IGNORED" };
+		}
 		const check = validateHotFolderCandidatePath(rootDir, candidateNameOrPath);
 		if (!check.ok) {
 			logger.warn(
@@ -393,6 +601,9 @@ export class HotFolderWatchController {
 		handler: HotFileHandler,
 	): void {
 		if (this.closed) return;
+		if (isBenignOsMetadataFile(path.basename(candidateNameOrPath))) {
+			return;
+		}
 		const check = validateHotFolderCandidatePath(rootDir, candidateNameOrPath);
 		if (!check.ok) {
 			logger.warn(
@@ -409,13 +620,14 @@ export class HotFolderWatchController {
 		}
 
 		const timer = setTimeout(() => {
-			void this.checkFileStabilityAndHandle(targetPath, -1, -1, 0, 0, handler);
+			void this.checkFileStabilityAndHandle(rootDir, targetPath, -1, -1, 0, 0, handler);
 		}, this.stabilityIntervalMs);
 		timer.unref?.();
 		this.pendingFileChecks.set(targetPath, timer);
 	}
 
 	private async checkFileStabilityAndHandle(
+		rootDir: string,
 		targetPath: string,
 		lastSize: number,
 		lastMtimeMs: number,
@@ -435,11 +647,16 @@ export class HotFolderWatchController {
 				return;
 			}
 			if (!st.isFile()) return;
+			if (!(await isPathInsideRootWithoutSymlinks(rootDir, targetPath))) {
+				logger.warn({ rootDir, targetPath }, "Rejected file escaping DICOM hot folder via symlinked parent");
+				return;
+			}
 
 			if (st.size === 0) {
 				if (retryCount < 10) {
 					const timer = setTimeout(() => {
 						void this.checkFileStabilityAndHandle(
+							rootDir,
 							targetPath,
 							-1,
 							-1,
@@ -467,6 +684,7 @@ export class HotFolderWatchController {
 				}
 				const timer = setTimeout(() => {
 					void this.checkFileStabilityAndHandle(
+						rootDir,
 						targetPath,
 						st.size,
 						st.mtimeMs,
@@ -480,12 +698,48 @@ export class HotFolderWatchController {
 				return;
 			}
 
-			// Verify file is not exclusively locked by scanner writer
-			const fh = await open(targetPath, "r");
+			// Verify file is not exclusively locked by scanner writer or antivirus (e.g. MsMpEng)
 			try {
-				// Access verified; close immediately before streaming hash/handler
-			} finally {
-				await fh.close();
+				const fh = await this.openFileFn(targetPath, "r");
+				try {
+					// Access verified; close immediately before streaming hash/handler
+				} finally {
+					await fh.close();
+				}
+			} catch (lockErr: unknown) {
+				const code = getErrCode(lockErr);
+				if (RETRYABLE_LOCK_ERROR_CODES.has(code)) {
+					if (retryCount >= this.maxStabilityRetries) {
+						logger.warn(
+							{ targetPath, code, retryCount },
+							"DICOM hot-folder lock retry limit reached; file stayed locked by writer/antivirus",
+						);
+						return;
+					}
+					const backoffMs = Math.min(
+						MAX_LOCK_BACKOFF_MS,
+						this.stabilityIntervalMs * 2 ** Math.min(retryCount, 4),
+					);
+					logger.debug(
+						{ targetPath, code, retryCount, backoffMs },
+						"DICOM hot-folder file temporarily locked; scheduling retry with backoff",
+					);
+					const timer = setTimeout(() => {
+						void this.checkFileStabilityAndHandle(
+							rootDir,
+							targetPath,
+							st.size,
+							st.mtimeMs,
+							0,
+							retryCount + 1,
+							handler,
+						);
+					}, backoffMs);
+					timer.unref?.();
+					this.pendingFileChecks.set(targetPath, timer);
+					return;
+				}
+				throw lockErr;
 			}
 			if (this.closed) return;
 

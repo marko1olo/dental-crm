@@ -9,6 +9,7 @@ const { spawn } = require("node:child_process");
 const { createDesktopLogger } = require("./desktopLogger.cjs");
 const { loadOrCreateDesktopSecrets } = require("./desktopSecretVault.cjs");
 const {
+	BOOT_SLOT_STATE_FILENAME,
 	checkDiskFreeSpaceGuard,
 	initOrReadBootSlotState,
 	verifyAndCommitOrRollbackBoot,
@@ -378,7 +379,7 @@ async function ensureEmbeddedBackendStarted(options = {}) {
 	let bootSlotState = null;
 	let bootSlotPath = null;
 	if (options.userDataDir) {
-		bootSlotPath = path.join(options.userDataDir, "boot-slot-state.json");
+		bootSlotPath = path.join(options.userDataDir, BOOT_SLOT_STATE_FILENAME);
 		try {
 			bootSlotState = initOrReadBootSlotState(bootSlotPath, options.appVersion || "1.0.0");
 			supervisorState.bootSlotState = bootSlotState;

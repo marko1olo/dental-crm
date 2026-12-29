@@ -93,6 +93,7 @@ const {
 	resolveSlotLayout,
 } = require("../updater/abSlotManager.cjs");
 const {
+	BOOT_SLOT_STATE_FILENAME,
 	ElectronResourceLeaseArbitrator,
 	checkDiskFreeSpaceGuard,
 	evaluateUpdateSafetyGate,
@@ -866,7 +867,7 @@ function registerIpcHandlers({
 		ipcSchemas["dente:get-boot-slot-state"],
 		async () => {
 		const userDataDir = typeof getUserDataDir === "function" ? getUserDataDir() : process.cwd();
-		const statePath = path.join(userDataDir, "boot-state.json");
+		const statePath = path.join(userDataDir, BOOT_SLOT_STATE_FILENAME);
 		return initOrReadBootSlotState(statePath, "1.0.0");
 	});
 	validatedHandle(
@@ -874,7 +875,7 @@ function registerIpcHandlers({
 		ipcSchemas["dente:evaluate-upgrade-safety-gate"],
 		async (params) => {
 		const userDataDir = typeof getUserDataDir === "function" ? getUserDataDir() : process.cwd();
-		const statePath = path.join(userDataDir, "boot-state.json");
+		const statePath = path.join(userDataDir, BOOT_SLOT_STATE_FILENAME);
 		const bootState = initOrReadBootSlotState(statePath, "1.0.0");
 		const diskGuard = await checkDiskFreeSpaceGuard({
 			targetDir: params?.targetDir || userDataDir,
@@ -888,6 +889,7 @@ function registerIpcHandlers({
 			activeOfflineLeasesCount: Number(params?.activeOfflineLeasesCount || 0),
 			targetVersion: String(params?.targetVersion || bootState.activeVersion),
 			quarantinedVersions: bootState.quarantinedVersions || [],
+			bootStateCorrupted: Boolean(bootState.stateCorrupted),
 		});
 	});
 	validatedHandle(

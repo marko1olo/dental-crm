@@ -493,6 +493,63 @@ async function getTwainDevices(options = {}) {
 	return devices;
 }
 
+async function unlinkTempFileQuietly(filePath) {
+	if (!filePath || typeof filePath !== "string") return;
+	try {
+		await fs.promises.unlink(filePath);
+	} catch (unlinkErr) {
+		const code = unlinkErr && typeof unlinkErr === "object" ? unlinkErr.code : undefined;
+		if (code !== "ENOENT") {
+			logger.debug("Failed to remove temporary scanner file", {
+				filePath,
+				error: unlinkErr instanceof Error ? unlinkErr.message : String(unlinkErr),
+			});
+		}
+	}
+}
+
+async function readTempCaptureWithinLimit(filePath, deviceId) {
+	let stat;
+	try {
+		stat = await fs.promises.lstat(filePath);
+	} catch (err) {
+		const code = err && typeof err === "object" ? err.code : undefined;
+		if (code === "ENOENT") return { status: "missing", buffer: null };
+		throw err;
+	}
+	if (stat.isSymbolicLink() || !stat.isFile()) {
+		return {
+			status: "rejected",
+			result: {
+				success: false,
+				status: "invalid_temp_output",
+				error: "Временный файл сканера недоступен или указывает на ссылку.",
+				deviceId,
+			},
+		};
+	}
+	if (stat.size > MAX_HOTFOLDER_READ_BYTES) {
+		return {
+			status: "rejected",
+			result: {
+				success: false,
+				status: "file_too_large",
+				error: `Файл сканера превышает лимит (${stat.size} байт).`,
+				deviceId,
+			},
+		};
+	}
+	return { status: "ok", buffer: await fs.promises.readFile(filePath) };
+}
+
+function resolveRadiographMime(filePath) {
+	const ext = path.extname(filePath).toLowerCase();
+	if (ext === ".dcm" || ext === ".dicom") return "application/dicom";
+	if (ext === ".jpg" || ext === ".jpeg") return "image/jpeg";
+	if (ext === ".tif" || ext === ".tiff") return "image/tiff";
+	return `image/${ext.replace(".", "")}`;
+}
+
 async function acquireViaWindowsWia(deviceId, options = {}, deps = {}) {
 	const platform = deps.platform || process.platform;
 	if (typeof deps.wiaAcquireFn === "function") {
@@ -502,7 +559,8 @@ async function acquireViaWindowsWia(deviceId, options = {}, deps = {}) {
 		return null;
 	}
 	const runExecFile = typeof deps.execFileAsyncFn === "function" ? deps.execFileAsyncFn : execFileAsync;
-	const targetOut = path.join(os.tmpdir(), `dente_wia_${Date.now()}.jpg`);
+	const tempDir = deps.tempDir || os.tmpdir();
+	const targetOut = path.join(tempDir, `dente_wia_${Date.now()}_${crypto.randomBytes(4).toString("hex")}.jpg`);
 	const psScript = [
 		"$ErrorActionPreference = 'Stop'",
 		"$dlg = New-Object -ComObject WIA.CommonDialog",
@@ -520,31 +578,28 @@ async function acquireViaWindowsWia(deviceId, options = {}, deps = {}) {
 				env: { ...process.env, DENTE_WIA_OUT: targetOut },
 			},
 		);
-		if (String(stdout || "").includes("ACQUIRED") && fs.existsSync(targetOut)) {
-			const stat = await fs.promises.stat(targetOut);
-			if (stat.size > MAX_HOTFOLDER_READ_BYTES) {
+		if (String(stdout || "").includes("ACQUIRED")) {
+			const readRes = await readTempCaptureWithinLimit(targetOut, deviceId);
+			if (readRes.status === "rejected") {
+				return readRes.result;
+			}
+			if (readRes.status === "ok" && readRes.buffer) {
 				return {
-					success: false,
-					status: "file_too_large",
-					error: `Файл WIA превышает лимит (${stat.size} байт).`,
+					success: true,
+					source: "wia",
+					dataBase64: `data:image/jpeg;base64,${readRes.buffer.toString("base64")}`,
 					deviceId,
+					vendor: detectHardwareVendorFromPath(deviceId || ""),
 				};
 			}
-			const fileBuf = await fs.promises.readFile(targetOut);
-			return {
-				success: true,
-				source: "wia",
-				filePath: targetOut,
-				dataBase64: `data:image/jpeg;base64,${fileBuf.toString("base64")}`,
-				deviceId,
-				vendor: detectHardwareVendorFromPath(deviceId || ""),
-			};
 		}
 	} catch (err) {
 		logger.debug("WIA ShowAcquireImage unavailable or cancelled, falling back to HotFolder", {
 			deviceId,
 			error: err instanceof Error ? err.message : String(err),
 		});
+	} finally {
+		await unlinkTempFileQuietly(targetOut);
 	}
 	return null;
 }
@@ -559,7 +614,8 @@ async function acquireViaOutOfProcessTwainHelper(deviceId, options = {}, deps = 
 		return null;
 	}
 	const runExec = typeof deps.execFileAsyncFn === "function" ? deps.execFileAsyncFn : execFileAsync;
-	const tempOut = path.join(os.tmpdir(), `dente-twain-${Date.now()}.png`);
+	const tempDir = deps.tempDir || os.tmpdir();
+	const tempOut = path.join(tempDir, `dente-twain-${Date.now()}_${crypto.randomBytes(4).toString("hex")}.png`);
 	try {
 		const { stdout } = await runExec(
 			helperPath,
@@ -568,12 +624,16 @@ async function acquireViaOutOfProcessTwainHelper(deviceId, options = {}, deps = 
 		);
 		const parsed = JSON.parse(String(stdout || "{}").trim());
 		if (!parsed || !parsed.success) return null;
-		const fileBuf = parsed.filePath && existsFn(parsed.filePath)
-			? await fs.promises.readFile(parsed.filePath)
-			: null;
+		const candidatePath = parsed.filePath || tempOut;
+		const readRes = await readTempCaptureWithinLimit(candidatePath, deviceId);
+		if (readRes.status === "rejected") {
+			return readRes.result;
+		}
+		const fileBuf = readRes.status === "ok" ? readRes.buffer : null;
+		const pointsToTempOut = path.resolve(candidatePath) === path.resolve(tempOut);
 		return {
 			success: true,
-			filePath: parsed.filePath || tempOut,
+			...(!pointsToTempOut && parsed.filePath ? { filePath: parsed.filePath } : {}),
 			dataBase64: fileBuf
 				? `data:image/png;base64,${fileBuf.toString("base64")}`
 				: parsed.dataBase64,
@@ -587,6 +647,8 @@ async function acquireViaOutOfProcessTwainHelper(deviceId, options = {}, deps = 
 			error: err instanceof Error ? err.message : String(err),
 		});
 		return null;
+	} finally {
+		await unlinkTempFileQuietly(tempOut);
 	}
 }
 
@@ -615,30 +677,41 @@ async function acquireTwainImage(deviceId, options = {}, deps = {}) {
 
 		try {
 			const files = (await fs.promises.readdir(validation.path))
-				.filter((f) => /\.(dcm|dicom|tif|tiff|png|jpg|jpeg)$/i.test(f));
+				.filter((f) => /\.(dcm|dicom|tif|tiff|png|jpg|jpeg)$/i.test(f))
+				.sort();
 			if (files.length > 0) {
-				const latestFile = path.join(validation.path, files[files.length - 1]);
-				const stat = await fs.promises.lstat(latestFile);
-				if (stat.isSymbolicLink() || !stat.isFile()) {
-					continue;
-				}
-				if (stat.size > MAX_HOTFOLDER_READ_BYTES) {
+				const latestName = files[files.length - 1];
+				const inspection = await inspectAndStabilizeWatchFile(validation.path, latestName, {
+					stabilityIntervalMs: options.stabilityIntervalMs,
+					requiredStablePasses: options.requiredStablePasses,
+					maxAttempts: options.maxAttempts,
+				});
+				if (!inspection.accepted) {
 					return {
 						success: false,
-						status: "file_too_large",
-						error: `Файл снимка превышает лимит прямого буфера (${stat.size} байт). Используйте потоковую загрузку.`,
+						status: inspection.code === "FILE_UNSTABLE_TIMEOUT" ? "file_unstable" : "file_rejected",
+						code: inspection.code,
+						error: inspection.reason,
 						deviceId,
 					};
 				}
-				const fileBuf = await fs.promises.readFile(latestFile);
-				const ext = path.extname(latestFile).toLowerCase();
-				const mime = ext === ".dcm" || ext === ".dicom" ? "application/dicom" : `image/${ext.replace(".", "")}`;
+				if (inspection.sizeBytes > MAX_HOTFOLDER_READ_BYTES) {
+					return {
+						success: false,
+						status: "file_too_large",
+						error: `Файл снимка превышает лимит прямого буфера (${inspection.sizeBytes} байт). Используйте потоковую загрузку.`,
+						deviceId,
+					};
+				}
+				const fileBuf = await fs.promises.readFile(inspection.filePath);
+				const mime = resolveRadiographMime(inspection.filePath);
 				return {
 					success: true,
-					filePath: latestFile,
+					filePath: inspection.filePath,
+					sha256: inspection.sha256,
 					dataBase64: `data:${mime};base64,${fileBuf.toString("base64")}`,
 					deviceId,
-					vendor: detectHardwareVendorFromPath(deviceId || latestFile),
+					vendor: detectHardwareVendorFromPath(deviceId || inspection.filePath),
 				};
 			}
 		} catch (err) {

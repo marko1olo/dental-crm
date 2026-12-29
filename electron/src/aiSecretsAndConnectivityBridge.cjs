@@ -11,6 +11,7 @@ const fs = require("node:fs");
 const path = require("node:path");
 const crypto = require("node:crypto");
 const { createDesktopLogger } = require("./desktopLogger.cjs");
+const { DEFAULT_LOCAL_LOOPBACK_API_PORT } = require("./supervisorRuntimeHelpers.cjs");
 
 const logger = createDesktopLogger("AiSecretsBridge");
 const AI_KEYS_FILE_NAME = "ai-sealed-keys.dpapi.bin";
@@ -339,7 +340,7 @@ function loadSealedAiKeysForServerEnv(userDataDir, options = {}) {
 }
 
 async function triggerLoopbackManifestSync(options = {}) {
-	const loopbackUrl = String(options.loopbackUrl || "http://127.0.0.1:3001").replace(/\/+$/, "");
+	const loopbackUrl = String(options.loopbackUrl || `http://127.0.0.1:${DEFAULT_LOCAL_LOOPBACK_API_PORT}`).replace(/\/+$/, "");
 	const fetchImpl = options.fetchFn || globalThis.fetch;
 	if (typeof fetchImpl !== "function") {
 		return { synced: false, errorCode: "fetch_unavailable" };

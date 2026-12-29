@@ -276,15 +276,18 @@ describe("Neon-13 API DICOM Red-Team: externalCtMediaService, HotFolderWatchCont
 		await fsp.appendFile(growingPath, Buffer.alloc(512, 0xaa));
 		assert.equal(handledPaths.length, 0, "Half-written growing file must not trigger handler early");
 
-		// Wait for 2 stable passes after writing finishes
-		await new Promise((r) => setTimeout(r, 180));
+		// Wait for 2 stable passes after writing finishes (deterministic polling under CPU load)
+		const waitStableDeadline = Date.now() + 2000;
+		while (handledPaths.length === 0 && Date.now() < waitStableDeadline) {
+			await new Promise((r) => setTimeout(r, 25));
+		}
 		assert.equal(handledPaths.length, 1, "Stable file must trigger handler once after 2 stable passes");
 
 		// Duplicate copy with identical SHA-256 must be deduplicated
 		const dupPath = path.join(hotDir, "ct_growing_duplicate.dcm");
 		await fsp.copyFile(growingPath, dupPath);
 		controller.scheduleCandidate(hotDir, "ct_growing_duplicate.dcm", handler);
-		await new Promise((r) => setTimeout(r, 180));
+		await new Promise((r) => setTimeout(r, 250));
 		assert.equal(handledPaths.length, 1, "Identical SHA-256 duplicate must be skipped");
 	});
 
@@ -294,5 +297,168 @@ describe("Neon-13 API DICOM Red-Team: externalCtMediaService, HotFolderWatchCont
 		assert.equal(normalizeExternalCtBindingStatus("ambiguous"), "ambiguous");
 		assert.equal(normalizeExternalCtBindingStatus("unassigned"), "unassigned");
 		assert.equal(normalizeExternalCtBindingStatus("unknown_legacy"), "unassigned");
+	});
+
+	it("5. HotFolderWatchController watches nested DICOM subfolders (native recursive and fallback), deduplicates SHA-256, and skips symlink loops", async () => {
+		for (const forceFallback of [false, true]) {
+			const hotDir = makeTempDir(forceFallback ? "dente-api-sub-fb-" : "dente-api-sub-rec-");
+			const subDir = path.join(hotDir, "patient_01", "series_01");
+			await fsp.mkdir(subDir, { recursive: true });
+
+			// Attempt to introduce a symlink loop inside the watched tree (OS permitting)
+			const loopLink = path.join(hotDir, "loop_to_root");
+			try {
+				await fsp.symlink(hotDir, loopLink, "junction");
+			} catch (symErr: unknown) {
+				const code = typeof symErr === "object" && symErr !== null && "code" in symErr ? Reflect.get(symErr, "code") : undefined;
+				if (code !== "EPERM" && code !== "EACCES" && code !== "EEXIST") {
+					throw symErr;
+				}
+			}
+
+			const controller = new HotFolderWatchController({
+				stabilityIntervalMs: 30,
+				requiredStablePasses: 2,
+				maxStabilityRetries: 20,
+				deduplicateBySha256: true,
+				forceNonRecursiveFallback: forceFallback,
+			});
+			activeControllers.push(controller);
+
+			const handled: string[] = [];
+			const watchErrors: string[] = [];
+			controller.setupWatchers(
+				[hotDir],
+				async (targetPath) => {
+					handled.push(path.normalize(targetPath));
+				},
+				(errMsg) => {
+					watchErrors.push(errMsg);
+				},
+			);
+
+			const nestedSlice = path.join(subDir, "slice_001.dcm");
+			const dcmPayload = makeSyntheticDicomSlice(`1.2.840.113619.2.55.${forceFallback ? "911" : "910"}`);
+			await fsp.writeFile(nestedSlice, dcmPayload);
+
+			const deadline = Date.now() + 2500;
+			while (handled.length === 0 && Date.now() < deadline) {
+				await new Promise((r) => setTimeout(r, 40));
+			}
+
+			assert.equal(watchErrors.length, 0, `Unexpected watcher errors: ${watchErrors.join("; ")}`);
+			assert.equal(handled.length, 1, `Nested DICOM file must be detected (forceFallback=${forceFallback})`);
+			assert.equal(handled[0], path.normalize(nestedSlice));
+
+			// Writing identical content to root must be deduplicated by BoundedStringSet SHA-256
+			const rootDup = path.join(hotDir, "slice_dup.dcm");
+			await fsp.writeFile(rootDup, dcmPayload);
+			await new Promise((r) => setTimeout(r, 250));
+			assert.equal(handled.length, 1, `Duplicate SHA-256 across subfolder/root must be skipped (forceFallback=${forceFallback})`);
+
+			controller.closeWatchers();
+		}
+	});
+
+	it("6. HotFolderWatchController retries transient EBUSY/EACCES locks (e.g. MsMpEng) with backoff without losing the scan", async () => {
+		const hotDir = makeTempDir("dente-api-lock-");
+		const slicePath = path.join(hotDir, "av_locked.dcm");
+		await fsp.writeFile(slicePath, makeSyntheticDicomSlice("1.2.840.113619.2.55.920"));
+
+		let attempts = 0;
+		const controller = new HotFolderWatchController({
+			stabilityIntervalMs: 15,
+			requiredStablePasses: 2,
+			maxStabilityRetries: 10,
+			deduplicateBySha256: true,
+			openFileFn: async (filePath, flags) => {
+				attempts += 1;
+				if (attempts <= 2) {
+					const err = Object.assign(new Error("locked by antivirus"), {
+						code: attempts === 1 ? "EBUSY" : "EACCES",
+					});
+					throw err;
+				}
+				return await fsp.open(filePath, flags);
+			},
+		});
+		activeControllers.push(controller);
+
+		const handled: string[] = [];
+		controller.scheduleCandidate(hotDir, "av_locked.dcm", async (targetPath) => {
+			handled.push(targetPath);
+		});
+
+		const deadline = Date.now() + 3000;
+		while (handled.length === 0 && Date.now() < deadline) {
+			await new Promise((r) => setTimeout(r, 25));
+		}
+		assert.equal(attempts, 3, "Must retry EBUSY and EACCES until unlocked");
+		assert.equal(handled.length, 1, "Temporarily locked DICOM scan must never be dropped");
+		assert.equal(path.normalize(handled[0] ?? ""), path.normalize(slicePath));
+		controller.closeWatchers();
+
+		// Permanently locked file hits retry cap cleanly without calling handler or crashing
+		let permAttempts = 0;
+		const permHandled: string[] = [];
+		const permController = new HotFolderWatchController({
+			stabilityIntervalMs: 10,
+			requiredStablePasses: 2,
+			maxStabilityRetries: 3,
+			openFileFn: async () => {
+				permAttempts += 1;
+				throw Object.assign(new Error("perm locked"), { code: "EBUSY" });
+			},
+		});
+		activeControllers.push(permController);
+		permController.scheduleCandidate(hotDir, "av_locked.dcm", async (targetPath) => {
+			permHandled.push(targetPath);
+		});
+		await new Promise((r) => setTimeout(r, 400));
+		assert.equal(permHandled.length, 0);
+		assert.ok(permAttempts >= 1 && permAttempts <= 2, `Expected bounded lock retries, got ${permAttempts}`);
+		permController.closeWatchers();
+	});
+
+	it("7. HotFolderWatchController handles Cyrillic 4-level subfolders, blocks .lnk with trailing space, and ignores Thumbs.db without alerting", async () => {
+		const hotDir = makeTempDir("dente-api-cyr-");
+		const deepDir = path.join(hotDir, "Иванов Иван", "2026 исследование", "Серия 1", "Срезы КТ");
+		await fsp.mkdir(deepDir, { recursive: true });
+
+		const controller = new HotFolderWatchController({
+			stabilityIntervalMs: 25,
+			requiredStablePasses: 2,
+			maxStabilityRetries: 15,
+			deduplicateBySha256: true,
+		});
+		activeControllers.push(controller);
+
+		assert.deepEqual(validateHotFolderCandidatePath(hotDir, "shortcut.lnk "), {
+			ok: false,
+			code: "EXECUTABLE_BLOCKED",
+		});
+		assert.deepEqual(controller.scheduleCandidate(hotDir, "shortcut.lnk ", async () => {}), {
+			accepted: false,
+			reason: "EXECUTABLE_BLOCKED",
+		});
+		assert.deepEqual(controller.scheduleCandidate(hotDir, "Thumbs.db", async () => {}), {
+			accepted: false,
+			reason: "OS_METADATA_IGNORED",
+		});
+
+		const handled: string[] = [];
+		controller.setupWatchers([hotDir], async (targetPath) => {
+			handled.push(path.normalize(targetPath));
+		});
+
+		const cyrSlice = path.join(deepDir, "срез 001.dcm");
+		await fsp.writeFile(cyrSlice, makeSyntheticDicomSlice("1.2.840.113619.2.55.930"));
+		const deadline = Date.now() + 2500;
+		while (handled.length === 0 && Date.now() < deadline) {
+			await new Promise((r) => setTimeout(r, 25));
+		}
+		assert.equal(handled.length, 1, "4-level Cyrillic subfolder DICOM file must be detected");
+		assert.equal(handled[0], path.normalize(cyrSlice));
+		controller.closeWatchers();
 	});
 });

@@ -17,10 +17,118 @@ const { isBlockedExecutableName, validateEntryInsideRoot } = require("./pathGuar
 const execFileAsync = promisify(execFile);
 const logger = createDesktopLogger("CtViewerBridge");
 const cbctPopoutWindows = new Map();
+const activeCtTempDirs = new Map();
+const CT_TEMP_ROOT_DIR = path.join(os.tmpdir(), "DenteCT");
+const DEFAULT_CT_TEMP_TTL_MS = 24 * 60 * 60 * 1000;
+const CT_TEMP_DIR_NAME_RE = /^ct_\d+_[0-9a-f]+$/i;
+const UNIX_FILE_TYPE_MASK = 0o170000;
+const UNIX_SYMLINK_MODE = 0o120000;
 const MAX_EXTERNAL_ZIP_ENTRY_BYTES = 128 * 1024 * 1024;
 const MAX_EXTERNAL_ZIP_TOTAL_BYTES = 1024 * 1024 * 1024;
 const DCM_ASSOC_TIMEOUT_MS = 500;
 const DCM_ASSOC_MAX_BUFFER_BYTES = 64 * 1024;
+
+function isProcessAlive(pid) {
+	if (!Number.isInteger(pid) || pid <= 0) return false;
+	try {
+		process.kill(pid, 0);
+		return true;
+	} catch (err) {
+		const code = err && typeof err === "object" && "code" in err ? String(err.code) : "";
+		return code === "EPERM";
+	}
+}
+
+function isBlockedArchiveExecutableName(entryName) {
+	const normalized = String(entryName || "").trim().replace(/[. ]+$/, "");
+	return isBlockedExecutableName(normalized);
+}
+
+async function removeCtTempDirQuietly(dirPath) {
+	if (!dirPath) return false;
+	try {
+		await fs.promises.rm(dirPath, { recursive: true, force: true });
+		activeCtTempDirs.delete(path.resolve(dirPath));
+		return true;
+	} catch (err) {
+		logger.debug("Failed to remove temporary CT extraction folder", {
+			dirPath,
+			error: err instanceof Error ? err.message : String(err),
+		});
+		return false;
+	}
+}
+
+function getActiveCtTempDirs() {
+	return Array.from(activeCtTempDirs.entries()).map(([dirPath, meta]) => ({
+		dirPath,
+		...meta,
+	}));
+}
+
+async function cleanupStaleCtTempDirs({
+	tempRootDir = CT_TEMP_ROOT_DIR,
+	maxAgeMs = DEFAULT_CT_TEMP_TTL_MS,
+	nowMs = Date.now(),
+	isPidAliveFn = isProcessAlive,
+	includeActiveClosed = false,
+} = {}) {
+	const result = { removed: [], skippedActive: [], skippedFresh: [], errors: [] };
+	let entries;
+	try {
+		entries = await fs.promises.readdir(tempRootDir, { withFileTypes: true });
+	} catch (err) {
+		const code = err && typeof err === "object" && "code" in err ? String(err.code) : "";
+		if (code !== "ENOENT") {
+			result.errors.push({ dirPath: tempRootDir, error: err instanceof Error ? err.message : String(err) });
+			logger.debug("Unable to read CT temp directory for cleanup", {
+				tempRootDir,
+				error: err instanceof Error ? err.message : String(err),
+			});
+		}
+		return result;
+	}
+
+	const effectiveMaxAgeMs = Math.max(0, Number.isFinite(maxAgeMs) ? maxAgeMs : DEFAULT_CT_TEMP_TTL_MS);
+	for (const entry of entries) {
+		if (!CT_TEMP_DIR_NAME_RE.test(entry.name)) continue;
+		const fullPath = path.resolve(tempRootDir, entry.name);
+		let st;
+		try {
+			st = await fs.promises.lstat(fullPath);
+		} catch (statErr) {
+			result.errors.push({ dirPath: fullPath, error: statErr instanceof Error ? statErr.message : String(statErr) });
+			continue;
+		}
+		if (st.isSymbolicLink() || !st.isDirectory()) continue;
+
+		const tracked = activeCtTempDirs.get(fullPath);
+		if (tracked && Number.isInteger(tracked.pid) && tracked.pid > 0 && isPidAliveFn(tracked.pid)) {
+			result.skippedActive.push(fullPath);
+			continue;
+		}
+
+		const ageMs = nowMs - st.mtimeMs;
+		const shouldRemoveClosed = includeActiveClosed && Boolean(tracked && (!tracked.pid || !isPidAliveFn(tracked.pid)));
+		if (shouldRemoveClosed || ageMs >= effectiveMaxAgeMs) {
+			try {
+				await fs.promises.rm(fullPath, { recursive: true, force: true });
+				activeCtTempDirs.delete(fullPath);
+				result.removed.push(fullPath);
+			} catch (rmErr) {
+				result.errors.push({ dirPath: fullPath, error: rmErr instanceof Error ? rmErr.message : String(rmErr) });
+				logger.debug("Failed to cleanup stale CT temp folder", {
+					fullPath,
+					error: rmErr instanceof Error ? rmErr.message : String(rmErr),
+				});
+			}
+		} else {
+			result.skippedFresh.push(fullPath);
+		}
+	}
+
+	return result;
+}
 
 async function pathExistsAsync(targetPath) {
 	if (!targetPath) return false;
@@ -126,7 +234,7 @@ async function detectInstalledCtViewers(deps = {}) {
 	const hasDefault = installed.some((v) => v.isDefault);
 	installed.push({
 		id: "dente-cbct-studio",
-		name: "DENTE 3D MPR Студия (Встроенная)",
+		name: "Встроенная 3D-студия КТ",
 		vendor: "dente",
 		exePath: "internal://cbct-studio",
 		iconKey: "dente",
@@ -142,10 +250,11 @@ async function detectInstalledCtViewers(deps = {}) {
 
 /**
  * Streams a ZIP archive safely into an isolated temp folder using `yauzl` (0 `readFileSync`):
- * - Rejects symlink archives, Zip-Slip (`..`, absolute paths, drive letters), and executable entries (`.exe/.bat/.ps1/.dll`).
+ * - Rejects symlink archives, Unix symlink entries, Zip-Slip (`..`, absolute paths, drive letters), and executable entries (`.exe/.bat/.ps1/.dll`).
  * - Enforces strict per-entry (128 MiB) and total (1024 MiB) decompressed byte ceilings against Zip-Bombs.
+ * - Cleans up temp folder immediately on extraction failure and sweeps expired stale `ct_*` dirs.
  */
-async function extractCtZipForExternalViewer(zipPath) {
+async function extractCtZipWithMeta(zipPath, options = {}) {
 	if (typeof zipPath !== "string" || !zipPath.trim() || zipPath.includes("\0")) {
 		throw new Error("INVALID_CT_ZIP_PATH");
 	}
@@ -155,98 +264,116 @@ async function extractCtZipForExternalViewer(zipPath) {
 		throw new Error("SYMLINK_OR_NON_FILE_ZIP_REJECTED");
 	}
 
+	const tempRootDir = options.tempRootDir ? path.resolve(options.tempRootDir) : CT_TEMP_ROOT_DIR;
+	if (!options.skipStaleCleanup) {
+		await cleanupStaleCtTempDirs({
+			tempRootDir,
+			...(Number.isFinite(options.maxAgeMs) ? { maxAgeMs: options.maxAgeMs } : {}),
+		});
+	}
+
 	const extractFolder = path.join(
-		os.tmpdir(),
-		"DenteCT",
+		tempRootDir,
 		`ct_${Date.now()}_${crypto.randomBytes(4).toString("hex")}`,
 	);
 	await fs.promises.mkdir(extractFolder, { recursive: true });
 
-	await new Promise((resolve, reject) => {
-		yauzl.open(resolvedZip, { lazyEntries: true }, (openErr, zipfile) => {
-			if (openErr || !zipfile) {
-				reject(openErr || new Error("FAILED_TO_OPEN_CT_ZIP"));
-				return;
-			}
-			let totalWritten = 0;
-			let finished = false;
-			const done = (err) => {
-				if (finished) return;
-				finished = true;
-				try {
-					zipfile.close();
-				} catch (closeErr) {
-					logger.debug("CT ZIP handle already closed", {
-						error: closeErr instanceof Error ? closeErr.message : String(closeErr),
-					});
+	try {
+		await new Promise((resolve, reject) => {
+			yauzl.open(resolvedZip, { lazyEntries: true }, (openErr, zipfile) => {
+				if (openErr || !zipfile) {
+					reject(openErr || new Error("FAILED_TO_OPEN_CT_ZIP"));
+					return;
 				}
-				if (err) reject(err);
-				else resolve();
-			};
+				let totalWritten = 0;
+				let finished = false;
+				const done = (err) => {
+					if (finished) return;
+					finished = true;
+					try {
+						zipfile.close();
+					} catch (closeErr) {
+						logger.debug("CT ZIP handle already closed", {
+							error: closeErr instanceof Error ? closeErr.message : String(closeErr),
+						});
+					}
+					if (err) reject(err);
+					else resolve();
+				};
 
-			zipfile.on("error", (zipErr) => {
-				const msg = zipErr instanceof Error ? zipErr.message : String(zipErr);
-				if (/invalid relative path|absolute path/i.test(msg)) {
-					done(new Error(`ZIP_SLIP_BLOCKED:${msg}`));
-					return;
-				}
-				done(zipErr);
-			});
-			zipfile.on("end", () => done(null));
-			zipfile.on("entry", (entry) => {
-				if (finished) return;
-				const entryName = String(entry.fileName || "");
-				if (entryName.endsWith("/") || entryName.endsWith("\\")) {
-					zipfile.readEntry();
-					return;
-				}
-				const containment = validateEntryInsideRoot(extractFolder, entryName);
-				if (!containment.allowed) {
-					logger.warn("Blocked Zip-Slip entry in CT archive", {
-						entryName,
-						reason: containment.reason,
-					});
-					done(new Error(`ZIP_SLIP_BLOCKED:${containment.reason}`));
-					return;
-				}
-				if (isBlockedExecutableName(entryName)) {
-					logger.debug("Skipped executable payload inside CT archive", { entryName });
-					zipfile.readEntry();
-					return;
-				}
-				if (
-					entry.uncompressedSize > MAX_EXTERNAL_ZIP_ENTRY_BYTES ||
-					totalWritten + entry.uncompressedSize > MAX_EXTERNAL_ZIP_TOTAL_BYTES
-				) {
-					done(new Error("ZIP_BOMB_LIMIT_EXCEEDED"));
-					return;
-				}
-
-				zipfile.openReadStream(entry, async (streamErr, readStream) => {
-					if (streamErr || !readStream) {
-						done(streamErr || new Error("ZIP_STREAM_OPEN_FAILED"));
+				zipfile.on("error", (zipErr) => {
+					const msg = zipErr instanceof Error ? zipErr.message : String(zipErr);
+					if (/invalid relative path|absolute path/i.test(msg)) {
+						done(new Error(`ZIP_SLIP_BLOCKED:${msg}`));
 						return;
 					}
-					try {
-						await fs.promises.mkdir(path.dirname(containment.resolvedPath), { recursive: true });
-						let entryBytes = 0;
-						readStream.on("data", (chunk) => {
-							entryBytes += chunk.length;
-							totalWritten += chunk.length;
-							if (entryBytes > MAX_EXTERNAL_ZIP_ENTRY_BYTES || totalWritten > MAX_EXTERNAL_ZIP_TOTAL_BYTES) {
-								readStream.destroy(new Error("ZIP_BOMB_LIMIT_EXCEEDED"));
-							}
-						});
-						await pipeline(readStream, fs.createWriteStream(containment.resolvedPath, { mode: 0o600 }));
-						zipfile.readEntry();
-					} catch (pipeErr) {
-						done(pipeErr);
-					}
+					done(zipErr);
 				});
+				zipfile.on("end", () => done(null));
+				zipfile.on("entry", (entry) => {
+					if (finished) return;
+					const entryName = String(entry.fileName || "");
+					const unixFileType = (entry.externalFileAttributes >>> 16) & UNIX_FILE_TYPE_MASK;
+					if (unixFileType === UNIX_SYMLINK_MODE) {
+						logger.warn("Blocked Unix symlink inside CT archive", { entryName });
+						done(new Error(`ZIP_SYMLINK_BLOCKED:${entryName}`));
+						return;
+					}
+					if (entryName.endsWith("/") || entryName.endsWith("\\")) {
+						zipfile.readEntry();
+						return;
+					}
+					const containment = validateEntryInsideRoot(extractFolder, entryName);
+					if (!containment.allowed) {
+						logger.warn("Blocked Zip-Slip entry in CT archive", {
+							entryName,
+							reason: containment.reason,
+						});
+						done(new Error(`ZIP_SLIP_BLOCKED:${containment.reason}`));
+						return;
+					}
+					if (isBlockedArchiveExecutableName(entryName)) {
+						logger.debug("Skipped executable payload inside CT archive", { entryName });
+						zipfile.readEntry();
+						return;
+					}
+					if (
+						entry.uncompressedSize > MAX_EXTERNAL_ZIP_ENTRY_BYTES ||
+						totalWritten + entry.uncompressedSize > MAX_EXTERNAL_ZIP_TOTAL_BYTES
+					) {
+						done(new Error("ZIP_BOMB_LIMIT_EXCEEDED"));
+						return;
+					}
+
+					zipfile.openReadStream(entry, async (streamErr, readStream) => {
+						if (streamErr || !readStream) {
+							done(streamErr || new Error("ZIP_STREAM_OPEN_FAILED"));
+							return;
+						}
+						try {
+							await fs.promises.mkdir(path.dirname(containment.resolvedPath), { recursive: true });
+							let entryBytes = 0;
+							readStream.on("data", (chunk) => {
+								entryBytes += chunk.length;
+								totalWritten += chunk.length;
+								if (entryBytes > MAX_EXTERNAL_ZIP_ENTRY_BYTES || totalWritten > MAX_EXTERNAL_ZIP_TOTAL_BYTES) {
+									readStream.destroy(new Error("ZIP_BOMB_LIMIT_EXCEEDED"));
+								}
+							});
+							await pipeline(readStream, fs.createWriteStream(containment.resolvedPath, { mode: 0o600 }));
+							zipfile.readEntry();
+						} catch (pipeErr) {
+							done(pipeErr);
+						}
+					});
+				});
+				zipfile.readEntry();
 			});
-			zipfile.readEntry();
 		});
-	});
+	} catch (extractErr) {
+		await removeCtTempDirQuietly(extractFolder);
+		throw extractErr;
+	}
 
 	function findDicomTarget(dir, depth = 0) {
 		if (depth > 4) return null;
@@ -273,7 +400,15 @@ async function extractCtZipForExternalViewer(zipPath) {
 		return null;
 	}
 
-	return findDicomTarget(extractFolder) || extractFolder;
+	return {
+		extractFolder,
+		targetPath: findDicomTarget(extractFolder) || extractFolder,
+	};
+}
+
+async function extractCtZipForExternalViewer(zipPath, options = {}) {
+	const extracted = await extractCtZipWithMeta(zipPath, options);
+	return extracted.targetPath;
 }
 
 function buildVendorCtCliArgs(viewerId, targetExe, effectiveStudyPath) {
@@ -313,11 +448,19 @@ function buildVendorCtCliArgs(viewerId, targetExe, effectiveStudyPath) {
 	return [pathToUse];
 }
 
-async function launchExternalCtViewer({ viewerId, exePath, studyPath, getLoopbackBaseUrl, getMainWindow } = {}) {
+async function launchExternalCtViewer({
+	viewerId,
+	exePath,
+	studyPath,
+	getLoopbackBaseUrl,
+	getMainWindow,
+	tempRootDir,
+	spawnFn,
+} = {}) {
 	if (exePath === "internal://cbct-studio" || viewerId === "dente-cbct-studio") {
 		return await openCbctPopoutWindow({
 			studyId: studyPath,
-			title: "DENTE 3D MPR Студия КТ",
+			title: "3D-студия КТ",
 			getLoopbackBaseUrl,
 			getMainWindow,
 		});
@@ -357,39 +500,114 @@ async function launchExternalCtViewer({ viewerId, exePath, studyPath, getLoopbac
 	}
 
 	let effectiveStudyPath = studyPath;
+	let extractedTempRoot = null;
 	if (studyPath) {
 		const lowerStudy = studyPath.toLowerCase();
+		if (lowerStudy.endsWith(".7z") || lowerStudy.endsWith(".rar")) {
+			const archiveExt = lowerStudy.endsWith(".7z") ? ".7z" : ".rar";
+			logger.warn("External CT viewer launch refused for unextracted archive", {
+				studyPath,
+				archiveExt,
+				viewerId,
+			});
+			return {
+				success: false,
+				code: "UNSUPPORTED_EXTERNAL_ARCHIVE_FORMAT",
+				archiveFormat: archiveExt,
+				viewerName: path.basename(targetExe),
+				error: `Внешний просмотрщик не открывает архивы ${archiveExt} напрямую. Распакуйте папку исследования и повторите запуск или откройте снимок во встроенной 3D-студии КТ.`,
+				canFallbackToInternalStudio: true,
+			};
+		}
 		if (lowerStudy.endsWith(".zip")) {
 			try {
-				effectiveStudyPath = await extractCtZipForExternalViewer(studyPath);
+				const extracted = await extractCtZipWithMeta(studyPath, {
+					...(tempRootDir ? { tempRootDir } : {}),
+				});
+				effectiveStudyPath = extracted.targetPath;
+				extractedTempRoot = extracted.extractFolder;
 			} catch (extractErr) {
-				logger.warn("Automatic CT ZIP extraction failed, using original path", extractErr);
+				const msg = extractErr instanceof Error ? extractErr.message : String(extractErr);
+				logger.warn("CT ZIP extraction failed; refusing to pass raw archive to external viewer", {
+					studyPath,
+					error: msg,
+				});
+				const code = msg.startsWith("ZIP_SYMLINK_BLOCKED")
+					? "ZIP_SYMLINK_BLOCKED"
+					: msg.startsWith("ZIP_SLIP_BLOCKED")
+						? "ZIP_SLIP_BLOCKED"
+						: msg.includes("ZIP_BOMB_LIMIT_EXCEEDED")
+							? "ZIP_BOMB_LIMIT_EXCEEDED"
+							: "CT_ZIP_EXTRACT_FAILED";
+				return {
+					success: false,
+					code,
+					viewerName: path.basename(targetExe),
+					error:
+						code === "ZIP_SYMLINK_BLOCKED" || code === "ZIP_SLIP_BLOCKED"
+							? "Архив КТ содержит небезопасные ссылки или пути и заблокирован перед запуском просмотрщика."
+							: code === "ZIP_BOMB_LIMIT_EXCEEDED"
+								? "Архив КТ превышает безопасный лимит распаковки."
+								: "Не удалось распаковать архив КТ для внешнего просмотрщика. Проверьте файл или откройте исследование во встроенной 3D-студии КТ.",
+					canFallbackToInternalStudio: true,
+				};
 			}
-		} else if (lowerStudy.endsWith(".7z")) {
-			logger.warn("Automatic extraction of .7z CT archives is not supported via yauzl; passing original path", {
-				studyPath,
-			});
 		}
 	}
 
+	const runSpawn = typeof spawnFn === "function" ? spawnFn : spawn;
 	try {
 		const args = buildVendorCtCliArgs(viewerId, targetExe, effectiveStudyPath);
-		const child = spawn(targetExe, args, {
+		const child = runSpawn(targetExe, args, {
 			cwd: path.dirname(targetExe),
 			detached: true,
 			stdio: "ignore",
 			shell: false,
 			windowsHide: false,
 		});
-		child.unref();
+		if (extractedTempRoot) {
+			const resolvedRoot = path.resolve(extractedTempRoot);
+			activeCtTempDirs.set(resolvedRoot, {
+				pid: child?.pid ?? null,
+				createdAtMs: Date.now(),
+			});
+			if (typeof child?.once === "function") {
+				const releasePidLock = () => {
+					const existing = activeCtTempDirs.get(resolvedRoot);
+					if (existing) {
+						activeCtTempDirs.set(resolvedRoot, {
+							...existing,
+							pid: null,
+							exitedAtMs: Date.now(),
+						});
+					}
+				};
+				child.once("exit", releasePidLock);
+				child.once("error", (spawnErr) => {
+					logger.warn("External CT viewer process reported runtime error", {
+						viewerId,
+						targetExe,
+						error: spawnErr instanceof Error ? spawnErr.message : String(spawnErr),
+					});
+					releasePidLock();
+				});
+			}
+		}
+		if (typeof child?.unref === "function") {
+			child.unref();
+		}
 
 		return {
 			success: true,
-			pid: child.pid,
+			pid: child?.pid,
 			viewerName: path.basename(targetExe),
 			commandLine: `${targetExe} ${args.join(" ")}`,
+			...(extractedTempRoot ? { extractedTempRoot } : {}),
 		};
 	} catch (err) {
+		if (extractedTempRoot) {
+			await removeCtTempDirQuietly(extractedTempRoot);
+		}
 		return {
 			success: false,
 			viewerName: path.basename(targetExe),
@@ -429,7 +647,7 @@ async function openCbctPopoutWindow(params = {}) {
 			windowId: 999,
 			isNewWindow: true,
 			url: urlPath,
-			viewerName: "DENTE 3D MPR Studio Popout (Harness)",
+			viewerName: "Встроенная 3D-студия КТ (отдельное окно)",
 		};
 	}
 
@@ -457,7 +675,7 @@ async function openCbctPopoutWindow(params = {}) {
 		y,
 		minWidth: 1024,
 		minHeight: 700,
-		title: params?.title || "DENTE 3D MPR Студия КТ — Независимое окно",
+		title: params?.title || "3D-студия КТ — отдельное окно",
 		alwaysOnTop: false,
 		backgroundColor: "#090d16",
 		webPreferences: {
@@ -490,6 +708,10 @@ async function openCbctPopoutWindow(params = {}) {
 
 module.exports = {
 	...ctScanner,
+	CT_TEMP_ROOT_DIR,
+	DEFAULT_CT_TEMP_TTL_MS,
+	cleanupStaleCtTempDirs,
+	getActiveCtTempDirs,
 	getWindowsDcmAssociation,
 	detectInstalledCtViewers,
 	extractCtZipForExternalViewer,

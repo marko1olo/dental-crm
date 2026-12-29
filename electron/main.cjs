@@ -54,7 +54,7 @@ const {
 } = require("./src/imagingExchangeProtocols.cjs");
 const {
 	KNOWN_CT_VIEWER_CANDIDATES, getWindowsDcmAssociation, detectInstalledCtViewers, extractCtZipForExternalViewer,
-	buildVendorCtCliArgs, launchExternalCtViewer, extractPatientHint, detectCtModality, scanDownloadsForCt,
+	cleanupStaleCtTempDirs, buildVendorCtCliArgs, launchExternalCtViewer, extractPatientHint, detectCtModality, scanDownloadsForCt,
 	openCbctPopoutWindow,
 } = require("./src/ctViewerBridge.cjs");
 const {
@@ -809,6 +809,11 @@ if (app && app.whenReady) {
 				userDataDir,
 				wsIdentity,
 			});
+			void cleanupStaleCtTempDirs().catch((err) => {
+				logger.debug("CT temp dir cleanup on startup skipped", {
+					error: err instanceof Error ? err.message : String(err),
+				});
+			});
 			diskSentinel = startedHandles.diskSentinel;
 			warmStandbyDaemon = startedHandles.warmStandbyDaemon;
 			branchLeaseDaemon = startedHandles.branchLeaseDaemon;
@@ -869,6 +874,11 @@ if (app && app.whenReady) {
 		app.on("before-quit", () => {
 			recordJournalEvent("lifecycle", "Завершение работы приложения", undefined, { sync: true });
 			stopAllBackgroundHandles();
+			void cleanupStaleCtTempDirs({ includeActiveClosed: true }).catch((err) => {
+				logger.debug("CT temp dir cleanup on quit skipped", {
+					error: err instanceof Error ? err.message : String(err),
+				});
+			});
 			if (diagnosticJournal) diagnosticJournal.dispose();
 		});
 

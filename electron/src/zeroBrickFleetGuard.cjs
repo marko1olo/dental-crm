@@ -16,6 +16,7 @@ const logger = createDesktopLogger("ZeroBrickFleetGuard");
 
 const DEFAULT_MIN_DISK_FLOOR_BYTES = 2 * 1024 * 1024 * 1024; // 2 GiB
 const DEFAULT_HDD_THROTTLE_BPS = 15 * 1024 * 1024; // 15 MB/s
+const BOOT_SLOT_STATE_FILENAME = "boot-slot-state.json";
 
 function sanitizeJsonError(err) {
 	return err instanceof Error ? err.message : String(err);
@@ -87,19 +88,42 @@ async function writeJsonDurableAsync(filePath, data) {
 	}
 }
 
-function readJsonDurableSync(filePath) {
-	if (!filePath || !fs.existsSync(filePath)) return null;
+function readJsonDurableWithStatusSync(filePath) {
+	if (!filePath) return { status: "missing", data: null };
+	let raw;
 	try {
-		const raw = fs.readFileSync(filePath, "utf8");
-		const parsed = JSON.parse(raw);
-		return parsed && typeof parsed === "object" ? parsed : null;
+		raw = fs.readFileSync(filePath, "utf8");
 	} catch (err) {
-		logger.warn("Corrupt or unreadable durable JSON state", {
+		const code = err && typeof err === "object" && "code" in err ? String(err.code) : "";
+		if (code === "ENOENT") {
+			return { status: "missing", data: null };
+		}
+		logger.warn("Unreadable durable JSON state", {
+			filePath,
+			code,
+			error: sanitizeJsonError(err),
+		});
+		return { status: "corrupt", data: null, error: sanitizeJsonError(err) };
+	}
+	try {
+		const parsed = JSON.parse(raw);
+		if (!parsed || typeof parsed !== "object" || Array.isArray(parsed)) {
+			logger.warn("Durable JSON state has invalid non-object shape", { filePath });
+			return { status: "corrupt", data: null, error: "Invalid JSON object shape" };
+		}
+		return { status: "ok", data: parsed };
+	} catch (err) {
+		logger.warn("Corrupt durable JSON state", {
 			filePath,
 			error: sanitizeJsonError(err),
 		});
-		return null;
+		return { status: "corrupt", data: null, error: sanitizeJsonError(err) };
 	}
+}
+
+function readJsonDurableSync(filePath) {
+	const res = readJsonDurableWithStatusSync(filePath);
+	return res.status === "ok" ? res.data : null;
 }
 
 /**
@@ -141,7 +165,15 @@ function evaluateUpdateSafetyGate({
 	activeOfflineLeasesCount = 0,
 	targetVersion,
 	quarantinedVersions = [],
+	bootStateCorrupted = false,
 }) {
+	if (bootStateCorrupted === true) {
+		return {
+			allowed: false,
+			code: "BOOT_STATE_CORRUPTED",
+			reason: "Boot slot state file is corrupted; auto-upgrade blocked until operator recovery",
+		};
+	}
 	if (Array.isArray(quarantinedVersions) && quarantinedVersions.includes(targetVersion)) {
 		return {
 			allowed: false,
@@ -240,10 +272,58 @@ async function runShadowPreMigrationDryRun({
 	}
 }
 
+function preserveCorruptStateBackup(statePath) {
+	try {
+		if (!statePath || !fs.existsSync(statePath)) return null;
+		const backupPath = `${statePath}.corrupt-${Date.now()}`;
+		fs.copyFileSync(statePath, backupPath);
+		return backupPath;
+	} catch (err) {
+		logger.warn("Failed to preserve corrupt boot-slot state backup", {
+			statePath,
+			error: sanitizeJsonError(err),
+		});
+		return null;
+	}
+}
+
 function initOrReadBootSlotState(statePath, defaultVersion = "1.0.0") {
-	const existing = readJsonDurableSync(statePath);
-	if (existing && (existing.activeSlot === "slot_a" || existing.activeSlot === "slot_b")) {
-		return existing;
+	const readRes = readJsonDurableWithStatusSync(statePath);
+	if (readRes.status === "ok") {
+		const existing = readRes.data;
+		if (existing.activeSlot === "slot_a" || existing.activeSlot === "slot_b") {
+			return existing;
+		}
+		logger.warn("Boot slot state JSON missing valid activeSlot; entering fail-safe state", { statePath });
+		const backupPath = preserveCorruptStateBackup(statePath);
+		return {
+			activeSlot: "slot_a",
+			standbySlot: "slot_b",
+			activeVersion: defaultVersion,
+			pendingVersion: null,
+			bootConfirmationsRemaining: 0,
+			quarantinedVersions: Array.isArray(existing.quarantinedVersions) ? existing.quarantinedVersions : [],
+			stateCorrupted: true,
+			corruptBackupPath: backupPath,
+			lastRollbackReason: "CORRUPT_BOOT_SLOT_STATE: invalid activeSlot",
+			updatedAtIso: new Date().toISOString(),
+		};
+	}
+	if (readRes.status === "corrupt") {
+		// Fail-safe: NEVER silently overwrite corrupt boot-slot-state.json as "clean, no quarantine".
+		const backupPath = preserveCorruptStateBackup(statePath);
+		return {
+			activeSlot: "slot_a",
+			standbySlot: "slot_b",
+			activeVersion: defaultVersion,
+			pendingVersion: null,
+			bootConfirmationsRemaining: 0,
+			quarantinedVersions: [],
+			stateCorrupted: true,
+			corruptBackupPath: backupPath,
+			lastRollbackReason: `CORRUPT_BOOT_SLOT_STATE: ${readRes.error || "unparseable JSON"}`,
+			updatedAtIso: new Date().toISOString(),
+		};
 	}
 	const initial = {
 		activeSlot: "slot_a",
@@ -425,6 +505,7 @@ function generateUuidV7(timestampMs) {
 }
 
 module.exports = {
+	BOOT_SLOT_STATE_FILENAME,
 	DEFAULT_HDD_THROTTLE_BPS,
 	DEFAULT_MIN_DISK_FLOOR_BYTES,
 	ElectronResourceLeaseArbitrator,
