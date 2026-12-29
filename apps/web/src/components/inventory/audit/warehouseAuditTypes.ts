@@ -6,7 +6,7 @@ export type WarehouseInventoryStatus =
 	| "applied"
 	| "cancelled";
 
-export type FefoStatus = "fresh" | "warning_60" | "warning_30" | "expired";
+export type FefoStatus = "fresh" | "warning_60" | "warning_30" | "expired" | "unknown";
 
 export type InventoryDiscrepancyType = "match" | "surplus" | "shortage";
 

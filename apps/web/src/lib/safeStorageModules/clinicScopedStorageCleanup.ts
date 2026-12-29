@@ -9,6 +9,7 @@
  * по `ownerStaffId` черновики `dente_offline_draft_v1:*`, очередь `dente_offline_mutations_v1`).
  */
 
+import { ORG_IDENTITY_STORAGE_KEYS } from "../offlineOrgScopeConstants.js";
 import {
 	getUnderlyingLocalStorage,
 	getUnderlyingSessionStorage,
@@ -25,6 +26,10 @@ import {
 
 /** Безопасные настройки устройства/UI и системные флаги, переживающие logout, PIN-свитч и смену филиала. */
 export const SAFE_DEVICE_UI_PREF_KEYS: ReadonlySet<string> = new Set([
+	"dente_theme_mode",
+	"dente_theme_mode_prev",
+	"dente_a11y_mode",
+	"dente_a11y_font_size",
 	"dente_theme",
 	"dental_schedule_density_mode",
 	"dente_odontogram_3d_display_prefs_v1",
@@ -55,9 +60,7 @@ export const SESSION_LIFECYCLE_PRESERVED_KEYS: ReadonlySet<string> = new Set([
 	DENTE_STAFF_TOKEN_KEY,
 	DENTE_CLINIC_TOKEN_KEY,
 	PATIENT_TOKEN_KEY,
-	"dente_organization_id",
-	"dente_active_organization_id",
-	"dental-crm:organization-id",
+	...ORG_IDENTITY_STORAGE_KEYS,
 	"dente_cached_active_staff_user",
 	"dente_cached_clinic_profile",
 	"dente_cached_staff_list",

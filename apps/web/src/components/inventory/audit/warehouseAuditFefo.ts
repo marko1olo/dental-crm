@@ -22,7 +22,19 @@ export function calculateFefoStatus(
 	hexColor: string;
 	cssModifier: string;
 } {
-	const days = calculateDaysUntilExpiration(expiryDateStr, referenceDateStr);
+	const trimmed = expiryDateStr.trim();
+	const parsedExp = trimmed ? new Date(trimmed) : null;
+	if (!parsedExp || Number.isNaN(parsedExp.getTime())) {
+		return {
+			fefoStatus: "unknown",
+			daysUntilExpiration: Number.MAX_SAFE_INTEGER,
+			badgeLabelRu: "Срок не указан",
+			hexColor: "#64748b",
+			cssModifier: "unknown",
+		};
+	}
+
+	const days = calculateDaysUntilExpiration(trimmed, referenceDateStr);
 
 	if (days <= 0) {
 		return {
@@ -82,7 +94,11 @@ export function quarantineExpiredBatchesFromAudit(
 	let totalExpiredCostKopecks = 0;
 
 	for (const it of items) {
-		if (it.fefoStatus === "expired" || it.daysUntilExpiration <= 0 || it.isWriteoffRequired) {
+		if (
+			it.fefoStatus === "expired" ||
+			(it.fefoStatus !== "unknown" && it.daysUntilExpiration <= 0) ||
+			it.isWriteoffRequired
+		) {
 			expiredQuarantineLines.push(it);
 			totalExpiredQuantity += it.actualQuantity;
 			totalExpiredCostKopecks += it.actualTotalKopecks;

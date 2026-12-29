@@ -21,6 +21,7 @@ const FEFO_LABELS: Readonly<Record<WarehouseAuditItemLine["fefoStatus"], string>
 	warning_30: "<30д",
 	warning_60: "<60д",
 	fresh: "Свежий",
+	unknown: "Не указан",
 };
 
 export const WarehouseInventoryAuditTable: React.FC<WarehouseInventoryAuditTableProps> = ({
@@ -76,10 +77,14 @@ export const WarehouseInventoryAuditTable: React.FC<WarehouseInventoryAuditTable
 							? "danger"
 							: it.fefoStatus === "warning_30" || it.fefoStatus === "warning_60"
 								? "warning"
-								: "success";
+								: it.fefoStatus === "unknown"
+									? "neutral"
+									: "success";
 					return (
 						<DenteBadge tone={tone}>
-							{formatExpDate(it.expiryDate)} ({FEFO_LABELS[it.fefoStatus]})
+							{it.expiryDate
+								? `${formatExpDate(it.expiryDate)} (${FEFO_LABELS[it.fefoStatus]})`
+								: FEFO_LABELS.unknown}
 						</DenteBadge>
 					);
 				},

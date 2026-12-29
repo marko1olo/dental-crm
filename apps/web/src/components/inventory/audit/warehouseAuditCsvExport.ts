@@ -15,7 +15,16 @@ export function exportInventoryToCsv(doc: WarehouseInventoryAuditDocument): stri
 	const rows = doc.items.map((it, idx) => {
 		const surplusRub = it.discrepancyType === "surplus" ? kopecksToRubles(it.discrepancyCostKopecks).toFixed(2) : "0.00";
 		const shortageRub = it.discrepancyType === "shortage" ? kopecksToRubles(Math.abs(it.discrepancyCostKopecks)).toFixed(2) : "0.00";
-		const fefoRu = it.fefoStatus === "expired" ? "Просрочен" : it.fefoStatus === "warning_30" ? "<30 дней" : it.fefoStatus === "warning_60" ? "<60 дней" : "Свежий";
+		const fefoRu =
+			it.fefoStatus === "expired"
+				? "Просрочен"
+				: it.fefoStatus === "warning_30"
+					? "<30 дней"
+					: it.fefoStatus === "warning_60"
+						? "<60 дней"
+						: it.fefoStatus === "unknown"
+							? "Не указан"
+							: "Свежий";
 		const discRu = it.discrepancyType === "surplus" ? "Излишек" : it.discrepancyType === "shortage" ? "Недостача" : "Норма";
 
 		return [

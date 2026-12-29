@@ -286,6 +286,50 @@ describe("Wave S3-A: Поиск по синонимам и маршрутиза�
 		assert.match(explicitHtml, /data-testid="setting-control-finance\.payroll\.default_doctor_commission_percent"[^>]*value="25"/);
 	});
 
+	it("SettingsRegistryFieldList рендерит nullable enum finance.fiscal.ofd_provider через DenteSelect без 'null' и 'Платформа ОФД' по умолчанию", () => {
+		const qc = new QueryClient({
+			defaultOptions: { queries: { retry: false } },
+		});
+		const renderOfd = (overrideValue: string | null) =>
+			renderToStaticMarkup(
+				React.createElement(
+					QueryClientProvider,
+					{ client: qc },
+					React.createElement(SettingsRegistryFieldList, {
+						sectionId: "finance",
+						visibility: { role: "owner", clinicMode: "small_clinic" },
+						scopeType: "org",
+						highlightedKey: "finance.fiscal.ofd_provider",
+						getEffectiveEntry: (key) => ({
+							key,
+							value:
+								key === "finance.fiscal.ofd_provider"
+									? overrideValue
+									: (SETTINGS_BY_KEY.get(key)?.defaultValue ?? null),
+							effectiveScope: overrideValue === null ? "default" : "org",
+							effectiveScopeId: null,
+							valueVersion: 0,
+							updatedAt: null,
+						}),
+						onChangeValue: () => {},
+						onResetToInherited: () => {},
+					}),
+				),
+			);
+
+		const nullHtml = renderOfd(null);
+		const nullControl = nullHtml.match(/<button[^>]*data-testid="setting-control-finance\.fiscal\.ofd_provider"[\s\S]*?<\/button>/)?.[0] ?? "";
+		assert.ok(nullControl.length > 0, "Nullable enum must render DenteSelect button, not raw text input");
+		assert.equal(nullControl.includes("Не задан"), true);
+		assert.equal(nullControl.includes("Платформа ОФД"), false);
+		assert.equal(nullControl.includes(">null<"), false);
+
+		const selectedHtml = renderOfd("taxcom");
+		const selectedControl = selectedHtml.match(/<button[^>]*data-testid="setting-control-finance\.fiscal\.ofd_provider"[\s\S]*?<\/button>/)?.[0] ?? "";
+		assert.equal(selectedControl.includes("Такском"), true);
+		assert.equal(selectedControl.includes("Не задан"), false);
+	});
+
 	it("SettingsSearchBar рендерится с доступным input и без ошибок", () => {
 		const html = renderToStaticMarkup(
 			React.createElement(SettingsSearchBar, {

@@ -460,6 +460,14 @@ describe("Declarative Settings Registry (@dental/shared/settings)", () => {
 		assert.equal(getSettingDefinition("hardware.imaging.dicomweb_endpoint")?.defaultValue, "");
 		assert.equal(getSettingDefinition("hardware.imaging.pacs_host")?.defaultValue, "");
 		assert.equal(getSettingDefinition("hardware.imaging.pacs_ae_title")?.defaultValue, "");
+		const ofdProvider = getSettingDefinition("finance.fiscal.ofd_provider");
+		assert.ok(ofdProvider);
+		assert.equal(ofdProvider.defaultValue, null);
+		assert.equal(ofdProvider.schema.safeParse(null).success, true);
+		assert.equal(ofdProvider.schema.safeParse("platforma_ofd").success, true);
+		assert.equal(ofdProvider.schema.safeParse("kontur_ofd").success, true);
+		assert.equal(ofdProvider.schema.safeParse("").success, false);
+		assert.equal(ofdProvider.schema.safeParse("unknown_ofd").success, false);
 		const defaultCommission = getSettingDefinition("finance.payroll.default_doctor_commission_percent");
 		assert.ok(defaultCommission);
 		assert.equal(defaultCommission.defaultValue, null);

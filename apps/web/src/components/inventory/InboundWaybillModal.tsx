@@ -129,10 +129,10 @@ export type WarehouseInboundInvoiceModalProps = InboundWaybillModalProps;
 export type AcceptanceWaybillsModalProps = InboundWaybillModalProps;
 
 const PRESETS = [
-	{ label: "Анестетик", items: [{ name: "Артикаин 4% с эпинефрином 1:100 000 (50 карпул/уп)", quantity: 5, priceRub: 5400, unit: "упак", lot: "ART-2026-A", exp: "2028-12-31" }] },
-	{ label: "Композит", items: [{ name: "Композит универсальный A2 (шприц 4 г)", quantity: 10, priceRub: 3200, unit: "шт.", lot: "COMP-2026-X", exp: "2027-10-31" }] },
-	{ label: "Адгезив", items: [{ name: "Адгезивная система (набор)", quantity: 2, priceRub: 6800, unit: "набор", lot: "ADH-2026-F", exp: "2027-05-31" }] },
-	{ label: "NiTi-файлы", items: [{ name: "Никель-титановые файлы ассорти", quantity: 5, priceRub: 2900, unit: "упак", lot: "NITI-2026-G", exp: "2029-01-31" }] },
+	{ label: "Анестетик", items: [{ name: "Артикаин 4% с эпинефрином 1:100 000 (50 карпул/уп)", quantity: 5, priceRub: 5400, unit: "упак", lot: "", exp: "" }] },
+	{ label: "Композит", items: [{ name: "Композит универсальный A2 (шприц 4 г)", quantity: 10, priceRub: 3200, unit: "шт.", lot: "", exp: "" }] },
+	{ label: "Адгезив", items: [{ name: "Адгезивная система (набор)", quantity: 2, priceRub: 6800, unit: "набор", lot: "", exp: "" }] },
+	{ label: "NiTi-файлы", items: [{ name: "Никель-титановые файлы ассорти", quantity: 5, priceRub: 2900, unit: "упак", lot: "", exp: "" }] },
 ];
 
 function buildInitialInvoiceNumber(initialWaybill?: InitialWaybillData, clinicTimezone?: string | null): string {

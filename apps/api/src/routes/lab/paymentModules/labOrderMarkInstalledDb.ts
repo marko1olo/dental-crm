@@ -104,7 +104,7 @@ export async function executeLabOrderMarkInstalled(
 			const formattedOrderNum = order.orderNumber && (order.orderNumber.startsWith("ЛАБ-") || order.orderNumber.startsWith("ЗТЛ-") || order.orderNumber.startsWith("ЛО-"))
 				? order.orderNumber
 				: (order.orderNumber ? `ЛО-${baseYear}-${order.orderNumber}` : `ЗТЛ-${baseYear}-${formatShortEntityCode(order.id, 6)}`);
-			const batchCode = `LOT-${baseYear}-${formatShortEntityCode(order.id, 8)}`;
+			const batchCode: string | null = null;
 			const orgShortHash = orgId.replace(/-/g, "").slice(0, 6).toUpperCase();
 			const certificateNumber = `WP-${orgShortHash}-${formattedOrderNum}`;
 
@@ -134,6 +134,7 @@ export async function executeLabOrderMarkInstalled(
 							lot: batchCode,
 							lotNumber: batchCode,
 							batchCode: batchCode,
+							labOrderNumber: formattedOrderNum,
 							restorationType: workType,
 							laboratoryName: order.laboratoryName || "Цифровая зуботехническая лаборатория CAD/CAM",
 							cementationProtocol: "Адгезивный протокол двойного отверждения (композитный цемент)",
@@ -158,6 +159,7 @@ export async function executeLabOrderMarkInstalled(
 							lot: batchCode,
 							lotNumber: batchCode,
 							batchCode: batchCode,
+							labOrderNumber: formattedOrderNum,
 							restorationType,
 							laboratoryName: order.laboratoryName || "Цифровая зуботехническая лаборатория CAD/CAM",
 							cementationProtocol: "Адгезивный протокол двойного отверждения (композитный цемент)",

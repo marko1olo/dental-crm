@@ -5,6 +5,7 @@
  * и при переполнении квоты LocalStorage (Zero Keystroke Loss).
  */
 
+import { ORG_IDENTITY_STORAGE_KEYS } from "../offlineOrgScopeConstants.js";
 import {
 	DENTE_CLINIC_TOKEN_KEY,
 	DENTE_STAFF_TOKEN_KEY,
@@ -297,9 +298,7 @@ export function isImmediateDiskKey(key: string): boolean {
 		key === DENTE_STAFF_TOKEN_KEY ||
 		key === DENTE_CLINIC_TOKEN_KEY ||
 		key === PATIENT_TOKEN_KEY ||
-		key === "dente_organization_id" ||
-		key === "dente_active_organization_id" ||
-		key === "dental-crm:organization-id" ||
+		ORG_IDENTITY_STORAGE_KEYS.has(key) ||
 		key.endsWith("_token") ||
 		key.startsWith("__") ||
 		key.includes("probe") ||

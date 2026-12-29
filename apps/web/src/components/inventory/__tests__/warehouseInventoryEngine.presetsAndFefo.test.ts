@@ -76,6 +76,17 @@ describe("FEFO Expiration Tracking & Days Calculation", () => {
 		assert.equal(res.hexColor, "#10b981");
 	});
 
+	it("Не помечает пустой или невалидный срок годности как 'expired' (статус 'unknown')", () => {
+		const emptyRes = calculateFefoStatus("", refDate);
+		assert.equal(emptyRes.fefoStatus, "unknown");
+		assert.equal(emptyRes.badgeLabelRu, "Срок не указан");
+		assert.equal(Number.isFinite(emptyRes.daysUntilExpiration), true);
+		assert.ok(emptyRes.daysUntilExpiration > 0);
+
+		const invalidRes = calculateFefoStatus("not-a-date", refDate);
+		assert.equal(invalidRes.fefoStatus, "unknown");
+	});
+
 	it("Сортирует список ТМЦ по FEFO", () => {
 		const sorted = sortAuditItemsByFefo(DEFAULT_INVENTORY_ITEMS_PRESET);
 		for (let i = 0; i < sorted.length - 1; i++) {

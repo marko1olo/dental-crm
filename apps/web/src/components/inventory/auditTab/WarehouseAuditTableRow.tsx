@@ -37,15 +37,19 @@ export const WarehouseAuditTableRow: React.FC<WarehouseAuditTableRowProps> = ({
 
 			<td style={{ textAlign: "center" }}>
 				<span className={`fefo-badge ${it.fefoStatus.replace("_", "-")}`}>
-					{it.expiryDate} (
-					{isExpired
-						? "Истек"
-						: it.fefoStatus === "warning_30"
-							? "<30д"
-							: it.fefoStatus === "warning_60"
-								? "<60д"
-								: "Свежий"}
-					)
+					{it.expiryDate
+						? `${it.expiryDate} (${
+								isExpired
+									? "Истек"
+									: it.fefoStatus === "warning_30"
+										? "<30д"
+										: it.fefoStatus === "warning_60"
+											? "<60д"
+											: it.fefoStatus === "unknown"
+												? "Не указан"
+												: "Свежий"
+							})`
+						: "Срок не указан"}
 				</span>
 			</td>
 

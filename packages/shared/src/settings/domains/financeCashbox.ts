@@ -25,7 +25,7 @@ export const financeCashboxSettings: readonly SettingDefinition[] = [
 		titleRu: "Оператор фискальных данных (ОФД)",
 		descriptionRu: "Провайдер отправки чеков в налоговую службу.",
 		keywordsRu: ["офд", "чек", "касса", "такском", "сбис", "контур"],
-		schema: z.enum(["platforma_ofd", "taxcom", "sbis", "first_ofd", "kontur_ofd"]), defaultValue: "platforma_ofd",
+		schema: z.enum(["platforma_ofd", "taxcom", "sbis", "first_ofd", "kontur_ofd"]).nullable(), defaultValue: null,
 		allowedScopes: ["org", "branch"], tier: "guided", saveMode: "dirty_save_bar", minRole: "accountant",
 		readPermission: "finance.read", writePermission: "settings.write", exportableInBranchClone: true,
 	}),

@@ -58,7 +58,7 @@ function mapInventoryItemToAuditLine(
 			unitRu: it.unit || "шт.",
 			okeiCode: "796",
 			batchNumber: it.lotNumber || `ПАРТИЯ-${it.id.slice(0, 6)}`,
-			expiryDate: it.expirationDate || "2028-12-31",
+			expiryDate: it.expirationDate || "",
 			storageLocationRu: "Основной стеллаж",
 			bookQuantity: stockQty,
 			actualQuantity: Math.max(0, stockQty),

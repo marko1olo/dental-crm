@@ -160,7 +160,7 @@ async function resolvePublicCertificate(certNum: string): Promise<PublicCertific
 				: (order.orderNumber ? `ЛО-${baseYear}-${order.orderNumber}` : `ЗТЛ-${baseYear}-${formatShortEntityCode(order.id, 6)}`);
 			const orgShortHash = order.organizationId.replace(/-/g, "").slice(0, 6).toUpperCase();
 			const certificateNumber = certNum.startsWith("WP-") ? certNum : `WP-${orgShortHash}-${formattedOrderNum}`;
-			const batchCode = `LOT-${baseYear}-${formatShortEntityCode(order.id, 8)}`;
+			const batchCode: string | null = null;
 
 			const restorationType = items[0]?.restorationType
 				? resolveLabWorkTypeLabel(items[0].restorationType)

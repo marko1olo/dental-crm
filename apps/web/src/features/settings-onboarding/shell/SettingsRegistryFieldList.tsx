@@ -47,14 +47,30 @@ const WEEKDAY_PILLS: readonly { readonly day: number; readonly label: string }[]
 	{ day: 0, label: "Вс" },
 ];
 
-function extractEnumOptions(schema: z.ZodTypeAny): readonly string[] | null {
-	if (schema instanceof z.ZodEnum) {
-		return schema.options.map((v) => String(v));
+interface EnumSchemaMeta {
+	readonly options: readonly string[];
+	readonly isNullable: boolean;
+	readonly isNumberLiteralUnion: boolean;
+}
+
+function extractEnumMeta(schema: z.ZodTypeAny): EnumSchemaMeta | null {
+	const isNullable = schema instanceof z.ZodNullable;
+	const inner: z.ZodTypeAny = isNullable ? schema.unwrap() : schema;
+	if (inner instanceof z.ZodEnum) {
+		return {
+			options: inner.options.map((v) => String(v)),
+			isNullable,
+			isNumberLiteralUnion: false,
+		};
 	}
-	if (schema instanceof z.ZodUnion) {
-		const options: unknown[] = schema._def.options;
+	if (inner instanceof z.ZodUnion) {
+		const options: unknown[] = inner._def.options;
 		if (options.every((opt) => opt instanceof z.ZodLiteral)) {
-			return options.map((opt) => String(Reflect.get(opt, "value")));
+			return {
+				options: options.map((opt) => String(Reflect.get(opt, "value"))),
+				isNullable,
+				isNumberLiteralUnion: true,
+			};
 		}
 	}
 	return null;
@@ -144,11 +160,11 @@ export const SettingsRegistryFieldList: React.FC<SettingsRegistryFieldListProps>
 	const renderFieldCard = (def: SettingDefinition) => {
 		const entry = getEffectiveEntry(def.key);
 		const isHighlighted = highlightedKey === def.key;
-		const enumValues = extractEnumOptions(def.schema);
+		const enumMeta = extractEnumMeta(def.schema);
+		const enumValues = enumMeta?.options ?? null;
+		const isEnumNullable = enumMeta?.isNullable ?? false;
 		const numberSchemaMeta = unwrapNumberSchema(def.schema);
-		const isNumberLiteralEnum =
-			enumValues !== null &&
-			def.schema instanceof z.ZodUnion;
+		const isNumberLiteralEnum = enumMeta?.isNumberLiteralUnion ?? false;
 		const hasLongEnumOption =
 			enumValues !== null &&
 			enumValues.some((opt) => (ENUM_LABELS_RU[opt] ?? opt).length > 13);
@@ -222,7 +238,7 @@ export const SettingsRegistryFieldList: React.FC<SettingsRegistryFieldListProps>
 						) : null}
 						{fieldErrors?.[def.key] &&
 						(def.schema instanceof z.ZodBoolean ||
-							(enumValues !== null && enumValues.length <= 3) ||
+							(enumValues !== null && !isEnumNullable && enumValues.length <= 3 && !hasLongEnumOption) ||
 							def.schema instanceof z.ZodArray) ? (
 							<p
 								role="alert"
@@ -268,7 +284,7 @@ export const SettingsRegistryFieldList: React.FC<SettingsRegistryFieldListProps>
 								size="sm"
 							/>
 						) : enumValues !== null ? (
-							enumValues.length <= 3 && !hasLongEnumOption ? (
+							!isEnumNullable && enumValues.length <= 3 && !hasLongEnumOption ? (
 								<DenteSegmented
 									size="sm"
 									ariaLabel={def.titleRu}
@@ -289,18 +305,30 @@ export const SettingsRegistryFieldList: React.FC<SettingsRegistryFieldListProps>
 								<DenteSelect
 									ariaLabel={def.titleRu}
 									testId={`setting-control-${def.key}`}
-									value={String(currentVal)}
+									placeholder={isEnumNullable ? "Не задан" : undefined}
+									value={
+										currentVal === null || currentVal === undefined
+											? ""
+											: String(currentVal)
+									}
 									error={fieldErrors?.[def.key]}
 									onChange={(val) =>
 										onChangeValue(
 											def.key,
-											isNumberLiteralEnum ? Number(val) : val,
+											isEnumNullable && val === ""
+												? null
+												: isNumberLiteralEnum
+													? Number(val)
+													: val,
 										)
 									}
-									options={enumValues.map((opt) => ({
-										value: opt,
-										label: ENUM_LABELS_RU[opt] ?? opt,
-									}))}
+									options={[
+										...(isEnumNullable ? [{ value: "", label: "Не задан" }] : []),
+										...enumValues.map((opt) => ({
+											value: opt,
+											label: ENUM_LABELS_RU[opt] ?? opt,
+										})),
+									]}
 								/>
 							)
 						) : numberSchemaMeta.isNumber ? (
