@@ -61,7 +61,54 @@ describe('GlobalToast (Mobile & Desktop UX Constraints)', () => {
 				isModalOpen={true}
 			/>,
 		);
-		assert.ok(modalHtml.includes('sm:top-4'), 'Desktop modal toast keeps top placement');
+		assert.ok(modalHtml.includes('md:top-2'), 'Desktop modal toast sits above 88dvh modal header');
 		assert.ok(modalHtml.includes('max-md:top-[max(8px,env(safe-area-inset-top,8px))]'), 'Mobile modal toast sits above bottom sheet');
+		assert.equal(modalHtml.includes('sm:top-4'), false, 'Legacy sm:top-4 class must stay removed');
+
+		const stickyHtml = renderToString(
+			<GlobalToastView
+				toast={{ id: 44, text: 'Не удалось сохранить цикл', type: 'error', duration: 5000 }}
+				isModalOpen={false}
+				hasMobileStickyCta={true}
+			/>,
+		);
+		assert.ok(
+			stickyHtml.includes('max-md:bottom-[calc(4.75rem+82px+env(safe-area-inset-bottom,0px))]'),
+			'Mobile toast must clear sticky bottom CTA above tab bar with >=12px gap',
+		);
+		assert.ok(
+			stickyHtml.includes('max-md:basis-[calc(100%-60px)]'),
+			'Mobile toast text row must leave space for gap and 44px close button without wrapping [X]',
+		);
+
+		const copilotHtml = renderToString(
+			<GlobalToastView
+				toast={{ id: 45, text: 'Ответ готов', type: 'info', duration: 4000 }}
+				isModalOpen={true}
+				isCopilotOpen={true}
+			/>,
+		);
+		assert.ok(
+			copilotHtml.includes('md:bottom-4 md:left-6 md:right-auto md:top-auto'),
+			'Copilot desktop toast must stay in bottom-left even when dialog role is mounted',
+		);
+		assert.equal(copilotHtml.includes('md:top-2'), false, 'Copilot desktop toast must not jump to modal top strip');
+
+		const rollbackHtml = renderToString(
+			<GlobalToastView
+				toast={{
+					id: 46,
+					text: 'Позиция удалена из плана',
+					type: 'info',
+					duration: 5000,
+					action: { label: 'Отменить', onAction: () => {} },
+				}}
+				remainingSeconds={5}
+				isModalOpen={true}
+			/>,
+		);
+		assert.ok(rollbackHtml.includes('text-[var(--primary-text)]'), 'Rollback button must use WCAG-safe --primary-text token');
+		assert.ok(rollbackHtml.includes('bg-[var(--primary-soft)]'), 'Rollback button must use --primary-soft surface token');
+		assert.equal(rollbackHtml.includes('text-teal-300'), false, 'Rollback button must not hardcode low-contrast text-teal-300 on light theme');
 	});
 });

@@ -68,6 +68,7 @@ export interface GlobalToastViewProps {
 	readonly remainingSeconds?: number | undefined;
 	readonly isModalOpen?: boolean | undefined;
 	readonly isCopilotOpen?: boolean | undefined;
+	readonly hasMobileStickyCta?: boolean | undefined;
 	readonly onDismiss?: ((id: number) => void) | undefined;
 	readonly onUndoClick?: (() => void) | undefined;
 }
@@ -77,6 +78,7 @@ export function GlobalToastView({
 	remainingSeconds = 5,
 	isModalOpen = false,
 	isCopilotOpen = false,
+	hasMobileStickyCta = false,
 	onDismiss,
 	onUndoClick,
 }: GlobalToastViewProps) {
@@ -85,11 +87,13 @@ export function GlobalToastView({
 	const desktopPositionClass = isCopilotOpen
 		? "md:bottom-4 md:left-6 md:right-auto md:top-auto"
 		: isModalOpen
-			? "sm:top-4 sm:left-1/2 sm:-translate-x-1/2 sm:bottom-auto sm:right-auto"
+			? "md:top-2 md:bottom-auto md:left-1/2 md:-translate-x-1/2 md:right-auto"
 			: "md:bottom-3 md:left-1/2 md:-translate-x-1/2 md:right-auto md:top-auto";
 	const mobilePositionClass = isModalOpen
 		? "max-md:top-[max(8px,env(safe-area-inset-top,8px))] max-md:bottom-auto max-md:inset-x-3"
-		: "max-md:top-auto max-md:bottom-[calc(var(--bottom-nav-height,68px)+env(safe-area-inset-bottom,0px)+12px)] max-md:inset-x-3";
+		: hasMobileStickyCta
+			? "max-md:top-auto max-md:bottom-[calc(4.75rem+82px+env(safe-area-inset-bottom,0px))] max-md:inset-x-3"
+			: "max-md:top-auto max-md:bottom-[calc(var(--bottom-nav-height,68px)+env(safe-area-inset-bottom,0px)+12px)] max-md:inset-x-3";
 
 	// Clean theme-token styles without heavy animation libraries (optimized for low-end Celeron/Core i3)
 	return (
@@ -116,7 +120,7 @@ export function GlobalToastView({
 							: "1px solid var(--line, rgba(255,255,255,0.18))",
 			}}
 		>
-			<div className="flex items-center gap-2 min-w-0 flex-1 max-md:basis-[calc(100%-52px)]">
+			<div className="flex items-center gap-2 min-w-0 flex-1 max-md:basis-[calc(100%-60px)]">
 				{toast.type === "error" && (
 					<AlertCircle className="w-4 h-4 text-rose-400 shrink-0" />
 				)}
@@ -144,7 +148,7 @@ export function GlobalToastView({
 					variant="secondary"
 					size="sm"
 					onClick={onUndoClick}
-					className="toast-rollback-btn shrink-0 max-md:w-full max-md:order-last bg-teal-500/20 hover:bg-teal-500/30 text-teal-300 dark:text-teal-200 border-teal-500/40 font-semibold"
+					className="toast-rollback-btn shrink-0 max-md:w-full max-md:order-last bg-[var(--primary-soft)] hover:opacity-90 text-[var(--primary-text)] border-[var(--teal-border)] font-semibold"
 					leftIcon={<Undo2 size={13} className="shrink-0 text-current" />}
 					data-testid="toast-undo-button"
 					aria-label={
@@ -180,6 +184,7 @@ export function GlobalToast() {
 	const [remainingSeconds, setRemainingSeconds] = useState<number>(5);
 	const [hasDomModalOpen, setHasDomModalOpen] = useState(false);
 	const [isCopilotOpen, setIsCopilotOpen] = useState(false);
+	const [hasMobileStickyCta, setHasMobileStickyCta] = useState(false);
 	const isModalOpen = hasStoreDialogOpen || hasDomModalOpen;
 
 	useEffect(() => {
@@ -190,6 +195,10 @@ export function GlobalToast() {
 					'[role="dialog"], [aria-modal="true"], .payment-modal-backdrop, .payment-modal, .modal-backdrop',
 				);
 			setHasDomModalOpen(hasDialog);
+			setHasMobileStickyCta(
+				typeof document !== "undefined" &&
+					!!document.querySelector('[data-mobile-sticky-cta="true"]'),
+			);
 			setIsCopilotOpen(
 				typeof document !== "undefined" &&
 					document.body.classList.contains("copilot-studio-open"),
@@ -201,7 +210,7 @@ export function GlobalToast() {
 			childList: true,
 			subtree: true,
 			attributes: true,
-			attributeFilter: ["role", "aria-modal", "class"],
+			attributeFilter: ["role", "aria-modal", "class", "data-mobile-sticky-cta"],
 		});
 		return () => observer.disconnect();
 	}, []);
@@ -258,6 +267,7 @@ export function GlobalToast() {
 			remainingSeconds={remainingSeconds}
 			isModalOpen={isModalOpen}
 			isCopilotOpen={isCopilotOpen}
+			hasMobileStickyCta={hasMobileStickyCta}
 			onDismiss={dismissToast}
 			onUndoClick={handleUndoClick}
 		/>

@@ -196,8 +196,8 @@ describe("Batch 1 R4 — Behavioral invariants across Blocks 1–4", () => {
 			}),
 		);
 		assert.ok(
-			liftedToastHtml.includes("max-md:bottom-[calc(4.75rem+72px+env(safe-area-inset-bottom,0px))]"),
-			"Mobile toast must lift above sticky CTA when mounted",
+			liftedToastHtml.includes("max-md:bottom-[calc(4.75rem+82px+env(safe-area-inset-bottom,0px))]"),
+			"Mobile toast must lift above sticky CTA with air gap when mounted",
 		);
 	});
 

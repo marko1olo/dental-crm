@@ -425,7 +425,12 @@ describe("Neon-3 Runtime Boot, 503 Isolation, Autosave 404 Guard & URL Hydration
 				isModalOpen={true}
 			/>,
 		);
-		assert.ok(modalToastHtml.includes("sm:top-4"), "Desktop modal toast must sit at top, not bottom footer");
+		assert.ok(
+			modalToastHtml.includes("md:top-2 md:bottom-auto md:left-1/2 md:-translate-x-1/2 md:right-auto"),
+			"Desktop modal toast must sit centered in top strip above 88dvh modal header, not bottom footer",
+		);
+		assert.equal(modalToastHtml.includes("md:bottom-3"), false);
 		assert.equal(modalToastHtml.includes("sm:bottom-3"), false);
+		assert.equal(modalToastHtml.includes("sm:top-4"), false);
 	});
 });

@@ -53,15 +53,15 @@
 }
 
 .sa-toast span {
-	color: var(--ink, #f8fafc) !important;
+	color: var(--ink, #f8fafc);
 }
 
 .sa-toast button {
-	color: var(--muted, #94a3b8) !important;
+	color: var(--muted, #94a3b8);
 }
 
 .sa-toast button:hover {
-	color: var(--ink, #f8fafc) !important;
+	color: var(--ink, #f8fafc);
 }
 
 .sa-toast--success {

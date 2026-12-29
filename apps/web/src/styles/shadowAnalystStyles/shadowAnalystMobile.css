@@ -3,7 +3,7 @@
  * Mandates 8b (<=120 lines), 8al (Apple HIG >=44px), 8ze (0px Drift)
  */
 
-@media (max-width: 768px) {
+@media (max-width: 767.98px) {
 	.sa-hud-card,
 	.sa-panel {
 		border-radius: 16px 16px 0 0;
@@ -28,11 +28,12 @@
 	body:has(.payment-checkout-bar) .sa-toast,
 	body:has(.mobile-sticky-cta) .sa-toast,
 	body:has([data-sticky-cta="true"]) .sa-toast,
+	body:has([data-mobile-sticky-cta="true"]) .sa-toast,
 	body:has([data-testid="visit-mobile-next-step-btn"]) .sa-toast,
 	body:has([data-testid="schedule-mobile-new-booking-btn"]) .sa-toast,
 	body:has([data-testid="shift-mobile-primary-cta"]) .sa-toast {
 		top: auto;
-		bottom: calc(var(--bottom-nav-height, 68px) + 68px + env(safe-area-inset-bottom, 0px));
+		bottom: calc(4.75rem + 82px + env(safe-area-inset-bottom, 0px));
 	}
 
 	/* When a modal bottom sheet is open, place toast in the free top strip above the sheet */
@@ -90,17 +91,18 @@
 	}
 }
 /* Position toast safely when modals or dialogs are active on desktop (never cover Primary CTA, secondary actions, or header [X]) */
-@media (min-width: 769px) {
-	body:has([role="dialog"]) .sa-toast,
-	body:has([aria-modal="true"]) .sa-toast,
-	body:has(.payment-modal-backdrop) .sa-toast,
-	body:has(.payment-modal) .sa-toast,
-	.sa-toast--modal-active {
-		top: auto;
-		bottom: 12px;
+@media (min-width: 768px) {
+	body:where(:not(.copilot-studio-open)):has([role="dialog"]) .sa-toast,
+	body:where(:not(.copilot-studio-open)):has([aria-modal="true"]) .sa-toast,
+	body:where(:not(.copilot-studio-open)):has(.payment-modal-backdrop) .sa-toast,
+	body:where(:not(.copilot-studio-open)):has(.payment-modal) .sa-toast,
+	body:where(:not(.copilot-studio-open)) .sa-toast--modal-active {
+		top: 8px;
+		bottom: auto;
 		left: 50%;
 		right: auto;
-		transform: translateX(-50%);
+		transform: none;
+		translate: -50% 0;
 		max-width: min(680px, calc(100vw - 32px));
 		padding: 6px 14px;
 		max-height: none;

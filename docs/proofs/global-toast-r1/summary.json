@@ -1,0 +1,386 @@
+{
+  "capturedAt": "2026-12-29T06:08:02.848Z",
+  "shots": {
+    "toast_modal_1440x900_light.png": {
+      "file": "toast_modal_1440x900_light.png",
+      "sizeBytes": 170152,
+      "md5": "65d59556d470da9171c5dda46a5384fb",
+      "viewport": {
+        "w": 1440,
+        "h": 900
+      },
+      "theme": "light",
+      "xOverflow": 0,
+      "toastClasses": "sa-toast sa-toast--info sa-toast--modal-active fixed md:top-2 md:bottom-auto md:left-1/2 md:-translate-x-1/2 md:right-auto max-md:top-[max(8px,env(safe-area-inset-top,8px))] max-md:bottom-auto max-md:inset-x-3 flex max-md:flex-wrap items-center gap-2.5 px-3.5 py-2.5 max-w-[min(28rem,calc(100vw-24px))] text-xs sm:text-sm shadow-lg rounded-xl transition-all select-none border font-medium pointer-events-auto",
+      "toastStyleComputed": {
+        "top": "8px",
+        "bottom": "846px",
+        "left": "720px",
+        "right": "249.094px",
+        "transform": "none",
+        "translate": "-50%",
+        "zIndex": "200",
+        "backgroundColor": "rgb(255, 255, 255)",
+        "color": "rgb(15, 30, 27)"
+      },
+      "undoStyleComputed": {
+        "backgroundColor": "rgb(204, 251, 241)",
+        "color": "rgb(15, 118, 110)",
+        "borderColor": "rgba(13, 148, 136, 0.3)",
+        "height": "32px"
+      },
+      "contrast": {
+        "toastTextVsBg": 17.19,
+        "undoTextVsBtnBg": 4.86
+      },
+      "toastRect": {
+        "left": 484.5,
+        "top": 8,
+        "right": 955.5,
+        "bottom": 54,
+        "width": 470.9,
+        "height": 46
+      },
+      "undoRect": {
+        "left": 768.9,
+        "top": 15,
+        "right": 896.5,
+        "bottom": 47,
+        "width": 127.6,
+        "height": 32
+      },
+      "closeRect": {
+        "left": 908.5,
+        "top": 15,
+        "right": 940.5,
+        "bottom": 47,
+        "width": 32,
+        "height": 32
+      },
+      "modalCardRect": {
+        "left": 176,
+        "top": 110,
+        "right": 1264,
+        "bottom": 790,
+        "width": 1088,
+        "height": 680
+      },
+      "modalHeaderRect": {
+        "left": 177,
+        "top": 111,
+        "right": 1263,
+        "bottom": 172,
+        "width": 1086,
+        "height": 61
+      },
+      "modalCloseRect": null,
+      "stickyCtaRect": null,
+      "tabBarRect": null,
+      "toastCenterX": 720,
+      "viewportCenterX": 720,
+      "centerOffsetPx": 0,
+      "overlapPx": {
+        "vsModalCard": 0,
+        "vsModalHeader": 0,
+        "vsModalClose": 0,
+        "vsStickyCta": 0,
+        "vsTabBar": 0
+      },
+      "gapPx": {
+        "belowToastToModalCard": 56,
+        "belowToastToStickyCta": null
+      },
+      "clippedByViewport": false,
+      "consoleErrors": [],
+      "pageErrors": [],
+      "http4xx5xx": []
+    },
+    "toast_modal_1440x900_dark.png": {
+      "file": "toast_modal_1440x900_dark.png",
+      "sizeBytes": 136178,
+      "md5": "ea5a66a9e6b0a43782ec6d602157113e",
+      "viewport": {
+        "w": 1440,
+        "h": 900
+      },
+      "theme": "dark",
+      "xOverflow": 0,
+      "toastClasses": "sa-toast sa-toast--info sa-toast--modal-active fixed md:top-2 md:bottom-auto md:left-1/2 md:-translate-x-1/2 md:right-auto max-md:top-[max(8px,env(safe-area-inset-top,8px))] max-md:bottom-auto max-md:inset-x-3 flex max-md:flex-wrap items-center gap-2.5 px-3.5 py-2.5 max-w-[min(28rem,calc(100vw-24px))] text-xs sm:text-sm shadow-lg rounded-xl transition-all select-none border font-medium pointer-events-auto",
+      "toastStyleComputed": {
+        "top": "8px",
+        "bottom": "846px",
+        "left": "720px",
+        "right": "249.094px",
+        "transform": "none",
+        "translate": "-50%",
+        "zIndex": "200",
+        "backgroundColor": "rgb(21, 33, 31)",
+        "color": "rgb(233, 242, 239)"
+      },
+      "undoStyleComputed": {
+        "backgroundColor": "rgba(45, 212, 191, 0.16)",
+        "color": "rgb(45, 212, 191)",
+        "borderColor": "rgba(13, 148, 136, 0.3)",
+        "height": "32px"
+      },
+      "contrast": {
+        "toastTextVsBg": 14.51,
+        "undoTextVsBtnBg": 6.34
+      },
+      "toastRect": {
+        "left": 484.5,
+        "top": 8,
+        "right": 955.5,
+        "bottom": 54,
+        "width": 470.9,
+        "height": 46
+      },
+      "undoRect": {
+        "left": 768.9,
+        "top": 15,
+        "right": 896.5,
+        "bottom": 47,
+        "width": 127.6,
+        "height": 32
+      },
+      "closeRect": {
+        "left": 908.5,
+        "top": 15,
+        "right": 940.5,
+        "bottom": 47,
+        "width": 32,
+        "height": 32
+      },
+      "modalCardRect": {
+        "left": 176,
+        "top": 110,
+        "right": 1264,
+        "bottom": 790,
+        "width": 1088,
+        "height": 680
+      },
+      "modalHeaderRect": {
+        "left": 177,
+        "top": 111,
+        "right": 1263,
+        "bottom": 172,
+        "width": 1086,
+        "height": 61
+      },
+      "modalCloseRect": null,
+      "stickyCtaRect": null,
+      "tabBarRect": null,
+      "toastCenterX": 720,
+      "viewportCenterX": 720,
+      "centerOffsetPx": 0,
+      "overlapPx": {
+        "vsModalCard": 0,
+        "vsModalHeader": 0,
+        "vsModalClose": 0,
+        "vsStickyCta": 0,
+        "vsTabBar": 0
+      },
+      "gapPx": {
+        "belowToastToModalCard": 56,
+        "belowToastToStickyCta": null
+      },
+      "clippedByViewport": false,
+      "consoleErrors": [],
+      "pageErrors": [],
+      "http4xx5xx": []
+    },
+    "toast_mobile_sticky_390x844_light.png": {
+      "file": "toast_mobile_sticky_390x844_light.png",
+      "sizeBytes": 137576,
+      "md5": "deb03b50e9d7699f6bb0bd6c994ae9ff",
+      "viewport": {
+        "w": 390,
+        "h": 844
+      },
+      "theme": "light",
+      "xOverflow": 0,
+      "toastClasses": "sa-toast sa-toast--info  fixed md:bottom-3 md:left-1/2 md:-translate-x-1/2 md:right-auto md:top-auto max-md:top-auto max-md:bottom-[calc(4.75rem+82px+env(safe-area-inset-bottom,0px))] max-md:inset-x-3 flex max-md:flex-wrap items-center gap-2.5 px-3.5 py-2.5 max-w-[min(28rem,calc(100vw-24px))] text-xs sm:text-sm shadow-lg rounded-xl transition-all select-none border font-medium pointer-events-auto",
+      "toastStyleComputed": {
+        "top": "566px",
+        "bottom": "158px",
+        "left": "12px",
+        "right": "12px",
+        "transform": "none",
+        "translate": "none",
+        "zIndex": "200",
+        "backgroundColor": "rgb(255, 255, 255)",
+        "color": "rgb(15, 30, 27)"
+      },
+      "undoStyleComputed": {
+        "backgroundColor": "rgb(204, 251, 241)",
+        "color": "rgb(15, 118, 110)",
+        "borderColor": "rgba(13, 148, 136, 0.3)",
+        "height": "44px"
+      },
+      "contrast": {
+        "toastTextVsBg": 17.19,
+        "undoTextVsBtnBg": 4.86
+      },
+      "toastRect": {
+        "left": 12,
+        "top": 566,
+        "right": 378,
+        "bottom": 686,
+        "width": 366,
+        "height": 120
+      },
+      "undoRect": {
+        "left": 27,
+        "top": 631,
+        "right": 363,
+        "bottom": 675,
+        "width": 336,
+        "height": 44
+      },
+      "closeRect": {
+        "left": 319,
+        "top": 577,
+        "right": 363,
+        "bottom": 621,
+        "width": 44,
+        "height": 44
+      },
+      "modalCardRect": null,
+      "modalHeaderRect": null,
+      "modalCloseRect": null,
+      "stickyCtaRect": {
+        "left": 0,
+        "top": 698,
+        "right": 390,
+        "bottom": 768,
+        "width": 390,
+        "height": 70
+      },
+      "tabBarRect": {
+        "left": 0,
+        "top": 788,
+        "right": 390,
+        "bottom": 844,
+        "width": 390,
+        "height": 56
+      },
+      "toastCenterX": 195,
+      "viewportCenterX": 195,
+      "centerOffsetPx": 0,
+      "overlapPx": {
+        "vsModalCard": 0,
+        "vsModalHeader": 0,
+        "vsModalClose": 0,
+        "vsStickyCta": 0,
+        "vsTabBar": 0
+      },
+      "gapPx": {
+        "belowToastToModalCard": null,
+        "belowToastToStickyCta": 12
+      },
+      "clippedByViewport": false,
+      "consoleErrors": [],
+      "pageErrors": [],
+      "http4xx5xx": []
+    },
+    "toast_mobile_sticky_390x844_dark.png": {
+      "file": "toast_mobile_sticky_390x844_dark.png",
+      "sizeBytes": 142491,
+      "md5": "33d585a6e6a2e71be740ce537c5df8e7",
+      "viewport": {
+        "w": 390,
+        "h": 844
+      },
+      "theme": "dark",
+      "xOverflow": 0,
+      "toastClasses": "sa-toast sa-toast--info  fixed md:bottom-3 md:left-1/2 md:-translate-x-1/2 md:right-auto md:top-auto max-md:top-auto max-md:bottom-[calc(4.75rem+82px+env(safe-area-inset-bottom,0px))] max-md:inset-x-3 flex max-md:flex-wrap items-center gap-2.5 px-3.5 py-2.5 max-w-[min(28rem,calc(100vw-24px))] text-xs sm:text-sm shadow-lg rounded-xl transition-all select-none border font-medium pointer-events-auto",
+      "toastStyleComputed": {
+        "top": "566px",
+        "bottom": "158px",
+        "left": "12px",
+        "right": "12px",
+        "transform": "none",
+        "translate": "none",
+        "zIndex": "200",
+        "backgroundColor": "rgb(21, 33, 31)",
+        "color": "rgb(233, 242, 239)"
+      },
+      "undoStyleComputed": {
+        "backgroundColor": "rgba(45, 212, 191, 0.16)",
+        "color": "rgb(45, 212, 191)",
+        "borderColor": "rgba(13, 148, 136, 0.3)",
+        "height": "44px"
+      },
+      "contrast": {
+        "toastTextVsBg": 14.51,
+        "undoTextVsBtnBg": 6.34
+      },
+      "toastRect": {
+        "left": 12,
+        "top": 566,
+        "right": 378,
+        "bottom": 686,
+        "width": 366,
+        "height": 120
+      },
+      "undoRect": {
+        "left": 27,
+        "top": 631,
+        "right": 363,
+        "bottom": 675,
+        "width": 336,
+        "height": 44
+      },
+      "closeRect": {
+        "left": 319,
+        "top": 577,
+        "right": 363,
+        "bottom": 621,
+        "width": 44,
+        "height": 44
+      },
+      "modalCardRect": null,
+      "modalHeaderRect": null,
+      "modalCloseRect": null,
+      "stickyCtaRect": {
+        "left": 0,
+        "top": 698,
+        "right": 390,
+        "bottom": 768,
+        "width": 390,
+        "height": 70
+      },
+      "tabBarRect": {
+        "left": 0,
+        "top": 788,
+        "right": 390,
+        "bottom": 844,
+        "width": 390,
+        "height": 56
+      },
+      "toastCenterX": 195,
+      "viewportCenterX": 195,
+      "centerOffsetPx": 0,
+      "overlapPx": {
+        "vsModalCard": 0,
+        "vsModalHeader": 0,
+        "vsModalClose": 0,
+        "vsStickyCta": 0,
+        "vsTabBar": 0
+      },
+      "gapPx": {
+        "belowToastToModalCard": null,
+        "belowToastToStickyCta": 12
+      },
+      "clippedByViewport": false,
+      "consoleErrors": [],
+      "pageErrors": [],
+      "http4xx5xx": []
+    }
+  },
+  "err": {
+    "consoleErrors": 0,
+    "pageErrors": 0,
+    "http4xx5xx": 0
+  }
+}
