@@ -38,7 +38,12 @@ import {
 } from "../../security/identity.js";
 import { issueStaffSession } from "../../security/staffSessionService.js";
 import { dispatchSignedOutbound } from "../../services/bookingHub/bookingChannelAdapter.js";
-import { createDmsBillingRegistry } from "../../services/insurance/dmsClaimsRegistryService.js";
+import {
+	addItemsToDmsBillingRegistry,
+	createDmsBillingRegistry,
+	getDmsBillingRegistryDetail,
+	renderDmsRegistryExport,
+} from "../../services/insurance/dmsClaimsRegistryService.js";
 import { exportTaxSubmissionTksZipOffTx } from "../../services/medlegal/taxDeductionModules/taxDeductionTksExportService.js";
 import { upsertClinicSecret } from "../../services/settings/clinicSecretVaultService.js";
 import { assertSafeAmiHeaderValue } from "../../services/telephony/gatewayModules/telephonyOutboundClients.js";
@@ -91,6 +96,7 @@ describe("RT-4 Red-Team Security Hardening 6G (SSRF, HMAC, Replay, BOLA, DMS, Cr
 					inn: "7707083893",
 					kpp: "770701001",
 					ogrn: "1027700132195",
+					website: "https://clinic-site-must-not-be-phone.example",
 				})
 				.onConflictDoUpdate({
 					target: organizations.id,
@@ -100,6 +106,7 @@ describe("RT-4 Red-Team Security Hardening 6G (SSRF, HMAC, Replay, BOLA, DMS, Cr
 						inn: "7707083893",
 						kpp: "770701001",
 						ogrn: "1027700132195",
+						website: "https://clinic-site-must-not-be-phone.example",
 					},
 				});
 			await tx
@@ -143,7 +150,7 @@ describe("RT-4 Red-Team Security Hardening 6G (SSRF, HMAC, Replay, BOLA, DMS, Cr
 					phone: "+79005551122",
 					birthDate: "1990-01-01",
 					status: "active",
-					administrativeProfile: { insurancePolicyNumber: "POL-RT4-1" },
+					administrativeProfile: { insurancePolicyNumber: "POL-RT4-1", gender: "female" },
 				})
 				.onConflictDoNothing();
 			await tx
@@ -614,6 +621,40 @@ describe("RT-4 Red-Team Security Hardening 6G (SSRF, HMAC, Replay, BOLA, DMS, Cr
 				periodEnd: "2026-12-31",
 			});
 			assert.match(created.registry.registryNumber, /^РЕЕСТР-20261201-[A-F0-9]{12}$/);
+			await addItemsToDmsBillingRegistry(tx, ORG_A, created.registry.id, {
+				items: [
+					{
+						patientId: PATIENT_A,
+						doctorUserId: DOCTOR_A,
+						sourceKey: `rt4-xml-${ORG_A.slice(0, 8)}`,
+						serviceDate: "2026-12-10",
+						patientFullName: "Пациент Альфа",
+						policyNumber: "POL-RT4-1",
+						letterNumber: `GP-RT4-${ORG_A.slice(0, 6)}`,
+						serviceCode804n: "A16.07.002.010",
+						serviceName: "Пломба RT4",
+						diagnosisMkb10: "K02.1",
+						quantity: 1,
+						unitPriceKopecks: 100_000,
+						totalGrossKopecks: 100_000,
+						patientPaidKopecks: 0,
+						insurerClaimedKopecks: 100_000,
+					},
+				],
+			});
+			const loaded = await getDmsBillingRegistryDetail(tx, ORG_A, created.registry.id);
+			const xmlExport = await renderDmsRegistryExport(
+				tx,
+				ORG_A,
+				loaded.row,
+				loaded.itemRows,
+				"xml",
+			);
+			assert.equal(xmlExport.body.includes("clinic-site-must-not-be-phone.example"), false);
+			assert.ok(xmlExport.body.includes("<Телефон>Не указан</Телефон>"));
+			assert.ok(xmlExport.body.includes("<ДатаРождения>1990-01-01</ДатаРождения>"));
+			assert.ok(xmlExport.body.includes("<Пол>F</Пол>"));
+			assert.ok(xmlExport.body.includes("<ФИО>Врач Не-Соло RT4</ФИО>"));
 		});
 
 		const csvRes = await app.inject({

@@ -172,24 +172,29 @@ export function useOneCExportModalState(p: UseOneCExportModalStateParams) {
 
 	const effectiveItems = p.items.length > 0 ? p.items : serverItems;
 
-	const calculatedTotalRub = useMemo(() => {
+	const calculatedTotalKopecks = useMemo(() => {
 		if (effectiveItems.length > 0) {
-			const totalKop = effectiveItems.reduce((sum, it) => {
-				const qty = it.quantity && it.quantity > 0 ? it.quantity : 1;
+			return effectiveItems.reduce((sum, it) => {
+				const rawQty = it.quantity;
+				const qty = typeof rawQty === "number" && Number.isFinite(rawQty) && rawQty > 0 ? rawQty : 1;
 				const unitPriceKop = rublesToKopecks(it.priceRub);
 				const discKop = rublesToKopecks(it.discountRub || 0);
 				return sum + Math.max(0, unitPriceKop * qty - discKop);
 			}, 0);
-			return kopecksToRubles(totalKop);
 		}
-		if (serverTotalKop > 0) {
-			return kopecksToRubles(serverTotalKop);
+		if (serverTotalKop > 0 && Number.isFinite(serverTotalKop)) {
+			return Math.max(0, Math.round(serverTotalKop));
 		}
-		if (typeof p.initialTotalRub === "number" && p.initialTotalRub > 0) {
-			return kopecksToRubles(rublesToKopecks(p.initialTotalRub));
+		if (typeof p.initialTotalRub === "number" && Number.isFinite(p.initialTotalRub) && p.initialTotalRub > 0) {
+			return Math.max(0, rublesToKopecks(p.initialTotalRub));
 		}
 		return 0;
 	}, [effectiveItems, serverTotalKop, p.initialTotalRub]);
+
+	const calculatedTotalRub = useMemo(
+		() => kopecksToRubles(calculatedTotalKopecks),
+		[calculatedTotalKopecks],
+	);
 
 	const generatedXml = useMemo(() => {
 		if (serverXml && p.items.length === 0) {
@@ -267,7 +272,7 @@ export function useOneCExportModalState(p: UseOneCExportModalStateParams) {
 		docType, setDocType, docDate, setDocDate, actNumber, setActNumber,
 		selectedContract, setSelectedContract, selectedContractDate, setSelectedContractDate,
 		customDoctorName, setCustomDoctorName, activeSubTab, setActiveSubTab,
-		isXmlCopied, isEditingRequisites, setIsEditingRequisites, calculatedTotalRub,
+		isXmlCopied, isEditingRequisites, setIsEditingRequisites, calculatedTotalKopecks, calculatedTotalRub,
 		effectiveItems, serverExportLoading, serverExportError, serverSha256, loadServerCommerceMl,
 		generatedXml, handleCopyXml, handleCopyAccountantSummary, handleDownloadXml,
 	};

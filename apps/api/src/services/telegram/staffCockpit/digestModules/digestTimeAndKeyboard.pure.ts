@@ -90,7 +90,7 @@ export function buildStaffRoleMenuKeyboard(
 					{ text: "📆 На завтра", callback_data: "cockpit:tomorrow" },
 					{ text: "📦 Остатки на складе", callback_data: "cockpit:stock_alert" },
 				],
-				...crmRow("🖥️ Открыть DENTE CRM"),
+				...crmRow("Открыть CRM клиники"),
 			],
 		};
 	}
@@ -104,7 +104,7 @@ export function buildStaffRoleMenuKeyboard(
 						{ text: "📦 Остатки на складе", callback_data: "cockpit:stock_alert" },
 						{ text: "🪑 Загрузка кресел", callback_data: "cockpit:chair_occupancy" },
 					],
-					...crmRow("🖥️ Открыть DENTE CRM"),
+					...crmRow("Открыть CRM клиники"),
 				],
 			};
 		case "dentist":
@@ -115,7 +115,7 @@ export function buildStaffRoleMenuKeyboard(
 						{ text: "🌅 Утренний дайджест", callback_data: "cockpit:doctor_digest" },
 					],
 					[{ text: "📆 Расписание на завтра", callback_data: "cockpit:tomorrow" }],
-					...crmRow("🖥️ Открыть DENTE CRM"),
+					...crmRow("Открыть CRM клиники"),
 				],
 			};
 		case "administrator":
@@ -126,7 +126,7 @@ export function buildStaffRoleMenuKeyboard(
 						{ text: "🛎️ Пациенты в холле", callback_data: "cockpit:hall_patients" },
 					],
 					[{ text: "💬 Вызов врача (Интерком)", callback_data: "dente:intercom" }],
-					...crmRow("🖥️ Открыть DENTE CRM"),
+					...crmRow("Открыть CRM клиники"),
 				],
 			};
 		case "assistant":
@@ -137,7 +137,7 @@ export function buildStaffRoleMenuKeyboard(
 						{ text: "📦 Заявка на расходники", callback_data: "cockpit:stock_alert" },
 					],
 					[{ text: "💬 Интерком кабинета", callback_data: "dente:intercom" }],
-					...crmRow("🖥️ Открыть DENTE CRM"),
+					...crmRow("Открыть CRM клиники"),
 				],
 			};
 		default:
@@ -145,7 +145,7 @@ export function buildStaffRoleMenuKeyboard(
 				inline_keyboard: [
 					[
 						{ text: "📅 Расписание", callback_data: "cockpit:doctor_schedule" },
-						...(cleanBaseUrl ? [{ text: "🖥️ DENTE CRM", url: cleanBaseUrl }] : []),
+						...(cleanBaseUrl ? [{ text: "CRM клиники", url: cleanBaseUrl }] : []),
 					],
 				],
 			};

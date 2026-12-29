@@ -6,6 +6,7 @@ import { after, before, describe, test } from "node:test";
 import { eq } from "drizzle-orm";
 import {
 	clinics,
+	clinicServicePriceOverrides,
 	organizations,
 	patients,
 	serviceCatalogItems,
@@ -13,6 +14,7 @@ import {
 	visits,
 } from "../db/schema.js";
 import { OnlineBookingPlugin } from "../services/bots/plugins/OnlineBookingPlugin.js";
+import { resolveFaqZeroTokenAnswer } from "../services/bots/plugins/FaqZeroTokenResolver.js";
 import {
 	PriceFaqPlugin,
 	extractPriceFaqIntent,
@@ -102,6 +104,8 @@ describe("PriceFaqPlugin relevance, anti-phantom discount & Telegram HTML escapi
 				id: CLINIC_RICH,
 				organizationId: ORG_RICH,
 				name: 'Филиал <img src=x> & Центр',
+				address: 'ул. Примерная <script>alert("a")</script>, 1 & 2',
+				phone: '+7900<script>p</script>111',
 				timezone: "Europe/Moscow",
 			});
 			await tx.insert(users).values({
@@ -181,6 +185,13 @@ describe("PriceFaqPlugin relevance, anti-phantom discount & Telegram HTML escapi
 					isActive: true,
 				},
 			]);
+			await tx.insert(clinicServicePriceOverrides).values({
+				organizationId: ORG_RICH,
+				clinicId: CLINIC_RICH,
+				serviceId: fixtureUuid(NS, 106),
+				priceKopecks: 2950050n,
+				isActive: true,
+			});
 		});
 
 		await withFixtureTenant(ORG_ONLY_REMOVAL, async (tx) => {
@@ -400,6 +411,58 @@ describe("PriceFaqPlugin relevance, anti-phantom discount & Telegram HTML escapi
 		assert.ok(allReply);
 		assert.equal(allReply.text.includes("<script>alert(1)</script>"), false);
 		assert.ok(allReply.text.includes("&lt;script&gt;alert(1)&lt;/script&gt;"));
+
+		// Branch price override in PriceFaqPlugin: CLINIC_RICH gets 29 500,50 ₽; org-wide (no clinicId) gets base 26 000 ₽
+		const branchCrown = await plugin.handle(
+			{
+				channel: "telegram",
+				organizationId: ORG_RICH,
+				clinicId: CLINIC_RICH,
+				botConfigId: "default",
+				senderId: "tg-user-5",
+				text: "Сколько стоит коронка?",
+				timestamp: Date.now(),
+			},
+			makeRuntime(ORG_RICH, CLINIC_RICH),
+		);
+		assert.ok(branchCrown);
+		assert.ok(
+			branchCrown.text.replace(/\u00a0/g, " ").includes("29 500,50 ₽"),
+			`Expected branch override price 29 500,50 ₽, got: ${branchCrown.text}`,
+		);
+		assert.equal(branchCrown.text.replace(/\u00a0/g, " ").includes("26 000 ₽"), false);
+
+		const baseCrown = await plugin.handle(
+			{
+				channel: "telegram",
+				organizationId: ORG_RICH,
+				botConfigId: "default",
+				senderId: "tg-user-6",
+				text: "Сколько стоит коронка?",
+				timestamp: Date.now(),
+			},
+			makeRuntime(ORG_RICH, null),
+		);
+		assert.ok(baseCrown);
+		assert.ok(
+			baseCrown.text.replace(/\u00a0/g, " ").includes("26 000 ₽"),
+			`Expected base catalog price 26 000 ₽ without clinicId, got: ${baseCrown.text}`,
+		);
+
+		// FaqZeroTokenResolver escapes dynamic title, address, phone and uses branch override
+		const faqPrice = await resolveFaqZeroTokenAnswer({
+			organizationId: ORG_RICH,
+			clinicId: CLINIC_RICH,
+			text: "Сколько стоит имплантат и какой адрес?",
+		});
+		assert.ok(faqPrice);
+		assert.equal(faqPrice.text.includes("<script>alert(1)</script>"), false);
+		assert.equal(faqPrice.text.includes('<script>alert("a")</script>'), false);
+		assert.equal(faqPrice.text.includes("<script>p</script>"), false);
+		assert.equal(faqPrice.text.includes("<b>Премиум</b>"), false);
+		assert.ok(faqPrice.text.includes("&lt;script&gt;alert(1)&lt;/script&gt;"));
+		assert.ok(faqPrice.text.includes("&lt;script&gt;alert(&quot;a&quot;)&lt;/script&gt;"));
+		assert.ok(faqPrice.text.includes("&lt;script&gt;p&lt;/script&gt;"));
 	});
 
 	test("OnlineBookingPlugin, ReviewCollectionPlugin & ServiceReminderPlugin escape dynamic HTML", async () => {

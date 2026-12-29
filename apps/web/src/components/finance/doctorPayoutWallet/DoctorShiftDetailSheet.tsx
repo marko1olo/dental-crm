@@ -58,13 +58,13 @@ export function DoctorShiftDetailSheet({
 					<div className="doctor-wallet-sheet-summary-item">
 						<span className="doctor-wallet-sheet-summary-lbl">Касса смены</span>
 						<span className="doctor-wallet-sheet-summary-val">
-							<DenteMoney kopecks={rublesToKopecks(activeShift.shiftRevenueRub)} size="sm" align="left" />
+							<DenteMoney kopecks={rublesToKopecks(activeShift.shiftRevenueRub)} showKopecks size="sm" align="left" />
 						</span>
 					</div>
 					<div className="doctor-wallet-sheet-summary-item">
 						<span className="doctor-wallet-sheet-summary-lbl">К начислению</span>
 						<span className="doctor-wallet-sheet-summary-val">
-							<DenteMoney kopecks={rublesToKopecks(activeShift.shiftEarnedRub)} size="sm" align="left" />
+							<DenteMoney kopecks={rublesToKopecks(activeShift.shiftEarnedRub)} showKopecks size="sm" align="left" />
 						</span>
 					</div>
 				</div>

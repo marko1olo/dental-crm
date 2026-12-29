@@ -1,8 +1,10 @@
-import { escapeHtml, formatKopecksToRub, rublesToKopecks } from "@dental/shared";
+import { escapeHtml, formatKopecksToRub, isValidUuid, rublesToKopecks } from "@dental/shared";
 import { escapeLikePattern } from "../../treatmentConsumables/unifiedItemResolver.js";
 import { and, asc, eq, inArray, or, sql } from "drizzle-orm";
+import type { TenantDb } from "../../../db/client.js";
 import { withTenantReadCtx } from "../../../db/rls.js";
-import { serviceCatalogItems } from "../../../db/schema.js";
+import { clinicServicePriceOverrides, serviceCatalogItems } from "../../../db/schema.js";
+import { toSafeKopecksNumber } from "../../../lib/moneyBigint.js";
 import type {
 	BotInboundMessage,
 	BotPlugin,
@@ -10,11 +12,47 @@ import type {
 	OmnichannelBotRuntime,
 } from "../types.js";
 
+export async function loadClinicServicePriceOverrideMap(
+	tx: TenantDb,
+	organizationId: string,
+	clinicId: string | null | undefined,
+): Promise<Map<string, number>> {
+	const overrideMap = new Map<string, number>();
+	const cleanClinicId = clinicId?.trim() || "";
+	if (!cleanClinicId || !isValidUuid(cleanClinicId) || !isValidUuid(organizationId)) {
+		return overrideMap;
+	}
+	const overrides = await tx
+		.select({
+			serviceId: clinicServicePriceOverrides.serviceId,
+			priceKopecks: clinicServicePriceOverrides.priceKopecks,
+		})
+		.from(clinicServicePriceOverrides)
+		.where(
+			and(
+				eq(clinicServicePriceOverrides.organizationId, organizationId),
+				eq(clinicServicePriceOverrides.clinicId, cleanClinicId),
+				eq(clinicServicePriceOverrides.isActive, true),
+			),
+		);
+	for (const row of overrides) {
+		if (row.priceKopecks !== null && row.priceKopecks !== undefined) {
+			overrideMap.set(row.serviceId, toSafeKopecksNumber(BigInt(row.priceKopecks)));
+		}
+	}
+	return overrideMap;
+}
+
 export function resolvePriceFaqItemKopecks(item: {
+	overridePriceKopecks?: bigint | number | null | undefined;
 	basePriceKopecks?: bigint | number | null | undefined;
 	priceKopecks?: bigint | number | null | undefined;
 	basePriceRub?: number | string | null | undefined;
 }): number {
+	if (item.overridePriceKopecks !== null && item.overridePriceKopecks !== undefined) {
+		const overrideKop = Number(item.overridePriceKopecks);
+		if (Number.isFinite(overrideKop) && overrideKop >= 0) return Math.round(overrideKop);
+	}
 	const baseKop = item.basePriceKopecks != null ? Number(item.basePriceKopecks) : 0;
 	if (Number.isFinite(baseKop) && baseKop > 0) return Math.round(baseKop);
 	const priceKop = item.priceKopecks != null ? Number(item.priceKopecks) : 0;
@@ -26,6 +64,7 @@ export function resolvePriceFaqItemKopecks(item: {
 export interface PriceFaqServiceCandidate {
 	readonly id: string;
 	readonly title: string;
+	readonly overridePriceKopecks?: bigint | number | null | undefined;
 	readonly basePriceKopecks?: bigint | number | null | undefined;
 	readonly priceKopecks?: bigint | number | null | undefined;
 	readonly basePriceRub?: number | string | null | undefined;
@@ -388,6 +427,8 @@ export class PriceFaqPlugin implements BotPlugin {
 		const text = msg.text.toLowerCase().trim();
 
 		return await withTenantReadCtx(orgId, async (tx) => {
+			const effectiveClinicId = msg.clinicId?.trim() || botRuntime.clinicId?.trim() || null;
+			const overrideMap = await loadClinicServicePriceOverrideMap(tx, orgId, effectiveClinicId);
 			const intent = extractPriceFaqIntent(msg.text);
 			const searchQuery = intent.searchQuery;
 
@@ -428,7 +469,14 @@ export class PriceFaqPlugin implements BotPlugin {
 				.orderBy(asc(serviceCatalogItems.title), asc(serviceCatalogItems.id))
 				.limit(50);
 
-			const matchedServices = rankPriceFaqServices(rawMatchedServices, intent, 6);
+			const matchedServices = rankPriceFaqServices(
+				rawMatchedServices.map((row) => ({
+					...row,
+					overridePriceKopecks: overrideMap.get(row.id) ?? null,
+				})),
+				intent,
+				6,
+			);
 
 			if (
 				matchedServices.length === 0 &&
@@ -494,7 +542,8 @@ export class PriceFaqPlugin implements BotPlugin {
 				}
 
 				const lines = defaultServices.map((s) => {
-					return `• <b>${escapeHtml(s.title)}</b>: ${formatPriceFaqAmountRu(s)}`;
+					const enriched = { ...s, overridePriceKopecks: overrideMap.get(s.id) ?? null };
+					return `• <b>${escapeHtml(s.title)}</b>: ${formatPriceFaqAmountRu(enriched)}`;
 				});
 
 				return {

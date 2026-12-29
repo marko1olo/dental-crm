@@ -1,11 +1,10 @@
 import React from "react";
 import { Code2, FileText, Receipt } from "lucide-react";
-import { DenteSegmented } from "../../ui";
-import { formatMoney } from "./types";
+import { DenteMoney, DenteSegmented } from "../../ui";
 
 export interface OneCExportHeaderProps {
 	readonly patientName: string;
-	readonly calculatedTotalRub: number;
+	readonly calculatedTotalKopecks: number;
 	readonly activeSubTab: "items" | "xml" | "requisites";
 	readonly setActiveSubTab: (t: "items" | "xml" | "requisites") => void;
 	readonly itemsCount: number;
@@ -13,7 +12,7 @@ export interface OneCExportHeaderProps {
 
 export const OneCExportHeader: React.FC<OneCExportHeaderProps> = ({
 	patientName,
-	calculatedTotalRub,
+	calculatedTotalKopecks,
 	activeSubTab,
 	setActiveSubTab,
 	itemsCount,
@@ -48,9 +47,13 @@ export const OneCExportHeader: React.FC<OneCExportHeaderProps> = ({
 			<div className="flex items-center gap-2 text-xs text-[var(--ink-muted)] flex-wrap">
 				<span>Пациент: <strong className="text-[var(--ink)]">{patientName.trim() || "—"}</strong></span>
 				<span aria-hidden="true">·</span>
-				<span className="dente-money font-sans tabular-nums font-semibold text-emerald-600 dark:text-emerald-400">
-					{formatMoney(calculatedTotalRub)}
-				</span>
+				<DenteMoney
+					kopecks={calculatedTotalKopecks}
+					showKopecks
+					size="xs"
+					emphasize="positive"
+					className="font-semibold"
+				/>
 				<span className="hidden md:inline font-mono text-[11px]">· 1C_Enterprise_v2.09</span>
 			</div>
 		</div>

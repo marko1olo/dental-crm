@@ -10,12 +10,16 @@
 
 import test from "node:test";
 import assert from "node:assert/strict";
+import React from "react";
+import { renderToString } from "react-dom/server";
 import {
 	calculatePartialRefund,
 	fiscalRefundPayloadSchema,
 	generate54FzIncomeReturnQrPayload,
 	type PartialRefundCalculationInput,
 } from "@dental/shared";
+import { RefundSummaryCalculationPanel } from "../refundServiceModalModules/RefundSummaryCalculationPanel.js";
+import { RefundModalFooter } from "../refundServiceModalModules/RefundModalFooter.js";
 
 test("RefundServiceModal Integration: generates valid 54-FZ FFD 1.2 payload for card refund matching fiscalRefundPayloadSchema", () => {
 	const calculationInput: PartialRefundCalculationInput = {
@@ -318,4 +322,72 @@ test("RefundServiceModal Integration: forwards method, cashBoxId, originalPaymen
 	} finally {
 		globalThis.fetch = originalFetch;
 	}
+});
+
+test("RefundSummaryCalculationPanel and RefundModalFooter render exact fractional kopecks via DenteMoney/formatKopecksToRub", () => {
+	const baseCalc = calculatePartialRefund({
+		invoiceId: "11111111-1111-1111-1111-111111111111",
+		invoiceNumber: "АКТ-2026-4402",
+		patientId: "22222222-2222-2222-2222-222222222222",
+		patientName: "Тестова Анна",
+		cashierFullName: "",
+		paymentMethod: "card",
+		reasonCategory: "warranty_case",
+		defaultDoctorCommissionPct: 30,
+		items: [
+			{
+				id: "item-frac-1",
+				name: "Услуга 1",
+				code804n: "A16.07.002.010",
+				unitPriceKop: 450050,
+				quantity: 1,
+				grossAmountKop: 450050,
+				discountKop: 0,
+				netAmountKop: 450050,
+				alreadyRefundedKop: 0,
+				doctorName: "Врач Тест",
+				commissionPct: 30,
+				materialCostKop: 0,
+			},
+			{
+				id: "item-frac-2",
+				name: "Услуга 2",
+				code804n: "A16.07.051",
+				unitPriceKop: 90075,
+				quantity: 1,
+				grossAmountKop: 90075,
+				discountKop: 0,
+				netAmountKop: 90075,
+				alreadyRefundedKop: 0,
+				doctorName: "Врач Тест",
+				commissionPct: 30,
+				materialCostKop: 0,
+			},
+		],
+		refundRequests: [{ itemId: "item-frac-1", quantityToRefund: 1 }],
+	});
+
+	const panelHtml = renderToString(
+		React.createElement(RefundSummaryCalculationPanel, {
+			calculation: baseCalc,
+			doctorCommissionPct: 30,
+			doctorName: "Врач Тест",
+		}),
+	).replace(/\u00a0/g, " ");
+	assert.ok(panelHtml.includes("4 500,50 ₽"), `Expected refund kopecks in panel: ${panelHtml}`);
+	assert.ok(panelHtml.includes("1 350,15 ₽"), `Expected clawback kopecks in panel: ${panelHtml}`);
+	assert.ok(panelHtml.includes("900,75 ₽"), `Expected remaining kopecks in panel: ${panelHtml}`);
+
+	const footerHtml = renderToString(
+		React.createElement(RefundModalFooter, {
+			activeTab: "form",
+			setActiveTab: () => {},
+			onClose: () => {},
+			handleExecuteRefund: async () => {},
+			isProcessing: false,
+			hasSelection: true,
+			calculation: baseCalc,
+		}),
+	).replace(/\u00a0/g, " ");
+	assert.ok(footerHtml.includes("4 500,50 ₽"), `Expected refund kopecks in footer: ${footerHtml}`);
 });

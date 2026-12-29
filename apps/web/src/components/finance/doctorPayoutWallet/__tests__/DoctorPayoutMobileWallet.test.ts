@@ -216,6 +216,22 @@ describe("DoctorPayoutMobileWallet Modular Architecture (Wave 25)", () => {
 			assert.ok(html.includes('aria-label="Закрыть детализацию смены"'), "Anchor 5: Закрыть детализацию смены");
 			assert.ok(html.includes("Смена"));
 			assert.ok(html.includes("Пациенты"));
+
+			const fractionalShift = {
+				...activeShift!,
+				shiftRevenueRub: 12345.5,
+				shiftEarnedRub: 3703.65,
+			};
+			const fracHtml = renderToString(
+				React.createElement(DoctorPayoutHistoryList, {
+					shifts: [fractionalShift],
+					activeShift: fractionalShift,
+					onSelectShiftDate: () => {},
+					currentDoctor: DEMO_SHOWCASE_DOCTOR,
+				}),
+			).replace(/\u00a0/g, " ");
+			assert.ok(fracHtml.includes("3 703,65 ₽"), `Expected fractional shift earned kopecks in list: ${fracHtml}`);
+			assert.ok(fracHtml.includes("12 345,50 ₽"), `Expected fractional shift revenue kopecks in sheet: ${fracHtml}`);
 		});
 
 		it("demo visits and solo doctor contain no commercial brands or mismatched 804n codes", () => {

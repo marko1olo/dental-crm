@@ -13,7 +13,7 @@ import {
 	generateDmsRegistryXml,
 	resolveValidIanaTimeZone,
 } from "@dental/shared";
-import { and, eq } from "drizzle-orm";
+import { and, eq, inArray } from "drizzle-orm";
 import type { TenantDb } from "../../db/client.js";
 import {
 	clinics,
@@ -21,6 +21,8 @@ import {
 	type DmsRegistryItemRow,
 	insuranceContracts,
 	organizations,
+	patients,
+	users,
 } from "../../db/schema.js";
 import { clinicTimeZone } from "../reports/managerReports/timezone.js";
 
@@ -258,7 +260,7 @@ export async function renderDmsRegistryExport(
 		kpp: orgRow?.kpp || clinicRow?.kpp || "",
 		ogrn: clinicOgrn,
 		addressRu: clinicRow?.address || orgRow?.legalAddress || "Не указан",
-		phone: clinicRow?.phone || orgRow?.website || "Не указан",
+		phone: clinicRow?.phone?.trim() || "Не указан",
 		...(orgRow?.email ? { email: orgRow.email } : {}),
 		medicalLicenseNumber: orgRow?.medicalLicenseNumber || "Не указана",
 		chiefDoctorNameRu: orgRow?.signatoryName?.trim() || "",
@@ -279,12 +281,63 @@ export async function renderDmsRegistryExport(
 		contractDate,
 	};
 
+	const patientIds = [
+		...new Set(items.map((item) => item.patientId).filter((id): id is string => Boolean(id))),
+	];
+	const doctorUserIds = [
+		...new Set(items.map((item) => item.doctorUserId).filter((id): id is string => Boolean(id))),
+	];
+
+	const patientMetaById = new Map<
+		string,
+		{ birthDate: string; gender: "M" | "F" | "" }
+	>();
+	if (patientIds.length > 0) {
+		const patientRows = await tx
+			.select({
+				id: patients.id,
+				birthDate: patients.birthDate,
+				administrativeProfile: patients.administrativeProfile,
+			})
+			.from(patients)
+			.where(and(eq(patients.organizationId, orgId), inArray(patients.id, patientIds)))
+			.limit(patientIds.length);
+		for (const p of patientRows) {
+			const rawBirthDate = typeof p.birthDate === "string" ? p.birthDate.trim() : "";
+			const birthDate = /^\d{4}-\d{2}-\d{2}$/.test(rawBirthDate) ? rawBirthDate : "";
+			const rawGender = p.administrativeProfile?.gender;
+			const gender: "M" | "F" | "" =
+				rawGender === "male" ? "M" : rawGender === "female" ? "F" : "";
+			patientMetaById.set(p.id, { birthDate, gender });
+		}
+	}
+
+	const doctorNameById = new Map<string, string>();
+	if (doctorUserIds.length > 0) {
+		const doctorRows = await tx
+			.select({
+				id: users.id,
+				fullName: users.fullName,
+			})
+			.from(users)
+			.where(and(eq(users.organizationId, orgId), inArray(users.id, doctorUserIds)))
+			.limit(doctorUserIds.length);
+		for (const u of doctorRows) {
+			const cleanName = u.fullName?.trim() || "";
+			if (cleanName) {
+				doctorNameById.set(u.id, cleanName);
+			}
+		}
+	}
+
 	const invalidCodeItems: string[] = [];
 	const records: DmsRegistryRecord[] = items.map((item) => {
 		const rawServiceCode = item.serviceCode804n?.trim() || "";
 		if (!rawServiceCode) {
 			invalidCodeItems.push(item.serviceName || item.id);
 		}
+		const patientMeta = item.patientId ? patientMetaById.get(item.patientId) : undefined;
+		const doctorFullName = item.doctorUserId ? (doctorNameById.get(item.doctorUserId) ?? "") : "";
 		const grossKop = Number(item.totalGrossKopecks);
 		const patKop = Number(item.patientPaidKopecks);
 		const acceptedKop = Number(item.insurerAcceptedKopecks);
@@ -303,8 +356,8 @@ export async function renderDmsRegistryExport(
 			recordId: item.id,
 			serviceDate: item.serviceDate,
 			patientFullName: item.patientFullName,
-			patientBirthDate: "",
-			patientGender: "",
+			patientBirthDate: patientMeta?.birthDate ?? "",
+			patientGender: patientMeta?.gender ?? "",
 			policyNumber: item.policyNumber || "—",
 			guaranteeLetterNumber: item.letterNumber || "—",
 			icd10Code: item.diagnosisMkb10 || "",
@@ -312,7 +365,7 @@ export async function renderDmsRegistryExport(
 			...(toothNum && toothNum > 0 ? { toothNumberFdi: toothNum } : {}),
 			serviceCode804n: rawServiceCode || "Не указан",
 			serviceNameRu: item.serviceName,
-			doctorFullName: "",
+			doctorFullName,
 			quantity: item.quantity,
 			unitPriceKopecks: Number(item.unitPriceKopecks),
 			totalGrossKopecks: grossKop,

@@ -233,6 +233,66 @@ describe("Doctor Shift Reality & Dual-Circuit Purity (THE HAMMER Mandate 8c & 8e
 			assert.strictEqual(adapted[0]!.id, "mixed-1");
 			assert.strictEqual(adapted[0]!.doctorId, "doc-target");
 		});
+
+		it("adaptToDoctorShiftAppointments leaves missing actor/specialty/service names empty instead of phantom fallbacks", () => {
+			const adapted = adaptToDoctorShiftAppointments({
+				appointments: [
+					{
+						id: "empty-meta-1",
+						doctorId: "doc-real",
+						startsAt: "2026-10-08T09:00:00.000Z",
+						status: "waiting",
+						services: [{ id: "srv-empty", unitPriceKop: 100000, quantity: 1 }],
+					},
+				],
+				doctorId: "doc-real",
+				shiftDateIso: "2026-10-08",
+			});
+			assert.strictEqual(adapted.length, 1);
+			assert.strictEqual(adapted[0]!.patientFullName, "");
+			assert.strictEqual(adapted[0]!.doctorFullName, "");
+			assert.strictEqual(adapted[0]!.doctorSpecialty, "");
+			assert.strictEqual(adapted[0]!.services[0]!.nameRu, "");
+		});
+
+		it("adaptToDoctorShiftAppointments preserves explicit 0 kopecks unitPriceKop/totalCostKop/finalRevenueKop on warranty or control visits", () => {
+			const adapted = adaptToDoctorShiftAppointments({
+				appointments: [
+					{
+						id: "free-control-1",
+						doctorId: "doc-real",
+						startsAt: "2026-10-08T10:00:00.000Z",
+						status: "completed",
+						services: [
+							{
+								id: "srv-free-1",
+								nameRu: "Контрольный осмотр",
+								unitPriceKop: 0,
+								totalCostKop: 0,
+								finalRevenueKop: 0,
+								quantity: 1,
+							},
+							{
+								id: "srv-zero-unit-nonzero-rev",
+								nameRu: "Корректировка",
+								unitPriceKop: 0,
+								totalCostKop: 0,
+								finalRevenueKop: 50000,
+								quantity: 1,
+							},
+						],
+					},
+				],
+				doctorId: "doc-real",
+				shiftDateIso: "2026-10-08",
+			});
+			assert.strictEqual(adapted[0]!.services[0]!.unitPriceKop, 0);
+			assert.strictEqual(adapted[0]!.services[0]!.totalCostKop, 0);
+			assert.strictEqual(adapted[0]!.services[0]!.finalRevenueKop, 0);
+			assert.strictEqual(adapted[0]!.services[1]!.unitPriceKop, 0);
+			assert.strictEqual(adapted[0]!.services[1]!.totalCostKop, 0);
+			assert.strictEqual(adapted[0]!.services[1]!.finalRevenueKop, 50000);
+		});
 	});
 
 	// ─────────────────────────────────────────────────────────────────────────

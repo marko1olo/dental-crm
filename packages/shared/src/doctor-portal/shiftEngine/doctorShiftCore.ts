@@ -192,7 +192,7 @@ export function adaptToDoctorShiftAppointments(params: {
 				apt.patientFullName ||
 				pat?.fullName ||
 				pat?.name ||
-				"Пациент клиники";
+				"";
 			const cardNumber =
 				apt.cardNumber ||
 				pat?.cardNumber ||
@@ -226,11 +226,11 @@ export function adaptToDoctorShiftAppointments(params: {
 				doctorFullName:
 					apt.doctorFullName ||
 					params.doctorName ||
-					"Врач не выбран",
+					"",
 				doctorSpecialty:
 					apt.doctorSpecialty ||
 					params.doctorSpecialty ||
-					"Терапевт",
+					"",
 				startsAtIso,
 				endsAtIso,
 				actualStartsAtIso,
@@ -244,13 +244,29 @@ export function adaptToDoctorShiftAppointments(params: {
 				treatmentDescription: apt.treatmentDescription || apt.notes,
 				services: Array.isArray(apt.services)
 					? apt.services.map((s: RawServiceInput, sIdx: number) => {
-							const revKop = typeof s.finalRevenueKop === "number" && s.finalRevenueKop > 0 ? s.finalRevenueKop : undefined;
-							const costKop = typeof s.totalCostKop === "number" && s.totalCostKop > 0 ? s.totalCostKop : undefined;
+							const revKop = typeof s.finalRevenueKop === "number" && Number.isFinite(s.finalRevenueKop) && s.finalRevenueKop >= 0
+								? s.finalRevenueKop
+								: undefined;
+							const costKop = typeof s.totalCostKop === "number" && Number.isFinite(s.totalCostKop) && s.totalCostKop >= 0
+								? s.totalCostKop
+								: undefined;
+							const qty =
+								typeof s.quantity === "number" && Number.isFinite(s.quantity) && s.quantity > 0
+									? s.quantity
+									: 1;
+							const rawUnitKop =
+								typeof s.unitPriceKop === "number" && Number.isFinite(s.unitPriceKop) && s.unitPriceKop >= 0
+									? s.unitPriceKop
+									: undefined;
+							const discKop =
+								typeof s.discountKop === "number" && Number.isFinite(s.discountKop) && s.discountKop >= 0
+									? s.discountKop
+									: 0;
 							const finalRev: number = revKop !== undefined
 								? revKop
 								: costKop !== undefined
-									? Math.max(0, costKop - (s.discountKop || 0))
-									: Math.max(0, (s.unitPriceKop || 0) * (s.quantity || 1) - (s.discountKop || 0));
+									? Math.max(0, costKop - discKop)
+									: Math.max(0, (rawUnitKop ?? 0) * qty - discKop);
 							const { earnedPayoutKop } = calculateServicePieceRateAccrual(
 								{
 									finalRevenueKop: finalRev,
@@ -264,12 +280,12 @@ export function adaptToDoctorShiftAppointments(params: {
 							return {
 								id: String(s.id || `srv-${appointmentId}-${sIdx + 1}`),
 								code804n: typeof s.code804n === "string" ? s.code804n.trim() : "",
-								nameRu: String(s.nameRu || "Стоматологическая процедура"),
+								nameRu: String(s.nameRu || ""),
 								category: String(s.category || "therapy"),
-								quantity: Number(s.quantity || 1),
-								unitPriceKop: Number(s.unitPriceKop || finalRev),
-								totalCostKop: Number(s.totalCostKop || finalRev),
-								discountKop: Number(s.discountKop || 0),
+								quantity: qty,
+								unitPriceKop: rawUnitKop !== undefined ? rawUnitKop : finalRev,
+								totalCostKop: costKop !== undefined ? costKop : finalRev,
+								discountKop: discKop,
 								finalRevenueKop: finalRev,
 								directLabZtlCostKop: Number(s.directLabZtlCostKop || 0),
 								directMaterialCostKop: Number(s.directMaterialCostKop || 0),

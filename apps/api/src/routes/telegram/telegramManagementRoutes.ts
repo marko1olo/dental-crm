@@ -1,4 +1,5 @@
 import type { FastifyInstance, FastifyReply, FastifyRequest } from "fastify";
+import { and, eq } from "drizzle-orm";
 import { z } from "zod";
 import {
 	createDenteTelegramLinkCodeSchema, denteTelegramChatLinkPublicSchema,
@@ -6,10 +7,13 @@ import {
 	denteTelegramMessagePreviewRequestSchema, denteTelegramOutboxDeliveryStatusSchema,
 	denteTelegramOutboxSendDueResponseSchema, denteTelegramOutboxSendRequestSchema,
 	denteTelegramOutboxSendResponseSchema, denteTelegramSubjectTypeSchema,
-	denteTelegramTemplateKindSchema, updateDenteTelegramBotSettingsSchema,
+	denteTelegramTemplateKindSchema, isValidUuid, updateDenteTelegramBotSettingsSchema,
 	type UpdateDenteTelegramBotSettingsInput,
 } from "@dental/shared";
 import { definePublicRoute } from "../../core/routeFactories.js";
+import { withTenantReadCtx } from "../../db/rls.js";
+import { clinics, organizations } from "../../db/schema.js";
+import { createApiLogger, safeLogError } from "../../observability/logger.js";
 import {
 	buildDenteTelegramChatLinkList,
 	revokeDenteTelegramChatLink,
@@ -65,6 +69,7 @@ import {
 } from "./telegramOutboxDelivery.js";
 import { executeDenteTelegramOutboxDueBatch } from "./telegramOutboxWorker.js";
 
+const logger = createApiLogger("telegramManagementRoutes");
 const rawQueryRecordSchema = z.record(z.string(), z.unknown());
 const outboxItemParamsSchema = z.object({ itemId: z.string() }).passthrough();
 const chatLinkParamsSchema = z.object({ linkId: z.string() }).passthrough();
@@ -439,12 +444,45 @@ export function registerTelegramLinkRoutes(
 				});
 			}
 			try {
+				const effectiveClinicId = input.clinicId ?? runtime.clinicId;
+				let clinicName: string | null = null;
+				if (isValidUuid(runtime.organizationId)) {
+					try {
+						clinicName = await withTenantReadCtx(runtime.organizationId, async (tx) => {
+							if (effectiveClinicId && isValidUuid(effectiveClinicId)) {
+								const [clinicRow] = await tx
+									.select({ name: clinics.name })
+									.from(clinics)
+									.where(
+										and(
+											eq(clinics.id, effectiveClinicId),
+											eq(clinics.organizationId, runtime.organizationId),
+										),
+									)
+									.limit(1);
+								if (clinicRow?.name?.trim()) return clinicRow.name.trim();
+							}
+							const [orgRow] = await tx
+								.select({ name: organizations.name })
+								.from(organizations)
+								.where(eq(organizations.id, runtime.organizationId))
+								.limit(1);
+							return orgRow?.name?.trim() || null;
+						});
+					} catch (lookupErr: unknown) {
+						logger.warn(
+							{ err: safeLogError(lookupErr), organizationId: runtime.organizationId },
+							"Failed to load clinic name for Telegram link code shareText",
+						);
+					}
+				}
 				return createDenteTelegramLinkCode({
 					...input,
 					organizationId: runtime.organizationId,
-					clinicId: input.clinicId ?? runtime.clinicId,
+					clinicId: effectiveClinicId,
 					botConfigId: runtime.botConfigId,
 					botUsername: runtime.botUsername,
+					clinicName,
 				});
 			} catch (linkCodeError) {
 				const rejection = telegramLinkCodeRejection(linkCodeError);

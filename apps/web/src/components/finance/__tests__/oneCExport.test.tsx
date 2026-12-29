@@ -4,6 +4,7 @@ import assert from 'node:assert/strict';
 import { renderToString } from 'react-dom/server';
 import { OneCExportButton } from '../OneCExportButton';
 import { Billing1CExportModal } from '../Billing1CExportModal';
+import { OneCExportHeader } from '../one-c/OneCExportHeader';
 import { generateOneCEnterpriseXml } from '@dental/shared';
 import type { TreatmentPlanItem } from '../../treatment-plans/types';
 
@@ -153,6 +154,42 @@ describe('1C:Enterprise XML Export Button & Engine', () => {
     assert.ok(html.includes('Сводка для бухгалтерии'));
     assert.ok(html.includes('Скопировать XML'));
     assert.ok(html.includes('Отмена'));
+
+    const bigHtml = renderToString(
+      <Billing1CExportModal
+        isOpen={true}
+        onClose={() => {}}
+        items={[
+          {
+            id: 'big-1',
+            name: 'Комплексное лечение',
+            priceRub: 854600,
+            quantity: 1,
+            discountRub: 0,
+          },
+        ]}
+        patientName="Воронов Дмитрий Игоревич"
+        totalRub={854600}
+      />
+    ).replace(/\u00a0/g, ' ');
+    assert.equal(bigHtml.includes('Итого: 854 600 ₽'), false);
+    assert.ok(bigHtml.includes('Итого: 854 600,00 ₽'));
+    const headerOnlyHtml = renderToString(
+      <OneCExportHeader
+        patientName="Воронов Дмитрий Игоревич"
+        calculatedTotalKopecks={85460000}
+        activeSubTab="items"
+        setActiveSubTab={() => {}}
+        itemsCount={1}
+      />
+    ).replace(/\u00a0/g, ' ');
+    assert.ok(
+      headerOnlyHtml.includes('854 600,00 ₽'),
+      `OneCExportHeader must show ",00 ₽": ${headerOnlyHtml}`
+    );
+    assert.equal(headerOnlyHtml.includes('854 600 ₽'), false);
+    const occurrences = bigHtml.split('854 600,00 ₽').length - 1;
+    assert.ok(occurrences >= 4, `Expected matching 854 600,00 ₽ across subtitle, header, row, and footer, got ${occurrences}`);
   });
 
   it('Billing1CExportModal dynamically computes kopeck-exact totals from line items (price * qty - discount)', () => {

@@ -55,7 +55,8 @@ describe("TelegramBotHostingService & VPS Deployment Suite", () => {
 		it("provides comprehensive extraction instructions adhering to SanPiN & clinical protocols", () => {
 			const instruction = TelegramBotHostingService.getClinicalCareInstruction("extraction");
 			assert.ok(instruction.title.includes("удаления"));
-			assert.match(instruction.text, /НЕ ПОЛОСКАТЬ рот в первые 24 часа/i);
+			assert.equal(instruction.text.includes("КАТЕГОРИЧЕСКИ НЕ ПОЛОСКАТЬ"), false);
+			assert.match(instruction.text, /не полоскать рот в первые 24 часа/i);
 			assert.match(instruction.text, /Холод к щеке/i);
 			assert.match(instruction.text, /Не пить напитки через трубочку/i);
 			assert.match(instruction.text, /кровяной сгусток/i);
@@ -354,8 +355,22 @@ describe("TelegramBotHostingService & VPS Deployment Suite", () => {
 			});
 			assert.match(linkBranded.code, /^DENTE-[A-F0-9]{24}$/);
 			assert.equal(linkBranded.shareText.replaceAll(linkBranded.code, "").includes("DENTE"), false);
+			assert.match(linkBranded.shareText, /^Откройте https:\/\/t\.me\/clinic_test_bot\?start=DENTE-[A-F0-9]{24}/);
 			assert.ok(linkBranded.shareText.includes("Telegram-бот клиники «Белый Кит»."));
 			assert.ok(linkBranded.shareText.includes(`https://t.me/clinic_test_bot?start=${linkBranded.code}`));
+		});
+
+		it("buildFeaturePlan omits DENTE branding in releaseReadyLayers", async () => {
+			const { buildFeaturePlan } = await import("../routes/telegram/telegramStatusService.js");
+			const { denteTelegramBotSettings } = await import(
+				"../routes/telegram/canonicalStore/telegramRuntimeDefaults.js"
+			);
+			const plan = buildFeaturePlan(denteTelegramBotSettings);
+			assert.equal(
+				plan.releaseReadyLayers.some((line: string) => line.includes("DENTE")),
+				false,
+			);
+			assert.ok(plan.releaseReadyLayers.some((line: string) => line.includes("CRM клиники")));
 		});
 	});
 

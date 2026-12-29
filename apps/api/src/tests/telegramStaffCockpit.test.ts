@@ -90,7 +90,7 @@ describe("TelegramStaffCockpitService Suite — Staff Dispatcher & Doctor Chairs
 			const flatButtons = buttons.flat();
 			assert.ok(flatButtons.some((b) => b.text.includes("Расписание на сегодня")));
 			assert.ok(flatButtons.some((b) => b.text.includes("Утренний дайджест")));
-			assert.ok(flatButtons.some((b) => b.text.includes("Открыть DENTE CRM") && b.url === "https://crm.example.test"));
+			assert.ok(flatButtons.some((b) => b.text.includes("Открыть CRM клиники") && b.url === "https://crm.example.test"));
 		});
 
 		it("omits CRM URL button and never leaks dente.clinic when crmBaseUrl and env are unconfigured in production", async () => {
@@ -124,7 +124,8 @@ describe("TelegramStaffCockpitService Suite — Staff Dispatcher & Doctor Chairs
 				const flat = (authRes.replyMarkup.inline_keyboard as Array<Array<{ text: string; url?: string }>>).flat();
 				assert.equal(JSON.stringify(authRes.replyMarkup).includes("dente.clinic"), false);
 				assert.equal(flat.some((b) => typeof b.url === "string" && !b.url.startsWith("https://")), false);
-				assert.equal(flat.some((b) => b.text.includes("Открыть DENTE CRM")), false);
+				assert.equal(flat.some((b) => b.text.includes("Открыть CRM клиники")), false);
+				assert.equal(flat.some((b) => b.text.includes("DENTE CRM")), false);
 
 				const push = await withProductionEnv(() =>
 					Promise.resolve(
@@ -805,6 +806,19 @@ describe("TelegramStaffCockpitService Suite — Staff Dispatcher & Doctor Chairs
 			assert.strictEqual(stockRes.handled, true);
 			assert.strictEqual(stockRes.ok, true);
 			assert.match(stockRes.responseText, /склад/i);
+		});
+
+		it("builds role menu keyboards without DENTE branding or desktop emoji", () => {
+			for (const role of ["chief_doctor", "dentist", "administrator", "assistant", "manager"] as const) {
+				const kb = TelegramStaffCockpitService.buildStaffRoleMenuKeyboard(
+					role,
+					"https://crm.example.test",
+					{ isSoloDoctor: role === "dentist" },
+				);
+				const serialized = JSON.stringify(kb);
+				assert.equal(serialized.includes("DENTE"), false, `Role ${role} leaked DENTE`);
+				assert.equal(serialized.includes("🖥️"), false, `Role ${role} leaked emoji`);
+			}
 		});
 
 		it("ignores non-cockpit callbacks gracefully", async () => {

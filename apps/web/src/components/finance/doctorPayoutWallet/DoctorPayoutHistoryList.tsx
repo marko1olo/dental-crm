@@ -4,8 +4,10 @@
  */
 
 import React from "react";
-import { countLabel, money } from "../../../AppHelpers";
+import { rublesToKopecks } from "@dental/shared/money";
+import { countLabel } from "../../../AppHelpers";
 import { Calendar, ChevronRight } from "lucide-react";
+import { DenteMoney } from "../../ui";
 import type { DoctorPayoutRow, ShiftSummaryItem } from "./types.js";
 import { DoctorShiftDetailSheet } from "./DoctorShiftDetailSheet.js";
 
@@ -67,7 +69,14 @@ export function DoctorPayoutHistoryList({
 								</div>
 
 								<div className="doctor-wallet-shift-right">
-									<span className="doctor-wallet-shift-amount">+{money(shift.shiftEarnedRub)}</span>
+									<span className="doctor-wallet-shift-amount inline-flex items-center gap-0.5">
+										<span>+</span>
+										<DenteMoney
+											kopecks={rublesToKopecks(shift.shiftEarnedRub)}
+											showKopecks
+											className="[font-size:inherit] [line-height:inherit] [font-weight:inherit] [color:inherit]"
+										/>
+									</span>
 									<ChevronRight size={18} className="doctor-wallet-shift-chevron" />
 								</div>
 							</div>

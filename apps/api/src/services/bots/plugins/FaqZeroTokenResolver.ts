@@ -9,13 +9,12 @@
  * - время ближайшей записи пациента (если диалог привязан к карте пациента)
  */
 
-import { formatKopecksToRub } from "@dental/shared";
+import { escapeHtml, formatKopecksToRub } from "@dental/shared";
 import { and, asc, eq, gte, inArray } from "drizzle-orm";
 import { withTenantReadCtx } from "../../../db/rls.js";
 import {
 	appointments,
 	clinics,
-	clinicServicePriceOverrides,
 	serviceCatalogItems,
 } from "../../../db/schema.js";
 import { toSafeKopecksNumber } from "../../../lib/moneyBigint.js";
@@ -25,6 +24,7 @@ import {
 	clinicTimeZone,
 	DEFAULT_CLINIC_TIME_ZONE,
 } from "../../reports/managerReports/timezone.js";
+import { loadClinicServicePriceOverrideMap } from "./PriceFaqPlugin.js";
 import type {
 	BotInboundMessage,
 	BotPlugin,
@@ -216,8 +216,8 @@ export async function resolveFaqZeroTokenAnswer(params: {
 				if (matchAddress) {
 					parts.push(
 						addr
-							? `📍 Наш адрес: ${addr}${clinic?.phone ? ` (тел.: ${clinic.phone})` : ""}.`
-							: `📍 Клиника «${clinic?.name ?? "Стоматология"}»${clinic?.phone ? `, телефон регистратуры: ${clinic.phone}` : ""}.`,
+							? `📍 Наш адрес: ${escapeHtml(addr)}${clinic?.phone ? ` (тел.: ${escapeHtml(clinic.phone)})` : ""}.`
+							: `📍 Клиника «${escapeHtml(clinic?.name ?? "Стоматология")}»${clinic?.phone ? `, телефон регистратуры: ${escapeHtml(clinic.phone)}` : ""}.`,
 					);
 				}
 				if (matchParking) {
@@ -228,7 +228,7 @@ export async function resolveFaqZeroTokenAnswer(params: {
 							: "";
 					parts.push(
 						parking
-							? `🅿️ Парковка: ${parking}`
+							? `🅿️ Парковка: ${escapeHtml(parking)}`
 							: "🅿️ Уточнить свободное место у входа можно у администратора по телефону перед визитом.",
 					);
 				}
@@ -253,7 +253,7 @@ export async function resolveFaqZeroTokenAnswer(params: {
 							: "";
 				parts.push(
 					hoursSetting
-						? `🕒 Режим работы: ${hoursSetting}${statusBadge ? ` ${statusBadge}` : ""}`
+						? `🕒 Режим работы: ${escapeHtml(hoursSetting)}${statusBadge ? ` ${statusBadge}` : ""}`
 						: statusBadge
 							? `🕒 ${statusBadge} Точный график работы уточните у администратора.`
 							: "🕒 Точный график работы клиники уточните у администратора.",
@@ -324,30 +324,11 @@ export async function resolveFaqZeroTokenAnswer(params: {
 					)
 					.limit(200);
 
-				const overrides = clinic?.id
-					? await tx
-							.select({
-								serviceId: clinicServicePriceOverrides.serviceId,
-								priceKopecks: clinicServicePriceOverrides.priceKopecks,
-							})
-							.from(clinicServicePriceOverrides)
-							.where(
-								and(
-									eq(
-										clinicServicePriceOverrides.organizationId,
-										params.organizationId,
-									),
-									eq(clinicServicePriceOverrides.clinicId, clinic.id),
-									eq(clinicServicePriceOverrides.isActive, true),
-								),
-							)
-					: [];
-				const overrideMap = new Map<string, number>();
-				for (const o of overrides) {
-					if (o.priceKopecks !== null && o.priceKopecks !== undefined) {
-						overrideMap.set(o.serviceId, toSafeKopecksNumber(BigInt(o.priceKopecks)));
-					}
-				}
+				const overrideMap = await loadClinicServicePriceOverrideMap(
+					tx,
+					params.organizationId,
+					clinic?.id ?? null,
+				);
 
 				const searchWords = lower
 					.split(/[^а-яёa-z0-9]+/i)
@@ -372,7 +353,7 @@ export async function resolveFaqZeroTokenAnswer(params: {
 
 				if (picked.length > 0) {
 					const lines = picked.map(
-						(p) => `• ${p.item.title}: ${formatKopecksToRub(p.effectiveKopecks)}`,
+						(p) => `• ${escapeHtml(p.item.title)}: ${formatKopecksToRub(p.effectiveKopecks)}`,
 					);
 					parts.push(
 						`💰 Актуальные позиции прейскуранта:\n${lines.join("\n")}\nТочную смету составляет врач на очной консультации.`,

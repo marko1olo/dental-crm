@@ -4,7 +4,8 @@
  */
 import React from "react";
 import { DenteButton, DenteDateInput, ResponsiveModalSurface } from "../ui";
-import type { Billing1CExportModalProps } from "./one-c/types";
+import { formatKopecksToRublesDisplay } from "@dental/shared";
+import { type Billing1CExportModalProps } from "./one-c/types";
 import { useOneCExportModalState } from "./one-c/useOneCExportModalState";
 import { OneCExportHeader } from "./one-c/OneCExportHeader";
 import { OneCRequisitesStrip } from "./one-c/OneCRequisitesStrip";
@@ -51,7 +52,7 @@ export function Billing1CExportModal(props: Billing1CExportModalProps): React.Re
 			open={props.isOpen}
 			onClose={props.onClose}
 			title="1С:Предприятие 8.3 / Экспорт в CommerceML 2.09"
-			subtitle={[patientName ? `Пациент: ${patientName}` : null, `Итого: ${state.calculatedTotalRub.toLocaleString("ru-RU")} ₽`].filter(Boolean).join(" · ")}
+			subtitle={[patientName ? `Пациент: ${patientName}` : null, `Итого: ${formatKopecksToRublesDisplay(state.calculatedTotalKopecks)}`].filter(Boolean).join(" · ")}
 			size="xl"
 			testId="billing-1c-export-modal"
 			footer={
@@ -66,7 +67,7 @@ export function Billing1CExportModal(props: Billing1CExportModalProps): React.Re
 			<div className="space-y-3 sm:space-y-4">
 				<OneCExportHeader
 					patientName={patientName}
-					calculatedTotalRub={state.calculatedTotalRub}
+					calculatedTotalKopecks={state.calculatedTotalKopecks}
 					activeSubTab={state.activeSubTab}
 					setActiveSubTab={state.setActiveSubTab}
 					itemsCount={state.effectiveItems.length}
@@ -130,7 +131,7 @@ export function Billing1CExportModal(props: Billing1CExportModalProps): React.Re
 					{state.activeSubTab === "items" && (
 						<OneCExportItemsTable
 							items={state.effectiveItems}
-							calculatedTotalRub={state.calculatedTotalRub}
+							calculatedTotalKopecks={state.calculatedTotalKopecks}
 						/>
 					)}
 

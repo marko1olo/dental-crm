@@ -43,7 +43,7 @@ export async function buildStatus(
 		!runtime.tokenConfigured &&
 		settings.mode !== "clinic_owned_bot"
 	) {
-		warnings.push("Бот Telegram не подключен в серверных настройках DENTE.");
+		warnings.push("Бот Telegram не подключен в серверных настройках CRM.");
 		nextActions.push(
 			"Подключите секрет бота в серверных настройках клиники; не храните его в браузере, документации или клиентском коде.",
 		);
@@ -139,7 +139,7 @@ export function buildFeaturePlan(settings: DenteTelegramBotSettings) {
 			"linking: одноразовые QR/deep-link коды",
 			"outbox: безопасная очередь напоминаний с причинами блокировки",
 			"transport: отправка идет только через подключенного бота и защищенную связку чата",
-			"audit: webhook-события и коммуникации остаются в DENTE",
+			"audit: webhook-события и коммуникации остаются в CRM клиники",
 		],
 		patientSafeActions: [
 			"одноразовый код привязки",

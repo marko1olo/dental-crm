@@ -23,23 +23,21 @@ import React from "react";
 import { renderToString } from "react-dom/server";
 
 // Бронебойный перехват CSS для автономного запуска через `node --import tsx --test`
-if (!process.env.VITEST) {
-	try {
-		registerHooks({
-			resolve(specifier, context, nextResolve) {
-				if (specifier.endsWith(".css") || specifier.includes(".css")) {
-					return {
-						format: "module",
-						shortCircuit: true,
-						url: "data:text/javascript," + encodeURIComponent("export default {};"),
-					};
-				}
-				return nextResolve(specifier, context);
-			},
-		});
-	} catch {
-		// Hooks already registered by test runner harness
-	}
+try {
+	registerHooks({
+		resolve(specifier, context, nextResolve) {
+			if (specifier.endsWith(".css") || specifier.includes(".css")) {
+				return {
+					format: "module",
+					shortCircuit: true,
+					url: "data:text/javascript," + encodeURIComponent("export default {};"),
+				};
+			}
+			return nextResolve(specifier, context);
+		},
+	});
+} catch {
+	// Hooks already registered by test runner harness
 }
 
 import {

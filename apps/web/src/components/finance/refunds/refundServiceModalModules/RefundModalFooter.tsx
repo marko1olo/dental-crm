@@ -1,6 +1,6 @@
 import React from "react";
 import { ArrowLeftRight, Check, Printer, RotateCcw } from "lucide-react";
-import type { PartialRefundCalculationResult } from "@dental/shared";
+import { formatKopecksToRub, type PartialRefundCalculationResult } from "@dental/shared";
 import { DenteButton } from "../../../ui";
 import type { RefundTabMode } from "./types";
 
@@ -48,7 +48,7 @@ export const RefundModalFooter: React.FC<RefundModalFooterProps> = ({
 						<span>
 							{isProcessing
 								? "Проведение в кассе..."
-								: `Провести возврат (${calculation.totalRefundRub.toLocaleString("ru-RU")} ₽)`}
+								: `Провести возврат (${formatKopecksToRub(calculation.totalRefundKop)})`}
 						</span>
 					</DenteButton>
 				</>

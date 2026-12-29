@@ -5,7 +5,7 @@ import type { OneCExportItem } from "../OneCExportButton";
 
 export interface OneCExportItemsTableProps {
 	readonly items: readonly OneCExportItem[];
-	readonly calculatedTotalRub: number;
+	readonly calculatedTotalKopecks: number;
 }
 
 interface IndexedOneCItem {
@@ -91,7 +91,7 @@ const ONE_C_COLUMNS: readonly DenteVirtualColumn<IndexedOneCItem>[] = [
 
 export const OneCExportItemsTable: React.FC<OneCExportItemsTableProps> = ({
 	items,
-	calculatedTotalRub,
+	calculatedTotalKopecks,
 }) => {
 	const indexedRows: IndexedOneCItem[] = items.map((item, index) => {
 		const qty = item.quantity && item.quantity > 0 ? item.quantity : 1;
@@ -126,7 +126,7 @@ export const OneCExportItemsTable: React.FC<OneCExportItemsTableProps> = ({
 			<div className="flex items-center justify-between gap-3 px-4 py-3 rounded-xl border border-[var(--line)] bg-[var(--paper-soft)] text-xs font-bold">
 				<span className="text-[var(--ink)]">Итого к выгрузке в 1С:</span>
 				<div className="flex items-center gap-3">
-					<DenteMoney kopecks={rublesToKopecks(calculatedTotalRub)} showKopecks size="sm" emphasize="positive" />
+					<DenteMoney kopecks={calculatedTotalKopecks} showKopecks size="sm" emphasize="positive" />
 					<DenteBadge tone="neutral">Без НДС</DenteBadge>
 				</div>
 			</div>
