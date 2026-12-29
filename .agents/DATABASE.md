@@ -30,7 +30,23 @@ This document details the database architecture, migration mechanism, and table 
 
 <!-- DOCS_DRIFT_METRICS: measured_at=2026-12-20 schema_files=105 pg_tables=324 pg_enums=49 columns=5091 ddl_top_sql=31 ddl_archive_sql=302 ddl_total_sql=333 ddl_parsed_tables=325 ddl_max=0348 -->
 
-> **Срез синхронизации БД `2026-12-29 19:00Z` (`HEAD = d016582b0d` — гард `check-migration-drift` запушен, `ROT-DDL-0365` ждёт ОК!):**
+> **Срез синхронизации БД `2026-12-29 19:41Z` (`HEAD = da0bf17d77` — `Batch18` дрейф ролей, `Batch13` `clinicId`, `Oraxis P0`):**
+> - **Таблица расхождения `6` enum/списков ролей (`Batch18` `da0bf17d77`, проверено на диске):**
+>
+>   | Источник `[ФАЙЛ:СТРОКА]` | Кол-во | Состав / примечание |
+>   |---|---:|---|
+>   | `packages/shared/src/schemas/aiAndEgiszSchemas.ts:91-110` (`staffRoleSchema`) | **16** | Полный API/shared enum (вкл. `admin`, `system_admin`, `manager`, `administrator`) |
+>   | `packages/shared/src/security/staffValidation.ts:17-35` (`staffRoleEnumValues`) | **16** | Дубль `staffRoleSchema` |
+>   | `packages/shared/src/staff/staffTasksEngine.ts:609-617` (`staffRoleSchema`) | **7** | Legacy enum задач (`doctor/administrator/assistant/nurse/coordinator/technician/management`) |
+>   | `packages/shared/src/security/rbacMatrix.ts:29-42` (`GRANULAR_STAFF_ROLES`) | **12** | Каноническая RBAC-матрица (`8n`, без `admin/system_admin/manager/administrator`) |
+>   | `apps/web/src/components/settings/roleMatrix/roleMatrixConstants.ts:17-31` (`ALL_TWELVE_ROLES`) | **13** | `12` ролей + `system_admin` (UI переведён на `.length`: `13/5/8` в `da0bf17d77`) |
+>   | `apps/web/src/workspaceShellModules/` (`sidebarNavigationData.ts`, `roleOnboardingCatalog.ts:358`) | **12** | Оболочка и текст `"Настройте 12 ролей"` (в `roleOnboardingCatalog.ts:358` захардкожено `"12"`) |
+>
+> - **✅ `cc96b2a667` (`Batch13`):** org-проверенный `clinicId` ветки в `quickWriteoffSurgery` (`writeOffBatchDeduction.ts`, `visitConsumablesRoutes.ts`, `surgeryWriteoffService.ts`).
+> - **✅ `d48ea49c9b` (`Oraxis P0`):** потоковый `>32 MB` `Range 206/416` в `studiesFileStreamHandler.ts:540,590,636`.
+> - **⚙️ Инфра-закон PG18/HDD:** dev-API строго `DENTE_BACKUP_MODE=off` + `DENTE_LOW_SPEC=1` (против `161 GB` фоновых чтений `backupRetentionWorker` в `postgres.exe io_worker`).
+>
+> **Предыдущий срез синхронизации БД `2026-12-29 19:00Z` (`HEAD = d016582b0d` — гард `check-migration-drift` запушен, `ROT-DDL-0365` ждёт ОК!):**
 > - **✅ `d016582b0d` (`scripts/check-migration-drift.mjs` + тест, `1886 ms`, `5/5 ×2`, `3/3 mut`, `205/205`):** ловит новые таблицы без `PK`, missing `UNIQUE` и невалидные `ON CONFLICT` таргеты (`EXIT 1`), предупреждает о **`17` legacy PK + `4` UNIQUE** до `ROT-DDL-0365` (FK-гард пока в бэклоге).
 > - **🔴 P0 DDL-БЛОКЕР `ROT-DDL-0365` (read-only аудит `f10d919e`, живая PG18 не изменялась):** в `public` **`338` таблиц** (`relkind IN ('r','p')`), ровно **`17 / 338` таблиц без `PRIMARY KEY`** (`0` скрытых: `13` старых из `0176`/`0000` уже удалены `0316`/`0357`), **`4` missing `UNIQUE`** (`egisz_outbox_org_dedupe_unique`, `egisz_audit_logs_org_seq_unique`, `egisz_audit_logs_org_hash_unique`, `prescriptions_org_number_unique`; плюс косметич. `uniq_outpatient_verif_visit` vs `_visit_id_key`) и **`51` missing `FK`**. **Корневая причина:** `0176_complete_missing_schema_tables.sql` влит в `0000_canonical_baseline.sql` без `PK/UQ/FK`. **Ломает 2 прод-потока с `42P10`:** (1) `EgiszOutboxDispatcher.enqueueSignedPackage` (`outboxQueueProcessor.ts:173`, `egisz_outbox`); (2) **`DENTETB2` restore (`schemaBackupRegistry.ts:421-424,785-801`, `ON CONFLICT ("id")` на `10` непустых таблицах / `1 351` строке!)**. Черновик миграции готов: `scratch/proposed_restore_missing_pks.sql` (`405L`, `0` NULL `id`, `0` дублей `id`, `0` дублей `UNIQUE`; `46` FK чистые, `5` с тестовыми сиротами: `egisz_audit_logs.org=1`, `egisz_audit_logs.patient=2`, `lab_items=413`, `lab_order_events=62`, `mdlp_items=7`). **Ждёт ОК владельца на перенос в `0365`!**
 > - **✅ `bf519632df`:** `POST /api/egisz/packages` проверяет `generated_documents` по `(id, organization_id)` (`404 DocumentNotFound` / `400 DocumentVisitMismatch`), `outboxRowSender`/`outboxQueueProcessor` fail-closed на пустых `doctorSignedAt`/`moSignedAt`, снят `"1980-01-01"` в `cda/validator.ts`.

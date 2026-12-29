@@ -1,6 +1,10 @@
 # 📦 Warehouse, Supply Chain & Clinical Consumables Highway
 
-> **Срез синхронизации `2026-12-29` (`HEAD = 2da1607bd0`, Batch 10: `c3782481aa` + `49657c08fe`):**
+> **Срез синхронизации `2026-12-29 19:41Z` (`HEAD = da0bf17d77`):**
+> - **✅ `cc96b2a667` (`Batch13`):** строгий BOM парсинг + `inputMode="decimal"` (`MaterialBomsQuantityGroup.tsx`, `useMaterialBomsComputations.ts`), org-проверенный `clinicId` ветки в `quickWriteoffSurgery` (`writeOffBatchDeduction.ts`, `visitConsumablesRoutes.ts`, `surgeryWriteoffService.ts`, `visitConsumablesClinicIdStack6G.test.ts`), дебренд `"Альвожил"` (`VisitSurgeryExtractionBar.tsx`).
+> - **✅ `e9d660dc35` (`Batch17`):** дебренд `emrSaviorDaemon.ts` (Викрил/Bio-Oss/Bio-Gide/Альвостаз/Filtek → нейтральные материалы) + тест `daemons.test.ts`.
+>
+> **Предыдущий срез синхронизации `2026-12-29` (`HEAD = 2da1607bd0`, Batch 10: `c3782481aa` + `49657c08fe`):**
 > - **✅ `c3782481aa` + `49657c08fe`:** `materialsAutoDeductionSsot.ts` (без карпулы на аппликационной анестезии), исправлен `wave134AutoVisitBomEngine.test.ts` BOM ID.
 >
 > **Предыдущий срез синхронизации `2026-12-29` (`HEAD = 733a39daaf`, Batch 9: `2b56e06fab` + `9cc4802f56` + `47187a5c14` + `2005eec6cc` + `Inventory r3 ACCEPT 9.5/9.6`):**

@@ -170,7 +170,16 @@ Read-only static PE/Capstone/strings analysis. Zero access to oxguard/oxseal/web
 
 ---
 
-## 6. ТОП-10 самых жирных дыр/фич для немедленного порта в DENTE CRM
+## 6. ТОП-10 самых жирных дыр/фич для порта в DENTE CRM (`обновлено 2026-12-29 19:41Z`, `HEAD = da0bf17d77`)
+
+> **✅ Закрыто в `d48ea49c9b` (`Oraxis P0 Anon 152-ФЗ + W4b`, `26` ф., `+2955/-242`, `×2 pass`, `11/11 mut`):**
+> - **Пп. 1–3 (`152-ФЗ` / `Range`):** добавлен `(0008,1048)` `PhysiciansOfRecord` (`dicomAnonymizer.ts:127`) + `SQ` + `(0028,0301)` `BurnedInAnnotation` (`:718`) + приватные теги; разделены `NIfTI` (`CbctHeaderBar.tsx:180`) и `Anon copy` DICOM (`:189-214`, `fetchAnonymizedStudyDicomApi`); потоковый `>32 MB` `Range 206/416` (`studiesFileStreamHandler.ts:540,590,636`).
+> - **П. 4 (`pdfimg.pyd`):** `FlateDecode` с dual zip-bomb guard добавлен в `pdfEmbeddedImageExtractor.ts:10,47,286,935,949,1113`.
+> - **П. 6 (`mesh.pyd`):** volume-preserving Taubin smoothing (`cbctBoneMeshStl.ts:48-52,724,885-892,1036`).
+> - **П. 7 (`oxupdates.pyd`):** `skipVersion`, `installOnQuit`, `Win32 1223` (`ERROR_CANCELLED`), человекочитаемый перевод ошибок TLS/часов (`windowLifecycleAndUpdater.cjs:208-235,251-255,310-348,599-603`).
+> - **П. 9 (`meshio_min.pyd`):** дедупликация вершин STL (`StlVertexDeduplicator`, `cbctScanMeshLoader.ts:173,285-389`).
+> - **`W4b`:** ПК-док `WL` флайаут (`CbctLeftToolDock.tsx`, `625L`) + `volume={state.volume}` (`CbctMprImplantStudioModal.tsx:536..1085`).
+> - **Открытые пункты из ТОП-10:** п. 5 (`CbctSessionSidecarV1` + `/api/prefs` в PG18), п. 8 (общая шина `span(lo, hi)`/`/api/stale`/`/api/referral`), п. 10 (упоминания «дыхательных путей» в `viewerToolState.ts:186,200`, `\\?\UNC\`, `CSP` в `corsAndSecurity.ts:225`).
 
 | # | Приоритет | Что чинить / переносить | Доказательство `[ФАЙЛ:СТРОКА]` |
 |---:|---|---|---|

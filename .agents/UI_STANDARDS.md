@@ -1,7 +1,12 @@
 # 🎨 Web UI Standards, 3-Tier Architecture & Clinical Ergonomics
 
 
-> 🧭 **Навигация:** [🗺️ Главный Индекс (.agents/INDEX.md)](file:///C:/Clinic_MVP/dental-crm/.agents/INDEX.md) | [📚 Портал Документации (docs/README.md)](file:///C:/Clinic_MVP/dental-crm/docs/README.md)
+> **Срез `2026-12-29 19:41Z` (`HEAD = da0bf17d77` — `Batch18` + `Batch14` + `Batch13`):**
+> - **✅ `da0bf17d77` (`Batch18`):** закрыты **`10` WCAG AA alpha падений → `0`** в `6` тёмных темах (`01-tokens.css`, `emerald`: `--teal-2: #6ee7b7`, `--teal-text/--accent-text/--primary-text: #a7f3d0`, `--ok-fg: #6ee7b7`, `--warn-fg: #fcd34d`, `--bad-fg: #fca5a5`, сохранён `--primary + #fff`), динамические `.length` счётчики ролей (`13/5/8`), `SignatureModalFooter.tsx`, чистка `checkoutFiscalFeedback.css`/`list-redesign.css`/`cards-chips.css` (`57/57 + 7/7 ×2`, `8/8 mut`). *Остатки (`Batch27` берёт первые `20`):* `sanpin` `3.37/3.76:1`, `color: var(--primary/--teal-dark)` (`40+/27` ф.), `27+` `#1e293b` fallback, `roleOnboardingCatalog.ts:358` (`"12"`).
+> - **✅ `bcf2b9c2fb` (`Batch14`):** `34` CSS + `7` TSX модалки ужаты до `<=88dvh` (`flex min-h-0/shrink-0`), `sanitizeTelHref` (`ChairsidePatientQuickBar.tsx:79`), скрыт фейковый `+7800`.
+> - **✅ `cc96b2a667` (`Batch13`):** снят дубль «Закрыть» (`DocumentAuditModalFooter.tsx`), `44px` кнопки дублей (`PatientPotentialDuplicatesList.tsx`), `inputMode="decimal"`.
+>
+> > 🧭 **Навигация:** [🗺️ Главный Индекс (.agents/INDEX.md)](file:///C:/Clinic_MVP/dental-crm/.agents/INDEX.md) | [📚 Портал Документации (docs/README.md)](file:///C:/Clinic_MVP/dental-crm/docs/README.md)
 > Канонический статус: Этот документ регламентирует стандарты вёрстки, эргономики, 3-уровневой архитектуры (Tier 1 Hot Path, Tier 2 Warm Context, Tier 3 Cold Backoffice), дизайн-токенов и управления состоянием фронтенда DENTE Dental CRM (`apps/web/src/`).
 > Связанные документы конституции:
 > - [AGENTS.md](file:///C:/Clinic_MVP/dental-crm/.agents/AGENTS.md) — Главная конституция и операционный мандат.

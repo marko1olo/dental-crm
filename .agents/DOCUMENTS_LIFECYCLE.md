@@ -1,6 +1,12 @@
 # 📄 Outpatient Documents, Legal Forms & PDF Lifecycle
 
-> **Срез синхронизации `2026-12-29` (`HEAD = 65e7bb526b`, Batch 11: `263b1bab8b` + `d8d979a522` + `c0522137a6` + `65e7bb526b` + Batch 10):**
+> **Срез синхронизации `2026-12-29 19:41Z` (`HEAD = da0bf17d77`):**
+> - **✅ `cc96b2a667` (`Batch13`):** снят дубль «Закрыть» (`DocumentAuditFactsModal.tsx` / `DocumentAuditModalFooter.tsx`), `44px` кнопки дублей (`PatientPotentialDuplicatesList.tsx`), `"АКТИВЕН"` (`PatientAnonymousIntakeCard.tsx`).
+> - **✅ `bcf2b9c2fb` (`Batch14`):** сохранён полный хеш УКЭП, дебренд `leads/`+`recalls/`, `sanitizeTelHref` (`ChairsidePatientQuickBar.tsx:79`). *Остаток:* `usePatientWhatsappSend.ts:36` (`"клиника DENTE"`), `@dente.clinic` в `bookingCalendarExportUtils.ts:34`, `publicBookingCalendarUtils.ts:44`, `patientPortalEngine.ts:167`.
+> - **✅ `e9d660dc35` (`Batch17`):** убран `crypto.randomUUID()` fallback в `remdApiSubmissions.ts` + `useClinicalSemdState.ts`.
+> - **✅ `ee29313814` (`Batch19`):** исправлены `2` опечатки `"несъемн"` (`consentTemplates.ts`, `protocolsTryInAndTemp.ts`; остаток `129` строк прод-кода в `apps/{api,web}/src` + `packages/shared/src`).
+>
+> **Предыдущий срез синхронизации `2026-12-29` (`HEAD = 65e7bb526b`, Batch 11: `263b1bab8b` + `d8d979a522` + `c0522137a6` + `65e7bb526b` + Batch 10):**
 > - **✅ `65e7bb526b` (`ROT-037` + `ROT-044` в документах/портале/ЗТЛ/гарантиях):** SSOT `formatLabOrderCode` + `formatShortEntityCode` в `27` web-файлах (`CatalogPrimaryModals`, `useTaxPaymentsMapper`, `useDocumentsStudioModel`, `MobileDocumentMiniBlankCard`, `DocumentAuditClinicalLinksSection`, `useUkepSigningEngine`, `documentsTaxCertificate`, `patientCabinetMapper`, `useWarrantyCertificateBuild`, `useWarrantyPassportState`, `lab/*`, `LabOrderCardItem`, `useOrthopedicsChairsideActions`, `RadiologyModule`); фикс `"EYJVCM"` на HMAC-SHA256 в `labBarcodeQr.ts:113-126` (plain-токены и `DDL 0316` QR сохранены `[ПРОВЕРЕНО: ЧИСТО]`); `106/106 ×2, 6/6 mut` (осталось `9` хитов `ROT-037` в `apps/web/src`, в работе `00f73c4c`).
 > - **✅ `d8d979a522` (СЭМД, пустые процедуры, чистка `043/у` в пресете, выровнены тест-сьюты):**
 >   * **`useClinicalSemdState.ts`:** `selectedTooth` переведён с `46` на `null`, добавлен `createEmptySemdProcedure` (убран хардкод `"B01.065.001"`), неполные процедуры СЭМД помечаются в `clinicalPreflightClinicalSig.ts` / `EgiszXmlPreviewTab.tsx`.

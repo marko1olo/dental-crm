@@ -1,6 +1,11 @@
 # 💰 Billing, 54-FZ Fiscal Cashiering & Integrations Highway
 
-> **Срез синхронизации `2026-12-29` (`HEAD = 53503f2cf8`, Batch 11: `53503f2cf8` + Batch 10):**
+> **Срез синхронизации `2026-12-29 19:41Z` (`HEAD = da0bf17d77`):**
+> - **✅ `cc96b2a667` (`Batch13`):** русские транспортные ошибки `paymentFiscalSagaService.ts` (`paymentFiscalSagaRussianErrors.test.ts`), org-проверенный `clinicId` ветки в `quickWriteoffSurgery` (`writeOffBatchDeduction.ts`, `visitConsumablesRoutes.ts`, `surgeryWriteoffService.ts`).
+> - **✅ `ee29313814` (`Batch19`):** demo-gate fallback цен в `generateWarrantyPassportRecord` + строгий `resolveOptionalKopecks` (`implantQuickPresets.ts:714,815,820`), сохранён Класс A `brandName` (`implantCatalogData.ts`), зафиксирован дрейф прайса **`statutoryCatalogs/pricelist.ts = 33` уник. кода vs `sampleData/priceList.ts = 6` уник. кодов / `7` позиций**.
+> - **✅ `bcf2b9c2fb` (`Batch14`):** `checkoutFiscalFeedback.css` / `list-redesign.css` / `cards-chips.css` подчищены далее в **`da0bf17d77` (`Batch18`)**; скрыт фейковый `+7800` (`BookingSlotsErrorFallback.tsx`).
+>
+> **Предыдущий срез синхронизации `2026-12-29` (`HEAD = 53503f2cf8`, Batch 11: `53503f2cf8` + Batch 10):**
 > - **✅ `53503f2cf8` (`showKopecks` паритет, прямой `calculatedTotalKopecks`, ДМС, `doctorShiftCore`):**
 >   * **`showKopecks` паритет + прямой `calculatedTotalKopecks` без float round-trip:** `Billing1CExportModal.tsx`, `OneCExportHeader.tsx` (`<DenteMoney kopecks={calculatedTotalKopecks} showKopecks />`, подтверждено в `docs/proofs/tour-finance-bot-cbct-r1/summary.json`: `hasSubtitleParity: true`, `854 600,00 ₽`!), `OneCExportItemsTable.tsx`, `useOneCExportModalState.ts`, `RefundSummaryCalculationPanel.tsx`, `RefundModalFooter.tsx`, `DoctorPayoutHistoryList.tsx`, `DoctorShiftDetailSheet.tsx` (`oneCExport.test.tsx`, `RefundServiceModalIntegration.test.ts`, `DoctorPayoutMobileWallet.test.ts`).
 >   * **`dmsClaimsRegistryHelpers.ts`:** убран fallback `orgRow?.website` в поле `phone` (`clinicRow?.phone?.trim() || "Не указан"`), добавлен батч-запрос `patients` и `users` через **`inArray(...)`** + `.limit(ids.length)` (без N+1).

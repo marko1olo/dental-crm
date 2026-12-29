@@ -1,6 +1,11 @@
 # 📱 DENTE MOBILE HUMAN INTERFACE GUIDELINES (iOS / iPadOS) & ANTI-DESKTOP-SQUEEZE MANIFESTO
 
-> **Срез `2026-12-29` (`HEAD = 2da1607bd0`, Batch 10: `5a1d8228ac` + `0a0dd537e9`):**
+> **Срез `2026-12-29 19:41Z` (`HEAD = da0bf17d77`):**
+> - **✅ `bcf2b9c2fb` (`Batch14`, `59` ф.):** `34` CSS + `7` TSX модалки/шторки ограничены `<=88dvh` (`flex min-h-0/shrink-0`), `sanitizeTelHref` в `ChairsidePatientQuickBar.tsx:79`, скрыт фейковый `+7800` (`BookingSlotsErrorFallback.tsx`).
+> - **✅ `cc96b2a667` (`Batch13`):** `44px` тач-цели кнопок дублей (`PatientPotentialDuplicatesList.tsx`), снят дубль «Закрыть» (`DocumentAuditModalFooter.tsx`), `inputMode="decimal"` (`MaterialBomsQuantityGroup.tsx`), TS-гарды `sanitizeTelHref` (`ScheduleMobileGridMode.tsx`, `GridAppointmentPatientActions.tsx`).
+> - **✅ `da0bf17d77` (`Batch18`):** `10` WCAG AA alpha падений → `0` в `6` тёмных темах (`01-tokens.css`, `emerald`, сохранён `--primary + #fff`), `checkoutFiscalFeedback.css`/`list-redesign.css`/`cards-chips.css`. *Остаток (`Batch27` берёт первые `20`):* `sanpin` `3.37/3.76:1`, `color: var(--primary/--teal-dark)` (`40+/27` ф.), `27+` `#1e293b` fallback.
+>
+> **Предыдущий срез `2026-12-29` (`HEAD = 2da1607bd0`, Batch 10: `5a1d8228ac` + `0a0dd537e9`):**
 > - **✅ `5a1d8228ac` + `0a0dd537e9`:** `CbctMprGridMobileNav.tsx` (fade только внутри nav, сняты хвостовые точки; проверено в `tour-finance-bot-cbct-r1/summary.json`), `<DenteSelect>` шапка тура (`trainingTourModules/TrainingTourTooltipHeader.tsx` = `0` прод-вызывающих — кандидат на 2FP!).
 >
 > **Предыдущий срез `2026-12-29` (`HEAD = ccb6a03272`, Batch 8: `a04a261fe5` + `adbc3f6d1a` + `527ca08adc` + `2f50e5b1b7`):**
