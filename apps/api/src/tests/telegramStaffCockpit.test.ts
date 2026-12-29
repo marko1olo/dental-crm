@@ -467,7 +467,7 @@ describe("TelegramStaffCockpitService Suite — Staff Dispatcher & Doctor Chairs
 			assert.ok(report.chairOccupancyPercent >= 0 && report.chairOccupancyPercent <= 100);
 			assert.ok(report.confirmationRatePercent >= 0 && report.confirmationRatePercent <= 100);
 
-			assert.match(report.text, /ИТОГОВЫЙ ВЕЧЕРНИЙ ОТЧЕТ КЛИНИКИ/);
+			assert.match(report.text, /Итоговый вечерний отчёт клиники/);
 			assert.match(report.text, /Выручка за день:/);
 			assert.match(report.text, /Наличные/);
 			assert.match(report.text, /Терминал/);
@@ -752,7 +752,7 @@ describe("TelegramStaffCockpitService Suite — Staff Dispatcher & Doctor Chairs
 			});
 			assert.strictEqual(ownerFin.handled, true);
 			assert.strictEqual(ownerFin.ok, true);
-			assert.match(ownerFin.responseText, /ИТОГОВЫЙ ВЕЧЕРНИЙ ОТЧЕТ КЛИНИКИ/);
+			assert.match(ownerFin.responseText, /Итоговый вечерний отчёт клиники/);
 
 			const ownerChairs = await TelegramStaffCockpitService.handleCockpitCallback({
 				organizationId: testOrgId,
@@ -761,7 +761,7 @@ describe("TelegramStaffCockpitService Suite — Staff Dispatcher & Doctor Chairs
 			});
 			assert.strictEqual(ownerChairs.handled, true);
 			assert.strictEqual(ownerChairs.ok, true);
-			assert.match(ownerChairs.responseText, /ЗАГРУЗКА КРЕСЕЛ КЛИНИКИ/);
+			assert.match(ownerChairs.responseText, /Загрузка кресел клиники/);
 
 			const adminDenied = await TelegramStaffCockpitService.handleCockpitCallback({
 				organizationId: testOrgId,
@@ -798,7 +798,7 @@ describe("TelegramStaffCockpitService Suite — Staff Dispatcher & Doctor Chairs
 			});
 			assert.strictEqual(hallRes.handled, true);
 			assert.strictEqual(hallRes.ok, true);
-			assert.match(hallRes.responseText, /ПАЦИЕНТЫ В ХОЛЛЕ/);
+			assert.match(hallRes.responseText, /Пациенты в холле и в креслах/);
 
 			const stockRes = await TelegramStaffCockpitService.handleCockpitCallback({
 				organizationId: testOrgId,

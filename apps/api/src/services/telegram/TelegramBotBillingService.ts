@@ -501,7 +501,7 @@ export class TelegramBotBillingService {
 			if (record.monthlyUsageCount >= quota) {
 				if (record.lastWarningTriggered !== "exceeded_100") {
 					warningTriggered = "exceeded_100";
-					warningMessage = `[DENTE SAAS АЛЕРТ] Квота сообщений тарифа ${plan.nameRu} для клиники полностью исчерпана (${record.monthlyUsageCount}/${quota}). Отправка регулярных напоминаний приостановлена. Экстренные CITO оповещения работают без ограничений.`;
+					warningMessage = `Оповещение биллинга: квота сообщений тарифа ${plan.nameRu} для клиники полностью исчерпана (${record.monthlyUsageCount}/${quota}). Отправка регулярных напоминаний приостановлена. Экстренные CITO оповещения работают без ограничений.`;
 					record.lastWarningTriggered = "exceeded_100";
 					record.lastWarningTimestamp = new Date().toISOString();
 				}
@@ -511,7 +511,7 @@ export class TelegramBotBillingService {
 					record.lastWarningTriggered !== "exceeded_100"
 				) {
 					warningTriggered = "warning_80";
-					warningMessage = `[DENTE SAAS ПРЕДУПРЕЖДЕНИЕ] Использовано 80% лимита сообщений тарифа ${plan.nameRu} (${record.monthlyUsageCount}/${quota}). Рекомендуется подключение тарифа Pro Clinic.`;
+					warningMessage = `Предупреждение биллинга: использовано 80% лимита сообщений тарифа ${plan.nameRu} (${record.monthlyUsageCount}/${quota}). Рекомендуется подключение тарифа Pro Clinic.`;
 					record.lastWarningTriggered = "warning_80";
 					record.lastWarningTimestamp = new Date().toISOString();
 				}

@@ -175,4 +175,26 @@ describe("OrthopedicPassportA4Modal — Printable A4 Passport & Warranty (Mandat
 		assert.equal(html.includes("Зубной техник CAD/CAM"), false);
 		assert.equal(html.includes("LOT-2026-"), false);
 	});
+
+	it("renders empty doctorName honestly with em-dash instead of phantom 'Лечащий врач-ортопед'", () => {
+		const html = renderToString(
+			<OrthopedicPassportA4Modal
+				isOpen={true}
+				embedded={true}
+				onClose={() => {}}
+				passport={{
+					orderNumber: "ЗТЛ-101",
+					toothFdi: "11",
+					constructionName: "Коронка",
+					material: "Диоксид циркония",
+					colorVita: "A1",
+					doctorName: "",
+				}}
+			/>,
+		);
+
+		assert.equal(html.includes("Лечащий врач-ортопед"), false, "Must not fabricate phantom doctor role");
+		assert.ok(html.includes(">—</div>"), "Empty doctor card field must show em-dash");
+		assert.ok(html.includes("/ _____________________ / </div>"), "Empty doctor signature line must stay blank");
+	});
 });

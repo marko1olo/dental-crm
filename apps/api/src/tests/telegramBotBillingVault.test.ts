@@ -232,6 +232,8 @@ describe("Telegram Bot B2B SaaS Billing, Quotas & Token Vault Suite", () => {
 				organizationId: clinicA_OrgId,
 			});
 			assert.strictEqual(triggerResult.warningTriggered, "warning_80");
+			assert.match(triggerResult.warningMessage ?? "", /^Предупреждение биллинга:/);
+			assert.equal((triggerResult.warningMessage ?? "").includes("DENTE SAAS"), false);
 			assert.match(triggerResult.warningMessage ?? "", /80% лимита сообщений/);
 
 			const usage = TelegramBotBillingService.getBillingUsage(clinicA_OrgId);
@@ -249,6 +251,8 @@ describe("Telegram Bot B2B SaaS Billing, Quotas & Token Vault Suite", () => {
 				organizationId: clinicA_OrgId,
 			});
 			assert.strictEqual(triggerResult.warningTriggered, "exceeded_100");
+			assert.match(triggerResult.warningMessage ?? "", /^Оповещение биллинга:/);
+			assert.equal((triggerResult.warningMessage ?? "").includes("DENTE SAAS"), false);
 			assert.match(triggerResult.warningMessage ?? "", /полностью исчерпана/);
 
 			const usage = TelegramBotBillingService.getBillingUsage(clinicA_OrgId);

@@ -137,7 +137,7 @@ export function formatChairOccupancyReportResult(input: {
 	const formattedDate = formatDateKeyRu(input.targetDate);
 
 	const lines: string[] = [
-		`🪑 ЗАГРУЗКА КРЕСЕЛ КЛИНИКИ`,
+		`🪑 Загрузка кресел клиники`,
 		`📅 Дата: ${formattedDate}`,
 		``,
 	];
@@ -183,7 +183,7 @@ export function formatHallPatientsReportResult(input: {
 }): HallPatientsReportResult {
 	const formattedDate = formatDateKeyRu(input.targetDate);
 	const lines: string[] = [
-		`🛎️ ПАЦИЕНТЫ В ХОЛЛЕ И В КРЕСЛАХ (${formattedDate})`,
+		`🛎️ Пациенты в холле и в креслах (${formattedDate})`,
 		``,
 	];
 

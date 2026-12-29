@@ -552,7 +552,7 @@ describe("Revenue Autopilot & Telegram Cockpit 6G PG18 Suite (REV-BUG-01..12)", 
 			callbackData: "cockpit:executive_fin",
 		});
 		assert.equal(ownerAllowed.ok, true);
-		assert.match(ownerAllowed.responseText, /ИТОГОВЫЙ ВЕЧЕРНИЙ ОТЧЕТ/);
+		assert.match(ownerAllowed.responseText, /Итоговый вечерний отчёт клиники/);
 
 		// Doctor schedule uses real UUID chatLink.subjectId & 4 real buttons work without 22P02
 		const docSched = await TelegramStaffCockpitService.handleCockpitCallback({

@@ -55,10 +55,5 @@ export function extractAllergy(notes?: string | null): string | null {
 export function extractSomaticNote(notes?: string | null): string | null {
 	if (!notes) return null;
 	const cleaned = notes.replace(/ВНИМАНИЕ:\s*/i, "").trim();
-	if (!cleaned) return null;
-	if (cleaned.length <= 80) return cleaned;
-	const sliced = cleaned.slice(0, 77);
-	const lastSpace = sliced.lastIndexOf(" ");
-	const boundary = lastSpace >= 40 ? sliced.slice(0, lastSpace) : sliced;
-	return `${boundary.replace(/[,.;:]+$/, "").trim()}…`;
+	return cleaned || null;
 }

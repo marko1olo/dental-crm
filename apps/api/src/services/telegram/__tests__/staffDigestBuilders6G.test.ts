@@ -145,6 +145,8 @@ describe("staffCockpit digestBuilders 6G pure suite", () => {
 			demoShowcase: false,
 		});
 		assert.equal(honestExec.totalRevenueRub, 0);
+		assert.match(honestExec.text, /Итоговый вечерний отчёт клиники/);
+		assert.equal(honestExec.text.includes("ИТОГОВЫЙ ВЕЧЕРНИЙ ОТЧЕТ"), false);
 		assert.match(honestExec.text, /База данных временно недоступна/);
 
 		const liveExec = formatExecutiveEveningReportResult({
@@ -230,6 +232,8 @@ describe("staffCockpit digestBuilders 6G pure suite", () => {
 			dbUnavailable: false,
 		});
 		assert.equal(chairReport.occupancyPercent, 50);
+		assert.match(chairReport.text, /Загрузка кресел клиники/);
+		assert.equal(chairReport.text.includes("ЗАГРУЗКА КРЕСЕЛ КЛИНИКИ"), false);
 
 		const hallReport = formatHallPatientsReportResult({
 			targetDate: "2026-12-15",
@@ -240,5 +244,7 @@ describe("staffCockpit digestBuilders 6G pure suite", () => {
 		});
 		assert.equal(hallReport.waitingCount, 1);
 		assert.equal(hallReport.inChairCount, 0);
+		assert.match(hallReport.text, /Пациенты в холле и в креслах/);
+		assert.equal(hallReport.text.includes("ПАЦИЕНТЫ В ХОЛЛЕ"), false);
 	});
 });

@@ -66,7 +66,7 @@ test("Mobile Patients HIG — calculateAge, formatAgeRu and extractAllergy clini
 	assert.equal(extractAllergy("без аллергии на лидокаин"), null);
 	assert.equal(extractAllergy(null), null);
 
-	// Somatic note extraction (clean word-boundary, no mid-number chop like "4.5x1…")
+	// Somatic note extraction returns full note so CSS line-clamp-2 + title handle display without losing clinical text
 	assert.equal(
 		extractSomaticNote("Гипертоническая болезнь II ст."),
 		"Гипертоническая болезнь II ст.",
@@ -75,8 +75,13 @@ test("Mobile Patients HIG — calculateAge, formatAgeRu and extractAllergy clini
 		extractSomaticNote("Хирургический приём: титановый имплантат 4.5×10 мм в области 4.6."),
 		"Хирургический приём: титановый имплантат 4.5×10 мм в области 4.6.",
 	);
-	const longNote = extractSomaticNote("Очень длинное клиническое примечание пациента о хроническом состоянии с несколькими важными деталями наблюдения у врача");
-	assert.ok(longNote && longNote.endsWith("…") && longNote.length <= 80);
+	assert.equal(extractSomaticNote("ВНИМАНИЕ:   Сахарный диабет 2 типа"), "Сахарный диабет 2 типа");
+	assert.equal(extractSomaticNote("   "), null);
+	const rawLongNote =
+		"Очень длинное клиническое примечание пациента о хроническом состоянии с несколькими важными деталями наблюдения у врача";
+	const longNote = extractSomaticNote(rawLongNote);
+	assert.equal(longNote, rawLongNote);
+	assert.equal(longNote?.includes("…"), false);
 });
 
 test("Mobile Patients HIG — MobilePatientsGroupedList renders Apple Health Grouped Inset Card structure", () => {
@@ -246,6 +251,43 @@ test("Mobile Patients HIG — handles empty query result, missing phone, and som
 	assert.ok(emptyMarkup.includes("mobile-patients-search-input"), "Search bar remains rendered when list is empty");
 	assert.ok(emptyMarkup.includes("mobile-patients-fab"), "Primary add-patient FAB remains reachable");
 	assert.ok(!emptyMarkup.includes("mobile-patient-allergy-chip"), "Zero allergy noise when list is empty");
+
+	// Full long somatic note stays in DOM + title attribute for visual line-clamp-2 without JS truncation
+	const fullLongClinicalNote =
+		"Гипертоническая болезнь II ст., принимает бисопролол 5 мг утром, контроль давления перед анестезией";
+	const longNoteMarkup = renderToStaticMarkup(
+		React.createElement(MobilePatientsGroupedList, {
+			patients: [
+				{
+					id: "pat-long",
+					organizationId: "org-1",
+					status: "active",
+					fullName: "Волкова Елена Ивановна",
+					phone: "+79160001122",
+					birthDate: "1968-02-10",
+					gender: "female",
+					administrativeProfile: null,
+					email: null,
+					notes: fullLongClinicalNote,
+					balanceRub: 0,
+					balanceKopecks: 0,
+					createdAt: new Date().toISOString(),
+					updatedAt: new Date().toISOString(),
+				},
+			],
+			selectedPatientId: null,
+			onSelectPatient: () => {},
+			onCreatePatient: () => {},
+			onOpenTactileSearch: () => {},
+			query: "",
+			onQueryChange: () => {},
+			onClearQuery: () => {},
+			money: (amt: number) => `${amt} ₽`,
+		}),
+	);
+	assert.ok(longNoteMarkup.includes(`title="${fullLongClinicalNote}"`));
+	assert.ok(longNoteMarkup.includes(`>${fullLongClinicalNote}</div>`));
+	assert.equal(longNoteMarkup.includes("…"), false);
 });
 
 test("Mobile Patients HIG — MobilePatientToothQuadrantSelector supports adult/primary segmented switcher without FDI jargon or competing Primary CTA", () => {

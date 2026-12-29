@@ -324,11 +324,14 @@
 }
 
 .mobile-patient-notes-snippet {
-	display: block;
+	display: -webkit-box;
+	-webkit-box-orient: vertical;
+	-webkit-line-clamp: 2;
+	line-clamp: 2;
 	font-size: 12px;
 	color: var(--muted);
 	opacity: 0.9;
-	overflow: visible;
+	overflow: hidden;
 	white-space: normal;
 	overflow-wrap: anywhere;
 	word-break: break-word;

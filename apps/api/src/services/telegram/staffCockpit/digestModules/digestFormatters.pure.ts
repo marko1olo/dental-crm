@@ -228,7 +228,7 @@ export function formatExecutiveEveningReportResult(input: {
 	};
 
 	const lines: string[] = [
-		`📊 ИТОГОВЫЙ ВЕЧЕРНИЙ ОТЧЕТ КЛИНИКИ`,
+		`📊 Итоговый вечерний отчёт клиники`,
 		`📅 Дата: ${formattedDate}`,
 		``,
 	];
