@@ -31,7 +31,7 @@ function formatDoctorSignatureInitials(fullName: string): string {
 
 export const ReportDoctorSignatureStamp: React.FC<ReportDoctorSignatureStampProps> = ({
 	doctorName,
-	doctorRole = "Врач-стоматолог терапевт / рентгенолог",
+	doctorRole = "",
 	clinicName,
 	clinicLicense,
 	showHandwrittenPreview = true,
@@ -53,13 +53,14 @@ export const ReportDoctorSignatureStamp: React.FC<ReportDoctorSignatureStampProp
 		storeProfile?.medicalLicenseNumber?.trim() ||
 		"";
 	const resolvedDoctorName = doctorName.trim();
+	const resolvedDoctorRole = doctorRole.trim();
 	const shortSignature = formatDoctorSignatureInitials(resolvedDoctorName);
 
 	return (
 		<footer className="radiology-signature-row">
 			<div className="radiology-signature-doctor">
 				{resolvedDoctorName ? <div className="radiology-signature-doc-name">Врач: {resolvedDoctorName}</div> : null}
-				<div className="radiology-signature-doc-role">{doctorRole}</div>
+				{resolvedDoctorRole ? <div className="radiology-signature-doc-role">{resolvedDoctorRole}</div> : null}
 				{isElectronicSigned && (
 					<div
 						className="radiology-electronic-stamp"
@@ -79,8 +80,8 @@ export const ReportDoctorSignatureStamp: React.FC<ReportDoctorSignatureStampProp
 						<ShieldCheck size={14} />
 						<span>
 							Документ подписан ЭЦП врача
-							{electronicCertThumbprint ? ` (${electronicCertThumbprint})` : ""}
-							{electronicSignedAt ? ` • ${electronicSignedAt}` : ""}
+							{electronicCertThumbprint?.trim() ? ` (${electronicCertThumbprint.trim()})` : ""}
+							{electronicSignedAt?.trim() ? ` • ${electronicSignedAt.trim()}` : ""}
 						</span>
 					</div>
 				)}

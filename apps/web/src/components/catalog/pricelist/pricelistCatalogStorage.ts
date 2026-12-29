@@ -12,6 +12,7 @@ import {
 	denteClinicalMutationHeaders,
 	denteClinicalReadHeaders,
 } from "../../../lib/denteRequestHeaders";
+import { buildOrgScopedStorageKey } from "../../../lib/orgScope";
 import { clientLogger } from "../../../services/logging/clientLogger";
 import { readOptionalStringProp } from "../../../utils/typeGuards";
 import {
@@ -23,6 +24,10 @@ import {
 import { CANONICAL_PRICELIST_PRESETS } from "./pricelistCatalogPresets";
 
 const LOCAL_STORAGE_KEY = "dente_canonical_pricelist_v3";
+
+export function resolvePricelistStorageKey(organizationId?: string | null): string {
+	return buildOrgScopedStorageKey(LOCAL_STORAGE_KEY, organizationId);
+}
 
 function isPricelistStudioItem(value: unknown): value is PricelistStudioItem {
 	return (
@@ -40,10 +45,12 @@ function isPricelistStudioItem(value: unknown): value is PricelistStudioItem {
 /**
  * Загрузка сохраненного прейскуранта или возврат базового пресета
  */
-export function loadCanonicalPricelist(): readonly PricelistStudioItem[] {
+export function loadCanonicalPricelist(
+	organizationId?: string | null,
+): readonly PricelistStudioItem[] {
 	if (typeof window === "undefined") return CANONICAL_PRICELIST_PRESETS;
 	try {
-		const raw = window.localStorage.getItem(LOCAL_STORAGE_KEY);
+		const raw = window.localStorage.getItem(resolvePricelistStorageKey(organizationId));
 		if (!raw) return CANONICAL_PRICELIST_PRESETS;
 		const parsed: unknown = JSON.parse(raw);
 		if (Array.isArray(parsed) && parsed.length > 0) {
@@ -63,10 +70,16 @@ export function loadCanonicalPricelist(): readonly PricelistStudioItem[] {
 /**
  * Сохранение прейскуранта в постоянную память браузера
  */
-export function saveCanonicalPricelist(items: readonly PricelistStudioItem[]): void {
+export function saveCanonicalPricelist(
+	items: readonly PricelistStudioItem[],
+	organizationId?: string | null,
+): void {
 	if (typeof window === "undefined") return;
 	try {
-		window.localStorage.setItem(LOCAL_STORAGE_KEY, JSON.stringify(items));
+		window.localStorage.setItem(
+			resolvePricelistStorageKey(organizationId),
+			JSON.stringify(items),
+		);
 	} catch (e) {
 		clientLogger.warn("Failed to persist pricelist to storage", e, {
 			module: "pricelistCatalogStorage",

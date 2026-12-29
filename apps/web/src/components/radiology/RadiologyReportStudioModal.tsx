@@ -44,7 +44,7 @@ export const RadiologyReportStudioModal: React.FC<RadiologyReportStudioModalProp
 	patientAge,
 	patientGender,
 	doctorName = "",
-	clinicName = "Стоматологическая клиника",
+	clinicName = "",
 	clinicPhone = "",
 	clinicAddress = "",
 	clinicWebsite = "",

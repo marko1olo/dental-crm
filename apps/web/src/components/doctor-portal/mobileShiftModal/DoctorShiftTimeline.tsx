@@ -23,6 +23,7 @@ import {
 	type DenteSegmentedOption,
 } from "../../ui";
 import { useIsMobile } from "../../../hooks/useIsMobile";
+import { formatTime } from "../../../utils/dateTimeUtils";
 import type { DoctorShiftTab, DoctorShiftTimelineProps } from "./types";
 
 const EMBEDDED_UUID_RE = /[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}/i;
@@ -47,6 +48,7 @@ export const DoctorShiftTimeline: React.FC<DoctorShiftTimelineProps> = ({
 	setExpandedAptId,
 	earnings,
 	unsignedAppointmentIds,
+	clinicTimezone,
 	isSoloDoctor = false,
 	loadError = null,
 	onRetryLoad,
@@ -201,10 +203,8 @@ export const DoctorShiftTimeline: React.FC<DoctorShiftTimelineProps> = ({
 								: apt.emrCard043uStatus === "draft"
 									? "Черновик карты"
 									: "Карта ожидает подписи";
-						const startTimeStr =
-							apt.startsAtIso.split("T")[1]?.slice(0, 5) || "09:00";
-						const endTimeStr =
-							apt.endsAtIso.split("T")[1]?.slice(0, 5) || "10:00";
+						const startTimeStr = formatTime(apt.startsAtIso, clinicTimezone);
+						const endTimeStr = formatTime(apt.endsAtIso, clinicTimezone);
 						const safeCardNumber = formatSafeCardNumber(apt.cardNumber);
 
 						const aptRevenueKop = apt.services.reduce(

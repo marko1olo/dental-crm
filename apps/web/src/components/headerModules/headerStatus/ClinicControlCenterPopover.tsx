@@ -46,7 +46,7 @@ export function ClinicControlCenterPopover({
 		<section
 			ref={popoverRef}
 			data-testid="clinic-control-center-popover"
-			className={isMobile ? "dnt-cc-mobile-sheet fixed bottom-0 left-0 right-0 z-[50] rounded-t-[24px] bg-[var(--paper-strong,var(--paper,#ffffff))] max-h-[85vh] overflow-y-auto p-4 border-t border-[var(--line)] shadow-2xl overflow-x-clip" : desktopPositionClass}
+			className={isMobile ? "dnt-cc-mobile-sheet fixed bottom-[calc(4.75rem+env(safe-area-inset-bottom))] left-0 right-0 z-[70] rounded-t-[24px] bg-[var(--paper-strong,var(--paper,#ffffff))] max-h-[calc(85dvh-4.75rem)] overflow-y-auto px-4 pt-4 pb-4 border-t border-[var(--line)] shadow-2xl overflow-x-clip" : desktopPositionClass}
 			aria-label={t("nav.ccAria")}
 		>
 			{isMobile && (
@@ -97,7 +97,7 @@ export function ClinicControlCenterPopover({
 				{isMobile && (
 					<div
 						data-fullscreen-backdrop="true"
-						className="fixed inset-0 bg-black/40 backdrop-blur-xs z-[40] transition-opacity"
+						className="fixed inset-0 bg-black/40 backdrop-blur-xs z-[60] transition-opacity"
 						onClick={onClose}
 						aria-hidden="true"
 					/>

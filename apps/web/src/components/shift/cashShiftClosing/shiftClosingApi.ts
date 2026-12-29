@@ -17,6 +17,7 @@ import {
 import {
 	denteClinicalMutationHeaders,
 } from "../../../lib/denteRequestHeaders";
+import { resolveActiveOfflineOrgScope } from "../../../lib/orgScope";
 import { searchPatientsList } from "../../../services/patientsApi";
 import {
 	closeCashboxShiftRequest,
@@ -117,10 +118,41 @@ const crptValidationResponseSchema = z.object({
 
 const SAGAS_STORAGE_KEY = "dente_shift_payment_sagas_v1";
 
-export function loadStoredPaymentSagas(): PaymentExecutionSagaDto[] {
+export interface PaymentSagasStorageScope {
+	readonly organizationId?: string | null | undefined;
+	readonly userId?: string | null | undefined;
+}
+
+function readActiveStaffUserId(): string {
+	if (typeof window === "undefined" || !window.localStorage) return "anon";
+	for (const key of ["dente_cached_active_staff_user", "dental-crm:active-user:v1"]) {
+		try {
+			const raw = window.localStorage.getItem(key);
+			if (!raw) continue;
+			const parsed: unknown = JSON.parse(raw);
+			if (isPlainRecord(parsed) && typeof parsed.id === "string" && parsed.id.trim().length > 0) {
+				return parsed.id.trim();
+			}
+		} catch (err: unknown) {
+			clientLogger.warn("[shiftClosingApi] Failed to read active staff user id", err, {
+				module: "Shift",
+			});
+		}
+	}
+	return "anon";
+}
+
+export function resolvePaymentSagasStorageKey(scope?: PaymentSagasStorageScope): string {
+	const orgScope = resolveActiveOfflineOrgScope(scope?.organizationId);
+	const explicitUserId = typeof scope?.userId === "string" ? scope.userId.trim() : "";
+	const userScope = explicitUserId || readActiveStaffUserId();
+	return `${SAGAS_STORAGE_KEY}:${orgScope}:${userScope}`;
+}
+
+export function loadStoredPaymentSagas(scope?: PaymentSagasStorageScope): PaymentExecutionSagaDto[] {
 	if (typeof window === "undefined") return [];
 	try {
-		const rawText = window.localStorage.getItem(SAGAS_STORAGE_KEY);
+		const rawText = window.localStorage.getItem(resolvePaymentSagasStorageKey(scope));
 		if (!rawText) return [];
 		const parsedJson: unknown = JSON.parse(rawText);
 		const arrSchema = z.array(paymentExecutionSagaDtoSchema);
@@ -134,10 +166,16 @@ export function loadStoredPaymentSagas(): PaymentExecutionSagaDto[] {
 	}
 }
 
-export function saveStoredPaymentSagas(sagas: readonly PaymentExecutionSagaDto[]): void {
+export function saveStoredPaymentSagas(
+	sagas: readonly PaymentExecutionSagaDto[],
+	scope?: PaymentSagasStorageScope,
+): void {
 	if (typeof window === "undefined") return;
 	try {
-		window.localStorage.setItem(SAGAS_STORAGE_KEY, JSON.stringify(sagas.slice(0, 20)));
+		window.localStorage.setItem(
+			resolvePaymentSagasStorageKey(scope),
+			JSON.stringify(sagas.slice(0, 20)),
+		);
 	} catch (err: unknown) {
 		clientLogger.warn("[shiftClosingApi] Failed to persist payment sagas", err, {
 			module: "Shift",

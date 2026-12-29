@@ -256,10 +256,17 @@ export function timeZoneDateParts(
 	}
 }
 
-export function currentLocalDateTimeInputValue(): string {
-	const now = new Date();
-	const offsetMs = now.getTimezoneOffset() * 60_000;
-	return new Date(now.getTime() - offsetMs).toISOString().slice(0, 16);
+export function currentLocalDateTimeInputValue(
+	timeZone?: string | null,
+): string {
+	const nowIso = new Date().toISOString();
+	const candidateTz = timeZone?.trim();
+	const effectiveTz =
+		candidateTz && isValidIanaTimeZone(candidateTz)
+			? candidateTz
+			: DEFAULT_CLINIC_TIMEZONE;
+	const zoned = timeZoneDateParts(nowIso, effectiveTz);
+	return zoned ?? nowIso.slice(0, 16);
 }
 
 export function toDateTimeLocalValue(
@@ -268,14 +275,15 @@ export function toDateTimeLocalValue(
 ): string {
 	if (!value || typeof value !== "string") return "";
 	if (/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}$/.test(value)) return value;
-	const zoned = timeZoneDateParts(value, timeZone);
-	if (zoned) return zoned;
 	const parsed = new Date(value);
 	if (Number.isNaN(parsed.getTime())) return value.slice(0, 16);
-	const local = new Date(
-		parsed.getTime() - parsed.getTimezoneOffset() * 60_000,
-	);
-	return local.toISOString().slice(0, 16);
+	const candidateTz = timeZone?.trim();
+	const effectiveTz =
+		candidateTz && isValidIanaTimeZone(candidateTz)
+			? candidateTz
+			: DEFAULT_CLINIC_TIMEZONE;
+	const zoned = timeZoneDateParts(value, effectiveTz);
+	return zoned ?? parsed.toISOString().slice(0, 16);
 }
 
 export function fromDateTimeLocalValue(

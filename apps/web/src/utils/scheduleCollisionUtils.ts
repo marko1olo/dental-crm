@@ -6,6 +6,7 @@ import {
 	getClinicWallClockParts,
 	isValidIanaTimeZone,
 } from "@dental/shared/time/clinicTime";
+import { formatTime } from "./dateTimeUtils";
 
 function shiftIsoCalendarDay(dateYmd: string, days: number): string {
 	const [yearStr, monthStr, dayStr] = dateYmd.split("-");
@@ -112,12 +113,12 @@ export function findNearestAvailableSlot(
 	}
 
 	const durationMs = draftEnd - draftStart;
-	const format = options.formatTimeFn ?? ((iso: string) => iso.slice(11, 16));
 	const candidateTz = options.clinicTimezone?.trim();
 	const resolvedTz =
 		candidateTz && isValidIanaTimeZone(candidateTz)
 			? candidateTz
 			: DEFAULT_CLINIC_TIMEZONE;
+	const format = options.formatTimeFn ?? ((iso: string) => formatTime(iso, resolvedTz));
 
 	const activeAppointments = (appointments ?? []).filter((a) => {
 		if (options.excludeAppointmentId && a.id === options.excludeAppointmentId)
@@ -304,7 +305,12 @@ export function checkAppointmentResourceCollision(
 		};
 	}
 
-	const format = options.formatTimeFn ?? ((iso: string) => iso.slice(11, 16));
+	const candidateTz = options.clinicTimezone?.trim();
+	const resolvedTz =
+		candidateTz && isValidIanaTimeZone(candidateTz)
+			? candidateTz
+			: DEFAULT_CLINIC_TIMEZONE;
+	const format = options.formatTimeFn ?? ((iso: string) => formatTime(iso, resolvedTz));
 
 	// 1. Check if chair is marked inactive in clinic settings (active: false)
 	if (draft.chairId && options.chairs?.length) {

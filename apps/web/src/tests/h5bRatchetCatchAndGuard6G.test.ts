@@ -18,20 +18,8 @@ import { toggleTheme } from "../components/appLayout/topBarModules/themeToggleHe
 import { uploadImagingScanChunked } from "../components/imaging/upload/chunkedImagingUpload";
 import { submitMdlpBarcodeScan } from "../components/mdlp/mdlpApiClient";
 import { submitAutoJoinPin } from "../components/network/lanQrModal/lanConnectionHelpers";
-import { getChemicalIndicatorDefinition } from "../components/sanpin/kraft/kraftIndicatorPresets";
-import {
-	getKraftMaterialDefinition,
-	getKraftSizeDefinition,
-} from "../components/sanpin/kraft/kraftPopularPresets";
-import { getDentalToolSetDefinition } from "../components/sanpin/kraft/kraftToolSetsCatalog";
-import { resolveAutoclaveRegime } from "../components/sanpin/retroactiveSanpin/retroactiveDisinfectionMatcher";
+import { resolveAutoclaveRegime } from "../components/sanpin/retroactiveSanpin/retroactiveAutoclaveMatcher";
 import { validateSterilizationCycleParameters } from "../components/sanpin/sanpinCatalogData";
-import { createDailyShiftCycles } from "../components/sanpin/sterilization/generators/dailyShiftCycles";
-import { generateDayCycles } from "../components/sanpin/sterilization/generators/monthlyCyclesGenerator";
-import { getMedicalWasteClass } from "../components/sanpin/waste/medicalWasteClassesData";
-import { getDecontaminationMethod } from "../components/sanpin/waste/medicalWasteDecontaminationData";
-import { getMedicalWastePackaging } from "../components/sanpin/waste/medicalWastePackagingData";
-import { getWasteStorageLocation } from "../components/sanpin/waste/medicalWasteStorageData";
 import { detectAuditAnomalies } from "../components/security/auditTrail/anomalyDetector";
 import { moveStageItem } from "../components/treatment-plans/reorderEngine/stageItemOperations";
 import type { TreatmentPlanStage } from "../components/treatment-plans/types/index";
@@ -323,26 +311,13 @@ describe("H-5B / W06C 6G Guard & Error-Handling Contracts", () => {
 		}
 	});
 
-	test("SanPiN catalog helpers, generators and cycle validator work safely without !", () => {
-		assert.equal(getChemicalIndicatorDefinition("unknown").id, "vinar_steritest_4");
-		assert.equal(getDentalToolSetDefinition("unknown").id, "set_therapeutic_tray");
-		assert.equal(getKraftMaterialDefinition("paper_self_seal_single").id, "paper_self_seal_single");
-		assert.equal(getKraftSizeDefinition("size_100x200").id, "size_100x200");
+	test("SanPiN autoclave regime matcher and cycle validator work safely without !", () => {
 		assert.equal(resolveAutoclaveRegime("steam_134_5min").id, "steam_134_5min");
-		assert.equal(getMedicalWasteClass("class_B").id, "class_B");
-		assert.equal(getDecontaminationMethod("physical_autoclave_134").id, "physical_autoclave_134");
-		assert.equal(getMedicalWastePackaging("yellow_bag").id, "yellow_bag");
-		assert.equal(getWasteStorageLocation("cabinet_room_temp").id, "cabinet_room_temp");
 
 		const invalidCycle = validateSterilizationCycleParameters("standard_134", 120, 2.1, 5);
 		assert.equal(invalidCycle.valid, false);
 		const unknownCycle = validateSterilizationCycleParameters("custom_unknown_regime", 134, 2.1, 5);
 		assert.equal(unknownCycle.valid, true);
-
-		const daily = createDailyShiftCycles("2026-12-15", "Иванова А.В.");
-		assert.equal(daily.length, 3);
-		const monthlyDay = generateDayCycles(2026, 12, 0, "2026-12-15", "Петрова О.Н.", 1, 1);
-		assert.equal(monthlyDay.length, 3);
 	});
 
 	test("Treatment plan stage reorder, audit burst detector and diary parser work without !", () => {

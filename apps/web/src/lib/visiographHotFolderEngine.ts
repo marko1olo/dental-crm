@@ -24,6 +24,7 @@ import { VisiographPacsWatcherService } from "../services/hardware/visiographPac
 import { isDemoPatientId } from "./demoMode";
 import { logger } from "../utils/logger";
 import { onClinicEvent } from "./clinicEventBus";
+import type { SensorBrandId } from "../components/radiology/sensorGateway/types";
 import type {
 	VisiographDetectedScan,
 	HotFolderWatcherConfig,
@@ -119,7 +120,7 @@ export class VisiographHotFolderEngine {
 			pollIntervalMs: config?.pollIntervalMs ?? 2500,
 			debounceWindowMs: config?.debounceWindowMs ?? 350,
 			allowedExtensions: config?.allowedExtensions ?? DEFAULT_HOT_FOLDER_EXTENSIONS,
-			defaultBrand: config?.defaultBrand ?? "vatech",
+			defaultBrand: config?.defaultBrand ?? "generic",
 		};
 
 		this.unsubSimulatedEvent = onClinicEvent("radiology:hotfolder-scan-simulated", (detail) => {
@@ -155,6 +156,10 @@ export class VisiographHotFolderEngine {
 
 	public getCurrentScan(): VisiographDetectedScan | null {
 		return this.currentActiveScan;
+	}
+
+	public getDefaultBrand(): SensorBrandId {
+		return this.config.defaultBrand;
 	}
 
 	public getQueue(): readonly VisiographDetectedScan[] {

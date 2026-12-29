@@ -82,6 +82,44 @@ describe("Radiology Report Studio Decomposition Invariants", () => {
 		}
 		assert.ok(openHtml.includes('aria-label="Раскладка отчета"'));
 		assert.ok(openHtml.includes("Петров Сергей Иванович"));
+		assert.equal(openHtml.includes("Стоматологическая клиника"), false);
+		assert.equal(openHtml.includes("Врач-стоматолог терапевт"), false);
+		assert.equal(openHtml.includes("radiology-signature-doc-role"), false);
+
+		const withExplicitClinic = renderToStaticMarkup(
+			React.createElement(RadiologyReportStudioModal, {
+				isOpen: true,
+				onClose: () => {},
+				clinicName: "ООО «Дент»",
+			}),
+		);
+		assert.ok(withExplicitClinic.includes("ООО «Дент»"));
+	});
+
+	it("omits empty/whitespace doctorRole and renders provided doctorRole in ReportDoctorSignatureStamp", () => {
+		const emptyRoleHtml = renderToStaticMarkup(
+			React.createElement(ReportDoctorSignatureStamp, {
+				doctorName: "Иванов И. И.",
+			}),
+		);
+		assert.equal(emptyRoleHtml.includes("Врач-стоматолог терапевт"), false);
+		assert.equal(emptyRoleHtml.includes("radiology-signature-doc-role"), false);
+
+		const blankRoleHtml = renderToStaticMarkup(
+			React.createElement(ReportDoctorSignatureStamp, {
+				doctorName: "Иванов И. И.",
+				doctorRole: "   ",
+			}),
+		);
+		assert.equal(blankRoleHtml.includes("radiology-signature-doc-role"), false);
+
+		const explicitRoleHtml = renderToStaticMarkup(
+			React.createElement(ReportDoctorSignatureStamp, {
+				doctorName: "Иванов И. И.",
+				doctorRole: "Врач-рентгенолог",
+			}),
+		);
+		assert.ok(explicitRoleHtml.includes('class="radiology-signature-doc-role">Врач-рентгенолог</div>'));
 	});
 
 	it("renders ReportPrintSettingsModal with page size, orientation, and header/footer controls", () => {

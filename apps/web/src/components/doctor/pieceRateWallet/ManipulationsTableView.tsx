@@ -12,6 +12,7 @@ import {
 	DenteVirtualTable,
 	type DenteVirtualColumn,
 } from "../../ui";
+import { formatTime } from "../../../utils/dateTimeUtils";
 import type {
 	DoctorEarningsAppointmentItem,
 	DoctorEarningsServiceItem,
@@ -19,6 +20,7 @@ import type {
 
 export interface ManipulationsTableViewProps {
 	readonly appointments: readonly DoctorEarningsAppointmentItem[];
+	readonly clinicTimezone?: string | undefined;
 	readonly isSoloDoctor?: boolean | undefined;
 }
 
@@ -30,6 +32,7 @@ interface ManipulationFlatRow {
 
 export const ManipulationsTableView: React.FC<ManipulationsTableViewProps> = ({
 	appointments,
+	clinicTimezone,
 	isSoloDoctor = false,
 }) => {
 	const flatRows = useMemo<readonly ManipulationFlatRow[]>(
@@ -56,8 +59,7 @@ export const ManipulationsTableView: React.FC<ManipulationsTableViewProps> = ({
 								{apt.patientFullName}
 							</div>
 							<div className="text-xs text-[var(--ink-muted)]">
-								{apt.cardNumber} ·{" "}
-								{apt.startsAtIso.split("T")[1]?.slice(0, 5) || "09:00"}
+								{apt.cardNumber} · {formatTime(apt.startsAtIso, clinicTimezone)}
 							</div>
 						</div>
 					),
@@ -160,7 +162,7 @@ export const ManipulationsTableView: React.FC<ManipulationsTableViewProps> = ({
 
 			return cols;
 		},
-		[isSoloDoctor],
+		[clinicTimezone, isSoloDoctor],
 	);
 
 	return (
@@ -193,8 +195,7 @@ export const ManipulationsTableView: React.FC<ManipulationsTableViewProps> = ({
 										{apt.patientFullName}
 									</div>
 									<div className="text-xs text-[var(--ink-muted)]">
-										{apt.cardNumber} ·{" "}
-										{apt.startsAtIso.split("T")[1]?.slice(0, 5) || "09:00"}
+										{apt.cardNumber} · {formatTime(apt.startsAtIso, clinicTimezone)}
 									</div>
 								</div>
 								<DenteBadge

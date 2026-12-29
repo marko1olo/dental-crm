@@ -76,6 +76,16 @@ describe("Visiograph Hot Folder Subsystem Suite", () => {
 	});
 
 	describe("File Size Formatter", () => {
+		it("defaults to brand-neutral generic sensor brand unless explicitly configured", () => {
+			assert.equal(engine.getDefaultBrand(), "generic");
+			const custom = new VisiographHotFolderEngine({ defaultBrand: "carestream" });
+			try {
+				assert.equal(custom.getDefaultBrand(), "carestream");
+			} finally {
+				custom.destroy();
+			}
+		});
+
 		it("formats 0 or negative bytes as 0 Б", () => {
 			assert.equal(formatScanFileSize(0), "0 Б");
 			assert.equal(formatScanFileSize(-100), "0 Б");

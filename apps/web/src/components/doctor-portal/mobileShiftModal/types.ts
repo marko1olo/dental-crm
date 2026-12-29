@@ -101,6 +101,7 @@ export interface DoctorShiftTimelineProps {
 	readonly setExpandedAptId: (id: string | null | ((prev: string | null) => string | null)) => void;
 	readonly earnings: DoctorShiftEarnings;
 	readonly unsignedAppointmentIds: readonly string[];
+	readonly clinicTimezone?: string | undefined;
 	readonly isSoloDoctor?: boolean | undefined;
 	readonly loadError?: string | null | undefined;
 	readonly onRetryLoad?: (() => void) | undefined;
