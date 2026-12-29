@@ -1,5 +1,6 @@
 import React from "react";
 import { Zap, MessageSquare, ShieldCheck, SlidersHorizontal } from "lucide-react";
+import type { EffectiveClinicMaterialStack } from "@dental/shared/settings";
 import type { SurgicalServiceItem } from "../../surgery/surgeryCatalogData";
 import { MobileBottomSheet } from "../../mobile/MobileBottomSheet";
 import { triggerHaptic } from "../../../native/mobileBridge";
@@ -14,6 +15,7 @@ export interface VisitSurgeryExtractionBarProps {
 	readonly doctorName?: string | undefined;
 	readonly onApplyProtocolText: (text: string) => void;
 	readonly onAddToInvoice?: ((services: readonly SurgicalServiceItem[]) => void) | undefined;
+	readonly materialStack?: EffectiveClinicMaterialStack | undefined;
 }
 
 export const VisitSurgeryExtractionBar: React.FC<VisitSurgeryExtractionBarProps> = ({
@@ -22,9 +24,10 @@ export const VisitSurgeryExtractionBar: React.FC<VisitSurgeryExtractionBarProps>
 	doctorName = "",
 	onApplyProtocolText,
 	onAddToInvoice,
+	materialStack,
 }) => {
 	const state = useExtractionBarState({
-		effectiveTooth, patientName, doctorName, onApplyProtocolText, onAddToInvoice,
+		effectiveTooth, patientName, doctorName, onApplyProtocolText, onAddToInvoice, materialStack,
 	});
 
 	const renderControls = () => (
@@ -37,6 +40,7 @@ export const VisitSurgeryExtractionBar: React.FC<VisitSurgeryExtractionBarProps>
 			<ExtractionHemostasisSelector
 				selectedHemostasis={state.selectedHemostasis}
 				sutureMaterial={state.sutureMaterial}
+				clinicDefaultSuture={state.clinicSuture || undefined}
 				onToggleHemostasis={state.toggleHemostasis}
 				onSelectSutureMaterial={state.handleSelectSuture}
 			/>

@@ -4,7 +4,7 @@
  */
 
 import React from "react";
-import { Printer } from "lucide-react";
+import { Check, Printer } from "lucide-react";
 import { DenteButton } from "../../ui/DenteButton";
 import type { SurgeryScenarioConfig } from "../surgeryCatalogData";
 
@@ -79,11 +79,11 @@ export const SurgeryHubFooter: React.FC<SurgeryHubFooterProps> = ({
 					variant="primary"
 					size="md"
 					onClick={onSave}
+					leftIcon={<Check className="w-4 h-4 shrink-0" aria-hidden="true" />}
 					className="surgery-primary-cta"
 					data-testid="btn-save-chairside-surgery"
 				>
-					<span className="hidden sm:inline">✓ Зафиксировать операцию и внести в карту приёма</span>
-					<span className="sm:hidden">✓ Зафиксировать операцию</span>
+					Зафиксировать операцию
 				</DenteButton>
 			</div>
 		</footer>

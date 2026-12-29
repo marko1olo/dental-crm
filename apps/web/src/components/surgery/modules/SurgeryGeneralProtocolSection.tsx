@@ -197,7 +197,7 @@ export const SurgeryGeneralProtocolSection: React.FC<SurgeryGeneralProtocolSecti
 								? `${selectedBrand}${diameterMm > 0 && lengthMm > 0 ? ` Ø${diameterMm}×${lengthMm}` : ""}`
 								: "Система не выбрана"}
 						</span>
-						<span className="text-[11px] font-mono text-[var(--muted)] truncate">
+						<span className={`text-[11px] text-[var(--muted)] truncate ${catalogArticle ? "font-mono" : "font-sans"}`}>
 							{catalogArticle || "Выберите из списка ниже"}
 						</span>
 					</div>
@@ -209,7 +209,7 @@ export const SurgeryGeneralProtocolSection: React.FC<SurgeryGeneralProtocolSecti
 								: "Не заданы"}
 						</span>
 						<span className="text-[11px] text-[var(--primary)]">
-							{isqValue === 0 ? "Укажите параметры ниже" : isqValue >= 70 ? "зеленая зона" : isqValue >= 60 ? "допустимая зона" : "низкая стабильность"}
+							{isqValue === 0 ? "Укажите параметры ниже" : isqValue >= 70 ? "хорошая стабильность" : isqValue >= 60 ? "допустимая зона" : "низкая стабильность"}
 						</span>
 					</div>
 					<div className="p-2.5 rounded-xl bg-[var(--paper)] border border-[var(--line)] flex flex-col gap-0.5">

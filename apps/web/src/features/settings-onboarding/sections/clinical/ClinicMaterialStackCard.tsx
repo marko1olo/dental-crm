@@ -1,5 +1,4 @@
 import React, { useCallback, useEffect, useRef, useState } from "react";
-import { useQueryClient } from "@tanstack/react-query";
 import { Layers, RotateCcw, Save } from "lucide-react";
 import {
 	CLINIC_MATERIAL_STACK_SETTING_KEY,
@@ -21,6 +20,7 @@ import {
 import {
 	clinicQueryKeys,
 	resolveActiveClinicQueryOrgId,
+	useSafeClinicQueryClient,
 } from "../../../../lib/query/index.js";
 import { readDenteStaffToken } from "../../../../lib/safeLocalStorage";
 import { clientLogger } from "../../../../services/logging/clientLogger";
@@ -92,7 +92,7 @@ export const ClinicMaterialStackCard: React.FC<ClinicMaterialStackCardProps> = (
 	initialEffectiveScope,
 	skipInitialFetch = false,
 }) => {
-	const queryClient = useQueryClient();
+	const queryClient = useSafeClinicQueryClient();
 	const orgId = resolveActiveClinicQueryOrgId(organizationId);
 	const effectiveScopeType: "org" | "branch" =
 		scopeType === "branch" && branchId ? "branch" : "org";

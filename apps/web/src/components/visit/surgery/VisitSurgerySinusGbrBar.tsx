@@ -1,5 +1,6 @@
 import React from "react";
 import { Zap, Layers, SlidersHorizontal } from "lucide-react";
+import type { EffectiveClinicMaterialStack } from "@dental/shared/settings";
 import type { SurgicalServiceItem } from "../../surgery/surgeryCatalogData";
 import { MobileBottomSheet } from "../../mobile/MobileBottomSheet";
 import { triggerHaptic } from "../../../native/mobileBridge";
@@ -13,6 +14,7 @@ export interface VisitSurgerySinusGbrBarProps {
 	readonly isClosedSinus?: boolean | undefined;
 	readonly onApplyProtocolText: (text: string) => void;
 	readonly onAddToInvoice?: ((services: readonly SurgicalServiceItem[]) => void) | undefined;
+	readonly materialStack?: EffectiveClinicMaterialStack | undefined;
 }
 
 export const VisitSurgerySinusGbrBar: React.FC<VisitSurgerySinusGbrBarProps> = ({
@@ -20,23 +22,27 @@ export const VisitSurgerySinusGbrBar: React.FC<VisitSurgerySinusGbrBarProps> = (
 	isClosedSinus = false,
 	onApplyProtocolText,
 	onAddToInvoice,
+	materialStack,
 }) => {
 	const state = useSinusGbrBarState({
 		effectiveTooth,
 		isClosedSinus,
 		onApplyProtocolText,
 		onAddToInvoice,
+		materialStack,
 	});
 
 	const renderControls = () => (
 		<div className="space-y-3">
 			<SinusGraftSelector
 				selectedGraft={state.selectedGraft}
+				clinicDefaultGraft={state.clinicGraft || undefined}
 				onGraftSelect={state.handleGraftSelect}
 				onAddServicesToInvoice={state.handleAddServicesToInvoice}
 			/>
 			<SinusMembraneSelector
 				selectedMembrane={state.selectedMembrane}
+				clinicDefaultMembrane={isClosedSinus ? undefined : (state.clinicMembrane || undefined)}
 				hasPins={state.hasPins}
 				onMembraneSelect={state.handleMembraneSelect}
 				onTogglePins={state.togglePins}

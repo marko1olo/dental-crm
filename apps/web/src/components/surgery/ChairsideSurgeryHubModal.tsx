@@ -1,12 +1,13 @@
 /**
  * ChairsideSurgeryHubModal.tsx — Единый канонический рабочий стол хирурга-имплантолога у кресла (DENTE CRM).
  * Чистый фасад поверх useSurgeryHubState, SurgeryProtocolSection и модулей (Мандаты 8b, 8zi, 8e, 8am).
- * Ровно ОДНА Primary CTA кнопка var(--primary): «✓ Зафиксировать операцию и внести в карту приёма >».
+ * Ровно ОДНА Primary CTA кнопка var(--primary): «Зафиксировать операцию».
  */
 
-import React, { useId } from "react";
+import React, { useEffect, useId, useRef } from "react";
 import { createPortal } from "react-dom";
 import { AlertTriangle } from "lucide-react";
+import type { EffectiveClinicMaterialStack } from "@dental/shared/settings";
 import { DenteButton } from "../ui/DenteButton";
 import { DenteTextarea } from "../ui/DenteTextarea";
 import type { SurgeryScenarioType } from "./surgeryCatalogData";
@@ -47,6 +48,7 @@ export interface ChairsideSurgeryHubModalProps {
 	readonly initialTeeth?: readonly number[] | undefined;
 	readonly onSaveProtocol?: ((data: ChairsideSurgerySavedProtocolData) => void) | undefined;
 	readonly onInsertIntoDiary?: ((diaryText: string) => void) | undefined;
+	readonly materialStack?: EffectiveClinicMaterialStack | undefined;
 	readonly className?: string | undefined;
 }
 
@@ -72,9 +74,11 @@ export const ChairsideSurgeryHubModal: React.FC<ChairsideSurgeryHubModalProps> =
 	initialTeeth,
 	onSaveProtocol,
 	onInsertIntoDiary,
+	materialStack,
 	className = "",
 }) => {
 	const titleId = useId();
+	const backdropRef = useRef<HTMLDivElement | null>(null);
 	const state = useSurgeryHubState({
 		isOpen,
 		onClose,
@@ -97,7 +101,38 @@ export const ChairsideSurgeryHubModal: React.FC<ChairsideSurgeryHubModalProps> =
 		initialTeeth,
 		onSaveProtocol,
 		onInsertIntoDiary,
+		materialStack,
 	});
+
+	useEffect(() => {
+		if (!isOpen || typeof document === "undefined") return;
+		const backdropEl = backdropRef.current;
+		const saved: Array<{
+			readonly el: HTMLElement;
+			readonly hadInert: boolean;
+			readonly prevAriaHidden: string | null;
+		}> = [];
+		for (const child of Array.from(document.body.children)) {
+			if (!(child instanceof HTMLElement)) continue;
+			if (child === backdropEl || (backdropEl && child.contains(backdropEl))) continue;
+			const tag = child.tagName;
+			if (tag === "SCRIPT" || tag === "STYLE" || tag === "LINK") continue;
+			saved.push({
+				el: child,
+				hadInert: child.hasAttribute("inert"),
+				prevAriaHidden: child.getAttribute("aria-hidden"),
+			});
+			child.setAttribute("inert", "");
+			child.setAttribute("aria-hidden", "true");
+		}
+		return () => {
+			for (const entry of saved) {
+				if (!entry.hadInert) entry.el.removeAttribute("inert");
+				if (entry.prevAriaHidden === null) entry.el.removeAttribute("aria-hidden");
+				else entry.el.setAttribute("aria-hidden", entry.prevAriaHidden);
+			}
+		};
+	}, [isOpen]);
 
 	if (!isOpen) return null;
 
@@ -109,6 +144,7 @@ export const ChairsideSurgeryHubModal: React.FC<ChairsideSurgeryHubModalProps> =
 
 	const modalContent = (
 		<div
+			ref={backdropRef}
 			className="surgery-hub-modal-backdrop"
 			data-testid="chairside-surgery-hub-backdrop"
 			onClick={(e) => {
@@ -127,7 +163,7 @@ export const ChairsideSurgeryHubModal: React.FC<ChairsideSurgeryHubModalProps> =
 					toothBadge={toothBadge}
 					patientName={state.effectivePatient.name}
 					doctorName={state.effectiveDoctor.name}
-					hidePrintButton={state.activeTab === "passport" || state.activeTab === "memo"}
+					hidePrintButton={true}
 					onPrint={state.handlePrintDocument}
 					onClose={state.handleClose}
 				/>

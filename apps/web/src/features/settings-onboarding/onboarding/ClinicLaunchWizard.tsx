@@ -15,6 +15,11 @@ import {
 	safeLocalStorageSetItem,
 } from "../../../lib/safeLocalStorage";
 import { setupInitClinicApi } from "../../../services/authApi";
+import {
+	clinicQueryKeys,
+	resolveActiveClinicQueryOrgId,
+	useSafeClinicQueryClient,
+} from "../../../lib/query/index.js";
 import { saveSettingsBatchItemsApi } from "../../../services/settingsApi";
 import { useAppStore } from "../../../store/appStore";
 import { useWorkspaceProfileStore } from "../../../hooks/useWorkspaceProfile";
@@ -174,6 +179,7 @@ export const ClinicLaunchWizard: React.FC<ClinicLaunchWizardProps> = ({
 	const [setupInitError, setSetupInitError] = useState<string | null>(null);
 	const [setupInitDoneOrgId, setSetupInitDoneOrgId] = useState<string | null>(null);
 
+	const queryClient = useSafeClinicQueryClient();
 	const aiPreviewMutation = useOnboardingAiPreviewMutation();
 	const innLookupMutation = useClinicInnLookupMutation();
 	const completeMutation = useCompleteOnboardingMutation();
@@ -482,6 +488,9 @@ export const ClinicLaunchWizard: React.FC<ClinicLaunchWizardProps> = ({
 						],
 						"onboarding_wizard",
 					);
+					await queryClient.invalidateQueries({
+						queryKey: clinicQueryKeys.settings.all(resolveActiveClinicQueryOrgId()),
+					});
 				} catch (stackErr: unknown) {
 					clientLogger.warn(
 						"[ClinicLaunchWizard] Failed to persist optional clinic material stack after onboarding",

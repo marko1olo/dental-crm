@@ -117,7 +117,8 @@ describe("Chairside Surgery Hub & Implant Passports SSOT (Mandates 8e, 8n, 8x, 8
 
 		// 1 Primary CTA button #0d9488 per Mandate 8am
 		assert.ok(html.includes("btn-save-chairside-surgery"), "Must render Primary CTA button");
-		assert.ok(html.includes("✓ Зафиксировать операцию"), "CTA text must be verified");
+		assert.ok(html.includes("Зафиксировать операцию"), "CTA text must be verified");
+		assert.equal(html.includes("✓ Зафиксировать операцию"), false, "Must use Lucide Check icon instead of literal checkmark");
 		assert.ok(html.includes("surgery-primary-cta"), "Must have surgery-primary-cta class");
 	});
 
@@ -171,7 +172,8 @@ describe("Chairside Surgery Hub & Implant Passports SSOT (Mandates 8e, 8n, 8x, 8
 		// Touch targets for teeth, buttons and presets
 		assert.ok(html.includes("min-h-[44px]"), "Interactive elements must satisfy touch target >= 44x44px");
 		assert.ok(html.includes("btn-apply-physio-norm"), "Must render 1-click physiological norm button");
-		assert.ok(html.includes("btn-print-surgery-hub"), "Must render print button in header");
+		assert.ok(html.includes("btn-print-surgery-hub-footer"), "Must render single canonical print button in footer");
+		assert.equal(html.includes("btn-print-surgery-hub\""), false, "Must not render duplicate print button in header");
 		assert.ok(html.includes("btn-close-surgery-hub"), "Must render close button in header");
 	});
 
@@ -245,8 +247,11 @@ describe("Chairside Surgery Hub & Implant Passports SSOT (Mandates 8e, 8n, 8x, 8
 			/>,
 		);
 
-		assert.ok(html.includes("✓ Зафиксировать операцию и внести в карту приёма"), "Must contain exact Mandate 8am Primary CTA text");
-		assert.ok(!html.includes("✓ Зафиксировать операцию и внести в карту приёма &gt;"), "Must NOT contain ASCII > arrow on CTA");
+		assert.ok(html.includes("Зафиксировать операцию"), "Must contain crisp verb+object Primary CTA text");
+		assert.equal(html.includes("✓ Зафиксировать операцию"), false, "Must NOT render literal checkmark prefix");
+		assert.equal(html.includes("Зафиксировать операцию и внести в карту приёма"), false, "Must NOT render verbose 7-word CTA");
+		assert.equal(html.includes("3. Паспорт имплантата (А5)"), false, "Must NOT include (А5) in tab label");
+		assert.equal(html.includes("Резекция / Периостотомия"), false, "Must NOT include slash in scenario label");
 		assert.ok(!html.includes("Хирургический хаб &amp;"), "Must NOT contain & in heading");
 		assert.ok(!html.includes("Синус-лифтинг &amp;"), "Must NOT contain & in scenario");
 		assert.ok(!html.includes("Articaini 4% 1:100k"), "Must NOT hardcode Articaini template when empty");

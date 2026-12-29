@@ -5,6 +5,10 @@
 
 import { useState, useEffect, useCallback, useMemo, useRef } from "react";
 import { flushSync } from "react-dom";
+import {
+	getPreferredImplantBrandFromStack,
+	useEffectiveMaterialStack,
+} from "../../hooks/useEffectiveMaterialStack";
 import { showToast } from "../GlobalToast";
 import { copyToClinicClipboard } from "../ui/CopyableValue";
 import { clientLogger } from "../../services/logging/clientLogger";
@@ -102,8 +106,16 @@ export function useSurgeryHubState(params: UseSurgeryHubStateParams) {
 		inventoryOverdraftActive = false,
 		initialBrand, initialDiameterMm, initialLengthMm, initialTorqueNcm,
 		initialLotNumber, initialBoneGraft, initialMembrane, initialSuture, initialTeeth,
-		onSaveProtocol, onInsertIntoDiary,
+		onSaveProtocol, onInsertIntoDiary, materialStack: overrideMaterialStack,
 	} = params;
+
+	const { stack: effectiveMaterialStack } = useEffectiveMaterialStack({
+		overrideStack: overrideMaterialStack,
+	});
+	const clinicImplantBrand = getPreferredImplantBrandFromStack(effectiveMaterialStack);
+	const clinicGraft = effectiveMaterialStack.boneGraft ?? "";
+	const clinicMembrane = effectiveMaterialStack.barrierMembrane ?? "";
+	const clinicSuture = effectiveMaterialStack.sutures ?? "";
 
 	const storePatientId = usePatientStore((s) => s.selectedPatientId);
 	const storePatientCore = usePatientStore((s) => s.patientCoreDraft);
@@ -219,7 +231,8 @@ export function useSurgeryHubState(params: UseSurgeryHubStateParams) {
 	);
 	const [isOverdraftNoticeDismissed, setIsOverdraftNoticeDismissed] = useState<boolean>(false);
 	const [materialsOverdraftStatus, setMaterialsOverdraftStatus] = useState<SurgeryMaterialsOverdraftStatus | null>(null);
-	const [selectedBrand, setSelectedBrand] = useState<string>(initialBrand?.trim() || initialSystem?.brandName || "");
+	const [manualSelectedBrand, setSelectedBrand] = useState<string>(initialBrand?.trim() || initialSystem?.brandName || "");
+	const selectedBrand = manualSelectedBrand || clinicImplantBrand;
 	const [diameterMm, setDiameterMm] = useState<number>(initialDiameterMm ?? initialSystem?.defaultDiameterMm ?? 0);
 	const [lengthMm, setLengthMm] = useState<number>(initialLengthMm ?? initialSystem?.defaultLengthMm ?? 0);
 	const [torqueNcm, setTorqueNcm] = useState<number>(initialTorqueNcm ?? initialSystem?.defaultTorqueNcm ?? 0);
@@ -236,15 +249,21 @@ export function useSurgeryHubState(params: UseSurgeryHubStateParams) {
 	const [guidedSleeveDiameterMm, setGuidedSleeveDiameterMm] = useState<number>(5.0);
 	const [guidedSleeveOffsetMm, setGuidedSleeveOffsetMm] = useState<number>(2.0);
 	const [surgicalGuideTemplateId, setSurgicalGuideTemplateId] = useState<string>("");
-	const [selectedGraft, setSelectedGraft] = useState<string>(
-		initialBoneGraft || (initialScenario === "sinus_gbr" ? (SURGERY_GRAFT_CATALOG[0]?.name || "") : ""),
-	);
-	const [selectedMembrane, setSelectedMembrane] = useState<string>(
-		initialMembrane || (initialScenario === "sinus_gbr" ? (SURGERY_MEMBRANE_CATALOG[0]?.name || "") : ""),
-	);
-	const [selectedSuture, setSelectedSuture] = useState<string>(
-		initialSuture || (initialScenario === "sinus_gbr" ? (SURGERY_SUTURE_CATALOG[0]?.name || "") : ""),
-	);
+	const [manualSelectedGraft, setSelectedGraft] = useState<string>(initialBoneGraft || "");
+	const [manualSelectedMembrane, setSelectedMembrane] = useState<string>(initialMembrane || "");
+	const [manualSelectedSuture, setSelectedSuture] = useState<string>(initialSuture || "");
+	const selectedGraft =
+		manualSelectedGraft ||
+		clinicGraft ||
+		(activeScenario === "sinus_gbr" ? (SURGERY_GRAFT_CATALOG[0]?.name || "") : "");
+	const selectedMembrane =
+		manualSelectedMembrane ||
+		clinicMembrane ||
+		(activeScenario === "sinus_gbr" ? (SURGERY_MEMBRANE_CATALOG[0]?.name || "") : "");
+	const selectedSuture =
+		manualSelectedSuture ||
+		clinicSuture ||
+		(activeScenario === "sinus_gbr" ? (SURGERY_SUTURE_CATALOG[0]?.name || "") : "");
 	const [livePricelistMap, setLivePricelistMap] = useState<Map<string, SurgeryPricelistEntry>>(() => new Map());
 	const [stockImplants, setStockImplants] = useState<readonly StockImplantRecord[]>([]);
 	const [selectedInventoryItemId, setSelectedInventoryItemId] = useState<string | null>(null);
@@ -406,10 +425,13 @@ export function useSurgeryHubState(params: UseSurgeryHubStateParams) {
 		setPerToothSpecs({});
 		setManualPatient(null);
 		setManualDoctor(null);
+		setSelectedGraft(initialBoneGraft || "");
+		setSelectedMembrane(initialMembrane || "");
+		setSelectedSuture(initialSuture || "");
 		setPatientSearchQuery("");
 		setApiLoadError(null);
 		lastNotifiedErrorRef.current = null;
-	}, [initialTooth, initialScenario, initialTab, initialTeeth, initialBrand, initialDiameterMm, initialLengthMm, initialTorqueNcm, initialLotNumber]);
+	}, [initialTooth, initialScenario, initialTab, initialTeeth, initialBrand, initialDiameterMm, initialLengthMm, initialTorqueNcm, initialLotNumber, initialBoneGraft, initialMembrane, initialSuture]);
 
 	const buildCurrentFlatSpec = useCallback((): ToothImplantSpec => ({
 		diameterMm, lengthMm, torqueNcm, isqValue, capType, lotNumber, serialNumber, catalogArticle,
@@ -464,9 +486,6 @@ export function useSurgeryHubState(params: UseSurgeryHubStateParams) {
 		setActiveScenario(scen);
 		if (scen === "sinus_gbr") {
 			setToothValidationHint(null);
-			setSelectedGraft((prev) => prev || SURGERY_GRAFT_CATALOG[0]?.name || "");
-			setSelectedMembrane((prev) => prev || SURGERY_MEMBRANE_CATALOG[0]?.name || "");
-			setSelectedSuture((prev) => prev || SURGERY_SUTURE_CATALOG[0]?.name || "");
 		} else if (scen === "implant") {
 			if (!initialBoneGraft) setSelectedGraft("");
 			if (!initialMembrane) setSelectedMembrane("");

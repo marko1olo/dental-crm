@@ -9,6 +9,7 @@ import {
 export interface ExtractionHemostasisSelectorProps {
 	readonly selectedHemostasis: readonly SurgicalHemostasisMethod[];
 	readonly sutureMaterial: string;
+	readonly clinicDefaultSuture?: string | undefined;
 	readonly onToggleHemostasis: (method: SurgicalHemostasisMethod) => void;
 	readonly onSelectSutureMaterial: (suture: string) => void;
 }
@@ -23,9 +24,16 @@ const SUTURE_OPTIONS = [
 export const ExtractionHemostasisSelector: React.FC<ExtractionHemostasisSelectorProps> = ({
 	selectedHemostasis,
 	sutureMaterial,
+	clinicDefaultSuture,
 	onToggleHemostasis,
 	onSelectSutureMaterial,
 }) => {
+	const customSuture = clinicDefaultSuture?.trim() || "";
+	const hasCustomSutureChip =
+		customSuture.length > 0 &&
+		!SUTURE_OPTIONS.some(
+			(s) => customSuture === s.label || customSuture === s.short || customSuture.includes(s.short),
+		);
 	return (
 		<div className="space-y-1.5" data-testid="extraction-hemostasis-section">
 			<span className="text-[11px] font-bold text-[var(--muted)]">Местный гемостаз и лунка:</span>
@@ -51,6 +59,23 @@ export const ExtractionHemostasisSelector: React.FC<ExtractionHemostasisSelector
 
 				<div className="flex items-center gap-1.5 ml-auto flex-wrap">
 					<span className="text-[11px] text-[var(--muted)]">Шов:</span>
+					{hasCustomSutureChip ? (
+						<DenteButton
+							type="button"
+							variant="secondary"
+							size="sm"
+							aria-pressed={sutureMaterial === customSuture}
+							onClick={() => onSelectSutureMaterial(customSuture)}
+							className={`max-md:min-h-[44px] ${
+								sutureMaterial === customSuture
+									? "border-[var(--primary)] bg-[var(--primary-soft)] text-[var(--primary-text)]"
+									: ""
+							}`}
+							data-testid="btn-suture-clinic-default"
+						>
+							{customSuture}
+						</DenteButton>
+					) : null}
 					{SUTURE_OPTIONS.map((s) => {
 						const isSelected = sutureMaterial === s.label || sutureMaterial === s.short || (sutureMaterial && sutureMaterial.includes(s.short));
 						return (
@@ -59,6 +84,7 @@ export const ExtractionHemostasisSelector: React.FC<ExtractionHemostasisSelector
 								type="button"
 								variant={isSelected ? "primary" : "secondary"}
 								size="sm"
+								aria-pressed={Boolean(isSelected)}
 								onClick={() => onSelectSutureMaterial(s.label)}
 								className="max-md:min-h-[44px]"
 								data-testid={`btn-suture-${s.short.replace(/[\s./()]+/g, "-")}`}

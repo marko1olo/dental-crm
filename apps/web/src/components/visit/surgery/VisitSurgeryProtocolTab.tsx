@@ -1,4 +1,5 @@
 import React, { useMemo } from "react";
+import type { EffectiveClinicMaterialStack } from "@dental/shared/settings";
 import "../../surgery/surgery.css";
 import { SURGICAL_OPERATION_NORMS, COMMON_SURGERY_TEETH } from "../../surgery/surgeryCatalogData";
 import { ImplantPassportCard } from "../../implants/ImplantPassportCard";
@@ -25,13 +26,14 @@ export interface VisitSurgeryProtocolTabProps {
 	activeTooth?: number | null | undefined;
 	onSelectActiveTooth?: ((tooth: number | null) => void) | undefined;
 	onApplyToDiary?: ((text: string) => void) | undefined;
-	onAddToInvoice?: ((services: readonly SurgicalServiceItem[]) => void) | undefined;
+	readonly onAddToInvoice?: ((services: readonly SurgicalServiceItem[]) => void) | undefined;
+	readonly materialStack?: EffectiveClinicMaterialStack | undefined;
 	className?: string | undefined;
 }
 
 export const VisitSurgeryProtocolTab: React.FC<VisitSurgeryProtocolTabProps> = ({
 	patientId, visitId, patientName = "", doctorId, doctorName = "",
-	activeTooth, onSelectActiveTooth, onApplyToDiary, onAddToInvoice, className = "",
+	activeTooth, onSelectActiveTooth, onApplyToDiary, onAddToInvoice, materialStack, className = "",
 }) => {
 	const s = useVisitSurgeryState({
 		activeTooth: activeTooth ?? null,
@@ -42,6 +44,7 @@ export const VisitSurgeryProtocolTab: React.FC<VisitSurgeryProtocolTabProps> = (
 		onSelectActiveTooth,
 		onApplyToDiary,
 		onAddToInvoice,
+		materialStack,
 	});
 
 	const passportData: FastImplantPassportData = useMemo(() => {

@@ -1,5 +1,10 @@
 import { useRef, useState } from "react";
 import { generateUuidV7 } from "@dental/shared";
+import type { EffectiveClinicMaterialStack } from "@dental/shared/settings";
+import {
+	getPreferredImplantBrandFromStack,
+	useEffectiveMaterialStack,
+} from "../../../../hooks/useEffectiveMaterialStack";
 import { showToast } from "../../../GlobalToast";
 import { copyToClinicClipboard } from "../../../ui/CopyableValue";
 import {
@@ -31,11 +36,26 @@ export interface UseVisitSurgeryStateParams {
 	readonly doctorName?: string | undefined;
 	readonly onApplyToDiary?: ((protocolText: string) => void) | undefined;
 	readonly onAddToInvoice?: ((services: readonly SurgicalServiceItem[]) => void) | undefined;
+	readonly materialStack?: EffectiveClinicMaterialStack | undefined;
 }
 
 export function useVisitSurgeryState(params: UseVisitSurgeryStateParams | number = {}) {
 	const normalizedParams: UseVisitSurgeryStateParams = typeof params === "number" ? { activeTooth: params } : (params ?? {});
-	const { activeTooth = null, onSelectActiveTooth, patientId, visitId, patientName = "", doctorName = "", onApplyToDiary } = normalizedParams;
+	const {
+		activeTooth = null,
+		onSelectActiveTooth,
+		patientId,
+		visitId,
+		patientName = "",
+		doctorName = "",
+		onApplyToDiary,
+		materialStack: overrideMaterialStack,
+	} = normalizedParams;
+	const { stack: effectiveMaterialStack } = useEffectiveMaterialStack({
+		overrideStack: overrideMaterialStack,
+	});
+	const clinicImplantBrand = getPreferredImplantBrandFromStack(effectiveMaterialStack);
+	const clinicSuture = effectiveMaterialStack.sutures ?? "";
 	const [selectedTooth, setSelectedTooth] = useState<number | null>(activeTooth ?? null);
 	const [selectedNormId, setSelectedNormId] = useState<string>("surgery_implant_standard");
 	const [protocolText, setProtocolText] = useState<string>("");
@@ -44,13 +64,15 @@ export function useVisitSurgeryState(params: UseVisitSurgeryStateParams | number
 	const [hasWarehouseDelay, setHasWarehouseDelay] = useState<boolean>(false);
 	const [isMaterialsDeducted, setIsMaterialsDeducted] = useState<boolean>(false);
 
-	const [implantBrand, setImplantBrand] = useState<string>("");
+	const [manualImplantBrand, setImplantBrand] = useState<string>("");
 	const [implantDiameter, setImplantDiameter] = useState<number>(0);
 	const [implantLength, setImplantLength] = useState<number>(0);
 	const [implantTorque, setImplantTorque] = useState<number>(0);
 	const [implantIsq, setImplantIsq] = useState<number>(0);
 	const [implantCap, setImplantCap] = useState<"fdm" | "plug" | "">("");
-	const [implantSuture, setImplantSuture] = useState<string>("");
+	const [manualImplantSuture, setImplantSuture] = useState<string>("");
+	const implantBrand = manualImplantBrand || clinicImplantBrand;
+	const implantSuture = manualImplantSuture || clinicSuture;
 	const deductAttemptRef = useRef<{ scope: string; key: string } | null>(null);
 
 	const effectiveTooth = activeTooth ?? selectedTooth;
@@ -210,6 +232,7 @@ export function useVisitSurgeryState(params: UseVisitSurgeryStateParams | number
 		isSterileGloveMode, setIsSterileGloveMode, isImplantModalOpen, setIsImplantModalOpen, hasWarehouseDelay, setHasWarehouseDelay,
 		isMaterialsDeducted, setIsMaterialsDeducted, implantBrand, setImplantBrand, implantDiameter, setImplantDiameter, implantLength, setImplantLength,
 		implantTorque, setImplantTorque, implantIsq, setImplantIsq, implantCap, setImplantCap, implantSuture, setImplantSuture,
+		effectiveMaterialStack,
 		overdraftStatus, handleToothSelect, handleNormClick, handleApplyStandardImplantationPreset, handleApplyToVisitDiary,
 		handlePrintProtocol, handlePrintSurgicalIds, handleQuickDeductWarehouseMaterials, handleCopy,
 		patientId, visitId,

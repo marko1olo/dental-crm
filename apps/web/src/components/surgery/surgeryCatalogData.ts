@@ -259,8 +259,8 @@ export const SURGERY_SCENARIOS: Record<SurgeryScenarioType, SurgeryScenarioDefin
 		standardMaterials: [{ id: "mat-art-1", name: "Анестетик Артикаин 4% 1:100 000 1.7 мл", unit: "карп.", quantity: 1, isWarehouseCritical: false }, { id: "mat-sponge-1", name: "Губка гемостатическая антисептическая / коллагеновая", unit: "шт.", quantity: 1, isWarehouseCritical: false }, { id: "mat-sut-1", name: "Шовный материал рассасывающийся ПГА 4-0", unit: "шт.", quantity: 1, isWarehouseCritical: false }],
 	},
 	resection_periostotomy: {
-		id: "scen-resection", type: "resection_periostotomy", titleRu: "Резекция / Периостотомия", subtitleRu: "Периостотомия при периостите, резекция верхушки корня (апико)",
-		defaultToothFdi: 12, icd10: "K04.7", icd10Label: "Периапикальный абсцесс без свища (острый периостит)", serviceCode: "A16.07.011", serviceNameRu: "Периостотомия / Резекция верхушки корня", defaultPriceRub: 7500, defaultProtocolRu: PERIOSTOTOMY_NORM_TEXT, defaultRecommendationsRu: "Холод на щеку 15 минут каждые 2 часа в первый день. Дренаж не вытягивать. Антибиотикотерапия по назначению врача. Осмотр завтра.",
+		id: "scen-resection", type: "resection_periostotomy", titleRu: "Резекция и периостотомия", subtitleRu: "Периостотомия при периостите, резекция верхушки корня (апико)",
+		defaultToothFdi: 12, icd10: "K04.7", icd10Label: "Периапикальный абсцесс без свища (острый периостит)", serviceCode: "A16.07.011", serviceNameRu: "Периостотомия и резекция верхушки корня", defaultPriceRub: 7500, defaultProtocolRu: PERIOSTOTOMY_NORM_TEXT, defaultRecommendationsRu: "Холод на щеку 15 минут каждые 2 часа в первый день. Дренаж не вытягивать. Антибиотикотерапия по назначению врача. Осмотр завтра.",
 		standardMaterials: [{ id: "mat-art-2", name: "Анестетик Артикаин 4% 1:100 000 1.7 мл", unit: "карп.", quantity: 1, isWarehouseCritical: false }, { id: "mat-blade-1", name: "Лезвие скальпеля стерильное #15", unit: "шт.", quantity: 1, isWarehouseCritical: false }, { id: "mat-drain-1", name: "Дренаж ленточный резиновый йодоформный", unit: "шт.", quantity: 1, isWarehouseCritical: false }],
 	},
 	sinus_gbr: {

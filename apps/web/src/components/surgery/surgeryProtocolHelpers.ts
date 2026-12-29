@@ -4,6 +4,7 @@
  */
 
 import type { FastImplantPassportData } from "@dental/shared";
+import type { EffectiveClinicMaterialStack } from "@dental/shared/settings";
 import {
 	computeOsteointegrationExpectedDate,
 	generateSystemSurgeryLot,
@@ -46,6 +47,7 @@ export interface UseSurgeryHubStateParams {
 	readonly initialTeeth?: readonly number[] | undefined;
 	readonly onSaveProtocol?: ((data: ChairsideSurgerySavedProtocolData) => void) | undefined;
 	readonly onInsertIntoDiary?: ((diaryText: string) => void) | undefined;
+	readonly materialStack?: EffectiveClinicMaterialStack | undefined;
 }
 
 export function buildSurgeryDiaryText(params: {

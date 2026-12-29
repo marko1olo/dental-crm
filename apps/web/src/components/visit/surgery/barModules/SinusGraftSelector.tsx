@@ -4,6 +4,7 @@ import { DenteButton } from "../../../ui";
 
 export interface SinusGraftSelectorProps {
 	readonly selectedGraft: string;
+	readonly clinicDefaultGraft?: string | undefined;
 	readonly onGraftSelect: (graft: string) => void;
 	readonly onAddServicesToInvoice: () => void;
 }
@@ -17,9 +18,14 @@ const GRAFT_OPTIONS = [
 
 export const SinusGraftSelector: React.FC<SinusGraftSelectorProps> = ({
 	selectedGraft,
+	clinicDefaultGraft,
 	onGraftSelect,
 	onAddServicesToInvoice,
 }) => {
+	const customGraft = clinicDefaultGraft?.trim() || "";
+	const hasCustomGraftChip =
+		customGraft.length > 0 &&
+		!GRAFT_OPTIONS.some((g) => customGraft.includes(g.short) || customGraft === g.label);
 	return (
 		<div className="space-y-1.5" data-testid="sinus-graft-section">
 			<div className="flex items-center justify-between">
@@ -38,6 +44,24 @@ export const SinusGraftSelector: React.FC<SinusGraftSelectorProps> = ({
 				</DenteButton>
 			</div>
 			<div className="flex items-center gap-2 flex-wrap" role="toolbar" aria-label="Выбор костного материала">
+				{hasCustomGraftChip ? (
+					<DenteButton
+						type="button"
+						variant="secondary"
+						size="sm"
+						aria-pressed={selectedGraft === customGraft}
+						onClick={() => onGraftSelect(customGraft)}
+						className={`max-md:min-h-[44px] ${
+							selectedGraft === customGraft
+								? "border-[var(--primary)] bg-[var(--primary-soft)] text-[var(--primary-text)]"
+								: ""
+						}`}
+						data-testid="btn-graft-clinic-default"
+						leftIcon={selectedGraft === customGraft ? <CheckCircle2 className="w-3.5 h-3.5 shrink-0" /> : undefined}
+					>
+						<span>{customGraft}</span>
+					</DenteButton>
+				) : null}
 				{GRAFT_OPTIONS.map((g) => {
 					const isSel = selectedGraft.includes(g.short) || selectedGraft === g.label;
 					return (
@@ -46,6 +70,7 @@ export const SinusGraftSelector: React.FC<SinusGraftSelectorProps> = ({
 							type="button"
 							variant={isSel ? "primary" : "secondary"}
 							size="sm"
+							aria-pressed={isSel}
 							onClick={() => onGraftSelect(g.label)}
 							className="max-md:min-h-[44px]"
 							data-testid={`btn-graft-${g.short.replace(/[\s.]+/g, "-")}`}

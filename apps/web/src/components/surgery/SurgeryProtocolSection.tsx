@@ -149,7 +149,10 @@ export const SurgeryProtocolSection: React.FC<SurgeryProtocolSectionProps> = ({
 	onChangeSurgicalGuideTemplateId,
 }) => {
 	const [isPickerExpanded, setIsPickerExpanded] = useState<boolean>(false);
+	const [isSearchOpen, setIsSearchOpen] = useState<boolean>(false);
 	const showSelector = !isPatientBound || !isDoctorBound || isPickerExpanded;
+	const selectedPatientOption = livePatients.find((p) => p.fullName === patientName);
+	const selectedDoctorOption = liveDoctors.find((d) => d.fullName === doctorName);
 
 	return (
 		<div className="space-y-2.5 shrink-0" data-testid="surgery-protocol-content">
@@ -162,112 +165,125 @@ export const SurgeryProtocolSection: React.FC<SurgeryProtocolSectionProps> = ({
 					{apiLoadError}
 				</div>
 			)}
-			{/* Честный селектор живого пациента и врача из API без фейковых заглушек */}
+			{/* Компактный селектор живого пациента и врача из API (без 430px стены чипов на 390×844) */}
 			{showSelector ? (
 				<div
-					className="p-3 rounded-xl border border-[var(--line)] bg-[var(--paper-soft)] flex flex-col gap-3"
+					className="p-2.5 rounded-xl border border-[var(--line)] bg-[var(--paper-soft)] flex flex-col gap-2"
 					data-testid="surgery-context-selector"
 				>
-					<div className="flex items-center justify-between gap-2 flex-wrap">
+					<div className="flex items-center justify-between gap-2">
 						<span className="text-xs font-semibold text-[var(--ink)]">
 							Пациент и оперирующий врач
 						</span>
-						{isPatientBound && isDoctorBound && (
+						<div className="flex items-center gap-1.5 shrink-0">
 							<DenteButton
-								variant="secondary"
+								variant="ghost"
 								size="sm"
-								onClick={() => setIsPickerExpanded(false)}
-								className="rounded-md"
+								onClick={() => setIsSearchOpen((prev) => !prev)}
+								leftIcon={<Search className="w-3.5 h-3.5 shrink-0" />}
+								className="text-xs max-md:min-h-[44px]"
+								data-testid="btn-toggle-surgery-patient-search"
 							>
-								Свернуть
+								{isSearchOpen ? "Скрыть поиск" : "Поиск"}
 							</DenteButton>
-						)}
+							{isPatientBound && isDoctorBound && (
+								<DenteButton
+									variant="secondary"
+									size="sm"
+									onClick={() => setIsPickerExpanded(false)}
+									className="rounded-md max-md:min-h-[44px]"
+								>
+									Свернуть
+								</DenteButton>
+							)}
+						</div>
 					</div>
 
-					<div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-						<div className="flex flex-col gap-1.5">
-							<label className="text-xs text-[var(--ink-muted)] flex items-center gap-1.5">
+					<div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+						<div className="flex flex-col gap-1 min-w-0">
+							<span className="text-[11px] font-medium text-[var(--ink-muted)] flex items-center gap-1.5">
 								<UserRound className="w-3.5 h-3.5 shrink-0" />
-								<span>Пациент: {isPatientBound ? patientName : "выберите из картотеки"}</span>
-							</label>
-							<DenteInput
-								type="text"
-								value={patientSearchQuery}
-								onChange={(e) => onChangePatientSearchQuery(e.target.value)}
-								placeholder="Поиск пациента по ФИО..."
-								className="bg-[var(--paper)]"
-								leftIcon={<Search className="h-4 w-4 text-[var(--ink-muted)]" />}
-								data-testid="surgery-patient-search-input"
+								<span>Пациент</span>
+							</span>
+							<DenteSelect
+								value={selectedPatientOption?.id ?? ""}
+								onChange={(nextId) => {
+									const pat = livePatients.find((p) => p.id === nextId);
+									if (!pat) return;
+									onSelectPatient(pat);
+									if (isDoctorBound) setIsPickerExpanded(false);
+								}}
+								ariaLabel="Пациент"
+								placeholder={
+									isLoadingPatients
+										? "Загрузка пациентов"
+										: isPatientBound
+											? patientName
+											: livePatients.length === 0
+												? "Пациенты не найдены"
+												: "Выберите пациента"
+								}
+								testId="surgery-patient-select"
+								options={[
+									{ value: "", label: isPatientBound ? patientName : "Выберите пациента" },
+									...livePatients.map((pat) => ({ value: pat.id, label: pat.fullName })),
+								]}
 							/>
-							<div className="flex flex-wrap gap-1.5 max-h-24 overflow-y-auto">
-								{isLoadingPatients ? (
-									<span className="text-xs text-[var(--ink-muted)]">Загрузка пациентов...</span>
-								) : livePatients.length === 0 ? (
-									<span className="text-xs text-[var(--ink-muted)]">
-										Пациенты не найдены
-									</span>
-								) : (
-									livePatients.slice(0, 6).map((pat) => (
-										<DenteButton
-											key={pat.id}
-											variant="secondary"
-											size="sm"
-											onClick={() => {
-												onSelectPatient(pat);
-												if (isDoctorBound) setIsPickerExpanded(false);
-											}}
-											className="px-2.5 py-1 hover:border-[var(--primary)]"
-											data-testid={`surgery-select-patient-${pat.id}`}
-										>
-											{pat.fullName}
-										</DenteButton>
-									))
-								)}
-							</div>
 						</div>
 
-						<div className="flex flex-col gap-1.5">
-							<label className="text-xs text-[var(--ink-muted)] flex items-center gap-1.5">
+						<div className="flex flex-col gap-1 min-w-0">
+							<span className="text-[11px] font-medium text-[var(--ink-muted)] flex items-center gap-1.5">
 								<Stethoscope className="w-3.5 h-3.5 shrink-0" />
-								<span>Врач: {isDoctorBound ? doctorName : "выберите хирурга"}</span>
-							</label>
-							<div className="flex flex-wrap gap-1.5 max-h-28 overflow-y-auto">
-								{isLoadingDoctors ? (
-									<span className="text-xs text-[var(--ink-muted)]">Загрузка врачей...</span>
-								) : liveDoctors.length === 0 ? (
-									<span className="text-xs text-[var(--ink-muted)]">
-										Список врачей недоступен
-									</span>
-								) : (
-									liveDoctors.slice(0, 6).map((doc) => (
-										<DenteButton
-											key={doc.id}
-											variant="secondary"
-											size="sm"
-											onClick={() => {
-												onSelectDoctor(doc);
-												if (isPatientBound) setIsPickerExpanded(false);
-											}}
-											className="px-2.5 py-1 hover:border-[var(--primary)]"
-											data-testid={`surgery-select-doctor-${doc.id}`}
-										>
-											{doc.fullName}
-										</DenteButton>
-									))
-								)}
-							</div>
+								<span>Оперирующий врач</span>
+							</span>
+							<DenteSelect
+								value={selectedDoctorOption?.id ?? ""}
+								onChange={(nextId) => {
+									const doc = liveDoctors.find((d) => d.id === nextId);
+									if (!doc) return;
+									onSelectDoctor(doc);
+									if (isPatientBound) setIsPickerExpanded(false);
+								}}
+								ariaLabel="Оперирующий врач"
+								placeholder={
+									isLoadingDoctors
+										? "Загрузка врачей"
+										: isDoctorBound
+											? doctorName
+											: liveDoctors.length === 0
+												? "Список врачей недоступен"
+												: "Выберите хирурга"
+								}
+								testId="surgery-doctor-select"
+								options={[
+									{ value: "", label: isDoctorBound ? doctorName : "Выберите хирурга" },
+									...liveDoctors.map((doc) => ({ value: doc.id, label: doc.fullName })),
+								]}
+							/>
 						</div>
 					</div>
+
+					{isSearchOpen && (
+						<DenteInput
+							type="text"
+							value={patientSearchQuery}
+							onChange={(e) => onChangePatientSearchQuery(e.target.value)}
+							placeholder="Поиск пациента по ФИО"
+							className="bg-[var(--paper)]"
+							leftIcon={<Search className="h-4 w-4 text-[var(--ink-muted)]" />}
+							data-testid="surgery-patient-search-input"
+						/>
+					)}
 				</div>
 			) : null}
 
-			<div className="flex flex-col sm:flex-row sm:items-center justify-between p-2.5 rounded-xl bg-[var(--primary-soft,rgba(var(--primary-rgb),0.08))] border border-[var(--primary-soft,rgba(var(--primary-rgb),0.25))] gap-2.5">
+			<div className="flex flex-col sm:flex-row sm:items-center justify-between p-2.5 rounded-xl bg-[var(--primary-soft,rgba(var(--primary-rgb),0.08))] border border-[var(--primary-soft,rgba(var(--primary-rgb),0.25))] gap-2">
 				<div className="text-xs min-w-0">
 					<div className="font-bold text-[var(--ink)] flex items-center gap-1.5">
 						<ShieldCheck className="w-4 h-4 text-[var(--primary)] shrink-0" />
 						<span>Экспресс-протокол: {scenarioConfig.titleRu}</span>
 					</div>
-					<div className="text-xs text-[var(--ink-muted)] leading-tight mt-0.5">
+					<div className="hidden sm:block text-xs text-[var(--ink-muted)] leading-tight mt-0.5">
 						{scenarioConfig.subtitleRu}
 					</div>
 				</div>
@@ -333,7 +349,7 @@ export const SurgeryProtocolSection: React.FC<SurgeryProtocolSectionProps> = ({
 								type="text"
 								value={boneBedProtocol}
 								onChange={(e) => onChangeBoneBedProtocol?.(e.target.value)}
-								placeholder="Препарирование ложа..."
+								placeholder="Например: фрезы по схеме, охлаждение физраствором"
 								className="rounded-md font-medium text-xs"
 								data-testid="input-surgery-bone-bed"
 							/>
@@ -359,13 +375,13 @@ export const SurgeryProtocolSection: React.FC<SurgeryProtocolSectionProps> = ({
 								? `${selectedBrand}${diameterMm > 0 && lengthMm > 0 ? ` Ø${diameterMm}×${lengthMm}` : ""}`
 								: "Система не выбрана"}
 						</span>
-						<span className="text-xs font-mono text-[var(--ink-muted)] truncate">
+						<span className={`text-xs text-[var(--ink-muted)] truncate ${catalogArticle ? "font-mono" : "font-sans"}`}>
 							{catalogArticle || "Выберите систему ниже"}
 						</span>
 					</div>
 					<div className="p-2.5 rounded-xl bg-[var(--paper)] border border-[var(--line)] flex flex-col justify-between gap-1">
 						<span className="text-xs font-medium text-[var(--ink-muted)]">5. Торк и ISQ</span>
-						<span className="font-semibold text-[var(--ink)] font-mono tabular-nums truncate">
+						<span className={`font-semibold text-[var(--ink)] truncate ${torqueNcm > 0 || isqValue > 0 ? "font-mono tabular-nums" : "font-sans"}`}>
 							{torqueNcm > 0 || isqValue > 0
 								? `${torqueNcm > 0 ? `${torqueNcm} Н·см` : "—"} · ISQ ${isqValue > 0 ? isqValue : "—"}`
 								: "Не заданы"}

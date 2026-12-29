@@ -91,13 +91,14 @@ export const SurgeryHubNavigation: React.FC<SurgeryHubNavigationProps> = ({
 						size="sm"
 						role="tab"
 						aria-selected={activeTab === "passport"}
+						aria-label="3. Паспорт имплантата"
 						onClick={() => onSelectTab("passport")}
 						leftIcon={<Award size={14} className="shrink-0" />}
 						className={`surgery-hub-tab-btn ${activeTab === "passport" ? "active" : ""}`}
 						data-testid="tab-surgery-passport"
 					>
-						<span className="hidden sm:inline">3. Паспорт имплантата (А5)</span>
-						<span className="sm:hidden">3. Паспорт</span>
+						<span className="hidden sm:inline" aria-hidden="true">3. Паспорт имплантата</span>
+						<span className="sm:hidden" aria-hidden="true">3. Паспорт</span>
 					</DenteButton>
 				)}
 				<DenteButton

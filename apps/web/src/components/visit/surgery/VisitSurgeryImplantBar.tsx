@@ -21,7 +21,15 @@ export interface VisitSurgeryImplantBarProps {
 	readonly implantSuture: string;
 	readonly setImplantSuture: (s: string) => void;
 	readonly onApplyPreset: (overrides?: Partial<StandardImplantationParams>) => void;
+	readonly defaultSuture?: string | undefined;
 }
+
+const IMPLANT_SUTURE_OPTIONS = [
+	{ label: "Полипропилен 4-0 (монофиламент)", short: "Полипропилен 4-0", id: "polypropylene_4-0" },
+	{ label: "Полигликолид / ПГА 4-0 (плетеный)", short: "ПГА 4-0 (плетеный)", id: "pga_4-0" },
+	{ label: "Шелк 3-0", short: "Шелк 3-0", id: "silk_3-0" },
+	{ label: "Полиамид 5-0", short: "Полиамид 5-0", id: "polyamide_5-0" },
+] as const;
 
 export const VisitSurgeryImplantBar: React.FC<VisitSurgeryImplantBarProps> = ({
 	implantBrand,
@@ -39,7 +47,17 @@ export const VisitSurgeryImplantBar: React.FC<VisitSurgeryImplantBarProps> = ({
 	implantSuture,
 	setImplantSuture,
 	onApplyPreset,
+	defaultSuture,
 }) => {
+	const trimmedDefaultSuture = defaultSuture?.trim() || "";
+	const hasCustomSutureChip =
+		trimmedDefaultSuture.length > 0 &&
+		!IMPLANT_SUTURE_OPTIONS.some(
+			(s) =>
+				trimmedDefaultSuture === s.label ||
+				trimmedDefaultSuture === s.short ||
+				trimmedDefaultSuture.includes(s.short),
+		);
 	return (
 		<div
 			className="p-3.5 rounded-2xl bg-[var(--paper-soft)] border border-[var(--line)] space-y-3"
@@ -75,6 +93,7 @@ export const VisitSurgeryImplantBar: React.FC<VisitSurgeryImplantBarProps> = ({
 					implantTorque={implantTorque}
 					implantCap={implantCap}
 					onApplyPreset={onApplyPreset}
+					defaultSuture={trimmedDefaultSuture || undefined}
 				/>
 			</div>
 
@@ -122,12 +141,24 @@ export const VisitSurgeryImplantBar: React.FC<VisitSurgeryImplantBarProps> = ({
 				<div className="flex items-center gap-2 flex-wrap">
 					<span className="text-[11px] font-bold text-[var(--muted)] shrink-0">Шовный материал:</span>
 					<div className="flex items-center gap-1 flex-wrap">
-						{[
-							{ label: "Полипропилен 4-0 (монофиламент)", short: "Полипропилен 4-0", id: "polypropylene_4-0" },
-							{ label: "Полигликолид / ПГА 4-0 (плетеный)", short: "ПГА 4-0 (плетеный)", id: "pga_4-0" },
-							{ label: "Шелк 3-0", short: "Шелк 3-0", id: "silk_3-0" },
-							{ label: "Полиамид 5-0", short: "Полиамид 5-0", id: "polyamide_5-0" },
-						].map((s) => {
+						{hasCustomSutureChip ? (
+							<DenteButton
+								type="button"
+								variant="secondary"
+								aria-pressed={implantSuture === trimmedDefaultSuture}
+								size="sm"
+								onClick={() => setImplantSuture(trimmedDefaultSuture)}
+								className={
+									implantSuture === trimmedDefaultSuture
+										? "border-[var(--primary)] bg-[var(--primary-soft)] text-[var(--primary-text)]"
+										: ""
+								}
+								data-testid="btn-suture-clinic-default"
+							>
+								{trimmedDefaultSuture}
+							</DenteButton>
+						) : null}
+						{IMPLANT_SUTURE_OPTIONS.map((s) => {
 							const isSelected = Boolean(
 								implantSuture === s.label ||
 									implantSuture === s.short ||

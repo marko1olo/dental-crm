@@ -27,6 +27,7 @@ export const VisitSurgeryCategoryCockpit: React.FC<VisitSurgeryCategoryCockpitPr
 				doctorName={doctorName}
 				onApplyProtocolText={(text) => s.setProtocolText(text)}
 				onAddToInvoice={onAddToInvoice}
+				materialStack={s.effectiveMaterialStack}
 			/>
 		);
 	}
@@ -38,6 +39,7 @@ export const VisitSurgeryCategoryCockpit: React.FC<VisitSurgeryCategoryCockpitPr
 				isClosedSinus={s.selectedNormId === "surgery_sinus_lift_closed"}
 				onApplyProtocolText={(text) => s.setProtocolText(text)}
 				onAddToInvoice={onAddToInvoice}
+				materialStack={s.effectiveMaterialStack}
 			/>
 		);
 	}
@@ -49,6 +51,7 @@ export const VisitSurgeryCategoryCockpit: React.FC<VisitSurgeryCategoryCockpitPr
 				norm={s.currentNorm}
 				onApplyProtocolText={(text) => s.setProtocolText(text)}
 				onAddToInvoice={onAddToInvoice}
+				materialStack={s.effectiveMaterialStack}
 			/>
 		);
 	}
@@ -70,6 +73,7 @@ export const VisitSurgeryCategoryCockpit: React.FC<VisitSurgeryCategoryCockpitPr
 			implantSuture={s.implantSuture}
 			setImplantSuture={s.setImplantSuture}
 			onApplyPreset={s.handleApplyStandardImplantationPreset}
+			defaultSuture={s.effectiveMaterialStack?.sutures ?? undefined}
 		/>
 	);
 };

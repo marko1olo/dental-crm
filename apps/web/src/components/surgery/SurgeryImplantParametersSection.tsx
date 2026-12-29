@@ -96,6 +96,11 @@ export const SurgeryImplantParametersSection: React.FC<SurgeryImplantParametersS
 	const availableLengths = selectedSystem?.standardLengthsMm?.length
 		? selectedSystem.standardLengthsMm
 		: [8.5, 10.0, 11.5, 13.0];
+	const implantSystems = getSurgeryImplantSystems();
+	const trimmedBrand = selectedBrand.trim();
+	const hasCustomBrandChip =
+		trimmedBrand.length > 0 &&
+		!implantSystems.some((sys) => sys.brandName === trimmedBrand);
 
 	return (
 		<div className="flex flex-col gap-1.5 p-2 rounded-xl border border-[var(--line)] bg-[var(--paper-soft)]">
@@ -137,15 +142,28 @@ export const SurgeryImplantParametersSection: React.FC<SurgeryImplantParametersS
 				</div>
 			)}
 			<div className="flex items-center gap-1.5 flex-wrap">
-				{getSurgeryImplantSystems().map((sys) => (
+				{hasCustomBrandChip ? (
+					<DenteButton
+						variant="secondary"
+						size="md"
+						aria-pressed={true}
+						onClick={() => onSelectBrand(trimmedBrand)}
+						className="px-3 text-xs font-bold rounded-xl bg-[var(--primary-soft)] text-[var(--primary-text)] border-[var(--primary)] font-semibold"
+						data-testid="brand-clinic-default"
+					>
+						{trimmedBrand}
+					</DenteButton>
+				) : null}
+				{implantSystems.map((sys) => (
 					<DenteButton
 						key={sys.id}
 						variant="secondary"
 						size="md"
+						aria-pressed={selectedBrand === sys.brandName}
 						onClick={() => onSelectBrand(sys.brandName)}
 						className={`px-3 text-xs font-bold rounded-xl ${
 							selectedBrand === sys.brandName
-								? "bg-[var(--primary-soft)] text-[var(--primary)] border-[var(--primary)] font-semibold"
+								? "bg-[var(--primary-soft)] text-[var(--primary-text)] border-[var(--primary)] font-semibold"
 								: ""
 						}`}
 						data-testid={`brand-${sys.id}`}
@@ -269,10 +287,11 @@ export const SurgeryImplantParametersSection: React.FC<SurgeryImplantParametersS
 				<DenteButton
 					variant="secondary"
 					size="md"
+					aria-pressed={capType === "fdm"}
 					onClick={() => onSelectCapType("fdm")}
 					className={`flex-1 px-2 text-xs font-bold rounded-xl ${
 						capType === "fdm"
-							? "bg-[var(--primary-soft)] text-[var(--primary)] border-[var(--primary)] font-semibold"
+							? "bg-[var(--primary-soft)] text-[var(--primary-text)] border-[var(--primary)] font-semibold"
 							: ""
 					}`}
 					data-testid="cap-fdm"
@@ -282,10 +301,11 @@ export const SurgeryImplantParametersSection: React.FC<SurgeryImplantParametersS
 				<DenteButton
 					variant="secondary"
 					size="md"
+					aria-pressed={capType === "plug"}
 					onClick={() => onSelectCapType("plug")}
 					className={`flex-1 px-2 text-xs font-bold rounded-xl ${
 						capType === "plug"
-							? "bg-[var(--primary-soft)] text-[var(--primary)] border-[var(--primary)] font-semibold"
+							? "bg-[var(--primary-soft)] text-[var(--primary-text)] border-[var(--primary)] font-semibold"
 							: ""
 					}`}
 					data-testid="cap-plug"

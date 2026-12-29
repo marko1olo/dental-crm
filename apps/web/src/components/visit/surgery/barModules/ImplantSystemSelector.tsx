@@ -74,6 +74,21 @@ export const ImplantSystemSelector: React.FC<ImplantSystemSelectorProps> = ({
 				</div>
 			) : (
 				<div className="flex items-center gap-1 flex-wrap">
+					{implantBrand.trim().length > 0 &&
+					!EXTENDED_SYSTEMS.some((s) => implantBrand === s.brand || implantBrand === s.id) ? (
+						<DenteButton
+							type="button"
+							variant="secondary"
+							aria-pressed={true}
+							size="sm"
+							title={implantBrand}
+							onClick={() => onApplyPreset({ brand: implantBrand })}
+							className="max-md:min-h-[44px] border-[var(--primary)] bg-[var(--primary-soft)] text-[var(--primary-text)]"
+							data-testid="btn-implant-system-clinic-default"
+						>
+							{implantBrand}
+						</DenteButton>
+					) : null}
 					{EXTENDED_SYSTEMS.map((s) => {
 						const isSelected = implantBrand === s.brand || implantBrand === s.id;
 						return (

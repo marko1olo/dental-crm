@@ -1,4 +1,6 @@
 import { useState, useEffect, useCallback } from "react";
+import type { EffectiveClinicMaterialStack } from "@dental/shared/settings";
+import { useEffectiveMaterialStack } from "../../../../hooks/useEffectiveMaterialStack";
 import { showToast } from "../../../GlobalToast";
 import { copyToClinicClipboard } from "../../../ui/CopyableValue";
 import {
@@ -17,6 +19,7 @@ export interface UseExtractionBarStateParams {
 	readonly doctorName?: string | undefined;
 	readonly onApplyProtocolText: (text: string) => void;
 	readonly onAddToInvoice?: ((services: readonly SurgicalServiceItem[]) => void) | undefined;
+	readonly materialStack?: EffectiveClinicMaterialStack | undefined;
 }
 
 export function useExtractionBarState({
@@ -25,10 +28,16 @@ export function useExtractionBarState({
 	doctorName = "",
 	onApplyProtocolText,
 	onAddToInvoice,
+	materialStack: overrideMaterialStack,
 }: UseExtractionBarStateParams) {
+	const { stack: effectiveMaterialStack } = useEffectiveMaterialStack({
+		overrideStack: overrideMaterialStack,
+	});
+	const clinicSuture = effectiveMaterialStack.sutures ?? "";
 	const [complexity, setComplexity] = useState<ExtractionComplexity>("simple");
 	const [selectedHemostasis, setSelectedHemostasis] = useState<SurgicalHemostasisMethod[]>(["alvogyl", "tampon"]);
-	const [sutureMaterial, setSutureMaterial] = useState<string>("Викрил 4-0");
+	const [manualSuture, setManualSuture] = useState<string | null>(null);
+	const sutureMaterial = manualSuture ?? clinicSuture;
 	const [isMobileSheetOpen, setIsMobileSheetOpen] = useState<boolean>(false);
 	const [isMobile, setIsMobile] = useState<boolean>(typeof window !== "undefined" && window.innerWidth < 768);
 
@@ -77,17 +86,18 @@ export function useExtractionBarState({
 
 	const handleApplyUncomplicatedNorm = useCallback(() => {
 		const uncomplicatedHemo: SurgicalHemostasisMethod[] = ["alvogyl", "hemostatic_sponge", "vicryl_suture", "tampon"];
+		const normSuture = sutureMaterial || clinicSuture || "ПГА 4-0";
 		onApplyProtocolText(buildStandardExtractionProtocolText({
-			...(effectiveTooth !== null ? { toothFdi: effectiveTooth } : {}), complexity, hemostasis: uncomplicatedHemo, sutureMaterial: "Викрил 4-0", postOpXray: true,
+			...(effectiveTooth !== null ? { toothFdi: effectiveTooth } : {}), complexity, hemostasis: uncomplicatedHemo, sutureMaterial: normSuture, postOpXray: true,
 		}));
 		setSelectedHemostasis(uncomplicatedHemo);
-		setSutureMaterial("Викрил 4-0");
+		setManualSuture(normSuture);
 		const services = getExtractionSurgicalServices({
-			complexity, ...(effectiveTooth !== null ? { toothFdi: effectiveTooth } : {}), hemostasis: uncomplicatedHemo, sutureMaterial: "Викрил 4-0",
+			complexity, ...(effectiveTooth !== null ? { toothFdi: effectiveTooth } : {}), hemostasis: uncomplicatedHemo, sutureMaterial: normSuture,
 		});
 		dispatchSurgicalServicesToInvoice({ toothFdi: effectiveTooth, customServices: services, onAddToInvoice });
 		showToast("✓ Физиологическая норма: Протокол без осложнений / Лунка ушита / Гемостаз полный", "success");
-	}, [complexity, effectiveTooth, onAddToInvoice, onApplyProtocolText]);
+	}, [clinicSuture, complexity, effectiveTooth, onAddToInvoice, onApplyProtocolText, sutureMaterial]);
 
 	const handleCopyPatientMemo = useCallback(() => {
 		const memo = buildPostExtractionMemoText({
@@ -104,14 +114,14 @@ export function useExtractionBarState({
 	}, [complexity, doctorName, effectiveTooth, patientName, selectedHemostasis]);
 
 	const handleSelectSuture = useCallback((suture: string) => {
-		setSutureMaterial(suture);
+		setManualSuture(suture);
 		onApplyProtocolText(buildStandardExtractionProtocolText({
 			...(effectiveTooth !== null ? { toothFdi: effectiveTooth } : {}), complexity, hemostasis: selectedHemostasis, sutureMaterial: suture, postOpXray: true,
 		}));
 	}, [complexity, effectiveTooth, onApplyProtocolText, selectedHemostasis]);
 
 	return {
-		complexity, selectedHemostasis, sutureMaterial, isMobileSheetOpen, isMobile,
+		complexity, selectedHemostasis, sutureMaterial, clinicSuture, isMobileSheetOpen, isMobile,
 		setIsMobileSheetOpen, toggleHemostasis, handleComplexityChange, handleAddServicesToInvoice,
 		handleApplyUncomplicatedNorm, handleCopyPatientMemo, handleSelectSuture,
 	};

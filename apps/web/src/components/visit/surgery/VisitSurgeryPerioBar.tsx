@@ -1,6 +1,8 @@
 import React, { useState, useCallback } from "react";
 import { Zap, Activity, MessageSquare, SlidersHorizontal, CheckCircle2, ShieldAlert } from "lucide-react";
+import type { EffectiveClinicMaterialStack } from "@dental/shared/settings";
 import type { SurgicalServiceItem, SurgicalOperationNorm } from "../../surgery/surgeryCatalogData";
+import { useEffectiveMaterialStack } from "../../../hooks/useEffectiveMaterialStack";
 import { getSurgicalCatalogServices, dispatchSurgicalServicesToInvoice } from "../../surgery/surgeryCatalogData";
 import { MobileBottomSheet } from "../../mobile/MobileBottomSheet";
 import { triggerHaptic } from "../../../native/mobileBridge";
@@ -13,6 +15,7 @@ export interface VisitSurgeryPerioBarProps {
 	readonly norm: SurgicalOperationNorm;
 	readonly onApplyProtocolText: (text: string) => void;
 	readonly onAddToInvoice?: ((services: readonly SurgicalServiceItem[]) => void) | undefined;
+	readonly materialStack?: EffectiveClinicMaterialStack | undefined;
 }
 
 const SOFT_TISSUE_TECHNIQUES = [
@@ -35,7 +38,12 @@ export const VisitSurgeryPerioBar: React.FC<VisitSurgeryPerioBarProps> = ({
 	norm,
 	onApplyProtocolText,
 	onAddToInvoice,
+	materialStack: overrideMaterialStack,
 }) => {
+	const { stack: effectiveMaterialStack } = useEffectiveMaterialStack({
+		overrideStack: overrideMaterialStack,
+	});
+	const clinicSuture = effectiveMaterialStack.sutures ?? "";
 	const isEmergency = norm.category === "emergency";
 	const [selectedTechnique, setSelectedTechnique] = useState<string>(
 		norm.id.includes("ctg")
@@ -48,7 +56,11 @@ export const VisitSurgeryPerioBar: React.FC<VisitSurgeryPerioBarProps> = ({
 						? "tunnel"
 						: "flap",
 	);
-	const [selectedSuture, setSelectedSuture] = useState<string>("Prolene 6-0");
+	const [manualSuture, setManualSuture] = useState<string | null>(null);
+	const selectedSuture = manualSuture ?? clinicSuture;
+	const hasCustomClinicSuture =
+		clinicSuture.length > 0 &&
+		!PERIO_SUTURE_OPTIONS.some((sut) => sut === clinicSuture);
 	const [isMobileSheetOpen, setIsMobileSheetOpen] = useState<boolean>(false);
 	const [isRubberDrainActive, setIsRubberDrainActive] = useState<boolean>(true);
 
@@ -58,7 +70,9 @@ export const VisitSurgeryPerioBar: React.FC<VisitSurgeryPerioBarProps> = ({
 		showToast(
 			isEmergency
 				? "✓ Норма периостотомии: дренаж установлен, экссудат эвакуирован, гемостаз полный"
-				: `✓ Физиологическая норма: ${norm.shortBadge}, швы ${selectedSuture} без натяжения, гемостаз полный`,
+				: selectedSuture
+					? `✓ Физиологическая норма: ${norm.shortBadge}, швы ${selectedSuture} без натяжения, гемостаз полный`
+					: `✓ Физиологическая норма: ${norm.shortBadge}, гемостаз полный`,
 			"success",
 		);
 	}, [isEmergency, norm, onApplyProtocolText, selectedSuture]);
@@ -149,6 +163,24 @@ export const VisitSurgeryPerioBar: React.FC<VisitSurgeryPerioBarProps> = ({
 					<div className="space-y-1.5">
 						<span className="text-[11px] font-bold text-[var(--muted)]">Микрохирургический шовный материал:</span>
 						<div className="flex items-center gap-2 flex-wrap">
+							{hasCustomClinicSuture ? (
+								<DenteButton
+									type="button"
+									variant="secondary"
+									size="sm"
+									aria-pressed={selectedSuture === clinicSuture}
+									onClick={() => setManualSuture(clinicSuture)}
+									className={`max-md:min-h-[44px] ${
+										selectedSuture === clinicSuture
+											? "border-[var(--primary)] bg-[var(--primary-soft)] text-[var(--primary-text)]"
+											: ""
+									}`}
+									data-testid="btn-suture-clinic-default"
+									leftIcon={selectedSuture === clinicSuture ? <CheckCircle2 className="w-3.5 h-3.5 shrink-0" /> : undefined}
+								>
+									<span>{clinicSuture}</span>
+								</DenteButton>
+							) : null}
 							{PERIO_SUTURE_OPTIONS.map((sut) => {
 								const isSel = selectedSuture === sut;
 								return (
@@ -157,7 +189,8 @@ export const VisitSurgeryPerioBar: React.FC<VisitSurgeryPerioBarProps> = ({
 										type="button"
 										variant={isSel ? "primary" : "secondary"}
 										size="sm"
-										onClick={() => setSelectedSuture(sut)}
+										aria-pressed={isSel}
+										onClick={() => setManualSuture(sut)}
 										className="max-md:min-h-[44px]"
 										data-testid={`btn-suture-${sut.replace(/\s+/g, "_")}`}
 										leftIcon={isSel ? <CheckCircle2 className="w-3.5 h-3.5 shrink-0" /> : undefined}

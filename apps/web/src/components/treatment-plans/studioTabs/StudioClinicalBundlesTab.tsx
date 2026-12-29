@@ -6,7 +6,13 @@
 import React, { useState, useMemo } from "react";
 import { Package, Plus, Check, ChevronDown, ChevronUp, Sparkles } from "lucide-react";
 import { formatPlural } from "@dental/shared/intl";
+import type { EffectiveClinicMaterialStack } from "@dental/shared/settings";
 import { CLINICAL_BUNDLES, type ClinicalBundleDefinition, type ClinicalBundleCategory } from "../bundlesEngine";
+import {
+	getPreferredImplantBrandFromStack,
+	useEffectiveMaterialStack,
+} from "../../../hooks/useEffectiveMaterialStack";
+import { navigateClinicHash } from "../../../router/hashRouteBus";
 import { formatRubles } from "../treatmentPlanTypes";
 import { DenteButton } from "../../ui/DenteButton";
 import { DenteInput } from "../../ui/DenteInput";
@@ -14,6 +20,89 @@ import { DenteInput } from "../../ui/DenteInput";
 export interface StudioClinicalBundlesTabProps {
 	readonly onAddBundleToStages: (bundle: ClinicalBundleDefinition, toothNumber?: number) => void;
 	readonly selectedToothNumber?: number;
+	readonly organizationId?: string | undefined;
+	readonly branchId?: string | null | undefined;
+	readonly materialStack?: EffectiveClinicMaterialStack | undefined;
+}
+
+function uniqueNonEmptyStrings(values: readonly (string | null | undefined)[]): string[] {
+	const seen = new Set<string>();
+	const result: string[] = [];
+	for (const raw of values) {
+		if (typeof raw !== "string") continue;
+		const trimmed = raw.trim();
+		if (!trimmed || seen.has(trimmed)) continue;
+		seen.add(trimmed);
+		result.push(trimmed);
+	}
+	return result;
+}
+
+/**
+ * Подбирает релевантные материалы из стека клиники под категорию пакета.
+ * При пустом стеке возвращает `null` (0px шума и 0 коммерческих брендов).
+ */
+export function getBundleMaterialStackHint(
+	bundle: Pick<ClinicalBundleDefinition, "category">,
+	stack: EffectiveClinicMaterialStack | null | undefined,
+): string | null {
+	if (!stack || !stack.hasAnyValue) return null;
+	const preferredImplant = getPreferredImplantBrandFromStack(stack);
+	let parts: string[] = [];
+	if (bundle.category === "surgery" || bundle.category === "implantation" || bundle.category === "implantology") {
+		parts = uniqueNonEmptyStrings([preferredImplant, stack.sutures, stack.boneGraft, stack.barrierMembrane]);
+	} else if (bundle.category === "periodontics") {
+		parts = uniqueNonEmptyStrings([stack.sutures, stack.boneGraft, stack.barrierMembrane, stack.hygieneMethod]);
+	} else if (bundle.category === "therapy") {
+		parts = uniqueNonEmptyStrings([stack.composite, stack.adhesive, stack.endoFilesAndSealer, stack.anesthesia]);
+	} else if (bundle.category === "orthopedics") {
+		parts = uniqueNonEmptyStrings([stack.ceramicsLab]);
+	} else if (bundle.category === "hygiene" || bundle.category === "prevention") {
+		parts = uniqueNonEmptyStrings([stack.hygieneMethod]);
+	}
+	return parts.length > 0 ? parts.join(" · ") : null;
+}
+
+/**
+ * Возвращает копию пакета с подставленными материалами из стека клиники
+ * (без мутации `CLINICAL_BUNDLES` и без коммерческих брендов при пустом стеке).
+ */
+export function enrichBundleWithMaterialStack(
+	bundle: ClinicalBundleDefinition,
+	stack: EffectiveClinicMaterialStack | null | undefined,
+): ClinicalBundleDefinition {
+	if (!stack || !stack.hasAnyValue) return bundle;
+	const preferredImplant = getPreferredImplantBrandFromStack(stack);
+	let changed = false;
+
+	const nextItems = bundle.items.map((it) => {
+		const text = `${it.name} ${it.category} ${it.materials}`.toLowerCase();
+		const matched: string[] = [];
+		if (preferredImplant && /имплант|implant/.test(text)) matched.push(preferredImplant);
+		if (stack.sutures && /шов|suture|нитя|нить/.test(text)) matched.push(stack.sutures);
+		if (stack.boneGraft && /костн|остео|графт|синус/.test(text)) matched.push(stack.boneGraft);
+		if (stack.barrierMembrane && /мембран/.test(text)) matched.push(stack.barrierMembrane);
+		if (stack.composite && /композит|реставрац|пломб|кариес/.test(text)) matched.push(stack.composite);
+		if (stack.adhesive && /адгез|бонд/.test(text)) matched.push(stack.adhesive);
+		if (stack.anesthesia && /анест|обезбол/.test(text)) matched.push(stack.anesthesia);
+		if (stack.ceramicsLab && /коронк|керам|циркон|винир|протез/.test(text)) matched.push(stack.ceramicsLab);
+		if (stack.endoFilesAndSealer && /канал|эндо|силер|пульп/.test(text)) matched.push(stack.endoFilesAndSealer);
+		if (stack.hygieneMethod && /гигиен|чистк|полиров|налёт|налет/.test(text)) matched.push(stack.hygieneMethod);
+
+		const cleanMatched = uniqueNonEmptyStrings(matched);
+		if (cleanMatched.length === 0) return it;
+		changed = true;
+		return {
+			...it,
+			materials: cleanMatched.join(" · "),
+		};
+	});
+
+	if (!changed) return bundle;
+	return {
+		...bundle,
+		items: nextItems,
+	};
 }
 
 export function sanitizeClinicalBundleCopy(text: string): string {
@@ -31,6 +120,7 @@ export function sanitizeClinicalBundleCopy(text: string): string {
 		.replace(/альвожиль/gi, "антисептическая паста")
 		.replace(/\bAlvogyl\b/gi, "антисептическая паста")
 		.replace(/\bOsstem\s*(?:TS-?III)?\s*\/\s*Dentium\b/gi, "титановый имплантат")
+		.replace(/пульпита\/периодонтита/gi, "пульпита или периодонтита")
 		.replace(/\b(?:Osstem|Dentium|Ethicon|Ubistesin|Ultracain|Hu-Friedy|Clinpro|Cleanic|Sanctuary|ProTaper|OptraGate|Vita|Duceram|Wirobond|Elite HD\+|Ultrapak|ViscoStat|Prolene|Septodont|BeeFill|AH Plus)\b/gi, "")
 		.replace(/\bNiTi[\s-]+мехобработка/gi, "машинная обработка каналов")
 		.replace(/\bNiTi\b/gi, "никель-титановый")
@@ -77,7 +167,15 @@ const formatVisitsCount = (n: number) =>
 export const StudioClinicalBundlesTab: React.FC<StudioClinicalBundlesTabProps> = ({
 	onAddBundleToStages,
 	selectedToothNumber: initialTooth,
+	organizationId,
+	branchId,
+	materialStack: overrideMaterialStack,
 }) => {
+	const { stack: effectiveMaterialStack } = useEffectiveMaterialStack({
+		organizationId,
+		branchId,
+		overrideStack: overrideMaterialStack,
+	});
 	const [activeCategory, setActiveCategory] = useState<ClinicalBundleCategory | "all">("all");
 	const [selectedTooth, setSelectedTooth] = useState<number | undefined>(initialTooth);
 	const [expandedBundleIds, setExpandedBundleIds] = useState<Record<string, boolean>>({});
@@ -95,7 +193,7 @@ export const StudioClinicalBundlesTab: React.FC<StudioClinicalBundlesTabProps> =
 	);
 
 	const handleAdd = (bundle: ClinicalBundleDefinition) => {
-		onAddBundleToStages(bundle, selectedTooth);
+		onAddBundleToStages(enrichBundleWithMaterialStack(bundle, effectiveMaterialStack), selectedTooth);
 		setRecentlyAddedId(bundle.id);
 		setTimeout(() => setRecentlyAddedId(null), 2500);
 	};
@@ -108,7 +206,7 @@ export const StudioClinicalBundlesTab: React.FC<StudioClinicalBundlesTabProps> =
 		<div className="space-y-2.5 pb-3" data-testid="studio-clinical-bundles-tab">
 			{/* Панель фильтров категорий и зуба FDI */}
 			<div className="flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-2.5 p-2.5 bg-[var(--paper-soft)] border border-[var(--line)] rounded-xl">
-				<div className="flex items-center gap-1.5 overflow-x-auto no-scrollbar py-0.5">
+				<div className="flex flex-wrap items-center gap-1.5 py-0.5">
 					{(["all", "therapy", "hygiene", "surgery", "orthopedics"] as const).map((cat) => (
 						<DenteButton
 							key={cat}
@@ -147,6 +245,25 @@ export const StudioClinicalBundlesTab: React.FC<StudioClinicalBundlesTabProps> =
 				</div>
 			</div>
 
+			{!effectiveMaterialStack.hasAnyValue ? (
+				<div
+					className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2 px-3 py-2.5 rounded-xl bg-[var(--paper-soft)] border border-[var(--line-subtle)] text-xs text-[var(--muted)]"
+					data-testid="bundles-empty-material-stack-hint"
+				>
+					<span>Материалы клиники не заданы — пакеты добавляются без привязки к системам.</span>
+					<DenteButton
+						type="button"
+						variant="secondary"
+						size="sm"
+						onClick={() => navigateClinicHash({ view: "settings", domain: "clinical", subTab: "procedure-boms" })}
+						className="self-start sm:self-auto shrink-0 max-md:min-h-[44px] px-3 text-xs text-[var(--primary-text)]"
+						data-testid="bundles-open-material-stack-settings-btn"
+					>
+						Настроить материалы
+					</DenteButton>
+				</div>
+			) : null}
+
 			{/* Уведомление об успешном добавлении */}
 			{recentlyAddedId && (
 				<div className="p-3 rounded-xl bg-[var(--teal-soft,rgba(13,148,136,0.12))] border border-[var(--teal,#0d9488)] text-[var(--teal,#0d9488)] text-xs font-bold flex items-center gap-2 animate-in fade-in">
@@ -161,6 +278,7 @@ export const StudioClinicalBundlesTab: React.FC<StudioClinicalBundlesTabProps> =
 					const isExpanded = Boolean(expandedBundleIds[bundle.id]);
 					const isRecent = recentlyAddedId === bundle.id;
 					const categoryTitle = CATEGORY_LABELS[bundle.category] || bundle.categoryLabel || "Комплекс";
+					const stackHint = getBundleMaterialStackHint(bundle, effectiveMaterialStack);
 					return (
 						<div
 							key={bundle.id}
@@ -200,12 +318,22 @@ export const StudioClinicalBundlesTab: React.FC<StudioClinicalBundlesTabProps> =
 								{sanitizeClinicalBundleCopy(bundle.description)}
 							</p>
 
+							{stackHint ? (
+								<div
+									className="mb-2 rounded-lg border border-[var(--line-subtle)] bg-[var(--paper-soft)] px-2 py-1 text-[11px] leading-snug text-[var(--ink-2)]"
+									data-testid={`bundle-material-stack-${bundle.id}`}
+								>
+									<span className="font-medium text-[var(--muted)]">Материалы клиники: </span>
+									<span>{stackHint}</span>
+								</div>
+							) : null}
+
 							{/* Раскрываемый список процедур */}
 							{isExpanded && (
 								<div className="mt-1 mb-3 pt-2 border-t border-[var(--line-subtle)] space-y-1.5 text-xs">
 									{bundle.items.map((item) => (
 										<div key={item.id} className="flex items-center justify-between gap-2 text-[11px]">
-											<span className="text-[var(--ink)] line-clamp-1">· {sanitizeClinicalBundleCopy(item.name)}</span>
+											<span className="text-[var(--ink)] min-w-0">· {sanitizeClinicalBundleCopy(item.name)}</span>
 											<span className="font-semibold text-[var(--muted)] shrink-0">{formatRubles(item.priceRub || item.unitPriceRub || 0)}</span>
 										</div>
 									))}

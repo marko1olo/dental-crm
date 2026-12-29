@@ -6,8 +6,9 @@ export interface ImplantParametersGridProps {
 	readonly implantDiameter: number;
 	readonly implantLength: number;
 	readonly implantTorque: number;
-	readonly implantCap: "fdm" | "plug";
+	readonly implantCap: "fdm" | "plug" | "";
 	readonly onApplyPreset: (overrides?: Partial<StandardImplantationParams>) => void;
+	readonly defaultSuture?: string | undefined;
 }
 
 const IMPLANT_SIZES = [
@@ -29,7 +30,9 @@ export const ImplantParametersGrid: React.FC<ImplantParametersGridProps> = ({
 	implantTorque,
 	implantCap,
 	onApplyPreset,
+	defaultSuture,
 }) => {
+	const clinicSuture = defaultSuture?.trim() || "";
 	return (
 		<>
 			{/* Размер (Ø × длина) */}
@@ -80,21 +83,23 @@ export const ImplantParametersGrid: React.FC<ImplantParametersGridProps> = ({
 						type="button"
 						variant={implantCap === "fdm" ? "primary" : "secondary"}
 						size="sm"
-						onClick={() => onApplyPreset({ capType: "fdm", sutureMaterial: "Prolene 4-0" })}
+						aria-pressed={implantCap === "fdm"}
+						onClick={() => onApplyPreset({ capType: "fdm", ...(clinicSuture ? { sutureMaterial: clinicSuture } : {}) })}
 						className="max-md:min-h-[44px]"
 						data-testid="btn-implant-cap-fdm"
 					>
-						ФДМ · Prolene 4-0
+						{clinicSuture ? `ФДМ · ${clinicSuture}` : "ФДМ"}
 					</DenteButton>
 					<DenteButton
 						type="button"
 						variant={implantCap === "plug" ? "primary" : "secondary"}
 						size="sm"
-						onClick={() => onApplyPreset({ capType: "plug", sutureMaterial: "Vicryl 4-0" })}
+						aria-pressed={implantCap === "plug"}
+						onClick={() => onApplyPreset({ capType: "plug", ...(clinicSuture ? { sutureMaterial: clinicSuture } : {}) })}
 						className="max-md:min-h-[44px]"
 						data-testid="btn-implant-cap-plug"
 					>
-						Заглушка · Vicryl
+						{clinicSuture ? `Заглушка · ${clinicSuture}` : "Заглушка"}
 					</DenteButton>
 				</div>
 			</div>

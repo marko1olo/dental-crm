@@ -1215,12 +1215,18 @@ export function useStudioPlanLifecycle({
 						...(validPlanId ? { planId: validPlanId } : {}),
 					});
 					resolvedTitle = applied.bundleTitle || bundle.title;
-					serverItems = applied.items.map((it) => {
+					serverItems = applied.items.map((it, idx) => {
 						const priceRub = kopecksToRubles(it.priceKopecks);
 						const unitPriceRub =
 							it.unitPriceKopecks !== undefined
 								? kopecksToRubles(it.unitPriceKopecks)
 								: priceRub;
+						const matchedBundleItem =
+							bundle.items.find(
+								(bItem) =>
+									bItem.serviceCode === it.serviceCode ||
+									(it.code804n && bItem.code804n === it.code804n),
+							) ?? bundle.items[idx];
 						return {
 							id: it.id,
 							priceId: it.serviceCode || it.code804n,
@@ -1238,6 +1244,7 @@ export function useStudioPlanLifecycle({
 							quantity: it.quantity || 1,
 							stageKind: "stage_custom",
 							toothNumber: it.toothNumber ?? toothNumber,
+							...(matchedBundleItem?.materials ? { materials: matchedBundleItem.materials } : {}),
 							isCompleted: false,
 						};
 					});
@@ -1280,6 +1287,7 @@ export function useStudioPlanLifecycle({
 					quantity: 1,
 					stageKind: "stage_custom",
 					toothNumber: toothNumber || it.toothNumber,
+					...(it.materials ? { materials: it.materials } : {}),
 					isCompleted: false,
 				}));
 
