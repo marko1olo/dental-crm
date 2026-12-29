@@ -89,3 +89,9 @@
 - [`cephQualityAndWhatIf.ts`](../../apps/web/src/components/radiology/cephModal/cephQualityAndWhatIf.ts) и [`bilateralCephTableMath.ts`](../../apps/web/src/components/radiology/cephModal/bilateralCephTableMath.ts)
 - [`realDicomJpegDecoder.ts`](../../apps/web/src/components/radiology/dicomLoader/realDicomJpegDecoder.ts) и [`dicomWasmCodecLoader.ts`](../../apps/web/src/components/radiology/dicomLoader/dicomWasmCodecLoader.ts)
 - [`viewerToolState.ts`](../../apps/api/src/routes/imaging/viewerToolState.ts)
+
+---
+
+## 7. Сравнительная опись UI `0.4.9–0.4.12` и волны DENTE X-Ray (`08AA`)
+
+- Полная дословная опись **всех 12 скриншотов и релиз-нотов `Oraxis CT 0.4.9–0.4.12`** (меню `Файл ▾`, левая рейка `С/П` + `Измерения D/A/R/P/T/G/V`, `Панорама`, `ВНЧС 9+9`, `Вторая КТ для сравнения`, `3D ViewCube`, `Своя / Окно / Качество изображения`, `Сообщить о проблеме` + анти-паттерн маскота/шеринга) и боевая дорожная карта волн **`W0..W8`** зафиксированы в [`08AA_ORAXIS_CT_BENCHMARK_VERBATIM_UI_SPEC_AND_XRAY_WAVES.md`](../../.agents/architecture/v2-horizon/08AA_ORAXIS_CT_BENCHMARK_VERBATIM_UI_SPEC_AND_XRAY_WAVES.md).
