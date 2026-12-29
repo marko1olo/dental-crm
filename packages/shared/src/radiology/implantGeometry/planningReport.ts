@@ -38,7 +38,10 @@ export function formatImplantPlanningReportA4(input: ImplantPlanningReportInput)
 	const clinicName = input.clinicName ?? "Стоматологический Центр DENTE";
 	const studyDate = input.studyDate ?? getClinicTodayYmd(DEFAULT_CLINIC_TIMEZONE);
 	const toothNumber = input.toothNumber ?? input.placement.toothNumber ?? null;
-	const implantModel = input.implantModel ?? input.placement.implantModel ?? "Dente BioImplant Ti Grade 4";
+	const implantModel =
+		input.implantModel?.trim() ||
+		input.placement.implantModel?.trim() ||
+		"Не указана";
 
 	const { dimensions, placement, safetyCheck } = input;
 	const dir = normalize3(placement.direction);

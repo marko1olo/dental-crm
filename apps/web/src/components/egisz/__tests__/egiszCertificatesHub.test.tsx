@@ -215,6 +215,19 @@ describe("EGISZ & Official Certificates Hub Decomposition (Mandates 8e, 8n & App
 		assert.ok(html.includes("Наименование клиники не указано"));
 	});
 
+	it("4.1c MedicalRecordExtractDrawer starts empty without phantom K02.1 or sanitation conclusion", () => {
+		const html = renderToString(
+			createElement(MedicalRecordExtractDrawer, {
+				patientName: "Федорова М.С.",
+				doctorName: "Врач А.В.",
+				clinicName: "ООО «ДЕНТЕ»",
+			}),
+		);
+		assert.equal(html.includes("K02.1"), false, "Must never prefill phantom K02.1 diagnosis");
+		assert.equal(html.includes("Полость рта санирована"), false, "Must never prefill phantom sanitation claim");
+		assert.equal(html.includes("Противопоказаний к санаторно-курортному лечению нет"), false);
+	});
+
 	it("4.2 generateMedicalRecordExtractPrintHtml produces valid statutory HTML without emojis", () => {
 		const payload: MedicalRecordExtractPayload = {
 			clinicName: "ООО «ДЕНТЕ СТОМАТОЛОГИЯ»",
@@ -228,6 +241,38 @@ describe("EGISZ & Official Certificates Hub Decomposition (Mandates 8e, 8n & App
 		assert.ok(html.includes("Алексеев Алексей Алексеевич"));
 		assert.ok(html.includes("Смирнов В.В."));
 		assert.ok(html.includes("ООО «ДЕНТЕ СТОМАТОЛОГИЯ»"));
+	});
+
+	it("4.2b generateMedicalRecordExtractPrintHtml leaves empty/blank clinical fields honest without fabricated diagnosis", () => {
+		const blankHtml = generateMedicalRecordExtractPrintHtml({
+			clinicName: "ООО «ДЕНТЕ»",
+			patientFullName: "Соколова И.В.",
+			extractType: "clinical_extract",
+			doctorFullName: "Врач А.В.",
+			diagnosisText: "   ",
+			conclusionText: "",
+		});
+		assert.ok(blankHtml.includes("ФОРМА 043/У"), "Statutory extract heading must remain intact");
+		assert.equal(blankHtml.includes("K02.1"), false, "Must never fabricate K02.1 diagnosis when empty");
+		assert.equal(blankHtml.includes("Полость рта санирована"), false, "Must never fabricate sanitation conclusion when empty");
+		assert.equal(blankHtml.includes("Плановый осмотр стоматолога 1 раз в 6 месяцев"), false, "Must never fabricate recommendations when empty");
+		assert.ok(blankHtml.includes("Не указан"));
+		assert.ok(blankHtml.includes("Не указано"));
+		assert.ok(blankHtml.includes("Не указаны"));
+
+		const filledHtml = generateMedicalRecordExtractPrintHtml({
+			clinicName: "ООО «ДЕНТЕ»",
+			patientFullName: "Соколова И.В.",
+			extractType: "sanatorium",
+			doctorFullName: "Врач А.В.",
+			diagnosisText: "K08.1 <script>alert(1)</script>",
+			conclusionText: "Санация завершена 12.12.2026.",
+			recommendationsText: "Осмотр через 12 месяцев.",
+		});
+		assert.ok(filledHtml.includes("ФОРМА 072/У"));
+		assert.ok(filledHtml.includes("K08.1 &lt;script&gt;alert(1)&lt;/script&gt;"));
+		assert.ok(filledHtml.includes("Санация завершена 12.12.2026."));
+		assert.ok(filledHtml.includes("Осмотр через 12 месяцев."));
 	});
 
 	it("5.1 DmsStudioModal in production mode renders honest empty state without leaks (Mandate 8wy)", () => {

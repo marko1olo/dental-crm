@@ -19,9 +19,7 @@ export const MedicalRecordExtractDrawer: React.FC<MedicalRecordExtractDrawerProp
 	onDownloadPdf,
 }) => {
 	const [extractType, setExtractType] = useState<"sanitation" | "sanatorium" | "clinical_extract">("sanitation");
-	const [conclusion, setConclusion] = useState<string>(
-		"Полость рта санирована. Очагов хронической одонтогенной инфекции не выявлено. Противопоказаний к санаторно-курортному лечению нет.",
-	);
+	const [conclusion, setConclusion] = useState<string>("");
 
 	const extractOptions = [
 		{ id: "sanitation", title: "Справка о санации", desc: "Для работы, бассейна, школы и плановой госпитализации" },
@@ -29,23 +27,12 @@ export const MedicalRecordExtractDrawer: React.FC<MedicalRecordExtractDrawerProp
 		{ id: "clinical_extract", title: "Выписка из медицинской карты", desc: "Полная выписка диагнозов и оказанных услуг" },
 	] as const;
 
-	const handleExtractTypeChange = (type: "sanitation" | "sanatorium" | "clinical_extract") => {
-		setExtractType(type);
-		if (type === "sanitation") {
-			setConclusion("Полость рта санирована. Зубные ряды интактны, дефектов пломб нет. В лечении не нуждается.");
-		} else if (type === "sanatorium") {
-			setConclusion("Полость рта санирована. Очагов хронической одонтогенной инфекции не выявлено. Санаторно-курортное лечение показано.");
-		} else {
-			setConclusion("Клинический диагноз: K02.1 Кариес дентина (пролечен). Рекомендован плановый осмотр через 6 месяцев.");
-		}
-	};
-
 	const currentPayload: MedicalRecordExtractPayload = {
 		clinicName,
 		patientFullName: patientName,
 		extractType,
 		doctorFullName: doctorName,
-		conclusionText: conclusion,
+		...(conclusion.trim().length > 0 ? { conclusionText: conclusion.trim() } : {}),
 	};
 
 	return (
@@ -63,7 +50,7 @@ export const MedicalRecordExtractDrawer: React.FC<MedicalRecordExtractDrawerProp
 							key={opt.id}
 							variant="secondary"
 							size="md"
-							onClick={() => handleExtractTypeChange(opt.id)}
+							onClick={() => setExtractType(opt.id)}
 							className={`!h-auto !py-3 !px-3.5 !items-start !justify-start !text-left flex-col gap-1 whitespace-normal ${
 								active ? "border-[var(--primary)] bg-[var(--paper-soft)] shadow-xs" : ""
 							}`}
@@ -80,7 +67,7 @@ export const MedicalRecordExtractDrawer: React.FC<MedicalRecordExtractDrawerProp
 				rows={3}
 				value={conclusion}
 				onChange={(e) => setConclusion(e.target.value)}
-				placeholder="Введите заключение..."
+				placeholder="Укажите клиническое заключение по данным осмотра"
 			/>
 
 			<div className="flex items-center gap-3 rounded-xl border border-[var(--line)] bg-[var(--paper-soft)] p-3">

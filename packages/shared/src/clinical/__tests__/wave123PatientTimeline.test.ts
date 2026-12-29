@@ -487,8 +487,9 @@ describe("Wave 123: Patient Timeline Engine (DentalPin Adaptation)", () => {
 				"A4 summary must not contain standard unicode emojis",
 			);
 
-			// Required Russian medical discharge structure
-			assert.match(summary, /ВЫПИСКА ИЗ МЕДИЦИНСКОЙ КАРТЫ СТОМАТОЛОГИЧЕСКОГО ПАЦИЕНТА \(ФОРМА 043\/У\)/);
+			// Required patient chronology structure (no Form 043/u header on mixed CRM timeline)
+			assert.match(summary, /ХРОНОЛОГИЯ ЛЕЧЕНИЯ ПАЦИЕНТА/);
+			assert.equal(/043\s*\/\s*[уУuU]/.test(summary), false, "CRM chronology must not claim statutory Form 043/u");
 			assert.match(summary, /Пациент: Иванов Иван Иванович/);
 			assert.match(summary, /Дата рождения: 15\.04\.1985/);
 			assert.match(summary, /Всего записей в хронологии: 7/);

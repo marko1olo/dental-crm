@@ -530,6 +530,42 @@ describe("Wave 130: CBCT 3D Implant Geometry & Mesh Generator Engine", () => {
 			assert.strictEqual(emojiRegex.test(report), false);
 		});
 
+		it("omits fabricated implant brand when implantModel is missing or blank", () => {
+			const baseInput = {
+				dimensions: standardDims,
+				placement: {
+					position: [0, 0, 0] as Vec3,
+					direction: [0, 0, 1] as Vec3,
+				},
+				safetyCheck: {
+					isSafe: true,
+					minCanalDistanceMm: 4.0,
+					minAdjacentDistanceMm: 2.0,
+					corticalClearanceMm: 1.5,
+					violations: [],
+				},
+			};
+
+			const missingReport = formatImplantPlanningReportA4(baseInput);
+			assert.equal(missingReport.includes("Dente BioImplant"), false);
+			assert.ok(missingReport.includes("Модель имплантата                  : Не указана"));
+
+			const whitespaceReport = formatImplantPlanningReportA4({
+				...baseInput,
+				implantModel: "   ",
+				placement: { ...baseInput.placement, implantModel: "" },
+			});
+			assert.equal(whitespaceReport.includes("Dente BioImplant"), false);
+			assert.ok(whitespaceReport.includes("Модель имплантата                  : Не указана"));
+
+			const fallbackToPlacement = formatImplantPlanningReportA4({
+				...baseInput,
+				implantModel: "   ",
+				placement: { ...baseInput.placement, implantModel: "  BLX 4.0x10  " },
+			});
+			assert.ok(fallbackToPlacement.includes("Модель имплантата                  : BLX 4.0x10"));
+		});
+
 		it("handles degenerate empty/single-point canal splines and insufficient arch points gracefully", () => {
 			const emptyCanalRes = checkImplantSafetyDistances(
 				{ position: [0, 0, 0], direction: [0, 0, 1], dimensions: standardDims },

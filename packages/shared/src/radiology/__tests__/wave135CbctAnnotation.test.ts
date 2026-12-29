@@ -221,6 +221,8 @@ describe("Wave 135: CBCT 2D/3D Annotation Layer & 3D Volume Preset Engine", () =
 
 		assert.ok(report.includes("ПРОТОКОЛ РЕНТГЕНОМОРФОМЕТРИЧЕСКИХ ИЗМЕРЕНИЙ"));
 		assert.ok(report.includes("Медкарта приёма"));
+		assert.ok(report.includes("СанПиН 2.6.4115-25"));
+		assert.equal(report.includes("2.6.1.1192-03"), false, "Cancelled SanPiN 2.6.1.1192-03 must not appear");
 		assert.equal(/043\s*\/\s*[уУuU]/.test(report), false);
 		assert.equal(/стоматологического\s+больного/i.test(report), false);
 		assert.ok(report.includes("Алексеев Алексей Алексеевич"));

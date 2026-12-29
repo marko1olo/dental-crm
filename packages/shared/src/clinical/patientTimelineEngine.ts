@@ -688,7 +688,7 @@ const CATEGORY_TAG_LABELS_RU: Record<TimelineCategory, string> = {
 };
 
 /**
- * Generates a clean, structured outpatient chronology summary for A4 medical discharge / Form 043/u.
+ * Generates a clean, structured patient chronology summary for A4 print output.
  *
  * Invariants (Mandate 8d item 7):
  * - STRICTLY 0 EMOJIS (no cartoon icons, no unicode emojis).
@@ -726,7 +726,7 @@ export function formatTimelineA4Summary(
 	const subSeparator = "-".repeat(78);
 
 	lines.push(separator);
-	lines.push("ВЫПИСКА ИЗ МЕДИЦИНСКОЙ КАРТЫ СТОМАТОЛОГИЧЕСКОГО ПАЦИЕНТА (ФОРМА 043/У)");
+	lines.push("ХРОНОЛОГИЯ ЛЕЧЕНИЯ ПАЦИЕНТА");
 	lines.push("СКВОЗНОЙ ХРОНОЛОГИЧЕСКИЙ РЕЕСТР СОБЫТИЙ И МАНИПУЛЯЦИЙ");
 	lines.push(separator);
 	lines.push(`Пациент: ${safeName}`);

@@ -30,6 +30,9 @@ export function generateMedicalRecordExtractPrintHtml(payload: MedicalRecordExtr
 		clinical_extract: "ВЫПИСКА ИЗ МЕДИЦИНСКОЙ КАРТЫ СТОМАТОЛОГИЧЕСКОГО ПАЦИЕНТА (ФОРМА 043/У)",
 	};
 	const title = titleMap[payload.extractType] || titleMap.clinical_extract;
+	const diagnosisText = payload.diagnosisText?.trim() || "Не указан";
+	const conclusionText = payload.conclusionText?.trim() || "Не указано";
+	const recommendationsText = payload.recommendationsText?.trim() || "Не указаны";
 
 	return `<!DOCTYPE html>
 <html lang="ru">
@@ -63,13 +66,13 @@ export function generateMedicalRecordExtractPrintHtml(payload: MedicalRecordExtr
 	<div class="field-row"><span class="field-label">Дата рождения:</span> ${birthDateStr} &nbsp;&nbsp;|&nbsp;&nbsp; <span class="field-label">Номер карты:</span> ${escapeXml(payload.patientCardNumber || "б/н")}</div>
 
 	<div class="section-title">ДИАГНОЗ И СОСТОЯНИЕ ЗУБОЧЕЛЮСТНОЙ СИСТЕМЫ</div>
-	<div class="field-row">${escapeXml(payload.diagnosisText || "K02.1 Кариес дентина (пролечен). Дефектов зубных рядов, требующих неотложного лечения, не выявлено.")}</div>
+	<div class="field-row">${escapeXml(diagnosisText)}</div>
 
 	<div class="section-title">ЗАКЛЮЧЕНИЕ СПЕЦИАЛИСТА</div>
-	<div class="box-conclusion"><strong>${escapeXml(payload.conclusionText || "Полость рта санирована. Очагов хронической одонтогенной инфекции не выявлено. Противопоказаний к санаторно-курортному лечению нет.")}</strong></div>
+	<div class="box-conclusion"><strong>${escapeXml(conclusionText)}</strong></div>
 
 	<div class="section-title">РЕКОМЕНДАЦИИ</div>
-	<div class="field-row">${escapeXml(payload.recommendationsText || "Плановый осмотр стоматолога 1 раз в 6 месяцев. Соблюдение гигиены полости рта.")}</div>
+	<div class="field-row">${escapeXml(recommendationsText)}</div>
 
 	<div class="signature-box">
 		<div>
