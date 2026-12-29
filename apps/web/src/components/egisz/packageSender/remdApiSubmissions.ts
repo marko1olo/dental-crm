@@ -4,7 +4,7 @@
  */
 
 import { fetchEgiszOutboxRowsApi, submitEgiszPackageApi, type EgiszRequestOptions } from "../../../services/egiszApi";
-import type { EgiszClinicInfo } from "../egiszRemdEngine";
+import { canonicalizeCdaXml, type EgiszClinicInfo } from "../egiszRemdEngine";
 import { type RemdDocumentRecord, mapOutboxRowToRemdRecord } from "../egiszJournalData";
 import type { SubmitCdaPackageOptions } from "./packageSenderTypes";
 
@@ -37,25 +37,23 @@ export async function submitCdaPackageToRemd({
 		signatureBase64: sig.signatureBase64,
 		certificateSerialNumber: sig.certificateSerialNumber,
 		certificateSubject: sig.certificateSubject,
-		signedAt: sig.signedAt || new Date().toISOString(),
+		signedAt: sig.signedAt,
 		algorithmOid: sig.algorithmOid || "1.2.643.7.1.1.1.1",
 	} : undefined;
 
+	const docTypeNsiCode = String(semdPayload.docTypeCode || "108");
 	const packageBody = {
-		cdaXml: generatedXml,
-		doctorSignature: sigEntry(doctorSig),
-		...(moSig ? { clinicSignature: sigEntry(moSig), moSignature: sigEntry(moSig) } : {}),
-		docType: String(semdPayload.docTypeCode || "108"),
-		patientId: cleanPatientSnils || "patient",
-		visitId: effectiveVisitId,
 		documentId: effectiveVisitId,
 		documentVersion: semdPayload.documentVersion || 1,
-		xmlCanonicalPayload: generatedXml,
+		docTypeNsiCode,
+		xmlCanonicalPayload: canonicalizeCdaXml(generatedXml),
+		doctorSignature: sigEntry(doctorSig),
+		...(moSig ? { moSignature: sigEntry(moSig) } : {}),
 		metadata: {
-			patientSnils: cleanPatientSnils,
+			...(cleanPatientSnils ? { patientSnils: cleanPatientSnils } : {}),
 			clinicOid: semdPayload.clinic.clinicOid || "",
 			...(semdPayload.clinic.clinicOgrn ? { clinicOgrn: semdPayload.clinic.clinicOgrn } : {}),
-			docTypeNsiCode: String(semdPayload.docTypeCode || "108"),
+			docTypeNsiCode,
 		},
 	};
 

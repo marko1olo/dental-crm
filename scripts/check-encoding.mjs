@@ -38,8 +38,8 @@
  */
 
 import { spawnSync } from "node:child_process";
-import { existsSync, readdirSync, readFileSync, statSync } from "node:fs";
-import { dirname, join, relative } from "node:path";
+import { existsSync, readdirSync, readFileSync, realpathSync, statSync } from "node:fs";
+import { dirname, isAbsolute, join, relative, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { printFailureManifesto } from "./manifests/failure-manifestos.mjs";
 
@@ -368,7 +368,113 @@ function* filesToCheck() {
 	}
 }
 
-const stagedOnly = process.argv.includes("--staged");
+function parseExplicitFilesArg(argv) {
+	let hasFlag = false;
+	const files = [];
+	for (let i = 0; i < argv.length; i += 1) {
+		const arg = argv[i];
+		if (arg.startsWith("--files=")) {
+			hasFlag = true;
+			const rawVal = arg.slice("--files=".length);
+			for (const piece of rawVal.split(",")) {
+				const trimmed = piece.trim();
+				if (trimmed.length > 0) files.push(trimmed);
+			}
+			continue;
+		}
+		if (arg === "--files") {
+			hasFlag = true;
+			for (let j = i + 1; j < argv.length; j += 1) {
+				const next = argv[j];
+				if (next.startsWith("-")) break;
+				const trimmed = next.trim();
+				if (trimmed.length > 0) files.push(trimmed);
+				i = j;
+			}
+		}
+	}
+	return { hasFlag, files };
+}
+
+function collectHeadDiffPaths() {
+	const out = spawnSync("git", ["-c", "core.quotepath=false", "diff", "--name-only", "HEAD", "-z"], {
+		cwd: repoRoot,
+		encoding: "buffer",
+		maxBuffer: 32 * 1024 * 1024,
+	});
+	if (out.status !== 0) return new Set();
+	return new Set(
+		out.stdout
+			.toString("utf8")
+			.split("\0")
+			.filter(Boolean)
+			.map((p) => p.replaceAll("\\", "/").replace(/^\.\//, "")),
+	);
+}
+
+function resolveValidatedExplicitFiles(filesArg) {
+	const realRoot = realpathSync(repoRoot);
+	let headDiffPaths = null;
+	const resolved = [];
+	const errors = [];
+	const seen = new Set();
+
+	for (const raw of filesArg) {
+		const abs = resolve(repoRoot, raw);
+		const rel = relative(repoRoot, abs);
+		if (!rel || rel.startsWith("..") || isAbsolute(rel)) {
+			errors.push(`Путь выходит за пределы корня репозитория: ${raw}`);
+			continue;
+		}
+		const normRel = rel.replaceAll("\\", "/");
+		if (!existsSync(abs)) {
+			if (headDiffPaths === null) headDiffPaths = collectHeadDiffPaths();
+			if (headDiffPaths.has(normRel)) {
+				continue;
+			}
+			errors.push(`Файл не найден: ${raw}`);
+			continue;
+		}
+		const realAbs = realpathSync(abs);
+		const realRel = relative(realRoot, realAbs);
+		if (!realRel || realRel.startsWith("..") || isAbsolute(realRel)) {
+			errors.push(`Симлинк ведёт за пределы корня репозитория: ${raw}`);
+			continue;
+		}
+		const st = statSync(abs);
+		if (!st.isFile()) {
+			errors.push(`Путь не является обычным файлом: ${raw}`);
+			continue;
+		}
+		if (seen.has(normRel)) continue;
+		seen.add(normRel);
+		resolved.push({ relativePath: normRel, fullPath: abs, size: st.size });
+	}
+
+	return { resolved, errors };
+}
+
+const cliArgs = process.argv.slice(2);
+const stagedOnly = cliArgs.includes("--staged");
+const explicitFilesSpec = parseExplicitFilesArg(cliArgs);
+const filesOnly = explicitFilesSpec.hasFlag;
+
+if (stagedOnly && filesOnly) {
+	console.error("Нельзя одновременно указывать --staged и --files.");
+	process.exit(2);
+}
+if (filesOnly && explicitFilesSpec.files.length === 0) {
+	console.error("Флаг --files указан без списка файлов.");
+	process.exit(2);
+}
+
+const explicitEntries = filesOnly ? resolveValidatedExplicitFiles(explicitFilesSpec.files) : null;
+if (explicitEntries && explicitEntries.errors.length > 0) {
+	for (const err of explicitEntries.errors) {
+		console.error(`[check-encoding --files] ${err}`);
+	}
+	process.exit(2);
+}
 
 function gitStagedFiles() {
 	const out = spawnSync(
@@ -461,6 +567,19 @@ function readStagedBlobs(relPaths) {
 }
 
 function* entriesToCheck() {
+	if (explicitEntries) {
+		for (const item of explicitEntries.resolved) {
+			const parts = item.relativePath.split("/");
+			if (parts.some((part) => SKIP_DIRS.has(part))) continue;
+			if (!CHECKED_EXTENSIONS.some((extension) => item.relativePath.toLowerCase().endsWith(extension))) continue;
+			if (item.size > 8 * 1024 * 1024) continue;
+			yield {
+				relativePath: item.relativePath,
+				buffer: readFileSync(item.fullPath),
+			};
+		}
+		return;
+	}
 	if (stagedOnly) {
 		const staged = gitStagedFiles();
 		if (!staged) {
@@ -587,9 +706,11 @@ for (const { relativePath, buffer } of entriesToCheck()) {
 
 if (problems.length === 0) {
 	console.log(
-		stagedOnly
-			? `Кодировка в порядке (staged): проверено ${checked} файлов из индекса, замечаний нет.`
-			: `Кодировка в порядке: проверено ${checked} файлов, замечаний нет.`,
+		filesOnly
+			? `Кодировка в порядке: проверено ${checked} файлов (--files), замечаний нет.`
+			: stagedOnly
+				? `Кодировка в порядке (staged): проверено ${checked} файлов из индекса, замечаний нет.`
+				: `Кодировка в порядке: проверено ${checked} файлов, замечаний нет.`,
 	);
 	process.exit(0);
 }

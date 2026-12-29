@@ -3,6 +3,7 @@
 import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
 import fs from "node:fs";
+import os from "node:os";
 import path from "node:path";
 import test from "node:test";
 import { fileURLToPath } from "node:url";
@@ -324,5 +325,120 @@ test("check-encoding.mjs --staged reads exact Git index blobs (UTF-8, Cyrillic, 
 		assert.match(runDel.stdout, /проверено 0 файлов из индекса/);
 	} finally {
 		fs.rmSync(tmpRepo, { recursive: true, force: true });
+	}
+});
+
+test("check-encoding.mjs --files supports space & comma lists, blocks traversal/missing/staged-mix, skips deleted tracked", () => {
+	const tmpRepo = fs.mkdtempSync(path.join(root, "node_modules", ".cache", "enc-files-"));
+	const outsideDir = fs.mkdtempSync(path.join(os.tmpdir(), "dente-enc-outside-"));
+	const git = (args) => {
+		const r = spawnSync("git", args, { cwd: tmpRepo, encoding: "utf8" });
+		assert.equal(r.status, 0, `git ${args.join(" ")} failed: ${r.stderr}`);
+		return r.stdout;
+	};
+	try {
+		fs.mkdirSync(path.join(tmpRepo, "scripts", "manifests"), { recursive: true });
+		fs.copyFileSync(path.join(root, "scripts", "check-encoding.mjs"), path.join(tmpRepo, "scripts", "check-encoding.mjs"));
+		fs.copyFileSync(
+			path.join(root, "scripts", "manifests", "failure-manifestos.mjs"),
+			path.join(tmpRepo, "scripts", "manifests", "failure-manifestos.mjs"),
+		);
+		git(["init"]);
+		git(["config", "user.email", "test@example.invalid"]);
+		git(["config", "user.name", "Test"]);
+
+		const cleanA = path.join(tmpRepo, "docs", "чистый.md");
+		const cleanB = path.join(tmpRepo, "docs", "second.ts");
+		const bomSibling = path.join(tmpRepo, "docs", "bom.md");
+		const deletedDoc = path.join(tmpRepo, "docs", "deleted.md");
+		const outsideFile = path.join(outsideDir, "outside.md");
+		fs.mkdirSync(path.dirname(cleanA), { recursive: true });
+		fs.writeFileSync(cleanA, "# Чистый UTF-8 файл\n", "utf8");
+		fs.writeFileSync(cleanB, "export const ok = 'привет';\n", "utf8");
+		fs.writeFileSync(bomSibling, Buffer.concat([Buffer.from([0xef, 0xbb, 0xbf]), Buffer.from("# BOM\n", "utf8")]));
+		fs.writeFileSync(deletedDoc, "# Удалён\n", "utf8");
+		fs.writeFileSync(outsideFile, "# Outside\n", "utf8");
+		git(["add", "docs/deleted.md"]);
+		git(["commit", "-m", "chore: seed deleted"]);
+		fs.rmSync(deletedDoc);
+
+		// 1. Space-separated --files skips unrelated BOM sibling and checks exact count
+		const runSpace = spawnSync(
+			process.execPath,
+			[path.join(tmpRepo, "scripts", "check-encoding.mjs"), "--files", "docs/чистый.md", "docs/second.ts"],
+			{ cwd: tmpRepo, encoding: "utf8" },
+		);
+		assert.equal(runSpace.status, 0, runSpace.stderr);
+		assert.match(runSpace.stdout, /проверено 2 файлов \(--files\)/);
+
+		// 2. Comma-separated --files=a,b detects BOM cleanly
+		const runCommaBom = spawnSync(
+			process.execPath,
+			[path.join(tmpRepo, "scripts", "check-encoding.mjs"), "--files=docs/чистый.md,docs/bom.md"],
+			{ cwd: tmpRepo, encoding: "utf8" },
+		);
+		assert.equal(runCommaBom.status, 1, "Expected BOM failure in --files=a,b mode");
+		assert.match(`${runCommaBom.stdout}${runCommaBom.stderr}`, /\[BOM\]/);
+
+		// 3. Path traversal outside repoRoot fails honestly (exit 2)
+		const relOutside = path.relative(tmpRepo, outsideFile);
+		const runTraversal = spawnSync(
+			process.execPath,
+			[path.join(tmpRepo, "scripts", "check-encoding.mjs"), "--files", relOutside],
+			{ cwd: tmpRepo, encoding: "utf8" },
+		);
+		assert.equal(runTraversal.status, 2, `Expected exit 2 for traversal, got ${runTraversal.status}`);
+		assert.match(runTraversal.stderr, /выходит за пределы корня репозитория/);
+
+		// 4. Symlink escaping repoRoot fails honestly (exit 2) when OS allows symlink creation
+		const escapeLink = path.join(tmpRepo, "docs", "escape-link.md");
+		let symlinkCreated = false;
+		try {
+			fs.symlinkSync(outsideFile, escapeLink);
+			symlinkCreated = true;
+		} catch (symlinkErr) {
+			const code = symlinkErr && typeof symlinkErr === "object" && "code" in symlinkErr ? symlinkErr.code : "";
+			if (code !== "EPERM" && code !== "EACCES") throw symlinkErr;
+			symlinkCreated = false;
+		}
+		if (symlinkCreated) {
+			const runSymlink = spawnSync(
+				process.execPath,
+				[path.join(tmpRepo, "scripts", "check-encoding.mjs"), "--files", "docs/escape-link.md"],
+				{ cwd: tmpRepo, encoding: "utf8" },
+			);
+			assert.equal(runSymlink.status, 2, `Expected exit 2 for symlink escape, got ${runSymlink.status}`);
+			assert.match(runSymlink.stderr, /Симлинк ведёт за пределы/);
+		}
+
+		// 5. Missing file (ENOENT) fails honestly (exit 2); deleted tracked file skips cleanly (exit 0)
+		const runMissing = spawnSync(
+			process.execPath,
+			[path.join(tmpRepo, "scripts", "check-encoding.mjs"), "--files", "docs/nonexistent.md"],
+			{ cwd: tmpRepo, encoding: "utf8" },
+		);
+		assert.equal(runMissing.status, 2);
+		assert.match(runMissing.stderr, /Файл не найден/);
+
+		const runDeletedTracked = spawnSync(
+			process.execPath,
+			[path.join(tmpRepo, "scripts", "check-encoding.mjs"), "--files", "docs/deleted.md"],
+			{ cwd: tmpRepo, encoding: "utf8" },
+		);
+		assert.equal(runDeletedTracked.status, 0, runDeletedTracked.stderr);
+		assert.match(runDeletedTracked.stdout, /проверено 0 файлов \(--files\)/);
+
+		// 6. Empty --files, --files=, and --staged + --files combination fail honestly (exit 2)
+		for (const args of [["--files"], ["--files="], ["--files", "--staged"], ["--staged", "--files", "docs/чистый.md"]]) {
+			const runBad = spawnSync(
+				process.execPath,
+				[path.join(tmpRepo, "scripts", "check-encoding.mjs"), ...args],
+				{ cwd: tmpRepo, encoding: "utf8" },
+			);
+			assert.equal(runBad.status, 2, `Expected exit 2 for args ${args.join(" ")}, got ${runBad.status}`);
+		}
+	} finally {
+		fs.rmSync(tmpRepo, { recursive: true, force: true });
+		fs.rmSync(outsideDir, { recursive: true, force: true });
 	}
 });

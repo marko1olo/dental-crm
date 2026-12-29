@@ -731,6 +731,15 @@ describe("Windows Zero-IT Installer & Service Suite (H-59)", () => {
 
 			const leafRefreshedX509 = readX509Details(second.leafCertPath);
 			assert.strictEqual(leafRefreshedX509.sanEntries.has("IP Address:192.168.10.99"), true);
+
+			// Invalid httpsPort values must throw instead of silently defaulting to 4443
+			for (const badPort of [0, -1, 65536, 99999, "0", "99999", "abc", "4443abc", "4443.5", ""]) {
+				assert.throws(
+					() => ensureClinicLanTlsFiles({ configDir: tmpRoot, httpsPort: badPort }),
+					/Invalid httpsPort/,
+					`Expected Invalid httpsPort for ${String(badPort)}`,
+				);
+			}
 		} finally {
 			fs.rmSync(tmpRoot, { recursive: true, force: true });
 		}

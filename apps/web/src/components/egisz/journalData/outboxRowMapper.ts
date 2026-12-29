@@ -318,7 +318,7 @@ export function mapOutboxRowToRemdRecord(raw: unknown, clinicFallback?: unknown)
 	if (!doctorSignature && item.doctorSignaturePkcs7) {
 		doctorSignature = {
 			signatureBase64: String(item.doctorSignaturePkcs7), certificateSerialNumber: String(item.doctorCertSerial || ""),
-			certificateSubject: String(item.doctorCertSubject || doctorName), signedAt: String(item.doctorSignedAt || new Date().toISOString()),
+			certificateSubject: String(item.doctorCertSubject || doctorName), signedAt: String(item.doctorSignedAt || ""),
 			algorithmOid: "1.2.643.7.1.1.1.1", digestAlgorithmOid: "1.2.643.7.1.1.2.2",
 		};
 	}
@@ -327,7 +327,7 @@ export function mapOutboxRowToRemdRecord(raw: unknown, clinicFallback?: unknown)
 	if (!moSignature && item.moSignaturePkcs7) {
 		moSignature = {
 			signatureBase64: String(item.moSignaturePkcs7), certificateSerialNumber: String(item.moCertSerial || ""),
-			certificateSubject: String(item.moCertSubject || rawClinic.name || clinicObj.clinicName || ""), signedAt: String(item.moSignedAt || new Date().toISOString()),
+			certificateSubject: String(item.moCertSubject || rawClinic.name || clinicObj.clinicName || ""), signedAt: String(item.moSignedAt || ""),
 			algorithmOid: "1.2.643.7.1.1.1.1", digestAlgorithmOid: "1.2.643.7.1.1.2.2",
 		};
 	}
@@ -337,10 +337,10 @@ export function mapOutboxRowToRemdRecord(raw: unknown, clinicFallback?: unknown)
 		docTypeCode, docTypeName: String(item.docTypeName || `СЭМД ${docTypeCode}`),
 		createdAt, updatedAt, encounterDate,
 		patient: {
-			id: String(rawPatient.id || item.patientId || "patient"), fullName: patientName,
-			birthDate: String(rawPatient.birthDate || item.patientBirthDate || "1990-01-01"),
+			id: String(rawPatient.id || item.patientId || ""), fullName: patientName,
+			birthDate: String(rawPatient.birthDate || item.patientBirthDate || ""),
 			snils: rawPatient.snils ? String(rawPatient.snils) : undefined,
-			cardNumber: String(rawPatient.cardNumber || "ЭМК"),
+			cardNumber: String(rawPatient.cardNumber || ""),
 			polisOms: rawPatient.polisOms ? String(rawPatient.polisOms) : undefined,
 		},
 		doctor: {

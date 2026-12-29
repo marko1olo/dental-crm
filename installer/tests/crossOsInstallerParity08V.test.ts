@@ -33,6 +33,7 @@ import {
 } from "../shared/lan-tls-bootstrap.mjs";
 import {
 	derInt as windowsDerInt,
+	ensureClinicLanTlsFiles as windowsEnsureClinicLanTlsFiles,
 	generateLocalClinicCa as windowsGenerateLocalClinicCa,
 	generatePositiveSerialBuffer as windowsGeneratePositiveSerialBuffer,
 	issueLanLeafCertificate as windowsIssueLanLeafCertificate,
@@ -530,11 +531,19 @@ describe("08V Cross-OS Installer, Bootstrap & Electron Builder Parity", () => {
 			assert.strictEqual(redacted.includes("sec_abc123"), false);
 			assert.ok(redacted.includes("***REDACTED***"));
 
-			// TLS guard rejects invalid port
-			assert.throws(
-				() => ensureClinicLanTlsFiles({ configDir: tmpRoot, httpsPort: 99999 }),
-				/Invalid httpsPort/,
-			);
+			// TLS guard rejects invalid ports on BOTH shared/ and windows/ (strict integer 1..65535)
+			for (const badPort of [0, -1, 65536, 99999, "0", "99999", "abc", "4443abc", "4443.5", ""]) {
+				assert.throws(
+					() => ensureClinicLanTlsFiles({ configDir: tmpRoot, httpsPort: badPort }),
+					/Invalid httpsPort/,
+					`shared/ must reject invalid httpsPort ${String(badPort)}`,
+				);
+				assert.throws(
+					() => windowsEnsureClinicLanTlsFiles({ configDir: tmpRoot, httpsPort: badPort }),
+					/Invalid httpsPort/,
+					`windows/ must reject invalid httpsPort ${String(badPort)}`,
+				);
+			}
 		} finally {
 			fs.rmSync(tmpRoot, { recursive: true, force: true });
 		}
@@ -865,6 +874,60 @@ describe("08V Cross-OS Installer, Bootstrap & Electron Builder Parity", () => {
 			assert.ok(BigInt(`0x${caCert.serialNumber}`) > 0n);
 			assert.ok(BigInt(`0x${leafCert.serialNumber}`) > 0n);
 			assert.strictEqual(leafCert.verify(caCert.publicKey), true);
+		}
+	});
+
+	it("keeps windows/lan-tls-bootstrap.mjs parity with shared/ on random tmpPath suffix and stderr warning", () => {
+		const tmpRoot = fs.mkdtempSync(path.join(os.tmpdir(), "dente-win-tls-parity-"));
+		const origOpenSync = fs.openSync;
+		const origRandomBytes = crypto.randomBytes;
+		const origStderrWrite = process.stderr.write.bind(process.stderr);
+		const origConsoleWarn = console.warn;
+		const openedTmpPaths: string[] = [];
+		const stderrChunks: string[] = [];
+		let consoleWarnCalls = 0;
+
+		try {
+			crypto.randomBytes = ((size: number) => Buffer.alloc(size, 0xab)) as typeof crypto.randomBytes;
+			fs.openSync = ((p: fs.PathLike, flags: fs.OpenMode, mode?: fs.Mode) => {
+				openedTmpPaths.push(String(p));
+				return origOpenSync(p, flags, mode);
+			}) as typeof fs.openSync;
+
+			const tlsDir = path.join(tmpRoot, "lan-tls");
+			fs.mkdirSync(tlsDir, { recursive: true });
+			fs.writeFileSync(path.join(tlsDir, "tls-state.json"), "{corrupt-json", "utf8");
+
+			console.warn = () => {
+				consoleWarnCalls += 1;
+			};
+			process.stderr.write = ((chunk: string | Uint8Array) => {
+				stderrChunks.push(String(chunk));
+				return true;
+			}) as typeof process.stderr.write;
+
+			const result = windowsEnsureClinicLanTlsFiles({
+				configDir: tmpRoot,
+				clinicHex: "winparity",
+				httpsPort: "4443",
+				lanIps: ["127.0.0.1"],
+			});
+			assert.strictEqual(result.httpsPort, 4443);
+			assert.strictEqual(consoleWarnCalls, 0, "windows/ must use process.stderr.write instead of console.warn");
+			assert.ok(
+				stderrChunks.some((s) => s.includes("Failed to parse existing")),
+				"windows/ must write corrupted tls-state.json warning to stderr",
+			);
+			assert.ok(
+				openedTmpPaths.some((p) => /-abababab$/.test(p)),
+				`Expected random hex suffix on atomic tmpPath, got: ${openedTmpPaths.join(", ")}`,
+			);
+		} finally {
+			fs.openSync = origOpenSync;
+			crypto.randomBytes = origRandomBytes;
+			process.stderr.write = origStderrWrite;
+			console.warn = origConsoleWarn;
+			fs.rmSync(tmpRoot, { recursive: true, force: true });
 		}
 	});
 });

@@ -349,6 +349,7 @@ function readOptionalJsonSync(filePath) {
 
 /**
  * Ensures persistent Local Root CA and Auto-SAN Leaf TLS files exist in `<configDir>/lan-tls/`.
+ * @param {{ configDir?: string, clinicHex?: string, httpsPort?: number | string, lanIps?: string[], caCommonName?: string }} [options]
  */
 export function ensureClinicLanTlsFiles({
 	configDir,
@@ -360,7 +361,8 @@ export function ensureClinicLanTlsFiles({
 	if (!configDir || typeof configDir !== "string") {
 		throw new Error("configDir is required for ensureClinicLanTlsFiles");
 	}
-	const resolvedPort = Number.parseInt(String(httpsPort), 10);
+	const rawPort = String(httpsPort).trim();
+	const resolvedPort = /^\d+$/.test(rawPort) ? Number(rawPort) : Number.NaN;
 	if (!Number.isInteger(resolvedPort) || resolvedPort < 1 || resolvedPort > 65535) {
 		throw new Error(`Invalid httpsPort for LAN TLS: ${String(httpsPort)}`);
 	}

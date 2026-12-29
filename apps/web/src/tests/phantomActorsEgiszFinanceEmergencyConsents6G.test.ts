@@ -36,6 +36,8 @@ import { RefundServiceModal } from "../components/finance/refunds/RefundServiceM
 import { RefundReceiptVerificationView } from "../components/finance/refunds/refundServiceModalModules/RefundReceiptVerificationView";
 import { mapServicesToRefundableItems } from "../components/finance/refunds/refundServiceModalModules/refundUtils";
 import { calculatePartialRefund } from "@dental/shared";
+import { egiszRemdPackageSchema } from "@dental/shared/cda";
+import { submitCdaPackageToRemd } from "../components/egisz/packageSender/remdApiSubmissions";
 import { OneCExportRequisitesTab } from "../components/finance/one-c/OneCExportRequisitesTab";
 import { OneCRequisitesStrip } from "../components/finance/one-c/OneCRequisitesStrip";
 import { buildAddendumConsentSummary } from "../components/consents/consentSummaryHelper";
@@ -116,18 +118,24 @@ describe("6G Zero Phantom Actors: EGISZ CDA / REMD / FNS", () => {
 		assert.ok(valid105.includes("<given>Анна</given>"));
 	});
 
-	it("outboxRowMapper leaves missing patient/doctor/moCertSubject empty instead of phantom strings", () => {
+	it("outboxRowMapper leaves missing patient/doctor/moCertSubject and signature timestamps empty instead of phantom strings", () => {
 		const emptyRecord = mapOutboxRowToRemdRecord({
 			id: "outbox-1",
 			status: "signed",
+			doctorSignaturePkcs7: "DOC_SIG_BASE64",
 			moSignaturePkcs7: "SIG_BASE64",
 		});
+		assert.equal(emptyRecord.patient.id, "");
 		assert.equal(emptyRecord.patient.fullName, "");
+		assert.equal(emptyRecord.patient.birthDate, "");
+		assert.equal(emptyRecord.patient.cardNumber, "");
 		assert.equal(emptyRecord.doctor.id, "");
 		assert.equal(emptyRecord.doctor.fullName, "");
 		assert.equal(emptyRecord.doctor.position, "");
 		assert.equal(emptyRecord.doctor.specialty, "");
+		assert.equal(emptyRecord.doctorSignature?.signedAt, "");
 		assert.equal(emptyRecord.moSignature?.certificateSubject, "");
+		assert.equal(emptyRecord.moSignature?.signedAt, "");
 
 		const emptyRowHtml = renderToStaticMarkup(
 			React.createElement(JournalTableRow, {
@@ -139,27 +147,40 @@ describe("6G Zero Phantom Actors: EGISZ CDA / REMD / FNS", () => {
 			}),
 		);
 		assert.ok(emptyRowHtml.includes("СЭМД 108"));
+		assert.ok(emptyRowHtml.includes(">—</div>"));
+		assert.equal(emptyRowHtml.includes("1990-01-01"), false);
 		assert.equal(emptyRowHtml.includes(" • "), false);
 
 		const populated = mapOutboxRowToRemdRecord(
 			{
 				id: "outbox-2",
 				status: "signed",
+				patientId: "pat-real-7",
 				patientFullName: "Волкова Ирина Сергеевна",
+				patientBirthDate: "1984-09-21",
+				patient: { cardNumber: "К-2026-07" },
 				doctorId: "doc-real-42",
 				doctorFullName: "Орлов Денис Игоревич",
 				doctorRole: "Стоматолог-терапевт",
 				doctor: { specialty: "Стоматология хирургическая" },
+				doctorSignaturePkcs7: "DOC_SIG_BASE64",
+				doctorSignedAt: "2026-10-15T09:15:00.000Z",
 				moSignaturePkcs7: "SIG_BASE64",
+				moSignedAt: "2026-10-15T09:16:00.000Z",
 			},
 			{ clinicName: "ООО «Северная Стоматология»" },
 		);
+		assert.equal(populated.patient.id, "pat-real-7");
 		assert.equal(populated.patient.fullName, "Волкова Ирина Сергеевна");
+		assert.equal(populated.patient.birthDate, "1984-09-21");
+		assert.equal(populated.patient.cardNumber, "К-2026-07");
 		assert.equal(populated.doctor.id, "doc-real-42");
 		assert.equal(populated.doctor.fullName, "Орлов Денис Игоревич");
 		assert.equal(populated.doctor.position, "Стоматолог-терапевт");
 		assert.equal(populated.doctor.specialty, "Стоматология хирургическая");
+		assert.equal(populated.doctorSignature?.signedAt, "2026-10-15T09:15:00.000Z");
 		assert.equal(populated.moSignature?.certificateSubject, "ООО «Северная Стоматология»");
+		assert.equal(populated.moSignature?.signedAt, "2026-10-15T09:16:00.000Z");
 
 		const populatedRowHtml = renderToStaticMarkup(
 			React.createElement(JournalTableRow, {
@@ -171,6 +192,95 @@ describe("6G Zero Phantom Actors: EGISZ CDA / REMD / FNS", () => {
 			}),
 		);
 		assert.ok(populatedRowHtml.includes("СЭМД 108 • Орлов Денис Игоревич"));
+	});
+
+	it("submitCdaPackageToRemd emits strict egiszRemdPackageSchema body without phantom patientId or unrecognized keys", async () => {
+		const originalFetch = globalThis.fetch;
+		const capturedBodies: Array<Record<string, unknown>> = [];
+		globalThis.fetch = (async (_input: string | URL | Request, init?: RequestInit) => {
+			if (typeof init?.body === "string") {
+				capturedBodies.push(JSON.parse(init.body) as Record<string, unknown>);
+			}
+			return new Response(JSON.stringify({ outboxId: "outbox-strict-1", transactionId: "tx-1", regNumber: null }), {
+				status: 200,
+				headers: { "Content-Type": "application/json" },
+			});
+		}) as typeof fetch;
+
+		try {
+			const docUuid = "11111111-2222-4333-8444-555555555555";
+			const doctorSig = {
+				signatureBase64: "MIIBagYJKoZIhvcNAQcCoIIBWzCCAVcCAQEx",
+				certificateSerialNumber: "01D8A9F3000200004567",
+				certificateSubject: "Орлов Денис Игоревич",
+				signedAt: "2026-10-15T09:15:00.000Z",
+				algorithmOid: "1.2.643.7.1.1.1.1",
+				digestAlgorithmOid: "1.2.643.7.1.1.2.2",
+			};
+
+			// 1. Empty SNILS must omit metadata.patientSnils and never send phantom "patient"
+			await submitCdaPackageToRemd({
+				semdPayload: {
+					docTypeCode: "105",
+					documentUuid: docUuid,
+					documentVersion: 2,
+					clinic: DEFAULT_EGISZ_CLINIC_PRESET,
+					doctor: DEFAULT_EGISZ_DOCTOR_PRESET,
+					patient: { ...SAMPLE_043U_PATIENT_PRESET, patientSnils: "" },
+					complaints: "Боль",
+					toothStates: {},
+					diagnoses: [],
+					procedures: [],
+					recommendations: "",
+				},
+				generatedXml: "\uFEFF<ClinicalDocument>\r\n<id/>\r\n</ClinicalDocument>\r\n",
+				doctorSig,
+				moSig: undefined,
+			});
+
+			// 2. Populated SNILS sends digits-only metadata.patientSnils; empty signedAt is NOT forged
+			await submitCdaPackageToRemd({
+				semdPayload: {
+					docTypeCode: "108",
+					documentUuid: docUuid,
+					clinic: DEFAULT_EGISZ_CLINIC_PRESET,
+					doctor: DEFAULT_EGISZ_DOCTOR_PRESET,
+					patient: { ...SAMPLE_043U_PATIENT_PRESET, patientSnils: "112-233-445 95" },
+					complaints: "Осмотр",
+					toothStates: {},
+					diagnoses: [],
+					procedures: [],
+					recommendations: "",
+				},
+				generatedXml: "<ClinicalDocument/>",
+				doctorSig: { ...doctorSig, signedAt: "" },
+				moSig: undefined,
+			});
+
+			assert.equal(capturedBodies.length, 2);
+			const first = capturedBodies[0];
+			assert.ok(first);
+			assert.equal("patientId" in first, false);
+			assert.equal("cdaXml" in first, false);
+			assert.equal("clinicSignature" in first, false);
+			assert.equal("docType" in first, false);
+			assert.equal("visitId" in first, false);
+			assert.equal(first.xmlCanonicalPayload, "<ClinicalDocument>\n<id/>\n</ClinicalDocument>");
+			const firstParsed = egiszRemdPackageSchema.safeParse(first);
+			assert.equal(firstParsed.success, true, firstParsed.success ? "" : JSON.stringify(firstParsed.error.issues));
+			assert.equal(firstParsed.success ? firstParsed.data.metadata.patientSnils : "ERR", undefined);
+
+			const second = capturedBodies[1];
+			assert.ok(second);
+			assert.equal("patientId" in second, false);
+			const secondMeta = second.metadata as Record<string, unknown>;
+			assert.equal(secondMeta.patientSnils, "11223344595");
+			const secondSig = second.doctorSignature as Record<string, unknown>;
+			assert.equal(secondSig.signedAt, "");
+			assert.equal(egiszRemdPackageSchema.safeParse(second).success, false, "Empty signedAt must fail strict schema instead of being forged");
+		} finally {
+			globalThis.fetch = originalFetch;
+		}
 	});
 
 	it("print043uTemplate, EgiszBackgroundQueueTable, and EgiszCertificatesHubModal render clean dashes without phantom strings", () => {

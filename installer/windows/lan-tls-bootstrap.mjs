@@ -307,7 +307,7 @@ function needsSanCertificateRefresh(prevIps, currentIps) {
 
 function writeFileDurableSync(filePath, text, mode = 0o600) {
 	fs.mkdirSync(path.dirname(filePath), { recursive: true });
-	const tmpPath = `${filePath}.tmp-${process.pid}-${Date.now()}`;
+	const tmpPath = `${filePath}.tmp-${process.pid}-${Date.now()}-${crypto.randomBytes(4).toString("hex")}`;
 	const fd = fs.openSync(tmpPath, "w", mode);
 	try {
 		fs.writeSync(fd, text, 0, "utf8");
@@ -325,13 +325,16 @@ function readOptionalJsonSync(filePath) {
 		const parsed = JSON.parse(raw);
 		return parsed && typeof parsed === "object" && !Array.isArray(parsed) ? parsed : null;
 	} catch (err) {
-		console.warn(`[DENTE TLS] Failed to parse existing ${filePath}: ${err instanceof Error ? err.message : String(err)}`);
+		process.stderr.write(
+			`[DENTE TLS] Failed to parse existing ${filePath}: ${err instanceof Error ? err.message : String(err)}\n`,
+		);
 		return null;
 	}
 }
 
 /**
  * Ensures persistent Local Root CA and Auto-SAN Leaf TLS files exist in `<configDir>/lan-tls/`.
+ * @param {{ configDir?: string, clinicHex?: string, httpsPort?: number | string, lanIps?: string[], caCommonName?: string }} [options]
  */
 export function ensureClinicLanTlsFiles({
 	configDir,
@@ -342,6 +345,11 @@ export function ensureClinicLanTlsFiles({
 } = {}) {
 	if (!configDir || typeof configDir !== "string") {
 		throw new Error("configDir is required for ensureClinicLanTlsFiles");
+	}
+	const rawPort = String(httpsPort).trim();
+	const resolvedPort = /^\d+$/.test(rawPort) ? Number(rawPort) : Number.NaN;
+	if (!Number.isInteger(resolvedPort) || resolvedPort < 1 || resolvedPort > 65535) {
+		throw new Error(`Invalid httpsPort for LAN TLS: ${String(httpsPort)}`);
 	}
 	const tlsDir = path.join(path.resolve(configDir), "lan-tls");
 	const caCertPath = path.join(tlsDir, "ca-cert.pem");
@@ -373,7 +381,6 @@ export function ensureClinicLanTlsFiles({
 		String(clinicHex || "clinic")
 			.toLowerCase()
 			.replace(/[^a-z0-9-]/g, "") || "clinic";
-	const resolvedPort = Number(httpsPort) || DEFAULT_LAN_HTTPS_PORT;
 	const activeIps = Array.from(new Set(["127.0.0.1", ...(lanIps || getActiveLanIpv4Addresses())]));
 	const existingState = readOptionalJsonSync(tlsStatePath);
 
