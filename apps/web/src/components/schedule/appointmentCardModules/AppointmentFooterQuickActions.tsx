@@ -106,7 +106,7 @@ export const AppointmentFooterQuickActions: React.FC<
 
 	return (
 		<div
-			className="appointment-card-row-footer flex items-center justify-between gap-1 @[320px]:gap-1.5 w-full min-w-0 [&_.dente-ui-btn]:!h-[22px] [&_.dente-ui-btn]:!min-h-[22px] [&_.dente-ui-btn]:!max-h-[22px] [&_.dente-ui-btn]:!text-[11px] [&_.dente-ui-btn]:!leading-none"
+			className="appointment-card-row-footer flex items-center justify-between gap-1 @[320px]:gap-1.5 w-full min-w-0 shrink-0 min-h-[22px] [&_.dente-ui-btn]:!h-[22px] [&_.dente-ui-btn]:!min-h-[22px] [&_.dente-ui-btn]:!max-h-[22px] [&_.dente-ui-btn]:!text-[11px] [&_.dente-ui-btn]:!leading-none"
 			data-testid={`appointment-card-footer-${a.id}`}
 		>
 			<div className="flex items-center gap-1 @[320px]:gap-1.5 text-xs text-[var(--muted)] font-normal min-w-0 flex-1 overflow-hidden">

@@ -404,10 +404,16 @@ describe("Helium-45: Unified AppointmentCardChips SSOT", () => {
 		assert.ok(html122.includes(`data-testid="appointment-advance-badge-${APPT_ID}"`), "shows advance chip on PC");
 		assert.ok(html122.includes("+15") && html122.includes("000 ₽"), "renders formatted advance sum");
 		assert.ok(!html122.includes(commentText), "hides clipped comment on 122px card with signals row");
-		assert.ok(html122.includes("py-2"), "applies balanced bottom padding on >=96px card");
+		assert.ok(html122.includes("py-1"), "uses compact py-1 budget so 4 rows fit inside 122px with zero clipped tooth badge above Оплатить");
+		assert.ok(html122.includes("h-[22px] min-h-[22px]"), "uses 22px status header row on 122px 4-row card to prevent vertical clipping");
+		assert.ok(html122.includes("appointment-card-row-signals flex items-center flex-nowrap overflow-hidden gap-1.5 w-full min-w-0 h-5 shrink-0"), "signals row is shrink-0 h-5");
+		assert.ok(html122.includes("appointment-card-row-procedure flex items-center flex-nowrap h-5 shrink-0"), "procedure + tooth row is shrink-0 h-5 (never crushed above Оплатить)");
+		assert.ok(html122.includes(">46<"), "keeps tooth chip intact on 122px card with signals row");
+		assert.ok(html122.includes("Оплатить"), "keeps Оплатить CTA intact on 122px card with signals row");
 
 		const html164 = renderGridCard({ appointment: appt90, dashboard, patient: patAdvance, exactCardHeightPx: 164 });
 		assert.ok(html164.includes(commentText), "shows comment on 164px card with ample vertical room");
+		assert.ok(html164.includes("py-2"), "keeps generous py-2 padding on >=140px card");
 		assert.ok(html164.includes(`data-testid="appointment-advance-badge-${APPT_ID}"`), "keeps advance chip on 164px card");
 		assert.ok(html164.includes("appointment-card-row-procedure flex items-center flex-wrap"), "tall card keeps flex-wrap on procedure row");
 

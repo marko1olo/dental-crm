@@ -274,7 +274,7 @@ export const CheckoutPaymentMethods: React.FC<CheckoutPaymentMethodsProps> = ({
 			}}
 			className={`px-2.5 sm:px-3 max-[769px]:min-h-[44px] max-[769px]:h-11 min-[769px]:min-h-[36px] min-[769px]:h-9 rounded-xl justify-center text-xs font-semibold [&>span]:overflow-visible ${
 				method === t.id
-					? "bg-[var(--primary-soft)] border-[var(--primary)] text-[var(--primary)]"
+					? "dente-pill-active"
 					: ""
 			}`}
 		>
@@ -295,7 +295,7 @@ export const CheckoutPaymentMethods: React.FC<CheckoutPaymentMethodsProps> = ({
 							size="sm"
 							data-testid="link-open-split-payment"
 							onClick={onOpenSplitPayment}
-							className="text-xs text-[var(--primary)] font-semibold h-auto min-h-0 max-[769px]:min-h-[44px] px-1.5 py-0.5"
+							className="text-xs text-[var(--primary-text)] font-semibold h-auto min-h-0 max-[769px]:min-h-[44px] px-1.5 py-0.5"
 						>
 							Разделить платёж
 						</DenteButton>
@@ -334,7 +334,7 @@ export const CheckoutPaymentMethods: React.FC<CheckoutPaymentMethodsProps> = ({
 			{method === "card" && (
 				<div className="py-1.5 px-3 rounded-xl border border-[var(--line-subtle)] bg-[var(--paper-soft)] flex items-center gap-2 text-xs text-[var(--ink-muted)]" data-testid="card-pos-panel">
 					<CreditCard className="w-4 h-4 text-[var(--primary)] shrink-0" />
-					<span>Оплата картой через POS-терминал</span>
+					<span>Оплата картой через терминал</span>
 				</div>
 			)}
 
@@ -373,7 +373,7 @@ export const CheckoutPaymentMethods: React.FC<CheckoutPaymentMethodsProps> = ({
 									onClick={() => setInstallmentMonths(m)}
 									className={`!h-auto p-2.5 rounded-xl flex-col items-center justify-center text-center whitespace-normal [&>span]:flex [&>span]:flex-col [&>span]:items-center ${
 										installmentMonths === m
-											? "bg-[var(--primary-soft)] border-[var(--primary)] text-[var(--primary)] font-semibold"
+											? "dente-pill-active"
 											: ""
 									}`}
 								>

@@ -3,6 +3,7 @@ import { createPortal } from "react-dom";
 import { X } from "lucide-react";
 import { FOCUSABLE_ELEMENTS_SELECTOR, trapTabKey } from "../../hooks/useModalA11y";
 import { OVERLAY_PRIORITY, useOverlayEscapeStack } from "../../hooks/useOverlayEscapeStack";
+import { useRootInertLock } from "../../hooks/useRootInertLock";
 import { triggerHaptic } from "../../native/mobile";
 import { DenteButton } from "./DenteButton";
 import "./uiPrimitives.css";
@@ -105,6 +106,8 @@ export const ResponsiveModalSurface: React.FC<ResponsiveModalSurfaceProps> = ({
 	const touchStartYRef = useRef<number | null>(null);
 	const touchDeltaYRef = useRef(0);
 	const [showDirtyConfirm, setShowDirtyConfirm] = useState(false);
+
+	useRootInertLock(open && !disablePortal);
 
 	const requestClose = useCallback(() => {
 		if (dirty && !showDirtyConfirm) {

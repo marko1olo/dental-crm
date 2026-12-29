@@ -191,7 +191,7 @@ export const CashRegisterCheckoutSection: React.FC<CashRegisterCheckoutSectionPr
 			: [];
 
 	return (
-		<div className="space-y-1 sm:space-y-1">
+		<div className="space-y-1.5 sm:space-y-2 pb-3">
 			{appliedDmsSplit && (
 				<div
 					className="p-3 rounded-xl border flex items-center justify-between gap-3 text-xs"
@@ -324,11 +324,11 @@ export const CashRegisterCheckoutSection: React.FC<CashRegisterCheckoutSectionPr
 					</div>
 				) : effectiveTotalKopecks === 0n ? (
 					<div className="text-xs text-[var(--ink-muted)] mt-0 sm:mt-1">
-						Свободный чек кассы · Без скрытых комиссий
+						Свободный чек кассы
 					</div>
 				) : (
 					<div className="hidden sm:block text-xs text-[var(--ink-muted)] mt-0.5">
-						Кассовый чек · без доплат и комиссий
+						Кассовый чек формируется после оплаты
 					</div>
 				)}
 			</div>

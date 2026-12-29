@@ -24,8 +24,6 @@
 
 [data-theme="dark"] .schedule-mobile-nav-btn,
 .dark .schedule-mobile-nav-btn,
-[data-theme="dark"] .schedule-mobile-today-chip,
-.dark .schedule-mobile-today-chip,
 [data-theme="dark"] .schedule-mobile-filter-chip:not(.active),
 .dark .schedule-mobile-filter-chip:not(.active),
 [data-theme="dark"] .schedule-mobile-empty-icon,

@@ -33,6 +33,7 @@ import {
 import { parseStrictFiniteNumber } from "../../utils/strictNumberParsing.js";
 import { WarehouseBatchTrackingModal } from "./WarehouseBatchTrackingModal.js";
 import { inventoryItemFromServer } from "./inventoryDataMappers.js";
+import { formatInventoryMaterialName, formatInventoryUnit } from "./inventoryDisplayFormatters.js";
 import type { InventoryItem } from "./useInventoryLogic.js";
 import {
 	getExpiryTrafficLight,
@@ -244,10 +245,11 @@ export const WarehouseStockTable: React.FC<WarehouseStockTableProps> = ({
 				header: "Наименование",
 				render: (item) => {
 					const traffic = getExpiryTrafficLight(item.expirationDate);
+					const formattedName = formatInventoryMaterialName(item.name);
 					return (
 						<div className="min-w-0">
-							<div className="font-medium text-[var(--ink)] break-words leading-snug" title={item.name}>
-								{item.name}
+							<div className="font-medium text-[var(--ink)] break-words leading-snug" title={formattedName}>
+								{formattedName}
 							</div>
 							{item.expirationDate ? (
 								<div className="flex items-center gap-1.5 mt-0.5 flex-wrap">
@@ -332,7 +334,7 @@ export const WarehouseStockTable: React.FC<WarehouseStockTableProps> = ({
 				align: "center",
 				render: (item) => (
 					<span className="text-xs text-[var(--ink-muted)] font-medium">
-						{item.unit || "шт."}
+						{formatInventoryUnit(item.unit)}
 					</span>
 				),
 			},
@@ -352,12 +354,13 @@ export const WarehouseStockTable: React.FC<WarehouseStockTableProps> = ({
 			},
 			{
 				key: "costAndActions",
-				header: "Себестоимость / Действия",
+				header: "Себестоимость и действия",
 				widthClass: "w-[260px]",
 				align: "right",
 				render: (item) => {
 					const qty = Number(item.stockQuantity ?? item.currentStock ?? item.currentQty ?? 0);
 					const isOverdraft = qty < 0;
+					const formattedName = formatInventoryMaterialName(item.name);
 					const unitCostKopecks = item.unitCostRub ? rublesToKopecks(Number(item.unitCostRub)) : null;
 
 					return (
@@ -391,7 +394,7 @@ export const WarehouseStockTable: React.FC<WarehouseStockTableProps> = ({
 									onDeductItem?.(item);
 								}}
 								title={isOverdraft || qty === 0 ? "Списать (с дефицитом)" : "Списать расходник"}
-								aria-label={isOverdraft || qty === 0 ? `Списать ${item.name} (с дефицитом)` : `Списать ${item.name}`}
+								aria-label={isOverdraft || qty === 0 ? `Списать ${formattedName} (с дефицитом)` : `Списать ${formattedName}`}
 							>
 								Списать
 							</DenteButton>
@@ -435,7 +438,7 @@ export const WarehouseStockTable: React.FC<WarehouseStockTableProps> = ({
 				<div className="p-3 bg-[var(--paper-soft)] rounded-xl border border-[var(--line)] flex flex-col">
 					<span className="text-xs font-medium text-[var(--ink-muted)]">Оценка остатка</span>
 					<span className="text-xl font-bold text-[var(--ink)] tabular-nums">
-						{formatKopecksRu(stats.totalKopecks)}
+						{formatKopecksRu(stats.totalKopecks).replace(/,00(?=\u00a0?₽)/, "")}
 					</span>
 				</div>
 				<div className="p-3 bg-[var(--paper-soft)] rounded-xl border border-[var(--line)] flex flex-col">
@@ -507,7 +510,7 @@ export const WarehouseStockTable: React.FC<WarehouseStockTableProps> = ({
 								onClick={onOpenWaybills}
 								data-testid="btn-warehouse-waybills"
 							>
-								+ Приходная накладная
+								Приходная накладная
 							</DenteButton>
 						)}
 						{onOpenAddModal && !onOpenWaybills && (
@@ -518,7 +521,7 @@ export const WarehouseStockTable: React.FC<WarehouseStockTableProps> = ({
 								onClick={onOpenAddModal}
 								data-testid="btn-warehouse-add-item"
 							>
-								+ Позиция
+								Позиция
 							</DenteButton>
 						)}
 					</div>
@@ -554,7 +557,7 @@ export const WarehouseStockTable: React.FC<WarehouseStockTableProps> = ({
 								onOpenWaybills
 									? "Принять накладную"
 									: onOpenAddModal
-										? "+ Добавить позицию"
+										? "Добавить позицию"
 										: undefined
 							}
 							onAction={onOpenWaybills || onOpenAddModal}
@@ -569,7 +572,8 @@ export const WarehouseStockTable: React.FC<WarehouseStockTableProps> = ({
 				}
 				renderMobileCard={(item) => {
 					const qty = Number(item.stockQuantity ?? item.currentStock ?? item.currentQty ?? 0);
-					const unit = item.unit || "шт.";
+					const unit = formatInventoryUnit(item.unit);
+					const formattedName = formatInventoryMaterialName(item.name);
 					const isOverdraft = qty < 0;
 					const isZero = qty === 0;
 					const minStock = resolveItemMinStock(item);
@@ -583,7 +587,7 @@ export const WarehouseStockTable: React.FC<WarehouseStockTableProps> = ({
 								<div className="flex-1 min-w-0">
 									<span className="text-xs font-mono text-[var(--ink-muted)]">#{sku}</span>
 									<h4 className="m-0 font-semibold text-sm text-[var(--ink)] break-words leading-snug">
-										{item.name}
+										{formattedName}
 									</h4>
 									<div className="flex items-center gap-2 mt-0.5 flex-wrap">
 										<span className="text-xs text-[var(--ink-muted)]">
@@ -628,7 +632,7 @@ export const WarehouseStockTable: React.FC<WarehouseStockTableProps> = ({
 												onReceiveItem(item);
 											}}
 											title="Оприходовать партию"
-											aria-label={`Приход ${item.name}`}
+											aria-label={`Приход ${formattedName}`}
 										/>
 									)}
 									<DenteButton
@@ -640,7 +644,7 @@ export const WarehouseStockTable: React.FC<WarehouseStockTableProps> = ({
 											onDeductItem?.(item);
 										}}
 										title="Списать расходник в минус"
-										aria-label={`Списать ${item.name}`}
+										aria-label={`Списать ${formattedName}`}
 									/>
 									{onEditItem && (
 										<DenteButton
@@ -652,7 +656,7 @@ export const WarehouseStockTable: React.FC<WarehouseStockTableProps> = ({
 												onEditItem(item);
 											}}
 											title="Редактировать"
-											aria-label={`Редактировать ${item.name}`}
+											aria-label={`Редактировать ${formattedName}`}
 										/>
 									)}
 								</div>

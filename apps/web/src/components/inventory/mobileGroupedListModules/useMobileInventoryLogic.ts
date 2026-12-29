@@ -38,7 +38,15 @@ export function useMobileInventoryLogic(
 
 	const categoryCounts = useMemo(() => {
 		const counts: Record<MobileInventoryCategoryType, number> = {
-			all: items.length, anesthesia: 0, filling: 0, endo: 0, impression: 0, ppe: 0,
+			all: items.length,
+			materials: 0,
+			anesthesia: 0,
+			filling: 0,
+			endo: 0,
+			implant: 0,
+			surgery: 0,
+			impression: 0,
+			ppe: 0,
 		};
 		for (const it of items) {
 			const type = getItemCategoryType(it);

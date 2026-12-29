@@ -13,6 +13,7 @@ export interface MobileInventoryBottomBarProps {
 	readonly onOpenAudit?: (() => void) | undefined;
 	readonly onOpenTransfers?: (() => void) | undefined;
 	readonly onOpenStorno?: (() => void) | undefined;
+	readonly hasLoadError?: boolean | undefined;
 }
 
 export const MobileInventoryBottomBar: React.FC<MobileInventoryBottomBarProps> = ({
@@ -26,6 +27,7 @@ export const MobileInventoryBottomBar: React.FC<MobileInventoryBottomBarProps> =
 	onOpenAudit,
 	onOpenTransfers,
 	onOpenStorno,
+	hasLoadError = false,
 }) => {
 	const menuItems: DenteDropdownMenuItem[] = [
 		...(onOpenShiftDeduction
@@ -123,7 +125,7 @@ export const MobileInventoryBottomBar: React.FC<MobileInventoryBottomBarProps> =
 	return (
 		<div className="flex items-center gap-2 w-full" data-testid="mobile-inventory-bottom-bar">
 			<DenteButton
-				variant="primary"
+				variant={hasLoadError ? "secondary" : "primary"}
 				size="md"
 				leftIcon={<Plus strokeWidth={1.75} />}
 				className="flex-1 min-h-[44px] h-11"

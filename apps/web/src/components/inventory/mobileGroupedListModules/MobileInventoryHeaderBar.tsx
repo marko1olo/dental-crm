@@ -1,7 +1,6 @@
 import { Camera, Package, Search } from "lucide-react";
 import React from "react";
 import { DenteBadge, DenteButton, DenteInput } from "../../ui/index.js";
-import { CopilotContextActionButton } from "../../copilot/CopilotContextActionButton";
 
 export interface MobileInventoryHeaderBarProps {
 	readonly totalCount: number;
@@ -11,6 +10,7 @@ export interface MobileInventoryHeaderBarProps {
 	readonly onClearSearch: () => void;
 	readonly onOpenMdlpScanning?: (() => void) | undefined;
 	readonly hideTitleText?: boolean | undefined;
+	readonly isLoadError?: boolean | undefined;
 }
 
 export const MobileInventoryHeaderBar: React.FC<MobileInventoryHeaderBarProps> = ({
@@ -21,6 +21,7 @@ export const MobileInventoryHeaderBar: React.FC<MobileInventoryHeaderBarProps> =
 	onClearSearch,
 	onOpenMdlpScanning,
 	hideTitleText,
+	isLoadError = false,
 }) => {
 	return (
 		<div className="mobile-inventory-header-bar">
@@ -34,9 +35,11 @@ export const MobileInventoryHeaderBar: React.FC<MobileInventoryHeaderBarProps> =
 
 				<div className="flex items-center gap-1.5 shrink-0">
 					<DenteBadge tone="neutral" className="mobile-inventory-kpi-badge">
-						<span data-testid="mobile-inventory-total-badge">{totalCount} поз.</span>
+						<span data-testid="mobile-inventory-total-badge">
+							{isLoadError ? "— поз." : `${totalCount} поз.`}
+						</span>
 					</DenteBadge>
-					{lowStockCount > 0 && (
+					{!isLoadError && lowStockCount > 0 && (
 						<DenteBadge tone="warning" className="mobile-inventory-kpi-badge has-shortage">
 							<span data-testid="mobile-inventory-deficit-badge">Дефицит: {lowStockCount}</span>
 						</DenteBadge>
@@ -58,33 +61,20 @@ export const MobileInventoryHeaderBar: React.FC<MobileInventoryHeaderBarProps> =
 						data-testid="mobile-inventory-search-input"
 					/>
 				</div>
-				<DenteButton
-					variant="secondary"
-					size="md"
-					leftIcon={<Camera strokeWidth={1.75} />}
-					className="mobile-inventory-scanner-btn"
-					onClick={onOpenMdlpScanning}
-					aria-label="Сканировать штрихкод камерой"
-					title="Сканер штрихкодов и DataMatrix"
-					data-testid="mobile-inventory-camera-scanner-btn"
-				/>
-				<CopilotContextActionButton
-					variant="secondary"
-					size="md"
-					label="Подобрать дозаказ"
-					iconOnlyOnMobile
-					className="mobile-inventory-scanner-btn"
-					title="Спросить ассистента по остаткам на складе"
-					prompt={`Проверь критические и отрицательные остатки на складе (всего позиций: ${totalCount}, дефицит: ${lowStockCount}) и составь список позиций к дозаказу.`}
-					sourceView="inventory"
-					focusedEntity={{
-						kind: "inventory",
-						id: null,
-						label: "Склад материалов",
-						summary: `Позиций: ${totalCount}, критический остаток: ${lowStockCount}`,
-					}}
-					data-testid="mobile-inventory-ask-copilot-btn"
-				/>
+				{onOpenMdlpScanning && (
+					<DenteButton
+						variant="secondary"
+						size="md"
+						leftIcon={<Camera className="w-4 h-4 shrink-0" strokeWidth={1.75} />}
+						className="mobile-inventory-scanner-btn"
+						onClick={onOpenMdlpScanning}
+						aria-label="Сканировать штрихкод"
+						title="Сканировать штрихкод камерой"
+						data-testid="mobile-inventory-camera-scanner-btn"
+					>
+						Сканер
+					</DenteButton>
+				)}
 			</div>
 		</div>
 	);

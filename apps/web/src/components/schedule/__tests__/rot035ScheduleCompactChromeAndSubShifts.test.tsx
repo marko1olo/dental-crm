@@ -297,7 +297,8 @@ describe("ROT-035: Schedule Desktop Compact Chrome, Chair Headers, Dual-Shift No
 					"Create clinic button must NOT use solid Primary fill (conflicts with Schedule + Запись Primary CTA)",
 				);
 				assert.ok(
-					createBtnMatch[0].includes("border-[var(--primary)]/50"),
+					createBtnMatch[0].includes("border-[var(--primary-border") ||
+						createBtnMatch[0].includes("border-[var(--primary)]/50"),
 					"Create clinic button must keep subtle teal border accent",
 				);
 				assert.ok(

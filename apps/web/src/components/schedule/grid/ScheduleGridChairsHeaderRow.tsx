@@ -4,7 +4,7 @@ import { ScheduleGridTimeCorner } from "./ScheduleGridToolbar";
 import { ScheduleChairHeader } from "./ScheduleChairHeader";
 import type { useScheduleChairDuty } from "./useScheduleChairDuty";
 import type { QuickAddChairData } from "../QuickAddChairModal";
-import type { ScheduleChairItem } from "./scheduleChairHeaderTypes";
+import type { ChairOffscreenBelowHint, ScheduleChairItem } from "./scheduleChairHeaderTypes";
 
 export interface ScheduleGridChairsHeaderRowProps {
   duty: ReturnType<typeof useScheduleChairDuty>;
@@ -21,6 +21,8 @@ export interface ScheduleGridChairsHeaderRowProps {
   currentHour: number;
   dashboard: Dashboard;
   onEditChair?: ((chairData: QuickAddChairData) => void) | undefined;
+  chairOffscreenBelowMap?: Readonly<Record<string, ChairOffscreenBelowHint>> | undefined;
+  onJumpToChairOffscreen?: ((chairId: string) => void) | undefined;
 }
 
 export function ScheduleGridChairsHeaderRow({
@@ -32,6 +34,8 @@ export function ScheduleGridChairsHeaderRow({
   currentHour,
   dashboard,
   onEditChair,
+  chairOffscreenBelowMap,
+  onJumpToChairOffscreen,
 }: ScheduleGridChairsHeaderRowProps) {
   return (
     <div
@@ -51,6 +55,10 @@ export function ScheduleGridChairsHeaderRow({
           chair={chair}
           chairIndex={chairIndex}
           dailyTally={gridData.dailyTally}
+          offscreenBelowHint={chairOffscreenBelowMap?.[chair.id] ?? null}
+          onJumpToOffscreenBelow={
+            onJumpToChairOffscreen ? () => onJumpToChairOffscreen(chair.id) : undefined
+          }
           effectiveChairAssignments={duty.effectiveChairAssignments}
           doctors={duty.doctors}
           suggestedDoctor={duty.getSuggestedDoctorForChair(chair.id)}

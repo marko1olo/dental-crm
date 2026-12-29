@@ -1,10 +1,13 @@
 import React, { useEffect, useRef, useState } from "react";
+import { kopecksToRubles } from "@dental/shared";
 import { useVisitStore } from "./store/visitStore";
 import { useCopilotStore } from "./store/copilotStore";
 import {
 	CitoEmergencyIntakeModal,
 	type CitoInitialSlotContext,
 } from "./components/visit/CitoEmergencyIntakeModal";
+import { PricelistStudioModal } from "./components/catalog/PricelistStudioModal";
+import { showToast } from "./components/GlobalToast";
 import { VisitIntakeCockpit } from "./components/visit/VisitIntakeCockpit";
 import { VisitPlanStageHandoffBanner } from "./components/visit/VisitPlanStageHandoffBanner";
 import "./styles/VisitView.css";
@@ -101,6 +104,61 @@ export function VisitView(rawProps?: Partial<VisitViewProps>) {
 		/>
 	);
 
+	const pricelistModalNode = s.isPricelistModalOpen ? (
+		<PricelistStudioModal
+			key={`visit-pricelist-${s.activePatient?.id || "studio"}`}
+			isOpen={s.isPricelistModalOpen}
+			onClose={() => s.setIsPricelistModalOpen(false)}
+			clinicName={s.dashboard?.clinicSettings?.profile?.clinicName || s.dashboard?.clinicSettings?.profile?.legalName || ""}
+			onApplyBundleToVisit={(bundle) => {
+				const count = Math.max(1, bundle.items.length);
+				const unitKopecks = Math.round(bundle.priceKopecks / count);
+				const readProp = (rec: object, key: string): unknown => (key in rec ? Reflect.get(rec, key) : undefined);
+				bundle.items.forEach((it: unknown, idx: number) => {
+					const obj = typeof it === "object" && it !== null ? it : null;
+					const rawTitle = obj ? (readProp(obj, "title") ?? readProp(obj, "name")) : it;
+					const title = typeof rawTitle === "string" ? rawTitle : String(rawTitle || "");
+					const rawCode = obj ? (readProp(obj, "code") ?? readProp(obj, "code804n")) : undefined;
+					const code = typeof rawCode === "string" ? rawCode : "";
+					const rawKopecks = obj ? readProp(obj, "priceKopecks") : undefined;
+					const kopecks = typeof rawKopecks === "number" ? rawKopecks : unitKopecks;
+					const priceRub = kopecksToRubles(kopecks);
+					emitClinicEvent("billing:add-item", {
+						item: {
+							id: `bundle-${bundle.id}-${idx}-${Date.now()}`,
+							code804n: code,
+							title: title || bundle.title,
+							name: title || bundle.title,
+							quantity: 1,
+							unitPriceRub: priceRub,
+							priceRub,
+							priceKopecks: kopecks,
+							discountRub: 0,
+						},
+					});
+				});
+				showToast(`Пакет «${bundle.title}» добавлен в смету`, "success", 2500);
+			}}
+			onAddServiceToInvoice={(item) => {
+				const priceRub = kopecksToRubles(item.priceKopecks);
+				emitClinicEvent("billing:add-item", {
+					item: {
+						id: `pl-${item.id}-${Date.now()}`,
+						code804n: item.regulatoryCode || item.serviceCode || "",
+						title: item.title,
+						name: item.title,
+						quantity: 1,
+						unitPriceRub: priceRub,
+						priceRub,
+						priceKopecks: item.priceKopecks,
+						discountRub: 0,
+					},
+				});
+				showToast(`Услуга «${item.title}» добавлена`, "success", 2000);
+			}}
+		/>
+	) : null;
+
 	if (!s.activePatient || s.isQueueCockpitForced) {
 		const handleSelect = (id: string) => {
 			s.setIsQueueCockpitForced(false);
@@ -124,19 +182,15 @@ export function VisitView(rawProps?: Partial<VisitViewProps>) {
 		);
 	}
 
-	if (s.isMobile) {
-		return (
-			<>
-				<VisitViewMobileLayout s={s} />
-				{citoModalNode}
-			</>
-		);
-	}
-
 	return (
 		<>
-			<VisitViewDesktopLayout s={s} />
+			{s.isMobile ? (
+				<VisitViewMobileLayout s={s} />
+			) : (
+				<VisitViewDesktopLayout s={s} />
+			)}
 			{citoModalNode}
+			{pricelistModalNode}
 		</>
 	);
 }

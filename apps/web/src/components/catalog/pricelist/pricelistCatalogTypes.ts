@@ -273,13 +273,15 @@ export function calculatePricelistStats(items: readonly PricelistStudioItem[]) {
 		0,
 	);
 	const itemsWithCost = items.filter((item) => item.priceKopecks > 0 && item.costKopecks > 0);
+	const itemsWithCostCount = itemsWithCost.length;
+	const hasAvgMargin = itemsWithCostCount > 0;
 	const avgMarginPercent =
-		itemsWithCost.length > 0
+		hasAvgMargin
 			? Math.round(
 					itemsWithCost.reduce(
 						(sum, item) => sum + calculateMarginPercent(item.priceKopecks, item.costKopecks),
 						0,
-					) / itemsWithCost.length,
+					) / itemsWithCostCount,
 				)
 			: 0;
 
@@ -288,5 +290,7 @@ export function calculatePricelistStats(items: readonly PricelistStudioItem[]) {
 		activeItems,
 		totalRevenuePotentialKopecks,
 		avgMarginPercent,
+		itemsWithCostCount,
+		hasAvgMargin,
 	};
 }

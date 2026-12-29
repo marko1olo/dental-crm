@@ -7,7 +7,7 @@ export interface DenteSegmentedOption<T extends string> {
 	readonly shortLabel?: string | undefined;
 	readonly title?: string | undefined;
 	readonly icon?: React.ReactNode | undefined;
-	readonly count?: number | undefined;
+	readonly count?: number | string | undefined;
 	readonly disabled?: boolean | undefined;
 	readonly testId?: string | undefined;
 }

@@ -21,6 +21,7 @@ import { ChairsideTeethQuickSelector } from "./ChairsideTeethQuickSelector";
 import { EmkEndoSection } from "../emk/EmkEndoSection";
 import { computePatientAgeYears } from "../specialtyFocusModules/specialtyFocusHelpers";
 import { useAppStore } from "../../../store/appStore";
+import { emitClinicEvent } from "../../../lib/clinicEventBus";
 import {
   COMMON_DENTAL_DIAGNOSES,
   PAYMENT_METHOD_OPTIONS,
@@ -255,9 +256,21 @@ export const ChairsideProtocolsSection: React.FC<ChairsideProtocolsSectionProps>
 
           {/* In-Session Billing Items List */}
           <div className="mobile-chairside-grouped-card">
-            <div className="mobile-chairside-card-title flex items-center justify-between">
+            <div className="mobile-chairside-card-title flex flex-wrap items-center justify-between gap-2">
               <span>Оказанные услуги и манипуляции</span>
-              <span className="text-[11px] text-[var(--primary)] font-bold">Каталог процедур</span>
+              <DenteButton
+                type="button"
+                variant="secondary"
+                size="sm"
+                onClick={() => {
+                  triggerHaptic("selection");
+                  emitClinicEvent("clinical:open-pricelist", {});
+                }}
+                className="min-h-[44px] h-11 shrink-0"
+                data-testid={`${testId}-open-pricelist-btn`}
+              >
+                Прейскурант
+              </DenteButton>
             </div>
 
             {billingItems.map((item) => (

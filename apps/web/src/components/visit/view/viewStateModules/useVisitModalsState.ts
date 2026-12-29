@@ -35,13 +35,21 @@ export function useVisitModalsState({
 	const [isDoctorShiftModalOpen, setIsDoctorShiftModalOpen] = useState(false);
 	const [isInformedConsentModalOpen, setIsInformedConsentModalOpen] = useState(false);
 	const [isVisitSummaryModalOpen, setIsVisitSummaryModalOpen] = useState(false);
+	const [isPricelistModalOpen, setIsPricelistModalOpen] = useState(false);
 
 	useEffect(() => {
 		const unsubConsent = onClinicEvent("visit:open-informed-consent-modal", () => {
 			setIsInformedConsentModalOpen(true);
 		});
+		const unsubPricelist = onClinicEvent("clinical:open-pricelist", (detail) => {
+			if (detail && typeof detail === "object") {
+				Reflect.set(detail, "handled", true);
+			}
+			setIsPricelistModalOpen(true);
+		});
 		return () => {
 			unsubConsent();
+			unsubPricelist();
 		};
 	}, []);
 	const [isPrescriptionModalOpen, setIsPrescriptionModalOpenState] = useState(false);
@@ -118,6 +126,7 @@ export function useVisitModalsState({
 		isDoctorShiftModalOpen, setIsDoctorShiftModalOpen,
 		isInformedConsentModalOpen, setIsInformedConsentModalOpen,
 		isVisitSummaryModalOpen, setIsVisitSummaryModalOpen,
+		isPricelistModalOpen, setIsPricelistModalOpen,
 		isPrescriptionModalOpen, setIsPrescriptionModalOpen,
 		isVisiographComparisonModalOpen, setIsVisiographComparisonModalOpen,
 		isHeaderMoreMenuOpen, setIsHeaderMoreMenuOpen,

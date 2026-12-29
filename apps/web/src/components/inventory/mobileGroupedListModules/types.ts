@@ -4,9 +4,12 @@ import type { InventoryItem } from "../inventoryDataMappers.js";
 
 export type MobileInventoryCategoryType =
 	| "all"
+	| "materials"
 	| "anesthesia"
 	| "filling"
 	| "endo"
+	| "implant"
+	| "surgery"
 	| "impression"
 	| "ppe";
 
@@ -18,53 +21,54 @@ export interface MobileInventoryCategory {
 
 export const MOBILE_INVENTORY_CATEGORIES: readonly MobileInventoryCategory[] = [
 	{ id: "all", label: "Все", icon: Package },
+	{ id: "materials", label: "Материалы", icon: Layers },
 	{ id: "anesthesia", label: "Анестезия", icon: Syringe },
 	{ id: "filling", label: "Терапия", icon: Sparkles },
 	{ id: "endo", label: "Эндодонтия", icon: Target },
+	{ id: "implant", label: "Имплантаты", icon: Package },
+	{ id: "surgery", label: "Хирургия", icon: ShieldCheck },
 	{ id: "impression", label: "Слепочные", icon: Layers },
 	{ id: "ppe", label: "СИЗ", icon: ShieldCheck },
 ];
 
-export function matchesCategory(item: InventoryItem, category: MobileInventoryCategoryType): boolean {
-	if (category === "all") return true;
-	const name = (item.name || "").toLowerCase();
-	const cat = (item.category || "").toLowerCase();
-
-	if (category === "anesthesia") {
-		return cat.includes("анестез") || name.includes("анестез") || name.includes("карпул") ||
-			name.includes("артикаин") || name.includes("ультракаин") || name.includes("септанест") ||
-			name.includes("скандонест") || name.includes("убистезин") || name.includes("лидокаин") || name.includes("мепивакаин");
-	}
-	if (category === "filling") {
-		return cat.includes("пломб") || cat.includes("композит") || cat.includes("терапи") || cat.includes("адгезив") ||
-			name.includes("композит") || name.includes("пломб") || name.includes("бонд") || name.includes("адгезив") ||
-			name.includes("filtek") || name.includes("gradia") || name.includes("estelite") || name.includes("харизма") ||
-			name.includes("спектрум") || name.includes("трави") || name.includes("паста");
-	}
-	if (category === "endo") {
-		return cat.includes("эндо") || name.includes("эндо") || name.includes("гуттаперч") || name.includes("файл") ||
-			name.includes("силлер") || name.includes("девавит") || name.includes("бумажн") || name.includes("protaper") || name.includes("эндометазон");
-	}
-	if (category === "impression") {
-		return cat.includes("слепоч") || cat.includes("оттиск") || name.includes("слепоч") || name.includes("оттиск") ||
-			name.includes("альгинат") || name.includes("силикон") || name.includes("speedex") || name.includes("спидекс") ||
-			name.includes("zeta") || name.includes("а-силикон") || name.includes("с-силикон");
-	}
-	if (category === "ppe") {
-		return cat.includes("сиз") || cat.includes("расход") || name.includes("сиз") || name.includes("перчатк") ||
-			name.includes("маск") || name.includes("нагрудник") || name.includes("шапочк") || name.includes("бахил") ||
-			name.includes("дезинфек") || name.includes("слюноотсос") || name.includes("валик") || name.includes("простын");
-	}
-	return true;
+function classifyExplicitCategory(rawCategory: string): MobileInventoryCategoryType | null {
+	const cat = rawCategory.trim().toLowerCase();
+	if (!cat) return null;
+	if (cat === "anesthesia" || cat.includes("анестез") || cat.includes("анестет")) return "anesthesia";
+	if (cat === "endo" || cat === "endo_file" || cat.includes("эндо")) return "endo";
+	if (cat === "implant" || cat === "implant_system" || cat.includes("имплант")) return "implant";
+	if (cat === "prostho_a_silicone" || cat.includes("слепоч") || cat.includes("оттиск") || cat.includes("ортоп")) return "impression";
+	if (cat === "ppe" || cat === "disposables" || cat === "consumables" || cat.includes("сиз") || cat.includes("расход")) return "ppe";
+	if (cat === "surgery" || cat === "suture" || cat.includes("хирург") || cat.includes("шовн")) return "surgery";
+	if (cat === "therapy" || cat === "composite" || cat.includes("терапи") || cat.includes("композит") || cat.includes("пломб") || cat.includes("адгезив")) return "filling";
+	if (cat === "material" || cat === "materials" || cat.includes("материал")) return "materials";
+	return null;
 }
 
 export function getItemCategoryType(item: InventoryItem): MobileInventoryCategoryType {
-	if (matchesCategory(item, "anesthesia")) return "anesthesia";
-	if (matchesCategory(item, "filling")) return "filling";
-	if (matchesCategory(item, "endo")) return "endo";
-	if (matchesCategory(item, "impression")) return "impression";
-	if (matchesCategory(item, "ppe")) return "ppe";
+	const explicit = classifyExplicitCategory(item.category || "");
+	if (explicit) return explicit;
+
+	const name = (item.name || "").toLowerCase();
+	if (
+		!name.includes("игл") &&
+		(name.includes("анестез") || name.includes("карпул") || name.includes("артикаин") ||
+			name.includes("лидокаин") || name.includes("мепивакаин"))
+	) {
+		return "anesthesia";
+	}
+	if (name.includes("имплант")) return "implant";
+	if (name.includes("эндо") || name.includes("гуттаперч") || name.includes("файл") || name.includes("силлер") || name.includes("девавит") || name.includes("бумажн")) return "endo";
+	if (name.includes("слепоч") || name.includes("оттиск") || name.includes("альгинат") || name.includes("силикон") || name.includes("а-силикон") || name.includes("с-силикон")) return "impression";
+	if (name.includes("сиз") || name.includes("перчатк") || name.includes("маск") || name.includes("нагрудник") || name.includes("шапочк") || name.includes("бахил") || name.includes("дезинфек") || name.includes("слюноотсос") || name.includes("валик") || name.includes("простын")) return "ppe";
+	if (name.includes("шовн") || name.includes("мембран") || name.includes("хирург")) return "surgery";
+	if (name.includes("композит") || name.includes("пломб") || name.includes("бонд") || name.includes("адгезив") || name.includes("трави") || name.includes("паста")) return "filling";
 	return "all";
+}
+
+export function matchesCategory(item: InventoryItem, category: MobileInventoryCategoryType): boolean {
+	if (category === "all") return true;
+	return getItemCategoryType(item) === category;
 }
 
 export interface MobileInventoryGroupedListProps {

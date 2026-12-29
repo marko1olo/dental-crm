@@ -137,6 +137,7 @@ const InventoryViewInner: React.FC<InventoryViewProps> = ({
 		locationScope !== "all" &&
 		locationScopedItems.length === 0 &&
 		filteredItems.length > 0;
+	const isInitialLoadError = Boolean(loadError && items.length === 0);
 	const locationScopeBarElement = showLocationScope ? (
 		<InventoryLocationScopeBar
 			locationScope={locationScope}
@@ -146,6 +147,7 @@ const InventoryViewInner: React.FC<InventoryViewProps> = ({
 			selectedChairId={selectedChairId}
 			onChangeSelectedChairId={setSelectedChairId}
 			showChairSelector={showChairSelector}
+			isLoadError={isInitialLoadError}
 		/>
 	) : null;
 

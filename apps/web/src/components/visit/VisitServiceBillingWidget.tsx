@@ -15,6 +15,7 @@ import { staffTelemetryService } from "../../services/logging/staffTelemetryServ
 import { clientLogger } from "../../services/logging/clientLogger";
 import { fetchVisitConsumablesApi } from "../../services/visitApi";
 import { useAppStore } from "../../store/appStore";
+import { emitClinicEvent } from "../../lib/clinicEventBus";
 import { ChairsideBillingItemRow } from "./ChairsideBillingItemRow.js";
 import { useVisitStore } from "../../store/visitStore.js";
 import {
@@ -122,7 +123,7 @@ export const VisitServiceBillingWidget: React.FC<VisitServiceBillingWidgetProps>
 
 	return (
 		<div className={`p-4 rounded-2xl border border-[var(--line,#e2e8f0)] bg-[var(--paper,#ffffff)] text-[var(--ink,#0f172a)] space-y-4 shadow-sm ${className}`} data-testid="visit-service-billing-widget">
-			<VisitBillingHeader servicesCount={services.length} doctorName={doctorName} readOnly={readOnly} onAddService={itemActions.handleAddService} onOpenBom={() => setSelectedBomService(services[0] || null)} onPrintEstimate={() => printVisitBillingEstimate({ services, totals, clinicLegalName, patientName, doctorName })} onOpenPricelist={() => setIsPricelistModalOpen(true)} />
+			<VisitBillingHeader servicesCount={services.length} doctorName={doctorName} readOnly={readOnly} onAddService={itemActions.handleAddService} onOpenBom={() => setSelectedBomService(services[0] || null)} onPrintEstimate={() => printVisitBillingEstimate({ services, totals, clinicLegalName, patientName, doctorName })} onOpenPricelist={() => { const payload: { handled?: boolean } = {}; emitClinicEvent("clinical:open-pricelist", payload); if (!payload.handled) setIsPricelistModalOpen(true); }} />
 			{totals.isWarranty100 && (
 				<div className="p-3 rounded-xl bg-emerald-500/10 border border-emerald-500/30 flex items-center justify-between text-xs text-emerald-800 dark:text-emerald-200 font-bold" data-testid="warranty-100-active-banner">
 					<div className="flex items-center gap-2"><ShieldCheck size={16} className="text-emerald-600 shrink-0" /><span>{"Гарантийный приём / 100% скидка врача • К оплате в кассу: 0 ₽"}</span></div>

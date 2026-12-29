@@ -7,12 +7,14 @@
 
 import React from "react";
 import { Download, Layers, Percent, Plus, Printer, Upload, X } from "lucide-react";
+import { countLabel } from "../../../lib/russianPlural";
 import { DenteButton, DenteHiddenFileInput } from "../../ui";
 
 export interface PricelistStudioHeaderProps {
 	readonly clinicName: string;
 	readonly activeItems: number;
 	readonly avgMarginPercent: number;
+	readonly hasAvgMargin?: boolean | undefined;
 	readonly fileInputRef: React.RefObject<HTMLInputElement | null>;
 	readonly onImportFileChange: (e: React.ChangeEvent<HTMLInputElement>) => void;
 	readonly onPrintA4: () => void;
@@ -27,6 +29,7 @@ export const PricelistStudioHeader: React.FC<PricelistStudioHeaderProps> = ({
 	clinicName,
 	activeItems,
 	avgMarginPercent,
+	hasAvgMargin,
 	fileInputRef,
 	onImportFileChange,
 	onPrintA4,
@@ -36,6 +39,13 @@ export const PricelistStudioHeader: React.FC<PricelistStudioHeaderProps> = ({
 	onOpenCreate,
 	onClose,
 }) => {
+	const showAvgMargin = hasAvgMargin ?? avgMarginPercent > 0;
+	const activeCountLabel = countLabel(
+		activeItems,
+		"активная позиция",
+		"активные позиции",
+		"активных позиций",
+	);
 	return (
 		<header className="pricelist-studio-header">
 			<div className="pricelist-header-brand">
@@ -47,10 +57,11 @@ export const PricelistStudioHeader: React.FC<PricelistStudioHeaderProps> = ({
 					<div className="pricelist-header-subtitle">
 						{clinicName ? <span className="hidden sm:inline">{clinicName} · </span> : null}
 						<span className="hidden sm:inline">
-							{activeItems} активных позиций · Средняя маржа {avgMarginPercent}%
+							{activeCountLabel}
+							{showAvgMargin ? ` · Средняя маржа ${avgMarginPercent}%` : ""}
 						</span>
 						<span className="sm:hidden">
-							{activeItems} поз. · Маржа {avgMarginPercent}%
+							{activeItems} поз.{showAvgMargin ? ` · Маржа ${avgMarginPercent}%` : ""}
 						</span>
 					</div>
 				</div>

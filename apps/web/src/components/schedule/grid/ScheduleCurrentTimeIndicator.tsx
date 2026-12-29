@@ -38,8 +38,8 @@ export function shouldHideTimeAxisLabel(
   if (activeMinutes === null || gridStep <= 0 || baseSlotHeightPx <= 0) return false;
   const slotMin = parseSlotMinutes(slotHour);
   const pixelDistance = (Math.abs(slotMin - activeMinutes) / gridStep) * baseSlotHeightPx;
-  // 18px pill half (9px) + 11px label half (5.5px) + ~17.5px breathing gap = 32px clearance
-  return pixelDistance < 32;
+  // Compact 15px pill half (7.5px) + 12px axis label half (6px) + 1.5px breathing clearance = 15px
+  return pixelDistance < 15;
 }
 
 export function getCurrentTimeInfo(
@@ -168,7 +168,7 @@ export const ScheduleCurrentTimeIndicator: React.FC<ScheduleCurrentTimeIndicator
         style={{ width: leftOffset }}
       >
         <span
-          className="inline-flex h-[18px] items-center rounded-full bg-[var(--primary)] px-1.5 font-mono text-[10.5px] font-semibold leading-none text-white tabular-nums"
+          className="inline-flex h-[15px] items-center rounded-full bg-[var(--primary)] px-1.5 font-mono text-[10px] font-semibold leading-none text-white tabular-nums"
           title={`Сейчас в клинике: ${indicatorLayout.timeFormatted}`}
         >
           {indicatorLayout.timeFormatted}

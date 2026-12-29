@@ -15,8 +15,10 @@ import { openVisitWithBackendSync } from "../appointmentCardActions/visitSyncHel
 import {
   DEFAULT_EMPTY_SLOT_CELL_DATA,
   calcBaseSlotHeightPx,
+  calcSlotStartMin,
   computeSmartGridInitialScrollTop,
 } from "./scheduleAppointmentTrackModules/appointmentTrackUtils";
+import type { ChairOffscreenBelowHint } from "./scheduleChairHeaderTypes";
 import type { ScheduleGridDesktopLayoutProps } from "./scheduleGridDesktopLayoutTypes";
 import { emitClinicEvent } from "../../../lib/clinicEventBus";
 
@@ -173,6 +175,21 @@ export function ScheduleGridDesktopLayout({
   );
 
   const lastAutoScrollKeyRef = React.useRef<string | null>(null);
+  const [chairOffscreenBelowMap, setChairOffscreenBelowMap] = React.useState<
+    Record<string, ChairOffscreenBelowHint>
+  >({});
+  const chairOffscreenTargetPxRef = React.useRef<Record<string, number>>({});
+  const offscreenSigRef = React.useRef<string>("");
+
+  const handleJumpToChairOffscreen = React.useCallback(
+    (chairId: string) => {
+      const container = interactions.gridContainerRef.current;
+      const targetPx = chairOffscreenTargetPxRef.current[chairId];
+      if (!container || targetPx === undefined) return;
+      container.scrollTo({ top: Math.max(0, targetPx - 48), behavior: "smooth" });
+    },
+    [interactions.gridContainerRef],
+  );
 
   // Smart initial auto-scroll: when morning 08:00–13:00 is empty and first appointment is later (>= 13:00),
   // bring the earliest appointment and surrounding hours immediately into view on open/date switch.
@@ -251,6 +268,73 @@ export function ScheduleGridDesktopLayout({
           el.removeAttribute("data-xray-offscreen");
         }
       });
+
+      // Compute subtle "Ниже в расписании" hints for chairs whose visits are all below the current scroll fold
+      const isSplitView = container.querySelector(".schedule-split-day-track") !== null;
+      const nextHints: Record<string, ChairOffscreenBelowHint> = {};
+      const nextTargets: Record<string, number> = {};
+      if (!isSplitView && timeSlots.length > 0 && duty.effectiveChairs.length > 0) {
+        const baseSlotHeightPx = calcBaseSlotHeightPx(interactions.gridStep);
+        const firstSlotMin = calcSlotStartMin(timeSlots[0] ?? "08:00");
+        const headerH = stickyHeader ? stickyHeader.getBoundingClientRect().height : 64;
+        const viewTopPx = container.scrollTop;
+        const viewBottomPx = container.scrollTop + Math.max(0, container.clientHeight - headerH);
+        const chairIds = new Set(duty.effectiveChairs.map((c) => c.id));
+        const fallbackChairId = duty.effectiveChairs[0]?.id;
+        const perChair = new Map<string, { visible: number; belowCount: number; earliestBelowMin: number; earliestBelowTime: string; earliestBelowTopPx: number }>();
+
+        for (const appt of appointments) {
+          if (appt.status === "cancelled" || appt.status === "no_show") continue;
+          const localStart = toDateTimeLocalValue(appt.startsAt, timezone);
+          if (!localStart || localStart.slice(0, 10) !== dateKey) continue;
+          const localEnd = appt.endsAt ? toDateTimeLocalValue(appt.endsAt, timezone) : "";
+          const sH = Number.parseInt(localStart.slice(11, 13), 10);
+          const sM = Number.parseInt(localStart.slice(14, 16), 10);
+          if (!Number.isFinite(sH) || !Number.isFinite(sM)) continue;
+          const startMin = sH * 60 + sM;
+          const eH = localEnd ? Number.parseInt(localEnd.slice(11, 13), 10) : NaN;
+          const eM = localEnd ? Number.parseInt(localEnd.slice(14, 16), 10) : NaN;
+          const endMin = Number.isFinite(eH) && Number.isFinite(eM) && eH * 60 + eM > startMin
+            ? eH * 60 + eM
+            : startMin + 30;
+          const cId = appt.chairId && chairIds.has(appt.chairId) ? appt.chairId : fallbackChairId;
+          if (!cId) continue;
+
+          const topPx = ((startMin - firstSlotMin) / interactions.gridStep) * baseSlotHeightPx;
+          const bottomPx = ((endMin - firstSlotMin) / interactions.gridStep) * baseSlotHeightPx;
+          let stats = perChair.get(cId);
+          if (!stats) {
+            stats = { visible: 0, belowCount: 0, earliestBelowMin: Number.POSITIVE_INFINITY, earliestBelowTime: "", earliestBelowTopPx: 0 };
+            perChair.set(cId, stats);
+          }
+          if (bottomPx > viewTopPx + 8 && topPx < viewBottomPx - 8) {
+            stats.visible += 1;
+          } else if (topPx >= viewBottomPx - 8) {
+            stats.belowCount += 1;
+            if (startMin < stats.earliestBelowMin) {
+              stats.earliestBelowMin = startMin;
+              stats.earliestBelowTime = localStart.slice(11, 16);
+              stats.earliestBelowTopPx = topPx;
+            }
+          }
+        }
+
+        for (const [cId, stats] of perChair) {
+          if (stats.visible === 0 && stats.belowCount > 0 && stats.earliestBelowTime) {
+            nextHints[cId] = { count: stats.belowCount, firstTime: stats.earliestBelowTime };
+            nextTargets[cId] = stats.earliestBelowTopPx;
+          }
+        }
+      }
+      chairOffscreenTargetPxRef.current = nextTargets;
+      const nextSig = Object.keys(nextHints)
+        .sort()
+        .map((k) => `${k}:${nextHints[k]?.count ?? 0}:${nextHints[k]?.firstTime ?? ""}`)
+        .join("|");
+      if (nextSig !== offscreenSigRef.current) {
+        offscreenSigRef.current = nextSig;
+        setChairOffscreenBelowMap(nextHints);
+      }
     };
 
     updateGridClippedVisibility();
@@ -263,7 +347,16 @@ export function ScheduleGridDesktopLayout({
       container.removeEventListener("scroll", onScroll);
       window.removeEventListener("resize", onScroll);
     };
-  }, [interactions.gridContainerRef, appointments.length, timeSlots.length, dateKey]);
+  }, [
+    interactions.gridContainerRef,
+    interactions.gridStep,
+    appointments,
+    duty.effectiveChairs,
+    timeSlots,
+    dateKey,
+    timezone,
+    toDateTimeLocalValue,
+  ]);
 
   return (
     <div className="space-y-1.5 sm:space-y-2">
@@ -304,6 +397,8 @@ export function ScheduleGridDesktopLayout({
             currentHour={currentHour}
             dashboard={dashboard}
             onEditChair={onEditChair}
+            chairOffscreenBelowMap={chairOffscreenBelowMap}
+            onJumpToChairOffscreen={handleJumpToChairOffscreen}
           />
 
           <ScheduleAppointmentTrack

@@ -133,10 +133,62 @@ test("Wave 61: Schedule Card Ergonomics — Vertical distribution and badge unif
 		assert.ok(html.includes("appointment-card-grid-unified w-full h-full min-w-0 flex-1"), "Grid must stretch to h-full flex-1");
 		assert.ok(html.includes("appointment-card-row-header flex items-center justify-between") && html.includes("w-full min-w-0"), "Header row must stretch to full width");
 		assert.ok(html.includes("appointment-card-row-procedure flex items-center") && html.includes("min-w-0 flex-1"), "Procedure row must span flexible row width");
-		assert.ok(html.includes("appointment-card-row-footer flex items-center justify-between gap-1.5 w-full min-w-0"), "Footer cluster must render unified bottom row without vertical hole");
+		assert.ok(
+			html.includes("appointment-card-row-footer flex items-center justify-between") &&
+				html.includes("@[320px]:gap-1.5") &&
+				html.includes("w-full min-w-0"),
+			"Footer cluster must render unified bottom row without vertical hole",
+		);
 
-		// Comments rendered
-		assert.ok(html.includes("Пациент предупрежден о длительности процедуры"), "Clinical comment must be displayed in card");
+		// Comments omitted on 90m (122px) cards so procedure gets 2 lines and footer CTA never clips; shown on >=105m cards
+		assert.equal(
+			html.includes("Пациент предупрежден о длительности процедуры"),
+			false,
+			"90m card must omit comment so footer CTA is never clipped",
+		);
+		const longHtml = renderToString(
+			React.createElement(GridAppointmentCard, {
+				appointment: {
+					...plannedAppt,
+					endsAt: "2026-09-27T12:00:00.000Z",
+				},
+				chair: { id: "chair-2", name: "Кабинет 2" },
+				effectiveChairs: [{ id: "chair-2", name: "Кабинет 2" }],
+				doctors: [{ id: "doc-1", fullName: "Петров Сергей Михайлович" }],
+				patientLookupMap: new Map([["pat-1", mockDashboard.patients[0]]]),
+				staffLookupMap: new Map([["doc-1", mockDashboard.clinicSettings.staff[0]]]),
+				collisionMap: new Map(),
+				patientNameFn: () => "Петров Сергей Н.",
+				dashboard: mockDashboard,
+				timezone: "UTC",
+				toDateTimeLocalValue: (iso: string) => iso.slice(0, 16),
+				appointmentLabels,
+				isHovered: false,
+				isStatusPickerOpen: false,
+				isMenuOpen: false,
+				isNearBottom: false,
+				isNearRightEdge: false,
+				onAppointmentClick: () => {},
+				onSelectMobileAppt: () => {},
+				onQuickStatusChange: () => {},
+				onAdjustDuration: () => {},
+				onShiftLateness: () => {},
+				onReassignChair: () => {},
+				onReassignDoctor: () => {},
+				onFreeSlotToWaitlist: () => {},
+				onMouseEnter: () => {},
+				onMouseLeave: () => {},
+				onKeepHovered: () => {},
+				onToggleStatusPicker: () => {},
+				onToggleMenu: () => {},
+				onCloseStatusPicker: () => {},
+				onCloseMenu: () => {},
+			}),
+		);
+		assert.ok(
+			longHtml.includes("Пациент предупрежден о длительности процедуры"),
+			"Clinical comment must be displayed on >=105m card with sufficient vertical room",
+		);
 
 		// Time string
 		assert.ok(

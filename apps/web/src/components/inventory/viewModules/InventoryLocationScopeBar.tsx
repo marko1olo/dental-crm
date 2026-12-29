@@ -15,6 +15,7 @@ export interface InventoryLocationScopeBarProps {
 	readonly selectedChairId: string;
 	readonly onChangeSelectedChairId: (chairId: string) => void;
 	readonly showChairSelector: boolean;
+	readonly isLoadError?: boolean | undefined;
 	readonly className?: string | undefined;
 }
 
@@ -26,6 +27,7 @@ export const InventoryLocationScopeBar: React.FC<InventoryLocationScopeBarProps>
 	selectedChairId,
 	onChangeSelectedChairId,
 	showChairSelector,
+	isLoadError = false,
 	className = "",
 }) => {
 	const chairOptions = useMemo(
@@ -56,7 +58,7 @@ export const InventoryLocationScopeBar: React.FC<InventoryLocationScopeBarProps>
 							label: "Весь запас",
 							shortLabel: "Все",
 							icon: <Layers strokeWidth={1.75} />,
-							count: counts.allCount,
+							count: isLoadError ? "—" : counts.allCount,
 							testId: "inventory-scope-all",
 						},
 						{
@@ -64,7 +66,7 @@ export const InventoryLocationScopeBar: React.FC<InventoryLocationScopeBarProps>
 							label: "Главный склад",
 							shortLabel: "Главный",
 							icon: <Building2 strokeWidth={1.75} />,
-							count: counts.mainCount,
+							count: isLoadError ? "—" : counts.mainCount,
 							testId: "inventory-scope-main",
 						},
 						{
@@ -72,7 +74,7 @@ export const InventoryLocationScopeBar: React.FC<InventoryLocationScopeBarProps>
 							label: "У кресел",
 							shortLabel: "У кресел",
 							icon: <Armchair strokeWidth={1.75} />,
-							count: counts.chairsideCount,
+							count: isLoadError ? "—" : counts.chairsideCount,
 							testId: "inventory-scope-chairside",
 						},
 					]}

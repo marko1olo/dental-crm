@@ -435,7 +435,7 @@ describe("Round 103 Schedule UI/UX Fixes (SCH-02..SCH-09)", () => {
 		assert.ok(html15.includes("10:00") && !html15.includes("10:00–10:15"), "Tight 15m card must render compact start time without clipping");
 	});
 
-	it("SCH-03: ScheduleMobileMonthNav keeps compact single-row Лента | Сетка segmented control", () => {
+	it("SCH-03: ScheduleMobileMonthNav keeps compact single-row Лента | Сетка without colliding Сегодня chip", () => {
 		const html = renderToStaticMarkup(
 			<ScheduleMobileMonthNav
 				monthHeaderTitle="Декабрь 2026"
@@ -450,6 +450,164 @@ describe("Round 103 Schedule UI/UX Fixes (SCH-02..SCH-09)", () => {
 		assert.ok(html.includes("dente-segmented-bar"));
 		assert.ok(html.includes("Лента"));
 		assert.ok(html.includes("Сетка"));
+		assert.equal(html.includes("schedule-mobile-today-chip"), false, "Must never render overlapping Сегодня chip");
+		assert.equal(html.includes("schedule-mobile-month-today-btn"), false, "Today shortcut stays static div on today");
+
+		const offTodayHtml = renderToStaticMarkup(
+			<ScheduleMobileMonthNav
+				monthHeaderTitle="Январь 2027"
+				isDifferentFromToday={true}
+				viewMode="agenda"
+				onViewModeChange={() => {}}
+				onTodayClick={() => {}}
+				onShiftWeek={() => {}}
+			/>,
+		);
+		assert.equal(offTodayHtml.includes("schedule-mobile-today-chip"), false, "Must never add separate Сегодня chip beside Лента|Сетка");
+		assert.equal(offTodayHtml.includes(">Сегодня<"), false, "Visible Сегодня text must not collide with segmented switch");
+		assert.ok(offTodayHtml.includes('data-testid="schedule-mobile-month-today-btn"'), "Month title doubles as clean today shortcut when off today");
+		assert.ok(offTodayHtml.includes("Янв 2027"));
+	});
+
+	it("DAY1-SCH: 90m standard card separates procedure row from shrink-0 Оплатить footer and chair header shows offscreen-below hint", () => {
+		const patient = createTestPatient({
+			id: "pat-90",
+			fullName: "Петров Сергей Алексеевич",
+			balanceRub: 0,
+		});
+		const doctor = createTestStaffMember({ id: "doc-90", fullName: "Смирнов Алексей Викторович", role: "doctor" });
+		const chair = createTestChair({ id: "c1", name: "Кресло 1" });
+		const dash = createTestDashboard({
+			patients: [patient],
+			appointments: [],
+			clinicSettings: {
+				chairs: [chair],
+				staff: [doctor],
+				profile: { mode: "small_clinic", timezone: "Europe/Moscow" },
+			},
+		});
+		const toLocal = (iso: string) => new Date(Date.parse(iso) + 3 * 3600 * 1000).toISOString().slice(0, 16);
+		const card90Html = renderToStaticMarkup(
+			<AppointmentGridCard
+				gridStep={30}
+				baseSlotHeightPx={42}
+				exactCardHeightPx={122}
+				chair={chair}
+				effectiveChairs={[chair]}
+				doctors={[doctor]}
+				patientLookupMap={new Map([[patient.id, patient]])}
+				staffLookupMap={new Map([[doctor.id, doctor]])}
+				collisionMap={new Map()}
+				dashboard={dash}
+				timezone="Europe/Moscow"
+				toDateTimeLocalValue={toLocal}
+				appointmentLabels={{
+					planned: "Запланирован",
+					confirmed: "Подтверждён",
+					arrived: "В холле",
+					in_treatment: "В кресле",
+					completed: "Ожидает оплаты",
+					cancelled: "Отменён",
+					no_show: "Не явился",
+				}}
+				isHovered={false}
+				isStatusPickerOpen={false}
+				isMenuOpen={false}
+				isNearBottom={false}
+				isNearRightEdge={false}
+				onAppointmentClick={() => {}}
+				onSelectMobileAppt={() => {}}
+				onQuickStatusChange={() => {}}
+				onAdjustDuration={() => {}}
+				onShiftLateness={() => {}}
+				onReassignChair={() => {}}
+				onReassignDoctor={() => {}}
+				onFreeSlotToWaitlist={() => {}}
+				onMouseEnter={() => {}}
+				onMouseLeave={() => {}}
+				onKeepHovered={() => {}}
+				onToggleStatusPicker={() => {}}
+				onToggleMenu={() => {}}
+				onCloseStatusPicker={() => {}}
+				onCloseMenu={() => {}}
+				appointment={createTestAppointment({
+					id: "a-90",
+					patientId: "pat-90",
+					doctorUserId: "doc-90",
+					chairId: "c1",
+					startsAt: "2026-12-21T09:00:00.000Z",
+					endsAt: "2026-12-21T10:30:00.000Z",
+					status: "completed",
+					reason: "Эндодонтия, 3 канала, временная пломба зуба 36",
+					comment: "Контроль через неделю после рентгена",
+				})}
+			/>,
+		);
+		const procIdx = card90Html.indexOf('data-testid="appointment-card-procedure-row-a-90"');
+		const footerIdx = card90Html.indexOf('data-testid="appointment-card-footer-a-90"');
+		assert.ok(procIdx > 0 && footerIdx > procIdx, "Standard 90m card must render procedure row ABOVE footer row (not crammed beside Оплатить)");
+		assert.equal(card90Html.includes("Контроль через неделю после рентгена"), false, "90m (122px) card must omit comment so footer CTA is never clipped");
+		assert.ok(card90Html.includes("line-clamp-2"), "90m card without signals must give procedure 2 full-width lines");
+		assert.ok(card90Html.includes("shrink-0 min-h-[22px]"), "Footer CTA row must never shrink vertically");
+		assert.ok(card90Html.includes("Оплатить"), "Completed 90m card must keep Оплатить button");
+		assert.ok(card90Html.includes("Смирнов А.В."), "Multi-chair 90m card must show doctor in footer row");
+
+		const chairWithHint = renderToStaticMarkup(
+			<ScheduleChairHeader
+				chair={{ id: "c2", name: "Кресло 2", color: "#0d9488" }}
+				chairIndex={1}
+				dailyTally={{ chairs: [{ chairId: "c2", appointmentsCount: 2, occupancyPercent: 23 }] }}
+				offscreenBelowHint={{ count: 2, firstTime: "17:00" }}
+				onJumpToOffscreenBelow={() => {}}
+				effectiveChairAssignments={{}}
+				doctors={[]}
+				suggestedDoctor={null}
+				isSoloDoctor={false}
+				dateKey="2026-12-21"
+				dashboard={dash}
+				isToday={true}
+				currentHour={9}
+				activeHeaderDoctorPopoverChairId={null}
+				setActiveHeaderDoctorPopoverChairId={() => {}}
+				openAssignModal={() => {}}
+				handleConfirmAssignDoctor={() => {}}
+				handleUnassignDoctor={() => {}}
+				handleAssignDoctorWeek={() => {}}
+				handleAssignDoctorMonth={() => {}}
+				handleQuickSubstituteDoctor={() => {}}
+				handleBindDoctorToChair={() => {}}
+			/>,
+		);
+		assert.ok(chairWithHint.includes('data-testid="chair-offscreen-below-hint-c2"'));
+		assert.ok(chairWithHint.includes("Ниже в расписании · 17:00"));
+		assert.ok(chairWithHint.includes("pb-2"), "Header must leave breathing space above bottom occupancy bar");
+
+		const chairNoHint = renderToStaticMarkup(
+			<ScheduleChairHeader
+				chair={{ id: "c2", name: "Кресло 2", color: "#0d9488" }}
+				chairIndex={1}
+				dailyTally={{ chairs: [{ chairId: "c2", appointmentsCount: 2, occupancyPercent: 23 }] }}
+				offscreenBelowHint={null}
+				effectiveChairAssignments={{}}
+				doctors={[]}
+				suggestedDoctor={null}
+				isSoloDoctor={false}
+				dateKey="2026-12-21"
+				dashboard={dash}
+				isToday={true}
+				currentHour={9}
+				activeHeaderDoctorPopoverChairId={null}
+				setActiveHeaderDoctorPopoverChairId={() => {}}
+				openAssignModal={() => {}}
+				handleConfirmAssignDoctor={() => {}}
+				handleUnassignDoctor={() => {}}
+				handleAssignDoctorWeek={() => {}}
+				handleAssignDoctorMonth={() => {}}
+				handleQuickSubstituteDoctor={() => {}}
+				handleBindDoctorToChair={() => {}}
+			/>,
+		);
+		assert.equal(chairNoHint.includes("chair-offscreen-below-hint-c2"), false, "Must render 0px hint when appointments are visible");
 	});
 
 	it("Q-03A: ScheduleGridTimeCorner enforces >=32px step buttons, toolbar hides redundant <=3 chair chips in grid mode, and smart auto-scroll brings evening appointments into frame", () => {

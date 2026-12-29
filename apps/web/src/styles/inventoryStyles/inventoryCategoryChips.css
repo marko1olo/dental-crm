@@ -3,14 +3,20 @@
 .mobile-inventory-chips-scroller {
 	display: flex;
 	flex-direction: row;
-	flex-wrap: wrap;
+	flex-wrap: nowrap;
 	align-items: center;
-	gap: 5px;
+	gap: 6px;
 	padding: 4px 12px;
 	margin: 0;
 	background: var(--paper);
 	width: 100%;
+	overflow-x: auto;
+	scrollbar-width: none;
 	box-sizing: border-box;
+}
+
+.mobile-inventory-chips-scroller::-webkit-scrollbar {
+	display: none;
 }
 
 .mobile-inventory-chips-scroller .mobile-inventory-chip {

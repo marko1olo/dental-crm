@@ -29,6 +29,7 @@ export const MobileInventoryGroupedList: React.FC<MobileInventoryGroupedListProp
 	const { items, organizationId, searchQuery, onSearchChange, onClearSearch, selectedCategory, onSelectCategory, getHeaders } = props;
 	const { onQuickDeduct, onReceiveItem, onSelectItem, onEditItem, onOpenInboundInvoice, onOpenShiftDeduction, onOpenStorno, onRefresh, loadError, onRetry } = props;
 	const logic = useMobileInventoryLogic(items, organizationId, searchQuery, selectedCategory, onQuickDeduct, onReceiveItem, onRefresh, getHeaders);
+	const isInitialLoadError = Boolean(loadError && items.length === 0);
 
 	const handleSubmitInbound = async (e: React.FormEvent) => {
 		e.preventDefault();
@@ -88,6 +89,7 @@ export const MobileInventoryGroupedList: React.FC<MobileInventoryGroupedListProp
 				searchQuery={searchQuery} onSearchChange={onSearchChange} onClearSearch={onClearSearch}
 				onOpenMdlpScanning={props.onOpenMdlpScanning}
 				hideTitleText={props.hideTitleText}
+				isLoadError={isInitialLoadError}
 			/>
 			<MobileInventoryCategoryChips
 				selectedCategory={selectedCategory} categoryCounts={logic.categoryCounts}
@@ -120,9 +122,10 @@ export const MobileInventoryGroupedList: React.FC<MobileInventoryGroupedListProp
 				onOpenSupply={props.onOpenSupply}
 				onOpenStorno={onOpenStorno}
 				onOpenMdlpScanning={props.onOpenMdlpScanning}
+				hasLoadError={isInitialLoadError}
 			/>
 
-			{loadError && items.length === 0 ? (
+			{isInitialLoadError ? (
 				<div
 					className="mx-3 my-4 p-4 rounded-2xl border border-[var(--danger)]/30 bg-[var(--danger)]/10 text-[var(--ink)] flex flex-col items-center text-center gap-3"
 					role="alert"

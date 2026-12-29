@@ -15,9 +15,7 @@
 	max-height: none;
 	box-sizing: border-box;
 	z-index: var(--z-studio, 100);
-	background: rgba(15, 23, 42, 0.65);
-	backdrop-filter: blur(8px);
-	-webkit-backdrop-filter: blur(8px);
+	background: var(--bg);
 	display: flex;
 	align-items: center;
 	justify-content: center;
@@ -110,13 +108,12 @@
 .pricelist-quick-bundles-strip {
 	display: flex;
 	align-items: center;
-	gap: 0.75rem;
+	flex-wrap: wrap;
+	gap: 0.5rem 0.75rem;
 	padding: 0.625rem 1.5rem;
 	background: var(--paper-soft);
 	border-bottom: 1px solid var(--line);
 	flex-shrink: 0;
-	overflow-x: auto;
-	scrollbar-width: none;
 }
 
 .pricelist-quick-bundles-strip::-webkit-scrollbar,
@@ -139,10 +136,10 @@
 .pricelist-quick-bundles-scroll {
 	display: flex;
 	align-items: center;
+	flex-wrap: wrap;
 	gap: 0.5rem;
-	overflow-x: auto;
-	scrollbar-width: none;
-	padding: 2px 1.5rem 2px 0;
+	padding: 2px 0;
+	min-width: 0;
 }
 
 .pricelist-search-wrapper {
@@ -203,11 +200,29 @@
 	border: 1px solid var(--line);
 }
 
+.pricelist-studio-modal .pricelist-category-active {
+	background-color: var(--primary-soft);
+	border-color: var(--primary);
+	color: var(--primary-strong);
+	font-weight: 600;
+}
+
+:is([data-theme="dark"], [data-theme="night"], [data-theme="oled"], [data-theme="ocean"], [data-theme="cyber_xray"], [data-theme="emerald"], html.dark)
+	.pricelist-studio-modal .pricelist-category-active {
+	color: var(--primary-text);
+}
+
+.pricelist-studio-modal .pricelist-category-active .pricelist-category-count {
+	color: var(--ink);
+	border-color: color-mix(in srgb, var(--primary) 40%, transparent);
+}
+
 .pricelist-items-container {
 	flex: 1;
 	display: flex;
 	flex-direction: column;
 	overflow-y: auto;
+	padding-bottom: 1rem;
 	background: var(--paper);
 }
 
@@ -327,7 +342,16 @@
 	}
 
 	.pricelist-quick-bundles-title { font-size: 0.6875rem; }
-	.pricelist-quick-bundles-scroll { width: 100%; padding-bottom: 2px; }
+	.pricelist-quick-bundles-scroll {
+		width: 100%;
+		flex-wrap: nowrap;
+		overflow-x: auto;
+		scrollbar-width: none;
+		padding-bottom: 2px;
+		padding-right: 1.5rem;
+		-webkit-mask-image: linear-gradient(to right, #000 0%, #000 88%, transparent 100%);
+		mask-image: linear-gradient(to right, #000 0%, #000 88%, transparent 100%);
+	}
 
 	.pricelist-studio-toolbar {
 		padding: 0.5rem 0.875rem;

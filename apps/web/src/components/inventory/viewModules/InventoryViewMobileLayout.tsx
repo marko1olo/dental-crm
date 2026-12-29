@@ -30,7 +30,17 @@ export type { InventoryViewMobileLayoutProps };
 function toMobileInventoryCategory(category: string): MobileInventoryCategoryType {
 	if (category === "therapy" || category === "composite") return "filling";
 	if (category === "disposables") return "ppe";
-	if (category === "all" || category === "anesthesia" || category === "endo") return category;
+	if (
+		category === "all" ||
+		category === "materials" ||
+		category === "anesthesia" ||
+		category === "endo" ||
+		category === "implant" ||
+		category === "surgery" ||
+		category === "impression"
+	) {
+		return category;
+	}
 	return "all";
 }
 
@@ -49,6 +59,8 @@ export const InventoryViewMobileLayout: React.FC<InventoryViewMobileLayoutProps>
 
 	const [isMobileWaybillOpen, setIsMobileWaybillOpen] = useState(false);
 	const [isMobileBatchOpen, setIsMobileBatchOpen] = useState(false);
+	const [localMobileCategory, setLocalMobileCategory] = useState<MobileInventoryCategoryType | null>(null);
+	const effectiveMobileCategory = localMobileCategory ?? toMobileInventoryCategory(selectedCategory);
 
 	const isWaybillActive = Boolean(
 		isMobileWaybillOpen || externalModalsProps?.isInboundWaybillOpen ||
@@ -79,13 +91,19 @@ export const InventoryViewMobileLayout: React.FC<InventoryViewMobileLayoutProps>
 					items={items} organizationId={organizationId} searchQuery={searchQuery}
 					onSearchChange={setSearchQuery} onClearSearch={() => setSearchQuery("")}
 					hideTitleText={false}
-					selectedCategory={toMobileInventoryCategory(selectedCategory)}
+					selectedCategory={effectiveMobileCategory}
 					onSelectCategory={(cat: MobileInventoryCategoryType) => {
-						if (cat === "filling") {
+						if (cat === "materials" || cat === "implant" || cat === "impression") {
+							setLocalMobileCategory(cat);
+							setSelectedCategory("all");
+						} else if (cat === "filling") {
+							setLocalMobileCategory(null);
 							setSelectedCategory("composite");
-						} else if (cat === "ppe" || cat === "impression") {
+						} else if (cat === "ppe") {
+							setLocalMobileCategory(null);
 							setSelectedCategory("disposables");
 						} else {
+							setLocalMobileCategory(null);
 							setSelectedCategory(cat);
 						}
 					}}

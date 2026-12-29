@@ -512,7 +512,7 @@ export function getFastCombinedTenderPresets(params: {
 	const fam = params.patientFamilyBalanceRub || 0;
 
 	const presets: FastTenderPreset[] = [
-		{ id: "all_card", title: "100% Картой", description: "Вся сумма через POS-терминал", tenders: { cardRub: totalDue, cashRub: 0, sbpRub: 0, depositRub: 0, familyRub: 0 } },
+		{ id: "all_card", title: "100% Картой", description: "Вся сумма через терминал", tenders: { cardRub: totalDue, cashRub: 0, sbpRub: 0, depositRub: 0, familyRub: 0 } },
 		{ id: "all_cash", title: "100% Наличными", description: "Вся сумма в кассу наличными", tenders: { cardRub: 0, cashRub: totalDue, sbpRub: 0, depositRub: 0, familyRub: 0 } },
 		{ id: "all_sbp", title: "100% СБП (QR)", description: "Вся сумма по QR-коду СБП", tenders: { cardRub: 0, cashRub: 0, sbpRub: totalDue, depositRub: 0, familyRub: 0 } },
 	];

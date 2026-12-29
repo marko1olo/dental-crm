@@ -70,7 +70,7 @@ export const CheckoutDiscountAndPayerControls: React.FC<CheckoutDiscountAndPayer
 						Скидка врача
 					</span>
 					{discountPercent > 0 && !isWarranty && (
-						<span className="text-xs font-semibold text-[var(--primary)]" data-testid="badge-discount-active">
+						<span className="text-xs font-semibold text-[var(--primary-text)]" data-testid="badge-discount-active">
 							Применена скидка {discountPercent}%
 						</span>
 					)}
@@ -102,7 +102,7 @@ export const CheckoutDiscountAndPayerControls: React.FC<CheckoutDiscountAndPayer
 							}}
 							className={`px-2 sm:px-3 max-[769px]:min-h-[44px] max-[769px]:h-11 min-[769px]:min-h-[32px] min-[769px]:h-8 rounded-lg text-xs font-medium [&>span]:overflow-visible ${
 								discountPercent === d.percent
-									? "bg-[var(--primary-soft)] text-[var(--primary)] border-[var(--primary)] font-semibold"
+									? "dente-pill-active"
 									: ""
 							}`}
 						>
@@ -125,7 +125,7 @@ export const CheckoutDiscountAndPayerControls: React.FC<CheckoutDiscountAndPayer
 						onClick={() => setShowExtraDiscounts((prev) => !prev)}
 						className={`px-2 sm:px-2.5 max-[769px]:min-h-[44px] max-[769px]:h-11 min-[769px]:min-h-[32px] min-[769px]:h-8 rounded-lg text-xs font-medium ${
 							showExtraDiscounts
-								? "bg-[var(--primary-soft)] text-[var(--primary)] border-[var(--primary)] font-semibold"
+								? "dente-pill-active"
 								: ""
 						}`}
 						data-testid="toggle-extra-discounts-btn"
@@ -190,7 +190,7 @@ export const CheckoutDiscountAndPayerControls: React.FC<CheckoutDiscountAndPayer
 								onClick={() => setPayerType("legal_entity")}
 								className={`px-3 rounded-md text-xs font-semibold border-0 ${
 									payerType === "legal_entity"
-										? "bg-[var(--primary-soft)] text-[var(--primary)] shadow-xs font-semibold"
+										? "dente-pill-active shadow-xs"
 										: "bg-transparent text-[var(--ink-muted)] hover:text-[var(--ink)]"
 								}`}
 							>
@@ -202,7 +202,7 @@ export const CheckoutDiscountAndPayerControls: React.FC<CheckoutDiscountAndPayer
 								onClick={() => setPayerType("sole_proprietor")}
 								className={`px-3 rounded-md text-xs font-semibold border-0 ${
 									payerType === "sole_proprietor"
-										? "bg-[var(--primary-soft)] text-[var(--primary)] shadow-xs font-semibold"
+										? "dente-pill-active shadow-xs"
 										: "bg-transparent text-[var(--ink-muted)] hover:text-[var(--ink)]"
 								}`}
 							>

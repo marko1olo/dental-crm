@@ -87,18 +87,21 @@ describe("ScheduleCurrentTimeIndicator Real-Time Line & Timezone Verification", 
 		assert.equal(info.currentTotalMinutes, 70);
 	});
 
-	it("4. Hides nearby time-axis label geometrically so live pill never collides with 19:30 or 20:30", () => {
-		const at1944 = 19 * 60 + 44;
-		// 30-min step, 42px row (actual calcBaseSlotHeightPx(30)): 19:30 is 19.6px away (<32px -> hidden), 20:00 is 22.4px away (<32px -> hidden)
-		assert.equal(shouldHideTimeAxisLabel("19:30", at1944, 30, 42), true);
-		assert.equal(shouldHideTimeAxisLabel("20:00", at1944, 30, 42), true);
-		assert.equal(shouldHideTimeAxisLabel("19:00", at1944, 30, 42), false);
-		// 20:50 at 30-min step, 42px row: 20:30 is 28px away (<32px -> hidden, no kissing!)
-		assert.equal(shouldHideTimeAxisLabel("20:30", 20 * 60 + 50, 30, 42), true);
-		assert.equal(shouldHideTimeAxisLabel("20:00", 20 * 60 + 50, 30, 42), false);
-		// 60-min step, 84px row: 20:00 is 22.4px away (<32px -> hidden), 19:00 is 61.6px away (visible)
-		assert.equal(shouldHideTimeAxisLabel("20:00", at1944, 60, 84), true);
-		assert.equal(shouldHideTimeAxisLabel("19:00", at1944, 60, 84), false);
+	it("4. Hides only genuinely overlapping time-axis labels (15px clearance) so 08:49 never wipes both 08:30 and 09:00", () => {
+		const at0849 = 8 * 60 + 49;
+		// 30-min step, 42px row: 08:30 is 26.6px away (visible), 09:00 is 15.4px away (visible with compact 15px pill)
+		assert.equal(shouldHideTimeAxisLabel("08:30", at0849, 30, 42), false);
+		assert.equal(shouldHideTimeAxisLabel("09:00", at0849, 30, 42), false);
+		// 08:50 is 14px away from 09:00 (<15px -> 09:00 hides, 08:30 stays visible)
+		assert.equal(shouldHideTimeAxisLabel("09:00", 8 * 60 + 50, 30, 42), true);
+		assert.equal(shouldHideTimeAxisLabel("08:30", 8 * 60 + 50, 30, 42), false);
+		// 19:38 is 11.2px from 19:30 (<15px -> hidden), 19:44 is 19.6px from 19:30 (visible)
+		assert.equal(shouldHideTimeAxisLabel("19:30", 19 * 60 + 38, 30, 42), true);
+		assert.equal(shouldHideTimeAxisLabel("19:30", 19 * 60 + 44, 30, 42), false);
+		assert.equal(shouldHideTimeAxisLabel("20:00", 19 * 60 + 44, 30, 42), false);
+		// 60-min step, 84px row: 19:52 is 11.2px from 20:00 (<15px -> hidden), 19:00 is visible
+		assert.equal(shouldHideTimeAxisLabel("20:00", 19 * 60 + 52, 60, 84), true);
+		assert.equal(shouldHideTimeAxisLabel("19:00", 19 * 60 + 52, 60, 84), false);
 		// Non-today view never hides axis labels
 		assert.equal(shouldHideTimeAxisLabel("19:30", null, 30, 42), false);
 	});

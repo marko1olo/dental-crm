@@ -1,4 +1,4 @@
-import { CheckCircle2, Info } from "lucide-react";
+import { Info } from "lucide-react";
 import React, { useCallback, useEffect, useMemo, useState } from "react";
 import { clientLogger } from "../../services/logging/clientLogger.js";
 import { WarehouseStockAlertBadges } from "./WarehouseStockAlertBadges.js";
@@ -88,22 +88,7 @@ export const WarehouseStockAlertsBar: React.FC<
 				</div>
 			);
 		}
-		return (
-			<div
-				className={`warehouse-stock-alerts-bar px-3 py-2 rounded-xl bg-teal-500/10 border border-teal-500/20 text-teal-900 dark:text-teal-200 flex items-center text-xs gap-2 ${className}`}
-				data-testid="warehouse-alerts-bar-clean"
-			>
-				<div className="flex items-center gap-2 min-w-0">
-					<CheckCircle2
-						size={16}
-						className="text-teal-600 dark:text-teal-400 shrink-0"
-					/>
-					<span className="font-semibold truncate">
-						Запасы в норме: дефицита и просроченных партий нет
-					</span>
-				</div>
-			</div>
-		);
+		return null;
 	}
 
 	return (

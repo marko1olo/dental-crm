@@ -230,7 +230,7 @@ export const CashRegisterShiftSection: React.FC<CashRegisterShiftSectionProps> =
 	}, [selectedBoxId, boxNameInput, boxModelInput, boxSerialInput, boxActiveInput, onRetryFiscalMeta]);
 
 	return (
-		<div className="space-y-1.5 sm:space-y-3">
+		<div className="space-y-1.5 sm:space-y-3 pb-4">
 			{fiscalMetaError && (
 				<div
 					className="p-2.5 rounded-xl border border-[var(--danger)]/40 bg-[var(--danger-soft)] text-xs text-[var(--danger)] flex flex-wrap items-center justify-between gap-2"

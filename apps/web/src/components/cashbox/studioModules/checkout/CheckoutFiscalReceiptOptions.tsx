@@ -82,9 +82,10 @@ export const CheckoutFiscalReceiptOptions: React.FC<CheckoutFiscalReceiptOptions
 	};
 
 	return (
-		<div className="py-1 px-2.5 sm:py-1.5 sm:px-3 rounded-xl bg-[var(--paper-soft)] border border-[var(--line-subtle)] space-y-2 text-xs">
-			<div className="flex items-center justify-between gap-2">
+		<div className="py-2 px-3 rounded-xl bg-[var(--paper-soft)] border border-[var(--line-subtle)] space-y-2 text-xs">
+			<div className="flex flex-wrap items-center justify-between gap-2 min-w-0">
 				<DenteCheckbox
+					containerClassName="flex-1 min-w-[180px]"
 					label="Напечатать кассовый чек"
 					checked={fiscalize}
 					onCheckedChange={(checked) => {
@@ -112,7 +113,7 @@ export const CheckoutFiscalReceiptOptions: React.FC<CheckoutFiscalReceiptOptions
 							<ChevronDown className="w-3.5 h-3.5 shrink-0" />
 						)
 					}
-					className="text-xs font-medium text-[var(--ink-muted)] hover:text-[var(--ink)] whitespace-nowrap shrink-0 max-[769px]:min-h-[44px] max-[769px]:h-11 px-2"
+					className="text-xs font-medium text-[var(--ink-muted)] hover:text-[var(--ink)] whitespace-nowrap shrink-0 max-[769px]:min-h-[44px] max-[769px]:h-11 px-2.5"
 				>
 					{summaryContent}
 				</DenteButton>

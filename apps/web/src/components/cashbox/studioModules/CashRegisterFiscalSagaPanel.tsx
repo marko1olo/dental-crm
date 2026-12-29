@@ -12,6 +12,7 @@ import { CheckCircle2, RefreshCw, ShieldAlert, WifiOff } from "lucide-react";
 import { generateUuidV7 } from "@dental/shared";
 import { formatInClinicTz, resolveClinicTimeZone } from "@dental/shared/time/clinicTime";
 import { useAppStore } from "../../../store/appStore.js";
+import { countLabel } from "../../../lib/russianPlural.js";
 import { DenteBadge } from "../../ui/DenteBadge.js";
 import { DenteButton } from "../../ui/DenteButton.js";
 import { DenteInlineConfirm } from "../../ui/DenteInlineConfirm.js";
@@ -419,11 +420,12 @@ export const CashRegisterFiscalSagaPanel: React.FC<CashRegisterFiscalSagaPanelPr
 								key={lease.id}
 								className="p-2.5 rounded-lg bg-[var(--paper)] border border-[var(--line)] space-y-2"
 								data-testid={`branch-lease-row-${lease.id}`}
+								data-device-id={lease.deviceId}
 							>
 								<div className="flex flex-wrap items-center justify-between gap-2">
 									<div className="space-y-0.5">
 										<div className="font-semibold text-[var(--ink)]">
-											Рабочая станция {lease.deviceId} · лимит {lease.maxOfflineReceipts} чеков
+											Локальная касса · лимит {countLabel(lease.maxOfflineReceipts, "чек", "чека", "чеков")}
 										</div>
 										<div className="text-[11px] text-[var(--ink-muted)] flex flex-wrap items-center gap-2">
 											<span>
@@ -473,6 +475,7 @@ export const CashRegisterFiscalSagaPanel: React.FC<CashRegisterFiscalSagaPanelPr
 											confirmLabel="Подтвердить отзыв"
 											question="Отозвать автономный резерв этой кассы?"
 											variant="destructive"
+											className="dente-destructive-readable"
 											loading={isBusy}
 											onConfirm={() => void handleRevokeLease(lease)}
 										/>

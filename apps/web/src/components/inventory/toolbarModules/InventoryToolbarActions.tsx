@@ -1,4 +1,4 @@
-import { Search, Truck, Zap } from "lucide-react";
+import { Plus, Search, Zap } from "lucide-react";
 import React from "react";
 import { DenteButton, DenteInput, DenteSelect } from "../../ui/index.js";
 import { CopilotContextActionButton } from "../../copilot/CopilotContextActionButton";
@@ -75,11 +75,11 @@ export const InventoryToolbarActions: React.FC<InventoryToolbarActionsProps> = (
 					<DenteButton
 						variant="primary"
 						size="md"
-						leftIcon={<Truck strokeWidth={1.75} />}
+						leftIcon={<Plus strokeWidth={1.75} />}
 						onClick={() => setIsAcceptanceWaybillsOpen(true)}
 						data-testid="btn-acceptance-waybills"
 					>
-						+ Принять накладную
+						Принять накладную
 					</DenteButton>
 
 					{onOpenShiftDeductionModal && (

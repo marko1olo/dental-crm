@@ -300,6 +300,25 @@ html.dark .document-package-item-sub {
 	color: var(--teal-text, var(--teal-2, #2dd4bf));
 }
 
+/* Активные чипы/таблетки в кассе и студиях: >=6.7:1 в светлой и >=6.9:1 в тёмной теме */
+.dente-pill-active {
+	background-color: var(--primary-soft);
+	border-color: var(--primary);
+	color: var(--primary-strong);
+	font-weight: 600;
+}
+
+:is([data-theme="dark"], [data-theme="night"], [data-theme="oled"], [data-theme="ocean"], [data-theme="cyber_xray"], [data-theme="emerald"], html.dark)
+	.dente-pill-active {
+	color: var(--primary-text);
+}
+
+:is([data-theme="dark"], [data-theme="night"], [data-theme="oled"], html.dark)
+	.dente-destructive-readable {
+	color: #fca5a5;
+	border-color: rgba(252, 165, 165, 0.35);
+}
+
 /* DENTE Palette chair high contrast override for Olive badge (WCAG AAA) */
 [data-theme="contrast"] [data-chair-palette*="Олив"],
 [data-chair-palette*="Олив"].contrast-badge,

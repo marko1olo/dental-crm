@@ -27,6 +27,7 @@ import { isDemoShowcaseMode } from "../../utils/demoModeEngine";
 import { DenteButton, DenteInput, DenteMoney, DenteSelect } from "../ui";
 import { NetworkPricelistOverridesPanel } from "../../features/network-hq/NetworkPricelistOverridesPanel";
 import { useActiveBranchContext } from "../../features/network-hq/useNetworkHqApi";
+import { useRootInertLock } from "../../hooks/useRootInertLock";
 import { BulkPriceAdjusterSheet } from "./pricelist/BulkPriceAdjusterSheet";
 import { PricelistStudioHeader } from "./pricelist/PricelistStudioHeader";
 import { PricelistStudioTableView } from "./pricelist/PricelistStudioTableView";
@@ -132,6 +133,8 @@ export const PricelistStudioModal: React.FC<PricelistStudioModalProps> = ({
 			? branches.find((b) => b.id === (overrideBranchId || activeClinicId || "")) ?? null
 			: null;
 
+	useRootInertLock(isOpen);
+
 	if (!isOpen) return null;
 
 	const handleToggleSelectItem = (id: string) => {
@@ -167,6 +170,7 @@ export const PricelistStudioModal: React.FC<PricelistStudioModalProps> = ({
 					clinicName={clinicName}
 					activeItems={stats.activeItems}
 					avgMarginPercent={stats.avgMarginPercent}
+					hasAvgMargin={stats.hasAvgMargin}
 					fileInputRef={fileInputRef}
 					onImportFileChange={handleImportFileChange}
 					onPrintA4={handlePrintA4}
@@ -247,7 +251,7 @@ export const PricelistStudioModal: React.FC<PricelistStudioModalProps> = ({
 					<DenteButton
 						variant={selectedCategory === "all" ? "secondary" : "ghost"}
 						size="sm"
-						className={selectedCategory === "all" ? "border-[var(--primary)] text-[var(--primary)]" : ""}
+						className={selectedCategory === "all" ? "pricelist-category-active" : ""}
 						onClick={() => setSelectedCategory("all")}
 					>
 						Все ({items.length})
@@ -257,7 +261,7 @@ export const PricelistStudioModal: React.FC<PricelistStudioModalProps> = ({
 							key={cat.key}
 							variant={selectedCategory === cat.key ? "secondary" : "ghost"}
 							size="sm"
-							className={selectedCategory === cat.key ? "border-[var(--primary)] text-[var(--primary)]" : ""}
+							className={selectedCategory === cat.key ? "pricelist-category-active" : ""}
 							onClick={() => setSelectedCategory(cat.key)}
 						>
 							{cat.shortTitle} ({items.filter((i) => i.category === cat.key).length})
@@ -272,7 +276,7 @@ export const PricelistStudioModal: React.FC<PricelistStudioModalProps> = ({
 							variant={selectedCategory === "all" ? "secondary" : "ghost"}
 							size="sm"
 							fullWidth
-							className={`justify-between ${selectedCategory === "all" ? "border-[var(--primary)] text-[var(--primary)]" : ""}`}
+							className={`justify-between ${selectedCategory === "all" ? "pricelist-category-active" : ""}`}
 							onClick={() => setSelectedCategory("all")}
 						>
 							<span className="flex items-center justify-between w-full gap-2">
@@ -286,7 +290,7 @@ export const PricelistStudioModal: React.FC<PricelistStudioModalProps> = ({
 								variant={selectedCategory === cat.key ? "secondary" : "ghost"}
 								size="sm"
 								fullWidth
-								className={`justify-between ${selectedCategory === cat.key ? "border-[var(--primary)] text-[var(--primary)]" : ""}`}
+								className={`justify-between ${selectedCategory === cat.key ? "pricelist-category-active" : ""}`}
 								onClick={() => setSelectedCategory(cat.key)}
 							>
 								<span className="flex items-center justify-between w-full gap-2">

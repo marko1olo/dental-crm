@@ -7,6 +7,7 @@ import { parseStrictFiniteNumber } from "../../../utils/strictNumberParsing.js";
 import { getExpiryTrafficLight } from "../WarehouseStockTable.js";
 import { getCategoryBadge } from "../inventoryCategoryBadges.js";
 import type { InventoryItem } from "../inventoryDataMappers.js";
+import { formatInventoryMaterialName, formatInventoryUnit } from "../inventoryDisplayFormatters.js";
 import { getItemCategoryType } from "./types.js";
 
 export interface MobileInventoryItemCardProps {
@@ -43,6 +44,8 @@ export const MobileInventoryItemCard: React.FC<MobileInventoryItemCardProps> = (
 	else if (catType === "impression") IconComponent = Layers;
 	else if (catType === "ppe") IconComponent = ShieldCheck;
 
+	const formattedName = formatInventoryMaterialName(item.name);
+	const formattedUnit = formatInventoryUnit(item.unit);
 	const handleRowKeyDown = (e: React.KeyboardEvent<HTMLDivElement>) => {
 		if (e.target !== e.currentTarget) return;
 		if (e.key === "Enter" || e.key === " ") {
@@ -56,7 +59,7 @@ export const MobileInventoryItemCard: React.FC<MobileInventoryItemCardProps> = (
 			className="mobile-inventory-item-row"
 			role="button"
 			tabIndex={0}
-			aria-label={`${item.name}, остаток ${item.stockQuantity} ${item.unit || "шт."}`}
+			aria-label={`${formattedName}, остаток ${item.stockQuantity} ${formattedUnit}`}
 			onClick={onClick}
 			onKeyDown={handleRowKeyDown}
 			data-testid={`mobile-inventory-item-${item.id}`}
@@ -69,7 +72,7 @@ export const MobileInventoryItemCard: React.FC<MobileInventoryItemCardProps> = (
 					<div className={`mobile-inventory-icon-box ${catType}`}>
 						<IconComponent size={18} aria-hidden="true" />
 					</div>
-					<div className="mobile-inventory-item-name break-words" lang="ru">{item.name}</div>
+					<div className="mobile-inventory-item-name break-words" lang="ru">{formattedName}</div>
 				</div>
 
 				<div className="mobile-inventory-item-footer-row">
@@ -77,7 +80,7 @@ export const MobileInventoryItemCard: React.FC<MobileInventoryItemCardProps> = (
 						<div className="mobile-inventory-item-meta">
 							<span className="whitespace-nowrap">{getCategoryBadge(item.category).label}</span>
 							<span aria-hidden="true">•</span>
-							<span className="mobile-inventory-stock-highlight whitespace-nowrap">{item.stockQuantity} {item.unit || "шт."}</span>
+							<span className="mobile-inventory-stock-highlight whitespace-nowrap">{item.stockQuantity} {formattedUnit}</span>
 						</div>
 						{item.lotNumber && (
 							<div className="text-[11px] font-mono text-[var(--ink-muted)] mt-0.5 break-all">
@@ -89,8 +92,8 @@ export const MobileInventoryItemCard: React.FC<MobileInventoryItemCardProps> = (
 							{isNegativeStock ? (
 								<span className="mobile-inventory-badge critical-deficit" data-testid="badge-negative-deficit">
 									<AlertTriangle size={11} aria-hidden="true" />
-									<span>Минус: {item.stockQuantity} {item.unit || "шт."}</span>
-									<span className="hidden">Ожидает оприходования накладной ({item.stockQuantity} {item.unit || "шт."})</span>
+									<span>Минус: {item.stockQuantity} {formattedUnit}</span>
+									<span className="hidden">Ожидает оприходования накладной ({item.stockQuantity} {formattedUnit})</span>
 								</span>
 							) : isZeroStock ? (
 								<span className="mobile-inventory-badge critical-warning" data-testid="badge-critical-deficit">
@@ -100,7 +103,7 @@ export const MobileInventoryItemCard: React.FC<MobileInventoryItemCardProps> = (
 							) : isLowStock ? (
 								<span className="mobile-inventory-badge critical-warning" data-testid="badge-critical-warning">
 									<AlertTriangle size={11} aria-hidden="true" />
-									<span>Заканчивается: осталось {item.stockQuantity} {item.unit || "шт."}</span>
+									<span>Заканчивается: осталось {item.stockQuantity} {formattedUnit}</span>
 								</span>
 							) : null}
 
@@ -131,8 +134,8 @@ export const MobileInventoryItemCard: React.FC<MobileInventoryItemCardProps> = (
 								onQuickDeduct(e, item);
 							}
 						}}
-						aria-label={`Списать 1 единицу ${item.name}`}
-						title={`Быстро списать 1 ${item.unit || "шт."} прямо у кресла`}
+						aria-label={`Списать 1 единицу ${formattedName}`}
+						title={`Быстро списать 1 ${formattedUnit} прямо у кресла`}
 						data-testid={`btn-quick-deduct-${item.id}`}
 					>
 						Списать

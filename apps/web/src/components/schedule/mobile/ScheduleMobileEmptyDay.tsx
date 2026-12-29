@@ -10,7 +10,7 @@ export const ScheduleMobileEmptyDay: React.FC<ScheduleMobileEmptyDayProps> = () 
     <DenteEmptyState
       illustration="schedule"
       title="На этот день записей нет"
-      description="Выберите другой день на полосе недели или нажмите «Новая запись» внизу экрана"
+      description="Выберите другой день выше или нажмите «Новая запись»."
       className="schedule-mobile-empty-day mt-3"
     />
   );

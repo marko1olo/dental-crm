@@ -25,19 +25,19 @@ export const WaybillsListTable: React.FC<WaybillsListTableProps> = ({
 								icon={<Truck className="w-10 h-10 text-[var(--primary)] opacity-50" strokeWidth={1.5} />}
 								title={
 									totalWaybillsCount === 0
-										? "Склад пуст — проведите первую приходную накладную"
+										? "Накладных пока нет"
 										: "Накладные по запросу не найдены"
 								}
 								description={
 									totalWaybillsCount === 0
-										? "Остатки и серии появятся после приёма первой приходной накладной."
+										? "Принятые поставки появятся здесь."
 										: "Попробуйте изменить поисковый запрос."
 								}
 							>
 								{totalWaybillsCount === 0 ? (
 									<DenteButton
 										type="button"
-										variant="primary"
+										variant="secondary"
 										size="sm"
 										leftIcon={<Plus className="w-3.5 h-3.5 shrink-0" strokeWidth={1.75} />}
 										onClick={onStartCreateNew}
@@ -52,6 +52,7 @@ export const WaybillsListTable: React.FC<WaybillsListTableProps> = ({
 						waybills.map((wb) => {
 							const isSelected = selectedWaybillId === wb.id && !isCreatingNew;
 							const isPosted = wb.status === "posted";
+							const trimmedWaybillNumber = wb.waybillNumber.trim();
 
 							return (
 								<DenteCard
@@ -76,7 +77,7 @@ export const WaybillsListTable: React.FC<WaybillsListTableProps> = ({
 								>
 									<div className="flex items-center justify-between gap-1 mb-1">
 										<span className="font-semibold truncate text-[var(--ink)]">
-											№ {wb.waybillNumber}
+											{trimmedWaybillNumber ? `№ ${trimmedWaybillNumber}` : "Без номера"}
 										</span>
 										<DenteBadge tone={isPosted ? "success" : "warning"}>
 											{isPosted ? "Проведена" : "Черновик"}

@@ -61,14 +61,19 @@
 }
 
 .mobile-inventory-scanner-btn {
-	width: 44px;
-	height: 42px;
+	width: auto;
+	height: 44px;
 	min-width: 44px;
-	min-height: 42px;
+	min-height: 44px;
+	padding: 0 12px;
+	gap: 6px;
 	border-radius: 12px;
 	background: var(--paper-soft);
 	border: 1px solid var(--line);
 	color: var(--ink);
+	font-size: 13px;
+	font-weight: 600;
+	white-space: nowrap;
 	display: inline-flex;
 	align-items: center;
 	justify-content: center;

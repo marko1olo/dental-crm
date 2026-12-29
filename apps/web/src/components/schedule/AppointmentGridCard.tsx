@@ -331,18 +331,22 @@ export const AppointmentGridCard = memo(function AppointmentGridCard(props: Grid
 
 	const isTightCard = proportionalHeight <= 68;
 	const isMediumCard = proportionalHeight > 68 && proportionalHeight <= 90;
+	const isStandardCard = !isTightCard && !isMediumCard && !isCancelledOrNoShow && proportionalHeight >= 96;
 	const hasDebt = typeof pBalance === "number" && Number.isFinite(pBalance) && pBalance < 0;
 	const hasAdvance = typeof pBalance === "number" && Number.isFinite(pBalance) && pBalance > 0;
 	const hasMetaSignals = Boolean(pAllergyAlert) || hasDebt || hasAdvance || Boolean(labStatus);
 	const hasSeparateSignalsRow = !isTightCard && !isCancelledOrNoShow && proportionalHeight >= 96 && hasMetaSignals;
+	const isCompactFourRowCard = isStandardCard && hasSeparateSignalsRow && proportionalHeight >= 116 && proportionalHeight < 140;
+	const isFourRowStandardCard = isStandardCard && (!hasSeparateSignalsRow || proportionalHeight >= 116);
+	const isCompactStandardHeader = isStandardCard && hasSeparateSignalsRow && proportionalHeight < 140;
 	const hasInlineMediumSignals = isMediumCard && !isCancelledOrNoShow && hasMetaSignals;
 	const showComment =
 		Boolean(cleanComment) &&
 		!isCommentRedundant &&
 		!isCancelledOrNoShow &&
 		(hasSeparateSignalsRow
-			? (exactCardHeightPx !== undefined ? exactCardHeightPx >= 142 : durationMin >= 105)
-			: (exactCardHeightPx !== undefined ? exactCardHeightPx >= 116 : durationMin >= 55));
+			? (exactCardHeightPx !== undefined ? exactCardHeightPx >= 156 : durationMin >= 120)
+			: (exactCardHeightPx !== undefined ? exactCardHeightPx >= 136 : durationMin >= 105));
 
 	const cardContextMenuItems = useMemo(
 		(): DenteContextMenuItem[] =>
@@ -444,7 +448,17 @@ export const AppointmentGridCard = memo(function AppointmentGridCard(props: Grid
 			data-density={densityMode || "unified"}
 			data-hovered={isHovered || isMenuOpen || isStatusPickerOpen ? "true" : undefined}
 			className={`appointment-card @container m-0 mb-0 w-full h-full text-left rounded-lg text-xs font-semibold hover:shadow-[0_4px_12px_rgba(15,23,42,0.08)] dark:hover:shadow-[0_4px_12px_rgba(0,0,0,0.4)] flex flex-col justify-start transition-all duration-150 cursor-grab active:cursor-grabbing relative transform-gpu px-2 ${
-				isTightCard ? "py-[2px] gap-[1px] leading-none" : isMediumCard ? "py-1 gap-0.5 leading-tight" : proportionalHeight >= 96 ? "py-2 gap-1" : "py-1 gap-1"
+				isTightCard
+					? "py-[2px] gap-[1px] leading-none"
+					: isMediumCard
+						? "py-1 gap-0.5 leading-tight"
+						: isCompactStandardHeader
+							? "py-1 gap-0.5 leading-tight"
+							: proportionalHeight >= 140
+								? "py-2 gap-1 leading-tight"
+								: proportionalHeight >= 96
+									? "py-1.5 gap-0.5 leading-tight"
+									: "py-1 gap-1"
 			} ${
 				isMenuOpen || isStatusPickerOpen || isCancelledOrNoShow ? "overflow-visible z-50" : "overflow-hidden z-10"
 			} ${getGridAppointmentCardContainerClasses(
@@ -494,14 +508,18 @@ export const AppointmentGridCard = memo(function AppointmentGridCard(props: Grid
 				}}
 			>
 				<div
-					className={`appointment-card-grid-unified w-full h-full min-w-0 flex-1 flex flex-row items-stretch gap-1 select-none ${
+					className={`appointment-card-grid-unified w-full h-full min-w-0 flex-1 min-h-0 flex flex-row items-stretch gap-1 select-none ${
 						isMenuOpen || isStatusPickerOpen || isCancelledOrNoShow ? "overflow-visible" : "overflow-hidden"
 					}`}
 					data-density={densityMode || "unified"}
 				>
 					<div
-						className={`flex-1 min-w-0 flex flex-col ${
-							isTightCard ? "justify-center gap-[2px] [&_.appointment-card-row-footer_.dente-ui-btn]:!h-[18px] [&_.appointment-card-row-footer_.dente-ui-btn]:!min-h-[18px] [&_.appointment-card-row-footer_.dente-ui-btn]:!max-h-[18px] [&_.appointment-card-row-footer_.dente-ui-btn]:!px-1.5 [&_.appointment-card-row-footer_.dente-ui-btn]:!text-[10.5px]" : isMediumCard ? "justify-between gap-0.5" : "justify-between gap-1.5"
+						className={`flex-1 min-h-0 min-w-0 flex flex-col ${
+							isTightCard
+								? "justify-center gap-[2px] [&_.appointment-card-row-footer_.dente-ui-btn]:!h-[18px] [&_.appointment-card-row-footer_.dente-ui-btn]:!min-h-[18px] [&_.appointment-card-row-footer_.dente-ui-btn]:!max-h-[18px] [&_.appointment-card-row-footer_.dente-ui-btn]:!px-1.5 [&_.appointment-card-row-footer_.dente-ui-btn]:!text-[10.5px]"
+								: isMediumCard || isCompactStandardHeader
+									? "justify-between gap-0.5"
+									: "justify-between gap-1"
 						} ${isMenuOpen || isStatusPickerOpen || isCancelledOrNoShow ? "overflow-visible" : "overflow-hidden"}`}
 					>
 						{/* ROW 1 (CLEAN HEADER): Tight = inline; Standard = time+status top row & full-width patient name so multi-chair columns never crush FIO to 'Во...' */}
@@ -534,10 +552,16 @@ export const AppointmentGridCard = memo(function AppointmentGridCard(props: Grid
 							</div>
 						) : (
 							<div
-								className="flex flex-col gap-0.5 w-full min-w-0"
+								className={`flex flex-col shrink-0 ${isCompactStandardHeader ? "gap-[1px]" : "gap-0.5"} w-full min-w-0`}
 								data-testid={`appointment-card-header-${a.id}`}
 							>
-								<div className={`appointment-card-row-header flex items-center justify-between gap-1.5 w-full min-w-0 ${isMediumCard ? "h-5 min-h-[20px] [&_.dente-ui-btn]:!h-5 [&_.dente-ui-btn]:!min-h-[20px] [&_.dente-ui-btn]:!max-h-[20px] [&_.dente-ui-btn]:!px-1.5 [&_.dente-ui-btn]:!text-[11px]" : "h-6"}`}>
+								<div className={`appointment-card-row-header flex items-center justify-between gap-1.5 w-full min-w-0 shrink-0 ${
+									isMediumCard
+										? "h-5 min-h-[20px] [&_.dente-ui-btn]:!h-5 [&_.dente-ui-btn]:!min-h-[20px] [&_.dente-ui-btn]:!max-h-[20px] [&_.dente-ui-btn]:!px-1.5 [&_.dente-ui-btn]:!text-[11px]"
+										: isCompactStandardHeader
+											? "h-[22px] min-h-[22px] [&_.dente-ui-btn]:!h-[22px] [&_.dente-ui-btn]:!min-h-[22px] [&_.dente-ui-btn]:!max-h-[22px] [&_.dente-ui-btn]:!px-2 [&_.dente-ui-btn]:!text-[11px] [&_.dente-ui-btn]:!leading-none"
+											: "h-7 min-h-[28px]"
+								}`}>
 									<div className="flex items-center gap-1.5 min-w-0 flex-1 overflow-hidden">
 										<span className="text-[11px] font-medium text-[var(--muted)] tracking-tight shrink-0 tabular-nums select-text">
 											{aEnd ? `${aStart}–${aEnd}` : aStart}
@@ -556,7 +580,7 @@ export const AppointmentGridCard = memo(function AppointmentGridCard(props: Grid
 
 								<div className="flex items-center justify-between gap-1.5 w-full min-w-0">
 									<span
-										className="block text-[13px] font-semibold leading-[16px] text-[var(--ink)] truncate min-w-0 flex-1 tracking-tight"
+										className={`block text-[13px] font-semibold ${isCompactStandardHeader ? "leading-[15px]" : "leading-[16px]"} text-[var(--ink)] truncate min-w-0 flex-1 tracking-tight`}
 										data-testid={`appointment-card-patient-row-${a.id}`}
 										title={rawName}
 									>
@@ -592,7 +616,7 @@ export const AppointmentGridCard = memo(function AppointmentGridCard(props: Grid
 								{/* Dedicated quiet clinical & finance signals row so header FIO and allergen never truncate */}
 								{hasSeparateSignalsRow && (
 									<div
-										className="appointment-card-row-signals flex items-center flex-wrap gap-1.5 w-full min-w-0"
+										className="appointment-card-row-signals flex items-center flex-nowrap overflow-hidden gap-1.5 w-full min-w-0 h-5 shrink-0"
 										data-testid={`appointment-card-signals-row-${a.id}`}
 									>
 										{labStatus && (
@@ -610,35 +634,27 @@ export const AppointmentGridCard = memo(function AppointmentGridCard(props: Grid
 									</div>
 								)}
 
-								{/* Optional clinical note only when card has ample vertical room (>=60m) */}
-								{showComment && cleanComment && (
-									<div className="text-xs text-[var(--muted)] font-normal truncate min-w-0" title={cleanComment}>
-										{cleanComment}
-									</div>
-								)}
-
-								{/* ROW 2 (UNIFORM ON ALL CARDS): Procedure + Tooth + Source/Plan + Doctor | Uniform 28px Action CTA */}
-								<AppointmentQuickActionsMenu
-									variant="footer"
-									appointment={a} pName={pName} patObj={patObj} docObj={docObj}
-									effectiveChairs={effectiveChairs} doctors={doctors} dashboard={dashboard}
-									isHovered={isHovered} isMenuOpen={isMenuOpen} onAppointmentClick={onAppointmentClick}
-									onToggleMenu={onToggleMenu} onCloseMenu={onCloseMenu} onQuickStatusChange={onQuickStatusChange}
-									onAdjustDuration={onAdjustDuration} onShiftLateness={onShiftLateness} onReassignChair={onReassignChair}
-									onReassignDoctor={onReassignDoctor} onFreeSlotToWaitlist={onFreeSlotToWaitlist}
-									leftSlot={
-										<div
-											className={`appointment-card-row-procedure flex items-center ${isTightCard || isMediumCard ? "flex-nowrap gap-1 @[320px]:gap-1.5" : "flex-wrap gap-1.5"} min-w-0 flex-1 overflow-hidden ${isTightCard ? "text-[11px] [&_[data-testid^=appointment-]>span]:!px-1 [&_[data-testid^=appointment-]>span]:!gap-0.5" : "text-xs"} text-[var(--muted)]`}
-											data-testid={`appointment-card-procedure-row-${a?.id || "default"}`}
-										>
-											{compactProcedureLabel && (
-												<span
-													className="font-normal text-[var(--ink-soft,var(--ink))] truncate min-w-0 flex-1 basis-auto"
-													title={rawFullReason || procedureLabel}
-												>
-													{compactProcedureLabel}
-												</span>
-											)}
+								{/* Standard cards with vertical room for 4 rows: full-width procedure + tooth/plan above doctor/CTA footer */}
+								{isFourRowStandardCard && (compactProcedureLabel || nonDuplicateTeeth.length > 0 || Boolean(a.treatmentPlanId) || Boolean(sourceBadge)) && (
+									<div
+										className={`appointment-card-row-procedure flex items-center ${
+											isCompactFourRowCard ? "flex-nowrap h-5 shrink-0" : "flex-wrap shrink-0"
+										} gap-1.5 w-full min-w-0 text-xs text-[var(--muted)] overflow-hidden`}
+										data-testid={`appointment-card-procedure-row-${a?.id || "default"}`}
+									>
+										{compactProcedureLabel && (
+											<span
+												className={`font-normal text-[var(--ink-soft,var(--ink))] min-w-0 flex-1 ${
+													!hasSeparateSignalsRow && proportionalHeight >= 118
+														? "line-clamp-2 leading-[14px]"
+														: "truncate leading-[16px]"
+												}`}
+												title={rawFullReason || procedureLabel}
+											>
+												{compactProcedureLabel}
+											</span>
+										)}
+										<div className="flex items-center gap-1 shrink-0">
 											{nonDuplicateTeeth.length > 0 && (
 												<AppointmentToothChip
 													teethList={nonDuplicateTeeth}
@@ -649,33 +665,88 @@ export const AppointmentGridCard = memo(function AppointmentGridCard(props: Grid
 											{Boolean(a.treatmentPlanId) && (
 												<AppointmentPlanChip appointmentId={a.id} />
 											)}
-											{!hasSeparateSignalsRow && !hasInlineMediumSignals && labStatus && (
-												<AppointmentLabChip labStatus={labStatus} appointmentId={a.id} />
-											)}
-											{!hasSeparateSignalsRow && !hasInlineMediumSignals && pAllergyAlert && (
-												<AppointmentAllergyChip allergyAlert={pAllergyAlert} appointmentId={a.id} />
-											)}
-											{!hasSeparateSignalsRow && !hasInlineMediumSignals && hasDebt && typeof pBalance === "number" && (
-												<AppointmentDebtChip balanceRub={pBalance} appointmentId={a.id} />
-											)}
-											{!isTightCard && sourceBadge && (
+											{sourceBadge && (
 												<AppointmentSourceChip source={sourceBadge} appointmentId={a.id} />
 											)}
-											{!isTightCard && !labStatus && !(compactProcedureLabel && aEnd) && (
-												<span className="text-xs tabular-nums text-[var(--muted)] shrink-0 whitespace-nowrap">
-													{`${durationMin} мин`}
-												</span>
-											)}
-											{!isSoloDoctor && docObj && !isTightCard && !isMediumCard && !labStatus && (
-												<span
-													className="text-xs text-[var(--muted)] truncate min-w-0"
-													title={`Врач: ${docObj.fullName}`}
-												>
-													{(compactProcedureLabel || nonDuplicateTeeth.length > 0 || Boolean(a.treatmentPlanId) || Boolean(sourceBadge)) ? "· " : ""}
-													{formatDoctorShortName(docObj.fullName)}
-												</span>
-											)}
 										</div>
+									</div>
+								)}
+
+								{/* Optional clinical note only when card has ample vertical room */}
+								{showComment && cleanComment && (
+									<div className="text-xs text-[var(--muted)] font-normal truncate min-w-0 shrink-0" title={cleanComment}>
+										{cleanComment}
+									</div>
+								)}
+
+								{/* ROW 2: Tight/Medium/Compact-with-signals = procedure+tooth inline; 4-row standard = doctor/duration | unclipped CTA */}
+								<AppointmentQuickActionsMenu
+									variant="footer"
+									appointment={a} pName={pName} patObj={patObj} docObj={docObj}
+									effectiveChairs={effectiveChairs} doctors={doctors} dashboard={dashboard}
+									isHovered={isHovered} isMenuOpen={isMenuOpen} onAppointmentClick={onAppointmentClick}
+									onToggleMenu={onToggleMenu} onCloseMenu={onCloseMenu} onQuickStatusChange={onQuickStatusChange}
+									onAdjustDuration={onAdjustDuration} onShiftLateness={onShiftLateness} onReassignChair={onReassignChair}
+									onReassignDoctor={onReassignDoctor} onFreeSlotToWaitlist={onFreeSlotToWaitlist}
+									leftSlot={
+										isFourRowStandardCard ? (
+											<div className="flex items-center gap-1.5 min-w-0 flex-1 overflow-hidden text-xs text-[var(--muted)]">
+												{!labStatus && !(compactProcedureLabel && aEnd) && (
+													<span className="text-xs tabular-nums text-[var(--muted)] shrink-0 whitespace-nowrap">
+														{`${durationMin} мин`}
+													</span>
+												)}
+												{!isSoloDoctor && docObj && (
+													<span
+														className="text-xs text-[var(--muted)] truncate min-w-0"
+														title={`Врач: ${docObj.fullName}`}
+													>
+														{formatDoctorShortName(docObj.fullName)}
+													</span>
+												)}
+											</div>
+										) : (
+											<div
+												className={`appointment-card-row-procedure flex items-center flex-nowrap ${isTightCard ? "gap-1 @[320px]:gap-1.5" : "gap-1 @[320px]:gap-1.5"} min-w-0 flex-1 overflow-hidden ${isTightCard ? "text-[11px] [&_[data-testid^=appointment-]>span]:!px-1 [&_[data-testid^=appointment-]>span]:!gap-0.5" : "text-xs"} text-[var(--muted)]`}
+												data-testid={`appointment-card-procedure-row-${a?.id || "default"}`}
+											>
+												{compactProcedureLabel && (
+													<span
+														className="font-normal text-[var(--ink-soft,var(--ink))] truncate min-w-0 flex-1 basis-auto"
+														title={rawFullReason || procedureLabel}
+													>
+														{compactProcedureLabel}
+													</span>
+												)}
+												{nonDuplicateTeeth.length > 0 && (
+													<AppointmentToothChip
+														teethList={nonDuplicateTeeth}
+														fullTeethTitle={fullTeethTitle}
+														appointmentId={a.id}
+													/>
+												)}
+												{Boolean(a.treatmentPlanId) && (
+													<AppointmentPlanChip appointmentId={a.id} />
+												)}
+												{!hasSeparateSignalsRow && !hasInlineMediumSignals && labStatus && (
+													<AppointmentLabChip labStatus={labStatus} appointmentId={a.id} />
+												)}
+												{!hasSeparateSignalsRow && !hasInlineMediumSignals && pAllergyAlert && (
+													<AppointmentAllergyChip allergyAlert={pAllergyAlert} appointmentId={a.id} />
+												)}
+												{!hasSeparateSignalsRow && !hasInlineMediumSignals && hasDebt && typeof pBalance === "number" && (
+													<AppointmentDebtChip balanceRub={pBalance} appointmentId={a.id} />
+												)}
+												{!isTightCard && sourceBadge && (
+													<AppointmentSourceChip source={sourceBadge} appointmentId={a.id} />
+												)}
+												{!isTightCard && !labStatus && !(compactProcedureLabel && aEnd) && (
+													<span className="text-xs tabular-nums text-[var(--muted)] shrink-0 whitespace-nowrap">
+														{`${durationMin} мин`}
+													</span>
+												)}
+											</div>
+										)
 									}
 								/>
 							</>

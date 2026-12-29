@@ -56,65 +56,67 @@ export const ScheduleChairHeaderTopBar: React.FC<ScheduleChairHeaderTopBarProps>
           </div>
         </div>
 
-        <div className="flex items-center gap-1 shrink-0">
+        <div className="flex items-center gap-2 shrink-0">
           {chairLoad && chairLoad.appointmentsCount > 0 && (
             <span
-              className="hidden sm:inline-flex items-center px-1.5 py-0.5 rounded-md text-[11px] font-medium tabular-nums text-[var(--ink-muted)] bg-[var(--paper)] border border-[var(--line)]/70 whitespace-nowrap"
+              className="hidden sm:inline-flex items-center px-2 py-0.5 rounded-md text-[11px] font-medium tabular-nums text-[var(--ink-muted)] bg-[var(--paper)] border border-[var(--line)]/70 whitespace-nowrap"
               data-testid={`chair-load-badge-${chair.id}`}
               title={`Загрузка кресла: ${chairLoad.occupancyPercent}%`}
             >
               {`${countLabel(chairLoad.appointmentsCount, "запись", "записи", "записей")} · ${chairLoad.occupancyPercent}%`}
             </span>
           )}
-          <DenteButton
-            variant="ghost"
-            size="sm"
-            onClick={(e) => {
-              e.stopPropagation();
-              setActiveHeaderDoctorPopoverChairId(
-                activeHeaderDoctorPopoverChairId === chair.id ? null : chair.id,
-              );
-            }}
-            className={
-              hasDoctor
-                ? "max-md:min-h-[44px] max-md:min-w-[44px] max-md:h-11 max-md:w-11 md:h-7 md:w-7 md:min-h-[28px] md:min-w-[28px] p-0 text-[var(--ink-muted)] hover:text-[var(--primary)]"
-                : "sr-only"
-            }
-            tabIndex={hasDoctor ? 0 : -1}
-            aria-hidden={!hasDoctor}
-            title={`Быстрый выбор врача для ${chair.name}`}
-            aria-label={`Быстрый выбор врача для ${chair.name}`}
-            data-testid={`btn-chair-doctor-popover-${chair.id}`}
-            leftIcon={<UserPlus />}
-          >
-            {!hasDoctor ? (
-              <span data-testid={`chair-grid-unstaffed-badge-${chair.id}`}>+ Врач</span>
-            ) : null}
-          </DenteButton>
-
-          {onEditChair && chair.id !== DEFAULT_SOLO_CHAIR.id && (
+          <div className="flex items-center gap-1 shrink-0">
             <DenteButton
               variant="ghost"
               size="sm"
               onClick={(e) => {
                 e.stopPropagation();
-                onEditChair({
-                  id: chair.id,
-                  name: chair.name,
-                  roomNumber: chair.roomNumber || chair.room || "",
-                  branchId: chair.branchId || undefined,
-                  color: chair.color || "var(--teal, #0d9488)",
-                  specialization: chair.specialization || undefined,
-                  isActive: chair.active ?? chair.isActive ?? true,
-                });
+                setActiveHeaderDoctorPopoverChairId(
+                  activeHeaderDoctorPopoverChairId === chair.id ? null : chair.id,
+                );
               }}
-              className="max-md:min-h-[44px] max-md:min-w-[44px] max-md:h-11 max-md:w-11 md:h-7 md:w-7 md:min-h-[28px] md:min-w-[28px] p-0 text-[var(--ink-muted)] hover:text-[var(--ink)]"
-              title={`Редактировать параметры кресла «${chair.name}»`}
-              aria-label={`Редактировать параметры кресла ${chair.name}`}
-              data-testid={`btn-edit-chair-${chair.id}`}
-              leftIcon={<Settings />}
-            />
-          )}
+              className={
+                hasDoctor
+                  ? "max-md:min-h-[44px] max-md:min-w-[44px] max-md:h-11 max-md:w-11 md:h-7 md:w-7 md:min-h-[28px] md:min-w-[28px] md:max-w-[28px] p-0 gap-0 rounded-lg border border-transparent hover:border-[var(--line)] hover:bg-[var(--paper)] text-[var(--ink-muted)] hover:text-[var(--primary)]"
+                  : "sr-only"
+              }
+              tabIndex={hasDoctor ? 0 : -1}
+              aria-hidden={!hasDoctor}
+              title={`Быстрый выбор врача для ${chair.name}`}
+              aria-label={`Быстрый выбор врача для ${chair.name}`}
+              data-testid={`btn-chair-doctor-popover-${chair.id}`}
+              leftIcon={<UserPlus />}
+            >
+              {!hasDoctor ? (
+                <span data-testid={`chair-grid-unstaffed-badge-${chair.id}`}>+ Врач</span>
+              ) : null}
+            </DenteButton>
+
+            {onEditChair && chair.id !== DEFAULT_SOLO_CHAIR.id && (
+              <DenteButton
+                variant="ghost"
+                size="sm"
+                onClick={(e) => {
+                  e.stopPropagation();
+                  onEditChair({
+                    id: chair.id,
+                    name: chair.name,
+                    roomNumber: chair.roomNumber || chair.room || "",
+                    branchId: chair.branchId || undefined,
+                    color: chair.color || "var(--teal, #0d9488)",
+                    specialization: chair.specialization || undefined,
+                    isActive: chair.active ?? chair.isActive ?? true,
+                  });
+                }}
+                className="max-md:min-h-[44px] max-md:min-w-[44px] max-md:h-11 max-md:w-11 md:h-7 md:w-7 md:min-h-[28px] md:min-w-[28px] md:max-w-[28px] p-0 gap-0 rounded-lg border border-transparent hover:border-[var(--line)] hover:bg-[var(--paper)] text-[var(--ink-muted)] hover:text-[var(--ink)]"
+                title={`Редактировать параметры кресла «${chair.name}»`}
+                aria-label={`Редактировать параметры кресла ${chair.name}`}
+                data-testid={`btn-edit-chair-${chair.id}`}
+                leftIcon={<Settings />}
+              />
+            )}
+          </div>
         </div>
       </div>
       {subTitle ? (

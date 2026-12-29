@@ -437,3 +437,62 @@ test("Mobile Inventory HIG — empty category chips stay hidden unless selected 
 	);
 	assert.ok(selectedEmptyHtml.includes("Эндодонтия"), "Active selected chip must remain visible even when count is 0");
 });
+
+test("Mobile Inventory HIG — Day 1 category counts match desktop 1:1 and header has no duplicate AI sparkles", () => {
+	const day1Items: InventoryItem[] = [
+		{ id: "d1", name: "Артикаин 4% с эпинефрином 1:200 000 (карпулы 1,7 мл)", category: "anesthesia", stockQuantity: 50, criticalThreshold: 10, unitCostRub: "120", unit: "карп", updatedAt: "2026-12-29T00:00:00Z" },
+		{ id: "d2", name: "Наногибридный композит A2 (шприц 3 г)", category: "material", stockQuantity: 10, criticalThreshold: 2, unitCostRub: "3500", unit: "шпр", updatedAt: "2026-12-29T00:00:00Z" },
+		{ id: "d3", name: "Иглы стоматологические карпульные 0,3 × 25 мм", category: "material", stockQuantity: 100, criticalThreshold: 20, unitCostRub: "15", unit: "шт", updatedAt: "2026-12-29T00:00:00Z" },
+		{ id: "d4", name: "Адгезивная система IV поколения (набор 8 мл)", category: "material", stockQuantity: 5, criticalThreshold: 1, unitCostRub: "6800", unit: "уп", updatedAt: "2026-12-29T00:00:00Z" },
+		{ id: "d5", name: "Шовный материал рассасывающийся 4-0 с иглой 16 мм", category: "material", stockQuantity: 20, criticalThreshold: 5, unitCostRub: "380", unit: "шт", updatedAt: "2026-12-29T00:00:00Z" },
+		{ id: "d6", name: "Дентальный имплантат 4,5 × 10 мм (Ti-Zr сплав)", category: "implant", stockQuantity: 4, criticalThreshold: 1, unitCostRub: "24500", unit: "шт", updatedAt: "2026-12-29T00:00:00Z" },
+	];
+
+	// Needles & adhesive with category="material" must stay in "materials", NEVER misclassified as anesthesia or therapy
+	assert.equal(getItemCategoryType(day1Items[2]!), "materials");
+	assert.equal(matchesCategory(day1Items[2]!, "anesthesia"), false);
+	assert.equal(getItemCategoryType(day1Items[3]!), "materials");
+	assert.equal(matchesCategory(day1Items[3]!, "filling"), false);
+	assert.equal(getItemCategoryType(day1Items[5]!), "implant");
+
+	const withoutScannerHtml = renderToStaticMarkup(
+		React.createElement(MobileInventoryGroupedList, {
+			items: day1Items,
+			organizationId: "org-day1",
+			searchQuery: "",
+			onSearchChange: () => {},
+			onClearSearch: () => {},
+			selectedCategory: "all",
+			onSelectCategory: () => {},
+		}),
+	);
+	assert.ok(withoutScannerHtml.includes('data-testid="mobile-chip-all"'));
+	assert.ok(withoutScannerHtml.includes('data-testid="mobile-chip-materials"'));
+	assert.ok(withoutScannerHtml.includes('data-testid="mobile-chip-anesthesia"'));
+	assert.ok(withoutScannerHtml.includes('data-testid="mobile-chip-implant"'));
+	assert.equal(withoutScannerHtml.includes('data-testid="mobile-chip-filling"'), false, "No phantom Терапия chip for category=material items");
+	assert.ok(withoutScannerHtml.includes('Материалы</span><span class="mobile-inventory-chip-count shrink-0">4</span>'));
+	assert.ok(withoutScannerHtml.includes('Анестезия</span><span class="mobile-inventory-chip-count shrink-0">1</span>'));
+	assert.ok(withoutScannerHtml.includes('Имплантаты</span><span class="mobile-inventory-chip-count shrink-0">1</span>'));
+	assert.ok(withoutScannerHtml.includes("1:200\u00a0000"), "Mobile card must keep non-breaking space in 1:200 000");
+	assert.ok(withoutScannerHtml.includes("50 карп."));
+	assert.ok(withoutScannerHtml.includes("10 шпр."));
+	assert.ok(withoutScannerHtml.includes("5 уп."));
+	assert.equal(withoutScannerHtml.includes("mobile-inventory-ask-copilot-btn"), false, "Must remove duplicate sparkles icon beside search");
+	assert.equal(withoutScannerHtml.includes("mobile-inventory-camera-scanner-btn"), false, "Scanner button must hide when no handler is provided");
+
+	const withScannerHtml = renderToStaticMarkup(
+		React.createElement(MobileInventoryGroupedList, {
+			items: day1Items,
+			organizationId: "org-day1",
+			searchQuery: "",
+			onSearchChange: () => {},
+			onClearSearch: () => {},
+			selectedCategory: "all",
+			onSelectCategory: () => {},
+			onOpenMdlpScanning: () => {},
+		}),
+	);
+	assert.ok(withScannerHtml.includes('data-testid="mobile-inventory-camera-scanner-btn"'));
+	assert.ok(withScannerHtml.includes(">Сканер<"), "Scanner button must have visible short label");
+});

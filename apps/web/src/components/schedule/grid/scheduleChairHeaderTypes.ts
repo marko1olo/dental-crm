@@ -19,10 +19,17 @@ export interface ScheduleChairItem {
   [key: string]: unknown;
 }
 
+export interface ChairOffscreenBelowHint {
+  readonly count: number;
+  readonly firstTime: string;
+}
+
 export interface ScheduleChairHeaderProps {
   chair: ScheduleChairItem;
   chairIndex: number;
   dailyTally?: { totalMinutes?: number; revenueKopecks?: bigint | number; count?: number } | unknown;
+  offscreenBelowHint?: ChairOffscreenBelowHint | null | undefined;
+  onJumpToOffscreenBelow?: (() => void) | undefined;
   effectiveChairAssignments: Record<string, ChairDoctorShiftAssignment>;
   doctors: Array<{ id: string; fullName: string; role?: string; specialties?: string[] }>;
   suggestedDoctor: { id: string; fullName: string; role?: string } | null;

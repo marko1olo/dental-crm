@@ -129,6 +129,7 @@ export const CashRegisterStudioModal: React.FC<CashRegisterStudioModalProps> = (
 			size="xl"
 			mobilePresentation="bottom-sheet"
 			initialFocus="surface"
+			opaqueBackdrop={true}
 			testId={containerTestId}
 			footer={
 				<CashRegisterStudioFooter

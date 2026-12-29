@@ -302,7 +302,8 @@ describe("Warehouse & Dental Lab Inquisitor Audit (Mandates 8k, 8n, 8s)", () => 
 			assert.ok(html.includes("Остаток"), "Заголовок 'Остаток' присутствует");
 			assert.ok(html.includes("Ед. изм."), "Заголовок 'Ед. изм.' присутствует");
 			assert.ok(html.includes("Мин. запас"), "Заголовок 'Мин. запас' присутствует");
-			assert.ok(html.includes("Себестоимость / Действия"), "Заголовок 'Себестоимость / Действия' присутствует");
+			assert.ok(html.includes("Себестоимость и действия"), "Заголовок 'Себестоимость и действия' присутствует");
+			assert.equal(html.includes("Себестоимость / Действия"), false, "В заголовке не должно быть слэша");
 
 			// Inline FEFO-срок годности под наименованием
 			assert.ok(html.includes("Срок в норме"), "FEFO-статус срока годности присутствует");
@@ -316,6 +317,55 @@ describe("Warehouse & Dental Lab Inquisitor Audit (Mandates 8k, 8n, 8s)", () => 
 			assert.ok(html.includes('data-testid="soft-overdraft-badge-w-item-2"'));
 			assert.ok(html.includes("Остаток 0 · можно в минус"));
 			assert.equal(/овердрафт/i.test(html), false);
+		});
+		it("нормализует 1:200\\u00a0000 и единицы измерения с точками в соответствии с поз.", () => {
+			const html = renderToString(
+				React.createElement(WarehouseItemsTable, {
+					items: [
+						{
+							id: "w-fmt-1",
+							name: "Артикаин 4% с эпинефрином 1:200 000 (карпулы 1,7 мл)",
+							category: "anesthesia",
+							stockQuantity: 50,
+							criticalThreshold: 10,
+							unitCostRub: "120.00",
+							unit: "карп",
+							sku: "ART-200",
+							updatedAt: "2026-12-29T00:00:00.000Z",
+						},
+						{
+							id: "w-fmt-2",
+							name: "Адгезивная система IV поколения (набор 8 мл)",
+							category: "material",
+							stockQuantity: 5,
+							criticalThreshold: 1,
+							unitCostRub: "6800.00",
+							unit: "уп",
+							sku: "OBF-772",
+							updatedAt: "2026-12-29T00:00:00.000Z",
+						},
+						{
+							id: "w-fmt-3",
+							name: "Наногибридный композит A2 (шприц 3 г)",
+							category: "material",
+							stockQuantity: 10,
+							criticalThreshold: 2,
+							unitCostRub: "3500.00",
+							unit: "шпр",
+							sku: "CXS-9842",
+							updatedAt: "2026-12-29T00:00:00.000Z",
+						},
+					],
+					isLoading: false,
+				}),
+			);
+			const plain = html.replace(/<!--.*?-->/g, "");
+			assert.ok(plain.includes("1:200\u00a0000"), "Dilution ratio must use non-breaking space");
+			assert.equal(plain.includes("1:200 000"), false, "ASCII space must not remain in displayed dilution ratio");
+			assert.ok(plain.includes("3 поз."));
+			assert.ok(plain.includes(">карп.<"));
+			assert.ok(plain.includes(">уп.<"));
+			assert.ok(plain.includes(">шпр.<"));
 		});
 	});
 

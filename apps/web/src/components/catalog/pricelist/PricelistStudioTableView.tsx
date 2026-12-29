@@ -7,7 +7,7 @@
  */
 
 import React, { useMemo } from "react";
-import { Check, Edit2, Layers, Package } from "lucide-react";
+import { Edit2, Eye, EyeOff, Layers, Package } from "lucide-react";
 import {
 	DenteBadge,
 	DenteButton,
@@ -208,7 +208,7 @@ export const PricelistStudioTableView: React.FC<PricelistStudioTableViewProps> =
 							size="sm"
 							onClick={() => onStartEditPrice(item)}
 							title="Нажмите для изменения цены"
-							rightIcon={<Edit2 className="w-3 h-3 text-[var(--ink-muted)]" />}
+							aria-label={`Изменить цену услуги ${item.title}`}
 						>
 							<DenteMoney kopecks={item.priceKopecks} size="xs" />
 						</DenteButton>
@@ -239,14 +239,14 @@ export const PricelistStudioTableView: React.FC<PricelistStudioTableViewProps> =
 				key: "actions",
 				header: "Действия",
 				align: "center",
-				widthClass: "w-[104px]",
+				widthClass: "w-[136px]",
 				render: (item) => (
 					<div className="flex items-center justify-center gap-1">
 						<DenteButton
 							variant="ghost"
 							size="sm"
 							onClick={() => onOpenEdit(item)}
-							title="Редактировать услугу"
+							title="Редактировать карточку услуги"
 							aria-label="Редактировать услугу"
 							leftIcon={<Edit2 className="w-3.5 h-3.5" />}
 						/>
@@ -254,16 +254,19 @@ export const PricelistStudioTableView: React.FC<PricelistStudioTableViewProps> =
 							variant={item.isActive ? "secondary" : "ghost"}
 							size="sm"
 							onClick={() => onToggleActive(item.id)}
-							title={item.isActive ? "Выключить" : "Включить"}
-							aria-label={item.isActive ? "Выключить услугу" : "Включить услугу"}
+							aria-pressed={item.isActive}
+							title={item.isActive ? "Скрыть услугу из прайса" : "Вернуть услугу в прайс"}
+							aria-label={item.isActive ? "Скрыть услугу из прайса" : "Вернуть услугу в прайс"}
 							leftIcon={
-								<Check
-									className={`w-3.5 h-3.5 ${
-										item.isActive ? "text-[var(--primary)]" : "text-[var(--ink-muted)]"
-									}`}
-								/>
+								item.isActive ? (
+									<Eye className="w-3.5 h-3.5 text-[var(--primary-text)]" />
+								) : (
+									<EyeOff className="w-3.5 h-3.5 text-[var(--ink-muted)]" />
+								)
 							}
-						/>
+						>
+							{item.isActive ? "Вкл" : "Скрыта"}
+						</DenteButton>
 					</div>
 				),
 			},
@@ -383,15 +386,19 @@ export const PricelistStudioTableView: React.FC<PricelistStudioTableViewProps> =
 									variant={item.isActive ? "secondary" : "ghost"}
 									size="sm"
 									onClick={() => onToggleActive(item.id)}
-									aria-label={item.isActive ? "Выключить услугу" : "Включить услугу"}
+									aria-pressed={item.isActive}
+									title={item.isActive ? "Скрыть услугу из прайса" : "Вернуть услугу в прайс"}
+									aria-label={item.isActive ? "Скрыть услугу из прайса" : "Вернуть услугу в прайс"}
 									leftIcon={
-										<Check
-											className={`w-3.5 h-3.5 ${
-												item.isActive ? "text-[var(--primary)]" : "text-[var(--ink-muted)]"
-											}`}
-										/>
+										item.isActive ? (
+											<Eye className="w-3.5 h-3.5 text-[var(--primary-text)]" />
+										) : (
+											<EyeOff className="w-3.5 h-3.5 text-[var(--ink-muted)]" />
+										)
 									}
-								/>
+								>
+									{item.isActive ? "Вкл" : "Скрыта"}
+								</DenteButton>
 							</div>
 						</div>
 					</div>

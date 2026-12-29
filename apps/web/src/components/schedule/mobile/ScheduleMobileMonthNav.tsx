@@ -55,9 +55,23 @@ export const ScheduleMobileMonthNav: React.FC<ScheduleMobileMonthNavProps> = ({
           title="Неделя назад"
           leftIcon={<ChevronLeft />}
         />
-        <div className="schedule-mobile-month-title px-1.5" title={monthHeaderTitle}>
-          {compactTitle}
-        </div>
+        {isDifferentFromToday ? (
+          <DenteButton
+            variant="ghost"
+            size="sm"
+            className="schedule-mobile-month-title min-h-[44px] h-11 px-1.5 text-[14px] font-semibold"
+            onClick={onTodayClick}
+            title={`${monthHeaderTitle} — перейти на сегодня`}
+            aria-label={`${monthHeaderTitle} — перейти на сегодня`}
+            data-testid="schedule-mobile-month-today-btn"
+          >
+            {compactTitle}
+          </DenteButton>
+        ) : (
+          <div className="schedule-mobile-month-title px-1.5" title={monthHeaderTitle}>
+            {compactTitle}
+          </div>
+        )}
         <DenteButton
           variant="ghost"
           size="sm"
@@ -67,17 +81,6 @@ export const ScheduleMobileMonthNav: React.FC<ScheduleMobileMonthNavProps> = ({
           title="Неделя вперёд"
           leftIcon={<ChevronRight />}
         />
-        {isDifferentFromToday && (
-          <DenteButton
-            variant="secondary"
-            size="sm"
-            className="schedule-mobile-today-chip"
-            onClick={onTodayClick}
-            aria-label="Перейти на сегодня"
-          >
-            Сегодня
-          </DenteButton>
-        )}
       </div>
 
       {onViewModeChange && (

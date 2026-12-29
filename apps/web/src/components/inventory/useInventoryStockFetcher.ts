@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import {
 	isPlainRecord,
 	readApiErrorMessage,
@@ -24,6 +24,11 @@ export function useInventoryStockFetcher(
 	const [items, setItems] = useState<InventoryItem[]>([]);
 	const [isLoading, setIsLoading] = useState(true);
 	const [loadError, setLoadError] = useState<string | null>(null);
+	const getHeadersRef = useRef(getHeaders);
+	getHeadersRef.current = getHeaders;
+	const itemsCountRef = useRef(0);
+	itemsCountRef.current = items.length;
+	const inFlightControllerRef = useRef<AbortController | null>(null);
 
 	// Synchronize local state with store updates
 	useEffect(() => {
@@ -42,11 +47,15 @@ export function useInventoryStockFetcher(
 	}, [storeItems]);
 
 	const fetchItems = useCallback(async () => {
+		inFlightControllerRef.current?.abort();
+		const controller = new AbortController();
+		inFlightControllerRef.current = controller;
 		try {
 			setIsLoading(true);
 			setLoadError(null);
 			const res = await fetch(`/api/inventory/${effectiveOrgId}`, {
-				headers: getHeaders(),
+				headers: getHeadersRef.current(),
+				signal: controller.signal,
 			});
 			if (!res.ok) {
 				const errMsg = await readApiErrorMessage(
@@ -56,6 +65,7 @@ export function useInventoryStockFetcher(
 				throw new Error(errMsg);
 			}
 			const rawJson: unknown = await res.json();
+			if (controller.signal.aborted) return;
 			const unwrapped = unwrapApiEnvelope(rawJson);
 			const listCandidate = Array.isArray(unwrapped)
 				? unwrapped
@@ -108,6 +118,9 @@ export function useInventoryStockFetcher(
 			);
 			setLoadError(null);
 		} catch (err: unknown) {
+			if (controller.signal.aborted || (err instanceof DOMException && err.name === "AbortError")) {
+				return;
+			}
 			const msg =
 				err instanceof Error
 					? err.message
@@ -118,20 +131,26 @@ export function useInventoryStockFetcher(
 			setLoadError(msg);
 			if (isDemoShowcaseMode()) {
 				setItems(buildCanonicalFallbackWarehouseItems());
-			} else {
+			} else if (itemsCountRef.current > 0) {
 				showToast(msg, "error");
 			}
 		} finally {
-			setIsLoading(false);
+			if (inFlightControllerRef.current === controller) {
+				inFlightControllerRef.current = null;
+				setIsLoading(false);
+			}
 		}
-	}, [effectiveOrgId, getHeaders]);
+	}, [effectiveOrgId]);
 
 	useEffect(() => {
 		if (effectiveOrgId) {
 			void fetchItems();
-			return;
+			return () => {
+				inFlightControllerRef.current?.abort();
+			};
 		}
 		setIsLoading(false);
+		return undefined;
 	}, [effectiveOrgId, fetchItems]);
 
 	useEffect(() => {

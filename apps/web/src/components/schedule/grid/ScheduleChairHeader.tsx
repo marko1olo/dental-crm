@@ -1,5 +1,7 @@
 import React from "react";
+import { ArrowDown } from "lucide-react";
 import { getWorkplaceChairPalette } from "@dental/shared";
+import { DenteButton } from "../../ui";
 import { ScheduleChairDoctorPopover } from "./ScheduleChairDoctorPopover";
 import { ScheduleChairDutySection } from "./ScheduleChairDutySection";
 import { ScheduleChairHeaderTopBar } from "./ScheduleChairHeaderTopBar";
@@ -30,7 +32,8 @@ function readChairLoadStats(dailyTally: unknown, chairId: string): ChairHeaderLo
 
 export function ScheduleChairHeader(props: ScheduleChairHeaderProps) {
   const {
-    chair, chairIndex, dailyTally, effectiveChairAssignments, doctors, suggestedDoctor, isSoloDoctor,
+    chair, chairIndex, dailyTally, offscreenBelowHint, onJumpToOffscreenBelow,
+    effectiveChairAssignments, doctors, suggestedDoctor, isSoloDoctor,
     dateKey, dashboard, isToday, currentHour, activeHeaderDoctorPopoverChairId,
     setActiveHeaderDoctorPopoverChairId, onEditChair, openAssignModal,
     handleConfirmAssignDoctor, handleUnassignDoctor, handleAssignDoctorWeek,
@@ -46,7 +49,7 @@ export function ScheduleChairHeader(props: ScheduleChairHeaderProps) {
   return (
     <div
       key={chair.id}
-      className="px-2.5 py-1 text-xs border-r border-[var(--line)] last:border-r-0 flex flex-col justify-start gap-1 relative overflow-visible bg-[var(--paper-soft)] select-none @container"
+      className="px-2.5 pt-1.5 pb-2 text-xs border-r border-[var(--line)] last:border-r-0 flex flex-col justify-start gap-1 relative overflow-visible bg-[var(--paper-soft)] select-none @container"
       style={{ borderTop: `2px solid color-mix(in srgb, ${chairAccentColor} 45%, var(--line))` }}
       data-testid={`chair-header-${chair.id}`}
       data-chair-palette={chairPalette.nameRu}
@@ -88,6 +91,26 @@ export function ScheduleChairHeader(props: ScheduleChairHeaderProps) {
               backgroundColor: chairAccentColor,
             }}
           />
+        </div>
+      )}
+
+      {offscreenBelowHint && offscreenBelowHint.count > 0 && (
+        <div className="pointer-events-none absolute left-1/2 top-full mt-1.5 -translate-x-1/2 z-20">
+          <DenteButton
+            type="button"
+            variant="secondary"
+            size="sm"
+            onClick={(e) => {
+              e.stopPropagation();
+              onJumpToOffscreenBelow?.();
+            }}
+            leftIcon={<ArrowDown className="w-3 h-3 shrink-0" />}
+            className="pointer-events-auto h-6 min-h-[24px] px-2 rounded-full text-[11px] font-medium whitespace-nowrap bg-[var(--paper)]/95 border-[var(--line)] shadow-xs text-[var(--ink-muted)] hover:text-[var(--ink)] hover:border-[var(--primary)]/50"
+            data-testid={`chair-offscreen-below-hint-${chair.id}`}
+            title={`Показать записи ниже в расписании (${offscreenBelowHint.firstTime})`}
+          >
+            {`Ниже в расписании · ${offscreenBelowHint.firstTime}`}
+          </DenteButton>
         </div>
       )}
 
