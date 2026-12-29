@@ -5,6 +5,7 @@ import { renderToStaticMarkup } from "react-dom/server";
 import { mapInventoryItemToAuditLine } from "../auditTab/useWarehouseInventoryState.js";
 import { WarehouseAuditTableRow } from "../auditTab/WarehouseAuditTableRow.js";
 import { WarehouseInventoryTable } from "../auditTab/WarehouseInventoryTable.js";
+import { InventoryItemFormModal } from "../InventoryItemFormModal.js";
 import { WarehouseInventoryAuditTable } from "../WarehouseInventoryAuditTable.js";
 import {
 	generateAuditWriteoffActFromInventory,
@@ -129,5 +130,32 @@ describe("Warehouse audit empty batch honesty (Layer-0)", () => {
 			validation.warnings.some((w) => w.includes("(партия )")),
 			false,
 		);
+	});
+
+	it("InventoryItemFormModal uses neutral batch label and placeholder without LOT-2026-X", () => {
+		const html = renderToStaticMarkup(
+			React.createElement(InventoryItemFormModal, {
+				isOpen: true,
+				onClose: () => {},
+				editingItem: null,
+				formData: {
+					name: "",
+					threshold: "",
+					unitCostRub: "",
+					lotNumber: "",
+					expirationDate: "",
+					sku: "",
+					barcode: "",
+				},
+				setFormData: () => {},
+				onSubmit: () => {},
+				isSaving: false,
+			}),
+		);
+		assert.equal(html.includes("LOT-2026-X"), false);
+		assert.equal(html.includes("LOT-"), false);
+		assert.equal(html.includes("Номер партии из накладной"), true);
+		assert.equal(html.includes("Номер партии"), true);
+		assert.equal(html.includes("Партия (Lot)"), false);
 	});
 });

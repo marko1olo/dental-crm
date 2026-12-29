@@ -26,7 +26,7 @@ import {
 	visits,
 } from "../../db/schema.js";
 import { createApiLogger, safeLogError } from "../../observability/logger.js";
-import { fetchDoctorPayrollDataset, normalizeClinicalCategory } from "../doctorPayrollDbQueries.js";
+import { fetchDoctorPayrollDataset } from "../doctorPayrollDbQueries.js";
 import { clinicTimeZone } from "../../services/reports/managerReports/timezone.js";
 import {
 	isNotSandboxAppointmentSql,
@@ -143,8 +143,10 @@ export async function calculateDoctorProfitability(
 		const docMap = new Map(allDocs.map((d) => [d.id, d.fullName]));
 		const docSpecialtyMap = new Map(
 			allDocs.map((d) => {
-				const spec = Array.isArray(d.specialties) && d.specialties.length > 0 ? String(d.specialties[0]) : null;
-				return [d.id, normalizeClinicalCategory(null, spec)];
+				const spec = Array.isArray(d.specialties) && d.specialties[0]
+					? String(d.specialties[0]).trim()
+					: "";
+				return [d.id, spec];
 			}),
 		);
 
@@ -336,7 +338,7 @@ export async function calculateDoctorProfitability(
 						);
 					}
 					const docName = docMap.get(docId) || "Врач";
-					const specialtyId = docSpecialtyMap.get(docId) ?? "therapy";
+					const specialtyId = docSpecialtyMap.get(docId) ?? "";
 
 					const payrollResult = calculateDoctorPeriodPayroll({
 						doctorId: docId,

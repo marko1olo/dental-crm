@@ -226,8 +226,8 @@ describe("TelegramInteractiveTriageService & Clinical Triage Engine Suite", () =
 		it("provides Step 2 of implant calculator with crown options", () => {
 			const screen = TelegramInteractiveTriageService.getImplantCrownSelectionScreen("straumann");
 			assert.ok(screen.text.includes("Шаг 2 из 2"));
-			assert.ok(screen.text.includes("Имплантат премиум-класса (Швейцария)"));
-			assert.equal(/Straumann/i.test(screen.text), false);
+			assert.ok(screen.text.includes("Имплантат премиум-класса"));
+			assert.equal(/Straumann|Швейцария|Южная Корея|\(\)/i.test(screen.text), false);
 
 			const buttons = screen.replyMarkup.inline_keyboard.flat();
 			for (const crw of CROWN_PRESETS) {

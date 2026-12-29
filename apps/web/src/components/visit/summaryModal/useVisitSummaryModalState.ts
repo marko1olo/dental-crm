@@ -79,9 +79,10 @@ export function mapSummaryServicesToEstimateItems(
 				: Number.NaN;
 		const safeTooth = Number.isFinite(parsedTooth) && parsedTooth > 0 ? parsedTooth : undefined;
 		const resolvedId = s.id || s.serviceId || generateUuidV7();
+		const resolvedCode = (s.code || s.code804n || "").trim();
 		return {
 			id: resolvedId,
-			code: s.code || s.code804n || "A16.07.002",
+			...(resolvedCode ? { code: resolvedCode } : {}),
 			name: s.name || s.title || "Медицинская услуга",
 			category: normalizeProcedureCategory(s.category),
 			priceRub: unitPriceRub,
@@ -111,10 +112,10 @@ export function syncAppendedServicesToVisitStore(
 			added.toothNumber !== undefined && added.toothNumber !== null
 				? Number.parseInt(String(added.toothNumber), 10)
 				: Number.NaN;
+		const resolvedCode = (added.code || added.code804n || "").trim();
 		visitStoreState.addCompletedService({
 			serviceId: added.serviceId || added.id || generateUuidV7(),
-			code: added.code || added.code804n || "A16.07.002",
-			serviceCode: added.code || added.code804n || "A16.07.002",
+			...(resolvedCode ? { code: resolvedCode, serviceCode: resolvedCode } : {}),
 			name: added.name || added.title || "Медицинская услуга",
 			title: added.title || added.name || "Медицинская услуга",
 			price: priceRub,

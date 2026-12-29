@@ -306,11 +306,12 @@ export function presentImplantSystemSelectionScreen(): TriageScreenResult {
  */
 export function presentImplantCrownSelectionScreen(implantCode: string): TriageScreenResult {
 	const imp = findImplantPreset(implantCode);
+	const impCountrySuffix = imp.country?.trim() ? ` (${imp.country.trim()})` : "";
 
 	const text = [
 		"🔩 <b>Калькулятор имплантации (Шаг 2 из 2)</b>",
 		"",
-		`Выбран имплантат: <b>${imp.brand} (${imp.country})</b> — ${formatRubles(imp.priceRub)}`,
+		`Выбран имплантат: <b>${imp.brand}${impCountrySuffix}</b> — ${formatRubles(imp.priceRub)}`,
 		"",
 		"Теперь выберите тип постоянной коронки на имплант:",
 	].join("\n");
@@ -329,12 +330,15 @@ export function presentImplantResultScreen(
 	crownCode: string,
 ): TriageScreenResult {
 	const budget = calculateImplantBudget(implantCode, crownCode);
+	const impCountrySuffix = budget.implant.country?.trim()
+		? ` (${budget.implant.country.trim()})`
+		: "";
 
 	const text = [
 		"📋 <b>Итоговая смета имплантации «ПОД КЛЮЧ»</b>",
 		"",
 		`1. <b>Хирургический этап:</b>`,
-		`   • Имплантат ${budget.implant.brand} (${budget.implant.country})`,
+		`   • Имплантат ${budget.implant.brand}${impCountrySuffix}`,
 		`   • Установка имплантата и анестезия`,
 		`   • Формирователь десны и снятие швов`,
 		`   • <i>Стоимость: ${formatRubles(budget.surgicalRub)}</i>`,

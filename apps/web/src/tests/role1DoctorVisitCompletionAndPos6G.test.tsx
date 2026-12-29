@@ -622,6 +622,39 @@ describe("Package A — Role 1 Doctor: Plan Auto-Close, Local TZ Next Visit, Own
 		assert.equal(mappedItems[1]?.category, "anesthesia");
 		assert.equal(mappedItems[1]?.totalRub, 800);
 
+		const codelessService: ChairsideSummaryServiceItem = {
+			id: "srv-codeless-1",
+			serviceId: "srv-codeless-1",
+			name: "Индивидуальная консультация",
+			priceRub: 1200,
+			quantity: 1,
+		};
+		const whitespaceCodeService: ChairsideSummaryServiceItem = {
+			id: "srv-whitespace-code-1",
+			serviceId: "srv-whitespace-code-1",
+			code: "   ",
+			code804n: "  ",
+			name: "Снятие швов",
+			priceRub: 500,
+			quantity: 1,
+		};
+		const mappedCodeless = mapSummaryServicesToEstimateItems([codelessService, whitespaceCodeService]);
+		assert.equal(mappedCodeless[0]?.code, undefined, "Missing code must stay undefined, never phantom A16.07.002");
+		assert.equal(mappedCodeless[1]?.code, undefined, "Whitespace-only code must stay undefined, never phantom A16.07.002");
+		assert.equal(JSON.stringify(mappedCodeless).includes("A16.07.002"), false);
+
+		useVisitStore.getState().resetPatientVisitSession();
+		syncAppendedServicesToVisitStore([codelessService, whitespaceCodeService, appendedAnesthesia]);
+		const syncedCodeless = useVisitStore.getState().completedServices;
+		assert.equal(syncedCodeless.length, 3);
+		assert.equal(syncedCodeless[0]?.code, undefined, "syncAppendedServicesToVisitStore must not emit phantom A16.07.002");
+		assert.equal(syncedCodeless[0]?.serviceCode, undefined, "syncAppendedServicesToVisitStore must not emit phantom serviceCode A16.07.002");
+		assert.equal(syncedCodeless[1]?.code, undefined);
+		assert.equal(syncedCodeless[1]?.serviceCode, undefined);
+		assert.equal(syncedCodeless[2]?.code, "B01.003.004");
+		assert.equal(syncedCodeless[2]?.serviceCode, "B01.003.004");
+		useVisitStore.getState().resetPatientVisitSession();
+
 		let capturedState: VisitSummaryModalState | null = null;
 		let capturedCompletePayload: VisitSummaryCompletePayload | undefined;
 		let closeCalled = false;

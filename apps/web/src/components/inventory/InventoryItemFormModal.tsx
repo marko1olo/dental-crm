@@ -123,12 +123,12 @@ export const InventoryItemFormModal: React.FC<InventoryItemFormModalProps> = ({
 				<div className="grid grid-cols-2 gap-3">
 					<DenteInput
 						id="inv-item-lot"
-						label="Партия (Lot)"
+						label="Номер партии"
 						type="text"
 						value={formData.lotNumber}
 						onChange={(e) => setFormData({ ...formData, lotNumber: e.target.value })}
 						className="font-mono"
-						placeholder="LOT-2026-X"
+						placeholder="Номер партии из накладной"
 						data-testid="inv-item-lot-input"
 					/>
 					<DenteDateInput

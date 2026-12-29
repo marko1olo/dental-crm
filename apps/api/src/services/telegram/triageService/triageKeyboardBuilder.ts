@@ -396,12 +396,15 @@ export function buildCalculatorRootKeyboard(): TelegramInlineKeyboard {
 }
 
 export function buildImplantSelectionKeyboard(): TelegramInlineKeyboard {
-	const buttons: TelegramInlineButton[][] = IMPLANT_PRESETS.map((imp) => [
-		{
-			text: `${imp.brand} (${imp.country}) — ${formatRubles(imp.priceRub)}`,
-			callback_data: `triage:calc:imp:${imp.code}`,
-		},
-	]);
+	const buttons: TelegramInlineButton[][] = IMPLANT_PRESETS.map((imp) => {
+		const countrySuffix = imp.country?.trim() ? ` (${imp.country.trim()})` : "";
+		return [
+			{
+				text: `${imp.brand}${countrySuffix} — ${formatRubles(imp.priceRub)}`,
+				callback_data: `triage:calc:imp:${imp.code}`,
+			},
+		];
+	});
 
 	buttons.push([
 		{

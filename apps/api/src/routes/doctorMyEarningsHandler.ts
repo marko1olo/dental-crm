@@ -186,9 +186,9 @@ export async function handleGetDoctorMyEarnings(
 
 	const doctorName = docUser?.fullName?.trim() || "";
 	const rawSpec = Array.isArray(docUser?.specialties) && docUser.specialties[0]
-		? String(docUser.specialties[0])
+		? String(docUser.specialties[0]).trim()
 		: "";
-	const specId = rawSpec || "therapy";
+	const specId = rawSpec;
 	const formattedSpecialty = formatDoctorSpecialtyLabelForCda(docUser?.specialties);
 	const doctorSpecialty = formattedSpecialty
 		? formattedSpecialty.charAt(0).toUpperCase() + formattedSpecialty.slice(1)

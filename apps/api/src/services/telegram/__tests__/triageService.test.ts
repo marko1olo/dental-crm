@@ -44,15 +44,16 @@ describe("Triage Service Modular DAG Suite", () => {
 			assert.ok(IMPLANT_PRESETS.length >= 3);
 			const osstem = findImplantPreset("osstem");
 			assert.equal(osstem.brand, "Имплантат стандарт-класса");
-			assert.equal(osstem.country, "Южная Корея");
+			assert.equal(osstem.country, undefined);
 			assert.equal(osstem.priceRub, 35000);
 
 			const straumann = findImplantPreset("straumann");
 			assert.equal(straumann.brand, "Имплантат премиум-класса");
-			assert.equal(straumann.country, "Швейцария");
+			assert.equal(straumann.country, undefined);
 			assert.equal(straumann.priceRub, 65000);
 			for (const preset of IMPLANT_PRESETS) {
 				assert.equal(/Osstem|Dentium|Straumann/i.test(preset.brand), false);
+				assert.equal(preset.country, undefined);
 			}
 		});
 
@@ -180,6 +181,9 @@ describe("Triage Service Modular DAG Suite", () => {
 			const implantKbTexts = buildImplantSelectionKeyboard().inline_keyboard.flat().map((b) => b.text).join("\n");
 			assert.ok(implantKbTexts.includes(formatRubles(35000)));
 			assert.ok(implantKbTexts.includes(formatRubles(65000)));
+			assert.equal(/Швейцария|Южная Корея|\(\)/.test(implantKbTexts), false);
+			assert.equal(/Швейцария|Южная Корея|\(\)/.test(step2.text), false);
+			assert.equal(/Швейцария|Южная Корея|\(\)/.test(result.text), false);
 
 			const implantCrownKbTexts = buildImplantCrownSelectionKeyboard("osstem").inline_keyboard.flat().map((b) => b.text).join("\n");
 			assert.ok(implantCrownKbTexts.includes(formatRubles(32000)));

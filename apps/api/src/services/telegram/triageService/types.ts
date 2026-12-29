@@ -30,7 +30,7 @@ export type TreatmentCostOption = {
 export type ImplantSystemPreset = {
 	code: string;
 	brand: string;
-	country: string;
+	country?: string | undefined;
 	priceRub: number;
 	warrantyYears: number | string;
 };

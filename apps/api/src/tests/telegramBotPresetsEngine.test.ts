@@ -431,6 +431,9 @@ describe("TelegramBotPresetsEngine & Multi-Tenant SaaS Archetypes", () => {
 			assert.match(guide, /setMyDescription/);
 			assert.match(guide, /Соло-доктор/);
 			assert.match(guide, /DENTE CRM/);
+			assert.match(guide, /Стоматология «Пример»/);
+			assert.match(guide, /example_clinic_bot/);
+			assert.doesNotMatch(guide, /ДентЭлит|dentelite/i);
 		});
 	});
 

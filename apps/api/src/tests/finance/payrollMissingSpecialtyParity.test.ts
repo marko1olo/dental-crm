@@ -21,6 +21,7 @@ import {
 	visits,
 } from "../../db/schema.js";
 import { ensureOrganizationCashBoxes } from "../../db/seeds/seed_cash_and_reasons.js";
+import { calculateDoctorProfitability } from "../../routes/analytics/doctorProfitabilityCalculator.js";
 import { registerPayrollRoutes } from "../../routes/payroll.js";
 import { resetAuthSecretCacheForTests } from "../../security/authSecret.js";
 import { CLINIC_TOKEN_HEADER, STAFF_TOKEN_HEADER } from "../../security/identity.js";
@@ -219,6 +220,27 @@ describe("Payroll missing specialty parity (single doctor vs all)", () => {
 		assert.equal(singleBody.summary.doctorAccruedKopecks, 210_000);
 		assert.equal(singleBody.summary.doctorAccruedKopecks, allDocSummary.doctorAccruedKopecks);
 		assert.equal(singleBody.summary.payoutKopecks, allDocSummary.payoutKopecks);
+
+		const earningsRes = await app.inject({
+			method: "GET",
+			url: `/api/doctor/my-earnings?doctorId=${DOCTOR_ID}&from=2026-10-01&to=2026-10-31`,
+			headers: makeHeaders(OWNER_ID, "owner"),
+		});
+		assert.equal(earningsRes.statusCode, 200, earningsRes.body);
+		const earningsBody = JSON.parse(earningsRes.body);
+		assert.equal(earningsBody.doctorSpecialty, "");
+		assert.equal(earningsBody.summary.totalLabDeductionsKop, 300_000);
+		assert.equal(earningsBody.summary.netBaseRevenueKop, 700_000);
+		assert.equal(earningsBody.summary.totalDoctorEarnedKop, 210_000);
+
+		const profitabilityRows = await calculateDoctorProfitability(
+			ORG_ID,
+			new Date("2026-10-01T00:00:00.000Z"),
+		);
+		const docRow = profitabilityRows.find((r) => r.doctorId === DOCTOR_ID);
+		assert.ok(docRow);
+		assert.equal(docRow.labOrdersCostKopecks, 300_000);
+		assert.equal(docRow.doctorPayrollKopecks, 210_000);
 
 		const closeRes = await app.inject({
 			method: "POST",
