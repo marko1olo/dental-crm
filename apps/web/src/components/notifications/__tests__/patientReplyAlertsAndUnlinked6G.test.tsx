@@ -28,8 +28,10 @@ import {
 	type InboxConversation,
 } from "../../chat/operatorDesk/types";
 import {
+	acknowledgePatientReplyAlertInFeed,
 	refreshPatientReplyAlertsFeed,
 	resetPatientReplyAlertsFeedForTests,
+	usePatientReplyAlertsFeed,
 } from "../usePatientReplyAlertsFeed";
 import {
 	canAccessClinicalTemplatesFromToken,
@@ -430,6 +432,133 @@ describe("Patient reply alerts (Decisions #9) — Russian copy, priority, MINE-1
 			} else {
 				Object.defineProperty(globalThis, "window", { value: prevWindow, configurable: true });
 			}
+		}
+	});
+
+	it("isolates alert feed cache across org switches, throwing storage, SSR, and in-flight ack races", async () => {
+		resetPatientReplyAlertsFeedForTests();
+		const originalFetch = globalThis.fetch;
+		const prevWindowDesc = Object.getOwnPropertyDescriptor(globalThis, "window");
+		const prevLocalDesc = Object.getOwnPropertyDescriptor(globalThis, "localStorage");
+		const store = new Map<string, string>();
+		let throwStorage = false;
+		const mockStorage: Storage = {
+			get length() {
+				return store.size;
+			},
+			clear() {
+				store.clear();
+			},
+			key(i: number) {
+				return Array.from(store.keys())[i] ?? null;
+			},
+			getItem(k: string) {
+				if (throwStorage) throw new Error("SecurityError: storage blocked");
+				return store.get(k) ?? null;
+			},
+			setItem(k: string, v: string) {
+				store.set(k, v);
+			},
+			removeItem(k: string) {
+				store.delete(k);
+			},
+		};
+		Object.defineProperty(globalThis, "localStorage", { value: mockStorage, configurable: true, writable: true });
+		Object.defineProperty(globalThis, "window", { value: { localStorage: mockStorage }, configurable: true, writable: true });
+
+		let fetchCount = 0;
+		let releaseAck: (() => void) | null = null;
+		globalThis.fetch = (async (input: RequestInfo | URL, init?: RequestInit) => {
+			const url = typeof input === "string" ? input : input instanceof URL ? input.toString() : input.url;
+			if (init?.method === "POST" || url.includes("acknowledge")) {
+				await new Promise<void>((resolve) => {
+					releaseAck = resolve;
+				});
+				return new Response(
+					JSON.stringify({
+						ok: true,
+						id: "shared-alert-id",
+						status: "acknowledged",
+						resolution: "acknowledged",
+						acknowledgedAt: "2026-12-26T10:05:00.000Z",
+					}),
+					{
+						status: 200,
+						headers: { "content-type": "application/json" },
+					},
+				);
+			}
+			fetchCount += 1;
+			return new Response(
+				JSON.stringify({
+					ok: true,
+					items: [makeAlert("patient_reply_followup", { id: "shared-alert-id" })],
+					activeCount: 1,
+					clinicMode: "small_clinic",
+				}),
+				{ status: 200, headers: { "content-type": "application/json" } },
+			);
+		}) as typeof fetch;
+
+		const readAlertIds = (): string => {
+			function Probe() {
+				const feed = usePatientReplyAlertsFeed(true);
+				return React.createElement("span", null, feed.items.map((i) => i.id).join(","));
+			}
+			return renderToStaticMarkup(React.createElement(Probe));
+		};
+
+		try {
+			store.set("dente_organization_id", "org-a");
+			clearInMemoryStorageCache();
+			await refreshPatientReplyAlertsFeed({ force: false });
+			assert.equal(fetchCount, 1);
+			await refreshPatientReplyAlertsFeed({ force: false });
+			assert.equal(fetchCount, 1);
+
+			// Alternate org storage key (dente_active_organization_id) must invalidate org-a cache
+			store.clear();
+			store.set("dente_active_organization_id", "org-b");
+			clearInMemoryStorageCache();
+			await refreshPatientReplyAlertsFeed({ force: false });
+			assert.equal(fetchCount, 2);
+
+			// Start ack in org-b, switch to org-a before response, reload org-a, then resolve stale ack
+			const ackPromise = acknowledgePatientReplyAlertInFeed("shared-alert-id", "acknowledged");
+			store.clear();
+			store.set("dente_organization_id", "org-a");
+			clearInMemoryStorageCache();
+			await refreshPatientReplyAlertsFeed({ force: false });
+			assert.equal(fetchCount, 3);
+			assert.ok(readAlertIds().includes("shared-alert-id"));
+			releaseAck?.();
+			await ackPromise;
+			assert.ok(readAlertIds().includes("shared-alert-id"), "stale ack from org-b must not remove org-a alert");
+
+			// Empty storage resolves to unscoped_pending (distinct from org-a)
+			store.clear();
+			clearInMemoryStorageCache();
+			await refreshPatientReplyAlertsFeed({ force: false });
+			assert.equal(fetchCount, 4);
+
+			// Throwing storage stays in unscoped_pending (no crash, no throw, does not fall back to a separate "default" bucket)
+			throwStorage = true;
+			clearInMemoryStorageCache();
+			await refreshPatientReplyAlertsFeed({ force: false });
+			assert.equal(fetchCount, 4);
+
+			// SSR without window uses separate "ssr" scope
+			Reflect.deleteProperty(globalThis, "window");
+			await refreshPatientReplyAlertsFeed({ force: false });
+			assert.equal(fetchCount, 5);
+		} finally {
+			globalThis.fetch = originalFetch;
+			clearInMemoryStorageCache();
+			resetPatientReplyAlertsFeedForTests();
+			if (prevWindowDesc) Object.defineProperty(globalThis, "window", prevWindowDesc);
+			else Reflect.deleteProperty(globalThis, "window");
+			if (prevLocalDesc) Object.defineProperty(globalThis, "localStorage", prevLocalDesc);
+			else Reflect.deleteProperty(globalThis, "localStorage");
 		}
 	});
 });

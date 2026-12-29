@@ -14,7 +14,10 @@ import {
 	FDI_ADULT_TEETH_LOWER,
 	EXPRESS_GUARANTEE_LETTER_PRESETS,
 } from "@dental/shared";
-import { resolveGuaranteeLetterInsurer } from "./studio/useDmsStudioState.js";
+import {
+	resolveGuaranteeLetterInsurer,
+	resolveInitialSelectedInsurerId,
+} from "./studio/useDmsStudioState.js";
 
 const TEST_PATIENT_GUARANTEE_LETTERS: readonly PatientGuaranteeLetter[] = [
 	{
@@ -205,5 +208,12 @@ describe("DmsGuaranteeLettersHub — Guarantee Letters, FDI Formula & Copay Spli
 			isDemo: true,
 		});
 		assert.equal(demoFallback?.id, "real-ins-1");
+	});
+
+	it("3.9 resolveInitialSelectedInsurerId never preselects Sogaz on Day 1 outside demo mode", () => {
+		assert.equal(resolveInitialSelectedInsurerId(false), "");
+		assert.equal(resolveInitialSelectedInsurerId(false, [{ id: "sogaz" }]), "");
+		assert.equal(resolveInitialSelectedInsurerId(true, []), "");
+		assert.equal(resolveInitialSelectedInsurerId(true, [{ id: "custom-ins" }]), "custom-ins");
 	});
 });

@@ -1,3 +1,7 @@
+import {
+	UNSCOPED_OFFLINE_ORG_SCOPE,
+	normalizeOfflineOrgScope,
+} from "../../../lib/offlineOrgScopeConstants";
 import { logger } from "../../../utils/logger";
 import {
 	FRAME_TAG_DELETE_TOMBSTONES,
@@ -36,7 +40,7 @@ interface OpfsBackingState {
 
 function sanitizeOrgFileName(orgScope: string): string {
 	const cleaned = orgScope.replace(/[^a-zA-Z0-9_-]/g, "_");
-	return `dente_fts_${cleaned || "default"}.bin`;
+	return `dente_fts_${cleaned || UNSCOPED_OFFLINE_ORG_SCOPE}.bin`;
 }
 
 async function openOpfsBacking(
@@ -177,7 +181,7 @@ export function createSqliteWorkerMessageHandler(
 ): SqliteWorkerRequestHandler {
 	const core = new SqliteFtsCore();
 	let initialized = false;
-	let organizationId = "default";
+	let organizationId = UNSCOPED_OFFLINE_ORG_SCOPE;
 	const workerActive = options?.workerActive ?? false;
 
 	let backing: OpfsBackingState = {
@@ -251,7 +255,7 @@ export function createSqliteWorkerMessageHandler(
 					backing.syncHandle = null;
 				}
 				core.clear();
-				organizationId = payload.organizationId || "default";
+				organizationId = normalizeOfflineOrgScope(payload.organizationId);
 				backing = await openOpfsBacking(
 					organizationId,
 					core,

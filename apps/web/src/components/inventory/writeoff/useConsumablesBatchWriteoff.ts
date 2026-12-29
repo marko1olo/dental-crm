@@ -368,7 +368,7 @@ export function useConsumablesBatchWriteoff({
 				if (inventoryStore?.deductStock && activeItems.length > 0) {
 					await syncShiftWriteoffLocalStock(organizationId, activeItems, inventoryStore.deductStock);
 				}
-				const successMsg = readWriteoffSuccessMessage(resJson, "Расходники смены успешно списаны");
+				const successMsg = readWriteoffSuccessMessage(resJson, "Расходники смены списаны");
 				setStatusMessage(successMsg);
 				showToast(successMsg, "success");
 				if (onWriteoffCompleted) await onWriteoffCompleted();

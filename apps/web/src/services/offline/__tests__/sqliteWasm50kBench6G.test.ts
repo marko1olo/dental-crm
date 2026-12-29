@@ -12,10 +12,12 @@ import {
 	searchCachedPriceList804n,
 	upsertCachedPriceListItems,
 } from "../index";
+import { UNSCOPED_OFFLINE_ORG_SCOPE } from "../../../lib/offlineOrgScopeConstants";
 import {
 	SqliteSearchEngine,
 	resetSqliteSearchEngines,
 } from "../sqliteWasm/sqliteSearchEngine";
+import { createSqliteWorkerMessageHandler } from "../sqliteWasm/sqliteWorker";
 import type {
 	OpfsDirectoryHandleLike,
 	OpfsFileHandleLike,
@@ -630,5 +632,33 @@ describe("H-66 OPFS + SQLite-WASM FTS Index (50,000 Patients + 10,000 Services 6
 			orgId,
 		);
 		assert.equal((await searchCachedPriceList804n("A16.07.888.02", orgId, 10)).length, 0);
+	});
+
+	it("5. Worker handler never falls back to 'default' for missing or whitespace organizationId", async () => {
+		const { storageManager, files } = createMockOpfsStorage();
+		const handler = createSqliteWorkerMessageHandler({
+			storageManager,
+			workerActive: true,
+		});
+
+		const preInitStats = await handler({ type: "getStats" });
+		assert.equal(preInitStats.kind, "stats");
+		assert.equal(preInitStats.stats.organizationId, UNSCOPED_OFFLINE_ORG_SCOPE);
+		assert.notEqual(preInitStats.stats.organizationId, "default");
+
+		const emptyInit = await handler({ type: "init", organizationId: "" });
+		assert.equal(emptyInit.kind, "stats");
+		assert.equal(emptyInit.stats.organizationId, UNSCOPED_OFFLINE_ORG_SCOPE);
+		assert.notEqual(emptyInit.stats.organizationId, "default");
+
+		const wsInit = await handler({ type: "init", organizationId: "   " });
+		assert.equal(wsInit.kind, "stats");
+		assert.equal(wsInit.stats.organizationId, UNSCOPED_OFFLINE_ORG_SCOPE);
+
+		const fileNames = Array.from(files.keys());
+		assert.ok(fileNames.some((k) => k.endsWith(`dente_fts_${UNSCOPED_OFFLINE_ORG_SCOPE}.bin`)));
+		assert.equal(fileNames.some((k) => k.endsWith("dente_fts_default.bin")), false);
+
+		await handler({ type: "close" });
 	});
 });

@@ -127,6 +127,13 @@ export interface DmsInsurerOption {
 	readonly fullNameRu?: string | undefined;
 }
 
+export function resolveInitialSelectedInsurerId(
+	isDemo: boolean,
+	catalog: readonly { readonly id: string }[] = DMS_INSURANCE_COMPANIES_CATALOG,
+): string {
+	return isDemo ? (catalog[0]?.id ?? "") : "";
+}
+
 export function resolveGuaranteeLetterInsurer(params: {
 	readonly availableInsurers: readonly DmsInsurerOption[];
 	readonly selectedInsurerId: string;
@@ -188,7 +195,9 @@ export function useDmsStudioState({
 
 	const [activeTab, setActiveTab] = useState<"split" | "policies" | "registry">(initialTab);
 	const [contracts, setContracts] = useState<Array<{ id: string; companyName: string; insurerKey?: string }>>([]);
-	const [selectedInsurerId, setSelectedInsurerId] = useState<string>(DMS_INSURANCE_COMPANIES_CATALOG[0]?.id || "sogaz");
+	const [selectedInsurerId, setSelectedInsurerId] = useState<string>(() =>
+		resolveInitialSelectedInsurerId(isDemo),
+	);
 	const [franchisePercent, setFranchisePercent] = useState<number>(0);
 	const [paymentMethod, setPaymentMethod] = useState<PatientPaymentMethod>("card");
 	const [mixedCashRubInput, setMixedCashRubInput] = useState<string>("0");
@@ -249,7 +258,7 @@ export function useDmsStudioState({
 	}, [isDemo, patient, availableInsurers, todayYmd, currentYear]);
 
 	const [letters, setLetters] = useState<DmsGuaranteeLetter[]>(initialLetters);
-	const [activeLetterId, setActiveLetterId] = useState<string>(initialLetters[0]?.id || "g-let-1");
+	const [activeLetterId, setActiveLetterId] = useState<string>(initialLetters[0]?.id || "");
 	const selectedLetter = letters.find((l) => l.id === activeLetterId) || letters[0];
 
 	const [newLetterNumber, setNewLetterNumber] = useState<string>(`ГП-${currentYear}-002`);
@@ -268,7 +277,7 @@ export function useDmsStudioState({
 			setPaymentMethod("card");
 			setMixedCashRubInput("0");
 			setIsSplitApproved(false);
-			setNewLetterNumber("ГП-2026-002");
+			setNewLetterNumber(`ГП-${currentYear}-002`);
 			setNewLetterLimitRub(50000);
 			setLetters([]);
 			setActiveLetterId("");
@@ -283,7 +292,7 @@ export function useDmsStudioState({
 		setLetters(initialLetters);
 		setActiveLetterId(initialLetters[0]?.id || "");
 		setLiveRegistryRecords([]);
-	}, [isOpen, patient?.id, initialTab, initialLetters]);
+	}, [isOpen, patient?.id, initialTab, initialLetters, currentYear]);
 
 	// Fastify API Live Query for Clinic Contracts, Insurers, Patient Guarantee Letters & Registry
 	useEffect(() => {

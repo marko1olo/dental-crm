@@ -77,6 +77,8 @@ test("Workspace Role Specialization & Clinical Ergonomics Verification", async (
 		assert.equal(therapist.clinicalFocus.includes("кариеса/пульпита"), false);
 		assert.ok(therapist.description.includes("кариеса или пульпита"));
 		assert.ok(therapist.clinicalFocus.includes("кариеса или пульпита"));
+		assert.equal(therapist.clinicalFocus.includes("AI-планы лечения"), false);
+		assert.ok(therapist.clinicalFocus.includes("планы лечения с ассистентом"));
 		assert.ok(therapist.priorityToggleKeys.includes("hasClinicalRules"));
 		assert.ok(therapist.priorityToggleKeys.includes("aiEnableTreatmentPlan"));
 		assert.strictEqual(therapist.presetFlags.hasClinicalRules, true);

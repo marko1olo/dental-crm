@@ -1,12 +1,9 @@
 import { useCallback, useEffect, useRef, useState } from "react";
+import { ORG_IDENTITY_STORAGE_KEYS } from "../lib/orgScope";
 import { safeLocalStorageGetItem } from "../lib/safeLocalStorage";
 import { useAppStore } from "../store/appStore";
 
-export const ORG_IDENTITY_STORAGE_KEYS: ReadonlySet<string> = new Set([
-	"dente_organization_id",
-	"dente_active_organization_id",
-	"dental-crm:organization-id",
-]);
+export { ORG_IDENTITY_STORAGE_KEYS };
 
 function readStoredOrgId(): string | null {
 	for (const key of ORG_IDENTITY_STORAGE_KEYS) {

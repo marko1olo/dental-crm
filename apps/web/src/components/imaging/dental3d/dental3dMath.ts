@@ -572,14 +572,15 @@ export function extractDentalScansFromZip(
 	}> = [];
 
 	try {
-		unzipped = unzipSync(zipBytes, { filter });
+		const extracted = unzipSync(zipBytes, { filter });
+		unzipped = extracted;
 		if (filterRejectedReason) {
 			throw new Error(filterRejectedReason);
 		}
 
 		// Фактическая проверка суммарного размера после распаковки (если заголовок архива был подделан)
 		let actualTotalBytes = 0;
-		for (const [filename, fileBytes] of Object.entries(unzipped)) {
+		for (const [filename, fileBytes] of Object.entries(extracted)) {
 			const format = detectScanMeshFormat(filename);
 			if (!format || !(fileBytes instanceof Uint8Array)) continue;
 
@@ -603,7 +604,7 @@ export function extractDentalScansFromZip(
 				format,
 				buffer: copyBuffer,
 			});
-			delete unzipped[filename];
+			delete extracted[filename];
 		}
 
 		return results;

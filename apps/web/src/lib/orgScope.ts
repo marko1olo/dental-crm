@@ -1,6 +1,11 @@
+import {
+	ORG_IDENTITY_STORAGE_KEYS,
+	UNSCOPED_OFFLINE_ORG_SCOPE,
+	normalizeOfflineOrgScope,
+} from "./offlineOrgScopeConstants.js";
 import { logStorageFallback, safeLocalStorageGetItem } from "./safeLocalStorage.js";
 
-export const UNSCOPED_OFFLINE_ORG_SCOPE = "unscoped_pending";
+export { ORG_IDENTITY_STORAGE_KEYS, UNSCOPED_OFFLINE_ORG_SCOPE, normalizeOfflineOrgScope };
 export const SCHEDULE_QUICK_BOOKING_DRAFT_BASE_KEY = "dente_schedule_quick_booking_draft";
 
 const DENTE_CACHED_CLINIC_PROFILE_KEY = "dente_cached_clinic_profile";
@@ -41,11 +46,7 @@ export function resolveActiveOfflineOrgScope(explicitOrgId?: string | null): str
 		}
 	};
 
-	for (const key of [
-		"dente_organization_id",
-		"dente_active_organization_id",
-		"dental-crm:organization-id",
-	]) {
+	for (const key of ORG_IDENTITY_STORAGE_KEYS) {
 		const val = readKey(key)?.trim();
 		if (val) return val;
 	}

@@ -17,6 +17,7 @@ import {
 	type PatientReplyAlertResolution,
 	type PatientReplyAlertsResult,
 } from "../../services/communicationsApi";
+import { resolveActiveOfflineOrgScope } from "../../lib/orgScope";
 import { clientLogger } from "../../services/logging/clientLogger";
 import type { PatientReplyAlertDto } from "./patientReplyAlerts";
 
@@ -54,14 +55,7 @@ function notifySubscribers(): void {
 
 function readCurrentOrgScope(): string {
 	if (typeof window === "undefined") return "ssr";
-	try {
-		return window.localStorage.getItem("dente_organization_id")?.trim() || "default";
-	} catch (storageErr: unknown) {
-		clientLogger.warn("[usePatientReplyAlertsFeed] localStorage unavailable", {
-			message: storageErr instanceof Error ? storageErr.message : String(storageErr),
-		});
-		return "default";
-	}
+	return resolveActiveOfflineOrgScope();
 }
 
 function ensureOrgScope(orgScope: string): void {
@@ -164,7 +158,10 @@ export async function acknowledgePatientReplyAlertInFeed(
 	alertId: string,
 	resolution: PatientReplyAlertResolution = "acknowledged",
 ): Promise<void> {
+	const orgScope = readCurrentOrgScope();
 	await acknowledgePatientReplyAlertApi(alertId, { resolution });
+	if (readCurrentOrgScope() !== orgScope) return;
+	ensureOrgScope(orgScope);
 	feedState = {
 		...feedState,
 		items: feedState.items.filter((item) => item.id !== alertId),

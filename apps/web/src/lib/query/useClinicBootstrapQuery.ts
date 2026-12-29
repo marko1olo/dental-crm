@@ -4,6 +4,7 @@ import { apiAuthFetch } from "../apiAuthFetch";
 import { getExplicitDemoScaleClinicMode, isDemoUrlActive } from "../../appModules/appRoutingHelpers";
 import { resolveClinicMode } from "../clinicCapabilities";
 import { denteClinicalReadHeaders, isDemoRuntimeContext } from "../denteRequestHeaders";
+import { ORG_IDENTITY_STORAGE_KEYS } from "../orgScope";
 import {
 	clearInMemoryStorageCache,
 	readDenteClinicToken,
@@ -51,12 +52,6 @@ export function hasClinicBootstrapCredentials(): boolean {
 	}
 	return isDemoRuntimeContext();
 }
-
-const ORG_IDENTITY_STORAGE_KEYS: ReadonlySet<string> = new Set([
-	"dente_organization_id",
-	"dente_active_organization_id",
-	"dental-crm:organization-id",
-]);
 
 /**
  * Resets branch-scoped and legacy unscoped client state when active organizationId changes,

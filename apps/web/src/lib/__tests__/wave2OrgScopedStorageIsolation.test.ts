@@ -1,6 +1,12 @@
 import assert from "node:assert/strict";
 import { afterEach, beforeEach, describe, it } from "node:test";
-import { buildOrgScopedStorageKey, resolveActiveOfflineOrgScope } from "../orgScope.js";
+import {
+	ORG_IDENTITY_STORAGE_KEYS,
+	UNSCOPED_OFFLINE_ORG_SCOPE,
+	buildOrgScopedStorageKey,
+	resolveActiveOfflineOrgScope,
+} from "../orgScope.js";
+import { ORG_IDENTITY_STORAGE_KEYS as HOOK_ORG_IDENTITY_STORAGE_KEYS } from "../../hooks/useOrgSwitchGeneration.js";
 import { clearInMemoryStorageCache } from "../safeLocalStorage.js";
 import { dispatchOdontogramSoapAndBundle } from "../../components/odontogram/odontogramModuleConstants.js";
 import { resolveActiveClinicExtensions } from "../../components/telephony/IncomingCallPastHistory.js";
@@ -262,5 +268,30 @@ describe("Wave 2 org-scoped localStorage/sessionStorage tenant isolation", () =>
 		assert.notEqual(mockLocal.getItem("dente_patient_emr_attachments_pat-shared-id:org-alpha"), null);
 		assert.equal(mockLocal.getItem("dente_patient_treatment_plan_attachments_pat-shared-id:org-beta"), null);
 		assert.equal(mockLocal.getItem("dente_patient_emr_attachments_pat-shared-id:org-beta"), null);
+	});
+
+	it("4. ORG_IDENTITY_STORAGE_KEYS is a single SSOT shared with useOrgSwitchGeneration and never falls back to default", () => {
+		assert.equal(ORG_IDENTITY_STORAGE_KEYS, HOOK_ORG_IDENTITY_STORAGE_KEYS);
+		assert.deepEqual(Array.from(ORG_IDENTITY_STORAGE_KEYS), [
+			"dente_organization_id",
+			"dente_active_organization_id",
+			"dental-crm:organization-id",
+		]);
+
+		clearInMemoryStorageCache();
+		assert.equal(resolveActiveOfflineOrgScope(), UNSCOPED_OFFLINE_ORG_SCOPE);
+		assert.notEqual(resolveActiveOfflineOrgScope(), "default");
+
+		mockLocal.setItem("dental-crm:organization-id", "org-legacy-key");
+		clearInMemoryStorageCache();
+		assert.equal(resolveActiveOfflineOrgScope(), "org-legacy-key");
+
+		mockLocal.setItem("dente_active_organization_id", "org-active-key");
+		clearInMemoryStorageCache();
+		assert.equal(resolveActiveOfflineOrgScope(), "org-active-key");
+
+		mockLocal.setItem("dente_organization_id", "org-primary-key");
+		clearInMemoryStorageCache();
+		assert.equal(resolveActiveOfflineOrgScope(), "org-primary-key");
 	});
 });
