@@ -5,7 +5,7 @@
  */
 
 import type React from "react";
-import { buildPanoArchGeometry, panoramicWorldMmToSlicePx } from "../../cbctCoordinateMath";
+import { projectWorldMmToPanoSlicePx, resolvePanoProjectionContext } from "../../cbctCoordinateMath";
 import type {
 	CbctAngleMeasurement,
 	CbctMeasurementRuler,
@@ -39,15 +39,10 @@ export function hitTestPanoramicHandles(
 	totalArcLengthMm: number,
 	archCurve?: DentalArchCurve | null | undefined,
 ) {
-	const archGeometry = buildPanoArchGeometry(archCurve, panoramicData, totalArcLengthMm);
+	const projCtx = resolvePanoProjectionContext(archCurve, panoramicData, totalArcLengthMm);
 	const toScreen = (p: Point3D) =>
 		slicePxToScreenPx(
-			panoramicWorldMmToSlicePx(
-				p,
-				panoramicData,
-				archGeometry?.totalArcLengthMm ?? totalArcLengthMm,
-				archGeometry ? { archGeometry } : undefined,
-			),
+			projectWorldMmToPanoSlicePx(p, panoramicData, projCtx),
 			currentTransform,
 		);
 
@@ -90,15 +85,10 @@ export function hitTestPanoramicObjects(
 	totalArcLengthMm: number,
 	archCurve?: DentalArchCurve | null | undefined,
 ) {
-	const archGeometry = buildPanoArchGeometry(archCurve, panoramicData, totalArcLengthMm);
+	const projCtx = resolvePanoProjectionContext(archCurve, panoramicData, totalArcLengthMm);
 	const toScreen = (p: Point3D) =>
 		slicePxToScreenPx(
-			panoramicWorldMmToSlicePx(
-				p,
-				panoramicData,
-				archGeometry?.totalArcLengthMm ?? totalArcLengthMm,
-				archGeometry ? { archGeometry } : undefined,
-			),
+			projectWorldMmToPanoSlicePx(p, panoramicData, projCtx),
 			currentTransform,
 		);
 

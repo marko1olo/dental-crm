@@ -5,9 +5,9 @@
  */
 
 import {
-	buildPanoArchGeometry,
 	crossSectionSlicePxToWorldMm,
-	panoramicSlicePxToWorldMm,
+	projectPanoSlicePxToWorldMm,
+	resolvePanoProjectionContext,
 } from "../../cbctCoordinateMath";
 import type {
 	Point3D,
@@ -57,15 +57,14 @@ export function getPanoPointerWorldMm(
 		x: (pointerPx.x - t.panX) / t.zoom,
 		y: (pointerPx.y - t.panY) / t.zoom,
 	};
-	const archGeometry = buildPanoArchGeometry(archCurve, panoramicData, totalArcLengthMm);
-	return panoramicSlicePxToWorldMm(
+	const projCtx = resolvePanoProjectionContext(archCurve, panoramicData, totalArcLengthMm);
+	return projectPanoSlicePxToWorldMm(
 		slicePx,
 		panoramicData ?? {
 			widthPx: DEFAULT_PANORAMIC_WIDTH_PX,
 			heightPx: DEFAULT_PANORAMIC_HEIGHT_PX,
 		},
-		archGeometry?.totalArcLengthMm ?? totalArcLengthMm,
-		archGeometry ? { archGeometry } : undefined,
+		projCtx,
 	);
 }
 

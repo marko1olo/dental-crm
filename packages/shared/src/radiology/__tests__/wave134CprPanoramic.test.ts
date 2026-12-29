@@ -460,10 +460,10 @@ describe("Wave 134: CBCT CPR Panoramic Reformation & Arch Curve Engine", () => {
   });
 
   // ───────────────────────────────────────────────────────────────────────────
-  // 5. Regulatory Form 043/u A4 Protocol
+  // 5. Clinical Panoramic A4 Protocol (043/u purged)
   // ───────────────────────────────────────────────────────────────────────────
-  describe("Regulatory Form 043/u A4 Protocol", () => {
-    it("generates complete Russian Form 043/u protocol with mandatory sections", () => {
+  describe("Clinical Panoramic A4 Protocol", () => {
+    it("generates complete Russian panoramic protocol without Form 043/u code", () => {
       const mockResult: PanoramicReformationResult = {
         pixelData: new Float32Array(200 * 50),
         width: 200,
@@ -512,7 +512,9 @@ describe("Wave 134: CBCT CPR Panoramic Reformation & Arch Curve Engine", () => {
         recommendations: "Консультация хирурга-имплантолога, изготовление навигационного хирургического шаблона.",
       });
 
-      assert.ok(protocol.includes("ФОРМА 043/У"));
+      assert.ok(protocol.includes("МЕДКАРТА ПРИЁМА"));
+      assert.ok(protocol.includes("ПАНОРАМНЫЙ СНИМОК"));
+      assert.equal(/043\s*\/\s*[уУuU]/.test(protocol), false);
       assert.ok(protocol.includes("Иванов Иван Иванович"));
       assert.ok(protocol.includes("СТ-2026/09"));
       assert.ok(protocol.includes("Петрова Анна Сергеевна"));
@@ -556,7 +558,7 @@ describe("Wave 134: CBCT CPR Panoramic Reformation & Arch Curve Engine", () => {
       assert.strictEqual(
         emojiRegex.test(protocol),
         false,
-        "EMOJI DETECTED in Form 043/u CPR protocol! Strictly prohibited by Mandate 8d, p. 7.",
+        "EMOJI DETECTED in panoramic CPR protocol! Strictly prohibited by Mandate 8d, p. 7.",
       );
     });
   });

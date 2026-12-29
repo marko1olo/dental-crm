@@ -11,6 +11,7 @@
  */
 
 import {
+	buildPanoArchSampleField,
 	orientArchOutwardNormal,
 	panoNormToWorld3D,
 	triangulateNormalOffsetFromPairedViews,
@@ -265,6 +266,88 @@ export function resolvePanoProjectionContext(
 		zTopMm: centerZMm + heightMm / 2.0,
 		hasOffsetFallback,
 	};
+}
+
+function getBasePanoArchLengthMm(archGeometry: PanoArchGeometry): number {
+	const field = buildPanoArchSampleField(archGeometry.splinePointsMm);
+	return field.totalArcLengthMm > 1e-6
+		? field.totalArcLengthMm
+		: Math.max(1e-6, archGeometry.totalArcLengthMm);
+}
+
+/**
+ * SSOT forward mapping `worldMm -> panoramic slicePx` backed by `resolvePanoProjectionContext`
+ * (supports extended `opgSplinePointsMm`, offset-only `opgStartExtendMm`/`opgArcLengthMm`, and flat fallback).
+ */
+export function projectWorldMmToPanoSlicePx(
+	pointMm: Point3D,
+	panoDimensions: {
+		readonly widthPx: number;
+		readonly heightPx: number;
+		readonly heightMm?: number | undefined;
+		readonly centerZMm?: number | undefined;
+	},
+	projCtx: PanoProjectionContext,
+): { x: number; y: number } {
+	if (projCtx.archGeometry && projCtx.hasOffsetFallback) {
+		const mapped = world3DToPanoNorm(
+			{ xMm: pointMm.x, yMm: pointMm.y, zMm: pointMm.z },
+			projCtx.archGeometry,
+		);
+		const ratio = projCtx.totalArcLengthMm > 0
+			? Math.max(0, Math.min(1, (mapped.arcLengthMm + projCtx.startExtendMm) / projCtx.totalArcLengthMm))
+			: 0;
+		return {
+			x: ratio * panoDimensions.widthPx,
+			y: ((projCtx.zTopMm - (pointMm.z - mapped.zOffsetMm)) / projCtx.heightMm) * panoDimensions.heightPx,
+		};
+	}
+	return panoramicWorldMmToSlicePx(
+		pointMm,
+		panoDimensions,
+		projCtx.totalArcLengthMm,
+		projCtx.archGeometry ? { archGeometry: projCtx.archGeometry } : undefined,
+	);
+}
+
+/**
+ * SSOT inverse mapping `panoramic slicePx -> worldMm` backed by `resolvePanoProjectionContext`
+ * (reverses offset-only `opgStartExtendMm`/`opgArcLengthMm` against the base spline arc length).
+ */
+export function projectPanoSlicePxToWorldMm(
+	slicePx: { readonly x: number; readonly y: number },
+	panoDimensions: {
+		readonly widthPx: number;
+		readonly heightPx: number;
+		readonly heightMm?: number | undefined;
+		readonly centerZMm?: number | undefined;
+	},
+	projCtx: PanoProjectionContext,
+): Point3D {
+	if (projCtx.archGeometry && projCtx.hasOffsetFallback) {
+		const widthPx = Math.max(1, panoDimensions.widthPx);
+		const heightPx = Math.max(1, panoDimensions.heightPx);
+		const baseLen = getBasePanoArchLengthMm(projCtx.archGeometry);
+		const arcMm = (slicePx.x / widthPx) * projCtx.totalArcLengthMm - projCtx.startExtendMm;
+		const uNorm = Math.max(0, Math.min(1000, (arcMm / baseLen) * 1000));
+		const vNorm = Math.max(0, Math.min(1000, (slicePx.y / heightPx) * 1000));
+		const mapped = panoNormToWorld3D({
+			uNorm,
+			vNorm,
+			arch: projCtx.archGeometry,
+		});
+		return {
+			x: Number(mapped.worldPointMm.xMm.toFixed(2)),
+			y: Number(mapped.worldPointMm.yMm.toFixed(2)),
+			z: Number(mapped.worldPointMm.zMm.toFixed(2)),
+		};
+	}
+	return panoramicSlicePxToWorldMm(
+		slicePx,
+		panoDimensions,
+		projCtx.totalArcLengthMm,
+		projCtx.archGeometry ? { archGeometry: projCtx.archGeometry } : undefined,
+	);
 }
 
 /**

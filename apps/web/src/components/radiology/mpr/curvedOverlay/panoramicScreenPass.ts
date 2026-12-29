@@ -1,6 +1,9 @@
 import type { PanoramicOverlayParams } from "./types";
 import { drawCalibratedMillimeterRulers, slicePxToScreenPx } from "../../cbctMprMath";
-import { buildPanoArchGeometry, panoramicWorldMmToSlicePx } from "../../cbctCoordinateMath";
+import {
+	projectWorldMmToPanoSlicePx,
+	resolvePanoProjectionContext,
+} from "../../cbctCoordinateMath";
 import { drawScreenSpaceMeasurements } from "./screenSpaceMeasurements";
 
 export function drawPanoramicScreenPass(
@@ -14,8 +17,9 @@ export function drawPanoramicScreenPass(
 		selectedMeasurement = null, hoveredMeasurementHandle = null, draggingMeasurementHandle = null,
 	} = params;
 
-	const panoSpacingX = activePano.widthPx > 0 ? archCurve.totalArcLengthMm / activePano.widthPx : 0;
-	const panoSpacingY = activePano.heightPx > 0 ? (activePano.heightMm ?? 74.0) / activePano.heightPx : 0;
+	const projCtx = resolvePanoProjectionContext(archCurve, activePano, archCurve.totalArcLengthMm);
+	const panoSpacingX = activePano.widthPx > 0 ? projCtx.totalArcLengthMm / activePano.widthPx : 0;
+	const panoSpacingY = activePano.heightPx > 0 ? projCtx.heightMm / activePano.heightPx : 0;
 	const hasValidPanoScale =
 		Boolean(params.volume && !params.volume.isDisposed && params.volume.data) &&
 		activePano.widthPx > 0 &&
@@ -68,20 +72,10 @@ export function drawPanoramicScreenPass(
 		ctx.restore();
 	}
 
-	const panoArchGeometry = buildPanoArchGeometry(archCurve, activePano, archCurve.totalArcLengthMm);
 	drawScreenSpaceMeasurements(
 		ctx,
 		"panoramic",
-		(pt) =>
-			slicePxToScreenPx(
-				panoramicWorldMmToSlicePx(
-					pt,
-					activePano,
-					panoArchGeometry?.totalArcLengthMm ?? archCurve.totalArcLengthMm,
-					panoArchGeometry ? { archGeometry: panoArchGeometry } : undefined,
-				),
-				transform,
-			),
+		(pt) => slicePxToScreenPx(projectWorldMmToPanoSlicePx(pt, activePano, projCtx), transform),
 		invertColors,
 		rulers,
 		activeRuler,

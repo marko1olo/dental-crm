@@ -23,6 +23,12 @@ import { renderNerveProjection } from "../mpr/curvedOverlay/panoramicNerveRender
 import { renderImplantProjection } from "../mpr/curvedOverlay/panoramicImplantRenderer";
 import { renderFanTicks } from "../mpr/curvedOverlay/panoramicTicksRenderer";
 import { drawPanoramicWorldPass } from "../mpr/curvedOverlay/panoramicWorldPass";
+import { drawPanoramicScreenPass } from "../mpr/curvedOverlay/panoramicScreenPass";
+import { getPanoPointerWorldMm } from "../mpr/curvedViewport/curveSplineMath";
+import {
+	hitTestPanoramicHandles,
+	hitTestPanoramicObjects,
+} from "../mpr/curvedViewport/panoramicMeasurementInteraction";
 import {
 	buildCbctViewerStateStorageKey,
 	buildDicomIjkToWorldMatrix4x4,
@@ -63,18 +69,28 @@ function createRecordingCtx(width: number, height: number): {
 	const arcs: ArcRecord[] = [];
 	let currentPoints: Array<{ x: number; y: number }> = [];
 	const canvasStub: Partial<HTMLCanvasElement> = { width, height };
+	const noop = () => {};
 	const raw: Partial<CanvasRenderingContext2D> = {
 		canvas: canvasStub as HTMLCanvasElement,
 		strokeStyle: "",
 		fillStyle: "",
 		lineWidth: 1,
-		save: () => {},
-		restore: () => {},
-		translate: () => {},
-		scale: () => {},
-		setLineDash: () => {},
-		closePath: () => {},
-		fill: () => {},
+		font: "",
+		textAlign: "left",
+		textBaseline: "alphabetic",
+		save: noop,
+		restore: noop,
+		translate: noop,
+		scale: noop,
+		setLineDash: noop,
+		closePath: noop,
+		fill: noop,
+		rect: noop,
+		roundRect: noop,
+		fillRect: noop,
+		strokeRect: noop,
+		fillText: noop,
+		measureText: (text: string) => ({ width: text.length * 6 }) as TextMetrics,
 		beginPath: () => {
 			currentPoints = [];
 		},
@@ -575,5 +591,130 @@ describe("CBCT Wave P3b: Overlays extended-arch sync, enableVariableTrough persi
 		const html = renderCbctReportHtml(report);
 		assert.ok(html.includes("МЕДИЦИНСКАЯ КАРТА ПРИЁМА"));
 		assert.equal(/043\s*\/\s*[уУuU]/.test(html), false);
+	});
+
+	it("7. Syncs screen pass, pointer inverse, and handle/object hit-testing on offset-only fallback (no opgSplinePointsMm)", () => {
+		const tiltedArch = makeTiltedArch(10, -10);
+		const extMm = 14.0;
+		const extArcLen = tiltedArch.totalArcLengthMm + 2 * extMm;
+		const panoOffsetOnly = {
+			widthPx: 600,
+			heightPx: 300,
+			focalThicknessMm: 12.0,
+			heightMm: 74.0,
+			centerZMm: -5.0,
+			pixelData: new Uint8ClampedArray(0),
+			toothMarkersOnPano: [],
+			opgStartExtendMm: extMm,
+			opgArcLengthMm: extArcLen,
+		};
+		const a48 = tiltedArch.anchors.find((a) => a.toothFdi === "48");
+		const a38 = tiltedArch.anchors.find((a) => a.toothFdi === "38");
+		assert.ok(a48 && a38);
+		const archGeo = buildPanoArchGeometry(tiltedArch, panoOffsetOnly, tiltedArch.totalArcLengthMm);
+		assert.ok(archGeo);
+		const field = buildPanoArchSampleField(tiltedArch.splinePointsMm);
+		const zOff48 = computeOcclusalTiltZOffsetMm(
+			a48.positionMm.x,
+			a48.positionMm.y,
+			tiltedArch.occlusalPlaneTilt,
+			field.arcCentroid,
+		);
+		const startPt = { x: a48.positionMm.x, y: a48.positionMm.y, z: -5.0 + zOff48 };
+		const endPt = { x: a38.positionMm.x, y: a38.positionMm.y, z: -8.0 };
+		const expectedStartX = (extMm / extArcLen) * panoOffsetOnly.widthPx;
+		const expectedStartY = panoOffsetOnly.heightPx / 2.0;
+		const pxPerMmX = panoOffsetOnly.widthPx / extArcLen;
+
+		// 1. Inverse pointer mapping reverses offset-only extension against base spline length
+		const recovered = getPanoPointerWorldMm(
+			{ x: expectedStartX, y: expectedStartY },
+			DEFAULT_VIEWPORT_TRANSFORM,
+			panoOffsetOnly,
+			tiltedArch.totalArcLengthMm,
+			tiltedArch,
+		);
+		const ptrErrMm = Math.hypot(
+			recovered.x - startPt.x,
+			recovered.y - startPt.y,
+			recovered.z - startPt.z,
+		);
+		assert.ok(ptrErrMm < 0.5, `Offset-only getPanoPointerWorldMm err=${ptrErrMm.toFixed(3)} mm`);
+
+		// 2. Forward screen pass draws ruler start at exact offset-extended X/Y
+		const ruler = {
+			id: "r-offset-only",
+			plane: "panoramic" as const,
+			startMm: startPt,
+			endMm: endPt,
+			distanceMm: Math.hypot(endPt.x - startPt.x, endPt.y - startPt.y, endPt.z - startPt.z),
+		};
+		const { ctx: screenCtx, strokes: screenStrokes } = createRecordingCtx(
+			panoOffsetOnly.widthPx,
+			panoOffsetOnly.heightPx,
+		);
+		drawPanoramicScreenPass(
+			screenCtx,
+			{
+				activePano: panoOffsetOnly,
+				volume: null,
+				crosshairMm: { x: 0, y: 0, z: -5.0 },
+				transform: DEFAULT_VIEWPORT_TRANSFORM,
+				slabMode: "single",
+				slabThicknessMm: 1.0,
+				interpolatedNerve3D: [],
+				archCurve: tiltedArch,
+				nervePoints: [],
+				studioMode: "panoramic",
+				activeCrossSection: null,
+				implant3DWorld: null,
+				nerveAuditResult: { isDangerous: false, isWarning: false, netClearanceToCanalWallMm: 5, clinicalMessageRu: "OK" },
+				crossSections: [],
+				hoveredToothMarkerFdi: null,
+				invertColors: false,
+				rulers: [ruler],
+			},
+			{ panoImplantX: null, panoImplantYEntry: null, panoImplantStatusColor: "#10b981" },
+		);
+		assert.ok(
+			screenStrokes.some((s) => s.points.some((pt) => Math.hypot(pt.x - expectedStartX, pt.y - expectedStartY) < 1.5)),
+			`drawPanoramicScreenPass must align start to offset-only X=${expectedStartX.toFixed(1)}, Y=${expectedStartY.toFixed(1)}`,
+		);
+
+		// 3. Handle & object hit-testing agree on offset-only ruler endpoint and miss naive x=0
+		const hitHandle = hitTestPanoramicHandles(
+			{ x: expectedStartX, y: expectedStartY },
+			[ruler],
+			[],
+			panoOffsetOnly,
+			DEFAULT_VIEWPORT_TRANSFORM,
+			tiltedArch.totalArcLengthMm,
+			tiltedArch,
+		);
+		assert.ok(hitHandle && hitHandle.id === "r-offset-only" && hitHandle.handleIndex === 0);
+		assert.equal(
+			hitTestPanoramicHandles(
+				{ x: 0, y: expectedStartY },
+				[ruler],
+				[],
+				panoOffsetOnly,
+				DEFAULT_VIEWPORT_TRANSFORM,
+				tiltedArch.totalArcLengthMm,
+				tiltedArch,
+			),
+			null,
+			"Unextended x=0 must NOT hit offset-extended tooth 48 handle",
+		);
+		const hitObject = hitTestPanoramicObjects(
+			{ x: expectedStartX, y: expectedStartY },
+			[ruler],
+			[],
+			panoOffsetOnly,
+			DEFAULT_VIEWPORT_TRANSFORM,
+			tiltedArch.totalArcLengthMm,
+			tiltedArch,
+		);
+		assert.ok(hitObject && hitObject.id === "r-offset-only");
+		assert.ok(expectedStartX / pxPerMmX >= extMm - 0.1);
 	});
 });
