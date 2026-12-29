@@ -109,17 +109,20 @@ export function useImagingAiAnalysis({
 	const [isAnalyzingAI, setIsAnalyzingAI] = useState(false);
 	const [enhancementOn, setEnhancementOn] = useState(false);
 	const aiAbortRef = useRef<AbortController | null>(null);
+	const authRef = useRef(auth);
+	authRef.current = auth;
+	const selectedStudyId = selectedImagingStudy?.id;
 
 	useEffect(() => {
 		return () => {
 			aiAbortRef.current?.abort();
 		};
-	}, [selectedImagingStudy?.id]);
+	}, [selectedStudyId]);
 
 	const selectedStudyHasFile = imagingStudyHasFile(selectedImagingStudy);
 
 	const handleAnalyzeAI = useCallback(async () => {
-		if (!selectedImagingStudy) return;
+		if (!selectedStudyId) return;
 		if (!selectedStudyHasFile) {
 			showToast(
 				"Разбирать нечего: к этой карточке не загружен файл снимка. Добавьте снимок через импорт снимков.",
@@ -130,11 +133,12 @@ export function useImagingAiAnalysis({
 		aiAbortRef.current?.abort();
 		const controller = new AbortController();
 		aiAbortRef.current = controller;
-		const studyId = selectedImagingStudy.id;
+		const studyId = selectedStudyId;
 		setIsAnalyzingAI(true);
 		try {
-			const headers = auth && typeof auth.denteClinicalMutationHeaders === "function"
-				? auth.denteClinicalMutationHeaders()
+			const currentAuth = authRef.current;
+			const headers = currentAuth && typeof currentAuth.denteClinicalMutationHeaders === "function"
+				? currentAuth.denteClinicalMutationHeaders()
 				: undefined;
 			const analysisResult = await analyzeImagingStudyApi(studyId, {
 				headers,
@@ -165,7 +169,7 @@ export function useImagingAiAnalysis({
 				setIsAnalyzingAI(false);
 			}
 		}
-	}, [selectedImagingStudy, selectedStudyHasFile, auth]);
+	}, [selectedStudyId, selectedStudyHasFile]);
 
 	const analysisForSelected = selectedImagingStudy
 		? analysisByStudy[selectedImagingStudy.id]

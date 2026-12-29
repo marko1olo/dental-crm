@@ -5,7 +5,7 @@
  * Strictly <= 120 lines per Mandate 8b.
  */
 
-import { useState, useEffect } from "react";
+import { useState, useEffect, useRef } from "react";
 import {
 	type InstallmentPlan, type FiscalReceipt54FzResult, type TreatmentPresetType,
 	generateInstallmentReminder,
@@ -18,6 +18,7 @@ import {
 } from "../../../lib/apiResponseHandler.js";
 import { fetchCashBoxesRawRequest } from "../../../services/cashboxApi.js";
 import { denteClinicalReadHeaders } from "../../../lib/denteRequestHeaders.js";
+import { readDenteClinicToken, readDenteStaffToken } from "../../../lib/safeLocalStorage.js";
 import { clientLogger } from "../../../services/logging/clientLogger.js";
 import { showToast } from "../../GlobalToast.js";
 import { useOptionalAppLogicContext } from "../../../contexts/AppLogicContext.js";
@@ -80,11 +81,20 @@ export function usePatientInstallmentsState(props: PatientInstallmentsModalProps
 	const [newMonthsCount, setNewMonthsCount] = useState<number>(10);
 
 	const appLogic = useOptionalAppLogicContext();
+	const authRef = useRef(appLogic?.auth);
+	authRef.current = appLogic?.auth;
+	const onPlanUpdateRef = useRef(onPlanUpdate);
+	onPlanUpdateRef.current = onPlanUpdate;
+	const orgId = appLogic?.dashboard?.clinicSettings?.profile?.organizationId ?? "";
+	const staffToken = readDenteStaffToken();
+	const clinicToken = readDenteClinicToken();
+	const hasInitialPlan = Boolean(initialPlan);
 	const installmentsApi = usePatientInstallmentsApi({
 		patientId,
-		getMutationHeaders: () => appLogic?.auth?.denteClinicalMutationHeaders?.() ?? {},
-		getReadHeaders: () => appLogic?.auth?.denteClinicalReadHeaders?.() ?? {},
+		getMutationHeaders: () => authRef.current?.denteClinicalMutationHeaders?.() ?? {},
+		getReadHeaders: () => authRef.current?.denteClinicalReadHeaders?.() ?? {},
 	});
+	const { fetchActiveContract } = installmentsApi;
 
 	useEffect(() => {
 		setActiveSubView("schedule");
@@ -95,39 +105,42 @@ export function usePatientInstallmentsState(props: PatientInstallmentsModalProps
 	}, [isOpen, patientId, initialPlan]);
 
 	useEffect(() => {
-		if (!isOpen || !patientId || !isUuid(patientId) || initialPlan) {
+		if (!isOpen || !patientId || !isUuid(patientId) || hasInitialPlan) {
 			return undefined;
 		}
-		let cancelled = false;
+		const controller = new AbortController();
 		setIsContractLoading(true);
-		installmentsApi
-			.fetchActiveContract()
+		fetchActiveContract(controller.signal)
 			.then((serverPlan) => {
-				if (!cancelled) {
+				if (!controller.signal.aborted) {
 					setPlan(serverPlan ?? null);
 					if (serverPlan) {
-						onPlanUpdate?.(serverPlan);
+						onPlanUpdateRef.current?.(serverPlan);
 					}
 				}
 			})
 			.finally(() => {
-				if (!cancelled) {
+				if (!controller.signal.aborted) {
 					setIsContractLoading(false);
 				}
 			});
 		return () => {
-			cancelled = true;
+			controller.abort();
 		};
-	}, [isOpen, patientId, initialPlan, installmentsApi, onPlanUpdate]);
+	}, [isOpen, patientId, hasInitialPlan, fetchActiveContract, orgId, staffToken, clinicToken]);
 
 	useEffect(() => {
 		if (!isOpen) return undefined;
-		let cancelled = false;
+		const controller = new AbortController();
 		const headers =
-			appLogic?.auth?.denteClinicalReadHeaders?.() ?? denteClinicalReadHeaders();
+			authRef.current?.denteClinicalReadHeaders?.() ?? denteClinicalReadHeaders();
 		const loadCashBoxes = async () => {
 			try {
-				const res = await fetchCashBoxesRawRequest({ headers });
+				const res = await fetchCashBoxesRawRequest({
+					headers,
+					signal: controller.signal,
+				});
+				if (controller.signal.aborted) return;
 				if (!res.ok) {
 					const errMsg = await readApiErrorMessage(
 						res,
@@ -138,14 +151,14 @@ export function usePatientInstallmentsState(props: PatientInstallmentsModalProps
 						{ status: res.status, message: errMsg },
 						{ module: "Billing" },
 					);
-					if (!cancelled) {
+					if (!controller.signal.aborted) {
 						showToast(errMsg, "error");
 					}
 					return;
 				}
 				const json: unknown = await res.json();
 				const raw = isPlainRecord(json) && json.data !== undefined ? json.data : json;
-				if (!cancelled && Array.isArray(raw)) {
+				if (!controller.signal.aborted && Array.isArray(raw)) {
 					setCashBoxes(
 						raw
 							.filter(isPlainRecord)
@@ -159,21 +172,27 @@ export function usePatientInstallmentsState(props: PatientInstallmentsModalProps
 					);
 				}
 			} catch (err: unknown) {
+				if (
+					controller.signal.aborted ||
+					(typeof err === "object" && err !== null && "name" in err && err.name === "AbortError")
+				) {
+					return;
+				}
 				clientLogger.warn(
 					"[usePatientInstallmentsState] Сетевая ошибка загрузки касс",
 					err,
 					{ module: "Billing" },
 				);
-				if (!cancelled) {
+				if (!controller.signal.aborted) {
 					showToast("Нет связи с сервером — не удалось загрузить кассы. Проверьте интернет и откройте окно снова.", "error");
 				}
 			}
 		};
 		void loadCashBoxes();
 		return () => {
-			cancelled = true;
+			controller.abort();
 		};
-	}, [isOpen, appLogic?.auth]);
+	}, [isOpen, orgId, staffToken, clinicToken]);
 
 	const handleInitiateQuickPay = (itemId?: string) => {
 		if (!plan) {

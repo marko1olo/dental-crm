@@ -68,6 +68,50 @@ async function loadCatalogServicePricesByCode(
 	return priceMap;
 }
 
+export const SCENARIO_NORM_ALIASES: Readonly<Record<string, string>> = {
+	"scen-extraction": "surgery_extraction_simple",
+	"scen-resection": "surgery_periostotomy",
+	"scen-sinus-gbr": "surgery_sinus_lift_gbr",
+	"scen-implant": "surgery_implant_standard",
+};
+
+export interface SurgicalToothOutcome {
+	readonly effectiveNormId: string;
+	readonly norm: (typeof CANONICAL_SURGICAL_OPERATION_NORMS)[number] | undefined;
+	readonly isImplant: boolean;
+	readonly isExtraction: boolean;
+	readonly newState: "Implant" | "Extracted" | "Treated";
+	readonly newSurfaces: readonly ("implant_site" | "extracted_socket" | "cured_apical")[];
+}
+
+export function resolveSurgicalNorm(normId: string): {
+	effectiveNormId: string;
+	norm: (typeof CANONICAL_SURGICAL_OPERATION_NORMS)[number] | undefined;
+} {
+	const aliasTarget = Object.hasOwn(SCENARIO_NORM_ALIASES, normId)
+		? SCENARIO_NORM_ALIASES[normId]
+		: undefined;
+	const effectiveNormId = aliasTarget ?? normId;
+	const norm = CANONICAL_SURGICAL_OPERATION_NORMS.find(
+		(n) => n.id === effectiveNormId || n.id === normId,
+	);
+	return { effectiveNormId, norm };
+}
+
+export function resolveSurgicalToothOutcome(normId: string): SurgicalToothOutcome {
+	const { effectiveNormId, norm } = resolveSurgicalNorm(normId);
+	const normalizedId = effectiveNormId.toLowerCase();
+	const isImplant = normalizedId.includes("implant") || norm?.category === "implant";
+	const isExtraction = normalizedId.includes("extract") || norm?.category === "extraction";
+	const newState = isImplant ? "Implant" : isExtraction ? "Extracted" : "Treated";
+	const newSurfaces = isImplant
+		? (["implant_site"] as const)
+		: isExtraction
+			? (["extracted_socket"] as const)
+			: (["cured_apical"] as const);
+	return { effectiveNormId, norm, isImplant, isExtraction, newState, newSurfaces };
+}
+
 export async function registerSurgeryRoutes(app: FastifyInstance): Promise<void> {
 	// 0-caller static GET /api/surgery/protocols/templates removed (norms live in @dental/shared)
 
@@ -90,19 +134,8 @@ export async function registerSurgeryRoutes(app: FastifyInstance): Promise<void>
 		execute: async ({ tx, principal, organizationId: orgId, body: input, request, reply }) => {
 			const targetPatientId = input.patientId;
 
-			const SCENARIO_NORM_ALIASES: Record<string, string> = {
-				"scen-extraction": "surgery_extraction_simple",
-				"scen-resection": "surgery_periostotomy",
-				"scen-sinus-gbr": "surgery_sinus_lift_gbr",
-				"scen-implant": "surgery_implant_standard",
-			};
-			const effectiveNormId = SCENARIO_NORM_ALIASES[input.normId] || input.normId;
-			const norm = CANONICAL_SURGICAL_OPERATION_NORMS.find(
-				(n) => n.id === effectiveNormId || n.id === input.normId,
-			);
-
-			const isImplant =
-				effectiveNormId.toLowerCase().includes("implant") || norm?.category === "implant";
+			const { effectiveNormId, norm, isImplant, newState, newSurfaces } =
+				resolveSurgicalToothOutcome(input.normId);
 
 			// [SEV-1] Анатомический гейт: блокировка имплантации в молочные зубы (FDI 51–85)
 			const targetTeeth: number[] = [];
@@ -294,15 +327,6 @@ export async function registerSurgeryRoutes(app: FastifyInstance): Promise<void>
 			}
 
 			// Если указаны номера зубов, пакетно фиксируем вмешательство в tooth_states и tooth_state_history
-			const isExtraction =
-				effectiveNormId.toLowerCase().includes("extract") || norm?.category === "extraction";
-			const newState = isImplant ? "Implant" : isExtraction ? "Extracted" : "Treated";
-			const newSurfaces = isImplant
-				? ["implant_site"]
-				: isExtraction
-					? ["extracted_socket"]
-					: ["cured_apical"];
-
 			if (targetTeeth.length > 0) {
 				const sortedTeeth = [...new Set(targetTeeth)].sort((a, b) => a - b);
 				const existingTeethRows = await tx

@@ -3,8 +3,9 @@ import {
 	resolveValidIanaTimeZone,
 	shiftCalendarDay,
 } from "@dental/shared";
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { useOptionalAppLogicContext } from "../../../contexts/AppLogicContext";
+import { readDenteClinicToken, readDenteStaffToken } from "../../../lib/safeLocalStorage";
 import { fromDateTimeLocalValue } from "../../../utils/dateTimeUtils";
 import { showToast } from "../../GlobalToast";
 import {
@@ -25,7 +26,12 @@ function defaultPasteLocalValue(clinicTimezone: string): string {
 
 export function useScheduleClipboard(onPasted?: (dashboard: unknown) => void) {
 	const appLogic = useOptionalAppLogicContext();
-	const auth = appLogic?.auth;
+	const authRef = useRef(appLogic?.auth);
+	authRef.current = appLogic?.auth;
+	const orgId = appLogic?.dashboard?.clinicSettings?.profile?.organizationId ?? "";
+	const staffToken = readDenteStaffToken();
+	const clinicToken = readDenteClinicToken();
+	const loadAbortRef = useRef<AbortController | null>(null);
 	const clinicTimezone = resolveValidIanaTimeZone(
 		appLogic?.dashboard?.clinicSettings?.profile?.timezone,
 		"Europe/Moscow",
@@ -40,12 +46,18 @@ export function useScheduleClipboard(onPasted?: (dashboard: unknown) => void) {
 	const [busyId, setBusyId] = useState<string | null>(null);
 
 	const load = useCallback(async () => {
+		loadAbortRef.current?.abort();
+		const controller = new AbortController();
+		loadAbortRef.current = controller;
 		setError(null);
 		setLoading(true);
 		try {
+			const currentAuth = authRef.current;
 			const res = await fetchClipboardItems(
-				auth ? auth.denteClinicalReadHeaders() : {},
+				currentAuth ? currentAuth.denteClinicalReadHeaders() : {},
+				controller.signal,
 			);
+			if (res.aborted || controller.signal.aborted) return;
 			if (res.error) {
 				setItems([]);
 				setError(res.error);
@@ -53,12 +65,18 @@ export function useScheduleClipboard(onPasted?: (dashboard: unknown) => void) {
 				setItems(res.items);
 			}
 		} finally {
-			setLoading(false);
+			if (loadAbortRef.current === controller) {
+				loadAbortRef.current = null;
+				setLoading(false);
+			}
 		}
-	}, [auth]);
+	}, [orgId, staffToken, clinicToken]);
 
 	useEffect(() => {
 		void load();
+		return () => {
+			loadAbortRef.current?.abort();
+		};
 	}, [load]);
 
 	const clearItem = async (item: ClipboardItem) => {

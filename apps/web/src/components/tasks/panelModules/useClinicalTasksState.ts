@@ -1,4 +1,4 @@
-import { useCallback, useState } from "react";
+import { useCallback, useRef, useState } from "react";
 import { generateUuidV7 } from "@dental/shared";
 import { showToast } from "../../GlobalToast";
 import { useOptionalAppLogicContext } from "../../../contexts/AppLogicContext";
@@ -23,6 +23,8 @@ export interface UseClinicalTasksStateParams {
 export function useClinicalTasksState({ patientId, assignedDoctorId = null, treatmentPlanId = null }: UseClinicalTasksStateParams) {
 	const appLogic = useOptionalAppLogicContext();
 	const auth = appLogic?.auth;
+	const authRef = useRef(auth);
+	authRef.current = auth;
 	const orgId = appLogic?.dashboard?.clinicSettings?.profile?.organizationId || auth?.activeWorkspaceProfile?.id || "";
 	const authUserId = auth?.activeWorkspaceProfile?.id || appLogic?.activeDoctor?.id;
 	const { tasks, setTasks, customTaskTypes, error, loading, load } = useClinicalTasksFetch(patientId);
@@ -64,8 +66,9 @@ export function useClinicalTasksState({ patientId, assignedDoctorId = null, trea
 		if (effective) {
 			try {
 				const idempotencyKey = generateUuidV7();
-				const headers = auth
-					? auth.denteClinicalMutationHeaders({
+				const currentAuth = authRef.current;
+				const headers = currentAuth
+					? currentAuth.denteClinicalMutationHeaders({
 						"Content-Type": "application/json",
 						"Idempotency-Key": idempotencyKey,
 					})
@@ -87,7 +90,7 @@ export function useClinicalTasksState({ patientId, assignedDoctorId = null, trea
 				showToast("Задача сохранена локально, сервер недоступен", "warning");
 			}
 		}
-	}, [patientId, notes, auth, orgId, authUserId, treatmentPlanId, assignedDoctorId, setTasks]);
+	}, [patientId, notes, orgId, authUserId, treatmentPlanId, assignedDoctorId, setTasks]);
 
 	const handleUpdateTaskStatus = useCallback(async (taskId: string, nextStatus: ClinicalTaskStatus) => {
 		if (completingTaskId === taskId) return;
@@ -121,8 +124,9 @@ export function useClinicalTasksState({ patientId, assignedDoctorId = null, trea
 		setTasks((prev) => (prev ?? []).map((t) => (t.id === taskId ? { ...t, status: "completed" as ClinicalTaskStatus } : t)));
 		try {
 			const idempotencyKey = generateUuidV7();
-			const headers = auth
-				? auth.denteClinicalMutationHeaders({
+			const currentAuth = authRef.current;
+			const headers = currentAuth
+				? currentAuth.denteClinicalMutationHeaders({
 					"Content-Type": "application/json",
 					"Idempotency-Key": idempotencyKey,
 				})
@@ -147,7 +151,7 @@ export function useClinicalTasksState({ patientId, assignedDoctorId = null, trea
 			showToast(actionFailureToast("Не удалось завершить задачу", null), "error");
 			await load();
 		} finally { setCompletingTaskId(null); }
-	}, [completingTaskId, auth, patientId, load, setTasks]);
+	}, [completingTaskId, patientId, load, setTasks]);
 
 	const handleDeleteTask = useCallback(async (taskId: string) => {
 		if (deletingTaskId === taskId) return;
@@ -186,8 +190,9 @@ export function useClinicalTasksState({ patientId, assignedDoctorId = null, trea
 		};
 		try {
 			const idempotencyKey = generateUuidV7();
-			const headers = auth
-				? auth.denteClinicalMutationHeaders({
+			const currentAuth = authRef.current;
+			const headers = currentAuth
+				? currentAuth.denteClinicalMutationHeaders({
 					"Content-Type": "application/json",
 					"Idempotency-Key": idempotencyKey,
 				})
@@ -240,7 +245,7 @@ export function useClinicalTasksState({ patientId, assignedDoctorId = null, trea
 			logger.error("[ClinicalTasks] Create task network error", e);
 			showToast(actionFailureToast("Не удалось создать задачу", null), "error");
 		}
-	}, [patientId, auth, orgId, treatmentPlanId, assignedDoctorId, setTasks]);
+	}, [patientId, orgId, treatmentPlanId, assignedDoctorId, setTasks]);
 
 	const openTasks = (tasks ?? []).filter((t) => OPEN_STATUSES.has(t.status));
 	const closedTasks = (tasks ?? []).filter((t) => !OPEN_STATUSES.has(t.status));

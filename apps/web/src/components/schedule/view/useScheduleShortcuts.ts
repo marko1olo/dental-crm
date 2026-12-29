@@ -1,10 +1,11 @@
 import { DEFAULT_CLINIC_TIMEZONE, getClinicWallClockParts, isValidIanaTimeZone } from "@dental/shared/time/clinicTime";
-import { useState, useEffect, useCallback } from "react";
+import { useState, useEffect, useCallback, useRef } from "react";
 import type { Appointment, Dashboard } from "@dental/shared";
 import { motionSafeScrollIntoView } from "../../../motionPreference";
 import { fromDateTimeLocalValue } from "../../../utils/dateTimeUtils";
 import { emitClinicEvent } from "../../../lib/clinicEventBus";
 import { buildScheduleQuickBookingDraftStorageKey } from "../../../lib/orgScope";
+import { readDenteClinicToken, readDenteStaffToken } from "../../../lib/safeLocalStorage";
 import { useRegisterHotkeys } from "../../../lib/hotkeys/HotkeyScopeRegistry";
 import { HttpResponseError, isPlainRecord } from "../../../lib/apiResponseHandler";
 import {
@@ -138,28 +139,44 @@ export function useScheduleShortcuts({
   ]);
 
   const [waitlistCount, setWaitlistCount] = useState(0);
+  const authRef = useRef(auth);
+  authRef.current = auth;
+  const orgId = dashboard?.clinicSettings?.profile?.organizationId ?? "";
+  const staffToken = readDenteStaffToken();
+  const clinicToken = readDenteClinicToken();
 
   useEffect(() => {
     if (waitlistOpen) return;
     let cancelled = false;
+    const controller = new AbortController();
     void (async () => {
       try {
+        const currentAuth = authRef.current;
         const rows = await fetchScheduleWaitlist({
-          headers: auth?.denteClinicalReadHeaders
-            ? auth.denteClinicalReadHeaders()
+          headers: currentAuth?.denteClinicalReadHeaders
+            ? currentAuth.denteClinicalReadHeaders()
             : undefined,
+          signal: controller.signal,
         });
-        if (!cancelled) {
+        if (!cancelled && !controller.signal.aborted) {
           setWaitlistCount(rows.length);
         }
       } catch (err) {
+        if (
+          cancelled ||
+          controller.signal.aborted ||
+          (typeof err === "object" && err !== null && "name" in err && err.name === "AbortError")
+        ) {
+          return;
+        }
         clientLogger.warn("[useScheduleShortcuts] Waitlist count fetch failed", err);
       }
     })();
     return () => {
       cancelled = true;
+      controller.abort();
     };
-  }, [waitlistOpen, auth]);
+  }, [waitlistOpen, orgId, staffToken, clinicToken]);
 
   useRegisterHotkeys([
     {

@@ -7,14 +7,22 @@
 
 import { useCallback, useEffect, useRef, useState } from "react";
 import { ffd12AgentSignSchema, type Ffd12AgentSign } from "@dental/shared";
+import { useOptionalAppLogicContext } from "../../../../contexts/AppLogicContext";
 import { useOptionalAuthContext } from "../../../../contexts/AuthContext";
+import { readDenteClinicToken, readDenteStaffToken } from "../../../../lib/safeLocalStorage";
 import { clientLogger } from "../../../../services/logging/clientLogger";
 import { showToast } from "../../../GlobalToast";
 import { type CanonicalTaxationSystem, type FiscalSaveStatus, normalizeTaxationId } from "./TaxationCardTypes";
 import { createFiscalAuthHeaders, fetchClinicFiscal, putClinicFiscal } from "./fiscalApiService";
 
 export function useClinicFiscalSettings() {
+	const appLogic = useOptionalAppLogicContext();
 	const auth = useOptionalAuthContext();
+	const authRef = useRef(auth);
+	authRef.current = auth;
+	const orgId = appLogic?.dashboard?.clinicSettings?.profile?.organizationId ?? "";
+	const staffToken = readDenteStaffToken();
+	const clinicToken = readDenteClinicToken();
 	const [activeTaxation, setActiveTaxation] = useState<CanonicalTaxationSystem>("usn_income");
 	const [ofdProvider, setOfdProvider] = useState<string>("");
 	const [ffdVersion, setFfdVersion] = useState<"1.2" | "1.05">("1.2");
@@ -32,22 +40,27 @@ export function useClinicFiscalSettings() {
 	const [isSaving, setIsSaving] = useState<boolean>(false);
 	const [saveStatus, setSaveStatus] = useState<FiscalSaveStatus>("saved");
 
-	const buildHeaders = useCallback((extra = {}) => createFiscalAuthHeaders(auth, extra), [auth]);
+	const buildHeaders = useCallback((extra = {}) => createFiscalAuthHeaders(authRef.current, extra), []);
 
 	const cancelledRef = useRef(false);
+	const fiscalAbortRef = useRef<AbortController | null>(null);
 	useEffect(() => {
 		cancelledRef.current = false;
 		return () => {
 			cancelledRef.current = true;
+			fiscalAbortRef.current?.abort();
 		};
 	}, []);
 
 	const reloadFiscal = useCallback(async () => {
+		fiscalAbortRef.current?.abort();
+		const controller = new AbortController();
+		fiscalAbortRef.current = controller;
 		setIsLoading(true);
 		setLoadError(null);
 		try {
-			const data = await fetchClinicFiscal(buildHeaders());
-			if (cancelledRef.current) return;
+			const data = await fetchClinicFiscal(buildHeaders(), controller.signal);
+			if (cancelledRef.current || controller.signal.aborted) return;
 			setActiveTaxation(data.taxationSystem);
 			setOfdProvider(data.ofdProvider ?? "");
 			if (data.ffdVersion === "1.05" || data.ffdVersion === "1.2") setFfdVersion(data.ffdVersion);
@@ -69,7 +82,13 @@ export function useClinicFiscalSettings() {
 			}
 			setSaveStatus("saved");
 		} catch (err: unknown) {
-			if (cancelledRef.current) return;
+			if (
+				cancelledRef.current ||
+				controller.signal.aborted ||
+				(typeof err === "object" && err !== null && "name" in err && err.name === "AbortError")
+			) {
+				return;
+			}
 			clientLogger.warn("[useClinicFiscalSettings] Failed to load clinic fiscal settings", err);
 			setSaveStatus("error");
 			setLoadError(
@@ -78,14 +97,20 @@ export function useClinicFiscalSettings() {
 					: "Не удалось загрузить настройки кассы и СНО. Повторите попытку.",
 			);
 		} finally {
-			if (!cancelledRef.current) {
+			if (!cancelledRef.current && fiscalAbortRef.current === controller) {
 				setIsLoading(false);
 			}
+			if (fiscalAbortRef.current === controller) {
+				fiscalAbortRef.current = null;
+			}
 		}
-	}, [buildHeaders]);
+	}, [buildHeaders, orgId, staffToken, clinicToken]);
 
 	useEffect(() => {
 		void reloadFiscal();
+		return () => {
+			fiscalAbortRef.current?.abort();
+		};
 	}, [reloadFiscal]);
 
 	const saveTaxation = async () => {

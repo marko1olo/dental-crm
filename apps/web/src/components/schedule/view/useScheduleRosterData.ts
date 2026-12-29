@@ -1,8 +1,10 @@
-import { useState, useEffect, useCallback, useMemo } from "react";
+import { useState, useEffect, useCallback, useMemo, useRef } from "react";
 import type { Appointment, Dashboard } from "@dental/shared";
 import { fetchScheduleShifts, saveScheduleShifts } from "../../../services/scheduleApi";
 import { buildOrgScopedStorageKey } from "../../../lib/orgScope";
 import {
+  readDenteClinicToken,
+  readDenteStaffToken,
   safeLocalStorageGetItem,
   safeLocalStorageSetItem,
   safeLocalStorageRemoveItem,
@@ -65,17 +67,26 @@ export function useScheduleRosterData({
     },
   );
 
+  const authRef = useRef(auth);
+  authRef.current = auth;
+  const orgId = dashboard?.clinicSettings?.profile?.organizationId ?? "";
+  const staffToken = readDenteStaffToken();
+  const clinicToken = readDenteClinicToken();
+
   useEffect(() => {
     let isMounted = true;
+    const controller = new AbortController();
     async function hydratePersistedShifts() {
       try {
         if (typeof fetch === "undefined") return;
+        const currentAuth = authRef.current;
         const rawShifts = await fetchScheduleShifts({
-          headers: auth?.denteClinicalMutationHeaders
-            ? auth.denteClinicalMutationHeaders()
+          headers: currentAuth?.denteClinicalMutationHeaders
+            ? currentAuth.denteClinicalMutationHeaders()
             : undefined,
+          signal: controller.signal,
         });
-        if (isMounted) {
+        if (isMounted && !controller.signal.aborted) {
           const shifts = rawShifts.filter(isDoctorShift);
           if (shifts.length > 0) {
             try {
@@ -103,17 +114,24 @@ export function useScheduleRosterData({
           }
         }
       } catch (fetchErr: unknown) {
+        if (
+          controller.signal.aborted ||
+          (typeof fetchErr === "object" && fetchErr !== null && "name" in fetchErr && fetchErr.name === "AbortError")
+        ) {
+          return;
+        }
         logger.warn(
           "[ScheduleView] hydratePersistedShifts fetch error:",
           fetchErr,
         );
       }
     }
-    hydratePersistedShifts();
+    void hydratePersistedShifts();
     return () => {
       isMounted = false;
+      controller.abort();
     };
-  }, [auth]);
+  }, [orgId, staffToken, clinicToken]);
 
   const handleSaveDoctorShifts = useCallback(async (shifts: DoctorShift[]) => {
     setSavedDoctorShifts(shifts);
@@ -142,11 +160,12 @@ export function useScheduleRosterData({
     }
     try {
       if (typeof fetch !== "undefined") {
+        const currentAuth = authRef.current;
         await saveScheduleShifts(
           { shifts },
           {
-            headers: auth?.denteClinicalMutationHeaders
-              ? auth.denteClinicalMutationHeaders()
+            headers: currentAuth?.denteClinicalMutationHeaders
+              ? currentAuth.denteClinicalMutationHeaders()
               : undefined,
           },
         );
@@ -158,7 +177,7 @@ export function useScheduleRosterData({
         "error",
       );
     }
-  }, [auth]);
+  }, []);
 
   const rosterStaffList: RosterStaffMember[] = useMemo(() => {
     const rawStaff = (dashboard?.clinicSettings?.staff ?? []).filter(

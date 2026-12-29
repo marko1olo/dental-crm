@@ -9,6 +9,7 @@ import {
 import { fetchPatientArchiveReasonsApi, type PatientArchiveReason } from "../../../services/emrApi";
 import { applyPatientArchiveOrBlacklistApi, unarchivePatientApi } from "../../../services/patientsApi";
 import { actionFailureToast, resolvePanelPhase, unconfirmedActionToast } from "../../../lib/panelStateText";
+import { readDenteClinicToken, readDenteStaffToken } from "../../../lib/safeLocalStorage";
 import { logger } from "../../../utils/logger";
 import { showToast } from "../../GlobalToast";
 import type { ArchiveReasonItem } from "./archiveTypes";
@@ -16,6 +17,11 @@ import type { ArchiveReasonItem } from "./archiveTypes";
 export function usePatientArchiveAndBlacklistLogic(patientId: string) {
 	const appLogic = useOptionalAppLogicContext();
 	const auth = appLogic?.auth;
+	const authRef = useRef(auth);
+	authRef.current = auth;
+	const orgId = appLogic?.dashboard?.clinicSettings?.profile?.organizationId ?? "";
+	const staffToken = readDenteStaffToken();
+	const clinicToken = readDenteClinicToken();
 	const dashboard = appLogic?.dashboard;
 	const [confirmModalOpen, setConfirmModalOpen] = useState(false);
 	const [isApplying, setIsApplying] = useState(false);
@@ -34,7 +40,7 @@ export function usePatientArchiveAndBlacklistLogic(patientId: string) {
 	const { data: reasons, isLoading: loading, error: loadFailure, failureStatus, reload } = usePatientResource<ArchiveReasonItem[]>(
 		patientId,
 		(id) => `/api/patients/${id}/archive-status`,
-		() => (auth ? auth.denteClinicalReadHeaders() : {}),
+		() => (authRef.current ? authRef.current.denteClinicalReadHeaders() : {}),
 		[],
 	);
 
@@ -42,21 +48,30 @@ export function usePatientArchiveAndBlacklistLogic(patientId: string) {
 		setArchiveReasonsLoading(true);
 		setArchiveReasonsError(null);
 		try {
+			const currentAuth = authRef.current;
 			const list = await fetchPatientArchiveReasonsApi({
-				...(auth ? { headers: auth.denteClinicalReadHeaders() } : {}),
+				...(currentAuth ? { headers: currentAuth.denteClinicalReadHeaders() } : {}),
 				...(signal ? { signal } : {}),
 			});
+			if (signal?.aborted) return;
 			setArchiveCatalogReasons(list.filter((item) => item.isActive));
 		} catch (err: unknown) {
-			if (err instanceof DOMException && err.name === "AbortError") return;
+			if (
+				signal?.aborted ||
+				(typeof err === "object" && err !== null && "name" in err && err.name === "AbortError")
+			) {
+				return;
+			}
 			logger.warn("[PatientArchiveAndBlacklistWidget] Failed to load archive reasons catalog", err);
 			setArchiveReasonsError(
 				err instanceof Error ? err.message : "Не удалось загрузить справочник причин архивации.",
 			);
 		} finally {
-			setArchiveReasonsLoading(false);
+			if (!signal?.aborted) {
+				setArchiveReasonsLoading(false);
+			}
 		}
-	}, [auth]);
+	}, [orgId, staffToken, clinicToken]);
 
 	useEffect(() => {
 		if (!confirmModalOpen) return;

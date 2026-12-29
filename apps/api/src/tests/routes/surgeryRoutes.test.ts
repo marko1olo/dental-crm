@@ -9,6 +9,10 @@ import {
 	fastImplantPassportDataSchema,
 } from "@dental/shared";
 import { fixtureUuid } from "../support/fixtureOrganizations.js";
+import {
+	SCENARIO_NORM_ALIASES,
+	resolveSurgicalToothOutcome,
+} from "../../routes/surgery/index.js";
 
 describe("Outpatient Surgery & Implantology Engine (Mandates 8e, 8i, 8s, 8n)", () => {
 	it("1. Mandate 8i: 100% free of inpatient/hospital bloat, transfusions, and narcotics PKU", () => {
@@ -165,95 +169,53 @@ describe("Outpatient Surgery & Implantology Engine (Mandates 8e, 8i, 8s, 8n)", (
 		assert.equal(parsed.success, false, "Must reject non-UUID patient ID");
 	});
 
-	it("8. DEF-SURG-03: Tooth state preserves teeth as 'Treated' for resection and periostotomy, 'Extracted' for extractions", () => {
-		const SCENARIO_NORM_ALIASES: Record<string, string> = {
-			"scen-extraction": "surgery_extraction_simple",
-			"scen-resection": "surgery_periostotomy",
-			"scen-sinus-gbr": "surgery_sinus_lift_gbr",
-			"scen-implant": "surgery_implant_standard",
-		};
-
-		// 1. Resection / Periostotomy: MUST NOT BE "Extracted" -> MUST BE "Treated"
-		for (const normId of ["scen-resection", "surgery_periostotomy", "surgery_apicoectomy"]) {
-			const effectiveNormId = SCENARIO_NORM_ALIASES[normId] || normId;
-			const norm = CANONICAL_SURGICAL_OPERATION_NORMS.find(
-				(n) => n.id === effectiveNormId || n.id === normId,
-			);
-			const isImplant =
-				effectiveNormId.toLowerCase().includes("implant") || norm?.category === "implant";
-			const isExtraction =
-				effectiveNormId.toLowerCase().includes("extract") || norm?.category === "extraction";
-			const newState = isImplant ? "Implant" : isExtraction ? "Extracted" : "Treated";
-			const newSurfaces = isImplant
-				? ["implant_site"]
-				: isExtraction
-					? ["extracted_socket"]
-					: ["cured_apical"];
-
-			assert.equal(newState, "Treated", `Tooth for ${normId} must remain Treated, not Extracted`);
-			assert.deepEqual(newSurfaces, ["cured_apical"]);
+	it("8. DEF-SURG-03: Tooth state preserves teeth as 'Treated' for resection/periostotomy/unknown norms, 'Extracted' for extractions, 'Implant' for implants", () => {
+		// 1. Resection / Periostotomy / Sinus-GBR: MUST NOT BE "Extracted" -> MUST BE "Treated"
+		for (const normId of ["scen-resection", "surgery_periostotomy", "surgery_apicoectomy", "scen-sinus-gbr"]) {
+			const outcome = resolveSurgicalToothOutcome(normId);
+			assert.equal(outcome.newState, "Treated", `Tooth for ${normId} must remain Treated, not Extracted`);
+			assert.deepEqual(outcome.newSurfaces, ["cured_apical"]);
+			assert.equal(outcome.isExtraction, false);
+			assert.equal(outcome.isImplant, false);
 		}
 
 		// 2. Extraction: MUST BE "Extracted"
 		for (const normId of ["scen-extraction", "surgery_extraction_simple", "surgery_extraction_atypical"]) {
-			const effectiveNormId = SCENARIO_NORM_ALIASES[normId] || normId;
-			const norm = CANONICAL_SURGICAL_OPERATION_NORMS.find(
-				(n) => n.id === effectiveNormId || n.id === normId,
-			);
-			const isImplant =
-				effectiveNormId.toLowerCase().includes("implant") || norm?.category === "implant";
-			const isExtraction =
-				effectiveNormId.toLowerCase().includes("extract") || norm?.category === "extraction";
-			const newState = isImplant ? "Implant" : isExtraction ? "Extracted" : "Treated";
-			const newSurfaces = isImplant
-				? ["implant_site"]
-				: isExtraction
-					? ["extracted_socket"]
-					: ["cured_apical"];
-
-			assert.equal(newState, "Extracted", `Tooth for ${normId} must be Extracted`);
-			assert.deepEqual(newSurfaces, ["extracted_socket"]);
+			const outcome = resolveSurgicalToothOutcome(normId);
+			assert.equal(outcome.newState, "Extracted", `Tooth for ${normId} must be Extracted`);
+			assert.deepEqual(outcome.newSurfaces, ["extracted_socket"]);
+			assert.equal(outcome.isExtraction, true);
 		}
 
 		// 3. Implant: MUST BE "Implant"
 		for (const normId of ["scen-implant", "surgery_implant_standard"]) {
-			const effectiveNormId = SCENARIO_NORM_ALIASES[normId] || normId;
-			const norm = CANONICAL_SURGICAL_OPERATION_NORMS.find(
-				(n) => n.id === effectiveNormId || n.id === normId,
-			);
-			const isImplant =
-				effectiveNormId.toLowerCase().includes("implant") || norm?.category === "implant";
-			const isExtraction =
-				effectiveNormId.toLowerCase().includes("extract") || norm?.category === "extraction";
-			const newState = isImplant ? "Implant" : isExtraction ? "Extracted" : "Treated";
-			const newSurfaces = isImplant
-				? ["implant_site"]
-				: isExtraction
-					? ["extracted_socket"]
-					: ["cured_apical"];
+			const outcome = resolveSurgicalToothOutcome(normId);
+			assert.equal(outcome.newState, "Implant", `Tooth for ${normId} must be Implant`);
+			assert.deepEqual(outcome.newSurfaces, ["implant_site"]);
+			assert.equal(outcome.isImplant, true);
+		}
 
-			assert.equal(newState, "Implant", `Tooth for ${normId} must be Implant`);
-			assert.deepEqual(newSurfaces, ["implant_site"]);
+		// 4. Negative cases: unknown normId and prototype-property keys must NOT turn tooth into Extracted
+		for (const unknownNormId of ["surgery_unknown_custom", "toString", "__proto__", "constructor"]) {
+			const outcome = resolveSurgicalToothOutcome(unknownNormId);
+			assert.equal(outcome.effectiveNormId, unknownNormId);
+			assert.equal(outcome.norm, undefined);
+			assert.equal(outcome.newState, "Treated", `Unknown norm ${unknownNormId} must not mark tooth Extracted`);
+			assert.deepEqual(outcome.newSurfaces, ["cured_apical"]);
 		}
 	});
 
-	it("9. DEF-SURG-04: Resolves scenario aliases to canonical norms and titles", () => {
-		const SCENARIO_NORM_ALIASES: Record<string, string> = {
-			"scen-extraction": "surgery_extraction_simple",
-			"scen-resection": "surgery_periostotomy",
-			"scen-sinus-gbr": "surgery_sinus_lift_gbr",
-			"scen-implant": "surgery_implant_standard",
-		};
-
+	it("9. DEF-SURG-04: Resolves scenario aliases from surgery route SSOT to canonical norms and titles", () => {
 		assert.equal(SCENARIO_NORM_ALIASES["scen-extraction"], "surgery_extraction_simple");
 		assert.equal(SCENARIO_NORM_ALIASES["scen-resection"], "surgery_periostotomy");
 		assert.equal(SCENARIO_NORM_ALIASES["scen-sinus-gbr"], "surgery_sinus_lift_gbr");
 		assert.equal(SCENARIO_NORM_ALIASES["scen-implant"], "surgery_implant_standard");
 
 		for (const [alias, canonicalId] of Object.entries(SCENARIO_NORM_ALIASES)) {
-			const norm = CANONICAL_SURGICAL_OPERATION_NORMS.find((n) => n.id === canonicalId);
-			assert.ok(norm, `Canonical norm ${canonicalId} for alias ${alias} must exist in registry`);
-			assert.ok(norm.title.length > 0);
+			const outcome = resolveSurgicalToothOutcome(alias);
+			assert.equal(outcome.effectiveNormId, canonicalId);
+			assert.ok(outcome.norm, `Canonical norm ${canonicalId} for alias ${alias} must exist in registry`);
+			assert.ok(outcome.norm.title.length > 0);
 		}
 	});
 

@@ -228,13 +228,16 @@ export function usePatientInstallmentsApi(options: {
 }) {
 	const { patientId, getMutationHeaders, getReadHeaders } = options;
 	const [isLoading, setIsLoading] = useState(false);
+	const activeFetchIdRef = useRef(0);
 	const getReadHeadersRef = useRef(getReadHeaders);
 	const getMutationHeadersRef = useRef(getMutationHeaders);
 	getReadHeadersRef.current = getReadHeaders;
 	getMutationHeadersRef.current = getMutationHeaders;
 
-	const fetchActiveContract = useCallback(async (): Promise<InstallmentPlan | null> => {
-		if (!patientId || !isUuid(patientId)) return null;
+	const fetchActiveContract = useCallback(async (signal?: AbortSignal): Promise<InstallmentPlan | null> => {
+		if (!patientId || !isUuid(patientId) || signal?.aborted) return null;
+		const fetchId = activeFetchIdRef.current + 1;
+		activeFetchIdRef.current = fetchId;
 		setIsLoading(true);
 		try {
 			const headers = getReadHeadersRef.current
@@ -242,7 +245,9 @@ export function usePatientInstallmentsApi(options: {
 				: denteClinicalReadHeaders();
 			const res = await fetch(`/api/installments?patientId=${patientId}`, {
 				headers,
+				...(signal ? { signal } : {}),
 			});
+			if (signal?.aborted) return null;
 			if (!res.ok) {
 				const errMsg = await readApiErrorMessage(res, "Ошибка загрузки договоров рассрочки");
 				clientLogger.warn("[usePatientInstallmentsApi] Ошибка загрузки договоров рассрочки", { status: res.status, message: errMsg }, { module: "Billing" });
@@ -254,14 +259,16 @@ export function usePatientInstallmentsApi(options: {
 				isContractSummaryList,
 				"Некорректный ответ сервера при загрузке договоров рассрочки",
 			);
-			if (contractList.length === 0) return null;
+			if (signal?.aborted || contractList.length === 0) return null;
 
 			// Grab the latest contract and fetch detailed tranches
 			const latest = contractList[0];
 			if (!latest?.contract?.id) return null;
 			const detailRes = await fetch(`/api/installments/${latest.contract.id}`, {
 				headers,
+				...(signal ? { signal } : {}),
 			});
+			if (signal?.aborted) return null;
 			if (!detailRes.ok) {
 				const errMsg = await readApiErrorMessage(detailRes, "Ошибка загрузки деталей договора рассрочки");
 				clientLogger.warn("[usePatientInstallmentsApi] Ошибка загрузки деталей договора рассрочки", { status: detailRes.status, message: errMsg }, { module: "Billing" });
@@ -273,17 +280,23 @@ export function usePatientInstallmentsApi(options: {
 				isContractDetailPayload,
 				"Некорректный формат деталей договора рассрочки",
 			);
+			if (signal?.aborted) return null;
 			const normalizedDetail = parseContractDetailPayload(detailPayload);
 			if (!normalizedDetail) return null;
 
 			return mapServerContractToInstallmentPlan(normalizedDetail);
 		} catch (err: unknown) {
+			if (signal?.aborted || (err instanceof Error && err.name === "AbortError")) {
+				return null;
+			}
 			clientLogger.warn("[usePatientInstallmentsApi] Не удалось загрузить активный договор рассрочки", err, {
 				module: "Billing",
 			});
 			return null;
 		} finally {
-			setIsLoading(false);
+			if (activeFetchIdRef.current === fetchId) {
+				setIsLoading(false);
+			}
 		}
 	}, [patientId]);
 

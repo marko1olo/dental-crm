@@ -3,7 +3,7 @@
  * (Мандат 8b: Sweet Spot ~150-200 строк, строгая типизация, 0% рекурсивных ре-рендеров).
  */
 
-import { useState, useEffect, useCallback, useMemo } from "react";
+import { useState, useEffect, useCallback, useMemo, useRef } from "react";
 import type { Dashboard } from "@dental/shared";
 import type { AppLogicContextType } from "../../../contexts/AppLogicContext";
 import {
@@ -13,6 +13,7 @@ import {
 } from "../../../services/scheduleApi";
 import type { TargetSlotInfo, WaitlistCandidateItem, WaitlistUrgency } from "./waitlistTypes";
 import { filterWaitlistCandidates, generateWaitlistOfferMessage } from "./waitlistTypes";
+import { readDenteClinicToken, readDenteStaffToken } from "../../../lib/safeLocalStorage";
 import { isPlainRecord, readOptionalStringProp } from "../../../utils/typeGuards";
 import { showToast } from "../../GlobalToast";
 import { copyToClinicClipboard } from "../../ui/CopyableValue";
@@ -32,6 +33,13 @@ function readWaitlistClinicName(dashboard: UseWaitlistOptions["dashboard"]): str
   return readOptionalStringProp(profile, "clinicName") ?? null;
 }
 
+function readWaitlistOrgId(dashboard: UseWaitlistOptions["dashboard"]): string {
+  if (!isPlainRecord(dashboard)) return "";
+  const settings = dashboard.clinicSettings;
+  if (!isPlainRecord(settings)) return "";
+  return readOptionalStringProp(settings.profile, "organizationId") ?? "";
+}
+
 export interface UseWaitlistOptions {
   isOpen: boolean;
   targetSlot?: TargetSlotInfo | null | undefined;
@@ -43,6 +51,12 @@ export interface UseWaitlistOptions {
 
 export function useWaitlistState(options: UseWaitlistOptions) {
   const { isOpen, targetSlot, onBookSlot, onClose, dashboard, auth } = options;
+  const authRef = useRef(auth);
+  authRef.current = auth;
+  const orgId = readWaitlistOrgId(dashboard);
+  const staffToken = readDenteStaffToken();
+  const clinicToken = readDenteClinicToken();
+  const waitlistAbortRef = useRef<AbortController | null>(null);
 
   const [items, setItems] = useState<WaitlistCandidateItem[]>([]);
   const [isLoading, setIsLoading] = useState(false);
@@ -79,27 +93,45 @@ export function useWaitlistState(options: UseWaitlistOptions) {
 
   // Загрузка листа ожидания с бэкенда
   const loadWaitlist = useCallback(async () => {
+    waitlistAbortRef.current?.abort();
+    const controller = new AbortController();
+    waitlistAbortRef.current = controller;
     setIsLoading(true);
     setError(null);
     try {
+      const currentAuth = authRef.current;
       const data = await fetchScheduleWaitlist({
-        headers: auth?.denteClinicalReadHeaders
-          ? auth.denteClinicalReadHeaders()
+        headers: currentAuth?.denteClinicalReadHeaders
+          ? currentAuth.denteClinicalReadHeaders()
           : undefined,
+        signal: controller.signal,
       });
+      if (controller.signal.aborted) return;
       setItems(data.filter(isWaitlistCandidateItem));
     } catch (err: unknown) {
+      if (
+        controller.signal.aborted ||
+        (typeof err === "object" && err !== null && "name" in err && err.name === "AbortError")
+      ) {
+        return;
+      }
       const msg = err instanceof Error ? err.message : "Не удалось загрузить лист ожидания";
       setError(msg);
     } finally {
-      setIsLoading(false);
+      if (waitlistAbortRef.current === controller) {
+        waitlistAbortRef.current = null;
+        setIsLoading(false);
+      }
     }
-  }, [auth]);
+  }, [orgId, staffToken, clinicToken]);
 
   useEffect(() => {
     if (isOpen) {
       void loadWaitlist();
     }
+    return () => {
+      waitlistAbortRef.current?.abort();
+    };
   }, [isOpen, loadWaitlist]);
 
   // Фильтрация и умный скоринг кандидатов
@@ -175,9 +207,10 @@ export function useWaitlistState(options: UseWaitlistOptions) {
             },
           ],
         };
+        const currentAuth = authRef.current;
         const createdRaw = await createScheduleWaitlistEntry(payload, {
-          headers: auth?.denteClinicalMutationHeaders
-            ? auth.denteClinicalMutationHeaders()
+          headers: currentAuth?.denteClinicalMutationHeaders
+            ? currentAuth.denteClinicalMutationHeaders()
             : undefined,
         });
         if (isWaitlistCandidateItem(createdRaw)) {
@@ -207,7 +240,6 @@ export function useWaitlistState(options: UseWaitlistOptions) {
       newNotes,
       newTimeOfDay,
       targetSlot,
-      auth,
     ],
   );
 
@@ -244,9 +276,10 @@ export function useWaitlistState(options: UseWaitlistOptions) {
       setDeletingId(candidate.id);
       setError(null);
       try {
+        const currentAuth = authRef.current;
         await deleteWaitlistEntryApi(candidate.id, {
-          headers: auth?.denteClinicalMutationHeaders
-            ? auth.denteClinicalMutationHeaders()
+          headers: currentAuth?.denteClinicalMutationHeaders
+            ? currentAuth.denteClinicalMutationHeaders()
             : undefined,
         });
         setItems((prev) => prev.filter((item) => item.id !== candidate.id));
@@ -262,7 +295,7 @@ export function useWaitlistState(options: UseWaitlistOptions) {
         setDeletingId(null);
       }
     },
-    [auth],
+    [],
   );
 
   return {

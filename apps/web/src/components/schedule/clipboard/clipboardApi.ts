@@ -28,11 +28,21 @@ function loadFailureText(status: number, serverMessage: string | null): string {
 
 export async function fetchClipboardItems(
 	headers: Record<string, string>,
-): Promise<{ items?: ClipboardItem[]; error?: string }> {
+	signal?: AbortSignal,
+): Promise<{ items?: ClipboardItem[]; error?: string; aborted?: boolean }> {
 	try {
-		const items = await fetchScheduleClipboardItems({ headers });
+		const items = await fetchScheduleClipboardItems({
+			headers,
+			...(signal ? { signal } : {}),
+		});
 		return { items };
 	} catch (err: unknown) {
+		if (
+			signal?.aborted ||
+			(typeof err === "object" && err !== null && "name" in err && err.name === "AbortError")
+		) {
+			return { aborted: true };
+		}
 		logger.warn("[clipboardApi] Failed to fetch schedule clipboard items:", err);
 		if (err instanceof HttpResponseError) {
 			return { error: loadFailureText(err.status, err.message) };

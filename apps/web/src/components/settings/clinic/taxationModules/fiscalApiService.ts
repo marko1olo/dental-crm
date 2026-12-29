@@ -87,9 +87,11 @@ export function createFiscalAuthHeaders(
 
 export async function fetchClinicFiscal(
 	headers: Record<string, string>,
+	signal?: AbortSignal,
 ): Promise<ClinicFiscalResponseDto> {
 	const res = await settingsRequestRawResult("GET", "/api/settings/clinic/fiscal", undefined, {
 		headers,
+		...(signal ? { signal } : {}),
 	});
 	if (!res.ok) {
 		clientLogger.warn("[fiscalApiService] Failed to fetch clinic fiscal", {

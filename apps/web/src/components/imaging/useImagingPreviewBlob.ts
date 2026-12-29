@@ -1,5 +1,6 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { denteClinicalReadHeaders } from "../../lib/denteRequestHeaders.js";
+import { readDenteClinicToken, readDenteStaffToken } from "../../lib/safeLocalStorage.js";
 import { fetchImagingPreviewBlobApi } from "../../services/imagingApi.js";
 import { imagingStudyHasFile } from "./types";
 import type { ImagingStudy } from "./types";
@@ -22,6 +23,10 @@ export function useImagingPreviewBlob({
 	const [authedPreviewBlobUrl, setAuthedPreviewBlobUrl] = useState<string | null>(null);
 	const [isPreviewLoading, setIsPreviewLoading] = useState(false);
 	const [previewLoadError, setPreviewLoadError] = useState(false);
+	const authRef = useRef(auth);
+	authRef.current = auth;
+	const staffToken = readDenteStaffToken();
+	const clinicToken = readDenteClinicToken();
 
 	useEffect(() => {
 		let isCancelled = false;
@@ -68,9 +73,10 @@ export function useImagingPreviewBlob({
 			return;
 		}
 
+		const currentAuth = authRef.current;
 		const headers: Record<string, string> =
-			auth && typeof auth.denteClinicalReadHeaders === "function"
-				? auth.denteClinicalReadHeaders()
+			currentAuth && typeof currentAuth.denteClinicalReadHeaders === "function"
+				? currentAuth.denteClinicalReadHeaders()
 				: denteClinicalReadHeaders();
 
 		setIsPreviewLoading(true);
@@ -108,7 +114,7 @@ export function useImagingPreviewBlob({
 			abortController.abort();
 			if (objectUrlToRevoke) URL.revokeObjectURL(objectUrlToRevoke);
 		};
-	}, [selectedImagingStudy?.id, selectedImagingStudy?.storagePath, auth, imagingPreviewSource]);
+	}, [selectedImagingStudy?.id, selectedImagingStudy?.storagePath, imagingPreviewSource, staffToken, clinicToken]);
 
 	return {
 		effectivePreviewUrl: authedPreviewBlobUrl,

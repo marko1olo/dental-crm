@@ -1,4 +1,4 @@
-import { useCallback } from "react";
+import { useCallback, useRef } from "react";
 import { z } from "zod";
 import type { Dashboard } from "@dental/shared";
 import { createStaffMemberApi } from "../../../services/settingsApi";
@@ -69,6 +69,8 @@ export function useScheduleChairDoctorOps({
   showToast,
 }: UseScheduleChairDoctorOpsParams) {
   const activeOrgId = resolveActiveClinicQueryOrgId();
+  const authRef = useRef(auth);
+  authRef.current = auth;
   const invalidateDomains = useClinicDomainInvalidation(activeOrgId);
   const genericObjectResponseSchema = z.record(z.string(), z.unknown());
 
@@ -214,8 +216,8 @@ export function useScheduleChairDoctorOps({
                 chairId: scopedChairId,
               },
               {
-                headers: auth?.denteClinicalMutationHeaders
-                  ? auth.denteClinicalMutationHeaders()
+                headers: authRef.current?.denteClinicalMutationHeaders
+                  ? authRef.current.denteClinicalMutationHeaders()
                   : undefined,
               },
             ).catch((syncErr: unknown) => {
@@ -375,7 +377,7 @@ export function useScheduleChairDoctorOps({
         });
       }
     },
-    [currentDateKey, auth, setSavedDoctorShifts, showToast],
+    [currentDateKey, setSavedDoctorShifts, showToast],
   );
 
   return {

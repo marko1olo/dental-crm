@@ -1,10 +1,11 @@
-import { useState, useEffect, useCallback, useMemo } from "react";
+import { useState, useEffect, useCallback, useMemo, useRef } from "react";
 import {
 	getClinicTodayYmd,
 	getClinicWallClockParts,
 	resolveClinicTimeZone,
 } from "@dental/shared/time/clinicTime";
 import { isPlainRecord, unwrapApiEnvelope } from "../../../lib/apiResponseHandler";
+import { readDenteClinicToken, readDenteStaffToken } from "../../../lib/safeLocalStorage";
 import { subscribeClinicHashRoute } from "../../../router/hashRouteBus";
 import { clientLogger } from "../../../services/logging/clientLogger";
 import { useAppStore } from "../../../store/appStore";
@@ -36,13 +37,30 @@ export function useSanpinRegistersLogic(
 	const [refreshCounter, setRefreshCounter] = useState(0);
 	const clinicTimezoneRaw = useAppStore((s) => s.dashboard?.clinicSettings?.profile?.timezone);
 	const clinicTimezone = resolveClinicTimeZone(clinicTimezoneRaw);
+	const orgId = useAppStore((s) => s.dashboard?.clinicSettings?.profile?.organizationId ?? "");
+	const staffToken = readDenteStaffToken();
+	const clinicToken = readDenteClinicToken();
+	const authRef = useRef(auth);
+	authRef.current = auth;
+	const summaryAbortRef = useRef<AbortController | null>(null);
 
 	const fetchSummary = useCallback(async () => {
+		summaryAbortRef.current?.abort();
+		const controller = new AbortController();
+		summaryAbortRef.current = controller;
 		try {
-			const headers = auth ? auth.denteClinicalReadHeaders() : { "Content-Type": "application/json" };
-			const res = await fetch("/api/registers/summary", { headers });
+			const currentAuth = authRef.current;
+			const headers = currentAuth
+				? currentAuth.denteClinicalReadHeaders()
+				: { "Content-Type": "application/json" };
+			const res = await fetch("/api/registers/summary", {
+				headers,
+				signal: controller.signal,
+			});
+			if (controller.signal.aborted) return;
 			if (res.ok) {
 				const data: unknown = unwrapApiEnvelope(await res.json());
+				if (controller.signal.aborted) return;
 				if (isSanpinRegisterSummary(data)) {
 					setSummary(data);
 				} else {
@@ -53,13 +71,26 @@ export function useSanpinRegistersLogic(
 				showToast("Не удалось загрузить сводку журналов — повторите попытку", "error");
 			}
 		} catch (err) {
+			if (
+				controller.signal.aborted ||
+				(typeof err === "object" && err !== null && "name" in err && err.name === "AbortError")
+			) {
+				return;
+			}
 			clientLogger.error("Failed to load SanPiN summary", err);
 			showToast("Не удалось загрузить сводку журналов — повторите попытку", "error");
+		} finally {
+			if (summaryAbortRef.current === controller) {
+				summaryAbortRef.current = null;
+			}
 		}
-	}, [auth]);
+	}, [orgId, staffToken, clinicToken]);
 
 	useEffect(() => {
-		fetchSummary();
+		void fetchSummary();
+		return () => {
+			summaryAbortRef.current?.abort();
+		};
 	}, [fetchSummary]);
 
 	useEffect(() => {
@@ -85,8 +116,9 @@ export function useSanpinRegistersLogic(
 		try {
 			setAutoFilling(true);
 			const todayIso = getClinicTodayYmd(clinicTimezone);
-			const headers = auth && auth.denteClinicalMutationHeaders
-				? auth.denteClinicalMutationHeaders({ "Content-Type": "application/json" })
+			const currentAuth = authRef.current;
+			const headers = currentAuth && currentAuth.denteClinicalMutationHeaders
+				? currentAuth.denteClinicalMutationHeaders({ "Content-Type": "application/json" })
 				: { "Content-Type": "application/json" };
 			const res = await fetch("/api/registers/autofill-shift", {
 				method: "POST", headers, body: JSON.stringify({ date: todayIso, shiftDate: todayIso }),
@@ -113,8 +145,9 @@ export function useSanpinRegistersLogic(
 		try {
 			setAutoFilling(true);
 			const { year, month } = getClinicWallClockParts(new Date(), clinicTimezone);
-			const headers = auth && auth.denteClinicalMutationHeaders
-				? auth.denteClinicalMutationHeaders({ "Content-Type": "application/json" })
+			const currentAuth = authRef.current;
+			const headers = currentAuth && currentAuth.denteClinicalMutationHeaders
+				? currentAuth.denteClinicalMutationHeaders({ "Content-Type": "application/json" })
 				: { "Content-Type": "application/json" };
 			const res = await fetch("/api/registers/autofill-month", {
 				method: "POST", headers, body: JSON.stringify({
