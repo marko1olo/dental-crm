@@ -18,7 +18,7 @@
 .patient-installments-modal {
 	width: 100%;
 	max-width: 920px;
-	max-height: 90vh;
+	max-height: 88dvh;
 	background: var(--paper, #ffffff);
 	border: 1px solid var(--line, #e2e8f0);
 	border-radius: 16px;
@@ -37,6 +37,7 @@
 	justify-content: space-between;
 	background: var(--paper-soft, #f8fafc);
 	gap: 12px;
+	flex-shrink: 0;
 }
 
 .patient-installments-grid-kpi {
@@ -46,6 +47,7 @@
 	padding: 14px 18px;
 	background: var(--paper, #ffffff);
 	border-bottom: 1px solid var(--line, #e2e8f0);
+	flex-shrink: 0;
 }
 
 .patient-installments-kpi-card {
@@ -81,4 +83,5 @@
 	justify-content: space-between;
 	gap: 10px;
 	flex-wrap: wrap;
+	flex-shrink: 0;
 }

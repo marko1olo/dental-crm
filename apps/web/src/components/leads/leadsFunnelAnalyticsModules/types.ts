@@ -94,7 +94,7 @@ export const FUNNEL_MODAL_CONTAINER_STYLE: MotionStyle = {
 	color: "var(--ink)",
 	width: "1100px",
 	maxWidth: "calc(100% - 32px)",
-	maxHeight: "92vh",
+	maxHeight: "88dvh",
 	borderRadius: "16px",
 	border: "1px solid var(--line)",
 	boxShadow: "0 24px 64px rgba(0, 0, 0, 0.3)",
@@ -105,6 +105,7 @@ export const FUNNEL_MODAL_CONTAINER_STYLE: MotionStyle = {
 
 export const FUNNEL_MODAL_BODY_STYLE: React.CSSProperties = {
 	flex: 1,
+	minHeight: 0,
 	overflowY: "auto",
 	padding: "20px 24px",
 	display: "flex",

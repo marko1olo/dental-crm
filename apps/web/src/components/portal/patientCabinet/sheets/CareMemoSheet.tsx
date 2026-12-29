@@ -36,7 +36,7 @@ export const CareMemoSheet: React.FC<CareMemoSheetProps> = ({
 				<div
 					className="pc-sheet-window"
 					onClick={(e) => e.stopPropagation()}
-					style={{ maxWidth: "800px", maxHeight: "90vh" }}
+					style={{ maxWidth: "800px", maxHeight: "88dvh" }}
 				>
 					{/* Top Drag Handle */}
 					<div className="pc-sheet-handle-bar">
@@ -72,7 +72,7 @@ export const CareMemoSheet: React.FC<CareMemoSheetProps> = ({
 						</div>
 					</div>
 
-					<div style={{ flex: 1, overflowY: "auto", padding: "16px", background: "var(--pc-surface)", borderRadius: "12px" }}>
+					<div style={{ flex: 1, minHeight: 0, overflowY: "auto", padding: "16px", background: "var(--pc-surface)", borderRadius: "12px" }}>
 						<div
 							className="pc-a4-preview-container"
 							style={{

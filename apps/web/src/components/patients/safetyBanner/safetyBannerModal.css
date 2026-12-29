@@ -14,7 +14,7 @@
 .anamnesis-modal {
 	width: 100%;
 	max-width: 860px;
-	max-height: 90vh;
+	max-height: 88dvh;
 	background: var(--paper);
 	border-radius: 20px;
 	border: 1px solid var(--line);
@@ -40,6 +40,7 @@
 	padding: 16px 20px;
 	border-bottom: 1px solid var(--line);
 	background: var(--paper-soft);
+	flex-shrink: 0;
 }
 
 [data-theme="dark"] .anamnesis-modal__header,
@@ -50,6 +51,8 @@
 
 .anamnesis-modal__body {
 	padding: 20px;
+	flex: 1 1 auto;
+	min-height: 0;
 	overflow-y: auto;
 	display: flex;
 	flex-direction: column;

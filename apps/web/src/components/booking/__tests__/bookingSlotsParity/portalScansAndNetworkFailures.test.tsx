@@ -48,8 +48,8 @@ describe("Booking Slots Parity: Scans Mapping & Network Failure Handling", () =>
 		}
 	});
 
-	it("8. BookingSlotPicker renders offline fallback with Call Clinic CTA when network error occurs", () => {
-		const html = renderToString(
+	it("8. BookingSlotPicker renders offline fallback without fake hotline and sanitizes real clinicPhone", () => {
+		const noPhoneHtml = renderToString(
 			<BookingSlotPicker
 				selectedDate="2026-10-18"
 				onSelectDate={() => {}}
@@ -67,10 +67,56 @@ describe("Booking Slots Parity: Scans Mapping & Network Failure Handling", () =>
 			/>,
 		);
 
-		assert.ok(html.includes('data-testid="slots-offline-fallback"'));
-		assert.ok(html.includes("Связь с сервером клиники временно недоступна"));
-		assert.ok(html.includes('data-testid="call-clinic-btn"'));
-		assert.ok(html.includes("tel:+78000000000"));
-		assert.ok(html.includes('data-testid="retry-slots-btn"'));
+		assert.ok(noPhoneHtml.includes('data-testid="slots-offline-fallback"'));
+		assert.ok(noPhoneHtml.includes("Связь с сервером клиники временно недоступна"));
+		assert.equal(noPhoneHtml.includes("tel:+78000000000"), false);
+		assert.equal(noPhoneHtml.includes('data-testid="call-clinic-btn"'), false);
+		assert.ok(noPhoneHtml.includes('data-testid="retry-slots-btn"'));
+
+		const realPhoneHtml = renderToString(
+			<BookingSlotPicker
+				selectedDate="2026-10-18"
+				onSelectDate={() => {}}
+				calendarMonth={new Date("2026-10-01")}
+				onPrevMonth={() => {}}
+				onNextMonth={() => {}}
+				calendarDays={[]}
+				monthLabel="Октябрь 2026"
+				slots={[]}
+				selectedSlot={null}
+				onSelectSlot={() => {}}
+				slotsLoading={false}
+				slotError="Отсутствует подключение к интернету (автономный режим)."
+				clinicPhone="+7 (999) 555-12-34"
+				onRetry={() => {}}
+			/>,
+		);
+
+		assert.ok(realPhoneHtml.includes('data-testid="call-clinic-btn"'));
+		assert.ok(realPhoneHtml.includes('href="tel:+79995551234"'));
+		assert.equal(realPhoneHtml.includes("tel:+78000000000"), false);
+
+		const invalidPhoneHtml = renderToString(
+			<BookingSlotPicker
+				selectedDate="2026-10-18"
+				onSelectDate={() => {}}
+				calendarMonth={new Date("2026-10-01")}
+				onPrevMonth={() => {}}
+				onNextMonth={() => {}}
+				calendarDays={[]}
+				monthLabel="Октябрь 2026"
+				slots={[]}
+				selectedSlot={null}
+				onSelectSlot={() => {}}
+				slotsLoading={false}
+				slotError="Отсутствует подключение к интернету (автономный режим)."
+				clinicPhone="javascript:alert(1)"
+				onRetry={() => {}}
+			/>,
+		);
+
+		assert.equal(invalidPhoneHtml.includes('data-testid="call-clinic-btn"'), false);
+		assert.equal(invalidPhoneHtml.includes('href="tel:'), false);
+		assert.ok(invalidPhoneHtml.includes('data-testid="retry-slots-btn"'));
 	});
 });

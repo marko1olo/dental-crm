@@ -23,6 +23,7 @@ interface ColumnFocusCardItemProps {
 	onScheduleLead: (id: string) => void;
 	onCreatePatient: (lead: Lead) => void;
 	onClose: () => void;
+	clinicName?: string | undefined;
 }
 
 export const ColumnFocusCardItem: React.FC<ColumnFocusCardItemProps> = ({
@@ -35,6 +36,7 @@ export const ColumnFocusCardItem: React.FC<ColumnFocusCardItemProps> = ({
 	onScheduleLead,
 	onCreatePatient,
 	onClose,
+	clinicName,
 }) => {
 	const sla = getLeadSlaStatus(lead);
 
@@ -77,7 +79,7 @@ export const ColumnFocusCardItem: React.FC<ColumnFocusCardItemProps> = ({
 			</div>
 
 			<ColumnFocusPatientBadges lead={lead} onClose={onClose} />
-			<ColumnFocusCardPhoneRow lead={lead} />
+			<ColumnFocusCardPhoneRow lead={lead} clinicName={clinicName} />
 
 			{lead.notes && (
 				<div className="expanded-focus-card-notes" title={lead.notes}>

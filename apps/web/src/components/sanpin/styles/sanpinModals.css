@@ -66,6 +66,7 @@
 	padding: 1rem 1.25rem;
 	border-top: 1px solid var(--line, #e2e8f0);
 	background: var(--paper-soft, #f8fafc);
+	flex-shrink: 0;
 }
 
 .sanpin-btn {

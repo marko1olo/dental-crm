@@ -86,8 +86,8 @@
 [role="dialog"]:where(
 	:not(.fixed):not(.studio-overlay):not(.pricelist-studio-overlay):not(.emr-studio-backdrop):not(.ortho-studio-backdrop):not(.warehouse-inventory-overlay):not(.document-package-modal-overlay):not(.dente-modal-surface):not(.dente-drawer-panel)
 ) {
-	max-height: 90vh;
-	max-height: 90dvh;
+	max-height: 88vh;
+	max-height: 88dvh;
 	max-width: 100vw;
 	box-sizing: border-box;
 }

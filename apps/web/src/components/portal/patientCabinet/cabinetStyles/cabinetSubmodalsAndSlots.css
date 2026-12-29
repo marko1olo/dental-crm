@@ -24,11 +24,15 @@
 	box-shadow: var(--pc-shadow);
 	width: 100%;
 	max-width: 480px;
-	max-height: 90vh;
+	max-height: 88dvh;
 	overflow-y: auto;
 	display: flex;
 	flex-direction: column;
 	box-sizing: border-box;
+}
+
+.pc-submodal-card > * {
+	flex-shrink: 0;
 }
 
 .pc-submodal-header {

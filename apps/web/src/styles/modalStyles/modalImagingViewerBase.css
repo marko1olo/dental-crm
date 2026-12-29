@@ -23,7 +23,7 @@
 	border-radius: 16px;
 	width: 100%;
 	max-width: 900px;
-	max-height: 90vh;
+	max-height: 88dvh;
 	display: flex;
 	flex-direction: column;
 	overflow: hidden;
@@ -37,6 +37,7 @@
 	display: flex;
 	justify-content: space-between;
 	align-items: center;
+	flex-shrink: 0;
 }
 
 .imaging-modal-header h3 {
@@ -73,6 +74,8 @@
 	display: grid;
 	grid-template-columns: 1fr;
 	gap: 20px;
+	flex: 1 1 auto;
+	min-height: 0;
 	overflow-y: auto;
 }
 

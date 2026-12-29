@@ -2,6 +2,7 @@ import React from "react";
 import { ChevronLeft, Phone } from "lucide-react";
 import { DenteButton } from "../../ui";
 import { formatPhoneDisplay } from "../../../utils/formatters";
+import { sanitizeTelHref } from "../../../utils/inputSanitation";
 import type { ChairsidePatientQuickBarProps } from "./types";
 import { ChairsidePatientHeaderActions } from "./ChairsidePatientHeaderActions";
 import { ChairsidePatientSubRow } from "./ChairsidePatientSubRow";
@@ -75,6 +76,7 @@ export const ChairsidePatientSummaryCard: React.FC<
 	evidenceChip,
 	testId = "mobile-chairside-workspace",
 }) => {
+	const phoneTelHref = sanitizeTelHref(activePatient?.phone);
 	const hasTopMeta = Boolean(patientAge || activePatient?.phone || evidenceChip);
 	const hasSubRow = Boolean(activeAppointment?.startsAt || consolidatedAllergyChip);
 	if (!hasTopMeta && !hasSubRow) {
@@ -88,14 +90,24 @@ export const ChairsidePatientSummaryCard: React.FC<
 						{patientAge && <span>{patientAge}</span>}
 						{Boolean(patientAge && activePatient?.phone) && <span className="opacity-40">·</span>}
 						{activePatient?.phone ? (
-							<a
-								href={`tel:${String(activePatient.phone)}`}
-								className="mobile-chairside-phone-link"
-								data-testid={`${testId}-phone-link`}
-							>
-								<Phone className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
-								<span>{formatPhoneDisplay(String(activePatient.phone))}</span>
-							</a>
+							phoneTelHref ? (
+								<a
+									href={phoneTelHref}
+									className="mobile-chairside-phone-link"
+									data-testid={`${testId}-phone-link`}
+								>
+									<Phone className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
+									<span>{formatPhoneDisplay(String(activePatient.phone))}</span>
+								</a>
+							) : (
+								<span
+									className="mobile-chairside-phone-link"
+									data-testid={`${testId}-phone-text`}
+								>
+									<Phone className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
+									<span>{formatPhoneDisplay(String(activePatient.phone))}</span>
+								</span>
+							)
 						) : null}
 					</div>
 					{evidenceChip ? <div className="shrink-0">{evidenceChip}</div> : null}

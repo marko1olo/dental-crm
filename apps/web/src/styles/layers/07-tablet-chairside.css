@@ -321,7 +321,7 @@
 
 		.photo-protocol-modal {
 			width: min(96vw, 1120px);
-			max-height: 92dvh;
+			max-height: 88dvh;
 		}
 
 		@media (min-width: 1024px) and (max-height: 820px) {

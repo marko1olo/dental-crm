@@ -1052,7 +1052,7 @@ export const DentaAssistantDrawer: React.FC<DentaAssistantDrawerProps> = ({
         aria-modal="true"
         className={[
           "copilot-studio-panel relative z-10 flex flex-col w-full md:w-[580px] lg:w-[620px]",
-          "max-md:h-auto max-md:max-h-[90dvh] max-md:rounded-t-[24px] max-md:border-t md:h-dvh md:max-h-dvh md:inset-y-0 md:right-0 md:rounded-none md:border-l bg-[var(--paper)] text-[var(--ink)]",
+          "max-md:h-auto max-md:max-h-[88dvh] max-md:rounded-t-[24px] max-md:border-t md:h-dvh md:max-h-dvh md:inset-y-0 md:right-0 md:rounded-none md:border-l bg-[var(--paper)] text-[var(--ink)]",
           "border-[var(--line)] shadow-2xl overflow-x-clip max-w-[100vw]",
         ].join(" ")}
         aria-label="Кабинет клинического ассистента ДЕНТА"

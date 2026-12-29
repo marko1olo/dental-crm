@@ -20,7 +20,7 @@
 	flex-direction: column;
 	width: 100%;
 	max-width: 48rem;
-	max-height: 92vh;
+	max-height: 88dvh;
 	border-radius: 0.75rem;
 	background: var(--paper);
 	color: var(--ink);

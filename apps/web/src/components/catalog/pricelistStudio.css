@@ -30,7 +30,7 @@
 	border-radius: 20px;
 	width: 100%;
 	max-width: 1180px;
-	height: 90vh;
+	height: 88dvh;
 	max-height: 860px;
 	display: flex;
 	flex-direction: column;
@@ -175,6 +175,7 @@
 .pricelist-studio-body {
 	display: flex;
 	flex: 1;
+	min-height: 0;
 	overflow: hidden;
 	position: relative;
 }
@@ -301,8 +302,8 @@
 	}
 
 	.pricelist-studio-modal {
-		height: 90vh;
-		max-height: 90vh;
+		height: 88dvh;
+		max-height: 88dvh;
 		border-radius: 24px 24px 0 0;
 		border-bottom: none;
 		margin-top: auto;

@@ -141,7 +141,7 @@ export const PlanScanViewerModal: React.FC<PlanScanViewerModalProps> = ({
 				} as React.CSSProperties
 			}
 		>
-			<div className="w-full max-w-[560px] max-h-[90dvh] rounded-2xl max-md:rounded-t-[24px] max-md:rounded-b-none border border-[#1e2933] bg-[#0f151b] text-slate-100 shadow-2xl flex flex-col overflow-hidden">
+			<div className="w-full max-w-[560px] max-h-[88dvh] rounded-2xl max-md:rounded-t-[24px] max-md:rounded-b-none border border-[#1e2933] bg-[#0f151b] text-slate-100 shadow-2xl flex flex-col overflow-hidden">
 				<div className="hidden max-md:flex justify-center pt-2.5 pb-1 shrink-0 pointer-events-none">
 					<div className="w-9 h-1.5 rounded-full bg-[#2d3c4a]" />
 				</div>

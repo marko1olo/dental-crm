@@ -155,7 +155,7 @@ summary,
 	.modal-content,
 	.dialog-body {
 		max-width: 100%;
-		max-height: 92vh;
+		max-height: 88dvh;
 		overflow-y: auto;
 		-webkit-overflow-scrolling: touch;
 	}

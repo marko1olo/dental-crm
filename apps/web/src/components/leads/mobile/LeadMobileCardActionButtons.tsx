@@ -8,6 +8,8 @@ import { Calendar, MessageSquare, Phone } from "lucide-react";
 import React from "react";
 import type { Lead } from "../../../store/leadsStore";
 import { formatWhatsAppUrl, sanitizeTelHref } from "@dental/shared";
+import { useAppStore } from "../../../store/appStore";
+import { formatLeadWhatsAppMessage } from "../card/leadCardFormatters";
 import { DenteButton } from "../../ui/DenteButton";
 
 interface LeadMobileCardActionButtonsProps {
@@ -15,11 +17,15 @@ interface LeadMobileCardActionButtonsProps {
 	rawPhone: string;
 	onSchedule: (id: string) => void;
 	onQuickSchedule?: ((id: string) => Promise<void> | void) | undefined;
+	clinicName?: string | undefined;
 }
 
 export const LeadMobileCardActionButtons: React.FC<
 	LeadMobileCardActionButtonsProps
-> = ({ lead, rawPhone, onSchedule, onQuickSchedule }) => {
+> = ({ lead, rawPhone, onSchedule, onQuickSchedule, clinicName }) => {
+	const storeClinicName = useAppStore(
+		(s) => s.dashboard?.clinicSettings?.profile?.clinicName || s.dashboard?.clinicName || "",
+	);
 	const handleScheduleClick = () => {
 		if (onQuickSchedule) onQuickSchedule(lead.id);
 		else onSchedule(lead.id);
@@ -50,7 +56,7 @@ export const LeadMobileCardActionButtons: React.FC<
 				<a
 					href={formatWhatsAppUrl(
 						trimmedPhone,
-						`Здравствуйте, ${lead.name}! Вас беспокоит стоматология DENTE.`,
+						formatLeadWhatsAppMessage(lead.name, clinicName ?? storeClinicName),
 					)}
 					target="_blank"
 					rel="noopener noreferrer"

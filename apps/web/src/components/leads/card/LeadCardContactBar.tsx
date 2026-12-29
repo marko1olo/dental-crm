@@ -7,15 +7,22 @@ import { MessageSquare, Phone, PhoneCall } from "lucide-react";
 import React from "react";
 import type { Lead } from "../../../store/leadsStore";
 import { formatWhatsAppUrl, sanitizeTelHref } from "@dental/shared";
+import { useAppStore } from "../../../store/appStore";
 import { LeadAudioPlayerWidget } from "../LeadAudioPlayerWidget";
+import { formatLeadWhatsAppMessage } from "./leadCardFormatters";
 
 interface LeadCardContactBarProps {
 	lead: Lead;
+	clinicName?: string | undefined;
 }
 
 export const LeadCardContactBar: React.FC<LeadCardContactBarProps> = ({
 	lead,
+	clinicName,
 }) => {
+	const storeClinicName = useAppStore(
+		(s) => s.dashboard?.clinicSettings?.profile?.clinicName || s.dashboard?.clinicName || "",
+	);
 	const telHref = sanitizeTelHref(lead.phone);
 	return (
 		<div className="flex items-center justify-between mb-1.5 gap-1.5 min-w-0">
@@ -49,7 +56,7 @@ export const LeadCardContactBar: React.FC<LeadCardContactBarProps> = ({
 					<a
 						href={formatWhatsAppUrl(
 							lead.phone,
-							`Здравствуйте, ${lead.name}! Вас беспокоит стоматологическая клиника DENTE.`,
+							formatLeadWhatsAppMessage(lead.name, clinicName ?? storeClinicName),
 						)}
 						target="_blank"
 						rel="noopener noreferrer"

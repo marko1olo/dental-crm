@@ -4,6 +4,25 @@
  */
 
 import { clientLogger } from "../../../services/logging/clientLogger";
+import { useAppStore } from "../../../store/appStore";
+
+export function formatLeadWhatsAppMessage(
+	leadName: string,
+	clinicName?: string | undefined,
+	reason?: string | undefined,
+): string {
+	const name = leadName.trim();
+	const resolvedClinic = (
+		clinicName ??
+		useAppStore.getState().dashboard?.clinicSettings?.profile?.clinicName ??
+		useAppStore.getState().dashboard?.clinicName ??
+		""
+	).trim();
+	const greeting = name ? `Здравствуйте, ${name}!` : "Здравствуйте!";
+	const sender = resolvedClinic ? `стоматологии «${resolvedClinic}»` : "стоматологической клиники";
+	const tail = reason?.trim() ? ` ${reason.trim()}` : "";
+	return `${greeting} Пишем из ${sender}${tail}.`;
+}
 
 export function formatLeadTimestamp(val?: string | Date | null): string {
 	if (!val) return "";

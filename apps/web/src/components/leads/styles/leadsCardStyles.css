@@ -36,7 +36,7 @@
 }
 
 /* ========================================================================== */
-/* 5. EXPANDED COLUMN FOCUS MODAL (92vw / 90vh)                               */
+/* 5. EXPANDED COLUMN FOCUS MODAL (92vw / 88dvh)                             */
 /* ========================================================================== */
 
 .expanded-focus-modal-overlay {
@@ -53,7 +53,7 @@
 
 .expanded-focus-modal-container {
 	width: 92vw;
-	height: 90vh;
+	height: 88dvh;
 	max-width: 1720px;
 	background: var(--paper-strong, var(--paper));
 	border-radius: 14px;

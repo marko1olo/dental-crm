@@ -9,7 +9,7 @@
 	}
 
 	.sanpin-modal {
-		max-height: 90dvh;
+		max-height: 88dvh;
 		border-radius: 24px 24px 0 0;
 		border-bottom: none;
 		padding-bottom: env(safe-area-inset-bottom, 16px);

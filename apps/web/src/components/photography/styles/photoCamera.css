@@ -21,7 +21,7 @@
 	border-radius: 16px;
 	width: 100%;
 	max-width: 1200px;
-	max-height: 90vh;
+	max-height: 88dvh;
 	display: flex;
 	flex-direction: column;
 	overflow: hidden;
@@ -38,6 +38,7 @@
 .photo-editor-content {
 	display: flex;
 	flex: 1;
+	min-height: 0;
 	overflow: hidden;
 }
 

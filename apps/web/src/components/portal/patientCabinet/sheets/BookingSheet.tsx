@@ -57,7 +57,7 @@ export const BookingSheet: React.FC<BookingSheetProps> = ({
 			<div
 				className="pc-sheet-window"
 				onClick={(e) => e.stopPropagation()}
-				style={{ maxWidth: "600px", maxHeight: "90vh", overflowY: "auto", overflowX: "clip" }}
+				style={{ maxWidth: "600px", maxHeight: "88dvh", overflowY: "auto", overflowX: "clip" }}
 				data-testid="patient-booking-sheet"
 			>
 				{/* Top Drag Handle (Apple HIG) */}

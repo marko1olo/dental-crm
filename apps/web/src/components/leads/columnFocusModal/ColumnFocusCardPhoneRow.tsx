@@ -7,13 +7,22 @@ import { MessageSquare, Phone } from "lucide-react";
 import React from "react";
 import type { Lead } from "../../../store/leadsStore";
 import { formatWhatsAppUrl, sanitizeTelHref } from "@dental/shared";
+import { useAppStore } from "../../../store/appStore";
+import { formatLeadWhatsAppMessage } from "../card/leadCardFormatters";
 import { LeadAudioPlayerWidget } from "../LeadAudioPlayerWidget";
 
 interface ColumnFocusCardPhoneRowProps {
 	lead: Lead;
+	clinicName?: string | undefined;
 }
 
-export const ColumnFocusCardPhoneRow: React.FC<ColumnFocusCardPhoneRowProps> = ({ lead }) => {
+export const ColumnFocusCardPhoneRow: React.FC<ColumnFocusCardPhoneRowProps> = ({
+	lead,
+	clinicName,
+}) => {
+	const storeClinicName = useAppStore(
+		(s) => s.dashboard?.clinicSettings?.profile?.clinicName || s.dashboard?.clinicName || "",
+	);
 	const telHref = sanitizeTelHref(lead.phone);
 	return (
 		<div className="expanded-focus-card-phone-row">
@@ -34,7 +43,7 @@ export const ColumnFocusCardPhoneRow: React.FC<ColumnFocusCardPhoneRowProps> = (
 					<a
 						href={formatWhatsAppUrl(
 							lead.phone,
-							`Здравствуйте, ${lead.name}! Вас беспокоит клиника DENTE.`,
+							formatLeadWhatsAppMessage(lead.name, clinicName ?? storeClinicName),
 						)}
 						target="_blank"
 						rel="noopener noreferrer"

@@ -175,7 +175,7 @@ export const DenteDrawer: React.FC<DenteDrawerProps> = ({
 					side === "left"
 						? "dente-drawer-panel--left border-r"
 						: "dente-drawer-panel border-l",
-					"max-md:w-full max-md:h-auto max-md:max-h-[90dvh] max-md:border-l-0 max-md:border-r-0 max-md:border-t",
+					"max-md:w-full max-md:h-auto max-md:max-h-[88dvh] max-md:border-l-0 max-md:border-r-0 max-md:border-t",
 					"max-md:rounded-t-[24px] max-md:pb-[env(safe-area-inset-bottom,0px)]",
 				].join(" ")}
 			>

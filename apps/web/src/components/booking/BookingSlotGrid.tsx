@@ -69,6 +69,7 @@ export const BookingSlotGrid: React.FC<BookingSlotGridProps> = ({
 	nextOpenDate,
 	onSelectDate,
 	closedDayMessage,
+	clinicPhone,
 	slotError,
 	onRetry,
 }) => {
@@ -86,7 +87,7 @@ export const BookingSlotGrid: React.FC<BookingSlotGridProps> = ({
 	}
 
 	if (slotError && filteredSlots.length === 0) {
-		return <BookingSlotsErrorFallback slotError={slotError} onRetry={onRetry} />;
+		return <BookingSlotsErrorFallback slotError={slotError} clinicPhone={clinicPhone} onRetry={onRetry} />;
 	}
 
 	if (filteredSlots.length === 0) {

@@ -4,26 +4,37 @@ import { extractFirstName } from "./recallMessageFormatters";
 export function buildRecallMessageContent(
 	candidate: PatientRecallItem,
 	channel: RecallChannelType,
-	clinicName = "Стоматология «ДЕНТЕ»",
+	clinicName?: string | undefined,
+	baseUrl?: string | undefined,
 ): string {
 	const firstName = extractFirstName(candidate.fullName);
 	const doctor = candidate.attendingDoctorName?.trim() || "";
-	const bookingUrl = `https://dente.clinic/booking?pat=${candidate.patientId}&recall=${candidate.category}`;
+	const normalizedClinicName = clinicName?.trim() || "";
+	const cleanBaseUrl = baseUrl?.trim().replace(/\/+$/, "") || "";
+	const bookingUrl = cleanBaseUrl
+		? `${cleanBaseUrl}/booking?pat=${encodeURIComponent(candidate.patientId)}&recall=${encodeURIComponent(candidate.category)}`
+		: "";
 	const hello = firstName ? `Здравствуйте, ${firstName}!` : "Здравствуйте!";
 	const goodDay = firstName ? `Добрый день, ${firstName}!` : "Добрый день!";
 	const smsLead = firstName ? `${firstName}, ` : "";
+	const smsClinicPart = normalizedClinicName ? ` в ${normalizedClinicName}` : "";
+	const smsBookingPart = bookingUrl ? ` Запись: ${bookingUrl}` : "";
+	const clinicLabel = normalizedClinicName ? `Стоматология «${normalizedClinicName}»` : "Стоматологическая клиника";
+	const shortClinicLabel = normalizedClinicName ? `Клиника «${normalizedClinicName}»` : "Стоматологическая клиника";
+	const visitClinicPart = normalizedClinicName ? ` в «${normalizedClinicName}»` : "";
+	const bookingBlock = (label: string): string => (bookingUrl ? `\n\n${label}:\n${bookingUrl}` : "");
 
 	if (channel === "sms") {
 		switch (candidate.category) {
 			case "implants":
-				return `${smsLead}${smsLead ? "подошел" : "Подошел"} срок годового осмотра имплантов в ${clinicName}.${doctor ? ` Врач: ${doctor}.` : ""} Запись: ${bookingUrl}`;
+				return `${smsLead}${smsLead ? "подошел" : "Подошел"} срок годового осмотра имплантов${smsClinicPart}.${doctor ? ` Врач: ${doctor}.` : ""}${smsBookingPart}`;
 			case "orthodontics":
-				return `${smsLead}${smsLead ? "подошел" : "Подошел"} срок проверки ретейнеров у ортодонта в ${clinicName}. Запись: ${bookingUrl}`;
+				return `${smsLead}${smsLead ? "подошел" : "Подошел"} срок проверки ретейнеров у ортодонта${smsClinicPart}.${smsBookingPart}`;
 			case "endodontics":
-				return `${smsLead}${smsLead ? "приглашаем" : "Приглашаем"} на контрольный снимок и осмотр в ${clinicName}. Запись: ${bookingUrl}`;
+				return `${smsLead}${smsLead ? "приглашаем" : "Приглашаем"} на контрольный снимок и осмотр${smsClinicPart}.${smsBookingPart}`;
 			case "hygiene":
 			default:
-				return `${smsLead}${smsLead ? "прошло" : "Прошло"} 6 мес с осмотра в ${clinicName}. Пора на профгигиену для сохранения гарантии: ${bookingUrl}`;
+				return `${smsLead}${smsLead ? "прошло" : "Прошло"} 6 мес с осмотра${smsClinicPart}. Пора на профгигиену для сохранения гарантии${bookingUrl ? `: ${bookingUrl}` : "."}`;
 		}
 	}
 
@@ -32,32 +43,32 @@ export function buildRecallMessageContent(
 			case "implants":
 				return (
 					`${hello}\n\n` +
-					`Стоматологическая клиника «${clinicName}» заботится о Вашей улыбке.\n` +
-					`Прошел год с момента установки имплантатов. ${doctor ? `Доктор ${doctor} приглашает` : "Приглашаем"} Вас на плановый рентген-контроль и гарантийный осмотр.\n\n` +
-					`Записаться на приём:\n${bookingUrl}\n\n` +
-					`Или просто напишите нам ответное сообщение!`
+					`${clinicLabel}.\n` +
+					`Прошел год с момента установки имплантатов. ${doctor ? `Доктор ${doctor} приглашает` : "Приглашаем"} вас на плановый рентген-контроль и гарантийный осмотр.` +
+					bookingBlock("Записаться на приём") +
+					`\n\nИли просто напишите нам ответное сообщение.`
 				);
 			case "orthodontics":
 				return (
 					`${goodDay}\n\n` +
-					`Клиника «${clinicName}». ${doctor ? `Ваш ортодонт ${doctor} ждет Вас` : "Ждем Вас"} на плановый контроль ретейнеров и капп.\n` +
-					`Это необходимо для сохранения ровного положения зубов.\n\n` +
-					`Выбрать удобное время:\n${bookingUrl}`
+					`${shortClinicLabel}. ${doctor ? `Ваш ортодонт ${doctor} ждет вас` : "Ждем вас"} на плановый контроль ретейнеров и капп.\n` +
+					`Это нужно, чтобы сохранить ровное положение зубов.` +
+					bookingBlock("Выбрать удобное время")
 				);
 			case "endodontics":
 				return (
 					`${hello}\n\n` +
-					`Стоматология «${clinicName}». Подошел срок контрольного осмотра после эндодонтического лечения${doctor ? ` у доктора ${doctor}` : ""}.\n\n` +
-					`Онлайн-запись:\n${bookingUrl}`
+					`${clinicLabel}. Подошел срок контрольного осмотра после лечения каналов${doctor ? ` у доктора ${doctor}` : ""}.` +
+					bookingBlock("Онлайн-запись")
 				);
 			case "hygiene":
 			default:
 				return (
 					`${hello}\n\n` +
-					`Прошло 6 месяцев с Вашего последнего визита в «${clinicName}».\n` +
-					`${doctor ? `Доктор ${doctor} рекомендует` : "Рекомендуем"} пройти плановый осмотр и профессиональную гигиену для сохранения гарантий и здоровья зубов.\n\n` +
-					`Онлайн-запись без звонков:\n${bookingUrl}\n\n` +
-					`Будем рады видеть Вас!`
+					`Прошло 6 месяцев с вашего последнего визита${visitClinicPart}.\n` +
+					`${doctor ? `Доктор ${doctor} рекомендует` : "Рекомендуем"} пройти плановый осмотр и профессиональную гигиену для сохранения гарантии и здоровья зубов.` +
+					bookingBlock("Онлайн-запись без звонков") +
+					`\n\nБудем рады видеть вас!`
 				);
 		}
 	}
@@ -66,31 +77,31 @@ export function buildRecallMessageContent(
 		case "implants":
 			return (
 				`${hello}\n\n` +
-				`Стоматология «${clinicName}» беспокоится о здоровье Ваших зубов.\n` +
-				`Прошел 1 год с момента установки коронок на имплантатах. ${doctor ? `Доктор ${doctor} ждет Вас` : "Ждем Вас"} на контрольный рентген-осмотр и специализированную гигиену для сохранения гарантии.\n\n` +
-				`Запись к доктору:\n${bookingUrl}\n\n` +
-				`Или ответьте на это сообщение, и администратор подберет слот!`
+				`${clinicLabel}.\n` +
+				`Прошел год с момента установки коронок на имплантатах. ${doctor ? `Доктор ${doctor} ждет вас` : "Ждем вас"} на контрольный рентген-осмотр и профессиональную гигиену для сохранения гарантии.` +
+				bookingBlock("Запись к доктору") +
+				`\n\nИли ответьте на это сообщение — администратор подберет время.`
 			);
 		case "orthodontics":
 			return (
 				`${hello}\n\n` +
-				`Клиника «${clinicName}». ${doctor ? `Ваш ортодонт ${doctor} приглашает` : "Приглашаем"} на плановый контроль ретейнеров и капп.\n` +
-				`Регулярный чекап гарантирует стабильность ровной дуги зубов.\n\n` +
-				`Записаться онлайн:\n${bookingUrl}`
+				`${shortClinicLabel}. ${doctor ? `Ваш ортодонт ${doctor} приглашает` : "Приглашаем"} на плановый контроль ретейнеров и капп.\n` +
+				`Регулярный осмотр помогает сохранить ровное положение зубов.` +
+				bookingBlock("Записаться онлайн")
 			);
 		case "endodontics":
 			return (
 				`${goodDay}\n\n` +
-				`Стоматология «${clinicName}». Напоминаем о плановом контрольном снимке зуба после лечения${doctor ? ` у доктора ${doctor}` : ""}.\n\n` +
-				`Выбрать время:\n${bookingUrl}`
+				`${clinicLabel}. Напоминаем о плановом контрольном снимке зуба после лечения${doctor ? ` у доктора ${doctor}` : ""}.` +
+				bookingBlock("Выбрать время")
 			);
 		case "hygiene":
 		default:
 			return (
 				`${hello}\n\n` +
-				`Клиника «${clinicName}». Напоминаем, что прошло 6 месяцев с последней профгигиены${doctor ? ` у доктора ${doctor}` : ""}.\n\n` +
-				`Регулярная гигиена сохраняет гарантию на лечение и защищает десны.\n\n` +
-				`Записаться онлайн:\n${bookingUrl}`
+				`${shortClinicLabel}. Напоминаем, что прошло 6 месяцев с последней профгигиены${doctor ? ` у доктора ${doctor}` : ""}.\n\n` +
+				`Регулярная гигиена сохраняет гарантию на лечение и защищает десны.` +
+				bookingBlock("Записаться онлайн")
 			);
 	}
 }

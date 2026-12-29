@@ -103,7 +103,7 @@ body.copilot-studio-open .chairside-copilot-hud--floating {
 .chairside-hud-panel {
   width: 720px;
   max-width: calc(100vw - 32px);
-  max-height: min(90vh, 760px);
+  max-height: min(88dvh, 760px);
   display: flex;
   flex-direction: column;
   border-radius: 12px;

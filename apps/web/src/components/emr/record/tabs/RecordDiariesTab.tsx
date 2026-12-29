@@ -552,9 +552,11 @@ ${diary.anesthesiaDetails ? `Анестезия: ${diary.anesthesiaDetails}\n` :
 								<div className="text-[11px] text-[var(--muted,#64748b)] mb-1">• Материалы: {diary.appliedMaterials}</div>
 							)}
 							{diary.digitalSignatureHash && (
-								<div className="mt-2 text-[11px] text-[var(--ok-fg,#15803d)] flex items-center gap-1">
-									<ShieldCheck className="w-3.5 h-3.5" />
-									<span>Заверено УКЭП: {diary.digitalSignatureHash.slice(0, 20)}…</span>
+								<div className="mt-2 text-[11px] text-[var(--ok-fg,#15803d)] flex items-center gap-1 min-w-0">
+									<ShieldCheck className="w-3.5 h-3.5 shrink-0" />
+									<span className="truncate font-mono select-all" title={diary.digitalSignatureHash}>
+										Заверено УКЭП: {diary.digitalSignatureHash}
+									</span>
 								</div>
 							)}
 							{diary.id ? <DiaryRevisionHistoryPanel diaryId={diary.id} /> : null}

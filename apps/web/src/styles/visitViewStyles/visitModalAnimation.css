@@ -37,7 +37,7 @@
 	z-index: var(--z-modal, 115);
 	width: 95%;
 	max-width: 500px;
-	max-height: min(720px, 94vh);
+	max-height: min(720px, 88dvh);
 	background: var(--paper-strong, var(--paper, #fff));
 	border: 1px solid var(--line, #e2e8f0);
 	border-radius: 12px;

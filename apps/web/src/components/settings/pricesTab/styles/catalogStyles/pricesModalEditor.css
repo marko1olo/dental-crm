@@ -9,13 +9,13 @@
 }
 
 .premium-modal-content {
-	width: 100%; max-width: 520px; max-height: 90vh; background: var(--paper); border: 1px solid var(--line);
+	width: 100%; max-width: 520px; max-height: 88dvh; background: var(--paper); border: 1px solid var(--line);
 	border-radius: 16px; box-shadow: 0 20px 40px rgba(0, 0, 0, 0.25); display: flex; flex-direction: column; overflow: hidden;
 }
 
 .premium-modal-header {
 	display: flex; align-items: center; justify-content: space-between; padding: 16px 20px;
-	border-bottom: 1px solid var(--line); background: var(--paper-soft);
+	border-bottom: 1px solid var(--line); background: var(--paper-soft); flex-shrink: 0;
 }
 .premium-modal-header h3 { margin: 0; font-size: 16px; font-weight: 700; color: var(--ink); }
 
@@ -26,12 +26,12 @@
 .premium-modal-close:hover { color: var(--ink); background: var(--line); }
 
 .premium-modal-body {
-	padding: 20px; overflow-y: auto; display: flex; flex-direction: column; gap: 16px;
+	padding: 20px; flex: 1 1 auto; min-height: 0; overflow-y: auto; display: flex; flex-direction: column; gap: 16px;
 }
 
 .premium-modal-footer {
 	display: flex; align-items: center; justify-content: flex-end; gap: 10px;
-	padding: 14px 20px; border-top: 1px solid var(--line); background: var(--paper-soft);
+	padding: 14px 20px; border-top: 1px solid var(--line); background: var(--paper-soft); flex-shrink: 0;
 }
 
 .staff-form-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }

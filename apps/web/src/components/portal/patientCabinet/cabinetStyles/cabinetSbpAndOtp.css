@@ -21,12 +21,16 @@
 	box-shadow: var(--pc-shadow);
 	width: 100%;
 	max-width: 480px;
-	max-height: 90vh;
+	max-height: 88dvh;
 	overflow-y: auto;
 	display: flex;
 	flex-direction: column;
 	gap: 16px;
 	padding: 20px;
+}
+
+.pc-sheet-window > * {
+	flex-shrink: 0;
 }
 
 .pc-qr-container {

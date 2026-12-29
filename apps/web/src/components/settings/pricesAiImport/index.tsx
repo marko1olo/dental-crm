@@ -134,7 +134,7 @@ export const SettingsPricesAiImportSection: React.FC<
 							borderRadius: "12px",
 							width: "95vw",
 							maxWidth: "1400px",
-							height: "90vh",
+							height: "88dvh",
 							maxHeight: "900px",
 							display: "flex",
 							flexDirection: "column",
@@ -170,7 +170,7 @@ export const SettingsPricesAiImportSection: React.FC<
 							</DenteButton>
 						</div>
 
-						<div style={{ flex: 1, overflow: "hidden" }}>
+						<div style={{ flex: 1, minHeight: 0, overflow: "hidden" }}>
 							<PriceListMappingDiffView
 								items={mappingDiffItems}
 								onApply={(approved) => handleBatchImportSubmit(approved)}

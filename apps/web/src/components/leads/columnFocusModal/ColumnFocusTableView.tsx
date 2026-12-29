@@ -7,6 +7,8 @@ import { CheckSquare, MessageSquare, Square } from "lucide-react";
 import React from "react";
 import { formatWhatsAppUrl, rublesToKopecks, sanitizeTelHref } from "@dental/shared";
 import type { Lead } from "../../../store/leadsStore";
+import { useAppStore } from "../../../store/appStore";
+import { formatLeadWhatsAppMessage } from "../card/leadCardFormatters";
 import { CHANNEL_DISPLAY_NAMES } from "../../telephony/telephonyAttribution";
 import { normalizeMarketingChannel } from "../leadsFunnelTypes";
 import { getLeadSlaStatus } from "../leadsKanbanTypes";
@@ -33,7 +35,11 @@ export const ColumnFocusTableView: React.FC<ColumnFocusTableViewProps> = ({
 	nextStageInfo,
 	visibleLimit,
 	onLoadMore,
+	clinicName,
 }) => {
+	const storeClinicName = useAppStore(
+		(s) => s.dashboard?.clinicSettings?.profile?.clinicName || s.dashboard?.clinicName || "",
+	);
 	const allSelected =
 		selectedLeadIds.size >= displayLeads.length && displayLeads.length > 0;
 
@@ -97,7 +103,7 @@ export const ColumnFocusTableView: React.FC<ColumnFocusTableViewProps> = ({
 						<a
 							href={formatWhatsAppUrl(
 								lead.phone,
-								`Здравствуйте, ${lead.name}! Вас беспокоит DENTE.`,
+								formatLeadWhatsAppMessage(lead.name, clinicName ?? storeClinicName),
 							)}
 							target="_blank"
 							rel="noopener noreferrer"
@@ -243,6 +249,7 @@ export const ColumnFocusTableView: React.FC<ColumnFocusTableViewProps> = ({
 						onScheduleLead={onScheduleLead}
 						onCreatePatient={onCreatePatient}
 						onClose={onClose}
+						clinicName={clinicName ?? storeClinicName}
 					/>
 				)}
 			/>

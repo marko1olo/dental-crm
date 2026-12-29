@@ -1,16 +1,20 @@
 import { AlertCircle, Phone, RotateCw, WifiOff } from "lucide-react";
 import type React from "react";
+import { sanitizeTelHref } from "../../utils/inputSanitation";
 import { DenteButton } from "../ui/DenteButton";
 
 export interface BookingSlotsErrorFallbackProps {
 	readonly slotError: string;
+	readonly clinicPhone?: string | undefined;
 	readonly onRetry?: (() => void) | undefined;
 }
 
 export const BookingSlotsErrorFallback: React.FC<BookingSlotsErrorFallbackProps> = ({
 	slotError,
+	clinicPhone,
 	onRetry,
 }) => {
+	const clinicTelHref = sanitizeTelHref(clinicPhone);
 	const isNetworkOrOffline =
 		slotError.toLowerCase().includes("интернет") ||
 		slotError.toLowerCase().includes("сетев") ||
@@ -39,20 +43,22 @@ export const BookingSlotsErrorFallback: React.FC<BookingSlotsErrorFallbackProps>
 					{slotError}
 				</p>
 				<div className="flex flex-wrap items-center justify-center gap-2">
-					<a
-						href="tel:+78000000000"
-						className="primary-button inline-flex items-center gap-2 py-2.5 px-4 rounded-lg font-semibold text-sm min-h-[44px]"
-						data-testid="call-clinic-btn"
-					>
-						<Phone size={16} />
-						<span>Позвонить в клинику</span>
-					</a>
+					{clinicTelHref ? (
+						<a
+							href={clinicTelHref}
+							className="primary-button inline-flex items-center gap-2 py-2.5 px-4 rounded-lg font-semibold text-sm min-h-[44px]"
+							data-testid="call-clinic-btn"
+						>
+							<Phone size={16} />
+							<span>Позвонить в клинику</span>
+						</a>
+					) : null}
 					{onRetry && (
 						<DenteButton
-							variant="secondary"
+							variant={clinicTelHref ? "secondary" : "primary"}
 							size="md"
 							type="button"
-							className="secondary-button min-h-[44px]"
+							className={clinicTelHref ? "secondary-button min-h-[44px]" : "min-h-[44px]"}
 							onClick={onRetry}
 							data-testid="retry-slots-btn"
 						>

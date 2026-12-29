@@ -114,4 +114,5 @@ export interface ColumnFocusCardsListProps extends ColumnFocusListBaseProps {}
 
 export interface ColumnFocusTableViewProps extends ColumnFocusListBaseProps {
 	onToggleSelectAll: () => void;
+	clinicName?: string | undefined;
 }
