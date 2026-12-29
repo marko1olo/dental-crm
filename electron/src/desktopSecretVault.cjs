@@ -154,10 +154,39 @@ function unsealVaultRecord(fileBytes, backend) {
 }
 
 function writeVaultAtomically(vaultPath, sealedBuffer) {
-	fs.mkdirSync(path.dirname(vaultPath), { recursive: true });
-	const tmpPath = `${vaultPath}.tmp-${process.pid}-${Date.now()}`;
-	fs.writeFileSync(tmpPath, sealedBuffer, { mode: 0o600 });
-	fs.renameSync(tmpPath, vaultPath);
+	const dir = path.dirname(vaultPath);
+	fs.mkdirSync(dir, { recursive: true });
+	const tmpPath = `${vaultPath}.tmp-${process.pid}-${Date.now()}-${crypto.randomBytes(6).toString("hex")}`;
+	let fd = null;
+	try {
+		fd = fs.openSync(tmpPath, "w", 0o600);
+		fs.writeSync(fd, sealedBuffer, 0, sealedBuffer.length, 0);
+		fs.fsyncSync(fd);
+		fs.closeSync(fd);
+		fd = null;
+		fs.renameSync(tmpPath, vaultPath);
+	} catch (err) {
+		if (fd !== null) {
+			try {
+				fs.closeSync(fd);
+			} catch (closeErr) {
+				logger.warn("Failed to close vault temp descriptor during rollback", {
+					error: closeErr instanceof Error ? closeErr.message : String(closeErr),
+				});
+			}
+		}
+		if (fs.existsSync(tmpPath)) {
+			try {
+				fs.unlinkSync(tmpPath);
+			} catch (unlinkErr) {
+				logger.warn("Failed to remove orphaned vault temp file", {
+					tmpPath,
+					error: unlinkErr instanceof Error ? unlinkErr.message : String(unlinkErr),
+				});
+			}
+		}
+		throw err;
+	}
 }
 
 function validateVaultSecretsShape(secrets) {
@@ -187,17 +216,25 @@ function loadOrCreateDesktopSecrets(options = {}) {
 	if (fs.existsSync(vaultPath)) {
 		const fileBytes = fs.readFileSync(vaultPath);
 		const record = unsealVaultRecord(fileBytes, backend);
-		let mutated = false;
-		const generatedFallback = generateCryptographicSecrets();
-		for (const keyName of SECRET_KEYS) {
-			if (typeof record.secrets[keyName] !== "string" || record.secrets[keyName].trim().length < 16) {
-				record.secrets[keyName] = generatedFallback[keyName];
-				mutated = true;
+		if (!validateVaultSecretsShape(record.secrets)) {
+			let mutated = false;
+			const generatedFallback = generateCryptographicSecrets();
+			for (const keyName of SECRET_KEYS) {
+				const minBytes = keyName === "clinicEncryptionKey" ? 32 : 16;
+				const val = record.secrets[keyName];
+				if (
+					typeof val !== "string" ||
+					val.trim().length < 16 ||
+					(keyName === "clinicEncryptionKey" && Buffer.byteLength(val, "utf8") < minBytes)
+				) {
+					record.secrets[keyName] = generatedFallback[keyName];
+					mutated = true;
+				}
 			}
-		}
-		if (mutated) {
-			record.updatedAt = new Date().toISOString();
-			writeVaultAtomically(vaultPath, sealVaultRecord(record, backend));
+			if (mutated) {
+				record.updatedAt = new Date().toISOString();
+				writeVaultAtomically(vaultPath, sealVaultRecord(record, backend));
+			}
 		}
 		cachedVaultSecrets = { ...record.secrets };
 		cachedVaultUserDataDir = path.resolve(userDataDir);
@@ -274,18 +311,37 @@ function getVaultStatus(options = {}) {
 			recoveryExportedAt: null,
 		};
 	}
-	const record = unsealVaultRecord(fs.readFileSync(vaultPath), backend);
-	return {
-		initialized: true,
-		locked: false,
-		dpapiAvailable: true,
-		backend: backend.label,
-		vaultId: record.vaultId,
-		createdAt: record.createdAt,
-		recoveryExportPending: !record.recoveryExportedAt,
-		recoveryExportedAt: record.recoveryExportedAt || null,
-		secretsHealthy: validateVaultSecretsShape(record.secrets),
-	};
+	try {
+		const record = unsealVaultRecord(fs.readFileSync(vaultPath), backend);
+		return {
+			initialized: true,
+			locked: false,
+			dpapiAvailable: true,
+			backend: backend.label,
+			vaultId: record.vaultId,
+			createdAt: record.createdAt,
+			recoveryExportPending: !record.recoveryExportedAt,
+			recoveryExportedAt: record.recoveryExportedAt || null,
+			secretsHealthy: validateVaultSecretsShape(record.secrets),
+		};
+	} catch (err) {
+		const errorMsg = err instanceof Error ? err.message : String(err);
+		logger.warn("Vault file is corrupted or unreadable during status probe", {
+			vaultPath,
+			error: errorMsg,
+		});
+		return {
+			initialized: true,
+			locked: true,
+			corrupted: true,
+			dpapiAvailable: true,
+			backend: backend.label,
+			recoveryExportPending: false,
+			recoveryExportedAt: null,
+			secretsHealthy: false,
+			error: errorMsg,
+		};
+	}
 }
 
 function formatGroupedRecoveryCode(hexKey) {

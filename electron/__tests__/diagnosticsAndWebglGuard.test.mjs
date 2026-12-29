@@ -57,14 +57,59 @@ test("journalRing enforces maxEntries FIFO, maxFileBytes cap, atomic JSONL write
 			[4, 5, 6, 7, 8],
 		);
 
-		// Reloading ignores malformed lines without throwing
-		fs.appendFileSync(journal.filePath, "{broken json line\n{\"only\":1}\n", "utf8");
+		// Reloading ignores malformed lines without throwing (including JSON arrays)
+		fs.appendFileSync(journal.filePath, "{broken json line\n{\"only\":1}\n[]\n[\"str\"]\n", "utf8");
 		const reloaded = journalMod.createJournalRing({
 			userDataDir: tmpDir,
 			maxEntries: 5,
 			flushDelayMs: 60_000,
 		});
 		assert.equal(reloaded.snapshot().length, 5);
+
+		// Symlink journal target must be refused during load/read
+		const symDir = makeTmpDir("dente-journal-sym-");
+		const outsideSecret = path.join(symDir, "outside.jsonl");
+		fs.writeFileSync(
+			outsideSecret,
+			`${JSON.stringify({ timestampIso: "2026-12-29T00:00:00.000Z", kind: "action", message: "OUTSIDE_SECRET" })}\n`,
+			"utf8",
+		);
+		const symLogsDir = path.join(symDir, "logs");
+		fs.mkdirSync(symLogsDir, { recursive: true });
+		const symJournalPath = path.join(symLogsDir, "journal-last.jsonl");
+		let symCreated = false;
+		try {
+			fs.symlinkSync(outsideSecret, symJournalPath, "file");
+			symCreated = true;
+		} catch (err) {
+			if (!err || (err.code !== "EPERM" && err.code !== "EACCES")) throw err;
+		}
+		if (symCreated) {
+			const symJournal = journalMod.createJournalRing({ userDataDir: symDir, flushDelayMs: 60_000 });
+			assert.deepEqual(symJournal.snapshot(), []);
+			assert.deepEqual(symJournal.readEntries(), []);
+			symJournal.dispose();
+		}
+
+		// Atomic flush failure cleans up orphaned .tmp-* file
+		const failFlushDir = makeTmpDir("dente-journal-failflush-");
+		const failJournal = journalMod.createJournalRing({ userDataDir: failFlushDir, flushDelayMs: 60_000 });
+		failJournal.push("action", "Pending flush entry");
+		const origFsyncSync = fs.fsyncSync;
+		fs.fsyncSync = () => {
+			throw new Error("SIMULATED_JOURNAL_FSYNC_FAIL");
+		};
+		try {
+			const failRes = failJournal.flushSync();
+			assert.equal(failRes.ok, false);
+		} finally {
+			fs.fsyncSync = origFsyncSync;
+		}
+		const failLogsFiles = fs.existsSync(path.join(failFlushDir, "logs"))
+			? fs.readdirSync(path.join(failFlushDir, "logs"))
+			: [];
+		assert.deepEqual(failLogsFiles, [], "Failed journal flush must remove orphaned .tmp-* file");
+		failJournal.dispose();
 
 		// Byte cap evicts oldest entries even when entry count < maxEntries
 		const byteCapped = journalMod.createJournalRing({

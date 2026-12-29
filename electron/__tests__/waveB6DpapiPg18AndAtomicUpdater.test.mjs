@@ -47,7 +47,7 @@ async function reserveClosedPort() {
 	return port;
 }
 
-test("Wave B6 DesktopSecretVault seals secrets via DPAPI/AES-GCM, hides plaintext, and enforces one-time recovery export", () => {
+test("Wave B6 DesktopSecretVault seals secrets via DPAPI/AES-GCM, hides plaintext, and enforces one-time recovery export", async () => {
 	const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), "dente-b6-vault-"));
 	const masterKey = crypto.randomBytes(32);
 	const backend = secretVault.createAesGcmStorageBackend(masterKey);
@@ -133,6 +133,39 @@ test("Wave B6 DesktopSecretVault seals secrets via DPAPI/AES-GCM, hides plaintex
 		assert.throws(() =>
 			secretVault.loadOrCreateDesktopSecrets({ userDataDir: diDir, cryptoBackend: backend }),
 		);
+		const corruptStatus = secretVault.getVaultStatus({ userDataDir: diDir, cryptoBackend: backend });
+		assert.equal(corruptStatus.initialized, true);
+		assert.equal(corruptStatus.locked, true);
+		assert.equal(corruptStatus.corrupted, true);
+		assert.equal(corruptStatus.secretsHealthy, false);
+		assert.ok(corruptStatus.error);
+
+		// Atomic write failure must clean up orphaned .tmp-* files and leave existing vault intact
+		const atomicDir = path.join(tmpDir, "atomic-fail");
+		const origVaultCreated = secretVault.loadOrCreateDesktopSecrets({
+			userDataDir: atomicDir,
+			cryptoBackend: backend,
+		});
+		const origVaultBytes = readBinaryContainer(origVaultCreated.vaultPath);
+		const origFsyncSync = fs.fsyncSync;
+		fs.fsyncSync = () => {
+			throw new Error("SIMULATED_FSYNC_ENOSPC");
+		};
+		try {
+			assert.throws(
+				() =>
+					secretVault.exportOneTimeRecoveryKey({
+						userDataDir: atomicDir,
+						cryptoBackend: backend,
+					}),
+				/SIMULATED_FSYNC_ENOSPC/,
+			);
+		} finally {
+			fs.fsyncSync = origFsyncSync;
+		}
+		const atomicEntries = await fs.promises.readdir(atomicDir);
+		assert.deepEqual(atomicEntries, [secretVault.VAULT_FILE_NAME]);
+		assert.deepEqual(readBinaryContainer(origVaultCreated.vaultPath), origVaultBytes);
 
 		// Recovery restore on a fresh PC vault rejects bad checksum and restores valid payload
 		const newPcDir = path.join(tmpDir, "new-pc");

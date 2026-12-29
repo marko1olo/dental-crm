@@ -355,6 +355,28 @@ describe("Slot 10: Electron Zero-Brick BootState, CT Viewer Temp/Symlink/.7z, TW
 		assert.equal(fs.existsSync(liveDir), false, "Exited viewer temp dir must be cleaned on close");
 		assert.equal(closedCleanup.removed.includes(path.resolve(liveDir)), true);
 		assert.equal(fs.existsSync(freshDir), true, "Fresh untracked temp dir must remain untouched");
+
+		// F) Symlink studyPath passed directly to launchExternalCtViewer must be rejected before spawn
+		const realStudyDir = path.join(workDir, "real_study");
+		fs.mkdirSync(realStudyDir, { recursive: true });
+		fs.writeFileSync(path.join(realStudyDir, "slice.dcm"), makeSyntheticDicomBuffer("REAL"));
+		const linkStudyPath = path.join(workDir, "linked_study.zip");
+		if (tryCreateSymlink(cleanZipPath, linkStudyPath, "file")) {
+			let symStudySpawned = false;
+			const symStudyRes = await ctViewerBridge.launchExternalCtViewer({
+				viewerId: "generic",
+				exePath: fakeExe,
+				studyPath: linkStudyPath,
+				tempRootDir: ctTempRoot,
+				spawnFn: () => {
+					symStudySpawned = true;
+					return { pid: 12345, once() {}, unref() {} };
+				},
+			});
+			assert.equal(symStudyRes.success, false);
+			assert.equal(symStudyRes.code, "SYMLINK_STUDY_PATH_BLOCKED");
+			assert.equal(symStudySpawned, false);
+		}
 	});
 
 	it("3. twainWiaScannerBridge deletes temp files in finally, enforces 16MiB helper limit before read, and stabilizes HotFolder reads", async () => {

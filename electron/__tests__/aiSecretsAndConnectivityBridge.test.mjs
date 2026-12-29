@@ -86,6 +86,55 @@ test("Electron DPAPI AI secret sealing never leaks keys to renderer and hydrates
 			0,
 		);
 
+		// Encryption mode mismatch must fail closed
+		const aiFilePath = path.join(vaultRoot, aiSecretsBridge.AI_KEYS_FILE_NAME);
+		const validAiBytes = await readSealedVaultBytes(aiFilePath);
+		const wrongModeBytes = Buffer.from(validAiBytes);
+		wrongModeBytes[8] = 99;
+		fs.writeFileSync(aiFilePath, wrongModeBytes);
+		const mismatchStatus = aiSecretsBridge.getSealedAiProviderKeyStatuses({
+			userDataDir: vaultRoot,
+			safeStorage: mockSafe,
+		});
+		assert.equal(mismatchStatus.configuredCount, 0);
+		assert.match(mismatchStatus.error || "", /mode mismatch/i);
+		fs.writeFileSync(aiFilePath, validAiBytes);
+
+		// Atomic write failure must clean up orphaned .tmp files and preserve existing sealed AI keys
+		const origFsyncSync = fs.fsyncSync;
+		fs.fsyncSync = () => {
+			throw new Error("SIMULATED_AI_KEYS_FSYNC_FAIL");
+		};
+		try {
+			assert.throws(
+				() =>
+					aiSecretsBridge.saveSealedAiProviderKey(
+						{ providerId: "openai", apiKey: "sk-proj-synthetic-key-1234567890" },
+						{ userDataDir: vaultRoot, safeStorage: mockSafe },
+					),
+				/SIMULATED_AI_KEYS_FSYNC_FAIL/,
+			);
+		} finally {
+			fs.fsyncSync = origFsyncSync;
+		}
+		assert.deepEqual(
+			fs.readdirSync(vaultRoot).filter((name) => name.endsWith(".tmp")),
+			[],
+			"No orphaned .tmp file may remain after fsync failure",
+		);
+		assert.deepEqual(await readSealedVaultBytes(aiFilePath), validAiBytes);
+
+		// triggerLoopbackManifestSync scrubs secrets from fetch error messages
+		const syncErrRes = await aiSecretsBridge.triggerLoopbackManifestSync({
+			loopbackUrl: "http://127.0.0.1:4100",
+			fetchFn: async () => {
+				throw new Error(`fetch failed with ${rawSecret} Bearer secretTok999`);
+			},
+		});
+		assert.equal(syncErrRes.synced, false);
+		assert.equal(syncErrRes.errorMessage.includes(rawSecret), false);
+		assert.equal(syncErrRes.errorMessage.includes("secretTok999"), false);
+
 		// Error messages must scrub accidental key-like fragments
 		const scrubbed = aiSecretsBridge.scrubSecretLikeText(
 			`Upstream failed with ${rawSecret} and Bearer tok_12345`,

@@ -211,10 +211,15 @@ function unsealRecordsMap(fileBytes, backend) {
 	if (!fileBytes.subarray(0, AI_KEYS_MAGIC.length).equals(AI_KEYS_MAGIC)) {
 		throw new Error("Sealed AI keys magic mismatch");
 	}
+	const storedMode = fileBytes[AI_KEYS_MAGIC.length];
+	const expectedMode = backend.mode ?? MODE_DI;
+	if (storedMode !== expectedMode) {
+		throw new Error(`Sealed AI keys encryption mode mismatch (file=${storedMode}, active=${expectedMode})`);
+	}
 	const payload = fileBytes.subarray(AI_KEYS_MAGIC.length + 1);
 	const plaintext = backend.decryptText(payload);
 	const parsed = JSON.parse(plaintext);
-	return parsed && typeof parsed === "object" ? parsed : {};
+	return parsed && typeof parsed === "object" && !Array.isArray(parsed) ? parsed : {};
 }
 
 function readRawKeyMapSafe(userDataDir, options = {}) {
@@ -241,9 +246,37 @@ function writeRawKeyMapAtomic(userDataDir, map, options = {}) {
 	const filePath = getSealedAiKeysFilePath(userDataDir);
 	fs.mkdirSync(path.dirname(filePath), { recursive: true });
 	const sealed = sealRecordsMap(map, backend);
-	const tmpPath = `${filePath}.${process.pid}.${Date.now()}.tmp`;
-	fs.writeFileSync(tmpPath, sealed, { mode: 0o600 });
-	fs.renameSync(tmpPath, filePath);
+	const tmpPath = `${filePath}.${process.pid}.${Date.now()}.${crypto.randomBytes(6).toString("hex")}.tmp`;
+	let fd = null;
+	try {
+		fd = fs.openSync(tmpPath, "w", 0o600);
+		fs.writeSync(fd, sealed, 0, sealed.length, 0);
+		fs.fsyncSync(fd);
+		fs.closeSync(fd);
+		fd = null;
+		fs.renameSync(tmpPath, filePath);
+	} catch (err) {
+		if (fd !== null) {
+			try {
+				fs.closeSync(fd);
+			} catch (closeErr) {
+				logger.warn("Failed to close sealed AI keys temp descriptor", {
+					error: scrubSecretLikeText(closeErr instanceof Error ? closeErr.message : String(closeErr)),
+				});
+			}
+		}
+		if (fs.existsSync(tmpPath)) {
+			try {
+				fs.unlinkSync(tmpPath);
+			} catch (unlinkErr) {
+				logger.warn("Failed to remove orphaned sealed AI keys temp file", {
+					tmpPath,
+					error: scrubSecretLikeText(unlinkErr instanceof Error ? unlinkErr.message : String(unlinkErr)),
+				});
+			}
+		}
+		throw err;
+	}
 }
 
 function saveSealedAiProviderKey(input, options = {}) {
@@ -367,7 +400,7 @@ async function triggerLoopbackManifestSync(options = {}) {
 		return {
 			synced: false,
 			errorCode: "loopback_unreachable",
-			errorMessage: err instanceof Error ? err.message : String(err),
+			errorMessage: scrubSecretLikeText(err instanceof Error ? err.message : String(err)),
 		};
 	}
 }

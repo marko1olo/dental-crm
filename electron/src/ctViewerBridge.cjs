@@ -46,6 +46,12 @@ function isBlockedArchiveExecutableName(entryName) {
 
 async function removeCtTempDirQuietly(dirPath) {
 	if (!dirPath) return false;
+	const resolved = path.resolve(dirPath);
+	const tracked = activeCtTempDirs.get(resolved);
+	if (tracked && Number.isInteger(tracked.pid) && tracked.pid > 0 && isProcessAlive(tracked.pid)) {
+		logger.warn("Skipped removing CT temp dir with live PID", { dirPath: resolved, pid: tracked.pid });
+		return false;
+	}
 	try {
 		await fs.promises.rm(dirPath, { recursive: true, force: true });
 		activeCtTempDirs.delete(path.resolve(dirPath));
@@ -351,7 +357,25 @@ async function extractCtZipWithMeta(zipPath, options = {}) {
 							return;
 						}
 						try {
-							await fs.promises.mkdir(path.dirname(containment.resolvedPath), { recursive: true });
+							const targetDir = path.dirname(containment.resolvedPath);
+							// Reject any symlink directory under extractFolder (defense-in-depth).
+							const relCheck = path.relative(extractFolder, targetDir);
+							if (relCheck && relCheck !== ".") {
+								let cur = extractFolder;
+								for (const seg of relCheck.split(path.sep)) {
+									cur = path.join(cur, seg);
+									try {
+										const st = await fs.promises.lstat(cur);
+										if (st.isSymbolicLink()) {
+											throw new Error(`ZIP_SYMLINK_BLOCKED:${entryName}`);
+										}
+									} catch (stErr) {
+										const code = stErr && typeof stErr === "object" && "code" in stErr ? String(stErr.code) : "";
+										if (code !== "ENOENT") throw stErr;
+									}
+								}
+							}
+							await fs.promises.mkdir(targetDir, { recursive: true });
 							let entryBytes = 0;
 							readStream.on("data", (chunk) => {
 								entryBytes += chunk.length;
@@ -490,13 +514,37 @@ async function launchExternalCtViewer({
 			canFallbackToInternalStudio: true,
 		};
 	}
-	if (studyPath && !fs.existsSync(studyPath)) {
-		return {
-			success: false,
-			viewerName: path.basename(targetExe),
-			error: `Папка исследования или DICOM-файл не найден: ${studyPath}`,
-			canFallbackToInternalStudio: true,
-		};
+	if (studyPath) {
+		let studyStat;
+		try {
+			studyStat = fs.lstatSync(studyPath);
+		} catch (err) {
+			const code = err && typeof err === "object" && "code" in err ? String(err.code) : "";
+			if (code === "ENOENT" || code === "ENOTDIR") {
+				return {
+					success: false,
+					viewerName: path.basename(targetExe),
+					error: `Папка исследования или DICOM-файл не найден: ${studyPath}`,
+					canFallbackToInternalStudio: true,
+				};
+			}
+			return {
+				success: false,
+				viewerName: path.basename(targetExe),
+				error: `Не удалось проверить путь исследования: ${err instanceof Error ? err.message : String(err)}`,
+				canFallbackToInternalStudio: true,
+			};
+		}
+		if (studyStat && studyStat.isSymbolicLink && studyStat.isSymbolicLink()) {
+			logger.warn("Blocked symlink studyPath passed to external CT viewer", { studyPath, viewerId });
+			return {
+				success: false,
+				code: "SYMLINK_STUDY_PATH_BLOCKED",
+				viewerName: path.basename(targetExe),
+				error: "Символическая ссылка не допускается в качестве пути исследования.",
+				canFallbackToInternalStudio: true,
+			};
+		}
 	}
 
 	let effectiveStudyPath = studyPath;

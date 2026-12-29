@@ -112,7 +112,13 @@ function parseJsonlEntries(rawText) {
 		if (!trimmed) continue;
 		try {
 			const obj = JSON.parse(trimmed);
-			if (obj && typeof obj === "object" && typeof obj.timestampIso === "string" && typeof obj.message === "string") {
+			if (
+				obj &&
+				typeof obj === "object" &&
+				!Array.isArray(obj) &&
+				typeof obj.timestampIso === "string" &&
+				typeof obj.message === "string"
+			) {
 				parsed.push(obj);
 			} else {
 				skipped += 1;
@@ -162,12 +168,17 @@ function createJournalRing({
 
 	if (loadExisting && targetPath && fs.existsSync(targetPath)) {
 		try {
-			const raw = fs.readFileSync(targetPath, "utf8");
-			const { entries: loaded, skipped } = parseJsonlEntries(raw);
-			entries.push(...loaded);
-			serializeWithinLimits(entries, capEntries, capBytes);
-			if (skipped > 0) {
-				logger.warn("Skipped malformed entries while loading diagnostic journal", { skipped });
+			const stat = fs.lstatSync(targetPath);
+			if (stat.isSymbolicLink() || !stat.isFile()) {
+				logger.warn("Refusing to load non-regular diagnostic journal file", { targetPath });
+			} else {
+				const raw = fs.readFileSync(targetPath, "utf8");
+				const { entries: loaded, skipped } = parseJsonlEntries(raw);
+				entries.push(...loaded);
+				serializeWithinLimits(entries, capEntries, capBytes);
+				if (skipped > 0) {
+					logger.warn("Skipped malformed entries while loading diagnostic journal", { skipped });
+				}
 			}
 		} catch (err) {
 			logger.warn("Failed to load existing diagnostic journal", {
@@ -230,6 +241,11 @@ function createJournalRing({
 			return snapshot();
 		}
 		try {
+			const stat = fs.lstatSync(targetPath);
+			if (stat.isSymbolicLink() || !stat.isFile()) {
+				logger.warn("Refusing to read non-regular diagnostic journal file", { targetPath });
+				return snapshot();
+			}
 			const raw = fs.readFileSync(targetPath, "utf8");
 			return parseJsonlEntries(raw).entries;
 		} catch (err) {
