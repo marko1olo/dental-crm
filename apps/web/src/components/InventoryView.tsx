@@ -356,7 +356,6 @@ const InventoryViewInner: React.FC<InventoryViewProps> = ({
 					totalValue={totalValue}
 					searchQuery={searchQuery}
 					setSearchQuery={setSearchQuery}
-					isQuickPackagesOpen={isQuickPackagesOpen}
 					setIsQuickPackagesOpen={setIsQuickPackagesOpen}
 					isWritingOffCarpules={isWritingOffCarpules}
 					handleQuickWriteoffCarpules={(options?: unknown) => {

@@ -8,11 +8,13 @@ import React from "react";
 import { Printer } from "lucide-react";
 import { DenteButton, DenteSegmented } from "../../ui";
 import { type CashShiftRecord, formatKopecksToRub } from "../shiftCatalogData";
+import { formatClockTime } from "../shiftDateHelpers";
 
 export interface ShiftJournalListProps {
 	readonly shifts: readonly CashShiftRecord[];
 	readonly filter: "all" | "open" | "closed";
 	readonly onFilterChange: (filter: "all" | "open" | "closed") => void;
+	readonly clinicTimezone?: string | undefined;
 	readonly onPrintZReport?: (shift: CashShiftRecord) => void;
 }
 
@@ -20,6 +22,7 @@ export const ShiftJournalList: React.FC<ShiftJournalListProps> = ({
 	shifts,
 	filter,
 	onFilterChange,
+	clinicTimezone,
 	onPrintZReport,
 }) => {
 	const visibleShifts = shifts.filter((s) => {
@@ -92,7 +95,7 @@ export const ShiftJournalList: React.FC<ShiftJournalListProps> = ({
 								</span>
 							</div>
 							<div className="text-[11px] text-[var(--muted)] mt-0.5">
-								{`${shift.cashierFullName} • Открыта: ${new Date(shift.openedAt).toLocaleTimeString("ru-RU", { hour: "2-digit", minute: "2-digit" })}`}
+								{`${shift.cashierFullName} • Открыта: ${formatClockTime(shift.openedAt, "ru-RU", clinicTimezone) || "—"}`}
 							</div>
 						</div>
 

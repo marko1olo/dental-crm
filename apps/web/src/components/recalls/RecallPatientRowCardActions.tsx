@@ -1,6 +1,7 @@
 import React, { useState, useRef, useEffect } from "react";
 import { CalendarCheck, ChevronRight, Eye, Lightbulb, MessageCircle, MoreHorizontal, Phone, Send } from "lucide-react";
 import { DenteButton } from "../ui/DenteButton";
+import { sanitizeTelHref } from "../../utils/inputSanitation";
 import type { PatientRecallRecord, RecallContactStatus } from "./patientRecallEngine";
 
 export interface RecallPatientRowCardActionsProps {
@@ -41,6 +42,7 @@ export const RecallPatientRowCardActions: React.FC<RecallPatientRowCardActionsPr
 		return () => document.removeEventListener("mousedown", handleClickOutside);
 	}, [isMenuOpen]);
 
+	const telHref = sanitizeTelHref(candidate.phone);
 	const btnSecondary =
 		"recall-action-btn border border-[var(--line)] bg-[var(--paper)] text-[var(--ink)] hover:bg-[var(--paper-soft)] font-medium rounded-lg px-3.5 h-9 text-sm gap-2 inline-flex items-center justify-center shrink-0 shadow-2xs transition-colors";
 
@@ -61,9 +63,9 @@ export const RecallPatientRowCardActions: React.FC<RecallPatientRowCardActionsPr
 			</DenteButton>
 
 			{/* SECONDARY ACTION: ПОЗВОНИТЬ */}
-			{candidate.phone && (
+			{telHref && (
 				<a
-					href={`tel:${candidate.phone.replace(/[^+\d]/g, "")}`}
+					href={telHref}
 					className={`${btnSecondary} recall-action-btn--phone`}
 					data-testid={`recall-phone-btn-${candidate.id}`}
 					title={`Позвонить: ${candidate.phone}`}

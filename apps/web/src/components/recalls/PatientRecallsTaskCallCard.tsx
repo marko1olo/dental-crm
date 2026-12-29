@@ -2,6 +2,7 @@ import React, { useState, useRef, useEffect } from "react";
 import { Calendar, Check, Lightbulb, MessageCircle, MoreHorizontal, Phone, Send } from "lucide-react";
 import { CLINICAL_TASK_CALL_BY_TYPE, type ClinicalTaskCallType } from "@dental/shared";
 import { DenteButton } from "../ui/DenteButton";
+import { sanitizeTelHref } from "../../utils/inputSanitation";
 import type { PatientRecallRecord, RecallContactStatus } from "./patientRecallEngine";
 
 export interface PatientRecallsTaskCallCardProps {
@@ -40,6 +41,7 @@ export const PatientRecallsTaskCallCard: React.FC<PatientRecallsTaskCallCardProp
 	}, [isMenuOpen]);
 
 	const meta = CLINICAL_TASK_CALL_BY_TYPE[taskType];
+	const telHref = sanitizeTelHref(candidate.phone);
 	const btnSecondary =
 		"recall-action-btn border border-[var(--line)] bg-[var(--paper)] text-[var(--ink)] hover:bg-[var(--paper-soft)] font-medium rounded-lg px-3.5 h-9 min-h-[36px] sm:min-h-[36px] text-sm gap-2 inline-flex items-center justify-center shrink-0 shadow-2xs transition-colors";
 
@@ -51,11 +53,15 @@ export const PatientRecallsTaskCallCard: React.FC<PatientRecallsTaskCallCardProp
 			<div className="recall-task-call-card__info">
 				<div className="recall-task-call-card__title-row">
 					<span className="recall-task-call-card__name">{candidate.fullName}</span>
-					{candidate.phone && (
-						<a href={`tel:${candidate.phone.replace(/[^+\d]/g, "")}`} className="recall-task-call-card__phone-link">
+					{telHref ? (
+						<a href={telHref} className="recall-task-call-card__phone-link">
 							{candidate.phone}
 						</a>
-					)}
+					) : candidate.phone?.trim() ? (
+						<span className="recall-task-call-card__phone-link">
+							{candidate.phone}
+						</span>
+					) : null}
 					<span className="recall-badge recall-badge--task-type">
 						{meta?.titleRu || "Сервисный звонок"}
 					</span>
@@ -89,9 +95,9 @@ export const PatientRecallsTaskCallCard: React.FC<PatientRecallsTaskCallCardProp
 				</DenteButton>
 
 				{/* SECONDARY: ПОЗВОНИТЬ */}
-				{candidate.phone && (
+				{telHref && (
 					<a
-						href={`tel:${candidate.phone.replace(/[^+\d]/g, "")}`}
+						href={telHref}
 						className={btnSecondary}
 						style={{ textDecoration: "none" }}
 						data-testid={`btn-call-phone-${candidate.id}`}

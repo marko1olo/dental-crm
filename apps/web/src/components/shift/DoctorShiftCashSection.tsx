@@ -19,6 +19,7 @@ export interface DoctorShiftCashSectionProps {
 	readonly doctorId?: string | undefined;
 	readonly doctorFullName?: string | undefined;
 	readonly clinicName?: string | undefined;
+	readonly clinicTimezone?: string | null | undefined;
 	readonly onPrintStatement?: (() => void) | undefined;
 	readonly className?: string | undefined;
 	readonly userRole?: string | undefined;
@@ -35,6 +36,7 @@ export const DoctorShiftCashSection: React.FC<DoctorShiftCashSectionProps> = ({
 	doctorId,
 	doctorFullName = "",
 	clinicName = isDemoShowcaseMode() ? "ООО «Денте Стоматология»" : "",
+	clinicTimezone,
 	onPrintStatement,
 	className = "",
 	userRole = "doctor",
@@ -100,6 +102,7 @@ export const DoctorShiftCashSection: React.FC<DoctorShiftCashSectionProps> = ({
 			depositRub,
 			doctorCommissionPct: doctorCommissionPct,
 			estimatedDoctorPayoutRub,
+			clinicTimezone,
 		});
 	};
 

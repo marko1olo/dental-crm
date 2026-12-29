@@ -1,6 +1,7 @@
 import type React from "react";
 import { CalendarCheck, ChevronDown, MessageCircle, Phone } from "lucide-react";
 import { DenteButton } from "../ui/DenteButton";
+import { sanitizeTelHref } from "../../utils/inputSanitation";
 import {
 	formatHumanRecallBadge, resolveCandidateTriggerType,
 	type PatientRecallRecord, type RecallContactStatus,
@@ -34,6 +35,7 @@ export const PatientRecallsKanbanCard: React.FC<PatientRecallsKanbanCardProps> =
 		urgencyStatus: candidate.urgencyStatus, daysOverdue: candidate.daysOverdue,
 		dueDate: candidate.dueDate, status: candidate.status,
 	});
+	const telHref = sanitizeTelHref(candidate.phone);
 
 	const btnCls = "recall-action-btn border border-[var(--line)] bg-[var(--paper)] text-[var(--ink)] font-semibold rounded-lg px-2.5 py-1.5 shadow-2xs hover:border-[var(--primary)] hover:bg-[var(--paper-hover)] transition-colors";
 
@@ -41,10 +43,14 @@ export const PatientRecallsKanbanCard: React.FC<PatientRecallsKanbanCardProps> =
 		<div className="recall-kanban-card" data-testid={`kanban-card-${candidate.id}`}>
 			<div className="recall-kanban-card-patient">
 				<div className="recall-kanban-card-name">{candidate.fullName}</div>
-				{candidate.phone ? (
-					<a href={`tel:${candidate.phone}`} className="recall-kanban-card-phone" style={{ textDecoration: "none", color: "inherit", display: "inline-flex", alignItems: "center", gap: "4px" }}>
+				{telHref ? (
+					<a href={telHref} className="recall-kanban-card-phone" style={{ textDecoration: "none", color: "inherit", display: "inline-flex", alignItems: "center", gap: "4px" }}>
 						<Phone size={12} /> <span>{candidate.phone}</span>
 					</a>
+				) : candidate.phone?.trim() ? (
+					<div className="recall-kanban-card-phone" style={{ display: "inline-flex", alignItems: "center", gap: "4px" }}>
+						<Phone size={12} /> <span>{candidate.phone}</span>
+					</div>
 				) : (
 					<div className="recall-kanban-card-phone">телефон не указан</div>
 				)}

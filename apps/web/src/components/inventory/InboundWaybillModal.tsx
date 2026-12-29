@@ -17,6 +17,7 @@ import {
 	DenteBadge,
 	DenteButton,
 	DenteCard,
+	DenteDateInput,
 	DenteInput,
 	DenteMoney,
 	DenteStatusBanner,
@@ -625,11 +626,12 @@ export const InboundWaybillModal: React.FC<InboundWaybillModalProps> = ({
 							))}
 						</datalist>
 					</div>
-					<DenteInput
+					<DenteDateInput
+						mode="date"
 						label="Дата поступления"
-						type="date"
 						value={receiptDate}
-						onChange={(e) => setReceiptDate(e.target.value)}
+						onChange={setReceiptDate}
+						clinicTimezone={clinicTimezone ?? undefined}
 						data-testid="inbound-invoice-date-input"
 					/>
 				</div>
@@ -655,7 +657,7 @@ export const InboundWaybillModal: React.FC<InboundWaybillModalProps> = ({
 						leftIcon={<Box strokeWidth={1.75} />}
 						onClick={() => setIsAddingNewItem(!isAddingNewItem)}
 					>
-						{isAddingNewItem ? "Скрыть форму карточки" : "+ Новый материал в каталог"}
+						{isAddingNewItem ? "Свернуть" : "Новый материал в каталог"}
 					</DenteButton>
 				</div>
 

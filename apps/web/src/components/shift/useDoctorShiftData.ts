@@ -72,18 +72,19 @@ export function useDoctorShiftData({ dashboard }: UseDoctorShiftDataOptions) {
 		return index;
 	}, [dashboard?.patients, isDemo]);
 
-	const todayIso = dashboard?.todayIso || localCalendarDateString();
+	const clinicTimezone = dashboard?.clinicSettings?.profile?.timezone;
+	const todayIso = dashboard?.todayIso || localCalendarDateString(new Date(), clinicTimezone);
 
 	const todayAppointments = useMemo(() => {
 		const raw: ShiftDataAppointment[] = (dashboard?.appointments ?? [])
-			.filter((app) => calendarDateOfInstant(app.startsAt) === todayIso && !["cancelled", "no_show"].includes(String(app.status ?? "").toLowerCase()))
+			.filter((app) => calendarDateOfInstant(app.startsAt, clinicTimezone) === todayIso && !["cancelled", "no_show"].includes(String(app.status ?? "").toLowerCase()))
 			.sort((a, b) => String(a.startsAt).localeCompare(String(b.startsAt)));
 
 		if (raw.length === 0 && isDemo) {
 			return getDemoShiftAppointments(todayIso);
 		}
 		return raw;
-	}, [dashboard?.appointments, todayIso, isDemo]);
+	}, [dashboard?.appointments, clinicTimezone, todayIso, isDemo]);
 
 	const effectivePayments = useMemo(() => {
 		const raw = dashboard?.payments ?? [];

@@ -11,6 +11,7 @@ export interface ShiftDesktopRightColumnProps {
 	doctorId?: string | undefined;
 	activeDoctorFullName: string;
 	clinicName?: string | undefined;
+	clinicTimezone?: string | null | undefined;
 	shiftStats: ShiftViewStats;
 	chairRentalActTrigger: number;
 	setChairRentalNetIncomeRub: (val: number) => void;
@@ -28,6 +29,7 @@ export const ShiftDesktopRightColumn: React.FC<ShiftDesktopRightColumnProps> = (
 	doctorId,
 	activeDoctorFullName,
 	clinicName,
+	clinicTimezone,
 	shiftStats,
 	chairRentalActTrigger,
 	setChairRentalNetIncomeRub,
@@ -65,6 +67,7 @@ export const ShiftDesktopRightColumn: React.FC<ShiftDesktopRightColumnProps> = (
 			doctorId={doctorId}
 			doctorFullName={activeDoctorFullName}
 			clinicName={clinicName ?? ""}
+			clinicTimezone={clinicTimezone}
 			userRole={userRole}
 			completedPatientsCount={shiftStats?.completedCount ?? 0}
 			totalAppointmentsCount={shiftStats?.totalAppointments ?? 0}

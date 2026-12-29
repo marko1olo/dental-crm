@@ -1,5 +1,6 @@
 import { useState, useEffect, useMemo } from "react";
 import {
+	formatKopecksHumanRu,
 	rublesToKopecks,
 	kopecksToRubles,
 	kopecksSub,
@@ -9,6 +10,7 @@ import {
 	generateUuidV7,
 	type Kopecks,
 } from "@dental/shared";
+import { resolveClinicTimeZone } from "@dental/shared/time/clinicTime";
 import { clientLogger } from "../../../services/logging/clientLogger";
 import { denteClinicalMutationHeaders } from "../../../lib/denteRequestHeaders";
 import { StaffActionAuditService } from "../../../services/audit/staffActionAuditService";
@@ -26,6 +28,7 @@ export interface UseDoctorShiftCloseModalLogicParams {
 	readonly doctorFullName?: string | undefined;
 	readonly doctorSpecialtyRu?: string | undefined;
 	readonly clinicName?: string | undefined;
+	readonly clinicTimezone?: string | null | undefined;
 	readonly shiftDateLabel?: string | undefined;
 	readonly shiftStats: DoctorShiftStats;
 	readonly cashSummary?: DoctorShiftCashSummary | undefined;
@@ -99,6 +102,7 @@ export function useDoctorShiftCloseModalLogic(params: UseDoctorShiftCloseModalLo
 		doctorFullName = "",
 		doctorSpecialtyRu = "",
 		clinicName = "ООО «Денте Стоматология»",
+		clinicTimezone,
 		shiftDateLabel,
 		shiftStats,
 		cashSummary,
@@ -107,7 +111,15 @@ export function useDoctorShiftCloseModalLogic(params: UseDoctorShiftCloseModalLo
 		onConfirmClose,
 	} = params;
 
-	const todayLabel = shiftDateLabel || new Date().toLocaleDateString("ru-RU", { day: "2-digit", month: "long", year: "numeric" });
+	const resolvedClinicTz = resolveClinicTimeZone(clinicTimezone);
+	const todayLabel =
+		shiftDateLabel ||
+		new Intl.DateTimeFormat("ru-RU", {
+			day: "2-digit",
+			month: "long",
+			year: "numeric",
+			timeZone: resolvedClinicTz,
+		}).format(new Date());
 	const statsBreakdown = shiftStats.cashBreakdown;
 	const cashRub = cashSummary?.cashRub ?? statsBreakdown?.cashRub ?? 0;
 	const cardRub = cashSummary?.cardRub ?? statsBreakdown?.cardRub ?? 0;
@@ -184,6 +196,7 @@ export function useDoctorShiftCloseModalLogic(params: UseDoctorShiftCloseModalLo
 			depositRub,
 			doctorCommissionPct: commissionPct,
 			estimatedDoctorPayoutRub: calculatedPayoutRub,
+			clinicTimezone: resolvedClinicTz,
 		});
 		StaffActionAuditService.logShiftClose({
 			cashRegisterId: "main_cashier",
@@ -192,7 +205,7 @@ export function useDoctorShiftCloseModalLogic(params: UseDoctorShiftCloseModalLo
 			closingCashKopecks: rublesToKopecks(amt),
 		});
 		setIsEncashmentDone(true);
-		showToast(`Акт инкассации на ${amt.toLocaleString("ru-RU")} ₽ сформирован`, "info");
+		showToast(`Акт инкассации на ${formatKopecksHumanRu(rublesToKopecks(amt))} сформирован`, "info");
 	};
 
 	const [isSendingTelegram, setIsSendingTelegram] = useState<boolean>(false);

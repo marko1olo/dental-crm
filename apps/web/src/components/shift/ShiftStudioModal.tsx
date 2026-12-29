@@ -623,6 +623,7 @@ export const ShiftStudioModal: React.FC<ShiftStudioModalProps> = ({
 							shifts={shiftsJournal}
 							filter={journalFilter}
 							onFilterChange={setJournalFilter}
+							clinicTimezone={clinicProfile?.timezone}
 							onPrintZReport={() => window.print()}
 						/>
 					)}

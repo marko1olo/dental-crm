@@ -1,6 +1,7 @@
 import type React from "react";
 import { Phone } from "lucide-react";
 import { formatPhoneDisplay } from "../../AppHelpers";
+import { sanitizeTelHref } from "../../utils/inputSanitation";
 import {
 	RECALL_CYCLE_CATALOG,
 	formatHumanRecallBadge,
@@ -44,6 +45,7 @@ export const RecallPatientRowCard: React.FC<RecallPatientRowCardProps> = ({
 	});
 
 	const recommendedProcedure = getRecommendedProcedureTitle(candidate.cycleType);
+	const telHref = sanitizeTelHref(candidate.phone);
 
 	return (
 		<article
@@ -81,15 +83,20 @@ export const RecallPatientRowCard: React.FC<RecallPatientRowCardProps> = ({
 				</div>
 
 				<div className="recall-patient-card__meta">
-					{candidate.phone ? (
+					{telHref ? (
 						<a
-							href={`tel:${candidate.phone}`}
+							href={telHref}
 							className="recall-patient-card__phone inline-flex items-center gap-1 min-h-[28px] max-md:min-h-[44px]"
 							title="Позвонить пациенту"
 						>
 							<Phone size={13} />
 							<span>{formatPhoneDisplay(candidate.phone)}</span>
 						</a>
+					) : candidate.phone?.trim() ? (
+						<span className="recall-patient-card__phone inline-flex items-center gap-1 min-h-[28px] max-md:min-h-[44px]">
+							<Phone size={13} />
+							<span>{formatPhoneDisplay(candidate.phone)}</span>
+						</span>
 					) : (
 						<span className="recall-patient-card__no-phone">телефон не указан</span>
 					)}

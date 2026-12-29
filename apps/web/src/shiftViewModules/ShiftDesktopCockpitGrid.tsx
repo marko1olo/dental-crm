@@ -112,6 +112,7 @@ export const ShiftDesktopCockpitGrid: React.FC<ShiftDesktopCockpitGridProps> = (
 			doctorId={p.activeDoctorId}
 			activeDoctorFullName={p.activeDoctorFullName}
 			clinicName={p.dashboard?.clinicName || ""}
+			clinicTimezone={p.dashboard?.clinicSettings?.profile?.timezone}
 			shiftStats={p.shiftStats}
 			chairRentalActTrigger={p.chairRentalActTrigger}
 			setChairRentalNetIncomeRub={p.setChairRentalNetIncomeRub}
