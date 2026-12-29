@@ -194,6 +194,79 @@ export function buildPanoArchGeometry(
 	};
 }
 
+export interface PanoProjectionContext {
+	readonly archGeometry: PanoArchGeometry | undefined;
+	readonly hasExtendedSpline: boolean;
+	readonly startExtendMm: number;
+	readonly opgArcLengthMm: number;
+	readonly totalArcLengthMm: number;
+	readonly heightMm: number;
+	readonly centerZMm: number;
+	readonly zTopMm: number;
+	readonly hasOffsetFallback: boolean;
+}
+
+/**
+ * Single SSOT resolver for panoramic overlay projection parameters (extended
+ * `opgSplinePointsMm`, offset-only `opgStartExtendMm` / `opgArcLengthMm` fallback,
+ * `heightMm`, `centerZMm`, and `occlusalPlaneTilt` via `buildPanoArchGeometry`).
+ */
+export function resolvePanoProjectionContext(
+	archCurve: Parameters<typeof buildPanoArchGeometry>[0],
+	panoramicData?: (Parameters<typeof buildPanoArchGeometry>[1] & {
+		readonly opgStartExtendMm?: number | undefined;
+	}) | null | undefined,
+	fallbackArcLengthMm?: number | undefined,
+): PanoProjectionContext {
+	const archGeometry = buildPanoArchGeometry(archCurve, panoramicData, fallbackArcLengthMm);
+	const hasExtendedSpline = Boolean(
+		panoramicData?.opgSplinePointsMm && panoramicData.opgSplinePointsMm.length >= 2,
+	);
+	const startExtendMm =
+		!hasExtendedSpline &&
+		typeof panoramicData?.opgStartExtendMm === "number" &&
+		Number.isFinite(panoramicData.opgStartExtendMm) &&
+		panoramicData.opgStartExtendMm > 0
+			? panoramicData.opgStartExtendMm
+			: 0;
+	const opgArcLengthMm =
+		!hasExtendedSpline &&
+		typeof panoramicData?.opgArcLengthMm === "number" &&
+		Number.isFinite(panoramicData.opgArcLengthMm) &&
+		panoramicData.opgArcLengthMm > 0
+			? panoramicData.opgArcLengthMm
+			: 0;
+	const hasOffsetFallback = startExtendMm > 0 || opgArcLengthMm > 0;
+	const totalArcLengthMm =
+		opgArcLengthMm > 0
+			? opgArcLengthMm
+			: (archGeometry?.totalArcLengthMm ?? archCurve?.totalArcLengthMm ?? fallbackArcLengthMm ?? 100.0) || 100.0;
+	const heightMm =
+		archGeometry?.heightMm && archGeometry.heightMm > 0
+			? archGeometry.heightMm
+			: typeof panoramicData?.heightMm === "number" && Number.isFinite(panoramicData.heightMm) && panoramicData.heightMm > 0
+				? panoramicData.heightMm
+				: 74.0;
+	const centerZMm =
+		archGeometry?.centerZMm ??
+		(typeof panoramicData?.centerZMm === "number" && Number.isFinite(panoramicData.centerZMm)
+			? panoramicData.centerZMm
+			: typeof archCurve?.planeZMm === "number" && Number.isFinite(archCurve.planeZMm)
+				? archCurve.planeZMm
+				: 0.0);
+	return {
+		archGeometry,
+		hasExtendedSpline,
+		startExtendMm,
+		opgArcLengthMm,
+		totalArcLengthMm,
+		heightMm,
+		centerZMm,
+		zTopMm: centerZMm + heightMm / 2.0,
+		hasOffsetFallback,
+	};
+}
+
 /**
  * Converts a 3D physical coordinate on a panoramic reconstruction to 2D slice pixel coordinates.
  * When `archOptions.archGeometry` is supplied, uses exact curved-spline + tilt projection.

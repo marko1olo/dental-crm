@@ -22,7 +22,11 @@ import type { CbctVoxelVolume } from "../cbctMprMath";
 import type { DoctorCbctDefaultSettings } from "../cbctLutMath";
 import type { StudioMode } from "../mpr/cbctStudioTypes";
 import type { RadiologyStudy } from "../types";
-import type { PanoTroughPreset, useCbctStudioModalState } from "./useCbctStudioModalState";
+import {
+	resolveFixedPanoTroughPreset,
+	type PanoTroughPreset,
+	type useCbctStudioModalState,
+} from "./useCbctStudioModalState";
 
 export type CbctMobileTabId =
 	| "axial"
@@ -43,7 +47,12 @@ export function mapStudioModeToMobileTab(mode: StudioMode): CbctMobileTabId {
 	return "axial";
 }
 
-export function resolvePanoTroughPresetFromThickness(thicknessMm: number): PanoTroughPreset {
+export function resolvePanoTroughPresetFromThickness(
+	thicknessMm: number,
+	enableVariableTrough?: boolean | undefined,
+): PanoTroughPreset {
+	if (enableVariableTrough === true) return "variable";
+	if (enableVariableTrough === false) return resolveFixedPanoTroughPreset(thicknessMm);
 	if (Math.abs(thicknessMm - 1.0) <= 0.15) return "1mm";
 	if (Math.abs(thicknessMm - 12.0) <= 0.25) return "12mm";
 	if (Math.abs(thicknessMm - 25.0) <= 0.5) return "25mm";
@@ -69,6 +78,7 @@ export function buildDefaultCbctViewerState(
 	return {
 		panoProjectionMode: "film_opg",
 		panoThicknessMm: doctorDefaults.panoThicknessMm,
+		enableVariableTrough: false,
 		slabThicknessMm: doctorDefaults.mprThicknessMm,
 		windowWidth: defaultWw,
 		windowLevel: defaultWl,
@@ -124,7 +134,9 @@ export function useCbctStudioViewerPersistence({
 		(target: PersistedCbctViewerState, applyTab: boolean) => {
 			state.setPanoProjectionMode(target.panoProjectionMode);
 			state.setPanoThicknessMm(target.panoThicknessMm);
-			state.setPanoTroughPreset(resolvePanoTroughPresetFromThickness(target.panoThicknessMm));
+			state.setPanoTroughPreset(
+				resolvePanoTroughPresetFromThickness(target.panoThicknessMm, target.enableVariableTrough),
+			);
 			state.setSlabThicknessMm(target.slabThicknessMm);
 			state.setWindowWidth(target.windowWidth);
 			state.setWindowLevel(target.windowLevel);
@@ -260,6 +272,7 @@ export function useCbctStudioViewerPersistence({
 		const snapshot: PersistedCbctViewerState = {
 			panoProjectionMode: state.panoProjectionMode,
 			panoThicknessMm: state.panoThicknessMm,
+			enableVariableTrough: state.panoTroughPreset === "variable",
 			slabThicknessMm: state.slabThicknessMm,
 			windowWidth: state.windowWidth,
 			windowLevel: state.windowLevel,
@@ -294,6 +307,7 @@ export function useCbctStudioViewerPersistence({
 		organizationId,
 		state.panoProjectionMode,
 		state.panoThicknessMm,
+		state.panoTroughPreset,
 		state.slabThicknessMm,
 		state.windowWidth,
 		state.windowLevel,

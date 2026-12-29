@@ -60,7 +60,7 @@ export function performCbctPlanningAudit(params: PerformCbctPlanningAuditParams)
 
 	const diaryLines = [
 		"============================================================",
-		"ПРОТОКОЛ ОПЕРАЦИИ ДЕНТАЛЬНОЙ ИМПЛАНТАЦИИ (ФОРМА 043/У)",
+		"ПРОТОКОЛ ОПЕРАЦИИ ДЕНТАЛЬНОЙ ИМПЛАНТАЦИИ (МЕДИЦИНСКАЯ КАРТА ПРИЁМА)",
 		[
 			params.patientName?.trim() ? `Пациент: ${params.patientName.trim()}` : "",
 			`Клиника: ${params.clinicName?.trim() || "Стоматологическая клиника"}`,

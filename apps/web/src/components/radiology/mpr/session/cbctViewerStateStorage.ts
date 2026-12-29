@@ -34,6 +34,7 @@ export type PersistedCbctStudioTab =
 export interface PersistedCbctViewerState {
 	readonly panoProjectionMode: string;
 	readonly panoThicknessMm: number;
+	readonly enableVariableTrough?: boolean | undefined;
 	readonly slabThicknessMm: number;
 	readonly windowWidth: number;
 	readonly windowLevel: number;
@@ -125,6 +126,7 @@ const persistedViewerStateSchema = z
 	.object({
 		panoProjectionMode: z.string().min(1).max(32),
 		panoThicknessMm: z.number().finite(),
+		enableVariableTrough: z.boolean().optional(),
 		slabThicknessMm: z.number().finite(),
 		windowWidth: z.number().finite(),
 		windowLevel: z.number().finite(),
@@ -223,6 +225,9 @@ export function sanitizePersistedCbctViewerState(raw: PersistedCbctViewerState):
 	return {
 		panoProjectionMode: safeProjectionMode,
 		panoThicknessMm: Number(clampRange(raw.panoThicknessMm, 0.5, 30, 12).toFixed(1)),
+		...(typeof raw.enableVariableTrough === "boolean"
+			? { enableVariableTrough: raw.enableVariableTrough }
+			: {}),
 		slabThicknessMm: Number(clampRange(raw.slabThicknessMm, 0, 100, 1).toFixed(1)),
 		windowWidth: Math.round(clampRange(raw.windowWidth, 100, 10000, 2600)),
 		windowLevel: Math.round(clampRange(raw.windowLevel, -2000, 6000, 720)),

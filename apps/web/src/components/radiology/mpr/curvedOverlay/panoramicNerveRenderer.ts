@@ -1,4 +1,5 @@
 import type { PanoramicOverlayParams } from "./types";
+import { resolvePanoProjectionContext } from "../../cbctCoordinateMath";
 import { project3DNerveToPanorama } from "../../dentalCurveEngine";
 
 export function renderNerveProjection(
@@ -8,9 +9,21 @@ export function renderNerveProjection(
 	archCurve: PanoramicOverlayParams["archCurve"],
 	activePano: PanoramicOverlayParams["activePano"],
 ): void {
+	const projCtx = resolvePanoProjectionContext(archCurve, activePano, archCurve.totalArcLengthMm);
+	const projectionOptions = {
+		heightMm: projCtx.heightMm,
+		centerZMm: projCtx.centerZMm,
+		...(projCtx.archGeometry && !projCtx.hasOffsetFallback ? { archGeometry: projCtx.archGeometry } : {}),
+		...(activePano.opgSplinePointsMm ? { opgSplinePointsMm: activePano.opgSplinePointsMm } : {}),
+		...(activePano.opgArcLengthMm !== undefined ? { opgArcLengthMm: activePano.opgArcLengthMm } : {}),
+		...(activePano.opgStartExtendMm !== undefined ? { opgStartExtendMm: activePano.opgStartExtendMm } : {}),
+	};
 	const projectedNerve = project3DNerveToPanorama(
-		interpolatedNerve3D, archCurve, activePano.widthPx, activePano.heightPx,
-		{ heightMm: activePano.heightMm ?? 74.0, centerZMm: activePano.centerZMm ?? (archCurve.planeZMm ?? 0.0) },
+		interpolatedNerve3D,
+		archCurve,
+		activePano.widthPx,
+		activePano.heightPx,
+		projectionOptions,
 	);
 	if (projectedNerve.projectedPoints.length <= 1) return;
 
@@ -41,7 +54,13 @@ export function renderNerveProjection(
 	ctx.stroke();
 
 	for (const pt of nervePoints) {
-		const nodePano = project3DNerveToPanorama([pt], archCurve, activePano.widthPx, activePano.heightPx);
+		const nodePano = project3DNerveToPanorama(
+			[pt],
+			archCurve,
+			activePano.widthPx,
+			activePano.heightPx,
+			projectionOptions,
+		);
 		const nodePt = nodePano.projectedPoints[0];
 		if (nodePt) {
 			ctx.fillStyle = "#ffffff";

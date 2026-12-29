@@ -115,7 +115,8 @@ export function runPlanningAuditAndPrintPdfTests() {
 		assert.ok(!audit.form043DiaryText.includes("⚠️"));
 		assert.ok(!audit.form043DiaryText.includes("⛔"));
 		assert.ok(!audit.form043DiaryText.includes("✅"));
-		assert.ok(audit.form043DiaryText.includes("ПРОТОКОЛ ОПЕРАЦИИ ДЕНТАЛЬНОЙ ИМПЛАНТАЦИИ (ФОРМА 043/У)"));
+		assert.ok(audit.form043DiaryText.includes("ПРОТОКОЛ ОПЕРАЦИИ ДЕНТАЛЬНОЙ ИМПЛАНТАЦИИ (МЕДИЦИНСКАЯ КАРТА ПРИЁМА)"));
+		assert.equal(audit.form043DiaryText.includes("043/У"), false);
 		assert.ok(audit.form043DiaryText.includes("Дистанция"));
 
 		// Verify renderStructuredDiary043 cleans legacy emoji strings into canonical warning

@@ -1,5 +1,10 @@
 import type { PanoramicOverlayParams } from "./types";
-import { mapSliceToPanoramicX, projectPointOntoArchSpline } from "../../dentalCurveEngine";
+import {
+	panoramicWorldMmToSlicePx,
+	resolvePanoProjectionContext,
+	world3DToPanoNorm,
+} from "../../cbctCoordinateMath";
+import { mapSliceToPanoramicX } from "../../dentalCurveEngine";
 
 export function renderImplantProjection(
 	ctx: CanvasRenderingContext2D,
@@ -13,23 +18,39 @@ export function renderImplantProjection(
 ): { panoX: number; yEntryPx: number; statusColor: string } {
 	const panoW = activePano.widthPx;
 	const panoH = activePano.heightPx;
-	const panoHMm = activePano.heightMm ?? 74.0;
-	const totalArchLen = archCurve.totalArcLengthMm || 100.0;
+	const projCtx = resolvePanoProjectionContext(archCurve, activePano, archCurve.totalArcLengthMm);
+	const { archGeometry, totalArcLengthMm: totalArchLen, heightMm: panoHMm, zTopMm, startExtendMm, hasOffsetFallback } = projCtx;
 	const denomW = Math.max(1, panoW - 1);
 	const pxPerMmX = denomW / totalArchLen;
 	const pxPerMmY = panoH / panoHMm;
-	const zTopMm = (activePano.centerZMm ?? (archCurve.planeZMm ?? 0.0)) + panoHMm / 2.0;
 
-	const entryArc = archCurve.splinePointsMm.length >= 2
-		? projectPointOntoArchSpline({ x: implant3DWorld.entry3D.x, y: implant3DWorld.entry3D.y }, archCurve.splinePointsMm)
-		: null;
-	const panoXEntry = entryArc
-		? Math.max(0, Math.min(denomW, (entryArc.distanceAlongArchMm / totalArchLen) * denomW))
-		: mapSliceToPanoramicX(activeCrossSection, panoW, totalArchLen);
+	const projectWorldToPanoPx = (pt: { readonly x: number; readonly y: number; readonly z: number }): { x: number; y: number } => {
+		if (!archGeometry) {
+			return {
+				x: mapSliceToPanoramicX(activeCrossSection, panoW, totalArchLen),
+				y: ((zTopMm - pt.z) / panoHMm) * panoH,
+			};
+		}
+		if (hasOffsetFallback) {
+			const mapped = world3DToPanoNorm({ xMm: pt.x, yMm: pt.y, zMm: pt.z }, archGeometry);
+			const extArc = mapped.arcLengthMm + startExtendMm;
+			return {
+				x: (Math.max(0, Math.min(1, extArc / totalArchLen))) * denomW,
+				y: ((zTopMm - (pt.z - mapped.zOffsetMm)) / panoHMm) * panoH,
+			};
+		}
+		return panoramicWorldMmToSlicePx(
+			pt,
+			{ widthPx: panoW, heightPx: panoH, heightMm: panoHMm, centerZMm: archGeometry.centerZMm },
+			totalArchLen,
+			{ archGeometry },
+		);
+	};
 
-	const apexArc = archCurve.splinePointsMm.length >= 2
-		? projectPointOntoArchSpline({ x: implant3DWorld.apex3D.x, y: implant3DWorld.apex3D.y }, archCurve.splinePointsMm)
-		: null;
+	const entryProj = projectWorldToPanoPx(implant3DWorld.entry3D);
+	const apexProj = projectWorldToPanoPx(implant3DWorld.apex3D);
+	const panoXEntry = Math.max(0, Math.min(denomW, entryProj.x));
+
 	const mdTiltDeg = prosthetic?.mesioDistalDeg ?? 0;
 	const lengthMm = Math.max(4, Math.hypot(
 		implant3DWorld.apex3D.x - implant3DWorld.entry3D.x,
@@ -37,14 +58,11 @@ export function renderImplantProjection(
 		implant3DWorld.apex3D.z - implant3DWorld.entry3D.z,
 	));
 	const mdShiftPx = Math.sin((mdTiltDeg * Math.PI) / 180) * lengthMm * pxPerMmX;
-	const rawApexX = apexArc
-		? (apexArc.distanceAlongArchMm / totalArchLen) * denomW
-		: panoXEntry;
 	// Include explicit mesio-distal surgical tilt along the OPG panoramic arc
-	const panoXApex = Math.max(0, Math.min(denomW, rawApexX + mdShiftPx));
+	const panoXApex = Math.max(0, Math.min(denomW, apexProj.x + mdShiftPx));
 
-	const yEntryPx = Math.max(0, Math.min(panoH - 1, ((zTopMm - implant3DWorld.entry3D.z) / panoHMm) * panoH));
-	const yApexPx = Math.max(0, Math.min(panoH - 1, ((zTopMm - implant3DWorld.apex3D.z) / panoHMm) * panoH));
+	const yEntryPx = Math.max(0, Math.min(panoH - 1, entryProj.y));
+	const yApexPx = Math.max(0, Math.min(panoH - 1, apexProj.y));
 
 	const dx = panoXApex - panoXEntry;
 	const dy = yApexPx - yEntryPx;

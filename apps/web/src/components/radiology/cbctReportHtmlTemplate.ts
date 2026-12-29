@@ -349,12 +349,12 @@ export function renderCbctReportHtml(data: CbctReportData, options: CbctReportRe
   .table-clean td:last-child { font-weight: 600; color: #0f172a; text-align: right; }
   /* Nerve & Safety Banner */
   .safety-banner { border-radius: 4px; padding: 2px 5px; margin-bottom: 4px; font-size: 8.5px; display: flex; justify-content: space-between; align-items: center; border-left: 4px solid ${nerveStatusColor}; background: #f8fafc; border-top: 1px solid #e2e8f0; border-right: 1px solid #e2e8f0; border-bottom: 1px solid #e2e8f0; }
-  /* Recommendations & Form 043 */
+  /* Recommendations & Outpatient Medical Record */
   .notes-box { background: #f8fafc; border: 1px solid #e2e8f0; border-radius: 4px; padding: 3px 5px; margin-bottom: 4px; font-size: 8.5px; }
   .notes-box h4 { font-size: 8.5px; font-weight: 700; color: #0f172a; margin-bottom: 2px; }
   .notes-box ul { list-style: none; padding-left: 0; }
   .notes-box li { margin-bottom: 1px; color: #334155; }
-  /* Form 043/u Proportional Medical Typography */
+  /* Outpatient Medical Record Proportional Typography */
   .diary-card { background: #f8fafc; border: 1px solid #cbd5e1; border-radius: 4px; padding: 3px 6px; margin-bottom: 4px; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; font-size: 8.5px; line-height: 1.25; color: #334155; }
   .diary-header { display: flex; justify-content: space-between; align-items: center; border-bottom: 1px solid #e2e8f0; padding-bottom: 2px; margin-bottom: 2px; }
   .diary-title { font-size: 8.5px; font-weight: 700; color: #0f172a; display: flex; align-items: center; gap: 4px; }
@@ -604,7 +604,7 @@ export function renderCbctReportHtml(data: CbctReportData, options: CbctReportRe
 			: ""
 	}
 
-  <!-- Form 043/u Diary Record -->
+  <!-- Outpatient Medical Record Diary -->
   ${
 		diary043Text
 			? `

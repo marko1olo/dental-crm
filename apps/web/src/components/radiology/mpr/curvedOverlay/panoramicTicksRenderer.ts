@@ -1,4 +1,8 @@
 import type { PanoramicOverlayParams } from "./types";
+import {
+	panoramicWorldMmToSlicePx,
+	resolvePanoProjectionContext,
+} from "../../cbctCoordinateMath";
 import { ROMEXIS_COLORS } from "../../cbctMprMath";
 import { mapSliceToPanoramicX, getPanoramicSliceFanTicks } from "../../dentalCurveEngine";
 
@@ -11,8 +15,34 @@ export function renderFanTicks(
 	hoveredToothMarkerFdi: PanoramicOverlayParams["hoveredToothMarkerFdi"],
 	canvasHeight: number,
 ): void {
-	const fanTicks = getPanoramicSliceFanTicks(crossSections, activePano.widthPx, archCurve.totalArcLengthMm);
-	const activeX = activeCrossSection ? mapSliceToPanoramicX(activeCrossSection, activePano.widthPx, archCurve.totalArcLengthMm) : null;
+	const projCtx = resolvePanoProjectionContext(archCurve, activePano, archCurve.totalArcLengthMm);
+	const { archGeometry, hasExtendedSpline, hasOffsetFallback, startExtendMm, totalArcLengthMm } = projCtx;
+	const denomW = Math.max(1, activePano.widthPx - 1);
+	const mapSliceX = (slice: NonNullable<PanoramicOverlayParams["activeCrossSection"]>): number => {
+		if (archGeometry && hasExtendedSpline) {
+			const px = panoramicWorldMmToSlicePx(
+				slice.centerPointMm,
+				activePano,
+				archGeometry.totalArcLengthMm,
+				{ archGeometry },
+			).x;
+			return Math.round(Math.max(0, Math.min(denomW, px)));
+		}
+		if (hasOffsetFallback) {
+			const ratio = Math.max(0, Math.min(1, (slice.distanceAlongArchMm + startExtendMm) / totalArcLengthMm));
+			return Math.round(ratio * denomW);
+		}
+		return mapSliceToPanoramicX(slice, activePano.widthPx, archCurve.totalArcLengthMm);
+	};
+
+	const rawFanTicks = getPanoramicSliceFanTicks(crossSections, activePano.widthPx, archCurve.totalArcLengthMm);
+	const fanTicks = (hasExtendedSpline || hasOffsetFallback)
+		? rawFanTicks.map((tick, idx) => {
+			const slice = crossSections[idx];
+			return slice ? { ...tick, panoX: mapSliceX(slice) } : tick;
+		})
+		: rawFanTicks;
+	const activeX = activeCrossSection ? mapSliceX(activeCrossSection) : null;
 
 	for (const tick of fanTicks) {
 		const isHovered = hoveredToothMarkerFdi !== null && tick.nearestToothFdi === String(hoveredToothMarkerFdi);

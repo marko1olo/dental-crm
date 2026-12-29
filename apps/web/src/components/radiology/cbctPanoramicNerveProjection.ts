@@ -13,8 +13,12 @@ import {
 } from "./cbctCaliperNerveMath";
 import {
 	type DentalArchCurve,
-	calculateArchTangentsAndNormals,
 } from "./cbctArchSplineMath";
+import {
+	resolvePanoProjectionContext,
+	world3DToPanoNorm,
+	type PanoArchGeometry,
+} from "./cbctCoordinateMath";
 
 export interface Projected3DNervePoint {
 	readonly x: number; // Horizontal column (px) on panorama
@@ -42,6 +46,10 @@ export interface Project3DNerveOptions {
 	readonly centerZMm?: number; // Center of panoramic vertical field of view in mm
 	readonly safetyMarginMm?: number; // Safety buffer in mm (default 2.0 mm)
 	readonly canalDiameterMm?: number; // Canal diameter in mm (default 2.8 mm)
+	readonly archGeometry?: PanoArchGeometry | undefined;
+	readonly opgSplinePointsMm?: readonly Point2D[] | undefined;
+	readonly opgArcLengthMm?: number | undefined;
+	readonly opgStartExtendMm?: number | undefined;
 }
 
 /**
@@ -74,11 +82,44 @@ export function project3DNerveToPanorama(
 		};
 	}
 
-	const vectorField = calculateArchTangentsAndNormals(archCurve.splinePointsMm);
-	const totalLengthMm = archCurve.totalArcLengthMm || 100.0;
+	const projCtx = resolvePanoProjectionContext(
+		archCurve,
+		{
+			widthPx: panoWidthPx,
+			heightPx: panoHeightPx,
+			heightMm,
+			centerZMm,
+			opgSplinePointsMm: options.opgSplinePointsMm,
+			opgArcLengthMm: options.opgArcLengthMm,
+			opgStartExtendMm: options.opgStartExtendMm,
+		},
+		archCurve.totalArcLengthMm,
+	);
+	const panoArchGeometry = options.archGeometry ?? projCtx.archGeometry;
+	if (!panoArchGeometry) {
+		return {
+			projectedPoints: [],
+			safetyCorridorUpper: [],
+			safetyCorridorLower: [],
+			safetyCorridorPolygon: [],
+			safetyMarginMm,
+			canalDiameterMm,
+			safetyBufferPx: 0,
+			isVisibleOnPanorama: false,
+			totalLengthMm: 0,
+		};
+	}
+
+	const startExtendMm = options.archGeometry ? 0 : projCtx.startExtendMm;
+	const hasOffsetFallback = !options.archGeometry && projCtx.hasOffsetFallback;
+	const totalLengthMm = options.archGeometry
+		? (options.archGeometry.totalArcLengthMm || 100.0)
+		: projCtx.totalArcLengthMm;
+	const effectiveHeightMm = panoArchGeometry.heightMm > 0 ? panoArchGeometry.heightMm : heightMm;
+	const effectiveCenterZMm = panoArchGeometry.centerZMm;
 	const denomW = Math.max(1, panoWidthPx - 1);
-	const zTopMm = centerZMm + heightMm / 2.0;
-	const pxPerMmY = panoHeightPx / heightMm;
+	const zTopMm = effectiveCenterZMm + effectiveHeightMm / 2.0;
+	const pxPerMmY = panoHeightPx / effectiveHeightMm;
 	const pxPerMmX = denomW / totalLengthMm;
 	const safetyBufferPx = Number((safetyMarginMm * pxPerMmY).toFixed(2));
 	const halfFocalTroughMm = (archCurve.focalTroughThicknessMm ?? 12.0) / 2.0;
@@ -86,39 +127,18 @@ export function project3DNerveToPanorama(
 	const projectedPoints: Projected3DNervePoint[] = [];
 
 	for (const pt of interpolatedNerve3D) {
-		let minDistance = Infinity;
-		let bestArcDistMm = 0;
-
-		for (let i = 0; i < vectorField.length - 1; i++) {
-			const n0 = vectorField[i];
-			const n1 = vectorField[i + 1];
-			if (!n0 || !n1) continue;
-
-			const segDx = n1.point.x - n0.point.x;
-			const segDy = n1.point.y - n0.point.y;
-			const segL2 = segDx * segDx + segDy * segDy;
-
-			let t = 0;
-			if (segL2 > 1e-6) {
-				const pDx = pt.x - n0.point.x;
-				const pDy = pt.y - n0.point.y;
-				t = Math.max(0, Math.min(1, (pDx * segDx + pDy * segDy) / segL2));
-			}
-
-			const projX = n0.point.x + t * segDx;
-			const projY = n0.point.y + t * segDy;
-			const dist = Math.hypot(pt.x - projX, pt.y - projY);
-
-			if (dist < minDistance) {
-				minDistance = dist;
-				const segLen = n1.distanceAlongArchMm - n0.distanceAlongArchMm;
-				bestArcDistMm = n0.distanceAlongArchMm + t * segLen;
-			}
-		}
-
-		const ratio = totalLengthMm > 0 ? Math.max(0, Math.min(1, bestArcDistMm / totalLengthMm)) : 0;
+		const mapped = world3DToPanoNorm(
+			{ xMm: pt.x, yMm: pt.y, zMm: pt.z },
+			panoArchGeometry,
+		);
+		const bestArcDistMm = startExtendMm > 0 ? mapped.arcLengthMm + startExtendMm : mapped.arcLengthMm;
+		const minDistance = Math.abs(mapped.normalOffsetMm);
+		const ratio = hasOffsetFallback
+			? (totalLengthMm > 0 ? Math.max(0, Math.min(1, bestArcDistMm / totalLengthMm)) : 0)
+			: Math.max(0, Math.min(1, mapped.uNorm / 1000));
 		const panoX = Number((ratio * denomW).toFixed(2));
-		const panoY = Number((((zTopMm - pt.z) / heightMm) * panoHeightPx).toFixed(2));
+		const rawPanoY = ((zTopMm - (pt.z - mapped.zOffsetMm)) / effectiveHeightMm) * panoHeightPx;
+		const panoY = Number(rawPanoY.toFixed(2));
 
 		projectedPoints.push({
 			x: panoX,
