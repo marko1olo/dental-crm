@@ -246,6 +246,18 @@ test("DoctorClinicalTrainingTour — Clinical Operations & Ergonomics Verificati
 			mobileHtml.includes('data-testid="training-tour-mobile-bottom-sheet"'),
 			"Mobile tour must render BottomSheetSurface instead of returning null",
 		);
+		assert.ok(
+			mobileHtml.includes('data-testid="training-tour-track-select"'),
+			"Mobile tour BottomSheet must expose DenteSelect track switcher for all 14 tracks",
+		);
+		assert.ok(
+			mobileHtml.includes('aria-label="Выбор ролевого сценария обучения"'),
+			"Mobile tour DenteSelect trigger must carry accessible aria-label",
+		);
+		assert.ok(
+			mobileHtml.includes("max-md:min-h-[44px]"),
+			"Mobile tour DenteSelect trigger must enforce >=44px touch target",
+		);
 		assert.ok(mobileHtml.includes("min-h-[44px]"), "Mobile tour buttons must enforce >=44px height");
 		assert.ok(mobileHtml.includes("Завершить") || mobileHtml.includes("Далее"));
 	});

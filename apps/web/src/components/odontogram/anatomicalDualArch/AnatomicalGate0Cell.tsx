@@ -234,7 +234,7 @@ export const AnatomicalGate0Cell: React.FC<AnatomicalGate0CellProps> = React.mem
 						: "!bg-[var(--paper-soft)] !text-[var(--ink-muted)] !border-[var(--line)] hover:!text-[var(--ink)]"
 			}`}
 		>
-			<span className="w-1.5 h-1.5 rounded-full bg-current opacity-80 shrink-0" aria-hidden="true" />
+			<span className="inline-block align-middle w-1.5 h-1.5 rounded-full bg-current opacity-80 shrink-0" aria-hidden="true" />
 			<span>{pairedToothNumber}</span>
 		</DenteButton>
 	) : null;

@@ -643,6 +643,17 @@ function resolveStudioOverlay(
 	if (key === "ukep" || key === "cryptopro" || isTruthyParam(params, "ukep", "cryptopro")) {
 		return { preferredView: "documents", studio: { kind: "ukep", patientId } };
 	}
+	if (
+		key === "egisz-certificates" ||
+		key === "egisz_certificates" ||
+		key === "certificates" ||
+		isTruthyParam(params, "egisz-certificates", "egisz_certificates", "certificates")
+	) {
+		const sec = getOptionalParam(params, "section", "subTab");
+		const section: "queue" | "tax_deduction" | "extracts" =
+			sec === "tax_deduction" || sec === "extracts" || sec === "queue" ? sec : "queue";
+		return { preferredView: "documents", studio: { kind: "egisz_certificates", section } };
+	}
 	if (key === "insurance" || key === "dms" || isTruthyParam(params, "insurance", "dms")) {
 		return { preferredView: "finance", studio: { kind: "dms", patientId } };
 	}

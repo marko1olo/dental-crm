@@ -36,7 +36,7 @@ export function VisitDoctorPresenceButton({
 						className="w-3.5 h-3.5 shrink-0 text-emerald-600 dark:text-emerald-400"
 					/>
 					<span>Врач: {doctorElapsed}</span>
-					<span className="w-1.5 h-1.5 rounded-full bg-emerald-500 animate-pulse shrink-0" />
+					<span className="w-1.5 h-1.5 inline-block align-middle rounded-full bg-emerald-500 animate-pulse shrink-0" />
 				</>
 			) : (
 				<>

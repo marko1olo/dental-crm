@@ -126,6 +126,10 @@ export type WorkspaceOverlayStudio =
 			readonly docId?: string | undefined;
 	  }
 	| { readonly kind: "ukep"; readonly patientId?: string | undefined }
+	| {
+			readonly kind: "egisz_certificates";
+			readonly section?: "queue" | "tax_deduction" | "extracts" | undefined;
+	  }
 	| { readonly kind: "dms"; readonly patientId?: string | undefined }
 	| { readonly kind: "loyalty"; readonly patientId?: string | undefined }
 	| { readonly kind: "sanpin"; readonly initialTab?: "autoclave" | "kraft" | "cleaning" | undefined }

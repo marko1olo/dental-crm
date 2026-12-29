@@ -432,7 +432,7 @@ export const OdontogramBatchBar: React.FC<OdontogramBatchBarProps> = React.memo(
 							data-testid={opt.testId}
 						>
 							<span
-								className={`w-2 h-2 rounded-full shrink-0 ${opt.dotColor}`}
+								className={`inline-block align-middle w-2 h-2 rounded-full shrink-0 ${opt.dotColor}`}
 								aria-hidden="true"
 							/>
 							<span className="whitespace-nowrap font-medium">

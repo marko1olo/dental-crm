@@ -3,6 +3,7 @@ import { formatInitials } from "@dental/shared";
 import { Award, FileCheck, FileText, Layers, MoreHorizontal, PenTool, Printer, Stethoscope, UserRound } from "lucide-react";
 import { formatShortDate } from "../../../AppHelpers";
 import { DenteButton, DentePopover } from "../../ui/index.js";
+import { useModalOrchestratorStore } from "../../../store/modalOrchestratorStore.js";
 import type { DocumentHeaderSectionProps } from "./header/documentHeaderTypes";
 import { handlePrintBlankContract } from "./header/printBlankHelper";
 import { SCENARIO_ITEMS } from "../roleScenarios/scenarioData";
@@ -120,6 +121,21 @@ export const DocumentHeaderSection: React.FC<DocumentHeaderSectionProps> = React
 						>
 							Последний бланк
 						</DenteButton>
+						<DenteButton
+							type="button"
+							variant="secondary"
+							size="sm"
+							data-testid="btn-open-egisz-certificates"
+							title="Открыть журнал отправки справок, выписок и справок для налогового вычета"
+							onClick={() =>
+								useModalOrchestratorStore
+									.getState()
+									.openStudio({ kind: "egisz_certificates", section: "queue" })
+							}
+							leftIcon={<FileCheck className="w-3.5 h-3.5 text-[var(--ink-muted)]" aria-hidden="true" />}
+						>
+							Справки и выписки
+						</DenteButton>
 					</div>
 					<DentePopover
 						open={isIntakeMoreOpen}
@@ -187,6 +203,23 @@ export const DocumentHeaderSection: React.FC<DocumentHeaderSectionProps> = React
 									leftIcon={<FileText className="w-3.5 h-3.5 text-[var(--ink-muted)]" aria-hidden="true" />}
 								>
 									Последний бланк
+								</DenteButton>
+								<DenteButton
+									type="button"
+									variant="ghost"
+									size="sm"
+									fullWidth
+									className="justify-start"
+									onClick={() => {
+										setIsIntakeMoreOpen(false);
+										useModalOrchestratorStore
+											.getState()
+											.openStudio({ kind: "egisz_certificates", section: "queue" });
+									}}
+									data-testid="header-more-egisz-certificates-btn"
+									leftIcon={<FileCheck className="w-3.5 h-3.5 text-[var(--ink-muted)]" aria-hidden="true" />}
+								>
+									Справки и выписки
 								</DenteButton>
 								{setIsAutoclaveLogOpen && (
 									<DenteButton

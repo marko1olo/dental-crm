@@ -73,7 +73,7 @@ export const ChairsideToothQuickChips: React.FC<ChairsideToothQuickChipsProps> =
 								</div>
 								<span>{t}</span>
 								{badgeColor && (
-									<span className="w-1.5 h-1.5 rounded-full shrink-0" style={{ backgroundColor: badgeColor }} />
+									<span className="inline-block align-middle w-1.5 h-1.5 rounded-full shrink-0" style={{ backgroundColor: badgeColor }} />
 								)}
 							</DenteButton>
 						);

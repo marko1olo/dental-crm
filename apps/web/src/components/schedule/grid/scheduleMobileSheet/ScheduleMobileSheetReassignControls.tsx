@@ -54,7 +54,7 @@ export const ScheduleMobileSheetReassignControls: React.FC<
 								onClick={() => handleReassignAppointmentChair(selectedMobileAppt, ch.id)}
 							>
 								<span
-									className="w-2 h-2 rounded-full shrink-0"
+									className="inline-block align-middle w-2 h-2 rounded-full shrink-0"
 									style={{
 										backgroundColor: ch.color || "var(--teal, #0d9488)",
 									}}

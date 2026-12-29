@@ -100,6 +100,9 @@ describe("Documents View Outpatient Archive Autonomy & Non-blocking Selection (M
 
 		// Button must exist in rendered markup
 		assert.ok(html.includes('data-testid="btn-open-latest-document"'));
+		assert.ok(html.includes('data-testid="btn-open-egisz-certificates"'));
+		assert.ok(html.includes("Справки и выписки"));
+		assert.ok(html.includes('data-testid="mobile-documents-more-btn"'));
 
 		// Button must NOT have disabled attribute in rendered HTML
 		// When disabled={false}, React omits disabled attribute completely

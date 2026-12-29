@@ -48,7 +48,7 @@ export const TreatmentPipelineMobileStages: React.FC<TreatmentPipelineMobileStag
 						>
 							{hasOverdueDot && (
 								<span
-									className="w-2 h-2 rounded-full shrink-0"
+									className="inline-block align-middle w-2 h-2 rounded-full shrink-0"
 									style={{ backgroundColor: cfg.accentColor }}
 									aria-hidden="true"
 								/>

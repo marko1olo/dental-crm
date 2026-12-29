@@ -60,7 +60,7 @@ export const GridAppointmentReassignSection: React.FC<Props> = ({
 									className="max-w-[140px]"
 									title={`Переместить прием на кресло «${ch.name}» (${chPalette.nameRu})`}
 								>
-									<span className="w-2 h-2 rounded-full shrink-0" style={{ backgroundColor: chAccent }} />
+									<span className="inline-block align-middle w-2 h-2 rounded-full shrink-0" style={{ backgroundColor: chAccent }} />
 									<span className="truncate">{ch.name}</span>
 								</DenteButton>
 							);

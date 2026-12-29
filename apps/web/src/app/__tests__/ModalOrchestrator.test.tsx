@@ -22,6 +22,10 @@ import {
 } from "../../lib/clinicEventBus";
 import { showToast, type ToastEventDetail } from "../../components/GlobalToast";
 import {
+	buildClinicHashUrl,
+	resolveClinicRoute,
+} from "../../router/routeResolver";
+import {
 	resolveModalSurfaceFromLocation,
 	useModalOrchestratorStore,
 } from "../../store/modalOrchestratorStore";
@@ -168,6 +172,32 @@ describe("ModalOrchestrator & clinicEventBus Behavioral Suite (Wave F1-B)", () =
 		if (cert?.kind === "egisz_certificates") {
 			assert.equal(cert.section, "tax_deduction");
 		}
+
+		const resolvedCert = resolveClinicRoute("?section=extracts", "#egisz-certificates");
+		assert.equal(resolvedCert.view, "documents");
+		assert.deepEqual(resolvedCert.studio, {
+			kind: "egisz_certificates",
+			section: "extracts",
+		});
+
+		const resolvedCertSubTab = resolveClinicRoute("", "#egisz_certificates?subTab=tax_deduction");
+		assert.equal(resolvedCertSubTab.view, "documents");
+		assert.deepEqual(resolvedCertSubTab.studio, {
+			kind: "egisz_certificates",
+			section: "tax_deduction",
+		});
+
+		const resolvedCertDefault = resolveClinicRoute("", "#egisz-certificates?section=unknown");
+		assert.equal(resolvedCertDefault.view, "documents");
+		assert.deepEqual(resolvedCertDefault.studio, {
+			kind: "egisz_certificates",
+			section: "queue",
+		});
+
+		assert.equal(
+			buildClinicHashUrl({ view: "documents", studio: "egisz_certificates" }),
+			"#egisz-certificates?view=documents",
+		);
 	});
 
 	it("5. Renders zero markup when idle and honest patient picker without disabled buttons when patient-bound studio has no patient", () => {

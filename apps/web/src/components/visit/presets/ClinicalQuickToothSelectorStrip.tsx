@@ -37,7 +37,7 @@ export const ClinicalQuickToothSelectorStrip: React.FC<ClinicalQuickToothSelecto
 					<>
 						{dynamicTeethData.teeth.map((t) => (
 							<DenteButton key={t.tooth} type="button" variant={currentTooth === t.tooth ? "primary" : "secondary"} size="sm" onClick={() => handleToothSelect(t.tooth)} data-active={currentTooth === t.tooth} title={`Зуб ${t.tooth}: ${t.label}`} data-testid={`btn-select-active-tooth-${t.tooth}`}>
-								<span className={`w-1.5 h-1.5 rounded-full shrink-0 ${currentTooth === t.tooth ? "bg-white" : "bg-[var(--teal)]"}`} />
+								<span className={`inline-block align-middle w-1.5 h-1.5 rounded-full shrink-0 ${currentTooth === t.tooth ? "bg-white" : "bg-[var(--teal)]"}`} />
 								<span>{t.tooth}</span>
 							</DenteButton>
 						))}

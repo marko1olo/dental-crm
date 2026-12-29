@@ -14,6 +14,7 @@ import { CLINICAL_QUEST_TRACKS } from "../trainingTourModules/questCatalogTracks
 import { getDefaultQuestProgress } from "../trainingTourModules/questProgressStateMachine";
 import { TrainingTourTooltipHeader } from "../trainingTourModules/tooltip/TrainingTourTooltipHeader";
 import { TrainingTourStepTooltip } from "../trainingTourModules/TrainingTourStepTooltip";
+import { DoctorClinicalTrainingTour } from "../DoctorClinicalTrainingTour";
 import { ILLUSTRATED_KB_ARTICLES, getKnowledgeArticleById } from "../../help/knowledgeArticlesData";
 import { CLINICAL_GUIDES } from "../../help/clinicalHelpCatalog";
 import type { QuestTrackId } from "../trainingTourModules/trainingTourTypes";
@@ -65,6 +66,19 @@ describe("B.5 TrainingTourTooltipHeader, Knowledge Base track links & Tour Copy 
 			false,
 			"Old clipped horizontal 14-button tab strip must not be rendered",
 		);
+	});
+
+	it("1b. Mobile BottomSheet tour renders DenteSelect track selector with all 14 tracks and >=44px touch height", () => {
+		const mobileHtml = renderToStaticMarkup(
+			React.createElement(DoctorClinicalTrainingTour, {
+				forceOpen: true,
+				forceMobileBottomSheet: true,
+			}),
+		);
+		assert.ok(mobileHtml.includes('data-testid="training-tour-mobile-bottom-sheet"'));
+		assert.ok(mobileHtml.includes('data-testid="training-tour-track-select"'));
+		assert.ok(mobileHtml.includes("max-md:min-h-[44px]"));
+		assert.ok(mobileHtml.includes("Соло-врач") || mobileHtml.includes("Врач"));
 	});
 
 	it("2. TrainingTourTooltipHeader passes all 14 options to DenteSelect and guards onTrackChange against unknown track IDs", () => {

@@ -2,6 +2,7 @@ import React, { useState } from "react";
 import { Award, FileCheck, MoreHorizontal, Printer, Stethoscope, FileText } from "lucide-react";
 import type { Patient } from "@dental/shared";
 import { DenteButton, DentePopover } from "../../ui/index.js";
+import { useModalOrchestratorStore } from "../../../store/modalOrchestratorStore.js";
 
 interface MobileDocumentsHeaderProps {
 	activePatient?: Patient | null | undefined;
@@ -25,9 +26,7 @@ export function MobileDocumentsHeader({
 	hideTitle = false,
 }: MobileDocumentsHeaderProps) {
 	const [isMoreOpen, setIsMoreOpen] = useState(false);
-	const hasMoreActions = Boolean(
-		onOpenA4PrintPreview || onOpenSickLeaveEln || onOpenLatestDocument || onOpenAutoclaveLog || onOpenDiplomaModal,
-	);
+	const hasMoreActions = true;
 
 	return (
 		<div className="px-3 pt-0.5 flex flex-col gap-1 min-w-0">
@@ -111,6 +110,23 @@ export function MobileDocumentsHeader({
 								Последний бланк
 							</DenteButton>
 						)}
+						<DenteButton
+							type="button"
+							variant="ghost"
+							size="md"
+							fullWidth
+							className="justify-start"
+							data-testid="mobile-documents-egisz-certificates-btn"
+							leftIcon={<FileCheck className="w-4 h-4 text-[var(--ink-muted)]" aria-hidden="true" />}
+							onClick={() => {
+								setIsMoreOpen(false);
+								useModalOrchestratorStore
+									.getState()
+									.openStudio({ kind: "egisz_certificates", section: "queue" });
+							}}
+						>
+							Справки и выписки
+						</DenteButton>
 						{onOpenAutoclaveLog && (
 							<DenteButton
 								type="button"

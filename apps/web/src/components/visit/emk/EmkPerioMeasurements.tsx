@@ -250,7 +250,7 @@ export function EmkPerioMeasurements({
 					}`}
 					data-testid="emk-perio-bop-btn"
 				>
-					<span className={`w-2 h-2 rounded-full ${hasBop ? "bg-[var(--danger)]" : "bg-[var(--line)]"}`} />
+					<span className={`inline-block align-middle w-2 h-2 rounded-full shrink-0 ${hasBop ? "bg-[var(--danger)]" : "bg-[var(--line)]"}`} />
 					<span>Кровоточивость (BOP+)</span>
 				</DenteButton>
 

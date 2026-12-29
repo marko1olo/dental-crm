@@ -124,10 +124,6 @@ export type OrchestratedModalSurface =
 			readonly initialDocType?: string | undefined;
 			readonly initialTab?: string | undefined;
 	  }
-	| {
-			readonly kind: "egisz_certificates";
-			readonly section?: "queue" | "tax_deduction" | "extracts" | undefined;
-	  }
 	| { readonly kind: "rapid_onboarding" }
 	| { readonly kind: "onboarding_wizard" }
 	| {
@@ -302,13 +298,6 @@ export function resolveModalSurfaceFromLocation(
 	}
 	if (hasLocationToken(rawSearch, rawHash, ["ct-selector", "ct_selector"])) {
 		return { kind: "ct_selector", ...(urlPatientId ? { patientId: urlPatientId } : {}) };
-	}
-	if (hasLocationToken(rawSearch, rawHash, ["egisz-certificates", "certificates"])) {
-		const params = new URLSearchParams(rawSearch.startsWith("?") ? rawSearch.slice(1) : rawSearch);
-		const sec = params.get("section");
-		const section =
-			sec === "tax_deduction" || sec === "extracts" || sec === "queue" ? sec : "queue";
-		return { kind: "egisz_certificates", section };
 	}
 	if (hasLocationToken(rawSearch, rawHash, ["egisz", "remd"])) {
 		return { kind: "egisz_remd" };

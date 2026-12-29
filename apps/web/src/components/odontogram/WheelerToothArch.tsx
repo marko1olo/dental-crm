@@ -331,7 +331,7 @@ export const WheelerToothArch: React.FC<WheelerToothArchProps> = React.memo(({
 							}`}
 						>
 							<span
-								className={`w-1.5 h-1.5 rounded-full shrink-0 ${
+								className={`inline-block align-middle w-1.5 h-1.5 rounded-full shrink-0 ${
 									effectiveShowGingivalMargin ? "bg-[var(--primary)]" : "bg-[var(--ink-muted)]/40"
 								}`}
 								aria-hidden="true"

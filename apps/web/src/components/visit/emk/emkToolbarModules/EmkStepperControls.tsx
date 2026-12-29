@@ -49,7 +49,7 @@ export function EmkStepperControls({
 							<span className="sm:hidden">{step.shortLabel || step.label}</span>
 							{isFilled && (
 								<span
-									className={`w-1.5 h-1.5 rounded-full shrink-0 ${
+									className={`inline-block align-middle w-1.5 h-1.5 rounded-full shrink-0 ${
 										isActive
 											? "bg-[var(--teal,#0d9488)] ring-1 ring-[var(--teal)]/40"
 											: "bg-emerald-500/80"

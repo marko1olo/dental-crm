@@ -144,7 +144,7 @@ export const OdontogramToolbarMoreMenu: React.FC<OdontogramToolbarMoreMenuProps>
 					<span className="sm:hidden font-bold">Ещё</span>
 					<span className="hidden sm:inline font-bold">Инструменты</span>
 					{isActiveIndicator && (
-						<span className="w-1.5 h-1.5 rounded-full bg-[var(--primary,#0d9488)] animate-pulse shrink-0 ml-0.5" />
+						<span className="inline-block align-middle w-1.5 h-1.5 rounded-full bg-[var(--primary,#0d9488)] animate-pulse shrink-0 ml-0.5" />
 					)}
 				</DenteButton>
 

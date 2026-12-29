@@ -133,7 +133,7 @@ export const LocalizedDentalChartPreview: React.FC<LocalizedDentalChartPreviewPr
 						)}
 					</svg>
 					<span
-						className={`w-1.5 h-1.5 rounded-full ${CONDITION_DOT_CLASS[condition]}`}
+						className={`inline-block align-middle w-1.5 h-1.5 rounded-full ${CONDITION_DOT_CLASS[condition]}`}
 						aria-hidden="true"
 					/>
 				</span>

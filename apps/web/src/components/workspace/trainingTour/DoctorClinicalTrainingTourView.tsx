@@ -2,6 +2,8 @@ import React from "react";
 import { PulsingHaloAnchor, SpotlightOverlay } from "../../tutorial";
 import { ResponsiveModalSurface } from "../../ui/ResponsiveModalSurface";
 import { DenteButton } from "../../ui/DenteButton";
+import { DenteSelect } from "../../ui/DenteSelect";
+import { CLINICAL_QUEST_TRACKS } from "../trainingTourModules/questCatalogTracks";
 import { TrainingTourTargetBeacon } from "../trainingTourModules/TrainingTourTargetBeacon";
 import { TrainingTourStepTooltip } from "../trainingTourModules/TrainingTourStepTooltip";
 import { useDoctorTourState, type UseDoctorTourStateParams } from "./useDoctorTourState";
@@ -65,6 +67,24 @@ export const DoctorClinicalTrainingTour: React.FC<DoctorClinicalTrainingTourProp
 					footer={mobileFooter}
 				>
 					<div className="space-y-3 text-sm text-[var(--ink)]">
+						<DenteSelect
+							options={CLINICAL_QUEST_TRACKS.map((track) => {
+								const isDone = state.progress.tracksProgress[track.id]?.completed;
+								return {
+									value: track.id,
+									label: isDone ? `✓ ${track.title}` : track.title,
+								};
+							})}
+							value={state.progress.activeTrackId}
+							onChange={(value) => {
+								const matched = CLINICAL_QUEST_TRACKS.find((track) => track.id === value);
+								if (matched) {
+									state.handleTrackChange(matched.id);
+								}
+							}}
+							ariaLabel="Выбор ролевого сценария обучения"
+							testId="training-tour-track-select"
+						/>
 						<div className="w-full bg-[var(--line)] h-1.5 rounded-full overflow-hidden">
 							<div
 								className="bg-[var(--primary)] h-full transition-all duration-300"

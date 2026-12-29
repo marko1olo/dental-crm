@@ -41,7 +41,7 @@ export const MobileRadiologyTopBar: React.FC<MobileRadiologyTopBarProps> = ({
 				aria-label="Открыть список всех снимков пациента"
 				title="Все снимки пациента"
 			>
-				<span className={`w-2 h-2 rounded-full shrink-0 ${activeStudiesCount > 0 ? "bg-[#14b8a6]" : "bg-[#64748b]"}`} />
+				<span className={`inline-block align-middle w-2 h-2 rounded-full shrink-0 ${activeStudiesCount > 0 ? "bg-[#14b8a6]" : "bg-[#64748b]"}`} />
 				<span>Снимки</span>
 				<span className="px-1.5 py-0.5 rounded-full bg-[#1b2b27] text-[#99f6e4] font-mono text-xs font-bold shrink-0">
 					{activeStudiesCount}

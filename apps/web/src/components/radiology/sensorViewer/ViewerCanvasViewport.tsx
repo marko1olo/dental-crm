@@ -132,7 +132,7 @@ export const ViewerCanvasViewport: React.FC<ViewerCanvasViewportProps> = ({ stat
 							className="px-3.5 text-xs font-medium gap-2"
 							data-testid="btn-empty-connect-rvg"
 						>
-							<span className="w-2 h-2 rounded-full bg-[var(--success,#10b981)] animate-pulse" />
+							<span className="inline-block align-middle w-2 h-2 rounded-full bg-[var(--success,#10b981)] animate-pulse" />
 							<span>Подключить визиограф RVG</span>
 						</DenteButton>
 					</div>
