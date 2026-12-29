@@ -13,7 +13,13 @@ import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 import React from "react";
 import { renderToString } from "react-dom/server";
-import { DEFAULT_SHIFT_DATA } from "../writeoff/useConsumablesBatchWriteoff.js";
+import {
+	DEFAULT_SHIFT_DATA,
+	syncShiftWriteoffLocalStock,
+	type ShiftConsumableItem,
+} from "../writeoff/useConsumablesBatchWriteoff.js";
+import { UNSCOPED_OFFLINE_ORG_SCOPE } from "../../../lib/orgScope.js";
+import { clearInMemoryStorageCache } from "../../../lib/safeLocalStorage.js";
 import { BatchWriteoffShiftStats } from "../writeoff/BatchWriteoffShiftStats.js";
 import { BatchWriteoffConsumablesTable } from "../writeoff/BatchWriteoffConsumablesTable.js";
 import { BatchWriteoffFooterActions } from "../writeoff/BatchWriteoffFooterActions.js";
@@ -113,5 +119,71 @@ describe("Consumables Batch Writeoff Decomposed Modules Suite (Mandates 8e, 8n, 
 		assert.deepEqual(DEFAULT_SHIFT_DATA.consumablesSummary, []);
 		assert.equal(DEFAULT_SHIFT_DATA.totalItemsCount, 0);
 		assert.equal(DEFAULT_SHIFT_DATA.overdraftItemsCount, 0);
+	});
+
+	it("7. syncShiftWriteoffLocalStock: изолирует org-a != org-b и не утекает в default", async () => {
+		const prevStorage = Object.getOwnPropertyDescriptor(globalThis, "localStorage");
+		const storageMap = new Map<string, string>();
+		const mockStorage = {
+			getItem: (k: string) => storageMap.get(k) ?? null,
+			setItem: (k: string, v: string) => { storageMap.set(k, v); },
+			removeItem: (k: string) => { storageMap.delete(k); },
+			clear: () => { storageMap.clear(); },
+			key: (i: number) => [...storageMap.keys()][i] ?? null,
+			get length() { return storageMap.size; },
+		};
+		Object.defineProperty(globalThis, "localStorage", { value: mockStorage, configurable: true });
+
+		const recordedOrgs: string[] = [];
+		const activeItems: readonly ShiftConsumableItem[] = [
+			{
+				itemId: "mat-gloves-1",
+				itemName: "Перчатки смотровые",
+				unit: "пар",
+				qtyToDeduct: 2,
+				currentStock: 10,
+				projectedStock: 8,
+				isOverdraft: false,
+				deficit: 0,
+			},
+		];
+		const mockDeduct = async (
+			orgId: string,
+			deductions: readonly { inventoryItemId: string; itemName: string; quantity: number }[],
+			options?: { skipNetworkSync?: boolean },
+		) => {
+			recordedOrgs.push(orgId);
+			assert.equal(options?.skipNetworkSync, true);
+			assert.equal(deductions.length, 1);
+			assert.equal(deductions[0]?.inventoryItemId, "mat-gloves-1");
+			assert.equal(deductions[0]?.quantity, 2);
+		};
+
+		try {
+			clearInMemoryStorageCache();
+			storageMap.set("dente_organization_id", "org-b");
+			const explicitScope = await syncShiftWriteoffLocalStock("org-a", activeItems, mockDeduct);
+			assert.equal(explicitScope, "org-a");
+
+			clearInMemoryStorageCache();
+			storageMap.set("dente_organization_id", "org-b");
+			const storedScope = await syncShiftWriteoffLocalStock("", activeItems, mockDeduct);
+			assert.equal(storedScope, "org-b");
+			assert.notEqual(explicitScope, storedScope);
+
+			clearInMemoryStorageCache();
+			storageMap.clear();
+			const emptyScope = await syncShiftWriteoffLocalStock("", activeItems, mockDeduct);
+			assert.equal(emptyScope, UNSCOPED_OFFLINE_ORG_SCOPE);
+			assert.deepEqual(recordedOrgs, ["org-a", "org-b", UNSCOPED_OFFLINE_ORG_SCOPE]);
+			assert.equal(recordedOrgs.includes("default"), false);
+		} finally {
+			clearInMemoryStorageCache();
+			if (prevStorage) {
+				Object.defineProperty(globalThis, "localStorage", prevStorage);
+			} else {
+				Reflect.deleteProperty(globalThis, "localStorage");
+			}
+		}
 	});
 });

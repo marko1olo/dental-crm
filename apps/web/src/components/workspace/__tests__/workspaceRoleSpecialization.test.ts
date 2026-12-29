@@ -73,6 +73,10 @@ test("Workspace Role Specialization & Clinical Ergonomics Verification", async (
 		assert.ok(therapist, "Therapist preset must exist");
 		assert.ok(therapist.badge.includes("FDI") || therapist.badge.includes("043/у"));
 		assert.ok(therapist.clinicalFocus.includes("дневник") || therapist.clinicalFocus.includes("043/у"));
+		assert.equal(therapist.description.includes("кариеса/пульпита"), false);
+		assert.equal(therapist.clinicalFocus.includes("кариеса/пульпита"), false);
+		assert.ok(therapist.description.includes("кариеса или пульпита"));
+		assert.ok(therapist.clinicalFocus.includes("кариеса или пульпита"));
 		assert.ok(therapist.priorityToggleKeys.includes("hasClinicalRules"));
 		assert.ok(therapist.priorityToggleKeys.includes("aiEnableTreatmentPlan"));
 		assert.strictEqual(therapist.presetFlags.hasClinicalRules, true);

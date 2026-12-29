@@ -19,10 +19,10 @@ export const DICOM_PG18_SETTING_KEYS = {
 
 export interface DicomServerConfigSavePayload {
 	host: string;
-	port: number;
+	port?: number | null | undefined;
 	aeTitle: string;
-	endpointUrl?: string;
-	presetId?: string;
+	endpointUrl?: string | undefined;
+	presetId?: string | undefined;
 }
 
 export function resolveDicomEndpointFromConfig(cfg: DicomServerConfigSavePayload): string {
@@ -30,18 +30,20 @@ export function resolveDicomEndpointFromConfig(cfg: DicomServerConfigSavePayload
 	if (explicit) return explicit;
 	const safeHost = cfg.host.trim();
 	if (!safeHost) return "";
-	if (!Number.isInteger(cfg.port) || cfg.port < 1 || cfg.port > 65535) return "";
+	if (typeof cfg.port !== "number" || !Number.isInteger(cfg.port) || cfg.port < 1 || cfg.port > 65535) {
+		return "";
+	}
 	return `http://${safeHost}:${cfg.port}/dicom-web`;
 }
 
 export function buildDicomServerSettingsEntries(
 	cfg: DicomServerConfigSavePayload,
-): ReadonlyArray<readonly [string, string | number]> {
+): ReadonlyArray<readonly [string, string | number | null]> {
 	const safeHost = cfg.host.trim();
 	const safePort =
-		Number.isInteger(cfg.port) && cfg.port >= 1 && cfg.port <= 65535
+		typeof cfg.port === "number" && Number.isInteger(cfg.port) && cfg.port >= 1 && cfg.port <= 65535
 			? cfg.port
-			: 4242;
+			: null;
 	const safeAeTitle = cfg.aeTitle.trim();
 	const nextEndpoint = resolveDicomEndpointFromConfig(cfg);
 	return [
@@ -66,10 +68,10 @@ function readStringSetting(value: unknown, fallback: string): string {
 	return typeof value === "string" && value.trim().length > 0 ? value.trim() : fallback;
 }
 
-function readPortSetting(value: unknown, fallback: number): number {
+function readPortSetting(value: unknown): number | undefined {
 	return typeof value === "number" && Number.isInteger(value) && value >= 1 && value <= 65535
 		? value
-		: fallback;
+		: undefined;
 }
 
 function SettingsSourcesTabView({
@@ -86,7 +88,6 @@ function SettingsSourcesTabView({
 	);
 	const initialPort = readPortSetting(
 		getEffectiveSettingValue(DICOM_PG18_SETTING_KEYS.port),
-		4242,
 	);
 	const initialAeTitle = readStringSetting(
 		getEffectiveSettingValue(DICOM_PG18_SETTING_KEYS.aeTitle),
@@ -106,7 +107,7 @@ function SettingsSourcesTabView({
 		useImagingStore.getState().setDicomWebEndpointUrl(nextEndpoint);
 	};
 
-	const hydratedKey = `${initialEndpointUrl}|${initialHost}|${initialPort}|${initialAeTitle}`;
+	const hydratedKey = `${initialEndpointUrl}|${initialHost}|${initialPort ?? ""}|${initialAeTitle}`;
 
 	return (
 		<>

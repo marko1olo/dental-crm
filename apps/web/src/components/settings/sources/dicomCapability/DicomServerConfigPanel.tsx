@@ -73,29 +73,77 @@ export function evaluatePacsPingOutcome(
 	};
 }
 
+export function parseDicomPortInput(raw: string): number | undefined {
+	const trimmed = raw.trim();
+	if (!trimmed || !/^\d+$/.test(trimmed)) return undefined;
+	const parsed = Number(trimmed);
+	if (!Number.isInteger(parsed) || parsed < 1 || parsed > 65535) return undefined;
+	return parsed;
+}
+
+export function formatInitialDicomPort(port: number | null | undefined): string {
+	return typeof port === "number" && Number.isInteger(port) && port >= 1 && port <= 65535
+		? String(port)
+		: "";
+}
+
+export interface DicomServerConfigSaveArgs {
+	host: string;
+	port?: number | undefined;
+	aeTitle: string;
+	endpointUrl?: string | undefined;
+	presetId?: string | undefined;
+}
+
+export function buildDicomServerSavePayload(input: {
+	readonly host: string;
+	readonly portText: string;
+	readonly aeTitle: string;
+	readonly endpointUrl: string;
+	readonly presetId?: string | undefined;
+}):
+	| { readonly ok: true; readonly payload: DicomServerConfigSaveArgs }
+	| { readonly ok: false; readonly errorMessage: string } {
+	const trimmedPort = input.portText.trim();
+	const parsedPort = parseDicomPortInput(trimmedPort);
+	if (trimmedPort.length > 0 && parsedPort === undefined) {
+		return {
+			ok: false,
+			errorMessage: "Укажите корректный порт PACS (число от 1 до 65535) или оставьте поле пустым.",
+		};
+	}
+	const trimmedHost = input.host.trim();
+	const trimmedAeTitle = input.aeTitle.trim();
+	const trimmedEndpoint = input.endpointUrl.trim();
+	return {
+		ok: true,
+		payload: {
+			host: trimmedHost,
+			...(parsedPort !== undefined ? { port: parsedPort } : {}),
+			aeTitle: trimmedAeTitle,
+			...(trimmedEndpoint ? { endpointUrl: trimmedEndpoint } : {}),
+			...(input.presetId ? { presetId: input.presetId } : {}),
+		},
+	};
+}
+
 export interface DicomServerConfigPanelProps {
 	initialHost?: string | undefined;
-	initialPort?: number | undefined;
+	initialPort?: number | null | undefined;
 	initialAeTitle?: string | undefined;
 	initialEndpointUrl?: string | undefined;
-	onSaveConfig?: ((config: {
-		host: string;
-		port: number;
-		aeTitle: string;
-		endpointUrl?: string;
-		presetId?: string;
-	}) => void) | undefined;
+	onSaveConfig?: ((config: DicomServerConfigSaveArgs) => void) | undefined;
 }
 
 export function DicomServerConfigPanel({
 	initialHost = "",
-	initialPort = DEFAULT_DICOM_PORTS.ORTHANC_DICOM,
+	initialPort,
 	initialAeTitle = "",
 	initialEndpointUrl = "",
 	onSaveConfig,
 }: DicomServerConfigPanelProps) {
 	const [host, setHost] = useState(initialHost);
-	const [port, setPort] = useState(initialPort);
+	const [portText, setPortText] = useState<string>(() => formatInitialDicomPort(initialPort));
 	const [aeTitle, setAeTitle] = useState(initialAeTitle);
 	const [endpointUrl, setEndpointUrl] = useState(initialEndpointUrl);
 	const [selectedPreset, setSelectedPreset] = useState<string>("");
@@ -110,7 +158,7 @@ export function DicomServerConfigPanel({
 
 	const handleApplyPreset = (preset: DicomServerConfigPreset) => {
 		setSelectedPreset(preset.id);
-		setPort(preset.defaultPort);
+		setPortText(String(preset.defaultPort));
 		setAeTitle(preset.defaultAeTitle);
 		markUnverified(endpointUrl, host);
 	};
@@ -119,10 +167,24 @@ export function DicomServerConfigPanel({
 		const trimmedEndpoint = endpointUrl.trim();
 		const trimmedHost = host.trim();
 		const trimmedAeTitle = aeTitle.trim();
+		const trimmedPort = portText.trim();
+		const parsedPort = parseDicomPortInput(trimmedPort);
 		if (!trimmedEndpoint && !trimmedHost) {
 			const emptyState = resolveInitialPacsStatus("", "");
 			setPingState(emptyState);
 			showToast("Укажите адрес архива или IP-адрес PACS-сервера", "error");
+			return;
+		}
+		if (trimmedPort.length > 0 && parsedPort === undefined) {
+			const invalidPortMsg = "Укажите корректный порт PACS (число от 1 до 65535) или оставьте поле пустым.";
+			setPingState({ status: "error", message: invalidPortMsg });
+			showToast(invalidPortMsg, "error");
+			return;
+		}
+		if (!trimmedEndpoint && parsedPort === undefined) {
+			const missingPortMsg = "Укажите порт PACS-сервера или полный адрес архива DICOMweb.";
+			setPingState({ status: "error", message: missingPortMsg });
+			showToast(missingPortMsg, "error");
 			return;
 		}
 
@@ -135,14 +197,13 @@ export function DicomServerConfigPanel({
 			const res = await settingsRequestRawResult("POST", "/api/integrations/dicom-server/ping", {
 				...(trimmedEndpoint ? { endpointUrl: trimmedEndpoint } : {}),
 				...(trimmedHost ? { host: trimmedHost } : {}),
-				port,
+				...(parsedPort !== undefined ? { port: parsedPort } : {}),
 				...(trimmedAeTitle ? { aeTitle: trimmedAeTitle } : {}),
 			});
-			const outcome = evaluatePacsPingOutcome(
-				res,
-				trimmedAeTitle,
-				trimmedEndpoint || `${trimmedHost}:${port}`,
-			);
+			const targetLabel =
+				trimmedEndpoint ||
+				(parsedPort !== undefined ? `${trimmedHost}:${parsedPort}` : trimmedHost);
+			const outcome = evaluatePacsPingOutcome(res, trimmedAeTitle, targetLabel);
 			setPingState(outcome);
 			showToast(outcome.message, outcome.status === "connected" ? "success" : "error");
 		} catch (err: unknown) {
@@ -153,22 +214,24 @@ export function DicomServerConfigPanel({
 		} finally {
 			setIsPinging(false);
 		}
-	}, [aeTitle, endpointUrl, host, port]);
+	}, [aeTitle, endpointUrl, host, portText]);
 
 	const handleSave = () => {
-		const trimmedHost = host.trim();
-		const trimmedAeTitle = aeTitle.trim();
-		const trimmedEndpoint = endpointUrl.trim();
-		onSaveConfig?.({
-			host: trimmedHost,
-			port,
-			aeTitle: trimmedAeTitle,
-			...(trimmedEndpoint ? { endpointUrl: trimmedEndpoint } : {}),
+		const result = buildDicomServerSavePayload({
+			host,
+			portText,
+			aeTitle,
+			endpointUrl,
 			...(selectedPreset ? { presetId: selectedPreset } : {}),
 		});
+		if (!result.ok) {
+			showToast(result.errorMessage, "error");
+			return;
+		}
+		onSaveConfig?.(result.payload);
 		showToast(
-			trimmedAeTitle
-				? `Параметры узла PACS (${trimmedAeTitle}) сохранены`
+			result.payload.aeTitle
+				? `Параметры узла PACS (${result.payload.aeTitle}) сохранены`
 				: "Параметры PACS сохранены",
 			"success",
 		);
@@ -318,14 +381,10 @@ export function DicomServerConfigPanel({
 				<DenteInput
 					label="Порт приёмника C-STORE SCP"
 					type="number"
-					value={String(port)}
+					value={portText}
+					placeholder={String(DEFAULT_DICOM_PORTS.ORTHANC_DICOM)}
 					onChange={(e) => {
-						const parsed = Number.parseInt(e.target.value, 10);
-						if (Number.isInteger(parsed) && parsed >= 1 && parsed <= 65535) {
-							setPort(parsed);
-						} else if (e.target.value.trim() === "") {
-							setPort(DEFAULT_DICOM_PORTS.ORTHANC_DICOM);
-						}
+						setPortText(e.target.value);
 						markUnverified(endpointUrl, host);
 					}}
 				/>

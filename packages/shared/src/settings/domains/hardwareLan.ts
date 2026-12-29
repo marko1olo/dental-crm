@@ -354,7 +354,7 @@ export const hardwareLanSettings: readonly SettingDefinition[] = [
 		titleRu: "Порт приёмника PACS (C-STORE SCP)",
 		descriptionRu: "TCP-порт сетевого приёмника снимков на сервере архива клиники.",
 		keywordsRu: ["dicom", "pacs", "порт", "scp", "orthanc"],
-		schema: z.number().int().min(1).max(65535), defaultValue: 4242,
+		schema: z.number().int().min(1).max(65535).nullable(), defaultValue: null,
 		allowedScopes: ["workstation", "branch", "org"], tier: "guided", saveMode: "instant_optimistic", minRole: "doctor",
 		readPermission: "workstation.read", writePermission: "workstation.write", exportableInBranchClone: false,
 	}),

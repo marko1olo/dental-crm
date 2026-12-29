@@ -26,6 +26,7 @@ import { clientLogger } from "../../../services/logging/clientLogger.js";
 import { parseStrictRublesToKopecks } from "../../../utils/strictNumberParsing.js";
 import { useInventoryStore } from "../../../store/inventoryStore.js";
 import { useShallow } from "zustand/react/shallow";
+import { resolveActiveOfflineOrgScope } from "../../../lib/orgScope.js";
 import { getInventoryClinicTodayYmd } from "../clinicDateHelpers.js";
 
 async function safeReadWriteoffErrorMessage(res: Response, fallback: string): Promise<string> {
@@ -174,6 +175,26 @@ export function buildConsumablesWriteoffActHtml(
 	return `<!DOCTYPE html><html lang="ru"><head><meta charset="utf-8"/><title>Акт списания материалов — ${escapeHtml(data.date)}</title>
 			<style>body{font-family:-apple-system,BlinkMacSystemFont,sans-serif;padding:24px;color:#0f172a}table{width:100%;border-collapse:collapse;margin:16px 0;font-size:13px}th{background:#f8fafc;border:1px solid #cbd5e1;padding:8px}pre{background:#f8fafc;border:1px solid #e2e8f0;padding:12px;border-radius:8px;font-size:11px;white-space:pre-wrap}.footer{margin-top:32px;display:flex;justify-content:space-between;font-size:13px}</style>
 			</head><body><h2>Акт 2-уровневого списания материалов смены (${escapeHtml(data.date)})</h2><p style="font-size:13px;color:#64748b">Завершено приёмов: <strong>${escapeHtml(data.shiftStats.completedVisitsCount)}</strong></p><table><thead><tr><th>№</th><th>Материал</th><th>Ед.</th><th>Списано</th><th>Было</th><th>Остаток</th></tr></thead><tbody>${rowsHtml}</tbody></table><pre>${escapeHtml(actText)}</pre><div class="footer"><div>Отпустил со склада: _________</div><div>Принял в кабинете: _________</div></div></body></html>`;
+}
+
+export async function syncShiftWriteoffLocalStock(
+	organizationId: string | undefined,
+	activeItems: readonly ShiftConsumableItem[],
+	deductStock: (
+		orgId: string,
+		deductions: readonly { inventoryItemId: string; itemName: string; quantity: number }[],
+		options?: { skipNetworkSync?: boolean },
+	) => Promise<unknown>,
+): Promise<string | null> {
+	if (activeItems.length === 0) return null;
+	const resolvedOrgScope = resolveActiveOfflineOrgScope(organizationId);
+	const deductions = activeItems.map((item) => ({
+		inventoryItemId: item.itemId,
+		itemName: item.itemName,
+		quantity: item.qtyToDeduct,
+	}));
+	await deductStock(resolvedOrgScope, deductions, { skipNetworkSync: true });
+	return resolvedOrgScope;
 }
 
 export function useConsumablesBatchWriteoff({
@@ -345,12 +366,7 @@ export function useConsumablesBatchWriteoff({
 			if (res.ok) {
 				const resJson: unknown = unwrapApiEnvelope(await res.json());
 				if (inventoryStore?.deductStock && activeItems.length > 0) {
-					const deductions = activeItems.map((item) => ({
-						inventoryItemId: item.itemId,
-						itemName: item.itemName,
-						quantity: item.qtyToDeduct,
-					}));
-					await inventoryStore.deductStock(organizationId || "default", deductions, { skipNetworkSync: true });
+					await syncShiftWriteoffLocalStock(organizationId, activeItems, inventoryStore.deductStock);
 				}
 				const successMsg = readWriteoffSuccessMessage(resJson, "Расходники смены успешно списаны");
 				setStatusMessage(successMsg);

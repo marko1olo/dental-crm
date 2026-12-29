@@ -11,7 +11,10 @@ import {
 } from "../SettingsSourcesTab";
 import {
 	DicomServerConfigPanel,
+	buildDicomServerSavePayload,
 	evaluatePacsPingOutcome,
+	formatInitialDicomPort,
+	parseDicomPortInput,
 	resolveInitialPacsStatus,
 } from "../sources/dicomCapability/DicomServerConfigPanel";
 import { resolveDicomBridgeEndpointUrl } from "../sources/dicomCapability/DicomOhifBridgePanel";
@@ -107,25 +110,75 @@ describe("MINE-18: SettingsSourcesTab PG18 clinic_settings_v2 DICOMweb persisten
 			"http://10.0.0.5:4242/dicom-web",
 		);
 
-		// Clearing AE title must persist "" and must NEVER resurrect "DENTE_PACS"
+		// Clearing AE title and port must persist "" / null and must NEVER resurrect "DENTE_PACS" or 4242
 		const clearedMap = new Map(
 			buildDicomServerSettingsEntries({
 				host: "",
-				port: 4242,
+				port: null,
 				aeTitle: "   ",
 				endpointUrl: "",
 			}),
 		);
 		assert.equal(clearedMap.get(DICOM_PG18_SETTING_KEYS.endpoint), "");
 		assert.equal(clearedMap.get(DICOM_PG18_SETTING_KEYS.host), "");
+		assert.equal(clearedMap.get(DICOM_PG18_SETTING_KEYS.port), null);
 		assert.equal(clearedMap.get(DICOM_PG18_SETTING_KEYS.aeTitle), "");
+
+		const omittedPortMap = new Map(
+			buildDicomServerSettingsEntries({
+				host: "10.0.0.5",
+				aeTitle: "",
+				endpointUrl: "",
+			}),
+		);
+		assert.equal(omittedPortMap.get(DICOM_PG18_SETTING_KEYS.port), null);
+		assert.equal(omittedPortMap.get(DICOM_PG18_SETTING_KEYS.endpoint), "");
+
+		const portDef = SETTINGS_BY_KEY.get(DICOM_PG18_SETTING_KEYS.port);
+		assert.ok(portDef);
+		assert.equal(portDef.defaultValue, null);
+		assert.equal(portDef.schema.safeParse(null).success, true);
+		assert.equal(portDef.schema.safeParse(4242).success, true);
+		assert.equal(portDef.schema.safeParse(0).success, false);
+		assert.equal(portDef.schema.safeParse(65536).success, false);
+
+		assert.equal(parseDicomPortInput(""), undefined);
+		assert.equal(parseDicomPortInput("   "), undefined);
+		assert.equal(parseDicomPortInput("4242abc"), undefined);
+		assert.equal(parseDicomPortInput("0"), undefined);
+		assert.equal(parseDicomPortInput("70000"), undefined);
+		assert.equal(parseDicomPortInput("11112"), 11112);
+		assert.equal(formatInitialDicomPort(undefined), "");
+		assert.equal(formatInitialDicomPort(null), "");
+		assert.equal(formatInitialDicomPort(0), "");
+		assert.equal(formatInitialDicomPort(8042), "8042");
+
+		const emptyPortSave = buildDicomServerSavePayload({
+			host: "10.0.0.5",
+			portText: "   ",
+			aeTitle: "PACS_A",
+			endpointUrl: "",
+		});
+		assert.equal(emptyPortSave.ok, true);
+		if (emptyPortSave.ok) {
+			assert.equal("port" in emptyPortSave.payload, false);
+		}
+		const invalidPortSave = buildDicomServerSavePayload({
+			host: "10.0.0.5",
+			portText: "70000",
+			aeTitle: "PACS_A",
+			endpointUrl: "",
+		});
+		assert.equal(invalidPortSave.ok, false);
 	});
 
-	it("3. DicomServerConfigPanel mounts unverified/unconfigured without false green connected status or 127.0.0.1 default", () => {
+	it("3. DicomServerConfigPanel mounts unverified/unconfigured without false green connected status or 127.0.0.1 / 4242 default value", () => {
 		const emptyHtml = renderToStaticMarkup(createElement(DicomServerConfigPanel));
 		assert.ok(emptyHtml.includes("Не настроен"), "Empty panel must report Не настроен");
 		assert.equal(emptyHtml.includes("подключён"), false, "Must never claim connected on mount");
 		assert.equal(emptyHtml.includes("127.0.0.1:8042"), false, "Must not bake localhost PACS as default value");
+		assert.equal(emptyHtml.includes('value="4242"'), false, "Empty panel must not silently fill port value=4242");
+		assert.ok(emptyHtml.includes('placeholder="4242"'), "Port hint belongs strictly in placeholder");
 		assert.ok(emptyHtml.includes('data-pacs-status="idle"'));
 
 		const configuredHtml = renderToStaticMarkup(
