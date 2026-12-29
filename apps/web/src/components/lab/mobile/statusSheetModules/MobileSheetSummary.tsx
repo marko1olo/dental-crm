@@ -1,4 +1,5 @@
 import React from "react";
+import { sanitizeTelHref } from "@dental/shared";
 import { Phone } from "lucide-react";
 import type { DentalLabOrderData } from "../../labMath";
 import { formatLabConstructionTitle } from "../../../../pages/LabOrdersPage";
@@ -14,6 +15,7 @@ export function MobileSheetSummary({ order }: MobileSheetSummaryProps): React.JS
 	const labNameDisplay = order.labName?.trim() || "Лаборатория не указана";
 	const techNameDisplay = order.technicianName?.trim() || "";
 	const labPhoneDisplay = order.labPhone || order.technicianPhone || null;
+	const labTelHref = sanitizeTelHref(labPhoneDisplay);
 
 	return (
 		<div className="p-3 rounded-2xl bg-[var(--paper-soft)] border border-[var(--line)] space-y-2">
@@ -36,9 +38,9 @@ export function MobileSheetSummary({ order }: MobileSheetSummaryProps): React.JS
 						<div className="text-[11px] text-[var(--muted)] truncate">{techNameDisplay}</div>
 					) : null}
 				</div>
-				{labPhoneDisplay ? (
+				{labTelHref ? (
 					<a
-						href={`tel:${labPhoneDisplay.replace(/[^\d+]/g, "")}`}
+						href={labTelHref}
 						className="mobile-lab-call-btn"
 						title="Позвонить технику"
 						data-testid="mobile-sheet-call-technician-btn"

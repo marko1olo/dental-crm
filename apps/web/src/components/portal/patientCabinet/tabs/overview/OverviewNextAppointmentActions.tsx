@@ -1,4 +1,5 @@
 import React from "react";
+import { sanitizeTelHref } from "@dental/shared";
 import { CheckCircle2, Clock, MapPin, Phone, QrCode } from "lucide-react";
 import { DenteButton } from "../../../../ui/DenteButton";
 import type { PatientAppointment } from "../../patientCabinetEngine";
@@ -22,7 +23,7 @@ export const OverviewNextAppointmentActions: React.FC<OverviewNextAppointmentAct
 	const yandexMapsUrl = routeTarget
 		? `https://yandex.ru/maps/?text=${encodeURIComponent(routeTarget)}`
 		: null;
-	const cleanPhone = clinicPhone ? clinicPhone.replace(/[^\d+]/g, "") : "";
+	const telHref = sanitizeTelHref(clinicPhone);
 
 	return (
 		<div className="pc-appt-actions-row max-md:!grid max-md:!grid-cols-6 max-md:!gap-1.5">
@@ -75,9 +76,9 @@ export const OverviewNextAppointmentActions: React.FC<OverviewNextAppointmentAct
 				<span className="sm:hidden">Перенести</span>
 			</DenteButton>
 
-			{cleanPhone && (
+			{telHref && (
 				<a
-					href={`tel:${cleanPhone}`}
+					href={telHref}
 					className="inline-flex items-center justify-center gap-1.5 h-8 px-2.5 rounded-md text-xs font-medium border border-[var(--pc-border)] bg-[var(--pc-bg)] text-[var(--pc-text-main)] hover:border-[var(--pc-primary)] no-underline shrink-0 max-md:col-span-2 max-md:w-full max-md:min-h-[44px] max-md:px-1.5"
 					data-testid="btn-call-doctor"
 				>

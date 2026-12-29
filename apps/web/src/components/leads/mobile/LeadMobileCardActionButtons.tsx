@@ -7,7 +7,7 @@
 import { Calendar, MessageSquare, Phone } from "lucide-react";
 import React from "react";
 import type { Lead } from "../../../store/leadsStore";
-import { formatWhatsAppUrl } from "@dental/shared";
+import { formatWhatsAppUrl, sanitizeTelHref } from "@dental/shared";
 import { DenteButton } from "../../ui/DenteButton";
 
 interface LeadMobileCardActionButtonsProps {
@@ -27,15 +27,16 @@ export const LeadMobileCardActionButtons: React.FC<
 
 	const trimmedPhone = lead.phone?.trim() ?? "";
 	const hasPhone = trimmedPhone.length > 0;
+	const telHref = sanitizeTelHref(trimmedPhone);
 
 	return (
 		<div
-			className={`leads-mobile-actions-bar ${hasPhone ? "" : "leads-mobile-actions-bar--two"}`}
+			className={`leads-mobile-actions-bar ${telHref ? "" : "leads-mobile-actions-bar--two"}`}
 			onClick={(e) => e.stopPropagation()}
 		>
-			{hasPhone && (
+			{telHref && (
 				<a
-					href={`tel:${rawPhone}`}
+					href={telHref}
 					className="leads-mobile-action-btn leads-mobile-action-btn--call"
 					title="Прямой звонок пациенту"
 					data-testid={`quick-call-btn-${lead.id}`}

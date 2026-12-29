@@ -1,5 +1,6 @@
 import { ExternalLink, MessageSquare, Phone, Send } from "lucide-react";
 import React from "react";
+import { sanitizeTelHref } from "@dental/shared";
 import type { PatientChatChannel } from "./types";
 import { DenteButton } from "../../ui";
 
@@ -23,6 +24,7 @@ export function WhatsappSendActions({
 	onOpenWebWhatsApp,
 }: WhatsappSendActionsProps) {
 	const channelLabel = channel === "whatsapp" ? "WhatsApp" : channel === "max" ? "MAX" : "Telegram";
+	const telHref = cleanPhone ? sanitizeTelHref(`+${cleanPhone}`) : null;
 	return (
 		<div className="flex flex-wrap items-center justify-between gap-2">
 			<div className="flex items-center gap-2 flex-wrap">
@@ -73,14 +75,16 @@ export function WhatsappSendActions({
 							<span>SMS</span>
 						</a>
 
-						<a
-							href={`tel:+${cleanPhone}`}
-							className="min-h-[44px] sm:min-h-[32px] px-3 py-2 text-xs font-medium rounded-xl bg-[var(--paper)] hover:bg-[var(--paper-soft)] active:scale-95 text-[var(--ink)] border border-[var(--line)] inline-flex items-center justify-center gap-1.5 transition-all cursor-pointer"
-							title={`Позвонить на ${phoneHint}`}
-						>
-							<Phone size={14} />
-							<span>Звонок</span>
-						</a>
+						{telHref ? (
+							<a
+								href={telHref}
+								className="min-h-[44px] sm:min-h-[32px] px-3 py-2 text-xs font-medium rounded-xl bg-[var(--paper)] hover:bg-[var(--paper-soft)] active:scale-95 text-[var(--ink)] border border-[var(--line)] inline-flex items-center justify-center gap-1.5 transition-all cursor-pointer"
+								title={`Позвонить на ${phoneHint}`}
+							>
+								<Phone size={14} />
+								<span>Звонок</span>
+							</a>
+						) : null}
 					</div>
 				) : null}
 			</div>

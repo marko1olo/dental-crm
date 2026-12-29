@@ -1,6 +1,6 @@
 import type React from "react";
 import { useState } from "react";
-import type { StaffProfileExtended } from "@dental/shared";
+import { sanitizeTelHref, type StaffProfileExtended } from "@dental/shared";
 import { DenteButton } from "../../ui";
 import { staffRoleTitle } from "../settingsInviteRoles";
 import type { StaffCredentialKind } from "../staffMutationRequest";
@@ -27,6 +27,7 @@ export const StaffMemberCard: React.FC<StaffMemberCardProps> = ({
 	const [editMode, setEditMode] = useState<"phone" | "pin" | "password" | null>(null);
 	const [draft, setDraft] = useState("");
 	const [confirmDeleteOpen, setConfirmDeleteOpen] = useState(false);
+	const memberTelHref = sanitizeTelHref(member.phone);
 
 	const handleStartEdit = (mode: "phone" | "pin" | "password", initial = "") => {
 		setEditMode(mode);
@@ -59,10 +60,12 @@ export const StaffMemberCard: React.FC<StaffMemberCardProps> = ({
 						{member.fullName}
 					</h5>
 					<span className="text-xs text-[var(--muted)] block">{staffRoleTitle(String(member.role ?? ""))}</span>
-					{member.phone ? (
-						<a className="block text-xs text-[var(--ink)] hover:text-[var(--teal)]" href={`tel:${String(member.phone).replace(/[^\d+]/g, "")}`}>
+					{memberTelHref ? (
+						<a className="block text-xs text-[var(--ink)] hover:text-[var(--teal)]" href={memberTelHref}>
 							{member.phone}
 						</a>
+					) : member.phone ? (
+						<span className="block text-xs text-[var(--ink)]">{member.phone}</span>
 					) : (
 						<span className="block text-xs text-[var(--muted)]">телефон не указан</span>
 					)}

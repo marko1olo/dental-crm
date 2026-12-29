@@ -113,7 +113,7 @@ export function ScheduleActionModals(props: ScheduleViewModalsProps) {
               .getState()
               .closePrimaryModal("patient_recalls_hub");
           }}
-          clinicName={dashboard?.clinicName || "Стоматология ДЕНТЕ"}
+          clinicName={dashboard?.clinicName || ""}
           onBookAppointment={(candidate) => {
             setPreventiveInspectionOpen(false);
             useUiSurfaceStore

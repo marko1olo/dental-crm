@@ -502,7 +502,6 @@ describe("Copilot Ubiquitous Context Wiring (6G): Atomic Bridge, Core Bug Fixes 
 					handleQuickWriteoffShiftBundle: noop,
 					setIsInboundInvoiceModalOpen: noop,
 					openAddModal: noop,
-					setIsQuickPackagesOpen: noop,
 					totalItems: 58,
 					lowStockCount: 7,
 				}),

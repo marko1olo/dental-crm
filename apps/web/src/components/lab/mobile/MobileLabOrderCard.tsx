@@ -1,4 +1,5 @@
 import React from "react";
+import { sanitizeTelHref } from "@dental/shared";
 import { AlertTriangle, Check, ChevronRight, Clock, Phone } from "lucide-react";
 import type { DentalLabOrderData } from "../labMath";
 import { formatLabConstructionTitle } from "../../../pages/LabOrdersPage";
@@ -29,7 +30,8 @@ export function MobileLabOrderCard({ order, onSelect }: MobileLabOrderCardProps)
 	const labName = order.labName?.trim() || "";
 	const techName = order.technicianName?.trim() || "";
 	const labPhone = order.labPhone?.trim() || "";
-	const hasContactRow = Boolean(labName || techName || labPhone);
+	const labTelHref = sanitizeTelHref(labPhone);
+	const hasContactRow = Boolean(labName || techName || labTelHref);
 	const stageIdx = getOrderStageIndex(order);
 	const deadline = formatMobileDeadlineAndTimer(order);
 	const isWarranty = Boolean(order.isWarrantyRework || order.status === "refitting" || order.priceRub === 0);
@@ -81,8 +83,8 @@ export function MobileLabOrderCard({ order, onSelect }: MobileLabOrderCardProps)
 
 			{hasContactRow ? (
 				<div className="mobile-lab-contact-row">
-					{labPhone ? (
-						<a href={`tel:${labPhone.replace(/[^\d+]/g, "")}`} onClick={(e) => e.stopPropagation()} className="mobile-lab-call-btn" title={`Позвонить технику: ${labPhone}`} data-testid={`mobile-lab-call-btn-${order.id}`}>
+					{labTelHref ? (
+						<a href={labTelHref} onClick={(e) => e.stopPropagation()} className="mobile-lab-call-btn" title={`Позвонить технику: ${labPhone}`} data-testid={`mobile-lab-call-btn-${order.id}`}>
 							<Phone size={17} />
 						</a>
 					) : null}

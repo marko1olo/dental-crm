@@ -58,7 +58,7 @@ export function generatePdnProtectedRecallMessage(
 	candidate: PatientRecallRecord,
 	options: { readonly clinicName?: string | undefined; readonly baseUrl?: string | undefined } = {},
 ): string {
-	const clinicName = options.clinicName || "Стоматология ДЕНТЕ";
+	const clinicName = options.clinicName?.trim() || "";
 	const politeName = extractPolitePatientName(candidate.fullName);
 	const bookingUrl = generate1ClickBookingLink({
 		baseUrl: options.baseUrl,
@@ -68,9 +68,10 @@ export function generatePdnProtectedRecallMessage(
 		source: "recall_secure_pdn",
 	});
 
+	const clinicPart = clinicName ? ` в клинике «${clinicName}»` : "";
 	const visitPart = candidate.lastVisitDate ? ` (прошлый визит был ${candidate.lastVisitDate})` : "";
 	const greeting = politeName ? `${politeName}, подошел` : "Подошел";
-	return `${greeting} срок контрольного осмотра в клинике «${clinicName}»${visitPart}. Записаться: ${bookingUrl}`;
+	return `${greeting} срок контрольного осмотра${clinicPart}${visitPart}. Записаться: ${bookingUrl}`;
 }
 
 export function buildWhatsAppUrl(phone: string | null | undefined, text: string): string {

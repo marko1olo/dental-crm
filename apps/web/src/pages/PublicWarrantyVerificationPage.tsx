@@ -12,6 +12,7 @@ import {
 	Loader2,
 	Check,
 } from "lucide-react";
+import { sanitizeTelHref } from "@dental/shared";
 import { DentalCrown } from "../components/icons/DentalIcons";
 import { DenteButton } from "../components/ui/DenteButton";
 import { DenteInput } from "../components/ui/DenteInput";
@@ -335,15 +336,23 @@ export function PublicWarrantyVerificationPage({
 									)}
 								</div>
 							</div>
-							{certificate.clinicPhone && (
-								<a
-									href={`tel:${certificate.clinicPhone.replace(/[^+\d]/g, "")}`}
-									className="min-h-[44px] px-3 rounded-lg border border-[var(--line)] hover:border-[var(--primary)] text-xs font-bold text-[var(--ink)] inline-flex items-center gap-1.5 transition-colors"
-								>
-									<Phone size={13} className="text-[var(--primary)]" />
-									<span>{certificate.clinicPhone}</span>
-								</a>
-							)}
+							{certificate.clinicPhone && (() => {
+								const clinicTelHref = sanitizeTelHref(certificate.clinicPhone);
+								return clinicTelHref ? (
+									<a
+										href={clinicTelHref}
+										className="min-h-[44px] px-3 rounded-lg border border-[var(--line)] hover:border-[var(--primary)] text-xs font-bold text-[var(--ink)] inline-flex items-center gap-1.5 transition-colors"
+									>
+										<Phone size={13} className="text-[var(--primary)]" />
+										<span>{certificate.clinicPhone}</span>
+									</a>
+								) : (
+									<span className="min-h-[44px] px-3 rounded-lg border border-[var(--line)] text-xs font-bold text-[var(--ink)] inline-flex items-center gap-1.5">
+										<Phone size={13} className="text-[var(--muted)]" />
+										<span>{certificate.clinicPhone}</span>
+									</span>
+								);
+							})()}
 						</div>
 
 						{certificate.clinicAddress && (

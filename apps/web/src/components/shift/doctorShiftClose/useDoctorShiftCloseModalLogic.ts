@@ -101,13 +101,13 @@ export function useDoctorShiftCloseModalLogic(params: UseDoctorShiftCloseModalLo
 	const {
 		doctorFullName = "",
 		doctorSpecialtyRu = "",
-		clinicName = "ООО «Денте Стоматология»",
+		clinicName = "",
 		clinicTimezone,
 		shiftDateLabel,
 		shiftStats,
 		cashSummary,
 		emrSummary,
-		cashboxName = "Основная касса №1 (АТОЛ 55Ф)",
+		cashboxName = "",
 		onConfirmClose,
 	} = params;
 
@@ -187,7 +187,7 @@ export function useDoctorShiftCloseModalLogic(params: UseDoctorShiftCloseModalLo
 		const amt = countedCashRub > 0 ? countedCashRub : cashRub;
 		printEncashmentStatement({
 			doctorFullName,
-			clinicName: clinicName || "ООО «Денте Стоматология»",
+			clinicName: clinicName.trim(),
 			encashmentAmount: amt,
 			effectiveTotalRub: effectiveTotalCashRub,
 			cashRub,

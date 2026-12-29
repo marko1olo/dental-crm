@@ -6,7 +6,7 @@
 import { MessageSquare, PhoneCall } from "lucide-react";
 import React from "react";
 import type { Lead } from "../../../store/leadsStore";
-import { formatWhatsAppUrl } from "@dental/shared";
+import { formatWhatsAppUrl, sanitizeTelHref } from "@dental/shared";
 
 interface LeadFormContactBarProps {
 	currentLead: Lead;
@@ -18,6 +18,7 @@ export const LeadFormContactBar: React.FC<LeadFormContactBarProps> = ({
 	borderColor,
 }) => {
 	if (!currentLead.phone) return null;
+	const telHref = sanitizeTelHref(currentLead.phone);
 
 	return (
 		<div
@@ -38,24 +39,26 @@ export const LeadFormContactBar: React.FC<LeadFormContactBarProps> = ({
 				{currentLead.phone}
 			</span>
 			<div style={{ display: "flex", alignItems: "center", gap: 6 }}>
-				<a
-					href={`tel:${currentLead.phone.replace(/[^\d+]/g, "")}`}
-					className="secondary-button"
-					style={{
-						display: "inline-flex",
-						alignItems: "center",
-						gap: 4,
-						height: 30,
-						padding: "0 8px",
-						fontSize: 12,
-						borderRadius: 6,
-						textDecoration: "none",
-					}}
-					title="Позвонить"
-				>
-					<PhoneCall size={12} color="var(--teal)" />
-					<span>Звонок</span>
-				</a>
+				{telHref ? (
+					<a
+						href={telHref}
+						className="secondary-button"
+						style={{
+							display: "inline-flex",
+							alignItems: "center",
+							gap: 4,
+							height: 30,
+							padding: "0 8px",
+							fontSize: 12,
+							borderRadius: 6,
+							textDecoration: "none",
+						}}
+						title="Позвонить"
+					>
+						<PhoneCall size={12} color="var(--teal)" />
+						<span>Звонок</span>
+					</a>
+				) : null}
 				<a
 					href={formatWhatsAppUrl(
 						currentLead.phone,

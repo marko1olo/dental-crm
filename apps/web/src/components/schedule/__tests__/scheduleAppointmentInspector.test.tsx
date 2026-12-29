@@ -113,7 +113,7 @@ describe("ScheduleAppointmentInspector (StomX CRM Parity Right Inspector Panel)"
 
     // Patient FIO and Phone link
     assert.ok(html.includes("Иванов Иван Иванович"));
-    assert.ok(html.includes("tel:+7 (999) 111-22-33"));
+    assert.ok(html.includes("tel:+79991112233"));
     assert.ok(html.includes("Написать в WhatsApp"));
 
     // Doctor & Chair

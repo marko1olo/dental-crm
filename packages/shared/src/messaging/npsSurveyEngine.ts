@@ -9,6 +9,8 @@
  */
 
 import { z } from "zod";
+import { sanitizeTelHref } from "../telephony/phoneNormalization.js";
+import { escapeHtml } from "../utils/strings.js";
 
 // ─── Enums & Schemas ───
 
@@ -406,13 +408,18 @@ export function createNpsDetractorAlert(params: {
 		assignedRole: "chief_doctor",
 	};
 
+	const safeTelHref = sanitizeTelHref(patientPhone);
+	const phoneLineHtml = safeTelHref
+		? `<a href="${escapeHtml(safeTelHref)}">${escapeHtml(patientPhone)}</a>`
+		: escapeHtml(patientPhone);
+
 	const telegramAlertText =
 		`<b>ТРЕВОГА NPS: НЕГАТИВНЫЙ ОТЗЫВ (${score}/10)</b>\n\n` +
-		`👤 <b>Пациент:</b> ${patientFullName}\n` +
-		`📞 <b>Телефон:</b> <a href="tel:${patientPhone}">${patientPhone}</a>\n` +
-		`👨‍⚕️ <b>Лечащий врач:</b> ${doctorFullName} (${doctorSpecialty})\n` +
-		`💬 <b>Отзыв:</b> «<i>${commentText}</i>»\n\n` +
-		`⏱️ <b>SLA реагирования:</b> <b>${slaMinutes} минут</b> (до <b>${deadlineFormatted}</b>)\n` +
+		`👤 <b>Пациент:</b> ${escapeHtml(patientFullName)}\n` +
+		`📞 <b>Телефон:</b> ${phoneLineHtml}\n` +
+		`👨‍⚕️ <b>Лечащий врач:</b> ${escapeHtml(doctorFullName)} (${escapeHtml(doctorSpecialty)})\n` +
+		`💬 <b>Отзыв:</b> «<i>${escapeHtml(commentText)}</i>»\n\n` +
+		`⏱️ <b>SLA реагирования:</b> <b>${slaMinutes} минут</b> (до <b>${escapeHtml(deadlineFormatted)}</b>)\n` +
 		`🎯 <b>Целевые роли:</b> Главный врач, Управляющий клиники\n\n` +
 		`<i>Задача автоматически создана в CRM. Пожалуйста, оперативно свяжитесь с пациентом.</i>`;
 

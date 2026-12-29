@@ -52,13 +52,16 @@ function cleanupRecallPunctuation(text: string): string {
 		.replace(/Доктор\s+приглашает/g, "Приглашаем")
 		.replace(/для\s+(?=\s*в\s)/g, "")
 		.replace(/с визита\s+\./g, "с прошлого визита.")
+		.replace(/(?:Детская\s+)?[Сс]томатология\s+«»\.\s*/g, "")
+		.replace(/«»\.\s*/g, "")
+		.replace(/\s+в\s+(?=[.,!:\n(]|$)/g, "")
 		.replace(/[ \t]{2,}/g, " ")
 		.replace(/ \./g, ".")
 		.trim();
 }
 
 export function generateWhatsAppRecallMessage(candidate: PatientRecallRecord, options: { readonly clinicName?: string | undefined; readonly baseUrl?: string | undefined } = {}): string {
-	const clinicName = options.clinicName || "Стоматология ДЕНТЕ";
+	const clinicName = options.clinicName?.trim() || "";
 	const doctorName = candidate.attendingDoctorName?.trim() || "";
 	const firstName = extractFirstName(candidate.fullName);
 	const cycleDef = RECALL_CYCLE_CATALOG[candidate.cycleType] || RECALL_CYCLE_CATALOG.standard_prophylaxis;
@@ -89,7 +92,7 @@ export function generateTelegramRecallMessage(candidate: PatientRecallRecord, op
 }
 
 export function generateSmsRecallMessage(candidate: PatientRecallRecord, options: { readonly clinicName?: string | undefined; readonly baseUrl?: string | undefined } = {}): string {
-	const clinicName = options.clinicName || "DENTE";
+	const clinicName = options.clinicName?.trim() || "";
 	const doctorName = candidate.attendingDoctorName?.trim() || "";
 	const firstName = extractFirstName(candidate.fullName);
 	const cycleDef = RECALL_CYCLE_CATALOG[candidate.cycleType] || RECALL_CYCLE_CATALOG.standard_prophylaxis;

@@ -16,7 +16,6 @@ export interface InventoryTopToolbarProps {
 	totalValue: number;
 	searchQuery: string;
 	setSearchQuery: (q: string) => void;
-	setIsQuickPackagesOpen: React.Dispatch<React.SetStateAction<boolean>>;
 	paperSoftBg?: string;
 	borderColor?: string;
 	isWritingOffCarpules: boolean;

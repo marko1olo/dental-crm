@@ -1,6 +1,6 @@
 import React from "react";
 import { Phone, MessageSquare, Copy, Check, ExternalLink, AlertTriangle } from "lucide-react";
-import type { Patient } from "@dental/shared";
+import { sanitizeTelHref, type Patient } from "@dental/shared";
 import { DenteButton } from "../../ui";
 
 export interface ScheduleInspectorPatientCardProps {
@@ -27,7 +27,9 @@ export const ScheduleInspectorPatientCard: React.FC<ScheduleInspectorPatientCard
   onOpenPatientCard,
   onCopyPhone,
   onWhatsApp,
-}) => (
+}) => {
+  const telHref = sanitizeTelHref(pPhone);
+  return (
   <div className="p-2.5 rounded-xl border border-[var(--line)] bg-[var(--paper)] shadow-2xs flex flex-col gap-2">
     <div className="flex items-start justify-between gap-2">
       <div className="flex flex-col min-w-0">
@@ -58,14 +60,21 @@ export const ScheduleInspectorPatientCard: React.FC<ScheduleInspectorPatientCard
 
     {pPhone ? (
       <div className="flex items-center justify-between gap-1 pt-1 border-t border-[var(--line)]">
-        <a
-          href={`tel:${pPhone}`}
-          className="text-[12px] font-mono font-bold text-sky-600 dark:text-sky-400 hover:underline inline-flex items-center gap-1.5 min-h-[28px]"
-          title="Позвонить пациенту"
-        >
-          <Phone size={12} className="shrink-0" />
-          <span>{pPhone}</span>
-        </a>
+        {telHref ? (
+          <a
+            href={telHref}
+            className="text-[12px] font-mono font-bold text-sky-600 dark:text-sky-400 hover:underline inline-flex items-center gap-1.5 min-h-[28px]"
+            title="Позвонить пациенту"
+          >
+            <Phone size={12} className="shrink-0" />
+            <span>{pPhone}</span>
+          </a>
+        ) : (
+          <span className="text-[12px] font-mono font-bold text-[var(--ink)] inline-flex items-center gap-1.5 min-h-[28px]">
+            <Phone size={12} className="shrink-0 text-[var(--muted)]" />
+            <span>{pPhone}</span>
+          </span>
+        )}
         <div className="flex items-center gap-1">
           <DenteButton
             variant="ghost"
@@ -109,4 +118,5 @@ export const ScheduleInspectorPatientCard: React.FC<ScheduleInspectorPatientCard
       </div>
     )}
   </div>
-);
+  );
+};

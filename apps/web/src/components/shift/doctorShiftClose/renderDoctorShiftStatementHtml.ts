@@ -91,7 +91,7 @@ body { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-
 .signatures { display: flex; justify-content: space-between; margin-top: 40px; font-size: 10pt; }
 .signature-line { width: 200px; border-bottom: 1px solid #475569; margin-top: 25px; }
 </style></head><body>
-<div class="header"><h1>СВОДКА СМЕНЫ ВРАЧА-СТОМАТОЛОГА</h1><p>${safeClinicName} • Итоговый расчёт дня и сданной выручки</p></div>
+<div class="header"><h1>СВОДКА СМЕНЫ ВРАЧА-СТОМАТОЛОГА</h1><p>${safeClinicName ? `${safeClinicName} • ` : ""}Итоговый расчёт дня и сданной выручки</p></div>
 <div class="grid"><div><strong>Врач:</strong> ${safeDoctorFullName}</div><div><strong>Дата смены:</strong> ${safeTodayLabel}</div>${safeDoctorSpecialtyRu ? `<div><strong>Специальность:</strong> ${safeDoctorSpecialtyRu}</div>` : ""}<div><strong>Статус:</strong> Смена закрыта</div></div>
 <h3>1. Приём пациентов</h3>
 <table class="table"><thead><tr><th>Показатель</th><th style="width: 140px; text-align: right;">Значение</th></tr></thead><tbody>
@@ -110,7 +110,7 @@ body { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-
 </tbody></table>
 <h3>3. Сверка кассы и фискальные реквизиты</h3>
 <table class="table"><thead><tr><th>Реквизит / Параметр</th><th style="width: 220px; text-align: right;">Значение</th></tr></thead><tbody>
-<tr><td>Кассовый аппарат (ККТ)</td><td class="num">${safeCashboxName}</td></tr>
+<tr><td>Кассовый аппарат (ККТ)</td><td class="num">${safeCashboxName || "—"}</td></tr>
 <tr><td>Фискальный Z-отчёт с гашением</td><td class="num">${safeFiscalDocNumber}</td></tr>
 <tr><td>Реквизиты фискализации</td><td class="num">${fiscalDetailsText}</td></tr>
 <tr><td>Учётный остаток наличных (по чекам)</td><td class="num">${fmtRub(cashRub)}</td></tr>

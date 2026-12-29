@@ -1,4 +1,6 @@
 import React from "react";
+import { openSanitizedTelHref } from "../../../utils/inputSanitation";
+import { sanitizeTelHref } from "@dental/shared";
 import { ArrowLeft, CalendarCheck, Phone, Shield, Unlock, User, UserCheck } from "lucide-react";
 import { formatPhoneDisplay, getAvatarColor, formatPatientInitials } from "../../../store/telephonyStore";
 import { DenteButton } from "../../ui";
@@ -29,6 +31,7 @@ export const ChatTopBar: React.FC<ChatTopBarProps> = ({
 	onQuickBook,
 	onOpenPatientCard,
 }) => {
+	const telHref = sanitizeTelHref(activePatient.phone);
 	return (
 		<div className="mobile-chat-topbar">
 			<DenteButton
@@ -45,9 +48,7 @@ export const ChatTopBar: React.FC<ChatTopBarProps> = ({
 			<div
 				className="mobile-chat-patient-header"
 				onClick={() => {
-					if (activePatient.phone) {
-						window.location.href = `tel:${activePatient.phone}`;
-					}
+					openSanitizedTelHref(activePatient.phone);
 				}}
 				title="Нажмите для вызова пациента"
 			>
@@ -137,9 +138,9 @@ export const ChatTopBar: React.FC<ChatTopBarProps> = ({
 				) : null}
 
 				{/* Direct Phone Call Button */}
-				{activePatient.phone && (
+				{telHref && (
 					<a
-						href={`tel:${activePatient.phone}`}
+						href={telHref}
 						className="mobile-touch-btn text-teal-600"
 						aria-label="Позвонить пациенту"
 						title="Позвонить"

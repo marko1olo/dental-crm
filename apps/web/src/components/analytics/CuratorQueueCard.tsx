@@ -1,5 +1,6 @@
 import {
 	CURATOR_STAGE_DEFINITIONS,
+	sanitizeTelHref,
 	type CuratorPatientQueueItem,
 } from "@dental/shared";
 import { CheckCircle2, Clock, FileText, Layers, Phone, Sparkles, StickyNote } from "lucide-react";
@@ -45,6 +46,7 @@ export const CuratorQueueCard: React.FC<CuratorQueueCardProps> = ({
 	onAssignCurator,
 }) => {
 	const stageDef = CURATOR_STAGE_DEFINITIONS.find((d) => d.stage === item.funnelStage);
+	const telHref = sanitizeTelHref(item.patientPhone);
 	const initials = item.patientFullName.split(" ").map((n) => n[0]).slice(0, 2).join("");
 	const hasPortalActivity = Boolean(
 		item.notes?.toLowerCase().includes("портал") ||
@@ -131,8 +133,8 @@ export const CuratorQueueCard: React.FC<CuratorQueueCardProps> = ({
 						>
 							Смета и 3 тарифа
 						</DenteButton>
-						{item.patientPhone && (
-							<a href={`tel:${item.patientPhone}`} className="curator-action-btn curator-action-secondary" style={{ textDecoration: "none" }}>
+						{telHref && (
+							<a href={telHref} className="curator-action-btn curator-action-secondary" style={{ textDecoration: "none" }}>
 								<Phone className="w-4 h-4" />
 								Позвонить
 							</a>

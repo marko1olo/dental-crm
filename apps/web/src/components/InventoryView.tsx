@@ -10,7 +10,6 @@ import { parseStrictFiniteNumber } from "../utils/strictNumberParsing.js";
 import { useInventoryLogic } from "./inventory/useInventoryLogic.js";
 import type { InventorySubTab } from "./inventory/useInventoryRules.js";
 import { InventoryTopToolbar } from "./inventory/InventoryTopToolbar.js";
-import { WarehousePackageWriteOffBar } from "./inventory/WarehousePackageWriteOffBar.js";
 import {
 	useInventoryViewCategories, INVENTORY_CATEGORIES, type InventoryCategoryFilter,
 } from "./inventory/viewModules/useInventoryViewCategories.js";
@@ -94,7 +93,6 @@ const InventoryViewInner: React.FC<InventoryViewProps> = ({
 	// Вспомогательные переключатели
 	const [isSterilizationCycleOpen, setIsSterilizationCycleOpen] = useState(false);
 	const [isMdlpScanningOpen, setIsMdlpScanningOpen] = useState(false);
-	const [isQuickPackagesOpen, setIsQuickPackagesOpen] = useState(false);
 	const [isOpsMenuOpen, setIsOpsMenuOpen] = useState(false);
 	const [stockViewMode, setStockViewMode] = useState<"standard" | "fefo">("standard");
 
@@ -356,7 +354,6 @@ const InventoryViewInner: React.FC<InventoryViewProps> = ({
 					totalValue={totalValue}
 					searchQuery={searchQuery}
 					setSearchQuery={setSearchQuery}
-					setIsQuickPackagesOpen={setIsQuickPackagesOpen}
 					isWritingOffCarpules={isWritingOffCarpules}
 					handleQuickWriteoffCarpules={(options?: unknown) => {
 						type CarpuleOptions = NonNullable<Parameters<typeof handleQuickWriteoffCarpules>[0]>;
@@ -395,12 +392,6 @@ const InventoryViewInner: React.FC<InventoryViewProps> = ({
 			)}
 
 			{activeSubTab === "inventory" && locationScopeBarElement}
-
-			{activeSubTab === "inventory" && isQuickPackagesOpen && (
-				<div className="p-2.5 bg-[var(--paper-soft)] border-b border-[var(--line)] shrink-0">
-					<WarehousePackageWriteOffBar warehouseItems={items} organizationId={organizationId} allowSoftOverdraft={true} onWriteOffComplete={() => fetchItems()} />
-				</div>
-			)}
 
 			<div className="p-2 flex-1 flex flex-col min-h-0 overflow-hidden w-full">
 				{showScopedEmptyState ? (

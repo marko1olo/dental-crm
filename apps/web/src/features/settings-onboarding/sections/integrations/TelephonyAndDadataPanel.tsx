@@ -4,6 +4,7 @@ import {
 	generateUuidV7,
 	normalizePhoneDigits,
 	normalizePhoneToE164,
+	sanitizeTelHref,
 } from "@dental/shared";
 import {
 	Activity,
@@ -127,10 +128,14 @@ export const TelephonyAndDadataPanel: React.FC<TelephonyAndDadataPanelProps> = (
 		() => resolveQuickPhoneTargets(testPhoneInput),
 		[testPhoneInput],
 	);
+	const phoneTelHref = useMemo(
+		() => (phoneTargets.isValid ? sanitizeTelHref(phoneTargets.e164) : null),
+		[phoneTargets.e164, phoneTargets.isValid],
+	);
 	const dialQrDataUrl = useMemo(() => {
-		if (!phoneTargets.isValid) return null;
+		if (!phoneTelHref) return null;
 		try {
-			return generateQrCodeDataUri(`tel:${phoneTargets.e164}`, {
+			return generateQrCodeDataUri(phoneTelHref, {
 				size: 132,
 				margin: 2,
 				colorDark: "#111827",
@@ -144,7 +149,7 @@ export const TelephonyAndDadataPanel: React.FC<TelephonyAndDadataPanelProps> = (
 			);
 			return null;
 		}
-	}, [phoneTargets.e164, phoneTargets.isValid]);
+	}, [phoneTargets.e164, phoneTelHref]);
 
 	// Android Companion honest status
 	const [companionStatus, setCompanionStatus] =
@@ -409,9 +414,9 @@ export const TelephonyAndDadataPanel: React.FC<TelephonyAndDadataPanelProps> = (
 						/>
 
 						<div className="flex flex-wrap gap-2">
-							{phoneTargets.isValid ? (
+							{phoneTelHref ? (
 								<a
-									href={`tel:${phoneTargets.e164}`}
+									href={phoneTelHref}
 									data-testid="link-mobile-tel-dial"
 									className="inline-flex items-center justify-center gap-2 h-9 px-3.5 max-md:min-h-[44px] max-md:h-11 rounded-lg border border-[var(--line)] bg-[var(--paper)] text-sm font-medium text-[var(--ink)] hover:bg-[var(--paper-soft)] transition-colors shrink-0"
 								>

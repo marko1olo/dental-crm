@@ -20,7 +20,7 @@ import { DenteSegmented } from "../components/ui/DenteSegmented";
 import { PatientCabinetModal } from "../components/portal/patientCabinet/PatientCabinetModal";
 import { DEMO_PATIENT_CABINET } from "../components/portal/patientCabinet/patientCabinetPresets";
 import type { PatientPersonalCabinetData } from "../components/portal/patientCabinet/patientCabinetEngine";
-import { generateUuidV7, publicBookingWidgetPolicyDtoSchema, resolveClinicDisplayName } from "@dental/shared";
+import { generateUuidV7, publicBookingWidgetPolicyDtoSchema, resolveClinicDisplayName, sanitizeTelHref } from "@dental/shared";
 import { isValidIanaTimeZone } from "@dental/shared/time/clinicTime";
 import { isDemoShowcaseMode } from "../lib/demoMode";
 import { extractErrorMessageFromPayload, isPlainRecord, unwrapApiEnvelope } from "../lib/apiResponseHandler";
@@ -570,20 +570,29 @@ export const PublicBookingPage: React.FC<PublicBookingPageProps> = ({
 										</div>
 									)}
 
-									{clinicInfo.phone && (
-										<div className="flex items-start gap-3">
-											<Phone className="w-4 h-4 text-[var(--ink-muted)] shrink-0 mt-0.5" />
-											<div className="min-w-0">
-												<div className="font-semibold text-[var(--ink)]">Телефон для связи</div>
-												<a
-													href={`tel:${clinicInfo.phone.replace(/[^+\d]/g, "")}`}
-													className="inline-flex items-center min-h-[32px] max-md:min-h-[44px] text-[var(--brand-ink-accent,var(--primary-text,var(--primary)))] dark:text-teal-300 hover:underline font-semibold leading-relaxed mt-0.5"
-												>
-													{clinicInfo.phone}
-												</a>
+									{clinicInfo.phone && (() => {
+										const clinicTelHref = sanitizeTelHref(clinicInfo.phone);
+										return (
+											<div className="flex items-start gap-3">
+												<Phone className="w-4 h-4 text-[var(--ink-muted)] shrink-0 mt-0.5" />
+												<div className="min-w-0">
+													<div className="font-semibold text-[var(--ink)]">Телефон для связи</div>
+													{clinicTelHref ? (
+														<a
+															href={clinicTelHref}
+															className="inline-flex items-center min-h-[32px] max-md:min-h-[44px] text-[var(--brand-ink-accent,var(--primary-text,var(--primary)))] dark:text-teal-300 hover:underline font-semibold leading-relaxed mt-0.5"
+														>
+															{clinicInfo.phone}
+														</a>
+													) : (
+														<span className="inline-flex items-center min-h-[32px] max-md:min-h-[44px] text-[var(--ink)] font-semibold leading-relaxed mt-0.5">
+															{clinicInfo.phone}
+														</span>
+													)}
+												</div>
 											</div>
-										</div>
-									)}
+										);
+									})()}
 								</div>
 							)}
 
@@ -642,16 +651,27 @@ export const PublicBookingPage: React.FC<PublicBookingPageProps> = ({
 											<span className="leading-relaxed">{clinicInfo.workHours}</span>
 										</div>
 									)}
-									{clinicInfo.phone && (
-										<a
-											href={`tel:${clinicInfo.phone.replace(/[^+\d]/g, "")}`}
-											data-testid="clinic-mobile-phone-link"
-											className="inline-flex items-center gap-2 min-h-[44px] px-3 rounded-xl bg-[var(--paper-soft)] border border-[var(--line)] text-sm font-semibold text-[var(--brand-ink-accent,var(--primary-text,var(--primary)))] dark:text-teal-300 hover:underline"
-										>
-											<Phone className="w-4 h-4 shrink-0" aria-hidden="true" />
-											<span>{clinicInfo.phone}</span>
-										</a>
-									)}
+									{clinicInfo.phone && (() => {
+										const mobileTelHref = sanitizeTelHref(clinicInfo.phone);
+										return mobileTelHref ? (
+											<a
+												href={mobileTelHref}
+												data-testid="clinic-mobile-phone-link"
+												className="inline-flex items-center gap-2 min-h-[44px] px-3 rounded-xl bg-[var(--paper-soft)] border border-[var(--line)] text-sm font-semibold text-[var(--brand-ink-accent,var(--primary-text,var(--primary)))] dark:text-teal-300 hover:underline"
+											>
+												<Phone className="w-4 h-4 shrink-0" aria-hidden="true" />
+												<span>{clinicInfo.phone}</span>
+											</a>
+										) : (
+											<span
+												data-testid="clinic-mobile-phone-link"
+												className="inline-flex items-center gap-2 min-h-[44px] px-3 rounded-xl bg-[var(--paper-soft)] border border-[var(--line)] text-sm font-semibold text-[var(--ink)]"
+											>
+												<Phone className="w-4 h-4 shrink-0" aria-hidden="true" />
+												<span>{clinicInfo.phone}</span>
+											</span>
+										);
+									})()}
 								</section>
 							)}
 						</div>

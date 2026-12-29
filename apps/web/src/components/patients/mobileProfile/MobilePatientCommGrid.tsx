@@ -1,5 +1,6 @@
 import { Copy, MessageSquare, Phone, Send } from "lucide-react";
 import React, { useCallback } from "react";
+import { sanitizeTelHref } from "@dental/shared";
 import { openWhatsAppChat } from "../../../store/telephonyStore";
 import { showToast } from "../../GlobalToast";
 import { DenteButton } from "../../ui";
@@ -23,6 +24,7 @@ export function buildPatientWhatsAppGreeting(
 }
 
 export function MobilePatientCommGrid({ phone, cleanPhone, fullName, clinicName }: MobilePatientCommGridProps) {
+	const telHref = sanitizeTelHref(phone);
 	const handleCopyPhone = useCallback(async () => {
 		if (!phone) {
 			showToast("Телефон не указан", "info");
@@ -55,9 +57,9 @@ export function MobilePatientCommGrid({ phone, cleanPhone, fullName, clinicName 
 
 	return (
 		<div className="grid grid-cols-4 gap-2" data-testid="mobile-comm-grid">
-			{phone ? (
+			{telHref ? (
 				<a
-					href={`tel:${phone}`}
+					href={telHref}
 					className="inline-flex items-center justify-center w-full min-h-[44px] h-11 rounded-xl border border-[var(--line)] bg-[var(--paper-soft)] hover:bg-[var(--line)] text-[var(--primary-text)] transition-colors"
 					title={`Позвонить: ${phone}`}
 					aria-label="Позвонить"

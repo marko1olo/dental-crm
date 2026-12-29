@@ -26,6 +26,7 @@ import {
 	normalizePhoneToE164,
 	normalizePhoneToNational,
 	normalizeSnils as normalizeSnilsShared,
+	sanitizeTelHref,
 } from "@dental/shared";
 
 // ============================================================================
@@ -39,22 +40,19 @@ export {
 	formatRussianPhone,
 	normalizePhoneToNational,
 	normalizePhoneToE164,
+	sanitizeTelHref,
 	isValidRussianPhone,
 };
 
 /**
- * Строит безопасный `tel:` URI на основе SSOT `normalizePhoneToE164`.
- * Отклоняет пустые значения, строки с недопустимыми символами (в т.ч. `javascript:`,
- * кавычки, буквы и множественные/внутренние `+`), а также номера вне диапазона E.164 (7–15 цифр).
+ * Safely triggers a `tel:` URI via `window.open(..., "_self")` using SSOT `sanitizeTelHref`.
+ * Returns `true` when a valid phone URI was dispatched.
  */
-export function sanitizeTelHref(phone: string | null | undefined): string | null {
-	if (typeof phone !== "string") return null;
-	const trimmed = phone.trim();
-	if (!trimmed) return null;
-	if (!/^\+?[\d\s().-]+$/.test(trimmed)) return null;
-	const normalized = normalizePhoneToE164(trimmed);
-	if (!normalized) return null;
-	return `tel:${normalized}`;
+export function openSanitizedTelHref(phone: string | null | undefined): boolean {
+	const telHref = sanitizeTelHref(phone);
+	if (!telHref || typeof window === "undefined") return false;
+	window.open(telHref, "_self");
+	return true;
 }
 
 /**

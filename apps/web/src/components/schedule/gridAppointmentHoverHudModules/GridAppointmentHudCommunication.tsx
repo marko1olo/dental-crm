@@ -1,4 +1,5 @@
-import type { Appointment, Dashboard, Patient, User } from "@dental/shared";
+import { sanitizeTelHref, type Appointment, type Dashboard, type Patient, type User } from "@dental/shared";
+import { openSanitizedTelHref } from "../../../utils/inputSanitation";
 import { CalendarPlus, MessageSquare, Phone } from "lucide-react";
 import React from "react";
 import { openWhatsAppChat } from "../../../store/telephonyStore";
@@ -26,6 +27,7 @@ export function GridAppointmentHudCommunication({
 	onFreeSlotToWaitlist,
 }: GridAppointmentHudCommunicationProps) {
 	const phone = patObj?.phone;
+	const telHref = sanitizeTelHref(phone);
 
 	const handleWhatsApp = (e: React.MouseEvent) => {
 		e.stopPropagation();
@@ -46,16 +48,14 @@ export function GridAppointmentHudCommunication({
 
 	const handleCall = (e: React.MouseEvent) => {
 		e.stopPropagation();
-		if (!phone) {
-			showToast("У пациента не указан номер телефона", "error");
-			return;
+		if (!openSanitizedTelHref(phone)) {
+			showToast("У пациента не указан корректный номер телефона", "error");
 		}
-		window.location.href = `tel:${phone.replace(/[^\d+]/g, "")}`;
 	};
 
 	return (
 		<div className="flex flex-col gap-1.5 pt-1 border-t border-[var(--line)]">
-			{phone && (
+			{telHref && (
 				<div className="grid grid-cols-2 gap-1.5 w-full">
 					<DenteButton
 						variant="secondary"

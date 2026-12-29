@@ -4,6 +4,7 @@
  */
 
 import React, { useMemo } from "react";
+import { sanitizeTelHref } from "@dental/shared";
 import { CalendarCheck2, Check, PhoneCall, X } from "lucide-react";
 import {
 	DenteBadge,
@@ -124,12 +125,16 @@ export const DayConfirmationsTable: React.FC<DayConfirmationsTableProps> = ({
 			{
 				key: "phone",
 				header: "Телефон",
-				render: (row) =>
-					row.phone ? (
-						<a href={`tel:${(row.phone ?? "").replace(/[^\d+]/g, "")}`}>{row.phone}</a>
+				render: (row) => {
+					const telHref = sanitizeTelHref(row.phone);
+					return telHref ? (
+						<a href={telHref}>{row.phone}</a>
+					) : row.phone ? (
+						<span>{row.phone}</span>
 					) : (
 						<DenteBadge tone="danger">телефона нет</DenteBadge>
-					),
+					);
+				},
 			},
 			{
 				key: "doctor",
@@ -197,6 +202,7 @@ export const DayConfirmationsTable: React.FC<DayConfirmationsTableProps> = ({
 					label: "неизвестно",
 					tone: "muted",
 				};
+				const rowTelHref = sanitizeTelHref(row.phone);
 				return (
 					<div className={`space-y-2 ${isHandled ? "opacity-65" : ""}`}>
 						<div className="flex items-start justify-between gap-2">
@@ -206,8 +212,10 @@ export const DayConfirmationsTable: React.FC<DayConfirmationsTableProps> = ({
 								</div>
 								<div className="text-xs text-[var(--ink-muted)]">
 									{row.doctorName ?? "Врач не указан"} ·{" "}
-									{row.phone ? (
-										<a href={`tel:${(row.phone ?? "").replace(/[^\d+]/g, "")}`}>{row.phone}</a>
+									{rowTelHref ? (
+										<a href={rowTelHref}>{row.phone}</a>
+									) : row.phone ? (
+										<span>{row.phone}</span>
 									) : (
 										"телефона нет"
 									)}

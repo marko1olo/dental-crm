@@ -17,6 +17,7 @@ import {
 	X,
 } from "lucide-react";
 import { useCallback, useMemo, useState } from "react";
+import { sanitizeTelHref } from "@dental/shared";
 import { formatInClinicTz, resolveClinicTimeZone } from "@dental/shared/time/clinicTime";
 import { useOptionalAppLogicContext } from "../../contexts/AppLogicContext";
 import { isDemoShowcaseMode } from "../../lib/demoMode";
@@ -522,9 +523,9 @@ export function PatientNotificationCenter({
 		handleMarkRead(notif.id);
 
 		if (notif.actionType === "call" && notif.phone) {
-			const cleanDigits = notif.phone.replace(/[^\d+]/g, "");
-			if (typeof window !== "undefined" && cleanDigits) {
-				window.open(`tel:${cleanDigits}`, "_self");
+			const telHref = sanitizeTelHref(notif.phone);
+			if (typeof window !== "undefined" && telHref) {
+				window.open(telHref, "_self");
 			}
 			openCallDrawer();
 			showToast(`Набор номера: ${notif.patientName || notif.phone}`, "info");

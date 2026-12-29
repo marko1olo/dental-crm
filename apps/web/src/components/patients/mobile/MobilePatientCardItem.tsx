@@ -2,7 +2,7 @@ import type { Patient } from "@dental/shared";
 import { ChevronRight, MessageCircle, Phone } from "lucide-react";
 import React from "react";
 import { triggerHaptic } from "../../../native/mobileBridge";
-import { formatPhoneNumber } from "../../../utils/inputSanitation";
+import { formatPhoneNumber, sanitizeTelHref } from "../../../utils/inputSanitation";
 import { useAppStore } from "../../../store/appStore";
 import { PatientAvatar } from "../../PatientAvatar";
 import { calculateAge, extractAllergy, extractSomaticNote, formatAgeRu } from "./patientFormatters";
@@ -38,6 +38,7 @@ export function MobilePatientCardItem({
 
 	const digits = patient.phone?.replace(/\D/g, "") || "";
 	const waNumber = digits.startsWith("8") && digits.length === 11 ? `7${digits.slice(1)}` : digits;
+	const telHref = sanitizeTelHref(patient.phone);
 
 	return (
 		<div
@@ -96,16 +97,18 @@ export function MobilePatientCardItem({
 			<div className="mobile-patient-actions">
 				{patient.phone && (
 					<>
-						<a
-							href={`tel:${patient.phone}`}
-							className="mobile-patient-call-btn"
-							onClick={(e) => { e.stopPropagation(); triggerHaptic("medium"); }}
-							aria-label={`Позвонить ${patient.fullName}`}
-							title={`Позвонить ${patient.phone}`}
-							data-testid={`mobile-call-btn-${patient.id}`}
-						>
-							<Phone size={16} aria-hidden="true" />
-						</a>
+						{telHref && (
+							<a
+								href={telHref}
+								className="mobile-patient-call-btn"
+								onClick={(e) => { e.stopPropagation(); triggerHaptic("medium"); }}
+								aria-label={`Позвонить ${patient.fullName}`}
+								title={`Позвонить ${patient.phone}`}
+								data-testid={`mobile-call-btn-${patient.id}`}
+							>
+								<Phone size={16} aria-hidden="true" />
+							</a>
+						)}
 						<a
 							href={`https://wa.me/${waNumber}`}
 							target="_blank"

@@ -23,6 +23,7 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 import { parseKopecks } from "../money.js";
+import { sanitizeTelHref } from "../telephony/phoneNormalization.js";
 import {
 	buildAppointmentReminder24h,
 	buildAppointmentReminder2h,
@@ -462,6 +463,57 @@ describe("Omnichannel Bot, NPS Survey & SBP Payment Engines", () => {
 					score: 9,
 					now,
 				}),
+			);
+		});
+
+		it("2.7 sanitizes tel: links and escapes HTML/XSS in NPS detractor Telegram alert", () => {
+			assert.equal(sanitizeTelHref("+7 (916) 123-45-67"), "tel:+79161234567");
+			assert.equal(sanitizeTelHref("javascript:alert(1234567890)"), null);
+			assert.equal(sanitizeTelHref('+7 916 123-45-67" onclick="alert(1)'), null);
+			assert.equal(sanitizeTelHref("<script>1234567890</script>"), null);
+			assert.equal(sanitizeTelHref(""), null);
+			assert.equal(sanitizeTelHref("1234567890123456"), null);
+
+			const xssPhones = [
+				"javascript:alert(1234567890)",
+				'+79991234567" onclick="alert(1)',
+				"<script>alert(1)</script>",
+				"1234567890123456",
+				"+++---",
+			];
+			for (const badPhone of xssPhones) {
+				const alert = createNpsDetractorAlert({
+					visitId: "visit-xss",
+					patientId: "pat-xss",
+					patientFullName: '<img src=x onerror="alert(1)">',
+					patientPhone: badPhone,
+					doctorFullName: "<b>Врач</b>",
+					doctorSpecialty: "<script>spec</script>",
+					score: 2,
+					feedbackComment: "<script>alert(2)</script>",
+					now: new Date("2026-08-29T16:00:00.000Z"),
+				});
+				assert.equal(
+					alert.telegramAlertText.includes('href="tel:'),
+					false,
+					`Must omit tel: anchor for malicious/invalid phone "${badPhone}"`,
+				);
+				assert.equal(alert.telegramAlertText.includes("<script>"), false);
+				assert.equal(alert.telegramAlertText.includes("<img "), false);
+				assert.equal(alert.telegramAlertText.includes('" onclick='), false);
+			}
+
+			const validAlert = createNpsDetractorAlert({
+				visitId: "visit-valid",
+				patientId: "pat-valid",
+				patientFullName: "Иванова Мария",
+				patientPhone: "8 (916) 123-45-67",
+				doctorFullName: "Петров Олег",
+				score: 3,
+				now: new Date("2026-08-29T16:00:00.000Z"),
+			});
+			assert.ok(
+				validAlert.telegramAlertText.includes('<a href="tel:+79161234567">8 (916) 123-45-67</a>'),
 			);
 		});
 	});

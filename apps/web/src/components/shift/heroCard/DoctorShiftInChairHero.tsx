@@ -1,6 +1,7 @@
 import React from "react";
 import { Check, ClipboardCheck, Image as ImageIcon, Phone } from "lucide-react";
-import type { Patient } from "@dental/shared";
+import { type Patient } from "@dental/shared";
+import { openSanitizedTelHref } from "../../../utils/inputSanitation";
 import { useTranslation } from "../../../i18n";
 import { PatientAvatar } from "../../PatientAvatar";
 import { DenteButton } from "../../ui";
@@ -71,11 +72,9 @@ export const DoctorShiftInChairHero: React.FC<DoctorShiftInChairHeroProps> = ({
 				style={{ opacity: !currentPatientHasCallablePhone ? 0.6 : 1 }}
 				leftIcon={<Phone className="w-4 h-4 shrink-0" aria-hidden="true" />}
 				onClick={() => {
-					if (!currentPatientHasCallablePhone) {
+					if (!currentPatientHasCallablePhone || !openSanitizedTelHref(currentPatientCallablePhone)) {
 						onCallPatientError?.(t("nav.shiftHeroCallNoPhoneError"));
-						return;
 					}
-					window.location.href = `tel:${currentPatientCallablePhone}`;
 				}}
 			>
 				<span>{t("nav.shiftHeroCallBtn")}</span>

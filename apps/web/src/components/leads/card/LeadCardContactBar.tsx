@@ -6,7 +6,7 @@
 import { MessageSquare, Phone, PhoneCall } from "lucide-react";
 import React from "react";
 import type { Lead } from "../../../store/leadsStore";
-import { formatWhatsAppUrl } from "@dental/shared";
+import { formatWhatsAppUrl, sanitizeTelHref } from "@dental/shared";
 import { LeadAudioPlayerWidget } from "../LeadAudioPlayerWidget";
 
 interface LeadCardContactBarProps {
@@ -16,29 +16,36 @@ interface LeadCardContactBarProps {
 export const LeadCardContactBar: React.FC<LeadCardContactBarProps> = ({
 	lead,
 }) => {
+	const telHref = sanitizeTelHref(lead.phone);
 	return (
 		<div className="flex items-center justify-between mb-1.5 gap-1.5 min-w-0">
 			{lead.phone ? (
 				<div className="flex items-center gap-1.5 text-xs text-[var(--muted)] min-w-0">
 					<Phone size={12} className="shrink-0" />
-					<a
-						href={`tel:${lead.phone.replace(/[^\d+]/g, "")}`}
-						onClick={(e) => e.stopPropagation()}
-						className="truncate text-inherit no-underline hover:text-[var(--teal)] transition-colors"
-						title="Позвонить контакту"
-					>
-						{lead.phone}
-					</a>
-					<a
-						href={`tel:${lead.phone.replace(/[^\d+]/g, "")}`}
-						onClick={(e) => e.stopPropagation()}
-						className="icon-button h-8 w-8 min-h-[32px] min-w-[32px] rounded-lg text-[var(--ink)] bg-[var(--paper-soft)] border border-[var(--line)] hover:border-[var(--primary)] transition-colors inline-flex items-center justify-center shrink-0"
-						title="Быстрый перезвон"
-						aria-label="Быстрый перезвон"
-						data-testid={`lead-callback-btn-${lead.id}`}
-					>
-						<PhoneCall size={14} />
-					</a>
+					{telHref ? (
+						<>
+							<a
+								href={telHref}
+								onClick={(e) => e.stopPropagation()}
+								className="truncate text-inherit no-underline hover:text-[var(--teal)] transition-colors"
+								title="Позвонить контакту"
+							>
+								{lead.phone}
+							</a>
+							<a
+								href={telHref}
+								onClick={(e) => e.stopPropagation()}
+								className="icon-button h-8 w-8 min-h-[32px] min-w-[32px] rounded-lg text-[var(--ink)] bg-[var(--paper-soft)] border border-[var(--line)] hover:border-[var(--primary)] transition-colors inline-flex items-center justify-center shrink-0"
+								title="Быстрый перезвон"
+								aria-label="Быстрый перезвон"
+								data-testid={`lead-callback-btn-${lead.id}`}
+							>
+								<PhoneCall size={14} />
+							</a>
+						</>
+					) : (
+						<span className="truncate text-inherit">{lead.phone}</span>
+					)}
 					<a
 						href={formatWhatsAppUrl(
 							lead.phone,

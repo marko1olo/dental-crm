@@ -1,5 +1,6 @@
 import { Copy, MessageSquare, Phone } from "lucide-react";
 import React from "react";
+import { sanitizeTelHref } from "@dental/shared";
 import { openWhatsAppChat } from "../../../../store/telephonyStore";
 import { showToast } from "../../../GlobalToast";
 import { DenteButton } from "../../../ui";
@@ -14,6 +15,7 @@ export interface ScheduleMobileSheetPatientContactProps {
 export const ScheduleMobileSheetPatientContact: React.FC<
 	ScheduleMobileSheetPatientContactProps
 > = ({ phone, balance, getReminderText }) => {
+	const telHref = sanitizeTelHref(phone);
 	const handleWhatsApp = () => {
 		if (phone) openWhatsAppChat(phone, getReminderText());
 	};
@@ -59,25 +61,34 @@ export const ScheduleMobileSheetPatientContact: React.FC<
 
 			{phone && (
 				<div className="flex items-center justify-between gap-2 p-3 rounded-xl bg-[var(--paper-soft)] border border-[var(--line)]">
-					<a
-						href={`tel:${phone.replace(/[^\d+]/g, "")}`}
-						className="flex items-center gap-2 font-mono text-sm font-semibold text-[var(--ink)] hover:text-[var(--primary)] min-h-[44px] transition-colors"
-						data-testid="mobile-sheet-phone-link"
-						title={`Позвонить ${phone}`}
-					>
-						<Phone className="w-4 h-4 text-[var(--primary)] shrink-0" />
-						<span>{phone}</span>
-					</a>
-					<div className="flex items-center gap-1.5 shrink-0">
+					{telHref ? (
 						<a
-							href={`tel:${phone.replace(/[^\d+]/g, "")}`}
-							className="min-h-[44px] min-w-[44px] p-2.5 rounded-xl border border-[var(--line)] bg-[var(--paper)] hover:bg-[var(--paper-soft)] text-[var(--ink)] flex items-center justify-center cursor-pointer active:scale-95 transition-all"
+							href={telHref}
+							className="flex items-center gap-2 font-mono text-sm font-semibold text-[var(--ink)] hover:text-[var(--primary)] min-h-[44px] transition-colors"
+							data-testid="mobile-sheet-phone-link"
 							title={`Позвонить ${phone}`}
-							aria-label="Позвонить пациенту"
-							data-testid="mobile-sheet-direct-call-btn"
 						>
-							<Phone size={16} className="text-[var(--primary)]" />
+							<Phone className="w-4 h-4 text-[var(--primary)] shrink-0" />
+							<span>{phone}</span>
 						</a>
+					) : (
+						<span className="flex items-center gap-2 font-mono text-sm font-semibold text-[var(--ink)] min-h-[44px]" data-testid="mobile-sheet-phone-link">
+							<Phone className="w-4 h-4 text-[var(--muted)] shrink-0" />
+							<span>{phone}</span>
+						</span>
+					)}
+					<div className="flex items-center gap-1.5 shrink-0">
+						{telHref ? (
+							<a
+								href={telHref}
+								className="min-h-[44px] min-w-[44px] p-2.5 rounded-xl border border-[var(--line)] bg-[var(--paper)] hover:bg-[var(--paper-soft)] text-[var(--ink)] flex items-center justify-center cursor-pointer active:scale-95 transition-all"
+								title={`Позвонить ${phone}`}
+								aria-label="Позвонить пациенту"
+								data-testid="mobile-sheet-direct-call-btn"
+							>
+								<Phone size={16} className="text-[var(--primary)]" />
+							</a>
+						) : null}
 						<DenteButton
 							variant="secondary"
 							size="sm"

@@ -1,6 +1,6 @@
 import React from "react";
 import { MessageSquare, Phone } from "lucide-react";
-import { formatPhoneNumber } from "../../utils/inputSanitation";
+import { formatPhoneNumber, sanitizeTelHref } from "../../utils/inputSanitation";
 import { classifyChurnRisk } from "./analyticsWidgetData.js";
 import { LostPatientActionsMenu } from "./lostPatientsModules/LostPatientActionsMenu";
 import type { LostPatientRow } from "./lostPatientsModules/lostPatientTypes";
@@ -26,6 +26,7 @@ export const LostPatientCard: React.FC<LostPatientCardProps> = ({
 		typeof patient?.daysSinceLastVisit === "number" && !Number.isNaN(patient.daysSinceLastVisit)
 			? patient.daysSinceLastVisit
 			: 0;
+	const telHref = sanitizeTelHref(patient?.phone);
 	const risk = classifyChurnRisk(days, patient.lastTreatmentCategory);
 
 	const badgeClass =
@@ -79,9 +80,9 @@ export const LostPatientCard: React.FC<LostPatientCardProps> = ({
 			</div>
 
 			<div className="flex items-center gap-1.5 flex-shrink-0 relative">
-				{patient?.phone ? (
+				{telHref ? (
 					<a
-						href={`tel:${patient.phone.replace(/[^\d+]/g, "")}`}
+						href={telHref}
 						className="secondary-button h-8 px-3 rounded-lg text-[13px] font-medium transition-colors inline-flex items-center gap-1.5 shadow-xs touch-manipulation"
 						title="Позвонить пациенту"
 					>

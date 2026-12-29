@@ -1,4 +1,5 @@
 import React from "react";
+import { sanitizeTelHref } from "@dental/shared";
 import { Check, Copy, MessageSquare, Phone } from "lucide-react";
 import type { PersonalizedOfferResult } from "../analyticsWidgetData.js";
 import type { LostPatientRow } from "./lostPatientTypes";
@@ -19,6 +20,7 @@ export function LostPatientOfferFooter({
 	onCopy,
 	onClose,
 }: OfferFooterProps) {
+	const telHref = sanitizeTelHref(patient.phone);
 	return (
 		<div className="flex items-center justify-between gap-2 flex-wrap w-full">
 			<div className="flex items-center gap-2">
@@ -32,13 +34,15 @@ export function LostPatientOfferFooter({
 					<span>WhatsApp</span>
 				</a>
 
-				<a
-					href={`tel:${patient.phone}`}
-					className="inline-flex items-center justify-center gap-1.5 h-8 px-3 rounded-md text-xs font-medium bg-[var(--paper)] text-[var(--ink)] border border-[var(--line)] hover:bg-[var(--paper-soft)] shadow-xs"
-				>
-					<Phone className="w-3.5 h-3.5 text-[var(--primary)]" />
-					<span>Позвонить</span>
-				</a>
+				{telHref ? (
+					<a
+						href={telHref}
+						className="inline-flex items-center justify-center gap-1.5 h-8 px-3 rounded-md text-xs font-medium bg-[var(--paper)] text-[var(--ink)] border border-[var(--line)] hover:bg-[var(--paper-soft)] shadow-xs"
+					>
+						<Phone className="w-3.5 h-3.5 text-[var(--primary)]" />
+						<span>Позвонить</span>
+					</a>
+				) : null}
 			</div>
 
 			<div className="flex items-center gap-2">

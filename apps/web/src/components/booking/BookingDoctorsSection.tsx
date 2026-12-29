@@ -5,6 +5,7 @@
  */
 
 import type React from "react";
+import { sanitizeTelHref } from "@dental/shared";
 import { AlertCircle, RotateCw, Star, UserCheck, WifiOff } from "lucide-react";
 import { formatBookingDoctorSpecialtyRu } from "../../lib/doctorSpecialtyLabels";
 import { DenteButton } from "../ui/DenteButton";
@@ -42,6 +43,7 @@ export const BookingDoctorsSection: React.FC<BookingDoctorsSectionProps> = ({
 	onRetryDoctors,
 }) => {
 	const cleanedPhone = clinicPhone?.trim() ?? "";
+	const clinicTelHref = sanitizeTelHref(cleanedPhone);
 	const normalizedError = doctorsError?.trim() ?? "";
 	if (activeDoctors.length === 0 && normalizedError) {
 		const displayError = /^не удалось загрузить список врачей[.:!—\s]*/i.test(normalizedError)
@@ -93,14 +95,18 @@ export const BookingDoctorsSection: React.FC<BookingDoctorsSectionProps> = ({
 							Повторить
 						</DenteButton>
 					) : null}
-					{cleanedPhone ? (
+					{clinicTelHref ? (
 						<a
-							href={`tel:${cleanedPhone.replace(/[^\d+]/g, "")}`}
+							href={clinicTelHref}
 							className="inline-flex items-center justify-center min-h-[44px] sm:min-h-[36px] px-3 text-sm font-semibold text-[var(--brand-ink-accent,var(--primary-text,var(--primary)))] dark:text-teal-300 hover:underline rounded-lg"
 							data-testid="booking-doctors-error-phone"
 						>
 							{cleanedPhone}
 						</a>
+					) : cleanedPhone ? (
+						<span className="inline-flex items-center justify-center min-h-[44px] sm:min-h-[36px] px-3 text-sm font-semibold text-[var(--ink)]" data-testid="booking-doctors-error-phone">
+							{cleanedPhone}
+						</span>
 					) : null}
 				</div>
 			</div>
@@ -133,13 +139,17 @@ export const BookingDoctorsSection: React.FC<BookingDoctorsSectionProps> = ({
 						? "Сейчас нет свободных специалистов для прямой онлайн-записи. Оставьте заявку в лист ожидания или позвоните в клинику:"
 						: "Сейчас нет свободных специалистов для прямой онлайн-записи. Оставьте заявку в лист ожидания — администратор свяжется с вами."}
 				</p>
-				{cleanedPhone ? (
+				{clinicTelHref ? (
 					<a
-						href={`tel:${cleanedPhone.replace(/[^\d+]/g, "")}`}
+						href={clinicTelHref}
 						className="inline-flex items-center justify-center min-h-[44px] px-3 mt-1.5 text-sm font-semibold text-[var(--brand-ink-accent,var(--primary-text,var(--primary)))] dark:text-teal-300 hover:underline"
 					>
 						{cleanedPhone}
 					</a>
+				) : cleanedPhone ? (
+					<span className="inline-flex items-center justify-center min-h-[44px] px-3 mt-1.5 text-sm font-semibold text-[var(--ink)]">
+						{cleanedPhone}
+					</span>
 				) : null}
 			</div>
 		);

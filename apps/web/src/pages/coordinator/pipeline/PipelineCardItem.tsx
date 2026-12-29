@@ -19,7 +19,7 @@ import { DenteMoney } from "../../../components/ui/DenteMoney";
 import { useAppStore } from "../../../store/appStore";
 import { usePatientStore } from "../../../store/patientStore";
 import { navigateClinicHash } from "../../../router/hashRouteBus";
-import { formatPhoneNumber } from "../../../utils/inputSanitation";
+import { formatPhoneNumber, sanitizeTelHref } from "../../../utils/inputSanitation";
 import type { PipelineCard, PipelineStage, PipelineViewMode } from "./types";
 import {
 	resolvePipelineCardDiscountKopecks,
@@ -72,6 +72,7 @@ export const PipelineCardItem: React.FC<PipelineCardItemProps> = ({
 		card.budgetStatus === "accepted" || card.status === "Approved";
 	const isHorizontal = viewMode === "horizontal";
 	const patientName = card.patientName?.trim() || "";
+	const patientTelHref = sanitizeTelHref(card.patientPhone);
 	const doctorName = card.doctorName?.trim() || "";
 	const planTitle = card.title || card.name || "План лечения";
 	const daysInactive = Number.isFinite(card.daysSinceLastActivity)
@@ -132,9 +133,9 @@ export const PipelineCardItem: React.FC<PipelineCardItemProps> = ({
 						<span className="font-semibold text-sm sm:text-base text-[var(--text)] leading-snug break-words">
 							{patientName || "ФИО не заполнено"}
 						</span>
-						{card.patientPhone && (
+						{patientTelHref ? (
 							<a
-								href={`tel:${card.patientPhone}`}
+								href={patientTelHref}
 								onClick={(e) => e.stopPropagation()}
 								className="min-h-[28px] max-md:min-h-[44px] py-1 md:py-0 text-xs text-[var(--muted)] hover:text-[var(--teal,#0d9488)] transition inline-flex items-center gap-1 whitespace-nowrap shrink-0 touch-manipulation font-mono tabular-nums"
 								title="Позвонить пациенту"
@@ -142,7 +143,12 @@ export const PipelineCardItem: React.FC<PipelineCardItemProps> = ({
 								<Phone className="w-3.5 h-3.5 text-[var(--teal,#0d9488)] shrink-0" />
 								<span>{formatPhoneNumber(card.patientPhone)}</span>
 							</a>
-						)}
+						) : card.patientPhone ? (
+							<span className="min-h-[28px] max-md:min-h-[44px] py-1 md:py-0 text-xs text-[var(--muted)] inline-flex items-center gap-1 whitespace-nowrap shrink-0 font-mono tabular-nums">
+								<Phone className="w-3.5 h-3.5 text-[var(--muted)] shrink-0" />
+								<span>{formatPhoneNumber(card.patientPhone)}</span>
+							</span>
+						) : null}
 					</div>
 				</div>
 

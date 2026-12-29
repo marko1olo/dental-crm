@@ -24,6 +24,7 @@ import {
 	ResponsiveModalSurface,
 } from "../ui/index.js";
 import { useAppStore } from "../../store/appStore.js";
+import { DentePrintEngine } from "../print/DentePrintEngine.js";
 import { InboundWaybillItemsTable } from "./InboundWaybillItemsTable.js";
 import { getCanonicalDentalSuppliers } from "./acceptanceWaybills/acceptanceCanonicalSuppliers.js";
 import { generateAcceptanceWaybillHtml } from "./acceptanceWaybills/acceptanceWaybillPrintDocument.js";
@@ -33,41 +34,6 @@ import {
 	getInventoryClinicTodayYmd,
 	resolveInventoryClinicPrintMeta,
 } from "./clinicDateHelpers.js";
-
-function printHtmlViaHiddenIframe(htmlContent: string, documentTitle = "Приходная накладная"): void {
-	if (typeof document === "undefined") return;
-	const iframe = document.createElement("iframe");
-	iframe.style.position = "fixed";
-	iframe.style.right = "0";
-	iframe.style.bottom = "0";
-	iframe.style.width = "0";
-	iframe.style.height = "0";
-	iframe.style.border = "0";
-	iframe.title = documentTitle;
-	document.body.appendChild(iframe);
-	const iframeDoc = iframe.contentWindow?.document;
-	if (!iframeDoc) {
-		if (document.body.contains(iframe)) document.body.removeChild(iframe);
-		return;
-	}
-	iframeDoc.open();
-	iframeDoc.write(htmlContent);
-	iframeDoc.close();
-	setTimeout(() => {
-		try {
-			iframe.contentWindow?.focus();
-			iframe.contentWindow?.print();
-		} catch (e) {
-			clientLogger.warn("[InboundWaybillModal] Iframe print error", e, { module: "Inventory" });
-		} finally {
-			setTimeout(() => {
-				if (document.body.contains(iframe)) {
-					document.body.removeChild(iframe);
-				}
-			}, 1000);
-		}
-	}, 200);
-}
 
 export interface InboundInvoiceItem {
 	id: string;
@@ -129,11 +95,11 @@ export interface InboundWaybillModalProps {
 export type WarehouseInboundInvoiceModalProps = InboundWaybillModalProps;
 export type AcceptanceWaybillsModalProps = InboundWaybillModalProps;
 
-const PRESETS = [
-	{ label: "Анестетик", items: [{ name: "Артикаин 4% с эпинефрином 1:100 000 (50 карпул/уп)", quantity: 5, priceRub: 5400, unit: "упак", lot: "", exp: "" }] },
-	{ label: "Композит", items: [{ name: "Композит универсальный A2 (шприц 4 г)", quantity: 10, priceRub: 3200, unit: "шт.", lot: "", exp: "" }] },
-	{ label: "Адгезив", items: [{ name: "Адгезивная система (набор)", quantity: 2, priceRub: 6800, unit: "набор", lot: "", exp: "" }] },
-	{ label: "NiTi-файлы", items: [{ name: "Никель-титановые файлы ассорти", quantity: 5, priceRub: 2900, unit: "упак", lot: "", exp: "" }] },
+export const INBOUND_WAYBILL_PRESETS = [
+	{ label: "Анестетик", items: [{ name: "Артикаин 4% с эпинефрином 1:100 000 (50 карпул/уп)", quantity: 5, priceRub: 0, unit: "упак", lot: "", exp: "" }] },
+	{ label: "Композит", items: [{ name: "Композит универсальный A2 (шприц 4 г)", quantity: 10, priceRub: 0, unit: "шт.", lot: "", exp: "" }] },
+	{ label: "Адгезив", items: [{ name: "Адгезивная система (набор)", quantity: 2, priceRub: 0, unit: "набор", lot: "", exp: "" }] },
+	{ label: "NiTi-файлы", items: [{ name: "Никель-титановые файлы ассорти", quantity: 5, priceRub: 0, unit: "упак", lot: "", exp: "" }] },
 ];
 
 function buildInitialInvoiceNumber(initialWaybill?: InitialWaybillData, clinicTimezone?: string | null): string {
@@ -242,7 +208,7 @@ export const InboundWaybillModal: React.FC<InboundWaybillModalProps> = ({
 	const [isAddingNewItem, setIsAddingNewItem] = useState(false);
 	const [newItemName, setNewItemName] = useState("");
 	const [newItemUnit, setNewItemUnit] = useState("шт.");
-	const [newItemCost, setNewItemCost] = useState("1000");
+	const [newItemCost, setNewItemCost] = useState("");
 	const [newItemCostError, setNewItemCostError] = useState<string | null>(null);
 	const [lines, setLines] = useState<InboundInvoiceItem[]>(() => buildInitialLines(initialWaybill));
 
@@ -261,7 +227,7 @@ export const InboundWaybillModal: React.FC<InboundWaybillModalProps> = ({
 		setIsAddingNewItem(false);
 		setNewItemName("");
 		setNewItemUnit("шт.");
-		setNewItemCost("1000");
+		setNewItemCost("");
 		setNewItemCostError(null);
 	}, [isOpen, initialWaybill]);
 
@@ -336,7 +302,7 @@ export const InboundWaybillModal: React.FC<InboundWaybillModalProps> = ({
 		}));
 	};
 
-	const handleApplyPreset = (preset: typeof PRESETS[0]) => {
+	const handleApplyPreset = (preset: (typeof INBOUND_WAYBILL_PRESETS)[number]) => {
 		setLines(preset.items.map((it, idx) => ({
 			id: `preset-${idx}-${Date.now()}`,
 			name: it.name,
@@ -429,7 +395,10 @@ export const InboundWaybillModal: React.FC<InboundWaybillModalProps> = ({
 			postedAt: new Date().toISOString(),
 		};
 		const html = generateAcceptanceWaybillHtml(waybillDoc);
-		printHtmlViaHiddenIframe(html, `Приходная_накладная_${invoiceNumber}`);
+		DentePrintEngine.printHtml(html, {
+			iframeId: "dente-waybill-print-iframe",
+			title: `Приходная накладная ${invoiceNumber}`,
+		});
 	};
 
 	const handleExportCsv = () => {
@@ -639,7 +608,7 @@ export const InboundWaybillModal: React.FC<InboundWaybillModalProps> = ({
 				<div className="flex flex-wrap items-center justify-between gap-2">
 					<div className="flex items-center gap-2 overflow-x-auto no-scrollbar">
 						<span className="text-xs font-medium text-[var(--ink-muted)] shrink-0">Шаблон:</span>
-						{PRESETS.map((p) => (
+						{INBOUND_WAYBILL_PRESETS.map((p) => (
 							<DenteButton
 								key={p.label}
 								variant="secondary"

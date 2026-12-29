@@ -66,6 +66,21 @@ export function normalizePhoneToE164(value: string | null | undefined): string |
 	return normalizePhone(value);
 }
 
+/**
+ * Builds a safe `tel:` URI using SSOT `normalizePhoneToE164`.
+ * Rejects empty values, disallowed characters (including `javascript:`,
+ * quotes, letters, and multiple/internal `+`), and numbers outside E.164 (7–15 digits).
+ */
+export function sanitizeTelHref(phone: string | null | undefined): string | null {
+	if (typeof phone !== "string") return null;
+	const trimmed = phone.trim();
+	if (!trimmed) return null;
+	if (!/^\+?[\d\s().-]+$/.test(trimmed)) return null;
+	const normalized = normalizePhoneToE164(trimmed);
+	if (!normalized) return null;
+	return `tel:${normalized}`;
+}
+
 export function normalizePhoneRu(value: string | null | undefined): string {
 	return normalizePhone(value) ?? "";
 }

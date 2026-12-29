@@ -63,7 +63,7 @@ export function renderEncashmentStatementHtml(options: PrintEncashmentOptions): 
 <body>
 	<div class="head">
 		<h1>ВЕДОМОСТЬ ИНКАССАЦИИ И КАССОВЫЙ СРЕЗ СМЕНЫ</h1>
-		<p>${escapeHtml(clinicName)} • Касса и выручка смены</p>
+		<p>${escapeHtml(clinicName.trim()) ? `${escapeHtml(clinicName.trim())} • ` : ""}Касса и выручка смены</p>
 	</div>
 	<div class="info-grid">
 		<div><strong>Врач / Кассир:</strong> ${escapeHtml(doctorFullName)}</div>

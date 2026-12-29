@@ -440,7 +440,6 @@ describe("Day 1 UX Fixes (Cashbox, PricelistStudio, Inventory 503, Root Inert Lo
 					handleQuickWriteoffShiftBundle={noop}
 					setIsInboundInvoiceModalOpen={noop}
 					openAddModal={noop}
-					setIsQuickPackagesOpen={noop}
 				/>,
 			);
 			assert.ok(html.includes("Принять накладную"));

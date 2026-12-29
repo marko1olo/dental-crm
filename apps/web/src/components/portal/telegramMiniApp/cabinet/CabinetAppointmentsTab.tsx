@@ -1,4 +1,5 @@
 import React, { memo, useMemo } from "react";
+import { sanitizeTelHref } from "@dental/shared";
 import {
 	Calendar,
 	Check,
@@ -33,8 +34,8 @@ export const CabinetAppointmentsTab: React.FC<CabinetAppointmentsTabProps> = mem
 	clinicAddress,
 	onTriggerHaptic,
 }) => {
-	const cleanClinicPhone = (clinicPhone ?? "").replace(/[^\d+]/g, "");
-	const hasDialablePhone = cleanClinicPhone.replace(/\D/g, "").length >= 5;
+	const clinicTelHref = sanitizeTelHref(clinicPhone);
+	const hasDialablePhone = Boolean(clinicTelHref);
 	const trimmedClinicAddress = (clinicAddress ?? "").trim();
 	const yandexMapsUrl = trimmedClinicAddress
 		? `https://yandex.ru/maps/?text=${encodeURIComponent(trimmedClinicAddress)}`
@@ -159,9 +160,9 @@ export const CabinetAppointmentsTab: React.FC<CabinetAppointmentsTabProps> = mem
 
 									{(hasDialablePhone || yandexMapsUrl) ? (
 										<div className="tg-appointment-sub-actions">
-											{hasDialablePhone ? (
+											{clinicTelHref ? (
 												<a
-													href={`tel:${cleanClinicPhone}`}
+													href={clinicTelHref}
 													className="tg-sub-action-btn"
 													onClick={() => onTriggerHaptic?.("light")}
 												>

@@ -6,7 +6,7 @@
 
 import { MessageSquare, Phone } from "lucide-react";
 import React from "react";
-import { formatWhatsAppUrl } from "@dental/shared";
+import { formatWhatsAppUrl, sanitizeTelHref } from "@dental/shared";
 
 interface LeadMobileSheetContactCardProps {
 	name: string;
@@ -17,7 +17,8 @@ interface LeadMobileSheetContactCardProps {
 
 export const LeadMobileSheetContactCard: React.FC<
 	LeadMobileSheetContactCardProps
-> = ({ name, phone, rawPhone, expectedRevenue }) => {
+> = ({ name, phone, expectedRevenue }) => {
+	const telHref = sanitizeTelHref(phone);
 	return (
 		<div className="rounded-[16px] bg-[var(--paper-soft)] border border-[var(--line)] p-3.5 space-y-3">
 			<div className="flex items-center justify-between gap-2">
@@ -42,15 +43,17 @@ export const LeadMobileSheetContactCard: React.FC<
 			</div>
 
 			{phone && (
-				<div className="grid grid-cols-2 gap-2 pt-1">
-					<a
-						href={`tel:${rawPhone}`}
-						className="min-h-[44px] px-3 rounded-[12px] bg-[var(--teal)] text-white font-semibold text-[14px] flex items-center justify-center gap-2 shadow-xs active:scale-[0.98] transition-transform no-underline"
-						data-testid="bottom-sheet-call-btn"
-					>
-						<Phone size={16} />
-						<span>Позвонить</span>
-					</a>
+				<div className={telHref ? "grid grid-cols-2 gap-2 pt-1" : "grid grid-cols-1 gap-2 pt-1"}>
+					{telHref ? (
+						<a
+							href={telHref}
+							className="min-h-[44px] px-3 rounded-[12px] bg-[var(--primary)] text-white font-semibold text-[14px] flex items-center justify-center gap-2 shadow-xs active:scale-[0.98] transition-transform no-underline"
+							data-testid="bottom-sheet-call-btn"
+						>
+							<Phone size={16} />
+							<span>Позвонить</span>
+						</a>
+					) : null}
 
 					<a
 						href={formatWhatsAppUrl(

@@ -5,7 +5,7 @@
 
 import { CheckSquare, MessageSquare, Square } from "lucide-react";
 import React from "react";
-import { formatWhatsAppUrl, rublesToKopecks } from "@dental/shared";
+import { formatWhatsAppUrl, rublesToKopecks, sanitizeTelHref } from "@dental/shared";
 import type { Lead } from "../../../store/leadsStore";
 import { CHANNEL_DISPLAY_NAMES } from "../../telephony/telephonyAttribution";
 import { normalizeMarketingChannel } from "../leadsFunnelTypes";
@@ -79,16 +79,21 @@ export const ColumnFocusTableView: React.FC<ColumnFocusTableViewProps> = ({
 		{
 			key: "phone",
 			header: "Телефон",
-			render: (lead) =>
-				lead.phone ? (
+			render: (lead) => {
+				const telHref = sanitizeTelHref(lead.phone);
+				return lead.phone ? (
 					<div className="flex items-center gap-1.5">
-						<a
-							href={`tel:${lead.phone.replace(/[^\d+]/g, "")}`}
-							onClick={(e) => e.stopPropagation()}
-							className="expanded-focus-phone-link"
-						>
-							{lead.phone}
-						</a>
+						{telHref ? (
+							<a
+								href={telHref}
+								onClick={(e) => e.stopPropagation()}
+								className="expanded-focus-phone-link"
+							>
+								{lead.phone}
+							</a>
+						) : (
+							<span>{lead.phone}</span>
+						)}
 						<a
 							href={formatWhatsAppUrl(
 								lead.phone,
@@ -105,7 +110,8 @@ export const ColumnFocusTableView: React.FC<ColumnFocusTableViewProps> = ({
 					</div>
 				) : (
 					<span className="text-[var(--muted)]">—</span>
-				),
+				);
+			},
 		},
 		{
 			key: "source",

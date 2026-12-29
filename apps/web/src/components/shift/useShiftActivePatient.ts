@@ -1,5 +1,5 @@
 import { useMemo } from "react";
-import type { Dashboard, Patient } from "@dental/shared";
+import { sanitizeTelHref, type Dashboard, type Patient } from "@dental/shared";
 import { NIL_UUID } from "./shiftPrintStatements";
 
 export type ShiftActivePatient = Pick<Patient, "id" | "fullName"> & {
@@ -49,8 +49,9 @@ export function useShiftActivePatient({ dashboard, patientsById, inChairAppointm
 		return null;
 	}, [dashboard?.activeVisit, inChairAppointment, patientsById]);
 
-	const currentPatientCallablePhone = (currentPatient?.phone ?? "").trim().replace(/[^\d+]/g, "");
-	const currentPatientHasCallablePhone = currentPatientCallablePhone.length >= 5;
+	const currentPatientTelHref = sanitizeTelHref(currentPatient?.phone);
+	const currentPatientCallablePhone = currentPatientTelHref ? currentPatientTelHref.slice(4) : "";
+	const currentPatientHasCallablePhone = Boolean(currentPatientTelHref);
 
 	const currentAppointmentReason = useMemo(() => {
 		if (!inChairAppointment) return "";

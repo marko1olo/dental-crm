@@ -29,7 +29,6 @@ export interface InventoryToolbarActionsProps {
 	readonly handleQuickWriteoffShiftBundle: (bundle: "therapy" | "orthopedics" | "surgery") => void;
 	readonly setIsInboundInvoiceModalOpen: (open: boolean) => void;
 	readonly openAddModal: () => void;
-	readonly setIsQuickPackagesOpen: React.Dispatch<React.SetStateAction<boolean>>;
 	readonly selectedCategory?: string | undefined;
 	readonly onSelectCategory?: ((catId: string) => void) | undefined;
 	readonly categoryOptions?: readonly { id: string; label: string }[] | undefined;

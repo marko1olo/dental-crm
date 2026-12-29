@@ -6,7 +6,7 @@
 import { MessageSquare } from "lucide-react";
 import React from "react";
 import type { Lead } from "../../../store/leadsStore";
-import { formatWhatsAppUrl } from "@dental/shared";
+import { formatWhatsAppUrl, sanitizeTelHref } from "@dental/shared";
 import { LeadAudioPlayerWidget } from "../LeadAudioPlayerWidget";
 
 interface ColumnFocusTableContactCellsProps {
@@ -18,18 +18,23 @@ interface ColumnFocusTableContactCellsProps {
 export const ColumnFocusTableContactCells: React.FC<
 	ColumnFocusTableContactCellsProps
 > = ({ lead, channelLabel, dropReasonMatch }) => {
+	const telHref = sanitizeTelHref(lead.phone);
 	return (
 		<>
 			<td>
 				{lead.phone ? (
 					<div className="flex items-center gap-1.5">
-						<a
-							href={`tel:${lead.phone.replace(/[^\d+]/g, "")}`}
-							onClick={(e) => e.stopPropagation()}
-							className="expanded-focus-phone-link"
-						>
-							{lead.phone}
-						</a>
+						{telHref ? (
+							<a
+								href={telHref}
+								onClick={(e) => e.stopPropagation()}
+								className="expanded-focus-phone-link"
+							>
+								{lead.phone}
+							</a>
+						) : (
+							<span>{lead.phone}</span>
+						)}
 						<a
 							href={formatWhatsAppUrl(
 								lead.phone,

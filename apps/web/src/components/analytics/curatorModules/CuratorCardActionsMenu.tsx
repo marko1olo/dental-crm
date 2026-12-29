@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from "react";
-import type { CuratorPatientQueueItem } from "@dental/shared";
+import { sanitizeTelHref, type CuratorPatientQueueItem } from "@dental/shared";
 import { CalendarPlus, MoreVertical, Phone, StickyNote, UserPlus } from "lucide-react";
 import { DenteButton, DentePopover, DenteTextarea } from "../../ui";
 
@@ -35,6 +35,7 @@ export const CuratorCardActionsMenu: React.FC<CuratorCardActionsMenuProps> = ({
 	const [isEditingNote, setIsEditingNote] = useState(false);
 	const [noteDraft, setNoteDraft] = useState(item.notes ?? "");
 	const [isSavingNote, setIsSavingNote] = useState(false);
+	const telHref = sanitizeTelHref(item.patientPhone);
 
 	useEffect(() => {
 		if (!isOpenMenu) {
@@ -168,9 +169,9 @@ export const CuratorCardActionsMenu: React.FC<CuratorCardActionsMenuProps> = ({
 								{item.notes?.trim() ? "Изменить заметку" : "Заметка контакта"}
 							</DenteButton>
 						)}
-						{item.patientPhone && (
+						{telHref && (
 							<a
-								href={`tel:${item.patientPhone}`}
+								href={telHref}
 								className="flex items-center gap-2 px-3 py-2 text-xs font-medium text-[var(--ink)] hover:bg-[var(--paper-soft)] rounded-lg min-h-[44px]"
 								onClick={() => {
 									resetAndClose(close);

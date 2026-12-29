@@ -165,7 +165,6 @@ describe("Day 1 P1/P2 Web UX: Guidance, Toolbar, Schedule, Cashbox & Clinic Bran
 			handleQuickWriteoffShiftBundle: () => {},
 			setIsInboundInvoiceModalOpen: () => {},
 			openAddModal: () => {},
-			setIsQuickPackagesOpen: () => {},
 		};
 		const stockHtml = renderToStaticMarkup(
 			<InventoryToolbarActions {...baseProps} activeSubTab="inventory" />,

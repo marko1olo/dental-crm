@@ -4,6 +4,7 @@
  */
 
 import { motion, type PanInfo, useAnimation } from "framer-motion";
+import { openSanitizedTelHref } from "../../utils/inputSanitation";
 import { Calendar, Phone } from "lucide-react";
 import React from "react";
 import { useState } from "react";
@@ -54,7 +55,7 @@ export const LeadMobileFeedCard: React.FC<LeadMobileFeedCardProps> = ({
 
 	const handleDragEnd = async (_: unknown, info: PanInfo) => {
 		if (info.offset.x > 75) {
-			if (rawPhone) window.location.href = `tel:${rawPhone}`;
+			openSanitizedTelHref(lead.phone);
 		} else if (info.offset.x < -75) {
 			if (onQuickSchedule) onQuickSchedule(lead.id);
 			else onSchedule(lead.id);

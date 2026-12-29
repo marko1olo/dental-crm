@@ -1,4 +1,4 @@
-import type { Appointment, Dashboard, LabSlaAlertDto, Patient } from "@dental/shared";
+import { sanitizeTelHref, type Appointment, type Dashboard, type LabSlaAlertDto, type Patient } from "@dental/shared";
 import {
 	AlertTriangle,
 	Check,
@@ -192,6 +192,7 @@ export const ScheduleMobileTimelineRow: React.FC<
 			patientPhone = candidatePhone;
 		}
 	}
+	const patientTelHref = sanitizeTelHref(patientPhone);
 
 	const handleArrived = (e: React.MouseEvent) => {
 		e.stopPropagation();
@@ -356,9 +357,9 @@ export const ScheduleMobileTimelineRow: React.FC<
 						</div>
 
 						<div className="flex items-center gap-1.5 shrink-0">
-							{patientPhone && (
+							{patientTelHref && (
 								<a
-									href={`tel:${patientPhone.replace(/[^\d+]/g, "")}`}
+									href={patientTelHref}
 									onClick={(e) => e.stopPropagation()}
 									className="min-h-[44px] min-w-[44px] w-11 h-11 shrink-0 rounded-xl bg-[var(--paper-soft)] border border-[var(--line)] text-[var(--ink)] flex items-center justify-center hover:bg-[var(--paper-hover)] active:scale-95 transition-all"
 									title={`Позвонить пациенту: ${patientPhone}`}
