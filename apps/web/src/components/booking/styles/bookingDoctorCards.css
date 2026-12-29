@@ -34,7 +34,8 @@
 
 .dbw-doctor-card:active { transform: scale(0.99); }
 
-.dbw-doctor-card.selected {
+.dbw-doctor-card.selected,
+.dente-booking-widget .dbw-category-card.dbw-category-selected {
 	border-color: var(--dbw-primary);
 	background: var(--dbw-primary-light);
 	box-shadow: 0 2px 8px var(--dbw-primary-glow);

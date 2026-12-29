@@ -2,7 +2,7 @@
  * monospacedFiscalTapeTemplate.ts — Formatted Monospaced Receipt Tape (58mm / 80mm).
  * Mandate 8b: <= 120 lines. Zero Soviet bureaucracy.
  */
-import { kopecksToNumericString, rubToKopecks } from "@dental/shared";
+import { kopecksToNumericString, resolveClinicDisplayName, rubToKopecks } from "@dental/shared";
 import { formatInClinicTz, resolveClinicTimeZone } from "@dental/shared/time/clinicTime";
 import {
 	type CashShiftReconciliationResult,
@@ -57,7 +57,7 @@ export function generateMonospacedTapeText(params: FiscalTapeParams): string {
 	const title = reportType === "z_report" ? "ОТЧЕТ О ЗАКРЫТИИ СМЕНЫ (Z)" : "ПРОМЕЖУТОЧНЫЙ ОТЧЕТ (X)";
 
 	return [
-		center(clinic.legalName),
+		center(resolveClinicDisplayName(clinic.legalName)),
 		center(`ИНН: ${clinic.inn}`),
 		center(clinic.address),
 		divLine,
@@ -103,6 +103,6 @@ export function generateMonospacedTapeText(params: FiscalTapeParams): string {
 		...(clinic.ofdName ? [row("ОФД:", clinic.ofdName)] : []),
 		divLine,
 		center("СПАСИБО ЗА РАБОТУ!"),
-		center("CRM DENTE • Касса и чеки"),
+		center("Касса и чеки"),
 	].join("\n");
 }

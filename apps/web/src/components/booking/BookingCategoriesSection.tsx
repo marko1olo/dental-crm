@@ -30,7 +30,7 @@ export const BookingCategoriesSection: React.FC<BookingCategoriesSectionProps> =
 					id="booking-categories-heading"
 					className="text-xs font-semibold normal-case text-[var(--ink-muted)]"
 				>
-					Выберите услугу или повод для визита:
+					Выберите услугу или повод для визита
 				</h3>
 			</div>
 

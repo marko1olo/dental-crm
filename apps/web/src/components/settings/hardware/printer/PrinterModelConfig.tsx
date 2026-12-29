@@ -39,13 +39,13 @@ export const PrinterModelConfig: React.FC<Props> = ({
 
 			<div className="hw-field-group">
 				<DenteSelect
-					label="Формат самоклеящейся ленты"
+					label="Формат этикетки"
 					value={labelSize}
 					onChange={onLabelSizeChange}
 					options={[
-						{ value: "58x40", label: "58 × 40 мм (Стандартная маркировка)" },
-						{ value: "43x25", label: "43 × 25 мм (Компактная для пробирок PRP)" },
-						{ value: "58x60", label: "58 × 60 мм (Расширенная, стерилизация)" },
+						{ value: "58x40", label: "58×40 мм · стандартная" },
+						{ value: "43x25", label: "43×25 мм · для пробирок" },
+						{ value: "58x60", label: "58×60 мм · расширенная" },
 					]}
 				/>
 			</div>

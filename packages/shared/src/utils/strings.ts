@@ -161,6 +161,32 @@ export function formatSignatoryString(name?: string | null): string {
 	return "____________________________________";
 }
 
+export const NEUTRAL_CLINIC_DISPLAY_NAME = "Стоматологическая клиника";
+
+export interface ResolveClinicDisplayNameOptions {
+	readonly fallback?: string | undefined;
+	readonly demoFallback?: string | undefined;
+	readonly isDemo?: boolean | undefined;
+}
+
+/**
+ * Resolves a clinic display name without fabricating phantom brand/legal entities in production.
+ * Returns trimmed `clinicName` when provided, `demoFallback` only when `isDemo === true`,
+ * otherwise `options.fallback` (defaults to neutral "Стоматологическая клиника").
+ */
+export function resolveClinicDisplayName(
+	clinicName: string | null | undefined,
+	options?: ResolveClinicDisplayNameOptions,
+): string {
+	const trimmed = typeof clinicName === "string" ? clinicName.trim() : "";
+	if (trimmed) return trimmed;
+	if (options?.isDemo && typeof options.demoFallback === "string") {
+		const demoTrimmed = options.demoFallback.trim();
+		if (demoTrimmed) return demoTrimmed;
+	}
+	return options?.fallback !== undefined ? options.fallback : NEUTRAL_CLINIC_DISPLAY_NAME;
+}
+
 const MOBILE_SHORT_LEGAL_PREFIX_RE = /^(?:ооо|ип|зао|оао|ао|пао)\s+/i;
 const MOBILE_SHORT_CLINIC_PREFIX_RE =
 	/^(?:стоматологическая\s+клиника|клиника\s+стоматологии|стоматологический\s+центр|центр\s+стоматологии|стоматология|клиника)\s+/i;

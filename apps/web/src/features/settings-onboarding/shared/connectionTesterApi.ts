@@ -61,8 +61,8 @@ export const TESTER_META_BY_TARGET: Readonly<Record<CanonicalTesterTarget, Teste
 	},
 	radiology_bridge: {
 		target: "radiology_bridge",
-		titleRu: "Рентген-мост и папка снимков",
-		descriptionRu: "Проверка шлюза радиовизиографа и каталога импорта снимков",
+		titleRu: "Визиограф и папка снимков",
+		descriptionRu: "Проверка связи с визиографом и папкой снимков",
 		domainLabel: "Оборудование и рентген",
 	},
 	messengers: {

@@ -36,6 +36,7 @@ export function usePublicBookingState(props: PublicBookingWidgetProps) {
 	const [step, setStep] = useState<number>(initialStep);
 	const [websiteHoneypot, setWebsiteHoneypot] = useState("");
 	const [isWaitlistMode, setIsWaitlistMode] = useState(false);
+	const [hasUserSelectedSlot, setHasUserSelectedSlot] = useState(false);
 	const [isSubmitting, setIsSubmitting] = useState(false);
 	const [submitError, setSubmitError] = useState<string | null>(null);
 	const [confirmationData, setConfirmationData] = useState<BookingConfirmationData | null>(null);
@@ -69,6 +70,22 @@ export function usePublicBookingState(props: PublicBookingWidgetProps) {
 		return allowedServicesMode === "consultations_only" ? "consultation" : "therapy";
 	});
 
+	const preferredDefaultCategory = useMemo(() => {
+		if (allowedServicesMode === "consultations_only") {
+			return allowedCategories.find((c) => c.id === "consultation") ?? allowedCategories[0];
+		}
+		return allowedCategories.find((c) => c.id === "therapy") ?? allowedCategories[0];
+	}, [allowedCategories, allowedServicesMode]);
+
+	useEffect(() => {
+		if (selectedCategoryId && allowedCategories.some((c) => c.id === selectedCategoryId)) {
+			return;
+		}
+		if (preferredDefaultCategory) {
+			setSelectedCategoryId(preferredDefaultCategory.id);
+		}
+	}, [allowedCategories, preferredDefaultCategory, selectedCategoryId]);
+
 	const selectedCategory: BookingCategoryOption = useMemo(() => {
 		const fallbackCategory: BookingCategoryOption = {
 			id: "therapy",
@@ -80,10 +97,10 @@ export function usePublicBookingState(props: PublicBookingWidgetProps) {
 		};
 		return (
 			allowedCategories.find((c) => c.id === selectedCategoryId) ??
-			allowedCategories[0] ??
+			preferredDefaultCategory ??
 			fallbackCategory
 		);
-	}, [allowedCategories, selectedCategoryId]);
+	}, [allowedCategories, preferredDefaultCategory, selectedCategoryId]);
 
 	const activeDoctors: BookingDoctorData[] = useMemo(() => {
 		if (customDoctors && customDoctors.length > 0) {
@@ -245,6 +262,7 @@ export function usePublicBookingState(props: PublicBookingWidgetProps) {
 	const handleResetBooking = () => {
 		setStep(1);
 		setIsWaitlistMode(false);
+		setHasUserSelectedSlot(false);
 		avail.setSelectedSlot(null);
 		form.setPatientName("");
 		form.setPatientPhone("");
@@ -258,5 +276,5 @@ export function usePublicBookingState(props: PublicBookingWidgetProps) {
 		handleStepChange(1);
 	};
 
-	return { widgetInstanceId, clinicTimezone, step, setStep, isWaitlistMode, setIsWaitlistMode, handleJoinWaitlist, isTelegramContext: tg.isTelegramContext, effectiveEmbedMode: tg.effectiveEmbedMode, handleTelegramShareContact: tg.handleTelegramShareContact, selectedDate: cal.selectedDate, setSelectedDate: cal.setSelectedDate, calendarMonth: cal.calendarMonth, calendarDays: cal.calendarDays, monthLabel: cal.monthLabel, handlePrevMonth: cal.handlePrevMonth, handleNextMonth: cal.handleNextMonth, selectedCategoryId, setSelectedCategoryId, selectedCategory, allowedCategories, activeDoctors, isSoloDoctor, selectedDoctorId, setSelectedDoctorId, selectedDoctor, selectedBranch, patientName: form.patientName, setPatientName: form.setPatientName, patientPhone: form.patientPhone, setPatientPhone: form.setPatientPhone, handlePhoneChange: form.handlePhoneChange, patientComment: form.patientComment, setPatientComment: form.setPatientComment, hasAgreedToPrivacy: form.hasAgreedToPrivacy, setHasAgreedToPrivacy: form.setHasAgreedToPrivacy, showDoctorExperience, showDoctorPhoto, bookingHorizonDays, honeypotSpamShield, websiteHoneypot, setWebsiteHoneypot, ...sms, ...avail, isSubmitting, submitError, setSubmitError, confirmationData, handleStepChange, handleFinalSubmit, handleResetBooking };
+	return { widgetInstanceId, clinicTimezone, step, setStep, isWaitlistMode, setIsWaitlistMode, hasUserSelectedSlot, setHasUserSelectedSlot, handleJoinWaitlist, isTelegramContext: tg.isTelegramContext, effectiveEmbedMode: tg.effectiveEmbedMode, handleTelegramShareContact: tg.handleTelegramShareContact, selectedDate: cal.selectedDate, setSelectedDate: cal.setSelectedDate, calendarMonth: cal.calendarMonth, calendarDays: cal.calendarDays, monthLabel: cal.monthLabel, handlePrevMonth: cal.handlePrevMonth, handleNextMonth: cal.handleNextMonth, selectedCategoryId, setSelectedCategoryId, selectedCategory, allowedCategories, activeDoctors, isSoloDoctor, selectedDoctorId, setSelectedDoctorId, selectedDoctor, selectedBranch, patientName: form.patientName, setPatientName: form.setPatientName, patientPhone: form.patientPhone, setPatientPhone: form.setPatientPhone, handlePhoneChange: form.handlePhoneChange, patientComment: form.patientComment, setPatientComment: form.setPatientComment, hasAgreedToPrivacy: form.hasAgreedToPrivacy, setHasAgreedToPrivacy: form.setHasAgreedToPrivacy, showDoctorExperience, showDoctorPhoto, bookingHorizonDays, honeypotSpamShield, websiteHoneypot, setWebsiteHoneypot, ...sms, ...avail, isSubmitting, submitError, setSubmitError, confirmationData, handleStepChange, handleFinalSubmit, handleResetBooking };
 }

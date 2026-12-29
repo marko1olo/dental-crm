@@ -1,6 +1,6 @@
 import React from "react";
 import { ShieldCheck, Tag } from "lucide-react";
-import { DenteButton } from "../../../ui";
+import { DenteSegmented } from "../../../ui";
 import type { LabelPresetType } from "./printerTypes.js";
 
 interface Props {
@@ -23,39 +23,37 @@ export const PrinterHeaderAndTabs: React.FC<Props> = ({ activePreset, onPresetCh
 				borderRadius: "8px",
 			}}
 		>
-			<div>
+			<div className="min-w-0">
 				<div style={{ fontWeight: 600, fontSize: "13px", color: "var(--ink)" }}>
-					Принтеры этикеток (Стерилизация оборудования и пробирки PRP/PRF)
+					Принтеры этикеток
 				</div>
 				<div style={{ fontSize: "11px", color: "var(--muted)", marginTop: "2px" }}>
-					Термопечать этикеток для стерилизационной и пробирок плазмолифтинга.
+					Печать этикеток для стерилизации и пробирок плазмолифтинга
 				</div>
 			</div>
 
-			<div style={{ display: "flex", gap: "6px" }}>
-				<DenteButton
-					type="button"
-					variant={activePreset === "kraft_sanpin" ? "primary" : "secondary"}
-					size="sm"
-					className={`hw-studio-category-tab ${activePreset === "kraft_sanpin" ? "active" : ""}`}
-					onClick={() => onPresetChange("kraft_sanpin")}
-					data-testid="label-tab-sanpin"
-					leftIcon={<ShieldCheck size={13} />}
-				>
-					<span>Стерилизация упаковок</span>
-				</DenteButton>
-				<DenteButton
-					type="button"
-					variant={activePreset === "prp_tube" ? "primary" : "secondary"}
-					size="sm"
-					className={`hw-studio-category-tab ${activePreset === "prp_tube" ? "active" : ""}`}
-					onClick={() => onPresetChange("prp_tube")}
-					data-testid="label-tab-prp"
-					leftIcon={<Tag size={13} />}
-				>
-					<span>Пробирки PRP/PRF</span>
-				</DenteButton>
-			</div>
+			<DenteSegmented<LabelPresetType>
+				ariaLabel="Тип этикетки"
+				size="sm"
+				value={activePreset}
+				onChange={onPresetChange}
+				options={[
+					{
+						value: "kraft_sanpin",
+						label: "Стерилизация упаковок",
+						shortLabel: "Стерилизация",
+						icon: <ShieldCheck size={14} />,
+						testId: "label-tab-sanpin",
+					},
+					{
+						value: "prp_tube",
+						label: "Пробирки плазмолифтинга",
+						shortLabel: "Пробирки",
+						icon: <Tag size={14} />,
+						testId: "label-tab-prp",
+					},
+				]}
+			/>
 		</div>
 	);
 };

@@ -89,10 +89,10 @@
 }
 
 .dbw-step-card {
-	background: var(--dbw-bg);
-	border: 1px solid var(--dbw-border);
-	border-radius: var(--dbw-radius-lg);
-	padding: 18px 16px;
-	margin-bottom: 16px;
-	box-shadow: var(--dbw-shadow-sm);
+	background: transparent;
+	border: 0;
+	border-radius: 0;
+	padding: 4px 0;
+	margin-bottom: 12px;
+	box-shadow: none;
 }

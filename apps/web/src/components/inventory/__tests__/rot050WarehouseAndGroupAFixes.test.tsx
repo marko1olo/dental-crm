@@ -710,8 +710,8 @@ describe("ROT-050 Warehouse & Group A regression guards", () => {
 			/>,
 		);
 		assert.ok(noRulesWithDeficitHtml.includes("2 позиции"));
-		assert.ok(noRulesWithDeficitHtml.includes("На складе есть нехватка материалов"));
-		assert.equal(noRulesWithDeficitHtml.includes("Все материалы в наличии"), false);
+		assert.ok(noRulesWithDeficitHtml.includes("не хватает материалов на складе"));
+		assert.equal(noRulesWithDeficitHtml.includes("все материалы в наличии"), false);
 
 		const noRulesZeroDeficitHtml = renderToStaticMarkup(
 			<MaterialBomStatsCards
@@ -726,7 +726,7 @@ describe("ROT-050 Warehouse & Group A regression guards", () => {
 			/>,
 		);
 		assert.ok(noRulesZeroDeficitHtml.includes("Техкарты не настроены"));
-		assert.equal(noRulesZeroDeficitHtml.includes("Все материалы в наличии"), false);
+		assert.equal(noRulesZeroDeficitHtml.includes("все материалы в наличии"), false);
 
 		const healthyWithRulesHtml = renderToStaticMarkup(
 			<MaterialBomStatsCards
@@ -741,7 +741,7 @@ describe("ROT-050 Warehouse & Group A regression guards", () => {
 			/>,
 		);
 		assert.ok(healthyWithRulesHtml.includes("В норме"));
-		assert.ok(healthyWithRulesHtml.includes("Все материалы в наличии"));
+		assert.ok(healthyWithRulesHtml.includes("все материалы в наличии"));
 	});
 
 	it("R5: WarehouseStockTable maps ortho_archwire & domains to Russian and never falls back to UUID hex in SKU column", () => {

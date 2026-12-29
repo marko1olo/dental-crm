@@ -27,6 +27,7 @@ export interface BookingHeaderStepProps {
 	subtitle?: string | undefined;
 	isTelegramContext: boolean;
 	activeStep?: 1 | 2 | 3 | undefined;
+	hasDoctors?: boolean | undefined;
 }
 
 export interface BookingSpecialistStepProps {
@@ -109,6 +110,8 @@ export interface BookingFloatingBottomBarProps {
 	isSubmitting: boolean;
 	onSubmit: (e?: React.FormEvent) => void;
 	clinicTimezone?: string | undefined;
+	slotConfirmed?: boolean | undefined;
+	onAdvanceToSlots?: (() => void) | undefined;
 }
 
 export interface BookingSuccessConfirmationProps {

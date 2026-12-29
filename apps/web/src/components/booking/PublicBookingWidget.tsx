@@ -70,11 +70,8 @@ export const PublicBookingWidget: React.FC<PublicBookingWidgetProps> = (props) =
 		return observeEmbedFrameHeight({ element: widgetRootRef.current });
 	}, [state.effectiveEmbedMode]);
 
-	const activeHeaderStep: 1 | 2 | 3 = state.selectedSlot
-		? 3
-		: state.step >= 3
-			? 2
-			: 1;
+	const activeHeaderStep: 1 | 2 | 3 =
+		state.step >= 4 ? 3 : state.step >= 3 ? 2 : 1;
 
 	return (
 		<div
@@ -92,6 +89,7 @@ export const PublicBookingWidget: React.FC<PublicBookingWidgetProps> = (props) =
 				subtitle={subtitle}
 				isTelegramContext={state.isTelegramContext}
 				activeStep={activeHeaderStep}
+				hasDoctors={state.activeDoctors.length > 0}
 			/>
 
 			<div className="dbw-body">

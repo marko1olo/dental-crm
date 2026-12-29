@@ -22,7 +22,8 @@ describe("Booking Steps: Solo Doctor & Specialist Roster (Mandate 8n)", () => {
 		);
 
 		assert.ok(html.includes("dbw-solo-doctor-banner"));
-		assert.ok(html.includes("Ваш доктор:"));
+		assert.ok(html.includes("Ваш доктор"));
+		assert.equal(html.includes("Ваш доктор:"), false);
 		assert.ok(html.includes("Д-р Кузнецов Андрей Игоревич"));
 		assert.ok(html.includes("Опыт 12 лет"));
 		assert.equal(html.includes("Любой свободный специалист"), false);

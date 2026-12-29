@@ -1,6 +1,5 @@
 import React from "react";
-import { Eye, Printer } from "lucide-react";
-import { DenteButton } from "../../../ui";
+import { Eye } from "lucide-react";
 import type { LabelPresetType } from "./printerTypes.js";
 import { PrinterLabelPreviewBox } from "./PrinterLabelPreviewBox.js";
 
@@ -17,13 +16,12 @@ interface Props {
 	tubeVolume: string;
 	clinicRoom: string;
 	now: Date;
-	isPrinting: boolean;
-	onPrintLabel: () => void;
+	clinicTimezone?: string | null | undefined;
 }
 
 export const PrinterPreviewAndActions: React.FC<Props> = (props) => {
-	const { activePreset, labelSize, isPrinting, onPrintLabel } = props;
-	const isSanpin = activePreset === "kraft_sanpin";
+	const { labelSize } = props;
+	const formattedSize = labelSize.replace("x", "×");
 
 	return (
 		<div
@@ -38,29 +36,16 @@ export const PrinterPreviewAndActions: React.FC<Props> = (props) => {
 				borderRadius: "8px",
 			}}
 		>
-			<div style={{ flex: 1, minWidth: "260px" }}>
+			<div style={{ flex: 1, minWidth: "240px" }}>
 				<div style={{ display: "flex", alignItems: "center", gap: "6px", fontSize: "12px", fontWeight: 600, marginBottom: "8px" }}>
 					<Eye size={13} />
-					<span>Макет этикетки ({labelSize} мм):</span>
+					<span>Макет этикетки ({formattedSize} мм)</span>
 				</div>
 				<PrinterLabelPreviewBox {...props} />
 			</div>
 
-			<div style={{ display: "flex", flexDirection: "column", gap: "8px", alignSelf: "center" }}>
-				<DenteButton
-					type="button"
-					variant="primary"
-					size="sm"
-					className="hw-btn-compact primary"
-					onClick={onPrintLabel}
-					data-testid="label-btn-print"
-					leftIcon={<Printer size={15} className={isPrinting ? "animate-spin" : ""} />}
-				>
-					<span>{isSanpin ? "Печать тестовой этикетки крафт-пакета" : "Печать этикетки пробирки PRP"}</span>
-				</DenteButton>
-				<div style={{ fontSize: "11px", color: "var(--muted)", maxWidth: "260px" }}>
-					Подходит для маркировки упаковок в стерилизационной.
-				</div>
+			<div className="text-xs text-[var(--ink-secondary)] max-w-[260px] self-center leading-relaxed">
+				Подходит для маркировки упаковок в стерилизационной.
 			</div>
 		</div>
 	);

@@ -67,20 +67,28 @@ export const BookingFloatingBottomBar: React.FC<BookingFloatingBottomBarProps> =
 	isSubmitting,
 	onSubmit,
 	clinicTimezone,
+	slotConfirmed = true,
+	onAdvanceToSlots,
 }) => {
-	const needsSlotStep = !selectedSlot;
-	const needsContactStep = Boolean(selectedSlot) && (!patientName.trim() || !patientPhone.trim());
-	const fullSlotSummary = selectedSlot
+	const needsSlotPick = !selectedSlot;
+	const needsSlotConfirm = Boolean(selectedSlot) && !slotConfirmed;
+	const needsSlotStep = needsSlotPick || needsSlotConfirm;
+	const needsContactStep = Boolean(selectedSlot) && slotConfirmed && (!patientName.trim() || !patientPhone.trim());
+	const showConfirmedSlotSummary = Boolean(selectedSlot) && slotConfirmed;
+	const fullSlotSummary = showConfirmedSlotSummary && selectedSlot
 		? `${formatRussianDate(selectedDate)} в ${selectedSlot.time}`
 		: `${selectedCategory.durationMinutes} мин`;
-	const compactSlotSummary = selectedSlot
+	const compactSlotSummary = showConfirmedSlotSummary && selectedSlot
 		? formatCompactBookingSlotDateTime(selectedDate, selectedSlot, clinicTimezone)
 		: `${selectedCategory.durationMinutes} мин`;
 
 	const handleClick = (e: React.MouseEvent<HTMLButtonElement>) => {
-		if (needsSlotStep && typeof document !== "undefined") {
-			const target = document.getElementById("dbw-step-slots") ?? document.getElementById("dbw-step-doctor");
-			scrollIntoLocalOrWindow(target, { block: "nearest" });
+		if (needsSlotStep) {
+			onAdvanceToSlots?.();
+			if (typeof document !== "undefined") {
+				const target = document.getElementById("dbw-step-slots") ?? document.getElementById("dbw-step-doctor");
+				scrollIntoLocalOrWindow(target, { block: "nearest" });
+			}
 			return;
 		}
 		if (!patientName.trim()) {
@@ -114,17 +122,17 @@ export const BookingFloatingBottomBar: React.FC<BookingFloatingBottomBarProps> =
 						{selectedCategory.title}
 					</div>
 					<div
-						className="dbw-floating-summary-meta text-xs leading-tight text-[var(--ink-muted)] flex flex-wrap items-center gap-x-1.5 gap-y-0.5"
+						className="dbw-floating-summary-meta text-xs leading-tight text-[var(--ink-muted)] flex flex-wrap items-center gap-x-2 gap-y-0.5"
 						title={fullSlotSummary}
+						aria-label={`${selectedCategory.priceLabel}, ${fullSlotSummary}`}
 					>
-						<span className="font-semibold text-[var(--primary-text)] shrink-0">
+						<span aria-hidden="true" className="font-semibold text-[var(--primary-text)] whitespace-nowrap shrink-0">
 							{selectedCategory.priceLabel}
 						</span>
-						<span aria-hidden="true">·</span>
-						<span className="sm:hidden whitespace-nowrap" data-testid="floating-summary-compact-date">
+						<span aria-hidden="true" className="sm:hidden whitespace-nowrap" data-testid="floating-summary-compact-date">
 							{compactSlotSummary}
 						</span>
-						<span className="hidden sm:inline" data-testid="floating-summary-full-date">
+						<span aria-hidden="true" className="hidden sm:inline whitespace-nowrap" data-testid="floating-summary-full-date">
 							{fullSlotSummary}
 						</span>
 					</div>
@@ -140,17 +148,24 @@ export const BookingFloatingBottomBar: React.FC<BookingFloatingBottomBarProps> =
 					data-testid="floating-primary-cta"
 					rightIcon={!isSubmitting ? <ArrowRight size={16} /> : undefined}
 					aria-label={
-						needsSlotStep
+						needsSlotPick
 							? "Выбрать время приёма"
-							: needsContactStep
-								? "Перейти к контактным данным"
-								: "Записаться на приём"
+							: needsSlotConfirm
+								? "Перейти к выбору даты и времени"
+								: needsContactStep
+									? "Перейти к контактным данным"
+									: "Записаться на приём"
 					}
 				>
 					{isSubmitting ? (
 						<span>Записываем</span>
-					) : needsSlotStep ? (
+					) : needsSlotPick ? (
 						<span>Выбрать время</span>
+					) : needsSlotConfirm ? (
+						<span aria-hidden="true">
+							<span className="sm:hidden">Далее</span>
+							<span className="hidden sm:inline">К дате и времени</span>
+						</span>
 					) : needsContactStep ? (
 						<span>К контактам</span>
 					) : (

@@ -8,6 +8,7 @@
 
 import type React from "react";
 import { Building2, Send } from "lucide-react";
+import { resolveClinicDisplayName } from "@dental/shared";
 
 export interface BookingHeaderProps {
 	clinicName?: string | undefined;
@@ -22,7 +23,7 @@ export const BookingHeader: React.FC<BookingHeaderProps> = ({
 	subtitle,
 	isTelegramContext,
 }) => {
-	const displayClinicName = clinicName?.trim() || "Стоматологический центр DENTE";
+	const displayClinicName = resolveClinicDisplayName(clinicName);
 	return (
 		<header className="dbw-header">
 			<div className="dbw-header-clinic">
@@ -37,7 +38,7 @@ export const BookingHeader: React.FC<BookingHeaderProps> = ({
 					</div>
 				)}
 			</div>
-			<h2 className="dbw-header-title">{title}</h2>
+			<h1 className="dbw-header-title">{title}</h1>
 			<p className="dbw-header-subtitle">{subtitle}</p>
 		</header>
 	);

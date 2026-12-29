@@ -38,7 +38,7 @@ export const PrinterPrpForm: React.FC<Props> = ({
 
 			<div className="hw-field-group">
 				<DenteInput
-					label="Тип и объем пробирки"
+					label="Тип и объём пробирки"
 					type="text"
 					value={tubeVolume}
 					onChange={(e) => onTubeVolumeChange(e.target.value)}
@@ -47,7 +47,7 @@ export const PrinterPrpForm: React.FC<Props> = ({
 
 			<div className="hw-field-group">
 				<DenteInput
-					label="Кабинет / Назначение"
+					label="Кабинет"
 					type="text"
 					value={clinicRoom}
 					onChange={(e) => onClinicRoomChange(e.target.value)}

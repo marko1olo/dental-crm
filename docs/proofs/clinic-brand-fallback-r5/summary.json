@@ -1,0 +1,663 @@
+{
+  "capturedAt": "2026-12-29T05:46:00.431Z",
+  "round": "r5",
+  "organizationId": "01a00000-0000-0000-0000-000000000000",
+  "shots": [
+    {
+      "fileName": "booking_1440x900_light.png",
+      "screen": "booking",
+      "viewport": "1440x900",
+      "theme": "light",
+      "bytes": 457354,
+      "sizeOk": true,
+      "md5": "90f0ed170e09169f185e769bf2b2bf40",
+      "consoleErrors": [],
+      "pageErrors": [],
+      "http4xx5xx": [],
+      "xOverflow": 0,
+      "ellipsisCount": 0,
+      "pCTA": 1,
+      "primaryCtas": [
+        {
+          "text": "К дате и времени",
+          "rect": {
+            "x": 1045,
+            "y": 844,
+            "w": 186,
+            "h": 44
+          },
+          "selector": "button[data-testid=\"floating-primary-cta\"].dente-ui-btn.box-border.appearance-none",
+          "inTableRow": false,
+          "inModal": false
+        }
+      ],
+      "clippedTextsCount": 0,
+      "mobileBorderMatryoshkaCount": 0,
+      "undersizedTargetsCount": 0,
+      "lowContrastControlsCount": 0,
+      "probeError": null,
+      "url": "http://127.0.0.1:5173/#/portal/booking/01a00000-0000-0000-0000-000000000000",
+      "mounted": true,
+      "clinic": "Стоматология ДЕНТЕ Премиум",
+      "showcaseTitle": "Стоматология ДЕНТЕ Премиум",
+      "title": "Онлайн-запись в клинику",
+      "subtitle": "Выберите врача и удобное время визита",
+      "stepper": [
+        {
+          "label": "Услуга и врач",
+          "state": "active",
+          "ariaCurrent": "step",
+          "hasCheckSvg": false
+        },
+        {
+          "label": "Дата и время",
+          "state": "upcoming",
+          "ariaCurrent": null,
+          "hasCheckSvg": false
+        },
+        {
+          "label": "Контакты",
+          "state": "upcoming",
+          "ariaCurrent": null,
+          "hasCheckSvg": false
+        }
+      ],
+      "tabs": [
+        {
+          "text": "Запись на приём",
+          "selected": "true"
+        },
+        {
+          "text": "Личный кабинет",
+          "selected": "false"
+        }
+      ],
+      "doctorCardsCount": 5,
+      "stepCardBorder": "0px",
+      "stickyBg": "rgb(255, 255, 255)",
+      "stickyBackdrop": "none",
+      "stickyBorderTop": "1px",
+      "ctaText": "К дате и времени",
+      "ctaWidth": 186,
+      "summaryWidth": 440,
+      "overlapPatientStepAtBottomPx": 0
+    },
+    {
+      "fileName": "booking_1440x900_dark.png",
+      "screen": "booking",
+      "viewport": "1440x900",
+      "theme": "dark",
+      "bytes": 537042,
+      "sizeOk": true,
+      "md5": "c7e6428e347f084e72b4271fc62c6590",
+      "consoleErrors": [],
+      "pageErrors": [],
+      "http4xx5xx": [],
+      "xOverflow": 0,
+      "ellipsisCount": 0,
+      "pCTA": 1,
+      "primaryCtas": [
+        {
+          "text": "К дате и времени",
+          "rect": {
+            "x": 1045,
+            "y": 844,
+            "w": 186,
+            "h": 44
+          },
+          "selector": "button[data-testid=\"floating-primary-cta\"].dente-ui-btn.box-border.appearance-none",
+          "inTableRow": false,
+          "inModal": false
+        }
+      ],
+      "clippedTextsCount": 0,
+      "mobileBorderMatryoshkaCount": 0,
+      "undersizedTargetsCount": 0,
+      "lowContrastControlsCount": 0,
+      "probeError": null,
+      "url": "http://127.0.0.1:5173/#/portal/booking/01a00000-0000-0000-0000-000000000000",
+      "mounted": true,
+      "clinic": "Стоматология ДЕНТЕ Премиум",
+      "showcaseTitle": "Стоматология ДЕНТЕ Премиум",
+      "title": "Онлайн-запись в клинику",
+      "subtitle": "Выберите врача и удобное время визита",
+      "stepper": [
+        {
+          "label": "Услуга и врач",
+          "state": "active",
+          "ariaCurrent": "step",
+          "hasCheckSvg": false
+        },
+        {
+          "label": "Дата и время",
+          "state": "upcoming",
+          "ariaCurrent": null,
+          "hasCheckSvg": false
+        },
+        {
+          "label": "Контакты",
+          "state": "upcoming",
+          "ariaCurrent": null,
+          "hasCheckSvg": false
+        }
+      ],
+      "tabs": [
+        {
+          "text": "Запись на приём",
+          "selected": "true"
+        },
+        {
+          "text": "Личный кабинет",
+          "selected": "false"
+        }
+      ],
+      "doctorCardsCount": 5,
+      "stepCardBorder": "0px",
+      "stickyBg": "rgb(17, 25, 24)",
+      "stickyBackdrop": "none",
+      "stickyBorderTop": "1px",
+      "ctaText": "К дате и времени",
+      "ctaWidth": 186,
+      "summaryWidth": 440,
+      "overlapPatientStepAtBottomPx": 0
+    },
+    {
+      "fileName": "booking_390x844_light.png",
+      "screen": "booking",
+      "viewport": "390x844",
+      "theme": "light",
+      "bytes": 83006,
+      "sizeOk": true,
+      "md5": "4c3437df38649253612dfb119eb4b831",
+      "consoleErrors": [],
+      "pageErrors": [],
+      "http4xx5xx": [],
+      "xOverflow": 0,
+      "ellipsisCount": 0,
+      "pCTA": 1,
+      "primaryCtas": [
+        {
+          "text": "К дате и времени",
+          "rect": {
+            "x": 160,
+            "y": 780,
+            "w": 203,
+            "h": 52
+          },
+          "selector": "button[data-testid=\"floating-primary-cta\"].dente-ui-btn.box-border.appearance-none",
+          "inTableRow": false,
+          "inModal": false
+        }
+      ],
+      "clippedTextsCount": 0,
+      "mobileBorderMatryoshkaCount": 0,
+      "undersizedTargetsCount": 0,
+      "lowContrastControlsCount": 0,
+      "probeError": null,
+      "url": "http://127.0.0.1:5173/#/portal/booking/01a00000-0000-0000-0000-000000000000",
+      "mounted": true,
+      "clinic": "Стоматология ДЕНТЕ Премиум",
+      "showcaseTitle": "Стоматология ДЕНТЕ Премиум",
+      "title": "Онлайн-запись в клинику",
+      "subtitle": "Выберите врача и удобное время визита",
+      "stepper": [
+        {
+          "label": "Услуга и врач",
+          "state": "active",
+          "ariaCurrent": "step",
+          "hasCheckSvg": false
+        },
+        {
+          "label": "Дата и время",
+          "state": "upcoming",
+          "ariaCurrent": null,
+          "hasCheckSvg": false
+        },
+        {
+          "label": "Контакты",
+          "state": "upcoming",
+          "ariaCurrent": null,
+          "hasCheckSvg": false
+        }
+      ],
+      "tabs": [
+        {
+          "text": "Запись на приём",
+          "selected": "true"
+        },
+        {
+          "text": "Личный кабинет",
+          "selected": "false"
+        }
+      ],
+      "doctorCardsCount": 5,
+      "stepCardBorder": "0px",
+      "stickyBg": "rgb(255, 255, 255)",
+      "stickyBackdrop": "none",
+      "stickyBorderTop": "1px",
+      "ctaText": "К дате и времени",
+      "ctaWidth": 203,
+      "summaryWidth": 121,
+      "overlapPatientStepAtBottomPx": 0
+    },
+    {
+      "fileName": "booking_390x844_dark.png",
+      "screen": "booking",
+      "viewport": "390x844",
+      "theme": "dark",
+      "bytes": 86230,
+      "sizeOk": true,
+      "md5": "9396a9b53603d52392697423d0b41157",
+      "consoleErrors": [],
+      "pageErrors": [],
+      "http4xx5xx": [],
+      "xOverflow": 0,
+      "ellipsisCount": 0,
+      "pCTA": 1,
+      "primaryCtas": [
+        {
+          "text": "К дате и времени",
+          "rect": {
+            "x": 160,
+            "y": 780,
+            "w": 203,
+            "h": 52
+          },
+          "selector": "button[data-testid=\"floating-primary-cta\"].dente-ui-btn.box-border.appearance-none",
+          "inTableRow": false,
+          "inModal": false
+        }
+      ],
+      "clippedTextsCount": 0,
+      "mobileBorderMatryoshkaCount": 0,
+      "undersizedTargetsCount": 0,
+      "lowContrastControlsCount": 0,
+      "probeError": null,
+      "url": "http://127.0.0.1:5173/#/portal/booking/01a00000-0000-0000-0000-000000000000",
+      "mounted": true,
+      "clinic": "Стоматология ДЕНТЕ Премиум",
+      "showcaseTitle": "Стоматология ДЕНТЕ Премиум",
+      "title": "Онлайн-запись в клинику",
+      "subtitle": "Выберите врача и удобное время визита",
+      "stepper": [
+        {
+          "label": "Услуга и врач",
+          "state": "active",
+          "ariaCurrent": "step",
+          "hasCheckSvg": false
+        },
+        {
+          "label": "Дата и время",
+          "state": "upcoming",
+          "ariaCurrent": null,
+          "hasCheckSvg": false
+        },
+        {
+          "label": "Контакты",
+          "state": "upcoming",
+          "ariaCurrent": null,
+          "hasCheckSvg": false
+        }
+      ],
+      "tabs": [
+        {
+          "text": "Запись на приём",
+          "selected": "true"
+        },
+        {
+          "text": "Личный кабинет",
+          "selected": "false"
+        }
+      ],
+      "doctorCardsCount": 5,
+      "stepCardBorder": "0px",
+      "stickyBg": "rgb(17, 25, 24)",
+      "stickyBackdrop": "none",
+      "stickyBorderTop": "1px",
+      "ctaText": "К дате и времени",
+      "ctaWidth": 203,
+      "summaryWidth": 121,
+      "overlapPatientStepAtBottomPx": 0
+    },
+    {
+      "fileName": "hardware_labels_1440x900_light.png",
+      "screen": "hardware_labels",
+      "viewport": "1440x900",
+      "theme": "light",
+      "bytes": 162763,
+      "sizeOk": true,
+      "md5": "9ef81e291898decb045f6ab48cc439d0",
+      "consoleErrors": [],
+      "pageErrors": [],
+      "http4xx5xx": [],
+      "xOverflow": 0,
+      "ellipsisCount": 0,
+      "pCTA": 1,
+      "primaryCtas": [
+        {
+          "text": "Напечатать пробную этикетку",
+          "rect": {
+            "x": 1140,
+            "y": 730,
+            "w": 254,
+            "h": 36
+          },
+          "selector": "button[data-testid=\"label-btn-print\"].dente-ui-btn.box-border.appearance-none",
+          "inTableRow": false,
+          "inModal": false
+        }
+      ],
+      "clippedTextsCount": 0,
+      "mobileBorderMatryoshkaCount": 0,
+      "undersizedTargetsCount": 0,
+      "lowContrastControlsCount": 0,
+      "probeError": null,
+      "url": "http://127.0.0.1:5173/#settings?subTab=hardware&domain=labels",
+      "mounted": true,
+      "autoclaveInputValue": "Автоклав №1",
+      "placeholders": [
+        "ФИО сотрудника"
+      ],
+      "previewText": "СТЕРИЛЬНО\nОборудование: Автоклав №1\nРежим: 134 °C · 2,1 бар · 5 мин\nЦикл: №142\nДата: 29.12.2026 08:53\nГоден до: 27.02.2027 (60 сут.)\n*ПАРТИЯ-142*",
+      "previewInViewport": true,
+      "previewVisibleTextMatchesBatch": true,
+      "hintColor": "rgb(63, 84, 79)",
+      "hintCardBg": "rgb(255, 255, 255)",
+      "hintContrast": 8.1,
+      "matchedForbidden": [],
+      "sectionOverflowX": 0,
+      "barPos": "static",
+      "barBg": "rgba(0, 0, 0, 0)",
+      "barRect": {
+        "top": 726,
+        "bottom": 766,
+        "height": 40
+      },
+      "printBtnRect": {
+        "top": 730,
+        "bottom": 766,
+        "height": 36,
+        "width": 254,
+        "inViewport": true
+      }
+    },
+    {
+      "fileName": "hardware_labels_1440x900_dark.png",
+      "screen": "hardware_labels",
+      "viewport": "1440x900",
+      "theme": "dark",
+      "bytes": 162727,
+      "sizeOk": true,
+      "md5": "d32fd1f4964b17bc85b808c0aea99aba",
+      "consoleErrors": [],
+      "pageErrors": [],
+      "http4xx5xx": [],
+      "xOverflow": 0,
+      "ellipsisCount": 0,
+      "pCTA": 1,
+      "primaryCtas": [
+        {
+          "text": "Напечатать пробную этикетку",
+          "rect": {
+            "x": 1140,
+            "y": 730,
+            "w": 254,
+            "h": 36
+          },
+          "selector": "button[data-testid=\"label-btn-print\"].dente-ui-btn.box-border.appearance-none",
+          "inTableRow": false,
+          "inModal": false
+        }
+      ],
+      "clippedTextsCount": 0,
+      "mobileBorderMatryoshkaCount": 0,
+      "undersizedTargetsCount": 0,
+      "lowContrastControlsCount": 0,
+      "probeError": null,
+      "url": "http://127.0.0.1:5173/#settings?subTab=hardware&domain=labels",
+      "mounted": true,
+      "autoclaveInputValue": "Автоклав №1",
+      "placeholders": [
+        "ФИО сотрудника"
+      ],
+      "previewText": "СТЕРИЛЬНО\nОборудование: Автоклав №1\nРежим: 134 °C · 2,1 бар · 5 мин\nЦикл: №142\nДата: 29.12.2026 08:53\nГоден до: 27.02.2027 (60 сут.)\n*ПАРТИЯ-142*",
+      "previewInViewport": true,
+      "previewVisibleTextMatchesBatch": true,
+      "hintColor": "rgb(185, 201, 196)",
+      "hintCardBg": "rgb(17, 25, 24)",
+      "hintContrast": 10.39,
+      "matchedForbidden": [],
+      "sectionOverflowX": 0,
+      "barPos": "static",
+      "barBg": "rgba(0, 0, 0, 0)",
+      "barRect": {
+        "top": 726,
+        "bottom": 766,
+        "height": 40
+      },
+      "printBtnRect": {
+        "top": 730,
+        "bottom": 766,
+        "height": 36,
+        "width": 254,
+        "inViewport": true
+      }
+    },
+    {
+      "fileName": "hardware_labels_390x844_light.png",
+      "screen": "hardware_labels",
+      "viewport": "390x844",
+      "theme": "light",
+      "bytes": 42546,
+      "sizeOk": true,
+      "md5": "ba6f568310badf32bde31c33686c3195",
+      "consoleErrors": [],
+      "pageErrors": [],
+      "http4xx5xx": [],
+      "xOverflow": 0,
+      "ellipsisCount": 0,
+      "pCTA": 1,
+      "primaryCtas": [
+        {
+          "text": "Напечатать пробную этикетку",
+          "rect": {
+            "x": 12,
+            "y": 782,
+            "w": 366,
+            "h": 52
+          },
+          "selector": "button[data-testid=\"label-btn-print\"].dente-ui-btn.box-border.appearance-none",
+          "inTableRow": false,
+          "inModal": false
+        }
+      ],
+      "clippedTextsCount": 0,
+      "mobileBorderMatryoshkaCount": 0,
+      "undersizedTargetsCount": 0,
+      "lowContrastControlsCount": 0,
+      "probeError": null,
+      "url": "http://127.0.0.1:5173/#settings?subTab=hardware&domain=labels",
+      "mounted": true,
+      "autoclaveInputValue": "Автоклав №1",
+      "placeholders": [
+        "ФИО сотрудника"
+      ],
+      "previewText": "СТЕРИЛЬНО\nОборудование: Автоклав №1\nРежим: 134 °C · 2,1 бар · 5 мин\nЦикл: №142\nДата: 29.12.2026 08:54\nГоден до: 27.02.2027 (60 сут.)\n*ПАРТИЯ-142*",
+      "previewInViewport": false,
+      "previewVisibleTextMatchesBatch": true,
+      "hintColor": "rgb(63, 84, 79)",
+      "hintCardBg": "rgb(255, 255, 255)",
+      "hintContrast": 8.1,
+      "matchedForbidden": [],
+      "sectionOverflowX": 0,
+      "barPos": "fixed",
+      "barBg": "rgb(255, 255, 255)",
+      "barRect": {
+        "top": 771,
+        "bottom": 844,
+        "height": 73
+      },
+      "printBtnRect": {
+        "top": 782,
+        "bottom": 834,
+        "height": 52,
+        "width": 366,
+        "inViewport": true
+      }
+    },
+    {
+      "fileName": "hardware_labels_390x844_dark.png",
+      "screen": "hardware_labels",
+      "viewport": "390x844",
+      "theme": "dark",
+      "bytes": 43650,
+      "sizeOk": true,
+      "md5": "f10da02a224e8f6de133c92b6f3b6d72",
+      "consoleErrors": [],
+      "pageErrors": [],
+      "http4xx5xx": [],
+      "xOverflow": 0,
+      "ellipsisCount": 0,
+      "pCTA": 1,
+      "primaryCtas": [
+        {
+          "text": "Напечатать пробную этикетку",
+          "rect": {
+            "x": 12,
+            "y": 782,
+            "w": 366,
+            "h": 52
+          },
+          "selector": "button[data-testid=\"label-btn-print\"].dente-ui-btn.box-border.appearance-none",
+          "inTableRow": false,
+          "inModal": false
+        }
+      ],
+      "clippedTextsCount": 0,
+      "mobileBorderMatryoshkaCount": 0,
+      "undersizedTargetsCount": 0,
+      "lowContrastControlsCount": 0,
+      "probeError": null,
+      "url": "http://127.0.0.1:5173/#settings?subTab=hardware&domain=labels",
+      "mounted": true,
+      "autoclaveInputValue": "Автоклав №1",
+      "placeholders": [
+        "ФИО сотрудника"
+      ],
+      "previewText": "СТЕРИЛЬНО\nОборудование: Автоклав №1\nРежим: 134 °C · 2,1 бар · 5 мин\nЦикл: №142\nДата: 29.12.2026 08:54\nГоден до: 27.02.2027 (60 сут.)\n*ПАРТИЯ-142*",
+      "previewInViewport": false,
+      "previewVisibleTextMatchesBatch": true,
+      "hintColor": "rgb(185, 201, 196)",
+      "hintCardBg": "rgb(17, 25, 24)",
+      "hintContrast": 10.39,
+      "matchedForbidden": [],
+      "sectionOverflowX": 0,
+      "barPos": "fixed",
+      "barBg": "rgb(17, 25, 24)",
+      "barRect": {
+        "top": 771,
+        "bottom": 844,
+        "height": 73
+      },
+      "printBtnRect": {
+        "top": 782,
+        "bottom": 834,
+        "height": 52,
+        "width": 366,
+        "inViewport": true
+      }
+    },
+    {
+      "fileName": "hardware_labels_390x844_light_preview.png",
+      "screen": "hardware_labels_preview",
+      "viewport": "390x844",
+      "theme": "light",
+      "bytes": 43619,
+      "sizeOk": true,
+      "md5": "fa21663f2e9da94270e9b3b7389b7ede",
+      "consoleErrors": [],
+      "pageErrors": [],
+      "http4xx5xx": [],
+      "xOverflow": 0,
+      "ellipsisCount": 0,
+      "pCTA": 1,
+      "primaryCtas": [
+        {
+          "text": "Напечатать пробную этикетку",
+          "rect": {
+            "x": 12,
+            "y": 782,
+            "w": 366,
+            "h": 52
+          },
+          "selector": "button[data-testid=\"label-btn-print\"].dente-ui-btn.box-border.appearance-none",
+          "inTableRow": false,
+          "inModal": false
+        }
+      ],
+      "clippedTextsCount": 0,
+      "mobileBorderMatryoshkaCount": 0,
+      "undersizedTargetsCount": 0,
+      "lowContrastControlsCount": 0,
+      "probeError": null,
+      "url": "http://127.0.0.1:5173/#settings?subTab=hardware&domain=labels",
+      "mounted": true,
+      "autoclaveInputValue": "Автоклав №1",
+      "placeholders": [
+        "ФИО сотрудника"
+      ],
+      "previewText": "СТЕРИЛЬНО\nОборудование: Автоклав №1\nРежим: 134 °C · 2,1 бар · 5 мин\nЦикл: №142\nДата: 29.12.2026 08:54\nГоден до: 27.02.2027 (60 сут.)\n*ПАРТИЯ-142*",
+      "previewInViewport": true,
+      "previewVisibleTextMatchesBatch": true,
+      "hintColor": "rgb(63, 84, 79)",
+      "hintCardBg": "rgb(255, 255, 255)",
+      "hintContrast": 8.1,
+      "matchedForbidden": [],
+      "sectionOverflowX": 0,
+      "barPos": "fixed",
+      "barBg": "rgb(255, 255, 255)",
+      "barRect": {
+        "top": 771,
+        "bottom": 844,
+        "height": 73
+      },
+      "printBtnRect": {
+        "top": 782,
+        "bottom": 834,
+        "height": 52,
+        "width": 366,
+        "inViewport": true
+      }
+    }
+  ],
+  "themeMd5Pairs": [
+    {
+      "screen": "booking",
+      "viewport": "1440x900",
+      "lightMd5": "90f0ed170e09169f185e769bf2b2bf40",
+      "darkMd5": "c7e6428e347f084e72b4271fc62c6590",
+      "distinct": true
+    },
+    {
+      "screen": "booking",
+      "viewport": "390x844",
+      "lightMd5": "4c3437df38649253612dfb119eb4b831",
+      "darkMd5": "9396a9b53603d52392697423d0b41157",
+      "distinct": true
+    },
+    {
+      "screen": "hardware_labels",
+      "viewport": "1440x900",
+      "lightMd5": "9ef81e291898decb045f6ab48cc439d0",
+      "darkMd5": "d32fd1f4964b17bc85b808c0aea99aba",
+      "distinct": true
+    },
+    {
+      "screen": "hardware_labels",
+      "viewport": "390x844",
+      "lightMd5": "ba6f568310badf32bde31c33686c3195",
+      "darkMd5": "f10da02a224e8f6de133c92b6f3b6d72",
+      "distinct": true
+    }
+  ]
+}

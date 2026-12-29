@@ -20,7 +20,7 @@ import { DenteSegmented } from "../components/ui/DenteSegmented";
 import { PatientCabinetModal } from "../components/portal/patientCabinet/PatientCabinetModal";
 import { DEMO_PATIENT_CABINET } from "../components/portal/patientCabinet/patientCabinetPresets";
 import type { PatientPersonalCabinetData } from "../components/portal/patientCabinet/patientCabinetEngine";
-import { generateUuidV7, publicBookingWidgetPolicyDtoSchema } from "@dental/shared";
+import { generateUuidV7, publicBookingWidgetPolicyDtoSchema, resolveClinicDisplayName } from "@dental/shared";
 import { isValidIanaTimeZone } from "@dental/shared/time/clinicTime";
 import { isDemoShowcaseMode } from "../lib/demoMode";
 import { extractErrorMessageFromPayload, isPlainRecord, unwrapApiEnvelope } from "../lib/apiResponseHandler";
@@ -424,11 +424,14 @@ export const PublicBookingPage: React.FC<PublicBookingPageProps> = ({
 		);
 	}
 
-	const displayClinicName = (
-		clinicBranding?.clinicName ||
-		clinicInfo.name ||
-		""
-	).trim();
+	const displayClinicName = resolveClinicDisplayName(
+		clinicBranding?.clinicName || clinicInfo.name,
+	);
+	const rawSlogan = clinicBranding?.slogan?.trim() ?? "";
+	const displaySlogan =
+		rawSlogan && rawSlogan !== "Бережная стоматология с заботой о вашей улыбке"
+			? rawSlogan
+			: "";
 
 	const resolvedClinicBranches =
 		clinicInfo.name || clinicInfo.address || clinicInfo.phone || clinicInfo.workHours
@@ -451,7 +454,7 @@ export const PublicBookingPage: React.FC<PublicBookingPageProps> = ({
 			mode="public"
 			scopeToContainer
 		>
-		<div className="PublicBookingWidget-root min-h-screen relative overflow-x-clip flex flex-col items-center justify-start sm:justify-center px-3 pt-3 pb-6 sm:p-6 md:p-8">
+		<div className="PublicBookingWidget-root min-h-screen relative overflow-x-clip flex flex-col items-center justify-start sm:justify-center px-3 pt-3 pb-[calc(96px+env(safe-area-inset-bottom,0px))] sm:p-6 md:p-8 scroll-pb-28">
 			{/* Shared Atmospheric Art Background Layer — strictly medical dental-epic pack (no desert scenes) */}
 			<div className="fixed inset-0 pointer-events-none z-0 overflow-hidden" data-fullscreen-backdrop="true" aria-hidden="true">
 				<AuthArtBackground
@@ -479,8 +482,7 @@ export const PublicBookingPage: React.FC<PublicBookingPageProps> = ({
 						options={[
 							{
 								value: "booking",
-								label: "Онлайн-запись на приём",
-								shortLabel: "Онлайн-запись",
+								label: "Запись на приём",
 								icon: <Calendar className="w-4 h-4 shrink-0" />,
 							},
 							{
@@ -510,17 +512,19 @@ export const PublicBookingPage: React.FC<PublicBookingPageProps> = ({
 											className="w-full h-full object-contain p-1"
 										/>
 									) : (
-										<span>{(clinicBranding?.clinicName || clinicInfo.name).slice(0, 1).toUpperCase() || "D"}</span>
+										<span>{displayClinicName.slice(0, 1).toUpperCase() || "К"}</span>
 									)}
 								</div>
 								<div className="min-w-0">
 									<h2 className="text-base font-bold leading-tight text-[var(--ink)] break-words">
-										{clinicBranding?.clinicName || clinicInfo.name}
+										{displayClinicName}
 									</h2>
-									<p className="text-xs text-[var(--ink-muted)] mt-0.5 flex items-center gap-1">
-										<Sparkles className="w-3 h-3 text-[var(--primary)] shrink-0" />
-										<span>{clinicBranding?.slogan || "Цифровая стоматология"}</span>
-									</p>
+									{displaySlogan && (
+										<p className="text-xs text-[var(--ink-muted)] mt-0.5 flex items-center gap-1">
+											<Sparkles className="w-3 h-3 text-[var(--primary)] shrink-0" />
+											<span>{displaySlogan}</span>
+										</p>
+									)}
 								</div>
 							</div>
 
@@ -540,59 +544,57 @@ export const PublicBookingPage: React.FC<PublicBookingPageProps> = ({
 							)}
 
 							{/* Контактные реквизиты */}
-							<div className="space-y-3.5 text-xs">
-								{clinicInfo.address && (
-									<div className="flex items-start gap-3">
-										<MapPin className="w-4 h-4 text-[var(--ink-muted)] shrink-0 mt-0.5" />
-										<div className="min-w-0">
-											<div className="font-semibold text-[var(--ink)]">Адрес клиники:</div>
-											<div className="text-[var(--ink-muted)] leading-relaxed mt-0.5">
-												{clinicInfo.address}
+							{(clinicInfo.address || clinicInfo.workHours || clinicInfo.phone) && (
+								<div className="space-y-3.5 text-xs">
+									{clinicInfo.address && (
+										<div className="flex items-start gap-3">
+											<MapPin className="w-4 h-4 text-[var(--ink-muted)] shrink-0 mt-0.5" />
+											<div className="min-w-0">
+												<div className="font-semibold text-[var(--ink)]">Адрес клиники</div>
+												<div className="text-[var(--ink-muted)] leading-relaxed mt-0.5">
+													{clinicInfo.address}
+												</div>
 											</div>
 										</div>
-									</div>
-								)}
+									)}
 
-								{clinicInfo.workHours && (
-									<div className="flex items-start gap-3">
-										<Clock className="w-4 h-4 text-[var(--ink-muted)] shrink-0 mt-0.5" />
-										<div className="min-w-0">
-											<div className="font-semibold text-[var(--ink)]">Часы приёма:</div>
-											<div className="text-[var(--ink-muted)] leading-relaxed mt-0.5">
-												{clinicInfo.workHours}
+									{clinicInfo.workHours && (
+										<div className="flex items-start gap-3">
+											<Clock className="w-4 h-4 text-[var(--ink-muted)] shrink-0 mt-0.5" />
+											<div className="min-w-0">
+												<div className="font-semibold text-[var(--ink)]">Часы приёма</div>
+												<div className="text-[var(--ink-muted)] leading-relaxed mt-0.5">
+													{clinicInfo.workHours}
+												</div>
 											</div>
 										</div>
-									</div>
-								)}
+									)}
 
-								{clinicInfo.phone && (
-									<div className="flex items-start gap-3">
-										<Phone className="w-4 h-4 text-[var(--ink-muted)] shrink-0 mt-0.5" />
-										<div className="min-w-0">
-											<div className="font-semibold text-[var(--ink)]">Телефон для связи:</div>
-											<a
-												href={`tel:${clinicInfo.phone.replace(/[^+\d]/g, "")}`}
-												className="inline-flex items-center min-h-[32px] max-md:min-h-[44px] text-[var(--brand-ink-accent,var(--primary-text,var(--primary)))] dark:text-teal-300 hover:underline font-semibold leading-relaxed mt-0.5"
-											>
-												{clinicInfo.phone}
-											</a>
+									{clinicInfo.phone && (
+										<div className="flex items-start gap-3">
+											<Phone className="w-4 h-4 text-[var(--ink-muted)] shrink-0 mt-0.5" />
+											<div className="min-w-0">
+												<div className="font-semibold text-[var(--ink)]">Телефон для связи</div>
+												<a
+													href={`tel:${clinicInfo.phone.replace(/[^+\d]/g, "")}`}
+													className="inline-flex items-center min-h-[32px] max-md:min-h-[44px] text-[var(--brand-ink-accent,var(--primary-text,var(--primary)))] dark:text-teal-300 hover:underline font-semibold leading-relaxed mt-0.5"
+												>
+													{clinicInfo.phone}
+												</a>
+											</div>
 										</div>
-									</div>
-								)}
-							</div>
+									)}
+								</div>
+							)}
 
 							{/* Преимущества и сервис */}
 							<div className="pt-4 border-t border-[var(--line)] space-y-2">
 								<div className="text-xs font-semibold text-[var(--ink-muted)] mb-2">
-									Гарантии клиники:
+									Как проходит запись
 								</div>
 								<div className="flex items-center gap-2 text-xs text-[var(--ink)]">
 									<CheckCircle2 className="w-3.5 h-3.5 text-teal-600 dark:text-teal-400 shrink-0" />
 									<span>Точный приём по времени без очередей</span>
-								</div>
-								<div className="flex items-center gap-2 text-xs text-[var(--ink)]">
-									<CheckCircle2 className="w-3.5 h-3.5 text-teal-600 dark:text-teal-400 shrink-0" />
-									<span>Врачи высшей категории и кандидаты наук</span>
 								</div>
 								<div className="flex items-center gap-2 text-xs text-[var(--ink)]">
 									<CheckCircle2 className="w-3.5 h-3.5 text-teal-600 dark:text-teal-400 shrink-0" />
@@ -615,8 +617,7 @@ export const PublicBookingPage: React.FC<PublicBookingPageProps> = ({
 								bookingHorizonDays={clinicInfo.bookingPolicy?.bookingHorizonDays}
 								honeypotSpamShield={clinicInfo.bookingPolicy?.honeypotSpamShield}
 								className="dbw-with-art-bg w-full"
-								title="Онлайн-запись на приём"
-								subtitle="Выберите врача и удобное время визита"
+								title="Онлайн-запись в клинику"
 							/>
 
 							{/* Мобильная карточка контактов клиники (< 1024px) */}

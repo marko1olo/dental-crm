@@ -8,7 +8,7 @@
  * Sweet Spot: ~280-340 строк.
  */
 
-import type { FdiToothRecord } from "@dental/shared";
+import { resolveClinicDisplayName, type FdiToothRecord } from "@dental/shared";
 import type {
 	ClinicRequisites043,
 	MedicalRecordData,
@@ -56,8 +56,8 @@ export const DEFAULT_MEDICAL_CARD_DATA: MedicalRecordData = {
 	formNumber: "Медицинская карта приёма",
 	formOrderName: "Медицинская карта стоматологического пациента",
 	clinic: {
-		clinicName: "Стоматологическая клиника «ДЕНТЕ»",
-		clinicLegalName: "ООО «ДЕНТЕ СТОМАТОЛОГИЯ»",
+		clinicName: "",
+		clinicLegalName: "",
 		clinicAddress: "",
 		clinicPhone: "",
 		clinicOgrn: "",
@@ -220,15 +220,14 @@ export function resolveClinicRequisites(
 		"";
 
 	return {
-		clinicName:
-			initialClinic?.clinicName ||
-			profile?.clinicName ||
-			DEFAULT_MEDICAL_CARD_DATA.clinic.clinicName,
-		clinicLegalName:
-			initialClinic?.clinicLegalName ||
-			profile?.legalName ||
-			profile?.clinicName ||
-			DEFAULT_MEDICAL_CARD_DATA.clinic.clinicLegalName,
+		clinicName: resolveClinicDisplayName(
+			initialClinic?.clinicName?.trim() || profile?.clinicName,
+			{ fallback: "" },
+		),
+		clinicLegalName: resolveClinicDisplayName(
+			initialClinic?.clinicLegalName?.trim() || profile?.legalName?.trim() || profile?.clinicName,
+			{ fallback: "" },
+		),
 		clinicAddress: initialClinic?.clinicAddress || profile?.address || "",
 		clinicPhone: initialClinic?.clinicPhone || profile?.phone || "",
 		clinicOgrn: initialClinic?.clinicOgrn || profile?.ogrn || "",

@@ -116,10 +116,10 @@ export interface HounsfieldPreset {
 export const CBCT_HOUNSFIELD_PRESETS: readonly HounsfieldPreset[] = [
 	{
 		id: "ez3d_bone",
-		label: "DENTE Кость (5031/1039)",
+		label: "Кость (5031/1039)",
 		windowWidth: 5031,
 		windowLevel: 1039,
-		descriptionRu: "Стоматологический стандарт костной ткани DENTE: кортикальная кость, трабекулы и зубы без засветки",
+		descriptionRu: "Стоматологический стандарт костной ткани: кортикальная кость, трабекулы и зубы без засветки",
 	},
 	{
 		id: "bone_dense",

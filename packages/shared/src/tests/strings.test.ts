@@ -1,10 +1,12 @@
 import assert from "node:assert";
 import { describe, test } from "node:test";
 import {
+	NEUTRAL_CLINIC_DISPLAY_NAME,
 	buildSmartMobileShortName,
 	escapeHtml,
 	isValidRussianInn,
 	isValidRussianPhone,
+	resolveClinicDisplayName,
 	splitLine,
 } from "../utils/strings.js";
 import { multiImplantFixtureInputSchema } from "../radiology/v33dContracts.js";
@@ -250,6 +252,38 @@ describe("buildSmartMobileShortName (SSOT word-boundary shortener)", () => {
 		assert.strictEqual(
 			buildSmartMobileShortName("ООО Стоматологическая клиника Улыбка"),
 			"Улыбка",
+		);
+	});
+});
+
+describe("resolveClinicDisplayName (SSOT zero phantom clinic brand)", () => {
+	test("returns trimmed real clinic name when provided", () => {
+		assert.strictEqual(resolveClinicDisplayName("  Клиника Улыбка  "), "Клиника Улыбка");
+		assert.strictEqual(
+			resolveClinicDisplayName("Клиника Улыбка", { isDemo: true, demoFallback: "Демо" }),
+			"Клиника Улыбка",
+		);
+	});
+
+	test("returns neutral fallback without inventing brand or legal entities in production", () => {
+		assert.strictEqual(resolveClinicDisplayName(undefined), NEUTRAL_CLINIC_DISPLAY_NAME);
+		assert.strictEqual(resolveClinicDisplayName(null), "Стоматологическая клиника");
+		assert.strictEqual(resolveClinicDisplayName("   "), "Стоматологическая клиника");
+		assert.strictEqual(resolveClinicDisplayName("", { fallback: "" }), "");
+		assert.strictEqual(
+			resolveClinicDisplayName("", { isDemo: false, demoFallback: "ООО Демо", fallback: "" }),
+			"",
+		);
+	});
+
+	test("uses demoFallback only when isDemo === true and demoFallback is non-empty", () => {
+		assert.strictEqual(
+			resolveClinicDisplayName("", { isDemo: true, demoFallback: "  ООО Демо  ", fallback: "" }),
+			"ООО Демо",
+		);
+		assert.strictEqual(
+			resolveClinicDisplayName("", { isDemo: true, demoFallback: "   ", fallback: "Резерв" }),
+			"Резерв",
 		);
 	});
 });

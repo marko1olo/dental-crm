@@ -15,6 +15,9 @@ import {
 } from "../implant/canonicalCatalog/index";
 
 import {
+	STANDARD_IMPLANT_CATALOG,
+} from "../implantSafetyEngine.js";
+import {
 	VATECH_NERVE_SAFE_THRESHOLD_MM,
 	VATECH_NERVE_WARNING_THRESHOLD_MM,
 	VATECH_NERVE_COLLISION_THRESHOLD_MM,
@@ -380,6 +383,16 @@ describe("Layer 2: Vatech Ez3D CBCT Implant Library & Clinical Safety Engine", (
 			assert.ok(filteredBrand.length >= 4);
 			for (const f of filteredBrand) {
 				assert.equal(f.brandKey, "straumann");
+			}
+		});
+
+		it("neutralizes brandName and lineName across all 11 systems in STANDARD_IMPLANT_CATALOG without mutating fixtures", () => {
+			const forbiddenBrandRe = /straumann|nobel|osstem|dentium|mis implants|astra tech|zimmer|megagen|biohorizons|alpha-bio|ankylos|anyridge|superline|osseospeed|screw-vent|roxolid/i;
+			const coveredBrands = new Set(STANDARD_IMPLANT_CATALOG.map((item) => item.brand));
+			assert.equal(coveredBrands.size, 11);
+			for (const item of STANDARD_IMPLANT_CATALOG) {
+				assert.equal(forbiddenBrandRe.test(item.brandName), false, `Unneutralized brandName: ${item.brandName} (${item.id})`);
+				assert.equal(forbiddenBrandRe.test(item.lineName), false, `Unneutralized lineName: ${item.lineName} (${item.id})`);
 			}
 		});
 	});

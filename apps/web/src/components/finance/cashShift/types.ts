@@ -86,7 +86,7 @@ export interface ClinicFiscalDetails {
 }
 
 export const DEFAULT_CLINIC_FISCAL_DETAILS: ClinicFiscalDetails = {
-	legalName: "ООО «ДЕНТЕ СТОМАТОЛОГИЯ»",
+	legalName: "",
 	inn: "",
 	kpp: "",
 	ogrn: "",

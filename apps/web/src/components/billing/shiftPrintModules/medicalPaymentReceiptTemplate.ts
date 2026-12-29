@@ -2,7 +2,7 @@
  * medicalPaymentReceiptTemplate.ts — Modern Medical Payment Receipt HTML Template.
  * Mandate 8b: <= 120 lines. Zero Soviet bureaucracy (KO-1 / Goskomstat removed).
  */
-import { escapeHtml, formatKopecksToRub, rublesToKopecks } from "@dental/shared";
+import { escapeHtml, formatKopecksToRub, resolveClinicDisplayName, rublesToKopecks } from "@dental/shared";
 import type { PaymentReceiptPrintData, Ko1CashInflowVoucher } from "./types.js";
 
 export function generatePaymentReceiptHtml(receipt: PaymentReceiptPrintData): string {
@@ -32,7 +32,7 @@ export function generatePaymentReceiptHtml(receipt: PaymentReceiptPrintData): st
 	<div class="receipt-card">
 		<div class="header">
 			<div>
-				<div class="clinic-title">${escapeHtml(receipt.clinic.legalName)}</div>
+				<div class="clinic-title">${escapeHtml(resolveClinicDisplayName(receipt.clinic.legalName))}</div>
 				<div style="font-size: 8.5pt; color: #64748b;">ИНН: ${escapeHtml(receipt.clinic.inn)} • ${escapeHtml(receipt.clinic.address)}</div>
 			</div>
 			<div class="doc-badge">ОПЛАЧЕНО</div>
@@ -53,7 +53,7 @@ export function generatePaymentReceiptHtml(receipt: PaymentReceiptPrintData): st
 
 		<div class="footer">
 			<div>Кассир / Администратор: <strong>${escapeHtml(receipt.cashierFullName)}</strong> _________</div>
-			<div>CRM DENTE • Касса и чеки</div>
+			<div>Касса и чеки</div>
 		</div>
 	</div>
 </body>

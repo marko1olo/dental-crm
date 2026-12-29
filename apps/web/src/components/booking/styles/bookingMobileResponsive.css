@@ -44,9 +44,12 @@
 	}
 
 	.dbw-step-card {
-		padding: 14px 12px;
-		margin-bottom: 12px;
-		border-radius: 16px;
+		padding: 4px 2px;
+		margin-bottom: 10px;
+		border-radius: 0;
+		border: 0;
+		background: transparent;
+		box-shadow: none;
 	}
 
 	.dbw-stepper-bar {
@@ -78,10 +81,11 @@
 		border-left: none;
 		border-right: none;
 		border-bottom: none;
+		border-top: 1px solid var(--line, var(--dbw-border));
 		box-sizing: border-box;
 		padding: 10px 14px calc(12px + env(safe-area-inset-bottom)) 14px;
-		backdrop-filter: blur(20px);
-		-webkit-backdrop-filter: blur(20px);
+		backdrop-filter: none;
+		-webkit-backdrop-filter: none;
 	}
 
 	.dbw-floating-cta-btn {
@@ -121,7 +125,7 @@
 	}
 
 	.dbw-streamlined-flow {
-		padding-bottom: 16px;
+		padding-bottom: calc(84px + env(safe-area-inset-bottom, 0px));
 	}
 
 	.dbw-pass-body { padding: 12px; }

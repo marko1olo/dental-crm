@@ -4,7 +4,7 @@
 
 @media (max-width: 640px) {
 	.PublicBookingWidget-root {
-		padding: 12px 12px 24px 12px;
+		padding: 12px 12px calc(24px + env(safe-area-inset-bottom, 0px)) 12px;
 		overflow-x: clip;
 		max-width: 100vw;
 	}
@@ -20,18 +20,14 @@
 	}
 
 	.PublicBookingWidget-root .PublicBookingWidget-glass-nav {
-		border-radius: 16px;
 		margin: 0 auto 12px auto;
 		width: 100%;
 		max-width: 100%;
-		padding: 4px;
+		padding: 0;
 	}
 
 	.PublicBookingWidget-root .PublicBookingWidget-glass-nav button {
 		min-height: 44px;
-		padding: 10px 14px;
 		font-size: 13px;
-		font-weight: 600;
-		border-radius: 9999px;
 	}
 }

@@ -15,8 +15,10 @@ describe("Booking Steps: Streamlined 1-Screen 2-Click UX & Mocks Purge (Mandates
 			createElement(PublicOnlineBookingWidget, { initialStep: 1 }),
 		);
 
-		assert.ok(html.includes("Онлайн-запись в клинику DENTE"));
-		assert.ok(html.includes("Стоматологический центр DENTE"));
+		assert.ok(html.includes("Онлайн-запись в клинику"));
+		assert.ok(html.includes("Стоматологическая клиника"));
+		assert.equal(html.includes("Стоматологический центр DENTE"), false);
+		assert.equal(html.includes("Онлайн-запись в клинику DENTE"), false);
 		assert.ok(html.includes("dbw-streamlined-flow"));
 		assert.ok(html.includes("Выберите дату и время приёма"));
 		assert.ok(html.includes("dbw-calendar-container"));

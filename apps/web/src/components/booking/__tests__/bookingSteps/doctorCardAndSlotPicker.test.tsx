@@ -49,7 +49,8 @@ describe("Booking Steps: Doctor Card & Slot Picker Sub-components", () => {
 		);
 
 		assert.ok(html.includes("Любой свободный специалист"));
-		assert.ok(html.includes("Самая быстрая запись"));
+		assert.ok(html.includes("Ближайшее свободное время у подходящего врача"));
+		assert.equal(html.includes("Быстрее всего"), false);
 	});
 
 	it("renders BookingSlotPicker with filter chips, calendar days and time slots", () => {

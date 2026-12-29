@@ -195,7 +195,7 @@ export const DEFAULT_CLINIC_BRANDING: ClinicBrandingConfig = {
 	clinicAddress: "",
 	clinicPhone: "",
 	clinicLicenseNumber: null,
-	slogan: "Бережная стоматология с заботой о вашей улыбке",
+	slogan: "",
 	logoUrl: null,
 	stampUrl: null,
 	brandAccentColor: "deep_teal",

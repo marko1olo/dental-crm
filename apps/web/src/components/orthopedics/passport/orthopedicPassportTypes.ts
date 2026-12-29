@@ -1,4 +1,4 @@
-import type { ProstheticWarrantyPassport } from "@dental/shared";
+import { resolveClinicDisplayName, type ProstheticWarrantyPassport } from "@dental/shared";
 
 export type { ProstheticWarrantyPassport };
 
@@ -49,7 +49,7 @@ export function normalizeToOrthopedicPassportData(
 			passportNumber: p.certificateNumber ? `ГП-${p.certificateNumber}` : `ГП-${p.orderNumber}`,
 			patientName: p.patientFullName,
 			doctorName: p.doctorFullName,
-			clinicName: p.clinicName || "Стоматологическая клиника «DENTE»",
+			clinicName: resolveClinicDisplayName(p.clinicName),
 			technicianName: p.technicianLabName,
 			labName: p.technicianLabName,
 			toothFdi: p.toothFdi,

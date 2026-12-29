@@ -1,4 +1,5 @@
 import React from "react";
+import { formatInClinicTz, resolveClinicTimeZone } from "@dental/shared/time/clinicTime";
 import type { LabelPresetType } from "./printerTypes.js";
 
 interface Props {
@@ -13,6 +14,7 @@ interface Props {
 	tubeVolume: string;
 	clinicRoom: string;
 	now: Date;
+	clinicTimezone?: string | null | undefined;
 }
 
 export const PrinterLabelPreviewBox: React.FC<Props> = ({
@@ -27,8 +29,12 @@ export const PrinterLabelPreviewBox: React.FC<Props> = ({
 	tubeVolume,
 	clinicRoom,
 	now,
+	clinicTimezone,
 }) => {
 	const isSanpin = activePreset === "kraft_sanpin";
+	const tz = resolveClinicTimeZone(clinicTimezone);
+	const formattedNow = formatInClinicTz(now, tz, "DD.MM.YYYY HH:mm");
+	const formattedExpiry = formatInClinicTz(expirationDate, tz, "DD.MM.YYYY");
 
 	return (
 		<div
@@ -47,19 +53,21 @@ export const PrinterLabelPreviewBox: React.FC<Props> = ({
 			}}
 		>
 			<div style={{ textAlign: "center", fontWeight: "bold", borderBottom: "1px solid var(--line-strong)", paddingBottom: "2px", marginBottom: "4px" }}>
-				{isSanpin ? "СТЕРИЛЬНО (СанПиН 3.3686-21)" : "БИОМАТЕРИАЛ PRP"}
+				{isSanpin ? "СТЕРИЛЬНО" : "ПРОБИРКА ПЛАЗМОЛИФТИНГА"}
 			</div>
 
 			{isSanpin ? (
 				<>
-					<div>Стерилизатор: {autoclaveName}</div>
+					<div>Оборудование: {autoclaveName}</div>
 					<div>Режим: {sterilizationMode}</div>
-					<div>Цикл/Партия: №{cycleNumber}</div>
-					<div>Дата: {now.toLocaleDateString("ru-RU")} {now.toLocaleTimeString("ru-RU", { hour: "2-digit", minute: "2-digit" })}</div>
-					<div>Годен до: <strong>{expirationDate.toLocaleDateString("ru-RU")}</strong> ({validityDays} сут.)</div>
-					<div>Медсестра: {responsibleStaff}</div>
+					<div>Цикл: №{cycleNumber}</div>
+					<div>Дата: {formattedNow}</div>
+					<div>Годен до: <strong>{formattedExpiry}</strong> ({validityDays} сут.)</div>
+					{responsibleStaff.trim() ? (
+						<div>Ответственный: {responsibleStaff.trim()}</div>
+					) : null}
 					<div style={{ textAlign: "center", marginTop: "6px", fontWeight: "bold", letterSpacing: "1px" }}>
-						*SANPIN-BATCH-{cycleNumber}*
+						*ПАРТИЯ-{cycleNumber}*
 					</div>
 				</>
 			) : (
@@ -67,9 +75,9 @@ export const PrinterLabelPreviewBox: React.FC<Props> = ({
 					<div>Пациент: <strong>{patientName}</strong></div>
 					<div>Материал: {tubeVolume}</div>
 					<div>Кабинет: {clinicRoom}</div>
-					<div>Забор: {now.toLocaleDateString("ru-RU")} {now.toLocaleTimeString("ru-RU", { hour: "2-digit", minute: "2-digit" })}</div>
+					<div>Забор: {formattedNow}</div>
 					<div style={{ textAlign: "center", marginTop: "6px", fontWeight: "bold", letterSpacing: "1px" }}>
-						*PRP-TUBE-00142*
+						*TUBE-{cycleNumber}*
 					</div>
 				</>
 			)}

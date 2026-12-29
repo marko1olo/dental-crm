@@ -37,7 +37,7 @@ export const PrinterSanpinForm: React.FC<Props> = ({
 		>
 			<div className="hw-field-group">
 				<DenteInput
-					label="Стерилизатор / Автоклав"
+					label="Автоклав"
 					type="text"
 					value={autoclaveName}
 					onChange={(e) => onAutoclaveNameChange(e.target.value)}
@@ -55,7 +55,7 @@ export const PrinterSanpinForm: React.FC<Props> = ({
 
 			<div className="hw-field-group">
 				<DenteInput
-					label="Номер цикла / партии"
+					label="Номер цикла"
 					type="text"
 					value={cycleNumber}
 					onChange={(e) => onCycleNumberChange(e.target.value)}
@@ -64,7 +64,7 @@ export const PrinterSanpinForm: React.FC<Props> = ({
 
 			<div className="hw-field-group">
 				<DenteSelect
-					label="Тип упаковки (Срок стерильности)"
+					label="Тип упаковки"
 					value={packageType}
 					onChange={(val) => {
 						if (
@@ -78,15 +78,15 @@ export const PrinterSanpinForm: React.FC<Props> = ({
 					options={[
 						{
 							value: "combined_heat_seal",
-							label: "Комбинированный пакет (термосварка) — 60 суток",
+							label: "Комбинированный пакет · 60 сут.",
 						},
 						{
 							value: "paper_double",
-							label: "Двойной крафт-пакет со скрепками — 50 суток",
+							label: "Двойной крафт-пакет · 50 сут.",
 						},
 						{
 							value: "paper_single",
-							label: "Одинарный бумажный крафт-пакет — 20 суток",
+							label: "Одинарный крафт-пакет · 20 сут.",
 						},
 					]}
 				/>
@@ -96,7 +96,7 @@ export const PrinterSanpinForm: React.FC<Props> = ({
 				<DenteInput
 					label="Ответственный сотрудник"
 					type="text"
-					placeholder="Например: фамилия и инициалы медсестры"
+					placeholder="ФИО сотрудника"
 					value={responsibleStaff}
 					onChange={(e) => onResponsibleStaffChange(e.target.value)}
 				/>

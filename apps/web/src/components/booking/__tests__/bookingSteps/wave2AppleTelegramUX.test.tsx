@@ -54,7 +54,8 @@ describe("Booking Steps: Apple & Telegram Mini-App UX (Mandates 8c, 8e, 8n)", ()
 		};
 		const html = renderToStaticMarkup(createElement(PublicOnlineBookingWidget, { customDoctors: [soloDoc] }));
 		assert.ok(html.includes("dbw-solo-doctor-banner"));
-		assert.ok(html.includes("Ваш доктор:"));
+		assert.ok(html.includes("Ваш доктор"));
+		assert.equal(html.includes("Ваш доктор:"), false);
 		assert.ok(html.includes("Смирнова Е. В."));
 		assert.ok(html.includes("Опыт 12 лет"));
 		assert.ok(html.includes("4.9"));

@@ -17,11 +17,20 @@ const STEP_ITEMS: ReadonlyArray<{
 
 export const BookingHeaderStep: React.FC<BookingHeaderStepProps> = ({
 	clinicName,
-	title = "Онлайн-запись в клинику DENTE",
-	subtitle = "Выберите врача и удобное время визита",
+	title = "Онлайн-запись в клинику",
+	subtitle,
 	isTelegramContext,
 	activeStep = 1,
+	hasDoctors = true,
 }) => {
+	const resolvedSubtitle =
+		subtitle ??
+		(hasDoctors
+			? "Выберите врача и удобное время визита"
+			: "Выберите услугу и удобное время визита");
+	const stepItems = STEP_ITEMS.map((item) =>
+		item.step === 1 && !hasDoctors ? { ...item, label: "Услуга" } : item,
+	);
 	const scrollToStep = (id: string) => {
 		if (typeof document !== "undefined") {
 			scrollIntoLocalOrWindow(document.getElementById(id), { block: "nearest" });
@@ -34,14 +43,14 @@ export const BookingHeaderStep: React.FC<BookingHeaderStepProps> = ({
 			<BookingHeader
 				clinicName={clinicName}
 				title={title}
-				subtitle={subtitle}
+				subtitle={resolvedSubtitle}
 				isTelegramContext={isTelegramContext}
 			/>
 
 			{/* 3-Step Booking Progress Indicator */}
 			<nav className="dbw-stepper-bar" aria-label="Этапы онлайн-записи">
 				<div className="dbw-stepper-track">
-					{STEP_ITEMS.map((item, idx) => {
+					{stepItems.map((item, idx) => {
 						const stateClass =
 							item.step < activeStep
 								? "done"

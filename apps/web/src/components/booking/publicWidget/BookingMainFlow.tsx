@@ -16,7 +16,7 @@ export const BookingMainFlow: React.FC<BookingMainFlowProps> = ({ state }) => {
 	return (
 		<div className="dbw-streamlined-flow">
 			<BookingSpecialistStep
-				selectedCategoryId={state.selectedCategoryId}
+				selectedCategoryId={state.selectedCategory.id}
 				onSelectCategory={(cat) => state.setSelectedCategoryId(cat.id)}
 				allowedCategories={state.allowedCategories}
 				isSoloDoctor={state.isSoloDoctor}
@@ -37,7 +37,9 @@ export const BookingMainFlow: React.FC<BookingMainFlowProps> = ({ state }) => {
 				onSelectDate={(date) => {
 					state.setSelectedDate(date);
 					state.setSelectedSlot(null);
+					state.setHasUserSelectedSlot(false);
 					state.setSlotError(null);
+					state.handleStepChange(3);
 				}}
 				calendarMonth={state.calendarMonth}
 				onPrevMonth={state.handlePrevMonth}
@@ -48,7 +50,9 @@ export const BookingMainFlow: React.FC<BookingMainFlowProps> = ({ state }) => {
 				selectedSlot={state.selectedSlot}
 				onSelectSlot={(slot) => {
 					state.setSelectedSlot(slot);
+					state.setHasUserSelectedSlot(true);
 					state.setSlotError(null);
+					state.handleStepChange(4);
 				}}
 				slotsLoading={state.slotsLoading}
 				slotError={state.slotError}
@@ -121,6 +125,8 @@ export const BookingMainFlow: React.FC<BookingMainFlowProps> = ({ state }) => {
 				isSubmitting={state.isSubmitting}
 				onSubmit={state.handleFinalSubmit}
 				clinicTimezone={state.clinicTimezone}
+				slotConfirmed={state.hasUserSelectedSlot}
+				onAdvanceToSlots={() => state.handleStepChange(3)}
 			/>
 		</div>
 	);

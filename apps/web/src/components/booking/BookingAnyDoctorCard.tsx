@@ -38,15 +38,7 @@ export const BookingAnyDoctorCard: React.FC<BookingAnyDoctorCardProps> = ({
 							)}
 						</div>
 						<div className="dbw-doctor-specialties min-w-0 break-words text-sm font-medium text-slate-600 dark:text-slate-300">
-							Самая быстрая запись на ближайшее удобное время
-						</div>
-						<div className="dbw-doctor-badges flex-wrap">
-							<span className="dbw-badge-rating text-xs font-bold">
-								Быстрее всего
-							</span>
-							<span className="text-xs font-semibold text-[var(--primary-text)]">
-								Подберём ближайшего свободного врача
-							</span>
+							Ближайшее свободное время у подходящего врача
 						</div>
 					</div>
 				</div>

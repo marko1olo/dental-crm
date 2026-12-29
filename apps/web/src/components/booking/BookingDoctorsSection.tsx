@@ -167,7 +167,7 @@ export const BookingDoctorsSection: React.FC<BookingDoctorsSectionProps> = ({
 					<div className="min-w-0 flex-1">
 						<div className="flex items-center gap-2 flex-wrap">
 							<span className="text-xs font-semibold text-[var(--ink-muted)]">
-								Ваш доктор:
+								Ваш доктор
 							</span>
 							<span className="font-bold text-sm text-[var(--ink)] truncate">
 								{selectedDoctor.fullName}
@@ -194,7 +194,7 @@ export const BookingDoctorsSection: React.FC<BookingDoctorsSectionProps> = ({
 		return (
 			<div className="mb-4">
 				<div className="text-xs font-semibold normal-case text-[var(--ink-muted)] mb-2">
-					Лечащий врач:
+					Лечащий врач
 				</div>
 				<div className="dbw-doctors-list">
 					<BookingAnyDoctorCard

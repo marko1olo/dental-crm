@@ -98,17 +98,36 @@ const RAW_STANDARD_IMPLANT_CATALOG: readonly VirtualImplantSpec[] = [
 	...MAPPED_CANONICAL_CATALOG,
 ];
 
-const NEUTRAL_SYSTEM_LABEL_MAP = new Map(NEUTRAL_IMPLANT_SYSTEM_LABELS.map((b) => [b.key, b.label]));
+const NEUTRAL_SYSTEM_LABEL_MAP = new Map<string, string>([
+	...NEUTRAL_IMPLANT_SYSTEM_LABELS.map((b) => [b.key, b.label] as const),
+	["astra_tech", "Конус EV"],
+	["zimmer", "Шестигранник Z"],
+	["megagen", "Широкая резьба"],
+	["biohorizons", "Микрокольца"],
+	["alphabio", "Спиральный S"],
+	["ankylos", "Конус 5.7°"],
+]);
 
 const NEUTRAL_LINE_NAME_MAP: Readonly<Record<string, string>> = {
 	BLX: "Конус",
 	BLT: "Конический",
+	"Bone Level Tapered (BLT)": "Конический BLT",
+	"Tissue Level Standard Plus": "Мягкотканный уровень",
+	"BLX Roxolid": "Конус повышенной прочности",
 	NobelActive: "Активный",
+	"NobelReplace Tapered": "Конический трехгранный",
 	"TS III SA": "Стандарт SA",
+	"TS III SA Mini": "Узкий SA",
 	SuperLine: "Конический D4",
 	SEVEN: "Компрессионный M5",
 	C1: "Конус 12°",
 	V3: "Треугольный",
+	"OsseoSpeed EV": "Коническое соединение EV",
+	"Tapered Screw-Vent (TSV)": "Винтовой конический",
+	"AnyRidge Knife Thread": "Ножевидная резьба",
+	"Tapered Internal": "Внутренний шестигранник",
+	"SPI Spiral": "Спиральная резьба",
+	"Ankylos C/X": "Субкрестальный конус 5.7°",
 };
 
 const CORE_FIXTURE_PRICE_DELTAS: Readonly<Record<string, number>> = {
@@ -118,14 +137,19 @@ const CORE_FIXTURE_PRICE_DELTAS: Readonly<Record<string, number>> = {
 
 export const STANDARD_IMPLANT_CATALOG: readonly VirtualImplantSpec[] = RAW_STANDARD_IMPLANT_CATALOG.map((item) => {
 	const neutralBrandName = NEUTRAL_SYSTEM_LABEL_MAP.get(item.brand);
-	const isCoreBrand = neutralBrandName !== undefined && Object.hasOwn(FALLBACK_IMPLANT_FIXTURE_PRICES_KOPECKS, item.brand);
-	if (!isCoreBrand) return item;
-	const basePriceKopecks = FALLBACK_IMPLANT_FIXTURE_PRICES_KOPECKS[item.brand];
+	const neutralLineName = NEUTRAL_LINE_NAME_MAP[item.lineName] ?? item.lineName;
+	const hasCorePrice = Object.hasOwn(FALLBACK_IMPLANT_FIXTURE_PRICES_KOPECKS, item.brand);
+	if (neutralBrandName === undefined && neutralLineName === item.lineName && !hasCorePrice) {
+		return item;
+	}
+	const priceKopecks = hasCorePrice
+		? FALLBACK_IMPLANT_FIXTURE_PRICES_KOPECKS[item.brand] + (CORE_FIXTURE_PRICE_DELTAS[item.id] ?? 0)
+		: item.priceKopecks;
 	return {
 		...item,
-		brandName: neutralBrandName,
-		lineName: NEUTRAL_LINE_NAME_MAP[item.lineName] ?? item.lineName,
-		priceKopecks: basePriceKopecks + (CORE_FIXTURE_PRICE_DELTAS[item.id] ?? 0),
+		brandName: neutralBrandName ?? item.brandName,
+		lineName: neutralLineName,
+		priceKopecks,
 	};
 });
 

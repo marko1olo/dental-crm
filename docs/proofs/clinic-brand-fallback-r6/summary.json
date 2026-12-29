@@ -1,0 +1,364 @@
+{
+  "capturedAt": "2026-12-29T06:01:23.713Z",
+  "round": "r6",
+  "scope": "booking ONLY (Hardware Labels 9.7/10 & Copy 9.6/10 already ACCEPTED in R5)",
+  "organizationId": "01a00000-0000-0000-0000-000000000000",
+  "shots": [
+    {
+      "fileName": "booking_1440x900_light.png",
+      "screen": "booking",
+      "viewport": "1440x900",
+      "theme": "light",
+      "bytes": 442419,
+      "sizeOk": true,
+      "md5": "e65a8e015dbe1dff20e4bb0d0813178f",
+      "consoleErrors": [],
+      "pageErrors": [],
+      "http4xx5xx": [],
+      "xOverflow": 0,
+      "ellipsisCount": 0,
+      "pCTA": 1,
+      "primaryCtas": [
+        {
+          "text": "ДалееК дате и времени",
+          "rect": {
+            "x": 1045,
+            "y": 844,
+            "w": 186,
+            "h": 44
+          },
+          "selector": "button[data-testid=\"floating-primary-cta\"].dente-ui-btn.box-border.appearance-none",
+          "inTableRow": false,
+          "inModal": false
+        }
+      ],
+      "clippedTextsCount": 0,
+      "mobileBorderMatryoshkaCount": 0,
+      "undersizedTargetsCount": 0,
+      "lowContrastControlsCount": 0,
+      "probeError": null,
+      "url": "http://127.0.0.1:5173/#/portal/booking/01a00000-0000-0000-0000-000000000000",
+      "mounted": true,
+      "clinic": "Стоматология ДЕНТЕ Премиум",
+      "showcaseTitle": "Стоматология ДЕНТЕ Премиум",
+      "doctorCardsCount": 5,
+      "stepper": [
+        {
+          "label": "Услуга и врач",
+          "state": "active",
+          "hasCheckSvg": false
+        },
+        {
+          "label": "Дата и время",
+          "state": "upcoming",
+          "hasCheckSvg": false
+        },
+        {
+          "label": "Контакты",
+          "state": "upcoming",
+          "hasCheckSvg": false
+        }
+      ],
+      "categories": [
+        {
+          "title": "Острая боль",
+          "ariaPressed": "false",
+          "hasSelectedClass": false,
+          "borderColor": "rgb(226, 234, 231)",
+          "bgColor": "rgb(255, 255, 255)"
+        },
+        {
+          "title": "Консультация и осмотр",
+          "ariaPressed": "true",
+          "hasSelectedClass": true,
+          "borderColor": "rgb(15, 118, 110)",
+          "bgColor": "rgb(240, 253, 250)"
+        }
+      ],
+      "selectedCategoryCount": 1,
+      "selectedCategoryTitle": "Консультация и осмотр",
+      "summaryService": "Консультация и осмотр",
+      "summaryMeta": "Бесплатно 30 мин",
+      "summaryMetaHasMiddot": false,
+      "summaryMetaLines": 1,
+      "summaryWidth": 440,
+      "ctaText": "К дате и времени",
+      "ctaWidth": 186,
+      "ctaHeight": 44,
+      "stickyBg": "rgb(255, 255, 255)",
+      "stickyBackdrop": "none",
+      "stepCardBorder": "0px"
+    },
+    {
+      "fileName": "booking_1440x900_dark.png",
+      "screen": "booking",
+      "viewport": "1440x900",
+      "theme": "dark",
+      "bytes": 435788,
+      "sizeOk": true,
+      "md5": "db56ad6185c0dbabb3b7497aa2e5612f",
+      "consoleErrors": [],
+      "pageErrors": [],
+      "http4xx5xx": [],
+      "xOverflow": 0,
+      "ellipsisCount": 0,
+      "pCTA": 1,
+      "primaryCtas": [
+        {
+          "text": "ДалееК дате и времени",
+          "rect": {
+            "x": 1045,
+            "y": 844,
+            "w": 186,
+            "h": 44
+          },
+          "selector": "button[data-testid=\"floating-primary-cta\"].dente-ui-btn.box-border.appearance-none",
+          "inTableRow": false,
+          "inModal": false
+        }
+      ],
+      "clippedTextsCount": 0,
+      "mobileBorderMatryoshkaCount": 0,
+      "undersizedTargetsCount": 0,
+      "lowContrastControlsCount": 0,
+      "probeError": null,
+      "url": "http://127.0.0.1:5173/#/portal/booking/01a00000-0000-0000-0000-000000000000",
+      "mounted": true,
+      "clinic": "Стоматология ДЕНТЕ Премиум",
+      "showcaseTitle": "Стоматология ДЕНТЕ Премиум",
+      "doctorCardsCount": 5,
+      "stepper": [
+        {
+          "label": "Услуга и врач",
+          "state": "active",
+          "hasCheckSvg": false
+        },
+        {
+          "label": "Дата и время",
+          "state": "upcoming",
+          "hasCheckSvg": false
+        },
+        {
+          "label": "Контакты",
+          "state": "upcoming",
+          "hasCheckSvg": false
+        }
+      ],
+      "categories": [
+        {
+          "title": "Острая боль",
+          "ariaPressed": "false",
+          "hasSelectedClass": false,
+          "borderColor": "rgba(150, 180, 172, 0.14)",
+          "bgColor": "rgb(17, 25, 24)"
+        },
+        {
+          "title": "Консультация и осмотр",
+          "ariaPressed": "true",
+          "hasSelectedClass": true,
+          "borderColor": "rgb(15, 118, 110)",
+          "bgColor": "rgba(45, 212, 191, 0.15)"
+        }
+      ],
+      "selectedCategoryCount": 1,
+      "selectedCategoryTitle": "Консультация и осмотр",
+      "summaryService": "Консультация и осмотр",
+      "summaryMeta": "Бесплатно 30 мин",
+      "summaryMetaHasMiddot": false,
+      "summaryMetaLines": 1,
+      "summaryWidth": 440,
+      "ctaText": "К дате и времени",
+      "ctaWidth": 186,
+      "ctaHeight": 44,
+      "stickyBg": "rgb(17, 25, 24)",
+      "stickyBackdrop": "none",
+      "stepCardBorder": "0px"
+    },
+    {
+      "fileName": "booking_390x844_light.png",
+      "screen": "booking",
+      "viewport": "390x844",
+      "theme": "light",
+      "bytes": 84896,
+      "sizeOk": true,
+      "md5": "6274997781599786f30a67cf2ad9d6da",
+      "consoleErrors": [],
+      "pageErrors": [],
+      "http4xx5xx": [],
+      "xOverflow": 0,
+      "ellipsisCount": 0,
+      "pCTA": 1,
+      "primaryCtas": [
+        {
+          "text": "ДалееК дате и времени",
+          "rect": {
+            "x": 249,
+            "y": 780,
+            "w": 114,
+            "h": 52
+          },
+          "selector": "button[data-testid=\"floating-primary-cta\"].dente-ui-btn.box-border.appearance-none",
+          "inTableRow": false,
+          "inModal": false
+        }
+      ],
+      "clippedTextsCount": 0,
+      "mobileBorderMatryoshkaCount": 0,
+      "undersizedTargetsCount": 0,
+      "lowContrastControlsCount": 0,
+      "probeError": null,
+      "url": "http://127.0.0.1:5173/#/portal/booking/01a00000-0000-0000-0000-000000000000",
+      "mounted": true,
+      "clinic": "Стоматология ДЕНТЕ Премиум",
+      "showcaseTitle": "Стоматология ДЕНТЕ Премиум",
+      "doctorCardsCount": 5,
+      "stepper": [
+        {
+          "label": "Услуга и врач",
+          "state": "active",
+          "hasCheckSvg": false
+        },
+        {
+          "label": "Дата и время",
+          "state": "upcoming",
+          "hasCheckSvg": false
+        },
+        {
+          "label": "Контакты",
+          "state": "upcoming",
+          "hasCheckSvg": false
+        }
+      ],
+      "categories": [
+        {
+          "title": "Острая боль",
+          "ariaPressed": "false",
+          "hasSelectedClass": false,
+          "borderColor": "rgb(226, 234, 231)",
+          "bgColor": "rgb(255, 255, 255)"
+        },
+        {
+          "title": "Консультация и осмотр",
+          "ariaPressed": "true",
+          "hasSelectedClass": true,
+          "borderColor": "rgb(15, 118, 110)",
+          "bgColor": "rgb(240, 253, 250)"
+        }
+      ],
+      "selectedCategoryCount": 1,
+      "selectedCategoryTitle": "Консультация и осмотр",
+      "summaryService": "Консультация и осмотр",
+      "summaryMeta": "Бесплатно 30 мин",
+      "summaryMetaHasMiddot": false,
+      "summaryMetaLines": 1,
+      "summaryWidth": 210,
+      "ctaText": "Далее",
+      "ctaWidth": 114,
+      "ctaHeight": 52,
+      "stickyBg": "rgb(255, 255, 255)",
+      "stickyBackdrop": "none",
+      "stepCardBorder": "0px"
+    },
+    {
+      "fileName": "booking_390x844_dark.png",
+      "screen": "booking",
+      "viewport": "390x844",
+      "theme": "dark",
+      "bytes": 87218,
+      "sizeOk": true,
+      "md5": "1ad1f61fc864b345f10e2b8e234d5157",
+      "consoleErrors": [],
+      "pageErrors": [],
+      "http4xx5xx": [],
+      "xOverflow": 0,
+      "ellipsisCount": 0,
+      "pCTA": 1,
+      "primaryCtas": [
+        {
+          "text": "ДалееК дате и времени",
+          "rect": {
+            "x": 249,
+            "y": 780,
+            "w": 114,
+            "h": 52
+          },
+          "selector": "button[data-testid=\"floating-primary-cta\"].dente-ui-btn.box-border.appearance-none",
+          "inTableRow": false,
+          "inModal": false
+        }
+      ],
+      "clippedTextsCount": 0,
+      "mobileBorderMatryoshkaCount": 0,
+      "undersizedTargetsCount": 0,
+      "lowContrastControlsCount": 0,
+      "probeError": null,
+      "url": "http://127.0.0.1:5173/#/portal/booking/01a00000-0000-0000-0000-000000000000",
+      "mounted": true,
+      "clinic": "Стоматология ДЕНТЕ Премиум",
+      "showcaseTitle": "Стоматология ДЕНТЕ Премиум",
+      "doctorCardsCount": 5,
+      "stepper": [
+        {
+          "label": "Услуга и врач",
+          "state": "active",
+          "hasCheckSvg": false
+        },
+        {
+          "label": "Дата и время",
+          "state": "upcoming",
+          "hasCheckSvg": false
+        },
+        {
+          "label": "Контакты",
+          "state": "upcoming",
+          "hasCheckSvg": false
+        }
+      ],
+      "categories": [
+        {
+          "title": "Острая боль",
+          "ariaPressed": "false",
+          "hasSelectedClass": false,
+          "borderColor": "rgba(150, 180, 172, 0.14)",
+          "bgColor": "rgb(17, 25, 24)"
+        },
+        {
+          "title": "Консультация и осмотр",
+          "ariaPressed": "true",
+          "hasSelectedClass": true,
+          "borderColor": "rgb(15, 118, 110)",
+          "bgColor": "rgba(45, 212, 191, 0.15)"
+        }
+      ],
+      "selectedCategoryCount": 1,
+      "selectedCategoryTitle": "Консультация и осмотр",
+      "summaryService": "Консультация и осмотр",
+      "summaryMeta": "Бесплатно 30 мин",
+      "summaryMetaHasMiddot": false,
+      "summaryMetaLines": 1,
+      "summaryWidth": 210,
+      "ctaText": "Далее",
+      "ctaWidth": 114,
+      "ctaHeight": 52,
+      "stickyBg": "rgb(17, 25, 24)",
+      "stickyBackdrop": "none",
+      "stepCardBorder": "0px"
+    }
+  ],
+  "themeMd5Pairs": [
+    {
+      "screen": "booking",
+      "viewport": "1440x900",
+      "lightMd5": "e65a8e015dbe1dff20e4bb0d0813178f",
+      "darkMd5": "db56ad6185c0dbabb3b7497aa2e5612f",
+      "distinct": true
+    },
+    {
+      "screen": "booking",
+      "viewport": "390x844",
+      "lightMd5": "6274997781599786f30a67cf2ad9d6da",
+      "darkMd5": "1ad1f61fc864b345f10e2b8e234d5157",
+      "distinct": true
+    }
+  ]
+}
