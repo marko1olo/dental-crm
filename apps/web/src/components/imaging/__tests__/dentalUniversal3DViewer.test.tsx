@@ -18,6 +18,7 @@ import { describe, it as test } from "vitest";
 import React from "react";
 import { renderToString } from "react-dom/server";
 import * as THREE from "three";
+import * as fflate from "fflate";
 import {
 	DentalUniversal3DViewer,
 	CAD_Z_UP_TO_THREE_Y_UP_MATRIX,
@@ -26,6 +27,7 @@ import {
 	OCCLUSION_THRESHOLDS_MM,
 	generateOcclusionHeatmapColors,
 	generateUndercutHighlightColors,
+	extractDentalScansFromZip,
 } from "../DentalUniversal3DViewer.js";
 import { transformPoint4x4 } from "@dental/shared";
 
@@ -171,5 +173,95 @@ describe("DentalUniversal3DViewer — WebGL 3D & Clinical Engine Specs", () => {
 		assert.ok(html.includes("data-testid=\"btn-toggle-bite\""));
 		assert.ok(html.includes("data-testid=\"btn-toggle-caliper\""));
 		assert.ok(html.includes("data-testid=\"btn-reset-camera\""));
+	});
+
+	test("9. extractDentalScansFromZip extracts valid scans and blocks ZIP-bombs, oversize, traversal, and excess files", () => {
+		const validZip = fflate.zipSync({
+			"scans/upper_arch.stl": new Uint8Array([1, 2, 3, 4]),
+			"scans/lower_jaw.ply": new Uint8Array([5, 6, 7, 8]),
+			"scans/bite_reg.obj": new Uint8Array([9, 10]),
+			"scans/readme.txt": new Uint8Array([65, 66, 67]),
+		});
+		const validBuf = validZip.buffer.slice(validZip.byteOffset, validZip.byteOffset + validZip.byteLength);
+		const extracted = extractDentalScansFromZip(validBuf);
+		assert.equal(extracted.length, 3);
+		assert.deepEqual(
+			extracted.map((e) => ({ name: e.name, layer: e.layer, format: e.format })),
+			[
+				{ name: "upper_arch.stl", layer: "upper", format: "stl" },
+				{ name: "lower_jaw.ply", layer: "lower", format: "ply" },
+				{ name: "bite_reg.obj", layer: "bite", format: "obj" },
+			],
+		);
+
+		// 1) Compressed archive size limit
+		assert.throws(
+			() => extractDentalScansFromZip(validBuf, { maxCompressedBytes: 10 }),
+			/слишком велик/,
+		);
+
+		// 2) Single entry uncompressed limit
+		const bigStl = new Uint8Array(64 * 1024);
+		bigStl.fill(42);
+		const bigZip = fflate.zipSync({ "upper.stl": bigStl }, { level: 0 });
+		const bigBuf = bigZip.buffer.slice(bigZip.byteOffset, bigZip.byteOffset + bigZip.byteLength);
+		assert.throws(
+			() => extractDentalScansFromZip(bigBuf, { maxEntryUncompressedBytes: 32 * 1024 }),
+			/слишком велик|превышает лимит/,
+		);
+
+		// 3) Total uncompressed size limit across multiple entries
+		const twoStlsZip = fflate.zipSync(
+			{ "upper.stl": bigStl, "lower.stl": bigStl },
+			{ level: 0 },
+		);
+		const twoBuf = twoStlsZip.buffer.slice(
+			twoStlsZip.byteOffset,
+			twoStlsZip.byteOffset + twoStlsZip.byteLength,
+		);
+		assert.throws(
+			() => extractDentalScansFromZip(twoBuf, { maxTotalUncompressedBytes: 100 * 1024 }),
+			/превышает допустимый лимит/,
+		);
+
+		// 4) ZIP-bomb high compression ratio (>200x on >1 MiB zeros)
+		const bombPayload = new Uint8Array(2 * 1024 * 1024);
+		const bombZip = fflate.zipSync({ "bomb_upper.stl": bombPayload }, { level: 9 });
+		assert.ok(bombZip.byteLength < 10 * 1024, "Test fixture must compress >200x");
+		const bombBuf = bombZip.buffer.slice(bombZip.byteOffset, bombZip.byteOffset + bombZip.byteLength);
+		assert.throws(
+			() => extractDentalScansFromZip(bombBuf),
+			/степень сжатия|лимит/,
+		);
+
+		// 5) Path traversal (Zip-Slip) rejected before unzipSync
+		const traversalZip = fflate.zipSync({ "../evil/upper.stl": new Uint8Array([1, 2, 3]) });
+		const travBuf = traversalZip.buffer.slice(
+			traversalZip.byteOffset,
+			traversalZip.byteOffset + traversalZip.byteLength,
+		);
+		assert.throws(
+			() => extractDentalScansFromZip(travBuf),
+			/небезопасные пути/,
+		);
+
+		// 6) Too many files rejected before unzipSync
+		const manyEntries: Record<string, Uint8Array> = {};
+		for (let i = 0; i < 6; i++) {
+			manyEntries[`scan_${i}.stl`] = new Uint8Array([i]);
+		}
+		const manyZip = fflate.zipSync(manyEntries);
+		const manyBuf = manyZip.buffer.slice(manyZip.byteOffset, manyZip.byteOffset + manyZip.byteLength);
+		assert.throws(
+			() => extractDentalScansFromZip(manyBuf, { maxFiles: 4 }),
+			/слишком много файлов/,
+		);
+
+		// 7) Corrupt / non-ZIP input gives clear Russian error
+		const garbage = new Uint8Array(32).fill(0xaa).buffer;
+		assert.throws(
+			() => extractDentalScansFromZip(garbage),
+			/ZIP-архива|повреждён/,
+		);
 	});
 });

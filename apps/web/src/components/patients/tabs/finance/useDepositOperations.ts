@@ -1,5 +1,12 @@
 import { useCallback, useEffect, useState } from "react";
-import { generateUuidV7, kopecksToRubles, rublesToKopecks } from "@dental/shared";
+import {
+	formatInClinicTz,
+	formatKopecksHumanRu,
+	generateUuidV7,
+	kopecksToRubles,
+	resolveClinicTimeZone,
+	rublesToKopecks,
+} from "@dental/shared";
 import { showToast } from "../../../GlobalToast";
 import { HttpResponseError, isPlainRecord, unwrapApiEnvelope } from "../../../../lib/apiResponseHandler";
 import {
@@ -11,10 +18,28 @@ import {
 	topupFamilyWalletApi,
 } from "../../../../services/patientsApi";
 import { clientLogger } from "../../../../services/logging/clientLogger";
+import { useAppStore } from "../../../../store/appStore";
 import { useOfflineStore } from "../../../../store/offlineStore";
 import { parseStrictRublesToKopecks } from "../../../../utils/strictNumberParsing";
 import type { DepositOperationRecord, OperationMode, PaymentMethod, TargetWallet } from "./types";
 import type { PatientGeneralInfo } from "../PatientGeneralInfoTab";
+
+function formatDepositTimestamp(
+	rawDate: Date | string | number,
+	clinicTimezone?: string | null,
+): { readonly date: string; readonly time: string } {
+	const resolvedTz = resolveClinicTimeZone(clinicTimezone);
+	const parsed = rawDate instanceof Date ? rawDate : new Date(rawDate);
+	const safeDate = Number.isNaN(parsed.getTime()) ? new Date() : parsed;
+	return {
+		date: formatInClinicTz(safeDate, resolvedTz, "DD.MM.YYYY"),
+		time: formatInClinicTz(safeDate, resolvedTz, "HH:mm"),
+	};
+}
+
+function formatDepositAmountRub(amountRub: number): string {
+	return formatKopecksHumanRu(rublesToKopecks(amountRub));
+}
 
 function toPaymentMethod(value: unknown): PaymentMethod {
 	switch (value) {
@@ -53,6 +78,7 @@ function mapMethodToLabel(method: string): string {
 
 export async function fetchDepositOperationsHistory(
 	patient: PatientGeneralInfo | null | undefined,
+	clinicTimezone?: string | null,
 ): Promise<{ records: DepositOperationRecord[]; error: string | null }> {
 	if (!patient?.id) {
 		return { records: [], error: null };
@@ -83,7 +109,6 @@ export async function fetchDepositOperationsHistory(
 			if (!isPlainRecord(item) || typeof item.id !== "string" || seenIds.has(item.id)) continue;
 			seenIds.add(item.id);
 			const rawDate = typeof item.date === "string" || typeof item.date === "number" ? item.date : Date.now();
-			const dateObj = new Date(rawDate);
 			const isTopup = item.operationType === "topup";
 			const isRefund = item.operationType === "refund";
 			let amtKop = 0;
@@ -104,10 +129,11 @@ export async function fetchDepositOperationsHistory(
 			const rawMethod = typeof item.method === "string" ? item.method : "card";
 			const noteText = typeof item.note === "string" ? item.note : "";
 
+			const { date, time } = formatDepositTimestamp(rawDate, clinicTimezone);
 			records.push({
 				id: item.id,
-				date: dateObj.toLocaleDateString("ru-RU"),
-				time: dateObj.toLocaleTimeString("ru-RU", { hour: "2-digit", minute: "2-digit" }),
+				date,
+				time,
 				type: isTopup ? "family_share" : isRefund ? "charge" : "charge",
 				typeLabelRu: isTopup ? "Семейное пополнение" : isRefund ? "Возврат средств" : "Списание с баланса",
 				amountRub: amtRub,
@@ -154,7 +180,7 @@ export async function fetchDepositOperationsHistory(
 				: typeof p.createdAt === "string" && p.createdAt
 					? p.createdAt
 					: Date.now();
-		const dateObj = new Date(paidOrCreated);
+		const { date, time } = formatDepositTimestamp(paidOrCreated, clinicTimezone);
 		const noteText = typeof p.note === "string" ? p.note : "";
 
 		// Классификация: положительный planned или внесение — topup, отрицательный или зачет family_wallet — charge
@@ -162,8 +188,8 @@ export async function fetchDepositOperationsHistory(
 
 		records.push({
 			id: p.id,
-			date: dateObj.toLocaleDateString("ru-RU"),
-			time: dateObj.toLocaleTimeString("ru-RU", { hour: "2-digit", minute: "2-digit" }),
+			date,
+			time,
 			type: isTopup ? "deposit" : "charge",
 			typeLabelRu: isTopup ? "Пополнение баланса" : "Списание с баланса",
 			amountRub: amtRub,
@@ -285,6 +311,11 @@ export function useDepositOperations(
 	onUpdateBalance?: (newBalanceRub: number) => void,
 	disabled: boolean = false,
 ) {
+	const clinicTimezone = useAppStore((s) =>
+		resolveClinicTimeZone(
+			s.clinicProfileDraft?.timezone ?? s.dashboard?.clinicSettings?.profile?.timezone,
+		),
+	);
 	const [personalBalance, setPersonalBalance] = useState<number>(initialPersonalBalance);
 	const [familyBalance, setFamilyBalance] = useState<number>(initialFamilyBalance);
 	const [operationsLog, setOperationsLog] = useState<DepositOperationRecord[]>([]);
@@ -302,7 +333,7 @@ export function useDepositOperations(
 	const loadOperationsHistory = useCallback(async () => {
 		setHistoryError(null);
 		try {
-			const { records, error } = await fetchDepositOperationsHistory(patient);
+			const { records, error } = await fetchDepositOperationsHistory(patient, clinicTimezone);
 			setOperationsLog(records);
 			if (error) setHistoryError(error);
 		} catch (err) {
@@ -310,7 +341,7 @@ export function useDepositOperations(
 			clientLogger.warn("[useDepositOperations] Не удалось загрузить историю операций аванса:", err);
 			setHistoryError(msg);
 		}
-	}, [patient]);
+	}, [patient, clinicTimezone]);
 
 	useEffect(() => {
 		void loadOperationsHistory();
@@ -324,11 +355,11 @@ export function useDepositOperations(
 				return;
 			}
 			if (mode === "charge" && target === "personal" && personalBalance < amount) {
-				showToast(`Недостаточно средств на личном депозите (${personalBalance.toLocaleString("ru-RU")} ₽).`, "warning", 5000);
+				showToast(`Недостаточно средств на личном депозите (${formatDepositAmountRub(personalBalance)}).`, "warning", 5000);
 				return;
 			}
 			if (mode === "charge" && target === "family" && familyBalance < amount) {
-				showToast(`Недостаточно средств на семейном счёте (${familyBalance.toLocaleString("ru-RU")} ₽).`, "warning", 5000);
+				showToast(`Недостаточно средств на семейном счёте (${formatDepositAmountRub(familyBalance)}).`, "warning", 5000);
 				return;
 			}
 
@@ -355,11 +386,11 @@ export function useDepositOperations(
 					setFamilyBalance(familyBalance + result.delta);
 				}
 
-				const now = new Date();
+				const { date, time } = formatDepositTimestamp(new Date(), clinicTimezone);
 				const newRecord: DepositOperationRecord = {
 					id: result.mutationId,
-					date: now.toLocaleDateString("ru-RU"),
-					time: now.toLocaleTimeString("ru-RU", { hour: "2-digit", minute: "2-digit" }),
+					date,
+					time,
 					type: isTopup ? (target === "family" ? "family_share" : "deposit") : "charge",
 					typeLabelRu: isTopup ? (target === "family" ? "Семейное пополнение" : "Пополнение баланса") : "Списание с баланса",
 					amountRub: result.amountRub,
@@ -372,8 +403,8 @@ export function useDepositOperations(
 
 				setOperationsLog((prev) => [newRecord, ...prev]);
 				const msg = isTopup
-					? `Аванс +${result.amountRub.toLocaleString("ru-RU")} ₽ зачислен на ${target === "family" ? "семейный" : "личный"} счёт!`
-					: `Списано ${result.amountRub.toLocaleString("ru-RU")} ₽ с ${target === "family" ? "семейного" : "личного"} счёта.`;
+					? `Аванс +${formatKopecksHumanRu(result.amountKopecks)} зачислен на ${target === "family" ? "семейный" : "личный"} счёт`
+					: `Списано ${formatKopecksHumanRu(result.amountKopecks)} с ${target === "family" ? "семейного" : "личного"} счёта.`;
 				showToast(msg, "success", 4000);
 			} catch (err: unknown) {
 				const errMsg = err instanceof Error ? err.message : "Ошибка финансовой операции";
@@ -382,7 +413,7 @@ export function useDepositOperations(
 				setIsSubmitting(false);
 			}
 		},
-		[disabled, isSubmitting, personalBalance, familyBalance, patient, onUpdateBalance],
+		[disabled, isSubmitting, personalBalance, familyBalance, patient, onUpdateBalance, clinicTimezone],
 	);
 
 	return { personalBalance, familyBalance, operationsLog, historyError, isSubmitting, executeOperation, reloadHistory: loadOperationsHistory };

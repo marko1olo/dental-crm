@@ -1,5 +1,7 @@
 import { describe, it, afterEach } from "node:test";
 import assert from "node:assert/strict";
+import { formatInClinicTz } from "@dental/shared";
+import { HttpResponseError } from "../../../../../lib/apiResponseHandler.js";
 import {
 	fetchDepositOperationsHistory,
 	executeDepositOperationRequest,
@@ -30,7 +32,11 @@ describe("useDepositOperations — Error Propagation, Kopecks & Refund Contract 
 			return new Response(JSON.stringify({ data: [] }), { status: 200 });
 		}) as typeof fetch;
 
-		await assert.rejects(() => fetchDepositOperationsHistory(mockPatient), /HTTP 500/);
+		await assert.rejects(
+			() => fetchDepositOperationsHistory(mockPatient),
+			(err: unknown) =>
+				err instanceof HttpResponseError && err.status === 500 && /DB error/.test(err.message),
+		);
 	});
 
 	it("surfaces family history HTTP warning without dropping billing records", async () => {
@@ -149,6 +155,66 @@ describe("useDepositOperations — Error Propagation, Kopecks & Refund Contract 
 			assert.equal(enqueued.length, 1);
 		} finally {
 			useOfflineStore.setState({ enqueue: prevEnqueue });
+		}
+	});
+
+	it("formats billing and family timestamps strictly in clinicTimezone across UTC midnight", async () => {
+		const utcMidnight = "2026-12-31T21:30:00.000Z";
+		globalThis.fetch = (async (input) => {
+			const url = typeof input === "string" ? input : input.toString();
+			if (url.includes("/api/billing/payments")) {
+				return new Response(
+					JSON.stringify({
+						data: [
+							{
+								id: "pay-tz-1",
+								amountKopecks: 150000,
+								method: "card",
+								status: "paid",
+								paidAt: utcMidnight,
+							},
+						],
+					}),
+					{ status: 200 },
+				);
+			}
+			return new Response(
+				JSON.stringify({
+					data: [
+						{
+							id: "fam-tz-1",
+							operationType: "topup",
+							amountKopecks: 300000,
+							method: "sbp",
+							date: utcMidnight,
+						},
+					],
+				}),
+				{ status: 200 },
+			);
+		}) as typeof fetch;
+
+		const msk = await fetchDepositOperationsHistory(mockPatient, "Europe/Moscow");
+		assert.equal(msk.records.length, 2);
+		for (const rec of msk.records) {
+			assert.equal(rec.date, formatInClinicTz(utcMidnight, "Europe/Moscow", "DD.MM.YYYY"));
+			assert.equal(rec.time, formatInClinicTz(utcMidnight, "Europe/Moscow", "HH:mm"));
+			assert.equal(rec.date, "01.01.2027");
+			assert.equal(rec.time, "00:30");
+		}
+
+		const vlad = await fetchDepositOperationsHistory(mockPatient, "Asia/Vladivostok");
+		assert.equal(vlad.records.length, 2);
+		for (const rec of vlad.records) {
+			assert.equal(rec.date, "01.01.2027");
+			assert.equal(rec.time, "07:30");
+		}
+
+		const ny = await fetchDepositOperationsHistory(mockPatient, "America/New_York");
+		assert.equal(ny.records.length, 2);
+		for (const rec of ny.records) {
+			assert.equal(rec.date, "31.12.2026");
+			assert.equal(rec.time, "16:30");
 		}
 	});
 });

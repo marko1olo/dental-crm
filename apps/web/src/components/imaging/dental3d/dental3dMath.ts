@@ -11,7 +11,7 @@
  */
 
 import * as THREE from "three";
-import { unzipSync } from "fflate";
+import { unzipSync, type UnzipFileFilter } from "fflate";
 import {
 	CAD_Z_UP_TO_THREE_Y_UP_MATRIX,
 	OCCLUSION_THRESHOLDS_MICRONS,
@@ -258,14 +258,312 @@ export function generateUndercutHighlightColors(
 }
 
 /**
- * Extracts dental meshes from a dropped ZIP archive.
+ * Жёсткие лимиты для защиты браузера (4 ГБ ОЗУ) от OOM и ZIP-бомб
+ * при распаковке архивов интраоральных 3D-сканов (.stl / .ply / .obj).
+ */
+export const DENTAL_SCAN_ZIP_LIMITS = {
+	MAX_COMPRESSED_BYTES: 128 * 1024 * 1024, // 128 МБ сжатый архив
+	MAX_ENTRY_UNCOMPRESSED_BYTES: 150 * 1024 * 1024, // 150 МБ на 1 модель
+	MAX_TOTAL_UNCOMPRESSED_BYTES: 256 * 1024 * 1024, // 256 МБ суммарно на архив
+	MAX_FILES: 32,
+	MAX_SCAN_FILES: 16,
+	MAX_COMPRESSION_RATIO: 200,
+} as const;
+
+export interface DentalScanZipLimits {
+	readonly maxCompressedBytes?: number | undefined;
+	readonly maxEntryUncompressedBytes?: number | undefined;
+	readonly maxTotalUncompressedBytes?: number | undefined;
+	readonly maxFiles?: number | undefined;
+	readonly maxScanFiles?: number | undefined;
+	readonly maxCompressionRatio?: number | undefined;
+}
+
+function resolveZipLimits(overrides?: DentalScanZipLimits) {
+	return {
+		maxCompressedBytes: overrides?.maxCompressedBytes ?? DENTAL_SCAN_ZIP_LIMITS.MAX_COMPRESSED_BYTES,
+		maxEntryUncompressedBytes:
+			overrides?.maxEntryUncompressedBytes ?? DENTAL_SCAN_ZIP_LIMITS.MAX_ENTRY_UNCOMPRESSED_BYTES,
+		maxTotalUncompressedBytes:
+			overrides?.maxTotalUncompressedBytes ?? DENTAL_SCAN_ZIP_LIMITS.MAX_TOTAL_UNCOMPRESSED_BYTES,
+		maxFiles: overrides?.maxFiles ?? DENTAL_SCAN_ZIP_LIMITS.MAX_FILES,
+		maxScanFiles: overrides?.maxScanFiles ?? DENTAL_SCAN_ZIP_LIMITS.MAX_SCAN_FILES,
+		maxCompressionRatio: overrides?.maxCompressionRatio ?? DENTAL_SCAN_ZIP_LIMITS.MAX_COMPRESSION_RATIO,
+	};
+}
+
+function formatMb(bytes: number): string {
+	return `${Math.max(1, Math.round(bytes / (1024 * 1024)))} МБ`;
+}
+
+function isUnsafeZipEntryPath(rawPath: string): boolean {
+	if (!rawPath || rawPath.includes("\0")) return true;
+	const normalized = rawPath.replace(/\\/g, "/");
+	if (normalized.startsWith("/") || /^[a-zA-Z]:/.test(normalized)) return true;
+	const segments = normalized.split("/");
+	return segments.some((seg) => seg === "..");
+}
+
+function detectScanMeshFormat(filename: string): "ply" | "stl" | "obj" | null {
+	const lower = filename.toLowerCase();
+	if (lower.endsWith("/") || lower.includes("__macosx") || lower.includes("/._") || lower.startsWith("._")) {
+		return null;
+	}
+	if (lower.endsWith(".ply")) return "ply";
+	if (lower.endsWith(".stl")) return "stl";
+	if (lower.endsWith(".obj")) return "obj";
+	return null;
+}
+
+function detectDentalArchLayer(filename: string): DentalArchLayer {
+	const lower = filename.toLowerCase();
+	if (
+		lower.includes("lower") ||
+		lower.includes("mandib") ||
+		lower.includes("inf") ||
+		lower.includes("bottom") ||
+		lower.includes("нч")
+	) {
+		return "lower";
+	}
+	if (
+		lower.includes("upper") ||
+		lower.includes("maxil") ||
+		lower.includes("sup") ||
+		lower.includes("top") ||
+		lower.includes("вч")
+	) {
+		return "upper";
+	}
+	if (
+		lower.includes("bite") ||
+		lower.includes("occl") ||
+		lower.includes("прикус") ||
+		lower.includes("regist")
+	) {
+		return "bite";
+	}
+	if (
+		lower.includes("prep") ||
+		lower.includes("stump") ||
+		lower.includes("культ") ||
+		lower.includes("die")
+	) {
+		return "prep";
+	}
+	if (
+		lower.includes("scanbody") ||
+		lower.includes("locator") ||
+		lower.includes("implant") ||
+		lower.includes("боди")
+	) {
+		return "scanbody";
+	}
+	return "upper";
+}
+
+function readUint16Le(bytes: Uint8Array, offset: number): number {
+	return (bytes[offset] ?? 0) | ((bytes[offset + 1] ?? 0) << 8);
+}
+
+function readUint32Le(bytes: Uint8Array, offset: number): number {
+	return (
+		((bytes[offset] ?? 0) |
+			((bytes[offset + 1] ?? 0) << 8) |
+			((bytes[offset + 2] ?? 0) << 16) |
+			((bytes[offset + 3] ?? 0) << 24)) >>>
+		0
+	);
+}
+
+function readUint64LeSafe(bytes: Uint8Array, offset: number): number {
+	const low = readUint32Le(bytes, offset);
+	const high = readUint32Le(bytes, offset + 4);
+	if (high > 0x1fffff) return Number.MAX_SAFE_INTEGER;
+	return high * 0x100000000 + low;
+}
+
+/**
+ * Проверяет Central Directory заголовков ZIP ДО запуска распаковки (защита от OOM/ZIP-бомбы).
+ */
+function inspectZipCentralDirectory(
+	zipBytes: Uint8Array,
+	limits: ReturnType<typeof resolveZipLimits>,
+): void {
+	const len = zipBytes.byteLength;
+	if (len < 22) {
+		throw new Error("Архив повреждён или не является ZIP-файлом. Загрузите файлы .stl, .ply или .obj по отдельности.");
+	}
+
+	const searchStart = Math.max(0, len - 65557);
+	let eocdOffset = -1;
+	for (let i = len - 22; i >= searchStart; i--) {
+		if (
+			zipBytes[i] === 0x50 &&
+			zipBytes[i + 1] === 0x4b &&
+			zipBytes[i + 2] === 0x05 &&
+			zipBytes[i + 3] === 0x06
+		) {
+			eocdOffset = i;
+			break;
+		}
+	}
+	if (eocdOffset === -1) {
+		throw new Error("Не удалось прочитать структуру ZIP-архива. Проверьте файл или загрузите 3D-модели без архива.");
+	}
+
+	const entryCount = readUint16Le(zipBytes, eocdOffset + 10);
+	const cdSize = readUint32Le(zipBytes, eocdOffset + 12);
+	const cdOffset = readUint32Le(zipBytes, eocdOffset + 16);
+
+	if (entryCount === 0xffff || cdOffset === 0xffffffff || cdSize === 0xffffffff) {
+		throw new Error("Архив использует формат ZIP64 и слишком велик для открытия в браузере. Загрузите отдельные файлы .stl или .ply.");
+	}
+	if (entryCount > limits.maxFiles) {
+		throw new Error(`В архиве слишком много файлов (${entryCount}). Загрузите архив с не более чем ${limits.maxFiles} файлами.`);
+	}
+	if (cdOffset + cdSize > len) {
+		throw new Error("Заголовок ZIP-архива повреждён. Повторите выгрузку со сканера.");
+	}
+
+	const decoder = new TextDecoder("utf-8", { fatal: false });
+	let cursor = cdOffset;
+	let totalDeclaredUncompressed = 0;
+	let scanFileCount = 0;
+
+	for (let idx = 0; idx < entryCount; idx++) {
+		if (cursor + 46 > len || readUint32Le(zipBytes, cursor) !== 0x02014b50) {
+			throw new Error("Оглавление ZIP-архива повреждено. Загрузите модели .stl, .ply или .obj напрямую.");
+		}
+		const compressedSizeRaw = readUint32Le(zipBytes, cursor + 20);
+		const uncompressedSizeRaw = readUint32Le(zipBytes, cursor + 24);
+		const nameLen = readUint16Le(zipBytes, cursor + 28);
+		const extraLen = readUint16Le(zipBytes, cursor + 30);
+		const commentLen = readUint16Le(zipBytes, cursor + 32);
+		const nextCursor = cursor + 46 + nameLen + extraLen + commentLen;
+		if (nextCursor > len) {
+			throw new Error("Запись в оглавлении ZIP-архива обрезана. Повторите выгрузку со сканера.");
+		}
+
+		const filename = decoder.decode(zipBytes.subarray(cursor + 46, cursor + 46 + nameLen));
+		if (isUnsafeZipEntryPath(filename)) {
+			throw new Error("Архив содержит небезопасные пути к файлам и отклонён.");
+		}
+
+		let compressedSize = compressedSizeRaw;
+		let uncompressedSize = uncompressedSizeRaw;
+		if (compressedSizeRaw === 0xffffffff || uncompressedSizeRaw === 0xffffffff) {
+			let extraPos = cursor + 46 + nameLen;
+			const extraEnd = extraPos + extraLen;
+			while (extraPos + 4 <= extraEnd) {
+				const headerId = readUint16Le(zipBytes, extraPos);
+				const dataSize = readUint16Le(zipBytes, extraPos + 2);
+				const dataStart = extraPos + 4;
+				if (headerId === 0x0001 && dataStart + dataSize <= extraEnd) {
+					let z64Pos = dataStart;
+					if (uncompressedSizeRaw === 0xffffffff && z64Pos + 8 <= dataStart + dataSize) {
+						uncompressedSize = readUint64LeSafe(zipBytes, z64Pos);
+						z64Pos += 8;
+					}
+					if (compressedSizeRaw === 0xffffffff && z64Pos + 8 <= dataStart + dataSize) {
+						compressedSize = readUint64LeSafe(zipBytes, z64Pos);
+					}
+					break;
+				}
+				extraPos = dataStart + dataSize;
+			}
+		}
+
+		const format = detectScanMeshFormat(filename);
+		if (format) {
+			scanFileCount += 1;
+			if (scanFileCount > limits.maxScanFiles) {
+				throw new Error(`В архиве слишком много 3D-моделей (${scanFileCount}). Максимум за одну загрузку — ${limits.maxScanFiles}.`);
+			}
+			if (uncompressedSize > limits.maxEntryUncompressedBytes) {
+				throw new Error(
+					`Файл «${filename.split("/").pop() || filename}» слишком велик (${formatMb(uncompressedSize)}). Максимум на одну модель — ${formatMb(limits.maxEntryUncompressedBytes)}.`,
+				);
+			}
+			if (
+				uncompressedSize > 1024 * 1024 &&
+				compressedSize > 0 &&
+				uncompressedSize / compressedSize > limits.maxCompressionRatio
+			) {
+				throw new Error(
+					`Архив отклонён: подозрительно высокая степень сжатия у файла «${filename.split("/").pop() || filename}». Загрузите модели .stl, .ply или .obj по отдельности.`,
+				);
+			}
+			totalDeclaredUncompressed += uncompressedSize;
+			if (totalDeclaredUncompressed > limits.maxTotalUncompressedBytes) {
+				throw new Error(
+					`Распакованный размер 3D-моделей превышает допустимый лимит ${formatMb(limits.maxTotalUncompressedBytes)}. Загружайте челюсти по отдельности.`,
+				);
+			}
+		}
+
+		cursor = nextCursor;
+	}
+}
+
+/**
+ * Extracts dental meshes from a dropped ZIP archive with ZIP-bomb & OOM guards
+ * safe for 4 GB RAM workstations.
  * Auto-detects layer type by matching standard CAD naming conventions:
  * 3Shape, Medit, Carestream, iTero, Sirona export patterns.
  */
 export function extractDentalScansFromZip(
 	zipBuffer: ArrayBuffer,
+	limitOverrides?: DentalScanZipLimits,
 ): Array<{ name: string; layer: DentalArchLayer; format: "ply" | "stl" | "obj"; buffer: ArrayBuffer }> {
-	const unzipped = unzipSync(new Uint8Array(zipBuffer));
+	const limits = resolveZipLimits(limitOverrides);
+	if (zipBuffer.byteLength > limits.maxCompressedBytes) {
+		throw new Error(
+			`Архив 3D-скана слишком велик (${formatMb(zipBuffer.byteLength)}). Максимум — ${formatMb(limits.maxCompressedBytes)}. Загрузите файлы .stl, .ply или .obj по отдельности.`,
+		);
+	}
+
+	const zipBytes = new Uint8Array(zipBuffer);
+	inspectZipCentralDirectory(zipBytes, limits);
+
+	let filterRejectedReason: string | null = null;
+	let acceptedUncompressedBytes = 0;
+	let acceptedCount = 0;
+	const filter: UnzipFileFilter = (file) => {
+		const format = detectScanMeshFormat(file.name);
+		if (!format) return false;
+		if (isUnsafeZipEntryPath(file.name)) {
+			filterRejectedReason = "Архив содержит небезопасные пути к файлам и отклонён.";
+			return false;
+		}
+		const declaredSize = typeof file.originalSize === "number" ? file.originalSize : 0;
+		const compressedSize = typeof file.size === "number" ? file.size : 0;
+		if (declaredSize > limits.maxEntryUncompressedBytes) {
+			filterRejectedReason = `Файл «${file.name.split("/").pop() || file.name}» превышает лимит ${formatMb(limits.maxEntryUncompressedBytes)}.`;
+			return false;
+		}
+		if (
+			declaredSize > 1024 * 1024 &&
+			compressedSize > 0 &&
+			declaredSize / compressedSize > limits.maxCompressionRatio
+		) {
+			filterRejectedReason = `Архив отклонён: подозрительно высокая степень сжатия у файла «${file.name.split("/").pop() || file.name}».`;
+			return false;
+		}
+		acceptedCount += 1;
+		if (acceptedCount > limits.maxScanFiles) {
+			filterRejectedReason = `В архиве слишком много 3D-моделей. Максимум за одну загрузку — ${limits.maxScanFiles}.`;
+			return false;
+		}
+		acceptedUncompressedBytes += declaredSize;
+		if (acceptedUncompressedBytes > limits.maxTotalUncompressedBytes) {
+			filterRejectedReason = `Распакованный размер 3D-моделей превышает лимит ${formatMb(limits.maxTotalUncompressedBytes)}.`;
+			return false;
+		}
+		return true;
+	};
+
+	let unzipped: Record<string, Uint8Array> | null = null;
 	const results: Array<{
 		name: string;
 		layer: DentalArchLayer;
@@ -273,67 +571,67 @@ export function extractDentalScansFromZip(
 		buffer: ArrayBuffer;
 	}> = [];
 
-	for (const [filename, fileBytes] of Object.entries(unzipped)) {
-		const lower = filename.toLowerCase();
-		let format: "ply" | "stl" | "obj" | null = null;
-		if (lower.endsWith(".ply")) format = "ply";
-		else if (lower.endsWith(".stl")) format = "stl";
-		else if (lower.endsWith(".obj")) format = "obj";
-
-		if (!format) continue;
-
-		let layer: DentalArchLayer = "upper";
-		if (
-			lower.includes("lower") ||
-			lower.includes("mandib") ||
-			lower.includes("inf") ||
-			lower.includes("bottom") ||
-			lower.includes("нч")
-		) {
-			layer = "lower";
-		} else if (
-			lower.includes("upper") ||
-			lower.includes("maxil") ||
-			lower.includes("sup") ||
-			lower.includes("top") ||
-			lower.includes("вч")
-		) {
-			layer = "upper";
-		} else if (
-			lower.includes("bite") ||
-			lower.includes("occl") ||
-			lower.includes("прикус") ||
-			lower.includes("regist")
-		) {
-			layer = "bite";
-		} else if (
-			lower.includes("prep") ||
-			lower.includes("stump") ||
-			lower.includes("культ") ||
-			lower.includes("die")
-		) {
-			layer = "prep";
-		} else if (
-			lower.includes("scanbody") ||
-			lower.includes("locator") ||
-			lower.includes("implant") ||
-			lower.includes("боди")
-		) {
-			layer = "scanbody";
+	try {
+		unzipped = unzipSync(zipBytes, { filter });
+		if (filterRejectedReason) {
+			throw new Error(filterRejectedReason);
 		}
 
-		if (!(fileBytes instanceof Uint8Array)) continue;
-		const bytes = fileBytes;
-		const copyBuffer = new ArrayBuffer(bytes.byteLength);
-		new Uint8Array(copyBuffer).set(bytes);
+		// Фактическая проверка суммарного размера после распаковки (если заголовок архива был подделан)
+		let actualTotalBytes = 0;
+		for (const [filename, fileBytes] of Object.entries(unzipped)) {
+			const format = detectScanMeshFormat(filename);
+			if (!format || !(fileBytes instanceof Uint8Array)) continue;
 
-		results.push({
-			name: filename.split("/").pop() || filename,
-			layer,
-			format,
-			buffer: copyBuffer,
-		});
+			if (fileBytes.byteLength > limits.maxEntryUncompressedBytes) {
+				throw new Error(
+					`Распакованный файл «${filename.split("/").pop() || filename}» превышает лимит ${formatMb(limits.maxEntryUncompressedBytes)}.`,
+				);
+			}
+			actualTotalBytes += fileBytes.byteLength;
+			if (actualTotalBytes > limits.maxTotalUncompressedBytes) {
+				throw new Error(
+					`Распакованный размер 3D-моделей превышает допустимый лимит ${formatMb(limits.maxTotalUncompressedBytes)}. Загружайте челюсти по отдельности.`,
+				);
+			}
+
+			const copyBuffer = new ArrayBuffer(fileBytes.byteLength);
+			new Uint8Array(copyBuffer).set(fileBytes);
+			results.push({
+				name: filename.split("/").pop() || filename,
+				layer: detectDentalArchLayer(filename),
+				format,
+				buffer: copyBuffer,
+			});
+			delete unzipped[filename];
+		}
+
+		return results;
+	} catch (err: unknown) {
+		results.length = 0;
+		if (filterRejectedReason) {
+			throw new Error(filterRejectedReason);
+		}
+		if (err instanceof Error) {
+			if (
+				err.message.includes("лимит") ||
+				err.message.includes("слишком велик") ||
+				err.message.includes("небезопасные") ||
+				err.message.includes("сжатия") ||
+				err.message.includes("повреждён") ||
+				err.message.includes("ZIP")
+			) {
+				throw err;
+			}
+			throw new Error(`Не удалось распаковать ZIP-архив 3D-скана: ${err.message}`);
+		}
+		throw new Error("Не удалось распаковать ZIP-архив 3D-скана. Проверьте целостность файла.");
+	} finally {
+		if (unzipped) {
+			for (const key of Object.keys(unzipped)) {
+				delete unzipped[key];
+			}
+			unzipped = null;
+		}
 	}
-
-	return results;
 }

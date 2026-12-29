@@ -299,4 +299,43 @@ describe("4. 1-Click Express Guarantee Letters for Statutory DMS (Order 804n)", 
 		assert.equal(nyRes.success, true);
 		assert.equal(nyRes.newStatus, "depleted");
 	});
+
+	it("4.4 Formats family debit/credit & referral timestamps in clinicTimezone and money via SSOT", () => {
+		const midnightUtc = new Date("2026-12-31T21:30:00.000Z");
+		const debitMsk = debitFamilySharedBalance({
+			familyGroupId: "fam-tz",
+			familyName: "Семья Тест",
+			sponsorPatientId: "pat-1",
+			sponsorFullName: "Тестов А.",
+			targetPatientId: "pat-2",
+			targetPatientName: "Тестова Б.",
+			targetRoleRu: "Ребенок",
+			invoiceAmountKop: 1000050,
+			availableFamilyPointsRub: 2000,
+			requestedPointsRub: 1000,
+			clinicTimezone: "Europe/Moscow",
+			now: midnightUtc,
+		});
+		assert.equal(debitMsk.ledgerEntry.timestampIso, "01.01.2027 00:30");
+		assert.ok(debitMsk.messageRu.replace(/\u00A0/g, " ").includes("9 000,50 ₽"));
+
+		const creditNy = creditFamilySharedBalance({
+			familyGroupId: "fam-tz",
+			familyName: "Семья Тест",
+			payerPatientId: "pat-1",
+			payerFullName: "Тестов А.",
+			currentFamilyBalanceRub: 2000,
+			amountToAddRub: 1500.25,
+			clinicTimezone: "America/New_York",
+			now: midnightUtc,
+		});
+		assert.equal(creditNy.ledgerEntry.timestampIso, "31.12.2026 16:30");
+		assert.ok(creditNy.messageRu.replace(/\u00A0/g, " ").includes("1 500,25 ₽"));
+		assert.ok(creditNy.messageRu.replace(/\u00A0/g, " ").includes("3 500,25 ₽"));
+
+		const refReward = calculateReferralReward(100050, REFERRAL_HYGIENE_1000_PRESET);
+		assert.equal(refReward.isEligible, false);
+		assert.ok(refReward.messageRu.replace(/\u00A0/g, " ").includes("1 000,50 ₽"));
+		assert.ok(refReward.messageRu.replace(/\u00A0/g, " ").includes("1 499,50 ₽"));
+	});
 });
