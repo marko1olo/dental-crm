@@ -57,8 +57,9 @@ export async function freeTextReplyFor(
 						"tax",
 						scope,
 					),
+					scope.clinicName,
 				)
-			: featureDisabledReplyFor(settings, "Налоговые запросы");
+			: featureDisabledReplyFor(settings, "Налоговые запросы", scope.clinicName);
 	}
 
 	if (
@@ -82,8 +83,9 @@ export async function freeTextReplyFor(
 						"billing",
 						scope,
 					),
+					scope.clinicName,
 				)
-			: featureDisabledReplyFor(settings, "Финансовые документы");
+			: featureDisabledReplyFor(settings, "Финансовые документы", scope.clinicName);
 	}
 
 	if (
@@ -106,8 +108,9 @@ export async function freeTextReplyFor(
 						"medical",
 						scope,
 					),
+					scope.clinicName,
 				)
-			: featureDisabledReplyFor(settings, "Медицинские документы");
+			: featureDisabledReplyFor(settings, "Медицинские документы", scope.clinicName);
 	}
 
 	if (freeTextIncludes(text, ["соглас", "анкета", "форма", "пдн", "персонал"])) {
@@ -120,12 +123,13 @@ export async function freeTextReplyFor(
 						"patientForms",
 						scope,
 					),
+					scope.clinicName,
 				)
-			: featureDisabledReplyFor(settings, "Формы пациента");
+			: featureDisabledReplyFor(settings, "Формы пациента", scope.clinicName);
 	}
 
 	if (freeTextIncludes(text, ["документ", "договор", "акт"])) {
-		return documentsReplyFor(settings);
+		return documentsReplyFor(settings, scope.clinicName);
 	}
 
 	const careTopic = careTopicFromFreeText(text);
@@ -140,7 +144,7 @@ export async function freeTextReplyFor(
 						scope,
 					),
 				)
-			: featureDisabledReplyFor(settings, "Памятки после приема");
+			: featureDisabledReplyFor(settings, "Памятки после приема", scope.clinicName);
 	}
 
 	if (
@@ -155,8 +159,8 @@ export async function freeTextReplyFor(
 		])
 	) {
 		return telegramFeatureEnabled(settings, "post_visit_instructions")
-			? careReplyFor(settings)
-			: featureDisabledReplyFor(settings, "Памятки после приема");
+			? careReplyFor(settings, scope.clinicName)
+			: featureDisabledReplyFor(settings, "Памятки после приема", scope.clinicName);
 	}
 
 	if (freeTextIncludes(text, ["распис", "запис", "прием", "визит", "время"])) {
@@ -242,7 +246,7 @@ export async function freeTextReplyFor(
 	}
 
 	if (freeTextIncludes(text, ["адрес", "карта", "как добраться", "где вы"])) {
-		return mapReplyFor(settings);
+		return mapReplyFor(settings, scope.clinicName);
 	}
 
 	return {

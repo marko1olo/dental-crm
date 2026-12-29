@@ -9,6 +9,7 @@ import {
 	formatKopecksRu,
 	rublesToKopecks,
 } from "../../money.js";
+import { escapeHtml } from "../../utils/strings.js";
 import {
 	type DentalSpecialtyCategory,
 	isGeneralClinicOverheadConsumable,
@@ -116,9 +117,9 @@ function renderVisitsSectionHtml(visits: readonly DoctorPayslipVisitItem[] = [])
 		<tr>
 			<td style="text-align: center;">${i + 1}</td>
 			<td>${new Date(v.visitDate).toLocaleDateString("ru-RU")}</td>
-			<td><strong>${v.patientName}</strong> (${v.medicalCardNumber})</td>
-			<td>${v.toothCode ? `Зуб ${v.toothCode}: ` : ""}${v.serviceTitle}</td>
-			<td style="font-family: monospace; text-align: center;">${v.order804nCode || "A16.07.002"}</td>
+			<td><strong>${escapeHtml(v.patientName)}</strong> (${escapeHtml(v.medicalCardNumber)})</td>
+			<td>${v.toothCode ? `Зуб ${escapeHtml(v.toothCode)}: ` : ""}${escapeHtml(v.serviceTitle)}</td>
+			<td style="font-family: monospace; text-align: center;">${v.order804nCode?.trim() ? escapeHtml(v.order804nCode.trim()) : "—"}</td>
 			<td style="font-family: monospace; text-align: right;">${formatMoney(v.priceRub)}</td>
 			<td style="font-family: monospace; text-align: right; font-weight: bold; color: #047857;">${formatMoney(v.accruedRub)}</td>
 		</tr>

@@ -94,7 +94,7 @@ export async function suggestedReplyFor(
 		updateKind === "document" ||
 		(updateKind === "voice" && !settings.allowVoiceIntake)
 	) {
-		return unsafeTelegramAttachmentReplyFor(settings, updateKind);
+		return unsafeTelegramAttachmentReplyFor(settings, updateKind, scope.clinicName);
 	}
 
 	if (normalizedCommand === "/start" || callbackAction === "dente:start") {
@@ -102,15 +102,15 @@ export async function suggestedReplyFor(
 	}
 
 	if (normalizedCommand === "/help" || callbackAction === "dente:help") {
-		return helpCommandReplyFor(settings);
+		return helpCommandReplyFor(settings, scope.clinicName);
 	}
 
 	if (normalizedCommand === "/privacy" || callbackAction === "dente:privacy") {
-		return privacyCommandReplyFor(settings);
+		return privacyCommandReplyFor(settings, scope.clinicName);
 	}
 
 	if (normalizedCommand === "/clinic" || callbackAction === "dente:clinic") {
-		return clinicCommandReplyFor(settings);
+		return clinicCommandReplyFor(settings, scope.clinicName);
 	}
 
 	if (
@@ -126,22 +126,23 @@ export async function suggestedReplyFor(
 		normalizedCommand === "/docs" ||
 		callbackAction === "dente:documents"
 	) {
-		return documentsReplyFor(settings);
+		return documentsReplyFor(settings, scope.clinicName);
 	}
 
 	if (callbackAction === "dente:tax") {
 		if (!telegramFeatureEnabled(settings, "tax_document_request"))
-			return featureDisabledReplyFor(settings, "Налоговые запросы");
+			return featureDisabledReplyFor(settings, "Налоговые запросы", scope.clinicName);
 		return documentSubmenuReplyFor(
 			settings,
 			"tax",
 			await createDenteTelegramDocumentRequest(chatFingerprintValue, "tax", scope),
+			scope.clinicName,
 		);
 	}
 
 	if (callbackAction === "dente:billing") {
 		if (!telegramFeatureEnabled(settings, "secure_portal_links"))
-			return featureDisabledReplyFor(settings, "Финансовые документы");
+			return featureDisabledReplyFor(settings, "Финансовые документы", scope.clinicName);
 		return documentSubmenuReplyFor(
 			settings,
 			"billing",
@@ -150,12 +151,13 @@ export async function suggestedReplyFor(
 				"billing",
 				scope,
 			),
+			scope.clinicName,
 		);
 	}
 
 	if (callbackAction === "dente:medical-docs") {
 		if (!telegramFeatureEnabled(settings, "secure_portal_links"))
-			return featureDisabledReplyFor(settings, "Медицинские документы");
+			return featureDisabledReplyFor(settings, "Медицинские документы", scope.clinicName);
 		return documentSubmenuReplyFor(
 			settings,
 			"medical",
@@ -164,12 +166,13 @@ export async function suggestedReplyFor(
 				"medical",
 				scope,
 			),
+			scope.clinicName,
 		);
 	}
 
 	if (callbackAction === "dente:patient-forms") {
 		if (!telegramFeatureEnabled(settings, "secure_portal_links"))
-			return featureDisabledReplyFor(settings, "Формы пациента");
+			return featureDisabledReplyFor(settings, "Формы пациента", scope.clinicName);
 		return documentSubmenuReplyFor(
 			settings,
 			"patientForms",
@@ -178,6 +181,7 @@ export async function suggestedReplyFor(
 				"patientForms",
 				scope,
 			),
+			scope.clinicName,
 		);
 	}
 
@@ -188,8 +192,8 @@ export async function suggestedReplyFor(
 		callbackAction === "dente:care"
 	) {
 		if (!telegramFeatureEnabled(settings, "post_visit_instructions"))
-			return featureDisabledReplyFor(settings, "Памятки после приема");
-		return careReplyFor(settings);
+			return featureDisabledReplyFor(settings, "Памятки после приема", scope.clinicName);
+		return careReplyFor(settings, scope.clinicName);
 	}
 
 	const callbackCareTopic = callbackAction
@@ -197,7 +201,7 @@ export async function suggestedReplyFor(
 		: null;
 	if (callbackCareTopic) {
 		if (!telegramFeatureEnabled(settings, "post_visit_instructions"))
-			return featureDisabledReplyFor(settings, "Памятки после приема");
+			return featureDisabledReplyFor(settings, "Памятки после приема", scope.clinicName);
 		return careTopicReplyFor(
 			settings,
 			callbackCareTopic,
@@ -226,15 +230,18 @@ export async function suggestedReplyFor(
 		normalizedCommand === "/maps" ||
 		callbackAction === "dente:map"
 	) {
-		return mapReplyFor(settings);
+		return mapReplyFor(settings, scope.clinicName);
 	}
 
 	if (!command && !callbackAction) {
 		return await freeTextReplyFor(settings, chatFingerprintValue, messageText, scope);
 	}
 
+	const cleanClinicName = scope.clinicName?.replace(/\s+/g, " ").trim() ?? "";
 	return {
-		text: "DENTE принял сообщение. Выберите безопасное действие кнопками ниже.",
+		text: cleanClinicName
+			? `Сообщение принято в клинике «${cleanClinicName}». Выберите безопасное действие кнопками ниже.`
+			: "Сообщение принято. Выберите безопасное действие кнопками ниже.",
 		replyMarkup: safeCommandKeyboard(settings, "help"),
 		photoUrl: patientMenuCardPhoto(settings, "mainMenu"),
 	};

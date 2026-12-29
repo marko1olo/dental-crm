@@ -47,12 +47,14 @@ export function normalizeTreatmentPlanItem(
 		toothNumber = input.toothNumber;
 	}
 
+	const normalizedServiceCode = (input.serviceCode || input.code804n || "").trim();
+
 	return {
 		id,
 		toothNumber,
 		surfaces: Array.isArray(input.surfaces) ? [...input.surfaces] : [],
-		serviceCode: (input.serviceCode || input.code804n || "A16.07.002").trim(),
-		code804n: (input.serviceCode || input.code804n || "A16.07.002").trim(),
+		serviceCode: normalizedServiceCode,
+		code804n: normalizedServiceCode,
 		nameRu: (input.nameRu || "Стоматологическая процедура").trim(),
 		categoryRu: (input.categoryRu || "Терапия").trim(),
 		stageKind,

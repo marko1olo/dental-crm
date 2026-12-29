@@ -161,8 +161,31 @@ describe("Universal Tabular Price List Import & Deduplication Engine", () => {
 			assert.equal(analysis.allRows[0]?.priceRub, 3500);
 			assert.equal(analysis.allRows[0]?.priceKopecks, 350000);
 			assert.equal(analysis.allRows[0]?.category, "therapy");
-			// ZERO MOCKS: must have valid statutory code, NOT A16.07.999.xxx
-			assert.equal(analysis.allRows[0]?.order804nCode, "A16.07.002");
+			// ZERO MOCKS: without explicit 804n column or valid 804n code, order804nCode stays undefined (no fake A16.07.002!)
+			assert.equal(analysis.allRows[0]?.order804nCode, undefined);
+		});
+
+		it("preserves explicit 804n code or valid 804n code column, and never fabricates A16.07.002/001 when missing", () => {
+			const rows = [
+				["Код", "Код 804н", "Наименование", "Цена"],
+				["TH-01", "", "Лечение кариеса", "3500"],
+				["A16.07.001", "", "Удаление зуба", "4000"],
+				["TH-02", "B01.065.001", "Осмотр стоматолога", "1500"],
+				["SG-01", "", "Синус-лифтинг", "25000"],
+			];
+
+			const analysis = analyzeTabularPricelist({ rows });
+			assert.equal(analysis.validRowsCount, 4);
+			assert.equal(analysis.allRows[0]?.order804nCode, undefined);
+			assert.equal(analysis.allRows[1]?.order804nCode, "A16.07.001");
+			assert.equal(analysis.allRows[2]?.order804nCode, "B01.065.001");
+			assert.equal(analysis.allRows[3]?.order804nCode, undefined);
+			for (const row of analysis.allRows) {
+				if (row.code === "TH-01" || row.code === "SG-01") {
+					assert.notEqual(row.order804nCode, "A16.07.002");
+					assert.notEqual(row.order804nCode, "A16.07.001");
+				}
+			}
 		});
 
 		it("flags bad rows and captures 1-based row numbers with actionable errors", () => {

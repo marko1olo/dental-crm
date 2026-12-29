@@ -263,7 +263,7 @@ export function adaptToDoctorShiftAppointments(params: {
 							);
 							return {
 								id: String(s.id || `srv-${appointmentId}-${sIdx + 1}`),
-								code804n: String(s.code804n || "A16.07.001"),
+								code804n: typeof s.code804n === "string" ? s.code804n.trim() : "",
 								nameRu: String(s.nameRu || "Стоматологическая процедура"),
 								category: String(s.category || "therapy"),
 								quantity: Number(s.quantity || 1),

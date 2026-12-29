@@ -111,6 +111,171 @@ describe("TelegramBotHostingService & VPS Deployment Suite", () => {
 			assert.strictEqual(result.ok, false);
 			assert.match(result.responseText, /Неверный формат/);
 		});
+
+		it("removes DENTE brand prefix across all 6 Telegram modules and handles clinicName/empty/XSS safely", async () => {
+			const {
+				createDenteTelegramContactRequest,
+				createDenteTelegramDocumentRequest,
+				createDenteTelegramCareRequest,
+				buildDenteTelegramLinkedScheduleReply,
+			} = await import("../routes/telegram/canonicalStore/telegramCareRequestsAndCallbacks.js");
+			const {
+				suggestedReplyFor,
+				startCommandReplyFor,
+				helpCommandReplyFor,
+				privacyCommandReplyFor,
+				clinicCommandReplyFor,
+				featureDisabledReplyFor,
+				documentsReplyFor,
+				careReplyFor,
+				documentSubmenuReplyFor,
+				mapReplyFor,
+				unsafeTelegramAttachmentReplyFor,
+			} = await import("../routes/telegram/telegramReplyWizards.js");
+			const { denteTelegramBotSettings } = await import(
+				"../routes/telegram/canonicalStore/telegramRuntimeDefaults.js"
+			);
+
+			const settings = {
+				...denteTelegramBotSettings,
+				patientPortalBaseUrl: null,
+				clinicMapsUrl: null,
+			};
+
+			const clinicCases: Array<{ label: string; clinicName: string | null }> = [
+				{ label: "normal", clinicName: "Белый Кит" },
+				{ label: "empty", clinicName: "" },
+				{ label: "whitespace", clinicName: "   " },
+				{ label: "null", clinicName: null },
+				{ label: "xss", clinicName: "<script>alert(1)</script>" },
+			];
+
+			for (const testCase of clinicCases) {
+				const scope = {
+					organizationId: TEST_ORG_ID,
+					clinicName: testCase.clinicName,
+				};
+				const outputs: Array<string | null> = [
+					(await createDenteTelegramContactRequest(null, scope)).text,
+					(await createDenteTelegramDocumentRequest(null, "tax", scope)).text,
+					(await createDenteTelegramCareRequest(null, "extraction", scope)).text,
+					(await buildDenteTelegramLinkedScheduleReply(null, scope, settings)).text,
+					(await startCommandReplyFor(settings, null, scope)).text,
+					helpCommandReplyFor(settings, testCase.clinicName).text,
+					privacyCommandReplyFor(settings, testCase.clinicName).text,
+					clinicCommandReplyFor(settings, testCase.clinicName).text,
+					featureDisabledReplyFor(settings, "Налоговые запросы", testCase.clinicName).text,
+					documentsReplyFor(settings, testCase.clinicName).text,
+					careReplyFor(settings, testCase.clinicName).text,
+					documentSubmenuReplyFor(settings, "tax", null, testCase.clinicName).text,
+					documentSubmenuReplyFor(settings, "billing", null, testCase.clinicName).text,
+					documentSubmenuReplyFor(settings, "medical", null, testCase.clinicName).text,
+					documentSubmenuReplyFor(settings, "patientForms", null, testCase.clinicName).text,
+					mapReplyFor(settings, testCase.clinicName).text,
+					unsafeTelegramAttachmentReplyFor(settings, "photo", testCase.clinicName).text,
+					(
+						await suggestedReplyFor(
+							"/unknown",
+							null,
+							settings,
+							null,
+							"text",
+							"/unknown",
+							scope,
+						)
+					).text,
+				];
+
+				for (const text of outputs) {
+					assert.ok(text && text.length > 0, `Empty reply for case ${testCase.label}`);
+					assert.equal(text.includes("DENTE"), false, `Leaked DENTE in ${testCase.label}: ${text}`);
+					assert.equal(/\s{2,}/.test(text), false, `Double space in ${testCase.label}: ${text}`);
+					assert.equal(/«\s*»/.test(text), false, `Empty guillemets in ${testCase.label}: ${text}`);
+					if (testCase.label === "normal") {
+						assert.equal(text.includes("Белый Кит"), true, `Expected clinicName in: ${text}`);
+					}
+					if (testCase.label === "xss") {
+						// Telegram plain-text transport (no parse_mode: HTML); verify literal text preserved without crashing
+						assert.equal(text.includes("<script>alert(1)</script>"), true);
+					}
+				}
+			}
+
+			// Verify staff notifier callback toast and staff schedule formatter contain no DENTE prefix
+			const { TelegramIntercomStaffNotifier } = await import(
+				"../services/telegram/hosting/intercomStaffNotifier.js"
+			);
+			const { TelegramStaffScheduleFormatter } = await import(
+				"../services/telegram/hosting/staffScheduleFormatter.js"
+			);
+			const { withTenantWriteCtx } = await import("../db/rls.js");
+			const { organizations, clinics, users } = await import("../db/schema.js");
+			const { purgeFixtureOrganizations } = await import("./support/fixtureOrganizations.js");
+
+			const STAFF_ID = fixtureUuid("telegramBotHostingService", 2);
+			const CLINIC_ID = fixtureUuid("telegramBotHostingService", 3);
+			await purgeFixtureOrganizations([TEST_ORG_ID]);
+			const originalFetch = globalThis.fetch;
+			const capturedBodies: string[] = [];
+			try {
+				await withTenantWriteCtx(TEST_ORG_ID, async (tx) => {
+					await tx.insert(organizations).values({
+						id: TEST_ORG_ID,
+						name: "Тест TG Клиника",
+						loginId: `tg-host-${TEST_ORG_ID.slice(0, 8)}`,
+					});
+					await tx.insert(clinics).values({
+						id: CLINIC_ID,
+						organizationId: TEST_ORG_ID,
+						name: "Филиал TG",
+						timezone: "Europe/Moscow",
+					});
+					await tx.insert(users).values({
+						id: STAFF_ID,
+						organizationId: TEST_ORG_ID,
+						fullName: "Доктор TG",
+						role: "doctor",
+						isActive: true,
+					});
+				});
+
+				globalThis.fetch = (async (_input: string | URL | Request, init?: RequestInit) => {
+					if (typeof init?.body === "string") {
+						capturedBodies.push(init.body);
+					}
+					return new Response(JSON.stringify({ ok: true, result: true }), {
+						status: 200,
+						headers: { "content-type": "application/json" },
+					});
+				}) as typeof fetch;
+
+				const ackRes = await TelegramIntercomStaffNotifier.handleIntercomAckCallback({
+					organizationId: TEST_ORG_ID,
+					callbackData: "intercom_ack:00000000-0000-4000-8000-000000000099:on_my_way",
+					chatFingerprint: "missing-link-fp",
+					botToken: "123456:test-token",
+					callbackQueryId: "cbq-1",
+				});
+				assert.equal(ackRes.ok, true);
+				assert.equal(capturedBodies.length, 1);
+				const payload = JSON.parse(capturedBodies[0] ?? "{}") as { text?: string; parse_mode?: string };
+				assert.equal(payload.parse_mode, undefined);
+				assert.equal((payload.text ?? "").includes("DENTE"), false);
+				assert.match(payload.text ?? "", /передан врачу/);
+
+				const schedRes = await TelegramStaffScheduleFormatter.buildStaffScheduleReply({
+					organizationId: TEST_ORG_ID,
+					staffUserId: STAFF_ID,
+					dayOffset: 1,
+				});
+				assert.equal(schedRes.appointmentCount, 0);
+				assert.equal(schedRes.text.includes("DENTE"), false);
+				assert.match(schedRes.text, /Смена на завтра: запланированных приёмов нет\./);
+			} finally {
+				globalThis.fetch = originalFetch;
+				await purgeFixtureOrganizations([TEST_ORG_ID]);
+			}
+		});
 	});
 
 	describe("4. Autonomous Long Polling Runner Lifecycle", () => {

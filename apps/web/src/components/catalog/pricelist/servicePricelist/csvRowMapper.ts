@@ -17,7 +17,7 @@ import {
 } from "@dental/shared";
 import { detectCategoryFromServiceCode } from "./serviceCodesAndSynonyms";
 import { parseCategoryFromLabel, parseSpecialtyFromLabel } from "./csvLabelParsers";
-import { CATEGORY_CODE_FALLBACK, type CsvColumnIndices } from "./csvColumnIndices";
+import { type CsvColumnIndices } from "./csvColumnIndices";
 import type { CsvRowError } from "./types";
 
 export * from "./csvColumnIndices";

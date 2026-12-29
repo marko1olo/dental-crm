@@ -79,7 +79,7 @@ export class TelegramStaffScheduleFormatter {
 
 		if (appts.length === 0) {
 			return {
-				text: `DENTE: Расписание на ${dateTitle} свободно. Запланированных приёмов нет.`,
+				text: `Смена на ${dateTitle}: запланированных приёмов нет.`,
 				appointmentCount: 0,
 			};
 		}

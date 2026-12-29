@@ -34,8 +34,14 @@ const logger = createApiLogger("telegramCareRequestsAndCallbacks");
 type TelegramRequestScope = {
 	organizationId?: string | null;
 	clinicId?: string | null;
+	clinicName?: string | null;
 	botConfigId?: string | null;
 };
+
+function resolveClinicLabel(clinicName?: string | null): string | null {
+	const cleaned = clinicName?.replace(/\s+/g, " ").trim() ?? "";
+	return cleaned.length > 0 ? cleaned : null;
+}
 
 async function findActiveChatLink(
 	chatFingerprintValue: string | null,
@@ -229,9 +235,12 @@ export async function createDenteTelegramContactRequest(
 }> {
 	const chatLink = await findActiveChatLink(chatFingerprintValue, scope);
 
+	const clinicLabel = resolveClinicLabel(scope.clinicName);
 	if (!chatLink) {
 		return {
-			text: "DENTE: запрос связи доступен после привязки Telegram в клинике.",
+			text: clinicLabel
+				? `Запрос связи с клиникой «${clinicLabel}» доступен после привязки Telegram в клинике.`
+				: "Запрос связи доступен после привязки Telegram в клинике.",
 			linked: false,
 			subjectType: null,
 			taskId: null,
@@ -253,7 +262,9 @@ export async function createDenteTelegramContactRequest(
 	});
 
 	return {
-		text: "Запрос передан администратору DENTE. Мы свяжемся с вами в ближайшее время.",
+		text: clinicLabel
+			? `Запрос передан администратору клиники «${clinicLabel}». Мы свяжемся с вами в ближайшее время.`
+			: "Запрос передан администратору клиники. Мы свяжемся с вами в ближайшее время.",
 		linked: true,
 		subjectType: chatLink.subjectType,
 		taskId,
@@ -278,9 +289,12 @@ export async function createDenteTelegramDocumentRequest(
 }> {
 	const chatLink = await findActiveChatLink(chatFingerprintValue, scope);
 
+	const clinicLabel = resolveClinicLabel(scope.clinicName);
 	if (!chatLink) {
 		return {
-			text: "DENTE: запрос документов доступен после привязки Telegram.",
+			text: clinicLabel
+				? `Запрос документов в клинике «${clinicLabel}» доступен после привязки Telegram.`
+				: "Запрос документов доступен после привязки Telegram.",
 			linked: false,
 			subjectType: null,
 			taskId: null,
@@ -302,7 +316,9 @@ export async function createDenteTelegramDocumentRequest(
 	});
 
 	return {
-		text: "Запрос передан администратору DENTE. Документы будут подготовлены в защищенном портале.",
+		text: clinicLabel
+			? `Запрос передан администратору клиники «${clinicLabel}». Документы появятся в защищенном портале.`
+			: "Запрос передан администратору клиники. Документы появятся в защищенном портале.",
 		linked: true,
 		subjectType: chatLink.subjectType,
 		taskId,
@@ -328,9 +344,12 @@ export async function createDenteTelegramCareRequest(
 }> {
 	const chatLink = await findActiveChatLink(chatFingerprintValue, scope);
 
+	const clinicLabel = resolveClinicLabel(scope.clinicName);
 	if (!chatLink) {
 		return {
-			text: "DENTE: памятки доступны после привязки Telegram в клинике.",
+			text: clinicLabel
+				? `Памятки клиники «${clinicLabel}» доступны после привязки Telegram в клинике.`
+				: "Памятки доступны после привязки Telegram в клинике.",
 			linked: false,
 			subjectType: null,
 			taskId: null,
@@ -353,7 +372,9 @@ export async function createDenteTelegramCareRequest(
 	});
 
 	return {
-		text: "Запрос персональной памятки передан врачу DENTE. Рекомендации откроются в приложении.",
+		text: clinicLabel
+			? `Запрос персональной памятки передан врачу клиники «${clinicLabel}». Рекомендации откроются в портале.`
+			: "Запрос персональной памятки передан врачу клиники. Рекомендации откроются в портале.",
 		linked: true,
 		subjectType: chatLink.subjectType,
 		taskId,
@@ -369,6 +390,7 @@ export async function buildDenteTelegramLinkedScheduleReply(
 	scope: {
 		organizationId?: string | null;
 		clinicId?: string | null;
+		clinicName?: string | null;
 		botConfigId?: string | null;
 		state?: DomainState;
 		appointments?: readonly Appointment[] | null;
@@ -383,10 +405,13 @@ export async function buildDenteTelegramLinkedScheduleReply(
 	replyMarkup: Record<string, unknown> | null;
 }> {
 	const chatLink = await findActiveChatLink(chatFingerprintValue, scope);
+	const clinicLabel = resolveClinicLabel(scope.clinicName);
 
 	if (!chatLink) {
 		return {
-			text: "DENTE: расписание доступно только после привязки Telegram. Откройте DENTE в клинике.",
+			text: clinicLabel
+				? `Расписание клиники «${clinicLabel}» доступно только после привязки Telegram. Запросите QR-код у администратора.`
+				: "Расписание доступно только после привязки Telegram. Запросите QR-код у администратора клиники.",
 			linked: false,
 			subjectType: null,
 			appointmentCount: 0,
@@ -459,7 +484,9 @@ export async function buildDenteTelegramLinkedScheduleReply(
 
 	if (activeAppointments.length === 0) {
 		return {
-			text: "DENTE: активных записей сейчас нет. Для деталей откройте защищенный портал или свяжитесь с клиникой.",
+			text: clinicLabel
+				? `Активных записей в клинике «${clinicLabel}» сейчас нет. Для деталей откройте защищенный портал или свяжитесь с клиникой.`
+				: "Активных записей сейчас нет. Для деталей откройте защищенный портал или свяжитесь с клиникой.",
 			linked: true,
 			subjectType: chatLink.subjectType,
 			appointmentCount: 0,
@@ -482,8 +509,12 @@ export async function buildDenteTelegramLinkedScheduleReply(
 
 	const header =
 		chatLink.subjectType === "staff"
-			? `DENTE: ближайшие приёмы в вашем расписании (${activeAppointments.length}):`
-			: `DENTE: ваши ближайшие записи (${activeAppointments.length}):`;
+			? clinicLabel
+				? `Ближайшие приёмы в клинике «${clinicLabel}» (${activeAppointments.length}):`
+				: `Ближайшие приёмы в вашем расписании (${activeAppointments.length}):`
+			: clinicLabel
+				? `Ваши ближайшие записи в клинике «${clinicLabel}» (${activeAppointments.length}):`
+				: `Ваши ближайшие записи (${activeAppointments.length}):`;
 
 	return {
 		text: [header, ...lines].join("\n"),

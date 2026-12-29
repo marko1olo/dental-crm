@@ -769,5 +769,69 @@ describe("Wave 19: Multi-Option Treatment Plan & Phased Clinical Estimate Engine
 			assert.strictEqual(doc.clinicInn, customClinic.clinicInn);
 			assert.strictEqual(doc.clinicOgrn, customClinic.clinicOgrn);
 		});
+		it("6.6 leaves serviceCode/code804n empty when omitted instead of fabricating A16.07.002", () => {
+			const item = normalizeTreatmentPlanItem(
+				{
+					toothNumber: 16,
+					code804n: "",
+					nameRu: "Консультация без кода",
+					categoryRu: "Терапия",
+					stageKind: "stage_1_therapy",
+					unitPriceKopecks: 150000,
+				},
+				"optimum",
+				0,
+			);
+			assert.strictEqual(item.serviceCode, "");
+			assert.strictEqual(item.code804n, "");
+		});
+
+		it("6.7 escapes HTML and renders '—' instead of fake A16.07.002 in doctor earnings payslip", async () => {
+			const { generateDoctorEarningsPayslipHtml } = await import(
+				"../finance/payrollModules/doctorNetSalaryBridge.js"
+			);
+			const html = generateDoctorEarningsPayslipHtml({
+				organizationName: "Тест Клиника",
+				doctorName: "Доктор Иванов",
+				specialtyTitle: "Терапевт",
+				periodFromIso: "2026-08-01T00:00:00.000Z",
+				periodToIso: "2026-08-31T00:00:00.000Z",
+				grossRevenueRub: 10000,
+				netBaseRevenueRub: 10000,
+				pieceworkAccruedRub: 2500,
+				totalAccruedRub: 2500,
+				ndflTaxRub: 325,
+				withheldLabRub: 0,
+				withheldMaterialRub: 0,
+				netPayoutRub: 2175,
+				visits: [
+					{
+						visitId: "v-1",
+						visitDate: "2026-08-10T10:00:00.000Z",
+						patientName: "<script>alert(1)</script>",
+						medicalCardNumber: "K-1",
+						serviceTitle: "Услуга без кода",
+						order804nCode: null,
+						priceRub: 5000,
+						accruedRub: 1250,
+					},
+					{
+						visitId: "v-2",
+						visitDate: "2026-08-11T10:00:00.000Z",
+						patientName: "Петров П.П.",
+						medicalCardNumber: "K-2",
+						serviceTitle: "Услуга с кодом",
+						order804nCode: "A16.07.051",
+						priceRub: 5000,
+						accruedRub: 1250,
+					},
+				],
+			});
+			assert.strictEqual(html.includes("A16.07.002"), false);
+			assert.strictEqual(html.includes("<script>"), false);
+			assert.strictEqual(html.includes("&lt;script&gt;alert(1)&lt;/script&gt;"), true);
+			assert.strictEqual(html.includes("A16.07.051"), true);
+			assert.strictEqual(html.includes(">—</td>"), true);
+		});
 	});
 });

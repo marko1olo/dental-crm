@@ -10,7 +10,6 @@ import { isOrder804nCode, normalize804nCode } from "../../pricelist/order804n/or
 import {
 	normalizeDoctorSpecialtyName,
 	normalizeServiceCategoryName,
-	STATUTORY_CATEGORY_CODES_MAP,
 	STATUTORY_CATEGORY_DURATIONS_MAP,
 } from "./nomenclature804nMatcher.js";
 import {
@@ -301,16 +300,10 @@ export function analyzeTabularPricelist({
 				: "";
 		const specialty = normalizeDoctorSpecialtyName(specialtyRaw || category);
 
-		// Resolve 804n statutory code (ZERO MOCKS: no fake A16.07.999.xxx)
+		// Resolve 804n statutory code without fabricating a fake fallback service code.
 		let resolved804n = explicit804n;
-		if (!resolved804n) {
-			// Check if code matches 804n syntax (e.g. A16.07.002 or B01.065.001)
-			if (code && isOrder804nCode(code)) {
-				resolved804n = normalize804nCode(code);
-			} else {
-				// Statutory category default
-				resolved804n = STATUTORY_CATEGORY_CODES_MAP[category] || "A16.07.002";
-			}
+		if (!resolved804n && code && isOrder804nCode(code)) {
+			resolved804n = normalize804nCode(code);
 		}
 
 		// Extract duration

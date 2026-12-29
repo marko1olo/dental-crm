@@ -50,13 +50,22 @@ export function reviewReplyFor(
 	};
 }
 
+function resolveClinicLabel(clinicName?: string | null): string | null {
+	const cleaned = clinicName?.replace(/\s+/g, " ").trim() ?? "";
+	return cleaned.length > 0 ? cleaned : null;
+}
+
 export function mapReplyFor(
 	settings: DenteTelegramBotSettings,
+	clinicName?: string | null,
 ): TelegramWebhookReplyPackage {
+	const label = resolveClinicLabel(clinicName);
 	const buttons = mapButtons(settings);
 	if (!buttons.length) {
 		return {
-			text: "Ссылка на карту клиники пока не настроена. Попросите администратора добавить карточку клиники в настройках DENTE.",
+			text: label
+				? `Ссылка на карту клиники «${label}» пока не настроена. Попросите администратора добавить её в настройках.`
+				: "Ссылка на карту клиники пока не настроена. Попросите администратора добавить карточку клиники в настройках.",
 			replyMarkup: safeCommandKeyboard(settings, "clinic"),
 		};
 	}
@@ -70,15 +79,19 @@ export function mapReplyFor(
 export function unsafeTelegramAttachmentReplyFor(
 	settings: DenteTelegramBotSettings,
 	updateKind: DenteTelegramUpdateKind,
+	clinicName?: string | null,
 ): TelegramWebhookReplyPackage {
-	const label =
+	const label = resolveClinicLabel(clinicName);
+	const attachmentLabel =
 		updateKind === "voice"
 			? "Голосовые сообщения"
 			: updateKind === "photo"
 				? "Фото и снимки"
 				: "PDF, документы и файлы";
 	return {
-		text: `${label} в Telegram не принимаются как медицинские документы DENTE. Откройте защищенный портал или выберите кнопку: документы, памятки или администратор. Так клиника не потеряет файл и не смешает его с чужой картой.`,
+		text: label
+			? `${attachmentLabel} в Telegram не принимаются как медицинские документы клиники «${label}». Откройте защищенный портал или выберите кнопку: документы, памятки или администратор. Так файл не потеряется и не попадёт в чужую карту.`
+			: `${attachmentLabel} в Telegram не принимаются как медицинские документы клиники. Откройте защищенный портал или выберите кнопку: документы, памятки или администратор. Так файл не потеряется и не попадёт в чужую карту.`,
 		replyMarkup: safeCommandKeyboard(settings, "help"),
 		photoUrl: patientMenuCardPhoto(settings, "documents"),
 	};
@@ -86,7 +99,9 @@ export function unsafeTelegramAttachmentReplyFor(
 
 export function documentsReplyFor(
 	settings: DenteTelegramBotSettings,
+	clinicName?: string | null,
 ): TelegramWebhookReplyPackage {
+	const label = resolveClinicLabel(clinicName);
 	const portal = portalButton(settings, "documents");
 	const rows = [
 		[
@@ -103,7 +118,9 @@ export function documentsReplyFor(
 		mainMenuTelegramRow(),
 	].filter((row) => row.length);
 	return {
-		text: "DENTE: договоры, согласия, акты, счета, чеки, возвраты и налоговые справки открываются только в защищенном портале клиники. В Telegram доступны уведомления и кнопка перехода, без вложений с медданными.",
+		text: label
+			? `Документы клиники «${label}» (договоры, согласия, акты, счета, чеки, возвраты и налоговые справки) открываются только в защищенном портале. В Telegram доступны уведомления и кнопка перехода, без вложений с медданными.`
+			: "Договоры, согласия, акты, счета, чеки, возвраты и налоговые справки открываются только в защищенном портале клиники. В Telegram доступны уведомления и кнопка перехода, без вложений с медданными.",
 		replyMarkup: rows.length
 			? { inline_keyboard: rows }
 			: safeCommandKeyboard(settings, "help"),
@@ -113,7 +130,9 @@ export function documentsReplyFor(
 
 export function careReplyFor(
 	settings: DenteTelegramBotSettings,
+	clinicName?: string | null,
 ): TelegramWebhookReplyPackage {
+	const label = resolveClinicLabel(clinicName);
 	const portal = portalButton(settings, "care");
 	const rows = [
 		[
@@ -147,7 +166,9 @@ export function careReplyFor(
 		mainMenuTelegramRow(),
 	].filter((row) => row.length);
 	return {
-		text: "DENTE: памятки после удаления, имплантации, пломбы, эндодонтии, хирургии, анестезии, гигиены, протезирования, ортодонтии и пародонтологии выдаются в портале после оформления приема. Выберите нужную памятку кнопкой ниже; бот присылает безопасное уведомление и кнопку, когда памятка готова.",
+		text: label
+			? `Памятки клиники «${label}» после удаления, имплантации, пломбы, эндодонтии, хирургии, анестезии, гигиены, протезирования, ортодонтии и пародонтологии выдаются в портале после приема. Выберите нужную памятку кнопкой ниже — бот пришлет уведомление, когда она готова.`
+			: "Памятки после удаления, имплантации, пломбы, эндодонтии, хирургии, анестезии, гигиены, протезирования, ортодонтии и пародонтологии выдаются в портале после приема. Выберите нужную памятку кнопкой ниже — бот пришлет уведомление, когда она готова.",
 		replyMarkup: rows.length
 			? { inline_keyboard: rows }
 			: safeCommandKeyboard(settings, "help"),
@@ -159,19 +180,19 @@ export function documentSubmenuReplyFor(
 	settings: DenteTelegramBotSettings,
 	topic: "tax" | "billing" | "medical" | "patientForms",
 	requestResult?: { text: string; linked: boolean } | null,
+	clinicName?: string | null,
 ): TelegramWebhookReplyPackage {
+	const label = resolveClinicLabel(clinicName);
+	const clinicPhrase = label ? `Клиника «${label}»` : "Клиника";
 	const portal = portalButton(
 		settings,
 		topic === "tax" ? "tax" : topic === "billing" ? "billing" : "documents",
 	);
 	const texts = {
-		tax: "Налоговая: DENTE помогает подготовить заявление, данные для КНД 1151156, старую справку для расходов 2021-2023 и реестр оплат. Нужны фискальные чеки и данные плательщика. Готовые справки открываются в защищенном портале.",
-		billing:
-			"Оплата и чеки: DENTE помогает подготовить счет, чек, акт выполненных работ, график рассрочки или запрос на корректировку/возврат. Суммы и документы выдаются только через защищенный портал после проверки администратором.",
-		medical:
-			"Медкарта: выписка, запрос копий, расписка выдачи, DICOM/КЛКТ и другие медицинские документы готовятся в DENTE и выдаются через защищенный портал после проверки личности и полномочий.",
-		patientForms:
-			"Формы пациента: анкета, согласия, отказ, ПДн, представитель, фото/видео и документы визита заполняются в DENTE. Если нужна бумажная копия или помощь, нажмите кнопку администратора.",
+		tax: `Налоговая: ${clinicPhrase} помогает подготовить заявление, данные для КНД 1151156, старую справку для расходов 2021-2023 и реестр оплат. Нужны кассовые чеки и данные плательщика. Готовые справки открываются в защищенном портале.`,
+		billing: `Оплата и чеки: ${clinicPhrase} помогает подготовить счет, чек, акт выполненных работ, график рассрочки или запрос на корректировку и возврат. Суммы и документы выдаются только через защищенный портал после проверки администратором.`,
+		medical: `Медкарта: выписка, запрос копий, расписка выдачи, снимки КЛКТ и другие медицинские документы готовятся ${label ? `в клинике «${label}»` : "в клинике"} и выдаются через защищенный портал после проверки личности и полномочий.`,
+		patientForms: `Формы пациента: анкета, согласия, отказ, обработка персональных данных, представитель и документы визита заполняются ${label ? `в клинике «${label}»` : "в клинике"}. Если нужна бумажная копия или помощь, нажмите кнопку администратора.`,
 	};
 	const rows = [
 		portal,

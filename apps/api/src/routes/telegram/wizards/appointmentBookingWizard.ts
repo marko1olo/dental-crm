@@ -14,12 +14,21 @@ export function telegramFeatureEnabled(
 	return settings.enabledFeatures.includes(feature);
 }
 
+function resolveClinicDisplayLabel(clinicName?: string | null): string | null {
+	const cleaned = clinicName?.replace(/\s+/g, " ").trim() ?? "";
+	return cleaned.length > 0 ? cleaned : null;
+}
+
 export function featureDisabledReplyFor(
 	settings: DenteTelegramBotSettings,
 	title: string,
+	clinicName?: string | null,
 ): TelegramWebhookReplyPackage {
+	const label = resolveClinicDisplayLabel(clinicName);
 	return {
-		text: `${title} сейчас отключены в настройках клиники DENTE. Выберите доступное действие кнопками ниже или позовите администратора.`,
+		text: label
+			? `${title} сейчас отключены в настройках клиники «${label}». Выберите доступное действие кнопками ниже или позовите администратора.`
+			: `${title} сейчас отключены в настройках клиники. Выберите доступное действие кнопками ниже или позовите администратора.`,
 		replyMarkup: safeCommandKeyboard(settings, "help"),
 		photoUrl: patientMenuCardPhoto(settings, "mainMenu"),
 	};
@@ -57,12 +66,17 @@ export async function startCommandReplyFor(
 		scope,
 		settings,
 	);
+	const label = resolveClinicDisplayLabel(scope.clinicName);
 	if (linkedStartReply.linked) {
 		return {
 			text:
 				linkedStartReply.subjectType === "staff"
-					? "DENTE: рабочий Telegram подключен. Выберите расписание, связь или откройте защищенный DENTE-портал. ФИО пациентов и медицинские детали в Telegram не отправляются."
-					: "DENTE: Telegram подключен к клинике. Выберите расписание, документы, памятки или связь с администратором кнопками ниже. Медицинские документы открываются только в защищенном портале.",
+					? label
+						? `Рабочий Telegram клиники «${label}» подключен. Выберите расписание, связь или откройте защищенный портал. ФИО пациентов и медицинские детали в Telegram не отправляются.`
+						: "Рабочий Telegram подключен. Выберите расписание, связь или откройте защищенный портал клиники. ФИО пациентов и медицинские детали в Telegram не отправляются."
+					: label
+						? `Telegram подключен к клинике «${label}». Выберите расписание, документы, памятки или связь с администратором кнопками ниже. Медицинские документы открываются только в защищенном портале.`
+						: "Telegram подключен к клинике. Выберите расписание, документы, памятки или связь с администратором кнопками ниже. Медицинские документы открываются только в защищенном портале.",
 			replyMarkup:
 				linkedStartReply.subjectType === "staff"
 					? (linkedStartReply.replyMarkup ??
@@ -75,7 +89,9 @@ export async function startCommandReplyFor(
 		};
 	}
 	return {
-		text: "Бот DENTE подключен. Отсканируйте QR из приложения клиники или отправьте одноразовый код вручную, чтобы безопасно привязать чат. Дальше выбирайте действия кнопками ниже; команды нужны только как запасной вариант. Медицинские документы открываются только в защищенном портале.",
+		text: label
+			? `Бот клиники «${label}» подключен. Отсканируйте QR-код на стойке администратора или отправьте одноразовый код вручную, чтобы привязать чат. Дальше выбирайте действия кнопками ниже. Медицинские документы открываются только в защищенном портале.`
+			: "Бот клиники подключен. Отсканируйте QR-код у администратора или отправьте одноразовый код вручную, чтобы привязать чат. Дальше выбирайте действия кнопками ниже. Медицинские документы открываются только в защищенном портале.",
 		replyMarkup: safeCommandKeyboard(settings, "start"),
 		photoUrl: patientMenuCardPhoto(settings, "mainMenu"),
 	};
@@ -83,9 +99,13 @@ export async function startCommandReplyFor(
 
 export function helpCommandReplyFor(
 	settings: DenteTelegramBotSettings,
+	clinicName?: string | null,
 ): TelegramWebhookReplyPackage {
+	const label = resolveClinicDisplayLabel(clinicName);
 	return {
-		text: "DENTE работает кнопками: расписание, документы, памятки, связь с администратором, отзыв и карта клиники. Команды остаются запасным вариантом. Медицинские данные в Telegram не отправляются.",
+		text: label
+			? `Бот клиники «${label}» работает кнопками: расписание, документы, памятки, связь с администратором, отзыв и карта. Медицинские данные в Telegram не отправляются.`
+			: "Бот клиники работает кнопками: расписание, документы, памятки, связь с администратором, отзыв и карта. Медицинские данные в Telegram не отправляются.",
 		replyMarkup: safeCommandKeyboard(settings, "help"),
 		photoUrl: patientMenuCardPhoto(settings, "mainMenu"),
 	};
@@ -93,9 +113,13 @@ export function helpCommandReplyFor(
 
 export function privacyCommandReplyFor(
 	settings: DenteTelegramBotSettings,
+	clinicName?: string | null,
 ): TelegramWebhookReplyPackage {
+	const label = resolveClinicDisplayLabel(clinicName);
 	return {
-		text: "DENTE по умолчанию не отправляет диагнозы, КТ, рентген, планы лечения и налоговые PDF через Telegram. В Telegram уходят только безопасные уведомления и ссылки.",
+		text: label
+			? `Клиника «${label}» не отправляет диагнозы, КТ, рентген, планы лечения и налоговые справки через Telegram. В чат приходят только безопасные уведомления и ссылки на портал.`
+			: "Клиника не отправляет диагнозы, КТ, рентген, планы лечения и налоговые справки через Telegram. В чат приходят только безопасные уведомления и ссылки на портал.",
 		replyMarkup: safeCommandKeyboard(settings, "privacy"),
 		photoUrl: patientMenuCardPhoto(settings, "mainMenu"),
 	};
@@ -103,10 +127,14 @@ export function privacyCommandReplyFor(
 
 export function clinicCommandReplyFor(
 	settings: DenteTelegramBotSettings,
+	clinicName?: string | null,
 ): TelegramWebhookReplyPackage {
-	const portal = settings.patientPortalBaseUrl || "защищенный портал DENTE";
+	const label = resolveClinicDisplayLabel(clinicName);
+	const portal = settings.patientPortalBaseUrl?.trim() || "защищенный портал клиники";
 	return {
-		text: `Попросите администратора открыть DENTE и показать QR-код подключения. QR сам откроет бот с одноразовым кодом; если камера недоступна, код можно отправить сюда вручную. Портал клиники: ${portal}.`,
+		text: label
+			? `Попросите администратора клиники «${label}» показать QR-код подключения. Камера откроет бот с одноразовым кодом; если камеры нет, отправьте код сюда вручную. Портал клиники: ${portal}.`
+			: `Попросите администратора клиники показать QR-код подключения. Камера откроет бот с одноразовым кодом; если камеры нет, отправьте код сюда вручную. Портал клиники: ${portal}.`,
 		replyMarkup: safeCommandKeyboard(settings, "clinic"),
 		photoUrl: patientMenuCardPhoto(settings, "mainMenu"),
 	};

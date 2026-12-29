@@ -595,6 +595,105 @@ describe("Wave B8 — DmsClaimsRegistry (MEE + Bank Reconciliation) & LicensingS
 		assert.ok(actRes.payload.includes("РЕЕСТР-B8-2026-11"));
 		assert.ok(actRes.payload.includes("Соколов Дмитрий Петрович"));
 
+		// 1.8b Позиция без кода услуги: XML-экспорт обязан отклоняться с 400 MISSING_DMS_SERVICE_CODE (без приписки ложной пломбы A16.07.002)
+		const missingCodeAddRes = await app.inject({
+			method: "POST",
+			url: `/api/insurance/dms-registries/${registryId}/items`,
+			headers: {
+				...headersA,
+				"idempotency-key": generateUuidV7(),
+			},
+			payload: {
+				items: [
+					{
+						sourceKey: `manual:no-code-${registryId}`,
+						serviceDate: "2026-11-20",
+						patientFullName: "Соколов Дмитрий Петрович",
+						policyNumber: "SOGAZ-2026-001",
+						letterNumber: "ГП-СОГАЗ-001",
+						serviceCode804n: "",
+						serviceName: "Позиция без кода услуги",
+						diagnosisMkb10: "",
+						quantity: 1,
+						unitPriceKopecks: 100_000,
+						totalGrossKopecks: 100_000,
+						patientPaidKopecks: 0,
+						insurerClaimedKopecks: 100_000,
+					},
+				],
+			},
+		});
+		assert.equal(missingCodeAddRes.statusCode, 409, "Paid registry blocks adding items");
+
+		// Создаём отдельный черновой реестр для проверки экспорта позиции без serviceCode804n
+		const draftRegRes = await app.inject({
+			method: "POST",
+			url: "/api/insurance/dms-registries",
+			headers: {
+				...headersA,
+				"idempotency-key": generateUuidV7(),
+			},
+			payload: {
+				clinicId: CLINIC_A_ID,
+				contractId: CONTRACT_A_ID,
+				insurerKey: "sogaz",
+				insurerName: "АО «СОГАЗ»",
+				insurerInn: "7730040560",
+				registryNumber: "РЕЕСТР-B8-NOCODE",
+				periodStart: "2026-11-01",
+				periodEnd: "2026-11-30",
+			},
+		});
+		assert.equal(draftRegRes.statusCode, 201, draftRegRes.payload);
+		const draftRegId = String(getRecord(parseJsonObject(draftRegRes.payload), "registry").id);
+		const addNoCodeRes = await app.inject({
+			method: "POST",
+			url: `/api/insurance/dms-registries/${draftRegId}/items`,
+			headers: {
+				...headersA,
+				"idempotency-key": generateUuidV7(),
+			},
+			payload: {
+				items: [
+					{
+						sourceKey: `manual:no-code-${draftRegId}`,
+						serviceDate: "2026-11-20",
+						patientFullName: "Соколов Дмитрий Петрович",
+						policyNumber: "SOGAZ-2026-001",
+						letterNumber: "ГП-СОГАЗ-001",
+						serviceCode804n: "",
+						serviceName: "Позиция без кода услуги",
+						diagnosisMkb10: "",
+						quantity: 1,
+						unitPriceKopecks: 100_000,
+						totalGrossKopecks: 100_000,
+						patientPaidKopecks: 0,
+						insurerClaimedKopecks: 100_000,
+					},
+				],
+			},
+		});
+		assert.equal(addNoCodeRes.statusCode, 200, addNoCodeRes.payload);
+
+		const xmlNoCodeRes = await app.inject({
+			method: "GET",
+			url: `/api/insurance/dms-registries/${draftRegId}?format=xml`,
+			headers: headersA,
+		});
+		assert.equal(xmlNoCodeRes.statusCode, 400, xmlNoCodeRes.payload);
+		assert.equal(parseJsonObject(xmlNoCodeRes.payload).error, "MISSING_DMS_SERVICE_CODE");
+
+		const csvNoCodeRes = await app.inject({
+			method: "GET",
+			url: `/api/insurance/dms-registries/${draftRegId}?format=csv`,
+			headers: headersA,
+		});
+		assert.equal(csvNoCodeRes.statusCode, 200, csvNoCodeRes.payload);
+		assert.equal(csvNoCodeRes.payload.includes("A16.07.002"), false);
+		assert.equal(csvNoCodeRes.payload.includes("K02.9"), false);
+		assert.ok(csvNoCodeRes.payload.includes("Не указан"));
+		assert.ok(csvNoCodeRes.payload.includes("Диагноз не указан"));
+
 		// 1.9 RLS-изоляция: Организация B не видит реестр Организации A и не может его изменять
 		const crossListRes = await app.inject({
 			method: "GET",

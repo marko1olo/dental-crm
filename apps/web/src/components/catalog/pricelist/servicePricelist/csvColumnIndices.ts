@@ -1,7 +1,7 @@
 /**
  * DENTE Dental CRM — Statutory Service Catalog & Nomenclature
  *
- * CSV Column Indices & Statutory Fallback Mapping
+ * CSV Column Indices
  */
 
 export interface CsvColumnIndices {
@@ -20,16 +20,3 @@ export interface CsvColumnIndices {
 	colIcd: number;
 	colDur: number;
 }
-
-export const CATEGORY_CODE_FALLBACK: Record<string, string> = {
-	therapy: "A16.07.002",
-	surgery: "A16.07.001",
-	orthopedics: "A16.07.004",
-	orthodontics: "A16.07.048",
-	hygiene: "A16.07.051",
-	periodontics: "A16.07.039",
-	radiology: "A06.07.003",
-	consultation: "B01.065.001",
-	pediatric: "A16.07.002",
-	anesthesia: "B01.003.004.005",
-};

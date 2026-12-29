@@ -279,7 +279,12 @@ export async function renderDmsRegistryExport(
 		contractDate,
 	};
 
+	const invalidCodeItems: string[] = [];
 	const records: DmsRegistryRecord[] = items.map((item) => {
+		const rawServiceCode = item.serviceCode804n?.trim() || "";
+		if (!rawServiceCode) {
+			invalidCodeItems.push(item.serviceName || item.id);
+		}
 		const grossKop = Number(item.totalGrossKopecks);
 		const patKop = Number(item.patientPaidKopecks);
 		const acceptedKop = Number(item.insurerAcceptedKopecks);
@@ -302,10 +307,10 @@ export async function renderDmsRegistryExport(
 			patientGender: "М",
 			policyNumber: item.policyNumber || "—",
 			guaranteeLetterNumber: item.letterNumber || "—",
-			icd10Code: item.diagnosisMkb10 || "K02.9",
-			icd10DescriptionRu: item.diagnosisMkb10 || "Стоматологическое лечение",
+			icd10Code: item.diagnosisMkb10 || "",
+			icd10DescriptionRu: item.diagnosisMkb10 || "Диагноз не указан",
 			...(toothNum && toothNum > 0 ? { toothNumberFdi: toothNum } : {}),
-			serviceCode804n: item.serviceCode804n || "A16.07.002",
+			serviceCode804n: rawServiceCode || "Не указан",
 			serviceNameRu: item.serviceName,
 			doctorFullName: "Врач-стоматолог",
 			quantity: item.quantity,
@@ -316,6 +321,15 @@ export async function renderDmsRegistryExport(
 			insurerClaimKopecks: acceptedKop,
 		};
 	});
+
+	if (format === "xml" && invalidCodeItems.length > 0) {
+		const sample = invalidCodeItems.slice(0, 5).join(", ");
+		throw new DmsClaimsRegistryError(
+			400,
+			"MISSING_DMS_SERVICE_CODE",
+			`Для XML-экспорта реестра ДМС укажите код услуги у позиций: ${sample}.`,
+		);
+	}
 
 	const registryDate =
 		registry.reconciliationActDate ||

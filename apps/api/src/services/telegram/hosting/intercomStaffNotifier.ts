@@ -310,7 +310,7 @@ export class TelegramIntercomStaffNotifier {
 			await answerTelegramCallbackQuery({
 				botToken: params.botToken,
 				callbackQueryId: params.callbackQueryId,
-				text: `DENTE: Ответ «${ackLabel}» передан врачу!`,
+				text: `Ответ «${ackLabel}» передан врачу.`,
 			});
 		}
 

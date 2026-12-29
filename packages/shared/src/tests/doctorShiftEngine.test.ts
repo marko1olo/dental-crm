@@ -431,6 +431,29 @@ describe("Wave 21 Domain 2: Doctor Shift Engine & Mobile PWA Operations", () => 
 			const custom = generateDoctorShiftNumber("2026-08-29", { customShiftNumber: "СМ-20260829-VIP" });
 			assert.equal(custom, "СМ-20260829-VIP");
 		});
+		it("6.4 leaves code804n empty instead of fabricating A16.07.001 when service code is missing", () => {
+			const adapted = adaptToDoctorShiftAppointments({
+				shiftDateIso: "2026-08-29",
+				doctorId: "doc-1",
+				appointments: [
+					{
+						id: "apt-no-code",
+						doctorId: "doc-1",
+						patientId: "pat-1",
+						patientFullName: "Тестов Пациент",
+						startsAt: "2026-08-29T09:00:00.000Z",
+						endsAt: "2026-08-29T10:00:00.000Z",
+						status: "completed",
+						services: [
+							{ id: "s1", nameRu: "Процедура без кода", finalRevenueKop: 500000 },
+							{ id: "s2", code804n: "  A16.07.051  ", nameRu: "Профгигиена", finalRevenueKop: 400000 },
+						],
+					},
+				],
+			});
+			assert.equal(adapted[0]?.services[0]?.code804n, "");
+			assert.equal(adapted[0]?.services[1]?.code804n, "A16.07.051");
+		});
 	});
 
 	describe("7. Honest Doctor Shift Worklog & SanPiN Sterilization (Mandate 8e)", () => {
