@@ -49,10 +49,11 @@ export function generateEndoCardPrintHtml(params: {
 	<meta charset="utf-8" />
 	<title>Эндодонтическая карта зуба #${params.toothNumber} — ${patientNameSafe}</title>
 	<style>
+		:root { --primary: #115e59; }
 		@page { size: A4; margin: 15mm 15mm 15mm 15mm; }
 		body { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Arial, sans-serif; font-size: 11pt; color: #0f172a; margin: 0; padding: 0; line-height: 1.4; }
 		h1 { font-size: 15pt; margin: 0 0 4px 0; letter-spacing: 0.2px; }
-		.header { border-bottom: 2px solid var(--primary, #0d9488); padding-bottom: 8px; margin-bottom: 12px; }
+		.header { border-bottom: 2px solid var(--primary, #115e59); padding-bottom: 8px; margin-bottom: 12px; }
 		.clinic { font-size: 10pt; color: #475569; margin-bottom: 4px; }
 		.meta-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 6px 16px; margin-bottom: 12px; font-size: 10pt; }
 		.meta-item { display: flex; }
@@ -70,7 +71,7 @@ export function generateEndoCardPrintHtml(params: {
 	<div class="header">
 		<div class="clinic">${clinicHeaderText}</div>
 		<h1>Эндодонтическая карта лечения корневых каналов</h1>
-		<div style="font-weight: 600; color: var(--primary, #0d9488);">Зуб FDI: #${params.toothNumber} (${escapeHtml(params.toothAnatomicalName)})</div>
+		<div style="font-weight: 600; color: var(--primary, #115e59);">Зуб FDI: #${params.toothNumber} (${escapeHtml(params.toothAnatomicalName)})</div>
 	</div>
 
 	<div class="meta-grid">

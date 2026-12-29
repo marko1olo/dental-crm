@@ -22,13 +22,13 @@ export function formatConsumablesDeductionReceipt(
 	const hSep = "=".repeat(78);
 	const sSep = "-".repeat(78);
 	const overdraftLabel = result.hasOverdraft
-		? "ВНИМАНИЕ: Зафиксирован отрицательный остаток (мягкий овердрафт склада)"
+		? "ВНИМАНИЕ: Зафиксирован отрицательный остаток (списание в минус)"
 		: "В пределах складского остатка (норма)";
 	const items = result.items.length === 0
 		? ["  (Расходные материалы не привязаны к данной услуге. Списание не производилось)"]
 		: result.items.flatMap((item, idx) => [
 				`${String(idx + 1).padStart(2, " ")}. ${item.inventoryItemName}`,
-				`    ID позиции: ${item.inventoryItemId} | Списано: ${formatQuantityRu(item.deductedQuantity, item.unit)} | До списания: ${formatQuantityRu(item.currentStock, item.unit)} | После списания: ${formatQuantityRu(item.resultingStock, item.unit)} | Статус: ${item.isOverdraft ? "[ОВЕРДРАФТ]" : "[НОРМА]"}`,
+				`    ID позиции: ${item.inventoryItemId} | Списано: ${formatQuantityRu(item.deductedQuantity, item.unit)} | До списания: ${formatQuantityRu(item.currentStock, item.unit)} | После списания: ${formatQuantityRu(item.resultingStock, item.unit)} | Статус: ${item.isOverdraft ? "[В МИНУС]" : "[НОРМА]"}`,
 			]);
 
 	return [
@@ -42,7 +42,7 @@ export function formatConsumablesDeductionReceipt(
 		`Статус склада:          ${overdraftLabel}`, sSep,
 		"СПЕЦИФИКАЦИЯ СПИСАННЫХ РАСХОДНЫХ МАТЕРИАЛОВ:", ...items, sSep,
 		`Всего позиций: ${result.items.length}`,
-		`Наличие дефицита / овердрафта: ${result.hasOverdraft ? "ДА (требуется пополнение запасов)" : "НЕТ"}`,
+		`Дефицит на складе (уход в минус): ${result.hasOverdraft ? "ДА (требуется пополнение запасов)" : "НЕТ"}`,
 		"", "ОТВЕТСТВЕННЫЕ ЛИЦА:",
 		"Отпустил (медсестра / склад):  _________________ / ________________________",
 		`Списано в приеме (врач):       _________________ / ${doctorName || "________________________"}`, hSep,
@@ -71,7 +71,7 @@ export function formatConsumablesWriteOffA4Report(
 		: result.items.flatMap((item, i) => {
 				const tooth = item.toothNumber ? ` [Зуб ${item.toothNumber}]` : "";
 				const code = item.service804nCode ? ` (${item.service804nCode})` : "";
-				const flag = item.isOverdraft ? " [!] ОВЕРДРАФТ" : "";
+				const flag = item.isOverdraft ? " [!] В МИНУС" : "";
 				return [
 					`   ${i + 1}. ${item.itemName}${tooth}${code}${flag}`,
 					`      Списано: ${item.deductedQty} ${item.unit ?? "шт."} | Себестоимость: ${item.totalCostPriceRub} | Остаток склада: ${item.remainingQty} ${item.unit ?? "шт."}`,
@@ -79,7 +79,7 @@ export function formatConsumablesWriteOffA4Report(
 			});
 
 	const overdraftBlock = result.hasOverdraft ? [
-		"   [!] ВНИМАНИЕ: Зафиксирован мягкий овердрафт складских позиций.",
+		"   [!] ВНИМАНИЕ: Зафиксировано списание в минус по складским позициям.",
 		...result.softOverdrafts.map((w) => `       - ${w}`),
 		"   Клинический приоритет: проведение лечения и оказание медицинской помощи пациенту не блокируются.",
 		"   Уведомление направлено в отдел снабжения для планового пополнения.",

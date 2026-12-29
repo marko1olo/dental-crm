@@ -70,7 +70,8 @@ describe("treatmentConsumablesEngine — Soft Negative Stock (Mandates 8e, 8n)",
 		assert.equal(deduction.deductedItems.length, 1);
 		assert.equal(deduction.deductedItems[0]?.remainingQty, -2);
 		assert.equal(deduction.softOverdrafts.length, 1);
-		assert.ok(deduction.softOverdrafts[0]?.includes("Складской овердрафт"));
+		assert.ok(deduction.softOverdrafts[0]?.includes("Списание в минус"));
+		assert.doesNotMatch(deduction.softOverdrafts[0] ?? "", /овердрафт/i);
 		assert.ok(deduction.softOverdrafts[0]?.includes("Операция не блокируется"));
 	});
 });

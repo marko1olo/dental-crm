@@ -366,6 +366,22 @@ describe("Wave 122: Treatment Consumables Consumption Engine", () => {
 		assert.ok(receipt.includes("[НОРМА]"));
 		assert.ok(receipt.includes("ОТВЕТСТВЕННЫЕ ЛИЦА"));
 
+		// Test 7b: overdraft receipt uses plain clinical Russian without "овердрафт"
+		const overdraftResult = calculateConsumablesForTreatment(event, sampleFillingLinks, {
+			"mat-anes-01": 0,
+			"mat-comp-01": 0,
+			"mat-brush-01": 0,
+		});
+		const overdraftReceipt = formatConsumablesDeductionReceipt(
+			overdraftResult,
+			"Д-р Барабаш С.В.",
+			"Смирнова Е.А.",
+		);
+		assert.ok(overdraftReceipt.includes("списание в минус"));
+		assert.ok(overdraftReceipt.includes("[В МИНУС]"));
+		assert.ok(overdraftReceipt.includes("Дефицит на складе (уход в минус): ДА"));
+		assert.doesNotMatch(overdraftReceipt, /овердрафт/i);
+
 		// Strict Mandate 8d check: ZERO cartoon emojis
 		const emojiPattern =
 			/[\u{1F300}-\u{1F5FF}\u{1F600}-\u{1F64F}\u{1F680}-\u{1F6FF}\u{2600}-\u{26FF}\u{2700}-\u{27BF}\u{1F900}-\u{1F9FF}\u{1F018}-\u{1F270}]/u;

@@ -306,7 +306,8 @@ describe("Wave 134: Treatment Consumables & 804n Inventory Linkage Engine", () =
 			const anesth = result.items.find((i) => i.inventoryItemId === "inv-anesth-articaine");
 			assert.ok(anesth);
 			assert.equal(anesth.isOverdraft, true);
-			assert.ok(anesth.overdraftWarning?.includes("Складской овердрафт"));
+			assert.ok(anesth.overdraftWarning?.includes("Списание в минус"));
+			assert.doesNotMatch(anesth.overdraftWarning ?? "", /овердрафт/i);
 			assert.ok(!anesth.overdraftWarning?.includes("Мандат"));
 			assert.ok(anesth.overdraftWarning?.includes("Операция не блокируется"));
 
@@ -430,10 +431,11 @@ describe("Wave 134: Treatment Consumables & 804n Inventory Linkage Engine", () =
 				cardRecordNumber: "043-У-999",
 			});
 
-			assert.ok(report.includes("[!] ВНИМАНИЕ: Зафиксирован мягкий овердрафт складских позиций"));
+			assert.ok(report.includes("[!] ВНИМАНИЕ: Зафиксировано списание в минус по складским позициям"));
 			assert.ok(report.includes("Клинический приоритет: проведение лечения и оказание медицинской помощи пациенту не блокируются"));
 			assert.ok(!report.includes("Мандат"));
-			assert.ok(report.includes("[!] ОВЕРДРАФТ"));
+			assert.ok(report.includes("[!] В МИНУС"));
+			assert.doesNotMatch(report, /овердрафт/i);
 
 			// STRICTLY 0 EMOJIS
 			assert.equal(

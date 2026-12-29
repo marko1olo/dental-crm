@@ -9,7 +9,7 @@ export const SENIOR_NURSE_TRACK_STEPS: readonly QuestStep[] = [
 		description:
 			"Оформляйте приход материалов и следите за позициями с низким остатком для своевременного заказа.",
 		clinicalTip:
-			"При нехватке позиции на складе приём врача не блокируется — овердрафт отобразится для пополнения.",
+			"Если материала нет в наличии, приём не остановится — позиция уйдёт в минус и появится в списке к пополнению.",
 		shortcutBadge: "Раздел Склад",
 		targetSelector: 'a[href="#inventory"]',
 		fallbackTargetSelector: 'a[href="#shift"]',

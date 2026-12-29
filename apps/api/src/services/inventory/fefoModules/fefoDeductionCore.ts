@@ -130,7 +130,7 @@ export async function deductFefo(
 	const transactionIds = await flushInventoryTransactions(tx, transactionsToInsert);
 
 	const isNegative = newStock < 0;
-	const finalWarning = warning ?? (isNegative ? `Внимание: допущен технический перерасход (остаток ${newStock} ед.). Требуется пополнение.` : undefined);
+	const finalWarning = warning ?? (isNegative ? `Остаток ушёл в минус (${newStock} ед.) — приём не блокируется. Внесите приход для пополнения.` : undefined);
 
 	if (isOverdraft || isNegative) {
 		onTenantTxCommit(() => {

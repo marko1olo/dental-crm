@@ -266,11 +266,12 @@ describe("Knowledge Search Engine (Mandate 8l)", () => {
 		assert.ok(cashierIssues[0]?.solution.includes("офлайн-очередь"));
 		assert.ok(cashierIssues[0]?.recoverySelector);
 
-		// Symptom: овердрафт склада
+		// Symptom: списание в минус склада
 		const overdraftIssues = findTroubleshooting("остаток ушёл в минус");
 		assert.ok(overdraftIssues.length > 0);
 		assert.strictEqual(overdraftIssues[0]?.componentId, "warehouse_fefo");
-		assert.ok(overdraftIssues[0]?.solution.includes("овердрафт"));
+		assert.ok(overdraftIssues[0]?.solution.includes("в минус"));
+		assert.doesNotMatch(overdraftIssues[0]?.solution ?? "", /овердрафт/i);
 
 		// Symptom: зуб не реагирует
 		const toothIssues = findTroubleshooting("зуб не реагирует на нажатие");

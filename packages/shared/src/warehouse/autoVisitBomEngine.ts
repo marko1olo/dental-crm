@@ -283,7 +283,7 @@ export function executeAutoVisitBomDeduction(
 		input.currentStockMap ?? {},
 		{
 			allowOverdraft: true, // МАНДАТ 8v/8aa: клиническое автосписание визита безусловно уходит в мягкий овердрафт без блокировки врача
-			overdraftMessagePrefix: "Складской овердрафт",
+			overdraftMessagePrefix: "Списание в минус",
 			overdraftMessageSuffix: "Накладная в пути. Лечение не блокируется.",
 		},
 	);

@@ -375,11 +375,24 @@ describe("RED TEAM INQUISITOR 3: WAREHOUSE FEFO & MULTI-TENDER CASH INQUISITION"
 			assert.equal(r6.deductedQty, 1, "Must deduct requested quantity");
 			assert.equal(r6.isOverdraft, true, "Exhausted stock deduction must record overdraft");
 			assert.equal(r6.deficitQty, 1, "Deficit must be exactly 1 unit");
+			assert.ok(r6.warning?.includes("списали в минус"), `Expected clinical RU warning, got: ${r6.warning}`);
+			assert.doesNotMatch(r6.warning ?? "", /технический перерасход|овердрафт/i);
 		});
 
 		await withFixtureTenant(orgId, async (tx) => {
 			const [item] = await tx.select().from(inventoryItems).where(eq(inventoryItems.id, raceItemId));
 			assert.equal(Number(item!.stockQuantity), -1, "Exhausted stock must decrement to -1 without blocking care");
+			const [overdraftTx] = await tx
+				.select()
+				.from(inventoryTransactions)
+				.where(
+					and(
+						eq(inventoryTransactions.itemId, raceItemId),
+						eq(inventoryTransactions.transactionType, "emergency_overdraft"),
+					),
+				);
+			assert.ok(overdraftTx?.notes?.includes("Списание в минус во время приёма"), `Expected clinical RU note, got: ${overdraftTx?.notes}`);
+			assert.doesNotMatch(overdraftTx?.notes ?? "", /технический перерасход|овердрафт/i);
 		});
 	});
 

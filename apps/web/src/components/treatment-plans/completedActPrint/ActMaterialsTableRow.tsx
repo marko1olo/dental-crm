@@ -49,7 +49,7 @@ export const ActMaterialsTableRow: React.FC<ActMaterialsTableRowProps> = ({ mat,
 					mat.isDeficit ? (
 						<span className="text-amber-700 dark:text-amber-400 font-bold flex items-center justify-center gap-1">
 							<AlertTriangle className="w-3.5 h-3.5 inline shrink-0 text-amber-600 dark:text-amber-400" />
-							<span>{mat.inStockQuantity} (Овердрафт -{mat.deficitQuantity})</span>
+							<span>{mat.inStockQuantity} (дефицит -{mat.deficitQuantity})</span>
 						</span>
 					) : (
 						<span className="text-emerald-700 font-semibold flex items-center justify-center gap-1">

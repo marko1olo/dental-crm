@@ -107,7 +107,20 @@ describe("Doctor Production Piece-Rate Salary & Material Write-Off (DENTE First 
 		assert.ok(actText.includes("АКТ 2-УРОВНЕВОГО СПИСАНИЯ МАТЕРИАЛОВ (СТАНДАРТ DENTE)"));
 		assert.ok(actText.includes("НЕ ИСПОЛЬЗОВАН ВРАЧОМ / ФЛАГ ВН"));
 		assert.ok(actText.includes("СКОРРЕКТИРОВАН ВРАЧОМ / ФЛАГ ВИ"));
+		assert.doesNotMatch(actText, /овердрафт/i);
 		assert.ok(!/[🎉🚀💡🦷📦📄⚠️]/.test(actText), "Mandate 8d: zero cartoon emojis");
+
+		const deficitResult = processClinicalMaterialWriteoff({
+			visitId: "vis-1030",
+			treatmentServiceId: "srv-impl-01",
+			treatmentServiceTitle: "Установка дентального имплантата",
+			norms,
+			currentStocks: { "mat-implant-osstem": 0 },
+			allowOverdraft: true,
+		});
+		const deficitActText = formatClinicalMaterialWriteoffAct(deficitResult, "Барабаш С.В.", "Иванов И.И.");
+		assert.ok(deficitActText.includes("Отрицательный остаток (списание в минус)"));
+		assert.doesNotMatch(deficitActText, /овердрафт/i);
 	});
 
 	// ─── 2. EXTRACT DEDUCTIBLE MATERIALS ────────────────────────────────────────

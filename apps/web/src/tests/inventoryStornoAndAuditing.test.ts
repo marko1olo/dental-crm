@@ -112,7 +112,8 @@ describe("Automated BOM Deduction and Automatic Storno on Service Removal (Manda
 		);
 
 		assert.ok(html.includes("data-testid=\"overdraft-warning-srv-row-overdraft\""));
-		assert.ok(html.includes("Материал отсутствует по учету (будет списан в овердрафт)"));
+		assert.ok(html.includes("Материала нет на складе — спишем в минус"));
+		assert.doesNotMatch(html, /овердрафт/i);
 	});
 
 	it("Удаление услуги инициирует автоматическое сторно с возвратом материалов на склад", () => {

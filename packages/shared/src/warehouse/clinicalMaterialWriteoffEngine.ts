@@ -251,7 +251,7 @@ export function formatClinicalMaterialWriteoffAct(
 		`Лечащий врач:           ${doctorName}`,
 		`Пациент:                ${patientName}`,
 		`Дата списания:          ${new Date(result.timestampIso).toLocaleString("ru-RU")}`,
-		`Состояние склада:       ${result.hasOverdraft ? "ВНИМАНИЕ: Отрицательный остаток (мягкий овердрафт)" : "Норма"}`,
+		`Состояние склада:       ${result.hasOverdraft ? "ВНИМАНИЕ: Отрицательный остаток (списание в минус)" : "Норма"}`,
 		lineSep,
 		"1. ДОРОГОСТОЯЩИЕ КЛИНИЧЕСКИЕ МАТЕРИАЛЫ (УЧЕТ В ЧЕКЕ / ВЫЧЕТ ИЗ ЗП ВРАЧА):",
 	];

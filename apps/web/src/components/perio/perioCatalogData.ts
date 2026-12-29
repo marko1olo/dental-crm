@@ -161,7 +161,7 @@ export async function deductPeriodontalConsumablesSoftOverdraft(
 
 	// В тестовом или бессерверном окружении Node.js без явного мока fetch возвращаем детерминированный результат
 	if (typeof window === "undefined" && Boolean(Reflect.get(globalThis, "process")) && !Reflect.get(globalThis, "__DENTE_TEST_MOCK_FETCH__")) {
-		return { success: true, deductedCount: items.length, messageRu: `Списано ${items.length} наим. материалов (Soft Negative Stock)` };
+		return { success: true, deductedCount: items.length, messageRu: `Списано ${items.length} поз. материалов (при нехватке — в минус)` };
 	}
 
 	try {
@@ -192,7 +192,7 @@ export async function deductPeriodontalConsumablesSoftOverdraft(
 		return {
 			success: true,
 			deductedCount: items.length,
-			messageRu: isOverdraft ? `Списано ${items.length} наим. материалов (Soft Negative Stock: овердрафт)` : `Списано ${items.length} наим. материалов (Soft Negative Stock)`,
+			messageRu: isOverdraft ? `Списано ${items.length} поз. материалов (списание в минус — внесите приход)` : `Списано ${items.length} поз. материалов`,
 		};
 	} catch (err) {
 		clientLogger.warn("Soft overdraft deduct network error", err, { module: "perioCatalogData" });

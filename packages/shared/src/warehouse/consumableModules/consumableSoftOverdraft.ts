@@ -22,7 +22,7 @@ export function processConsumablesStockDeduction(
 	options: ProcessStockDeductionOptions = {},
 ): ProcessStockDeductionResult {
 	const allowOverdraft = options.allowOverdraft !== false;
-	const prefix = options.overdraftMessagePrefix ?? "Складской овердрафт";
+	const prefix = options.overdraftMessagePrefix ?? "Списание в минус";
 
 	const stockTracker = new Map<string, number>();
 	if (currentStockMap instanceof Map) {

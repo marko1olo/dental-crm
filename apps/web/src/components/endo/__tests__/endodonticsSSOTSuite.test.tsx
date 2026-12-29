@@ -27,6 +27,7 @@ import {
 	getAnatomicalWorkingLength,
 } from "../endodonticsCatalogData";
 import { resolveClinicRoute } from "../../../router/routeResolver";
+import { contrastRatio, parseColor } from "../../../tests/helpers/cssTokenContrast";
 
 describe("🏛️ DENTE Endodontics Canonical SSOT & Root Canal Protocols Suite", () => {
 	describe("1. FDI Tooth Anatomy & Defaults (11..48)", () => {
@@ -296,12 +297,12 @@ describe("🏛️ DENTE Endodontics Canonical SSOT & Root Canal Protocols Suite"
 			assert.equal(htmlB.includes("Пациент А"), false);
 		});
 
-		it("generateEndoCardPrintHtml omits synthetic phone fallback when clinicPhone is empty and escapes HTML", () => {
+		it("generateEndoCardPrintHtml omits synthetic phone fallback, defines WCAG-compliant :root --primary (#115e59), and escapes HTML", () => {
 			const html = generateEndoCardPrintHtml({
 				clinicName: "",
 				clinicPhone: "",
 				patientName: "Пациент <Тест>",
-				doctorName: "Врач И.И.",
+				doctorName: "Врач И.И. <script>alert(1)</script>",
 				toothNumber: 16,
 				toothAnatomicalName: "Первый моляр верхней челюсти",
 				stageStamp: "COMPLETED",
@@ -309,7 +310,7 @@ describe("🏛️ DENTE Endodontics Canonical SSOT & Root Canal Protocols Suite"
 				irrigation: "NaOCl 3%",
 				rotarySystem: "ProTaper",
 				radiologyControl: "RVG",
-				protocolText: "Протокол",
+				protocolText: "Протокол <img src=x onerror=alert(2)>",
 				totalRubles: 4500,
 			});
 			assert.equal(html.includes("+7 (495) 123-45-67"), false);
@@ -317,6 +318,17 @@ describe("🏛️ DENTE Endodontics Canonical SSOT & Root Canal Protocols Suite"
 			assert.equal(html.includes("• Тел:"), false);
 			assert.ok(html.includes("Стоматологическая клиника"));
 			assert.ok(html.includes("Пациент &lt;Тест&gt;"));
+			assert.equal(html.includes("<script>alert(1)</script>"), false);
+			assert.equal(html.includes("<img src=x onerror=alert(2)>"), false);
+			assert.ok(html.includes("&lt;script&gt;alert(1)&lt;/script&gt;"));
+			assert.ok(html.includes("&lt;img src=x onerror=alert(2)&gt;"));
+			assert.equal(html.includes("#0d9488"), false, "Low-contrast #0d9488 must not remain in standalone A4 print HTML");
+			const rootMatch = /:root\s*\{\s*--primary\s*:\s*(#[0-9a-f]{6})\s*;/i.exec(html);
+			assert.ok(rootMatch?.[1], "Standalone A4 print HTML must define :root { --primary: #...; }");
+			assert.equal(rootMatch[1].toLowerCase(), "#115e59");
+			const ratio = contrastRatio(parseColor(rootMatch[1]), parseColor("#ffffff"));
+			assert.ok(ratio >= 7.0, `Expected contrast >= 7.0:1 on white A4 paper, got ${ratio.toFixed(2)}:1`);
+			assert.ok(html.includes("var(--primary, #115e59)"));
 		});
 	});
 });

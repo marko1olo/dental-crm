@@ -253,17 +253,28 @@ describe("Канонический SSOT пародонтологии и эксп
 		const res = await deductPeriodontalConsumablesSoftOverdraft("hygiene", "test-visit-123");
 		assert.strictEqual(res.success, true);
 		assert.ok(res.deductedCount > 0, "Должны быть списаны расходники гигиены");
-		assert.ok(res.messageRu.includes("Soft Negative Stock") || res.messageRu.includes("овердрафт"));
+		assert.ok(res.messageRu.includes("в минус"));
+		assert.doesNotMatch(res.messageRu, /овердрафт|Soft Negative Stock/i);
 
 		const normRes = await deductPeriodontalConsumablesSoftOverdraft("norm");
 		assert.strictEqual(normRes.success, true);
 		assert.strictEqual(normRes.deductedCount, 0);
 	});
 
-	it("14. Soft Negative Stock: обработка серверной ошибки (500) и сетевого сбоя без unhandled rejection", async () => {
+	it("14. Soft Negative Stock: обработка isOverdraft:true, серверной ошибки (500) и сетевого сбоя без unhandled rejection", async () => {
 		const originalFetch = globalThis.fetch;
 		Reflect.set(globalThis, "__DENTE_TEST_MOCK_FETCH__", true);
 		try {
+			// Симулируем ответ 200 с флагом дефицита
+			globalThis.fetch = Object.assign(
+				async () => new Response(JSON.stringify({ isOverdraft: true }), { status: 200 }),
+				{ preconnect: originalFetch.preconnect },
+			);
+			const overdraftRes = await deductPeriodontalConsumablesSoftOverdraft("hygiene", "test-visit-minus");
+			assert.strictEqual(overdraftRes.success, true);
+			assert.ok(overdraftRes.messageRu.includes("списание в минус — внесите приход"));
+			assert.doesNotMatch(overdraftRes.messageRu, /овердрафт|Soft Negative Stock/i);
+
 			// Симулируем ответ 500 от сервера склада
 			globalThis.fetch = Object.assign(
 				async () => new Response(JSON.stringify({}), { status: 500 }),

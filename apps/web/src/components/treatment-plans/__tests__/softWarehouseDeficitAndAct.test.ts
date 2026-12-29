@@ -6,6 +6,7 @@ import assert from "node:assert/strict";
 import test, { describe } from "node:test";
 import React from "react";
 import { renderToStaticMarkup } from "react-dom/server";
+import { ActMaterialsTableRow } from "../completedActPrint/ActMaterialsTableRow";
 import { ActPrintActionBarButtons } from "../completedActPrint/actionBar/ActPrintActionBarButtons";
 import {
 	calculateStageMaterialRequirements,
@@ -87,10 +88,23 @@ describe("Soft Warehouse Overdraft — Дефицит и Акт выполнен
 
 		assert.ok(deficitHtml.includes('data-testid="execute-act-writeoff-btn"'));
 		assert.ok(deficitHtml.includes("Списать материалы (в минус)"));
-		assert.ok(deficitHtml.includes("Овердрафт"));
+		assert.ok(deficitHtml.includes("Дефицит"));
+		assert.doesNotMatch(deficitHtml, /овердрафт/i);
 		assert.ok(deficitHtml.includes("до оприходования накладной"));
 		const hasHtmlDisabled = (html: string) => /<button[^>]*\sdisabled(?:\s*=|[\s>])/i.test(html);
 		assert.equal(hasHtmlDisabled(deficitHtml), false);
+
+		const deficitMaterial = actData.writtenOffMaterials.find((m) => m.isDeficit);
+		assert.ok(deficitMaterial);
+		const rowHtml = renderToStaticMarkup(
+			React.createElement("table", null,
+				React.createElement("tbody", null,
+					React.createElement(ActMaterialsTableRow, { mat: deficitMaterial, idx: 0 }),
+				),
+			),
+		);
+		assert.ok(rowHtml.includes(`(дефицит -${deficitMaterial.deficitQuantity})`));
+		assert.doesNotMatch(rowHtml, /овердрафт/i);
 
 		const normalHtml = renderToStaticMarkup(
 			React.createElement(ActPrintActionBarButtons, {

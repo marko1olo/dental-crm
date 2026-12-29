@@ -83,7 +83,7 @@ export function executeBatchConsumablesDeduction(
 		request.currentStockMap,
 		{
 			allowOverdraft: request.allowOverdraft !== false,
-			overdraftMessagePrefix: "Складской овердрафт",
+			overdraftMessagePrefix: "Списание в минус",
 			overdraftMessageSuffix: "Операция не блокируется.",
 		},
 	);

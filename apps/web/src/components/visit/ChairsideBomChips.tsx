@@ -164,7 +164,7 @@ export const ChairsideBomChips: React.FC<ChairsideBomChipsProps> = ({
 						Требуется закупка
 					</span>
 					<AlertCircle size={10} className="shrink-0 text-amber-600 dark:text-amber-400" />
-					<span>Материал отсутствует по учету (будет списан в овердрафт)</span>
+					<span>Материала нет на складе — спишем в минус</span>
 				</div>
 			)}
 		</div>

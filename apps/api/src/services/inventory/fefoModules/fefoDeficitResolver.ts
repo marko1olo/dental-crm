@@ -84,7 +84,7 @@ export function resolveDeficitAndOverdraft(params: {
 			// операция завершается успешно с мягким овердрафтом (код 200 OK)
 			// и неблокирующим статусом «Требуется пополнение».
 			isOverdraft = true;
-			warning = `Внимание: допущен технический перерасход по материалу «${inv.name}» (дефицит ${deficitQty} ${inv.unit ?? "ед."}). Требуется пополнение склада.`;
+			warning = `Материала «${inv.name}» не хватило — списали в минус (дефицит ${deficitQty} ${inv.unit ?? "ед."}). Приём не блокируется, внесите приход для пополнения.`;
 
 			additionalTransactions.push({
 				organizationId,
@@ -100,7 +100,7 @@ export function resolveDeficitAndOverdraft(params: {
 				isOverdraft: true,
 				userId: userId ?? null,
 				metadata: metadata ?? null,
-				notes: notes ? `${notes} (дефицит ${deficitQty} ед.)` : `Технический перерасход при оказании помощи (дефицит ${deficitQty} ед.)`,
+				notes: notes ? `${notes} (дефицит ${deficitQty} ед.)` : `Списание в минус во время приёма (дефицит ${deficitQty} ед.)`,
 			});
 
 			const safeUnit =
