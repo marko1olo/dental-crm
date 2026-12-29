@@ -109,13 +109,18 @@ describe('Statutory Order 804n Service Catalog & Pricelist Matrix Suite', () => 
 
 			const wedgeDefect = STATUTORY_ORDER_804N_PRESETS.find((p) => p.id === 'srv-a16-07-002-010-wedge');
 			assert.ok(wedgeDefect, 'Should contain wedge defect / erosion preset');
-			assert.equal(wedgeDefect.code804n, 'A16.07.002.010');
+			assert.equal(wedgeDefect.code804n, 'A16.07.002.005');
 			assert.equal(wedgeDefect.basePriceRub, 4200);
 
 			const usScaling = STATUTORY_ORDER_804N_PRESETS.find((p) => p.id === 'srv-a16-07-051-002');
 			assert.ok(usScaling, 'Should contain ultrasound scaling preset');
-			assert.equal(usScaling.code804n, 'A16.07.051.001');
+			assert.equal(usScaling.code804n, 'A22.07.002');
 			assert.equal(usScaling.basePriceRub, 3800);
+
+			const tempCrown = STATUTORY_ORDER_804N_PRESETS.find((p) => p.id === 'srv-a16-07-006-004');
+			assert.ok(tempCrown, 'Should contain temporary crown preset');
+			assert.equal(tempCrown.code804n, 'A16.07.004.002');
+			assert.equal(tempCrown.basePriceRub, 4500);
 		});
 	});
 
@@ -477,7 +482,8 @@ describe('Statutory Order 804n Service Catalog & Pricelist Matrix Suite', () => 
 			assert.ok(html.includes('Стоматологическая клиника «DENTE»'));
 			assert.ok(html.includes('Иванов И. И.'));
 			assert.ok(html.includes('A16.07.002.010'));
-			assert.ok(!html.includes('A16.07.002.001'));
+			assert.ok(html.includes('A16.07.002.001'));
+			assert.ok(html.includes('стоматологических цементов'));
 		});
 
 		it('generates Consumer Corner Stand compliant HTML with regulatory body info and Russian law citations', () => {

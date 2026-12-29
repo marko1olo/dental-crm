@@ -24,7 +24,8 @@ import {
 const logger = createApiLogger("pricelistQuery");
 
 /**
- * Наполнение прейскуранта клиники базовым набором по Приказу Минздрава РФ № 804н (30 услуг).
+ * Наполнение прейскуранта клиники базовым набором по Приказу Минздрава РФ № 804н
+ * (`BASELINE_804N_PRICELIST_SERVICES` из `@dental/shared`, 34 услуги).
  */
 export async function seedBaseline804nServicesInDb(
 	organizationId: string,

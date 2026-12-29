@@ -5,6 +5,7 @@
  * Consolidated statutory & baseline surgical and implantology presets.
  */
 
+import { getBaselineWebServicesByCategory } from "@dental/shared";
 import { STATUTORY_VAT_EXEMPTION_NOTE } from "./constants";
 import type { ServicePricelistItem } from "./types";
 
@@ -190,144 +191,23 @@ export const SURGERY_STATUTORY_PRESETS: readonly ServicePricelistItem[] = [
 	...SURGERY_STATUTORY_PRESETS_PART2,
 ];
 
-export const SURGERY_BASELINE_SERVICES_PART1: readonly ServicePricelistItem[] = [
-	{
-		id: "srv-base-17",
-		code804n: "A16.07.001.002",
-		statutoryTitle804n: "Удаление постоянного зуба простое",
-		commercialTitle: "Простое удаление однокорневого постоянного зуба с гемостазом",
-		category: "surgery",
-		specialty: "surgeon",
-		basePriceRub: 3200,
-		basePriceKopecks: 320000,
-		vatRate: 0,
-		vatExemptionArticle: STATUTORY_VAT_EXEMPTION_NOTE,
-		icd10Indications: ["K04.7", "K08.1"],
-		estimatedDurationMin: 30,
-		isActive: true,
-		isArchived: false,
-		tags: ["удаление", "хирургия", "зуб"],
-	},
-	{
-		id: "srv-base-18",
-		code804n: "A16.07.001.003",
-		statutoryTitle804n: "Удаление зуба сложное с разъединением корней",
-		commercialTitle:
-			"Сложное атравматичное удаление многокорневого зуба с фрагментацией корней",
-		category: "surgery",
-		specialty: "surgeon",
-		basePriceRub: 5500,
-		basePriceKopecks: 550000,
-		vatRate: 0,
-		vatExemptionArticle: STATUTORY_VAT_EXEMPTION_NOTE,
-		icd10Indications: ["K04.7", "K08.1"],
-		estimatedDurationMin: 45,
-		isActive: true,
-		isArchived: false,
-		tags: ["удаление сложное", "фрагментация", "хирургия"],
-	},
-	{
-		id: "srv-base-19",
-		code804n: "A16.07.024",
-		statutoryTitle804n:
-			"Операция удаления ретинированного, дистопированного зуба",
-		commercialTitle:
-			"Атипичное удаление ретинированного / дистопированного зуба мудрости",
-		category: "surgery",
-		specialty: "surgeon",
-		basePriceRub: 8500,
-		basePriceKopecks: 850000,
-		vatRate: 0,
-		vatExemptionArticle: STATUTORY_VAT_EXEMPTION_NOTE,
-		icd10Indications: ["K01.1"],
-		estimatedDurationMin: 60,
-		isActive: true,
-		isArchived: false,
-		tags: ["зуб мудрости", "ретинированный", "восьмерка", "хирургия"],
-	},
-	{
-		id: "srv-base-20",
-		code804n: "A16.07.097",
-		statutoryTitle804n:
-			"Наложение шва на слизистую оболочку рта при хирургических операциях",
-		commercialTitle: "Наложение хирургического шва (рассасывающаяся нить / монофиламент)",
-		category: "surgery",
-		specialty: "surgeon",
-		basePriceRub: 900,
-		basePriceKopecks: 90000,
-		vatRate: 0,
-		vatExemptionArticle: STATUTORY_VAT_EXEMPTION_NOTE,
-		icd10Indications: ["K08.1"],
-		estimatedDurationMin: 15,
-		isActive: true,
-		isArchived: false,
-		tags: ["шов", "ушивание", "слизистая"],
-	},
-];
+export const SURGERY_BASELINE_SERVICES: readonly ServicePricelistItem[] =
+	getBaselineWebServicesByCategory("surgery");
 
-export const SURGERY_BASELINE_SERVICES_PART2: readonly ServicePricelistItem[] = [
-	{
-		id: "srv-base-24",
-		code804n: "A16.07.054",
-		statutoryTitle804n:
-			"Внутрикостная дентальная имплантация (установка дентального имплантата)",
-		commercialTitle: "Установка дентального имплантата премиум-класса",
-		category: "surgery",
-		specialty: "surgeon",
-		basePriceRub: 35000,
-		basePriceKopecks: 3500000,
-		vatRate: 0,
-		vatExemptionArticle: STATUTORY_VAT_EXEMPTION_NOTE,
-		icd10Indications: ["K08.1"],
-		estimatedDurationMin: 60,
-		isActive: true,
-		isArchived: false,
-		tags: ["имплантация", "имплант", "хирургия"],
-	},
-	{
-		id: "srv-base-25",
-		code804n: "A16.07.055",
-		statutoryTitle804n:
-			"Синус-лифтинг (костная пластика, остеопластика)",
-		commercialTitle:
-			"Синус-лифтинг (костная пластика дна верхнечелюстной пазухи)",
-		category: "surgery",
-		specialty: "surgeon",
-		basePriceRub: 32000,
-		basePriceKopecks: 3200000,
-		vatRate: 0,
-		vatExemptionArticle: STATUTORY_VAT_EXEMPTION_NOTE,
-		icd10Indications: ["K08.2"],
-		estimatedDurationMin: 60,
-		isActive: true,
-		isArchived: false,
-		tags: ["синус-лифтинг", "костная пластика", "имплантация"],
-	},
-];
+const SURGERY_PART1_IDS = new Set([
+	"srv-base-34",
+	"srv-base-17",
+	"srv-base-18",
+	"srv-base-19",
+	"srv-base-20",
+]);
+const SURGERY_PART2_IDS = new Set(["srv-base-24", "srv-base-25"]);
 
-export const SURGERY_BASELINE_SERVICES_PART3: readonly ServicePricelistItem[] = [
-	{
-		id: "srv-base-30",
-		code804n: "A16.30.069",
-		statutoryTitle804n: "Снятие послеоперационных швов (лигатур)",
-		commercialTitle:
-			"Снятие послеоперационных швов с антисептической обработкой",
-		category: "surgery",
-		specialty: "surgeon",
-		basePriceRub: 500,
-		basePriceKopecks: 50000,
-		vatRate: 0,
-		vatExemptionArticle: STATUTORY_VAT_EXEMPTION_NOTE,
-		icd10Indications: ["Z01.2"],
-		estimatedDurationMin: 15,
-		isActive: true,
-		isArchived: false,
-		tags: ["снятие швов", "швы", "лигатуры"],
-	},
-];
+export const SURGERY_BASELINE_SERVICES_PART1: readonly ServicePricelistItem[] =
+	SURGERY_BASELINE_SERVICES.filter((item) => SURGERY_PART1_IDS.has(item.id));
 
-export const SURGERY_BASELINE_SERVICES: readonly ServicePricelistItem[] = [
-	...SURGERY_BASELINE_SERVICES_PART1,
-	...SURGERY_BASELINE_SERVICES_PART2,
-	...SURGERY_BASELINE_SERVICES_PART3,
-];
+export const SURGERY_BASELINE_SERVICES_PART2: readonly ServicePricelistItem[] =
+	SURGERY_BASELINE_SERVICES.filter((item) => SURGERY_PART2_IDS.has(item.id));
+
+export const SURGERY_BASELINE_SERVICES_PART3: readonly ServicePricelistItem[] =
+	SURGERY_BASELINE_SERVICES.filter((item) => item.id === "srv-base-30");

@@ -7,9 +7,9 @@ import type { ServicePricelistItem } from "./types";
 
 export const PEDIATRIC_STATUTORY_PRESETS: readonly ServicePricelistItem[] = [
 	{
-		id: "srv-a16-07-002-010",
-		code804n: "A16.07.002.010",
-		statutoryTitle804n: "Восстановление зуба пломбой из стеклоиономерного цемента (молочный зуб)",
+		id: "srv-a16-07-002-010-pediatric",
+		code804n: "A16.07.002.001",
+		statutoryTitle804n: "Восстановление зуба пломбой I, II, III, V, VI класс по Блэку с использованием стоматологических цементов",
 		commercialTitle: "Лечение кариеса временного (молочного) зуба (стеклоиономерный цемент / компомер)",
 		category: "pediatric",
 		specialty: "pediatric",

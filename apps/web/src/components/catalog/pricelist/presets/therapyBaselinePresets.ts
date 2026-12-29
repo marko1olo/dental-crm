@@ -1,237 +1,26 @@
 /**
  * DENTE Dental CRM — Therapy Baseline Services Presets (SSOT)
  *
- * Implements Mandates 8b/8zi (Sweet Spot ~210 lines), 8e, 8n.
- * Baseline clinical services: Anesthesia, Dam, Caries, Endodontics, and perforation closure (srv-base-01 to srv-base-11, srv-base-31).
+ * Delegated directly to `@dental/shared` `CANONICAL_BASELINE_PRICELIST_CATALOG`.
  */
 
-import { STATUTORY_VAT_EXEMPTION_NOTE } from "./constants";
+import { getBaselineWebServicesByCategory } from "@dental/shared";
 import type { ServicePricelistItem } from "./types";
 
-export const THERAPY_BASELINE_PART1: readonly ServicePricelistItem[] = [
-	{
-		id: "srv-base-01",
-		code804n: "B01.003.004.005",
-		statutoryTitle804n: "Инфильтрационная анестезия",
-		commercialTitle: "Инфильтрационная анестезия (Артикаин 4%)",
-		category: "therapy",
-		specialty: "therapist",
-		basePriceRub: 950,
-		basePriceKopecks: 95000,
-		vatRate: 0,
-		vatExemptionArticle: STATUTORY_VAT_EXEMPTION_NOTE,
-		icd10Indications: ["K02.1", "K04.0"],
-		estimatedDurationMin: 15,
-		isActive: true,
-		isArchived: false,
-		tags: ["анестезия", "инфильтрационная", "укол", "обезболивание"],
-	},
-	{
-		id: "srv-base-02",
-		code804n: "B01.003.004.002",
-		statutoryTitle804n: "Проводниковая анестезия",
-		commercialTitle: "Проводниковая анестезия (Торусальная / Мандибулярная)",
-		category: "therapy",
-		specialty: "therapist",
-		basePriceRub: 1100,
-		basePriceKopecks: 110000,
-		vatRate: 0,
-		vatExemptionArticle: STATUTORY_VAT_EXEMPTION_NOTE,
-		icd10Indications: ["K02.1", "K04.0"],
-		estimatedDurationMin: 15,
-		isActive: true,
-		isArchived: false,
-		tags: ["анестезия", "проводниковая", "мандибулярная"],
-	},
-	{
-		id: "srv-base-03",
-		code804n: "A16.07.002.009",
-		statutoryTitle804n: "Наложение временной пломбы",
-		commercialTitle: "Наложение временной пломбы",
-		category: "therapy",
-		specialty: "therapist",
-		basePriceRub: 650,
-		basePriceKopecks: 65000,
-		vatRate: 0,
-		vatExemptionArticle: STATUTORY_VAT_EXEMPTION_NOTE,
-		icd10Indications: ["K02.1", "K04.0"],
-		estimatedDurationMin: 15,
-		isActive: true,
-		isArchived: false,
-		tags: ["временная пломба", "изоляция"],
-	},
-	{
-		id: "srv-base-04",
-		code804n: "A16.07.002.010",
-		statutoryTitle804n:
-			"Восстановление зуба пломбой I, V, VI класс по Блэку с использованием материалов из фотополимеров",
-		commercialTitle: "Восстановление зуба пломбой I, V, VI класс по Блэку (фотополимер)",
-		category: "therapy",
-		specialty: "therapist",
-		basePriceRub: 3500,
-		basePriceKopecks: 350000,
-		vatRate: 0,
-		vatExemptionArticle: STATUTORY_VAT_EXEMPTION_NOTE,
-		icd10Indications: ["K02.0", "K02.1"],
-		estimatedDurationMin: 30,
-		isActive: true,
-		isArchived: false,
-		tags: ["кариес", "пломба", "поверхностный кариес", "I класс", "V класс"],
-	},
-	{
-		id: "srv-base-05",
-		code804n: "A16.07.002.011",
-		statutoryTitle804n:
-			"Восстановление зуба пломбой с нарушением контактного пункта II, III класс по Блэку с использованием материалов из фотополимеров",
-		commercialTitle:
-			"Восстановление зуба пломбой II, III класс по Блэку с контактным пунктом (фотополимер)",
-		category: "therapy",
-		specialty: "therapist",
-		basePriceRub: 4200,
-		basePriceKopecks: 420000,
-		vatRate: 0,
-		vatExemptionArticle: STATUTORY_VAT_EXEMPTION_NOTE,
-		icd10Indications: ["K02.1"],
-		estimatedDurationMin: 45,
-		isActive: true,
-		isArchived: false,
-		tags: ["кариес", "пломба", "средний кариес", "контактный пункт", "композит"],
-	},
-	{
-		id: "srv-base-06",
-		code804n: "A16.07.002.012",
-		statutoryTitle804n:
-			"Восстановление зуба пломбой IV класс по Блэку с использованием материалов из фотополимеров",
-		commercialTitle: "Восстановление зуба пломбой IV класс по Блэку (фотополимер)",
-		category: "therapy",
-		specialty: "therapist",
-		basePriceRub: 4800,
-		basePriceKopecks: 480000,
-		vatRate: 0,
-		vatExemptionArticle: STATUTORY_VAT_EXEMPTION_NOTE,
-		icd10Indications: ["K02.1", "K02.2"],
-		estimatedDurationMin: 45,
-		isActive: true,
-		isArchived: false,
-		tags: ["реставрация", "IV класс", "пломба", "глубокий кариес"],
-	},
-];
+export const THERAPY_BASELINE_SERVICES: readonly ServicePricelistItem[] =
+	getBaselineWebServicesByCategory("therapy");
 
-export const THERAPY_BASELINE_PART2: readonly ServicePricelistItem[] = [
-	{
-		id: "srv-base-07",
-		code804n: "A16.07.030.001",
-		statutoryTitle804n:
-			"Инструментальная и медикаментозная обработка хорошо проходимого корневого канала",
-		commercialTitle:
-			"Эндодонтическая обработка хорошо проходимого корневого канала (машинные Ni-Ti файлы)",
-		category: "therapy",
-		specialty: "therapist",
-		basePriceRub: 2100,
-		basePriceKopecks: 210000,
-		vatRate: 0,
-		vatExemptionArticle: STATUTORY_VAT_EXEMPTION_NOTE,
-		icd10Indications: ["K04.0", "K04.1"],
-		estimatedDurationMin: 30,
-		isActive: true,
-		isArchived: false,
-		tags: ["эндодонтия", "канал", "обработка канала"],
-	},
-	{
-		id: "srv-base-08",
-		code804n: "A16.07.030.002",
-		statutoryTitle804n:
-			"Инструментальная и медикаментозная обработка плохо проходимого корневого канала",
-		commercialTitle: "Эндодонтическая обработка плохо проходимого корневого канала",
-		category: "therapy",
-		specialty: "therapist",
-		basePriceRub: 3800,
-		basePriceKopecks: 380000,
-		vatRate: 0,
-		vatExemptionArticle: STATUTORY_VAT_EXEMPTION_NOTE,
-		icd10Indications: ["K04.0", "K04.1"],
-		estimatedDurationMin: 45,
-		isActive: true,
-		isArchived: false,
-		tags: ["эндодонтия", "сложный канал"],
-	},
-	{
-		id: "srv-base-09",
-		code804n: "A16.07.030.003",
-		statutoryTitle804n:
-			"Временное пломбирование лекарственным препаратом корневого канала",
-		commercialTitle: "Временное пломбирование корневого канала лечебной пастой",
-		category: "therapy",
-		specialty: "therapist",
-		basePriceRub: 2000,
-		basePriceKopecks: 200000,
-		vatRate: 0,
-		vatExemptionArticle: STATUTORY_VAT_EXEMPTION_NOTE,
-		icd10Indications: ["K04.4", "K04.5"],
-		estimatedDurationMin: 25,
-		isActive: true,
-		isArchived: false,
-		tags: ["эндодонтия", "гидроксид кальция", "временное пломбирование"],
-	},
-	{
-		id: "srv-base-10",
-		code804n: "A16.07.008.001",
-		statutoryTitle804n:
-			"Пломбирование корневого канала зуба пастой",
-		commercialTitle: "Пломбирование корневого канала пастой (1 канал)",
-		category: "therapy",
-		specialty: "therapist",
-		basePriceRub: 2200,
-		basePriceKopecks: 220000,
-		vatRate: 0,
-		vatExemptionArticle: STATUTORY_VAT_EXEMPTION_NOTE,
-		icd10Indications: ["K04.0", "K04.1"],
-		estimatedDurationMin: 30,
-		isActive: true,
-		isArchived: false,
-		tags: ["эндодонтия", "пломбирование пастой"],
-	},
-	{
-		id: "srv-base-11",
-		code804n: "A16.07.008.002",
-		statutoryTitle804n:
-			"Пломбирование корневого канала зуба гуттаперчивыми штифтами",
-		commercialTitle:
-			"Пломбирование корневого канала гуттаперчей и силером (1 канал)",
-		category: "therapy",
-		specialty: "therapist",
-		basePriceRub: 2400,
-		basePriceKopecks: 240000,
-		vatRate: 0,
-		vatExemptionArticle: STATUTORY_VAT_EXEMPTION_NOTE,
-		icd10Indications: ["K04.0", "K04.1"],
-		estimatedDurationMin: 30,
-		isActive: true,
-		isArchived: false,
-		tags: ["гуттаперча", "пломбирование канала"],
-	},
-	{
-		id: "srv-base-31",
-		code804n: "A16.07.008.003",
-		statutoryTitle804n:
-			"Закрытие перфорации стенки корневого канала зуба",
-		commercialTitle:
-			"Закрытие перфорации стенки корневого канала биокерамическим цементом",
-		category: "therapy",
-		specialty: "therapist",
-		basePriceRub: 4500,
-		basePriceKopecks: 450000,
-		vatRate: 0,
-		vatExemptionArticle: STATUTORY_VAT_EXEMPTION_NOTE,
-		icd10Indications: ["K04.5"],
-		estimatedDurationMin: 45,
-		isActive: true,
-		isArchived: false,
-		tags: ["перфорация", "биокерамика", "эндодонтия"],
-	},
-];
+const THERAPY_PART1_IDS = new Set([
+	"srv-base-01",
+	"srv-base-02",
+	"srv-base-03",
+	"srv-base-04",
+	"srv-base-05",
+	"srv-base-06",
+]);
 
-export const THERAPY_BASELINE_SERVICES: readonly ServicePricelistItem[] = [
-	...THERAPY_BASELINE_PART1,
-	...THERAPY_BASELINE_PART2,
-];
+export const THERAPY_BASELINE_PART1: readonly ServicePricelistItem[] =
+	THERAPY_BASELINE_SERVICES.filter((item) => THERAPY_PART1_IDS.has(item.id));
+
+export const THERAPY_BASELINE_PART2: readonly ServicePricelistItem[] =
+	THERAPY_BASELINE_SERVICES.filter((item) => !THERAPY_PART1_IDS.has(item.id));

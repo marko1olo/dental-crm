@@ -173,10 +173,10 @@ describe("Domain 89: Red Team Inquisitions & Clinical Precision", () => {
 
 		const wedgeDefect = THERAPY_STATUTORY_PRESETS.find((p) => p.id === "srv-a16-07-002-010-wedge");
 		assert.ok(wedgeDefect, "Wedge defect statutory preset must exist");
-		assert.equal(wedgeDefect.code804n, "A16.07.002.010");
+		assert.equal(wedgeDefect.code804n, "A16.07.002.005");
 
 		const wedgeMatches = THERAPY_STATUTORY_PRESETS.filter((p) => p.id === "srv-a16-07-002-010-wedge");
-		assert.equal(wedgeMatches.length, 1, "Exactly one wedge defect item with photopolymer class V code A16.07.002.010");
+		assert.equal(wedgeMatches.length, 1, "Exactly one wedge defect item with cement/non-colliding code A16.07.002.005");
 	});
 
 	it("[SEV-3.1] Desktop footer actions follow canonical h-9 geometry with >=44px mobile touch", () => {

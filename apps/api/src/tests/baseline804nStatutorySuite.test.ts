@@ -1,11 +1,25 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
+import {
+	SHARED_BASELINE_API_SERVICES,
+	SHARED_BASELINE_WEB_SERVICES,
+} from "@dental/shared";
 import { BASELINE_804N_PRICELIST_SERVICES } from "../services/clinical/statutoryCatalogs.js";
 import { seedBaseline804nServicesInDb } from "../db/pricelistQuery.js";
 
 describe("Серверный каталог базовых услуг 804н и функция сидирования", () => {
-	it("содержит ровно 33 канонические уникальные услуги", () => {
-		assert.equal(BASELINE_804N_PRICELIST_SERVICES.length, 33);
+	it("содержит ровно 34 канонические уникальные услуги, совпадающие 1:1 с @dental/shared и Web", () => {
+		assert.equal(BASELINE_804N_PRICELIST_SERVICES.length, 34);
+		assert.equal(BASELINE_804N_PRICELIST_SERVICES, SHARED_BASELINE_API_SERVICES);
+		assert.equal(BASELINE_804N_PRICELIST_SERVICES.length, SHARED_BASELINE_WEB_SERVICES.length);
+		assert.deepEqual(
+			BASELINE_804N_PRICELIST_SERVICES.map((service) => service.code),
+			SHARED_BASELINE_WEB_SERVICES.map((service) => service.code804n),
+		);
+		assert.deepEqual(
+			BASELINE_804N_PRICELIST_SERVICES.map((service) => service.basePriceKopecks),
+			SHARED_BASELINE_WEB_SERVICES.map((service) => service.basePriceKopecks),
+		);
 		const codes = BASELINE_804N_PRICELIST_SERVICES.map((service) => service.code);
 		const titles = BASELINE_804N_PRICELIST_SERVICES.map((service) => service.title);
 		assert.equal(new Set(codes).size, codes.length, "Обнаружены дублирующиеся коды услуг в BASELINE_804N_PRICELIST_SERVICES");
@@ -63,13 +77,18 @@ describe("Серверный каталог базовых услуг 804н и �
 		assert.match(byCode.get("A16.07.006.004")?.title ?? "", /на имплантате/i);
 		assert.equal(byCode.get("A16.07.006.004")?.basePriceRub, 26000);
 		assert.equal(byCode.get("A16.07.030.003")?.basePriceRub, 2000);
+		assert.match(byCode.get("A16.07.091")?.title ?? "", /снятие временной пломбы/i);
+		assert.match(byCode.get("A16.07.008.001")?.title ?? "", /корневого канала зуба пастой/i);
+		assert.match(byCode.get("A16.07.003")?.title ?? "", /вкладками, виниром/i);
+		assert.equal(byCode.has("A16.07.003.001"), false);
 		assert.match(byCode.get("A16.30.069")?.title ?? "", /снятие послеоперационных швов/i);
 		assert.equal(byCode.has("A16.01.008"), false);
 		assert.match(byCode.get("A22.07.002")?.title ?? "", /ультразвуковое удаление/i);
 		assert.match(byCode.get("A16.07.051")?.title ?? "", /профессиональная гигиена/i);
 		assert.match(byCode.get("A11.07.012")?.title ?? "", /глубокое фторирование/i);
 		assert.match(byCode.get("A16.07.055")?.title ?? "", /синус-лифтинг/i);
-		assert.match(byCode.get("A06.07.003")?.title ?? "", /рентгенография/i);
+		assert.match(byCode.get("A06.07.003")?.title ?? "", /прицельная внутриротовая контактная рентгенография/i);
+		assert.equal(byCode.has("A06.07.012"), false);
 	});
 
 	it("функция seedBaseline804nServicesInDb отклоняет несуществующую организацию по FK PostgreSQL без падения схемы", async () => {

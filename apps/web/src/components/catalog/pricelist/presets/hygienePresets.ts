@@ -5,6 +5,7 @@
  * Consolidated statutory & baseline hygiene presets.
  */
 
+import { getBaselineWebServicesByCategory } from "@dental/shared";
 import { STATUTORY_VAT_EXEMPTION_NOTE } from "./constants";
 import type { ServicePricelistItem } from "./types";
 
@@ -33,7 +34,7 @@ export const HYGIENE_STATUTORY_PRESETS: readonly ServicePricelistItem[] = [
 	},
 	{
 		id: "srv-a16-07-051-002",
-		code804n: "A16.07.051.001",
+		code804n: "A22.07.002",
 		statutoryTitle804n:
 			"Ультразвуковое удаление наддесневых и поддесневых зубных отложений",
 		commercialTitle:
@@ -77,61 +78,5 @@ export const HYGIENE_STATUTORY_PRESETS: readonly ServicePricelistItem[] = [
 	},
 ];
 
-export const HYGIENE_BASELINE_SERVICES: readonly ServicePricelistItem[] = [
-	{
-		id: "srv-base-21",
-		code804n: "A22.07.002",
-		statutoryTitle804n:
-			"Ультразвуковое удаление наддесневых и поддесневых зубных отложений",
-		commercialTitle:
-			"Ультразвуковое удаление зубных отложений и поддесневого камня",
-		category: "hygiene",
-		specialty: "hygienist",
-		basePriceRub: 3500,
-		basePriceKopecks: 350000,
-		vatRate: 0,
-		vatExemptionArticle: STATUTORY_VAT_EXEMPTION_NOTE,
-		icd10Indications: ["K03.6", "K05.1"],
-		estimatedDurationMin: 30,
-		isActive: true,
-		isArchived: false,
-		tags: ["гигиена", "уз-чистка", "скейлинг", "зубной камень"],
-	},
-	{
-		id: "srv-base-22",
-		code804n: "A16.07.051",
-		statutoryTitle804n:
-			"Профессиональная гигиена полости рта и зубов",
-		commercialTitle:
-			"Профессиональная гигиена полости рта и снятие налёта",
-		category: "hygiene",
-		specialty: "hygienist",
-		basePriceRub: 4500,
-		basePriceKopecks: 450000,
-		vatRate: 0,
-		vatExemptionArticle: STATUTORY_VAT_EXEMPTION_NOTE,
-		icd10Indications: ["K03.6"],
-		estimatedDurationMin: 30,
-		isActive: true,
-		isArchived: false,
-		tags: ["воздушно-абразивная чистка", "чистка", "налет курильщика", "полировка"],
-	},
-	{
-		id: "srv-base-23",
-		code804n: "A11.07.012",
-		statutoryTitle804n:
-			"Глубокое фторирование эмали зуба",
-		commercialTitle: "Глубокое фторирование эмали и дентина",
-		category: "hygiene",
-		specialty: "hygienist",
-		basePriceRub: 1200,
-		basePriceKopecks: 120000,
-		vatRate: 0,
-		vatExemptionArticle: STATUTORY_VAT_EXEMPTION_NOTE,
-		icd10Indications: ["K02.0", "K03.1"],
-		estimatedDurationMin: 20,
-		isActive: true,
-		isArchived: false,
-		tags: ["фторирование", "реминерализация", "эмаль"],
-	},
-];
+export const HYGIENE_BASELINE_SERVICES: readonly ServicePricelistItem[] =
+	getBaselineWebServicesByCategory("hygiene");

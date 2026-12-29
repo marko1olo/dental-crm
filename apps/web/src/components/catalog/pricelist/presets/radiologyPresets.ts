@@ -2,6 +2,7 @@
  * DENTE Dental CRM — Radiology & Diagnostics Presets
  */
 
+import { getBaselineWebServicesByCategory } from "@dental/shared";
 import { STATUTORY_VAT_EXEMPTION_NOTE } from "./constants";
 import type { ServicePricelistItem } from "./types";
 
@@ -68,39 +69,5 @@ export const RADIOLOGY_STATUTORY_PRESETS: readonly ServicePricelistItem[] = [
 	},
 ];
 
-export const RADIOLOGY_BASELINE_SERVICES: readonly ServicePricelistItem[] = [
-	{
-		id: "srv-base-28",
-		code804n: "A06.07.012",
-		statutoryTitle804n: "Радиовизиография",
-		commercialTitle: "Прицельная радиовизиография зуба (цифровой снимок)",
-		category: "radiology",
-		specialty: "radiologist",
-		basePriceRub: 650,
-		basePriceKopecks: 65000,
-		vatRate: 0,
-		vatExemptionArticle: STATUTORY_VAT_EXEMPTION_NOTE,
-		icd10Indications: ["Z01.2"],
-		estimatedDurationMin: 10,
-		isActive: true,
-		isArchived: false,
-		tags: ["снимок", "визиограф", "рентген"],
-	},
-	{
-		id: "srv-base-29",
-		code804n: "A06.07.004",
-		statutoryTitle804n: "Ортопантомография челюстей (панорамный снимок ОПТГ)",
-		commercialTitle: "Панорамный снимок зубных рядов (ОПТГ)",
-		category: "radiology",
-		specialty: "radiologist",
-		basePriceRub: 1400,
-		basePriceKopecks: 140000,
-		vatRate: 0,
-		vatExemptionArticle: STATUTORY_VAT_EXEMPTION_NOTE,
-		icd10Indications: ["Z01.2"],
-		estimatedDurationMin: 15,
-		isActive: true,
-		isArchived: false,
-		tags: ["оптг", "панорама", "рентген"],
-	},
-];
+export const RADIOLOGY_BASELINE_SERVICES: readonly ServicePricelistItem[] =
+	getBaselineWebServicesByCategory("radiology");

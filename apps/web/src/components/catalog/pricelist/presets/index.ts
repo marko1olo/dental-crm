@@ -4,31 +4,23 @@
  * Layer 5: Presets Barrel & Canonical Presets Assembly
  */
 
+import { SHARED_BASELINE_WEB_SERVICES } from "@dental/shared";
 import {
 	ANESTHESIA_STATUTORY_PRESETS,
-	CONSULTATION_BASELINE_SERVICES,
 	CONSULTATION_STATUTORY_PRESETS,
 	PACKAGE_STATUTORY_PRESETS,
 	PEDIATRIC_STATUTORY_PRESETS,
-	RADIOLOGY_BASELINE_SERVICES,
 	RADIOLOGY_STATUTORY_PRESETS,
 } from "./diagnosticPediatricPresets";
 import {
 	ORTHODONTIC_STATUTORY_PRESETS,
-	ORTHOPEDIC_BASELINE_SERVICES_PART1,
-	ORTHOPEDIC_BASELINE_SERVICES_PART2,
 	ORTHOPEDIC_STATUTORY_PRESETS,
 } from "./orthoProstheticPresets";
 import {
-	SURGERY_BASELINE_SERVICES_PART1,
-	SURGERY_BASELINE_SERVICES_PART2,
-	SURGERY_BASELINE_SERVICES_PART3,
 	SURGERY_STATUTORY_PRESETS,
 } from "./surgeryImplantPresets";
 import {
-	HYGIENE_BASELINE_SERVICES,
 	HYGIENE_STATUTORY_PRESETS,
-	THERAPY_BASELINE_SERVICES,
 	THERAPY_STATUTORY_PRESETS,
 } from "./therapyPresets";
 import type { ServicePricelistItem } from "./types";
@@ -72,29 +64,11 @@ export const CANONICAL_SERVICE_PRESETS: readonly ServicePricelistItem[] = [
 export const STATUTORY_ORDER_804N_PRESETS = CANONICAL_SERVICE_PRESETS;
 
 /**
- * Baseline Pricelist (31 canonical service) для быстрого заполнения каталога клиники (Мандаты 8e, 8k, 8n)
- * Assembled with 100% byte-for-byte and exact numeric order (srv-base-01 to srv-base-31).
+ * Baseline Pricelist (34 canonical services) — single source of truth from `@dental/shared`.
+ * Assembled in canonical numeric order (`srv-base-01` to `srv-base-34`), 0 duplicate IDs/codes.
  */
-export const BASELINE_PRICELIST_SERVICES: readonly ServicePricelistItem[] = [
-	// srv-base-01 to srv-base-11: Анестезия, коффердам, кариес, эндодонтия 1-4 канала
-	...THERAPY_BASELINE_SERVICES,
-	// srv-base-12 to srv-base-16: Цирконий, металлокерамика, керамическая вкладка, слепок А-силикон, цемент
-	...ORTHOPEDIC_BASELINE_SERVICES_PART1,
-	// srv-base-17 to srv-base-20: Удаления зубов и швы
-	...SURGERY_BASELINE_SERVICES_PART1,
-	// srv-base-21 to srv-base-23: УЗ-чистка, воздушно-абразивная полировка, глубокое фторирование
-	...HYGIENE_BASELINE_SERVICES,
-	// srv-base-24 to srv-base-25: Имплантация и формирователь десны
-	...SURGERY_BASELINE_SERVICES_PART2,
-	// srv-base-26: Индивидуальный циркониевый абатмент
-	...ORTHOPEDIC_BASELINE_SERVICES_PART2,
-	// srv-base-27: Первичный осмотр и консультация врача
-	...CONSULTATION_BASELINE_SERVICES,
-	// srv-base-28 to srv-base-29: Радиовизиография и панорамный снимок ОПТГ
-	...RADIOLOGY_BASELINE_SERVICES,
-	// srv-base-30: Снятие послеоперационных швов
-	...SURGERY_BASELINE_SERVICES_PART3,
-];
+export const BASELINE_PRICELIST_SERVICES: readonly ServicePricelistItem[] =
+	SHARED_BASELINE_WEB_SERVICES;
 
 /** Backwards-compatible alias */
 export const BASELINE_804N_PRICELIST_SERVICES = BASELINE_PRICELIST_SERVICES;

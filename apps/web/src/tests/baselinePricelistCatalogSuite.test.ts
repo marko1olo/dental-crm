@@ -1,7 +1,7 @@
 /**
  * apps/web/src/tests/baselinePricelistCatalogSuite.test.ts
  *
- * Семантический тест рекомендованного прейскуранта услуг клиники (31 услуга) и каталога процедур.
+ * Семантический тест рекомендованного прейскуранта услуг клиники (34 услуги) и каталога процедур.
  * Соответствует Мандатам 8b (копейка в копейку), 8e (автономия врача), 8x (живой язык без канцелярита) и 8ap (чистый доменный язык).
  */
 
@@ -9,9 +9,14 @@ import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 import React from "react";
 import { renderToStaticMarkup } from "react-dom/server";
+import {
+	SHARED_BASELINE_API_SERVICES,
+	SHARED_BASELINE_WEB_SERVICES,
+} from "@dental/shared";
 import { countLabel } from "../lib/russianPlural";
 import {
 	BASELINE_PRICELIST_SERVICES,
+	CANONICAL_SERVICE_PRESETS,
 	type ServicePricelistItem,
 } from "../components/catalog/pricelist/servicePricelistPresets";
 import { PricesCatalogTable } from "../components/settings/pricesTab/PricesCatalogTable";
@@ -21,12 +26,32 @@ import {
 } from "../components/settings/pricesTab/PricesFilterToolbar";
 
 describe("Прейскурант услуг клиники и быстрое наполнение каталога процедур (Мандаты 8b, 8e, 8x, 8ap)", () => {
-	it("клиентский пресет содержит ровно 31 уникальную каноническую клиническую услугу без дублирующихся кодов", () => {
-		assert.equal(BASELINE_PRICELIST_SERVICES.length, 31);
+	it("клиентский пресет содержит ровно 34 уникальные канонические услуги из единого SSOT без дублей", () => {
+		assert.equal(BASELINE_PRICELIST_SERVICES.length, 34);
+		assert.equal(BASELINE_PRICELIST_SERVICES.length, SHARED_BASELINE_WEB_SERVICES.length);
+		assert.equal(BASELINE_PRICELIST_SERVICES.length, SHARED_BASELINE_API_SERVICES.length);
+		assert.deepEqual(
+			BASELINE_PRICELIST_SERVICES.map((item) => item.code804n),
+			SHARED_BASELINE_API_SERVICES.map((item) => item.code),
+		);
+		assert.deepEqual(
+			BASELINE_PRICELIST_SERVICES.map((item) => item.basePriceKopecks),
+			SHARED_BASELINE_API_SERVICES.map((item) => item.basePriceKopecks),
+		);
 		const ids = BASELINE_PRICELIST_SERVICES.map((item) => item.id);
 		assert.equal(new Set(ids).size, ids.length, "Обнаружены дублирующиеся id в BASELINE_PRICELIST_SERVICES");
 		const codes = BASELINE_PRICELIST_SERVICES.map((item) => item.statutoryCode ?? item.code804n ?? "");
 		assert.equal(new Set(codes).size, codes.length, "Обнаружены дублирующиеся коды услуг в BASELINE_PRICELIST_SERVICES");
+	});
+
+	it("CANONICAL_SERVICE_PRESETS (50) не содержит дублирующихся id и кодов 804н", () => {
+		const ids = CANONICAL_SERVICE_PRESETS.map((item) => item.id);
+		const dupIds = ids.filter((id, idx) => ids.indexOf(id) !== idx);
+		assert.deepEqual(dupIds, [], `Дублирующиеся id в CANONICAL_SERVICE_PRESETS: ${dupIds.join(", ")}`);
+
+		const codes = CANONICAL_SERVICE_PRESETS.map((item) => item.statutoryCode ?? item.code804n ?? "");
+		const dupCodes = codes.filter((code, idx) => codes.indexOf(code) !== idx);
+		assert.deepEqual(dupCodes, [], `Дублирующиеся коды в CANONICAL_SERVICE_PRESETS: ${dupCodes.join(", ")}`);
 	});
 
 	it("коды и смысл базового прайса Web согласованы с Номенклатурой 804н (нет инверсии и сдвигов)", () => {
@@ -36,15 +61,24 @@ describe("Прейскурант услуг клиники и быстрое н�
 		const refix = byCode.get("A16.07.049");
 		assert.ok(refix, "A16.07.049 должен присутствовать");
 		assert.match(refix.statutoryTitle804n ?? "", /повторная фиксация/i);
-		assert.equal(byCode.has("A16.07.053"), false, "A16.07.053 — снятие конструкции, не фиксация");
 
+		const removeFixed = byCode.get("A16.07.053");
+		assert.ok(removeFixed, "A16.07.053 должен присутствовать в едином SSOT");
+		assert.match(removeFixed.statutoryTitle804n ?? "", /снятие несъёмн/i);
+		assert.doesNotMatch(removeFixed.statutoryTitle804n ?? "", /фиксация/i);
+
+		assert.match(byCode.get("A16.07.001.001")?.statutoryTitle804n ?? "", /временного зуба/i);
 		assert.match(byCode.get("A16.07.001.002")?.statutoryTitle804n ?? "", /постоянного зуба/i);
 		assert.match(byCode.get("A16.07.001.003")?.statutoryTitle804n ?? "", /сложное с разъединением корней/i);
 		assert.match(byCode.get("A16.07.024")?.statutoryTitle804n ?? "", /ретинированного/i);
 		assert.match(byCode.get("A16.07.006.004")?.statutoryTitle804n ?? "", /на имплантате/i);
 		assert.equal(byCode.get("A16.07.006.004")?.basePriceRub, 26000);
 		assert.match(byCode.get("A16.07.004.001")?.statutoryTitle804n ?? "", /металлокерамической/i);
+		assert.match(byCode.get("A16.07.003")?.statutoryTitle804n ?? "", /вкладками, виниром/i);
+		assert.equal(byCode.has("A16.07.003.001"), false, "Канонический код микропротезирования — базовый A16.07.003");
 		assert.match(byCode.get("A16.07.002.009")?.statutoryTitle804n ?? "", /временной пломбы/i);
+		assert.match(byCode.get("A16.07.091")?.statutoryTitle804n ?? "", /снятие временной пломбы/i);
+		assert.match(byCode.get("A16.07.008.001")?.statutoryTitle804n ?? "", /корневого канала зуба пастой/i);
 		assert.match(byCode.get("A16.07.002.010")?.statutoryTitle804n ?? "", /I, V, VI класс по Блэку/i);
 		assert.match(byCode.get("A16.07.002.011")?.statutoryTitle804n ?? "", /II, III класс по Блэку/i);
 		assert.match(byCode.get("A16.07.002.012")?.statutoryTitle804n ?? "", /IV класс по Блэку/i);
@@ -57,7 +91,8 @@ describe("Прейскурант услуг клиники и быстрое н�
 		assert.match(byCode.get("A11.07.012")?.statutoryTitle804n ?? "", /глубокое фторирование/i);
 		assert.match(byCode.get("A16.07.055")?.statutoryTitle804n ?? "", /синус-лифтинг/i);
 		assert.equal(byCode.get("A16.07.055")?.basePriceRub, 32000);
-		assert.match(byCode.get("A06.07.012")?.statutoryTitle804n ?? "", /радиовизиография/i);
+		assert.match(byCode.get("A06.07.003")?.statutoryTitle804n ?? "", /прицельная внутриротовая контактная рентгенография/i);
+		assert.equal(byCode.has("A06.07.012"), false, "Канонический базовый код прицельного снимка в SSOT — A06.07.003");
 	});
 
 	it("каждая услуга имеет валидный код медицинской номенклатуры (класс A или B)", () => {

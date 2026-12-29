@@ -5,6 +5,7 @@
  * Consolidated statutory & baseline orthopedic and orthodontic presets.
  */
 
+import { getBaselineWebServicesByCategory } from "@dental/shared";
 import { STATUTORY_VAT_EXEMPTION_NOTE } from "./constants";
 import type { ServicePricelistItem } from "./types";
 
@@ -131,8 +132,8 @@ export const ORTHOPEDIC_STATUTORY_PRESETS_PART2: readonly ServicePricelistItem[]
 	},
 	{
 		id: "srv-a16-07-006-004",
-		code804n: "A16.07.006.004",
-		statutoryTitle804n: "Протезирование временной коронкой",
+		code804n: "A16.07.004.002",
+		statutoryTitle804n: "Изготовление и фиксация временной провизорной коронки",
 		commercialTitle: "Временная коронка длительного ношения PMMA Cad/Cam",
 		category: "orthopedics",
 		specialty: "orthopedist",
@@ -177,127 +178,14 @@ export const ORTHOPEDIC_STATUTORY_PRESETS: readonly ServicePricelistItem[] = [
 	...ORTHOPEDIC_STATUTORY_PRESETS_PART2,
 ];
 
-export const ORTHOPEDIC_BASELINE_SERVICES_PART1: readonly ServicePricelistItem[] = [
-	{
-		id: "srv-base-12",
-		code804n: "A16.07.006.004",
-		statutoryTitle804n:
-			"Восстановление зуба коронкой из диоксида циркония с винтовой фиксацией на имплантате",
-		commercialTitle:
-			"Коронка из цельного диоксида циркония на имплантате",
-		category: "orthopedics",
-		specialty: "orthopedist",
-		basePriceRub: 26000,
-		basePriceKopecks: 2600000,
-		vatRate: 0,
-		vatExemptionArticle: STATUTORY_VAT_EXEMPTION_NOTE,
-		icd10Indications: ["K08.1", "K08.2"],
-		estimatedDurationMin: 60,
-		isActive: true,
-		isArchived: false,
-		tags: ["коронка", "цирконий", "диоксид циркония", "имплантат"],
-	},
-	{
-		id: "srv-base-13",
-		code804n: "A16.07.004.001",
-		statutoryTitle804n: "Восстановление зуба коронкой металлокерамической",
-		commercialTitle: "Коронка металлокерамическая",
-		category: "orthopedics",
-		specialty: "orthopedist",
-		basePriceRub: 14500,
-		basePriceKopecks: 1450000,
-		vatRate: 0,
-		vatExemptionArticle: STATUTORY_VAT_EXEMPTION_NOTE,
-		icd10Indications: ["K08.1"],
-		estimatedDurationMin: 60,
-		isActive: true,
-		isArchived: false,
-		tags: ["коронка", "металлокерамика"],
-	},
-	{
-		id: "srv-base-14",
-		code804n: "A16.07.003",
-		statutoryTitle804n:
-			"Восстановление зуба вкладками, виниром, полукоронкой",
-		commercialTitle: "Керамическая вкладка / винир из дисиликата лития",
-		category: "orthopedics",
-		specialty: "orthopedist",
-		basePriceRub: 24000,
-		basePriceKopecks: 2400000,
-		vatRate: 0,
-		vatExemptionArticle: STATUTORY_VAT_EXEMPTION_NOTE,
-		icd10Indications: ["K02.1", "K03.0"],
-		estimatedDurationMin: 60,
-		isActive: true,
-		isArchived: false,
-		tags: ["винир", "керамика", "дисиликат лития", "вкладка"],
-	},
-	{
-		id: "srv-base-15",
-		code804n: "A02.07.010.001",
-		statutoryTitle804n:
-			"Снятие оттиска с одной челюсти эластомерным материалом (А-силикон)",
-		commercialTitle:
-			"Снятие двухслойного прецизионного слепка А-силиконом",
-		category: "orthopedics",
-		specialty: "orthopedist",
-		basePriceRub: 2500,
-		basePriceKopecks: 250000,
-		vatRate: 0,
-		vatExemptionArticle: STATUTORY_VAT_EXEMPTION_NOTE,
-		icd10Indications: ["Z01.2"],
-		estimatedDurationMin: 20,
-		isActive: true,
-		isArchived: false,
-		tags: ["слепок", "оттиск", "а-силикон"],
-	},
-	{
-		id: "srv-base-16",
-		code804n: "A16.07.049",
-		statutoryTitle804n:
-			"Повторная фиксация на постоянный цемент несъёмных ортопедических конструкций (1 единица)",
-		commercialTitle:
-			"Повторная фиксация коронки на постоянный цемент / СИЦ",
-		category: "orthopedics",
-		specialty: "orthopedist",
-		basePriceRub: 1500,
-		basePriceKopecks: 150000,
-		vatRate: 0,
-		vatExemptionArticle: STATUTORY_VAT_EXEMPTION_NOTE,
-		icd10Indications: ["Z01.2"],
-		estimatedDurationMin: 20,
-		isActive: true,
-		isArchived: false,
-		tags: ["фиксация", "цемент", "коронка"],
-	},
-];
+export const ORTHOPEDIC_BASELINE_SERVICES: readonly ServicePricelistItem[] =
+	getBaselineWebServicesByCategory("orthopedics");
 
-export const ORTHOPEDIC_BASELINE_SERVICES_PART2: readonly ServicePricelistItem[] = [
-	{
-		id: "srv-base-26",
-		code804n: "A16.07.006.007",
-		statutoryTitle804n:
-			"Протезирование с использованием индивидуального циркониевого абатмента",
-		commercialTitle:
-			"Индивидуальный абатмент из диоксида циркония на титановом основании",
-		category: "orthopedics",
-		specialty: "orthopedist",
-		basePriceRub: 12000,
-		basePriceKopecks: 1200000,
-		vatRate: 0,
-		vatExemptionArticle: STATUTORY_VAT_EXEMPTION_NOTE,
-		icd10Indications: ["K08.1"],
-		estimatedDurationMin: 45,
-		isActive: true,
-		isArchived: false,
-		tags: ["абатмент", "цирконий", "титан", "протезирование"],
-	},
-];
+export const ORTHOPEDIC_BASELINE_SERVICES_PART1: readonly ServicePricelistItem[] =
+	ORTHOPEDIC_BASELINE_SERVICES.filter((item) => item.id !== "srv-base-26");
 
-export const ORTHOPEDIC_BASELINE_SERVICES: readonly ServicePricelistItem[] = [
-	...ORTHOPEDIC_BASELINE_SERVICES_PART1,
-	...ORTHOPEDIC_BASELINE_SERVICES_PART2,
-];
+export const ORTHOPEDIC_BASELINE_SERVICES_PART2: readonly ServicePricelistItem[] =
+	ORTHOPEDIC_BASELINE_SERVICES.filter((item) => item.id === "srv-base-26");
 
 export const ORTHODONTIC_STATUTORY_PRESETS: readonly ServicePricelistItem[] = [
 	{
