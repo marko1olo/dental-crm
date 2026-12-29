@@ -12,7 +12,7 @@ import { mapOutboxRowToRemdRecord } from "../journalData/outboxRowMapper";
 import { EgiszXmlPreviewTab } from "../tabs/EgiszXmlPreviewTab";
 import { generateFnsTaxXmlFilename } from "../engine/egiszFilenames";
 import { submitCdaPackageToRemd } from "../packageSender/remdApiSubmissions";
-import { createEmptySemdDiagnosis, useClinicalSemdState } from "../remdState/useClinicalSemdState";
+import { createEmptySemdDiagnosis, createEmptySemdProcedure, useClinicalSemdState } from "../remdState/useClinicalSemdState";
 import { runEgisz043uPreflight } from "../egiszRemdEngine";
 import { useFnsTaxState } from "../remdState/useFnsTaxState";
 import { useRosterComputations } from "../../schedule/roster/rosterOperations/useRosterComputations";
@@ -295,6 +295,7 @@ describe("Dynamic Clinic Year, Timezone Rollover & Zero Fake INN/Patient Regress
 		let capturedClinicInn = "UNSET";
 		let capturedDoctorName = "UNSET";
 		let capturedPatientName = "UNSET";
+		let capturedSelectedTooth: number | null | undefined = undefined;
 		let capturedTaxYear = -1;
 
 		const Probe = () => {
@@ -303,6 +304,7 @@ describe("Dynamic Clinic Year, Timezone Rollover & Zero Fake INN/Patient Regress
 			capturedClinicInn = clinical.clinic.clinicInn;
 			capturedDoctorName = clinical.doctor.doctorFullName;
 			capturedPatientName = clinical.patient.patientFullName;
+			capturedSelectedTooth = clinical.selectedTooth;
 			capturedTaxYear = fns.taxYear;
 			return null;
 		};
@@ -311,6 +313,7 @@ describe("Dynamic Clinic Year, Timezone Rollover & Zero Fake INN/Patient Regress
 		assert.equal(capturedClinicInn, "");
 		assert.equal(capturedDoctorName, "");
 		assert.equal(capturedPatientName, "");
+		assert.equal(capturedSelectedTooth, null, "selectedTooth must not default to phantom tooth 46");
 		assert.equal(
 			capturedTaxYear,
 			Number.parseInt(getClinicTodayYmd(DEFAULT_CLINIC_TIMEZONE).slice(0, 4), 10),
@@ -364,6 +367,65 @@ describe("Dynamic Clinic Year, Timezone Rollover & Zero Fake INN/Patient Regress
 		});
 		const diagCheck = report.checks.find((c) => c.id === "diag_missing");
 		assert.equal(diagCheck?.status, "failed", "Empty diagnosis must fail ICD-10 preflight honestly");
+	});
+
+	it("createEmptySemdProcedure returns honest empty fields without phantom B01.065.001 or tooth 46 and fails preflight", () => {
+		const emptyProc = createEmptySemdProcedure();
+		assert.equal(emptyProc.code, "");
+		assert.equal(emptyProc.name, "");
+		assert.equal(emptyProc.tooth, undefined);
+		assert.equal(emptyProc.quantity, 1);
+
+		const procWithTooth = createEmptySemdProcedure(24);
+		assert.equal(procWithTooth.code, "");
+		assert.equal(procWithTooth.name, "");
+		assert.equal(procWithTooth.tooth, 24);
+		assert.equal(procWithTooth.quantity, 1);
+
+		const basePayload = {
+			documentUuid: "00000000-0000-4000-8000-000000000098",
+			documentVersion: 1,
+			encounterDate: "2026-12-29T10:00:00Z",
+			clinic: {
+				clinicName: "ООО «Тестовая клиника»",
+				clinicOid: "1.2.643.5.1.13.13.12.2.77.99999",
+				clinicOgrn: "1027700132195",
+				clinicInn: "7707083893",
+				clinicAddress: "",
+				clinicPhone: "",
+			},
+			doctor: {
+				doctorFullName: "Петрова Мария Олеговна",
+				doctorSnils: "",
+				doctorPosition: "Врач-стоматолог",
+				doctorPositionCode: "71",
+			},
+			patient: {
+				patientId: "p-1",
+				cardNumber: "1",
+				patientFullName: "Тестов А.Б.",
+				patientBirthDate: "1990-01-01",
+				patientGender: "male",
+			},
+			complaints: "",
+			toothStates: {},
+			diagnoses: [{ icd10Code: "K02.1", icd10Name: "Кариес дентина", isPrimary: true }],
+			recommendations: "",
+		};
+
+		const report303 = runEgisz043uPreflight({ ...basePayload, docTypeCode: "303", procedures: [emptyProc] });
+		assert.equal(report303.checks.find((c) => c.id === "proc_804n_incomplete")?.status, "failed");
+		assert.equal(report303.checks.find((c) => c.id === "proc_804n_ok"), undefined);
+
+		const report105 = runEgisz043uPreflight({ ...basePayload, docTypeCode: "105", procedures: [emptyProc] });
+		assert.equal(report105.checks.find((c) => c.id === "proc_804n_incomplete")?.status, "failed");
+
+		const validReport303 = runEgisz043uPreflight({
+			...basePayload,
+			docTypeCode: "303",
+			procedures: [{ code: "B01.065.001", name: "Осмотр", quantity: 1 }],
+		});
+		assert.equal(validReport303.checks.find((c) => c.id === "proc_804n_ok")?.status, "passed");
 	});
 
 	it("copyToClinicClipboard returns false honestly when clipboard and document are unavailable", async () => {

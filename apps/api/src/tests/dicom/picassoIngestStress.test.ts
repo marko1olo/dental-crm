@@ -41,7 +41,9 @@ import {
 import {
 	resolveOrAutoCreatePatientForDicom,
 } from "../../services/dicom/dicomPatientAutoBinder.js";
+import { selectPatientCandidatesForDicom } from "../../routes/imaging/fioBinding/bindingOrchestrator.js";
 import { db, dbRaw } from "../../db/client.js";
+import { withTenantReadCtx } from "../../db/rls.js";
 import * as schema from "../../db/schema.js";
 
 const BARABASH_STUDY_ROOT = "C:/Ez3D2009/Picasso/BARABASH-SVETLANA-VIKTOROVNA_54_1.2.276.0.7230010.3.1.2.1733540729.9540.1631609468.630";
@@ -72,6 +74,61 @@ function extractNumberFromSql(val: any, fallback = 0): number {
 		}
 	}
 	return fallback;
+}
+
+function buildPgTrigrams(input: string): Set<string> {
+	const normalized = `  ${input.toLowerCase().trim().replace(/\s+/g, " ")} `;
+	const grams = new Set<string>();
+	for (let i = 0; i <= normalized.length - 3; i++) {
+		grams.add(normalized.slice(i, i + 3));
+	}
+	return grams;
+}
+
+function computeTrgmSimilarity(a: string, b: string): number {
+	if (!a.trim() || !b.trim()) return 0;
+	const gramsA = buildPgTrigrams(a);
+	const gramsB = buildPgTrigrams(b);
+	if (gramsA.size === 0 || gramsB.size === 0) return 0;
+	let intersection = 0;
+	for (const gram of gramsA) {
+		if (gramsB.has(gram)) intersection++;
+	}
+	return intersection / (gramsA.size + gramsB.size - intersection);
+}
+
+function extractSqlOrderSpec(node: unknown): { terms: string[]; descending: boolean } {
+	const terms: string[] = [];
+	const sqlParts: string[] = [];
+
+	const visit = (item: unknown): void => {
+		if (typeof item === "string") {
+			if (item.trim().length > 0) terms.push(item);
+			return;
+		}
+		if (!item || typeof item !== "object") return;
+		if ("table" in item && "name" in item) return;
+		if ("queryChunks" in item && Array.isArray(item.queryChunks)) {
+			for (const chunk of item.queryChunks) {
+				visit(chunk);
+			}
+			return;
+		}
+		if ("value" in item) {
+			const val = item.value;
+			if (Array.isArray(val)) {
+				for (const piece of val) {
+					if (typeof piece === "string") sqlParts.push(piece);
+				}
+			} else if (typeof val === "string" && !("name" in item) && item.constructor?.name !== "Name") {
+				if (val.trim().length > 0) terms.push(val);
+			}
+		}
+	};
+
+	visit(node);
+	const rawSql = sqlParts.join(" ").toUpperCase();
+	return { terms, descending: /\bDESC\b/.test(rawSql) };
 }
 
 /**
@@ -118,6 +175,7 @@ class MockDbEngine {
 		const select = (fieldsObj?: any) => {
 			let currentTable: any = null;
 			let whereFilter: ((item: any) => boolean) | null = null;
+			let orderExpr: unknown = null;
 			let limitVal: number | null = null;
 
 			const chain: any = {};
@@ -131,6 +189,10 @@ class MockDbEngine {
 					if (row.organizationId && row.organizationId !== TEST_ORG_ID) return false;
 					return true;
 				};
+				return chain;
+			};
+			chain.orderBy = (...exprs: unknown[]) => {
+				orderExpr = exprs[0] ?? null;
 				return chain;
 			};
 			chain.limit = (n: number) => {
@@ -166,6 +228,20 @@ class MockDbEngine {
 
 				if (whereFilter) {
 					list = list.filter(whereFilter);
+				}
+				if (orderExpr !== null) {
+					const { terms, descending } = extractSqlOrderSpec(orderExpr);
+					const dir = descending ? -1 : 1;
+					list = [...list].sort((a, b) => {
+						const nameA = typeof a.fullName === "string" ? a.fullName : "";
+						const nameB = typeof b.fullName === "string" ? b.fullName : "";
+						if (terms.length > 0) {
+							const scoreA = Math.max(...terms.map((term) => computeTrgmSimilarity(nameA, term)));
+							const scoreB = Math.max(...terms.map((term) => computeTrgmSimilarity(nameB, term)));
+							if (scoreA !== scoreB) return (scoreA - scoreB) * dir;
+						}
+						return nameA.localeCompare(nameB, "ru") * dir;
+					});
 				}
 				if (limitVal !== null) {
 					list = list.slice(0, limitVal);
@@ -463,6 +539,16 @@ test("4. Интеллектуальная привязка к пациенту: 
 		mockDb.clear();
 		mockDb.setupMocks(t);
 
+		mockDb.addPatient({
+			fullName: "Иванов Сергей Петрович",
+			birthDate: "1980-01-01",
+			administrativeProfile: {},
+		});
+		mockDb.addPatient({
+			fullName: "Баранов Алексей Викторович",
+			birthDate: "1975-03-10",
+			administrativeProfile: {},
+		});
 		const existingPatient = mockDb.addPatient({
 			fullName: "Барабаш Светлана Викторовна",
 			birthDate: "1968-05-14",
@@ -525,6 +611,48 @@ test("4. Интеллектуальная привязка к пациенту: 
 		assert.strictEqual(res.patientId, null, "Пациент не должен быть создан");
 		assert.strictEqual(res.bindingStatus, "unassigned");
 		assert.strictEqual(res.isNewPatientCreated, false);
+	}
+
+	// Сценарий 4Д: Сортировка .orderBy() в selectPatientCandidatesForDicom ставит лучшего кандидата первым
+	{
+		mockDb.clear();
+		mockDb.setupMocks(t);
+
+		mockDb.addPatient({
+			fullName: "Яковлев Антон Сергеевич",
+			birthDate: "1981-02-03",
+			administrativeProfile: {},
+		});
+		mockDb.addPatient({
+			fullName: "Иванов Сергей Петрович",
+			birthDate: "1980-01-01",
+			administrativeProfile: {},
+		});
+		mockDb.addPatient({
+			fullName: "Баранов Алексей Викторович",
+			birthDate: "1975-03-10",
+			administrativeProfile: {},
+		});
+		const target = mockDb.addPatient({
+			fullName: "Барабаш Светлана Викторовна",
+			birthDate: "1968-05-14",
+			administrativeProfile: {},
+		});
+
+		const ranked = await withTenantReadCtx(TEST_ORG_ID, (tx) =>
+			selectPatientCandidatesForDicom(
+				tx,
+				TEST_ORG_ID,
+				{ dicomPatientName: "BARABASH SVETLANA VIKTOROVNA", dicomBirthDate: null },
+				"BARABASH SVETLANA VIKTOROVNA",
+			),
+		);
+		assert.ok(ranked.length >= 2, "Должны вернуться несколько кандидатов");
+		assert.strictEqual(
+			ranked[0]?.id,
+			target.id,
+			"Кандидат с максимальным trigram similarity должен идти первым после .orderBy()",
+		);
 	}
 });
 

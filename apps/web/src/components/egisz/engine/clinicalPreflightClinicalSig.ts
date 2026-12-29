@@ -41,8 +41,21 @@ export function checkClinicalAndSignature(payload: EgiszDentalCdaPayload, checks
 	}
 
 	// Medical Services & Procedures (804n)
-	if (payload.docTypeCode === "303") {
-		if (!payload.procedures || payload.procedures.length === 0) {
+	const procedureList = payload.procedures || [];
+	const incompleteProcedures = procedureList.filter(
+		(p) => !p.code.trim() || !p.name.trim(),
+	);
+	const filledProcedures = procedureList.filter(
+		(p) => p.code.trim().length > 0 && p.name.trim().length > 0,
+	);
+	if (incompleteProcedures.length > 0) {
+		checks.push({
+			id: "proc_804n_incomplete", category: "clinical", title: "Медицинские услуги по номенклатуре",
+			status: "failed", details: `Не заполнены код или название услуги в строках: ${incompleteProcedures.length}. Укажите данные услуги или удалите пустую строку`,
+			oid: EGISZ_REMD_OIDS.NOMENKLATURA_804N,
+		});
+	} else if (payload.docTypeCode === "303") {
+		if (filledProcedures.length === 0) {
 			checks.push({
 				id: "proc_804n_empty", category: "clinical", title: "Медицинские услуги по номенклатуре",
 				status: "failed", details: "Для протокола вмешательства (СЭМД 303) обязателен перечень выполненных медицинских услуг",
@@ -51,7 +64,7 @@ export function checkClinicalAndSignature(payload: EgiszDentalCdaPayload, checks
 		} else {
 			checks.push({
 				id: "proc_804n_ok", category: "clinical", title: "Медицинские услуги",
-				status: "passed", details: `Услуг оказано: ${payload.procedures.length} (${payload.procedures.map((p) => p.code).join(", ")})`,
+				status: "passed", details: `Услуг оказано: ${filledProcedures.length} (${filledProcedures.map((p) => p.code).join(", ")})`,
 				oid: EGISZ_REMD_OIDS.NOMENKLATURA_804N,
 			});
 		}

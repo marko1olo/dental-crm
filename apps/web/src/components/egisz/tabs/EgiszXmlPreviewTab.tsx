@@ -61,6 +61,7 @@ export const EgiszXmlPreviewTab: React.FC<EgiszXmlPreviewTabProps> = ({
 				: "Медицинская карта приёма";
 
 	const validDiagnoses = diagnoses.filter((d) => Boolean(d.icd10Code?.trim()));
+	const validProcedures = procedures.filter((p) => Boolean(p.code?.trim() && p.name?.trim()));
 
 	return (
 		<div className="flex flex-col gap-4">
@@ -120,10 +121,10 @@ export const EgiszXmlPreviewTab: React.FC<EgiszXmlPreviewTabProps> = ({
 							<span className="text-[var(--ink-muted)]">Диагноз МКБ-10 не указан</span>
 						)}
 					</div>
-					{procedures.length > 0 ? (
+					{validProcedures.length > 0 ? (
 						<div>
 							<span className="text-[var(--ink-muted)]">Услуг в пакете: </span>
-							<span className="font-semibold font-mono">{procedures.length}</span>
+							<span className="font-semibold font-mono">{validProcedures.length}</span>
 						</div>
 					) : null}
 				</div>

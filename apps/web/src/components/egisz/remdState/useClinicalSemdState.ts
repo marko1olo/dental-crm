@@ -53,6 +53,17 @@ export function createEmptySemdDiagnosis(
 	};
 }
 
+export function createEmptySemdProcedure(
+	tooth?: number | undefined,
+): EgiszProcedureItem {
+	return {
+		code: "",
+		name: "",
+		...(tooth !== undefined ? { tooth } : {}),
+		quantity: 1,
+	};
+}
+
 function resolveInitialSemdCode(code: string | undefined): EgiszDentalSemdCode {
 	if (code === "101" || code === "102" || code === "303" || code === "302" || code === "105") {
 		return code;
@@ -81,7 +92,7 @@ export function useClinicalSemdState(
 	const [treatmentDesc] = useState<string>(effectivePayload?.treatmentProtocolDescription || "");
 	const [recommendations] = useState<string>(effectivePayload?.recommendations || "");
 	const [nextVisitDate] = useState<string>(effectivePayload?.nextVisitDate ? String(effectivePayload.nextVisitDate) : "");
-	const [selectedTooth, setSelectedTooth] = useState<number>(46);
+	const [selectedTooth, setSelectedTooth] = useState<number | null>(null);
 
 	const resolvedDocUuid = useMemo(() => {
 		if (effectivePayload?.documentUuid && /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(effectivePayload.documentUuid)) {
@@ -99,7 +110,7 @@ export function useClinicalSemdState(
 		return typeof crypto !== "undefined" && typeof crypto.randomUUID === "function"
 			? crypto.randomUUID()
 			: "";
-	}, [effectivePayload]);
+	}, [effectivePayload, initialVisitId]);
 
 	const semdPayload: EgiszDentalCdaPayload = useMemo(() => ({
 		docTypeCode: semdDocCode,
@@ -110,14 +121,14 @@ export function useClinicalSemdState(
 		toothStates, toothSurfaces, diagnoses, procedures,
 		treatmentProtocolDescription: treatmentDesc,
 		recommendations, nextVisitDate, doctorSignature: doctorSig, moSignature: moSig,
-	}), [semdDocCode, clinic, doctor, patient, complaints, anamnesisMorbi, anamnesisVitae, toothStates, toothSurfaces, diagnoses, procedures, treatmentDesc, recommendations, nextVisitDate, doctorSig, moSig]);
+	}), [semdDocCode, resolvedDocUuid, clinic, doctor, patient, complaints, anamnesisMorbi, anamnesisVitae, toothStates, toothSurfaces, diagnoses, procedures, treatmentDesc, recommendations, nextVisitDate, doctorSig, moSig]);
 
 	const cdaPreflightReport = useMemo(() => runEgisz043uPreflight(semdPayload), [semdPayload]);
 
 	const handleUpdateToothStatus = (toothNum: number, statusKey: string) => setToothStates((prev) => ({ ...prev, [toothNum]: statusKey }));
-	const handleAddDiagnosis = () => setDiagnoses((prev) => [...prev, createEmptySemdDiagnosis(prev.length === 0, selectedTooth)]);
+	const handleAddDiagnosis = () => setDiagnoses((prev) => [...prev, createEmptySemdDiagnosis(prev.length === 0, selectedTooth ?? undefined)]);
 	const handleRemoveDiagnosis = (index: number) => setDiagnoses((prev) => prev.filter((_, i) => i !== index));
-	const handleAddProcedure = () => setProcedures((prev) => [...prev, { code: "B01.065.001", name: "Прием (осмотр, консультация) врача-стоматолога-терапевта первичный", tooth: selectedTooth, quantity: 1 }]);
+	const handleAddProcedure = () => setProcedures((prev) => [...prev, createEmptySemdProcedure(selectedTooth ?? undefined)]);
 	const handleRemoveProcedure = (index: number) => setProcedures((prev) => prev.filter((_, i) => i !== index));
 
 	return {

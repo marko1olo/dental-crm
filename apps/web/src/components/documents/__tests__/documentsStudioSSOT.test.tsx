@@ -21,6 +21,7 @@ import { renderToString } from "react-dom/server";
 import {
 	CANONICAL_CLINIC_PACKAGES,
 	DEFAULT_CLINIC_REQUISITES,
+	DEMO_SAMPLE_PATIENT,
 	formatKopecksToRubles,
 	generateCardExtractTemplate,
 	generateContractTemplate,
@@ -119,8 +120,12 @@ describe("🏛️ Documents & Informed Consents SSOT: Catalog & Legal Packages",
 	});
 
 	it("1.4. Генерирует официальную справку для налоговых органов РФ (ФНС, 13% НДФЛ)", () => {
+		const clinicWithInn = {
+			...DEFAULT_CLINIC_REQUISITES,
+			inn: "7707083893",
+		};
 		const ctx = {
-			clinic: DEFAULT_CLINIC_REQUISITES,
+			clinic: clinicWithInn,
 			patient: {
 				fullName: "Соколов Михаил Романович",
 				birthDate: "10.02.1992",
@@ -143,9 +148,15 @@ describe("🏛️ Documents & Informed Consents SSOT: Catalog & Legal Packages",
 		const text = generateTaxCertificateTemplate(ctx);
 		assert.ok(text.includes("СПРАВКА ОБ ОПЛАТЕ МЕДИЦИНСКИХ УСЛУГ ДЛЯ НАЛОГОВОГО ВЫЧЕТА (13% НДФЛ)"));
 		assert.ok(text.includes("65 000 ₽"));
-		assert.ok(text.includes(`ИНН: ${DEFAULT_CLINIC_REQUISITES.inn}`));
+		assert.ok(text.includes("ИНН: 7707083893"));
 		assert.equal(text.includes("7701234567"), false);
 		assert.ok(text.includes("ИНН налогоплательщика: 770198765432"));
+
+		const emptyInnText = generateTaxCertificateTemplate({
+			...ctx,
+			clinic: DEFAULT_CLINIC_REQUISITES,
+		});
+		assert.equal(emptyInnText.includes("ИНН:"), false, "Пустой ИНН клиники не должен выводиться как 'ИНН: '");
 	});
 
 	it("1.5. W09: Разделяет КНД 1151156 Код 1 (лимит 150 000 ₽) и Код 2 (имплантация без лимита), отдельное согласие ПДн (420-ФЗ) и отказ ЕГИСЗ", () => {
@@ -450,10 +461,10 @@ describe("🏛️ DocumentsStudioModal: Mandate 8wy Production & Demo Isolation"
 			/>,
 		);
 		assert.ok(!cardHtml.includes("Восстановление зуба 4.6"), "В выписке не должно быть фейкового лечения 4.6 зуба");
-		assert.ok(!cardHtml.includes("К02.1 Кариес дентина"), "В выписке не должно быть фейкового диагноза кариеса 4.6");
+		assert.ok(!cardHtml.includes("K02.1 Кариес дентина"), "В выписке не должно быть фейкового диагноза кариеса 4.6");
 	});
 
-	it("4.3. В витринном демо-режиме (enableDemoShowcaseMode()): витринный пациент Смирнов, 3 демо-услуги и сумма 7 800 ₽", () => {
+	it("4.3. В витринном демо-режиме (enableDemoShowcaseMode()): витринный Демо-пациент, 3 демо-услуги и сумма 7 800 ₽", () => {
 		try {
 			enableDemoShowcaseMode();
 			assert.equal(isDemoShowcaseMode(), true, "Демо-режим должен быть активен");
@@ -466,11 +477,12 @@ describe("🏛️ DocumentsStudioModal: Mandate 8wy Production & Demo Isolation"
 				/>,
 			);
 
-			// В демо-режиме отображается витринный пациент и услуги
-			assert.ok(html.includes("Смирнов Алексей Петрович"), "В демо-режиме должен быть витринный пациент Смирнов");
+			// В демо-режиме отображается витринный пациент и услуги (без фантомного ФИО Смирнов)
+			assert.ok(html.includes(DEMO_SAMPLE_PATIENT.fullName), "В демо-режиме должен быть витринный Демо-пациент");
+			assert.equal(html.includes("Смирнов Алексей Петрович"), false, "Фантомный пациент Смирнов не должен возвращаться даже в демо-режиме");
 			assert.ok(html.includes("Восстановление зуба 4.6"), "В демо-режиме должны быть витринные услуги");
 			assert.ok(html.includes("7 800 ₽") && html.includes("Сумма"), "В демо-режиме сумма должна быть 7 800 ₽");
-			assert.ok(html.includes("К02.1 Кариес дентина зуба 4.6"), "В демо-режиме должен быть витринный диагноз");
+			assert.ok(html.includes("K02.1 Кариес дентина зуба 4.6"), "В демо-режиме должен быть витринный диагноз");
 			assert.ok(!html.includes(NO_PATIENT_SELECTED_PLACEHOLDER), "В демо-режиме плейсхолдер отсутствия пациента не выводится");
 		} finally {
 			disableDemoShowcaseMode();
