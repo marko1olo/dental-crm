@@ -101,7 +101,7 @@ export function useMprCanvasEventHandlers(ctx: MprCanvasEventContext) {
 			cancelAnimationFrame(rafArchAnchorIdRef.current);
 			rafArchAnchorIdRef.current = null;
 		}
-		if (pendingArchAnchorMmRef.current) {
+		if (typeof pendingArchAnchorMmRef.current !== "undefined" && pendingArchAnchorMmRef.current) {
 			const { index, positionMm } = pendingArchAnchorMmRef.current;
 			setArchCurve((prev) =>
 				ctx.archControlMode === "magnetic_5"
@@ -163,6 +163,7 @@ export function useMprCanvasEventHandlers(ctx: MprCanvasEventContext) {
 		rafArchAnchorIdRef,
 		rafCrosshairIdRef,
 		rafObliqueIdRef,
+		ctx,
 	]);
 
 	const handleCanvasDoubleClick = useCallback(

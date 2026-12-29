@@ -647,3 +647,172 @@ test("journal export IPC re-scrubs PII, tokens, and user-login paths; manual rol
 		fs.rmSync(tmpDir, { recursive: true, force: true });
 	}
 });
+
+test("08AA W8: downloadUpdateArtifactWithResume handles 206 resume, 416 reset, ETag/Content-Range mismatch reset, SHA-256 & Ed25519 signature, and slow first launch notice", async () => {
+	const crypto = await import("node:crypto");
+	const { Readable } = await import("node:stream");
+	const supervisor = require("../src/embeddedServerSupervisor.cjs");
+	const tmpDir = makeTmpDir("dente-w8-range-");
+	try {
+		const payloadBuf = Buffer.from("0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZ-DENTE-UPDATER-PAYLOAD");
+		const expectedSha256 = crypto.createHash("sha256").update(payloadBuf).digest("hex");
+		const { publicKey, privateKey } = crypto.generateKeyPairSync("ed25519");
+		const publicKeyPem = publicKey.export({ type: "spki", format: "pem" });
+		const validSig = crypto.sign(null, Buffer.from(expectedSha256, "utf8"), privateKey).toString("base64");
+		const destPath = path.join(tmpDir, "dente-setup.exe");
+		const partPath = `${destPath}.part`;
+		const metaPath = `${partPath}.meta.json`;
+
+		const streamFromBuffer = (buf) => Readable.toWeb(Readable.from([buf]));
+		const makeHeaders = (map) => ({
+			get(key) {
+				return map[String(key).toLowerCase()] ?? null;
+			},
+		});
+
+		// 1. Valid 206 Partial Content resume with matching ETag & Content-Range
+		await fsp.writeFile(partPath, payloadBuf.subarray(0, 10));
+		await fsp.writeFile(metaPath, JSON.stringify({ etag: '"v2"', url: "https://updates.dente.local/setup.exe" }), "utf8");
+		const seenHeaders1 = [];
+		const okResume = await updater.downloadUpdateArtifactWithResume({
+			url: "https://updates.dente.local/setup.exe",
+			destPath,
+			expectedSha256,
+			signatureBase64: validSig,
+			publicKeyPem,
+			fetchImpl: async (_url, init) => {
+				seenHeaders1.push(init.headers);
+				return {
+					status: 206,
+					headers: makeHeaders({
+						etag: '"v2"',
+						"content-range": `bytes 10-${payloadBuf.length - 1}/${payloadBuf.length}`,
+					}),
+					body: streamFromBuffer(payloadBuf.subarray(10)),
+				};
+			},
+		});
+		assert.equal(okResume.ok, true);
+		assert.equal(okResume.resumedFromBytes, 10);
+		assert.equal(okResume.resetOccurred, false);
+		assert.equal(seenHeaders1[0].Range, "bytes=10-");
+		assert.equal(seenHeaders1[0]["If-Range"], '"v2"');
+		assert.deepEqual(await fsp.readFile(destPath), payloadBuf);
+		await fsp.rm(destPath, { force: true });
+
+		// 2. ETag mismatch on 206 safely resets to byte 0 and downloads clean file
+		await fsp.writeFile(partPath, Buffer.from("STALE_OLD_"));
+		await fsp.writeFile(metaPath, JSON.stringify({ etag: '"v1"', url: "https://updates.dente.local/setup.exe" }), "utf8");
+		let call2 = 0;
+		const etagReset = await updater.downloadUpdateArtifactWithResume({
+			url: "https://updates.dente.local/setup.exe",
+			destPath,
+			expectedSha256,
+			fetchImpl: async () => {
+				call2 += 1;
+				if (call2 === 1) {
+					return {
+						status: 206,
+						headers: makeHeaders({
+							etag: '"v2"',
+							"content-range": `bytes 10-${payloadBuf.length - 1}/${payloadBuf.length}`,
+						}),
+						body: streamFromBuffer(payloadBuf.subarray(10)),
+					};
+				}
+				return {
+					status: 200,
+					headers: makeHeaders({ etag: '"v2"', "content-length": String(payloadBuf.length) }),
+					body: streamFromBuffer(payloadBuf),
+				};
+			},
+		});
+		assert.equal(etagReset.ok, true);
+		assert.equal(etagReset.resetOccurred, true);
+		assert.equal(etagReset.resumedFromBytes, 0);
+		assert.deepEqual(await fsp.readFile(destPath), payloadBuf);
+		await fsp.rm(destPath, { force: true });
+
+		// 3. HTTP 416 Range Not Satisfiable resets to byte 0 cleanly
+		await fsp.writeFile(partPath, Buffer.alloc(payloadBuf.length + 50, 0x41));
+		let call3 = 0;
+		const r416 = await updater.downloadUpdateArtifactWithResume({
+			url: "https://updates.dente.local/setup.exe",
+			destPath,
+			expectedSha256,
+			fetchImpl: async () => {
+				call3 += 1;
+				if (call3 === 1) return { status: 416, headers: makeHeaders({}), body: null };
+				return {
+					status: 200,
+					headers: makeHeaders({ "content-length": String(payloadBuf.length) }),
+					body: streamFromBuffer(payloadBuf),
+				};
+			},
+		});
+		assert.equal(r416.ok, true);
+		assert.equal(r416.resetOccurred, true);
+		assert.deepEqual(await fsp.readFile(destPath), payloadBuf);
+		await fsp.rm(destPath, { force: true });
+
+		// 4. Content-Range wrong start offset resets to byte 0 (never glues corrupt bytes)
+		await fsp.writeFile(partPath, payloadBuf.subarray(0, 12));
+		let call4 = 0;
+		const badRange = await updater.downloadUpdateArtifactWithResume({
+			url: "https://updates.dente.local/setup.exe",
+			destPath,
+			expectedSha256,
+			fetchImpl: async () => {
+				call4 += 1;
+				if (call4 === 1) {
+					return {
+						status: 206,
+						headers: makeHeaders({ "content-range": `bytes 0-${payloadBuf.length - 1}/${payloadBuf.length}` }),
+						body: streamFromBuffer(payloadBuf),
+					};
+				}
+				return {
+					status: 200,
+					headers: makeHeaders({ "content-length": String(payloadBuf.length) }),
+					body: streamFromBuffer(payloadBuf),
+				};
+			},
+		});
+		assert.equal(badRange.ok, true);
+		assert.equal(badRange.resetOccurred, true);
+		assert.deepEqual(await fsp.readFile(destPath), payloadBuf);
+		await fsp.rm(destPath, { force: true });
+
+		// 5. Rejects tampered Ed25519 signature and cleans up .part
+		const badSig = await updater.downloadUpdateArtifactWithResume({
+			url: "https://updates.dente.local/setup.exe",
+			destPath,
+			expectedSha256,
+			signatureBase64: Buffer.alloc(64, 0x01).toString("base64"),
+			publicKeyPem,
+			fetchImpl: async () => ({
+				status: 200,
+				headers: makeHeaders({ "content-length": String(payloadBuf.length) }),
+				body: streamFromBuffer(payloadBuf),
+			}),
+		});
+		assert.equal(badSig.ok, false);
+		assert.equal(badSig.code, "INVALID_SIGNATURE");
+		assert.equal(fs.existsSync(partPath), false);
+
+		// 6. Slow first launch notice stays hidden under 5s and surfaces at >= 5s (both helper and supervisor)
+		assert.equal(updater.resolvePostUpdateSlowStartNotice({ elapsedMs: 3200, isFirstLaunchOrPostUpdate: true }).showBanner, false);
+		assert.equal(updater.resolvePostUpdateSlowStartNotice({ elapsedMs: 8000, isFirstLaunchOrPostUpdate: false }).showBanner, false);
+		const slowNotice = updater.resolvePostUpdateSlowStartNotice({ elapsedMs: 5200, isFirstLaunchOrPostUpdate: true });
+		assert.equal(slowNotice.showBanner, true);
+		assert.equal(slowNotice.messageRu, updater.SLOW_FIRST_LAUNCH_MESSAGE_RU);
+
+		const fastProg = supervisor.emitStartupProgress("pg_start", 40, "Запуск", { isFirstLaunchOrPostUpdate: true, elapsedMs: 1200 });
+		assert.equal(fastProg.slowFirstLaunchNotice, null);
+		const slowProg = supervisor.emitStartupProgress("pg_start", 45, "Запуск", { isFirstLaunchOrPostUpdate: true, elapsedMs: 6500 });
+		assert.equal(slowProg.slowFirstLaunchNotice, updater.SLOW_FIRST_LAUNCH_MESSAGE_RU);
+		supervisor.emitStartupProgress("ready", 100, "Готово", { elapsedMs: 7000 });
+	} finally {
+		fs.rmSync(tmpDir, { recursive: true, force: true });
+	}
+});

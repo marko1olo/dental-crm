@@ -59,6 +59,10 @@ const logger = createDesktopLogger("EmbeddedServerSupervisor");
 
 let activeLocalDbMode = "embedded-postgres";
 
+const SLOW_FIRST_LAUNCH_THRESHOLD_MS = 5_000;
+const SLOW_FIRST_LAUNCH_MESSAGE_RU =
+	"Первый запуск после обновления занимает чуть больше времени: проверяем базу и файлы клиники. Данные на месте.";
+
 const supervisorState = {
 	server: null,
 	loopbackPort: null,
@@ -78,10 +82,14 @@ const supervisorState = {
 	trustedLanCaPem: null,
 	hwAgentServer: null,
 	desktopAttestationSecret: null,
+	startupStartedAtMs: null,
+	isFirstLaunchOrPostUpdate: false,
 	lastStartupProgress: {
 		stage: "idle",
 		progress: 0,
 		message: "Ожидание запуска локального сервера...",
+		slowFirstLaunchNotice: null,
+		elapsedMs: 0,
 		updatedAt: null,
 	},
 	progressListener: null,
@@ -147,11 +155,39 @@ function getStartupProgress() {
 }
 
 function emitStartupProgress(stage, progress, message, options = {}) {
+	const nowMs = Date.now();
+	if (supervisorState.startupStartedAtMs === null || stage === "vault") {
+		supervisorState.startupStartedAtMs = nowMs;
+	}
+	const isPostUpdateFlag = Boolean(
+		options.isFirstLaunchOrPostUpdate ||
+		supervisorState.isFirstLaunchOrPostUpdate ||
+		supervisorState.bootSlotState?.pendingVersion,
+	);
+	if (stage === "ready" || stage === "error" || stage === "idle") {
+		supervisorState.isFirstLaunchOrPostUpdate = false;
+	} else if (isPostUpdateFlag) {
+		supervisorState.isFirstLaunchOrPostUpdate = true;
+	}
+	const elapsedMs = Math.max(
+		0,
+		Number.isFinite(options.elapsedMs) ? Number(options.elapsedMs) : nowMs - supervisorState.startupStartedAtMs,
+	);
+	const slowFirstLaunchNotice =
+		stage !== "ready" &&
+		stage !== "error" &&
+		stage !== "idle" &&
+		isPostUpdateFlag &&
+		elapsedMs >= SLOW_FIRST_LAUNCH_THRESHOLD_MS
+			? SLOW_FIRST_LAUNCH_MESSAGE_RU
+			: null;
 	const payload = {
 		stage,
 		progress: Math.max(0, Math.min(100, Math.round(Number(progress) || 0))),
 		message: String(message || ""),
-		updatedAt: new Date().toISOString(),
+		slowFirstLaunchNotice,
+		elapsedMs,
+		updatedAt: new Date(nowMs).toISOString(),
 	};
 	supervisorState.lastStartupProgress = payload;
 	if (typeof options.onProgress === "function") {

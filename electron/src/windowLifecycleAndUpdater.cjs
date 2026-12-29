@@ -2,8 +2,11 @@
  * DENTE Dental CRM — Window State, GPU Crash-Loop Fallback & Safe Atomic Updater (Wave B6)
  */
 
+const crypto = require("node:crypto");
 const fs = require("node:fs");
+const fsp = require("node:fs/promises");
 const path = require("node:path");
+const { Readable } = require("node:stream");
 const { setTimeout: delay } = require("node:timers/promises");
 const { createDesktopLogger } = require("./desktopLogger.cjs");
 const { createPreUpdateBackupSnapshot } = require("./autoBackupVaultRunner.cjs");
@@ -20,6 +23,10 @@ const GPU_STATE_FILE_NAME = "gpu-crash-state.json";
 const UPDATE_FLAG_FILE_NAME = "update-in-progress.flag";
 const UPDATE_RECOVERY_REPORT_FILE_NAME = "update-recovery-report.json";
 const POST_UPDATE_HEALTH_TIMEOUT_MS = 60_000;
+const SLOW_FIRST_LAUNCH_THRESHOLD_MS = 5_000;
+const SLOW_FIRST_LAUNCH_MESSAGE_RU =
+	"Первый запуск после обновления занимает чуть больше времени: проверяем базу и файлы клиники. Данные на месте.";
+const SHA256_HEX_RE = /^[0-9a-f]{64}$/i;
 
 async function pathExistsAsync(targetPath) {
 	if (!targetPath) return false;
@@ -148,9 +155,14 @@ function applyGpuCommandLineSwitches(app, userDataDir) {
 		app.commandLine.appendSwitch("disable-gpu");
 		logger.warn("GPU crash-loop fallback activated (--disable-gpu)");
 	} else {
-		app.commandLine.appendSwitch("enable-gpu-rasterization");
-		app.commandLine.appendSwitch("enable-zero-copy");
-		app.commandLine.appendSwitch("ignore-gpu-blocklist");
+		// Apply high-performance GPU switches only when crash-loop guard & low-spec mode are off
+		const isLowSpec = String(process.env.DENTE_LOW_SPEC_MODE || "") === "1";
+		if (!isLowSpec) {
+			app.commandLine.appendSwitch("force_high_performance_gpu");
+			app.commandLine.appendSwitch("enable-gpu-rasterization");
+			app.commandLine.appendSwitch("enable-zero-copy");
+			app.commandLine.appendSwitch("ignore-gpu-blocklist");
+		}
 	}
 	app.commandLine.appendSwitch("disk-cache-size", "268435456");
 	app.commandLine.appendSwitch("media-cache-size", "134217728");
@@ -649,6 +661,317 @@ function getLastUpdateRecoveryReport(userDataDir) {
 	return readJsonSafely(path.join(path.resolve(userDataDir), UPDATE_RECOVERY_REPORT_FILE_NAME));
 }
 
+function parseContentRangeHeader(headerValue) {
+	if (typeof headerValue !== "string") return null;
+	const match = /^bytes\s+(\d+)-(\d+)\/(\d+|\*)$/i.exec(headerValue.trim());
+	if (!match) return null;
+	const start = Number.parseInt(match[1], 10);
+	const end = Number.parseInt(match[2], 10);
+	const total = match[3] === "*" ? null : Number.parseInt(match[3], 10);
+	if (!Number.isSafeInteger(start) || !Number.isSafeInteger(end) || end < start) return null;
+	if (total !== null && (!Number.isSafeInteger(total) || total <= end)) return null;
+	return { start, end, total };
+}
+
+function computeFileSha256Stream(filePath) {
+	return new Promise((resolve, reject) => {
+		const hash = crypto.createHash("sha256");
+		let sizeBytes = 0;
+		const stream = fs.createReadStream(filePath, { highWaterMark: 64 * 1024 });
+		stream.on("data", (chunk) => {
+			sizeBytes += chunk.length;
+			hash.update(chunk);
+		});
+		stream.on("error", reject);
+		stream.on("end", () => resolve({ sha256: hash.digest("hex"), sizeBytes }));
+	});
+}
+
+function timingSafeHexEqual(aHex, bHex) {
+	const a = Buffer.from(String(aHex || "").toLowerCase(), "utf8");
+	const b = Buffer.from(String(bHex || "").toLowerCase(), "utf8");
+	if (a.length !== b.length || a.length === 0) return false;
+	return crypto.timingSafeEqual(a, b);
+}
+
+/**
+ * Resolves a calm first-launch/post-update banner payload without blocking fast starts.
+ */
+function resolvePostUpdateSlowStartNotice({
+	elapsedMs,
+	isFirstLaunchOrPostUpdate = false,
+	thresholdMs = SLOW_FIRST_LAUNCH_THRESHOLD_MS,
+} = {}) {
+	if (!isFirstLaunchOrPostUpdate) {
+		return { showBanner: false, messageRu: null, thresholdMs };
+	}
+	if (!Number.isFinite(elapsedMs) || elapsedMs < thresholdMs) {
+		return { showBanner: false, messageRu: null, thresholdMs };
+	}
+	return {
+		showBanner: true,
+		messageRu: SLOW_FIRST_LAUNCH_MESSAGE_RU,
+		thresholdMs,
+	};
+}
+
+/**
+ * Downloads an update artifact with strict HTTPS check, HTTP Range resume (206 / 416 /
+ * ETag + If-Range + Content-Range validation with safe reset to byte 0 on mismatch),
+ * streaming SHA-256 verification, and optional Ed25519 signature verification before rename.
+ */
+async function downloadUpdateArtifactWithResume({
+	url,
+	destPath,
+	expectedSha256,
+	signatureBase64 = null,
+	publicKeyPem = null,
+	fetchImpl = globalThis.fetch,
+	allowHttpForTest = false,
+	onProgress = null,
+} = {}) {
+	if (!url || typeof url !== "string") {
+		return { ok: false, code: "INVALID_URL", error: "Не указан адрес файла обновления." };
+	}
+	let parsedUrl;
+	try {
+		parsedUrl = new URL(url);
+	} catch {
+		return { ok: false, code: "INVALID_URL", error: "Некорректный адрес файла обновления." };
+	}
+	if (parsedUrl.protocol !== "https:" && !(allowHttpForTest && parsedUrl.protocol === "http:")) {
+		return { ok: false, code: "HTTPS_REQUIRED", error: "Обновление принимается только по защищённому соединению HTTPS." };
+	}
+	if (!destPath || typeof destPath !== "string") {
+		return { ok: false, code: "INVALID_DEST", error: "Не указан путь сохранения файла обновления." };
+	}
+	if (typeof expectedSha256 !== "string" || !SHA256_HEX_RE.test(expectedSha256.trim())) {
+		return { ok: false, code: "INVALID_EXPECTED_SHA256", error: "Отсутствует контрольная сумма SHA-256 обновления." };
+	}
+	if (typeof fetchImpl !== "function") {
+		return { ok: false, code: "FETCH_UNAVAILABLE", error: "Сетевой клиент недоступен." };
+	}
+
+	const resolvedDest = path.resolve(destPath);
+	const partPath = `${resolvedDest}.part`;
+	const metaPath = `${partPath}.meta.json`;
+	await fsp.mkdir(path.dirname(resolvedDest), { recursive: true });
+
+	const readMeta = () => {
+		const raw = readJsonSafely(metaPath);
+		if (!raw || typeof raw.etag !== "string" || !raw.etag.trim()) return null;
+		return { etag: raw.etag.trim(), url: typeof raw.url === "string" ? raw.url : null };
+	};
+	const resetPartial = async () => {
+		await fsp.rm(partPath, { force: true });
+		await fsp.rm(metaPath, { force: true });
+	};
+
+	let existingBytes = 0;
+	let savedMeta = readMeta();
+	try {
+		const st = await fsp.stat(partPath);
+		if (st.isFile() && st.size > 0) {
+			if (savedMeta && savedMeta.url && savedMeta.url !== url) {
+				await resetPartial();
+				savedMeta = null;
+			} else {
+				existingBytes = st.size;
+			}
+		}
+	} catch (err) {
+		if (!err || err.code !== "ENOENT") {
+			logger.debug("Partial update stat skipped", { error: err instanceof Error ? err.message : String(err) });
+		}
+	}
+
+	let resumedFromBytes = 0;
+	let resetOccurred = false;
+	let attempt = 0;
+	let finalResponse = null;
+
+	while (attempt < 2) {
+		attempt += 1;
+		const headers = {};
+		if (existingBytes > 0) {
+			headers.Range = `bytes=${existingBytes}-`;
+			if (savedMeta?.etag) {
+				headers["If-Range"] = savedMeta.etag;
+			}
+		}
+
+		const response = await fetchImpl(url, { method: "GET", headers });
+		const responseEtag = response.headers?.get?.("etag")?.trim() || null;
+
+		if (response.status === 416 && existingBytes > 0 && attempt === 1) {
+			logger.warn("Update Range resume returned 416; resetting partial download to byte 0", { existingBytes });
+			await resetPartial();
+			existingBytes = 0;
+			savedMeta = null;
+			resetOccurred = true;
+			continue;
+		}
+
+		if (response.status === 206 && existingBytes > 0) {
+			const contentRange = parseContentRangeHeader(response.headers?.get?.("content-range"));
+			const etagChanged = Boolean(savedMeta?.etag && responseEtag && savedMeta.etag !== responseEtag);
+			if (!contentRange || contentRange.start !== existingBytes || etagChanged) {
+				logger.warn("Update Range resume mismatch (ETag/Content-Range); restarting from byte 0", {
+					existingBytes,
+					contentRange,
+					etagChanged,
+				});
+				if (response.body && typeof response.body.cancel === "function") {
+					await response.body.cancel().catch((cancelErr) => {
+						logger.debug("Body cancel after Range mismatch failed", cancelErr);
+					});
+				}
+				await resetPartial();
+				existingBytes = 0;
+				savedMeta = null;
+				resetOccurred = true;
+				continue;
+			}
+			resumedFromBytes = existingBytes;
+			finalResponse = { response, isAppend: true, responseEtag, totalBytes: contentRange.total };
+			break;
+		}
+
+		if (response.status === 200) {
+			if (existingBytes > 0) {
+				await resetPartial();
+				existingBytes = 0;
+				resetOccurred = true;
+			}
+			const rawLen = Number.parseInt(response.headers?.get?.("content-length") || "", 10);
+			finalResponse = {
+				response,
+				isAppend: false,
+				responseEtag,
+				totalBytes: Number.isFinite(rawLen) && rawLen > 0 ? rawLen : null,
+			};
+			break;
+		}
+
+		return {
+			ok: false,
+			code: `HTTP_${response.status}`,
+			error: `Сервер обновлений вернул неожиданный ответ (${response.status}).`,
+		};
+	}
+
+	if (!finalResponse || !finalResponse.response.body) {
+		return { ok: false, code: "EMPTY_RESPONSE", error: "Не удалось получить файл обновления." };
+	}
+
+	if (finalResponse.responseEtag) {
+		writeJsonAtomically(metaPath, { etag: finalResponse.responseEtag, url, updatedAt: new Date().toISOString() });
+	}
+
+	const writeStream = fs.createWriteStream(partPath, { flags: finalResponse.isAppend ? "a" : "w" });
+	const nodeReadable =
+		typeof finalResponse.response.body.getReader === "function"
+			? Readable.fromWeb(finalResponse.response.body)
+			: finalResponse.response.body;
+
+	let writtenBytes = resumedFromBytes;
+	try {
+		await new Promise((resolve, reject) => {
+			let settled = false;
+			const fail = (err) => {
+				if (settled) return;
+				settled = true;
+				nodeReadable.destroy();
+				writeStream.destroy();
+				reject(err);
+			};
+			nodeReadable.on("error", fail);
+			writeStream.on("error", fail);
+			nodeReadable.on("data", (chunk) => {
+				const buf = Buffer.isBuffer(chunk) ? chunk : Buffer.from(chunk);
+				writtenBytes += buf.byteLength;
+				if (typeof onProgress === "function") {
+					onProgress({ downloadedBytes: writtenBytes, totalBytes: finalResponse.totalBytes });
+				}
+				if (!writeStream.write(buf)) {
+					nodeReadable.pause();
+					writeStream.once("drain", () => nodeReadable.resume());
+				}
+			});
+			nodeReadable.on("end", () => {
+				if (settled) return;
+				writeStream.end(() => {
+					if (!settled) {
+						settled = true;
+						resolve();
+					}
+				});
+			});
+		});
+	} catch (err) {
+		return {
+			ok: false,
+			code: "STREAM_ERROR",
+			error: err instanceof Error ? err.message : "Обрыв при загрузке обновления.",
+		};
+	}
+
+	const actual = await computeFileSha256Stream(partPath);
+	if (!timingSafeHexEqual(expectedSha256.trim(), actual.sha256)) {
+		await resetPartial();
+		return {
+			ok: false,
+			code: "SHA256_MISMATCH",
+			error: "Контрольная сумма файла обновления не совпала. Файл отклонён.",
+			expectedSha256: expectedSha256.trim().toLowerCase(),
+			actualSha256: actual.sha256,
+		};
+	}
+
+	if (signatureBase64 || publicKeyPem) {
+		if (!signatureBase64 || !publicKeyPem) {
+			await resetPartial();
+			return {
+				ok: false,
+				code: "SIGNATURE_REQUIRED",
+				error: "Отсутствует цифровая подпись файла обновления.",
+			};
+		}
+		try {
+			const pubKey = crypto.createPublicKey(publicKeyPem);
+			const sigBuf = Buffer.from(String(signatureBase64).trim(), "base64");
+			const payloadBuf = Buffer.from(actual.sha256.toLowerCase(), "utf8");
+			const validSig = sigBuf.length === 64 && crypto.verify(null, payloadBuf, pubKey, sigBuf);
+			if (!validSig) {
+				await resetPartial();
+				return {
+					ok: false,
+					code: "INVALID_SIGNATURE",
+					error: "Цифровая подпись обновления недействительна. Файл отклонён.",
+				};
+			}
+		} catch (sigErr) {
+			await resetPartial();
+			return {
+				ok: false,
+				code: "SIGNATURE_ERROR",
+				error: sigErr instanceof Error ? sigErr.message : "Ошибка проверки подписи обновления.",
+			};
+		}
+	}
+
+	await fsp.rename(partPath, resolvedDest);
+	await fsp.rm(metaPath, { force: true });
+	return {
+		ok: true,
+		destPath: resolvedDest,
+		sizeBytes: actual.sizeBytes,
+		sha256: actual.sha256,
+		resumedFromBytes,
+		resetOccurred,
+	};
+}
+
 function toggleFullScreen(mainWindow, flag) {
 	if (!mainWindow) {
 		const target = flag !== undefined ? Boolean(flag) : false;
@@ -709,6 +1032,8 @@ module.exports = {
 	UPDATE_FLAG_FILE_NAME,
 	UPDATE_RECOVERY_REPORT_FILE_NAME,
 	POST_UPDATE_HEALTH_TIMEOUT_MS,
+	SLOW_FIRST_LAUNCH_THRESHOLD_MS,
+	SLOW_FIRST_LAUNCH_MESSAGE_RU,
 	evaluateGpuCrashPolicy,
 	markGpuBootStarted,
 	recordGpuCrashEvent,
@@ -721,6 +1046,9 @@ module.exports = {
 	installDesktopUpdate,
 	verifyPostUpdateHealthOrRecover,
 	getLastUpdateRecoveryReport,
+	parseContentRangeHeader,
+	resolvePostUpdateSlowStartNotice,
+	downloadUpdateArtifactWithResume,
 	toggleFullScreen,
 	toggleKioskMode,
 	getWindowState,

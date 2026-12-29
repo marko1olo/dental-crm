@@ -2,6 +2,7 @@ import React, { useCallback, useEffect, useState } from "react";
 import { Copy, Download, History } from "lucide-react";
 import { showToast } from "../../../../components/GlobalToast";
 import { GraphicsDiagnosticsBanner } from "../../../../components/diagnostics/GraphicsDiagnosticsBanner";
+import { CbctProblemReportModal } from "../../../../components/diagnostics/CbctProblemReportModal";
 import {
 	DenteBadge,
 	DenteButton,
@@ -55,6 +56,7 @@ export const DesktopResilienceSection: React.FC<DesktopResilienceSectionProps> =
 	);
 	const [isExportingJournal, setIsExportingJournal] = useState(false);
 	const [isRollingBack, setIsRollingBack] = useState(false);
+	const [isProblemReportOpen, setIsProblemReportOpen] = useState(false);
 	const [rollbackNotice, setRollbackNotice] = useState<string | null>(null);
 	const [desktopError, setDesktopError] = useState<string | null>(null);
 	const [lastFailedAction, setLastFailedAction] = useState<"journal_copy" | "journal_download" | "rollback" | null>(
@@ -268,7 +270,17 @@ export const DesktopResilienceSection: React.FC<DesktopResilienceSectionProps> =
 							Последние технические события без ФИО, телефонов, диагнозов, ключей и путей с именем пользователя.
 						</p>
 					</div>
-					<div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-2 shrink-0">
+					<div className="flex flex-col sm:flex-row sm:flex-wrap items-stretch sm:items-center gap-2 shrink-0">
+						<DenteButton
+							type="button"
+							variant="secondary"
+							size="sm"
+							onClick={() => setIsProblemReportOpen(true)}
+							className="w-full sm:w-auto max-md:min-h-[44px]"
+							data-testid="btn-desktop-problem-report"
+						>
+							Сообщить о проблеме
+						</DenteButton>
 						<DenteButton
 							type="button"
 							variant="secondary"
@@ -296,6 +308,11 @@ export const DesktopResilienceSection: React.FC<DesktopResilienceSectionProps> =
 					</div>
 				</div>
 			) : null}
+
+			<CbctProblemReportModal
+				open={isProblemReportOpen}
+				onClose={() => setIsProblemReportOpen(false)}
+			/>
 
 			{showRollbackControl ? (
 				<div

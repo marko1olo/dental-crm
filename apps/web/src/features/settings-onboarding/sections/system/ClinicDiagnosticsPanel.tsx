@@ -68,6 +68,7 @@ import type {
 	SettingsVisibilityContext,
 } from "../../shell/types";
 import { downloadSanitizedDiagnosticsBundle } from "../it-admin/itAdminApi";
+import { CbctProblemReportModal } from "../../../../components/diagnostics/CbctProblemReportModal";
 import { DesktopResilienceSection } from "./DesktopResilienceSection";
 
 export interface ClinicDiagnosticsPanelProps {
@@ -421,6 +422,7 @@ export const ClinicDiagnosticsPanel: React.FC<ClinicDiagnosticsPanelProps> = ({
 	);
 	const [isHealing, setIsHealing] = useState(false);
 	const [isDownloadingBundle, setIsDownloadingBundle] = useState(false);
+	const [isProblemReportOpen, setIsProblemReportOpen] = useState(false);
 	const [isClearingCache, setIsClearingCache] = useState(false);
 	const [isRefreshing, setIsRefreshing] = useState(false);
 	const [healOutcomes, setHealOutcomes] = useState<readonly DesktopSelfHealOutcome[]>([]);
@@ -1076,6 +1078,16 @@ export const ClinicDiagnosticsPanel: React.FC<ClinicDiagnosticsPanelProps> = ({
 							type="button"
 							variant="secondary"
 							size="md"
+							onClick={() => setIsProblemReportOpen(true)}
+							className="w-full sm:w-auto max-md:min-h-[44px]"
+							data-testid="btn-clinic-diag-problem-report"
+						>
+							Сообщить о проблеме
+						</DenteButton>
+						<DenteButton
+							type="button"
+							variant="secondary"
+							size="md"
 							loading={isClearingCache}
 							onClick={() => void handleClearTempCache()}
 							leftIcon={<Trash2 className="w-4 h-4 shrink-0" aria-hidden="true" />}
@@ -1135,6 +1147,11 @@ export const ClinicDiagnosticsPanel: React.FC<ClinicDiagnosticsPanelProps> = ({
 
 				<DesktopResilienceSection />
 			</div>
+			<CbctProblemReportModal
+				open={isProblemReportOpen}
+				onClose={() => setIsProblemReportOpen(false)}
+				clinicTimezone={clinicTimezone}
+			/>
 		</DenteCard>
 	);
 };
