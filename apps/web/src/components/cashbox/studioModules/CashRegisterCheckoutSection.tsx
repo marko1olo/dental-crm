@@ -207,7 +207,7 @@ export const CashRegisterCheckoutSection: React.FC<CashRegisterCheckoutSectionPr
 			: [];
 
 	return (
-		<div className="space-y-1.5 sm:space-y-2 pb-3">
+		<div className="space-y-1 sm:space-y-2 pb-4">
 			{appliedDmsSplit && (
 				<div
 					className="p-3 rounded-xl border flex items-center justify-between gap-3 text-xs"
@@ -324,12 +324,12 @@ export const CashRegisterCheckoutSection: React.FC<CashRegisterCheckoutSectionPr
 				onRefreshBalance={onRefreshPatientBalance}
 			/>
 
-			<div className="py-2 px-3 sm:py-2.5 sm:px-3.5 rounded-xl sm:rounded-2xl bg-[var(--paper-strong)] border border-[var(--line)] flex flex-col items-center justify-center text-center gap-1">
+			<div className="py-1.5 px-2.5 sm:py-2.5 sm:px-3.5 rounded-xl sm:rounded-2xl bg-[var(--paper-strong)] border border-[var(--line)] flex flex-col items-center justify-center text-center gap-1">
 				<span className="text-xs font-semibold text-[var(--ink-muted)]">
 					{isFreeCheckoutAmountEditable && !isWarranty ? "Сумма свободного чека" : "Сумма счёта к оплате"}
 				</span>
 				{isFreeCheckoutAmountEditable && !isWarranty && onChangeBaseDueKopecks ? (
-					<div className="w-full max-w-[220px] flex flex-col items-center gap-1">
+					<div className="w-full max-w-[240px] flex flex-col items-center gap-1">
 						<DenteInput
 							type="text"
 							inputMode="decimal"
@@ -352,9 +352,17 @@ export const CashRegisterCheckoutSection: React.FC<CashRegisterCheckoutSectionPr
 								setFreeAmountError("Введите сумму цифрами, например 2 500");
 							}}
 							placeholder="0,00"
+							rightSlot={
+								<span
+									aria-hidden="true"
+									className="pr-2.5 text-base font-semibold text-[var(--ink-muted)] select-none"
+								>
+									₽
+								</span>
+							}
 							aria-label="Сумма свободного чека в рублях"
 							data-testid="input-free-checkout-amount"
-							className="text-center text-xl sm:text-2xl font-bold font-sans tabular-nums min-h-[44px]"
+							className="text-center text-xl sm:text-2xl font-bold font-sans tabular-nums min-h-[44px] border-[var(--line-strong)] bg-[var(--paper)] text-[var(--ink)] placeholder:text-[var(--ink-muted)] placeholder:opacity-65"
 						/>
 						<span className="sr-only" data-testid="display-total-amount-due">
 							{formatKopecksToRub(effectiveTotalKopecks)}

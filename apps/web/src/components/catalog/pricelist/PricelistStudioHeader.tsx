@@ -51,6 +51,12 @@ export const PricelistStudioHeader: React.FC<PricelistStudioHeaderProps> = ({
 		"активные позиции",
 		"активных позиций",
 	);
+	const mobilePositionsLabel = countLabel(
+		activeItems,
+		"позиция",
+		"позиции",
+		"позиций",
+	);
 	const mobileMoreItems: DenteDropdownMenuItem[] = [
 		{
 			id: "import-csv",
@@ -106,7 +112,7 @@ export const PricelistStudioHeader: React.FC<PricelistStudioHeaderProps> = ({
 							{showAvgMargin ? ` · Средняя маржа ${avgMarginPercent}%` : ""}
 						</span>
 						<span aria-hidden="true" className="md:hidden">
-							{activeItems} поз.{showAvgMargin ? ` · Маржа ${avgMarginPercent}%` : ""}
+							{mobilePositionsLabel}{showAvgMargin ? ` · Маржа ${avgMarginPercent}%` : ""}
 						</span>
 					</div>
 				</div>

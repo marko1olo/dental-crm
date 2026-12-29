@@ -479,8 +479,10 @@ export function useCashRegisterStudioState(props: CashRegisterStudioModalProps) 
 	const [splitCertKopecks, setSplitCertKopecks] = useState<bigint>(0n);
 	const [splitCashReceivedKopecks, setSplitCashReceivedKopecks] = useState<bigint>(0n);
 
-	const resetCheckoutDraft = useCallback(() => {
-		setActiveTab(normalizedTab);
+	const resetCheckoutDraft = useCallback((options?: { readonly preserveActiveTab?: boolean }) => {
+		if (!options?.preserveActiveTab) {
+			setActiveTab(normalizedTab);
+		}
 		setErrorMessage(null);
 		setCustomBaseDueKopecks(null);
 		setAppliedDmsSplit(null);
@@ -510,11 +512,15 @@ export function useCashRegisterStudioState(props: CashRegisterStudioModalProps) 
 	}, [resetCheckoutDraft, onClose]);
 
 	const prevContextKeyRef = useRef(`${propPatientId ?? ""}:${propInvoiceId ?? ""}`);
+	const prevInvoiceIdRef = useRef(propInvoiceId ?? "");
 	useEffect(() => {
-		const nextKey = `${propPatientId ?? ""}:${propInvoiceId ?? ""}`;
+		const nextInvoiceId = propInvoiceId ?? "";
+		const nextKey = `${propPatientId ?? ""}:${nextInvoiceId}`;
 		if (prevContextKeyRef.current !== nextKey) {
+			const invoiceChanged = prevInvoiceIdRef.current !== nextInvoiceId;
 			prevContextKeyRef.current = nextKey;
-			resetCheckoutDraft();
+			prevInvoiceIdRef.current = nextInvoiceId;
+			resetCheckoutDraft({ preserveActiveTab: !invoiceChanged });
 		}
 	}, [propPatientId, propInvoiceId, resetCheckoutDraft]);
 

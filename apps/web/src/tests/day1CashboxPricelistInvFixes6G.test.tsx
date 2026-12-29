@@ -16,6 +16,7 @@ import { InventoryToolbarActions } from "../components/inventory/toolbarModules/
 import { MobileInventoryBottomBar } from "../components/inventory/mobileGroupedListModules/MobileInventoryBottomBar.js";
 import { MobileInventoryHeaderBar } from "../components/inventory/mobileGroupedListModules/MobileInventoryHeaderBar.js";
 import { InventoryLocationScopeBar } from "../components/inventory/viewModules/InventoryLocationScopeBar.js";
+import { buildModalOrchestratorContext } from "../app/orchestratorModules/orchestratorShared.js";
 import { PricelistStudioModal } from "../components/catalog/PricelistStudioModal.js";
 import { IntakeCockpitHeader } from "../components/visit/intakeCockpitModules/IntakeCockpitHeader.js";
 import { MobileInventoryGroupedList } from "../components/inventory/MobileInventoryGroupedList.js";
@@ -105,6 +106,8 @@ describe("Day 1 UX Fixes (Cashbox, PricelistStudio, Inventory 503, Root Inert Lo
 				/>,
 			);
 			assert.ok(html33.includes("33 активные позиции"));
+			assert.ok(html33.includes("33 позиции"));
+			assert.equal(html33.includes("33 поз."), false);
 			assert.equal(html33.includes("33 активных позиций"), false);
 			assert.equal(html33.includes("Средняя маржа 0%"), false);
 			assert.equal(html33.includes("Маржа 0%"), false);
@@ -132,8 +135,12 @@ describe("Day 1 UX Fixes (Cashbox, PricelistStudio, Inventory 503, Root Inert Lo
 				/>,
 			);
 			assert.ok(modalHtml.includes('data-testid="pricelist-mobile-category-select"'));
+			assert.ok(modalHtml.includes('data-testid="pricelist-mobile-bundle-select"'));
 			assert.ok(modalHtml.includes('data-testid="studio-mobile-create-service-btn"'));
 			assert.ok(modalHtml.includes("pricelist-floating-bottom-bar md:hidden"));
+			assert.equal(modalHtml.includes("несъемных"), false);
+			assert.ok(modalHtml.includes("1 позиция"));
+			assert.equal(modalHtml.includes("1 поз."), false);
 
 			const intakeHtml = renderToString(
 				<IntakeCockpitHeader
@@ -233,8 +240,88 @@ describe("Day 1 UX Fixes (Cashbox, PricelistStudio, Inventory 503, Root Inert Lo
 			assert.equal(html.includes("POS-терминал"), false);
 			assert.equal(html.includes("Без скрытых комиссий"), false);
 			assert.equal(html.includes("без доплат и комиссий"), false);
+			assert.equal(html.includes("Сплит, депозит"), false);
+			assert.equal(html.includes("Пациент (физлицо)"), false);
+			assert.ok(html.includes("Частями, депозит"));
+			assert.ok(html.includes("Пациент"));
 			assert.ok(html.includes("Оплата картой через терминал"));
 			assert.ok(html.includes("dente-pill-active"));
+
+			const globalCashboxCtxInitial = buildModalOrchestratorContext({
+				effectiveSurface: { kind: "cashbox" },
+				resolvedPatientId: undefined,
+				resolvedPatient: undefined,
+				resolvedPatientName: undefined,
+				doctorName: "",
+				clinicName: "Клиника",
+				activeToothNumber: null,
+				visitToothRecord: undefined,
+				exportStudy: undefined,
+				dashboard: null,
+				backStackCount: 0,
+				loyaltyPayload: null,
+				bridgedSession: null,
+				draftResetNonce: 0,
+				handleClose: () => {},
+				openSurface: () => {},
+			});
+			const globalCashboxCtxHydrated = buildModalOrchestratorContext({
+				effectiveSurface: { kind: "cashbox" },
+				resolvedPatientId: "pat-hydrated-1",
+				resolvedPatient: undefined,
+				resolvedPatientName: "Пациент",
+				doctorName: "",
+				clinicName: "Клиника",
+				activeToothNumber: null,
+				visitToothRecord: undefined,
+				exportStudy: undefined,
+				dashboard: null,
+				backStackCount: 0,
+				loyaltyPayload: null,
+				bridgedSession: null,
+				draftResetNonce: 0,
+				handleClose: () => {},
+				openSurface: () => {},
+			});
+			assert.equal(globalCashboxCtxInitial.remountKey, globalCashboxCtxHydrated.remountKey);
+
+			const explicitCashboxA = buildModalOrchestratorContext({
+				effectiveSurface: { kind: "cashbox", patientId: "pat-a" },
+				resolvedPatientId: "pat-a",
+				resolvedPatient: undefined,
+				resolvedPatientName: "Пациент А",
+				doctorName: "",
+				clinicName: "Клиника",
+				activeToothNumber: null,
+				visitToothRecord: undefined,
+				exportStudy: undefined,
+				dashboard: null,
+				backStackCount: 0,
+				loyaltyPayload: null,
+				bridgedSession: null,
+				draftResetNonce: 0,
+				handleClose: () => {},
+				openSurface: () => {},
+			});
+			const explicitCashboxB = buildModalOrchestratorContext({
+				effectiveSurface: { kind: "cashbox", patientId: "pat-b" },
+				resolvedPatientId: "pat-b",
+				resolvedPatient: undefined,
+				resolvedPatientName: "Пациент Б",
+				doctorName: "",
+				clinicName: "Клиника",
+				activeToothNumber: null,
+				visitToothRecord: undefined,
+				exportStudy: undefined,
+				dashboard: null,
+				backStackCount: 0,
+				loyaltyPayload: null,
+				bridgedSession: null,
+				draftResetNonce: 0,
+				handleClose: () => {},
+				openSurface: () => {},
+			});
+			assert.notEqual(explicitCashboxA.remountKey, explicitCashboxB.remountKey);
 
 			const zeroHtml = renderToString(
 				<CashRegisterCheckoutSection
@@ -287,9 +374,10 @@ describe("Day 1 UX Fixes (Cashbox, PricelistStudio, Inventory 503, Root Inert Lo
 				/>,
 			);
 			assert.ok(zeroHtml.includes('data-testid="input-free-checkout-amount"'));
+			assert.ok(zeroHtml.includes("₽"));
 			assert.ok(zeroHtml.includes("Введите сумму выше для оплаты"));
 			assert.equal(zeroHtml.includes("Без скрытых комиссий"), false);
-			assert.ok(zeroHtml.includes("pb-3"));
+			assert.ok(zeroHtml.includes("pb-4"));
 		});
 
 		it("wraps mobile receipt options row and keeps bottom padding on shift section", () => {

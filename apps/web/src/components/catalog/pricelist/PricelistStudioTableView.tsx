@@ -291,13 +291,15 @@ export const PricelistStudioTableView: React.FC<PricelistStudioTableViewProps> =
 	);
 
 	return (
-		<DenteVirtualTable
-			rows={items}
-			columns={columns}
-			getRowKey={(item) => item.id}
-			rowHeightPx={52}
-			containerHeightPx={540}
-			ariaLabel="Прейскурант услуг клиники"
+		<div className="relative flex flex-col min-h-0 flex-1">
+			<DenteVirtualTable
+				rows={items}
+				columns={columns}
+				getRowKey={(item) => item.id}
+				rowHeightPx={52}
+				containerHeightPx={557}
+				overscan={6}
+				ariaLabel="Прейскурант услуг клиники"
 			emptyState={
 				<DenteEmptyState
 					icon={<Layers className="w-8 h-8" />}
@@ -404,6 +406,11 @@ export const PricelistStudioTableView: React.FC<PricelistStudioTableViewProps> =
 					</div>
 				);
 			}}
-		/>
+			/>
+			<div
+				aria-hidden="true"
+				className="pointer-events-none hidden md:block h-7 -mt-7 relative z-10 rounded-b-xl bg-gradient-to-t from-[var(--paper)] via-[var(--paper)]/70 to-transparent"
+			/>
+		</div>
 	);
 };

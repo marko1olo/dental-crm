@@ -20,6 +20,7 @@ import {
 	CANONICAL_CLINICAL_BUNDLES,
 	CANONICAL_CLINICAL_CATEGORIES,
 	type PricelistClinicalBundle,
+	formatKopecksToRubles,
 	kopecksToRublesExact,
 } from "./pricelistCatalogData";
 import { PriceItemEditModal } from "../settings/pricesTab/PriceItemEditModal";
@@ -183,11 +184,11 @@ export const PricelistStudioModal: React.FC<PricelistStudioModalProps> = ({
 
 				{/* Лента готовых клинических комплексов (Мандаты 8e, 8n, 8zg) */}
 				<div className="pricelist-quick-bundles-strip">
-					<div className="pricelist-quick-bundles-title">
+					<div className="pricelist-quick-bundles-title hidden md:flex">
 						<Sparkles size={14} className="text-current" />
 						<span>Готовые комплексы:</span>
 					</div>
-					<div className="pricelist-quick-bundles-scroll">
+					<div className="pricelist-quick-bundles-scroll hidden md:flex">
 						{CANONICAL_CLINICAL_BUNDLES.map((bundle: PricelistClinicalBundle) => (
 							<DenteButton
 								key={bundle.id}
@@ -198,12 +199,31 @@ export const PricelistStudioModal: React.FC<PricelistStudioModalProps> = ({
 								title={`${bundle.description} · Нажмите для добавления`}
 								leftIcon={<Package className="w-3.5 h-3.5" />}
 							>
-								<span className="font-medium">{bundle.shortTitle}</span>
-								<span className="ml-1.5 text-[var(--primary)] font-semibold">
-									<DenteMoney kopecks={bundle.priceKopecks} size="xs" />
+								<span className="inline-flex items-center gap-1.5">
+									<span className="font-medium">{bundle.shortTitle}</span>
+									<span className="text-[var(--primary-text)] font-semibold">
+										<DenteMoney kopecks={bundle.priceKopecks} size="xs" />
+									</span>
 								</span>
 							</DenteButton>
 						))}
+					</div>
+					<div className="w-full min-w-0 md:hidden">
+						<DenteSelect
+							ariaLabel="Готовые клинические комплексы"
+							testId="pricelist-mobile-bundle-select"
+							className="[&>button]:min-h-[44px] [&>button]:h-11"
+							placeholder={`Готовые комплексы (${CANONICAL_CLINICAL_BUNDLES.length})`}
+							value=""
+							onChange={(bundleId) => {
+								const matched = CANONICAL_CLINICAL_BUNDLES.find((b) => b.id === bundleId);
+								if (matched) handleApplyQuickBundle(matched);
+							}}
+							options={CANONICAL_CLINICAL_BUNDLES.map((bundle) => ({
+								value: bundle.id,
+								label: `${bundle.shortTitle} · ${formatKopecksToRubles(bundle.priceKopecks)}`,
+							}))}
+						/>
 					</div>
 				</div>
 

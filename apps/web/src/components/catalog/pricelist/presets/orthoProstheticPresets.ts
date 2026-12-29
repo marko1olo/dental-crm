@@ -255,7 +255,7 @@ export const ORTHOPEDIC_BASELINE_SERVICES_PART1: readonly ServicePricelistItem[]
 		id: "srv-base-16",
 		code804n: "A16.07.049",
 		statutoryTitle804n:
-			"Повторная фиксация на постоянный цемент несъемных ортопедических конструкций (1 единица)",
+			"Повторная фиксация на постоянный цемент несъёмных ортопедических конструкций (1 единица)",
 		commercialTitle:
 			"Повторная фиксация коронки на постоянный цемент / СИЦ",
 		category: "orthopedics",

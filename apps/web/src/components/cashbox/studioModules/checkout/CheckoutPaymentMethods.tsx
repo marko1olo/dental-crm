@@ -284,7 +284,7 @@ export const CheckoutPaymentMethods: React.FC<CheckoutPaymentMethodsProps> = ({
 
 	return (
 		<>
-			<div className="space-y-1.5">
+			<div className="space-y-1 sm:space-y-1.5">
 				<div className="flex items-center justify-between">
 					<span className="text-xs font-semibold text-[var(--ink-muted)]">
 						Способ оплаты
@@ -320,7 +320,7 @@ export const CheckoutPaymentMethods: React.FC<CheckoutPaymentMethodsProps> = ({
 								: "Скрыть способы"
 							: isCompactScreen
 								? "Частями"
-								: "Сплит, депозит"}
+								: "Частями, депозит"}
 					</DenteButton>
 				</div>
 
@@ -332,7 +332,7 @@ export const CheckoutPaymentMethods: React.FC<CheckoutPaymentMethodsProps> = ({
 			</div>
 
 			{method === "card" && (
-				<div className="py-1.5 px-3 rounded-xl border border-[var(--line-subtle)] bg-[var(--paper-soft)] flex items-center gap-2 text-xs text-[var(--ink-muted)]" data-testid="card-pos-panel">
+				<div className="py-1 px-2.5 sm:py-1.5 sm:px-3 rounded-xl border border-[var(--line-subtle)] bg-[var(--paper-soft)] flex items-center gap-2 text-xs text-[var(--ink-muted)]" data-testid="card-pos-panel">
 					<CreditCard className="w-4 h-4 text-[var(--primary)] shrink-0" />
 					<span>Оплата картой через терминал</span>
 				</div>

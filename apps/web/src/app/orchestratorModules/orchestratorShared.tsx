@@ -153,9 +153,16 @@ export function buildModalOrchestratorContext(
 					surfaces: input.visitToothRecord?.surfaces ?? [],
 				}
 			: null;
+	const explicitSurfacePatientId =
+		"patientId" in input.effectiveSurface && typeof input.effectiveSurface.patientId === "string"
+			? input.effectiveSurface.patientId
+			: undefined;
+	const remountPatientKey = PATIENT_BOUND_STUDIOS.has(input.effectiveSurface.kind)
+		? (input.resolvedPatientId ?? "none")
+		: (explicitSurfacePatientId ?? "global");
 	return {
 		effectiveSurface: input.effectiveSurface,
-		remountKey: `${input.effectiveSurface.kind}:${input.resolvedPatientId ?? "none"}:${input.draftResetNonce}`,
+		remountKey: `${input.effectiveSurface.kind}:${remountPatientKey}:${input.draftResetNonce}`,
 		resolvedPatientId: input.resolvedPatientId,
 		resolvedPatient: input.resolvedPatient,
 		resolvedPatientName: input.resolvedPatientName,

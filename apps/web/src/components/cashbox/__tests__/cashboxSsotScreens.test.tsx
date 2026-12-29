@@ -59,7 +59,7 @@ describe("Domain 4 SSOT Cashbox & Shift Screens Invariants", () => {
 			assert.ok(html.includes("Наличные"), "Must include Cash tender tile");
 			assert.ok(html.includes("СБП") || html.includes("QR СБП"), "Must include SBP QR tender tile");
 			assert.ok(html.includes("Депозит") || html.includes("Аванс"), "Must include Deposit tender tile");
-			assert.ok(html.includes("Сплит-оплата") || html.includes("Сплит"), "Must include Split tender tile");
+			assert.ok(html.includes("Сплит-оплата") || html.includes("Сплит") || html.includes("Частями"), "Must include Split tender tile");
 
 			// 3. Fiscalization
 			assert.ok(html.includes("Напечатать кассовый чек"), "Must have fiscalization toggle");
