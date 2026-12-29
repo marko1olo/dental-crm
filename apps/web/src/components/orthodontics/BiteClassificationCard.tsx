@@ -26,8 +26,8 @@ export interface BiteClassificationCardProps {
 	readonly onAngleClassChange: (angleClass: AngleClass) => void;
 	readonly verticalBite?: VerticalBite | undefined;
 	readonly onVerticalBiteChange?: ((verticalBite: VerticalBite) => void) | undefined;
-	readonly anbDeg?: number | undefined;
-	readonly onAnbDegChange?: ((anbDeg: number) => void) | undefined;
+	readonly anbDeg?: number | null | undefined;
+	readonly onAnbDegChange?: ((anbDeg: number | null) => void) | undefined;
 	readonly overjetMm?: number | undefined;
 	readonly onOverjetMmChange?: ((mm: number) => void) | undefined;
 	readonly overbitePercent?: number | undefined;
@@ -51,7 +51,7 @@ export const BiteClassificationCard: React.FC<BiteClassificationCardProps> = ({
 	onAngleClassChange,
 	verticalBite = "normal",
 	onVerticalBiteChange,
-	anbDeg = 2.0,
+	anbDeg = null,
 	onAnbDegChange,
 	overjetMm,
 	onOverjetMmChange,
@@ -59,14 +59,15 @@ export const BiteClassificationCard: React.FC<BiteClassificationCardProps> = ({
 	onOverbitePercentChange,
 	className,
 }) => {
-	const skeletal = calculateSkeletalClassFromAnb(anbDeg);
+	const validAnbDeg = typeof anbDeg === "number" && Number.isFinite(anbDeg) ? anbDeg : null;
+	const skeletal = validAnbDeg !== null ? calculateSkeletalClassFromAnb(validAnbDeg) : null;
 	const resolvedOverjet = overjetMm ?? 2.0;
 	const resolvedOverbite = overbitePercent ?? 30;
 
-	const [anbDraft, setAnbDraft] = useState<string>(String(anbDeg));
+	const [anbDraft, setAnbDraft] = useState<string>(validAnbDeg !== null ? String(validAnbDeg) : "");
 	const [anbError, setAnbError] = useState<string | undefined>(undefined);
-	const [lastAnbProp, setLastAnbProp] = useState<number>(anbDeg);
-	const committedAnbRef = useRef<number>(anbDeg);
+	const [lastAnbProp, setLastAnbProp] = useState<number | null>(validAnbDeg);
+	const committedAnbRef = useRef<number | null>(validAnbDeg);
 
 	const [overjetDraft, setOverjetDraft] = useState<string>(String(resolvedOverjet));
 	const [overjetError, setOverjetError] = useState<string | undefined>(undefined);
@@ -78,11 +79,11 @@ export const BiteClassificationCard: React.FC<BiteClassificationCardProps> = ({
 	const [lastOverbiteProp, setLastOverbiteProp] = useState<number>(resolvedOverbite);
 	const committedOverbiteRef = useRef<number>(resolvedOverbite);
 
-	if (anbDeg !== lastAnbProp) {
-		setLastAnbProp(anbDeg);
-		if (anbDeg !== committedAnbRef.current) {
-			committedAnbRef.current = anbDeg;
-			setAnbDraft(String(anbDeg));
+	if (validAnbDeg !== lastAnbProp) {
+		setLastAnbProp(validAnbDeg);
+		if (validAnbDeg !== committedAnbRef.current) {
+			committedAnbRef.current = validAnbDeg;
+			setAnbDraft(validAnbDeg !== null ? String(validAnbDeg) : "");
 			setAnbError(undefined);
 		}
 	}
@@ -105,7 +106,14 @@ export const BiteClassificationCard: React.FC<BiteClassificationCardProps> = ({
 
 	const handleAnbChange = (raw: string) => {
 		setAnbDraft(raw);
-		if (raw.trim() === "" || raw.trim() === "-" || raw.trim() === "+") {
+		const trimmed = raw.trim();
+		if (trimmed === "") {
+			setAnbError(undefined);
+			committedAnbRef.current = null;
+			if (onAnbDegChange) onAnbDegChange(null);
+			return;
+		}
+		if (trimmed === "-" || trimmed === "+") {
 			setAnbError("Укажите угол ANB от −10 до 15°.");
 			return;
 		}
@@ -164,11 +172,21 @@ export const BiteClassificationCard: React.FC<BiteClassificationCardProps> = ({
 
 				{/* Бейдж скелетного класса */}
 				<div
-					className="px-2.5 py-1 rounded-lg bg-[var(--primary)]/10 text-[var(--primary)] text-xs font-bold shrink-0 flex items-center gap-1.5"
+					className={`px-2.5 py-1 rounded-lg text-xs font-bold shrink-0 flex items-center gap-1.5 ${
+						skeletal
+							? "bg-[var(--primary-soft)] text-[var(--primary-text)]"
+							: "bg-[var(--paper-soft)] text-[var(--ink-muted)]"
+					}`}
 					data-testid="skeletal-class-badge"
 				>
-					<span>Скелетный класс {skeletal.skeletalClass}</span>
-					<span className="text-[10px] font-mono opacity-80">(ANB {anbDeg}°)</span>
+					{skeletal && validAnbDeg !== null ? (
+						<>
+							<span>Скелетный класс {skeletal.skeletalClass}</span>
+							<span className="text-[10px] font-mono opacity-80">(ANB {validAnbDeg}°)</span>
+						</>
+					) : (
+						<span>ТРГ не заполнена</span>
+					)}
 				</div>
 			</div>
 
@@ -217,8 +235,10 @@ export const BiteClassificationCard: React.FC<BiteClassificationCardProps> = ({
 				<div className="flex items-center gap-2">
 					<ArrowRightLeft className="w-4 h-4 text-[var(--primary)] shrink-0" />
 					<div>
-						<div className="font-bold text-[var(--ink)]">{skeletal.labelRu}</div>
-						<div className="text-[11px] text-[var(--ink-muted)] leading-tight">{skeletal.description}</div>
+						<div className="font-bold text-[var(--ink)]">{skeletal ? skeletal.labelRu : "Скелетный класс не определён"}</div>
+						<div className="text-[11px] text-[var(--ink-muted)] leading-tight">
+							{skeletal ? skeletal.description : "Заполните угол ANB после расчёта ТРГ."}
+						</div>
 					</div>
 				</div>
 
@@ -232,6 +252,7 @@ export const BiteClassificationCard: React.FC<BiteClassificationCardProps> = ({
 							inputMode="decimal"
 							value={anbDraft}
 							error={anbError}
+							placeholder="—"
 							onChange={(e) => handleAnbChange(e.target.value)}
 							containerClassName="!w-20"
 							className="!h-7 !px-1 text-center font-bold font-mono text-xs"

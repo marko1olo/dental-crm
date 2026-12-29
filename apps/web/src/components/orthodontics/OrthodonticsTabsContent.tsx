@@ -147,6 +147,15 @@ const DARKROOM_TRG_BACKDROP_URI =
 		</svg>`,
 	);
 
+function getFiniteTrgValue(
+	trgValues: Readonly<Record<string, number>> | null | undefined,
+	key: string,
+): number | null {
+	if (!trgValues) return null;
+	const value = trgValues[key];
+	return typeof value === "number" && Number.isFinite(value) ? value : null;
+}
+
 export const OrthodonticsTabsContent: React.FC<OrthodonticsTabsContentProps> = ({
 	activeTab,
 	patientId,
@@ -552,11 +561,16 @@ export const OrthodonticsTabsContent: React.FC<OrthodonticsTabsContentProps> = (
 						onOverjetMmChange={(val) => setProtocol((p) => ({ ...p, overjetMm: val }))}
 						overbitePercent={protocol.overbitePercent}
 						onOverbitePercentChange={(val) => setProtocol((p) => ({ ...p, overbitePercent: val }))}
-						anbDeg={protocol.trgValues?.anb ?? 2.0}
-						onAnbDegChange={(val) => setProtocol((p) => ({
-							...p,
-							trgValues: { ...(p.trgValues ?? {}), anb: val },
-						}))}
+						anbDeg={getFiniteTrgValue(protocol.trgValues, "anb")}
+						onAnbDegChange={(val) => setProtocol((p) => {
+							if (val === null) {
+								if (!p.trgValues) return p;
+								const nextTrg = { ...p.trgValues };
+								delete nextTrg.anb;
+								return { ...p, trgValues: Object.keys(nextTrg).length > 0 ? nextTrg : null };
+							}
+							return { ...p, trgValues: { ...(p.trgValues ?? {}), anb: val } };
+						})}
 					/>
 				</div>
 			)}
@@ -708,11 +722,13 @@ export const OrthodonticsTabsContent: React.FC<OrthodonticsTabsContentProps> = (
 						<div className="flex flex-wrap items-center justify-between gap-2">
 							<div className="flex flex-wrap items-center gap-3 text-xs">
 								{TRG_ANGLES_NORMS_SSOT.map((norm) => {
-									const currentVal = protocol.trgValues?.[norm.key] ?? norm.normDeg;
+									const currentVal = getFiniteTrgValue(protocol.trgValues, norm.key);
 									return (
 										<span key={norm.key} className="inline-flex items-baseline gap-1">
 											<span className="text-[var(--ink-muted)]">{norm.symbol}</span>
-											<span className="font-semibold tabular-nums text-[var(--ink)]">{currentVal}°</span>
+											<span className="font-semibold tabular-nums text-[var(--ink)]">
+												{currentVal !== null ? `${currentVal}°` : "—"}
+											</span>
 										</span>
 									);
 								})}
@@ -730,15 +746,24 @@ export const OrthodonticsTabsContent: React.FC<OrthodonticsTabsContentProps> = (
 						{showTrgNormDetails ? (
 							<div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2 pt-2 border-t border-[var(--line)]">
 								{TRG_ANGLES_NORMS_SSOT.map((norm) => {
-									const currentVal = protocol.trgValues?.[norm.key] ?? norm.normDeg;
-									const evaluation = evaluateTrgAngleStatus(norm.key, currentVal);
+									const currentVal = getFiniteTrgValue(protocol.trgValues, norm.key);
+									const evaluation = currentVal !== null ? evaluateTrgAngleStatus(norm.key, currentVal) : null;
 									return (
 										<div key={norm.key} className="rounded-lg border border-[var(--line)] p-2.5 space-y-1">
-											<div className="flex items-center justify-between">
+											<div className="flex items-center justify-between gap-2">
 												<span className="text-xs font-bold text-[var(--ink)]">{norm.symbol}</span>
-												<span className={`text-[10px] font-semibold px-2 py-0.5 rounded-md ${evaluation.status === "normal" ? "bg-[var(--primary)]/10 text-[var(--primary)]" : "bg-[var(--warning-soft)] text-[var(--warning-ink)]"}`}>
-													{evaluation.badgeLabelRu}
+												<span className={`text-[10px] font-semibold px-2 py-0.5 rounded-md ${
+													evaluation === null
+														? "bg-[var(--paper-soft)] text-[var(--ink-muted)]"
+														: evaluation.status === "normal"
+															? "bg-[var(--primary-soft)] text-[var(--primary-text)]"
+															: "bg-[var(--warning-soft)] text-[var(--warning-ink)]"
+												}`}>
+													{evaluation ? evaluation.badgeLabelRu : "Не измерено"}
 												</span>
+											</div>
+											<div className="text-xs font-semibold tabular-nums text-[var(--ink)]">
+												{currentVal !== null ? `${currentVal}°` : "—"}
 											</div>
 											<div className="text-xs text-[var(--ink-muted)]">Норма: {norm.normDeg}° ± {norm.toleranceDeg}°</div>
 											<p className="text-[11px] text-[var(--ink-muted)] leading-tight">{norm.interpretationRu}</p>
@@ -753,9 +778,9 @@ export const OrthodonticsTabsContent: React.FC<OrthodonticsTabsContentProps> = (
 						patientId={patientId ?? ""}
 						patientName={patientName}
 						doctorName={doctorName}
-						snaDeg={protocol.trgValues?.sna ?? 82}
-						snbDeg={protocol.trgValues?.snb ?? 80}
-						anbDeg={protocol.trgValues?.anb ?? 2}
+						snaDeg={getFiniteTrgValue(protocol.trgValues, "sna")}
+						snbDeg={getFiniteTrgValue(protocol.trgValues, "snb")}
+						anbDeg={getFiniteTrgValue(protocol.trgValues, "anb")}
 					/>
 				</div>
 			)}

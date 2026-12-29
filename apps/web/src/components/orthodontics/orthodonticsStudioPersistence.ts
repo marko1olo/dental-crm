@@ -51,7 +51,8 @@ export async function saveOrthodonticProtocolToApi(options: SaveOrthoProtocolOpt
 	}
 
 	const effectiveTreatmentPlanId = treatmentPlanId ?? protocol.treatmentPlanId;
-	const anbAngle = protocol.trgValues?.anb ?? undefined;
+	const rawAnb = protocol.trgValues?.anb;
+	const anbAngle = typeof rawAnb === "number" && Number.isFinite(rawAnb) ? rawAnb : undefined;
 	const bitePayload = {
 		...(protocol.angleClass ? { angleClass: protocol.angleClass } : {}),
 		...(protocol.verticalBite ? { verticalBite: protocol.verticalBite } : {}),
@@ -155,7 +156,9 @@ export async function saveOrthodonticProtocolToApi(options: SaveOrthoProtocolOpt
 					draft: {
 						complaint: "Плановый визит по ортодонтическому лечению",
 						anamnesis: `Ортодонтическое лечение: ${protocol.applianceName}. Месяц ${protocol.currentMonth} из ${protocol.totalMonths}.`,
-						objectiveStatus: `Аппарат: ${protocol.applianceName}. Скелетный класс ${skeletalClass}.`,
+						objectiveStatus: skeletalClass
+							? `Аппарат: ${protocol.applianceName}. Скелетный класс ${skeletalClass}.`
+							: `Аппарат: ${protocol.applianceName}. ТРГ не заполнена.`,
 						diagnosis: "K07.4 Аномалии положения зубов",
 						treatmentPlan: soapSummary,
 					},
@@ -178,7 +181,7 @@ export async function saveOrthodonticProtocolToApi(options: SaveOrthoProtocolOpt
 				emitClinicEvent("visit:updated", { visitId, patientId });
 			}
 		}
-		showToast("✓ Активация этапа успешно зафиксирована в ЭМК", "success");
+		showToast("✓ Активация этапа сохранена в ЭМК", "success");
 		return true;
 	} catch (err) {
 		const errorMessage = err instanceof Error ? err.message : String(err);

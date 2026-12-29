@@ -121,7 +121,10 @@ export const OrthodonticsStudioModal: React.FC<OrthodonticsStudioModalProps> = (
 	}>({ hasActiveItem: false, submitting: false });
 
 	const skeletalClassInfo = useMemo(() => {
-		const anbVal = protocol.trgValues?.anb ?? 2.1;
+		const anbVal = protocol.trgValues?.anb;
+		if (typeof anbVal !== "number" || !Number.isFinite(anbVal)) {
+			return null;
+		}
 		return calculateSkeletalClassFromAnb(anbVal);
 	}, [protocol.trgValues?.anb]);
 
@@ -141,8 +144,8 @@ export const OrthodonticsStudioModal: React.FC<OrthodonticsStudioModalProps> = (
 			elasticSize: selectedElasticSize,
 			isAligners: protocol.applianceCategory === "aligners",
 			isPlate,
-			currentAligner: protocol.alignerTracking.currentStep || 1,
-			totalAligners: protocol.alignerTracking.totalSteps || 24,
+			currentAligner: protocol.alignerTracking.currentStep > 0 ? protocol.alignerTracking.currentStep : undefined,
+			totalAligners: protocol.alignerTracking.totalSteps > 0 ? protocol.alignerTracking.totalSteps : undefined,
 			notes: protocol.clinicalNotes || protocol.notes,
 		});
 	}, [resolvedClinicName, doctorName, patientName, protocol, selectedElasticSize]);
@@ -214,7 +217,7 @@ export const OrthodonticsStudioModal: React.FC<OrthodonticsStudioModalProps> = (
 			const saved = await saveOrthodonticProtocolToApi({
 				protocol,
 				soapSummary,
-				skeletalClass: skeletalClassInfo.skeletalClass,
+				skeletalClass: skeletalClassInfo?.skeletalClass ?? "",
 				patientId,
 				visitId,
 				treatmentPlanId: treatmentPlanId ?? protocol.treatmentPlanId,
@@ -234,7 +237,7 @@ export const OrthodonticsStudioModal: React.FC<OrthodonticsStudioModalProps> = (
 			isSavingRef.current = false;
 			setIsSaving(false);
 		}
-	}, [protocol, soapSummary, skeletalClassInfo.skeletalClass, patientId, visitId, treatmentPlanId, onSaveProtocol, onClose, scheduleTimeout]);
+	}, [protocol, soapSummary, skeletalClassInfo, patientId, visitId, treatmentPlanId, onSaveProtocol, onClose, scheduleTimeout]);
 
 	const handleCopyText = useCallback((textToCopy: string, successMsg: string) => {
 		void copyToClinicClipboard(textToCopy).then((ok) => {
@@ -270,7 +273,7 @@ export const OrthodonticsStudioModal: React.FC<OrthodonticsStudioModalProps> = (
 									{" · "}
 									{[
 										protocol.currentMonth > 0 ? `Месяц ${protocol.currentMonth} из ${protocol.totalMonths}` : "Первичный этап",
-										`${skeletalClassInfo.skeletalClass} класс`,
+										skeletalClassInfo ? `${skeletalClassInfo.skeletalClass} класс` : "ТРГ не заполнена",
 										`визит через ${protocol.nextVisitWeeks} нед.`,
 									].join(" · ")}
 								</span>

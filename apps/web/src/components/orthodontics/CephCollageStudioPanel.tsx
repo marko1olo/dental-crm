@@ -25,9 +25,29 @@ export interface CephCollageStudioPanelProps {
 	readonly patientId: string;
 	readonly patientName?: string | undefined;
 	readonly doctorName?: string | undefined;
-	readonly snaDeg: number;
-	readonly snbDeg: number;
-	readonly anbDeg: number;
+	readonly snaDeg?: number | null | undefined;
+	readonly snbDeg?: number | null | undefined;
+	readonly anbDeg?: number | null | undefined;
+}
+
+function toFiniteAngle(value: number | null | undefined): number | null {
+	return typeof value === "number" && Number.isFinite(value) ? value : null;
+}
+
+function formatAngleDeg(value: number | null): string {
+	return value !== null ? `${value.toFixed(1)}°` : "—";
+}
+
+function buildCephMeasurementsJson(
+	sna: number | null,
+	snb: number | null,
+	anb: number | null,
+): Record<string, number> {
+	return {
+		...(sna !== null ? { snaDeg: sna } : {}),
+		...(snb !== null ? { snbDeg: snb } : {}),
+		...(anb !== null ? { anbDeg: anb } : {}),
+	};
 }
 
 const DEFAULT_LANDMARKS: Record<string, CephLandmarkCoord> = {
@@ -47,6 +67,9 @@ export const CephCollageStudioPanel: React.FC<CephCollageStudioPanelProps> = ({
 	snbDeg,
 	anbDeg,
 }) => {
+	const snaVal = toFiniteAngle(snaDeg);
+	const snbVal = toFiniteAngle(snbDeg);
+	const anbVal = toFiniteAngle(anbDeg);
 	const [method, setMethod] = useState<CephMethod>("steiner");
 	const [rulerMmPerPx, setRulerMmPerPx] = useState<number>(0.125);
 	const [showCalibration, setShowCalibration] = useState(false);
@@ -124,7 +147,7 @@ export const CephCollageStudioPanel: React.FC<CephCollageStudioPanelProps> = ({
 							reasonRu: "Рекомендуется уточнить положение ориентира вручную на боковом снимке.",
 						},
 					],
-					measurementSummaryDraftRu: `Черновик расчёта по ${method.toUpperCase()}: SNA ${snaDeg.toFixed(1)}°, SNB ${snbDeg.toFixed(1)}°, ANB ${anbDeg.toFixed(1)}°.`,
+					measurementSummaryDraftRu: `Черновик расчёта по ${method.toUpperCase()}: SNA ${formatAngleDeg(snaVal)}, SNB ${formatAngleDeg(snbVal)}, ANB ${formatAngleDeg(anbVal)}.`,
 					requiresDoctorVerification: true,
 					advisoryOnlyNoticeRu:
 						"Вспомогательная оценка качества разметки. Не является диагнозом и требует обязательной проверки лечащим врачом.",
@@ -136,7 +159,7 @@ export const CephCollageStudioPanel: React.FC<CephCollageStudioPanelProps> = ({
 				method,
 				rulerMmPerPx,
 				landmarksJson: landmarks,
-				measurementsJson: { snaDeg, snbDeg, anbDeg },
+				measurementsJson: buildCephMeasurementsJson(snaVal, snbVal, anbVal),
 			});
 			const payload = unwrapApiEnvelope(rawRes);
 			const rawAdvisory = isPlainRecord(payload) ? payload.advisory : undefined;
@@ -166,7 +189,7 @@ export const CephCollageStudioPanel: React.FC<CephCollageStudioPanelProps> = ({
 				stage: "diagnostic",
 				rulerMmPerPx,
 				landmarksJson: landmarks,
-				measurementsJson: { snaDeg, snbDeg, anbDeg },
+				measurementsJson: buildCephMeasurementsJson(snaVal, snbVal, anbVal),
 				verifyNow: true,
 			});
 			if (savedResult.analysisId) {
@@ -193,9 +216,9 @@ export const CephCollageStudioPanel: React.FC<CephCollageStudioPanelProps> = ({
 					<p><strong>Масштаб линейки:</strong> ${rulerMmPerPx.toFixed(4)} мм/пикс</p>
 					<table style="width: 100%; border-collapse: collapse; margin-top: 12px;">
 						<tr><th style="text-align:left; border-bottom:1px solid #cbd5e1; padding:6px;">Параметр</th><th style="text-align:right; border-bottom:1px solid #cbd5e1; padding:6px;">Значение</th></tr>
-						<tr><td style="padding:6px;">SNA</td><td style="text-align:right; padding:6px;">${snaDeg.toFixed(1)}°</td></tr>
-						<tr><td style="padding:6px;">SNB</td><td style="text-align:right; padding:6px;">${snbDeg.toFixed(1)}°</td></tr>
-						<tr><td style="padding:6px;">ANB</td><td style="text-align:right; padding:6px;">${anbDeg.toFixed(1)}°</td></tr>
+						<tr><td style="padding:6px;">SNA</td><td style="text-align:right; padding:6px;">${formatAngleDeg(snaVal)}</td></tr>
+						<tr><td style="padding:6px;">SNB</td><td style="text-align:right; padding:6px;">${formatAngleDeg(snbVal)}</td></tr>
+						<tr><td style="padding:6px;">ANB</td><td style="text-align:right; padding:6px;">${formatAngleDeg(anbVal)}</td></tr>
 					</table>
 					<p style="margin-top:20px;">Статус: ${verified ? "Подтверждено лечащим врачом" : "Черновик расчёта"}</p>
 				</div>
@@ -237,7 +260,7 @@ export const CephCollageStudioPanel: React.FC<CephCollageStudioPanelProps> = ({
 				<div className="rounded-lg border border-[#243342] bg-[#111b24] p-2.5 flex flex-col justify-between">
 					<span className="text-slate-400">Углы SNA / SNB / ANB</span>
 					<span className="font-mono font-semibold text-sm text-slate-100">
-						{snaDeg.toFixed(1)}° / {snbDeg.toFixed(1)}° / {anbDeg.toFixed(1)}°
+						{formatAngleDeg(snaVal)} / {formatAngleDeg(snbVal)} / {formatAngleDeg(anbVal)}
 					</span>
 				</div>
 				<div className="rounded-lg border border-[#243342] bg-[#111b24] p-2.5 flex items-center justify-between gap-2">

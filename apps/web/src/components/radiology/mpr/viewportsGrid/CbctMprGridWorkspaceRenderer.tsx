@@ -12,8 +12,35 @@ import { CbctVolume3DViewport } from "../CbctVolume3DViewport";
 import { CbctTrgFromCtWorkspace } from "../trg/CbctTrgFromCtWorkspace";
 import { CbctCompareWorkspace } from "../compare";
 import { CbctViewportOrientationLabels } from "../../CbctViewportHud";
-import type { CbctViewportType, MprPlane } from "../../cbctMprMath";
+import type { CbctViewportType, CbctVoxelVolume, MprPlane } from "../../cbctMprMath";
 import type { WorkspaceCommonProps } from "../workspaces/workspaceTypes";
+
+const anonVolumeIds = new WeakMap<object, number>();
+let nextAnonVolumeId = 1;
+
+function getVolumeIdentityToken(volume: CbctVoxelVolume | null | undefined): string {
+	if (!volume) return "no-volume";
+	const trimmedId = volume.id?.trim();
+	if (trimmedId) return `vol:${trimmedId}`;
+	const existing = anonVolumeIds.get(volume);
+	if (existing !== undefined) return `vol-ref:${existing}`;
+	const assigned = nextAnonVolumeId++;
+	anonVolumeIds.set(volume, assigned);
+	return `vol-ref:${assigned}`;
+}
+
+export function resolveCbctWorkspaceIdentityKey(
+	patientId: string | undefined,
+	studyId: string | undefined,
+	volume: CbctVoxelVolume | null | undefined,
+): string {
+	const cleanPatientId = patientId?.trim() ?? "";
+	const cleanStudyId = studyId?.trim() ?? "";
+	if (cleanPatientId && cleanStudyId) {
+		return `${cleanPatientId}:${cleanStudyId}`;
+	}
+	return `${cleanPatientId}:${cleanStudyId}:${getVolumeIdentityToken(volume)}`;
+}
 
 function resolveNerveSafetyStatus(status: string | undefined): "safe" | "warning" | "danger" | "unmeasured" {
 	if (status === "danger" || status === "warning" || status === "safe") return status;
@@ -242,10 +269,7 @@ export const CbctMprGridWorkspaceRenderer: React.FC<CbctMprViewportsGridProps> =
 		implantAxisProControls: props.implantAxisProControls,
 	};
 
-	const workspaceIdentityKey =
-		`${props.patientId ?? ""}:${props.studyId ?? ""}:${volume?.id ?? ""}` === "::"
-			? "anon"
-			: `${props.patientId ?? ""}:${props.studyId ?? ""}`;
+	const workspaceIdentityKey = resolveCbctWorkspaceIdentityKey(props.patientId, props.studyId, volume);
 
 	if (studioMode === "panoramic") {
 		return (
@@ -270,7 +294,11 @@ export const CbctMprGridWorkspaceRenderer: React.FC<CbctMprViewportsGridProps> =
 	}
 	if (studioMode === "volume3d") {
 		return (
-			<div className="flex-1 flex min-h-0 min-w-0 w-full h-full p-0.5 bg-[var(--paper-soft)]" data-testid="cbct-workspace-volume3d-root">
+			<div
+				key={workspaceIdentityKey}
+				className="flex-1 flex min-h-0 min-w-0 w-full h-full p-0.5 bg-[var(--paper-soft)]"
+				data-testid="cbct-workspace-volume3d-root"
+			>
 				{renderers.renderVolume3D("flex-1 flex flex-col w-full h-full")}
 			</div>
 		);

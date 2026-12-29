@@ -60,10 +60,14 @@ export function formatOrthodonticPatientMemo(params: OrthodonticPatientMemoParam
 			const curL = params.currentAlignerLower;
 			const totalL = params.totalAlignersLower || params.totalAligners || "—";
 			apparatusDetails = `Текущий этап: ВЧ Каппа №${curU} из ${totalU}, НЧ Каппа №${curL} из ${totalL}\nРежим: ношение 22 часа/сутки, смена через 10-14 дней.\n`;
-		} else {
-			const cur = params.currentAligner || 1;
-			const total = params.totalAligners || "—";
+		} else if (typeof params.currentAligner === "number" && Number.isFinite(params.currentAligner) && params.currentAligner > 0) {
+			const cur = params.currentAligner;
+			const total = typeof params.totalAligners === "number" && Number.isFinite(params.totalAligners) && params.totalAligners > 0
+				? params.totalAligners
+				: "—";
 			apparatusDetails = `Текущий этап: Каппа №${cur} из ${total}\nРежим: ношение 22 часа/сутки, смена через 10-14 дней.\n`;
+		} else {
+			apparatusDetails = `Текущий этап: выдача кап не зафиксирована\nРежим: ношение 22 часа/сутки, смена через 10-14 дней.\n`;
 		}
 	} else {
 		const arch =
