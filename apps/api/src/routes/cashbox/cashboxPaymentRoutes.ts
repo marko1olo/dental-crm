@@ -314,11 +314,13 @@ export async function registerCashboxPaymentRoutes(app: FastifyInstance): Promis
 	 */
 	const handleCashboxPayment = async ({
 		organizationId: orgId,
+		principal,
 		tx,
 		request,
 		reply,
 	}: {
 		organizationId: string;
+		principal: { userId: string | null };
 		tx: TenantDb;
 		request: FastifyRequest;
 		reply: FastifyReply;
@@ -351,6 +353,7 @@ export async function registerCashboxPaymentRoutes(app: FastifyInstance): Promis
 			idempotencyKey,
 			request.log,
 			tx,
+			principal.userId,
 		);
 		if (
 			result.statusCode === 200 &&

@@ -25,6 +25,7 @@ export interface AccruePointsParams {
 	readonly relatedPaymentId?: string | null | undefined;
 	readonly relatedInvoiceId?: string | null | undefined;
 	readonly clientMutationId?: string | null | undefined;
+	readonly createdById?: string | null | undefined;
 }
 
 export async function executeBonusAccrual(params: AccruePointsParams, txClient?: DatabaseTransaction) {
@@ -39,6 +40,7 @@ export async function executeBonusAccrual(params: AccruePointsParams, txClient?:
 		relatedPaymentId,
 		relatedInvoiceId,
 		clientMutationId,
+		createdById,
 	} = params;
 
 	if (!Number.isFinite(amountPoints) || amountPoints <= 0) {
@@ -189,6 +191,7 @@ export async function executeBonusAccrual(params: AccruePointsParams, txClient?:
 				relatedPaymentId: relatedPaymentId || null,
 				relatedInvoiceId: relatedInvoiceId || null,
 				clientMutationId: clientMutationId || null,
+				createdById: createdById ?? null,
 			})
 			.returning();
 
@@ -340,6 +343,7 @@ export async function processPatientExpiredBonuses(
 	orgId: string,
 	patientId: string,
 	asOfDate: Date = new Date(),
+	createdById?: string | null | undefined,
 ): Promise<{
 	readonly expiredPoints: number;
 	readonly expiredTransactionsCount: number;
@@ -424,6 +428,7 @@ export async function processPatientExpiredBonuses(
 			balanceAfterPoints: newActiveStr,
 			type: "expired",
 			description: `Истечение срока действия бонусов (${actualExpired} б.)`,
+			createdById: createdById ?? null,
 			createdAt: asOfDate,
 		});
 	}
@@ -441,6 +446,7 @@ export async function processExpiredBonuses(
 	orgId: string,
 	asOfDate: Date = new Date(),
 	txClient?: DatabaseTransaction | undefined,
+	createdById?: string | null | undefined,
 ): Promise<{
 	readonly processedPatients: number;
 	readonly totalExpiredPoints: number;
@@ -470,7 +476,7 @@ export async function processExpiredBonuses(
 		let processedPatients = 0;
 
 		for (const candidate of expiredCandidates) {
-			const res = await processPatientExpiredBonuses(tx, orgId, candidate.patientId, asOfDate);
+			const res = await processPatientExpiredBonuses(tx, orgId, candidate.patientId, asOfDate, createdById);
 			if (res.expiredPoints > 0 || res.expiredTransactionsCount > 0) {
 				processedPatients += 1;
 				totalExpiredPointsKop = sumKopecks([totalExpiredPointsKop, parseKopecks(res.expiredPoints)]);

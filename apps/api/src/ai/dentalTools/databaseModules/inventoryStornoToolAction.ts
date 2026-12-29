@@ -22,7 +22,10 @@ import {
 	type RestoredStornoItem,
 	STORNO_DEDUCTION_TX_TYPES,
 } from "../../../routes/inventory/storno/stornoBatchRestoration.js";
-import { reverseVisitConsumablesTx } from "../../../routes/inventory/storno/stornoOperationHandlers.js";
+import {
+	reverseVisitConsumablesTx,
+	StornoDomainError,
+} from "../../../routes/inventory/storno/stornoOperationHandlers.js";
 import type { DentalToolContext } from "../types.js";
 import {
 	buildConflictOutcome,
@@ -251,13 +254,34 @@ export async function executeInventoryStornoAction(
 		}
 
 		if (args.visitId && !hasItems && !hasServices) {
-			const { restoredItems } = await reverseVisitConsumablesTx(tx, {
-				organizationId: orgId,
-				visitId: args.visitId,
-				userId: effectiveUserId,
-				reason: args.reason,
-				...(args.notes !== undefined ? { notes: args.notes } : {}),
-			});
+			let restoredItems: RestoredStornoItem[];
+			try {
+				const stornoRes = await reverseVisitConsumablesTx(tx, {
+					organizationId: orgId,
+					visitId: args.visitId,
+					userId: effectiveUserId,
+					reason: args.reason,
+					...(args.notes !== undefined ? { notes: args.notes } : {}),
+				});
+				restoredItems = stornoRes.restoredItems;
+			} catch (err) {
+				if (err instanceof StornoDomainError) {
+					return {
+						success: false,
+						code:
+							err.statusCode === 404
+								? "NOT_FOUND"
+								: err.statusCode === 400
+									? "VALIDATION_ERROR"
+									: "CONFLICT",
+						statusCode: err.statusCode,
+						error: err.publicMessage,
+						message: err.publicMessage,
+						recoverable: true,
+					};
+				}
+				throw err;
+			}
 			return {
 				success: true,
 				mode: "visit",

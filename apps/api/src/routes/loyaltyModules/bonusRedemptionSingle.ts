@@ -31,6 +31,7 @@ export interface ExecuteRedeemParams {
 	readonly allowFullCoverage?: boolean | undefined;
 	readonly clientMutationId?: string | undefined;
 	readonly description: string;
+	readonly createdById?: string | null | undefined;
 	readonly txClient?: TenantDb | undefined;
 }
 
@@ -232,6 +233,7 @@ export async function executeBonusRedeem(p: ExecuteRedeemParams) {
 				relatedInvoiceId: p.invoiceId || null,
 				clientMutationId: p.clientMutationId || null,
 				description: p.description,
+				createdById: p.createdById ?? null,
 			})
 			.returning();
 

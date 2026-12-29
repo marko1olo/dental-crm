@@ -27,6 +27,7 @@ export interface ExecuteHoldParams {
 	readonly allowFullCoverage?: boolean | undefined;
 	readonly clientMutationId?: string | undefined;
 	readonly description: string;
+	readonly createdById?: string | null | undefined;
 	readonly txClient?: TenantDb | undefined;
 }
 
@@ -183,6 +184,7 @@ export async function executeBonusHold(p: ExecuteHoldParams) {
 				relatedInvoiceId: p.invoiceId || null,
 				clientMutationId: p.clientMutationId || null,
 				description: p.description,
+				createdById: p.createdById ?? null,
 			})
 			.returning();
 
@@ -257,6 +259,7 @@ export interface ExecuteConfirmHoldParams {
 	readonly holdId: string;
 	readonly paymentId?: string | null | undefined;
 	readonly clientMutationId?: string | undefined;
+	readonly createdById?: string | null | undefined;
 	readonly txClient?: TenantDb | undefined;
 }
 
@@ -396,6 +399,7 @@ export async function executeBonusConfirm(p: ExecuteConfirmHoldParams) {
 			relatedPaymentId: p.paymentId || null,
 			clientMutationId: confirmMutationId,
 			description: `${holdTx.description} (подтверждено) ${holdMarker}`,
+			createdById: p.createdById ?? null,
 		});
 
 		return {
@@ -415,6 +419,7 @@ export interface ExecuteReleaseHoldParams {
 	readonly holdId: string;
 	readonly reason: string;
 	readonly clientMutationId?: string | undefined;
+	readonly createdById?: string | null | undefined;
 	readonly txClient?: TenantDb | undefined;
 }
 
@@ -560,6 +565,7 @@ export async function executeBonusRelease(p: ExecuteReleaseHoldParams) {
 			relatedInvoiceId: holdTx.relatedInvoiceId,
 			clientMutationId: releaseMutationId,
 			description: `${holdTx.description} (снят: ${p.reason}) ${holdMarker}`,
+			createdById: p.createdById ?? null,
 		});
 
 		return {

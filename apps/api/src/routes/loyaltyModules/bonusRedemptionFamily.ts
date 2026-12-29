@@ -16,6 +16,7 @@ export interface ExecuteFamilyBonusRedeemParams {
 	readonly pointsToRedeem: number;
 	readonly clientMutationId?: string | undefined;
 	readonly description: string;
+	readonly createdById?: string | null | undefined;
 	readonly txClient?: TenantDb | undefined;
 }
 
@@ -299,6 +300,7 @@ export async function executeFamilyBonusRedeem(p: ExecuteFamilyBonusRedeemParams
 					relatedInvoiceId: p.invoiceId || null,
 					clientMutationId: mutationIdForTx,
 					description: p.description,
+					createdById: p.createdById ?? null,
 				})
 				.returning();
 

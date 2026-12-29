@@ -5,6 +5,7 @@ import {
 import { resolveValidIanaTimeZone } from "@dental/shared";
 import zlib from "node:zlib";
 import { ZipFile } from "yazl";
+import { resolveConfiguredPublicBaseUrl } from "../../lib/publicOrigin.js";
 
 /**
  * Простая, надежная реализация стандартного ZIP-архиватора (PKZIP 2.0 / RFC 1951)
@@ -151,7 +152,16 @@ export class BotSourceExporter {
 			files.push({ path: path.replace(/\\/g, "/"), content });
 		};
 		const clinicSlug = params.clinicName.toLowerCase().replace(/[^a-z0-9а-яё]+/gi, "-").slice(0, 30);
-		const apiUrl = params.denteApiUrl || "https://crm.dente.clinic";
+		const apiUrl =
+			resolveConfiguredPublicBaseUrl({
+				explicitUrl: params.denteApiUrl,
+				envKeys: [
+					"DENTE_API_URL",
+					"DENTE_PUBLIC_ORIGIN",
+					"PUBLIC_APP_ORIGIN",
+					"PUBLIC_APP_URL",
+				],
+			}) ?? "";
 		const clinicTimezone = resolveValidIanaTimeZone(
 			params.clinicTimezone,
 			DEFAULT_CLINIC_TIMEZONE,
@@ -308,7 +318,7 @@ export class BotSourceExporter {
 				"",
 				"const orgId = process.env.ORGANIZATION_ID ?? '';",
 				"const tgToken = process.env.TELEGRAM_BOT_TOKEN;",
-				"const denteApiUrl = (process.env.DENTE_API_URL || 'https://crm.dente.clinic').replace(/\\/+$/, '');",
+				`const denteApiUrl = (process.env.DENTE_API_URL || ${JSON.stringify(apiUrl)}).replace(/\\/+$/, '');`,
 				"",
 				"function resolveRuntimeTimeZone(raw: string | undefined, fallback: string): string {",
 				"  const candidate = raw?.trim();",
@@ -485,6 +495,11 @@ export class BotSourceExporter {
 				"",
 				"  // 1. Онлайн-запись: запрос свободных окон через DENTE",
 				"  if (text.includes('запис') || payload === 'booking:start') {",
+				"    if (!denteApiUrl) {",
+				"      botLog('error', 'Не задан DENTE_API_URL в .env для онлайн-записи');",
+				"      await sendTelegramMessage(chatId, 'Онлайн-запись временно недоступна: не настроен адрес CRM клиники. Пожалуйста, позвоните администратору.');",
+				"      return;",
+				"    }",
 				"    const tomorrow = addCalendarDaysYmd(formatClinicDateYmd(new Date(), clinicTimezone), 1);",
 				"    try {",
 				"      const slotsRes = await fetch(`${denteApiUrl}/api/public/booking/available-slots?organizationId=${encodeURIComponent(orgId)}&date=${tomorrow}`, { signal: AbortSignal.timeout(10_000) });",
@@ -513,6 +528,11 @@ export class BotSourceExporter {
 				"",
 				"  // 2. Создание записи в расписании клиники",
 				"  if (payload.startsWith('booking:confirm:')) {",
+				"    if (!denteApiUrl) {",
+				"      botLog('error', 'Не задан DENTE_API_URL в .env для создания записи');",
+				"      await sendTelegramMessage(chatId, 'Не удалось создать запись: не настроен адрес CRM клиники. Пожалуйста, позвоните администратору.');",
+				"      return;",
+				"    }",
 				"    const parts = payload.split(':');",
 				"    const dateStr = parts[2] || '';",
 				"    const timeStr = parts.length >= 4 && parts[3] && parts[4] && /^\\d{2}$/.test(parts[3]) && /^\\d{2}$/.test(parts[4])",
@@ -573,6 +593,11 @@ export class BotSourceExporter {
 				"",
 				"  // Подтверждение визита по напоминанию",
 				"  if (payload.startsWith('confirm_visit:')) {",
+				"    if (!denteApiUrl) {",
+				"      botLog('error', 'Не задан DENTE_API_URL в .env для подтверждения визита');",
+				"      await sendTelegramMessage(chatId, 'Не удалось подтвердить запись: не настроен адрес CRM клиники. Позвоните в клинику, администратор отметит приём вручную.');",
+				"      return;",
+				"    }",
 				"    const visitId = payload.slice('confirm_visit:'.length).trim();",
 				"    if (!visitId) {",
 				"      botLog('error', 'Пустой идентификатор визита в confirm_visit');",

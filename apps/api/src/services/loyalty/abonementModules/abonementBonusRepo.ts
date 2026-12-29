@@ -16,6 +16,7 @@ export async function lockPendingBonusOnPurchaseInTx(
 		purchasePaymentId: string | null;
 		earnedBonusPoints: number;
 		title: string;
+		createdById?: string | null | undefined;
 	},
 ): Promise<void> {
 	const {
@@ -25,6 +26,7 @@ export async function lockPendingBonusOnPurchaseInTx(
 		purchasePaymentId,
 		earnedBonusPoints,
 		title,
+		createdById,
 	} = params;
 
 	await tx
@@ -66,6 +68,7 @@ export async function lockPendingBonusOnPurchaseInTx(
 		balanceAfterPoints: bal?.activePoints ?? "0.00",
 		unspentPoints: String(earnedBonusPoints),
 		description: `Отложенные баллы за абонемент «${title}» (разблокируются при прохождении визитов)`,
+		createdById: createdById ?? null,
 	});
 }
 
@@ -80,6 +83,7 @@ export async function unlockProportionalBonusOnRedeemInTx(
 		totalUnits: number;
 		unitsToDeduct: number;
 		newRemainingUnits: number;
+		createdById?: string | null | undefined;
 	},
 ): Promise<void> {
 	const {
@@ -91,6 +95,7 @@ export async function unlockProportionalBonusOnRedeemInTx(
 		totalUnits,
 		unitsToDeduct,
 		newRemainingUnits,
+		createdById,
 	} = params;
 	if (earnedBonusPoints <= 0n || totalUnits <= 0) return;
 
@@ -145,6 +150,7 @@ export async function unlockProportionalBonusOnRedeemInTx(
 		balanceAfterPoints: String(nextActiveBalance),
 		unspentPoints: String(unlockAmount),
 		description: `Разблокировка баллов после списания визита по абонементу «${abonementTitle}»`,
+		createdById: createdById ?? null,
 	});
 }
 
@@ -183,6 +189,7 @@ export async function clawbackBonusOnRefundInTx(
 		bonusPointsToClawback: number;
 		bonusClawbackPolicy: string;
 		netCashRefundKopecks: number;
+		createdById?: string | null | undefined;
 	},
 ): Promise<void> {
 	const {
@@ -195,6 +202,7 @@ export async function clawbackBonusOnRefundInTx(
 		bonusPointsToClawback,
 		bonusClawbackPolicy,
 		netCashRefundKopecks,
+		createdById,
 	} = params;
 
 	const { nextPendingPts, nextActivePts } = computeZoZppBonusClawbackSplit({
@@ -228,5 +236,6 @@ export async function clawbackBonusOnRefundInTx(
 		balanceAfterPoints: String(nextActivePts),
 		unspentPoints: "0.00",
 		description: `Аннулирование начисленных баллов при возврате абонемента по ст. 32 ЗоЗПП (${kopecksToNumericString(netCashRefundKopecks)} ₽)`,
+		createdById: createdById ?? null,
 	});
 }

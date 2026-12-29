@@ -3,6 +3,7 @@ import {
 	tomorrowDateKeyInTimeZone,
 } from "@dental/shared";
 import { isDemoShowcaseMode } from "../../../../accessGuard.js";
+import { resolveConfiguredPublicBaseUrl } from "../../../../lib/publicOrigin.js";
 import type { TenantDb } from "../../../../db/client.js";
 import { withTenantReadCtx } from "../../../../db/rls.js";
 import {
@@ -61,7 +62,12 @@ export async function buildDoctorMorningDigest(params: {
 	includeAllDoctors?: boolean;
 	tx?: TenantDb;
 }): Promise<DoctorMorningDigestResult> {
-	const crmBaseUrl = params.crmBaseUrl || "https://dente.clinic";
+	const crmBaseUrl =
+		resolveConfiguredPublicBaseUrl({
+			explicitUrl: params.crmBaseUrl,
+			allowLocalhostFallback: false,
+			logger,
+		}) ?? "";
 	let targetDate =
 		params.dateKey ||
 		(params.isTomorrow
@@ -122,7 +128,12 @@ export async function buildExecutiveEveningReport(params: {
 	crmBaseUrl?: string;
 	tx?: TenantDb;
 }): Promise<ExecutiveEveningReportResult> {
-	const crmBaseUrl = params.crmBaseUrl || "https://dente.clinic";
+	const crmBaseUrl =
+		resolveConfiguredPublicBaseUrl({
+			explicitUrl: params.crmBaseUrl,
+			allowLocalhostFallback: false,
+			logger,
+		}) ?? "";
 	let targetDate =
 		params.dateKey || todayDateKeyInTimeZone(DEFAULT_CLINIC_TIME_ZONE);
 	let dbUnavailable = false;
@@ -184,7 +195,12 @@ export async function buildLowInventoryAlert(params: {
 	crmBaseUrl?: string;
 	tx?: TenantDb;
 }): Promise<LowInventoryAlertResult> {
-	const crmBaseUrl = params.crmBaseUrl || "https://dente.clinic";
+	const crmBaseUrl =
+		resolveConfiguredPublicBaseUrl({
+			explicitUrl: params.crmBaseUrl,
+			allowLocalhostFallback: false,
+			logger,
+		}) ?? "";
 	const hasExplicitItems = params.items !== undefined;
 	let shortageItems: InventoryShortageItem[] = params.items
 		? [...params.items]
@@ -232,7 +248,12 @@ export async function buildChairOccupancyReport(params: {
 	crmBaseUrl?: string;
 	tx?: TenantDb;
 }): Promise<ChairOccupancyReportResult> {
-	const crmBaseUrl = params.crmBaseUrl || "https://dente.clinic";
+	const crmBaseUrl =
+		resolveConfiguredPublicBaseUrl({
+			explicitUrl: params.crmBaseUrl,
+			allowLocalhostFallback: false,
+			logger,
+		}) ?? "";
 	let targetDate =
 		params.dateKey || todayDateKeyInTimeZone(DEFAULT_CLINIC_TIME_ZONE);
 	let dbUnavailable = false;
@@ -285,7 +306,12 @@ export async function buildHallPatientsReport(params: {
 	crmBaseUrl?: string;
 	tx?: TenantDb;
 }): Promise<HallPatientsReportResult> {
-	const crmBaseUrl = params.crmBaseUrl || "https://dente.clinic";
+	const crmBaseUrl =
+		resolveConfiguredPublicBaseUrl({
+			explicitUrl: params.crmBaseUrl,
+			allowLocalhostFallback: false,
+			logger,
+		}) ?? "";
 	let targetDate =
 		params.dateKey || todayDateKeyInTimeZone(DEFAULT_CLINIC_TIME_ZONE);
 	let dbUnavailable = false;

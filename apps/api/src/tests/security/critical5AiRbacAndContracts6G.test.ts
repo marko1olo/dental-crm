@@ -131,7 +131,7 @@ describe("Critical 5 AI RBAC, Payroll markPaid, Backup Parity & Invoice Contract
 				{ id: MANAGER_ID, organizationId: TEAM_ORG_ID, fullName: "Управляющий К5", role: "manager", isActive: true },
 				{ id: MARKETER_ID, organizationId: TEAM_ORG_ID, fullName: "Маркетолог К5", role: "marketer", isActive: true },
 				{ id: SYSADMIN_ID, organizationId: TEAM_ORG_ID, fullName: "Сисадмин К5", role: "system_admin", isActive: true },
-			]);
+			]).onConflictDoNothing({ target: users.id });
 			await tx.insert(patients).values({
 				id: TEAM_PATIENT_ID,
 				organizationId: TEAM_ORG_ID,
@@ -207,7 +207,7 @@ describe("Critical 5 AI RBAC, Payroll markPaid, Backup Parity & Invoice Contract
 				id: SOLO_ORG_ID,
 				name: "Critical5 Solo Clinic",
 				clinicMode: "solo_doctor",
-			});
+			}).onConflictDoNothing({ target: organizations.id });
 			await tx.insert(users).values({
 				id: SOLO_DOCTOR_ID,
 				organizationId: SOLO_ORG_ID,
@@ -215,7 +215,7 @@ describe("Critical 5 AI RBAC, Payroll markPaid, Backup Parity & Invoice Contract
 				role: "doctor",
 				isActive: true,
 				isMedicalWorker: true,
-			});
+			}).onConflictDoNothing({ target: users.id });
 			await tx.insert(patients).values({
 				id: SOLO_PATIENT_ID,
 				organizationId: SOLO_ORG_ID,
@@ -802,13 +802,19 @@ describe("Critical 5 AI RBAC, Payroll markPaid, Backup Parity & Invoice Contract
 		assert.equal(Number(afterVisitItem?.currentQty), 7);
 		assert.equal(Number(afterVisitBatch?.remainingQty), 7);
 
-		// Re-running visit storno restores 0 additional items (net deducted is already 0)
+		// Re-running visit storno must fail with 409 CONFLICT (1:1 parity with HTTP handleStornoRequest)
 		const repeatVisitStorno = await handleManageInventoryLab(
 			{ action: "storno", visitId: TEAM_VISIT_ID, reason: "Повторная отмена", confirmed: true },
 			ownerCtx,
 		);
-		assert.equal(Reflect.get(Object(repeatVisitStorno), "success"), true);
-		assert.equal(Reflect.get(Object(repeatVisitStorno), "stornoCount"), 0);
+		assert.equal(Reflect.get(Object(repeatVisitStorno), "success"), false);
+		assert.equal(Reflect.get(Object(repeatVisitStorno), "code"), "CONFLICT");
+		assert.equal(Reflect.get(Object(repeatVisitStorno), "statusCode"), 409);
+		assert.match(String(Reflect.get(Object(repeatVisitStorno), "message") ?? ""), /уже были отменены/i);
+		const [afterRepeatVisitItem] = await withFixtureTenant(TEAM_ORG_ID, (tx) =>
+			tx.select().from(inventoryItems).where(eq(inventoryItems.id, TEAM_ITEM_ID)),
+		);
+		assert.equal(Number(afterRepeatVisitItem?.currentQty), 7);
 
 		// 5. Explicit items storno restores +1.5
 		const itemsStornoRes = await handleManageInventoryLab(

@@ -50,6 +50,7 @@ export async function refundPatientAbonementZoZpp(
 	abonementId: string,
 	input: RefundAbonementBody,
 	externalTx?: TenantDb,
+	createdById?: string | null | undefined,
 ): Promise<RefundPatientAbonementResult> {
 	const run = async (tx: TenantDb): Promise<RefundPatientAbonementResult> => {
 		await assertAccountingPeriodOpen(tx, orgId, new Date());
@@ -141,6 +142,7 @@ export async function refundPatientAbonementZoZpp(
 				bonusPointsToClawback: zozpp.bonusPointsToClawback,
 				bonusClawbackPolicy: input.bonusClawbackPolicy,
 				netCashRefundKopecks: zozpp.netCashRefundKopecks,
+				createdById: createdById ?? null,
 			});
 		}
 

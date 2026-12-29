@@ -12,6 +12,7 @@ import {
 	denteWhatsappBotConfigs,
 	organizations,
 } from "../../db/schema.js";
+import { resolveSafePublicOrigin } from "../../lib/publicOrigin.js";
 import { BotSourceExporter } from "../../services/bots/BotSourceExporter.js";
 import { omnichannelBotEngine } from "../../services/bots/OmnichannelBotEngine.js";
 import { OmnichannelTokenVault } from "../../services/bots/OmnichannelTokenVault.js";
@@ -546,12 +547,24 @@ export async function exportZipHandler({ organizationId: orgId, request, reply, 
 		};
 	});
 
+	const denteApiUrl =
+		resolveSafePublicOrigin(request, {
+			envKeys: [
+				"DENTE_API_URL",
+				"DENTE_PUBLIC_ORIGIN",
+				"PUBLIC_APP_ORIGIN",
+				"PUBLIC_APP_URL",
+			],
+			logger: request.log,
+		}) ?? undefined;
+
 	const zipStream = BotSourceExporter.exportStandaloneBotPackageStream({
 		botId,
 		organizationId: orgId,
 		clinicName,
 		channel,
 		clinicTimezone,
+		...(denteApiUrl ? { denteApiUrl } : {}),
 	});
 
 	reply.header("Content-Type", "application/zip");

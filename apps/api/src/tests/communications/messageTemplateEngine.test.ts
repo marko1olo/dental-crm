@@ -239,12 +239,14 @@ describe("MessageTemplateEngine & 152-FZ Medical Secrecy Perimeter", () => {
 	test("4. Channel Support: telegram, whatsapp, sms, vk validation", async () => {
 		for (const ch of ["telegram", "whatsapp", "sms", "vk"] as const) {
 			const res = await MessageTemplateEngine.render(ORGANIZATION_ID, {
-				templateText: "Здравствуйте, {patient_name}! Ждем вас на прием.",
+				templateText: "Здравствуйте, {patient_name}! Ждем вас на прием. Ссылка: {portal_link}",
 				channel: ch,
 				allowPreviewFallback: true,
 			});
 			assert.strictEqual(res.ok, true, `Канал ${ch} должен успешно рендериться`);
 			assert.strictEqual(res.channel, ch);
+			assert.strictEqual(res.renderedText.includes("dente.clinic"), false, "Preview fallback must never leak fake dente.clinic");
+			assert.ok(res.renderedText.includes("[ссылка на портал]"), "Preview fallback must use neutral placeholder when unconfigured");
 		}
 	});
 

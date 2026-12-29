@@ -140,7 +140,7 @@ export async function registerLoyaltyFamilyRoutes(app: FastifyInstance) {
 		permission: LOYALTY_WRITE_PERMISSION,
 		authOptions: LOYALTY_AUTH,
 		idempotency: "optional_header",
-		execute: async ({ organizationId: orgId, tx, request, reply }) => {
+		execute: async ({ organizationId: orgId, principal, tx, request, reply }) => {
 			const idempotencyKey = extractIdempotencyKey(request);
 			if (idempotencyKey && !isValidUuid(idempotencyKey)) {
 				return reply.code(400).send({
@@ -222,6 +222,7 @@ export async function registerLoyaltyFamilyRoutes(app: FastifyInstance) {
 				invoiceAmountRub: pointsToDebit,
 				clientMutationId: idempotencyKey ?? undefined,
 				description: `${description} (семейный пул в пользу ${targetPatientId})`,
+				createdById: principal.userId ?? null,
 				txClient: tx,
 			});
 			if ("notFound" in res) return reply.status(404).send({ message: "Участники семейной группы не найдены" });

@@ -60,7 +60,7 @@ export async function registerLoyaltyBalanceRoutes(app: FastifyInstance) {
 		permission: LOYALTY_WRITE_PERMISSION,
 		authOptions: LOYALTY_AUTH,
 		idempotency: "optional_header",
-		execute: async ({ organizationId: orgId, tx, request, reply }) => {
+		execute: async ({ organizationId: orgId, principal, tx, request, reply }) => {
 			const idempotencyKey = extractIdempotencyKey(request);
 			if (idempotencyKey && !isValidUuid(idempotencyKey)) {
 				return reply.code(400).send({
@@ -82,6 +82,7 @@ export async function registerLoyaltyBalanceRoutes(app: FastifyInstance) {
 					txType: "accrual_manual_admin",
 					expiresInDays,
 					clientMutationId: idempotencyKey,
+					createdById: principal.userId ?? null,
 				},
 				tx,
 			);
@@ -100,7 +101,7 @@ export async function registerLoyaltyBalanceRoutes(app: FastifyInstance) {
 		permission: LOYALTY_WRITE_PERMISSION,
 		authOptions: LOYALTY_AUTH,
 		idempotency: "optional_header",
-		execute: async ({ organizationId: orgId, tx, request, reply }) => {
+		execute: async ({ organizationId: orgId, principal, tx, request, reply }) => {
 			const idempotencyKey = extractIdempotencyKey(request);
 			if (idempotencyKey && !isValidUuid(idempotencyKey)) {
 				return reply.code(400).send({
@@ -169,6 +170,7 @@ export async function registerLoyaltyBalanceRoutes(app: FastifyInstance) {
 					relatedPaymentId: paymentId,
 					relatedInvoiceId: invoiceId,
 					clientMutationId: idempotencyKey,
+					createdById: principal.userId ?? null,
 				},
 				tx,
 			);
@@ -190,14 +192,14 @@ export async function registerLoyaltyBalanceRoutes(app: FastifyInstance) {
 		permission: LOYALTY_WRITE_PERMISSION,
 		authOptions: LOYALTY_AUTH,
 		idempotency: "optional_header",
-		execute: async ({ organizationId: orgId, tx, request, reply }) => {
+		execute: async ({ organizationId: orgId, principal, tx, request, reply }) => {
 			const parsed = processExpiredBodySchema.safeParse(request.body || {});
 			if (!parsed.success) {
 				return reply.status(400).send({ message: "Некорректные параметры даты", errors: parsed.error.format() });
 			}
 
 			const asOfDate = parsed.data?.asOfDate ? new Date(parsed.data.asOfDate) : new Date();
-			const res = await processExpiredBonuses(orgId, asOfDate, tx);
+			const res = await processExpiredBonuses(orgId, asOfDate, tx, principal.userId ?? null);
 			return reply.status(200).send({ success: true, ...res });
 		},
 	});

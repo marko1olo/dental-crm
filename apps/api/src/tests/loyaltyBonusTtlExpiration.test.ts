@@ -418,4 +418,77 @@ describe("Loyalty Bonus TTL Expiration & FIFO Red Team Inquest [LOY-04]", () => 
 		assert.equal(confirmRes.statusCode, 200, confirmRes.body);
 		assert.equal(confirmRes.json().newPendingPoints, 0);
 	});
+
+	test("6. bonus_transactions.created_by_id records real staff userId and keeps null for system/clinicToken actions", async () => {
+		const PATIENT_ACTOR = fixtureUuid(NAMESPACE, 6);
+		await withFixtureTenant(ORG_ID, async (tx) => {
+			await tx.insert(patients).values({
+				id: PATIENT_ACTOR,
+				organizationId: ORG_ID,
+				fullName: "Пациент Аудита Бонусов",
+				phone: "+79001119988",
+				status: "active",
+			});
+		});
+
+		const staffAccrueRes = await app.inject({
+			method: "POST",
+			url: "/api/loyalty/accrue",
+			headers: {
+				...staffHeaders,
+				"Idempotency-Key": "00000000-0000-7000-8000-000000000901",
+			},
+			payload: {
+				patientId: PATIENT_ACTOR,
+				amountPoints: 250,
+				description: "Ручное начисление сотрудником",
+				expiresInDays: 30,
+			},
+		});
+		assert.equal(staffAccrueRes.statusCode, 201, staffAccrueRes.body);
+
+		const clinicOnlyRes = await app.inject({
+			method: "POST",
+			url: "/api/loyalty/accrue",
+			headers: {
+				...ORG_HEADERS,
+				"Idempotency-Key": "00000000-0000-7000-8000-000000000902",
+			},
+			payload: {
+				patientId: PATIENT_ACTOR,
+				amountPoints: 100,
+				description: "Системное начисление без сотрудника",
+				expiresInDays: 30,
+			},
+		});
+		assert.equal(clinicOnlyRes.statusCode, 201, clinicOnlyRes.body);
+
+		const rows = await withFixtureTenant(ORG_ID, (tx) =>
+			tx
+				.select({
+					description: bonusTransactions.description,
+					createdById: bonusTransactions.createdById,
+				})
+				.from(bonusTransactions)
+				.where(and(eq(bonusTransactions.organizationId, ORG_ID), eq(bonusTransactions.patientId, PATIENT_ACTOR))),
+		);
+		const staffRow = rows.find((r) => r.description === "Ручное начисление сотрудником");
+		const sysRow = rows.find((r) => r.description === "Системное начисление без сотрудника");
+		assert.equal(staffRow?.createdById, OWNER_ID);
+		assert.equal(sysRow?.createdById, null);
+
+		const [jitExpired] = await withFixtureTenant(ORG_ID, (tx) =>
+			tx
+				.select({ createdById: bonusTransactions.createdById })
+				.from(bonusTransactions)
+				.where(
+					and(
+						eq(bonusTransactions.organizationId, ORG_ID),
+						eq(bonusTransactions.patientId, PATIENT_A),
+						eq(bonusTransactions.type, "expired"),
+					),
+				),
+		);
+		assert.equal(jitExpired?.createdById, null);
+	});
 });

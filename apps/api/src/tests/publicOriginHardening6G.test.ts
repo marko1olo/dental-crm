@@ -11,6 +11,7 @@ import {
 	parseHttpBaseUrl,
 	parseHttpOrigin,
 	parseSafeHttpUrl,
+	resolveConfiguredPublicBaseUrl,
 	resolveSafePublicOrigin,
 } from "../lib/publicOrigin.js";
 import { withTenantWriteCtx } from "../db/rls.js";
@@ -604,5 +605,70 @@ describe("Public Origin Hardening & Zero Production Localhost Leaks (6G)", () =>
 		);
 		const noteText = docAfter?.note?.note ?? "";
 		assert.equal(noteText.includes("203.0.113.99"), false);
+	});
+
+	test("8. Credentialed or invalid origins never leak secrets into logger.warn/debug and resolveConfiguredPublicBaseUrl enforces invariants", () => {
+		const captured: Array<{ level: string; payload: Record<string, unknown>; msg: string }> = [];
+		const logger = {
+			warn: (obj: Record<string, unknown>, msg: string) => {
+				captured.push({ level: "warn", payload: obj, msg });
+			},
+			debug: (obj: Record<string, unknown>, msg: string) => {
+				captured.push({ level: "debug", payload: obj, msg });
+			},
+		};
+
+		const envSecretUrl = "https://admin:s3cr3tPass@clinic.example.ru";
+		const explicitSecretUrl = "https://root:topS3cr3t@clinic.example.ru";
+
+		assert.equal(
+			resolveSafePublicOrigin(
+				{ headers: { host: "evil.ru" }, protocol: "https" },
+				{
+					env: { NODE_ENV: "production", PUBLIC_APP_URL: envSecretUrl },
+					explicitOrigin: explicitSecretUrl,
+					logger,
+				},
+			),
+			null,
+		);
+		assert.equal(
+			resolveConfiguredPublicBaseUrl({
+				env: { NODE_ENV: "production", PUBLIC_APP_URL: envSecretUrl },
+				explicitUrl: explicitSecretUrl,
+				allowLocalhostFallback: false,
+				logger,
+			}),
+			null,
+		);
+		assert.ok(captured.length >= 2, "Expected warn/debug entries for invalid credentialed URLs");
+		const serializedLogs = JSON.stringify(captured);
+		assert.equal(serializedLogs.includes("s3cr3tPass"), false, "Must never log env URL password");
+		assert.equal(serializedLogs.includes("topS3cr3t"), false, "Must never log explicit URL password");
+		assert.equal(serializedLogs.includes("admin:"), false, "Must never log env URL username");
+		assert.equal(serializedLogs.includes("root:"), false, "Must never log explicit URL username");
+		assert.equal(serializedLogs.includes('"value"'), false, "Must never attach raw value field to warn log");
+
+		assert.equal(
+			resolveConfiguredPublicBaseUrl({
+				explicitUrl: "https://clinic.example.ru/portal/",
+				allowLocalhostFallback: false,
+			}),
+			"https://clinic.example.ru/portal",
+		);
+		assert.equal(
+			resolveConfiguredPublicBaseUrl({
+				explicitUrl: "http://127.0.0.1:5173/portal",
+				allowLocalhostFallback: false,
+			}),
+			null,
+		);
+		assert.equal(
+			resolveConfiguredPublicBaseUrl({
+				env: { NODE_ENV: "production", DENTE_PUBLIC_ORIGIN: "https://env.clinic.ru/" },
+				allowLocalhostFallback: false,
+			}),
+			"https://env.clinic.ru",
+		);
 	});
 });

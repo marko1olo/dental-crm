@@ -50,9 +50,10 @@ export async function processCashboxPayment(
 	headerIdemp?: string,
 	logger?: FastifyBaseLogger,
 	txClient?: TenantDb,
+	actorUserId?: string | null,
 ): Promise<CashboxPaymentOutcome> {
 	// 1. Валидация входных данных, парсинг тендеров и сумм
-	const validation = validatePaymentInput(orgId, rawBody, headerIdemp, logger);
+	const validation = validatePaymentInput(orgId, rawBody, headerIdemp, logger, actorUserId);
 	if ("outcome" in validation) {
 		return validation.outcome;
 	}

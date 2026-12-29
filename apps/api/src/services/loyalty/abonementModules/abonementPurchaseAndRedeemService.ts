@@ -55,6 +55,7 @@ export async function createPatientAbonement(
 	orgId: string,
 	input: CreatePatientAbonementBody,
 	externalTx?: TenantDb,
+	createdById?: string | null | undefined,
 ): Promise<AbonementRow | undefined> {
 	const run = async (tx: TenantDb) => {
 		const { clinicId, sellingLegalInn } = await assertSellingClinicAndInnInTx(
@@ -140,6 +141,7 @@ export async function createPatientAbonement(
 				purchasePaymentId,
 				earnedBonusPoints: input.earnedBonusPoints,
 				title: input.title,
+				createdById: createdById ?? null,
 			});
 		}
 
@@ -161,6 +163,7 @@ export async function redeemPatientAbonementUnit(
 	input: RedeemAbonementBody,
 	externalTx?: TenantDb,
 	asOfDate: Date = new Date(),
+	createdById?: string | null | undefined,
 ): Promise<RedeemPatientAbonementResult> {
 	const run = async (tx: TenantDb): Promise<RedeemPatientAbonementResult> => {
 		if (!Number.isInteger(input.unitsToDeduct) || input.unitsToDeduct <= 0) {
@@ -290,6 +293,7 @@ export async function redeemPatientAbonementUnit(
 				totalUnits: abonement.totalUnits,
 				unitsToDeduct: input.unitsToDeduct,
 				newRemainingUnits,
+				createdById: createdById ?? null,
 			});
 
 			if (allocatedRevenueKopecks > 0) {

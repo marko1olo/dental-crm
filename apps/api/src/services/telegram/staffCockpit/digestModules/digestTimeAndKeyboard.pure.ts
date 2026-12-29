@@ -1,4 +1,5 @@
 import { wallClockToUtcInTimeZone } from "@dental/shared";
+import { resolveConfiguredPublicBaseUrl } from "../../../../lib/publicOrigin.js";
 import {
 	formatPatientInitials,
 	sanitizePhoneForCall,
@@ -74,6 +75,10 @@ export function buildStaffRoleMenuKeyboard(
 		Array<{ text: string; url?: string; callback_data?: string }>
 	>;
 } {
+	const cleanBaseUrl = crmBaseUrl.trim().replace(/\/+$/, "");
+	const crmRow = (text: string): Array<Array<{ text: string; url?: string; callback_data?: string }>> =>
+		cleanBaseUrl ? [[{ text, url: cleanBaseUrl }]] : [];
+
 	if (options?.isSoloDoctor && (role === "chief_doctor" || role === "dentist")) {
 		return {
 			inline_keyboard: [
@@ -85,7 +90,7 @@ export function buildStaffRoleMenuKeyboard(
 					{ text: "📆 На завтра", callback_data: "cockpit:tomorrow" },
 					{ text: "📦 Остатки на складе", callback_data: "cockpit:stock_alert" },
 				],
-				[{ text: "🖥️ Открыть DENTE CRM", url: crmBaseUrl }],
+				...crmRow("🖥️ Открыть DENTE CRM"),
 			],
 		};
 	}
@@ -99,7 +104,7 @@ export function buildStaffRoleMenuKeyboard(
 						{ text: "📦 Остатки на складе", callback_data: "cockpit:stock_alert" },
 						{ text: "🪑 Загрузка кресел", callback_data: "cockpit:chair_occupancy" },
 					],
-					[{ text: "🖥️ Открыть DENTE CRM", url: crmBaseUrl }],
+					...crmRow("🖥️ Открыть DENTE CRM"),
 				],
 			};
 		case "dentist":
@@ -110,7 +115,7 @@ export function buildStaffRoleMenuKeyboard(
 						{ text: "🌅 Утренний дайджест", callback_data: "cockpit:doctor_digest" },
 					],
 					[{ text: "📆 Расписание на завтра", callback_data: "cockpit:tomorrow" }],
-					[{ text: "🖥️ Открыть DENTE CRM", url: crmBaseUrl }],
+					...crmRow("🖥️ Открыть DENTE CRM"),
 				],
 			};
 		case "administrator":
@@ -121,7 +126,7 @@ export function buildStaffRoleMenuKeyboard(
 						{ text: "🛎️ Пациенты в холле", callback_data: "cockpit:hall_patients" },
 					],
 					[{ text: "💬 Вызов врача (Интерком)", callback_data: "dente:intercom" }],
-					[{ text: "🖥️ Открыть DENTE CRM", url: crmBaseUrl }],
+					...crmRow("🖥️ Открыть DENTE CRM"),
 				],
 			};
 		case "assistant":
@@ -132,7 +137,7 @@ export function buildStaffRoleMenuKeyboard(
 						{ text: "📦 Заявка на расходники", callback_data: "cockpit:stock_alert" },
 					],
 					[{ text: "💬 Интерком кабинета", callback_data: "dente:intercom" }],
-					[{ text: "🖥️ Открыть DENTE CRM", url: crmBaseUrl }],
+					...crmRow("🖥️ Открыть DENTE CRM"),
 				],
 			};
 		default:
@@ -140,7 +145,7 @@ export function buildStaffRoleMenuKeyboard(
 				inline_keyboard: [
 					[
 						{ text: "📅 Расписание", callback_data: "cockpit:doctor_schedule" },
-						{ text: "🖥️ DENTE CRM", url: crmBaseUrl },
+						...(cleanBaseUrl ? [{ text: "🖥️ DENTE CRM", url: cleanBaseUrl }] : []),
 					],
 				],
 			};
@@ -151,7 +156,11 @@ export function buildDoctorEventPush(
 	params: DoctorEventPushParams,
 ): DoctorEventPushResult {
 	const safeInitials = formatPatientInitials(params.patientFullName);
-	const crmBaseUrl = params.crmBaseUrl || "https://dente.clinic";
+	const crmBaseUrl =
+		resolveConfiguredPublicBaseUrl({
+			explicitUrl: params.crmBaseUrl,
+			allowLocalhostFallback: false,
+		}) ?? "";
 	let rawText = "";
 
 	switch (params.eventType) {
@@ -184,16 +193,18 @@ export function buildDoctorEventPush(
 	> = [];
 	const row1: Array<{ text: string; url?: string; callback_data?: string }> = [];
 
-	if (params.appointmentId) {
-		row1.push({
-			text: "👁️ Медкарта в CRM",
-			url: `${crmBaseUrl}/#/patient/record/${params.appointmentId}`,
-		});
-	} else {
-		row1.push({
-			text: "👁️ Медкарта в CRM",
-			url: `${crmBaseUrl}/#/schedule`,
-		});
+	if (crmBaseUrl) {
+		if (params.appointmentId) {
+			row1.push({
+				text: "👁️ Медкарта в CRM",
+				url: `${crmBaseUrl}/#/patient/record/${params.appointmentId}`,
+			});
+		} else {
+			row1.push({
+				text: "👁️ Медкарта в CRM",
+				url: `${crmBaseUrl}/#/schedule`,
+			});
+		}
 	}
 
 	const phone = sanitizePhoneForCall(params.patientPhone);
@@ -204,7 +215,9 @@ export function buildDoctorEventPush(
 		});
 	}
 
-	keyboard.push(row1);
+	if (row1.length > 0) {
+		keyboard.push(row1);
+	}
 
 	const ackKey = `cockpit:ack:${params.eventType}:${params.appointmentId || params.labOrderNumber || "event"}`;
 	keyboard.push([{ text: "✓ Принято", callback_data: ackKey }]);

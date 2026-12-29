@@ -73,6 +73,7 @@ describe("TelegramStaffCockpitService Suite — Staff Dispatcher & Doctor Chairs
 				chatId: "123456789",
 				chatFingerprint: "fingerprint_doctor_1",
 				startPayload: tokenRes.token,
+				crmBaseUrl: "https://crm.example.test",
 				allowInMemoryChatLinkFallback: true,
 			});
 
@@ -85,11 +86,66 @@ describe("TelegramStaffCockpitService Suite — Staff Dispatcher & Doctor Chairs
 			assert.match(authRes.message, /323-ФЗ/);
 
 			// Check Doctor keyboard buttons
-			const buttons = authRes.replyMarkup.inline_keyboard as Array<Array<{ text: string }>>;
+			const buttons = authRes.replyMarkup.inline_keyboard as Array<Array<{ text: string; url?: string }>>;
 			const flatButtons = buttons.flat();
 			assert.ok(flatButtons.some((b) => b.text.includes("Расписание на сегодня")));
 			assert.ok(flatButtons.some((b) => b.text.includes("Утренний дайджест")));
-			assert.ok(flatButtons.some((b) => b.text.includes("Открыть DENTE CRM")));
+			assert.ok(flatButtons.some((b) => b.text.includes("Открыть DENTE CRM") && b.url === "https://crm.example.test"));
+		});
+
+		it("omits CRM URL button and never leaks dente.clinic when crmBaseUrl and env are unconfigured in production", async () => {
+			const prevOrigin = process.env.DENTE_PUBLIC_ORIGIN;
+			const prevAppOrigin = process.env.PUBLIC_APP_ORIGIN;
+			const prevAppUrl = process.env.PUBLIC_APP_URL;
+			const prevUrl = process.env.APP_URL;
+			const prevBase = process.env.APP_BASE_URL;
+			delete process.env.DENTE_PUBLIC_ORIGIN;
+			delete process.env.PUBLIC_APP_ORIGIN;
+			delete process.env.PUBLIC_APP_URL;
+			delete process.env.APP_URL;
+			delete process.env.APP_BASE_URL;
+			try {
+				const tokenRes = await TelegramStaffCockpitService.generateStaffAuthToken({
+					organizationId: testOrgId,
+					clinicId: testClinicId,
+					staffUserId: testDoctorId,
+					role: "doctor",
+					fullName: "Петрова Анна Сергеевна",
+				});
+				const authRes = await withProductionEnv(() =>
+					TelegramStaffCockpitService.handleStaffAuthStart({
+						organizationId: testOrgId,
+						chatId: "123456790",
+						chatFingerprint: "fingerprint_doctor_no_origin",
+						startPayload: tokenRes.token,
+						allowInMemoryChatLinkFallback: true,
+					}),
+				);
+				const flat = (authRes.replyMarkup.inline_keyboard as Array<Array<{ text: string; url?: string }>>).flat();
+				assert.equal(JSON.stringify(authRes.replyMarkup).includes("dente.clinic"), false);
+				assert.equal(flat.some((b) => typeof b.url === "string" && !b.url.startsWith("https://")), false);
+				assert.equal(flat.some((b) => b.text.includes("Открыть DENTE CRM")), false);
+
+				const push = await withProductionEnv(() =>
+					Promise.resolve(
+						TelegramStaffCockpitService.buildDoctorEventPush({
+							eventType: "appointment_cancelled",
+							doctorUserId: testDoctorId,
+							appointmentId: "app-no-origin",
+							patientFullName: "Ковалев Дмитрий",
+							time: "16:30",
+						}),
+					),
+				);
+				assert.equal(JSON.stringify(push.replyMarkup).includes("dente.clinic"), false);
+				assert.equal(push.replyMarkup.inline_keyboard.flat().some((b) => b.text.includes("Медкарта в CRM")), false);
+			} finally {
+				if (prevOrigin !== undefined) process.env.DENTE_PUBLIC_ORIGIN = prevOrigin;
+				if (prevAppOrigin !== undefined) process.env.PUBLIC_APP_ORIGIN = prevAppOrigin;
+				if (prevAppUrl !== undefined) process.env.PUBLIC_APP_URL = prevAppUrl;
+				if (prevUrl !== undefined) process.env.APP_URL = prevUrl;
+				if (prevBase !== undefined) process.env.APP_BASE_URL = prevBase;
+			}
 		});
 
 		it("authorizes Chief Doctor (owner/admin) and provides Executive Menu", async () => {
@@ -268,7 +324,7 @@ describe("TelegramStaffCockpitService Suite — Staff Dispatcher & Doctor Chairs
 					doctorUserId: testDoctorId,
 					doctorName: "Д-р Смирнов А.В.",
 					dateKey: "2026-10-05",
-					crmBaseUrl: "https://dente.clinic",
+					crmBaseUrl: "https://crm.example.test",
 				}),
 			);
 
@@ -298,7 +354,7 @@ describe("TelegramStaffCockpitService Suite — Staff Dispatcher & Doctor Chairs
 					doctorUserId: testDoctorId,
 					doctorName: "Д-р Смирнов А.В.",
 					dateKey: "2026-10-05",
-					crmBaseUrl: "https://dente.clinic",
+					crmBaseUrl: "https://crm.example.test",
 				});
 
 				assert.ok(digest.patientCount > 0, "Demo showcase mode should render showcase schedule");
@@ -321,7 +377,7 @@ describe("TelegramStaffCockpitService Suite — Staff Dispatcher & Doctor Chairs
 				patientFullName: "Смирнова Анна Сергеевна",
 				patientPhone: "+7 (999) 111-22-33",
 				time: "14:00",
-				crmBaseUrl: "https://dente.clinic",
+				crmBaseUrl: "https://crm.example.test",
 			});
 
 			assert.strictEqual(push.sanitization.isCompliant, true);
@@ -345,6 +401,7 @@ describe("TelegramStaffCockpitService Suite — Staff Dispatcher & Doctor Chairs
 				appointmentId: "app-102",
 				patientFullName: "Ковалев Дмитрий",
 				time: "16:30",
+				crmBaseUrl: "https://crm.example.test",
 			});
 
 			assert.strictEqual(push.sanitization.isCompliant, true);
@@ -396,7 +453,7 @@ describe("TelegramStaffCockpitService Suite — Staff Dispatcher & Doctor Chairs
 				TelegramStaffCockpitService.buildExecutiveEveningReport({
 					organizationId: testOrgId,
 					dateKey: "2026-10-04",
-					crmBaseUrl: "https://dente.clinic",
+					crmBaseUrl: "https://crm.example.test",
 				}),
 			);
 
@@ -428,7 +485,7 @@ describe("TelegramStaffCockpitService Suite — Staff Dispatcher & Doctor Chairs
 					TelegramStaffCockpitService.buildExecutiveEveningReport({
 						organizationId: invalidOrgId,
 						dateKey: "2026-10-04",
-						crmBaseUrl: "https://dente.clinic",
+						crmBaseUrl: "https://crm.example.test",
 					}),
 					TelegramStaffCockpitService.buildLowInventoryAlert({
 						organizationId: invalidOrgId,
@@ -464,7 +521,7 @@ describe("TelegramStaffCockpitService Suite — Staff Dispatcher & Doctor Chairs
 				const report = await TelegramStaffCockpitService.buildExecutiveEveningReport({
 					organizationId: testOrgId,
 					dateKey: "2026-10-04",
-					crmBaseUrl: "https://dente.clinic",
+					crmBaseUrl: "https://crm.example.test",
 				});
 
 				assert.strictEqual(report.totalRevenueRub, 284500);
@@ -497,7 +554,7 @@ describe("TelegramStaffCockpitService Suite — Staff Dispatcher & Doctor Chairs
 						unit: "уп",
 					},
 				],
-				crmBaseUrl: "https://dente.clinic",
+				crmBaseUrl: "https://crm.example.test",
 			});
 
 			assert.strictEqual(alert.isShortage, true);

@@ -163,6 +163,7 @@ export function formatDoctorMorningDigestResult(input: {
 		`🛎️ Уведомления о приходе пациентов и CITO будут приходить сюда моментально.`,
 	);
 
+	const cleanBaseUrl = input.crmBaseUrl.trim().replace(/\/+$/, "");
 	return {
 		text: lines.join("\n"),
 		patientCount,
@@ -174,7 +175,9 @@ export function formatDoctorMorningDigestResult(input: {
 					{ text: "📅 Расписание на сегодня", callback_data: "cockpit:doctor_schedule" },
 					{ text: "✓ Смена принята", callback_data: `cockpit:shift_ack:${input.targetDate}` },
 				],
-				[{ text: "🖥️ Открыть ЭМК в CRM", url: `${input.crmBaseUrl}/#/schedule` }],
+				...(cleanBaseUrl
+					? [[{ text: "🖥️ Открыть ЭМК в CRM", url: `${cleanBaseUrl}/#/schedule` }]]
+					: []),
 			],
 		},
 	};
@@ -249,6 +252,7 @@ export function formatExecutiveEveningReportResult(input: {
 		lines.push(`⚠️ Отмен / неявок: ${m.cancelledAppointments}`);
 	}
 
+	const cleanBaseUrl = input.crmBaseUrl.trim().replace(/\/+$/, "");
 	return {
 		text: lines.join("\n"),
 		totalRevenueRub: m.totalRevenue,
@@ -262,7 +266,9 @@ export function formatExecutiveEveningReportResult(input: {
 		confirmationRatePercent: confirmationRate,
 		replyMarkup: {
 			inline_keyboard: [
-				[{ text: "📊 Полный финансовый отчет в CRM", url: `${input.crmBaseUrl}/#/analytics` }],
+				...(cleanBaseUrl
+					? [[{ text: "📊 Полный финансовый отчет в CRM", url: `${cleanBaseUrl}/#/analytics` }]]
+					: []),
 				[{ text: "✓ Отчёт принят", callback_data: `cockpit:ack:exec_fin:${input.targetDate}` }],
 			],
 		},

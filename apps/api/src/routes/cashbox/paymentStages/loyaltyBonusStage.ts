@@ -121,6 +121,7 @@ export async function finalizeLoyaltyBonusDeduction(
 		description:
 			body.note ||
 			`Списание бонусов лояльности в кассе (${pointsToDeductStr} б.)`,
+		createdById: ctx.actorUserId ?? body.cashierUserId ?? body.operatorId ?? null,
 	});
 
 	await deductUnspentPointsFifo(tx, {

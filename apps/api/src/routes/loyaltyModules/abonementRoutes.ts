@@ -46,11 +46,12 @@ export async function registerLoyaltyAbonementRoutes(app: FastifyInstance) {
 		idempotency: "required_header",
 		bodySchema: createPatientAbonementBodySchema,
 		onHandlerError: handleAbonementError,
-		handler: async ({ organizationId, tx, body, reply }) => {
+		handler: async ({ organizationId, principal, tx, body, reply }) => {
 			const abonement = await createPatientAbonement(
 				organizationId,
 				body,
 				tx,
+				principal.userId ?? null,
 			);
 			return reply.code(201).send({ ok: true, abonement });
 		},
@@ -64,12 +65,14 @@ export async function registerLoyaltyAbonementRoutes(app: FastifyInstance) {
 		paramsSchema: redeemAbonementParamsSchema,
 		bodySchema: redeemAbonementBodySchema,
 		onHandlerError: handleAbonementError,
-		handler: async ({ organizationId, tx, params, body, reply }) => {
+		handler: async ({ organizationId, principal, tx, params, body, reply }) => {
 			const result = await redeemPatientAbonementUnit(
 				organizationId,
 				params.id,
 				body,
 				tx,
+				new Date(),
+				principal.userId ?? null,
 			);
 			return reply.send({ ok: true, ...result });
 		},
@@ -83,12 +86,13 @@ export async function registerLoyaltyAbonementRoutes(app: FastifyInstance) {
 		paramsSchema: redeemAbonementParamsSchema,
 		bodySchema: refundAbonementBodySchema,
 		onHandlerError: handleAbonementError,
-		handler: async ({ organizationId, tx, params, body, reply }) => {
+		handler: async ({ organizationId, principal, tx, params, body, reply }) => {
 			const result = await refundPatientAbonementZoZpp(
 				organizationId,
 				params.id,
 				body,
 				tx,
+				principal.userId ?? null,
 			);
 			return reply.send({ ok: true, ...result });
 		},

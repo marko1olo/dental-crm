@@ -389,6 +389,7 @@ describe("Omnichannel Bot Engine & Token Vault Inquisition", () => {
 			botSrc: string,
 			options: {
 				clinicTimezone: string;
+				denteApiUrl?: string;
 				fetchImpl: (url: string, init?: RequestInit) => Promise<Response>;
 			},
 		): {
@@ -439,7 +440,7 @@ describe("Omnichannel Bot Engine & Token Vault Inquisition", () => {
 				env: {
 					ORGANIZATION_ID: clinicA_OrgId,
 					TELEGRAM_BOT_TOKEN: "synthetic_placeholder_token",
-					DENTE_API_URL: "https://crm.example.test",
+					DENTE_API_URL: options.denteApiUrl ?? "https://crm.example.test",
 					CLINIC_TIMEZONE: options.clinicTimezone,
 				},
 				stdout: {
@@ -487,8 +488,12 @@ describe("Omnichannel Bot Engine & Token Vault Inquisition", () => {
 
 			const buildFn = mod.exports.buildClinicSlotRangeIso;
 			const handleFn = mod.exports.handleTelegramUpdate;
-			assert.strictEqual(typeof buildFn, "function", "buildClinicSlotRangeIso обязан быть функцией");
-			assert.strictEqual(typeof handleFn, "function", "handleTelegramUpdate обязан быть функцией");
+			if (typeof buildFn !== "function") {
+				assert.fail("buildClinicSlotRangeIso обязан быть функцией");
+			}
+			if (typeof handleFn !== "function") {
+				assert.fail("handleTelegramUpdate обязан быть функцией");
+			}
 
 			return {
 				buildClinicSlotRangeIso: (d, t, tz, dur) => {
@@ -539,6 +544,8 @@ describe("Omnichannel Bot Engine & Token Vault Inquisition", () => {
 			assert.strictEqual(botSrc.includes(".toISOString().slice(0, 10)"), false, "Запрещён UTC-срез даты");
 			assert.strictEqual(botSrc.includes(":00.000Z"), false, "Запрещён слепой UTC-суффикс :00.000Z при бронировании");
 			assert.strictEqual(botSrc.includes("REAL_SECRET_SHOULD_NOT_LEAK"), false, "Токен не должен утекать в src/bot.ts");
+			assert.strictEqual(botSrc.includes("dente.clinic"), false, "Шаблон бота не должен содержать выдуманный домен dente.clinic");
+			assert.strictEqual(envSrc.includes("dente.clinic"), false, ".env.example не должен содержать выдуманный домен dente.clinic");
 			assert.strictEqual(envSrc.includes("REAL_SECRET_SHOULD_NOT_LEAK"), false, "Токен не должен утекать в .env.example");
 			assert.strictEqual(readmeSrc.includes("2 клика"), false, "README не должен содержать '2 клика'");
 			assert.strictEqual(readmeSrc.includes("1 клик"), false, "README не должен содержать '1 клик'");
@@ -728,6 +735,22 @@ describe("Omnichannel Bot Engine & Token Vault Inquisition", () => {
 			const welcomeBody = capturedCalls.find((c) => c.url.includes("/sendMessage"))?.body ?? "";
 			assert.ok(welcomeBody.includes("&lt;VIP&gt;"), `Ожидалось экранирование <VIP>: ${welcomeBody}`);
 			assert.strictEqual(welcomeBody.includes("<VIP>"), false, "Нельзя вставлять сырой HTML из clinicName");
+
+			// 12. Без DENTE_API_URL бот не делает fetch на фейковый домен и честно сообщает об ошибке
+			const noUrlCalls: string[] = [];
+			const noUrlBot = loadGeneratedBotModule(botSrc, {
+				clinicTimezone: "Europe/Samara",
+				denteApiUrl: "",
+				fetchImpl: async (url) => {
+					noUrlCalls.push(url);
+					return new Response(JSON.stringify({ ok: true }), { status: 200 });
+				},
+			});
+			await noUrlBot.handleTelegramUpdate({
+				callback_query: { data: "booking:start", message: { chat: { id: 401 } } },
+			});
+			assert.equal(noUrlCalls.some((u) => u.includes("/api/public/")), false);
+			assert.ok(noUrlBot.stderrLines.some((l) => l.includes("DENTE_API_URL")));
 		});
 	});
 });

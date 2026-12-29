@@ -187,6 +187,76 @@ export function isOriginOrHostAllowed(
 	);
 }
 
+export interface ResolveConfiguredPublicBaseUrlOptions {
+	readonly explicitUrl?: string | null | undefined;
+	readonly envKeys?: readonly string[] | undefined;
+	readonly allowLocalhostFallback?: boolean | undefined;
+	readonly env?: NodeJS.ProcessEnv | undefined;
+	readonly logger?: PublicOriginLogger | undefined;
+}
+
+/**
+ * Resolves a validated HTTP(S) base URL (optional subpath, no trailing slash,
+ * no query/hash, no embedded credentials) from an explicit URL or configured
+ * environment keys. Fails closed with `null` and never logs raw URL values.
+ */
+export function resolveConfiguredPublicBaseUrl(
+	options: ResolveConfiguredPublicBaseUrlOptions = {},
+): string | null {
+	const env = options.env ?? process.env;
+	const logger = options.logger;
+	const allowDevFallback =
+		options.allowLocalhostFallback ?? namedDevelopmentModeActive();
+	const envKeys = options.envKeys ?? [
+		"DENTE_PUBLIC_ORIGIN",
+		"PUBLIC_APP_ORIGIN",
+		"PUBLIC_APP_URL",
+		"APP_URL",
+		"APP_BASE_URL",
+	];
+
+	const explicitRaw = options.explicitUrl?.trim();
+	if (explicitRaw) {
+		const parsedExplicit = parseHttpBaseUrl(explicitRaw);
+		if (!parsedExplicit) {
+			logger?.warn(
+				{ reason: "invalid_explicit_base_url" },
+				"[publicOrigin] Invalid explicit public base URL ignored",
+			);
+		} else if (!allowDevFallback && isLoopbackHostname(new URL(parsedExplicit.origin).hostname)) {
+			logger?.warn(
+				{ reason: "loopback_explicit_base_url" },
+				"[publicOrigin] Loopback explicit public base URL ignored outside dev/test mode",
+			);
+		} else {
+			return parsedExplicit.baseUrl;
+		}
+	}
+
+	for (const key of envKeys) {
+		const rawVal = env[key]?.trim();
+		if (!rawVal) continue;
+		const parsedBase = parseHttpBaseUrl(rawVal);
+		if (!parsedBase) {
+			logger?.warn(
+				{ envKey: key, reason: "invalid_public_base_url" },
+				"[publicOrigin] Invalid configured public base URL ignored",
+			);
+			continue;
+		}
+		if (!allowDevFallback && isLoopbackHostname(new URL(parsedBase.origin).hostname)) {
+			logger?.warn(
+				{ envKey: key, reason: "loopback_public_base_url" },
+				"[publicOrigin] Loopback configured public base URL ignored outside dev/test mode",
+			);
+			continue;
+		}
+		return parsedBase.baseUrl;
+	}
+
+	return null;
+}
+
 /**
  * Resolves a validated public origin for QR codes, SMS links, portal URLs, and
  * PWA manifests. Returns `null` when unconfigured/untrusted outside explicitly
@@ -212,12 +282,12 @@ export function resolveSafePublicOrigin(
 		const explicitOrigin = parseHttpOrigin(explicitRaw);
 		if (!explicitOrigin) {
 			logger?.debug?.(
-				{ explicitOrigin: explicitRaw },
+				{ reason: "invalid_explicit_origin" },
 				"[publicOrigin] Invalid explicit origin ignored",
 			);
 		} else if (!allowDevFallback && isLoopbackHostname(new URL(explicitOrigin).hostname)) {
 			logger?.warn(
-				{ explicitOrigin },
+				{ reason: "loopback_explicit_origin" },
 				"[publicOrigin] Loopback explicit origin ignored outside dev/test mode",
 			);
 		} else {
@@ -233,7 +303,7 @@ export function resolveSafePublicOrigin(
 			return parsedOrigin;
 		}
 		logger?.warn(
-			{ envKey: key, value: rawVal },
+			{ envKey: key, reason: "invalid_public_origin_url" },
 			"[publicOrigin] Invalid configured public origin URL ignored",
 		);
 	}

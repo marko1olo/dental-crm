@@ -5,6 +5,7 @@ import { eq } from "drizzle-orm";
 import { withTenantReadCtx, withTenantWriteCtx } from "../../../../db/rls.js";
 import {
 	appointments,
+	bonusTransactions,
 	cashBoxes,
 	cashBoxShifts,
 	cashOperations,
@@ -220,17 +221,22 @@ describe("abonementModules 6G: pure kopeck BigInt math & PG18 lifecycle under ST
 	});
 
 	test("PG18 sale -> cross-branch redeem -> cross-INN shield -> ZoZPP refund -> visit cancel reversal", async () => {
-		const created = await createPatientAbonement(ORG_ID, {
-			patientId: PATIENT_ID,
-			sellingClinicId: CLINIC_1_ID,
-			title: "Гигиена 5 визитов",
-			totalUnits: 5,
-			purchasePriceKopecks: 1_000_000,
-			listPricePerUnitKopecks: 250_000,
-			paymentMethod: "card",
-			allowFamilyMembers: false,
-			earnedBonusPoints: 500,
-		});
+		const created = await createPatientAbonement(
+			ORG_ID,
+			{
+				patientId: PATIENT_ID,
+				sellingClinicId: CLINIC_1_ID,
+				title: "Гигиена 5 визитов",
+				totalUnits: 5,
+				purchasePriceKopecks: 1_000_000,
+				listPricePerUnitKopecks: 250_000,
+				paymentMethod: "card",
+				allowFamilyMembers: false,
+				earnedBonusPoints: 500,
+			},
+			undefined,
+			DOCTOR_ID,
+		);
 		assert.ok(created);
 		assert.equal(created.purchasePriceKopecks, 1_000_000n);
 		assert.equal(created.unitAllocatedKopecks, 200_000n);
@@ -262,12 +268,19 @@ describe("abonementModules 6G: pure kopeck BigInt math & PG18 lifecycle under ST
 		);
 
 		// Same-INN cross-branch redeem posts clearing & unlocks 100 pending bonus points
-		const redeemed = await redeemPatientAbonementUnit(ORG_ID, created.id, {
-			redeemingClinicId: CLINIC_2_SAME_INN_ID,
-			doctorUserId: DOCTOR_ID,
-			unitsToDeduct: 1,
-			idempotencyKey: `idem-${randomUUID()}`,
-		});
+		const redeemed = await redeemPatientAbonementUnit(
+			ORG_ID,
+			created.id,
+			{
+				redeemingClinicId: CLINIC_2_SAME_INN_ID,
+				doctorUserId: DOCTOR_ID,
+				unitsToDeduct: 1,
+				idempotencyKey: `idem-${randomUUID()}`,
+			},
+			undefined,
+			new Date(),
+			DOCTOR_ID,
+		);
 		assert.equal(redeemed.remainingUnits, 4);
 		assert.equal(redeemed.allocatedRevenueKopecks, 200_000);
 		assert.ok(redeemed.clearingEntryId);
@@ -296,13 +309,33 @@ describe("abonementModules 6G: pure kopeck BigInt math & PG18 lifecycle under ST
 		);
 
 		// Valid ZoZPP refund routes to cashless box and marks status='refunded'
-		const refund = await refundPatientAbonementZoZpp(ORG_ID, created.id, {
-			calculationMode: "pro_rata_package_price",
-			bonusClawbackPolicy: "bonus_debt_only",
-		});
+		const refund = await refundPatientAbonementZoZpp(
+			ORG_ID,
+			created.id,
+			{
+				calculationMode: "pro_rata_package_price",
+				bonusClawbackPolicy: "bonus_debt_only",
+			},
+			undefined,
+			DOCTOR_ID,
+		);
 		assert.equal(refund.status, "refunded");
 		assert.equal(refund.cashBoxId, CASHBOX_CARD_ID);
 		assert.equal(refund.netCashRefundKopecks, 800_000);
+
+		const bonusAuditRows = await withTenantReadCtx(ORG_ID, (tx) =>
+			tx
+				.select({
+					type: bonusTransactions.type,
+					createdById: bonusTransactions.createdById,
+				})
+				.from(bonusTransactions)
+				.where(eq(bonusTransactions.organizationId, ORG_ID)),
+		);
+		for (const txType of ["abonement_pending", "abonement_unlock", "refund_clawback"] as const) {
+			const row = bonusAuditRows.find((r) => r.type === txType);
+			assert.equal(row?.createdById, DOCTOR_ID, `Expected createdById=${DOCTOR_ID} for ${txType}`);
+		}
 
 		const [refundPayment] = await withTenantReadCtx(ORG_ID, (tx) =>
 			tx

@@ -315,6 +315,7 @@ export interface PaymentProcessingContext {
 	readonly orgId: string;
 	readonly body: CashboxPaymentRequest;
 	readonly effectiveMutationId: string;
+	readonly actorUserId?: string | null | undefined;
 	readonly isWarrantyPayment: boolean;
 	readonly logger?: FastifyBaseLogger | undefined;
 

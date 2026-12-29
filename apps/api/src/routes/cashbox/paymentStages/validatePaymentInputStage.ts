@@ -27,6 +27,7 @@ export function validatePaymentInput(
 	rawBody: unknown,
 	headerIdemp?: string,
 	logger?: FastifyBaseLogger,
+	actorUserId?: string | null,
 ): ValidationResult {
 	const parsed = cashboxPaymentRequestSchema.safeParse(rawBody || {});
 	if (!parsed.success) {
@@ -381,6 +382,7 @@ export function validatePaymentInput(
 		orgId,
 		body,
 		effectiveMutationId,
+		actorUserId: actorUserId ?? null,
 		isWarrantyPayment,
 		logger,
 

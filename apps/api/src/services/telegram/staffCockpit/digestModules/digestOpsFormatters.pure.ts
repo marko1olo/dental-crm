@@ -104,6 +104,7 @@ export function formatLowInventoryAlertResult(input: {
 
 	lines.push(`📦 Рекомендуется немедленно сформировать заявку поставщику.`);
 
+	const cleanBaseUrl = input.crmBaseUrl.trim().replace(/\/+$/, "");
 	return {
 		text: lines.join("\n"),
 		isShortage: true,
@@ -111,7 +112,9 @@ export function formatLowInventoryAlertResult(input: {
 		consumablesCount: consumables.length,
 		replyMarkup: {
 			inline_keyboard: [
-				[{ text: "📦 Сформировать заказ в CRM", url: `${input.crmBaseUrl}/#/inventory` }],
+				...(cleanBaseUrl
+					? [[{ text: "📦 Сформировать заказ в CRM", url: `${cleanBaseUrl}/#/inventory` }]]
+					: []),
 				[{ text: "✓ Принято", callback_data: "cockpit:ack:stock_alert" }],
 			],
 		},
@@ -154,6 +157,7 @@ export function formatChairOccupancyReportResult(input: {
 		}
 	}
 
+	const cleanBaseUrl = input.crmBaseUrl.trim().replace(/\/+$/, "");
 	return {
 		text: lines.join("\n"),
 		totalChairs: input.totalChairs,
@@ -161,7 +165,9 @@ export function formatChairOccupancyReportResult(input: {
 		occupancyPercent,
 		replyMarkup: {
 			inline_keyboard: [
-				[{ text: "🖥️ Открыть сетку в CRM", url: `${input.crmBaseUrl}/#/schedule` }],
+				...(cleanBaseUrl
+					? [[{ text: "🖥️ Открыть сетку в CRM", url: `${cleanBaseUrl}/#/schedule` }]]
+					: []),
 				[{ text: "✓ Принято", callback_data: `cockpit:ack:chair_occupancy:${input.targetDate}` }],
 			],
 		},
@@ -201,13 +207,16 @@ export function formatHallPatientsReportResult(input: {
 		}
 	}
 
+	const cleanBaseUrl = input.crmBaseUrl.trim().replace(/\/+$/, "");
 	return {
 		text: lines.join("\n"),
 		waitingCount: input.waiting.length,
 		inChairCount: input.inChair.length,
 		replyMarkup: {
 			inline_keyboard: [
-				[{ text: "🖥️ Открыть регистратуру в CRM", url: `${input.crmBaseUrl}/#/schedule` }],
+				...(cleanBaseUrl
+					? [[{ text: "🖥️ Открыть регистратуру в CRM", url: `${cleanBaseUrl}/#/schedule` }]]
+					: []),
 				[{ text: "✓ Обновлено", callback_data: `cockpit:ack:hall_patients:${input.targetDate}` }],
 			],
 		},

@@ -22,6 +22,7 @@ import {
 import { createTelegramQrSvg } from "../../../telegramQr.js";
 import { answerTelegramCallbackQuery } from "../../../telegramTransport.js";
 import { decryptTelegramChatId, encryptTelegramChatId } from "../../../utils/telegramChatRef.js";
+import { resolveConfiguredPublicBaseUrl } from "../../../lib/publicOrigin.js";
 import { createApiLogger, safeLogError } from "../../../observability/logger.js";
 import { wsBroker } from "../../websocketBroker.js";
 
@@ -425,7 +426,12 @@ export class TelegramStaffCockpitService {
 
 		const cockpitRole = mapUserRoleToStaffCockpitRole(tokenRecord.role);
 		const roleLabel = formatStaffRoleLabel(tokenRecord.role);
-		const crmBaseUrl = params.crmBaseUrl || "https://dente.clinic";
+		const crmBaseUrl =
+			resolveConfiguredPublicBaseUrl({
+				explicitUrl: params.crmBaseUrl,
+				allowLocalhostFallback: false,
+				logger,
+			}) ?? "";
 
 		// Формируем ролевую клавиатуру и приветствие
 		const welcomeText = [

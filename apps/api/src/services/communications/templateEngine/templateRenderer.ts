@@ -1,6 +1,7 @@
 import { and, eq } from "drizzle-orm";
 import { type TenantDb, withTenantReadCtx } from "../../../db/rls.js";
 import { communicationTemplates } from "../../../db/schema.js";
+import { resolveConfiguredPublicBaseUrl } from "../../../lib/publicOrigin.js";
 import { isPlainRecord } from "../../../lib/safeHttpJson.js";
 import { calculateSmsSegments, checkChannelLimits } from "./channelLimits.js";
 import { MACRO_KEY_ALIASES } from "./macroAliases.js";
@@ -171,7 +172,14 @@ function applyPreviewFallbacks(v: Record<string, string>) {
 	if (!v.appointment_time) v.appointment_time = "Время визита";
 	if (!v.chair_number) v.chair_number = "Кабинет №1";
 	if (!v.total_amount_rub) v.total_amount_rub = "0 ₽";
-	if (!v.portal_link) v.portal_link = "https://dente.clinic/portal";
+	if (!v.portal_link) {
+		const publicBaseUrl = resolveConfiguredPublicBaseUrl({
+			allowLocalhostFallback: false,
+		});
+		v.portal_link = publicBaseUrl
+			? `${publicBaseUrl}/portal`
+			: "[ссылка на портал]";
+	}
 	if (!v.sbp_payment_link) v.sbp_payment_link = "https://sbp.nspk.ru/pay";
 }
 
