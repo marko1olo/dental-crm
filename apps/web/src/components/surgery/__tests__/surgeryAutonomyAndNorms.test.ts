@@ -78,21 +78,21 @@ describe("Surgery Autonomy & 1-Click Operation Norms (DENTE CRM)", () => {
 		assert.ok(delayedStatus.pendingItems.includes("Имплантат Osstem TS III"));
 	});
 
-	it("4. Suture material and sponge warehouse delays NEVER block surgery", () => {
+	it("4. Suture material and alveolar dressing warehouse delays NEVER block surgery", () => {
 		const surgicalMaterials = [
-			{ name: "Шовный материал Викрил 4-0", isWarehouseCritical: false },
-			{ name: "Губка Альвожил", isWarehouseCritical: false },
+			{ name: "Шовный материал ПГА 4-0", isWarehouseCritical: false },
+			{ name: "Антисептическая альвеолярная повязка", isWarehouseCritical: false },
 		];
 
 		const overdraftStatus = evaluateWarehouseOverdraft(
 			surgicalMaterials,
 			false,
-			["Шовный материал Викрил 4-0", "Губка Альвожил"],
+			["Шовный материал ПГА 4-0", "Антисептическая альвеолярная повязка"],
 		);
 
 		assert.equal(overdraftStatus.hasOverdraft, true);
 		assert.equal(overdraftStatus.canProceed, true, "Mandate 8e: Operation CANNOT be blocked!");
-		assert.ok(overdraftStatus.pendingItems.includes("Шовный материал Викрил 4-0"));
+		assert.ok(overdraftStatus.pendingItems.includes("Шовный материал ПГА 4-0"));
 		assert.ok(overdraftStatus.detailsRu.includes("операция не заблокирована"));
 	});
 

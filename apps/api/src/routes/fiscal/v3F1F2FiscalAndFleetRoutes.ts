@@ -54,8 +54,11 @@ import {
 import { probeShtrikhFnLastDocument } from "../../services/hardware/kktModules/kktStatusChecker.js";
 import { FiscalReceiptFactory } from "../../services/kkt/FiscalReceiptFactory.js";
 import { isValidUuid } from "../../utils/httpIdempotency.js";
+import { createApiLogger } from "../../observability/logger.js";
 import { toNullableBigIntKopecks } from "../../lib/moneyBigint.js";
 import { isPlainRecord } from "../../lib/safeHttpJson.js";
+
+const logger = createApiLogger("v3F1F2FiscalAndFleetRoutes");
 
 type FiscalTaxationSystem = "osn" | "usn_income" | "usn_income_expense" | "esxn" | "psn";
 
@@ -97,14 +100,25 @@ export function createDefaultLanFiscalSagaTransport(): FiscalSagaTransport {
 	return {
 		async sendReceipt({ externalRequestId, operationType, totalKopecks, payload, signal }) {
 			if (signal.aborted) {
+				logger.warn(
+					{ externalRequestId, operationType },
+					"Fiscal saga receipt dispatch aborted before send",
+				);
 				return {
 					status: "unknown_timeout",
 					errorCode: "KKT_ABORT_TIMEOUT",
-					errorMessage: "Receipt dispatch aborted before send",
+					errorMessage:
+						"Отправка чека прервана до связи с кассой. Оплата сохранена — проверьте связь с кассой и повторите отправку.",
 				};
 			}
 			const cfg = getDefaultKktConfig();
 			if (cfg.model === "emulator" || cfg.model === "shtrikh_m_tcp") {
+				logger.warn(
+					{ externalRequestId, operationType, kktModel: cfg.model },
+					cfg.model === "emulator"
+						? "Live KKT adapter not configured (KKT_MODEL=emulator); enqueue or configure ATOL LAN"
+						: "Shtrikh-M direct correction receipts must be spooled via fiscalReceiptQueue",
+				);
 				return {
 					status: "rejected_pre_fiscal",
 					errorCode:
@@ -113,8 +127,8 @@ export function createDefaultLanFiscalSagaTransport(): FiscalSagaTransport {
 							: "SHTRIKH_DIRECT_CORRECTION_REQUIRES_QUEUE",
 					errorMessage:
 						cfg.model === "emulator"
-							? "Live KKT adapter not configured (KKT_MODEL=emulator); enqueue or configure ATOL LAN"
-							: "Shtrikh-M direct correction receipts must be spooled via fiscalReceiptQueue",
+							? "Касса не подключена к рабочему режиму — чек не отправлен. Оплата сохранена, подключите аппарат или поставьте чек в очередь печати."
+							: "Эта касса не принимает прямой чек коррекции — оплата сохранена. Поставьте чек в общую очередь печати.",
 				};
 			}
 			const isReturn =
@@ -278,14 +292,24 @@ export function createDefaultLanFiscalSagaTransport(): FiscalSagaTransport {
 					};
 				}
 				if (probed.status === "not_found_404") {
+					logger.warn(
+						{ externalRequestId, kktModel: cfg.model, probeStatus: probed.status },
+						"ATOL request UUID returned 404",
+					);
 					return {
 						outcome: "not_written_safe_to_retry",
-						errorMessage: "ATOL request UUID returned 404",
+						errorMessage:
+							"Чек не найден на кассе — операция не подтверждена, можно безопасно повторить отправку.",
 					};
 				}
+				logger.warn(
+					{ externalRequestId, kktModel: cfg.model, probeStatus: probed.status },
+					"ATOL probe returned ambiguous status",
+				);
 				return {
 					outcome: "still_pending_ambiguous",
-					errorMessage: `ATOL probe returned status ${probed.status}`,
+					errorMessage:
+						"Касса ещё не подтвердила статус чека — оплата сохранена. Подождите несколько секунд и повторите проверку.",
 				};
 			}
 
@@ -312,16 +336,31 @@ export function createDefaultLanFiscalSagaTransport(): FiscalSagaTransport {
 					lastKnownFdBeforeSend !== null &&
 					fnProbe.lastFdNumber <= lastKnownFdBeforeSend
 				) {
+					logger.warn(
+						{
+							externalRequestId,
+							kktModel: cfg.model,
+							lastKnownFdBeforeSend,
+							lastFdNumber: fnProbe.lastFdNumber,
+						},
+						"FN archive shows no new fiscal document after send",
+					);
 					return {
 						outcome: "not_written_safe_to_retry",
-						errorMessage: "FN archive shows no new fiscal document after send",
+						errorMessage:
+							"Новый чек в фискальном накопителе не обнаружен — оплата сохранена, можно безопасно повторить отправку.",
 					};
 				}
 			}
 
+			logger.warn(
+				{ externalRequestId, kktModel: cfg.model },
+				"Live KKT probe did not match definitively",
+			);
 			return {
 				outcome: "still_pending_ambiguous",
-				errorMessage: "Live KKT probe did not match definitively",
+				errorMessage:
+					"Касса не дала однозначного ответа — оплата сохранена. Проверьте связь с аппаратом и повторите проверку.",
 			};
 		},
 	};

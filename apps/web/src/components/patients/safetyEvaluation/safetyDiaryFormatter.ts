@@ -13,7 +13,7 @@ export function formatSafetyProfileToDiaryText(profile?: Partial<PatientClinical
 	if (profile.hasPenicillinAllergy) allergies.push("Пенициллины (Амоксиклав)");
 	if (profile.hasLatexAllergy) allergies.push("Латекс");
 	if (profile.hasNsaidAllergy) allergies.push("АЛЛЕРГИЯ: НПВП (Аспирин, Кеторол, Ибупрофен — противопоказаны, препарат выбора: Парацетамол)");
-	if (profile.hasIodineAllergy) allergies.push("Йод и йодоформсодержащие препараты (Бетадин, Метапекс, Альвожил)");
+	if (profile.hasIodineAllergy) allergies.push("Йод и йодоформсодержащие препараты (включая антисептическую альвеолярную повязку)");
 	if (profile.customAllergyNotes) allergies.push(profile.customAllergyNotes);
 
 	if (allergies.length > 0) {

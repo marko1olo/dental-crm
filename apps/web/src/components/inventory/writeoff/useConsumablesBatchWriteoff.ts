@@ -9,6 +9,7 @@ import { useEffect, useMemo, useState } from "react";
 import {
 	escapeHtml,
 	generateUuidV7,
+	isValidUuid,
 	processClinicalMaterialWriteoff,
 	formatClinicalMaterialWriteoffAct,
 	type ClinicalConsumableNorm,
@@ -25,6 +26,7 @@ import { DentePrintEngine } from "../../print/DentePrintEngine.js";
 import { clientLogger } from "../../../services/logging/clientLogger.js";
 import { parseStrictRublesToKopecks } from "../../../utils/strictNumberParsing.js";
 import { useInventoryStore } from "../../../store/inventoryStore.js";
+import { selectActiveBranchId, useClinicShellStore } from "../../../store/useClinicShellStore.js";
 import { useShallow } from "zustand/react/shallow";
 import { resolveActiveOfflineOrgScope } from "../../../lib/orgScope.js";
 import { getInventoryClinicTodayYmd } from "../clinicDateHelpers.js";
@@ -197,6 +199,13 @@ export async function syncShiftWriteoffLocalStock(
 	return resolvedOrgScope;
 }
 
+export function buildQuickSurgeryWriteoffPayload(
+	activeBranchId: string | null | undefined,
+): { readonly clinicId?: string } {
+	const trimmed = typeof activeBranchId === "string" ? activeBranchId.trim() : "";
+	return trimmed && isValidUuid(trimmed) ? { clinicId: trimmed } : {};
+}
+
 export function useConsumablesBatchWriteoff({
 	isOpen,
 	organizationId = "",
@@ -217,6 +226,7 @@ export function useConsumablesBatchWriteoff({
 	const [statusMessage, setStatusMessage] = useState<string | null>(null);
 
 	const inventoryStore = useInventoryStore(useShallow((s) => s));
+	const activeBranchId = useClinicShellStore(selectActiveBranchId);
 
 	useEffect(() => {
 		if (!isOpen) return;
@@ -478,7 +488,7 @@ export function useConsumablesBatchWriteoff({
 			const res = await fetch("/api/inventory/quick-writeoff-surgery", {
 				method: "POST",
 				headers,
-				body: JSON.stringify({}),
+				body: JSON.stringify(buildQuickSurgeryWriteoffPayload(activeBranchId)),
 			});
 			if (res.ok) {
 				const d: unknown = unwrapApiEnvelope(await res.json());

@@ -31,15 +31,14 @@ export function PatientEmergencyIntakeCard({
 		>
 			<div style={{ display: "flex", alignItems: "center", gap: "10px", minWidth: 0 }}>
 				<Zap
-					size={18}
+					className="w-4 h-4 shrink-0"
 					style={{
-						flexShrink: 0,
 						color: isEmergencyOrPrimary ? "var(--bad-fg, #f43f5e)" : "var(--muted)",
 					}}
 				/>
 				<div style={{ fontSize: "12px" }}>
 					<div style={{ fontWeight: "bold", display: "flex", alignItems: "center", gap: "6px" }}>
-						⚡ Срочный приём (Острая боль)
+						Срочный приём (острая боль)
 						{isEmergencyOrPrimary && (
 							<span
 								style={{
@@ -51,7 +50,7 @@ export function PatientEmergencyIntakeCard({
 									color: "var(--paper-strong, #ffffff)",
 								}}
 							>
-								АКТИВЕН
+								Активен
 							</span>
 						)}
 					</div>

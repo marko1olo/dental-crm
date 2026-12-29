@@ -2,7 +2,7 @@
  * visitConsumablesWriteoffIdempotency.test.ts — Red Team Verification Suite (Wave 357).
  *
  * Statutory Invariants:
- * 1. POST /api/visits/:id/consumables & POST /api/inventory/write-off:
+ * 1. POST /api/visits/:id/consumables & POST /api/inventory/deduct:
  *    - Soft Negative Stock (Mandates 8e & 8n): zero stock / warehouse delay must NEVER block patient visit completion with 400/409 Insufficient Stock. Returns 200 OK with isOverdraft: true and non-blocking warning.
  *    - Idempotency-Key (UUID / UUIDv7) validation: prevents double write-offs on accidental double-click by doctor or nurse. Invalid key format returns 400 Bad Request.
  * 2. 1-Click Standard Therapist Kit deduction:
@@ -252,15 +252,14 @@ describe("Wave 357: Visit Consumables Deduction & Soft Negative Stock Inquisitor
 		assert.ok(body.count > 0, "Transactions must be recorded for this visit");
 	});
 
-	test("6. POST /api/inventory/write-off validates Idempotency-Key and supports soft overdraft", async () => {
+	test("6. POST /api/inventory/deduct validates Idempotency-Key and supports soft overdraft", async () => {
 		// Invalid key rejected
 		const invalidRes = await app.inject({
 			method: "POST",
-			url: "/api/inventory/write-off",
+			url: "/api/inventory/deduct",
 			headers: {
 				"x-dente-staff-token": staffToken,
 				"x-dente-clinic-token": clinicToken,
-				"x-organization-id": ORG_ID,
 				"idempotency-key": "invalid-writeoff-key",
 				"content-type": "application/json",
 			},
@@ -275,11 +274,10 @@ describe("Wave 357: Visit Consumables Deduction & Soft Negative Stock Inquisitor
 		// Valid key with 0 stock returns 200 OK soft overdraft
 		const validRes = await app.inject({
 			method: "POST",
-			url: "/api/inventory/write-off",
+			url: "/api/inventory/deduct",
 			headers: {
 				"x-dente-staff-token": staffToken,
 				"x-dente-clinic-token": clinicToken,
-				"x-organization-id": ORG_ID,
 				"idempotency-key": generateUuidV7(),
 				"content-type": "application/json",
 			},

@@ -67,8 +67,8 @@ describe("DocumentAuditFactsModal Mount and Render Compliance", () => {
 		assert.ok(html.includes("Журнал электронной подписи и проверки"));
 		assert.ok(html.includes("Простая ЭЦП (СМС код)"));
 		assert.ok(html.includes("Смирнова Екатерина Павловна"));
-		assert.ok(html.includes("visit-uu"));
-		assert.ok(html.includes("plan-uui"));
+		assert.ok(html.includes("Клинический приём № UUID-777"));
+		assert.ok(html.includes("План лечения № UUID-888"));
 		assert.ok(html.includes("ГОСТ"));
 		assert.ok(html.includes("e3b0c44298"));
 		assert.strictEqual(CARTOON_EMOJI_RE.test(html), false);

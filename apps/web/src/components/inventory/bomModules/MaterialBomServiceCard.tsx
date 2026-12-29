@@ -2,10 +2,6 @@ import { rublesToKopecks, formatInventoryUnitRu } from "@dental/shared";
 import { AlertTriangle, CheckCircle2, Edit3, Plus, Trash2 } from "lucide-react";
 import React, { useMemo } from "react";
 import {
-	parseStrictFiniteNumber,
-	parseStrictRublesToKopecks,
-} from "../../../utils/strictNumberParsing.js";
-import {
 	DenteBadge,
 	DenteButton,
 	DenteCard,
@@ -13,22 +9,11 @@ import {
 	DenteVirtualTable,
 	type DenteVirtualColumn,
 } from "../../ui/index.js";
+import { computeMaterialBomRuleMetrics } from "./MaterialBomItemRow.js";
 import type {
 	ProcedureMaterialRuleViewItem,
 	ServiceGroupViewItem,
 } from "./materialBomTypes.js";
-
-function computeRuleMetrics(rule: ProcedureMaterialRuleViewItem) {
-	const qty = parseStrictFiniteNumber(rule.quantityToDeduct) ?? 0;
-	const parsedUnitKop = parseStrictRublesToKopecks(rule.unitCostRub);
-	const unitKopecks = parsedUnitKop !== null && parsedUnitKop > 0 ? parsedUnitKop : null;
-	const lineKopecks = qty > 0 && unitKopecks !== null ? Math.round(qty * unitKopecks) : null;
-	const stock = parseStrictFiniteNumber(rule.stockQuantity) ?? 0;
-	const parsedThreshold = parseStrictFiniteNumber(rule.criticalThreshold);
-	const isDeficit = stock < qty;
-	const isLow = parsedThreshold !== null && parsedThreshold >= 0 && stock <= parsedThreshold;
-	return { qty, unitKopecks, lineKopecks, stock, isDeficit, isLow, unitLabel: formatInventoryUnitRu(rule.unit) };
-}
 
 export interface MaterialBomServiceCardProps {
 	readonly serviceGroup: ServiceGroupViewItem;
@@ -61,10 +46,10 @@ export function MaterialBomServiceCard({
 				header: "Норма списания",
 				align: "right",
 				render: (rule) => {
-					const { qty } = computeRuleMetrics(rule);
+					const { qty } = computeMaterialBomRuleMetrics(rule);
 					return (
 						<span className="font-bold font-mono tabular-nums text-[var(--primary)]">
-							{qty.toLocaleString("ru-RU", { maximumFractionDigits: 4 })}
+							{qty !== null ? qty.toLocaleString("ru-RU", { maximumFractionDigits: 4 }) : "—"}
 						</span>
 					);
 				},
@@ -84,7 +69,7 @@ export function MaterialBomServiceCard({
 				header: "Цена ед.",
 				align: "right",
 				render: (rule) => {
-					const { unitKopecks } = computeRuleMetrics(rule);
+					const { unitKopecks } = computeMaterialBomRuleMetrics(rule);
 					return (
 						<DenteMoney
 							kopecks={unitKopecks}
@@ -99,7 +84,7 @@ export function MaterialBomServiceCard({
 				header: "Стоимость нормы",
 				align: "right",
 				render: (rule) => {
-					const { lineKopecks } = computeRuleMetrics(rule);
+					const { lineKopecks } = computeMaterialBomRuleMetrics(rule);
 					return <DenteMoney kopecks={lineKopecks} showKopecks size="sm" />;
 				},
 			},
@@ -107,7 +92,10 @@ export function MaterialBomServiceCard({
 				key: "stock",
 				header: "Остаток на складе",
 				render: (rule) => {
-					const { stock, isDeficit, isLow, unitLabel } = computeRuleMetrics(rule);
+					const { stock, isDeficit, isLow, unitLabel } = computeMaterialBomRuleMetrics(rule);
+					if (stock === null) {
+						return <DenteBadge tone="neutral">—</DenteBadge>;
+					}
 					return (
 						<DenteBadge
 							tone={isDeficit ? "danger" : isLow ? "warning" : "success"}
@@ -189,7 +177,7 @@ export function MaterialBomServiceCard({
 				containerHeightPx={320}
 				ariaLabel={`Материалы для ${serviceGroup.serviceTitle}`}
 				renderMobileCard={(rule) => {
-					const { qty, stock, isDeficit, isLow, unitLabel, lineKopecks } = computeRuleMetrics(rule);
+					const { qty, stock, isDeficit, isLow, unitLabel, lineKopecks } = computeMaterialBomRuleMetrics(rule);
 
 					return (
 						<div className="flex flex-col gap-2 min-w-0 w-full">
@@ -199,12 +187,20 @@ export function MaterialBomServiceCard({
 										{rule.itemName}
 									</div>
 									<div className="text-xs text-[var(--ink-muted)] mt-0.5 tabular-nums">
-										Норма: <strong className="text-[var(--primary)]">{qty}</strong> {unitLabel}
+										Норма:{" "}
+										<strong className="text-[var(--primary)]">
+											{qty !== null ? qty : "—"}
+										</strong>{" "}
+										{qty !== null ? unitLabel : null}
 									</div>
 								</div>
-								<DenteBadge tone={isDeficit ? "danger" : isLow ? "warning" : "success"}>
-									{stock} {unitLabel}
-								</DenteBadge>
+								{stock === null ? (
+									<DenteBadge tone="neutral">—</DenteBadge>
+								) : (
+									<DenteBadge tone={isDeficit ? "danger" : isLow ? "warning" : "success"}>
+										{stock} {unitLabel}
+									</DenteBadge>
+								)}
 							</div>
 							<div className="flex items-center justify-between gap-2 pt-1.5 border-t border-[var(--line)]">
 								<DenteMoney kopecks={lineKopecks} showKopecks size="xs" />

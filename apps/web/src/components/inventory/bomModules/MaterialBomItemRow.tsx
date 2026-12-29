@@ -3,15 +3,50 @@
  * Адаптирован под UI Kit примитивы (DenteBadge, DenteButton, DenteMoney).
  */
 
-import { formatInventoryUnitRu } from "@dental/shared";
-import { AlertTriangle, CheckCircle2, Edit3, Trash2 } from "lucide-react";
-import React from "react";
 import {
+	formatInventoryUnitRu,
 	parseStrictFiniteNumber,
 	parseStrictRublesToKopecks,
-} from "../../../utils/strictNumberParsing.js";
+} from "@dental/shared";
+import { AlertTriangle, CheckCircle2, Edit3, Trash2 } from "lucide-react";
+import React from "react";
 import { DenteBadge, DenteButton, DenteMoney } from "../../ui/index.js";
 import type { ProcedureMaterialRuleViewItem } from "./materialBomTypes.js";
+
+export interface MaterialBomRuleMetrics {
+	readonly qty: number | null;
+	readonly unitKopecks: number | null;
+	readonly lineKopecks: number | null;
+	readonly stock: number | null;
+	readonly isDeficit: boolean;
+	readonly isLow: boolean;
+	readonly unitLabel: string;
+}
+
+export function computeMaterialBomRuleMetrics(
+	rule: ProcedureMaterialRuleViewItem,
+): MaterialBomRuleMetrics {
+	const parsedQty = parseStrictFiniteNumber(rule.quantityToDeduct);
+	const qty = parsedQty !== null && parsedQty >= 0 ? parsedQty : null;
+	const parsedUnitKop = parseStrictRublesToKopecks(rule.unitCostRub);
+	const unitKopecks = parsedUnitKop !== null && parsedUnitKop >= 0 ? parsedUnitKop : null;
+	const lineKopecks =
+		qty !== null && qty > 0 && unitKopecks !== null ? Math.round(qty * unitKopecks) : null;
+	const stock = parseStrictFiniteNumber(rule.stockQuantity);
+	const parsedThreshold = parseStrictFiniteNumber(rule.criticalThreshold);
+	const isDeficit = qty !== null && stock !== null && stock < qty;
+	const isLow =
+		stock !== null && parsedThreshold !== null && parsedThreshold >= 0 && stock <= parsedThreshold;
+	return {
+		qty,
+		unitKopecks,
+		lineKopecks,
+		stock,
+		isDeficit,
+		isLow,
+		unitLabel: formatInventoryUnitRu(rule.unit),
+	};
+}
 
 export interface MaterialBomItemRowProps {
 	readonly rule: ProcedureMaterialRuleViewItem;
@@ -24,15 +59,8 @@ export function MaterialBomItemRow({
 	onEdit,
 	onDelete,
 }: MaterialBomItemRowProps) {
-	const qty = parseStrictFiniteNumber(rule.quantityToDeduct) ?? 0;
-	const parsedUnitKopecks = parseStrictRublesToKopecks(rule.unitCostRub);
-	const unitKopecks = parsedUnitKopecks !== null && parsedUnitKopecks > 0 ? parsedUnitKopecks : null;
-	const lineKopecks = qty > 0 && unitKopecks !== null ? Math.round(qty * unitKopecks) : null;
-	const stock = parseStrictFiniteNumber(rule.stockQuantity) ?? 0;
-	const parsedThreshold = parseStrictFiniteNumber(rule.criticalThreshold);
-	const isDeficit = stock < qty;
-	const isLow = parsedThreshold !== null && parsedThreshold >= 0 && stock <= parsedThreshold;
-	const unitLabel = formatInventoryUnitRu(rule.unit);
+	const { qty, unitKopecks, lineKopecks, stock, isDeficit, isLow, unitLabel } =
+		computeMaterialBomRuleMetrics(rule);
 
 	return (
 		<tr key={rule.id}>
@@ -41,7 +69,7 @@ export function MaterialBomItemRow({
 			</td>
 			<td>
 				<span className="font-bold text-[var(--primary)] font-mono tabular-nums">
-					{qty.toLocaleString("ru-RU", { maximumFractionDigits: 4 })}
+					{qty !== null ? qty.toLocaleString("ru-RU", { maximumFractionDigits: 4 }) : "—"}
 				</span>
 			</td>
 			<td>{unitLabel}</td>
@@ -52,18 +80,22 @@ export function MaterialBomItemRow({
 				<DenteMoney kopecks={lineKopecks} showKopecks size="sm" />
 			</td>
 			<td>
-				<DenteBadge
-					tone={isDeficit ? "danger" : isLow ? "warning" : "success"}
-					icon={
-						isDeficit ? (
-							<AlertTriangle strokeWidth={1.75} />
-						) : (
-							<CheckCircle2 strokeWidth={1.75} />
-						)
-					}
-				>
-					{stock.toLocaleString("ru-RU", { maximumFractionDigits: 3 })} {unitLabel}
-				</DenteBadge>
+				{stock === null ? (
+					<DenteBadge tone="neutral">—</DenteBadge>
+				) : (
+					<DenteBadge
+						tone={isDeficit ? "danger" : isLow ? "warning" : "success"}
+						icon={
+							isDeficit ? (
+								<AlertTriangle strokeWidth={1.75} />
+							) : (
+								<CheckCircle2 strokeWidth={1.75} />
+							)
+						}
+					>
+						{stock.toLocaleString("ru-RU", { maximumFractionDigits: 3 })} {unitLabel}
+					</DenteBadge>
+				)}
 			</td>
 			<td className="text-right">
 				<div className="inline-flex gap-1.5">
