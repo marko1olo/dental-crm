@@ -58,13 +58,20 @@ function buildSyntheticDicomBuffer({ patientName, patientId, modality, studyUid 
 }
 
 test("Wave M4 Electron IPC handlers register all 5 migration channels and bridge calls work", async () => {
+	const mainFrame = { url: "http://127.0.0.1:4199/" };
+	const trustedWin = { isDestroyed: () => false, webContents: { mainFrame } };
+	const validEvent = { sender: trustedWin.webContents, senderFrame: mainFrame };
 	const registered = new Map();
 	const mockIpcMain = {
 		handle(channel, handler) {
 			registered.set(channel, handler);
 		},
 	};
-	ipcHandlers.registerIpcHandlers({ ipcMain: mockIpcMain });
+	ipcHandlers.registerIpcHandlers({
+		ipcMain: mockIpcMain,
+		getMainWindow: () => trustedWin,
+		getAllowedOrigins: () => ["http://127.0.0.1:4199"],
+	});
 
 	const expectedChannels = [
 		"dente:migration-discover-local-crms",
@@ -77,7 +84,7 @@ test("Wave M4 Electron IPC handlers register all 5 migration channels and bridge
 		assert.equal(typeof registered.get(ch), "function", `Missing IPC handler: ${ch}`);
 	}
 
-	const probeEmpty = await registered.get("dente:migration-probe-connection")(null, {});
+	const probeEmpty = await registered.get("dente:migration-probe-connection")(validEvent, {});
 	assert.equal(probeEmpty.ok, false);
 	assert.equal(probeEmpty.readOnlyVerified, true);
 });

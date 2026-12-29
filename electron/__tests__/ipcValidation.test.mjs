@@ -18,8 +18,10 @@ import { fileURLToPath } from "node:url";
 import { registerIpcHandlers } from "../src/ipcHandlers.cjs";
 import { registerSttIpcHandlers } from "../src/stt/index.cjs";
 import {
+	assertTrustedIpcSender,
 	createValidatedHandle,
 	IPC_HANDLER_ERROR_CODE,
+	IPC_UNTRUSTED_SENDER_CODE,
 	IPC_VALIDATION_ERROR_CODE,
 	VALIDATED_HANDLE_FLAG,
 } from "../src/ipcValidation.cjs";
@@ -43,10 +45,36 @@ function isFlaggedValidated(fn) {
 	return Boolean(fn && fn[VALIDATED_HANDLE_FLAG] === true);
 }
 
-function makeMockDeps(tmpDir) {
+const TEST_APP_ORIGIN = "http://127.0.0.1:4199";
+
+function makeTrustedWindow(url = `${TEST_APP_ORIGIN}/`) {
+	const mainFrame = { url };
+	const webContents = { mainFrame };
+	return {
+		isDestroyed: () => false,
+		webContents,
+		validEvent: { sender: webContents, senderFrame: mainFrame },
+	};
+}
+
+function makeTrustedSenderGuard(win = makeTrustedWindow()) {
+	return {
+		win,
+		senderGuard: (event, channel) =>
+			assertTrustedIpcSender(event, {
+				getMainWindow: () => win,
+				getAllowedOrigins: () => [TEST_APP_ORIGIN],
+				channel,
+			}),
+	};
+}
+
+function makeMockDeps(tmpDir, win = makeTrustedWindow()) {
 	return {
 		dialog: { async showOpenDialog() { return { canceled: true, filePaths: [] }; } },
-		getMainWindow: () => null,
+		getMainWindow: () => win,
+		getAllowedOrigins: () => [TEST_APP_ORIGIN],
+		validEvent: win.validEvent,
 		toggleFullScreen: () => ({}),
 		toggleKioskMode: () => ({}),
 		getWindowState: () => ({}),
@@ -58,8 +86,10 @@ function makeMockDeps(tmpDir) {
 
 test("E4b: real ipcSchemas + validatedHandle validate fiscal TCP payloads and enforce zod constraints", async () => {
 	const registered = new Map();
+	const { win, senderGuard } = makeTrustedSenderGuard();
 	const { validatedHandle } = createValidatedHandle({
 		ipcMain: { handle: (c, f) => registered.set(c, f) },
+		senderGuard,
 	});
 	let received = null;
 	const wrapped = validatedHandle(
@@ -73,7 +103,7 @@ test("E4b: real ipcSchemas + validatedHandle validate fiscal TCP payloads and en
 	assert.equal(isFlaggedValidated(wrapped), true);
 
 	const okRes = await wrapped(
-		{},
+		win.validEvent,
 		{ host: "192.168.1.50", port: 5555, protocol: "atol", timeoutMs: 3000, __proto_junk: "strip-me" },
 	);
 	assert.deepEqual(okRes, { ok: true });
@@ -89,7 +119,7 @@ test("E4b: real ipcSchemas + validatedHandle validate fiscal TCP payloads and en
 	]) {
 		received = null;
 		await assert.rejects(
-			() => wrapped({}, badPayload),
+			() => wrapped(win.validEvent, badPayload),
 			(err) => {
 				assert.ok(err instanceof Error);
 				assert.equal(err.code, IPC_VALIDATION_ERROR_CODE);
@@ -104,7 +134,11 @@ test("E4b: real ipcSchemas + validatedHandle validate fiscal TCP payloads and en
 
 test("E4b: validatedHandle passes zod-parsed data to the handler and strips junk", async () => {
 	const registered = new Map();
-	const { validatedHandle } = createValidatedHandle({ ipcMain: { handle: (c, f) => registered.set(c, f) } });
+	const { win, senderGuard } = makeTrustedSenderGuard();
+	const { validatedHandle } = createValidatedHandle({
+		ipcMain: { handle: (c, f) => registered.set(c, f) },
+		senderGuard,
+	});
 	let received;
 	const wrapped = validatedHandle(
 		"test:parsed-ok",
@@ -115,14 +149,18 @@ test("E4b: validatedHandle passes zod-parsed data to the handler and strips junk
 		},
 	);
 	assert.equal(isFlaggedValidated(wrapped), true, "validatedHandle must return the flagged wrapper");
-	const result = await wrapped({}, { amountKopecks: 1500, junk: "strip-me" });
+	const result = await wrapped(win.validEvent, { amountKopecks: 1500, junk: "strip-me" });
 	assert.deepEqual(result, { ok: true });
 	assert.deepEqual(received, { amountKopecks: 1500 }, "handler must receive zod-parsed data only");
 });
 
 test("E4b: validatedHandle rejects invalid input without invoking the handler", async () => {
 	const registered = new Map();
-	const { validatedHandle } = createValidatedHandle({ ipcMain: { handle: (c, f) => registered.set(c, f) } });
+	const { win, senderGuard } = makeTrustedSenderGuard();
+	const { validatedHandle } = createValidatedHandle({
+		ipcMain: { handle: (c, f) => registered.set(c, f) },
+		senderGuard,
+	});
 	let handlerCalled = false;
 	const wrapped = validatedHandle(
 		"test:reject-bad",
@@ -133,7 +171,7 @@ test("E4b: validatedHandle rejects invalid input without invoking the handler", 
 		},
 	);
 	await assert.rejects(
-		() => wrapped({}, { junk: true }),
+		() => wrapped(win.validEvent, { junk: true }),
 		(err) => {
 			assert.ok(err instanceof Error);
 			assert.equal(err.code, IPC_VALIDATION_ERROR_CODE);
@@ -146,7 +184,11 @@ test("E4b: validatedHandle rejects invalid input without invoking the handler", 
 
 test("E4b: validation errors never echo the rejected payload (no PHI/secrets in messages)", async () => {
 	const registered = new Map();
-	const { validatedHandle } = createValidatedHandle({ ipcMain: { handle: (c, f) => registered.set(c, f) } });
+	const { win, senderGuard } = makeTrustedSenderGuard();
+	const { validatedHandle } = createValidatedHandle({
+		ipcMain: { handle: (c, f) => registered.set(c, f) },
+		senderGuard,
+	});
 	const wrapped = validatedHandle(
 		"test:no-phi",
 		ZOD.object({ apiKey: ZOD.string().min(40) }),
@@ -154,12 +196,27 @@ test("E4b: validation errors never echo the rejected payload (no PHI/secrets in 
 	);
 	const secret = "sk-live-SUPERSECRETVALUE0123456789abcdef";
 	try {
-		await wrapped({}, { apiKey: secret });
+		await wrapped(win.validEvent, { apiKey: secret });
 		assert.fail("expected rejection");
 	} catch (err) {
 		assert.ok(!String(err.message).includes(secret), "error message must not echo the secret");
 		assert.ok(!String(err.stack).includes(secret), "error stack must not echo the secret");
 	}
+});
+
+test("E4b: validatedHandle defaults requireTrustedSender to true and fails closed without senderGuard", async () => {
+	const { win } = makeTrustedSenderGuard();
+	const { validatedHandle } = createValidatedHandle({ ipcMain: { handle: () => {} } });
+	let called = false;
+	const wrapped = validatedHandle("test:default-guarded", ZOD.undefined(), async () => {
+		called = true;
+		return { ok: true };
+	});
+	await assert.rejects(
+		() => wrapped(win.validEvent, undefined),
+		(err) => err?.code === IPC_UNTRUSTED_SENDER_CODE && err?.reason === "sender_guard_unavailable",
+	);
+	assert.equal(called, false);
 });
 
 test("E4b: validatedHandle fails fast when the channel has no schema", () => {
@@ -246,7 +303,8 @@ test("E4b smoke: critical handlers reject type-invalid and injection-shaped inpu
 	t.after(() => fs.rmSync(tmpDir, { recursive: true, force: true }));
 
 	const mockIpcMain = makeMockIpcMain();
-	registerIpcHandlers({ ipcMain: mockIpcMain, ...makeMockDeps(tmpDir) });
+	const deps = makeMockDeps(tmpDir);
+	registerIpcHandlers({ ipcMain: mockIpcMain, ...deps });
 
 	const cases = [
 		// channel, invalid payload, why
@@ -265,7 +323,7 @@ test("E4b smoke: critical handlers reject type-invalid and injection-shaped inpu
 	for (const [channel, payload, why] of cases) {
 		const handler = mockIpcMain.registered.get(channel);
 		assert.equal(typeof handler, "function", `critical channel must be registered: ${channel}`);
-		await assert.rejects(() => handler({}, payload), /IPC input validation failed/, `${channel}: ${why}`);
+		await assert.rejects(() => handler(deps.validEvent, payload), /IPC input validation failed/, `${channel}: ${why}`);
 	}
 });
 
@@ -274,18 +332,19 @@ test("E4b smoke: valid input on a critical handler reaches the bridge with dange
 	t.after(() => fs.rmSync(tmpDir, { recursive: true, force: true }));
 
 	const mockIpcMain = makeMockIpcMain();
-	registerIpcHandlers({ ipcMain: mockIpcMain, ...makeMockDeps(tmpDir) });
+	const deps = makeMockDeps(tmpDir);
+	registerIpcHandlers({ ipcMain: mockIpcMain, ...deps });
 
 	const handler = mockIpcMain.registered.get("dente:match-photo-protocol-slot");
 	await assert.doesNotReject(
-		() => handler({}, "IMG_0001.jpg"),
+		() => handler(deps.validEvent, "IMG_0001.jpg"),
 		"valid scalar input must pass validation and reach the bridge",
 	);
 
 	// Regression guard: PreLoginTopologyStep sends clinicServerUrl: null and clinicHexId: null for solo_local.
 	const saveWsHandler = mockIpcMain.registered.get("dente:save-workstation-local-config");
 	const saveSoloRes = await saveWsHandler(
-		{},
+		deps.validEvent,
 		{
 			nodeRole: "solo_local",
 			topologyConfigured: true,
@@ -299,8 +358,10 @@ test("E4b smoke: valid input on a critical handler reaches the bridge with dange
 });
 
 test("E4b: unexpected handler errors drop raw stack/secrets/paths while preserving domain codes", async () => {
+	const { win, senderGuard } = makeTrustedSenderGuard();
 	const { validatedHandle } = createValidatedHandle({
 		ipcMain: { handle: () => {} },
+		senderGuard,
 	});
 	const secret = "sk-live-SUPERSECRETVALUE0123456789abcdef";
 	const uncoded = validatedHandle(
@@ -311,7 +372,7 @@ test("E4b: unexpected handler errors drop raw stack/secrets/paths while preservi
 		},
 	);
 	await assert.rejects(
-		() => uncoded({}, undefined),
+		() => uncoded(win.validEvent, undefined),
 		(err) => {
 			assert.ok(err instanceof Error);
 			assert.equal(err.code, IPC_HANDLER_ERROR_CODE);
@@ -335,7 +396,7 @@ test("E4b: unexpected handler errors drop raw stack/secrets/paths while preservi
 		},
 	);
 	await assert.rejects(
-		() => osErrno({}, undefined),
+		() => osErrno(win.validEvent, undefined),
 		(err) => {
 			assert.equal(err.code, "ENOENT");
 			assert.equal(err.message, "IPC handler failed for test:os-errno");
@@ -355,7 +416,7 @@ test("E4b: unexpected handler errors drop raw stack/secrets/paths while preservi
 		},
 	);
 	await assert.rejects(
-		() => domainErr({}, undefined),
+		() => domainErr(win.validEvent, undefined),
 		(err) => {
 			assert.equal(err.code, "STT_SHA256_PENDING_RELEASE");
 			assert.equal(err.message.includes(secret), false);

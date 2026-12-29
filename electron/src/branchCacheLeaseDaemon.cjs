@@ -13,6 +13,7 @@
 
 const path = require("node:path");
 const { createDesktopLogger } = require("./desktopLogger.cjs");
+const { isHttpsOrStrictLoopbackUrl } = require("./lanBeaconDesktopBridge.cjs");
 const {
 	generateUuidV7,
 	readJsonDurableSync,
@@ -186,6 +187,10 @@ function createBranchCacheLeaseDaemon(options = {}) {
 		const baseUrl = (overrides.cloudApiBaseUrl || getCloudApiBaseUrl()).replace(/\/+$/, "");
 		if (!baseUrl) {
 			return { ok: false, reason: "cloud_api_url_missing", status: getLeaseStatus() };
+		}
+		if (!isHttpsOrStrictLoopbackUrl(baseUrl)) {
+			logger.warn("Blocked branch lease refresh to untrusted cloudApiBaseUrl");
+			return { ok: false, reason: "untrusted_cloud_api_url", status: getLeaseStatus() };
 		}
 		const identity = {
 			...getIdentity(),
@@ -384,6 +389,10 @@ function createBranchCacheLeaseDaemon(options = {}) {
 		const baseUrl = (overrides.cloudApiBaseUrl || getCloudApiBaseUrl()).replace(/\/+$/, "");
 		if (!baseUrl) {
 			return { ok: false, reason: "cloud_api_url_missing", status: getLeaseStatus() };
+		}
+		if (!isHttpsOrStrictLoopbackUrl(baseUrl)) {
+			logger.warn("Blocked branch lease settle to untrusted cloudApiBaseUrl");
+			return { ok: false, reason: "untrusted_cloud_api_url", status: getLeaseStatus() };
 		}
 
 		const batch = [...state.pendingSettlements];

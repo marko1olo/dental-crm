@@ -468,7 +468,10 @@ function registerIpcHandlers({
 	validatedHandle(
 		"dente:get-startup-progress",
 		ipcSchemas["dente:get-startup-progress"],
-		async () => getStartupProgress());
+		async () => getStartupProgress(),
+		// Intentional exception: invoked from the pre-server startup splash (data:text/html)
+		// before loopback HTTP starts; strictly read-only non-sensitive progress (z.undefined()).
+		{ requireTrustedSender: false });
 	validatedHandle(
 		"dente:switch-local-database-mode",
 		ipcSchemas["dente:switch-local-database-mode"],

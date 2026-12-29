@@ -16,11 +16,30 @@
 const sttCatalog = require("./sttCatalog.cjs");
 const sttDownloader = require("./sttDownloader.cjs");
 const sttRunner = require("./sttRunner.cjs");
-const { createValidatedHandle } = require("../ipcValidation.cjs");
+const {
+	assertTrustedIpcSender,
+	collectHttpOrigins,
+	createValidatedHandle,
+} = require("../ipcValidation.cjs");
+const { getLoopbackBaseUrl } = require("../embeddedServerSupervisor.cjs");
 const { ipcSchemas } = require("../ipcSchemas.cjs");
 
 function registerSttIpcHandlers(ipcMain, options = {}) {
-	const { validatedHandle } = createValidatedHandle({ ipcMain });
+	const senderGuard =
+		typeof options.senderGuard === "function"
+			? options.senderGuard
+			: typeof options.getMainWindow === "function"
+				? (event, channel) =>
+						assertTrustedIpcSender(event, {
+							getMainWindow: options.getMainWindow,
+							getAllowedOrigins:
+								typeof options.getAllowedOrigins === "function"
+									? () => collectHttpOrigins(options.getAllowedOrigins())
+									: () => collectHttpOrigins([getLoopbackBaseUrl(), process.env.DENTE_WEB_URL]),
+							channel,
+						})
+				: undefined;
+	const { validatedHandle } = createValidatedHandle({ ipcMain, senderGuard });
 	const downloader = options.downloader || new sttDownloader.SttPackageDownloader(options);
 	const runner = options.runner || new sttRunner.LocalSttRunner(options);
 
@@ -36,6 +55,7 @@ function registerSttIpcHandlers(ipcMain, options = {}) {
 		async () => {
 			return downloader.listPackagesStatus();
 		},
+		{ requireTrustedSender: true },
 	);
 
 	validatedHandle(
@@ -45,6 +65,7 @@ function registerSttIpcHandlers(ipcMain, options = {}) {
 			const packId = payload.packId;
 			return downloader.downloadPackage(packId);
 		},
+		{ requireTrustedSender: true },
 	);
 
 	validatedHandle(
@@ -53,6 +74,7 @@ function registerSttIpcHandlers(ipcMain, options = {}) {
 		async (payload) => {
 			return { ok: true, cancelled: downloader.cancelDownload(payload.packId) };
 		},
+		{ requireTrustedSender: true },
 	);
 
 	validatedHandle(
@@ -62,6 +84,7 @@ function registerSttIpcHandlers(ipcMain, options = {}) {
 			runner.unloadWorker("package_deleted");
 			return downloader.deletePackage(payload.packId);
 		},
+		{ requireTrustedSender: true },
 	);
 
 	validatedHandle(
@@ -78,6 +101,7 @@ function registerSttIpcHandlers(ipcMain, options = {}) {
 				rfOnly: Boolean(payload.rfOnly),
 			});
 		},
+		{ requireTrustedSender: true },
 	);
 
 	return {

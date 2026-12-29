@@ -6,7 +6,13 @@
  * SQL-adjacent strings are validated strictly).
  */
 const { z } = require("zod");
-const { isLoopbackOrPrivateUrl } = require("./lanBeaconDesktopBridge.cjs");
+const {
+	isCredentialFreeHttpUrl,
+	isHttpsOrLoopbackPrivateUrl,
+	isHttpsOrStrictLoopbackUrl,
+	isLoopbackOrPrivateUrl,
+	isStrictLoopbackUrl,
+} = require("./lanBeaconDesktopBridge.cjs");
 const { MAX_UPDATE_VERSION_LENGTH, isValidStrictSemver } = require("./windowLifecycleAndUpdater.cjs");
 
 const strictSemverVersion = z
@@ -33,8 +39,50 @@ const safePath = z
 	.max(4096)
 	.refine((v) => !/[\0\r\n"']|%2e/i.test(v), "path contains forbidden characters");
 
-/** http(s) URL string. */
-const httpUrl = z.string().url().refine((v) => /^https?:\/\//i.test(v), "must be an http(s) URL");
+/** http(s) URL string without embedded credentials. */
+const httpUrl = z
+	.string()
+	.url()
+	.refine((v) => isCredentialFreeHttpUrl(v), "must be an http(s) URL without credentials");
+
+/** Strict loopback URL (127.0.0.1 / ::1 / localhost) without embedded credentials. */
+const strictLoopbackUrl = z
+	.string()
+	.max(2048)
+	.refine((v) => isStrictLoopbackUrl(v), "must be a loopback http(s) URL without credentials");
+
+/** Loopback or RFC1918 private http(s) URL without embedded credentials. */
+const loopbackOrPrivateUrl = z
+	.string()
+	.max(2048)
+	.refine((v) => isLoopbackOrPrivateUrl(v), "must be a loopback or private http(s) URL without credentials");
+
+/** HTTPS URL or strict loopback HTTP URL without embedded credentials. */
+const httpsOrStrictLoopbackUrl = z
+	.string()
+	.max(2048)
+	.refine(
+		(v) => isHttpsOrStrictLoopbackUrl(v),
+		"must be an https:// URL or loopback http:// URL without credentials",
+	);
+
+/** HTTPS URL or loopback/RFC1918 private HTTP URL without embedded credentials. */
+const httpsOrLoopbackPrivateUrl = z
+	.string()
+	.max(2048)
+	.refine(
+		(v) => isHttpsOrLoopbackPrivateUrl(v),
+		"must be an https:// URL or loopback/private http:// URL without credentials",
+	);
+
+/** Same-origin relative API path or safe HTTPS / loopback-private HTTP endpoint URL. */
+const standbyEndpointUrl = z
+	.string()
+	.max(2048)
+	.refine(
+		(v) => (v.startsWith("/") && !v.startsWith("//")) || isHttpsOrLoopbackPrivateUrl(v),
+		"endpoint must be a relative path or safe https:// / loopback-private http:// URL",
+	);
 
 const patientSchema = z
 	.object({
@@ -276,11 +324,10 @@ const ipcSchemas = {
 	// ---------------------------------------------------------------- vault backup / updates
 	"dente:run-vault-backup": z
 		.object({
-			apiBaseUrl: httpUrl.optional(),
+			apiBaseUrl: loopbackOrPrivateUrl.optional(),
 			authToken: z.string().max(4096).optional(),
 			vaultSecrets: looseObject.optional(),
 		})
-		.passthrough()
 		.optional(),
 	"dente:list-vault-backups": z.object({ vaultDir: safePath.optional() }).passthrough().optional(),
 	"dente:check-for-updates": z.undefined(),
@@ -407,7 +454,15 @@ const ipcSchemas = {
 			lowSpecOverride: z.enum(["auto", "force_low_spec", "force_full"]).optional(),
 			clinicId: z.string().max(64).nullable().optional(),
 			chairId: z.string().max(64).nullable().optional(),
-			clinicServerUrl: z.string().max(512).nullable().optional(),
+			clinicServerUrl: z
+				.string()
+				.max(512)
+				.refine(
+					(value) => isHttpsOrLoopbackPrivateUrl(value),
+					"clinicServerUrl допускает только https:// или loopback/приватный http:// без логина и пароля.",
+				)
+				.nullable()
+				.optional(),
 			peripherals: looseObject.optional(),
 			localBridges: looseObject.optional(),
 		})
@@ -488,7 +543,7 @@ const ipcSchemas = {
 	"dente:get-stt-storage-info": z.undefined(),
 	"dente:trigger-ai-manifest-sync": z
 		.object({
-			loopbackUrl: httpUrl.optional(),
+			loopbackUrl: strictLoopbackUrl.optional(),
 			authToken: z.string().max(4096).optional(),
 			clinicToken: z.string().max(4096).optional(),
 		})
@@ -529,9 +584,10 @@ const ipcSchemas = {
 	"dente:warm-standby-status": z.undefined(),
 	"dente:warm-standby-sync-now": z
 		.object({
-			primaryServerUrl: httpUrl.optional(),
-			snapshotEndpoint: z.string().max(2048).optional(),
-			mediaDeltaEndpoint: z.string().max(2048).optional(),
+			primaryServerUrl: httpsOrLoopbackPrivateUrl.optional(),
+			snapshotEndpoint: standbyEndpointUrl.optional(),
+			mediaDeltaEndpoint: standbyEndpointUrl.optional(),
+			authToken: z.string().max(4096).optional(),
 		})
 		.passthrough()
 		.optional(),
@@ -539,7 +595,7 @@ const ipcSchemas = {
 	"dente:branch-lease-status": z.undefined(),
 	"dente:branch-lease-refresh": z
 		.object({
-			cloudApiBaseUrl: httpUrl.optional(),
+			cloudApiBaseUrl: httpsOrStrictLoopbackUrl.optional(),
 			clinicId: stringy.optional(),
 			deviceId: stringy.optional(),
 			legalInn: z.string().max(64).optional(),
@@ -550,7 +606,7 @@ const ipcSchemas = {
 		.optional(),
 	"dente:branch-lease-settle": z
 		.object({
-			cloudApiBaseUrl: httpUrl.optional(),
+			cloudApiBaseUrl: httpsOrStrictLoopbackUrl.optional(),
 			authToken: z.string().max(4096).optional(),
 		})
 		.passthrough()

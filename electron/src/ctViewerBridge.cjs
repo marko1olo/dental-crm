@@ -472,6 +472,41 @@ function buildVendorCtCliArgs(viewerId, targetExe, effectiveStudyPath) {
 	return [pathToUse];
 }
 
+function normalizeExePathForCompare(targetPath, platform = process.platform) {
+	if (typeof targetPath !== "string" || !targetPath.trim()) return "";
+	const resolved = path.resolve(targetPath.trim());
+	return platform === "win32" ? resolved.toLowerCase() : resolved;
+}
+
+async function isAllowedCtViewerExecutable(targetExe, deps = {}) {
+	const platform = deps.platform || process.platform;
+	const normalizedTarget = normalizeExePathForCompare(targetExe, platform);
+	if (!normalizedTarget) return false;
+
+	const candidates = Array.isArray(deps.knownCandidates)
+		? deps.knownCandidates
+		: ctScanner.KNOWN_CT_VIEWER_CANDIDATES;
+	for (const candidate of candidates) {
+		if (!candidate || !Array.isArray(candidate.paths)) continue;
+		for (const candidatePath of candidate.paths) {
+			if (normalizeExePathForCompare(candidatePath, platform) === normalizedTarget) {
+				return true;
+			}
+		}
+	}
+
+	const getAssoc =
+		typeof deps.getDcmAssociationFn === "function" ? deps.getDcmAssociationFn : getWindowsDcmAssociation;
+	const dcmAssociation = await getAssoc(deps);
+	if (
+		dcmAssociation?.exePath &&
+		normalizeExePathForCompare(dcmAssociation.exePath, platform) === normalizedTarget
+	) {
+		return true;
+	}
+	return false;
+}
+
 async function launchExternalCtViewer({
 	viewerId,
 	exePath,
@@ -480,7 +515,7 @@ async function launchExternalCtViewer({
 	getMainWindow,
 	tempRootDir,
 	spawnFn,
-} = {}) {
+} = {}, deps = {}) {
 	if (exePath === "internal://cbct-studio" || viewerId === "dente-cbct-studio") {
 		return await openCbctPopoutWindow({
 			studyId: studyPath,
@@ -490,9 +525,12 @@ async function launchExternalCtViewer({
 		});
 	}
 
+	const candidates = Array.isArray(deps.knownCandidates)
+		? deps.knownCandidates
+		: ctScanner.KNOWN_CT_VIEWER_CANDIDATES;
 	let targetExe = exePath;
 	if (!targetExe && viewerId) {
-		const candidate = ctScanner.KNOWN_CT_VIEWER_CANDIDATES.find(
+		const candidate = candidates.find(
 			(c) => c.id === viewerId || c.id.includes(viewerId) || viewerId.includes(c.id),
 		);
 		if (candidate) targetExe = candidate.paths.find((p) => fs.existsSync(p)) || undefined;
@@ -506,11 +544,50 @@ async function launchExternalCtViewer({
 			canFallbackToInternalStudio: true,
 		};
 	}
-	if (!fs.existsSync(targetExe)) {
+	const allowedViewer = await isAllowedCtViewerExecutable(targetExe, deps);
+	if (!allowedViewer) {
+		logger.warn("Blocked untrusted executable path passed to launchExternalCtViewer", {
+			viewerId,
+			viewerName: path.basename(targetExe),
+		});
+		return {
+			success: false,
+			code: "UNTRUSTED_CT_VIEWER_PATH",
+			viewerName: path.basename(targetExe),
+			error: "Запуск разрешён только для известных просмотрщиков КТ или системного обработчика .dcm.",
+			canFallbackToInternalStudio: true,
+		};
+	}
+	let exeStat;
+	try {
+		exeStat = fs.lstatSync(targetExe);
+	} catch (err) {
+		const code = err && typeof err === "object" && "code" in err ? String(err.code) : "";
+		if (code === "ENOENT" || code === "ENOTDIR") {
+			return {
+				success: false,
+				viewerName: path.basename(targetExe),
+				error: `Исполняемый файл КТ-просмотрщика не найден по пути: ${targetExe}`,
+				canFallbackToInternalStudio: true,
+			};
+		}
 		return {
 			success: false,
 			viewerName: path.basename(targetExe),
-			error: `Исполняемый файл КТ-просмотрщика не найден по пути: ${targetExe}`,
+			error: `Не удалось проверить исполняемый файл КТ-просмотрщика: ${err instanceof Error ? err.message : String(err)}`,
+			canFallbackToInternalStudio: true,
+		};
+	}
+	if (exeStat.isSymbolicLink() || !exeStat.isFile()) {
+		logger.warn("Blocked symlink or non-file executable in launchExternalCtViewer", {
+			viewerId,
+			viewerName: path.basename(targetExe),
+		});
+		return {
+			success: false,
+			code: "SYMLINK_VIEWER_PATH_BLOCKED",
+			viewerName: path.basename(targetExe),
+			error: "Символическая ссылка не допускается как исполняемый файл просмотрщика КТ.",
 			canFallbackToInternalStudio: true,
 		};
 	}
@@ -764,6 +841,7 @@ module.exports = {
 	detectInstalledCtViewers,
 	extractCtZipForExternalViewer,
 	buildVendorCtCliArgs,
+	isAllowedCtViewerExecutable,
 	launchExternalCtViewer,
 	openCbctPopoutWindow,
 };

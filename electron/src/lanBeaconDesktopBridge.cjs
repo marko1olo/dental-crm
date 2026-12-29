@@ -65,6 +65,54 @@ function isLoopbackOrPrivateUrl(rawUrl) {
 	return false;
 }
 
+function isCredentialFreeHttpUrl(rawUrl) {
+	if (typeof rawUrl !== "string" || rawUrl.length === 0 || rawUrl.length > 2048) return false;
+	let url;
+	try {
+		url = new URL(rawUrl);
+	} catch {
+		return false;
+	}
+	if (url.protocol !== "http:" && url.protocol !== "https:") return false;
+	if (url.username || url.password) return false;
+	return true;
+}
+
+function isStrictLoopbackUrl(rawUrl) {
+	if (!isCredentialFreeHttpUrl(rawUrl)) return false;
+	const url = new URL(rawUrl);
+	const host = url.hostname.toLowerCase().replace(/^\[|\]$/g, "");
+	if (host === "localhost" || host.endsWith(".localhost")) return true;
+	if (host === "::1") return true;
+	if (/^127\.\d{1,3}\.\d{1,3}\.\d{1,3}$/.test(host)) {
+		const octets = host.split(".").map((seg) => Number.parseInt(seg, 10));
+		return octets.length === 4 && octets.every((p) => Number.isInteger(p) && p >= 0 && p <= 255);
+	}
+	return false;
+}
+
+/**
+ * Allows HTTPS cloud/LAN endpoints or cleartext HTTP strictly on loopback hosts,
+ * always rejecting embedded credentials and external cleartext HTTP.
+ */
+function isHttpsOrStrictLoopbackUrl(rawUrl) {
+	if (!isCredentialFreeHttpUrl(rawUrl)) return false;
+	const url = new URL(rawUrl);
+	if (url.protocol === "https:") return true;
+	return isStrictLoopbackUrl(rawUrl);
+}
+
+/**
+ * Allows HTTPS cloud/LAN endpoints or cleartext HTTP strictly on loopback/RFC1918 hosts,
+ * always rejecting embedded credentials so bearer tokens never ride cleartext to public hosts.
+ */
+function isHttpsOrLoopbackPrivateUrl(rawUrl) {
+	if (!isCredentialFreeHttpUrl(rawUrl)) return false;
+	const url = new URL(rawUrl);
+	if (url.protocol === "https:") return true;
+	return isLoopbackOrPrivateUrl(rawUrl);
+}
+
 function isPrivateIpv4(ip) {
 	if (!ip || typeof ip !== "string") return false;
 	const parts = ip.split(".").map((seg) => Number.parseInt(seg, 10));
@@ -123,6 +171,7 @@ function resolveConfiguredClinicServerUrl(runtimeConfig = {}, workstationConfig 
 	try {
 		const parsed = new URL(raw);
 		if (parsed.protocol !== "http:" && parsed.protocol !== "https:") return null;
+		if (parsed.username || parsed.password) return null;
 		return parsed.origin;
 	} catch (err) {
 		logger.warn("Invalid configured clinicServerUrl", { raw, error: err instanceof Error ? err.message : String(err) });
@@ -493,6 +542,10 @@ module.exports = {
 	CANONICAL_LAN_MDNS_HOST,
 	CANONICAL_LAN_DNS_SUFFIX,
 	isPrivateIpv4,
+	isCredentialFreeHttpUrl,
+	isStrictLoopbackUrl,
+	isHttpsOrStrictLoopbackUrl,
+	isHttpsOrLoopbackPrivateUrl,
 	isLoopbackOrPrivateUrl,
 	getLocalPhysicalLanAddresses,
 	resolveConfiguredClinicServerUrl,

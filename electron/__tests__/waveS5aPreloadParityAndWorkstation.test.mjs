@@ -29,6 +29,9 @@ test("Wave S5-A Electron Preload exposes 1:1 parity for all ipcHandlers.cjs chan
 	let exposedKey = null;
 	let exposedApi = null;
 
+	const mainFrame = { url: "http://127.0.0.1:4199/" };
+	const trustedWin = { isDestroyed: () => false, webContents: { mainFrame } };
+	const validEvent = { sender: trustedWin.webContents, senderFrame: mainFrame };
 	const mockElectron = {
 		contextBridge: {
 			exposeInMainWorld(key, api) {
@@ -41,7 +44,7 @@ test("Wave S5-A Electron Preload exposes 1:1 parity for all ipcHandlers.cjs chan
 				invokedChannels.add(channel);
 				const handler = registeredHandlers.get(channel);
 				assert.equal(typeof handler, "function", `Preload invoked unregistered IPC channel: ${channel}`);
-				return await handler({}, ...args);
+				return await handler(validEvent, ...args);
 			},
 			on(channel, _listener) {
 				subscribedEvents.add(channel);
@@ -65,7 +68,8 @@ test("Wave S5-A Electron Preload exposes 1:1 parity for all ipcHandlers.cjs chan
 	registerIpcHandlers({
 		ipcMain: mockIpcMain,
 		dialog: mockDialog,
-		getMainWindow: () => null,
+		getMainWindow: () => trustedWin,
+		getAllowedOrigins: () => ["http://127.0.0.1:4199"],
 		toggleFullScreen: () => ({ isFullScreen: false, isKiosk: false }),
 		toggleKioskMode: () => ({ isFullScreen: false, isKiosk: false }),
 		getWindowState: () => ({ isFullScreen: false, isKiosk: false }),

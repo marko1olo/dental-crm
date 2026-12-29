@@ -498,11 +498,16 @@ describe("Helium-182 Electron P0/P1/P2 resilience & security regressions", () =>
 		const fake7z = path.join(ctTmp, "study.7z");
 		fs.writeFileSync(fakeExe, "");
 		fs.writeFileSync(fake7z, "not-a-zip");
-		const launchRes = await launchExternalCtViewer({
-			viewerId: "generic",
-			exePath: fakeExe,
-			studyPath: fake7z,
-		});
+		const launchRes = await launchExternalCtViewer(
+			{
+				viewerId: "generic",
+				exePath: fakeExe,
+				studyPath: fake7z,
+			},
+			{
+				getDcmAssociationFn: async () => ({ exePath: fakeExe, name: "noop" }),
+			},
+		);
 		// Regardless of OS spawn behavior for dummy exe, it must not throw yauzl error
 		assert.equal(typeof launchRes.success, "boolean");
 	});

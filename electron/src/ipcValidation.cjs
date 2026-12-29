@@ -112,7 +112,7 @@ function assertTrustedIpcSender(event, { getMainWindow, getAllowedOrigins, chann
 	if (!senderFrame || typeof senderFrame !== "object") {
 		throw createUntrustedSenderError(channel, "missing_sender_frame");
 	}
-	if (mainWindow.webContents.mainFrame && senderFrame !== mainWindow.webContents.mainFrame) {
+	if (!mainWindow.webContents.mainFrame || senderFrame !== mainWindow.webContents.mainFrame) {
 		throw createUntrustedSenderError(channel, "subframe_rejected");
 	}
 	const frameUrl = typeof senderFrame.url === "string" ? senderFrame.url.trim() : "";
@@ -170,8 +170,9 @@ function createValidatedHandle({ ipcMain, senderGuard } = {}) {
 			// Fail fast at registration time: an unvalidated channel must never ship.
 			throw new Error(`validatedHandle(${channel}): a zod schema is required for every IPC channel`);
 		}
+		const requireTrustedSender = options?.requireTrustedSender !== false;
 		const wrapped = async (event, payload) => {
-			if (options?.requireTrustedSender) {
+			if (requireTrustedSender) {
 				if (typeof senderGuard !== "function") {
 					throw createUntrustedSenderError(channel, "sender_guard_unavailable");
 				}

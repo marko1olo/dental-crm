@@ -137,28 +137,37 @@ async function fetchWithLinkedTimeout(fetchFn, url, init, parentSignal, timeoutM
 	}
 }
 
-function resolveSafeMediaChunkUrl(rawDownloadUrl, primaryUrl, fallbackSha256) {
+function resolveSafeSameOriginUrl(rawUrl, primaryUrl, fallbackPath, label = "endpoint") {
 	const primaryParsed = new URL(primaryUrl);
 	if (primaryParsed.protocol !== "http:" && primaryParsed.protocol !== "https:") {
 		throw new Error(`Unsupported primaryServerUrl protocol: ${primaryParsed.protocol}`);
 	}
-	const fallbackUrl = `${primaryUrl}/api/backup/media-vault/chunks/${encodeURIComponent(fallbackSha256)}`;
-	if (typeof rawDownloadUrl !== "string" || !rawDownloadUrl.trim()) {
+	const fallbackUrl = `${primaryUrl}${fallbackPath}`;
+	if (typeof rawUrl !== "string" || !rawUrl.trim()) {
 		return fallbackUrl;
 	}
-	const resolved = new URL(rawDownloadUrl.trim(), `${primaryUrl}/`);
+	const resolved = new URL(rawUrl.trim(), `${primaryUrl}/`);
 	if (resolved.protocol !== "http:" && resolved.protocol !== "https:") {
-		throw new Error(`Refusing non-HTTP media chunk downloadUrl: ${resolved.protocol}`);
+		throw new Error(`Refusing non-HTTP ${label}: ${resolved.protocol}`);
 	}
 	if (resolved.origin !== primaryParsed.origin) {
 		throw new Error(
-			`Refusing cross-origin media chunk downloadUrl (expected ${primaryParsed.origin}, got ${resolved.origin})`,
+			`Refusing cross-origin ${label} (expected ${primaryParsed.origin}, got ${resolved.origin})`,
 		);
 	}
 	if (resolved.username || resolved.password) {
-		throw new Error("Refusing media chunk downloadUrl with embedded credentials");
+		throw new Error(`Refusing ${label} with embedded credentials`);
 	}
 	return resolved.toString();
+}
+
+function resolveSafeMediaChunkUrl(rawDownloadUrl, primaryUrl, fallbackSha256) {
+	return resolveSafeSameOriginUrl(
+		rawDownloadUrl,
+		primaryUrl,
+		`/api/backup/media-vault/chunks/${encodeURIComponent(fallbackSha256)}`,
+		"media chunk downloadUrl",
+	);
 }
 
 async function streamToAtomicFile({
@@ -353,7 +362,12 @@ function createWarmStandbySyncDaemon(options = {}) {
 		try {
 			const headers = buildAuthHeaders();
 			const requestTimeoutMs = Number(overrides.requestTimeoutMs || options.requestTimeoutMs) || DEFAULT_STANDBY_FETCH_TIMEOUT_MS;
-			const snapEndpoint = overrides.snapshotEndpoint || `${primaryUrl}/api/backup/snapshot`;
+			const snapEndpoint = resolveSafeSameOriginUrl(
+				overrides.snapshotEndpoint,
+				primaryUrl,
+				"/api/backup/snapshot",
+				"snapshotEndpoint",
+			);
 			const snapRes = await fetchWithLinkedTimeout(
 				fetchFn,
 				snapEndpoint,
@@ -388,9 +402,12 @@ function createWarmStandbySyncDaemon(options = {}) {
 			// Pull incremental DENTEMV1 media vault delta manifest & chunks
 			let mediaChunksSynced = state.mediaChunksSynced;
 			let nextSeqId = state.lastSeqId;
-			const deltaEndpoint =
-				overrides.mediaDeltaEndpoint ||
-				`${primaryUrl}/api/backup/media-vault/delta?sinceSeq=${encodeURIComponent(String(state.lastSeqId))}`;
+			const deltaEndpoint = resolveSafeSameOriginUrl(
+				overrides.mediaDeltaEndpoint,
+				primaryUrl,
+				`/api/backup/media-vault/delta?sinceSeq=${encodeURIComponent(String(state.lastSeqId))}`,
+				"mediaDeltaEndpoint",
+			);
 			let mediaSyncedAtIso = state.lastMediaVaultSyncAtIso;
 			try {
 				const deltaRes = await fetchWithLinkedTimeout(

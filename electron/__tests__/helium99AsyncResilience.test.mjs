@@ -220,11 +220,15 @@ test("supportBundleBuilder caps oversized JSON entries and aborts streaming ZIP 
 	);
 
 	// IPC handler spills or returns inline respecting MAX_SUPPORT_BUNDLE_INLINE_BYTES
+	const mainFrame = { url: "http://127.0.0.1:4199/" };
+	const trustedWin = { isDestroyed: () => false, webContents: { mainFrame } };
+	const validEvent = { sender: trustedWin.webContents, senderFrame: mainFrame };
 	const handlers = new Map();
 	ipcHandlers.registerIpcHandlers({
 		ipcMain: { handle: (ch, fn) => handlers.set(ch, fn) },
 		dialog: { showOpenDialog: async () => ({ canceled: true, filePaths: [] }) },
-		getMainWindow: () => null,
+		getMainWindow: () => trustedWin,
+		getAllowedOrigins: () => ["http://127.0.0.1:4199"],
 		toggleFullScreen: () => ({}),
 		toggleKioskMode: () => ({}),
 		getWindowState: () => ({}),
@@ -234,7 +238,7 @@ test("supportBundleBuilder caps oversized JSON entries and aborts streaming ZIP 
 	});
 	const handler = handlers.get("dente:build-support-bundle");
 	assert.equal(typeof handler, "function");
-	const res = await handler({}, { appVersion: "2.5.0", logsText: "diag ok" });
+	const res = await handler(validEvent, { appVersion: "2.5.0", logsText: "diag ok" });
 	assert.equal(res.filename, "dente-diag.zip");
 	assert.ok(res.sizeBytes > 100 && res.sizeBytes <= ipcHandlers.MAX_SUPPORT_BUNDLE_INLINE_BYTES);
 	assert.ok(res.zipBase64.length > 100);

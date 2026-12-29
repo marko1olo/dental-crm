@@ -335,11 +335,15 @@ test("collectRuntimeGraphicsDiagnostics logs to journal-last.jsonl, survives app
 		assert.equal(resilient.isSoftwareFallback, false);
 
 		// IPC + preload parity check
+		const mainFrame = { url: "http://127.0.0.1:4199/" };
+		const trustedWin = { isDestroyed: () => false, webContents: { mainFrame } };
+		const validEvent = { sender: trustedWin.webContents, senderFrame: mainFrame };
 		const registered = new Map();
 		registerIpcHandlers({
 			ipcMain: { handle: (ch, fn) => registered.set(ch, fn) },
 			dialog: { async showOpenDialog() { return { canceled: true, filePaths: [] }; } },
-			getMainWindow: () => null,
+			getMainWindow: () => trustedWin,
+			getAllowedOrigins: () => ["http://127.0.0.1:4199"],
 			toggleFullScreen: () => ({}),
 			toggleKioskMode: () => ({}),
 			getWindowState: () => ({}),
@@ -356,7 +360,7 @@ test("collectRuntimeGraphicsDiagnostics logs to journal-last.jsonl, survives app
 				invoke: async (ch, ...args) => {
 					const fn = registered.get(ch);
 					assert.equal(typeof fn, "function", `missing handler for ${ch}`);
-					return await fn({}, ...args);
+					return await fn(validEvent, ...args);
 				},
 				on: () => {},
 				removeListener: () => {},
@@ -517,12 +521,16 @@ test("journal export IPC re-scrubs PII, tokens, and user-login paths; manual rol
 		const pd = path.join(tmpDir, "PD");
 		const layout = slotUpdater.resolveSlotLayout({ programFilesRoot: pf, programDataRoot: pd });
 
+		const mainFrame = { url: "http://127.0.0.1:4199/" };
+		const trustedWin = { isDestroyed: () => false, webContents: { mainFrame } };
+		const validEvent = { sender: trustedWin.webContents, senderFrame: mainFrame };
 		const registered = new Map();
 		const rollbackEvents = [];
 		registerIpcHandlers({
 			ipcMain: { handle: (ch, fn) => registered.set(ch, fn) },
 			dialog: { async showOpenDialog() { return { canceled: true, filePaths: [] }; } },
-			getMainWindow: () => null,
+			getMainWindow: () => trustedWin,
+			getAllowedOrigins: () => ["http://127.0.0.1:4199"],
 			toggleFullScreen: () => ({}),
 			toggleKioskMode: () => ({}),
 			getWindowState: () => ({}),
@@ -536,7 +544,7 @@ test("journal export IPC re-scrubs PII, tokens, and user-login paths; manual rol
 
 		// 1. Journal export strips PII, tokens, and Windows/POSIX usernames and never exposes filePath
 		const getJournal = registered.get("dente:get-diagnostic-journal");
-		const exported = await getJournal({}, { limit: 10 });
+		const exported = await getJournal(validEvent, { limit: 10 });
 		assert.equal(exported.ok, true);
 		assert.equal(exported.fileName, "journal-last.jsonl");
 		assert.equal("filePath" in exported, false);
@@ -568,10 +576,10 @@ test("journal export IPC re-scrubs PII, tokens, and user-login paths; manual rol
 		const getRollbackStatus = registered.get("dente:get-rollback-status");
 		const runRollback = registered.get("dente:rollback-to-previous-version");
 
-		const noState = await getRollbackStatus({}, undefined);
+		const noState = await getRollbackStatus(validEvent, undefined);
 		assert.equal(noState.available, false);
 		assert.equal(noState.code, "NO_SLOT_STATE");
-		const refusedNoState = await runRollback({}, { confirmed: true });
+		const refusedNoState = await runRollback(validEvent, { confirmed: true });
 		assert.equal(refusedNoState.ok, false);
 		assert.equal(rollbackEvents.length, 0);
 
@@ -596,21 +604,21 @@ test("journal export IPC re-scrubs PII, tokens, and user-login paths; manual rol
 			lastRollbackReason: null,
 			updatedAtIso: new Date().toISOString(),
 		});
-		const emptyPrev = await getRollbackStatus({}, undefined);
+		const emptyPrev = await getRollbackStatus(validEvent, undefined);
 		assert.equal(emptyPrev.available, false);
 		assert.equal(emptyPrev.code, "PREVIOUS_SLOT_EMPTY");
-		const refusedEmpty = await runRollback({}, { confirmed: true });
+		const refusedEmpty = await runRollback(validEvent, { confirmed: true });
 		assert.equal(refusedEmpty.ok, false);
 
 		// 4. With populated slot_a, status is available and confirmed rollback atomically flips b -> a
 		await fsp.writeFile(path.join(layout.slotADir, "app.cjs"), "module.exports='2.0.0';\n", "utf8");
-		const ready = await getRollbackStatus({}, undefined);
+		const ready = await getRollbackStatus(validEvent, undefined);
 		assert.equal(ready.available, true);
 		assert.equal(ready.currentVersion, "2.1.0");
 		assert.equal(ready.previousVersion, "2.0.0");
 		assert.equal("slotADir" in ready, false);
 
-		const rolled = await runRollback({}, { confirmed: true, reason: "Тестовый откат" });
+		const rolled = await runRollback(validEvent, { confirmed: true, reason: "Тестовый откат" });
 		assert.equal(rolled.ok, true);
 		assert.equal(rolled.restoredSlot, "a");
 		assert.equal(rolled.restoredVersion, "2.0.0");
@@ -637,7 +645,7 @@ test("journal export IPC re-scrubs PII, tokens, and user-login paths; manual rol
 			pendingVersionSeq: 220,
 			pendingVerification: true,
 		});
-		const pendingRollback = await runRollback({}, { confirmed: true });
+		const pendingRollback = await runRollback(validEvent, { confirmed: true });
 		assert.equal(pendingRollback.ok, true);
 		assert.equal(slotUpdater.readActiveSlotState(layout).previousVersion, null);
 		assert.equal(slotUpdater.readActiveSlotState(layout).pendingVerification, false);

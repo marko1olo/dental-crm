@@ -127,6 +127,15 @@ describe("Slot 10: Electron Zero-Brick BootState, CT Viewer Temp/Symlink/.7z, TW
 			reason: "Synthetic readiness timeout",
 		});
 
+		const makeTrustedHarness = () => {
+			const mainFrame = { url: "http://127.0.0.1:4199/" };
+			const trustedWin = { isDestroyed: () => false, webContents: { mainFrame } };
+			return {
+				trustedWin,
+				validEvent: { sender: trustedWin.webContents, senderFrame: mainFrame },
+			};
+		};
+		const h1 = makeTrustedHarness();
 		const handlers = new Map();
 		registerIpcHandlers({
 			ipcMain: {
@@ -134,6 +143,8 @@ describe("Slot 10: Electron Zero-Brick BootState, CT Viewer Temp/Symlink/.7z, TW
 					handlers.set(channel, fn);
 				},
 			},
+			getMainWindow: () => h1.trustedWin,
+			getAllowedOrigins: () => ["http://127.0.0.1:4199"],
 			getUserDataDir: () => userDataDir,
 		});
 
@@ -141,12 +152,12 @@ describe("Slot 10: Electron Zero-Brick BootState, CT Viewer Temp/Symlink/.7z, TW
 		const evalSafetyGate = handlers.get("dente:evaluate-upgrade-safety-gate");
 		assert.ok(getBootSlotState && evalSafetyGate);
 
-		const state = await getBootSlotState({});
+		const state = await getBootSlotState(h1.validEvent);
 		assert.equal(state.activeVersion, "2.4.0");
 		assert.equal(state.quarantinedVersions.includes("2.5.0-bad"), true);
 		assert.equal(fs.existsSync(path.join(userDataDir, "boot-state.json")), false);
 
-		const blocked = await evalSafetyGate({}, { targetVersion: "2.5.0-bad" });
+		const blocked = await evalSafetyGate(h1.validEvent, { targetVersion: "2.5.0-bad" });
 		assert.equal(blocked.allowed, false);
 		assert.equal(blocked.code, "VERSION_QUARANTINED");
 
@@ -166,6 +177,7 @@ describe("Slot 10: Electron Zero-Brick BootState, CT Viewer Temp/Symlink/.7z, TW
 			}),
 			"utf8",
 		);
+		const h2 = makeTrustedHarness();
 		const legacyHandlers = new Map();
 		registerIpcHandlers({
 			ipcMain: {
@@ -173,9 +185,11 @@ describe("Slot 10: Electron Zero-Brick BootState, CT Viewer Temp/Symlink/.7z, TW
 					legacyHandlers.set(channel, fn);
 				},
 			},
+			getMainWindow: () => h2.trustedWin,
+			getAllowedOrigins: () => ["http://127.0.0.1:4199"],
 			getUserDataDir: () => staleLegacyDir,
 		});
-		const freshCanonicalState = await legacyHandlers.get("dente:get-boot-slot-state")({});
+		const freshCanonicalState = await legacyHandlers.get("dente:get-boot-slot-state")(h2.validEvent);
 		assert.equal(freshCanonicalState.activeVersion, "1.0.0", "Stale boot-state.json must be ignored");
 		assert.deepEqual(freshCanonicalState.quarantinedVersions, []);
 		assert.equal(fs.existsSync(path.join(staleLegacyDir, "boot-slot-state.json")), true);
@@ -185,6 +199,7 @@ describe("Slot 10: Electron Zero-Brick BootState, CT Viewer Temp/Symlink/.7z, TW
 		const corruptPath = path.join(corruptDir, zeroBrick.BOOT_SLOT_STATE_FILENAME);
 		const corruptRaw = '{"activeSlot":"slot_b","quarantinedVersions":["2.9';
 		fs.writeFileSync(corruptPath, corruptRaw, "utf8");
+		const h3 = makeTrustedHarness();
 		const corruptHandlers = new Map();
 		registerIpcHandlers({
 			ipcMain: {
@@ -192,14 +207,16 @@ describe("Slot 10: Electron Zero-Brick BootState, CT Viewer Temp/Symlink/.7z, TW
 					corruptHandlers.set(channel, fn);
 				},
 			},
+			getMainWindow: () => h3.trustedWin,
+			getAllowedOrigins: () => ["http://127.0.0.1:4199"],
 			getUserDataDir: () => corruptDir,
 		});
-		const corruptState = await corruptHandlers.get("dente:get-boot-slot-state")({});
+		const corruptState = await corruptHandlers.get("dente:get-boot-slot-state")(h3.validEvent);
 		assert.equal(corruptState.stateCorrupted, true);
 		assert.equal(await readTempFixtureText(corruptPath), corruptRaw, "Corrupt boot file must NOT be silently overwritten");
 		assert.ok(corruptState.corruptBackupPath && fs.existsSync(corruptState.corruptBackupPath));
 		const corruptGate = await corruptHandlers.get("dente:evaluate-upgrade-safety-gate")(
-			{},
+			h3.validEvent,
 			{ targetVersion: "3.0.0" },
 		);
 		assert.equal(corruptGate.allowed, false);
@@ -248,18 +265,25 @@ describe("Slot 10: Electron Zero-Brick BootState, CT Viewer Temp/Symlink/.7z, TW
 		const leftoverAfterReject = fs.existsSync(ctTempRoot) ? fs.readdirSync(ctTempRoot) : [];
 		assert.deepEqual(leftoverAfterReject, [], "Rejected symlink ZIP must leave zero ct_* temp dirs");
 
+		const fakeExeDeps = {
+			getDcmAssociationFn: async () => ({ exePath: fakeExe, name: "viewer" }),
+		};
+
 		// launchExternalCtViewer must NOT fall back to passing rejected symlink ZIP to spawn
 		let spawnCalled = false;
-		const launchSymRes = await ctViewerBridge.launchExternalCtViewer({
-			viewerId: "generic",
-			exePath: fakeExe,
-			studyPath: symlinkZipPath,
-			tempRootDir: ctTempRoot,
-			spawnFn: () => {
-				spawnCalled = true;
-				return { pid: 12345, once() {}, unref() {} };
+		const launchSymRes = await ctViewerBridge.launchExternalCtViewer(
+			{
+				viewerId: "generic",
+				exePath: fakeExe,
+				studyPath: symlinkZipPath,
+				tempRootDir: ctTempRoot,
+				spawnFn: () => {
+					spawnCalled = true;
+					return { pid: 12345, once() {}, unref() {} };
+				},
 			},
-		});
+			fakeExeDeps,
+		);
 		assert.equal(launchSymRes.success, false);
 		assert.equal(launchSymRes.code, "ZIP_SYMLINK_BLOCKED");
 		assert.equal(launchSymRes.canFallbackToInternalStudio, true);
@@ -269,15 +293,18 @@ describe("Slot 10: Electron Zero-Brick BootState, CT Viewer Temp/Symlink/.7z, TW
 		for (const ext of [".7z", ".rar"]) {
 			const archPath = path.join(workDir, `patient_study${ext}`);
 			fs.writeFileSync(archPath, "raw-archive");
-			const res = await ctViewerBridge.launchExternalCtViewer({
-				viewerId: "generic",
-				exePath: fakeExe,
-				studyPath: archPath,
-				spawnFn: () => {
-					spawnCalled = true;
-					return { pid: 12345, once() {}, unref() {} };
+			const res = await ctViewerBridge.launchExternalCtViewer(
+				{
+					viewerId: "generic",
+					exePath: fakeExe,
+					studyPath: archPath,
+					spawnFn: () => {
+						spawnCalled = true;
+						return { pid: 12345, once() {}, unref() {} };
+					},
 				},
-			});
+				fakeExeDeps,
+			);
 			assert.equal(res.success, false);
 			assert.equal(res.code, "UNSUPPORTED_EXTERNAL_ARCHIVE_FORMAT");
 			assert.equal(res.archiveFormat, ext);
@@ -297,15 +324,18 @@ describe("Slot 10: Electron Zero-Brick BootState, CT Viewer Temp/Symlink/.7z, TW
 				},
 			]),
 		);
-		const spawnFailRes = await ctViewerBridge.launchExternalCtViewer({
-			viewerId: "generic",
-			exePath: fakeExe,
-			studyPath: cleanZipPath,
-			tempRootDir: ctTempRoot,
-			spawnFn: () => {
-				throw new Error("ENOENT_SPAWN_FAIL");
+		const spawnFailRes = await ctViewerBridge.launchExternalCtViewer(
+			{
+				viewerId: "generic",
+				exePath: fakeExe,
+				studyPath: cleanZipPath,
+				tempRootDir: ctTempRoot,
+				spawnFn: () => {
+					throw new Error("ENOENT_SPAWN_FAIL");
+				},
 			},
-		});
+			fakeExeDeps,
+		);
 		assert.equal(spawnFailRes.success, false);
 		assert.deepEqual(fs.readdirSync(ctTempRoot), [], "Spawn error must remove extracted ct_* temp dir");
 
@@ -313,13 +343,16 @@ describe("Slot 10: Electron Zero-Brick BootState, CT Viewer Temp/Symlink/.7z, TW
 		const fakeChild = new EventEmitter();
 		fakeChild.pid = 777777;
 		fakeChild.unref = () => {};
-		const liveLaunch = await ctViewerBridge.launchExternalCtViewer({
-			viewerId: "generic",
-			exePath: fakeExe,
-			studyPath: cleanZipPath,
-			tempRootDir: ctTempRoot,
-			spawnFn: () => fakeChild,
-		});
+		const liveLaunch = await ctViewerBridge.launchExternalCtViewer(
+			{
+				viewerId: "generic",
+				exePath: fakeExe,
+				studyPath: cleanZipPath,
+				tempRootDir: ctTempRoot,
+				spawnFn: () => fakeChild,
+			},
+			fakeExeDeps,
+		);
 		assert.equal(liveLaunch.success, true);
 		const liveDir = liveLaunch.extractedTempRoot;
 		assert.ok(liveDir && fs.existsSync(liveDir));
@@ -363,16 +396,19 @@ describe("Slot 10: Electron Zero-Brick BootState, CT Viewer Temp/Symlink/.7z, TW
 		const linkStudyPath = path.join(workDir, "linked_study.zip");
 		if (tryCreateSymlink(cleanZipPath, linkStudyPath, "file")) {
 			let symStudySpawned = false;
-			const symStudyRes = await ctViewerBridge.launchExternalCtViewer({
-				viewerId: "generic",
-				exePath: fakeExe,
-				studyPath: linkStudyPath,
-				tempRootDir: ctTempRoot,
-				spawnFn: () => {
-					symStudySpawned = true;
-					return { pid: 12345, once() {}, unref() {} };
+			const symStudyRes = await ctViewerBridge.launchExternalCtViewer(
+				{
+					viewerId: "generic",
+					exePath: fakeExe,
+					studyPath: linkStudyPath,
+					tempRootDir: ctTempRoot,
+					spawnFn: () => {
+						symStudySpawned = true;
+						return { pid: 12345, once() {}, unref() {} };
+					},
 				},
-			});
+				fakeExeDeps,
+			);
 			assert.equal(symStudyRes.success, false);
 			assert.equal(symStudyRes.code, "SYMLINK_STUDY_PATH_BLOCKED");
 			assert.equal(symStudySpawned, false);

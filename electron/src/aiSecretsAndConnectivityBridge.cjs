@@ -11,6 +11,7 @@ const fs = require("node:fs");
 const path = require("node:path");
 const crypto = require("node:crypto");
 const { createDesktopLogger } = require("./desktopLogger.cjs");
+const { isStrictLoopbackUrl } = require("./lanBeaconDesktopBridge.cjs");
 const { DEFAULT_LOCAL_LOOPBACK_API_PORT } = require("./supervisorRuntimeHelpers.cjs");
 const { writeBufferDurableSync } = require("./zeroBrickFleetGuard.cjs");
 
@@ -344,6 +345,10 @@ function loadSealedAiKeysForServerEnv(userDataDir, options = {}) {
 
 async function triggerLoopbackManifestSync(options = {}) {
 	const loopbackUrl = String(options.loopbackUrl || `http://127.0.0.1:${DEFAULT_LOCAL_LOOPBACK_API_PORT}`).replace(/\/+$/, "");
+	if (!isStrictLoopbackUrl(loopbackUrl)) {
+		logger.warn("Blocked triggerLoopbackManifestSync to non-loopback URL");
+		return { synced: false, errorCode: "untrusted_loopback_url" };
+	}
 	const fetchImpl = options.fetchFn || globalThis.fetch;
 	if (typeof fetchImpl !== "function") {
 		return { synced: false, errorCode: "fetch_unavailable" };

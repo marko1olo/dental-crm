@@ -273,6 +273,10 @@ test("H-28 Electron Preload exposes runSelfHealing & buildSupportBundle returnin
 	const registeredHandlers = new Map();
 	let exposedApi = null;
 
+	const mainFrame = { url: "http://127.0.0.1:4199/" };
+	const trustedWin = { isDestroyed: () => false, webContents: { mainFrame } };
+	const validEvent = { sender: trustedWin.webContents, senderFrame: mainFrame };
+
 	const mockElectron = {
 		contextBridge: {
 			exposeInMainWorld(_key, api) {
@@ -283,7 +287,7 @@ test("H-28 Electron Preload exposes runSelfHealing & buildSupportBundle returnin
 			async invoke(channel, ...args) {
 				const fn = registeredHandlers.get(channel);
 				assert.equal(typeof fn, "function", `Unregistered IPC channel: ${channel}`);
-				return await fn({}, ...args);
+				return await fn(validEvent, ...args);
 			},
 			on() {},
 			removeListener() {},
@@ -297,7 +301,8 @@ test("H-28 Electron Preload exposes runSelfHealing & buildSupportBundle returnin
 			},
 		},
 		dialog: { showOpenDialog: async () => ({ canceled: true, filePaths: [] }) },
-		getMainWindow: () => null,
+		getMainWindow: () => trustedWin,
+		getAllowedOrigins: () => ["http://127.0.0.1:4199"],
 		toggleFullScreen: () => ({ isFullScreen: false, isKiosk: false }),
 		toggleKioskMode: () => ({ isFullScreen: false, isKiosk: false }),
 		getWindowState: () => ({ isFullScreen: false, isKiosk: false }),

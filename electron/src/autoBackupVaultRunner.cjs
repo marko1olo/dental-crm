@@ -15,6 +15,7 @@ const { Writable } = require("node:stream");
 const { pipeline } = require("node:stream/promises");
 const { createDesktopLogger } = require("./desktopLogger.cjs");
 const { getCachedDesktopSecrets } = require("./desktopSecretVault.cjs");
+const { isLoopbackOrPrivateUrl } = require("./lanBeaconDesktopBridge.cjs");
 const { resolvePg18BinPaths } = require("./pg18ProcessManager.cjs");
 const {
 	DEFAULT_HDD_THROTTLE_BPS,
@@ -157,6 +158,10 @@ async function triggerApiBackup(apiBaseUrl, authToken, timeoutMs = 15000, option
 		return { ok: false, skipped: true, reason: "API URL or staff token not configured" };
 	}
 	const cleanBase = String(resolvedBaseUrl).replace(/\/+$/, "");
+	if (!isLoopbackOrPrivateUrl(cleanBase)) {
+		logger.warn("Blocked triggerApiBackup to non-loopback/non-private apiBaseUrl");
+		return { ok: false, skipped: true, reason: "untrusted_api_base_url" };
+	}
 	const caCertPem = typeof options.caCertPem === "string" && options.caCertPem.trim() ? options.caCertPem : null;
 	if (cleanBase.startsWith("https://") && caCertPem) {
 		return await new Promise((resolve) => {
