@@ -13,7 +13,14 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 import { sanitizeAuditPayload } from "../logging/auditJournal.js";
-import { sanitizePayload, sanitizeString } from "../logging/sanitizer.js";
+import {
+	clearKnownPatientScrubTokens,
+	extractKnownPatientScrubTokens,
+	registerKnownPatientScrubTokens,
+	sanitizePayload,
+	sanitizeString,
+	scrubKnownPatientText,
+} from "../logging/sanitizer.js";
 
 const RF_PHONE = "+7 999 123-45-67";
 const E164_PHONE = "+442079460958";
@@ -185,13 +192,36 @@ describe("152-ФЗ email & local filesystem path masking (oxreport parity)", () 
 			sanitizeString('Файл "\\\\nas-clinic\\share\\Петров Пётр\\архив.zip" не открывается'),
 			'Файл "[ПУТЬ_СКРЫТ].zip" не открывается',
 		);
+		assert.equal(
+			sanitizeString("Ошибка C:\\Users\\Иванов Иван\\CT\\series.dcm"),
+			"Ошибка [ПУТЬ_СКРЫТ].dcm",
+		);
+		assert.equal(
+			sanitizeString("Открытие file:///C:/КТ/Иванов/a.zip"),
+			"Открытие [ПУТЬ_СКРЫТ].zip",
+		);
+		assert.equal(
+			sanitizeString("Файл /home/doctor/ivanov.pdf готов"),
+			"Файл [ПУТЬ_СКРЫТ].pdf готов",
+		);
+		assert.equal(
+			sanitizeString("Снимок \\\\pacs\\share\\Иванов\\001.dcm"),
+			"Снимок [ПУТЬ_СКРЫТ].dcm",
+		);
+		assert.equal(
+			sanitizeString("Контакт doctor@clinic.ru"),
+			"Контакт [ПОЧТА_СКРЫТА]",
+		);
 	});
 
-	it("does not trigger false positives on API paths, web URLs, or normal error strings", () => {
+	it("does not trigger false positives on API paths, web URLs, stack traces, or normal error strings", () => {
 		const samples = [
 			"/api/patients/create?token=[СКРЫТО]",
 			"https://crm.dente.ru/home/dashboard",
+			"https://clinic.example/api/patients",
 			"https://api.dente.ru/integrations/egisz?clinic_id=org-01",
+			"at foo (apps/api/src/routes/foo.ts:12:4)",
+			"src/components/Button.tsx",
 			"TypeError: Cannot read properties of undefined",
 			"Invalid host foo@localhost",
 			"Check @mention in comment",
@@ -199,6 +229,21 @@ describe("152-ФЗ email & local filesystem path masking (oxreport parity)", () 
 		for (const sample of samples) {
 			assert.equal(sanitizeString(sample), sample, `"${sample}" must stay untouched`);
 		}
+	});
+
+	it("masks POSIX absolute paths outside home directories for sensitive medical/archive extensions and preserves .nii.gz", () => {
+		assert.equal(
+			sanitizeString("Загрузка /tmp/КТ Иванов/scan.dcm не удалась"),
+			"Загрузка [ПУТЬ_СКРЫТ].dcm не удалась",
+		);
+		assert.equal(
+			sanitizeString('Файл "/var/scans/Петров Пётр/volume.nii.gz" повреждён'),
+			'Файл "[ПУТЬ_СКРЫТ].nii.gz" повреждён',
+		);
+		assert.equal(
+			sanitizeString("https://crm.dente.ru/files/report.pdf"),
+			"https://crm.dente.ru/files/report.pdf",
+		);
 	});
 
 	it("processes a 20 KB log line without email or paths in linear time (< 5 ms)", () => {
@@ -211,6 +256,110 @@ describe("152-ФЗ email & local filesystem path masking (oxreport parity)", () 
 		const elapsedMs = performance.now() - start;
 		assert.equal(out, longLine);
 		assert.ok(elapsedMs < 5, `expected < 5 ms for 20 KB clean log, took ${elapsedMs.toFixed(2)} ms`);
+	});
+});
+
+describe("152-ФЗ known patient token scrubbing (oxreport parity)", () => {
+	it("extracts FIO, Cyrillic→Latin translit, all 5 DOB formats, and card number sorted descending while excluding stop-words", () => {
+		const tokens = extractKnownPatientScrubTokens({
+			fullName: "Иванов^Пётр_Сергеевич demo patient unknown oraxis condylo viewer",
+			birthDate: "1988-06-14",
+			cardNumber: "МК-043/184",
+		});
+
+		for (const expected of [
+			"Иванов Пётр Сергеевич",
+			"Иванов",
+			"Пётр",
+			"Сергеевич",
+			"ivanov",
+			"petr",
+			"sergeevich",
+			"14.06.1988",
+			"14-06-1988",
+			"14/06/1988",
+			"1988-06-14",
+			"19880614",
+			"МК-043/184",
+		]) {
+			assert.ok(tokens.includes(expected), `missing expected token "${expected}" in ${JSON.stringify(tokens)}`);
+		}
+
+		for (const stopWord of ["demo", "patient", "unknown", "oraxis", "condylo", "viewer"]) {
+			assert.equal(
+				tokens.some((t) => t.toLowerCase() === stopWord),
+				false,
+				`stop-word "${stopWord}" must not be scrubbed`,
+			);
+		}
+
+		// Sorted longest-first so full names mask before individual words
+		assert.ok(tokens[0] === "Иванов Пётр Сергеевич" || tokens[0] === "ivanov petr sergeevich");
+		for (let i = 1; i < tokens.length; i += 1) {
+			const prev = tokens[i - 1] ?? "";
+			const cur = tokens[i] ?? "";
+			assert.ok(prev.length >= cur.length, `expected descending length: "${prev}" before "${cur}"`);
+		}
+	});
+
+	it("scrubs full name before surname, matches е/ё, handles Unicode boundaries and all 5 DOB formats purely", () => {
+		const input = {
+			fullName: "Иванов Пётр",
+			birthDate: "14.06.1988",
+			cardNumber: "МК-043/184",
+		};
+		assert.equal(
+			scrubKnownPatientText(
+				"Пациент Иванов Петр (Иванов^Пётр), IvanOv, Petr, диван, 14.06.1988, 14-06-1988, 14/06/1988, 1988-06-14, 19880614, x19880614y, МК-043/184, demo patient unknown",
+				input,
+			),
+			"Пациент [ПАЦИЕНТ_СКРЫТ] ([ПАЦИЕНТ_СКРЫТ]^[ПАЦИЕНТ_СКРЫТ]), [ПАЦИЕНТ_СКРЫТ], [ПАЦИЕНТ_СКРЫТ], диван, [ПАЦИЕНТ_СКРЫТ], [ПАЦИЕНТ_СКРЫТ], [ПАЦИЕНТ_СКРЫТ], [ПАЦИЕНТ_СКРЫТ], [ПАЦИЕНТ_СКРЫТ], x19880614y, [ПАЦИЕНТ_СКРЫТ], demo patient unknown",
+		);
+	});
+
+	it("rejects impossible calendar birth dates so bogus dates cannot pollute token registry", () => {
+		assert.deepEqual(
+			extractKnownPatientScrubTokens({ birthDate: "31.02.2020" }),
+			[],
+		);
+		assert.deepEqual(
+			extractKnownPatientScrubTokens({ birthDate: "2026-13-45" }),
+			[],
+		);
+		assert.deepEqual(
+			extractKnownPatientScrubTokens({ birthDate: "not-a-date" }),
+			[],
+		);
+	});
+
+	it("supports scoped registration inside sanitizeString/sanitizePayload and clean unregister without clobbering newer registration", () => {
+		clearKnownPatientScrubTokens();
+		try {
+			const unregisterOld = registerKnownPatientScrubTokens(
+				{ fullName: "Соколова Анна", birthDate: "1990-01-05" },
+				"active-card",
+			);
+			assert.equal(
+				sanitizeString("Ошибка у Соколова Анна (05.01.1990)"),
+				"Ошибка у [ПАЦИЕНТ_СКРЫТ] ([ПАЦИЕНТ_СКРЫТ])",
+			);
+			const payloadOut = sanitizePayload({ note: "Sokolova 19900105" });
+			assert.equal(payloadOut.note, "[ПАЦИЕНТ_СКРЫТ] [ПАЦИЕНТ_СКРЫТ]");
+
+			// Overwrite the same scope — old cleanup must NOT delete the newer registration
+			const unregisterNew = registerKnownPatientScrubTokens(
+				{ fullName: "Морозов Олег" },
+				"active-card",
+			);
+			unregisterOld();
+			assert.equal(sanitizeString("Морозов Олег"), "[ПАЦИЕНТ_СКРЫТ]");
+			assert.equal(sanitizeString("Соколова Анна"), "Соколова Анна");
+
+			unregisterNew();
+			assert.equal(sanitizeString("Морозов Олег"), "Морозов Олег");
+		} finally {
+			clearKnownPatientScrubTokens();
+		}
 	});
 });
 

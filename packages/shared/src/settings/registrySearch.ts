@@ -1,4 +1,5 @@
 import type { ClinicMode } from "../schemas/aiAndEgiszSchemas.js";
+import { transliterateRuToLatin } from "../utils/strings.js";
 import { SETTINGS_REGISTRY } from "./registryDefinitions.js";
 import {
 	settingsStaffRoleSchema,
@@ -104,13 +105,6 @@ const ROLE_SETTINGS_PERMISSIONS: Record<SettingsStaffRole, ReadonlySet<string>> 
 	lab_technician: perms("inventory.read", "payroll.read.own"),
 };
 
-const CYRILLIC_TO_LATIN: Readonly<Record<string, string>> = {
-	а: "a", б: "b", в: "v", г: "g", д: "d", е: "e", ё: "e", ж: "zh", з: "z",
-	и: "i", й: "y", к: "k", л: "l", м: "m", н: "n", о: "o", п: "p", р: "r",
-	с: "s", т: "t", у: "u", ф: "f", х: "kh", ц: "ts", ч: "ch", ш: "sh",
-	щ: "shch", ъ: "", ы: "y", ь: "", э: "e", ю: "yu", я: "ya",
-};
-
 const SYNONYM_EXPANSIONS: Readonly<Record<string, readonly string[]>> = {
 	timezone: ["часовой пояс", "пояс", "время"],
 	"таймзона": ["часовой пояс", "пояс"],
@@ -131,14 +125,6 @@ const SYNONYM_EXPANSIONS: Readonly<Record<string, readonly string[]>> = {
 
 function normalizeSearchText(raw: string): string {
 	return raw.trim().toLowerCase().replace(/ё/g, "е");
-}
-
-function transliterateRuToLatin(text: string): string {
-	let out = "";
-	for (const ch of text) {
-		out += CYRILLIC_TO_LATIN[ch] ?? ch;
-	}
-	return out;
 }
 
 export interface SettingVisibilityOptions {

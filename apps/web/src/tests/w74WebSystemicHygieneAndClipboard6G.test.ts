@@ -32,9 +32,11 @@ import {
 	validateElnNumber,
 } from "../components/documents/sickLeave/elnEngineModules/elnMod11Utils";
 import { buildSurgicalRequisitesContext } from "../components/documents/surgicalPackagePrintEngine";
-import { createFixtureRemdRecord } from "../components/egisz/journalData/journalDataFixtures";
-import { DEFAULT_EGISZ_CLINIC_PRESET } from "../components/egisz/remdXml/remdDefaultPresets";
-import { SAMPLE_FNS_TAX_1151156_PRESET } from "../components/egisz/sampleFnsTaxPreset";
+import {
+	createFixtureRemdRecord,
+	DEFAULT_EGISZ_CLINIC_PRESET,
+	SAMPLE_FNS_TAX_1151156_PRESET,
+} from "../components/egisz/__tests__/egiszTestFixtures";
 import {
 	DEMO_CLINIC_LABORATORIES,
 	DEMO_PARTNER_LABS,

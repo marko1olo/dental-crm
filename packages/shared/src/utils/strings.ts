@@ -50,6 +50,7 @@ export {
 	formatPhoneRu,
 	normalizePhoneToNational,
 	normalizePhoneToE164,
+	sanitizeTelHref,
 	formatPhoneDisplay,
 } from "../telephony/formatters.js";
 
@@ -162,6 +163,26 @@ export function formatSignatoryString(name?: string | null): string {
 }
 
 export const NEUTRAL_CLINIC_DISPLAY_NAME = "Стоматологическая клиника";
+
+const CYRILLIC_TO_LATIN_MAP: Readonly<Record<string, string>> = {
+	а: "a", б: "b", в: "v", г: "g", д: "d", е: "e", ё: "e", ж: "zh", з: "z",
+	и: "i", й: "y", к: "k", л: "l", м: "m", н: "n", о: "o", п: "p", р: "r",
+	с: "s", т: "t", у: "u", ф: "f", х: "kh", ц: "ts", ч: "ch", ш: "sh",
+	щ: "shch", ъ: "", ы: "y", ь: "", э: "e", ю: "yu", я: "ya",
+};
+
+/**
+ * Transliterates Cyrillic text into ASCII Latin (shared SSOT for search and PII scrubbing).
+ */
+export function transliterateRuToLatin(text: string): string {
+	let out = "";
+	for (const ch of text) {
+		const lower = ch.toLowerCase();
+		const mapped = CYRILLIC_TO_LATIN_MAP[lower];
+		out += mapped !== undefined ? mapped : ch;
+	}
+	return out;
+}
 
 export interface ResolveClinicDisplayNameOptions {
 	readonly fallback?: string | undefined;
