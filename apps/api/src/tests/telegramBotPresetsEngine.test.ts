@@ -241,6 +241,18 @@ describe("TelegramBotPresetsEngine & Multi-Tenant SaaS Archetypes", () => {
 			assert.doesNotMatch(universal.screens.directions.text, /5 минут от метро|09:00|21:00/);
 			const premium = TelegramBotPresetsEngine.getPreset("premium_implants");
 			assert.doesNotMatch(premium.welcomeText, /пожизненной гарантией/i);
+			assert.ok(premium.screens.chief_doctor);
+			assert.doesNotMatch(premium.screens.chief_doctor.text, /18\s*лет|4\s*500|\bITI\b/i);
+			assert.ok(solo.screens.about_doctor);
+			assert.doesNotMatch(solo.screens.about_doctor.text, /14\s*лет|25x|Германии и Швейцарии/i);
+
+			for (const preset of TelegramBotPresetsEngine.listPresets()) {
+				assert.doesNotMatch(preset.description, /\bDENTE\b/i, `Hardcoded DENTE in ${preset.id}.description`);
+				assert.doesNotMatch(preset.welcomeText, /\bDENTE\b/i, `Hardcoded DENTE in ${preset.id}.welcomeText`);
+				for (const screen of Object.values(preset.screens)) {
+					assert.doesNotMatch(screen.text, /\bDENTE\b/i, `Hardcoded DENTE in ${preset.id}:${screen.id}.text`);
+				}
+			}
 		});
 	});
 
@@ -291,6 +303,7 @@ describe("TelegramBotPresetsEngine & Multi-Tenant SaaS Archetypes", () => {
 			const result = TelegramBotPresetsEngine.evaluateTriageSymptom("orthodontic_alignment");
 			assert.strictEqual(result.severity, "routine_planned");
 			assert.strictEqual(result.suggestedSlotType, "orthodontic_scan_slot");
+			assert.doesNotMatch(result.firstAidAdvice.join(" "), /iTero/i);
 		});
 	});
 
@@ -379,6 +392,7 @@ describe("TelegramBotPresetsEngine & Multi-Tenant SaaS Archetypes", () => {
 			assert.match(guide, /setMyCommands/);
 			assert.match(guide, /setMyDescription/);
 			assert.match(guide, /Соло-доктор/);
+			assert.match(guide, /DENTE CRM/);
 		});
 	});
 

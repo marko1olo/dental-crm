@@ -86,7 +86,10 @@ test("Statutory Dental Warranty Regulations (Закон РФ № 2300-1 & Пол
 	assert.equal(impl.maxWarrantyMonths, 36);
 	assert.equal(impl.baseServiceLifeMonths, 240);
 	assert.equal(impl.isManufacturerLifetimeWarranty, true);
-	assert.ok(impl.clinicalConditions.some((c) => c.includes("Пожизненная гарантия")));
+	assert.doesNotMatch(impl.description, /пожизнен/i);
+	assert.match(impl.description, /по договору/i);
+	assert.ok(impl.clinicalConditions.every((c) => !/пожизнен/i.test(c)));
+	assert.ok(impl.clinicalConditions.some((c) => c.includes("по условиям договора")));
 
 	// 4. Элайнеры & брекеты (orthodontic_aligners)
 	const ortho = WARRANTY_PRESETS.orthodontic_aligners;
@@ -366,6 +369,10 @@ test("Mandate 8k: 1-Click StAR Quick Presets Integrity (Composite, E.max, Zircon
 	assert.equal(straumann.serviceLifeMonths, 240, "Implant fixture service life is 240 months (20 yrs)");
 	assert.equal(straumann.serviceCode804n, "A16.07.006.002");
 	assert.equal(straumann.category, "implant_fixture");
+	assert.doesNotMatch(straumann.subtitle, /пожизнен/i);
+	assert.match(straumann.subtitle, /по договору/i);
+	assert.doesNotMatch(straumann.statutoryNote, /пожизнен/i);
+	assert.match(straumann.statutoryNote, /по договору/i);
 
 	for (const p of STAR_QUICK_PRESETS) {
 		assert.ok(p.title.length > 0);

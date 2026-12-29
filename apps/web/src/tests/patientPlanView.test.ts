@@ -56,8 +56,14 @@ describe("Patient Treatment Plan - Dual Service Naming & Terminology Transparenc
 	it("translates dental implant codes into turnkey implantology terms", () => {
 		const result = formatDualServiceName("A16.07.054", "Внутрикостная дентальная имплантация Dentium");
 		assert.equal(result.humanTitleRu, "Установка дентального имплантата под ключ");
-		assert.ok(result.explanationRu.includes("пожизненной гарантией"));
-		assert.ok(result.defaultWarrantyRu.includes("Пожизненная гарантия"));
+		assert.doesNotMatch(result.explanationRu, /пожизнен/i);
+		assert.match(result.explanationRu, /в договоре/i);
+		assert.doesNotMatch(result.defaultWarrantyRu, /пожизнен/i);
+		assert.match(result.defaultWarrantyRu, /по договору/i);
+
+		const fallback = formatDualServiceName("A01.07.001", "Осмотр");
+		assert.doesNotMatch(fallback.defaultWarrantyRu, /\bDENTE\b/i);
+		assert.match(fallback.defaultWarrantyRu, /по договору/i);
 	});
 
 	it("translates professional hygiene & Air-Flow codes into understandable preventive terms", () => {
@@ -195,7 +201,10 @@ describe("Patient Treatment Plan - Clinic Guarantee Obligations Specification", 
 
 		const implants = CLINIC_GUARANTEE_ITEMS.find((g) => g.id === "implants");
 		assert.ok(implants);
-		assert.match(implants.warrantyPeriodRu, /Пожизненная/);
+		assert.doesNotMatch(implants.warrantyPeriodRu, /пожизнен/i);
+		assert.match(implants.warrantyPeriodRu, /по договору/i);
+		assert.doesNotMatch(implants.termsRu, /бесплатно заменит его, а хирург поставит новый/i);
+		assert.match(implants.termsRu, /договора с клиникой/i);
 
 		const endo = CLINIC_GUARANTEE_ITEMS.find((g) => g.id === "endodontics");
 		assert.ok(endo);

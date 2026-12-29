@@ -178,7 +178,7 @@ export const WarrantyCategoryPresetsBar: React.FC<WarrantyCategoryPresetsBarProp
 							onSelectCategory("implant_fixture");
 							onApplyStarQuickPreset(implantQp);
 						}}
-						title="Дентальный имплантат и остеоинтеграция • Пожизненная гарантия завода"
+						title="Дентальный имплантат и остеоинтеграция • Гарантия по договору"
 					>
 						<div className="card-top">
 							<span className="card-tag highlight">Хирургия</span>
@@ -186,7 +186,7 @@ export const WarrantyCategoryPresetsBar: React.FC<WarrantyCategoryPresetsBarProp
 						</div>
 						<div className="card-meta">
 							<span>Гарантия: <strong>5 лет (клиника)</strong></span>
-							<span className="text-[var(--primary)] font-semibold">Пожизненная завода</span>
+							<span className="text-[var(--primary)] font-semibold">По договору</span>
 						</div>
 					</DenteButton>
 				)}

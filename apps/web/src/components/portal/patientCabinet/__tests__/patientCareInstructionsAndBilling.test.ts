@@ -242,6 +242,18 @@ describe("Patient Care Instructions & Friendly Billing Engine", () => {
 			assert.equal(t4.friendlyName.includes("Air-Flow"), false);
 			assert.equal(t4.plainDescriptionRu.includes("Air-Flow"), false);
 			assert.equal(t4.friendlyName.includes("Clinpro"), false);
+
+			const t5 = translateMedicalTermToFriendly("Установка дентального имплантата A16.07.054", "36");
+			assert.equal(t5.categoryGroup, "implant");
+			assert.doesNotMatch(t5.plainDescriptionRu, /пожизнен/i);
+			assert.match(t5.plainDescriptionRu, /в договоре/i);
+
+			const implantBreakdown = groupServicesIntoFriendlyBlocks([
+				{ id: "imp-1", titleRu: "Установка дентального имплантата", toothFdi: "36", priceRub: 45000, quantity: 1 },
+			]);
+			assert.equal(implantBreakdown.groups[0]?.categoryGroup, "implant");
+			assert.doesNotMatch(implantBreakdown.groups[0]?.summaryRu ?? "", /пожизнен/i);
+			assert.match(implantBreakdown.groups[0]?.summaryRu ?? "", /по договору/i);
 		});
 
 		it("groups mixed service items into organized logical categories with percentages", () => {

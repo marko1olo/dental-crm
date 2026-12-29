@@ -656,7 +656,7 @@ export const IMPLANT_FIXTURE_PRESET: WarrantyPreset = {
 	title: "Дентальные имплантаты и протезирование на титановых опорах",
 	shortTitle: "Имплантаты & Абатменты",
 	description:
-		"Хирургическая установка внутрикостных титановых имплантатов с пожизненной гарантией производителя на титановый винт и клинической гарантией на остеоинтеграцию.",
+		"Хирургическая установка внутрикостных титановых имплантатов с гарантией производителя на титановый винт и клинической гарантией на остеоинтеграцию по договору.",
 	statutoryBasis: "Закон РФ № 2300-1, Регламент СтАР по дентальной имплантологии, ГОСТ Р 55583",
 	baseWarrantyMonths: 24,
 	minWarrantyMonths: 12,
@@ -666,7 +666,7 @@ export const IMPLANT_FIXTURE_PRESET: WarrantyPreset = {
 	maxServiceLifeMonths: 360,
 	isManufacturerLifetimeWarranty: true,
 	clinicalConditions: [
-		"Пожизненная гарантия завода-производителя на целостность титанового винта",
+		"Гарантия производителя и клиники на титановый винт по условиям договора",
 		"Клиническая гарантия 24–36 мес на остеоинтеграцию при соблюдении гигиены",
 		"Индекс OHI-S <= 1.2, отсутствие признаков мукозита и периимплантита",
 		"Отказ от курения (или не более 5 сигарет/сутки) и компенсация сахарного диабета (HbA1c < 7.0%)",
@@ -732,7 +732,7 @@ export const SURGICAL_IMPLANT_MATERIALS: DentalMaterialMeta[] = [
 export const STAR_IMPLANT_QUICK_PRESET: StarQuickPreset = {
 	id: "star_implant_lifetime",
 	title: "Имплантация",
-	subtitle: "Пожизненная завода • 10–20 лет",
+	subtitle: "По договору • 10–20 лет",
 	category: "implant_fixture",
 	materialName: "Дентальный титановый имплантат",
 	manufacturer: "Сертифицированный производитель",
@@ -740,7 +740,7 @@ export const STAR_IMPLANT_QUICK_PRESET: StarQuickPreset = {
 	warrantyMonths: 24,
 	serviceLifeMonths: 240,
 	serviceCode804n: "A16.07.006.002",
-	statutoryNote: "Пожизненная гарантия завода на винт + 24 мес по Регламенту СтАР на остеоинтеграцию",
+	statutoryNote: "Гарантия производителя на винт по договору + 24 мес по Регламенту СтАР на остеоинтеграцию",
 };
 
 /* --- ORTHODONTIC PRESETS & DEFECTS --- */

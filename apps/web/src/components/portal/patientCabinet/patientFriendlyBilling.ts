@@ -234,7 +234,7 @@ export function translateMedicalTermToFriendly(
 			categoryGroupRu: "Дентальная имплантация",
 			groupIcon: "Shield",
 			plainDescriptionRu:
-				"Установка премиального биосовместимого титанового имплантата с пожизненной гарантией производителя",
+				"Установка биосовместимого титанового имплантата — условия и сроки гарантии производителя и клиники фиксируются в договоре",
 		};
 	}
 
@@ -379,7 +379,7 @@ export function groupServicesIntoFriendlyBlocks(
 			} else if (cat === "hygiene") {
 				summaryRu = "Профилактика: бережная гигиена и полировка";
 			} else if (cat === "implant") {
-				summaryRu = "Хирургический этап: установка имплантата с пожизненной гарантией";
+				summaryRu = "Хирургический этап: установка имплантата (гарантия по договору)";
 			} else if (cat === "crowns") {
 				summaryRu = "Ортопедический этап: прочная коронка для надежной защиты";
 			} else if (cat === "surgery") {

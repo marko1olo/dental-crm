@@ -34,4 +34,13 @@ describe("PLN-06: Economy tier adentia generator must not bill extractions for m
 		const bridgeFor36 = stage3!.items.find((i) => i.toothNumber === 36 && i.id.includes("eco-bridge"));
 		assert.ok(bridgeFor36, "Для отсутствующего зуба формируется ортопедический мостовидный протез");
 	});
+
+	test("Премиальный хирургический этап при адентии указывает гарантию по договору без обещания пожизненной гарантии", () => {
+		const teeth: ToothData[] = [{ toothNumber: 36, state: "Missing" }];
+		const stages = generateTierPlanStages("premium", teeth, undefined, 0, { isDemoMode: false });
+		const stage2 = stages[1];
+		assert.ok(stage2);
+		assert.doesNotMatch(stage2.clinicalGoal ?? "", /пожизнен/i);
+		assert.match(stage2.clinicalGoal ?? "", /по договору/i);
+	});
 });

@@ -83,9 +83,9 @@ export function formatDualServiceName(code: string, rawTitle: string): DualServi
 		return {
 			humanTitleRu: "Установка дентального имплантата под ключ",
 			statutoryCode804n: code || "A16.07.054",
-			explanationRu: "Установка премиального титанового имплантата с пожизненной гарантией производителя по 3D-навигационному шаблону.",
+			explanationRu: "Установка титанового имплантата по 3D-навигационному шаблону — условия гарантии производителя и клиники фиксируются в договоре.",
 			sensationRu: "Быстрее, чем лечение кариеса: установка занимает 15–20 мин без малейшей боли.",
-			defaultWarrantyRu: "Пожизненная гарантия на титан + 3 года на работу",
+			defaultWarrantyRu: "Гарантия производителя и клиники по договору",
 		};
 	}
 
@@ -127,6 +127,6 @@ export function formatDualServiceName(code: string, rawTitle: string): DualServi
 		statutoryCode804n: code || "Медицинская услуга",
 		explanationRu: "Медицинская манипуляция по клиническим протоколам СтАР и Минздрава РФ.",
 		sensationRu: "Процедура выполняется под индивидуально подобранной анестезией.",
-		defaultWarrantyRu: "Гарантия клиники DENTE",
+		defaultWarrantyRu: "Гарантия клиники по договору",
 	};
 }
