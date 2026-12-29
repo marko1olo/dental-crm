@@ -304,12 +304,12 @@ export function computeUniversalXyArchCropWindow(params: {
 	}
 	const minArchW = Math.min(srcW, Math.round(108 / spX));
 	const minArchH = Math.min(srcH, Math.round(102 / spY));
-	const maxArchW = Math.min(srcW, Math.round(124 / spX));
-	const maxArchH = Math.min(srcH, Math.round(116 / spY));
-	let x0 = Math.max(0, boneMinX - Math.round(16 / spX));
-	let x1 = Math.min(srcW - 1, boneMaxX + Math.round(16 / spX));
-	let y0 = Math.max(0, boneMinY - Math.round(16 / spY));
-	let y1 = Math.min(srcH - 1, boneMaxY + Math.round(16 / spY));
+	const padX = Math.round(20 / spX);
+	const padY = Math.round(20 / spY);
+	let x0 = Math.max(0, boneMinX - padX);
+	let x1 = Math.min(srcW - 1, boneMaxX + padX);
+	let y0 = Math.max(0, boneMinY - padY);
+	let y1 = Math.min(srcH - 1, boneMaxY + padY);
 	if (x1 - x0 + 1 < minArchW) {
 		const cx = Math.round((x0 + x1) * 0.5);
 		x0 = clamp(cx - Math.floor(minArchW / 2), 0, srcW - minArchW);
@@ -320,16 +320,8 @@ export function computeUniversalXyArchCropWindow(params: {
 		y0 = clamp(cy - Math.floor(minArchH / 2), 0, srcH - minArchH);
 		y1 = y0 + minArchH - 1;
 	}
-	if (x1 - x0 + 1 > maxArchW) {
-		const cx = Math.round((x0 + x1) * 0.5);
-		x0 = clamp(cx - Math.floor(maxArchW / 2), 0, srcW - maxArchW);
-		x1 = x0 + maxArchW - 1;
-	}
-	if (y1 - y0 + 1 > maxArchH) {
-		const cy = Math.round(y0 * 0.54 + y1 * 0.46);
-		y0 = clamp(cy - Math.floor(maxArchH / 2), 0, srcH - maxArchH);
-		y1 = y0 + maxArchH - 1;
-	}
+	// ZERO maxArchW/maxArchH guillotine (V11.3c parity): wide arches keep full +20 mm air margin,
+	// and oversized volumes rely on computeSafeIsotropicResamplePlan instead of clipping molars/ramus.
 	const cropApplied = x0 > 0 || y0 > 0 || x1 < srcW - 1 || y1 < srcH - 1;
 	return { x0, x1, y0, y1, cropApplied };
 }
@@ -504,6 +496,52 @@ export function measureUniversalAnchorsFromSamples(rawVals: readonly number[]): 
 		}
 	}
 
+	let airOverride: number | undefined;
+	if (!softPeakObj) {
+		// Detect airless / sparse-air single-jaw crops (e.g. `mandible_only`, `quadrant`, tight interior ROI)
+		// where the lowest prominent mode is actually SOFT TISSUE, NOT air (otherwise vAir<-soft and vSoft<-dentin!).
+		let domPeak: PeakEntry | undefined;
+		for (const p of peaks) {
+			if (!domPeak || p.h > domPeak.h) domPeak = p;
+		}
+		const hasClippedAirFloor = vPadCut === -Infinity && atMinCnt / n >= 0.008;
+		const domHasLeftPeak =
+			domPeak !== undefined && peaks.some((p) => p.b <= domPeak.b - 10 && p.h >= cnt * 0.004);
+		let bestRightPeak: PeakEntry | undefined;
+		if (domPeak) {
+			for (const p of peaks) {
+				if (p.b <= domPeak.b + 6) continue;
+				if (p.v < domPeak.v + 0.18 * span0 || p.v > lo0 + 0.78 * span0) continue;
+				if (!bestRightPeak || p.h > bestRightPeak.h) bestRightPeak = p;
+			}
+		}
+		const domIsIsolatedSoftMode =
+			domPeak !== undefined &&
+			!hasClippedAirFloor &&
+			!domHasLeftPeak &&
+			domPeak.v <= lo0 + 0.45 * span0 &&
+			(bestRightPeak === undefined || bestRightPeak.h < domPeak.h * 0.18);
+
+		if (domIsIsolatedSoftMode && domPeak) {
+			softPeakObj = domPeak;
+			const leftAirCut = domPeak.v - 0.18 * span0;
+			const leftAirSamples: number[] = [];
+			for (let i = 0; i < n; i++) {
+				const v = vals[i] ?? 0;
+				if (v < leftAirCut) leftAirSamples.push(v);
+			}
+			if (leftAirSamples.length >= 3) {
+				airOverride = percentileSorted(leftAirSamples, 0.25);
+				method = "mandible_soft_sparse_air";
+			} else {
+				const rightAnchorSpan = Math.max(1e-6, p98 - domPeak.v);
+				airOverride = domPeak.v - 0.55 * rightAnchorSpan;
+				method = "single_soft_airless_fallback";
+			}
+			airPeakObj = { b: 0, v: airOverride, h: 0 };
+		}
+	}
+
 	if (!softPeakObj) {
 		const lowPks = peaks.filter((p) => p.v <= lo0 + 0.35 * span0 && p.h >= cnt * 0.004);
 		airPeakObj = lowPks[0] ?? peaks[0];
@@ -537,7 +575,12 @@ export function measureUniversalAnchorsFromSamples(rawVals: readonly number[]): 
 	}
 
 	const rawAirMode = airPeakObj?.v ?? q(0.02);
-	const vAir = vPadCut === -Infinity && atMinCnt / n >= 0.008 ? vMinRoi : rawAirMode;
+	const vAir =
+		airOverride !== undefined
+			? airOverride
+			: vPadCut === -Infinity && atMinCnt / n >= 0.008
+				? vMinRoi
+				: rawAirMode;
 	const vSoft = Math.max(vAir + 1e-6, softPeakObj.v);
 	const dAS = Math.max(1e-6, vSoft - vAir);
 

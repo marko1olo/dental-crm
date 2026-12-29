@@ -415,4 +415,127 @@ describe("Universal OPG V11.2-Ready Foundation & CBCT Presets UI", () => {
 		assert.ok(empty3dHtml.includes("Готовим 3D-объём"));
 		assert.equal(empty3dHtml.includes("Ожидаем 3D-объём"), false);
 	});
+
+	it("9. computeUniversalXyArchCropWindow preserves wide arches (+20 mm air margin, zero maxArchW/maxArchH guillotine)", () => {
+		const fullSpanPlan = computeUniversalXyArchCropWindow({
+			srcW: 800,
+			srcH: 800,
+			depth: 450,
+			spacingXMm: 0.2,
+			spacingYMm: 0.2,
+			boneMinX: 80,
+			boneMaxX: 720, // 128 mm bone + 20 mm each side >= 160 mm volume
+			boneMinY: 80,
+			boneMaxY: 720,
+		});
+		assert.equal(fullSpanPlan.cropApplied, false);
+		assert.equal(fullSpanPlan.x0, 0);
+		assert.equal(fullSpanPlan.x1, 799);
+		assert.equal(fullSpanPlan.y0, 0);
+		assert.equal(fullSpanPlan.y1, 799);
+
+		const trimmedAirPlan = computeUniversalXyArchCropWindow({
+			srcW: 800,
+			srcH: 800,
+			depth: 450,
+			spacingXMm: 0.2,
+			spacingYMm: 0.2,
+			boneMinX: 100,
+			boneMaxX: 650, // 110 mm bone span + 20 mm right margin = 750 px (trims 49 px air, NOT clipped to 124x116 mm!)
+			boneMinY: 100,
+			boneMaxY: 650,
+		});
+		assert.equal(trimmedAirPlan.cropApplied, true);
+		assert.equal(trimmedAirPlan.x0, 0);
+		assert.equal(trimmedAirPlan.x1, 750);
+		assert.equal(trimmedAirPlan.y0, 0);
+		assert.equal(trimmedAirPlan.y1, 750);
+		assert.ok((trimmedAirPlan.x1 - trimmedAirPlan.x0 + 1) * 0.2 >= 150.0);
+
+		const marginPlan = computeUniversalXyArchCropWindow({
+			srcW: 900,
+			srcH: 900,
+			depth: 450,
+			spacingXMm: 0.2,
+			spacingYMm: 0.2,
+			boneMinX: 160,
+			boneMaxX: 730, // 114 mm bone span + 20 mm each side = 154 mm
+			boneMinY: 170,
+			boneMaxY: 720, // 110 mm bone span + 20 mm each side = 150 mm
+		});
+		assert.equal(marginPlan.cropApplied, true);
+		const widthMm = (marginPlan.x1 - marginPlan.x0 + 1) * 0.2;
+		const heightMm = (marginPlan.y1 - marginPlan.y0 + 1) * 0.2;
+		assert.ok(widthMm >= 153.5, `Expected un-guillotined width >= 153.5 mm, got ${widthMm}`);
+		assert.ok(heightMm >= 149.5, `Expected un-guillotined height >= 149.5 mm, got ${heightMm}`);
+	});
+
+	it("10. measureUniversalAnchorsFromSamples handles sparse-air and airless mandible_only with affine invariance, without breaking bimodal or trimode scans", () => {
+		const gaussian = (count: number, mean: number, sigma: number): number[] => {
+			const out: number[] = [];
+			for (let i = 0; i < count; i++) {
+				const u1 = ((i % 997) + 1) / 998;
+				const u2 = (((i * 37) % 997) + 1) / 998;
+				out.push(mean + Math.sqrt(-2 * Math.log(u1)) * Math.cos(2 * Math.PI * u2) * sigma);
+			}
+			return out;
+		};
+		const sparseAirMandible: number[] = [
+			...gaussian(2200, 40, 22),
+		];
+		for (let i = 0; i < 1000; i++) sparseAirMandible.push(420 + (i % 280));
+		for (let i = 0; i < 900; i++) sparseAirMandible.push(950 + (i % 350));
+		for (let i = 0; i < 400; i++) sparseAirMandible.push(1750 + (i % 300));
+		for (let i = 0; i < 20; i++) sparseAirMandible.push(-950 + (i % 30)); // 0.44% air
+
+		const aSparse = measureUniversalAnchorsFromSamples(sparseAirMandible);
+		assert.equal(aSparse.method, "mandible_soft_sparse_air");
+		assert.ok(aSparse.vAir <= -900, `Expected air anchor <= -900, got ${aSparse.vAir}`);
+		assert.ok(valueToU(40, aSparse) >= 0.18 && valueToU(40, aSparse) <= 0.26);
+		assert.ok(valueToU(1100, aSparse) >= 0.52 && valueToU(1100, aSparse) <= 0.78);
+		assert.ok(valueToU(1850, aSparse) >= 0.85 && valueToU(1850, aSparse) <= 1.15);
+
+		const aSparseScaled = measureUniversalAnchorsFromSamples(sparseAirMandible.map((v) => v * 3.7 + 5000));
+		for (const sampleV of [-940, 40, 500, 1100, 1850]) {
+			assert.ok(
+				Math.abs(valueToU(sampleV, aSparse) - valueToU(sampleV * 3.7 + 5000, aSparseScaled)) <= 1e-3,
+			);
+		}
+
+		const zeroAirMandible = sparseAirMandible.filter((v) => v > -100);
+		const aZero = measureUniversalAnchorsFromSamples(zeroAirMandible);
+		assert.equal(aZero.method, "single_soft_airless_fallback");
+		assert.ok(valueToU(40, aZero) >= 0.18 && valueToU(40, aZero) <= 0.26);
+		assert.ok(valueToU(500, aZero) >= 0.35 && valueToU(500, aZero) <= 0.55);
+		assert.ok(valueToU(1850, aZero) >= 0.85 && valueToU(1850, aZero) <= 1.15);
+
+		const aZeroScaled = measureUniversalAnchorsFromSamples(zeroAirMandible.map((v) => v * 0.25 - 700));
+		for (const sampleV of [40, 500, 1100, 1850]) {
+			assert.ok(
+				Math.abs(valueToU(sampleV, aZero) - valueToU(sampleV * 0.25 - 700, aZeroScaled)) <= 1e-3,
+			);
+		}
+
+		// Negative control 1: heavy-air bimodal (60% air, 20% soft) must stay bimodal_2anchor
+		const heavyAirBimodal: number[] = [];
+		for (let i = 0; i < 3000; i++) heavyAirBimodal.push(-1000 + Math.sin(i * 1.3) * 18);
+		for (let i = 0; i < 1000; i++) heavyAirBimodal.push(40 + Math.sin(i * 2.1) * 40);
+		for (let i = 0; i < 600; i++) heavyAirBimodal.push(500 + (i % 400));
+		for (let i = 0; i < 400; i++) heavyAirBimodal.push(1700 + (i % 350));
+		const aBimodal = measureUniversalAnchorsFromSamples(heavyAirBimodal);
+		assert.equal(aBimodal.method, "bimodal_2anchor");
+		assert.ok(aBimodal.vAir <= -940);
+		assert.ok(aBimodal.vSoft >= -10 && aBimodal.vSoft <= 100);
+
+		// Negative control 2: CT10-style trimode [pad -> air -> soft] must strip padding
+		const trimode: number[] = [];
+		for (let i = 0; i < 400; i++) trimode.push(-1720);
+		for (let i = 0; i < 1400; i++) trimode.push(-1050 + Math.sin(i * 1.9) * 20);
+		for (let i = 0; i < 2000; i++) trimode.push(80 + Math.sin(i * 2.3) * 45);
+		for (let i = 0; i < 800; i++) trimode.push(650 + (i % 600));
+		for (let i = 0; i < 400; i++) trimode.push(1800 + (i % 350));
+		const aTrimode = measureUniversalAnchorsFromSamples(trimode);
+		assert.equal(aTrimode.method, "trimode_pad_stripped");
+		assert.ok(aTrimode.vAir >= -1150 && aTrimode.vAir <= -950);
+	});
 });
