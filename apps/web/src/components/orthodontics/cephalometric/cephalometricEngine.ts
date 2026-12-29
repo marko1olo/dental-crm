@@ -169,6 +169,7 @@ export function calculateCephalometrics(
 	const U1a = landmarks.U1a;
 	const L1t = landmarks.L1t;
 	const L1a = landmarks.L1a;
+	const hasValidScale = Number.isFinite(scaleMmPerPixel) && scaleMmPerPixel > 0;
 
 	const measurements: CephalometricMeasurement[] = [];
 
@@ -265,8 +266,8 @@ export function calculateCephalometrics(
 	let witsStatus: CephalometricMeasurement["status"] = "unmeasured";
 	const op = resolveOcclusalPlane(landmarks);
 	if (A && B && op) {
-		if (!Number.isFinite(scaleMmPerPixel) || scaleMmPerPixel <= 0) {
-			witsVal = 0;
+		if (!hasValidScale) {
+			witsVal = null;
 			witsInterp = "Калибруйте масштаб снимка (Wits в мм не определен)";
 			witsStatus = "unmeasured";
 		} else {
@@ -277,20 +278,23 @@ export function calculateCephalometrics(
 			const disp = { x: aProj.x - bProj.x, y: aProj.y - bProj.y };
 			// Проекция на направляющий вектор окклюзионной плоскости вперед (к лицу)
 			const distPixels = disp.x * op.forwardUnit.x + disp.y * op.forwardUnit.y;
-			witsVal = Math.round(distPixels * scaleMmPerPixel * 10) / 10;
-			if (Number.isNaN(witsVal) || !Number.isFinite(witsVal)) {
-				witsVal = 0;
+			const rawWits = Math.round(distPixels * scaleMmPerPixel * 10) / 10;
+			if (!Number.isFinite(rawWits)) {
+				witsVal = null;
 				witsInterp = "Ошибка расчета Wits appraisal";
 				witsStatus = "unmeasured";
-			} else if (witsVal > 2) {
-				witsInterp = "Скелетный класс II по Wits (выраженное сагиттальное расхождение)";
-				witsStatus = "deviation_high";
-			} else if (witsVal < -2) {
-				witsInterp = "Скелетный класс III по Wits (мезиальный сдвиг базиса НЧ)";
-				witsStatus = "deviation_low";
 			} else {
-				witsInterp = "Скелетный класс I по Wits (гармоничное соотношение базисов)";
-				witsStatus = "normal";
+				witsVal = rawWits;
+				if (witsVal > 2) {
+					witsInterp = "Скелетный класс II по Wits (выраженное сагиттальное расхождение)";
+					witsStatus = "deviation_high";
+				} else if (witsVal < -2) {
+					witsInterp = "Скелетный класс III по Wits (мезиальный сдвиг базиса НЧ)";
+					witsStatus = "deviation_low";
+				} else {
+					witsInterp = "Скелетный класс I по Wits (гармоничное соотношение базисов)";
+					witsStatus = "normal";
+				}
 			}
 		}
 	}
@@ -506,10 +510,23 @@ export function calculateCephalometrics(
 	let u1NaDistInterp = "Установите N, A, U1t";
 	let u1NaDistStatus: CephalometricMeasurement["status"] = "unmeasured";
 	if (N && A && U1t) {
-		const proj = projectPointOntoLine(U1t, N, A);
-		u1NaDistVal = Math.round(distance(U1t, proj) * scaleMmPerPixel * 10) / 10;
-		u1NaDistStatus = u1NaDistVal > 5 ? "deviation_high" : u1NaDistVal < 3 ? "deviation_low" : "normal";
-		u1NaDistInterp = u1NaDistStatus === "normal" ? "Положение верхнего резца к линии N-A в норме (4±1 мм)" : u1NaDistStatus === "deviation_high" ? "Переднее положение резца к линии N-A" : "Заднее положение резца к линии N-A";
+		if (!hasValidScale) {
+			u1NaDistVal = null;
+			u1NaDistInterp = "Калибруйте масштаб снимка (расстояние 1-NA в мм не определено)";
+			u1NaDistStatus = "unmeasured";
+		} else {
+			const proj = projectPointOntoLine(U1t, N, A);
+			const rawDist = Math.round(distance(U1t, proj) * scaleMmPerPixel * 10) / 10;
+			if (!Number.isFinite(rawDist)) {
+				u1NaDistVal = null;
+				u1NaDistInterp = "Ошибка расчета 1-NA в мм";
+				u1NaDistStatus = "unmeasured";
+			} else {
+				u1NaDistVal = rawDist;
+				u1NaDistStatus = u1NaDistVal > 5 ? "deviation_high" : u1NaDistVal < 3 ? "deviation_low" : "normal";
+				u1NaDistInterp = u1NaDistStatus === "normal" ? "Положение верхнего резца к линии N-A в норме (4±1 мм)" : u1NaDistStatus === "deviation_high" ? "Переднее положение резца к линии N-A" : "Заднее положение резца к линии N-A";
+			}
+		}
 	}
 	measurements.push({
 		id: "1-NA-Dist",
@@ -570,10 +587,23 @@ export function calculateCephalometrics(
 	let l1NbDistInterp = "Установите N, B, L1t";
 	let l1NbDistStatus: CephalometricMeasurement["status"] = "unmeasured";
 	if (N && B && L1t) {
-		const proj = projectPointOntoLine(L1t, N, B);
-		l1NbDistVal = Math.round(distance(L1t, proj) * scaleMmPerPixel * 10) / 10;
-		l1NbDistStatus = l1NbDistVal > 5 ? "deviation_high" : l1NbDistVal < 3 ? "deviation_low" : "normal";
-		l1NbDistInterp = l1NbDistStatus === "normal" ? "Положение нижнего резца к линии N-B в норме (4±1 мм)" : l1NbDistStatus === "deviation_high" ? "Переднее положение нижнего резца к N-B" : "Заднее положение нижнего резца к N-B";
+		if (!hasValidScale) {
+			l1NbDistVal = null;
+			l1NbDistInterp = "Калибруйте масштаб снимка (расстояние 1-NB в мм не определено)";
+			l1NbDistStatus = "unmeasured";
+		} else {
+			const proj = projectPointOntoLine(L1t, N, B);
+			const rawDist = Math.round(distance(L1t, proj) * scaleMmPerPixel * 10) / 10;
+			if (!Number.isFinite(rawDist)) {
+				l1NbDistVal = null;
+				l1NbDistInterp = "Ошибка расчета 1-NB в мм";
+				l1NbDistStatus = "unmeasured";
+			} else {
+				l1NbDistVal = rawDist;
+				l1NbDistStatus = l1NbDistVal > 5 ? "deviation_high" : l1NbDistVal < 3 ? "deviation_low" : "normal";
+				l1NbDistInterp = l1NbDistStatus === "normal" ? "Положение нижнего резца к линии N-B в норме (4±1 мм)" : l1NbDistStatus === "deviation_high" ? "Переднее положение нижнего резца к N-B" : "Заднее положение нижнего резца к N-B";
+			}
+		}
 	}
 	measurements.push({
 		id: "1-NB-Dist",
@@ -634,12 +664,25 @@ export function calculateCephalometrics(
 	let mcnamaraAInterp = "Установите N, A, Po, Or";
 	let mcnamaraAStatus: CephalometricMeasurement["status"] = "unmeasured";
 	if (N && A && Po && Or) {
-		const fhDir = vector(Po, Or);
-		const nPerp = { x: N.x - fhDir.y, y: N.y + fhDir.x };
-		const proj = projectPointOntoLine(A, N, nPerp);
-		mcnamaraAVal = Math.round(distance(A, proj) * scaleMmPerPixel * 10) / 10;
-		mcnamaraAStatus = mcnamaraAVal > 2 ? "deviation_high" : mcnamaraAVal < -2 ? "deviation_low" : "normal";
-		mcnamaraAInterp = mcnamaraAStatus === "normal" ? "Базис ВЧ нейтрален к перпендикуляру N" : mcnamaraAStatus === "deviation_high" ? "Верхнечелюстная протрузия по McNamara" : "Верхнечелюстная ретрузия по McNamara";
+		if (!hasValidScale) {
+			mcnamaraAVal = null;
+			mcnamaraAInterp = "Калибруйте масштаб снимка (McNamara A в мм не определен)";
+			mcnamaraAStatus = "unmeasured";
+		} else {
+			const fhDir = vector(Po, Or);
+			const nPerp = { x: N.x - fhDir.y, y: N.y + fhDir.x };
+			const proj = projectPointOntoLine(A, N, nPerp);
+			const rawDist = Math.round(distance(A, proj) * scaleMmPerPixel * 10) / 10;
+			if (!Number.isFinite(rawDist)) {
+				mcnamaraAVal = null;
+				mcnamaraAInterp = "Ошибка расчета McNamara A";
+				mcnamaraAStatus = "unmeasured";
+			} else {
+				mcnamaraAVal = rawDist;
+				mcnamaraAStatus = mcnamaraAVal > 2 ? "deviation_high" : mcnamaraAVal < -2 ? "deviation_low" : "normal";
+				mcnamaraAInterp = mcnamaraAStatus === "normal" ? "Базис ВЧ нейтрален к перпендикуляру N" : mcnamaraAStatus === "deviation_high" ? "Верхнечелюстная протрузия по McNamara" : "Верхнечелюстная ретрузия по McNamara";
+			}
+		}
 	}
 	measurements.push({
 		id: "McNamara-A-Nperp",
@@ -658,12 +701,25 @@ export function calculateCephalometrics(
 	let mcnamaraPogInterp = "Установите N, Pog, Po, Or";
 	let mcnamaraPogStatus: CephalometricMeasurement["status"] = "unmeasured";
 	if (N && Pog && Po && Or) {
-		const fhDir = vector(Po, Or);
-		const nPerp = { x: N.x - fhDir.y, y: N.y + fhDir.x };
-		const proj = projectPointOntoLine(Pog, N, nPerp);
-		mcnamaraPogVal = Math.round(distance(Pog, proj) * scaleMmPerPixel * 10) / 10;
-		mcnamaraPogStatus = mcnamaraPogVal > 0 ? "deviation_high" : mcnamaraPogVal < -4 ? "deviation_low" : "normal";
-		mcnamaraPogInterp = mcnamaraPogStatus === "normal" ? "Подбородок нейтрален к перпендикуляру N" : mcnamaraPogStatus === "deviation_high" ? "Выстояние подбородка вперед" : "Ретропозиция подбородка по McNamara";
+		if (!hasValidScale) {
+			mcnamaraPogVal = null;
+			mcnamaraPogInterp = "Калибруйте масштаб снимка (McNamara Pog в мм не определен)";
+			mcnamaraPogStatus = "unmeasured";
+		} else {
+			const fhDir = vector(Po, Or);
+			const nPerp = { x: N.x - fhDir.y, y: N.y + fhDir.x };
+			const proj = projectPointOntoLine(Pog, N, nPerp);
+			const rawDist = Math.round(distance(Pog, proj) * scaleMmPerPixel * 10) / 10;
+			if (!Number.isFinite(rawDist)) {
+				mcnamaraPogVal = null;
+				mcnamaraPogInterp = "Ошибка расчета McNamara Pog";
+				mcnamaraPogStatus = "unmeasured";
+			} else {
+				mcnamaraPogVal = rawDist;
+				mcnamaraPogStatus = mcnamaraPogVal > 0 ? "deviation_high" : mcnamaraPogVal < -4 ? "deviation_low" : "normal";
+				mcnamaraPogInterp = mcnamaraPogStatus === "normal" ? "Подбородок нейтрален к перпендикуляру N" : mcnamaraPogStatus === "deviation_high" ? "Выстояние подбородка вперед" : "Ретропозиция подбородка по McNamara";
+			}
+		}
 	}
 	measurements.push({
 		id: "McNamara-Pog-Nperp",
@@ -707,15 +763,28 @@ export function calculateCephalometrics(
 	let rickettsLsInterp = "Установите Prn, Pog' (Pog), Ls";
 	let rickettsLsStatus: CephalometricMeasurement["status"] = "unmeasured";
 	if (Prn && PogPrime && Ls) {
-		const proj = projectPointOntoLine(Ls, Prn, PogPrime);
-		const sign = Ls.x >= proj.x ? 1 : -1;
-		rickettsLsVal = Math.round(sign * distance(Ls, proj) * scaleMmPerPixel * 10) / 10;
-		rickettsLsStatus = rickettsLsVal > -2 ? "deviation_high" : rickettsLsVal < -6 ? "deviation_low" : "normal";
-		rickettsLsInterp = rickettsLsStatus === "normal"
-			? "Положение верхней губы к линии Риккетса в норме (-4±2 мм)"
-			: rickettsLsStatus === "deviation_high"
-				? "Протрузия верхней губы (выстояние за линию E-line)"
-				: "Ретрузия верхней губы (западение за линией E-line)";
+		if (!hasValidScale) {
+			rickettsLsVal = null;
+			rickettsLsInterp = "Калибруйте масштаб снимка (линия E-line в мм не определена)";
+			rickettsLsStatus = "unmeasured";
+		} else {
+			const proj = projectPointOntoLine(Ls, Prn, PogPrime);
+			const sign = Ls.x >= proj.x ? 1 : -1;
+			const rawDist = Math.round(sign * distance(Ls, proj) * scaleMmPerPixel * 10) / 10;
+			if (!Number.isFinite(rawDist)) {
+				rickettsLsVal = null;
+				rickettsLsInterp = "Ошибка расчета Ricketts E-Line Ls";
+				rickettsLsStatus = "unmeasured";
+			} else {
+				rickettsLsVal = rawDist;
+				rickettsLsStatus = rickettsLsVal > -2 ? "deviation_high" : rickettsLsVal < -6 ? "deviation_low" : "normal";
+				rickettsLsInterp = rickettsLsStatus === "normal"
+					? "Положение верхней губы к линии Риккетса в норме (-4±2 мм)"
+					: rickettsLsStatus === "deviation_high"
+						? "Протрузия верхней губы (выстояние за линию E-line)"
+						: "Ретрузия верхней губы (западение за линией E-line)";
+			}
+		}
 	}
 	measurements.push({
 		id: "Ricketts-E-Ls",
@@ -734,15 +803,28 @@ export function calculateCephalometrics(
 	let rickettsLiInterp = "Установите Prn, Pog' (Pog), Li";
 	let rickettsLiStatus: CephalometricMeasurement["status"] = "unmeasured";
 	if (Prn && PogPrime && Li) {
-		const proj = projectPointOntoLine(Li, Prn, PogPrime);
-		const sign = Li.x >= proj.x ? 1 : -1;
-		rickettsLiVal = Math.round(sign * distance(Li, proj) * scaleMmPerPixel * 10) / 10;
-		rickettsLiStatus = rickettsLiVal > 0 ? "deviation_high" : rickettsLiVal < -4 ? "deviation_low" : "normal";
-		rickettsLiInterp = rickettsLiStatus === "normal"
-			? "Положение нижней губы к линии Риккетса в норме (-2±2 мм)"
-			: rickettsLiStatus === "deviation_high"
-				? "Протрузия нижней губы (выстояние за линию E-line)"
-				: "Ретрузия нижней губы (западение за линией E-line)";
+		if (!hasValidScale) {
+			rickettsLiVal = null;
+			rickettsLiInterp = "Калибруйте масштаб снимка (линия E-line в мм не определена)";
+			rickettsLiStatus = "unmeasured";
+		} else {
+			const proj = projectPointOntoLine(Li, Prn, PogPrime);
+			const sign = Li.x >= proj.x ? 1 : -1;
+			const rawDist = Math.round(sign * distance(Li, proj) * scaleMmPerPixel * 10) / 10;
+			if (!Number.isFinite(rawDist)) {
+				rickettsLiVal = null;
+				rickettsLiInterp = "Ошибка расчета Ricketts E-Line Li";
+				rickettsLiStatus = "unmeasured";
+			} else {
+				rickettsLiVal = rawDist;
+				rickettsLiStatus = rickettsLiVal > 0 ? "deviation_high" : rickettsLiVal < -4 ? "deviation_low" : "normal";
+				rickettsLiInterp = rickettsLiStatus === "normal"
+					? "Положение нижней губы к линии Риккетса в норме (-2±2 мм)"
+					: rickettsLiStatus === "deviation_high"
+						? "Протрузия нижней губы (выстояние за линию E-line)"
+						: "Ретрузия нижней губы (западение за линией E-line)";
+			}
+		}
 	}
 	measurements.push({
 		id: "Ricketts-E-Li",

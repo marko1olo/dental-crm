@@ -10,12 +10,18 @@ import {
 	fetchPatientCephAnalysisStudyApi,
 	saveCephAnalysisStudyApi,
 } from "../../services/orthodonticsApi";
-import type {
-	CephalometricAnalysisResult,
-	CephalometricDiagnosis,
-	CephalometricMeasurement,
-	LandmarkMap,
+import {
+	CEPHALOMETRIC_LANDMARKS,
+	type CephalometricAnalysisResult,
+	type CephalometricDiagnosis,
+	type CephalometricMeasurement,
+	type LandmarkKey,
+	type LandmarkMap,
 } from "./cephalometric";
+
+const LANDMARK_KEY_BY_NAME: ReadonlyMap<string, LandmarkKey> = new Map(
+	CEPHALOMETRIC_LANDMARKS.map((item) => [item.key, item.key]),
+);
 
 export interface CephalometricSavedStudy {
 	id: string;
@@ -38,6 +44,8 @@ function parseCephalometricLandmarkMap(raw: unknown): CephalometricSavedStudy["l
 	if (!isPlainRecord(raw)) return undefined;
 	const result: NonNullable<CephalometricSavedStudy["landmarks"]> = {};
 	for (const [key, value] of Object.entries(raw)) {
+		const landmarkKey = LANDMARK_KEY_BY_NAME.get(key);
+		if (!landmarkKey) continue;
 		if (
 			isPlainRecord(value) &&
 			typeof value.x === "number" &&
@@ -45,7 +53,7 @@ function parseCephalometricLandmarkMap(raw: unknown): CephalometricSavedStudy["l
 			typeof value.y === "number" &&
 			Number.isFinite(value.y)
 		) {
-			result[key] = { x: value.x, y: value.y };
+			result[landmarkKey] = { x: value.x, y: value.y };
 		}
 	}
 	return Object.keys(result).length > 0 ? result : undefined;

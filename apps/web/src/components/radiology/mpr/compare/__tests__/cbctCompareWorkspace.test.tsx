@@ -36,6 +36,13 @@ import {
 	sanitizeCsvCell,
 	toWheelerToothMovementTooltip,
 } from "../index";
+import {
+	COMPARE_REGION_OPTIONS,
+	formatRegistrationMethodRu,
+	formatRegistrationRegionRu,
+} from "../cbctCompareWorkspaceHelpers";
+import { CbctCompareToolbar } from "../CbctCompareToolbar";
+import { buildCompareRegistrationRequest } from "../useCbctCompareRegistration";
 
 function makeSyntheticArchVolume(
 	id: string,
@@ -668,5 +675,165 @@ describe("08AA-W3: CBCT Compare Studio & Wheeler Bridge", () => {
 			}),
 		);
 		assert.ok(statusHtml.includes("Сравнение КТ"));
+	});
+
+	it("6. Region selector, honest Russian registration method labels, checks banner (0px when empty), and jaw fallback note", async () => {
+		const beforeVol = makeSyntheticArchVolume("reg-before", { x: 0, y: 0, z: 0 }, 0, "Тестов Павел");
+		const afterVol = makeSyntheticArchVolume("reg-after", { x: 1.5, y: -1.0, z: 0.5 }, 2.0, "Тестов Павел");
+
+		// Region selector renders exact Russian labels without ellipsis
+		assert.deepEqual(
+			COMPARE_REGION_OPTIONS.map((o) => o.label),
+			["Череп", "В. челюсть", "Н. челюсть"],
+		);
+		const upperHtml = renderToStaticMarkup(
+			React.createElement(CbctCompareWorkspace, {
+				beforeVolume: beforeVol,
+				initialAfterVolume: afterVol,
+				initialRegistrationRegion: "upper",
+				beforeMeta: { patientName: "Anonymous", birthDate: "1990-01-01", studyDate: "2026-01-01", seriesUid: "uid-1" },
+				afterMeta: { patientName: "Без имени", birthDate: "1990-01-01", studyDate: "2026-06-01", seriesUid: "uid-2" },
+			}),
+		);
+		assert.ok(upperHtml.includes('data-testid="cbct-compare-region-skull"'));
+		assert.ok(upperHtml.includes('data-testid="cbct-compare-region-upper"'));
+		assert.ok(upperHtml.includes('data-testid="cbct-compare-region-lower"'));
+		assert.ok(upperHtml.includes(">Череп<"));
+		assert.ok(upperHtml.includes(">В. челюсть<"));
+		assert.ok(upperHtml.includes(">Н. челюсть<"));
+		assert.ok(upperHtml.includes('data-testid="cbct-compare-region-upper" data-active="true"'));
+		assert.equal(upperHtml.includes("..."), false);
+
+		// Honest fallback note shown for upper/lower without landmarks, hidden for skull or with landmarks
+		assert.ok(upperHtml.includes('data-testid="cbct-compare-region-fallback-note"'));
+		const skullHtml = renderToStaticMarkup(
+			React.createElement(CbctCompareWorkspace, {
+				beforeVolume: beforeVol,
+				initialAfterVolume: afterVol,
+				initialRegistrationRegion: "skull",
+				beforeMeta: { patientName: "Anonymous", birthDate: "1990-01-01", studyDate: "2026-01-01", seriesUid: "uid-1" },
+				afterMeta: { patientName: "Без имени", birthDate: "1990-01-01", studyDate: "2026-06-01", seriesUid: "uid-2" },
+			}),
+		);
+		assert.equal(skullHtml.includes('data-testid="cbct-compare-region-fallback-note"'), false);
+		// 0px noise when checks list is empty!
+		assert.equal(skullHtml.includes('data-testid="cbct-compare-warnings-banner"'), false);
+
+		const upperWithLmHtml = renderToStaticMarkup(
+			React.createElement(CbctCompareWorkspace, {
+				beforeVolume: beforeVol,
+				initialAfterVolume: afterVol,
+				initialRegistrationRegion: "upper",
+				beforeRegionLandmarks: { ANS: { x: 0, y: 10, z: 0 } },
+			}),
+		);
+		assert.equal(upperWithLmHtml.includes('data-testid="cbct-compare-region-fallback-note"'), false);
+
+		// Compatibility warnings banner renders anonymized checks (under 18, date inversion, spacing ratio > 1.6, duplicate series)
+		const highSpacingVol: CbctVoxelVolume = {
+			...afterVol,
+			spacingMm: { x: 2.0, y: 1.0, z: 1.0 },
+		};
+		const warnHtml = renderToStaticMarkup(
+			React.createElement(CbctCompareWorkspace, {
+				beforeVolume: beforeVol,
+				initialAfterVolume: highSpacingVol,
+				initialAnonymize: true,
+				beforeMeta: { patientName: "Иванов Сергей", birthDate: "2012-05-01", studyDate: "2026-08-01", seriesUid: "same-uid" },
+				afterMeta: { patientName: "Петров Олег", birthDate: "2012-05-01", studyDate: "2026-02-01", seriesUid: "same-uid" },
+			}),
+		);
+		assert.ok(warnHtml.includes('data-testid="cbct-compare-warnings-banner"'));
+		assert.ok(warnHtml.includes('data-warning-code="patient_under_18_growth"'));
+		assert.ok(warnHtml.includes('data-warning-code="study_date_inverted"'));
+		assert.ok(warnHtml.includes('data-warning-code="spacing_ratio_high"'));
+		assert.ok(warnHtml.includes('data-warning-code="duplicate_series"'));
+		assert.ok(warnHtml.includes('data-warning-code="patient_name_mismatch"'));
+		assert.equal(warnHtml.includes("Иванов"), false);
+		assert.equal(warnHtml.includes("Петров"), false);
+
+		// Honest Russian registration method labels — zero dev jargon
+		for (const method of [
+			"point_to_plane_huber_ncc",
+			"point_to_plane_icp",
+			"horn_icp_huber_ncc",
+			"horn_icp",
+		] as const) {
+			const label = formatRegistrationMethodRu(method);
+			assert.ok(label && label.length > 5);
+			assert.equal(/point_to_plane|huber|ncc|horn|icp/i.test(label), false, `Dev jargon leaked in ${label}`);
+		}
+		assert.equal(formatRegistrationMethodRu(undefined), null);
+		assert.equal(formatRegistrationRegionRu("skull"), "Череп");
+		assert.equal(formatRegistrationRegionRu("upper"), "В. челюсть");
+		assert.equal(formatRegistrationRegionRu("lower"), "Н. челюсть");
+
+		// Toolbar wraps safely on 390x844 mobile without x-overflow or hiding CTA
+		assert.ok(upperHtml.includes("flex-wrap"));
+		assert.ok(upperHtml.includes("max-w-full"));
+		assert.ok(upperHtml.includes("max-md:w-full"));
+		assert.ok(upperHtml.includes('data-testid="cbct-compare-align-btn"'));
+
+		// M5 check: CbctCompareToolbar scrubs PII leaked inside warning message text when anonymize=true
+		const scrubbedToolbarHtml = renderToStaticMarkup(
+			React.createElement(CbctCompareToolbar, {
+				viewMode: "overlay",
+				onChangeViewMode: () => {},
+				registrationRegion: "lower",
+				onChangeRegistrationRegion: () => {},
+				hasAfterVolume: true,
+				flickerPhase: "before",
+				flickerPlaying: false,
+				onToggleFlickerPlaying: () => {},
+				onStepFlickerPhase: () => {},
+				regState: "idle",
+				progress: null,
+				compatibilityWarnings: [
+					{
+						code: "patient_name_mismatch",
+						severity: "warn",
+						messageRu: "ФИО различается: Иванов Сергей и Петров Олег",
+					},
+				],
+				overlapWarning: "Недостаточно перекрытия для карты PAT-9988",
+				anonymize: true,
+				piiContext: {
+					patientName: "Иванов Сергей",
+					patientId: "PAT-9988",
+				},
+				onOpenPicker: () => {},
+				onRunRegistration: () => {},
+				onStopRegistration: () => {},
+			}),
+		);
+		assert.equal(scrubbedToolbarHtml.includes("Иванов"), false);
+		assert.equal(scrubbedToolbarHtml.includes("Сергей"), false);
+		assert.equal(scrubbedToolbarHtml.includes("PAT-9988"), false);
+		assert.ok(scrubbedToolbarHtml.includes("[скрыто]"));
+
+		// M3 check: buildCompareRegistrationRequest forwards explicit registrationRegion directly into pipeline request
+		const ctrl = new AbortController();
+		const builtReq = buildCompareRegistrationRequest({
+			beforeVolume: beforeVol,
+			afterVolume: afterVol,
+			effectiveBeforeMeta: null,
+			effectiveAfterMeta: null,
+			registrationRegion: "lower",
+			skipVolumetricRefine: true,
+			signal: ctrl.signal,
+			onProgress: () => {},
+		});
+		assert.equal(builtReq.registrationRegion, "lower");
+		assert.equal(builtReq.beforeVolume, beforeVol);
+		assert.equal(builtReq.afterVolume, afterVol);
+		assert.equal(builtReq.skipVolumetricRefine, true);
+
+		// Pipeline honors explicit registrationRegion
+		const pipelineOut = await runCompareRegistrationPipeline({
+			...builtReq,
+			yieldBetweenSteps: false,
+		});
+		assert.equal(pipelineOut.registrationRegion, "lower");
+		assert.ok(formatRegistrationMethodRu(pipelineOut.registrationMethod) !== null);
 	});
 });

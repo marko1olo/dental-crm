@@ -109,6 +109,51 @@ describe("Домен 45: Ред Тим инварианты ортодонтии
 		assert.equal(wits?.value, 1.0);
 	});
 
+	it("DEF-ORTHO-SEV1-01b: при scaleMmPerPixel <= 0 или NaN/Infinity Wits и все мм-метрики возвращают null (не 0)", () => {
+		for (const badScale of [0, -0.1, Number.NaN, Number.POSITIVE_INFINITY]) {
+			const result = calculateCephalometrics(DEFAULT_CEPH_LANDMARKS_PRESET, badScale);
+			const wits = result.measurements.find((m) => m.id === "Wits");
+			assert.equal(wits?.value, null, `Expected Wits=null for scale=${String(badScale)}`);
+			assert.equal(wits?.status, "unmeasured");
+			for (const m of result.measurements) {
+				if (m.unit === "mm") {
+					assert.equal(m.value, null, `Expected ${m.id}=null for scale=${String(badScale)}`);
+					assert.equal(m.status, "unmeasured");
+				}
+			}
+			assert.equal(result.diagnosis.witsRelationshipRu, "Wits не рассчитан");
+			assert.equal(result.diagnosis.mcnamaraRelationshipRu, "Параметры McNamara не рассчитаны");
+			assert.equal(result.diagnosis.rickettsELineRu, "Эстетическая линия Риккетса не оценена");
+		}
+	});
+
+	it("DEF-ORTHO-TS7053: loadLatestCephalometricStudy отфильтровывает неизвестные и prototype-ключи ориентиров", () => {
+		const patientId = "patient-landmark-filter-1";
+		window.localStorage.setItem(
+			getCephStorageKey(patientId),
+			JSON.stringify({
+				id: "ceph-filter-1",
+				patientId,
+				landmarks: {
+					S: { x: 10, y: 20 },
+					Mo: { x: 30, y: 40 },
+					Pog_prime: { x: 50, y: 60 },
+					UNKNOWN_KEY: { x: 1, y: 2 },
+					toString: { x: 3, y: 4 },
+					constructor: { x: 5, y: 6 },
+					badCoords: { x: "10", y: 20 },
+				},
+			}),
+		);
+		const loaded = loadLatestCephalometricStudy(patientId);
+		assert.notEqual(loaded, null);
+		assert.deepEqual(loaded?.landmarks, {
+			S: { x: 10, y: 20 },
+			Mo: { x: 30, y: 40 },
+			Pog_prime: { x: 50, y: 60 },
+		});
+	});
+
 	// DEF-ORTHO-SEV1-02: Downs Cant of Occlusal Plane
 	it("DEF-ORTHO-SEV1-02: Downs Cant of Occlusal Plane вычисляется между Po-Or и окклюзионной плоскостью", () => {
 		const landmarks: LandmarkMap = {
