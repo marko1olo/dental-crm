@@ -180,6 +180,7 @@ export function resolveExecutivePnlWithOverrides(
 	overrides: Record<string, Record<string, string | boolean>> | null | undefined,
 ): boolean {
 	const normalizedRole = role.toLowerCase().trim();
+	if (!normalizedRole || normalizedRole === "unknown") return false;
 	if (normalizedRole === "owner" || normalizedRole === "director") return true;
 	const aliasTarget =
 		normalizedRole === "marketing" || normalizedRole === "smm"

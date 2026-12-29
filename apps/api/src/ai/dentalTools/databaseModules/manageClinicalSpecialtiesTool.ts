@@ -43,7 +43,7 @@ import {
 	buildConflictOutcome,
 	buildNotFoundOutcome,
 	buildValidationOutcome,
-	checkToolPermission,
+	checkToolPermissionWithOverrides,
 	checkTwoPhaseConfirmation,
 	formatMoney,
 	readActionName,
@@ -179,7 +179,7 @@ export async function handleManageClinicalSpecialties(
 ): Promise<unknown> {
 	const orgId = context.organizationId;
 	const isRead = READ_ACTIONS.has(args.action);
-	const permDenied = checkToolPermission(
+	const permDenied = await checkToolPermissionWithOverrides(
 		context,
 		isRead ? "clinical.read" : "clinical.write",
 	);

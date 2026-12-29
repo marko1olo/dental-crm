@@ -2,6 +2,7 @@ import { kopecksToRubles } from "@dental/shared";
 import { and, asc, eq, or, sql } from "drizzle-orm";
 import type { FastifyInstance } from "fastify";
 import { defineStreamRoute } from "../../core/routeFactories.js";
+import { CASHBOX_WRITE_PERMISSION } from "../../security/cashboxAccessGuard.js";
 import {
 	generatedDocuments,
 	payments,
@@ -41,7 +42,7 @@ export async function registerSberbankCancelReconcileRoute(app: FastifyInstance)
 	defineStreamRoute(app, {
 		method: "POST",
 		path: "/api/sberbank/cancel-or-reconcile",
-		permission: "finance.write",
+		permission: CASHBOX_WRITE_PERMISSION,
 		authOptions: { requireStaffToken: true },
 		schema: sberbankCancelReconcileFastifySchema.schema,
 		handler: async ({ organizationId, runReadTx, runWriteTx, request, reply }) => {

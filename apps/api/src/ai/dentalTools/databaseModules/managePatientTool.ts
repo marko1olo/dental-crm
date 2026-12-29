@@ -29,7 +29,7 @@ import {
 	buildNotFoundOutcome,
 	buildSoloHiddenOutcome,
 	buildValidationOutcome,
-	checkToolPermission,
+	checkToolPermissionWithOverrides,
 	checkTwoPhaseConfirmation,
 	formatMoney,
 	isSoloDoctorMode,
@@ -178,7 +178,7 @@ export async function handleManagePatient(
 ): Promise<unknown> {
 	const orgId = context.organizationId;
 	const isRead = READ_ACTIONS.has(args.action);
-	const permDenied = checkToolPermission(
+	const permDenied = await checkToolPermissionWithOverrides(
 		context,
 		isRead ? "patients.read" : "patients.write",
 	);

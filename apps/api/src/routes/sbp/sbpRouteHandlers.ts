@@ -2,6 +2,10 @@ import type { FastifyInstance, FastifyRequest } from "fastify";
 import { definePublicRoute, defineStreamRoute, defineWebhookRoute } from "../../core/routeFactories.js";
 import { attachApiContainerToFastify } from "../../di/createApiContainer.js";
 import type { DenteApiContainer } from "../../di/types.js";
+import {
+	CASHBOX_READ_PERMISSION,
+	CASHBOX_WRITE_PERMISSION,
+} from "../../security/cashboxAccessGuard.js";
 import { handleGenerateQr, handleVerifyPayload } from "./handlers/sbpQrRouteHandlers.js";
 import { handleRefundSbpQr } from "./handlers/sbpRefundRouteHandler.js";
 import { handleGetSbpStatus } from "./handlers/sbpStatusRouteHandler.js";
@@ -26,7 +30,7 @@ function isSbpStatusRequest(
 }
 
 const sbpAuthOptions = {
-	allowClinicTokenWithoutStaff: true,
+	requireStaffToken: true,
 } as const;
 
 export interface RegisterSbpRoutesOptions {
@@ -61,7 +65,7 @@ export function registerSbpRoutes(
 	defineStreamRoute(app, {
 		method: "POST",
 		path: "/api/sbp/generate-qr",
-		permission: "finance.write",
+		permission: CASHBOX_WRITE_PERMISSION,
 		authOptions: sbpAuthOptions,
 		schema: sbpQrSchema,
 		handler: async ({ request, reply }) => handleGenerateQr(request, reply),
@@ -84,7 +88,7 @@ export function registerSbpRoutes(
 	defineStreamRoute(app, {
 		method: "GET",
 		path: "/api/sbp/status/:id",
-		permission: "finance.read",
+		permission: CASHBOX_READ_PERMISSION,
 		authOptions: sbpAuthOptions,
 		handler: async ({ request, reply }) => {
 			if (!isSbpStatusRequest(request)) {
@@ -100,7 +104,7 @@ export function registerSbpRoutes(
 	defineStreamRoute(app, {
 		method: "POST",
 		path: "/api/sbp/qr/:id/refund",
-		permission: "finance.write",
+		permission: CASHBOX_WRITE_PERMISSION,
 		authOptions: sbpAuthOptions,
 		schema: sbpQrSchema,
 		handler: async ({ request, reply }) => {

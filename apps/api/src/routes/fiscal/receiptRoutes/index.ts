@@ -24,6 +24,10 @@ import {
 } from "../../../core/routeFactories.js";
 import { attachApiContainerToFastify, getApiContainerForFastify } from "../../../di/createApiContainer.js";
 import type { DenteApiContainer, KktTransportPort } from "../../../di/types.js";
+import {
+	CASHBOX_READ_PERMISSION,
+	CASHBOX_WRITE_PERMISSION,
+} from "../../../security/cashboxAccessGuard.js";
 import { validateCrptMarkingCodes } from "../../../services/kkt/crptMarkingService.js";
 import { handleFiscalValidate } from "./receiptDraftHandlers.js";
 import { handleFiscalReceipt } from "./receiptFiscalizeHandlers.js";
@@ -97,14 +101,14 @@ export async function registerFiscalReceiptRoutes(
 	defineStreamRoute(app, {
 		method: "GET",
 		path: "/api/fiscal/sbp-status",
-		permission: "finance.read",
+		permission: CASHBOX_READ_PERMISSION,
 		authOptions: fiscalAuthOptions,
 		handler: async ({ request, reply }) => handleSbpStatus(request, reply),
 	});
 	defineStreamRoute(app, {
 		method: "POST",
 		path: "/api/fiscal/sbp-status",
-		permission: "finance.write",
+		permission: CASHBOX_WRITE_PERMISSION,
 		authOptions: fiscalAuthOptions,
 		schema: fiscalTelemetrySchema,
 		handler: async ({ request, reply }) => handleSbpStatus(request, reply),
@@ -114,7 +118,7 @@ export async function registerFiscalReceiptRoutes(
 	defineTenantQuery(app, {
 		method: "POST",
 		path: "/api/fiscal/validate",
-		permission: "finance.read",
+		permission: CASHBOX_READ_PERMISSION,
 		authOptions: fiscalAuthOptions,
 		schema: fiscalTelemetrySchema,
 		handler: async ({ request, reply }) => handleFiscalValidate(request, reply),
@@ -124,14 +128,14 @@ export async function registerFiscalReceiptRoutes(
 	defineStreamRoute(app, {
 		method: "GET",
 		path: "/api/fiscal/devices/status",
-		permission: "finance.read",
+		permission: CASHBOX_READ_PERMISSION,
 		authOptions: fiscalAuthOptions,
 		handler: async ({ request, reply }) => handleKktDeviceStatus(request, reply, queueDeps),
 	});
 	defineStreamRoute(app, {
 		method: "POST",
 		path: "/api/fiscal/devices/test-connection",
-		permission: "finance.write",
+		permission: CASHBOX_WRITE_PERMISSION,
 		authOptions: fiscalAuthOptions,
 		schema: fiscalTelemetrySchema,
 		handler: async ({ request, reply }) => handleKktTestConnection(request, reply, queueDeps),
@@ -141,7 +145,7 @@ export async function registerFiscalReceiptRoutes(
 	defineStreamRoute(app, {
 		method: "POST",
 		path: "/api/fiscal/receipts",
-		permission: "finance.write",
+		permission: CASHBOX_WRITE_PERMISSION,
 		authOptions: fiscalAuthOptions,
 		schema: fiscalMutationSchema,
 		handler: async ({ request, reply }) => handleFiscalReceipt(request, reply),
@@ -151,7 +155,7 @@ export async function registerFiscalReceiptRoutes(
 	defineStreamRoute(app, {
 		method: "POST",
 		path: "/api/fiscal/refund",
-		permission: "finance.write",
+		permission: CASHBOX_WRITE_PERMISSION,
 		authOptions: fiscalAuthOptions,
 		schema: fiscalMutationSchema,
 		handler: async ({ request, reply }) => handleFiscalRefund(request, reply),
@@ -161,7 +165,7 @@ export async function registerFiscalReceiptRoutes(
 	defineStreamRoute(app, {
 		method: "POST",
 		path: "/api/fiscal/correction",
-		permission: "finance.write",
+		permission: CASHBOX_WRITE_PERMISSION,
 		authOptions: fiscalAuthOptions,
 		schema: fiscalMutationSchema,
 		handler: async ({ request, reply }) => handleFiscalCorrection(request, reply),
@@ -169,7 +173,7 @@ export async function registerFiscalReceiptRoutes(
 	defineStreamRoute(app, {
 		method: "POST",
 		path: "/api/fiscal/correction/self-calculation",
-		permission: "finance.write",
+		permission: CASHBOX_WRITE_PERMISSION,
 		authOptions: fiscalAuthOptions,
 		schema: fiscalMutationSchema,
 		handler: async ({ request, reply }) => handleFiscalSelfCorrection(request, reply),
@@ -177,7 +181,7 @@ export async function registerFiscalReceiptRoutes(
 	defineStreamRoute(app, {
 		method: "POST",
 		path: "/api/fiscal/correction/prescription",
-		permission: "finance.write",
+		permission: CASHBOX_WRITE_PERMISSION,
 		authOptions: fiscalAuthOptions,
 		schema: fiscalMutationSchema,
 		handler: async ({ request, reply }) => handleFiscalPrescriptionCorrection(request, reply),
@@ -187,7 +191,7 @@ export async function registerFiscalReceiptRoutes(
 	defineTenantQuery(app, {
 		method: "GET",
 		path: "/api/fiscal/queue",
-		permission: "finance.read",
+		permission: CASHBOX_READ_PERMISSION,
 		authOptions: fiscalAuthOptions,
 		handler: async ({ organizationId, tx, request, reply }) =>
 			handleFiscalQueueList(request, reply, { organizationId, tx }),
@@ -195,7 +199,7 @@ export async function registerFiscalReceiptRoutes(
 	defineStreamRoute(app, {
 		method: "POST",
 		path: "/api/fiscal/queue/:id/retry",
-		permission: "finance.write",
+		permission: CASHBOX_WRITE_PERMISSION,
 		authOptions: fiscalAuthOptions,
 		schema: fiscalMutationSchema,
 		handler: async ({ request, reply }) => handleFiscalQueueRetry(request, reply),
@@ -203,7 +207,7 @@ export async function registerFiscalReceiptRoutes(
 	defineStreamRoute(app, {
 		method: "POST",
 		path: "/api/fiscal/queue/retry-all",
-		permission: "finance.write",
+		permission: CASHBOX_WRITE_PERMISSION,
 		authOptions: fiscalAuthOptions,
 		schema: fiscalMutationSchema,
 		handler: async ({ request, reply }) => handleFiscalQueueRetryAll(request, reply),
@@ -211,7 +215,7 @@ export async function registerFiscalReceiptRoutes(
 	defineTenantMutation(app, {
 		method: "POST",
 		path: "/api/fiscal/queue/auto-retry/start",
-		permission: "finance.write",
+		permission: CASHBOX_WRITE_PERMISSION,
 		authOptions: fiscalAuthOptions,
 		idempotency: "optional_header",
 		schema: fiscalTelemetrySchema,
@@ -220,7 +224,7 @@ export async function registerFiscalReceiptRoutes(
 	defineTenantMutation(app, {
 		method: "POST",
 		path: "/api/fiscal/queue/auto-retry/stop",
-		permission: "finance.write",
+		permission: CASHBOX_WRITE_PERMISSION,
 		authOptions: fiscalAuthOptions,
 		idempotency: "optional_header",
 		schema: fiscalTelemetrySchema,
@@ -234,7 +238,7 @@ export async function registerFiscalReceiptRoutes(
 	defineStreamRoute(app, {
 		method: "POST",
 		path: "/api/fiscal/marking/validate",
-		permission: "finance.write",
+		permission: CASHBOX_WRITE_PERMISSION,
 		authOptions: fiscalAuthOptions,
 		schema: fiscalMutationSchema,
 		handler: async ({ organizationId, request, reply }) => {

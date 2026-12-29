@@ -1,6 +1,7 @@
 import { and, eq } from "drizzle-orm";
 import type { FastifyInstance } from "fastify";
 import { defineStreamRoute } from "../../core/routeFactories.js";
+import { CASHBOX_WRITE_PERMISSION } from "../../security/cashboxAccessGuard.js";
 import { getApiContainerForFastify } from "../../di/createApiContainer.js";
 import type { DenteApiContainer } from "../../di/types.js";
 import {
@@ -48,7 +49,7 @@ export async function registerSberbankPayRoute(
 	defineStreamRoute(app, {
 		method: "POST",
 		path: "/api/sberbank/pay",
-		permission: "finance.write",
+		permission: CASHBOX_WRITE_PERMISSION,
 		authOptions: { requireStaffToken: true },
 		schema: sberbankPayFastifySchema.schema,
 		handler: async ({ organizationId, runReadTx, runWriteTx, request, reply }) => {

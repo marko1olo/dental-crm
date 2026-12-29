@@ -17,6 +17,10 @@ import {
 	upsertClinicTaxProfileSchema,
 } from "@dental/shared";
 import {
+	CASHBOX_READ_PERMISSION,
+	CASHBOX_WRITE_PERMISSION,
+} from "../../security/cashboxAccessGuard.js";
+import {
 	defineStreamRoute,
 	defineTenantMutation,
 	defineTenantQuery,
@@ -372,7 +376,7 @@ export function registerV3F1F2FiscalAndFleetRoutes(app: FastifyInstance): void {
 	defineTenantQuery(app, {
 		method: "GET",
 		path: "/api/fiscal/tax-profiles",
-		permission: "finance.read",
+		permission: CASHBOX_READ_PERMISSION,
 		handler: async ({ tx, organizationId }) => {
 			const profiles = await tx
 				.select()
@@ -417,7 +421,7 @@ export function registerV3F1F2FiscalAndFleetRoutes(app: FastifyInstance): void {
 	defineTenantQuery(app, {
 		method: "POST",
 		path: "/api/cashbox/mixed-receipt/preview",
-		permission: "finance.read",
+		permission: CASHBOX_READ_PERMISSION,
 		bodySchema: mixedReceiptPreviewRequestSchema,
 		handler: async ({ tx, organizationId, body, reply }) => {
 			try {
@@ -439,7 +443,7 @@ export function registerV3F1F2FiscalAndFleetRoutes(app: FastifyInstance): void {
 	defineTenantQuery(app, {
 		method: "POST",
 		path: "/api/cashbox/refunds/preview-by-items",
-		permission: "finance.read",
+		permission: CASHBOX_READ_PERMISSION,
 		bodySchema: refundByItemsPreviewRequestSchema,
 		handler: async ({ tx, organizationId, body, reply }) => {
 			try {
@@ -461,7 +465,7 @@ export function registerV3F1F2FiscalAndFleetRoutes(app: FastifyInstance): void {
 	defineTenantQuery(app, {
 		method: "GET",
 		path: "/api/fiscal/sagas",
-		permission: "finance.read",
+		permission: CASHBOX_READ_PERMISSION,
 		handler: async ({ tx, organizationId }) => {
 			const sagas = await tx
 				.select()
@@ -476,7 +480,7 @@ export function registerV3F1F2FiscalAndFleetRoutes(app: FastifyInstance): void {
 	defineStreamRoute(app, {
 		method: "POST",
 		path: "/api/fiscal/sagas/:sagaId/probe-fn",
-		permission: "finance.write",
+		permission: CASHBOX_WRITE_PERMISSION,
 		paramsSchema: sagaIdParamsSchema,
 		bodySchema: probeFnRequestSchema.default({}),
 		handler: async ({ organizationId, params, body, runReadTx, runWriteTx, reply }) => {
@@ -506,7 +510,7 @@ export function registerV3F1F2FiscalAndFleetRoutes(app: FastifyInstance): void {
 	defineStreamRoute(app, {
 		method: "POST",
 		path: "/api/fiscal/sagas/:sagaId/issue-correction",
-		permission: "finance.write",
+		permission: CASHBOX_WRITE_PERMISSION,
 		paramsSchema: sagaIdParamsSchema,
 		bodySchema: issueCorrectionReceiptRequestSchema.default({
 			correctionBasis: "self_detected",
@@ -543,7 +547,7 @@ export function registerV3F1F2FiscalAndFleetRoutes(app: FastifyInstance): void {
 	defineTenantQuery(app, {
 		method: "GET",
 		path: "/api/sync/branch-lease/active",
-		permission: "finance.read",
+		permission: CASHBOX_READ_PERMISSION,
 		querySchema: leaseQuerySchema,
 		handler: async ({ tx, organizationId, query }) => {
 			const filters = [
@@ -576,7 +580,7 @@ export function registerV3F1F2FiscalAndFleetRoutes(app: FastifyInstance): void {
 	defineTenantMutation(app, {
 		method: "POST",
 		path: "/api/sync/branch-lease/refresh",
-		permission: "finance.write",
+		permission: CASHBOX_WRITE_PERMISSION,
 		bodySchema: branchOfflineLeaseRefreshRequestSchema,
 		onHandlerError: async (err, reply) => {
 			if (err instanceof HybridBranchLeaseError) {
@@ -598,7 +602,7 @@ export function registerV3F1F2FiscalAndFleetRoutes(app: FastifyInstance): void {
 	defineTenantMutation(app, {
 		method: "POST",
 		path: "/api/sync/branch-lease/settle",
-		permission: "finance.write",
+		permission: CASHBOX_WRITE_PERMISSION,
 		bodySchema: branchOfflineLeaseSettleRequestSchema,
 		onHandlerError: async (err, reply) => {
 			if (err instanceof HybridBranchLeaseError) {
@@ -620,7 +624,7 @@ export function registerV3F1F2FiscalAndFleetRoutes(app: FastifyInstance): void {
 	defineTenantMutation(app, {
 		method: "POST",
 		path: "/api/sync/branch-lease/revoke",
-		permission: "finance.write",
+		permission: CASHBOX_WRITE_PERMISSION,
 		bodySchema: branchOfflineLeaseRevokeRequestSchema,
 		onHandlerError: async (err, reply) => {
 			if (err instanceof HybridBranchLeaseError) {

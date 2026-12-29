@@ -45,7 +45,7 @@ import {
 	buildNotFoundOutcome,
 	buildValidationOutcome,
 	checkCashboxStaffAllowed,
-	checkToolPermission,
+	checkToolPermissionWithOverrides,
 	checkTwoPhaseConfirmation,
 	createMutationIdempotencyKey,
 	formatMoney,
@@ -187,7 +187,7 @@ export async function handleManageBillingCashbox(
 	const staffDenied = checkCashboxStaffAllowed(context, args.action);
 	if (staffDenied) return staffDenied;
 
-	const permDenied = checkToolPermission(
+	const permDenied = await checkToolPermissionWithOverrides(
 		context,
 		isRead ? "finance.read" : "finance.write",
 		{ allowSoloDoctorOverride: true },

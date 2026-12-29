@@ -51,8 +51,8 @@ import {
 	buildNotFoundOutcome,
 	buildSoloHiddenOutcome,
 	checkCashboxStaffAllowed,
-	checkExecutivePnlPermission,
-	checkToolPermission,
+	checkExecutivePnlPermissionWithOverrides,
+	checkToolPermissionWithOverrides,
 	checkTwoPhaseConfirmation,
 	createMutationIdempotencyKey,
 	effectiveUserRole,
@@ -60,7 +60,10 @@ import {
 	isSoloDoctorMode,
 	readActionName,
 } from "./domainToolGuards.js";
-import { roleHasPermission } from "../../../security/permissions.js";
+import {
+	fetchRoleMatrixOverrides,
+	roleHasPermissionWithOverrides,
+} from "../../../security/permissions.js";
 
 const HARD_LOCK_ACTIONS = new Set([
 	"send_staff_chat_message",
@@ -194,7 +197,7 @@ export async function handleManageStaffAnalytics(
 
 	switch (args.action) {
 		case "list_staff_and_chairs": {
-			const permDenied = checkToolPermission(context, "schedule.read");
+			const permDenied = await checkToolPermissionWithOverrides(context, "schedule.read");
 			if (permDenied) return permDenied;
 			return withTenantReadCtx(orgId, async (tx) => {
 				const staffRows = await tx
@@ -232,7 +235,7 @@ export async function handleManageStaffAnalytics(
 		}
 
 		case "list_shift_rosters": {
-			const permDenied = checkToolPermission(context, "schedule.read");
+			const permDenied = await checkToolPermissionWithOverrides(context, "schedule.read");
 			if (permDenied) return permDenied;
 			return withTenantReadCtx(orgId, async (tx) => {
 				const conds = [eq(doctorShiftRosters.organizationId, orgId)];
@@ -254,7 +257,7 @@ export async function handleManageStaffAnalytics(
 		}
 
 		case "list_staff_chat": {
-			const permDenied = checkToolPermission(context, "schedule.read");
+			const permDenied = await checkToolPermissionWithOverrides(context, "schedule.read");
 			if (permDenied) return permDenied;
 			return withTenantReadCtx(orgId, async (tx) => {
 				const channels = await tx
@@ -290,7 +293,7 @@ export async function handleManageStaffAnalytics(
 		}
 
 		case "send_staff_chat_message": {
-			const permDenied = checkToolPermission(context, "schedule.read");
+			const permDenied = await checkToolPermissionWithOverrides(context, "schedule.read");
 			if (permDenied) return permDenied;
 			const guard = checkTwoPhaseConfirmation(
 				args.confirmed,
@@ -354,7 +357,7 @@ export async function handleManageStaffAnalytics(
 		}
 
 		case "get_executive_kpi_pnl": {
-			const denied = checkExecutivePnlPermission(context);
+			const denied = await checkExecutivePnlPermissionWithOverrides(context);
 			if (denied) return denied;
 			return withTenantReadCtx(orgId, async (tx) => {
 				const tz = await resolveClinicTimeZone(tx, orgId);
@@ -380,7 +383,7 @@ export async function handleManageStaffAnalytics(
 		}
 
 		case "get_chair_utilization": {
-			const denied = checkToolPermission(context, "analytics.read", { allowSoloDoctorOverride: true });
+			const denied = await checkToolPermissionWithOverrides(context, "analytics.read", { allowSoloDoctorOverride: true });
 			if (denied) return denied;
 			return withTenantReadCtx(orgId, async (tx) => {
 				const tz = await resolveClinicTimeZone(tx, orgId);
@@ -397,7 +400,7 @@ export async function handleManageStaffAnalytics(
 		}
 
 		case "get_noshow_heatmap": {
-			const denied = checkToolPermission(context, "analytics.read", { allowSoloDoctorOverride: true });
+			const denied = await checkToolPermissionWithOverrides(context, "analytics.read", { allowSoloDoctorOverride: true });
 			if (denied) return denied;
 			return withTenantReadCtx(orgId, async (tx) => {
 				const tz = await resolveClinicTimeZone(tx, orgId);
@@ -419,7 +422,7 @@ export async function handleManageStaffAnalytics(
 			if (isSoloDoctorMode(context)) {
 				return buildSoloHiddenOutcome("Очередь куратора");
 			}
-			const denied = checkToolPermission(context, "analytics.read");
+			const denied = await checkToolPermissionWithOverrides(context, "analytics.read");
 			if (denied) return denied;
 			return withTenantReadCtx(orgId, async (tx) => {
 				const payload = await fetchCuratorAnalyticsPayload(orgId, { queueLimit: args.limit, queueOffset: 0 }, tx);
@@ -437,7 +440,7 @@ export async function handleManageStaffAnalytics(
 			if (isSoloDoctorMode(context)) {
 				return buildSoloHiddenOutcome("Маркетинг и сквозная воронка заявок");
 			}
-			const denied = checkExecutivePnlPermission(context);
+			const denied = await checkExecutivePnlPermissionWithOverrides(context);
 			if (denied) return denied;
 			return withTenantReadCtx(orgId, async (tx) => {
 				const leads = await tx
@@ -480,8 +483,9 @@ export async function handleManageStaffAnalytics(
 			if (!role) {
 				return buildForbiddenOutcome("Роль сотрудника не определена.");
 			}
-			const canReadAll = roleHasPermission(role, "payroll.read");
-			const canReadOwn = roleHasPermission(role, "payroll.read.own");
+			const payrollOverrides = await fetchRoleMatrixOverrides(orgId);
+			const canReadAll = roleHasPermissionWithOverrides(role, "payroll.read", payrollOverrides);
+			const canReadOwn = roleHasPermissionWithOverrides(role, "payroll.read.own", payrollOverrides);
 			if (!canReadAll && !canReadOwn) {
 				return buildForbiddenOutcome("У текущей роли нет доступа к расчёту зарплаты врачей.");
 			}
@@ -570,12 +574,12 @@ export async function handleManageStaffAnalytics(
 				return buildSoloHiddenOutcome("Зарплатная ведомость");
 			}
 			const isPayout = args.action === "payout_payroll";
-			const payrollDenied = checkToolPermission(context, "payroll.read");
+			const payrollDenied = await checkToolPermissionWithOverrides(context, "payroll.read");
 			if (payrollDenied) return payrollDenied;
 			if (isPayout) {
 				const staffDenied = checkCashboxStaffAllowed(context, "выплата зарплаты");
 				if (staffDenied) return staffDenied;
-				const finDenied = checkToolPermission(context, "finance.write");
+				const finDenied = await checkToolPermissionWithOverrides(context, "finance.write");
 				if (finDenied) return finDenied;
 			}
 			const guard = checkTwoPhaseConfirmation(
@@ -677,7 +681,7 @@ export async function handleManageStaffAnalytics(
 			if (isSoloDoctorMode(context)) {
 				return buildSoloHiddenOutcome("График смен команды");
 			}
-			const permDenied = checkToolPermission(context, "schedule.write");
+			const permDenied = await checkToolPermissionWithOverrides(context, "schedule.write");
 			if (permDenied) return permDenied;
 			const guard = checkTwoPhaseConfirmation(
 				args.confirmed,
@@ -760,7 +764,7 @@ export async function handleManageStaffAnalytics(
 			if (isSoloDoctorMode(context)) {
 				return buildSoloHiddenOutcome("Управление штатом сотрудников");
 			}
-			const permDenied = checkToolPermission(context, "settings.write");
+			const permDenied = await checkToolPermissionWithOverrides(context, "settings.write");
 			if (permDenied) return permDenied;
 			const guard = checkTwoPhaseConfirmation(
 				args.confirmed,
@@ -798,7 +802,7 @@ export async function handleManageStaffAnalytics(
 			if (isSoloDoctorMode(context)) {
 				return buildSoloHiddenOutcome("Управление штатом сотрудников");
 			}
-			const permDenied = checkToolPermission(context, "settings.write");
+			const permDenied = await checkToolPermissionWithOverrides(context, "settings.write");
 			if (permDenied) return permDenied;
 			const guard = checkTwoPhaseConfirmation(
 				args.confirmed,

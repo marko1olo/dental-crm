@@ -424,6 +424,7 @@ describe("Wave 15 Core Contracts, Security Guards & Fiscal Integrity Regression 
 				url: "/api/sbp/generate-qr",
 				headers: {
 					"x-dente-clinic-token": tokenA,
+					"x-dente-staff-token": staffTokenA,
 					"idempotency-key": crypto.randomUUID(),
 				},
 				payload: {

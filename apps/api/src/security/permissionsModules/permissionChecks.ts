@@ -172,6 +172,7 @@ export function roleHasPermissionWithOverrides(
 ): boolean {
 	if (!role) return false;
 	const normalizedRole = role.toLowerCase().trim();
+	if (!normalizedRole || normalizedRole === "unknown") return false;
 
 	// Владелец клиники обладает безусловным доступом (Мандат 8e / 8n)
 	if (normalizedRole === "owner") {

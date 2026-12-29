@@ -2,16 +2,14 @@ import type { FastifyReply, FastifyRequest } from "fastify";
 import { eq } from "drizzle-orm";
 import { withTenantReadCtx } from "../../db/rls.js";
 import { organizations } from "../../db/schema/auth.js";
+import { resolveExecutivePnlWithOverrides } from "../../ai/dentalTools/databaseModules/domainToolGuards.js";
 import { unguardedBypassAllowed } from "../../security/bypass.js";
+import { isSoloCashboxClinicMode } from "../../security/cashboxAccessGuard.js";
 import {
 	getRequestIdentity,
 	requireOrganizationId,
 	verifyActiveStaffSession,
 } from "../../security/identity.js";
-import {
-	roleHasPermissionWithOverrides,
-	isExecutiveRole,
-} from "../../security/permissions.js";
 import { fetchRoleMatrixOverrides } from "../../security/permissionsModules/permissionGuards.js";
 
 /*
@@ -66,57 +64,18 @@ export async function requireExecutiveAccess(
 			return { overrides: loadedOverrides, clinicMode: mode };
 		});
 
-		const aliasTarget =
-			role === "marketing" || role === "smm"
-				? "marketer"
-				: role === "financier" || role === "finance" || role === "bookkeeper"
-					? "accountant"
-					: role === "chief_doctor"
-						? "head_doctor"
-						: role === "call_center" || role === "callcenter" || role === "operator"
-							? "call_center_operator"
-							: undefined;
-		const roleOverrides =
-			overrides?.[role] ??
-			(aliasTarget ? overrides?.[aliasTarget] : undefined);
-
 		// Мандат 8n: executive/P&L аналитика требует строго права analytics.pnl
 		// (или явного переопределения finance.reports_pnl / analytics.pnl в матрице прав),
-		// а не базового analytics.read (который есть у marketer и curator для их воронок).
-		// Явный отзыв (false / "none") в roleMatrixOverrides отзывает P&L у non-owner ролей
-		// (включая manager, head_doctor, accountant).
-		const directPnlOverride = roleOverrides?.["analytics.pnl"];
-		const granularPnlOverride = roleOverrides?.["finance.reports_pnl"];
-		let hasPnlAccess: boolean;
-		if (directPnlOverride === false || directPnlOverride === "none") {
-			hasPnlAccess = false;
-		} else if (
-			directPnlOverride === true ||
-			directPnlOverride === "full" ||
-			directPnlOverride === "read"
-		) {
-			hasPnlAccess = true;
-		} else if (granularPnlOverride === false || granularPnlOverride === "none") {
-			hasPnlAccess = false;
-		} else if (
-			granularPnlOverride === true ||
-			granularPnlOverride === "full" ||
-			granularPnlOverride === "read"
-		) {
-			hasPnlAccess = true;
-		} else {
-			hasPnlAccess =
-				isExecutiveRole(role) ||
-				roleHasPermissionWithOverrides(role, "analytics.pnl", overrides);
-		}
+		// через общий SSOT resolveExecutivePnlWithOverrides.
+		const hasPnlAccess = resolveExecutivePnlWithOverrides(role, overrides);
 
 		if (role === "doctor") {
 			if (hasPnlAccess) {
 				return orgId;
 			}
 
-			// Разрешаем соло-врачам (Мандаты 8e, 8n) только в соло-режимах
-			if (clinicMode === "solo_doctor" || clinicMode === "one_chair") {
+			// Разрешаем соло-врачам (Мандаты 8e, 8n) только в соло-режимах (SSOT из cashboxAccessGuard)
+			if (isSoloCashboxClinicMode(clinicMode)) {
 				return orgId;
 			}
 

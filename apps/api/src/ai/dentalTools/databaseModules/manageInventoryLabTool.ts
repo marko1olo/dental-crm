@@ -38,7 +38,7 @@ import {
 	buildNotFoundOutcome,
 	buildValidationOutcome,
 	checkCashboxStaffAllowed,
-	checkToolPermission,
+	checkToolPermissionWithOverrides,
 	checkTwoPhaseConfirmation,
 	effectiveUserRole,
 	formatMoney,
@@ -203,12 +203,12 @@ export async function handleManageInventoryLab(
 	if (args.action === "pay_order") {
 		const staffDenied = checkCashboxStaffAllowed(context, "оплата акта лаборатории");
 		if (staffDenied) return staffDenied;
-		const finDenied = checkToolPermission(context, "finance.write", {
+		const finDenied = await checkToolPermissionWithOverrides(context, "finance.write", {
 			allowSoloDoctorOverride: true,
 		});
 		if (finDenied) return finDenied;
 	} else if (args.action === "list_lab_orders") {
-		const clinDenied = checkToolPermission(context, "clinical.read", {
+		const clinDenied = await checkToolPermissionWithOverrides(context, "clinical.read", {
 			allowSoloDoctorOverride: true,
 		});
 		if (clinDenied) return clinDenied;
@@ -217,7 +217,7 @@ export async function handleManageInventoryLab(
 			return buildForbiddenOutcome(`Отказ в доступе к нарядам лаборатории: ${evalAccess.reason}`);
 		}
 	} else {
-		const permDenied = checkToolPermission(
+		const permDenied = await checkToolPermissionWithOverrides(
 			context,
 			isRead ? "inventory.read" : "inventory.write",
 		);

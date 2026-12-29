@@ -32,7 +32,7 @@ import {
 	buildConflictOutcome,
 	buildNotFoundOutcome,
 	buildValidationOutcome,
-	checkToolPermission,
+	checkToolPermissionWithOverrides,
 	checkTwoPhaseConfirmation,
 	createMutationIdempotencyKey,
 	readActionName,
@@ -160,20 +160,20 @@ export async function handleManageCommunications(
 		args.action === "list_unmatched_imaging" ||
 		args.action === "list_clinical_tasks"
 	) {
-		const permDenied = checkToolPermission(context, "clinical.read");
+		const permDenied = await checkToolPermissionWithOverrides(context, "clinical.read");
 		if (permDenied) return permDenied;
 	} else if (
 		args.action === "bind_unmatched_imaging" ||
 		args.action === "delete_study" ||
 		args.action === "resolve_clinical_task"
 	) {
-		const permDenied = checkToolPermission(context, "clinical.write");
+		const permDenied = await checkToolPermissionWithOverrides(context, "clinical.write");
 		if (permDenied) return permDenied;
 	} else if (READ_ACTIONS.has(args.action)) {
-		const permDenied = checkToolPermission(context, "communications.read");
+		const permDenied = await checkToolPermissionWithOverrides(context, "communications.read");
 		if (permDenied) return permDenied;
 	} else {
-		const permDenied = checkToolPermission(context, "communications.write");
+		const permDenied = await checkToolPermissionWithOverrides(context, "communications.write");
 		if (permDenied) return permDenied;
 	}
 

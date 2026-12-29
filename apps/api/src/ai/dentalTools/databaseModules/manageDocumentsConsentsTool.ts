@@ -39,7 +39,7 @@ import {
 	buildForbiddenOutcome,
 	buildNotFoundOutcome,
 	buildValidationOutcome,
-	checkToolPermission,
+	checkToolPermissionWithOverrides,
 	checkTwoPhaseConfirmation,
 	effectiveUserRole,
 	formatMoney,
@@ -162,7 +162,7 @@ export async function handleManageDocumentsConsents(
 ): Promise<unknown> {
 	const orgId = context.organizationId;
 	const isRead = READ_ACTIONS.has(args.action);
-	const permDenied = checkToolPermission(
+	const permDenied = await checkToolPermissionWithOverrides(
 		context,
 		isRead ? "clinical.read" : "clinical.write",
 	);

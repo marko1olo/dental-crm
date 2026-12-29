@@ -22,6 +22,10 @@ import { fiscalReceiptQueue } from "../../db/schema/billingModules/billingPaymen
 import { formatKopecksDecimalString } from "../../lib/moneyBigint.js";
 import { createApiLogger, safeLogError } from "../../observability/index.js";
 import { extractIdempotencyKey } from "../../plugins/idempotencyModules/idempotencyHeaderParser.js";
+import {
+	CASHBOX_READ_PERMISSION,
+	CASHBOX_WRITE_PERMISSION,
+} from "../../security/cashboxAccessGuard.js";
 import { publicApiErrorMessage } from "../../serverModules/lifecycleHooks.js";
 import {
 	CloudKktGatewayError,
@@ -203,7 +207,7 @@ export async function registerCloudKktRoutes(
 	defineStreamRoute(app, {
 		method: "POST",
 		path: "/api/fiscal/cloud/receipts",
-		permission: "finance.write",
+		permission: CASHBOX_WRITE_PERMISSION,
 		authOptions: CLOUD_KKT_AUTH_OPTIONS,
 		bodySchema: createCloudKktReceiptBodySchema,
 		handler: async ({
@@ -360,7 +364,7 @@ export async function registerCloudKktRoutes(
 	defineStreamRoute(app, {
 		method: "GET",
 		path: "/api/fiscal/cloud/:provider/status/:providerReceiptId",
-		permission: "finance.read",
+		permission: CASHBOX_READ_PERMISSION,
 		authOptions: CLOUD_KKT_AUTH_OPTIONS,
 		paramsSchema: receiptStatusParamsSchema,
 		handler: async ({ organizationId, params, runReadTx, request, reply }) => {

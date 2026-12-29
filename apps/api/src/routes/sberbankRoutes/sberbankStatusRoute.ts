@@ -1,5 +1,6 @@
 import type { FastifyInstance } from "fastify";
 import { defineStreamRoute } from "../../core/routeFactories.js";
+import { CASHBOX_WRITE_PERMISSION } from "../../security/cashboxAccessGuard.js";
 import {
 	AcquiringConfigError,
 	loadSberbankEcomAdapterForOrganization,
@@ -28,7 +29,7 @@ export async function registerSberbankStatusRoutes(
 	defineStreamRoute(app, {
 		method: "GET",
 		path: "/api/sberbank/status/:orderId",
-		permission: "finance.write",
+		permission: CASHBOX_WRITE_PERMISSION,
 		authOptions: { requireStaffToken: true },
 		schema: sberbankStatusFastifySchema.schema,
 		handler: async ({ organizationId, runReadTx, request, reply }) => {

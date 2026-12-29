@@ -31,7 +31,6 @@ import {
 	visits,
 } from "../../../db/schema.js";
 import { normalizeToothState } from "../../../routes/odontogram/types.js";
-import { roleHasPermission } from "../../../security/permissions.js";
 import {
 	projectToothStateSnapshot,
 	projectVisitSnapshot,
@@ -47,7 +46,7 @@ import { isValidFdiToothNumber, type ToolDbClient, withToolTenantDb } from "./db
 import {
 	buildNotFoundOutcome,
 	buildValidationOutcome,
-	checkToolPermission,
+	checkToolPermissionWithOverrides,
 	checkTwoPhaseConfirmation,
 	createMutationIdempotencyKey,
 	effectiveUserRole,
@@ -65,14 +64,14 @@ const EXTRACTION_STATES: ReadonlySet<string> = new Set([
 
 const MONEY_SENSITIVE_FIELD_RE = /(?:refund|payment|payout|cashbox|void|delete)/i;
 
-function canReadPatientBillingIn360(context: DentalToolContext): boolean {
+async function canReadPatientBillingIn360(context: DentalToolContext): Promise<boolean> {
 	const role = effectiveUserRole(context);
 	if (!role) return false;
 	if (isSoloDoctorMode(context)) return true;
 	// Non-solo doctors see clinical card + patient-scoped balance only when explicitly permitted,
 	// never clinic-wide P&L or other doctors' revenue.
 	if (isNonSoloDoctorRole(context)) return false;
-	return roleHasPermission(role, "finance.read");
+	return (await checkToolPermissionWithOverrides(context, "finance.read")) === null;
 }
 
 /**
@@ -110,7 +109,7 @@ export async function handleLookupPatient360(
 	args: LookupPatient360Input,
 	context: DentalToolContext,
 ) {
-	const permDenied = checkToolPermission(context, "patients.read", {
+	const permDenied = await checkToolPermissionWithOverrides(context, "patients.read", {
 		allowSoloDoctorOverride: true,
 	});
 	if (permDenied) return permDenied;
@@ -120,7 +119,7 @@ export async function handleLookupPatient360(
 		return buildValidationOutcome("Укажите patientId или откройте карту пациента.");
 	}
 	const orgId = context.organizationId;
-	const allowBilling = args.includeBilling !== false && canReadPatientBillingIn360(context);
+	const allowBilling = args.includeBilling !== false && (await canReadPatientBillingIn360(context));
 	const billingHiddenByRole = args.includeBilling !== false && !allowBilling;
 	const now = new Date();
 	const horizon = new Date(now.getTime() + args.upcomingDays * 86_400_000);
@@ -521,7 +520,7 @@ export async function handleApplyVisitBundle(
 	args: ApplyVisitBundleInput,
 	context: DentalToolContext,
 ) {
-	const permDenied = checkToolPermission(context, "clinical.write", {
+	const permDenied = await checkToolPermissionWithOverrides(context, "clinical.write", {
 		allowSoloDoctorOverride: true,
 	});
 	if (permDenied) return permDenied;

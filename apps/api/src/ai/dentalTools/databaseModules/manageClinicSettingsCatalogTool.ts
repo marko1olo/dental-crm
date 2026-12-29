@@ -46,7 +46,7 @@ import {
 	buildValidationOutcome,
 	checkOwnerOrAdminPermission,
 	checkOwnerOrSystemAdminPermission,
-	checkToolPermission,
+	checkToolPermissionWithOverrides,
 	checkTwoPhaseConfirmation,
 	effectiveUserRole,
 	formatMoney,
@@ -204,7 +204,7 @@ export async function handleManageClinicSettingsCatalog(
 
 	switch (args.action) {
 		case "list_catalog": {
-			const denied = checkToolPermission(context, "patients.read");
+			const denied = await checkToolPermissionWithOverrides(context, "patients.read");
 			if (denied) return denied;
 			return withTenantReadCtx(orgId, async (tx) => {
 				const conds = [eq(serviceCatalogItems.organizationId, orgId)];
@@ -241,7 +241,7 @@ export async function handleManageClinicSettingsCatalog(
 		}
 
 		case "upsert_service": {
-			const denied = checkToolPermission(context, "settings.write", { allowSoloDoctorOverride: true });
+			const denied = await checkToolPermissionWithOverrides(context, "settings.write", { allowSoloDoctorOverride: true });
 			if (denied) return denied;
 			const guard = checkTwoPhaseConfirmation(
 				args.confirmed,
@@ -314,7 +314,7 @@ export async function handleManageClinicSettingsCatalog(
 		}
 
 		case "update_service_price": {
-			const denied = checkToolPermission(context, "settings.write", { allowSoloDoctorOverride: true });
+			const denied = await checkToolPermissionWithOverrides(context, "settings.write", { allowSoloDoctorOverride: true });
 			if (denied) return denied;
 			const guard = checkTwoPhaseConfirmation(
 				args.confirmed,
@@ -353,7 +353,7 @@ export async function handleManageClinicSettingsCatalog(
 		}
 
 		case "get_clinic_profile_and_capabilities": {
-			const denied = checkToolPermission(context, "settings.read", { allowSoloDoctorOverride: true });
+			const denied = await checkToolPermissionWithOverrides(context, "settings.read", { allowSoloDoctorOverride: true });
 			if (denied) return denied;
 			const [orgData, settings] = await Promise.all([
 				withTenantReadCtx(orgId, async (tx) => {
@@ -503,7 +503,7 @@ export async function handleManageClinicSettingsCatalog(
 		}
 
 		case "block_day": {
-			const denied = checkToolPermission(context, "schedule.write", {
+			const denied = await checkToolPermissionWithOverrides(context, "schedule.write", {
 				allowSoloDoctorOverride: true,
 			});
 			if (denied) return denied;
@@ -559,7 +559,7 @@ export async function handleManageClinicSettingsCatalog(
 		}
 
 		case "list_chairs": {
-			const denied = checkToolPermission(context, "schedule.read", {
+			const denied = await checkToolPermissionWithOverrides(context, "schedule.read", {
 				allowSoloDoctorOverride: true,
 			});
 			if (denied) return denied;
@@ -592,7 +592,7 @@ export async function handleManageClinicSettingsCatalog(
 		}
 
 		case "upsert_chair": {
-			const denied = checkToolPermission(context, "settings.write", {
+			const denied = await checkToolPermissionWithOverrides(context, "settings.write", {
 				allowSoloDoctorOverride: true,
 			});
 			if (denied) return denied;
@@ -651,7 +651,7 @@ export async function handleManageClinicSettingsCatalog(
 		}
 
 		case "deactivate_chair": {
-			const denied = checkToolPermission(context, "settings.write", {
+			const denied = await checkToolPermissionWithOverrides(context, "settings.write", {
 				allowSoloDoctorOverride: true,
 			});
 			if (denied) return denied;
@@ -680,7 +680,7 @@ export async function handleManageClinicSettingsCatalog(
 		}
 
 		case "get_bots_and_backup_status": {
-			const denied = checkToolPermission(context, "settings.read", {
+			const denied = await checkToolPermissionWithOverrides(context, "settings.read", {
 				allowSoloDoctorOverride: true,
 			});
 			if (denied) return denied;

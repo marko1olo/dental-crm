@@ -48,7 +48,7 @@ import {
 	buildNotFoundOutcome,
 	buildValidationOutcome,
 	checkOwnerOrAdminPermission,
-	checkToolPermission,
+	checkToolPermissionWithOverrides,
 	checkTwoPhaseConfirmation,
 	createMutationIdempotencyKey,
 } from "../databaseModules/domainToolGuards.js";
@@ -209,7 +209,7 @@ export async function handleMigrationDiscoverSources(
 	if (context.runtimeMode !== "desktop_native") {
 		return desktopDeniedForMigration();
 	}
-	const rbacDenied = checkToolPermission(context, "settings.write", {
+	const rbacDenied = await checkToolPermissionWithOverrides(context, "settings.write", {
 		allowSoloDoctorOverride: true,
 	});
 	if (rbacDenied) return rbacDenied;
@@ -284,7 +284,7 @@ export async function handleMigrationProbeReadonly(
 	args: z.infer<typeof migrationProbeReadonlySchema>,
 	context: DentalToolContext,
 ) {
-	const rbacDenied = checkToolPermission(context, "settings.read", {
+	const rbacDenied = await checkToolPermissionWithOverrides(context, "settings.read", {
 		allowSoloDoctorOverride: true,
 	});
 	if (rbacDenied) return rbacDenied;
@@ -368,7 +368,7 @@ export async function handleMigrationPrepareBundlePlan(
 	args: z.infer<typeof migrationPrepareBundlePlanSchema>,
 	context: DentalToolContext,
 ) {
-	const rbacDenied = checkToolPermission(context, "settings.write", {
+	const rbacDenied = await checkToolPermissionWithOverrides(context, "settings.write", {
 		allowSoloDoctorOverride: true,
 	});
 	if (rbacDenied) return rbacDenied;
@@ -469,7 +469,7 @@ export async function handleMigrationApplyClarification(
 	args: z.infer<typeof migrationApplyClarificationSchema>,
 	context: DentalToolContext,
 ) {
-	const rbacDenied = checkToolPermission(context, "settings.write", {
+	const rbacDenied = await checkToolPermissionWithOverrides(context, "settings.write", {
 		allowSoloDoctorOverride: true,
 	});
 	if (rbacDenied) return rbacDenied;
@@ -532,7 +532,7 @@ export async function handleMigrationDryRunReconcile(
 	context: DentalToolContext,
 ) {
 	const requiredPermission = args.runDryRun ? "settings.write" : "settings.read";
-	const rbacDenied = checkToolPermission(context, requiredPermission, {
+	const rbacDenied = await checkToolPermissionWithOverrides(context, requiredPermission, {
 		allowSoloDoctorOverride: true,
 	});
 	if (rbacDenied) return rbacDenied;

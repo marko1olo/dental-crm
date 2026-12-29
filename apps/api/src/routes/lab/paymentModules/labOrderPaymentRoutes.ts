@@ -1,5 +1,6 @@
 import type { FastifyInstance } from "fastify";
 import { defineTenantMutation } from "../../../core/routeFactories.js";
+import { CASHBOX_WRITE_PERMISSION } from "../../../security/cashboxAccessGuard.js";
 import { LAB_WRITE_AUTH } from "../ordersCrudRoutes.js";
 import { labOrderMarkInstalledHandler } from "./labOrderMarkInstalledHandler.js";
 import { labOrderPayHandler } from "./labOrderPayHandler.js";
@@ -30,7 +31,7 @@ export async function registerLabPaymentRoutes(app: FastifyInstance) {
 	defineTenantMutation(app, {
 		method: "POST",
 		path: "/api/lab/orders/:id/pay",
-		permission: "finance.write",
+		permission: CASHBOX_WRITE_PERMISSION,
 		authOptions: LAB_WRITE_AUTH,
 		idempotency: "domain_managed",
 		schema: paySchema,
