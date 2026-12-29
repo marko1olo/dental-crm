@@ -354,7 +354,13 @@ describe("Wave 08Y-2: Outpatient, Periodontogram, PortalBudget, Scanner, Sterili
 		const emittedPayloads: Array<Record<string, unknown>> = [];
 		const origBroadcast = wsBroker.broadcastToOrganization.bind(wsBroker);
 		wsBroker.broadcastToOrganization = (orgId, event) => {
-			if (event.type === "INBOX_NEW_MESSAGE" && event.payload && typeof event.payload === "object") {
+			if (
+				"type" in event &&
+				event.type === "INBOX_NEW_MESSAGE" &&
+				"payload" in event &&
+				event.payload !== null &&
+				typeof event.payload === "object"
+			) {
 				emittedPayloads.push(event.payload as Record<string, unknown>);
 			}
 			return origBroadcast(orgId, event);

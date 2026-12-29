@@ -199,7 +199,7 @@ test("RT-AG2-02: TAINT_LOCKED crm_call allows confirmed:true from confirmAction 
 					}),
 				},
 			},
-			null,
+			undefined,
 		);
 		assert.equal(llmAttempt.isConfirmationRequired, true);
 		assert.equal(Reflect.get(llmAttempt.result as object, "code"), "TAINT_LOCKED");

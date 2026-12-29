@@ -617,7 +617,7 @@ describe("Sync Tombstones & Tuple Keyset Pagination (PG18 Integration)", () => {
 				.where(
 					and(
 						eq(syncTombstones.organizationId, TRIGGER_ORG_ID),
-						eq(syncTombstones.entityKind, "chair"),
+						sql`${syncTombstones.entityKind} = 'chair'`,
 						eq(syncTombstones.entityId, chairId),
 					),
 				);

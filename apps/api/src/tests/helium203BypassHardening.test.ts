@@ -75,7 +75,6 @@ describe("Helium-203 allowAdminSecretBypass removal regression (PG18)", () => {
 			organizationId: ORG_ID,
 			fullName: "Владелец Тестовый",
 			role: "owner",
-			loginId: `h203-owner-${STAFF_USER_ID.slice(0, 8)}`,
 			currentSessionId: STAFF_SESSION_ID,
 			isActive: true,
 		});

@@ -174,12 +174,10 @@ describe("Package F (Roles 7 & 8): Accountant NDFL/Expenses & Marketer/CallCente
 			await tx.insert(organizations).values({
 				id: ORG_ID,
 				name: "Клиника F",
-				legalName: "ООО ДЕНТЕ",
 				inn: "7701234567",
 				kpp: "770101001",
 				ogrn: "1027700132195",
-				address: "г. Москва, ул. Плющиха, д. 10",
-				phone: "+74951234567",
+				legalAddress: "г. Москва, ул. Плющиха, д. 10",
 				medicalLicenseNumber: "Л041-01137-77/00999888",
 				medicalLicenseIssuedAt: "2023-01-15",
 				medicalLicenseIssuer: "Департамент здравоохранения г. Москвы",

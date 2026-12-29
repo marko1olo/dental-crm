@@ -102,10 +102,9 @@ const HARDENED_PROBES: readonly RouteProbe[] = [
 	{ label: "pricelist seed", method: "POST", url: "/api/pricelist/seed", payload: {} },
 	{ label: "pricelist export", method: "GET", url: "/api/pricelist/export" },
 	{ label: "pricelist bulk-adjust", method: "POST", url: "/api/pricelist/bulk-adjust", payload: {} },
-	// inventory/stornoRoutes.ts (1 flag)
+	// inventory/stornoRoutes.ts (/:organizationId/storno удалён по 2FP)
 	{ label: "inventory overdraft-alert org", method: "POST", url: `/${ORG_ID}/overdraft-alert`, payload: {} },
 	{ label: "inventory overdraft-alert", method: "POST", url: "/overdraft-alert", payload: {} },
-	{ label: "inventory storno org", method: "POST", url: `/${ORG_ID}/storno`, payload: {} },
 	{ label: "inventory storno", method: "POST", url: "/storno", payload: {} },
 	// inventory/stockLedgerRoutes.ts (only /:organizationId/* routes remain after a067383d51)
 	{ label: "inventory batch-adjust org", method: "POST", url: `/${ORG_ID}/stock/batch-adjust`, payload: {} },
@@ -129,7 +128,6 @@ const HARDENED_PROBES: readonly RouteProbe[] = [
 ];
 
 const FOREIGN_ORG_SCOPED_PROBES: readonly RouteProbe[] = [
-	{ label: "foreign storno", method: "POST", url: `/${FOREIGN_ORG_ID}/storno`, payload: {} },
 	{ label: "foreign stock batch-adjust", method: "POST", url: `/${FOREIGN_ORG_ID}/stock/batch-adjust`, payload: {} },
 	{ label: "foreign stock patch", method: "PATCH", url: `/${FOREIGN_ORG_ID}/${DUMMY_UUID}/stock`, payload: {} },
 	{ label: "foreign quick-writeoff-carpules", method: "POST", url: `/${FOREIGN_ORG_ID}/quick-writeoff-carpules`, payload: {} },
@@ -170,7 +168,6 @@ describe("Helium-206 allowAdminSecretBypass Batch 2 regression (PG18)", () => {
 				organizationId: ORG_ID,
 				fullName: "Владелец Тестовый Б2",
 				role: "owner",
-				loginId: `h206-owner-${OWNER_USER_ID.slice(0, 8)}`,
 				currentSessionId: OWNER_SESSION_ID,
 				isMedicalWorker: true,
 				canSignMedicalRecords: true,
@@ -181,7 +178,6 @@ describe("Helium-206 allowAdminSecretBypass Batch 2 regression (PG18)", () => {
 				organizationId: ORG_ID,
 				fullName: "Отозванная Сессия Б2",
 				role: "owner",
-				loginId: `h206-revoked-${REVOKED_USER_ID.slice(0, 8)}`,
 				currentSessionId: randomUUID(),
 				isActive: true,
 			},
@@ -326,7 +322,7 @@ describe("Helium-206 allowAdminSecretBypass Batch 2 regression (PG18)", () => {
 			{ label: "staff commissions", method: "GET", url: "/api/settings/staff/commissions" },
 			{ label: "appointment status", method: "PATCH", url: `/api/appointments/${DUMMY_UUID}/status`, payload: {} },
 			{ label: "pricelist list", method: "GET", url: "/api/pricelist" },
-			{ label: "inventory storno", method: "POST", url: `/${ORG_ID}/storno`, payload: {} },
+			{ label: "inventory storno", method: "POST", url: "/storno", payload: {} },
 		];
 		for (const probe of sampleProbes) {
 			const res = await app.inject({
@@ -411,6 +407,7 @@ describe("Helium-206 allowAdminSecretBypass Batch 2 regression (PG18)", () => {
 			{ label: "consumables quick-writeoff-emergency-antishock", method: "POST", url: `/consumables/${ORG_ID}/quick-writeoff-emergency-antishock`, payload: {} },
 			{ label: "inventory unparameterized batch-adjust", method: "POST", url: "/stock/batch-adjust", payload: {} },
 			{ label: "inventory unparameterized item stock", method: "PATCH", url: `/${DUMMY_UUID}/stock`, payload: {} },
+			{ label: "inventory org-scoped storno", method: "POST", url: `/${ORG_ID}/storno`, payload: {} },
 		];
 		for (const probe of removedProbes) {
 			const res = await app.inject({

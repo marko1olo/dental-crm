@@ -133,7 +133,6 @@ describe("Wave 08X Zones #11 & #12: ZTL Warranty Remakes/FSM + Warehouse FEFO/BO
 					name: "Клиника 08X ЗТЛ и Склад А",
 					inn: "7707001122",
 					clinicMode: "network_clinic",
-					timezone: "Asia/Vladivostok",
 				})
 				.onConflictDoNothing();
 
@@ -321,14 +320,12 @@ describe("Wave 08X Zones #11 & #12: ZTL Warranty Remakes/FSM + Warehouse FEFO/BO
 				.insert(procedureTechCardItems)
 				.values([
 					{
-						organizationId: ORG_A,
 						techCardId: TECH_CARD_FILLING,
 						inventoryItemId: ITEM_CARPULES,
 						quantity: "2.000",
 						unit: "carpule",
 					},
 					{
-						organizationId: ORG_A,
 						techCardId: TECH_CARD_FILLING,
 						inventoryItemId: ITEM_COMPOSITE,
 						quantity: "0.500",
@@ -346,7 +343,6 @@ describe("Wave 08X Zones #11 & #12: ZTL Warranty Remakes/FSM + Warehouse FEFO/BO
 					name: "Чужая Клиника Б 08X",
 					inn: "7708009988",
 					clinicMode: "solo_doctor",
-					timezone: "Europe/Moscow",
 				})
 				.onConflictDoNothing();
 

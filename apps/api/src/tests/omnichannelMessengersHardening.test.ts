@@ -118,7 +118,7 @@ describe("Omnichannel & Messengers Hardening Verification Suite", () => {
 		const originalFetch = globalThis.fetch;
 		let downloadCalled = false;
 		try {
-			globalThis.fetch = (async (input: RequestInfo | URL) => {
+			globalThis.fetch = (async (input: Parameters<typeof fetch>[0]) => {
 				const url = String(input);
 				if (url.includes("/getFile")) {
 					return new Response(

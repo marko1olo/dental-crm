@@ -302,7 +302,9 @@ describe("observability logger Telegram bot token redaction", () => {
 			};
 			const oversizedHeaderRes = await downloadTelegramFile({ botToken: specialToken, filePath: "voice/big.ogg" });
 			assert.equal(oversizedHeaderRes.ok, false);
-			assert.match(oversizedHeaderRes.error, /20 МБ/);
+			if (!oversizedHeaderRes.ok) {
+				assert.match(oversizedHeaderRes.error, /20 МБ/);
+			}
 			assert.ok(seenUrls[0]?.includes(`/file/bot${encodedToken}/voice/big.ogg`));
 
 			// Stream > 20 MB without Content-Length stops reading and fails closed
@@ -317,7 +319,9 @@ describe("observability logger Telegram bot token redaction", () => {
 			globalThis.fetch = async () => new Response(oversizedStream, { status: 200 });
 			const oversizedStreamRes = await downloadTelegramFile({ botToken: specialToken, filePath: "voice/stream.ogg" });
 			assert.equal(oversizedStreamRes.ok, false);
-			assert.match(oversizedStreamRes.error, /20 МБ/);
+			if (!oversizedStreamRes.ok) {
+				assert.match(oversizedStreamRes.error, /20 МБ/);
+			}
 			assert.ok(chunksEmitted <= 5);
 
 			// Explicit clinicTimezone changes rendered visit hour across Moscow vs Vladivostok

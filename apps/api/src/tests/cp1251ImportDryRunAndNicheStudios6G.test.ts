@@ -547,12 +547,20 @@ describe("08X Зоны #17 и #10 — cp1251/BOM/cp866, Dry-Run, семейны�
 			balanced: false,
 			checks: [
 				{
-					id: "chk-1",
+					code: "chk-1",
 					title: "=CMD|' /C calc'!A0",
-					expected: "-150.00",
-					actual: "@SUM(1+1)",
+					expected: -150,
+					actual: 0,
 					passed: false,
 					detail: "+1+1",
+				},
+				{
+					code: "chk-2",
+					title: "@SUM(1+1)",
+					expected: 100,
+					actual: 100,
+					passed: true,
+					detail: "Проверка формулы @",
 				},
 			],
 			entityBreakdown: [],
@@ -563,7 +571,7 @@ describe("08X Зоны #17 и #10 — cp1251/BOM/cp866, Dry-Run, семейны�
 		assert.ok(csv.includes("'=CMD|"), "Формула '=' обязана быть экранирована");
 		assert.ok(csv.includes("'@SUM(1+1)"), "Формула '@' обязана быть экранирована");
 		assert.ok(csv.includes("'+1+1"), "Формула '+' обязана быть экранирована");
-		assert.ok(csv.includes("-150.00"), "Отрицательные деньги должны сохраняться");
+		assert.ok(csv.includes("-150"), "Отрицательные деньги должны сохраняться");
 		assert.equal(escapeCsvCell("-150.00", { delimiter: ";" }), "-150.00");
 
 		// BOLA: организация А запрашивает карантин чужого runId (RUN_B из ORG_B) -> строго 404!

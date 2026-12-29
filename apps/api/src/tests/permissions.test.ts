@@ -329,7 +329,7 @@ describe("RBAC admin_clinical on defineTenantMutation (PG18)", () => {
 				.insert(organizations)
 				.values({ id: ORG_ID, name: "RBAC Admin Clinical Test Clinic" })
 				.onConflictDoNothing();
-			for (const [id, email, fullName, clinicalRole, canSign, isMed, sessionId] of [
+			for (const [id, email, fullName, _clinicalRole, canSign, isMed, sessionId] of [
 				[ADMIN_BARE_ID, "bare-admin@rbac.local", "Админ без клинической роли", null, false, false, ADMIN_SESSION_BARE],
 				[ADMIN_ASSISTANT_ID, "assistant-admin@rbac.local", "Админ-ассистент", "assistant", false, true, ADMIN_SESSION_ASSISTANT],
 				[ADMIN_CLINICAL_ID, "clinical-admin@rbac.local", "Админ-врач", "doctor", true, true, ADMIN_SESSION_CLINICAL],
@@ -343,7 +343,6 @@ describe("RBAC admin_clinical on defineTenantMutation (PG18)", () => {
 						fullName,
 						passwordHash: "synthetic-hash",
 						role: "admin",
-						clinicalRole,
 						canSignMedicalRecords: canSign,
 						isMedicalWorker: isMed,
 						isActive: true,
@@ -354,7 +353,6 @@ describe("RBAC admin_clinical on defineTenantMutation (PG18)", () => {
 						set: {
 							organizationId: ORG_ID,
 							role: "admin",
-							clinicalRole,
 							canSignMedicalRecords: canSign,
 							isMedicalWorker: isMed,
 							isActive: true,

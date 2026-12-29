@@ -200,9 +200,7 @@ describe("FNS 13% NDFL Tax Exporter (КНД 1151156 Format 5.01 / Приказ �
 			totalAmountRub: 1110.99,
 			payload: {
 				taxPaymentSelection: {
-					taxYear: 2025,
-					taxPayerInn: "770112345678",
-					paymentIds: ["pay-1", "pay-2"],
+					selectedPaymentIds: ["pay-1", "pay-2"],
 				},
 			},
 			taxPaymentSnapshot: {

@@ -228,7 +228,7 @@ describe("Helium-210 allowAdminSecretBypass Batch 3 regression (PG18)", () => {
 				kind: "treatment_plan",
 				status: "draft",
 				title: "План чужой клиники Б3",
-				bodyMarkdown: "Тестовое содержание документа",
+				payloadJson: JSON.stringify({ bodyMarkdown: "Тестовое содержание документа" }),
 			},
 		]);
 		await dbRaw.insert(users).values([
@@ -237,7 +237,6 @@ describe("Helium-210 allowAdminSecretBypass Batch 3 regression (PG18)", () => {
 				organizationId: ORG_ID,
 				fullName: "Владелец Тестовый Б3",
 				role: "owner",
-				loginId: `h210-owner-${OWNER_USER_ID.slice(0, 8)}`,
 				currentSessionId: OWNER_SESSION_ID,
 				isMedicalWorker: true,
 				canSignMedicalRecords: true,
@@ -248,7 +247,6 @@ describe("Helium-210 allowAdminSecretBypass Batch 3 regression (PG18)", () => {
 				organizationId: ORG_ID,
 				fullName: "Отозванная Сессия Б3",
 				role: "owner",
-				loginId: `h210-revoked-${REVOKED_USER_ID.slice(0, 8)}`,
 				currentSessionId: randomUUID(),
 				isActive: true,
 			},

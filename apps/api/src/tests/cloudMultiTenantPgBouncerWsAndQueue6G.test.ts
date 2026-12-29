@@ -322,8 +322,10 @@ describe("Cloud Multi-Tenant SaaS: PgBouncer, Valkey Pub/Sub, Offsite Retention,
 		const sanitized = sanitizeQueryForPgBouncer(namedQuery, true);
 		assert.ok(typeof sanitized === "object" && sanitized !== null);
 		assert.equal("name" in sanitized, false);
-		assert.equal("text" in sanitizeQueryForPgBouncer(namedQuery, false), true);
-		assert.equal("name" in (sanitizeQueryForPgBouncer(namedQuery, false) as object), true);
+		const unsanitized = sanitizeQueryForPgBouncer(namedQuery, false);
+		assert.ok(typeof unsanitized === "object" && unsanitized !== null);
+		assert.equal("text" in unsanitized, true);
+		assert.equal("name" in unsanitized, true);
 
 		// Live PG18 check: under PGBOUNCER_TRANSACTION_MODE=1, withTenantWriteCtx applies
 		// transaction-local timeouts & plan_cache_mode via set_config(..., true) and preserves them after savepoint rollback.

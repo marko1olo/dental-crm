@@ -37,6 +37,7 @@ describe("ROT-047: crypto-random IDs in prod API modules", () => {
 		const capturedWorkerIds: string[] = [];
 		const origFetch = mdlpOutboxService.fetchPendingBatch;
 		mdlpOutboxService.fetchPendingBatch = async (_batchSize, workerId) => {
+			assert.ok(workerId, "workerId must be passed to fetchPendingBatch");
 			capturedWorkerIds.push(workerId);
 			return [];
 		};

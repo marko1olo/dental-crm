@@ -324,7 +324,7 @@ describe("Neon-2 Red-Team: Zero-503 Diagnostics, Auth Perimeter, Instant Revocat
 		await registerAuthRoutes(app);
 		await registerSpeechRoutes(app);
 		await registerAiModelsSyncRoutes(app);
-		await registerAgentRoutes(app);
+		await registerAgentRoutes(app, {});
 		await registerOutpatientRoutes(app);
 		await registerStaffRoutes(app);
 		await registerDiagnocatRoutes(app);

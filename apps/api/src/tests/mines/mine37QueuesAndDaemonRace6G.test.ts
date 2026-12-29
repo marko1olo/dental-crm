@@ -192,8 +192,7 @@ describe("MINE-37: TaskQueueService orphan queues & DaemonScheduler poolBusy ded
 	it("4. DaemonScheduler does NOT record dedupe key when runWithSemaphore defers due to poolBusy, so next tick in the same minute retries and executes", async () => {
 		const scheduler = new DaemonScheduler({
 			organizationId: ORG_ID,
-			enableSomaticRadar: true,
-			enableZtlLookAhead: false,
+			enableZtlLookAhead: true,
 			enableEmrSavior: false,
 			enableSanpinAndInventory: false,
 			enableWeeklyRetention: false,
@@ -201,12 +200,12 @@ describe("MINE-37: TaskQueueService orphan queues & DaemonScheduler poolBusy ded
 			enableRevenueAutopilot: false,
 		});
 
-		const somaticJob = scheduler.jobs.find((j) => j.name === "somatic_radar_0730");
-		assert.ok(somaticJob, "somatic_radar_0730 job must exist");
+		const ztlJob = scheduler.jobs.find((j) => j.name === "ztl_lookahead_0800");
+		assert.ok(ztlJob, "ztl_lookahead_0800 job must exist");
 
 		let runnerCalls = 0;
-		const origRunner = somaticJob.runner;
-		Object.defineProperty(somaticJob, "runner", {
+		const origRunner = ztlJob.runner;
+		Object.defineProperty(ztlJob, "runner", {
 			value: async () => {
 				runnerCalls += 1;
 			},
@@ -214,14 +213,14 @@ describe("MINE-37: TaskQueueService orphan queues & DaemonScheduler poolBusy ded
 			writable: true,
 		});
 
-		// Same Moscow minute 07:30 (UTC 04:30)
-		const targetMoment = new Date("2026-12-14T04:30:10.000Z");
+		// Same Moscow minute 08:00 (UTC 05:00)
+		const targetMoment = new Date("2026-12-14T05:00:10.000Z");
 
 		// Simulate poolBusy: hold a high-priority query slot via backgroundTaskGovernor or stub runWithSemaphore
 		const origRunWithSemaphore = backgroundTaskGovernor.runWithSemaphore.bind(backgroundTaskGovernor);
 		let simulatePoolBusy = true;
 		backgroundTaskGovernor.runWithSemaphore = async (taskName, fn, opts) => {
-			if (simulatePoolBusy && taskName === "daemon:somatic_radar_0730") {
+			if (simulatePoolBusy && taskName === "daemon:ztl_lookahead_0800") {
 				return {
 					executed: false,
 					result: undefined,
@@ -233,26 +232,26 @@ describe("MINE-37: TaskQueueService orphan queues & DaemonScheduler poolBusy ded
 		try {
 			// Tick 1: pool is busy -> deferred -> runner NOT called, dedupe MUST NOT be poisoned
 			const firstRun = await scheduler.checkAndRunJobs(targetMoment);
-			assert.equal(firstRun.includes("somatic_radar_0730"), false);
+			assert.equal(firstRun.includes("ztl_lookahead_0800"), false);
 			assert.equal(runnerCalls, 0);
 
-			// Tick 2 (15 seconds later, SAME minute 07:30): pool is free -> job MUST execute!
+			// Tick 2 (15 seconds later, SAME minute 08:00): pool is free -> job MUST execute!
 			simulatePoolBusy = false;
 			const secondRun = await scheduler.checkAndRunJobs(
 				new Date(targetMoment.getTime() + 15_000),
 			);
-			assert.equal(secondRun.includes("somatic_radar_0730"), true);
+			assert.equal(secondRun.includes("ztl_lookahead_0800"), true);
 			assert.equal(runnerCalls, 1);
 
-			// Tick 3 (5 seconds later, SAME minute 07:30): NOW dedupe must prevent duplicate execution
+			// Tick 3 (5 seconds later, SAME minute 08:00): NOW dedupe must prevent duplicate execution
 			const thirdRun = await scheduler.checkAndRunJobs(
 				new Date(targetMoment.getTime() + 20_000),
 			);
-			assert.equal(thirdRun.includes("somatic_radar_0730"), false);
+			assert.equal(thirdRun.includes("ztl_lookahead_0800"), false);
 			assert.equal(runnerCalls, 1);
 		} finally {
 			backgroundTaskGovernor.runWithSemaphore = origRunWithSemaphore;
-			Object.defineProperty(somaticJob, "runner", {
+			Object.defineProperty(ztlJob, "runner", {
 				value: origRunner,
 				configurable: true,
 				writable: true,

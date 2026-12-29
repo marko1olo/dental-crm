@@ -568,7 +568,7 @@ describe("Red-Team 13 Seam Fixes (Backend + Live PG18 + Fastify)", () => {
 		assert.equal(splitPrompt.dynamicContext.includes("id=inv-42"), true);
 
 		// 3. cachedPromptTokens propagated into done event & harness result
-		const stubClient = new AgentRouterClient({ apiKey: "test-key", baseUrl: "https://example.invalid/v1" });
+		const stubClient = new AgentRouterClient({ apiKeys: ["test-key"], baseUrl: "https://example.invalid/v1" });
 		stubClient.createChatCompletion = async (): Promise<AgentRouterChatResponse> => ({
 			id: "cmpl_cache_1",
 			object: "chat.completion",
@@ -786,7 +786,7 @@ describe("Red-Team 13 Seam Fixes (Backend + Live PG18 + Fastify)", () => {
 	});
 
 	it("8a/4 Reporting: mixed 3-tool chain (2 ok + 1 confirmation_required) with empty LLM text produces deterministic Russian summary", async () => {
-		const stubClient = new AgentRouterClient({ apiKey: "test-key", baseUrl: "https://example.invalid/v1" });
+		const stubClient = new AgentRouterClient({ apiKeys: ["test-key"], baseUrl: "https://example.invalid/v1" });
 		let callTurn = 0;
 		stubClient.createChatCompletion = async (): Promise<AgentRouterChatResponse> => {
 			callTurn += 1;

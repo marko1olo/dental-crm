@@ -169,7 +169,6 @@ describe("Helium-204 Clinical, AI, SSRF, Anesthesia, Bank & Shared Security Suit
 					email: "h204-admin-doc@test.local",
 					fullName: "Врач-Админ Клинический",
 					role: "admin",
-					clinicalRole: "doctor",
 					canSignMedicalRecords: true,
 					isMedicalWorker: true,
 					isActive: true,
@@ -180,7 +179,6 @@ describe("Helium-204 Clinical, AI, SSRF, Anesthesia, Bank & Shared Security Suit
 					email: "h204-doc@test.local",
 					fullName: "Врач Терапевт Клинический",
 					role: "doctor",
-					clinicalRole: "doctor",
 					canSignMedicalRecords: true,
 					isMedicalWorker: true,
 					isActive: true,
@@ -191,7 +189,6 @@ describe("Helium-204 Clinical, AI, SSRF, Anesthesia, Bank & Shared Security Suit
 					email: "h204-owner-nonmed@test.local",
 					fullName: "Инвестор Немедик",
 					role: "owner",
-					clinicalRole: null,
 					canSignMedicalRecords: false,
 					isMedicalWorker: false,
 					isActive: true,
@@ -202,7 +199,6 @@ describe("Helium-204 Clinical, AI, SSRF, Anesthesia, Bank & Shared Security Suit
 					email: "h204-accountant@test.local",
 					fullName: "Бухгалтер Клиники",
 					role: "accountant",
-					clinicalRole: null,
 					canSignMedicalRecords: false,
 					isMedicalWorker: false,
 					isActive: true,
@@ -369,7 +365,6 @@ describe("Helium-204 Clinical, AI, SSRF, Anesthesia, Bank & Shared Security Suit
 					patientId: PATIENT_A_ID,
 					invoiceId: INVOICE_PARTIAL_REFUND_ID,
 					amountKopecks: 50000n,
-					amountRub: "500.00",
 					method: "card",
 					status: "paid",
 					paidAt: new Date("2026-11-10T10:00:00.000Z"),
@@ -379,7 +374,6 @@ describe("Helium-204 Clinical, AI, SSRF, Anesthesia, Bank & Shared Security Suit
 					patientId: PATIENT_A_ID,
 					invoiceId: INVOICE_PARTIAL_REFUND_ID,
 					amountKopecks: 100000n,
-					amountRub: "1000.00",
 					method: "card",
 					status: "refunded",
 					paidAt: new Date("2026-11-11T10:00:00.000Z"),
@@ -703,7 +697,7 @@ describe("Helium-204 Clinical, AI, SSRF, Anesthesia, Bank & Shared Security Suit
 		const publicKeyPem = publicKey.export({ type: "spki", format: "pem" }).toString();
 
 		// 4a. 302 redirect -> rejected because redirect: "error"
-		let seenRedirectMode: RequestRedirect | undefined;
+		let seenRedirectMode: NonNullable<Parameters<typeof fetch>[1]>["redirect"];
 		const redirectRes = await syncModelManifestNow({
 			force: true,
 			allowLocalHttp: true,

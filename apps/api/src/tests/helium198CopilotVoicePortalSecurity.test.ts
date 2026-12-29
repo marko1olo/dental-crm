@@ -100,7 +100,7 @@ describe("Helium-198 Copilot, Voice, Portal, Kiosk & Budget Security Suite (PG18
 			await tx.insert(organizations).values({
 				id: ORG_A,
 				name: "Клиника А (Helium-198)",
-				bankDetails: { account: "40702810100000000001", bic: "044525225" },
+				bankDetails: JSON.stringify({ account: "40702810100000000001", bic: "044525225" }),
 				workspaceFeatureFlags: { taxationSystem: "usn_income_expense" },
 			});
 			await tx.insert(users).values({

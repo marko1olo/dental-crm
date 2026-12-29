@@ -597,9 +597,11 @@ test("Demo Showcase Seeder & Multi-tenant RLS Isolation Suite (Mandates 8c, 8f, 
 			assert.ok(summary.paymentBreakdown.deposit.amountKopecks > 0, "deposit breakdown must be non-zero");
 
 			const occ = await chairLoad({ organizationId: DEMO_SHOWCASE_ORG_ID, from: from30, to: now }, {}, tx);
-			const chairRows = occ.chairs ?? occ.rows ?? [];
+			const chairRows = occ.rows;
 			assert.equal(chairRows.length, 3);
 			for (const ch of chairRows) {
+				assert.notEqual(ch.utilization, null, `Chair ${ch.chairName} utilization must not be null`);
+				if (ch.utilization === null) continue;
 				const pct = Math.round(ch.utilization * 100);
 				assert.ok(pct >= 45 && pct <= 98, `Chair ${ch.chairName} occupancy should be realistic (45-98%), got ${pct}%`);
 			}

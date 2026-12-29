@@ -263,12 +263,11 @@ describe("W8: cashbox shift & payment stages resolve real 54-FZ cashier names wi
 		const printedNames: string[] = [];
 		const origPrintX = LanKktDriverService.printXReport.bind(LanKktDriverService);
 		LanKktDriverService.printXReport = async (params) => {
-			printedNames.push(params.cashierName ?? "");
+			printedNames.push(params?.cashierName ?? "");
 			return {
 				success: true,
-				mode: "mock",
-				transport: "none",
-				reportType: "x_report",
+				status: "printed",
+				issuedAt: new Date().toISOString(),
 			};
 		};
 		try {
@@ -295,12 +294,11 @@ describe("W8: cashbox shift & payment stages resolve real 54-FZ cashier names wi
 		const closedNames: string[] = [];
 		const origClose = LanKktDriverService.closeShift.bind(LanKktDriverService);
 		LanKktDriverService.closeShift = async (params) => {
-			closedNames.push(params.cashierName ?? "");
+			closedNames.push(params?.cashierName ?? "");
 			return {
 				success: true,
-				mode: "mock",
-				transport: "none",
-				reportType: "z_report",
+				status: "closed",
+				issuedAt: new Date().toISOString(),
 			};
 		};
 		try {

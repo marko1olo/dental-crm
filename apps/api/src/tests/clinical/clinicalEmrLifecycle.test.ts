@@ -45,8 +45,6 @@ import { createTenantTestApp } from "../support/tenantTestApp.js";
 
 // Доменные модули пакетов shared
 import {
-	CANONICAL_SOMATIC_HEALTHY_NORM_TEXT,
-	evaluateSomaticSafety,
 	generateMedicalRecordPrintHtml,
 	generateUuidV7,
 	type MedicalRecordData,
@@ -127,23 +125,7 @@ describe("Клинический жизненный цикл ЭМК, форму�
 	after(async () => {
 		await app?.close();
 		if (organizationId) {
-			await withFixtureTenant(organizationId, async (tx) => {
-				await tx
-					.delete(visitDiaryRevisions)
-					.where(eq(visitDiaryRevisions.organizationId, organizationId));
-				await tx
-					.delete(visitDiaries)
-					.where(eq(visitDiaries.organizationId, organizationId));
-				await tx
-					.delete(visits)
-					.where(eq(visits.organizationId, organizationId));
-				await tx
-					.delete(patients)
-					.where(eq(patients.organizationId, organizationId));
-				await tx
-					.delete(users)
-					.where(eq(users.organizationId, organizationId));
-			});
+			await purgeFixtureOrganizations([organizationId]);
 		}
 	});
 
@@ -237,46 +219,7 @@ describe("Клинический жизненный цикл ЭМК, форму�
 	});
 
 	// =========================================================================
-	// 2. СОМАТИЧЕСКАЯ БЕЗОПАСНОСТЬ И БЕЗОПАСНЫЙ ФОЛБЕК НА ПУСТЫЕ ПОЛЯ
-	// =========================================================================
-	describe("2. Соматическая безопасность и фолбек при отсутствии патологий", () => {
-		test("2.1. Передача null, undefined и пустой строки безопасно возвращает физиологическую норму без падений", () => {
-			const resNull = evaluateSomaticSafety(null);
-			assert.equal(resNull.isHealthyNorm, true);
-			assert.equal(resNull.hasCriticalStop, false);
-			assert.equal(resNull.stopFactors.length, 0);
-			assert.equal(resNull.diary043uSnippet, CANONICAL_SOMATIC_HEALTHY_NORM_TEXT);
-
-			const resUndef = evaluateSomaticSafety(undefined);
-			assert.equal(resUndef.isHealthyNorm, true);
-			assert.equal(resUndef.stopFactors.length, 0);
-
-			const resEmpty = evaluateSomaticSafety("");
-			assert.equal(resEmpty.isHealthyNorm, true);
-			assert.equal(resEmpty.stopFactors.length, 0);
-		});
-
-		test("2.2. Выявление аллергии на местные анестетики (Артикаин, Лидокаин) выставляет критический флаг", () => {
-			const evalAllergy = evaluateSomaticSafety("В анамнезе отек Квинке на лидокаин и новокаин");
-			assert.equal(evalAllergy.isHealthyNorm, false);
-			assert.equal(evalAllergy.hasCriticalStop, true);
-			const allergyFactor = evalAllergy.stopFactors.find((f) => f.category === "allergy");
-			assert.ok(allergyFactor);
-			assert.ok(allergyFactor.detectedItems.includes("Лидокаин"));
-		});
-
-		test("2.3. Выявление кардиоваскулярного риска (инфаркт миокарда) формирует запрет адреналина 1:100 000", () => {
-			const evalCvd = evaluateSomaticSafety("Инфаркт миокарда < 6 месяцев, гипертонический криз");
-			assert.equal(evalCvd.isHealthyNorm, false);
-			assert.equal(evalCvd.hasCriticalStop, true);
-			const cvdFactor = evalCvd.stopFactors.find((f) => f.category === "cardiovascular");
-			assert.ok(cvdFactor);
-			assert.ok(cvdFactor.prohibitions.some((p) => p.includes("ЗАПРЕТ НА АДРЕНАЛИН 1:100 000")));
-		});
-	});
-
-	// =========================================================================
-	// 3. АВТОСОХРАНЕНИЕ ЧЕРНОВИКА С ЧАСТИЧНЫМИ ДАННЫМИ (МАНДАТ 8e)
+	// 2. АВТОСОХРАНЕНИЕ ЧЕРНОВИКА С ЧАСТИЧНЫМИ ДАННЫМИ (МАНДАТ 8e)
 	// =========================================================================
 	describe("3. Автосохранение черновика визита с частичными данными (Мандат 8e)", () => {
 		test("3.1. Черновик сохраняется при заполнении ТОЛЬКО поля жалоб (без 500 ошибки)", async () => {
@@ -721,7 +664,7 @@ describe("Клинический жизненный цикл ЭМК, форму�
 		test("5.3. Целостность структуры документа (ФИО, дата рождения, документ, диагноз, врач)", () => {
 			const html = generateMedicalRecordPrintHtml(mockRecordData, { isDraft: false, isLocked: true });
 			assert.ok(html.includes("Волкова Елена Сергеевна"), "ФИО пациента должно присутствовать");
-			assert.ok(html.includes("1992-04-18"), "Дата рождения должна присутствовать");
+			assert.ok(html.includes("18.04.1992"), "Дата рождения должна присутствовать в формате ДД.ММ.ГГГГ");
 			assert.ok(html.includes("Паспорт гражданина РФ 45 14 № 123456"), "Документ должен присутствовать");
 			assert.ok(html.includes("К02.1 Кариес дентина"), "Диагноз МКБ-10 должен присутствовать");
 			assert.ok(html.includes("Д-р Смирнов К. И."), "Лечащий врач должен присутствовать");

@@ -621,7 +621,6 @@ describe("Revenue Autopilot & Telegram Cockpit 6G PG18 Suite (REV-BUG-01..12)", 
 
 		const vladScheduler = new DaemonScheduler({
 			organizationId: ORG_VLADIVOSTOK,
-			enableSomaticRadar: false,
 			enableEmrSavior: false,
 			enableSanpinAndInventory: false,
 			enableWeeklyRetention: false,
@@ -636,7 +635,6 @@ describe("Revenue Autopilot & Telegram Cockpit 6G PG18 Suite (REV-BUG-01..12)", 
 
 		const moscowScheduler = new DaemonScheduler({
 			organizationId: ORG_SOLO,
-			enableSomaticRadar: false,
 			enableEmrSavior: false,
 			enableSanpinAndInventory: false,
 			enableWeeklyRetention: false,

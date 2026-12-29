@@ -10,6 +10,7 @@ import { and, desc, eq } from "drizzle-orm";
 import type { FastifyInstance } from "fastify";
 import { withTenantReadCtx, withTenantWriteCtx } from "../db/rls.js";
 import {
+	appointments,
 	labOrderEvents,
 	labOrders,
 	organizations,
@@ -116,7 +117,6 @@ describe("Role 3 (Curator) & Role 4 (Assistant / Senior Nurse) + Solo-Doctor RBA
 			await tx.insert(organizations).values({
 				id: ORG_ID,
 				name: "Тестовая клиника Роли 3 и 4",
-				slug: `role3-4-6g-${ORG_ID.slice(0, 8)}`,
 				clinicMode: "small_clinic",
 			});
 
@@ -213,7 +213,7 @@ describe("Role 3 (Curator) & Role 4 (Assistant / Senior Nurse) + Solo-Doctor RBA
 				doctorId: DOCTOR_ID,
 				name: "Комплексная ортопедия 36–37",
 				status: "Approved",
-				totalPriceKopecks: 18500000,
+				totalPriceKopecks: 18500000n,
 				totalPrice: "185000",
 			});
 
@@ -594,40 +594,74 @@ describe("Role 3 (Curator) & Role 4 (Assistant / Senior Nurse) + Solo-Doctor RBA
 		};
 		const now = new Date("2026-12-24T10:00:00.000Z");
 		const later = new Date("2026-12-24T11:00:00.000Z");
-		const baseAppt = {
+		const baseAppt: typeof appointments.$inferSelect = {
+			id: generateUuidV7(),
 			organizationId: ORG_ID,
 			patientId: PATIENT_ID,
 			doctorUserId: DOCTOR_ID,
 			assistantUserId: null,
 			chairId: null,
-			status: "confirmed" as const,
+			status: "confirmed",
 			startsAt: now,
 			endsAt: later,
+			reason: null,
 			comment: null,
 			parentAppointmentId: null,
 			stageIndex: null,
 			clinicalStage: null,
 			toothNumber: null,
 			diagnosisMkb10: null,
+			isOverbooking: false,
+			hasScheduleConflict: false,
+			conflictGroupId: null,
+			isTrainingSandbox: false,
 			createdAt: now,
 			updatedAt: now,
-			deletedAt: null,
-			version: 1,
+			rebookingSourceVisitId: null,
+			rebookingDeltaMinutes: null,
+			attributedRole: null,
+			attributedUserId: null,
+			attributionReason: null,
+			treatmentPlanId: null,
+			stageId: null,
 		};
-		const activeLabOrder = {
+		const activeLabOrder: typeof labOrders.$inferSelect = {
 			id: LAB_ORDER_ID,
 			organizationId: ORG_ID,
 			patientId: PATIENT_ID,
-			doctorUserId: DOCTOR_ID,
+			treatmentPlanId: null,
+			appointmentId: null,
+			fittingAppointmentId: null,
+			parentLabOrderId: null,
+			doctorId: DOCTOR_ID,
+			doctorName: null,
+			laboratoryId: null,
 			laboratoryName: "Лаб Тест",
 			orderNumber: "ЗТЛ-1",
 			secureToken: "tok-1",
 			toothFdi: "24, 25, 26",
 			material: "Коронка циркониевая",
 			colorVita: "A2",
-			status: "received" as const,
+			status: "received",
+			stage: null,
 			dueDate: now,
-			priceKopecks: 1500000,
+			clinicalNotes: null,
+			labComments: null,
+			attachedImageUrl: null,
+			priceKopecks: 1500000n,
+			labCostKopecks: 0n,
+			isWarranty: false,
+			warrantyLiabilityType: null,
+			remakeReason: null,
+			isLockedInstalled: false,
+			installedAt: null,
+			paidFromCashOperationId: null,
+			labPartnerId: null,
+			linkedAppointmentId: null,
+			settledActId: null,
+			sentAt: null,
+			completedAt: null,
+			cancelledAt: null,
 			createdAt: now,
 			updatedAt: now,
 		};
@@ -637,12 +671,12 @@ describe("Role 3 (Curator) & Role 4 (Assistant / Senior Nurse) + Solo-Doctor RBA
 				{ ...baseAppt, id: generateUuidV7(), reason: "Восстановление зуба пломбой при лечении поверхностного кариеса" },
 				{ ...baseAppt, id: generateUuidV7(), reason: "Протезирование зуба коронкой из диоксида циркония" },
 				{ ...baseAppt, id: generateUuidV7(), reason: "Консультация", toothNumber: 25 },
-			] as Parameters<typeof extractAppointments>[0],
+			],
 			report,
 			[
 				activeLabOrder,
-				{ ...activeLabOrder, id: generateUuidV7(), status: "completed" as const, toothFdi: "36" },
-			] as Parameters<typeof extractAppointments>[2],
+				{ ...activeLabOrder, id: generateUuidV7(), status: "completed", toothFdi: "36" },
+			],
 		);
 		assert.equal(extracted[0]?.labOrder ?? null, null, "Air-Flow must have 0 labOrder");
 		assert.equal(extracted[1]?.labOrder ?? null, null, "Surface caries must have 0 labOrder");

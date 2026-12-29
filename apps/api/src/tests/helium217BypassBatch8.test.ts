@@ -25,6 +25,7 @@ import { registerDiarySigningRoutes } from "../routes/diary/signingRoutes.js";
 import { registerDicomwebRoutes } from "../routes/dicomweb/modules/dicomwebRegistration.js";
 import { registerTemplateCrudRoutes } from "../routes/documentTemplatesModules/templateCrudRoutes.js";
 import { authTokenSecret, resetAuthSecretCacheForTests } from "../security/authSecret.js";
+import { resetKeyRingCacheForTests } from "../security/keyRing.js";
 import {
 	CLINIC_TOKEN_HEADER,
 	getRequestIdentity,
@@ -50,6 +51,7 @@ const FOREIGN_VISIT_ID = fixtureUuid(FIXTURE_NS, 7);
 const DUMMY_UUID = "00000000-0000-4000-8000-000000000217";
 const ADMIN_SECRET = "h217-production-admin-secret-regression-0123456789";
 const TEST_AUTH_TOKEN_SECRET = "h217-prod-auth-token-secret-synthetic-fixture-0123456789";
+const TEST_ENCRYPTION_KEY = "h217-prod-encryption-key-synthetic-fixture-0123456789";
 
 interface RouteProbe {
 	readonly label: string;
@@ -202,15 +204,18 @@ describe("Helium-217 allowAdminSecretBypass Batch 8 regression (PG18)", () => {
 	let revokedStaffToken = "";
 	const prevNodeEnv = process.env.NODE_ENV;
 	const prevAuthSecret = process.env.AUTH_TOKEN_SECRET;
+	const prevEncryptionKey = process.env.CLINIC_ENCRYPTION_KEY;
 	const prevSecret = process.env.DENTE_CLINICAL_ADMIN_SECRET;
 	const prevSettingsSecret = process.env.DENTE_SETTINGS_ADMIN_SECRET;
 
 	before(async () => {
 		process.env.NODE_ENV = "production";
 		process.env.AUTH_TOKEN_SECRET = TEST_AUTH_TOKEN_SECRET;
+		process.env.CLINIC_ENCRYPTION_KEY = TEST_ENCRYPTION_KEY;
 		process.env.DENTE_CLINICAL_ADMIN_SECRET = ADMIN_SECRET;
 		process.env.DENTE_SETTINGS_ADMIN_SECRET = ADMIN_SECRET;
 		resetAuthSecretCacheForTests();
+		resetKeyRingCacheForTests();
 
 		await purgeFixtureOrganizations([ORG_ID, FOREIGN_ORG_ID]);
 
@@ -227,7 +232,6 @@ describe("Helium-217 allowAdminSecretBypass Batch 8 regression (PG18)", () => {
 						organizationId: ORG_ID,
 						fullName: "Владелец Тестовый Б8",
 						role: "owner",
-						loginId: `h217-owner-${OWNER_USER_ID.slice(0, 8)}`,
 						isMedicalWorker: true,
 						canSignMedicalRecords: true,
 						isActive: true,
@@ -237,7 +241,6 @@ describe("Helium-217 allowAdminSecretBypass Batch 8 regression (PG18)", () => {
 						organizationId: ORG_ID,
 						fullName: "Отозванная Сессия Б8",
 						role: "owner",
-						loginId: `h217-revoked-${REVOKED_USER_ID.slice(0, 8)}`,
 						isMedicalWorker: true,
 						canSignMedicalRecords: true,
 						isActive: true,
@@ -258,7 +261,6 @@ describe("Helium-217 allowAdminSecretBypass Batch 8 regression (PG18)", () => {
 					organizationId: FOREIGN_ORG_ID,
 					fullName: "Чужой Владелец Б8",
 					role: "owner",
-					loginId: `h217-fowner-${FOREIGN_OWNER_ID.slice(0, 8)}`,
 					isMedicalWorker: true,
 					canSignMedicalRecords: true,
 					isActive: true,
@@ -352,11 +354,14 @@ describe("Helium-217 allowAdminSecretBypass Batch 8 regression (PG18)", () => {
 		else process.env.NODE_ENV = prevNodeEnv;
 		if (prevAuthSecret === undefined) delete process.env.AUTH_TOKEN_SECRET;
 		else process.env.AUTH_TOKEN_SECRET = prevAuthSecret;
+		if (prevEncryptionKey === undefined) delete process.env.CLINIC_ENCRYPTION_KEY;
+		else process.env.CLINIC_ENCRYPTION_KEY = prevEncryptionKey;
 		if (prevSecret === undefined) delete process.env.DENTE_CLINICAL_ADMIN_SECRET;
 		else process.env.DENTE_CLINICAL_ADMIN_SECRET = prevSecret;
 		if (prevSettingsSecret === undefined) delete process.env.DENTE_SETTINGS_ADMIN_SECRET;
 		else process.env.DENTE_SETTINGS_ADMIN_SECRET = prevSettingsSecret;
 		resetAuthSecretCacheForTests();
+		resetKeyRingCacheForTests();
 	});
 
 	test("NODE_ENV=production: missing staffToken with missing/forged/valid x-dente-admin-secret returns 401/403 on every hardened route", async () => {

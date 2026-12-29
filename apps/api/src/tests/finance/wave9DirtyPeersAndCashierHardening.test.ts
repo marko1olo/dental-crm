@@ -489,7 +489,7 @@ describe("Wave 9: 4 dirty peers fail-closed + remaining Кассир purge", () 
 			patientId: PATIENT_OSN,
 			clientMutationId: generateUuidV7(),
 			operationKind: "sale",
-			paymentChannel: "card",
+			paymentChannel: "pos_sb_pilot",
 			amountKopecks: 50_000,
 		});
 		const doneOsn = await confirmPaymentSagaTerminal(
@@ -501,8 +501,16 @@ describe("Wave 9: 4 dirty peers fail-closed + remaining Кассир purge", () 
 				checkDeviceStatusFn: async () => ({
 					online: true,
 					paperOk: true,
+					coverClosed: true,
+					fnPresent: true,
+					fnFiscalized: true,
 					shiftExceeded24h: false,
 					shiftExpiresInMinutes: 1200,
+					modelName: "Emulator",
+					fnSerial: "9960440302145896",
+					kktSerialNumber: "000000000001",
+					lastCheckAt: new Date().toISOString(),
+					latencyMs: 1,
 				}),
 			},
 		);
@@ -524,7 +532,7 @@ describe("Wave 9: 4 dirty peers fail-closed + remaining Кассир purge", () 
 			patientId: PATIENT_EMPTY,
 			clientMutationId: generateUuidV7(),
 			operationKind: "sale",
-			paymentChannel: "card",
+			paymentChannel: "pos_sb_pilot",
 			amountKopecks: 50_000,
 		});
 		const doneEmpty = await confirmPaymentSagaTerminal(
@@ -536,8 +544,16 @@ describe("Wave 9: 4 dirty peers fail-closed + remaining Кассир purge", () 
 				checkDeviceStatusFn: async () => ({
 					online: true,
 					paperOk: true,
+					coverClosed: true,
+					fnPresent: true,
+					fnFiscalized: true,
 					shiftExceeded24h: false,
 					shiftExpiresInMinutes: 1200,
+					modelName: "Emulator",
+					fnSerial: "9960440302145896",
+					kktSerialNumber: "000000000001",
+					lastCheckAt: new Date().toISOString(),
+					latencyMs: 1,
 				}),
 			},
 		);

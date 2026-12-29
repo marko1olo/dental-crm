@@ -550,6 +550,10 @@ describe("Wave 08Y-1 Hardening 6G (PG18 + real Fastify + real FS)", () => {
 				organizationId: ORG_A,
 				authMode: "staff_token",
 				role: "owner",
+				clinicalRole: null,
+				canSignMedicalRecords: false,
+				fullName: null,
+				sessionId: null,
 				userId: null,
 			},
 			exportScope: "patients_csv",
@@ -572,7 +576,6 @@ describe("Wave 08Y-1 Hardening 6G (PG18 + real Fastify + real FS)", () => {
 				const check = await evaluateForeignPatientAccess({
 					organizationId: ORG_A,
 					principal: {
-						organizationId: ORG_A,
 						authMode: "staff_token",
 						role: "doctor",
 						userId: DOC_A,
@@ -627,7 +630,6 @@ describe("Wave 08Y-1 Hardening 6G (PG18 + real Fastify + real FS)", () => {
 			evaluateForeignPatientAccess({
 				organizationId: ORG_A,
 				principal: {
-					organizationId: ORG_A,
 					authMode: "staff_token",
 					role: "doctor",
 					userId: DOC_A,
@@ -656,7 +658,6 @@ describe("Wave 08Y-1 Hardening 6G (PG18 + real Fastify + real FS)", () => {
 			evaluateForeignPatientAccess({
 				organizationId: ORG_A,
 				principal: {
-					organizationId: ORG_A,
 					authMode: "staff_token",
 					role: "doctor",
 					userId: DOC_A,
@@ -1070,7 +1071,7 @@ describe("Wave 08Y-1 Hardening 6G (PG18 + real Fastify + real FS)", () => {
 						patientId: PATIENT_B,
 						fromDoctorId: DOC_A,
 						targetSpecialty: "orthopedics",
-						urgency: "normal",
+						urgency: "routine",
 						reason: "Чужой пациент",
 						slaHours: 24,
 					}),

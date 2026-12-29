@@ -546,8 +546,9 @@ describe("H-65: Cold Media Offload Worker & Tier-1 Scout Fallback (6G PG18)", ()
 					async (tx) => {
 						await tx.insert(migrationMediaBackfillQueue).values({
 							organizationId: ORG_A,
+							targetPatientId: PATIENT_A,
 							externalUrlEncrypted: "enc:cross-tenant-probe",
-							expectedSha256: expectedSha,
+							sha256: expectedSha,
 							state: "pending",
 						});
 					},
