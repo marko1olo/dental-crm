@@ -85,3 +85,399 @@
   - `bactericidalShiftAutopilotHandler.ts`, `handleUnsealKraftPackage.ts` и `labOrderMarkInstalledDb.ts` переведены с UTC-даты на локальный `clinicTimeZone`.
   - В `stornoBatchRestoration.ts` тип `PreferredBatchAllocation.batchId` исправлен на `string | null` без `as unknown as string`.
   - `serviceCatalogItemSchema`, `pricelistReadQueries.ts`, `pricelistWriteMutations.ts`, `settings/types.ts` и `procedureApplyDeductionHandler.ts` дополнены целочисленными `*Kopecks`-полями; `handleExportPricelist` переведён на потоковую keyset-выборку `getServiceCatalogBatchForOrganization`; `parseOds` ограничен по строкам (`MAX_ODS_ROWS_PER_SHEET = 50_000`) и выбранному листу.
+
+---
+
+## 📦 Архивный блок (Batch 3, `2026-12-29`) — перенос 1:1 из `.agents/WAREHOUSE_AND_SUPPLY.md`
+
+<!-- archived-range: L214-L602 -->
+## 🧹 9. Инквизиторская зачистка сирот и канонический SSOT контур (Мандаты 8bd, 8ap, 8x, 8zg)
+
+* **Ликвидация 68 файлов-клонов и сирот (`git rm`)**:
+  * Удалены устаревшие дубликаты `consumablesRoutes/` (5 файлов), `inboundModal/` (13 файлов), `inboundWaybill/` (10 файлов), `shiftBatchModules/` (14 файлов), `batchWriteoffTypes.ts` (1 файл), устаревшие UI-компоненты `acceptanceWaybills/` (8 файлов), мертвые сироты старого списания `writeoff/` (15 файлов).
+  * Устранены устаревшие шимы с чужими брендами и номерами приказов: `identMaterialWriteoffEngine.ts` и `default804nBomCatalog.ts` переведены на канонические SSOT `clinicalMaterialWriteoffEngine.ts` и `defaultServiceBomCatalog.ts`.
+* Сквозная замена потёмкинских симуляторов:
+  * В `DirectWarehouseLauncher.tsx` ин-мемори мокап `WarehouseStudioModal` заменен на канонический боевой `InventoryView` с реальным Fastify API и PostgreSQL 18.
+* Очистка от дев-жаргона:
+  * Устранена утечка «(Мандат 8n)» в пользовательском интерфейсе (`BatchWriteoffShiftStats.tsx`) и аудит-логах транзакций БД (`useConsumablesBatchWriteoff.ts`, `shiftBatchExecution.ts`).
+
+---
+
+## 🚀 10. Тотальная хирургия дубликатов Склада и Расходников (34 файла-клона снесено через `git rm`)
+
+* **Ликвидировано 34 паразитных файла-клона через `git rm` (Мандаты 8bd, 8ap, 8x)**:
+  1. Дубликаты студий: `WarehouseHubModal.tsx`, `WarehouseHubStudioModal.tsx`, `WarehouseManagerModal.tsx`.
+  2. Дубликаты списаний: `ShiftBatchDeductionModal.tsx`, `ShiftBatchWriteoffModal.tsx`, `WarehouseBatchWriteoffModal.tsx`, `writeoff/ClinicalWriteoffModal.tsx`.
+  3. Дубликаты накладных: `AcceptanceWaybillsModal.tsx`, `WarehouseInboundInvoiceModal.tsx`, `InventoryInboundInvoiceModal.tsx`.
+  4. Шимы каталога и таблиц: `InventoryStockTable.tsx`, `components/InventoryStockTable.tsx`, `WarehouseItemsTable.ts`, `inventoryCatalogData.ts`.
+  5. *Мертвый кластер `warehouseManagerModules/` (9 файлов)*: `WarehouseManagerActPreview.tsx`, `WarehouseManagerFooter.tsx`, `WarehouseManagerHeader.tsx`, `WarehouseManagerTable.tsx`, `WarehouseManagerToolbar.tsx`, `index.ts`, `types.ts`, `useWarehouseManagerLogic.ts`, `warehouseManagerPresets.ts`.
+  6. *Мертвый кластер `deductionModalModules/` (9 файлов)*: `DeductionModalContextBar.tsx`, `DeductionModalFooter.tsx`, `DeductionModalHeader.tsx`, `DeductionModalItemRow.tsx`, `deductionCalculationUtils.ts`, `deductionModalTypes.ts`, `standardTherapistKit.ts`, `useConsumablesConfirmation.ts`, `useConsumablesDeductionLogic.ts`.
+  7. *Мертвый кластер `acceptanceWaybills/` (5 файлов)*: `acceptanceWaybillsPrintExport.ts`, `useAcceptanceWaybillsApiPoster.ts`, `useAcceptanceWaybillsItemsManager.ts`, `useAcceptanceWaybillsState.ts`, `waybillApiSender.ts`.
+* Утвержденные единые канонические SSOT:
+  * 🏛️ Складской экран: [`InventoryView.tsx`](file:///C:/Clinic_MVP/dental-crm/apps/web/src/components/InventoryView.tsx) и [`WarehouseStockTable.tsx`](file:///C:/Clinic_MVP/dental-crm/apps/web/src/components/inventory/WarehouseStockTable.tsx) (калиброванные 7 колонок, FEFO, Soft Overdraft, Apple HIG).
+  * ⚡ Списание расходников приёма и смены: [`ConsumablesBatchWriteoffModal.tsx`](file:///C:/Clinic_MVP/dental-crm/apps/web/src/components/inventory/ConsumablesBatchWriteoffModal.tsx) (270 строк, 1 клик по нормам техкарт, автономия врача, 0 блокировок).
+  * 📋 Приходные накладные поставщиков: [`InboundWaybillModal.tsx`](file:///C:/Clinic_MVP/dental-crm/apps/web/src/components/inventory/InboundWaybillModal.tsx) (458 строк, партионный учет FEFO, сканер кодов, автоприход).
+  * 📊 Таблица складских остатков: [`WarehouseStockTable.tsx`](file:///C:/Clinic_MVP/dental-crm/apps/web/src/components/inventory/WarehouseStockTable.tsx) (калиброванные 7 колонок, подсветка сроков).
+  * 🖥️ Экран склада: [`InventoryView.tsx`](file:///C:/Clinic_MVP/dental-crm/apps/web/src/components/InventoryView.tsx) и лаунчер [`DirectWarehouseLauncher.tsx`](file:///C:/Clinic_MVP/dental-crm/apps/web/src/components/inventory/DirectWarehouseLauncher.tsx).
+* Искоренение советского канцелярита форм (Мандат 8x):
+  * Ликвидированы технические метки «ТОРГ-12», «М-11», «0504230» в кнопках и UI; внедрены живые медицинские термины («Приходная накладная», «Акт списания материалов»).
+* **4-State Visual Proof на живом приложении (100% личный осмотр через `read_file`)**:
+  * ☀️ PC Light (1440×900, 138 KB): `docs/proofs/warehouse/01_warehouse_stock_table_pc_light.png`
+  * 🌙 PC Dark (1440×900, 136 KB): `docs/proofs/warehouse/02_warehouse_stock_table_pc_dark.png`
+  * ☀️ Mobile Light (390×844 Apple HIG, 126 KB): `docs/proofs/warehouse/03_warehouse_stock_mobile_light.png`
+  * 🌙 Mobile Dark (390×844 Apple HIG, 126 KB): `docs/proofs/warehouse/04_warehouse_stock_mobile_dark.png`
+
+---
+
+## 🛡️ 11. Red Team Хирург-Чинильщик: Зачистка 25 сирот и калибровка каталога (Мандаты 8bd, 8ap, 8x, 8ze)
+
+* **Ликвидация 25 мертвых файлов-сирот через `git rm`**:
+  1. `InventoryStockTableRow.tsx`
+  2. `InventoryMobileCards.tsx`
+  3. `WarehouseStockMobileCards.tsx`
+  4. Папка `stockTable/` (6 файлов): `StockTableBody.tsx`, `StockTableHeader.tsx`, `StockTableEmptyState.tsx`, `StockTablePaginationRow.tsx`, `types.ts`, `useInventoryTableState.ts`.
+  5. Папка `stockTableRow/` (5 файлов): `StockRowActionsCell.tsx`, `StockRowFefoCell.tsx`, `StockRowNameCell.tsx`, `StockRowStockCell.tsx`, `stockRowViewModel.ts`.
+  6. Папка `mobileCards/` (11 файлов): `MobileCardsEmptyState.tsx`, `MobileSheetBarcodeScanner.tsx`, `MobileSheetHeader.tsx`, `MobileSheetStepper.tsx`, `MobileStockActionSheet.tsx`, `MobileStockCard.tsx`, `MobileStockCardHeader.tsx`, `MobileStockCardMenu.tsx`, `MobileStockCardStats.tsx`, `types.ts`, `useMobileCardsState.ts`.
+  7. Очищен сиротский экспорт из `apps/web/src/components/inventory/index.ts`.
+* Устранение 4 дефектов боевого кода:
+  1. `inventoryDeductionRunner.ts:225`: Заменен канцелярит «в карте 043/у» на чистый медицинский русский «в медицинской карте».
+  2. `WarehouseCatalogView.tsx:130, 150`: Кнопки «Оприходовать» и «Списать расходники за смену» приведены к Apple HIG высоте `h-11 sm:h-8 min-h-[44px] sm:min-h-[32px]`.
+  3. `WarehouseCatalogView.tsx:182`: `truncate leading-tight` заменен на `break-words leading-snug` для предотвращения обрезания длинных наименований препаратов.
+  4. `WarehouseStockTable.tsx:219`: Нестандартный `focus:outline-hidden` заменен на канонический `focus:outline-none`.
+* Верификация тестов и скриншот-гейт:
+  * Все 61 файл тестов склада в `apps/web/src/components/inventory/__tests__/` (240 тестов) пройдены со 100% успехом (Exit Code 0).
+  * API-тест демона `apps/api/src/services/daemons/sanpinAndInventory.test.ts` (17 тестов) пройден с Exit Code 0.
+  * `npm run check:encoding` чист (22 606 файлов).
+  * 4-State Proofs сняты на живом приложении, размер каждого $\ge 125$KB, лично отсмотрены через `read_file`.
+
+---
+
+## 🎖️ 12. Red Team Хирург-Чинильщик: Полная ликвидация DEF-WARE-01..05, форм Госкомстата и комиссий (Мандаты 8bd, 8x, 8zg, 8bi, 8bj, 8e, 8n)
+
+* **Ликвидация мертвого сиротского кластера `WarehouseOverviewTab` (`git rm`)**:
+  1. `WarehouseOverviewTab.tsx`
+  2. `overviewTab/WarehouseOverviewKpiBar.tsx`
+  3. `overviewTab/WarehouseOverviewTable.tsx`
+  4. `acceptanceWaybills.css`
+  5. Очищен реэкспорт из `apps/web/src/components/inventory/index.ts`.
+* Замена советских форм Госкомстата на легкие медицинские бланки клиники (DEF-WARE-01):
+  * ИНВ-3 (ОКУД 0317004) -> «Инвентаризационная ведомость остатков материалов».
+  * ИНВ-19 (ОКУД 0317019) -> «Сличительная ведомость инвентаризации материалов».
+  * ТОРГ-16 (ОКУД 0330216) -> «Акт списания материалов клиники».
+  * ТОРГ-12 Госкомстата 1998 г. -> «Приходная накладная материалов клиники».
+  * ТОРГ-13 (ОКУД 0330213) -> «Накладная перемещения материалов».
+  * ТОРГ-2 -> «Акт расхождения при приемке материалов».
+  * М-11 (ОКУД 0315003) -> «Требование на выдачу материалов клиники».
+  * ОКУД 0504230 -> «Акт списания материалов клиники».
+* Ликвидация комиссий из 4 человек (DEF-WARE-02):
+  * В `warehouseCommissionPresets.ts` и `warehouseInventoryPrintForms.ts` устранена советская комиссия из 4 человек со строгим председателем; утверждение проводится единолично материально ответственным лицом (МОЛ).
+* Искоренение спек-дампинга «без комиссии из 3 человек» (DEF-WARE-03):
+  * Из кнопок, тулбаров, тултипов и тостов (`SeniorNurseDisposalActFooter.tsx`, `SeniorNurseDisposalPassportBar.tsx`, `useSeniorNurseDisposalActLogic.ts`, `packageWriteoffExecution.ts`, `WarehousePackageButtons.tsx`) вычищен дев-жаргон. Лейблы приведены к чистому клиническому языку («Утвердить акт списания», «Единоличное утверждение МОЛ»).
+* 4-State Visual Proofs:
+  * ☀️ PC Light (1440×900, 138 KB): `docs/proofs/warehouse/01_warehouse_stock_table_pc_light.png`
+  * 🌙 PC Dark (1440×900, 137 KB): `docs/proofs/warehouse/02_warehouse_stock_table_pc_dark.png`
+  * 📱 Mobile Light (390×844, 203 KB): `docs/proofs/warehouse/03_warehouse_stock_mobile_light.png`
+  * 🌙 Mobile Dark (390×844, 201 KB): `docs/proofs/warehouse/04_warehouse_stock_mobile_dark.png`
+
+---
+
+## 🛠️ 13. Red Team Fixer: Ликвидация советского канцелярита, дедупликация shared и токенизация HIG (Мандаты 8bd, 8x, 8am, 8v, 8bi, 8bj)
+
+* **Шаг 1: Дедупликация экспорта `@dental/shared`**:
+  * В `packages/shared/src/index.ts` удален паразитный дубликат строки 221 (`export * from "./warehouse/index.js"`).
+* **Шаг 2: Ликвидация пустой директории `components/warehouse`**:
+  * Тест `warehouseModularFacade.test.ts` перенесен в каноническую директорию `apps/web/src/tests/warehouseModularFacade.test.ts`.
+  * Пустая директория `apps/web/src/components/warehouse/` удалена из Git (`git rm`).
+* Шаг 3: Искоренение советских форм Госкомстата и кодов ОКПО:
+  * В `useWarehouseInventoryState.ts` советские наименования Госкомстата («Печать ИНВ-3», «Печать ИНВ-19», «Печать ТОРГ-16») заменены на чистый медицинский язык: «Ведомость инвентаризации остатков», «Акт сличительной ведомости» и «Акт списания материалов клиники».
+  * Устранены советские коды ОКПО и искусственные комиссии из бланков инвентаризации.
+  * В `warehouseInventoryPrintForms.ts` и `printMaterialWaybill.ts` заголовки обновлены до чистого клинического языка: «Требование-накладная на выдачу материалов», «Инвентаризационная ведомость остатков», «Акт сличительной ведомости».
+* Шаг 4: Замена хардкодных цветов на дизайн-токены HIG:
+  * `WarehouseStockTable.tsx`: кнопки и рамки переведены на `var(--danger)` и `var(--danger-soft)`.
+  * `InventoryStockAdjustForm.tsx`: дефицит и кнопки списания переведены на `var(--danger)`.
+  * `BatchTrackingItemCard.tsx`: бейджи и кнопки списания просрочки переведены на `var(--danger)` и `var(--teal)`.
+  * `BatchWriteoffShiftStats.tsx`: хардкодные amber-стили переведены на `var(--warning)` и `var(--warning-soft)`.
+  * `ClinicalWriteoffQuickStrip.tsx`: пакет гигиены переведен на `var(--teal)` / `var(--primary)`.
+* Шаг 5: Инвариант мягкого овердрафта по Мандату 8v:
+  * В `packages/shared/src/inventory/procedureBom/types.ts` рудимент `preventNegativeStock` помечен `@deprecated`, а `softNegativeStockAllowed: true` гарантирован как безусловный дефолт CRM.
+* Машинные гейты и 4-State Visual Proofs:
+  * `npm run check:encoding`: 0 ошибок (20 970 файлов проверено).
+  * `npm run check:buttons` и `npm run check:react-hooks`: 0 нарушений (Exit Code 0).
+  * `npm run check:css-tokens`: Exit Code 0.
+  * Полный пакет тестов склада (61 файл, 222 теста) в `apps/web/src/components/inventory/__tests__/`: Exit Code 0.
+  * 4 скриншота высокого разрешения (Light/Dark x PC/Mobile) лично отсмотрены через `read_file`.
+
+---
+
+## ⚔️ 14. Red Team Fixer: Ликвидация двойного списания, галлюцинаций смены и снос межскладских грузовиков (Мандаты 8bd, 8bi, 8bj, 8e, 8n)
+
+* Ликвидация 200% двойного списания расходников:
+  * В `apps/web/src/store/inventoryStore.ts` добавлен параметр `skipNetworkSync?: boolean`.
+  * В `apps/web/src/components/inventory/deductionModules/bomDeductionNetworkSync.ts` вызов `deductStock` переведен на локальное оптимистичное обновление (`skipNetworkSync: true`), а единый сетевой вызов идет через `/api/inventory/:orgId/auto-bom-deduct`.
+* Искоренение галлюцинаций смены и мутаций БД при чтении:
+  * В `apps/api/src/services/treatmentConsumables/shiftBatch/shiftSummaryQueries.ts` удалены вымышленные процедуры и fallback `todaysVisits.length || 8`.
+  * Удалена мутация БД (`tx.insert`) из GET-запроса смены. При отсутствии визитов возвращается честный нулевой отчет (`completedVisitsCount: 0`, `breakdown: []`).
+  * В `apps/web/src/components/inventory/writeoff/useConsumablesBatchWriteoff.ts` мок с 12 визитами заменен на честный нулевой Empty State.
+* **Снос потемкинских грузовиков и сирот (`git rm`)**:
+  * Удалена симуляция межскладской логистики: `apps/web/src/components/inventory/transfers/` (33 файла, фальшивые статусы диспетчера и ТОРГ-13).
+  * Удален синтетический каталог-симулятор `warehouseCatalogData.ts` (327 строк моков).
+  * Удален сервис-дубликат `apps/api/src/services/treatmentConsumableDeductionService.ts` с объединением в канонический `TreatmentConsumablesService`.
+* Искоренение микрофизики стекла и советских бланков:
+  * В `packages/shared/src/warehouse/autoVisitBomEngine.ts` ликвидирован симулятор веса осколков стекла карпул (`calculateClassBWasteWeightKg`).
+  * Печатные формы очищены от бланков Госкомстата (ИНВ-3, ИНВ-19, ТОРГ-12, ТОРГ-16, М-11) и переведены на чистую медицинскую терминологию («Инвентаризационная ведомость остатков материалов», «Сличительная ведомость материалов клиники», «Приходная накладная материалов клиники»).
+
+---
+
+## 🔬 15. Red Team Fixer: Домен №39 «Стерилизация, автоклавы, журналы СанПиН 3.3686-21, азопирамовые пробы и крафт-пакеты» (Мандаты 8bd, 8e, 8n, 8x, 8am, 8bj, 8al)
+
+* **ДЕФЕКТ №1: Идемпотентная привязка крафт-пакетов к медицинской карте (`kraftDiaryLink.ts`)**:
+  * Ликвидирована фиктивная заглушка `attachKraftPackageToDiary`, игнорировавшая данные пакета.
+  * Реализовано бесшовное связывание реквизитов автоклава, цикла, индикатора и крафт-пакета со структурированным полем `appliedMaterials` (SOAP протокола) и строковыми представлениями дневника приёма.
+  * Гарантирована строгая идемпотентность: повторное сканирование одного и того же пакета не дублирует запись стерилизации в медкарте.
+* **ДЕФЕКТ №2: Строгая валидация парсера штрихкодов (`kraftBarcodeParser.ts`)**:
+  * Устранен ложно-положительный результат `isValid: true` при пустых или пробельных строках.
+  * Пустой ввод детерминированно возвращает `isValid: false`, `isExpired: true`, `errorMessage: "Штрихкод крафт-пакета не указан или пуст."`.
+* **ДЕФЕКТ №3: Токенизация и ликвидация хардкода `#334155` (Мандат 8am)**:
+  * В `SterilizationBatchCycleModal.tsx`, `SanPinSterilizationJournal.tsx`, `CleaningControlTab.tsx` и `sanpin.css` ликвидирован хардкод `dark:border-[#334155]` и `divide-[#334155]`. Все контуры переведены на семантический токен `var(--line)`.
+* ДЕФЕКТ №4: Осознанная селекция сирот (Мандат 8bj):
+  * Удалены реальные сироты (`SanpinUvAndCleaningRegisterTab.tsx` — 8-строчный дублирующий фасад, заменен прямым реэкспортом `UvAndCleaningTab`, и `SanpinUvAndCleaningSubHeader.tsx` с 0 импортов).
+  * Подтверждена неприкосновенность активных модулей печати и журналов (`autoclaveMonthlyJournalPrint.ts`, `AutoclavePrintHelpers.ts`, `bactericidalShiftHelpers.ts`, `generalCleaningPrintHelpers.ts` и др.), используемых боевым интерфейсом.
+* Машинные гейты и 4-State Visual Proofs (Мандат 8al):
+  * Все тесты СанПиН (14 в `sanpinAutoInventory.test.ts`, 14 в `sanpinInventoryAutopilot.test.ts`, 9 в `sterilization043QuickScannerLink.test.ts`, 30 в `sanpin.test.ts`, 310 в `apps/web/src/components/sanpin/__tests__/`) — 100% GREEN (Exit Code 0).
+  * `npm run check:encoding`: 0 ошибок (20 140 файлов проверено).
+  * Сняты и лично отсмотрены через `read_file` 4 скриншота высокого разрешения в `docs/proofs/sanpin/`:
+    * ☀️ PC Light (1440×900, 127 KB): `01_sanpin_studio_pc_light_1440x900.png`
+    * 🌙 PC Dark (1440×900, 162 KB): `02_sanpin_studio_pc_dark_1440x900.png`
+    * 📱 Mobile Light (390×844, 166 KB): `03_sanpin_studio_mobile_light_390x844.png`
+    * 🌙 Mobile Dark (390×844, 175 KB): `04_sanpin_studio_mobile_dark_390x844.png`
+
+---
+
+## 🔒 16. Red Team Fixer Surgeon: Ликвидация угроз дедлоков PostgreSQL (40P01), транзакционность каталога и копеечный расчет по Мандату 8bm (Мандаты 8e, 8n, 8v, 8bm, 8be)
+
+* ДЕФЕКТ №1: Предотвращение дедлоков PostgreSQL (40P01) при параллельных списаниях и сторно:
+  * В `apps/api/src/routes/inventory/writeOffModules/writeOffFefoExecution.ts`: перед выполнением цикла списания партий внедрена детерминированная сортировка позиций по `itemId` (`const sortedItems = [...items].sort((a, b) => (a.itemId || a.inventoryItemId || a.id || a.name || '').localeCompare(b.itemId || b.inventoryItemId || b.id || b.name || ''));`). Это исключает взаимные блокировки при параллельных `SELECT ... FOR UPDATE`.
+  * В `apps/api/src/routes/inventory/storno/stornoOperationHandlers.ts`: внедрена сортировка `materialsToRestore` по `itemId` перед локом `SELECT ... FOR UPDATE` и восстановлением партий.
+* ДЕФЕКТ №2: Транзакционность и изоляция каталога номенклатуры и технологических карт:
+  * В `apps/api/src/routes/inventory/itemCatalog/itemCatalogMutations.ts`: мутации `handleUpdateInventoryItem`, `handlePatchInventoryItem`, `handleDeleteInventoryItem` обернуты в атомарные транзакции `await db.transaction(async (tx) => ...)`, блокирующие запись через `tx.select()...for("update")` и исключающие гонки данных (race conditions) при одновременном списании и модификации.
+  * В `apps/api/src/routes/inventory/procedureRuleRoutes.ts`: создание и обновление технологических правил списания (BOM) обернуты в единый атомарный блок `await db.transaction(async (tx) => ...)`.
+* ДЕФЕКТ №3: Канонический копеечный расчет и ликвидация кустарных округлений (Мандат 8bm):
+  * В `apps/api/src/routes/inventory/supplierInvoices/invoiceDraftAndItems.ts` и `invoiceStatusAndApproval.ts`: кустарные вычисления `Math.round(rub * 100)` и `Number((kop / 100).toFixed(2))` заменены на канонические функции из `@dental/shared` (`rublesToKopecks`, `kopecksToRubles`).
+* **ДЕФЕКТ №4: Ликвидация blind cast `any` в патче номенклатуры (Мандат 8be)**:
+  * В `apps/api/src/routes/inventory/itemCatalog/itemCatalogMutations.ts`: `const patchData: Record<string, any>` заменено на строгий интерфейс Drizzle `const patchData: Partial<typeof inventoryItems.$inferInsert>`.
+* Машинные гейты:
+  * Юнит-тест `apps/api/src/tests/routes/inventoryIntegrityAndDeadlockDefense.test.ts`: 3 из 3 тестов — 100% PASS (Exit Code 0).
+  * `npm run check:encoding`: 0 ошибок (19 980 файлов проверено).
+  * Проверка TypeScript в затронутых модулях инвентаря: 0 ошибок компилятора.
+
+---
+
+## 🏥 17. Red Team Fixer Surgeon: Канонический SSOT техкарт процедур (BOM), ликвидация float-арифметики и снос симуляторов физического мира (Мандаты 8bd, 8e, 8n, 8v, 8bm, 8bj, 8bf)
+
+* ДЕФЕКТ №1: Устранение троевластия техкарт (BOM) в пользу канонического SSOT:
+  * Каноническим SSOT техкарт процедур в PostgreSQL 18 утверждены таблицы `procedure_tech_cards` и `procedure_tech_card_items`.
+  * В `apps/api/src/services/treatmentConsumables/applyProcedureConsumablesDeduction.ts` логика переведена на первоочередной опрос `procedure_tech_cards`.
+  * В `apps/api/src/services/inventory/fefoModules/procedureBomResolver.ts` внедрен прямой поиск по `procedure_tech_cards` и `procedure_tech_card_items` с fallback на эталонный справочник 804н.
+* **ДЕФЕКТ №2: Полная изоляция multi-tenant RLS через `withTenantCtx`**:
+  * В `applyProcedureConsumablesDeduction.ts` и `visitWriteOffHandlers.ts`: устранены все утечки сырых запросов через глобальный `db` снаружи контекста тенанта. Все проверки идемпотентности, выборки техкарт, блокировки `FOR UPDATE` и списания выполняются строго внутри `withTenantCtx(organizationId, async (tx) => ...)`.
+* **ДЕФЕКТ №3: Физический снос (`git rm`) мертвых симуляторов физического мира**:
+  * Удален `quickCarpuleDisposal.ts` (поштучный симулятор актов списания карпул снаружи RLS).
+  * Удален `procedureBomDbResolver.ts` (дублирующий модуль резолвера).
+  * Удалены `kraftDiaryLink.ts` и `kraftPackageProtocolLink.ts` (засорение SOAP 043/у номерами крафт-пакетов; инструменты стерильны по умолчанию).
+  * В `apps/api/src/routes/inventory/consumables/visitWriteOffHandlers.ts` удален мертвый эндпоинт `POST /:organizationId/deduct/tooth-treatment`.
+  * В `apps/api/src/services/inventory/materialDeduction.ts` удален `recordSanpinWasteIfApplicable` (генерация 150г отходов класса Б регуляркой по слову «вата/марля»).
+* ДЕФЕКТ №4: Ликвидация float-арифметики и кустарного деления на 100:
+  * В `quickWriteoffPresets.ts`: устранены дробные рубли `"12.5"`, `"3.5"`.
+  * В `statutoryBomResolver.ts` и `procedureBomDefaultFallback.ts`: кустарные вычисления `(kopecks / 100).toFixed(2)` заменены на канонический `kopecksToRubles` из `@dental/shared`.
+  * В `bomDeductionCalculator.ts`: ручной расчет форматирования заменен на `formatKopecksToRub`.
+* Машинные гейты:
+  * 47 из 47 тестов склада и стерилизации (100% PASS): `sanpinAutoInventory.test.ts`, `sanpinInventoryAutopilot.test.ts`, `carpuleQueue.test.ts`, `warehouseSoftOverdraftAndTechCardInquisitor.test.ts`, `inventoryAutoDeduct.test.ts`, `materialDeductionDeadlockFree.test.ts`.
+  * `packages/shared` typecheck: 0 ошибок (Exit Code 0).
+  * `apps/api` typecheck: 0 ошибок в складских и BOM модулях.
+  * `npm run check:encoding`: 0 ошибок (19 996 файлов).
+
+---
+
+## 🛡️ 18. Red Team Fixer Surgeon: Ликвидация 12 дефектов СанПиН, стерилизации и автоклавирования (DEF-1 — DEF-12) (Мандаты 8v, 8aa, 8bo, 8zp, 8bg, 8am, 8zr)
+
+* **ДЕФЕКТ №1: Разорванные транзакции и глобальный db снаружи tx (`createAutoclaveBatchCycleHandler.ts`)**:
+  * Вся цепочка создания цикла стерилизации, теста предстерилизационной очистки (ПСО) и списания крафт-пакетов/индикаторов со склада объединена в единый атомарный блок `withTenantCtx(organizationId, async (tx) => { ... })`.
+  * Ликвидировано антипаттерновое проглатывание ошибок ПСО через `.catch()`. Вся мутация строго неделима по ACID.
+* ДЕФЕКТ №2: Ликвидация плавающих void промисов списания склада:
+  * В `createSterilizationLogHandler.ts`, `sterilizationBarcodeHandler.ts`, `handleUnsealKraftPackage.ts`, `handleAutofillShift.ts`: вызовы `executeSterilizationConsumablesDeduction` переведены с `void ... .catch(() => null)` на `await executeSterilizationConsumablesDeduction(..., tx)` внутри единой транзакции с RLS.
+* ДЕФЕКТ №3: Сквозная принудительная защита Idempotency-Key для мутаций СанПиН:
+  * В `apps/api/src/plugins/idempotencyPlugin.ts` (`enforceForPaths`) добавлены регулярные выражения маршрутов стерилизации, журналов и бакламп:
+    * `/^\/api\/sanpin\/sterilization\/(?:quick-norm|shift-batch|cycles)/`
+    * `/^\/api\/registers\/(?:autofill-shift|autofill-month|sanpin\/shift-close)/`
+    * `/^\/api\/registers\/(?:bactericidal\/(?:shift-autopilot|open-morning-shift|close-evening-shift)|medical-waste\/quick-shift-bundle|cleaning\/autopilot-month)/`
+  * В `SterilizationBatchCycleModal.tsx` внедрена сквозная передача клиентского заголовка `Idempotency-Key: crypto.randomUUID()`.
+* ДЕФЕКТ №4: Ликвидация вызова несуществующего роута /api/sanpin/pso:
+  * В `SterilizationBatchCycleModal.tsx` удален вызов несуществующего роута `/api/sanpin/pso` (отдававшего 404). В `handleLaunchCycle` и `handleLaunchShiftMacroBatch` закреплены канонические SSOT роуты `quick-norm` и `shift-batch`.
+* ДЕФЕКТ №5: Устранение обхода safeParse с падением в сырой req.body:
+  * В `bactericidalShiftAutopilotHandler.ts`, `openMorningShiftHandler.ts`, `closeEveningShiftHandler.ts`, `handleAutofillShift.ts`, `handleAutofillMonth.ts`: при `!parsed.success` возвращается `reply.code(400).send({ error: 'ValidationError', message: parsed.error.issues[0]?.message })`. Код работает строго с верифицированным `parsed.data`.
+* ДЕФЕКТ №6: Ликвидация гонки данных (lost update) при инкременте часов бакламп:
+  * В `bactericidalShiftAutopilotHandler.ts`, `openMorningShiftHandler.ts`, `closeEveningShiftHandler.ts`: выборка оборудования `bactericidalEquipments` перенесена внутрь транзакции `tx` со строгой пессимистичной блокировкой `.for("update")`.
+* ДЕФЕКТ №7: Синхронизация наработки ламп в месячном автопилоте:
+  * В `executeMonthAutofillTransaction.ts`: внедрен подсчет фактически сгенерированных минут дезинфекции и атомарное обновление `bactericidalEquipments.totalOperatingHours` и `lampStatus` за весь сгенерированный месяц.
+* ДЕФЕКТ №8: Строгая Zod-валидация UUID параметров :id:
+  * В `updateSterilizerEquipmentHandler.ts`, `deleteSterilizerEquipmentHandler.ts`, `cleaningCrudHandlers.ts`, `psoCrudHandlers.ts`: внедрена валидация `z.string().uuid().safeParse(...)` для предотвращения падений PostgreSQL с 500 ошибкой при невалидных UUID.
+* ДЕФЕКТ №9: Устранение байпаса авторизации готовности кресла и кабинетов:
+  * В `chairReadinessRoutes.ts`: добавлен обязательный гейт `requireResolvedStaffOrAdminOrganizationId` в GET-эндпоинт `/api/registers/cabinet-readiness` и устранено проглатывание 401/403 через `try/catch` в POST-эндпоинтах.
+* ДЕФЕКТ №10: Детерминированная сериализация ISO-дат со строгой таймзоной Z:
+  * В `bactericidalShiftAutopilotHandler.ts`, `openMorningShiftHandler.ts`, `closeEveningShiftHandler.ts`: конкатенация дат переведена на честный ISO формат (`${dateStr}T08:00:00Z`).
+* ДЕФЕКТ №11: Токенизация темной темы по Мандату 8am:
+  * В `CleaningControlTab.tsx`: хардкод `dark:hover:bg-[#1e293b]/50` заменен на семантический токен `dark:hover:bg-[var(--paper-soft)]/50`.
+* ДЕФЕКТ №12: Замена сырых console.error/warn на структурированный логгер:
+  * В сервисе `sanpinDaemon` создан модуль `logger.ts` (`sanpinLogger`, `setSanpinDaemonLogger`). В `daemonScheduler.ts`, `sanpinCycleRunner.ts`, `inventoryDeductionRunner.ts` все вызовы `console.error` переведены на `sanpinLogger.error`.
+* Машинные гейты и верификация:
+  * Все 43 теста API СанПиН (`sanpinAndInventory.test.ts`, `sanpinSterilizationEngine.test.ts`, `sanpinSterilizationSsotAliases.test.ts`, `sanpinDecomposedModules.test.ts`, `sterilizationKitWriteOffInquisitor.test.ts`, `sterilizationLinkAutonomy.test.ts`) — 100% PASS (Exit Code 0).
+  * Все 43 теста веб-компонентов СанПиН (`batchAutoclaveShiftAndStock.test.ts`, `sanpinUnsealMandate8e.test.ts`, `sanpinAutoclaveJournalCycle.test.ts`, `autoSanpinShiftBatchAutonomy.test.ts`) — 100% PASS (Exit Code 0).
+  * Тесты `@dental/shared` — 100% PASS (Exit Code 0).
+  * Компилятор `tsc` в затронутых модулях API и Web — 0 ошибок (Exit Code 0).
+
+---
+
+## 🛡️ 19. Red Team Fixer Surgeon: Ликвидация 6 дефектов Склада и BOM (УЛИКА 1 — УЛИКА 6) (Мандаты 8e, 8n, 8v, 8aa, 8bo, 8be, 8az)
+
+* **УЛИКА 1: Синхронизация двойных колонок в `inventory_items` (`itemCatalogMutations.ts`)**:
+  * В `handleCreateInventoryItem`, `handleUpdateInventoryItem`, `handlePatchInventoryItem` гарантирована строгая консистентность полей: `stockQuantity` и `currentQty` записываются синхронно одинаковыми значениями, ликвидируя рассинхрон остатков и ложный овердрафт (`item.currentQty ?? item.stockQuantity`). Аналогично синхронизированы `minQty`/`criticalThreshold` и `pricePerUnit`/`unitCostRub`.
+* **УЛИКА 2: Устранение 404 и восстановление контракта `/api/inventory/shift-summary` (`writeOffBatchDeduction.ts`)**:
+  * В `writeOffBatchDeduction.ts` зарегистрированы канонические маршруты `GET /:organizationId/shift-summary` и `GET /shift-summary`, вызывающие `TreatmentConsumablesService.getShiftConsumablesSummary(...)`. В `writeOffAuditTrail.ts` убран конфликтный дубликат роута. Фронтенд `useConsumablesBatchWriteoff.ts` получает реальные данные расходников за смену без 404.
+* **УЛИКА 3: Физический снос фантомного файла `procedureBomDbResolver.ts` (`git rm`)**:
+  * Устранен служебный подлог в документации: файл `apps/api/src/services/treatmentConsumables/stockDeductionModules/procedureBomDbResolver.ts` удален из репозитория (`git rm`).
+  * В `apps/api/src/services/inventory/fefoModules/procedureBomResolver.ts` объединены все 3 эшелона поиска техкарт (`procedure_tech_cards`, `treatment_consumables`, `procedure_material_rules`) в единый канонический SSOT `findDbProcedureItems`. В `serviceBomRulesMatcher.ts` импорт переведен на единый SSOT.
+* **УЛИКА 4: Защита от взаимных блокировок PostgreSQL 40P01 (`writeOffFefoExecution.ts`)**:
+  * В `writeOffFefoExecution.ts` перед выполнением транзакционного цикла FEFO-списания внедрена детерминированная лексикографическая сортировка массива номенклатур по `inventoryItemId || id || itemId || name || itemName`. Исключен риск дедлока при одновременных списаниях.
+* **УЛИКА 5: Искоренение микро-симуляторов ватных валиков и перчаток из SSOT (`materialsAutoDeductionSsot.ts`)**:
+  * Из `packages/shared/src/inventory/materialsAutoDeductionSsot.ts` вычищены псевдо-клинические рецепты ватных валиков, салфеток, перчаток и слюноотсосов. Сохранены строго реальные клинические материалы (анестетики, композиты, кость, мембраны, NiTi файлы, адгезивы, шовный материал).
+* **УЛИКА 6: Физический снос файла-клона `warehouse/materialsAutoDeductionSsot.ts` (`git rm`)**:
+  * Удален дубликат размером 31 КБ: `git rm packages/shared/src/warehouse/materialsAutoDeductionSsot.ts`.
+  * В `packages/shared/src/warehouse/index.ts` и `packages/shared/src/inventory/index.ts` настроен единый канонический экспорт из `packages/shared/src/inventory/materialsAutoDeductionSsot.ts`.
+* Машинные гейты и двойной счётчик:
+  * `npm run typecheck -w @dental/shared`: 0 ошибок (Exit Code 0).
+  * `npm run typecheck -w @dental/api`: 0 ошибок (Exit Code 0).
+  * Все тесты инвентаря и BOM: 100% PASS (`inventoryIntegrityAndDeadlockDefense.test.ts`, `inventoryBatchWriteoffAndPatch.test.ts`, `inventoryAutoDeduct.test.ts`, `inventoryRedTeamBOMAndInvoices.test.ts`, `materialsAutoDeductionAndUnitsSsot.test.ts`, `inventoryMaterialsSsot.test.ts`).
+
+---
+
+## 🛡️ 20. Fixer Surgeon: Транзакционный каталог, упаковочные множители, копеечные DTO и ликвидация клона inventoryUnitsSsot (Мандаты 8e, 8n, 8v, 8aa, 8bo, 8bm, 8bf)
+
+* **Транзакционные мутации каталога номенклатуры (`itemCatalogMutations.ts`)**:
+  * В `handleCreateInventoryItem`, `handleUpdateInventoryItem`, `handlePatchInventoryItem` реализована сквозная поддержка клинических единиц измерения (`unit`: `мл`, `шт`, `упак`), категорий (`category`), примечаний (`notes`), упаковочных множителей (`packageMultiplier`) и копеечных закупочных цен (`purchasePriceKopecks` / `unitPriceKopecks`).
+  * Для БД выполняется строгое преобразование между целочисленными копейками и рублями через канонические функции `@dental/shared` (`rublesToKopecks`, `kopecksToRubles`), исключая ошибки округления float.
+* **Тихое списание по FEFO и Soft Negative Stock (`fefoStockService.ts`, `writeOffBatchDeduction.ts`)**:
+  * Обеспечено тихое списание по алгоритму FEFO (партии с наименьшим сроком годности расходуются первыми).
+  * При нехватке физического остатка (`quantity < 0`) транзакция не абортируется и не выбрасывает 422 ошибку: остаток уходит в мягкий овердрафт (`emergency_overdraft`, `isOverdraft: true`), возвращая статус `200 OK` с мягким предупреждением бэк-офиса без блокировки врача у кресла (Мандаты 8e, 8n, 8v, 8aa).
+* **Искоренение дубликата `warehouse/inventoryUnitsSsot.ts` (Мандат 8bf)**:
+  * Устранена коллизия TS2308 в `packages/shared/src/index.ts`. Файл `packages/shared/src/warehouse/inventoryUnitsSsot.ts` переведен в канонический ре-экспорт из `../inventory/inventoryUnitsSsot.js`.
+  * `packages/shared/src/inventory/inventoryUnitsSsot.ts` закреплен как единственный канонический SSOT единиц измерения и конвертации упаковок.
+* Машинные гейты и верификация:
+  * `npx tsc -p packages/shared/tsconfig.json --noEmit`: 0 ошибок (Exit Code 0).
+  * `npx tsc -p apps/api/tsconfig.json --noEmit`: 0 ошибок по модулям склада, FEFO и номенклатуры.
+  * Тесты: `materialsAutoDeductionAndUnitsSsot.test.ts` (9/9 PASS), `fefoStockService.test.ts` (4/4 PASS), `warehouseSoftOverdraftAndTechCardInquisitor.test.ts` (6/6 PASS), `inventoryBatchWriteoffAndPatch.test.ts` (7/7 PASS) — 100% PASS (Exit Code 0).
+  * `npm run check:encoding`: проверено 20 043 файлов, 0 ошибок (Exit Code 0).
+  * Личный осмотр скриншотов через `read_file`: 4-State Proof (`inventory_stock_pc_light_1440x900.png`, `inventory_stock_pc_dark_1440x900.png`, `inventory_stock_mobile_light_390x844.png`, `inventory_stock_mobile_dark_390x844.png`) в `docs/proofs/inventory/` и `docs/proofs/warehouse/` — 0px клиппинга, Apple HIG Bottom Sheet, Natural Thumb Zone, Soft Negative Stock бейдж овердрафта.
+
+---
+
+## 🛡️ 21. Red Team Fixer Surgeon: Ликвидация 6 дефектов списания имплантатов, BOM и Soft Negative Stock (Мандаты 8e, 8n, 8v, 8aa, 8bm, 8bo, 8az)
+
+* **ДЕФЕКТ №1: Устранение ложного фоллбэка и подмены бренда имплантата на Nobel Biocare (`deductImplantScrew.ts`)**:
+  * В `deductImplantScrew.ts` разделен поиск точного совпадения бренда от общего фоллбэка категории.
+  * Если конкретный бренд отсутствует в `CANONICAL_IMPLANT_WAREHOUSE_SEEDS`, код честно формирует наименование: `Имплантат ${input.implantBrand} Ø${input.implantDiameterMm}x${input.implantLengthMm}мм`, исключая фальсификацию бренда Straumann, Dentium или Osstem в складском учете и гарантийном паспорте пациента.
+* **ДЕФЕКТ №2: Списание биоматериалов через FEFO и честный мягкий овердрафт с транзакциями (`deductConsumables.ts`)**:
+  * Костный графт, коллагеновая мембрана и шовный материал переведены со слепого `UPDATE inventory_items` на канонический сервис `fefoStockService.deductFefo(tx, ...)`.
+  * При отсутствии карточки материала в клинике она автоматически создается со `stockQuantity: "0"` на основе `CANONICAL_BIOMATERIAL_SEEDS`, а списание проводится в мягкий овердрафт (`-1.000`) с обязательной проводкой в `inventory_transactions`.
+* **ДЕФЕКТ №3: Восстановление неразрывной цепочки списания BOM при кассовом расчете (`cashboxPaymentProcessor.ts`, `cashboxSchemas.ts`)**:
+  * В схему `cashboxPaymentRequestSchema` добавлены опциональные поля `cashierUserId` и `operatorId`.
+  * В транзакцию кассового сеттлмента перед переводом `treatmentItems` в `completed` встроен вызов `deductMaterialsForVisit(tx, { organizationId: orgId, visitId: effectiveVisitId, userId: cashierUserId, transactionType: "auto_deduct" })`. Исключен разрыв цепочки списания расходников визита.
+* **ДЕФЕКТ №4: Корректная передача упаковочного множителя `packageMultiplier` при автосписании BOM (`applyProcedureConsumablesDeduction.ts`)**:
+  * В вызов `convertInventoryUnit` передан `packageMultiplier: item.packageMultiplier ? Number(item.packageMultiplier) : undefined`, предотвращающий искажение норм расхода (карпулы анестезии 50 шт./пачка, штучные изделия).
+* **ДЕФЕКТ №5: Тотальная очистка дев-жаргона и спек-дампинга в примечаниях списаний (`bundleWriteoffService.ts`, `quickWriteoffService.ts`, `surgeryWriteoffService.ts`)**:
+  * Вычищены формулировки «...без комиссии из 3 человек», «1 клик, без комиссии», «в мягкий овердрафт без комиссии».
+  * Примечания переведены на профессиональный медицинский язык: «Списание стандартного комплекта смены», «Списание клинического набора», «Списание анестезии (СанПиН 3.3686-21)», «(мягкий овердрафт)».
+* **ДЕФЕКТ №6: Защита multi-tenant RLS в протоколе имплантации (`installationRoute.ts`, `installationBillingAndOdontogram.ts`)**:
+  * Вся неделимая транзакция регистрации имплантатов пакета All-on-4 / одиночной установки переведена на `withTenantCtx(orgId, async (tx) => { ... })`. Тип `tx` расширен до `DbExecutor` для совместимости с `TenantDb` в режиме `exactOptionalPropertyTypes: true`.
+* Машинные гейты и верификация:
+  * Все тесты склада, имплантации и FEFO: 100% PASS (Exit Code 0).
+  * `npm run check:diff`: 0 костылей, 0 нарушений.
+  * `npm run check:encoding`: 20 037 файлов проверено, 0 нарушений.
+  * `npm run check:doors`: 100% защита SSOT и API-дверей.
+  * `npm run check:ratchet`: 0 новых any, авто-храповик закручен на -14 float-делений.
+  * `tsc --noEmit` в затронутых модулях: 0 ошибок компилятора.
+
+---
+
+## 🛡️ 22. Red Team Fixer Surgeon: Ликвидация 6 дефектов Склада, RLS-транзакций, советского канцелярита и копеечного расчета (Мандаты 8bm, 8bo, 8x, 8bi, 8ap, 8d)
+
+* **ДЕФЕКТ №1: Канонический расчет копеек в пользовательских строках списания (`inventoryMathCustomLine.ts`)**:
+  * В `createQuickCustomLineItem` ручной расчет `typeof options.unitCostRub === "number" ? Math.round(options.unitCostRub * 100) : parseKopecks(...)` заменен на канонический `rublesToKopecks(options.unitCostRub)` из `@dental/shared`. Устранено нарушение Мандата 8bm.
+* **ДЕФЕКТ №2: Канонический расчет копеек в хуке инвентаризации (`useInventoryViewAudit.ts`)**:
+  * В маппинге строк аудита заменен кустарный расчет `Math.round((parseFloat(it.unitCostRub) || 0) * 100)` на канонический `rublesToKopecks(parseFloat(it.unitCostRub) || 0)`.
+* **ДЕФЕКТ №3: Сквозная multi-tenant RLS изоляция в мутациях каталога номенклатуры (`itemCatalogMutations.ts`)**:
+  * Во всех 4 мутациях (`handleCreateInventoryItem`, `handleUpdateInventoryItem`, `handlePatchInventoryItem`, `handleDeleteInventoryItem`) сырые транзакции `await db.transaction(...)` заменены на канонические `await withTenantCtx(organizationId, async (tx) => ...)`. Гарантирована изоляция данных филиалов и исключены утечки записей через FORCE RLS.
+* **ДЕФЕКТ №4: Сквозная multi-tenant RLS изоляция в складской книге остатков (`stockLedgerRoutes.ts`)**:
+  * В `handleStockAdjustment` неделимая транзакция блокировки `SELECT ... FOR UPDATE` и списания партий переведена с `db.transaction` на `await withTenantCtx(organizationId, async (tx) => ...)`.
+* **ДЕФЕКТ №5: Искоренение советского канцелярита, номеров приказов и фиктивного ОКПО (`useInventoryViewAudit.ts`, `useWarehouseAuditState.ts`, `useWarehouseInventoryState.ts`)**:
+  * Номер документа `ИНВ-...` заменен на канонический медицинский номер `АКТ-ИНВ-...`.
+  * Удален советский номер приказа `ПР-44/ИНВ` и убран фиктивный ОКПО `49201948` / `12345678` (Мандаты 8x, 8bi).
+* **ДЕФЕКТ №6: Очистка фантомного комментария в фасаде СанПиН (`sanpin.ts`)**:
+  * Из шапки фасада маршрутов `sanpin.ts` удалена строка с несуществующим файлом `chairReadinessRoutes.ts` (Мандат 8ap).
+* **ДОПОЛНИТЕЛЬНО: Сенсорные тач-таргеты кнопок пакетов списания (`WarehousePackageButtons.tsx`)**:
+  * Все 6 кнопок панели пакетного списания приведены к Apple HIG стандарту `min-h-[44px] h-11 sm:h-9` (Мандат 8d, WCAG).
+* Машинные гейты и верификация:
+  * `inventoryIntegrityAndDeadlockDefense.test.ts`: 3/3 PASS (Exit Code 0).
+  * Все 57 файлов тестов склада `apps/web/src/components/inventory`: 185/185 PASS (Exit Code 0).
+  * `inventoryBatchWriteoffAndPatch.test.ts`, `sanpinAndInventory.test.ts`, `inventoryHygieneBundle.test.ts`: 25/25 PASS (Exit Code 0).
+  * `npx tsc -p apps/api/tsconfig.json --noEmit`: 0 ошибок (Exit Code 0).
+  * `npm run check:diff`: 0 костылей (Exit Code 0).
+  * `npm run check:encoding`: 19 981 файлов проверено, 0 нарушений (Exit Code 0).
+
+---
+
+## 🛡️ 23. Red Team Fixer Surgeon: Ликвидация дефектов Домена 44 DEF-1 — DEF-6 (Мандаты 8e, 8n, 8v, 8bm, 8bo, 8bf, 8x, 8bi)
+
+* **ДЕФЕКТ №1 (Sev 1, Утечка арендаторов и cross-tenant OOM)**:
+  * В `apps/api/src/routes/inventory/procedureRuleRoutes.ts:79` внедрен обязательный фильтр `.where(inArray(procedureTechCardItems.techCardId, cardIds))` при выборке элементов техкарт. Исключена утечка строк чужих клиник и исчерпание памяти Fastify.
+* **ДЕФЕКТ №2 (Sev 2, Рассинхрон двойных колонок остатков склада)**:
+  * В `apps/api/src/routes/inventory/stockLedgerRoutes.ts:240` обеспечено строго синхронное обновление колонок: `set({ stockQuantity: String(newStock), currentQty: String(newStock), updatedAt: new Date() })`.
+* **ДЕФЕКТ №3 (Sev 2, Самодельный расчет рублей и форматирование)**:
+  * В `packages/shared/src/inventory/materialsAutoDeductionSsot.ts:341-344` ликвидированы ручные операции деления `/ 100` и самодельная конкатенация строк. Импортированы и задействованы канонические SSOT функции `@dental/shared/src/money.ts` (`formatKopecksToRub`, `kopecksToRubles`).
+* **ДЕФЕКТ №4 (Sev 2, Float оценка склада и накопление погрешности)**:
+  * В `apps/api/src/routes/inventory/itemCatalog/itemCatalogQueries.ts:20-29` и `apps/api/src/services/treatmentConsumables/inventoryReports.ts` агрегация суммарной стоимости склада переведена на целочисленные копейки `totalValuationKopecks: bigint` через `rublesToKopecks` и `kopecksToRubles` без накапливающего погрешность `toFixed(2)`.
+* **ДЕФЕКТ №5 (Sev 2, Split-Brain техкарт и норм процедур BOM)**:
+  * В `apps/api/src/routes/inventory/consumables/techCardNormHandlers.ts` (`POST /`, `DELETE /:id`) и `apps/api/src/services/treatmentConsumables/recipeService/recipeMutations.ts` внедрена непрерывная синхронизация с каноническими таблицами `procedure_tech_cards` и `procedure_tech_card_items`. Канонический резолвер `procedureBomResolver.ts` гарантированно видит все создаваемые и модифицируемые нормы списания.
+* **ДЕФЕКТ №6 (Sev 3, Советские рудименты, ОКПО и дев-жаргон)**:
+  * В `apps/web/src/components/inventory/audit/warehouseAuditTypes.ts` поля `organizationOkpo` переведены в опциональные (`readonly organizationOkpo?: string | undefined;`), в `warehouseAuditValidation.ts` снято требование обязательного председателя комиссии для соло-врача и небольших клиник (Мандат 8n).
+  * В `apps/web/src/components/inventory/useInventoryQuickWriteoff.ts:79` заметка с дев-жаргоном заменена на чистую клиническую: `"Списание анестетика по протоколу приёма"`.
+  * В `apps/api/src/services/inventory/fefoModules/fefoDeficitResolver.ts:6` удален неиспользуемый мертвый импорт `InsufficientStockError`.
+* Машинные гейты и верификация:
+  * `vitest run packages/shared/src/inventory/`: 4 файла, 83 теста — 100% PASS (Exit Code 0).
+  * `vitest run packages/shared/src/tests/inventoryMaterialsSsot.test.ts`: 7 тестов — 100% PASS (Exit Code 0).
+  * `npx tsx --test apps/api/src/tests/routes/inventoryDecomposition.test.ts`: 7 тестов — 100% PASS (Exit Code 0).
+  * `npx tsx --test apps/api/src/services/treatmentConsumablesService.test.ts`: 8 тестов — 100% PASS (Exit Code 0).
+  * `npx tsx --test apps/web/src/components/inventory/__tests__/warehouseInventoryEngine.auditValidation.test.ts`: 2 теста — 100% PASS (Exit Code 0).
+  * `npx tsx --test apps/web/src/components/inventory/__tests__/warehouseInventoryEngine.torg16AndExports.test.ts`: 4 теста — 100% PASS (Exit Code 0).
+  * `npx tsx --test apps/web/src/components/inventory/__tests__/warehouseSuite.inventoryAudit.test.ts`: 2 теста — 100% PASS (Exit Code 0).
+  * `npm run check:encoding`: 19 990 файлов проверено, 0 нарушений (Exit Code 0).
+  * `npm run check:diff`: 0 костылей (Exit Code 0).
+
+---
+
+## 🛡️ 24. Red Team Fixer Surgeon: Ликвидация дефектов FEFO списания и синхронизация техкарт BOM (Домен 23 & 44) (Мандаты 8e, 8n, 8v, 8aa, 8bo, 8az)
+
+* **Ликвидация сбоя ReferenceError в резолвере дефицита (`fefoDeficitResolver.ts`)**:
+  * В `apps/api/src/services/inventory/fefoModules/fefoDeficitResolver.ts` переменная `purchaseOrderDraft` вынесена на верхний уровень функции. Устранен `ReferenceError: purchaseOrderDraft is not defined`, вызывавший падение `500 Internal Server Error` при успешном FEFO-списании без дефицита.
+* **Восстановление недостающего импорта eq в унифицированном движке списания (`unifiedStockDeductionEngine.ts`)**:
+  * В `apps/api/src/services/treatmentConsumables/unifiedStockDeductionEngine.ts` добавлен импорт `eq` из `drizzle-orm`. Ликвидирована ошибка `eq is not defined` при вызове списания ТМЦ за смену (`shift-deduct`).
+* **Применение миграции схемы PostgreSQL 18 для альтернативных позиций техкарт**:
+  * Накатана миграция `0287_procedure_tech_card_alternatives.sql` (`alternative_inventory_item_id`, `is_optional`). Таблицы `procedure_tech_card_items` приведены в 100% соответствие со схемой Drizzle.
+* **Машинная верификация**:
+  * `apps/api/src/tests/routes/chairsideVisitBomFefoIntegration.test.ts`: 4/4 PASS (Exit Code 0);
+  * `apps/api/src/tests/routes/inventoryRedTeamBOMAndInvoices.test.ts`: 3/3 PASS (Exit Code 0);
+  * `apps/api/src/tests/routes/pricelistCatalogInquisition.test.ts`: 8/8 PASS (Exit Code 0).
+
+---
+
+---
+

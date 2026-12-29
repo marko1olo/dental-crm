@@ -1,5 +1,9 @@
 # Архитектура электронных листков нетрудоспособности и справок (ЭЛН)
 
+> **Срез синхронизации `2026-12-29` (`HEAD = 16f39c65ab`, коммит `7ad467bd2f` `PkgB-Part1`):**
+> - В `elnEngineModules/dentalIcd10DurationNorms.ts`, `elnModal/sickLeaveStateDefaults.ts`, `elnModal/useSickLeaveFormState.ts`, `elnModal/IncapacityPeriodCard.tsx`, `elnModal/DiagnosisParametersFields.tsx` и `sickLeave/__tests__/sickLeaveElnEngine.test.ts` **убраны клинические/бюрократические дефолты ЭЛН** и переведён расчёт дней нетрудоспособности на строгую **UTC day math** (без сдвига на границе суток/DST).
+> - Указанные ниже размеры строк модулей отражают первичный срез декомпозиции; актуальная длина `dentalIcd10DurationNorms.ts` выросла после `7ad467bd2f`.
+
 ## 1. Контекст и ликвидация потемкинских деревень (Мандаты 8wy, 8zu, 8f)
 Ранее в модуле больничных листов (`apps/web/src/components/documents/sickLeave/`) присутствовали бутафорские компоненты («потемкинские деревни»):
 - `ElnDigitalSignatureSection.tsx` — фейковый симулятор КриптоПро с таймерами и невалидными сертификатами;
