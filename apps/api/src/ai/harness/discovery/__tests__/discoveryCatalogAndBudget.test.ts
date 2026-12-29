@@ -27,7 +27,10 @@ import { registerClinicProfileRoutes } from "../../../../routes/settings/clinicP
 import { treatmentPlanRoutes } from "../../../../routes/treatmentPlanRoutes.js";
 import { ROLE_PERMISSIONS } from "../../../../security/permissions.js";
 import { TAINT_LOCKED_MULTIPLEXER_ACTIONS } from "../../../c1c4/untrustedDataGuard.js";
-import { CopilotActionManager } from "../../../copilotActionManager.js";
+import {
+	CopilotActionManager,
+	type ActionTxHelpers,
+} from "../../../copilotActionManager.js";
 import {
 	handleCrmCall,
 	mcpGatewayTool,
@@ -981,14 +984,26 @@ test("CopilotActionManager.confirmAction injects confirmed:true for crm_call and
 			{ domain: "settings_ops", action: "apply_batch", args: { patches: [] } },
 			{ organizationId: orgId, userId, skipPersist: true },
 		);
-		const fakeTx = {
-			update: () => ({
-				set: () => ({
-					where: () => ({
-						returning: async () => [{ id: "call-crm-1" }],
+		const makeWriteTxHelpers = (): ActionTxHelpers => {
+			const txStub = {
+				update: () => ({
+					set: () => ({
+						where: () => ({
+							returning: async () => [{ id: "call-crm-1" }],
+						}),
 					}),
 				}),
-			}),
+			};
+			const proxyTx = new Proxy(txStub, {
+				get(target, prop, receiver) {
+					if (prop in target) return Reflect.get(target, prop, receiver);
+					throw new Error(`Unexpected TenantDb property access in test stub: ${String(prop)}`);
+				},
+			});
+			return {
+				runWriteTx: async <T>(fn: (tx: Parameters<NonNullable<ActionTxHelpers["runWriteTx"]>>[0] extends (tx: infer TTx) => unknown ? TTx : never) => Promise<T>): Promise<T> =>
+					Reflect.apply(fn, undefined, [proxyTx]),
+			};
 		};
 		const confirmRes = await manager.confirmAction(
 			{
@@ -1005,9 +1020,7 @@ test("CopilotActionManager.confirmAction injects confirmed:true for crm_call and
 			},
 			"call-crm-1",
 			undefined,
-			{
-				runWriteTx: async (fn) => fn(fakeTx as Parameters<typeof fn>[0]),
-			},
+			makeWriteTxHelpers(),
 		);
 		assert.equal(confirmRes.ok, true, `confirmAction failed: ${JSON.stringify(confirmRes)}`);
 		assert.equal(capturedCalls.length, 1);
@@ -1018,6 +1031,22 @@ test("CopilotActionManager.confirmAction injects confirmed:true for crm_call and
 		assert.equal(capturedCalls[0]?.ctx.undoBatchId, undoBatchId);
 
 		// Second confirmAction with the same callId MUST fail (idempotent / no duplicate execution)
+		const emptyTxStub = {
+			select: () => ({
+				from: () => ({
+					where: () => ({
+						limit: async () => [],
+					}),
+				}),
+			}),
+			update: () => ({
+				set: () => ({
+					where: () => ({
+						returning: async () => [],
+					}),
+				}),
+			}),
+		};
 		const duplicateRes = await manager.confirmAction(
 			{
 				organizationId: orgId,
@@ -1030,8 +1059,10 @@ test("CopilotActionManager.confirmAction injects confirmed:true for crm_call and
 			"call-crm-1",
 			undefined,
 			{
-				runReadTx: async () => [],
-				runWriteTx: async () => [],
+				runReadTx: async <T>(fn: (tx: Parameters<NonNullable<ActionTxHelpers["runReadTx"]>>[0] extends (tx: infer TTx) => unknown ? TTx : never) => Promise<T>): Promise<T> =>
+					Reflect.apply(fn, undefined, [emptyTxStub]),
+				runWriteTx: async <T>(fn: (tx: Parameters<NonNullable<ActionTxHelpers["runWriteTx"]>>[0] extends (tx: infer TTx) => unknown ? TTx : never) => Promise<T>): Promise<T> =>
+					Reflect.apply(fn, undefined, [emptyTxStub]),
 			},
 		);
 		assert.equal(duplicateRes.ok, false);

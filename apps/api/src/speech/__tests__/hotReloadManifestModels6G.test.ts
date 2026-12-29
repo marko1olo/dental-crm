@@ -226,6 +226,7 @@ describe("Hot-reload ModelManifestV2 across speech, pricelist, migration, and ro
 					{
 						transcript: "жалобы боль в зубе три шесть проведено изоляция кофе дам",
 						specialty: "therapist",
+						source: "voice",
 					},
 					{ organizationId: SYNTH_ORG_ID },
 				),
@@ -236,7 +237,116 @@ describe("Hot-reload ModelManifestV2 across speech, pricelist, migration, and ro
 		assert.equal(result.polishMode, "deterministic_neural");
 		assert.equal(result.modelName, "gemini-9-polish-fallback");
 
+		// Security negative: cross-provider fallback (gemini -> groq) must NEVER reuse explicitApiKey
+		applyModelManifestV2({
+			...SEED_MODEL_MANIFEST_V2,
+			manifestSeq: 1011,
+			slots: {
+				...SEED_MODEL_MANIFEST_V2.slots,
+				chairside_fast: {
+					models: ["gemini-9-polish-primary", "openai/gpt-oss-999b"],
+					provider: "gemini",
+					maxOutputTokens: 4096,
+				},
+				clinical_reasoning: {
+					models: ["custom-non-gemini"],
+					provider: "custom_vendor",
+				},
+				clinical_vision: {
+					models: ["custom-non-gemini"],
+					provider: "custom_vendor",
+				},
+			},
+		});
+		const crossProviderCalls: Array<{ url: string; auth: string | null; model: string }> = [];
+		globalThis.fetch = async (url, init) => {
+			const parsedBody = JSON.parse(String(init?.body ?? "{}")) as { model?: string };
+			const auth = new Headers(init?.headers).get("Authorization");
+			const model = parsedBody.model ?? "";
+			crossProviderCalls.push({ url: String(url), auth, model });
+			if (model === "gemini-9-polish-primary") {
+				return new Response(JSON.stringify({ error: { message: "overloaded" } }), {
+					status: 500,
+					headers: { "Content-Type": "application/json" },
+				});
+			}
+			return new Response(
+				JSON.stringify({
+					id: "chatcmpl-cross-1",
+					object: "chat.completion",
+					created: 1700000000,
+					model,
+					choices: [
+						{
+							index: 0,
+							message: {
+								role: "assistant",
+								content: JSON.stringify({
+									normalizedTranscript: "Жалобы: боль в зубе 36. Проведено: изоляция коффердамом.",
+									warnings: [],
+								}),
+							},
+							finish_reason: "stop",
+						},
+					],
+				}),
+				{ status: 200, headers: { "Content-Type": "application/json" } },
+			);
+		};
+
+		// Without GROQ_API_KEY: Groq fallback must NOT fire and SYNTH_KEY must never reach api.groq.com
+		const crossNoGroqKey = await runWithAiPrivacyContext(
+			{
+				organizationId: SYNTH_ORG_ID,
+				privacyMode: "anonymized_cloud",
+				feature: "speech_polish",
+			},
+			() =>
+				polishSpeechTranscript(
+					{
+						transcript: "жалобы боль в зубе три шесть проведено изоляция кофе дам",
+						specialty: "therapist",
+						source: "voice",
+					},
+					{ organizationId: SYNTH_ORG_ID },
+				),
+		);
+		assert.equal(crossNoGroqKey.polishMode, "deterministic");
+		assert.equal(
+			crossProviderCalls.some((c) => c.url.includes("groq.com")),
+			false,
+			"Cross-provider Groq fallback must not be called with Gemini BYOK key",
+		);
+
+		// With GROQ_API_KEY: Groq fallback uses ONLY SYNTH_GROQ_KEY, never SYNTH_KEY
+		process.env.GROQ_API_KEY = SYNTH_GROQ_KEY;
+		crossProviderCalls.length = 0;
+		const crossWithGroqKey = await runWithAiPrivacyContext(
+			{
+				organizationId: SYNTH_ORG_ID,
+				privacyMode: "anonymized_cloud",
+				feature: "speech_polish",
+			},
+			() =>
+				polishSpeechTranscript(
+					{
+						transcript: "жалобы боль в зубе три шесть проведено изоляция кофе дам",
+						specialty: "therapist",
+						source: "voice",
+					},
+					{ organizationId: SYNTH_ORG_ID },
+				),
+		);
+		const groqCall = crossProviderCalls.find((c) => c.url.includes("groq.com"));
+		assert.ok(groqCall, "Expected Groq fallback call when GROQ_API_KEY is configured");
+		assert.equal(groqCall.auth, `Bearer ${SYNTH_GROQ_KEY}`);
+		assert.equal(groqCall.auth?.includes(SYNTH_KEY) ?? false, false);
+		assert.equal(crossWithGroqKey.polishMode, "deterministic_neural");
+		assert.equal(crossWithGroqKey.modelName, "openai/gpt-oss-999b");
+		delete process.env.GROQ_API_KEY;
+
 		// Empty eligible Gemini set -> honest neuralEnabled=false without hardcoded fallback leak
+		resetModelManifestV2Cache();
 		applyModelManifestV2({
 			...SEED_MODEL_MANIFEST_V2,
 			manifestSeq: 102,
@@ -550,7 +660,8 @@ describe("Hot-reload ModelManifestV2 across speech, pricelist, migration, and ro
 			() =>
 				callGroqPricelist(
 					{
-						sourceKind: "photo",
+						sourceName: "test-pricelist.png",
+						sourceKind: "photo_ocr",
 						rawText: "",
 						imageBase64: "AAAA",
 						imageMimeType: "image/png",
@@ -596,8 +707,10 @@ describe("Hot-reload ModelManifestV2 across speech, pricelist, migration, and ro
 			() =>
 				callGroqPricelist(
 					{
+						sourceName: "test-pricelist.txt",
 						sourceKind: "text",
 						rawText: "Консультация 1000 руб",
+						imageMimeType: "image/png",
 						preferredSpecialty: "therapist",
 						useServerAi: true,
 					},

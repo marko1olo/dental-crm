@@ -672,8 +672,14 @@ async function callOpenAiCompatiblePolishWithKeyRotation(input: {
 		}
 
 		try {
+			const sameProviderAsPrimary =
+				fallback.provider === input.config.provider;
+			const reusableByokKey = sameProviderAsPrimary
+				? input.config.explicitApiKey
+				: null;
 			const fallbackBase = baseUrlForProvider(fallback.provider, {
 				privacyMode: effectivePrivacyMode,
+				isByok: Boolean(reusableByokKey),
 			});
 			const fallbackKeyProviderId = keyProviderForPolishProvider(
 				fallback.provider,
@@ -681,6 +687,8 @@ async function callOpenAiCompatiblePolishWithKeyRotation(input: {
 			if (!fallbackBase) continue;
 
 			if (fallbackBase.usesSealedGateway) {
+				// Keep explicitApiKey null on the Sealed Gateway path so callOpenAiCompatiblePolish
+				// preserves isSealed=true / enforceSealedRelay=true and never leaks BYOK to the relay.
 				const fallbackConfig: SpeechPolishConfig = {
 					deterministicEnabled: true,
 					neuralEnabled: true,
@@ -698,6 +706,34 @@ async function callOpenAiCompatiblePolishWithKeyRotation(input: {
 					config: fallbackConfig,
 					transcript: input.transcript,
 					specialty: input.specialty,
+					organizationId: input.organizationId,
+					userId: input.userId,
+				});
+				result.warnings.push(
+					`Текст очищен через резервную модель ${fallback.model} (${fallback.provider}).`,
+				);
+				return { ...result, modelUsed: fallback.model };
+			}
+
+			if (reusableByokKey) {
+				const fallbackConfig: SpeechPolishConfig = {
+					deterministicEnabled: true,
+					neuralEnabled: true,
+					provider: fallback.provider,
+					providerLabel: polishProviderLabels[fallback.provider],
+					baseUrl: fallbackBase.url,
+					usesSealedGateway: false,
+					explicitApiKey: reusableByokKey,
+					keyProviderId: fallbackKeyProviderId,
+					modelName: fallback.model,
+					maxTranscriptChars: input.config.maxTranscriptChars,
+					warnings: [],
+				};
+				const result = await callOpenAiCompatiblePolish({
+					config: fallbackConfig,
+					transcript: input.transcript,
+					specialty: input.specialty,
+					apiKey: reusableByokKey,
 					organizationId: input.organizationId,
 					userId: input.userId,
 				});

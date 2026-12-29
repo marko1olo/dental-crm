@@ -212,7 +212,7 @@ describe("AgentHarness R4A — Sticky KV, Modular/Cloptima, ReAct 14, Autonomy, 
 				organizationId: TEST_ORG,
 				model: "deepseek/deepseek-v4.1-flash-1214",
 				messages: [{ role: "user", content: "Проверка failover 402" }],
-				maxTokens: 64,
+				max_tokens: 64,
 			});
 
 			assert.equal(seenAuthHeaders.length, 2, "Must retry with 2nd Modular key instead of banning the model");
@@ -264,6 +264,9 @@ describe("AgentHarness R4A — Sticky KV, Modular/Cloptima, ReAct 14, Autonomy, 
 			observedCalls.push(params);
 			return {
 				id: "r4a-kv-1",
+				object: "chat.completion",
+				created: 1766700000,
+				model: params.model ?? "r4a-stub-model",
 				choices: [{ index: 0, message: { role: "assistant", content: "Принято, карта проверена." }, finish_reason: "stop" }],
 				usage: { prompt_tokens: 200, completion_tokens: 15, total_tokens: 215 },
 			};
@@ -329,6 +332,9 @@ describe("AgentHarness R4A — Sticky KV, Modular/Cloptima, ReAct 14, Autonomy, 
 			if (callIndex === 1) {
 				return {
 					id: "malformed-1",
+					object: "chat.completion",
+					created: 1766700000,
+					model: params.model ?? "r4a-stub-model",
 					choices: [{ index: 0, message: { role: "assistant", content: "<｜DSML｜function_calls><｜DSML｜invoke name=\"patient_search\">" }, finish_reason: "MALFORMED_NATIVE_TOOL_CALL" }],
 				};
 			}
@@ -336,6 +342,9 @@ describe("AgentHarness R4A — Sticky KV, Modular/Cloptima, ReAct 14, Autonomy, 
 			if (callIndex <= 3) {
 				return {
 					id: `tc-${callIndex}`,
+					object: "chat.completion",
+					created: 1766700000,
+					model: params.model ?? "r4a-stub-model",
 					choices: [
 						{
 							index: 0,
@@ -361,6 +370,9 @@ describe("AgentHarness R4A — Sticky KV, Modular/Cloptima, ReAct 14, Autonomy, 
 			// Call 4: final synthesis call MUST have NO tools!
 			return {
 				id: "synth-final",
+				object: "chat.completion",
+				created: 1766700000,
+				model: params.model ?? "r4a-stub-model",
 				choices: [{ index: 0, message: { role: "assistant", content: "Итоговый синтез выполнен без обрыва." }, finish_reason: "stop" }],
 			};
 		});
@@ -388,13 +400,12 @@ describe("AgentHarness R4A — Sticky KV, Modular/Cloptima, ReAct 14, Autonomy, 
 
 	it("RT-R2-20: ToolDispatcher fixes desktop_clipboard precedence bug and auto-executes reversible drafts in balanced mode while locking destructive actions", async () => {
 		const cautiousDispatcher = new ToolDispatcher(
-			makeToolContext({ runtimeMode: "desktop_native" }),
+			makeToolContext({ runtimeMode: "desktop_native", allowLocalExecution: true }),
 			false,
 			undefined,
 			"confirm_all",
 			{
 				autoApproveFileReads: false,
-				allowLocalExecution: true,
 			},
 		);
 
@@ -410,13 +421,12 @@ describe("AgentHarness R4A — Sticky KV, Modular/Cloptima, ReAct 14, Autonomy, 
 		assert.equal(clipReadBlocked.isConfirmationRequired, true, "desktop_clipboard read_text must NOT bypass autoApproveFileReads=false");
 
 		const dispatcher = new ToolDispatcher(
-			makeToolContext({ runtimeMode: "desktop_native" }),
+			makeToolContext({ runtimeMode: "desktop_native", allowLocalExecution: true }),
 			false,
 			undefined,
 			"balanced",
 			{
 				autoApproveFileReads: false,
-				allowLocalExecution: true,
 			},
 		);
 
@@ -464,6 +474,7 @@ describe("AgentHarness R4A — Sticky KV, Modular/Cloptima, ReAct 14, Autonomy, 
 			{ action: "delete_item", planId: TEST_ORG, itemId: TEST_USER },
 			makeToolContext({ runtimeMode: "web_browser", requireConfirmation: true }),
 		);
+		assert.ok(typeof missingConfirm === "object" && missingConfirm !== null && "code" in missingConfirm);
 		assert.equal(missingConfirm.code, "CONFIRMATION_REQUIRED");
 	});
 
@@ -497,6 +508,13 @@ describe("AgentHarness R4A — Sticky KV, Modular/Cloptima, ReAct 14, Autonomy, 
 		const ukepRes = await handleCrmCall(
 			{ domain: "documents", action: "sign_ukep", args: {} },
 			makeToolContext({ runtimeMode: "web_browser" }),
+		);
+		assert.ok(
+			typeof ukepRes === "object" &&
+				ukepRes !== null &&
+				"success" in ukepRes &&
+				"code" in ukepRes &&
+				"manualOnly" in ukepRes,
 		);
 		assert.equal(ukepRes.success, false);
 		assert.equal(ukepRes.code, "MANUAL_ONLY");

@@ -1952,7 +1952,11 @@ describe("W49A / H-21: RF Acquiring Bus (T-Bank, YooKassa, Alfa, Tochka) + Fisca
 					err.code === "ACQUIRING_AMOUNT_MISMATCH",
 			);
 
-			const piEvent = {
+			const piEvent: {
+				id: string;
+				type: string;
+				data: { object: Record<string, unknown> };
+			} = {
 				id: "evt_pi_bad",
 				type: "payment_intent.succeeded",
 				data: {
@@ -2040,7 +2044,7 @@ describe("W49A / H-21: RF Acquiring Bus (T-Bank, YooKassa, Alfa, Tochka) + Fisca
 		const rfAdapters: ReadonlyArray<{
 			readonly provider: AcquiringProviderCode;
 			readonly mapper: (vatRate: AcquiringReceiptLineInput["vatRate"]) => number | string;
-			readonly errClass: typeof AcquiringGatewayError;
+			readonly errClass: typeof AcquiringGatewayError | typeof SberbankEcomGatewayError;
 			readonly expected: ReadonlyArray<readonly [AcquiringReceiptLineInput["vatRate"], number | string]>;
 		}> = [
 			{

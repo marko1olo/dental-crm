@@ -184,6 +184,7 @@ describe("DesktopModules Red-Team Hardening & OS Tools", () => {
 
 		const ok = await handleSchedule({ prompt: "good", cronExpression: "*/5 * * * *" }, DESKTOP_CTX);
 		assert.strictEqual(ok.success, true);
+		assert.ok("mode" in ok);
 		assert.strictEqual(ok.mode, "cron");
 	});
 
@@ -194,6 +195,7 @@ describe("DesktopModules Red-Team Hardening & OS Tools", () => {
 			DESKTOP_CTX,
 		);
 		assert.strictEqual(offlineRes.success, false);
+		assert.ok("content" in offlineRes && typeof offlineRes.content === "string");
 		assert.strictEqual(offlineRes.content.includes("ATOL 25F"), false);
 
 		delete process.env.KKM_FORCE_OFFLINE;
@@ -435,8 +437,9 @@ describe("DesktopModules Red-Team Hardening & OS Tools", () => {
 			DESKTOP_CTX,
 		);
 		// Explicit OSN + vat_20 passes taxation validation (reaches hardware layer DEVICE_NOT_CONNECTED when no TCP KKT is attached, never TAXATION_SYSTEM_NOT_CONFIGURED).
+		const shtrikhStatus = "status" in shtrikhOsnRes ? shtrikhOsnRes.status : undefined;
 		assert.notEqual(
-			shtrikhOsnRes.status,
+			shtrikhStatus,
 			"TAXATION_SYSTEM_NOT_CONFIGURED",
 			"Explicit OSN + vat_20 must pass SNO validation",
 		);
@@ -445,7 +448,7 @@ describe("DesktopModules Red-Team Hardening & OS Tools", () => {
 			false,
 		);
 		if (!shtrikhOsnRes.success) {
-			assert.strictEqual(shtrikhOsnRes.status, "DEVICE_NOT_CONNECTED");
+			assert.strictEqual(shtrikhStatus, "DEVICE_NOT_CONNECTED");
 		}
 
 		const familyRes = await handleCallLocalMcpTool(

@@ -947,7 +947,7 @@ describe("ROT-071 — Dynamic Score Scaling, Off Flag, Mutation Sanity Guard & L
 		const orgId = "01940000-0000-7000-8000-000000000010";
 		const leadId = "01940000-0000-7000-8000-000000000020";
 		const trace: string[] = [];
-		let savedUpdate: Record<string, unknown> | null = null;
+		const savedUpdate: { current: Record<string, unknown> | null } = { current: null };
 		let wsBroadcasts = 0;
 
 		const makeMockDbOps = (initialRow: {
@@ -967,7 +967,7 @@ describe("ROT-071 — Dynamic Score Scaling, Off Flag, Mutation Sanity Guard & L
 				const adapter: LeadTriageTxAdapter = {
 					lockLeadForUpdate: async () => initialRow,
 					updateLeadAndScheduleBroadcast: async (targetOrgId, _targetLeadId, patch, broadcastFn) => {
-						savedUpdate = { ...patch };
+						savedUpdate.current = { ...patch };
 						onTenantTxCommit(() => {
 							broadcastFn(targetOrgId, { ...initialRow, ...patch, expectedRevenueKopecks: null });
 						});
@@ -1040,14 +1040,14 @@ describe("ROT-071 — Dynamic Score Scaling, Off Flag, Mutation Sanity Guard & L
 			"Decisions HTTP MUST execute strictly AFTER privacy read and BEFORE opening the write TX, and WS strictly after commit",
 		);
 		assert.equal(wsBroadcasts, 1);
-		assert.ok(savedUpdate);
-		assert.equal(savedUpdate.priority, "urgent");
-		assert.deepEqual(savedUpdate.clinicalTags, [
+		assert.ok(savedUpdate.current);
+		assert.equal(savedUpdate.current.priority, "urgent");
+		assert.deepEqual(savedUpdate.current.clinicalTags, [
 			"WhatsApp",
 			"Срочное обращение",
 			"Подозрительный текст",
 		]);
-		const mergedMeta = savedUpdate.metadata as Record<string, unknown>;
+		const mergedMeta = savedUpdate.current.metadata as Record<string, unknown>;
 		assert.equal(mergedMeta.utm_source, "yandex", "Existing metadata MUST be preserved");
 		assert.equal(mergedMeta.untrusted, true);
 		const dt = mergedMeta.decisionsTriage as Record<string, unknown>;
@@ -1309,7 +1309,7 @@ describe("ROT-071 — Dynamic Score Scaling, Off Flag, Mutation Sanity Guard & L
 		const leadId = "01940000-0000-7000-8000-000000000020";
 
 		// 2) Kill enricher boundary: exactly 6 chars MUST invoke triage (not skipped by <= 6)
-		let len6Patch: Record<string, unknown> | null = null;
+		const len6Patch: { current: Record<string, unknown> | null } = { current: null };
 		const len6Out = await enrichLeadWithDecisionsTriage({
 			organizationId: orgId,
 			leadId,
@@ -1334,7 +1334,7 @@ describe("ROT-071 — Dynamic Score Scaling, Off Flag, Mutation Sanity Guard & L
 					cb({
 						lockLeadForUpdate: async () => ({ id: leadId, priority: "normal", clinicalTags: [], metadata: {} }),
 						updateLeadAndScheduleBroadcast: async (_o, _l, patch) => {
-							len6Patch = { ...patch };
+							len6Patch.current = { ...patch };
 							return true;
 						},
 					}),
@@ -1342,10 +1342,10 @@ describe("ROT-071 — Dynamic Score Scaling, Off Flag, Mutation Sanity Guard & L
 			},
 		});
 		assert.equal(len6Out.updated, true);
-		assert.deepEqual(len6Patch?.clinicalTags, ["Возможный спам"], "spam tag boundary 0.55 MUST tag lead");
+		assert.deepEqual(len6Patch.current?.clinicalTags, ["Возможный спам"], "spam tag boundary 0.55 MUST tag lead");
 
 		// 3) Kill complaint_risk + urgencyScore 0.55 boundary + no downgrade of high/urgent
-		let complaintPatch: Record<string, unknown> | null = null;
+		const complaintPatch: { current: Record<string, unknown> | null } = { current: null };
 		const complaintOut = await enrichLeadWithDecisionsTriage({
 			organizationId: orgId,
 			leadId,
@@ -1370,7 +1370,7 @@ describe("ROT-071 — Dynamic Score Scaling, Off Flag, Mutation Sanity Guard & L
 					cb({
 						lockLeadForUpdate: async () => ({ id: leadId, priority: "normal", clinicalTags: [], metadata: {} }),
 						updateLeadAndScheduleBroadcast: async (_o, _l, patch) => {
-							complaintPatch = { ...patch };
+							complaintPatch.current = { ...patch };
 							return true;
 						},
 					}),
@@ -1378,8 +1378,8 @@ describe("ROT-071 — Dynamic Score Scaling, Off Flag, Mutation Sanity Guard & L
 			},
 		});
 		assert.equal(complaintOut.updated, true);
-		assert.equal(complaintPatch?.priority, "high");
-		assert.deepEqual(complaintPatch?.clinicalTags, ["Риск жалобы"]);
+		assert.equal(complaintPatch.current?.priority, "high");
+		assert.deepEqual(complaintPatch.current?.clinicalTags, ["Риск жалобы"]);
 
 		// Existing high priority stays untouched on complaint_risk
 		let keepHighPatch: Record<string, unknown> | null = null;
@@ -1417,7 +1417,7 @@ describe("ROT-071 — Dynamic Score Scaling, Off Flag, Mutation Sanity Guard & L
 		assert.equal("priority" in (keepHighPatch ?? {}), false, "Already-high lead must keep high priority");
 
 		// 4) Kill acute_pain exact 0.7 urgency boundary (2.1 / 3 === 0.7) with confidence < 0.6
-		let acute07Patch: Record<string, unknown> | null = null;
+		const acute07Patch: { current: Record<string, unknown> | null } = { current: null };
 		await enrichLeadWithDecisionsTriage({
 			organizationId: orgId,
 			leadId,
@@ -1442,14 +1442,14 @@ describe("ROT-071 — Dynamic Score Scaling, Off Flag, Mutation Sanity Guard & L
 					cb({
 						lockLeadForUpdate: async () => ({ id: leadId, priority: "normal", clinicalTags: [], metadata: {} }),
 						updateLeadAndScheduleBroadcast: async (_o, _l, patch) => {
-							acute07Patch = { ...patch };
+							acute07Patch.current = { ...patch };
 							return true;
 						},
 					}),
 				broadcastUpdated: () => {},
 			},
 		});
-		assert.equal(acute07Patch?.priority, "urgent", "acute_pain at exact 0.7 urgencyScore MUST escalate to urgent");
+		assert.equal(acute07Patch.current?.priority, "urgent", "acute_pain at exact 0.7 urgencyScore MUST escalate to urgent");
 
 		// 5) Kill `(!triage.ok || triage.fallbackToDeterministic)` mutant: ok:false + fallbackToDeterministic:false MUST still skip DB write
 		let partialFailWrites = 0;
@@ -1465,7 +1465,7 @@ describe("ROT-071 — Dynamic Score Scaling, Off Flag, Mutation Sanity Guard & L
 			dbOps: {
 				runWriteTx: async () => {
 					partialFailWrites += 1;
-					return true;
+					throw new Error("Must not write on triage fallback");
 				},
 			},
 		});

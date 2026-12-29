@@ -297,6 +297,14 @@ describe("Инструмент configure_clinic_setup — Автономная �
 // 2. ТЕСТЫ: import_clinic_data_file
 // ============================================================================
 
+type ImportClinicResult = Awaited<ReturnType<typeof handleImportClinicDataFile>>;
+type ImportClinicSuccess = Extract<ImportClinicResult, { importedCount: number }>;
+
+function assertImportSuccess(res: ImportClinicResult): asserts res is ImportClinicSuccess {
+	assert.strictEqual(res.success, true);
+	assert.ok("importedCount" in res, `Expected import success result, got: ${JSON.stringify(res)}`);
+}
+
 describe("Инструмент import_clinic_data_file — Пакетный импорт данных клиники из файлов", () => {
 	const csvPricelistComma = path.join(SCRATCH_IMPORT_DIR, "import_pricelist_comma.csv");
 	const csvPricelistSemi = path.join(SCRATCH_IMPORT_DIR, "import_pricelist_semi.csv");
@@ -386,7 +394,7 @@ describe("Инструмент import_clinic_data_file — Пакетный им
 			{ organizationId: TEST_ORG_ID, db: mockDb as any },
 		);
 
-		assert.strictEqual(res.success, true);
+		assertImportSuccess(res);
 		assert.strictEqual(res.importedCount, 3);
 		assert.strictEqual(res.skippedCount, 0);
 		assert.strictEqual(mockDb.store.serviceCatalogItems.length, 3);
@@ -409,7 +417,7 @@ describe("Инструмент import_clinic_data_file — Пакетный им
 			{ organizationId: TEST_ORG_ID, db: mockDb as any },
 		);
 
-		assert.strictEqual(res.success, true);
+		assertImportSuccess(res);
 		assert.strictEqual(res.importedCount, 3);
 		assert.strictEqual(res.skippedCount, 1);
 		assert.strictEqual(res.errors.length, 1);
@@ -428,7 +436,7 @@ describe("Инструмент import_clinic_data_file — Пакетный им
 			{ organizationId: TEST_ORG_ID, db: mockDb as any },
 		);
 
-		assert.strictEqual(res.success, true);
+		assertImportSuccess(res);
 		assert.strictEqual(res.importedCount, 2);
 		assert.strictEqual(res.skippedCount, 0);
 		assert.strictEqual(mockDb.store.serviceCatalogItems.length, 2);
@@ -451,7 +459,7 @@ describe("Инструмент import_clinic_data_file — Пакетный им
 			{ organizationId: TEST_ORG_ID, db: mockDb as any },
 		);
 
-		assert.strictEqual(res.success, true);
+		assertImportSuccess(res);
 		assert.strictEqual(res.importedCount, 2);
 		assert.strictEqual(res.skippedCount, 1);
 		assert.strictEqual(mockDb.store.patients.length, 2);
@@ -471,7 +479,7 @@ describe("Инструмент import_clinic_data_file — Пакетный им
 			{ organizationId: TEST_ORG_ID, db: mockDb as any },
 		);
 
-		assert.strictEqual(res.success, true);
+		assertImportSuccess(res);
 		assert.strictEqual(res.importedCount, 2);
 		assert.strictEqual(mockDb.store.patients.length, 2);
 		assert.strictEqual(mockDb.store.patients[0].fullName, "Воронов Денис Игоревич");
@@ -489,7 +497,7 @@ describe("Инструмент import_clinic_data_file — Пакетный им
 			{ organizationId: TEST_ORG_ID, db: mockDb as any },
 		);
 
-		assert.strictEqual(res.success, true);
+		assertImportSuccess(res);
 		assert.strictEqual(res.dryRun, true);
 		assert.strictEqual(res.importedCount, 3);
 		assert.strictEqual(mockDb.store.serviceCatalogItems.length, 0);

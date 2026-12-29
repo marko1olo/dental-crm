@@ -160,6 +160,9 @@ describe("AgentHarness-R4C (08S §13): 4-Layer Transparency & Structured Outcome
 			if (callIndex === 1) {
 				return {
 					id: "resp-1",
+					object: "chat.completion",
+					created: 1766700000,
+					model: _params.model ?? "synthetic-r4c-model",
 					choices: [
 						{
 							index: 0,
@@ -188,6 +191,9 @@ describe("AgentHarness-R4C (08S §13): 4-Layer Transparency & Structured Outcome
 			}
 			return {
 				id: "resp-2",
+				object: "chat.completion",
+				created: 1766700000,
+				model: _params.model ?? "synthetic-r4c-model",
 				choices: [
 					{
 						index: 0,
@@ -428,6 +434,9 @@ describe("AgentHarness-R4C (08S §13): 4-Layer Transparency & Structured Outcome
 			if (callIndex === 1) {
 				return {
 					id: "fb-1",
+					object: "chat.completion",
+					created: 1766700000,
+					model: _params.model ?? "synthetic-r4c-model",
 					choices: [
 						{
 							index: 0,
@@ -458,6 +467,9 @@ describe("AgentHarness-R4C (08S §13): 4-Layer Transparency & Structured Outcome
 			streamCb?.onChunk?.(finalMsg);
 			return {
 				id: "fb-2",
+				object: "chat.completion",
+				created: 1766700000,
+				model: _params.model ?? "synthetic-r4c-model",
 				choices: [{ index: 0, finish_reason: "stop", message: { role: "assistant", content: finalMsg } }],
 			};
 		});
@@ -467,7 +479,9 @@ describe("AgentHarness-R4C (08S §13): 4-Layer Transparency & Structured Outcome
 			context: BASE_TOOL_CTX,
 			client: fallbackClient,
 			stream: true,
-			onEvent: (ev) => fallbackEvents.push(ev),
+			onEvent: (ev) => {
+				fallbackEvents.push(ev);
+			},
 		});
 
 		assert.ok(fbRes.turnSummary, "Expected deterministic fallback turnSummary after tool call");
@@ -482,6 +496,9 @@ describe("AgentHarness-R4C (08S §13): 4-Layer Transparency & Structured Outcome
 			streamCb?.onChunk?.(reply);
 			return {
 				id: "z-1",
+				object: "chat.completion",
+				created: 1766700000,
+				model: _params.model ?? "synthetic-r4c-model",
 				choices: [{ index: 0, finish_reason: "stop", message: { role: "assistant", content: reply } }],
 			};
 		});
@@ -490,7 +507,9 @@ describe("AgentHarness-R4C (08S §13): 4-Layer Transparency & Structured Outcome
 			context: BASE_TOOL_CTX,
 			client: zeroClient,
 			stream: true,
-			onEvent: (ev) => zeroEvents.push(ev),
+			onEvent: (ev) => {
+				zeroEvents.push(ev);
+			},
 		});
 		assert.equal(zeroRes.turnSummary, undefined);
 		assert.equal(zeroEvents.some((e) => e.type === "turn_summary"), false);

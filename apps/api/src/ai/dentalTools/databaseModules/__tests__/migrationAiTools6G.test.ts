@@ -19,6 +19,7 @@ import { ToolDispatcher } from "../../../harness/toolDispatcher.js";
 import { runWithAiPrivacyContext } from "../../../privacy/aiPrivacyFirewall.js";
 import { dentalToolsRegistry, executeDentalTool, isHardLockedDentalTool } from "../../index.js";
 import type { DentalToolContext } from "../../types.js";
+import type { ToolErrorOutcome } from "../domainToolGuards.js";
 import { importClinicDataFileTool, MAX_IMPORT_FILE_BYTES } from "../importClinicDataFileTool.js";
 import {
 	handleMigrationApplyClarification,
@@ -65,6 +66,20 @@ afterEach(() => {
 	setMigrationAiToolDeps(null);
 });
 
+function assertToolErrorOutcome(val: unknown): asserts val is ToolErrorOutcome {
+	assert.ok(
+		typeof val === "object" &&
+			val !== null &&
+			"success" in val &&
+			val.success === false &&
+			"code" in val &&
+			typeof val.code === "string" &&
+			"statusCode" in val &&
+			typeof val.statusCode === "number",
+		`Expected ToolErrorOutcome, got: ${JSON.stringify(val)}`,
+	);
+}
+
 describe("Wave 10 / 08Z MIG-GAP-5 — 7 AI Migration Tools (HARD_LOCK + Forced Zero-PII + rf_only)", () => {
 	it("1. Preserves Frozen Core 24/25/38 byte contract and registers all 7 migration_* tools", () => {
 		assert.equal(getFrozenCoreTools("web_browser").length, 24);
@@ -104,12 +119,14 @@ describe("Wave 10 / 08Z MIG-GAP-5 — 7 AI Migration Tools (HARD_LOCK + Forced Z
 		});
 
 		const commitDirect = await handleMigrationCommitBundle({ bundleId: BUNDLE_ID }, OWNER_DESKTOP_CTX);
-		assert.equal(commitDirect?.success, false);
-		assert.equal(commitDirect?.confirmationRequired, true);
+		assertToolErrorOutcome(commitDirect);
+		assert.equal(commitDirect.success, false);
+		assert.equal(commitDirect.confirmationRequired, true);
 
 		const deltaDirect = await handleMigrationDeltaCutover({ bundleId: BUNDLE_ID }, OWNER_DESKTOP_CTX);
-		assert.equal(deltaDirect?.success, false);
-		assert.equal(deltaDirect?.confirmationRequired, true);
+		assertToolErrorOutcome(deltaDirect);
+		assert.equal(deltaDirect.success, false);
+		assert.equal(deltaDirect.confirmationRequired, true);
 
 		const dispatcher = new ToolDispatcher(OWNER_DESKTOP_CTX, false, undefined, "autonomous");
 		const commitDispatch = await dispatcher.dispatchToolCall({
@@ -146,12 +163,12 @@ describe("Wave 10 / 08Z MIG-GAP-5 — 7 AI Migration Tools (HARD_LOCK + Forced Z
 					title: "IDENT пилот",
 					detectedVendorCode: "ident",
 					connectorKind: "mssql_ro",
-					syncMode: "full",
+					syncMode: "initial",
 					parentBundleId: null,
 					confidenceRoute: "human_quiz",
 					overallConfidence: 0.72,
 					status: "needs_clarification",
-					fkGraph: { nodes: [], edges: [], topologicalOrder: ["Patients"] },
+					fkGraph: { edges: [], topologicalOrder: ["Patients"], unresolvedCycles: [] },
 					createdAt: "2026-12-27T00:00:00.000Z",
 					updatedAt: "2026-12-27T00:00:00.000Z",
 				},
@@ -202,7 +219,7 @@ describe("Wave 10 / 08Z MIG-GAP-5 — 7 AI Migration Tools (HARD_LOCK + Forced Z
 						title: "IDENT пилот",
 						detectedVendorCode: "ident",
 						connectorKind: "mssql_ro",
-						syncMode: "full",
+						syncMode: "initial",
 						parentBundleId: null,
 						confidenceRoute: "human_quiz",
 						overallConfidence: 0.72,
@@ -215,18 +232,22 @@ describe("Wave 10 / 08Z MIG-GAP-5 — 7 AI Migration Tools (HARD_LOCK + Forced Z
 					confidenceRoute: "human_quiz",
 					overallConfidence: 0.72,
 					dryRunPreview: {
-						estimatedRows: 1200,
-						quarantinedRows: 0,
-						balanced: null,
-						sourceMoneyTotalKopecks: null,
-						sourceAdvancesKopecks: null,
-						sourceDebtsKopecks: null,
+						sourceMoneyTotalKopecks: "0",
+						sourceAdvancesKopecks: "0",
+						sourceDebtsKopecks: "0",
+						estimatedPatients: 1200,
+						estimatedDoctors: 0,
+						estimatedServices: 0,
+						estimatedVisits: 0,
+						estimatedInvoicesAndPayments: 0,
+						estimatedDocumentsAndImages: 0,
 					},
 					clarificationSession: {
 						policy: {
 							autoApproveThreshold: 0.92,
 							criticalFieldThreshold: 0.95,
 							maxQuestionsPerSession: 10,
+							zeroLossFallback: "archive_to_legacy_metadata",
 						},
 						totalDetectedItems: 1,
 						autoApprovedCount: 0,
@@ -251,7 +272,7 @@ describe("Wave 10 / 08Z MIG-GAP-5 — 7 AI Migration Tools (HARD_LOCK + Forced Z
 										hintRu: "",
 										isRecommended: true,
 										isSafeDontKnow: false,
-										effect: { moneyUnit: "rubles" },
+										effect: { moneyUnit: "rubles_decimal" },
 									},
 									{
 										optionId: "kop",
@@ -333,9 +354,9 @@ describe("Wave 10 / 08Z MIG-GAP-5 — 7 AI Migration Tools (HARD_LOCK + Forced Z
 					userPrompt: '{"columns":["DopSum"]}',
 					schema: z.object({ ok: z.boolean() }),
 					gateway: {
-						generateStructuredJson: async () => {
+						generateStructuredJson: async (schema) => {
 							gatewayCalls += 1;
-							return { data: { ok: true }, rawText: '{"ok":true}' };
+							return { data: schema.parse({ ok: true }), rawText: '{"ok":true}' };
 						},
 					},
 				}),
@@ -350,11 +371,13 @@ describe("Wave 10 / 08Z MIG-GAP-5 — 7 AI Migration Tools (HARD_LOCK + Forced Z
 			{ bundleId: BUNDLE_ID, confirmed: true },
 			TEAM_DOCTOR_CTX,
 		);
-		assert.equal(doctorCommit?.success, false);
-		assert.equal(doctorCommit?.code, "FORBIDDEN_ROLE");
-		assert.equal(doctorCommit?.statusCode, 403);
+		assertToolErrorOutcome(doctorCommit);
+		assert.equal(doctorCommit.success, false);
+		assert.equal(doctorCommit.code, "FORBIDDEN_ROLE");
+		assert.equal(doctorCommit.statusCode, 403);
 
 		const doctorProbe = await handleMigrationProbeReadonly({ bundleId: BUNDLE_ID }, TEAM_DOCTOR_CTX);
+		assertToolErrorOutcome(doctorProbe);
 		assert.equal(doctorProbe.success, false);
 		assert.equal(doctorProbe.statusCode, 403);
 
@@ -379,7 +402,7 @@ describe("Wave 10 / 08Z MIG-GAP-5 — 7 AI Migration Tools (HARD_LOCK + Forced Z
 					title: "IDENT",
 					detectedVendorCode: "ident",
 					connectorKind: "mssql_ro",
-					syncMode: "full",
+					syncMode: "initial",
 					parentBundleId: null,
 					confidenceRoute: "autopilot",
 					overallConfidence: 0.96,
@@ -393,6 +416,7 @@ describe("Wave 10 / 08Z MIG-GAP-5 — 7 AI Migration Tools (HARD_LOCK + Forced Z
 						autoApproveThreshold: 0.92,
 						criticalFieldThreshold: 0.95,
 						maxQuestionsPerSession: 10,
+						zeroLossFallback: "archive_to_legacy_metadata",
 					},
 					totalDetectedItems: 1,
 					autoApprovedCount: 1,
@@ -411,7 +435,7 @@ describe("Wave 10 / 08Z MIG-GAP-5 — 7 AI Migration Tools (HARD_LOCK + Forced Z
 						title: "IDENT",
 						detectedVendorCode: "ident",
 						connectorKind: "mssql_ro",
-						syncMode: dryRun ? "full" : "delta",
+						syncMode: dryRun ? "initial" : "delta_cutover",
 						parentBundleId: null,
 						confidenceRoute: "autopilot",
 						overallConfidence: 0.96,
@@ -443,7 +467,7 @@ describe("Wave 10 / 08Z MIG-GAP-5 — 7 AI Migration Tools (HARD_LOCK + Forced Z
 					title: "IDENT",
 					detectedVendorCode: "ident",
 					connectorKind: "mssql_ro",
-					syncMode: "full",
+					syncMode: "initial",
 					parentBundleId: null,
 					confidenceRoute: "autopilot",
 					overallConfidence: 0.96,
@@ -500,12 +524,14 @@ describe("Wave 10 / 08Z MIG-GAP-5 — 7 AI Migration Tools (HARD_LOCK + Forced Z
 			{ bundleId: BUNDLE_ID, runDryRun: false },
 			TEAM_DOCTOR_CTX,
 		);
+		assertToolErrorOutcome(doctorReconDenied);
 		assert.equal(doctorReconDenied.success, false);
 		assert.equal(doctorReconDenied.statusCode, 403);
 		const readOnlyDryRunDenied = await handleMigrationDryRunReconcile(
 			{ bundleId: BUNDLE_ID, runDryRun: true },
 			readOnlyCtx,
 		);
+		assertToolErrorOutcome(readOnlyDryRunDenied);
 		assert.equal(readOnlyDryRunDenied.success, false);
 		assert.equal(readOnlyDryRunDenied.statusCode, 403);
 
@@ -513,8 +539,9 @@ describe("Wave 10 / 08Z MIG-GAP-5 — 7 AI Migration Tools (HARD_LOCK + Forced Z
 			{ bundleId: BUNDLE_ID, confirmed: true },
 			OWNER_DESKTOP_CTX,
 		);
-		assert.equal(deltaNoWatermark?.success, false);
-		assert.equal(deltaNoWatermark?.code, "VALIDATION_ERROR");
+		assertToolErrorOutcome(deltaNoWatermark);
+		assert.equal(deltaNoWatermark.success, false);
+		assert.equal(deltaNoWatermark.code, "VALIDATION_ERROR");
 	});
 
 	it("7. Emits dryRunBalanced=false and reconciliationWarnings when commit balance diffs are non-zero", async () => {
@@ -527,7 +554,7 @@ describe("Wave 10 / 08Z MIG-GAP-5 — 7 AI Migration Tools (HARD_LOCK + Forced Z
 						title: "IDENT",
 						detectedVendorCode: "ident",
 						connectorKind: "mssql_ro",
-						syncMode: "full",
+						syncMode: "initial",
 						parentBundleId: null,
 						confidenceRoute: "human_quiz",
 						overallConfidence: 0.85,

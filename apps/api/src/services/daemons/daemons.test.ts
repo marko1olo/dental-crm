@@ -275,18 +275,17 @@ describe("Background Daemons & Scheduler Architecture", () => {
 	// 4. DAEMON SCHEDULER IN-PROCESS ENGINE & TIME SHIFTING
 	// =========================================================================
 	describe("4. DaemonScheduler Engine & Deterministic Time Shifting", () => {
-		it("initializes with default options and 10 registered jobs (audit partition lifecycle + clinical + revenue autopilot)", () => {
+		it("initializes with default options and 9 registered jobs (audit partition lifecycle + clinical + revenue autopilot)", () => {
 			const scheduler = new DaemonScheduler({
 				organizationId: TEST_ORG_ID,
 				pollIntervalMs: 1000,
 			});
 
-			assert.equal(scheduler.jobs.length, 10);
+			assert.equal(scheduler.jobs.length, 9);
 			assert.ok(scheduler.jobs.some((j) => j.name === "audit_partition_lifecycle"));
 			assert.ok(scheduler.jobs.some((j) => j.name === "ztl_lookahead_0800"));
 			assert.ok(scheduler.jobs.some((j) => j.name === "emr_savior_2100"));
 			assert.ok(scheduler.jobs.some((j) => j.name === "weekly_retention_sunday"));
-			assert.ok(scheduler.jobs.some((j) => j.name === "somatic_radar_0730"));
 			assert.ok(scheduler.jobs.some((j) => j.name === "sanpin_inventory_2130"));
 			assert.ok(scheduler.jobs.some((j) => j.name === "owner_morning_forecast"));
 			assert.ok(scheduler.jobs.some((j) => j.name === "owner_evening_digest"));
@@ -296,11 +295,10 @@ describe("Background Daemons & Scheduler Architecture", () => {
 		});
 
 		it("triggers 08:00 AM ZTL Look-Ahead when clock is stepped to 08:00", async () => {
-			let mockTime = new Date("2026-09-01T08:00:00");
+			let mockTime = new Date("2026-09-01T08:00:00+03:00");
 			const scheduler = new DaemonScheduler({
 				organizationId: TEST_ORG_ID,
 				nowProvider: () => mockTime,
-				enableSomaticRadar: false,
 				enableEmrSavior: false,
 				enableSanpinAndInventory: false,
 				enableWeeklyRetention: false,
@@ -322,11 +320,10 @@ describe("Background Daemons & Scheduler Architecture", () => {
 		});
 
 		it("triggers 21:00 PM EMR Savior when clock is stepped to 21:00", async () => {
-			let mockTime = new Date("2026-09-01T21:00:00");
+			let mockTime = new Date("2026-09-01T21:00:00+03:00");
 			const scheduler = new DaemonScheduler({
 				organizationId: TEST_ORG_ID,
 				nowProvider: () => mockTime,
-				enableSomaticRadar: false,
 				enableZtlLookAhead: false,
 				enableSanpinAndInventory: false,
 				enableWeeklyRetention: false,
@@ -354,7 +351,6 @@ describe("Background Daemons & Scheduler Architecture", () => {
 			});
 
 			const expectedTotal =
-				aggregate.somaticAlerts.length +
 				aggregate.ztlAlerts.length +
 				aggregate.emrSaviorDrafts.length +
 				aggregate.retentionSummaries.reduce((acc, r) => acc + r.topPriorityPatients.length, 0) +
@@ -421,7 +417,7 @@ describe("Background Daemons & Scheduler Architecture", () => {
 				}),
 			};
 
-			const lock1 = await acquireSessionAdvisoryLock("somatic_radar_0730", contendedPool);
+			const lock1 = await acquireSessionAdvisoryLock("sanpin_inventory_2130", contendedPool);
 			assert.equal(lock1.acquired, false);
 			assert.equal(lock1.client, null);
 			assert.equal(releaseCalls.length, 1);
@@ -435,7 +431,7 @@ describe("Background Daemons & Scheduler Architecture", () => {
 				}),
 			};
 
-			const lock2 = await acquireSessionAdvisoryLock("somatic_radar_0730", emptyRowsPool);
+			const lock2 = await acquireSessionAdvisoryLock("sanpin_inventory_2130", emptyRowsPool);
 			assert.equal(lock2.acquired, false, "Empty row result must NOT be treated as acquired");
 			assert.equal(lock2.client, null);
 			assert.equal(releaseCalls.length, 2);
@@ -462,12 +458,11 @@ describe("Background Daemons & Scheduler Architecture", () => {
 				},
 			};
 
-			const fixedTime = new Date("2026-09-01T08:00:00");
+			const fixedTime = new Date("2026-09-01T08:00:00+03:00");
 			const scheduler = new DaemonScheduler({
 				organizationId: TEST_ORG_ID,
 				nowProvider: () => fixedTime,
 				advisoryLockPool: mockPool,
-				enableSomaticRadar: false,
 				enableEmrSavior: false,
 				enableSanpinAndInventory: false,
 				enableWeeklyRetention: false,
