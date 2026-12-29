@@ -15,7 +15,7 @@ export const VisitSurgeryToothSelector: React.FC<VisitSurgeryToothSelectorProps>
 	return (
 		<div className="p-3 rounded-xl bg-[var(--paper-soft)] border border-[var(--line)] flex items-center justify-start gap-2 flex-wrap">
 			<div className="flex items-center gap-2">
-				<span className="text-xs font-semibold tracking-tight text-[var(--primary)]">
+				<span className="text-xs font-semibold tracking-tight text-[var(--primary-text)]">
 					Выберите зуб:
 				</span>
 				<span className="text-sm font-semibold font-mono px-2.5 py-0.5 rounded bg-[var(--paper)] border border-[var(--line)]">

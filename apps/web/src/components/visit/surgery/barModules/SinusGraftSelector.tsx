@@ -35,7 +35,7 @@ export const SinusGraftSelector: React.FC<SinusGraftSelectorProps> = ({
 					variant="ghost"
 					size="sm"
 					onClick={onAddServicesToInvoice}
-					className="text-[var(--primary)] max-md:min-h-[44px]"
+					className="text-[var(--primary-text)] max-md:min-h-[44px]"
 					data-testid="btn-sinus-add-to-invoice"
 					title="Добавить услуги синус-лифтинга и аугментации в смету"
 					leftIcon={<Plus className="w-3.5 h-3.5 shrink-0" />}

@@ -76,7 +76,7 @@ export const SinusMembraneSelector: React.FC<SinusMembraneSelectorProps> = ({
 					onClick={onTogglePins}
 					className={`max-md:min-h-[44px] ml-auto ${
 						hasPins
-							? "text-[var(--primary)] border-[var(--primary)]"
+							? "text-[var(--primary-text)] border-[var(--primary)]"
 							: "text-[var(--muted)]"
 					}`}
 					data-testid="btn-toggle-titanium-pins"

@@ -56,7 +56,7 @@ export const VisitSurgerySinusGbrBar: React.FC<VisitSurgerySinusGbrBarProps> = (
 			data-testid="visit-surgery-sinus-gbr-bar"
 		>
 			<div className="flex items-center justify-between gap-2 flex-wrap">
-				<div className="flex items-center gap-1.5 text-xs font-bold text-[var(--primary)]">
+				<div className="flex items-center gap-1.5 text-xs font-bold text-[var(--primary-text)]">
 					<Layers size={16} />
 					<span>Костная пластика и синус-лифтинг:</span>
 				</div>
@@ -70,7 +70,7 @@ export const VisitSurgerySinusGbrBar: React.FC<VisitSurgerySinusGbrBarProps> = (
 								triggerHaptic("selection");
 								state.setIsMobileSheetOpen(true);
 							}}
-							className="max-md:min-h-[44px] border-[var(--primary)] text-[var(--primary)]"
+							className="max-md:min-h-[44px] border-[var(--primary)] text-[var(--primary-text)]"
 							data-testid="btn-open-sinus-mobile-sheet"
 							title="Открыть параметры костной пластики в Bottom Sheet"
 							leftIcon={<SlidersHorizontal className="w-3.5 h-3.5 shrink-0" />}
@@ -88,7 +88,7 @@ export const VisitSurgerySinusGbrBar: React.FC<VisitSurgerySinusGbrBarProps> = (
 						title="Физиологическая норма: остеопластика, мембрана Шнайдера интактна, гемостаз полный"
 						leftIcon={<Zap className="w-3.5 h-3.5 shrink-0" />}
 					>
-						<span>Норма НКР: мембрана Шнайдера интактна, графт внесен, гемостаз устойчивый</span>
+						<span>Норма НКР: мембрана Шнайдера интактна, графт внесён, гемостаз устойчивый</span>
 					</DenteButton>
 					<DenteButton
 						type="button"

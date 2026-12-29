@@ -64,7 +64,7 @@ export const VisitSurgeryImplantBar: React.FC<VisitSurgeryImplantBarProps> = ({
 			data-testid="visit-surgery-implant-bar"
 		>
 			<div className="flex items-center justify-between gap-2 flex-wrap">
-				<div className="flex items-center gap-1.5 text-xs font-bold text-[var(--primary)]">
+				<div className="flex items-center gap-1.5 text-xs font-bold text-[var(--primary-text)]">
 					<Sparkles size={15} />
 					<span>Пресет имплантации:</span>
 				</div>

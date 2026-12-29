@@ -26,7 +26,7 @@ export const ExtractionComplexitySelector: React.FC<ExtractionComplexitySelector
 					variant="secondary"
 					size="sm"
 					onClick={onAddServicesToInvoice}
-					className="text-[var(--primary)] max-md:min-h-[44px]"
+					className="text-[var(--primary-text)] max-md:min-h-[44px]"
 					data-testid="btn-extraction-add-to-invoice"
 					title="Добавить хирургические услуги в смету визита"
 					leftIcon={<Plus className="w-3.5 h-3.5 shrink-0" />}

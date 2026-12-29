@@ -146,7 +146,7 @@ export const VisitSurgeryFooterActions: React.FC<VisitSurgeryFooterActionsProps>
 					onClick={handleDeduct}
 					className={`max-md:min-h-[48px] text-xs font-bold ${
 						s.isMaterialsDeducted
-							? "border-[var(--primary)] bg-[var(--primary-soft,rgba(var(--primary-rgb),0.1))] text-[var(--primary)]"
+							? "border-[var(--primary)] bg-[var(--primary-soft)] text-[var(--primary-text)]"
 							: "hover:border-[var(--primary)]"
 					}`}
 					data-testid="btn-tab-deduct-materials"

@@ -18,7 +18,7 @@ export const VisitSurgeryHeader: React.FC<VisitSurgeryHeaderProps> = ({
 	return (
 		<header className="visit-surgery-header">
 			<div className="flex items-center gap-3">
-				<div className="w-10 h-10 rounded-xl bg-[var(--paper-soft)] text-[var(--primary)] flex items-center justify-center border border-[var(--line)] shrink-0">
+				<div className="w-10 h-10 rounded-xl bg-[var(--paper-soft)] text-[var(--primary-text)] flex items-center justify-center border border-[var(--line)] shrink-0">
 					<Activity size={22} />
 				</div>
 				<div>

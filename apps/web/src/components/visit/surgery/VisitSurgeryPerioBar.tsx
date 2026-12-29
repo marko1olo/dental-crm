@@ -101,8 +101,8 @@ export const VisitSurgeryPerioBar: React.FC<VisitSurgeryPerioBarProps> = ({
 				"5. ЯВКА: Обязательный осмотр завтра для ревизии раны и смены дренажа."
 			: `ПАМЯТКА ПАЦИЕНТУ ПОСЛЕ ПЛАСТИКИ ДЕСНЫ / МЯГКИХ ТКАНЕЙ (${toothStr})\n\n` +
 				"1. ПОКОЙ ДЕСНЫ: Категорически не оттягивать губу и не трогать языком оперированную зону.\n" +
-				"2. ГИГИЕНА: Не чистить оперированные зубы жесткой щеткой 14 дней. Пассивные ванночки с 0.05% хлоргексидином.\n" +
-				"3. ДИЕТА: Мягкая протертая пища комфортной температуры, исключить острое и соленое.\n" +
+				"2. ГИГИЕНА: Не чистить оперированные зубы жёсткой щёткой 14 дней. Пассивные ванночки с 0.05% хлоргексидином.\n" +
+				"3. ДИЕТА: Мягкая протертая пища комфортной температуры, исключить острое и солёное.\n" +
 				"4. ХОЛОД: Сухой холод в первые сутки на 15 мин с перерывами 30 мин.\n" +
 				"5. ШВЫ: Наложен микрохирургический шов. Снятие швов через 12–14 дней.";
 
@@ -212,7 +212,7 @@ export const VisitSurgeryPerioBar: React.FC<VisitSurgeryPerioBarProps> = ({
 			data-testid="visit-surgery-perio-bar"
 		>
 			<div className="flex items-center justify-between gap-2 flex-wrap">
-				<div className="flex items-center gap-1.5 text-xs font-bold text-[var(--primary)]">
+				<div className="flex items-center gap-1.5 text-xs font-bold text-[var(--primary-text)]">
 					{isEmergency ? <ShieldAlert size={16} /> : <Activity size={16} />}
 					<span>{isEmergency ? "Экстренная хирургическая помощь:" : "Пародонтальная хирургия и пластика мягких тканей:"}</span>
 					<span className="px-2 py-0.5 rounded-md bg-[var(--paper)] border border-[var(--line)] text-[11px] font-semibold text-[var(--ink)]">
@@ -228,7 +228,7 @@ export const VisitSurgeryPerioBar: React.FC<VisitSurgeryPerioBarProps> = ({
 							triggerHaptic("selection");
 							setIsMobileSheetOpen(true);
 						}}
-						className="sm:hidden max-md:min-h-[44px] border-[var(--primary)] text-[var(--primary)]"
+						className="sm:hidden max-md:min-h-[44px] border-[var(--primary)] text-[var(--primary-text)]"
 						data-testid="btn-open-perio-mobile-sheet"
 						title="Открыть параметры операции в шторке"
 						leftIcon={<SlidersHorizontal className="w-3.5 h-3.5 shrink-0" />}
@@ -245,7 +245,7 @@ export const VisitSurgeryPerioBar: React.FC<VisitSurgeryPerioBarProps> = ({
 						title={
 							isEmergency
 								? "Норма периостотомии: дренаж установлен, гемостаз полный"
-								: "Физиологическая норма: протокол применен, швы наложены, гемостаз полный"
+								: "Физиологическая норма: протокол применён, швы наложены, гемостаз полный"
 						}
 						leftIcon={<Zap className="w-3.5 h-3.5 shrink-0" />}
 					>
@@ -263,7 +263,7 @@ export const VisitSurgeryPerioBar: React.FC<VisitSurgeryPerioBarProps> = ({
 						className="max-md:min-h-[44px]"
 						data-testid="btn-copy-perio-post-op-memo"
 						title="Скопировать памятку пациенту для мессенджера"
-						leftIcon={<MessageSquare className="w-3.5 h-3.5 text-[var(--primary)] shrink-0" />}
+						leftIcon={<MessageSquare className="w-3.5 h-3.5 text-[var(--primary-text)] shrink-0" />}
 					>
 						<span>Памятка пациенту</span>
 					</DenteButton>

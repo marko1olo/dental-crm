@@ -50,7 +50,7 @@ export const VisitSurgeryExtractionBar: React.FC<VisitSurgeryExtractionBarProps>
 	return (
 		<div className="p-3.5 rounded-2xl bg-[var(--paper-soft)] border border-[var(--line)] space-y-3 overflow-x-clip max-w-full" data-testid="visit-surgery-extraction-bar">
 			<div className="flex items-center justify-between gap-2 flex-wrap">
-				<div className="flex items-center gap-1.5 text-xs font-semibold tracking-tight text-[var(--primary)]">
+				<div className="flex items-center gap-1.5 text-xs font-semibold tracking-tight text-[var(--primary-text)]">
 					<ShieldCheck size={16} />
 					<span>Протокол удаления зуба:</span>
 				</div>
@@ -86,7 +86,7 @@ export const VisitSurgeryExtractionBar: React.FC<VisitSurgeryExtractionBarProps>
 						className="max-md:min-h-[44px] hover:border-[var(--primary)]"
 						data-testid="btn-copy-post-op-memo"
 						title="Скопировать памятку пациенту для мессенджера"
-						leftIcon={<MessageSquare className="w-3.5 h-3.5 text-[var(--primary)] shrink-0" />}
+						leftIcon={<MessageSquare className="w-3.5 h-3.5 text-[var(--primary-text)] shrink-0" />}
 					>
 						<span>Памятка пациенту (WhatsApp)</span>
 					</DenteButton>

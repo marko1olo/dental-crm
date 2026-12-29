@@ -269,10 +269,20 @@ describe("Implant Passport Defaults & Anatomical Norms", () => {
 			assert.equal(blank.lengthMm, 0);
 			assert.equal(blank.torqueNcm, 0);
 			assert.equal(blank.isqDay0, 0);
-			assert.equal(blank.operationPriceRub, 0);
-			assert.equal(blank.implantCostRub, 0);
-			assert.equal(blank.operationPriceKopecks, 0n);
-			assert.equal(blank.implantCostKopecks, 0n);
+			assert.equal(blank.operationPriceRub, undefined);
+			assert.equal(blank.implantCostRub, undefined);
+			assert.equal(blank.consumablesCostRub, undefined);
+			assert.equal(blank.doctorGrossMarginRub, undefined);
+			assert.equal(blank.netDoctorIncomeRub, undefined);
+			assert.equal(blank.operationPriceKopecks, undefined);
+			assert.equal(blank.implantCostKopecks, undefined);
+			assert.equal(blank.consumablesCostKopecks, undefined);
+			assert.equal(blank.doctorGrossMarginKopecks, undefined);
+			assert.equal(blank.netDoctorIncomeKopecks, undefined);
+			assert.equal("operationPriceRub" in blank, false);
+			assert.equal("operationPriceKopecks" in blank, false);
+			assert.equal("implantCostRub" in blank, false);
+			assert.equal("doctorGrossMarginKopecks" in blank, false);
 
 			const customBrand = createDefaultPassportRecord({
 				toothFdi: 46,

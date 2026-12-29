@@ -17,7 +17,7 @@ export const VisitSurgeryNormsGrid: React.FC<VisitSurgeryNormsGridProps> = ({
 	return (
 		<div className="space-y-2">
 			<div className="text-xs font-semibold text-[var(--muted)] tracking-tight flex items-center gap-1.5">
-				<Zap size={14} className="text-[var(--primary)]" />
+				<Zap size={14} className="text-[var(--primary-text)]" />
 				<span>Хирургические нормы (СтАР / Минздрав):</span>
 			</div>
 
@@ -38,7 +38,7 @@ export const VisitSurgeryNormsGrid: React.FC<VisitSurgeryNormsGridProps> = ({
 									{norm.shortBadge}
 								</strong>
 								{isSel && (
-									<CheckCircle2 className="w-4 h-4 text-[var(--primary)] shrink-0 mt-0.5" />
+									<CheckCircle2 className="w-4 h-4 text-[var(--primary-text)] shrink-0 mt-0.5" />
 								)}
 							</div>
 							<span className="text-[10px] font-mono text-[var(--muted)] leading-tight">

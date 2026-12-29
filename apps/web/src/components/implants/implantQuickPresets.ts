@@ -362,30 +362,63 @@ export function createDefaultPassportRecord(params: {
 	const resolvedExpiration = params.expirationDate?.trim() || matchedStockItem?.expirationDate || (isDemo ? "2028-11-30" : "");
 	const resolvedInventoryId = params.inventoryItemId || matchedStockItem?.id;
 
-	const defaultOperationRub = isDemo && hasPresetOrDemo ? 45000 : 0;
-	const defaultImplantRub = isDemo && hasPresetOrDemo ? 12500 : 0;
-	const operationPriceKopecks =
-		params.operationPriceKopecks !== undefined && params.operationPriceKopecks !== null
-			? BigInt(params.operationPriceKopecks)
-			: BigInt(rublesToKopecks(params.operationPriceRub ?? defaultOperationRub));
-	const implantCostKopecks =
-		params.implantCostKopecks !== undefined && params.implantCostKopecks !== null
-			? BigInt(params.implantCostKopecks)
-			: BigInt(rublesToKopecks(params.implantCostRub ?? defaultImplantRub));
-	const consumablesCostKopecks =
-		params.consumablesCostKopecks !== undefined && params.consumablesCostKopecks !== null
-			? BigInt(params.consumablesCostKopecks)
-			: BigInt(rublesToKopecks(params.consumablesCostRub ?? 0));
+	const resolveOptionalPassportKopecks = (
+		kopecksParam: number | bigint | undefined,
+		rubParam: number | undefined,
+		demoFallbackRub: number | undefined,
+		fieldBaseName: string,
+	): bigint | undefined => {
+		if (kopecksParam !== undefined) {
+			return resolveOptionalKopecks(kopecksParam, 0n, `${fieldBaseName}Kopecks`);
+		}
+		if (rubParam !== undefined) {
+			if (!Number.isFinite(rubParam) || rubParam < 0) {
+				throw new RangeError(`Поле ${fieldBaseName}Rub должно быть неотрицательным числом: ${String(rubParam)}`);
+			}
+			return BigInt(rublesToKopecks(rubParam));
+		}
+		if (demoFallbackRub !== undefined) {
+			return BigInt(rublesToKopecks(demoFallbackRub));
+		}
+		return undefined;
+	};
 
-	const totalMaterialsCostKopecks = implantCostKopecks + consumablesCostKopecks;
-	const doctorGrossMarginKopecks = operationPriceKopecks - totalMaterialsCostKopecks;
-	const netDoctorIncomeKopecks = doctorGrossMarginKopecks > 0n ? doctorGrossMarginKopecks : 0n;
+	const demoOperationRub = isDemo && hasPresetOrDemo ? 45000 : undefined;
+	const demoImplantRub = isDemo && hasPresetOrDemo ? 12500 : undefined;
+	const demoConsumablesRub = isDemo && hasPresetOrDemo ? 0 : undefined;
+	const operationPriceKopecks = resolveOptionalPassportKopecks(
+		params.operationPriceKopecks,
+		params.operationPriceRub,
+		demoOperationRub,
+		"operationPrice",
+	);
+	const implantCostKopecks = resolveOptionalPassportKopecks(
+		params.implantCostKopecks,
+		params.implantCostRub,
+		demoImplantRub,
+		"implantCost",
+	);
+	const consumablesCostKopecks = resolveOptionalPassportKopecks(
+		params.consumablesCostKopecks,
+		params.consumablesCostRub,
+		demoConsumablesRub,
+		"consumablesCost",
+	);
 
-	const operationPriceRub = params.operationPriceRub ?? Math.round(kopecksToRubles(operationPriceKopecks));
-	const implantCostRub = params.implantCostRub ?? Math.round(kopecksToRubles(implantCostKopecks));
-	const consumablesCostRub = params.consumablesCostRub ?? Math.round(kopecksToRubles(consumablesCostKopecks));
-	const doctorGrossMarginRub = kopecksToRubles(doctorGrossMarginKopecks);
-	const netDoctorIncomeRub = kopecksToRubles(netDoctorIncomeKopecks);
+	const canComputeMargin = operationPriceKopecks !== undefined && implantCostKopecks !== undefined;
+	const doctorGrossMarginKopecks = canComputeMargin
+		? operationPriceKopecks - (implantCostKopecks + (consumablesCostKopecks ?? 0n))
+		: undefined;
+	const netDoctorIncomeKopecks =
+		doctorGrossMarginKopecks !== undefined
+			? (doctorGrossMarginKopecks > 0n ? doctorGrossMarginKopecks : 0n)
+			: undefined;
+
+	const operationPriceRub = operationPriceKopecks !== undefined ? kopecksToRubles(operationPriceKopecks) : undefined;
+	const implantCostRub = implantCostKopecks !== undefined ? kopecksToRubles(implantCostKopecks) : undefined;
+	const consumablesCostRub = consumablesCostKopecks !== undefined ? kopecksToRubles(consumablesCostKopecks) : undefined;
+	const doctorGrossMarginRub = doctorGrossMarginKopecks !== undefined ? kopecksToRubles(doctorGrossMarginKopecks) : undefined;
+	const netDoctorIncomeRub = netDoctorIncomeKopecks !== undefined ? kopecksToRubles(netDoctorIncomeKopecks) : undefined;
 
 	return {
 		passportId: tooth !== null ? `IMP-PASSPORT-${tooth}-${uniquePassportSuffix}` : `IMP-PASSPORT-${uniquePassportSuffix}`,
@@ -410,16 +443,16 @@ export function createDefaultPassportRecord(params: {
 		dateIso,
 		osteointegrationExpectedDate,
 		isWarehouseOverdraft: false,
-		operationPriceRub,
-		implantCostRub,
-		consumablesCostRub,
-		doctorGrossMarginRub,
-		netDoctorIncomeRub,
-		operationPriceKopecks,
-		implantCostKopecks,
-		consumablesCostKopecks,
-		doctorGrossMarginKopecks,
-		netDoctorIncomeKopecks,
+		...(operationPriceRub !== undefined ? { operationPriceRub } : {}),
+		...(implantCostRub !== undefined ? { implantCostRub } : {}),
+		...(consumablesCostRub !== undefined ? { consumablesCostRub } : {}),
+		...(doctorGrossMarginRub !== undefined ? { doctorGrossMarginRub } : {}),
+		...(netDoctorIncomeRub !== undefined ? { netDoctorIncomeRub } : {}),
+		...(operationPriceKopecks !== undefined ? { operationPriceKopecks } : {}),
+		...(implantCostKopecks !== undefined ? { implantCostKopecks } : {}),
+		...(consumablesCostKopecks !== undefined ? { consumablesCostKopecks } : {}),
+		...(doctorGrossMarginKopecks !== undefined ? { doctorGrossMarginKopecks } : {}),
+		...(netDoctorIncomeKopecks !== undefined ? { netDoctorIncomeKopecks } : {}),
 		isImmediateLoadingFeasible,
 	};
 }

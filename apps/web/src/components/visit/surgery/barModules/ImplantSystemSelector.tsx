@@ -41,7 +41,7 @@ export const ImplantSystemSelector: React.FC<ImplantSystemSelectorProps> = ({
 					variant="ghost"
 					size="sm"
 					onClick={() => setIsCustomBrandOpen(!isCustomBrandOpen)}
-					className="h-6 px-1.5 text-[10px] text-[var(--primary)] font-bold hover:underline"
+					className="h-6 px-1.5 text-[10px] text-[var(--primary-text)] font-bold hover:underline"
 					data-testid="btn-toggle-custom-brand"
 				>
 					{isCustomBrandOpen ? "Закрыть" : "Своя система"}

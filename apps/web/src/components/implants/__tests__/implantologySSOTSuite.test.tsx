@@ -282,12 +282,42 @@ describe("🏛️ Canonical Implantology & Surgical SSOT Suite (DENTE CRM)", () 
 		setRuntimeDemoMode(false);
 		try {
 			const prodOsstem = createDefaultPassportRecord({ toothFdi: 46, brand: "Osstem" });
-			assert.equal(prodOsstem.operationPriceRub, 0);
-			assert.equal(prodOsstem.implantCostRub, 0);
-			assert.equal(prodOsstem.operationPriceKopecks, 0n);
-			assert.equal(prodOsstem.implantCostKopecks, 0n);
-			assert.notEqual(prodOsstem.operationPriceRub, 45000);
-			assert.notEqual(prodOsstem.implantCostRub, 12500);
+			assert.equal(prodOsstem.brand, "Osstem");
+			assert.equal(prodOsstem.model, "TS III SA");
+			assert.equal(prodOsstem.diameterMm, 4.0);
+			assert.equal(prodOsstem.lengthMm, 10.0);
+			assert.equal(prodOsstem.torqueNcm, 35);
+			assert.equal(prodOsstem.operationPriceRub, undefined);
+			assert.equal(prodOsstem.implantCostRub, undefined);
+			assert.equal(prodOsstem.operationPriceKopecks, undefined);
+			assert.equal(prodOsstem.implantCostKopecks, undefined);
+			assert.equal(prodOsstem.doctorGrossMarginRub, undefined);
+			assert.equal(prodOsstem.doctorGrossMarginKopecks, undefined);
+			assert.equal("operationPriceRub" in prodOsstem, false);
+			assert.equal("operationPriceKopecks" in prodOsstem, false);
+
+			const prodExplicitZero = createDefaultPassportRecord({
+				toothFdi: 46,
+				brand: "Osstem",
+				operationPriceKopecks: 0n,
+				implantCostKopecks: 0n,
+			});
+			assert.equal(prodExplicitZero.operationPriceKopecks, 0n);
+			assert.equal(prodExplicitZero.operationPriceRub, 0);
+			assert.equal(prodExplicitZero.implantCostKopecks, 0n);
+			assert.equal(prodExplicitZero.implantCostRub, 0);
+			assert.equal(prodExplicitZero.doctorGrossMarginKopecks, 0n);
+			assert.equal(prodExplicitZero.netDoctorIncomeKopecks, 0n);
+
+			const prodOnlyOpPrice = createDefaultPassportRecord({
+				toothFdi: 46,
+				brand: "Osstem",
+				operationPriceRub: 0,
+			});
+			assert.equal(prodOnlyOpPrice.operationPriceKopecks, 0n);
+			assert.equal(prodOnlyOpPrice.operationPriceRub, 0);
+			assert.equal("implantCostRub" in prodOnlyOpPrice, false);
+			assert.equal("doctorGrossMarginRub" in prodOnlyOpPrice, false);
 
 			const prodWithExplicitPrice = createDefaultPassportRecord({
 				toothFdi: 46,
@@ -297,10 +327,68 @@ describe("🏛️ Canonical Implantology & Surgical SSOT Suite (DENTE CRM)", () 
 			});
 			assert.equal(prodWithExplicitPrice.operationPriceRub, 52000);
 			assert.equal(prodWithExplicitPrice.implantCostRub, 18000);
+			assert.equal(prodWithExplicitPrice.operationPriceKopecks, 5200000n);
+			assert.equal(prodWithExplicitPrice.implantCostKopecks, 1800000n);
+			assert.equal(prodWithExplicitPrice.doctorGrossMarginKopecks, 3400000n);
+			assert.equal(prodWithExplicitPrice.netDoctorIncomeKopecks, 3400000n);
+
+			const prodExactKopecks = createDefaultPassportRecord({
+				toothFdi: 46,
+				brand: "Osstem",
+				operationPriceKopecks: 5200050n,
+				implantCostKopecks: 1800025n,
+				consumablesCostKopecks: 150000n,
+			});
+			assert.equal(prodExactKopecks.operationPriceRub, 52000.5);
+			assert.equal(prodExactKopecks.implantCostRub, 18000.25);
+			assert.equal(prodExactKopecks.consumablesCostRub, 1500);
+			assert.equal(prodExactKopecks.doctorGrossMarginKopecks, 3250025n);
+			assert.equal(prodExactKopecks.netDoctorIncomeKopecks, 3250025n);
+
+			const prodLoss = createDefaultPassportRecord({
+				toothFdi: 46,
+				brand: "Osstem",
+				operationPriceKopecks: 1000000n,
+				implantCostKopecks: 1800000n,
+			});
+			assert.equal(prodLoss.doctorGrossMarginKopecks, -800000n);
+			assert.equal(prodLoss.netDoctorIncomeKopecks, 0n);
+
+			assert.throws(() => createDefaultPassportRecord({ toothFdi: 46, brand: "Osstem", operationPriceRub: -1 }), RangeError);
+			assert.throws(() => createDefaultPassportRecord({ toothFdi: 46, brand: "Osstem", operationPriceRub: Number.NaN }), RangeError);
+			assert.throws(() => createDefaultPassportRecord({ toothFdi: 46, brand: "Osstem", implantCostRub: Number.POSITIVE_INFINITY }), RangeError);
+			assert.throws(() => createDefaultPassportRecord({ toothFdi: 46, brand: "Osstem", operationPriceKopecks: -1n }), RangeError);
+			assert.throws(() => createDefaultPassportRecord({ toothFdi: 46, brand: "Osstem", consumablesCostKopecks: 12.5 }), RangeError);
 
 			const p1 = createDefaultPassportRecord({ toothFdi: 46, brand: "Osstem" });
 			const p2 = createDefaultPassportRecord({ toothFdi: 46, brand: "Osstem" });
 			assert.notEqual(p1.passportId, p2.passportId);
+		} finally {
+			setRuntimeDemoMode(null);
+		}
+
+		setRuntimeDemoMode(true);
+		try {
+			const demoOsstem = createDefaultPassportRecord({ toothFdi: 46, brand: "Osstem" });
+			assert.equal(demoOsstem.operationPriceRub, 45000);
+			assert.equal(demoOsstem.operationPriceKopecks, 4500000n);
+			assert.equal(demoOsstem.implantCostRub, 12500);
+			assert.equal(demoOsstem.implantCostKopecks, 1250000n);
+			assert.equal(demoOsstem.consumablesCostRub, 0);
+			assert.equal(demoOsstem.doctorGrossMarginKopecks, 3250000n);
+
+			const demoZeroOverride = createDefaultPassportRecord({
+				toothFdi: 46,
+				brand: "Osstem",
+				operationPriceKopecks: 0n,
+				implantCostKopecks: 0n,
+			});
+			assert.equal(demoZeroOverride.operationPriceKopecks, 0n);
+			assert.equal(demoZeroOverride.implantCostKopecks, 0n);
+
+			const demoBlank = createDefaultPassportRecord({});
+			assert.equal(demoBlank.brand, "Osstem");
+			assert.equal(demoBlank.operationPriceRub, 45000);
 		} finally {
 			setRuntimeDemoMode(null);
 		}
