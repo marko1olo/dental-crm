@@ -270,7 +270,7 @@ export function generateRadiologyReferralHtml(data: RadiologyReferralPrintData):
       </tr>` : ""}
       <tr>
         <td class="label">Диагноз (МКБ-10):</td>
-        <td colspan="3"><strong style="color:#0f766e;">${escapeHtml(diagnosisIcd10)}</strong> — Стоматологическое обследование / ${escapeHtml(goal.titleRu)}</td>
+        <td colspan="3">${diagnosisIcd10.trim() ? `<strong style="color:#0f766e;">${escapeHtml(diagnosisIcd10.trim())}</strong> — ` : ""}Стоматологическое обследование / ${escapeHtml(goal.titleRu)}</td>
       </tr>
     </tbody>
   </table>
@@ -450,10 +450,12 @@ export const RadiologyReferralPreviewDetails: React.FC<RadiologyReferralPreviewD
 				<span className="text-[var(--muted)]">Зубы: </span>
 				<strong className="text-[var(--teal)] font-bold">{targetTeethDisplay}</strong>
 			</div>
-			<div>
-				<span className="text-[var(--muted)]">Диагноз (МКБ-10): </span>
-				<strong className="font-mono text-[var(--teal)]">{diagnosisIcd10}</strong>
-			</div>
+			{diagnosisIcd10.trim() ? (
+				<div>
+					<span className="text-[var(--muted)]">Диагноз (МКБ-10): </span>
+					<strong className="font-mono text-[var(--teal)]">{diagnosisIcd10.trim()}</strong>
+				</div>
+			) : null}
 		</div>
 
 		{/* Safety Notice */}

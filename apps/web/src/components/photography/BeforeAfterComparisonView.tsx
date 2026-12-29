@@ -27,7 +27,7 @@ export interface BeforeAfterComparisonViewProps {
 
 export const BeforeAfterComparisonView: React.FC<BeforeAfterComparisonViewProps> = ({
 	preset, slotsData, beforeSlotId, afterSlotId, beforePhotoUrl, afterPhotoUrl,
-	clinicName = 'DENTE CLINIC', patientName = '', onBeforeSlotChange, onAfterSlotChange,
+	clinicName = '', patientName = '', onBeforeSlotChange, onAfterSlotChange,
 }) => {
 	const [viewMode, setViewMode] = useState<'split' | 'side_by_side' | 'blend'>('split');
 	const [zoomScale, setZoomScale] = useState(1.0);

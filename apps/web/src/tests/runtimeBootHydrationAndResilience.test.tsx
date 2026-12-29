@@ -178,9 +178,9 @@ describe("Neon-3 Runtime Boot, 503 Isolation, Autosave 404 Guard & URL Hydration
 				onAction={() => {}}
 			/>,
 		);
-		const logoIdx = html.indexOf("boot-logo-box");
-		const titleIdx = html.indexOf("boot-title");
-		const subtitleIdx = html.indexOf("boot-subtitle");
+		const logoIdx = html.indexOf('class="boot-logo-box"');
+		const titleIdx = html.indexOf('class="boot-title"');
+		const subtitleIdx = html.indexOf('class="boot-subtitle"');
 		assert.ok(logoIdx > 0 && titleIdx > logoIdx && subtitleIdx > titleIdx, "Logo -> DENTE -> subtitle must stay unbroken");
 		assert.ok(html.includes('data-testid="app-boot-splash"'));
 		assert.equal(html.includes("order:1"), false, "Must NOT use broken CSS order overrides");

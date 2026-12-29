@@ -8,10 +8,13 @@ import { describe, it } from "node:test";
 import RadiologyConsultationSplitDefault, {
 	RadiologyConsultationSplit,
 } from "../RadiologyConsultationSplit.js";
+import { setRuntimeDemoMode } from "../../../utils/demoModeEngine.js";
 import {
 	CONSULTATION_ROLE_LABELS,
 	CONSULTATION_ROLE_COLORS,
 	DEFAULT_CONSULTATION_PARTICIPANTS,
+	DEMO_CONSULTATION_PARTICIPANTS,
+	getDefaultConsultationParticipants,
 	resolvePatientGender,
 	buildForm043ConsultationStatement,
 	formatConsultationTimestamp,
@@ -43,7 +46,16 @@ describe("RadiologyConsultationSplit Modular Decomposition Parity", () => {
 		assert.equal(CONSULTATION_ROLE_COLORS.radiologist, "#8b5cf6");
 		assert.equal(CONSULTATION_ROLE_COLORS.therapist, "#f59e0b");
 
-		assert.ok(DEFAULT_CONSULTATION_PARTICIPANTS.length >= 3);
+		assert.equal(DEFAULT_CONSULTATION_PARTICIPANTS.length, 0);
+		assert.ok(DEMO_CONSULTATION_PARTICIPANTS.length >= 3);
+		try {
+			setRuntimeDemoMode(false);
+			assert.equal(getDefaultConsultationParticipants().length, 0);
+			setRuntimeDemoMode(true);
+			assert.equal(getDefaultConsultationParticipants().length, DEMO_CONSULTATION_PARTICIPANTS.length);
+		} finally {
+			setRuntimeDemoMode(null);
+		}
 	});
 
 	it("verifies patient gender resolution heuristic", () => {

@@ -3,6 +3,7 @@
  * Directed Acyclic Graph (DAG): Layer 1 (Pure constants, 0 runtime side effects)
  */
 
+import { isDemoShowcaseMode } from "../../../lib/demoMode.js";
 import type {
 	ConsultationParticipant,
 	ConsultationParticipantRole,
@@ -23,7 +24,7 @@ export const CONSULTATION_ROLE_COLORS: Record<ConsultationParticipantRole, strin
 	therapist: "#f59e0b", // Amber
 } as const;
 
-export const DEFAULT_CONSULTATION_PARTICIPANTS: readonly ConsultationParticipant[] = [
+export const DEMO_CONSULTATION_PARTICIPANTS: readonly ConsultationParticipant[] = [
 	{
 		id: "part-surgeon-1",
 		name: "Д-р Романенко А. И.",
@@ -49,6 +50,12 @@ export const DEFAULT_CONSULTATION_PARTICIPANTS: readonly ConsultationParticipant
 		color: CONSULTATION_ROLE_COLORS.radiologist,
 	},
 ] as const;
+
+export const DEFAULT_CONSULTATION_PARTICIPANTS: readonly ConsultationParticipant[] = [];
+
+export function getDefaultConsultationParticipants(): readonly ConsultationParticipant[] {
+	return isDemoShowcaseMode() ? DEMO_CONSULTATION_PARTICIPANTS : DEFAULT_CONSULTATION_PARTICIPANTS;
+}
 
 export const CONSULTATION_TOOLS: readonly ActiveConsultationTool[] = [
 	"pan",

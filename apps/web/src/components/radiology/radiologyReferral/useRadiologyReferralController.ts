@@ -32,7 +32,7 @@ export function useRadiologyReferralController(p: RadiologyReferralModalProps) {
 	const [selectedPartnerId, setSelectedPartnerId] = useState("own_cabinet");
 	const [selectedTeeth, setSelectedTeeth] = useState<string[]>(p.initialTeeth || []);
 	const [customTeethInput, setCustomTeethInput] = useState((p.initialTeeth || []).join(", "));
-	const [diagnosisIcd10, setDiagnosisIcd10] = useState(p.diary?.diagnosisIcd10 || p.initialDiagnosisIcd10 || "K08.1");
+	const [diagnosisIcd10, setDiagnosisIcd10] = useState(p.diary?.diagnosisIcd10 || p.initialDiagnosisIcd10 || "");
 	const [clinicalNotes, setClinicalNotes] = useState(p.diary?.statusLocalis || "");
 	const [referralNumber, setReferralNumber] = useState("");
 	const [activeTab, setActiveTab] = useState<"form" | "preview">("form");
@@ -101,7 +101,7 @@ export function useRadiologyReferralController(p: RadiologyReferralModalProps) {
 			partner: currentPartner, barcodeSvg, qrCodeSvg, patientFullName: p.patient?.fullName?.trim() || "",
 			patientBirth: p.patient?.birthDate || "", patientCard: p.patient?.medicalCardNumber || p.patient?.cardNumber || "",
 			patientPhoneStr: p.patient?.phone || "", docName: p.doctorName?.trim() || "",
-			docSpec: p.doctorSpecialty || "Врач-стоматолог", diagnosisIcd10, goal: currentGoal, fov: currentFov,
+			docSpec: p.doctorSpecialty || "", diagnosisIcd10, goal: currentGoal, fov: currentFov,
 			clinicalNotes, selectedTeeth, targetTeethDisplay, isPregnancyExcluded, hasMetallicArtifacts, isTmjOpenClosedProtocol,
 		});
 		printRadiologyReferralHtml(html, () => p.onSuccessReferralCreated?.({ referralNumber, fov: currentFov, goal: currentGoal, teeth: targetTeethDisplay, partner: currentPartner }));

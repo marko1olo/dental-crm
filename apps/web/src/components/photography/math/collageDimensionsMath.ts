@@ -32,7 +32,13 @@ export function generateCollageWatermarkText(
 	dateStr?: string
 ): string {
 	const date = dateStr || new Date().toLocaleDateString('ru-RU');
-	return `${clinicName.toUpperCase()} • Пациент: ${patientName} (${patientCardNumber}) • Врач: ${doctorName} • ${date}`;
+	const parts = [
+		clinicName.trim().toUpperCase(),
+		`Пациент: ${patientName} (${patientCardNumber})`,
+		doctorName.trim() ? `Врач: ${doctorName.trim()}` : '',
+		date,
+	].filter(Boolean);
+	return parts.join(' • ');
 }
 
 export interface BoundingBox {

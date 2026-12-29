@@ -27,8 +27,8 @@ export const AppBootSplash: React.FC<AppBootSplashProps> = ({
 			padding: "24px",
 			textAlign: "center",
 			boxSizing: "border-box",
-			background: "var(--bg, var(--paper, #f7faf9))",
-			color: "var(--ink, #111827)",
+			background: "var(--bg, var(--boot-bg, #f0f5f3))",
+			color: "var(--ink, var(--boot-title, #0f172a))",
 			fontFamily: "system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif",
 		}}
 	>
@@ -38,11 +38,11 @@ export const AppBootSplash: React.FC<AppBootSplashProps> = ({
 				width: "56px",
 				height: "56px",
 				borderRadius: "14px",
-				background: "var(--paper-soft, rgba(13, 148, 136, 0.12))",
+				background: "var(--teal-surface, var(--boot-logo-bg, rgba(13, 148, 136, 0.10)))",
 				borderWidth: "1px",
 				borderStyle: "solid",
-				borderColor: "var(--line, rgba(13, 148, 136, 0.25))",
-				color: "var(--primary, #0d9488)",
+				borderColor: "var(--line, var(--boot-logo-border, rgba(13, 148, 136, 0.28)))",
+				color: "var(--teal-text, var(--boot-logo, #134e4a))",
 				display: "flex",
 				alignItems: "center",
 				justifyContent: "center",
@@ -66,10 +66,25 @@ export const AppBootSplash: React.FC<AppBootSplashProps> = ({
 				<circle cx="20" cy="10" r="2" />
 			</svg>
 		</div>
-		<div className="boot-title" style={{ fontSize: "24px", fontWeight: 800, letterSpacing: "-0.02em" }}>
+		<div
+			className="boot-title"
+			style={{
+				fontSize: "24px",
+				fontWeight: 800,
+				letterSpacing: "-0.02em",
+				color: "var(--ink, var(--boot-title, #0f172a))",
+			}}
+		>
 			Dental CRM
 		</div>
-		<div className="boot-subtitle" style={{ fontSize: "14px", fontWeight: 500, color: "var(--ink-muted, #52635e)" }}>
+		<div
+			className="boot-subtitle"
+			style={{
+				fontSize: "14px",
+				fontWeight: 500,
+				color: "var(--ink-muted, var(--boot-subtitle, #134e4a))",
+			}}
+		>
 			{subtitle}
 		</div>
 	</div>

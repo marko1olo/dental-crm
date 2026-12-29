@@ -61,7 +61,7 @@ export const ClinicalPhotoProtocolModal: React.FC<ClinicalPhotoProtocolModalProp
 		patientName = '',
 		patientCardNumber,
 		doctorName,
-		clinicName = 'DENTE CLINIC',
+		clinicName = '',
 		onPhotoSaved,
 		onPhotoProcessed,
 		toothCode,

@@ -282,7 +282,7 @@ export function renderLegalWatermarkBanners(
 	const toothStr = study?.toothCode ? ` | Зуб FDI № ${study.toothCode}` : "";
 	ctx.fillText(`${clinic.clinicName} (Лиц. ${clinic.licenseNumber || "№ ЛО-01"})`, 12, headerHeight / 2);
 	ctx.textAlign = "right";
-	ctx.fillText(`Пациент: ${patient.fullName} (ID: ${patient.id})${toothStr} · ${capturedAt}`, width - 12, headerHeight / 2);
+	ctx.fillText(`Пациент: ${patient.fullName}${patient.id ? ` (ID: ${patient.id})` : ""}${toothStr} · ${capturedAt}`, width - 12, headerHeight / 2);
 
 	// Bottom banner
 	const footerY = height - footerHeight;

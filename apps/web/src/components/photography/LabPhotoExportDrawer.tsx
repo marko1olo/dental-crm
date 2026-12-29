@@ -23,7 +23,7 @@ export interface LabPhotoExportDrawerProps {
 export const LabPhotoExportDrawer: React.FC<LabPhotoExportDrawerProps> = ({
 	preset,
 	slotsData,
-	clinicName = 'DENTE CLINIC',
+	clinicName = '',
 	patientName = '',
 	patientCardNumber = 'Медкарта',
 	doctorName = '',

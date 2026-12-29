@@ -72,8 +72,8 @@ export function AppLoadingState({
 			data-testid="app-boot-splash"
 			aria-busy={onAction && !isSlowResponse ? undefined : "true"}
 			style={{
-				background: "var(--paper, #090d11)",
-				color: "var(--ink, #ffffff)",
+				background: "var(--paper, var(--boot-bg, #f0f5f3))",
+				color: "var(--ink, var(--boot-title, #0f172a))",
 				minHeight: "100dvh",
 				display: "flex",
 				flexDirection: "column",
@@ -94,11 +94,11 @@ export function AppLoadingState({
 					width: "56px",
 					height: "56px",
 					borderRadius: "14px",
-					background: "var(--paper-soft, rgba(20, 184, 166, 0.1))",
+					background: "var(--teal-surface, var(--boot-logo-bg, rgba(13, 148, 136, 0.10)))",
 					borderWidth: "1px",
 					borderStyle: "solid",
-					borderColor: "var(--line, rgba(20, 184, 166, 0.2))",
-					color: "var(--teal, #14b8a6)",
+					borderColor: "var(--line, var(--boot-logo-border, rgba(13, 148, 136, 0.28)))",
+					color: "var(--teal-text, var(--boot-logo, #134e4a))",
 				}}
 			>
 				<Stethoscope aria-hidden="true" className="boot-logo" size={32} />
@@ -109,7 +109,7 @@ export function AppLoadingState({
 					fontSize: "1.75rem",
 					fontWeight: 800,
 					margin: 0,
-					color: "var(--ink, #ffffff)",
+					color: "var(--ink, var(--boot-title, #0f172a))",
 					letterSpacing: "-0.02em",
 				}}
 			>
@@ -121,7 +121,7 @@ export function AppLoadingState({
 					fontSize: "14px",
 					fontWeight: 500,
 					margin: 0,
-					color: "var(--muted, #94a3b8)",
+					color: "var(--muted, var(--boot-subtitle, #134e4a))",
 					maxWidth: "380px",
 					lineHeight: 1.4,
 				}}
@@ -259,8 +259,8 @@ export function AppUnlockState({
 		<main
 			className="boot-state boot-unlock-state"
 			style={{
-				background: "var(--paper, #090d11)",
-				color: "var(--ink, #ffffff)",
+				background: "var(--paper, var(--boot-bg, #f0f5f3))",
+				color: "var(--ink, var(--boot-title, #0f172a))",
 				minHeight: "100dvh",
 			}}
 		>

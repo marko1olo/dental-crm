@@ -149,7 +149,7 @@ export function detectRadiologySensorBrand(input: string): string {
 	if (lower.includes("xpect") || lower.includes("photon")) {
 		return "Xpect Vision Photon-Counting";
 	}
-	return "Vatech EzSensor HD";
+	return "Радиовизиограф";
 }
 
 /**

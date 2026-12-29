@@ -20,7 +20,7 @@ export const BeforeAfterBlendView: React.FC<BeforeAfterBlendViewProps> = ({
 	afterSlotRecord,
 	blendOpacity,
 	onBlendOpacityChange,
-	clinicName = 'DENTE CLINIC',
+	clinicName = '',
 	patientName = '',
 	onOpenPatientPresentation,
 }) => {

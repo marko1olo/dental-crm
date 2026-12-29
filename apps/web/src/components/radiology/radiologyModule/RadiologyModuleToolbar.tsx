@@ -58,7 +58,9 @@ export function RadiologyModuleToolbar({
 					<div className="min-w-0">
 						<h3 className="text-sm font-bold text-[var(--ink)] truncate">Цифровая рентгенология и КЛКТ</h3>
 						<p className="text-xs text-[var(--muted)] leading-snug">
-							{patientName.trim() ? <><strong className="text-[var(--ink)]">{patientName.trim()}</strong> · </> : null}{cardNum}
+							{patientName.trim() ? <strong className="text-[var(--ink)]">{patientName.trim()}</strong> : null}
+							{patientName.trim() && cardNum.trim() ? " · " : null}
+							{cardNum.trim()}
 						</p>
 					</div>
 				</div>
@@ -104,15 +106,15 @@ export function RadiologyModuleToolbar({
 						title="Спросить ассистента по снимкам и непривязанным исследованиям"
 						prompt={
 							patientName.trim()
-								? `Помоги описать снимок и проверить непривязанные исследования пациента ${patientName.trim()} (${cardNum}).`
-								: `Помоги описать снимок и проверить непривязанные исследования (${cardNum}).`
+								? `Помоги описать снимок и проверить непривязанные исследования пациента ${patientName.trim()}${cardNum.trim() ? ` (${cardNum.trim()})` : ""}.`
+								: `Помоги описать снимок и проверить непривязанные исследования${cardNum.trim() ? ` (${cardNum.trim()})` : ""}.`
 						}
 						sourceView="imaging"
 						focusedEntity={{
 							kind: "imaging",
-							id: cardNum || null,
+							id: cardNum.trim() || null,
 							label: patientName.trim() ? `Снимки: ${patientName.trim()}` : "Снимки",
-							summary: `Карта ${cardNum}, режим: ${activeView === "archive" ? "архив" : "протоколы"}`,
+							summary: `${cardNum.trim() ? `Карта ${cardNum.trim()}, ` : ""}режим: ${activeView === "archive" ? "архив" : "протоколы"}`,
 						}}
 						data-testid="btn-radiology-ask-copilot"
 					/>

@@ -49,7 +49,7 @@ export const RadiologyModule: React.FC<RadiologyModuleProps> = ({
 	const [selectedStudyForSensorViewer, setSelectedStudyForSensorViewer] = useState<ImagingStudy | null>(null);
 
 	const patientName = patient?.fullName?.trim() || "";
-	const cardNum = patient?.medicalCardNumber || patient?.cardNumber || `МК-${patient?.id ? patient.id.slice(0, 8).toUpperCase() : "2026"}`;
+	const cardNum = patient?.medicalCardNumber || patient?.cardNumber || (patient?.id ? `МК-${patient.id.slice(0, 8).toUpperCase()}` : "");
 	const docName = doctorName?.trim() || "";
 
 	const handleInsertStandardProtocol = (preset: RadiologyProtocolPreset) => {

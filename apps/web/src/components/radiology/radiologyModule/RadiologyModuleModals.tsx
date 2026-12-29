@@ -94,7 +94,7 @@ export function RadiologyModuleModals(p: RadiologyModuleModalsProps) {
 				<RadiationSafetyRegistryModal isOpen={modals.showDoseSheet} onClose={() => modals.setShowDoseSheet(false)} patientId={patient?.id || undefined} patientName={patientName} patientCardNumber={cardNum} patientBirthDate={patient?.birthDate || undefined} />
 			)}
 			{modals.showReportStudio && (
-				<RadiologyReportStudioModal isOpen={modals.showReportStudio} onClose={() => modals.setShowReportStudio(false)} patientName={patientName} patientCardNumber={cardNum} patientAge={undefined} patientGender={patient?.gender === "female" ? "Жен." : patient?.gender === "male" ? "Муж." : undefined} clinicName={clinicName || "Стоматологическая клиника DENTE"} />
+				<RadiologyReportStudioModal isOpen={modals.showReportStudio} onClose={() => modals.setShowReportStudio(false)} patientName={patientName} patientCardNumber={cardNum} patientAge={undefined} patientGender={patient?.gender === "female" ? "Жен." : patient?.gender === "male" ? "Муж." : undefined} clinicName={clinicName || ""} />
 			)}
 			{modals.showHotFolder && (
 				<HotFolderIntakeModal isOpen={modals.showHotFolder} onClose={() => modals.setShowHotFolder(false)} patientId={patient?.id || undefined} patientName={patient?.fullName || undefined} patientCardNumber={patient?.medicalCardNumber || patient?.cardNumber || undefined} patientBirthDate={patient?.birthDate || undefined} />

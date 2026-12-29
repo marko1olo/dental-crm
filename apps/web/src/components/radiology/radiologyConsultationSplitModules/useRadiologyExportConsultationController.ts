@@ -17,7 +17,7 @@ import type {
 	ConsultationParticipant,
 	ConsultationNoteItem,
 } from "./types.js";
-import { DEFAULT_CONSULTATION_PARTICIPANTS } from "./consultationConstants.js";
+import { getDefaultConsultationParticipants } from "./consultationConstants.js";
 import {
 	buildForm043ConsultationStatement,
 	formatConsultationTimestamp,
@@ -71,7 +71,7 @@ export function useRadiologyExportConsultationController({
 }: UseRadiologyExportConsultationControllerProps) {
 	// Consilium participants state
 	const [participants, setParticipants] = useState<readonly ConsultationParticipant[]>(
-		DEFAULT_CONSULTATION_PARTICIPANTS,
+		() => getDefaultConsultationParticipants(),
 	);
 	const [isParticipantsBarOpen, setIsParticipantsBarOpen] = useState<boolean>(false);
 

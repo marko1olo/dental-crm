@@ -50,7 +50,7 @@ export async function processCanvasDownload(params: CanvasExportParams): Promise
 	if (options.withAnnotations || options.withMeasurements) {
 		outputCanvas = buildLegalExportCanvas(canvas, {
 			patient: {
-				id: patientId || "pat_001",
+				id: patientId || "",
 				fullName: isAnonymized ? `Пациент_${patientId?.slice(-4) || "0000"}` : rawPatientName,
 			},
 			clinic: { ...DEFAULT_CLINIC_CREDENTIALS, clinicName: clinicName || DEFAULT_CLINIC_CREDENTIALS.clinicName },
@@ -67,7 +67,7 @@ export async function processCanvasDownload(params: CanvasExportParams): Promise
 	if (options.format === "dicom") {
 		const dicomBytes = createDicomSecondaryCaptureFile(outputCanvas, {
 			anonymize: isAnonymized,
-			patientId: isAnonymized ? "ANON-0000" : (patientId || "PATIENT-001"),
+			patientId: isAnonymized ? "ANON-0000" : (patientId || ""),
 			patientFullName: isAnonymized ? "ANONYMIZED^PATIENT" : rawPatientName,
 			toothCode: toothCode || undefined,
 			clinicName: clinicName || DEFAULT_CLINIC_CREDENTIALS.clinicName,

@@ -53,7 +53,7 @@ export function useDirectRvgSensorAcquisition({
 	const [isDetectingSensor, setIsDetectingSensor] = useState<boolean>(false);
 	const [sensorHealthStatus, setSensorHealthStatus] = useState<string>(
 		isDemo
-			? "Ожидание снимка (папка приёма) — Vatech EzSensor HD"
+			? "Ожидание снимка (папка приёма) — Радиовизиограф"
 			: "Датчик не подключён — подключите USB-визиограф или выберите папку приёма снимков"
 	);
 	const [capturedImage, setCapturedImage] = useState<string>(defaultImage);

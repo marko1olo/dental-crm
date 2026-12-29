@@ -25,7 +25,7 @@
           }
           if (t) {
             document.documentElement.setAttribute("data-theme", t);
-            if (t === "dark" || t === "night" || t === "ocean" || t === "emerald" || t === "cyber_xray") {
+            if (t === "dark" || t === "night" || t === "oled" || t === "ocean" || t === "emerald" || t === "cyber_xray") {
               document.documentElement.classList.add("dark");
               document.documentElement.classList.remove("light");
             } else {
@@ -114,58 +114,75 @@
       :root {
         --boot-bg: radial-gradient(circle at 50% 35%, #f0fdfa 0%, #e6fffa 50%, #ccfbf1 100%);
         --boot-title: #0f172a;
-        --boot-subtitle: #0d9488;
-        --boot-logo: #0d9488;
+        --boot-subtitle: #134e4a;
+        --boot-logo: #134e4a;
+        --boot-logo-bg: rgba(13, 148, 136, 0.10);
+        --boot-logo-border: rgba(13, 148, 136, 0.28);
       }
       @media (prefers-color-scheme: dark) {
-        :root {
+        :root:not([data-theme]) {
           --boot-bg: radial-gradient(circle at 50% 35%, #101c24 0%, #0a1117 55%, #05080b 100%);
-          --boot-title: #ffffff;
-          --boot-subtitle: #14b8a6;
-          --boot-logo: #14b8a6;
+          --boot-title: #f8fafc;
+          --boot-subtitle: #5eead4;
+          --boot-logo: #5eead4;
+          --boot-logo-bg: rgba(45, 212, 191, 0.10);
+          --boot-logo-border: rgba(45, 212, 191, 0.28);
         }
       }
-      html.light,
-      [data-theme="light"] {
+      html.light:not([data-theme]),
+      html[data-theme="light"] {
         --boot-bg: radial-gradient(circle at 50% 35%, #f0fdfa 0%, #e6fffa 50%, #ccfbf1 100%);
         --boot-title: #0f172a;
-        --boot-subtitle: #0d9488;
-        --boot-logo: #0d9488;
+        --boot-subtitle: #134e4a;
+        --boot-logo: #134e4a;
+        --boot-logo-bg: rgba(13, 148, 136, 0.10);
+        --boot-logo-border: rgba(13, 148, 136, 0.28);
       }
-      html.dark,
-      [data-theme="dark"],
-      [data-theme="night"],
-      [data-theme="ocean"],
-      [data-theme="emerald"],
-      [data-theme="cyber_xray"] {
+      html.dark:not([data-theme]),
+      html[data-theme="dark"],
+      html[data-theme="night"],
+      html[data-theme="oled"],
+      html[data-theme="ocean"],
+      html[data-theme="emerald"],
+      html[data-theme="cyber_xray"] {
         --boot-bg: radial-gradient(circle at 50% 35%, #101c24 0%, #0a1117 55%, #05080b 100%);
-        --boot-title: #ffffff;
-        --boot-subtitle: #14b8a6;
-        --boot-logo: #14b8a6;
+        --boot-title: #f8fafc;
+        --boot-subtitle: #5eead4;
+        --boot-logo: #5eead4;
+        --boot-logo-bg: rgba(45, 212, 191, 0.10);
+        --boot-logo-border: rgba(45, 212, 191, 0.28);
       }
-      [data-theme="warm_sand"] {
+      html[data-theme="warm_sand"] {
         --boot-bg: radial-gradient(circle at 50% 35%, #fefce8 0%, #fef9c3 55%, #fde68a 100%);
         --boot-title: #451a03;
         --boot-subtitle: #78350f;
         --boot-logo: #78350f;
+        --boot-logo-bg: rgba(120, 53, 15, 0.08);
+        --boot-logo-border: rgba(120, 53, 15, 0.24);
       }
-      [data-theme="sakura"] {
+      html[data-theme="sakura"] {
         --boot-bg: radial-gradient(circle at 50% 35%, #fff1f2 0%, #ffe4e6 55%, #fbcfe8 100%);
         --boot-title: #4c0519;
-        --boot-subtitle: #db2777;
-        --boot-logo: #db2777;
+        --boot-subtitle: #9d174d;
+        --boot-logo: #9d174d;
+        --boot-logo-bg: rgba(157, 23, 77, 0.08);
+        --boot-logo-border: rgba(157, 23, 77, 0.24);
       }
-      [data-theme="calm_teal"] {
+      html[data-theme="calm_teal"] {
         --boot-bg: radial-gradient(circle at 50% 35%, #f0fdfa 0%, #ccfbf1 55%, #99f6e4 100%);
         --boot-title: #134e4a;
-        --boot-subtitle: #0f766e;
-        --boot-logo: #0f766e;
+        --boot-subtitle: #134e4a;
+        --boot-logo: #134e4a;
+        --boot-logo-bg: rgba(19, 78, 74, 0.08);
+        --boot-logo-border: rgba(19, 78, 74, 0.24);
       }
-      [data-theme="contrast"] {
+      html[data-theme="contrast"] {
         --boot-bg: #ffffff;
         --boot-title: #000000;
-        --boot-subtitle: #005f56;
-        --boot-logo: #005f56;
+        --boot-subtitle: #004d46;
+        --boot-logo: #004d46;
+        --boot-logo-bg: rgba(0, 77, 70, 0.08);
+        --boot-logo-border: rgba(0, 77, 70, 0.45);
       }
       body {
         margin: 0;
@@ -198,8 +215,8 @@
         width: 64px;
         height: 64px;
         border-radius: 18px;
-        background: rgba(13, 148, 136, 0.12);
-        border: 1px solid rgba(13, 148, 136, 0.25);
+        background: var(--boot-logo-bg, rgba(13, 148, 136, 0.10));
+        border: 1px solid var(--boot-logo-border, rgba(13, 148, 136, 0.28));
         display: flex;
         align-items: center;
         justify-content: center;
