@@ -633,7 +633,7 @@ describe("Wave 134: CBCT CPR Panoramic Reformation & Arch Curve Engine", () => {
         ],
       });
       assert.strictEqual(parsed.slabThicknessMm, 5);
-      assert.strictEqual(parsed.projection, "MIP");
+      assert.strictEqual(parsed.projection, "Average");
       assert.strictEqual(parsed.resolutionMm, 0.4);
     });
   });

@@ -20,6 +20,12 @@ export {
   resolveEffectiveBitsMask,
   type EffectiveDicomBitsMask,
 };
+export {
+  filterConsistentDicomSeries,
+  isCompressedDicomTransferSyntax,
+  type UniversalSeriesFilterResult,
+  type UniversalSeriesSliceMeta,
+} from "@dental/shared/radiology";
 
 function logNonFatalDicomTagError(err: unknown): void {
   clientLogger.warn("[dicomSliceHeaderParser] Non-fatal DICOM tag parse skipped", err, {

@@ -4,6 +4,7 @@
 
 import React, { useState } from "react";
 import { ArrowLeftRight, PanelRight, Sliders } from "lucide-react";
+import { useIsMobile } from "../../../hooks/useIsMobile";
 import type { CbctHeaderBarProps } from "./header/CbctHeaderTypes";
 import { CbctHeaderPatientInfo } from "./header/CbctHeaderPatientInfo";
 import { CbctHeaderModeTabs } from "./header/CbctHeaderModeTabs";
@@ -19,6 +20,7 @@ export * from "./header/CbctHeaderTypes";
 export const CbctHeaderBar: React.FC<CbctHeaderBarProps> = (props) => {
 	const [isContrastOpen, setIsContrastOpen] = useState(false);
 	const [isTools3DOpen, setIsTools3DOpen] = useState(false);
+	const isMobile = useIsMobile();
 	const {
 		resolvedPatientName, loadedSliceCount, volume, studioMode, handleSelectStudioMode,
 		handleExportToEmr, handleExportCbctToFinance, handleExportPdfReport, onCopySnapshotToClipboard,
@@ -36,15 +38,15 @@ export const CbctHeaderBar: React.FC<CbctHeaderBarProps> = (props) => {
 	} = props;
 
 	return (
-		<header className="h-11 min-h-[44px] px-2 sm:px-2.5 bg-[var(--paper-strong)] border-b border-[var(--line)] flex items-center gap-1.5 sm:gap-2 select-none flex-shrink-0 z-30 relative whitespace-nowrap overflow-x-clip">
-			<div className="min-w-0 sm:min-w-[150px] shrink max-w-[230px] xl:max-w-[260px] flex items-center">
+		<header className="h-11 min-h-[44px] px-2 sm:px-3 bg-[var(--paper-strong)] border-b border-[var(--line)] flex items-center gap-1 sm:gap-1.5 select-none flex-shrink-0 z-30 relative whitespace-nowrap overflow-x-clip">
+			<div className="min-w-0 sm:min-w-[116px] shrink max-w-[185px] xl:max-w-[205px] flex items-center">
 				<CbctHeaderPatientInfo resolvedPatientName={resolvedPatientName} loadedSliceCount={loadedSliceCount} volume={volume} />
 			</div>
 			<div className="shrink-0 flex items-center">
 				<CbctHeaderModeTabs studioMode={studioMode} onSelectStudioMode={handleSelectStudioMode} volume={volume} />
 			</div>
 
-			<div className="ml-auto shrink-0 flex items-center justify-end gap-1.5">
+			<div className="ml-auto shrink-0 flex items-center justify-end gap-1">
 				{onChangeWindowWidth && onChangeWindowLevel && (
 					<div className="relative md:hidden">
 						<DenteButton
@@ -62,6 +64,8 @@ export const CbctHeaderBar: React.FC<CbctHeaderBarProps> = (props) => {
 						</DenteButton>
 						<CbctContrastPopover
 							isOpen={isContrastOpen}
+							onClose={() => setIsContrastOpen(false)}
+							mobileSheet={isMobile}
 							activePresetId={activePresetId}
 							onSelectClinicalPreset={onSelectClinicalPreset}
 							windowWidth={windowWidth ?? 1500}

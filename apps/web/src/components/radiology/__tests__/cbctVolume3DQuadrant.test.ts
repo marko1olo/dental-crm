@@ -155,7 +155,7 @@ describe("CBCT 3D Volume & Skull Viewport in 4th Quadrant Test Suite", () => {
 				}),
 			);
 			assert.ok(emptyHtml.includes('data-testid="cbct-volume-3d-awaiting-banner"'));
-			assert.ok(emptyHtml.includes("Ожидаем 3D-объём"));
+			assert.ok(emptyHtml.includes("Готовим 3D-объём"));
 			assert.strictEqual(emptyHtml.includes('data-testid="cbct-volume-3d-preset-trigger"'), false, "Ghost 3D toolbar must stay hidden while volume is null");
 
 			const previewVol = { ...makeTestVolume(32, 32, 16, 0.4), isProgressivePreview: true };

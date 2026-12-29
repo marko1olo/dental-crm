@@ -28,6 +28,7 @@ export interface DenteSelectProps {
 	readonly testId?: string | undefined;
 	readonly ariaLabel?: string | undefined;
 	readonly className?: string | undefined;
+	readonly menuPlacement?: "below" | "right" | undefined;
 }
 
 interface PortalRect {
@@ -36,6 +37,8 @@ interface PortalRect {
 	readonly width: number;
 	readonly openUpward: boolean;
 	readonly insideModal: boolean;
+	readonly isDark: boolean;
+	readonly isRadiologyDarkroom: boolean;
 }
 
 /**
@@ -58,6 +61,7 @@ export const DenteSelect: React.FC<DenteSelectProps> = ({
 	testId,
 	ariaLabel,
 	className = "",
+	menuPlacement = "below",
 }) => {
 	const autoId = useId();
 	const triggerId = externalId || autoId;
@@ -86,19 +90,36 @@ export const DenteSelect: React.FC<DenteSelectProps> = ({
 		const trigger = triggerRef.current;
 		if (!trigger || typeof window === "undefined") return;
 		const rect = trigger.getBoundingClientRect();
-		const spaceBelow = window.innerHeight - rect.bottom;
-		const openUpward = spaceBelow < 220 && rect.top > spaceBelow;
 		const width = Math.max(rect.width, 180);
-		const clampedLeft = Math.max(8, Math.min(window.innerWidth - width - 8, rect.left));
 		const insideModal = Boolean(trigger.closest("[role='dialog'], [data-dente-modal-surface]"));
+		const isRadiologyDarkroom = Boolean(trigger.closest("[data-radiology-darkroom='true']"));
+		const isDark = isRadiologyDarkroom || Boolean(trigger.closest("[data-theme='dark'], .dark"));
+		if (menuPlacement === "right" && rect.right + 12 + width <= window.innerWidth - 8) {
+			const clampedTop = Math.max(8, Math.min(window.innerHeight - 368, rect.top - 8));
+			setPortalRect({
+				top: clampedTop,
+				left: rect.right + 14,
+				width,
+				openUpward: false,
+				insideModal,
+				isDark,
+				isRadiologyDarkroom,
+			});
+			return;
+		}
+		const spaceBelow = window.innerHeight - rect.bottom;
+		const openUpward = spaceBelow < 360 && rect.top > spaceBelow;
+		const clampedLeft = Math.max(8, Math.min(window.innerWidth - width - 8, rect.left));
 		setPortalRect({
 			top: openUpward ? Math.max(8, rect.top - 6) : Math.min(window.innerHeight - 16, rect.bottom + 6),
 			left: clampedLeft,
 			width,
 			openUpward,
 			insideModal,
+			isDark,
+			isRadiologyDarkroom,
 		});
-	}, []);
+	}, [menuPlacement]);
 
 	useLayoutEffect(() => {
 		if (!isOpen) return;
@@ -214,16 +235,24 @@ export const DenteSelect: React.FC<DenteSelectProps> = ({
 				id={listboxId}
 				role="listbox"
 				aria-labelledby={triggerId}
+				data-theme={portalRect.isDark ? "dark" : undefined}
+				data-radiology-darkroom={portalRect.isRadiologyDarkroom ? "true" : undefined}
 				style={{
 					position: "fixed",
 					left: portalRect.left,
 					top: portalRect.top,
 					width: portalRect.width,
 					transform: portalRect.openUpward ? "translateY(-100%)" : undefined,
+					colorScheme: portalRect.isDark ? "dark" : undefined,
+					backgroundColor: portalRect.isRadiologyDarkroom ? "#0f1614" : undefined,
+					borderColor: portalRect.isRadiologyDarkroom ? "#334b44" : undefined,
+					zIndex: portalRect.insideModal ? 170 : undefined,
 				}}
 				className={[
-					"dente-popover-panel max-h-64 overflow-y-auto p-1 rounded-xl border border-[var(--line)]",
-					"bg-[var(--paper-strong)] text-[var(--ink)] shadow-lg",
+					"dente-popover-panel max-h-[360px] overflow-y-auto p-1.5 rounded-xl border",
+					portalRect.isRadiologyDarkroom
+						? "border-[#334b44] bg-[#0f1614] text-[#f1f5f9] shadow-[0_20px_48px_rgba(0,0,0,0.75)]"
+						: "border-[var(--line)] bg-[var(--paper-strong)] text-[var(--ink)] shadow-lg",
 					portalRect.insideModal ? "dente-popover-panel--in-modal" : "",
 				]
 					.filter(Boolean)
@@ -273,8 +302,18 @@ export const DenteSelect: React.FC<DenteSelectProps> = ({
 									"appearance-none border-0 font-[inherit] w-full flex items-center justify-between gap-2 px-3 py-2 min-h-[36px] max-md:min-h-[44px]",
 									"rounded-lg text-left text-sm leading-5 transition-colors cursor-pointer",
 									"disabled:opacity-45 disabled:cursor-not-allowed",
-									isFocused ? "bg-[var(--paper-soft)]" : "bg-transparent",
-									isSelected ? "font-semibold text-[var(--ink)]" : "text-[var(--ink-2)]",
+									isFocused
+										? portalRect.isRadiologyDarkroom
+											? "bg-[#1a2622]"
+											: "bg-[var(--paper-soft)]"
+										: "bg-transparent",
+									isSelected
+										? portalRect.isRadiologyDarkroom
+											? "font-semibold text-[#f1f5f9] bg-[#134e4a]/45"
+											: "font-semibold text-[var(--ink)]"
+										: portalRect.isRadiologyDarkroom
+											? "text-[#e2e8f0]"
+											: "text-[var(--ink-2)]",
 								].join(" ")}
 							>
 								<span className="min-w-0 flex-1">

@@ -112,7 +112,7 @@ export const CbctHotkeysStatusBar: React.FC<CbctHotkeysStatusBarProps> = ({
 		<>
 			{/* Non-overlapping 28px bottom status bar (flex sibling below main viewports) */}
 			<footer
-				className="hidden md:flex shrink-0 h-7 min-h-[28px] max-h-[28px] px-3 bg-[var(--paper-strong)] border-t border-[var(--line)] items-center justify-between gap-3 text-[11px] font-sans tabular-nums text-[var(--ink-2)] select-none whitespace-nowrap leading-none z-20"
+				className="hidden md:flex shrink-0 h-7 min-h-[28px] max-h-[28px] pl-3 pr-1 bg-[var(--paper-strong)] border-t border-[var(--line)] items-center justify-between gap-3 text-[11px] font-sans tabular-nums text-[var(--ink-2)] select-none whitespace-nowrap leading-none z-20"
 				data-testid="cbct-hotkeys-status-bar"
 			>
 				<div className="flex items-center gap-2 min-w-0">
@@ -123,7 +123,7 @@ export const CbctHotkeysStatusBar: React.FC<CbctHotkeysStatusBarProps> = ({
 					<span className="font-medium text-[var(--ink)] shrink-0">{displayPlaneName}</span>
 				</div>
 
-				<div className="flex items-center gap-2.5 shrink-0">
+				<div className="flex items-center gap-2 shrink-0">
 					{compactCursorText && (
 						<span className="font-sans tabular-nums text-[var(--ink-2)] hidden lg:inline">
 							{compactCursorText}
@@ -133,8 +133,8 @@ export const CbctHotkeysStatusBar: React.FC<CbctHotkeysStatusBarProps> = ({
 						variant="ghost"
 						size="sm"
 						onClick={onToggleHelp}
-						className="[&.dente-ui-btn]:h-5 [&.dente-ui-btn]:min-h-[20px] [&.dente-ui-btn]:w-5 [&.dente-ui-btn]:min-w-[20px] [&.dente-ui-btn]:p-0 rounded text-[var(--ink-2)] hover:text-[var(--ink)] shrink-0"
-						title="Справка и данные снимка (? / F1)"
+						className="[&.dente-ui-btn]:h-7 [&.dente-ui-btn]:min-h-[28px] [&.dente-ui-btn]:w-7 [&.dente-ui-btn]:min-w-[28px] [&.dente-ui-btn]:p-0 rounded text-[var(--ink-2)] hover:text-[var(--ink)] shrink-0"
+						title="Справка и данные снимка"
 						aria-label="Справка горячих клавиш и данные снимка"
 						data-testid="cbct-status-bar-help-btn"
 						leftIcon={<HelpCircle className="w-3.5 h-3.5 text-[var(--primary)] shrink-0" />}

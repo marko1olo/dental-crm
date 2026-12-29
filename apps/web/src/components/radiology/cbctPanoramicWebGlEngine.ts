@@ -39,6 +39,7 @@ import {
 } from "./cbctPanoramicAutoExposure";
 import {
 	calculateToothMarkersOnPano,
+	resolveContinuousColumnNormal,
 	resolveOcclusalCenterZ,
 	resolvePanoramicOutputDimensions,
 	resolvePanoramicVerticalCoverage,
@@ -304,7 +305,9 @@ export class WebGl2PanoramicEngine {
 			pivotSumY += ptY;
 			const rawNormX = n0.normal.x + (n1.normal.x - n0.normal.x) * frac;
 			const rawNormY = n0.normal.y + (n1.normal.y - n0.normal.y) * frac;
-			const normLen = Math.hypot(rawNormX, rawNormY) || 1.0;
+			const prevNx = col > 0 ? (splineBuf[(col - 1) * 4 + 2] ?? null) : null;
+			const prevNy = col > 0 ? (splineBuf[(col - 1) * 4 + 3] ?? null) : null;
+			const contNorm = resolveContinuousColumnNormal(rawNormX, rawNormY, prevNx, prevNy);
 
 			const rawTanX = n0.tangent.x + (n1.tangent.x - n0.tangent.x) * frac;
 			const rawTanY = n0.tangent.y + (n1.tangent.y - n0.tangent.y) * frac;
@@ -316,8 +319,8 @@ export class WebGl2PanoramicEngine {
 			const idx0 = col * 4;
 			splineBuf[idx0 + 0] = ptX;
 			splineBuf[idx0 + 1] = ptY;
-			splineBuf[idx0 + 2] = rawNormX / normLen;
-			splineBuf[idx0 + 3] = rawNormY / normLen;
+			splineBuf[idx0 + 2] = contNorm.nx;
+			splineBuf[idx0 + 3] = contNorm.ny;
 
 			// Row 1: Tangent + Curvature + ArcDistance (RGBA32F)
 			const idx1 = (outW + col) * 4;

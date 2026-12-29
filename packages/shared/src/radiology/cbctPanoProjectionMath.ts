@@ -14,6 +14,8 @@
  * ═══════════════════════════════════════════════════════════════════════════
  */
 
+import { enforceContinuousNormalSign } from "./universalOpgV11Core.js";
+
 export interface ArchSplinePoint2D {
 	readonly x: number;
 	readonly y: number;
@@ -260,7 +262,13 @@ export function buildPanoArchSampleField(
 		const uty = ty / len;
 		lastTx = utx;
 		lastTy = uty;
-		const outN = orientUnitNormalOutward(-uty, utx, cur.x, cur.y, orientation);
+		const prevNode = rawNodes[rawNodes.length - 1];
+		let outN: { readonly nx: number; readonly ny: number };
+		if (!prevNode) {
+			outN = orientUnitNormalOutward(-uty, utx, cur.x, cur.y, orientation);
+		} else {
+			outN = enforceContinuousNormalSign(-uty, utx, prevNode.buccalNx, prevNode.buccalNy);
+		}
 		rawNodes.push({
 			x: cur.x,
 			y: cur.y,

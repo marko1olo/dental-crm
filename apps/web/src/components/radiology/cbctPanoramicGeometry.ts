@@ -3,11 +3,33 @@
  * Standards: DICOM Part 3, Mandate 8b (<= 200 lines).
  */
 
+import { enforceContinuousNormalSign } from "@dental/shared/radiology";
 import { type CbctVoxelVolume } from "./cbctMprMath";
 import { type Point2D } from "./cbctCaliperNerveMath";
 import { type DentalArchCurve, calculateArchLengthMm } from "./cbctArchSplineMath";
 import { findOcclusalZPlane } from "./cbctAutoArchEngine";
 import { clientLogger } from "../../services/logging/clientLogger";
+
+export { enforceContinuousNormalSign };
+
+/**
+ * Normalizes a 2D normal vector and enforces sign continuity against the previous column normal
+ * (`nx * prevNx + ny * prevNy >= 0`) so hemi-arch and S-curved splines never flip 180°.
+ */
+export function resolveContinuousColumnNormal(
+	rawNx: number,
+	rawNy: number,
+	prevNx: number | null,
+	prevNy: number | null,
+): { readonly nx: number; readonly ny: number } {
+	const len = Math.hypot(rawNx, rawNy) || 1.0;
+	const nx = rawNx / len;
+	const ny = rawNy / len;
+	if (prevNx === null || prevNy === null) {
+		return { nx, ny };
+	}
+	return enforceContinuousNormalSign(nx, ny, prevNx, prevNy);
+}
 
 /** Upper bound (mm) for standard dual-arch panoramic vertical coverage capturing both jaws and sinus floors. */
 export const PANORAMIC_STANDARD_DUAL_ARCH_MAX_HEIGHT_MM = 96.0;

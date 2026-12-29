@@ -7,10 +7,11 @@
  * 1. Dental Arch Spline Mathematics (Catmull-Rom, arc-length, normals, offsets, U-arch)
  * 2. Panoramic (OPG) Volume Reformation (Trilinear, MIP / Average / MinIP, slab thickness)
  * 3. Paraxial Cross-Sections (tiltDeg, widthMm, buccolingual metric frame)
- * 4. Regulatory Form 043/u Ministry of Health RF Protocol (STRICTLY 0 EMOJIS)
+ * 4. Clinical CBCT Panoramic Protocol (STRICTLY 0 EMOJIS)
  */
 
 import { z } from "zod";
+import { isValidFdiToothNumber } from "../clinical/dentalFormulaFdi.js";
 import {
   type Point2,
   type Vec3,
@@ -44,7 +45,9 @@ export const projectionModeSchema = z.enum(["MIP", "Average", "MinIP"]);
 export type ProjectionMode = z.infer<typeof projectionModeSchema>;
 
 export const archToothLandmarkSchema = z.object({
-  fdiToothNumber: z.number().int().min(11).max(48),
+  fdiToothNumber: z.number().int().refine(isValidFdiToothNumber, {
+    message: "Expected valid permanent (11-48) or deciduous (51-85) FDI tooth number",
+  }),
   nameRu: z.string(),
   positionNormalized: z.number().min(0).max(1),
   point: point2Schema,
@@ -68,7 +71,7 @@ export const volumeSamplingInputSchema = z.object({
 export const panoramicReformationParamsSchema = z.object({
   controlPoints: z.array(point2Schema).min(2),
   slabThicknessMm: z.number().min(1).max(20).optional().default(5),
-  projection: projectionModeSchema.optional().default("MIP"),
+  projection: projectionModeSchema.optional().default("Average"),
   resolutionMm: z.number().min(0.1).max(2.0).optional().default(0.4),
   slabStepMm: z.number().positive().optional().default(1.0),
 }).strict();
@@ -381,7 +384,7 @@ export function buildPanoramicReformation(params: PanoramicReformationParams): P
   if (!controlPoints || controlPoints.length < 2) return null;
 
   const slabThicknessMm = Math.max(1, Math.min(20, params.slabThicknessMm ?? 5.0));
-  const projection: ProjectionMode = params.projection ?? "MIP";
+  const projection: ProjectionMode = params.projection ?? "Average";
   const resolutionMm = Math.max(0.1, Math.min(2.0, params.resolutionMm ?? 0.4));
   const slabStepMm = Math.max(0.2, params.slabStepMm ?? 1.0);
 

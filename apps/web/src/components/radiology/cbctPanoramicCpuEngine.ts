@@ -21,6 +21,7 @@ import {
 	DEFAULT_OPG_EXTEND_RETROMOLAR_MM,
 	buildExtendedOpgArchCurve,
 	calculateToothMarkersOnPano,
+	resolveContinuousColumnNormal,
 	resolveOcclusalCenterZ,
 	resolvePanoramicOutputDimensions,
 	resolvePanoramicVerticalCoverage,
@@ -530,14 +531,16 @@ export function reconstructPanoramicView(
 		const ptY = n0.point.y + (n1.point.y - n0.point.y) * frac;
 		const rawNormX = n0.normal.x + (n1.normal.x - n0.normal.x) * frac;
 		const rawNormY = n0.normal.y + (n1.normal.y - n0.normal.y) * frac;
-		const normLen = Math.hypot(rawNormX, rawNormY) || 1.0;
+		const prevNx = col > 0 ? (colNormX[col - 1] ?? null) : null;
+		const prevNy = col > 0 ? (colNormY[col - 1] ?? null) : null;
+		const contNorm = resolveContinuousColumnNormal(rawNormX, rawNormY, prevNx, prevNy);
 
 		colPtX[col] = ptX;
 		colPtY[col] = ptY;
 		pivotSumX += ptX;
 		pivotSumY += ptY;
-		colNormX[col] = rawNormX / normLen;
-		colNormY[col] = rawNormY / normLen;
+		colNormX[col] = contNorm.nx;
+		colNormY[col] = contNorm.ny;
 	}
 
 	const tilt = panoArchCurve.occlusalPlaneTilt;

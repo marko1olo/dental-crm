@@ -532,6 +532,40 @@ export interface PyramidalDownsampleResult {
 }
 
 /**
+ * Packs a 2D `dCenter` + optional `width3D` surface into IEEE-754 half-float buffers
+ * for WebGL2 2D lookup textures (`RG16F`: 4B/texel, `R16F`: 2B/texel, `R8` fallback: 1B/texel
+ * quantized across `[-16..+16] mm`). Zero render-behavior side effects until wired in V11.2.
+ */
+export function packDCenterMapToRg16f(
+	dCenterMm: Float32Array,
+	width3DMm?: Float32Array,
+): Uint16Array {
+	const out = new Uint16Array(dCenterMm.length * 2);
+	for (let i = 0; i < dCenterMm.length; i++) {
+		out[i * 2] = float32ToFloat16Bits(dCenterMm[i] ?? 0);
+		out[i * 2 + 1] = float32ToFloat16Bits(width3DMm ? (width3DMm[i] ?? 6.0) : 6.0);
+	}
+	return out;
+}
+
+export function packDCenterMapToR16f(dCenterMm: Float32Array): Uint16Array {
+	const out = new Uint16Array(dCenterMm.length);
+	for (let i = 0; i < dCenterMm.length; i++) {
+		out[i] = float32ToFloat16Bits(dCenterMm[i] ?? 0);
+	}
+	return out;
+}
+
+export function packDCenterMapToR8(dCenterMm: Float32Array): Uint8Array {
+	const out = new Uint8Array(dCenterMm.length);
+	for (let i = 0; i < dCenterMm.length; i++) {
+		const d = Math.max(-16, Math.min(16, dCenterMm[i] ?? 0));
+		out[i] = Math.round(((d + 16) / 32) * 255);
+	}
+	return out;
+}
+
+/**
  * Downsamples a 3D volume using 2x2x2 pyramidal octave passes whenever possible:
  * `step=4` builds from `step=2`, `step=8` builds from `step=4` (1.8x-3x faster on large scans).
  */

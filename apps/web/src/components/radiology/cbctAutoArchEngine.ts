@@ -221,7 +221,7 @@ export function snapWorldPointToAlveolarRidge(
 export function autoDetectDentalArch(
 	volume: CbctVoxelVolume,
 	jawType: "mandible" | "maxilla" = "mandible",
-	focalTroughThicknessMm = 12.0,
+	focalTroughThicknessMm?: number,
 	extendRetromolarMm = 0,
 ): DentalArchCurve {
 	const rawWidthMm = volume.dimensions.width * (volume.spacingMm.x || 0.25);
@@ -618,10 +618,15 @@ export function autoDetectDentalArch(
 		},
 	);
 
+	const effectiveFocalTroughMm =
+		focalTroughThicknessMm !== undefined && Number.isFinite(focalTroughThicknessMm) && focalTroughThicknessMm > 0
+			? focalTroughThicknessMm
+			: optimalTroughThicknessMm;
+
 	return buildDentalArchCurve(
 		anchors,
 		jawType,
-		focalTroughThicknessMm,
+		effectiveFocalTroughMm,
 		occlusalPlaneTilt.centerZMm,
 		effectiveExtendMm,
 		extraControlPoints,

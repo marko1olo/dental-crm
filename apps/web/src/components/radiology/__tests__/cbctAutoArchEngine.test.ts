@@ -232,7 +232,9 @@ describe("CBCT Auto-Arch Mathematical Engine Suite", () => {
 			assert.equal(curve.anchors.length, 16);
 			assert.ok(curve.splinePointsMm.length >= 16);
 			assert.ok(curve.totalArcLengthMm > 50.0, `Expected arc length > 50 mm, got ${curve.totalArcLengthMm}`);
-			assert.equal(curve.focalTroughThicknessMm, 12.0);
+			assert.ok(curve.optimalTroughThicknessMm !== undefined);
+			assert.equal(curve.focalTroughThicknessMm, curve.optimalTroughThicknessMm);
+			assert.equal(curve.focalTroughThicknessMm, 16.0);
 
 			// Normal and tangent vector derivation along the detected spline
 			const vectorField = calculateArchTangentsAndNormals(curve.splinePointsMm);

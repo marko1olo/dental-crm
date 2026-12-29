@@ -74,7 +74,7 @@ export const DenteSlider: React.FC<DenteSliderProps> = ({
 						<span />
 					)}
 					{showValueBadge ? (
-						<span className="inline-flex items-center h-6 px-2 rounded-md bg-[var(--paper-soft)] border border-[var(--line)] text-xs font-mono tabular-nums font-medium text-[var(--ink)] shrink-0">
+						<span className="inline-flex items-center h-6 px-2 rounded-md bg-[var(--paper-soft)] border border-[var(--line)] text-xs font-sans tabular-nums font-medium text-[var(--ink)] shrink-0">
 							{formattedValue}
 						</span>
 					) : null}
@@ -108,7 +108,7 @@ export const DenteSlider: React.FC<DenteSliderProps> = ({
 			</div>
 
 			{showMinMax ? (
-				<div className="flex items-center justify-between text-[11px] leading-4 font-mono tabular-nums text-[var(--ink-muted)]">
+				<div className="flex items-center justify-between text-[11px] leading-4 font-sans tabular-nums text-[var(--ink-muted)]">
 					<span>{`${safeMin}${unit ? ` ${unit}` : ""}`}</span>
 					<span>{`${safeMax}${unit ? ` ${unit}` : ""}`}</span>
 				</div>

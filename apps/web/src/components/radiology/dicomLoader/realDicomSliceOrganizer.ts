@@ -2,6 +2,7 @@
  * realDicomSliceOrganizer.ts — Фильтрация скаутов, сортировка Caudal->Cranial и дедупликация срезов (Мандат 8b).
  */
 
+import { filterConsistentDicomSeries } from "@dental/shared/radiology";
 import {
 	computeSliceNormalDistance,
 	isLocalizerOrScoutSlice,
@@ -21,22 +22,39 @@ export function organizeAndFilterDicomSlices(sliceEntries: DicomSliceEntry[]): {
 	const tomographic = sliceEntries.filter((e) => !isLocalizerOrScoutSlice(e.header));
 	const current = tomographic.length > 0 ? tomographic : sliceEntries;
 
-	// 2. Исключение вспомогательных матриц с иным разрешением
-	const dimCounts = new Map<string, number>();
-	for (const e of current) {
-		const key = `${e.header.rows}x${e.header.cols}`;
-		dimCounts.set(key, (dimCounts.get(key) ?? 0) + 1);
-	}
-	let dominantDim = "";
-	let maxCount = 0;
-	dimCounts.forEach((count, k) => {
-		if (count > maxCount) {
-			maxCount = count;
-			dominantDim = k;
+	// 2. Исключение вспомогательных матриц, встроенных JPEG-скаутов и усечённых вторичных кадров
+	// (например, I0000313.dcm: 256×256 8-bit JPEG Baseline @ z=0 в серии КЛКТ)
+	const seriesCandidates = current.map((entry) => ({
+		entry,
+		cols: entry.header.cols,
+		rows: entry.header.rows,
+		bitsAllocated: entry.header.bitsAllocated,
+		transferSyntaxUid: entry.header.transferSyntaxUid,
+		pixelDataByteOffset: entry.header.pixelDataByteOffset,
+		...(entry.buffer ? { totalByteLength: entry.buffer.byteLength } : {}),
+		pixelDataByteLength: entry.header.pixelDataByteLength,
+	}));
+	const consistent = filterConsistentDicomSeries(seriesCandidates, 16);
+	let matching: DicomSliceEntry[];
+	if (consistent.dominantKey !== null) {
+		matching = consistent.slices.map((s) => s.entry);
+	} else {
+		const dimCounts = new Map<string, number>();
+		for (const e of current) {
+			const key = `${e.header.rows}x${e.header.cols}`;
+			dimCounts.set(key, (dimCounts.get(key) ?? 0) + 1);
 		}
-	});
-	const [domRows, domCols] = dominantDim.split("x").map(Number);
-	const matching = current.filter((e) => e.header.rows === domRows && e.header.cols === domCols);
+		let dominantDim = "";
+		let maxCount = 0;
+		dimCounts.forEach((count, k) => {
+			if (count > maxCount) {
+				maxCount = count;
+				dominantDim = k;
+			}
+		});
+		const [domRows, domCols] = dominantDim.split("x").map(Number);
+		matching = current.filter((e) => e.header.rows === domRows && e.header.cols === domCols);
+	}
 
 	// 3. Сортировка по нормальному расстоянию к плоскости среза (Caudal -> Cranial)
 	matching.sort((a, b) => {

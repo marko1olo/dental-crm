@@ -95,7 +95,7 @@ export const CLINICAL_RADIOLOGY_PRESETS: readonly ClinicalRadiologyPreset[] = [
 	{
 		id: "full_range",
 		label: "Весь диапазон",
-		shortLabel: "Весь диапазон",
+		shortLabel: "Полный",
 		windowWidth: 4000,
 		windowLevel: 1000,
 		slabThicknessMm: 0.5,
@@ -211,8 +211,8 @@ export const CLINICAL_RADIOLOGY_PRESETS: readonly ClinicalRadiologyPreset[] = [
 	},
 	{
 		id: "ez3d_bone",
-		label: "DENTE Кость",
-		shortLabel: "DENTE",
+		label: "Плотная кость",
+		shortLabel: "Плотная кость",
 		windowWidth: 2800,
 		windowLevel: 720,
 		slabThicknessMm: 0.5,
@@ -224,8 +224,8 @@ export const CLINICAL_RADIOLOGY_PRESETS: readonly ClinicalRadiologyPreset[] = [
 	},
 	{
 		id: "implant_soft",
-		label: "Имплант / Мягкий",
-		shortLabel: "Имплант / Мягкий",
+		label: "Имплант и ткани",
+		shortLabel: "Имплант и ткани",
 		windowWidth: 3000,
 		windowLevel: 600,
 		slabThicknessMm: 2.0,
@@ -236,6 +236,22 @@ export const CLINICAL_RADIOLOGY_PRESETS: readonly ClinicalRadiologyPreset[] = [
 		testId: "cbct-preset-implant-soft",
 	},
 ] as const;
+
+export const PRIMARY_RADIOLOGY_PRESET_IDS = [
+	"full_range",
+	"bone",
+	"teeth",
+	"soft",
+	"metal",
+	"sinus",
+	"endo",
+	"mip",
+] as const;
+
+export const PRIMARY_CLINICAL_RADIOLOGY_PRESETS: readonly ClinicalRadiologyPreset[] =
+	PRIMARY_RADIOLOGY_PRESET_IDS.map((id) =>
+		CLINICAL_RADIOLOGY_PRESETS.find((p) => p.id === id),
+	).filter((p): p is ClinicalRadiologyPreset => Boolean(p));
 
 export interface SoftKneeConfig {
 	readonly peakEnamel?: number;
