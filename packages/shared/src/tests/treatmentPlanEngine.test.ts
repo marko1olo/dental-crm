@@ -833,5 +833,65 @@ describe("Wave 19: Multi-Option Treatment Plan & Phased Clinical Estimate Engine
 			assert.strictEqual(html.includes("A16.07.051"), true);
 			assert.strictEqual(html.includes(">—</td>"), true);
 		});
+
+		it("6.8 escapes HTML across payslip header, meta, categories, and lab orders, and omits fake ВР-001", async () => {
+			const { generateDoctorEarningsPayslipHtml } = await import(
+				"../finance/payrollModules/doctorNetSalaryBridge.js"
+			);
+			const xss = '<script>alert("xss")</script>';
+			const imgXss = '<img src=x onerror="alert(2)">';
+			const html = generateDoctorEarningsPayslipHtml({
+				organizationName: `Клиника ${xss}`,
+				organizationInn: `7701${imgXss}`,
+				doctorName: `Доктор ${xss}`,
+				specialtyTitle: `Терапевт ${imgXss}`,
+				personnelNumber: "",
+				periodFromIso: "2026-08-01T00:00:00.000Z",
+				periodToIso: "2026-08-31T00:00:00.000Z",
+				grossRevenueRub: 20000,
+				netBaseRevenueRub: 15000,
+				pieceworkAccruedRub: 3750,
+				totalAccruedRub: 3750,
+				ndflTaxRub: 488,
+				withheldLabRub: 5000,
+				withheldMaterialRub: 0,
+				netPayoutRub: 3262,
+				categoryBreakdown: [
+					{
+						category: "therapy",
+						categoryNameRu: `Терапия ${xss}`,
+						appliedPercent: 25,
+						grossRevenueKop: 2000000,
+						grossRevenueRub: 20000,
+						netBaseKop: 1500000,
+						netBaseRub: 15000,
+						accruedKop: 375000,
+						accruedRub: 3750,
+					},
+				],
+				labOrders: [
+					{
+						orderNumber: `ORD-${xss}`,
+						patientName: `Пациент ${imgXss}`,
+						toothFdi: `16${xss}`,
+						restorationType: `Коронка ${imgXss}`,
+						priceRub: 5000,
+						withheldRub: 5000,
+						isWarranty: false,
+					},
+				],
+			});
+			assert.strictEqual(html.includes("<script>"), false);
+			assert.strictEqual(html.includes("<img src=x"), false);
+			assert.strictEqual(html.includes("ВР-001"), false);
+			assert.strictEqual(html.includes("DENTE"), false);
+			assert.strictEqual(html.includes("Клиника &lt;script&gt;alert(&quot;xss&quot;)&lt;/script&gt;"), true);
+			assert.strictEqual(html.includes("ИНН: 7701&lt;img src=x onerror=&quot;alert(2)&quot;&gt;"), true);
+			assert.strictEqual(html.includes("ORD-&lt;script&gt;alert(&quot;xss&quot;)&lt;/script&gt;"), true);
+			assert.strictEqual(html.includes("Пациент &lt;img src=x onerror=&quot;alert(2)&quot;&gt;"), true);
+			assert.strictEqual(html.includes("Зуб 16&lt;script&gt;alert(&quot;xss&quot;)&lt;/script&gt;: "), true);
+			assert.strictEqual(html.includes("Коронка &lt;img src=x onerror=&quot;alert(2)&quot;&gt;"), true);
+			assert.strictEqual(html.includes("Терапия &lt;script&gt;alert(&quot;xss&quot;)&lt;/script&gt;"), true);
+		});
 	});
 });

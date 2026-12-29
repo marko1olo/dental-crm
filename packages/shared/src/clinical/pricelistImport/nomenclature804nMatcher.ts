@@ -10,21 +10,8 @@
 import type { DentalSpecialty, ServiceCategory } from "../../index.js";
 
 // =============================================================================
-// CANONICAL STATUTORY 804N FALLBACKS (ZERO MOCKS)
+// CANONICAL STATUTORY DURATIONS
 // =============================================================================
-
-export const STATUTORY_CATEGORY_CODES_MAP: Record<ServiceCategory, string> = {
-	therapy: "A16.07.002", // Восстановление зуба пломбой
-	prosthetics: "A16.07.004", // Восстановление зуба коронкой
-	surgery: "A16.07.001", // Удаление зуба
-	orthodontics: "A16.07.048", // Ортодонтическая коррекция
-	hygiene: "A16.07.051", // Профессиональная гигиена полости рта
-	periodontology: "A16.07.039", // Закрытый кюретаж при заболеваниях пародонта в области зуба
-	imaging: "A06.07.003", // Прицельная внутриротовая контактная рентгенография
-	consultation: "B01.065.001", // Прием (осмотр, консультация) врача-стоматолога
-	documents: "B01.065.001", // Официальные медицинские документы
-	other: "A16.07.002",
-};
 
 export const STATUTORY_CATEGORY_DURATIONS_MAP: Record<ServiceCategory, number> = {
 	therapy: 45,

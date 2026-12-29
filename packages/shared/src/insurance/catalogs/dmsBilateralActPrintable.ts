@@ -108,7 +108,7 @@ export function convertRecordsToDmsRegistryData(
 			serviceDate: r.visitDate || todayIso,
 			patientFullName: r.patientFullName || "",
 			patientBirthDate: r.patientBirthDate ?? "",
-				patientGender: "М",
+				patientGender: "",
 				policyNumber: r.policyNumber || "",
 				guaranteeLetterNumber: r.letterNumber || r.guaranteeLetterNumber || "—",
 				icd10Code: r.diagnosisCodeMkb10 || r.diagnosisMkb10 || "",

@@ -90,8 +90,8 @@ export function generateDmsAcceptanceActA4Html(data: DmsRegistryData): string {
 	<div class="signatures">
 		<div class="sign-col">
 			<div class="sign-role">ОТ ИСПОЛНИТЕЛЯ:</div>
-			<div>Главный врач: ________________ / ${escapeXml(data.clinic.chiefDoctorNameRu)} /</div>
-			<div style="margin-top: 6px;">Главный бухгалтер: ________________ / ${escapeXml(data.clinic.chiefAccountantNameRu)} /</div>
+			<div>Главный врач: ________________${data.clinic.chiefDoctorNameRu ? ` / ${escapeXml(data.clinic.chiefDoctorNameRu)} /` : ""}</div>
+			<div style="margin-top: 6px;">Главный бухгалтер: ________________${data.clinic.chiefAccountantNameRu ? ` / ${escapeXml(data.clinic.chiefAccountantNameRu)} /` : ""}</div>
 			<div class="stamp">М.П.</div>
 		</div>
 		<div class="sign-col">

@@ -7,6 +7,7 @@
 
 import {
 	isValidUuid,
+	resolveClinicDisplayName,
 	type DenteTelegramBotSettings,
 	type DenteTelegramTemplateKind,
 	type DenteTelegramVisualCardKey,
@@ -15,6 +16,20 @@ import {
 import { createApiLogger, safeLogError } from "../../observability/logger.js";
 
 const logger = createApiLogger("telegramUrlHelpers");
+
+/**
+ * SSOT helper that normalizes a clinic name for Telegram replies.
+ * Reuses `@dental/shared`'s `resolveClinicDisplayName` and collapses internal whitespace.
+ */
+export function resolveTelegramClinicLabel(
+	clinicName?: string | null,
+): string | null {
+	const normalized = resolveClinicDisplayName(
+		typeof clinicName === "string" ? clinicName.replace(/\s+/g, " ") : clinicName,
+		{ fallback: "" },
+	);
+	return normalized.length > 0 ? normalized : null;
+}
 
 export type DenteTelegramPortalSection =
 	| "home"
@@ -379,5 +394,5 @@ export function denteTelegramPortalRowForTemplate(
 	settings?: DenteTelegramBotSettings | null,
 ): Array<{ text: string; url: string }> {
 	const portal = denteTelegramPortalUrlForTemplate(templateKind, settings);
-	return portal ? [{ text: "Открыть DENTE", url: portal }] : [];
+	return portal ? [{ text: "Открыть портал клиники", url: portal }] : [];
 }

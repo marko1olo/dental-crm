@@ -5,6 +5,7 @@ import type {
 import { buildDenteTelegramLinkedScheduleReply } from "../telegramCanonicalStore.js";
 import type { TelegramRequestScope, TelegramWebhookReplyPackage } from "../types.js";
 import { safeCommandKeyboard } from "../telegramKeyboards.js";
+import { resolveTelegramClinicLabel } from "../telegramUrlHelpers.js";
 import { patientMenuCardPhoto } from "./postOpEmergencyWizard.js";
 
 export function telegramFeatureEnabled(
@@ -14,17 +15,12 @@ export function telegramFeatureEnabled(
 	return settings.enabledFeatures.includes(feature);
 }
 
-function resolveClinicDisplayLabel(clinicName?: string | null): string | null {
-	const cleaned = clinicName?.replace(/\s+/g, " ").trim() ?? "";
-	return cleaned.length > 0 ? cleaned : null;
-}
-
 export function featureDisabledReplyFor(
 	settings: DenteTelegramBotSettings,
 	title: string,
 	clinicName?: string | null,
 ): TelegramWebhookReplyPackage {
-	const label = resolveClinicDisplayLabel(clinicName);
+	const label = resolveTelegramClinicLabel(clinicName);
 	return {
 		text: label
 			? `${title} сейчас отключены в настройках клиники «${label}». Выберите доступное действие кнопками ниже или позовите администратора.`
@@ -66,7 +62,7 @@ export async function startCommandReplyFor(
 		scope,
 		settings,
 	);
-	const label = resolveClinicDisplayLabel(scope.clinicName);
+	const label = resolveTelegramClinicLabel(scope.clinicName);
 	if (linkedStartReply.linked) {
 		return {
 			text:
@@ -101,7 +97,7 @@ export function helpCommandReplyFor(
 	settings: DenteTelegramBotSettings,
 	clinicName?: string | null,
 ): TelegramWebhookReplyPackage {
-	const label = resolveClinicDisplayLabel(clinicName);
+	const label = resolveTelegramClinicLabel(clinicName);
 	return {
 		text: label
 			? `Бот клиники «${label}» работает кнопками: расписание, документы, памятки, связь с администратором, отзыв и карта. Медицинские данные в Telegram не отправляются.`
@@ -115,7 +111,7 @@ export function privacyCommandReplyFor(
 	settings: DenteTelegramBotSettings,
 	clinicName?: string | null,
 ): TelegramWebhookReplyPackage {
-	const label = resolveClinicDisplayLabel(clinicName);
+	const label = resolveTelegramClinicLabel(clinicName);
 	return {
 		text: label
 			? `Клиника «${label}» не отправляет диагнозы, КТ, рентген, планы лечения и налоговые справки через Telegram. В чат приходят только безопасные уведомления и ссылки на портал.`
@@ -129,7 +125,7 @@ export function clinicCommandReplyFor(
 	settings: DenteTelegramBotSettings,
 	clinicName?: string | null,
 ): TelegramWebhookReplyPackage {
-	const label = resolveClinicDisplayLabel(clinicName);
+	const label = resolveTelegramClinicLabel(clinicName);
 	const portal = settings.patientPortalBaseUrl?.trim() || "защищенный портал клиники";
 	return {
 		text: label

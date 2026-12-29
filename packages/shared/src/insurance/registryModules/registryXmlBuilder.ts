@@ -59,7 +59,7 @@ export function generateDmsRegistryXml(data: DmsRegistryData): string {
 			'      <Застрахованный>',
 			`        <ФИО>${escapeXml(rec.patientFullName)}</ФИО>`,
 			`        <ДатаРождения>${escapeXml(rec.patientBirthDate)}</ДатаРождения>`,
-			`        <Пол>${escapeXml(rec.patientGender)}</Пол>`,
+			rec.patientGender ? `        <Пол>${escapeXml(rec.patientGender)}</Пол>` : "",
 			rec.patientSnils ? `        <СНИЛС>${escapeXml(rec.patientSnils)}</СНИЛС>` : "",
 			`        <НомерПолиса>${escapeXml(rec.policyNumber)}</НомерПолиса>`,
 			`        <НомерГарантийногоПисьма>${escapeXml(rec.guaranteeLetterNumber)}</НомерГарантийногоПисьма>`,

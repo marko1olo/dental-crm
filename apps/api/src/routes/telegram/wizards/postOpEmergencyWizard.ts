@@ -3,7 +3,10 @@ import type {
 	DenteTelegramUpdateKind,
 	DenteTelegramVisualCardKey,
 } from "@dental/shared";
-import { denteTelegramVisualCardUrlFor } from "../telegramUrlHelpers.js";
+import {
+	denteTelegramVisualCardUrlFor,
+	resolveTelegramClinicLabel,
+} from "../telegramUrlHelpers.js";
 import { createDenteTelegramCareRequest } from "../telegramCanonicalStore.js";
 import { TelegramBotHostingService } from "../../../services/telegram/TelegramBotHostingService.js";
 import type {
@@ -50,16 +53,11 @@ export function reviewReplyFor(
 	};
 }
 
-function resolveClinicLabel(clinicName?: string | null): string | null {
-	const cleaned = clinicName?.replace(/\s+/g, " ").trim() ?? "";
-	return cleaned.length > 0 ? cleaned : null;
-}
-
 export function mapReplyFor(
 	settings: DenteTelegramBotSettings,
 	clinicName?: string | null,
 ): TelegramWebhookReplyPackage {
-	const label = resolveClinicLabel(clinicName);
+	const label = resolveTelegramClinicLabel(clinicName);
 	const buttons = mapButtons(settings);
 	if (!buttons.length) {
 		return {
@@ -81,7 +79,7 @@ export function unsafeTelegramAttachmentReplyFor(
 	updateKind: DenteTelegramUpdateKind,
 	clinicName?: string | null,
 ): TelegramWebhookReplyPackage {
-	const label = resolveClinicLabel(clinicName);
+	const label = resolveTelegramClinicLabel(clinicName);
 	const attachmentLabel =
 		updateKind === "voice"
 			? "Голосовые сообщения"
@@ -101,7 +99,7 @@ export function documentsReplyFor(
 	settings: DenteTelegramBotSettings,
 	clinicName?: string | null,
 ): TelegramWebhookReplyPackage {
-	const label = resolveClinicLabel(clinicName);
+	const label = resolveTelegramClinicLabel(clinicName);
 	const portal = portalButton(settings, "documents");
 	const rows = [
 		[
@@ -132,7 +130,7 @@ export function careReplyFor(
 	settings: DenteTelegramBotSettings,
 	clinicName?: string | null,
 ): TelegramWebhookReplyPackage {
-	const label = resolveClinicLabel(clinicName);
+	const label = resolveTelegramClinicLabel(clinicName);
 	const portal = portalButton(settings, "care");
 	const rows = [
 		[
@@ -182,7 +180,7 @@ export function documentSubmenuReplyFor(
 	requestResult?: { text: string; linked: boolean } | null,
 	clinicName?: string | null,
 ): TelegramWebhookReplyPackage {
-	const label = resolveClinicLabel(clinicName);
+	const label = resolveTelegramClinicLabel(clinicName);
 	const clinicPhrase = label ? `Клиника «${label}»` : "Клиника";
 	const portal = portalButton(
 		settings,
@@ -223,6 +221,7 @@ export function careTopicReplyFor(
 	settings: DenteTelegramBotSettings,
 	topic: DenteTelegramCareRequestTopic,
 	requestResult?: Awaited<ReturnType<typeof createDenteTelegramCareRequest>>,
+	clinicName?: string | null,
 ): TelegramWebhookReplyPackage {
 	const portal = portalButton(settings, "care");
 	const texts: Record<DenteTelegramCareRequestTopic, string> = {
@@ -246,7 +245,10 @@ export function careTopicReplyFor(
 		periodontology:
 			"После пародонтологии: аккуратно очищайте десны по схеме врача, не пропускайте назначенные средства и контроль. Если кровоточивость, отек, боль или неприятный запах усиливаются, нажмите администратора.",
 	};
-	const clinicalInstruction = TelegramBotHostingService.getClinicalCareInstruction(topic);
+	const clinicalInstruction = TelegramBotHostingService.getClinicalCareInstruction(
+		topic,
+		clinicName,
+	);
 	const textBody = clinicalInstruction.text || texts[topic];
 	const rows = [
 		portal,

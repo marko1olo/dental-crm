@@ -691,6 +691,9 @@ describe("Wave B8 — DmsClaimsRegistry (MEE + Bank Reconciliation) & LicensingS
 		assert.equal(csvNoCodeRes.statusCode, 200, csvNoCodeRes.payload);
 		assert.equal(csvNoCodeRes.payload.includes("A16.07.002"), false);
 		assert.equal(csvNoCodeRes.payload.includes("K02.9"), false);
+		assert.equal(csvNoCodeRes.payload.includes("Врач-стоматолог"), false);
+		assert.equal(csvNoCodeRes.payload.includes("Главный бухгалтер"), false);
+		assert.equal(csvNoCodeRes.payload.includes(";М;"), false);
 		assert.ok(csvNoCodeRes.payload.includes("Не указан"));
 		assert.ok(csvNoCodeRes.payload.includes("Диагноз не указан"));
 

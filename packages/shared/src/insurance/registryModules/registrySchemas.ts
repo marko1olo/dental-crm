@@ -13,8 +13,8 @@ export const dmsRegistryClinicInfoSchema = z.object({
 	bankBik: z.string().optional(),
 	bankAccount: z.string().optional(),
 	bankCorrAccount: z.string().optional(),
-	chiefDoctorNameRu: z.string().min(1, { message: "ФИО главного врача обязательно" }),
-	chiefAccountantNameRu: z.string().min(1, { message: "ФИО главного бухгалтера обязательно" }),
+	chiefDoctorNameRu: z.string(),
+	chiefAccountantNameRu: z.string(),
 }).strict();
 
 export const dmsRegistryInsuranceCompanyInfoSchema = z.object({
@@ -31,7 +31,7 @@ export const dmsRegistryRecordSchema = z.object({
 	serviceDate: z.string().regex(/^\d{4}-\d{2}-\d{2}$/),
 	patientFullName: z.string().min(1),
 	patientBirthDate: z.string().regex(/^\d{4}-\d{2}-\d{2}$/),
-	patientGender: z.enum(["M", "F", "М", "Ж"]),
+	patientGender: z.enum(["M", "F", "М", "Ж", ""]),
 	patientSnils: z.string().optional(),
 	policyNumber: z.string().min(1),
 	guaranteeLetterNumber: z.string().min(1),
@@ -41,7 +41,7 @@ export const dmsRegistryRecordSchema = z.object({
 	toothNumberFdi: z.number().int().min(0).max(85).optional(),
 	serviceCode804n: z.string().min(1),
 	serviceNameRu: z.string().min(1),
-	doctorFullName: z.string().min(1),
+	doctorFullName: z.string(),
 	doctorSpecialtyRu: z.string().optional(),
 	doctorSnils: z.string().optional(),
 	quantity: z.number().int().positive(),

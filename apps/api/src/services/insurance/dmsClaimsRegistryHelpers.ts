@@ -262,7 +262,7 @@ export async function renderDmsRegistryExport(
 		...(orgRow?.email ? { email: orgRow.email } : {}),
 		medicalLicenseNumber: orgRow?.medicalLicenseNumber || "Не указана",
 		chiefDoctorNameRu: orgRow?.signatoryName?.trim() || "",
-		chiefAccountantNameRu: orgRow?.signatoryName || "Главный бухгалтер",
+		chiefAccountantNameRu: orgRow?.signatoryName?.trim() || "",
 	};
 
 	const contractDate = contractRow?.createdAt
@@ -304,7 +304,7 @@ export async function renderDmsRegistryExport(
 			serviceDate: item.serviceDate,
 			patientFullName: item.patientFullName,
 			patientBirthDate: "",
-			patientGender: "М",
+			patientGender: "",
 			policyNumber: item.policyNumber || "—",
 			guaranteeLetterNumber: item.letterNumber || "—",
 			icd10Code: item.diagnosisMkb10 || "",
@@ -312,7 +312,7 @@ export async function renderDmsRegistryExport(
 			...(toothNum && toothNum > 0 ? { toothNumberFdi: toothNum } : {}),
 			serviceCode804n: rawServiceCode || "Не указан",
 			serviceNameRu: item.serviceName,
-			doctorFullName: "Врач-стоматолог",
+			doctorFullName: "",
 			quantity: item.quantity,
 			unitPriceKopecks: Number(item.unitPriceKopecks),
 			totalGrossKopecks: grossKop,

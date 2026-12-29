@@ -4,7 +4,7 @@ import { generateUuidV7 } from "@dental/shared";
 import type { FastifyInstance } from "fastify";
 import { withTenantWriteCtx } from "../db/rls.js";
 import { clinics, organizations, users } from "../db/schema.js";
-import { assertPersistenceModeOnBoot } from "../env/requiredEnv.js";
+import { assertPersistenceModeOnBoot, isAutomatedRun } from "../env/requiredEnv.js";
 import { isStatePersistenceDisabled } from "../persistentState.js";
 import { registerAcquiringRoutes } from "../routes/acquiring/acquiringRoutes.js";
 import { registerCuratorRoutes } from "../routes/analytics/curatorRoutes.js";
@@ -613,5 +613,16 @@ describe("Neon-19 D-13: assertPersistenceModeOnBoot and isStatePersistenceDisabl
 		assert.equal(isStatePersistenceDisabled({ DENTAL_STATE_PERSISTENCE: "memory" }), true);
 		assert.equal(isStatePersistenceDisabled({ DENTAL_STATE_PERSISTENCE: "on" }), false);
 		assert.equal(isStatePersistenceDisabled({}), false);
+	});
+
+	it("isAutomatedRun ignores VITEST env and vitest entry substring", () => {
+		const prevArgv1 = process.argv[1];
+		try {
+			process.argv[1] = "/srv/dente/vitest-gateway/server.js";
+			assert.equal(isAutomatedRun({ VITEST: "1" }), false);
+			assert.equal(isAutomatedRun({ NODE_TEST_CONTEXT: "child-v8" }), true);
+		} finally {
+			process.argv[1] = prevArgv1;
+		}
 	});
 });

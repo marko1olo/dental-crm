@@ -21,6 +21,7 @@ import {
 } from "../../../db/schema.js";
 import { DEFAULT_CLINIC_TIME_ZONE } from "../../../services/reports/managerReports/timezone.js";
 import { createApiLogger, safeLogError } from "../../../observability/logger.js";
+import { resolveTelegramClinicLabel } from "../telegramUrlHelpers.js";
 import {
 	denteTelegramBotSettings,
 	denteTelegramChatLinks,
@@ -37,11 +38,6 @@ type TelegramRequestScope = {
 	clinicName?: string | null;
 	botConfigId?: string | null;
 };
-
-function resolveClinicLabel(clinicName?: string | null): string | null {
-	const cleaned = clinicName?.replace(/\s+/g, " ").trim() ?? "";
-	return cleaned.length > 0 ? cleaned : null;
-}
 
 async function findActiveChatLink(
 	chatFingerprintValue: string | null,
@@ -235,7 +231,7 @@ export async function createDenteTelegramContactRequest(
 }> {
 	const chatLink = await findActiveChatLink(chatFingerprintValue, scope);
 
-	const clinicLabel = resolveClinicLabel(scope.clinicName);
+	const clinicLabel = resolveTelegramClinicLabel(scope.clinicName);
 	if (!chatLink) {
 		return {
 			text: clinicLabel
@@ -289,7 +285,7 @@ export async function createDenteTelegramDocumentRequest(
 }> {
 	const chatLink = await findActiveChatLink(chatFingerprintValue, scope);
 
-	const clinicLabel = resolveClinicLabel(scope.clinicName);
+	const clinicLabel = resolveTelegramClinicLabel(scope.clinicName);
 	if (!chatLink) {
 		return {
 			text: clinicLabel
@@ -344,7 +340,7 @@ export async function createDenteTelegramCareRequest(
 }> {
 	const chatLink = await findActiveChatLink(chatFingerprintValue, scope);
 
-	const clinicLabel = resolveClinicLabel(scope.clinicName);
+	const clinicLabel = resolveTelegramClinicLabel(scope.clinicName);
 	if (!chatLink) {
 		return {
 			text: clinicLabel
@@ -405,7 +401,7 @@ export async function buildDenteTelegramLinkedScheduleReply(
 	replyMarkup: Record<string, unknown> | null;
 }> {
 	const chatLink = await findActiveChatLink(chatFingerprintValue, scope);
-	const clinicLabel = resolveClinicLabel(scope.clinicName);
+	const clinicLabel = resolveTelegramClinicLabel(scope.clinicName);
 
 	if (!chatLink) {
 		return {

@@ -238,7 +238,7 @@ export function adaptToDoctorShiftAppointments(params: {
 				actualDurationMinutes,
 				status,
 				chairId: apt.chairId,
-				chairName: apt.chairName || chair?.name || "Кресло 1",
+				chairName: apt.chairName || chair?.name || "",
 				diagnosisIcd10: apt.diagnosisIcd10,
 				diagnosisTooth: apt.diagnosisTooth,
 				treatmentDescription: apt.treatmentDescription || apt.notes,

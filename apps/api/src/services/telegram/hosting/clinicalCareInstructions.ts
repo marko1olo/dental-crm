@@ -1,8 +1,9 @@
+import { resolveClinicDisplayName } from "@dental/shared";
 import type { ClinicalCareInstruction } from "./types.js";
 
 /**
- * Каталог клинических памяток после лечения для пациентов клиники DENTE (Layer 1).
- * Доступен в Telegram в 1 клик через команду /care или меню бота.
+ * Каталог клинических памяток после лечения для пациентов (Layer 1).
+ * Доступен в Telegram через команду /care или меню бота.
  */
 export const CLINICAL_CARE_INSTRUCTIONS: Record<string, ClinicalCareInstruction> = {
 	extraction: {
@@ -39,7 +40,7 @@ export const CLINICAL_CARE_INSTRUCTIONS: Record<string, ClinicalCareInstruction>
 			"1. Замените зубную щетку на новую прямо сегодня (гигиенический стандарт).",
 			"2. Соблюдайте «белую диету» 48 часов: исключите кофе, крепкий чай, ягоды, свеклу, красное вино и красящие соусы.",
 			"3. Воздержитесь от курения минимум на 12–24 часа.",
-			"4. При чувствительности используйте пасту для чувствительных зубов (Sensodyne / Biorepair).",
+			"4. При чувствительности используйте пасту для снижения чувствительности эмали, которую порекомендовал врач.",
 		].join("\n"),
 	},
 	filling: {
@@ -57,19 +58,26 @@ export const CLINICAL_CARE_INSTRUCTIONS: Record<string, ClinicalCareInstruction>
 		text: [
 			"📋 РЕКОМЕНДАЦИИ ПОСЛЕ ЛЕЧЕНИЯ КАНАЛОВ:",
 			"1. В течение 3–5 дней возможна умеренная болезненность при накусывании на зуб — это нормальная физиологическая реакция связки зуба на обработку каналов.",
-			"2. При необходимости примите противовоспалительный препарат (Нимесил / Ибупрофен).",
+			"2. При боли или дискомфорте примите обезболивающее, которое назначил врач.",
 			"3. Не нагружайте зуб твердой пищей (орехи, сухари) до окончательного восстановления зуба коронкой или накладкой.",
 			"⚠️ При нарастании отека десны немедленно свяжитесь с клиникой.",
 		].join("\n"),
 	},
 };
 
-export function getClinicalCareInstruction(topic: string): ClinicalCareInstruction {
+export function getClinicalCareInstruction(
+	topic: string,
+	clinicName?: string | null,
+): ClinicalCareInstruction {
+	const label = resolveClinicDisplayName(
+		typeof clinicName === "string" ? clinicName.replace(/\s+/g, " ") : clinicName,
+		{ fallback: "" },
+	);
 	return (
 		CLINICAL_CARE_INSTRUCTIONS[topic] || {
-			title: "Памятка клиники DENTE",
+			title: label ? `Памятка клиники «${label}»` : "Памятка после приёма",
 			text:
-				"Пожалуйста, соблюдайте рекомендации вашего лечащего врача. При возникновении вопросов свяжитесь с клиникой кнопкой ниже.",
+				"Пожалуйста, соблюдайте рекомендации вашего лечащего врача. Если появятся вопросы, свяжитесь с клиникой кнопкой ниже.",
 		}
 	);
 }

@@ -84,10 +84,32 @@ describe("TelegramBotHostingService & VPS Deployment Suite", () => {
 			assert.match(instruction.text, /не прикусите губу/i);
 		});
 
-		it("provides endodontic canal post-treatment expectations", () => {
+		it("provides endodontic canal post-treatment expectations without OTC brands", () => {
 			const instruction = TelegramBotHostingService.getClinicalCareInstruction("endo");
 			assert.ok(instruction.title.includes("корневых каналов"));
 			assert.match(instruction.text, /болезненность при накусывании/i);
+			for (const brand of ["Sensodyne", "Biorepair", "Нимесил", "Ибупрофен", "DENTE"]) {
+				assert.equal(
+					instruction.text.includes(brand),
+					false,
+					`Care instruction leaked ${brand}`,
+				);
+			}
+		});
+
+		it("removes OTC brands and DENTE branding from hygiene and fallback care instructions", () => {
+			const hygiene = TelegramBotHostingService.getClinicalCareInstruction("hygiene");
+			for (const brand of ["Sensodyne", "Biorepair", "Нимесил", "Ибупрофен", "DENTE"]) {
+				assert.equal(hygiene.text.includes(brand), false, `Hygiene leaked ${brand}`);
+			}
+			const fallbackNeutral = TelegramBotHostingService.getClinicalCareInstruction("unknown_topic");
+			assert.equal(fallbackNeutral.title.includes("DENTE"), false);
+			assert.equal(fallbackNeutral.title, "Памятка после приёма");
+			const fallbackClinic = TelegramBotHostingService.getClinicalCareInstruction(
+				"unknown_topic",
+				"  Улыбка   Плюс  ",
+			);
+			assert.equal(fallbackClinic.title, "Памятка клиники «Улыбка Плюс»");
 		});
 	});
 
@@ -275,6 +297,65 @@ describe("TelegramBotHostingService & VPS Deployment Suite", () => {
 				globalThis.fetch = originalFetch;
 				await purgeFixtureOrganizations([TEST_ORG_ID]);
 			}
+		});
+
+		it("removes DENTE brand from portal buttons and link-code shareText while preserving code format and URL params", async () => {
+			const { portalButton } = await import("../routes/telegram/telegramKeyboards.js");
+			const {
+				denteTelegramPortalRowForTemplate,
+				resolveTelegramClinicLabel,
+			} = await import("../routes/telegram/telegramUrlHelpers.js");
+			const { createDenteTelegramLinkCode } = await import(
+				"../routes/telegram/canonicalStore/telegramLinkCodesStore.js"
+			);
+			const { denteTelegramBotSettings } = await import(
+				"../routes/telegram/canonicalStore/telegramRuntimeDefaults.js"
+			);
+
+			const portalSettings = {
+				...denteTelegramBotSettings,
+				patientPortalBaseUrl: "https://portal.example.test/lk",
+			};
+
+			const kbRow = portalButton(portalSettings, "documents");
+			assert.equal(kbRow.length, 1);
+			assert.equal(kbRow[0]?.text, "Открыть портал клиники");
+			assert.equal(kbRow[0]?.text.includes("DENTE"), false);
+			assert.ok(kbRow[0]?.url?.includes("dente_source=telegram"));
+			assert.ok(kbRow[0]?.url?.includes("dente_section=documents"));
+
+			const tplRow = denteTelegramPortalRowForTemplate("tax_document_request_status", portalSettings);
+			assert.equal(tplRow.length, 1);
+			assert.equal(tplRow[0]?.text, "Открыть портал клиники");
+			assert.equal(tplRow[0]?.text.includes("DENTE"), false);
+			assert.ok(tplRow[0]?.url?.includes("dente_section=tax"));
+
+			assert.equal(resolveTelegramClinicLabel("  Белый   Кит  "), "Белый Кит");
+			assert.equal(resolveTelegramClinicLabel("   "), null);
+			assert.equal(resolveTelegramClinicLabel(null), null);
+
+			const linkNeutral = createDenteTelegramLinkCode({
+				organizationId: TEST_ORG_ID,
+				subjectType: "patient",
+				subjectId: fixtureUuid("telegramBotHostingService", 9),
+				ttlMinutes: 15,
+			});
+			assert.match(linkNeutral.code, /^DENTE-[A-F0-9]{24}$/);
+			assert.equal(linkNeutral.shareText.replaceAll(linkNeutral.code, "").includes("DENTE"), false);
+			assert.ok(linkNeutral.shareText.includes("Telegram-бот клиники."));
+
+			const linkBranded = createDenteTelegramLinkCode({
+				organizationId: TEST_ORG_ID,
+				subjectType: "patient",
+				subjectId: fixtureUuid("telegramBotHostingService", 10),
+				botUsername: "clinic_test_bot",
+				clinicName: "  Белый   Кит ",
+				ttlMinutes: 15,
+			});
+			assert.match(linkBranded.code, /^DENTE-[A-F0-9]{24}$/);
+			assert.equal(linkBranded.shareText.replaceAll(linkBranded.code, "").includes("DENTE"), false);
+			assert.ok(linkBranded.shareText.includes("Telegram-бот клиники «Белый Кит»."));
+			assert.ok(linkBranded.shareText.includes(`https://t.me/clinic_test_bot?start=${linkBranded.code}`));
 		});
 	});
 

@@ -454,6 +454,38 @@ describe("Wave 21 Domain 2: Doctor Shift Engine & Mobile PWA Operations", () => 
 			assert.equal(adapted[0]?.services[0]?.code804n, "");
 			assert.equal(adapted[0]?.services[1]?.code804n, "A16.07.051");
 		});
+
+		it("6.5 leaves chairName empty when neither appointment nor chair dictionary provides a name", () => {
+			const adapted = adaptToDoctorShiftAppointments({
+				shiftDateIso: "2026-08-29",
+				doctorId: "doc-1",
+				chairs: [{ id: "chair-real-2", name: "Кабинет 2" }],
+				appointments: [
+					{
+						id: "apt-no-chair",
+						doctorId: "doc-1",
+						patientId: "pat-1",
+						patientFullName: "Тестов Пациент",
+						startsAt: "2026-08-29T09:00:00.000Z",
+						endsAt: "2026-08-29T10:00:00.000Z",
+						status: "waiting",
+					},
+					{
+						id: "apt-dict-chair",
+						doctorId: "doc-1",
+						patientId: "pat-2",
+						patientFullName: "Второй Пациент",
+						chairId: "chair-real-2",
+						startsAt: "2026-08-29T10:00:00.000Z",
+						endsAt: "2026-08-29T11:00:00.000Z",
+						status: "waiting",
+					},
+				],
+			});
+			assert.equal(adapted[0]?.chairName, "");
+			assert.equal(adapted[0]?.chairName?.includes("Кресло 1"), false);
+			assert.equal(adapted[1]?.chairName, "Кабинет 2");
+		});
 	});
 
 	describe("7. Honest Doctor Shift Worklog & SanPiN Sterilization (Mandate 8e)", () => {

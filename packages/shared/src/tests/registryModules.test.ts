@@ -5,6 +5,8 @@ import { escapeCsvCell, formatClinicalDateRu, sanitizeRegistryString } from "../
 import { validateRegistryData, assertValidRegistryData } from "../insurance/registryModules/registryValidator.js";
 import { buildDmsRegistryData, filterRegistryRecordsByPeriod, groupRecordsByPatient } from "../insurance/registryModules/registryAggregator.js";
 import { generateDmsRegistryA4Html } from "../insurance/registryModules/registryHtmlBuilder.js";
+import { generateDmsAcceptanceActA4Html } from "../insurance/registryModules/registryActBuilder.js";
+import { generateDmsRegistryXml } from "../insurance/registryModules/registryXmlBuilder.js";
 import type { DmsRegistryData, DmsRegistryRecord } from "../insurance/registryModules/registryTypes.js";
 
 describe("Registry Modules Isolated Unit Tests (registryModules/)", () => {
@@ -137,5 +139,36 @@ describe("Registry Modules Isolated Unit Tests (registryModules/)", () => {
 		const html = generateDmsRegistryA4Html(xssData);
 		assert.equal(html.includes("<script>alert(1)</script>"), false);
 		assert.ok(html.includes("&lt;script&gt;alert(1)&lt;/script&gt;"));
+	});
+
+	it("Unknown demographics/signatory: accepts empty gender, accountant, and doctor without guessing defaults", () => {
+		const honestRegistry: DmsRegistryData = {
+			...sampleRegistry,
+			clinic: {
+				...sampleRegistry.clinic,
+				chiefDoctorNameRu: "",
+				chiefAccountantNameRu: "",
+			},
+			records: [
+				{
+					...sampleRecord,
+					patientGender: "",
+					doctorFullName: "",
+				},
+			],
+		};
+
+		const validRes = validateRegistryData(honestRegistry);
+		assert.equal(validRes.isValid, true);
+		assertValidRegistryData(honestRegistry);
+
+		const xml = generateDmsRegistryXml(honestRegistry);
+		assert.equal(xml.includes("<Пол>"), false);
+		assert.equal(xml.includes("Главный бухгалтер"), false);
+		assert.equal(xml.includes("Врач-стоматолог"), false);
+
+		const actHtml = generateDmsAcceptanceActA4Html(honestRegistry);
+		assert.equal(actHtml.includes("/  /"), false);
+		assert.equal(actHtml.includes("Врач-стоматолог"), false);
 	});
 });

@@ -13,7 +13,10 @@ import {
 	encryptTelegramChatId,
 	telegramChatEncryptionKey,
 } from "../../../utils/telegramChatRef.js";
-import { safeTelegramBotUsername } from "../telegramUrlHelpers.js";
+import {
+	resolveTelegramClinicLabel,
+	safeTelegramBotUsername,
+} from "../telegramUrlHelpers.js";
 import {
 	configuredTelegramBotConfigId,
 	configuredTelegramBotUsername,
@@ -88,7 +91,10 @@ export function publicDenteTelegramLinkCode(
 }
 
 export function createDenteTelegramLinkCode(
-	input: CreateDenteTelegramLinkCodeInput & { botUsername?: string | null },
+	input: CreateDenteTelegramLinkCodeInput & {
+		botUsername?: string | null;
+		clinicName?: string | null;
+	},
 ): DenteTelegramLinkCodeCreated {
 	const organizationId =
 		input.organizationId?.trim() || denteTelegramBotSettings.organizationId;
@@ -139,14 +145,18 @@ export function createDenteTelegramLinkCode(
 	const botUsername =
 		safeTelegramBotUsername(input.botUsername) ?? configuredTelegramBotUsername();
 	const deepLink = botUsername ? `https://t.me/${botUsername}?start=${code}` : null;
+	const clinicLabel = resolveTelegramClinicLabel(input.clinicName);
+	const botTarget = clinicLabel
+		? `Telegram-бот клиники «${clinicLabel}»`
+		: "Telegram-бот клиники";
 	return denteTelegramLinkCodeCreatedSchema.parse({
 		...publicDenteTelegramLinkCode(linkCode),
 		code,
 		deepLink,
 		qrSvg: createTelegramQrSvg(deepLink ?? code),
 		shareText: deepLink
-			? `Откройте ${deepLink} или отправьте код ${code} в Telegram-бот DENTE.`
-			: `Отправьте код ${code} в Telegram-бот DENTE.`,
+			? `Откройте ${deepLink} или отправьте код ${code} в ${botTarget}.`
+			: `Отправьте код ${code} в ${botTarget}.`,
 	});
 }
 

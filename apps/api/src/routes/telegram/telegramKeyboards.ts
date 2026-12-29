@@ -27,7 +27,7 @@ export function portalButton(
 		portal.searchParams.set("dente_source", "telegram");
 		portal.searchParams.set("dente_section", section);
 		portal.hash = "";
-		return [{ text: "Открыть DENTE", url: portal.toString() }];
+		return [{ text: "Открыть портал клиники", url: portal.toString() }];
 	} catch (err) {
 		logger?.error({ err }, "[Dente] patientPortalButtons failed to construct URL");
 		return [];

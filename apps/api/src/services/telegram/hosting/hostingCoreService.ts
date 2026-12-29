@@ -184,8 +184,11 @@ export class TelegramHostingCoreService {
 	/**
 	 * КАТАЛОГ КЛИНИЧЕСКИХ ПАМЯТОК ПОСЛЕ ЛЕЧЕНИЯ ДЛЯ ПАЦИЕНТОВ
 	 */
-	static getClinicalCareInstruction(topic: string): ClinicalCareInstruction {
-		return getClinicalCareInstruction(topic);
+	static getClinicalCareInstruction(
+		topic: string,
+		clinicName?: string | null,
+	): ClinicalCareInstruction {
+		return getClinicalCareInstruction(topic, clinicName);
 	}
 
 	/**

@@ -148,9 +148,9 @@ function renderLabOrdersSectionHtml(labOrders: readonly DoctorPayslipLabItem[] =
 	const rows = labOrders.map((l, i) => `
 		<tr>
 			<td style="text-align: center;">${i + 1}</td>
-			<td style="font-family: monospace; font-weight: bold;">${l.orderNumber}</td>
-			<td>${l.patientName}</td>
-			<td>${l.toothFdi ? `Зуб ${l.toothFdi}: ` : ""}${l.restorationType}</td>
+			<td style="font-family: monospace; font-weight: bold;">${escapeHtml(l.orderNumber)}</td>
+			<td>${escapeHtml(l.patientName)}</td>
+			<td>${l.toothFdi ? `Зуб ${escapeHtml(l.toothFdi)}: ` : ""}${escapeHtml(l.restorationType)}</td>
 			<td style="font-family: monospace; text-align: right;">${formatMoney(l.priceRub)}</td>
 			<td style="text-align: center;">${l.isWarranty ? '<span style="color: #2563eb; font-weight: bold;">Гарантия (0 ₽)</span>' : '<span style="color: #b91c1c;">Удержание</span>'}</td>
 			<td style="font-family: monospace; text-align: right; font-weight: bold;">${formatMoney(l.withheldRub)}</td>
@@ -178,8 +178,8 @@ function renderLabOrdersSectionHtml(labOrders: readonly DoctorPayslipLabItem[] =
 function renderCategoryRowsHtml(categories: readonly CategoryAccrualBreakdown[] = []): string {
 	return categories.map((cat) => `
 		<tr>
-			<td>${cat.categoryNameRu}</td>
-			<td style="text-align: center; font-family: monospace;">${cat.appliedPercent}%</td>
+			<td>${escapeHtml(cat.categoryNameRu)}</td>
+			<td style="text-align: center; font-family: monospace;">${escapeHtml(cat.appliedPercent)}%</td>
 			<td style="text-align: right; font-family: monospace;">${formatMoney(cat.grossRevenueRub)}</td>
 			<td style="text-align: right; font-family: monospace;">${formatMoney(cat.netBaseRub)}</td>
 			<td style="text-align: right; font-family: monospace; font-weight: bold;">${formatMoney(cat.accruedRub)}</td>
@@ -308,31 +308,30 @@ export function generateDoctorEarningsPayslipHtml(payload: DoctorPayslipPrintPay
 
 	return `<!DOCTYPE html>
 <html lang="ru"><head><meta charset="utf-8">
-<title>Расчетный лист выработки врача — ${payload.doctorName}</title>
+<title>Расчетный лист выработки врача — ${escapeHtml(payload.doctorName)}</title>
 <style>${PAYSLIP_PRINT_STYLES}</style>
 </head><body>
 	<div class="payslip-header">
 		<div>
-			<div class="clinic-title">${payload.organizationName}</div>
-			<div class="clinic-sub">${payload.organizationInn ? `ИНН: ${payload.organizationInn} • ` : ""}Стоматологическая клиника DENTE</div>
+			<div class="clinic-title">${escapeHtml(payload.organizationName)}</div>
+			<div class="clinic-sub">${payload.organizationInn ? `ИНН: ${escapeHtml(payload.organizationInn)} • ` : ""}Стоматологическая клиника</div>
 		</div>
 		<div class="okud-badge">
 			Расчетный лист выработки врача<br>
-			Doctor Production Payroll Sheet<br>
-			Стандарт DENTE CRM
+			Doctor Production Payroll Sheet
 		</div>
 	</div>
 
-	<div class="doc-title">Расчетный лист выработки врача за период с ${fromDate} по ${toDate}</div>
+	<div class="doc-title">Расчетный лист выработки врача за период с ${escapeHtml(fromDate)} по ${escapeHtml(toDate)}</div>
 
 	<div class="meta-grid">
-		<div class="meta-item"><span class="meta-label">Сотрудник / Врач:</span><span class="meta-value">${payload.doctorName}</span></div>
-		<div class="meta-item"><span class="meta-label">Специальность:</span><span class="meta-value">${payload.specialtyTitle}</span></div>
-		<div class="meta-item"><span class="meta-label">Табельный №:</span><span class="meta-value">${payload.personnelNumber || "ВР-001"}</span></div>
+		<div class="meta-item"><span class="meta-label">Сотрудник / Врач:</span><span class="meta-value">${escapeHtml(payload.doctorName)}</span></div>
+		<div class="meta-item"><span class="meta-label">Специальность:</span><span class="meta-value">${escapeHtml(payload.specialtyTitle)}</span></div>
+		<div class="meta-item"><span class="meta-label">Табельный №:</span><span class="meta-value">${payload.personnelNumber?.trim() ? escapeHtml(payload.personnelNumber.trim()) : "—"}</span></div>
 	</div>
 
 	<div class="overhead-notice">
-		<strong>Клинический стандарт DENTE:</strong> Общеклинические расходники на сумму <strong>${formatMoney(payload.overheadConsumablesCoveredRub || 0)}</strong> полностью оплачены клиникой и НЕ удерживаются из зарплаты врача (ст. 129 ТК РФ).
+		<strong>Условия расчёта:</strong> Общеклинические расходники на сумму <strong>${formatMoney(payload.overheadConsumablesCoveredRub || 0)}</strong> полностью оплачены клиникой и НЕ удерживаются из зарплаты врача (ст. 129 ТК РФ).
 	</div>
 
 	<div class="section-title">1. Начислено вознаграждение (по категориям и услугам)</div>

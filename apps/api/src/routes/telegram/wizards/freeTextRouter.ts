@@ -143,6 +143,7 @@ export async function freeTextReplyFor(
 						careTopic,
 						scope,
 					),
+					scope.clinicName,
 				)
 			: featureDisabledReplyFor(settings, "Памятки после приема", scope.clinicName);
 	}

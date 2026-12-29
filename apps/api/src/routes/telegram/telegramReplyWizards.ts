@@ -15,6 +15,7 @@ import {
 	safeCommandKeyboard,
 	telegramCareCallbackTopicByAction,
 } from "./telegramKeyboards.js";
+import { resolveTelegramClinicLabel } from "./telegramUrlHelpers.js";
 
 import {
 	patientMenuCardPhoto,
@@ -210,6 +211,7 @@ export async function suggestedReplyFor(
 				callbackCareTopic,
 				scope,
 			),
+			scope.clinicName,
 		);
 	}
 
@@ -237,7 +239,7 @@ export async function suggestedReplyFor(
 		return await freeTextReplyFor(settings, chatFingerprintValue, messageText, scope);
 	}
 
-	const cleanClinicName = scope.clinicName?.replace(/\s+/g, " ").trim() ?? "";
+	const cleanClinicName = resolveTelegramClinicLabel(scope.clinicName);
 	return {
 		text: cleanClinicName
 			? `Сообщение принято в клинике «${cleanClinicName}». Выберите безопасное действие кнопками ниже.`

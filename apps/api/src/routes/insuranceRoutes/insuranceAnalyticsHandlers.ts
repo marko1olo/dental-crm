@@ -413,7 +413,12 @@ export async function registerInsuranceAnalyticsRoutes(app: FastifyInstance) {
 
 			const patientPaidRub = kopecksToRubles(patientPaidKop);
 			const dmsCoveredRub = kopecksToRubles(insurerClaimKop);
-			const genderVal: "M" | "F" | "М" | "Ж" = adminProfile?.gender === "female" ? "Ж" : "М";
+			const genderVal: "M" | "F" | "М" | "Ж" | "" =
+				adminProfile?.gender === "female"
+					? "Ж"
+					: adminProfile?.gender === "male"
+						? "М"
+						: "";
 
 			let icd10 = "";
 			let icd10Desc = tr.visitDiagnosis || "";
@@ -530,10 +535,12 @@ export async function registerInsuranceAnalyticsRoutes(app: FastifyInstance) {
 			}
 
 			const letterAdminProfile = patientProfileByLetterId.get(letter.id);
-			const letterGender: "M" | "F" | "М" | "Ж" =
+			const letterGender: "M" | "F" | "М" | "Ж" | "" =
 				letterAdminProfile?.gender === "female"
 					? "Ж"
-					: "М";
+					: letterAdminProfile?.gender === "male"
+						? "М"
+						: "";
 
 			canonicalRecords.push({
 				recordId: letter.id,

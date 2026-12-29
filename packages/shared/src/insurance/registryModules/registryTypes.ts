@@ -31,7 +31,7 @@ export interface DmsRegistryRecord {
 	readonly serviceDate: string; // ISO YYYY-MM-DD
 	readonly patientFullName: string;
 	readonly patientBirthDate: string; // ISO YYYY-MM-DD
-	readonly patientGender: "M" | "F" | "М" | "Ж";
+	readonly patientGender: "M" | "F" | "М" | "Ж" | "";
 	readonly patientSnils?: string | undefined;
 	readonly policyNumber: string;
 	readonly guaranteeLetterNumber: string;
