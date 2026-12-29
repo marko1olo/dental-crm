@@ -230,7 +230,7 @@ export async function registerLoyaltyReferralRoutes(app: FastifyInstance) {
 		permission: referralWritePermission,
 		authOptions: referralAuthOptions,
 		idempotency: "optional_header",
-		execute: async ({ tx, organizationId: orgId, idempotencyKey, request, reply }) => {
+		execute: async ({ tx, principal, organizationId: orgId, idempotencyKey, request, reply }) => {
 			if (rejectMalformedIdempotencyHeader(request, reply, idempotencyKey)) {
 				return;
 			}
@@ -321,18 +321,6 @@ export async function registerLoyaltyReferralRoutes(app: FastifyInstance) {
 			}
 			const { patientId } = paramsParsed.data;
 
-			const baseInviteUrl = resolveSafePublicOrigin(request, {
-				envKeys: REFERRAL_PUBLIC_ORIGIN_ENV_KEYS,
-				logger: request.log,
-			});
-			if (!baseInviteUrl) {
-				return reply.status(500).send({
-					error: "PUBLIC_ORIGIN_NOT_CONFIGURED",
-					message:
-						"Публичный адрес приложения не настроен. Укажите DENTE_PUBLIC_ORIGIN в настройках сервера.",
-				});
-			}
-
 			return runWriteTx(async (tx) => {
 				const [patient] = await tx
 					.select({ id: patients.id, fullName: patients.fullName, phone: patients.phone })
@@ -342,6 +330,18 @@ export async function registerLoyaltyReferralRoutes(app: FastifyInstance) {
 
 				if (!patient) {
 					return reply.status(404).send({ message: "Пациент не найден" });
+				}
+
+				const baseInviteUrl = resolveSafePublicOrigin(request, {
+					envKeys: REFERRAL_PUBLIC_ORIGIN_ENV_KEYS,
+					logger: request.log,
+				});
+				if (!baseInviteUrl) {
+					return reply.status(500).send({
+						error: "PUBLIC_ORIGIN_NOT_CONFIGURED",
+						message:
+							"Публичный адрес приложения не настроен. Укажите DENTE_PUBLIC_ORIGIN в настройках сервера.",
+					});
 				}
 
 				const [org] = await tx
@@ -431,7 +431,7 @@ export async function registerLoyaltyReferralRoutes(app: FastifyInstance) {
 		permission: referralWritePermission,
 		authOptions: referralAuthOptions,
 		idempotency: "optional_header",
-		execute: async ({ tx, organizationId: orgId, idempotencyKey, request, reply }) => {
+		execute: async ({ tx, principal, organizationId: orgId, idempotencyKey, request, reply }) => {
 			if (rejectMalformedIdempotencyHeader(request, reply, idempotencyKey)) {
 				return;
 			}
@@ -549,7 +549,7 @@ export async function registerLoyaltyReferralRoutes(app: FastifyInstance) {
 		permission: referralWritePermission,
 		authOptions: referralAuthOptions,
 		idempotency: "optional_header",
-		execute: async ({ tx, organizationId: orgId, idempotencyKey, request, reply }) => {
+		execute: async ({ tx, principal, organizationId: orgId, idempotencyKey, request, reply }) => {
 			if (rejectMalformedIdempotencyHeader(request, reply, idempotencyKey)) {
 				return;
 			}
@@ -662,6 +662,7 @@ export async function registerLoyaltyReferralRoutes(app: FastifyInstance) {
 					txType: "accrual_referral_l1",
 					expiresInDays: 365,
 					relatedPaymentId: paymentId || undefined,
+					createdById: principal.userId ?? null,
 					clientMutationId: idempotencyKey ? `${idempotencyKey}-l1` : undefined,
 				},
 				tx,
@@ -678,6 +679,7 @@ export async function registerLoyaltyReferralRoutes(app: FastifyInstance) {
 						txType: "accrual_referral_l2",
 						expiresInDays: 365,
 						relatedPaymentId: paymentId || undefined,
+						createdById: principal.userId ?? null,
 						clientMutationId: idempotencyKey ? `${idempotencyKey}-l2` : undefined,
 					},
 					tx,

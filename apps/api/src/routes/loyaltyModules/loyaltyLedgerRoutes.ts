@@ -91,7 +91,7 @@ export async function registerLoyaltyLedgerRoutes(app: FastifyInstance) {
 		permission: LOYALTY_WRITE_PERMISSION,
 		authOptions: LOYALTY_WRITE_AUTH,
 		idempotency: "domain_managed",
-		execute: async ({ organizationId: orgId, tx, request, reply }) => {
+		execute: async ({ organizationId: orgId, principal, tx, request, reply }) => {
 			const idempotencyKey = extractIdempotencyKey(request);
 			if (idempotencyKey && !isValidUuid(idempotencyKey)) {
 				return reply.code(400).send({
@@ -106,6 +106,7 @@ export async function registerLoyaltyLedgerRoutes(app: FastifyInstance) {
 			const res = await executeBonusRedeem({
 				orgId,
 				...parsed.data,
+				createdById: principal.userId ?? null,
 				clientMutationId: idempotencyKey ?? undefined,
 				txClient: tx,
 			});
@@ -129,7 +130,7 @@ export async function registerLoyaltyLedgerRoutes(app: FastifyInstance) {
 		permission: LOYALTY_WRITE_PERMISSION,
 		authOptions: LOYALTY_WRITE_AUTH,
 		idempotency: "optional_header",
-		execute: async ({ organizationId: orgId, tx, request, reply }) => {
+		execute: async ({ organizationId: orgId, principal, tx, request, reply }) => {
 			const idempotencyKey = extractIdempotencyKey(request);
 			if (idempotencyKey && !isValidUuid(idempotencyKey)) {
 				return reply.code(400).send({
@@ -144,6 +145,7 @@ export async function registerLoyaltyLedgerRoutes(app: FastifyInstance) {
 			const res = await executeBonusHold({
 				orgId,
 				...parsed.data,
+				createdById: principal.userId ?? null,
 				clientMutationId: idempotencyKey ?? undefined,
 				txClient: tx,
 			});
@@ -167,7 +169,7 @@ export async function registerLoyaltyLedgerRoutes(app: FastifyInstance) {
 		permission: LOYALTY_WRITE_PERMISSION,
 		authOptions: LOYALTY_WRITE_AUTH,
 		idempotency: "optional_header",
-		execute: async ({ organizationId: orgId, tx, request, reply }) => {
+		execute: async ({ organizationId: orgId, principal, tx, request, reply }) => {
 			const idempotencyKey = extractIdempotencyKey(request);
 			if (idempotencyKey && !isValidUuid(idempotencyKey)) {
 				return reply.code(400).send({
@@ -182,6 +184,7 @@ export async function registerLoyaltyLedgerRoutes(app: FastifyInstance) {
 			const res = await executeBonusConfirm({
 				orgId,
 				...parsed.data,
+				createdById: principal.userId ?? null,
 				clientMutationId: idempotencyKey ?? undefined,
 				txClient: tx,
 			});
@@ -202,7 +205,7 @@ export async function registerLoyaltyLedgerRoutes(app: FastifyInstance) {
 		permission: LOYALTY_WRITE_PERMISSION,
 		authOptions: LOYALTY_WRITE_AUTH,
 		idempotency: "optional_header",
-		execute: async ({ organizationId: orgId, tx, request, reply }) => {
+		execute: async ({ organizationId: orgId, principal, tx, request, reply }) => {
 			const idempotencyKey = extractIdempotencyKey(request);
 			if (idempotencyKey && !isValidUuid(idempotencyKey)) {
 				return reply.code(400).send({
@@ -217,6 +220,7 @@ export async function registerLoyaltyLedgerRoutes(app: FastifyInstance) {
 			const res = await executeBonusRelease({
 				orgId,
 				...parsed.data,
+				createdById: principal.userId ?? null,
 				clientMutationId: idempotencyKey ?? undefined,
 				txClient: tx,
 			});

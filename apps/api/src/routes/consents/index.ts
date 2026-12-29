@@ -178,7 +178,7 @@ export async function register(app: FastifyInstance) {
 		path: "/api/patients/:patientId/consents/share-link",
 		permission: { anyOf: ["clinical.write", "patients.write"] },
 		authOptions: CONSENTS_AUTH,
-		handler: async ({ organizationId: orgId, request, reply }) => {
+		handler: async ({ organizationId: orgId, tx, request, reply }) => {
 			const parsedParams = consentPatientParamsSchema.safeParse(request.params);
 			if (!parsedParams.success) {
 				return reply.code(400).send({
@@ -193,6 +193,18 @@ export async function register(app: FastifyInstance) {
 					error: "ValidationError",
 					message: "Некорректные параметры ссылки",
 					details: parsed.error.issues,
+				});
+			}
+
+			const [patient] = await tx
+				.select({ id: patients.id })
+				.from(patients)
+				.where(and(eq(patients.organizationId, orgId), eq(patients.id, patientId)))
+				.limit(1);
+			if (!patient) {
+				return reply.code(404).send({
+					error: "PatientNotFound",
+					message: "Пациент не найден",
 				});
 			}
 
