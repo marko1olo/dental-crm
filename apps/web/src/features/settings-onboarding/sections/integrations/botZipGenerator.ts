@@ -15,7 +15,7 @@ for (let i = 0; i < 256; i++) {
 const ZIP_UTF8_FLAG = 0x0800;
 export const OBJECT_URL_REVOKE_DELAY_MS = 10_000;
 const SECRET_VAULT_PLACEHOLDER = "***SET_IN_SECRET_VAULT***";
-const DEFAULT_WEBHOOK_URL = "https://clinic.example.com/api/webhooks/bot";
+const DEFAULT_WEBHOOK_URL = "https://<домен-вашей-клиники>/api/webhooks/bot";
 
 function calculateCrc32(bytes: Uint8Array): number {
 	let crc = 0xffffffff;

@@ -1,12 +1,12 @@
 import { KeyRound, MoreVertical, Phone, ShieldCheck, Trash2, UserPlus } from "lucide-react";
 import type React from "react";
 import { useState } from "react";
-import type { StaffProfileExtended } from "@dental/shared";
+import type { StaffListMember } from "../SettingsStaffTab";
 import { DenteButton } from "../../ui";
 
 export interface StaffMemberCardActionsProps {
-	member: StaffProfileExtended;
-	onOpenProfile: (member: StaffProfileExtended) => void;
+	member: StaffListMember;
+	onOpenProfile: (member: StaffListMember) => void;
 	onStartEdit: (mode: "phone" | "pin" | "password", initial?: string) => void;
 	onRequestDelete?: (() => void) | undefined;
 }

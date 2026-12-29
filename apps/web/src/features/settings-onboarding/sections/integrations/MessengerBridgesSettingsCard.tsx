@@ -18,8 +18,11 @@ import {
 import { clientLogger } from "../../../../services/logging/clientLogger";
 import {
 	fetchSavedBotConfigsApi,
+	resolveSavedWhatsappConfig,
 	saveBotConfigApi,
+	upsertSavedWhatsappProviderConfig,
 	type SavedBotChannelSummary,
+	type SavedBotConfigsMap,
 } from "./integrationsApi";
 
 const BRIDGE_PROVIDER_OPTIONS: ReadonlyArray<{
@@ -37,12 +40,13 @@ export const MessengerBridgesSettingsCard: React.FC = () => {
 	const [probing, setProbing] = useState(false);
 	const [probeSummary, setProbeSummary] = useState<string | null>(null);
 	const [probeError, setProbeError] = useState<string | null>(null);
+	const [lastFailedAction, setLastFailedAction] = useState<"probe" | "send" | null>(null);
 
 	const [recipientDraft, setRecipientDraft] = useState("");
 	const [messageDraft, setMessageDraft] = useState("");
 	const [sending, setSending] = useState(false);
 
-	const [savedWhatsappConfig, setSavedWhatsappConfig] = useState<SavedBotChannelSummary | null>(null);
+	const [savedConfigs, setSavedConfigs] = useState<SavedBotConfigsMap | null>(null);
 	const [configsLoading, setConfigsLoading] = useState(false);
 	const [configsError, setConfigsError] = useState<string | null>(null);
 
@@ -60,18 +64,18 @@ export const MessengerBridgesSettingsCard: React.FC = () => {
 		try {
 			const configs = await fetchSavedBotConfigsApi(signal ? { signal } : undefined);
 			if (signal?.aborted) return;
-			const wa = configs.whatsapp ?? null;
-			setSavedWhatsappConfig(wa);
-			if (wa?.provider === "green_api" && !userEditedGreenApiRef.current) {
-				if (wa.greenApiInstanceId) {
-					setGreenApiInstanceId(wa.greenApiInstanceId);
+			setSavedConfigs(configs);
+			const greenApiCfg = resolveSavedWhatsappConfig(configs, "green_api");
+			if (greenApiCfg && !userEditedGreenApiRef.current) {
+				if (greenApiCfg.greenApiInstanceId) {
+					setGreenApiInstanceId(greenApiCfg.greenApiInstanceId);
 				}
-				setGreenApiActive(wa.isActive);
+				setGreenApiActive(greenApiCfg.isActive);
 			}
 		} catch (err: unknown) {
 			if (signal?.aborted) return;
 			clientLogger.warn("[MessengerBridgesSettingsCard] Failed to load saved bot configs", err);
-			setSavedWhatsappConfig(null);
+			setSavedConfigs(null);
 			setConfigsError(
 				err instanceof Error
 					? err.message
@@ -88,13 +92,28 @@ export const MessengerBridgesSettingsCard: React.FC = () => {
 		return () => controller.abort();
 	}, [loadSavedConfigs]);
 
-	const isGreenApiStored = savedWhatsappConfig?.provider === "green_api";
+	const savedGreenApiConfig = configsError
+		? null
+		: resolveSavedWhatsappConfig(savedConfigs, "green_api");
+	const savedCloudApiConfig = configsError
+		? null
+		: resolveSavedWhatsappConfig(savedConfigs, "cloud_api");
+	const isGreenApiStored = savedGreenApiConfig !== null;
 	const isGreenApiConnected =
-		isGreenApiStored && Boolean(savedWhatsappConfig?.isActive && savedWhatsappConfig?.hasToken);
-	const hasOtherPrimaryProvider =
-		savedWhatsappConfig !== null &&
-		typeof savedWhatsappConfig.provider === "string" &&
-		savedWhatsappConfig.provider !== "green_api";
+		isGreenApiStored && Boolean(savedGreenApiConfig.isActive && savedGreenApiConfig.hasToken);
+	const isCloudApiConnected = Boolean(
+		savedCloudApiConfig?.isActive && savedCloudApiConfig?.hasToken,
+	);
+	const hasOtherPrimaryProvider = savedCloudApiConfig !== null;
+	const summaryBadgeLabel =
+		isGreenApiConnected && isCloudApiConnected
+			? "Оба канала WhatsApp подключены"
+			: isGreenApiConnected
+				? "Green-API подключён"
+				: isCloudApiConnected
+					? "Официальный WhatsApp подключён"
+					: "Дополнительно";
+	const summaryBadgeTone = isGreenApiConnected || isCloudApiConnected ? "success" : "neutral";
 
 	const handleSaveGreenApiConfig = async () => {
 		const trimmedInstance = greenApiInstanceId.trim();
@@ -106,7 +125,7 @@ export const MessengerBridgesSettingsCard: React.FC = () => {
 			setGreenApiSaveError("Укажите номер инстанса Green-API.");
 			return;
 		}
-		if (!trimmedToken && !(isGreenApiStored && savedWhatsappConfig?.hasToken)) {
+		if (!trimmedToken && !(isGreenApiStored && savedGreenApiConfig.hasToken)) {
 			setGreenApiSaveError("Введите ключ доступа Green-API для первого подключения.");
 			return;
 		}
@@ -124,17 +143,19 @@ export const MessengerBridgesSettingsCard: React.FC = () => {
 			const hasTokenNow =
 				Boolean(trimmedToken) ||
 				Boolean(res.tokenMasked && res.tokenMasked.trim().length > 0) ||
-				Boolean(isGreenApiStored && savedWhatsappConfig?.hasToken);
-			setSavedWhatsappConfig({
+				Boolean(isGreenApiStored && savedGreenApiConfig.hasToken);
+			const savedSummary: SavedBotChannelSummary = {
 				isActive: res.isActive,
 				hasToken: hasTokenNow,
 				provider: "green_api",
 				greenApiInstanceId: trimmedInstance,
 				isEnabled: res.isActive,
-			});
+			};
+			setSavedConfigs((prev) => upsertSavedWhatsappProviderConfig(prev, savedSummary));
 			setGreenApiToken("");
+			setConfigsError(null);
 			const notice = res.isActive
-				? "Настройки Green-API сохранены и канал включён."
+				? "Настройки Green-API сохранены, канал включён."
 				: "Настройки Green-API сохранены, канал выключен.";
 			setGreenApiSaveNotice(notice);
 			showToast(notice, "success");
@@ -154,6 +175,7 @@ export const MessengerBridgesSettingsCard: React.FC = () => {
 	const handleProbeBridge = async () => {
 		setProbing(true);
 		setProbeError(null);
+		setLastFailedAction(null);
 		try {
 			const res = await probeMessengerBridgeApi(provider);
 			const ok = res.ok !== false;
@@ -172,6 +194,7 @@ export const MessengerBridgesSettingsCard: React.FC = () => {
 					? err.message
 					: "Не удалось проверить соединение со шлюзом. Повторите попытку.";
 			setProbeError(msg);
+			setLastFailedAction("probe");
 			showToast(msg, "error");
 		} finally {
 			setProbing(false);
@@ -187,6 +210,7 @@ export const MessengerBridgesSettingsCard: React.FC = () => {
 		}
 		setSending(true);
 		setProbeError(null);
+		setLastFailedAction(null);
 		try {
 			await sendViaMessengerBridgeApi(provider, {
 				recipient,
@@ -203,6 +227,7 @@ export const MessengerBridgesSettingsCard: React.FC = () => {
 					? err.message
 					: "Не удалось отправить сообщение через шлюз. Проверьте настройки и повторите.";
 			setProbeError(msg);
+			setLastFailedAction("send");
 			showToast(msg, "error");
 		} finally {
 			setSending(false);
@@ -217,8 +242,8 @@ export const MessengerBridgesSettingsCard: React.FC = () => {
 						<Cable className="w-4 h-4 text-[var(--primary)] shrink-0" aria-hidden="true" />
 						<span>Внешние шлюзы мессенджеров</span>
 					</span>
-					<DenteBadge tone={isGreenApiConnected ? "success" : "neutral"} data-testid="messenger-bridge-status-badge">
-						{isGreenApiConnected ? "Green-API подключён" : "Дополнительно"}
+					<DenteBadge tone={summaryBadgeTone} data-testid="messenger-bridge-status-badge">
+						{summaryBadgeLabel}
 					</DenteBadge>
 				</summary>
 
@@ -245,7 +270,9 @@ export const MessengerBridgesSettingsCard: React.FC = () => {
 							message="Ошибка работы с внешним шлюзом"
 							detail={probeError}
 							actionLabel="Повторить"
-							onAction={() => void handleProbeBridge()}
+							onAction={() =>
+								void (lastFailedAction === "send" ? handleSendTest() : handleProbeBridge())
+							}
 						/>
 					) : null}
 
@@ -297,17 +324,23 @@ export const MessengerBridgesSettingsCard: React.FC = () => {
 								<DenteBadge tone={isGreenApiConnected ? "success" : "neutral"}>
 									{configsLoading
 										? "Загрузка…"
-										: isGreenApiConnected
-											? "Подключён"
-											: isGreenApiStored && savedWhatsappConfig?.hasToken
-												? "Ключ сохранён, выключен"
-												: "Не настроен"}
+										: configsError
+											? "Статус не загружен"
+											: isGreenApiConnected
+												? "Подключён"
+												: isGreenApiStored && savedGreenApiConfig.hasToken
+													? "Ключ сохранён, выключен"
+													: "Не настроен"}
 								</DenteBadge>
 							</div>
 
 							{hasOtherPrimaryProvider ? (
 								<p className="text-xs text-[var(--ink-muted)] m-0" data-testid="green-api-other-provider-note">
-									В основном канале WhatsApp сейчас сохранён официальный шлюз. Сохранение параметров ниже запишет настройки Green-API отдельно.
+									{isGreenApiStored
+										? isCloudApiConnected
+											? "Официальный шлюз WhatsApp подключён отдельно и продолжает работать независимо от Green-API."
+											: "Официальный шлюз WhatsApp настроен отдельно и хранится независимо от Green-API."
+										: "В основном канале WhatsApp сейчас сохранён официальный шлюз. Сохранение параметров ниже запишет настройки Green-API отдельно."}
 								</p>
 							) : null}
 
@@ -346,7 +379,7 @@ export const MessengerBridgesSettingsCard: React.FC = () => {
 									type="password"
 									label="Ключ доступа Green-API"
 									placeholder={
-										isGreenApiStored && savedWhatsappConfig?.hasToken
+										isGreenApiStored && savedGreenApiConfig.hasToken
 											? "Оставьте пустым, чтобы сохранить текущий"
 											: "Вставьте ключ доступа"
 									}

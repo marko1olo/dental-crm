@@ -43,6 +43,36 @@ function parseBotChannelSegment(raw: string | undefined): BotChannel {
 	return "telegram";
 }
 
+function sortWhatsappBotConfigs(
+	rows: readonly (typeof denteWhatsappBotConfigs.$inferSelect)[],
+): (typeof denteWhatsappBotConfigs.$inferSelect)[] {
+	return [...rows].sort((a, b) => {
+		const aPrimary = a.provider === "cloud_api" ? 0 : 1;
+		const bPrimary = b.provider === "cloud_api" ? 0 : 1;
+		if (aPrimary !== bPrimary) return aPrimary - bPrimary;
+		const aTime = a.updatedAt?.getTime() ?? 0;
+		const bTime = b.updatedAt?.getTime() ?? 0;
+		if (aTime !== bTime) return bTime - aTime;
+		return a.id.localeCompare(b.id);
+	});
+}
+
+function serializeWhatsappBotConfig(wa: typeof denteWhatsappBotConfigs.$inferSelect) {
+	const rawSecret =
+		wa.provider === "green_api"
+			? wa.greenApiToken || wa.tokenSecretRef || wa.accessToken
+			: wa.accessToken || wa.tokenSecretRef || wa.greenApiToken;
+	return {
+		id: wa.id,
+		phoneNumberId: wa.phoneNumberId,
+		provider: wa.provider,
+		greenApiInstanceId: wa.greenApiInstanceId,
+		tokenMasked: OmnichannelTokenVault.maskToken(rawSecret),
+		isActive: wa.isActive ?? wa.isEnabled,
+		isEnabled: wa.isEnabled,
+	};
+}
+
 /**
  * GET /api/bots/configs
  * Получение настроек всех ботов клиники (токены отдаются в замаскированном виде).
@@ -65,9 +95,10 @@ export async function getBotConfigsHandler({ tx, organizationId: orgId, reply }:
 		.from(denteMaxBotConfigs)
 		.where(eq(denteMaxBotConfigs.organizationId, orgId));
 
+	const sortedWaConfigs = sortWhatsappBotConfigs(waConfigs);
 	const tg = tgConfigs[0];
 	const vk = vkConfigs[0];
-	const wa = waConfigs[0];
+	const wa = sortedWaConfigs[0];
 	const mx = maxConfigs[0];
 
 	return reply.send({
@@ -93,19 +124,8 @@ export async function getBotConfigsHandler({ tx, organizationId: orgId, reply }:
 					isEnabled: vk.isEnabled,
 				}
 			: null,
-		whatsapp: wa
-			? {
-					id: wa.id,
-					phoneNumberId: wa.phoneNumberId,
-					provider: wa.provider,
-					greenApiInstanceId: wa.greenApiInstanceId,
-					tokenMasked: OmnichannelTokenVault.maskToken(
-						wa.accessToken || wa.tokenSecretRef || wa.greenApiToken,
-					),
-					isActive: wa.isActive ?? wa.isEnabled,
-					isEnabled: wa.isEnabled,
-				}
-			: null,
+		whatsapp: wa ? serializeWhatsappBotConfig(wa) : null,
+		whatsappConfigs: sortedWaConfigs.map(serializeWhatsappBotConfig),
 		max: mx
 			? {
 					id: mx.id,
@@ -363,12 +383,17 @@ export async function saveBotConfigHandler({ tx, organizationId: orgId, principa
 		enabledPlugins: body.enabledPlugins,
 	});
 
+	const savedSecretForMask =
+		body.channel === "whatsapp" && (body.provider || "cloud_api") === "green_api"
+			? (encryptedGreenApiToken ?? encryptedToken)
+			: encryptedToken;
+
 	return reply.send({
 		ok: true,
 		botId: runtime.botId,
 		channel: runtime.channel,
 		isActive: runtime.isActive,
-		tokenMasked: OmnichannelTokenVault.maskToken(encryptedToken),
+		tokenMasked: OmnichannelTokenVault.maskToken(savedSecretForMask),
 	});
 }
 

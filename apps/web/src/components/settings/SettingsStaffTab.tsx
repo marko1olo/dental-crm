@@ -5,6 +5,7 @@ import {
 	type StaffProfileExtended,
 } from "@dental/shared";
 import { OverlayLoadingFallback } from "../../app/orchestratorModules/OverlayLoadingFallback";
+import { showToast } from "../GlobalToast";
 import { clientLogger } from "../../services/logging/clientLogger";
 import {
 	fetchStaffExtendedApi,
@@ -22,6 +23,101 @@ const LazyDoctorPayrollStudioModal = lazy(() =>
 		default: m.DoctorPayrollStudioModal,
 	})),
 );
+
+export type StaffListMember = Omit<StaffProfileExtended, "role"> & {
+	readonly role: StaffProfileExtended["role"] | "unknown";
+	readonly rawRole?: string | undefined;
+};
+
+export function isKnownStaffProfile(member: StaffListMember): member is StaffProfileExtended {
+	return member.role !== "unknown" && staffRoleSchema.safeParse(member.role).success;
+}
+
+export function mergeExtendedStaffList(
+	dashboardStaff: readonly StaffProfileExtended[],
+	extendedStaff: readonly StaffExtendedProfileDto[] | null,
+	onInvalidRole?: (info: { readonly staffId: string; readonly rawRole: string }) => void,
+): StaffListMember[] {
+	if (!extendedStaff || extendedStaff.length === 0) {
+		return dashboardStaff.map((member) => {
+			const parsedRole = staffRoleSchema.safeParse(member.role);
+			if (parsedRole.success) {
+				return member;
+			}
+			const rawRole = String(member.role ?? "");
+			onInvalidRole?.({ staffId: member.id, rawRole });
+			return {
+				...member,
+				role: "unknown",
+				rawRole,
+				canSignMedicalRecords: false,
+				canManageMoney: false,
+				canManageImports: false,
+			};
+		});
+	}
+	const dashboardById = new Map(dashboardStaff.map((member) => [member.id, member]));
+	return extendedStaff.map((ext): StaffListMember => {
+		const parsedRole = staffRoleSchema.safeParse(ext.role);
+		if (!parsedRole.success) {
+			onInvalidRole?.({ staffId: ext.id, rawRole: ext.role });
+		}
+		const base = dashboardById.get(ext.id);
+		if (base) {
+			return {
+				...base,
+				role: parsedRole.success ? parsedRole.data : "unknown",
+				...(parsedRole.success ? {} : { rawRole: ext.role }),
+				fullName: ext.fullName || base.fullName,
+				phone: ext.phone ?? base.phone,
+				email: ext.email ?? base.email,
+				active: ext.active,
+				baseSalaryRub: ext.baseSalaryRub,
+				commissionPct: ext.commissionPct,
+				canSignMedicalRecords: parsedRole.success ? ext.canSignMedicalRecords : false,
+				canManageMoney: parsedRole.success ? ext.canManageMoney : false,
+				canManageImports: parsedRole.success ? base.canManageImports : false,
+			};
+		}
+		const parsedSpecialties: StaffProfileExtended["specialties"] = [];
+		for (const item of ext.specialties) {
+			const res = dentalSpecialtySchema.safeParse(item);
+			if (res.success && res.data !== undefined) {
+				parsedSpecialties.push(res.data);
+			}
+		}
+		return {
+			id: ext.id,
+			organizationId: ext.organizationId,
+			fullName: ext.fullName,
+			role: parsedRole.success ? parsedRole.data : "unknown",
+			...(parsedRole.success ? {} : { rawRole: ext.role }),
+			specialties: parsedSpecialties,
+			phone: ext.phone ?? null,
+			email: ext.email ?? null,
+			active: ext.active,
+			color: "#3b82f6",
+			assignedBranches: [],
+			assignedCabinetRooms: [],
+			assignedChairIds: [],
+			priceCategory: "standard",
+			baseSalaryRub: ext.baseSalaryRub,
+			baseSalaryKopecks: Number(ext.baseSalaryKopecks),
+			commissionPct: ext.commissionPct,
+			materialCostDeductionPct: 0,
+			labCostDeductionPct: 0,
+			canSignMedicalRecords: parsedRole.success ? ext.canSignMedicalRecords : false,
+			canManageMoney: parsedRole.success ? ext.canManageMoney : false,
+			canManageImports: false,
+			hasPinCode: ext.hasPinCode,
+			hasPassword: ext.hasPassword,
+			passwordEntropyBits: 0,
+			isSessionActive: ext.isSessionActive,
+			createdAt: ext.createdAt,
+			updatedAt: ext.updatedAt,
+		};
+	});
+}
 
 interface SettingsStaffTabProps {
 	props: {
@@ -57,6 +153,15 @@ export function SettingsStaffTab({ props }: SettingsStaffTabProps) {
 		try {
 			const rows = await fetchStaffExtendedApi(signal ? { signal } : undefined);
 			if (!signal?.aborted) {
+				for (const row of rows) {
+					if (!staffRoleSchema.safeParse(row.role).success) {
+						clientLogger.warn(
+							"[SettingsStaffTab] Unrecognized staff role from API; failing closed without doctor escalation",
+							{ staffId: row.id, rawRole: row.role },
+							{ module: "SettingsStaffTab" },
+						);
+					}
+				}
 				setExtendedStaff(rows);
 			}
 		} catch (err: unknown) {
@@ -81,67 +186,21 @@ export function SettingsStaffTab({ props }: SettingsStaffTabProps) {
 		]);
 	}, [loadDashboard, refreshExtendedStaff]);
 
-	const staff = useMemo<StaffProfileExtended[]>(() => {
-		if (!extendedStaff || extendedStaff.length === 0) {
-			return dashboardStaff;
+	const staff = useMemo<StaffListMember[]>(
+		() => mergeExtendedStaffList(dashboardStaff, extendedStaff),
+		[dashboardStaff, extendedStaff],
+	);
+
+	const handleOpenProfile = useCallback((member: StaffListMember) => {
+		if (!isKnownStaffProfile(member)) {
+			showToast(
+				"Роль сотрудника не распознана — изменение карточки закрыто. Обратитесь к руководителю клиники.",
+				"warning",
+			);
+			return;
 		}
-		const dashboardById = new Map(dashboardStaff.map((member) => [member.id, member]));
-		const merged: StaffProfileExtended[] = extendedStaff.map((ext) => {
-			const base = dashboardById.get(ext.id);
-			if (base) {
-				return {
-					...base,
-					fullName: ext.fullName || base.fullName,
-					phone: ext.phone ?? base.phone,
-					email: ext.email ?? base.email,
-					active: ext.active,
-					baseSalaryRub: ext.baseSalaryRub,
-					commissionPct: ext.commissionPct,
-					canSignMedicalRecords: ext.canSignMedicalRecords,
-					canManageMoney: ext.canManageMoney,
-				};
-			}
-			const parsedRole = staffRoleSchema.safeParse(ext.role);
-			const parsedSpecialties: StaffProfileExtended["specialties"] = [];
-			for (const item of ext.specialties) {
-				const res = dentalSpecialtySchema.safeParse(item);
-				if (res.success && res.data !== undefined) {
-					parsedSpecialties.push(res.data);
-				}
-			}
-			const fallbackMember: StaffProfileExtended = {
-				id: ext.id,
-				organizationId: ext.organizationId,
-				fullName: ext.fullName,
-				role: parsedRole.success ? parsedRole.data : "doctor",
-				specialties: parsedSpecialties.length > 0 ? parsedSpecialties : ["general"],
-				phone: ext.phone ?? null,
-				email: ext.email ?? null,
-				active: ext.active,
-				color: "#3b82f6",
-				assignedBranches: [],
-				assignedCabinetRooms: [],
-				assignedChairIds: [],
-				priceCategory: "standard",
-				baseSalaryRub: ext.baseSalaryRub,
-				baseSalaryKopecks: Number(ext.baseSalaryKopecks),
-				commissionPct: ext.commissionPct,
-				materialCostDeductionPct: 0,
-				labCostDeductionPct: 0,
-				canSignMedicalRecords: ext.canSignMedicalRecords,
-				canManageMoney: ext.canManageMoney,
-				canManageImports: false,
-				hasPinCode: ext.hasPinCode,
-				hasPassword: ext.hasPassword,
-				passwordEntropyBits: 0,
-				isSessionActive: ext.isSessionActive,
-				createdAt: ext.createdAt,
-				updatedAt: ext.updatedAt,
-			};
-			return fallbackMember;
-		});
-		return merged;
-	}, [dashboardStaff, extendedStaff]);
+		setSelectedStaffForCard(member);
+	}, []);
 
 	const { loading, updatePhone, updateCredential, deleteStaffMember } = useStaffMutations(
 		accessHeaders,
@@ -166,7 +225,7 @@ export function SettingsStaffTab({ props }: SettingsStaffTabProps) {
 					staff={staff}
 					clinicDataLoaded={clinicDataLoaded || extendedStaff !== null}
 					onOpenPayroll={() => setIsPayrollModalOpen(true)}
-					onOpenProfile={(member) => setSelectedStaffForCard(member)}
+					onOpenProfile={handleOpenProfile}
 					onUpdatePhone={updatePhone}
 					onUpdateCredential={updateCredential}
 					onDeleteStaff={deleteStaffMember}
@@ -179,8 +238,8 @@ export function SettingsStaffTab({ props }: SettingsStaffTabProps) {
 			{selectedStaffForCard && (
 				<StaffProfileCard
 					staffMember={selectedStaffForCard}
-					staffList={staff}
-					callerRole={auth?.user?.role || "doctor"}
+					staffList={staff.filter(isKnownStaffProfile)}
+					callerRole={auth?.user?.role ?? ""}
 					isOpen={Boolean(selectedStaffForCard)}
 					onClose={() => setSelectedStaffForCard(null)}
 					onSaved={async () => {
@@ -200,8 +259,8 @@ export function SettingsStaffTab({ props }: SettingsStaffTabProps) {
 						onClose={() => setIsPayrollModalOpen(false)}
 						clinicName={dashboard?.clinicSettings?.name || dashboard?.clinicName}
 						doctorsList={staff
-							.filter((s: StaffProfileExtended) => s.role === "doctor" || s.role === "owner")
-							.map((s: StaffProfileExtended) => ({
+							.filter((s) => s.role === "doctor" || s.role === "owner")
+							.map((s) => ({
 								id: s.id,
 								name: s.fullName || (s as { name?: string }).name || "",
 								specialtyId: (s as { specialties?: string[] }).specialties?.[0] || "general_dentist",

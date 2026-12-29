@@ -165,7 +165,7 @@ export async function patchPatientEmrRecordApi(
 }
 
 const EXTRA_RAW_ERROR_TOKEN_RE =
-	/(?<![\p{L}\p{N}_])(?:HTTP\s*\d{3}|SQLSTATE|SQL|UUID|ECONNREFUSED|InternalServerError)(?![\p{L}\p{N}_])|(?<![\p{L}\p{N}_])\d{2,3}-ФЗ(?![\p{L}\p{N}_])|(?<![\p{L}\p{N}_])\d{3}н(?![\p{L}\p{N}_])|(?<![\p{L}\p{N}_])\d{3}\/у(?![\p{L}\p{N}_])|ФФД\s*\d/iu;
+	/(?<![\p{L}\p{N}_])(?:HTTP\s*\d{3}|SQLSTATE|SQL|UUID|ECONNREFUSED|InternalServerError|SELECT\s+\S|INSERT\s+INTO|UPDATE\s+\S+\s+SET|DELETE\s+FROM|DROP\s+TABLE|ALTER\s+TABLE)(?![\p{L}\p{N}_])|<\/?[a-z][^>]*>|<!doctype|\bat\s+\S+\s*\([^)]*:\d+:\d+\)|(?<![\p{L}\p{N}_])\d{2,3}-ФЗ(?![\p{L}\p{N}_])|(?<![\p{L}\p{N}_])\d{3}н(?![\p{L}\p{N}_])|(?<![\p{L}\p{N}_])\d{3}\/у(?![\p{L}\p{N}_])|ФФД\s*\d/iu;
 
 export const bigintKopecksJsonSchema = z.union([
 	z.number().int(),
@@ -231,10 +231,16 @@ export async function buildCleanReadHttpError(
 ): Promise<HttpResponseError> {
 	const payload = await readApiErrorPayload(res);
 	const fallback = fallbackErrorFactory(res.status);
-	if (isPlainRecord(payload) && typeof payload.message === "string") {
-		const safeDetail = operatorReadableErrorDetail(payload.message);
-		if (safeDetail && !EXTRA_RAW_ERROR_TOKEN_RE.test(safeDetail)) {
-			return new HttpResponseError(safeDetail, res.status);
+	if (isPlainRecord(payload)) {
+		const candidates: readonly unknown[] = [payload.message, payload.error];
+		for (const candidate of candidates) {
+			if (typeof candidate !== "string") continue;
+			const trimmed = candidate.trim();
+			if (!trimmed || EXTRA_RAW_ERROR_TOKEN_RE.test(trimmed)) continue;
+			const safeDetail = operatorReadableErrorDetail(trimmed);
+			if (safeDetail && !EXTRA_RAW_ERROR_TOKEN_RE.test(safeDetail)) {
+				return new HttpResponseError(safeDetail, res.status);
+			}
 		}
 	}
 	return new HttpResponseError(fallback, res.status);

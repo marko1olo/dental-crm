@@ -1,6 +1,7 @@
 import type React from "react";
 import { useState } from "react";
-import { sanitizeTelHref, type StaffProfileExtended } from "@dental/shared";
+import { sanitizeTelHref } from "@dental/shared";
+import type { StaffListMember } from "../SettingsStaffTab";
 import { DenteButton } from "../../ui";
 import { staffRoleTitle } from "../settingsInviteRoles";
 import type { StaffCredentialKind } from "../staffMutationRequest";
@@ -8,8 +9,8 @@ import { StaffMemberCardActions } from "./StaffMemberCardActions";
 import { StaffMemberCredentialsForm } from "./StaffMemberCredentialsForm";
 
 interface StaffMemberCardProps {
-	member: StaffProfileExtended;
-	onOpenProfile: (member: StaffProfileExtended) => void;
+	member: StaffListMember;
+	onOpenProfile: (member: StaffListMember) => void;
 	onUpdatePhone: (staffId: string, phone: string) => Promise<void>;
 	onUpdateCredential: (staffId: string, kind: StaffCredentialKind, value: string) => Promise<void>;
 	onDeleteStaff?: ((staffId: string, fullName?: string) => Promise<void>) | undefined;
@@ -59,7 +60,11 @@ export const StaffMemberCard: React.FC<StaffMemberCardProps> = ({
 					<h5 className="m-0 text-sm font-semibold text-[var(--ink)] break-words leading-snug truncate">
 						{member.fullName}
 					</h5>
-					<span className="text-xs text-[var(--muted)] block">{staffRoleTitle(String(member.role ?? ""))}</span>
+					<span className="text-xs text-[var(--muted)] block">
+						{staffRoleTitle(
+							member.rawRole !== undefined ? member.rawRole : String(member.role ?? ""),
+						)}
+					</span>
 					{memberTelHref ? (
 						<a className="block text-xs text-[var(--ink)] hover:text-[var(--teal)]" href={memberTelHref}>
 							{member.phone}

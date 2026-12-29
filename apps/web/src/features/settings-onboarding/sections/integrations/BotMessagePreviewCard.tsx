@@ -9,6 +9,9 @@ export interface BotMessagePreviewCardProps {
 	readonly preset: BotPreset;
 	readonly clinicName?: string | undefined;
 	readonly clinicAddress?: string | undefined;
+	readonly samplePatientName?: string | undefined;
+	readonly sampleDoctorName?: string | undefined;
+	readonly sampleTime?: string | undefined;
 	readonly botDisplayName?: string | undefined;
 	readonly botUsername?: string | undefined;
 	readonly customWelcomeText?: string | undefined;
@@ -34,8 +37,11 @@ function renderPreviewButtonIcon(iconName: string): React.ReactNode {
 
 export const BotMessagePreviewCard: React.FC<BotMessagePreviewCardProps> = ({
 	preset,
-	clinicName = "Клиника DENTE",
-	clinicAddress = "Центральный филиал",
+	clinicName = "Ваша клиника",
+	clinicAddress = "",
+	samplePatientName,
+	sampleDoctorName,
+	sampleTime,
 	botDisplayName,
 	botUsername,
 	customWelcomeText,
@@ -46,13 +52,19 @@ export const BotMessagePreviewCard: React.FC<BotMessagePreviewCardProps> = ({
 }) => {
 	const [scenario, setScenario] = useState<"welcome" | "reminder" | "review">("welcome");
 
+	const resolvedClinicName = clinicName.trim() || "Ваша клиника";
+	const resolvedPatientName = samplePatientName?.trim() || "[имя пациента]";
+	const resolvedDoctorName = sampleDoctorName?.trim() || "[ФИО врача]";
+	const resolvedTime = sampleTime?.trim() || "[время]";
+	const resolvedAddress = clinicAddress.trim() || "[адрес клиники]";
+
 	const replacePlaceholders = (text: string) =>
 		text
-			.replace(/\{clinic_name\}/g, clinicName.trim())
-			.replace(/\{patient_name\}/g, "Анна")
-			.replace(/\{doctor_name\}/g, "Орлов Д.В.")
-			.replace(/\{time\}/g, "14:30")
-			.replace(/\{address\}/g, clinicAddress || "ул. Центральная, 10");
+			.replace(/\{clinic_name\}/g, resolvedClinicName)
+			.replace(/\{patient_name\}/g, resolvedPatientName)
+			.replace(/\{doctor_name\}/g, resolvedDoctorName)
+			.replace(/\{time\}/g, resolvedTime)
+			.replace(/\{address\}/g, resolvedAddress);
 
 	const rawText =
 		scenario === "welcome"

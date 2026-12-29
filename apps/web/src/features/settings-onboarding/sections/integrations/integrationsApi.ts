@@ -493,7 +493,13 @@ export interface SavedBotChannelSummary {
 	readonly isEnabled?: boolean | undefined;
 }
 
-export type SavedBotConfigsMap = Partial<Record<"telegram" | "vk" | "whatsapp" | "max", SavedBotChannelSummary>>;
+export interface SavedBotConfigsMap {
+	telegram?: SavedBotChannelSummary | undefined;
+	vk?: SavedBotChannelSummary | undefined;
+	whatsapp?: SavedBotChannelSummary | undefined;
+	max?: SavedBotChannelSummary | undefined;
+	whatsappConfigs?: readonly SavedBotChannelSummary[] | undefined;
+}
 
 export interface SaveBotConfigInput {
 	readonly channel: "telegram" | "vk" | "whatsapp" | "max";
@@ -524,6 +530,38 @@ const saveBotConfigResultSchema = z
 
 export type SaveBotConfigResult = z.infer<typeof saveBotConfigResultSchema>;
 
+function parseSavedBotChannelNode(node: unknown): SavedBotChannelSummary | null {
+	if (!isPlainRecord(node)) return null;
+	const isActive = node.isActive === true;
+	const hasToken = typeof node.tokenMasked === "string" && node.tokenMasked.trim().length > 0;
+	const botUsername =
+		typeof node.botUsername === "string" && node.botUsername.trim().length > 0
+			? node.botUsername.trim()
+			: undefined;
+	const provider =
+		typeof node.provider === "string" && node.provider.trim().length > 0
+			? node.provider.trim()
+			: undefined;
+	const greenApiInstanceId =
+		typeof node.greenApiInstanceId === "string" && node.greenApiInstanceId.trim().length > 0
+			? node.greenApiInstanceId.trim()
+			: undefined;
+	const phoneNumberId =
+		typeof node.phoneNumberId === "string" && node.phoneNumberId.trim().length > 0
+			? node.phoneNumberId.trim()
+			: undefined;
+	const isEnabled = typeof node.isEnabled === "boolean" ? node.isEnabled : undefined;
+	return {
+		isActive,
+		hasToken,
+		...(botUsername !== undefined ? { botUsername } : {}),
+		...(provider !== undefined ? { provider } : {}),
+		...(greenApiInstanceId !== undefined ? { greenApiInstanceId } : {}),
+		...(phoneNumberId !== undefined ? { phoneNumberId } : {}),
+		...(isEnabled !== undefined ? { isEnabled } : {}),
+	};
+}
+
 export function parseSavedBotConfigsPayload(raw: unknown): SavedBotConfigsMap | null {
 	if (!isPlainRecord(raw)) return null;
 	const parsed: SavedBotConfigsMap = {};
@@ -534,38 +572,70 @@ export function parseSavedBotConfigsPayload(raw: unknown): SavedBotConfigsMap | 
 		"max",
 	];
 	for (const ch of channels) {
-		const node = raw[ch];
-		if (!isPlainRecord(node)) continue;
-		const isActive = node.isActive === true;
-		const hasToken = typeof node.tokenMasked === "string" && node.tokenMasked.trim().length > 0;
-		const botUsername =
-			typeof node.botUsername === "string" && node.botUsername.trim().length > 0
-				? node.botUsername.trim()
-				: undefined;
-		const provider =
-			typeof node.provider === "string" && node.provider.trim().length > 0
-				? node.provider.trim()
-				: undefined;
-		const greenApiInstanceId =
-			typeof node.greenApiInstanceId === "string" && node.greenApiInstanceId.trim().length > 0
-				? node.greenApiInstanceId.trim()
-				: undefined;
-		const phoneNumberId =
-			typeof node.phoneNumberId === "string" && node.phoneNumberId.trim().length > 0
-				? node.phoneNumberId.trim()
-				: undefined;
-		const isEnabled = typeof node.isEnabled === "boolean" ? node.isEnabled : undefined;
-		parsed[ch] = {
-			isActive,
-			hasToken,
-			...(botUsername !== undefined ? { botUsername } : {}),
-			...(provider !== undefined ? { provider } : {}),
-			...(greenApiInstanceId !== undefined ? { greenApiInstanceId } : {}),
-			...(phoneNumberId !== undefined ? { phoneNumberId } : {}),
-			...(isEnabled !== undefined ? { isEnabled } : {}),
-		};
+		const summary = parseSavedBotChannelNode(raw[ch]);
+		if (summary) {
+			parsed[ch] = summary;
+		}
+	}
+	if (Array.isArray(raw.whatsappConfigs)) {
+		const waList: SavedBotChannelSummary[] = [];
+		for (const item of raw.whatsappConfigs) {
+			const summary = parseSavedBotChannelNode(item);
+			if (summary) {
+				waList.push(summary);
+			}
+		}
+		parsed.whatsappConfigs = waList;
 	}
 	return parsed;
+}
+
+export function resolveSavedWhatsappConfig(
+	configs: SavedBotConfigsMap | null | undefined,
+	provider: "cloud_api" | "green_api",
+): SavedBotChannelSummary | null {
+	if (!configs) return null;
+	if (configs.whatsappConfigs !== undefined) {
+		const matching = configs.whatsappConfigs.filter((entry) => entry.provider === provider);
+		if (matching.length === 0) return null;
+		return (
+			matching.find((entry) => entry.isActive && entry.hasToken) ??
+			matching.find((entry) => entry.isActive) ??
+			matching.find((entry) => entry.hasToken) ??
+			matching[0] ??
+			null
+		);
+	}
+	if (configs.whatsapp?.provider === provider) {
+		return configs.whatsapp;
+	}
+	return null;
+}
+
+export function upsertSavedWhatsappProviderConfig(
+	prev: SavedBotConfigsMap | null,
+	next: SavedBotChannelSummary,
+): SavedBotConfigsMap {
+	const base: SavedBotConfigsMap = prev ? { ...prev } : {};
+	const currentList: SavedBotChannelSummary[] =
+		base.whatsappConfigs !== undefined
+			? [...base.whatsappConfigs]
+			: base.whatsapp
+				? [base.whatsapp]
+				: [];
+	const targetProvider = next.provider;
+	const nextList = targetProvider
+		? [...currentList.filter((item) => item.provider !== targetProvider), next]
+		: [...currentList, next];
+	const nextPrimary =
+		nextList.find((item) => item.provider === "cloud_api") ??
+		nextList[0] ??
+		next;
+	return {
+		...base,
+		whatsapp: nextPrimary,
+		whatsappConfigs: nextList,
+	};
 }
 
 export async function fetchSavedBotConfigsApi(

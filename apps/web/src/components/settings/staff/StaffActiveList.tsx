@@ -1,16 +1,16 @@
 import React from "react";
 import { Calculator } from "lucide-react";
-import type { StaffProfileExtended } from "@dental/shared";
+import type { StaffListMember } from "../SettingsStaffTab";
 import { DenteButton } from "../../ui";
 import { StaffMemberCard } from "./StaffMemberCard";
 import type { StaffCredentialKind } from "../staffMutationRequest";
 
 interface StaffActiveListProps {
-	staff: readonly StaffProfileExtended[] | StaffProfileExtended[];
+	staff: readonly StaffListMember[] | StaffListMember[];
 	clinicDataLoaded: boolean;
 	onOpenPayroll?: (() => void) | undefined;
 	onOpenTimesheet?: (() => void) | undefined;
-	onOpenProfile: (member: StaffProfileExtended) => void;
+	onOpenProfile: (member: StaffListMember) => void;
 	onUpdatePhone: (staffId: string, phone: string) => Promise<void>;
 	onUpdateCredential: (staffId: string, kind: StaffCredentialKind, value: string) => Promise<void>;
 	onDeleteStaff?: ((staffId: string, fullName?: string) => Promise<void>) | undefined;

@@ -267,13 +267,13 @@ describe("B2B DeadForms & Day-1 Honesty Regression (6G)", () => {
 		assert.equal(html.includes("ZSTD"), false);
 		assert.equal(html.includes("Ночной (03:00)"), false);
 		assert.equal(html.includes("30 дней (стандарт клиники РФ)"), false);
-		assert.equal(/data-variant="primary"/.test(html), false);
+		assert.equal(findButtonTags(html).some((tag) => tag.includes("bg-[var(--primary)]")), false);
 	});
 
 	it("DicomHotFolderPanel and HardwareDeviceEditor avoid fake defaults and double Primary CTA", () => {
 		const hfHtml = renderToStaticMarkup(React.createElement(DicomHotFolderPanel));
 		assert.equal(hfHtml.includes("Hot Folder"), false);
-		assert.equal(/data-variant="primary"/.test(hfHtml), false);
+		assert.equal(findButtonTags(hfHtml).some((tag) => tag.includes("bg-[var(--primary)]")), false);
 
 		const hwHtml = renderToStaticMarkup(
 			React.createElement(HardwareDeviceEditor, {

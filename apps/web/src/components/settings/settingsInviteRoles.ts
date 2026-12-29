@@ -121,6 +121,7 @@ export function staffRoleTitle(role: string): string {
 	if (granularMeta?.title) return granularMeta.title;
 	const code = role.trim();
 	if (code.length === 0) return "Должность не указана";
+	if (code === "unknown") return "Роль не распознана";
 	return `Должность не распознана — сообщите администратору код «${code}»`;
 }
 

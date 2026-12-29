@@ -1,6 +1,7 @@
 import { FolderSync, RefreshCw } from "lucide-react";
 import { useState } from "react";
 import { DenteButton, DenteInput, DenteSwitch } from "../../../ui";
+import { parseStrictFiniteNumber } from "../../../../utils/strictNumberParsing";
 import { DEFAULT_HOT_FOLDER_CONFIG } from "./constants";
 import type { DicomHotFolderConfig, TextInputChangeEvent } from "./types";
 
@@ -29,19 +30,18 @@ export function DicomHotFolderPanel({
 	return (
 		<section
 			className="dicom-hot-folder-panel"
-			aria-label="Локальный демон Hot Folder"
+			aria-label="Папка автозагрузки снимков"
 		>
 			<div className="dicomweb-launch-head">
 				<div>
-					<strong>Локальный демон Hot Folder (Рентген-сканер)</strong>
+					<strong>Папка автозагрузки снимков с рентген-аппарата</strong>
 					<p>
-						Автоматический опрос локальной папки аппарата и импорт снимков без
-						ручной выгрузки.
+						Опрос локальной папки аппарата и импорт снимков без ручной выгрузки.
 					</p>
 				</div>
 				<span>
 					<FolderSync aria-hidden="true" style={{ width: 16, height: 16 }} />{" "}
-					{config.enabled ? "Активен" : "Отключен"}
+					{config.enabled ? "Активен" : "Отключён"}
 				</span>
 			</div>
 
@@ -58,12 +58,12 @@ export function DicomHotFolderPanel({
 					label="Интервал сканирования (сек)"
 					type="number"
 					value={config.scanIntervalSec}
-					onChange={(e: TextInputChangeEvent) =>
-						setConfig((prev) => ({
-							...prev,
-							scanIntervalSec: Number(e.target.value) || 15,
-						}))
-					}
+					onChange={(e: TextInputChangeEvent) => {
+						const parsed = parseStrictFiniteNumber(e.target.value);
+						if (parsed !== null && Number.isInteger(parsed) && parsed > 0) {
+							setConfig((prev) => ({ ...prev, scanIntervalSec: parsed }));
+						}
+					}}
 				/>
 			</div>
 
@@ -90,10 +90,10 @@ export function DicomHotFolderPanel({
 			<div className="dicomweb-action-row mt-3">
 				<DenteButton
 					type="button"
-					variant="primary"
+					variant="secondary"
 					onClick={handleSave}
 				>
-					Сохранить параметры Hot Folder
+					Сохранить параметры папки
 				</DenteButton>
 				<DenteButton
 					type="button"
@@ -102,7 +102,7 @@ export function DicomHotFolderPanel({
 					disabled={isScanning || !config.enabled}
 					leftIcon={<RefreshCw aria-hidden="true" />}
 				>
-					<span>{isScanning ? "Сканирую папку..." : "Сканировать сейчас"}</span>
+					<span>{isScanning ? "Сканируем папку" : "Сканировать сейчас"}</span>
 				</DenteButton>
 			</div>
 		</section>
