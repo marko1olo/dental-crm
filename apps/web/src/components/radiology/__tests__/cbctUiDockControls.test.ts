@@ -6,7 +6,7 @@
  * 1. Colormap preset registries & descriptions («Серый», «Миш D1-D4», «Эндо», «Печать»).
  * 2. 1-Click Trabecular Sharpening cycle logic (0.0 -> 0.5 -> 1.0 -> 0.0).
  * 3. CbctLeftToolDock rendering: 32px density, colormap button & flyout, sharpening toggle button.
- * 4. CbctViewportRulerToolbar & CbctQuickColormapBar rendering: 28px density, active states.
+ * 4. CbctViewportRulerToolbar & CbctLeftToolDock sharpen rendering: 28px/32px density, active states.
  * 5. Direct CbctVolumeGlContext synchronization without lag or memory leaks.
  */
 
@@ -15,17 +15,20 @@ import { describe, it, beforeEach } from "node:test";
 import React from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import {
+	CbctColormapFlyout as CbctColormapFlyoutSsot,
+	getNextSharpenAmount as getSsotSharpenAmount,
+} from "../CbctColormapFlyout";
+import {
 	CbctLeftToolDock,
 	CbctColormapFlyout,
 	CBCT_COLORMAP_PRESETS,
 	getNextSharpenAmount,
-	type CbctColorMapMode,
 } from "../CbctLeftToolDock";
 import {
 	CbctViewportRulerToolbar,
-	CbctQuickColormapBar,
 	CbctViewportsRulerOverlay,
 	CBCT_QUICK_COLORMAP_PRESETS,
+	getNextSharpenAmount as getRulerSharpenAmount,
 } from "../mpr/CbctViewportsRuler";
 import {
 	getSharedCbctGlContext,
@@ -87,12 +90,26 @@ describe("CBCT UI Dock & Viewport Ruler Hardware Controls", () => {
 			}
 		});
 
-		it("getNextSharpenAmount executes exact 3-state cycle: 0.0 -> 0.5 -> 1.0 -> 0.0", () => {
-			assert.equal(getNextSharpenAmount(0.0), 0.5);
-			assert.equal(getNextSharpenAmount(0.1), 0.5);
-			assert.equal(getNextSharpenAmount(0.5), 1.0);
-			assert.equal(getNextSharpenAmount(0.6), 1.0);
-			assert.equal(getNextSharpenAmount(1.0), 0.0);
+		it("getNextSharpenAmount is a single SSOT reference and executes exact 3-state cycle: 0 -> 0.5 -> 1 -> 0", () => {
+			assert.strictEqual(getNextSharpenAmount, getSsotSharpenAmount);
+			assert.strictEqual(getRulerSharpenAmount, getSsotSharpenAmount);
+			assert.strictEqual(CbctColormapFlyout, CbctColormapFlyoutSsot);
+
+			let value = 0;
+			value = getNextSharpenAmount(value);
+			assert.equal(value, 0.5);
+			value = getNextSharpenAmount(value);
+			assert.equal(value, 1.0);
+			value = getNextSharpenAmount(value);
+			assert.equal(value, 0.0);
+
+			// Boundary thresholds and non-finite guard
+			assert.equal(getNextSharpenAmount(-0.1), 0.5);
+			assert.equal(getNextSharpenAmount(0.24), 0.5);
+			assert.equal(getNextSharpenAmount(0.25), 1.0);
+			assert.equal(getNextSharpenAmount(0.74), 1.0);
+			assert.equal(getNextSharpenAmount(0.75), 0.0);
+			assert.equal(getNextSharpenAmount(Number.NaN), 0.0);
 		});
 	});
 
@@ -149,8 +166,8 @@ describe("CBCT UI Dock & Viewport Ruler Hardware Controls", () => {
 	// ─────────────────────────────────────────────────────────────────────────
 	// 3. CBCT VIEWPORTS RULER & HUD TOOLBAR COMPONENT RENDERING
 	// ─────────────────────────────────────────────────────────────────────────
-	describe("3. CbctViewportRulerToolbar & CbctQuickColormapBar HUD Ergonomics", () => {
-		it("renders CbctViewportRulerToolbar with sharpen button when showSharpenControl is true", () => {
+	describe("3. CbctViewportRulerToolbar & CbctLeftToolDock Sharpen HUD Ergonomics", () => {
+		it("renders CbctViewportRulerToolbar with sharpen button across 0% / 50% / 100% states", () => {
 			const html = renderToStaticMarkup(
 				React.createElement(CbctViewportRulerToolbar, {
 					viewportType: "axial",
@@ -165,28 +182,49 @@ describe("CBCT UI Dock & Viewport Ruler Hardware Controls", () => {
 			assert.ok(html.includes("Резкость 50%"));
 			assert.ok(html.includes("h-7"), "Must enforce 28px height (h-7) for viewport HUD controls");
 			assert.ok(html.includes("min-h-[28px]"));
-		});
 
-		it("renders CbctQuickColormapBar with 4 colormap chips and 1-click sharpen toggle", () => {
-			const html = renderToStaticMarkup(
-				React.createElement(CbctQuickColormapBar, {
-					colorMap: "bone_density",
-					sharpenAmount: 1.0,
-					onSelectColorMap: () => {},
-					onChangeSharpenAmount: () => {},
+			const htmlOff = renderToStaticMarkup(
+				React.createElement(CbctViewportRulerToolbar, {
+					viewportType: "axial",
+					showSharpenControl: true,
+					sharpenAmount: 0.0,
 				}),
 			);
+			assert.ok(htmlOff.includes("Резкость 0%"));
 
-			assert.ok(html.includes('data-testid="cbct-quick-colormap-bar"'));
-			assert.ok(html.includes('data-testid="cbct-quick-colormap-grayscale"'));
-			assert.ok(html.includes('data-testid="cbct-quick-colormap-bone-density"'));
-			assert.ok(html.includes('data-testid="cbct-quick-colormap-endo"'));
-			assert.ok(html.includes('data-testid="cbct-quick-colormap-inverted"'));
-			assert.ok(html.includes('data-testid="cbct-quick-sharpen-toggle"'));
+			const htmlMax = renderToStaticMarkup(
+				React.createElement(CbctViewportRulerToolbar, {
+					viewportType: "axial",
+					showSharpenControl: true,
+					sharpenAmount: 1.0,
+				}),
+			);
+			assert.ok(htmlMax.includes("Резкость 100%"));
+		});
 
-			// Checks active colormap styling
-			assert.ok(html.includes("bg-[var(--primary)]/15"));
-			assert.ok(html.includes("Резкость: 100%"));
+		it("renders CbctLeftToolDock active colormap & sharpen cycle labels without floating bars", () => {
+			const htmlMid = renderToStaticMarkup(
+				React.createElement(CbctLeftToolDock, {
+					activeTool: "crosshair",
+					onSelectTool: () => {},
+					colorMap: "bone_density",
+					sharpenAmount: 0.5,
+				}),
+			);
+			assert.ok(htmlMid.includes('data-testid="cbct-tool-colormap"'));
+			assert.ok(htmlMid.includes("Миш"));
+			assert.ok(htmlMid.includes("Контур+"));
+
+			const htmlMax = renderToStaticMarkup(
+				React.createElement(CbctLeftToolDock, {
+					activeTool: "crosshair",
+					onSelectTool: () => {},
+					colorMap: "endo",
+					sharpenAmount: 1.0,
+				}),
+			);
+			assert.ok(htmlMax.includes("Эндо"));
+			assert.ok(htmlMax.includes("Контур 2"));
 		});
 
 		it("renders CbctViewportsRulerOverlay with clean slice canvas: no floating presets obscuring anatomy", () => {

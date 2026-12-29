@@ -16,16 +16,12 @@ import {
 	type CbctColorMapMode,
 	CBCT_COLORMAP_MODES,
 } from "./webgl/CbctVolumeGlContext";
+import { getNextSharpenAmount } from "../CbctColormapFlyout";
 import {
 	CBCT_QUICK_COLORMAP_PRESETS,
 	type CbctQuickColormapPreset,
-	getNextSharpenAmount,
 	CBCT_QUICK_WL_PRESETS,
 	type CbctQuickWlPreset,
-	CbctQuickWlBar,
-	type CbctQuickWlBarProps,
-	CbctQuickColormapBar,
-	type CbctQuickColormapBarProps,
 } from "./CbctQuickWlPresets";
 import {
 	formatRulerDistanceMm,
@@ -49,10 +45,6 @@ export {
 	getNextSharpenAmount,
 	CBCT_QUICK_WL_PRESETS,
 	type CbctQuickWlPreset,
-	CbctQuickWlBar,
-	type CbctQuickWlBarProps,
-	CbctQuickColormapBar,
-	type CbctQuickColormapBarProps,
 	formatRulerDistanceMm,
 	calculateRulerDistanceMm,
 	filterRulersByViewport,

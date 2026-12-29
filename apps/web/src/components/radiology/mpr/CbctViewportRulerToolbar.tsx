@@ -15,7 +15,7 @@ import {
 	type CbctColorMapMode,
 	getSharedCbctGlContext,
 } from "./webgl/CbctVolumeGlContext";
-import { getNextSharpenAmount } from "./CbctQuickWlPresets";
+import { getNextSharpenAmount } from "../CbctColormapFlyout";
 import {
 	filterAnglesByViewport,
 	filterRulersByViewport,

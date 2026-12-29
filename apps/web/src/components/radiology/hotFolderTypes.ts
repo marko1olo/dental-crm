@@ -236,7 +236,7 @@ export const INITIAL_HOT_FOLDER_ITEMS: HotFolderItem[] = [
 		status: "imported",
 		isFresh: false,
 		patientMatch: {
-			patientName: "Пациент клиники",
+			patientName: "",
 			cardNumber: "МК-2026/042",
 			confidence: 94,
 		},

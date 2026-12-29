@@ -140,13 +140,27 @@ describe("Hot-Folder Intake & Radiology Integration Suite", () => {
 		assert.equal(optgDose.safetyZone, "green");
 	});
 
-	it("verifies patient match confidence and metadata serialization", () => {
+	it("verifies patient match confidence, zero phantom patient names, and metadata serialization", () => {
 		const sample = INITIAL_HOT_FOLDER_ITEMS[0] as HotFolderItem;
 		assert.ok(sample.patientMatch);
 		assert.ok(sample.patientMatch.confidence >= 90);
-		assert.ok(sample.patientMatch.patientName.length > 0);
 		assert.ok(sample.patientMatch.cardNumber.includes("Медицинская карта") || sample.patientMatch.cardNumber.includes("2026/891"));
 		assert.ok(sample.sizeFormatted.includes("МБ"));
+
+		for (const item of INITIAL_HOT_FOLDER_ITEMS) {
+			if (item.patientMatch) {
+				assert.equal(
+					item.patientMatch.patientName,
+					"",
+					`Item ${item.id} must not invent a phantom patient name`,
+				);
+				assert.equal(
+					item.patientMatch.patientName.includes("Пациент клиники"),
+					false,
+					`Item ${item.id} must not contain 'Пациент клиники'`,
+				);
+			}
+		}
 	});
 
 	it("validates all radiology image and DICOM formats including BMP, TIFF, 16-bit PNG", () => {

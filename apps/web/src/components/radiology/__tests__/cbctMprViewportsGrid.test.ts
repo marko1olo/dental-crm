@@ -13,7 +13,8 @@ import {
 	CBCT_QUICK_WL_PRESETS,
 	CBCT_QUICK_COLORMAP_PRESETS,
 } from "../mpr/CbctViewportsRuler";
-import { CbctQuickWlBar, CbctQuickColormapBar } from "../mpr/CbctQuickWlPresets";
+import { CbctContrastPopover } from "../mpr/CbctContrastPopover";
+import { CbctColormapFlyout } from "../CbctColormapFlyout";
 import { CbctViewportRulerToolbar } from "../mpr/CbctViewportRulerToolbar";
 
 describe("CBCT MPR Viewports Grid Clean Slice & Presets Inquisition", () => {
@@ -41,18 +42,22 @@ describe("CBCT MPR Viewports Grid Clean Slice & Presets Inquisition", () => {
 		}
 	});
 
-	it("2. CbctQuickWlBar, CbctQuickColormapBar & CbctViewportRulerToolbar avoid global pointer:coarse (P2-4.1)", () => {
-		const wlHtml = renderToStaticMarkup(
-			React.createElement(CbctQuickWlBar, {
+	it("2. CbctContrastPopover, CbctColormapFlyout & CbctViewportRulerToolbar avoid global pointer:coarse (P2-4.1)", () => {
+		const contrastHtml = renderToStaticMarkup(
+			React.createElement(CbctContrastPopover, {
 				windowWidth: 2500,
 				windowLevel: 500,
-				onSelectPreset: () => {},
+				slabThicknessMm: 1.0,
+				slabMode: "single",
+				onChangeWindowWidth: () => {},
+				onChangeWindowLevel: () => {},
 			}),
 		);
 		const cmapHtml = renderToStaticMarkup(
-			React.createElement(CbctQuickColormapBar, {
-				colorMap: "grayscale",
+			React.createElement(CbctColormapFlyout, {
+				activeColorMap: "grayscale",
 				onSelectColorMap: () => {},
+				onClose: () => {},
 			}),
 		);
 		const rulerHtml = renderToStaticMarkup(
@@ -60,7 +65,7 @@ describe("CBCT MPR Viewports Grid Clean Slice & Presets Inquisition", () => {
 				viewportType: "axial",
 			}),
 		);
-		assert.equal(wlHtml.includes("pointer:coarse"), false);
+		assert.equal(contrastHtml.includes("pointer:coarse"), false);
 		assert.equal(cmapHtml.includes("pointer:coarse"), false);
 		assert.equal(rulerHtml.includes("pointer:coarse"), false);
 	});

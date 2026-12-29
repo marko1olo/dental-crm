@@ -13,7 +13,7 @@ import { CbctSlidersPanel } from "../tuner/studio/CbctSlidersPanel";
 import { DEFAULT_TUNER_PARAMS } from "../tuner/cbctTunerTypes";
 import { CbctHeaderBar } from "../mpr/CbctHeaderBar";
 import { CbctContrastPopover } from "../mpr/CbctContrastPopover";
-import { CbctQuickWlBar, CbctQuickColormapBar } from "../mpr/CbctQuickWlPresets";
+import { CbctColormapFlyout } from "../CbctColormapFlyout";
 import { CbctViewportRulerToolbar } from "../mpr/CbctViewportRulerToolbar";
 
 describe("CBCT Dark Cockpit & Anti-Blinding UI Inquisition", () => {
@@ -94,18 +94,22 @@ describe("CBCT Dark Cockpit & Anti-Blinding UI Inquisition", () => {
 		assert.equal(popoverHtml.includes("text-white"), false);
 	});
 
-	it("3. CbctQuickWlBar, CbctQuickColormapBar & CbctViewportRulerToolbar use max-md responsive sizing instead of global pointer:coarse (P2-4.1)", () => {
-		const wlHtml = renderToStaticMarkup(
-			React.createElement(CbctQuickWlBar, {
+	it("3. CbctContrastPopover, CbctColormapFlyout & CbctViewportRulerToolbar use max-md responsive sizing instead of global pointer:coarse (P2-4.1)", () => {
+		const contrastHtml = renderToStaticMarkup(
+			React.createElement(CbctContrastPopover, {
 				windowWidth: 2500,
 				windowLevel: 500,
-				onSelectPreset: () => {},
+				slabThicknessMm: 1.0,
+				slabMode: "single",
+				onChangeWindowWidth: () => {},
+				onChangeWindowLevel: () => {},
 			}),
 		);
 		const cmapHtml = renderToStaticMarkup(
-			React.createElement(CbctQuickColormapBar, {
-				colorMap: "grayscale",
+			React.createElement(CbctColormapFlyout, {
+				activeColorMap: "grayscale",
 				onSelectColorMap: () => {},
+				onClose: () => {},
 			}),
 		);
 		const rulerHtml = renderToStaticMarkup(
@@ -114,10 +118,10 @@ describe("CBCT Dark Cockpit & Anti-Blinding UI Inquisition", () => {
 			}),
 		);
 
-		assert.equal(wlHtml.includes("pointer:coarse"), false);
+		assert.equal(contrastHtml.includes("pointer:coarse"), false);
 		assert.equal(cmapHtml.includes("pointer:coarse"), false);
 		assert.equal(rulerHtml.includes("pointer:coarse"), false);
-		assert.equal(/(^|[\s"])text-white([\s"])/.test(wlHtml), false);
+		assert.equal(/(^|[\s"])text-white([\s"])/.test(contrastHtml), false);
 		assert.equal(/(^|[\s"])text-white([\s"])/.test(cmapHtml), false);
 		assert.equal(/(^|[\s"])text-white([\s"])/.test(rulerHtml), false);
 	});

@@ -7,6 +7,11 @@ import { callKitBridge, CallKitBridge } from "../../telephony/CallKitBridge.js";
 import { useTelephonyStore } from "../../../store/telephonyStore.js";
 import { FiscalReceiptQueueManager } from "../fiscalReceiptQueueManager.js";
 import type { FiscalReceiptPrintPayload } from "../hardwareTypes.js";
+import {
+	KNOWN_CLINIC_NETWORK_PORTS,
+	detectNetworkDeviceKind,
+	scanLocalNetworkDevices,
+} from "../hardwareScannerModules/networkDeviceScanner.js";
 
 describe("Hardware Services Facade Suite — Scanner, Printer & CallKit", () => {
 	const originalWindowDesc = Object.getOwnPropertyDescriptor(globalThis, "window");
@@ -551,6 +556,42 @@ describe("Hardware Services Facade Suite — Scanner, Printer & CallKit", () => 
 
 			const storeState = useTelephonyStore.getState();
 			assert.equal(storeState.activeCall, null);
+		});
+	});
+
+	describe("4. NetworkDeviceScanner — Clinical Hardware Labels (Mandate 8x/8ap)", () => {
+		it("omits bureaucratic regulatory codes (54-FZ, TsSO, 043/u, 804n, 257/u, FFD) from visible device names", () => {
+			assert.ok(KNOWN_CLINIC_NETWORK_PORTS.length >= 5);
+			const bannedTokens = ["54-ФЗ", "ЦСО", "043/у", "804н", "257/у", "ФФД"];
+			for (const descriptor of KNOWN_CLINIC_NETWORK_PORTS) {
+				for (const token of bannedTokens) {
+					assert.equal(
+						descriptor.name.includes(token),
+						false,
+						`Port ${descriptor.port} name '${descriptor.name}' must not leak '${token}'`,
+					);
+				}
+			}
+			const thermal = KNOWN_CLINIC_NETWORK_PORTS.find((p) => p.port === 9100);
+			assert.ok(thermal?.name.includes("стерилизационной"));
+			const atol = KNOWN_CLINIC_NETWORK_PORTS.find((p) => p.port === 5555);
+			assert.equal(atol?.name, "Сетевой фискальный регистратор АТОЛ LAN");
+			const shtrih = KNOWN_CLINIC_NETWORK_PORTS.find((p) => p.port === 4001);
+			assert.equal(shtrih?.name, "Сетевой фискальный регистратор Штрих-М LAN");
+		});
+
+		it("maps known clinic ports to device kinds and skips loopback/link-local hosts", async () => {
+			assert.equal(detectNetworkDeviceKind(104), "visiograph_sensor");
+			assert.equal(detectNetworkDeviceKind(11112), "visiograph_sensor");
+			assert.equal(detectNetworkDeviceKind(9100), "thermal_printer");
+			assert.equal(detectNetworkDeviceKind(5555), "fiscal_kkt");
+			assert.equal(detectNetworkDeviceKind(4001), "fiscal_kkt");
+			assert.equal(detectNetworkDeviceKind(9999), "unknown");
+
+			const skipped = await scanLocalNetworkDevices({
+				ipRange: ["", "127.0.0.1", "::1", "169.254.1.5"],
+			});
+			assert.deepEqual(skipped, []);
 		});
 	});
 });

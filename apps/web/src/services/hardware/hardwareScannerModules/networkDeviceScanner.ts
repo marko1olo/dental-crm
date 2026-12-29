@@ -34,19 +34,19 @@ export const KNOWN_CLINIC_NETWORK_PORTS: NetworkEndpointDescriptor[] = [
 	{
 		port: 9100,
 		kind: "thermal_printer",
-		name: "Сетевой принтер чеков и этикеток ЦСО (RAW / JetDirect)",
+		name: "Сетевой принтер чеков и этикеток стерилизационной (RAW / JetDirect)",
 		protocol: "esc_pos_raw",
 	},
 	{
 		port: 5555,
 		kind: "fiscal_kkt",
-		name: "Сетевой фискальный регистратор АТОЛ LAN (54-ФЗ)",
+		name: "Сетевой фискальный регистратор АТОЛ LAN",
 		protocol: "atol_tcp",
 	},
 	{
 		port: 4001,
 		kind: "fiscal_kkt",
-		name: "Сетевой фискальный регистратор Штрих-М LAN (54-ФЗ)",
+		name: "Сетевой фискальный регистратор Штрих-М LAN",
 		protocol: "shtrih_tcp",
 	},
 ];

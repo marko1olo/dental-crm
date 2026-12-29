@@ -16,7 +16,7 @@ export const STATUTORY_CATALOG_RULES: readonly CatalogCacheRule[] = [
 		id: "nomenclature-804n",
 		pattern: /^\/api\/(?:clinical\/)?(?:nomenclature|804n)(?:\/|\?|$)/i,
 		defaultTtlMs: 30 * 60 * 1000, // 30 минут — эталон Минздрава меняется крайне редко
-		description: "Номенклатура медицинских услуг Минздрава 804н",
+		description: "Номенклатура медицинских услуг и прейскурант",
 	},
 	{
 		id: "icd10-diagnosis",
@@ -27,8 +27,8 @@ export const STATUTORY_CATALOG_RULES: readonly CatalogCacheRule[] = [
 	{
 		id: "clinical-somatic-templates",
 		pattern: /^\/api\/(?:templates|document-templates|documents\/templates|outpatient\/templates|emr\/templates|somatic(?:-status|-templates)?)(?:\/|\?|$)/i,
-		defaultTtlMs: 20 * 60 * 1000, // 20 минут — клинические протоколы, шаблоны 043/у и соматические статусы
-		description: "Клинические протоколы, шаблоны 043/у, соматические статусы и ИДС",
+		defaultTtlMs: 20 * 60 * 1000, // 20 минут — клинические протоколы, шаблоны медкарты и соматические статусы
+		description: "Клинические протоколы, шаблоны медкарты, соматические статусы и ИДС",
 	},
 	{
 		id: "catalog-services-pricelists",
@@ -87,7 +87,7 @@ export const STATUTORY_CATALOG_RULES: readonly CatalogCacheRule[] = [
 	{
 		id: "inventory-boms-rules",
 		pattern: /^\/api\/inventory(?:\/[a-zA-Z0-9_-]+)?\/rules(?:\/|\?|$)/i,
-		defaultTtlMs: 20 * 60 * 1000, // 20 минут — техкарты списания материалов (804н)
+		defaultTtlMs: 20 * 60 * 1000, // 20 минут — техкарты списания материалов
 		description: "Техкарты и правила списания материалов по услугам",
 	},
 	{
