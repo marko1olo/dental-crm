@@ -6,7 +6,11 @@
 import { test, describe } from "node:test";
 import assert from "node:assert/strict";
 import { routeClinicalTask } from "./clinicalModelRouter.js";
-import { SEED_MODEL_MANIFEST_V2 } from "./modelManifestV2.js";
+import {
+	applyModelManifestV2,
+	resetModelManifestV2Cache,
+	SEED_MODEL_MANIFEST_V2,
+} from "./modelManifestV2.js";
 import { validateUniversalApiKeyLive } from "./router/modelAdapters.js";
 
 describe("DENTE Clinical Model Router & Task Classifier Suite", () => {
@@ -284,5 +288,75 @@ describe("DENTE Clinical Model Router & Task Classifier Suite", () => {
 				}),
 			/rf_only/i,
 		);
+	});
+
+	test("12. Hot-reloaded manifest providerDefaults drive BYOK routing and key probes without static DEFAULT_*_MODEL constants", async () => {
+		resetModelManifestV2Cache();
+		try {
+			applyModelManifestV2({
+				...SEED_MODEL_MANIFEST_V2,
+				manifestSeq: 401,
+				providerDefaults: {
+					...SEED_MODEL_MANIFEST_V2.providerDefaults,
+					anthropic: "claude-9-sonnet-hot",
+					openrouter: "qwen/qwen9-flash-hot",
+					yandexgpt: "yandexgpt-9-lite",
+					gigachat: "GigaChat-9",
+					ollama: "llama9:8b",
+				},
+				slots: {
+					...SEED_MODEL_MANIFEST_V2.slots,
+					rf_chairside_fast: {
+						models: ["yandexgpt-9-lite", "GigaChat-9"],
+						provider: "yandexgpt",
+						maxOutputTokens: 4096,
+					},
+					rf_clinical_vision: {
+						models: ["GigaChat-9-Max"],
+						provider: "gigachat",
+						maxOutputTokens: 4096,
+					},
+				},
+			});
+
+			const anthRoute = routeClinicalTask({
+				messages: [{ role: "user", content: "Привет" }],
+				modelRoutingMode: "custom_byok",
+				byokProvider: "anthropic",
+				byokApiKey: "sk-ant-hot-test",
+			});
+			assert.equal(anthRoute.model, "claude-9-sonnet-hot");
+
+			const ollamaRoute = routeClinicalTask({
+				messages: [{ role: "user", content: "Привет" }],
+				modelRoutingMode: "custom_byok",
+				byokProvider: "ollama",
+			});
+			assert.equal(ollamaRoute.model, "llama9:8b");
+
+			let capturedOpenRouterModel = "";
+			const mockFetch: typeof fetch = async (_url, init) => {
+				const parsed: unknown = JSON.parse(String(init?.body ?? "{}"));
+				const model =
+					parsed && typeof parsed === "object" ? Reflect.get(parsed, "model") : undefined;
+				capturedOpenRouterModel = typeof model === "string" ? model : "";
+				return new Response(
+					JSON.stringify({ choices: [{ message: { content: "pong" } }] }),
+					{ status: 200, headers: { "Content-Type": "application/json" } },
+				);
+			};
+			const probeRes = await validateUniversalApiKeyLive(
+				"openrouter",
+				"sk-or-hot-test",
+				undefined,
+				undefined,
+				mockFetch,
+			);
+			assert.equal(probeRes.valid, true);
+			assert.equal(probeRes.model, "qwen/qwen9-flash-hot");
+			assert.equal(capturedOpenRouterModel, "qwen/qwen9-flash-hot");
+		} finally {
+			resetModelManifestV2Cache();
+		}
 	});
 });

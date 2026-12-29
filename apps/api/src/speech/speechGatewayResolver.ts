@@ -9,6 +9,7 @@
 
 import { getActiveModelManifestV2 } from "../ai/modelManifestV2.js";
 import { AiPrivacyBlockedError, type AiPrivacyMode } from "../ai/privacy/index.js";
+import { resolveActiveCloudflareWhisperModel } from "../ai/router/manifestCascadeHelper.js";
 import { createApiLogger, safeLogError } from "../observability/logger.js";
 
 const logger = createApiLogger("speechGatewayResolver");
@@ -306,7 +307,9 @@ export function resolveSpeechAudioTranscriptionsEndpoint(options: {
 			};
 		}
 		const accountId = (options.cloudflareAccountId ?? "").trim();
-		const model = (options.cloudflareModel ?? "@cf/openai/whisper").trim();
+		const model = (
+			options.cloudflareModel?.trim() || resolveActiveCloudflareWhisperModel()
+		).trim();
 		const url = `https://api.cloudflare.com/client/v4/accounts/${encodeURIComponent(accountId)}/ai/run/${model}`;
 		return {
 			url,

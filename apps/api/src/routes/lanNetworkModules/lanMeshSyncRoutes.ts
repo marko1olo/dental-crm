@@ -95,8 +95,6 @@ export function registerLanMeshSyncRoutes(app: FastifyInstance): void {
 				properties: {
 					"idempotency-key": { type: "string" },
 					"x-idempotency-key": { type: "string" },
-					organizationid: { type: "string" },
-					"x-organization-id": { type: "string" },
 				},
 			},
 		},

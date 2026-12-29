@@ -16,12 +16,9 @@ import {
 	getActiveAiPrivacyContext,
 } from "./privacy/index.js";
 import { agentRouterClient } from "./agentRouterClient.js";
+import { SEED_MODEL_MANIFEST_V2 } from "./modelManifestV2.js";
 import {
-	DEFAULT_GEMINI_FAST_MODEL,
-	DEFAULT_GROQ_MODEL,
-	DEFAULT_OPENAI_MODEL,
-} from "./router/routerTypes.js";
-import {
+	resolveActivePreferredModelForProvider,
 	resolveGeminiGroqManifestCascade,
 	resolvePreferredManifestModel,
 } from "./router/manifestCascadeHelper.js";
@@ -296,18 +293,25 @@ function modelForProvider(provider: SpeechPolishProvider): string | null {
 				["chairside_fast", "clinical_reasoning", "clinical_vision"],
 				"gemini",
 			) ||
-			DEFAULT_GEMINI_FAST_MODEL
+			resolveActivePreferredModelForProvider("gemini") ||
+			SEED_MODEL_MANIFEST_V2.providerDefaults?.gemini ||
+			null
 		);
 	}
 	if (provider === "groq") {
 		return (
 			process.env.DENTAL_SPEECH_POLISH_GROQ_MODEL?.trim() ||
-			DEFAULT_GROQ_MODEL
+			resolveActivePreferredModelForProvider("groq") ||
+			SEED_MODEL_MANIFEST_V2.providerDefaults?.groq ||
+			null
 		);
 	}
 	if (provider === "openai") {
 		return (
-			process.env.DENTAL_SPEECH_POLISH_OPENAI_MODEL?.trim() || DEFAULT_OPENAI_MODEL
+			process.env.DENTAL_SPEECH_POLISH_OPENAI_MODEL?.trim() ||
+			resolveActivePreferredModelForProvider("openai") ||
+			SEED_MODEL_MANIFEST_V2.providerDefaults?.openai ||
+			null
 		);
 	}
 	const explicitModel = process.env.DENTAL_SPEECH_POLISH_MODEL?.trim();

@@ -15,8 +15,14 @@ import http from "node:http";
 import { describe, it } from "node:test";
 import {
 	createCloudRelayServer,
+	DEFAULT_RELAY_PROVIDER_DEFAULTS,
+	DEFAULT_RELAY_STT_LIVE_TRANSLATE_SLOT,
+	DEFAULT_RELAY_THIRD_PARTY_STT,
+	DEFAULT_RELAY_TTS_CLOUD_SLOT,
 	generateEd25519KeyPair,
+	ManifestSignerService,
 	signAiGatewayHttpRequest,
+	validateRelayManifestPayload,
 	verifySignedManifestPayload,
 	type RelayModelManifestV2,
 } from "../src/index.js";
@@ -704,6 +710,166 @@ describe("W04 — Sealed AI Gateway Relay & ModelManifestV2 CDN (MINE-08 / MINE-
 			);
 		} finally {
 			await server.stop();
+		}
+	});
+
+	it("6. Wave2B/2C: signs, validates (.strict()), and verifies tts_cloud, stt_live_translate, thirdPartyStt, and providerDefaults with legacy backward compatibility", () => {
+		resetModelManifestV2Cache();
+		const manifestKeys = generateEd25519KeyPair();
+		try {
+			const signer = new ManifestSignerService({
+				privateKeyPem: manifestKeys.privateKeyPem,
+				publicKeyPem: manifestKeys.publicKeyPem,
+				initialManifestSeq: 10,
+			});
+			const snap = signer.getSignedManifestSnapshot();
+			assert.deepEqual(snap.manifest.thirdPartyStt, DEFAULT_RELAY_THIRD_PARTY_STT);
+			assert.deepEqual(snap.manifest.providerDefaults, DEFAULT_RELAY_PROVIDER_DEFAULTS);
+			assert.deepEqual(snap.manifest.slots.tts_cloud, DEFAULT_RELAY_TTS_CLOUD_SLOT);
+			assert.deepEqual(
+				snap.manifest.slots.stt_live_translate,
+				DEFAULT_RELAY_STT_LIVE_TRANSLATE_SLOT,
+			);
+			assert.equal(validateRelayManifestPayload(snap.manifest).success, true);
+			assert.equal(verifySignedManifestPayload(snap.manifest, manifestKeys.publicKeyPem), true);
+			assert.equal(signer.getAllowedModelIds().has("gemini-3.8-flash-tts"), true);
+			assert.equal(signer.getAllowedModelIds().has("gemini-3.5-live-translate-preview"), true);
+
+			// Cross-app round-trip into apps/api applyModelManifestV2
+			const applied = applyModelManifestV2(snap.manifest, {
+				publicKeyPem: manifestKeys.publicKeyPem,
+				requireSignature: true,
+			});
+			assert.equal(applied.slots.tts_cloud?.models[0], "gemini-3.8-flash-tts");
+			assert.equal(
+				applied.slots.stt_live_translate?.models[0],
+				"gemini-3.5-live-translate-preview",
+			);
+			assert.equal(applied.thirdPartyStt?.cloudflare_whisper, "@cf/openai/whisper");
+			assert.equal(applied.providerDefaults?.anthropic, "claude-5.6-sonnet");
+
+			// Tampering ANY of the 4 Wave2B fields MUST break Ed25519 verification and applyModelManifestV2
+			const tamperedVariants: RelayModelManifestV2[] = [
+				{
+					...snap.manifest,
+					thirdPartyStt: {
+						...snap.manifest.thirdPartyStt,
+						cloudflare_whisper: "@cf/evil/whisper",
+					},
+				},
+				{
+					...snap.manifest,
+					providerDefaults: {
+						...snap.manifest.providerDefaults,
+						anthropic: "evil-claude-model",
+					},
+				},
+				{
+					...snap.manifest,
+					slots: {
+						...snap.manifest.slots,
+						tts_cloud: {
+							provider: "gemini",
+							models: ["evil-tts-model"],
+							maxOutputTokens: 4096,
+						},
+					},
+				},
+				{
+					...snap.manifest,
+					slots: {
+						...snap.manifest.slots,
+						stt_live_translate: {
+							provider: "gemini",
+							models: ["evil-translate-model"],
+							maxOutputTokens: 2048,
+						},
+					},
+				},
+			];
+			for (const tampered of tamperedVariants) {
+				assert.equal(
+					verifySignedManifestPayload(tampered, manifestKeys.publicKeyPem),
+					false,
+				);
+				assert.throws(
+					() =>
+						applyModelManifestV2(tampered, {
+							publicKeyPem: manifestKeys.publicKeyPem,
+							requireSignature: true,
+						}),
+					/MANIFEST_SIGNATURE_INVALID/,
+				);
+			}
+
+			// .strict() on incoming updateCatalog mutations rejects unknown keys
+			const callUpdateRaw = (payload: Record<string, unknown>): void => {
+				Reflect.apply(signer.updateCatalog, signer, [payload]);
+			};
+			assert.throws(() => {
+				callUpdateRaw({ unknownField: true });
+			});
+			assert.throws(() => {
+				callUpdateRaw({ thirdPartyStt: { groq_whisper: "ok", rogue: "bad" } });
+			});
+			assert.throws(() => {
+				callUpdateRaw({ providerDefaults: { openai: "gpt-6.2-sol", rogue: "bad" } });
+			});
+			assert.throws(() => {
+				callUpdateRaw({ ttsCloudSlot: { models: ["m1"], provider: "gemini", rogue: 1 } });
+			});
+			assert.throws(() => {
+				callUpdateRaw({
+					sttLiveTranslateSlot: { models: ["m1"], provider: "gemini", rogue: 1 },
+				});
+			});
+
+			// Valid hot-reload catalog update bumps seq and exposes new allowed models
+			const nextSeq = signer.updateCatalog({
+				thirdPartyStt: { cloudflare_whisper: "@cf/openai/whisper-v11" },
+				providerDefaults: { anthropic: "claude-9-sonnet" },
+				ttsCloudSlot: { models: ["gemini-9-flash-tts"], provider: "gemini", maxOutputTokens: 4096 },
+				sttLiveTranslateSlot: {
+					models: ["gemini-9-live-translate"],
+					provider: "gemini",
+					maxOutputTokens: 2048,
+				},
+			});
+			assert.equal(nextSeq, 11);
+			const updatedSnap = signer.getSignedManifestSnapshot();
+			assert.equal(verifySignedManifestPayload(updatedSnap.manifest, manifestKeys.publicKeyPem), true);
+			assert.equal(updatedSnap.manifest.thirdPartyStt?.cloudflare_whisper, "@cf/openai/whisper-v11");
+			assert.equal(updatedSnap.manifest.providerDefaults?.anthropic, "claude-9-sonnet");
+			assert.equal(signer.getAllowedModelIds().has("gemini-9-flash-tts"), true);
+			assert.equal(signer.getAllowedModelIds().has("gemini-9-live-translate"), true);
+
+			// Backward compatibility: legacy manifest omitting all 4 optional fields stays valid
+			const legacySigner = new ManifestSignerService({
+				privateKeyPem: manifestKeys.privateKeyPem,
+				publicKeyPem: manifestKeys.publicKeyPem,
+				initialManifestSeq: 12,
+				thirdPartyStt: null,
+				providerDefaults: null,
+				ttsCloudSlot: null,
+				sttLiveTranslateSlot: null,
+			});
+			const legacySnap = legacySigner.getSignedManifestSnapshot();
+			assert.equal("thirdPartyStt" in legacySnap.manifest, false);
+			assert.equal("providerDefaults" in legacySnap.manifest, false);
+			assert.equal("tts_cloud" in legacySnap.manifest.slots, false);
+			assert.equal("stt_live_translate" in legacySnap.manifest.slots, false);
+			assert.equal(validateRelayManifestPayload(legacySnap.manifest).success, true);
+			assert.equal(
+				verifySignedManifestPayload(legacySnap.manifest, manifestKeys.publicKeyPem),
+				true,
+			);
+			const appliedLegacy = applyModelManifestV2(legacySnap.manifest, {
+				publicKeyPem: manifestKeys.publicKeyPem,
+				requireSignature: true,
+			});
+			assert.equal(appliedLegacy.manifestSeq, 12);
+		} finally {
+			resetModelManifestV2Cache();
 		}
 	});
 });

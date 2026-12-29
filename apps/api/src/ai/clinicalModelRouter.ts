@@ -6,13 +6,6 @@
 
 import {
 	type AgentRouterChatMessage,
-	DEFAULT_ANTHROPIC_MODEL,
-	DEFAULT_DEEPSEEK_MODEL,
-	DEFAULT_GIGACHAT_MODEL,
-	DEFAULT_GROQ_MODEL,
-	DEFAULT_OLLAMA_MODEL,
-	DEFAULT_OPENAI_MODEL,
-	DEFAULT_YANDEX_MODEL,
 } from "./router/routerTypes.js";
 import {
 	isCloptimaModel,
@@ -43,6 +36,7 @@ import {
 	type ModelManifestV2,
 	resolveDefaultRfModelFromManifest,
 	resolveModelProviderFromManifest,
+	SEED_MODEL_MANIFEST_V2,
 } from "./modelManifestV2.js";
 import {
 	isDirectProviderFallbackAllowed,
@@ -172,7 +166,9 @@ function resolveCascadeModel(
 	const fallback =
 		cascade[cascade.length - 1] ||
 		resolvePreferredManifestModel(["chairside_fast"], "groq", { manifest }) ||
-		DEFAULT_GROQ_MODEL;
+		resolveActivePreferredModelForProvider("groq", { manifest }) ||
+		SEED_MODEL_MANIFEST_V2.providerDefaults?.groq ||
+		"";
 	const resolved = inferProviderForCascadeModel(fallback, slotProvider, manifest);
 	return {
 		model: fallback,
@@ -316,43 +312,53 @@ export function routeClinicalTask(params: ClinicalRoutingParams): ClinicalRoutin
 			effectiveModel =
 				byokModel ||
 				resolveActivePreferredModelForProvider("anthropic", { manifest: activeManifest }) ||
-				DEFAULT_ANTHROPIC_MODEL;
+				SEED_MODEL_MANIFEST_V2.providerDefaults?.anthropic ||
+				"";
 		} else if (provider === "openai") {
 			effectiveModel =
 				byokModel ||
 				resolveActivePreferredModelForProvider("openai", { manifest: activeManifest }) ||
-				DEFAULT_OPENAI_MODEL;
+				SEED_MODEL_MANIFEST_V2.providerDefaults?.openai ||
+				"";
 			effectiveBaseUrl = byokBaseUrl || "https://api.openai.com/v1";
 		} else if (provider === "groq") {
 			effectiveModel =
 				byokModel ||
 				resolveActivePreferredModelForProvider("groq", { manifest: activeManifest }) ||
-				DEFAULT_GROQ_MODEL;
+				SEED_MODEL_MANIFEST_V2.providerDefaults?.groq ||
+				"";
 			effectiveBaseUrl = byokBaseUrl || "https://api.groq.com/openai/v1";
 		} else if (provider === "deepseek") {
 			effectiveModel =
 				byokModel ||
 				resolveActivePreferredModelForProvider("deepseek", { manifest: activeManifest }) ||
-				DEFAULT_DEEPSEEK_MODEL;
+				SEED_MODEL_MANIFEST_V2.providerDefaults?.deepseek ||
+				"";
 			effectiveBaseUrl = byokBaseUrl || "https://api.deepseek.com/v1";
 		} else if (provider === "yandex" || provider === "yandexgpt") {
 			effectiveModel =
 				byokModel ||
 				resolveDefaultRfModelFromManifest("yandexgpt", activeManifest) ||
-				DEFAULT_YANDEX_MODEL;
+				resolveActivePreferredModelForProvider("yandexgpt", { manifest: activeManifest }) ||
+				SEED_MODEL_MANIFEST_V2.providerDefaults?.yandexgpt ||
+				"";
 			effectiveBaseUrl = byokBaseUrl || "https://llm.api.cloud.yandex.net/foundationModels/v1";
 		} else if (provider === "gigachat") {
 			effectiveModel =
 				byokModel ||
 				resolveDefaultRfModelFromManifest("gigachat", activeManifest) ||
-				DEFAULT_GIGACHAT_MODEL;
+				resolveActivePreferredModelForProvider("gigachat", { manifest: activeManifest }) ||
+				SEED_MODEL_MANIFEST_V2.providerDefaults?.gigachat ||
+				"";
 			effectiveBaseUrl = byokBaseUrl || "https://gigachat.devices.sberbank.ru/api/v1";
 		} else if (provider === "ollama" || provider === "local_ollama") {
 			effectiveModel =
 				byokModel ||
 				process.env.LOCAL_LLM_MODEL?.trim() ||
 				resolveDefaultRfModelFromManifest("ollama", activeManifest) ||
-				DEFAULT_OLLAMA_MODEL;
+				resolveActivePreferredModelForProvider("ollama", { manifest: activeManifest }) ||
+				SEED_MODEL_MANIFEST_V2.providerDefaults?.ollama ||
+				"";
 			effectiveBaseUrl =
 				byokBaseUrl || process.env.LOCAL_LLM_BASE_URL?.trim() || "http://127.0.0.1:11434/v1";
 		} else if (provider === "gemini") {
@@ -401,14 +407,20 @@ export function routeClinicalTask(params: ClinicalRoutingParams): ClinicalRoutin
 			(rfProvider === "ollama" || rfProvider === "local_ollama"
 				? process.env.LOCAL_LLM_MODEL?.trim() ||
 					resolveDefaultRfModelFromManifest("ollama", activeManifest) ||
-					DEFAULT_OLLAMA_MODEL
+					resolveActivePreferredModelForProvider("ollama", { manifest: activeManifest }) ||
+					SEED_MODEL_MANIFEST_V2.providerDefaults?.ollama ||
+					""
 				: rfProvider === "gigachat"
 					? process.env.GIGACHAT_MODEL?.trim() ||
 						resolveDefaultRfModelFromManifest("gigachat", activeManifest) ||
-						DEFAULT_GIGACHAT_MODEL
+						resolveActivePreferredModelForProvider("gigachat", { manifest: activeManifest }) ||
+						SEED_MODEL_MANIFEST_V2.providerDefaults?.gigachat ||
+						""
 					: process.env.YANDEX_GPT_MODEL?.trim() ||
 						resolveDefaultRfModelFromManifest("yandexgpt", activeManifest) ||
-						DEFAULT_YANDEX_MODEL);
+						resolveActivePreferredModelForProvider("yandexgpt", { manifest: activeManifest }) ||
+						SEED_MODEL_MANIFEST_V2.providerDefaults?.yandexgpt ||
+						"");
 		const isLocalRf = rfProvider === "ollama" || rfProvider === "local_ollama";
 		const directRfAllowed = isDirectProviderFallbackAllowed() || Boolean(byokRfProvider);
 		const rfBaseUrl =

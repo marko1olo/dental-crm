@@ -11,17 +11,8 @@ import {
 	type GeminiHealthCheckResult,
 	type PreFlightSkipCode,
 	AGENTROUTER_DEFAULT_MAX_TOKENS,
-	DEFAULT_ANTHROPIC_MODEL,
 	DEFAULT_CLINICAL_TEMPERATURE,
-	DEFAULT_DEEPSEEK_MODEL,
 	DEFAULT_GEMINI_BASE_URL,
-	DEFAULT_GEMINI_MODEL,
-	DEFAULT_GIGACHAT_MODEL,
-	DEFAULT_GROQ_MODEL,
-	DEFAULT_OLLAMA_MODEL,
-	DEFAULT_OPENAI_MODEL,
-	DEFAULT_OPENROUTER_MODEL,
-	DEFAULT_YANDEX_MODEL,
 	GEMMA4_MAX_INPUT_TOKENS,
 	GEMMA4_MIN_HEADROOM,
 	GEMMA4_TPM_CAP,
@@ -46,6 +37,7 @@ import {
 	getActiveModelManifestV2,
 	resolveDefaultRfModelFromManifest,
 	resolveModelProviderFromManifest,
+	SEED_MODEL_MANIFEST_V2,
 	type ModelManifestV2,
 } from "../modelManifestV2.js";
 import { resolveActivePreferredModelForProvider } from "./manifestCascadeHelper.js";
@@ -148,7 +140,7 @@ export function getGeminiApiKeyCandidates(explicitKey?: string | null): string[]
 
 /**
  * Resolves the default thinking Gemini model dynamically from the active server ModelManifestV2.
- * Falls back to `DEFAULT_GEMINI_MODEL` only when the manifest contains no active thinking Gemini entry.
+ * Falls back to `providerDefaults.gemini` from the active/seed manifest when no slot contains an active thinking Gemini entry.
  */
 export function resolveDefaultGeminiModel(
 	manifest: ModelManifestV2 = getActiveModelManifestV2(),
@@ -164,7 +156,11 @@ export function resolveDefaultGeminiModel(
 		const found = slot.models.find((m) => !deprecated.has(m) && isGeminiThinkingModel(m));
 		if (found) return found;
 	}
-	return DEFAULT_GEMINI_MODEL;
+	return (
+		resolveActivePreferredModelForProvider("gemini", { manifest }) ||
+		SEED_MODEL_MANIFEST_V2.providerDefaults?.gemini ||
+		""
+	);
 }
 
 /**
@@ -559,7 +555,9 @@ export async function validateUniversalApiKeyLive(
 		const model =
 			targetModel ||
 			resolveDefaultRfModelFromManifest("yandexgpt") ||
-			DEFAULT_YANDEX_MODEL;
+			resolveActivePreferredModelForProvider("yandexgpt") ||
+			SEED_MODEL_MANIFEST_V2.providerDefaults?.yandexgpt ||
+			"";
 		const folderId = process.env.YANDEX_FOLDER_ID?.trim() || null;
 		const modelUri = resolveYandexModelUri(model, folderId);
 		const isBearer = effectiveKey.startsWith("t1.") || effectiveKey.startsWith("y0_");
@@ -598,7 +596,9 @@ export async function validateUniversalApiKeyLive(
 		const model =
 			targetModel ||
 			resolveDefaultRfModelFromManifest("gigachat") ||
-			DEFAULT_GIGACHAT_MODEL;
+			resolveActivePreferredModelForProvider("gigachat") ||
+			SEED_MODEL_MANIFEST_V2.providerDefaults?.gigachat ||
+			"";
 		try {
 			const token = await resolveGigaChatAccessToken(
 				effectiveKey,
@@ -631,7 +631,9 @@ export async function validateUniversalApiKeyLive(
 			targetModel ||
 			process.env.LOCAL_LLM_MODEL?.trim() ||
 			resolveDefaultRfModelFromManifest("ollama") ||
-			DEFAULT_OLLAMA_MODEL;
+			resolveActivePreferredModelForProvider("ollama") ||
+			SEED_MODEL_MANIFEST_V2.providerDefaults?.ollama ||
+			"";
 		try {
 			const response = await fetchFn(url, {
 				method: "POST",
@@ -676,7 +678,8 @@ export async function validateUniversalApiKeyLive(
 		const model =
 			targetModel ||
 			resolveActivePreferredModelForProvider("anthropic") ||
-			DEFAULT_ANTHROPIC_MODEL;
+			SEED_MODEL_MANIFEST_V2.providerDefaults?.anthropic ||
+			"";
 		try {
 			const controller = new AbortController();
 			const timeout = setTimeout(() => controller.abort(), 8000);
@@ -752,12 +755,20 @@ export async function validateUniversalApiKeyLive(
 	const model =
 		targetModel ||
 		(prov === "deepseek"
-			? resolveActivePreferredModelForProvider("deepseek") || DEFAULT_DEEPSEEK_MODEL
+			? resolveActivePreferredModelForProvider("deepseek") ||
+				SEED_MODEL_MANIFEST_V2.providerDefaults?.deepseek ||
+				""
 			: prov === "openrouter"
-				? resolveActivePreferredModelForProvider("openrouter") || DEFAULT_OPENROUTER_MODEL
+				? resolveActivePreferredModelForProvider("openrouter") ||
+					SEED_MODEL_MANIFEST_V2.providerDefaults?.openrouter ||
+					""
 				: prov === "groq"
-					? resolveActivePreferredModelForProvider("groq") || DEFAULT_GROQ_MODEL
-					: resolveActivePreferredModelForProvider("openai") || DEFAULT_OPENAI_MODEL);
+					? resolveActivePreferredModelForProvider("groq") ||
+						SEED_MODEL_MANIFEST_V2.providerDefaults?.groq ||
+						""
+					: resolveActivePreferredModelForProvider("openai") ||
+						SEED_MODEL_MANIFEST_V2.providerDefaults?.openai ||
+						"");
 
 	try {
 		const controller = new AbortController();

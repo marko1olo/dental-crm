@@ -4,7 +4,11 @@ import { EventEmitter } from "node:events";
 import { afterEach, beforeEach, describe, it } from "node:test";
 import type { ClientOptions } from "ws";
 import { AiPrivacyBlockedError } from "../ai/privacy/index.js";
-import { resetModelManifestV2Cache } from "../ai/modelManifestV2.js";
+import {
+	applyModelManifestV2,
+	resetModelManifestV2Cache,
+	SEED_MODEL_MANIFEST_V2,
+} from "../ai/modelManifestV2.js";
 import { transcribeWithGroqWhisper } from "../services/speech/groqWhisperProvider.js";
 import { transcribeWithProvider } from "./gateway/transcriptionEngine.js";
 import { transcribeGeminiBatch } from "./geminiBatchTranscribe.js";
@@ -79,6 +83,7 @@ const ENV_KEYS = [
 	"OPENAI_API_KEY",
 	"OPENAI_API_KEYS",
 	"DENTAL_SPEECH_KEY_HEALTH_FILE",
+	"CLOUDFLARE_WHISPER_MODEL",
 ] as const;
 
 describe("08R Batch 4: Speech Sealed VPS Gateway Routing", () => {
@@ -446,6 +451,60 @@ describe("08R Batch 4: Speech Sealed VPS Gateway Routing", () => {
 		assert.throws(
 			() => resolveSpeechPolishBaseUrl({ provider: "openai", privacyMode: "disabled" }),
 			(err: unknown) => err instanceof AiPrivacyBlockedError && err.code === "AI_PRIVACY_DISABLED",
+		);
+	});
+
+	it("resolves cloudflare_whisper model dynamically from active ModelManifestV2 without hardcoded fallback literal", () => {
+		const seedEndpoint = resolveSpeechAudioTranscriptionsEndpoint({
+			provider: "cloudflare_whisper",
+			isByok: true,
+			cloudflareAccountId: "acct-42",
+		});
+		assert.equal(
+			seedEndpoint.url,
+			"https://api.cloudflare.com/client/v4/accounts/acct-42/ai/run/@cf/openai/whisper",
+		);
+
+		applyModelManifestV2({
+			...SEED_MODEL_MANIFEST_V2,
+			manifestSeq: 305,
+			thirdPartyStt: {
+				...SEED_MODEL_MANIFEST_V2.thirdPartyStt,
+				cloudflare_whisper: "@cf/openai/whisper-v11-live",
+			},
+		});
+		const hotEndpoint = resolveSpeechAudioTranscriptionsEndpoint({
+			provider: "cloudflare_whisper",
+			isByok: true,
+			cloudflareAccountId: "acct-42",
+		});
+		assert.equal(
+			hotEndpoint.url,
+			"https://api.cloudflare.com/client/v4/accounts/acct-42/ai/run/@cf/openai/whisper-v11-live",
+		);
+
+		// Whitespace-only cloudflareModel must fall back to active manifest model instead of empty path
+		const wsEndpoint = resolveSpeechAudioTranscriptionsEndpoint({
+			provider: "cloudflare_whisper",
+			isByok: true,
+			cloudflareAccountId: "acct-42",
+			cloudflareModel: "   ",
+		});
+		assert.equal(
+			wsEndpoint.url,
+			"https://api.cloudflare.com/client/v4/accounts/acct-42/ai/run/@cf/openai/whisper-v11-live",
+		);
+
+		// Explicit cloudflareModel overrides active manifest
+		const explicitEndpoint = resolveSpeechAudioTranscriptionsEndpoint({
+			provider: "cloudflare_whisper",
+			isByok: true,
+			cloudflareAccountId: "acct-42",
+			cloudflareModel: "@cf/openai/whisper-explicit",
+		});
+		assert.equal(
+			explicitEndpoint.url,
+			"https://api.cloudflare.com/client/v4/accounts/acct-42/ai/run/@cf/openai/whisper-explicit",
 		);
 	});
 });

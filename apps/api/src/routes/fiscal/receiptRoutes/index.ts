@@ -51,29 +51,25 @@ const fiscalAuthOptions = {
 
 const fiscalMutationSchema = {
 	description:
-		"Fiscal mutation endpoint with mandatory Idempotency-Key and organizationId isolation",
+		"Fiscal mutation endpoint with mandatory Idempotency-Key and verified organizationId isolation",
 	headers: {
 		type: "object",
 		required: ["idempotency-key"],
 		properties: {
 			"idempotency-key": { type: "string" },
 			"x-idempotency-key": { type: "string" },
-			organizationid: { type: "string" },
-			"x-organization-id": { type: "string" },
 		},
 	},
 } as const;
 
 const fiscalTelemetrySchema = {
 	description:
-		"Fiscal telemetry and query endpoint with organizationId isolation",
+		"Fiscal telemetry and query endpoint with verified organizationId isolation",
 	headers: {
 		type: "object",
 		properties: {
 			"idempotency-key": { type: "string" },
 			"x-idempotency-key": { type: "string" },
-			organizationid: { type: "string" },
-			"x-organization-id": { type: "string" },
 		},
 	},
 } as const;
