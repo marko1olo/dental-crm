@@ -160,6 +160,7 @@ export const ORDER_804N_CODE_CATEGORY_PREFIX_RULES: readonly Order804nCodeCatego
 		{ prefix: "A16.07.049", category: "orthopedics" },
 		{ prefix: "A16.07.053", category: "orthopedics" },
 		// Oral surgery & implantology
+		{ prefix: "A15.07.004", category: "surgery" },
 		{ prefix: "A16.07.001", category: "surgery" },
 		{ prefix: "A16.07.007", category: "surgery" },
 		{ prefix: "A16.07.011", category: "surgery" },
@@ -172,6 +173,7 @@ export const ORDER_804N_CODE_CATEGORY_PREFIX_RULES: readonly Order804nCodeCatego
 		{ prefix: "A16.07.054", category: "surgery" },
 		{ prefix: "A16.07.055", category: "surgery" },
 		{ prefix: "A16.07.058", category: "surgery" },
+		{ prefix: "A16.07.059", category: "surgery" },
 		{ prefix: "A16.07.097", category: "surgery" },
 		{ prefix: "A16.30.069", category: "surgery" },
 		// Conservative therapy & endodontics

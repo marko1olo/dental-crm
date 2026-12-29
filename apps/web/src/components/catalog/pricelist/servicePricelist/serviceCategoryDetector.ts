@@ -66,6 +66,7 @@ export function detectCategoryFromServiceCode(
 		return "orthopedics";
 	}
 	if (
+		trimmed.startsWith("A15.07.004") ||
 		trimmed.startsWith("A16.07.001") ||
 		trimmed.startsWith("A16.07.024") ||
 		trimmed.startsWith("A16.07.054") ||
@@ -75,7 +76,8 @@ export function detectCategoryFromServiceCode(
 		trimmed.startsWith("A16.07.017") ||
 		trimmed.startsWith("A16.07.016") ||
 		trimmed.startsWith("A16.07.011") ||
-		trimmed.startsWith("A16.07.012")
+		trimmed.startsWith("A16.07.012") ||
+		trimmed.startsWith("A16.07.059")
 	) {
 		return "surgery";
 	}

@@ -7,7 +7,9 @@ import {
 	executeChairsideTransferToDiary,
 	getChairsideDefaultCanals,
 } from "../ChairsideEndoQuickBar";
-import { onClinicEvent } from "../../../lib/clinicEventBus";
+import { onAnyClinicEvent, onClinicEvent } from "../../../lib/clinicEventBus";
+import { denteQueryClient } from "../../../lib/queryClient";
+import { dispatchEndoMaterialsDeductionInBackground } from "../studioModules";
 
 describe("ChairsideEndoQuickBar — First Principles Chairside Protocol (6G Live SUT)", () => {
 	it("1. Upper molar (16) has anatomical canals MB1, MB2, DB, P", () => {
@@ -74,11 +76,21 @@ describe("ChairsideEndoQuickBar — First Principles Chairside Protocol (6G Live
 		assert.ok(fallbackCanals.length >= 1);
 	});
 
-	it("9. Background inventory write-off failure emits plain Russian toast without Soft Overdraft jargon", async () => {
+	it("9. Background inventory write-off failure emits plain Russian toast without Soft Overdraft jargon and skips inventory reload", async () => {
 		const toasts: Array<{ text: string; type: string }> = [];
-		const unsub = onClinicEvent("toast:show", (detail) => {
+		const reloaded: unknown[] = [];
+		const invalidatedKeys: unknown[] = [];
+		let capturedReason = "";
+		const unsubToast = onClinicEvent("toast:show", (detail) => {
 			toasts.push({ text: String(detail.text), type: String(detail.type) });
 		});
+		const unsubReload = onClinicEvent("inventory:reload", (detail) => {
+			reloaded.push(detail);
+		});
+		const origInvalidate = denteQueryClient.invalidateQueries.bind(denteQueryClient);
+		denteQueryClient.invalidateQueries = (async (filters) => {
+			invalidatedKeys.push(filters?.queryKey);
+		}) as typeof denteQueryClient.invalidateQueries;
 		const origWindow = globalThis.window;
 		const origFetch = globalThis.fetch;
 		Object.defineProperty(globalThis, "window", {
@@ -91,8 +103,15 @@ describe("ChairsideEndoQuickBar — First Principles Chairside Protocol (6G Live
 			configurable: true,
 			writable: true,
 		});
-		globalThis.fetch = (async () =>
-			new Response(JSON.stringify({ error: "inventory offline" }), { status: 500 })) as typeof fetch;
+		globalThis.fetch = (async (_input, init) => {
+			if (typeof init?.body === "string") {
+				const parsed: unknown = JSON.parse(init.body);
+				if (typeof parsed === "object" && parsed !== null && "reason" in parsed && typeof parsed.reason === "string") {
+					capturedReason = parsed.reason;
+				}
+			}
+			return new Response(JSON.stringify({ error: "inventory offline" }), { status: 500 });
+		}) as typeof fetch;
 		try {
 			executeChairsideTransferToDiary({
 				activeTooth: 16,
@@ -107,15 +126,199 @@ describe("ChairsideEndoQuickBar — First Principles Chairside Protocol (6G Live
 				warehouseToast.text,
 				"Склад: не удалось списать материалы в фоне — приём можно продолжать, проверьте остатки позже",
 			);
-			assert.equal(/soft overdraft|овердрафт/i.test(warehouseToast.text), false);
+			assert.equal(/soft\s*(?:negative\s*stock|overdraft)|овердрафт/i.test(warehouseToast.text), false);
+			assert.equal(/soft\s*(?:negative\s*stock|overdraft)|овердрафт/i.test(capturedReason), false);
+			assert.equal(capturedReason.includes("списание в минус"), true);
+			assert.equal(reloaded.length, 0, "Must NOT emit inventory:reload when deduction fails");
+			assert.equal(invalidatedKeys.length, 0, "Must NOT invalidate inventory queries when deduction fails");
 		} finally {
-			unsub();
+			unsubToast();
+			unsubReload();
+			denteQueryClient.invalidateQueries = origInvalidate;
 			globalThis.fetch = origFetch;
 			Object.defineProperty(globalThis, "window", {
 				value: origWindow,
 				configurable: true,
 				writable: true,
 			});
+		}
+	});
+
+	it("10. Background deduction emits live inventory:reload only after server commit, invalidates queries, and emits zero dead events", async () => {
+		const emittedNames: string[] = [];
+		const reloadPayloads: unknown[] = [];
+		const invalidatedKeys: unknown[] = [];
+		let capturedIdemKey = "";
+		let capturedReason = "";
+		let resolveFetch: ((res: Response) => void) | null = null;
+
+		const unsubAny = onAnyClinicEvent((name) => {
+			emittedNames.push(String(name));
+		});
+		const unsubReload = onClinicEvent("inventory:reload", (detail) => {
+			reloadPayloads.push(detail);
+		});
+		const origInvalidate = denteQueryClient.invalidateQueries.bind(denteQueryClient);
+		denteQueryClient.invalidateQueries = (async (filters) => {
+			invalidatedKeys.push(filters?.queryKey);
+		}) as typeof denteQueryClient.invalidateQueries;
+		const origWindow = globalThis.window;
+		const origFetch = globalThis.fetch;
+		Object.defineProperty(globalThis, "window", {
+			value: {
+				location: { origin: "http://127.0.0.1:4100" },
+				dispatchEvent: () => true,
+				addEventListener: () => {},
+				removeEventListener: () => {},
+			},
+			configurable: true,
+			writable: true,
+		});
+		globalThis.fetch = ((_input, init) => {
+			capturedIdemKey = new Headers(init?.headers).get("idempotency-key") ?? "";
+			if (typeof init?.body === "string") {
+				const parsed: unknown = JSON.parse(init.body);
+				if (typeof parsed === "object" && parsed !== null && "reason" in parsed && typeof parsed.reason === "string") {
+					capturedReason = parsed.reason;
+				}
+			}
+			return new Promise<Response>((resolve) => {
+				resolveFetch = resolve;
+			});
+		}) as typeof fetch;
+
+		try {
+			executeChairsideTransferToDiary({
+				activeTooth: 16,
+				toothAnatomicalName: "Первый моляр верхней челюсти",
+				canals: getChairsideDefaultCanals(16),
+			});
+			await new Promise((resolve) => setTimeout(resolve, 20));
+			assert.equal(reloadPayloads.length, 0, "Must NOT emit inventory:reload before server POST resolves");
+			assert.equal(invalidatedKeys.length, 0, "Must NOT invalidate React Query before server POST resolves");
+			assert.equal(emittedNames.includes("inventory:writeoff-batch"), false);
+			assert.equal(emittedNames.includes("warehouse:material-deducted"), false);
+			assert.match(
+				capturedIdemKey,
+				/^[0-9a-f]{8}-[0-9a-f]{4}-7[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i,
+			);
+			assert.equal(capturedReason.includes("списание в минус"), true);
+			assert.equal(/soft\s*(?:negative\s*stock|overdraft)|овердрафт/i.test(capturedReason), false);
+
+			assert.ok(resolveFetch, "Expected fetch to be initiated");
+			resolveFetch(new Response(JSON.stringify({ success: true }), { status: 200 }));
+			await new Promise((resolve) => setTimeout(resolve, 40));
+
+			assert.equal(reloadPayloads.length, 1);
+			assert.deepEqual(reloadPayloads[0], {
+				source: "endo-materials-deduct",
+				toothNumber: 16,
+				stageStamp: "COMPLETED",
+			});
+			assert.deepEqual(invalidatedKeys, [["inventory"], ["warehouse"]]);
+			assert.equal(emittedNames.includes("inventory:writeoff-batch"), false);
+			assert.equal(emittedNames.includes("warehouse:material-deducted"), false);
+		} finally {
+			unsubAny();
+			unsubReload();
+			denteQueryClient.invalidateQueries = origInvalidate;
+			globalThis.fetch = origFetch;
+			Object.defineProperty(globalThis, "window", {
+				value: origWindow,
+				configurable: true,
+				writable: true,
+			});
+		}
+	});
+
+	it("11. dispatchEndoMaterialsDeductionInBackground skips network and reload when materials are empty or origin is null", () => {
+		let fetchCalls = 0;
+		const origFetch = globalThis.fetch;
+		globalThis.fetch = (async () => {
+			fetchCalls += 1;
+			return new Response("{}", { status: 200 });
+		}) as typeof fetch;
+		try {
+			const emptyResult = dispatchEndoMaterialsDeductionInBackground({
+				activeTooth: 16,
+				stageStamp: "COMPLETED",
+				materials: [],
+				moduleName: "EndodonticStudioModal",
+				baseUrl: "http://127.0.0.1:4100",
+			});
+			const nullOriginResult = dispatchEndoMaterialsDeductionInBackground({
+				activeTooth: 16,
+				stageStamp: "COMPLETED",
+				materials: [
+					{
+						itemId: "mat-1",
+						itemName: "Гуттаперчевые штифты",
+						category: "gutta_percha",
+						unit: "шт",
+						quantity: 2,
+						costPriceKopecks: 5000n,
+						costPriceRub: 50,
+					},
+				],
+				moduleName: "EndodonticStudioModal",
+				baseUrl: "null",
+			});
+			assert.equal(emptyResult, null);
+			assert.equal(nullOriginResult, null);
+			assert.equal(fetchCalls, 0);
+		} finally {
+			globalThis.fetch = origFetch;
+		}
+	});
+
+	it("12. EndodonticStudioModal dispatch path handles 500 error cleanly without emitting reload or crashing", async () => {
+		const toasts: Array<{ text: string; type: string }> = [];
+		const reloaded: unknown[] = [];
+		const invalidatedKeys: unknown[] = [];
+		const unsubToast = onClinicEvent("toast:show", (detail) => {
+			toasts.push({ text: String(detail.text), type: String(detail.type) });
+		});
+		const unsubReload = onClinicEvent("inventory:reload", (detail) => {
+			reloaded.push(detail);
+		});
+		const origInvalidate = denteQueryClient.invalidateQueries.bind(denteQueryClient);
+		denteQueryClient.invalidateQueries = (async (filters) => {
+			invalidatedKeys.push(filters?.queryKey);
+		}) as typeof denteQueryClient.invalidateQueries;
+		const origFetch = globalThis.fetch;
+		globalThis.fetch = (async () =>
+			new Response(JSON.stringify({ message: "warehouse unavailable" }), { status: 500 })) as typeof fetch;
+		try {
+			await dispatchEndoMaterialsDeductionInBackground({
+				activeTooth: 36,
+				stageStamp: "TEMP_CAOH2",
+				materials: [
+					{
+						itemId: "mat-caoh2",
+						itemName: "Гидроксид кальция",
+						category: "calcium",
+						unit: "шт",
+						quantity: 1,
+						costPriceKopecks: 12000n,
+						costPriceRub: 120,
+					},
+				],
+				moduleName: "EndodonticStudioModal",
+				baseUrl: "http://127.0.0.1:4100",
+			});
+			assert.equal(reloaded.length, 0);
+			assert.equal(invalidatedKeys.length, 0);
+			assert.equal(toasts.length, 1);
+			assert.equal(toasts[0]?.type, "warning");
+			assert.equal(
+				toasts[0]?.text,
+				"Склад: не удалось списать материалы в фоне — приём можно продолжать, проверьте остатки позже",
+			);
+		} finally {
+			unsubToast();
+			unsubReload();
+			denteQueryClient.invalidateQueries = origInvalidate;
+			globalThis.fetch = origFetch;
 		}
 	});
 });

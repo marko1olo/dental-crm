@@ -8,15 +8,16 @@
 
 import React, { useState, useEffect, useMemo, useCallback } from "react";
 import { ChevronDown, ExternalLink, Plus, SlidersHorizontal, Check } from "lucide-react";
-import { ALL_FDI_TEETH, generateUuidV7, isValidFdiToothNumber, kopecksToRubles, rublesToKopecks, type EndoCanalData } from "@dental/shared";
+import { ALL_FDI_TEETH, generateUuidV7, isValidFdiToothNumber, rublesToKopecks, type EndoCanalData } from "@dental/shared";
 import { getToothAnatomicalNameRu } from "../../lib/clinicalProtocols";
 import { showToast } from "../GlobalToast";
 import { useVisitStore } from "../../store/visitStore";
-import { deductEndoInventoryMaterialsApi, saveToothEndoProtocolApi } from "../../services/endoApi";
+import { saveToothEndoProtocolApi } from "../../services/endoApi";
 import { clientLogger } from "../../services/logging/clientLogger";
 import { calculateEndoBillingAndMaterialsEstimate, getChairsideDefaultCanals, getAnatomicalWorkingLength, type EndoStageStamp, type QuickCanalState } from "./endodonticsCatalogData";
 import { generateSoapEndoProtocol } from "./chairsideEndoSoapBuilder";
 import { ChairsideCanalRow } from "./ChairsideCanalRow";
+import { dispatchEndoMaterialsDeductionInBackground } from "./studioModules";
 import { emitClinicEvent } from "../../lib/clinicEventBus";
 import { DenteButton } from "../ui/DenteButton";
 import { DenteSelect } from "../ui/DenteSelect";
@@ -122,26 +123,12 @@ export function executeChairsideTransferToDiary({
 					})),
 				});
 
-			if (billing.materials.length > 0) {
-				emitClinicEvent("inventory:writeoff-batch", { toothNumber: activeTooth, stageStamp, materials: billing.materials, allowSoftOverdraft: true, reason: `Эндодонтический протокол #${activeTooth} (${stageStamp === "COMPLETED" ? "постоянная обтурация" : "временная паста"})` });
-
-				const baseUrl = typeof window !== "undefined" && window.location?.origin && window.location.origin !== "null" ? window.location.origin : "";
-				if (baseUrl) {
-					const idempotencyKey = generateUuidV7();
-					void deductEndoInventoryMaterialsApi(
-						{
-							materials: billing.materials.map((m) => ({ inventoryItemId: m.itemId, id: m.itemId, itemId: m.itemId, name: m.itemName, itemName: m.itemName, quantity: m.quantity, unitCostRub: m.costPriceKopecks ? kopecksToRubles(m.costPriceKopecks) : 0 })),
-							allowOverdraft: true,
-							reason: `Автоматическое списание эндодонтических материалов для зуба #${activeTooth} (Soft Negative Stock)`,
-							notes: `Эндодонтический протокол #${activeTooth} (${stageStamp === "COMPLETED" ? "постоянная обтурация" : "временная паста"})`,
-						},
-						{ baseUrl, idempotencyKey },
-					).catch((err: unknown) => {
-						clientLogger.error("Ошибка списания материалов", err, { module: "ChairsideEndoQuickBar" });
-						showToast("Склад: не удалось списать материалы в фоне — приём можно продолжать, проверьте остатки позже", "warning", 3000);
-					});
-				}
-			}
+			void dispatchEndoMaterialsDeductionInBackground({
+				activeTooth,
+				stageStamp,
+				materials: billing.materials,
+				moduleName: "ChairsideEndoQuickBar",
+			});
 		}
 	} catch (err) {
 		hasLocalSyncError = true;

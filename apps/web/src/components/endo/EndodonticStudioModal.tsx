@@ -17,7 +17,6 @@ import { useAppStore } from "../../store/appStore";
 import { useVisitStore } from "../../store/visitStore";
 import { isDemoShowcaseMode } from "../../lib/demoMode";
 import {
-	deductEndoInventoryMaterialsApi,
 	fetchToothEndoDataApi,
 	saveToothEndoProtocolApi,
 } from "../../services/endoApi";
@@ -31,7 +30,12 @@ import {
 	getAnatomicalWorkingLength, sanitizeCanalsForSubmission,
 	type EndoProtocolPresetId, type EndoStageStamp, type QuickCanalState,
 } from "./endodonticsCatalogData";
-import { EndoStudioToolbar, EndoCanalsTableSection, generateEndoCardPrintHtml } from "./studioModules";
+import {
+	EndoStudioToolbar,
+	EndoCanalsTableSection,
+	dispatchEndoMaterialsDeductionInBackground,
+	generateEndoCardPrintHtml,
+} from "./studioModules";
 import { emitClinicEvent } from "../../lib/clinicEventBus";
 
 export { generateEndoCardPrintHtml } from "./studioModules";
@@ -521,7 +525,7 @@ export function EndodonticStudioModal(props: EndodonticStudioModalProps) {
 			clientLogger.warn("Ошибка применения услуг эндодонтии к визиту/счету", err, { module: "EndodonticStudioModal" });
 		}
 
-		// Сквозная связка протокола каналов со списанием расходных материалов на складе по мягкому овердрафту (Soft Negative Stock, Мандат 8aa)
+		// Сквозная связка протокола каналов со списанием расходных материалов на складе в минус (без блокировки приёма, Мандат 8aa)
 		const materialsEstimate = calculateEndoBillingAndMaterialsEstimate({
 			toothNumber: activeTooth,
 			canals: sanitized,
@@ -530,54 +534,17 @@ export function EndodonticStudioModal(props: EndodonticStudioModalProps) {
 			sealer: sanitized[0]?.sealer,
 		});
 
-		try {
-			if (typeof window !== "undefined" && materialsEstimate.materials.length > 0) {
-				emitClinicEvent("warehouse:material-deducted", {
-						toothNumber: activeTooth,
-						stageStamp,
-						materials: materialsEstimate.materials,
-						allowSoftOverdraft: true,
-						reason: `Обтурация каналов зуба #${activeTooth} (Мандат 8aa Soft Negative Stock)`,
-					});
-				emitClinicEvent("inventory:writeoff-batch", {
-						toothNumber: activeTooth,
-						stageStamp,
-						materials: materialsEstimate.materials,
-						allowSoftOverdraft: true,
-						reason: `Эндодонтический протокол #${activeTooth} (${stageStamp === "COMPLETED" ? "постоянная обтурация" : "временная паста"})`,
-					});
-			}
-		} catch (err) {
-			clientLogger.warn("Ошибка отправки складского события списания", err, { module: "EndodonticStudioModal" });
-		}
-
 		const origin = typeof window !== "undefined" && window.location?.origin && window.location.origin !== "null"
 			? window.location.origin
 			: "";
 
-		if (origin && materialsEstimate.materials.length > 0) {
-			const idempotencyKey = typeof crypto !== "undefined" && crypto.randomUUID ? crypto.randomUUID() : undefined;
-			void deductEndoInventoryMaterialsApi(
-				{
-					materials: materialsEstimate.materials.map((m) => ({
-						inventoryItemId: m.itemId,
-						id: m.itemId,
-						itemId: m.itemId,
-						name: m.itemName,
-						itemName: m.itemName,
-						quantity: m.quantity,
-						unitCostRub: m.costPriceKopecks ? kopecksToRubles(m.costPriceKopecks) : 0,
-					})),
-					allowOverdraft: true,
-					reason: `Автоматическое списание эндодонтических материалов для зуба #${activeTooth} (Soft Negative Stock)`,
-					notes: `Эндодонтический протокол #${activeTooth} (${stageStamp === "COMPLETED" ? "постоянная обтурация" : "временная паста"})`,
-				},
-				{ baseUrl: origin, idempotencyKey },
-			).catch((err: unknown) => {
-				clientLogger.error("Ошибка фонового списания материалов", err, { module: "EndodonticStudioModal" });
-				showToast("Склад: не удалось списать материалы в фоне — приём можно продолжать, проверьте остатки позже", "warning", 3000);
-			});
-		}
+		void dispatchEndoMaterialsDeductionInBackground({
+			activeTooth,
+			stageStamp,
+			materials: materialsEstimate.materials,
+			moduleName: "EndodonticStudioModal",
+			baseUrl: origin,
+		});
 
 		let apiSaveFailed = false;
 		if (props.onSaveCanals) {

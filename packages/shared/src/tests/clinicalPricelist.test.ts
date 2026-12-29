@@ -29,6 +29,7 @@ import {
 	CLINICAL_THERAPY_PROCEDURES,
 	type ClinicalPricelistCategory,
 } from "../clinical/clinicalPricelistCatalog.js";
+import { resolveOrder804nCodeCategory } from "../pricelist/order804n/order804nCodeValidation.js";
 
 describe("Canonical DENTE Pricelist & 804n Harmonizer Catalog", () => {
 	describe("1. Category Structure & Specialty Parity", () => {
@@ -110,6 +111,28 @@ describe("Canonical DENTE Pricelist & 804n Harmonizer Catalog", () => {
 			const p804n = findClinicalProcedureByCode("A16.07.054");
 			assert.ok(p804n);
 			assert.equal(p804n.category, "implantology");
+		});
+
+		test("maps hemisection (A16.07.059) and jaw splint removal (A15.07.004) to statutory Order 804n codes", () => {
+			const splintRemoval = findClinicalProcedureByCode(565);
+			assert.ok(splintRemoval);
+			assert.equal(splintRemoval.name, "Снятие шины с одной челюсти");
+			assert.equal(splintRemoval.code, "A15.07.004");
+			assert.equal(splintRemoval.code804n, "A15.07.004");
+
+			const hemisection = findClinicalProcedureByCode(568);
+			assert.ok(hemisection);
+			assert.equal(hemisection.name, "Гемисекция");
+			assert.equal(hemisection.code, "A16.07.059");
+			assert.equal(hemisection.code804n, "A16.07.059");
+
+			assert.equal(findClinicalProcedureByCode("A15.07.004")?.id, 565);
+			assert.equal(findClinicalProcedureByCode("A16.07.059")?.id, 568);
+			assert.equal(findClinicalProcedureByCode("A16.07.017"), undefined);
+			assert.equal(mapProcedureTo804nCode("Гемисекция"), "A16.07.059");
+			assert.equal(mapProcedureTo804nCode("Снятие шины с одной челюсти"), "A15.07.004");
+			assert.equal(resolveOrder804nCodeCategory("A16.07.059"), "surgery");
+			assert.equal(resolveOrder804nCodeCategory("A15.07.004"), "surgery");
 		});
 
 		test("searches procedures by free-text with filter support", () => {

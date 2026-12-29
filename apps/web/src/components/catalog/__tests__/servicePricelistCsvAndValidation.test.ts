@@ -114,6 +114,8 @@ describe("Service Pricelist Engine: CSV & Validation Tests", () => {
 		it("detects category automatically from service code prefix", () => {
 			assert.equal(detectCategoryFromServiceCode("A16.07.002"), "therapy");
 			assert.equal(detectCategoryFromServiceCode("A16.07.001"), "surgery");
+			assert.equal(detectCategoryFromServiceCode("A16.07.059"), "surgery");
+			assert.equal(detectCategoryFromServiceCode("A15.07.004"), "surgery");
 			assert.equal(detectCategoryFromServiceCode("A16.07.006"), "orthopedics");
 			assert.equal(detectCategoryFromServiceCode("A16.07.047"), "orthodontics");
 			assert.equal(detectCategoryFromServiceCode("A16.07.051"), "hygiene");

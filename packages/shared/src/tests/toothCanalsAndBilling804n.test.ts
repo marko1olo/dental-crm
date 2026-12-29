@@ -163,6 +163,8 @@ describe("toothCanalsAndBilling804n — Root Canals & Minzdrav Order 804n Billin
 			["A16.07.012", "Позиция №5", "surgery", "surgery"],
 			["A16.07.016", "Позиция №6", "surgery", "surgery"],
 			["A16.07.017", "Позиция №7", "surgery", "surgery"],
+			["A16.07.059", "Гемисекция зуба", "surgery", "surgery"],
+			["A15.07.004", "Снятие шины с одной челюсти", "surgery", "surgery"],
 			["A16.07.024", "Позиция №8", "surgery", "surgery"],
 			["A16.07.041", "Позиция №9", "surgery", "surgery"],
 			["A16.07.054", "Позиция №10", "surgery", "surgery"],
