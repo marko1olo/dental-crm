@@ -191,7 +191,8 @@ describe("Billing1CExportModal & Kopeck-Exact Formatting", () => {
 		);
 
 		assert.ok(html.includes("data-testid=\"billing-1c-export-modal\""));
-		assert.ok(html.includes("1С:Предприятие 8.3 / Экспорт в CommerceML 2.09"));
+		assert.ok(html.includes("Выгрузка в 1С"));
+		assert.equal(html.includes("1С:Предприятие 8.3 / Экспорт в CommerceML 2.09"), false);
 		assert.ok(html.includes("Смирнова Елена Александровна"));
 
 		// Проверка строгой точности копеек: 55 900,00 ₽

@@ -63,22 +63,22 @@ export const CashboxQuickCard: React.FC<CashboxQuickCardProps> = ({
 					</div>
 					{showBreakdown && debtBreakdown ? (
 						<div className="mt-1 flex flex-wrap items-center gap-x-2 gap-y-0.5 text-xs text-[var(--ink-muted)]">
-							<span>
-								Открытые счета:{" "}
-								<strong className="dente-money font-sans tabular-nums text-[var(--ink)]">
-									{formatKopecksHumanRu(debtBreakdown.openInvoicesKopecks)}
+							<span className="whitespace-nowrap">
+								{"Открытые\u00A0счета:\u00A0"}
+								<strong className="dente-money font-sans tabular-nums text-[var(--ink)] whitespace-nowrap">
+									{formatKopecksHumanRu(debtBreakdown.openInvoicesKopecks).replace(/ /g, "\u00A0")}
 								</strong>
 							</span>
-							<span>
-								В плане:{" "}
-								<strong className="dente-money font-sans tabular-nums text-[var(--ink)]">
-									{formatKopecksHumanRu(debtBreakdown.unbilledPlanKopecks)}
+							<span className="whitespace-nowrap">
+								{"В\u00A0плане:\u00A0"}
+								<strong className="dente-money font-sans tabular-nums text-[var(--ink)] whitespace-nowrap">
+									{formatKopecksHumanRu(debtBreakdown.unbilledPlanKopecks).replace(/ /g, "\u00A0")}
 								</strong>
 							</span>
-							<span>
-								Всего:{" "}
-								<strong className="dente-money font-sans tabular-nums text-[var(--ink)]">
-									{formatKopecksHumanRu(debtBreakdown.totalRemainingKopecks)}
+							<span className="whitespace-nowrap">
+								{"Всего:\u00A0"}
+								<strong className="dente-money font-sans tabular-nums text-[var(--ink)] whitespace-nowrap">
+									{formatKopecksHumanRu(debtBreakdown.totalRemainingKopecks).replace(/ /g, "\u00A0")}
 								</strong>
 							</span>
 							{onOpenInvoices ? (

@@ -160,10 +160,13 @@
 	.dente-date-input::-webkit-calendar-picker-indicator {
 		opacity: 0;
 		cursor: pointer;
-		position: relative;
+		position: absolute;
+		right: 6px;
+		top: 50%;
+		transform: translateY(-50%);
 		z-index: 2;
-		width: 24px;
-		height: 24px;
+		width: 28px;
+		height: 28px;
 	}
 
 	.dente-date-input--ru-overlay:not(:focus) {

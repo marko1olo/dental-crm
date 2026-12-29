@@ -54,7 +54,6 @@ export const OneCExportHeader: React.FC<OneCExportHeaderProps> = ({
 					emphasize="positive"
 					className="font-semibold"
 				/>
-				<span className="hidden md:inline font-mono text-[11px]">· 1C_Enterprise_v2.09</span>
 			</div>
 		</div>
 	);

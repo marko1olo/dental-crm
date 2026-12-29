@@ -46,7 +46,7 @@ export function FinanceToolbarActions({
 				<DenteButton
 					variant="secondary"
 					size="sm"
-					className="bg-[var(--teal-surface,rgba(13,148,136,0.08))] text-[var(--primary-text,var(--primary))] border-[var(--primary)]/30 hover:bg-[var(--teal-surface,rgba(13,148,136,0.15))] max-[769px]:min-h-[44px] max-[769px]:h-11"
+					className="max-[769px]:min-h-[44px] max-[769px]:h-11"
 					type="button"
 					onClick={onPayDebtQuick}
 					title={

@@ -39,15 +39,17 @@ export function FinanceToolbarMenu(p: FinanceToolbarMenuProps): React.JSX.Elemen
 				size="sm"
 				onClick={p.onToggleFinanceOptions}
 				data-testid="finance-toolbar-options-btn"
-				className="px-2 max-[769px]:min-w-[44px] max-[769px]:w-11 max-[769px]:min-h-[44px] max-[769px]:h-11"
+				className="px-2 lg:px-2.5 max-[769px]:min-w-[44px] max-[769px]:w-11 max-[769px]:min-h-[44px] max-[769px]:h-11"
 				title="Дополнительные финансовые отчёты и документы"
-				aria-label="Дополнительные действия"
+				aria-label="Ещё"
 				aria-expanded={p.isFinanceOptionsOpen}
 				leftIcon={<MoreHorizontal className="w-4 h-4 shrink-0 text-current" aria-hidden="true" />}
-			/>
+			>
+				<span className="hidden lg:inline whitespace-nowrap">Ещё</span>
+			</DenteButton>
 			{p.isFinanceOptionsOpen && (
 				<div
-					className="absolute right-0 top-full mt-1 w-56 py-1.5 px-1 bg-[var(--paper)] border border-[var(--line)] rounded-xl shadow-lg z-50 flex flex-col gap-1 text-left"
+					className="absolute right-0 top-full mt-1 w-max min-w-[260px] max-w-[320px] py-1.5 px-1 bg-[var(--paper)] border border-[var(--line)] rounded-xl shadow-lg z-50 flex flex-col gap-1 text-left"
 					role="menu"
 				>
 					<FinanceToolbarMenuItems

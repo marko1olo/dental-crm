@@ -184,7 +184,17 @@ export function FinancePlanningOverview({
 							? debtBreakdown &&
 								debtBreakdown.openInvoicesKopecks > 0 &&
 								debtBreakdown.unbilledPlanKopecks > 0
-								? `К оплате сейчас: ${money(kopecksToRubles(debtBreakdown.openInvoicesKopecks))} (${ruCount(debtBreakdown.openInvoicesCount, ["счёт", "счёта", "счетов"])}) · В плане: ${money(kopecksToRubles(debtBreakdown.unbilledPlanKopecks))}`
+								? (
+									<>
+										<span className="whitespace-nowrap">
+											{`К\u00A0оплате\u00A0сейчас:\u00A0${money(kopecksToRubles(debtBreakdown.openInvoicesKopecks)).replace(/ /g, "\u00A0")}\u00A0(${ruCount(debtBreakdown.openInvoicesCount, ["счёт", "счёта", "счетов"]).replace(/ /g, "\u00A0")})`}
+										</span>
+										{" · "}
+										<span className="whitespace-nowrap">
+											{`В\u00A0плане:\u00A0${money(kopecksToRubles(debtBreakdown.unbilledPlanKopecks)).replace(/ /g, "\u00A0")}`}
+										</span>
+									</>
+								)
 								: `${ruCount(billingSummary.unpaidDocuments, ["документ", "документа", "документов"])} без оплаты`
 							: financeSummaryUnknownLabel}
 					</p>

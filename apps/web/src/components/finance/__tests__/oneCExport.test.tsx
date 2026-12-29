@@ -144,12 +144,13 @@ describe('1C:Enterprise XML Export Button & Engine', () => {
     );
 
     assert.ok(html.includes('data-testid="billing-1c-export-modal"'));
-    assert.ok(
-      html.includes('1С:Предприятие 8.3 / Экспорт в CommerceML 2.09')
-    );
+    assert.ok(html.includes('Выгрузка в 1С'));
+    assert.equal(html.includes('1С:Предприятие 8.3 / Экспорт в CommerceML 2.09'), false);
+    assert.equal(html.includes('1C_Enterprise_v2.09'), false);
     assert.ok(html.includes('CommerceML 2.09'));
     assert.ok(html.includes('Реквизиты'));
     assert.ok(html.includes('Смирнова Екатерина Васильевна'));
+    assert.equal(html.split('Смирнова Екатерина Васильевна').length - 1, 1, 'Patient name must not be duplicated in subtitle and header');
     assert.ok(html.includes('Экспорт в 1С (XML)'));
     assert.ok(html.includes('Сводка для бухгалтерии'));
     assert.ok(html.includes('Скопировать XML'));
@@ -173,7 +174,8 @@ describe('1C:Enterprise XML Export Button & Engine', () => {
       />
     ).replace(/\u00a0/g, ' ');
     assert.equal(bigHtml.includes('Итого: 854 600 ₽'), false);
-    assert.ok(bigHtml.includes('Итого: 854 600,00 ₽'));
+    assert.equal(bigHtml.includes('Итого: 854 600,00 ₽'), false, 'Subtitle must not duplicate patient/total above OneCExportHeader');
+    assert.equal(bigHtml.includes('1C_Enterprise_v2.09'), false);
     const headerOnlyHtml = renderToString(
       <OneCExportHeader
         patientName="Воронов Дмитрий Игоревич"
@@ -188,8 +190,9 @@ describe('1C:Enterprise XML Export Button & Engine', () => {
       `OneCExportHeader must show ",00 ₽": ${headerOnlyHtml}`
     );
     assert.equal(headerOnlyHtml.includes('854 600 ₽'), false);
+    assert.equal(headerOnlyHtml.includes('1C_Enterprise_v2.09'), false);
     const occurrences = bigHtml.split('854 600,00 ₽').length - 1;
-    assert.ok(occurrences >= 4, `Expected matching 854 600,00 ₽ across subtitle, header, row, and footer, got ${occurrences}`);
+    assert.ok(occurrences >= 4, `Expected matching 854 600,00 ₽ across header, price, row total, and footer, got ${occurrences}`);
   });
 
   it('Billing1CExportModal dynamically computes kopeck-exact totals from line items (price * qty - discount)', () => {
@@ -222,9 +225,10 @@ describe('1C:Enterprise XML Export Button & Engine', () => {
       />
     );
 
-    assert.ok(html.includes('4 951,00 ₽') || html.includes('4 951,00 ₽') || html.includes('4 951 ₽') || html.includes('4 951 ₽'));
-    assert.ok(html.includes('Петров П.П.'));
-    assert.ok(html.includes('data-testid="billing-1c-download-xml-button"'));
+    const normHtml = html.replace(/\u00a0/g, ' ');
+    assert.ok(normHtml.includes('4 951,00 ₽'), `Expected exact kopeck total "4 951,00 ₽" in normalized HTML`);
+    assert.ok(normHtml.includes('Петров П.П.'));
+    assert.ok(normHtml.includes('data-testid="billing-1c-download-xml-button"'));
   });
 });
 

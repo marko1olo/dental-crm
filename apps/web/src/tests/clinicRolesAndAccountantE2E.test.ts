@@ -155,15 +155,15 @@ describe("15 Clinic Roles RBAC & Accountant / Admin E2E Contracts", () => {
 		const adminHtml = renderToString(
 			React.createElement(FinanceToolbarMenuItems, { ...baseProps, userRole: "administrator" }),
 		);
-		assert.ok(!adminHtml.includes("Управленческий P&amp;L") && !adminHtml.includes("Управленческий P&L"));
-		assert.ok(!adminHtml.includes("Экспорт в 1С"));
+		assert.ok(!adminHtml.includes("Доходы и расходы"));
+		assert.ok(!adminHtml.includes("Выгрузка в 1С"));
 		assert.ok(!adminHtml.includes("Табель рабочего времени"));
 
 		const accHtml = renderToString(
 			React.createElement(FinanceToolbarMenuItems, { ...baseProps, userRole: "accountant" }),
 		);
-		assert.ok(accHtml.includes("Управленческий P"));
-		assert.ok(accHtml.includes("Экспорт в 1С"));
+		assert.ok(accHtml.includes("Доходы и расходы"));
+		assert.ok(accHtml.includes("Выгрузка в 1С"));
 		assert.ok(accHtml.includes("Табель рабочего времени"));
 	});
 
@@ -176,7 +176,7 @@ describe("15 Clinic Roles RBAC & Accountant / Admin E2E Contracts", () => {
 			}),
 		);
 		assert.ok(oneCHtml.includes('data-testid="btn-load-server-1c-commerceml"'));
-		assert.ok(oneCHtml.includes("Период 1С CommerceML"));
+		assert.ok(oneCHtml.includes("Период выгрузки"));
 
 		const curatorHtml = renderToString(
 			React.createElement(StudioCuratorAssignmentTab, {

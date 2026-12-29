@@ -135,7 +135,7 @@ export function MessengerRoutingRules({
 						onChange={(val) => setDefaultUser(val || null)}
 						ariaLabel="Сотрудник по умолчанию"
 						options={[
-							{ value: "", label: "— Не назначен —" },
+							{ value: "", label: "Сотрудник не выбран" },
 							...staffOptions.map((s) => ({
 								value: s.id,
 								label: formatStaffLabel(s),
@@ -177,7 +177,7 @@ export function MessengerRoutingRules({
 									onChange={(val) => updateRule(i, { assignToUserId: val || null })}
 									ariaLabel={`Назначить сотруднику ${i + 1}`}
 									options={[
-										{ value: "", label: "— Не назначен —" },
+										{ value: "", label: "Сотрудник не выбран" },
 										...staffOptions.map((s) => ({
 											value: s.id,
 											label: formatStaffLabel(s),

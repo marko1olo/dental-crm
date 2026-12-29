@@ -451,7 +451,7 @@ describe("Daily Slots Variant C Invariants (001 Shift / 003 Patients / 006 Finan
 			const html = cleanSsrHtml(
 				renderToStaticMarkup(<FinanceToolbarMenuItems {...baseProps} userRole={role} />),
 			);
-			assert.equal(html.includes("Управленческий P&amp;L"), false, `Role ${role} must not see P&L`);
+			assert.equal(html.includes("Доходы и расходы"), false, `Role ${role} must not see P&L`);
 			assert.ok(html.includes("Смешанная оплата"), "Clean Russian copy for split payment");
 			assert.equal(html.includes("Сплит-оплата"), false, "No jargon in split payment menu item");
 		}
@@ -459,7 +459,7 @@ describe("Daily Slots Variant C Invariants (001 Shift / 003 Patients / 006 Finan
 		const ownerHtml = cleanSsrHtml(
 			renderToStaticMarkup(<FinanceToolbarMenuItems {...baseProps} userRole="owner" />),
 		);
-		assert.ok(ownerHtml.includes("Управленческий P&amp;L"), "Owner must retain P&L access");
+		assert.ok(ownerHtml.includes("Доходы и расходы"), "Owner must retain P&L access");
 		assert.ok(ownerHtml.includes("Выгрузка в 1С"), "Clean Russian copy for 1C export");
 		assert.equal(ownerHtml.includes("CommerceML"), false, "No technical protocol jargon in menu item");
 	});

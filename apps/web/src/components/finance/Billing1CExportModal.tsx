@@ -4,7 +4,6 @@
  */
 import React from "react";
 import { DenteButton, DenteDateInput, ResponsiveModalSurface } from "../ui";
-import { formatKopecksToRublesDisplay } from "@dental/shared";
 import { type Billing1CExportModalProps } from "./one-c/types";
 import { useOneCExportModalState } from "./one-c/useOneCExportModalState";
 import { OneCExportHeader } from "./one-c/OneCExportHeader";
@@ -51,9 +50,9 @@ export function Billing1CExportModal(props: Billing1CExportModalProps): React.Re
 		<ResponsiveModalSurface
 			open={props.isOpen}
 			onClose={props.onClose}
-			title="1С:Предприятие 8.3 / Экспорт в CommerceML 2.09"
-			subtitle={[patientName ? `Пациент: ${patientName}` : null, `Итого: ${formatKopecksToRublesDisplay(state.calculatedTotalKopecks)}`].filter(Boolean).join(" · ")}
+			title="Выгрузка в 1С"
 			size="xl"
+			initialFocus="surface"
 			testId="billing-1c-export-modal"
 			footer={
 				<OneCExportFooter
@@ -77,27 +76,22 @@ export function Billing1CExportModal(props: Billing1CExportModalProps): React.Re
 					{props.items.length === 0 && (
 						<div className="p-3 rounded-xl border border-[var(--line)] bg-[var(--paper-soft)] flex flex-wrap items-center justify-between gap-2 text-xs">
 							<div className="flex flex-wrap items-center gap-2">
-								<span className="font-medium text-[var(--ink)]">Период 1С CommerceML:</span>
+								<span className="font-medium text-[var(--ink)]">Период выгрузки:</span>
 								<DenteDateInput
 									value={state.startDateIso}
 									onChange={state.setStartDateIso}
 									aria-label="Дата начала периода 1С"
-									containerClassName="w-40"
+									containerClassName="w-44"
 								/>
 								<span className="text-[var(--ink-muted)]">—</span>
 								<DenteDateInput
 									value={state.endDateIso}
 									onChange={state.setEndDateIso}
 									aria-label="Дата окончания периода 1С"
-									containerClassName="w-40"
+									containerClassName="w-44"
 								/>
 							</div>
 							<div className="flex items-center gap-2">
-								{state.serverSha256 && (
-									<span className="text-[11px] font-mono text-[var(--ink-muted)]" title={state.serverSha256}>
-										Контроль: {state.serverSha256.slice(0, 10)}...
-									</span>
-								)}
 								<DenteButton
 									type="button"
 									variant="secondary"
@@ -105,7 +99,7 @@ export function Billing1CExportModal(props: Billing1CExportModalProps): React.Re
 									onClick={() => void state.loadServerCommerceMl(state.startDateIso, state.endDateIso)}
 									data-testid="btn-load-server-1c-commerceml"
 								>
-									{state.serverExportLoading ? "Загрузка..." : "Обновить из БД"}
+									{state.serverExportLoading ? "Загрузка" : "Обновить из БД"}
 								</DenteButton>
 							</div>
 							{state.serverExportError && (
@@ -140,6 +134,7 @@ export function Billing1CExportModal(props: Billing1CExportModalProps): React.Re
 							generatedXml={state.generatedXml}
 							isXmlCopied={state.isXmlCopied}
 							handleCopyXml={state.handleCopyXml}
+							serverSha256={state.serverSha256}
 						/>
 					)}
 

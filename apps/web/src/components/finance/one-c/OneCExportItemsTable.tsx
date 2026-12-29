@@ -22,21 +22,20 @@ const ONE_C_COLUMNS: readonly DenteVirtualColumn<IndexedOneCItem>[] = [
 		key: "num",
 		header: "№",
 		align: "center",
-		widthClass: "w-12",
+		widthClass: "w-10",
 		render: (row) => <span className="font-mono text-[var(--muted)]">{row.index + 1}</span>,
 	},
 	{
 		key: "name",
 		header: "Код услуги и наименование",
-		widthClass: "min-w-[200px]",
 		render: (row) => (
-			<div className="flex items-center min-w-0" title={row.item.name}>
+			<div className="min-w-0 whitespace-normal break-words leading-snug" title={row.item.name}>
 				{row.item.code804n && (
-					<span className="text-xs text-[var(--muted)] font-mono mr-2 shrink-0">
+					<span className="text-xs text-[var(--muted)] font-mono mr-1.5">
 						{`[${row.item.code804n}]`}
 					</span>
 				)}
-				<span className="font-semibold text-[var(--ink)] truncate min-w-0">{row.item.name}</span>
+				<span className="font-semibold text-[var(--ink)]">{row.item.name}</span>
 			</div>
 		),
 	},
@@ -44,14 +43,14 @@ const ONE_C_COLUMNS: readonly DenteVirtualColumn<IndexedOneCItem>[] = [
 		key: "tooth",
 		header: "Зуб",
 		align: "center",
-		widthClass: "w-16",
+		widthClass: "w-14",
 		render: (row) => <span className="font-mono font-bold text-[var(--ink)]">{row.item.toothNumber || "—"}</span>,
 	},
 	{
 		key: "qty",
 		header: "Кол-во",
 		align: "center",
-		widthClass: "w-16",
+		widthClass: "w-[70px]",
 		render: (row) => <span className="font-mono">{row.qty}</span>,
 	},
 	{
@@ -107,9 +106,10 @@ export const OneCExportItemsTable: React.FC<OneCExportItemsTableProps> = ({
 				rows={indexedRows}
 				columns={ONE_C_COLUMNS}
 				getRowKey={(row) => row.item.id || `1c-item-${row.index}`}
-				rowHeightPx={46}
+				rowHeightPx={52}
 				containerHeightPx={320}
 				ariaLabel="Позиции выгрузки в 1С"
+				tableClassName="table-fixed"
 				renderMobileCard={(row) => (
 					<div className="p-3 rounded-xl border border-[var(--line)] bg-[var(--paper)] space-y-1.5 text-xs">
 						<div className="flex items-start justify-between gap-2">

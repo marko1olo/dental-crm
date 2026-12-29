@@ -9,13 +9,13 @@ export const SOLO_DOCTOR_TRACK_STEPS: readonly QuestStep[] = [
 		description:
 			"Нажмите на свободную ячейку сетки или кнопку «+ Запись». Приём бронируется без принудительного выбора ассистента.",
 		clinicalTip:
-			"Быстрый старт: соло-врач не тратит время на лишние поля и бюрократические согласования.",
+			"Приём создаётся сразу — без обязательного выбора ассистента и лишних полей.",
 		shortcutBadge: "Space / Enter — старт и финиш приёма",
 		targetSelector: '[data-tour="schedule-booking"], #topbar-booking-action-btn, [data-tour="schedule-slot"]',
 		fallbackTargetSelector: '.top-actions .primary-button',
 		viewTarget: "schedule",
 		actionLabel: "Открыть расписание",
-		rewardBadge: "+1 к скорости записи",
+		rewardBadge: "Быстрый старт",
 		arrowDirection: "down",
 		actionTrigger: {
 			type: "click",

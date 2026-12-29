@@ -95,13 +95,13 @@ export function FinanceToolbarMenuItems(
 				<MenuItemBtn
 					onClick={wrap(p.onOpenQuickExpense)}
 					icon={<PlusCircle className="w-4 h-4 shrink-0 text-current" />}
-					label="Внести чек расхода"
+					label="Оформить расход"
 					testId="menuitem-quick-expense"
 					isDanger
 				/>
 			)}
 			{canViewPnl && (
-				<MenuItemBtn onClick={wrap(p.onOpenPnl)} icon={<TrendingUp className="w-4 h-4 shrink-0 text-current" />} label="Управленческий P&L" />
+				<MenuItemBtn onClick={wrap(p.onOpenPnl)} icon={<TrendingUp className="w-4 h-4 shrink-0 text-current" />} label="Доходы и расходы" />
 			)}
 			{canManageAccounting && p.onOpenAccountingExport && (
 				<MenuItemBtn
@@ -134,9 +134,9 @@ export function FinanceToolbarMenuItems(
 				/>
 			)}
 			<MenuItemBtn onClick={wrap(p.onGoToDocuments)} icon={<FileText className="w-4 h-4 shrink-0 text-current" />} label="Документы" />
-			<MenuItemBtn onClick={wrap(() => p.onOpenBillingAct?.())} icon={<FileCheck className="w-4 h-4 shrink-0 text-current" />} label="Акт выполненных работ и гарантии" testId="btn-finance-open-billing-act" />
+			<MenuItemBtn onClick={wrap(() => p.onOpenBillingAct?.())} icon={<FileCheck className="w-4 h-4 shrink-0 text-current" />} label="Акт работ и гарантия" testId="btn-finance-open-billing-act" />
 			{p.onOpenTaxCertificate && (
-				<MenuItemBtn onClick={wrap(p.onOpenTaxCertificate)} icon={<FileText className="w-4 h-4 shrink-0 text-current" />} label="Справка для налогового вычета" testId="btn-finance-open-tax-cert" />
+				<MenuItemBtn onClick={wrap(p.onOpenTaxCertificate)} icon={<FileText className="w-4 h-4 shrink-0 text-current" />} label="Справка в налоговую" testId="btn-finance-open-tax-cert" />
 			)}
 			{canViewTimesheet && p.onOpenT13Timesheet && (
 				<MenuItemBtn onClick={wrap(p.onOpenT13Timesheet)} icon={<Calendar className="w-4 h-4 shrink-0 text-current" />} label="Табель рабочего времени" testId="btn-finance-open-timesheet-t13" />

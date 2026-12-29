@@ -85,10 +85,14 @@ export const OneCRequisitesStrip: React.FC<OneCRequisitesStripProps> = ({
 				<span className="font-semibold whitespace-nowrap">
 					{docType === "act" ? "Акт" : "Заказ"} № <strong className="font-mono font-bold">{actNumber}</strong> от {docDate ? docDate.split("-").reverse().join(".") : todayIso.split("-").reverse().join(".")}
 				</span>
-				<span className="text-[var(--muted,#64748b)]/60">•</span>
-				<span className="text-[var(--muted,#64748b)] whitespace-nowrap">
-					Врач: <strong className="text-[var(--ink,#0f172a)] font-semibold">{customDoctorName.trim() || "—"}</strong>
-				</span>
+				{customDoctorName.trim().length > 0 && (
+					<>
+						<span className="text-[var(--muted,#64748b)]/60">•</span>
+						<span className="text-[var(--muted,#64748b)] whitespace-nowrap">
+							Врач: <strong className="text-[var(--ink,#0f172a)] font-semibold">{customDoctorName.trim()}</strong>
+						</span>
+					</>
+				)}
 			</div>
 			<DenteButton type="button" variant="ghost" size="sm" onClick={() => setIsEditingRequisites(true)} className="shrink-0 ml-2">
 				Изменить

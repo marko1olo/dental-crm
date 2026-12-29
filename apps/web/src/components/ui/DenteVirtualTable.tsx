@@ -25,6 +25,7 @@ export interface DenteVirtualTableProps<T> {
 	readonly emptyState?: React.ReactNode | undefined;
 	readonly ariaLabel?: string | undefined;
 	readonly className?: string | undefined;
+	readonly tableClassName?: string | undefined;
 }
 
 const MAX_RENDERED_WINDOW_ROWS = 28;
@@ -48,6 +49,7 @@ export function DenteVirtualTable<T>({
 	emptyState,
 	ariaLabel = "Таблица данных",
 	className = "",
+	tableClassName = "",
 }: DenteVirtualTableProps<T>): React.ReactElement {
 	const safeRowHeight = Math.max(36, Math.trunc(rowHeightPx));
 	const safeViewportHeight = Math.max(200, Math.trunc(containerHeightPx));
@@ -115,7 +117,7 @@ export function DenteVirtualTable<T>({
 				{/* Desktop Virtualized Table */}
 				<table
 					aria-label={ariaLabel}
-					className="dente-table w-full border-collapse text-left max-md:hidden"
+					className={["dente-table w-full border-collapse text-left max-md:hidden", tableClassName].filter(Boolean).join(" ")}
 				>
 					<thead className="sticky top-0 z-10 bg-[var(--paper-soft)] border-b border-[var(--line)]">
 						<tr>

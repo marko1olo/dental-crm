@@ -139,25 +139,27 @@ describe("Wave 61 (Feature 250): Invoices Server Sync, FinanceView Mounting & Ze
 			};
 
 			const adminHtml = renderToString(<FinanceToolbarMenu {...commonProps} userRole="admin" />);
-			assert.equal(adminHtml.includes("Управленческий P&amp;L") || adminHtml.includes("Управленческий P&L"), false, "Admin must not see P&L");
+			assert.equal(adminHtml.includes("Доходы и расходы"), false, "Admin must not see P&L");
 			assert.equal(adminHtml.includes("Выгрузка в 1С"), false, "Admin must not see 1C export label");
 			assert.equal(adminHtml.includes('data-testid="menuitem-accounting-export"'), false, "Admin must not see 1C export menuitem");
 			assert.equal(adminHtml.includes('data-testid="menuitem-accounting-periods"'), false, "Admin must not see accounting periods menuitem");
 			assert.equal(adminHtml.includes('data-testid="menuitem-upload-bank-statement"'), false, "Admin must not see bank statement upload menuitem");
 
 			const doctorHtml = renderToString(<FinanceToolbarMenu {...commonProps} userRole="doctor" />);
-			assert.equal(doctorHtml.includes("Управленческий P&amp;L") || doctorHtml.includes("Управленческий P&L"), false, "Doctor must not see P&L");
+			assert.equal(doctorHtml.includes("Доходы и расходы"), false, "Doctor must not see P&L");
 			assert.equal(doctorHtml.includes('data-testid="menuitem-accounting-export"'), false, "Doctor must not see 1C export");
 
 			const ownerHtml = renderToString(<FinanceToolbarMenu {...commonProps} userRole="owner" />);
 			assert.ok(
-				(ownerHtml.includes("Управленческий P&amp;L") || ownerHtml.includes("Управленческий P&L")) &&
+				ownerHtml.includes("Доходы и расходы") &&
 					ownerHtml.includes("Выгрузка в 1С") &&
 					ownerHtml.includes('data-testid="menuitem-accounting-export"'),
-				"Owner must see P&L and 1C export ('Выгрузка в 1С')",
+				"Owner must see P&L ('Доходы и расходы') and 1C export ('Выгрузка в 1С')",
 			);
 			assert.ok(ownerHtml.includes('data-testid="menuitem-accounting-periods"'), "Owner must see accounting periods menuitem");
 			assert.ok(ownerHtml.includes('data-testid="menuitem-upload-bank-statement"'), "Owner must see bank statement upload menuitem");
+			assert.ok(ownerHtml.includes("Акт работ и гарантия"), "Owner menu shows concise act label");
+			assert.equal(ownerHtml.includes("Акт выполненных работ и гарантии"), false);
 		});
 
 		it("renders CashFlowModal with Межкассовый перевод mode and selects", () => {

@@ -329,7 +329,7 @@ export const MaxChannelPanel: React.FC<MaxChannelPanelProps> = ({
 						<div className="py-3 border-t border-[var(--line)] flex flex-col sm:flex-row sm:items-center justify-between gap-2 min-w-0">
 							<div className="min-w-0">
 								<div className="text-xs font-semibold text-[var(--ink)]">
-									Адрес обратного вызова MAX
+									Адрес для входящих сообщений MAX
 								</div>
 								{effectiveWebhookUrl ? (
 									<div className="text-xs text-[var(--ink-muted)] break-all sm:truncate mt-0.5" data-testid="max-webhook-url">
