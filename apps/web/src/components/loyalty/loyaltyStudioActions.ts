@@ -4,6 +4,11 @@
  */
 
 import { generateUuidV7, rublesToKopecks, kopecksToRubles } from "@dental/shared";
+import {
+	DEFAULT_CLINIC_TIMEZONE,
+	formatInClinicTz,
+	resolveClinicTimeZone,
+} from "@dental/shared/time/clinicTime";
 import { denteClinicalMutationHeaders } from "../../lib/denteRequestHeaders";
 import { clientLogger } from "../../services/logging/clientLogger";
 import { useAppStore } from "../../store/appStore";
@@ -23,6 +28,31 @@ import {
 	type TierProgressionResult,
 	type LoyaltyRedemptionResult,
 } from "./loyaltyCatalogData";
+
+export function resolveLoyaltyClinicTimezone(): string {
+	const storeState = useAppStore.getState();
+	const rawTz =
+		storeState.clinicProfileDraft?.timezone ??
+		storeState.dashboard?.clinicSettings?.profile?.timezone;
+	return resolveClinicTimeZone(rawTz ?? DEFAULT_CLINIC_TIMEZONE);
+}
+
+export function formatLoyaltyTimestampInClinicTz(
+	instant: Date | string | number = new Date(),
+): string {
+	const ms = instant instanceof Date ? instant.getTime() : typeof instant === "number" ? instant : Date.parse(instant);
+	if (!Number.isFinite(ms)) return "";
+	return formatInClinicTz(ms, resolveLoyaltyClinicTimezone(), "DD.MM.YYYY HH:mm");
+}
+
+export function formatLoyaltyDateInClinicTz(
+	rawDate: string | Date | number | null | undefined,
+): string {
+	if (rawDate === null || rawDate === undefined || rawDate === "") return "";
+	const ms = rawDate instanceof Date ? rawDate.getTime() : typeof rawDate === "number" ? rawDate : Date.parse(rawDate);
+	if (!Number.isFinite(ms)) return "";
+	return formatInClinicTz(ms, resolveLoyaltyClinicTimezone(), "DD.MM.YYYY");
+}
 
 export const postLoyaltyJson = (url: string, body: unknown) =>
 	fetch(url, {
@@ -255,7 +285,7 @@ export async function actionApplyPoints(params: {
 		setPointsBalance(newBal);
 		const entry: LoyaltyLedgerEntry = {
 			id: `tx-${Date.now().toString().slice(-4)}`,
-			timestampIso: new Date().toLocaleString("ru-RU"),
+			timestampIso: formatLoyaltyTimestampInClinicTz(),
 			patientId: patientId || "",
 			patientName,
 			medicalCardNumber,
@@ -336,7 +366,7 @@ export async function actionAccruePoints(params: {
 		return [
 			{
 				id: `acc-${Date.now().toString().slice(-4)}`,
-				timestampIso: new Date().toLocaleString("ru-RU"),
+				timestampIso: formatLoyaltyTimestampInClinicTz(),
 				patientId: patientId || "",
 				patientName,
 				medicalCardNumber,
@@ -444,7 +474,7 @@ export async function actionRedeemCertificate(params: {
 		setLedger((prev) => [
 			{
 				id: `redeem-cert-${Date.now().toString().slice(-4)}`,
-				timestampIso: new Date().toLocaleString("ru-RU"),
+				timestampIso: formatLoyaltyTimestampInClinicTz(),
 				patientId: patientId || "",
 				patientName,
 				medicalCardNumber,
@@ -523,7 +553,7 @@ export async function actionIssueCertificate(params: {
 		setLedger((prev) => [
 			{
 				id: `cert-${Date.now().toString().slice(-4)}`,
-				timestampIso: new Date().toLocaleString("ru-RU"),
+				timestampIso: formatLoyaltyTimestampInClinicTz(),
 				patientId: patientId || "",
 				patientName,
 				medicalCardNumber,

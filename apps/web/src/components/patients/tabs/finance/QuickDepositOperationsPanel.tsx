@@ -1,4 +1,5 @@
 import React, { useId, useState } from "react";
+import { formatKopecksHumanRu, rublesToKopecks } from "@dental/shared";
 import { ArrowDownRight, ArrowUpRight, CheckCircle2, Coins, CreditCard, Plus, QrCode, Receipt, Users, Wallet } from "lucide-react";
 import { showToast } from "../../../GlobalToast";
 import { DenteButton, DenteInput, DenteSegmented } from "../../../ui";
@@ -178,17 +179,17 @@ export const QuickDepositOperationsPanel: React.FC<QuickDepositOperationsPanelPr
 				<div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5">
 					{activeMode === "topup" ? PRESET_TOPUP_AMOUNTS.map((amt) => (
 						<DenteButton key={amt} type="button" variant="secondary" data-testid={`btn-quick-deposit-${amt}`} aria-busy={isSubmitting} onClick={() => handlePresetExecute(amt)} className="h-11 sm:h-9 px-3 rounded-xl sm:rounded-lg text-sm font-sans tracking-tight font-medium tabular-nums gap-1.5 shadow-2xs" leftIcon={<Plus className="w-4 h-4 text-[var(--primary)] shrink-0" />}>
-							<span>{amt.toLocaleString("ru-RU")} ₽</span>
+							<span>{formatKopecksHumanRu(rublesToKopecks(amt))}</span>
 						</DenteButton>
 					)) : (
 						<>
 							{PRESET_CHARGE_AMOUNTS.map((amt) => (
 								<DenteButton key={amt} type="button" variant="secondary" data-testid={`btn-quick-charge-${amt}`} aria-busy={isSubmitting} onClick={() => handlePresetExecute(amt)} className="h-11 sm:h-9 px-3 rounded-xl sm:rounded-lg border-[var(--danger-soft)] bg-[var(--danger-soft)]/50 hover:bg-[var(--danger-soft)] text-[var(--danger)] text-sm font-sans tracking-tight font-medium tabular-nums gap-1.5 shadow-2xs" leftIcon={<ArrowDownRight className="w-4 h-4 shrink-0" />}>
-									<span>-{amt.toLocaleString("ru-RU")} ₽</span>
+									<span>−{formatKopecksHumanRu(rublesToKopecks(amt))}</span>
 								</DenteButton>
 							))}
 							<DenteButton key="all" type="button" variant="secondary" multiline data-testid="btn-quick-charge-all" aria-busy={isSubmitting} onClick={() => handlePresetExecute(personalBalance)} className="min-h-[44px] sm:min-h-[36px] px-3 rounded-xl sm:rounded-lg border-[var(--danger-soft)] bg-[var(--danger-soft)]/50 hover:bg-[var(--danger-soft)] text-[var(--danger)] text-xs font-medium gap-1 shadow-2xs [&>span:last-child]:w-auto">
-								Весь аванс ({personalBalance.toLocaleString("ru-RU")} ₽)
+								Весь аванс ({formatKopecksHumanRu(rublesToKopecks(personalBalance))})
 							</DenteButton>
 						</>
 					)}

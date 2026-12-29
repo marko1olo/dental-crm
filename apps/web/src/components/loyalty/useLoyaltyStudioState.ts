@@ -23,6 +23,7 @@ import {
 	type FamilyMember,
 } from "./loyaltyCatalogData";
 import {
+	formatLoyaltyTimestampInClinicTz,
 	postLoyaltyJson,
 	readLoyaltyResponseJson,
 	toLoyaltyRecord,
@@ -238,7 +239,7 @@ export function useLoyaltyStudioState(params: UseLoyaltyStudioStateParams) {
 							const createdAtVal = typeof t.createdAt === "string" ? t.createdAt : "";
 							return {
 								id: typeof t.id === "string" ? t.id : `tx-${Date.now()}`,
-								timestampIso: createdAtVal ? new Date(createdAtVal).toLocaleString("ru-RU") : "",
+								timestampIso: createdAtVal ? formatLoyaltyTimestampInClinicTz(createdAtVal) : "",
 								patientId: currentPatientId,
 								patientName,
 								medicalCardNumber,

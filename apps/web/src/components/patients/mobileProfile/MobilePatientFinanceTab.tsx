@@ -6,7 +6,7 @@
  */
 
 import { formatKopecksHumanRu, kopecksToRubles, rublesToKopecks, type Patient } from "@dental/shared";
-import { DEFAULT_CLINIC_TIMEZONE, isValidIanaTimeZone } from "@dental/shared/time/clinicTime";
+import { DEFAULT_CLINIC_TIMEZONE, formatInClinicTz, isValidIanaTimeZone } from "@dental/shared/time/clinicTime";
 import { Wallet } from "lucide-react";
 import React, { useMemo, useState } from "react";
 import { resolveClinicMode } from "../../../lib/clinicCapabilities";
@@ -220,7 +220,7 @@ export const MobilePatientFinanceTab: React.FC<MobilePatientFinanceTabProps> = (
 							const createdDate = inv.createdAt ? new Date(inv.createdAt) : null;
 							const dateLabel =
 								createdDate && !Number.isNaN(createdDate.getTime())
-									? createdDate.toLocaleDateString("ru-RU", { timeZone: resolvedTimezone })
+									? formatInClinicTz(createdDate, resolvedTimezone, "DD.MM.YYYY")
 									: "—";
 							const statusInfo = formatInvoiceStatus(inv.status);
 							return (

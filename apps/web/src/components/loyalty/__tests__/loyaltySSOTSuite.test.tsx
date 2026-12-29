@@ -15,7 +15,8 @@ import assert from "node:assert/strict";
 import React from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { LoyaltyStudioModal } from "../LoyaltyStudioModal";
-import { actionIssueCertificate } from "../loyaltyStudioActions";
+import { actionIssueCertificate, formatLoyaltyDateInClinicTz, formatLoyaltyTimestampInClinicTz } from "../loyaltyStudioActions";
+import { useAppStore } from "../../../store/appStore";
 import { resolveClinicRoute } from "../../../router/routeResolver";
 import { WorkspaceStudioOverlayHost } from "../../appLayout/WorkspaceStudioOverlayHost";
 import {
@@ -365,6 +366,49 @@ describe("DENTE Dental Loyalty, Family Balance & Certificates SSOT Suite", () =>
 			assert.ok(html.includes("Оплата бонусами на кассе"));
 			assert.ok(html.includes("Семейный счет"));
 			assert.equal(html.includes("1 клик"), false);
+		});
+
+		it("formats loyalty timestamps and expiration dates in clinicTimezone and returns empty string for invalid inputs", () => {
+			const prevState = useAppStore.getState();
+			try {
+				useAppStore.setState({
+					clinicProfileDraft: {
+						organizationId: "11111111-1111-4111-8111-111111111111",
+						clinicName: "Тест",
+						legalName: "",
+						inn: "",
+						kpp: "",
+						ogrn: "",
+						address: "",
+						phone: "",
+						timezone: "Europe/Moscow",
+						updatedAt: "2026-12-20T10:00:00.000Z",
+					},
+				});
+				assert.equal(formatLoyaltyTimestampInClinicTz("2026-12-31T21:30:00.000Z"), "01.01.2027 00:30");
+				assert.equal(formatLoyaltyDateInClinicTz("2026-12-31T21:30:00.000Z"), "01.01.2027");
+				assert.equal(formatLoyaltyTimestampInClinicTz("not-a-date"), "");
+				assert.equal(formatLoyaltyDateInClinicTz(""), "");
+				assert.equal(formatLoyaltyDateInClinicTz(null), "");
+
+				useAppStore.setState({
+					clinicProfileDraft: {
+						organizationId: "11111111-1111-4111-8111-111111111111",
+						clinicName: "Тест",
+						legalName: "",
+						inn: "",
+						kpp: "",
+						ogrn: "",
+						address: "",
+						phone: "",
+						timezone: "Asia/Vladivostok",
+						updatedAt: "2026-12-20T10:00:00.000Z",
+					},
+				});
+				assert.equal(formatLoyaltyTimestampInClinicTz("2026-12-31T16:30:00.000Z"), "01.01.2027 02:30");
+			} finally {
+				useAppStore.setState(prevState, true);
+			}
 		});
 	});
 });

@@ -14,6 +14,7 @@ import {
 	formatKopecksHumanRu, rublesToKopecks, type Fiscal54FzSplitResult, type LoyaltyLedgerEntry,
 } from "./loyaltyCatalogData";
 import { useIsMobile } from "../../hooks/useIsMobile";
+import { formatLoyaltyDateInClinicTz } from "./loyaltyStudioActions";
 import { useLoyaltyStudioState } from "./useLoyaltyStudioState";
 import {
 	DenteButton,
@@ -46,6 +47,10 @@ function formatLoyaltyTierTitle(nameRu: string): string {
 	return nameRu.replace(/\s*\([^)]*\)\s*$/, "").trim() || nameRu;
 }
 
+function formatLoyaltyPointsCount(points: number): string {
+	return formatKopecksHumanRu(rublesToKopecks(points)).replace(/\s*₽$/, "");
+}
+
 export const LoyaltyStudioModal: React.FC<LoyaltyStudioModalProps> = (props) => {
 	const {
 		isOpen, onClose, clinicName = "", patientId,
@@ -60,6 +65,7 @@ export const LoyaltyStudioModal: React.FC<LoyaltyStudioModalProps> = (props) => 
 
 	const isCompactPhone = useIsMobile(480);
 	const state = useLoyaltyStudioState(props);
+	const nearestExpirationDateLabel = formatLoyaltyDateInClinicTz(state.nearestExpirationDate);
 
 	if (!isOpen) return null;
 	if (!patientId) {
@@ -227,18 +233,18 @@ export const LoyaltyStudioModal: React.FC<LoyaltyStudioModalProps> = (props) => 
 								</span>
 							</div>
 							<div className="loyalty-hero-balance">
-								<span className="loyalty-hero-points font-sans tabular-nums">{state.pointsBalance.toLocaleString("ru-RU")}</span>
+								<span className="loyalty-hero-points font-sans tabular-nums">{formatLoyaltyPointsCount(state.pointsBalance)}</span>
 								<span className="loyalty-hero-unit font-sans tabular-nums whitespace-nowrap">бонусов (1 бонус = 1 ₽)</span>
 							</div>
 							{state.nearestExpiringPoints > 0 && state.daysUntilExpiration !== null && (
 								<div className="loyalty-expiring-badge">
 									<span className="loyalty-expiring-dot" />
-									<span>Сгорит {state.nearestExpiringPoints} бонусов через {state.daysUntilExpiration} дн. ({new Date(state.nearestExpirationDate || "").toLocaleDateString("ru-RU")})</span>
+									<span>Сгорит {state.nearestExpiringPoints} бонусов через {state.daysUntilExpiration} дн.{nearestExpirationDateLabel ? ` (${nearestExpirationDateLabel})` : ""}</span>
 								</div>
 							)}
 							{state.lifetimeExpiredPoints > 0 && (
 								<div className="loyalty-expired-stat">
-									Сгорело по сроку за всё время: {state.lifetimeExpiredPoints.toLocaleString("ru-RU")} бонусов
+									Сгорело по сроку за всё время: {formatLoyaltyPointsCount(state.lifetimeExpiredPoints)} бонусов
 								</div>
 							)}
 							<p className="loyalty-toggle-desc">{state.progression.currentTier.descriptionRu}</p>
@@ -389,7 +395,7 @@ export const LoyaltyStudioModal: React.FC<LoyaltyStudioModalProps> = (props) => 
 								<div className="loyalty-card-title">
 									<span>Семейный баланс: «{state.familyPool.familyName}»</span>
 									<span className="loyalty-hero-points text-2xl font-sans tabular-nums">
-										{state.familyPool.totalPooledPoints.toLocaleString("ru-RU")} бонусов
+										{formatLoyaltyPointsCount(state.familyPool.totalPooledPoints)} бонусов
 									</span>
 								</div>
 								<p className="loyalty-toggle-desc">Единый кошелек семьи позволяет оплачивать лечение любого родственника без комиссии.</p>

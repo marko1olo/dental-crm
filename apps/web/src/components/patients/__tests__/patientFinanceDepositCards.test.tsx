@@ -5,12 +5,14 @@ import { renderToStaticMarkup } from "react-dom/server";
 import { extractInvoicesFromResponse, fetchInvoicesKeysetPage } from "../../../lib/query/useInvoicesQuery";
 import { PatientFinanceTab } from "../tabs/PatientFinanceTab";
 import {
+	DepositOperationsHistoryPanel,
 	FamilyBalanceCard,
 	PatientOpenInvoicesCard,
 	PersonalBalanceCard,
 	normalizePatientInvoiceRows,
 	resolveInvoiceStatusMeta,
 } from "../tabs/finance";
+import { MobilePatientFinanceTab } from "../mobileProfile/MobilePatientFinanceTab";
 
 const originalFetch = globalThis.fetch;
 
@@ -60,7 +62,7 @@ describe("Patient Card & Finance Deposit Cards (Mandate 8e & Apple HIG)", () => 
 		assert.ok(singleTaxBtnHtml.includes("Способ оплаты"));
 		assert.ok(singleTaxBtnHtml.includes("Сумма пополнения"));
 		assert.equal(singleTaxBtnHtml.includes("Сумма пополнения:"), false);
-		assert.ok(singleTaxBtnHtml.includes("Другая сумма, например 7 500"));
+		assert.ok(singleTaxBtnHtml.includes('placeholder="Сумма, например 7 500"'));
 	});
 
 	it("renders quick deposit tiles (+1 000, +5 000, +10 000, +20 000) with touch targets >= 44x44px", () => {
@@ -220,5 +222,94 @@ describe("Patient Card & Finance Deposit Cards (Mandate 8e & Apple HIG)", () => 
 		await assert.rejects(() =>
 			fetchInvoicesKeysetPage({ patientId: "pat-debt", limit: 50 }),
 		);
+	});
+
+	it("formats deposit history amounts with exact kopecks, typographic minus, and clinic timezone invoice dates", () => {
+		const historyHtml = renderToStaticMarkup(
+			createElement(DepositOperationsHistoryPanel, {
+				operationsLog: [
+					{
+						id: "op-topup",
+						type: "deposit",
+						typeLabelRu: "Пополнение аванса",
+						methodLabelRu: "Карта",
+						note: "Аванс перед лечением",
+						amountRub: 1250.5,
+						date: "29.12.2026",
+						time: "10:15",
+					},
+					{
+						id: "op-charge",
+						type: "charge",
+						typeLabelRu: "Списание аванса",
+						methodLabelRu: "Счёт",
+						note: "Оплата визита",
+						amountRub: -500,
+						date: "29.12.2026",
+						time: "11:00",
+					},
+				],
+			}),
+		).replace(/\u00A0/g, " ");
+		assert.ok(historyHtml.includes("+1 250,50 ₽"));
+		assert.ok(historyHtml.includes("−500 ₽"));
+		assert.equal(historyHtml.includes("−−"), false);
+
+		const mobileHtml = renderToStaticMarkup(
+			createElement(MobilePatientFinanceTab, {
+				patient: {
+					...mockPatient,
+					fullName: mockPatient.fullName,
+					birthDate: mockPatient.birthDate,
+					phone: mockPatient.phone,
+					balanceRub: 0,
+					email: null,
+					notes: "",
+					administrativeProfile: null,
+				},
+				patientInvoices: [
+					{
+						id: "inv-tz-1",
+						number: "СЧ-TZ-1",
+						createdAt: "2026-12-31T21:30:00.000Z",
+						totalAmountRub: 3000,
+						status: "issued",
+					},
+				],
+				balanceRub: 0,
+				money: (rub) => `${rub} ₽`,
+				clinicTimezone: "Europe/Moscow",
+			}),
+		);
+		assert.ok(mobileHtml.includes("01.01.2027"));
+		assert.equal(mobileHtml.includes("31.12.2026"), false);
+
+		const mobileUtcHtml = renderToStaticMarkup(
+			createElement(MobilePatientFinanceTab, {
+				patient: {
+					...mockPatient,
+					fullName: mockPatient.fullName,
+					birthDate: mockPatient.birthDate,
+					phone: mockPatient.phone,
+					balanceRub: 0,
+					email: null,
+					notes: "",
+					administrativeProfile: null,
+				},
+				patientInvoices: [
+					{
+						id: "inv-tz-2",
+						number: "СЧ-TZ-2",
+						createdAt: "2026-12-31T21:30:00.000Z",
+						totalAmountRub: 3000,
+						status: "issued",
+					},
+				],
+				balanceRub: 0,
+				money: (rub) => `${rub} ₽`,
+				clinicTimezone: "UTC",
+			}),
+		);
+		assert.ok(mobileUtcHtml.includes("31.12.2026"));
 	});
 });

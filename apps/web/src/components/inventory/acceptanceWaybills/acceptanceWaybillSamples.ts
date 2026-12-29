@@ -80,7 +80,7 @@ export function createSampleDentalWaybill(
 		receiptDate: today,
 		supplier,
 		warehouseId: "wh_main",
-		warehouseName: "Главный склад расходных материалов",
+		warehouseName: "Главный склад",
 		status: "draft",
 		items,
 		totals,

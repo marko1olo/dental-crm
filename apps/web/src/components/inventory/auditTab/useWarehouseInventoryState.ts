@@ -101,9 +101,9 @@ export function useWarehouseInventoryState(
 	const currentDoc: WarehouseInventoryAuditDocument = useMemo(() => ({
 		id: `audit-${Date.now()}`, documentNumber: `СВЕРКА-${todayDate.slice(0, 7).replace("-", "/")}-001`,
 		orderNumber: "", orderDate: todayDate, auditStartDate: todayDate, auditEndDate: todayDate, auditDate: todayDate,
-		branchId: organizationId, branchNameRu: "Центральное отделение", warehouseNameRu: "Главный склад расходных материалов",
-		molFullName: "Кузнецов А.В. (Врач-стоматолог)", molPosition: "Врач-стоматолог / Ответственный сотрудник", status: "reconciliation",
-		commission: [{ fullName: "Кузнецов А.В. (Врач-стоматолог)", position: "Врач-стоматолог", role: "mol", roleRu: "Материально ответственное лицо" }],
+		branchId: organizationId, branchNameRu: "", warehouseNameRu: "Главный склад",
+		molFullName: "", molPosition: "", status: "reconciliation",
+		commission: [],
 		items: auditLines,
 		organizationNameRu: clinicMeta.hasClinicName
 			? clinicMeta.clinicName

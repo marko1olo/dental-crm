@@ -180,7 +180,8 @@ export function parseSanpinBarcode(
 
 	// Format 2: 1D/2D Barcode SANPIN-AUTOCLAVE-CYC-DATE-SERIAL or SANPIN:AUTOCLAVE-CYC-DATE-SERIAL
 	if (clean.startsWith("SANPIN-") || clean.startsWith("SAN-") || clean.startsWith("SANPIN:") || clean.startsWith("SAN:")) {
-		const rawTail = clean.replace(/^(?:SANPIN|SAN)[:\-]/i, "");
+		const rawTail = clean.replace(/^(?:SANPIN|SAN)[:\-]/i, "").trim();
+		if (!rawTail) return null;
 		const parts = rawTail.split(/[\-:]/);
 		if (parts.length >= 3) {
 			const autoclaveId = parts[0] || "";
@@ -202,7 +203,7 @@ export function parseSanpinBarcode(
 				: DEFAULT_CLINIC_TIMEZONE;
 		return {
 			batchId: clean,
-			autoclaveId: parts[0] || "CSO-01",
+			autoclaveId: parts[0] || "",
 			cycleNumber: 1,
 			packDate: getClinicTodayYmd(resolvedTz),
 		};

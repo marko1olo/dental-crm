@@ -35,9 +35,9 @@ export function useInventoryViewAudit(
 		const clinicInn = clinicMeta.inn || "";
 		if (!items || items.length === 0) {
 			return {
-				id: `audit-${Date.now()}`, documentNumber: `АКТ-ИНВ-${auditDate.slice(0, 7).replace("-", "/")}-001`,
+				id: `audit-${Date.now()}`, documentNumber: `СВЕРКА-${auditDate.slice(0, 7).replace("-", "/")}-001`,
 				orderNumber: "", orderDate: auditDate, auditStartDate: auditDate, auditEndDate: auditDate, auditDate,
-				branchId: organizationId, branchNameRu: "Центральное отделение", warehouseNameRu: "Главный склад расходных материалов",
+				branchId: organizationId, branchNameRu: "", warehouseNameRu: "Главный склад",
 				molFullName: "Ответственный сотрудник", molPosition: "Старшая медсестра / Администратор", status: "reconciliation" as const,
 				commission: isDemo ? DEFAULT_COMMISSION_MEMBERS : SOLO_DOCTOR_COMMISSION_MEMBERS,
 				items: isDemo ? [...DEFAULT_INVENTORY_ITEMS_PRESET] : [],
@@ -80,9 +80,9 @@ export function useInventoryViewAudit(
 		});
 
 		return {
-			id: `audit-${Date.now()}`, documentNumber: `АКТ-ИНВ-${auditDate.slice(0, 7).replace("-", "/")}-001`,
+			id: `audit-${Date.now()}`, documentNumber: `СВЕРКА-${auditDate.slice(0, 7).replace("-", "/")}-001`,
 			orderNumber: "", orderDate: auditDate, auditStartDate: auditDate, auditEndDate: auditDate, auditDate,
-			branchId: organizationId, branchNameRu: "Центральное отделение", warehouseNameRu: "Главный склад расходных материалов",
+			branchId: organizationId, branchNameRu: "", warehouseNameRu: "Главный склад",
 			molFullName: "Ответственный сотрудник", molPosition: "Старшая медсестра / Администратор", status: "reconciliation" as const,
 			commission: isDemo ? DEFAULT_COMMISSION_MEMBERS : SOLO_DOCTOR_COMMISSION_MEMBERS, items: auditItems,
 			organizationNameRu: clinicNameRu, organizationOkpo: "", organizationInn: clinicInn,

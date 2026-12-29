@@ -208,6 +208,13 @@ test("Cross-Platform Portability & Hardware Integration Suite", async (t) => {
 		const parsedKraft = parseSanpinBarcode(kraft1D);
 		assert.ok(parsedKraft !== null);
 		assert.equal(parsedKraft?.serialNumber, 9);
+
+		// 4.4 Empty or delimiter-only SANPIN: codes never fabricate CSO-01 autoclaveId
+		assert.equal(parseSanpinBarcode("SANPIN:"), null);
+		assert.equal(parseSanpinBarcode("SAN:   "), null);
+		const emptyAutoclave = parseSanpinBarcode("SANPIN:-");
+		assert.ok(emptyAutoclave !== null);
+		assert.equal(emptyAutoclave?.autoclaveId, "");
 	});
 
 	await t.test("5. USB Barcode Scanner: Dental Lab Work Order and SanPiN Medical Waste barcode parsers", () => {

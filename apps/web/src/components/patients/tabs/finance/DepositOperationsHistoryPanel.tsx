@@ -1,4 +1,5 @@
 import React from "react";
+import { formatKopecksHumanRu, rublesToKopecks } from "@dental/shared";
 import { AlertCircle, ArrowDownRight, ArrowUpRight, FileCheck, History, Plus } from "lucide-react";
 import { VirtualizedTimeline } from "../../../common/VirtualizedTimeline";
 import { DenteButton } from "../../../ui";
@@ -97,7 +98,7 @@ export const DepositOperationsHistoryPanel: React.FC<DepositOperationsHistoryPan
 							<div className="flex items-center gap-3 shrink-0 text-right">
 								<div>
 									<span className={`dente-money text-sm font-black block font-sans tabular-nums ${isTopup ? "text-emerald-600 dark:text-emerald-400" : "text-rose-600 dark:text-rose-400"}`}>
-										{isTopup ? "+" : "-"}{op.amountRub.toLocaleString("ru-RU")} ₽
+										{isTopup ? "+" : "−"}{formatKopecksHumanRu(rublesToKopecks(Math.abs(op.amountRub)))}
 									</span>
 									<span className="text-xs text-[var(--muted)] block">{op.date} • {op.time}</span>
 								</div>
